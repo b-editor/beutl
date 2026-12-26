@@ -38,8 +38,11 @@ public sealed partial class EditorService
     {
         if (AppServices.GetService<GlobalConfiguration>() is { } configuration)
         {
-            return new FrameCacheBudget(configuration.EditorConfig.FrameCacheMaxSize.GetObservable()
-                .Select(value => (long)(value * 1024 * 1024)));
+            return new FrameCacheBudget(
+                configuration
+                    .EditorConfig.FrameCacheMaxSize.GetObservable()
+                    .Select(value => (long)(value * 1024 * 1024))
+            );
         }
 
         return new FrameCacheBudget(long.MaxValue);

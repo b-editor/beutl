@@ -6,7 +6,6 @@ using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
 using Moq;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestBuffers;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -16,11 +15,11 @@ public class AudioLatencyTests
 {
     private const int SampleRate = 48000;
 
-    private static int ExpectedLookaheadSamples(float lookaheadMs, int sampleRate)
-        => (int)(lookaheadMs / 1000f * sampleRate);
+    private static int ExpectedLookaheadSamples(float lookaheadMs, int sampleRate) =>
+        (int)(lookaheadMs / 1000f * sampleRate);
 
-    private static LimiterNode CreateLimiterNode(float lookaheadMs)
-        => new()
+    private static LimiterNode CreateLimiterNode(float lookaheadMs) =>
+        new()
         {
             Threshold = Property.CreateAnimatable(LimiterParameters.DefaultThresholdDb),
             Release = Property.CreateAnimatable(LimiterParameters.DefaultReleaseMs),
@@ -35,8 +34,8 @@ public class AudioLatencyTests
         return effect;
     }
 
-    private static AudioProcessContext CreateContext(int sampleCount, int sampleRate = SampleRate)
-        => AudioTestContexts.Seconds(MediaTime.Zero, sampleCount, sampleRate);
+    private static AudioProcessContext CreateContext(int sampleCount, int sampleRate = SampleRate) =>
+        AudioTestContexts.Seconds(MediaTime.Zero, sampleCount, sampleRate);
 
     [TestCase(0f)]
     [TestCase(5f)]
@@ -90,8 +89,11 @@ public class AudioLatencyTests
             }
         }
 
-        Assert.That(reported, Is.EqualTo(peakIndex),
-            "The reported latency must equal the delay Process actually applies.");
+        Assert.That(
+            reported,
+            Is.EqualTo(peakIndex),
+            "The reported latency must equal the delay Process actually applies."
+        );
     }
 
     [Test]
@@ -173,7 +175,8 @@ public class AudioLatencyTests
         group.Children.Add(CreateLimiterEffect(5f));
         group.Children.Add(CreateLimiterEffect(10f));
 
-        int expected = inputLatency + ExpectedLookaheadSamples(5f, SampleRate) + ExpectedLookaheadSamples(10f, SampleRate);
+        int expected =
+            inputLatency + ExpectedLookaheadSamples(5f, SampleRate) + ExpectedLookaheadSamples(10f, SampleRate);
         Assert.That(group.GetLatencySamples(SampleRate, inputLatency), Is.EqualTo(expected));
     }
 
@@ -198,8 +201,14 @@ public class AudioLatencyTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(group.GetLatencySamples(SampleRate, 200), Is.EqualTo(200 + ExpectedLookaheadSamples(5f, SampleRate)));
-            Assert.That(output.GetTotalLatencySamples(SampleRate), Is.EqualTo(group.GetLatencySamples(SampleRate, 200)));
+            Assert.That(
+                group.GetLatencySamples(SampleRate, 200),
+                Is.EqualTo(200 + ExpectedLookaheadSamples(5f, SampleRate))
+            );
+            Assert.That(
+                output.GetTotalLatencySamples(SampleRate),
+                Is.EqualTo(group.GetLatencySamples(SampleRate, 200))
+            );
         }
     }
 
@@ -217,7 +226,8 @@ public class AudioLatencyTests
     [TestCase(int.MaxValue - 10, 20)]
     public void AudioEffectGroup_GetLatencySamples_SaturatesUnboundedOrOverflowingTotals(
         int firstLatency,
-        int secondLatency)
+        int secondLatency
+    )
     {
         var group = new AudioEffectGroup();
         group.Children.Add(new FixedLatencyEffect(firstLatency));
@@ -230,7 +240,10 @@ public class AudioLatencyTests
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public void AudioEffectGroup_GetLatencySamples_NegativeChildThrows(bool precededByUnbounded, bool followedByUnbounded)
+    public void AudioEffectGroup_GetLatencySamples_NegativeChildThrows(
+        bool precededByUnbounded,
+        bool followedByUnbounded
+    )
     {
         var group = new AudioEffectGroup();
         if (precededByUnbounded)
@@ -243,8 +256,9 @@ public class AudioLatencyTests
             group.Children.Add(new FixedLatencyEffect(int.MaxValue));
         }
 
-        InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(
-            () => group.GetLatencySamples(SampleRate));
+        InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() =>
+            group.GetLatencySamples(SampleRate)
+        );
         Assert.That(exception!.Message, Does.Contain(nameof(FixedLatencyEffect)).And.Contain("-1"));
     }
 
@@ -260,8 +274,11 @@ public class AudioLatencyTests
 
         int expected = ExpectedLookaheadSamples(5f, SampleRate) + ExpectedLookaheadSamples(10f, SampleRate);
         Assert.That(second.GetTotalLatencySamples(SampleRate), Is.EqualTo(expected));
-        Assert.That(first.GetTotalLatencySamples(SampleRate), Is.EqualTo(ExpectedLookaheadSamples(5f, SampleRate)),
-            "The leaf BufferReplayNode feeding the cascade contributes zero latency.");
+        Assert.That(
+            first.GetTotalLatencySamples(SampleRate),
+            Is.EqualTo(ExpectedLookaheadSamples(5f, SampleRate)),
+            "The leaf BufferReplayNode feeding the cascade contributes zero latency."
+        );
     }
 
     [Test]
@@ -287,8 +304,9 @@ public class AudioLatencyTests
     {
         using var node = new FixedLatencyNode(-1);
 
-        InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(
-            () => node.GetTotalLatencySamples(SampleRate));
+        InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() =>
+            node.GetTotalLatencySamples(SampleRate)
+        );
         Assert.That(exception!.Message, Does.Contain(nameof(FixedLatencyNode)).And.Contain("-1"));
     }
 
@@ -299,8 +317,9 @@ public class AudioLatencyTests
         using var parent = new FixedLatencyNode(0);
         parent.AddInput(child);
 
-        InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(
-            () => parent.GetTotalLatencySamples(SampleRate));
+        InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() =>
+            parent.GetTotalLatencySamples(SampleRate)
+        );
         Assert.That(exception!.Message, Does.Contain(nameof(FixedLatencyNode)).And.Contain("-1"));
     }
 
@@ -311,8 +330,9 @@ public class AudioLatencyTests
         using var speed = new SpeedNode { Speed = Property.CreateAnimatable(100f) };
         speed.AddInput(child);
 
-        InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(
-            () => speed.GetTotalLatencySamples(SampleRate));
+        InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() =>
+            speed.GetTotalLatencySamples(SampleRate)
+        );
         Assert.That(exception!.Message, Does.Contain(nameof(FixedLatencyNode)).And.Contain("-1"));
     }
 
@@ -335,14 +355,16 @@ public class AudioLatencyTests
     public void SpeedNode_GetTotalLatencySamples_AnimatedSpeedUsesSlowestKeyFrame()
     {
         var speedProperty = Property.CreateAnimatable(200f);
-        speedProperty.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        speedProperty.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 200f } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 50f } },
-            },
-        });
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 200f } },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 50f } },
+                },
+            }
+        );
         using var limiter = CreateLimiterNode(5f);
         using var speed = new SpeedNode { Speed = speedProperty };
         speed.AddInput(limiter);
@@ -359,14 +381,20 @@ public class AudioLatencyTests
         var duration = AudioProcessContext.GetDurationForSampleCount(processSamples, SampleRate);
         var terminalSample = AudioProcessContext.GetDurationForSampleCount(1, SampleRate);
         var speedProperty = Property.CreateAnimatable(100f);
-        speedProperty.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        speedProperty.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 50f } },
-                new KeyFrame<float> { KeyTime = { Value = duration - terminalSample - terminalSample }, Value = { Value = 100f } },
-            },
-        });
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 50f } },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = duration - terminalSample - terminalSample },
+                        Value = { Value = 100f },
+                    },
+                },
+            }
+        );
 
         using var limiter = CreateLimiterNode(5f);
         using var speed = new SpeedNode { Speed = speedProperty };
@@ -379,10 +407,16 @@ public class AudioLatencyTests
         int upstreamLatency = ExpectedLookaheadSamples(5f, SampleRate);
         Assert.Multiple(() =>
         {
-            Assert.That(speed.GetTotalLatencySamples(SampleRate), Is.EqualTo(upstreamLatency * 2),
-                "The public report must remain conservative for the slowest animated speed.");
-            Assert.That(speed.GetDrainLatencySamples(SampleRate), Is.EqualTo(upstreamLatency),
-                "The drain report must use the speed latched at the terminal sample.");
+            Assert.That(
+                speed.GetTotalLatencySamples(SampleRate),
+                Is.EqualTo(upstreamLatency * 2),
+                "The public report must remain conservative for the slowest animated speed."
+            );
+            Assert.That(
+                speed.GetDrainLatencySamples(SampleRate),
+                Is.EqualTo(upstreamLatency),
+                "The drain report must use the speed latched at the terminal sample."
+            );
         });
     }
 
@@ -391,19 +425,21 @@ public class AudioLatencyTests
     {
         var easing = new BackEaseIn();
         var speedProperty = Property.CreateAnimatable(100f);
-        speedProperty.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        speedProperty.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100f } },
-                new KeyFrame<float>
+                KeyFrames =
                 {
-                    KeyTime = { Value = MediaTime.FromSeconds(1) },
-                    Value = { Value = 200f },
-                    Easing = { Value = easing },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100f } },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1) },
+                        Value = { Value = 200f },
+                        Easing = { Value = easing },
+                    },
                 },
-            },
-        });
+            }
+        );
         using var limiter = CreateLimiterNode(5f);
         using var speed = new SpeedNode { Speed = speedProperty };
         speed.AddInput(limiter);
@@ -425,19 +461,21 @@ public class AudioLatencyTests
     public void SpeedNode_GetTotalLatencySamples_UnknownEasingSaturates()
     {
         var speedProperty = Property.CreateAnimatable(100f);
-        speedProperty.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        speedProperty.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100f } },
-                new KeyFrame<float>
+                KeyFrames =
                 {
-                    KeyTime = { Value = MediaTime.FromSeconds(1) },
-                    Value = { Value = 200f },
-                    Easing = { Value = new UnknownRangeEasing() },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100f } },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1) },
+                        Value = { Value = 200f },
+                        Easing = { Value = new UnknownRangeEasing() },
+                    },
                 },
-            },
-        });
+            }
+        );
         using var limiter = CreateLimiterNode(5f);
         using var speed = new SpeedNode { Speed = speedProperty };
         speed.AddInput(limiter);
@@ -521,14 +559,22 @@ public class AudioLatencyTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => fallback.GetLatencySamples(SampleRate, inputLatency),
-                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("inputLatency"));
-            Assert.That(() => limiter.GetLatencySamples(SampleRate, inputLatency),
-                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("inputLatency"));
-            Assert.That(() => stretch.GetLatencySamples(SampleRate, inputLatency),
-                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("inputLatency"));
-            Assert.That(() => group.GetLatencySamples(SampleRate, inputLatency),
-                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("inputLatency"));
+            Assert.That(
+                () => fallback.GetLatencySamples(SampleRate, inputLatency),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("inputLatency")
+            );
+            Assert.That(
+                () => limiter.GetLatencySamples(SampleRate, inputLatency),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("inputLatency")
+            );
+            Assert.That(
+                () => stretch.GetLatencySamples(SampleRate, inputLatency),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("inputLatency")
+            );
+            Assert.That(
+                () => group.GetLatencySamples(SampleRate, inputLatency),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("inputLatency")
+            );
         }
     }
 }

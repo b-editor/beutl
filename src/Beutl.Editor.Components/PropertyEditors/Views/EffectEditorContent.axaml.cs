@@ -18,9 +18,11 @@ public partial class EffectEditorContent : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_showsFields
+        if (
+            _showsFields
             || DataContext is not IServiceProvider services
-            || PropertiesEditorViewModel.SurfaceOf(services) != PropertyEditorSurface.Field)
+            || PropertiesEditorViewModel.SurfaceOf(services) != PropertyEditorSurface.Field
+        )
         {
             return;
         }

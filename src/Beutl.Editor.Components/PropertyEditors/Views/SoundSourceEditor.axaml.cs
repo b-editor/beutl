@@ -20,18 +20,24 @@ public partial class SoundSourceEditor : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if ((change.Property == DataContextProperty || change.Property == ControlDecoders.DecodersProperty) && FileEditor != null)
+        if (
+            (change.Property == DataContextProperty || change.Property == ControlDecoders.DecodersProperty)
+            && FileEditor != null
+        )
             UpdateFileTypes();
     }
 
-    private void UpdateFileTypes()
-        => MediaSourceEditorHelper.UpdateFileTypes(
-            this, FileEditor, message, "Audio File", x => x.AudioExtensions().Concat(x.VideoExtensions()));
+    private void UpdateFileTypes() =>
+        MediaSourceEditorHelper.UpdateFileTypes(this, FileEditor, message, "Audio File", x =>
+            x.AudioExtensions().Concat(x.VideoExtensions())
+        );
 
     private void FileEditorOnValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (DataContext is not SoundSourceEditorViewModel { IsDisposed: false } vm) return;
-        if (e.NewValue is not FileInfo fi) return;
+        if (DataContext is not SoundSourceEditorViewModel { IsDisposed: false } vm)
+            return;
+        if (e.NewValue is not FileInfo fi)
+            return;
 
         vm.SetValue(SoundSource.Open(fi.FullName));
 

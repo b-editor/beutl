@@ -14,8 +14,11 @@ public class DynamicPropertyHistoryTests
     {
         var obj = new DynamicObject();
         var operations = new List<ChangeOperation>();
-        using var observer = new CoreObjectOperationObserver(Observer.Create<ChangeOperation>(operations.Add),
-            obj, new OperationSequenceGenerator());
+        using var observer = new CoreObjectOperationObserver(
+            Observer.Create<ChangeOperation>(operations.Add),
+            obj,
+            new OperationSequenceGenerator()
+        );
         IProperty<int> property = obj.Add("Amount", notTracked);
         obj.RegisterAgain(property);
         property.Value = 12;
@@ -32,7 +35,11 @@ public class DynamicPropertyHistoryTests
         Assert.That(property.Value, Is.EqualTo(12));
         obj.Add("Later", false).Value = 4;
         property.Value = 7;
-        Assert.That(operations, Has.Count.EqualTo(1), "Disposal unsubscribes both registration and value notifications.");
+        Assert.That(
+            operations,
+            Has.Count.EqualTo(1),
+            "Disposal unsubscribes both registration and value notifications."
+        );
     }
 
     private sealed class DynamicObject : CoreObject

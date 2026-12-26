@@ -17,18 +17,21 @@ Console.SetOut(Console.Error);
 builder.Logging.ClearProviders();
 ConfigureConsoleLogging(builder.Logging);
 
-Guid? agentThreadId = Guid.TryParse(Environment.GetEnvironmentVariable(AgentHostPeerClient.AgentThreadEnvironmentVariable),
-    out Guid threadId) ? threadId : null;
+Guid? agentThreadId = Guid.TryParse(
+    Environment.GetEnvironmentVariable(AgentHostPeerClient.AgentThreadEnvironmentVariable),
+    out Guid threadId
+)
+    ? threadId
+    : null;
 builder.Services.AddAgentToolkitServer(BeutlEnvironment.GetHomeDirectoryPath(), agentThreadId);
 builder.Services.AddHostedService<LiveInstanceWatcher>();
+
 // The optional skills to serve, which the launcher names from Beutl's settings: the Agent tab for each server it starts,
 // an install in the agent's MCP entry.
 IReadOnlySet<string> optionalSkills = AgentToolkitOptionalGroups.Parse(
-    Environment.GetEnvironmentVariable(AgentToolkitOptionalGroups.EnvironmentVariable));
-builder.Services
-    .AddMcpServer()
-    .WithStdioServerTransport()
-    .WithAgentToolkitTools(optionalSkills);
+    Environment.GetEnvironmentVariable(AgentToolkitOptionalGroups.EnvironmentVariable)
+);
+builder.Services.AddMcpServer().WithStdioServerTransport().WithAgentToolkitTools(optionalSkills);
 
 var host = builder.Build();
 Log.LoggerFactory = host.Services.GetRequiredService<ILoggerFactory>();

@@ -20,25 +20,85 @@ public sealed class NewWindowPlacementTests
     {
         var screen = new PixelRect(0, 0, 1920, 1040);
         yield return Place("inside", new PixelRect(100, 80, 900, 600), screen, 1, new PixelRect(140, 120, 900, 600));
-        yield return Place("up to the right edge", new PixelRect(980, 80, 900, 600), screen, 1, new PixelRect(1020, 120, 900, 600));
-        yield return Place("over the right edge", new PixelRect(981, 80, 900, 600), screen, 1, new PixelRect(0, 0, 900, 600));
-        yield return Place("up to the bottom", new PixelRect(100, 400, 900, 600), screen, 1, new PixelRect(140, 440, 900, 600));
-        yield return Place("over the bottom", new PixelRect(100, 401, 900, 600), screen, 1, new PixelRect(0, 0, 900, 600));
-        yield return Place("half off to the left", new PixelRect(-400, 80, 900, 600), screen, 1, new PixelRect(0, 0, 900, 600));
+        yield return Place(
+            "up to the right edge",
+            new PixelRect(980, 80, 900, 600),
+            screen,
+            1,
+            new PixelRect(1020, 120, 900, 600)
+        );
+        yield return Place(
+            "over the right edge",
+            new PixelRect(981, 80, 900, 600),
+            screen,
+            1,
+            new PixelRect(0, 0, 900, 600)
+        );
+        yield return Place(
+            "up to the bottom",
+            new PixelRect(100, 400, 900, 600),
+            screen,
+            1,
+            new PixelRect(140, 440, 900, 600)
+        );
+        yield return Place(
+            "over the bottom",
+            new PixelRect(100, 401, 900, 600),
+            screen,
+            1,
+            new PixelRect(0, 0, 900, 600)
+        );
+        yield return Place(
+            "half off to the left",
+            new PixelRect(-400, 80, 900, 600),
+            screen,
+            1,
+            new PixelRect(0, 0, 900, 600)
+        );
         yield return Place("as large as the area", screen, screen, 1, screen);
         yield return Place("larger than the area", new PixelRect(-10, -10, 1940, 1060), screen, 1, screen);
         var underTheTaskbar = new PixelRect(60, 40, 1860, 1000);
-        yield return Place("over the edge beside a taskbar", new PixelRect(1000, 80, 900, 600), underTheTaskbar, 1, new PixelRect(60, 40, 900, 600));
+        yield return Place(
+            "over the edge beside a taskbar",
+            new PixelRect(1000, 80, 900, 600),
+            underTheTaskbar,
+            1,
+            new PixelRect(60, 40, 900, 600)
+        );
         // The second screen, at a scaling of its own: a title bar has more pixels there.
         var right = new PixelRect(1920, 0, 2560, 1400);
-        yield return Place("on a screen at 150%", new PixelRect(2000, 100, 1200, 900), right, 1.5, new PixelRect(2060, 160, 1200, 900));
-        yield return Place("over the edge of a screen at 150%", new PixelRect(3300, 100, 1200, 900), right, 1.5, new PixelRect(1920, 0, 1200, 900));
+        yield return Place(
+            "on a screen at 150%",
+            new PixelRect(2000, 100, 1200, 900),
+            right,
+            1.5,
+            new PixelRect(2060, 160, 1200, 900)
+        );
+        yield return Place(
+            "over the edge of a screen at 150%",
+            new PixelRect(3300, 100, 1200, 900),
+            right,
+            1.5,
+            new PixelRect(1920, 0, 1200, 900)
+        );
         var left = new PixelRect(-3840, -200, 3840, 2080);
-        yield return Place("on a screen at 200% to the left", new PixelRect(-3000, 0, 1600, 1200), left, 2, new PixelRect(-2920, 80, 1600, 1200));
-        yield return Place("over the edge of a screen at 200% to the left", new PixelRect(-1600, 0, 1600, 1200), left, 2, new PixelRect(-3840, -200, 1600, 1200));
+        yield return Place(
+            "on a screen at 200% to the left",
+            new PixelRect(-3000, 0, 1600, 1200),
+            left,
+            2,
+            new PixelRect(-2920, 80, 1600, 1200)
+        );
+        yield return Place(
+            "over the edge of a screen at 200% to the left",
+            new PixelRect(-1600, 0, 1600, 1200),
+            left,
+            2,
+            new PixelRect(-3840, -200, 1600, 1200)
+        );
 
-        static TestCaseData Place(string name, PixelRect opener, PixelRect area, double scaling, PixelRect expected)
-            => new TestCaseData(opener, area, scaling, expected).SetName($"The_place_beside_a_window({name})");
+        static TestCaseData Place(string name, PixelRect opener, PixelRect area, double scaling, PixelRect expected) =>
+            new TestCaseData(opener, area, scaling, expected).SetName($"The_place_beside_a_window({name})");
     }
 
     [TestCaseSource(nameof(Places))]
@@ -56,25 +116,71 @@ public sealed class NewWindowPlacementTests
         var screen = new PixelRect(0, 0, 1920, 1040);
         var opener = new PixelRect(100, 80, 900, 600);
         yield return Place("free", opener, [], screen, 1, new PixelRect(140, 120, 900, 600));
-        yield return Place("another window a pixel off", opener, [new(141, 120)], screen, 1, new PixelRect(140, 120, 900, 600));
+        yield return Place(
+            "another window a pixel off",
+            opener,
+            [new(141, 120)],
+            screen,
+            1,
+            new PixelRect(140, 120, 900, 600)
+        );
         yield return Place("taken", opener, [new(140, 120)], screen, 1, new PixelRect(180, 160, 900, 600));
-        yield return Place("taken twice", opener, [new(180, 160), new(140, 120)], screen, 1, new PixelRect(220, 200, 900, 600));
-        yield return Place("taken with no room after it", new PixelRect(980, 80, 900, 600), [new(1020, 120)], screen, 1,
-            new PixelRect(0, 0, 900, 600));
-        yield return Place("taken at the top left", new PixelRect(981, 80, 900, 600), [new(0, 0)], screen, 1,
-            new PixelRect(40, 40, 900, 600));
+        yield return Place(
+            "taken twice",
+            opener,
+            [new(180, 160), new(140, 120)],
+            screen,
+            1,
+            new PixelRect(220, 200, 900, 600)
+        );
+        yield return Place(
+            "taken with no room after it",
+            new PixelRect(980, 80, 900, 600),
+            [new(1020, 120)],
+            screen,
+            1,
+            new PixelRect(0, 0, 900, 600)
+        );
+        yield return Place(
+            "taken at the top left",
+            new PixelRect(981, 80, 900, 600),
+            [new(0, 0)],
+            screen,
+            1,
+            new PixelRect(40, 40, 900, 600)
+        );
         yield return Place("as large as the area", screen, [new(0, 0)], screen, 1, screen);
         var right = new PixelRect(1920, 0, 2560, 1400);
-        yield return Place("taken on a screen at 150%", new PixelRect(2000, 100, 1200, 900), [new(2060, 160)], right, 1.5,
-            new PixelRect(2120, 220, 1200, 900));
+        yield return Place(
+            "taken on a screen at 150%",
+            new PixelRect(2000, 100, 1200, 900),
+            [new(2060, 160)],
+            right,
+            1.5,
+            new PixelRect(2120, 220, 1200, 900)
+        );
 
-        static TestCaseData Place(string name, PixelRect opener, PixelPoint[] taken, PixelRect area, double scaling, PixelRect expected)
-            => new TestCaseData(opener, taken, area, scaling, expected).SetName($"The_place_beside_a_window_goes_on_where_another_is({name})");
+        static TestCaseData Place(
+            string name,
+            PixelRect opener,
+            PixelPoint[] taken,
+            PixelRect area,
+            double scaling,
+            PixelRect expected
+        ) =>
+            new TestCaseData(opener, taken, area, scaling, expected).SetName(
+                $"The_place_beside_a_window_goes_on_where_another_is({name})"
+            );
     }
 
     [TestCaseSource(nameof(PlacesTaken))]
     public void The_place_beside_a_window_goes_on_where_another_is(
-        PixelRect opener, PixelPoint[] taken, PixelRect workingArea, double scaling, PixelRect expected)
+        PixelRect opener,
+        PixelPoint[] taken,
+        PixelRect workingArea,
+        double scaling,
+        PixelRect expected
+    )
     {
         PixelRect place = WindowPlacement.GetRectBeside(opener, workingArea, scaling, taken);
 
@@ -88,7 +194,8 @@ public sealed class NewWindowPlacementTests
     public async Task A_window_opens_beside_its_opener_or_the_one_used_last(bool withViews)
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, withViews);
-        Window first = windows.WindowOf(windows[0]), second = windows.WindowOf(windows[1]);
+        Window first = windows.WindowOf(windows[0]),
+            second = windows.WindowOf(windows[1]);
         Place(first, 100, 80, 900, 600);
         Place(second, 300, 200, 700, 500);
         windows.Use(windows[1]);
@@ -98,10 +205,18 @@ public sealed class NewWindowPlacementTests
         Window beside = windows.WindowOf(windows.Open());
         Assert.That(beside.WindowState, Is.EqualTo(WindowState.Normal));
         Assert.That(BoundsOf(beside), Is.EqualTo((340, 240, 700d, 500d)), "Beside the one used last.");
-        Assert.That(await OpenFromAsync(windows, first, BoundsOf), Is.EqualTo((140, 120, 900d, 600d)), "Beside the one it is opened from.");
+        Assert.That(
+            await OpenFromAsync(windows, first, BoundsOf),
+            Is.EqualTo((140, 120, 900d, 600d)),
+            "Beside the one it is opened from."
+        );
 
         Place(first, 1200, 80, 900, 600);
-        Assert.That(await OpenFromAsync(windows, first, BoundsOf), Is.EqualTo((0, 0, 900d, 600d)), "There is no room beside it.");
+        Assert.That(
+            await OpenFromAsync(windows, first, BoundsOf),
+            Is.EqualTo((0, 0, 900d, 600d)),
+            "There is no room beside it."
+        );
     }
 
     // The bounds are in pixels of the desktop, and the size of a window is not.
@@ -175,8 +290,8 @@ public sealed class NewWindowPlacementTests
         Assert.That(BoundsOf(window), Is.EqualTo((x, y, width, height)));
     }
 
-    private static (int X, int Y, double Width, double Height) BoundsOf(Window window)
-        => (window.Position.X, window.Position.Y, window.ClientSize.Width, window.ClientSize.Height);
+    private static (int X, int Y, double Width, double Height) BoundsOf(Window window) =>
+        (window.Position.X, window.Position.Y, window.ClientSize.Width, window.ClientSize.Height);
 
     // ShownMainWindows opens from the window used last only, and closes only what it has opened.
     private static async Task<T> OpenFromAsync<T>(ShownMainWindows windows, Window opener, Func<Window, T> read)

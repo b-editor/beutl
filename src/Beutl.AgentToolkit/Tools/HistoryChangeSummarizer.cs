@@ -74,12 +74,12 @@ internal static class HistoryChangeSummarizer
         return changes;
     }
 
-    internal static IReadOnlyList<string> SummarizeStrings(HistoryTransaction transaction, Scene? scene = null)
-        => [.. Summarize(transaction, scene).Take(MaxStringsPerTransaction).Select(change => change.Description)];
+    internal static IReadOnlyList<string> SummarizeStrings(HistoryTransaction transaction, Scene? scene = null) =>
+        [.. Summarize(transaction, scene).Take(MaxStringsPerTransaction).Select(change => change.Description)];
 
     // A pending transaction has no commit name yet but still needs a label when a reader lists it.
-    internal static string? TransactionDisplayName(HistoryTransaction transaction, bool isPending = false)
-        => transaction.DisplayName ?? transaction.Name ?? (isPending ? "Pending edit" : null);
+    internal static string? TransactionDisplayName(HistoryTransaction transaction, bool isPending = false) =>
+        transaction.DisplayName ?? transaction.Name ?? (isPending ? "Pending edit" : null);
 
     internal static HistoryOriginSummary ToOriginSummary(HistoryOrigin origin)
     {
@@ -91,7 +91,7 @@ internal static class HistoryChangeSummarizer
             HistoryOriginKind.AgentTurn => "agent_turn",
             HistoryOriginKind.ExternalMcp => "external_mcp",
             HistoryOriginKind.FileSession => "file_session",
-            _ => "user"
+            _ => "user",
         };
         return new HistoryOriginSummary(
             kind,
@@ -99,12 +99,20 @@ internal static class HistoryChangeSummarizer
             origin.TurnId?.ToString("D"),
             string.IsNullOrEmpty(origin.ClientId) ? null : origin.ClientId,
             string.IsNullOrEmpty(origin.ClientName) ? null : origin.ClientName,
-            string.IsNullOrEmpty(origin.SessionId) ? null : origin.SessionId);
+            string.IsNullOrEmpty(origin.SessionId) ? null : origin.SessionId
+        );
     }
 
-    private static HistoryChangeSummary SummarizeProperty(IUpdatePropertyValueOperation update, Scene? scene)
-        => ValueChange("property", update.Object, "", update.PropertyPath,
-            FormatValue(update.OldValue), FormatValue(update.NewValue), scene);
+    private static HistoryChangeSummary SummarizeProperty(IUpdatePropertyValueOperation update, Scene? scene) =>
+        ValueChange(
+            "property",
+            update.Object,
+            "",
+            update.PropertyPath,
+            FormatValue(update.OldValue),
+            FormatValue(update.NewValue),
+            scene
+        );
 
     private static HistoryChangeSummary SummarizeCollection(ICollectionChangeOperation collection, Scene? scene)
     {
@@ -114,7 +122,7 @@ internal static class HistoryChangeSummarizer
         {
             CollectionChangeKind.Removed => "removed",
             CollectionChangeKind.Moved => "moved",
-            _ => "added"
+            _ => "added",
         };
         string property = PropertyLabel(collection.PropertyPath);
         Element? element = FindElement(collection.Object, scene);
@@ -124,8 +132,8 @@ internal static class HistoryChangeSummarizer
         string description = changeKind switch
         {
             CollectionChangeKind.Moved => $"{target}: {property} moved {source?.OldIndex} -> {source?.NewIndex}"
-                                         + (source?.Count > 0 ? $" ({source.Count} item(s))" : ""),
-            _ => $"{target}: {property} {kind}" + (items.Length > 0 ? " " + string.Join(", ", items) : "")
+                + (source?.Count > 0 ? $" ({source.Count} item(s))" : ""),
+            _ => $"{target}: {property} {kind}" + (items.Length > 0 ? " " + string.Join(", ", items) : ""),
         };
 
         return new HistoryChangeSummary(
@@ -139,25 +147,53 @@ internal static class HistoryChangeSummarizer
             NewValue: null,
             Items: items.Length == 0 ? null : items,
             ElementId: ElementId(element),
-            ElementName: ElementName(element));
+            ElementName: ElementName(element)
+        );
     }
 
-    private static HistoryChangeSummary SummarizeNodeMember(UpdateNodeMemberOperation member, Scene? scene)
-        => ValueChange("node_member", member.NodeMember as CoreObject, member.NodeMember.GetType().Name, member.PropertyPath,
-            FormatValue(member.OldValue), FormatValue(member.NewValue), scene);
+    private static HistoryChangeSummary SummarizeNodeMember(UpdateNodeMemberOperation member, Scene? scene) =>
+        ValueChange(
+            "node_member",
+            member.NodeMember as CoreObject,
+            member.NodeMember.GetType().Name,
+            member.PropertyPath,
+            FormatValue(member.OldValue),
+            FormatValue(member.NewValue),
+            scene
+        );
 
-    private static HistoryChangeSummary SummarizeEasing(UpdateSplineEasingOperation easing, Scene? scene)
-        => ValueChange("easing", easing.Parent, nameof(UpdateSplineEasingOperation), easing.PropertyPath,
-            FormatFloat(easing.OldValue), FormatFloat(easing.NewValue), scene);
+    private static HistoryChangeSummary SummarizeEasing(UpdateSplineEasingOperation easing, Scene? scene) =>
+        ValueChange(
+            "easing",
+            easing.Parent,
+            nameof(UpdateSplineEasingOperation),
+            easing.PropertyPath,
+            FormatFloat(easing.OldValue),
+            FormatFloat(easing.NewValue),
+            scene
+        );
 
-    private static HistoryChangeSummary SummarizeEasing(UpdateSpringEasingOperation easing, Scene? scene)
-        => ValueChange("easing", easing.Parent, nameof(UpdateSpringEasingOperation), easing.PropertyPath,
-            FormatFloat(easing.OldValue), FormatFloat(easing.NewValue), scene);
+    private static HistoryChangeSummary SummarizeEasing(UpdateSpringEasingOperation easing, Scene? scene) =>
+        ValueChange(
+            "easing",
+            easing.Parent,
+            nameof(UpdateSpringEasingOperation),
+            easing.PropertyPath,
+            FormatFloat(easing.OldValue),
+            FormatFloat(easing.NewValue),
+            scene
+        );
 
     // fallbackTarget names the target of a change without an owning object.
     private static HistoryChangeSummary ValueChange(
-        string kind, CoreObject? owner, string fallbackTarget, string propertyPath, string oldValue, string newValue,
-        Scene? scene)
+        string kind,
+        CoreObject? owner,
+        string fallbackTarget,
+        string propertyPath,
+        string oldValue,
+        string newValue,
+        Scene? scene
+    )
     {
         string property = PropertyLabel(propertyPath);
         Element? element = owner is not null ? FindElement(owner, scene) : null;
@@ -172,7 +208,8 @@ internal static class HistoryChangeSummarizer
             oldValue,
             newValue,
             ElementId: ElementId(element),
-            ElementName: ElementName(element));
+            ElementName: ElementName(element)
+        );
     }
 
     private static string PropertyLabel(string propertyPath)
@@ -214,19 +251,16 @@ internal static class HistoryChangeSummarizer
         if (element is null)
             return ObjectLabel(obj);
 
-        return ReferenceEquals(element, obj)
-            ? ElementLabel(element)
-            : $"{ElementLabel(element)} ({TypeNameOf(obj)})";
+        return ReferenceEquals(element, obj) ? ElementLabel(element) : $"{ElementLabel(element)} ({TypeNameOf(obj)})";
     }
 
-    private static string ElementLabel(Element element)
-        => ElementName(element) is { } name ? $"Element '{name}'" : $"Element ({element.Id.Value})";
+    private static string ElementLabel(Element element) =>
+        ElementName(element) is { } name ? $"Element '{name}'" : $"Element ({element.Id.Value})";
 
-    private static string ObjectLabel(CoreObject obj)
-        => ObjectName(obj) is { } name ? $"{TypeNameOf(obj)} '{name}'" : TypeNameOf(obj);
+    private static string ObjectLabel(CoreObject obj) =>
+        ObjectName(obj) is { } name ? $"{TypeNameOf(obj)} '{name}'" : TypeNameOf(obj);
 
-    private static string? ElementId(Element? element)
-        => element?.Id.Value.ToString("D");
+    private static string? ElementId(Element? element) => element?.Id.Value.ToString("D");
 
     private static string? ElementName(Element? element)
     {
@@ -252,9 +286,10 @@ internal static class HistoryChangeSummarizer
 
         return scene is null
             ? hierarchical.EnumerateAncestors<Element>().FirstOrDefault()
-            : hierarchical.EnumerateAncestors<Element>()
-                  .FirstOrDefault(candidate => ReferenceEquals(candidate.HierarchicalParent, scene))
-              ?? hierarchical.EnumerateAncestors<Element>().FirstOrDefault();
+            : hierarchical
+                .EnumerateAncestors<Element>()
+                .FirstOrDefault(candidate => ReferenceEquals(candidate.HierarchicalParent, scene))
+                ?? hierarchical.EnumerateAncestors<Element>().FirstOrDefault();
     }
 
     private static string FormatValue(object? value)
@@ -273,7 +308,7 @@ internal static class HistoryChangeSummarizer
             float single => FormatFloat(single),
             double number => FormatDouble(number),
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture) ?? string.Empty,
-            _ => TypeNameOf(value)
+            _ => TypeNameOf(value),
         };
         return Truncate(text);
     }
@@ -282,8 +317,8 @@ internal static class HistoryChangeSummarizer
 
     private static string FormatDouble(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static string Truncate(string text)
-        => text.Length <= MaxTextLength ? text : text[..(MaxTextLength - 3)] + "...";
+    private static string Truncate(string text) =>
+        text.Length <= MaxTextLength ? text : text[..(MaxTextLength - 3)] + "...";
 
     // The same copy detection AgentEditFollower uses: an apply_edit may swap untouched nested objects.
     internal static bool IsWithin(CoreObject obj, HashSet<CoreObject> roots)
@@ -291,7 +326,11 @@ internal static class HistoryChangeSummarizer
         if (roots.Contains(obj))
             return true;
 
-        for (IHierarchical? current = (obj as IHierarchical)?.HierarchicalParent; current is not null; current = current.HierarchicalParent)
+        for (
+            IHierarchical? current = (obj as IHierarchical)?.HierarchicalParent;
+            current is not null;
+            current = current.HierarchicalParent
+        )
         {
             if (current is CoreObject core && roots.Contains(core))
                 return true;
@@ -300,8 +339,11 @@ internal static class HistoryChangeSummarizer
         return false;
     }
 
-    internal static bool IsEqualCopy(object? original, CoreObject copy)
-        => original is CoreObject source
-           && source.GetType() == copy.GetType()
-           && JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(source), CoreSerializer.SerializeToJsonObject(copy));
+    internal static bool IsEqualCopy(object? original, CoreObject copy) =>
+        original is CoreObject source
+        && source.GetType() == copy.GetType()
+        && JsonNode.DeepEquals(
+            CoreSerializer.SerializeToJsonObject(source),
+            CoreSerializer.SerializeToJsonObject(copy)
+        );
 }

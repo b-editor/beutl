@@ -25,32 +25,41 @@ public partial class PlayerViewModel
     private void InitializeEditingStage()
     {
         AreEditingHandlesShown = IsMoveMode
-            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView,
-                static (move, playing, path, frameOnly) => move && !playing && !path && !frameOnly)
+            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView, static (move, playing, path, frameOnly) =>
+                move && !playing && !path && !frameOnly
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         // Without handles the whole chain shows.
-        _editingStageEffect = _editorSelection.SelectedObject
-            .CombineLatest(AreEditingHandlesShown,
-                static (selected, shown) => shown ? selected as IEditingStageProvider : null)
+        _editingStageEffect = _editorSelection
+            .SelectedObject.CombineLatest(AreEditingHandlesShown, static (selected, shown) =>
+                shown ? selected as IEditingStageProvider : null
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        _editingStageEffect.Skip(1).Subscribe(_ =>
-        {
-            if (!IsPlaybackActive)
-                QueueRender();
-        }).DisposeWith(_disposables);
+        _editingStageEffect
+            .Skip(1)
+            .Subscribe(_ =>
+            {
+                if (!IsPlaybackActive)
+                    QueueRender();
+            })
+            .DisposeWith(_disposables);
         ShownEditingStage.DisposeWith(_disposables);
     }
 
     // The effects acting on what the stage's effect gives. Null when none does, as the stage is then the whole frame.
-    private static IReadOnlySet<EngineObject>? GetEditingStageDisabledEffects(IEditingStageProvider? stage)
-        => stage is FilterEffect effect && FilterEffectOrder.After(effect) is { Count: > 0 } after ? after : null;
+    private static IReadOnlySet<EngineObject>? GetEditingStageDisabledEffects(IEditingStageProvider? stage) =>
+        stage is FilterEffect effect && FilterEffectOrder.After(effect) is { Count: > 0 } after ? after : null;
 
     private static EngineObject? FindEditingGraph(FilterEffect effect)
     {
         EngineObject? graph = null;
-        for (IHierarchical? parent = effect.FindHierarchicalParent<GraphModel>(); parent is not null; parent = parent.HierarchicalParent)
+        for (
+            IHierarchical? parent = effect.FindHierarchicalParent<GraphModel>();
+            parent is not null;
+            parent = parent.HierarchicalParent
+        )
         {
             if (parent is GraphModel { HierarchicalParent: EngineObject owner } && owner is INodeGraphHost)
                 graph = owner;
@@ -60,7 +69,8 @@ public partial class PlayerViewModel
 
     internal Matrix? GetEditingGraphTransform(FilterEffect effect, MediaTime time)
     {
-        if (FindEditingGraph(effect) is null) return Matrix.Identity;
+        if (FindEditingGraph(effect) is null)
+            return Matrix.Identity;
 
         MediaTime displayedTime = time.RoundToFrame(GetFrameRate(), MidpointRounding.AwayFromZero);
         return _graphEditingFrame is { } frame && ReferenceEquals(frame.Effect, effect) && frame.Time == displayedTime

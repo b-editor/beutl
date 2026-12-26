@@ -35,7 +35,9 @@ internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter
     private const int RowAlignment = 256;
 
     private static readonly nint s_textureDescriptorClass = MacNative.GetClass("MTLTextureDescriptor");
-    private static readonly nint s_descriptorSelector = MacNative.Selector("texture2DDescriptorWithPixelFormat:width:height:mipmapped:");
+    private static readonly nint s_descriptorSelector = MacNative.Selector(
+        "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"
+    );
     private static readonly nint s_setUsage = MacNative.Selector("setUsage:");
     private static readonly nint s_newTexture = MacNative.Selector("newTextureWithDescriptor:iosurface:plane:");
     private static readonly nint s_newCommandQueue = MacNative.Selector("newCommandQueue");
@@ -99,10 +101,17 @@ internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter
 
     public string Kind => "iosurface";
 
-    public bool TryExport(void* info, out SharedTextureFrame frame, out string? failure)
-        => TryExport(((cef_accelerated_paint_info_mac*)info)->shared_texture_io_surface, out frame, out failure);
+    public bool TryExport(void* info, out SharedTextureFrame frame, out string? failure) =>
+        TryExport(((cef_accelerated_paint_info_mac*)info)->shared_texture_io_surface, out frame, out failure);
 
-    public bool TryReadPixels(void* info, void* destination, long capacity, out int width, out int height, out string? failure)
+    public bool TryReadPixels(
+        void* info,
+        void* destination,
+        long capacity,
+        out int width,
+        out int height,
+        out string? failure
+    )
     {
         nint surface = ((cef_accelerated_paint_info_mac*)info)->shared_texture_io_surface;
         width = (int)IOSurfaceNative.IOSurfaceGetWidth(surface);
@@ -133,7 +142,12 @@ internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter
             int rowBytes = (int)IOSurfaceNative.IOSurfaceGetBytesPerRow(surface);
             for (int y = 0; y < height; y++)
             {
-                Buffer.MemoryCopy(source + ((long)y * rowBytes), (byte*)destination + ((long)y * width * 4), width * 4, width * 4);
+                Buffer.MemoryCopy(
+                    source + ((long)y * rowBytes),
+                    (byte*)destination + ((long)y * width * 4),
+                    width * 4,
+                    width * 4
+                );
             }
         }
         finally
@@ -179,7 +193,11 @@ internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter
 
             sourceTexture = NewTexture(source, width, height, MtlTextureUsageShaderRead);
             destinationTexture = NewTexture(
-                destination, width, height, MtlTextureUsageShaderRead | MtlTextureUsageShaderWrite | MtlTextureUsageRenderTarget);
+                destination,
+                width,
+                height,
+                MtlTextureUsageShaderRead | MtlTextureUsageShaderWrite | MtlTextureUsageRenderTarget
+            );
             if (sourceTexture == 0 || destinationTexture == 0)
             {
                 failure = "Metal could not open the frame's surface as a texture.";
@@ -234,7 +252,13 @@ internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter
     private nint NewTexture(nint surface, int width, int height, nuint usage)
     {
         nint descriptor = MacNative.Send(
-            s_textureDescriptorClass, s_descriptorSelector, MtlPixelFormatBgra8Unorm, (nuint)width, (nuint)height, 0);
+            s_textureDescriptorClass,
+            s_descriptorSelector,
+            MtlPixelFormatBgra8Unorm,
+            (nuint)width,
+            (nuint)height,
+            0
+        );
         if (descriptor == 0)
         {
             return 0;

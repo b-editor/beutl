@@ -193,7 +193,12 @@ public sealed class OutputPickerOpenStateTests
     private static (Window Window, OutputTabView View) Show(OutputTabViewModel tab)
     {
         var view = new OutputTabView { DataContext = tab };
-        var window = new Window { Content = view, Width = 380, Height = 640 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 380,
+            Height = 640,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         return (window, view);
@@ -225,14 +230,14 @@ public sealed class OutputPickerOpenStateTests
 
     private static bool StoredShowPresets() => Preferences.Default.Get(OutputPickerViewModel.ShowPresetsKey, true);
 
-    private static OutputPickerFlyoutPresenter? PickerOf(Window window)
-        => window.OpenedPopups.Select(popup => popup.Child).OfType<OutputPickerFlyoutPresenter>().SingleOrDefault();
+    private static OutputPickerFlyoutPresenter? PickerOf(Window window) =>
+        window.OpenedPopups.Select(popup => popup.Child).OfType<OutputPickerFlyoutPresenter>().SingleOrDefault();
 
-    private static ListBox ListOf(OutputPickerFlyoutPresenter presenter, string name)
-        => presenter.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == name);
+    private static ListBox ListOf(OutputPickerFlyoutPresenter presenter, string name) =>
+        presenter.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == name);
 
-    private static ToggleButton TabButtonOf(OutputPickerFlyoutPresenter presenter, string name)
-        => presenter.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == name);
+    private static ToggleButton TabButtonOf(OutputPickerFlyoutPresenter presenter, string name) =>
+        presenter.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == name);
 
     private static PinnableLibraryItem RowOf(OutputPickerFlyoutPresenter presenter, OutputProfileItem profile)
     {
@@ -241,8 +246,8 @@ public sealed class OutputPickerOpenStateTests
         return row;
     }
 
-    private static bool IsRowSelected(ListBox list, PinnableLibraryItem row)
-        => list.ContainerFromItem(row) is ListBoxItem { IsSelected: true };
+    private static bool IsRowSelected(ListBox list, PinnableLibraryItem row) =>
+        list.ContainerFromItem(row) is ListBoxItem { IsSelected: true };
 
     // Renders until the control is what a click at its center reaches, then clicks there.
     private static void ClickWhereShown(Control control)
@@ -259,10 +264,11 @@ public sealed class OutputPickerOpenStateTests
     private static bool IsHit(Control control)
     {
         TopLevel? topLevel = TopLevel.GetTopLevel(control);
-        if (topLevel == null) return false;
+        if (topLevel == null)
+            return false;
         Point center = HeadlessTestHelpers.Center(control, topLevel);
         return topLevel.InputHitTest(center) is Visual hit
-               && (ReferenceEquals(hit, control) || hit.GetVisualAncestors().Contains(control));
+            && (ReferenceEquals(hit, control) || hit.GetVisualAncestors().Contains(control));
     }
 
     [AvaloniaTest]
@@ -318,7 +324,9 @@ public sealed class OutputPickerOpenStateTests
         {
             OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
             ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
-            PinnableLibraryItem otherRow = presenter.ProfileItems!.First(item => !ReferenceEquals(item.UserData, current));
+            PinnableLibraryItem otherRow = presenter.ProfileItems!.First(item =>
+                !ReferenceEquals(item.UserData, current)
+            );
 
             // A row shows its pin only while the pointer is over the row.
             Control otherContainer = profileList.ContainerFromItem(otherRow)!;
@@ -333,7 +341,9 @@ public sealed class OutputPickerOpenStateTests
             ClickWhereShown(pinButton);
             HeadlessTestHelpers.Render(2);
 
-            PinnableLibraryItem currentRow = presenter.ProfileItems!.Single(item => ReferenceEquals(item.UserData, current));
+            PinnableLibraryItem currentRow = presenter.ProfileItems!.Single(item =>
+                ReferenceEquals(item.UserData, current)
+            );
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(presenter.SelectedProfile, Is.SameAs(currentRow));
@@ -377,7 +387,9 @@ public sealed class OutputPickerOpenStateTests
             await HeadlessTestHelpers.WaitUntilAsync(() => presenter.ProfileItems!.Count == 3);
             HeadlessTestHelpers.Render(2);
 
-            PinnableLibraryItem currentRow = presenter.ProfileItems!.Single(item => ReferenceEquals(item.UserData, current));
+            PinnableLibraryItem currentRow = presenter.ProfileItems!.Single(item =>
+                ReferenceEquals(item.UserData, current)
+            );
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(presenter.SelectedProfile, Is.SameAs(currentRow));

@@ -26,7 +26,11 @@ public sealed class GainNode : AudioNode
     }
 
     // Owns and disposes `input`; emits a fresh buffer.
-    private static AudioBuffer ProcessAnimatedGain(IProperty<float> gain, AudioBuffer input, AudioProcessContext context)
+    private static AudioBuffer ProcessAnimatedGain(
+        IProperty<float> gain,
+        AudioBuffer input,
+        AudioProcessContext context
+    )
     {
         using (input)
         {
@@ -44,11 +48,7 @@ public sealed class GainNode : AudioNode
 
                     var chunkRange = context.GetChunkRange(processed, chunkSize);
 
-                    context.AnimationSampler.SampleBuffer(
-                        gain,
-                        chunkRange,
-                        context.SampleRate,
-                        chunkGains);
+                    context.AnimationSampler.SampleBuffer(gain, chunkRange, context.SampleRate, chunkGains);
 
                     // Convert from percentage (0-100) to factor (0-1)
                     for (int i = 0; i < chunkSize; i++)

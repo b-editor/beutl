@@ -33,7 +33,8 @@ public sealed class DuplicateIdReportTests
             // Without saving, so that the close finds what the save did not.
             Assert.That(
                 await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges),
-                Is.True);
+                Is.True
+            );
 
             Assert.That(logs.Messages, Has.Count.EqualTo(2));
             Assert.Multiple(() =>
@@ -50,7 +51,11 @@ public sealed class DuplicateIdReportTests
 
     private static Element AddElement(Scene scene, Guid? id = null)
     {
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(scene.Children.Count) }, Length = { Value = MediaTime.FromSeconds(1) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(scene.Children.Count) },
+            Length = { Value = MediaTime.FromSeconds(1) },
+        };
         if (id is { } given)
             element.Id.Value = given;
         string file = $"{Guid.NewGuid():N}.belm";
@@ -67,15 +72,21 @@ public sealed class DuplicateIdReportTests
 
         public List<string> Messages { get; } = [];
 
-        public ILogger CreateLogger(string categoryName)
-            => categoryName == typeof(DuplicateIds).FullName ? this : NullLogger.Instance;
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName == typeof(DuplicateIds).FullName ? this : NullLogger.Instance;
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => !_disposed && logLevel >= LogLevel.Warning;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
         {
             if (IsEnabled(logLevel))
                 Messages.Add(formatter(state, exception));

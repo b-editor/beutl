@@ -13,9 +13,9 @@ public sealed class SKSLShader : IDisposable
         _effect = effect;
     }
 
-    public static SKSLShader Create(string sksl)
-        => Compile(sksl, out string? errorText)
-           ?? throw new InvalidOperationException($"Failed to compile SKSL shader: {errorText}");
+    public static SKSLShader Create(string sksl) =>
+        Compile(sksl, out string? errorText)
+        ?? throw new InvalidOperationException($"Failed to compile SKSL shader: {errorText}");
 
     public static bool TryCreate(string sksl, out SKSLShader? shader, out string? errorText)
     {
@@ -61,10 +61,7 @@ public sealed class SKSLShader : IDisposable
     /// Renders a configured runtime shader over the complete backing buffer of an existing target.
     /// The caller retains ownership of <paramref name="target"/>, including when rendering fails.
     /// </summary>
-    public void RenderToTarget(
-        CustomFilterEffectContext context,
-        SKSLShaderBuilder builder,
-        EffectTarget target)
+    public void RenderToTarget(CustomFilterEffectContext context, SKSLShaderBuilder builder, EffectTarget target)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(context);
@@ -74,7 +71,8 @@ public sealed class SKSLShader : IDisposable
         {
             throw new ArgumentException(
                 "The builder must be created by the shader used for rendering.",
-                nameof(builder));
+                nameof(builder)
+            );
         }
         if (target.RenderTarget is null || target.Placement.Scale.IsUnbounded)
             throw new ArgumentException("The target must be materialized with a concrete scale.", nameof(target));
@@ -85,22 +83,19 @@ public sealed class SKSLShader : IDisposable
         canvas.Clear();
         using (canvas.PushDeviceSpace())
         {
-            canvas.Canvas.DrawRect(
-                SKRect.Create(target.RenderTarget.Width, target.RenderTarget.Height),
-                paint);
+            canvas.Canvas.DrawRect(SKRect.Create(target.RenderTarget.Width, target.RenderTarget.Height), paint);
         }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _effect.Dispose();
     }
 
-    internal SKShader Build(
-        SKRuntimeEffectUniforms uniforms,
-        SKRuntimeEffectChildren children)
+    internal SKShader Build(SKRuntimeEffectUniforms uniforms, SKRuntimeEffectChildren children)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         return _effect.MakeShader(uniforms, children);

@@ -29,7 +29,7 @@ public sealed class AbsentPropertyDefaultTests
         typeof(RectShape),
         typeof(GeometryShape),
         typeof(SourceSound),
-        typeof(EqualizerEffect)
+        typeof(EqualizerEffect),
     ];
 
     [TestCaseSource(nameof(s_typesWithConstructorValues))]
@@ -53,8 +53,11 @@ public sealed class AbsentPropertyDefaultTests
         Assert.Multiple(() =>
         {
             // Each member that holds an object or a list holds what a new instance has.
-            foreach (IProperty property in expected.Properties.Where(
-                         property => !property.ValueType.IsValueType && property.ValueType != typeof(string)))
+            foreach (
+                IProperty property in expected.Properties.Where(property =>
+                    !property.ValueType.IsValueType && property.ValueType != typeof(string)
+                )
+            )
             {
                 IProperty actualProperty = actual.Properties.Single(item => item.Name == property.Name);
                 if (property is IListProperty expectedItems)
@@ -80,7 +83,8 @@ public sealed class AbsentPropertyDefaultTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: InsertElementWith(inserted),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         var text = (TextBlock)scene.Children.Single().Objects.Single();
@@ -96,7 +100,8 @@ public sealed class AbsentPropertyDefaultTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: InsertElementWith<SourceSound>(),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         var sound = (SourceSound)scene.Children.Single().Objects.Single();
@@ -112,7 +117,8 @@ public sealed class AbsentPropertyDefaultTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: InsertElementWith<TextBlock>(),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         var text = (TextBlock)scene.Children.Single().Objects.Single();
@@ -133,17 +139,22 @@ public sealed class AbsentPropertyDefaultTests
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(CoreObject.Id)] = sound.Id.Value.ToString(),
-                        [nameof(SourceSound.ChannelMap)] = null
-                    })
-                })
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = sound.Id.Value.ToString(),
+                                [nameof(SourceSound.ChannelMap)] = null,
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.That(sound.ChannelMap.Value, Is.EqualTo(AudioChannelMap.Auto));
@@ -155,21 +166,20 @@ public sealed class AbsentPropertyDefaultTests
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(Element.Start)] = "00:00:00",
-                [nameof(Element.Length)] = "00:00:01",
-                [nameof(Element.Objects)] = new JsonArray(objects)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    [nameof(Element.Start)] = "00:00:00",
+                    [nameof(Element.Length)] = "00:00:01",
+                    [nameof(Element.Objects)] = new JsonArray(objects),
+                }
+            ),
         };
     }
 
     private static JsonObject NewObject(Type type)
     {
-        return new JsonObject
-        {
-            ["$type"] = IdentityHelper.WriteDiscriminator(type)
-        };
+        return new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(type) };
     }
 }

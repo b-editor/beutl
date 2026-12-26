@@ -19,8 +19,7 @@ public class EngineResourceHandleVisibilityTests
         Assert.Multiple(() =>
         {
             Assert.That(handle.Version, Is.Zero);
-            Assert.That(
-                handle.Read(_ => Assert.Fail("an empty handle lent out a resource")), Is.False);
+            Assert.That(handle.Read(_ => Assert.Fail("an empty handle lent out a resource")), Is.False);
             Assert.That(handle.Read(_ => "read the resource", "no resource"), Is.EqualTo("no resource"));
             Assert.That(
                 handle.Project<ChildResource>(_ =>
@@ -28,7 +27,8 @@ public class EngineResourceHandleVisibilityTests
                     Assert.Fail("an empty handle lent out a resource");
                     return null;
                 }),
-                Is.Null);
+                Is.Null
+            );
         });
     }
 

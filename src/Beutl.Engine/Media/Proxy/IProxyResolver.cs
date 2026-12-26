@@ -7,8 +7,8 @@ public interface IProxyResolver
 {
     ProxyResolution? Resolve(Uri sourceUri, ProxyPreset preferredPreset);
 
-    ProxyResolution? Resolve(Uri sourceUri, ProxyPreset preferredPreset, VideoDeinterlaceOptions deinterlace)
-        => deinterlace.Normalize() == VideoDeinterlaceOptions.Default ? Resolve(sourceUri, preferredPreset) : null;
+    ProxyResolution? Resolve(Uri sourceUri, ProxyPreset preferredPreset, VideoDeinterlaceOptions deinterlace) =>
+        deinterlace.Normalize() == VideoDeinterlaceOptions.Default ? Resolve(sourceUri, preferredPreset) : null;
 
     /// <summary>
     /// A version that starts at 0 and increases only when this source's own proxy entries change.
@@ -38,9 +38,14 @@ public sealed record ProxyResolution(
     ProxyFingerprint Source,
     ProxyPreset Preset,
     PixelSize OriginalLogicalFrameSize,
-    PixelSize ProxyDecodedFrameSize)
+    PixelSize ProxyDecodedFrameSize
+)
 {
-    public VideoDeinterlaceOptions Deinterlace { get; init => field = value.Normalize(); }
+    public VideoDeinterlaceOptions Deinterlace
+    {
+        get;
+        init => field = value.Normalize();
+    }
 
     public VideoFieldOrder DetectedFieldOrder { get; init; }
 
@@ -57,8 +62,6 @@ public sealed record ProxyResolution(
     {
         int originalLongEdge = Math.Max(originalLogicalFrameSize.Width, originalLogicalFrameSize.Height);
         int proxyLongEdge = Math.Max(proxyDecodedFrameSize.Width, proxyDecodedFrameSize.Height);
-        return originalLongEdge == 0 || proxyLongEdge == 0
-            ? 1f
-            : (float)proxyLongEdge / originalLongEdge;
+        return originalLongEdge == 0 || proxyLongEdge == 0 ? 1f : (float)proxyLongEdge / originalLongEdge;
     }
 }

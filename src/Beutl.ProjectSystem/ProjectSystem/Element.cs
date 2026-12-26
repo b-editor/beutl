@@ -96,7 +96,8 @@ public partial class Element : Hierarchical, INotifyEdited
     public IProperty<bool> IsEnabled { get; } = Property.CreateValue(true);
 
     [Display(Name = nameof(Strings.MatteSource), ResourceType = typeof(Strings))]
-    public IProperty<MatteSourceKind> MatteSourceKind { get; } = Property.CreateValue(ProjectSystem.MatteSourceKind.Above);
+    public IProperty<MatteSourceKind> MatteSourceKind { get; } =
+        Property.CreateValue(ProjectSystem.MatteSourceKind.Above);
 
     /// <summary>The explicit source layer, used when MatteSourceKind is Layer.</summary>
     public IProperty<int?> MatteSourceZIndex { get; } = Property.CreateValue<int?>(null);
@@ -104,7 +105,8 @@ public partial class Element : Hierarchical, INotifyEdited
     [Display(Name = nameof(Strings.TrackMatte), ResourceType = typeof(Strings))]
     public IProperty<MatteMode> MatteMode { get; } = Property.CreateValue(Graphics.MatteMode.None);
 
-    internal bool HasTrackMatte => MatteMode.Value != Graphics.MatteMode.None
+    internal bool HasTrackMatte =>
+        MatteMode.Value != Graphics.MatteMode.None
         && (MatteSourceKind.Value != ProjectSystem.MatteSourceKind.Layer || MatteSourceZIndex.Value.HasValue);
 
     /// <summary>Whether to draw this element in the scene. Hidden elements can still supply a matte.</summary>
@@ -147,7 +149,8 @@ public partial class Element : Hierarchical, INotifyEdited
     /// <summary>Resolves relative sources to the nearest clip layer at the frame's time.</summary>
     public int? GetMatteSourceZIndex(Scene scene, MediaTime time)
     {
-        if (MatteSourceKind.Value == ProjectSystem.MatteSourceKind.Layer) return MatteSourceZIndex.Value;
+        if (MatteSourceKind.Value == ProjectSystem.MatteSourceKind.Layer)
+            return MatteSourceZIndex.Value;
 
         int? nearest = null;
         using var candidates = new PooledList<Element>();
@@ -162,7 +165,8 @@ public partial class Element : Hierarchical, INotifyEdited
                 ProjectSystem.MatteSourceKind.Below => z > ZIndex.Value && (nearest == null || z < nearest),
                 _ => false,
             };
-            if (!closer || !candidate.CoversGraphicsTime(time)) continue;
+            if (!closer || !candidate.CoversGraphicsTime(time))
+                continue;
             nearest = z;
         }
 
@@ -173,10 +177,15 @@ public partial class Element : Hierarchical, INotifyEdited
     // playing covers the time, so a clip that ends on a frame does not cover it with the clip that starts there.
     internal bool CoversGraphicsTime(MediaTime time)
     {
-        if (Range.Contains(time)) return true;
+        if (Range.Contains(time))
+            return true;
         MediaTime tolerance = ElementTransitions.AdjacencyTolerance;
-        if (time < Start.Value - tolerance || time >= Range.End + tolerance
-            || !ElementTransitions.TryGetActive(this, time, out TransitionBoundary boundary)) return false;
+        if (
+            time < Start.Value - tolerance
+            || time >= Range.End + tolerance
+            || !ElementTransitions.TryGetActive(this, time, out TransitionBoundary boundary)
+        )
+            return false;
 
         Element? neighbour = ReferenceEquals(boundary.Outgoing, this) ? boundary.Incoming : boundary.Outgoing;
         return neighbour?.Range.Contains(time) != true;
@@ -221,7 +230,8 @@ public partial class Element : Hierarchical, INotifyEdited
         }
     }
 
-    internal static PortalObject? CreatePairedPortal(EngineObject obj) => obj is IFlowOperator ? new PortalObject() : null;
+    internal static PortalObject? CreatePairedPortal(EngineObject obj) =>
+        obj is IFlowOperator ? new PortalObject() : null;
 
     public void RemoveObject(EngineObject obj)
     {
@@ -272,7 +282,13 @@ public partial class Element : Hierarchical, INotifyEdited
         // Earlier track mattes only had an explicit layer, including null for no source.
         if (!context.Contains(nameof(MatteSourceKind)) && context.Contains(nameof(MatteSourceZIndex)))
             MatteSourceKind.Value = ProjectSystem.MatteSourceKind.Layer;
-        Length.Value = MediaTimeJsonConverter.LengthRead(context, nameof(Start), nameof(Length), Start.Value, Length.Value);
+        Length.Value = MediaTimeJsonConverter.LengthRead(
+            context,
+            nameof(Start),
+            nameof(Length),
+            Start.Value,
+            Length.Value
+        );
         if (context.GetValue<EngineObject[]>(nameof(Objects)) is { } objects)
         {
             Objects.Replace(objects);
@@ -307,9 +323,11 @@ public partial class Element : Hierarchical, INotifyEdited
     {
         foreach (EngineObject obj in Objects)
         {
-            if (!obj.IsEnabled.Value) continue;
+            if (!obj.IsEnabled.Value)
+                continue;
             CompositionTarget t = obj.GetCompositionTarget();
-            if (t != CompositionTarget.Unknown && t != target) continue;
+            if (t != CompositionTarget.Unknown && t != target)
+                continue;
             objects.Add(obj);
         }
     }
@@ -324,13 +342,12 @@ public partial class Element : Hierarchical, INotifyEdited
             obj.TimeRange.Value = newRange;
         }
 
-        if (EnterTransition.Value != null) EnterTransition.Value.TimeRange.Value = newRange;
-        if (ExitTransition.Value != null) ExitTransition.Value.TimeRange.Value = newRange;
+        if (EnterTransition.Value != null)
+            EnterTransition.Value.TimeRange.Value = newRange;
+        if (ExitTransition.Value != null)
+            ExitTransition.Value.TimeRange.Value = newRange;
 
-        Edited?.Invoke(this, new ElementEditedEventArgs
-        {
-            AffectedRange = GetAffectedRanges(newRange, oldRange)
-        });
+        Edited?.Invoke(this, new ElementEditedEventArgs { AffectedRange = GetAffectedRanges(newRange, oldRange) });
     }
 
     private void OnTransitionChanged(PropertyValueChangedEventArgs<ClipTransition?> change)
@@ -379,20 +396,23 @@ public partial class Element : Hierarchical, INotifyEdited
     private void OnObjectAttached(EngineObject obj)
     {
         obj.Edited += OnObjectEdited;
-        if (obj is PortalObject portal) portal.Count.Edited += OnPortalCountEdited;
+        if (obj is PortalObject portal)
+            portal.Count.Edited += OnPortalCountEdited;
         UpdateObjectFromElement(obj);
     }
 
     private void OnObjectDetached(EngineObject obj)
     {
         obj.Edited -= OnObjectEdited;
-        if (obj is PortalObject portal) portal.Count.Edited -= OnPortalCountEdited;
+        if (obj is PortalObject portal)
+            portal.Count.Edited -= OnPortalCountEdited;
     }
 
     // An expression in place of the value counts too.
     private void OnPortalCountEdited(object? sender, EventArgs e)
     {
-        if (HierarchicalParent is not Scene scene) return;
+        if (HierarchicalParent is not Scene scene)
+            return;
 
         // Of several portals, the one that takes rows makes the element a group.
         scene.UpdateGroupElement(this);

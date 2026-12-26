@@ -38,12 +38,21 @@ public sealed class PlayerViewPreviewSamplingTests
     [TearDown]
     public void TearDown() => Config.UseHdrPreview.Value = _savedHdr;
 
-    private static async Task<(EditViewModel Editor, PlayerView View, Window Window)> Open(bool hdr, int width, int height)
+    private static async Task<(EditViewModel Editor, PlayerView View, Window Window)> Open(
+        bool hdr,
+        int width,
+        int height
+    )
     {
         Config.UseHdrPreview.Value = hdr;
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-sampling", width, height);
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         await RenderThread.Dispatcher.InvokeAsync(static () => { });
@@ -56,13 +65,14 @@ public sealed class PlayerViewPreviewSamplingTests
     // Picks a level in the zoom box, or fit for null.
     private static void ZoomTo(PlayerView view, double? level)
     {
-        view.zoomComboBox.SelectedItem = view.zoomComboBox.Items.Cast<PreviewZoomOption>()
+        view.zoomComboBox.SelectedItem = view
+            .zoomComboBox.Items.Cast<PreviewZoomOption>()
             .Single(option => option.Level == level);
         HeadlessTestHelpers.Settle();
     }
 
-    private static BitmapInterpolationMode Sampling(PlayerView view)
-        => view.hdrView is { } hdr ? hdr.InterpolationMode : ((BitmapView)view.image).InterpolationMode;
+    private static BitmapInterpolationMode Sampling(PlayerView view) =>
+        view.hdrView is { } hdr ? hdr.InterpolationMode : ((BitmapView)view.image).InterpolationMode;
 
     [AvaloniaTest]
     [TestCase(false)]
@@ -169,16 +179,25 @@ public sealed class PlayerViewPreviewSamplingTests
         rect.Width.Value = 800;
         rect.Height.Value = 500;
         rect.Fill.Value = new SolidColorBrush(Colors.White);
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(8), 0, new ElementSource.EngineObject(() => rect))], CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(8),
+                        0,
+                        new ElementSource.EngineObject(() => rect)
+                    ),
+                ],
+                CancellationToken.None
+            );
         HeadlessTestHelpers.Settle();
         editor.GetRequiredService<IEditorSelection>().Select(null);
         HeadlessTestHelpers.Settle();
 
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.AfterRendered
-            .Take(1)
-            .Subscribe(_ => rendered.TrySetResult());
+        using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
         editor.Player.QueuePreviewRender();
         await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         HeadlessTestHelpers.Render();
@@ -190,8 +209,12 @@ public sealed class PlayerViewPreviewSamplingTests
     {
         double scale = view.image.Bounds.Width / 1920;
         Point before = view.image.TranslatePoint(new Point(560 * scale, 540 * scale), window)!.Value;
-        Point middle = view.previewViewport.TranslatePoint(
-            new Point(view.previewViewport.Bounds.Width / 2, view.previewViewport.Bounds.Height / 2), window)!.Value;
+        Point middle = view
+            .previewViewport.TranslatePoint(
+                new Point(view.previewViewport.Bounds.Width / 2, view.previewViewport.Bounds.Height / 2),
+                window
+            )!
+            .Value;
         editor.Player.FrameMatrix.Value *= BtlMatrix.CreateTranslation((float)(middle.X - before.X), 0);
         HeadlessTestHelpers.Settle();
         HeadlessTestHelpers.Render();
@@ -215,11 +238,16 @@ public sealed class PlayerViewPreviewSamplingTests
         }
 
         (int R, int G, int B) background = Pixel(first);
-        int between = 0, onBackground = 0, white = 0;
+        int between = 0,
+            onBackground = 0,
+            white = 0;
         for (int x = first; x < (int)edge.X + 48; x++)
         {
             (int r, int g, int b) = Pixel(x);
-            if (Math.Max(Math.Abs(r - background.R), Math.Max(Math.Abs(g - background.G), Math.Abs(b - background.B))) <= 8)
+            if (
+                Math.Max(Math.Abs(r - background.R), Math.Max(Math.Abs(g - background.G), Math.Abs(b - background.B)))
+                <= 8
+            )
                 onBackground++;
             else if (Math.Min(r, Math.Min(g, b)) >= 247)
                 white++;

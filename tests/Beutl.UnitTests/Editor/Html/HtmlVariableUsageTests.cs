@@ -9,7 +9,14 @@ public sealed class HtmlVariableUsageTests
 
     // Two clips, a and b, in a root that holds them, and one element that no clip holds.
     private static string Page(
-        string a = "", string b = "", string outside = "", string css = "", string body = "", string html = "", string root = "") => $$"""
+        string a = "",
+        string b = "",
+        string outside = "",
+        string css = "",
+        string body = "",
+        string html = "",
+        string root = ""
+    ) => $$"""
         <!doctype html>
         <html {{html}}>
         <head><style>{{css}}</style></head>
@@ -23,7 +30,8 @@ public sealed class HtmlVariableUsageTests
         </html>
         """;
 
-    private static IReadOnlyCollection<string> ClipsOf(string html, string id = "x") => HtmlVariableUsage.Read(html, [id]).ClipsOf(id);
+    private static IReadOnlyCollection<string> ClipsOf(string html, string id = "x") =>
+        HtmlVariableUsage.Read(html, [id]).ClipsOf(id);
 
     [TestCase("""<h1 data-var-text="x">One</h1>""")]
     [TestCase("""<img data-var-src="x">""")]
@@ -74,7 +82,10 @@ public sealed class HtmlVariableUsageTests
     [Test]
     public void The_declaration_is_not_a_tie()
     {
-        string html = Page(html: """data-composition-variables='[{"id":"x","type":"string"}]'""", a: """<p data-var="x"></p>""");
+        string html = Page(
+            html: """data-composition-variables='[{"id":"x","type":"string"}]'""",
+            a: """<p data-var="x"></p>"""
+        );
 
         Assert.That(ClipsOf(html), Is.EquivalentTo(new[] { "a" }));
     }
@@ -85,8 +96,14 @@ public sealed class HtmlVariableUsageTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ClipsOf(Page(a: """<p style="color: var(--x)"></p>""")), Is.EquivalentTo(new[] { "a" }));
-            Assert.That(ClipsOf(Page(a: """<p style="color: var( --x , red )"></p>""")), Is.EquivalentTo(new[] { "a" }));
-            Assert.That(ClipsOf(Page(a: """<p style="color: var(--y, var(--x))"></p>""")), Is.EquivalentTo(new[] { "a" }));
+            Assert.That(
+                ClipsOf(Page(a: """<p style="color: var( --x , red )"></p>""")),
+                Is.EquivalentTo(new[] { "a" })
+            );
+            Assert.That(
+                ClipsOf(Page(a: """<p style="color: var(--y, var(--x))"></p>""")),
+                Is.EquivalentTo(new[] { "a" })
+            );
             Assert.That(ClipsOf(Page(b: """<svg><rect fill="var(--x)"/></svg>""")), Is.EquivalentTo(new[] { "b" }));
             Assert.That(ClipsOf(Page(a: """<p style="color: var(--xx)"></p>""")), Is.Empty);
         }
@@ -138,10 +155,15 @@ public sealed class HtmlVariableUsageTests
     public void Nesting_that_multiplies_a_selector_is_not_expanded()
     {
         // Each level puts the whole selector of the level above it in twenty times: expanded, the last would not fit in memory.
-        string css = string.Concat(Enumerable.Repeat("& & & & & & & & & & & & & & & & & & & & { ", 14))
-            + "color: var(--x)" + new string('}', 14);
+        string css =
+            string.Concat(Enumerable.Repeat("& & & & & & & & & & & & & & & & & & & & { ", 14))
+            + "color: var(--x)"
+            + new string('}', 14);
 
-        Assert.That(ClipsOf(Page(css: $".title {{ {css} }}", a: """<p class="title"></p>""")), Is.EquivalentTo(s_everywhere));
+        Assert.That(
+            ClipsOf(Page(css: $".title {{ {css} }}", a: """<p class="title"></p>""")),
+            Is.EquivalentTo(s_everywhere)
+        );
     }
 
     [Test]
@@ -196,12 +218,19 @@ public sealed class HtmlVariableUsageTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ClipsOf(Page(root: """data-var-color="x" """)), Is.EquivalentTo(s_everywhere), "root");
-            Assert.That(ClipsOf(Page(body: """style="background: var(--x)" """)), Is.EquivalentTo(s_everywhere), "body");
+            Assert.That(
+                ClipsOf(Page(body: """style="background: var(--x)" """)),
+                Is.EquivalentTo(s_everywhere),
+                "body"
+            );
             Assert.That(ClipsOf(Page(html: """data-theme="x" """)), Is.EquivalentTo(s_everywhere), "html");
             Assert.That(
-                ClipsOf("""<body data-composition-id="m"><div data-var="x"><p id="a" data-start="0"></p></div><p id="b" data-start="1"></p></body>"""),
+                ClipsOf(
+                    """<body data-composition-id="m"><div data-var="x"><p id="a" data-start="0"></p></div><p id="b" data-start="1"></p></body>"""
+                ),
                 Is.EquivalentTo(s_everywhere),
-                "a wrapper that holds a clip");
+                "a wrapper that holds a clip"
+            );
         }
     }
 
@@ -221,7 +250,11 @@ public sealed class HtmlVariableUsageTests
     [Test]
     public void A_variable_that_two_clips_name_stays_with_both()
     {
-        string html = Page(a: """<p data-var="x"></p>""", b: """<p style="color: var(--x)"></p>""", css: "#note { color: red }");
+        string html = Page(
+            a: """<p data-var="x"></p>""",
+            b: """<p style="color: var(--x)"></p>""",
+            css: "#note { color: red }"
+        );
 
         Assert.That(ClipsOf(html), Is.EquivalentTo(new[] { "a", "b" }));
     }
@@ -231,8 +264,14 @@ public sealed class HtmlVariableUsageTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ClipsOf(Page(a: """<template><p data-var="x"></p></template>""")), Is.EquivalentTo(new[] { "a" }));
-            Assert.That(ClipsOf(Page(outside: """<template><p data-var="x"></p></template>""")), Is.EquivalentTo(s_everywhere));
+            Assert.That(
+                ClipsOf(Page(a: """<template><p data-var="x"></p></template>""")),
+                Is.EquivalentTo(new[] { "a" })
+            );
+            Assert.That(
+                ClipsOf(Page(outside: """<template><p data-var="x"></p></template>""")),
+                Is.EquivalentTo(s_everywhere)
+            );
         }
     }
 
@@ -263,7 +302,8 @@ public sealed class HtmlVariableUsageTests
         string html = Page(
             a: """<h1 data-var-text="first"></h1><img data-var-src="logo">""",
             b: """<p data-var="road1"></p>""",
-            css: ".clip { color: var(--accent) }");
+            css: ".clip { color: var(--accent) }"
+        );
 
         HtmlVariableUsage usage = HtmlVariableUsage.Read(html, ["first", "logo", "road1", "accent", "unused"]);
 

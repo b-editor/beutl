@@ -55,14 +55,17 @@ public class SubFrameResizeClampTests
         soundSource.ReadFrom(new Uri(path));
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementAddResult added = await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(1),
-            Layer: 0,
-            Source: new ElementSource.EngineObject(() => new SourceSound
-            {
-                Source = { Value = soundSource },
-            }))], CancellationToken.None);
+        ElementAddResult added = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(1),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new SourceSound { Source = { Value = soundSource } })
+                ),
+            ],
+            CancellationToken.None
+        );
         Assert.That(added.IsSuccess, Is.True);
         HeadlessTestHelpers.Settle();
 
@@ -77,10 +80,12 @@ public class SubFrameResizeClampTests
         Assert.That(viewModel!.HasOriginalDuration(), Is.True);
         MediaTime? original = SlippableMedia.GetOriginalDuration(element, TestShell.Decoders);
         Assert.That(original, Is.EqualTo(SubFrameAudioDuration));
-        Assert.That(original!.Value.RoundToFrame(new Rational(30), MidpointRounding.ToNegativeInfinity), Is.EqualTo(MediaTime.Zero),
-            "The scenario requires an original duration shorter than one project frame.");
-        Assert.That(timeline.IsRippleEnabled.Value, Is.False,
-            "The telemetry crash is the non-ripple path.");
+        Assert.That(
+            original!.Value.RoundToFrame(new Rational(30), MidpointRounding.ToNegativeInfinity),
+            Is.EqualTo(MediaTime.Zero),
+            "The scenario requires an original duration shorter than one project frame."
+        );
+        Assert.That(timeline.IsRippleEnabled.Value, Is.False, "The telemetry crash is the non-ripple path.");
 
         viewModel.ChangeToOriginalDuration.Execute();
 
@@ -94,13 +99,19 @@ public class SubFrameResizeClampTests
             surfaced = Unwrap(ex);
         }
 
-        Assert.That(surfaced, Is.Null,
-            $"The resize must be clamped at the service boundary instead of escaping to the dispatcher, but got: {surfaced}");
+        Assert.That(
+            surfaced,
+            Is.Null,
+            $"The resize must be clamped at the service boundary instead of escaping to the dispatcher, but got: {surfaced}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.Zero));
-            Assert.That(element.Length.Value, Is.EqualTo(OneFrameAt30),
-                "the sub-frame original duration is floored to one frame at the project rate");
+            Assert.That(
+                element.Length.Value,
+                Is.EqualTo(OneFrameAt30),
+                "the sub-frame original duration is floored to one frame at the project rate"
+            );
         });
     }
 
@@ -114,11 +125,17 @@ public class SubFrameResizeClampTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("resize-zero-width");
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementAddResult added = await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.FromSeconds(1),
-            Length: MediaTime.FromSeconds(2),
-            Layer: 0,
-            Source: new ElementSource.EngineObject(() => new Beutl.Graphics.Shapes.RectShape()))], CancellationToken.None);
+        ElementAddResult added = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.FromSeconds(1),
+                    Length: MediaTime.FromSeconds(2),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new Beutl.Graphics.Shapes.RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Assert.That(added.IsSuccess, Is.True);
         HeadlessTestHelpers.Settle();
 
@@ -127,8 +144,7 @@ public class SubFrameResizeClampTests
         Assert.That(timeline, Is.Not.Null, "The editor must open with a timeline tool tab.");
         var viewModel = timeline!.GetViewModelFor(element);
         Assert.That(viewModel, Is.Not.Null, "The timeline must create an ElementViewModel for the clip.");
-        Assert.That(timeline.IsRippleEnabled.Value, Is.False,
-            "The telemetry crash is the non-ripple path.");
+        Assert.That(timeline.IsRippleEnabled.Value, Is.False, "The telemetry crash is the non-ripple path.");
 
         // The drag visual collapsed the clip to zero width; keep the left edge pinned at the
         // element's start so the submission only degenerates the length.
@@ -147,13 +163,19 @@ public class SubFrameResizeClampTests
             surfaced = Unwrap(ex);
         }
 
-        Assert.That(surfaced, Is.Null,
-            $"A zero-length resize submission must be floored at the service boundary, but got: {surfaced}");
+        Assert.That(
+            surfaced,
+            Is.Null,
+            $"A zero-length resize submission must be floored at the service boundary, but got: {surfaced}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
-            Assert.That(element.Length.Value, Is.EqualTo(OneFrameAt30),
-                "the zero-frame width is floored to one frame at the project rate");
+            Assert.That(
+                element.Length.Value,
+                Is.EqualTo(OneFrameAt30),
+                "the zero-frame width is floored to one frame at the project rate"
+            );
         });
     }
 
@@ -168,9 +190,17 @@ public class SubFrameResizeClampTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"left-edge-{ripple}-{endSeconds}");
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         MediaTime end = MediaTime.FromSeconds(endSeconds);
-        ElementAddResult added = await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero, Length: end, Layer: 0,
-            Source: new ElementSource.EngineObject(() => new Beutl.Graphics.Shapes.RectShape()))], CancellationToken.None);
+        ElementAddResult added = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: end,
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new Beutl.Graphics.Shapes.RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Assert.That(added.IsSuccess, Is.True);
         HeadlessTestHelpers.Settle();
         Element element = editor.Scene.Children.Single();
@@ -187,16 +217,15 @@ public class SubFrameResizeClampTests
 
     private static Exception Unwrap(Exception ex)
     {
-        while (ex is System.Reflection.TargetInvocationException or AggregateException
-               && ex.InnerException is { } inner)
+        while (
+            ex is System.Reflection.TargetInvocationException or AggregateException && ex.InnerException is { } inner
+        )
         {
             ex = inner;
         }
 
         return ex;
     }
-
-
 
     private static string CreateSubFrameAudioFile()
     {
@@ -227,7 +256,8 @@ public class SubFrameResizeClampTests
             "test",
             new Rational(SubFrameAudioDuration.Flicks, MediaTime.FlicksPerSecond),
             44100,
-            2);
+            2
+        );
 
         public override VideoStreamInfo VideoInfo => throw new Exception("The stream does not exist.");
 

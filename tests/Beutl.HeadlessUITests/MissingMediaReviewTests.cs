@@ -51,15 +51,24 @@ public partial class MissingMediaTests
             {
                 Assert.That(vm.Error.Value, Is.EqualTo(Beutl.Language.MissingMediaStrings.SceneChanged));
                 Assert.That(editor.HasMediaRepairs.Value, Is.False);
-                Assert.That(((Beutl.Graphics.SourceImage)kept.Objects.Single()).Source.Value!.Uri.LocalPath, Does.EndWith("kept.png"));
+                Assert.That(
+                    ((Beutl.Graphics.SourceImage)kept.Objects.Single()).Source.Value!.Uri.LocalPath,
+                    Does.EndWith("kept.png")
+                );
                 Assert.That(vm.Rows, Is.EqualTo(new[] { keptRow }));
                 Assert.That(keptRow.ReplacementPath.Value, Is.EqualTo(replacement));
             }
 
             Assert.That(await vm.ApplyAsync(), Is.True, vm.Error.Value);
-            Assert.That(((Beutl.Graphics.SourceImage)kept.Objects.Single()).Source.Value!.Uri.LocalPath, Is.EqualTo(replacement));
+            Assert.That(
+                ((Beutl.Graphics.SourceImage)kept.Objects.Single()).Source.Value!.Uri.LocalPath,
+                Is.EqualTo(replacement)
+            );
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -88,11 +97,17 @@ public partial class MissingMediaTests
             Assert.Multiple(() =>
             {
                 Assert.That(vm.Rows, Is.Empty);
-                Assert.That(((Beutl.Graphics.SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath, Is.EqualTo(replacement));
+                Assert.That(
+                    ((Beutl.Graphics.SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath,
+                    Is.EqualTo(replacement)
+                );
                 Assert.That(File.ReadAllBytes(sidecar.LocalPath), Is.EqualTo(retained));
             });
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -113,7 +128,8 @@ public partial class MissingMediaTests
         using (editor.HistoryManager.SuppressRecording())
         {
             var element = AddImage(editor.Scene, Path.Combine(directory, "unused.png"));
-            element.Objects.Clear(); element.Objects.Add(new Beutl.Graphics.Shapes.TextBlock { FontFamily = { Value = family } });
+            element.Objects.Clear();
+            element.Objects.Add(new Beutl.Graphics.Shapes.TextBlock { FontFamily = { Value = family } });
         }
         try
         {
@@ -123,12 +139,27 @@ public partial class MissingMediaTests
             await vm.WaitForCandidatesAsync();
             Assert.That(vm.Rows.Single().ReplacementPath.Value, Is.EqualTo(selected));
             var wrongCase = new MissingMedia(MissingMediaKind.Font, null, new FontFamily("relink"), [], null);
-            await Assert.ThrowsAsync<InvalidDataException>(async () => await new MissingMediaService(TestShell.FontManager, TestShell.Decoders).ValidateAsync(wrongCase, selected));
+            await Assert.ThrowsAsync<InvalidDataException>(async () =>
+                await new MissingMediaService(TestShell.FontManager, TestShell.Decoders).ValidateAsync(
+                    wrongCase,
+                    selected
+                )
+            );
             Assert.That(await vm.ApplyAsync(), Is.True, vm.Error.Value);
-            string bundled = Path.Combine(Path.GetDirectoryName(editor.Scene.FindHierarchicalParent<Project>()!.Uri!.LocalPath)!, "resources", "fonts");
-            Assert.That(Directory.GetFiles(bundled).Select(Path.GetFileName), Is.EquivalentTo(new[] { "z-selected.ttf", "medium.ttf" }));
+            string bundled = Path.Combine(
+                Path.GetDirectoryName(editor.Scene.FindHierarchicalParent<Project>()!.Uri!.LocalPath)!,
+                "resources",
+                "fonts"
+            );
+            Assert.That(
+                Directory.GetFiles(bundled).Select(Path.GetFileName),
+                Is.EquivalentTo(new[] { "z-selected.ttf", "medium.ttf" })
+            );
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -137,7 +168,8 @@ public partial class MissingMediaTests
         await TestReset.ResetShellAsync();
         var editor = await CreateEditorAsync();
         string directory = NewDirectory();
-        string original = Path.Combine(directory, "old.obj"); string replacement = Path.Combine(directory, "new.obj");
+        string original = Path.Combine(directory, "old.obj");
+        string replacement = Path.Combine(directory, "new.obj");
         File.WriteAllText(original, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
         File.Copy(original, replacement);
         ModelSource[] sources = [new ModelSource(), new DerivedRepairModelSource()];
@@ -147,7 +179,8 @@ public partial class MissingMediaTests
             {
                 source.ReadFrom(new Uri(original));
                 var element = AddImage(editor.Scene, Path.Combine(directory, Guid.NewGuid() + ".png"));
-                element.Objects.Clear(); element.Objects.Add(new Model3D { Source = { Value = source } });
+                element.Objects.Clear();
+                element.Objects.Add(new Model3D { Source = { Value = source } });
             }
         }
         File.Delete(original);
@@ -159,7 +192,10 @@ public partial class MissingMediaTests
             Assert.That(await vm.ApplyAsync(), Is.True, vm.Error.Value);
             Assert.That(sources.Select(source => source.Uri), Is.All.EqualTo(new Uri(replacement)));
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -170,9 +206,13 @@ public partial class MissingMediaTests
         string directory = NewDirectory();
         string original = Path.Combine(directory, "old.obj");
         string replacement = Path.Combine(directory, "new.obj");
-        File.WriteAllText(original, "o First\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\no Second\nv 3 0 0\nv 5 0 0\nv 3 2 0\nf 4 5 6\n");
+        File.WriteAllText(
+            original,
+            "o First\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\no Second\nv 3 0 0\nv 5 0 0\nv 3 2 0\nf 4 5 6\n"
+        );
         File.WriteAllText(replacement, "v 0 0 0\nv 7 0 0\nv 0 3 0\nf 1 2 3\n");
-        var source = new ModelSource(); source.ReadFrom(new Uri(original));
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(original));
         var model = new Model3D { Source = { Value = source } };
         var first = model.Children[0];
         var retired = model.Children[1];
@@ -182,7 +222,8 @@ public partial class MissingMediaTests
         using (editor.HistoryManager.SuppressRecording())
         {
             var element = AddImage(editor.Scene, Path.Combine(directory, "unused.png"));
-            element.Objects.Clear(); element.Objects.Add(model);
+            element.Objects.Clear();
+            element.Objects.Add(model);
         }
         await editor.FlushMediaFingerprintsAsync();
         await editor.SaveAsync();
@@ -201,10 +242,20 @@ public partial class MissingMediaTests
             Assert.That(model.Children.Select(child => child.Id.Value), Does.Contain(first.Id.Value));
             Assert.That(model.Children, Has.Count.EqualTo(2));
             Assert.That(CoreSerializer.SerializeToJsonObject(added).ToJsonString(), Is.EqualTo(addedJson));
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(editor.Scene.Uri!).Children.Single().Objects.OfType<Model3D>().Single().Children,
-                Has.Count.EqualTo(2));
+            Assert.That(
+                CoreSerializer
+                    .RestoreFromUri<Scene>(editor.Scene.Uri!)
+                    .Children.Single()
+                    .Objects.OfType<Model3D>()
+                    .Single()
+                    .Children,
+                Has.Count.EqualTo(2)
+            );
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -213,14 +264,23 @@ public partial class MissingMediaTests
         string directory = NewDirectory();
         string path = Path.Combine(directory, "model.gltf");
         string buffer = Path.Combine(directory, "buffer.bin");
-        File.WriteAllBytes(buffer, new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }.SelectMany(BitConverter.GetBytes).ToArray());
-        File.WriteAllText(path, """
+        File.WriteAllBytes(
+            buffer,
+            new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }
+                .SelectMany(BitConverter.GetBytes)
+                .ToArray()
+        );
+        File.WriteAllText(
+            path,
+            """
             {"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
             "meshes":[{"primitives":[{"attributes":{"POSITION":0},"mode":4}]}],
             "buffers":[{"uri":"buffer.bin","byteLength":36}],"bufferViews":[{"buffer":0,"byteLength":36}],
             "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}]}
-            """);
-        var source = new ModelSource(); source.ReadFrom(new Uri(path));
+            """
+        );
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
         model.Children[0].Name.Value = "Saved mesh";
         var json = CoreSerializer.SerializeToJsonObject(model);
@@ -236,7 +296,8 @@ public partial class MissingMediaTests
     {
         await TestReset.ResetShellAsync();
         var editor = await CreateEditorAsync();
-        string firstDirectory = NewDirectory(); string secondDirectory = NewDirectory();
+        string firstDirectory = NewDirectory();
+        string secondDirectory = NewDirectory();
         using (editor.HistoryManager.SuppressRecording())
             foreach (string name in new[] { "first.png", "candidate.png", "second.png" })
                 AddImage(editor.Scene, Path.Combine(firstDirectory, "missing", name));
@@ -255,7 +316,10 @@ public partial class MissingMediaTests
             Assert.That(vm.Rows.Single(row => row.Name == "first.png"), Is.SameAs(chosen));
             Assert.That(chosen.ReplacementPath.Value, Is.EqualTo(Path.Combine(firstDirectory, "first.png")));
             Assert.That(candidate.IsExpanded.Value, Is.True);
-            await vm.SetReplacementAsync(vm.Rows.Single(row => row.Name == "second.png"), Path.Combine(secondDirectory, "second.png"));
+            await vm.SetReplacementAsync(
+                vm.Rows.Single(row => row.Name == "second.png"),
+                Path.Combine(secondDirectory, "second.png")
+            );
             await vm.WaitForCandidatesAsync();
             Assert.That(candidate.CandidatePath.Value, Is.EqualTo(Path.Combine(firstDirectory, "candidate.png")));
             vm.UseCandidate(candidate);
@@ -263,7 +327,10 @@ public partial class MissingMediaTests
             Assert.That(await vm.ApplyAsync(), Is.False);
             Assert.That(chosen.Media.References.Single().Source!.Uri.LocalPath, Does.Contain("missing"));
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -277,7 +344,8 @@ public partial class MissingMediaTests
             AddImage(editor.Scene, Path.Combine(directory, "missing", "first.png"));
             AddImage(editor.Scene, Path.Combine(directory, "missing", "other.png"));
         }
-        string selected = Path.Combine(directory, "first.png"); File.WriteAllBytes(selected, s_png);
+        string selected = Path.Combine(directory, "first.png");
+        File.WriteAllBytes(selected, s_png);
         var discovery = new TaskCompletionSource<IReadOnlyDictionary<MissingMedia, IReadOnlyList<string>>>();
         try
         {
@@ -290,7 +358,10 @@ public partial class MissingMediaTests
             Assert.That(await vm.ApplyAsync(), Is.True, vm.Error.Value);
             Assert.That(vm.Rows.Single().Name, Is.EqualTo("other.png"));
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -299,22 +370,28 @@ public partial class MissingMediaTests
         await TestReset.ResetShellAsync();
         var editor = await CreateEditorAsync();
         string directory = NewDirectory();
-        string original = Path.Combine(directory, "old.obj"); string replacement = Path.Combine(directory, "new.obj");
+        string original = Path.Combine(directory, "old.obj");
+        string replacement = Path.Combine(directory, "new.obj");
         File.WriteAllText(original, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
         File.WriteAllText(replacement, "v 0 0 0\nv 3 0 0\nv 0 2 0\nf 1 2 3\n");
-        var source = new ModelSource(); source.ReadFrom(new Uri(original));
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(original));
         var model = new Model3D { Source = { Value = source } };
         using (editor.HistoryManager.SuppressRecording())
         {
             var element = AddImage(editor.Scene, Path.Combine(directory, "unused.png"));
-            element.Objects.Clear(); element.Objects.Add(model);
+            element.Objects.Clear();
+            element.Objects.Add(model);
             AddImage(editor.Scene, Path.Combine(directory, "missing.png"));
         }
-        await editor.FlushMediaFingerprintsAsync(); await editor.SaveAsync(); await editor.WaitForMediaFingerprintsAsync();
+        await editor.FlushMediaFingerprintsAsync();
+        await editor.SaveAsync();
+        await editor.WaitForMediaFingerprintsAsync();
         File.Delete(original);
         string before = CoreSerializer.SerializeToJsonObject(model).ToJsonString();
         var fingerprints = editor.Scene.MediaFingerprints.ToArray();
-        string image = Path.Combine(directory, "image.png"); File.WriteAllBytes(image, s_png);
+        string image = Path.Combine(directory, "image.png");
+        File.WriteAllBytes(image, s_png);
         try
         {
             using var vm = new MissingMediaViewModel(editor);
@@ -322,17 +399,29 @@ public partial class MissingMediaTests
             await vm.SetReplacementAsync(vm.Rows.Single(row => row.Media.Kind == MissingMediaKind.Image), image);
             // The repair rewrites the relinked element files; the scene's bytes stay the same, so saving skips it.
             string modelFile = editor.Scene.Children[0].Uri!.LocalPath;
-            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                   { if (step == StorageWriteStep.Replace && path == modelFile) throw new IOException("Injected repair save failure."); }))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (step, path) =>
+                    {
+                        if (step == StorageWriteStep.Replace && path == modelFile)
+                            throw new IOException("Injected repair save failure.");
+                    }
+                )
+            )
                 Assert.That(await vm.ApplyAsync(), Is.False);
             Assert.That(CoreSerializer.SerializeToJsonObject(model).ToJsonString(), Is.EqualTo(before));
             Assert.That(editor.Scene.MediaFingerprints, Is.EquivalentTo(fingerprints));
             Assert.That(editor.HasMediaRepairs.Value, Is.False);
-            Assert.That(((Beutl.Graphics.SourceImage)editor.Scene.Children[1].Objects.Single()).Source.Value!.Uri.LocalPath,
-                Is.EqualTo(Path.Combine(directory, "missing.png")));
+            Assert.That(
+                ((Beutl.Graphics.SourceImage)editor.Scene.Children[1].Objects.Single()).Source.Value!.Uri.LocalPath,
+                Is.EqualTo(Path.Combine(directory, "missing.png"))
+            );
             Assert.That(await vm.ApplyAsync(), Is.True, vm.Error.Value);
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
@@ -345,31 +434,45 @@ public partial class MissingMediaTests
         {
             var pending = new TaskCompletionSource();
             var started = new TaskCompletionSource();
-            editor.CaptureMediaFingerprints = (_, _) => { started.SetResult(); return pending.Task; };
-            editor.ScheduleMediaFingerprints(); await started.Task;
+            editor.CaptureMediaFingerprints = (_, _) =>
+            {
+                started.SetResult();
+                return pending.Task;
+            };
+            editor.ScheduleMediaFingerprints();
+            await started.Task;
             Task flushing = editor.FlushMediaFingerprintsAsync();
             pending.SetException(new InvalidDataException("Advisory capture failed."));
             await flushing;
-            editor.CaptureMediaFingerprints = (_, _) => Task.FromException(new InvalidDataException("Advisory capture failed."));
+            editor.CaptureMediaFingerprints = (_, _) =>
+                Task.FromException(new InvalidDataException("Advisory capture failed."));
             await editor.FlushMediaFingerprintsAsync();
             Assert.That(await editor.SaveAsync(), Is.True);
             editor.CaptureMediaFingerprints = (_, _) => Task.FromCanceled(new CancellationToken(true));
             await Assert.ThrowsAsync<TaskCanceledException>(async () => await editor.FlushMediaFingerprintsAsync());
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]
     public async Task Timestamp_preserving_overwrites_get_a_new_fingerprint()
     {
-        string directory = NewDirectory(); string path = Path.Combine(directory, "image.png");
+        string directory = NewDirectory();
+        string path = Path.Combine(directory, "image.png");
         File.WriteAllBytes(path, s_png);
-        var scene = new Scene(); AddImage(scene, path);
-        var service = new MissingMediaService(TestShell.FontManager, TestShell.Decoders); await service.UpdateFingerprintsAsync(scene);
+        var scene = new Scene();
+        AddImage(scene, path);
+        var service = new MissingMediaService(TestShell.FontManager, TestShell.Decoders);
+        await service.UpdateFingerprintsAsync(scene);
         string first = scene.MediaFingerprints[new Uri(path).AbsoluteUri].Sha256;
         DateTime time = File.GetLastWriteTimeUtc(path);
-        byte[] bytes = s_png.ToArray(); bytes[^1] ^= 1;
-        File.WriteAllBytes(path, bytes); File.SetLastWriteTimeUtc(path, time);
+        byte[] bytes = s_png.ToArray();
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(path, bytes);
+        File.SetLastWriteTimeUtc(path, time);
         await service.UpdateFingerprintsAsync(scene);
         Assert.That(scene.MediaFingerprints[new Uri(path).AbsoluteUri].Sha256, Is.Not.EqualTo(first));
     }
@@ -378,8 +481,12 @@ public partial class MissingMediaTests
     public void Offline_resources_share_pixels_with_independent_disposal()
     {
         string directory = NewDirectory();
-        var first = ImageSource.Open(Path.Combine(directory, "one.png")).ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestShell.FontManager });
-        using var second = ImageSource.Open(Path.Combine(directory, "two.png")).ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestShell.FontManager });
+        var first = ImageSource
+            .Open(Path.Combine(directory, "one.png"))
+            .ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestShell.FontManager });
+        using var second = ImageSource
+            .Open(Path.Combine(directory, "two.png"))
+            .ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestShell.FontManager });
         Assert.That(first.Bitmap!.Data, Is.EqualTo(second.Bitmap!.Data));
         first.Dispose();
         Assert.That(second.Bitmap.IsDisposed, Is.False);
@@ -397,15 +504,20 @@ public partial class MissingMediaTests
         {
             string directory = NewDirectory();
             var element = AddImage(editor.Scene, Path.Combine(directory, "missing.png"));
-            editor.NotifyMissingMedia(); await editor.WaitForMissingMediaAsync();
+            editor.NotifyMissingMedia();
+            await editor.WaitForMissingMediaAsync();
             var notification = handler.Notifications.Single();
-            string valid = Path.Combine(directory, "valid.png"); File.WriteAllBytes(valid, s_png);
+            string valid = Path.Combine(directory, "valid.png");
+            File.WriteAllBytes(valid, s_png);
             ((Beutl.Graphics.SourceImage)element.Objects.Single()).Source.Value = ImageSource.Open(valid);
             editor.HistoryManager.Commit("Replace image");
             await editor.WaitForMissingMediaAsync();
             Assert.That(notification.CancellationToken.IsCancellationRequested, Is.True);
         }
-        finally { await TestReset.ResetShellAsync(); }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 }
 

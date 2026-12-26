@@ -14,14 +14,15 @@ public sealed partial class SceneCompositor
         private readonly PooledList<Element> _elements;
         private readonly HashSet<EngineObject.Resource> _usedResources = [];
 
-        public SceneEvaluationSession(SceneCompositor parent, CompositionTarget target,
-            EvaluationServices services)
-            : this(parent.CreateLayerQuery(), new PooledList<Element>(), target, services)
-        {
-        }
+        public SceneEvaluationSession(SceneCompositor parent, CompositionTarget target, EvaluationServices services)
+            : this(parent.CreateLayerQuery(), new PooledList<Element>(), target, services) { }
 
-        private SceneEvaluationSession(SceneCompositor compositor, PooledList<Element> elements, CompositionTarget target,
-            EvaluationServices services)
+        private SceneEvaluationSession(
+            SceneCompositor compositor,
+            PooledList<Element> elements,
+            CompositionTarget target,
+            EvaluationServices services
+        )
             : base(new CompositorContext(MediaTime.Zero, compositor, [], elements, target, services))
         {
             _compositor = compositor;
@@ -43,10 +44,10 @@ public sealed partial class SceneCompositor
             context.FrameTime = null;
             context.SideTime = null;
             // Sample results are independent, but in-flight elements still form the same cycle.
-            context.GraphicsState = context.Target == CompositionTarget.Graphics ? new(time)
-            {
-                Evaluating = (source as CompositorContext)?.GraphicsState?.Evaluating ?? [],
-            } : null;
+            context.GraphicsState =
+                context.Target == CompositionTarget.Graphics
+                    ? new(time) { Evaluating = (source as CompositorContext)?.GraphicsState?.Evaluating ?? [] }
+                    : null;
             context.CurrentElements = _elements;
             _compositor.SortLayers(time, _elements, context.Target);
         }
@@ -98,8 +99,14 @@ public sealed partial class SceneCompositor
 
         public override void Dispose()
         {
-            try { _compositor.Dispose(); }
-            finally { _elements.Dispose(); }
+            try
+            {
+                _compositor.Dispose();
+            }
+            finally
+            {
+                _elements.Dispose();
+            }
         }
     }
 }

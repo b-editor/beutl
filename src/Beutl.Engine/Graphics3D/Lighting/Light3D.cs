@@ -61,8 +61,11 @@ public abstract partial class Light3D : EngineObject
     /// <summary>
     /// Gets the blur radius of shadows in texels of a Standard shadow map.
     /// </summary>
-    [Display(Name = nameof(GraphicsStrings.Light3D_ShadowSoftness),
-        Description = nameof(GraphicsStrings.Light3D_ShadowSoftness_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Light3D_ShadowSoftness),
+        Description = nameof(GraphicsStrings.Light3D_ShadowSoftness_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0f, 20f), NumberStep(1, 0.1)]
     public IExpressionProperty<float> ShadowSoftness { get; } = Property.CreateAnimatable(1f);
 }

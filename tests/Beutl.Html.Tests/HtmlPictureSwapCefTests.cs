@@ -78,14 +78,16 @@ public class HtmlPictureSwapCefTests
     [Test]
     public async Task A_large_picture_that_a_frame_shows_for_the_first_time_is_in_that_frame()
     {
-        await using HtmlPage page = await new HtmlWorkerClient(_process!).OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = _folder!,
-            Width = 1920,
-            Height = 1080,
-            ReadyTimeout = TimeSpan.FromSeconds(20),
-            FrameTimeout = TimeSpan.FromSeconds(20),
-        });
+        await using HtmlPage page = await new HtmlWorkerClient(_process!).OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = _folder!,
+                Width = 1920,
+                Height = 1080,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            }
+        );
 
         var wrong = new List<string>();
         for (int k = 0; k < Pictures; k++)
@@ -94,8 +96,14 @@ public class HtmlPictureSwapCefTests
             (byte b, byte g, byte r, byte _) = FrameAssert.Pixel(frame, 32, 32);
             (byte pb, byte pg, byte pr, byte _) = FrameAssert.Pixel(frame, 960, 540);
             (byte mr, byte mg, byte mb) = Middle(k);
-            if (Math.Abs(r - (k * 10)) > 2 || Math.Abs(g - (255 - (k * 10))) > 2 || Math.Abs(b - 100) > 2
-                || Math.Abs(pr - mr) > 12 || Math.Abs(pg - mg) > 12 || Math.Abs(pb - mb) > 12)
+            if (
+                Math.Abs(r - (k * 10)) > 2
+                || Math.Abs(g - (255 - (k * 10))) > 2
+                || Math.Abs(b - 100) > 2
+                || Math.Abs(pr - mr) > 12
+                || Math.Abs(pg - mg) > 12
+                || Math.Abs(pb - mb) > 12
+            )
             {
                 wrong.Add($"frame {k}: the square is R{r} G{g} B{b}, the picture R{pr} G{pg} B{pb}");
             }
@@ -104,8 +112,8 @@ public class HtmlPictureSwapCefTests
         Assert.That(wrong, Is.Empty, $"{wrong.Count} of {Pictures} frames hold another time's picture");
     }
 
-    private static (byte R, byte G, byte B) Middle(int picture)
-        => ((byte)((picture % 5 * 50) + 20), (byte)((picture / 5 * 50) + 20), 200);
+    private static (byte R, byte G, byte B) Middle(int picture) =>
+        ((byte)((picture % 5 * 50) + 20), (byte)((picture / 5 * 50) + 20), 200);
 
     // Noise, which is slow to decode, and a solid square in the middle that says which picture it is.
     private static void WritePictures(string folder)

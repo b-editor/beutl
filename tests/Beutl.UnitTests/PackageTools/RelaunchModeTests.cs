@@ -26,7 +26,8 @@ public sealed class RelaunchModeTests
         bool handled = RelaunchMode.TryRun(
             ["--relaunch", "--wait-pid", "4242"],
             pid => waitedPid = pid,
-            () => started = true);
+            () => started = true
+        );
 
         Assert.Multiple(() =>
         {
@@ -42,10 +43,7 @@ public sealed class RelaunchModeTests
         bool waited = false;
         bool started = false;
 
-        bool handled = RelaunchMode.TryRun(
-            ["--relaunch"],
-            _ => waited = true,
-            () => started = true);
+        bool handled = RelaunchMode.TryRun(["--relaunch"], _ => waited = true, () => started = true);
 
         Assert.Multiple(() =>
         {

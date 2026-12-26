@@ -27,7 +27,7 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(320, 180, "live")
         {
             Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
-            Duration = { Value = MediaTime.FromSeconds(2) }
+            Duration = { Value = MediaTime.FromSeconds(2) },
         };
         using var session = new DispatchingTestSession(scene, rootOnlyInsideDispatch: true);
 
@@ -51,33 +51,37 @@ public sealed class RenderToolsStoryboardTests
         {
             Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
             Start = { Value = MediaTime.FromSeconds(5) },
-            Duration = { Value = MediaTime.FromSeconds(10) }
+            Duration = { Value = MediaTime.FromSeconds(10) },
         };
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "before-trim" },
-            Start = { Value = MediaTime.Zero },
-            Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
-        });
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "clip" },
-            Start = { Value = MediaTime.FromSeconds(5) },
-            Length = { Value = MediaTime.FromSeconds(10) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
-        });
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "before-trim" },
+                Start = { Value = MediaTime.Zero },
+                Length = { Value = MediaTime.FromSeconds(2) },
+                Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
+            }
+        );
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "clip" },
+                Start = { Value = MediaTime.FromSeconds(5) },
+                Length = { Value = MediaTime.FromSeconds(10) },
+                Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
+            }
+        );
 
-        RenderTools.ResolvedStoryboardFrame[] frames =
-            RenderTools.ResolveStoryboardFrames(scene, shots: null, timeSeconds: null, subdivisionLevel: 0).ToArray();
+        RenderTools.ResolvedStoryboardFrame[] frames = RenderTools
+            .ResolveStoryboardFrames(scene, shots: null, timeSeconds: null, subdivisionLevel: 0)
+            .ToArray();
 
         Assert.Multiple(() =>
         {
             // "before-trim" sits wholly before the visible window, so it derives no shot; "clip"
             // midpoint (absolute 10s) becomes scene-relative 5s, not the double-offset 10s.
             Assert.That(frames.Select(frame => frame.Name), Is.EqualTo(new[] { "clip" }));
-            Assert.That(frames.Select(frame => frame.Time),
-                Is.EqualTo(new[] { MediaTime.FromSeconds(5) }));
+            Assert.That(frames.Select(frame => frame.Time), Is.EqualTo(new[] { MediaTime.FromSeconds(5) }));
         });
     }
 
@@ -87,40 +91,49 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(16, 9, "filtered")
         {
             Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
-            Duration = { Value = MediaTime.FromSeconds(10) }
+            Duration = { Value = MediaTime.FromSeconds(10) },
         };
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "visible" },
-            Start = { Value = MediaTime.FromSeconds(2) },
-            Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
-        });
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "disabled" },
-            IsEnabled = { Value = false },
-            Start = { Value = MediaTime.FromSeconds(4) },
-            Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
-        });
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "after-window" },
-            Start = { Value = MediaTime.FromSeconds(12) },
-            Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
-        });
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "zero-length" },
-            Start = { Value = MediaTime.FromSeconds(5) },
-            Length = { Value = MediaTime.Zero },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
-        });
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "visible" },
+                Start = { Value = MediaTime.FromSeconds(2) },
+                Length = { Value = MediaTime.FromSeconds(2) },
+                Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
+            }
+        );
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "disabled" },
+                IsEnabled = { Value = false },
+                Start = { Value = MediaTime.FromSeconds(4) },
+                Length = { Value = MediaTime.FromSeconds(2) },
+                Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
+            }
+        );
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "after-window" },
+                Start = { Value = MediaTime.FromSeconds(12) },
+                Length = { Value = MediaTime.FromSeconds(2) },
+                Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
+            }
+        );
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "zero-length" },
+                Start = { Value = MediaTime.FromSeconds(5) },
+                Length = { Value = MediaTime.Zero },
+                Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
+            }
+        );
 
-        RenderTools.ResolvedStoryboardFrame[] frames =
-            RenderTools.ResolveStoryboardFrames(scene, shots: null, timeSeconds: null, subdivisionLevel: 0).ToArray();
+        RenderTools.ResolvedStoryboardFrame[] frames = RenderTools
+            .ResolveStoryboardFrames(scene, shots: null, timeSeconds: null, subdivisionLevel: 0)
+            .ToArray();
 
         // Only the enabled, in-window, non-empty element contributes a derived shot; the others would
         // add blank frames and burn the subdivision cap.
@@ -132,10 +145,12 @@ public sealed class RenderToolsStoryboardTests
     {
         var scene = new Scene(16, 9, "shot-end") { Duration = { Value = MediaTime.FromSeconds(4) } };
 
-        RenderTools.ResolvedStoryboardFrame[] fromShots =
-            RenderTools.ResolveStoryboardFrames(scene, [new("end", 4.0)], timeSeconds: null, subdivisionLevel: 0).ToArray();
-        RenderTools.ResolvedStoryboardFrame[] fromTimes =
-            RenderTools.ResolveStoryboardFrames(scene, shots: null, timeSeconds: [4.0], subdivisionLevel: 0).ToArray();
+        RenderTools.ResolvedStoryboardFrame[] fromShots = RenderTools
+            .ResolveStoryboardFrames(scene, [new("end", 4.0)], timeSeconds: null, subdivisionLevel: 0)
+            .ToArray();
+        RenderTools.ResolvedStoryboardFrame[] fromTimes = RenderTools
+            .ResolveStoryboardFrames(scene, shots: null, timeSeconds: [4.0], subdivisionLevel: 0)
+            .ToArray();
 
         Assert.Multiple(() =>
         {
@@ -154,21 +169,37 @@ public sealed class RenderToolsStoryboardTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                Assert.Throws<ReconcileException>(() =>
-                    RenderTools.ResolveStoryboardFrames(scene, [new("late", 30)], timeSeconds: null, 0))!.Error.Code,
-                Is.EqualTo(ErrorCode.ValidationRejected));
+                Assert
+                    .Throws<ReconcileException>(() =>
+                        RenderTools.ResolveStoryboardFrames(scene, [new("late", 30)], timeSeconds: null, 0)
+                    )!
+                    .Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
             Assert.That(
-                Assert.Throws<ReconcileException>(() =>
-                    RenderTools.ResolveStoryboardFrames(scene, [new("neg", -1)], timeSeconds: null, 0))!.Error.Code,
-                Is.EqualTo(ErrorCode.ValidationRejected));
+                Assert
+                    .Throws<ReconcileException>(() =>
+                        RenderTools.ResolveStoryboardFrames(scene, [new("neg", -1)], timeSeconds: null, 0)
+                    )!
+                    .Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
             Assert.That(
-                Assert.Throws<ReconcileException>(() =>
-                    RenderTools.ResolveStoryboardFrames(scene, [new("nan", double.NaN)], timeSeconds: null, 0))!.Error.Code,
-                Is.EqualTo(ErrorCode.ValidationRejected));
+                Assert
+                    .Throws<ReconcileException>(() =>
+                        RenderTools.ResolveStoryboardFrames(scene, [new("nan", double.NaN)], timeSeconds: null, 0)
+                    )!
+                    .Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
             Assert.That(
-                Assert.Throws<ReconcileException>(() =>
-                    RenderTools.ResolveStoryboardFrames(scene, [new("a", 2), new("b", 2)], timeSeconds: null, 0))!.Error.Code,
-                Is.EqualTo(ErrorCode.ValidationRejected));
+                Assert
+                    .Throws<ReconcileException>(() =>
+                        RenderTools.ResolveStoryboardFrames(scene, [new("a", 2), new("b", 2)], timeSeconds: null, 0)
+                    )!
+                    .Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
         });
     }
 
@@ -176,29 +207,27 @@ public sealed class RenderToolsStoryboardTests
     public void Resolve_storyboard_frames_subdivides_explicit_shots_at_binary_points()
     {
         var scene = new Scene(16, 9, "subdivision") { Duration = { Value = MediaTime.FromSeconds(1) } };
-        StoryboardShotInput[] shots =
-        [
-            new("left", 0),
-            new("right", 1)
-        ];
+        StoryboardShotInput[] shots = [new("left", 0), new("right", 1)];
 
-        RenderTools.ResolvedStoryboardFrame[] level1 = RenderTools.ResolveStoryboardFrames(scene, shots, timeSeconds: null, 1).ToArray();
-        RenderTools.ResolvedStoryboardFrame[] level2 = RenderTools.ResolveStoryboardFrames(scene, shots, timeSeconds: null, 2).ToArray();
-        RenderTools.ResolvedStoryboardFrame[] level3 = RenderTools.ResolveStoryboardFrames(scene, shots, timeSeconds: null, 3).ToArray();
+        RenderTools.ResolvedStoryboardFrame[] level1 = RenderTools
+            .ResolveStoryboardFrames(scene, shots, timeSeconds: null, 1)
+            .ToArray();
+        RenderTools.ResolvedStoryboardFrame[] level2 = RenderTools
+            .ResolveStoryboardFrames(scene, shots, timeSeconds: null, 2)
+            .ToArray();
+        RenderTools.ResolvedStoryboardFrame[] level3 = RenderTools
+            .ResolveStoryboardFrames(scene, shots, timeSeconds: null, 3)
+            .ToArray();
 
         Assert.Multiple(() =>
         {
             AssertTimes(level1, [0, 0.5, 1]);
             AssertTimes(level2, [0, 0.25, 0.5, 0.75, 1]);
             AssertTimes(level3, [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]);
-            Assert.That(level2.Select(frame => frame.Kind), Is.EqualTo(new[]
-            {
-                "shot",
-                "inbetween",
-                "inbetween",
-                "inbetween",
-                "shot"
-            }));
+            Assert.That(
+                level2.Select(frame => frame.Kind),
+                Is.EqualTo(new[] { "shot", "inbetween", "inbetween", "inbetween", "shot" })
+            );
             Assert.That(level2.Select(frame => frame.SubdivisionLevel), Is.EqualTo(new[] { 0, 2, 1, 2, 0 }));
             Assert.That(level2[1].Name, Is.EqualTo("between:left~right@L2:1/4"));
             Assert.That(level2[2].Name, Is.EqualTo("between:left~right@L1:1/2"));
@@ -210,28 +239,27 @@ public sealed class RenderToolsStoryboardTests
     public void Resolve_storyboard_frames_clamps_level_deduplicates_with_half_frame_tolerance_and_keeps_order()
     {
         var scene = new Scene(16, 9, "subdivision") { Duration = { Value = MediaTime.FromSeconds(1) } };
-        StoryboardShotInput[] nearDuplicateShots =
-        [
-            new("left", 0),
-            new("near-left", 0.010),
-            new("right", 1)
-        ];
+        StoryboardShotInput[] nearDuplicateShots = [new("left", 0), new("near-left", 0.010), new("right", 1)];
 
-        RenderTools.ResolvedStoryboardFrame[] levelMinus = RenderTools.ResolveStoryboardFrames(scene, nearDuplicateShots, timeSeconds: null, -10).ToArray();
-        RenderTools.ResolvedStoryboardFrame[] levelOne = RenderTools.ResolveStoryboardFrames(scene, nearDuplicateShots, timeSeconds: null, 1).ToArray();
-        RenderTools.ResolvedStoryboardFrame[] levelLarge = RenderTools.ResolveStoryboardFrames(scene, [new("left", 0), new("right", 1)], timeSeconds: null, 99).ToArray();
+        RenderTools.ResolvedStoryboardFrame[] levelMinus = RenderTools
+            .ResolveStoryboardFrames(scene, nearDuplicateShots, timeSeconds: null, -10)
+            .ToArray();
+        RenderTools.ResolvedStoryboardFrame[] levelOne = RenderTools
+            .ResolveStoryboardFrames(scene, nearDuplicateShots, timeSeconds: null, 1)
+            .ToArray();
+        RenderTools.ResolvedStoryboardFrame[] levelLarge = RenderTools
+            .ResolveStoryboardFrames(scene, [new("left", 0), new("right", 1)], timeSeconds: null, 99)
+            .ToArray();
 
         Assert.Multiple(() =>
         {
             AssertTimes(levelMinus, [0, 0.010, 1]);
             Assert.That(levelMinus.Select(frame => frame.Name), Is.EqualTo(new[] { "left", "near-left", "right" }));
             AssertTimes(levelOne, [0, 0.5, 1]);
-            Assert.That(levelOne.Select(frame => frame.Name), Is.EqualTo(new[]
-            {
-                "left",
-                "between:left~right@L1:1/2",
-                "right"
-            }));
+            Assert.That(
+                levelOne.Select(frame => frame.Name),
+                Is.EqualTo(new[] { "left", "between:left~right@L1:1/2", "right" })
+            );
             AssertTimes(levelLarge, [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]);
             Assert.That(levelLarge.Max(frame => frame.SubdivisionLevel), Is.EqualTo(3));
         });
@@ -240,12 +268,7 @@ public sealed class RenderToolsStoryboardTests
     [Test]
     public void Resolve_storyboard_frames_uses_the_project_frame_rate_for_dedupe_tolerance()
     {
-        StoryboardShotInput[] nearDuplicateShots =
-        [
-            new("left", 0),
-            new("near-left", 0.010),
-            new("right", 1)
-        ];
+        StoryboardShotInput[] nearDuplicateShots = [new("left", 0), new("near-left", 0.010), new("right", 1)];
 
         // At 30 fps the half-frame tolerance is ~16.7 ms, so the 10 ms-apart anchor is deduped away;
         // at 60 fps it halves to ~8.3 ms, so the same anchor survives.
@@ -279,10 +302,14 @@ public sealed class RenderToolsStoryboardTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(() => RenderTools.ResolveFrameSampleTimes(scene, [1.0], sampleCount: 4),
-                Throws.TypeOf<ReconcileException>());
-            Assert.That(() => RenderTools.ResolveFrameSampleTimes(scene, [1.0, 1.0], sampleCount: 4),
-                Throws.TypeOf<ReconcileException>());
+            Assert.That(
+                () => RenderTools.ResolveFrameSampleTimes(scene, [1.0], sampleCount: 4),
+                Throws.TypeOf<ReconcileException>()
+            );
+            Assert.That(
+                () => RenderTools.ResolveFrameSampleTimes(scene, [1.0, 1.0], sampleCount: 4),
+                Throws.TypeOf<ReconcileException>()
+            );
             // An omitted list still falls back to auto-generated samples.
             Assert.That(RenderTools.ResolveFrameSampleTimes(scene, null, sampleCount: 4), Has.Count.EqualTo(4));
         });
@@ -294,27 +321,30 @@ public sealed class RenderToolsStoryboardTests
         string workspace = TestWorkspace.CreateDirectory();
         Scene scene = CreateStaticStoryboardScene(workspace);
 
-        RenderTools.ResolvedStoryboardFrame[] frames = RenderTools.ResolveStoryboardFrames(scene, null, timeSeconds: null, 1).ToArray();
+        RenderTools.ResolvedStoryboardFrame[] frames = RenderTools
+            .ResolveStoryboardFrames(scene, null, timeSeconds: null, 1)
+            .ToArray();
 
         Assert.Multiple(() =>
         {
             AssertTimes(frames, [0.5, 1.0, 1.5, 2.0, 2.5]);
-            Assert.That(frames.Select(frame => frame.Name), Is.EqualTo(new[]
-            {
-                "opening",
-                "between:opening~middle@L1:1/2",
-                "middle",
-                "between:middle~closing@L1:1/2",
-                "closing"
-            }));
-            Assert.That(frames.Select(frame => frame.Kind), Is.EqualTo(new[]
-            {
-                "shot",
-                "inbetween",
-                "shot",
-                "inbetween",
-                "shot"
-            }));
+            Assert.That(
+                frames.Select(frame => frame.Name),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "opening",
+                        "between:opening~middle@L1:1/2",
+                        "middle",
+                        "between:middle~closing@L1:1/2",
+                        "closing",
+                    }
+                )
+            );
+            Assert.That(
+                frames.Select(frame => frame.Kind),
+                Is.EqualTo(new[] { "shot", "inbetween", "shot", "inbetween", "shot" })
+            );
         });
     }
 
@@ -325,35 +355,36 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(320, 180, "single-shot")
         {
             Duration = { Value = MediaTime.FromSeconds(6) },
-            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene")),
         };
-        AddColorRectElement(scene, workspace, "continuous", MediaTime.Zero, MediaTime.FromSeconds(6), 320, 180, Colors.Red);
-
-        RenderTools.ResolvedStoryboardFrame[] frames = RenderTools.ResolveStoryboardFrames(
+        AddColorRectElement(
             scene,
-            shots: null,
-            timeSeconds: [0.2, 2.7, 5.9],
-            subdivisionLevel: 1).ToArray();
+            workspace,
+            "continuous",
+            MediaTime.Zero,
+            MediaTime.FromSeconds(6),
+            320,
+            180,
+            Colors.Red
+        );
+
+        RenderTools.ResolvedStoryboardFrame[] frames = RenderTools
+            .ResolveStoryboardFrames(scene, shots: null, timeSeconds: [0.2, 2.7, 5.9], subdivisionLevel: 1)
+            .ToArray();
 
         Assert.Multiple(() =>
         {
             AssertTimes(frames, [0.2, 1.45, 2.7, 4.3, 5.9]);
-            Assert.That(frames.Select(frame => frame.Name), Is.EqualTo(new[]
-            {
-                "t:0.2",
-                "between:t:0.2~t:2.7@L1:1/2",
-                "t:2.7",
-                "between:t:2.7~t:5.9@L1:1/2",
-                "t:5.9"
-            }));
-            Assert.That(frames.Select(frame => frame.Kind), Is.EqualTo(new[]
-            {
-                "shot",
-                "inbetween",
-                "shot",
-                "inbetween",
-                "shot"
-            }));
+            Assert.That(
+                frames.Select(frame => frame.Name),
+                Is.EqualTo(
+                    new[] { "t:0.2", "between:t:0.2~t:2.7@L1:1/2", "t:2.7", "between:t:2.7~t:5.9@L1:1/2", "t:5.9" }
+                )
+            );
+            Assert.That(
+                frames.Select(frame => frame.Kind),
+                Is.EqualTo(new[] { "shot", "inbetween", "shot", "inbetween", "shot" })
+            );
         });
     }
 
@@ -369,7 +400,8 @@ public sealed class RenderToolsStoryboardTests
             timeSeconds: timeSeconds,
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "invalid-times",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.Multiple(() =>
@@ -395,7 +427,8 @@ public sealed class RenderToolsStoryboardTests
             timeSeconds: timeSeconds,
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "too-many-times",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.Multiple(() =>
@@ -418,13 +451,11 @@ public sealed class RenderToolsStoryboardTests
         RenderTools tools = CreateTools(session);
 
         CallToolResult call = await tools.RenderStoryboard(
-            shots: [
-                new StoryboardShotInput("opening", 0.5),
-                new StoryboardShotInput("detail", 1.5)
-            ],
+            shots: [new StoryboardShotInput("opening", 0.5), new StoryboardShotInput("detail", 1.5)],
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "explicit",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.Multiple(() =>
@@ -453,13 +484,11 @@ public sealed class RenderToolsStoryboardTests
         RenderTools tools = CreateTools(session);
 
         CallToolResult call = await tools.RenderStoryboard(
-            shots: [
-                new StoryboardShotInput("left-focal", 0.5),
-                new StoryboardShotInput("right-focal", 1.5)
-            ],
+            shots: [new StoryboardShotInput("left-focal", 0.5), new StoryboardShotInput("right-focal", 1.5)],
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "eye-trace-jump",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         CutEyeTrace trace = result.Value!.Result!.CutEyeTrace.Single();
@@ -485,13 +514,11 @@ public sealed class RenderToolsStoryboardTests
         RenderTools tools = CreateTools(session);
 
         CallToolResult call = await tools.RenderStoryboard(
-            shots: [
-                new StoryboardShotInput("left-focal", 0.5),
-                new StoryboardShotInput("aligned-focal", 1.5)
-            ],
+            shots: [new StoryboardShotInput("left-focal", 0.5), new StoryboardShotInput("aligned-focal", 1.5)],
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "eye-trace-aligned",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         CutEyeTrace trace = result.Value!.Result!.CutEyeTrace.Single();
@@ -514,7 +541,8 @@ public sealed class RenderToolsStoryboardTests
             shots: [new StoryboardShotInput("only-shot", 0.5)],
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "eye-trace-single",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.Multiple(() =>
@@ -533,38 +561,40 @@ public sealed class RenderToolsStoryboardTests
         RenderTools tools = CreateTools(session);
 
         CallToolResult call = await tools.RenderStoryboard(
-            shots: [
-                new StoryboardShotInput("opening", 0.5),
-                new StoryboardShotInput("detail", 1.5)
-            ],
+            shots: [new StoryboardShotInput("opening", 0.5), new StoryboardShotInput("detail", 1.5)],
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "subdivided",
             subdivisionLevel: 2,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         RenderStoryboardShot[] renderedShots = result.Value!.Result!.Shots.ToArray();
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-            Assert.That(renderedShots.Select(shot => shot.TimeSeconds), Is.EqualTo(new[] { 0.5, 0.75, 1.0, 1.25, 1.5 }).Within(0.000001));
-            Assert.That(renderedShots.Select(shot => shot.Kind), Is.EqualTo(new[]
-            {
-                "shot",
-                "inbetween",
-                "inbetween",
-                "inbetween",
-                "shot"
-            }));
+            Assert.That(
+                renderedShots.Select(shot => shot.TimeSeconds),
+                Is.EqualTo(new[] { 0.5, 0.75, 1.0, 1.25, 1.5 }).Within(0.000001)
+            );
+            Assert.That(
+                renderedShots.Select(shot => shot.Kind),
+                Is.EqualTo(new[] { "shot", "inbetween", "inbetween", "inbetween", "shot" })
+            );
             Assert.That(renderedShots.Select(shot => shot.SubdivisionLevel), Is.EqualTo(new[] { 0, 2, 1, 2, 0 }));
-            Assert.That(renderedShots.Select(shot => shot.Name), Is.EqualTo(new[]
-            {
-                "opening",
-                "between:opening~detail@L2:1/4",
-                "between:opening~detail@L1:1/2",
-                "between:opening~detail@L2:3/4",
-                "detail"
-            }));
+            Assert.That(
+                renderedShots.Select(shot => shot.Name),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "opening",
+                        "between:opening~detail@L2:1/4",
+                        "between:opening~detail@L1:1/2",
+                        "between:opening~detail@L2:3/4",
+                        "detail",
+                    }
+                )
+            );
             Assert.That(renderedShots.Select(shot => shot.StillPath), Has.All.Matches<string>(File.Exists));
             Assert.That(File.Exists(result.Value.Result.ContactSheetPath), Is.True);
         });
@@ -578,14 +608,16 @@ public sealed class RenderToolsStoryboardTests
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = CreateTools(session);
 
-        StoryboardShotInput[] shots = Enumerable.Range(0, 49)
+        StoryboardShotInput[] shots = Enumerable
+            .Range(0, 49)
             .Select(index => new StoryboardShotInput($"shot-{index}", index))
             .ToArray();
         CallToolResult call = await tools.RenderStoryboard(
             shots: shots,
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "too-many",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.Multiple(() =>
@@ -610,7 +642,8 @@ public sealed class RenderToolsStoryboardTests
         CallToolResult call = await tools.RenderStoryboard(
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "auto",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.Multiple(() =>
@@ -618,7 +651,10 @@ public sealed class RenderToolsStoryboardTests
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(result.Value!.Status, Is.EqualTo("completed"));
             Assert.That(result.Value.Result!.Shots, Has.Count.EqualTo(scene.Children.Count));
-            Assert.That(result.Value.Result.Shots.Select(shot => shot.Name), Is.EquivalentTo(scene.Children.Select(element => element.Name.Value)));
+            Assert.That(
+                result.Value.Result.Shots.Select(shot => shot.Name),
+                Is.EquivalentTo(scene.Children.Select(element => element.Name.Value))
+            );
             Assert.That(result.Value.Result.Shots.Select(shot => shot.Kind), Has.All.EqualTo("shot"));
             Assert.That(result.Value.Result.Shots.Select(shot => shot.SubdivisionLevel), Has.All.EqualTo(0));
             Assert.That(File.Exists(result.Value.Result.ContactSheetPath), Is.True);
@@ -637,9 +673,11 @@ public sealed class RenderToolsStoryboardTests
         RenderTools secondTools = CreateTools(secondSession);
 
         ToolResult<RenderStoryboardResult> first = ToolResultReader.Read<RenderStoryboardResult>(
-            await firstTools.RenderStoryboard(workspace, cancellationToken: CancellationToken.None));
+            await firstTools.RenderStoryboard(workspace, cancellationToken: CancellationToken.None)
+        );
         ToolResult<RenderStoryboardResult> second = ToolResultReader.Read<RenderStoryboardResult>(
-            await secondTools.RenderStoryboard(workspace, cancellationToken: CancellationToken.None));
+            await secondTools.RenderStoryboard(workspace, cancellationToken: CancellationToken.None)
+        );
 
         string firstFile = Path.GetFileName(first.Value!.Result!.ContactSheetPath);
         string secondFile = Path.GetFileName(second.Value!.Result!.ContactSheetPath);
@@ -669,7 +707,8 @@ public sealed class RenderToolsStoryboardTests
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "bg",
             background: true,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> started = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.That(started.IsSuccess, Is.True, started.Error?.Message);
@@ -697,15 +736,17 @@ public sealed class RenderToolsStoryboardTests
         RenderTools tools = CreateTools(session);
 
         CallToolResult call = await tools.RenderStoryboard(
-            shots: [
+            shots:
+            [
                 new StoryboardShotInput("opening", 0.5),
                 new StoryboardShotInput("detail", 1.5),
-                new StoryboardShotInput("closing", 2.5)
+                new StoryboardShotInput("closing", 2.5),
             ],
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "with-image",
             returnImageContent: true,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
         ImageContentBlock image = call.Content.OfType<ImageContentBlock>().Single();
         using SKBitmap bitmap = Decode(image);
@@ -715,7 +756,10 @@ public sealed class RenderToolsStoryboardTests
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(call.Content.OfType<TextContentBlock>(), Has.Exactly(1).Items);
             Assert.That(image.MimeType, Is.EqualTo("image/png"));
-            Assert.That(Math.Max(bitmap.Width, bitmap.Height), Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+            Assert.That(
+                Math.Max(bitmap.Width, bitmap.Height),
+                Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge)
+            );
             Assert.That(File.Exists(result.Value!.Result!.ContactSheetPath), Is.True);
         });
     }
@@ -727,24 +771,53 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(1920, 1080, "full-hd")
         {
             Duration = { Value = MediaTime.FromSeconds(3) },
-            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene")),
         };
-        AddColorRectElement(scene, workspace, "opening", MediaTime.Zero, MediaTime.FromSeconds(1), 1920, 1080, Colors.Red);
-        AddColorRectElement(scene, workspace, "middle", MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 1920, 1080, Colors.Blue);
-        AddColorRectElement(scene, workspace, "closing", MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), 1920, 1080, Colors.Green);
+        AddColorRectElement(
+            scene,
+            workspace,
+            "opening",
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            1920,
+            1080,
+            Colors.Red
+        );
+        AddColorRectElement(
+            scene,
+            workspace,
+            "middle",
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(1),
+            1920,
+            1080,
+            Colors.Blue
+        );
+        AddColorRectElement(
+            scene,
+            workspace,
+            "closing",
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(1),
+            1920,
+            1080,
+            Colors.Green
+        );
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = CreateTools(session);
 
         CallToolResult call = await tools.RenderStoryboard(
-            shots: [
+            shots:
+            [
                 new StoryboardShotInput("opening", 0.5),
                 new StoryboardShotInput("detail", 1.5),
-                new StoryboardShotInput("closing", 2.5)
+                new StoryboardShotInput("closing", 2.5),
             ],
             outputDirectory: Path.Combine(workspace, "storyboards"),
             basename: "full-hd",
             returnImageContent: true,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
@@ -759,13 +832,20 @@ public sealed class RenderToolsStoryboardTests
             {
                 using SKCodec codec = SKCodec.Create(stillPath);
                 Assert.That(codec.Info.Size, Is.EqualTo(new SKSizeI(1920, 1080)), stillPath);
-                Assert.That(PngInspector.ZlibLevelFlag(stillPath), Is.EqualTo(PngInspector.FastestZlibLevelFlag), stillPath);
+                Assert.That(
+                    PngInspector.ZlibLevelFlag(stillPath),
+                    Is.EqualTo(PngInspector.FastestZlibLevelFlag),
+                    stillPath
+                );
             }
 
             // Three cells of 960 x 540 in one row, with the label strip below them.
             Assert.That(sheet.Width, Is.EqualTo(32 + (3 * 960) + (2 * 16)));
             Assert.That(sheet.Height, Is.EqualTo(32 + 540 + StoryboardRenderer.LabelHeight));
-            Assert.That(PngInspector.ZlibLevelFlag(response.ContactSheetPath), Is.EqualTo(PngInspector.FastestZlibLevelFlag));
+            Assert.That(
+                PngInspector.ZlibLevelFlag(response.ContactSheetPath),
+                Is.EqualTo(PngInspector.FastestZlibLevelFlag)
+            );
             SKColor firstCell = sheet.GetPixel(StoryboardRenderer.Padding + 480, StoryboardRenderer.Padding + 270);
             Assert.That(firstCell.Red, Is.GreaterThan(250));
             Assert.That(firstCell.Green, Is.LessThan(5));
@@ -773,7 +853,10 @@ public sealed class RenderToolsStoryboardTests
             Assert.That(ContainsDarkText(sheet, captionTop, captionTop + StoryboardRenderer.LabelHeight), Is.True);
 
             // The preview is drawn from the same cells, and still fits the preview limit.
-            Assert.That(Math.Max(preview.Width, preview.Height), Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+            Assert.That(
+                Math.Max(preview.Width, preview.Height),
+                Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge)
+            );
             Assert.That(preview.Width, Is.GreaterThan(500));
         });
     }
@@ -785,16 +868,26 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(1600, 900, "large-still")
         {
             Duration = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene")),
         };
-        AddColorRectElement(scene, workspace, "large background", MediaTime.Zero, MediaTime.FromSeconds(1), 1600, 900, Colors.Red);
+        AddColorRectElement(
+            scene,
+            workspace,
+            "large background",
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            1600,
+            900,
+            Colors.Red
+        );
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = CreateTools(session);
 
         CallToolResult call = await tools.RenderStill(
             Path.Combine(workspace, "large-still.png"),
             returnImageContent: true,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStillResponse> result = ToolResultReader.Read<RenderStillResponse>(call);
         ImageContentBlock image = call.Content.OfType<ImageContentBlock>().Single();
         using SKBitmap bitmap = Decode(image);
@@ -821,53 +914,74 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(1920, 1080, $"oversized-{toolName}")
         {
             Duration = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene")),
         };
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = CreateTools(session);
         // The overwrite guard, and for .webm the encoder preflight, would reject first if the extent check ran late.
-        string existingOutput = Path.Combine(workspace, toolName == "export_video" ? "oversized.webm" : "oversized.png");
+        string existingOutput = Path.Combine(
+            workspace,
+            toolName == "export_video" ? "oversized.webm" : "oversized.png"
+        );
         File.WriteAllText(existingOutput, "existing output");
 
         ToolError? error;
         switch (toolName)
         {
             case "render_still":
-                error = ToolResultReader.Read<RenderStillResponse>(
-                    await tools.RenderStill(
+                error = ToolResultReader
+                    .Read<RenderStillResponse>(
+                        await tools.RenderStill(
+                            existingOutput,
+                            renderScale: 9f,
+                            confirmOverwrite: false,
+                            cancellationToken: CancellationToken.None
+                        )
+                    )
+                    .Error;
+                break;
+            case "export_video":
+                error = (
+                    await tools.ExportVideo(
                         existingOutput,
                         renderScale: 9f,
                         confirmOverwrite: false,
-                        cancellationToken: CancellationToken.None)).Error;
-                break;
-            case "export_video":
-                error = (await tools.ExportVideo(
-                    existingOutput,
-                    renderScale: 9f,
-                    confirmOverwrite: false,
-                    cancellationToken: CancellationToken.None)).Error;
+                        cancellationToken: CancellationToken.None
+                    )
+                ).Error;
                 break;
             case "render_storyboard":
-                error = ToolResultReader.Read<RenderStoryboardResult>(
-                    await tools.RenderStoryboard(
-                        timeSeconds: [0],
-                        outputDirectory: Path.Combine(workspace, "oversized-storyboard"),
-                        renderScale: 9,
-                        cancellationToken: CancellationToken.None)).Error;
+                error = ToolResultReader
+                    .Read<RenderStoryboardResult>(
+                        await tools.RenderStoryboard(
+                            timeSeconds: [0],
+                            outputDirectory: Path.Combine(workspace, "oversized-storyboard"),
+                            renderScale: 9,
+                            cancellationToken: CancellationToken.None
+                        )
+                    )
+                    .Error;
                 break;
             case "measure_frame_differences":
-                error = (await tools.MeasureFrameDifferences(
-                    timeSeconds: [0, 0.5],
-                    renderScale: 9,
-                    cancellationToken: CancellationToken.None)).Error;
+                error = (
+                    await tools.MeasureFrameDifferences(
+                        timeSeconds: [0, 0.5],
+                        renderScale: 9,
+                        cancellationToken: CancellationToken.None
+                    )
+                ).Error;
                 break;
             case "compare_scene_with_media":
-                error = ToolResultReader.Read<CompareSceneWithMediaResponse>(
-                    await tools.CompareSceneWithMedia(
-                        Path.Combine(workspace, "reference.testcuts"),
-                        timeSeconds: [0],
-                        renderScale: 9,
-                        cancellationToken: CancellationToken.None)).Error;
+                error = ToolResultReader
+                    .Read<CompareSceneWithMediaResponse>(
+                        await tools.CompareSceneWithMedia(
+                            Path.Combine(workspace, "reference.testcuts"),
+                            timeSeconds: [0],
+                            renderScale: 9,
+                            cancellationToken: CancellationToken.None
+                        )
+                    )
+                    .Error;
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(toolName), toolName, null);
@@ -889,7 +1003,8 @@ public sealed class RenderToolsStoryboardTests
             basename: "bg-with-image",
             background: true,
             returnImageContent: true,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
 
         Assert.Multiple(() =>
@@ -908,19 +1023,28 @@ public sealed class RenderToolsStoryboardTests
         RenderTools tools = TestRenderTools.Create(new AgentSessionManager(), outputOperations: outputOperations);
 
         ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(workspace, "busy-still.png"), cancellationToken: CancellationToken.None));
+            await tools.RenderStill(
+                Path.Combine(workspace, "busy-still.png"),
+                cancellationToken: CancellationToken.None
+            )
+        );
         ToolResult<RenderStoryboardResult> storyboard = ToolResultReader.Read<RenderStoryboardResult>(
-            await tools.RenderStoryboard(workspace, background: true, cancellationToken: CancellationToken.None));
+            await tools.RenderStoryboard(workspace, background: true, cancellationToken: CancellationToken.None)
+        );
         ToolResult<FrameDifferenceResponse> motion = await tools.MeasureFrameDifferences(
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<ExportVideoResult> export = await tools.ExportVideo(
             Path.Combine(workspace, "busy-export.unknown"),
             background: true,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<CompareSceneWithMediaResponse> comparison = ToolResultReader.Read<CompareSceneWithMediaResponse>(
             await tools.CompareSceneWithMedia(
                 Path.Combine(workspace, "busy-reference.testcuts"),
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -942,17 +1066,16 @@ public sealed class RenderToolsStoryboardTests
         var outputOperations = new TrackingOutputOperationLeaseProvider();
         var renderJobs = new RenderJobManager();
         renderJobs.Dispose();
-        RenderTools tools = CreateTools(
-            session,
-            outputOperations,
-            renderJobs: renderJobs);
+        RenderTools tools = CreateTools(session, outputOperations, renderJobs: renderJobs);
 
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(
             await tools.RenderStoryboard(
                 outputDirectory: Path.Combine(workspace, "enqueue-failure"),
                 basename: "busy",
                 background: true,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -974,17 +1097,18 @@ public sealed class RenderToolsStoryboardTests
         using var renderJobs = new RenderJobManager();
         var blockerStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseBlocker = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        string blockerJob = renderJobs.Enqueue("blocker", async (_, _) =>
-        {
-            blockerStarted.TrySetResult();
-            await releaseBlocker.Task.ConfigureAwait(false);
-            return JsonValue.Create(true)!;
-        }, new CountingLease());
+        string blockerJob = renderJobs.Enqueue(
+            "blocker",
+            async (_, _) =>
+            {
+                blockerStarted.TrySetResult();
+                await releaseBlocker.Task.ConfigureAwait(false);
+                return JsonValue.Create(true)!;
+            },
+            new CountingLease()
+        );
         await blockerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        RenderTools tools = CreateTools(
-            session,
-            outputOperations,
-            renderJobs);
+        RenderTools tools = CreateTools(session, outputOperations, renderJobs);
 
         try
         {
@@ -993,7 +1117,9 @@ public sealed class RenderToolsStoryboardTests
                     outputDirectory: Path.Combine(workspace, "queued-storyboard"),
                     basename: "queued",
                     background: true,
-                    cancellationToken: CancellationToken.None));
+                    cancellationToken: CancellationToken.None
+                )
+            );
 
             Assert.Multiple(() =>
             {
@@ -1027,12 +1153,14 @@ public sealed class RenderToolsStoryboardTests
         string workspace = TestWorkspace.CreateDirectory();
         string expectedPath = Path.Combine(workspace, "leased-still.png");
         using var session = new AgentToolkitTestSession(CreateStaticScene(workspace));
-        var outputOperations = new CompletionObservingOutputOperationLeaseProvider(
-            () => File.Exists(expectedPath) && new FileInfo(expectedPath).Length > 0);
+        var outputOperations = new CompletionObservingOutputOperationLeaseProvider(() =>
+            File.Exists(expectedPath) && new FileInfo(expectedPath).Length > 0
+        );
         RenderTools tools = CreateTools(session, outputOperations);
 
         ToolResult<RenderStillResponse> result = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(expectedPath, cancellationToken: CancellationToken.None));
+            await tools.RenderStill(expectedPath, cancellationToken: CancellationToken.None)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1040,7 +1168,11 @@ public sealed class RenderToolsStoryboardTests
             Assert.That(outputOperations.AcquireAttempts, Is.EqualTo(1));
             Assert.That(outputOperations.FileWasCompleteWhenReleased, Is.True);
             Assert.That(result.Value!.OutputPath, Is.EqualTo(expectedPath));
-            Assert.That(Directory.GetDirectories(workspace), Is.Empty, "Rendering a still must not create an output directory.");
+            Assert.That(
+                Directory.GetDirectories(workspace),
+                Is.Empty,
+                "Rendering a still must not create an output directory."
+            );
         });
     }
 
@@ -1077,7 +1209,10 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(320, 180, "clamp-edge") { Duration = { Value = MediaTime.FromSeconds(2) } };
 
         IReadOnlyList<MediaTime> samples = RenderTools.ResolveFrameSampleTimes(
-            scene, [0.0, scene.Duration.Value.ToSeconds()], sampleCount: 2);
+            scene,
+            [0.0, scene.Duration.Value.ToSeconds()],
+            sampleCount: 2
+        );
 
         Assert.That(samples, Is.EqualTo(new[] { MediaTime.Zero, scene.Duration.Value - new MediaTime(1) }));
     }
@@ -1089,7 +1224,7 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(320, 180, "clamp-collapse")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene")),
         };
         AddColorRectElement(scene, workspace, "bg", MediaTime.Zero, MediaTime.FromSeconds(2), 320, 180, Colors.Red);
         using var session = new AgentToolkitTestSession(scene);
@@ -1100,7 +1235,8 @@ public sealed class RenderToolsStoryboardTests
         ToolResult<FrameDifferenceResponse> result = await tools.MeasureFrameDifferences(
             timeSeconds: [5.0, 6.0],
             sampleCount: 2,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -1120,7 +1256,8 @@ public sealed class RenderToolsStoryboardTests
         // .webm needs the FFmpeg worker, which a test host may lack; the path is still checked first.
         ToolResult<ExportVideoResult> result = await tools.ExportVideo(
             "movie.webm",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -1137,7 +1274,8 @@ public sealed class RenderToolsStoryboardTests
 
         ToolResult<AnalyzeAudioRhythmResponse> result = await tools.AnalyzeAudioRhythm(
             "beat.wav",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -1150,8 +1288,8 @@ public sealed class RenderToolsStoryboardTests
     private static RenderTools CreateTools(
         AgentToolkitTestSession session,
         IOutputOperationLeaseProvider? outputOperations = null,
-        RenderJobManager? renderJobs = null)
-        => TestRenderTools.Create(session.CreateManager(), renderJobs: renderJobs, outputOperations: outputOperations);
+        RenderJobManager? renderJobs = null
+    ) => TestRenderTools.Create(session.CreateManager(), renderJobs: renderJobs, outputOperations: outputOperations);
 
     private static void AssertWorkspaceBusy<T>(ToolResult<T> result)
     {
@@ -1204,11 +1342,38 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(320, 180, "storyboard")
         {
             Duration = { Value = MediaTime.FromSeconds(3) },
-            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene")),
         };
-        AddColorRectElement(scene, workspace, "opening", MediaTime.Zero, MediaTime.FromSeconds(1), 320, 180, Colors.Red);
-        AddColorRectElement(scene, workspace, "middle", MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 320, 180, Colors.Blue);
-        AddColorRectElement(scene, workspace, "closing", MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), 320, 180, Colors.Green);
+        AddColorRectElement(
+            scene,
+            workspace,
+            "opening",
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            320,
+            180,
+            Colors.Red
+        );
+        AddColorRectElement(
+            scene,
+            workspace,
+            "middle",
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(1),
+            320,
+            180,
+            Colors.Blue
+        );
+        AddColorRectElement(
+            scene,
+            workspace,
+            "closing",
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(1),
+            320,
+            180,
+            Colors.Green
+        );
         return scene;
     }
 
@@ -1217,10 +1382,28 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(320, 180, "static-scene")
         {
             Duration = { Value = MediaTime.FromSeconds(3) },
-            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene")),
         };
-        AddColorRectElement(scene, workspace, "Background plate", MediaTime.Zero, MediaTime.FromSeconds(3), 320, 180, Color.Parse("#ff20242b"));
-        AddColorRoundedRectElement(scene, workspace, "Title backing plate", MediaTime.Zero, MediaTime.FromSeconds(3), 120, 44, Color.Parse("#eeedf0e8"));
+        AddColorRectElement(
+            scene,
+            workspace,
+            "Background plate",
+            MediaTime.Zero,
+            MediaTime.FromSeconds(3),
+            320,
+            180,
+            Color.Parse("#ff20242b")
+        );
+        AddColorRoundedRectElement(
+            scene,
+            workspace,
+            "Title backing plate",
+            MediaTime.Zero,
+            MediaTime.FromSeconds(3),
+            120,
+            44,
+            Color.Parse("#eeedf0e8")
+        );
         AddTextElement(scene, workspace, "Launch notes", MediaTime.Zero, MediaTime.FromSeconds(3));
         AddEllipseElement(scene, workspace, "Soft accent", MediaTime.Zero, MediaTime.FromSeconds(3));
         return scene;
@@ -1231,9 +1414,18 @@ public sealed class RenderToolsStoryboardTests
         var scene = new Scene(320, 180, "eye-trace")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene")),
         };
-        AddColorRectElement(scene, workspace, "black background", MediaTime.Zero, MediaTime.FromSeconds(2), 320, 180, Colors.Black);
+        AddColorRectElement(
+            scene,
+            workspace,
+            "black background",
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            320,
+            180,
+            Colors.Black
+        );
         AddFocalRectElement(scene, workspace, "first focal", MediaTime.Zero, MediaTime.FromSeconds(1), -120, -60);
         AddFocalRectElement(
             scene,
@@ -1242,7 +1434,8 @@ public sealed class RenderToolsStoryboardTests
             MediaTime.FromSeconds(1),
             MediaTime.FromSeconds(1),
             jumpAcrossCut ? 120 : -120,
-            jumpAcrossCut ? 60 : -60);
+            jumpAcrossCut ? 60 : -60
+        );
         return scene;
     }
 
@@ -1254,14 +1447,15 @@ public sealed class RenderToolsStoryboardTests
         MediaTime length,
         float width,
         float height,
-        Color color)
+        Color color
+    )
     {
         var rect = new RectShape
         {
             Name = { Value = name },
             Width = { Value = width },
             Height = { Value = height },
-            Fill = { Value = new SolidColorBrush(color) }
+            Fill = { Value = new SolidColorBrush(color) },
         };
         AddElement(scene, workspace, name, start, length, scene.Children.Count, rect);
     }
@@ -1273,7 +1467,8 @@ public sealed class RenderToolsStoryboardTests
         MediaTime start,
         MediaTime length,
         float x,
-        float y)
+        float y
+    )
     {
         var rect = new RectShape
         {
@@ -1281,13 +1476,7 @@ public sealed class RenderToolsStoryboardTests
             Width = { Value = 48 },
             Height = { Value = 48 },
             Fill = { Value = new SolidColorBrush(Colors.White) },
-            Transform =
-            {
-                Value = new TransformGroup
-                {
-                    Children = { new TranslateTransform(x, y) }
-                }
-            }
+            Transform = { Value = new TransformGroup { Children = { new TranslateTransform(x, y) } } },
         };
         AddElement(scene, workspace, name, start, length, 10, rect);
     }
@@ -1300,7 +1489,8 @@ public sealed class RenderToolsStoryboardTests
         MediaTime length,
         float width,
         float height,
-        Color color)
+        Color color
+    )
     {
         var rect = new RoundedRectShape
         {
@@ -1308,7 +1498,7 @@ public sealed class RenderToolsStoryboardTests
             Width = { Value = width },
             Height = { Value = height },
             CornerRadius = { Value = new CornerRadius(12) },
-            Fill = { Value = new SolidColorBrush(color) }
+            Fill = { Value = new SolidColorBrush(color) },
         };
         AddElement(scene, workspace, name, start, length, scene.Children.Count, rect);
     }
@@ -1320,7 +1510,7 @@ public sealed class RenderToolsStoryboardTests
             Name = { Value = text },
             Text = { Value = text },
             Size = { Value = 24 },
-            Fill = { Value = new SolidColorBrush(Color.Parse("#ff1a2028")) }
+            Fill = { Value = new SolidColorBrush(Color.Parse("#ff1a2028")) },
         };
         AddElement(scene, workspace, text, start, length, 10, block);
     }
@@ -1333,13 +1523,7 @@ public sealed class RenderToolsStoryboardTests
             Width = { Value = 42 },
             Height = { Value = 42 },
             Fill = { Value = new SolidColorBrush(Color.Parse("#ffb85c38")) },
-            Transform =
-            {
-                Value = new TransformGroup
-                {
-                    Children = { new TranslateTransform(74, -46) }
-                }
-            }
+            Transform = { Value = new TransformGroup { Children = { new TranslateTransform(74, -46) } } },
         };
         AddElement(scene, workspace, name, start, length, 6, ellipse);
     }
@@ -1351,7 +1535,8 @@ public sealed class RenderToolsStoryboardTests
         MediaTime start,
         MediaTime length,
         int zIndex,
-        EngineObject obj)
+        EngineObject obj
+    )
     {
         var element = new Element
         {
@@ -1359,7 +1544,7 @@ public sealed class RenderToolsStoryboardTests
             Start = { Value = start },
             Length = { Value = length },
             ZIndex = { Value = zIndex },
-            Uri = new Uri(Path.Combine(workspace, $"{name}.belm"))
+            Uri = new Uri(Path.Combine(workspace, $"{name}.belm")),
         };
         element.AddObject(obj);
         scene.Children.Add(element);
@@ -1378,8 +1563,9 @@ public sealed class RenderToolsStoryboardTests
         long thousandths = ((1000L * limit) - 1) / Math.Max(width, height);
         string expected = (thousandths / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
 
-        var rejected = Assert.Throws<ReconcileException>(
-            () => RenderTools.ValidateRenderScale(scene, limit + 1f, "render_still"));
+        var rejected = Assert.Throws<ReconcileException>(() =>
+            RenderTools.ValidateRenderScale(scene, limit + 1f, "render_still")
+        );
         float hinted = float.Parse(expected, CultureInfo.InvariantCulture);
 
         Assert.Multiple(() =>
@@ -1395,8 +1581,9 @@ public sealed class RenderToolsStoryboardTests
         int limit = BufferDimensionBudget.Resolve(BufferBudgetScope.Prediction).MaxDimension;
         var scene = new Scene(1000 * limit + 1, 1, "huge");
 
-        var rejected = Assert.Throws<ReconcileException>(
-            () => RenderTools.ValidateRenderScale(scene, 1f, "render_still"));
+        var rejected = Assert.Throws<ReconcileException>(() =>
+            RenderTools.ValidateRenderScale(scene, 1f, "render_still")
+        );
 
         Assert.Multiple(() =>
         {
@@ -1409,8 +1596,7 @@ public sealed class RenderToolsStoryboardTests
     private static void AssertRenderScaleLimitError(ToolError? error, string requestedExtent)
     {
         int limit = BufferDimensionBudget.Resolve(BufferBudgetScope.Prediction).MaxDimension;
-        string maximumScale = (((1000L * limit) - 1) / 1920 / 1000.0)
-            .ToString("0.###", CultureInfo.InvariantCulture);
+        string maximumScale = (((1000L * limit) - 1) / 1920 / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
 
         Assert.Multiple(() =>
         {
@@ -1426,11 +1612,13 @@ public sealed class RenderToolsStoryboardTests
 
     private static void AssertTimes(
         IReadOnlyList<RenderTools.ResolvedStoryboardFrame> frames,
-        IReadOnlyList<double> expectedSeconds)
+        IReadOnlyList<double> expectedSeconds
+    )
     {
         Assert.That(
             frames.Select(frame => frame.Time.ToSeconds()).ToArray(),
-            Is.EqualTo(expectedSeconds.ToArray()).Within(0.000001));
+            Is.EqualTo(expectedSeconds.ToArray()).Within(0.000001)
+        );
     }
 
     private static bool ContainsDarkText(SKBitmap bitmap, int topInclusive, int bottomExclusive)
@@ -1453,6 +1641,6 @@ public sealed class RenderToolsStoryboardTests
     private static SKBitmap Decode(ImageContentBlock image)
     {
         return SKBitmap.Decode(image.DecodedData.ToArray())
-               ?? throw new InvalidOperationException("Image content block was not a decodable PNG.");
+            ?? throw new InvalidOperationException("Image content block was not a decodable PNG.");
     }
 }

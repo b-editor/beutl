@@ -26,7 +26,8 @@ public sealed class GraphEditorScale : GraphEditorRulerControl
                 if (y >= 0 && y <= Bounds.Height)
                 {
                     context.DrawLine(Pen, new(Bounds.Width - 5, y), new(Bounds.Width, y));
-                    string label = Math.Abs(value) < step * 0.0001 ? "0" : value.ToString("G4", CultureInfo.CurrentCulture);
+                    string label =
+                        Math.Abs(value) < step * 0.0001 ? "0" : value.ToString("G4", CultureInfo.CurrentCulture);
                     using var text = new TextLayout(label, s_typeface, 13, Brush);
                     text.Draw(context, new(Math.Max(2, Bounds.Width - text.Width - 9), y - text.Height / 2));
                 }

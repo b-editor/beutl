@@ -16,27 +16,37 @@ namespace Beutl.Editor.Components.PathEditorTab.Views;
 public partial class PathGeometryControl : Control
 {
     private Avalonia.Media.IPen _handlePen = new Avalonia.Media.Immutable.ImmutablePen(
-        new Avalonia.Media.Immutable.ImmutableSolidColorBrush(0xFF168BFF), 1);
+        new Avalonia.Media.Immutable.ImmutableSolidColorBrush(0xFF168BFF),
+        1
+    );
 
     public PathGeometryControl()
     {
-        this.GetResourceObservable("AccentFillColorDefaultBrush").Subscribe(value =>
-        {
-            if (value is IBrush brush)
+        this.GetResourceObservable("AccentFillColorDefaultBrush")
+            .Subscribe(value =>
             {
-                _handlePen = new Avalonia.Media.Immutable.ImmutablePen(brush.ToImmutable(), 1);
-                HdrOverlay.InvalidateVisual(this);
-            }
-        });
+                if (value is IBrush brush)
+                {
+                    _handlePen = new Avalonia.Media.Immutable.ImmutablePen(brush.ToImmutable(), 1);
+                    HdrOverlay.InvalidateVisual(this);
+                }
+            });
     }
 
-    public static readonly StyledProperty<AvaMatrix> MatrixProperty =
-        AvaloniaProperty.Register<PathGeometryControl, AvaMatrix>(nameof(Matrix), AvaMatrix.Identity);
+    public static readonly StyledProperty<AvaMatrix> MatrixProperty = AvaloniaProperty.Register<
+        PathGeometryControl,
+        AvaMatrix
+    >(nameof(Matrix), AvaMatrix.Identity);
 
     static PathGeometryControl()
     {
-        AffectsRender<PathGeometryControl>(FigureProperty, MatrixProperty, ScaleProperty,
-            SelectedOperationProperty, GeometryResourceProperty);
+        AffectsRender<PathGeometryControl>(
+            FigureProperty,
+            MatrixProperty,
+            ScaleProperty,
+            SelectedOperationProperty,
+            GeometryResourceProperty
+        );
     }
 
     [GeneratedStyledProperty]
@@ -62,9 +72,11 @@ public partial class PathGeometryControl : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (Figure == null
+        if (
+            Figure == null
             || (SelectedOperation == null && SelectedOperations.Count == 0)
-            || GeometryResource is not { } handle)
+            || GeometryResource is not { } handle
+        )
         {
             return;
         }
@@ -74,9 +86,11 @@ public partial class PathGeometryControl : Control
         handle.Read(pathGeometry =>
         {
             var figureResource = pathGeometry.Figures.FirstOrDefault(f => f.GetOriginal() == Figure);
-            if (figureResource == null) return;
+            if (figureResource == null)
+                return;
             var selected = SelectedOperations.ToHashSet();
-            if (SelectedOperation != null) selected.Add(SelectedOperation);
+            if (SelectedOperation != null)
+                selected.Add(SelectedOperation);
             foreach (var operation in selected)
             {
                 int index = figureResource.Segments.FindIndex(s => s.GetOriginal() == operation);
@@ -105,15 +119,25 @@ public partial class PathGeometryControl : Control
 
                         (AvaPoint Incoming, AvaPoint Outgoing, AvaPoint End)? handles = op switch
                         {
-                            ConicSegment.Resource conic =>
-                                (conic.ControlPoint.ToAvaPoint(), conic.ControlPoint.ToAvaPoint(), conic.EndPoint.ToAvaPoint()),
-                            CubicBezierSegment.Resource cubic =>
-                                (cubic.ControlPoint1.ToAvaPoint(), cubic.ControlPoint2.ToAvaPoint(), cubic.EndPoint.ToAvaPoint()),
-                            Media.QuadraticBezierSegment.Resource quad =>
-                                (quad.ControlPoint.ToAvaPoint(), quad.ControlPoint.ToAvaPoint(), quad.EndPoint.ToAvaPoint()),
-                            _ => null
+                            ConicSegment.Resource conic => (
+                                conic.ControlPoint.ToAvaPoint(),
+                                conic.ControlPoint.ToAvaPoint(),
+                                conic.EndPoint.ToAvaPoint()
+                            ),
+                            CubicBezierSegment.Resource cubic => (
+                                cubic.ControlPoint1.ToAvaPoint(),
+                                cubic.ControlPoint2.ToAvaPoint(),
+                                cubic.EndPoint.ToAvaPoint()
+                            ),
+                            Media.QuadraticBezierSegment.Resource quad => (
+                                quad.ControlPoint.ToAvaPoint(),
+                                quad.ControlPoint.ToAvaPoint(),
+                                quad.EndPoint.ToAvaPoint()
+                            ),
+                            _ => null,
                         };
-                        if (handles is not { } h) return;
+                        if (handles is not { } h)
+                            return;
 
                         if (c1)
                             context.DrawLine(_handlePen, mat.Transform(lastPoint), mat.Transform(h.Incoming));

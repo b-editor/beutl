@@ -11,7 +11,8 @@ public partial class ImmediateCanvas
             leaseSession,
             RenderTargetLeaseSession,
             static (canvas, value) => canvas.RenderTargetLeaseSession = value,
-            "Immediate-canvas render-target lease sessions must be closed in LIFO order.");
+            "Immediate-canvas render-target lease sessions must be closed in LIFO order."
+        );
     }
 
     /// <summary>
@@ -29,7 +30,8 @@ public partial class ImmediateCanvas
             materializer,
             DrawableBrushMaterializer,
             static (canvas, value) => canvas.DrawableBrushMaterializer = value,
-            "Immediate-canvas drawable-brush materializers must be closed in LIFO order.");
+            "Immediate-canvas drawable-brush materializers must be closed in LIFO order."
+        );
     }
 
     private AmbientCanvasScope<T> PushAmbientScope<T>(
@@ -37,7 +39,8 @@ public partial class ImmediateCanvas
         T? value,
         T? previous,
         Action<ImmediateCanvas, T?> set,
-        string orderViolationMessage)
+        string orderViolationMessage
+    )
         where T : class
     {
         VerifyAccess();
@@ -74,9 +77,8 @@ public partial class ImmediateCanvas
         }
     }
 
-    private sealed class FlushObserverScope(
-        FlushObserverScope? parent,
-        Action<ImmediateCanvasFlushKind> observer) : IDisposable
+    private sealed class FlushObserverScope(FlushObserverScope? parent, Action<ImmediateCanvasFlushKind> observer)
+        : IDisposable
     {
         private bool _disposed;
 
@@ -103,7 +105,8 @@ public partial class ImmediateCanvas
         T? value,
         T? previous,
         Action<ImmediateCanvas, T?> restore,
-        string orderViolationMessage) : IDisposable
+        string orderViolationMessage
+    ) : IDisposable
         where T : class
     {
         private ImmediateCanvas? _canvas = canvas;

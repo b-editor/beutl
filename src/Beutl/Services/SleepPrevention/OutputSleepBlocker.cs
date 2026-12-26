@@ -35,7 +35,8 @@ internal sealed class OutputSleepBlocker : IDisposable
         IObservable<ImmutableArray<IRunningOutput>> runningOutputs,
         Func<Task<IDisposable>> acquire,
         TimeSpan releaseDelay,
-        TimeProvider? time = null)
+        TimeProvider? time = null
+    )
     {
         _acquire = acquire;
         _releaseDelay = releaseDelay;
@@ -116,8 +117,11 @@ internal sealed class OutputSleepBlocker : IDisposable
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "The system could not be {Action} sleep for the running outputs.",
-                    wanted ? "kept from" : "allowed to");
+                _logger.LogWarning(
+                    ex,
+                    "The system could not be {Action} sleep for the running outputs.",
+                    wanted ? "kept from" : "allowed to"
+                );
             }
 
             // Also after a failure, so the outputs that run on do not ask over and over.

@@ -44,30 +44,39 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
 
         _pin = new ToolTabPin(HasTarget).DisposeWith(_disposables);
         // A pinned tab names its edge, since both edges of one element can be pinned side by side.
-        Header = _pin.IsPinned
-            .CombineLatest(_shownElement, (pinned, element) => pinned ? element : null)
+        Header = _pin
+            .IsPinned.CombineLatest(_shownElement, (pinned, element) => pinned ? element : null)
             .Select(ToolTabHeaderHelper.ObserveElementLabel)
             .Switch()
-            .CombineLatest(EdgeName, (label, edge) => string.IsNullOrWhiteSpace(label)
-                ? GraphicsStrings.ClipTransition
-                : ToolTabHeaderHelper.Compose(edge ?? GraphicsStrings.ClipTransition, label))
+            .CombineLatest(EdgeName, (label, edge) =>
+                string.IsNullOrWhiteSpace(label)
+                    ? GraphicsStrings.ClipTransition
+                    : ToolTabHeaderHelper.Compose(edge ?? GraphicsStrings.ClipTransition, label)
+            )
             .ToReadOnlyReactivePropertySlim(GraphicsStrings.ClipTransition)
             .DisposeWith(_disposables)!;
 
-        TypeName = Transition.Select(value => value == null ? null : TypeDisplayHelpers.GetLocalizedName(value.GetType()))
+        TypeName = Transition
+            .Select(value => value == null ? null : TypeDisplayHelpers.GetLocalizedName(value.GetType()))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        CanDelete = Transition.CombineLatest(CanEdit, (transition, editable) => transition != null && editable)
+        CanDelete = Transition
+            .CombineLatest(CanEdit, (transition, editable) => transition != null && editable)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         // An edit anywhere can replace the transition, remove it, or remove the element.
-        Observable.FromEventPattern(h => scene.Edited += h, h => scene.Edited -= h)
+        Observable
+            .FromEventPattern(h => scene.Edited += h, h => scene.Edited -= h)
             .Select(_ => Unit.Default)
-            .Merge(Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
-                    h => scene.Children.CollectionChanged += h,
-                    h => scene.Children.CollectionChanged -= h)
-                .Select(_ => Unit.Default))
+            .Merge(
+                Observable
+                    .FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                        h => scene.Children.CollectionChanged += h,
+                        h => scene.Children.CollectionChanged -= h
+                    )
+                    .Select(_ => Unit.Default)
+            )
             .ObserveOnUIDispatcher()
             .Subscribe(_ => Refresh())
             .DisposeWith(_disposables);
@@ -108,7 +117,8 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
             editorContext,
             t => t.IsShowing(element, edge),
             t => !t.HasTarget.Value,
-            retargetAnyOpen: true);
+            retargetAnyOpen: true
+        );
     }
 
     // The edge open in the tab, which the type picker's thumbnails show transitions on.
@@ -133,12 +143,12 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
 
     // Changes the type through the element service, so both sides of the boundary change together as
     // one history entry; null removes the transition.
-    public void ChangeType(Type? type)
-        => ChangeType(type, null);
+    public void ChangeType(Type? type) => ChangeType(type, null);
 
     public void ChangeType(Type? type, string? libraryItemId)
     {
-        if (_element is not { } element || !ElementEditability.IsEditable(element)) return;
+        if (_element is not { } element || !ElementEditability.IsEditable(element))
+            return;
 
         IElementAttributeService service = _editorContext.GetRequiredService<IElementAttributeService>();
         if (type == null)
@@ -162,7 +172,8 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
 
         HasTarget.Value = _element != null;
         _shownElement.Value = _element;
-        ClipTransition? transition = _element == null ? null : ElementTransitionEdits.GetDecidingTransition(_element, _edge);
+        ClipTransition? transition =
+            _element == null ? null : ElementTransitionEdits.GetDecidingTransition(_element, _edge);
         if (!ReferenceEquals(transition, Transition.Value))
         {
             Transition.Value = transition;
@@ -185,7 +196,8 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
     private void UpdateEditability()
     {
         Element? owner = Transition.Value?.FindHierarchicalParent<Element>() ?? _element;
-        if (_editability != null && ReferenceEquals(owner, _editabilityOwner)) return;
+        if (_editability != null && ReferenceEquals(owner, _editabilityOwner))
+            return;
 
         _editability?.Dispose();
         _editability = null;
@@ -196,7 +208,8 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
             return;
         }
 
-        _editability = ElementEditability.Observe(element)
+        _editability = ElementEditability
+            .Observe(element)
             .CombineLatest(ElementEditability.Observe(owner), (open, owning) => open && owning)
             .Subscribe(editable => CanEdit.Value = editable);
     }
@@ -215,11 +228,13 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
     // Only a pinned tab is saved with its edge; an unpinned one waits for the timeline to open one.
     public void ReadFromJson(JsonObject json)
     {
-        if (ToolTabPin.WasPinned(json)
+        if (
+            ToolTabPin.WasPinned(json)
             && json.TryGetPropertyValueAsJsonValue(PinnedElementJsonKey, out Guid id)
             && json.TryGetPropertyValueAsJsonValue(PinnedEdgeJsonKey, out string? edgeName)
             && Enum.TryParse(edgeName, out ElementEdge edge)
-            && _scene.FindById(id) is Element element)
+            && _scene.FindById(id) is Element element
+        )
         {
             Show(element, edge);
             _pin.ReadFromJson(json);

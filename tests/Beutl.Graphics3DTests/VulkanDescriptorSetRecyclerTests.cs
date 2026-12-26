@@ -24,15 +24,27 @@ public sealed class VulkanDescriptorSetRecyclerTests
             byte[] vertex = compiler.CompileToSpirv(Graphics3DTestHelpers.FullscreenVertexShader, ShaderStage.Vertex);
             byte[] fragment = compiler.CompileToSpirv(FragmentShader, ShaderStage.Fragment);
             using IRenderPass3D pass = context.CreateRenderPass3D([TextureFormat.RGBA8Unorm], null);
-            using var pipeline = (VulkanPipeline3D)context.CreatePipeline3D(pass, vertex, fragment,
-                [new(0, BeutlDescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
-                VertexInputDescription.Empty, PipelineOptions.Fullscreen);
-            using var recycler = new VulkanDescriptorSetRecycler(context, pipeline.DescriptorSetLayoutHandle,
-                pipeline.DescriptorBindings, [new VkDescriptorPoolSize(VkDescriptorType.CombinedImageSampler, 1)]);
+            using var pipeline = (VulkanPipeline3D)
+                context.CreatePipeline3D(
+                    pass,
+                    vertex,
+                    fragment,
+                    [new(0, BeutlDescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
+                    VertexInputDescription.Empty,
+                    PipelineOptions.Fullscreen
+                );
+            using var recycler = new VulkanDescriptorSetRecycler(
+                context,
+                pipeline.DescriptorSetLayoutHandle,
+                pipeline.DescriptorBindings,
+                [new VkDescriptorPoolSize(VkDescriptorType.CombinedImageSampler, 1)]
+            );
             context.FlushCommands(waitForCompletion: true);
 
             context.GetRecordingCommandBuffer();
-            VulkanDescriptorSet first, whileRecorded, afterCompletion;
+            VulkanDescriptorSet first,
+                whileRecorded,
+                afterCompletion;
             using (VulkanDescriptorSetRecycler.Lease lease = recycler.Rent())
                 first = lease.Set;
             using (VulkanDescriptorSetRecycler.Lease lease = recycler.Rent())

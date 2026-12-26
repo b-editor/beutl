@@ -32,15 +32,11 @@ public class CompositionEvaluationSession(CompositionContext context) : IDisposa
     }
 
     // Scene hosts can rebuild authored flow when the sample's inputs differ from the captured frame.
-    internal virtual void Reconcile(FlowNode flow, ref Drawable.Resource? resource, ref bool changed)
-        => flow.Reconcile(Context, ref resource, ref changed);
+    internal virtual void Reconcile(FlowNode flow, ref Drawable.Resource? resource, ref bool changed) =>
+        flow.Reconcile(Context, ref resource, ref changed);
 
     // Called after the source and its effects have finished using the session's evaluation services.
-    internal virtual void CompleteEvaluation()
-    {
-    }
+    internal virtual void CompleteEvaluation() { }
 
-    public virtual void Dispose()
-    {
-    }
+    public virtual void Dispose() { }
 }

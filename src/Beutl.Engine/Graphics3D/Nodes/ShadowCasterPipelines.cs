@@ -47,7 +47,8 @@ internal sealed class ShadowCasterPipelines : IDisposable
         IRenderPass3D renderPass,
         byte[] vertexShaderSpirv,
         byte[] fragmentShaderSpirv,
-        DescriptorBinding[] descriptorBindings)
+        DescriptorBinding[] descriptorBindings
+    )
     {
         OneSided?.Dispose();
         DoubleSided?.Dispose();
@@ -58,7 +59,7 @@ internal sealed class ShadowCasterPipelines : IDisposable
             DepthWriteEnabled = true,
             // Casters cull the sides their material culls when drawn, so a one-sided surface seen from behind
             // casts nothing; double-sided materials use the no-cull variant.
-            CullMode = CullMode.Back
+            CullMode = CullMode.Back,
         };
 
         OneSided = context.CreatePipeline3D(
@@ -67,7 +68,8 @@ internal sealed class ShadowCasterPipelines : IDisposable
             fragmentShaderSpirv,
             descriptorBindings,
             Vertex3D.GetVertexInputDescription(),
-            options);
+            options
+        );
 
         options.CullMode = CullMode.None;
         DoubleSided = context.CreatePipeline3D(
@@ -76,7 +78,8 @@ internal sealed class ShadowCasterPipelines : IDisposable
             fragmentShaderSpirv,
             descriptorBindings,
             Vertex3D.GetVertexInputDescription(),
-            options);
+            options
+        );
     }
 
     /// <summary>
@@ -86,7 +89,8 @@ internal sealed class ShadowCasterPipelines : IDisposable
     private void EnsureCutoutPipelines<TUbo>(
         IGraphicsContext context,
         IRenderPass3D renderPass,
-        IShaderCompiler shaderCompiler)
+        IShaderCompiler shaderCompiler
+    )
         where TUbo : struct
     {
         if (_cutoutRepeatSampler != null)
@@ -111,7 +115,8 @@ internal sealed class ShadowCasterPipelines : IDisposable
                     fragmentSpirv,
                     descriptorBindings,
                     Vertex3D.GetVertexInputDescription(),
-                    options);
+                    options
+                );
                 _cutoutPipelines[variant] = pipeline;
                 _cutoutBindings[variant] = MaterialDrawBindingPool.Create<TUbo>(context, pipeline, 1);
             }
@@ -124,8 +129,12 @@ internal sealed class ShadowCasterPipelines : IDisposable
             // The next caster tries again and would write over what was made before the failure.
             IDisposable?[] made =
             [
-                _cutoutBindings[0], _cutoutBindings[1], _cutoutPipelines[0], _cutoutPipelines[1],
-                _cutoutSampler, _cutoutRepeatSampler,
+                _cutoutBindings[0],
+                _cutoutBindings[1],
+                _cutoutPipelines[0],
+                _cutoutPipelines[1],
+                _cutoutSampler,
+                _cutoutRepeatSampler,
             ];
             Array.Clear(_cutoutBindings);
             Array.Clear(_cutoutPipelines);
@@ -152,7 +161,8 @@ internal sealed class ShadowCasterPipelines : IDisposable
         bool doubleSided,
         bool repeats,
         ITexture2D map,
-        in TUbo ubo)
+        in TUbo ubo
+    )
         where TUbo : unmanaged
     {
         EnsureCutoutPipelines<TUbo>(context, renderPass, shaderCompiler);
@@ -168,11 +178,15 @@ internal sealed class ShadowCasterPipelines : IDisposable
 
     public void Dispose()
     {
-        RenderNode3D.DisposeResources(
-        [
-            OneSided, DoubleSided,
-            _cutoutBindings[0], _cutoutBindings[1], _cutoutPipelines[0], _cutoutPipelines[1],
-            _cutoutSampler, _cutoutRepeatSampler,
+        RenderNode3D.DisposeResources([
+            OneSided,
+            DoubleSided,
+            _cutoutBindings[0],
+            _cutoutBindings[1],
+            _cutoutPipelines[0],
+            _cutoutPipelines[1],
+            _cutoutSampler,
+            _cutoutRepeatSampler,
         ]);
     }
 
@@ -197,10 +211,6 @@ internal sealed class ShadowCasterPipelines : IDisposable
 
     public static void SetPushConstants(IRenderPass3D renderPass, Matrix4x4 model, Matrix4x4 lightViewProjection)
     {
-        renderPass.SetPushConstants(new PushConstants
-        {
-            Model = model,
-            LightViewProjection = lightViewProjection
-        });
+        renderPass.SetPushConstants(new PushConstants { Model = model, LightViewProjection = lightViewProjection });
     }
 }

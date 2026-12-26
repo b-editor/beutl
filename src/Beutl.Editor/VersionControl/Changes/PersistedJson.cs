@@ -92,8 +92,12 @@ internal static class PersistedJson
     // types from a plugin that is not installed do not, are equal only when spelled alike.
     public static bool TypeNamesEqual(JsonNode? a, JsonNode? b)
     {
-        if (a is not JsonValue x || !x.TryGetValue(out string? first)
-            || b is not JsonValue y || !y.TryGetValue(out string? second))
+        if (
+            a is not JsonValue x
+            || !x.TryGetValue(out string? first)
+            || b is not JsonValue y
+            || !y.TryGetValue(out string? second)
+        )
         {
             return Equal(a, b);
         }
@@ -136,22 +140,22 @@ internal static class PersistedJson
     {
         id = default;
         return obj.TryGetPropertyValue(IdKey, out JsonNode? node)
-               && node is JsonValue value
-               && value.TryGetValue(out string? text)
-               && Guid.TryParse(text, out id);
+            && node is JsonValue value
+            && value.TryGetValue(out string? text)
+            && Guid.TryParse(text, out id);
     }
 
-    public static string? GetString(JsonObject obj, string name)
-        => obj[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+    public static string? GetString(JsonObject obj, string name) =>
+        obj[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
-    public static bool GetBoolean(JsonObject obj, string name)
-        => obj[name] is JsonValue value && value.GetValueKind() == JsonValueKind.True;
+    public static bool GetBoolean(JsonObject obj, string name) =>
+        obj[name] is JsonValue value && value.GetValueKind() == JsonValueKind.True;
 
-    public static bool IsString(JsonNode? node)
-        => node is JsonValue value && value.GetValueKind() == JsonValueKind.String;
+    public static bool IsString(JsonNode? node) =>
+        node is JsonValue value && value.GetValueKind() == JsonValueKind.String;
 
-    public static MediaTime? ReadTime(JsonNode? node)
-        => TryReadValue(node, typeof(MediaTime), out object? value) && value is MediaTime time ? time : null;
+    public static MediaTime? ReadTime(JsonNode? node) =>
+        TryReadValue(node, typeof(MediaTime), out object? value) && value is MediaTime time ? time : null;
 
     // Reads a value of type, a value type or string, as the property that wrote it reads it. Only such values are
     // read: the serializer options also read objects and file references, which this must not create or open.
@@ -176,8 +180,8 @@ internal static class PersistedJson
     }
 
     // The text of a value, without quotes when it is a string.
-    public static string ToText(JsonNode node)
-        => node is JsonValue value && value.TryGetValue(out string? text) ? text : ToCompactJson(node);
+    public static string ToText(JsonNode node) =>
+        node is JsonValue value && value.TryGetValue(out string? text) ? text : ToCompactJson(node);
 
     public static string ToCompactJson(JsonNode node) => node.ToJsonString(s_compact);
 
@@ -212,8 +216,10 @@ internal static class PersistedJson
                 continue;
             }
 
-            if (!b.TryGetPropertyValue(key, out JsonNode? other)
-                || !(key == TypeKey ? TypeNamesEqual(value, other) : Equal(value, other, ignoreIds)))
+            if (
+                !b.TryGetPropertyValue(key, out JsonNode? other)
+                || !(key == TypeKey ? TypeNamesEqual(value, other) : Equal(value, other, ignoreIds))
+            )
             {
                 return false;
             }
@@ -249,15 +255,17 @@ internal static class PersistedJson
             return true;
         }
 
-        if (decimal.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal x)
-            && decimal.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal y))
+        if (
+            decimal.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal x)
+            && decimal.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal y)
+        )
         {
             return x == y;
         }
 
         return double.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out double p)
-               && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out double q)
-               && p.Equals(q);
+            && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out double q)
+            && p.Equals(q);
     }
 }
 

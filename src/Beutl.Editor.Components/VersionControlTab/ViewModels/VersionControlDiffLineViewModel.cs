@@ -8,9 +8,7 @@ internal enum VersionControlDiffLineKind
     Header,
 }
 
-internal sealed record VersionControlDiffLineViewModel(
-    string Text,
-    VersionControlDiffLineKind Kind)
+internal sealed record VersionControlDiffLineViewModel(string Text, VersionControlDiffLineKind Kind)
 {
     public bool IsAdded => Kind == VersionControlDiffLineKind.Added;
 
@@ -19,7 +17,9 @@ internal sealed record VersionControlDiffLineViewModel(
     public bool IsHeader => Kind == VersionControlDiffLineKind.Header;
 
     public static IReadOnlyList<VersionControlDiffLineViewModel> Parse(
-        string diff, CancellationToken cancellationToken = default)
+        string diff,
+        CancellationToken cancellationToken = default
+    )
     {
         bool inHunk = false;
         var lines = new List<VersionControlDiffLineViewModel>();
@@ -61,16 +61,19 @@ internal sealed record VersionControlDiffLineViewModel(
 
     private static VersionControlDiffLineKind GetKind(string line, bool inHunk)
     {
-        if (line.StartsWith("@@", StringComparison.Ordinal)
+        if (
+            line.StartsWith("@@", StringComparison.Ordinal)
             || line.StartsWith("diff ", StringComparison.Ordinal)
-            || line.StartsWith("index ", StringComparison.Ordinal))
+            || line.StartsWith("index ", StringComparison.Ordinal)
+        )
         {
             return VersionControlDiffLineKind.Header;
         }
 
-        if (!inHunk
-            && (line.StartsWith("+++ ", StringComparison.Ordinal)
-                || line.StartsWith("--- ", StringComparison.Ordinal)))
+        if (
+            !inHunk
+            && (line.StartsWith("+++ ", StringComparison.Ordinal) || line.StartsWith("--- ", StringComparison.Ordinal))
+        )
         {
             return VersionControlDiffLineKind.Header;
         }

@@ -31,14 +31,19 @@ public class MotionBlurRenderTests
     [TestCase("effect", 720, 35, ShutterPosition.End)]
     [TestCase("effect", 720, 100, ShutterPosition.End)]
     public void MatchesTheAverageOfIndependentlyRenderedSubframesAndArbitrarySeeks(
-        string kind, float angle, float sourceMix, ShutterPosition position)
+        string kind,
+        float angle,
+        float sourceMix,
+        ShutterPosition position
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             Drawable input = CreateInput(kind);
             var chain = new FilterEffectGroup();
-            if (input.FilterEffect.Value is { } preceding) chain.Children.Add(preceding);
+            if (input.FilterEffect.Value is { } preceding)
+                chain.Children.Add(preceding);
             var blur = MotionBlurTests.Blur();
             blur.ShutterAngle.Value = angle;
             blur.ShutterPosition.Value = position;
@@ -47,8 +52,18 @@ public class MotionBlurRenderTests
             input.FilterEffect.Value = chain;
             Scene scene = MotionBlurTests.SceneWith(input);
             Scene referenceScene = MotionBlurTests.SceneWith(CreateInput(kind));
-            using var renderer = new SceneRenderer(scene, _renderServices, RenderIntent.Delivery, forceOriginalSource: true);
-            using var reference = new SceneRenderer(referenceScene, _renderServices, RenderIntent.Delivery, forceOriginalSource: true);
+            using var renderer = new SceneRenderer(
+                scene,
+                _renderServices,
+                RenderIntent.Delivery,
+                forceOriginalSource: true
+            );
+            using var reference = new SceneRenderer(
+                referenceScene,
+                _renderServices,
+                RenderIntent.Delivery,
+                forceOriginalSource: true
+            );
             using Bitmap actual = Render(renderer, 1);
             if (Environment.GetEnvironmentVariable("BEUTL_MOTION_BLUR_CAPTURE") is { Length: > 0 } directory)
             {
@@ -56,29 +71,34 @@ public class MotionBlurRenderTests
                 actual.Save(Path.Combine(directory, $"motion-blur-{kind}.png"));
             }
             var expected = new float[96 * 64 * 4];
-            double[] sampleTimes = position == ShutterPosition.End
-                ? [0.125, 0.375, 0.625, 0.875] // Two frames of exposure ending at the current time.
-                : [0.8125, 0.9375, 1.0625, 1.1875];
+            double[] sampleTimes =
+                position == ShutterPosition.End
+                    ? [0.125, 0.375, 0.625, 0.875] // Two frames of exposure ending at the current time.
+                    : [0.8125, 0.9375, 1.0625, 1.1875];
             foreach (double time in sampleTimes)
             {
                 using Bitmap frame = Render(reference, time);
                 ReadOnlySpan<Half> pixels = frame.GetPixelSpan<Half>();
-                for (int i = 0; i < pixels.Length; i++) expected[i] += (float)pixels[i] * (1 - sourceMix / 100) / 4;
+                for (int i = 0; i < pixels.Length; i++)
+                    expected[i] += (float)pixels[i] * (1 - sourceMix / 100) / 4;
             }
             using (Bitmap frame = Render(reference, 1))
             {
                 ReadOnlySpan<Half> pixels = frame.GetPixelSpan<Half>();
-                for (int i = 0; i < pixels.Length; i++) expected[i] += (float)pixels[i] * sourceMix / 100;
+                for (int i = 0; i < pixels.Length; i++)
+                    expected[i] += (float)pixels[i] * sourceMix / 100;
             }
             ReadOnlySpan<Half> output = actual.GetPixelSpan<Half>();
             double error = 0;
-            for (int i = 0; i < output.Length; i++) error += Math.Abs((float)output[i] - expected[i]);
+            for (int i = 0; i < output.Length; i++)
+                error += Math.Abs((float)output[i] - expected[i]);
             Assert.That(expected.Max(), Is.GreaterThan(0.1), "the reference must contain visible content");
             Assert.That(error / expected.Length, Is.LessThan(0.002), "premultiplied linear subframe average");
             foreach (double time in new[] { 1.5, 0.25, 1.0 })
             {
                 using Bitmap seek = Render(renderer, time);
-                if (time == 1) GoldenImageHarness.AssertByteIdentical(actual, seek, kind, requireVisibleContent: true);
+                if (time == 1)
+                    GoldenImageHarness.AssertByteIdentical(actual, seek, kind, requireVisibleContent: true);
             }
         });
     }
@@ -89,7 +109,11 @@ public class MotionBlurRenderTests
     [TestCase(0, 50, 0.375f)]
     [TestCase(1, 100, 0.5f)]
     [TestCase(0, 100, 0.5f)]
-    public void AveragingPreservesOwnerOpacityAndTransparentClipEdgeSamples(double time, float sourceMix, float expected)
+    public void AveragingPreservesOwnerOpacityAndTransparentClipEdgeSamples(
+        double time,
+        float sourceMix,
+        float expected
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -101,7 +125,11 @@ public class MotionBlurRenderTests
             var blur = MotionBlurTests.Blur();
             blur.SourceMix.Value = sourceMix;
             var group = new DrawableGroup { FilterEffect = { Value = blur }, Opacity = { Value = 50 } };
-            using var renderer = new SceneRenderer(MotionBlurTests.SceneWith(first, second, group), _renderServices, RenderIntent.Delivery);
+            using var renderer = new SceneRenderer(
+                MotionBlurTests.SceneWith(first, second, group),
+                _renderServices,
+                RenderIntent.Delivery
+            );
             using Bitmap image = Render(renderer, time);
             Rgba pixel = ImageMetrics.ReadPixel(image, 48, 32);
             Assert.Multiple(() =>
@@ -122,23 +150,43 @@ public class MotionBlurRenderTests
         {
             var group = new DrawableGroup { FilterEffect = { Value = MotionBlurTests.Blur() } };
             Scene scene = MotionBlurTests.SceneWith(new PortalObject { Count = { Value = 1 } }, group);
-            if (nested) scene.Children[0].Objects.Insert(scene.Children[0].Objects.IndexOf(group), new DrawableGroup());
+            if (nested)
+                scene.Children[0].Objects.Insert(scene.Children[0].Objects.IndexOf(group), new DrawableGroup());
             double offset = retimed ? 0.1 : 0;
-            if (retimed) scene.Children[0].Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(offset) } });
+            if (retimed)
+                scene
+                    .Children[0]
+                    .Objects.Add(
+                        new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(offset) } }
+                    );
             RectShape shape = MotionBlurTests.Rectangle();
             shape.Width.SetKeyFrameAnimation(null);
             scene.Children.Add(MotionBlurTests.Clip(0.5, 0.5, 1, shape));
             using var renderer = new SceneRenderer(scene, _renderServices, RenderIntent.Delivery);
-            foreach ((double time, double alpha) in new[]
-                     {
-                         (1.05, 0.5), (0.45, 0.5), (0.5, 0.5), (1.0, 0.5), (1.0625, 0.25),
-                         (0.75, 1.0), (0.95, 0.5), (0.55, 0.5),
-                         (0.2, 0.0), (1.3, 0.0), (1.05, 0.5), (0.75, 1.0),
-                     })
+            foreach (
+                (double time, double alpha) in new[]
+                {
+                    (1.05, 0.5),
+                    (0.45, 0.5),
+                    (0.5, 0.5),
+                    (1.0, 0.5),
+                    (1.0625, 0.25),
+                    (0.75, 1.0),
+                    (0.95, 0.5),
+                    (0.55, 0.5),
+                    (0.2, 0.0),
+                    (1.3, 0.0),
+                    (1.05, 0.5),
+                    (0.75, 1.0),
+                }
+            )
             {
                 using Bitmap image = Render(renderer, time - offset);
-                Assert.That(ImageMetrics.ReadPixel(image, 48, 32).Alpha,
-                    Is.EqualTo(alpha).Within(0.003), $"sampled clip coverage at {time}");
+                Assert.That(
+                    ImageMetrics.ReadPixel(image, 48, 32).Alpha,
+                    Is.EqualTo(alpha).Within(0.003),
+                    $"sampled clip coverage at {time}"
+                );
             }
         });
     }
@@ -149,8 +197,10 @@ public class MotionBlurRenderTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            Scene scene = MotionBlurTests.SceneWith(new PortalObject { Count = { Value = 1 } },
-                new DrawableGroup { FilterEffect = { Value = MotionBlurTests.Blur() } });
+            Scene scene = MotionBlurTests.SceneWith(
+                new PortalObject { Count = { Value = 1 } },
+                new DrawableGroup { FilterEffect = { Value = MotionBlurTests.Blur() } }
+            );
             foreach ((double start, Color color) in new[] { (0.0, Colors.Red), (0.5, Colors.Blue) })
             {
                 RectShape shape = MotionBlurTests.Rectangle();
@@ -173,12 +223,22 @@ public class MotionBlurRenderTests
         });
     }
 
-    public enum BackdropPlacement { Direct, Group, SeparateLayer }
+    public enum BackdropPlacement
+    {
+        Direct,
+        Group,
+        SeparateLayer,
+    }
 
     public sealed record BackdropCase(
-        BackdropPlacement Placement, bool Clear = true, float Opacity = 50,
-        BlendMode Blend = BlendMode.SrcOver, float GroupOpacity = 100,
-        BlendMode GroupBlend = BlendMode.SrcOver, bool FollowingEffect = false);
+        BackdropPlacement Placement,
+        bool Clear = true,
+        float Opacity = 50,
+        BlendMode Blend = BlendMode.SrcOver,
+        float GroupOpacity = 100,
+        BlendMode GroupBlend = BlendMode.SrcOver,
+        bool FollowingEffect = false
+    );
 
     private static readonly BackdropCase[] BackdropCases =
     [
@@ -237,14 +297,16 @@ public class MotionBlurRenderTests
             }
             var chain = (FilterEffectGroup)owner.FilterEffect.Value!;
             chain.Children.Add(blur);
-            if (settings.FollowingEffect) chain.Children.Add(new Invert());
+            if (settings.FollowingEffect)
+                chain.Children.Add(new Invert());
             Scene scene;
             if (settings.Placement == BackdropPlacement.SeparateLayer)
             {
                 scene = MotionBlurTests.SceneWith(background);
                 scene.Children.Add(MotionBlurTests.Clip(0, 4, 1, inputs));
             }
-            else scene = MotionBlurTests.SceneWith([background, .. inputs]);
+            else
+                scene = MotionBlurTests.SceneWith([background, .. inputs]);
             using var renderer = new SceneRenderer(scene, _renderServices, RenderIntent.Delivery);
             using Bitmap expected = Render(renderer, 1);
             foreach ((int count, float mix) in new[] { (2, 0f), (4, 0f), (8, 0f), (4, 35f), (4, 100f) })
@@ -254,7 +316,11 @@ public class MotionBlurRenderTests
                 using Bitmap actual = Render(renderer, 1);
                 // Include the empty strip left by the transform: Clear must still replace those pixels.
                 RgbaMaximumError error = ImageMetrics.MaximumAbsoluteErrorPerChannel(expected, actual);
-                Assert.That(error.Maximum, Is.LessThan(0.003), $"backdrop with {count} samples and {mix}% source: {error}");
+                Assert.That(
+                    error.Maximum,
+                    Is.LessThan(0.003),
+                    $"backdrop with {count} samples and {mix}% source: {error}"
+                );
             }
         });
     }
@@ -275,7 +341,11 @@ public class MotionBlurRenderTests
                 chain.Children.Add(blurFirst ? MotionBlurTests.Blur() : threshold);
                 chain.Children.Add(blurFirst ? threshold : MotionBlurTests.Blur());
                 shape.FilterEffect.Value = chain;
-                using var renderer = new SceneRenderer(MotionBlurTests.SceneWith(shape), _renderServices, RenderIntent.Delivery);
+                using var renderer = new SceneRenderer(
+                    MotionBlurTests.SceneWith(shape),
+                    _renderServices,
+                    RenderIntent.Delivery
+                );
                 using Bitmap image = Render(renderer, 1);
                 return ImageMetrics.ReadPixel(image, 48, 32).Alpha;
             }
@@ -297,7 +367,8 @@ public class MotionBlurRenderTests
         if (kind == "scene")
             return new SceneDrawable { ReferencedScene = { Value = MotionBlurTests.SceneWith(CreateInput("rotate")) } };
         RectShape shape = MotionBlurTests.Rectangle();
-        if (kind != "deform") shape.Width.SetKeyFrameAnimation(null);
+        if (kind != "deform")
+            shape.Width.SetKeyFrameAnimation(null);
         if (kind == "translate")
         {
             var transform = new TranslateTransform();

@@ -15,12 +15,16 @@ namespace Beutl.UnitTests.Editor.VersionControl.Changes;
 [TestFixture]
 public class ProjectChangeDetectorSceneTests
 {
-    private static Scene CreateScene()
-        => new(1920, 1080, "Main") { Uri = new Uri("file:///project/scene/main.scene") };
+    private static Scene CreateScene() => new(1920, 1080, "Main") { Uri = new Uri("file:///project/scene/main.scene") };
 
     private static JsonObject ToJson(Scene scene) => CoreSerializer.SerializeToJsonObject(scene);
 
-    private static ProjectChangeSet DetectScene(JsonObject before, JsonObject after, Dictionary<string, byte[]?>? oldFiles = null, Dictionary<string, byte[]?>? newFiles = null)
+    private static ProjectChangeSet DetectScene(
+        JsonObject before,
+        JsonObject after,
+        Dictionary<string, byte[]?>? oldFiles = null,
+        Dictionary<string, byte[]?>? newFiles = null
+    )
     {
         oldFiles ??= new Dictionary<string, byte[]?>();
         newFiles ??= new Dictionary<string, byte[]?>();
@@ -62,13 +66,16 @@ public class ProjectChangeDetectorSceneTests
 
         Assert.That(
             items.Select(item => (item.Kind, item.PropertyName, item.MarkerId, item.Time)),
-            Is.EqualTo(new (ProjectChangeKind, string?, Guid?, MediaTime?)[]
-            {
-                (ProjectChangeKind.MarkerChanged, "Time", intro.Id.Value, MediaTime.FromSeconds(1.5)),
-                (ProjectChangeKind.MarkerChanged, "Note", intro.Id.Value, MediaTime.FromSeconds(1.5)),
-                (ProjectChangeKind.MarkerRemoved, "Markers", middle.Id.Value, MediaTime.FromSeconds(2)),
-                (ProjectChangeKind.MarkerAdded, "Markers", outro.Id.Value, MediaTime.FromSeconds(4)),
-            }));
+            Is.EqualTo(
+                new (ProjectChangeKind, string?, Guid?, MediaTime?)[]
+                {
+                    (ProjectChangeKind.MarkerChanged, "Time", intro.Id.Value, MediaTime.FromSeconds(1.5)),
+                    (ProjectChangeKind.MarkerChanged, "Note", intro.Id.Value, MediaTime.FromSeconds(1.5)),
+                    (ProjectChangeKind.MarkerRemoved, "Markers", middle.Id.Value, MediaTime.FromSeconds(2)),
+                    (ProjectChangeKind.MarkerAdded, "Markers", outro.Id.Value, MediaTime.FromSeconds(4)),
+                }
+            )
+        );
         Assert.Multiple(() =>
         {
             Assert.That(items[0].OldValue?.Time, Is.EqualTo(MediaTime.FromSeconds(1)));
@@ -99,7 +106,15 @@ public class ProjectChangeDetectorSceneTests
             Assert.That(locked.ObjectPath, Is.EqualTo(new[] { layer.Id.Value }));
             Assert.That(
                 locked.Title,
-                Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_LayerSettingChangedFormat, "2", Strings.Lock)));
+                Is.EqualTo(
+                    string.Format(
+                        CultureInfo.CurrentCulture,
+                        Strings.VersionChange_LayerSettingChangedFormat,
+                        "2",
+                        Strings.Lock
+                    )
+                )
+            );
             Assert.That(locked.NewValue?.Text, Is.EqualTo(Strings.VersionChange_On));
             Assert.That(items.Single(item => item.PropertyName == "Color").NewValue?.Color, Is.EqualTo(Colors.Red));
         });
@@ -118,7 +133,10 @@ public class ProjectChangeDetectorSceneTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(added.Select(item => (item.Kind, item.PropertyName)), Is.EqualTo(new[] { (ProjectChangeKind.LayerSettingChanged, "IsSolo") }));
+            Assert.That(
+                added.Select(item => (item.Kind, item.PropertyName)),
+                Is.EqualTo(new[] { (ProjectChangeKind.LayerSettingChanged, "IsSolo") })
+            );
             Assert.That(added[0].NewValue?.Text, Is.EqualTo(Strings.VersionChange_On));
             Assert.That(removed.Select(item => item.PropertyName), Is.EqualTo(new[] { "IsSolo" }));
             Assert.That(removed[0].NewValue?.Text, Is.EqualTo(Strings.VersionChange_Off));
@@ -132,7 +150,12 @@ public class ProjectChangeDetectorSceneTests
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 3 }, IsLocked = { Value = true } });
         JsonObject before = ToJson(scene);
         scene.Layers.Clear();
-        var layer = new TimelineLayer { ZIndex = { Value = 3 }, IsLocked = { Value = true }, Name = { Value = "Titles" } };
+        var layer = new TimelineLayer
+        {
+            ZIndex = { Value = 3 },
+            IsLocked = { Value = true },
+            Name = { Value = "Titles" },
+        };
         scene.Layers.Add(layer);
 
         IReadOnlyList<ProjectChange> items = DetectSceneItems(before, ToJson(scene));
@@ -156,7 +179,8 @@ public class ProjectChangeDetectorSceneTests
 
         Assert.That(
             items.Select(item => (item.PropertyName, item.ObjectPath.Single())),
-            Is.EqualTo(new[] { ("IsSolo", added.Id.Value) }));
+            Is.EqualTo(new[] { ("IsSolo", added.Id.Value) })
+        );
     }
 
     // Older versions saved the row number as the name of a colored layer without one, which reads as no name.
@@ -192,12 +216,15 @@ public class ProjectChangeDetectorSceneTests
 
         Assert.That(
             items.Select(item => (item.Kind, item.Title, item.OldValue?.Text, item.NewValue?.Text)),
-            Is.EquivalentTo(new (ProjectChangeKind, string, string?, string?)[]
-            {
-                (ProjectChangeKind.GroupChanged, Strings.VersionChange_GroupChanged, "2", "3"),
-                (ProjectChangeKind.GroupChanged, Strings.VersionChange_GroupRemoved, "2", null),
-                (ProjectChangeKind.GroupChanged, Strings.VersionChange_GroupAdded, null, "2"),
-            }));
+            Is.EquivalentTo(
+                new (ProjectChangeKind, string, string?, string?)[]
+                {
+                    (ProjectChangeKind.GroupChanged, Strings.VersionChange_GroupChanged, "2", "3"),
+                    (ProjectChangeKind.GroupChanged, Strings.VersionChange_GroupRemoved, "2", null),
+                    (ProjectChangeKind.GroupChanged, Strings.VersionChange_GroupAdded, null, "2"),
+                }
+            )
+        );
     }
 
     [Test]
@@ -216,12 +243,16 @@ public class ProjectChangeDetectorSceneTests
 
         Assert.That(
             items.Where(item => item.Kind == ProjectChangeKind.SceneSettingChanged).Select(item => item.PropertyName),
-            Is.EquivalentTo(new[] { "Name", "FrameRate", "MasterVolume", "FrameSize", "Duration" }));
+            Is.EquivalentTo(new[] { "Name", "FrameRate", "MasterVolume", "FrameSize", "Duration" })
+        );
         Assert.Multiple(() =>
         {
             // The item with a time comes first.
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.MarkerAdded));
-            Assert.That(items.Single(item => item.PropertyName == "Duration").NewValue?.Time, Is.EqualTo(MediaTime.FromSeconds(10)));
+            Assert.That(
+                items.Single(item => item.PropertyName == "Duration").NewValue?.Time,
+                Is.EqualTo(MediaTime.FromSeconds(10))
+            );
         });
     }
 
@@ -266,7 +297,8 @@ public class ProjectChangeDetectorSceneTests
             before,
             after,
             new Dictionary<string, byte[]?> { [ElementPath] = ToBytes(element) },
-            new Dictionary<string, byte[]?>());
+            new Dictionary<string, byte[]?>()
+        );
 
         SceneChanges sceneChanges = changes.Scenes.Single();
         Assert.Multiple(() =>
@@ -290,7 +322,8 @@ public class ProjectChangeDetectorSceneTests
             before,
             after,
             new Dictionary<string, byte[]?> { [ElementPath] = file },
-            new Dictionary<string, byte[]?> { [ElementPath] = file });
+            new Dictionary<string, byte[]?> { [ElementPath] = file }
+        );
 
         IReadOnlyList<ProjectChange> items = changes.Scenes.Single().SceneItems;
         ProjectChange known = items.Single(item => item.ObjectPath.Count == 1);
@@ -299,11 +332,24 @@ public class ProjectChangeDetectorSceneTests
         {
             Assert.That(items.Select(item => item.Kind), Is.All.EqualTo(ProjectChangeKind.ElementInclusionChanged));
             Assert.That(known.ObjectPath, Is.EqualTo(new[] { element.Id.Value }));
-            Assert.That(known.Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ElementExcludedFormat, "Clip")));
+            Assert.That(
+                known.Title,
+                Is.EqualTo(
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ElementExcludedFormat, "Clip")
+                )
+            );
             Assert.That(known.Time, Is.EqualTo(MediaTime.FromSeconds(2)));
-            Assert.That(known.Path, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_LayerFormat, "1")));
+            Assert.That(
+                known.Path,
+                Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_LayerFormat, "1"))
+            );
             // A file not in the snapshots did not change, so it is still there.
-            Assert.That(unknown.Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ElementExcludedFormat, "kept.belm")));
+            Assert.That(
+                unknown.Title,
+                Is.EqualTo(
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ElementExcludedFormat, "kept.belm")
+                )
+            );
             Assert.That(unknown.Time, Is.Null);
         });
     }
@@ -324,7 +370,12 @@ public class ProjectChangeDetectorSceneTests
         Assert.Multiple(() =>
         {
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.ElementInclusionChanged));
-            Assert.That(items[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ElementIncludedFormat, "kept.belm")));
+            Assert.That(
+                items[0].Title,
+                Is.EqualTo(
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ElementIncludedFormat, "kept.belm")
+                )
+            );
         });
     }
 
@@ -337,10 +388,12 @@ public class ProjectChangeDetectorSceneTests
 
         ProjectChangeSet added = Detect(
             new Dictionary<string, byte[]?>(),
-            new Dictionary<string, byte[]?> { [scenePath] = bytes });
+            new Dictionary<string, byte[]?> { [scenePath] = bytes }
+        );
         ProjectChangeSet removed = Detect(
             new Dictionary<string, byte[]?> { [scenePath] = bytes },
-            new Dictionary<string, byte[]?>());
+            new Dictionary<string, byte[]?>()
+        );
 
         Assert.Multiple(() =>
         {

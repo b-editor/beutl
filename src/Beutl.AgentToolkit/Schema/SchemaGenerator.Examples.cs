@@ -25,31 +25,40 @@ public sealed partial class SchemaGenerator
     public IReadOnlyList<DeclarativeExample> GenerateExamples(
         string? typeFilter = null,
         string? categoryFilter = null,
-        string? nameFilter = null)
+        string? nameFilter = null
+    )
     {
         TypeRegistration.EnsureRegistered();
         (typeFilter, categoryFilter) = NormalizeFilters(typeFilter, categoryFilter);
         return CreateExamples(typeFilter, categoryFilter, nameFilter);
     }
 
-    public IReadOnlyList<DeclarativeExampleSummary> ListExamples(string? typeFilter = null, string? categoryFilter = null)
+    public IReadOnlyList<DeclarativeExampleSummary> ListExamples(
+        string? typeFilter = null,
+        string? categoryFilter = null
+    )
     {
         TypeRegistration.EnsureRegistered();
         (typeFilter, categoryFilter) = NormalizeFilters(typeFilter, categoryFilter);
-        return s_exampleSpecs.Value
-            .Where(spec => ExampleMatches(spec, typeFilter, categoryFilter, nameFilter: null))
+        return s_exampleSpecs
+            .Value.Where(spec => ExampleMatches(spec, typeFilter, categoryFilter, nameFilter: null))
             .Select(spec => new DeclarativeExampleSummary(
                 spec.Example.Name,
                 spec.Example.Description,
                 spec.Categories.ToArray(),
-                spec.Tags.ToArray()))
+                spec.Tags.ToArray()
+            ))
             .ToArray();
     }
 
-    private static IReadOnlyList<DeclarativeExample> CreateExamples(string? typeFilter, string? categoryFilter, string? nameFilter = null)
+    private static IReadOnlyList<DeclarativeExample> CreateExamples(
+        string? typeFilter,
+        string? categoryFilter,
+        string? nameFilter = null
+    )
     {
-        return s_exampleSpecs.Value
-            .Where(spec => ExampleMatches(spec, typeFilter, categoryFilter, nameFilter))
+        return s_exampleSpecs
+            .Value.Where(spec => ExampleMatches(spec, typeFilter, categoryFilter, nameFilter))
             .Select(CloneExample)
             .ToArray();
     }
@@ -71,7 +80,7 @@ public sealed partial class SchemaGenerator
             KnownLibraryItemFormats.Drawable,
             KnownLibraryItemFormats.EngineObject,
             KnownLibraryItemFormats.Transform,
-            KnownLibraryItemFormats.Easing
+            KnownLibraryItemFormats.Easing,
         ];
         string[] cameraRigTypes = ExampleTypes(
             typeof(Element),
@@ -82,7 +91,8 @@ public sealed partial class SchemaGenerator
             typeof(ScaleTransform),
             typeof(KeyFrameAnimation<float>),
             typeof(KeyFrame<float>),
-            typeof(SineEaseInOut));
+            typeof(SineEaseInOut)
+        );
 
         List<ExampleSpec> specs =
         [
@@ -90,88 +100,143 @@ public sealed partial class SchemaGenerator
                 CreateNewElementSkeletonExample(),
                 [KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Drawable],
                 ExampleTypes(typeof(Element), typeof(TextBlock)),
-                ["targeted", "skeleton", "structure", "element", "discriminator"]),
+                ["targeted", "skeleton", "structure", "element", "discriminator"]
+            ),
             new ExampleSpec(
                 new DeclarativeExample(
                     "animate-float-property-keyframes",
                     "Minimal patch for adding keyframes to an existing float animatable property such as Opacity. Replace the placeholder Ids and property name. UseGlobalClock=false means KeyFrame.KeyTime is local to the owning timeline Element and should stay within Element.Length; set UseGlobalClock=true when the KeyTime values are scene timeline times. For non-float properties, use the matching KeyFrameAnimation<T> and KeyFrame<T> discriminator from a serialized sample.",
                     new JsonObject
                     {
-                        ["Elements"] = new JsonArray(new JsonObject
-                        {
-                            [nameof(CoreObject.Id)] = "<element-id>",
-                            [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                        ["Elements"] = new JsonArray(
+                            new JsonObject
                             {
-                                [nameof(CoreObject.Id)] = "<engine-object-id>",
-                                ["Animations"] = new JsonObject
-                                {
-                                    ["Opacity"] = new JsonObject
+                                [nameof(CoreObject.Id)] = "<element-id>",
+                                [nameof(Element.Objects)] = new JsonArray(
+                                    new JsonObject
                                     {
-                                        ["$type"] = animationType,
-                                        [nameof(IKeyFrameAnimation.UseGlobalClock)] = false,
-                                        [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
-                                            new JsonObject
+                                        [nameof(CoreObject.Id)] = "<engine-object-id>",
+                                        ["Animations"] = new JsonObject
+                                        {
+                                            ["Opacity"] = new JsonObject
                                             {
-                                                ["$type"] = keyFrameType,
-                                                [nameof(KeyFrame.KeyTime)] = TimeSpan.Zero.ToString("c"),
-                                                [nameof(KeyFrame<float>.Value)] = 0,
-                                                [nameof(KeyFrame.Easing)] = linearEasingType
+                                                ["$type"] = animationType,
+                                                [nameof(IKeyFrameAnimation.UseGlobalClock)] = false,
+                                                [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
+                                                    new JsonObject
+                                                    {
+                                                        ["$type"] = keyFrameType,
+                                                        [nameof(KeyFrame.KeyTime)] = TimeSpan.Zero.ToString("c"),
+                                                        [nameof(KeyFrame<float>.Value)] = 0,
+                                                        [nameof(KeyFrame.Easing)] = linearEasingType,
+                                                    },
+                                                    new JsonObject
+                                                    {
+                                                        ["$type"] = keyFrameType,
+                                                        [nameof(KeyFrame.KeyTime)] = TimeSpan
+                                                            .FromSeconds(1)
+                                                            .ToString("c"),
+                                                        [nameof(KeyFrame<float>.Value)] = 100,
+                                                        [nameof(KeyFrame.Easing)] = sineEaseOutType,
+                                                    }
+                                                ),
                                             },
-                                            new JsonObject
-                                            {
-                                                ["$type"] = keyFrameType,
-                                                [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(1).ToString("c"),
-                                                [nameof(KeyFrame<float>.Value)] = 100,
-                                                [nameof(KeyFrame.Easing)] = sineEaseOutType
-                                            })
+                                        },
                                     }
-                                }
-                            })
-                        })
-                    }),
-                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Easing],
-                ExampleTypes(typeof(KeyFrameAnimation<float>), typeof(KeyFrame<float>), typeof(LinearEasing), typeof(SineEaseOut)),
-                ["targeted", "keyframes", "animation"]),
+                                ),
+                            }
+                        ),
+                    }
+                ),
+                [
+                    KnownLibraryItemFormats.Drawable,
+                    KnownLibraryItemFormats.EngineObject,
+                    KnownLibraryItemFormats.Easing,
+                ],
+                ExampleTypes(
+                    typeof(KeyFrameAnimation<float>),
+                    typeof(KeyFrame<float>),
+                    typeof(LinearEasing),
+                    typeof(SineEaseOut)
+                ),
+                ["targeted", "keyframes", "animation"]
+            ),
             new ExampleSpec(
                 CreateNewAnimatedTextElementExample(),
-                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Easing],
-                ExampleTypes(typeof(Element), typeof(TextBlock), typeof(KeyFrameAnimation<float>), typeof(KeyFrame<float>), typeof(LinearEasing), typeof(SineEaseOut)),
-                ["targeted", "keyframes", "animation", "new-object", "minimal"]),
+                [
+                    KnownLibraryItemFormats.Drawable,
+                    KnownLibraryItemFormats.EngineObject,
+                    KnownLibraryItemFormats.Easing,
+                ],
+                ExampleTypes(
+                    typeof(Element),
+                    typeof(TextBlock),
+                    typeof(KeyFrameAnimation<float>),
+                    typeof(KeyFrame<float>),
+                    typeof(LinearEasing),
+                    typeof(SineEaseOut)
+                ),
+                ["targeted", "keyframes", "animation", "new-object", "minimal"]
+            ),
             new ExampleSpec(
                 CreateCameraRigPushInExample(),
                 cameraRigCategories,
                 cameraRigTypes,
-                ["targeted", "camera", "camera-rig", "push-in", "keyframes", "animation", "group"]),
+                ["targeted", "camera", "camera-rig", "push-in", "keyframes", "animation", "group"]
+            ),
             new ExampleSpec(
                 CreateCameraRigPortalExample(),
                 cameraRigCategories,
                 cameraRigTypes,
-                ["targeted", "camera", "camera-rig", "portal", "flow", "timeline", "keyframes", "animation", "group"]),
+                ["targeted", "camera", "camera-rig", "portal", "flow", "timeline", "keyframes", "animation", "group"]
+            ),
             new ExampleSpec(
                 CreateBrushAndEffectExample(),
-                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Brush, KnownLibraryItemFormats.FilterEffect],
-                ExampleTypes(typeof(LinearGradientBrush), typeof(GradientStop), typeof(FilterEffectGroup), typeof(Blur), typeof(Brightness)),
-                ["targeted", "gradient", "effect"]),
+                [
+                    KnownLibraryItemFormats.Drawable,
+                    KnownLibraryItemFormats.EngineObject,
+                    KnownLibraryItemFormats.Brush,
+                    KnownLibraryItemFormats.FilterEffect,
+                ],
+                ExampleTypes(
+                    typeof(LinearGradientBrush),
+                    typeof(GradientStop),
+                    typeof(FilterEffectGroup),
+                    typeof(Blur),
+                    typeof(Brightness)
+                ),
+                ["targeted", "gradient", "effect"]
+            ),
             new ExampleSpec(
                 CreateHtmlClipExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
                 ExampleTypes(typeof(Element), typeof(HtmlClip)),
-                ["targeted", "html", "web", "hyperframes", "new-object", "minimal"]),
+                ["targeted", "html", "web", "hyperframes", "new-object", "minimal"]
+            ),
             new ExampleSpec(
                 CreateHtmlCompositionExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
                 ExampleTypes(typeof(Element), typeof(HtmlClip)),
-                ["targeted", "html", "web", "hyperframes", "composition", "timeline", "tracks", "new-object"]),
+                ["targeted", "html", "web", "hyperframes", "composition", "timeline", "tracks", "new-object"]
+            ),
             new ExampleSpec(
                 CreateGeometryShapePathExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Brush],
-                ExampleTypes(typeof(GeometryShape), typeof(PathGeometry), typeof(PathFigure), typeof(LineSegment), typeof(SolidColorBrush)),
-                ["targeted", "geometry", "path", "vector", "shape"]),
+                ExampleTypes(
+                    typeof(GeometryShape),
+                    typeof(PathGeometry),
+                    typeof(PathFigure),
+                    typeof(LineSegment),
+                    typeof(SolidColorBrush)
+                ),
+                ["targeted", "geometry", "path", "vector", "shape"]
+            ),
             new ExampleSpec(
                 CreateScriptDrawableExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
                 ExampleTypes(typeof(CSharpScriptDrawable), typeof(NumberScriptParameter), typeof(ColorScriptParameter)),
-                ["targeted", "script", "canvas", "procedural", "path", "animation"]),
+                ["targeted", "script", "canvas", "procedural", "path", "animation"]
+            ),
             new ExampleSpec(
                 CreateScene3DCubeAndLightsExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
@@ -183,11 +248,17 @@ public sealed partial class SchemaGenerator
                     typeof(Cube3D),
                     typeof(PBRMaterial),
                     typeof(DirectionalLight3D),
-                    typeof(PointLight3D)),
-                ["targeted", "3d", "scene3d", "cube", "lights", "portal", "flow", "pbr"]),
+                    typeof(PointLight3D)
+                ),
+                ["targeted", "3d", "scene3d", "cube", "lights", "portal", "flow", "pbr"]
+            ),
             new ExampleSpec(
                 CreateScene3DCameraKeyframesExample(),
-                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Easing],
+                [
+                    KnownLibraryItemFormats.Drawable,
+                    KnownLibraryItemFormats.EngineObject,
+                    KnownLibraryItemFormats.Easing,
+                ],
                 ExampleTypes(
                     typeof(Scene3D),
                     typeof(PerspectiveCamera),
@@ -197,8 +268,10 @@ public sealed partial class SchemaGenerator
                     typeof(KeyFrame<float>),
                     typeof(LinearEasing),
                     typeof(SineEaseInOut),
-                    typeof(CubicEaseOut)),
-                ["targeted", "3d", "scene3d", "camera", "perspective", "keyframes", "animation", "fov"]),
+                    typeof(CubicEaseOut)
+                ),
+                ["targeted", "3d", "scene3d", "camera", "perspective", "keyframes", "animation", "fov"]
+            ),
             new ExampleSpec(
                 CreateSwap3DMaterialExample(),
                 [KnownLibraryItemFormats.EngineObject],
@@ -208,18 +281,23 @@ public sealed partial class SchemaGenerator
                     typeof(PBRMaterial),
                     typeof(BasicMaterial),
                     typeof(UnlitMaterial),
-                    typeof(TransparentMaterial)),
-                ["targeted", "3d", "material", "pbr", "swap"]),
+                    typeof(TransparentMaterial)
+                ),
+                ["targeted", "3d", "material", "pbr", "swap"]
+            ),
             new ExampleSpec(
                 CreateSwap3DModelExample(),
                 [KnownLibraryItemFormats.EngineObject],
-                ExampleTypes(
-                    typeof(Model3D),
-                    typeof(MeshObject3D)),
-                ["targeted", "3d", "model", "model3d", "gltf", "glb", "swap"]),
+                ExampleTypes(typeof(Model3D), typeof(MeshObject3D)),
+                ["targeted", "3d", "model", "model3d", "gltf", "glb", "swap"]
+            ),
             new ExampleSpec(
                 CreateScene3DCameraRigExample(),
-                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Easing],
+                [
+                    KnownLibraryItemFormats.Drawable,
+                    KnownLibraryItemFormats.EngineObject,
+                    KnownLibraryItemFormats.Easing,
+                ],
                 ExampleTypes(
                     typeof(Element),
                     typeof(PortalObject),
@@ -235,8 +313,21 @@ public sealed partial class SchemaGenerator
                     typeof(KeyFrame<Vector3>),
                     typeof(KeyFrameAnimation<float>),
                     typeof(KeyFrame<float>),
-                    typeof(SineEaseInOut)),
-                ["targeted", "3d", "scene3d", "camera", "camera-rig", "portal", "flow", "parallax", "keyframes", "animation"]),
+                    typeof(SineEaseInOut)
+                ),
+                [
+                    "targeted",
+                    "3d",
+                    "scene3d",
+                    "camera",
+                    "camera-rig",
+                    "portal",
+                    "flow",
+                    "parallax",
+                    "keyframes",
+                    "animation",
+                ]
+            ),
             new ExampleSpec(
                 CreateTextWordStaggerExample(),
                 [
@@ -244,7 +335,7 @@ public sealed partial class SchemaGenerator
                     KnownLibraryItemFormats.EngineObject,
                     KnownLibraryItemFormats.FilterEffect,
                     KnownLibraryItemFormats.Transform,
-                    KnownLibraryItemFormats.Easing
+                    KnownLibraryItemFormats.Easing,
                 ],
                 ExampleTypes(
                     typeof(Element),
@@ -259,15 +350,17 @@ public sealed partial class SchemaGenerator
                     typeof(KeyFrame<float>),
                     typeof(SpringEasing),
                     typeof(LinearEasing),
-                    typeof(CubicEaseOut)),
-                ["text", "typography", "kinetic", "stagger", "per-word", "spring", "keyframes", "animation"]),
+                    typeof(CubicEaseOut)
+                ),
+                ["text", "typography", "kinetic", "stagger", "per-word", "spring", "keyframes", "animation"]
+            ),
             new ExampleSpec(
                 CreateWordSyncedCaptionExample(),
                 [
                     KnownLibraryItemFormats.Drawable,
                     KnownLibraryItemFormats.EngineObject,
                     KnownLibraryItemFormats.FilterEffect,
-                    KnownLibraryItemFormats.Easing
+                    KnownLibraryItemFormats.Easing,
                 ],
                 ExampleTypes(
                     typeof(Element),
@@ -276,11 +369,27 @@ public sealed partial class SchemaGenerator
                     typeof(KeyFrameAnimation<float>),
                     typeof(KeyFrame<float>),
                     typeof(LinearEasing),
-                    typeof(HoldEasing)),
-                ["text", "typography", "kinetic", "captions", "karaoke", "per-word", "word-sync", "highlight", "keyframes"]),
+                    typeof(HoldEasing)
+                ),
+                [
+                    "text",
+                    "typography",
+                    "kinetic",
+                    "captions",
+                    "karaoke",
+                    "per-word",
+                    "word-sync",
+                    "highlight",
+                    "keyframes",
+                ]
+            ),
             new ExampleSpec(
                 CreateScene3DTextCardsExample(),
-                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Easing],
+                [
+                    KnownLibraryItemFormats.Drawable,
+                    KnownLibraryItemFormats.EngineObject,
+                    KnownLibraryItemFormats.Easing,
+                ],
                 ExampleTypes(
                     typeof(Element),
                     typeof(PortalObject),
@@ -292,27 +401,41 @@ public sealed partial class SchemaGenerator
                     typeof(KeyFrameAnimation<Vector3>),
                     typeof(KeyFrame<Vector3>),
                     typeof(LinearEasing),
-                    typeof(SineEaseInOut)),
-                ["3d", "scene3d", "text", "typography", "cards", "depth", "parallax", "camera", "portal", "flow", "keyframes"])
+                    typeof(SineEaseInOut)
+                ),
+                [
+                    "3d",
+                    "scene3d",
+                    "text",
+                    "typography",
+                    "cards",
+                    "depth",
+                    "parallax",
+                    "camera",
+                    "portal",
+                    "flow",
+                    "keyframes",
+                ]
+            ),
         ];
         specs.AddRange(CreateCompositionTemplateExampleSpecs());
-        return specs
-            .DistinctBy(spec => spec.Example.Name, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        return specs.DistinctBy(spec => spec.Example.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     private static IEnumerable<ExampleSpec> CreateCompositionTemplateExampleSpecs()
     {
         var catalog = new CompositionTemplateCatalog();
-        foreach (string name in new[]
-                 {
-                     "kinetic-ribbon-title",
-                     "orbital-radar-map",
-                     "split-screen-type-system",
-                     "liquid-gradient-system",
-                     "data-bar-dashboard",
-                     "glitch-cutout-collage"
-                 })
+        foreach (
+            string name in new[]
+            {
+                "kinetic-ribbon-title",
+                "orbital-radar-map",
+                "split-screen-type-system",
+                "liquid-gradient-system",
+                "data-bar-dashboard",
+                "glitch-cutout-collage",
+            }
+        )
         {
             CompositionTemplateDetail detail = catalog.Get(name);
             CompositionRender render = catalog.Render(name, inputProps: null, seed: $"schema-example:{name}");
@@ -320,7 +443,8 @@ public sealed partial class SchemaGenerator
                 new DeclarativeExample(
                     $"create-empty-scene-{name}",
                     $"Composition starter generated from the {name} reusable template. Use only when the user explicitly asks for this template/starter style; otherwise treat it as a structure reference and author a custom patch.",
-                    (JsonObject)render.Patch.DeepClone()),
+                    (JsonObject)render.Patch.DeepClone()
+                ),
                 [
                     KnownLibraryItemFormats.Drawable,
                     KnownLibraryItemFormats.EngineObject,
@@ -328,7 +452,7 @@ public sealed partial class SchemaGenerator
                     KnownLibraryItemFormats.FilterEffect,
                     KnownLibraryItemFormats.Transform,
                     KnownLibraryItemFormats.Easing,
-                    KnownLibraryItemFormats.Pen
+                    KnownLibraryItemFormats.Pen,
                 ],
                 ExampleTypes(
                     typeof(Element),
@@ -356,20 +480,22 @@ public sealed partial class SchemaGenerator
                     typeof(KeyFrameAnimation<float>),
                     typeof(KeyFrame<float>),
                     typeof(CubicEaseOut),
-                    typeof(SineEaseInOut)),
-                detail.Tags.Concat(detail.StyleAxes.Values).Concat(new[] { "motion", "composition", "remotion" }).ToArray());
+                    typeof(SineEaseInOut)
+                ),
+                detail
+                    .Tags.Concat(detail.StyleAxes.Values)
+                    .Concat(new[] { "motion", "composition", "remotion" })
+                    .ToArray()
+            );
         }
     }
 
     private static string[] ExampleTypes(params Type[] types)
     {
         return types
-            .SelectMany(type => new[]
-            {
-                type.Name,
-                type.FullName ?? type.Name,
-                IdentityHelper.WriteDiscriminator(type)
-            })
+            .SelectMany(type =>
+                new[] { type.Name, type.FullName ?? type.Name, IdentityHelper.WriteDiscriminator(type) }
+            )
             .Distinct(StringComparer.Ordinal)
             .ToArray();
     }
@@ -377,14 +503,18 @@ public sealed partial class SchemaGenerator
     private static bool ExampleMatches(ExampleSpec spec, string? typeFilter, string? categoryFilter, string? nameFilter)
     {
         bool typeMatches = ExampleTypeMatches(spec, typeFilter);
-        bool categoryMatches = string.IsNullOrWhiteSpace(categoryFilter)
-                               || spec.Categories.Any(category => MatchesCategory(categoryFilter, category))
-                               || SearchTokens(categoryFilter).Any(token =>
-                                   spec.Tags.Any(tag => tag.Contains(token, StringComparison.OrdinalIgnoreCase))
-                                   || spec.Example.Name.Contains(token, StringComparison.OrdinalIgnoreCase)
-                                   || spec.Example.Description.Contains(token, StringComparison.OrdinalIgnoreCase));
-        bool nameMatches = string.IsNullOrWhiteSpace(nameFilter)
-                           || string.Equals(spec.Example.Name, nameFilter, StringComparison.OrdinalIgnoreCase);
+        bool categoryMatches =
+            string.IsNullOrWhiteSpace(categoryFilter)
+            || spec.Categories.Any(category => MatchesCategory(categoryFilter, category))
+            || SearchTokens(categoryFilter)
+                .Any(token =>
+                    spec.Tags.Any(tag => tag.Contains(token, StringComparison.OrdinalIgnoreCase))
+                    || spec.Example.Name.Contains(token, StringComparison.OrdinalIgnoreCase)
+                    || spec.Example.Description.Contains(token, StringComparison.OrdinalIgnoreCase)
+                );
+        bool nameMatches =
+            string.IsNullOrWhiteSpace(nameFilter)
+            || string.Equals(spec.Example.Name, nameFilter, StringComparison.OrdinalIgnoreCase);
 
         return typeMatches && categoryMatches && nameMatches;
     }
@@ -396,9 +526,13 @@ public sealed partial class SchemaGenerator
             return true;
         }
 
-        return SplitTypeList(typeFilter).Any(name =>
-            spec.TypeTokens.Contains(name, StringComparer.Ordinal)
-            || (s_typeAliases.TryGetValue(name, out string[]? aliases)
-                && aliases.Any(alias => spec.TypeTokens.Contains(alias, StringComparer.Ordinal))));
+        return SplitTypeList(typeFilter)
+            .Any(name =>
+                spec.TypeTokens.Contains(name, StringComparer.Ordinal)
+                || (
+                    s_typeAliases.TryGetValue(name, out string[]? aliases)
+                    && aliases.Any(alias => spec.TypeTokens.Contains(alias, StringComparer.Ordinal))
+                )
+            );
     }
 }

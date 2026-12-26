@@ -16,6 +16,7 @@ public sealed class SettingsSyncPackagesTests
 
     private readonly List<SettingsSyncTestProcess> _processes = [];
     private readonly List<string> _homes = [];
+
     // The account's library.
     private HashSet<string> _library = null!;
     private FakeSettingsSyncServer _server = null!;
@@ -56,8 +57,13 @@ public sealed class SettingsSyncPackagesTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                _server.Requests.Skip(mark), Is.EqualTo(new[] { List, $"GET {Environments}", $"PUT {Environments}" }));
-            Assert.That(CloudPackages(pc), Is.EqualTo(new[] { "alpha 1.0.0", "Beta 1.0.0", "Gamma 2.1.0", "Zeta 1.0.0" }));
+                _server.Requests.Skip(mark),
+                Is.EqualTo(new[] { List, $"GET {Environments}", $"PUT {Environments}" })
+            );
+            Assert.That(
+                CloudPackages(pc),
+                Is.EqualTo(new[] { "alpha 1.0.0", "Beta 1.0.0", "Gamma 2.1.0", "Zeta 1.0.0" })
+            );
         });
 
         // An uninstall, and an update of another package.
@@ -68,12 +74,17 @@ public sealed class SettingsSyncPackagesTests
         Assert.Multiple(() =>
         {
             Assert.That(CloudPackages(pc), Is.EqualTo(new[] { "Beta 1.1.0", "Gamma 2.1.0", "Zeta 1.0.0" }));
-            Assert.That(pc.Service.GetEnvironments().Single().Packages, Is.EqualTo(new[]
-            {
-                new SettingsSyncEnvironmentPackage("Beta", "1.1.0"),
-                new SettingsSyncEnvironmentPackage("Gamma", "2.1.0"),
-                new SettingsSyncEnvironmentPackage("Zeta", "1.0.0"),
-            }));
+            Assert.That(
+                pc.Service.GetEnvironments().Single().Packages,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new SettingsSyncEnvironmentPackage("Beta", "1.1.0"),
+                        new SettingsSyncEnvironmentPackage("Gamma", "2.1.0"),
+                        new SettingsSyncEnvironmentPackage("Zeta", "1.0.0"),
+                    }
+                )
+            );
         });
     }
 
@@ -98,7 +109,9 @@ public sealed class SettingsSyncPackagesTests
         mark = _server.Requests.Count;
         await pc.Process.SyncAsync();
         Assert.That(
-            _server.Requests.Skip(mark), Is.EqualTo(new[] { $"GET {Environments}", $"GET {Settings}", $"GET {Keymap}" }));
+            _server.Requests.Skip(mark),
+            Is.EqualTo(new[] { $"GET {Environments}", $"GET {Settings}", $"GET {Keymap}" })
+        );
     }
 
     [Test]
@@ -240,7 +253,10 @@ public sealed class SettingsSyncPackagesTests
         Assert.Multiple(() =>
         {
             Assert.That(Entry(old).ContainsKey("packages"), Is.False);
-            Assert.That(pc.Service.GetEnvironments().Single(environment => !environment.IsThisEnvironment).Packages, Is.Empty);
+            Assert.That(
+                pc.Service.GetEnvironments().Single(environment => !environment.IsThisEnvironment).Packages,
+                Is.Empty
+            );
             Assert.That(pc.Suggestions, Is.Empty);
             Assert.That(pc.Packages.LibraryRequests, Is.Zero);
         });
@@ -290,30 +306,40 @@ public sealed class SettingsSyncPackagesTests
     {
         _library.UnionWith(["Alpha", "Unversioned"]);
         Pc first = await LaunchEnabledAsync("PC-1");
-        _server.Update(Account, Environments, content => Entry(content, first)["packages"] = new JsonArray(
-            new JsonObject { ["name"] = "Alpha", ["version"] = "1.0.0" },
-            JsonValue.Create("text"),
-            null,
-            new JsonObject { ["version"] = "2.0.0" },
-            new JsonObject { ["name"] = 5 },
-            new JsonObject { ["name"] = "Unversioned" }));
+        _server.Update(Account, Environments, content =>
+            Entry(content, first)["packages"] = new JsonArray(
+                new JsonObject { ["name"] = "Alpha", ["version"] = "1.0.0" },
+                JsonValue.Create("text"),
+                null,
+                new JsonObject { ["version"] = "2.0.0" },
+                new JsonObject { ["name"] = 5 },
+                new JsonObject { ["name"] = "Unversioned" }
+            )
+        );
         Pc second = await LaunchEnabledAsync("PC-2");
 
         Assert.Multiple(() =>
         {
-            Assert.That(second.Service.GetEnvironments().Single(environment => !environment.IsThisEnvironment).Packages,
-                Is.EqualTo(new[]
-                {
-                    new SettingsSyncEnvironmentPackage("Alpha", "1.0.0"),
-                    new SettingsSyncEnvironmentPackage("Unversioned", ""),
-                }));
+            Assert.That(
+                second.Service.GetEnvironments().Single(environment => !environment.IsThisEnvironment).Packages,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new SettingsSyncEnvironmentPackage("Alpha", "1.0.0"),
+                        new SettingsSyncEnvironmentPackage("Unversioned", ""),
+                    }
+                )
+            );
             Assert.That(second.Suggestions, Is.EqualTo(new[] { new[] { "Alpha", "Unversioned" } }));
         });
 
         // A list that is no list at all.
         _server.Update(Account, Environments, content => Entry(content, first)["packages"] = "text");
         await second.Process.SyncAsync();
-        Assert.That(second.Service.GetEnvironments().Single(environment => !environment.IsThisEnvironment).Packages, Is.Empty);
+        Assert.That(
+            second.Service.GetEnvironments().Single(environment => !environment.IsThisEnvironment).Packages,
+            Is.Empty
+        );
     }
 
     [Test]
@@ -549,10 +575,12 @@ public sealed class SettingsSyncPackagesTests
     }
 
     // The first environment fills the cloud; the others take what is there.
-    private Task EnableAsync(Pc pc)
-        => pc.Service.EnableAsync(_server.Read(Account, Environments) is null
-            ? SettingsSyncEnableChoice.ReplaceCloud
-            : SettingsSyncEnableChoice.UseCloud);
+    private Task EnableAsync(Pc pc) =>
+        pc.Service.EnableAsync(
+            _server.Read(Account, Environments) is null
+                ? SettingsSyncEnableChoice.ReplaceCloud
+                : SettingsSyncEnableChoice.UseCloud
+        );
 
     // A signed-in process. Without packages it is a build that does not list them.
     private Pc Launch(string home, string machineName, FakeSettingsSyncPackages? packages)
@@ -583,12 +611,12 @@ public sealed class SettingsSyncPackagesTests
 
     private JsonObject Entry(Pc pc) => Entry(_server.Read(Account, Environments)!, pc);
 
-    private static JsonObject Entry(JsonObject content, Pc pc)
-        => content["environments"]![pc.Process.EnvironmentId]!.AsObject();
+    private static JsonObject Entry(JsonObject content, Pc pc) =>
+        content["environments"]![pc.Process.EnvironmentId]!.AsObject();
 
     // The packages the environment's entry lists in the cloud, each as "name version".
-    private string[] CloudPackages(Pc pc)
-        => [.. Entry(pc)["packages"]!.AsArray().Select(item => $"{item!["name"]} {item["version"]}")];
+    private string[] CloudPackages(Pc pc) =>
+        [.. Entry(pc)["packages"]!.AsArray().Select(item => $"{item!["name"]} {item["version"]}")];
 
     // One process, the packages of its home and the suggestions its service raised.
     private sealed class Pc(SettingsSyncTestProcess process, FakeSettingsSyncPackages? packages)
@@ -599,7 +627,8 @@ public sealed class SettingsSyncPackagesTests
 
         public SettingsSyncService Service => Process.Service;
 
-        public FakeSettingsSyncPackages Packages => packages ?? throw new InvalidOperationException("This build lists no packages.");
+        public FakeSettingsSyncPackages Packages =>
+            packages ?? throw new InvalidOperationException("This build lists no packages.");
 
         public IReadOnlyList<string[]> Suggestions
         {

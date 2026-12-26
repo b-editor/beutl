@@ -19,6 +19,7 @@ internal sealed partial class AppRuntime
     private int _exitObserved;
     private Task? _shutdownRequestTask;
     private Task<bool>? _exitTask;
+
     // What the update whose exit is under way starts before the last window goes. Null for any other exit.
     private Func<bool>? _startInstaller;
 
@@ -149,7 +150,8 @@ internal sealed partial class AppRuntime
     private async Task<bool> CloseWindowsAsync(Func<bool>? startInstaller)
     {
         _startInstaller = startInstaller;
-        bool prepared = false, closed = false;
+        bool prepared = false,
+            closed = false;
         try
         {
             // The close of a single window asks and saves before it closes anything.
@@ -205,12 +207,18 @@ internal sealed partial class AppRuntime
 
         // The window that would ask first asks for the others. Without a question, as in a shutdown of the system, each
         // window stops its own when its turn comes: one that refuses before leaves them running.
-        MainViewModel? asking = windows.FirstOrDefault(static window => !window.EditorService.RunningOutputs.Value.IsEmpty);
+        MainViewModel? asking = windows.FirstOrDefault(static window =>
+            !window.EditorService.RunningOutputs.Value.IsEmpty
+        );
         if (asking is null || asking.ExitPrompt.IsQuestionSkipped)
             return true;
 
-        if (!await asking.ExitPrompt.TryStopOutputsAsync(
-                [.. windows.Select(static window => window.EditorService)], windows[^1].EditorService.Window))
+        if (
+            !await asking.ExitPrompt.TryStopOutputsAsync(
+                [.. windows.Select(static window => window.EditorService)],
+                windows[^1].EditorService.Window
+            )
+        )
         {
             return false;
         }
@@ -290,8 +298,8 @@ internal sealed partial class AppRuntime
     // A shutdown or a logoff of the system. On macOS the Quit command arrives the same way, and Avalonia tells them
     // apart. Elsewhere only the system's requests come from outside Beutl, and what Avalonia says leaves out a logoff on
     // Windows.
-    private bool IsRequestOfSystem(ShutdownRequestedEventArgs e)
-        => OperatingSystem.IsMacOS() ? GetIsOSShutdown(e) : !_isExitRequestedInApp;
+    private bool IsRequestOfSystem(ShutdownRequestedEventArgs e) =>
+        OperatingSystem.IsMacOS() ? GetIsOSShutdown(e) : !_isExitRequestedInApp;
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsOSShutdown")]
     public static extern bool GetIsOSShutdown(ShutdownRequestedEventArgs e);

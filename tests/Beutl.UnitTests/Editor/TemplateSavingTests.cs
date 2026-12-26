@@ -12,8 +12,11 @@ public class TemplateSavingTests
     private ObjectTemplateService _templates = null!;
 
     [SetUp]
-    public void SetUpTemplates() => _templates = new ObjectTemplateService(TestFonts.RenderServices,
-        Path.Combine(Path.GetTempPath(), $"beutl-templates-{Guid.NewGuid():N}"));
+    public void SetUpTemplates() =>
+        _templates = new ObjectTemplateService(
+            TestFonts.RenderServices,
+            Path.Combine(Path.GetTempPath(), $"beutl-templates-{Guid.NewGuid():N}")
+        );
 
     [TearDown]
     public void DisposeTemplates()
@@ -28,8 +31,14 @@ public class TemplateSavingTests
         using var notifications = new NotificationCapture();
         int saved = 0;
 
-        bool result = await TemplateSaving.SaveAsync(notifications, _templates, null,
-            new Audio.Effects.AudioEffectGroup(), $"saving-{Guid.NewGuid():N}", () => saved++);
+        bool result = await TemplateSaving.SaveAsync(
+            notifications,
+            _templates,
+            null,
+            new Audio.Effects.AudioEffectGroup(),
+            $"saving-{Guid.NewGuid():N}",
+            () => saved++
+        );
 
         Assert.That(result, Is.True);
         Assert.That(saved, Is.EqualTo(1));
@@ -42,7 +51,14 @@ public class TemplateSavingTests
         using var notifications = new NotificationCapture();
         int saved = 0;
 
-        bool result = await TemplateSaving.SaveAsync(notifications, _templates, null, new Audio.Effects.AudioEffectGroup(), "a/b", () => saved++);
+        bool result = await TemplateSaving.SaveAsync(
+            notifications,
+            _templates,
+            null,
+            new Audio.Effects.AudioEffectGroup(),
+            "a/b",
+            () => saved++
+        );
 
         Assert.That(result, Is.False);
         Assert.That(saved, Is.Zero);

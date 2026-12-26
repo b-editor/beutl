@@ -26,7 +26,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     }
 
     private static readonly ILogger s_logger = Log.CreateLogger<BeutlDockFactory>();
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IDockable, ActivationStamp> _recentTools = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IDockable, ActivationStamp> _recentTools =
+        new();
     private long _activationOrder;
     internal INotificationService Notifications => editViewModel.GetRequiredService<INotificationService>();
 
@@ -45,7 +46,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         Alignment Alignment,
         double Proportion,
         double MinWidth,
-        double MinHeight);
+        double MinHeight
+    );
 
     private static readonly Dictionary<DockAnchor, AnchorDefinition> s_anchorDefinitions = new()
     {
@@ -103,7 +105,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
             CreateProportionalDockSplitter(),
             playerDock,
             CreateProportionalDockSplitter(),
-            rightDock);
+            rightDock
+        );
 
         var bottomDock = CreateAnchoredDock(DockAnchor.Bottom);
 
@@ -111,10 +114,7 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         root.Id = DockIds.RootSplit;
         root.Orientation = Orientation.Vertical;
         root.IsCollapsable = false;
-        root.VisibleDockables = CreateList<IDockable>(
-            topDock,
-            CreateProportionalDockSplitter(),
-            bottomDock);
+        root.VisibleDockables = CreateList<IDockable>(topDock, CreateProportionalDockSplitter(), bottomDock);
 
         return CreateEditorRootDock(root);
     }
@@ -130,10 +130,7 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         var toolsRow = CreateProportionalDock();
         toolsRow.Id = DockIds.ToolsRow;
         toolsRow.Orientation = Orientation.Horizontal;
-        toolsRow.VisibleDockables = CreateList<IDockable>(
-            leftDock,
-            CreateProportionalDockSplitter(),
-            rightDock);
+        toolsRow.VisibleDockables = CreateList<IDockable>(leftDock, CreateProportionalDockSplitter(), rightDock);
 
         var bottomDock = CreateAnchoredDock(DockAnchor.Bottom);
 
@@ -143,19 +140,13 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         // Preview : tools column = 1 : 2 (the dock panel normalizes proportions).
         playerDock.Proportion = 0.5;
         rightColumn.Proportion = 1.0;
-        rightColumn.VisibleDockables = CreateList<IDockable>(
-            toolsRow,
-            CreateProportionalDockSplitter(),
-            bottomDock);
+        rightColumn.VisibleDockables = CreateList<IDockable>(toolsRow, CreateProportionalDockSplitter(), bottomDock);
 
         var root = CreateProportionalDock();
         root.Id = DockIds.RootSplit;
         root.Orientation = Orientation.Horizontal;
         root.IsCollapsable = false;
-        root.VisibleDockables = CreateList<IDockable>(
-            playerDock,
-            CreateProportionalDockSplitter(),
-            rightColumn);
+        root.VisibleDockables = CreateList<IDockable>(playerDock, CreateProportionalDockSplitter(), rightColumn);
 
         return CreateEditorRootDock(root);
     }
@@ -177,7 +168,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         previewColumn.VisibleDockables = CreateList<IDockable>(
             playerDock,
             CreateProportionalDockSplitter(),
-            bottomDock);
+            bottomDock
+        );
 
         // The empty right dock shares nothing with the agent and the preview column while it is collapsed.
         double windowWidth = ((IEditorWindowHost)editViewModel).Window?.ClientSize.Width ?? 0;
@@ -198,15 +190,16 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
             CreateProportionalDockSplitter(),
             previewColumn,
             CreateProportionalDockSplitter(),
-            rightDock);
+            rightDock
+        );
 
         return CreateEditorRootDock(root);
     }
 
     // How much of a main window this wide the open project list takes from the editor. In a narrow one it opens over the
     // editor and takes nothing.
-    internal static double GetProjectListWidth(double windowWidth, ViewConfig viewConfig)
-        => windowWidth < ProjectListViewModel.AutoHideWidth ? 0 : viewConfig.ProjectListWidth.Value;
+    internal static double GetProjectListWidth(double windowWidth, ViewConfig viewConfig) =>
+        windowWidth < ProjectListViewModel.AutoHideWidth ? 0 : viewConfig.ProjectListWidth.Value;
 
     private IToolDock CreatePlayerDock()
     {
@@ -239,7 +232,13 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         return CreateStyledToolDock(def.Id, def.Alignment, def.Proportion, def.MinWidth, def.MinHeight);
     }
 
-    internal IToolDock CreateStyledToolDock(string id, Alignment alignment, double proportion, double minWidth, double minHeight)
+    internal IToolDock CreateStyledToolDock(
+        string id,
+        Alignment alignment,
+        double proportion,
+        double minWidth,
+        double minHeight
+    )
     {
         var dock = CreateToolDock();
         dock.Id = id;
@@ -286,9 +285,7 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     // window under the same id still closes with that window.
     public override void CollapseDock(IDock dock)
     {
-        if (dock is IToolDock
-            && AnchorFromId(dock.Id) != DockAnchor.None
-            && IsInMainLayout(dock))
+        if (dock is IToolDock && AnchorFromId(dock.Id) != DockAnchor.None && IsInMainLayout(dock))
         {
             return;
         }
@@ -301,7 +298,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     // remain. In this order each one finds the ones before it.
     private void RestoreMissingAnchoredDocks()
     {
-        if (_rootDock?.VisibleDockables?.FirstOrDefault() is not IProportionalDock rootSplit) return;
+        if (_rootDock?.VisibleDockables?.FirstOrDefault() is not IProportionalDock rootSplit)
+            return;
 
         bool portrait = rootSplit.Orientation == Orientation.Horizontal;
         DockAnchor[] order = portrait
@@ -323,7 +321,10 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     // version also dropped the preview's dock when its tab was moved to another dock, or floated out
     // under the dock's id; the other docks then stand in for it.
     private (IDockable Beside, DockOperation Side)? FindRestorePlace(
-        DockAnchor anchor, IProportionalDock rootSplit, bool portrait)
+        DockAnchor anchor,
+        IProportionalDock rootSplit,
+        bool portrait
+    )
     {
         IDockable? player = FindAnchoredDockInLayout(DockAnchor.Player);
         IDockable? bottom = FindAnchoredDockInLayout(DockAnchor.Bottom);
@@ -335,29 +336,38 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
                 return rows.Length > 0 ? (rows[^1], DockOperation.Bottom) : null;
 
             DockOperation side = anchor == DockAnchor.Left ? DockOperation.Left : DockOperation.Right;
-            if (player is not null) return (player, side);
+            if (player is not null)
+                return (player, side);
 
             // Without the preview's dock, the dock goes to that end of the row above the bottom dock.
             IDockable? row = rows.FirstOrDefault(pane => !ReferenceEquals(pane, bottom));
-            if (row is IProportionalDock { Orientation: Orientation.Horizontal } split
-                && PanesOf(split) is { Length: > 0 } panes)
+            if (
+                row is IProportionalDock { Orientation: Orientation.Horizontal } split
+                && PanesOf(split) is { Length: > 0 } panes
+            )
             {
                 return (side == DockOperation.Left ? panes[0] : panes[^1], side);
             }
 
-            if (row is not null) return (row, side);
+            if (row is not null)
+                return (row, side);
             return bottom is null ? null : (bottom, DockOperation.Top);
         }
 
         // The preview, beside a column of left | right over the bottom dock.
         IDockable? left = FindAnchoredDockInLayout(DockAnchor.Left);
         IDockable? right = FindAnchoredDockInLayout(DockAnchor.Right);
-        if (anchor == DockAnchor.Left && right is not null) return (right, DockOperation.Left);
-        if (anchor == DockAnchor.Right && left is not null) return (left, DockOperation.Right);
-        if (anchor != DockAnchor.Bottom && bottom is not null) return (bottom, DockOperation.Top);
-        if (anchor == DockAnchor.Bottom
+        if (anchor == DockAnchor.Left && right is not null)
+            return (right, DockOperation.Left);
+        if (anchor == DockAnchor.Right && left is not null)
+            return (left, DockOperation.Right);
+        if (anchor != DockAnchor.Bottom && bottom is not null)
+            return (bottom, DockOperation.Top);
+        if (
+            anchor == DockAnchor.Bottom
             && ChildHolding(rootSplit, left ?? right) is { } tools
-            && !ReferenceEquals(tools, ChildHolding(rootSplit, player)))
+            && !ReferenceEquals(tools, ChildHolding(rootSplit, player))
+        )
         {
             return (tools, DockOperation.Bottom);
         }
@@ -369,9 +379,7 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
     private IDockable? FindAnchoredDockInLayout(DockAnchor anchor)
     {
-        return GetAnchoredDock(anchor) is { } dock && IsInMainLayout(dock)
-            ? dock
-            : null;
+        return GetAnchoredDock(anchor) is { } dock && IsInMainLayout(dock) ? dock : null;
     }
 
     private bool IsInMainLayout(IDockable dockable)
@@ -389,7 +397,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     {
         for (IDockable? node = dockable; node is not null; node = node.Owner)
         {
-            if (ReferenceEquals(node.Owner, split)) return node;
+            if (ReferenceEquals(node.Owner, split))
+                return node;
         }
 
         return null;
@@ -400,8 +409,7 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     // panes keep their ratios.
     private void InsertBeside(IDockable beside, IToolDock dock, DockOperation side)
     {
-        if (beside.Owner is not IDock { VisibleDockables: { } siblings } owner
-            || !IsInMainLayout(beside))
+        if (beside.Owner is not IDock { VisibleDockables: { } siblings } owner || !IsInMainLayout(beside))
         {
             return;
         }
@@ -421,8 +429,10 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
             beside.CollapsedProportion = double.NaN;
             RemoveVisibleDockableAt(owner, index);
             InsertDockable(owner, split, index);
-            if (ReferenceEquals(owner.ActiveDockable, beside)) owner.ActiveDockable = split;
-            if (ReferenceEquals(owner.DefaultDockable, beside)) owner.DefaultDockable = split;
+            if (ReferenceEquals(owner.ActiveDockable, beside))
+                owner.ActiveDockable = split;
+            if (ReferenceEquals(owner.DefaultDockable, beside))
+                owner.DefaultDockable = split;
             AddDockable(split, beside);
             index = 0;
         }
@@ -434,7 +444,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
     public IToolDock? GetAnchoredDock(DockAnchor anchor)
     {
-        if (anchor == DockAnchor.None) return null;
+        if (anchor == DockAnchor.None)
+            return null;
         if (_anchorCacheDirty)
             RebuildAnchorCache();
         return _anchorCache.TryGetValue(anchor, out var dock) ? dock : null;
@@ -444,11 +455,13 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     {
         _anchorCache.Clear();
         _anchorCacheDirty = false;
-        if (_rootDock is null) return;
+        if (_rootDock is null)
+            return;
 
         foreach (var d in Traverse(_rootDock))
         {
-            if (d is not IToolDock toolDock) continue;
+            if (d is not IToolDock toolDock)
+                continue;
             var anchor = AnchorFromId(toolDock.Id);
             if (anchor != DockAnchor.None && !_anchorCache.ContainsKey(anchor))
                 _anchorCache[anchor] = toolDock;
@@ -457,10 +470,12 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
     private static DockAnchor AnchorFromId(string? id)
     {
-        if (string.IsNullOrEmpty(id)) return DockAnchor.None;
+        if (string.IsNullOrEmpty(id))
+            return DockAnchor.None;
         foreach (var (anchor, def) in s_anchorDefinitions)
         {
-            if (def.Id == id) return anchor;
+            if (def.Id == id)
+                return anchor;
         }
         return DockAnchor.None;
     }
@@ -472,15 +487,18 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     /// <remarks>The user may have moved such tools out of their dock.</remarks>
     internal IToolDock? FindDockOfAnchoredTools(DockAnchor anchor)
     {
-        if (anchor == DockAnchor.None) return null;
+        if (anchor == DockAnchor.None)
+            return null;
 
         IToolDock? anchored = GetAnchoredDock(anchor);
         IToolDock? latest = null;
         long latestOrder = -1;
         foreach (BeutlToolDockable tool in EnumerateTools())
         {
-            if (tool.Owner is not IToolDock dock || tool.ToolContext.Extension.DefaultAnchor != anchor) continue;
-            if (ReferenceEquals(dock, anchored)) return dock;
+            if (tool.Owner is not IToolDock dock || tool.ToolContext.Extension.DefaultAnchor != anchor)
+                continue;
+            if (ReferenceEquals(dock, anchored))
+                return dock;
 
             long order = GetActivationOrder(tool);
             if (order > latestOrder)
@@ -496,7 +514,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     public BeutlToolDockable? AddTool(IToolContext context, IToolDock? target = null, bool activate = true)
     {
         var zone = target ?? GetAnchoredDock(DockAnchor.Left) ?? FindFirstToolDock();
-        if (zone is null) return null;
+        if (zone is null)
+            return null;
 
         var dockable = new BeutlToolDockable(context, editViewModel);
         AddDockable(zone, dockable);
@@ -512,10 +531,12 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
     public IEnumerable<BeutlToolDockable> EnumerateTools()
     {
-        if (_rootDock is null) yield break;
+        if (_rootDock is null)
+            yield break;
         foreach (var d in Traverse(_rootDock))
         {
-            if (d is BeutlToolDockable tool) yield return tool;
+            if (d is BeutlToolDockable tool)
+                yield return tool;
         }
     }
 
@@ -523,8 +544,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
     internal IEnumerable<ToolTabExtension> EnumerateToolTabExtensions()
     {
-        return editViewModel.ExtensionProvider.AllExtensions
-            .OfType<ToolTabExtension>()
+        return editViewModel
+            .ExtensionProvider.AllExtensions.OfType<ToolTabExtension>()
             .Where(extension => extension.Header is not null)
             .OrderBy(extension => extension.Name);
     }
@@ -542,7 +563,10 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     /// <summary>Opens an empty tab in <paramref name="target"/> for the user to pick a tool from.</summary>
     internal NewToolTabDockable OpenNewToolTab(IToolDock target)
     {
-        var dockable = new NewToolTabDockable(editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig) { FocusOnShow = true };
+        var dockable = new NewToolTabDockable(editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig)
+        {
+            FocusOnShow = true,
+        };
         AddDockable(target, dockable);
         SetActiveDockable(dockable);
         SetFocusedDockable(target, dockable);
@@ -559,9 +583,11 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     // of its dock only if the empty tab was there, and takes no focus.
     internal BeutlToolDockable? ReplaceNewToolTab(NewToolTabDockable newTab, IToolContext context, bool activate = true)
     {
-        if (newTab.Owner is not IDock { VisibleDockables: { } siblings } zone) return null;
+        if (newTab.Owner is not IDock { VisibleDockables: { } siblings } zone)
+            return null;
         int index = siblings.IndexOf(newTab);
-        if (index < 0) return null;
+        if (index < 0)
+            return null;
 
         bool wasActive = ReferenceEquals(zone.ActiveDockable, newTab);
         var dockable = new BeutlToolDockable(context, editViewModel);
@@ -590,7 +616,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
     internal IToolDock? FindFirstToolDock()
     {
-        if (_rootDock is null) return null;
+        if (_rootDock is null)
+            return null;
         foreach (var d in Traverse(_rootDock))
         {
             if (d is IToolDock toolDock && toolDock.Id != DockIds.Player)
@@ -605,37 +632,46 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         if (node is IDock dock && dock.VisibleDockables is { } list)
         {
             foreach (var child in list)
-                foreach (var grand in Traverse(child))
-                    yield return grand;
+            foreach (var grand in Traverse(child))
+                yield return grand;
         }
         if (node is IRootDock root)
         {
             if (root.HiddenDockables is { } hidden)
                 foreach (var c in hidden)
-                    foreach (var g in Traverse(c)) yield return g;
+                foreach (var g in Traverse(c))
+                    yield return g;
             // Pinned (auto-hidden) tools live outside VisibleDockables but are still owned by the
             // layout — they are serialized and restored, so enumeration must see them too.
-            foreach (var pinned in new[]
-                     {
-                         root.LeftPinnedDockables, root.RightPinnedDockables,
-                         root.TopPinnedDockables, root.BottomPinnedDockables
-                     })
+            foreach (
+                var pinned in new[]
+                {
+                    root.LeftPinnedDockables,
+                    root.RightPinnedDockables,
+                    root.TopPinnedDockables,
+                    root.BottomPinnedDockables,
+                }
+            )
             {
-                if (pinned is null) continue;
+                if (pinned is null)
+                    continue;
                 foreach (var c in pinned)
-                    foreach (var g in Traverse(c)) yield return g;
+                foreach (var g in Traverse(c))
+                    yield return g;
             }
             if (root.Windows is { } windows)
                 foreach (var w in windows)
                     if (w.Layout is not null)
-                        foreach (var g in Traverse(w.Layout)) yield return g;
+                        foreach (var g in Traverse(w.Layout))
+                            yield return g;
         }
     }
 
     public override void CloseDockable(IDockable? dockable)
     {
         _anchorCacheDirty = true;
-        if (dockable is null) return;
+        if (dockable is null)
+            return;
         base.CloseDockable(dockable);
 
         if (dockable is BeutlToolDockable beutlToolDockable)
@@ -657,7 +693,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
             bool wasActive = ReferenceEquals(zone.ActiveDockable, tool);
             place = new NewToolTabDockable(editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig);
             InsertDockable(zone, place, index);
-            if (wasActive) SetActiveDockable(place);
+            if (wasActive)
+                SetActiveDockable(place);
         }
 
         RemoveDockable(tool, collapse: place is null);
@@ -684,8 +721,10 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     {
         foreach (IDockControl dockControl in DockControls)
         {
-            if (dockControl is AvaloniaObject owner
-                && ControlRecyclingDataTemplate.GetControlRecycling(owner) is ControlRecycling recycling)
+            if (
+                dockControl is AvaloniaObject owner
+                && ControlRecyclingDataTemplate.GetControlRecycling(owner) is ControlRecycling recycling
+            )
             {
                 recycling.Remove(dockable);
             }
@@ -703,7 +742,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         IDock sourceDock,
         IDock targetDock,
         IDockable sourceDockable,
-        IDockable? targetDockable)
+        IDockable? targetDockable
+    )
     {
         if (ReferenceEquals(sourceDock, targetDock))
         {
@@ -719,7 +759,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         IDock sourceDock,
         IDock targetDock,
         IDockable sourceDockable,
-        IDockable targetDockable)
+        IDockable targetDockable
+    )
     {
         if (ReferenceEquals(sourceDock, targetDock))
         {
@@ -727,8 +768,7 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
             return;
         }
 
-        using CompositeDisposable reparentingScopes =
-            BeginToolContentReparenting(sourceDockable, targetDockable);
+        using CompositeDisposable reparentingScopes = BeginToolContentReparenting(sourceDockable, targetDockable);
         base.SwapDockable(sourceDock, targetDock, sourceDockable, targetDockable);
     }
 
@@ -752,8 +792,10 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
     private static void AddReparentingScopes(IDockable? dockable, CompositeDisposable result)
     {
-        if (dockable is BeutlToolDockable { ToolContent: IWebViewReparentingContent content }
-            && content.BeginReparenting() is { } reparentingScope)
+        if (
+            dockable is BeutlToolDockable { ToolContent: IWebViewReparentingContent content }
+            && content.BeginReparenting() is { } reparentingScope
+        )
         {
             result.Add(reparentingScope);
         }

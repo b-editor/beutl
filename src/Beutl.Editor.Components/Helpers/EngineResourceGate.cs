@@ -46,8 +46,7 @@ internal sealed class EngineResourceGate
         }
         catch (Exception releaseFailure)
         {
-            s_logger.LogWarning(
-                releaseFailure, "Releasing a versioned resource behind its last reader failed.");
+            s_logger.LogWarning(releaseFailure, "Releasing a versioned resource behind its last reader failed.");
         }
     }
 

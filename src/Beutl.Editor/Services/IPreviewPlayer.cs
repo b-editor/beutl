@@ -31,20 +31,21 @@ public interface IPreviewPlayer
 
     IObservable<AudioFrameSnapshot> AudioFramePushed => Observable.Empty<AudioFrameSnapshot>();
 
-    Task<AudioFrameSnapshot?> ComposeAudioAsync(MediaTime start, MediaTime duration, CancellationToken ct = default)
-        => Task.FromResult<AudioFrameSnapshot?>(null);
+    Task<AudioFrameSnapshot?> ComposeAudioAsync(MediaTime start, MediaTime duration, CancellationToken ct = default) =>
+        Task.FromResult<AudioFrameSnapshot?>(null);
 
     // For a window that no request continues, such as a visualizer's: it reads no sound past the window's end.
-    internal Task<AudioFrameSnapshot?> ComposeAudioWindowAsync(MediaTime start, MediaTime duration, CancellationToken ct = default)
-        => ComposeAudioAsync(start, duration, ct);
+    internal Task<AudioFrameSnapshot?> ComposeAudioWindowAsync(
+        MediaTime start,
+        MediaTime duration,
+        CancellationToken ct = default
+    ) => ComposeAudioAsync(start, duration, ct);
 
     /// <summary>
     /// Starts playback from the playhead. Does nothing while it is already playing, or in a player without
     /// interactive playback.
     /// </summary>
-    void Play()
-    {
-    }
+    void Play() { }
 
     // Plays from the playhead to end, neither within the range that is looped nor again from the start, and says once it is over
     // whether it got there: not when it was paused on the way.

@@ -49,9 +49,9 @@ public class ExportSupersamplingTests
     public void FitsBufferLimit_AgainstEngineLimit(int w, int h, int factor, bool expected)
     {
         Assert.That(
-            ExportSupersampling.FitsBufferLimit(
-                new PixelSize(w, h), factor, BufferDimensionBudget.EngineCeiling),
-            Is.EqualTo(expected));
+            ExportSupersampling.FitsBufferLimit(new PixelSize(w, h), factor, BufferDimensionBudget.EngineCeiling),
+            Is.EqualTo(expected)
+        );
     }
 
     // Read through the same scope the dialog passes. BufferBudgetScope.Allocation answers the engine ceiling

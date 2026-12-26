@@ -50,8 +50,7 @@ public sealed class ModelSceneItemsRenderTests
         };
         ApplyMaterial(model.Children, material);
 
-        Matrix4x4 world = Object3D.ComposeMatrix(
-            model.Position.Value, model.Rotation.Value, model.Scale.Value);
+        Matrix4x4 world = Object3D.ComposeMatrix(model.Position.Value, model.Rotation.Value, model.Scale.Value);
         Camera3D camera = ModelSceneItems.CreateCamera(source, 0, world);
         IReadOnlyList<Light3D> placedLights = ModelSceneItems.CreateLights(source, world);
         Assert.That(placedLights, Has.Count.EqualTo(3));
@@ -98,23 +97,32 @@ public sealed class ModelSceneItemsRenderTests
         float rightLuminance = RegionLuminance(image, centerX + 22, centerY, 8, 12);
         float leftLuminance = RegionLuminance(image, centerX - 22, centerY, 8, 12);
 
-        string capturePath = Path.Combine(
-            Path.GetTempPath(), "beutl-graphics3d-captures", "model-scene-items.png");
+        string capturePath = Path.Combine(Path.GetTempPath(), "beutl-graphics3d-captures", "model-scene-items.png");
         GoldenImage.SavePng(capturePath, image);
         TestContext.Out.WriteLine($"Saved render: {capturePath}");
         TestContext.Out.WriteLine(
-            $"Center {center}, background {background}, left {leftLuminance:F3}, right {rightLuminance:F3}");
+            $"Center {center}, background {background}, left {leftLuminance:F3}, right {rightLuminance:F3}"
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(nonFinite, Is.EqualTo(0), "No NaN or infinity in the rendered pixels.");
-            Assert.That(clippedWhite, Is.LessThan(image.Width * image.Height / 2),
-                "The picture must not be clipped to white everywhere.");
+            Assert.That(
+                clippedWhite,
+                Is.LessThan(image.Width * image.Height / 2),
+                "The picture must not be clipped to white everywhere."
+            );
             Assert.That(maxLuminance, Is.GreaterThan(0.1f));
-            Assert.That(Vector3.Distance(center, background), Is.GreaterThan(0.02f),
-                "The model is in view at the center of the picture.");
-            Assert.That(rightLuminance, Is.GreaterThan(leftLuminance + 0.05f),
-                "The directional light lights the model from the right side.");
+            Assert.That(
+                Vector3.Distance(center, background),
+                Is.GreaterThan(0.02f),
+                "The model is in view at the center of the picture."
+            );
+            Assert.That(
+                rightLuminance,
+                Is.GreaterThan(leftLuminance + 0.05f),
+                "The directional light lights the model from the right side."
+            );
         });
     }
 
@@ -163,14 +171,17 @@ public sealed class ModelSceneItemsRenderTests
             resource.Reconcile(scene, context, ref changed);
             node.Update(resource);
             var size = new PixelSize((int)resource.RenderWidth, (int)resource.RenderHeight);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, size.Width, size.Height),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, size.Width, size.Height),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization raster = renderer.Rasterize();
             Bitmap? bitmap = raster.Bitmap;
             Assert.That(bitmap, Is.Not.Null, "Rasterization produced no bitmap.");
@@ -268,25 +279,15 @@ public sealed class ModelSceneItemsRenderTests
                             ["type"] = "spot",
                             ["color"] = new JsonArray(0.5, 0.8, 1),
                             ["intensity"] = 80,
-                            ["spot"] = new JsonObject
-                            {
-                                ["innerConeAngle"] = 0.15,
-                                ["outerConeAngle"] = 0.35,
-                            },
-                        }),
+                            ["spot"] = new JsonObject { ["innerConeAngle"] = 0.15, ["outerConeAngle"] = 0.35 },
+                        }
+                    ),
                 },
             },
             ["scene"] = 0,
-            ["scenes"] = new JsonArray(new JsonObject
-            {
-                ["nodes"] = new JsonArray(0, 1, 2, 3, 4),
-            }),
+            ["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray(0, 1, 2, 3, 4) }),
             ["nodes"] = new JsonArray(
-                new JsonObject
-                {
-                    ["name"] = "ModelMesh",
-                    ["mesh"] = 0,
-                },
+                new JsonObject { ["name"] = "ModelMesh", ["mesh"] = 0 },
                 new JsonObject
                 {
                     ["name"] = "ModelCamera",
@@ -311,48 +312,55 @@ public sealed class ModelSceneItemsRenderTests
                     ["translation"] = new JsonArray(0, 3, 3),
                     ["rotation"] = new JsonArray(-MathF.Sin(MathF.PI / 8), 0, 0, MathF.Cos(MathF.PI / 8)),
                     ["extensions"] = LightExtension(2),
-                }),
-            ["cameras"] = new JsonArray(new JsonObject
-            {
-                ["name"] = "ModelCamera",
-                ["type"] = "perspective",
-                ["perspective"] = new JsonObject
+                }
+            ),
+            ["cameras"] = new JsonArray(
+                new JsonObject
                 {
-                    ["yfov"] = 39.6 * MathF.PI / 180f,
-                    ["aspectRatio"] = RenderWidth / (double)RenderHeight,
-                    ["znear"] = 0.1,
-                    ["zfar"] = 100,
-                },
-            }),
-            ["meshes"] = new JsonArray(new JsonObject
-            {
-                ["name"] = "Sphere",
-                ["primitives"] = new JsonArray(new JsonObject
-                {
-                    ["attributes"] = new JsonObject
+                    ["name"] = "ModelCamera",
+                    ["type"] = "perspective",
+                    ["perspective"] = new JsonObject
                     {
-                        ["POSITION"] = 0,
-                        ["NORMAL"] = 1,
+                        ["yfov"] = 39.6 * MathF.PI / 180f,
+                        ["aspectRatio"] = RenderWidth / (double)RenderHeight,
+                        ["znear"] = 0.1,
+                        ["zfar"] = 100,
                     },
-                    ["indices"] = 2,
-                    ["material"] = 0,
-                    ["mode"] = 4,
-                }),
-            }),
-            ["materials"] = new JsonArray(new JsonObject
-            {
-                ["pbrMetallicRoughness"] = new JsonObject
+                }
+            ),
+            ["meshes"] = new JsonArray(
+                new JsonObject
                 {
-                    ["baseColorFactor"] = new JsonArray(0.8, 0.8, 0.8, 1),
-                    ["roughnessFactor"] = 0.5,
-                    ["metallicFactor"] = 0,
-                },
-            }),
-            ["buffers"] = new JsonArray(new JsonObject
-            {
-                ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer),
-                ["byteLength"] = buffer.Length,
-            }),
+                    ["name"] = "Sphere",
+                    ["primitives"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["attributes"] = new JsonObject { ["POSITION"] = 0, ["NORMAL"] = 1 },
+                            ["indices"] = 2,
+                            ["material"] = 0,
+                            ["mode"] = 4,
+                        }
+                    ),
+                }
+            ),
+            ["materials"] = new JsonArray(
+                new JsonObject
+                {
+                    ["pbrMetallicRoughness"] = new JsonObject
+                    {
+                        ["baseColorFactor"] = new JsonArray(0.8, 0.8, 0.8, 1),
+                        ["roughnessFactor"] = 0.5,
+                        ["metallicFactor"] = 0,
+                    },
+                }
+            ),
+            ["buffers"] = new JsonArray(
+                new JsonObject
+                {
+                    ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer),
+                    ["byteLength"] = buffer.Length,
+                }
+            ),
             ["bufferViews"] = new JsonArray(
                 new JsonObject
                 {
@@ -374,7 +382,8 @@ public sealed class ModelSceneItemsRenderTests
                     ["byteOffset"] = positionLength + normalLength,
                     ["byteLength"] = indexBytes.Length,
                     ["target"] = 34963,
-                }),
+                }
+            ),
             ["accessors"] = new JsonArray(
                 new JsonObject
                 {
@@ -398,17 +407,15 @@ public sealed class ModelSceneItemsRenderTests
                     ["componentType"] = 5125,
                     ["count"] = indices.Count,
                     ["type"] = "SCALAR",
-                }),
+                }
+            ),
         };
 
         string path = Path.Combine(directory, "scene.gltf");
         File.WriteAllText(path, root.ToJsonString());
         return path;
 
-        static JsonObject LightExtension(int index)
-            => new()
-            {
-                ["KHR_lights_punctual"] = new JsonObject { ["light"] = index },
-            };
+        static JsonObject LightExtension(int index) =>
+            new() { ["KHR_lights_punctual"] = new JsonObject { ["light"] = index } };
     }
 }

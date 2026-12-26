@@ -7,7 +7,9 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 
 public sealed partial class WaveformControl : TimelineMediaControl
 {
-    private static readonly IImmutableBrush s_highlightBrush = new ImmutableSolidColorBrush(Color.FromArgb(90, 245, 150, 45));
+    private static readonly IImmutableBrush s_highlightBrush = new ImmutableSolidColorBrush(
+        Color.FromArgb(90, 245, 150, 45)
+    );
     private readonly TimelineMediaSlots<WaveformChunk> _chunks = new();
     private IReadOnlyList<(double Start, double End)> _highlights = [];
     private (int Start, int End, double SlotWidth, double Offset, double Center) _geometryLayout;
@@ -28,8 +30,10 @@ public sealed partial class WaveformControl : TimelineMediaControl
         InvalidateChunks();
     }
 
-    public static readonly StyledProperty<IBrush?> WaveformBrushProperty =
-        AvaloniaProperty.Register<WaveformControl, IBrush?>(nameof(WaveformBrush), Brushes.White);
+    public static readonly StyledProperty<IBrush?> WaveformBrushProperty = AvaloniaProperty.Register<
+        WaveformControl,
+        IBrush?
+    >(nameof(WaveformBrush), Brushes.White);
 
     static WaveformControl()
     {
@@ -77,18 +81,19 @@ public sealed partial class WaveformControl : TimelineMediaControl
         InvalidateVisual();
     }
 
-    internal (int Start, int End) GetVisibleRange()
-        => TimelineSlotRange.Compute(
+    internal (int Start, int End) GetVisibleRange() =>
+        TimelineSlotRange.Compute(
             this,
             ScrollHost,
             ChunkCount,
             buffer: 16,
             ContentWidth,
             ContentOffsetX,
-            allowOutOfRange: IsPreviewActive);
+            allowOutOfRange: IsPreviewActive
+        );
 
-    internal (int Start, int End) GetVisibleRange(int count, double width)
-        => TimelineSlotRange.Compute(this, ScrollHost, count, buffer: 16, layoutWidth: width);
+    internal (int Start, int End) GetVisibleRange(int count, double width) =>
+        TimelineSlotRange.Compute(this, ScrollHost, count, buffer: 16, layoutWidth: width);
 
     protected override (int Start, int End) ComputeVisibleRangeCore() => GetVisibleRange();
 
@@ -156,7 +161,8 @@ public sealed partial class WaveformControl : TimelineMediaControl
             buffer: 1,
             contentWidth,
             contentOffsetX,
-            allowOutOfRange: customLayout);
+            allowOutOfRange: customLayout
+        );
 
         if (customLayout)
         {
@@ -178,7 +184,8 @@ public sealed partial class WaveformControl : TimelineMediaControl
         int endIndex,
         double slotWidth,
         double contentOffsetX,
-        double centerY)
+        double centerY
+    )
     {
         var layout = (startIndex, endIndex, slotWidth, contentOffsetX, centerY);
         if (_geometry == null || _geometryLayout != layout)

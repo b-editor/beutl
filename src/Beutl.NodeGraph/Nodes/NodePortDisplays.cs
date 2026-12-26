@@ -7,11 +7,7 @@ namespace Beutl.NodeGraph.Nodes;
 // member factory methods stable and localize only the non-serialized display metadata.
 internal static class NodePortDisplays
 {
-    private static DisplayAttribute Create(string key) => new()
-    {
-        Name = key,
-        ResourceType = typeof(NodeGraphStrings)
-    };
+    private static DisplayAttribute Create(string key) => new() { Name = key, ResourceType = typeof(NodeGraphStrings) };
 
     public static DisplayAttribute CenterX => Create(nameof(NodeGraphStrings.Port_CenterX));
     public static DisplayAttribute CenterY => Create(nameof(NodeGraphStrings.Port_CenterY));

@@ -95,8 +95,8 @@ public class ToolTabHeaderTests
     [AvaloniaTest]
     public void Every_built_in_tool_tab_supplies_an_icon()
     {
-        ToolTabExtension[] extensions = LoadPrimitiveExtensionTask.PrimitiveExtensions
-            .OfType<ToolTabExtension>()
+        ToolTabExtension[] extensions = LoadPrimitiveExtensionTask
+            .PrimitiveExtensions.OfType<ToolTabExtension>()
             .ToArray();
 
         Assert.That(extensions, Is.Not.Empty);
@@ -115,18 +115,26 @@ public class ToolTabHeaderTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tooltab-header-icon");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
 
-            ToolTabStripItem libraryTab = FindTab(view, dockable => dockable.ToolContext.Extension is LibraryTabExtension);
+            ToolTabStripItem libraryTab = FindTab(view, dockable =>
+                dockable.ToolContext.Extension is LibraryTabExtension
+            );
             var libraryDockable = (BeutlToolDockable)libraryTab.DataContext!;
             Viewbox slot = FindIconSlot(libraryTab);
             FAIconSourceElement icon = slot.GetVisualDescendants().OfType<FAIconSourceElement>().Single();
-            TextBlock title = libraryTab.GetVisualDescendants()
+            TextBlock title = libraryTab
+                .GetVisualDescendants()
                 .OfType<TextBlock>()
                 .Single(text => text.Name == "PART_TabTitle");
 
@@ -141,9 +149,7 @@ public class ToolTabHeaderTests
                 Assert.That(slot.IsVisible, Is.True);
                 Assert.That(drawn.Width, Is.EqualTo(size).Within(0.01));
                 Assert.That(drawn.Height, Is.EqualTo(size).Within(0.01));
-                Assert.That(
-                    drawn.Right,
-                    Is.LessThanOrEqualTo(title.TranslatePoint(default, libraryTab)!.Value.X));
+                Assert.That(drawn.Right, Is.LessThanOrEqualTo(title.TranslatePoint(default, libraryTab)!.Value.X));
             });
 
             // A tool without an icon keeps its title against the tab's left edge.
@@ -151,7 +157,9 @@ public class ToolTabHeaderTests
             Assert.That(editor.OpenToolTab(withoutIcon), Is.True);
             HeadlessTestHelpers.Render();
 
-            Viewbox plainSlot = FindIconSlot(FindTab(view, dockable => ReferenceEquals(dockable.ToolContext, withoutIcon)));
+            Viewbox plainSlot = FindIconSlot(
+                FindTab(view, dockable => ReferenceEquals(dockable.ToolContext, withoutIcon))
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(plainSlot.IsVisible, Is.False);
@@ -171,7 +179,12 @@ public class ToolTabHeaderTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tooltab-icon-extent");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         try
         {
@@ -191,7 +204,8 @@ public class ToolTabHeaderTests
                 tabOrigin.X,
                 tabOrigin.Y,
                 titleLeft - tabOrigin.X,
-                Math.Max(0, tab.Bounds.Height - AccentUnderlineHeight));
+                Math.Max(0, tab.Bounds.Height - AccentUnderlineHeight)
+            );
 
             Rect ink = MeasureInk(window, region);
 
@@ -233,7 +247,13 @@ public class ToolTabHeaderTests
 
         var view = new EditView { DataContext = editor };
         var theme = dark ? ThemeVariant.Dark : ThemeVariant.Light;
-        var window = new Window { Content = view, Width = dark ? 1240 : 1400, Height = 720, RequestedThemeVariant = theme };
+        var window = new Window
+        {
+            Content = view,
+            Width = dark ? 1240 : 1400,
+            Height = 720,
+            RequestedThemeVariant = theme,
+        };
         try
         {
             window.Show();
@@ -326,7 +346,10 @@ public class ToolTabHeaderTests
         int right = Math.Min(size.Width, (int)Math.Ceiling(region.Right * scale));
         int bottom = Math.Min(size.Height, (int)Math.Ceiling(region.Bottom * scale));
 
-        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+        int minX = int.MaxValue,
+            minY = int.MaxValue,
+            maxX = int.MinValue,
+            maxY = int.MinValue;
         for (int y = top; y < bottom; y++)
         {
             for (int x = left; x < right; x++)
@@ -334,7 +357,8 @@ public class ToolTabHeaderTests
                 int offset = (y * rowBytes) + (x * 4);
                 // A mean over the three colour channels is the same whichever order they came in.
                 int mean = (pixels[offset] + pixels[offset + 1] + pixels[offset + 2]) / 3;
-                if (mean >= InkThreshold) continue;
+                if (mean >= InkThreshold)
+                    continue;
 
                 minX = Math.Min(minX, x);
                 maxX = Math.Max(maxX, x);
@@ -364,15 +388,16 @@ public class ToolTabHeaderTests
             IsSelected.Dispose();
         }
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 
     private sealed class BlankHeaderToolExtension : ToolTabExtension
@@ -387,9 +412,7 @@ public class ToolTabHeaderTests
 
         public override string? Header => "   ";
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out Control? control)
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             control = new Border();
             return true;
@@ -397,7 +420,8 @@ public class ToolTabHeaderTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IToolContext? context)
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = new FakeToolContext(string.Empty, Instance);
             return true;
@@ -418,9 +442,7 @@ public class ToolTabHeaderTests
 
         public override FAIconSource? GetIcon() => new FASymbolIconSource { Symbol = FASymbol.Accept };
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out Control? control)
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             control = new Border();
             return true;
@@ -428,7 +450,8 @@ public class ToolTabHeaderTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IToolContext? context)
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = new FakeToolContext(string.Empty, Instance);
             return true;
@@ -447,9 +470,7 @@ public class ToolTabHeaderTests
 
         public override string? Header => "Fake tool tab";
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out Control? control)
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             control = new Border();
             return true;
@@ -457,7 +478,8 @@ public class ToolTabHeaderTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IToolContext? context)
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = new FakeToolContext("Fake tool tab");
             return true;

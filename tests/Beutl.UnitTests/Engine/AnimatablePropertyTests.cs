@@ -95,7 +95,7 @@ public class AnimatablePropertyTests
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(5) },
-            Length = { Value = MediaTime.FromSeconds(2) }
+            Length = { Value = MediaTime.FromSeconds(2) },
         };
         element.AddObject(owner);
         // Attaching to a root caches the parent reference the local clock anchors to.
@@ -127,5 +127,4 @@ public class AnimatablePropertyTests
 
         Assert.That(property.Value, Is.EqualTo(99));
     }
-
 }

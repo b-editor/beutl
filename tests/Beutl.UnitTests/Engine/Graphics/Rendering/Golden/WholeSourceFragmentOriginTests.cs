@@ -71,7 +71,8 @@ public sealed class WholeSourceFragmentOriginTests
             double cropDeviation = MaximumCropDeviation(complete, clipped);
             TestContext.WriteLine(
                 $"fused={fused} first=({firstU:F6},{firstV:F6}) last=({lastU:F6},{lastV:F6}) "
-                + $"cropDeviation={cropDeviation:F6}");
+                    + $"cropDeviation={cropDeviation:F6}"
+            );
 
             Assert.Multiple(() =>
             {
@@ -79,7 +80,8 @@ public sealed class WholeSourceFragmentOriginTests
                 Assert.That(Channel(complete, 0, 0, 0), Is.EqualTo(0.5 / ContentExtent).Within(0.002));
                 Assert.That(
                     Channel(complete, ContentExtent - 1, ContentExtent - 1, 0),
-                    Is.EqualTo((ContentExtent - 0.5) / ContentExtent).Within(0.002));
+                    Is.EqualTo((ContentExtent - 0.5) / ContentExtent).Within(0.002)
+                );
 
                 // The first visible fragment sits one overhang into the complete output, not at its own origin.
                 Assert.That(firstU, Is.EqualTo((Overhang + 0.5) / ContentExtent).Within(0.002));
@@ -109,8 +111,7 @@ public sealed class WholeSourceFragmentOriginTests
 
             double cropDeviation = MaximumCropDeviation(flipped, clippedFlipped);
             double mirrorEffect = MaximumAlignedDeviation(unflipped, flipped, ContentExtent);
-            TestContext.WriteLine(
-                $"fused={fused} cropDeviation={cropDeviation:F6} mirrorEffect={mirrorEffect:F6}");
+            TestContext.WriteLine($"fused={fused} cropDeviation={cropDeviation:F6} mirrorEffect={mirrorEffect:F6}");
 
             Assert.Multiple(() =>
             {
@@ -121,15 +122,11 @@ public sealed class WholeSourceFragmentOriginTests
         });
     }
 
-    private static Bitmap RenderComplete(string shader, bool fused)
-        => Render(shader, new Rect(0, 0, ContentExtent, ContentExtent), ContentExtent, fused);
+    private static Bitmap RenderComplete(string shader, bool fused) =>
+        Render(shader, new Rect(0, 0, ContentExtent, ContentExtent), ContentExtent, fused);
 
-    private static Bitmap RenderClipped(string shader, bool fused)
-        => Render(
-            shader,
-            new Rect(-Overhang, -Overhang, ContentExtent, ContentExtent),
-            ClippedExtent,
-            fused);
+    private static Bitmap RenderClipped(string shader, bool fused) =>
+        Render(shader, new Rect(-Overhang, -Overhang, ContentExtent, ContentExtent), ClippedExtent, fused);
 
     private static Bitmap Render(string shader, Rect content, int frameExtent, bool fused)
     {
@@ -139,15 +136,18 @@ public sealed class WholeSourceFragmentOriginTests
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 1, 1, new Size(frameExtent, frameExtent)))
         {
             canvas.Clear();
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, frameExtent, frameExtent),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-                FusionMode = fused ? FusionMode.Enabled : FusionMode.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, frameExtent, frameExtent),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                    FusionMode = fused ? FusionMode.Enabled : FusionMode.Disabled,
+                }
+            );
             renderer.Render(canvas);
         }
 
@@ -168,7 +168,8 @@ public sealed class WholeSourceFragmentOriginTests
                 for (int channel = 0; channel < 4; channel++)
                 {
                     double deviation = Math.Abs(
-                        Half(completeRow, x + Overhang, channel) - Half(clippedRow, x, channel));
+                        Half(completeRow, x + Overhang, channel) - Half(clippedRow, x, channel)
+                    );
                     if (deviation > worst)
                         worst = deviation;
                 }
@@ -189,7 +190,8 @@ public sealed class WholeSourceFragmentOriginTests
             {
                 double deviation = Math.Abs(
                     (float)BitConverter.UInt16BitsToHalf(firstRow[x])
-                    - (float)BitConverter.UInt16BitsToHalf(secondRow[x]));
+                        - (float)BitConverter.UInt16BitsToHalf(secondRow[x])
+                );
                 if (deviation > worst)
                     worst = deviation;
             }
@@ -198,11 +200,11 @@ public sealed class WholeSourceFragmentOriginTests
         return worst;
     }
 
-    private static double Half(ReadOnlySpan<ushort> row, int x, int channel)
-        => (float)BitConverter.UInt16BitsToHalf(row[(x * 4) + channel]);
+    private static double Half(ReadOnlySpan<ushort> row, int x, int channel) =>
+        (float)BitConverter.UInt16BitsToHalf(row[(x * 4) + channel]);
 
-    private static double Channel(Bitmap bitmap, int x, int y, int channel)
-        => Half(bitmap.GetRow<ushort>(y), x, channel);
+    private static double Channel(Bitmap bitmap, int x, int y, int channel) =>
+        Half(bitmap.GetRow<ushort>(y), x, channel);
 
     private sealed class WholeSourceProbeNode : RenderNode
     {
@@ -217,10 +219,9 @@ public sealed class WholeSourceFragmentOriginTests
             gradient.GradientStops.Add(new GradientStop(Color.FromArgb(255, 16, 64, 240), 1));
             _fill = (Brush.Resource)gradient.ToResource(CompositionContext.Default);
             _source = new RectangleRenderNode(content, _fill, null);
-            _description = ShaderDescription.WholeSource(
-                shader,
-                RenderBoundsContract.FullInput,
-                static bindings => bindings.Uniform("iResolution", default(Vector2), BindResolution));
+            _description = ShaderDescription.WholeSource(shader, RenderBoundsContract.FullInput, static bindings =>
+                bindings.Uniform("iResolution", default(Vector2), BindResolution)
+            );
         }
 
         public override void Process(RenderNodeContext context)
@@ -236,12 +237,7 @@ public sealed class WholeSourceFragmentOriginTests
             base.OnDispose(disposing);
         }
 
-        private static void BindResolution(
-            ShaderUniformWriter writer,
-            Vector2 value,
-            ShaderExecutionContext context)
-            => writer.Set(new Vector2(
-                context.SemanticOutputSize.Width,
-                context.SemanticOutputSize.Height));
+        private static void BindResolution(ShaderUniformWriter writer, Vector2 value, ShaderExecutionContext context) =>
+            writer.Set(new Vector2(context.SemanticOutputSize.Width, context.SemanticOutputSize.Height));
     }
 }

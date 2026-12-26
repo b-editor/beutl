@@ -26,19 +26,27 @@ public sealed class SearchPageViewModel : BasePageViewModel, ISupportRefreshView
         Keyword = keyword;
 
         Refresh = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(() => StorePageCommand.RunAsync(_notifications,
-                IsBusy, "SearchPage.Refresh", _lifetimeCts.Token, _logger,
-                _ => RefreshPackages(_lifetimeCts.Token)))
+            .WithSubscribe(() =>
+                StorePageCommand.RunAsync(
+                    _notifications,
+                    IsBusy,
+                    "SearchPage.Refresh",
+                    _lifetimeCts.Token,
+                    _logger,
+                    _ => RefreshPackages(_lifetimeCts.Token)
+                )
+            )
             .DisposeWith(_disposables);
 
         More = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(() => StorePageCommand.RunAsync(_notifications,
-                IsBusy, "SearchPage.More", _lifetimeCts.Token, _logger,
-                _ => MoreLoadPackages(_lifetimeCts.Token)))
+            .WithSubscribe(() =>
+                StorePageCommand.RunAsync(_notifications, IsBusy, "SearchPage.More", _lifetimeCts.Token, _logger, _ =>
+                    MoreLoadPackages(_lifetimeCts.Token)
+                )
+            )
             .DisposeWith(_disposables);
 
-        Kind = new PackageKindFilterViewModel(() => Refresh.Execute())
-            .DisposeWith(_disposables);
+        Kind = new PackageKindFilterViewModel(() => Refresh.Execute()).DisposeWith(_disposables);
 
         Refresh.Execute();
     }
@@ -96,7 +104,8 @@ public sealed class SearchPageViewModel : BasePageViewModel, ISupportRefreshView
             Package[] array = await SearchPackages(
                 PackagePageList.NextPageStart(Packages),
                 PackagePageList.PageSize,
-                cancellationToken);
+                cancellationToken
+            );
             PackagePageList.AppendNextPage(Packages, array);
         }
     }

@@ -20,11 +20,15 @@ public class ContextCommandDispatchTests
     [AvaloniaTest]
     public void Every_registered_command_has_a_handler()
     {
-        ContextCommandDefinition[] definitions = [.. TestShell.MainViewModel.ContextCommandManager.GetDefinitions()
-            .Select(entry => entry.Definition)];
+        ContextCommandDefinition[] definitions =
+        [
+            .. TestShell.MainViewModel.ContextCommandManager.GetDefinitions().Select(entry => entry.Definition),
+        ];
 
-        Assert.That(definitions.Where(definition => definition.HasHandler).Select(definition => definition.Id),
-            Is.EquivalentTo(definitions.Select(definition => definition.Id)));
+        Assert.That(
+            definitions.Where(definition => definition.HasHandler).Select(definition => definition.Id),
+            Is.EquivalentTo(definitions.Select(definition => definition.Id))
+        );
     }
 
     [AvaloniaTest]
@@ -34,8 +38,7 @@ public class ContextCommandDispatchTests
         await TestShell.CreateProjectAsync("context-command-dispatch");
 
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = TestShell.MainViewModel.MenuBar.SaveAll
-            .Subscribe(() => gate.Task);
+        using IDisposable subscription = TestShell.MainViewModel.MenuBar.SaveAll.Subscribe(() => gate.Task);
         var execution = new ContextCommandExecution("main.saveAll");
 
         Task operation = MainViewExtension.Instance.RunAsync(TestShell.MainViewModel, execution);
@@ -84,11 +87,13 @@ public class ContextCommandDispatchTests
         try
         {
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("context-command-edit-handler");
-            var gate = new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = editor.Player.PlayPause.Subscribe(() => gate.Task);
 
-            Task operation = SceneEditorExtension.Instance.RunAsync(editor, new ContextCommandExecution("editor.playPause"));
+            Task operation = SceneEditorExtension.Instance.RunAsync(
+                editor,
+                new ContextCommandExecution("editor.playPause")
+            );
 
             Assert.That(operation.IsCompleted, Is.False);
             gate.SetResult();
@@ -111,14 +116,20 @@ public class ContextCommandDispatchTests
         try
         {
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(
-                $"context-command-{commandId.ToLowerInvariant()}");
+                $"context-command-{commandId.ToLowerInvariant()}"
+            );
             var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-            ElementAddResult added = await adder.AddAsync([new ElementDescription(
-                Start: MediaTime.Zero,
-                Length: MediaTime.FromSeconds(1),
-                Layer: 0,
-                Source: new ElementSource.EngineObject(() => new RectShape()))],
-                CancellationToken.None);
+            ElementAddResult added = await adder.AddAsync(
+                [
+                    new ElementDescription(
+                        Start: MediaTime.Zero,
+                        Length: MediaTime.FromSeconds(1),
+                        Layer: 0,
+                        Source: new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ],
+                CancellationToken.None
+            );
             Assert.That(added.IsSuccess, Is.True);
             HeadlessTestHelpers.Settle();
             TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
@@ -130,8 +141,7 @@ public class ContextCommandDispatchTests
                 "timeline.copy" => target.Copy,
                 _ => timeline.Paste,
             };
-            var gate = new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = command.Subscribe(() => gate.Task);
 
             Task operation = TimelineTabExtension.Instance.RunAsync(timeline, new ContextCommandExecution(commandId));
@@ -156,13 +166,18 @@ public class ContextCommandDispatchTests
         var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
         var extensionProvider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editorService = new EditorService(extensionProvider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var editorService = new EditorService(
+            extensionProvider,
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
         var service = new CommandPaletteService(
             manager,
             new FixedHandlerProvider(handler),
             menuBarAccessor: () => null,
             editorService,
-            extensionProvider);
+            extensionProvider
+        );
         using var viewModel = new CommandPaletteViewModel(service, editorService);
         viewModel.Open();
         viewModel.SelectedCommand.Value = viewModel.FilteredCommands.Single();
@@ -185,12 +200,12 @@ public class ContextCommandDispatchTests
     private sealed class AwaitableViewExtension : ViewExtension
     {
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            new ContextCommandDefinition<AwaitableHandler>("test.awaitableCommand", "Awaitable Command")
-            {
-                ExecuteOnAsync = (handler, execution) => handler.ExecuteAsync(execution)
-            },
-        ];
+            [
+                new ContextCommandDefinition<AwaitableHandler>("test.awaitableCommand", "Awaitable Command")
+                {
+                    ExecuteOnAsync = (handler, execution) => handler.ExecuteAsync(execution),
+                },
+            ];
     }
 
     private sealed class AwaitableHandler(Task operation)

@@ -37,7 +37,10 @@ public sealed partial class ElementPanelTests
             Assert.That(red, Has.Length.EqualTo(2));
             Assert.That(Ends(panel, panel.Field(shift.GreenOffset)), Is.EqualTo(red));
             Assert.That(Ends(panel, panel.Field(shift.BlueOffset)), Is.EqualTo(red));
-            Assert.That(red[1], Is.EqualTo(Ends(panel, panel.Field(((RectShape)panel.Object).Height)).Single()).Within(1));
+            Assert.That(
+                red[1],
+                Is.EqualTo(Ends(panel, panel.Field(((RectShape)panel.Object).Height)).Single()).Within(1)
+            );
         });
     }
 
@@ -47,14 +50,22 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => new Scene3D());
         OpenHeadings(panel.View);
         await panel.RestAsync();
-        Vector3Editor<float>[] rows = [.. panel.View.GetVisualDescendants().OfType<Vector3Editor<float>>().Where(row => row.IsEffectivelyVisible)];
+        Vector3Editor<float>[] rows =
+        [
+            .. panel.View.GetVisualDescendants().OfType<Vector3Editor<float>>().Where(row => row.IsEffectivelyVisible),
+        ];
         Assert.That(rows, Has.Length.EqualTo(3));
         Assert.Multiple(() =>
         {
             Assert.That(rows.Select(row => Ends(panel, row)), Is.All.EqualTo(Ends(panel, rows[0])));
-            Assert.That(rows.Select(row => row.GetVisualDescendants().OfType<VectorLetters>().Single().Bounds.Height),
-                Is.EqualTo(new[] { VectorLetters.LineHeight, 0, 0 }));
-            Assert.That(rows.Skip(1).Zip(rows, (row, above) => Box(row).Top - Box(above).Bottom), Is.All.EqualTo(VectorFieldPanel.RowGap));
+            Assert.That(
+                rows.Select(row => row.GetVisualDescendants().OfType<VectorLetters>().Single().Bounds.Height),
+                Is.EqualTo(new[] { VectorLetters.LineHeight, 0, 0 })
+            );
+            Assert.That(
+                rows.Skip(1).Zip(rows, (row, above) => Box(row).Top - Box(above).Bottom),
+                Is.All.EqualTo(VectorFieldPanel.RowGap)
+            );
         });
 
         Rect Box(Control row) => BoundsOf(panel, FieldBorder(row));
@@ -78,24 +89,40 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(Boxes(scale).Select(box => box.Text), Is.EqualTo(new[] { "1", "1", "1" }));
             Assert.That(Ends(panel, scale), Is.EqualTo(Ends(panel, position)).And.EqualTo(Ends(panel, rotation)));
-            Assert.That(BoundsOf(panel, FieldBorder(scale)).Top - BoundsOf(panel, FieldBorder(rotation)).Bottom, Is.EqualTo(VectorFieldPanel.RowGap));
+            Assert.That(
+                BoundsOf(panel, FieldBorder(scale)).Top - BoundsOf(panel, FieldBorder(rotation)).Bottom,
+                Is.EqualTo(VectorFieldPanel.RowGap)
+            );
         });
 
         Drag(panel, BoundsOf(panel, FieldBorder(scale)).Position + new Point(20, 16), new Vector(20, 0));
-        Assert.That(cube.Scale.Value, Is.EqualTo(new System.Numerics.Vector3(cube.Scale.Value.X)).And.Not.EqualTo(System.Numerics.Vector3.One),
-            "The name changes all of them alike.");
+        Assert.That(
+            cube.Scale.Value,
+            Is.EqualTo(new System.Numerics.Vector3(cube.Scale.Value.X)).And.Not.EqualTo(System.Numerics.Vector3.One),
+            "The name changes all of them alike."
+        );
     }
 
     [AvaloniaTest]
     public async Task A_narrow_panel_has_the_name_above_four_numbers_and_their_marks_before_them()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new RoundedRectShape { CornerRadius = { Value = new(25, 10, 5, 0) } });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RoundedRectShape { CornerRadius = { Value = new(25, 10, 5, 0) } }
+        );
         panel.Window.Width = 264;
         HeadlessTestHelpers.Render(4);
         PropertyEditor field = panel.Field(((RoundedRectShape)panel.Object).CornerRadius);
         Rect box = BoundsOf(panel, FieldBorder(field));
-        TextBlock name = field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_HeaderTextBlock");
-        double[] marks = field.GetVisualDescendants().OfType<VectorLetters>().Select(letters => letters.Starts).OfType<double[]>().Single();
+        TextBlock name = field
+            .GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(text => text.Name == "PART_HeaderTextBlock");
+        double[] marks = field
+            .GetVisualDescendants()
+            .OfType<VectorLetters>()
+            .Select(letters => letters.Starts)
+            .OfType<double[]>()
+            .Single();
         TextPresenter[] numbers = [.. field.GetVisualDescendants().OfType<TextPresenter>()];
         Assert.Multiple(() =>
         {
@@ -103,7 +130,12 @@ public sealed partial class ElementPanelTests
             Assert.That(field.IsNameCut, Is.False);
             Assert.That(marks, Has.None.NaN);
             Assert.That(marks, Is.Ordered.Ascending);
-            Assert.That(marks.Zip(numbers, (mark, number) => box.Left + mark + 12 < BoundsOf(panel, number).Right - number.TextLayout.Width), Is.All.True);
+            Assert.That(
+                marks.Zip(numbers, (mark, number) =>
+                    box.Left + mark + 12 < BoundsOf(panel, number).Right - number.TextLayout.Width
+                ),
+                Is.All.True
+            );
         });
     }
 
@@ -118,10 +150,14 @@ public sealed partial class ElementPanelTests
         OpenHeadings(panel.View);
         await panel.RestAsync();
         var dead = new List<string>();
-        foreach ((IProperty property, Func<object> read) in new (IProperty, Func<object>)[]
-        {
-            (shadow.Position, () => shadow.Position.Value), (shadow.Sigma, () => shadow.Sigma.Value), (shape.CornerRadius, () => shape.CornerRadius.Value),
-        })
+        foreach (
+            (IProperty property, Func<object> read) in new (IProperty, Func<object>)[]
+            {
+                (shadow.Position, () => shadow.Position.Value),
+                (shadow.Sigma, () => shadow.Sigma.Value),
+                (shape.CornerRadius, () => shape.CornerRadius.Value),
+            }
+        )
         {
             Rect box = BoundsOf(panel, FieldBorder(panel.Field(property)));
             // To the button at the end, which is for keyframes.
@@ -131,7 +167,8 @@ public sealed partial class ElementPanelTests
                 {
                     object before = read();
                     Drag(panel, box.Position + new Point(x, y), new Vector(15, 0));
-                    if (read().Equals(before)) dead.Add($"{property.Name} at {x}, {y}");
+                    if (read().Equals(before))
+                        dead.Add($"{property.Name} at {x}, {y}");
                 }
             }
         }
@@ -150,8 +187,16 @@ public sealed partial class ElementPanelTests
         await panel.RestAsync();
         int steps = panel.History.UndoCount;
 
-        Drag(panel, BoundsOf(panel, FieldBorder(panel.Field(shadow.Position))).Position + new Point(20, 16), new Vector(20, -10));
-        Drag(panel, BoundsOf(panel, FieldBorder(panel.Field(shadow.Sigma))).Position + new Point(20, 16), new Vector(20, -10));
+        Drag(
+            panel,
+            BoundsOf(panel, FieldBorder(panel.Field(shadow.Position))).Position + new Point(20, 16),
+            new Vector(20, -10)
+        );
+        Drag(
+            panel,
+            BoundsOf(panel, FieldBorder(panel.Field(shadow.Sigma))).Position + new Point(20, 16),
+            new Vector(20, -10)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(shadow.Position.Value, Is.EqualTo(new Graphics.Point(20, -4)));
@@ -181,8 +226,14 @@ public sealed partial class ElementPanelTests
         (int, string?) Lights()
         {
             VectorFieldPanel inside = field.GetVisualDescendants().OfType<VectorFieldPanel>().Single();
-            return (inside.GetVisualChildren().OfType<Border>().Count(light => light.IsVisible),
-                inside.GetVisualChildren().OfType<TextBlock>().SingleOrDefault(text => text.IsVisible && text.Text != VectorFieldPanel.Separator)?.Text);
+            return (
+                inside.GetVisualChildren().OfType<Border>().Count(light => light.IsVisible),
+                inside
+                    .GetVisualChildren()
+                    .OfType<TextBlock>()
+                    .SingleOrDefault(text => text.IsVisible && text.Text != VectorFieldPanel.Separator)
+                    ?.Text
+            );
         }
     }
 
@@ -227,13 +278,20 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(
             () => new RoundedRectShape { CornerRadius = { Value = new(25, 20, 0, 0) } },
-            () => new RoundedRectShape { CornerRadius = { Value = new(25, 10, 0, 0) } });
+            () => new RoundedRectShape { CornerRadius = { Value = new(25, 10, 0, 0) } }
+        );
         IProperty<CornerRadius> radius = ((RoundedRectShape)panel.Object).CornerRadius;
         PropertyEditor field = panel.Field(radius);
         Assert.Multiple(() =>
         {
             Assert.That(Boxes(field).Select(box => box.Opacity), Is.EqualTo(new[] { 1, 0, 1, 1 }));
-            Assert.That(field.GetVisualDescendants().OfType<TextBlock>().Count(text => text.IsVisible && text.Text == Strings.PropertyPanel_Mixed), Is.EqualTo(1));
+            Assert.That(
+                field
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Count(text => text.IsVisible && text.Text == Strings.PropertyPanel_Mixed),
+                Is.EqualTo(1)
+            );
         });
 
         HeadlessTestHelpers.Click(Boxes(field)[1]);
@@ -242,7 +300,10 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
-            Assert.That(panel.Elements.Select(element => ((RoundedRectShape)element.Objects[0]).CornerRadius.Value), Is.All.EqualTo(new CornerRadius(25, 5, 0, 0)));
+            Assert.That(
+                panel.Elements.Select(element => ((RoundedRectShape)element.Objects[0]).CornerRadius.Value),
+                Is.All.EqualTo(new CornerRadius(25, 5, 0, 0))
+            );
             Assert.That(Boxes(field).Select(box => box.Opacity), Is.All.EqualTo(1));
         });
     }
@@ -352,12 +413,22 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(position[1].Bounds.Width, Is.EqualTo(position[0].Bounds.Width));
             Assert.That(position.Select(Top), Is.All.EqualTo(Top(position[0])));
-            Assert.That(position.SelectMany(field => field.GetVisualDescendants().OfType<PropertyEditorMenu>()).Select(menu => menu.Bounds.Width),
-                Is.All.Zero, "A value at a keyframe has no keyframes.");
-            Assert.That(radius[1].Bounds.Width, Is.EqualTo(radius[0].Bounds.Width).And.GreaterThan(position[0].Bounds.Width * 2));
+            Assert.That(
+                position
+                    .SelectMany(field => field.GetVisualDescendants().OfType<PropertyEditorMenu>())
+                    .Select(menu => menu.Bounds.Width),
+                Is.All.Zero,
+                "A value at a keyframe has no keyframes."
+            );
+            Assert.That(
+                radius[1].Bounds.Width,
+                Is.EqualTo(radius[0].Bounds.Width).And.GreaterThan(position[0].Bounds.Width * 2)
+            );
             Assert.That(Top(radius[1]), Is.GreaterThan(Top(radius[0])));
-            Assert.That(radius.Select(field => field.GetVisualDescendants().OfType<VectorLetters>().First().Bounds.Height),
-                Is.EqualTo(new[] { VectorLetters.LineHeight, 0 }));
+            Assert.That(
+                radius.Select(field => field.GetVisualDescendants().OfType<VectorLetters>().First().Bounds.Height),
+                Is.EqualTo(new[] { VectorLetters.LineHeight, 0 })
+            );
         });
 
         PropertyEditor[] Fields(IProperty property)
@@ -383,14 +454,32 @@ public sealed partial class ElementPanelTests
     {
         var pin = new PuppetPin();
         var shadow = new DropShadow();
-        Animate(isLinked ? shadow.Position : pin.Position, (0, new Graphics.Point(0.1f, 0.2f)), (1, new Graphics.Point(0.55f, 0.75f)));
-        using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(new RectShape(), new Puppet { Pins = { pin, new PuppetPin() } }, shadow));
-        if (isLinked) pin.Position.Expression = new ReferenceExpression<Graphics.Point>(shadow.Id.Value, nameof(DropShadow.Position));
+        Animate(
+            isLinked ? shadow.Position : pin.Position,
+            (0, new Graphics.Point(0.1f, 0.2f)),
+            (1, new Graphics.Point(0.55f, 0.75f))
+        );
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            WithEffects(new RectShape(), new Puppet { Pins = { pin, new PuppetPin() } }, shadow)
+        );
+        if (isLinked)
+            pin.Position.Expression = new ReferenceExpression<Graphics.Point>(
+                shadow.Id.Value,
+                nameof(DropShadow.Position)
+            );
         OpenHeadings(panel.View);
         await panel.RestAsync();
-        VectorEditorBase[] pins = [.. panel.View.GetVisualDescendants().OfType<VectorEditorBase>()
-            .Where(editor => editor.IsEffectivelyVisible && editor.Classes.Contains("numbered-list-item"))];
-        Assert.That(pins.Select(row => row.GetVisualDescendants().OfType<MovementButton>().Single().IsVisible), Is.EqualTo(new[] { true, false }));
+        VectorEditorBase[] pins =
+        [
+            .. panel
+                .View.GetVisualDescendants()
+                .OfType<VectorEditorBase>()
+                .Where(editor => editor.IsEffectivelyVisible && editor.Classes.Contains("numbered-list-item")),
+        ];
+        Assert.That(
+            pins.Select(row => row.GetVisualDescendants().OfType<MovementButton>().Single().IsVisible),
+            Is.EqualTo(new[] { true, false })
+        );
         VectorEditorBase field = pins[0];
         MovementButton button = field.GetVisualDescendants().OfType<MovementButton>().Single();
         TextBlock number = field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "NumberText");
@@ -399,7 +488,10 @@ public sealed partial class ElementPanelTests
             Assert.That(field.GetVisualDescendants().OfType<PropertyEditorMenu>().Single().IsField, Is.True);
             Assert.That(BoundsOf(panel, button).Left, Is.GreaterThanOrEqualTo(BoundsOf(panel, number).Right));
             Assert.That(BoundsOf(panel, button).Right, Is.LessThan(BoundsOf(panel, Boxes(field)[0]).Right));
-            Assert.That(field.InputHitTest(number.TranslatePoint(new Point(2, 8), field)!.Value), Is.SameAs(field.ReorderHandle));
+            Assert.That(
+                field.InputHitTest(number.TranslatePoint(new Point(2, 8), field)!.Value),
+                Is.SameAs(field.ReorderHandle)
+            );
         });
     }
 
@@ -412,16 +504,22 @@ public sealed partial class ElementPanelTests
         return shape;
     }
 
-    private static Control FieldBorder(Control field) => field.GetVisualDescendants().OfType<Border>().First(border => border.Name == "FieldBorder");
+    private static Control FieldBorder(Control field) =>
+        field.GetVisualDescendants().OfType<Border>().First(border => border.Name == "FieldBorder");
 
     private static TextBox[] Boxes(Control field) => [.. field.GetVisualDescendants().OfType<TextBox>()];
 
-    private static Rect BoundsOf(Panel_ panel, Control control)
-        => new(control.TranslatePoint(default, panel.View)!.Value, control.Bounds.Size);
+    private static Rect BoundsOf(Panel_ panel, Control control) =>
+        new(control.TranslatePoint(default, panel.View)!.Value, control.Bounds.Size);
 
     // Where the numbers of a field end.
-    private static double[] Ends(Panel_ panel, Control field)
-        => [.. field.GetVisualDescendants().OfType<TextPresenter>().Select(number => Math.Round(BoundsOf(panel, number).Right))];
+    private static double[] Ends(Panel_ panel, Control field) =>
+        [
+            .. field
+                .GetVisualDescendants()
+                .OfType<TextPresenter>()
+                .Select(number => Math.Round(BoundsOf(panel, number).Right)),
+        ];
 
     private static void Drag(Panel_ panel, Point from, Vector by)
     {

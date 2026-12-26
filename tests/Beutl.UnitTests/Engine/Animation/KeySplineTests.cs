@@ -138,14 +138,16 @@ public class KeySplineTests
                 for (int i = 0; i < 50_000; i++)
                 {
                     float actual = keySpline.GetSplineProgress(0.25f);
-                    if (!float.IsFinite(actual)
-                        || (MathF.Abs(actual - 0.15625f) > 0.001f
-                            && MathF.Abs(actual - 0.578125f) > 0.001f))
+                    if (
+                        !float.IsFinite(actual)
+                        || (MathF.Abs(actual - 0.15625f) > 0.001f && MathF.Abs(actual - 0.578125f) > 0.001f)
+                    )
                     {
                         Interlocked.Increment(ref mismatches);
                     }
                 }
-            });
+            }
+        );
 
         Assert.That(mismatches, Is.Zero);
         Assert.That(keySpline.GetSplineProgress(0.25f), Is.EqualTo(0.578125f).Within(0.001f));

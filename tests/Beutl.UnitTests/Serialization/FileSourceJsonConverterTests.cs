@@ -16,12 +16,12 @@ public class FileSourceJsonConverterTests
         ["clip%20one.mp4", "clip%2520one.mp4"],
         ["clip%23one.mp4", "clip%2523one.mp4"],
         ["clip%3Fone.mp4", "clip%253Fone.mp4"],
-        ["clip%25one.mp4", "clip%2525one.mp4"]
+        ["clip%25one.mp4", "clip%2525one.mp4"],
     ];
 
     private static readonly JsonSerializerOptions s_options = new()
     {
-        Converters = { new TestFileSourceJsonConverter() }
+        Converters = { new TestFileSourceJsonConverter() },
     };
 
     [TestCaseSource(nameof(s_names))]
@@ -79,9 +79,13 @@ public class FileSourceJsonConverterTests
         });
     }
 
-    private static IDisposable EnterContext()
-        => ThreadLocalSerializationContext.Enter(new JsonSerializationContext(typeof(IFileSource),
-            options: new CoreSerializerOptions { BaseUri = new Uri(@"C:\project\main.bep") }));
+    private static IDisposable EnterContext() =>
+        ThreadLocalSerializationContext.Enter(
+            new JsonSerializationContext(
+                typeof(IFileSource),
+                options: new CoreSerializerOptions { BaseUri = new Uri(@"C:\project\main.bep") }
+            )
+        );
 
     private sealed class TestFileSourceJsonConverter : FileSourceJsonConverter
     {

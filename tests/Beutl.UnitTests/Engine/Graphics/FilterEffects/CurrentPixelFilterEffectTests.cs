@@ -49,7 +49,8 @@ public sealed class CurrentPixelFilterEffectTests
             "negaColor",
             Color.SrgbToLinear(1),
             Color.SrgbToLinear(128 / 255f),
-            Color.SrgbToLinear(0));
+            Color.SrgbToLinear(0)
+        );
         AssertFloatUniform(negaposiShader, "strength", 0.75f);
 
         var colorKey = new ColorKey();
@@ -61,7 +62,8 @@ public sealed class CurrentPixelFilterEffectTests
         AssertFloatUniform(
             colorKeyShader,
             "keyColor",
-            new Vector3(linearKeyColor.X, linearKeyColor.Y, linearKeyColor.Z));
+            new Vector3(linearKeyColor.X, linearKeyColor.Y, linearKeyColor.Z)
+        );
         AssertFloatUniform(colorKeyShader, "range", 0.2f);
         AssertFloatUniform(colorKeyShader, "boundary", 0.03f);
 
@@ -72,10 +74,7 @@ public sealed class CurrentPixelFilterEffectTests
         chromaKey.Boundary.Value = 4;
         chromaKey.SpillSuppression.Value = 50;
         ShaderDescription chromaKeyShader = Record(chromaKey);
-        AssertFloatUniform(
-            chromaKeyShader,
-            "keyColor",
-            new Vector3(64 / 255f, 128 / 255f, 1));
+        AssertFloatUniform(chromaKeyShader, "keyColor", new Vector3(64 / 255f, 128 / 255f, 1));
         AssertFloatUniform(chromaKeyShader, "hueRange", 0.25f);
         AssertFloatUniform(chromaKeyShader, "saturationRange", 0.25f);
         AssertFloatUniform(chromaKeyShader, "boundary", 0.04f);
@@ -160,31 +159,15 @@ public sealed class CurrentPixelFilterEffectTests
     [Test]
     public void KeyColorAlpha_DoesNotChangeTheKeyColorUniform()
     {
-        var firstColorKey = new ColorKey
-        {
-            Color = { Value = new Color(32, 64, 128, 255) },
-        };
-        var secondColorKey = new ColorKey
-        {
-            Color = { Value = new Color(224, 64, 128, 255) },
-        };
-        var firstChromaKey = new ChromaKey
-        {
-            Color = { Value = new Color(32, 64, 128, 255) },
-        };
-        var secondChromaKey = new ChromaKey
-        {
-            Color = { Value = new Color(224, 64, 128, 255) },
-        };
+        var firstColorKey = new ColorKey { Color = { Value = new Color(32, 64, 128, 255) } };
+        var secondColorKey = new ColorKey { Color = { Value = new Color(224, 64, 128, 255) } };
+        var firstChromaKey = new ChromaKey { Color = { Value = new Color(32, 64, 128, 255) } };
+        var secondChromaKey = new ChromaKey { Color = { Value = new Color(224, 64, 128, 255) } };
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                KeyColorUniform(Record(firstColorKey)),
-                Is.EqualTo(KeyColorUniform(Record(secondColorKey))));
-            Assert.That(
-                KeyColorUniform(Record(firstChromaKey)),
-                Is.EqualTo(KeyColorUniform(Record(secondChromaKey))));
+            Assert.That(KeyColorUniform(Record(firstColorKey)), Is.EqualTo(KeyColorUniform(Record(secondColorKey))));
+            Assert.That(KeyColorUniform(Record(firstChromaKey)), Is.EqualTo(KeyColorUniform(Record(secondChromaKey))));
         });
     }
 
@@ -204,14 +187,20 @@ public sealed class CurrentPixelFilterEffectTests
 
         IReadOnlyList<SkslMergedProgram> programs = SkslSnippetMerger.MergeAndSplit(
             descriptions,
-            SkslBackendBudgetResolver.Portable);
+            SkslBackendBudgetResolver.Portable
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(programs.Sum(static program => program.StageCount), Is.EqualTo(descriptions.Length));
-            Assert.That(programs, Has.Some.Matches<SkslMergedProgram>(static program => program is { StageCount: > 1 }));
-            Assert.That(programs, Has.All.Matches<SkslMergedProgram>(
-                static program => program is { RequiresStandaloneExecution: false }));
+            Assert.That(
+                programs,
+                Has.Some.Matches<SkslMergedProgram>(static program => program is { StageCount: > 1 })
+            );
+            Assert.That(
+                programs,
+                Has.All.Matches<SkslMergedProgram>(static program => program is { RequiresStandaloneExecution: false })
+            );
         });
 
         foreach (SkslMergedProgram program in programs)
@@ -256,7 +245,8 @@ public sealed class CurrentPixelFilterEffectTests
                 after,
                 before,
                 0.003f,
-                $"{effect.GetType().Name} changed an identity-configured premultiplied pixel");
+                $"{effect.GetType().Name} changed an identity-configured premultiplied pixel"
+            );
         }
     }
 
@@ -273,7 +263,8 @@ public sealed class CurrentPixelFilterEffectTests
             after,
             [luma, luma, luma, luma],
             0.003f,
-            "Threshold no longer matches its premultiplied luma behavior");
+            "Threshold no longer matches its premultiplied luma behavior"
+        );
     }
 
     [TestCase(true)]
@@ -281,11 +272,7 @@ public sealed class CurrentPixelFilterEffectTests
     public void Invert_ActiveAmount_MatchesPremultipliedReference(bool excludeAlpha)
     {
         const float amount = 0.35f;
-        var effect = new Invert
-        {
-            Amount = { Value = amount * 100 },
-            ExcludeAlphaChannel = { Value = excludeAlpha },
-        };
+        var effect = new Invert { Amount = { Value = amount * 100 }, ExcludeAlphaChannel = { Value = excludeAlpha } };
 
         (float[] before, float[] after) = Render(effect, new SKColor(190, 72, 28, 164));
         float alpha = before[3];
@@ -306,11 +293,7 @@ public sealed class CurrentPixelFilterEffectTests
     {
         const float gamma = 1.8f;
         const float strength = 0.65f;
-        var effect = new Gamma
-        {
-            Amount = { Value = gamma * 100 },
-            Strength = { Value = strength * 100 },
-        };
+        var effect = new Gamma { Amount = { Value = gamma * 100 }, Strength = { Value = strength * 100 } };
 
         (float[] before, float[] after) = Render(effect, new SKColor(190, 72, 28, 164));
         float alpha = before[3];
@@ -339,12 +322,7 @@ public sealed class CurrentPixelFilterEffectTests
 
         (float[] before, float[] after) = Render(effect, new SKColor(190, 72, 28, 164));
         float alpha = before[3];
-        float[] key =
-        [
-            Color.SrgbToLinear(224 / 255f),
-            Color.SrgbToLinear(160 / 255f),
-            Color.SrgbToLinear(96 / 255f),
-        ];
+        float[] key = [Color.SrgbToLinear(224 / 255f), Color.SrgbToLinear(160 / 255f), Color.SrgbToLinear(96 / 255f)];
         float[] expected =
         [
             Mix(before[0] / alpha, key[0] - before[0] / alpha, strength) * alpha,
@@ -371,27 +349,21 @@ public sealed class CurrentPixelFilterEffectTests
 
         (float[] before, float[] after) = Render(effect, new SKColor(190, 72, 28, 164));
         float luma = before[0] * 0.2126f + before[1] * 0.7152f + before[2] * 0.0722f;
-        float thresholdValue = SmoothStep(
-            threshold - smoothness * 0.5f,
-            threshold + smoothness * 0.5f,
-            luma);
+        float thresholdValue = SmoothStep(threshold - smoothness * 0.5f, threshold + smoothness * 0.5f, luma);
         float expected = Mix(luma, thresholdValue, strength);
 
         AssertPixel(
             after,
             [expected, expected, expected, expected],
             0.003f,
-            "Threshold no longer matches its active premultiplied reference");
+            "Threshold no longer matches its active premultiplied reference"
+        );
     }
 
     [TestCaseSource(nameof(CollapsedThresholdBandCases))]
     public void Threshold_ACollapsedBand_IsFiniteAndKeepsTheThresholdValue(float value, SKColor input)
     {
-        var effect = new Threshold
-        {
-            Value = { Value = value },
-            Smoothness = { Value = 0 },
-        };
+        var effect = new Threshold { Value = { Value = value }, Smoothness = { Value = 0 } };
 
         (float[] before, float[] after) = Render(effect, input);
         float luma = (before[0] * 0.2126f) + (before[1] * 0.7152f) + (before[2] * 0.0722f);
@@ -401,18 +373,21 @@ public sealed class CurrentPixelFilterEffectTests
             Assert.That(
                 luma,
                 Is.EqualTo(value / 100f),
-                "the case only reaches the collapsed band if the input luma lands exactly on the threshold");
+                "the case only reaches the collapsed band if the input luma lands exactly on the threshold"
+            );
             Assert.That(
                 after,
                 Has.All.Matches<float>(float.IsFinite),
-                $"Threshold Value = {value} with Smoothness = 0 emitted a non-finite component");
+                $"Threshold Value = {value} with Smoothness = 0 emitted a non-finite component"
+            );
         });
 
         AssertPixel(
             after,
             [0.5f, 0.5f, 0.5f, 0.5f],
             0.003f,
-            "Threshold no longer carries the threshold value a band of positive width has there");
+            "Threshold no longer carries the threshold value a band of positive width has there"
+        );
     }
 
     [TestCase(0f)]
@@ -421,11 +396,7 @@ public sealed class CurrentPixelFilterEffectTests
     [TestCase(100f)]
     public void Threshold_AtTheThreshold_IsHalfWhateverTheSmoothness(float smoothness)
     {
-        var effect = new Threshold
-        {
-            Value = { Value = 0 },
-            Smoothness = { Value = smoothness },
-        };
+        var effect = new Threshold { Value = { Value = 0 }, Smoothness = { Value = smoothness } };
 
         // A fully transparent premultiplied pixel carries luma 0, which is exactly this threshold.
         (_, float[] after) = Render(effect, new SKColor(0, 0, 0, 0));
@@ -434,7 +405,8 @@ public sealed class CurrentPixelFilterEffectTests
             after,
             [0.5f, 0.5f, 0.5f, 0.5f],
             0.003f,
-            $"Threshold Smoothness = {smoothness} moved the value the stage carries at its own threshold");
+            $"Threshold Smoothness = {smoothness} moved the value the stage carries at its own threshold"
+        );
     }
 
     [Test]
@@ -491,10 +463,7 @@ public sealed class CurrentPixelFilterEffectTests
     [Test]
     public void ColorGrading_ActiveExposure_MatchesPremultipliedReference()
     {
-        var effect = new ColorGrading
-        {
-            Exposure = { Value = 1 },
-        };
+        var effect = new ColorGrading { Exposure = { Value = 1 } };
 
         (float[] before, float[] after) = Render(effect, new SKColor(40, 20, 10, 180));
         float[] expected = [before[0] * 2, before[1] * 2, before[2] * 2, before[3]];
@@ -517,36 +486,43 @@ public sealed class CurrentPixelFilterEffectTests
     {
         // Smoothness already ships at 0, so the band is collapsed as delivered and one drag of the Value
         // slider to either end of its range is the whole distance between the defaults and this singularity.
-        yield return new TestCaseData(0f, new SKColor(0, 0, 0, 0))
-            .SetName("Threshold_ACollapsedBand_IsFiniteAndKeepsTheThresholdValue_TransparentPixelAtZero");
-        yield return new TestCaseData(100f, new SKColor(255, 255, 255, 255))
-            .SetName("Threshold_ACollapsedBand_IsFiniteAndKeepsTheThresholdValue_WhiteAtFull");
+        yield return new TestCaseData(0f, new SKColor(0, 0, 0, 0)).SetName(
+            "Threshold_ACollapsedBand_IsFiniteAndKeepsTheThresholdValue_TransparentPixelAtZero"
+        );
+        yield return new TestCaseData(100f, new SKColor(255, 255, 255, 255)).SetName(
+            "Threshold_ACollapsedBand_IsFiniteAndKeepsTheThresholdValue_WhiteAtFull"
+        );
     }
 
     private static IEnumerable<TestCaseData> ConstantShaderEffects()
     {
-        yield return new TestCaseData((Func<FilterEffect>)(static () => new ChromaKey()))
-            .SetName("ChromaKey_ReusesParsedSource");
-        yield return new TestCaseData((Func<FilterEffect>)(static () => new ColorGrading()))
-            .SetName("ColorGrading_ReusesParsedSource");
-        yield return new TestCaseData((Func<FilterEffect>)(static () => new ColorKey()))
-            .SetName("ColorKey_ReusesParsedSource");
-        yield return new TestCaseData((Func<FilterEffect>)(static () => new Curves()))
-            .SetName("Curves_ReusesParsedSource");
-        yield return new TestCaseData((Func<FilterEffect>)(static () => new Gamma()))
-            .SetName("Gamma_ReusesParsedSource");
-        yield return new TestCaseData((Func<FilterEffect>)(static () => new Invert()))
-            .SetName("Invert_ReusesParsedSource");
-        yield return new TestCaseData((Func<FilterEffect>)(static () => new Negaposi()))
-            .SetName("Negaposi_ReusesParsedSource");
-        yield return new TestCaseData((Func<FilterEffect>)(static () => new Threshold()))
-            .SetName("Threshold_ReusesParsedSource");
+        yield return new TestCaseData((Func<FilterEffect>)(static () => new ChromaKey())).SetName(
+            "ChromaKey_ReusesParsedSource"
+        );
+        yield return new TestCaseData((Func<FilterEffect>)(static () => new ColorGrading())).SetName(
+            "ColorGrading_ReusesParsedSource"
+        );
+        yield return new TestCaseData((Func<FilterEffect>)(static () => new ColorKey())).SetName(
+            "ColorKey_ReusesParsedSource"
+        );
+        yield return new TestCaseData((Func<FilterEffect>)(static () => new Curves())).SetName(
+            "Curves_ReusesParsedSource"
+        );
+        yield return new TestCaseData((Func<FilterEffect>)(static () => new Gamma())).SetName(
+            "Gamma_ReusesParsedSource"
+        );
+        yield return new TestCaseData((Func<FilterEffect>)(static () => new Invert())).SetName(
+            "Invert_ReusesParsedSource"
+        );
+        yield return new TestCaseData((Func<FilterEffect>)(static () => new Negaposi())).SetName(
+            "Negaposi_ReusesParsedSource"
+        );
+        yield return new TestCaseData((Func<FilterEffect>)(static () => new Threshold())).SetName(
+            "Threshold_ReusesParsedSource"
+        );
     }
 
-    private static void AssertFloatUniform(
-        ShaderDescription description,
-        string name,
-        params float[] expected)
+    private static void AssertFloatUniform(ShaderDescription description, string name, params float[] expected)
     {
         ShaderUniformValue actual = Bind(description, name);
         Assert.That(actual.IsInteger, Is.False);
@@ -556,23 +532,17 @@ public sealed class CurrentPixelFilterEffectTests
             Assert.That(
                 actual.Floats![index],
                 Is.EqualTo(expected[index]).Within(1e-6),
-                $"uniform '{name}' component {index}");
+                $"uniform '{name}' component {index}"
+            );
         }
     }
 
-    private static void AssertFloatUniform(
-        ShaderDescription description,
-        string name,
-        Vector3 expected)
-        => AssertFloatUniform(description, name, expected.X, expected.Y, expected.Z);
+    private static void AssertFloatUniform(ShaderDescription description, string name, Vector3 expected) =>
+        AssertFloatUniform(description, name, expected.X, expected.Y, expected.Z);
 
-    private static float[] KeyColorUniform(ShaderDescription description)
-        => Bind(description, "keyColor").Floats!;
+    private static float[] KeyColorUniform(ShaderDescription description) => Bind(description, "keyColor").Floats!;
 
-    private static void AssertIntegerUniform(
-        ShaderDescription description,
-        string name,
-        params int[] expected)
+    private static void AssertIntegerUniform(ShaderDescription description, string name, params int[] expected)
     {
         ShaderUniformValue actual = Bind(description, name);
         Assert.Multiple(() =>
@@ -582,14 +552,13 @@ public sealed class CurrentPixelFilterEffectTests
         });
     }
 
-    private static ShaderUniformValue Bind(ShaderDescription description, string name)
-        => FilterEffectTestHarness.BindUniform(description, name, s_bounds);
+    private static ShaderUniformValue Bind(ShaderDescription description, string name) =>
+        FilterEffectTestHarness.BindUniform(description, name, s_bounds);
 
-    private static (float[] Before, float[] After) Render(FilterEffect effect, SKColor color)
-        => FilterEffectTestHarness.RunOnSolidTarget(effect, color, new PixelSize(1, 1));
+    private static (float[] Before, float[] After) Render(FilterEffect effect, SKColor color) =>
+        FilterEffectTestHarness.RunOnSolidTarget(effect, color, new PixelSize(1, 1));
 
-    private static float Mix(float first, float second, float amount)
-        => first + (second - first) * amount;
+    private static float Mix(float first, float second, float amount) => first + (second - first) * amount;
 
     private static float SmoothStep(float edge0, float edge1, float value)
     {
@@ -602,10 +571,7 @@ public sealed class CurrentPixelFilterEffectTests
         Assert.That(actual, Has.Length.EqualTo(expected.Length));
         for (int index = 0; index < expected.Length; index++)
         {
-            Assert.That(
-                actual[index],
-                Is.EqualTo(expected[index]).Within(tolerance),
-                $"{message}; channel {index}");
+            Assert.That(actual[index], Is.EqualTo(expected[index]).Within(tolerance), $"{message}; channel {index}");
         }
     }
 }

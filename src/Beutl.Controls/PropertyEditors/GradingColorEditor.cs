@@ -1,5 +1,4 @@
 ﻿using Avalonia;
-
 using Beutl.Media;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -7,9 +6,7 @@ namespace Beutl.Controls.PropertyEditors;
 public class GradingColorEditor : ColorPickerEditorBase<GradingColor, GradingColorPicker, GradingColorPickerFlyout>
 {
     public GradingColorEditor()
-        : base(default, CreateBrush(default))
-    {
-    }
+        : base(default, CreateBrush(default)) { }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -26,7 +23,8 @@ public class GradingColorEditor : ColorPickerEditorBase<GradingColor, GradingCol
 
     private protected override GradingColor GetFlyoutColor(GradingColorPickerFlyout flyout) => flyout.Color;
 
-    private protected override void SetFlyoutColor(GradingColorPickerFlyout flyout, GradingColor color) => flyout.Color = color;
+    private protected override void SetFlyoutColor(GradingColorPickerFlyout flyout, GradingColor color) =>
+        flyout.Color = color;
 
     private protected override void SetLivePreview(GradingColorPickerFlyout flyout, bool enabled)
     {
@@ -37,7 +35,10 @@ public class GradingColorEditor : ColorPickerEditorBase<GradingColor, GradingCol
     }
 
     // The editor's value before the change is the old value, rather than the picker's.
-    private void OnFlyoutColorChanged(GradingColorPickerFlyout sender, (GradingColor OldValue, GradingColor NewValue) args)
+    private void OnFlyoutColorChanged(
+        GradingColorPickerFlyout sender,
+        (GradingColor OldValue, GradingColor NewValue) args
+    )
     {
         OnLiveColorChanged(args.NewValue, Value);
     }

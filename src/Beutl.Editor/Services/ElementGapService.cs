@@ -20,20 +20,21 @@ internal sealed class ElementGapService : IElementGapService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(anchor);
 
-        if (!scene.CloseGapAfter(anchor, _configuration.AutoAdjustSceneDuration.Value)) return false;
+        if (!scene.CloseGapAfter(anchor, _configuration.AutoAdjustSceneDuration.Value))
+            return false;
         _historyManager.CommitUnlessJoined(CommandNames.CloseGap);
         return true;
     }
 
-    public int CloseAllGaps(Scene scene)
-        => CloseAllGaps(scene, null);
+    public int CloseAllGaps(Scene scene) => CloseAllGaps(scene, null);
 
     internal int CloseAllGaps(Scene scene, IReadOnlySet<int>? layers)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
         int closed = scene.CloseAllGaps(layers, _configuration.AutoAdjustSceneDuration.Value);
-        if (closed > 0) _historyManager.CommitUnlessJoined(CommandNames.CloseAllGaps);
+        if (closed > 0)
+            _historyManager.CommitUnlessJoined(CommandNames.CloseAllGaps);
         return closed;
     }
 }

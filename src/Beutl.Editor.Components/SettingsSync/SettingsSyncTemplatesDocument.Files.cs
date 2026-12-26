@@ -17,7 +17,10 @@ internal sealed partial class SettingsSyncTemplatesDocument
     private const long MaxFileBytes = 8 * 1024 * 1024;
 
     // Strict, so that a file that is not UTF-8 is told from one that is: only that one comes back byte for byte.
-    private static readonly UTF8Encoding s_strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    private static readonly UTF8Encoding s_strictUtf8 = new(
+        encoderShouldEmitUTF8Identifier: false,
+        throwOnInvalidBytes: true
+    );
 
     // The name of the part that holds the template under a key: "tpl-" and the first 130 bits of the key's SHA-256 in
     // lower-case base32, which the server's name rule takes (^[a-z][a-z0-9-]{0,31}$).
@@ -72,8 +75,7 @@ internal sealed partial class SettingsSyncTemplatesDocument
     // A file may be held open by another Beutl that is saving it, or by an editor.
     private static byte[] ReadShared(string path)
     {
-        using var stream = new FileStream(
-            path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         byte[] bytes = new byte[stream.Length];
         stream.ReadExactly(bytes);
         return bytes;
@@ -153,15 +155,21 @@ internal sealed partial class SettingsSyncTemplatesDocument
         try
         {
             // A byte order mark is no JSON.
-            if (JsonNode.Parse(text.TrimStart((char)0xFEFF)) is not JsonObject json
-                || !json.Remove(nameof(ObjectTemplateItem.Preview)))
+            if (
+                JsonNode.Parse(text.TrimStart((char)0xFEFF)) is not JsonObject json
+                || !json.Remove(nameof(ObjectTemplateItem.Preview))
+            )
             {
                 return false;
             }
 
             using var stream = new MemoryStream();
             // Text outside ASCII as it is, not as six bytes a character against the size limit.
-            var options = new JsonWriterOptions { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+            var options = new JsonWriterOptions
+            {
+                Indented = true,
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            };
             using (var writer = new Utf8JsonWriter(stream, options))
                 json.WriteTo(writer);
 
@@ -175,9 +183,9 @@ internal sealed partial class SettingsSyncTemplatesDocument
         }
     }
 
-    private static bool Fits(string text)
-        => text.Length <= SettingsSyncJson.MaxContentBytes
-           && SettingsSyncJson.ContentBytes(PartContent(text)) <= SettingsSyncJson.MaxContentBytes;
+    private static bool Fits(string text) =>
+        text.Length <= SettingsSyncJson.MaxContentBytes
+        && SettingsSyncJson.ContentBytes(PartContent(text)) <= SettingsSyncJson.MaxContentBytes;
 
     // Reads every template file there is. Of two files that carry one id, the one named as this home's copy names the
     // template's file is the template, otherwise the first by name. The other is left alone.
@@ -217,7 +225,11 @@ internal sealed partial class SettingsSyncTemplatesDocument
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     // There, but not to be read now. Its stamp is left out, so the next cycle looks again.
-                    _logger.LogWarning(ex, "Could not read the template file {Path}; it is left out of this sync.", file.FullName);
+                    _logger.LogWarning(
+                        ex,
+                        "Could not read the template file {Path}; it is left out of this sync.",
+                        file.FullName
+                    );
                     state.Busy.Add(name);
                     continue;
                 }
@@ -231,7 +243,15 @@ internal sealed partial class SettingsSyncTemplatesDocument
                 }
 
                 if (!scan.Templates.ContainsKey(key) || home.GetValueOrDefault(key)?.LocalName == name)
-                    scan.Templates[key] = new LocalTemplate(key, folder, file.FullName, name, text, HashOf(bytes), stamp);
+                    scan.Templates[key] = new LocalTemplate(
+                        key,
+                        folder,
+                        file.FullName,
+                        name,
+                        text,
+                        HashOf(bytes),
+                        stamp
+                    );
             }
         }
 
@@ -265,7 +285,8 @@ internal sealed partial class SettingsSyncTemplatesDocument
         {
             var directory = new DirectoryInfo(Root);
             return directory.Exists
-                ? directory.EnumerateFiles("*.json", SearchOption.TopDirectoryOnly)
+                ? directory
+                    .EnumerateFiles("*.json", SearchOption.TopDirectoryOnly)
                     .Where(file => file.Extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
                 : [];
         }
@@ -281,7 +302,14 @@ internal sealed partial class SettingsSyncTemplatesDocument
 
     // A template's file as a scan read it. Name is the file's name without the extension.
     private sealed record LocalTemplate(
-        string Key, TemplateFolder Folder, string Path, string Name, string Text, string Hash, FileStamp Stamp);
+        string Key,
+        TemplateFolder Folder,
+        string Path,
+        string Name,
+        string Text,
+        string Hash,
+        FileStamp Stamp
+    );
 
     private sealed class FolderScan
     {
@@ -311,8 +339,8 @@ internal sealed partial class SettingsSyncTemplatesDocument
         // Files too large to be read at all.
         public int Oversized { get; set; }
 
-        public TemplateFolder FolderOf(string key)
-            => key.StartsWith(ObjectKeyPrefix, StringComparison.Ordinal) ? objects : nodes;
+        public TemplateFolder FolderOf(string key) =>
+            key.StartsWith(ObjectKeyPrefix, StringComparison.Ordinal) ? objects : nodes;
 
         public FolderScan Of(TemplateFolder folder) => folder.IsObject ? _objects : _nodes;
 
@@ -321,7 +349,13 @@ internal sealed partial class SettingsSyncTemplatesDocument
 
     // An entry of the index, or of the copy of it this home keeps. Raw is a node of its own.
     private sealed record TemplateEntry(
-        JsonObject Raw, string Name, string Hash, string Document, string? SourceHash, string? File)
+        JsonObject Raw,
+        string Name,
+        string Hash,
+        string Document,
+        string? SourceHash,
+        string? File
+    )
     {
         // The name of the template's file here.
         public string LocalName => File ?? Name;
@@ -331,7 +365,12 @@ internal sealed partial class SettingsSyncTemplatesDocument
 
         public static TemplateEntry Create(string name, string hash, string document, string? sourceHash)
         {
-            var raw = new JsonObject { [NameProperty] = name, [HashProperty] = hash, [DocumentProperty] = document };
+            var raw = new JsonObject
+            {
+                [NameProperty] = name,
+                [HashProperty] = hash,
+                [DocumentProperty] = document,
+            };
             if (sourceHash is not null)
                 raw[SourceHashProperty] = sourceHash;
 
@@ -339,8 +378,11 @@ internal sealed partial class SettingsSyncTemplatesDocument
         }
 
         // The entry for a template whose file here has the given name.
-        public TemplateEntry WithFile(string fileName)
-            => this with { File = string.Equals(fileName, Name, StringComparison.Ordinal) ? null : fileName };
+        public TemplateEntry WithFile(string fileName) =>
+            this with
+            {
+                File = string.Equals(fileName, Name, StringComparison.Ordinal) ? null : fileName,
+            };
 
         public TemplateEntry WithName(string name)
         {
@@ -391,9 +433,13 @@ internal sealed partial class SettingsSyncTemplatesDocument
 
         private static TemplateEntry? Read(bool isObject, string rest, JsonNode? value)
         {
-            if (value is not JsonObject raw
-                || !TryGetString(raw, HashProperty, out string? hash) || !IsHash(hash)
-                || !TryGetString(raw, DocumentProperty, out string? document) || !IsPartName(document))
+            if (
+                value is not JsonObject raw
+                || !TryGetString(raw, HashProperty, out string? hash)
+                || !IsHash(hash)
+                || !TryGetString(raw, DocumentProperty, out string? document)
+                || !IsPartName(document)
+            )
             {
                 return null;
             }
@@ -409,7 +455,8 @@ internal sealed partial class SettingsSyncTemplatesDocument
                 hash,
                 document,
                 TryGetString(raw, SourceHashProperty, out string? sourceHash) && IsHash(sourceHash) ? sourceHash : null,
-                isObject && TryGetString(raw, FileProperty, out string? file) && file.Length > 0 ? file : null);
+                isObject && TryGetString(raw, FileProperty, out string? file) && file.Length > 0 ? file : null
+            );
         }
 
         private static bool TryGetString(JsonObject raw, string property, [NotNullWhen(true)] out string? text)
@@ -418,14 +465,14 @@ internal sealed partial class SettingsSyncTemplatesDocument
             return raw[property] is JsonValue value && value.TryGetValue(out text) && text is not null;
         }
 
-        private static bool IsHash(string text)
-            => text.Length == 64 && text.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+        private static bool IsHash(string text) =>
+            text.Length == 64 && text.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 
         // A name the session takes for a part, and the server for a document.
-        private static bool IsPartName(string text)
-            => text.Length is > 4 and <= 32
-               && text.StartsWith(PartNamePrefix, StringComparison.Ordinal)
-               && text.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
+        private static bool IsPartName(string text) =>
+            text.Length is > 4 and <= 32
+            && text.StartsWith(PartNamePrefix, StringComparison.Ordinal)
+            && text.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
     }
 
     // A key as this build writes it: "object/" and an id, or "node/" and a name. Any other, such as a kind a newer build
@@ -437,7 +484,10 @@ internal sealed partial class SettingsSyncTemplatesDocument
         if (isObject)
         {
             string id = key[ObjectKeyPrefix.Length..];
-            if (!Guid.TryParseExact(id, "D", out Guid parsed) || !string.Equals(id, parsed.ToString("D"), StringComparison.Ordinal))
+            if (
+                !Guid.TryParseExact(id, "D", out Guid parsed)
+                || !string.Equals(id, parsed.ToString("D"), StringComparison.Ordinal)
+            )
                 return false;
 
             rest = id;

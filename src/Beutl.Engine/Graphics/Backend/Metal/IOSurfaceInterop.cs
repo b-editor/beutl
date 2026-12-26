@@ -18,7 +18,9 @@ internal static unsafe class IOSurfaceInterop
     private const nuint MtlTextureUsageShaderRead = 1;
 
     private static readonly IntPtr s_textureDescriptorClass = objc_getClass("MTLTextureDescriptor");
-    private static readonly IntPtr s_descriptorSelector = sel_getUid("texture2DDescriptorWithPixelFormat:width:height:mipmapped:");
+    private static readonly IntPtr s_descriptorSelector = sel_getUid(
+        "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"
+    );
     private static readonly IntPtr s_setUsage = sel_getUid("setUsage:");
     private static readonly IntPtr s_newTexture = sel_getUid("newTextureWithDescriptor:iosurface:plane:");
     private static readonly IntPtr s_release = sel_getUid("release");
@@ -58,7 +60,13 @@ internal static unsafe class IOSurfaceInterop
         try
         {
             IntPtr descriptor = objc_msgSend(
-                s_textureDescriptorClass, s_descriptorSelector, MtlPixelFormatBgra8Unorm, (nuint)width, (nuint)height, 0);
+                s_textureDescriptorClass,
+                s_descriptorSelector,
+                MtlPixelFormatBgra8Unorm,
+                (nuint)width,
+                (nuint)height,
+                0
+            );
             if (descriptor == IntPtr.Zero)
             {
                 return IntPtr.Zero;

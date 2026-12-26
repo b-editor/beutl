@@ -70,21 +70,22 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
     public void A_removed_setting_in_an_older_file_is_ignored_and_not_saved_again()
     {
         // ShowExactBoundaries was removed with the preview's selection outline (#4608).
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["View"] = new JsonObject
+        GlobalConfiguration config = Restore(
+            new JsonObject
             {
-                ["ShowExactBoundaries"] = true,
-                ["UseCustomAccentColor"] = true,
-            },
-        });
+                ["View"] = new JsonObject { ["ShowExactBoundaries"] = true, ["UseCustomAccentColor"] = true },
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(config.ViewConfig.UseCustomAccentColor.Value, Is.True);
             Assert.That(config.RestoreFailures, Is.Empty);
-            Assert.That(CoreSerializer.SerializeToJsonObject(config.ViewConfig).ContainsKey("ShowExactBoundaries"), Is.False,
-                "the retired key is not written back");
+            Assert.That(
+                CoreSerializer.SerializeToJsonObject(config.ViewConfig).ContainsKey("ShowExactBoundaries"),
+                Is.False,
+                "the retired key is not written back"
+            );
         });
     }
 
@@ -92,22 +93,31 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
     public void A_string_where_a_number_belongs_keeps_the_default_and_the_rest_of_the_file()
     {
         var defaults = new EditorConfig();
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Editor"] = new JsonObject
+        GlobalConfiguration config = Restore(
+            new JsonObject
             {
-                ["FrameCacheMaxSize"] = "abc",
-                ["IsRippleEnabled"] = !defaults.IsRippleEnabled.Value,
-            },
-            ["ProxyStore"] = new JsonObject { ["DefaultPreset"] = 3 },
-        });
+                ["Editor"] = new JsonObject
+                {
+                    ["FrameCacheMaxSize"] = "abc",
+                    ["IsRippleEnabled"] = !defaults.IsRippleEnabled.Value,
+                },
+                ["ProxyStore"] = new JsonObject { ["DefaultPreset"] = 3 },
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(config.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(defaults.FrameCacheMaxSize.Value));
-            Assert.That(config.EditorConfig.IsRippleEnabled.Value, Is.EqualTo(!defaults.IsRippleEnabled.Value), "the same section's other settings are read");
+            Assert.That(
+                config.EditorConfig.IsRippleEnabled.Value,
+                Is.EqualTo(!defaults.IsRippleEnabled.Value),
+                "the same section's other settings are read"
+            );
             Assert.That(config.ProxyStoreConfig.DefaultPreset.Value, Is.EqualTo(3), "later sections are read");
-            Assert.That(config.RestoreFailures.Select(f => f.Setting), Is.EqualTo(new[] { "Editor.FrameCacheMaxSize" }));
+            Assert.That(
+                config.RestoreFailures.Select(f => f.Setting),
+                Is.EqualTo(new[] { "Editor.FrameCacheMaxSize" })
+            );
         });
     }
 
@@ -115,36 +125,45 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
     public void A_number_where_a_string_belongs_keeps_the_default_and_the_rest_of_the_file()
     {
         var defaults = new ViewConfig();
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["View"] = new JsonObject
+        GlobalConfiguration config = Restore(
+            new JsonObject
             {
-                ["UICulture"] = 1,
-                ["UseNativeContextMenus"] = !defaults.UseNativeContextMenus.Value,
-            },
-            ["Editor"] = new JsonObject { ["LastMediaDirectory"] = 2 },
-            ["ProxyStore"] = new JsonObject { ["DefaultPreset"] = 3 },
-        });
+                ["View"] = new JsonObject
+                {
+                    ["UICulture"] = 1,
+                    ["UseNativeContextMenus"] = !defaults.UseNativeContextMenus.Value,
+                },
+                ["Editor"] = new JsonObject { ["LastMediaDirectory"] = 2 },
+                ["ProxyStore"] = new JsonObject { ["DefaultPreset"] = 3 },
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(config.ViewConfig.UICulture.Value, Is.EqualTo(defaults.UICulture.Value));
-            Assert.That(config.ViewConfig.UseNativeContextMenus.Value, Is.EqualTo(!defaults.UseNativeContextMenus.Value));
+            Assert.That(
+                config.ViewConfig.UseNativeContextMenus.Value,
+                Is.EqualTo(!defaults.UseNativeContextMenus.Value)
+            );
             Assert.That(config.EditorConfig.LastMediaDirectory.Value, Is.Null);
             Assert.That(config.ProxyStoreConfig.DefaultPreset.Value, Is.EqualTo(3));
-            Assert.That(config.RestoreFailures.Select(f => f.Setting),
-                Is.EqualTo(new[] { "View.UICulture", "Editor.LastMediaDirectory" }));
+            Assert.That(
+                config.RestoreFailures.Select(f => f.Setting),
+                Is.EqualTo(new[] { "View.UICulture", "Editor.LastMediaDirectory" })
+            );
         });
     }
 
     [Test]
     public void A_string_where_a_list_belongs_keeps_the_default_and_the_later_sections()
     {
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Font"] = new JsonObject { ["FontDirectories"] = "abc" },
-            ["View"] = new JsonObject { ["UICulture"] = "ja-JP" },
-        });
+        GlobalConfiguration config = Restore(
+            new JsonObject
+            {
+                ["Font"] = new JsonObject { ["FontDirectories"] = "abc" },
+                ["View"] = new JsonObject { ["UICulture"] = "ja-JP" },
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -159,24 +178,24 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
     {
         // A JSON null reads without an error, and a null UICulture fails startup when it is applied.
         var defaults = new EditorConfig();
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["View"] = new JsonObject { ["UICulture"] = null },
-            ["Editor"] = new JsonObject
+        GlobalConfiguration config = Restore(
+            new JsonObject
             {
-                ["FrameCacheMaxSize"] = null,
-                ["LastMediaDirectory"] = null,
-            },
-        });
+                ["View"] = new JsonObject { ["UICulture"] = null },
+                ["Editor"] = new JsonObject { ["FrameCacheMaxSize"] = null, ["LastMediaDirectory"] = null },
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(config.ViewConfig.UICulture.Value, Is.EqualTo(new ViewConfig().UICulture.Value));
             Assert.That(config.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(defaults.FrameCacheMaxSize.Value));
             Assert.That(config.EditorConfig.LastMediaDirectory.Value, Is.Null);
-            Assert.That(config.RestoreFailures.Select(f => f.Setting),
+            Assert.That(
+                config.RestoreFailures.Select(f => f.Setting),
                 Is.EqualTo(new[] { "View.UICulture", "Editor.FrameCacheMaxSize" }),
-                "LastMediaDirectory is nullable, so null is its value, not a failure");
+                "LastMediaDirectory is nullable, so null is its value, not a failure"
+            );
         });
     }
 
@@ -198,20 +217,30 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
     [Test]
     public void A_null_entry_in_the_editor_extensions_keeps_the_rest_of_the_section()
     {
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Extension"] = new JsonObject
+        GlobalConfiguration config = Restore(
+            new JsonObject
             {
-                ["EditorExtensions"] = new JsonObject { [".mp4"] = null, [".png"] = new JsonArray(null, "[Beutl.Engine]Beutl.Graphics.Bitmap") },
-                ["DecoderPriority"] = new JsonArray("[Beutl.Engine]Beutl.Graphics.Bitmap"),
-            },
-        });
+                ["Extension"] = new JsonObject
+                {
+                    ["EditorExtensions"] = new JsonObject
+                    {
+                        [".mp4"] = null,
+                        [".png"] = new JsonArray(null, "[Beutl.Engine]Beutl.Graphics.Bitmap"),
+                    },
+                    ["DecoderPriority"] = new JsonArray("[Beutl.Engine]Beutl.Graphics.Bitmap"),
+                },
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(config.ExtensionConfig.EditorExtensions[".mp4"], Is.Empty);
             Assert.That(config.ExtensionConfig.EditorExtensions[".png"], Has.Count.EqualTo(1));
-            Assert.That(config.ExtensionConfig.DecoderPriority, Has.Count.EqualTo(1), "the value after the null entry is read");
+            Assert.That(
+                config.ExtensionConfig.DecoderPriority,
+                Has.Count.EqualTo(1),
+                "the value after the null entry is read"
+            );
             Assert.That(config.RestoreFailures, Is.Empty);
         });
     }
@@ -219,16 +248,18 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
     [Test]
     public void A_bad_list_keeps_the_values_a_section_reads_after_it()
     {
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["View"] = new JsonObject
+        GlobalConfiguration config = Restore(
+            new JsonObject
             {
-                ["RecentFiles"] = "abc",
-                ["RecentProjects"] = new JsonArray("/projects/a.bep"),
-                ["WindowPosition"] = new JsonObject { ["X"] = 10, ["Y"] = 20 },
-                ["WindowSize"] = new JsonObject { ["Width"] = 800, ["Height"] = 600 },
-            },
-        });
+                ["View"] = new JsonObject
+                {
+                    ["RecentFiles"] = "abc",
+                    ["RecentProjects"] = new JsonArray("/projects/a.bep"),
+                    ["WindowPosition"] = new JsonObject { ["X"] = 10, ["Y"] = 20 },
+                    ["WindowSize"] = new JsonObject { ["Width"] = 800, ["Height"] = 600 },
+                },
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -244,10 +275,9 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
     public void A_bad_value_a_section_reads_in_its_own_shape_keeps_the_default()
     {
         // ViewConfig reads WindowPosition as an { X, Y } record itself.
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["View"] = new JsonObject { ["WindowPosition"] = "abc" },
-        });
+        GlobalConfiguration config = Restore(
+            new JsonObject { ["View"] = new JsonObject { ["WindowPosition"] = "abc" } }
+        );
 
         Assert.That(config.ViewConfig.WindowPosition.Value, Is.Null);
         Assert.That(config.RestoreFailures.Select(f => f.Setting), Is.EqualTo(new[] { "View.WindowPosition" }));
@@ -272,7 +302,9 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
         // A directory in the way makes the copy fail, as a full disk or a read-only folder would.
         Directory.CreateDirectory(SettingsPath + ".bak");
 
-        GlobalConfiguration config = Restore(new JsonObject { ["Editor"] = new JsonObject { ["FrameCacheMaxSize"] = "abc" } });
+        GlobalConfiguration config = Restore(
+            new JsonObject { ["Editor"] = new JsonObject { ["FrameCacheMaxSize"] = "abc" } }
+        );
 
         Assert.That(config.RestoreFailures, Is.Not.Empty);
         Assert.That(config.RestoreBackupPath, Is.Null);
@@ -295,7 +327,9 @@ public class GlobalConfigurationRestoreTests() : GlobalConfigurationFileFixture(
     [Test]
     public void A_readable_file_leaves_no_backup()
     {
-        GlobalConfiguration config = Restore(new JsonObject { ["Editor"] = new JsonObject { ["FrameCacheMaxSize"] = 512 } });
+        GlobalConfiguration config = Restore(
+            new JsonObject { ["Editor"] = new JsonObject { ["FrameCacheMaxSize"] = 512 } }
+        );
 
         Assert.That(config.RestoreFailures, Is.Empty);
         Assert.That(config.RestoreBackupPath, Is.Null);

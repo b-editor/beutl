@@ -12,7 +12,6 @@ using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Media;
 using Beutl.Media.Source;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestWaves;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -29,11 +28,11 @@ public class ResamplingEffectTests
     private static readonly ResamplingMethod[] s_methods = Enum.GetValues<ResamplingMethod>();
 
     // Never repeats and moves fast, so a sample read from the wrong position shows.
-    private static float Signal(long sample)
-        => (float)(0.4 * Math.Sin(sample * 0.0123) + 0.3 * Math.Sin(sample * 0.731 + 1) + 0.2 * Math.Sin(sample * 2.17));
+    private static float Signal(long sample) =>
+        (float)(0.4 * Math.Sin(sample * 0.0123) + 0.3 * Math.Sin(sample * 0.731 + 1) + 0.2 * Math.Sin(sample * 2.17));
 
-    private static float Sine(long sample, double frequency, int rate)
-        => 0.5f * (float)Math.Sin(Math.PI * 2 * frequency * sample / rate);
+    private static float Sine(long sample, double frequency, int rate) =>
+        0.5f * (float)Math.Sin(Math.PI * 2 * frequency * sample / rate);
 
     private static ResamplingEffect Create(ResamplingMethod method) => new() { Method = { Value = method } };
 
@@ -59,8 +58,12 @@ public class ResamplingEffectTests
         try
         {
             string?[] shown = s_methods
-                .Select(method => typeof(ResamplingMethod).GetField(method.ToString())!
-                    .GetCustomAttribute<DisplayAttribute>()!.GetName())
+                .Select(method =>
+                    typeof(ResamplingMethod)
+                        .GetField(method.ToString())!
+                        .GetCustomAttribute<DisplayAttribute>()!
+                        .GetName()
+                )
                 .ToArray();
 
             Assert.That(shown, Is.EqualTo(names));
@@ -89,8 +92,10 @@ public class ResamplingEffectTests
     {
         float[] output = Run(Create(ResamplingMethod.Hold), OddRate, Signal, Window * 2);
 
-        Assert.That(output, Is.EqualTo(Expected(
-            sample => Signal((long)Math.Floor(sample * (double)OddRate / SampleRate)), Window * 2)));
+        Assert.That(
+            output,
+            Is.EqualTo(Expected(sample => Signal((long)Math.Floor(sample * (double)OddRate / SampleRate)), Window * 2))
+        );
     }
 
     [Test]
@@ -98,12 +103,21 @@ public class ResamplingEffectTests
     {
         float[] output = Run(Create(ResamplingMethod.Linear), SourceRate, Signal, Window * 2);
 
-        Assert.That(output, Is.EqualTo(Expected(sample =>
-        {
-            long held = sample / 6;
-            double fraction = (sample - held * 6) / 6d;
-            return (float)(Signal(held) + fraction * (Signal(held + 1) - Signal(held)));
-        }, Window * 2)).Within(1e-6f));
+        Assert.That(
+            output,
+            Is.EqualTo(
+                    Expected(
+                        sample =>
+                        {
+                            long held = sample / 6;
+                            double fraction = (sample - held * 6) / 6d;
+                            return (float)(Signal(held) + fraction * (Signal(held + 1) - Signal(held)));
+                        },
+                        Window * 2
+                    )
+                )
+                .Within(1e-6f)
+        );
     }
 
     // Built from the textbook forms rather than the weights the kernel uses.
@@ -113,13 +127,26 @@ public class ResamplingEffectTests
     {
         float[] output = Run(Create(method), SourceRate, Signal, Window * 2);
 
-        Assert.That(output, Is.EqualTo(Expected(sample =>
-        {
-            long held = sample / 6;
-            double fraction = (sample - held * 6) / 6d;
-            double[] points = [Source(held - 1), Source(held), Source(held + 1), Source(held + 2)];
-            return (float)(method == ResamplingMethod.CatmullRom ? CatmullRom(points, fraction) : Lagrange(points, fraction));
-        }, Window * 2)).Within(1e-6f));
+        Assert.That(
+            output,
+            Is.EqualTo(
+                    Expected(
+                        sample =>
+                        {
+                            long held = sample / 6;
+                            double fraction = (sample - held * 6) / 6d;
+                            double[] points = [Source(held - 1), Source(held), Source(held + 1), Source(held + 2)];
+                            return (float)(
+                                method == ResamplingMethod.CatmullRom
+                                    ? CatmullRom(points, fraction)
+                                    : Lagrange(points, fraction)
+                            );
+                        },
+                        Window * 2
+                    )
+                )
+                .Within(1e-6f)
+        );
 
         // Before the timeline origin the source is silence.
         static double Source(long index) => index < 0 ? 0 : Signal(index);
@@ -169,7 +196,12 @@ public class ResamplingEffectTests
     [Test]
     public void Hold_leaves_the_images_of_the_source_rate()
     {
-        float[] output = Run(Create(ResamplingMethod.Hold), SourceRate, sample => Sine(sample, 3000, SourceRate), Window * 2);
+        float[] output = Run(
+            Create(ResamplingMethod.Hold),
+            SourceRate,
+            sample => Sine(sample, 3000, SourceRate),
+            Window * 2
+        );
 
         Assert.That(ToneDb(output.AsSpan(Window), 5000), Is.GreaterThan(-10));
     }
@@ -180,15 +212,20 @@ public class ResamplingEffectTests
     {
         float[] output = Run(Create(method), SourceRate, sample => Sine(sample, 1000, SourceRate), Window * 2);
 
-        Assert.That(output[Window..],
-            Is.EqualTo(Expected(sample => Sine(sample, 1000, SampleRate), Window * 2)[Window..]).Within(tolerance));
+        Assert.That(
+            output[Window..],
+            Is.EqualTo(Expected(sample => Sine(sample, 1000, SampleRate), Window * 2)[Window..]).Within(tolerance)
+        );
     }
 
     // Going down from 96 kHz, a 30 kHz tone is past what 48 kHz can hold and would fold back to 18 kHz.
     [TestCase(ResamplingMethod.Hold, -1d, 1d)]
     [TestCase(ResamplingMethod.Sinc64, double.NegativeInfinity, -80d)]
     public void Going_down_only_a_sinc_takes_out_what_the_project_rate_cannot_hold(
-        ResamplingMethod method, double floor, double ceiling)
+        ResamplingMethod method,
+        double floor,
+        double ceiling
+    )
     {
         float[] output = Run(Create(method), 96000, sample => Sine(sample, 30000, 96000), Window * 2);
 
@@ -200,7 +237,11 @@ public class ResamplingEffectTests
     {
         using var context = new AudioContext(SampleRate, 2);
         AudioNode input = context.AddNode(new FunctionSource(Signal));
-        using var node = new ResamplingNode { SourceSampleRate = SampleRate, Method = Create(ResamplingMethod.Sinc64).Method };
+        using var node = new ResamplingNode
+        {
+            SourceSampleRate = SampleRate,
+            Method = Create(ResamplingMethod.Sinc64).Method,
+        };
         node.AddInput(input);
 
         using AudioBuffer output = node.Process(AudioTestContexts.AtSample(0, Window, SampleRate));
@@ -253,8 +294,10 @@ public class ResamplingEffectTests
     [TestCaseSource(nameof(s_methods))]
     public void Every_method_gives_the_same_result_in_any_block_size(ResamplingMethod method)
     {
-        Assert.That(Run(Create(method), OddRate, Signal, Window * 2, block: 997),
-            Is.EqualTo(Run(Create(method), OddRate, Signal, Window * 2)));
+        Assert.That(
+            Run(Create(method), OddRate, Signal, Window * 2, block: 997),
+            Is.EqualTo(Run(Create(method), OddRate, Signal, Window * 2))
+        );
     }
 
     [Test]
@@ -295,10 +338,15 @@ public class ResamplingEffectTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(reads.Skip(1).Select((read, i) => read.Start - (reads[i].Start + reads[i].Count)), Is.All.Zero,
-                "Each read starts where the one before it ended.");
-            Assert.That(after.GetChannelData(0).ToArray(),
-                Is.EqualTo(Run(Create(ResamplingMethod.Sinc64), SourceRate, Signal, Window * 2)[Window..]));
+            Assert.That(
+                reads.Skip(1).Select((read, i) => read.Start - (reads[i].Start + reads[i].Count)),
+                Is.All.Zero,
+                "Each read starts where the one before it ended."
+            );
+            Assert.That(
+                after.GetChannelData(0).ToArray(),
+                Is.EqualTo(Run(Create(ResamplingMethod.Sinc64), SourceRate, Signal, Window * 2)[Window..])
+            );
         });
     }
 
@@ -311,7 +359,10 @@ public class ResamplingEffectTests
 
         Run(Create(ResamplingMethod.Sinc64), SourceRate, Signal, Count, block: Count, rates: reads);
 
-        Assert.That(reads, Has.Count.EqualTo((Count + ResamplingNode.PortionFrames - 1) / ResamplingNode.PortionFrames));
+        Assert.That(
+            reads,
+            Has.Count.EqualTo((Count + ResamplingNode.PortionFrames - 1) / ResamplingNode.PortionFrames)
+        );
     }
 
     [TestCaseSource(nameof(s_methods))]
@@ -321,17 +372,24 @@ public class ResamplingEffectTests
         var reads = new List<long>();
         float[] unbounded = Run(Create(method), SourceRate, Signal, End);
         using var context = new AudioContext(SampleRate, 2) { ChainSampleRate = SourceRate };
-        AudioNode node = Create(method).CreateNode(context, context.AddNode(new FunctionSource(sample =>
-        {
-            reads.Add(sample);
-            return Signal(sample);
-        })));
+        AudioNode node = Create(method)
+            .CreateNode(
+                context,
+                context.AddNode(
+                    new FunctionSource(sample =>
+                    {
+                        reads.Add(sample);
+                        return Signal(sample);
+                    })
+                )
+            );
 
         var output = new float[End];
         for (int start = 0; start < End; start += Window)
         {
             using AudioBuffer buffer = node.Process(
-                AudioTestContexts.AtSample(start, Window, SampleRate, MediaTime.FromSamples(End, SampleRate)));
+                AudioTestContexts.AtSample(start, Window, SampleRate, MediaTime.FromSamples(End, SampleRate))
+            );
             buffer.GetChannelData(0).CopyTo(output.AsSpan(start));
         }
 
@@ -354,7 +412,8 @@ public class ResamplingEffectTests
         MediaTime second = MediaTime.FromSamples(later ? Window * 3 : Window + 120, SampleRate);
         float[] expected = Run(Create(ResamplingMethod.Sinc64), SourceRate, Signal, Window * 2, end: second);
         using var context = new AudioContext(SampleRate, 2) { ChainSampleRate = SourceRate };
-        AudioNode node = Create(ResamplingMethod.Sinc64).CreateNode(context, context.AddNode(new FunctionSource(Signal)));
+        AudioNode node = Create(ResamplingMethod.Sinc64)
+            .CreateNode(context, context.AddNode(new FunctionSource(Signal)));
         using (node.Process(AudioTestContexts.AtSample(0, Window, SampleRate, first))) { }
 
         using AudioBuffer moved = node.Process(AudioTestContexts.AtSample(Window, Window, SampleRate, second));
@@ -371,10 +430,20 @@ public class ResamplingEffectTests
         // rate.
         var limiter = new LimiterEffect { Lookahead = { Value = 10 }, Threshold = { Value = 0 } };
         using var context = new AudioContext(SampleRate, 2) { ChainSampleRate = SourceRate };
-        AudioNode node = Create(ResamplingMethod.Sinc64).CreateNode(
-            context, limiter.CreateNode(context, context.AddNode(new FunctionSource(sample => Sine(sample, 440, SourceRate)))));
+        AudioNode node = Create(ResamplingMethod.Sinc64)
+            .CreateNode(
+                context,
+                limiter.CreateNode(
+                    context,
+                    context.AddNode(new FunctionSource(sample => Sine(sample, 440, SourceRate)))
+                )
+            );
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSamples(End, SampleRate));
-        using (node.Process(new AudioProcessContext(range, SampleRate, new AnimationSampler(), range) { ProcessEndTime = range.End })) { }
+        using (
+            node.Process(
+                new AudioProcessContext(range, SampleRate, new AnimationSampler(), range) { ProcessEndTime = range.End }
+            )
+        ) { }
         int latency = node.GetTotalLatencySamples(SampleRate);
         int drain = node.GetDrainLatencySamples(SampleRate);
 
@@ -385,8 +454,11 @@ public class ResamplingEffectTests
             Assert.That(latency, Is.EqualTo(Lookahead), "The limiter's 80 samples at 8 kHz are 480 at 48 kHz.");
             Assert.That(drain, Is.EqualTo(Lookahead));
             // Away from where the tail runs out, the tone is a 440 Hz sine the source's rate holds.
-            Assert.That(tail.GetChannelData(0)[..64].ToArray(),
-                Is.EqualTo(Enumerable.Range(0, 64).Select(i => Sine(End + i - Lookahead, 440, SampleRate)).ToArray()).Within(1e-3f));
+            Assert.That(
+                tail.GetChannelData(0)[..64].ToArray(),
+                Is.EqualTo(Enumerable.Range(0, 64).Select(i => Sine(End + i - Lookahead, 440, SampleRate)).ToArray())
+                    .Within(1e-3f)
+            );
         });
     }
 
@@ -405,7 +477,10 @@ public class ResamplingEffectTests
         Assert.Multiple(() =>
         {
             Assert.That(new ResamplingEffect().GetLatencySamples(SampleRate, 7), Is.EqualTo(7));
-            Assert.That(new ResamplingEffect { IsEnabled = { Value = false } }.GetLatencySamples(SampleRate, 7), Is.EqualTo(7));
+            Assert.That(
+                new ResamplingEffect { IsEnabled = { Value = false } }.GetLatencySamples(SampleRate, 7),
+                Is.EqualTo(7)
+            );
         });
     }
 
@@ -414,63 +489,99 @@ public class ResamplingEffectTests
     [Test]
     public void A_low_rate_file_is_converted_with_the_method_asked_for()
     {
-        WithTemporaryWave(SourceRate, SourceRate * 4, i => (Signal(i), -Signal(i)), source =>
-        {
-            float[] atSourceRate = Compose(source, null, SourceRate);
-            float[] held = Compose(source, Create(ResamplingMethod.Hold), SampleRate);
-            float[] linear = Compose(source, Create(ResamplingMethod.Linear), SampleRate);
-
-            // The last source sample's line runs to one past the window.
-            Assert.Multiple(() =>
+        WithTemporaryWave(
+            SourceRate,
+            SourceRate * 4,
+            i => (Signal(i), -Signal(i)),
+            source =>
             {
-                Assert.That(held, Is.EqualTo(Expected(sample => atSourceRate[sample / 6], atSourceRate.Length * 6)));
-                Assert.That(linear[..^6], Is.EqualTo(Expected(sample =>
+                float[] atSourceRate = Compose(source, null, SourceRate);
+                float[] held = Compose(source, Create(ResamplingMethod.Hold), SampleRate);
+                float[] linear = Compose(source, Create(ResamplingMethod.Linear), SampleRate);
+
+                // The last source sample's line runs to one past the window.
+                Assert.Multiple(() =>
                 {
-                    long index = sample / 6;
-                    return (float)(atSourceRate[index] + (sample - index * 6) / 6d * (atSourceRate[index + 1] - atSourceRate[index]));
-                }, atSourceRate.Length * 6 - 6)).Within(1e-6f));
-            });
-        });
+                    Assert.That(
+                        held,
+                        Is.EqualTo(Expected(sample => atSourceRate[sample / 6], atSourceRate.Length * 6))
+                    );
+                    Assert.That(
+                        linear[..^6],
+                        Is.EqualTo(
+                                Expected(
+                                    sample =>
+                                    {
+                                        long index = sample / 6;
+                                        return (float)(
+                                            atSourceRate[index]
+                                            + (sample - index * 6)
+                                                / 6d
+                                                * (atSourceRate[index + 1] - atSourceRate[index])
+                                        );
+                                    },
+                                    atSourceRate.Length * 6 - 6
+                                )
+                            )
+                            .Within(1e-6f)
+                    );
+                });
+            }
+        );
     }
 
     [Test]
     public void Effects_before_the_resampling_run_at_the_source_rate_and_after_it_at_the_project_rate()
     {
-        WithTemporaryWave(SourceRate, SourceRate * 4, i => (Signal(i), Signal(i)), source =>
-        {
-            var before = new ResamplingRateProbeEffect();
-            var after = new ResamplingRateProbeEffect();
-            var group = new AudioEffectGroup();
-            group.Children.Add(before);
-            group.Children.Add(Create(ResamplingMethod.Sinc16));
-            group.Children.Add(after);
-            var alone = new ResamplingRateProbeEffect();
-
-            Compose(source, group, SampleRate);
-            Compose(source, alone, SampleRate);
-
-            Assert.Multiple(() =>
+        WithTemporaryWave(
+            SourceRate,
+            SourceRate * 4,
+            i => (Signal(i), Signal(i)),
+            source =>
             {
-                Assert.That(before.Rates, Is.Not.Empty.And.All.EqualTo(SourceRate));
-                Assert.That(after.Rates, Is.Not.Empty.And.All.EqualTo(SampleRate));
-                Assert.That(alone.Rates, Is.Not.Empty.And.All.EqualTo(SourceRate), "Without it, the conversion follows the effects.");
-            });
-        });
+                var before = new ResamplingRateProbeEffect();
+                var after = new ResamplingRateProbeEffect();
+                var group = new AudioEffectGroup();
+                group.Children.Add(before);
+                group.Children.Add(Create(ResamplingMethod.Sinc16));
+                group.Children.Add(after);
+                var alone = new ResamplingRateProbeEffect();
+
+                Compose(source, group, SampleRate);
+                Compose(source, alone, SampleRate);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(before.Rates, Is.Not.Empty.And.All.EqualTo(SourceRate));
+                    Assert.That(after.Rates, Is.Not.Empty.And.All.EqualTo(SampleRate));
+                    Assert.That(
+                        alone.Rates,
+                        Is.Not.Empty.And.All.EqualTo(SourceRate),
+                        "Without it, the conversion follows the effects."
+                    );
+                });
+            }
+        );
     }
 
     [Test]
     public void Without_the_effect_a_low_rate_file_still_plays_at_its_pitch()
     {
-        WithTemporaryWave(SourceRate, SourceRate * 4, i => (Sine(i, 440, SourceRate), Sine(i, 440, SourceRate)), source =>
-        {
-            float[] output = Compose(source, null, SampleRate);
-
-            Assert.Multiple(() =>
+        WithTemporaryWave(
+            SourceRate,
+            SourceRate * 4,
+            i => (Sine(i, 440, SourceRate), Sine(i, 440, SourceRate)),
+            source =>
             {
-                Assert.That(output, Has.Length.EqualTo(SampleRate * 2));
-                Assert.That(ToneDb(output.AsSpan(Window, Window * 5), 440), Is.EqualTo(0).Within(0.5));
-            });
-        });
+                float[] output = Compose(source, null, SampleRate);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(output, Has.Length.EqualTo(SampleRate * 2));
+                    Assert.That(ToneDb(output.AsSpan(Window, Window * 5), 440), Is.EqualTo(0).Within(0.5));
+                });
+            }
+        );
     }
 
     private static float[] Compose(SoundSource source, AudioEffect? effect, int sampleRate)
@@ -484,19 +595,35 @@ public class ResamplingEffectTests
             sound.Effect.Value = effect;
 
         // Two seconds from the first.
-        using var resource = sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = Beutl.UnitTests.Engine.Graphics.Rendering.TestMediaHelper.CreateRegistry() });
+        using var resource = sound.ToResource(
+            new CompositionContext(MediaTime.Zero)
+            {
+                Decoders = Beutl.UnitTests.Engine.Graphics.Rendering.TestMediaHelper.CreateRegistry(),
+            }
+        );
         using var composer = new Composer { SampleRate = sampleRate };
         var range = new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        var frame = new CompositionFrame(ImmutableArray.Create<EngineObject.Resource>(resource),
-            range, default, new CompositionEligibility([sound]));
+        var frame = new CompositionFrame(
+            ImmutableArray.Create<EngineObject.Resource>(resource),
+            range,
+            default,
+            new CompositionEligibility([sound])
+        );
         using AudioBuffer? output = composer.Compose(range, frame);
         return output!.GetChannelData(0).ToArray();
     }
 
     // Plays count samples at the project's rate from a source at sourceRate, through the effect.
     private static float[] Run(
-        AudioEffect effect, int sourceRate, Func<long, float> source, int count,
-        int block = Window, int channel = 0, MediaTime? end = null, List<int>? rates = null)
+        AudioEffect effect,
+        int sourceRate,
+        Func<long, float> source,
+        int count,
+        int block = Window,
+        int channel = 0,
+        MediaTime? end = null,
+        List<int>? rates = null
+    )
     {
         using var context = new AudioContext(SampleRate, 2) { ChainSampleRate = sourceRate };
         AudioNode node = effect.CreateNode(context, context.AddNode(new FunctionSource(source, rates)));
@@ -511,8 +638,8 @@ public class ResamplingEffectTests
         return output;
     }
 
-    private static float[] Expected(Func<long, float> sample, int count)
-        => Enumerable.Range(0, count).Select(i => sample(i)).ToArray();
+    private static float[] Expected(Func<long, float> sample, int count) =>
+        Enumerable.Range(0, count).Select(i => sample(i)).ToArray();
 
     // The level in dB of a tone at the project's rate, against the 0.5 sines the tests feed in. The span holds a whole
     // number of its periods.
@@ -533,7 +660,10 @@ public class ResamplingEffectTests
 
     // The right channel carries half the left, inverted, so a channel mixed up with another shows.
     private sealed class FunctionSource(
-        Func<long, float> sample, List<int>? rates = null, List<(long Start, int Count)>? reads = null) : AudioNode
+        Func<long, float> sample,
+        List<int>? rates = null,
+        List<(long Start, int Count)>? reads = null
+    ) : AudioNode
     {
         public override AudioBuffer Process(AudioProcessContext context)
         {

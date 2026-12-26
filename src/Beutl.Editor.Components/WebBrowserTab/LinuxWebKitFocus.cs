@@ -1,13 +1,11 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Threading;
-
 using static Beutl.Editor.Components.WebBrowserTab.LinuxWebKit;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
@@ -46,7 +44,12 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
     private bool _ewmhFocusTracking;
     private volatile bool _disposed;
 
-    private LinuxWebKitFocus(NativeWebView webView, nint gtkWebView, nint x11Window, Action<Key, KeyModifiers> onBrowserShortcut)
+    private LinuxWebKitFocus(
+        NativeWebView webView,
+        nint gtkWebView,
+        nint x11Window,
+        Action<Key, KeyModifiers> onBrowserShortcut
+    )
     {
         _webView = webView;
         _gtkWebView = gtkWebView;
@@ -67,12 +70,15 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
     internal static LinuxWebKitFocus? TryAttach(
         NativeWebView webView,
         IPlatformHandle? handle,
-        Action<Key, KeyModifiers> onBrowserShortcut)
+        Action<Key, KeyModifiers> onBrowserShortcut
+    )
     {
-        if (handle is not IGtkWebViewPlatformHandle gtk
+        if (
+            handle is not IGtkWebViewPlatformHandle gtk
             || handle.HandleDescriptor != "XID"
             || handle.Handle == 0
-            || gtk.WebKitWebView == 0)
+            || gtk.WebKitWebView == 0
+        )
         {
             return null;
         }
@@ -96,7 +102,8 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
 
     internal static Task<nint?> ReadDoNotPropagateMaskAsync(nint x11Window)
     {
-        if (x11Window == 0) return Task.FromResult<nint?>(null);
+        if (x11Window == 0)
+            return Task.FromResult<nint?>(null);
 
         var completion = new TaskCompletionSource<nint?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = OnGlibAsync(() =>
@@ -129,7 +136,8 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         _webView.GotFocus -= OnWebViewGotFocus;
@@ -169,42 +177,51 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
 
     private void OnWebViewAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         AttachHostWindow();
     }
 
     private void OnWebViewDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         nint previousHostXid = DetachHostWindow();
-        if (previousHostXid != 0) _ = OnGlibAsync(() => RestoreHostFocusOnGlib(previousHostXid));
+        if (previousHostXid != 0)
+            _ = OnGlibAsync(() => RestoreHostFocusOnGlib(previousHostXid));
     }
 
     private void OnWebViewGotFocus(object? sender, FocusChangedEventArgs e)
     {
-        if (_disposed) return;
-        if (Volatile.Read(ref _hostXid) == 0) AttachHostWindow();
+        if (_disposed)
+            return;
+        if (Volatile.Read(ref _hostXid) == 0)
+            AttachHostWindow();
         _ = OnGlibAsync(FocusWebViewOnGlib);
     }
 
     private void OnWebViewLostFocus(object? sender, FocusChangedEventArgs e)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         nint hostXid = Volatile.Read(ref _hostXid);
-        if (hostXid != 0) _ = OnGlibAsync(() => RestoreHostFocusOnGlib(hostXid));
+        if (hostXid != 0)
+            _ = OnGlibAsync(() => RestoreHostFocusOnGlib(hostXid));
     }
 
     private void OnHostWindowActivated(object? sender, EventArgs e)
     {
         // Re-activating the top-level window moves X11 input focus back to it even when Avalonia
         // still considers NativeWebView focused. Hand X11 focus back to WebKitGTK in that case.
-        if (_disposed || !_webView.IsFocused) return;
+        if (_disposed || !_webView.IsFocused)
+            return;
         _ = OnGlibAsync(FocusWebViewOnGlib);
     }
 
     private unsafe void InitializeOnGlib(bool initiallyFocused)
     {
-        if (_disposed || !TryGetXDisplay(out nint gdkDisplay, out nint xDisplay)) return;
+        if (_disposed || !TryGetXDisplay(out nint gdkDisplay, out nint xDisplay))
+            return;
 
         WithErrorTrap(gdkDisplay, xDisplay, () =>
         {
@@ -212,7 +229,7 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
             {
                 var set = new XSetWindowAttributes
                 {
-                    DoNotPropagateMask = attrs.DoNotPropagateMask | KeyPropagationMask
+                    DoNotPropagateMask = attrs.DoNotPropagateMask | KeyPropagationMask,
                 };
                 XChangeWindowAttributes(xDisplay, _x11Window, CWDontPropagate, ref set);
             }
@@ -230,7 +247,8 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
             (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, int>)&OnKeyPress,
             GCHandle.ToIntPtr(_selfHandle),
             0,
-            0);
+            0
+        );
 
         if (_ewmhFocusTracking)
         {
@@ -240,7 +258,8 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
                 (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, int>)&OnButtonPress,
                 GCHandle.ToIntPtr(_selfHandle),
                 0,
-                0);
+                0
+            );
 
             if (initiallyFocused)
             {
@@ -274,14 +293,17 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
     {
         try
         {
-            if (GCHandle.FromIntPtr(data).Target is LinuxWebKitFocus { _disposed: false } self
+            if (
+                GCHandle.FromIntPtr(data).Target is LinuxWebKitFocus { _disposed: false } self
                 && GdkEventGetKeyval(ev, out uint keyval) != 0
                 && GdkEventGetState(ev, out uint state) != 0
-                && TryMapBrowserShortcut(keyval, state, out Key key, out KeyModifiers modifiers))
+                && TryMapBrowserShortcut(keyval, state, out Key key, out KeyModifiers modifiers)
+            )
             {
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (!self._disposed) self._onBrowserShortcut(key, modifiers);
+                    if (!self._disposed)
+                        self._onBrowserShortcut(key, modifiers);
                 });
                 return 1; // TRUE: handled by the browser tab.
             }
@@ -307,19 +329,28 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
         bool shift = (state & GdkShiftMask) != 0;
         switch (keyval)
         {
-            case 0x066 /* GDK_KEY_f */ or 0x046 /* GDK_KEY_F */ when !shift:
+            case 0x066 /* GDK_KEY_f */
+            or 0x046 /* GDK_KEY_F */
+                when !shift:
                 key = Key.F;
                 modifiers = KeyModifiers.Control;
                 return true;
-            case 0x02b /* GDK_KEY_plus */ or 0x03d /* GDK_KEY_equal */ or 0xffab /* GDK_KEY_KP_Add */:
+            case 0x02b /* GDK_KEY_plus */
+            or 0x03d /* GDK_KEY_equal */
+            or 0xffab /* GDK_KEY_KP_Add */
+            :
                 key = Key.OemPlus;
                 modifiers = shift ? KeyModifiers.Control | KeyModifiers.Shift : KeyModifiers.Control;
                 return true;
-            case 0x02d /* GDK_KEY_minus */ or 0xffad /* GDK_KEY_KP_Subtract */ when !shift:
+            case 0x02d /* GDK_KEY_minus */
+            or 0xffad /* GDK_KEY_KP_Subtract */
+                when !shift:
                 key = Key.OemMinus;
                 modifiers = KeyModifiers.Control;
                 return true;
-            case 0x030 /* GDK_KEY_0 */ or 0xffb0 /* GDK_KEY_KP_0 */ when !shift:
+            case 0x030 /* GDK_KEY_0 */
+            or 0xffb0 /* GDK_KEY_KP_0 */
+                when !shift:
                 key = Key.D0;
                 modifiers = KeyModifiers.Control;
                 return true;
@@ -348,22 +379,28 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
 
     private void FocusWebViewOnGlib()
     {
-        if (_disposed || !_ewmhFocusTracking) return;
+        if (_disposed || !_ewmhFocusTracking)
+            return;
         nint hostXid = Volatile.Read(ref _hostXid);
-        if (hostXid == 0 || !TryGetXDisplay(out nint gdkDisplay, out nint xDisplay)) return;
+        if (hostXid == 0 || !TryGetXDisplay(out nint gdkDisplay, out nint xDisplay))
+            return;
 
         WithErrorTrap(gdkDisplay, xDisplay, () =>
         {
-            if (XGetWindowAttributes(xDisplay, _x11Window, out XWindowAttributes attrs) == 0
-                || attrs.MapState != IsViewable)
+            if (
+                XGetWindowAttributes(xDisplay, _x11Window, out XWindowAttributes attrs) == 0
+                || attrs.MapState != IsViewable
+            )
             {
                 return;
             }
 
             XGetInputFocus(xDisplay, out nint focused, out _);
-            if (IsWindowOrDescendant(xDisplay, focused, _x11Window)) return;
+            if (IsWindowOrDescendant(xDisplay, focused, _x11Window))
+                return;
             // Only move focus when our host window (or one of its descendants) already holds it.
-            if (!IsWindowOrDescendant(xDisplay, focused, hostXid)) return;
+            if (!IsWindowOrDescendant(xDisplay, focused, hostXid))
+                return;
 
             XSetInputFocus(xDisplay, _x11Window, RevertToParent, CurrentTime);
         });
@@ -371,14 +408,18 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
 
     private void RestoreHostFocusOnGlib(nint hostXid)
     {
-        if (!_ewmhFocusTracking || hostXid == 0 || !TryGetXDisplay(out nint gdkDisplay, out nint xDisplay)) return;
+        if (!_ewmhFocusTracking || hostXid == 0 || !TryGetXDisplay(out nint gdkDisplay, out nint xDisplay))
+            return;
 
         WithErrorTrap(gdkDisplay, xDisplay, () =>
         {
             XGetInputFocus(xDisplay, out nint focused, out _);
-            if (!IsWindowOrDescendant(xDisplay, focused, _x11Window)) return;
-            if (XGetWindowAttributes(xDisplay, hostXid, out XWindowAttributes attrs) == 0
-                || attrs.MapState != IsViewable)
+            if (!IsWindowOrDescendant(xDisplay, focused, _x11Window))
+                return;
+            if (
+                XGetWindowAttributes(xDisplay, hostXid, out XWindowAttributes attrs) == 0
+                || attrs.MapState != IsViewable
+            )
             {
                 return;
             }
@@ -417,33 +458,53 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
     private static unsafe bool SupportsEwmhFocusTracking(nint xDisplay)
     {
         nint root = XDefaultRootWindow(xDisplay);
-        if (root == 0) return false;
+        if (root == 0)
+            return false;
 
         nint netSupported = XInternAtom(xDisplay, "_NET_SUPPORTED", 1);
-        if (netSupported == 0) return false;
+        if (netSupported == 0)
+            return false;
 
         nint netWmStateFocused = XInternAtom(xDisplay, "_NET_WM_STATE_FOCUSED", 1);
         nint netActiveWindow = XInternAtom(xDisplay, "_NET_ACTIVE_WINDOW", 1);
-        if (netWmStateFocused == 0 && netActiveWindow == 0) return false;
+        if (netWmStateFocused == 0 && netActiveWindow == 0)
+            return false;
 
         const nint xaAtom = 4;
-        if (XGetWindowProperty(xDisplay, root, netSupported, 0, 4096, 0, xaAtom,
-            out nint actualType, out int actualFormat, out nuint count, out _, out nint data) != 0
-            || data == 0)
+        if (
+            XGetWindowProperty(
+                xDisplay,
+                root,
+                netSupported,
+                0,
+                4096,
+                0,
+                xaAtom,
+                out nint actualType,
+                out int actualFormat,
+                out nuint count,
+                out _,
+                out nint data
+            ) != 0
+            || data == 0
+        )
         {
             return false;
         }
 
         try
         {
-            if (actualType != xaAtom || actualFormat != 32) return false;
+            if (actualType != xaAtom || actualFormat != 32)
+                return false;
             // Xlib returns format-32 properties as arrays of C long (pointer-sized on Linux LP64/ILP32).
             var atoms = (nint*)data;
             for (nuint i = 0; i < count; i++)
             {
                 nint atom = atoms[i];
-                if ((netWmStateFocused != 0 && atom == netWmStateFocused)
-                    || (netActiveWindow != 0 && atom == netActiveWindow))
+                if (
+                    (netWmStateFocused != 0 && atom == netWmStateFocused)
+                    || (netActiveWindow != 0 && atom == netActiveWindow)
+                )
                 {
                     return true;
                 }
@@ -459,19 +520,26 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
 
     private static bool IsWindowOrDescendant(nint xDisplay, nint candidate, nint ancestor)
     {
-        if (candidate is 0 or 1 /* PointerRoot */ || ancestor == 0) return false;
+        if (
+            candidate is 0 or 1 /* PointerRoot */
+            || ancestor == 0
+        )
+            return false;
 
         nint current = candidate;
         for (int depth = 0; depth < 64 && current != 0; depth++)
         {
-            if (current == ancestor) return true;
+            if (current == ancestor)
+                return true;
             if (XQueryTree(xDisplay, current, out nint root, out nint parent, out nint children, out _) == 0)
             {
                 return false;
             }
 
-            if (children != 0) XFree(children);
-            if (parent == 0 || parent == root || parent == current) return false;
+            if (children != 0)
+                XFree(children);
+            if (parent == 0 || parent == root || parent == current)
+                return false;
             current = parent;
         }
 
@@ -569,13 +637,19 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
         out int actualFormatReturn,
         out nuint nitemsReturn,
         out nuint bytesAfterReturn,
-        out nint propReturn);
+        out nint propReturn
+    );
 
     [LibraryImport("libX11.so.6")]
     private static partial int XGetWindowAttributes(nint display, nint window, out XWindowAttributes attributes);
 
     [LibraryImport("libX11.so.6")]
-    private static partial int XChangeWindowAttributes(nint display, nint window, nuint valueMask, ref XSetWindowAttributes attributes);
+    private static partial int XChangeWindowAttributes(
+        nint display,
+        nint window,
+        nuint valueMask,
+        ref XSetWindowAttributes attributes
+    );
 
     [LibraryImport("libX11.so.6")]
     private static partial int XGetInputFocus(nint display, out nint focusReturn, out int revertToReturn);
@@ -590,7 +664,8 @@ internal sealed partial class LinuxWebKitFocus : IDisposable
         out nint rootReturn,
         out nint parentReturn,
         out nint childrenReturn,
-        out uint nchildrenReturn);
+        out uint nchildrenReturn
+    );
 
     [LibraryImport("libX11.so.6")]
     private static partial int XFree(nint data);

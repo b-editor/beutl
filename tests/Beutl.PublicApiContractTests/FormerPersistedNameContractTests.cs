@@ -48,7 +48,8 @@ public sealed class FormerPersistedNameContractTests
 [FormerPersistedName(FormerTypeName)]
 public sealed partial class RenamedPluginObject : EngineObject
 {
-    public const string FormerTypeName = "[Beutl.PublicApiContractTests]Beutl.PublicApiContractTests.Former:PluginObject";
+    public const string FormerTypeName =
+        "[Beutl.PublicApiContractTests]Beutl.PublicApiContractTests.Former:PluginObject";
     public const string FormerSizeKey = "FormerSize";
 
     public RenamedPluginObject() => ScanProperties<RenamedPluginObject>();

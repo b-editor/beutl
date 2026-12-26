@@ -12,7 +12,10 @@ internal static partial class RuntimeComponentProcess
     // A canceled program is killed, or with isInterrupted told to end, as Ctrl+C does on Unix, and waited for however long it takes: one that
     // changes files which other programs use puts them in order first, and another run of it could not go on beside it.
     public static async Task<(int ExitCode, string Output, string Error)> RunAsync(
-        ProcessStartInfo info, CancellationToken cancellationToken, bool isInterrupted = false)
+        ProcessStartInfo info,
+        CancellationToken cancellationToken,
+        bool isInterrupted = false
+    )
     {
         using Process process = Start(info);
         Task<string> output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
@@ -43,11 +46,12 @@ internal static partial class RuntimeComponentProcess
             // file that it still holds open cannot be deleted.
             try
             {
-                await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None).ConfigureAwait(false);
+                await process
+                    .WaitForExitAsync(CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None)
+                    .ConfigureAwait(false);
             }
-            catch (TimeoutException)
-            {
-            }
+            catch (TimeoutException) { }
 
             throw;
         }

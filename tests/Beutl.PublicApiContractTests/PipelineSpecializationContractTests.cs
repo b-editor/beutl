@@ -16,7 +16,8 @@ public sealed class PipelineSpecializationContractTests
         Assert.That(
             setPushConstants.GetParameters().Select(static parameter => parameter.ParameterType),
             Is.EqualTo(new[] { setPushConstants.GetGenericArguments()[0] }),
-            "the data is the only thing the caller decides");
+            "the data is the only thing the caller decides"
+        );
     }
 
     [Test]
@@ -25,15 +26,10 @@ public sealed class PipelineSpecializationContractTests
         SpecializationConstant direction = SpecializationConstant.Create(
             3,
             1,
-            ShaderStage.Vertex | ShaderStage.Fragment);
-        SpecializationConstant ascending = SpecializationConstant.Create(
-            4,
-            true,
-            ShaderStage.Fragment);
-        SpecializationConstant opacity = SpecializationConstant.Create(
-            5,
-            0.625f,
-            ShaderStage.Fragment);
+            ShaderStage.Vertex | ShaderStage.Fragment
+        );
+        SpecializationConstant ascending = SpecializationConstant.Create(4, true, ShaderStage.Fragment);
+        SpecializationConstant opacity = SpecializationConstant.Create(5, 0.625f, ShaderStage.Fragment);
         PipelineOptions options = PipelineOptions.Fullscreen;
         options.SpecializationConstants = [direction, ascending, opacity];
         Span<byte> directionValue = stackalloc byte[direction.SizeInBytes];

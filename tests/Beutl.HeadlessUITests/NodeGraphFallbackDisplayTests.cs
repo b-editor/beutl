@@ -44,16 +44,25 @@ public class NodeGraphFallbackDisplayTests
         using var history = new HistoryManager(sequence);
         using var observer = new CoreObjectOperationObserver(null, graph, sequence);
         history.Subscribe(observer);
-        using var vm = new NodeGraphViewModel(graph,
-            NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true).Object);
+        using var vm = new NodeGraphViewModel(
+            graph,
+            NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true).Object
+        );
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 320, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 320,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             var points = view.GetVisualDescendants().OfType<NodePortPoint>();
-            var port = list ? points.Single(point => point.Tag is ConnectionViewModel link && link.Connection == connection)
+            var port = list
+                ? points.Single(point => point.Tag is ConnectionViewModel link && link.Connection == connection)
                 : points.Single();
             Point position = HeadlessTestHelpers.Center(port, window);
             window.MouseMove(position);
@@ -64,7 +73,11 @@ public class NodeGraphFallbackDisplayTests
             }
             HeadlessTestHelpers.Render(3);
 
-            Assert.That(graph.AllConnections, Is.EqualTo(surviving), "Double click must remove the intended model connection.");
+            Assert.That(
+                graph.AllConnections,
+                Is.EqualTo(surviving),
+                "Double click must remove the intended model connection."
+            );
             Assert.That(view.GetVisualDescendants().OfType<ConnectionLine>().Count(), Is.EqualTo(surviving.Length));
             Assert.That(history.Undo(), Is.True);
             HeadlessTestHelpers.Render(3);
@@ -112,18 +125,30 @@ public class NodeGraphFallbackDisplayTests
         using var history = new HistoryManager(sequence);
         using var observer = new CoreObjectOperationObserver(null, graph, sequence);
         history.Subscribe(observer);
-        using var vm = new NodeGraphViewModel(graph,
-            NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true).Object);
+        using var vm = new NodeGraphViewModel(
+            graph,
+            NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true).Object
+        );
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 420, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 420,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             // A list port's own point is the one that holds no slot's connection.
-            NodePortPoint port = view.GetVisualDescendants().OfType<NodePortPoint>().Single(point => list
-                ? point.Tag is null && point.DataContext is InputPortViewModel { Model: IListPort }
-                : point.DataContext is OutputPortViewModel output && output.Model == shared);
+            NodePortPoint port = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
+                .Single(point =>
+                    list
+                        ? point.Tag is null && point.DataContext is InputPortViewModel { Model: IListPort }
+                        : point.DataContext is OutputPortViewModel output && output.Model == shared
+                );
             Point position = HeadlessTestHelpers.Center(port, window);
             window.MouseMove(position);
             for (int click = 0; click < 2; click++)
@@ -155,22 +180,33 @@ public class NodeGraphFallbackDisplayTests
         using var history = new HistoryManager(sequence);
         using var observer = new CoreObjectOperationObserver(null, graph, sequence);
         history.Subscribe(observer);
-        using var vm = new NodeGraphViewModel(graph,
-            NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true).Object);
+        using var vm = new NodeGraphViewModel(
+            graph,
+            NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true).Object
+        );
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 320, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 320,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Settle();
             ConnectionLine line = view.GetVisualDescendants().OfType<ConnectionLine>().Single();
             Point? hit = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                hit = FindHittablePoint(line, window);
-                return hit.HasValue;
-            }, message: "the rendered warning line to accept pointer input");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    hit = FindHittablePoint(line, window);
+                    return hit.HasValue;
+                },
+                message: "the rendered warning line to accept pointer input"
+            );
             HeadlessTestHelpers.Click(line, hit, MouseButton.Right, move: true, ticks: 3);
             var menu = (FAMenuFlyout)line.ContextFlyout!;
             Assert.That(menu.IsOpen, Is.True);
@@ -204,12 +240,20 @@ public class NodeGraphFallbackDisplayTests
         editor.Setup(x => x.GetService(typeof(IPreviewPlayer))).Returns(player.Object);
         using var vm = new NodeGraphViewModel(graph, editor.Object);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 340, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 340,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            GraphNodeView node = view.GetVisualDescendants().OfType<GraphNodeView>().Single(v => v.DataContext == vm.Nodes[0]);
+            GraphNodeView node = view.GetVisualDescendants()
+                .OfType<GraphNodeView>()
+                .Single(v => v.DataContext == vm.Nodes[0]);
             Assert.That(node.FindControl<StackPanel>("fallbackMessage")!.IsEffectivelyVisible, Is.True);
             ConnectionLine line = view.GetVisualDescendants().OfType<ConnectionLine>().Single();
             Assert.That(line.IsEffectivelyVisible, Is.True);
@@ -254,12 +298,20 @@ public class NodeGraphFallbackDisplayTests
         var mutation = new Mock<INodeGraphMutationService>();
         using var vm = new NodeGraphViewModel(graph, NodeGraphTestContext.Create(mutation.Object).Object);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 340, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 340,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            GraphNodeView node = view.GetVisualDescendants().OfType<GraphNodeView>().Single(v => v.DataContext == vm.Nodes[0]);
+            GraphNodeView node = view.GetVisualDescendants()
+                .OfType<GraphNodeView>()
+                .Single(v => v.DataContext == vm.Nodes[0]);
             Assert.That(node.FindControl<StackPanel>("fallbackMessage")!.IsEffectivelyVisible, Is.True);
             Assert.That(view.GetVisualDescendants().OfType<ConnectionLine>().Single().IsVisible, Is.True);
             Assert.That(((ICommand)vm.Nodes[0].Delete).CanExecute(null), Is.False);
@@ -297,9 +349,11 @@ public class NodeGraphFallbackDisplayTests
         double length = geometry.ContourLength;
         for (double distance = 1; distance < length; distance++)
         {
-            if (geometry.TryGetPointAtDistance(distance, out Point point)
+            if (
+                geometry.TryGetPointAtDistance(distance, out Point point)
                 && line.TranslatePoint(point, window) is { } position
-                && window.InputHitTest(position) == line)
+                && window.InputHitTest(position) == line
+            )
             {
                 return point;
             }
@@ -307,7 +361,12 @@ public class NodeGraphFallbackDisplayTests
         return null;
     }
 
-    private static GraphModel RestoreGraph(bool failed, bool list = false, bool bothUnavailable = false, double outputY = 24)
+    private static GraphModel RestoreGraph(
+        bool failed,
+        bool list = false,
+        bool bothUnavailable = false,
+        double outputY = 24
+    )
     {
         var graph = new GraphModel();
         var source = new RandomSingleNode { Name = { Value = "Unavailable node" }, Position = { Value = (24, 24) } };
@@ -340,5 +399,6 @@ public class NodeGraphFallbackDisplayTests
 
 public partial class UnreadableNode : GraphNode
 {
-    public override void Deserialize(ICoreSerializationContext context) => throw new InvalidOperationException("Invalid node payload.");
+    public override void Deserialize(ICoreSerializationContext context) =>
+        throw new InvalidOperationException("Invalid node payload.");
 }

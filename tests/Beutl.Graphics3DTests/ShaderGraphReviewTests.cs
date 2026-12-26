@@ -37,7 +37,11 @@ public sealed class ShaderGraphReviewTests
             {
                 float alpha = pixels[(y * output.Width + x + originX) * 4 + 3];
                 Assert.That(alpha, Is.GreaterThan(0), $"The glow has a gap at device x={x}.");
-                Assert.That(alpha, Is.LessThanOrEqualTo(previous + 0.000001f), $"The glow repeats a highlight at x={x}.");
+                Assert.That(
+                    alpha,
+                    Is.LessThanOrEqualTo(previous + 0.000001f),
+                    $"The glow repeats a highlight at x={x}."
+                );
                 previous = alpha;
             }
         });
@@ -85,30 +89,36 @@ public sealed class ShaderGraphReviewTests
             float[] partial = ShaderGraphContractTests.Execute(graph, source, scale, required, color).Pixels;
             PixelRect selected = PixelRect.FromRect(required, scale);
             for (int y = selected.Y; y < selected.Bottom; y++)
-                for (int x = selected.X; x < selected.Right; x++)
+            for (int x = selected.X; x < selected.Right; x++)
+            {
+                int index = ((y - output.Y) * output.Width + x - output.X) * 4;
+                for (int c = 0; c < 4; c++)
+                    Assert.That(partial[index + c], Is.EqualTo(full[index + c]).Within(0.001));
+                if (preserveAlpha)
                 {
-                    int index = ((y - output.Y) * output.Width + x - output.X) * 4;
-                    for (int c = 0; c < 4; c++)
-                        Assert.That(partial[index + c], Is.EqualTo(full[index + c]).Within(0.001));
-                    if (preserveAlpha)
-                    {
-                        Assert.That(full[index + 3], Is.EqualTo(0.5f).Within(0.001));
-                        Assert.That(full[index], Is.GreaterThan(0.5f));
-                    }
+                    Assert.That(full[index + 3], Is.EqualTo(0.5f).Within(0.001));
+                    Assert.That(full[index], Is.GreaterThan(0.5f));
                 }
+            }
         });
     }
 
     [TestCase("unfinished shader")]
-    [TestCase("#version 450\nlayout(binding=3) uniform sampler2D missing; layout(location=0) out vec4 color; void main(){color=texture(missing,vec2(0.5));}")]
-    [TestCase("#version 450\nlayout(location=0) in vec3 wrongInput; layout(location=0) out vec4 color; void main(){color=vec4(wrongInput,1);}")]
-    [TestCase("""
+    [TestCase(
+        "#version 450\nlayout(binding=3) uniform sampler2D missing; layout(location=0) out vec4 color; void main(){color=texture(missing,vec2(0.5));}"
+    )]
+    [TestCase(
+        "#version 450\nlayout(location=0) in vec3 wrongInput; layout(location=0) out vec4 color; void main(){color=vec4(wrongInput,1);}"
+    )]
+    [TestCase(
+        """
         #version 450
         layout(constant_id = 0) const int n = 2;
         layout(push_constant) uniform Values { float values[n + 1]; } pc;
         layout(location = 0) out vec4 color;
         void main() { color = vec4(pc.values[2]); }
-        """)]
+        """
+    )]
     public void InvalidScriptIsInactiveAndARepairedScriptRenders(string invalid)
     {
         GpuTestEnvironment.EnsureAvailable();
@@ -120,8 +130,14 @@ public sealed class ShaderGraphReviewTests
             using var brush = (Brush.Resource)new SolidColorBrush(Colors.White).ToResource(CompositionContext.Default);
             using var root = new FilterEffectRenderNode(resource);
             root.AddChild(new RectangleRenderNode(new(0, 0, 8, 8), brush, null));
-            using var renderer = new RenderNodeRenderer(root,
-                new RenderNodeRenderRequest { Intent = RenderIntent.Delivery, CacheOptions = RenderCacheOptions.Disabled });
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             foreach (string text in new[] { invalid, invalid, valid, invalid, valid })
             {
                 effect.FragmentShader.Value = text;
@@ -141,7 +157,8 @@ public sealed class ShaderGraphReviewTests
         var effect = new GLSLScriptEffect { FragmentShader = { Value = "" } };
         using var resource = (GLSLScriptEffect.Resource)effect.ToResource(CompositionContext.Default);
         // Reconciliation has copied the text, but compiler initialization has not succeeded yet.
-        effect.FragmentShader.Value = resource.FragmentShader = "#version 450\nlayout(location=0) out vec4 color; void main(){color=vec4(1);}";
+        effect.FragmentShader.Value = resource.FragmentShader =
+            "#version 450\nlayout(location=0) out vec4 color; void main(){color=vec4(1);}";
         using var node = new FilterEffectRenderNode(resource);
         bool changed = false;
         resource.Reconcile(effect, CompositionContext.Default, ref changed);
@@ -161,7 +178,12 @@ public sealed class ShaderGraphReviewTests
         GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            var effect = new RadialBlur { Mode = { Value = mode }, Amount = { Value = 90 }, Samples = { Value = 65 } };
+            var effect = new RadialBlur
+            {
+                Mode = { Value = mode },
+                Amount = { Value = 90 },
+                Samples = { Value = 65 },
+            };
             using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
             using var context = new FilterEffectContext(new(0, 0, 100, 10));
             context.ApplyTransactional(resource);
@@ -169,17 +191,26 @@ public sealed class ShaderGraphReviewTests
             using var root = new FilterEffectRenderNode(resource);
             root.AddChild(new RectangleRenderNode(new(0, 0, 10, 10), brush, null));
             root.AddChild(new RectangleRenderNode(new(90, 0, 10, 10), brush, null));
-            using var renderer = new RenderNodeRenderer(root,
-                new RenderNodeRenderRequest { Intent = RenderIntent.Delivery, CacheOptions = RenderCacheOptions.Disabled });
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization result = renderer.Rasterize();
             PixelRect expected = PixelRect.FromRect(context.Bounds, 1);
             Assert.That(PixelRect.FromRect(result.Bounds, 1), Is.EqualTo(expected));
             for (int i = 0; i < 2; i++)
             {
                 float offset = 5 + i * 90 - 50;
-                Point trail = mode == RadialBlurMode.Zoom ? new(50 + offset * 1.5f, 5)
-                    : new(50 + offset * MathF.Cos(MathF.PI / 6), 5 - offset * MathF.Sin(MathF.PI / 6));
-                int x = (int)MathF.Floor(trail.X) - expected.X, y = (int)MathF.Floor(trail.Y) - expected.Y;
+                Point trail =
+                    mode == RadialBlurMode.Zoom
+                        ? new(50 + offset * 1.5f, 5)
+                        : new(50 + offset * MathF.Cos(MathF.PI / 6), 5 - offset * MathF.Sin(MathF.PI / 6));
+                int x = (int)MathF.Floor(trail.X) - expected.X,
+                    y = (int)MathF.Floor(trail.Y) - expected.Y;
                 float alpha = (float)result.Bitmap!.GetPixelSpan<Half>()[(y * result.Bitmap.Width + x) * 4 + 3];
                 Assert.That(alpha, Is.GreaterThan(0.02f), $"Child {i} must leave a trail around the shared center.");
             }

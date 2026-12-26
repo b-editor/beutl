@@ -4,10 +4,14 @@ internal enum PackageLinkLaunchAction
 {
     StartApplication,
     Forwarded,
-    Failed
+    Failed,
 }
 
-internal sealed record PackageLinkLaunchResult(PackageLinkLaunchAction Action, PackageLinkBroker? Broker, string[] Arguments);
+internal sealed record PackageLinkLaunchResult(
+    PackageLinkLaunchAction Action,
+    PackageLinkBroker? Broker,
+    string[] Arguments
+);
 
 internal static class PackageLinkLauncher
 {
@@ -16,7 +20,11 @@ internal static class PackageLinkLauncher
     private static readonly TimeSpan s_startupPollInterval = TimeSpan.FromMilliseconds(250);
 
     public static async Task<PackageLinkLaunchResult> PrepareAsync(
-        string[] arguments, string? pipeName = null, TimeSpan? forwardingTimeout = null, TimeSpan? startupWait = null)
+        string[] arguments,
+        string? pipeName = null,
+        TimeSpan? forwardingTimeout = null,
+        TimeSpan? startupWait = null
+    )
     {
         if (arguments.Length == 0 || !arguments.All(argument => BeutlLinkRequest.TryParse(argument, out _)))
         {
@@ -59,13 +67,19 @@ internal static class PackageLinkLauncher
     // waits, and only for an answer of the owner, which never waits for a start, so two starts cannot wait for each other. A
     // start that is refused, gets no answer, or waits longer than startupWait for the owner to finish starting goes on by
     // itself, as every start did before; it owns the pipe if the owner has gone meanwhile.
-    private static async Task<PackageLinkLaunchResult> HandOffAsync(string[] arguments, string? pipeName, TimeSpan startupWait)
+    private static async Task<PackageLinkLaunchResult> HandOffAsync(
+        string[] arguments,
+        string? pipeName,
+        TimeSpan startupWait
+    )
     {
         string[] request = LaunchArguments.Resolve(arguments);
         long deadline = Environment.TickCount64 + (long)startupWait.TotalMilliseconds;
         while (true)
         {
-            LaunchAnswer? answer = await PackageLinkBroker.TryRequestWindowAsync(request, pipeName).ConfigureAwait(false);
+            LaunchAnswer? answer = await PackageLinkBroker
+                .TryRequestWindowAsync(request, pipeName)
+                .ConfigureAwait(false);
             if (answer == LaunchAnswer.Accepted)
                 return new(PackageLinkLaunchAction.Forwarded, null, []);
 

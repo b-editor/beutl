@@ -25,9 +25,7 @@ public partial class SourceBackdrop : Drawable
             return availableSize;
         }
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
         protected override void RenderCore(GraphicsContext2D context)
         {

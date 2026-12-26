@@ -15,10 +15,16 @@ public class StagedOutputFileTests
         {
             string target = Path.Combine(root, "actual-output");
             string link = Path.Combine(root, "selected.mp4");
-            if (!missingTarget) File.WriteAllText(target, "original");
-            try { File.CreateSymbolicLink(link, target); }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or PlatformNotSupportedException
-                                       || ex is IOException && OperatingSystem.IsWindows() && (ex.HResult & 0xffff) == 1314)
+            if (!missingTarget)
+                File.WriteAllText(target, "original");
+            try
+            {
+                File.CreateSymbolicLink(link, target);
+            }
+            catch (Exception ex)
+                when (ex is UnauthorizedAccessException or PlatformNotSupportedException
+                    || ex is IOException && OperatingSystem.IsWindows() && (ex.HResult & 0xffff) == 1314
+                )
             {
                 Assert.Ignore("Symlink creation is not available.");
             }
@@ -26,15 +32,21 @@ public class StagedOutputFileTests
             {
                 Assert.That(Path.GetFileName(output.TemporaryPath), Is.EqualTo("selected.mp4"));
                 File.WriteAllText(output.TemporaryPath, "complete");
-                if (cancel) Assert.Throws<OperationCanceledException>(() => output.Commit(new CancellationToken(true)));
-                else output.Commit(CancellationToken.None);
+                if (cancel)
+                    Assert.Throws<OperationCanceledException>(() => output.Commit(new CancellationToken(true)));
+                else
+                    output.Commit(CancellationToken.None);
             }
             Assert.That(new FileInfo(link).LinkTarget, Is.Not.Null);
             Assert.That(File.Exists(target), Is.EqualTo(!cancel || !missingTarget));
-            if (File.Exists(target)) Assert.That(File.ReadAllText(target), Is.EqualTo(cancel ? "original" : "complete"));
+            if (File.Exists(target))
+                Assert.That(File.ReadAllText(target), Is.EqualTo(cancel ? "original" : "complete"));
             Assert.That(Directory.GetDirectories(root), Is.Empty);
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Test]
@@ -47,11 +59,18 @@ public class StagedOutputFileTests
             File.WriteAllText(Path.Combine(root, "frame_9.png"), "unrelated");
             using (var output = new StagedOutputFile(Path.Combine(root, "frame.png")))
             {
-                string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
+                string[] files =
+                [
+                    StagedFile(output, "frame_0.png", "new 0"),
+                    StagedFile(output, "frame_1.png", "new 1"),
+                ];
 
                 IReadOnlyList<string> published = output.Commit(files, CancellationToken.None);
 
-                Assert.That(published, Is.EqualTo(new[] { Path.Combine(root, "frame_0.png"), Path.Combine(root, "frame_1.png") }));
+                Assert.That(
+                    published,
+                    Is.EqualTo(new[] { Path.Combine(root, "frame_0.png"), Path.Combine(root, "frame_1.png") })
+                );
             }
 
             Assert.Multiple(() =>
@@ -63,7 +82,10 @@ public class StagedOutputFileTests
                 Assert.That(Directory.GetDirectories(root), Is.Empty);
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // The encoder chose the name, not the user, so nothing should reach through a link that happens to have it.
@@ -77,21 +99,33 @@ public class StagedOutputFileTests
             string target = Path.Combine(root, "elsewhere.txt");
             string link = Path.Combine(root, "frame_0.png");
             File.WriteAllText(target, "untouched");
-            try { File.CreateSymbolicLink(link, target); }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or PlatformNotSupportedException
-                                       || ex is IOException && OperatingSystem.IsWindows())
+            try
+            {
+                File.CreateSymbolicLink(link, target);
+            }
+            catch (Exception ex)
+                when (ex is UnauthorizedAccessException or PlatformNotSupportedException
+                    || ex is IOException && OperatingSystem.IsWindows()
+                )
             {
                 Assert.Ignore("Symlink creation is not available.");
             }
 
             // A folder in the way of the second file fails the commit after the link has been replaced.
-            if (fail) Directory.CreateDirectory(Path.Combine(root, "frame_1.png"));
+            if (fail)
+                Directory.CreateDirectory(Path.Combine(root, "frame_1.png"));
             using (var output = new StagedOutputFile(Path.Combine(root, "frame.png")))
             {
-                string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
+                string[] files =
+                [
+                    StagedFile(output, "frame_0.png", "new 0"),
+                    StagedFile(output, "frame_1.png", "new 1"),
+                ];
 
-                if (fail) Assert.Catch(() => output.Commit(files, CancellationToken.None));
-                else output.Commit(files, CancellationToken.None);
+                if (fail)
+                    Assert.Catch(() => output.Commit(files, CancellationToken.None));
+                else
+                    output.Commit(files, CancellationToken.None);
             }
 
             Assert.Multiple(() =>
@@ -101,7 +135,10 @@ public class StagedOutputFileTests
                 Assert.That(File.ReadAllText(link), Is.EqualTo(fail ? "untouched" : "new 0"));
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // The second file cannot take the place of a folder, so the first one is put back.
@@ -119,7 +156,7 @@ public class StagedOutputFileTests
                 [
                     StagedFile(output, "frame_0.png", "new 0"),
                     StagedFile(output, "frame_1.png", "new 1"),
-                    StagedFile(output, "frame_2.png", "new 2")
+                    StagedFile(output, "frame_2.png", "new 2"),
                 ];
 
                 Assert.Catch(() => output.Commit(files, CancellationToken.None));
@@ -129,10 +166,16 @@ public class StagedOutputFileTests
             {
                 Assert.That(File.ReadAllText(Path.Combine(root, "frame_0.png")), Is.EqualTo("old"));
                 Assert.That(File.Exists(Path.Combine(root, "frame_2.png")), Is.False);
-                Assert.That(Directory.GetDirectories(root).Select(Path.GetFileName), Is.EqualTo(new[] { "frame_1.png" }));
+                Assert.That(
+                    Directory.GetDirectories(root).Select(Path.GetFileName),
+                    Is.EqualTo(new[] { "frame_1.png" })
+                );
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // Dispose runs on the UI thread, where deleting the frames a long sequence replaced would freeze the window.
@@ -149,7 +192,10 @@ public class StagedOutputFileTests
 
             Assert.That(Directory.GetFileSystemEntries(Path.GetDirectoryName(output.TemporaryPath)!), Is.Empty);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // What stopped the move may be another program's file, which rolling back must leave alone.
@@ -163,7 +209,7 @@ public class StagedOutputFileTests
             var rolledBack = new List<string>();
             using var output = new StagedOutputFile(Path.Combine(root, "frame.png"))
             {
-                RestoreFile = (_, destination, _) => rolledBack.Add(Path.GetFileName(destination))
+                RestoreFile = (_, destination, _) => rolledBack.Add(Path.GetFileName(destination)),
             };
             string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
 
@@ -171,7 +217,10 @@ public class StagedOutputFileTests
 
             Assert.That(rolledBack, Is.EqualTo(new[] { "frame_0.png" }));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // Another program holding a published file open is what stops the file underneath it from coming back.
@@ -184,17 +233,24 @@ public class StagedOutputFileTests
             File.WriteAllText(Path.Combine(root, "frame_0.png"), "old");
             Directory.CreateDirectory(Path.Combine(root, "frame_1.png"));
             IOException failure;
-            using (var output = new StagedOutputFile(Path.Combine(root, "frame.png"))
+            using (
+                var output = new StagedOutputFile(Path.Combine(root, "frame.png"))
+                {
+                    RestoreFile = (_, _, _) => throw new IOException("in use"),
+                }
+            )
             {
-                RestoreFile = (_, _, _) => throw new IOException("in use")
-            })
-            {
-                string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
+                string[] files =
+                [
+                    StagedFile(output, "frame_0.png", "new 0"),
+                    StagedFile(output, "frame_1.png", "new 1"),
+                ];
 
                 failure = Assert.Throws<IOException>(() => output.Commit(files, CancellationToken.None))!;
             }
 
-            string kept = Directory.GetFiles(root, "frame_0.png", SearchOption.AllDirectories)
+            string kept = Directory
+                .GetFiles(root, "frame_0.png", SearchOption.AllDirectories)
                 .Single(path => File.ReadAllText(path) == "old");
             Assert.Multiple(() =>
             {
@@ -202,7 +258,10 @@ public class StagedOutputFileTests
                 Assert.That(failure.Message, Does.Contain(Path.GetDirectoryName(kept)));
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // On Windows a player that holds the previous output open stops the rename; a folder in its place stops it here.
@@ -221,7 +280,9 @@ public class StagedOutputFileTests
                 kept = output.TemporaryPath;
                 File.WriteAllText(kept, "complete");
 
-                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() => output.Commit(CancellationToken.None))!;
+                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() =>
+                    output.Commit(CancellationToken.None)
+                )!;
             }
 
             Assert.Multiple(() =>
@@ -232,7 +293,10 @@ public class StagedOutputFileTests
                 Assert.That(Directory.GetFileSystemEntries(destination), Is.Empty);
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // The frames already moved come back, so the kept folder holds the whole sequence and the destination is as before.
@@ -253,23 +317,30 @@ public class StagedOutputFileTests
                 [
                     StagedFile(output, "frame_0.png", "new 0"),
                     StagedFile(output, "frame_1.png", "new 1"),
-                    StagedFile(output, "frame_2.png", "new 2")
+                    StagedFile(output, "frame_2.png", "new 2"),
                 ];
 
-                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() => output.Commit(files, CancellationToken.None))!;
+                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() =>
+                    output.Commit(files, CancellationToken.None)
+                )!;
             }
 
             Assert.Multiple(() =>
             {
                 Assert.That(failure.KeptPath, Is.EqualTo(staging));
-                Assert.That(Directory.GetFileSystemEntries(staging).Select(Path.GetFileName).Order(),
-                    Is.EqualTo(new[] { "frame_0.png", "frame_1.png", "frame_2.png" }));
+                Assert.That(
+                    Directory.GetFileSystemEntries(staging).Select(Path.GetFileName).Order(),
+                    Is.EqualTo(new[] { "frame_0.png", "frame_1.png", "frame_2.png" })
+                );
                 Assert.That(File.ReadAllText(Path.Combine(staging, "frame_0.png")), Is.EqualTo("new 0"));
                 Assert.That(File.ReadAllText(Path.Combine(root, "frame_0.png")), Is.EqualTo("old"));
                 Assert.That(File.Exists(Path.Combine(root, "frame_2.png")), Is.False);
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // A full disk can refuse even the folder for the previous files; the finished frames still stay.
@@ -290,24 +361,35 @@ public class StagedOutputFileTests
             using (var output = new StagedOutputFile(Path.Combine(root, "frame.png")) { KeepsUnpublishedOutput = true })
             {
                 staging = Path.GetDirectoryName(output.TemporaryPath)!;
-                string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
+                string[] files =
+                [
+                    StagedFile(output, "frame_0.png", "new 0"),
+                    StagedFile(output, "frame_1.png", "new 1"),
+                ];
                 File.SetUnixFileMode(staging, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 
-                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() => output.Commit(files, CancellationToken.None))!;
+                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() =>
+                    output.Commit(files, CancellationToken.None)
+                )!;
             }
 
             Assert.Multiple(() =>
             {
                 Assert.That(failure.KeptPath, Is.EqualTo(staging));
-                Assert.That(Directory.GetFiles(staging).Select(Path.GetFileName).Order(),
-                    Is.EqualTo(new[] { "frame_0.png", "frame_1.png" }));
+                Assert.That(
+                    Directory.GetFiles(staging).Select(Path.GetFileName).Order(),
+                    Is.EqualTo(new[] { "frame_0.png", "frame_1.png" })
+                );
                 Assert.That(Directory.GetFiles(root), Is.Empty);
             });
         }
         finally
         {
             if (staging != null && Directory.Exists(staging))
-                File.SetUnixFileMode(staging, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                File.SetUnixFileMode(
+                    staging,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                );
             Directory.Delete(root, true);
         }
     }
@@ -321,9 +403,14 @@ public class StagedOutputFileTests
             string target = Path.Combine(root, "frame_0.png");
             string link = Path.Combine(root, "selected.png");
             File.WriteAllText(target, "old");
-            try { File.CreateSymbolicLink(link, target); }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or PlatformNotSupportedException
-                                       || ex is IOException && OperatingSystem.IsWindows())
+            try
+            {
+                File.CreateSymbolicLink(link, target);
+            }
+            catch (Exception ex)
+                when (ex is UnauthorizedAccessException or PlatformNotSupportedException
+                    || ex is IOException && OperatingSystem.IsWindows()
+                )
             {
                 Assert.Ignore("Symlink creation is not available.");
             }
@@ -338,7 +425,10 @@ public class StagedOutputFileTests
 
             Assert.That(File.ReadAllText(target), Is.EqualTo("old"));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -358,7 +448,10 @@ public class StagedOutputFileTests
 
             Assert.That(File.ReadAllText(Path.Combine(root, "frame_0.png")), Is.EqualTo("old"));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [TestCase("outside.png")]
@@ -380,7 +473,10 @@ public class StagedOutputFileTests
             Assert.Throws<InvalidOperationException>(() => output.Commit([staged, outside], CancellationToken.None));
             Assert.That(File.ReadAllText(Path.Combine(root, "frame_0.png")), Is.EqualTo("old"));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -392,9 +488,15 @@ public class StagedOutputFileTests
             File.WriteAllText(Path.Combine(root, "frame_0.png"), "old");
             using (var output = new StagedOutputFile(Path.Combine(root, "frame.png")))
             {
-                string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
+                string[] files =
+                [
+                    StagedFile(output, "frame_0.png", "new 0"),
+                    StagedFile(output, "frame_1.png", "new 1"),
+                ];
 
-                Assert.Throws<OperationCanceledException>(() => output.Commit(files, new CancellationToken(canceled: true)));
+                Assert.Throws<OperationCanceledException>(() =>
+                    output.Commit(files, new CancellationToken(canceled: true))
+                );
             }
 
             Assert.Multiple(() =>
@@ -404,7 +506,10 @@ public class StagedOutputFileTests
                 Assert.That(Directory.GetDirectories(root), Is.Empty);
             });
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // What a single-file encoder gets by default stays the plain rename, including through a link.
@@ -420,12 +525,18 @@ public class StagedOutputFileTests
             {
                 File.WriteAllText(output.TemporaryPath, "complete");
 
-                Assert.That(output.Commit([output.TemporaryPath], CancellationToken.None), Is.EqualTo(new[] { destination }));
+                Assert.That(
+                    output.Commit([output.TemporaryPath], CancellationToken.None),
+                    Is.EqualTo(new[] { destination })
+                );
             }
 
             Assert.That(File.ReadAllText(destination), Is.EqualTo("complete"));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     private static string StagedFile(StagedOutputFile output, string name, string contents)
@@ -460,7 +571,10 @@ public class StagedOutputFileTests
             Assert.That(File.ReadAllText(destination), Is.EqualTo(cancel ? "old complete contents" : "new"));
             Assert.That(Directory.GetDirectories(root), Is.Empty);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -477,7 +591,10 @@ public class StagedOutputFileTests
             Assert.That(File.ReadAllText(destination), Is.EqualTo("old"));
             Assert.That(Directory.GetDirectories(root), Is.Empty);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [TestCase(UnixFileMode.UserRead | UnixFileMode.UserWrite)]
@@ -499,8 +616,10 @@ public class StagedOutputFileTests
             using (var output = new StagedOutputFile(destination))
             {
                 File.WriteAllText(output.TemporaryPath, "complete");
-                File.SetUnixFileMode(output.TemporaryPath,
-                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+                File.SetUnixFileMode(
+                    output.TemporaryPath,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead
+                );
                 // Permissions may change while an encoder is still running.
                 File.SetUnixFileMode(destination, mode);
 
@@ -511,7 +630,10 @@ public class StagedOutputFileTests
             Assert.That(File.ReadAllText(destination), Is.EqualTo("complete"));
             Assert.That(Directory.GetDirectories(root), Is.Empty);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -538,6 +660,9 @@ public class StagedOutputFileTests
             Assert.That(File.GetUnixFileMode(destination), Is.EqualTo(mode));
             Assert.That(File.ReadAllText(destination), Is.EqualTo("complete"));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

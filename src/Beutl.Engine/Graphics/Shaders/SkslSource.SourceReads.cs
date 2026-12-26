@@ -58,10 +58,12 @@ public sealed partial class SkslSource
                 continue;
             }
 
-            if (insideMain
+            if (
+                insideMain
                 && token.Text == coordinate
                 && !IsMemberName(tokens, index)
-                && !IsReadOnlyUse(tokens, index, tokens[bodyStart].ParenthesisDepth))
+                && !IsReadOnlyUse(tokens, index, tokens[bodyStart].ParenthesisDepth)
+            )
             {
                 return false;
             }
@@ -75,21 +77,24 @@ public sealed partial class SkslSource
         List<SkslToken> tokens,
         out string coordinate,
         out int bodyStart,
-        out int bodyEnd)
+        out int bodyEnd
+    )
     {
         coordinate = "";
         bodyStart = -1;
         bodyEnd = -1;
         for (int index = 0; index + 6 < tokens.Count; index++)
         {
-            if (tokens[index].Depth != 0
+            if (
+                tokens[index].Depth != 0
                 || tokens[index].Text != "half4"
                 || tokens[index + 1].Text != "main"
                 || tokens[index + 2].Text != "("
                 || tokens[index + 3].Text != "float2"
                 || !tokens[index + 4].IsIdentifier
                 || tokens[index + 5].Text != ")"
-                || tokens[index + 6].Text != "{")
+                || tokens[index + 6].Text != "{"
+            )
             {
                 continue;
             }
@@ -117,23 +122,22 @@ public sealed partial class SkslSource
         return false;
     }
 
-    private static bool IsMemberName(List<SkslToken> tokens, int index)
-        => index > 0 && tokens[index - 1].Text == ".";
+    private static bool IsMemberName(List<SkslToken> tokens, int index) => index > 0 && tokens[index - 1].Text == ".";
 
-    private static bool IsSourceDeclaration(List<SkslToken> tokens, int index)
-        => index >= 2
-           && tokens[index - 2].Text == "uniform"
-           && tokens[index - 1].Text == "shader"
-           && index + 1 < tokens.Count
-           && tokens[index + 1].Text == ";";
+    private static bool IsSourceDeclaration(List<SkslToken> tokens, int index) =>
+        index >= 2
+        && tokens[index - 2].Text == "uniform"
+        && tokens[index - 1].Text == "shader"
+        && index + 1 < tokens.Count
+        && tokens[index + 1].Text == ";";
 
-    private static bool IsSampleAt(List<SkslToken> tokens, int index, string coordinate)
-        => index + 5 < tokens.Count
-           && tokens[index + 1].Text == "."
-           && tokens[index + 2].Text == "eval"
-           && tokens[index + 3].Text == "("
-           && tokens[index + 4].Text == coordinate
-           && tokens[index + 5].Text == ")";
+    private static bool IsSampleAt(List<SkslToken> tokens, int index, string coordinate) =>
+        index + 5 < tokens.Count
+        && tokens[index + 1].Text == "."
+        && tokens[index + 2].Text == "eval"
+        && tokens[index + 3].Text == "("
+        && tokens[index + 4].Text == coordinate
+        && tokens[index + 5].Text == ")";
 
     // Whether a use of the coordinate inside main leaves it as it is: neither a declaration that shadows it nor an
     // assignment, compound assignment, increment or decrement of it or of one of its components.
@@ -143,11 +147,13 @@ public sealed partial class SkslSource
         // it, so the checks look outside them.
         int start = index;
         int next = SkipAccessors(tokens, index + 1);
-        while (start > 0
-               && tokens[start - 1].Text == "("
-               && !OpensCall(tokens, start - 1)
-               && next < tokens.Count
-               && tokens[next].Text == ")")
+        while (
+            start > 0
+            && tokens[start - 1].Text == "("
+            && !OpensCall(tokens, start - 1)
+            && next < tokens.Count
+            && tokens[next].Text == ")"
+        )
         {
             start--;
             next = SkipAccessors(tokens, next + 1);
@@ -183,8 +189,8 @@ public sealed partial class SkslSource
     }
 
     // A parenthesis right after a name opens a call, a constructor or a statement's condition rather than a group.
-    private static bool OpensCall(List<SkslToken> tokens, int index)
-        => index > 0 && tokens[index - 1].IsIdentifier && tokens[index - 1].Text != "return";
+    private static bool OpensCall(List<SkslToken> tokens, int index) =>
+        index > 0 && tokens[index - 1].IsIdentifier && tokens[index - 1].Text != "return";
 
     // Moves past the `.name` and `[...]` accessors that start at next.
     private static int SkipAccessors(List<SkslToken> tokens, int next)

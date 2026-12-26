@@ -23,7 +23,11 @@ internal sealed class HostedRepositoryPickerViewModel : IDisposable
     private bool _loaded;
     private bool _disposed;
 
-    public HostedRepositoryPickerViewModel(BeutlApiApplication? api, CancellationToken cancellationToken, Guid? preferredId = null)
+    public HostedRepositoryPickerViewModel(
+        BeutlApiApplication? api,
+        CancellationToken cancellationToken,
+        Guid? preferredId = null
+    )
     {
         _api = api;
         _preferredId = preferredId;
@@ -39,8 +43,7 @@ internal sealed class HostedRepositoryPickerViewModel : IDisposable
         Search.Subscribe(_ => UpdateFilter()).DisposeWith(_disposables);
         if (api is not null)
         {
-            api.AuthenticatedUser
-                .Subscribe(_ => VersionControlUiThread.Post(OnAccountChanged))
+            api.AuthenticatedUser.Subscribe(_ => VersionControlUiThread.Post(OnAccountChanged))
                 .DisposeWith(_disposables);
         }
     }
@@ -74,9 +77,7 @@ internal sealed class HostedRepositoryPickerViewModel : IDisposable
         {
             await _api.SignInAsync(_lifetime.Token);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception)
         {
             if (!_disposed)
@@ -111,9 +112,7 @@ internal sealed class HostedRepositoryPickerViewModel : IDisposable
             NeedsSignIn.Value = false;
             UpdateFilter();
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             if (!_disposed && !load.IsCancellationRequested && ReferenceEquals(User, user))
@@ -189,16 +188,21 @@ internal sealed class HostedRepositoryPickerViewModel : IDisposable
     {
         string? selectionId = SelectedRepository.Value?.Id ?? _preferredId?.ToString("D");
         SearchWords words = SearchWords.Parse(Search.Value);
-        IReadOnlyList<GitRepositorySummary> filtered = words.IsEmpty ? _all
+        IReadOnlyList<GitRepositorySummary> filtered = words.IsEmpty
+            ? _all
             : _all.Where(repo => words.Match(repo.Name)).ToArray();
         Repositories.Value = filtered;
         SelectedRepository.Value = filtered.FirstOrDefault(repo => repo.Id == selectionId);
 
-        Status.Value = _requestError ?? (!_loaded ? string.Empty
-            : selectionId is not null && _all.All(repo => repo.Id != selectionId) && _preferredId is not null
-                ? Strings.HostedGit_NotFound
+        Status.Value = _requestError
+            ?? (
+                !_loaded ? string.Empty
+                : selectionId is not null && _all.All(repo => repo.Id != selectionId) && _preferredId is not null
+                    ? Strings.HostedGit_NotFound
                 : filtered.Count != 0 ? string.Empty
-                : _all.Count == 0 ? Strings.HostedGit_NoRepositories : Strings.HostedGit_NoSearchResults);
+                : _all.Count == 0 ? Strings.HostedGit_NoRepositories
+                : Strings.HostedGit_NoSearchResults
+            );
     }
 
     private void SetRequestError(string? error)

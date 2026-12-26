@@ -10,8 +10,10 @@ namespace Beutl.Editor.Components.VersionControlTab.Views;
 internal sealed partial class VersionChangeListView : UserControl
 {
     // The wide layout titles the list; the narrow one has the detail header for it.
-    public static readonly StyledProperty<bool> ShowTitleProperty =
-        AvaloniaProperty.Register<VersionChangeListView, bool>(nameof(ShowTitle));
+    public static readonly StyledProperty<bool> ShowTitleProperty = AvaloniaProperty.Register<
+        VersionChangeListView,
+        bool
+    >(nameof(ShowTitle));
 
     public VersionChangeListView()
     {
@@ -28,10 +30,13 @@ internal sealed partial class VersionChangeListView : UserControl
 
     private void OnChangeListTapped(object? sender, TappedEventArgs e)
     {
-        if (DataContext is VersionChangeListViewModel list
+        if (
+            DataContext is VersionChangeListViewModel list
             && e.Source is Visual source
             && !IsWithinButton(source)
-            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: VersionChangeRowViewModel row })
+            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true)
+                is { DataContext: VersionChangeRowViewModel row }
+        )
         {
             list.Locate(row);
         }
@@ -40,12 +45,15 @@ internal sealed partial class VersionChangeListView : UserControl
     // A focused button inside the row takes Enter for itself.
     private void OnChangeListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Enter or Key.Return
+        if (
+            e.Key is Key.Enter or Key.Return
             && e.KeyModifiers == KeyModifiers.None
             && DataContext is VersionChangeListViewModel list
             && e.Source is Visual source
             && !IsWithinButton(source)
-            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: VersionChangeRowViewModel row })
+            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true)
+                is { DataContext: VersionChangeRowViewModel row }
+        )
         {
             list.Locate(row);
             e.Handled = true;
@@ -54,8 +62,10 @@ internal sealed partial class VersionChangeListView : UserControl
 
     private void OnRevealPropertiesClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is VersionChangeListViewModel list
-            && sender is Control { DataContext: VersionChangeItemRowViewModel row })
+        if (
+            DataContext is VersionChangeListViewModel list
+            && sender is Control { DataContext: VersionChangeItemRowViewModel row }
+        )
         {
             list.RevealProperties(row);
         }
@@ -63,8 +73,10 @@ internal sealed partial class VersionChangeListView : UserControl
 
     private void OnOpenGraphEditorClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is VersionChangeListViewModel list
-            && sender is Control { DataContext: VersionChangeItemRowViewModel row })
+        if (
+            DataContext is VersionChangeListViewModel list
+            && sender is Control { DataContext: VersionChangeItemRowViewModel row }
+        )
         {
             list.OpenGraphEditor(row);
         }

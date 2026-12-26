@@ -49,7 +49,12 @@ public sealed class OutputBatchRunTests
         using var service = new OutputService(editor);
         foreach (string name in new[] { "beta", "gamma", "alpha", "zeta" })
         {
-            AddProfile(service, editor, new FakeOutputContext(name, started) { CompletesAtOnce = true }, name != "gamma");
+            AddProfile(
+                service,
+                editor,
+                new FakeOutputContext(name, started) { CompletesAtOnce = true },
+                name != "gamma"
+            );
         }
 
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -59,17 +64,23 @@ public sealed class OutputBatchRunTests
         Assert.Multiple(() =>
         {
             Assert.That(started, Is.EqualTo(new[] { "zeta", "alpha", "beta" }));
-            Assert.That(run.Profiles.Select(profile => profile.Context.Name.Value),
-                Is.EqualTo(new[] { "zeta", "alpha", "beta" }));
+            Assert.That(
+                run.Profiles.Select(profile => profile.Context.Name.Value),
+                Is.EqualTo(new[] { "zeta", "alpha", "beta" })
+            );
             Assert.That(run.ExportedCount, Is.EqualTo(3));
             Assert.That(service.CheckedRun.Value, Is.Null);
-            Assert.That(Messages(notifications, NotificationType.Success),
-                Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedCompleted, 3, 3) }));
+            Assert.That(
+                Messages(notifications, NotificationType.Success),
+                Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedCompleted, 3, 3) })
+            );
         });
 
         using var picker = new OutputPickerViewModel(service.Items, new CoreList<OutputPresetItem>());
-        Assert.That(picker.ProfileItems.Select(item => item.DisplayName),
-            Is.EqualTo(new[] { "zeta", "alpha", "beta", "gamma" }));
+        Assert.That(
+            picker.ProfileItems.Select(item => item.DisplayName),
+            Is.EqualTo(new[] { "zeta", "alpha", "beta", "gamma" })
+        );
     }
 
     [AvaloniaTest]
@@ -99,8 +110,10 @@ public sealed class OutputBatchRunTests
             Assert.That(run.ExportedCount, Is.EqualTo(2));
             Assert.That(run.FailedCount, Is.EqualTo(1));
             Assert.That(Messages(notifications, NotificationType.Error), Is.Empty);
-            Assert.That(Messages(notifications, NotificationType.Warning),
-                Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedFailed, 2, 3, 1) }));
+            Assert.That(
+                Messages(notifications, NotificationType.Warning),
+                Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedFailed, 2, 3, 1) })
+            );
         });
         AssertWorkspaceMutationAvailable();
     }
@@ -126,8 +139,10 @@ public sealed class OutputBatchRunTests
             Assert.That(Messages(notifications, NotificationType.Error), Is.EqualTo(new[] { unreported.Message }));
             Assert.That(OutputFailureReporting.WasFailureReported(unreported), Is.True);
             Assert.That(next.RunCount, Is.EqualTo(1));
-            Assert.That(Messages(notifications, NotificationType.Warning),
-                Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedFailed, 1, 2, 1) }));
+            Assert.That(
+                Messages(notifications, NotificationType.Warning),
+                Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedFailed, 1, 2, 1) })
+            );
         });
     }
 
@@ -190,8 +205,10 @@ public sealed class OutputBatchRunTests
                 Assert.That(contexts.Select(context => context.RunCount), Is.EqualTo(new[] { 1, 0, 0 }));
                 Assert.That(run.ExportedCount, Is.EqualTo(1));
                 Assert.That(service.CheckedRun.Value, Is.Null);
-                Assert.That(Messages(notifications, NotificationType.Information),
-                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 1, 3) }));
+                Assert.That(
+                    Messages(notifications, NotificationType.Information),
+                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 1, 3) })
+                );
             });
             AssertWorkspaceMutationAvailable();
         }
@@ -231,8 +248,10 @@ public sealed class OutputBatchRunTests
                 Assert.That(contexts[1].RunCount, Is.Zero);
                 Assert.That(run.CanceledCount, Is.EqualTo(1));
                 Assert.That(current.BatchRun, Is.Null);
-                Assert.That(Messages(notifications, NotificationType.Information),
-                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 0, 2) }));
+                Assert.That(
+                    Messages(notifications, NotificationType.Information),
+                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 0, 2) })
+                );
             });
             AssertWorkspaceMutationAvailable();
         }
@@ -269,8 +288,10 @@ public sealed class OutputBatchRunTests
             {
                 Assert.That(run.CanceledCount, Is.EqualTo(1));
                 Assert.That(run.ExportedCount, Is.EqualTo(1));
-                Assert.That(Messages(notifications, NotificationType.Information),
-                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedCompleted, 1, 2) }));
+                Assert.That(
+                    Messages(notifications, NotificationType.Information),
+                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedCompleted, 1, 2) })
+                );
             });
         }
         finally
@@ -303,8 +324,10 @@ public sealed class OutputBatchRunTests
             Assert.That(run, Is.Null);
             Assert.That(service.CheckedRun.Value, Is.Null);
             Assert.That(contexts.Select(context => context.RunCount), Is.EqualTo(new[] { 0, 0 }));
-            Assert.That(notifications.All.Select(notification => (notification.Type, notification.Message)),
-                Is.EqualTo(new[] { (NotificationType.Warning, Strings.Output_WorkspaceBusy) }));
+            Assert.That(
+                notifications.All.Select(notification => (notification.Type, notification.Message)),
+                Is.EqualTo(new[] { (NotificationType.Warning, Strings.Output_WorkspaceBusy) })
+            );
         });
         AssertWorkspaceMutationAvailable();
     }
@@ -317,7 +340,9 @@ public sealed class OutputBatchRunTests
         using var service = new OutputService(editor);
         var refused = new FakeOutputContext("a");
         var next = new FakeOutputContext("b");
-        service.Items.Add(new OutputProfileItem(refused, editor, new RefusingRunHost()) { IsChecked = { Value = true } });
+        service.Items.Add(
+            new OutputProfileItem(refused, editor, new RefusingRunHost()) { IsChecked = { Value = true } }
+        );
         AddProfile(service, editor, next, true);
 
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -328,10 +353,14 @@ public sealed class OutputBatchRunTests
         {
             Assert.That(refused.RunCount, Is.Zero);
             Assert.That(next.RunCount, Is.Zero);
-            Assert.That(Messages(notifications, NotificationType.Warning),
-                Is.EqualTo(new[] { Strings.Output_WorkspaceBusy }));
-            Assert.That(Messages(notifications, NotificationType.Information),
-                Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 0, 2) }));
+            Assert.That(
+                Messages(notifications, NotificationType.Warning),
+                Is.EqualTo(new[] { Strings.Output_WorkspaceBusy })
+            );
+            Assert.That(
+                Messages(notifications, NotificationType.Information),
+                Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 0, 2) })
+            );
         });
         AssertWorkspaceMutationAvailable();
     }
@@ -362,8 +391,10 @@ public sealed class OutputBatchRunTests
             Assert.Multiple(() =>
             {
                 Assert.That(contexts.Select(context => context.RunCount), Is.EqualTo(new[] { 1, 1 }));
-                Assert.That(Messages(notifications, NotificationType.Success),
-                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedCompleted, 2, 2) }));
+                Assert.That(
+                    Messages(notifications, NotificationType.Success),
+                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedCompleted, 2, 2) })
+                );
             });
         }
         finally
@@ -451,8 +482,10 @@ public sealed class OutputBatchRunTests
                 Assert.That(contexts.Select(context => context.RunCount), Is.EqualTo(new[] { 1, 0 }));
                 Assert.That(run.ExportedCount, Is.EqualTo(1));
                 Assert.That(File.ReadAllText(ProfilePath(editor)), Is.EqualTo(saved));
-                Assert.That(Messages(notifications, NotificationType.Information),
-                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 1, 2) }));
+                Assert.That(
+                    Messages(notifications, NotificationType.Information),
+                    Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 1, 2) })
+                );
             });
             AssertWorkspaceMutationAvailable();
         }
@@ -497,8 +530,8 @@ public sealed class OutputBatchRunTests
 
         OutputBatchRun second = tab.ExportCheckedProfiles()!;
 
-        string[] missing = tab.Items
-            .Select(item => Format(Strings.Output_DestinationMissing, item.Context.Name.Value))
+        string[] missing = tab
+            .Items.Select(item => Format(Strings.Output_DestinationMissing, item.Context.Name.Value))
             .ToArray();
         Assert.Multiple(() =>
         {
@@ -507,8 +540,10 @@ public sealed class OutputBatchRunTests
             Assert.That(tab.CheckedRun.Value, Is.Null);
             // Each profile reports its own failure once per run, and the run adds none.
             Assert.That(Messages(notifications, NotificationType.Error), Is.EqualTo(missing.Concat(missing)));
-            Assert.That(Messages(notifications, NotificationType.Warning),
-                Is.EqualTo(Enumerable.Repeat(Format(Strings.Output_ExportCheckedFailed, 0, 2, 2), 2)));
+            Assert.That(
+                Messages(notifications, NotificationType.Warning),
+                Is.EqualTo(Enumerable.Repeat(Format(Strings.Output_ExportCheckedFailed, 0, 2, 2), 2))
+            );
         });
         AssertWorkspaceMutationAvailable();
     }
@@ -533,8 +568,10 @@ public sealed class OutputBatchRunTests
         Assert.Multiple(() =>
         {
             Assert.That(saved[0]!.AsObject().ContainsKey("Checked"), Is.False);
-            Assert.That(saved[1]!.AsObject().Select(pair => pair.Key),
-                Is.EqualTo(new[] { "Extension", "ObjectId", "Checked", "Context" }));
+            Assert.That(
+                saved[1]!.AsObject().Select(pair => pair.Key),
+                Is.EqualTo(new[] { "Extension", "ObjectId", "Checked", "Context" })
+            );
             Assert.That(saved[1]!["Checked"]!.GetValue<bool>(), Is.True);
         });
 
@@ -544,7 +581,7 @@ public sealed class OutputBatchRunTests
             ["Extension"] = saved[1]!["Extension"]!.GetValue<string>(),
             ["ObjectId"] = Guid.NewGuid(),
             ["Checked"] = true,
-            ["Context"] = new JsonObject { ["Name"] = "Other scene" }
+            ["Context"] = new JsonObject { ["Name"] = "Other scene" },
         };
         saved.Add(otherScene.DeepClone());
         File.WriteAllText(path, saved.ToJsonString());
@@ -566,8 +603,10 @@ public sealed class OutputBatchRunTests
         Assert.Multiple(() =>
         {
             Assert.That(resaved, Has.Count.EqualTo(3));
-            Assert.That(resaved.Take(2).Select(entry => entry!.AsObject().ContainsKey("Checked")),
-                Is.EqualTo(new[] { false, false }));
+            Assert.That(
+                resaved.Take(2).Select(entry => entry!.AsObject().ContainsKey("Checked")),
+                Is.EqualTo(new[] { false, false })
+            );
             Assert.That(JsonNode.DeepEquals(resaved[2], otherScene), Is.True);
         });
     }
@@ -625,7 +664,9 @@ public sealed class OutputBatchRunTests
         }
 
         string expected = Format(
-            hasDestination ? Strings.Output_EncoderMissing : Strings.Output_DestinationMissing, "Delivery");
+            hasDestination ? Strings.Output_EncoderMissing : Strings.Output_DestinationMissing,
+            "Delivery"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(failure, Is.TypeOf<InvalidOperationException>());
@@ -637,7 +678,11 @@ public sealed class OutputBatchRunTests
     }
 
     private static OutputProfileItem AddProfile(
-        OutputService service, EditViewModel editor, FakeOutputContext context, bool isChecked)
+        OutputService service,
+        EditViewModel editor,
+        FakeOutputContext context,
+        bool isChecked
+    )
     {
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         item.IsChecked.Value = isChecked;
@@ -658,9 +703,7 @@ public sealed class OutputBatchRunTests
         {
             await execution;
         }
-        catch (OperationCanceledException) when (execution.IsCanceled)
-        {
-        }
+        catch (OperationCanceledException) when (execution.IsCanceled) { }
         catch (Exception ex)
         {
             await OutputFailureReporting.ReportUnreportedFailureAsync(ex, TestShell.Notifications);
@@ -679,14 +722,15 @@ public sealed class OutputBatchRunTests
         await run.Completion.WaitAsync(s_timeout);
     }
 
-    private static string ProfilePath(EditViewModel editor)
-        => Path.Combine(TestShell.ProjectRoot(editor), EditorConstants.BeutlFolder, "output-profile.json");
+    private static string ProfilePath(EditViewModel editor) =>
+        Path.Combine(TestShell.ProjectRoot(editor), EditorConstants.BeutlFolder, "output-profile.json");
 
-    private static string Format(string format, params object[] args)
-        => string.Format(CultureInfo.CurrentCulture, format, args);
+    private static string Format(string format, params object[] args) =>
+        string.Format(CultureInfo.CurrentCulture, format, args);
 
-    private static IEnumerable<string> Messages(NotificationCapture notifications, NotificationType type)
-        => notifications.All.Where(notification => notification.Type == type)
+    private static IEnumerable<string> Messages(NotificationCapture notifications, NotificationType type) =>
+        notifications
+            .All.Where(notification => notification.Type == type)
             .Select(notification => notification.Message)
             .ToArray();
 
@@ -716,10 +760,8 @@ public sealed class OutputBatchRunTests
 
         public OutputExtension Extension => SceneOutputExtension.Instance;
 
-        public CoreObject Object { get; } = new TestCoreObject
-        {
-            Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}.scene"))
-        };
+        public CoreObject Object { get; } =
+            new TestCoreObject { Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}.scene")) };
 
         public IReactiveProperty<string> Name { get; } = new ReactivePropertySlim<string>(name);
 
@@ -756,17 +798,11 @@ public sealed class OutputBatchRunTests
             return _finish.Task.WaitAsync(cancellationToken);
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
     }
 
     // A workspace that admits no output, which the run's own lease rules out in practice.

@@ -8,7 +8,8 @@ internal static class DebianPackageInstaller
         """;
     private const string Install = "sudo apt update && sudo apt install \"$dir/update.deb\"";
 
-    public static IReadOnlyList<string> Command { get; } = ["bash", "-c", $"dir=$1\n{Cleanup}\n{Install}", "beutl-update"];
+    public static IReadOnlyList<string> Command { get; } =
+    ["bash", "-c", $"dir=$1\n{Cleanup}\n{Install}", "beutl-update"];
 
     public static string GetManualCommand(string package) => $"""
         bash -c '
@@ -27,7 +28,10 @@ internal static class DebianPackageInstaller
         terminal.ArgumentList.Add(directory.FullName);
         try
         {
-            try { File.CreateHardLink(handoff, package); }
+            try
+            {
+                File.CreateHardLink(handoff, package);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 File.Copy(package, handoff);

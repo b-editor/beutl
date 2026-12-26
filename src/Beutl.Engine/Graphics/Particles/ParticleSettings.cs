@@ -32,4 +32,5 @@ internal readonly record struct ParticleSettings(
     float EndSizeMultiplier,
     float EndOpacityMultiplier,
     Color EndColor,
-    bool UseEndColor);
+    bool UseEndColor
+);

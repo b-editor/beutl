@@ -10,14 +10,20 @@ namespace Beutl.UnitTests.Api.SettingsSync;
 internal sealed class SettingsSyncColorPalettesTestProcess : IDisposable
 {
     public SettingsSyncColorPalettesTestProcess(
-        FakeSettingsSyncServer server, string home, string machineName, SettingsSyncTestPreferences preferences)
+        FakeSettingsSyncServer server,
+        string home,
+        string machineName,
+        SettingsSyncTestPreferences preferences
+    )
     {
         Preferences = preferences;
         Palettes = new ColorPaletteService(preferences);
-        Process = new SettingsSyncTestProcess(server, home, machineName, additionalDocuments:
-        [
-            new SettingsSyncColorPalettesDocument(Palettes),
-        ]);
+        Process = new SettingsSyncTestProcess(
+            server,
+            home,
+            machineName,
+            additionalDocuments: [new SettingsSyncColorPalettesDocument(Palettes)]
+        );
     }
 
     public SettingsSyncTestProcess Process { get; }
@@ -65,8 +71,8 @@ internal sealed class SettingsSyncColorPalettesTestWorld : IDisposable
         return process;
     }
 
-    public IReadOnlyList<ColorPalette> CloudPalettes()
-        => ColorPalette.ReadList(Server.Read(Account, ColorPalettes)![SettingsSyncColorPalettesDocument.PalettesKey]);
+    public IReadOnlyList<ColorPalette> CloudPalettes() =>
+        ColorPalette.ReadList(Server.Read(Account, ColorPalettes)![SettingsSyncColorPalettesDocument.PalettesKey]);
 
     // How many times a document was written to the server.
     public int Puts(string document) => Server.Requests.Count(request => request == $"PUT {document}");
@@ -97,6 +103,6 @@ internal sealed class SettingsSyncTestPreferences : IPreferences
             _values[key] = value;
     }
 
-    public T Get<T>(string key, T defaultValue)
-        => _values.TryGetValue(key, out object? value) && value is T typed ? typed : defaultValue;
+    public T Get<T>(string key, T defaultValue) =>
+        _values.TryGetValue(key, out object? value) && value is T typed ? typed : defaultValue;
 }

@@ -2,7 +2,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-
 using Beutl.Serialization;
 
 namespace Beutl;
@@ -23,8 +22,7 @@ public sealed class OptionalJsonConverter : JsonConverter<IOptional>
             return (IOptional?)Activator.CreateInstance(typeToConvert);
         }
 
-        if (typeToConvert.IsGenericType
-            && typeToConvert.GetGenericArguments()[0] is Type valueType)
+        if (typeToConvert.IsGenericType && typeToConvert.GetGenericArguments()[0] is Type valueType)
         {
             object? instance;
             if (jsonNode is JsonObject jsonObject && CanHoldCoreSerializable(valueType))
@@ -33,11 +31,12 @@ public sealed class OptionalJsonConverter : JsonConverter<IOptional>
                 goto Return;
             }
 
-            instance = typeof(ICoreSerializable).IsAssignableFrom(valueType) || HoldsCoreSerializableItems(valueType)
-                ? CoreSerializer.DeserializeFromJsonNode(jsonNode, valueType)
-                : JsonSerializer.Deserialize(jsonNode, valueType, options);
+            instance =
+                typeof(ICoreSerializable).IsAssignableFrom(valueType) || HoldsCoreSerializableItems(valueType)
+                    ? CoreSerializer.DeserializeFromJsonNode(jsonNode, valueType)
+                    : JsonSerializer.Deserialize(jsonNode, valueType, options);
 
-        Return:
+            Return:
             var o = (IOptional?)Activator.CreateInstance(typeToConvert, instance);
             return o;
         }
@@ -49,7 +48,7 @@ public sealed class OptionalJsonConverter : JsonConverter<IOptional>
     private static bool HoldsCoreSerializableItems(Type valueType)
     {
         return valueType.IsAssignableTo(typeof(IEnumerable))
-               && ArrayTypeHelpers.GetElementType(valueType)?.IsAssignableTo(typeof(ICoreSerializable)) == true;
+            && ArrayTypeHelpers.GetElementType(valueType)?.IsAssignableTo(typeof(ICoreSerializable)) == true;
     }
 
     // Write stores a core-serializable value as a core object and anything else, such as an easing, with
@@ -58,8 +57,8 @@ public sealed class OptionalJsonConverter : JsonConverter<IOptional>
     private static bool CanHoldCoreSerializable(Type valueType)
     {
         return typeof(ICoreSerializable).IsAssignableFrom(valueType)
-               || valueType.IsInterface
-               || valueType == typeof(object);
+            || valueType.IsInterface
+            || valueType == typeof(object);
     }
 
     public override void Write(Utf8JsonWriter writer, IOptional value, JsonSerializerOptions options)

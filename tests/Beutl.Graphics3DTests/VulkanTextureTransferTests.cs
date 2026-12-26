@@ -20,17 +20,23 @@ public sealed class VulkanTextureTransferTests
             byte[] expected = Enumerable.Range(0, width * height * 4).Select(i => (byte)(i * 7)).ToArray();
             using ITexture2D source = context.CreateTexture2D(width, height, TextureFormat.RGBA8Unorm);
             source.Upload(expected);
-            ImageUsageFlags usage = ImageUsageFlags.StorageBit | ImageUsageFlags.SampledBit
-                | ImageUsageFlags.TransferSrcBit | ImageUsageFlags.TransferDstBit;
-            if (colorAttachment) usage |= ImageUsageFlags.ColorAttachmentBit;
+            ImageUsageFlags usage =
+                ImageUsageFlags.StorageBit
+                | ImageUsageFlags.SampledBit
+                | ImageUsageFlags.TransferSrcBit
+                | ImageUsageFlags.TransferDstBit;
+            if (colorAttachment)
+                usage |= ImageUsageFlags.ColorAttachmentBit;
             using var destination = new VulkanTexture2D(context, width, height, TextureFormat.RGBA8Unorm, usage);
 
             context.CopyTexture(source, destination);
 
             // Inspect the tracked layout before readback establishes its own transfer layout.
             var layout = (ImageLayout)destination.CreateSkiaImageInfo().ImageLayout;
-            Assert.That(layout, Is.EqualTo(colorAttachment
-                ? VulkanTexture2D.SkiaInteropLayout : ImageLayout.TransferDstOptimal));
+            Assert.That(
+                layout,
+                Is.EqualTo(colorAttachment ? VulkanTexture2D.SkiaInteropLayout : ImageLayout.TransferDstOptimal)
+            );
             Assert.That(destination.DownloadPixels(), Is.EqualTo(expected));
         });
     }
@@ -54,7 +60,8 @@ public sealed class VulkanTextureTransferTests
         {
             const int width = 3;
             const int height = 2;
-            byte[] expected = Enumerable.Range(0, width * height * bytesPerTexel)
+            byte[] expected = Enumerable
+                .Range(0, width * height * bytesPerTexel)
                 .Select(i => (byte)((i * 37 + 11) & 0xff))
                 .ToArray();
             using ITexture2D texture = context.CreateTexture2D(width, height, format);

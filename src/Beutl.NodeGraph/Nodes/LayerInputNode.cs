@@ -84,7 +84,9 @@ public partial class LayerInputNode : GraphNode, IDynamicPortNode
             if (Activator.CreateInstance(type) is ILayerInputPort outputNodePort)
             {
                 outputNodePort.SetupProperty(inputNodePort.Name.Value);
-                outputNodePort.Property?.SetValue(ObjectRegeneration.CopyOwnedValue(inputNodePort.Property?.GetValue()));
+                outputNodePort.Property?.SetValue(
+                    ObjectRegeneration.CopyOwnedValue(inputNodePort.Property?.GetValue())
+                );
 
                 connection = graphModel.Connect(inputNodePort, outputNodePort);
 

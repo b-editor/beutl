@@ -13,15 +13,18 @@ internal sealed partial class ElementResizeService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(pairs);
         ThrowIfAnyNullParticipant(pairs);
-        if (pairs.Count == 0) return false;
+        if (pairs.Count == 0)
+            return false;
 
         // One shared delta moves every cut, so a single invalid pair rejects the whole
         // operation — a partial roll would desync the grouped cuts it was asked to keep together.
-        if (!CanRollPairs(scene, pairs)) return false;
+        if (!CanRollPairs(scene, pairs))
+            return false;
 
         TrimConstraints constraints = CreateTrimConstraints(scene, pairs, _configuration, _decoders);
         MediaTime clamped = constraints.Clamp(delta);
-        if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes)) return false;
+        if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes))
+            return false;
 
         for (int i = 0; i < pairs.Count; i++)
         {
@@ -45,17 +48,24 @@ internal sealed partial class ElementResizeService
         ArgumentNullException.ThrowIfNull(lanes);
         ThrowIfInvalidLanes(lanes);
 
-        if (lanes.Count == 0) return false;
+        if (lanes.Count == 0)
+            return false;
 
         // One shared delta moves every lane, so a single invalid lane rejects the whole
         // operation — a partial slide would desync the grouped block it was asked to keep together.
-        if (!CanSlideLanes(scene, lanes)) return false;
+        if (!CanSlideLanes(scene, lanes))
+            return false;
 
-        TrimConstraints constraints = CreateTrimConstraints(scene,
-            lanes.Select(l => new ElementTrimPair(l.Front, l.Back)).ToArray(), _configuration,
-            _decoders, lanes.SelectMany(l => l.Middles));
+        TrimConstraints constraints = CreateTrimConstraints(
+            scene,
+            lanes.Select(l => new ElementTrimPair(l.Front, l.Back)).ToArray(),
+            _configuration,
+            _decoders,
+            lanes.SelectMany(l => l.Middles)
+        );
         MediaTime clamped = constraints.Clamp(delta);
-        if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes)) return false;
+        if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes))
+            return false;
 
         // A group among the middles takes its content along. What is on another lane too moves only once, and the ends of
         // that lane are only trimmed.
@@ -71,7 +81,8 @@ internal sealed partial class ElementResizeService
             moving.Remove(back);
         }
 
-        foreach (Element element in moving) element.Start.Value += clamped;
+        foreach (Element element in moving)
+            element.Start.Value += clamped;
         SlippableMedia.ApplyOffsetChanges(changes);
 
         _historyManager.CommitUnlessJoined(CommandNames.SlideElements);
@@ -79,9 +90,14 @@ internal sealed partial class ElementResizeService
     }
 
     internal sealed class TrimConstraints(
-        MediaTime min, MediaTime max, List<SlippableMedia.Target> fronts,
-        List<SlippableMedia.Target> backs, List<SlippableMedia.Target> middles,
-        HashSet<IProperty<MediaTime>> fixedOffsets, bool clampEnd)
+        MediaTime min,
+        MediaTime max,
+        List<SlippableMedia.Target> fronts,
+        List<SlippableMedia.Target> backs,
+        List<SlippableMedia.Target> middles,
+        HashSet<IProperty<MediaTime>> fixedOffsets,
+        bool clampEnd
+    )
     {
         public MediaTime Min { get; } = min;
         public MediaTime Max { get; } = max;
@@ -89,12 +105,13 @@ internal sealed partial class ElementResizeService
 
         public MediaTime Clamp(MediaTime requested)
         {
-            if (fronts.Concat(middles).Any(t => !t.IsSupported)
-                || backs.Any(t => !t.CanWriteOffsets)) return MediaTime.Zero;
+            if (fronts.Concat(middles).Any(t => !t.IsSupported) || backs.Any(t => !t.CanWriteOffsets))
+                return MediaTime.Zero;
             MediaTime delta = ElementResizeService.Clamp(requested, Min, Max);
             // Conflicting shared offsets cannot be reconciled by shrinking the
             // edit to a rounding-sized movement that happens to have equal ticks.
-            if (!TryGetOffsetChanges(delta, out _)) return MediaTime.Zero;
+            if (!TryGetOffsetChanges(delta, out _))
+                return MediaTime.Zero;
             // Animated local clocks restart at the new in-point. Their allowed
             // deltas need not form an interval, so validate the actual requested
             // post-trim window, not just the two endpoints of the geometry bounds.
@@ -107,27 +124,40 @@ internal sealed partial class ElementResizeService
             foreach (SlippableMedia.Target target in fronts.Where(t => t.HasVariableDuration))
             {
                 var limits = new SlippableMedia.ResizeConstraints(MediaTime.Zero, target.Length, [target]);
-                result = limits.SearchDurationPhases(target.Length + result, target.Length + delta,
-                    MediaTime.Zero, length => Fits(length - target.Length)) - target.Length;
+                result =
+                    limits.SearchDurationPhases(target.Length + result, target.Length + delta, MediaTime.Zero, length =>
+                        Fits(length - target.Length)
+                    ) - target.Length;
             }
             foreach (SlippableMedia.Target target in backs.Where(t => t.HasVariableDuration))
             {
                 var limits = new SlippableMedia.ResizeConstraints(MediaTime.Zero, target.Length, [target]);
-                result = target.Length - limits.SearchDurationPhases(target.Length - result, target.Length - delta,
-                    MediaTime.Zero, length => Fits(target.Length - length));
+                result =
+                    target.Length
+                    - limits.SearchDurationPhases(
+                        target.Length - result,
+                        target.Length - delta,
+                        MediaTime.Zero,
+                        length => Fits(target.Length - length)
+                    );
             }
             return result;
         }
 
-        public bool TryGetOffsetChanges(MediaTime delta, out Dictionary<IProperty<MediaTime>, MediaTime> changes)
-            => SlippableMedia.TryGetOffsetChanges(backs, delta, trim: true, out changes)
-                && changes.All(change => change.Value == MediaTime.Zero || !fixedOffsets.Contains(change.Key));
+        public bool TryGetOffsetChanges(MediaTime delta, out Dictionary<IProperty<MediaTime>, MediaTime> changes) =>
+            SlippableMedia.TryGetOffsetChanges(backs, delta, trim: true, out changes)
+            && changes.All(change => change.Value == MediaTime.Zero || !fixedOffsets.Contains(change.Key));
     }
 
     // The view keeps this snapshot for the gesture, including its integral caches.
     // Commit creates a fresh snapshot after validating membership and locks.
-    internal static TrimConstraints CreateTrimConstraints(Scene scene, IReadOnlyList<ElementTrimPair> pairs, EditorConfig configuration,
-        DecoderRegistry decoders, IEnumerable<Element>? fixedElements = null)
+    internal static TrimConstraints CreateTrimConstraints(
+        Scene scene,
+        IReadOnlyList<ElementTrimPair> pairs,
+        EditorConfig configuration,
+        DecoderRegistry decoders,
+        IEnumerable<Element>? fixedElements = null
+    )
     {
         var fronts = new List<SlippableMedia.Target>();
         var backs = new List<SlippableMedia.Target>();
@@ -140,21 +170,41 @@ internal sealed partial class ElementResizeService
             timingRoles[front] = MediaTimeMapping.TrimRole.Front;
             timingRoles[back] = MediaTimeMapping.TrimRole.Back;
         }
-        foreach (Element middle in movedElements) timingRoles[middle] = MediaTimeMapping.TrimRole.Middle;
+        foreach (Element middle in movedElements)
+            timingRoles[middle] = MediaTimeMapping.TrimRole.Middle;
         var timingPeers = timingRoles.Keys.ToHashSet();
         MediaTime min = MediaTime.Zero;
         MediaTime max = MediaTime.Zero;
         for (int i = 0; i < pairs.Count; i++)
         {
             (Element front, Element back) = pairs[i];
-            List<SlippableMedia.Target> frontTargets = SlippableMedia.Collect(front, decoders, timingPeers, timingRoles: timingRoles);
-            List<SlippableMedia.Target> backTargets = SlippableMedia.Collect(back, decoders, timingPeers, timingRoles: timingRoles);
+            List<SlippableMedia.Target> frontTargets = SlippableMedia.Collect(
+                front,
+                decoders,
+                timingPeers,
+                timingRoles: timingRoles
+            );
+            List<SlippableMedia.Target> backTargets = SlippableMedia.Collect(
+                back,
+                decoders,
+                timingPeers,
+                timingRoles: timingRoles
+            );
             fronts.AddRange(frontTargets);
             backs.AddRange(backTargets);
             fixedOffsets.UnionWith(frontTargets.Select(t => t.Offset));
-            (MediaTime pairMin, MediaTime pairMax) = ComputeTrimDeltaBounds(scene, front, back, frontTargets, backTargets, configuration);
-            if (i == 0 || pairMin > min) min = pairMin;
-            if (i == 0 || pairMax < max) max = pairMax;
+            (MediaTime pairMin, MediaTime pairMax) = ComputeTrimDeltaBounds(
+                scene,
+                front,
+                back,
+                frontTargets,
+                backTargets,
+                configuration
+            );
+            if (i == 0 || pairMin > min)
+                min = pairMin;
+            if (i == 0 || pairMax < max)
+                max = pairMax;
         }
         if (movedElements.Count > 0)
         {
@@ -162,8 +212,15 @@ internal sealed partial class ElementResizeService
                 middles.AddRange(SlippableMedia.Collect(element, decoders, timingPeers, timingRoles: timingRoles));
             fixedOffsets.UnionWith(middles.Select(t => t.Offset));
         }
-        return new TrimConstraints(min, max, fronts, backs, middles, fixedOffsets,
-            configuration.ClampResizeToOriginalLength.Value);
+        return new TrimConstraints(
+            min,
+            max,
+            fronts,
+            backs,
+            middles,
+            fixedOffsets,
+            configuration.ClampResizeToOriginalLength.Value
+        );
     }
 
     private static void ThrowIfAnyNullParticipant(IReadOnlyList<ElementTrimPair> pairs)
@@ -180,17 +237,23 @@ internal sealed partial class ElementResizeService
         var used = new HashSet<Element>();
         foreach ((Element front, Element back) in pairs)
         {
-            if (front == back) return false;
+            if (front == back)
+                return false;
             // Coincidental time adjacency across layers is not an editable cut, and elements
             // outside the supplied scene must not be mutated through this public seam — the
             // UI guarantees both, direct service callers may not.
-            if (front.ZIndex.Value != back.ZIndex.Value) return false;
-            if (!scene.Children.Contains(front) || !scene.Children.Contains(back)) return false;
-            if (front.Range.End != back.Start.Value) return false;
+            if (front.ZIndex.Value != back.ZIndex.Value)
+                return false;
+            if (!scene.Children.Contains(front) || !scene.Children.Contains(back))
+                return false;
+            if (front.Range.End != back.Start.Value)
+                return false;
             // Roll writes both clips, so a locked side blocks the whole op rather than being filtered.
-            if (scene.IsElementLocked(front) || scene.IsElementLocked(back)) return false;
+            if (scene.IsElementLocked(front) || scene.IsElementLocked(back))
+                return false;
             // An element in two pairs would take two geometry writes and break the invariant.
-            if (!used.Add(front) || !used.Add(back)) return false;
+            if (!used.Add(front) || !used.Add(back))
+                return false;
         }
 
         return true;
@@ -217,23 +280,33 @@ internal sealed partial class ElementResizeService
         var used = new HashSet<Element>();
         foreach ((Element front, IReadOnlyList<Element> middles, Element back) in lanes)
         {
-            if (!used.Add(front) || !used.Add(back)) return false;
-            if (front.ZIndex.Value != back.ZIndex.Value) return false;
-            if (!scene.Children.Contains(front) || !scene.Children.Contains(back)) return false;
-            if (scene.IsElementLocked(front) || scene.IsElementLocked(back)) return false;
+            if (!used.Add(front) || !used.Add(back))
+                return false;
+            if (front.ZIndex.Value != back.ZIndex.Value)
+                return false;
+            if (!scene.Children.Contains(front) || !scene.Children.Contains(back))
+                return false;
+            if (scene.IsElementLocked(front) || scene.IsElementLocked(back))
+                return false;
 
             MediaTime expectedStart = front.Range.End;
             foreach (Element middle in middles)
             {
-                if (!used.Add(middle)) return false;
-                if (middle.ZIndex.Value != front.ZIndex.Value) return false;
-                if (!scene.Children.Contains(middle)) return false;
-                if (scene.IsElementLocked(middle)) return false;
-                if (middle.Start.Value != expectedStart) return false;
+                if (!used.Add(middle))
+                    return false;
+                if (middle.ZIndex.Value != front.ZIndex.Value)
+                    return false;
+                if (!scene.Children.Contains(middle))
+                    return false;
+                if (scene.IsElementLocked(middle))
+                    return false;
+                if (middle.Start.Value != expectedStart)
+                    return false;
                 expectedStart = middle.Range.End;
             }
 
-            if (back.Start.Value != expectedStart) return false;
+            if (back.Start.Value != expectedStart)
+                return false;
         }
 
         return true;
@@ -246,16 +319,22 @@ internal sealed partial class ElementResizeService
     // and, when ClampResizeToOriginalLength is on, by the front out-point staying within its
     // source (matching normal edge resize, which may run past the media with the preference off).
     private static (MediaTime Min, MediaTime Max) ComputeTrimDeltaBounds(
-        Scene scene, Element front, Element back,
+        Scene scene,
+        Element front,
+        Element back,
         IReadOnlyList<SlippableMedia.Target> frontTargets,
-        IReadOnlyList<SlippableMedia.Target> backTargets, EditorConfig configuration)
+        IReadOnlyList<SlippableMedia.Target> backTargets,
+        EditorConfig configuration
+    )
     {
         MediaTime minDuration = SceneTimeRangeService.GetFrameDuration(scene);
         // Clip ends within a tick of a frame, as a template's can be, count from that frame.
-        MediaTime frontLength = SceneTimeRangeService.SnapToFrame(scene, front.Range.End)
-                                - SceneTimeRangeService.SnapToFrame(scene, front.Start.Value);
-        MediaTime backLength = SceneTimeRangeService.SnapToFrame(scene, back.Range.End)
-                               - SceneTimeRangeService.SnapToFrame(scene, back.Start.Value);
+        MediaTime frontLength =
+            SceneTimeRangeService.SnapToFrame(scene, front.Range.End)
+            - SceneTimeRangeService.SnapToFrame(scene, front.Start.Value);
+        MediaTime backLength =
+            SceneTimeRangeService.SnapToFrame(scene, back.Range.End)
+            - SceneTimeRangeService.SnapToFrame(scene, back.Start.Value);
 
         if (frontLength < minDuration || backLength < minDuration)
             return (MediaTime.Zero, MediaTime.Zero);
@@ -263,11 +342,11 @@ internal sealed partial class ElementResizeService
         MediaTime min = minDuration - frontLength;
         MediaTime max = backLength - minDuration;
 
-        if (configuration.ClampResizeToOriginalLength.Value
-            && frontTargets.All(t => !t.HasVariableDuration))
+        if (configuration.ClampResizeToOriginalLength.Value && frontTargets.All(t => !t.HasVariableDuration))
         {
             MediaTime outRoom = SlippableMedia.OutPointRoom(frontTargets, front.Length.Value, max);
-            if (outRoom < max) max = outRoom;
+            if (outRoom < max)
+                max = outRoom;
         }
 
         bool clampEnd = configuration.ClampResizeToOriginalLength.Value;
@@ -279,16 +358,20 @@ internal sealed partial class ElementResizeService
 
         // Enforce the documented Min ≤ 0 ≤ Max contract structurally instead of relying on
         // every media OffsetPosition being non-negative (an invariant owned by other services).
-        if (min > MediaTime.Zero) min = MediaTime.Zero;
-        if (max < MediaTime.Zero) max = MediaTime.Zero;
+        if (min > MediaTime.Zero)
+            min = MediaTime.Zero;
+        if (max < MediaTime.Zero)
+            max = MediaTime.Zero;
 
         return (min, max);
     }
 
     private static MediaTime Clamp(MediaTime value, MediaTime min, MediaTime max)
     {
-        if (value < min) return min;
-        if (value > max) return max;
+        if (value < min)
+            return min;
+        if (value > max)
+            return max;
         return value;
     }
 }

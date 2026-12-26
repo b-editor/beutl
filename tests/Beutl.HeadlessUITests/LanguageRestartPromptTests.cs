@@ -33,9 +33,18 @@ public sealed class LanguageRestartPromptTests
             config,
             restartApp: () => Task.FromResult(true),
             promptsRestartOnLanguageChange: true,
-            runningCulture: english);
+            runningCulture: english
+        );
         var page = new ViewSettingsPage { DataContext = viewModel };
-        using var host = new ControlHost(new Window { Width = 900, Height = 700, Content = page, RequestedThemeVariant = ThemeVariant.Dark });
+        using var host = new ControlHost(
+            new Window
+            {
+                Width = 900,
+                Height = 700,
+                Content = page,
+                RequestedThemeVariant = ThemeVariant.Dark,
+            }
+        );
 
         OptionsDisplayItem restartItem = page.FindControl<OptionsDisplayItem>("LanguageRestartItem")!;
         Assert.That(restartItem.IsVisible, Is.False);
@@ -58,7 +67,8 @@ public sealed class LanguageRestartPromptTests
             CultureInfo.CurrentUICulture = previous;
         }
 
-        Button restartButton = page.GetVisualDescendants().OfType<Button>()
+        Button restartButton = page.GetVisualDescendants()
+            .OfType<Button>()
             .Single(b => b.Name == "RestartForLanguageButton");
 
         Assert.Multiple(() =>
@@ -92,7 +102,8 @@ public sealed class LanguageRestartPromptTests
                 return Task.FromResult(true);
             },
             promptsRestartOnLanguageChange: true,
-            runningCulture: english);
+            runningCulture: english
+        );
         var page = new ViewSettingsPage { DataContext = viewModel };
         using var host = new ControlHost(page, 900, 700);
         host.Window.Closed += (_, _) => events.Add("window-closed");
@@ -100,7 +111,8 @@ public sealed class LanguageRestartPromptTests
         viewModel.SelectedLanguage.Value = japanese;
         HeadlessTestHelpers.Render(2);
 
-        Button restartButton = page.GetVisualDescendants().OfType<Button>()
+        Button restartButton = page.GetVisualDescendants()
+            .OfType<Button>()
             .Single(b => b.Name == "RestartForLanguageButton");
         restartButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await HeadlessTestHelpers.WaitUntilAsync(() => events.Contains("restart"));
@@ -119,7 +131,8 @@ public sealed class LanguageRestartPromptTests
             config,
             restartApp: null,
             promptsRestartOnLanguageChange: false,
-            runningCulture: english);
+            runningCulture: english
+        );
 
         viewModel.SelectedLanguage.Value = japanese;
 
@@ -134,10 +147,16 @@ public sealed class LanguageRestartPromptTests
     public void Direct_relaunch_handoff_uses_relaunch_flag_when_no_package_changes_are_queued()
     {
         var queue = new PackageChangesQueue(
-            Path.Combine(Path.GetTempPath(), "beutl-relaunch-" + Guid.NewGuid().ToString("N"), "packageChanges.json"));
+            Path.Combine(Path.GetTempPath(), "beutl-relaunch-" + Guid.NewGuid().ToString("N"), "packageChanges.json")
+        );
 
         ProcessStartInfo? startInfo = AppRuntime.CreateHandoffStartInfo(
-            queue, restart: true, "session", relaunchDirectly: true, processId: 12345);
+            queue,
+            restart: true,
+            "session",
+            relaunchDirectly: true,
+            processId: 12345
+        );
 
         Assert.Multiple(() =>
         {
@@ -152,10 +171,17 @@ public sealed class LanguageRestartPromptTests
     public void Direct_relaunch_handoff_is_skipped_when_an_update_installer_already_started()
     {
         var queue = new PackageChangesQueue(
-            Path.Combine(Path.GetTempPath(), "beutl-relaunch-" + Guid.NewGuid().ToString("N"), "packageChanges.json"));
+            Path.Combine(Path.GetTempPath(), "beutl-relaunch-" + Guid.NewGuid().ToString("N"), "packageChanges.json")
+        );
 
         ProcessStartInfo? startInfo = AppRuntime.CreateHandoffStartInfo(
-            queue, restart: true, "session", relaunchDirectly: true, processId: 12345, updateStarted: true);
+            queue,
+            restart: true,
+            "session",
+            relaunchDirectly: true,
+            processId: 12345,
+            updateStarted: true
+        );
 
         Assert.That(startInfo, Is.Null);
     }
@@ -170,7 +196,12 @@ public sealed class LanguageRestartPromptTests
             queue.UninstallQueue(new PackageIdentity("Beutl.RelaunchTest", NuGetVersion.Parse("1.0.0")));
 
             ProcessStartInfo? startInfo = AppRuntime.CreateHandoffStartInfo(
-                queue, restart: true, "session", relaunchDirectly: true, processId: 12345);
+                queue,
+                restart: true,
+                "session",
+                relaunchDirectly: true,
+                processId: 12345
+            );
 
             Assert.Multiple(() =>
             {

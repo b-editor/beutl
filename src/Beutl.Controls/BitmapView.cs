@@ -18,8 +18,13 @@ public partial class BitmapView : Avalonia.Controls.Control
 
     static BitmapView()
     {
-        AffectsRender<BitmapView>(SourceProperty, StretchProperty, InterpolationModeProperty,
-            ToneMappingProperty, ToneMappingExposureProperty);
+        AffectsRender<BitmapView>(
+            SourceProperty,
+            StretchProperty,
+            InterpolationModeProperty,
+            ToneMappingProperty,
+            ToneMappingExposureProperty
+        );
         AffectsMeasure<BitmapView>(StretchProperty);
     }
 
@@ -90,7 +95,8 @@ public partial class BitmapView : Avalonia.Controls.Control
     public override void Render(DrawingContext context)
     {
         Ref<BtlBitmap>? cloneForDrawOp = _clonedSource?.TryClone();
-        if (cloneForDrawOp == null) return;
+        if (cloneForDrawOp == null)
+            return;
 
         try
         {
@@ -98,18 +104,21 @@ public partial class BitmapView : Avalonia.Controls.Control
             var sourceSize = new Size(cloneForDrawOp.Value.Width, cloneForDrawOp.Value.Height);
             var scale = Stretch.CalculateScaling(Bounds.Size, sourceSize);
             var scaledSize = sourceSize * scale;
-            var destRect = viewPort
-                .CenterRect(new Rect(scaledSize))
-                .Intersect(viewPort);
-            var sourceRect = new Rect(sourceSize)
-                .CenterRect(new Rect(destRect.Size / scale));
+            var destRect = viewPort.CenterRect(new Rect(scaledSize)).Intersect(viewPort);
+            var sourceRect = new Rect(sourceSize).CenterRect(new Rect(destRect.Size / scale));
 
             var skSourceRect = SKRect.Create(
-                (float)sourceRect.X, (float)sourceRect.Y,
-                (float)sourceRect.Width, (float)sourceRect.Height);
+                (float)sourceRect.X,
+                (float)sourceRect.Y,
+                (float)sourceRect.Width,
+                (float)sourceRect.Height
+            );
             var skDestRect = SKRect.Create(
-                (float)destRect.X, (float)destRect.Y,
-                (float)destRect.Width, (float)destRect.Height);
+                (float)destRect.X,
+                (float)destRect.Y,
+                (float)destRect.Width,
+                (float)destRect.Height
+            );
 
             var drawOperation = new BitmapDrawOperation(
                 new Rect(Bounds.Size),
@@ -118,7 +127,8 @@ public partial class BitmapView : Avalonia.Controls.Control
                 skDestRect,
                 InterpolationMode,
                 ToneMapping,
-                ToneMappingExposure);
+                ToneMappingExposure
+            );
             context.Custom(drawOperation);
             // RenderTargetBitmap draws the operation at once and never disposes it; the compositor records it to
             // draw later and disposes it then, so only release it here when its Render has already run.
@@ -150,8 +160,8 @@ public partial class BitmapView : Avalonia.Controls.Control
         SKRect destRect,
         BitmapInterpolationMode interpolationMode,
         UIToneMappingOperator tmOperator,
-        float tmExposure)
-        : ICustomDrawOperation
+        float tmExposure
+    ) : ICustomDrawOperation
     {
         public Rect Bounds { get; } = bounds;
 
@@ -184,8 +194,15 @@ public partial class BitmapView : Avalonia.Controls.Control
 
                 // A recording canvas, such as that of the HDR overlay's copy, reads the pixels after this returns.
                 using SKImage? image = BtlBitmap.CreateImageHoldingReference(bitmap);
-                PreviewFrameRenderer.Draw(canvas, image, sourceRect, destRect,
-                    interpolationMode, tmOperator, tmExposure);
+                PreviewFrameRenderer.Draw(
+                    canvas,
+                    image,
+                    sourceRect,
+                    destRect,
+                    interpolationMode,
+                    tmOperator,
+                    tmExposure
+                );
             }
             finally
             {

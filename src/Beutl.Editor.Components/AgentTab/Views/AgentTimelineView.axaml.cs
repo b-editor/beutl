@@ -16,8 +16,10 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 internal sealed partial class AgentTimelineView : UserControl
 {
-    public static readonly StyledProperty<double> BottomInsetProperty =
-        AvaloniaProperty.Register<AgentTimelineView, double>(nameof(BottomInset));
+    public static readonly StyledProperty<double> BottomInsetProperty = AvaloniaProperty.Register<
+        AgentTimelineView,
+        double
+    >(nameof(BottomInset));
 
     private static readonly ILogger s_logger = Log.CreateLogger<AgentTimelineView>();
 
@@ -75,15 +77,22 @@ internal sealed partial class AgentTimelineView : UserControl
             ScrollToBottomInset.Height = inset;
     }
 
-    internal Task OpenLinkAsync(AgentMarkdownLink link)
-        => (DataContext as AgentTabViewModel)?.OpenMarkdownLinkAsync(link) ?? Task.CompletedTask;
+    internal Task OpenLinkAsync(AgentMarkdownLink link) =>
+        (DataContext as AgentTabViewModel)?.OpenMarkdownLinkAsync(link) ?? Task.CompletedTask;
 
     private async void OnCopyMessage(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: AgentMessageItem item } button)
             return;
         string text = item is AgentUserItem user ? user.CopiedText : item.Text;
-        if (!await AgentClipboardHelper.TryCopyTextAsync(this, text, s_logger, "Could not copy the agent message to the clipboard."))
+        if (
+            !await AgentClipboardHelper.TryCopyTextAsync(
+                this,
+                text,
+                s_logger,
+                "Could not copy the agent message to the clipboard."
+            )
+        )
             return;
 
         if (button.Content is FluentIcon icon)
@@ -92,15 +101,27 @@ internal sealed partial class AgentTimelineView : UserControl
 
     private async void OnEditMessage(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: AgentUserItem item } button || DataContext is not AgentTabViewModel model)
+        if (
+            sender is not Button { DataContext: AgentUserItem item } button
+            || DataContext is not AgentTabViewModel model
+        )
             return;
-        if (await GoBackAsync(button, PlacementMode.BottomEdgeAlignedRight, model.AskToEditFrom(item), () => model.EditFromMessageAsync(item)))
+        if (
+            await GoBackAsync(button, PlacementMode.BottomEdgeAlignedRight, model.AskToEditFrom(item), () =>
+                model.EditFromMessageAsync(item)
+            )
+        )
             this.FindAncestorOfType<AgentTabView>()?.FocusComposer();
     }
 
     // Runs an action that takes turns out of the conversation, at once or as the menu's choice says. Returns false when the
     // user closed the menu without one.
-    private static async Task<bool> GoBackAsync(Button button, PlacementMode placement, AgentGoBackMenu? menu, Func<Task> go)
+    private static async Task<bool> GoBackAsync(
+        Button button,
+        PlacementMode placement,
+        AgentGoBackMenu? menu,
+        Func<Task> go
+    )
     {
         if (menu is not null)
         {
@@ -116,12 +137,21 @@ internal sealed partial class AgentTimelineView : UserControl
     {
         var choice = new TaskCompletionSource<Func<Task>?>();
         var flyout = new MenuFlyout { Placement = placement };
-        flyout.Items.Add(CreateChoice(Icon.ArrowUndo, menu.RevertLabel, menu.RevertDetail, menu.CanRevert, () => choice.TrySetResult(menu.RevertAsync)));
-        flyout.Items.Add(CreateChoice(menu.KeepIcon, menu.KeepLabel, null, true, () => choice.TrySetResult(menu.KeepAsync)));
+        flyout.Items.Add(
+            CreateChoice(Icon.ArrowUndo, menu.RevertLabel, menu.RevertDetail, menu.CanRevert, () =>
+                choice.TrySetResult(menu.RevertAsync)
+            )
+        );
+        flyout.Items.Add(
+            CreateChoice(menu.KeepIcon, menu.KeepLabel, null, true, () => choice.TrySetResult(menu.KeepAsync))
+        );
         flyout.Closed += (_, _) => choice.TrySetResult(null);
 
         // The message's actions stay while the pointer is over the menu, and Esc finds it as it does the tab's other popups.
-        var footer = button.GetVisualAncestors().OfType<StackPanel>().FirstOrDefault(panel => panel.Classes.Contains("agent-message-footer"));
+        var footer = button
+            .GetVisualAncestors()
+            .OfType<StackPanel>()
+            .FirstOrDefault(panel => panel.Classes.Contains("agent-message-footer"));
         footer?.Classes.Add("menu-open");
         FlyoutBase.SetAttachedFlyout(button, flyout);
         flyout.ShowAt(button);
@@ -141,8 +171,20 @@ internal sealed partial class AgentTimelineView : UserControl
         var text = new StackPanel { MaxWidth = 320 };
         text.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap });
         if (detail is not null)
-            text.Children.Add(new TextBlock { Classes = { "agent-caption" }, Text = detail, TextWrapping = TextWrapping.Wrap });
-        var item = new MenuItem { Header = text, Icon = new FluentIcon { Icon = icon, FontSize = 16 }, IsEnabled = isEnabled };
+            text.Children.Add(
+                new TextBlock
+                {
+                    Classes = { "agent-caption" },
+                    Text = detail,
+                    TextWrapping = TextWrapping.Wrap,
+                }
+            );
+        var item = new MenuItem
+        {
+            Header = text,
+            Icon = new FluentIcon { Icon = icon, FontSize = 16 },
+            IsEnabled = isEnabled,
+        };
         AutomationProperties.SetName(item, label);
         AutomationProperties.SetHelpText(item, detail);
         item.Click += (_, _) => choose();
@@ -158,13 +200,17 @@ internal sealed partial class AgentTimelineView : UserControl
     private async void OnRetryMessage(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: AgentAssistantItem item } button && DataContext is AgentTabViewModel model)
-            await GoBackAsync(button, PlacementMode.BottomEdgeAlignedLeft, model.AskToRetry(item), () => model.RetryMessageAsync(item));
+            await GoBackAsync(button, PlacementMode.BottomEdgeAlignedLeft, model.AskToRetry(item), () =>
+                model.RetryMessageAsync(item)
+            );
     }
 
     private static async void OnOpenSentImage(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: AgentMessageAttachmentItem { Preview: { } preview } attachment } button
-            && !await AgentImageLightbox.OpenAsync(button, preview))
+        if (
+            sender is Button { DataContext: AgentMessageAttachmentItem { Preview: { } preview } attachment } button
+            && !await AgentImageLightbox.OpenAsync(button, preview)
+        )
             attachment.RemoveUnavailablePreview();
     }
 
@@ -217,8 +263,8 @@ internal sealed partial class AgentTimelineView : UserControl
         else if ((e.ExtentDelta.Y > 0 && !_opening) || e.ViewportDelta.Y < 0)
         {
             double previousOffset = TimelineScroll.Offset.Y - e.OffsetDelta.Y;
-            double previousBottom = TimelineScroll.Extent.Height - e.ExtentDelta.Y
-                - (TimelineScroll.Viewport.Height - e.ViewportDelta.Y);
+            double previousBottom =
+                TimelineScroll.Extent.Height - e.ExtentDelta.Y - (TimelineScroll.Viewport.Height - e.ViewportDelta.Y);
             // ScrollToEnd asks for an infinite offset, which would also go along with the next row that opens.
             if (previousBottom - previousOffset <= 24)
                 TimelineScroll.Offset = TimelineScroll.Offset.WithY(EndOffset);

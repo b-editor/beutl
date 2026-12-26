@@ -75,68 +75,81 @@ public sealed class WindowCommandsTests
     [
         new("Undo", Mark, editor => editor.Scene.Markers.Count == 0)
         {
-            Entry = () => [Strings.Edit, Strings.Undo], PaletteId = "main.undo"
+            Entry = () => [Strings.Edit, Strings.Undo],
+            PaletteId = "main.undo",
         },
         new("Redo", MarkAndUndo, editor => editor.Scene.Markers.Count == 1)
         {
-            Entry = () => [Strings.Edit, Strings.Redo], PaletteId = "main.redo"
+            Entry = () => [Strings.Edit, Strings.Redo],
+            PaletteId = "main.redo",
         },
         new("Save", Mark, editor => !editor.HasUnsavedSceneChanges)
         {
-            Entry = () => [Strings.File, Strings.Save], PaletteId = "main.save"
+            Entry = () => [Strings.File, Strings.Save],
+            PaletteId = "main.save",
         },
         new("Cut", AddSelectedClip, editor => editor.Scene.Children.Count == 0)
         {
-            Entry = () => [Strings.Edit, Strings.Cut], PaletteId = "MenuBar.CutLayer"
+            Entry = () => [Strings.Edit, Strings.Cut],
+            PaletteId = "MenuBar.CutLayer",
         },
         new("Paste", CutClip, editor => editor.Scene.Children.Count == 1)
         {
-            Entry = () => [Strings.Edit, Strings.Paste], PaletteId = "MenuBar.PasteLayer"
+            Entry = () => [Strings.Edit, Strings.Paste],
+            PaletteId = "MenuBar.PasteLayer",
         },
         new("Delete", AddSelectedClip, editor => editor.Scene.Children.Count == 0)
         {
-            Entry = () => [Strings.Edit, Strings.Delete], PaletteId = "MenuBar.DeleteLayer"
+            Entry = () => [Strings.Edit, Strings.Delete],
+            PaletteId = "MenuBar.DeleteLayer",
         },
         new("Select All", AddClip, editor => Selection(editor).SelectedElements.Count == 1)
         {
-            Entry = () => [Strings.Edit, Strings.SelectAll], PaletteId = "timeline.selectAll"
+            Entry = () => [Strings.Edit, Strings.SelectAll],
+            PaletteId = "timeline.selectAll",
         },
         // The palette opens the tab that a command needs.
-        new("Select All with the timeline closed", AddClipAndCloseTimeline, editor => Selection(editor).SelectedElements.Count == 1)
+        new("Select All with the timeline closed", AddClipAndCloseTimeline, editor =>
+            Selection(editor).SelectedElements.Count == 1
+        )
         {
-            PaletteId = "timeline.selectAll"
+            PaletteId = "timeline.selectAll",
         },
         new("Scene Settings", Nothing, editor => editor.FindToolTab<SceneSettingsTabViewModel>() is not null)
         {
-            Entry = () => [Strings.Scene, Strings.SceneSettings], PaletteId = "MenuBar.ShowSceneSettings"
+            Entry = () => [Strings.Scene, Strings.SceneSettings],
+            PaletteId = "MenuBar.ShowSceneSettings",
         },
         new("Reset Dock Layout", OpenDockLayoutTab, editor => !HasTool<DockLayoutTabExtension>(editor))
         {
-            Entry = () => [Strings.View, Strings.ResetDockLayout], PaletteId = "MenuBar.ResetDockLayout"
+            Entry = () => [Strings.View, Strings.ResetDockLayout],
+            PaletteId = "MenuBar.ResetDockLayout",
         },
         new("Apply Dock Layout", Nothing, HasTool<AgentTabExtension>)
         {
-            Entry = () => [Strings.View, Strings.ApplyDockLayout, BuiltInDockLayouts.GetDisplayName(BuiltInDockLayout.Agent)]
+            Entry = () =>
+                [Strings.View, Strings.ApplyDockLayout, BuiltInDockLayouts.GetDisplayName(BuiltInDockLayout.Agent)],
         },
         new("a tool tab", Nothing, HasTool<ColorScopesTabExtension>)
         {
-            Entry = () => [Strings.View, Strings.Tools, ColorScopesTabExtension.Instance.Header!]
+            Entry = () => [Strings.View, Strings.Tools, ColorScopesTabExtension.Instance.Header!],
         },
         new("Toggle Marker", Nothing, editor => editor.Scene.Markers.Count == 1)
         {
-            Entry = () => [Strings.Scene, Strings.Markers, Strings.ToggleMarker], PaletteId = "editor.toggleMarker"
+            Entry = () => [Strings.Scene, Strings.Markers, Strings.ToggleMarker],
+            PaletteId = "editor.toggleMarker",
         },
         new("Organize Project Assets", Nothing, ShowsProjectAssets)
         {
-            Entry = () => [Strings.File, ProjectAssetsStrings.MenuLabel]
+            Entry = () => [Strings.File, ProjectAssetsStrings.MenuLabel],
         },
     ];
 
-    private static IEnumerable<string> MenuCommands
-        => s_commands.Where(command => command.Entry is not null).Select(command => command.Name);
+    private static IEnumerable<string> MenuCommands =>
+        s_commands.Where(command => command.Entry is not null).Select(command => command.Name);
 
-    private static IEnumerable<string> PaletteCommands
-        => s_commands.Where(command => command.PaletteId is not null).Select(command => command.Name);
+    private static IEnumerable<string> PaletteCommands =>
+        s_commands.Where(command => command.PaletteId is not null).Select(command => command.Name);
 
     [AvaloniaTest]
     [TestCaseSource(nameof(MenuCommands))]
@@ -153,7 +166,9 @@ public sealed class WindowCommandsTests
     {
         SceneCommand command = s_commands.Single(command => command.Name == name);
 
-        await AssertActsOnTheSceneOfItsWindowAsync(command, commands => RunFromPaletteAsync(commands, command.PaletteId!));
+        await AssertActsOnTheSceneOfItsWindowAsync(command, commands =>
+            RunFromPaletteAsync(commands, command.PaletteId!)
+        );
     }
 
     // In the second window first, while the scene in the main window is as ready for the command as the other one.
@@ -169,13 +184,19 @@ public sealed class WindowCommandsTests
 
         string mainBefore = Describe(main);
         await run(windows.Second.Commands);
-        await HeadlessTestHelpers.WaitUntilAsync(() => command.HasRun(second), message: "It did not run in the second window.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => command.HasRun(second),
+            message: "It did not run in the second window."
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(Describe(main), Is.EqualTo(mainBefore), "The scene in the main window");
 
         string secondBefore = Describe(second);
         await run(Main.Commands);
-        await HeadlessTestHelpers.WaitUntilAsync(() => command.HasRun(main), message: "It did not run in the main window.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => command.HasRun(main),
+            message: "It did not run in the main window."
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(Describe(second), Is.EqualTo(secondBefore), "The scene in the second window");
         Assert.That(windows.Second.ShownElsewhere, Is.Empty);
@@ -196,12 +217,16 @@ public sealed class WindowCommandsTests
 
         await CopyAsync(Main.Commands);
         await PasteIntoTheSecondSceneAsync();
-        Assert.That(Shapes(second), Is.EquivalentTo(new[] { typeof(EllipseShape), typeof(EllipseShape), typeof(RectShape) }));
+        Assert.That(
+            Shapes(second),
+            Is.EquivalentTo(new[] { typeof(EllipseShape), typeof(EllipseShape), typeof(RectShape) })
+        );
         Assert.That(Shapes(main), Is.EqualTo(new[] { typeof(RectShape) }));
 
-        Task CopyAsync(WindowCommands commands) => fromPalette
-            ? RunFromPaletteAsync(commands, "MenuBar.CopyLayer")
-            : RunAsync(Entry(commands, Strings.Edit, Strings.Copy));
+        Task CopyAsync(WindowCommands commands) =>
+            fromPalette
+                ? RunFromPaletteAsync(commands, "MenuBar.CopyLayer")
+                : RunAsync(Entry(commands, Strings.Edit, Strings.Copy));
 
         async Task PasteIntoTheSecondSceneAsync()
         {
@@ -209,8 +234,12 @@ public sealed class WindowCommandsTests
             HeadlessTestHelpers.Settle();
         }
 
-        static Type[] Shapes(EditViewModel editor)
-            => [.. editor.Scene.Children.SelectMany(element => element.Objects.OfType<Shape>()).Select(shape => shape.GetType())];
+        static Type[] Shapes(EditViewModel editor) =>
+            [
+                .. editor
+                    .Scene.Children.SelectMany(element => element.Objects.OfType<Shape>())
+                    .Select(shape => shape.GetType()),
+            ];
     }
 
     // Its dialog takes no window, so this stands in for it.
@@ -266,15 +295,24 @@ public sealed class WindowCommandsTests
 
         string secondBefore = Describe(second);
         mainWindow.Press("main.undo");
-        await HeadlessTestHelpers.WaitUntilAsync(() => main.Scene.Markers.Count == 0, message: "Undo in the main window");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => main.Scene.Markers.Count == 0,
+            message: "Undo in the main window"
+        );
         Assert.That(Describe(second), Is.EqualTo(secondBefore));
 
         secondWindow.Press(MainViewExtension.ShowCommandPaletteCommandId);
-        Assert.That((windows.Second.Commands.CommandPalette.IsOpen.Value, Main.CommandPalette.IsOpen.Value), Is.EqualTo((true, false)));
+        Assert.That(
+            (windows.Second.Commands.CommandPalette.IsOpen.Value, Main.CommandPalette.IsOpen.Value),
+            Is.EqualTo((true, false))
+        );
         windows.Second.Commands.CommandPalette.Close();
 
         secondWindow.Press(MainViewExtension.CreateToolTabCommandId);
-        Assert.That((windows.Second.Commands.TabSwitcher.IsOpen.Value, Main.TabSwitcher.IsOpen.Value), Is.EqualTo((true, false)));
+        Assert.That(
+            (windows.Second.Commands.TabSwitcher.IsOpen.Value, Main.TabSwitcher.IsOpen.Value),
+            Is.EqualTo((true, false))
+        );
     }
 
     [AvaloniaTest]
@@ -302,13 +340,19 @@ public sealed class WindowCommandsTests
             }
 
             // An open palette follows.
-            await HeadlessTestHelpers.WaitUntilAsync(() => !IsListedAsEnabled(suspended, MainViewExtension.CreateToolTabCommandId), message: "Suspended");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !IsListedAsEnabled(suspended, MainViewExtension.CreateToolTabCommandId),
+                message: "Suspended"
+            );
             Assert.That(IsListedAsEnabled(other, MainViewExtension.CreateToolTabCommandId), Is.True);
         }
 
         HeadlessTestHelpers.Settle();
         Assert.That(NeedAnEnabledEditor(suspended).Concat(NeedAnEnabledEditor(other)), Is.All.True);
-        await HeadlessTestHelpers.WaitUntilAsync(() => IsListedAsEnabled(suspended, MainViewExtension.CreateToolTabCommandId), message: "Resumed");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => IsListedAsEnabled(suspended, MainViewExtension.CreateToolTabCommandId),
+            message: "Resumed"
+        );
     }
 
     [AvaloniaTest]
@@ -337,8 +381,8 @@ public sealed class WindowCommandsTests
             Assert.That(Lists(other, "editor.toggleMarker"), Is.True);
         }
 
-        static bool Lists(ICommandWindow window, string id)
-            => window.Commands.CommandPalette.FilteredCommands.Any(item => item.Command.Id == id);
+        static bool Lists(ICommandWindow window, string id) =>
+            window.Commands.CommandPalette.FilteredCommands.Any(item => item.Command.Id == id);
     }
 
     [AvaloniaTest]
@@ -356,7 +400,10 @@ public sealed class WindowCommandsTests
         Assert.That(EditorOf(windows.Second), Is.SameAs(second));
         await RunAsync(Entry(Main.Commands, Strings.Scene, Strings.Markers, Strings.ToggleMarker));
         await RunAsync(Entry(windows.Second.Commands, Strings.Scene, Strings.Markers, Strings.ToggleMarker));
-        Assert.That((first.Scene.Markers.Count, second.Scene.Markers.Count, third.Markers.Count), Is.EqualTo((0, 1, 1)));
+        Assert.That(
+            (first.Scene.Markers.Count, second.Scene.Markers.Count, third.Markers.Count),
+            Is.EqualTo((0, 1, 1))
+        );
     }
 
     // A save waits for its turn behind an auto-save or a version-control operation, and the main window can show another scene
@@ -383,8 +430,10 @@ public sealed class WindowCommandsTests
         await save;
 
         // The main window saves the scene it shows when the save has its turn, as it did before there were two windows.
-        Assert.That(editors.Select(editor => editor.HasUnsavedSceneChanges),
-            Is.EqualTo(second ? new[] { true, false, true } : new[] { true, true, false }));
+        Assert.That(
+            editors.Select(editor => editor.HasUnsavedSceneChanges),
+            Is.EqualTo(second ? new[] { true, false, true } : new[] { true, true, false })
+        );
     }
 
     // A version-control operation closes the project and opens it again, which gives the scene another tab and another editor.
@@ -520,9 +569,15 @@ public sealed class WindowCommandsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(switcher.Tools.Select(item => item.Tool), Is.EquivalentTo(ToolsOf(second)));
-            Assert.That(switcher.NewTools.Select(item => item.Extension), Does.Not.Contain(DockLayoutTabExtension.Instance));
-            Assert.That(switcher.Documents.Select(item => item.Document), Is.EqualTo(new[] { secondTab, mainTab }),
-                "The scene of the window comes first.");
+            Assert.That(
+                switcher.NewTools.Select(item => item.Extension),
+                Does.Not.Contain(DockLayoutTabExtension.Instance)
+            );
+            Assert.That(
+                switcher.Documents.Select(item => item.Document),
+                Is.EqualTo(new[] { secondTab, mainTab }),
+                "The scene of the window comes first."
+            );
             Assert.That(Main.TabSwitcher.IsOpen.Value, Is.False);
         }
 
@@ -545,8 +600,13 @@ public sealed class WindowCommandsTests
         Assert.That(Main.TabSwitcher.Begin(TabSwitcherGroup.Tools, 1, KeyModifiers.None), Is.True);
         Assert.That(Main.TabSwitcher.Tools.Select(item => item.Tool), Is.EquivalentTo(ToolsOf(main)));
 
-        static object[] ToolsOf(EditViewModel editor) => [.. BeutlDockFactory.Traverse(editor.DockHost.Layout.Value)
-            .Where(dockable => dockable is BeutlToolDockable or PlayerToolDockable).Distinct()];
+        static object[] ToolsOf(EditViewModel editor) =>
+            [
+                .. BeutlDockFactory
+                    .Traverse(editor.DockHost.Layout.Value)
+                    .Where(dockable => dockable is BeutlToolDockable or PlayerToolDockable)
+                    .Distinct(),
+            ];
     }
 
     // They find the commands of the window around them, and the view that those are attached to.
@@ -563,8 +623,18 @@ public sealed class WindowCommandsTests
         // As MainView does.
         Main.ContextCommandManager.Attach(view, MainViewExtension.Instance);
         view.AddHandler(InputElement.KeyDownEvent, switcherView.HandleKeyDown, RoutingStrategies.Tunnel);
-        view.AddHandler(InputElement.KeyUpEvent, switcherView.HandleKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
-        var window = new Window { Content = view, Width = 1000, Height = 700 };
+        view.AddHandler(
+            InputElement.KeyUpEvent,
+            switcherView.HandleKeyUp,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true
+        );
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 700,
+        };
         window.Show();
         HeadlessTestHelpers.Render(2);
         try
@@ -574,7 +644,11 @@ public sealed class WindowCommandsTests
             Assert.That(switcher.IsOpen.Value, Is.True);
             TabSwitcherItem? first = switcher.SelectedItem;
             PressNextTab();
-            Assert.That(switcher.SelectedItem, Is.Not.Null.And.Not.SameAs(first), "The same key goes on to the next tab.");
+            Assert.That(
+                switcher.SelectedItem,
+                Is.Not.Null.And.Not.SameAs(first),
+                "The same key goes on to the next tab."
+            );
             window.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.None, null);
             HeadlessTestHelpers.Settle();
             Assert.That(switcher.IsOpen.Value, Is.False);
@@ -586,10 +660,16 @@ public sealed class WindowCommandsTests
             TextBox query = paletteView.FindControl<TextBox>("QueryTextBox")!;
             await HeadlessTestHelpers.WaitUntilAsync(() => query.IsFocused);
             PressNextTab();
-            Assert.That((query.IsFocused, switcher.IsOpen.Value), Is.EqualTo((true, false)), "The palette keeps its keys.");
+            Assert.That(
+                (query.IsFocused, switcher.IsOpen.Value),
+                Is.EqualTo((true, false)),
+                "The palette keeps its keys."
+            );
             view.Children.Remove(button);
             palette.Close();
-            await HeadlessTestHelpers.WaitUntilAsync(() => ReferenceEquals(window.FocusManager!.GetFocusedElement(), view));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                ReferenceEquals(window.FocusManager!.GetFocusedElement(), view)
+            );
         }
         finally
         {
@@ -613,7 +693,9 @@ public sealed class WindowCommandsTests
         Scene third = AddScene(windows.Project, "third");
         IStorageFile picture = PickedFile(CreatePicture(windows.Project));
         var picked = new TaskCompletionSource<IReadOnlyList<IStorageFile>>();
-        windows.SecondStorage.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).Returns(picked.Task);
+        windows
+            .SecondStorage.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()))
+            .Returns(picked.Task);
 
         Task import = RunAsync(Entry(windows.Second.Commands, Strings.File, Strings.ImportMedia));
         windows.MainWindow.Activate();
@@ -624,11 +706,16 @@ public sealed class WindowCommandsTests
         Assert.That((first.Children.Count, second.Children.Count, third.Children.Count), Is.EqualTo((0, 1, 0)));
 
         // The picker of the main window has not been asked for until now, as it was not set up.
-        windows.MainStorage.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).ReturnsAsync([picture]);
+        windows
+            .MainStorage.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()))
+            .ReturnsAsync([picture]);
         await RunAsync(Entry(Main.Commands, Strings.File, Strings.ImportMedia));
         HeadlessTestHelpers.Settle();
         Assert.That((first.Children.Count, second.Children.Count, third.Children.Count), Is.EqualTo((0, 1, 1)));
-        windows.SecondStorage.Verify(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()), Times.Once);
+        windows.SecondStorage.Verify(
+            storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()),
+            Times.Once
+        );
     }
 
     // The editor of the scene lives on, but the window no longer shows it.
@@ -642,7 +729,9 @@ public sealed class WindowCommandsTests
         Mock<IStorageProvider> asked = second ? windows.SecondStorage : windows.MainStorage;
         asked.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).Returns(picked.Task);
 
-        Task import = RunAsync(Entry(second ? windows.Second.Commands : Main.Commands, Strings.File, Strings.ImportMedia));
+        Task import = RunAsync(
+            Entry(second ? windows.Second.Commands : Main.Commands, Strings.File, Strings.ImportMedia)
+        );
         if (second)
             windows.Second.LetGo();
         TestShell.Editor.ActivateTabItem(second ? scene : third);
@@ -650,7 +739,10 @@ public sealed class WindowCommandsTests
         await import;
         HeadlessTestHelpers.Settle();
 
-        Assert.That(windows.Project.Items.OfType<Scene>().Select(item => item.Children.Count), Is.EqualTo(new[] { 0, 0, 0 }));
+        Assert.That(
+            windows.Project.Items.OfType<Scene>().Select(item => item.Children.Count),
+            Is.EqualTo(new[] { 0, 0, 0 })
+        );
     }
 
     [AvaloniaTest]
@@ -659,10 +751,15 @@ public sealed class WindowCommandsTests
         await using ShownWindows windows = await ShownWindows.CreateAsync();
         EditViewModel second = EditorOf(windows.Second);
         Scene third = AddScene(windows.Project, "third");
-        await AddClipAsync(EditorOf(Main), () => new TextBlock { Text = { Value = "In the main window" } }, select: true);
+        await AddClipAsync(
+            EditorOf(Main),
+            () => new TextBlock { Text = { Value = "In the main window" } },
+            select: true
+        );
         await AddClipAsync(second, () => new TextBlock { Text = { Value = "In the second window" } }, select: true);
         string file = Path.Combine(TestShell.ProjectRoot(second), "exported.srt");
-        windows.SecondStorage.Setup(storage => storage.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
+        windows
+            .SecondStorage.Setup(storage => storage.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
             .ReturnsAsync(PickedFile(file));
 
         Task export = RunAsync(Entry(windows.Second.Commands, Strings.File, Strings.ExportSubtitlesMenu));
@@ -704,8 +801,10 @@ public sealed class WindowCommandsTests
 
         menuBar.ToggleFullScreen.Execute();
         Main.MenuBar.ZoomWindow.Execute();
-        Assert.That((windows.MainWindow.WindowState, windows.SecondWindow.WindowState),
-            Is.EqualTo((WindowState.Maximized, WindowState.FullScreen)));
+        Assert.That(
+            (windows.MainWindow.WindowState, windows.SecondWindow.WindowState),
+            Is.EqualTo((WindowState.Maximized, WindowState.FullScreen))
+        );
 
         menuBar.ShowTutorials.Execute();
         TutorialListDialog tutorials = await DialogOnAsync<TutorialListDialog>(windows.SecondWindow);
@@ -827,7 +926,11 @@ public sealed class WindowCommandsTests
             {
                 config.RecentFiles.Remove(name);
                 config.RecentProjects.Remove(name);
-                foreach (DockLayoutPresetItem preset in DockLayoutPresetService.Instance.Items.Where(item => item.Name.Value == name).ToArray())
+                foreach (
+                    DockLayoutPresetItem preset in DockLayoutPresetService
+                        .Instance.Items.Where(item => item.Name.Value == name)
+                        .ToArray()
+                )
                     DockLayoutPresetService.Instance.Remove(preset);
             }
 
@@ -841,7 +944,10 @@ public sealed class WindowCommandsTests
         {
             config.UpdateRecentFile(name);
             config.UpdateRecentProject(name);
-            TestShell.Extensions.AddExtensions(name == "before" ? PackageId : PackageId - 1, [new ListedToolTabExtension(name)]);
+            TestShell.Extensions.AddExtensions(
+                name == "before" ? PackageId : PackageId - 1,
+                [new ListedToolTabExtension(name)]
+            );
             DockLayoutPresetService.Instance.Save(name, new JsonObject());
             HeadlessTestHelpers.Settle();
         }
@@ -853,7 +959,8 @@ public sealed class WindowCommandsTests
     {
         await TestReset.ResetShellAsync();
         ViewConfig config = TestShell.Configuration.ViewConfig;
-        string[] oldFiles = [.. config.RecentFiles], oldProjects = [.. config.RecentProjects];
+        string[] oldFiles = [.. config.RecentFiles],
+            oldProjects = [.. config.RecentProjects];
         config.RecentFiles.Replace(["newest", "middle", "oldest"]);
         config.RecentProjects.Replace(["newest", "middle", "oldest"]);
         var main = new MainViewModel(Main.AppServices, Main.SessionId);
@@ -882,13 +989,15 @@ public sealed class WindowCommandsTests
             config.RecentProjects.Replace(oldProjects);
         }
 
-        void AssertListed(params string[] expected) => Assert.Multiple(() =>
-        {
-            Assert.That(Listed(Strings.RecentFiles), Is.EqualTo(expected));
-            Assert.That(Listed(Strings.RecentProjects), Is.EqualTo(expected));
-        });
+        void AssertListed(params string[] expected) =>
+            Assert.Multiple(() =>
+            {
+                Assert.That(Listed(Strings.RecentFiles), Is.EqualTo(expected));
+                Assert.That(Listed(Strings.RecentProjects), Is.EqualTo(expected));
+            });
 
-        string?[] Listed(string menu) => [.. Entry(main.Commands, Strings.File, menu).Items!.Select(item => item.Header)];
+        string?[] Listed(string menu) =>
+            [.. Entry(main.Commands, Strings.File, menu).Items!.Select(item => item.Header)];
     }
 
     [AvaloniaTest]
@@ -923,29 +1032,35 @@ public sealed class WindowCommandsTests
 
     private static MainViewModel Main => TestShell.MainViewModel;
 
-    private static (ICommandWindow First, ICommandWindow Second) InOrder(TwoWindows windows, bool secondFirst)
-        => secondFirst ? (windows.Second, Main) : (Main, windows.Second);
+    private static (ICommandWindow First, ICommandWindow Second) InOrder(TwoWindows windows, bool secondFirst) =>
+        secondFirst ? (windows.Second, Main) : (Main, windows.Second);
 
-    private static EditViewModel EditorOf(ICommandWindow window) => (EditViewModel)window.Commands.ShownTab.Value!.Context.Value;
+    private static EditViewModel EditorOf(ICommandWindow window) =>
+        (EditViewModel)window.Commands.ShownTab.Value!.Context.Value;
 
-    private static EditViewModel EditorOf(Scene scene)
-        => TestShell.Editor.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>().Single(editor => editor.Scene == scene);
+    private static EditViewModel EditorOf(Scene scene) =>
+        TestShell
+            .Editor.TabItems.Select(tab => tab.Context.Value)
+            .OfType<EditViewModel>()
+            .Single(editor => editor.Scene == scene);
 
     private static IEditorSelection Selection(EditViewModel editor) => editor.GetRequiredService<IEditorSelection>();
 
     private static bool HasTool<TExtension>(EditViewModel editor)
-        where TExtension : ToolTabExtension
-        => editor.DockHost.FindToolContext(typeof(TExtension)) is not null;
+        where TExtension : ToolTabExtension => editor.DockHost.FindToolContext(typeof(TExtension)) is not null;
 
-    private static bool ShowsProjectAssets(EditViewModel editor)
-        => editor.FindToolTab<FileBrowserTabViewModel>(tab => tab.IsProjectAssetsView.Value) is not null;
+    private static bool ShowsProjectAssets(EditViewModel editor) =>
+        editor.FindToolTab<FileBrowserTabViewModel>(tab => tab.IsProjectAssetsView.Value) is not null;
 
     // What a command can change in an editor.
-    private static string Describe(EditViewModel editor) => string.Join(Environment.NewLine,
-        $"{editor.Scene.Children.Count} clips, {Selection(editor).SelectedElements.Count} selected, {editor.Scene.Markers.Count} markers",
-        $"{editor.HistoryManager.UndoCount} to undo, {editor.HistoryManager.RedoCount} to redo, unsaved: {editor.HasUnsavedSceneChanges}",
-        $"assets: {ShowsProjectAssets(editor)}",
-        string.Join(", ", editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext.Extension.Name)));
+    private static string Describe(EditViewModel editor) =>
+        string.Join(
+            Environment.NewLine,
+            $"{editor.Scene.Children.Count} clips, {Selection(editor).SelectedElements.Count} selected, {editor.Scene.Markers.Count} markers",
+            $"{editor.HistoryManager.UndoCount} to undo, {editor.HistoryManager.RedoCount} to redo, unsaved: {editor.HasUnsavedSceneChanges}",
+            $"assets: {ShowsProjectAssets(editor)}",
+            string.Join(", ", editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext.Extension.Name))
+        );
 
     private static Task Nothing(EditViewModel editor) => Task.CompletedTask;
 
@@ -963,7 +1078,8 @@ public sealed class WindowCommandsTests
 
     private static Task AddClip(EditViewModel editor) => AddClipAsync(editor, () => new RectShape(), select: false);
 
-    private static Task AddSelectedClip(EditViewModel editor) => AddClipAsync(editor, () => new RectShape(), select: true);
+    private static Task AddSelectedClip(EditViewModel editor) =>
+        AddClipAsync(editor, () => new RectShape(), select: true);
 
     private static async Task AddClipAsync(EditViewModel editor, Func<EngineObject> create, bool select)
     {
@@ -1030,27 +1146,34 @@ public sealed class WindowCommandsTests
         await palette.ExecuteSelectedAsync();
     }
 
-    private static FAContentDialog[] DialogsOn(Window window) => [.. window.GetVisualDescendants().OfType<FAContentDialog>()];
+    private static FAContentDialog[] DialogsOn(Window window) =>
+        [.. window.GetVisualDescendants().OfType<FAContentDialog>()];
 
     private static async Task<TDialog> DialogOnAsync<TDialog>(Window window)
         where TDialog : FAContentDialog
     {
         TDialog? dialog = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            dialog = DialogsOn(window).OfType<TDialog>().SingleOrDefault();
-            return dialog is not null && !dialog.IsAnimating(Visual.OpacityProperty);
-        }, message: $"{typeof(TDialog).Name} did not open on the window.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                dialog = DialogsOn(window).OfType<TDialog>().SingleOrDefault();
+                return dialog is not null && !dialog.IsAnimating(Visual.OpacityProperty);
+            },
+            message: $"{typeof(TDialog).Name} did not open on the window."
+        );
         return dialog!;
     }
 
-    private static void Confirm(FAContentDialog dialog)
-        => HeadlessTestHelpers.Click(dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton"));
+    private static void Confirm(FAContentDialog dialog) =>
+        HeadlessTestHelpers.Click(
+            dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton")
+        );
 
     private static string CreatePicture(Project project)
     {
-        const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        const string Png =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
         string path = Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "picture.png");
         File.WriteAllBytes(path, Convert.FromBase64String(Png));
         return path;
@@ -1063,17 +1186,31 @@ public sealed class WindowCommandsTests
         return file.Object;
     }
 
-    private static bool IsListedAsEnabled(ICommandWindow window, string id)
-        => window.Commands.CommandPalette.FilteredCommands.Single(item => item.Command.Id == id).IsEnabled;
+    private static bool IsListedAsEnabled(ICommandWindow window, string id) =>
+        window.Commands.CommandPalette.FilteredCommands.Single(item => item.Command.Id == id).IsEnabled;
 
     private static bool[] NeedAScene(ICommandWindow window)
     {
         MenuBarViewModel bar = window.Commands.MenuBar;
         ICommand[] commands =
         [
-            bar.CloseFile, bar.RemoveFromProject, bar.RenameScene, bar.ImportMedia, bar.ExportSubtitles, bar.CutLayer, bar.CopyLayer,
-            bar.PasteLayer, bar.DeleteLayer, bar.SelectAll, bar.ShowSceneSettings, bar.RelinkMedia, bar.ShowUndisplayableData,
-            bar.ResetDockLayout, bar.ApplyDockLayout, bar.ApplyBuiltInDockLayout, bar.OpenDockLayoutTab,
+            bar.CloseFile,
+            bar.RemoveFromProject,
+            bar.RenameScene,
+            bar.ImportMedia,
+            bar.ExportSubtitles,
+            bar.CutLayer,
+            bar.CopyLayer,
+            bar.PasteLayer,
+            bar.DeleteLayer,
+            bar.SelectAll,
+            bar.ShowSceneSettings,
+            bar.RelinkMedia,
+            bar.ShowUndisplayableData,
+            bar.ResetDockLayout,
+            bar.ApplyDockLayout,
+            bar.ApplyBuiltInDockLayout,
+            bar.OpenDockLayoutTab,
             Entry(window.Commands, Strings.Scene, Strings.Markers, Strings.ToggleMarker).Command!,
             Entry(window.Commands, Strings.Scene, Strings.Playback, Strings.ToggleLoop).Command!,
         ];
@@ -1081,12 +1218,12 @@ public sealed class WindowCommandsTests
     }
 
     private static bool[] NeedAnEnabledEditor(ICommandWindow window) =>
-    [
-        ((ICommand)window.Commands.MenuBar.ExportSubtitles).CanExecute(null),
-        Entry(window.Commands, Strings.Scene, Strings.Markers, Strings.ToggleMarker).Command!.CanExecute(null),
-        Entry(window.Commands, Strings.Edit, Strings.Delete).EditActionAvailability!.Value.IsEnabled(),
-        window.Commands.TabSwitcher.CanOpen,
-    ];
+        [
+            ((ICommand)window.Commands.MenuBar.ExportSubtitles).CanExecute(null),
+            Entry(window.Commands, Strings.Scene, Strings.Markers, Strings.ToggleMarker).Command!.CanExecute(null),
+            Entry(window.Commands, Strings.Edit, Strings.Delete).EditActionAvailability!.Value.IsEnabled(),
+            window.Commands.TabSwitcher.CanOpen,
+        ];
 
     // Adds a scene to the project and opens its editor, while the main window goes on showing the scene it shows.
     private static Scene AddScene(Project project, string name)
@@ -1170,7 +1307,8 @@ public sealed class WindowCommandsTests
 
         private void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e) => FindTab();
 
-        private void FindTab() => _shownTab.Value = _editors.TabItems.FirstOrDefault(tab => tab.FilePath.Value == _file);
+        private void FindTab() =>
+            _shownTab.Value = _editors.TabItems.FirstOrDefault(tab => tab.FilePath.Value == _file);
 
         public void Dispose()
         {
@@ -1194,7 +1332,12 @@ public sealed class WindowCommandsTests
             SecondWindow = Show(Second, SecondStorage.Object);
             var content = new Border { Focusable = true, Child = SecondButton };
             SecondWindow.Content = content;
-            SecondHandlers = new WindowCommandHandlers(content, Second.Commands, TestShell.Notifications, new ToolWindowLauncher());
+            SecondHandlers = new WindowCommandHandlers(
+                content,
+                Second.Commands,
+                TestShell.Notifications,
+                new ToolWindowLauncher()
+            );
             HeadlessTestHelpers.Render();
         }
 
@@ -1221,7 +1364,12 @@ public sealed class WindowCommandsTests
         // Shown before it gets its content, which skips what MainView does when the app starts.
         private static Window Show(ICommandWindow viewModel, IStorageProvider storage)
         {
-            var window = new Window { DataContext = viewModel, Width = 1000, Height = 700 };
+            var window = new Window
+            {
+                DataContext = viewModel,
+                Width = 1000,
+                Height = 700,
+            };
             TestStorageProviderFactory.SetProvider(window, storage);
             window.Show();
             return window;
@@ -1281,7 +1429,10 @@ public sealed class WindowCommandsTests
             return false;
         }
 
-        public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
+        public override bool TryCreateContext(
+            IEditorContext editorContext,
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = null;
             return false;

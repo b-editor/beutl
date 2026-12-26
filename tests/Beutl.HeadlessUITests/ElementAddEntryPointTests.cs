@@ -59,13 +59,11 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public class ElementAddEntryPointTests
 {
-    private static async Task<(EditViewModel Editor, TimelineTabViewModel Timeline)> OpenEditorForNewScene(
-        string name)
+    private static async Task<(EditViewModel Editor, TimelineTabViewModel Timeline)> OpenEditorForNewScene(string name)
     {
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
         TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()
-                                            ?? throw new InvalidOperationException(
-                                                "The default editor layout did not create a timeline tab.");
+            ?? throw new InvalidOperationException("The default editor layout did not create a timeline tab.");
         return (editor, timeline);
     }
 
@@ -73,8 +71,9 @@ public class ElementAddEntryPointTests
     public async Task TimelineAddElement_Success_AddsAndScrollsWithoutNotification()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-add-entry-success");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-add-entry-success"
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var scrolls = new List<(TimeRange Range, int ZIndex)>();
         using IDisposable subscription = timeline.ScrollTo.Subscribe(scrolls.Add);
@@ -82,7 +81,8 @@ public class ElementAddEntryPointTests
             typeof(RectShape),
             MediaTime.FromSeconds(3),
             MediaTime.FromSeconds(2),
-            4);
+            4
+        );
 
         await timeline.AddElement.ExecuteAsync(description);
         HeadlessTestHelpers.Settle();
@@ -105,22 +105,25 @@ public class ElementAddEntryPointTests
     public async Task LibraryAddScene3D_ComposesTheSampleCubeAndUndoesBothTogether()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("library-add-scene3d");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("library-add-scene3d");
         MediaTime start = MediaTime.FromSeconds(3);
         MediaTime length = MediaTime.FromSeconds(2);
         const int layer = 4;
         int undoCount = editor.HistoryManager.UndoCount;
 
         ElementAddResult result = await timeline.AddElementWithResultAsync(
-            LibraryElementDescription.Create(typeof(Scene3D), start, length, layer));
+            LibraryElementDescription.Create(typeof(Scene3D), start, length, layer)
+        );
         Assert.That(result.IsSuccess, Is.True);
         Element sceneElement = result.Items.Single().PrimaryElement;
         Element cubeElement = result.Elements.Single(element => element != sceneElement);
         Scene3D scene3D = sceneElement.Objects.OfType<Scene3D>().Single();
         Cube3D cube = cubeElement.Objects.OfType<Cube3D>().Single();
 
-        using var compositor = new SceneCompositor(editor.Scene, new SceneRenderServices(TestShell.FontManager)) { DisableResourceShare = true };
+        using var compositor = new SceneCompositor(editor.Scene, new SceneRenderServices(TestShell.FontManager))
+        {
+            DisableResourceShare = true,
+        };
         CompositionFrame frame = compositor.EvaluateGraphics(start);
         Scene3D.Resource sceneResource = frame.Objects.OfType<Scene3D.Resource>().Single();
         var cubeResource = (Cube3D.Resource)sceneResource.Objects.Single();
@@ -135,8 +138,14 @@ public class ElementAddEntryPointTests
             Assert.That(sceneElement.Objects.OfType<PortalObject>().Single().Count.Value, Is.EqualTo(1));
             Assert.That(sceneElement.Name.Value, Is.EqualTo(GraphicsStrings.Scene3D));
             Assert.That(cubeElement.Name.Value, Is.EqualTo(GraphicsStrings.Cube3D));
-            Assert.That(sceneElement.AccentColor.Value, Is.EqualTo(ElementAccentColorGenerator.GenerateColor(typeof(Scene3D).FullName!)));
-            Assert.That(cubeElement.AccentColor.Value, Is.EqualTo(ElementAccentColorGenerator.GenerateColor(typeof(Cube3D).FullName!)));
+            Assert.That(
+                sceneElement.AccentColor.Value,
+                Is.EqualTo(ElementAccentColorGenerator.GenerateColor(typeof(Scene3D).FullName!))
+            );
+            Assert.That(
+                cubeElement.AccentColor.Value,
+                Is.EqualTo(ElementAccentColorGenerator.GenerateColor(typeof(Cube3D).FullName!))
+            );
             AssertCanonicalTransform(scene3D, 0, 0);
             Assert.That(sceneResource.GetOriginal(), Is.SameAs(scene3D));
             Assert.That(cubeResource.GetOriginal(), Is.SameAs(cube));
@@ -163,20 +172,31 @@ public class ElementAddEntryPointTests
         {
             using (editor.HistoryManager.SuppressRecording())
             {
-                editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = blockedLayer }, IsLocked = { Value = true } });
+                editor.Scene.Layers.Add(
+                    new TimelineLayer { ZIndex = { Value = blockedLayer }, IsLocked = { Value = true } }
+                );
             }
         }
         else
         {
             ElementAddResult blocker = await adder.AddAsync(
-                [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(10), blockedLayer,
-                    new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(10),
+                        blockedLayer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ],
+                CancellationToken.None
+            );
             Assert.That(blocker.IsSuccess, Is.True);
         }
 
         ElementAddResult result = await adder.AddAsync(
             [LibraryElementDescription.Create(typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(2), 2)],
-            CancellationToken.None);
+            CancellationToken.None
+        );
         Assert.That(result.IsSuccess, Is.True);
         Element sceneElement = result.Items.Single().PrimaryElement;
         Element cubeElement = result.Elements.Single(element => element.Objects.OfType<Cube3D>().Any());
@@ -200,14 +220,16 @@ public class ElementAddEntryPointTests
     public async Task LibraryAddFlowOperator_CreatesOneElementThatHoldsNothingYet(Type type)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("library-add-flow-operator");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "library-add-flow-operator"
+        );
         MediaTime start = MediaTime.FromSeconds(3);
         MediaTime length = MediaTime.FromSeconds(2);
         const int layer = 4;
 
         ElementAddResult result = await timeline.AddElementWithResultAsync(
-            LibraryElementDescription.Create(type, start, length, layer));
+            LibraryElementDescription.Create(type, start, length, layer)
+        );
         Assert.That(result.IsSuccess, Is.True);
         Element element = result.Elements.Single();
 
@@ -218,7 +240,10 @@ public class ElementAddEntryPointTests
             Assert.That(element.Length.Value, Is.EqualTo(length));
             Assert.That(element.ZIndex.Value, Is.EqualTo(layer));
             Assert.That(element.Name.Value, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(type)));
-            Assert.That(element.AccentColor.Value, Is.EqualTo(ElementAccentColorGenerator.GenerateColor(type.FullName!)));
+            Assert.That(
+                element.AccentColor.Value,
+                Is.EqualTo(ElementAccentColorGenerator.GenerateColor(type.FullName!))
+            );
             AssertFlowOperatorElement(element, type, portalCount: 0);
             if (element.Objects[1] is Drawable drawable)
             {
@@ -238,13 +263,21 @@ public class ElementAddEntryPointTests
         MediaTime length = MediaTime.FromSeconds(4);
         MediaTime blockerStart = MediaTime.FromSeconds(4);
         const int layer = 2;
-        ElementAddResult blocker = await TestShell.AddElementAsync(editor, () => new RectShape(), blockerStart, length, layer);
+        ElementAddResult blocker = await TestShell.AddElementAsync(
+            editor,
+            () => new RectShape(),
+            blockerStart,
+            length,
+            layer
+        );
         Assert.That(blocker.IsSuccess, Is.True);
 
         ElementDescription description = fromLibrary
             ? LibraryElementDescription.Create(typeof(DrawableGroup), start, length, layer)
             : new ElementDescription(start, length, layer, new ElementSource.EngineObject(() => new DrawableGroup()));
-        ElementAddResult result = await editor.GetRequiredService<IElementAdder>().AddAsync([description], CancellationToken.None);
+        ElementAddResult result = await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync([description], CancellationToken.None);
         Assert.That(result.IsSuccess, Is.True);
         Element element = result.Elements.Single();
         using (Assert.EnterMultipleScope())
@@ -270,7 +303,9 @@ public class ElementAddEntryPointTests
         async Task<int> Add(MediaTime start, int layer)
         {
             ElementAddResult result = await adder.AddAsync(
-                [LibraryElementDescription.Create(typeof(DrawableGroup), start, length, layer)], CancellationToken.None);
+                [LibraryElementDescription.Create(typeof(DrawableGroup), start, length, layer)],
+                CancellationToken.None
+            );
             return result.Elements.Single().Objects.OfType<PortalObject>().Single().Count.Value;
         }
 
@@ -290,9 +325,17 @@ public class ElementAddEntryPointTests
 
         async Task<PortalObject> Add(int layer)
         {
-            ElementAddResult result = await editor.GetRequiredService<IElementAdder>().AddAsync(
-                [LibraryElementDescription.Create(typeof(DrawableGroup), MediaTime.Zero, length, layer) with { JoinsGroups = true }],
-                CancellationToken.None);
+            ElementAddResult result = await editor
+                .GetRequiredService<IElementAdder>()
+                .AddAsync(
+                    [
+                        LibraryElementDescription.Create(typeof(DrawableGroup), MediaTime.Zero, length, layer) with
+                        {
+                            JoinsGroups = true,
+                        },
+                    ],
+                    CancellationToken.None
+                );
             return result.Elements.Single().Objects.OfType<PortalObject>().Single();
         }
 
@@ -309,14 +352,25 @@ public class ElementAddEntryPointTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("programmatic-add-flow-operator");
         Scene scene = editor.Scene;
-        ElementAddResult result = await editor.GetRequiredService<IElementAdder>().AddAsync(
-            [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => (EngineObject)Activator.CreateInstance(type)!))], CancellationToken.None);
+        ElementAddResult result = await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(2),
+                        0,
+                        new ElementSource.EngineObject(() => (EngineObject)Activator.CreateInstance(type)!)
+                    ),
+                ],
+                CancellationToken.None
+            );
         Assert.That(result.IsSuccess, Is.True);
         Element original = result.Elements.Single();
         AssertFlowOperatorElement(original, type, portalCount: 0);
 
-        DuplicateOutcome duplicate = editor.GetRequiredService<IElementDuplicateService>()
+        DuplicateOutcome duplicate = editor
+            .GetRequiredService<IElementDuplicateService>()
             .DuplicateAtClickedPosition(scene, [original], MediaTime.FromSeconds(3), 0, null);
         Assert.That(duplicate.Success, Is.True);
 
@@ -355,7 +409,10 @@ public class ElementAddEntryPointTests
         var clipboard = editor.GetRequiredService<IElementClipboardService>();
         var handler = new LayeredFileSourceHandler(companions: false);
         await using var registration = PackageSourceHandlers.Register(
-            editor.ExtensionProvider, handler, ElementSourceHandlerRegistrationMode.Replace);
+            editor.ExtensionProvider,
+            handler,
+            ElementSourceHandlerRegistrationMode.Replace
+        );
         string imagePath = CreatePngFile(editor, "1.png");
         string packagePath = Path.Combine(Path.GetDirectoryName(imagePath)!, "2.package-test");
         await File.WriteAllTextAsync(packagePath, "package data");
@@ -378,8 +435,10 @@ public class ElementAddEntryPointTests
             {
                 Assert.That(outcome.Pasted, Is.True);
                 Assert.That(handler.RequestedLayers, Is.EqualTo(new[] { 3, 3 }));
-                Assert.That(editor.Scene.Children.Select(element => element.Start.Value),
-                    Is.EqualTo(new[] { start, start + MediaTime.FromSeconds(5) }));
+                Assert.That(
+                    editor.Scene.Children.Select(element => element.Start.Value),
+                    Is.EqualTo(new[] { start, start + MediaTime.FromSeconds(5) })
+                );
             }
         }
         finally
@@ -397,7 +456,12 @@ public class ElementAddEntryPointTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("element-property-flow-operator-drop");
-        ElementAddResult result = await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(2));
+        ElementAddResult result = await TestShell.AddElementAsync(
+            editor,
+            () => new RectShape(),
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2)
+        );
         Assert.That(result.IsSuccess, Is.True);
         Element element = result.Elements.Single();
         using var model = new ElementPropertyTabViewModel(editor);
@@ -406,7 +470,9 @@ public class ElementAddEntryPointTests
             ? new EngineObjectPropertyView { DataContext = model.Items.Single() }
             : new ElementPropertyTabView { DataContext = model };
         using var transfer = new DataTransfer();
-        transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(DrawableGroup))));
+        transfer.Add(
+            DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(DrawableGroup)))
+        );
         var args = new DragEventArgs(DragDrop.DropEvent, transfer, target, default, KeyModifiers.None);
 
         target.RaiseEvent(args);
@@ -432,8 +498,10 @@ public class ElementAddEntryPointTests
     private static void AssertCanonicalTransform(Drawable drawable, float x, float y)
     {
         var group = (TransformGroup)drawable.Transform.Value!;
-        Assert.That(group.Children.Select(child => child.GetType()),
-            Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform), typeof(ScaleTransform) }));
+        Assert.That(
+            group.Children.Select(child => child.GetType()),
+            Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform), typeof(ScaleTransform) })
+        );
         var translate = (TranslateTransform)group.Children[0];
         Assert.That(translate.X.Value, Is.EqualTo(x));
         Assert.That(translate.Y.Value, Is.EqualTo(y));
@@ -443,15 +511,19 @@ public class ElementAddEntryPointTests
     public async Task TimelineAddElement_NewDrawable_StartsWithItsTransformsAndTakesThePosition()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-add-entry-transforms");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-add-entry-transforms"
+        );
 
-        await timeline.AddElement.ExecuteAsync(LibraryElementDescription.Create(
-            typeof(RectShape),
-            MediaTime.Zero,
-            MediaTime.FromSeconds(2),
-            0,
-            position: new Beutl.Graphics.Point(30, 40)));
+        await timeline.AddElement.ExecuteAsync(
+            LibraryElementDescription.Create(
+                typeof(RectShape),
+                MediaTime.Zero,
+                MediaTime.FromSeconds(2),
+                0,
+                position: new Beutl.Graphics.Point(30, 40)
+            )
+        );
         HeadlessTestHelpers.Settle();
 
         RectShape shape = editor.Scene.Children.Single().Objects.OfType<RectShape>().Single();
@@ -465,18 +537,22 @@ public class ElementAddEntryPointTests
     public async Task TimelineAddElement_DrawableWithItsOwnTransform_KeepsItAndAddsThePosition()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-add-entry-own-transform");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-add-entry-own-transform"
+        );
         var rotation = new RotationTransform(30);
         var own = new RectShape();
         ((TransformGroup)own.Transform.Value!).Children.Add(rotation);
 
-        await timeline.AddElement.ExecuteAsync(new ElementDescription(
-            MediaTime.Zero,
-            MediaTime.FromSeconds(2),
-            0,
-            new ElementSource.EngineObject(() => own),
-            Position: new Beutl.Graphics.Point(30, 40)));
+        await timeline.AddElement.ExecuteAsync(
+            new ElementDescription(
+                MediaTime.Zero,
+                MediaTime.FromSeconds(2),
+                0,
+                new ElementSource.EngineObject(() => own),
+                Position: new Beutl.Graphics.Point(30, 40)
+            )
+        );
         HeadlessTestHelpers.Settle();
 
         var group = (TransformGroup)own.Transform.Value!;
@@ -494,8 +570,9 @@ public class ElementAddEntryPointTests
     public async Task TimelineAddElement_LockedLayer_ShowsWarningWithoutAddingOrScrolling(Type type)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-add-entry-locked");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-add-entry-locked"
+        );
         using (editor.HistoryManager.SuppressRecording())
         {
             editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
@@ -505,11 +582,9 @@ public class ElementAddEntryPointTests
         var scrolls = new List<(TimeRange Range, int ZIndex)>();
         using IDisposable subscription = timeline.ScrollTo.Subscribe(scrolls.Add);
 
-        await timeline.AddElement.ExecuteAsync(LibraryElementDescription.Create(
-            type,
-            MediaTime.Zero,
-            MediaTime.FromSeconds(2),
-            2));
+        await timeline.AddElement.ExecuteAsync(
+            LibraryElementDescription.Create(type, MediaTime.Zero, MediaTime.FromSeconds(2), 2)
+        );
         HeadlessTestHelpers.Settle();
 
         Notification notification = notifications.Single();
@@ -531,16 +606,22 @@ public class ElementAddEntryPointTests
 
         TimelineTabViewModel.ShowPasteFailure(TestShell.Notifications, new LockedElementLayerFailure(1));
         TimelineTabViewModel.ShowPasteFailure(TestShell.Notifications, new ElementSceneNotSavedFailure());
-        TimelineTabViewModel.ShowPasteFailure(TestShell.Notifications, new InvalidElementMaterializationFailure("failed"));
+        TimelineTabViewModel.ShowPasteFailure(
+            TestShell.Notifications,
+            new InvalidElementMaterializationFailure("failed")
+        );
 
         Assert.That(
             notifications.All.Select(notification => (notification.Type, notification.Title, notification.Message)),
-            Is.EqualTo(new[]
-            {
-                (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked),
-                (NotificationType.Warning, Strings.Paste, Strings.Paste_ProjectNotSaved),
-                (NotificationType.Error, Strings.AddElement, MessageStrings.UnexpectedError),
-            }));
+            Is.EqualTo(
+                new[]
+                {
+                    (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked),
+                    (NotificationType.Warning, Strings.Paste, Strings.Paste_ProjectNotSaved),
+                    (NotificationType.Error, Strings.AddElement, MessageStrings.UnexpectedError),
+                }
+            )
+        );
     }
 
     [Test]
@@ -552,29 +633,38 @@ public class ElementAddEntryPointTests
 
         SceneFileDrop.ReportFailure(notifications, new LockedElementLayerFailure(1), logger);
         SceneFileDrop.ReportFailure(notifications, new ElementSceneNotSavedFailure(), logger);
-        SceneFileDrop.ReportFailure(notifications, new UnsupportedElementSourceFailure(typeof(ElementSource.File)), logger);
+        SceneFileDrop.ReportFailure(
+            notifications,
+            new UnsupportedElementSourceFailure(typeof(ElementSource.File)),
+            logger
+        );
         SceneFileDrop.ReportFailure(notifications, new InvalidElementMaterializationFailure("failed"), logger);
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 notifications.All.Select(notification => (notification.Type, notification.Title, notification.Message)),
-                Is.EqualTo(new[]
-                {
-                    (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked),
-                    (NotificationType.Warning, Strings.AddElement, Strings.Paste_ProjectNotSaved),
-                    (NotificationType.Warning, Strings.AddElement, Strings.Unsupported),
-                    (NotificationType.Error, Strings.AddElement, MessageStrings.UnexpectedError),
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked),
+                        (NotificationType.Warning, Strings.AddElement, Strings.Paste_ProjectNotSaved),
+                        (NotificationType.Warning, Strings.AddElement, Strings.Unsupported),
+                        (NotificationType.Error, Strings.AddElement, MessageStrings.UnexpectedError),
+                    }
+                )
+            );
             Assert.That(entries.Count(e => e.Level == Microsoft.Extensions.Logging.LogLevel.Warning), Is.EqualTo(1));
             Assert.That(entries.Count(e => e.Level >= Microsoft.Extensions.Logging.LogLevel.Error), Is.EqualTo(1));
         });
     }
 
-    private sealed class DropCapturingLogger(List<(Microsoft.Extensions.Logging.LogLevel Level, string Message)> entries)
-        : Microsoft.Extensions.Logging.ILogger
+    private sealed class DropCapturingLogger(
+        List<(Microsoft.Extensions.Logging.LogLevel Level, string Message)> entries
+    ) : Microsoft.Extensions.Logging.ILogger
     {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
 
@@ -583,7 +673,8 @@ public class ElementAddEntryPointTests
             Microsoft.Extensions.Logging.EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             entries.Add((logLevel, formatter(state, exception)));
         }
@@ -593,18 +684,23 @@ public class ElementAddEntryPointTests
     public async Task TimelineAddElement_GeneralFailure_ShowsErrorWithoutAddingOrScrolling()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-add-entry-failure");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-add-entry-failure"
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var scrolls = new List<(TimeRange Range, int ZIndex)>();
         using IDisposable subscription = timeline.ScrollTo.Subscribe(scrolls.Add);
 
-        await timeline.AddElement.ExecuteAsync(new ElementDescription(
-            MediaTime.Zero,
-            MediaTime.FromSeconds(2),
-            0,
-            new ElementSource.EngineObject(
-                static () => throw new InvalidOperationException("Injected element factory failure."))));
+        await timeline.AddElement.ExecuteAsync(
+            new ElementDescription(
+                MediaTime.Zero,
+                MediaTime.FromSeconds(2),
+                0,
+                new ElementSource.EngineObject(static () =>
+                    throw new InvalidOperationException("Injected element factory failure.")
+                )
+            )
+        );
         HeadlessTestHelpers.Settle();
 
         Notification notification = notifications.Single();
@@ -625,8 +721,9 @@ public class ElementAddEntryPointTests
     public async Task TimelineAddElement_ExpectedRefusal_ShowsWarningWithoutAddingOrScrolling(bool suspended)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-add-entry-refused");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-add-entry-refused"
+        );
         string file = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "notes.unknown");
         await File.WriteAllTextAsync(file, "not a medium");
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -636,10 +733,15 @@ public class ElementAddEntryPointTests
         editor.IsEnabled.Value = !suspended;
         try
         {
-            await timeline.AddElementsWithResultAsync(
-            [
-                new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 0,
-                    suspended ? new ElementSource.EngineObject(static () => new RectShape()) : new ElementSource.File(file)),
+            await timeline.AddElementsWithResultAsync([
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(2),
+                    0,
+                    suspended
+                        ? new ElementSource.EngineObject(static () => new RectShape())
+                        : new ElementSource.File(file)
+                ),
             ]);
             HeadlessTestHelpers.Settle();
         }
@@ -656,7 +758,10 @@ public class ElementAddEntryPointTests
             Assert.That(scrolls, Is.Empty);
             Assert.That(notification.Type, Is.EqualTo(NotificationType.Warning));
             Assert.That(notification.Title, Is.EqualTo(Strings.AddElement));
-            Assert.That(notification.Message, Is.EqualTo(suspended ? Strings.Output_WorkspaceBusy : Strings.Unsupported));
+            Assert.That(
+                notification.Message,
+                Is.EqualTo(suspended ? Strings.Output_WorkspaceBusy : Strings.Unsupported)
+            );
         }
     }
 
@@ -664,8 +769,7 @@ public class ElementAddEntryPointTests
     public async Task EditView_DragOverTimelineTab_SelectsItBeforeTheDrop()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-tab-drag-hover");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-tab-drag-hover");
         var dock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)!;
         var timelineDockable = dock.VisibleDockables!.OfType<BeutlToolDockable>()
             .Single(tool => ReferenceEquals(tool.ToolContext, timeline));
@@ -675,14 +779,16 @@ public class ElementAddEntryPointTests
             Content = new EditView { DataContext = editor },
             Width = 1200,
             Height = 750,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
 
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            var tab = window.GetVisualDescendants().OfType<ToolTabStripItem>()
+            var tab = window
+                .GetVisualDescendants()
+                .OfType<ToolTabStripItem>()
                 .Single(item => ReferenceEquals(item.DataContext, timelineDockable));
             var point = HeadlessTestHelpers.Center(tab, window);
             window.MouseMove(point);
@@ -690,11 +796,24 @@ public class ElementAddEntryPointTests
             HeadlessCapture.SaveIfRequested(window, nameof(ElementAddEntryPointTests), "before-drag-hover");
 
             using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(RectShape))));
-            var freeSpace = tab.FindAncestorOfType<ToolTabHeaderPanel>()!.GetVisualDescendants().OfType<Border>()
+            transfer.Add(
+                DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(RectShape)))
+            );
+            var freeSpace = tab.FindAncestorOfType<ToolTabHeaderPanel>()!
+                .GetVisualDescendants()
+                .OfType<Border>()
                 .Single(border => border.Name == "PART_FreeSpace");
-            window.DragDrop(HeadlessTestHelpers.Center(freeSpace, window), RawDragEventType.DragEnter, transfer, DragDropEffects.Copy);
-            Assert.That(dock.ActiveDockable, Is.SameAs(initialTab), "Hovering empty header space keeps the current selection.");
+            window.DragDrop(
+                HeadlessTestHelpers.Center(freeSpace, window),
+                RawDragEventType.DragEnter,
+                transfer,
+                DragDropEffects.Copy
+            );
+            Assert.That(
+                dock.ActiveDockable,
+                Is.SameAs(initialTab),
+                "Hovering empty header space keeps the current selection."
+            );
 
             window.DragDrop(point, RawDragEventType.DragOver, transfer, DragDropEffects.Copy);
             Assert.That(dock.ActiveDockable, Is.SameAs(timelineDockable));
@@ -703,7 +822,10 @@ public class ElementAddEntryPointTests
             HeadlessCapture.SaveIfRequested(window, nameof(ElementAddEntryPointTests), "during-drag-hover");
 
             var timelineView = window.GetVisualDescendants().OfType<TimelineTabView>().Single();
-            var dropPoint = HeadlessTestHelpers.Center(timelineView.FindControl<ScrollViewer>("ContentScroll")!, window);
+            var dropPoint = HeadlessTestHelpers.Center(
+                timelineView.FindControl<ScrollViewer>("ContentScroll")!,
+                window
+            );
             window.DragDrop(dropPoint, RawDragEventType.DragOver, transfer, DragDropEffects.Copy);
             window.DragDrop(dropPoint, RawDragEventType.Drop, transfer, DragDropEffects.Copy);
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.Scene.Children.Count == 1);
@@ -721,10 +843,16 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_FlowOperatorDrop_AddsOneElementThatHoldsNothingYet()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-flow-operator-drop");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-flow-operator-drop"
+        );
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
 
         try
         {
@@ -732,7 +860,9 @@ public class ElementAddEntryPointTests
             HeadlessTestHelpers.Render();
             Panel timelinePanel = view.FindControl<Panel>("TimelinePanel")!;
             using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(DrawableGroup))));
+            transfer.Add(
+                DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(DrawableGroup)))
+            );
             var dropPoint = new AvaPoint(180, timeline.CalculateLayerTop(3) + 5);
             var args = new DragEventArgs(DragDrop.DropEvent, transfer, timelinePanel, dropPoint, KeyModifiers.None);
 
@@ -762,14 +892,18 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_TemplateFileDrop_AddsCompleteTemplateAndScrollsToDropTarget(bool fromStorage)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-template-drop");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-template-drop");
         string templatePath = CreateElementTemplateFile(editor, "dropped-template.json");
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var scrolls = new List<(TimeRange Range, int ZIndex)>();
         using IDisposable subscription = timeline.ScrollTo.Subscribe(scrolls.Add);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
 
         try
         {
@@ -782,14 +916,21 @@ public class ElementAddEntryPointTests
             transfer.Add(DataTransferItem.CreateFile(storageFile));
             var dropPoint = new AvaPoint(180, timeline.CalculateLayerTop(3) + 5);
             if (fromStorage)
-                transfer.Add(DataTransferItem.Create(StorageDragData.Format, new StorageDragData("test", new object(), [], [templatePath], () => true, _ => Task.FromResult(false))));
+                transfer.Add(
+                    DataTransferItem.Create(
+                        StorageDragData.Format,
+                        new StorageDragData(
+                            "test",
+                            new object(),
+                            [],
+                            [templatePath],
+                            () => true,
+                            _ => Task.FromResult(false)
+                        )
+                    )
+                );
             int expectedLayer = timeline.ToLayerNumber(dropPoint.Y);
-            var args = new DragEventArgs(
-                DragDrop.DropEvent,
-                transfer,
-                timelinePanel,
-                dropPoint,
-                KeyModifiers.None);
+            var args = new DragEventArgs(DragDrop.DropEvent, transfer, timelinePanel, dropPoint, KeyModifiers.None);
             Element created = await RaiseDropAndWaitForElement(editor.Scene, timelinePanel, args);
             HeadlessTestHelpers.Settle();
             using (Assert.EnterMultipleScope())
@@ -817,15 +958,21 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SeveralFilesDrop_LinesThemUpInNameOrderInOneUndoStep()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-several-files-drop");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-several-files-drop"
+        );
         var decoder = new WaveDecoderInfo();
         TestShell.Decoders.Register(decoder);
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var scrolls = new List<(TimeRange Range, int ZIndex)>();
         using IDisposable subscription = timeline.ScrollTo.Subscribe(scrolls.Add);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
 
         try
         {
@@ -861,21 +1008,39 @@ public class ElementAddEntryPointTests
 
             MediaTime frame = timeline.ClickedFrame;
             MediaTime length = MediaTime.FromSeconds(5);
-            Element[] pictures = [.. editor.Scene.Children.Where(child => child.Objects.OfType<SourceImage>().Any())
-                .OrderBy(child => child.Start.Value)];
-            Element[] sounds = [.. editor.Scene.Children.Where(child => child.Objects.OfType<SourceSound>().Any())
-                .OrderBy(child => child.Start.Value)];
+            Element[] pictures =
+            [
+                .. editor
+                    .Scene.Children.Where(child => child.Objects.OfType<SourceImage>().Any())
+                    .OrderBy(child => child.Start.Value),
+            ];
+            Element[] sounds =
+            [
+                .. editor
+                    .Scene.Children.Where(child => child.Objects.OfType<SourceSound>().Any())
+                    .OrderBy(child => child.Start.Value),
+            ];
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(args.Handled, Is.True);
                 Assert.That(editor.Scene.Children, Has.Count.EqualTo(5));
-                Assert.That(pictures.Select(p => Path.GetFileName(p.Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath)),
-                    Is.EqualTo(new[] { "1.png", "2.png", "10.png" }));
-                Assert.That(pictures.Select(p => p.Start.Value),
-                    Is.EqualTo(new[] { frame, frame + length, frame + length + length }));
+                Assert.That(
+                    pictures.Select(p =>
+                        Path.GetFileName(p.Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath)
+                    ),
+                    Is.EqualTo(new[] { "1.png", "2.png", "10.png" })
+                );
+                Assert.That(
+                    pictures.Select(p => p.Start.Value),
+                    Is.EqualTo(new[] { frame, frame + length, frame + length + length })
+                );
                 Assert.That(pictures.Select(p => p.ZIndex.Value), Is.All.EqualTo(layer));
-                Assert.That(sounds.Select(s => Path.GetFileName(s.Objects.OfType<SourceSound>().Single().Source.Value!.Uri.LocalPath)),
-                    Is.EqualTo(new[] { "a.wav", "b.wav" }));
+                Assert.That(
+                    sounds.Select(s =>
+                        Path.GetFileName(s.Objects.OfType<SourceSound>().Single().Source.Value!.Uri.LocalPath)
+                    ),
+                    Is.EqualTo(new[] { "a.wav", "b.wav" })
+                );
                 Assert.That(sounds.Select(s => s.Start.Value), Is.EqualTo(new[] { frame, sounds[0].Range.End }));
                 Assert.That(sounds.Select(s => s.ZIndex.Value), Is.All.EqualTo(layer + 1));
                 Assert.That(scrolls.Single().Range, Is.EqualTo(pictures[0].Range));
@@ -904,7 +1069,9 @@ public class ElementAddEntryPointTests
     public async Task FileImport_UsesTheSameLayoutForMixedFilesOnEverySurface(string route, bool useElementSet)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene($"mixed-import-{route}-{useElementSet}");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            $"mixed-import-{route}-{useElementSet}"
+        );
         timeline.Options.Value = timeline.Options.Value with { Scale = 0.23f, Offset = System.Numerics.Vector2.Zero };
         Scene scene = editor.Scene;
         var frameSize = new Beutl.Media.PixelSize(640, 360);
@@ -920,13 +1087,15 @@ public class ElementAddEntryPointTests
             ZIndex = { Value = 8 },
             Name = { Value = "Template card" },
         };
-        templateElement.AddObject(new RectShape
-        {
-            Width = { Value = 120 },
-            Height = { Value = 64 },
-            Fill = { Value = new SolidColorBrush(0xFFF59E0B) },
-            Transform = { Value = new TranslateTransform(20, -15) },
-        });
+        templateElement.AddObject(
+            new RectShape
+            {
+                Width = { Value = 120 },
+                Height = { Value = 64 },
+                Fill = { Value = new SolidColorBrush(0xFFF59E0B) },
+                Transform = { Value = new TranslateTransform(20, -15) },
+            }
+        );
         ICoreSerializable template = templateElement;
         if (useElementSet)
         {
@@ -969,12 +1138,18 @@ public class ElementAddEntryPointTests
         var player = new PlayerView { DataContext = editor.Player };
         var content = new Grid { RowDefinitions = new RowDefinitions("*,260"), Children = { player, timelineView } };
         Grid.SetRow(timelineView, 1);
-        var window = new Window { Content = content, Width = 1050, Height = 720 };
+        var window = new Window
+        {
+            Content = content,
+            Width = 1050,
+            Height = 720,
+        };
         ObjectTemplateItem? savedCaptionTemplate = null;
 
         try
         {
-            if (route == "clipboard") savedCaptionTemplate = await SaveTextTemplateAsync();
+            if (route == "clipboard")
+                savedCaptionTemplate = await SaveTextTemplateAsync();
             window.Show();
             HeadlessTestHelpers.Render(3);
             bool preview = route.StartsWith("preview", StringComparison.Ordinal);
@@ -985,7 +1160,8 @@ public class ElementAddEntryPointTests
             Panel surface = preview
                 ? player.FindControl<Panel>("framePanel")!
                 : timelineView.FindControl<Panel>("TimelinePanel")!;
-            var point = preview ? player.ViewportTransform!.ToPreview(scenePoint)
+            var point = preview
+                ? player.ViewportTransform!.ToPreview(scenePoint)
                 : new AvaPoint(start.TimeToPixel(timeline.Options.Value.Scale), timeline.CalculateLayerTop(2) + 5);
             int layer = preview ? 0 : timeline.ToLayerNumber(point.Y);
             editor.HistoryManager.Commit();
@@ -995,11 +1171,15 @@ public class ElementAddEntryPointTests
             if (fromStorage)
             {
                 consumption = new StorageDragConsumption();
-                transfer.Add(DataTransferItem.Create(StorageDragData.Format,
-                    new StorageDragData("test", new object(), [], paths, () => true, _ => Task.FromResult(false))
-                    {
-                        Consumption = consumption,
-                    }));
+                transfer.Add(
+                    DataTransferItem.Create(
+                        StorageDragData.Format,
+                        new StorageDragData("test", new object(), [], paths, () => true, _ => Task.FromResult(false))
+                        {
+                            Consumption = consumption,
+                        }
+                    )
+                );
             }
             else
             {
@@ -1022,7 +1202,13 @@ public class ElementAddEntryPointTests
             }
             else
             {
-                var args = new DragEventArgs(DragDrop.DropEvent, transfer, preview ? player.image : surface, point, KeyModifiers.None);
+                var args = new DragEventArgs(
+                    DragDrop.DropEvent,
+                    transfer,
+                    preview ? player.image : surface,
+                    point,
+                    KeyModifiers.None
+                );
                 surface.RaiseEvent(args);
                 Assert.That(args.Handled, Is.True);
                 if (consumption is not null)
@@ -1037,14 +1223,19 @@ public class ElementAddEntryPointTests
             Element middle = scene.Children.Single(element => element.Name.Value == "Template card");
             Element last = scene.Children.Single(element => element.Name.Value == "10.png");
             Element audio = scene.Children.Single(element => element.Name.Value == "music.wav");
-            Element subtitle = scene.Children.Single(element => element.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+            Element subtitle = scene.Children.Single(element =>
+                element.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()
+            );
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(first.Start.Value, Is.EqualTo(start));
                 Assert.That(middle.Start.Value, Is.EqualTo(first.Range.End));
                 Assert.That(middle.Length.Value, Is.EqualTo(MediaTime.FromSeconds(7)));
                 Assert.That(last.Start.Value, Is.EqualTo(middle.Range.End));
-                Assert.That(new[] { first, middle, last }.Select(element => element.ZIndex.Value), Is.All.EqualTo(layer));
+                Assert.That(
+                    new[] { first, middle, last }.Select(element => element.ZIndex.Value),
+                    Is.All.EqualTo(layer)
+                );
                 Assert.That(audio.Start.Value, Is.EqualTo(start));
                 Assert.That(audio.ZIndex.Value, Is.EqualTo(layer + (useElementSet ? 3 : 1)));
                 Assert.That(subtitle.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
@@ -1056,7 +1247,9 @@ public class ElementAddEntryPointTests
                 foreach (Element item in new[] { first, last })
                 {
                     var image = item.Objects.OfType<SourceImage>().Single();
-                    var offset = ((TransformGroup)image.Transform.Value!).Children.OfType<TranslateTransform>().Single();
+                    var offset = ((TransformGroup)image.Transform.Value!)
+                        .Children.OfType<TranslateTransform>()
+                        .Single();
                     Assert.That(offset.X.Value, Is.EqualTo(preview ? 80 : 0).Within(0.01));
                     Assert.That(offset.Y.Value, Is.EqualTo(preview ? -50 : 0).Within(0.01));
                 }
@@ -1081,8 +1274,10 @@ public class ElementAddEntryPointTests
             {
                 Ref<Bitmap>? previousFrame = editor.Player.PreviewImage.Value;
                 clock.Seek(MediaTime.FromSeconds(5.5));
-                await HeadlessTestHelpers.WaitUntilAsync(
-                    () => editor.Player.PreviewImage.Value is { } currentFrame && !ReferenceEquals(currentFrame, previousFrame));
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                    editor.Player.PreviewImage.Value is { } currentFrame
+                    && !ReferenceEquals(currentFrame, previousFrame)
+                );
                 HeadlessTestHelpers.Render(4);
                 HeadlessCapture.SaveIfRequested(window, nameof(ElementAddEntryPointTests), $"mixed-files-{route}");
             }
@@ -1095,7 +1290,8 @@ public class ElementAddEntryPointTests
             AppHelper.OverrideTopLevel = null;
             window.Close();
             HeadlessTestHelpers.Settle();
-            if (savedCaptionTemplate is not null) RemoveTemplate(savedCaptionTemplate);
+            if (savedCaptionTemplate is not null)
+                RemoveTemplate(savedCaptionTemplate);
             TestShell.Decoders.Unregister(decoder);
         }
     }
@@ -1107,10 +1303,30 @@ public class ElementAddEntryPointTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("file-import-moved-template");
         MediaTime start = MediaTime.FromSeconds(2);
         MediaTime second = MediaTime.FromSeconds(1);
-        Assert.That((await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero,
-            start + MediaTime.FromSeconds(0.1), 0)).IsSuccess, Is.True);
-        Assert.That((await TestShell.AddElementAsync(editor, () => new RectShape(), start + MediaTime.FromSeconds(1.5),
-            second, 2)).IsSuccess, Is.True);
+        Assert.That(
+            (
+                await TestShell.AddElementAsync(
+                    editor,
+                    () => new RectShape(),
+                    MediaTime.Zero,
+                    start + MediaTime.FromSeconds(0.1),
+                    0
+                )
+            ).IsSuccess,
+            Is.True
+        );
+        Assert.That(
+            (
+                await TestShell.AddElementAsync(
+                    editor,
+                    () => new RectShape(),
+                    start + MediaTime.FromSeconds(1.5),
+                    second,
+                    2
+                )
+            ).IsSuccess,
+            Is.True
+        );
 
         var set = new ElementSet();
         set.Elements.Add(new Element { Length = { Value = second } });
@@ -1125,7 +1341,12 @@ public class ElementAddEntryPointTests
         try
         {
             var importer = editor.GetRequiredService<SceneFileImporter>();
-            SceneFileImportResult? import = await importer.AddAsync(editor.Scene, [template, firstSound, secondSound], start, 0);
+            SceneFileImportResult? import = await importer.AddAsync(
+                editor.Scene,
+                [template, firstSound, secondSound],
+                start,
+                0
+            );
             Assert.That(import?.AddResult.IsSuccess, Is.True);
             ElementAddItemResult templateResult = import!.AddResult.Items[0];
             Element[] audio = [.. import.AddResult.Items.Skip(1).Select(item => item.PrimaryElement)];
@@ -1161,12 +1382,18 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SeveralFilesDrop_TreatsAContainerHoldingOnlySoundAsSound()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-sound-in-video-container-drop");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-sound-in-video-container-drop"
+        );
         var decoder = new SoundInVideoContainerDecoder();
         TestShell.Decoders.Register(decoder);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
 
         try
         {
@@ -1192,13 +1419,19 @@ public class ElementAddEntryPointTests
             HeadlessTestHelpers.Settle();
 
             MediaTime frame = timeline.ClickedFrame;
-            Element[] pictures = [.. editor.Scene.Children.Where(child => child.Objects.OfType<SourceImage>().Any())
-                .OrderBy(child => child.Start.Value)];
+            Element[] pictures =
+            [
+                .. editor
+                    .Scene.Children.Where(child => child.Objects.OfType<SourceImage>().Any())
+                    .OrderBy(child => child.Start.Value),
+            ];
             Element sound = editor.Scene.Children.Single(child => child.Objects.OfType<SourceSound>().Any());
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(pictures.Select(p => p.Start.Value),
-                    Is.EqualTo(new[] { frame, frame + MediaTime.FromSeconds(5) }));
+                Assert.That(
+                    pictures.Select(p => p.Start.Value),
+                    Is.EqualTo(new[] { frame, frame + MediaTime.FromSeconds(5) })
+                );
                 Assert.That(pictures.Select(p => p.ZIndex.Value), Is.All.EqualTo(layer));
                 Assert.That(sound.Start.Value, Is.EqualTo(frame));
                 Assert.That(sound.ZIndex.Value, Is.EqualTo(layer + 1));
@@ -1230,11 +1463,15 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFileDrop_AddsOneTextClipPerCueAboveTheScene()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-drop");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-subtitle-drop");
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
 
         try
         {
@@ -1242,43 +1479,71 @@ public class ElementAddEntryPointTests
             HeadlessTestHelpers.Render();
             Panel timelinePanel = view.FindControl<Panel>("TimelinePanel")!;
             string directory = Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!;
-            await timeline.AddElementWithResultAsync(new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), 2, new ElementSource.EngineObject(() => new RectShape())));
+            await timeline.AddElementWithResultAsync(
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(1),
+                    2,
+                    new ElementSource.EngineObject(() => new RectShape())
+                )
+            );
             HeadlessTestHelpers.Settle();
             string path = Path.Combine(directory, "movie.srt");
-            File.WriteAllText(path, "1\n00:00:01,000 --> 00:00:02,500\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nWorld\n");
+            File.WriteAllText(
+                path,
+                "1\n00:00:01,000 --> 00:00:02,500\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nWorld\n"
+            );
             using IStorageFile file = await GetStorageFile(window, path);
             using var transfer = new DataTransfer();
             transfer.Add(DataTransferItem.CreateFile(file));
             editor.HistoryManager.Commit();
             int undoCount = editor.HistoryManager.UndoCount;
             var args = new DragEventArgs(
-                DragDrop.DropEvent, transfer, timelinePanel, new AvaPoint(500, 5), KeyModifiers.None);
+                DragDrop.DropEvent,
+                transfer,
+                timelinePanel,
+                new AvaPoint(500, 5),
+                KeyModifiers.None
+            );
 
             timelinePanel.RaiseEvent(args);
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount > undoCount);
             HeadlessTestHelpers.Settle();
             HeadlessCapture.SaveIfRequested(window, nameof(ElementAddEntryPointTests), "subtitle-drop");
 
-            Element[] captions = [.. editor.Scene.Children.Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any())
-                .OrderBy(child => child.Start.Value)];
+            Element[] captions =
+            [
+                .. editor
+                    .Scene.Children.Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any())
+                    .OrderBy(child => child.Start.Value),
+            ];
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(args.Handled, Is.True);
-                Assert.That(captions.Select(c => c.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value),
-                    Is.EqualTo(new[] { "Hello", "World" }));
-                Assert.That(captions.Select(c => c.Range), Is.EqualTo(new[]
-                {
-                    new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5)),
-                    new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(1)),
-                }));
+                Assert.That(
+                    captions.Select(c => c.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value),
+                    Is.EqualTo(new[] { "Hello", "World" })
+                );
+                Assert.That(
+                    captions.Select(c => c.Range),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5)),
+                            new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(1)),
+                        }
+                    )
+                );
                 Assert.That(captions.Select(c => c.ZIndex.Value), Is.All.EqualTo(3));
                 Assert.That(captions.Select(c => c.Name.Value), Is.All.EqualTo("movie"));
                 Assert.That(notifications.All, Is.Empty);
             }
 
             Assert.That(editor.HistoryManager.Undo(), Is.True);
-            Assert.That(editor.Scene.Children.Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()), Is.Empty);
+            Assert.That(
+                editor.Scene.Children.Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()),
+                Is.Empty
+            );
         }
         finally
         {
@@ -1291,10 +1556,16 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_BrowserDownloadDrop_WaitsForTheFileAndAddsIt()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-browser-download-drop");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-browser-download-drop"
+        );
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
 
         try
         {
@@ -1305,13 +1576,22 @@ public class ElementAddEntryPointTests
             File.WriteAllText(path, "1\n00:00:01,000 --> 00:00:02,500\nHello\n");
 
             var file = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var download = new BrowserDownloadDragData("downloaded.srt", "https://files.example/downloaded.srt", file.Task);
+            var download = new BrowserDownloadDragData(
+                "downloaded.srt",
+                "https://files.example/downloaded.srt",
+                file.Task
+            );
             using var transfer = new DataTransfer();
             DataTransferItem item = DataTransferItem.CreateText(download.SourceUrl);
             item.Set(BrowserDownloadDragData.Format, download);
             transfer.Add(item);
             var args = new DragEventArgs(
-                DragDrop.DropEvent, transfer, timelinePanel, new AvaPoint(500, 5), KeyModifiers.None);
+                DragDrop.DropEvent,
+                transfer,
+                timelinePanel,
+                new AvaPoint(500, 5),
+                KeyModifiers.None
+            );
             editor.HistoryManager.Commit();
             int undoCount = editor.HistoryManager.UndoCount;
 
@@ -1321,10 +1601,15 @@ public class ElementAddEntryPointTests
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount > undoCount);
             HeadlessTestHelpers.Settle();
 
-            Element caption = editor.Scene.Children.Single(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+            Element caption = editor.Scene.Children.Single(child =>
+                child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()
+            );
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(caption.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value, Is.EqualTo("Hello"));
+                Assert.That(
+                    caption.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value,
+                    Is.EqualTo("Hello")
+                );
                 Assert.That(caption.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
                 Assert.That(caption.Range.Duration, Is.EqualTo(MediaTime.FromSeconds(1.5)));
             }
@@ -1340,10 +1625,13 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFile_KeepsTheTimesOfCuesThatOverlap()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-overlap");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-subtitle-overlap"
+        );
         string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "overlap.srt");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             1
             00:00:01,000 --> 00:00:03,000
             first
@@ -1356,21 +1644,30 @@ public class ElementAddEntryPointTests
             00:00:03,500 --> 00:00:05,000
             third
 
-            """);
+            """
+        );
 
         await AddCaptionFilesAsync(timeline, path);
 
         Element[] clips = [.. editor.Scene.Children.OrderBy(child => child.Start.Value)];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(clips.Select(clip => clip.Range), Is.EqualTo(new[]
-            {
-                new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)),
-                new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2)),
-                new TimeRange(MediaTime.FromSeconds(3.5), MediaTime.FromSeconds(1.5)),
-            }));
-            Assert.That(clips.Select(clip => clip.ZIndex.Value), Is.EqualTo(new[] { 0, 1, 0 }),
-                "The third starts after the first ends, so it can share its layer.");
+            Assert.That(
+                clips.Select(clip => clip.Range),
+                Is.EqualTo(
+                    new[]
+                    {
+                        new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)),
+                        new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2)),
+                        new TimeRange(MediaTime.FromSeconds(3.5), MediaTime.FromSeconds(1.5)),
+                    }
+                )
+            );
+            Assert.That(
+                clips.Select(clip => clip.ZIndex.Value),
+                Is.EqualTo(new[] { 0, 1, 0 }),
+                "The third starts after the first ends, so it can share its layer."
+            );
         }
     }
 
@@ -1379,27 +1676,43 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFile_KeepsItsTimesWhenWhatIsDroppedWithItIsPushedUp()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-displaced");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-subtitle-displaced"
+        );
         for (int layer = 0; layer < 3; layer++)
         {
-            await timeline.AddElementWithResultAsync(new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(10), layer, new ElementSource.EngineObject(() => new RectShape())));
+            await timeline.AddElementWithResultAsync(
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(10),
+                    layer,
+                    new ElementSource.EngineObject(() => new RectShape())
+                )
+            );
         }
 
         string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "pushed.srt");
         File.WriteAllText(path, "1\n00:00:05,000 --> 00:00:08,000\nsubtitle\n");
         var picture = new ElementDescription(
-            MediaTime.FromSeconds(1), MediaTime.FromSeconds(5), 0, new ElementSource.EngineObject(() => new RectShape()));
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(5),
+            0,
+            new ElementSource.EngineObject(() => new RectShape())
+        );
 
         await AddCaptionFilesAsync(timeline, [path], [picture]);
 
-        Element text = editor.Scene.Children.Single(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+        Element text = editor.Scene.Children.Single(child =>
+            child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(text.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(3))));
-            Assert.That(text.ZIndex.Value, Is.GreaterThan(editor.Scene.Children.Where(child => child != text).Max(child => child.ZIndex.Value)),
-                "Subtitles stay above the picture they were dropped with.");
+            Assert.That(
+                text.ZIndex.Value,
+                Is.GreaterThan(editor.Scene.Children.Where(child => child != text).Max(child => child.ZIndex.Value)),
+                "Subtitles stay above the picture they were dropped with."
+            );
         }
     }
 
@@ -1408,27 +1721,43 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFile_GoesAroundALockedEmptyLayer()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-locked");
-        await timeline.AddElementWithResultAsync(new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(10), 0, new ElementSource.EngineObject(() => new RectShape())));
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-subtitle-locked");
+        await timeline.AddElementWithResultAsync(
+            new ElementDescription(
+                MediaTime.Zero,
+                MediaTime.FromSeconds(10),
+                0,
+                new ElementSource.EngineObject(() => new RectShape())
+            )
+        );
         editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
         string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "overlap.srt");
-        File.WriteAllText(path, "1\n00:00:01,000 --> 00:00:03,000\nfirst\n\n2\n00:00:02,000 --> 00:00:04,000\nsecond\n");
+        File.WriteAllText(
+            path,
+            "1\n00:00:01,000 --> 00:00:03,000\nfirst\n\n2\n00:00:02,000 --> 00:00:04,000\nsecond\n"
+        );
 
         await AddCaptionFilesAsync(timeline, path);
 
-        Element[] texts = [.. editor.Scene.Children
-            .Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any())
-            .OrderBy(child => child.Start.Value)];
+        Element[] texts =
+        [
+            .. editor
+                .Scene.Children.Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any())
+                .OrderBy(child => child.Start.Value),
+        ];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(texts.Select(text => text.ZIndex.Value), Is.EqualTo(new[] { 1, 3 }));
-            Assert.That(texts.Select(text => text.Range), Is.EqualTo(new[]
-            {
-                new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)),
-                new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2)),
-            }));
+            Assert.That(
+                texts.Select(text => text.Range),
+                Is.EqualTo(
+                    new[]
+                    {
+                        new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)),
+                        new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2)),
+                    }
+                )
+            );
         }
     }
 
@@ -1437,10 +1766,17 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFile_KeepsItsTimesAboveAPictureThatSkippedLockedLayers()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-locked-pushed");
-        await timeline.AddElementWithResultAsync(new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(10), 0, new ElementSource.EngineObject(() => new RectShape())));
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-subtitle-locked-pushed"
+        );
+        await timeline.AddElementWithResultAsync(
+            new ElementDescription(
+                MediaTime.Zero,
+                MediaTime.FromSeconds(10),
+                0,
+                new ElementSource.EngineObject(() => new RectShape())
+            )
+        );
         for (int layer = 1; layer <= 3; layer++)
         {
             editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = layer }, IsLocked = { Value = true } });
@@ -1449,15 +1785,24 @@ public class ElementAddEntryPointTests
         string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "above.srt");
         File.WriteAllText(path, "1\n00:00:05,000 --> 00:00:08,000\nsubtitle\n");
         var picture = new ElementDescription(
-            MediaTime.FromSeconds(1), MediaTime.FromSeconds(5), 0, new ElementSource.EngineObject(() => new RectShape()));
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(5),
+            0,
+            new ElementSource.EngineObject(() => new RectShape())
+        );
 
         await AddCaptionFilesAsync(timeline, [path], [picture]);
 
-        Element text = editor.Scene.Children.Single(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+        Element text = editor.Scene.Children.Single(child =>
+            child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()
+        );
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(editor.Scene.Children.Where(child => child != text).Max(child => child.ZIndex.Value), Is.EqualTo(4),
-                "The picture goes to the first free unlocked layer.");
+            Assert.That(
+                editor.Scene.Children.Where(child => child != text).Max(child => child.ZIndex.Value),
+                Is.EqualTo(4),
+                "The picture goes to the first free unlocked layer."
+            );
             Assert.That(text.ZIndex.Value, Is.EqualTo(5));
             Assert.That(text.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(3))));
         }
@@ -1468,18 +1813,34 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFile_GoesDirectlyAboveWhatWasDroppedWithIt()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-no-gap");
-        await timeline.AddElementWithResultAsync(new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(5), 0, new ElementSource.EngineObject(() => new RectShape())));
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-subtitle-no-gap");
+        await timeline.AddElementWithResultAsync(
+            new ElementDescription(
+                MediaTime.Zero,
+                MediaTime.FromSeconds(5),
+                0,
+                new ElementSource.EngineObject(() => new RectShape())
+            )
+        );
         string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "pictures.srt");
         File.WriteAllText(path, "1\n00:00:01,000 --> 00:00:02,000\nsubtitle\n");
-        ElementDescription[] pictures = [.. Enumerable.Range(0, 10).Select(index => new ElementDescription(
-            MediaTime.FromSeconds(10 + index), MediaTime.FromSeconds(1), 0, new ElementSource.EngineObject(() => new RectShape())))];
+        ElementDescription[] pictures =
+        [
+            .. Enumerable
+                .Range(0, 10)
+                .Select(index => new ElementDescription(
+                    MediaTime.FromSeconds(10 + index),
+                    MediaTime.FromSeconds(1),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                )),
+        ];
 
         await AddCaptionFilesAsync(timeline, [path], pictures);
 
-        Element text = editor.Scene.Children.Single(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+        Element text = editor.Scene.Children.Single(child =>
+            child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()
+        );
         Assert.That(text.ZIndex.Value, Is.EqualTo(1));
     }
 
@@ -1488,8 +1849,7 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFileThatCannotBeRead_LeavesTheRestOfTheDrop()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-mixed");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-subtitle-mixed");
         using var notifications = new NotificationCapture(TestShell.Notifications);
         string directory = Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!;
         string broken = Path.Combine(directory, "broken.srt");
@@ -1502,7 +1862,10 @@ public class ElementAddEntryPointTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(editor.Scene.Children.Single().Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value, Is.EqualTo("good"));
+            Assert.That(
+                editor.Scene.Children.Single().Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value,
+                Is.EqualTo("good")
+            );
             Assert.That(notifications.All.Select(item => item.Message), Has.Exactly(1).Contain("broken.srt"));
             Assert.That(notifications.All.Select(item => item.Message), Has.Exactly(1).Contain("missing.srt"));
         }
@@ -1512,10 +1875,14 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_DroppingSeveralFiles_TakesThemAllBackInOneUndo()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-undo");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-subtitle-undo");
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -1538,20 +1905,30 @@ public class ElementAddEntryPointTests
             editor.HistoryManager.Commit();
             int undoCount = editor.HistoryManager.UndoCount;
 
-            timelinePanel.RaiseEvent(new DragEventArgs(
-                DragDrop.DropEvent, transfer, timelinePanel, new AvaPoint(500, 5), KeyModifiers.None));
+            timelinePanel.RaiseEvent(
+                new DragEventArgs(DragDrop.DropEvent, transfer, timelinePanel, new AvaPoint(500, 5), KeyModifiers.None)
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount > undoCount);
             HeadlessTestHelpers.Settle();
 
-            Element[] texts = [.. editor.Scene.Children.Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any())];
-            Element[] sounds = [.. editor.Scene.Children.Where(child => !child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any())];
+            Element[] texts =
+            [
+                .. editor.Scene.Children.Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()),
+            ];
+            Element[] sounds =
+            [
+                .. editor.Scene.Children.Where(child => !child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()),
+            ];
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
                 Assert.That(texts, Has.Length.EqualTo(2));
                 Assert.That(sounds, Is.Not.Empty);
                 Assert.That(texts.Select(text => text.ZIndex.Value).Distinct().Count(), Is.EqualTo(2));
-                Assert.That(texts.Min(text => text.ZIndex.Value), Is.GreaterThan(sounds.Max(item => item.ZIndex.Value)));
+                Assert.That(
+                    texts.Min(text => text.ZIndex.Value),
+                    Is.GreaterThan(sounds.Max(item => item.ZIndex.Value))
+                );
             }
 
             Assert.That(editor.HistoryManager.Undo(), Is.True);
@@ -1568,8 +1945,7 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFileWithoutCues_SaysSoAndAddsNothing()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-empty");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-subtitle-empty");
         using var notifications = new NotificationCapture(TestShell.Notifications);
         string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "broken.srt");
         File.WriteAllText(path, "this is not a subtitle file");
@@ -1587,15 +1963,19 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFile_KeepsShortCuesShowsTheFirstAndWarnsOfSkippedOnes()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-short");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("timeline-subtitle-short");
         using var notifications = new NotificationCapture(TestShell.Notifications);
         string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "short.srt");
         File.WriteAllText(path, "1\n00:00:03,000 --> 00:00:03,200\nshort\n\n2\nnot a time\nskipped\n");
         (TimeRange Range, int ZIndex)? shown = null;
         using IDisposable subscription = timeline.ScrollTo.Subscribe(value => shown = value);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -1612,7 +1992,11 @@ public class ElementAddEntryPointTests
                 Assert.That(notifications.All.Single().Message, Does.Contain("short.srt"));
             }
         }
-        finally { window.Close(); HeadlessTestHelpers.Settle(); }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     [Test]
@@ -1625,9 +2009,14 @@ public class ElementAddEntryPointTests
         Assert.That(serializer.ImportFile(utf16, CaptionFormats.Srt).Document![0].Text, Is.EqualTo("こんにちは"));
     }
 
-    private static CaptionDocumentSerializer CreateCaptionSerializer()
-        => CaptionCatalog.ComposeWithDefaultElementFactory(
-            "Default", [], new DefaultTextCaptionElementFactory(Beutl.Media.FontFamily.Default)).Serializer;
+    private static CaptionDocumentSerializer CreateCaptionSerializer() =>
+        CaptionCatalog
+            .ComposeWithDefaultElementFactory(
+                "Default",
+                [],
+                new DefaultTextCaptionElementFactory(Beutl.Media.FontFamily.Default)
+            )
+            .Serializer;
 
     // Windows' code page wins over a regional format that disagrees with it. Other systems have only the locale.
     [Test]
@@ -1663,11 +2052,17 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFileDrop_OneClickOnATemplateAddsTheClipsAndItComesFirstNextTime()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-template");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-subtitle-template"
+        );
         ObjectTemplateItem saved = await SaveTextTemplateAsync();
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         bool overlayPopups = TestAppBuilder.HeadlessOptions.OverlayPopups;
         bool activated = false;
 
@@ -1679,14 +2074,20 @@ public class ElementAddEntryPointTests
             HeadlessTestHelpers.Render();
             string directory = Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!;
             string first = Path.Combine(directory, "first.srt");
-            File.WriteAllText(first, "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nWorld\n");
+            File.WriteAllText(
+                first,
+                "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nWorld\n"
+            );
             string second = Path.Combine(directory, "second.srt");
             File.WriteAllText(second, "1\n00:00:06,000 --> 00:00:07,000\nAgain\n");
             string third = Path.Combine(directory, "third.srt");
             File.WriteAllText(third, "1\n00:00:09,000 --> 00:00:10,000\nOnce more\n");
-            Beutl.Graphics.Shapes.TextBlock[] Texts() => [.. editor.Scene.Children
-                .OrderBy(child => child.Start.Value)
-                .SelectMany(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>())];
+            Beutl.Graphics.Shapes.TextBlock[] Texts() =>
+                [
+                    .. editor
+                        .Scene.Children.OrderBy(child => child.Start.Value)
+                        .SelectMany(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>()),
+                ];
             window.Activated += (_, _) => activated = true;
 
             await RaiseFileDropAsync(window, view, first);
@@ -1709,10 +2110,19 @@ public class ElementAddEntryPointTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(Texts().Select(text => text.Text.Value), Is.EqualTo(new[] { "Hello", "World", "Again", "Once more" }));
+                Assert.That(
+                    Texts().Select(text => text.Text.Value),
+                    Is.EqualTo(new[] { "Hello", "World", "Again", "Once more" })
+                );
                 Assert.That(Texts().Select(text => text.Size.Value), Is.All.EqualTo(123f));
-                Assert.That(firstNames, Is.EqualTo(new[] { Strings.Subtitle_Template, Strings.Subtitle_DefaultTemplate, saved.Name.Value }));
-                Assert.That(secondNames, Is.EqualTo(new[] { Strings.Subtitle_Template, saved.Name.Value, Strings.Subtitle_DefaultTemplate }));
+                Assert.That(
+                    firstNames,
+                    Is.EqualTo(new[] { Strings.Subtitle_Template, Strings.Subtitle_DefaultTemplate, saved.Name.Value })
+                );
+                Assert.That(
+                    secondNames,
+                    Is.EqualTo(new[] { Strings.Subtitle_Template, saved.Name.Value, Strings.Subtitle_DefaultTemplate })
+                );
                 Assert.That(firstOffer[0].IsEffectivelyEnabled, Is.False);
                 Assert.That(window.OpenedPopups, Is.Empty);
                 Assert.That(activated, Is.True);
@@ -1731,11 +2141,17 @@ public class ElementAddEntryPointTests
     public async Task TimelineView_SubtitleFileDrop_DismissingTheMenuAddsNothing()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-dismiss");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-subtitle-dismiss"
+        );
         ObjectTemplateItem saved = await SaveTextTemplateAsync();
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         bool overlayPopups = TestAppBuilder.HeadlessOptions.OverlayPopups;
 
         try
@@ -1775,10 +2191,16 @@ public class ElementAddEntryPointTests
     {
         await TestReset.ResetShellAsync();
         Assume.That(CaptionFileImport.GetTemplates(TestShell.Templates), Has.Count.EqualTo(1));
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("timeline-subtitle-default");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "timeline-subtitle-default"
+        );
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
 
         try
         {
@@ -1803,7 +2225,10 @@ public class ElementAddEntryPointTests
     {
         var text = new Beutl.Graphics.Shapes.TextBlock();
         text.Size.Value = 123f;
-        ObjectTemplateItem? saved = await TestShell.Templates.AddFromInstanceAsync(text, $"subtitle-look-{Guid.NewGuid():N}");
+        ObjectTemplateItem? saved = await TestShell.Templates.AddFromInstanceAsync(
+            text,
+            $"subtitle-look-{Guid.NewGuid():N}"
+        );
         Assert.That(saved, Is.Not.Null);
         return saved!;
     }
@@ -1832,7 +2257,9 @@ public class ElementAddEntryPointTests
 
     private static async Task<FAMenuFlyoutItem[]> WaitForTemplateMenuAsync(Window window)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(() => window.OpenedPopups.Any(popup => popup.Child is FAMenuFlyoutPresenter));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            window.OpenedPopups.Any(popup => popup.Child is FAMenuFlyoutPresenter)
+        );
         HeadlessTestHelpers.Render(3);
         Control presenter = window.OpenedPopups.Single(popup => popup.Child is FAMenuFlyoutPresenter).Child!;
         return [.. presenter.GetVisualDescendants().OfType<FAMenuFlyoutItem>()];
@@ -1877,7 +2304,12 @@ public class ElementAddEntryPointTests
         var view = new PlayerView { DataContext = editor.Player };
         view.image.Width = frameSize.Width;
         view.image.Height = frameSize.Height;
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
 
         try
         {
@@ -1916,8 +2348,10 @@ public class ElementAddEntryPointTests
                 if (element.Objects[1] is PresetTransformFlowOperator preset)
                 {
                     var group = (TransformGroup)preset.Transform.Value!;
-                    Assert.That(group.Children.Select(child => child.GetType()),
-                        Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform) }));
+                    Assert.That(
+                        group.Children.Select(child => child.GetType()),
+                        Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform) })
+                    );
                     var translate = (TranslateTransform)group.Children[0];
                     Assert.That(translate.X.Value, Is.EqualTo(30));
                     Assert.That(translate.Y.Value, Is.EqualTo(-40));
@@ -1942,8 +2376,9 @@ public class ElementAddEntryPointTests
     public async Task MainMenu_ImportMedia_RespectsEditorStateAfterChoosingSubtitleTemplate(bool suspendEditor)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene($"menu-import-media-{suspendEditor}");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            $"menu-import-media-{suspendEditor}"
+        );
         editor.CloseToolTab(timeline);
         MediaTime playhead = MediaTime.FromSeconds(4);
         editor.GetRequiredService<IEditorClock>().Seek(playhead);
@@ -1952,7 +2387,8 @@ public class ElementAddEntryPointTests
         string subtitlePath = Path.Combine(TestShell.ProjectRoot(editor), "subtitles.srt");
         await File.WriteAllTextAsync(subtitlePath, "1\n00:00:01,500 --> 00:00:02,500\nImported subtitle\n");
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        storage.Setup(provider => provider.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()))
+        storage
+            .Setup(provider => provider.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()))
             .ReturnsAsync(new[] { PickedFile(imagePath), PickedFile(subtitlePath) });
 
         var window = new Window { Width = 900, Height = 600 };
@@ -1979,8 +2415,11 @@ public class ElementAddEntryPointTests
             await import.WaitAsync(TimeSpan.FromSeconds(10));
 
             Assert.That(templateClicked, Is.True);
-            storage.Verify(provider => provider.OpenFilePickerAsync(
-                It.Is<FilePickerOpenOptions>(options => options.AllowMultiple)), Times.Once);
+            storage.Verify(
+                provider =>
+                    provider.OpenFilePickerAsync(It.Is<FilePickerOpenOptions>(options => options.AllowMultiple)),
+                Times.Once
+            );
             if (suspendEditor)
             {
                 using (Assert.EnterMultipleScope())
@@ -1994,12 +2433,17 @@ public class ElementAddEntryPointTests
 
             Assert.That(editor.Scene.Children, Has.Count.EqualTo(2));
             Element image = editor.Scene.Children.Single(element => element.Objects.OfType<SourceImage>().Any());
-            Element caption = editor.Scene.Children.Single(element => element.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+            Element caption = editor.Scene.Children.Single(element =>
+                element.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any()
+            );
             var text = caption.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single();
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(image.Start.Value, Is.EqualTo(playhead));
-                Assert.That(caption.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(1))));
+                Assert.That(
+                    caption.Range,
+                    Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(1)))
+                );
                 Assert.That(text.Text.Value, Is.EqualTo("Imported subtitle"));
                 Assert.That(text.Size.Value, Is.EqualTo(123f));
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
@@ -2027,20 +2471,24 @@ public class ElementAddEntryPointTests
     public async Task PlayerView_ImageFileDrop_RoutesThroughTimelineAndScrollsToAddedElement(bool fromStorage)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("player-file-drop");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("player-file-drop");
         string imagePath = CreatePngFile(editor, "dropped-image.png");
         editor.Player.CurrentFrame.Value = MediaTime.FromSeconds(4);
-        editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(new Bitmap(
-            editor.Scene.FrameSize.Value.Width,
-            editor.Scene.FrameSize.Value.Height));
+        editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(
+            new Bitmap(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height)
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var scrolls = new List<(TimeRange Range, int ZIndex)>();
         using IDisposable subscription = timeline.ScrollTo.Subscribe(scrolls.Add);
         var view = new PlayerView { DataContext = editor.Player };
         view.image.Width = editor.Scene.FrameSize.Value.Width;
         view.image.Height = editor.Scene.FrameSize.Value.Height;
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
 
         try
         {
@@ -2048,7 +2496,10 @@ public class ElementAddEntryPointTests
             HeadlessTestHelpers.Render();
             Panel framePanel = view.FindControl<Panel>("framePanel")!;
             Assert.That(framePanel, Is.Not.Null);
-            var previewSize = new Avalonia.Size(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height);
+            var previewSize = new Avalonia.Size(
+                editor.Scene.FrameSize.Value.Width,
+                editor.Scene.FrameSize.Value.Height
+            );
             view.image.Measure(previewSize);
             view.image.Arrange(new Avalonia.Rect(0, 0, previewSize.Width, previewSize.Height));
             Assert.That(view.image.Bounds.Width, Is.GreaterThan(0));
@@ -2058,16 +2509,30 @@ public class ElementAddEntryPointTests
             transfer.Add(DataTransferItem.CreateFile(storageFile));
             var imageCenter = new AvaPoint(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
             if (fromStorage)
-                transfer.Add(DataTransferItem.Create(StorageDragData.Format, new StorageDragData("test", new object(), [], [imagePath], () => true, _ => Task.FromResult(false))));
-            var args = new DragEventArgs(
-                DragDrop.DropEvent,
-                transfer,
-                view.image,
-                imageCenter,
-                KeyModifiers.None);
+                transfer.Add(
+                    DataTransferItem.Create(
+                        StorageDragData.Format,
+                        new StorageDragData(
+                            "test",
+                            new object(),
+                            [],
+                            [imagePath],
+                            () => true,
+                            _ => Task.FromResult(false)
+                        )
+                    )
+                );
+            var args = new DragEventArgs(DragDrop.DropEvent, transfer, view.image, imageCenter, KeyModifiers.None);
             Element created = await RaiseDropAndWaitForElement(editor.Scene, framePanel, args);
             if (fromStorage)
-                Assert.That(Directory.GetFiles(Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "resources", "storage"), "*.png", SearchOption.AllDirectories), Has.Length.EqualTo(1));
+                Assert.That(
+                    Directory.GetFiles(
+                        Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "resources", "storage"),
+                        "*.png",
+                        SearchOption.AllDirectories
+                    ),
+                    Has.Length.EqualTo(1)
+                );
             HeadlessTestHelpers.Settle();
             using (Assert.EnterMultipleScope())
             {
@@ -2093,30 +2558,42 @@ public class ElementAddEntryPointTests
     public async Task PlayerView_BrowserDownloadDrop_WaitsForTheFileAndAddsIt()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("player-browser-download-drop");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "player-browser-download-drop"
+        );
         string imagePath = CreatePngFile(editor, "downloaded-image.png");
         editor.Player.CurrentFrame.Value = MediaTime.FromSeconds(4);
-        editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(new Bitmap(
-            editor.Scene.FrameSize.Value.Width,
-            editor.Scene.FrameSize.Value.Height));
+        editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(
+            new Bitmap(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height)
+        );
         var view = new PlayerView { DataContext = editor.Player };
         view.image.Width = editor.Scene.FrameSize.Value.Width;
         view.image.Height = editor.Scene.FrameSize.Value.Height;
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
 
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             Panel framePanel = view.FindControl<Panel>("framePanel")!;
-            var previewSize = new Avalonia.Size(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height);
+            var previewSize = new Avalonia.Size(
+                editor.Scene.FrameSize.Value.Width,
+                editor.Scene.FrameSize.Value.Height
+            );
             view.image.Measure(previewSize);
             view.image.Arrange(new Avalonia.Rect(0, 0, previewSize.Width, previewSize.Height));
 
             var file = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var download = new BrowserDownloadDragData(
-                "downloaded-image.png", "https://files.example/downloaded-image.png", file.Task);
+                "downloaded-image.png",
+                "https://files.example/downloaded-image.png",
+                file.Task
+            );
             using var transfer = new DataTransfer();
             DataTransferItem item = DataTransferItem.CreateText(download.SourceUrl);
             item.Set(BrowserDownloadDragData.Format, download);
@@ -2126,7 +2603,8 @@ public class ElementAddEntryPointTests
                 transfer,
                 view.image,
                 new AvaPoint(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2),
-                KeyModifiers.None);
+                KeyModifiers.None
+            );
 
             framePanel.RaiseEvent(args);
             Assert.That(args.Handled, Is.True, "the drop is taken before the file exists");
@@ -2153,8 +2631,9 @@ public class ElementAddEntryPointTests
     public async Task PlayerView_DropWithoutTimelineSurfacesLockedAndUnsupportedFailures()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) =
-            await OpenEditorForNewScene("player-drop-without-timeline");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "player-drop-without-timeline"
+        );
         editor.CloseToolTab(timeline);
         Assert.That(editor.FindToolTab<TimelineTabViewModel>(), Is.Null);
         using (editor.HistoryManager.SuppressRecording())
@@ -2164,24 +2643,33 @@ public class ElementAddEntryPointTests
         string imagePath = CreatePngFile(editor, "locked-image.png");
         string unsupportedPath = Path.Combine(
             Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!,
-            "unsupported.drop-test");
+            "unsupported.drop-test"
+        );
         await File.WriteAllTextAsync(unsupportedPath, "unsupported");
         editor.Player.CurrentFrame.Value = MediaTime.Zero;
-        editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(new Bitmap(
-            editor.Scene.FrameSize.Value.Width,
-            editor.Scene.FrameSize.Value.Height));
+        editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(
+            new Bitmap(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height)
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var view = new PlayerView { DataContext = editor.Player };
         view.image.Width = editor.Scene.FrameSize.Value.Width;
         view.image.Height = editor.Scene.FrameSize.Value.Height;
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
 
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             Panel framePanel = view.FindControl<Panel>("framePanel")!;
-            var previewSize = new Avalonia.Size(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height);
+            var previewSize = new Avalonia.Size(
+                editor.Scene.FrameSize.Value.Width,
+                editor.Scene.FrameSize.Value.Height
+            );
             view.image.Measure(previewSize);
             view.image.Arrange(new Avalonia.Rect(0, 0, previewSize.Width, previewSize.Height));
             var imageCenter = new AvaPoint(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
@@ -2194,7 +2682,8 @@ public class ElementAddEntryPointTests
                 lockedTransfer,
                 view.image,
                 imageCenter,
-                KeyModifiers.None);
+                KeyModifiers.None
+            );
             framePanel.RaiseEvent(lockedDrop);
             await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Count >= 1);
 
@@ -2207,7 +2696,8 @@ public class ElementAddEntryPointTests
                 unsupportedTransfer,
                 view.image,
                 imageCenter,
-                KeyModifiers.None);
+                KeyModifiers.None
+            );
             framePanel.RaiseEvent(unsupportedDrop);
             await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Count >= 2);
             HeadlessTestHelpers.Settle();
@@ -2246,21 +2736,34 @@ public class ElementAddEntryPointTests
     public async Task StorageDropReleasesRejectedCopiesAndRetainsAcceptedResources(string target, string outcome)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene($"storage-{target}-{outcome}");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            $"storage-{target}-{outcome}"
+        );
         string image = CreatePngFile(editor, "accepted.png");
         string unsupported = Path.ChangeExtension(image, ".drop-test");
         await File.WriteAllTextAsync(unsupported, "unsupported");
         if (outcome == "locked")
             editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 0 }, IsLocked = { Value = true } });
-        if (target == "player-without-timeline") editor.CloseToolTab(timeline);
+        if (target == "player-without-timeline")
+            editor.CloseToolTab(timeline);
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        var view = target == "timeline" ? (Control)new TimelineTabView { DataContext = timeline } : new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var view =
+            target == "timeline"
+                ? (Control)new TimelineTabView { DataContext = timeline }
+                : new PlayerView { DataContext = editor.Player };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             if (view is PlayerView player)
             {
-                editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(new Bitmap(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height));
+                editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(
+                    new Bitmap(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height)
+                );
                 player.image.Width = editor.Scene.FrameSize.Value.Width;
                 player.image.Height = editor.Scene.FrameSize.Value.Height;
             }
@@ -2268,12 +2771,18 @@ public class ElementAddEntryPointTests
             HeadlessTestHelpers.Render();
             Panel panel = view.FindControl<Panel>(target == "timeline" ? "TimelinePanel" : "framePanel")!;
             using var transfer = new DataTransfer();
-            string[] sources = outcome == "partial" ? [image, unsupported] : [outcome == "locked" ? image : unsupported];
+            string[] sources =
+                outcome == "partial" ? [image, unsupported] : [outcome == "locked" ? image : unsupported];
             var consumption = new StorageDragConsumption();
-            transfer.Add(DataTransferItem.Create(StorageDragData.Format, new StorageDragData("test", new object(), [], sources, () => true, _ => Task.FromResult(false))
-            {
-                Consumption = consumption,
-            }));
+            transfer.Add(
+                DataTransferItem.Create(
+                    StorageDragData.Format,
+                    new StorageDragData("test", new object(), [], sources, () => true, _ => Task.FromResult(false))
+                    {
+                        Consumption = consumption,
+                    }
+                )
+            );
             var args = new DragEventArgs(DragDrop.DropEvent, transfer, panel, new AvaPoint(10, 5), KeyModifiers.None);
             panel.RaiseEvent(args);
             await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
@@ -2283,11 +2792,19 @@ public class ElementAddEntryPointTests
             Assert.That(args.Handled, Is.True);
             Assert.That(editor.Scene.Children, Has.Count.EqualTo(outcome == "partial" ? 1 : 0));
             Assert.That(notifications.All, Has.Count.EqualTo(outcome == "partial" ? 0 : 1));
-            Assert.That(copies.Select(Path.GetFileName), Is.EqualTo(outcome == "partial" ? new[] { "accepted.png" } : Array.Empty<string>()));
-            if (outcome != "partial") Assert.That(Directory.GetDirectories(storage), Is.Empty);
+            Assert.That(
+                copies.Select(Path.GetFileName),
+                Is.EqualTo(outcome == "partial" ? new[] { "accepted.png" } : Array.Empty<string>())
+            );
+            if (outcome != "partial")
+                Assert.That(Directory.GetDirectories(storage), Is.Empty);
             Assert.That(sources.All(File.Exists), Is.True, "The original drag downloads remain untouched.");
         }
-        finally { window.Close(); HeadlessTestHelpers.Settle(); }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     [AvaloniaTest]
@@ -2297,15 +2814,31 @@ public class ElementAddEntryPointTests
     public async Task TimelineStorageDrop_UsesActualClipEndsAndCommitsAsOneBatch(bool companions, bool rejectOne)
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene($"storage-drop-layers-{companions}-{rejectOne}");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            $"storage-drop-layers-{companions}-{rejectOne}"
+        );
         var handler = new LayeredFileSourceHandler(companions);
-        await using var registration = PackageSourceHandlers.Register(editor.ExtensionProvider, handler, ElementSourceHandlerRegistrationMode.Replace);
+        await using var registration = PackageSourceHandlers.Register(
+            editor.ExtensionProvider,
+            handler,
+            ElementSourceHandlerRegistrationMode.Replace
+        );
         string[] sources = rejectOne
-            ? [CreatePngFile(editor, "rejected.png"), CreatePngFile(editor, "first.png"), CreatePngFile(editor, "second.png")]
+            ?
+            [
+                CreatePngFile(editor, "rejected.png"),
+                CreatePngFile(editor, "first.png"),
+                CreatePngFile(editor, "second.png"),
+            ]
             : [CreatePngFile(editor, "first.png"), CreatePngFile(editor, "second.png")];
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -2313,10 +2846,15 @@ public class ElementAddEntryPointTests
             Panel panel = view.FindControl<Panel>("TimelinePanel")!;
             using var transfer = new DataTransfer();
             var consumption = new StorageDragConsumption();
-            transfer.Add(DataTransferItem.Create(StorageDragData.Format, new StorageDragData("test", new object(), [], sources, () => true, _ => Task.FromResult(false))
-            {
-                Consumption = consumption,
-            }));
+            transfer.Add(
+                DataTransferItem.Create(
+                    StorageDragData.Format,
+                    new StorageDragData("test", new object(), [], sources, () => true, _ => Task.FromResult(false))
+                    {
+                        Consumption = consumption,
+                    }
+                )
+            );
             var args = new DragEventArgs(DragDrop.DropEvent, transfer, panel, new AvaPoint(180, 5), KeyModifiers.None);
             panel.RaiseEvent(args);
             await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
@@ -2325,7 +2863,11 @@ public class ElementAddEntryPointTests
             Assert.That(notifications.All, Has.Count.EqualTo(rejectOne ? 1 : 0));
             if (rejectOne)
             {
-                string storage = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "resources", "storage");
+                string storage = Path.Combine(
+                    Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!,
+                    "resources",
+                    "storage"
+                );
                 Assert.That(Directory.GetFileSystemEntries(storage), Is.Empty);
                 Assert.That(editor.Scene.Children, Is.Empty);
             }
@@ -2335,10 +2877,17 @@ public class ElementAddEntryPointTests
                 Assert.That(primary, Has.Length.EqualTo(2));
                 Assert.That(primary[0].Start.Value, Is.EqualTo(timeline.ClickedFrame));
                 Assert.That(primary[1].Start.Value, Is.EqualTo(primary[0].Range.End));
-                Assert.That(editor.Scene.Children.Count(element => element.ZIndex.Value == 1), Is.EqualTo(companions ? 2 : 0));
+                Assert.That(
+                    editor.Scene.Children.Count(element => element.ZIndex.Value == 1),
+                    Is.EqualTo(companions ? 2 : 0)
+                );
             }
         }
-        finally { window.Close(); HeadlessTestHelpers.Settle(); }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     // From cloud storage as from the disk: one clip per cue, above what came with it. The text is in the clips by then,
@@ -2351,51 +2900,97 @@ public class ElementAddEntryPointTests
         (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("storage-drop-subtitle");
         string directory = Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!;
         string subtitle = Path.Combine(directory, "movie.srt");
-        File.WriteAllText(subtitle, "1\n00:00:01,000 --> 00:00:02,000\nfirst\n\n2\n00:00:03,000 --> 00:00:04,000\nsecond\n");
+        File.WriteAllText(
+            subtitle,
+            "1\n00:00:01,000 --> 00:00:02,000\nfirst\n\n2\n00:00:03,000 --> 00:00:04,000\nsecond\n"
+        );
         string picture = CreatePngFile(editor, "beside.png");
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             Panel panel = view.FindControl<Panel>("TimelinePanel")!;
             using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.Create(StorageDragData.Format, new StorageDragData("test", new object(), [], [subtitle, picture], () => true, _ => Task.FromResult(false))));
-            panel.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, panel, new AvaPoint(10, 5), KeyModifiers.None));
+            transfer.Add(
+                DataTransferItem.Create(
+                    StorageDragData.Format,
+                    new StorageDragData(
+                        "test",
+                        new object(),
+                        [],
+                        [subtitle, picture],
+                        () => true,
+                        _ => Task.FromResult(false)
+                    )
+                )
+            );
+            panel.RaiseEvent(
+                new DragEventArgs(DragDrop.DropEvent, transfer, panel, new AvaPoint(10, 5), KeyModifiers.None)
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.Scene.Children.Count == 3);
             string storage = Path.Combine(directory, "resources", "storage");
-            await HeadlessTestHelpers.WaitUntilAsync(() => Directory.GetFiles(storage, "*.srt", SearchOption.AllDirectories).Length == 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                Directory.GetFiles(storage, "*.srt", SearchOption.AllDirectories).Length == 0
+            );
 
-            Element[] texts = [.. editor.Scene.Children
-                .Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any())
-                .OrderBy(child => child.Start.Value)];
+            Element[] texts =
+            [
+                .. editor
+                    .Scene.Children.Where(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any())
+                    .OrderBy(child => child.Start.Value),
+            ];
             Element image = editor.Scene.Children.Except(texts).Single();
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(texts.Select(text => text.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value),
-                    Is.EqualTo(new[] { "first", "second" }));
-                Assert.That(texts.Select(text => text.Start.Value), Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(3) }));
+                Assert.That(
+                    texts.Select(text => text.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value),
+                    Is.EqualTo(new[] { "first", "second" })
+                );
+                Assert.That(
+                    texts.Select(text => text.Start.Value),
+                    Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(3) })
+                );
                 Assert.That(texts.Min(text => text.ZIndex.Value), Is.GreaterThan(image.ZIndex.Value));
-                Assert.That(Directory.GetFiles(storage, "*", SearchOption.AllDirectories).Select(Path.GetFileName), Is.EqualTo(new[] { "beside.png" }));
+                Assert.That(
+                    Directory.GetFiles(storage, "*", SearchOption.AllDirectories).Select(Path.GetFileName),
+                    Is.EqualTo(new[] { "beside.png" })
+                );
                 Assert.That(File.Exists(subtitle), Is.True, "The original drag download remains untouched.");
             }
         }
-        finally { window.Close(); HeadlessTestHelpers.Settle(); }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     [AvaloniaTest]
     public async Task TimelineStorageDrop_SubtitleFile_DismissingTheMenuAddsNothingAndKeepsNoCopies()
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("storage-drop-subtitle-dismiss");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            "storage-drop-subtitle-dismiss"
+        );
         ObjectTemplateItem saved = await SaveTextTemplateAsync();
         string directory = Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!;
         string subtitle = Path.Combine(directory, "movie.srt");
         File.WriteAllText(subtitle, "1\n00:00:01,000 --> 00:00:02,000\nHello\n");
         string picture = CreatePngFile(editor, "beside.png");
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 600,
+        };
         bool overlayPopups = TestAppBuilder.HeadlessOptions.OverlayPopups;
         try
         {
@@ -2403,7 +2998,19 @@ public class ElementAddEntryPointTests
             window.Show();
             HeadlessTestHelpers.Render();
             using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.Create(StorageDragData.Format, new StorageDragData("test", new object(), [], [subtitle, picture], () => true, _ => Task.FromResult(false))));
+            transfer.Add(
+                DataTransferItem.Create(
+                    StorageDragData.Format,
+                    new StorageDragData(
+                        "test",
+                        new object(),
+                        [],
+                        [subtitle, picture],
+                        () => true,
+                        _ => Task.FromResult(false)
+                    )
+                )
+            );
             AvaPoint point = HeadlessTestHelpers.Center(view.FindControl<ScrollViewer>("ContentScroll")!, window);
             window.DragDrop(point, RawDragEventType.DragEnter, transfer, DragDropEffects.Copy);
             window.DragDrop(point, RawDragEventType.DragOver, transfer, DragDropEffects.Copy);
@@ -2412,7 +3019,9 @@ public class ElementAddEntryPointTests
             await WaitForTemplateMenuAsync(window);
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             string storage = Path.Combine(directory, "resources", "storage");
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Directory.Exists(storage) || Directory.GetFiles(storage, "*", SearchOption.AllDirectories).Length == 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !Directory.Exists(storage) || Directory.GetFiles(storage, "*", SearchOption.AllDirectories).Length == 0
+            );
 
             Assert.That(editor.Scene.Children, Is.Empty);
         }
@@ -2440,20 +3049,36 @@ public class ElementAddEntryPointTests
     [TestCase(true, "success", true)]
     [TestCase(false, "busy", true)]
     [TestCase(true, "busy", true)]
-    public async Task StorageEditorDropsCleanStagingAfterSuccessOrRejection(bool playerTarget, string outcome, bool nativeReady)
+    public async Task StorageEditorDropsCleanStagingAfterSuccessOrRejection(
+        bool playerTarget,
+        string outcome,
+        bool nativeReady
+    )
     {
         await TestReset.ResetShellAsync();
-        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene($"storage-pending-drop-{playerTarget}-{outcome}-{nativeReady}");
+        (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene(
+            $"storage-pending-drop-{playerTarget}-{outcome}-{nativeReady}"
+        );
         await using var scope = new CloudStorageIncrementalTests.StorageScope();
-        await scope.LoadFirstAsync(CloudStorageTests.Response(name: outcome == "unsupported" ? "rejected.png" : "dropped.bin", fileSize: 8));
+        await scope.LoadFirstAsync(
+            CloudStorageTests.Response(name: outcome == "unsupported" ? "rejected.png" : "dropped.bin", fileSize: 8)
+        );
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await using var registration = PackageSourceHandlers.Register(editor.ExtensionProvider, new LayeredFileSourceHandler(false), ElementSourceHandlerRegistrationMode.Replace);
+        await using var registration = PackageSourceHandlers.Register(
+            editor.ExtensionProvider,
+            new LayeredFileSourceHandler(false),
+            ElementSourceHandlerRegistrationMode.Replace
+        );
         var source = new CloudStorageView { DataContext = scope.ViewModel };
-        Control target = playerTarget ? new PlayerView { DataContext = editor.Player } : new TimelineTabView { DataContext = timeline };
+        Control target = playerTarget
+            ? new PlayerView { DataContext = editor.Player }
+            : new TimelineTabView { DataContext = timeline };
         editor.Player.CurrentFrame.Value = MediaTime.FromSeconds(4);
         if (target is PlayerView player)
         {
-            editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(new Bitmap(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height));
+            editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(
+                new Bitmap(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height)
+            );
             player.image.Width = editor.Scene.FrameSize.Value.Width;
             player.image.Height = editor.Scene.FrameSize.Value.Height;
         }
@@ -2461,19 +3086,28 @@ public class ElementAddEntryPointTests
         Grid.SetColumn(target, 1);
         layout.Children.Add(source);
         layout.Children.Add(target);
-        var window = new Window { Content = layout, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = layout,
+            Width = 1200,
+            Height = 700,
+        };
         using var notifications = new NotificationCapture(TestShell.Notifications);
         string downloads = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "storage", "downloads");
         string[] originalDownloads = Directory.Exists(downloads) ? Directory.GetDirectories(downloads) : [];
-        using var reservation = outcome == "busy" ? TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation() : null;
-        if (outcome == "busy") Assert.That(reservation, Is.Not.Null);
+        using var reservation =
+            outcome == "busy" ? TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation() : null;
+        if (outcome == "busy")
+            Assert.That(reservation, Is.Not.Null);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             var list = source.FindControl<ListBox>("StorageItems")!;
             AvaPoint start = list.ContainerFromIndex(1)!.TranslatePoint(new AvaPoint(20, 20), window)!.Value;
-            Control surface = target is PlayerView preview ? preview.image : target.FindControl<Panel>("TimelinePanel")!;
+            Control surface = target is PlayerView preview
+                ? preview.image
+                : target.FindControl<Panel>("TimelinePanel")!;
             AvaPoint end = surface.TranslatePoint(new AvaPoint(80, 5), window)!.Value;
             MediaTime droppedFrame = default;
             void CaptureDropPosition()
@@ -2484,8 +3118,12 @@ public class ElementAddEntryPointTests
             source.DragStarter = (_, data) =>
             {
                 Assert.That(nativeReady, Is.True, "A released pointer must not start a native drag.");
-                surface.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data, surface, new AvaPoint(80, 5), KeyModifiers.None)
-                { DragEffects = DragDropEffects.Copy });
+                surface.RaiseEvent(
+                    new DragEventArgs(DragDrop.DropEvent, data, surface, new AvaPoint(80, 5), KeyModifiers.None)
+                    {
+                        DragEffects = DragDropEffects.Copy,
+                    }
+                );
                 CaptureDropPosition();
                 return Task.FromResult(DragDropEffects.Copy);
             };
@@ -2497,31 +3135,50 @@ public class ElementAddEntryPointTests
                 window.MouseUp(end, MouseButton.Left);
                 CaptureDropPosition();
             }
-            Assert.That(scope.Handler.Requests[1].Token.IsCancellationRequested, Is.EqualTo(outcome == "busy" && !nativeReady));
+            Assert.That(
+                scope.Handler.Requests[1].Token.IsCancellationRequested,
+                Is.EqualTo(outcome == "busy" && !nativeReady)
+            );
             Assert.That(editor.Scene.Children, Is.Empty);
-            if (outcome == "cancel") scope.ViewModel.CancelTransfer.Execute();
-            if (outcome == "signout") CloudStorageTests.SignIn(scope.Clients, null);
+            if (outcome == "cancel")
+                scope.ViewModel.CancelTransfer.Execute();
+            if (outcome == "signout")
+                CloudStorageTests.SignIn(scope.Clients, null);
             scope.Handler.Requests[1].Complete("exported");
             string storage = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "resources", "storage");
             if (outcome == "success")
             {
                 await HeadlessTestHelpers.WaitUntilAsync(() => editor.Scene.Children.Count == 1);
                 Assert.That(editor.Scene.Children[0].Start.Value, Is.EqualTo(droppedFrame));
-                Assert.That(File.ReadAllText(Directory.GetFiles(storage, "*.bin", SearchOption.AllDirectories).Single()), Is.EqualTo("exported"));
+                Assert.That(
+                    File.ReadAllText(Directory.GetFiles(storage, "*.bin", SearchOption.AllDirectories).Single()),
+                    Is.EqualTo("exported")
+                );
             }
             else
             {
                 await HeadlessTestHelpers.WaitUntilAsync(() => !scope.ViewModel.IsTransferring.Value);
-                if (outcome is "busy" or "unsupported") await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Count == 1);
+                if (outcome is "busy" or "unsupported")
+                    await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Count == 1);
                 HeadlessTestHelpers.Settle();
                 Assert.That(editor.Scene.Children, Is.Empty);
-                Assert.That(!Directory.Exists(storage) || !Directory.EnumerateFileSystemEntries(storage).Any(), Is.True);
+                Assert.That(
+                    !Directory.Exists(storage) || !Directory.EnumerateFileSystemEntries(storage).Any(),
+                    Is.True
+                );
             }
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Directory.Exists(downloads) || !Directory.GetDirectories(downloads).Except(originalDownloads).Any());
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !Directory.Exists(downloads) || !Directory.GetDirectories(downloads).Except(originalDownloads).Any()
+            );
             Assert.That(notifications.All, Has.Count.EqualTo(outcome is "busy" or "unsupported" ? 1 : 0));
             Assert.That(scope.ViewModel.ActionError.Value, Is.Null);
         }
-        finally { window.MouseUp(new AvaPoint(0, 0), MouseButton.Left); window.Close(); HeadlessTestHelpers.Settle(); }
+        finally
+        {
+            window.MouseUp(new AvaPoint(0, 0), MouseButton.Left);
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     [Test]
@@ -2531,17 +3188,21 @@ public class ElementAddEntryPointTests
             MediaTime.Zero,
             MediaTime.FromSeconds(1),
             0,
-            new ElementSource.EngineObject(() => new RectShape()));
+            new ElementSource.EngineObject(() => new RectShape())
+        );
 
-        foreach (Exception failure in new Exception[]
-                 {
-                     new OperationCanceledException(),
-                     new ObjectDisposedException("editor"),
-                 })
+        foreach (
+            Exception failure in new Exception[]
+            {
+                new OperationCanceledException(),
+                new ObjectDisposedException("editor"),
+            }
+        )
         {
             ElementAddResult? result = await PlayerView.AddPlayerDropAsync(
                 new FailingElementAdder(failure),
-                description);
+                description
+            );
             Assert.That(result, Is.Null);
         }
     }
@@ -2554,13 +3215,18 @@ public class ElementAddEntryPointTests
         EditorTabItem tab = TestShell.Editor.SelectedTabItem.Value!;
         var handler = new BlockingFileSourceHandler();
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await using IAsyncDisposable registration = PackageSourceHandlers.Register(editor.ExtensionProvider, handler, ElementSourceHandlerRegistrationMode.Replace);
+        await using IAsyncDisposable registration = PackageSourceHandlers.Register(
+            editor.ExtensionProvider,
+            handler,
+            ElementSourceHandlerRegistrationMode.Replace
+        );
         var view = new PlayerView();
         var description = new ElementDescription(
             MediaTime.Zero,
             MediaTime.FromSeconds(1),
             0,
-            new ElementSource.File("pending.png"));
+            new ElementSource.File("pending.png")
+        );
 
         Task drop = view.AddElement(editor, description);
         await handler.PreflightStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -2576,17 +3242,24 @@ public class ElementAddEntryPointTests
         });
     }
 
-    private static Task AddCaptionFilesAsync(TimelineTabViewModel timeline, string file)
-        => AddCaptionFilesAsync(timeline, [file], []);
+    private static Task AddCaptionFilesAsync(TimelineTabViewModel timeline, string file) =>
+        AddCaptionFilesAsync(timeline, [file], []);
 
     private static async Task AddCaptionFilesAsync(
-        TimelineTabViewModel timeline, IReadOnlyList<string> files, IReadOnlyList<ElementDescription> others)
+        TimelineTabViewModel timeline,
+        IReadOnlyList<string> files,
+        IReadOnlyList<ElementDescription> others
+    )
     {
         List<ElementDescription> descriptions = [.. others];
         await CaptionFileImport.AppendDescriptionsAsync(
-            timeline.Scene, files, descriptions,
+            timeline.Scene,
+            files,
+            descriptions,
             CaptionPresentationDefaults.CreateDefaultText(Strings.Subtitle_DefaultTemplate),
-            TestShell.Notifications, CancellationToken.None);
+            TestShell.Notifications,
+            CancellationToken.None
+        );
         if (descriptions.Count > 0)
             await timeline.AddElementsWithResultAsync(descriptions);
     }
@@ -2610,7 +3283,8 @@ public class ElementAddEntryPointTests
         string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, fileName);
         File.WriteAllText(
             path,
-            ObjectTemplateItem.ToJson(template).ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            ObjectTemplateItem.ToJson(template).ToJsonString(new JsonSerializerOptions { WriteIndented = true })
+        );
         return path;
     }
 
@@ -2626,19 +3300,18 @@ public class ElementAddEntryPointTests
     private static async Task<IStorageFile> GetStorageFile(Window window, string path)
     {
         return await window.StorageProvider.TryGetFileFromPathAsync(path)
-               ?? throw new InvalidOperationException($"The headless storage provider did not resolve '{path}'.");
+            ?? throw new InvalidOperationException($"The headless storage provider did not resolve '{path}'.");
     }
 
-    private static async Task<Element> RaiseDropAndWaitForElement(
-        Scene scene,
-        Control target,
-        DragEventArgs args)
+    private static async Task<Element> RaiseDropAndWaitForElement(Scene scene, Control target, DragEventArgs args)
     {
         var completion = new TaskCompletionSource<Element>(TaskCreationOptions.RunContinuationsAsynchronously);
         NotifyCollectionChangedEventHandler handler = (_, eventArgs) =>
         {
-            if (eventArgs.Action != NotifyCollectionChangedAction.Add
-                || eventArgs.NewItems?.OfType<Element>().FirstOrDefault() is not { } element)
+            if (
+                eventArgs.Action != NotifyCollectionChangedAction.Add
+                || eventArgs.NewItems?.OfType<Element>().FirstOrDefault() is not { } element
+            )
             {
                 return;
             }
@@ -2661,8 +3334,8 @@ public class ElementAddEntryPointTests
     {
         public ValueTask<ElementAddResult> AddAsync(
             IReadOnlyList<ElementDescription> descriptions,
-            CancellationToken cancellationToken)
-            => ValueTask.FromException<ElementAddResult>(failure);
+            CancellationToken cancellationToken
+        ) => ValueTask.FromException<ElementAddResult>(failure);
     }
 
     private sealed class LayeredFileSourceHandler(bool companions) : IElementSourceHandler
@@ -2671,20 +3344,41 @@ public class ElementAddEntryPointTests
 
         public List<int> RequestedLayers { get; } = [];
 
-        public ValueTask<ElementSourcePreflightResult> PreflightAsync(ElementSourcePreflightContext context, CancellationToken cancellationToken)
+        public ValueTask<ElementSourcePreflightResult> PreflightAsync(
+            ElementSourcePreflightContext context,
+            CancellationToken cancellationToken
+        )
         {
             int layer = context.Description.Layer;
             RequestedLayers.Add(layer);
             if (Path.GetFileName(((ElementSource.File)context.Description.Source).FileName) == "rejected.png")
-                return ValueTask.FromResult(ElementSourcePreflightResult.Rejected(new UnsupportedElementSourceFailure(SourceType)));
-            return ValueTask.FromResult(ElementSourcePreflightResult.Ready(new Preflight(), companions ? [layer, layer + 1] : [layer]));
+                return ValueTask.FromResult(
+                    ElementSourcePreflightResult.Rejected(new UnsupportedElementSourceFailure(SourceType))
+                );
+            return ValueTask.FromResult(
+                ElementSourcePreflightResult.Ready(new Preflight(), companions ? [layer, layer + 1] : [layer])
+            );
         }
 
-        public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(ElementSourceMaterializationContext context, IElementSourcePreflight preflight, CancellationToken cancellationToken)
+        public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
+            ElementSourceMaterializationContext context,
+            IElementSourcePreflight preflight,
+            CancellationToken cancellationToken
+        )
         {
-            Element Create(int layer) => new() { Start = { Value = context.Description.Start }, Length = { Value = context.Description.Length!.Value }, ZIndex = { Value = layer } };
+            Element Create(int layer) =>
+                new()
+                {
+                    Start = { Value = context.Description.Start },
+                    Length = { Value = context.Description.Length!.Value },
+                    ZIndex = { Value = layer },
+                };
             int layer = context.Description.Layer;
-            return ValueTask.FromResult(ElementSourceMaterializationResult.Materialized(new ElementMaterialization(Create(layer), companions ? [Create(layer + 1)] : [])));
+            return ValueTask.FromResult(
+                ElementSourceMaterializationResult.Materialized(
+                    new ElementMaterialization(Create(layer), companions ? [Create(layer + 1)] : [])
+                )
+            );
         }
 
         private sealed class Preflight : IElementSourcePreflight
@@ -2697,14 +3391,14 @@ public class ElementAddEntryPointTests
     {
         public Type SourceType => typeof(ElementSource.File);
 
-        public TaskCompletionSource PreflightStarted { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource PreflightStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public bool MaterializationCalled { get; private set; }
 
         public async ValueTask<ElementSourcePreflightResult> PreflightAsync(
             ElementSourcePreflightContext context,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             PreflightStarted.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
@@ -2714,7 +3408,8 @@ public class ElementAddEntryPointTests
         public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
             ElementSourceMaterializationContext context,
             IElementSourcePreflight preflight,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             MaterializationCalled = true;
             throw new AssertionException("Canceled preflight must not be materialized.");
@@ -2731,10 +3426,9 @@ internal sealed partial class PresetTransformFlowOperator : Drawable, IFlowOpera
 
     public new partial class Resource
     {
-        protected override Beutl.Graphics.Size MeasureCore(Beutl.Graphics.Size availableSize) => Beutl.Graphics.Size.Empty;
+        protected override Beutl.Graphics.Size MeasureCore(Beutl.Graphics.Size availableSize) =>
+            Beutl.Graphics.Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

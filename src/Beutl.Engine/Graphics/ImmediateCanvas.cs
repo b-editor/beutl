@@ -10,8 +10,10 @@ namespace Beutl.Graphics;
 public partial class ImmediateCanvas : IDisposable, IPopable
 {
     private static readonly AsyncLocal<FlushObserverScope?> s_flushObserver = new();
-    private static readonly AsyncLocal<AmbientCanvasScope<DrawableBrushMaterializer>?> s_drawableBrushMaterializer = new();
-    private static readonly AsyncLocal<AmbientCanvasScope<RenderTargetLeaseSession>?> s_renderTargetLeaseSession = new();
+    private static readonly AsyncLocal<AmbientCanvasScope<DrawableBrushMaterializer>?> s_drawableBrushMaterializer =
+        new();
+    private static readonly AsyncLocal<AmbientCanvasScope<RenderTargetLeaseSession>?> s_renderTargetLeaseSession =
+        new();
     private static readonly Lazy<SKRuntimeEffect> s_rectCoverageEffect = new(CreateRectCoverageEffect);
     private static readonly Lazy<SKRuntimeEffect> s_opacityScaleEffect = new(CreateOpacityScaleEffect);
     private static readonly SKSamplingOptions s_bitmapSampling = new(SKCubicResampler.Mitchell);
@@ -22,24 +24,32 @@ public partial class ImmediateCanvas : IDisposable, IPopable
 
     private readonly RenderTarget _renderTargetValue;
     private readonly Dispatcher? _dispatcher;
+
     // Made on first use: most execution views only push a transform and a clip and replay their input.
     private SKPaint? _sharedFillPaint;
     private SKPaint? _sharedStrokePaint;
     private readonly Stack<CanvasPushedState> _states = new();
-    internal bool HasActiveSaveLayer => _states.Any(static state => state is
-        CanvasPushedState.LayerPushedState
-        or CanvasPushedState.MaskPushedState
-        or CanvasPushedState.BlendModePushedState
-        or CanvasPushedState.OpacityPushedState);
+    internal bool HasActiveSaveLayer =>
+        _states.Any(static state =>
+            state
+                is CanvasPushedState.LayerPushedState
+                    or CanvasPushedState.MaskPushedState
+                    or CanvasPushedState.BlendModePushedState
+                    or CanvasPushedState.OpacityPushedState
+        );
     private int _disposeClaimed;
     private Matrix _currentTransform;
+
     // Base CTM = CreateScale(SurfaceDensity); identity when density == 1.
     private readonly Matrix _baseTransform;
+
     // SKCanvas save depth pinning the base CTM. -1 when density == 1 (no base Save).
     // Default -1 so Dispose is safe if the constructor throws before the base Save.
     private readonly int _baseSaveCount = -1;
+
     // Density of the current coordinate space: SurfaceDensity normally, 1 inside PushDeviceSpace().
     private float _currentDensity;
+
     // Base matrix for the Set transform operator: _baseTransform normally, identity inside PushDeviceSpace().
     private Matrix _currentBaseTransform;
     private RenderExecutionSessionToken? _executionToken;
@@ -62,13 +72,24 @@ public partial class ImmediateCanvas : IDisposable, IPopable
     /// The hook that rasterizes a <see cref="DrawableBrush.Resource"/>'s nested content, or
     /// <see langword="null"/> to inherit the ambient one (see <see cref="DrawableBrushMaterializer"/>).
     /// </param>
-    public ImmediateCanvas(RenderTarget renderTarget, RenderIntent intent, float density = 1f,
-        float maxWorkingScale = float.PositiveInfinity, Size logicalSize = default,
-        DrawableBrushMaterializer? drawableBrushMaterializer = null)
-        : this(renderTarget, density, maxWorkingScale, logicalSize, intent, flushOnDispose: true,
-            deviceOrigin: default, drawableBrushMaterializer)
-    {
-    }
+    public ImmediateCanvas(
+        RenderTarget renderTarget,
+        RenderIntent intent,
+        float density = 1f,
+        float maxWorkingScale = float.PositiveInfinity,
+        Size logicalSize = default,
+        DrawableBrushMaterializer? drawableBrushMaterializer = null
+    )
+        : this(
+            renderTarget,
+            density,
+            maxWorkingScale,
+            logicalSize,
+            intent,
+            flushOnDispose: true,
+            deviceOrigin: default,
+            drawableBrushMaterializer
+        ) { }
 
     private ImmediateCanvas(
         RenderTarget renderTarget,
@@ -78,12 +99,12 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         RenderIntent intent,
         bool flushOnDispose,
         PixelPoint deviceOrigin,
-        DrawableBrushMaterializer? drawableBrushMaterializer = null)
+        DrawableBrushMaterializer? drawableBrushMaterializer = null
+    )
     {
         ArgumentNullException.ThrowIfNull(renderTarget);
         if (density <= 0f || !float.IsFinite(density))
-            throw new ArgumentOutOfRangeException(nameof(density), density,
-                "Density must be a positive finite value.");
+            throw new ArgumentOutOfRangeException(nameof(density), density, "Density must be a positive finite value.");
         if (!Enum.IsDefined(intent))
             throw new ArgumentOutOfRangeException(nameof(intent), intent, "Unknown render intent.");
 
@@ -224,16 +245,17 @@ public partial class ImmediateCanvas : IDisposable, IPopable
     /// <param name="bounds">The logical frame the brush maps onto.</param>
     /// <param name="brush">The brush to paint with, or <see langword="null"/> for no paint.</param>
     /// <param name="blendMode">The blend mode to configure.</param>
-    public BrushConstructor CreateBrushConstructor(Rect bounds, Brush.Resource? brush, BlendMode blendMode)
-        => CreateCanvasBrushConstructor(bounds, brush, blendMode, _currentDensity, canvasTotalMatrix: null);
+    public BrushConstructor CreateBrushConstructor(Rect bounds, Brush.Resource? brush, BlendMode blendMode) =>
+        CreateCanvasBrushConstructor(bounds, brush, blendMode, _currentDensity, canvasTotalMatrix: null);
 
     private BrushConstructor CreateCanvasBrushConstructor(
         Rect bounds,
         Brush.Resource? brush,
         BlendMode blendMode,
         float scale,
-        SKMatrix? canvasTotalMatrix)
-        => new(
+        SKMatrix? canvasTotalMatrix
+    ) =>
+        new(
             bounds,
             brush,
             blendMode,
@@ -243,7 +265,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             DrawableBrushMaterializer,
             RenderTargetLeaseSession,
             ResolveCanvasSvgDensity(brush, scale),
-            canvasTotalMatrix);
+            canvasTotalMatrix
+        );
 
     private float ResolveCanvasSvgDensity(Brush.Resource? brush, float fallbackScale)
     {
@@ -280,15 +303,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         float maxWorkingScale,
         Size logicalSize,
         RenderIntent intent,
-        PixelPoint deviceOrigin = default)
-        => new(
-            renderTarget,
-            density,
-            maxWorkingScale,
-            logicalSize,
-            intent,
-            flushOnDispose: false,
-            deviceOrigin);
+        PixelPoint deviceOrigin = default
+    ) => new(renderTarget, density, maxWorkingScale, logicalSize, intent, flushOnDispose: false, deviceOrigin);
 
     /// <summary>
     /// Opens the canvas a custom effect paints into: an executor-managed canvas set up for custom-effect execution
@@ -301,28 +317,19 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         Size logicalSize,
         RenderIntent intent,
         bool executorManaged,
-        DrawableBrushMaterializer? drawableBrushMaterializer)
+        DrawableBrushMaterializer? drawableBrushMaterializer
+    )
     {
         ImmediateCanvas canvas;
         if (executorManaged)
         {
-            canvas = CreateExecutorManaged(
-                renderTarget,
-                density,
-                maxWorkingScale,
-                logicalSize,
-                intent);
+            canvas = CreateExecutorManaged(renderTarget, density, maxWorkingScale, logicalSize, intent);
             canvas._allowDeferredSameContextSampling = true;
             canvas._submitOnDispose = true;
         }
         else
         {
-            canvas = new ImmediateCanvas(
-                renderTarget,
-                intent,
-                density,
-                maxWorkingScale,
-                logicalSize);
+            canvas = new ImmediateCanvas(renderTarget, intent, density, maxWorkingScale, logicalSize);
         }
 
         canvas.DrawableBrushMaterializer = drawableBrushMaterializer;
@@ -336,7 +343,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             if (IsGuardedCallbackCanvas)
             {
                 throw new InvalidOperationException(
-                    "The backing render target cannot be extracted from a guarded callback canvas.");
+                    "The backing render target cannot be extracted from a guarded callback canvas."
+                );
             }
 
             return _renderTargetValue;
@@ -390,10 +398,7 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             return;
         }
 
-        if (transform.SkewX == 0
-            && transform.SkewY == 0
-            && transform.Persp0 == 0
-            && transform.Persp1 == 0)
+        if (transform.SkewX == 0 && transform.SkewY == 0 && transform.Persp0 == 0 && transform.Persp1 == 0)
         {
             // An axis-aligned map takes a rect to a rect, so the covering pixels have an exact
             // preimage. A bound already sitting on the device grid therefore stays untouched.
@@ -402,7 +407,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
                 MathF.Floor(device.Left),
                 MathF.Floor(device.Top),
                 MathF.Ceiling(device.Right),
-                MathF.Ceiling(device.Bottom));
+                MathF.Ceiling(device.Bottom)
+            );
             if (IsFinite(covering))
             {
                 SKRect local = inverse.MapRect(covering);
@@ -424,13 +430,14 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         ClipRect(
             float.IsFinite(horizontal) && float.IsFinite(vertical)
                 ? clip.Inflate(new Thickness(horizontal, vertical))
-                : clip);
+                : clip
+        );
 
-        static bool IsFinite(SKRect rect)
-            => float.IsFinite(rect.Left)
-               && float.IsFinite(rect.Top)
-               && float.IsFinite(rect.Right)
-               && float.IsFinite(rect.Bottom);
+        static bool IsFinite(SKRect rect) =>
+            float.IsFinite(rect.Left)
+            && float.IsFinite(rect.Top)
+            && float.IsFinite(rect.Right)
+            && float.IsFinite(rect.Bottom);
     }
 
     public void ClipPath(Geometry.Resource geometry, ClipOperation operation = ClipOperation.Intersect)
@@ -447,7 +454,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         if (_executionToken is not null && !IsDisposed)
         {
             throw new InvalidOperationException(
-                "Executor-managed callback canvases cannot be disposed by callback code.");
+                "Executor-managed callback canvases cannot be disposed by callback code."
+            );
         }
 
         // Claimed here, not inside CloseCore: Run can return with the cleanup still queued, so a
@@ -459,15 +467,11 @@ public partial class ImmediateCanvas : IDisposable, IPopable
 
         if (!disposing)
         {
-            GpuResourceRelease.DispatchFinalizer(
-                _dispatcher,
-                () => CloseCore(_flushOnDispose, _submitOnDispose));
+            GpuResourceRelease.DispatchFinalizer(_dispatcher, () => CloseCore(_flushOnDispose, _submitOnDispose));
             return;
         }
 
-        GpuResourceRelease.Run(
-            _dispatcher,
-            () => CloseCore(_flushOnDispose, _submitOnDispose));
+        GpuResourceRelease.Run(_dispatcher, () => CloseCore(_flushOnDispose, _submitOnDispose));
     }
 
     private void CloseCore(bool flush, bool submit)
@@ -516,7 +520,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
 
     internal bool CanUseDirectOpacity => _directBlendMode != BlendMode.DstOut && !_productRectangleCoverage;
 
-    internal bool CanUseDirectBlendMode => _directBlendMode is null && _directOpacityFilter is null && !_productRectangleCoverage;
+    internal bool CanUseDirectBlendMode =>
+        _directBlendMode is null && _directOpacityFilter is null && !_productRectangleCoverage;
 
     private void ConfigureStrokePaint(Rect bounds, Pen.Resource? pen, float? scale = null)
     {
@@ -525,11 +530,13 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         if (pen != null && pen.Thickness != 0)
         {
             CreateCanvasBrushConstructor(
-                bounds,
-                pen.Brush,
-                _directBlendMode ?? BlendMode.SrcOver,
-                scale ?? _currentDensity,
-                Canvas.TotalMatrix).ConfigurePaint(SharedStrokePaint);
+                    bounds,
+                    pen.Brush,
+                    _directBlendMode ?? BlendMode.SrcOver,
+                    scale ?? _currentDensity,
+                    Canvas.TotalMatrix
+                )
+                .ConfigurePaint(SharedStrokePaint);
             ApplyDirectOpacityToBrushPaint(SharedStrokePaint);
         }
     }
@@ -538,11 +545,13 @@ public partial class ImmediateCanvas : IDisposable, IPopable
     {
         SharedFillPaint.Reset();
         CreateCanvasBrushConstructor(
-            bounds,
-            brush,
-            _directBlendMode ?? BlendMode.SrcOver,
-            scale ?? _currentDensity,
-            Canvas.TotalMatrix).ConfigurePaint(SharedFillPaint);
+                bounds,
+                brush,
+                _directBlendMode ?? BlendMode.SrcOver,
+                scale ?? _currentDensity,
+                Canvas.TotalMatrix
+            )
+            .ConfigurePaint(SharedFillPaint);
         ApplyDirectOpacityToBrushPaint(SharedFillPaint);
     }
 

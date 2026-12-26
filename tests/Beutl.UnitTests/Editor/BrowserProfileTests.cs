@@ -1,5 +1,4 @@
 ﻿using System.Text.Json;
-
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.UnitTests.TestInfrastructure;
 
@@ -19,7 +18,10 @@ public class BrowserProfileTests
         Assert.That(bookmark.Initial, Is.EqualTo(initial));
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(bookmark));
         Assert.That(json.RootElement.GetProperty("Url").GetString(), Is.EqualTo(url));
-        Assert.That(json.RootElement.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(new[] { "Url", "Title" }));
+        Assert.That(
+            json.RootElement.EnumerateObject().Select(property => property.Name),
+            Is.EquivalentTo(new[] { "Url", "Title" })
+        );
     }
 
     [Test]
@@ -31,18 +33,26 @@ public class BrowserProfileTests
         var profile = new BrowserProfile(path);
         var page = new Uri("https://github.com/b-editor/beutl/blob/main/README.md");
         profile.AddDownload(new Uri("https://example.com/clip.mp4"), Path.Combine(root, "clip.mp4"));
-        profile.AddDownload(page, Path.Combine(root, "README.md"), page, BrowserReferrerPolicy.NoReferrer, generated: true);
+        profile.AddDownload(
+            page,
+            Path.Combine(root, "README.md"),
+            page,
+            BrowserReferrerPolicy.NoReferrer,
+            generated: true
+        );
 
         var restored = new BrowserProfile(path);
         Assert.Multiple(() =>
         {
-            Assert.That(restored.Downloads.Select(record => (record.Url, record.Generated)), Is.EqualTo(new[]
-            {
-                (page.AbsoluteUri, true),
-                ("https://example.com/clip.mp4", false)
-            }));
+            Assert.That(
+                restored.Downloads.Select(record => (record.Url, record.Generated)),
+                Is.EqualTo(new[] { (page.AbsoluteUri, true), ("https://example.com/clip.mp4", false) })
+            );
             // Records saved before the flag existed, and every other download, omit it.
-            Assert.That(File.ReadAllText(path), Does.Contain("\"Generated\":true").And.Not.Contain("\"Generated\":false"));
+            Assert.That(
+                File.ReadAllText(path),
+                Does.Contain("\"Generated\":true").And.Not.Contain("\"Generated\":false")
+            );
         });
     }
 
@@ -60,14 +70,24 @@ public class BrowserProfileTests
         var restored = new BrowserProfile(path);
         Assert.Multiple(() =>
         {
-            Assert.That(restored.Downloads.Select(record => (record.Url, record.Method, record.CanRequestAgain)), Is.EqualTo(new[]
-            {
-                (endpoint.AbsoluteUri, (string?)"POST", false),
-                ("https://example.com/clip.mp4", null, true)
-            }));
+            Assert.That(
+                restored.Downloads.Select(record => (record.Url, record.Method, record.CanRequestAgain)),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (endpoint.AbsoluteUri, (string?)"POST", false),
+                        ("https://example.com/clip.mp4", null, true),
+                    }
+                )
+            );
             // A GET, and every record saved before the method was kept, omits it.
-            Assert.That(File.ReadAllText(path), Does.Contain("\"Method\":\"POST\"").And.Not.Contain("\"Method\":\"GET\"")
-                .And.Not.Contain("\"Method\":null").And.Not.Contain("CanRequestAgain"));
+            Assert.That(
+                File.ReadAllText(path),
+                Does.Contain("\"Method\":\"POST\"")
+                    .And.Not.Contain("\"Method\":\"GET\"")
+                    .And.Not.Contain("\"Method\":null")
+                    .And.Not.Contain("CanRequestAgain")
+            );
         });
     }
 
@@ -82,7 +102,11 @@ public class BrowserProfileTests
         profile.AddBookmark(new Uri("https://example.com/page"), "Updated");
         string media = Path.Combine(root, "clip.mp4");
         File.WriteAllText(media, "test");
-        profile.AddDownload(new Uri("https://example.com/clip.mp4"), media, new Uri("https://referrer.example/page?token=referrer-secret#part"));
+        profile.AddDownload(
+            new Uri("https://example.com/clip.mp4"),
+            media,
+            new Uri("https://referrer.example/page?token=referrer-secret#part")
+        );
         profile.UpdateSettings(BrowserSearchEngine.Bing, false, false);
         profile.AddDownload(new Uri("https://example.com/ignored.mp4"), media);
         var restored = new BrowserProfile(path);
@@ -118,11 +142,26 @@ public class BrowserProfileTests
         string directory = temporary.Path;
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "profile.json");
-        File.WriteAllText(path, JsonSerializer.Serialize(new
-        {
-            Version = 1,
-            Downloads = new[] { new BrowserDownloadRecord("https://example.com/clip.mp4", Path.Combine(directory, "clip.mp4"), DateTimeOffset.UtcNow) { Referrer = referrer } }
-        }));
+        File.WriteAllText(
+            path,
+            JsonSerializer.Serialize(
+                new
+                {
+                    Version = 1,
+                    Downloads = new[]
+                    {
+                        new BrowserDownloadRecord(
+                            "https://example.com/clip.mp4",
+                            Path.Combine(directory, "clip.mp4"),
+                            DateTimeOffset.UtcNow
+                        )
+                        {
+                            Referrer = referrer,
+                        },
+                    },
+                }
+            )
+        );
         var profile = new BrowserProfile(path);
         Assert.That(profile.Downloads, Has.Count.EqualTo(1));
         Assert.That(profile.Downloads.Single().Referrer, Is.EqualTo(expected));
@@ -152,8 +191,10 @@ public class BrowserProfileTests
         using var temporary = new TemporaryDirectory();
         var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
         var edits = new List<string>();
-        profile.Edited += edit => edits.Add(
-            $"+{string.Join(',', edit.Bookmarks.Select(bookmark => bookmark.Title))} -{string.Join(',', edit.RemovedBookmarks)} ={string.Join(',', edit.Settings)}");
+        profile.Edited += edit =>
+            edits.Add(
+                $"+{string.Join(',', edit.Bookmarks.Select(bookmark => bookmark.Title))} -{string.Join(',', edit.RemovedBookmarks)} ={string.Join(',', edit.Settings)}"
+            );
 
         profile.AddBookmark(new Uri("https://example.com/a"), "A");
         profile.AddBookmark(new Uri("https://example.com/a"), "A again");
@@ -167,15 +208,20 @@ public class BrowserProfileTests
         profile.UpdateAdBlockListUrls([BrowserAdBlockFilterStore.EasyListUrl]);
         profile.UpdateAdBlockListUrls(["https://lists.example/ads.txt"]);
 
-        Assert.That(edits, Is.EqualTo(new[]
-        {
-            "+A - =",
-            "+A again - =",
-            "+ -https://example.com/a =",
-            "+ - =Engine,RecordDownloads",
-            "+ - =SuggestionsEnabled,BlockAds",
-            "+ - =AdBlockListUrls",
-        }));
+        Assert.That(
+            edits,
+            Is.EqualTo(
+                new[]
+                {
+                    "+A - =",
+                    "+A again - =",
+                    "+ -https://example.com/a =",
+                    "+ - =Engine,RecordDownloads",
+                    "+ - =SuggestionsEnabled,BlockAds",
+                    "+ - =AdBlockListUrls",
+                }
+            )
+        );
     }
 
     [Test]
@@ -200,8 +246,10 @@ public class BrowserProfileTests
         {
             Assert.That(profile.Bookmarks, Has.Count.EqualTo(BrowserProfile.MaxEntries));
             Assert.That(profile.Bookmarks.Select(bookmark => bookmark.Url), Has.None.EqualTo("https://example.com/0"));
-            Assert.That(edits.Select(edit => (edit.Bookmarks.Single().Title, edit.RemovedBookmarks.Length)),
-                Is.EqualTo(new[] { ("New", 0) }));
+            Assert.That(
+                edits.Select(edit => (edit.Bookmarks.Single().Title, edit.RemovedBookmarks.Length)),
+                Is.EqualTo(new[] { ("New", 0) })
+            );
         });
     }
 
@@ -224,8 +272,7 @@ public class BrowserProfileTests
         profile.SettingsChanged += () => settingsChanges++;
         profile.Bookmarks.CollectionChanged += (_, e) => bookmarkChanges.Add(e.Action);
 
-        bool bookmarks = profile.ReplaceBookmarks(
-        [
+        bool bookmarks = profile.ReplaceBookmarks([
             new BrowserBookmark("https://example.com/new", "New"),
             new BrowserBookmark("https://example.com/a", "A"),
             new BrowserBookmark("https://example.com/c", "C renamed"),
@@ -233,27 +280,43 @@ public class BrowserProfileTests
             new BrowserBookmark("file:///private/file", "File"),
             new BrowserBookmark("https://example.com/a", "A twice"),
         ]);
-        bool settings = profile.ReplaceSettings(BrowserSearchEngine.Bing, false, false, true, ["https://lists.example/ads.txt"]);
+        bool settings = profile.ReplaceSettings(
+            BrowserSearchEngine.Bing,
+            false,
+            false,
+            true,
+            ["https://lists.example/ads.txt"]
+        );
 
         var restored = new BrowserProfile(path);
         Assert.Multiple(() =>
         {
             Assert.That(bookmarks, Is.True);
             Assert.That(settings, Is.True);
-            Assert.That(profile.Bookmarks.Select(bookmark => (bookmark.Url, bookmark.Title)), Is.EqualTo(new[]
-            {
-                ("https://example.com/new", "New"),
-                ("https://example.com/a", "A"),
-                ("https://example.com/c", "C renamed"),
-            }));
+            Assert.That(
+                profile.Bookmarks.Select(bookmark => (bookmark.Url, bookmark.Title)),
+                Is.EqualTo(
+                    new[]
+                    {
+                        ("https://example.com/new", "New"),
+                        ("https://example.com/a", "A"),
+                        ("https://example.com/c", "C renamed"),
+                    }
+                )
+            );
             // The row that stays is the same row: the list is changed in place, not refilled.
             Assert.That(profile.Bookmarks[1], Is.SameAs(kept));
-            Assert.That(bookmarkChanges, Has.None.EqualTo(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+            Assert.That(
+                bookmarkChanges,
+                Has.None.EqualTo(System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
+            );
             Assert.That(settingsChanges, Is.EqualTo(1));
             Assert.That(edits, Is.Zero);
             Assert.That(restored.Bookmarks, Is.EqualTo(profile.Bookmarks));
-            Assert.That((restored.Engine, restored.SuggestionsEnabled, restored.RecordDownloads, restored.BlockAds),
-                Is.EqualTo((BrowserSearchEngine.Bing, false, false, true)));
+            Assert.That(
+                (restored.Engine, restored.SuggestionsEnabled, restored.RecordDownloads, restored.BlockAds),
+                Is.EqualTo((BrowserSearchEngine.Bing, false, false, true))
+            );
             Assert.That(restored.AdBlockListUrls, Is.EqualTo(new[] { "https://lists.example/ads.txt" }));
             Assert.That(restored.Downloads, Has.Count.EqualTo(1));
         });
@@ -265,11 +328,16 @@ public class BrowserProfileTests
         using var temporary = new TemporaryDirectory();
         var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
 
-        profile.ReplaceBookmarks(Enumerable.Range(0, BrowserProfile.MaxEntries + 5)
-            .Select(i => new BrowserBookmark($"https://example.com/{i}", $"Page {i}")));
+        profile.ReplaceBookmarks(
+            Enumerable
+                .Range(0, BrowserProfile.MaxEntries + 5)
+                .Select(i => new BrowserBookmark($"https://example.com/{i}", $"Page {i}"))
+        );
 
-        Assert.That(profile.Bookmarks.Select(bookmark => bookmark.Url),
-            Is.EqualTo(Enumerable.Range(0, BrowserProfile.MaxEntries).Select(i => $"https://example.com/{i}")));
+        Assert.That(
+            profile.Bookmarks.Select(bookmark => bookmark.Url),
+            Is.EqualTo(Enumerable.Range(0, BrowserProfile.MaxEntries).Select(i => $"https://example.com/{i}"))
+        );
     }
 
     [TestCase("{\"Index\":2,\"Count\":4}")]
@@ -282,7 +350,9 @@ public class BrowserProfileTests
     [Test]
     public void SearchEngine_EncodesTermsForChosenProvider()
     {
-        Assert.That(WebSearchSuggestions.CreateSearchUri("C# & 動画", BrowserSearchEngine.Bing).AbsoluteUri,
-            Is.EqualTo("https://www.bing.com/search?q=C%23%20%26%20%E5%8B%95%E7%94%BB"));
+        Assert.That(
+            WebSearchSuggestions.CreateSearchUri("C# & 動画", BrowserSearchEngine.Bing).AbsoluteUri,
+            Is.EqualTo("https://www.bing.com/search?q=C%23%20%26%20%E5%8B%95%E7%94%BB")
+        );
     }
 }

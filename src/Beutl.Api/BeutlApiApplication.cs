@@ -36,13 +36,16 @@ public partial class BeutlApiApplication : IAsyncDisposable
     // Each other server keeps its sign-in in a file named from a hash of its origin, so its tokens are never
     // sent to a different server; a host such as [::1] could not go in a Windows file name as it is.
     public static readonly string BaseUrl = ResolveBaseUrl(Environment.GetEnvironmentVariable("BEUTL_API_BASE_URL"));
-    public static readonly string UserFileName = BaseUrl == DefaultBaseUrl
-        ? "user.json"
-        : $"user.{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUrl)))[..16]}.json";
+    public static readonly string UserFileName =
+        BaseUrl == DefaultBaseUrl
+            ? "user.json"
+            : $"user.{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUrl)))[..16]}.json";
+
     // The folder settings sync keeps its state in, under the home's "sync" folder, kept apart per server like the sign-in.
-    internal static readonly string SettingsSyncServerKey = BaseUrl == DefaultBaseUrl
-        ? "default"
-        : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUrl)))[..16];
+    internal static readonly string SettingsSyncServerKey =
+        BaseUrl == DefaultBaseUrl
+            ? "default"
+            : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUrl)))[..16];
     private readonly HttpClient _httpClient;
     private readonly UpdateConfig _updateConfig;
     private readonly ExtensionProvider _extensionProvider;
@@ -80,15 +83,25 @@ public partial class BeutlApiApplication : IAsyncDisposable
         return metadata;
     });
 
-    public BeutlApiApplication(HttpClient httpClient, ExtensionProvider extensionProvider,
-        ViewConfig viewConfig, UpdateConfig updateConfig, IServiceProvider? services = null)
-        : this(httpClient, extensionProvider, viewConfig, updateConfig, CreatePackageInstallerHttpClient, services: services)
-    {
-    }
+    public BeutlApiApplication(
+        HttpClient httpClient,
+        ExtensionProvider extensionProvider,
+        ViewConfig viewConfig,
+        UpdateConfig updateConfig,
+        IServiceProvider? services = null
+    )
+        : this(
+            httpClient,
+            extensionProvider,
+            viewConfig,
+            updateConfig,
+            CreatePackageInstallerHttpClient,
+            services: services
+        ) { }
 
     // Redirects are followed by PackageInstaller.Download so that every hop can be validated.
-    private static HttpClient CreatePackageInstallerHttpClient()
-        => new(new HttpClientHandler { AllowAutoRedirect = false });
+    private static HttpClient CreatePackageInstallerHttpClient() =>
+        new(new HttpClientHandler { AllowAutoRedirect = false });
 
     // Refit 17 no longer reads numbers from strings or converts enums and object values by default. Keep the JSON
     // Refit 16 used. The explicit resolver lets an ApiException created outside a client,
@@ -116,15 +129,21 @@ public partial class BeutlApiApplication : IAsyncDisposable
         Func<HttpClient> packageInstallerHttpClientFactory,
         Action<AuthenticatedUser>? persistAuthenticatedUser = null,
         IServiceProvider? services = null,
-        DeviceKeyProtector? deviceKeys = null)
+        DeviceKeyProtector? deviceKeys = null
+    )
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(extensionProvider);
         ArgumentNullException.ThrowIfNull(packageInstallerHttpClientFactory);
 
         httpClient.BaseAddress = new Uri(BaseUrl);
-        _httpClient = new HttpClient(new NativeProofHandler(httpClient,
-            () => _authenticatedUser.Value?.GetAuthenticationState().Response, new Uri(BaseUrl)))
+        _httpClient = new HttpClient(
+            new NativeProofHandler(
+                httpClient,
+                () => _authenticatedUser.Value?.GetAuthenticationState().Response,
+                new Uri(BaseUrl)
+            )
+        )
         {
             Timeout = httpClient.Timeout,
         };
@@ -145,10 +164,10 @@ public partial class BeutlApiApplication : IAsyncDisposable
         Files = RestService.For<IFilesClient>(_httpClient, RefitSettings);
         Storage = RestService.For<IStorageClient>(_httpClient, RefitSettings);
         DeveloperPackages = RestService.For<IDeveloperPackagesClient>(_httpClient, RefitSettings);
-        SettingsSync = RestService.For<ISettingsSyncClient>(_httpClient, new RefitSettings
-        {
-            ContentSerializer = new SystemTextJsonContentSerializer(SettingsSyncJson.WireOptions),
-        });
+        SettingsSync = RestService.For<ISettingsSyncClient>(
+            _httpClient,
+            new RefitSettings { ContentSerializer = new SystemTextJsonContentSerializer(SettingsSyncJson.WireOptions) }
+        );
         GitRepositories = RestService.For<IGitRepositoriesClient>(_httpClient, RefitSettings);
         Users = RestService.For<IUsersClient>(_httpClient, RefitSettings);
         Account = RestService.For<IAccountClient>(_httpClient, RefitSettings);
@@ -206,7 +225,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
     // otherwise, return CheckForUpdatesResponse.
     public async Task<(CheckForUpdatesResponse? V1, AppUpdateResponse? V3)> CheckForUpdatesAsync(
         string version,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using CancellationTokenSource lifetimeCts = CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
@@ -219,8 +239,14 @@ public partial class BeutlApiApplication : IAsyncDisposable
         }
 
         var update = await App.GetUpdate(
-            version, metadata.Type, metadata.OS, metadata.Arch,
-            metadata.Standalone, "false", token);
+            version,
+            metadata.Type,
+            metadata.OS,
+            metadata.Arch,
+            metadata.Standalone,
+            "false",
+            token
+        );
         token.ThrowIfCancellationRequested();
         return (null, update);
     }
@@ -235,9 +261,12 @@ public partial class BeutlApiApplication : IAsyncDisposable
     // combine it with their own paths differently.
     private static string ResolveBaseUrl(string? configured)
     {
-        return Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out Uri? uri)
-               && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-               && uri.AbsolutePath == "/" && uri.Query.Length == 0 && uri.Fragment.Length == 0
+        return
+            Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out Uri? uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            && uri.AbsolutePath == "/"
+            && uri.Query.Length == 0
+            && uri.Fragment.Length == 0
             ? uri.AbsoluteUri.TrimEnd('/')
             : DefaultBaseUrl;
     }
@@ -300,7 +329,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
         {
             s_logger.LogWarning(
                 "API application shutdown exceeded {Deadline}; cleanup will continue after callbacks and active leases drain.",
-                DisposalDeadline);
+                DisposalDeadline
+            );
             proxy.TrySetResult();
             _ = ObserveDeferredTeardownAsync(teardown);
         }
@@ -315,8 +345,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
         List<object> disposableResources;
         lock (_disposeGate)
         {
-            disposableResources = _services.Values
-                .Where(lazy => lazy.IsValueCreated)
+            disposableResources = _services
+                .Values.Where(lazy => lazy.IsValueCreated)
                 .Select(lazy => lazy.Value)
                 .Where(resource => resource is IDisposable or IAsyncDisposable)
                 .Distinct(ReferenceEqualityComparer.Instance)
@@ -353,8 +383,7 @@ public partial class BeutlApiApplication : IAsyncDisposable
             cancellationFailure ??= ex;
         }
 
-        await DisposeResourcesAndStateAsync(disposableResources, authenticationSession)
-            .ConfigureAwait(false);
+        await DisposeResourcesAndStateAsync(disposableResources, authenticationSession).ConfigureAwait(false);
 
         if (cancellationFailure is not null)
             throw cancellationFailure;
@@ -362,7 +391,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
 
     private async Task DisposeResourcesAndStateAsync(
         IReadOnlyList<object> disposableResources,
-        CancellationTokenSource? authenticationSession)
+        CancellationTokenSource? authenticationSession
+    )
     {
         foreach (object resource in disposableResources)
         {
@@ -375,10 +405,7 @@ public partial class BeutlApiApplication : IAsyncDisposable
             }
             catch (Exception ex)
             {
-                s_logger.LogWarning(
-                    ex,
-                    "Failed to dispose API resource {ResourceType}.",
-                    resource.GetType());
+                s_logger.LogWarning(ex, "Failed to dispose API resource {ResourceType}.", resource.GetType());
             }
         }
 
@@ -420,17 +447,29 @@ public partial class BeutlApiApplication : IAsyncDisposable
         Register(() => new DiscoverService(this));
         Register(() => _extensionProvider);
         Register(() => new ContextCommandSettingsStore());
-        Register(() => new ContextCommandManager(GetResource<ContextCommandSettingsStore>(),
-            _extensionServices.GetService<Beutl.Services.INotificationService>() ?? new Beutl.Services.NotificationService()));
+        Register(() =>
+            new ContextCommandManager(
+                GetResource<ContextCommandSettingsStore>(),
+                _extensionServices.GetService<Beutl.Services.INotificationService>()
+                    ?? new Beutl.Services.NotificationService()
+            )
+        );
         Register(() => new InstalledPackageRepository());
         Register(() => new AcceptedLicenseManager());
         Register(() => new PackageChangesQueue());
         Register(() => new LibraryService(this));
         Register(() => new HostedGitRepositoryService(this));
         Register(CreatePackageInstaller);
-        Register(() => new PackageManager(
-            GetResource<InstalledPackageRepository>(), GetResource<ExtensionProvider>(),
-            GetResource<ContextCommandManager>(), this, _extensionServices, _updateConfig));
+        Register(() =>
+            new PackageManager(
+                GetResource<InstalledPackageRepository>(),
+                GetResource<ExtensionProvider>(),
+                GetResource<ContextCommandManager>(),
+                this,
+                _extensionServices,
+                _updateConfig
+            )
+        );
     }
 
     private void Register<T>(Func<T> factory)
@@ -449,7 +488,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
                 httpClient,
                 ownsHttpClient: true,
                 GetResource<InstalledPackageRepository>(),
-                this);
+                this
+            );
         }
         catch
         {
@@ -463,14 +503,14 @@ public partial class BeutlApiApplication : IAsyncDisposable
         lock (_disposeGate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken,
-                _lifetimeCts.Token);
+            return CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetimeCts.Token);
         }
     }
 
     internal (T Resource, CancellationTokenSource Lifetime) GetResourceWithLifetime<T>(
-        CancellationToken cancellationToken) where T : IBeutlApiResource
+        CancellationToken cancellationToken
+    )
+        where T : IBeutlApiResource
     {
         lock (_disposeGate)
         {

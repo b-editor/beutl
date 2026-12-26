@@ -18,7 +18,8 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         IReadOnlyDictionary<string, byte[]?> files = await service.ReadFilesAsync(
             new ProjectRevision.Head(),
             ["a.txt", "b.txt"],
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -43,7 +44,8 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         IReadOnlyDictionary<string, byte[]?> files = await service.ReadFilesAsync(
             new ProjectRevision.Head(),
             ["dir/space name.belm", "dir/no such.belm", "日本語.scene"],
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -65,11 +67,13 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         IReadOnlyDictionary<string, byte[]?> after = await service.ReadFilesAsync(
             new ProjectRevision.Commit(second),
             ["a.txt"],
-            CancellationToken.None);
+            CancellationToken.None
+        );
         IReadOnlyDictionary<string, byte[]?> before = await service.ReadFilesAsync(
             new ProjectRevision.ParentOf(second),
             ["a.txt"],
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -88,14 +92,17 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         IReadOnlyDictionary<string, byte[]?> files = await service.ReadFilesAsync(
             new ProjectRevision.ParentOf(root),
             ["x.txt"],
-            CancellationToken.None);
+            CancellationToken.None
+        );
         IReadOnlyList<FileChange> between = await service.GetChangesBetweenAsync(
             new ProjectRevision.ParentOf(root),
             new ProjectRevision.Commit(root),
-            CancellationToken.None);
+            CancellationToken.None
+        );
         IReadOnlyList<FileChange> againstWorkingTree = await service.GetChangesAgainstWorkingTreeAsync(
             new ProjectRevision.ParentOf(root),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         FileChange[] expected =
         [
@@ -116,10 +123,12 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         await CommitFileAsync("a.txt", "a", "first");
         using GitCliVersionControlService service = CreateService();
 
-        await Assert.ThrowsAsync<GitOperationException>(
-            async () => await service.GetChangesAgainstWorkingTreeAsync(
+        await Assert.ThrowsAsync<GitOperationException>(async () =>
+            await service.GetChangesAgainstWorkingTreeAsync(
                 new ProjectRevision.ParentOf("0123456789abcdef0123456789abcdef01234567"),
-                CancellationToken.None));
+                CancellationToken.None
+            )
+        );
     }
 
     [TestCase(false)]
@@ -133,8 +142,9 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
             ? new ProjectRevision.ParentOf(unknown)
             : new ProjectRevision.Commit(unknown);
 
-        await Assert.ThrowsAsync<GitOperationException>(
-            async () => await service.ReadFilesAsync(revision, ["a.txt"], CancellationToken.None));
+        await Assert.ThrowsAsync<GitOperationException>(async () =>
+            await service.ReadFilesAsync(revision, ["a.txt"], CancellationToken.None)
+        );
     }
 
     [Test]
@@ -148,14 +158,20 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         IReadOnlyList<FileChange> changes = await service.GetChangesAgainstWorkingTreeAsync(
             new ProjectRevision.Head(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-        Assert.That(changes, Is.EquivalentTo(new FileChange[]
-        {
-            new("a.txt", FileChangeStatus.Modified, IsText: true),
-            new("b.txt", FileChangeStatus.Deleted, IsText: true),
-            new("d.txt", FileChangeStatus.Added, IsText: true),
-        }));
+        Assert.That(
+            changes,
+            Is.EquivalentTo(
+                new FileChange[]
+                {
+                    new("a.txt", FileChangeStatus.Modified, IsText: true),
+                    new("b.txt", FileChangeStatus.Deleted, IsText: true),
+                    new("d.txt", FileChangeStatus.Added, IsText: true),
+                }
+            )
+        );
     }
 
     [Test]
@@ -167,12 +183,13 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         IReadOnlyList<FileChange> changes = await service.GetChangesAgainstWorkingTreeAsync(
             new ProjectRevision.Head(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-        Assert.That(changes, Is.EquivalentTo(new FileChange[]
-        {
-            new("kept.txt", FileChangeStatus.Modified, IsText: true),
-        }));
+        Assert.That(
+            changes,
+            Is.EquivalentTo(new FileChange[] { new("kept.txt", FileChangeStatus.Modified, IsText: true) })
+        );
     }
 
     [Test]
@@ -184,17 +201,24 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         await File.WriteAllTextAsync(Path.Combine(Root, "outside-new.txt"), "n");
         await File.WriteAllTextAsync(Path.Combine(Root, "project", "new.txt"), "n");
         using GitCliVersionControlService service = CreateService(
-            new RepositoryInfo(Root, Path.Combine(Root, "project")));
+            new RepositoryInfo(Root, Path.Combine(Root, "project"))
+        );
 
         IReadOnlyList<FileChange> changes = await service.GetChangesAgainstWorkingTreeAsync(
             new ProjectRevision.Head(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-        Assert.That(changes, Is.EquivalentTo(new FileChange[]
-        {
-            new("project/inside.txt", FileChangeStatus.Modified, IsText: true),
-            new("project/new.txt", FileChangeStatus.Added, IsText: true),
-        }));
+        Assert.That(
+            changes,
+            Is.EquivalentTo(
+                new FileChange[]
+                {
+                    new("project/inside.txt", FileChangeStatus.Modified, IsText: true),
+                    new("project/new.txt", FileChangeStatus.Added, IsText: true),
+                }
+            )
+        );
     }
 
     [Test]
@@ -211,15 +235,21 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         IReadOnlyList<FileChange> changes = await service.GetChangesBetweenAsync(
             new ProjectRevision.Commit(first),
             new ProjectRevision.Commit(third),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-        Assert.That(changes, Is.EquivalentTo(new FileChange[]
-        {
-            new("a.txt", FileChangeStatus.Modified, IsText: true),
-            new("b.txt", FileChangeStatus.Deleted, IsText: true),
-            new("c.txt", FileChangeStatus.Added, IsText: true),
-            new("moved.txt", FileChangeStatus.Added, IsText: true),
-        }));
+        Assert.That(
+            changes,
+            Is.EquivalentTo(
+                new FileChange[]
+                {
+                    new("a.txt", FileChangeStatus.Modified, IsText: true),
+                    new("b.txt", FileChangeStatus.Deleted, IsText: true),
+                    new("c.txt", FileChangeStatus.Added, IsText: true),
+                    new("moved.txt", FileChangeStatus.Added, IsText: true),
+                }
+            )
+        );
     }
 
     [TestCase(false)]
@@ -228,8 +258,10 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
     {
         const string PathName = "notes.txt";
         await CommitFileAsync(PathName, "ordinary text\n", "baseline");
-        await File.WriteAllTextAsync(Path.Combine(Root, PathName),
-            $"version https://git-lfs.github.com/spec/v1\noid sha256:{new string('a', 64)}\nsize 4000\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(Root, PathName),
+            $"version https://git-lfs.github.com/spec/v1\noid sha256:{new string('a', 64)}\nsize 4000\n"
+        );
         if (staged)
         {
             await RunGitAsync("add", "--", PathName);
@@ -237,7 +269,9 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         using GitCliVersionControlService service = CreateService();
         IReadOnlyList<FileChange> changes = await service.GetChangesAgainstWorkingTreeAsync(
-            new ProjectRevision.Head(), CancellationToken.None);
+            new ProjectRevision.Head(),
+            CancellationToken.None
+        );
 
         Assert.That(changes, Is.EqualTo(new[] { new FileChange(PathName, FileChangeStatus.Modified, IsText: false) }));
     }
@@ -245,8 +279,12 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
     [Test]
     public async Task Revision_file_types_follow_git_diff_attributes()
     {
-        await CommitFilesAsync("first", (".gitattributes", "*.data -diff\n"),
-            ("raw.data", "looks like text\n"), ("read me.md", "line one\n"));
+        await CommitFilesAsync(
+            "first",
+            (".gitattributes", "*.data -diff\n"),
+            ("raw.data", "looks like text\n"),
+            ("read me.md", "line one\n")
+        );
         string first = await GetHeadCommitAsync();
         await CommitFilesAsync("second", ("raw.data", "still looks like text\n"), ("read me.md", "line two\n"));
         using GitCliVersionControlService service = CreateService();
@@ -254,13 +292,19 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         IReadOnlyList<FileChange> changes = await service.GetChangesBetweenAsync(
             new ProjectRevision.Commit(first),
             new ProjectRevision.Commit(await GetHeadCommitAsync()),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-        Assert.That(changes, Is.EquivalentTo(new FileChange[]
-        {
-            new("raw.data", FileChangeStatus.Modified, IsText: false),
-            new("read me.md", FileChangeStatus.Modified, IsText: true),
-        }));
+        Assert.That(
+            changes,
+            Is.EquivalentTo(
+                new FileChange[]
+                {
+                    new("raw.data", FileChangeStatus.Modified, IsText: false),
+                    new("read me.md", FileChangeStatus.Modified, IsText: true),
+                }
+            )
+        );
     }
 
     [Test]
@@ -270,12 +314,10 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         using GitCliVersionControlService service = CreateService();
         service.RevisionReadLimitBytes = 64;
 
-        RevisionReadLimitExceededException? exception =
-            await Assert.ThrowsAsync<RevisionReadLimitExceededException>(
-                async () => await service.ReadFilesAsync(
-                    new ProjectRevision.Head(),
-                    ["large.txt"],
-                    CancellationToken.None));
+        RevisionReadLimitExceededException? exception = await Assert.ThrowsAsync<RevisionReadLimitExceededException>(
+            async () =>
+                await service.ReadFilesAsync(new ProjectRevision.Head(), ["large.txt"], CancellationToken.None)
+        );
 
         Assert.That(exception!.LimitBytes, Is.EqualTo(64));
     }
@@ -287,11 +329,9 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         foreach (string path in new[] { "a\nb.txt", "a\rb.txt", "a.txt\0b" })
         {
-            await Assert.ThrowsAsync<ArgumentException>(
-                async () => await service.ReadFilesAsync(
-                    new ProjectRevision.Head(),
-                    [path],
-                    CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentException>(async () =>
+                await service.ReadFilesAsync(new ProjectRevision.Head(), [path], CancellationToken.None)
+            );
         }
     }
 
@@ -300,30 +340,25 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
     {
         using GitCliVersionControlService service = CreateService();
 
-        await Assert.ThrowsAsync<ArgumentException>(
-            async () => await service.ReadFilesAsync(
-                new ProjectRevision.Commit("-p"),
-                ["a.txt"],
-                CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(
-            async () => await service.ReadFilesAsync(
-                new ProjectRevision.ParentOf("HEAD~1"),
-                ["a.txt"],
-                CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(
-            async () => await service.GetChangesAgainstWorkingTreeAsync(
-                new ProjectRevision.Commit("-p"),
-                CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(
-            async () => await service.GetChangesBetweenAsync(
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await service.ReadFilesAsync(new ProjectRevision.Commit("-p"), ["a.txt"], CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await service.ReadFilesAsync(new ProjectRevision.ParentOf("HEAD~1"), ["a.txt"], CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await service.GetChangesAgainstWorkingTreeAsync(new ProjectRevision.Commit("-p"), CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await service.GetChangesBetweenAsync(
                 new ProjectRevision.Head(),
                 new ProjectRevision.ParentOf("HEAD~1"),
-                CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentNullException>(
-            async () => await service.ReadFilesAsync(
-                null!,
-                ["a.txt"],
-                CancellationToken.None));
+                CancellationToken.None
+            )
+        );
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+            await service.ReadFilesAsync(null!, ["a.txt"], CancellationToken.None)
+        );
     }
 
     [Test]
@@ -336,7 +371,8 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         IReadOnlyDictionary<string, byte[]?> files = await service.ReadFilesAsync(
             new ProjectRevision.Head(),
             ["dir", "dir/a.txt"],
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -349,20 +385,17 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
     public async Task ReadFilesAsync_without_paths_returns_an_empty_result()
     {
         int runnersCreated = 0;
-        using var service = new GitCliVersionControlService(
-            CreateInstalledLocator(),
-            Repository,
-            watcher: null,
-            _ =>
-            {
-                runnersCreated++;
-                return CreateRunner();
-            });
+        using var service = new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ =>
+        {
+            runnersCreated++;
+            return CreateRunner();
+        });
 
         IReadOnlyDictionary<string, byte[]?> files = await service.ReadFilesAsync(
             new ProjectRevision.Head(),
             [],
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -371,11 +404,10 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         });
     }
 
-    private GitCliVersionControlService CreateService(RepositoryInfo? repository = null)
-        => new(CreateInstalledLocator(), repository ?? Repository, watcher: null, _ => CreateRunner());
+    private GitCliVersionControlService CreateService(RepositoryInfo? repository = null) =>
+        new(CreateInstalledLocator(), repository ?? Repository, watcher: null, _ => CreateRunner());
 
-    private async Task<string> GetHeadCommitAsync()
-        => (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
+    private async Task<string> GetHeadCommitAsync() => (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
 
     private async Task CommitFilesAsync(string message, params (string Path, string Contents)[] files)
     {

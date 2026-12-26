@@ -15,8 +15,7 @@ internal sealed partial class RenderRequestExecutor
 
         internal DrawableBrushMaterializer DrawableBrushMaterializer => _drawableBrushMaterializer;
 
-        private RenderExecutionSessionToken CreateExecutionSessionToken()
-            => new(_drawableBrushMaterializer);
+        private RenderExecutionSessionToken CreateExecutionSessionToken() => new(_drawableBrushMaterializer);
 
         private ImmediateCanvas CreateExecutorCanvas(
             RenderTarget target,
@@ -24,7 +23,8 @@ internal sealed partial class RenderRequestExecutor
             float maxWorkingScale,
             Size logicalSize,
             RenderIntent intent,
-            PixelPoint deviceOrigin = default)
+            PixelPoint deviceOrigin = default
+        )
         {
             ImmediateCanvas canvas = ImmediateCanvas.CreateExecutorManaged(
                 target,
@@ -32,7 +32,8 @@ internal sealed partial class RenderRequestExecutor
                 maxWorkingScale,
                 logicalSize,
                 intent,
-                deviceOrigin);
+                deviceOrigin
+            );
             canvas.DrawableBrushMaterializer = _drawableBrushMaterializer;
             return canvas;
         }
@@ -40,14 +41,18 @@ internal sealed partial class RenderRequestExecutor
         private MaterializedDrawableBrush? MaterializeDrawableBrush(
             DrawableBrush.Resource brush,
             Rect bounds,
-            float scale)
+            float scale
+        )
         {
             ArgumentNullException.ThrowIfNull(brush);
             RenderRectValidation.ThrowIfInvalidInput(bounds, nameof(bounds));
             if (!float.IsFinite(scale) || scale <= 0)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(scale), scale, "Drawable-brush density must be positive and finite.");
+                    nameof(scale),
+                    scale,
+                    "Drawable-brush density must be positive and finite."
+                );
             }
 
             if (bounds.Width == 0 || bounds.Height == 0 || brush.Drawable is not { } drawable)
@@ -76,9 +81,11 @@ internal sealed partial class RenderRequestExecutor
                     RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
                     _targets.CacheDeviceContextIdentity,
                     allowPersistentLookup: false,
-                    allowCapturePublication: false);
+                    allowCapturePublication: false
+                );
                 SkslBackendBudget shaderBudget = SkslBackendBudgetResolver.Resolve(
-                    _targets.ExternalTarget?.RawValue.Context?.Backend);
+                    _targets.ExternalTarget?.RawValue.Context?.Backend
+                );
 
                 (RenderRequest Request, RecordedRenderGraph Graph) Record(Rect targetDomain)
                 {
@@ -94,10 +101,12 @@ internal sealed partial class RenderRequestExecutor
                             fusionMode: _options.FusionMode,
                             supports3DRendering: _options.Supports3DRendering,
                             device3DExtentBudget: _options.Device3DExtentBudget,
-                            suppressGizmos: _options.SuppressGizmos)
+                            suppressGizmos: _options.SuppressGizmos
+                        )
                         {
                             RequireVideoAlpha = _options.RequireVideoAlpha,
-                        });
+                        }
+                    );
                     request = nextRequest;
                     var recorder = new RenderRequestRecorder(nextRequest);
                     RecordedRenderGraph graph = recorder.Record(root);
@@ -107,10 +116,12 @@ internal sealed partial class RenderRequestExecutor
                 var compiler = new RenderRequestCompiler(
                     structuralPlanCache: null,
                     renderCacheContext: cacheContext,
-                    renderCacheLookup: null);
+                    renderCacheLookup: null
+                );
 
                 (RenderRequest initialRequest, RecordedRenderGraph initialGraph) = Record(domain);
-                if (compiler.TryCompileIfMeasurementMatches(
+                if (
+                    compiler.TryCompileIfMeasurementMatches(
                         initialRequest,
                         initialGraph,
                         shaderBudget,
@@ -120,7 +131,9 @@ internal sealed partial class RenderRequestExecutor
                             return measured.Width == 0 || measured.Height == 0 || measured == domain;
                         },
                         out RenderNodeMeasurement initialMeasurement,
-                        out CompiledRenderRequest? initialCompiled))
+                        out CompiledRenderRequest? initialCompiled
+                    )
+                )
                 {
                     request = null;
                     compiled = initialCompiled!;
@@ -137,15 +150,11 @@ internal sealed partial class RenderRequestExecutor
                 }
 
                 Rect executionBounds = compiled.ExecutionTargetBounds;
-                PixelRect deviceBounds = PixelRect.FromRect(
-                    new Rect(default, executionBounds.Size),
-                    scale);
-                Rect relativeContentBounds = compiled.SelectedOutputBounds
-                    .WithX(compiled.SelectedOutputBounds.X - executionBounds.X)
+                PixelRect deviceBounds = PixelRect.FromRect(new Rect(default, executionBounds.Size), scale);
+                Rect relativeContentBounds = compiled
+                    .SelectedOutputBounds.WithX(compiled.SelectedOutputBounds.X - executionBounds.X)
                     .WithY(compiled.SelectedOutputBounds.Y - executionBounds.Y);
-                PixelRect contentDevice = PixelRect
-                    .FromRect(relativeContentBounds, scale)
-                    .Intersect(deviceBounds);
+                PixelRect contentDevice = PixelRect.FromRect(relativeContentBounds, scale).Intersect(deviceBounds);
                 bool hasContent = contentDevice.Width != 0 && contentDevice.Height != 0;
                 lease = hasContent ? _targets.TryAcquire(deviceBounds.Size) : null;
                 if (hasContent && lease is null)
@@ -163,34 +172,35 @@ internal sealed partial class RenderRequestExecutor
                         scale,
                         _options.MaxWorkingScale,
                         rasterBounds.Size,
-                        _options.Intent);
+                        _options.Intent
+                    );
                     canvas.Clear();
 
                     var executor = new RenderRequestExecutor(
                         _targets,
                         _programCaches,
                         shaderBackendPreference: _shaderBackendPreference,
-                        cancellationToken: _cancellationToken);
+                        cancellationToken: _cancellationToken
+                    );
                     using (canvas.PushTransform(Matrix.CreateTranslation(-executionBounds.X, -executionBounds.Y)))
                     {
-                        executor.Execute(
-                            compiled,
-                            canvas,
-                            replayBounds: compiled.ExecutionTargetBounds);
+                        executor.Execute(compiled, canvas, replayBounds: compiled.ExecutionTargetBounds);
                     }
                     canvas.CloseWithoutFlush();
                     canvas = null;
 
                     lease.Target.PrepareForSampling(
-                        RenderTargetSamplingIntent.SameContextTextureSampling(
-                            _targets.ExternalTarget?.RawValue.Context));
+                        RenderTargetSamplingIntent.SameContextTextureSampling(_targets.ExternalTarget?.RawValue.Context)
+                    );
                     image = CreateIndependentImage(
                         lease.Target.Value,
                         new PixelRect(
                             contentDevice.X - deviceBounds.X,
                             contentDevice.Y - deviceBounds.Y,
                             contentDevice.Width,
-                            contentDevice.Height));
+                            contentDevice.Height
+                        )
+                    );
                     contentBounds = compiled.SelectedOutputBounds;
                 }
             }
@@ -202,8 +212,10 @@ internal sealed partial class RenderRequestExecutor
             {
                 if (compiled?.Request.Options.Owner.PreviewDiagnostics.Warning is { } warning)
                     _options.ReportPreviewWarning(warning);
-                if (_options.CanReportPreviewWorkingScaleClamp
-                    && compiled?.Request.Options.Owner.PreviewDiagnostics.IsWorkingScaleClamped == true)
+                if (
+                    _options.CanReportPreviewWorkingScaleClamp
+                    && compiled?.Request.Options.Owner.PreviewDiagnostics.IsWorkingScaleClamped == true
+                )
                     _options.Owner.RecordPreviewWorkingScaleClamp();
                 CloseAndCapture(canvas, ref failure);
                 DisposeAndCapture(lease, ref failure);
@@ -230,7 +242,8 @@ internal sealed partial class RenderRequestExecutor
             {
                 IEnumerable<Guid> cycle = active.Skip(cycleStart).Append(identity);
                 throw new InvalidOperationException(
-                    $"A drawable-brush materialization cycle was detected: {string.Join(" -> ", cycle)}.");
+                    $"A drawable-brush materialization cycle was detected: {string.Join(" -> ", cycle)}."
+                );
             }
 
             active.Add(identity);
@@ -246,25 +259,24 @@ internal sealed partial class RenderRequestExecutor
             {
                 SKImage raster = owned.ToRasterImage()
                     ?? throw new InvalidOperationException(
-                        "The drawable-brush surface could not be copied to an independent image.");
+                        "The drawable-brush surface could not be copied to an independent image."
+                    );
                 if (!ReferenceEquals(owned, raster))
                 {
                     owned.Dispose();
                     owned = raster;
                 }
 
-                if (subset.X == 0
-                    && subset.Y == 0
-                    && subset.Width == raster.Width
-                    && subset.Height == raster.Height)
+                if (subset.X == 0 && subset.Y == 0 && subset.Width == raster.Width && subset.Height == raster.Height)
                 {
                     owned = null;
                     return raster;
                 }
 
                 return raster.Subset(new SKRectI(subset.X, subset.Y, subset.Right, subset.Bottom))
-                       ?? throw new InvalidOperationException(
-                           "The drawable-brush image could not be cropped to its content bounds.");
+                    ?? throw new InvalidOperationException(
+                        "The drawable-brush image could not be cropped to its content bounds."
+                    );
             }
             finally
             {
@@ -272,9 +284,7 @@ internal sealed partial class RenderRequestExecutor
             }
         }
 
-        private static void CloseAndCapture(
-            ImmediateCanvas? canvas,
-            ref ExceptionDispatchInfo? failure)
+        private static void CloseAndCapture(ImmediateCanvas? canvas, ref ExceptionDispatchInfo? failure)
         {
             if (canvas is null)
                 return;
@@ -289,9 +299,7 @@ internal sealed partial class RenderRequestExecutor
             }
         }
 
-        private static void DisposeAndCapture(
-            IDisposable? resource,
-            ref ExceptionDispatchInfo? failure)
+        private static void DisposeAndCapture(IDisposable? resource, ref ExceptionDispatchInfo? failure)
         {
             if (resource is null)
                 return;
@@ -306,9 +314,7 @@ internal sealed partial class RenderRequestExecutor
             }
         }
 
-        private readonly struct DrawableBrushCycleScope(
-            List<Guid> active,
-            Guid identity) : IDisposable
+        private readonly struct DrawableBrushCycleScope(List<Guid> active, Guid identity) : IDisposable
         {
             public void Dispose()
             {

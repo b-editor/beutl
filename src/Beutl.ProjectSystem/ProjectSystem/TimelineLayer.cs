@@ -33,8 +33,10 @@ public partial class TimelineLayer : Hierarchical
         base.Deserialize(context);
 
         // Older versions saved the displayed row number as the name when coloring an unnamed layer.
-        if (context is JsonSerializationContext { IsReadingFromStorage: true }
-            && Name.Value == ZIndex.Value.ToString(CultureInfo.InvariantCulture))
+        if (
+            context is JsonSerializationContext { IsReadingFromStorage: true }
+            && Name.Value == ZIndex.Value.ToString(CultureInfo.InvariantCulture)
+        )
         {
             Name.Value = string.Empty;
         }

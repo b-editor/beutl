@@ -10,29 +10,28 @@ internal static class ThrowHelper
     [DoesNotReturn]
     internal static void ThrowArgumentOutOfRange_IndexException()
     {
-        throw GetArgumentOutOfRangeException(ExceptionArgument.index,
-                                                ExceptionResource.ArgumentOutOfRange_Index);
+        throw GetArgumentOutOfRangeException(ExceptionArgument.index, ExceptionResource.ArgumentOutOfRange_Index);
     }
 
     [DoesNotReturn]
     internal static void ThrowIndexArgumentOutOfRange_NeedNonNegNumException()
     {
-        throw GetArgumentOutOfRangeException(ExceptionArgument.index,
-                                                ExceptionResource.ArgumentOutOfRange_NeedNonNegNum);
+        throw GetArgumentOutOfRangeException(
+            ExceptionArgument.index,
+            ExceptionResource.ArgumentOutOfRange_NeedNonNegNum
+        );
     }
 
     [DoesNotReturn]
     internal static void ThrowStartIndexArgumentOutOfRange_ArgumentOutOfRange_Index()
     {
-        throw GetArgumentOutOfRangeException(ExceptionArgument.startIndex,
-                                                ExceptionResource.ArgumentOutOfRange_Index);
+        throw GetArgumentOutOfRangeException(ExceptionArgument.startIndex, ExceptionResource.ArgumentOutOfRange_Index);
     }
 
     [DoesNotReturn]
     internal static void ThrowCountArgumentOutOfRange_ArgumentOutOfRange_Count()
     {
-        throw GetArgumentOutOfRangeException(ExceptionArgument.count,
-                                                ExceptionResource.ArgumentOutOfRange_Count);
+        throw GetArgumentOutOfRangeException(ExceptionArgument.count, ExceptionResource.ArgumentOutOfRange_Count);
     }
 
     [DoesNotReturn]
@@ -93,7 +92,10 @@ internal static class ThrowHelper
         return new ArgumentException($"Wrong value type. Expected {targetType}, got: '{value}'.", nameof(value));
     }
 
-    private static ArgumentOutOfRangeException GetArgumentOutOfRangeException(ExceptionArgument argument, ExceptionResource resource)
+    private static ArgumentOutOfRangeException GetArgumentOutOfRangeException(
+        ExceptionArgument argument,
+        ExceptionResource resource
+    )
     {
         return new ArgumentOutOfRangeException(GetArgumentName(argument), GetResourceString(resource));
     }
@@ -322,8 +324,7 @@ internal static class ThrowHelper
             case ExceptionResource.Rank_MultiDimNotSupported:
                 return "Multi-dimensional arrays are not supported.";
             default:
-                Debug.Assert(false,
-                    "The enum value is not defined, please check the ExceptionResource Enum.");
+                Debug.Assert(false, "The enum value is not defined, please check the ExceptionResource Enum.");
                 return resource.ToString();
         }
     }
@@ -391,7 +392,7 @@ internal enum ExceptionArgument
     indices,
     endIndex,
     elementType,
-    arrayIndex
+    arrayIndex,
 }
 
 //

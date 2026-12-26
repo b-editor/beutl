@@ -3,8 +3,7 @@ using Beutl.Media;
 
 namespace Beutl.Graphics.Rendering;
 
-public sealed class RectangleRenderNode(Rect rect, Brush.Resource? fill, Pen.Resource? pen)
-    : BrushRenderNode(fill, pen)
+public sealed class RectangleRenderNode(Rect rect, Brush.Resource? fill, Pen.Resource? pen) : BrushRenderNode(fill, pen)
 {
     public Rect Rect { get; private set; } = rect;
 
@@ -40,17 +39,19 @@ public sealed class RectangleRenderNode(Rect rect, Brush.Resource? fill, Pen.Res
             return;
 
         bool hasStroke = pen is not null && pen.Thickness != 0;
-        context.Publish(context.PaintedSource(
-            rect,
-            draw: static (canvas, fill, pen, rect) =>
-                canvas.DrawRectangle(rect, fill, pen),
-            fill: fill,
-            pen: pen,
-            outputBounds: bounds,
-            hitTest: RenderHitTestContract.Custom(HitTest),
-            scale: RenderScaleContract.Vector,
-            directReplayAtExactIntegerReduction: false,
-            supportsDirectOpacity: (fill is not null) != hasStroke));
+        context.Publish(
+            context.PaintedSource(
+                rect,
+                draw: static (canvas, fill, pen, rect) => canvas.DrawRectangle(rect, fill, pen),
+                fill: fill,
+                pen: pen,
+                outputBounds: bounds,
+                hitTest: RenderHitTestContract.Custom(HitTest),
+                scale: RenderScaleContract.Vector,
+                directReplayAtExactIntegerReduction: false,
+                supportsDirectOpacity: (fill is not null) != hasStroke
+            )
+        );
     }
 
     private bool HitTest(RenderHitTestContext _, Point point)
@@ -59,7 +60,8 @@ public sealed class RectangleRenderNode(Rect rect, Brush.Resource? fill, Pen.Res
         Pen.Resource? pen = Pen?.Resource;
         float realThickness = PenHelper.GetRealThickness(
             pen?.StrokeAlignment ?? StrokeAlignment.Inside,
-            pen?.Thickness ?? 0);
+            pen?.Thickness ?? 0
+        );
 
         if (Fill?.Resource is not null)
         {

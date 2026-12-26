@@ -40,21 +40,21 @@ public class ShaderMatrixUniformTests
             (int dx, int dy, double error) = BestIntegerShift(unshiftedSamples, shiftedSamples, 96);
             TestContext.WriteLine(
                 $"identity coverage={ImageMetrics.CountCoveredPixels(unshifted)} "
-                + $"shifted coverage={ImageMetrics.CountCoveredPixels(shifted)} "
-                + $"best shift=({dx},{dy}) error={error:F6} "
-                + $"error@0={ShiftedMeanAbsoluteError(unshiftedSamples, shiftedSamples, 0, 0):F6}");
+                    + $"shifted coverage={ImageMetrics.CountCoveredPixels(shifted)} "
+                    + $"best shift=({dx},{dy}) error={error:F6} "
+                    + $"error@0={ShiftedMeanAbsoluteError(unshiftedSamples, shiftedSamples, 0, 0):F6}"
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    ImageMetrics.FirstNonFinite(("unshifted", unshifted), ("shifted", shifted)),
-                    Is.Null);
+                Assert.That(ImageMetrics.FirstNonFinite(("unshifted", unshifted), ("shifted", shifted)), Is.Null);
 
                 // Non-vacuity: an empty source would match at every candidate shift.
                 Assert.That(
                     ImageMetrics.CountCoveredPixels(unshifted),
                     Is.GreaterThan(Width * Height / 8),
-                    "the identity-matrix render must contain substantial opaque coverage.");
+                    "the identity-matrix render must contain substantial opaque coverage."
+                );
 
                 // A dropped translation column leaves the best match at (0, 0).
                 Assert.That(dx, Is.EqualTo(-TranslationX));
@@ -74,11 +74,16 @@ public class ShaderMatrixUniformTests
         {
             var matrix = SKMatrix.CreateScaleTranslation(0.5f, 2f, TranslationX, 24);
             using var viaMatrix = new SampleOffsetNode(matrix);
-            using var viaFloats = new SampleOffsetNode(
-            [
-                matrix.ScaleX, matrix.SkewY, matrix.Persp0,
-                matrix.SkewX, matrix.ScaleY, matrix.Persp1,
-                matrix.TransX, matrix.TransY, matrix.Persp2,
+            using var viaFloats = new SampleOffsetNode([
+                matrix.ScaleX,
+                matrix.SkewY,
+                matrix.Persp0,
+                matrix.SkewX,
+                matrix.ScaleY,
+                matrix.Persp1,
+                matrix.TransX,
+                matrix.TransY,
+                matrix.Persp2,
             ]);
 
             using Bitmap fromMatrix = Render(viaMatrix);
@@ -95,14 +100,17 @@ public class ShaderMatrixUniformTests
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 1, 1, new Size(Width, Height)))
         {
             canvas.Clear();
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, Width, Height),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, Width, Height),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                }
+            );
             renderer.Render(canvas);
         }
 
@@ -155,7 +163,12 @@ public class ShaderMatrixUniformTests
     // the overlap instead would make a large shift with a near-empty overlap the cheapest match.
     // An error above limit comes back as infinity, without the rest of the picture.
     private static double ShiftedMeanAbsoluteError(
-        float[] reference, float[] shifted, int dx, int dy, double limit = double.PositiveInfinity)
+        float[] reference,
+        float[] shifted,
+        int dx,
+        int dy,
+        double limit = double.PositiveInfinity
+    )
     {
         const double Samples = (double)Width * Height * 4;
         double sum = 0;
@@ -190,8 +203,7 @@ public class ShaderMatrixUniformTests
     // translated sample stays inside the stage output instead of being cropped away.
     private sealed class SampleOffsetNode : RenderNode
     {
-        private const string Source =
-            """
+        private const string Source = """
             uniform shader src;
             uniform float3x3 xform;
 
@@ -201,8 +213,9 @@ public class ShaderMatrixUniformTests
             }
             """;
 
-        private static readonly RenderBoundsContract s_bounds = RenderBoundsContract.CreateFullInput(
-            static input => input.Inflate(96));
+        private static readonly RenderBoundsContract s_bounds = RenderBoundsContract.CreateFullInput(static input =>
+            input.Inflate(96)
+        );
 
         private readonly RectGeometry _geometry;
         private readonly Geometry.Resource _geometryResource;
@@ -211,25 +224,16 @@ public class ShaderMatrixUniformTests
         private readonly ShaderDescription _description;
 
         public SampleOffsetNode(SKMatrix matrix)
-            : this(bindings => bindings.Uniform("xform", matrix))
-        {
-        }
+            : this(bindings => bindings.Uniform("xform", matrix)) { }
 
         public SampleOffsetNode(float[] columnMajor)
-            : this(bindings => bindings.Uniform("xform", columnMajor))
-        {
-        }
+            : this(bindings => bindings.Uniform("xform", columnMajor)) { }
 
         private SampleOffsetNode(Action<ShaderBindingBuilder> bindings)
         {
-            _geometry = new RectGeometry
-            {
-                Width = { Value = SquareSize },
-                Height = { Value = SquareSize },
-            };
+            _geometry = new RectGeometry { Width = { Value = SquareSize }, Height = { Value = SquareSize } };
             _geometryResource = _geometry.ToResource(CompositionContext.Default);
-            _fillResource = new SolidColorBrush(new Color(255, 220, 120, 40))
-                .ToResource(CompositionContext.Default);
+            _fillResource = new SolidColorBrush(new Color(255, 220, 120, 40)).ToResource(CompositionContext.Default);
             _source = new GeometryRenderNode(_geometryResource, _fillResource, null);
             _description = ShaderDescription.WholeSource(Source, s_bounds, bindings);
         }

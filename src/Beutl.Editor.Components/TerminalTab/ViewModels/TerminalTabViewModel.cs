@@ -26,12 +26,11 @@ public sealed class TerminalTabViewModel : IToolContext
         LangFallback = ResolveLangFallback(
             Environment.GetEnvironmentVariable,
             CultureInfo.CurrentCulture.Name,
-            OperatingSystem.IsWindows());
+            OperatingSystem.IsWindows()
+        );
         InstanceNumber = Interlocked.Increment(ref s_lastInstanceNumber);
 
-        _header = TerminalTitle
-            .Select(BuildHeader)
-            .ToReadOnlyReactivePropertySlim(BuildHeader(TerminalTitle.Value))!;
+        _header = TerminalTitle.Select(BuildHeader).ToReadOnlyReactivePropertySlim(BuildHeader(TerminalTitle.Value))!;
     }
 
     public ToolTabExtension Extension => TerminalTabExtension.Instance;
@@ -65,17 +64,29 @@ public sealed class TerminalTabViewModel : IToolContext
         _shellActivity = null;
     }
 
-    internal (string Path, string[] Args) GetShellCommand()
-        => ResolveShell(_settings.ShellPath.Value, _settings.ShellArguments.Value);
+    internal (string Path, string[] Args) GetShellCommand() =>
+        ResolveShell(_settings.ShellPath.Value, _settings.ShellArguments.Value);
 
     // The shell for this process's platform and environment.
-    internal static (string Path, string[] Args) ResolveShell(string? configuredPath = null, string? configuredArguments = null)
-        => ResolveShell(Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(),
-            configuredPath, configuredArguments);
+    internal static (string Path, string[] Args) ResolveShell(
+        string? configuredPath = null,
+        string? configuredArguments = null
+    ) =>
+        ResolveShell(
+            Environment.GetEnvironmentVariable,
+            OperatingSystem.IsWindows(),
+            OperatingSystem.IsMacOS(),
+            configuredPath,
+            configuredArguments
+        );
 
     internal static (string Path, string[] Args) ResolveShell(
-        Func<string, string?> getEnvironmentVariable, bool isWindows, bool isMacOS,
-        string? configuredPath = null, string? configuredArguments = null)
+        Func<string, string?> getEnvironmentVariable,
+        bool isWindows,
+        bool isMacOS,
+        string? configuredPath = null,
+        string? configuredArguments = null
+    )
     {
         string[] args = configuredArguments?.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries) ?? [];
         if (configuredPath?.Trim() is { Length: > 0 } path)
@@ -97,16 +108,21 @@ public sealed class TerminalTabViewModel : IToolContext
     }
 
     internal static string? ResolveLangFallback(
-        Func<string, string?> getEnvironmentVariable, string cultureName, bool isWindows)
+        Func<string, string?> getEnvironmentVariable,
+        string cultureName,
+        bool isWindows
+    )
     {
         if (isWindows)
         {
             return null;
         }
 
-        if (!string.IsNullOrEmpty(getEnvironmentVariable("LC_ALL"))
+        if (
+            !string.IsNullOrEmpty(getEnvironmentVariable("LC_ALL"))
             || !string.IsNullOrEmpty(getEnvironmentVariable("LC_CTYPE"))
-            || !string.IsNullOrEmpty(getEnvironmentVariable("LANG")))
+            || !string.IsNullOrEmpty(getEnvironmentVariable("LANG"))
+        )
         {
             return null;
         }
@@ -138,18 +154,12 @@ public sealed class TerminalTabViewModel : IToolContext
     private string BuildHeader(string? reportedTitle)
     {
         string numbered = $"{Strings.Terminal} {InstanceNumber.ToString(CultureInfo.CurrentCulture)}";
-        return string.IsNullOrWhiteSpace(reportedTitle)
-            ? numbered
-            : $"{numbered}: {reportedTitle.Trim()}";
+        return string.IsNullOrWhiteSpace(reportedTitle) ? numbered : $"{numbered}: {reportedTitle.Trim()}";
     }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
     public object? GetService(Type serviceType) => null;
 }

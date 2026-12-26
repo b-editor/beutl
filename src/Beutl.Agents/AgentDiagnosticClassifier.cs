@@ -2,10 +2,25 @@
 
 namespace Beutl.Agents;
 
-public enum AgentDiagnosticKind { CliMissing, AuthRequired, OutdatedCli, RateLimited, McpUnavailable, SessionUnavailable, Generic }
+public enum AgentDiagnosticKind
+{
+    CliMissing,
+    AuthRequired,
+    OutdatedCli,
+    RateLimited,
+    McpUnavailable,
+    SessionUnavailable,
+    Generic,
+}
 
-public sealed record AgentDiagnostic(AgentDiagnosticKind Kind, AgentProviderDescriptor? Provider,
-    string? RawMessage, string? Command = null, string? CliVersion = null, Version? MinimumVersion = null);
+public sealed record AgentDiagnostic(
+    AgentDiagnosticKind Kind,
+    AgentProviderDescriptor? Provider,
+    string? RawMessage,
+    string? Command = null,
+    string? CliVersion = null,
+    Version? MinimumVersion = null
+);
 
 public static partial class AgentDiagnosticClassifier
 {
@@ -17,13 +32,16 @@ public static partial class AgentDiagnosticClassifier
             ? Create(AgentDiagnosticKind.OutdatedCli, probe.Provider, probe.ExecutablePath) with
             {
                 CliVersion = probe.CliVersion,
-                MinimumVersion = probe.MinimumVersion
+                MinimumVersion = probe.MinimumVersion,
             }
             : null;
     }
 
-    public static AgentDiagnostic FromFailure(string error, AgentProviderDescriptor? provider, AgentDiagnosticKind? kind = null)
-        => Create(kind ?? Classify(error), provider, error);
+    public static AgentDiagnostic FromFailure(
+        string error,
+        AgentProviderDescriptor? provider,
+        AgentDiagnosticKind? kind = null
+    ) => Create(kind ?? Classify(error), provider, error);
 
     public static bool IsMissingProviderSession(string? error)
     {
@@ -58,35 +76,84 @@ public static partial class AgentDiagnosticClassifier
 
     private static AgentDiagnosticKind Classify(string error)
     {
-        bool HasAny(params string[] patterns) => patterns.Any(pattern => error.Contains(pattern, StringComparison.OrdinalIgnoreCase));
+        bool HasAny(params string[] patterns) =>
+            patterns.Any(pattern => error.Contains(pattern, StringComparison.OrdinalIgnoreCase));
 
-        if (HasAny("beutl mcp launcher", "beutl mcp endpoint", "live mcp did not start", "live mcp endpoint", "mcp server 'beutl' failed"))
+        if (
+            HasAny(
+                "beutl mcp launcher",
+                "beutl mcp endpoint",
+                "live mcp did not start",
+                "live mcp endpoint",
+                "mcp server 'beutl' failed"
+            )
+        )
             return AgentDiagnosticKind.McpUnavailable;
         if (HasAny("could not find an executable for", "executable not found", "command not found"))
             return AgentDiagnosticKind.CliMissing;
-        if (HasAny("unsupported cli version", "claude code version is too old", "update claude code", "upgrade claude code"))
+        if (
+            HasAny(
+                "unsupported cli version",
+                "claude code version is too old",
+                "update claude code",
+                "upgrade claude code"
+            )
+        )
             return AgentDiagnosticKind.OutdatedCli;
-        if (RateLimitCode().IsMatch(error) || HasAny("rate limit", "rate_limit", "rate-limit", "ratelimit", "quota", "too many requests",
-            "usage limit", "usage_limit", "you've hit your"))
+        if (
+            RateLimitCode().IsMatch(error)
+            || HasAny(
+                "rate limit",
+                "rate_limit",
+                "rate-limit",
+                "ratelimit",
+                "quota",
+                "too many requests",
+                "usage limit",
+                "usage_limit",
+                "you've hit your"
+            )
+        )
             return AgentDiagnosticKind.RateLimited;
-        if (UnauthorizedCode().IsMatch(error) || HasAny("not logged in", "not signed in", "authentication required",
-            "authentication_error", "authentication failed", "authentication expired", "login required", "please run /login",
-            "please sign in", "please log in", "missing api key", "api key is missing", "api key is not set",
-            "invalid api key", "invalid_api_key", "invalid x-api-key", "token expired", "token has expired", "token_expired",
-            "credentials have expired", "access token could not be refreshed")
-            || HasAny("missing environment variable", "required environment variable") && HasAny("_api_key"))
+        if (
+            UnauthorizedCode().IsMatch(error)
+            || HasAny(
+                "not logged in",
+                "not signed in",
+                "authentication required",
+                "authentication_error",
+                "authentication failed",
+                "authentication expired",
+                "login required",
+                "please run /login",
+                "please sign in",
+                "please log in",
+                "missing api key",
+                "api key is missing",
+                "api key is not set",
+                "invalid api key",
+                "invalid_api_key",
+                "invalid x-api-key",
+                "token expired",
+                "token has expired",
+                "token_expired",
+                "credentials have expired",
+                "access token could not be refreshed"
+            )
+            || HasAny("missing environment variable", "required environment variable") && HasAny("_api_key")
+        )
             return AgentDiagnosticKind.AuthRequired;
         if (IsMissingProviderSession(error))
             return AgentDiagnosticKind.SessionUnavailable;
         return AgentDiagnosticKind.Generic;
     }
 
-    public static string? GetInstallCommand(AgentProviderDescriptor provider)
-        => provider.Kind switch
+    public static string? GetInstallCommand(AgentProviderDescriptor provider) =>
+        provider.Kind switch
         {
             AgentProviderKind.ClaudeCode => "npm install -g @anthropic-ai/claude-code",
             AgentProviderKind.Codex => "npm install -g @openai/codex",
-            _ => AgentProviderPresets.FindForProvider(provider)?.InstallCommand
+            _ => AgentProviderPresets.FindForProvider(provider)?.InstallCommand,
         };
 
     private static AgentDiagnostic Create(AgentDiagnosticKind kind, AgentProviderDescriptor? provider, string? message)
@@ -97,7 +164,7 @@ public static partial class AgentDiagnosticClassifier
             (AgentDiagnosticKind.AuthRequired, AgentProviderKind.Codex) => "codex login",
             (AgentDiagnosticKind.OutdatedCli, AgentProviderKind.ClaudeCode) => "claude update",
             (AgentDiagnosticKind.OutdatedCli, AgentProviderKind.Codex) => "npm install -g @openai/codex@latest",
-            _ => null
+            _ => null,
         };
         if (command is null && kind == AgentDiagnosticKind.CliMissing && provider is not null)
             command = GetInstallCommand(provider);

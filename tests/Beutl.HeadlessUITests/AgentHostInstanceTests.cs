@@ -36,36 +36,64 @@ public sealed class AgentHostInstanceTests
             await using Worker second = await Worker.StartAsync(directory, "process-second", preferredPort);
             Assert.That(first.Process.Id, Is.Not.EqualTo(second.Process.Id));
             await using McpClient client = await ConnectAsync(first.EndpointUri, AgentHostInstanceTestWorker.Token);
-            JsonArray instances = Payload(await client.CallToolAsync("list_instances"))["value"]!["instances"]!.AsArray();
+            JsonArray instances = Payload(await client.CallToolAsync("list_instances"))["value"]![
+                "instances"
+            ]!.AsArray();
             Assert.Multiple(() =>
             {
-                Assert.That(instances.Select(info => info!["processId"]!.GetValue<int>()),
-                    Is.EquivalentTo(new[] { first.Process.Id, second.Process.Id }));
-                Assert.That(instances.Select(info => info!["projectName"]!.GetValue<string>()),
-                    Is.EquivalentTo(new[] { "process-first", "process-second" }));
+                Assert.That(
+                    instances.Select(info => info!["processId"]!.GetValue<int>()),
+                    Is.EquivalentTo(new[] { first.Process.Id, second.Process.Id })
+                );
+                Assert.That(
+                    instances.Select(info => info!["projectName"]!.GetValue<string>()),
+                    Is.EquivalentTo(new[] { "process-first", "process-second" })
+                );
             });
-            var firstTarget = new Dictionary<string, object?> { ["instanceId"] = first.InstanceId, ["sceneId"] = first.SceneId };
-            var secondTarget = new Dictionary<string, object?> { ["instanceId"] = second.InstanceId, ["sceneId"] = second.SceneId };
+            var firstTarget = new Dictionary<string, object?>
+            {
+                ["instanceId"] = first.InstanceId,
+                ["sceneId"] = first.SceneId,
+            };
+            var secondTarget = new Dictionary<string, object?>
+            {
+                ["instanceId"] = second.InstanceId,
+                ["sceneId"] = second.SceneId,
+            };
             var edit = new Dictionary<string, object?>(secondTarget)
             {
                 ["schemaVersion"] = "1",
-                ["patch"] = new JsonObject { ["Id"] = second.SceneId, ["Name"] = "remote-process-edited" }
+                ["patch"] = new JsonObject { ["Id"] = second.SceneId, ["Name"] = "remote-process-edited" },
             };
             Success(await client.CallToolAsync("apply_edit", edit));
             JsonObject firstDocument = Payload(await client.CallToolAsync("read_document", firstTarget));
             JsonObject secondDocument = Payload(await client.CallToolAsync("read_document", secondTarget));
             Assert.Multiple(() =>
             {
-                Assert.That(firstDocument["value"]!["document"]!["Name"]!.GetValue<string>(), Is.Not.EqualTo("remote-process-edited"));
-                Assert.That(secondDocument["value"]!["document"]!["Name"]!.GetValue<string>(), Is.EqualTo("remote-process-edited"));
+                Assert.That(
+                    firstDocument["value"]!["document"]!["Name"]!.GetValue<string>(),
+                    Is.Not.EqualTo("remote-process-edited")
+                );
+                Assert.That(
+                    secondDocument["value"]!["document"]!["Name"]!.GetValue<string>(),
+                    Is.EqualTo("remote-process-edited")
+                );
             });
             second.Process.Kill(entireProcessTree: true);
             await second.Process.WaitForExitAsync();
             AssertError(await client.CallToolAsync("apply_edit", edit), "instance_unavailable");
-            JsonArray survivors = Payload(await client.CallToolAsync("list_instances"))["value"]!["instances"]!.AsArray();
-            Assert.That(survivors.Select(info => info!["instanceId"]!.GetValue<string>()), Is.EqualTo(new[] { first.InstanceId }));
+            JsonArray survivors = Payload(await client.CallToolAsync("list_instances"))["value"]![
+                "instances"
+            ]!.AsArray();
+            Assert.That(
+                survivors.Select(info => info!["instanceId"]!.GetValue<string>()),
+                Is.EqualTo(new[] { first.InstanceId })
+            );
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [AvaloniaTest]
@@ -92,34 +120,48 @@ public sealed class AgentHostInstanceTests
             Assert.Multiple(() =>
             {
                 Assert.That(tools.Count(tool => tool.Name == "list_instances"), Is.EqualTo(1));
-                Assert.That(applyEdit.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _), Is.True);
+                Assert.That(
+                    applyEdit.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _),
+                    Is.True
+                );
                 Assert.That(applyRequired, Does.Not.Contain("session"));
                 // Editor-only tools are described from a running editor and always need an instance.
-                Assert.That(listScenes.JsonSchema.GetProperty("required").EnumerateArray().Select(item => item.GetString()),
-                    Does.Contain("instanceId"));
+                Assert.That(
+                    listScenes.JsonSchema.GetProperty("required").EnumerateArray().Select(item => item.GetString()),
+                    Does.Contain("instanceId")
+                );
             });
 
             JsonObject discovery = Payload(await client.CallToolAsync("list_instances"));
             Assert.Multiple(() =>
             {
                 Assert.That(discovery["value"]!["connectedInstanceId"], Is.Null);
-                Assert.That(discovery["value"]!["instances"]!.AsArray().Select(info => info!["instanceId"]!.GetValue<string>()),
-                    Is.EquivalentTo(new[] { first.InstanceId, second.InstanceId }));
+                Assert.That(
+                    discovery["value"]!["instances"]!.AsArray().Select(info => info!["instanceId"]!.GetValue<string>()),
+                    Is.EquivalentTo(new[] { first.InstanceId, second.InstanceId })
+                );
             });
 
             // Without instanceId the server works headlessly; with it, inside the named editor.
             JsonObject status = Payload(await client.CallToolAsync("read_operation_status"));
             Assert.That(status["value"]!["hasActiveSession"]!.GetValue<bool>(), Is.False);
             AssertError(await client.CallToolAsync("list_scenes"), "validation_rejected");
-            JsonObject scenes = Payload(await client.CallToolAsync("list_scenes",
-                new Dictionary<string, object?> { ["instanceId"] = first.InstanceId }));
-            Assert.That(scenes["value"]!["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(), Is.EqualTo(first.SceneId));
+            JsonObject scenes = Payload(
+                await client.CallToolAsync(
+                    "list_scenes",
+                    new Dictionary<string, object?> { ["instanceId"] = first.InstanceId }
+                )
+            );
+            Assert.That(
+                scenes["value"]!["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(),
+                Is.EqualTo(first.SceneId)
+            );
             var edit = new Dictionary<string, object?>
             {
                 ["instanceId"] = second.InstanceId,
                 ["sceneId"] = second.SceneId,
                 ["schemaVersion"] = "1",
-                ["patch"] = new JsonObject { ["Id"] = second.SceneId, ["Name"] = "edited-through-agent-server" }
+                ["patch"] = new JsonObject { ["Id"] = second.SceneId, ["Name"] = "edited-through-agent-server" },
             };
             Success(await client.CallToolAsync("apply_edit", edit));
 
@@ -135,18 +177,35 @@ public sealed class AgentHostInstanceTests
             // The agent keeps its session: the survivor stays reachable by its instanceId, while the
             // exited instance stays an error rather than reaching another process or the headless editor.
             discovery = Payload(await client.CallToolAsync("list_instances"));
-            Assert.That(discovery["value"]!["instances"]!.AsArray().Select(info => info!["instanceId"]!.GetValue<string>()),
-                Is.EqualTo(new[] { second.InstanceId }));
+            Assert.That(
+                discovery["value"]!["instances"]!.AsArray().Select(info => info!["instanceId"]!.GetValue<string>()),
+                Is.EqualTo(new[] { second.InstanceId })
+            );
             edit["instanceId"] = first.InstanceId;
             AssertError(await client.CallToolAsync("apply_edit", edit), "instance_unavailable");
-            AssertError(await client.CallToolAsync("list_scenes",
-                new Dictionary<string, object?> { ["instanceId"] = first.InstanceId }), "instance_unavailable");
-            JsonObject document = Payload(await client.CallToolAsync("read_document",
-                new Dictionary<string, object?> { ["instanceId"] = second.InstanceId, ["sceneId"] = second.SceneId }));
-            Assert.That(document["value"]!["document"]!["Name"]!.GetValue<string>(), Is.EqualTo("edited-through-agent-server"));
+            AssertError(
+                await client.CallToolAsync(
+                    "list_scenes",
+                    new Dictionary<string, object?> { ["instanceId"] = first.InstanceId }
+                ),
+                "instance_unavailable"
+            );
+            JsonObject document = Payload(
+                await client.CallToolAsync(
+                    "read_document",
+                    new Dictionary<string, object?> { ["instanceId"] = second.InstanceId, ["sceneId"] = second.SceneId }
+                )
+            );
+            Assert.That(
+                document["value"]!["document"]!["Name"]!.GetValue<string>(),
+                Is.EqualTo("edited-through-agent-server")
+            );
             Assert.That((await client.ListToolsAsync()).Select(tool => tool.Name), Does.Contain("list_scenes"));
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [AvaloniaTest]
@@ -156,15 +215,23 @@ public sealed class AgentHostInstanceTests
         string directory = CreateDirectory("beutl-instance-tests-");
         try
         {
-            await using AgentServerHarness server = await AgentServerHarness.StartAsync(directory, TimeSpan.FromSeconds(0.1));
+            await using AgentServerHarness server = await AgentServerHarness.StartAsync(
+                directory,
+                TimeSpan.FromSeconds(0.1)
+            );
             using var changes = new SemaphoreSlim(0);
             await using IAsyncDisposable subscription = server.Client.RegisterNotificationHandler(
-                NotificationMethods.ToolListChangedNotification, (_, _) =>
+                NotificationMethods.ToolListChangedNotification,
+                (_, _) =>
                 {
                     changes.Release();
                     return default;
-                });
-            Assert.That((await server.Client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain("list_scenes"));
+                }
+            );
+            Assert.That(
+                (await server.Client.ListToolsAsync()).Select(tool => tool.Name),
+                Does.Not.Contain("list_scenes")
+            );
             AssertError(await server.Client.CallToolAsync("list_scenes"), "validation_rejected");
             // Headless work needs no editor at all.
             Success(await server.Client.CallToolAsync("read_operation_status"));
@@ -172,23 +239,56 @@ public sealed class AgentHostInstanceTests
             Worker worker = await Worker.StartAsync(directory, "appearing", AvailablePort());
             try
             {
-                Assert.That(await changes.WaitAsync(TimeSpan.FromSeconds(10)), Is.True, "A starting editor must announce its tools.");
+                Assert.That(
+                    await changes.WaitAsync(TimeSpan.FromSeconds(10)),
+                    Is.True,
+                    "A starting editor must announce its tools."
+                );
                 // A list leaves out an editor that is too busy to answer, as a starting one can be. The next list asks it again.
                 var listing = Stopwatch.StartNew();
                 while ((await server.Client.ListToolsAsync()).All(tool => tool.Name != "list_scenes"))
-                    Assert.That(listing.Elapsed, Is.LessThan(TimeSpan.FromSeconds(30)), "The tools of the editor are not listed.");
-                JsonObject scenes = Payload(await server.Client.CallToolAsync("list_scenes",
-                    new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }));
-                Assert.That(scenes["value"]!["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(), Is.EqualTo(worker.SceneId));
+                    Assert.That(
+                        listing.Elapsed,
+                        Is.LessThan(TimeSpan.FromSeconds(30)),
+                        "The tools of the editor are not listed."
+                    );
+                JsonObject scenes = Payload(
+                    await server.Client.CallToolAsync(
+                        "list_scenes",
+                        new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }
+                    )
+                );
+                Assert.That(
+                    scenes["value"]!["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(),
+                    Is.EqualTo(worker.SceneId)
+                );
             }
-            finally { await worker.DisposeAsync(); }
+            finally
+            {
+                await worker.DisposeAsync();
+            }
 
-            Assert.That(await changes.WaitAsync(TimeSpan.FromSeconds(10)), Is.True, "An exiting editor must announce the removed tools.");
-            Assert.That((await server.Client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain("list_scenes"));
-            AssertError(await server.Client.CallToolAsync("list_scenes",
-                new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }), "instance_unavailable");
+            Assert.That(
+                await changes.WaitAsync(TimeSpan.FromSeconds(10)),
+                Is.True,
+                "An exiting editor must announce the removed tools."
+            );
+            Assert.That(
+                (await server.Client.ListToolsAsync()).Select(tool => tool.Name),
+                Does.Not.Contain("list_scenes")
+            );
+            AssertError(
+                await server.Client.CallToolAsync(
+                    "list_scenes",
+                    new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }
+                ),
+                "instance_unavailable"
+            );
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     // An agent reads skills from the server it is connected to, and an editor's host serves no optional skill. So
@@ -201,18 +301,30 @@ public sealed class AgentHostInstanceTests
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-instance-tests-");
         await using AgentHostEndpoint host = CreateHost(
-            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
+            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            directory,
+            AgentHostInstanceTestWorker.Token
+        );
         try
         {
             await host.StartAsync();
             IReadOnlySet<string> groups = filmCraft
                 ? AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft)
                 : AgentToolkitOptionalGroups.None;
-            await using AgentServerHarness server = await AgentServerHarness.StartAsync(directory, optionalSkillGroups: groups);
+            await using AgentServerHarness server = await AgentServerHarness.StartAsync(
+                directory,
+                optionalSkillGroups: groups
+            );
 
-            JsonArray headless = Success(await server.Client.CallToolAsync("get_started"))["recommendedSkills"]!.AsArray();
-            JsonArray live = Success(await server.Client.CallToolAsync("get_started",
-                new Dictionary<string, object?> { ["instanceId"] = host.InstanceId }))["recommendedSkills"]!.AsArray();
+            JsonArray headless = Success(await server.Client.CallToolAsync("get_started"))[
+                "recommendedSkills"
+            ]!.AsArray();
+            JsonArray live = Success(
+                await server.Client.CallToolAsync(
+                    "get_started",
+                    new Dictionary<string, object?> { ["instanceId"] = host.InstanceId }
+                )
+            )["recommendedSkills"]!.AsArray();
 
             Assert.Multiple(() =>
             {
@@ -235,8 +347,16 @@ public sealed class AgentHostInstanceTests
     {
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-instance-tests-");
-        var firstEditor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
-        var secondEditor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var firstEditor = new EditorService(
+            TestShell.Extensions,
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
+        var secondEditor = new EditorService(
+            TestShell.Extensions,
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
         Scene firstScene = OpenScene(firstEditor, directory, "first");
         Scene secondScene = OpenScene(secondEditor, directory, "second");
         int preferredPort = AvailablePort();
@@ -254,9 +374,17 @@ public sealed class AgentHostInstanceTests
                 Assert.That(tools.Select(tool => tool.Name), Does.Contain("list_instances"));
                 foreach (var tool in tools.Where(tool => tool.Name != "list_instances"))
                 {
-                    Assert.That(tool.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _), Is.True, tool.Name);
+                    Assert.That(
+                        tool.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _),
+                        Is.True,
+                        tool.Name
+                    );
                     if (tool.JsonSchema.TryGetProperty("required", out JsonElement required))
-                        Assert.That(required.EnumerateArray().Select(item => item.GetString()), Does.Not.Contain("instanceId"), tool.Name);
+                        Assert.That(
+                            required.EnumerateArray().Select(item => item.GetString()),
+                            Does.Not.Contain("instanceId"),
+                            tool.Name
+                        );
                 }
             });
 
@@ -264,17 +392,28 @@ public sealed class AgentHostInstanceTests
             JsonArray instances = discovery["value"]!["instances"]!.AsArray();
             Assert.Multiple(() =>
             {
-                Assert.That(discovery["value"]!["connectedInstanceId"]!.GetValue<string>(), Is.EqualTo(first.InstanceId));
-                Assert.That(instances.Select(info => info!["instanceId"]!.GetValue<string>()),
-                    Is.EquivalentTo(new[] { first.InstanceId, second.InstanceId }));
-                Assert.That(instances.Single(info => info!["instanceId"]!.GetValue<string>() == second.InstanceId)!["sceneName"]!.GetValue<string>(), Is.EqualTo("second"));
+                Assert.That(
+                    discovery["value"]!["connectedInstanceId"]!.GetValue<string>(),
+                    Is.EqualTo(first.InstanceId)
+                );
+                Assert.That(
+                    instances.Select(info => info!["instanceId"]!.GetValue<string>()),
+                    Is.EquivalentTo(new[] { first.InstanceId, second.InstanceId })
+                );
+                Assert.That(
+                    instances.Single(info => info!["instanceId"]!.GetValue<string>() == second.InstanceId)![
+                        "sceneName"
+                    ]!.GetValue<string>(),
+                    Is.EqualTo("second")
+                );
             });
 
             Success(await client.CallToolAsync("list_scenes", Target(first)));
             Success(await client.CallToolAsync("list_scenes", Target(second)));
             await Task.WhenAll(
                 RenameAsync(client, second, secondScene, "second-edited"),
-                RenameAsync(otherClient, first, firstScene, "first-edited"));
+                RenameAsync(otherClient, first, firstScene, "first-edited")
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(firstScene.Name.Value, Is.EqualTo("first-edited"));
@@ -288,11 +427,16 @@ public sealed class AgentHostInstanceTests
                 Assert.That(secondScene.Name.Value, Is.EqualTo("second"));
             });
             Success(await client.CallToolAsync("redo", Target(second, secondScene)));
-            JsonObject remote = Payload(await client.CallToolAsync("read_document_summary", Target(second, secondScene)));
+            JsonObject remote = Payload(
+                await client.CallToolAsync("read_document_summary", Target(second, secondScene))
+            );
             JsonObject local = Payload(await client.CallToolAsync("read_document_summary", Target(first, firstScene)));
             Assert.Multiple(() =>
             {
-                Assert.That(remote["value"]!["rootId"]!.GetValue<string>(), Is.EqualTo(secondScene.Id.Value.ToString()));
+                Assert.That(
+                    remote["value"]!["rootId"]!.GetValue<string>(),
+                    Is.EqualTo(secondScene.Id.Value.ToString())
+                );
                 Assert.That(local["value"]!["rootId"]!.GetValue<string>(), Is.EqualTo(firstScene.Id.Value.ToString()));
             });
         }
@@ -304,7 +448,6 @@ public sealed class AgentHostInstanceTests
             await secondEditor.CloseTabItem(secondEditor.SelectedTabItem.Value!, saveChanges: false);
             Directory.Delete(directory, true);
         }
-
     }
 
     [AvaloniaTest]
@@ -314,8 +457,16 @@ public sealed class AgentHostInstanceTests
         string directory = CreateDirectory("beutl-instance-tests-");
         var editor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         Scene scene = OpenScene(editor, directory, "replacement");
-        await using var first = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
-        await using var second = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
+        await using var first = CreateHost(
+            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            directory,
+            AgentHostInstanceTestWorker.Token
+        );
+        await using var second = CreateHost(
+            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            directory,
+            AgentHostInstanceTestWorker.Token
+        );
         try
         {
             await first.StartAsync();
@@ -339,9 +490,13 @@ public sealed class AgentHostInstanceTests
             AssertError(await client.CallToolAsync("apply_edit", arguments), "instance_unavailable");
             Assert.That(scene.Name.Value, Is.EqualTo("replacement"));
             Assert.That(File.Exists(registrationPath), Is.False);
-            JsonArray instances = Payload(await client.CallToolAsync("list_instances"))["value"]!["instances"]!.AsArray();
-            Assert.That(instances.Select(info => info!["instanceId"]!.GetValue<string>()),
-                Is.EquivalentTo(new[] { first.InstanceId, replacement.InstanceId }));
+            JsonArray instances = Payload(await client.CallToolAsync("list_instances"))["value"]![
+                "instances"
+            ]!.AsArray();
+            Assert.That(
+                instances.Select(info => info!["instanceId"]!.GetValue<string>()),
+                Is.EquivalentTo(new[] { first.InstanceId, replacement.InstanceId })
+            );
             await replacement.StopAsync();
         }
         finally
@@ -358,15 +513,35 @@ public sealed class AgentHostInstanceTests
     {
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-instance-tests-");
-        await using var first = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
-        await using var second = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
+        await using var first = CreateHost(
+            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            directory,
+            AgentHostInstanceTestWorker.Token
+        );
+        await using var second = CreateHost(
+            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            directory,
+            AgentHostInstanceTestWorker.Token
+        );
         try
         {
             await first.StartAsync();
             await second.StartAsync();
             await using McpClient client = await ConnectAsync(first);
-            AssertError(await client.CallToolAsync("read_operation_status", new Dictionary<string, object?> { ["instanceId"] = 42 }), "validation_rejected");
-            AssertError(await client.CallToolAsync("read_operation_status", new Dictionary<string, object?> { ["instanceId"] = "not-an-id" }), "validation_rejected");
+            AssertError(
+                await client.CallToolAsync(
+                    "read_operation_status",
+                    new Dictionary<string, object?> { ["instanceId"] = 42 }
+                ),
+                "validation_rejected"
+            );
+            AssertError(
+                await client.CallToolAsync(
+                    "read_operation_status",
+                    new Dictionary<string, object?> { ["instanceId"] = "not-an-id" }
+                ),
+                "validation_rejected"
+            );
             var unknown = Target(second);
             unknown["unexpected"] = true;
             AssertError(await client.CallToolAsync("read_operation_status", unknown), "validation_rejected");
@@ -413,7 +588,10 @@ public sealed class AgentHostInstanceTests
             Assert.That(registry.Read(), Is.Empty);
             Assert.That(File.Exists(validPath), Is.False);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Test]
@@ -433,7 +611,10 @@ public sealed class AgentHostInstanceTests
             Assert.That(registry.Read(), Is.Empty);
             Assert.That(Directory.GetFiles(directory), Is.Empty);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Test]
@@ -446,15 +627,24 @@ public sealed class AgentHostInstanceTests
         {
             using IDisposable lease = registry.Register(instanceId, new Uri("http://127.0.0.1:59737/mcp"));
             AgentHostInstanceRegistration original = registry.Read().Single();
-            AgentHostInstanceRegistration replacement = original with { EndpointUri = new Uri("http://127.0.0.1:59738/mcp") };
+            AgentHostInstanceRegistration replacement = original with
+            {
+                EndpointUri = new Uri("http://127.0.0.1:59738/mcp"),
+            };
             string path = Path.Combine(directory, instanceId + ".json");
-            File.WriteAllText(path, JsonSerializer.Serialize(replacement, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            File.WriteAllText(
+                path,
+                JsonSerializer.Serialize(replacement, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            );
             registry.RemoveIfUnchanged(original);
             lease.Dispose();
             Assert.That(registry.Read().Single(), Is.EqualTo(replacement));
             Assert.That(Directory.GetFiles(directory), Has.Length.EqualTo(1));
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Test]
@@ -470,13 +660,19 @@ public sealed class AgentHostInstanceTests
         UnixFileMode permissions = File.GetUnixFileMode(directory);
         try
         {
-            using IDisposable lease = registry.Register(Guid.NewGuid().ToString("N"), new Uri("http://127.0.0.1:59737/mcp"));
+            using IDisposable lease = registry.Register(
+                Guid.NewGuid().ToString("N"),
+                new Uri("http://127.0.0.1:59737/mcp")
+            );
             try
             {
                 File.SetUnixFileMode(directory, UnixFileMode.UserExecute);
                 Assert.That(registry.Read(), Is.Empty);
             }
-            finally { File.SetUnixFileMode(directory, permissions); }
+            finally
+            {
+                File.SetUnixFileMode(directory, permissions);
+            }
             Assert.That(registry.Read(), Has.Count.EqualTo(1));
         }
         finally
@@ -508,33 +704,50 @@ public sealed class AgentHostInstanceTests
             await using AgentServerHarness server = await AgentServerHarness.StartAsync(directory);
             McpClient client = server.Client;
 
-            JsonObject opened = Success(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = shownFile }));
-            Success(await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-            {
-                ["schemaVersion"] = "1",
-                ["patch"] = new JsonObject
-                {
-                    ["Name"] = "edited-in-a-file-session",
-                    ["Elements"] = new JsonArray(new JsonObject
+            JsonObject opened = Success(
+                await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = shownFile })
+            );
+            Success(
+                await client.CallToolAsync(
+                    "apply_edit",
+                    new Dictionary<string, object?>
                     {
-                        ["$type"] = "[Beutl.ProjectSystem]:Element",
-                        ["Start"] = "00:00:00",
-                        ["Length"] = "00:00:04"
-                    })
-                }
-            }));
+                        ["schemaVersion"] = "1",
+                        ["patch"] = new JsonObject
+                        {
+                            ["Name"] = "edited-in-a-file-session",
+                            ["Elements"] = new JsonArray(
+                                new JsonObject
+                                {
+                                    ["$type"] = "[Beutl.ProjectSystem]:Element",
+                                    ["Start"] = "00:00:00",
+                                    ["Length"] = "00:00:04",
+                                }
+                            ),
+                        },
+                    }
+                )
+            );
             Success(await client.CallToolAsync("save_project"));
             (string Name, int Elements) beforeReload = (shownScene.Name.Value, shownScene.Children.Count);
             var target = new Dictionary<string, object?>
             {
                 ["instanceId"] = host.InstanceId,
-                ["sceneId"] = shownScene.Id.Value.ToString()
+                ["sceneId"] = shownScene.Id.Value.ToString(),
             };
             JsonObject reloaded = Success(await client.CallToolAsync("reload_from_disk", target));
             (string Name, int Elements) afterReload = (shownScene.Name.Value, shownScene.Children.Count);
             Success(await client.CallToolAsync("undo", target));
-            JsonObject background = Success(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = backgroundFile }));
-            JsonObject instance = Success(await client.CallToolAsync("list_instances"))["instances"]!.AsArray().Single()!.AsObject();
+            JsonObject background = Success(
+                await client.CallToolAsync(
+                    "open_project",
+                    new Dictionary<string, object?> { ["path"] = backgroundFile }
+                )
+            );
+            JsonObject instance = Success(await client.CallToolAsync("list_instances"))["instances"]!
+                .AsArray()
+                .Single()!
+                .AsObject();
 
             Assert.Multiple(() =>
             {
@@ -542,12 +755,22 @@ public sealed class AgentHostInstanceTests
                 Assert.That(Warnings(opened), Has.Some.Contains($"instanceId '{host.InstanceId}'"));
                 Assert.That(Warnings(opened), Has.Some.Contains("reload_from_disk"));
                 Assert.That(Warnings(background), Has.Some.Contains(host.InstanceId));
-                Assert.That(beforeReload, Is.EqualTo((originalName, 0)), "The editor keeps its own copy until it reads the files again.");
+                Assert.That(
+                    beforeReload,
+                    Is.EqualTo((originalName, 0)),
+                    "The editor keeps its own copy until it reads the files again."
+                );
                 Assert.That(reloaded["changeCount"]!.GetValue<int>(), Is.GreaterThan(0));
                 Assert.That(afterReload, Is.EqualTo(("edited-in-a-file-session", 1)));
-                Assert.That((shownScene.Name.Value, shownScene.Children.Count), Is.EqualTo((originalName, 0)), "Undo takes the reload back.");
-                Assert.That(instance["projects"]!.AsArray().Select(project => project!["projectPath"]!.GetValue<string>()),
-                    Is.EquivalentTo(new[] { backgroundFile, shownFile }));
+                Assert.That(
+                    (shownScene.Name.Value, shownScene.Children.Count),
+                    Is.EqualTo((originalName, 0)),
+                    "Undo takes the reload back."
+                );
+                Assert.That(
+                    instance["projects"]!.AsArray().Select(project => project!["projectPath"]!.GetValue<string>()),
+                    Is.EquivalentTo(new[] { backgroundFile, shownFile })
+                );
             });
         }
         finally
@@ -556,8 +779,8 @@ public sealed class AgentHostInstanceTests
             Directory.Delete(directory, true);
         }
 
-        static string[] Warnings(JsonObject response)
-            => [.. response["warnings"]!.AsArray().Select(warning => warning!.GetValue<string>())];
+        static string[] Warnings(JsonObject response) =>
+            [.. response["warnings"]!.AsArray().Select(warning => warning!.GetValue<string>())];
     }
 
     private static Dictionary<string, object?> Target(AgentHostEndpoint endpoint, Scene? scene = null)
@@ -579,14 +802,21 @@ public sealed class AgentHostInstanceTests
     // The installed MCP server, wired like Program.cs but over an in-memory stdio pair and pointed
     // at the test registry and token; the Beutl instances it routes to are real separate processes.
     private sealed class AgentServerHarness(
-        IHost host, McpClient client, Task watch, CancellationTokenSource cancellation, IReadOnlyList<Stream> streams)
-        : IAsyncDisposable
+        IHost host,
+        McpClient client,
+        Task watch,
+        CancellationTokenSource cancellation,
+        IReadOnlyList<Stream> streams
+    ) : IAsyncDisposable
     {
         public McpClient Client => client;
 
         // optionalSkillGroups stand for the groups the launcher names (AgentToolkitOptionalGroups.EnvironmentVariable).
         public static async Task<AgentServerHarness> StartAsync(
-            string registryDirectory, TimeSpan? watchInterval = null, IReadOnlySet<string>? optionalSkillGroups = null)
+            string registryDirectory,
+            TimeSpan? watchInterval = null,
+            IReadOnlySet<string>? optionalSkillGroups = null
+        )
         {
             var serverInput = new AnonymousPipeServerStream(PipeDirection.In);
             var serverOutput = new AnonymousPipeServerStream(PipeDirection.Out);
@@ -596,28 +826,40 @@ public sealed class AgentHostInstanceTests
             HostApplicationBuilder builder = Host.CreateApplicationBuilder();
             builder.Logging.ClearProviders();
             builder.Services.AddAgentToolkitServer(registryDirectory);
-            builder.Services.AddSingleton(new LiveMcpBroker(
-                new AgentHostInstanceRegistry(registryDirectory), () => AgentHostInstanceTestWorker.Token));
-            builder.Services
-                .AddMcpServer()
+            builder.Services.AddSingleton(
+                new LiveMcpBroker(new AgentHostInstanceRegistry(registryDirectory), () =>
+                    AgentHostInstanceTestWorker.Token
+                )
+            );
+            builder
+                .Services.AddMcpServer()
                 .WithStreamServerTransport(serverInput, serverOutput)
                 .WithAgentToolkitTools(optionalSkillGroups);
             IHost host = builder.Build();
             await host.StartAsync();
 
             var cancellation = new CancellationTokenSource();
-            Task watch = host.Services.GetRequiredService<LiveMcpBroker>()
+            Task watch = host
+                .Services.GetRequiredService<LiveMcpBroker>()
                 .WatchAsync(watchInterval ?? TimeSpan.FromMilliseconds(200), cancellation.Token);
             McpClient client = await McpClient.CreateAsync(new StreamClientTransport(clientOutput, clientInput));
-            return new AgentServerHarness(host, client, watch, cancellation,
-                [serverInput, serverOutput, clientOutput, clientInput]);
+            return new AgentServerHarness(
+                host,
+                client,
+                watch,
+                cancellation,
+                [serverInput, serverOutput, clientOutput, clientInput]
+            );
         }
 
         public async ValueTask DisposeAsync()
         {
             await client.DisposeAsync();
             cancellation.Cancel();
-            try { await watch.WaitAsync(TimeSpan.FromSeconds(5)); }
+            try
+            {
+                await watch.WaitAsync(TimeSpan.FromSeconds(5));
+            }
             catch (Exception) { }
             await host.StopAsync();
             host.Dispose();
@@ -643,10 +885,18 @@ public sealed class AgentHostInstanceTests
                 UseShellExecute = false,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
-                RedirectStandardError = true
+                RedirectStandardError = true,
             };
-            foreach (string argument in new[] { typeof(AgentHostInstanceTests).Assembly.Location,
-                         "--agent-host-instance", directory, name, preferredPort.ToString(System.Globalization.CultureInfo.InvariantCulture) })
+            foreach (
+                string argument in new[]
+                {
+                    typeof(AgentHostInstanceTests).Assembly.Location,
+                    "--agent-host-instance",
+                    directory,
+                    name,
+                    preferredPort.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                }
+            )
                 info.ArgumentList.Add(argument);
             Process process = Process.Start(info)!;
             Task<string> errors = process.StandardError.ReadToEndAsync();
@@ -656,14 +906,21 @@ public sealed class AgentHostInstanceTests
                 while (await process.StandardOutput.ReadLineAsync(deadline.Token) is { } line)
                 {
                     if (line.StartsWith(AgentHostInstanceTestWorker.ReadyPrefix, StringComparison.Ordinal))
-                        return new Worker(process, JsonNode.Parse(line[AgentHostInstanceTestWorker.ReadyPrefix.Length..])!.AsObject(), errors);
+                        return new Worker(
+                            process,
+                            JsonNode.Parse(line[AgentHostInstanceTestWorker.ReadyPrefix.Length..])!.AsObject(),
+                            errors
+                        );
                 }
                 await process.WaitForExitAsync();
-                throw new InvalidOperationException($"Instance worker exited before startup (exit {process.ExitCode}): " + await errors);
+                throw new InvalidOperationException(
+                    $"Instance worker exited before startup (exit {process.ExitCode}): " + await errors
+                );
             }
             catch
             {
-                if (!process.HasExited) process.Kill(entireProcessTree: true);
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
                 await process.WaitForExitAsync();
                 process.Dispose();
                 throw;
@@ -676,7 +933,10 @@ public sealed class AgentHostInstanceTests
             {
                 await process.StandardInput.WriteLineAsync("stop");
                 await process.StandardInput.FlushAsync();
-                try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+                try
+                {
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                }
                 catch (TimeoutException)
                 {
                     process.Kill(entireProcessTree: true);
@@ -685,7 +945,8 @@ public sealed class AgentHostInstanceTests
             }
             string error = await errors;
             await _remainingOutput;
-            if (!string.IsNullOrWhiteSpace(error)) TestContext.WriteLine(error);
+            if (!string.IsNullOrWhiteSpace(error))
+                TestContext.WriteLine(error);
             process.Dispose();
         }
     }

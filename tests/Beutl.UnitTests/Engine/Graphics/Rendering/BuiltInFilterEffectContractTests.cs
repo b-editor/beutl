@@ -68,15 +68,22 @@ public sealed class BuiltInFilterEffectContractTests
         // It compares brightness, which hardly changes over the shape.
         [typeof(ColorKey)] = e => (((ColorKey)e).Color.Value, ((ColorKey)e).Range.Value) = (s_shapeColor, 0.5f),
         // Even offsets: at 1.5x an odd one comes to half a pixel, and which pixel is read then depends on rounding (#6081).
-        [typeof(ColorShift)] = e => (((ColorShift)e).RedOffset.Value, ((ColorShift)e).BlueOffset.Value) =
-            (new PixelPoint(4, 2), new PixelPoint(-2, -2)),
+        [typeof(ColorShift)] = e =>
+            (((ColorShift)e).RedOffset.Value, ((ColorShift)e).BlueOffset.Value) = (
+                new PixelPoint(4, 2),
+                new PixelPoint(-2, -2)
+            ),
         [typeof(CornerPin)] = e => ((CornerPin)e).TopLeft.Value = new RelativePoint(0.2f, 0.1f, RelativeUnit.Relative),
         [typeof(CSharpScriptEffect)] = e => ((CSharpScriptEffect)e).Script.Value = "Context.Blur(new Size(2, 2));",
-        [typeof(Curves)] = e => ((Curves)e).MasterCurve.Value =
-            new CurveMap([new CurveControlPoint(0, 0), new CurveControlPoint(0.4f, 0.8f), new CurveControlPoint(1, 1)]),
+        [typeof(Curves)] = e =>
+            ((Curves)e).MasterCurve.Value = new CurveMap([
+                new CurveControlPoint(0, 0),
+                new CurveControlPoint(0.4f, 0.8f),
+                new CurveControlPoint(1, 1),
+            ]),
         // An effect with nothing in it does nothing, so it delays one.
-        [typeof(DelayAnimationEffect)] = e => ((DelayAnimationEffect)e).Effect.Value =
-            new Blur { Sigma = { Value = new Size(2, 1.5f) } },
+        [typeof(DelayAnimationEffect)] = e =>
+            ((DelayAnimationEffect)e).Effect.Value = new Blur { Sigma = { Value = new Size(2, 1.5f) } },
         [typeof(Dilate)] = e => (((Dilate)e).RadiusX.Value, ((Dilate)e).RadiusY.Value) = (2, 1),
         [typeof(DisplacementMapEffect)] = e =>
         {
@@ -96,8 +103,8 @@ public sealed class BuiltInFilterEffectContractTests
         [typeof(HueRotate)] = e => ((HueRotate)e).Angle.Value = 90,
         [typeof(Lighting)] = e => ((Lighting)e).Multiply.Value = Colors.Gray,
         [typeof(LutEffect)] = e => ((LutEffect)e).Source.Value = SwappingLut(),
-        [typeof(MeshWarp)] = e => ((MeshWarp)e).Mesh.Value =
-            MeshWarpGrid.Default.WithPoint(2, 2, new Point(0.6f, 0.4f)),
+        [typeof(MeshWarp)] = e =>
+            ((MeshWarp)e).Mesh.Value = MeshWarpGrid.Default.WithPoint(2, 2, new Point(0.6f, 0.4f)),
         [typeof(OpacityEffect)] = e => ((OpacityEffect)e).Opacity.Value = 50,
         [typeof(PathFollowEffect)] = e =>
         {
@@ -113,10 +120,11 @@ public sealed class BuiltInFilterEffectContractTests
         },
         [typeof(RangeAnimatorEffect)] = e => ((RangeAnimatorEffect)e).Position.Value = new Point(3, 2),
         [typeof(Saturate)] = e => ((Saturate)e).Amount.Value = 30,
-        [typeof(SKSLScriptEffect)] = e => ((SKSLScriptEffect)e).Script.Value =
-            "uniform shader src; half4 main(float2 p) { return src.eval(p + float2(2, 1)).bgra; }",
-        [typeof(StrokeEffect)] = e => ((StrokeEffect)e).Pen.Value =
-            new Pen { Brush = { Value = Brushes.White }, Thickness = { Value = 3 } },
+        [typeof(SKSLScriptEffect)] = e =>
+            ((SKSLScriptEffect)e).Script.Value =
+                "uniform shader src; half4 main(float2 p) { return src.eval(p + float2(2, 1)).bgra; }",
+        [typeof(StrokeEffect)] = e =>
+            ((StrokeEffect)e).Pen.Value = new Pen { Brush = { Value = Brushes.White }, Thickness = { Value = 3 } },
         [typeof(Threshold)] = e => ((Threshold)e).Value.Value = 15,
         [typeof(TransformEffect)] = e => ((TransformEffect)e).Transform.Value = new RotationTransform(20),
     };
@@ -134,8 +142,7 @@ public sealed class BuiltInFilterEffectContractTests
     // Where a part is known to differ from the whole, by the input the effect is given and whether a script follows it,
     // with the issue that tracks each.
     private static readonly Dictionary<(Type Effect, string Input, bool Followed), string> s_knownDifferences = new()
-    {
-    };
+    { };
 
     // Settings under which each effect changes nothing, where its default instance does not already.
     private static readonly Dictionary<Type, Action<FilterEffect>> s_changingNothing = new()
@@ -167,9 +174,7 @@ public sealed class BuiltInFilterEffectContractTests
     };
 
     // The effects known to change their input when they are set to change nothing, with the issue that tracks each.
-    private static readonly Dictionary<Type, string> s_knownToChange = new()
-    {
-    };
+    private static readonly Dictionary<Type, string> s_knownToChange = new() { };
 
     // What each effect records under the settings above, each item with what it declares. The executor relies on these
     // to keep content in place and to draw only a part, so a change here needs the two tests above to hold.
@@ -217,7 +222,8 @@ public sealed class BuiltInFilterEffectContractTests
         [typeof(MotionBlur)] = "",
         [typeof(Negaposi)] = "Shader(KeepsPlacement)",
         [typeof(OpacityEffect)] = "Shader(KeepsPlacement)",
-        [typeof(PartsSplitEffect)] = "CustomEffect(KeepsPlacement, Options=KeepsPlacement, ReusesWorkForUnchangedInput)",
+        [typeof(PartsSplitEffect)] =
+            "CustomEffect(KeepsPlacement, Options=KeepsPlacement, ReusesWorkForUnchangedInput)",
         [typeof(PathFollowEffect)] = "CustomEffect",
         [typeof(PixelSortEffect)] = "ShaderGraph",
         [typeof(PolarCoordinates)] = "Shader",
@@ -246,15 +252,17 @@ public sealed class BuiltInFilterEffectContractTests
         LibraryRegistrar.RegisterAll(library);
         return
         [
-            .. library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect)
+            .. library
+                .GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect)
                 .Where(type => type.Assembly == typeof(FilterEffect).Assembly)
                 .Distinct()
-                .OrderBy(type => type.Name, StringComparer.Ordinal)
+                .OrderBy(type => type.Name, StringComparer.Ordinal),
         ];
     }
 
-    private static IEnumerable<TestCaseData> ComparedEffects()
-        => Effects().Where(type => !s_leftOut.ContainsKey(type))
+    private static IEnumerable<TestCaseData> ComparedEffects() =>
+        Effects()
+            .Where(type => !s_leftOut.ContainsKey(type))
             .Select(type => new TestCaseData(type).SetArgDisplayNames(type.Name));
 
     [TestCaseSource(nameof(ComparedEffects))]
@@ -275,18 +283,21 @@ public sealed class BuiltInFilterEffectContractTests
                     Picture whole = Draw(effect, input, followed, scale, region: null);
                     if (!followed && input == "shape" && scale == 1)
                     {
-                        acts = whole.ShowsSomething
-                               && whole.Difference(Draw(null, input, followed, scale, region: null)) > Tolerance;
+                        acts =
+                            whole.ShowsSomething
+                            && whole.Difference(Draw(null, input, followed, scale, region: null)) > Tolerance;
                     }
 
                     foreach (Rect region in s_regions)
                     {
-                        float difference = Draw(effect, input, followed, scale, region).DifferenceInside(region, scale, whole);
+                        float difference = Draw(effect, input, followed, scale, region)
+                            .DifferenceInside(region, scale, whole);
                         if (difference > Tolerance)
                         {
                             failures.Add(
                                 $"{input} at {scale}x{(followed ? ", followed by a script" : "")}, region {region}: "
-                                + $"off by {difference:0.000}");
+                                    + $"off by {difference:0.000}"
+                            );
                         }
                     }
                 }
@@ -295,12 +306,18 @@ public sealed class BuiltInFilterEffectContractTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(failures, Is.Empty,
+            Assert.That(
+                failures,
+                Is.Empty,
                 "A part of the picture differs from the same part of the whole one. Fix what the effect declares about "
-                + "where it reads and keeps its input, or file an issue and list the case in s_knownDifferences.");
-            Assert.That(acts || s_leaveAShape.ContainsKey(type), Is.True,
+                    + "where it reads and keeps its input, or file an issue and list the case in s_knownDifferences."
+            );
+            Assert.That(
+                acts || s_leaveAShape.ContainsKey(type),
+                Is.True,
                 "The effect does nothing on the input or leaves nothing of it. Give it settings in s_settings under "
-                + "which it does its work, or list it in s_leaveAShape with the reason.");
+                    + "which it does its work, or list it in s_leaveAShape with the reason."
+            );
         });
     }
 
@@ -318,22 +335,29 @@ public sealed class BuiltInFilterEffectContractTests
             float difference = Draw(effect, "shape", followed: false, scale, region: null)
                 .Difference(Draw(null, "shape", followed: false, scale, region: null));
 
-            Assert.That(difference, Is.LessThanOrEqualTo(Tolerance),
+            Assert.That(
+                difference,
+                Is.LessThanOrEqualTo(Tolerance),
                 $"At {scale}x. An effect that changes nothing must leave the content as it was. Give it such settings in "
-                + "s_changingNothing, or list it in s_alwaysChanges with the reason.");
+                    + "s_changingNothing, or list it in s_alwaysChanges with the reason."
+            );
         }
     }
 
-    private static IEnumerable<TestCaseData> RecordedEffects()
-        => Effects().Where(type => type != typeof(NodeGraphFilterEffect))
+    private static IEnumerable<TestCaseData> RecordedEffects() =>
+        Effects()
+            .Where(type => type != typeof(NodeGraphFilterEffect))
             .Select(type => new TestCaseData(type).SetArgDisplayNames(type.Name));
 
     [TestCaseSource(nameof(RecordedEffects))]
     public void An_effect_records_what_is_written_down(Type type)
     {
-        Assert.That(Records(Create(type, s_settings)), Is.EqualTo(s_declarations.GetValueOrDefault(type)),
+        Assert.That(
+            Records(Create(type, s_settings)),
+            Is.EqualTo(s_declarations.GetValueOrDefault(type)),
             "What the effect records changed, or the effect is new. Check that the pictures above hold for it, then write "
-            + "what it records into s_declarations.");
+                + "what it records into s_declarations."
+        );
     }
 
     private static FilterEffect Create(Type type, Dictionary<Type, Action<FilterEffect>> settings)
@@ -361,10 +385,14 @@ public sealed class BuiltInFilterEffectContractTests
         Type type = item.GetType();
         object? Read(string name) => type.GetProperty(name)?.GetValue(item);
         var declared = new List<string>();
-        if (item.KeepsPlacement) declared.Add("KeepsPlacement");
-        if (Read("NeedsBoundsCoordinates") is true) declared.Add("NeedsBoundsCoordinates");
-        if (Read("NeedsOneTarget") is true) declared.Add("NeedsOneTarget");
-        if (Read("TransformSamplingBounds") is not null) declared.Add("SamplingBounds");
+        if (item.KeepsPlacement)
+            declared.Add("KeepsPlacement");
+        if (Read("NeedsBoundsCoordinates") is true)
+            declared.Add("NeedsBoundsCoordinates");
+        if (Read("NeedsOneTarget") is true)
+            declared.Add("NeedsOneTarget");
+        if (Read("TransformSamplingBounds") is not null)
+            declared.Add("SamplingBounds");
         if (Read("Options") is CustomFilterEffectOptions options && options != CustomFilterEffectOptions.None)
             declared.Add($"Options={options}");
 
@@ -384,11 +412,10 @@ public sealed class BuiltInFilterEffectContractTests
     private static CubeSource SwappingLut()
     {
         string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, "swap-red-and-blue.cube");
-        File.WriteAllLines(path,
-        [
-            "LUT_3D_SIZE 2",
-            "0 0 0", "0 0 1", "0 1 0", "0 1 1", "1 0 0", "1 0 1", "1 1 0", "1 1 1",
-        ]);
+        File.WriteAllLines(
+            path,
+            ["LUT_3D_SIZE 2", "0 0 0", "0 0 1", "0 1 0", "0 1 1", "1 0 0", "1 0 1", "1 1 0", "1 1 1"]
+        );
         var source = new CubeSource();
         source.ReadFrom(new Uri(path));
         return source;
@@ -412,8 +439,8 @@ public sealed class BuiltInFilterEffectContractTests
         return shape;
     }
 
-    private static Picture Draw(FilterEffect? effect, string input, bool followed, float scale, Rect? region)
-        => RenderThread.Dispatcher.Invoke(() =>
+    private static Picture Draw(FilterEffect? effect, string input, bool followed, float scale, Rect? region) =>
+        RenderThread.Dispatcher.Invoke(() =>
         {
             var chain = new FilterEffectGroup();
             if (input == "split")
@@ -423,8 +450,7 @@ public sealed class BuiltInFilterEffectContractTests
             if (followed)
             {
                 var script = new SKSLScriptEffect();
-                script.Script.Value =
-                    """
+                script.Script.Value = """
                     uniform shader src;
                     uniform float width;
                     uniform float height;
@@ -456,14 +482,18 @@ public sealed class BuiltInFilterEffectContractTests
                 resource.Render(context);
             }
 
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Delivery,
-                OutputScale = scale,
-                RequestedRegion = region,
-                TargetDomain = new Rect(s_frame),
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            }, new CpuRenderTargetFactory());
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    OutputScale = scale,
+                    RequestedRegion = region,
+                    TargetDomain = new Rect(s_frame),
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                },
+                new CpuRenderTargetFactory()
+            );
             using RenderNodeRasterization rasterization = renderer.Rasterize();
             return Picture.Of(rasterization, scale);
         });
@@ -488,33 +518,43 @@ public sealed class BuiltInFilterEffectContractTests
                 (int)MathF.Floor(rasterization.Bounds.Y * scale),
                 bitmap.Width,
                 bitmap.Height,
-                pixels);
+                pixels
+            );
         }
 
         public bool ShowsSomething => Pixels.Any(pixel => pixel.Alpha > Tolerance);
 
-        private Rgba At(int x, int y)
-            => x >= Left && x < Left + Width && y >= Top && y < Top + Height
+        private Rgba At(int x, int y) =>
+            x >= Left && x < Left + Width && y >= Top && y < Top + Height
                 ? Pixels[((y - Top) * Width) + x - Left]
                 : default;
 
         // The largest difference of a channel over the whole frame.
-        public float Difference(Picture other)
-            => Difference(other, new PixelRect(
-                Math.Min(Left, other.Left) - 1,
-                Math.Min(Top, other.Top) - 1,
-                Math.Max(Left + Width, other.Left + other.Width) - Math.Min(Left, other.Left) + 2,
-                Math.Max(Top + Height, other.Top + other.Height) - Math.Min(Top, other.Top) + 2));
+        public float Difference(Picture other) =>
+            Difference(
+                other,
+                new PixelRect(
+                    Math.Min(Left, other.Left) - 1,
+                    Math.Min(Top, other.Top) - 1,
+                    Math.Max(Left + Width, other.Left + other.Width) - Math.Min(Left, other.Left) + 2,
+                    Math.Max(Top + Height, other.Top + other.Height) - Math.Min(Top, other.Top) + 2
+                )
+            );
 
         // Over the pixels wholly inside the region: the ones its edges cross are only partly asked for.
         public float DifferenceInside(Rect region, float scale, Picture whole)
         {
             int left = (int)MathF.Ceiling(region.Left * scale);
             int top = (int)MathF.Ceiling(region.Top * scale);
-            return Difference(whole, new PixelRect(
-                left, top,
-                (int)MathF.Floor(region.Right * scale) - left,
-                (int)MathF.Floor(region.Bottom * scale) - top));
+            return Difference(
+                whole,
+                new PixelRect(
+                    left,
+                    top,
+                    (int)MathF.Floor(region.Right * scale) - left,
+                    (int)MathF.Floor(region.Bottom * scale) - top
+                )
+            );
         }
 
         private float Difference(Picture other, PixelRect area)
@@ -526,9 +566,13 @@ public sealed class BuiltInFilterEffectContractTests
                 {
                     Rgba a = At(x, y);
                     Rgba b = other.At(x, y);
-                    largest = Math.Max(largest, Math.Max(
-                        Math.Max(Math.Abs(a.Red - b.Red), Math.Abs(a.Green - b.Green)),
-                        Math.Max(Math.Abs(a.Blue - b.Blue), Math.Abs(a.Alpha - b.Alpha))));
+                    largest = Math.Max(
+                        largest,
+                        Math.Max(
+                            Math.Max(Math.Abs(a.Red - b.Red), Math.Abs(a.Green - b.Green)),
+                            Math.Max(Math.Abs(a.Blue - b.Blue), Math.Abs(a.Alpha - b.Alpha))
+                        )
+                    );
                 }
             }
 

@@ -18,43 +18,61 @@ public enum RevealMotionMode
 // IsShown it leaves the way it came.
 public static class RevealMotion
 {
-    public static readonly AttachedProperty<RevealMotionMode> ModeProperty =
-        AvaloniaProperty.RegisterAttached<Visual, RevealMotionMode>("Mode", typeof(RevealMotion));
+    public static readonly AttachedProperty<RevealMotionMode> ModeProperty = AvaloniaProperty.RegisterAttached<
+        Visual,
+        RevealMotionMode
+    >("Mode", typeof(RevealMotion));
 
     // How long a reveal takes.
-    public static readonly AttachedProperty<TimeSpan> DurationProperty =
-        AvaloniaProperty.RegisterAttached<Visual, TimeSpan>("Duration", typeof(RevealMotion), UiMotion.Normal);
+    public static readonly AttachedProperty<TimeSpan> DurationProperty = AvaloniaProperty.RegisterAttached<
+        Visual,
+        TimeSpan
+    >("Duration", typeof(RevealMotion), UiMotion.Normal);
 
     // When true, a style-driven hide fades the visual out over UiMotion.Fast before hiding it.
-    public static readonly AttachedProperty<bool> FadesOnHideProperty =
-        AvaloniaProperty.RegisterAttached<Visual, bool>("FadesOnHide", typeof(RevealMotion));
+    public static readonly AttachedProperty<bool> FadesOnHideProperty = AvaloniaProperty.RegisterAttached<Visual, bool>(
+        "FadesOnHide",
+        typeof(RevealMotion)
+    );
 
     // Where a Slide comes from, and goes back to when IsShown hides it: just above, or past the edge that a card over
     // something belongs to.
-    public static readonly AttachedProperty<Vector> FromProperty =
-        AvaloniaProperty.RegisterAttached<Visual, Vector>("From", typeof(RevealMotion), new Vector(0, -UiMotion.RevealOffset));
+    public static readonly AttachedProperty<Vector> FromProperty = AvaloniaProperty.RegisterAttached<Visual, Vector>(
+        "From",
+        typeof(RevealMotion),
+        new Vector(0, -UiMotion.RevealOffset)
+    );
 
     // Set in place of IsVisible, for a visual with a Mode that also leaves: it fades out the way it came, quicker, and hides
     // then. Its content should stay until it has (see KeepLastConverter).
-    public static readonly AttachedProperty<bool> IsShownProperty =
-        AvaloniaProperty.RegisterAttached<Visual, bool>("IsShown", typeof(RevealMotion), true);
+    public static readonly AttachedProperty<bool> IsShownProperty = AvaloniaProperty.RegisterAttached<Visual, bool>(
+        "IsShown",
+        typeof(RevealMotion),
+        true
+    );
 
     // Whether IsShown took the input away from a visual on its way out, for it to have it back.
-    private static readonly AttachedProperty<bool> TakesNoInputProperty =
-        AvaloniaProperty.RegisterAttached<Visual, bool>("TakesNoInput", typeof(RevealMotion));
+    private static readonly AttachedProperty<bool> TakesNoInputProperty = AvaloniaProperty.RegisterAttached<
+        Visual,
+        bool
+    >("TakesNoInput", typeof(RevealMotion));
 
-    private static readonly AttachedProperty<Tracker?> TrackerProperty =
-        AvaloniaProperty.RegisterAttached<Visual, Tracker?>("Tracker", typeof(RevealMotion));
+    private static readonly AttachedProperty<Tracker?> TrackerProperty = AvaloniaProperty.RegisterAttached<
+        Visual,
+        Tracker?
+    >("Tracker", typeof(RevealMotion));
 
     static RevealMotion()
     {
         IsShownProperty.Changed.AddClassHandler<Visual>((visual, e) => OnIsShownChanged(visual, e.GetNewValue<bool>()));
-        ModeProperty.Changed.AddClassHandler<Visual>((visual, e) =>
-        {
-            visual.GetValue(TrackerProperty)?.Dispose();
-            RevealMotionMode mode = e.GetNewValue<RevealMotionMode>();
-            visual.SetValue(TrackerProperty, mode != RevealMotionMode.None ? new Tracker(visual, mode) : null);
-        });
+        ModeProperty.Changed.AddClassHandler<Visual>(
+            (visual, e) =>
+            {
+                visual.GetValue(TrackerProperty)?.Dispose();
+                RevealMotionMode mode = e.GetNewValue<RevealMotionMode>();
+                visual.SetValue(TrackerProperty, mode != RevealMotionMode.None ? new Tracker(visual, mode) : null);
+            }
+        );
     }
 
     public static RevealMotionMode GetMode(Visual visual) => visual.GetValue(ModeProperty);
@@ -88,7 +106,11 @@ public static class RevealMotion
             else
                 visual.IsVisible = true;
         }
-        else if (GetMode(visual) == RevealMotionMode.None || TopLevel.GetTopLevel(visual) is null || !visual.IsEffectivelyVisible)
+        else if (
+            GetMode(visual) == RevealMotionMode.None
+            || TopLevel.GetTopLevel(visual) is null
+            || !visual.IsEffectivelyVisible
+        )
         {
             visual.IsVisible = false;
         }
@@ -109,7 +131,8 @@ public static class RevealMotion
 
     private static void GiveInputBack(Visual visual)
     {
-        if (visual is not InputElement input || !input.GetValue(TakesNoInputProperty)) return;
+        if (visual is not InputElement input || !input.GetValue(TakesNoInputProperty))
+            return;
 
         input.ClearValue(TakesNoInputProperty);
         input.IsHitTestVisible = true;
@@ -151,7 +174,8 @@ public static class RevealMotion
             _attached = false;
             Settle();
             // One that was on its way out has left.
-            if (!GetIsShown(_owner)) _owner.IsVisible = false;
+            if (!GetIsShown(_owner))
+                _owner.IsVisible = false;
         }
 
         private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -176,7 +200,8 @@ public static class RevealMotion
                     }
                     UiMotion.FadeOut(_owner, UiMotion.Fast, () =>
                     {
-                        if (!_hiding) return;
+                        if (!_hiding)
+                            return;
                         StopHiding();
                         _owner.Opacity = 1;
                     });
@@ -218,7 +243,8 @@ public static class RevealMotion
         // Ends a fade on hide: IsVisible goes back to what sets it, without the tracker taking that for a change.
         private void StopHiding()
         {
-            if (!_hiding) return;
+            if (!_hiding)
+                return;
 
             _hiding = false;
             _suppressVisibilityChange = true;

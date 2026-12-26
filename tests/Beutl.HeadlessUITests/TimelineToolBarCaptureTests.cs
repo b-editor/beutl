@@ -36,13 +36,22 @@ public sealed class TimelineToolBarCaptureTests
                 prefix,
                 MediaTime.FromSeconds(4),
                 [
-                    new ElementDescription(MediaTime.FromSeconds(0.4), MediaTime.FromSeconds(1.6), 0,
-                        new ElementSource.EngineObject(() => new RectShape())),
-                    new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 1,
-                        new ElementSource.EngineObject(() => new RectShape())),
+                    new ElementDescription(
+                        MediaTime.FromSeconds(0.4),
+                        MediaTime.FromSeconds(1.6),
+                        0,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                    new ElementDescription(
+                        MediaTime.FromSeconds(1),
+                        MediaTime.FromSeconds(2),
+                        1,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    ),
                 ],
                 width: 720,
-                theme: theme);
+                theme: theme
+            );
             host.Window.Height = 200;
             host.Window.SetRenderScaling(2);
             host.View.FindControl<Grid>("grid")!.ColumnDefinitions[0].Width = new GridLength(headerWidth);

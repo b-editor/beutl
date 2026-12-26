@@ -15,13 +15,11 @@ public partial class ProjectService
         }
     }
 
-    private IEnumerable<Func<ProjectCloseContext, CancellationToken, Task>>
-        EnumerateRollbackCloseHandlers()
+    private IEnumerable<Func<ProjectCloseContext, CancellationToken, Task>> EnumerateRollbackCloseHandlers()
     {
         if (ClosingPreparing is { } closingPreparing)
         {
-            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler
-                     in closingPreparing.GetInvocationList())
+            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler in closingPreparing.GetInvocationList())
             {
                 yield return handler;
             }
@@ -29,8 +27,7 @@ public partial class ProjectService
 
         if (Closing is { } closing)
         {
-            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler
-                     in closing.GetInvocationList())
+            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler in closing.GetInvocationList())
             {
                 yield return handler;
             }
@@ -40,12 +37,12 @@ public partial class ProjectService
     private static async Task InvokeCloseHandlersAsync(
         Func<ProjectCloseContext, CancellationToken, Task>? handlers,
         ProjectCloseContext closeContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (handlers is { } closeHandlers)
         {
-            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler
-                     in closeHandlers.GetInvocationList())
+            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler in closeHandlers.GetInvocationList())
             {
                 await handler(closeContext, cancellationToken);
             }
@@ -56,8 +53,9 @@ public partial class ProjectService
     {
         if (ClosingFinalizing is { } closingFinalizing)
         {
-            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler
-                     in closingFinalizing.GetInvocationList())
+            foreach (
+                Func<ProjectCloseContext, CancellationToken, Task> handler in closingFinalizing.GetInvocationList()
+            )
             {
                 try
                 {

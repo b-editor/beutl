@@ -32,7 +32,8 @@ internal sealed class ReferenceMediaDecoderInfo : IDecoderInfo
             FrameRate,
             ShotStarts,
             FailAtFrame,
-            SolidColor);
+            SolidColor
+        );
     }
 
     public IEnumerable<string> VideoExtensions() => [".testmedia"];
@@ -65,7 +66,8 @@ internal sealed class ReferenceMediaTestReader : MediaReader
         Rational frameRate,
         int[] shotStarts,
         int? failAtFrame,
-        (byte R, byte G, byte B)? solidColor)
+        (byte R, byte G, byte B)? solidColor
+    )
     {
         _readableFrames = readableFrames;
         _frameSize = frameSize;
@@ -93,7 +95,8 @@ internal sealed class ReferenceMediaTestReader : MediaReader
             _frameSize.Height,
             BitmapColorType.Bgra8888,
             BitmapAlphaType.Unpremul,
-            BitmapColorSpace.Srgb);
+            BitmapColorSpace.Srgb
+        );
         Span<Bgra8888> pixels = bitmap.GetPixelSpan<Bgra8888>();
         if (_solidColor is { } solid)
         {

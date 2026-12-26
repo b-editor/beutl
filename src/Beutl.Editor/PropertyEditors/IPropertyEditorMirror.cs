@@ -10,8 +10,11 @@ internal interface IPropertyEditorMirror
     // than the one shown, so that a time on the shown element's clock falls on the same place of each. False while a
     // command runs, so that one inside it runs as it would alone.
     bool Run(
-        PropertyEditorViewModel editor, Action<PropertyEditorViewModel, MediaTime> command, bool commit = true,
-        string? commitName = null);
+        PropertyEditorViewModel editor,
+        Action<PropertyEditorViewModel, MediaTime> command,
+        bool commit = true,
+        string? commitName = null
+    );
 
     // A value an editor writes, as another element takes it: a copy of its own in place of an object.
     object? CopyValue(object? value);

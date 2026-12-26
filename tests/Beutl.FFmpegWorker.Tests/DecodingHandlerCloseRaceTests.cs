@@ -33,8 +33,9 @@ public sealed class DecodingHandlerCloseRaceTests
         int readerId = Open(handler, VideoFixturePath, MediaMode.Video);
         var close = CloseAfterLookup.Arm(handler, readerId);
 
-        IpcMessage response = handler.HandleReadVideo(IpcMessage.Create(
-            2, MessageType.ReadVideo, new ReadVideoRequest { ReaderId = readerId, Frame = 0 }));
+        IpcMessage response = handler.HandleReadVideo(
+            IpcMessage.Create(2, MessageType.ReadVideo, new ReadVideoRequest { ReaderId = readerId, Frame = 0 })
+        );
 
         AssertAnsweredAsUnknown(response, readerId, close);
     }
@@ -50,8 +51,18 @@ public sealed class DecodingHandlerCloseRaceTests
             int readerId = Open(handler, path, MediaMode.Audio);
             var close = CloseAfterLookup.Arm(handler, readerId);
 
-            IpcMessage response = handler.HandleReadAudio(IpcMessage.Create(
-                2, MessageType.ReadAudio, new ReadAudioRequest { ReaderId = readerId, Start = 0, Length = 400 }));
+            IpcMessage response = handler.HandleReadAudio(
+                IpcMessage.Create(
+                    2,
+                    MessageType.ReadAudio,
+                    new ReadAudioRequest
+                    {
+                        ReaderId = readerId,
+                        Start = 0,
+                        Length = 400,
+                    }
+                )
+            );
 
             AssertAnsweredAsUnknown(response, readerId, close);
         }
@@ -78,7 +89,11 @@ public sealed class DecodingHandlerCloseRaceTests
             Assert.That(close.Wait(WaitLimit), Is.True, "the close must complete once the read has ended");
             Assert.Multiple(() =>
             {
-                Assert.That(read.Result.GetPayload<ReadVideoResponse>()?.Success, Is.True, "the read must finish normally");
+                Assert.That(
+                    read.Result.GetPayload<ReadVideoResponse>()?.Success,
+                    Is.True,
+                    "the read must finish normally"
+                );
                 Assert.That(close.Result.Type, Is.EqualTo(MessageType.CloseReaderResult));
             });
         }
@@ -97,16 +112,27 @@ public sealed class DecodingHandlerCloseRaceTests
         try
         {
             Task<IpcMessage> read = StartHeldRead(
-                handler, readerId, release, new InvalidOperationException("The read failed."));
+                handler,
+                readerId,
+                release,
+                new InvalidOperationException("The read failed.")
+            );
             Task<IpcMessage> close = Task.Run(() => handler.HandleClose(CloseMessage(readerId)));
             Assert.That(close.Wait(StillBlockedWait), Is.False, "the close must wait while the read holds its use");
 
             release.Set();
-            var failure = Assert.Throws<AggregateException>(() => read.Wait(WaitLimit), "the read must fail once released");
+            var failure = Assert.Throws<AggregateException>(
+                () => read.Wait(WaitLimit),
+                "the read must fail once released"
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(failure!.InnerException, Is.TypeOf<InvalidOperationException>());
-                Assert.That(close.Wait(WaitLimit), Is.True, "the close must complete once the failed read has ended its use");
+                Assert.That(
+                    close.Wait(WaitLimit),
+                    Is.True,
+                    "the close must complete once the failed read has ended its use"
+                );
             });
         }
         finally
@@ -118,7 +144,11 @@ public sealed class DecodingHandlerCloseRaceTests
     // Starts a ReadVideo on another thread and returns once it holds its use of the reader. The read stays there until
     // released, then reads the frame, or throws the given failure.
     private static Task<IpcMessage> StartHeldRead(
-        DecodingHandler handler, int readerId, ManualResetEventSlim release, Exception? failure = null)
+        DecodingHandler handler,
+        int readerId,
+        ManualResetEventSlim release,
+        Exception? failure = null
+    )
     {
         var inUse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         handler.ReadVideoInUseForTest = _ =>
@@ -129,20 +159,27 @@ public sealed class DecodingHandlerCloseRaceTests
                 throw failure;
         };
 
-        Task<IpcMessage> read = Task.Run(() => handler.HandleReadVideo(IpcMessage.Create(
-            2, MessageType.ReadVideo, new ReadVideoRequest { ReaderId = readerId, Frame = 0 })));
+        Task<IpcMessage> read = Task.Run(() =>
+            handler.HandleReadVideo(
+                IpcMessage.Create(2, MessageType.ReadVideo, new ReadVideoRequest { ReaderId = readerId, Frame = 0 })
+            )
+        );
         Assert.That(inUse.Task.Wait(WaitLimit), Is.True, "the read must begin its use of the reader");
         return read;
     }
 
-    private static IpcMessage CloseMessage(int readerId)
-        => IpcMessage.Create(5, MessageType.CloseReader, new CloseReaderRequest { ReaderId = readerId });
+    private static IpcMessage CloseMessage(int readerId) =>
+        IpcMessage.Create(5, MessageType.CloseReader, new CloseReaderRequest { ReaderId = readerId });
 
     private static void AssertAnsweredAsUnknown(IpcMessage response, int readerId, CloseAfterLookup close)
     {
         Assert.Multiple(() =>
         {
-            Assert.That(close.Response?.Type, Is.EqualTo(MessageType.CloseReaderResult), "the close must run after the lookup");
+            Assert.That(
+                close.Response?.Type,
+                Is.EqualTo(MessageType.CloseReaderResult),
+                "the close must run after the lookup"
+            );
             Assert.That(response.Type, Is.EqualTo(MessageType.Error));
             Assert.That(response.Error, Is.EqualTo($"Unknown reader ID: {readerId}"));
         });
@@ -150,8 +187,13 @@ public sealed class DecodingHandlerCloseRaceTests
 
     private static int Open(DecodingHandler handler, string path, MediaMode mode)
     {
-        IpcMessage response = handler.HandleOpen(IpcMessage.Create(
-            1, MessageType.OpenFile, new OpenFileRequest { FilePath = path, StreamsToLoad = (int)mode }));
+        IpcMessage response = handler.HandleOpen(
+            IpcMessage.Create(
+                1,
+                MessageType.OpenFile,
+                new OpenFileRequest { FilePath = path, StreamsToLoad = (int)mode }
+            )
+        );
         return response.GetPayload<OpenFileResponse>()!.ReaderId;
     }
 
@@ -170,8 +212,9 @@ public sealed class DecodingHandlerCloseRaceTests
                     return;
 
                 handler.ReaderLookedUpForTest = null;
-                close.Response = handler.HandleClose(IpcMessage.Create(
-                    5, MessageType.CloseReader, new CloseReaderRequest { ReaderId = readerId }));
+                close.Response = handler.HandleClose(
+                    IpcMessage.Create(5, MessageType.CloseReader, new CloseReaderRequest { ReaderId = readerId })
+                );
             };
             return close;
         }

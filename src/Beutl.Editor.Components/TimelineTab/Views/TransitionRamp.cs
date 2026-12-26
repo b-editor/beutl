@@ -22,7 +22,12 @@ public sealed partial class TransitionRamp : Control
     static TransitionRamp()
     {
         AffectsRender<TransitionRamp>(
-            StartFractionProperty, EndFractionProperty, EasingProperty, FillProperty, BackgroundProperty);
+            StartFractionProperty,
+            EndFractionProperty,
+            EasingProperty,
+            FillProperty,
+            BackgroundProperty
+        );
     }
 
     // How far into the transition's duration the part starts, from 0 to 1.
@@ -65,14 +70,16 @@ public sealed partial class TransitionRamp : Control
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
-        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+            return;
 
         if (Background is { } background)
         {
             context.FillRectangle(background, bounds);
         }
 
-        if (Fill is not { } fill) return;
+        if (Fill is not { } fill)
+            return;
 
         Point[] curve = CreateCurve(bounds.Size, StartFraction, EndFraction, Easing);
         var geometry = new StreamGeometry();

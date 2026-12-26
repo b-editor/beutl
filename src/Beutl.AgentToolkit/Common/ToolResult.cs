@@ -1,10 +1,6 @@
 ﻿namespace Beutl.AgentToolkit.Common;
 
-public sealed record ToolError(
-    string Code,
-    string Message,
-    string? Target = null,
-    string? Hint = null);
+public sealed record ToolError(string Code, string Message, string? Target = null, string? Hint = null);
 
 public sealed record ToolResult<T>(T? Value, ToolError? Error)
 {

@@ -34,7 +34,8 @@ internal sealed class HeightMotion(Layoutable owner, Action? arrived = null)
             _lastFrame = null;
         }
 
-        if (IsMoving) AwaitFrame();
+        if (IsMoving)
+            AwaitFrame();
         return _height.ToPixels(_target, LayoutHelper.GetLayoutScale(owner));
     }
 
@@ -55,12 +56,14 @@ internal sealed class HeightMotion(Layoutable owner, Action? arrived = null)
         bool moved = IsMoving;
         IsMoving = false;
         _height.Set(_target);
-        if (moved) arrived?.Invoke();
+        if (moved)
+            arrived?.Invoke();
     }
 
     private void AwaitFrame()
     {
-        if (_awaitsFrame || TopLevel.GetTopLevel(owner) is not { } topLevel) return;
+        if (_awaitsFrame || TopLevel.GetTopLevel(owner) is not { } topLevel)
+            return;
 
         _awaitsFrame = true;
         topLevel.RequestAnimationFrame(OnFrame);
@@ -69,7 +72,8 @@ internal sealed class HeightMotion(Layoutable owner, Action? arrived = null)
     private void OnFrame(TimeSpan now)
     {
         _awaitsFrame = false;
-        if (!IsMoving) return;
+        if (!IsMoving)
+            return;
 
         bool isThere = _lastFrame is { } last && _height.Step(_target, (now - last) * Pace);
         _lastFrame = now;

@@ -69,7 +69,10 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         var counter = new CountingHtmlPageProvider(_provider);
         WithScene(counter, folder, (_, renderer) =>
         {
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(folder, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(folder, "index.html", Width, Height),
+                CancellationToken.None
+            );
             counter.Reset();
             using Bitmap frame = RenderAt(renderer, 1);
             using Bitmap reference = Whole(page, 1);
@@ -81,10 +84,20 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
                     Is.EqualTo(new[] { "page+glass+label+mult+stripes" }),
-                    "one render, in which a clip that reads what is behind it reads the clips below it");
-                Assert.That(counter.Questions.Select(q => q.Styles), Is.All.False, "the styles of clips that have nothing under them are not asked for");
+                    "one render, in which a clip that reads what is behind it reads the clips below it"
+                );
+                Assert.That(
+                    counter.Questions.Select(q => q.Styles),
+                    Is.All.False,
+                    "the styles of clips that have nothing under them are not asked for"
+                );
                 AssertNear(Pixel(frame, 300, 80), Pixel(reference, 300, 80), "the box that multiplies", tolerance: 6);
-                AssertNear(Pixel(frame, 100, 132), Pixel(reference, 100, 132), "the glass over the edge of the stripes", tolerance: 6);
+                AssertNear(
+                    Pixel(frame, 100, 132),
+                    Pixel(reference, 100, 132),
+                    "the glass over the edge of the stripes",
+                    tolerance: 6
+                );
                 AssertNear(Pixel(frame, 120, 165), Pixel(reference, 120, 165), "the label", tolerance: 6);
             }
         });
@@ -102,7 +115,10 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         WithScene(counter, folder, (scene, renderer) =>
         {
             AddRect(scene, "stripes", area, s_gray);
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(whole, "index.html", Width, Height),
+                CancellationToken.None
+            );
             counter.Reset();
             using Bitmap frame = RenderAt(renderer, 1);
             using Bitmap reference = Whole(page, 1);
@@ -114,20 +130,34 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+stripes", "glass", "mult", "label" }),
-                    "the glass reads what is behind it, so it is a render of its own; so is each clip above it that Beutl draws on its own");
+                    "the glass reads what is behind it, so it is a render of its own; so is each clip above it that Beutl draws on its own"
+                );
 
                 // The edge between the gray and the green, inside the glass, is soft in the page, and so it is in the scene.
                 // No two rows next to each other across the edge are as far apart as the two sides of a hard edge are.
-                int hardestInPage = Enumerable.Range(92, 16).Max(y => Distance(Pixel(reference, 60, y), Pixel(reference, 60, y + 1)));
-                int hardestInScene = Enumerable.Range(92, 16).Max(y => Distance(Pixel(frame, 60, y), Pixel(frame, 60, y + 1)));
+                int hardestInPage = Enumerable
+                    .Range(92, 16)
+                    .Max(y => Distance(Pixel(reference, 60, y), Pixel(reference, 60, y + 1)));
+                int hardestInScene = Enumerable
+                    .Range(92, 16)
+                    .Max(y => Distance(Pixel(frame, 60, y), Pixel(frame, 60, y + 1)));
                 Assert.That(hardestInPage, Is.LessThan(14), "the page blurs the edge behind the glass");
                 Assert.That(hardestInScene, Is.LessThan(14), "the scene blurs it too");
                 // Beutl blurs in linear light and the browser in the encoded values, so between a light and a dark side the middle of the edge
                 // is lighter in the scene. It is a step of the blur's own tone and not a different edge.
-                AssertNear(Pixel(frame, 60, 100), Pixel(reference, 60, 100), "the middle of the blurred edge is the page's", tolerance: 50);
+                AssertNear(
+                    Pixel(frame, 60, 100),
+                    Pixel(reference, 60, 100),
+                    "the middle of the blurred edge is the page's",
+                    tolerance: 50
+                );
 
                 // The edge outside the glass is sharp in both.
-                Assert.That(Distance(Pixel(frame, 10, 98), Pixel(frame, 10, 102)), Is.GreaterThan(100), "sharp outside the glass");
+                Assert.That(
+                    Distance(Pixel(frame, 10, 98), Pixel(frame, 10, 102)),
+                    Is.GreaterThan(100),
+                    "sharp outside the glass"
+                );
                 AssertNear(Pixel(frame, 10, 98), Pixel(reference, 10, 98), "outside the glass");
                 AssertNear(Pixel(frame, 10, 102), Pixel(reference, 10, 102), "outside the glass");
             }
@@ -139,7 +169,10 @@ public sealed class HtmlEffectsAcrossSplitCefTests
     {
         // The tint of the glass is a translucent picture that Beutl composes in linear light, as it does every one, and that is a difference of
         // its own. Without it, what is left of the difference is the blur: the filter runs on the values that the browser runs it on.
-        (string, string) clear = ("background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(8px);", "background: transparent; backdrop-filter: blur(8px);");
+        (string, string) clear = (
+            "background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(8px);",
+            "background: transparent; backdrop-filter: blur(8px);"
+        );
         var area = new Rect(0, 0, 120, 100);
         string whole = Reference("composition-split", area, s_gray, zIndex: 15, clear);
         string folder = Page("composition-split", clear);
@@ -147,7 +180,10 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         WithScene(counter, folder, (scene, renderer) =>
         {
             AddRect(scene, "stripes", area, s_gray);
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(whole, "index.html", Width, Height),
+                CancellationToken.None
+            );
             using Bitmap frame = RenderAt(renderer, 1);
             using Bitmap reference = Whole(page, 1);
             SaveIfRequested(frame, "backdrop-filter-without-tint-scene");
@@ -158,14 +194,25 @@ public sealed class HtmlEffectsAcrossSplitCefTests
             {
                 foreach (int y in new[] { 84, 90, 96, 100, 104, 110, 116 })
                 {
-                    AssertNear(Pixel(frame, 60, y), Pixel(reference, 60, y), $"the blurred edge at y = {y}", tolerance: 10);
+                    AssertNear(
+                        Pixel(frame, 60, y),
+                        Pixel(reference, 60, y),
+                        $"the blurred edge at y = {y}",
+                        tolerance: 10
+                    );
                 }
             }
         });
     }
 
-    [TestCase("transform: scale(1.25);", TestName = "A_backdrop_filter_on_a_clip_that_scales_by_its_transform_is_drawn_by_the_page")]
-    [TestCase("scale: 1.25;", TestName = "A_backdrop_filter_on_a_clip_that_scales_by_its_scale_property_is_drawn_by_the_page")]
+    [TestCase(
+        "transform: scale(1.25);",
+        TestName = "A_backdrop_filter_on_a_clip_that_scales_by_its_transform_is_drawn_by_the_page"
+    )]
+    [TestCase(
+        "scale: 1.25;",
+        TestName = "A_backdrop_filter_on_a_clip_that_scales_by_its_scale_property_is_drawn_by_the_page"
+    )]
     public void A_backdrop_filter_on_a_clip_that_scales_is_drawn_by_the_page(string scale)
     {
         // The glass is scaled up from its center, so its box is larger than the 160 by 120 that is written, and the blur and the radii of its
@@ -178,7 +225,10 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         WithScene(counter, folder, (scene, renderer) =>
         {
             AddRect(scene, "stripes", area, s_gray);
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(whole, "index.html", Width, Height),
+                CancellationToken.None
+            );
             using Bitmap frame = RenderAt(renderer, 1);
             using Bitmap reference = Whole(page, 1);
             SaveIfRequested(frame, "backdrop-filter-scaled-scene");
@@ -186,15 +236,29 @@ public sealed class HtmlEffectsAcrossSplitCefTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(counter.DrawsOver.Select(d => d.Parts.ToString()), Is.EqualTo(new[] { "glass+label+mult" }), "the page draws the glass, and the clips above it, over a copy");
+                Assert.That(
+                    counter.DrawsOver.Select(d => d.Parts.ToString()),
+                    Is.EqualTo(new[] { "glass+label+mult" }),
+                    "the page draws the glass, and the clips above it, over a copy"
+                );
                 // Down the edge between the gray and the green, inside the scaled glass: the page's own, since the page drew it.
                 foreach (int y in new[] { 84, 92, 98, 100, 102, 108, 116 })
                 {
-                    AssertNear(Pixel(frame, 60, y), Pixel(reference, 60, y), $"the blurred edge at y = {y}", tolerance: 8);
+                    AssertNear(
+                        Pixel(frame, 60, y),
+                        Pixel(reference, 60, y),
+                        $"the blurred edge at y = {y}",
+                        tolerance: 8
+                    );
                 }
 
                 // The glass reaches the left edge of the frame once it is scaled, where it did not, and it is not cut at its old box.
-                AssertNear(Pixel(frame, 4, 130), Pixel(reference, 4, 130), "the scaled glass past its box", tolerance: 8);
+                AssertNear(
+                    Pixel(frame, 4, 130),
+                    Pixel(reference, 4, 130),
+                    "the scaled glass past its box",
+                    tolerance: 8
+                );
             }
         });
     }
@@ -210,7 +274,10 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         WithScene(counter, folder, (scene, renderer) =>
         {
             AddRect(scene, "glass", area, s_cyan);
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(whole, "index.html", Width, Height),
+                CancellationToken.None
+            );
             counter.Reset();
             using Bitmap frame = RenderAt(renderer, 1);
             using Bitmap reference = Whole(page, 1);
@@ -222,16 +289,36 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+glass+stripes", "mult", "label" }),
-                    "the clips below the rectangle are one render, and the box that multiplies is a render of its own");
+                    "the clips below the rectangle are one render, and the box that multiplies is a render of its own"
+                );
 
                 // Orange over cyan, over the green stripe and over the red one, and over the stripes where the rectangle is not.
                 Color overCyan = Pixel(reference, 300, 80);
-                Assert.That(overCyan.R < 10 && overCyan.G is > 120 and < 200 && overCyan.B is > 60 and < 140, Is.True, $"the page multiplies orange with cyan: {overCyan}");
-                AssertNear(Pixel(frame, 300, 80), overCyan, "over the cyan rectangle, over the green stripe", tolerance: 8);
-                AssertNear(Pixel(frame, 300, 50), Pixel(reference, 300, 50), "over the cyan rectangle, over the red stripe", tolerance: 8);
+                Assert.That(
+                    overCyan.R < 10 && overCyan.G is > 120 and < 200 && overCyan.B is > 60 and < 140,
+                    Is.True,
+                    $"the page multiplies orange with cyan: {overCyan}"
+                );
+                AssertNear(
+                    Pixel(frame, 300, 80),
+                    overCyan,
+                    "over the cyan rectangle, over the green stripe",
+                    tolerance: 8
+                );
+                AssertNear(
+                    Pixel(frame, 300, 50),
+                    Pixel(reference, 300, 50),
+                    "over the cyan rectangle, over the red stripe",
+                    tolerance: 8
+                );
                 AssertNear(Pixel(frame, 230, 80), Pixel(reference, 230, 80), "over the green stripe", tolerance: 8);
                 AssertNear(Pixel(frame, 350, 30), Pixel(reference, 350, 30), "over the red stripe", tolerance: 8);
-                AssertNear(Pixel(frame, 350, 110), Pixel(reference, 350, 110), "over the green stripe, under the rectangle's row", tolerance: 8);
+                AssertNear(
+                    Pixel(frame, 350, 110),
+                    Pixel(reference, 350, 110),
+                    "over the green stripe, under the rectangle's row",
+                    tolerance: 8
+                );
             }
         });
     }
@@ -248,7 +335,10 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         WithScene(counter, folder, (scene, renderer) =>
         {
             AddRect(scene, "stripes", area, s_gray);
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(whole, "index.html", Width, Height),
+                CancellationToken.None
+            );
             using Bitmap frame = RenderAt(renderer, 1);
             using Bitmap reference = Whole(page, 1);
             SaveIfRequested(frame, "backdrop-filter-rounded-corner-scene");
@@ -257,14 +347,26 @@ public sealed class HtmlEffectsAcrossSplitCefTests
             using (Assert.EnterMultipleScope())
             {
                 // Outside the shape the page does not filter: the edge is sharp, and so it is in the scene.
-                Assert.That(Distance(Pixel(reference, 22, 41), Pixel(reference, 26, 41)), Is.GreaterThan(100), "sharp in the corner, in the page");
-                Assert.That(Distance(Pixel(frame, 22, 41), Pixel(frame, 26, 41)), Is.GreaterThan(100), "sharp in the corner, in the scene");
+                Assert.That(
+                    Distance(Pixel(reference, 22, 41), Pixel(reference, 26, 41)),
+                    Is.GreaterThan(100),
+                    "sharp in the corner, in the page"
+                );
+                Assert.That(
+                    Distance(Pixel(frame, 22, 41), Pixel(frame, 26, 41)),
+                    Is.GreaterThan(100),
+                    "sharp in the corner, in the scene"
+                );
                 AssertNear(Pixel(frame, 22, 41), Pixel(reference, 22, 41), "the strip in the corner");
                 AssertNear(Pixel(frame, 26, 41), Pixel(reference, 26, 41), "the stripe in the corner");
 
                 // Inside it the edge is soft, in both: no two pixels next to each other across it, inside the glass, are as far apart as a hard edge's.
-                int hardestInPage = Enumerable.Range(21, 12).Max(x => Distance(Pixel(reference, x, 56), Pixel(reference, x + 1, 56)));
-                int hardestInScene = Enumerable.Range(21, 12).Max(x => Distance(Pixel(frame, x, 56), Pixel(frame, x + 1, 56)));
+                int hardestInPage = Enumerable
+                    .Range(21, 12)
+                    .Max(x => Distance(Pixel(reference, x, 56), Pixel(reference, x + 1, 56)));
+                int hardestInScene = Enumerable
+                    .Range(21, 12)
+                    .Max(x => Distance(Pixel(frame, x, 56), Pixel(frame, x + 1, 56)));
                 Assert.That(hardestInPage, Is.LessThan(20), "soft inside the shape, in the page");
                 Assert.That(hardestInScene, Is.LessThan(20), "soft inside the shape, in the scene");
             }
@@ -282,7 +384,10 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         WithScene(counter, folder, (scene, renderer) =>
         {
             AddRect(scene, "stripes", area, s_gray);
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(whole, "index.html", Width, Height),
+                CancellationToken.None
+            );
             counter.Reset();
             using Bitmap frame = RenderAt(renderer, 1);
             using Bitmap reference = Whole(page, 1);
@@ -294,25 +399,64 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+stripes", "label+sepia" }),
-                    "the clips below the rectangle are one render, and the panel with the label above it is another");
-                Assert.That(counter.DrawsOver.Select(d => d.Parts.ToString()), Is.EqualTo(new[] { "label+sepia" }), "which is drawn over a copy of what is behind it");
+                    "the clips below the rectangle are one render, and the panel with the label above it is another"
+                );
+                Assert.That(
+                    counter.DrawsOver.Select(d => d.Parts.ToString()),
+                    Is.EqualTo(new[] { "label+sepia" }),
+                    "which is drawn over a copy of what is behind it"
+                );
 
                 // The gray rectangle where the panel is over it is sepia, and so are the stripes where it is over them: the page did it
                 // to what Beutl drew, and the scene shows what the page drew.
                 Color sepiaGray = Pixel(reference, 80, 60);
-                Assert.That(sepiaGray.R > sepiaGray.G && sepiaGray.G > sepiaGray.B, Is.True, $"sepia is warm: {sepiaGray}");
+                Assert.That(
+                    sepiaGray.R > sepiaGray.G && sepiaGray.G > sepiaGray.B,
+                    Is.True,
+                    $"sepia is warm: {sepiaGray}"
+                );
                 AssertNear(Pixel(frame, 80, 60), sepiaGray, "the gray rectangle under the panel", tolerance: 6);
-                AssertNear(Pixel(frame, 200, 100), Pixel(reference, 200, 100), "the green stripe under the panel", tolerance: 6);
-                AssertNear(Pixel(frame, 100, 140), Pixel(reference, 100, 140), "the blue stripe under the panel", tolerance: 6);
-                AssertNear(Pixel(frame, 120, 165), Color.FromRgb(255, 255, 255), "the label is over the panel, and not filtered", tolerance: 6);
+                AssertNear(
+                    Pixel(frame, 200, 100),
+                    Pixel(reference, 200, 100),
+                    "the green stripe under the panel",
+                    tolerance: 6
+                );
+                AssertNear(
+                    Pixel(frame, 100, 140),
+                    Pixel(reference, 100, 140),
+                    "the blue stripe under the panel",
+                    tolerance: 6
+                );
+                AssertNear(
+                    Pixel(frame, 120, 165),
+                    Color.FromRgb(255, 255, 255),
+                    "the label is over the panel, and not filtered",
+                    tolerance: 6
+                );
                 // And where the panel is not, nothing was done to what was there.
                 AssertNear(Pixel(frame, 10, 10), s_gray, "the rectangle outside the panel", tolerance: 6);
-                AssertNear(Pixel(frame, 300, 150), Pixel(reference, 300, 150), "the stripe outside the panel", tolerance: 6);
-                AssertNear(Pixel(frame, 300, 20), Pixel(reference, 300, 20), "the red stripe outside the panel", tolerance: 6);
+                AssertNear(
+                    Pixel(frame, 300, 150),
+                    Pixel(reference, 300, 150),
+                    "the stripe outside the panel",
+                    tolerance: 6
+                );
+                AssertNear(
+                    Pixel(frame, 300, 20),
+                    Pixel(reference, 300, 20),
+                    "the red stripe outside the panel",
+                    tolerance: 6
+                );
 
                 // The page's frame goes back over the pixels the picture was read from, so what Beutl drew keeps its edges where the page
                 // does nothing to it: a row of the rectangle and the first row of the stripe under it, outside the panel, are what they were.
-                AssertNear(Pixel(frame, 20, 99), s_gray, "the last row of the rectangle, outside the panel", tolerance: 1);
+                AssertNear(
+                    Pixel(frame, 20, 99),
+                    s_gray,
+                    "the last row of the rectangle, outside the panel",
+                    tolerance: 1
+                );
                 AssertNear(Pixel(frame, 20, 100), Pixel(reference, 20, 100), "the stripe under it", tolerance: 1);
             }
         });
@@ -337,8 +481,13 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+stripes", "label+sepia" }),
-                    "the render is as it was before: the clips above the rectangle are drawn without anything behind them");
-                AssertNear(Pixel(frame, 80, 60), s_gray, "the rectangle is over the page's picture, as the timeline says, and unfiltered");
+                    "the render is as it was before: the clips above the rectangle are drawn without anything behind them"
+                );
+                AssertNear(
+                    Pixel(frame, 80, 60),
+                    s_gray,
+                    "the rectangle is over the page's picture, as the timeline says, and unfiltered"
+                );
             }
         });
     }
@@ -371,7 +520,8 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         string html = File.ReadAllText(path);
         string rectangle = string.Create(
             CultureInfo.InvariantCulture,
-            $"<div style=\"position: absolute; left: {area.X}px; top: {area.Y}px; width: {area.Width}px; height: {area.Height}px; z-index: {zIndex}; background: rgb({color.R}, {color.G}, {color.B});\"></div>");
+            $"<div style=\"position: absolute; left: {area.X}px; top: {area.Y}px; width: {area.Width}px; height: {area.Height}px; z-index: {zIndex}; background: rgb({color.R}, {color.G}, {color.B});\"></div>"
+        );
         Assert.That(html, Does.Contain("<!--beutl-->"));
         File.WriteAllText(path, html.Replace("<!--beutl-->", rectangle, StringComparison.Ordinal));
         return folder;
@@ -402,7 +552,9 @@ public sealed class HtmlEffectsAcrossSplitCefTests
             AlignmentY = { Value = AlignmentY.Top },
             Fill = { Value = new SolidColorBrush(color) },
         };
-        ((TransformGroup)shape.Transform.Value!).Children.Add(new TranslateTransform { X = { Value = area.X }, Y = { Value = area.Y } });
+        ((TransformGroup)shape.Transform.Value!).Children.Add(
+            new TranslateTransform { X = { Value = area.X }, Y = { Value = area.Y } }
+        );
         rect.AddObject(shape);
         rect.Uri = new Uri(Path.Combine(_scratch, "rect.belm"));
         scene.AddChild(rect, ElementOverlapHandling.Allow, autoAdjustDuration: false);
@@ -412,25 +564,33 @@ public sealed class HtmlEffectsAcrossSplitCefTests
     private void WithScene(CountingHtmlPageProvider provider, string folder, Action<Scene, SceneRenderer> run)
     {
         string file = Path.Combine(folder, "index.html");
-        RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            // Under an application, as in the editor: an object takes the element's time range once the tree is attached.
-            var project = new Project();
-            _ = new BeutlApplication { Projects = { project } };
-            var scene = new Scene(Width, Height, "Composition");
-            project.Items.Add(scene);
-            HtmlCompositionImporter.Add(
-                scene,
-                HtmlCompositionImporter.Prepare(file),
-                e => new Uri(Path.Combine(_scratch, e.Id.Value.ToString("N") + ".belm")),
-                autoAdjustDuration: true);
-            var configuration = new FontConfig();
-            configuration.FontDirectories.Clear();
-            var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
-            using var renderer = new SceneRenderer(
-                scene, new SceneRenderServices(new FontManager(configuration), decoders), RenderIntent.Preview, 1f);
-            run(scene, renderer);
-        }).GetAwaiter().GetResult();
+        RenderThread
+            .Dispatcher.InvokeAsync(() =>
+            {
+                // Under an application, as in the editor: an object takes the element's time range once the tree is attached.
+                var project = new Project();
+                _ = new BeutlApplication { Projects = { project } };
+                var scene = new Scene(Width, Height, "Composition");
+                project.Items.Add(scene);
+                HtmlCompositionImporter.Add(
+                    scene,
+                    HtmlCompositionImporter.Prepare(file),
+                    e => new Uri(Path.Combine(_scratch, e.Id.Value.ToString("N") + ".belm")),
+                    autoAdjustDuration: true
+                );
+                var configuration = new FontConfig();
+                configuration.FontDirectories.Clear();
+                var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+                using var renderer = new SceneRenderer(
+                    scene,
+                    new SceneRenderServices(new FontManager(configuration), decoders),
+                    RenderIntent.Preview,
+                    1f
+                );
+                run(scene, renderer);
+            })
+            .GetAwaiter()
+            .GetResult();
     }
 
     private static Bitmap RenderAt(SceneRenderer renderer, double seconds)
@@ -463,10 +623,17 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         return Color.FromArgb(pixel.A, pixel.R, pixel.G, pixel.B);
     }
 
-    private static int Distance(Color a, Color b)
-        => Math.Max(Math.Max(Math.Abs(a.R - b.R), Math.Abs(a.G - b.G)), Math.Max(Math.Abs(a.B - b.B), Math.Abs(a.A - b.A)));
+    private static int Distance(Color a, Color b) =>
+        Math.Max(
+            Math.Max(Math.Abs(a.R - b.R), Math.Abs(a.G - b.G)),
+            Math.Max(Math.Abs(a.B - b.B), Math.Abs(a.A - b.A))
+        );
 
     // The scene composes in linear light and converts back, which leaves the colors a step off.
-    private static void AssertNear(Color actual, Color expected, string message, int tolerance = 5)
-        => Assert.That(Distance(actual, expected) <= tolerance, Is.True, $"{message}: expected {expected} (within {tolerance}) but was {actual}");
+    private static void AssertNear(Color actual, Color expected, string message, int tolerance = 5) =>
+        Assert.That(
+            Distance(actual, expected) <= tolerance,
+            Is.True,
+            $"{message}: expected {expected} (within {tolerance}) but was {actual}"
+        );
 }

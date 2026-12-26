@@ -64,8 +64,10 @@ public class FileItemDragBehavior : Behavior<Control>
         if (AssociatedObject == null)
             return;
 
-        if (e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed
-            && sender is Control { DataContext: FileSystemItemViewModel item })
+        if (
+            e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed
+            && sender is Control { DataContext: FileSystemItemViewModel item }
+        )
         {
             _dragStartEvent = e;
             _dragStartPoint = e.GetPosition(AssociatedObject);
@@ -75,7 +77,13 @@ public class FileItemDragBehavior : Behavior<Control>
 
     private async void OnPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_dragStartEvent == null || _dragStartPoint == null || _dragItem == null || _isDragStarting || AssociatedObject == null)
+        if (
+            _dragStartEvent == null
+            || _dragStartPoint == null
+            || _dragItem == null
+            || _isDragStarting
+            || AssociatedObject == null
+        )
             return;
 
         if (!e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed)
@@ -113,15 +121,18 @@ public class FileItemDragBehavior : Behavior<Control>
         }
     }
 
-    private async Task<DataTransfer> CreateDragDataAsync(IStorageProvider storageProvider, FileSystemItemViewModel dragItem)
+    private async Task<DataTransfer> CreateDragDataAsync(
+        IStorageProvider storageProvider,
+        FileSystemItemViewModel dragItem
+    )
     {
         var data = new DataTransfer();
 
         var vm = GetViewModel();
-        var items = vm?.SelectedItems is { Count: > 1 } selectedItems
-                    && selectedItems.Contains(dragItem)
-            ? selectedItems.ToList()
-            : new List<FileSystemItemViewModel> { dragItem };
+        var items =
+            vm?.SelectedItems is { Count: > 1 } selectedItems && selectedItems.Contains(dragItem)
+                ? selectedItems.ToList()
+                : new List<FileSystemItemViewModel> { dragItem };
 
         foreach (FileSystemItemViewModel item in items)
         {

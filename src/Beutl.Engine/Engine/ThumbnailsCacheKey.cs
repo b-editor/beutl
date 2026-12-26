@@ -26,7 +26,11 @@ internal static class ThumbnailsCacheKey
     }
 
     private static void CopyTargeted(
-        JsonObject fullJson, JsonObject cacheJson, string section, ReadOnlySpan<string> targetProps)
+        JsonObject fullJson,
+        JsonObject cacheJson,
+        string section,
+        ReadOnlySpan<string> targetProps
+    )
     {
         if (!fullJson.TryGetPropertyValue(section, out var node) || node is not JsonObject sectionObj)
             return;

@@ -35,7 +35,12 @@ internal static class FFmpegTestHelpers
     }
 
     public static FFmpegEncodingController CreateController(
-        string path, PixelSize size, Rational frameRate, int sampleRate, int channels)
+        string path,
+        PixelSize size,
+        Rational frameRate,
+        int sampleRate,
+        int channels
+    )
     {
         var controller = new FFmpegEncodingController(path, new FFmpegEncodingSettings());
         controller.VideoSettings.SourceSize.Value = size;
@@ -49,7 +54,11 @@ internal static class FFmpegTestHelpers
     // FFV1 keeps every pixel, so what the reader decodes can be compared with what the encoder was handed. Skips when
     // the FFV1 encoder of this FFmpeg build lacks the pixel format.
     public static FFmpegEncodingController CreateLosslessController(
-        string path, PixelSize source, PixelSize destination, bool hdr)
+        string path,
+        PixelSize source,
+        PixelSize destination,
+        bool hdr
+    )
     {
         AVPixelFormat encodedFormat = hdr ? AVPixelFormat.AV_PIX_FMT_GBRAP16LE : AVPixelFormat.AV_PIX_FMT_BGRA;
         MediaCodec? codec = MediaCodec.FindEncoder("ffv1");
@@ -77,12 +86,15 @@ internal static class FFmpegTestHelpers
     {
         BitmapColorSpace colorSpace = hdr
             ? ColorSpaceHelper.BuildHdrColorSpace(
-                AVColorTransferCharacteristic.AVCOL_TRC_SMPTE2084, AVColorPrimaries.AVCOL_PRI_BT2020)
+                AVColorTransferCharacteristic.AVCOL_TRC_SMPTE2084,
+                AVColorPrimaries.AVCOL_PRI_BT2020
+            )
             : BitmapColorSpace.Srgb;
         return source.Convert(
             hdr ? BitmapColorType.Rgba16161616 : BitmapColorType.Bgra8888,
             hdr ? BitmapAlphaType.Unpremul : BitmapAlphaType.Premul,
-            colorSpace);
+            colorSpace
+        );
     }
 }
 
@@ -94,10 +106,7 @@ internal sealed class EmptySampleProvider : ISampleProvider
 
     public long SampleRate => 44100;
 
-    public ValueTask<AudioBuffer?> ReadNextSamples(int length) =>
-        ValueTask.FromResult<AudioBuffer?>(null);
+    public ValueTask<AudioBuffer?> ReadNextSamples(int length) => ValueTask.FromResult<AudioBuffer?>(null);
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }

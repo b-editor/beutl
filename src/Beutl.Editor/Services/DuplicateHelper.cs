@@ -12,7 +12,8 @@ internal static class DuplicateHelper
     /// </summary>
     public static HashSet<Guid> ExpandWithGroupSiblings(
         IEnumerable<Guid> seedIds,
-        IEnumerable<ImmutableHashSet<Guid>> groups)
+        IEnumerable<ImmutableHashSet<Guid>> groups
+    )
     {
         var ids = new HashSet<Guid>(seedIds);
         foreach (ImmutableHashSet<Guid> group in groups)
@@ -48,7 +49,8 @@ internal static class DuplicateHelper
         while (true)
         {
             HashSet<Element> withContents = scene.IncludeGroupContents(targets);
-            if (withContents.Count == targets.Length) return targets;
+            if (withContents.Count == targets.Length)
+                return targets;
 
             // Something in a group can be linked with an element outside it.
             targets = FindWithGroupSiblings(scene, withContents.Select(element => element.Id.Value));
@@ -59,7 +61,8 @@ internal static class DuplicateHelper
     internal static List<ImmutableHashSet<Guid>> MapGroups(
         IEnumerable<ImmutableHashSet<Guid>> groups,
         IReadOnlyList<Element> sources,
-        IReadOnlyList<Element> copies)
+        IReadOnlyList<Element> copies
+    )
     {
         var idMapping = new Dictionary<Guid, Guid>(sources.Count);
         for (int i = 0; i < sources.Count; i++)
@@ -68,9 +71,7 @@ internal static class DuplicateHelper
         }
 
         return groups
-            .Select(g => g.Where(id => idMapping.ContainsKey(id))
-                .Select(id => idMapping[id])
-                .ToImmutableHashSet())
+            .Select(g => g.Where(id => idMapping.ContainsKey(id)).Select(id => idMapping[id]).ToImmutableHashSet())
             .Where(g => g.Count >= 2)
             .ToList();
     }
@@ -84,10 +85,12 @@ internal static class DuplicateHelper
     public static bool WouldOverlapSources(
         IReadOnlyList<Element> sourceElements,
         MediaTime anchorStart,
-        int anchorZIndex)
+        int anchorZIndex
+    )
     {
         ArgumentNullException.ThrowIfNull(sourceElements);
-        if (sourceElements.Count == 0) return false;
+        if (sourceElements.Count == 0)
+            return false;
 
         (MediaTime minStart, int minZIndex) = ComputeMinOrigin(sourceElements);
 
@@ -114,8 +117,7 @@ internal static class DuplicateHelper
     /// latest Start) so a short trailing element does not shrink the range and let the
     /// spiral search land on top of a longer leading element.
     /// </summary>
-    public static (TimeRange Range, int MinZIndex, int MaxZIndex) ComputePlacementRange(
-        IReadOnlyList<Element> elements)
+    public static (TimeRange Range, int MinZIndex, int MaxZIndex) ComputePlacementRange(IReadOnlyList<Element> elements)
     {
         ArgumentNullException.ThrowIfNull(elements);
         if (elements.Count == 0)
@@ -129,11 +131,15 @@ internal static class DuplicateHelper
         int maxZIndex = int.MinValue;
         foreach (Element e in elements)
         {
-            if (e.Start.Value < minStart) minStart = e.Start.Value;
+            if (e.Start.Value < minStart)
+                minStart = e.Start.Value;
             MediaTime end = e.Range.End;
-            if (end > maxEnd) maxEnd = end;
-            if (e.ZIndex.Value < minZIndex) minZIndex = e.ZIndex.Value;
-            if (e.ZIndex.Value > maxZIndex) maxZIndex = e.ZIndex.Value;
+            if (end > maxEnd)
+                maxEnd = end;
+            if (e.ZIndex.Value < minZIndex)
+                minZIndex = e.ZIndex.Value;
+            if (e.ZIndex.Value > maxZIndex)
+                maxZIndex = e.ZIndex.Value;
         }
 
         return (new TimeRange(minStart, maxEnd - minStart), minZIndex, maxZIndex);
@@ -145,8 +151,10 @@ internal static class DuplicateHelper
         int minZIndex = int.MaxValue;
         foreach (Element e in elements)
         {
-            if (e.Start.Value < minStart) minStart = e.Start.Value;
-            if (e.ZIndex.Value < minZIndex) minZIndex = e.ZIndex.Value;
+            if (e.Start.Value < minStart)
+                minStart = e.Start.Value;
+            if (e.ZIndex.Value < minZIndex)
+                minZIndex = e.ZIndex.Value;
         }
 
         return (minStart, minZIndex);
@@ -167,8 +175,18 @@ internal static class DuplicateHelper
         Element[] newElements,
         Element[] sourceElements,
         MediaTime anchorStart,
-        int anchorZIndex, bool autoAdjustDuration = true)
-        => PlaceDuplicates(scene, newElements, sourceElements, anchorStart, anchorZIndex, ElementOverlapHandling.Auto, autoAdjustDuration: autoAdjustDuration);
+        int anchorZIndex,
+        bool autoAdjustDuration = true
+    ) =>
+        PlaceDuplicates(
+            scene,
+            newElements,
+            sourceElements,
+            anchorStart,
+            anchorZIndex,
+            ElementOverlapHandling.Auto,
+            autoAdjustDuration: autoAdjustDuration
+        );
 
     /// <inheritdoc cref="PlaceDuplicates(Scene, Element[], Element[], MediaTime, int, bool)"/>
     /// <remarks>
@@ -183,24 +201,29 @@ internal static class DuplicateHelper
         MediaTime anchorStart,
         int anchorZIndex,
         ElementOverlapHandling overlapHandling,
-        IEnumerable<ImmutableHashSet<Guid>>? sourceGroups = null, bool autoAdjustDuration = true)
+        IEnumerable<ImmutableHashSet<Guid>>? sourceGroups = null,
+        bool autoAdjustDuration = true
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(newElements);
         ArgumentNullException.ThrowIfNull(sourceElements);
 
-        if (newElements.Length == 0) return;
+        if (newElements.Length == 0)
+            return;
         if (newElements.Length != sourceElements.Length)
         {
             throw new ArgumentException(
                 "newElements and sourceElements must have the same length (positional id mapping).",
-                nameof(sourceElements));
+                nameof(sourceElements)
+            );
         }
 
         if (scene.Uri is null)
         {
             throw new InvalidOperationException(
-                "Cannot place duplicates: scene has no Uri. Save the project before duplicating.");
+                "Cannot place duplicates: scene has no Uri. Save the project before duplicating."
+            );
         }
 
         (MediaTime minStart, int minZIndex) = ComputeMinOrigin(newElements);

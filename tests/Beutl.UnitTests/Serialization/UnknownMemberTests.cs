@@ -20,14 +20,18 @@ public class UnknownMemberTests
     [SetUp]
     public void SetUp()
     {
-        _root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "unknown-members-" + Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            "unknown-members-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_root);
     }
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     [Test]
@@ -75,8 +79,10 @@ public class UnknownMemberTests
             Assert.That(written["FutureAmount"]!.GetValue<double>(), Is.EqualTo(0.5));
             Assert.That(JsonNode.DeepEquals(written["Animations"]!["FutureAmount"], futureAnimation), Is.True);
             Assert.That(written["Animations"]![nameof(RectShape.Width)], Is.Not.Null);
-            Assert.That(JsonNode.DeepEquals(written["Expressions"]!["FutureAmount"], json["Expressions"]!["FutureAmount"]),
-                Is.True);
+            Assert.That(
+                JsonNode.DeepEquals(written["Expressions"]!["FutureAmount"], json["Expressions"]!["FutureAmount"]),
+                Is.True
+            );
         });
     }
 
@@ -87,8 +93,9 @@ public class UnknownMemberTests
     {
         var shape = new RectShape();
         shape.Width.SetKeyFrameAnimation(CreateAnimation(10f));
-        JsonNode animation = CoreSerializer.SerializeToJsonObject(shape)["Animations"]![nameof(RectShape.Width)]!
-            .DeepClone();
+        JsonNode animation = CoreSerializer.SerializeToJsonObject(shape)["Animations"]![
+            nameof(RectShape.Width)
+        ]!.DeepClone();
         JsonObject json = CoreSerializer.SerializeToJsonObject(new SimpleHolder());
         if (json["Animations"] is not JsonObject animations)
         {
@@ -100,8 +107,11 @@ public class UnknownMemberTests
         var restored = (SimpleHolder)CoreSerializer.DeserializeFromJsonObject(json, typeof(SimpleHolder));
         JsonObject written = CoreSerializer.SerializeToJsonObject(restored);
 
-        Assert.That(JsonNode.DeepEquals(written["Animations"]?[nameof(SimpleHolder.Size)], animation), Is.True,
-            written.ToJsonString());
+        Assert.That(
+            JsonNode.DeepEquals(written["Animations"]?[nameof(SimpleHolder.Size)], animation),
+            Is.True,
+            written.ToJsonString()
+        );
     }
 
     // So is the expression of a property that takes none, such as a value-only one or a base field.
@@ -115,8 +125,11 @@ public class UnknownMemberTests
         var restored = (ValueHolder)CoreSerializer.DeserializeFromJsonObject(json, typeof(ValueHolder));
         JsonObject written = CoreSerializer.SerializeToJsonObject(restored);
 
-        Assert.That(JsonNode.DeepEquals(written["Expressions"]?[nameof(ValueHolder.Count)], expression), Is.True,
-            written.ToJsonString());
+        Assert.That(
+            JsonNode.DeepEquals(written["Expressions"]?[nameof(ValueHolder.Count)], expression),
+            Is.True,
+            written.ToJsonString()
+        );
     }
 
     // What a property reads under a former name (FormerPersistedNameAttribute) is not unknown: its value, animation
@@ -152,10 +165,14 @@ public class UnknownMemberTests
             Assert.That(restored.Title.Value, Is.EqualTo("title"));
             Assert.That(written.ContainsKey(RenamedHolder.FormerAmount), Is.False);
             Assert.That(written.ContainsKey(RenamedHolder.FormerTitle), Is.False);
-            Assert.That(written["Animations"]!.AsObject().Select(static pair => pair.Key),
-                Is.EqualTo(new[] { nameof(RenamedHolder.Amount) }));
-            Assert.That(written["Expressions"]!.AsObject().Select(static pair => pair.Key),
-                Is.EqualTo(new[] { nameof(RenamedHolder.Amount) }));
+            Assert.That(
+                written["Animations"]!.AsObject().Select(static pair => pair.Key),
+                Is.EqualTo(new[] { nameof(RenamedHolder.Amount) })
+            );
+            Assert.That(
+                written["Expressions"]!.AsObject().Select(static pair => pair.Key),
+                Is.EqualTo(new[] { nameof(RenamedHolder.Amount) })
+            );
             Assert.That(restored.UnknownMembers, Is.Null);
             Assert.That(RootFileVersions.HasKeptUnknownData(project), Is.False);
         });
@@ -189,11 +206,19 @@ public class UnknownMemberTests
         Assert.Multiple(() =>
         {
             Assert.That(restoredElement.SuppressedStorageSource, Is.Null);
-            Assert.That(CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath)).Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath)).Start.Value,
+                Is.EqualTo(MediaTime.FromSeconds(2))
+            );
             Assert.That(JsonNode.DeepEquals(saved["FutureClip"], json["FutureClip"]), Is.True);
             Assert.That(savedShape["FutureShape"]!.GetValue<int>(), Is.EqualTo(3));
-            Assert.That(JsonNode.DeepEquals(savedShape[nameof(RectShape.Fill)]!["FutureBrush"],
-                shapeJson[nameof(RectShape.Fill)]!["FutureBrush"]), Is.True);
+            Assert.That(
+                JsonNode.DeepEquals(
+                    savedShape[nameof(RectShape.Fill)]!["FutureBrush"],
+                    shapeJson[nameof(RectShape.Fill)]!["FutureBrush"]
+                ),
+                Is.True
+            );
         });
     }
 
@@ -355,7 +380,9 @@ public class UnknownMemberTests
     private static KeyFrameAnimation<float> CreateAnimation(float value)
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = value } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = value } }
+        );
         return animation;
     }
 
@@ -428,5 +455,6 @@ public class UnknownMemberTests
 [SuppressResourceClassGeneration]
 public sealed class UnreadableEngineObject : EngineObject
 {
-    public override void Deserialize(ICoreSerializationContext context) => throw new InvalidOperationException("Invalid payload.");
+    public override void Deserialize(ICoreSerializationContext context) =>
+        throw new InvalidOperationException("Invalid payload.");
 }

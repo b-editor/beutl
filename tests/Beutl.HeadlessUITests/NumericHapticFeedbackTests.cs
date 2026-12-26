@@ -90,7 +90,11 @@ public class NumericHapticFeedbackTests
         Move(-3, 3, 1);
         Move(-7, 0, 2); // A fast scrub is coerced to zero and should still pulse.
         host.Window.MouseUp(start - new Vector(7, 0), MouseButton.Left);
-        HeadlessCapture.SaveIfRequested(host.Window, nameof(NumericHapticFeedbackTests), opacity ? "opacity-zero" : "width-zero");
+        HeadlessCapture.SaveIfRequested(
+            host.Window,
+            nameof(NumericHapticFeedbackTests),
+            opacity ? "opacity-zero" : "width-zero"
+        );
         history.History.Undo();
         Assert.That(property.Value, Is.EqualTo(4));
         history.History.Redo();
@@ -143,7 +147,12 @@ public class NumericHapticFeedbackTests
     [AvaloniaTest]
     public void A_coerced_scrub_that_never_reaches_the_reference_and_text_edits_are_silent()
     {
-        var number = new NumberEditor<float> { Header = "Constrained value", Value = 2, SmallChange = 1 };
+        var number = new NumberEditor<float>
+        {
+            Header = "Constrained value",
+            Value = 2,
+            SmallChange = 1,
+        };
         number.AddHandler(PropertyEditor.ValueChangedEvent, (_, _) => number.Value = Math.Max(1, number.Value));
         using var host = new ScrubHost(number);
         using var feedback = new HapticFeedbackRecorder();
@@ -168,7 +177,12 @@ public class NumericHapticFeedbackTests
 
         public ScrubHost(Control control)
         {
-            Window = new Window { Content = new StackPanel { Margin = new Thickness(24), Children = { control } }, Width = 420, Height = 180 };
+            Window = new Window
+            {
+                Content = new StackPanel { Margin = new Thickness(24), Children = { control } },
+                Width = 420,
+                Height = 180,
+            };
             Beutl.Controls.ControlConfiguration.SetConfiguration(Window, TestShell.Configuration);
             Beutl.Controls.ControlFonts.SetFonts(Window, TestShell.FontManager);
             Beutl.Controls.ControlNotifications.SetNotifications(Window, TestShell.Notifications);
@@ -180,7 +194,10 @@ public class NumericHapticFeedbackTests
 
         public Point Header(Control control)
         {
-            TextBlock header = control.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Name == "PART_HeaderTextBlock");
+            TextBlock header = control
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Single(x => x.Name == "PART_HeaderTextBlock");
             return header.TranslatePoint(new Point(header.Bounds.Width / 2, header.Bounds.Height / 2), Window)!.Value;
         }
 

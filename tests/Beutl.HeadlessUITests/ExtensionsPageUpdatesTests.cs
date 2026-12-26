@@ -28,11 +28,18 @@ public sealed class ExtensionsPageUpdatesTests
         await TestReset.ResetShellAsync();
         using var queueFile = new AppRootFileBackup("packageChanges.json");
         string name = $"LibraryInstall.{Guid.NewGuid():N}";
-        using var store = new StoreHandler(TestStore.CreatePackageResponse(name),
+        using var store = new StoreHandler(
+            TestStore.CreatePackageResponse(name),
             TestStore.CreateReleaseResponse("3.0.0", targetVersion: $"({BeutlApplication.Version},)"),
-            TestStore.CreateReleaseResponse("2.0.0"));
+            TestStore.CreateReleaseResponse("2.0.0")
+        );
         using var http = new HttpClient(store);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         if (signedIn)
             AccountTestSupport.SetAuthenticatedUser(app);
         var package = await app.GetResource<DiscoverService>().GetPackage(name, CancellationToken.None);
@@ -41,7 +48,10 @@ public sealed class ExtensionsPageUpdatesTests
 
         await row.Install.ExecuteAsync();
 
-        Assert.That(app.GetResource<PackageChangesQueue>().GetInstalls(), Does.Contain(new PackageIdentity(name, NuGetVersion.Parse("2.0.0"))));
+        Assert.That(
+            app.GetResource<PackageChangesQueue>().GetInstalls(),
+            Does.Contain(new PackageIdentity(name, NuGetVersion.Parse("2.0.0")))
+        );
         Assert.That(store.Requests.Any(request => request.Method == HttpMethod.Post), Is.EqualTo(signedIn));
     }
 
@@ -59,17 +69,30 @@ public sealed class ExtensionsPageUpdatesTests
         string host = BeutlApplication.Version;
         ReleaseResponse[] releases =
         [
-            .. Enumerable.Range(3, 30).Reverse().Select(n => TestStore.CreateReleaseResponse($"{n}.0.0", targetVersion: $"({host},)")),
+            .. Enumerable
+                .Range(3, 30)
+                .Reverse()
+                .Select(n => TestStore.CreateReleaseResponse($"{n}.0.0", targetVersion: $"({host},)")),
             TestStore.CreateReleaseResponse("2.0.0", targetVersion: $"[{host}]"),
-            TestStore.CreateReleaseResponse("1.0.0")
+            TestStore.CreateReleaseResponse("1.0.0"),
         ];
         using var store = new StoreHandler(TestStore.CreatePackageResponse(name), releases);
         using var http = new HttpClient(store, disposeHandler: false);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(identity)();
         MainViewModel main = TestShell.MainViewModel;
         using var context = new ExtensionsPageViewModel(app, main.EditorService, main.ProjectService);
-        var window = new ExtensionsPage { DataContext = context, Width = 800, Height = 600 };
+        var window = new ExtensionsPage
+        {
+            DataContext = context,
+            Width = 800,
+            Height = 600,
+        };
 
         try
         {
@@ -77,9 +100,13 @@ public sealed class ExtensionsPageUpdatesTests
             window.Show();
             LibraryPageViewModel library = context.Library;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => !library.IsBusy.Value
-                    && library.Packages.OfType<RemoteUserPackageViewModel>().Any(row => row.IsUpdateButtonVisible.Value),
-                TimeSpan.FromSeconds(20));
+                () =>
+                    !library.IsBusy.Value
+                    && library
+                        .Packages.OfType<RemoteUserPackageViewModel>()
+                        .Any(row => row.IsUpdateButtonVisible.Value),
+                TimeSpan.FromSeconds(20)
+            );
             HeadlessTestHelpers.Render();
 
             Assert.That(window.FindControl<FAFrame>("frame")!.Content, Is.InstanceOf<LibraryPage>());
@@ -87,7 +114,12 @@ public sealed class ExtensionsPageUpdatesTests
             var local = library.LocalPackages.Single(row => row.Name == name);
             Assert.That(remote.LatestRelease.Value?.Version.Value, Is.EqualTo("2.0.0"));
             Assert.That(local.IsUpdateButtonVisible.Value, Is.True);
-            var toolsUpdate = await PackageChangeModel.TryParse(app, name, PackageChangeAction.Update, CancellationToken.None);
+            var toolsUpdate = await PackageChangeModel.TryParse(
+                app,
+                name,
+                PackageChangeAction.Update,
+                CancellationToken.None
+            );
             Assert.That(toolsUpdate?.Version, Is.EqualTo(NuGetVersion.Parse("2.0.0")));
             HeadlessCapture.SaveIfRequested(window, nameof(ExtensionsPageUpdatesTests), "compatible-update");
 
@@ -99,7 +131,10 @@ public sealed class ExtensionsPageUpdatesTests
 
             releases[^2] = TestStore.CreateReleaseResponse("2.0.0", targetVersion: $"(,{host})");
             await library.CheckUpdate.ExecuteAsync();
-            Assert.That(await PackageChangeModel.TryParse(app, name, PackageChangeAction.Update, CancellationToken.None), Is.Null);
+            Assert.That(
+                await PackageChangeModel.TryParse(app, name, PackageChangeAction.Update, CancellationToken.None),
+                Is.Null
+            );
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
@@ -128,14 +163,27 @@ public sealed class ExtensionsPageUpdatesTests
         var cleanup = new List<string>();
         using var registration = new AppRootFileBackup("installedPackages.json");
         TestPackages.CreateExtracted(identity, data: false, cleanup: cleanup);
-        using var store = new StoreHandler(TestStore.CreatePackageResponse(name),
-            TestStore.CreateReleaseResponse("2.0.0"), TestStore.CreateReleaseResponse("1.0.0"));
+        using var store = new StoreHandler(
+            TestStore.CreatePackageResponse(name),
+            TestStore.CreateReleaseResponse("2.0.0"),
+            TestStore.CreateReleaseResponse("1.0.0")
+        );
         using var http = new HttpClient(store, disposeHandler: false);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(identity)();
         MainViewModel main = TestShell.MainViewModel;
         using var context = new ExtensionsPageViewModel(app, main.EditorService, main.ProjectService);
-        var window = new ExtensionsPage { DataContext = context, Width = 800, Height = 600 };
+        var window = new ExtensionsPage
+        {
+            DataContext = context,
+            Width = 800,
+            Height = 600,
+        };
 
         try
         {
@@ -144,14 +192,18 @@ public sealed class ExtensionsPageUpdatesTests
             LibraryPageViewModel library = context.Library;
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !library.IsBusy.Value && library.LocalPackages.Any(row => row.Name == name),
-                TimeSpan.FromSeconds(20));
+                TimeSpan.FromSeconds(20)
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
             {
                 Assert.That(window.FindControl<FAFrame>("frame")!.Content, Is.InstanceOf<LibraryPage>());
                 Assert.That(library.IsBusy.Value, Is.False);
-                Assert.That(library.LocalPackages.Single(row => row.Name == name).IsUpdateButtonVisible.Value, Is.False);
+                Assert.That(
+                    library.LocalPackages.Single(row => row.Name == name).IsUpdateButtonVisible.Value,
+                    Is.False
+                );
             });
         }
         finally

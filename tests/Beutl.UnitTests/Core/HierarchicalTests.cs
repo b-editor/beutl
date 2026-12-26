@@ -103,8 +103,7 @@ public class HierarchicalTests
         var child = new TestNode();
         parent1.HierarchicalChildren.Add(child);
 
-        Assert.Throws<InvalidOperationException>(() =>
-            ((IModifiableHierarchical)child).SetParent(parent2));
+        Assert.Throws<InvalidOperationException>(() => ((IModifiableHierarchical)child).SetParent(parent2));
     }
 
     [Test]

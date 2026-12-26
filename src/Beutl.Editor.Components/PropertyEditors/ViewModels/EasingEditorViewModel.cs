@@ -7,7 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-public sealed class EasingEditorViewModel<T>(IPropertyAdapter<T?> property) : PropertyEditorViewModel<T?, Easing?>(property)
+public sealed class EasingEditorViewModel<T>(IPropertyAdapter<T?> property)
+    : PropertyEditorViewModel<T?, Easing?>(property)
     where T : Easing
 {
     protected override bool CanEditUnderExpression => true;
@@ -24,7 +25,8 @@ public sealed class EasingEditorViewModel<T>(IPropertyAdapter<T?> property) : Pr
 
     public override void ConfirmEdit(Easing? oldValue, Easing? newValue)
     {
-        if (IsDisposed || newValue is not T value) return;
+        if (IsDisposed || newValue is not T value)
+            return;
 
         if (!HasExpression.Value && ReferenceEquals(oldValue, value))
         {

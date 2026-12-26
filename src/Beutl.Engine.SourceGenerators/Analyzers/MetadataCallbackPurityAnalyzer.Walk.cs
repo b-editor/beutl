@@ -14,20 +14,31 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         INamedTypeSymbol containingType,
         IMethodSymbol method,
         ExpressionSyntax callback,
-        Location callSite)
+        Location callSite
+    )
     {
         Dictionary<ISymbol, int> walked = new(SymbolEqualityComparer.Default);
         var depthReports = new List<(SyntaxNode Node, string Kind, ISymbol Symbol)>();
-        var reported = new HashSet<(SyntaxTree? Tree, Microsoft.CodeAnalysis.Text.TextSpan Span, string Symbol, string Reason)>();
+        var reported =
+            new HashSet<(SyntaxTree? Tree, Microsoft.CodeAnalysis.Text.TextSpan Span, string Symbol, string Reason)>();
 
         void Emit(SyntaxNode node, string kind, ISymbol symbol, string reason)
         {
             Location location = node.SyntaxTree == context.Node.SyntaxTree ? node.GetLocation() : callSite;
             string display = symbol.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
-            if (!reported.Add((location.SourceTree, location.SourceSpan, display, reason))) return;
-            context.ReportDiagnostic(Diagnostic.Create(
-                DiagnosticDescriptors.StaticStateMetadataCallback, location,
-                containingType.Name, method.Name, kind, display, reason));
+            if (!reported.Add((location.SourceTree, location.SourceSpan, display, reason)))
+                return;
+            context.ReportDiagnostic(
+                Diagnostic.Create(
+                    DiagnosticDescriptors.StaticStateMetadataCallback,
+                    location,
+                    containingType.Name,
+                    method.Name,
+                    kind,
+                    display,
+                    reason
+                )
+            );
         }
 
         void Report(SyntaxNode node, string kind, ISymbol symbol, string reason)
@@ -54,8 +65,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
         // Every other shape is BESG003's to explain: a local, a parameter, a settable field, a member this
         // rule could not follow. Naming it again here would say the same thing under a second id.
-        if (callback is not (IdentifierNameSyntax or MemberAccessExpressionSyntax)
-            || model.GetSymbolInfo(callback, context.CancellationToken).Symbol is not IMethodSymbol group)
+        if (
+            callback is not (IdentifierNameSyntax or MemberAccessExpressionSyntax)
+            || model.GetSymbolInfo(callback, context.CancellationToken).Symbol is not IMethodSymbol group
+        )
         {
             return;
         }
@@ -74,7 +87,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             groupBody,
             MaxCallbackCallDepth,
             walked,
-            Report);
+            Report
+        );
         CompleteDepthReports();
     }
 
@@ -97,10 +111,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNode body,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
-        foreach (SyntaxNode node in body.DescendantNodesAndSelf(
-            child => Runs(context, model, body, child)))
+        foreach (SyntaxNode node in body.DescendantNodesAndSelf(child => Runs(context, model, body, child)))
         {
             // A user-defined implicit conversion is spelled nowhere at all - it is implied by the type the
             // expression is used as - so it is asked for rather than found.
@@ -122,11 +136,12 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             // A static method, or one called on an instance whose creation this rule can point at. Only
             // these three kinds, because an operator, a conversion and a constructor reach the walk
             // through FollowUnnamedInvocation instead.
-            if (symbol is IMethodSymbol
+            if (
+                symbol is IMethodSymbol
                 {
-                    MethodKind: MethodKind.Ordinary or MethodKind.LocalFunction
-                        or MethodKind.ReducedExtension
-                } called)
+                    MethodKind: MethodKind.Ordinary or MethodKind.LocalFunction or MethodKind.ReducedExtension
+                } called
+            )
             {
                 bool runsStatic = RunsAStaticMethod(called);
 
@@ -144,7 +159,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
                         runsStatic ? "static method" : "method",
                         depth,
                         walked,
-                        report);
+                        report
+                    );
                 }
 
                 continue;
@@ -163,7 +179,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
                     MemberAccessSyntax.GetAccessExpression(name),
                     depth,
                     walked,
-                    report);
+                    report
+                );
                 continue;
             }
 
@@ -171,8 +188,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             // handler is in the accessor body, which is read there, exactly as a property is read through
             // the accessor a reference runs. A field-like event has no body anywhere and is the subscriber
             // list itself, which the branch below reports.
-            if (symbol is IEventSymbol { IsStatic: true } staticEvent
-                && GetRunAccessor(staticEvent, MemberAccessSyntax.GetAccessExpression(name)) is { } accessor)
+            if (
+                symbol is IEventSymbol { IsStatic: true } staticEvent
+                && GetRunAccessor(staticEvent, MemberAccessSyntax.GetAccessExpression(name)) is { } accessor
+            )
             {
                 FollowCall(context, accessor, name, "event", depth, walked, report);
                 continue;
@@ -186,23 +205,15 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     }
 
     /// <summary>Whether what is written inside <paramref name="child"/> runs when the body does.</summary>
-    private static bool Runs(
-        SyntaxNodeAnalysisContext context,
-        SemanticModel model,
-        SyntaxNode body,
-        SyntaxNode child)
+    private static bool Runs(SyntaxNodeAnalysisContext context, SemanticModel model, SyntaxNode body, SyntaxNode child)
     {
         // A call the build removes takes the whole expression with it, arguments and receiver included,
         // so nothing written inside one runs - which is why the question is asked here, where it also
         // covers what the arguments read, rather than where the callee's own body is followed.
         if (child is InvocationExpressionSyntax invocation)
         {
-            return model.GetSymbolInfo(invocation, context.CancellationToken).Symbol
-                       is not IMethodSymbol called
-                   || ConditionalCompilation.IsCallCompiled(
-                       context.Compilation,
-                       called,
-                       invocation.SyntaxTree);
+            return model.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol called
+                || ConditionalCompilation.IsCallCompiled(context.Compilation, called, invocation.SyntaxTree);
         }
 
         return NestedFunctionSyntax.Runs(model, body, child, context.CancellationToken);
@@ -210,10 +221,12 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
     private static IMethodSymbol? GetRunAccessor(IEventSymbol @event, ExpressionSyntax access)
     {
-        if (@event.AddMethod is not { IsImplicitlyDeclared: false }
+        if (
+            @event.AddMethod is not { IsImplicitlyDeclared: false }
             || @event.DeclaringSyntaxReferences.Length == 0
             || access.Parent is not AssignmentExpressionSyntax assignment
-            || assignment.Left != access)
+            || assignment.Left != access
+        )
         {
             return null;
         }
@@ -224,11 +237,11 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         return assignment.IsKind(SyntaxKind.SubtractAssignmentExpression) ? @event.RemoveMethod : null;
     }
 
-    private static bool RunsAStaticMethod(IMethodSymbol method)
-        => method.IsStatic || method.ReducedFrom is { IsStatic: true };
+    private static bool RunsAStaticMethod(IMethodSymbol method) =>
+        method.IsStatic || method.ReducedFrom is { IsStatic: true };
 
-    private static string DescribeCallKind(IMethodSymbol method)
-        => RunsAStaticMethod(method) ? "static method" : "method";
+    private static string DescribeCallKind(IMethodSymbol method) =>
+        RunsAStaticMethod(method) ? "static method" : "method";
 
     private static void FollowCall(
         SyntaxNodeAnalysisContext context,
@@ -237,12 +250,14 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         string kind,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
         // Keyed on the method that declares the body rather than on the symbol the call site bound to, so
         // an extension reached in both its spellings is walked - and reported - once.
         ISymbol declaration = (called.ReducedFrom ?? called).OriginalDefinition;
-        if (!TryEnterWalk(walked, declaration, depth)) return;
+        if (!TryEnterWalk(walked, declaration, depth))
+            return;
 
         if (GetBody(context, called) is not { } body)
             return;
@@ -275,9 +290,11 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNode node,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
-        if (!TryEnterWalk(walked, constructor.OriginalDefinition, depth)) return;
+        if (!TryEnterWalk(walked, constructor.OriginalDefinition, depth))
+            return;
 
         List<SyntaxNode> bodies = GetConstructorBodies(context, constructor);
         IMethodSymbol? implicitBase = GetImplicitBaseConstructor(context, constructor);
@@ -298,9 +315,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             FollowConstructor(context, implicitBase, node, depth - 1, walked, report);
     }
 
-    private static List<SyntaxNode> GetConstructorBodies(
-        SyntaxNodeAnalysisContext context,
-        IMethodSymbol constructor)
+    private static List<SyntaxNode> GetConstructorBodies(SyntaxNodeAnalysisContext context, IMethodSymbol constructor)
     {
         List<SyntaxNode> bodies = [];
         bool chainsToThis = false;
@@ -344,15 +359,21 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     private static void AddInstanceInitializers(
         SyntaxNodeAnalysisContext context,
         INamedTypeSymbol? type,
-        List<SyntaxNode> bodies)
+        List<SyntaxNode> bodies
+    )
     {
         if (type is null)
             return;
 
         foreach (ISymbol member in type.GetMembers())
         {
-            if (member is not (IFieldSymbol { IsStatic: false, IsImplicitlyDeclared: false }
-                or IPropertySymbol { IsStatic: false, IsImplicitlyDeclared: false }))
+            if (
+                member
+                is not (
+                    IFieldSymbol { IsStatic: false, IsImplicitlyDeclared: false }
+                    or IPropertySymbol { IsStatic: false, IsImplicitlyDeclared: false }
+                )
+            )
             {
                 continue;
             }
@@ -375,7 +396,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
     private static IMethodSymbol? GetImplicitBaseConstructor(
         SyntaxNodeAnalysisContext context,
-        IMethodSymbol constructor)
+        IMethodSymbol constructor
+    )
     {
         foreach (SyntaxReference declaration in constructor.OriginalDefinition.DeclaringSyntaxReferences)
         {
@@ -390,14 +412,15 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             }
         }
 
-        if (constructor.OriginalDefinition.ContainingType?.BaseType is not { } baseType
-            || baseType.DeclaringSyntaxReferences.IsEmpty)
+        if (
+            constructor.OriginalDefinition.ContainingType?.BaseType is not { } baseType
+            || baseType.DeclaringSyntaxReferences.IsEmpty
+        )
         {
             return null;
         }
 
-        return baseType.InstanceConstructors
-            .FirstOrDefault(static candidate => candidate.Parameters.Length == 0);
+        return baseType.InstanceConstructors.FirstOrDefault(static candidate => candidate.Parameters.Length == 0);
     }
 
     private static SyntaxNode? GetBody(SyntaxNodeAnalysisContext context, IMethodSymbol method)

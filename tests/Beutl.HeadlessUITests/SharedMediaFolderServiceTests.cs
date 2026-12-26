@@ -45,7 +45,10 @@ public sealed class SharedMediaFolderServiceTests
                 Assert.That(secondName, Is.EqualTo("footage 2"));
                 Assert.That(thirdName, Is.EqualTo("footage 3"));
                 Assert.That(service.Current.Locations["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(first)));
-                Assert.That(service.Current.Locations["footage 2"], Is.EqualTo(Path.TrimEndingDirectorySeparator(second)));
+                Assert.That(
+                    service.Current.Locations["footage 2"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(second))
+                );
             });
         }
         finally
@@ -57,7 +60,8 @@ public sealed class SharedMediaFolderServiceTests
     [AvaloniaTest]
     public void Add_replaces_refused_characters_and_trims_a_trailing_dot_or_space()
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("A folder name ending in a dot or holding ':' or '*' cannot be made on Windows.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("A folder name ending in a dot or holding ':' or '*' cannot be made on Windows.");
         string work = Directory.CreateTempSubdirectory("beutl-shared-sanitize-").FullName;
         try
         {
@@ -97,10 +101,22 @@ public sealed class SharedMediaFolderServiceTests
         {
             Assert.That(changes, Has.Count.EqualTo(3));
             Assert.That(changes[0].Previous.Locations, Is.Empty);
-            Assert.That(changes[0].Current.Locations["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(folderA)));
-            Assert.That(changes[1].Previous.Locations["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(folderA)));
-            Assert.That(changes[1].Current.Locations["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(folderB)));
-            Assert.That(changes[2].Previous.Locations["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(folderB)));
+            Assert.That(
+                changes[0].Current.Locations["footage"],
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(folderA))
+            );
+            Assert.That(
+                changes[1].Previous.Locations["footage"],
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(folderA))
+            );
+            Assert.That(
+                changes[1].Current.Locations["footage"],
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(folderB))
+            );
+            Assert.That(
+                changes[2].Previous.Locations["footage"],
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(folderB))
+            );
             Assert.That(changes[2].Current.Locations, Is.Empty);
             Assert.That(service.Current.Locations, Is.Empty);
         });
@@ -128,18 +144,20 @@ public sealed class SharedMediaFolderServiceTests
                 "remote",
                 "add",
                 "origin",
-                "https://example.com/media.git");
+                "https://example.com/media.git"
+            );
 
             await service.RefreshRemotesAsync(CancellationToken.None);
 
             Assert.Multiple(() =>
             {
-                Assert.That(service.Current.GetRemote("footage"),
-                    Is.EqualTo("https://example.com/media.git"));
+                Assert.That(service.Current.GetRemote("footage"), Is.EqualTo("https://example.com/media.git"));
                 Assert.That(changes, Has.Count.EqualTo(1));
                 Assert.That(changes[0].Previous.Locations, Is.EqualTo(changes[0].Current.Locations));
-                Assert.That(changes[0].Current.Locations["footage"],
-                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footage)));
+                Assert.That(
+                    changes[0].Current.Locations["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footage))
+                );
             });
         }
         finally
@@ -164,7 +182,8 @@ public sealed class SharedMediaFolderServiceTests
                 "remote",
                 "add",
                 "origin",
-                "https://example.com/outer.git");
+                "https://example.com/outer.git"
+            );
             string nested = Directory.CreateDirectory(Path.Combine(outer, "nested")).FullName;
             string plain = Directory.CreateDirectory(Path.Combine(work, "plain")).FullName;
             var config = new EditorConfig();
@@ -204,7 +223,8 @@ public sealed class SharedMediaFolderServiceTests
                 "remote",
                 "add",
                 "origin",
-                "https://example.com/default-footage.git");
+                "https://example.com/default-footage.git"
+            );
             var config = new EditorConfig();
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), defaultRoot);
 
@@ -213,8 +233,10 @@ public sealed class SharedMediaFolderServiceTests
             Assert.Multiple(() =>
             {
                 Assert.That(service.Current.Locations, Is.Empty);
-                Assert.That(service.Current.GetRemote("footage"),
-                    Is.EqualTo("https://example.com/default-footage.git"));
+                Assert.That(
+                    service.Current.GetRemote("footage"),
+                    Is.EqualTo("https://example.com/default-footage.git")
+                );
             });
         }
         finally
@@ -233,7 +255,9 @@ public sealed class SharedMediaFolderServiceTests
         {
             await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
             string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "origin.git"));
+                gitPath,
+                Path.Combine(work, "origin.git")
+            );
             string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
             await File.WriteAllTextAsync(Path.Combine(footage, "clip-a.png"), "a\n");
             await File.WriteAllTextAsync(Path.Combine(footage, "clip-b.png"), "b\n");
@@ -260,19 +284,30 @@ public sealed class SharedMediaFolderServiceTests
                     return Task.FromResult<GitIdentity?>(identity);
                 },
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
-            string originUrl = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "remote", "get-url", "origin")).Trim();
+            string originUrl = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "get-url", "origin")
+            ).Trim();
             string originFiles = await GitTestSupport.RunGitAsync(
-                gitPath, origin, "ls-tree", "-r", "--name-only", "HEAD");
-            string configuredName = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "config", "--local", "--get", "user.name")).Trim();
-            string configuredEmail = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "config", "--local", "--get", "user.email")).Trim();
+                gitPath,
+                origin,
+                "ls-tree",
+                "-r",
+                "--name-only",
+                "HEAD"
+            );
+            string configuredName = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "config", "--local", "--get", "user.name")
+            ).Trim();
+            string configuredEmail = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "config", "--local", "--get", "user.email")
+            ).Trim();
             string attributes = await File.ReadAllTextAsync(Path.Combine(footage, ".gitattributes"));
             GitAvailability availability = await new GitInstallationLocator(
-                new VersionControlConfig { GitExecutablePath = { Value = gitPath } }).LocateAsync(CancellationToken.None);
+                new VersionControlConfig { GitExecutablePath = { Value = gitPath } }
+            ).LocateAsync(CancellationToken.None);
             Assert.Multiple(() =>
             {
                 Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Published>());
@@ -308,11 +343,18 @@ public sealed class SharedMediaFolderServiceTests
         {
             await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
             string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "origin.git"));
+                gitPath,
+                Path.Combine(work, "origin.git")
+            );
             string footage = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, origin: null);
             string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, footage, "existing.png", "existing\n", "initial");
+                gitPath,
+                footage,
+                "existing.png",
+                "existing\n",
+                "initial"
+            );
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
@@ -329,12 +371,13 @@ public sealed class SharedMediaFolderServiceTests
                     return Task.FromResult<GitIdentity?>(null);
                 },
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
-            string headAfter = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "rev-parse", "HEAD")).Trim();
-            string commitCount = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "rev-list", "--count", "HEAD")).Trim();
+            string headAfter = (await GitTestSupport.RunGitAsync(gitPath, footage, "rev-parse", "HEAD")).Trim();
+            string commitCount = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "rev-list", "--count", "HEAD")
+            ).Trim();
             Assert.Multiple(() =>
             {
                 Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Published>());
@@ -367,12 +410,19 @@ public sealed class SharedMediaFolderServiceTests
                 ? $"https://user:token@beutl.example/api/v3/git/{hostedId}.git"
                 : hostedRemote;
             string pushOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "push-origin.git"));
+                gitPath,
+                Path.Combine(work, "push-origin.git")
+            );
             string footage = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, configuredRemote);
             await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "set-url", "--push", "origin", pushOrigin);
             string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, footage, "existing.png", "existing\n", "initial");
+                gitPath,
+                footage,
+                "existing.png",
+                "existing\n",
+                "initial"
+            );
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
@@ -400,22 +450,32 @@ public sealed class SharedMediaFolderServiceTests
                     return Task.FromResult<GitIdentity?>(identity);
                 },
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
-            string remoteHead = (await GitTestSupport.RunGitAsync(
-                gitPath, pushOrigin, "rev-parse", "main")).Trim();
-            string configuredRemoteName = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "config", "--local", "--get", "branch.main.remote")).Trim();
-            string configuredMergeRef = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "config", "--local", "--get", "branch.main.merge")).Trim();
-            string upstream = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "rev-parse", "--symbolic-full-name", "@{upstream}")).Trim();
+            string remoteHead = (await GitTestSupport.RunGitAsync(gitPath, pushOrigin, "rev-parse", "main")).Trim();
+            string configuredRemoteName = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "config", "--local", "--get", "branch.main.remote")
+            ).Trim();
+            string configuredMergeRef = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "config", "--local", "--get", "branch.main.merge")
+            ).Trim();
+            string upstream = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "rev-parse", "--symbolic-full-name", "@{upstream}")
+            ).Trim();
             string currentRemote = service.Current.GetRemote("footage") ?? string.Empty;
             bool stillUnpublished = service.Current.UnpublishedHostedFolders.Contains("footage");
 
             // Any push attempt now would fail: the second call must return AlreadyHasRemote without pushing.
             await GitTestSupport.RunGitAsync(
-                gitPath, footage, "remote", "set-url", "--push", "origin", Path.Combine(work, "missing.git"));
+                gitPath,
+                footage,
+                "remote",
+                "set-url",
+                "--push",
+                "origin",
+                Path.Combine(work, "missing.git")
+            );
             SharedMediaPublishResult second = await service.PublishAsync(
                 "footage",
                 api.Application,
@@ -425,7 +485,8 @@ public sealed class SharedMediaFolderServiceTests
                     return Task.FromResult<GitIdentity?>(null);
                 },
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -464,12 +525,19 @@ public sealed class SharedMediaFolderServiceTests
             string hostedId = Guid.NewGuid().ToString("D");
             string hostedRemote = $"{BeutlApiApplication.BaseUrl}/api/v3/git/{hostedId}.git";
             string pushOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "push-origin.git"));
+                gitPath,
+                Path.Combine(work, "push-origin.git")
+            );
             string footage = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, hostedRemote);
             await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "set-url", "--push", "origin", pushOrigin);
             string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, footage, "clip.png", "clip\n", "initial");
+                gitPath,
+                footage,
+                "clip.png",
+                "clip\n",
+                "initial"
+            );
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
@@ -487,15 +555,17 @@ public sealed class SharedMediaFolderServiceTests
                 api.Application,
                 requestIdentity: null,
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
-            string headAfter = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "rev-parse", "HEAD")).Trim();
+            string headAfter = (await GitTestSupport.RunGitAsync(gitPath, footage, "rev-parse", "HEAD")).Trim();
             Assert.Multiple(() =>
             {
                 Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
-                Assert.That(((SharedMediaPublishResult.Failed)result).Reason,
-                    Is.EqualTo(Strings.HostedGit_PushDestinationMismatch));
+                Assert.That(
+                    ((SharedMediaPublishResult.Failed)result).Reason,
+                    Is.EqualTo(Strings.HostedGit_PushDestinationMismatch)
+                );
                 Assert.That(connectCalls, Is.Zero);
                 Assert.That(handler.RepositoryRequests, Is.EqualTo(1));
                 Assert.That(handler.TokenRequests, Is.EqualTo(1));
@@ -522,7 +592,12 @@ public sealed class SharedMediaFolderServiceTests
             string footage = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, hostedRemote);
             string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, footage, "existing.png", "existing\n", "initial");
+                gitPath,
+                footage,
+                "existing.png",
+                "existing\n",
+                "initial"
+            );
             await SharedMediaRepositoryServiceTests.SetUpstreamAsync(gitPath, footage);
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
@@ -546,10 +621,10 @@ public sealed class SharedMediaFolderServiceTests
                     return Task.FromResult<GitIdentity?>(null);
                 },
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
-            string headAfter = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "rev-parse", "HEAD")).Trim();
+            string headAfter = (await GitTestSupport.RunGitAsync(gitPath, footage, "rev-parse", "HEAD")).Trim();
             Assert.Multiple(() =>
             {
                 Assert.That(unpublishedAfterRefresh, Is.False);
@@ -578,12 +653,19 @@ public sealed class SharedMediaFolderServiceTests
             string hostedId = Guid.NewGuid().ToString("D");
             string hostedRemote = $"https://beutl.example/api/v3/git/{hostedId}.git";
             string pushOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "push-origin.git"));
+                gitPath,
+                Path.Combine(work, "push-origin.git")
+            );
             string footage = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, hostedRemote);
             await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "set-url", "--push", "origin", pushOrigin);
             string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, footage, "existing.png", "existing\n", "initial");
+                gitPath,
+                footage,
+                "existing.png",
+                "existing\n",
+                "initial"
+            );
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
@@ -598,15 +680,15 @@ public sealed class SharedMediaFolderServiceTests
                     api.Application,
                     requestIdentity: null,
                     progress: null,
-                    CancellationToken.None);
+                    CancellationToken.None
+                );
             }
             finally
             {
                 File.Delete(lockPath);
             }
 
-            string remoteHead = (await GitTestSupport.RunGitAsync(
-                gitPath, pushOrigin, "rev-parse", "main")).Trim();
+            string remoteHead = (await GitTestSupport.RunGitAsync(gitPath, pushOrigin, "rev-parse", "main")).Trim();
             string currentRemote = service.Current.GetRemote("footage") ?? string.Empty;
             bool unpublished = service.Current.UnpublishedHostedFolders.Contains("footage");
             SharedMediaPublishResult second = await service.PublishAsync(
@@ -614,17 +696,22 @@ public sealed class SharedMediaFolderServiceTests
                 api.Application,
                 requestIdentity: null,
                 progress: null,
-                CancellationToken.None);
-            string configuredRemoteName = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "config", "--local", "--get", "branch.main.remote")).Trim();
-            string configuredMergeRef = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "config", "--local", "--get", "branch.main.merge")).Trim();
+                CancellationToken.None
+            );
+            string configuredRemoteName = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "config", "--local", "--get", "branch.main.remote")
+            ).Trim();
+            string configuredMergeRef = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "config", "--local", "--get", "branch.main.merge")
+            ).Trim();
 
             Assert.Multiple(() =>
             {
                 Assert.That(first, Is.TypeOf<SharedMediaPublishResult.Failed>());
-                Assert.That(((SharedMediaPublishResult.Failed)first).Reason,
-                    Is.EqualTo(SettingsStrings.SharedMediaFolder_PublishUpstreamMissing));
+                Assert.That(
+                    ((SharedMediaPublishResult.Failed)first).Reason,
+                    Is.EqualTo(SettingsStrings.SharedMediaFolder_PublishUpstreamMissing)
+                );
                 Assert.That(remoteHead, Is.EqualTo(initialHead));
                 Assert.That(currentRemote, Is.EqualTo(hostedRemote));
                 Assert.That(unpublished, Is.True);
@@ -642,7 +729,9 @@ public sealed class SharedMediaFolderServiceTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public async Task PublishAsync_returns_SignInRequired_when_signed_out_and_leaves_the_folder_unchanged(bool apiIsNull)
+    public async Task PublishAsync_returns_SignInRequired_when_signed_out_and_leaves_the_folder_unchanged(
+        bool apiIsNull
+    )
     {
         using var gitEnvironment = new IsolatedGitEnvironment();
         string gitPath = GitTestSupport.FindGitOrIgnore();
@@ -667,7 +756,8 @@ public sealed class SharedMediaFolderServiceTests
                 apiIsNull ? null : api.Application,
                 requestIdentity: null,
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -711,7 +801,8 @@ public sealed class SharedMediaFolderServiceTests
                 api.Application,
                 requestIdentity: null,
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -739,7 +830,12 @@ public sealed class SharedMediaFolderServiceTests
             string footage = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, remote);
             string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, footage, "existing.png", "existing\n", "initial");
+                gitPath,
+                footage,
+                "existing.png",
+                "existing\n",
+                "initial"
+            );
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
@@ -755,12 +851,13 @@ public sealed class SharedMediaFolderServiceTests
                 api.Application,
                 requestIdentity: null,
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
-            string originUrl = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "remote", "get-url", "origin")).Trim();
-            string headAfter = (await GitTestSupport.RunGitAsync(
-                gitPath, footage, "rev-parse", "HEAD")).Trim();
+            string originUrl = (
+                await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "get-url", "origin")
+            ).Trim();
+            string headAfter = (await GitTestSupport.RunGitAsync(gitPath, footage, "rev-parse", "HEAD")).Trim();
             Assert.Multiple(() =>
             {
                 Assert.That(result, Is.TypeOf<SharedMediaPublishResult.AlreadyHasRemote>());
@@ -801,15 +898,19 @@ public sealed class SharedMediaFolderServiceTests
             SharedMediaPublishResult result = await service.PublishAsync(
                 name,
                 api.Application,
-                _ => Task.FromResult<GitIdentity?>(new GitIdentity("Shared Media Test", "shared-media@example.invalid")),
+                _ =>
+                    Task.FromResult<GitIdentity?>(new GitIdentity("Shared Media Test", "shared-media@example.invalid")),
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
-                Assert.That(((SharedMediaPublishResult.Failed)result).Reason,
-                    Is.EqualTo(Strings.HostedGit_InvalidRepositoryName));
+                Assert.That(
+                    ((SharedMediaPublishResult.Failed)result).Reason,
+                    Is.EqualTo(Strings.HostedGit_InvalidRepositoryName)
+                );
                 Assert.That(connectCalls, Is.Zero);
                 Assert.That(Directory.Exists(Path.Combine(folder, ".git")), Is.False);
             });
@@ -851,7 +952,8 @@ public sealed class SharedMediaFolderServiceTests
                     return Task.FromResult<GitIdentity?>(null);
                 },
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -888,7 +990,8 @@ public sealed class SharedMediaFolderServiceTests
                 api.Application,
                 requestIdentity: null,
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -904,12 +1007,12 @@ public sealed class SharedMediaFolderServiceTests
     }
 
     [AvaloniaTest]
-    public Task PublishAsync_creates_the_hosted_repository_as_media()
-        => PublishAndReadKindAsync(holdsProject: false, expectedKind: "media");
+    public Task PublishAsync_creates_the_hosted_repository_as_media() =>
+        PublishAndReadKindAsync(holdsProject: false, expectedKind: "media");
 
     [AvaloniaTest]
-    public Task PublishAsync_creates_a_folder_that_holds_a_project_as_a_project()
-        => PublishAndReadKindAsync(holdsProject: true, expectedKind: "project");
+    public Task PublishAsync_creates_a_folder_that_holds_a_project_as_a_project() =>
+        PublishAndReadKindAsync(holdsProject: true, expectedKind: "project");
 
     private static async Task PublishAndReadKindAsync(bool holdsProject, string expectedKind)
     {
@@ -924,14 +1027,18 @@ public sealed class SharedMediaFolderServiceTests
                 http,
                 new ExtensionProvider(new ExtensionConfig()),
                 new ViewConfig(),
-                new UpdateConfig());
+                new UpdateConfig()
+            );
             AccountTestSupport.SetAuthenticatedUser(clients, "owner");
             string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
             await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
             if (holdsProject)
             {
                 string sub = Directory.CreateDirectory(Path.Combine(footage, "Sub")).FullName;
-                await File.WriteAllTextAsync(Path.Combine(sub, $"Project.{EditorConstants.ProjectFileExtension}"), "{}");
+                await File.WriteAllTextAsync(
+                    Path.Combine(sub, $"Project.{EditorConstants.ProjectFileExtension}"),
+                    "{}"
+                );
             }
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
@@ -943,7 +1050,8 @@ public sealed class SharedMediaFolderServiceTests
                 clients,
                 _ => Task.FromResult<GitIdentity?>(identity),
                 progress: null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.That(handler.PostBodies, Has.Count.EqualTo(1));
             using JsonDocument body = JsonDocument.Parse(handler.PostBodies[0]);
@@ -982,13 +1090,18 @@ public sealed class SharedMediaFolderServiceTests
 
             IReadOnlyList<string> destinations = service.GetDownloadDestinations("footage");
 
-            Assert.That(destinations, Is.EqualTo(new[]
-            {
-                Path.TrimEndingDirectorySeparator(registered),
-                Path.Combine(defaultRoot, "footage"),
-                Path.Combine(work, "b", "footage"),
-                Path.Combine(work, "c", "footage"),
-            }));
+            Assert.That(
+                destinations,
+                Is.EqualTo(
+                    new[]
+                    {
+                        Path.TrimEndingDirectorySeparator(registered),
+                        Path.Combine(defaultRoot, "footage"),
+                        Path.Combine(work, "b", "footage"),
+                        Path.Combine(work, "c", "footage"),
+                    }
+                )
+            );
         }
         finally
         {
@@ -1010,11 +1123,10 @@ public sealed class SharedMediaFolderServiceTests
 
             IReadOnlyList<string> destinations = service.GetDownloadDestinations("footage");
 
-            Assert.That(destinations, Is.EqualTo(new[]
-            {
-                Path.Combine(defaultRoot, "footage"),
-                Path.Combine(work, "c", "footage"),
-            }));
+            Assert.That(
+                destinations,
+                Is.EqualTo(new[] { Path.Combine(defaultRoot, "footage"), Path.Combine(work, "c", "footage") })
+            );
         }
         finally
         {
@@ -1036,10 +1148,7 @@ public sealed class SharedMediaFolderServiceTests
 
             IReadOnlyList<string> destinations = service.GetDownloadDestinations("footage");
 
-            Assert.That(destinations, Is.EqualTo(new[]
-            {
-                Path.TrimEndingDirectorySeparator(footage),
-            }));
+            Assert.That(destinations, Is.EqualTo(new[] { Path.TrimEndingDirectorySeparator(footage) }));
         }
         finally
         {
@@ -1056,7 +1165,9 @@ public sealed class SharedMediaFolderServiceTests
         try
         {
             string localOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "local.git"));
+                gitPath,
+                Path.Combine(work, "local.git")
+            );
             string local = Path.Combine(work, "local");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, local, localOrigin);
             string hostedId = Guid.NewGuid().ToString("D");
@@ -1064,15 +1175,24 @@ public sealed class SharedMediaFolderServiceTests
             string hosted = Path.Combine(work, "hosted");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, hosted, hostedOrigin);
             var config = new EditorConfig();
-            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            using var service = new SharedMediaFolderService(
+                config,
+                CreateLocator(gitPath),
+                Path.Combine(work, "media")
+            );
 
             string localResult = await service.ResolvePickedDestinationAsync(
-                "footage", localOrigin, local, CancellationToken.None);
+                "footage",
+                localOrigin,
+                local,
+                CancellationToken.None
+            );
             string hostedResult = await service.ResolvePickedDestinationAsync(
                 "footage",
                 $"https://other.example/api/v3/git/{hostedId}.git",
                 hosted,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -1096,10 +1216,18 @@ public sealed class SharedMediaFolderServiceTests
         {
             string picked = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
             var config = new EditorConfig();
-            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            using var service = new SharedMediaFolderService(
+                config,
+                CreateLocator(gitPath),
+                Path.Combine(work, "media")
+            );
 
             string result = await service.ResolvePickedDestinationAsync(
-                "footage", Path.Combine(work, "missing.git"), picked, CancellationToken.None);
+                "footage",
+                Path.Combine(work, "missing.git"),
+                picked,
+                CancellationToken.None
+            );
 
             Assert.That(result, Is.EqualTo(Path.TrimEndingDirectorySeparator(picked)));
         }
@@ -1121,28 +1249,59 @@ public sealed class SharedMediaFolderServiceTests
             string unrelated = Directory.CreateDirectory(Path.Combine(work, "unrelated")).FullName;
             await File.WriteAllTextAsync(Path.Combine(unrelated, "clip.png"), "clip\n");
             string otherOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "other.git"));
+                gitPath,
+                Path.Combine(work, "other.git")
+            );
             string otherRepository = Path.Combine(work, "other-repository");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, otherRepository, otherOrigin);
             await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, otherRepository, "clip.png", "clip\n", "initial");
+                gitPath,
+                otherRepository,
+                "clip.png",
+                "clip\n",
+                "initial"
+            );
             string expectedOrigin = Path.Combine(work, "expected.git");
             var config = new EditorConfig();
-            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            using var service = new SharedMediaFolderService(
+                config,
+                CreateLocator(gitPath),
+                Path.Combine(work, "media")
+            );
 
             string emptyResult = await service.ResolvePickedDestinationAsync(
-                "footage", expectedOrigin, emptyOther, CancellationToken.None);
+                "footage",
+                expectedOrigin,
+                emptyOther,
+                CancellationToken.None
+            );
             string unrelatedResult = await service.ResolvePickedDestinationAsync(
-                "footage", expectedOrigin, unrelated, CancellationToken.None);
+                "footage",
+                expectedOrigin,
+                unrelated,
+                CancellationToken.None
+            );
             string differentRepositoryResult = await service.ResolvePickedDestinationAsync(
-                "footage", expectedOrigin, otherRepository, CancellationToken.None);
+                "footage",
+                expectedOrigin,
+                otherRepository,
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(emptyResult, Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(emptyOther), "footage")));
-                Assert.That(unrelatedResult, Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(unrelated), "footage")));
-                Assert.That(differentRepositoryResult,
-                    Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(otherRepository), "footage")));
+                Assert.That(
+                    emptyResult,
+                    Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(emptyOther), "footage"))
+                );
+                Assert.That(
+                    unrelatedResult,
+                    Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(unrelated), "footage"))
+                );
+                Assert.That(
+                    differentRepositoryResult,
+                    Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(otherRepository), "footage"))
+                );
             });
         }
         finally
@@ -1170,7 +1329,12 @@ public sealed class SharedMediaFolderServiceTests
             string destination = Path.Combine(work, "chosen", "footage");
 
             SharedMediaCloneResult result = await service.CloneAsync(
-                "footage", origin, destination, api: null, CancellationToken.None);
+                "footage",
+                origin,
+                destination,
+                api: null,
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -1207,25 +1371,48 @@ public sealed class SharedMediaFolderServiceTests
             using var service = new SharedMediaFolderService(config, installation: null, Path.Combine(work, "media"));
 
             SharedMediaCloneResult directoryResult = await service.CloneAsync(
-                "footage", Path.Combine(work, "missing.git"), destination, api: null, CancellationToken.None);
+                "footage",
+                Path.Combine(work, "missing.git"),
+                destination,
+                api: null,
+                CancellationToken.None
+            );
             string failure = string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, destination);
             string fileDestination = Path.Combine(work, "a-file");
             await File.WriteAllTextAsync(fileDestination, "user data");
             SharedMediaCloneResult fileResult = await service.CloneAsync(
-                "footage", Path.Combine(work, "missing.git"), fileDestination, api: null, CancellationToken.None);
+                "footage",
+                Path.Combine(work, "missing.git"),
+                fileDestination,
+                api: null,
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(directoryResult, Is.EqualTo(new SharedMediaCloneResult.Failed(failure)));
-                Assert.That(fileResult, Is.EqualTo(new SharedMediaCloneResult.Failed(
-                    string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, fileDestination))));
+                Assert.That(
+                    fileResult,
+                    Is.EqualTo(
+                        new SharedMediaCloneResult.Failed(
+                            string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, fileDestination)
+                        )
+                    )
+                );
                 Assert.That(File.ReadAllText(Path.Combine(destination, "keep.txt")), Is.EqualTo("user data"));
-                Assert.That(Directory.GetFileSystemEntries(destination).Select(Path.GetFileName),
-                    Is.EqualTo(new[] { "keep.txt" }));
+                Assert.That(
+                    Directory.GetFileSystemEntries(destination).Select(Path.GetFileName),
+                    Is.EqualTo(new[] { "keep.txt" })
+                );
                 Assert.That(File.ReadAllText(fileDestination), Is.EqualTo("user data"));
-                Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(registered)));
-                Assert.That(service.GetLastDownloadFailure("footage"), Is.EqualTo(string.Format(
-                    Strings.SharedMediaFolder_DestinationNotEmpty, fileDestination)));
+                Assert.That(
+                    config.SharedMediaFolders["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(registered))
+                );
+                Assert.That(
+                    service.GetLastDownloadFailure("footage"),
+                    Is.EqualTo(string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, fileDestination))
+                );
             });
         }
         finally
@@ -1243,20 +1430,34 @@ public sealed class SharedMediaFolderServiceTests
         try
         {
             string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-                gitPath, Path.Combine(work, "origin.git"));
+                gitPath,
+                Path.Combine(work, "origin.git")
+            );
             string destination = Path.Combine(work, "already", "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, destination, origin);
-            await SharedMediaRepositoryServiceTests.CommitAsync(
-                gitPath, destination, "clip.png", "clip\n", "initial");
+            await SharedMediaRepositoryServiceTests.CommitAsync(gitPath, destination, "clip.png", "clip\n", "initial");
             var config = new EditorConfig();
-            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
-            var runner = new GatedCloneRunner(new GitCliRunner(gitPath), new TaskCompletionSource(), new TaskCompletionSource());
+            using var service = new SharedMediaFolderService(
+                config,
+                CreateLocator(gitPath),
+                Path.Combine(work, "media")
+            );
+            var runner = new GatedCloneRunner(
+                new GitCliRunner(gitPath),
+                new TaskCompletionSource(),
+                new TaskCompletionSource()
+            );
             service.CloneRunnerForTesting = _ => runner;
             var arrived = new List<SharedMediaFolderArrivedEventArgs>();
             service.FolderArrived += (_, e) => arrived.Add(e);
 
             SharedMediaCloneResult result = await service.CloneAsync(
-                "footage", origin, destination, api: null, CancellationToken.None);
+                "footage",
+                origin,
+                destination,
+                api: null,
+                CancellationToken.None
+            );
 
             Assert.Multiple(() =>
             {
@@ -1294,12 +1495,22 @@ public sealed class SharedMediaFolderServiceTests
             string secondDestination = Path.Combine(work, "second", "footage");
 
             Task<SharedMediaCloneResult> first = service.CloneAsync(
-                "footage", origin, firstDestination, api: null, CancellationToken.None);
+                "footage",
+                origin,
+                firstDestination,
+                api: null,
+                CancellationToken.None
+            );
             await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.That(service.FindDownload("footage"), Is.Not.Null);
             Assert.That(service.Downloads.Select(download => download.Name), Is.EqualTo(new[] { "footage" }));
             Task<SharedMediaCloneResult> second = service.CloneAsync(
-                "footage", origin, secondDestination, api: null, CancellationToken.None);
+                "footage",
+                origin,
+                secondDestination,
+                api: null,
+                CancellationToken.None
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(second.IsCompleted, Is.False);
@@ -1341,7 +1552,11 @@ public sealed class SharedMediaFolderServiceTests
             string destination = Directory.CreateDirectory(Path.Combine(parent, "footage")).FullName;
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = registered;
-            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            using var service = new SharedMediaFolderService(
+                config,
+                CreateLocator(gitPath),
+                Path.Combine(work, "media")
+            );
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var runner = new GatedCloneRunner(new GitCliRunner(gitPath), started, release);
@@ -1351,7 +1566,12 @@ public sealed class SharedMediaFolderServiceTests
             service.FolderArrived += (_, _) => arrived++;
 
             Task<SharedMediaCloneResult> downloadTask = service.CloneAsync(
-                "footage", origin, destination, api: null, CancellationToken.None);
+                "footage",
+                origin,
+                destination,
+                api: null,
+                CancellationToken.None
+            );
             await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
             SharedMediaDownload download = service.FindDownload("footage")!;
             download.Changed += (_, _) => Interlocked.Increment(ref changed);
@@ -1366,7 +1586,10 @@ public sealed class SharedMediaFolderServiceTests
                 Assert.That(Directory.Exists(destination), Is.True);
                 Assert.That(Directory.GetFileSystemEntries(destination), Is.Empty);
                 Assert.That(Directory.EnumerateDirectories(parent, ".beutl-clone-*").Any(), Is.False);
-                Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(registered)));
+                Assert.That(
+                    config.SharedMediaFolders["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(registered))
+                );
                 Assert.That(service.GetLastDownloadFailure("footage"), Is.Null);
                 Assert.That(service.FindDownload("footage"), Is.Null);
                 Assert.That(arrived, Is.Zero);
@@ -1388,19 +1611,29 @@ public sealed class SharedMediaFolderServiceTests
         {
             string origin = await CreateOriginWithFileAsync(gitPath, work, "clip.png");
             var config = new EditorConfig();
-            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            using var service = new SharedMediaFolderService(
+                config,
+                CreateLocator(gitPath),
+                Path.Combine(work, "media")
+            );
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var runner = new GatedCloneRunner(new GitCliRunner(gitPath), started, release);
             service.CloneRunnerForTesting = _ => runner;
             string destination = Path.Combine(work, "chosen", "footage");
             var arrived = new TaskCompletionSource<SharedMediaFolderArrivedEventArgs>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
             service.FolderArrived += (_, e) => arrived.TrySetResult(e);
             using var callerCancellation = new CancellationTokenSource();
 
             Task<SharedMediaCloneResult> caller = service.CloneAsync(
-                "footage", origin, destination, api: null, callerCancellation.Token);
+                "footage",
+                origin,
+                destination,
+                api: null,
+                callerCancellation.Token
+            );
             await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
             callerCancellation.Cancel();
             await Assert.ThatAsync(() => caller, Throws.InstanceOf<OperationCanceledException>());
@@ -1411,7 +1644,8 @@ public sealed class SharedMediaFolderServiceTests
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => service.FindDownload("footage") is null,
                 TimeSpan.FromSeconds(30),
-                "The download did not finish after the caller stopped waiting.");
+                "The download did not finish after the caller stopped waiting."
+            );
 
             Assert.Multiple(() =>
             {
@@ -1437,11 +1671,20 @@ public sealed class SharedMediaFolderServiceTests
         {
             string origin = await CreateOriginWithFileAsync(gitPath, work, "clip.png");
             var config = new EditorConfig();
-            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            using var service = new SharedMediaFolderService(
+                config,
+                CreateLocator(gitPath),
+                Path.Combine(work, "media")
+            );
             string failedDestination = Path.Combine(work, "failed", "footage");
 
             SharedMediaCloneResult failed = await service.CloneAsync(
-                "footage", Path.Combine(work, "missing.git"), failedDestination, api: null, CancellationToken.None);
+                "footage",
+                Path.Combine(work, "missing.git"),
+                failedDestination,
+                api: null,
+                CancellationToken.None
+            );
 
             Assert.That(failed, Is.TypeOf<SharedMediaCloneResult.Failed>());
             string reason = ((SharedMediaCloneResult.Failed)failed).Reason;
@@ -1458,7 +1701,12 @@ public sealed class SharedMediaFolderServiceTests
             service.CloneRunnerForTesting = _ => runner;
             string destination = Path.Combine(work, "chosen", "footage");
             Task<SharedMediaCloneResult> next = service.CloneAsync(
-                "footage", origin, destination, api: null, CancellationToken.None);
+                "footage",
+                origin,
+                destination,
+                api: null,
+                CancellationToken.None
+            );
             await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.That(service.GetLastDownloadFailure("footage"), Is.Null);
 
@@ -1479,20 +1727,23 @@ public sealed class SharedMediaFolderServiceTests
     private static async Task<string> CreateOriginWithFileAsync(string gitPath, string work, string fileName)
     {
         string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
-            gitPath, Path.Combine(work, "origin.git"));
+            gitPath,
+            Path.Combine(work, "origin.git")
+        );
         string seed = Path.Combine(work, "seed");
         await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, seed, origin);
         await SharedMediaRepositoryServiceTests.CommitAndPushAsync(gitPath, seed, fileName, "clip\n", "initial");
         return origin;
     }
 
-    private static GitInstallationLocator CreateLocator(string gitPath)
-        => new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
+    private static GitInstallationLocator CreateLocator(string gitPath) =>
+        new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
 
     private sealed class GatedCloneRunner(
         IGitCliRunner inner,
         TaskCompletionSource started,
-        TaskCompletionSource release) : IGitCliRunner
+        TaskCompletionSource release
+    ) : IGitCliRunner
     {
         public int CloneCalls;
 
@@ -1501,7 +1752,8 @@ public sealed class SharedMediaFolderServiceTests
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
             if (arguments.Count > 0 && string.Equals(arguments[0], "clone", StringComparison.Ordinal))
             {
@@ -1510,12 +1762,13 @@ public sealed class SharedMediaFolderServiceTests
                 await release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            return await inner.RunAsync(repository, arguments, options, cancellationToken, stderrProgress)
+            return await inner
+                .RunAsync(repository, arguments, options, cancellationToken, stderrProgress)
                 .ConfigureAwait(false);
         }
 
-        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository)
-            => inner.GetRecoverableRepositoryLock(repository);
+        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository) =>
+            inner.GetRecoverableRepositoryLock(repository);
     }
 
     private sealed class RecordingPostHandler : HttpMessageHandler
@@ -1524,7 +1777,8 @@ public sealed class SharedMediaFolderServiceTests
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath == "/api/v3/repos")
             {
@@ -1547,31 +1801,26 @@ internal sealed class RetryHostedApiHandler(string repositoryId, string reposito
 
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string path = request.RequestUri!.AbsolutePath;
         if (request.Method == HttpMethod.Get && path == $"/api/v3/repos/{repositoryId}")
         {
             RepositoryRequests++;
             var repository = new GitRepositorySummary(repositoryId, "footage", repositoryUrl, s_now, s_now);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(repository),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(repository) }
+            );
         }
 
         if (request.Method == HttpMethod.Post && path == $"/api/v3/repos/{repositoryId}/tokens")
         {
             TokenRequests++;
-            var token = new CreatedGitAccessToken
-            {
-                Id = Guid.NewGuid().ToString("D"),
-                Token = "test-write-token",
-            };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created)
-            {
-                Content = JsonContent.Create(token),
-            });
+            var token = new CreatedGitAccessToken { Id = Guid.NewGuid().ToString("D"), Token = "test-write-token" };
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(token) }
+            );
         }
 
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
@@ -1599,7 +1848,8 @@ internal sealed class FakeBeutlApi : IAsyncDisposable
             new ViewConfig(),
             new UpdateConfig(),
             static () => new HttpClient(),
-            persistAuthenticatedUser: _ => { });
+            persistAuthenticatedUser: _ => { }
+        );
         return new FakeBeutlApi(http, application);
     }
 
@@ -1608,7 +1858,8 @@ internal sealed class FakeBeutlApi : IAsyncDisposable
         FakeBeutlApi api = CreateSignedOut(handler);
         await api.Application.RunInteractiveAuthenticationAsync(
             _ => Task.FromResult(CreateUser(api.Application)),
-            CancellationToken.None);
+            CancellationToken.None
+        );
         return api;
     }
 
@@ -1618,27 +1869,35 @@ internal sealed class FakeBeutlApi : IAsyncDisposable
         _http.Dispose();
     }
 
-    private static AuthenticatedUser CreateUser(BeutlApiApplication api)
-        => new(new Profile(new ProfileResponse
-        {
-            Id = "example-owner",
-            Name = "sample",
-            DisplayName = "Sample",
-            Bio = null,
-            IconId = null,
-            IconUrl = null,
-        }, api), new AuthResponse
-        {
-            Token = "example",
-            RefreshToken = "example-refresh",
-            Expiration = DateTime.UtcNow.AddHours(1),
-        }, api, DateTime.UtcNow);
+    private static AuthenticatedUser CreateUser(BeutlApiApplication api) =>
+        new(
+            new Profile(
+                new ProfileResponse
+                {
+                    Id = "example-owner",
+                    Name = "sample",
+                    DisplayName = "Sample",
+                    Bio = null,
+                    IconId = null,
+                    IconUrl = null,
+                },
+                api
+            ),
+            new AuthResponse
+            {
+                Token = "example",
+                RefreshToken = "example-refresh",
+                Expiration = DateTime.UtcNow.AddHours(1),
+            },
+            api,
+            DateTime.UtcNow
+        );
 
     private sealed class UnusedHttpHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
-            => throw new InvalidOperationException("The fake API makes no HTTP requests.");
+            CancellationToken cancellationToken
+        ) => throw new InvalidOperationException("The fake API makes no HTTP requests.");
     }
 }

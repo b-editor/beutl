@@ -26,7 +26,10 @@ internal abstract record BeutlLinkRequest
 
 internal sealed record RepositoryOpenRequest(Guid RepositoryId, string? Revision) : BeutlLinkRequest
 {
-    private static readonly UTF8Encoding s_urlEncoding = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    private static readonly UTF8Encoding s_urlEncoding = new(
+        encoderShouldEmitUTF8Identifier: false,
+        throwOnInvalidBytes: true
+    );
 
     public static bool TryParse(string? value, [NotNullWhen(true)] out RepositoryOpenRequest? request)
     {
@@ -35,9 +38,13 @@ internal sealed record RepositoryOpenRequest(Guid RepositoryId, string? Revision
         const string route = "/open?";
         // The fixed prefix validates the authority and path. Decode the query ourselves so that
         // URI canonicalization cannot reject an escaped UTF-8 ref that also contains reserved punctuation.
-        if (value is null || value.Length > MaxUriLength || value.Contains('#')
+        if (
+            value is null
+            || value.Length > MaxUriLength
+            || value.Contains('#')
             || !value.StartsWith(authority, StringComparison.OrdinalIgnoreCase)
-            || !value.AsSpan(authority.Length).StartsWith(route, StringComparison.Ordinal))
+            || !value.AsSpan(authority.Length).StartsWith(route, StringComparison.Ordinal)
+        )
         {
             return false;
         }
@@ -87,7 +94,11 @@ internal sealed record RepositoryOpenRequest(Guid RepositoryId, string? Revision
                 byte next = bytes[i];
                 if (next == (byte)'%')
                 {
-                    if (i + 2 >= bytes.Length || !Utf8Parser.TryParse(bytes.AsSpan(i + 1, 2), out next, out int used, 'X') || used != 2)
+                    if (
+                        i + 2 >= bytes.Length
+                        || !Utf8Parser.TryParse(bytes.AsSpan(i + 1, 2), out next, out int used, 'X')
+                        || used != 2
+                    )
                         return false;
                     i += 2;
                 }

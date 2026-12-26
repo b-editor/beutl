@@ -24,8 +24,10 @@ public class FileBrowserTemplateThumbnailTests
     public void SetUpTemplates()
     {
         _decoders = new DecoderRegistry(new());
-        _templates = new ObjectTemplateService(new SceneRenderServices(TestFonts.Manager, _decoders),
-            Path.Combine(BeutlEnvironment.GetTemplatesDirectoryPath(), Guid.NewGuid().ToString("N")));
+        _templates = new ObjectTemplateService(
+            new SceneRenderServices(TestFonts.Manager, _decoders),
+            Path.Combine(BeutlEnvironment.GetTemplatesDirectoryPath(), Guid.NewGuid().ToString("N"))
+        );
         _thumbnails = new FileThumbnailService(_decoders, _templates);
     }
 
@@ -48,9 +50,7 @@ public class FileBrowserTemplateThumbnailTests
             Assert.That(service.IsObjectTemplateFile(Path.Combine(templates, "a.json")), Is.True);
             Assert.That(service.IsObjectTemplateFile(Path.Combine(templates, "pkg", "a.json")), Is.True);
             Assert.That(service.IsObjectTemplateFile(Path.Combine(templates, "a.png")), Is.False);
-            Assert.That(
-                service.IsObjectTemplateFile(Path.Combine(Path.GetTempPath(), "elsewhere.json")),
-                Is.False);
+            Assert.That(service.IsObjectTemplateFile(Path.Combine(Path.GetTempPath(), "elsewhere.json")), Is.False);
         });
     }
 
@@ -77,8 +77,7 @@ public class FileBrowserTemplateThumbnailTests
     {
         RectShape shape = CreateRedRect();
 
-        ObjectTemplateItem? item = await _templates
-            .AddFromInstanceAsync(shape, $"thumb-{Guid.NewGuid():N}");
+        ObjectTemplateItem? item = await _templates.AddFromInstanceAsync(shape, $"thumb-{Guid.NewGuid():N}");
 
         Assert.That(item?.Preview, Is.Not.Null.And.Not.Empty);
 
@@ -91,8 +90,10 @@ public class FileBrowserTemplateThumbnailTests
     [AvaloniaTest]
     public async Task GetThumbnailAsync_TemplateWithoutAPreview_ReturnsNull()
     {
-        ObjectTemplateItem? item = await _templates
-            .AddFromInstanceAsync(new Audio.Effects.AudioEffectGroup(), $"nothumb-{Guid.NewGuid():N}");
+        ObjectTemplateItem? item = await _templates.AddFromInstanceAsync(
+            new Audio.Effects.AudioEffectGroup(),
+            $"nothumb-{Guid.NewGuid():N}"
+        );
 
         Assert.That(item?.Preview, Is.Null);
 
@@ -120,7 +121,10 @@ public class FileBrowserTemplateThumbnailTests
         }
 
         // Classified video (video wins an ambiguous claim), then audio once that open fails.
-        Assert.That(decoder.Requests.Select(options => options.StreamsToLoad), Is.EqualTo(new[] { MediaMode.Video, MediaMode.Audio }));
+        Assert.That(
+            decoder.Requests.Select(options => options.StreamsToLoad),
+            Is.EqualTo(new[] { MediaMode.Video, MediaMode.Audio })
+        );
     }
 
     // The File Browser decodes on the background worker, so a file that crashes it leaves the editor's clips.
@@ -151,8 +155,7 @@ public class FileBrowserTemplateThumbnailTests
     [AvaloniaTest]
     public async Task GetThumbnailAsync_DownscalesAnOversizedTemplatePreview()
     {
-        ObjectTemplateItem? item = await _templates
-            .AddFromInstanceAsync(CreateRedRect(), $"large-{Guid.NewGuid():N}");
+        ObjectTemplateItem? item = await _templates.AddFromInstanceAsync(CreateRedRect(), $"large-{Guid.NewGuid():N}");
         Assert.That(item?.Preview, Is.Not.Null);
 
         await File.WriteAllTextAsync(item!.FilePath!, BuildTemplateJsonWithPreview(item, 1024, 1024));
@@ -171,7 +174,7 @@ public class FileBrowserTemplateThumbnailTests
         {
             Width = { Value = 100 },
             Height = { Value = 100 },
-            Fill = { Value = new SolidColorBrush(Colors.Red) }
+            Fill = { Value = new SolidColorBrush(Colors.Red) },
         };
     }
 

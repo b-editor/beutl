@@ -37,13 +37,15 @@ public sealed partial class DelayEffect : AudioEffect
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)
     {
-        var delayNode = context.AddNode(new DelayNode
-        {
-            DelayTime = DelayTime,
-            Feedback = Feedback,
-            DryMix = DryMix,
-            WetMix = WetMix
-        });
+        var delayNode = context.AddNode(
+            new DelayNode
+            {
+                DelayTime = DelayTime,
+                Feedback = Feedback,
+                DryMix = DryMix,
+                WetMix = WetMix,
+            }
+        );
 
         context.Connect(inputNode, delayNode);
         return delayNode;

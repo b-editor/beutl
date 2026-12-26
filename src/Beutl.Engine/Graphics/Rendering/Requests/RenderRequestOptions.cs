@@ -18,7 +18,8 @@ internal sealed class RenderRequestOptions
         NestedRenderTargetBinding? targetBinding = null,
         bool supports3DRendering = true,
         Device3DExtentBudget device3DExtentBudget = default,
-        bool suppressGizmos = false)
+        bool suppressGizmos = false
+    )
     {
         if (!Enum.IsDefined(intent))
         {
@@ -27,7 +28,11 @@ internal sealed class RenderRequestOptions
 
         if (!Enum.IsDefined(purpose))
         {
-            throw new ArgumentOutOfRangeException(nameof(purpose), purpose, "The render request purpose is not defined.");
+            throw new ArgumentOutOfRangeException(
+                nameof(purpose),
+                purpose,
+                "The render request purpose is not defined."
+            );
         }
 
         if (!Enum.IsDefined(fusionMode))
@@ -53,11 +58,7 @@ internal sealed class RenderRequestOptions
         Supports3DRendering = supports3DRendering;
         Device3DExtentBudget = device3DExtentBudget;
         SuppressGizmos = suppressGizmos;
-        PlanIdentity = new RenderRequestPlanIdentity(
-            Purpose,
-            FusionMode,
-            CachePolicy.IsEnabled,
-            CachePolicy.Rules);
+        PlanIdentity = new RenderRequestPlanIdentity(Purpose, FusionMode, CachePolicy.IsEnabled, CachePolicy.Rules);
     }
 
     public RenderIntent Intent { get; }
@@ -105,9 +106,11 @@ internal sealed class RenderRequestOptions
     internal RenderRequestOptions? NestedPolicyParent { get; private set; }
 
     // A nested target has its own ceiling in delivery as well as in preview.
-    internal bool CanReportPreviewWorkingScaleClamp => Intent == RenderIntent.Preview
-        && Purpose == RenderRequestPurpose.Frame && NestedPolicyParent is null && float.IsFinite(MaxWorkingScale);
-
+    internal bool CanReportPreviewWorkingScaleClamp =>
+        Intent == RenderIntent.Preview
+        && Purpose == RenderRequestPurpose.Frame
+        && NestedPolicyParent is null
+        && float.IsFinite(MaxWorkingScale);
 
     internal void ReportPreviewWarning(string message)
     {
@@ -119,14 +122,16 @@ internal sealed class RenderRequestOptions
         NestedRenderTargetBinding targetBinding,
         float workingScale,
         Rect? targetDomain = null,
-        Rect? requestedRegion = null)
+        Rect? requestedRegion = null
+    )
     {
         if (!float.IsFinite(workingScale) || workingScale <= 0f)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(workingScale),
                 workingScale,
-                "A nested target working scale must be positive and finite.");
+                "A nested target working scale must be positive and finite."
+            );
         }
 
         ArgumentNullException.ThrowIfNull(targetBinding);
@@ -143,7 +148,8 @@ internal sealed class RenderRequestOptions
             targetBinding,
             Supports3DRendering,
             Device3DExtentBudget,
-            SuppressGizmos)
+            SuppressGizmos
+        )
         {
             RequireVideoAlpha = RequireVideoAlpha,
         };
@@ -158,13 +164,12 @@ internal sealed class RenderRequestOptions
             return;
         }
 
-        if (!RenderRectValidation.IsFiniteNonNegative(value)
-            || value.Width <= 0
-            || value.Height <= 0)
+        if (!RenderRectValidation.IsFiniteNonNegative(value) || value.Width <= 0 || value.Height <= 0)
         {
             throw new ArgumentException(
                 "A target domain must be a finite rectangle with positive width and height.",
-                nameof(targetDomain));
+                nameof(targetDomain)
+            );
         }
     }
 
@@ -174,7 +179,8 @@ internal sealed class RenderRequestOptions
         {
             throw new ArgumentException(
                 "A requested region must be finite and have non-negative dimensions.",
-                nameof(requestedRegion));
+                nameof(requestedRegion)
+            );
         }
     }
 }

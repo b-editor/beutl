@@ -19,7 +19,11 @@ namespace Beutl.Media;
 /// Whether colors have to fit sRGB as well, because something after the preview clips there.
 /// </param>
 internal readonly record struct PreviewGamutMapping(
-    Vector3 ToDisplay0, Vector3 ToDisplay1, Vector3 ToDisplay2, bool WithinSrgb)
+    Vector3 ToDisplay0,
+    Vector3 ToDisplay1,
+    Vector3 ToDisplay2,
+    bool WithinSrgb
+)
 {
     /// <summary>
     /// The functions both preview paths compile, the HDR present shader (GLSL) and the SDR preview effect (SkSL), so
@@ -60,13 +64,21 @@ internal readonly record struct PreviewGamutMapping(
         // The preview and the compositors take D65 as white, so the display's matrix does too, whatever white point
         // the display reports.
         BitmapColorSpaceXyz display = BitmapColorSpaceXyz.FromPrimaries(
-            primaries.RedX, primaries.RedY, primaries.GreenX, primaries.GreenY, primaries.BlueX, primaries.BlueY,
-            0.3127, 0.3290);
+            primaries.RedX,
+            primaries.RedY,
+            primaries.GreenX,
+            primaries.GreenY,
+            primaries.BlueX,
+            primaries.BlueY,
+            0.3127,
+            0.3290
+        );
         BitmapColorSpaceXyz toDisplay = BitmapColorSpaceXyz.Concat(display.Invert(), BitmapColorSpaceXyz.Bt709);
         return new PreviewGamutMapping(
             new Vector3(toDisplay[0, 0], toDisplay[0, 1], toDisplay[0, 2]),
             new Vector3(toDisplay[1, 0], toDisplay[1, 1], toDisplay[1, 2]),
             new Vector3(toDisplay[2, 0], toDisplay[2, 1], toDisplay[2, 2]),
-            withinSrgb);
+            withinSrgb
+        );
     }
 }

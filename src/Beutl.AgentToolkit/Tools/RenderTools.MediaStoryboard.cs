@@ -19,7 +19,8 @@ public sealed record MediaStoryboardFrame(
     long FrameIndex,
     string StillPath,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ShotStartSeconds = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ShotEndSeconds = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ShotEndSeconds = null
+);
 
 public sealed record MediaStoryboardResponse(
     string ContactSheetPath,
@@ -27,47 +28,67 @@ public sealed record MediaStoryboardResponse(
     int Height,
     double FrameRate,
     double DurationSeconds,
-    IReadOnlyList<MediaStoryboardFrame> Frames);
+    IReadOnlyList<MediaStoryboardFrame> Frames
+);
 
 public sealed partial class RenderTools
 {
     [McpServerTool(Name = "extract_media_storyboard")]
-    [Description("Extracts frames from a video file at explicit times, evenly spaced samples, or one midpoint per detected shot, writes the still PNGs and a contact sheet into outputDirectory, and returns the frame metadata. Works without an open project. Pass timeSeconds for exact file times, sampleCount with optional startSeconds and durationSeconds for evenly spaced frames, or omit both to sample one frame at each shot midpoint detected with threshold and minIntervalSeconds. At most 48 frames.")]
+    [Description(
+        "Extracts frames from a video file at explicit times, evenly spaced samples, or one midpoint per detected shot, writes the still PNGs and a contact sheet into outputDirectory, and returns the frame metadata. Works without an open project. Pass timeSeconds for exact file times, sampleCount with optional startSeconds and durationSeconds for evenly spaced frames, or omit both to sample one frame at each shot midpoint detected with threshold and minIntervalSeconds. At most 48 frames."
+    )]
     public ValueTask<CallToolResult> ExtractMediaStoryboard(
-        [Description("Absolute path of the video file. It does not need to be in the project.")]
-        string path,
-        [Description("Absolute folder for the stills and the contact sheet.")]
-        string outputDirectory,
-        [Description("Exact file times in seconds; frames are returned in ascending time order. Cannot be combined with sampleCount, startSeconds, or durationSeconds. Entries that land on the same frame are rejected.")]
-        double[]? timeSeconds = null,
-        [Description("Number of evenly spaced frames in the sampled window, from 1 to 48. Cannot be combined with timeSeconds.")]
-        int? sampleCount = null,
-        [Description("Start of the sampled window in seconds. Defaults to the start of the file. Cannot be combined with timeSeconds.")]
-        double? startSeconds = null,
-        [Description("Length of the sampled window in seconds. Defaults to the rest of the file. Cannot be combined with timeSeconds.")]
-        double? durationSeconds = null,
-        [Description("Shot detection score threshold from 0.01 to 1, as in detect_cuts. Lower values report weaker changes. Defaults to 0.3.")]
-        double threshold = 0.3,
-        [Description("Minimum time between two shots in seconds; the stronger one wins. More than 0, up to 3600. Defaults to 0.5.")]
-        double minIntervalSeconds = 0.5,
-        [Description("Basename used for the still PNGs and the contact sheet. Defaults to the video's file name without its extension plus -storyboard.")]
-        string? basename = null,
-        [Description("Stills are scaled down to this long edge in pixels, never up. 0 keeps the source size; negative values are rejected.")]
-        int maxLongEdge = 1280,
-        [Description("Required when a still or the contact sheet already exists.")]
-        bool confirmOverwrite = false,
+        [Description("Absolute path of the video file. It does not need to be in the project.")] string path,
+        [Description("Absolute folder for the stills and the contact sheet.")] string outputDirectory,
+        [Description(
+            "Exact file times in seconds; frames are returned in ascending time order. Cannot be combined with sampleCount, startSeconds, or durationSeconds. Entries that land on the same frame are rejected."
+        )]
+            double[]? timeSeconds = null,
+        [Description(
+            "Number of evenly spaced frames in the sampled window, from 1 to 48. Cannot be combined with timeSeconds."
+        )]
+            int? sampleCount = null,
+        [Description(
+            "Start of the sampled window in seconds. Defaults to the start of the file. Cannot be combined with timeSeconds."
+        )]
+            double? startSeconds = null,
+        [Description(
+            "Length of the sampled window in seconds. Defaults to the rest of the file. Cannot be combined with timeSeconds."
+        )]
+            double? durationSeconds = null,
+        [Description(
+            "Shot detection score threshold from 0.01 to 1, as in detect_cuts. Lower values report weaker changes. Defaults to 0.3."
+        )]
+            double threshold = 0.3,
+        [Description(
+            "Minimum time between two shots in seconds; the stronger one wins. More than 0, up to 3600. Defaults to 0.5."
+        )]
+            double minIntervalSeconds = 0.5,
+        [Description(
+            "Basename used for the still PNGs and the contact sheet. Defaults to the video's file name without its extension plus -storyboard."
+        )]
+            string? basename = null,
+        [Description(
+            "Stills are scaled down to this long edge in pixels, never up. 0 keeps the source size; negative values are rejected."
+        )]
+            int maxLongEdge = 1280,
+        [Description("Required when a still or the contact sheet already exists.")] bool confirmOverwrite = false,
         [Description("When true, append the contact sheet as one downscaled image/png MCP content block.")]
-        bool returnImageContent = false,
-        CancellationToken cancellationToken = default)
+            bool returnImageContent = false,
+        CancellationToken cancellationToken = default
+    )
     {
         return ExecuteMcpAsync<MediaStoryboardResponse>(async () =>
         {
-            if (timeSeconds is not null
-                && (sampleCount is not null || startSeconds is not null || durationSeconds is not null))
+            if (
+                timeSeconds is not null
+                && (sampleCount is not null || startSeconds is not null || durationSeconds is not null)
+            )
             {
                 throw ReconcileException.Rejected(
                     "timeSeconds cannot be combined with sampleCount, startSeconds, or durationSeconds.",
-                    nameof(timeSeconds));
+                    nameof(timeSeconds)
+                );
             }
 
             if (timeSeconds is { } explicitTimes)
@@ -76,7 +97,8 @@ public sealed partial class RenderTools
                 {
                     throw ReconcileException.Rejected(
                         "timeSeconds must contain at least one time.",
-                        nameof(timeSeconds));
+                        nameof(timeSeconds)
+                    );
                 }
 
                 if (explicitTimes.Length > MaxStoryboardFrameCount)
@@ -91,7 +113,8 @@ public sealed partial class RenderTools
                     {
                         throw ReconcileException.Rejected(
                             $"timeSeconds[{i}] must be finite and zero or more.",
-                            nameof(timeSeconds));
+                            nameof(timeSeconds)
+                        );
                     }
 
                     try
@@ -102,7 +125,8 @@ public sealed partial class RenderTools
                     {
                         throw ReconcileException.Rejected(
                             $"timeSeconds[{i}] is outside the supported range.",
-                            nameof(timeSeconds));
+                            nameof(timeSeconds)
+                        );
                     }
                 }
             }
@@ -112,7 +136,8 @@ public sealed partial class RenderTools
                 throw ReconcileException.Rejected(
                     $"sampleCount must be between 1 and {MaxStoryboardFrameCount}.",
                     nameof(sampleCount),
-                    "Pass a smaller sampleCount or use a shorter window.");
+                    "Pass a smaller sampleCount or use a shorter window."
+                );
             }
 
             MediaTime minimumInterval = TimelineEditTools.ValidateCutSettings(threshold, minIntervalSeconds);
@@ -120,21 +145,18 @@ public sealed partial class RenderTools
             {
                 throw ReconcileException.Rejected(
                     "startSeconds must be finite and zero or more.",
-                    nameof(startSeconds));
+                    nameof(startSeconds)
+                );
             }
 
             if (durationSeconds is { } durationValue && (!double.IsFinite(durationValue) || durationValue <= 0))
             {
-                throw ReconcileException.Rejected(
-                    "durationSeconds must be positive.",
-                    nameof(durationSeconds));
+                throw ReconcileException.Rejected("durationSeconds must be positive.", nameof(durationSeconds));
             }
 
             if (maxLongEdge < 0)
             {
-                throw ReconcileException.Rejected(
-                    "maxLongEdge must be zero or more.",
-                    nameof(maxLongEdge));
+                throw ReconcileException.Rejected("maxLongEdge must be zero or more.", nameof(maxLongEdge));
             }
 
             MediaTime? start = startSeconds is { } startRaw
@@ -146,27 +168,30 @@ public sealed partial class RenderTools
             string filePath = ToolPaths.RequireAbsolute(path, nameof(path));
             string normalizedDirectory = ToolPaths.RequireAbsolute(outputDirectory, nameof(outputDirectory));
             string safeBasename = NormalizeStoryboardBasename(
-                basename ?? $"{Path.GetFileNameWithoutExtension(filePath)}-storyboard");
+                basename ?? $"{Path.GetFileNameWithoutExtension(filePath)}-storyboard"
+            );
 
             MediaStoryboardResponse response = await Task.Run(
-                () => ExtractMediaStoryboardCoreAsync(
-                    filePath,
-                    normalizedDirectory,
-                    safeBasename,
-                    timeSeconds,
-                    sampleCount,
-                    start,
-                    duration,
-                    threshold,
-                    minimumInterval,
-                    maxLongEdge,
-                    confirmOverwrite,
-                    cancellationToken),
-                cancellationToken).ConfigureAwait(false);
+                    () =>
+                        ExtractMediaStoryboardCoreAsync(
+                            filePath,
+                            normalizedDirectory,
+                            safeBasename,
+                            timeSeconds,
+                            sampleCount,
+                            start,
+                            duration,
+                            threshold,
+                            minimumInterval,
+                            maxLongEdge,
+                            confirmOverwrite,
+                            cancellationToken
+                        ),
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             ImageContentBlock? image = returnImageContent
-                ? ImageContentBlock.FromBytes(
-                    ImagePreviewEncoder.EncodePngFile(response.ContactSheetPath),
-                    "image/png")
+                ? ImageContentBlock.FromBytes(ImagePreviewEncoder.EncodePngFile(response.ContactSheetPath), "image/png")
                 : null;
             return (response, image);
         });
@@ -184,7 +209,8 @@ public sealed partial class RenderTools
         MediaTime minimumInterval,
         int maxLongEdge,
         bool confirmOverwrite,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
@@ -202,7 +228,8 @@ public sealed partial class RenderTools
                     {
                         throw ReconcileException.Rejected(
                             $"timeSeconds[{i}]={seconds.ToString(CultureInfo.InvariantCulture)} is at or past the end of the video.",
-                            nameof(timeSeconds));
+                            nameof(timeSeconds)
+                        );
                     }
 
                     entries.Add((seconds, time, reader.GetFrameIndex(time)));
@@ -216,14 +243,18 @@ public sealed partial class RenderTools
                     {
                         throw ReconcileException.Rejected(
                             $"Two timeSeconds entries land on frame {frameIndex}; pass times that select different frames.",
-                            nameof(timeSeconds));
+                            nameof(timeSeconds)
+                        );
                     }
 
-                    selections.Add(new MediaStoryboardFrameSelection(
-                        CreateExplicitStoryboardTimeName(seconds),
-                        frameIndex,
-                        null,
-                        null));
+                    selections.Add(
+                        new MediaStoryboardFrameSelection(
+                            CreateExplicitStoryboardTimeName(seconds),
+                            frameIndex,
+                            null,
+                            null
+                        )
+                    );
                 }
             }
             else if (sampleCount is { } count)
@@ -234,7 +265,8 @@ public sealed partial class RenderTools
                 {
                     throw ReconcileException.Rejected(
                         "startSeconds is at or after the end of the file.",
-                        "startSeconds");
+                        "startSeconds"
+                    );
                 }
 
                 MediaTime windowEnd = fileDuration;
@@ -262,7 +294,8 @@ public sealed partial class RenderTools
                 {
                     throw ReconcileException.Rejected(
                         "startSeconds is at or after the end of the file.",
-                        "startSeconds");
+                        "startSeconds"
+                    );
                 }
 
                 IReadOnlyList<TimeRange> shots = analysis.GetShots(threshold, minimumInterval);
@@ -277,31 +310,37 @@ public sealed partial class RenderTools
                     MediaTime midpoint = shot.Start + new MediaTime(shot.Duration.Flicks / 2);
                     // Rounded down, because the nearest frame to the midpoint of a one-frame shot is the next shot's.
                     long frame = midpoint.ToFrame(reader.FrameRate, MidpointRounding.ToNegativeInfinity);
-                    selections.Add(new MediaStoryboardFrameSelection(
-                        $"shot-{i}",
-                        Math.Clamp(frame, 0, reader.FrameCount - 1),
-                        shot.Start.ToSeconds(),
-                        shot.End.ToSeconds()));
+                    selections.Add(
+                        new MediaStoryboardFrameSelection(
+                            $"shot-{i}",
+                            Math.Clamp(frame, 0, reader.FrameCount - 1),
+                            shot.Start.ToSeconds(),
+                            shot.End.ToSeconds()
+                        )
+                    );
                 }
             }
 
             string resolvedContactSheetPath = ToolPaths.ResolveForWrite(
                 Path.Combine(normalizedDirectory, $"{safeBasename}-contact-sheet.png"),
-                "outputDirectory");
+                "outputDirectory"
+            );
             destructiveGuard.EnsureOverwriteAllowed(resolvedContactSheetPath, confirmOverwrite);
 
-            var plannedFrames = new List<(MediaStoryboardFrameSelection Selection, string StillPath, double TimeSeconds)>(
-                selections.Count);
+            var plannedFrames = new List<(
+                MediaStoryboardFrameSelection Selection,
+                string StillPath,
+                double TimeSeconds
+            )>(selections.Count);
             for (int i = 0; i < selections.Count; i++)
             {
                 MediaStoryboardFrameSelection selection = selections[i];
                 MediaTime frameTime = MediaTime.FromFrames(selection.FrameIndex, reader.FrameRate);
                 long milliseconds = Math.Max(0, (long)Math.Round(frameTime.ToSeconds() * 1000));
                 string resolvedStillPath = ToolPaths.ResolveForWrite(
-                    Path.Combine(
-                        normalizedDirectory,
-                        $"{safeBasename}-frame-{i:D2}-{milliseconds:D8}ms.png"),
-                    "outputDirectory");
+                    Path.Combine(normalizedDirectory, $"{safeBasename}-frame-{i:D2}-{milliseconds:D8}ms.png"),
+                    "outputDirectory"
+                );
                 destructiveGuard.EnsureOverwriteAllowed(resolvedStillPath, confirmOverwrite);
                 plannedFrames.Add((selection, resolvedStillPath, frameTime.ToSeconds()));
             }
@@ -317,10 +356,9 @@ public sealed partial class RenderTools
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!reader.TryReadFrame(selection.FrameIndex, out Ref<Bitmap>? bitmap))
                 {
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.MediaUnsupported,
-                        "The video's frames could not be read.",
-                        filePath));
+                    throw new ReconcileException(
+                        new ToolError(ErrorCode.MediaUnsupported, "The video's frames could not be read.", filePath)
+                    );
                 }
 
                 // The reader's frame can point into memory it reuses for the next read, so the writer gets a copy.
@@ -330,7 +368,8 @@ public sealed partial class RenderTools
                     still = new RenderedFrameAnalysis(
                         MediaTime.FromFrames(selection.FrameIndex, reader.FrameRate),
                         CreateStill(bitmap.Value, maxLongEdge),
-                        []);
+                        []
+                    );
                 }
 
                 try
@@ -341,7 +380,8 @@ public sealed partial class RenderTools
                         selection.Name,
                         frameSeconds,
                         stillPath,
-                        VisibilityAnalysis: null);
+                        VisibilityAnalysis: null
+                    );
                     await stills.AddAsync(still, stillPath, StoryboardRenderer.CreateLabel(shot)).ConfigureAwait(false);
                     still = null;
                 }
@@ -350,13 +390,16 @@ public sealed partial class RenderTools
                     still?.Dispose();
                 }
 
-                responseFrames.Add(new MediaStoryboardFrame(
-                    selection.Name,
-                    frameSeconds,
-                    selection.FrameIndex,
-                    stillPath,
-                    selection.ShotStartSeconds,
-                    selection.ShotEndSeconds));
+                responseFrames.Add(
+                    new MediaStoryboardFrame(
+                        selection.Name,
+                        frameSeconds,
+                        selection.FrameIndex,
+                        stillPath,
+                        selection.ShotStartSeconds,
+                        selection.ShotEndSeconds
+                    )
+                );
             }
 
             IReadOnlyList<ContactSheetCell> cells = await stills.CompleteAsync().ConfigureAwait(false);
@@ -368,14 +411,14 @@ public sealed partial class RenderTools
                 reader.FrameSize.Height,
                 reader.FrameRate.ToDouble(),
                 reader.Duration.ToSeconds(),
-                responseFrames);
+                responseFrames
+            );
         }
         catch (InvalidDataException)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.MediaUnsupported,
-                "The video's frames could not be read.",
-                filePath));
+            throw new ReconcileException(
+                new ToolError(ErrorCode.MediaUnsupported, "The video's frames could not be read.", filePath)
+            );
         }
     }
 
@@ -384,7 +427,8 @@ public sealed partial class RenderTools
         MediaTime windowStart,
         MediaTime windowEnd,
         int sampleCount,
-        List<MediaStoryboardFrameSelection> selections)
+        List<MediaStoryboardFrameSelection> selections
+    )
     {
         long firstFrame = windowStart.ToFrame(reader.FrameRate, MidpointRounding.ToPositiveInfinity);
         long lastFrameExclusive = windowEnd.ToFrame(reader.FrameRate, MidpointRounding.ToPositiveInfinity);
@@ -395,11 +439,7 @@ public sealed partial class RenderTools
         {
             for (long frame = firstFrame; frame < lastFrameExclusive; frame++)
             {
-                selections.Add(new MediaStoryboardFrameSelection(
-                    $"sample-{selections.Count + 1}",
-                    frame,
-                    null,
-                    null));
+                selections.Add(new MediaStoryboardFrameSelection($"sample-{selections.Count + 1}", frame, null, null));
             }
 
             return;
@@ -415,11 +455,7 @@ public sealed partial class RenderTools
             long frame = reader.GetFrameIndex(time);
             if (seenFrames.Add(frame))
             {
-                selections.Add(new MediaStoryboardFrameSelection(
-                    $"sample-{selections.Count + 1}",
-                    frame,
-                    null,
-                    null));
+                selections.Add(new MediaStoryboardFrameSelection($"sample-{selections.Count + 1}", frame, null, null));
             }
         }
     }
@@ -429,7 +465,8 @@ public sealed partial class RenderTools
         return ReconcileException.Rejected(
             $"The storyboard would extract {frameCount} frames, above the limit of {MaxStoryboardFrameCount}.",
             target,
-            "Pass a smaller sampleCount or use a shorter window.");
+            "Pass a smaller sampleCount or use a shorter window."
+        );
     }
 
     // The still a frame becomes: the frame scaled down to maxLongEdge, or a copy of it. Either way the result is the writer's,
@@ -458,12 +495,14 @@ public sealed partial class RenderTools
         double scale = maxLongEdge / (double)longEdge;
         return new PixelSize(
             Math.Max(1, (int)Math.Round(width * scale, MidpointRounding.AwayFromZero)),
-            Math.Max(1, (int)Math.Round(height * scale, MidpointRounding.AwayFromZero)));
+            Math.Max(1, (int)Math.Round(height * scale, MidpointRounding.AwayFromZero))
+        );
     }
 
     private sealed record MediaStoryboardFrameSelection(
         string Name,
         long FrameIndex,
         double? ShotStartSeconds,
-        double? ShotEndSeconds);
+        double? ShotEndSeconds
+    );
 }

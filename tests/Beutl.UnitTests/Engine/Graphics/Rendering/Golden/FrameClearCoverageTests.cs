@@ -20,7 +20,8 @@ public class FrameClearCoverageTests
         int height,
         float outputScale,
         int expectedDeviceWidth,
-        int expectedDeviceHeight)
+        int expectedDeviceHeight
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -38,12 +39,14 @@ public class FrameClearCoverageTests
                 RenderIntent.Preview,
                 outputScale,
                 float.PositiveInfinity,
-                target);
+                target
+            );
             var frame = new CompositionFrame(
                 ImmutableArray<EngineObject.Resource>.Empty,
                 new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
                 new PixelSize(width, height),
-                null);
+                null
+            );
 
             renderer.Render(frame);
             using Bitmap snapshot = renderer.Snapshot();
@@ -66,7 +69,8 @@ public class FrameClearCoverageTests
                 Assert.That(
                     nonZeroChannels,
                     Is.Zero,
-                    $"the root clear left channel {firstNonZeroChannel} undefined in the outward-rounded device surface");
+                    $"the root clear left channel {firstNonZeroChannel} undefined in the outward-rounded device surface"
+                );
             });
         });
     }

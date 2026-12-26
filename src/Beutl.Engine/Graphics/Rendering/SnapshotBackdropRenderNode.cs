@@ -53,11 +53,7 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
                     }
                     else
                     {
-                        var dest = new Rect(
-                            0,
-                            0,
-                            gpuCopy.Width / density,
-                            gpuCopy.Height / density);
+                        var dest = new Rect(0, 0, gpuCopy.Width / density, gpuCopy.Height / density);
                         canvas.DrawRenderTargetScaledWithoutFlush(gpuCopy, dest);
                     }
 
@@ -89,11 +85,7 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
         }
         else
         {
-            var dest = new Rect(
-                0,
-                0,
-                bitmap.Width / density,
-                bitmap.Height / density);
+            var dest = new Rect(0, 0, bitmap.Width / density, bitmap.Height / density);
             canvas.DrawBitmapScaled(bitmap, dest, Brushes.Resource.White);
         }
     }
@@ -112,12 +104,14 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
 
         if (spare is not null)
         {
-            if (!spare.IsDisposed
+            if (
+                !spare.IsDisposed
                 && !spare.SharesSurfaceOwnership
                 && spare.Width == width
                 && spare.Height == height
                 && spare.RawValue.Context is { } spareContext
-                && spareContext.Handle == context.Handle)
+                && spareContext.Handle == context.Handle
+            )
             {
                 return spare;
             }
@@ -133,11 +127,13 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
         bool shouldDispose = false;
         lock (_sync)
         {
-            if (_disposed
+            if (
+                _disposed
                 || IsDisposed
                 || target.IsDisposed
                 || target.SharesSurfaceOwnership
-                || _spareGpuTarget is not null)
+                || _spareGpuTarget is not null
+            )
             {
                 shouldDispose = true;
             }
@@ -170,7 +166,8 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
             throw new ArgumentOutOfRangeException(
                 nameof(density),
                 density,
-                "Capture density must be positive and finite.");
+                "Capture density must be positive and finite."
+            );
         }
 
         var next = new BackdropCapture(bitmap, gpuTarget, density);
@@ -188,9 +185,7 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
                 bitmapToDispose = previous.Bitmap;
                 if (previous.GpuTarget is { } prevGpu)
                 {
-                    if (!prevGpu.IsDisposed
-                        && !prevGpu.SharesSurfaceOwnership
-                        && _spareGpuTarget is null)
+                    if (!prevGpu.IsDisposed && !prevGpu.SharesSurfaceOwnership && _spareGpuTarget is null)
                     {
                         _spareGpuTarget = prevGpu;
                     }

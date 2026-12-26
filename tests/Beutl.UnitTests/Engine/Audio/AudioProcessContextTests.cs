@@ -42,8 +42,7 @@ public class AudioProcessContextTests
 
         var instance = new AudioProcessContext(range, sampleRate, new AnimationSampler(), null);
 
-        Assert.That(AudioProcessContext.GetSampleCount(range, sampleRate),
-            Is.EqualTo(instance.GetSampleCount()));
+        Assert.That(AudioProcessContext.GetSampleCount(range, sampleRate), Is.EqualTo(instance.GetSampleCount()));
     }
 
     [Test]
@@ -90,7 +89,8 @@ public class AudioProcessContextTests
 
         Assert.That(
             AudioProcessContext.GetSampleCount(new TimeRange(MediaTime.Zero, duration), sampleRate),
-            Is.EqualTo(sampleCount));
+            Is.EqualTo(sampleCount)
+        );
     }
 
     // Odd counts round-trip, and a block from a sample ends on its last one, though 384 kHz samples are not whole flicks.
@@ -106,8 +106,10 @@ public class AudioProcessContextTests
             foreach (long first in (long[])[0, 1, 4095])
             {
                 MediaTime start = MediaTime.FromSamples(first, sampleRate);
-                if (AudioProcessContext.GetSampleCount(new TimeRange(start, duration), sampleRate) != count
-                    || (start + duration).ToSamples(sampleRate, MidpointRounding.ToPositiveInfinity) != first + count)
+                if (
+                    AudioProcessContext.GetSampleCount(new TimeRange(start, duration), sampleRate) != count
+                    || (start + duration).ToSamples(sampleRate, MidpointRounding.ToPositiveInfinity) != first + count
+                )
                 {
                     mismatches.Add($"{count} samples from sample {first}");
                 }
@@ -120,16 +122,15 @@ public class AudioProcessContextTests
     [Test]
     public void GetDurationForSampleCount_ZeroSamples_ReturnsZero()
     {
-        Assert.That(
-            AudioProcessContext.GetDurationForSampleCount(0, 44100),
-            Is.EqualTo(MediaTime.Zero));
+        Assert.That(AudioProcessContext.GetDurationForSampleCount(0, 44100), Is.EqualTo(MediaTime.Zero));
     }
 
     [Test]
     public void GetDurationForSampleCount_NegativeSampleCount_Throws()
     {
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(
-            () => AudioProcessContext.GetDurationForSampleCount(-1, 44100));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioProcessContext.GetDurationForSampleCount(-1, 44100)
+        );
 
         Assert.That(ex!.ParamName, Is.EqualTo("sampleCount"));
     }
@@ -138,8 +139,9 @@ public class AudioProcessContextTests
     [TestCase(-1)]
     public void GetDurationForSampleCount_NonPositiveSampleRate_Throws(int sampleRate)
     {
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(
-            () => AudioProcessContext.GetDurationForSampleCount(1, sampleRate));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioProcessContext.GetDurationForSampleCount(1, sampleRate)
+        );
 
         Assert.That(ex!.ParamName, Is.EqualTo("sampleRate"));
     }
@@ -147,8 +149,9 @@ public class AudioProcessContextTests
     [Test]
     public void GetDurationForSampleCount_UnrepresentableRate_Throws()
     {
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(
-            () => AudioProcessContext.GetDurationForSampleCount(1, int.MaxValue));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioProcessContext.GetDurationForSampleCount(1, int.MaxValue)
+        );
 
         Assert.That(ex!.ParamName, Is.EqualTo("sampleRate"));
     }
@@ -160,8 +163,9 @@ public class AudioProcessContextTests
     {
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
 
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(
-            () => AudioProcessContext.GetSampleCount(range, sampleRate));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioProcessContext.GetSampleCount(range, sampleRate)
+        );
         Assert.That(ex!.ParamName, Is.EqualTo("sampleRate"));
     }
 
@@ -171,8 +175,7 @@ public class AudioProcessContextTests
         // The double-to-int conversion overflows, so a length past Int32 must throw (e.g. ~14 h at 48 kHz).
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(50400));
 
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(
-            () => AudioProcessContext.GetSampleCount(range, 48000));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => AudioProcessContext.GetSampleCount(range, 48000));
         Assert.That(ex!.ParamName, Is.EqualTo("range"));
     }
 
@@ -182,8 +185,7 @@ public class AudioProcessContextTests
         // TimeRange allows a negative Duration, so reject it here before it becomes an AudioBuffer exception.
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(-1));
 
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(
-            () => AudioProcessContext.GetSampleCount(range, 44100));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => AudioProcessContext.GetSampleCount(range, 44100));
         Assert.That(ex!.ParamName, Is.EqualTo("range"));
     }
 
@@ -197,8 +199,14 @@ public class AudioProcessContextTests
         // The tolerance prevents stateful nodes from treating rounding artifacts as seeks.
         var previousEnd = MediaTime.FromSeconds(1);
         var context = new AudioProcessContext(
-            new TimeRange(previousEnd + MediaTime.FromTimeSpan(TimeSpan.FromTicks(tickOffset)), MediaTime.FromSeconds(0.1)),
-            48000, new AnimationSampler(), null);
+            new TimeRange(
+                previousEnd + MediaTime.FromTimeSpan(TimeSpan.FromTicks(tickOffset)),
+                MediaTime.FromSeconds(0.1)
+            ),
+            48000,
+            new AnimationSampler(),
+            null
+        );
 
         Assert.That(context.ContinuesFrom(previousEnd), Is.EqualTo(expected));
     }
@@ -208,7 +216,10 @@ public class AudioProcessContextTests
     {
         var context = new AudioProcessContext(
             new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(0.1)),
-            48000, new AnimationSampler(), null);
+            48000,
+            new AnimationSampler(),
+            null
+        );
 
         Assert.That(context.ContinuesFrom(MediaTime.FromSeconds(1)), Is.False);
     }

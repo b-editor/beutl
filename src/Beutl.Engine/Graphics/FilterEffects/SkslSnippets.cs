@@ -9,8 +9,7 @@ internal static class SkslSnippets
     /// encoded before they apply and decoded after. Every such program has to agree on the encoding, or one
     /// table maps a colour two ways.
     /// </remarks>
-    public const string SrgbTransfer =
-        """
+    public const string SrgbTransfer = """
         float3 linearToSrgb(float3 c) {
             float3 lo = c * 12.92;
             // mix evaluates both branches, so the unused power branch must also stay in its domain.

@@ -13,15 +13,11 @@ public readonly struct CurveControlPoint : IEquatable<CurveControlPoint>
     /// Initializes a new instance with only the main point (no handles).
     /// </summary>
     public CurveControlPoint(float x, float y)
-        : this(new Point(x, y), default, default)
-    {
-    }
+        : this(new Point(x, y), default, default) { }
 
     /// <inheritdoc cref="CurveControlPoint(float, float)"/>
     public CurveControlPoint(Point point)
-        : this(point, default, default)
-    {
-    }
+        : this(point, default, default) { }
 
     /// <summary>
     /// Initializes a new instance with the main point and Bezier handles.
@@ -65,8 +61,8 @@ public readonly struct CurveControlPoint : IEquatable<CurveControlPoint>
 
     public CurveControlPoint WithRightHandle(Point rightHandle) => new(Point, LeftHandle, rightHandle);
 
-    public CurveControlPoint WithSymmetricHandles(Point rightHandle)
-        => new(Point, new Point(-rightHandle.X, -rightHandle.Y), rightHandle);
+    public CurveControlPoint WithSymmetricHandles(Point rightHandle) =>
+        new(Point, new Point(-rightHandle.X, -rightHandle.Y), rightHandle);
 
     public bool Equals(CurveControlPoint other)
     {

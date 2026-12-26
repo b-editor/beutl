@@ -7,26 +7,23 @@ public abstract class RenderResource
 {
     private object? _rawValue;
 
-    internal RenderResource(
-        RenderRequestResourceRegistry registry,
-        object rawValue,
-        RenderResourceOwnershipMode mode)
+    internal RenderResource(RenderRequestResourceRegistry registry, object rawValue, RenderResourceOwnershipMode mode)
     {
         Registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _rawValue = rawValue ?? throw new ArgumentNullException(nameof(rawValue));
         Mode = mode;
-        OwnershipState = mode == RenderResourceOwnershipMode.Owned
-            ? RenderResourceOwnershipState.Pending
-            : RenderResourceOwnershipState.BorrowedPending;
+        OwnershipState =
+            mode == RenderResourceOwnershipMode.Owned
+                ? RenderResourceOwnershipState.Pending
+                : RenderResourceOwnershipState.BorrowedPending;
     }
 
     internal RenderRequestResourceRegistry Registry { get; }
 
     internal abstract Type ValueType { get; }
 
-    internal object RawValue
-        => _rawValue ?? throw new InvalidOperationException(
-            "The render resource no longer retains its raw value.");
+    internal object RawValue =>
+        _rawValue ?? throw new InvalidOperationException("The render resource no longer retains its raw value.");
 
     internal RenderResourceOwnershipMode Mode { get; }
 
@@ -60,13 +57,8 @@ public abstract class RenderResource
 public sealed class RenderResource<T> : RenderResource
     where T : class
 {
-    internal RenderResource(
-        RenderRequestResourceRegistry registry,
-        T rawValue,
-        RenderResourceOwnershipMode mode)
-        : base(registry, rawValue, mode)
-    {
-    }
+    internal RenderResource(RenderRequestResourceRegistry registry, T rawValue, RenderResourceOwnershipMode mode)
+        : base(registry, rawValue, mode) { }
 
     internal override Type ValueType => typeof(T);
 }

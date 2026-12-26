@@ -54,8 +54,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
     // Test seam: creates the worker an encode runs in.
     internal Func<FFmpegWorkerProcess> WorkerFactory { get; init; } = FFmpegWorkerProcess.CreateForEncoding;
 
-    public override bool IsVideoEnabled
-        => Path.GetExtension(OutputFile).ToLowerInvariant() is not (".wav" or ".mp3");
+    public override bool IsVideoEnabled => Path.GetExtension(OutputFile).ToLowerInvariant() is not (".wav" or ".mp3");
 
     public override BitmapColorSpace? PreferredSdrFrameColorSpace => ResolvePreferredSdrColorSpace();
 
@@ -75,7 +74,10 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         // When both tags are explicit SDR, match the exact target color space regardless of container/codec.
         if (trc != FFColorTransfer.UNSPECIFIED && primaries != FFColorPrimaries.UNSPECIFIED)
         {
-            return BitmapColorSpaceMapping.BuildTargetColorSpace(FFColorMapping.ToBitmap(trc), FFColorMapping.ToBitmap(primaries));
+            return BitmapColorSpaceMapping.BuildTargetColorSpace(
+                FFColorMapping.ToBitmap(trc),
+                FFColorMapping.ToBitmap(primaries)
+            );
         }
 
         // For standard YCbCr SDR containers with default/standard pixel formats, match VideoColorDefaults (BT.709/BT.709).
@@ -85,7 +87,8 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         string ext = Path.GetExtension(OutputFile).ToLowerInvariant();
         string codecName = VideoSettings.Codec.Value.Name;
         bool isStandardContainer = ext is ".mp4" or ".mov" or ".mkv" or ".webm";
-        bool isRgbOrJpegCodec = codecName.Contains("mjpeg", StringComparison.OrdinalIgnoreCase)
+        bool isRgbOrJpegCodec =
+            codecName.Contains("mjpeg", StringComparison.OrdinalIgnoreCase)
             || codecName.Contains("png", StringComparison.OrdinalIgnoreCase)
             || codecName.Contains("qtrle", StringComparison.OrdinalIgnoreCase)
             || codecName.Contains("x264rgb", StringComparison.OrdinalIgnoreCase)
@@ -95,23 +98,31 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             return null;
 
         VideoColorTags defaults = VideoColorDefaults.Get(VideoColorTarget.YCbCr, hdr: false, recordsColor: true);
-        BitmapColorTransfer resolvedTransfer = trc == FFColorTransfer.UNSPECIFIED ? defaults.Transfer : FFColorMapping.ToBitmap(trc);
-        BitmapColorPrimaries resolvedPrimaries = primaries == FFColorPrimaries.UNSPECIFIED ? defaults.Primaries : FFColorMapping.ToBitmap(primaries);
+        BitmapColorTransfer resolvedTransfer =
+            trc == FFColorTransfer.UNSPECIFIED ? defaults.Transfer : FFColorMapping.ToBitmap(trc);
+        BitmapColorPrimaries resolvedPrimaries =
+            primaries == FFColorPrimaries.UNSPECIFIED ? defaults.Primaries : FFColorMapping.ToBitmap(primaries);
         return BitmapColorSpaceMapping.BuildTargetColorSpace(resolvedTransfer, resolvedPrimaries);
     }
 
     public override ValueTask Encode(
-        IFrameProvider frameProvider, ISampleProvider sampleProvider, CancellationToken cancellationToken)
+        IFrameProvider frameProvider,
+        ISampleProvider sampleProvider,
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(sampleProvider);
         return EncodeCore(frameProvider, sampleProvider, cancellationToken);
     }
 
-    internal ValueTask EncodeVideoOnly(IFrameProvider frameProvider, CancellationToken cancellationToken)
-        => EncodeCore(frameProvider, sampleProvider: null, cancellationToken);
+    internal ValueTask EncodeVideoOnly(IFrameProvider frameProvider, CancellationToken cancellationToken) =>
+        EncodeCore(frameProvider, sampleProvider: null, cancellationToken);
 
     private async ValueTask EncodeCore(
-        IFrameProvider frameProvider, ISampleProvider? sampleProvider, CancellationToken cancellationToken)
+        IFrameProvider frameProvider,
+        ISampleProvider? sampleProvider,
+        CancellationToken cancellationToken
+    )
     {
         string? pixelFormatName = PixelFormatName;
         Warnings = [];
@@ -128,8 +139,9 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider, pixelFormatName);
         // Name the shared buffers here instead of learning the names from the acknowledgement, so that they can be
         // removed even when the encode ends before the worker acknowledges.
-        (string video0, string video1, string audio0, string audio1) =
-            EncodeStartRequest.SharedMemoryNames($"{Environment.ProcessId}-{Guid.NewGuid():N}");
+        (string video0, string video1, string audio0, string audio1) = EncodeStartRequest.SharedMemoryNames(
+            $"{Environment.ProcessId}-{Guid.NewGuid():N}"
+        );
         startRequest.VideoSharedMemoryName = video0;
         startRequest.VideoSharedMemoryName2 = video1;
         startRequest.AudioSharedMemoryName = audio0;
@@ -138,7 +150,13 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
 
         try
         {
-            await EncodeInWorkerAsync(startRequest, sharedMemoryNames, frameProvider, sampleProvider, cancellationToken);
+            await EncodeInWorkerAsync(
+                startRequest,
+                sharedMemoryNames,
+                frameProvider,
+                sampleProvider,
+                cancellationToken
+            );
         }
         finally
         {
@@ -152,8 +170,12 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
     // Runs the encode in a worker of its own, adding to sharedMemoryNames the names the worker reports, should they
     // differ from the requested ones.
     private async ValueTask EncodeInWorkerAsync(
-        EncodeStartRequest startRequest, HashSet<string> sharedMemoryNames,
-        IFrameProvider frameProvider, ISampleProvider? sampleProvider, CancellationToken cancellationToken)
+        EncodeStartRequest startRequest,
+        HashSet<string> sharedMemoryNames,
+        IFrameProvider frameProvider,
+        ISampleProvider? sampleProvider,
+        CancellationToken cancellationToken
+    )
     {
         using var worker = WorkerFactory();
         IpcConnection connection;
@@ -174,10 +196,11 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         var ackPayload = ack.GetPayload<EncodeStartAckMessage>()
             ?? throw new InvalidOperationException("StartEncodeAck missing payload");
         // A worker that predates the requested names reports names of its own.
-        sharedMemoryNames.UnionWith(
-        [
-            ackPayload.VideoSharedMemoryName, ackPayload.VideoSharedMemoryName2,
-            ackPayload.AudioSharedMemoryName, ackPayload.AudioSharedMemoryName2,
+        sharedMemoryNames.UnionWith([
+            ackPayload.VideoSharedMemoryName,
+            ackPayload.VideoSharedMemoryName2,
+            ackPayload.AudioSharedMemoryName,
+            ackPayload.AudioSharedMemoryName2,
         ]);
 
         // 共有メモリオープン (ダブルバッファリング: Worker側で作成済み、名前はACKから取得)
@@ -220,124 +243,148 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         // Dispatch video and audio requests to independent serialized pumps so video prefetch never blocks audio.
         using var loopCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var videoRequests = Channel.CreateUnbounded<IpcMessage>(
-            new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = true }
+        );
         var audioRequests = Channel.CreateUnbounded<IpcMessage>(
-            new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = true }
+        );
         Exception? pumpError = null;
 
         void FailPump(Exception ex)
         {
             if (Interlocked.CompareExchange(ref pumpError, ex, null) is null)
             {
-                try { loopCts.Cancel(); }
+                try
+                {
+                    loopCts.Cancel();
+                }
                 catch (ObjectDisposedException) { }
             }
         }
 
-        Task videoPump = Task.Run(async () =>
-        {
-            long nextFrame = 0;
-            try
+        Task videoPump = Task.Run(
+            async () =>
             {
-                await foreach (IpcMessage msg in videoRequests.Reader.ReadAllAsync(loopCts.Token))
+                long nextFrame = 0;
+                try
                 {
-                    var frameReq = msg.GetPayload<RequestFrameMessage>()
-                        ?? throw new InvalidOperationException("Missing payload for RequestFrame");
-                    if (frameReq.BufferIndex is not (0 or 1))
-                        throw new InvalidOperationException($"Invalid BufferIndex: {frameReq.BufferIndex}");
-                    if (frameReq.FrameIndex != nextFrame)
-                        throw new InvalidOperationException(
-                            $"The worker asked for frame {frameReq.FrameIndex}, but the next frame is {nextFrame}.");
-                    using var bitmap = await frameProvider.ReadNextFrame()
-                        ?? throw new InvalidOperationException($"The frame provider ended before frame {nextFrame}.");
-                    if (loopCts.IsCancellationRequested)
-                        break;
-
-                    nextFrame++;
-
-                    var targetVideoBuffer = videoBuffers[frameReq.BufferIndex];
-                    bool wrote;
-                    unsafe
+                    await foreach (IpcMessage msg in videoRequests.Reader.ReadAllAsync(loopCts.Token))
                     {
-                        wrote = targetVideoBuffer.TryWrite(new ReadOnlySpan<byte>((void*)bitmap.Data, bitmap.ByteCount));
-                    }
+                        var frameReq = msg.GetPayload<RequestFrameMessage>()
+                            ?? throw new InvalidOperationException("Missing payload for RequestFrame");
+                        if (frameReq.BufferIndex is not (0 or 1))
+                            throw new InvalidOperationException($"Invalid BufferIndex: {frameReq.BufferIndex}");
+                        if (frameReq.FrameIndex != nextFrame)
+                            throw new InvalidOperationException(
+                                $"The worker asked for frame {frameReq.FrameIndex}, but the next frame is {nextFrame}."
+                            );
+                        using var bitmap = await frameProvider.ReadNextFrame()
+                            ?? throw new InvalidOperationException(
+                                $"The frame provider ended before frame {nextFrame}."
+                            );
+                        if (loopCts.IsCancellationRequested)
+                            break;
 
-                    if (!wrote || loopCts.IsCancellationRequested)
-                        break;
+                        nextFrame++;
 
-                    await connection.SendAsync(
-                        IpcMessage.Create(msg.Id, MessageType.ProvideFrame, CreateFrameMessage(bitmap)),
-                        loopCts.Token);
-                }
-            }
-            catch (OperationCanceledException) when (loopCts.IsCancellationRequested)
-            {
-            }
-            catch (Exception ex)
-            {
-                FailPump(ex);
-            }
-        }, CancellationToken.None);
-
-        Task audioPump = Task.Run(async () =>
-        {
-            long nextSample = 0;
-            try
-            {
-                await foreach (IpcMessage msg in audioRequests.Reader.ReadAllAsync(loopCts.Token))
-                {
-                    if (sampleProvider is null)
-                        throw new InvalidOperationException("The worker requested audio for a video-only encode.");
-
-                    var sampleReq = msg.GetPayload<RequestSampleMessage>()
-                        ?? throw new InvalidOperationException("Missing payload for RequestSample");
-                    if (sampleReq.BufferIndex is not (0 or 1))
-                        throw new InvalidOperationException($"Invalid BufferIndex: {sampleReq.BufferIndex}");
-                    if (sampleReq.Offset != nextSample)
-                        throw new InvalidOperationException(
-                            $"The worker asked for samples from {sampleReq.Offset}, but the next sample is {nextSample}.");
-                    using var audio = await sampleProvider.ReadNextSamples(checked((int)sampleReq.Length))
-                        ?? throw new InvalidOperationException($"The sample provider ended before sample {nextSample}.");
-                    if (loopCts.IsCancellationRequested)
-                        break;
-                    if (audio.ChannelCount != sampleProvider.ChannelLayout.ChannelCount)
-                        throw new InvalidOperationException("The audio buffer does not match the provider channel layout.");
-
-                    nextSample += sampleReq.Length;
-
-                    var targetAudioBuffer = audioBuffers[sampleReq.BufferIndex];
-                    int length = checked(audio.SampleCount * sampleProvider.ChannelLayout.ChannelCount);
-                    float[] interleaved = ArrayPool<float>.Shared.Rent(length);
-                    bool wrote;
-                    try
-                    {
-                        AudioConversion.Interleave(audio, interleaved);
-                        wrote = targetAudioBuffer.TryWrite(MemoryMarshal.AsBytes(interleaved.AsSpan(0, length)));
-                    }
-                    finally
-                    {
-                        ArrayPool<float>.Shared.Return(interleaved);
-                    }
-
-                    if (!wrote || loopCts.IsCancellationRequested)
-                        break;
-
-                    await connection.SendAsync(IpcMessage.Create(msg.Id, MessageType.ProvideSample,
-                        new ProvideSampleMessage
+                        var targetVideoBuffer = videoBuffers[frameReq.BufferIndex];
+                        bool wrote;
+                        unsafe
                         {
-                            NumSamples = audio.SampleCount,
-                            DataLength = length * sizeof(float),
-                        }), loopCts.Token);
+                            wrote = targetVideoBuffer.TryWrite(
+                                new ReadOnlySpan<byte>((void*)bitmap.Data, bitmap.ByteCount)
+                            );
+                        }
+
+                        if (!wrote || loopCts.IsCancellationRequested)
+                            break;
+
+                        await connection.SendAsync(
+                            IpcMessage.Create(msg.Id, MessageType.ProvideFrame, CreateFrameMessage(bitmap)),
+                            loopCts.Token
+                        );
+                    }
                 }
-            }
-            catch (OperationCanceledException) when (loopCts.IsCancellationRequested)
+                catch (OperationCanceledException) when (loopCts.IsCancellationRequested) { }
+                catch (Exception ex)
+                {
+                    FailPump(ex);
+                }
+            },
+            CancellationToken.None
+        );
+
+        Task audioPump = Task.Run(
+            async () =>
             {
-            }
-            catch (Exception ex)
-            {
-                FailPump(ex);
-            }
-        }, CancellationToken.None);
+                long nextSample = 0;
+                try
+                {
+                    await foreach (IpcMessage msg in audioRequests.Reader.ReadAllAsync(loopCts.Token))
+                    {
+                        if (sampleProvider is null)
+                            throw new InvalidOperationException("The worker requested audio for a video-only encode.");
+
+                        var sampleReq = msg.GetPayload<RequestSampleMessage>()
+                            ?? throw new InvalidOperationException("Missing payload for RequestSample");
+                        if (sampleReq.BufferIndex is not (0 or 1))
+                            throw new InvalidOperationException($"Invalid BufferIndex: {sampleReq.BufferIndex}");
+                        if (sampleReq.Offset != nextSample)
+                            throw new InvalidOperationException(
+                                $"The worker asked for samples from {sampleReq.Offset}, but the next sample is {nextSample}."
+                            );
+                        using var audio = await sampleProvider.ReadNextSamples(checked((int)sampleReq.Length))
+                            ?? throw new InvalidOperationException(
+                                $"The sample provider ended before sample {nextSample}."
+                            );
+                        if (loopCts.IsCancellationRequested)
+                            break;
+                        if (audio.ChannelCount != sampleProvider.ChannelLayout.ChannelCount)
+                            throw new InvalidOperationException(
+                                "The audio buffer does not match the provider channel layout."
+                            );
+
+                        nextSample += sampleReq.Length;
+
+                        var targetAudioBuffer = audioBuffers[sampleReq.BufferIndex];
+                        int length = checked(audio.SampleCount * sampleProvider.ChannelLayout.ChannelCount);
+                        float[] interleaved = ArrayPool<float>.Shared.Rent(length);
+                        bool wrote;
+                        try
+                        {
+                            AudioConversion.Interleave(audio, interleaved);
+                            wrote = targetAudioBuffer.TryWrite(MemoryMarshal.AsBytes(interleaved.AsSpan(0, length)));
+                        }
+                        finally
+                        {
+                            ArrayPool<float>.Shared.Return(interleaved);
+                        }
+
+                        if (!wrote || loopCts.IsCancellationRequested)
+                            break;
+
+                        await connection.SendAsync(
+                            IpcMessage.Create(
+                                msg.Id,
+                                MessageType.ProvideSample,
+                                new ProvideSampleMessage
+                                {
+                                    NumSamples = audio.SampleCount,
+                                    DataLength = length * sizeof(float),
+                                }
+                            ),
+                            loopCts.Token
+                        );
+                    }
+                }
+                catch (OperationCanceledException) when (loopCts.IsCancellationRequested) { }
+                catch (Exception ex)
+                {
+                    FailPump(ex);
+                }
+            },
+            CancellationToken.None
+        );
 
         // メッセージループ: Workerからの要求をVideo/Audio各ポンプへ並列振り分け
         try
@@ -364,7 +411,11 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
                         return;
 
                     case MessageType.Error:
-                        throw new FFmpegWorkerException(msg.Error ?? "Unknown error", msg.ErrorStackTrace, msg.ErrorCode);
+                        throw new FFmpegWorkerException(
+                            msg.Error ?? "Unknown error",
+                            msg.ErrorStackTrace,
+                            msg.ErrorCode
+                        );
 
                     default:
                         break;
@@ -402,11 +453,15 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         Channel<IpcMessage> audioRequests,
         CancellationTokenSource loopCts,
         Task videoPump,
-        Task audioPump)
+        Task audioPump
+    )
     {
         videoRequests.Writer.TryComplete();
         audioRequests.Writer.TryComplete();
-        try { loopCts.Cancel(); }
+        try
+        {
+            loopCts.Cancel();
+        }
         catch (ObjectDisposedException) { }
 
         // Wait for both pumps to finish any already-started ReadNextFrame/ReadNextSamples call before returning,
@@ -415,9 +470,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         {
             await Task.WhenAll(videoPump, audioPump);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     // What the worker needs to read a frame from the shared buffer, its color space included.
@@ -432,12 +485,15 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             Premul = bitmap.AlphaType == BitmapAlphaType.Premul,
             ColorType = (int)bitmap.ColorType,
             TransferFn = transferFn,
-            ToXyzD50 = toXyzD50
+            ToXyzD50 = toXyzD50,
         };
     }
 
     internal EncodeStartRequest CreateStartRequest(
-        IFrameProvider frameProvider, ISampleProvider? sampleProvider, string? pixelFormatName = null)
+        IFrameProvider frameProvider,
+        ISampleProvider? sampleProvider,
+        string? pixelFormatName = null
+    )
     {
         var layout = sampleProvider?.ChannelLayout ?? AudioChannelLayout.Stereo;
         return new EncodeStartRequest
@@ -484,7 +540,8 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (AdditionalOption option in options)
         {
-            if (string.IsNullOrWhiteSpace(option.Name.Value)) continue;
+            if (string.IsNullOrWhiteSpace(option.Name.Value))
+                continue;
             result[option.Name.Value] = option.Value.Value;
         }
 
@@ -498,7 +555,8 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         {
             throw new FFmpegWorkerException(
                 complete.Error ?? "Encoding failed",
-                ffmpegErrorCode: complete.FFmpegErrorCode);
+                ffmpegErrorCode: complete.FFmpegErrorCode
+            );
         }
 
         Warnings = complete?.Warnings ?? [];
@@ -519,7 +577,8 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         {
             await connection.SendAsync(
                 IpcMessage.CreateSimple(connection.NextId(), MessageType.CancelEncode),
-                CancellationToken.None);
+                CancellationToken.None
+            );
         }
         catch (Exception ex)
         {

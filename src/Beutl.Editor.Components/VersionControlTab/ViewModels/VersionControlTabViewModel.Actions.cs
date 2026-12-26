@@ -56,17 +56,15 @@ internal partial class VersionControlTabViewModel
         {
             CommitResult result = await _versionControlCoordinator.CommitManualAsync(
                 submittedMessage,
-                CancellationToken.None);
+                CancellationToken.None
+            );
             switch (result)
             {
                 case CommitResult.NoChanges:
                     StatusMessage.Value = Strings.VersionControl_NothingToCommit;
                     break;
                 case CommitResult.Committed:
-                    if (string.Equals(
-                            CommitMessage.Value,
-                            submittedDraft,
-                            StringComparison.Ordinal))
+                    if (string.Equals(CommitMessage.Value, submittedDraft, StringComparison.Ordinal))
                     {
                         CommitMessage.Value = string.Empty;
                     }
@@ -75,12 +73,8 @@ internal partial class VersionControlTabViewModel
                     break;
             }
         }
-        catch (GitIdentityRequiredException)
-        {
-        }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (GitIdentityRequiredException) { }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "The manual commit command failed.");
@@ -91,31 +85,24 @@ internal partial class VersionControlTabViewModel
     internal Task<bool> RestoreAsync(CommitInfo commit)
     {
         return RunRestoreForCurrentServiceAsync(
-            (coordinator, _, _, cancellationToken) => coordinator.RestoreAsync(
-                commit.Sha,
-                cancellationToken));
+            (coordinator, _, _, cancellationToken) => coordinator.RestoreAsync(commit.Sha, cancellationToken)
+        );
     }
 
     internal Task<bool> RestoreToNewBranchAsync(CommitInfo commit)
     {
-        return RunRestoreForCurrentServiceAsync(async (
-            coordinator,
-            service,
-            revision,
-            cancellationToken) =>
-        {
-            string? branchName = await RequestBranchNameAsync(commit);
-            if (!IsCurrentService(service, revision, cancellationToken)
-                || string.IsNullOrWhiteSpace(branchName))
+        return RunRestoreForCurrentServiceAsync(
+            async (coordinator, service, revision, cancellationToken) =>
             {
-                return false;
-            }
+                string? branchName = await RequestBranchNameAsync(commit);
+                if (!IsCurrentService(service, revision, cancellationToken) || string.IsNullOrWhiteSpace(branchName))
+                {
+                    return false;
+                }
 
-            return await coordinator.RestoreToNewBranchAsync(
-                commit.Sha,
-                branchName.Trim(),
-                cancellationToken);
-        });
+                return await coordinator.RestoreToNewBranchAsync(commit.Sha, branchName.Trim(), cancellationToken);
+            }
+        );
     }
 
     private Task<bool> RunRestoreForCurrentServiceAsync(
@@ -124,13 +111,18 @@ internal partial class VersionControlTabViewModel
             IProjectVersionControlService,
             int,
             CancellationToken,
-            Task<bool>> operation)
+            Task<bool>
+        > operation
+    )
     {
-        if (!TryCaptureServiceContext(
+        if (
+            !TryCaptureServiceContext(
                 out IProjectVersionControlCoordinator? coordinator,
                 out IProjectVersionControlService? service,
                 out int revision,
-                out CancellationToken cancellationToken))
+                out CancellationToken cancellationToken
+            )
+        )
         {
             return Task.FromResult(false);
         }
@@ -144,13 +136,8 @@ internal partial class VersionControlTabViewModel
 
             try
             {
-                bool result = await operation(
-                    coordinator,
-                    service,
-                    revision,
-                    cancellationToken);
-                return IsCurrentService(service, revision, cancellationToken)
-                       && result;
+                bool result = await operation(coordinator, service, revision, cancellationToken);
+                return IsCurrentService(service, revision, cancellationToken) && result;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -186,35 +173,21 @@ internal partial class VersionControlTabViewModel
 
     private void UpdatePrimaryAction()
     {
-        VersionControlPrimaryAction action = IsRemoteOperationRunning.Value
-            ? new(
-                Strings.Cancel,
-                CancelRemoteOperationCommand)
-            : _hasUncommittedChanges
+        VersionControlPrimaryAction action =
+            IsRemoteOperationRunning.Value ? new(Strings.Cancel, CancelRemoteOperationCommand)
+            : _hasUncommittedChanges ? new(Strings.VersionControl_CommitNow, CommitCommand)
+            : _behindCount > 0
                 ? new(
-                    Strings.VersionControl_CommitNow,
-                    CommitCommand)
-                : _behindCount > 0
-                    ? new(
-                        string.Format(
-                            CultureInfo.CurrentCulture,
-                            Strings.VersionControl_PullCountFormat,
-                            _behindCount),
-                        PullCommand)
-                    : _aheadCount > 0
-                        ? new(
-                            string.Format(
-                                CultureInfo.CurrentCulture,
-                                Strings.VersionControl_PushCountFormat,
-                                _aheadCount),
-                            PushCommand)
-                        : HasRemote.Value
-                            ? new(
-                                Strings.VersionControl_UpToDate,
-                                _disabledPrimaryActionCommand)
-                            : new(
-                                Strings.VersionControl_PublishBranch,
-                                PublishBranchCommand);
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionControl_PullCountFormat, _behindCount),
+                    PullCommand
+                )
+            : _aheadCount > 0
+                ? new(
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionControl_PushCountFormat, _aheadCount),
+                    PushCommand
+                )
+            : HasRemote.Value ? new(Strings.VersionControl_UpToDate, _disabledPrimaryActionCommand)
+            : new(Strings.VersionControl_PublishBranch, PublishBranchCommand);
         ObservePrimaryAction(action);
     }
 
@@ -222,14 +195,12 @@ internal partial class VersionControlTabViewModel
     {
         if (_observedPrimaryActionCommand is not null)
         {
-            _observedPrimaryActionCommand.CanExecuteChanged -=
-                OnPrimaryActionCanExecuteChanged;
+            _observedPrimaryActionCommand.CanExecuteChanged -= OnPrimaryActionCanExecuteChanged;
         }
 
         _primaryAction.Value = action;
         _observedPrimaryActionCommand = action.Command;
-        _observedPrimaryActionCommand.CanExecuteChanged +=
-            OnPrimaryActionCanExecuteChanged;
+        _observedPrimaryActionCommand.CanExecuteChanged += OnPrimaryActionCanExecuteChanged;
         UpdatePrimaryActionCanExecute();
     }
 
@@ -240,8 +211,7 @@ internal partial class VersionControlTabViewModel
 
     private void UpdatePrimaryActionCanExecute()
     {
-        _isPrimaryActionEnabled.Value =
-            PrimaryAction.Value.Command.CanExecute(null);
+        _isPrimaryActionEnabled.Value = PrimaryAction.Value.Command.CanExecute(null);
     }
 
     private void InvokePrimaryAction()

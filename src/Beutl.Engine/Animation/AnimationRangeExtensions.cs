@@ -9,10 +9,7 @@ public static class AnimationRangeExtensions
     /// Attempts to resolve an animation's output range through the built-in
     /// <c>KeyFrameAnimation&lt;float&gt;</c> implementation.
     /// </summary>
-    public static bool TryGetOutputRange<T>(
-        this KeyFrameAnimation<T> animation,
-        out T minimum,
-        out T maximum)
+    public static bool TryGetOutputRange<T>(this KeyFrameAnimation<T> animation, out T minimum, out T maximum)
         where T : IComparable<T>
     {
         ArgumentNullException.ThrowIfNull(animation);
@@ -30,14 +27,13 @@ public static class AnimationRangeExtensions
         return false;
     }
 
-    private static bool TryGetFloatRange(
-        KeyFrameAnimation<float> animation,
-        out float minimum,
-        out float maximum)
+    private static bool TryGetFloatRange(KeyFrameAnimation<float> animation, out float minimum, out float maximum)
     {
-        if (animation.KeyFrames.Count == 0
+        if (
+            animation.KeyFrames.Count == 0
             || animation.KeyFrames[0] is not KeyFrame<float> first
-            || !float.IsFinite(first.Value.Value))
+            || !float.IsFinite(first.Value.Value)
+        )
         {
             minimum = default;
             maximum = default;
@@ -49,12 +45,14 @@ public static class AnimationRangeExtensions
         var previous = first;
         for (int i = 1; i < animation.KeyFrames.Count; i++)
         {
-            if (animation.KeyFrames[i] is not KeyFrame<float> next
+            if (
+                animation.KeyFrames[i] is not KeyFrame<float> next
                 || !float.IsFinite(next.Value.Value)
                 || !next.Easing.Value.TryGetOutputRange(out float easingMinimum, out float easingMaximum)
                 || !float.IsFinite(easingMinimum)
                 || !float.IsFinite(easingMaximum)
-                || easingMinimum > easingMaximum)
+                || easingMinimum > easingMaximum
+            )
             {
                 minimum = default;
                 maximum = default;
@@ -62,12 +60,14 @@ public static class AnimationRangeExtensions
             }
 
             float delta = next.Value.Value - previous.Value.Value;
-            float intervalMinimum = delta >= 0
-                ? previous.Value.Value + easingMinimum * delta
-                : previous.Value.Value + easingMaximum * delta;
-            float intervalMaximum = delta >= 0
-                ? previous.Value.Value + easingMaximum * delta
-                : previous.Value.Value + easingMinimum * delta;
+            float intervalMinimum =
+                delta >= 0
+                    ? previous.Value.Value + easingMinimum * delta
+                    : previous.Value.Value + easingMaximum * delta;
+            float intervalMaximum =
+                delta >= 0
+                    ? previous.Value.Value + easingMaximum * delta
+                    : previous.Value.Value + easingMinimum * delta;
             if (!float.IsFinite(intervalMinimum) || !float.IsFinite(intervalMaximum))
             {
                 minimum = default;

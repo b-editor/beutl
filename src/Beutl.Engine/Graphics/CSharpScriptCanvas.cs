@@ -5,9 +5,24 @@ using SkiaSharp;
 
 namespace Beutl.Graphics;
 
-public enum CanvasTextAlign { Start, End, Left, Right, Center }
+public enum CanvasTextAlign
+{
+    Start,
+    End,
+    Left,
+    Right,
+    Center,
+}
 
-public enum CanvasTextBaseline { Alphabetic, Top, Hanging, Middle, Ideographic, Bottom }
+public enum CanvasTextBaseline
+{
+    Alphabetic,
+    Top,
+    Hanging,
+    Middle,
+    Ideographic,
+    Bottom,
+}
 
 /// <summary>The text's advance and the ink rectangle relative to the current alignment and baseline.</summary>
 public readonly record struct CanvasTextMetrics(float Width, Rect InkBounds);
@@ -42,29 +57,61 @@ public sealed class CSharpScriptCanvas : IDisposable
 
     internal bool ClearsContent { get; private set; }
 
-    public Color FillStyle { get => _style.Fill; set => _style.Fill = value; }
+    public Color FillStyle
+    {
+        get => _style.Fill;
+        set => _style.Fill = value;
+    }
 
-    public Color StrokeStyle { get => _style.Stroke; set => _style.Stroke = value; }
+    public Color StrokeStyle
+    {
+        get => _style.Stroke;
+        set => _style.Stroke = value;
+    }
 
     public float GlobalAlpha
     {
         get => _style.Alpha;
-        set { if (value is >= 0 and <= 1) _style.Alpha = value; }
+        set
+        {
+            if (value is >= 0 and <= 1)
+                _style.Alpha = value;
+        }
     }
 
     public float LineWidth
     {
         get => _style.LineWidth;
-        set { if (float.IsFinite(value) && value > 0) _style.LineWidth = value; }
+        set
+        {
+            if (float.IsFinite(value) && value > 0)
+                _style.LineWidth = value;
+        }
     }
 
-    public StrokeCap LineCap { get => _style.LineCap; set => _style.LineCap = value; }
+    public StrokeCap LineCap
+    {
+        get => _style.LineCap;
+        set => _style.LineCap = value;
+    }
 
-    public StrokeJoin LineJoin { get => _style.LineJoin; set => _style.LineJoin = value; }
+    public StrokeJoin LineJoin
+    {
+        get => _style.LineJoin;
+        set => _style.LineJoin = value;
+    }
 
-    public CanvasTextAlign TextAlign { get => _style.TextAlign; set => _style.TextAlign = value; }
+    public CanvasTextAlign TextAlign
+    {
+        get => _style.TextAlign;
+        set => _style.TextAlign = value;
+    }
 
-    public CanvasTextBaseline TextBaseline { get => _style.TextBaseline; set => _style.TextBaseline = value; }
+    public CanvasTextBaseline TextBaseline
+    {
+        get => _style.TextBaseline;
+        set => _style.TextBaseline = value;
+    }
 
     public void Save()
     {
@@ -87,12 +134,13 @@ public sealed class CSharpScriptCanvas : IDisposable
 
     public void Scale(float x, float y) => _canvas.Scale(x, y);
 
-    public void Transform(float a, float b, float c, float d, float e, float f)
-        => _canvas.Concat(new SKMatrix(a, c, e, b, d, f, 0, 0, 1));
+    public void Transform(float a, float b, float c, float d, float e, float f) =>
+        _canvas.Concat(new SKMatrix(a, c, e, b, d, f, 0, 0, 1));
 
     public void SetLineDash(params float[] segments)
     {
-        if (segments.Any(segment => segment < 0 || !float.IsFinite(segment))) return;
+        if (segments.Any(segment => segment < 0 || !float.IsFinite(segment)))
+            return;
         _style.Dashes = segments.Length % 2 == 0 ? [.. segments] : [.. segments, .. segments];
     }
 
@@ -110,33 +158,51 @@ public sealed class CSharpScriptCanvas : IDisposable
     public void QuadraticCurveTo(float cpx, float cpy, float x, float y)
     {
         SKPoint control = Map(cpx, cpy);
-        if (!_hasSubpath) MoveTo(control);
+        if (!_hasSubpath)
+            MoveTo(control);
         _path.QuadTo(control, Map(x, y));
     }
 
     public void BezierCurveTo(float cp1x, float cp1y, float cp2x, float cp2y, float x, float y)
     {
         SKPoint control = Map(cp1x, cp1y);
-        if (!_hasSubpath) MoveTo(control);
+        if (!_hasSubpath)
+            MoveTo(control);
         _path.CubicTo(control, Map(cp2x, cp2y), Map(x, y));
     }
 
-    public void Arc(float x, float y, float r, double start, double end, bool counterclockwise = false)
-        => Ellipse(x, y, r, r, 0, start, end, counterclockwise);
+    public void Arc(float x, float y, float r, double start, double end, bool counterclockwise = false) =>
+        Ellipse(x, y, r, r, 0, start, end, counterclockwise);
 
-    public void Ellipse(float x, float y, float radiusX, float radiusY, double rotation,
-        double start, double end, bool counterclockwise = false)
+    public void Ellipse(
+        float x,
+        float y,
+        float radiusX,
+        float radiusY,
+        double rotation,
+        double start,
+        double end,
+        bool counterclockwise = false
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(radiusX);
         ArgumentOutOfRangeException.ThrowIfNegative(radiusY);
-        if (!float.IsFinite(radiusX) || !float.IsFinite(radiusY) || !double.IsFinite(rotation)
-            || !double.IsFinite(start) || !double.IsFinite(end)) return;
+        if (
+            !float.IsFinite(radiusX)
+            || !float.IsFinite(radiusY)
+            || !double.IsFinite(rotation)
+            || !double.IsFinite(start)
+            || !double.IsFinite(end)
+        )
+            return;
 
         double delta = end - start;
         double sweep = counterclockwise ? -GetClockwiseSweep(-delta) : GetClockwiseSweep(delta);
         start %= Math.Tau;
-        SKMatrix transform = SKMatrix.Concat(_canvas.TotalMatrix,
-            SKMatrix.CreateRotation((float)(rotation % Math.Tau), x, y));
+        SKMatrix transform = SKMatrix.Concat(
+            _canvas.TotalMatrix,
+            SKMatrix.CreateRotation((float)(rotation % Math.Tau), x, y)
+        );
         ConnectTo(At(start));
 
         // Each rational quadratic covers up to a quarter turn and stays an ellipse under affine transforms.
@@ -149,12 +215,16 @@ public sealed class CSharpScriptCanvas : IDisposable
             _path.ConicTo(At(angle + step / 2, 1 / weight), At(angle + step), (float)weight);
         }
 
-        SKPoint At(double angle, double scale = 1) => transform.MapPoint(
-            x + (float)(radiusX * Math.Cos(angle) * scale), y + (float)(radiusY * Math.Sin(angle) * scale));
+        SKPoint At(double angle, double scale = 1) =>
+            transform.MapPoint(
+                x + (float)(radiusX * Math.Cos(angle) * scale),
+                y + (float)(radiusY * Math.Sin(angle) * scale)
+            );
 
         static double GetClockwiseSweep(double delta)
         {
-            if (delta >= Math.Tau) return Math.Tau;
+            if (delta >= Math.Tau)
+                return Math.Tau;
             double sweep = delta % Math.Tau;
             return sweep < 0 ? sweep + Math.Tau : sweep;
         }
@@ -200,18 +270,19 @@ public sealed class CSharpScriptCanvas : IDisposable
 
     public void Stroke()
     {
-        if (!_canvas.TotalMatrix.TryInvert(out SKMatrix inverse)) return;
+        if (!_canvas.TotalMatrix.TryInvert(out SKMatrix inverse))
+            return;
         using SKPath path = _path.Snapshot();
         // The path is fixed in canvas space, while the stroke width and dashes use the current transform.
         path.Transform(inverse);
         _canvas.DrawPath(path, GetPaint(StrokeStyle, stroke: true));
     }
 
-    public void FillRect(float x, float y, float w, float h)
-        => _canvas.DrawRect(GetRect(x, y, w, h), GetPaint(FillStyle));
+    public void FillRect(float x, float y, float w, float h) =>
+        _canvas.DrawRect(GetRect(x, y, w, h), GetPaint(FillStyle));
 
-    public void StrokeRect(float x, float y, float w, float h)
-        => _canvas.DrawRect(GetRect(x, y, w, h), GetPaint(StrokeStyle, stroke: true));
+    public void StrokeRect(float x, float y, float w, float h) =>
+        _canvas.DrawRect(GetRect(x, y, w, h), GetPaint(StrokeStyle, stroke: true));
 
     public void ClearRect(float x, float y, float w, float h)
     {
@@ -222,9 +293,15 @@ public sealed class CSharpScriptCanvas : IDisposable
         _canvas.DrawRect(GetRect(x, y, w, h), paint);
     }
 
-    public void SetFont(string family, float size, FontWeight weight = FontWeight.Regular, FontStyle style = FontStyle.Normal)
+    public void SetFont(
+        string family,
+        float size,
+        FontWeight weight = FontWeight.Regular,
+        FontStyle style = FontStyle.Normal
+    )
     {
-        if (!float.IsFinite(size) || size <= 0) return;
+        if (!float.IsFinite(size) || size <= 0)
+            return;
         _style.Font = string.IsNullOrWhiteSpace(family) ? FontFamily.Default : new FontFamily(family);
         _style.FontSize = size;
         _style.FontWeight = weight;
@@ -261,12 +338,14 @@ public sealed class CSharpScriptCanvas : IDisposable
 
     public void DrawImage(ImageSource.Resource? image, float x, float y)
     {
-        if (image is not null) DrawImage(image, x, y, image.FrameSize.Width, image.FrameSize.Height);
+        if (image is not null)
+            DrawImage(image, x, y, image.FrameSize.Width, image.FrameSize.Height);
     }
 
     public void DrawImage(ImageSource.Resource? image, float x, float y, float w, float h)
     {
-        if (image is null || image.FrameSize.Width == 0 || image.FrameSize.Height == 0 || w == 0 || h == 0) return;
+        if (image is null || image.FrameSize.Width == 0 || image.FrameSize.Height == 0 || w == 0 || h == 0)
+            return;
 
         SKRect destination = GetRect(x, y, w, h);
         if (image.Picture is { } picture)
@@ -291,8 +370,10 @@ public sealed class CSharpScriptCanvas : IDisposable
 
     private void ConnectTo(SKPoint point)
     {
-        if (_hasSubpath) _path.LineTo(point);
-        else MoveTo(point);
+        if (_hasSubpath)
+            _path.LineTo(point);
+        else
+            MoveTo(point);
     }
 
     private SKPoint Map(float x, float y) => _canvas.TotalMatrix.MapPoint(x, y);
@@ -322,8 +403,8 @@ public sealed class CSharpScriptCanvas : IDisposable
         return _paint;
     }
 
-    private FormattedText ShapeText(string text)
-        => new(_fonts ?? throw new InvalidOperationException("Script text requires CompositionContext.Fonts."))
+    private FormattedText ShapeText(string text) =>
+        new(_fonts ?? throw new InvalidOperationException("Script text requires CompositionContext.Fonts."))
         {
             Text = text.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Replace('\f', ' '),
             Font = _style.Font ?? FontFamily.Default,

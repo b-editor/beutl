@@ -13,7 +13,8 @@ internal static class SharedMediaFolderRelocation
         Project project,
         SharedMediaFolders previous,
         SharedMediaFolders current,
-        HistoryManager? history = null)
+        HistoryManager? history = null
+    )
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(previous);
@@ -110,7 +111,8 @@ internal static class SharedMediaFolderRelocation
         string? projectFolder,
         SharedMediaFolders previous,
         SharedMediaFolders current,
-        Dictionary<string, string> moved)
+        Dictionary<string, string> moved
+    )
     {
         foreach (IFileSource source in sources)
         {
@@ -124,10 +126,13 @@ internal static class SharedMediaFolderRelocation
                 continue;
 
             string newLocation = current.GetLocation(name);
-            if (string.Equals(
+            if (
+                string.Equals(
                     Path.TrimEndingDirectorySeparator(Path.GetFullPath(oldLocation)),
                     Path.TrimEndingDirectorySeparator(Path.GetFullPath(newLocation)),
-                    PathBoundary.Comparison))
+                    PathBoundary.Comparison
+                )
+            )
             {
                 continue;
             }
@@ -152,15 +157,21 @@ internal static class SharedMediaFolderRelocation
 
     private static void MoveFingerprints(IEnumerable<Scene> scenes, IReadOnlyDictionary<string, string> moved)
     {
-        if (moved.Count == 0) return;
+        if (moved.Count == 0)
+            return;
         foreach (Scene scene in scenes)
         {
-            if (scene.MediaFingerprints.Count == 0) continue;
+            if (scene.MediaFingerprints.Count == 0)
+                continue;
             Dictionary<string, MediaFileFingerprint>? updated = null;
             foreach ((string key, MediaFileFingerprint fingerprint) in scene.MediaFingerprints)
             {
-                if (!moved.TryGetValue(key, out string? newKey)) continue;
-                updated ??= new Dictionary<string, MediaFileFingerprint>(scene.MediaFingerprints, StringComparer.Ordinal);
+                if (!moved.TryGetValue(key, out string? newKey))
+                    continue;
+                updated ??= new Dictionary<string, MediaFileFingerprint>(
+                    scene.MediaFingerprints,
+                    StringComparer.Ordinal
+                );
                 updated.Remove(key);
                 updated[newKey] = fingerprint;
             }

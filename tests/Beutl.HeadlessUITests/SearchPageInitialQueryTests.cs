@@ -29,7 +29,12 @@ public class SearchPageInitialQueryTests
         MainViewModel main = TestShell.MainViewModel;
         var handler = new SearchHandler();
         using var httpClient = new HttpClient(handler);
-        await using var clients = new BeutlApiApplication(httpClient, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var clients = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         using var viewModel = new ExtensionsPageViewModel(clients, main.EditorService, main.ProjectService);
         var window = new ExtensionsPage { DataContext = viewModel };
 
@@ -41,10 +46,12 @@ public class SearchPageInitialQueryTests
 
             frame.Navigate(typeof(SearchPage), "sample");
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => frame.Content is SearchPage { DataContext: SearchPageViewModel { IsBusy.Value: false } search }
+                () =>
+                    frame.Content is SearchPage { DataContext: SearchPageViewModel { IsBusy.Value: false } search }
                     && search.Packages.OfType<Package>().Any(),
                 TimeSpan.FromSeconds(10),
-                "the search page did not show the results of its keyword");
+                "the search page did not show the results of its keyword"
+            );
 
             // Let a second search, if anything starts one, reach the handler before counting.
             await Task.Delay(100);
@@ -67,7 +74,10 @@ public class SearchPageInitialQueryTests
 
         public ConcurrentQueue<string> SearchQueries { get; } = new();
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Uri uri = request.RequestUri!;
             PackageResponse package = TestStore.CreatePackageResponse("Beutl.Sample");
@@ -103,10 +113,16 @@ public class SearchPageInitialQueryTests
                 response = Array.Empty<SimplePackageResponse>();
             }
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(JsonSerializer.Serialize(response, response.GetType(), s_options), Encoding.UTF8, "application/json"),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(response, response.GetType(), s_options),
+                        Encoding.UTF8,
+                        "application/json"
+                    ),
+                }
+            );
         }
     }
 }

@@ -19,7 +19,10 @@ public abstract partial class HtmlVariable : EngineObject
 {
     protected HtmlVariable()
     {
-        Name.SetAttributes(nameof(Name), [new DisplayAttribute { Name = nameof(Strings.Name), ResourceType = typeof(Strings) }]);
+        Name.SetAttributes(
+            nameof(Name),
+            [new DisplayAttribute { Name = nameof(Strings.Name), ResourceType = typeof(Strings) }]
+        );
         ReorderProperties(Name);
     }
 
@@ -83,7 +86,8 @@ public sealed partial class HtmlNumberVariable : HtmlVariable
     public new partial class Resource
     {
         // JSON has no NaN or infinity; a page that is handed one would read null.
-        public override void WriteValue(Utf8JsonWriter writer) => writer.WriteNumberValue(float.IsFinite(Value) ? Value : 0f);
+        public override void WriteValue(Utf8JsonWriter writer) =>
+            writer.WriteNumberValue(float.IsFinite(Value) ? Value : 0f);
     }
 }
 
@@ -99,8 +103,8 @@ public sealed partial class HtmlColorVariable : HtmlVariable
     internal override IProperty GetValueProperty() => Value;
 
     /// <summary>Writes a color as a CSS hexadecimal color.</summary>
-    internal static string ToCssHex(Color color)
-        => color.A == 255
+    internal static string ToCssHex(Color color) =>
+        color.A == 255
             ? $"#{color.R:x2}{color.G:x2}{color.B:x2}"
             : $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}";
 
@@ -122,7 +126,11 @@ public sealed partial class HtmlColorVariable : HtmlVariable
         if (text[0] == '#' && text.Length is 5 or 9)
         {
             int alphaLength = (text.Length - 1) / 4;
-            text = string.Concat("#", text.AsSpan(text.Length - alphaLength), text.AsSpan(1, text.Length - 1 - alphaLength));
+            text = string.Concat(
+                "#",
+                text.AsSpan(text.Length - alphaLength),
+                text.AsSpan(1, text.Length - 1 - alphaLength)
+            );
         }
 
         return Color.TryParse(text, out color);

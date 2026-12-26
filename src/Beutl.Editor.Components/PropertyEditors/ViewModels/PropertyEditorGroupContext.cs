@@ -3,7 +3,8 @@ using Beutl.Editor.Components.Helpers;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-public sealed class PropertyEditorGroupContext(IPropertyEditorContext?[] children, string groupName, bool isFirst) : IPropertyEditorContext
+public sealed class PropertyEditorGroupContext(IPropertyEditorContext?[] children, string groupName, bool isFirst)
+    : IPropertyEditorContext
 {
     public IReadOnlyList<IPropertyEditorContext?> Properties => children;
 

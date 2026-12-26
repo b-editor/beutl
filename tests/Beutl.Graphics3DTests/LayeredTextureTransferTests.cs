@@ -70,8 +70,7 @@ public sealed class LayeredTextureTransferTests
         });
     }
 
-    private static IDisposable CreateTexture(
-        VulkanContext context, TextureKind kind, out Image image, out uint layer)
+    private static IDisposable CreateTexture(VulkanContext context, TextureKind kind, out Image image, out uint layer)
     {
         switch (kind)
         {
@@ -86,7 +85,8 @@ public sealed class LayeredTextureTransferTests
                 layer = 1;
                 return array;
             case TextureKind.CubeArray:
-                var cubeArray = (VulkanTextureCubeArray)context.CreateTextureCubeArray(Size, 2, TextureFormat.RGBA8Unorm);
+                var cubeArray = (VulkanTextureCubeArray)
+                    context.CreateTextureCubeArray(Size, 2, TextureFormat.RGBA8Unorm);
                 image = cubeArray.ImageHandle;
                 layer = 10;
                 return cubeArray;
@@ -109,10 +109,16 @@ public sealed class LayeredTextureTransferTests
         using IBuffer buffer = context.CreateBuffer(
             (ulong)pixels.Length,
             BufferUsage.TransferDestination,
-            MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+            MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+        );
         context.TransitionImageLayout(
-            image, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.TransferSrcOptimal,
-            ImageAspectFlags.ColorBit, layer, 1);
+            image,
+            ImageLayout.ShaderReadOnlyOptimal,
+            ImageLayout.TransferSrcOptimal,
+            ImageAspectFlags.ColorBit,
+            layer,
+            1
+        );
         context.RecordCommands(commandBuffer =>
         {
             var region = new BufferImageCopy
@@ -121,11 +127,22 @@ public sealed class LayeredTextureTransferTests
                 ImageExtent = new Extent3D(Size, Size, 1),
             };
             context.Vk.CmdCopyImageToBuffer(
-                commandBuffer, image, ImageLayout.TransferSrcOptimal, ((VulkanBuffer)buffer).Handle, 1, &region);
+                commandBuffer,
+                image,
+                ImageLayout.TransferSrcOptimal,
+                ((VulkanBuffer)buffer).Handle,
+                1,
+                &region
+            );
         });
         context.TransitionImageLayout(
-            image, ImageLayout.TransferSrcOptimal, ImageLayout.ShaderReadOnlyOptimal,
-            ImageAspectFlags.ColorBit, layer, 1);
+            image,
+            ImageLayout.TransferSrcOptimal,
+            ImageLayout.ShaderReadOnlyOptimal,
+            ImageAspectFlags.ColorBit,
+            layer,
+            1
+        );
         context.FlushCommands(waitForCompletion: true);
 
         IntPtr mapped = buffer.Map();

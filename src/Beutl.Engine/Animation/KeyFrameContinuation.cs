@@ -27,7 +27,12 @@ internal static class KeyFrameContinuation
     // round integer values to the same one. A track holds its boundary value without a key at the boundary, without
     // a segment beside it, or where it jumps at the boundary, since a jump has no velocity to carry on.
     public static T Continue<T>(
-        KeyFrameAnimation<T> animation, T held, MediaTime time, EvaluationContext boundary, bool loopOut)
+        KeyFrameAnimation<T> animation,
+        T held,
+        MediaTime time,
+        EvaluationContext boundary,
+        bool loopOut
+    )
     {
         IListProperty<IKeyFrame> keys = animation.KeyFrames;
         MediaTime local = boundary.Time - animation.GetTimeOrigin(boundary);
@@ -40,9 +45,13 @@ internal static class KeyFrameContinuation
 
         // The key's own value, as the animator's sample of it may be rounded (PixelPoint interpolates in float).
         T value = outerKey.Value.Value ?? held;
-        if (neighbor < 0 || neighbor >= keys.Count
-            || keys[inner] is not KeyFrame<T> edge || keys[neighbor] is not KeyFrame<T> other
-            || !EqualityComparer<T>.Default.Equals(value, edge.Value.Value!))
+        if (
+            neighbor < 0
+            || neighbor >= keys.Count
+            || keys[inner] is not KeyFrame<T> edge
+            || keys[neighbor] is not KeyFrame<T> other
+            || !EqualityComparer<T>.Default.Equals(value, edge.Value.Value!)
+        )
         {
             return value;
         }
@@ -54,13 +63,21 @@ internal static class KeyFrameContinuation
 
         long segment = Math.Abs((edge.KeyTime.Value - other.KeyTime.Value).Flicks);
         double elapsed = slope * Math.Abs((time - boundary.Time).Flicks) / segment;
-        if (animation.HierarchicalParent is not IComponentInterpolator<T> { InterpolatesLinearly: false }
-            && ComponentAnimations.InterpolatesLinearly<T>())
+        if (
+            animation.HierarchicalParent is not IComponentInterpolator<T> { InterpolatesLinearly: false }
+            && ComponentAnimations.InterpolatesLinearly<T>()
+        )
             return ComponentAnimations.AddScaledDelta(value, other.Value.Value!, value, elapsed);
 
         (KeyFrame<T> from, KeyFrame<T> to) = loopOut ? (other, edge) : (edge, other);
-        return animation.InterpolateValues((float)(loopOut ? 1 + elapsed : -elapsed),
-            from.Value.Value!, to.Value.Value!, from.KeyTime.Value, to.KeyTime.Value, local);
+        return animation.InterpolateValues(
+            (float)(loopOut ? 1 + elapsed : -elapsed),
+            from.Value.Value!,
+            to.Value.Value!,
+            from.KeyTime.Value,
+            to.KeyTime.Value,
+            local
+        );
     }
 
     // The easing's slope at the end (or start) of its segment, or zero when it is flat or jumps there.

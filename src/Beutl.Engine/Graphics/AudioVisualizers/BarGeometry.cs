@@ -11,7 +11,11 @@ internal static class BarGeometry
 {
     /// <summary>Resolves the top and the height of bar <paramref name="index"/> of a waveform.</summary>
     public delegate (float Top, float Height) WaveformBar(
-        in WaveformRenderContext context, int index, float centerY, float halfHeight);
+        in WaveformRenderContext context,
+        int index,
+        float centerY,
+        float halfHeight
+    );
 
     /// <summary>
     /// Resolves how wide one bar is drawn.
@@ -20,8 +24,8 @@ internal static class BarGeometry
     /// The configured width, or 0 to derive one that leaves a hairline gap between neighbouring slots.
     /// </param>
     /// <param name="slotWidth">The horizontal space one bar is allotted.</param>
-    public static float ResolveWidth(float requested, float slotWidth)
-        => requested > 0f ? MathF.Max(0.5f, requested) : MathF.Max(1f, slotWidth - 0.5f);
+    public static float ResolveWidth(float requested, float slotWidth) =>
+        requested > 0f ? MathF.Max(0.5f, requested) : MathF.Max(1f, slotWidth - 0.5f);
 
     /// <summary>
     /// Resolves the radius the innermost end of a radial bar starts at.
@@ -44,11 +48,9 @@ internal static class BarGeometry
     /// <paramref name="angleRad"/> and turns the x axis away from that centre, so the bar itself stays an
     /// axis-aligned rectangle growing from the origin.
     /// </summary>
-    public static Matrix RadialBarTransform(float centerX, float centerY, float radius, float angleRad)
-        => Matrix.CreateRotation(angleRad)
-           * Matrix.CreateTranslation(
-               centerX + radius * MathF.Cos(angleRad),
-               centerY + radius * MathF.Sin(angleRad));
+    public static Matrix RadialBarTransform(float centerX, float centerY, float radius, float angleRad) =>
+        Matrix.CreateRotation(angleRad)
+        * Matrix.CreateTranslation(centerX + radius * MathF.Cos(angleRad), centerY + radius * MathF.Sin(angleRad));
 
     /// <summary>
     /// Appends one bar with rounded corners to <paramref name="builder"/>.
@@ -58,7 +60,13 @@ internal static class BarGeometry
     /// closes instead of folding through itself.
     /// </remarks>
     public static void AddRoundedBar(
-        SKPathBuilder builder, float x, float y, float width, float height, in CornerRadius cornerRadius)
+        SKPathBuilder builder,
+        float x,
+        float y,
+        float width,
+        float height,
+        in CornerRadius cornerRadius
+    )
     {
         float maxRadius = MathF.Min(width, height) * 0.5f;
         float tl = MathF.Min(cornerRadius.TopLeft, maxRadius);
@@ -88,7 +96,8 @@ internal static class BarGeometry
         [NotNull] ref SKPathBuilder? builder,
         ImmediateCanvas canvas,
         in Rect bounds,
-        Brush.Resource fill)
+        Brush.Resource fill
+    )
     {
         paint ??= new SKPaint();
         VisualizerPaint.ConfigureFill(paint, canvas, bounds, fill);
@@ -115,14 +124,16 @@ internal static class BarGeometry
         ref SKPathBuilder? builder,
         float requestedWidth,
         in CornerRadius cornerRadius,
-        WaveformBar resolveBar)
+        WaveformBar resolveBar
+    )
     {
         ImmediateCanvas canvas = context.Canvas;
         Rect bounds = context.Bounds;
         Brush.Resource fill = context.Fill;
 
         int barCount = context.Mins.Length;
-        if (barCount == 0) return;
+        if (barCount == 0)
+            return;
 
         float width = (float)bounds.Width;
         float height = (float)bounds.Height;

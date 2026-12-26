@@ -26,13 +26,12 @@ internal static class GpuTestEnvironment
 
     // On macOS the context is a CompositeContext pairing a Metal context with the Vulkan one that owns the
     // device; everywhere else it is the Vulkan context itself.
-    public static VulkanContext ResolveVulkan(IGraphicsContext context)
-        => context switch
+    public static VulkanContext ResolveVulkan(IGraphicsContext context) =>
+        context switch
         {
             VulkanContext vulkan => vulkan,
             CompositeContext composite => composite.Vulkan,
-            _ => throw new InvalidOperationException(
-                $"'{context.GetType().Name}' is not backed by a Vulkan context."),
+            _ => throw new InvalidOperationException($"'{context.GetType().Name}' is not backed by a Vulkan context."),
         };
 
     public static T InvokeOnRenderThread<T>(Func<T> func)

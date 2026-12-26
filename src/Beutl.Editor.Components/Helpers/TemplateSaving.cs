@@ -10,20 +10,37 @@ namespace Beutl.Editor.Components.Helpers;
 internal static class TemplateSaving
 {
     // fonts are the editor's, which the preview renders the instance with.
-    internal static SaveAsTemplateFlyout ShowSaveFlyout(INotificationService notifications,
-        ObjectTemplateService templates, Media.FontManager? fonts, Control target, ICoreSerializable instance, string name, bool showAtPointer, Action? onSaved = null)
+    internal static SaveAsTemplateFlyout ShowSaveFlyout(
+        INotificationService notifications,
+        ObjectTemplateService templates,
+        Media.FontManager? fonts,
+        Control target,
+        ICoreSerializable instance,
+        string name,
+        bool showAtPointer,
+        Action? onSaved = null
+    )
     {
         var flyout = new SaveAsTemplateFlyout { Text = name };
-        flyout.Confirmed += async (_, confirmed) => await SaveAsync(notifications, templates, fonts, instance, confirmed, onSaved);
+        flyout.Confirmed += async (_, confirmed) =>
+            await SaveAsync(notifications, templates, fonts, instance, confirmed, onSaved);
         flyout.ShowAt(target, showAtPointer);
         return flyout;
     }
 
     // A refused or failed save shows the same error; a cancelled one is not reported as a failure.
-    internal static async Task<bool> SaveAsync(INotificationService notifications,
-        ObjectTemplateService templates, Media.FontManager? fonts, ICoreSerializable instance, string? name, Action? onSaved = null, CancellationToken cancellationToken = default)
+    internal static async Task<bool> SaveAsync(
+        INotificationService notifications,
+        ObjectTemplateService templates,
+        Media.FontManager? fonts,
+        ICoreSerializable instance,
+        string? name,
+        Action? onSaved = null,
+        CancellationToken cancellationToken = default
+    )
     {
-        if (string.IsNullOrWhiteSpace(name)) return false;
+        if (string.IsNullOrWhiteSpace(name))
+            return false;
 
         try
         {
@@ -37,9 +54,7 @@ internal static class TemplateSaving
         {
             return false;
         }
-        catch (Exception)
-        {
-        }
+        catch (Exception) { }
 
         notifications.ShowError(Strings.SaveAsTemplate, MessageStrings.OperationFailed);
         return false;

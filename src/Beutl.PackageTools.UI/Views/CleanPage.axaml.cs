@@ -3,13 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.PackageTools.UI.ViewModels;
-
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Controls.Primitives;
 using FluentAvalonia.UI.Navigation;
 
 namespace Beutl.PackageTools.UI.Views;
-
 
 public partial class CleanPage : PackageToolPage
 {
@@ -29,16 +27,8 @@ public partial class CleanPage : PackageToolPage
         _buttons = new(() =>
         {
             FATaskDialogButtonsPanel panel = TaskDialogButtons.CreatePanel();
-            var cancelButton = new FATaskDialogButtonHost()
-            {
-                Content = Strings.Cancel,
-                IsEnabled = false
-            };
-            var runButton = new FATaskDialogButtonHost()
-            {
-                Content = Strings.Start,
-                Classes = { "accent" }
-            };
+            var cancelButton = new FATaskDialogButtonHost() { Content = Strings.Cancel, IsEnabled = false };
+            var runButton = new FATaskDialogButtonHost() { Content = Strings.Start, Classes = { "accent" } };
             cancelButton.Click += (_, _) =>
             {
                 _cts?.Cancel();
@@ -80,7 +70,8 @@ public partial class CleanPage : PackageToolPage
                             object? nextViewModel = main.Result();
                             frame.NavigateFromObject(nextViewModel);
                         },
-                        token);
+                        token
+                    );
                 }
                 catch (OperationCanceledException)
                 {
@@ -118,8 +109,11 @@ public partial class CleanPage : PackageToolPage
                 ButtonsContainer = _buttons.Value;
 
                 // Beutl is restarting, so the unnecessary packages are deleted without waiting for Start.
-                if (e.NavigationMode == FANavigationMode.New
-                    && this.FindAncestorOfType<FAFrame>() is { DataContext: MainViewModel { StartsAutomatically: true } })
+                if (
+                    e.NavigationMode == FANavigationMode.New
+                    && this.FindAncestorOfType<FAFrame>()
+                        is { DataContext: MainViewModel { StartsAutomatically: true } }
+                )
                 {
                     RunAutomatically();
                 }

@@ -17,11 +17,13 @@ internal sealed record ShaderPassReflection(
     int PushConstantSize,
     ImmutableArray<ShaderColorOutputLayout> ColorOutputs,
     ImmutableArray<(ShaderSpecializationLayout Layout, ShaderStage Stages)> Specializations,
-    ImmutableArray<(ShaderStage Stage, byte[] Spirv)> Stages)
+    ImmutableArray<(ShaderStage Stage, byte[] Spirv)> Stages
+)
 {
     // A project's passes, and every frame of each, ask again for code that rarely changes.
-    private static readonly ShaderStageCache s_spirv =
-        new(static (code, stage) => ShaderAuthoringInterface.CompileSpirv(new ShaderSource(code), stage));
+    private static readonly ShaderStageCache s_spirv = new(
+        static (code, stage) => ShaderAuthoringInterface.CompileSpirv(new ShaderSource(code), stage)
+    );
 
     /// <summary>Reflects the stages, compiling only code not seen before. Compile errors throw.</summary>
     public static ShaderPassReflection Compile(IReadOnlyList<(ShaderStage Stage, string Code)> stages)
@@ -39,15 +41,21 @@ internal sealed record ShaderPassReflection(
     }
 
     /// <summary>The same stages read under the values that can size their blocks.</summary>
-    public ShaderPassReflection Specialize(ImmutableArray<SpecializationConstant> constants)
-        => Merge(Stages, constants);
+    public ShaderPassReflection Specialize(ImmutableArray<SpecializationConstant> constants) =>
+        Merge(Stages, constants);
 
-    private static ShaderPassReflection Merge(ImmutableArray<(ShaderStage Stage, byte[] Spirv)> stages,
-        ImmutableArray<SpecializationConstant> constants)
+    private static ShaderPassReflection Merge(
+        ImmutableArray<(ShaderStage Stage, byte[] Spirv)> stages,
+        ImmutableArray<SpecializationConstant> constants
+    )
     {
         var descriptors = new SortedDictionary<int, ShaderDescriptorLayout>();
         var pushConstants = new Dictionary<int, ShaderValueLayout>();
-        var specializations = new Dictionary<(uint, string, ShaderScalarKind, int), (ShaderSpecializationLayout Layout, ShaderStage Stages)>();
+        var specializations =
+            new Dictionary<
+                (uint, string, ShaderScalarKind, int),
+                (ShaderSpecializationLayout Layout, ShaderStage Stages)
+            >();
         string? pushConstantName = null;
         int pushConstantSize = 0;
         ImmutableArray<ShaderColorOutputLayout> colors = [];
@@ -57,13 +65,22 @@ internal sealed record ShaderPassReflection(
             foreach (ShaderDescriptorLayout descriptor in shader.Descriptors)
             {
                 // One stage may read what another stage writes, and the binding has to allow both.
-                descriptors[descriptor.Binding] = descriptors.TryGetValue(descriptor.Binding, out ShaderDescriptorLayout? other)
+                descriptors[descriptor.Binding] = descriptors.TryGetValue(
+                    descriptor.Binding,
+                    out ShaderDescriptorLayout? other
+                )
                     ? other with
                     {
                         Access = other.Access | descriptor.Access,
                         MinimumSize = Math.Max(other.MinimumSize, descriptor.MinimumSize),
                         // A stage may declare only the part of a block it uses.
-                        Members = [.. other.Members.Concat(descriptor.Members).DistinctBy(member => member.Offset).OrderBy(member => member.Offset)]
+                        Members =
+                        [
+                            .. other
+                                .Members.Concat(descriptor.Members)
+                                .DistinctBy(member => member.Offset)
+                                .OrderBy(member => member.Offset),
+                        ],
                     }
                     : descriptor;
             }
@@ -72,19 +89,27 @@ internal sealed record ShaderPassReflection(
                 pushConstants.TryAdd(member.Offset, member);
             pushConstantName ??= shader.PushConstantName;
             pushConstantSize = Math.Max(pushConstantSize, shader.PushConstantSize);
-            if (stage == ShaderStage.Fragment) colors = [.. shader.ColorOutputs.OrderBy(output => output.Location)];
+            if (stage == ShaderStage.Fragment)
+                colors = [.. shader.ColorOutputs.OrderBy(output => output.Location)];
             foreach (ShaderSpecializationLayout constant in shader.SpecializationConstants)
             {
                 // An ID belongs to its stage, so stages share a constant only by declaring the same one.
                 var key = (constant.ConstantId, constant.Name, constant.ScalarKind, constant.BitWidth);
                 specializations[key] = specializations.TryGetValue(key, out var known)
-                    ? (known.Layout, known.Stages | stage) : (constant, stage);
+                    ? (known.Layout, known.Stages | stage)
+                    : (constant, stage);
             }
         }
 
-        return new([.. descriptors.Values], pushConstantName,
-            [.. pushConstants.Values.OrderBy(member => member.Offset)], pushConstantSize, colors,
-            [.. specializations.Values.OrderBy(constant => constant.Layout.ConstantId)], stages);
+        return new(
+            [.. descriptors.Values],
+            pushConstantName,
+            [.. pushConstants.Values.OrderBy(member => member.Offset)],
+            pushConstantSize,
+            colors,
+            [.. specializations.Values.OrderBy(constant => constant.Layout.ConstantId)],
+            stages
+        );
     }
 }
 
@@ -94,12 +119,17 @@ internal sealed record ShaderPassReflection(
 /// <see cref="ShaderGraphDescription.ExecutionObserver"/>.</remarks>
 internal static class ShaderGraphPreflight
 {
-    private static readonly ShaderStageCache s_optimized = new(static (code, stage) =>
-    {
-        using var compiler = new VulkanShaderCompiler();
-        return compiler.CompileToSpirv(code, stage);
-    });
-    private static readonly ConditionalWeakTable<ShaderProgram, IReadOnlyDictionary<ShaderStage, ShaderInterface>> s_interfaces = new();
+    private static readonly ShaderStageCache s_optimized = new(
+        static (code, stage) =>
+        {
+            using var compiler = new VulkanShaderCompiler();
+            return compiler.CompileToSpirv(code, stage);
+        }
+    );
+    private static readonly ConditionalWeakTable<
+        ShaderProgram,
+        IReadOnlyDictionary<ShaderStage, ShaderInterface>
+    > s_interfaces = new();
 
     public static void Validate(ShaderGraphDescription graph)
     {
@@ -115,8 +145,15 @@ internal static class ShaderGraphPreflight
     private static IReadOnlyDictionary<ShaderStage, ShaderInterface> ReadInterfaces(ShaderProgram program)
     {
         s_optimized.TrimIfFull();
-        return program.Stages.ToDictionary(stage => stage.Key, stage => s_optimized.Read(stage.Key, stage.Value.Text,
-            spirv => new ShaderInterface(spirv, stage.Key, program.SpecializationConstants)));
+        return program.Stages.ToDictionary(
+            stage => stage.Key,
+            stage =>
+                s_optimized.Read(stage.Key, stage.Value.Text, spirv => new ShaderInterface(
+                    spirv,
+                    stage.Key,
+                    program.SpecializationConstants
+                ))
+        );
     }
 }
 
@@ -128,13 +165,17 @@ internal sealed class ShaderStageCache(Func<string, ShaderStage, byte[]> compile
 
     public void TrimIfFull()
     {
-        if (_entries.Count > MaximumCachedStages) _entries.Clear();
+        if (_entries.Count > MaximumCachedStages)
+            _entries.Clear();
     }
 
     public T Read<T>(ShaderStage stage, string code, Func<byte[], T> read)
     {
-        Lazy<byte[]> entry = _entries.GetOrAdd((stage, code),
-            static (key, factory) => new(() => factory(key.Item2, key.Item1)), compile);
+        Lazy<byte[]> entry = _entries.GetOrAdd(
+            (stage, code),
+            static (key, factory) => new(() => factory(key.Item2, key.Item1)),
+            compile
+        );
         try
         {
             return read(entry.Value);

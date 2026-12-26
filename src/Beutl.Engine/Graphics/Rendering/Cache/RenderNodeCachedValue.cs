@@ -9,7 +9,8 @@ internal sealed record RenderNodeCachedValue
         Rect bounds,
         EffectiveScale effectiveScale,
         PixelRect deviceBounds,
-        Vector deviceGridOffset = default)
+        Vector deviceGridOffset = default
+    )
     {
         ArgumentNullException.ThrowIfNull(target);
         if (!RenderRectValidation.IsFiniteNonNegative(bounds))
@@ -17,21 +18,24 @@ internal sealed record RenderNodeCachedValue
         if (effectiveScale.IsUnbounded)
             throw new ArgumentException("A cached value requires a concrete density.", nameof(effectiveScale));
         if (deviceBounds.Width < 0 || deviceBounds.Height < 0)
-            throw new ArgumentException("Cached value device bounds cannot have negative dimensions.", nameof(deviceBounds));
+            throw new ArgumentException(
+                "Cached value device bounds cannot have negative dimensions.",
+                nameof(deviceBounds)
+            );
         if (deviceBounds.Size != new PixelSize(target.Width, target.Height))
         {
             throw new ArgumentException(
                 "Cached value device bounds must match the backing target size.",
-                nameof(deviceBounds));
+                nameof(deviceBounds)
+            );
         }
-        PixelRect semanticDeviceBounds = PixelRect.FromRect(
-            bounds.Translate(deviceGridOffset),
-            effectiveScale.Value);
+        PixelRect semanticDeviceBounds = PixelRect.FromRect(bounds.Translate(deviceGridOffset), effectiveScale.Value);
         if (!DeviceBoundsValidation.Covers(deviceBounds, semanticDeviceBounds))
         {
             throw new ArgumentException(
                 "Cached value device bounds must contain its semantic bounds.",
-                nameof(deviceBounds));
+                nameof(deviceBounds)
+            );
         }
 
         Target = target;

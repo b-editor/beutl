@@ -36,12 +36,22 @@ public sealed class NodeGraphCatalogTests
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value!.NodeTypes.Select(type => type.Type), Does.Contain(nameof(ShaderFullscreenPassNode)).And.Contain("FilterEffectNode<Blur>"));
-            Assert.That(result.Value.NodeTypes.Single(type => type.Type == nameof(GeometryShapeNode)).DisplayName,
-                Is.EqualTo(GraphicsStrings.GeometryShapeNode));
-            Assert.That(result.Value.NodeTypes.Single(type => type.Type == "FactoryNode<DrawableBrush>").DisplayName,
-                Is.EqualTo(GraphicsStrings.DrawableBrushNode));
-            Assert.That(result.Value.NodeTypes.All(type => type.Members is null && type.Discriminator is null), Is.True);
+            Assert.That(
+                result.Value!.NodeTypes.Select(type => type.Type),
+                Does.Contain(nameof(ShaderFullscreenPassNode)).And.Contain("FilterEffectNode<Blur>")
+            );
+            Assert.That(
+                result.Value.NodeTypes.Single(type => type.Type == nameof(GeometryShapeNode)).DisplayName,
+                Is.EqualTo(GraphicsStrings.GeometryShapeNode)
+            );
+            Assert.That(
+                result.Value.NodeTypes.Single(type => type.Type == "FactoryNode<DrawableBrush>").DisplayName,
+                Is.EqualTo(GraphicsStrings.DrawableBrushNode)
+            );
+            Assert.That(
+                result.Value.NodeTypes.All(type => type.Members is null && type.Discriminator is null),
+                Is.True
+            );
             Assert.That(JsonSerializer.Serialize(result, JsonSerializerOptions.Web).Length, Is.LessThan(28_000));
         });
     }
@@ -62,13 +72,24 @@ public sealed class NodeGraphCatalogTests
             Assert.That(categories[nameof(GeometryShapeNode)], Is.EqualTo(NodeGraphStrings.Geometry));
             Assert.That(categories[nameof(TextNode)], Is.EqualTo(NodeGraphStrings.Drawing));
             Assert.That(categories[nameof(TransformNode)], Is.EqualTo(matrices));
-            Assert.That(categories[nameof(PreviewNode)], Is.EqualTo($"{NodeGraphStrings.ToolsAndValues}/{NodeGraphStrings.Debugging}"));
+            Assert.That(
+                categories[nameof(PreviewNode)],
+                Is.EqualTo($"{NodeGraphStrings.ToolsAndValues}/{NodeGraphStrings.Debugging}")
+            );
             Assert.That(categories["FilterEffectNode<Blur>"], Is.EqualTo(blur));
             Assert.That(categories["FilterEffectNode<CSharpScriptEffect>"], Is.EqualTo(scripts));
-            Assert.That(effects.NodeTypes.Select(node => node.Type), Is.EquivalentTo(new[]
-            {
-                "FilterEffectNode<Blur>", "FilterEffectNode<Sharpen>", "FilterEffectNode<RadialBlur>", "FilterEffectNode<Bokeh>"
-            }));
+            Assert.That(
+                effects.NodeTypes.Select(node => node.Type),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "FilterEffectNode<Blur>",
+                        "FilterEffectNode<Sharpen>",
+                        "FilterEffectNode<RadialBlur>",
+                        "FilterEffectNode<Bokeh>",
+                    }
+                )
+            );
         }
     }
 
@@ -76,7 +97,10 @@ public sealed class NodeGraphCatalogTests
     public void A_category_adds_members_and_the_ports_code_declares()
     {
         // Categories are the editor's menu names, in the UI language.
-        string shaders = NodeTypeCatalog.GetEntries(NodeGraphTestScene.Library).Single(entry => entry.Type == typeof(ShaderFullscreenPassNode)).Category;
+        string shaders = NodeTypeCatalog
+            .GetEntries(NodeGraphTestScene.Library)
+            .Single(entry => entry.Type == typeof(ShaderFullscreenPassNode))
+            .Category;
 
         ToolResult<ListNodeTypesResponse> result = s_tools.ListNodeTypes(category: shaders);
 
@@ -84,12 +108,36 @@ public sealed class NodeGraphCatalogTests
         NodeTypeSummary pass = result.Value!.NodeTypes.Single(type => type.Type == nameof(ShaderFullscreenPassNode));
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value.NodeTypes.All(type => type.Category.StartsWith(shaders, StringComparison.Ordinal)), Is.True);
-            Assert.That(result.Value.NodeTypes.Select(type => type.Type), Does.Contain(nameof(ShaderRepeatNode)), "A category takes in its subcategories.");
-            Assert.That(pass.Members!.Select(member => (member.Name, member.Kind)),
-                Is.SupersetOf(new[] { ("Code", "input"), ("Out.color", "output"), ("In.source", "input"), ("Padding", "input"), ("Error", "monitor") }));
-            Assert.That(pass.Members!.Single(member => member.Name == "Format").EnumValues, Does.Contain("RGBA16Float"));
-            Assert.That(pass.Members!.Single(member => member.Name == "Format").Default!.GetValue<string>(), Is.EqualTo("RGBA16Float"));
+            Assert.That(
+                result.Value.NodeTypes.All(type => type.Category.StartsWith(shaders, StringComparison.Ordinal)),
+                Is.True
+            );
+            Assert.That(
+                result.Value.NodeTypes.Select(type => type.Type),
+                Does.Contain(nameof(ShaderRepeatNode)),
+                "A category takes in its subcategories."
+            );
+            Assert.That(
+                pass.Members!.Select(member => (member.Name, member.Kind)),
+                Is.SupersetOf(
+                    new[]
+                    {
+                        ("Code", "input"),
+                        ("Out.color", "output"),
+                        ("In.source", "input"),
+                        ("Padding", "input"),
+                        ("Error", "monitor"),
+                    }
+                )
+            );
+            Assert.That(
+                pass.Members!.Single(member => member.Name == "Format").EnumValues,
+                Does.Contain("RGBA16Float")
+            );
+            Assert.That(
+                pass.Members!.Single(member => member.Name == "Format").Default!.GetValue<string>(),
+                Is.EqualTo("RGBA16Float")
+            );
             Assert.That(pass.Notes, Is.Not.Empty);
         });
     }
@@ -119,8 +167,10 @@ public sealed class NodeGraphCatalogTests
             Assert.That(guide.Guide, Does.Contain(IdentityHelper.WriteDiscriminator(typeof(NodeGraphDrawable))));
             Assert.That(guide.Guide, Does.Not.Contain("{NodeGraph"));
             Assert.That(JsonSerializer.Serialize(guide, JsonSerializerOptions.Web).Length, Is.LessThan(24_000));
-            Assert.That(guide.Examples.Select(example => example.Name),
-                Is.EquivalentTo(new[] { "animated-tint", "multi-pass-glow", "repeated-soften", "time-driven-wave" }));
+            Assert.That(
+                guide.Examples.Select(example => example.Name),
+                Is.EquivalentTo(new[] { "animated-tint", "multi-pass-glow", "repeated-soften", "time-driven-wave" })
+            );
         });
     }
 
@@ -132,14 +182,20 @@ public sealed class NodeGraphCatalogTests
     {
         using var scene = new NodeGraphTestScene();
         NodeGraphExample example = NodeGraphGuide.LoadExamples().Single(candidate => candidate.Name == name);
-        NodeGraphOperation[] operations = example.Operations.Deserialize<NodeGraphOperation[]>(JsonSerializerOptions.Web)!;
+        NodeGraphOperation[] operations = example.Operations.Deserialize<NodeGraphOperation[]>(
+            JsonSerializerOptions.Web
+        )!;
 
         ToolResult<EditNodeGraphResponse> result = scene.Edit(operations);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value!.Applied, Is.True, string.Join("; ", result.Value.Diagnostics.Select(d => d.Message)));
+            Assert.That(
+                result.Value!.Applied,
+                Is.True,
+                string.Join("; ", result.Value.Diagnostics.Select(d => d.Message))
+            );
             Assert.That(result.Value.Diagnostics, Is.Empty);
             Assert.That(result.Value.Created, Has.Count.EqualTo(operations.Count(operation => operation.Op == "add")));
         });

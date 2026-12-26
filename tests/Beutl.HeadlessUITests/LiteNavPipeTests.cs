@@ -31,12 +31,21 @@ public sealed class LiteNavPipeTests
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(10),
         };
-        var window = new Window { Content = button, Width = 200, Height = 200, Background = Brushes.White };
+        var window = new Window
+        {
+            Content = button,
+            Width = 200,
+            Height = 200,
+            Background = Brushes.White,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Rectangle pipe = button.GetVisualDescendants().OfType<Rectangle>().Single(r => r.Name == "PART_SelectedPipe");
+            Rectangle pipe = button
+                .GetVisualDescendants()
+                .OfType<Rectangle>()
+                .Single(r => r.Name == "PART_SelectedPipe");
 
             button.IsChecked = true;
             HeadlessTestHelpers.Render();
@@ -56,9 +65,11 @@ public sealed class LiteNavPipeTests
             button.IsChecked = false;
             await UntilDrawn(0);
 
-            Task UntilDrawn(int length) => HeadlessTestHelpers.WaitUntilAsync(
-                () => Math.Abs(DrawnLength(window, pipe, vertical) - length) <= 1,
-                message: $"The pipe was drawn {DrawnLength(window, pipe, vertical)} long instead of {length}.");
+            Task UntilDrawn(int length) =>
+                HeadlessTestHelpers.WaitUntilAsync(
+                    () => Math.Abs(DrawnLength(window, pipe, vertical) - length) <= 1,
+                    message: $"The pipe was drawn {DrawnLength(window, pipe, vertical)} long instead of {length}."
+                );
         }
         finally
         {
@@ -80,7 +91,8 @@ public sealed class LiteNavPipeTests
                 ? new PixelPoint((int)center.X, (int)center.Y + i)
                 : new PixelPoint((int)center.X + i, (int)center.Y);
             (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(frame, point);
-            if (r + g + b < 600) count++;
+            if (r + g + b < 600)
+                count++;
         }
 
         return count;

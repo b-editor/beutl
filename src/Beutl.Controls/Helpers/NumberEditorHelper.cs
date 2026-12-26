@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
-
 using Avalonia.Input;
 
 namespace Beutl;
@@ -9,8 +8,8 @@ namespace Beutl;
 public static class NumberEditorHelper
 {
     // Alt or Command makes a drag fine, a tenth as fast.
-    internal static bool IsFineModifier(KeyModifiers modifiers)
-        => modifiers.HasFlag(KeyModifiers.Alt) || modifiers.HasFlag(KeyModifiers.Meta);
+    internal static bool IsFineModifier(KeyModifiers modifiers) =>
+        modifiers.HasFlag(KeyModifiers.Alt) || modifiers.HasFlag(KeyModifiers.Meta);
 
     // The value rounded to a multiple of step, with no more decimals than the step has; a step of zero or less leaves
     // it as it is. A small negative value that rounds to zero gives 0, since a box would show -0 as "-0".
@@ -38,9 +37,10 @@ public static class NumberEditorHelper
         if (format is not null || !IsFloatingPoint<TValue>() || !(magnitude < 1e15))
             return Format(value, format);
 
-        int shown = magnitude is 0 or >= 1 || decimals < ShortDecimals
-            ? decimals
-            : Math.Min(1 - (int)Math.Floor(Math.Log10(magnitude)), 15);
+        int shown =
+            magnitude is 0 or >= 1 || decimals < ShortDecimals
+                ? decimals
+                : Math.Min(1 - (int)Math.Floor(Math.Log10(magnitude)), 15);
         return Format(Math.Round(number, shown, MidpointRounding.AwayFromZero), null);
     }
 
@@ -114,8 +114,7 @@ public static class NumberEditorHelper
     internal static bool TryParse<TValue>(ReadOnlySpan<char> text, [MaybeNullWhen(false)] out TValue value)
         where TValue : INumberBase<TValue>
     {
-        return TryParseNumber(text, out value)
-            || NumericExpressionEvaluator.TryEvaluate(text, out value);
+        return TryParseNumber(text, out value) || NumericExpressionEvaluator.TryEvaluate(text, out value);
     }
 
     internal static bool TryParseNumber<TValue>(ReadOnlySpan<char> text, [MaybeNullWhen(false)] out TValue value)
@@ -128,16 +127,19 @@ public static class NumberEditorHelper
     }
 
     internal static bool IsFloatingPoint<TValue>()
-        where TValue : INumberBase<TValue>
-        => DecimalStyle<TValue>.Value == NumberStyles.Float;
+        where TValue : INumberBase<TValue> => DecimalStyle<TValue>.Value == NumberStyles.Float;
 
     private static class DecimalStyle<TValue>
         where TValue : INumberBase<TValue>
     {
-        public static readonly NumberStyles Value =
-            TValue.TryParse("0.5", NumberStyles.Float, CultureInfo.InvariantCulture, out _)
-                ? NumberStyles.Float
-                : NumberStyles.Integer;
+        public static readonly NumberStyles Value = TValue.TryParse(
+            "0.5",
+            NumberStyles.Float,
+            CultureInfo.InvariantCulture,
+            out _
+        )
+            ? NumberStyles.Float
+            : NumberStyles.Integer;
     }
 
     // A uniform editor can apply the same value to the other components even when this one stayed the same.
@@ -146,11 +148,11 @@ public static class NumberEditorHelper
         string? oldText,
         [NotNullWhen(true)] out TValue? newValue,
         [NotNullWhen(true)] out TValue? oldValue,
-        bool allowSameValue = false)
+        bool allowSameValue = false
+    )
         where TValue : INumber<TValue>
     {
-        if (TryParse<TValue>(newText, out newValue)
-            && newValue is not null)
+        if (TryParse<TValue>(newText, out newValue) && newValue is not null)
         {
             if (!TryParse<TValue>(oldText, out oldValue) || oldValue is null)
             {
@@ -165,7 +167,12 @@ public static class NumberEditorHelper
         return false;
     }
 
-    internal static TValue StepByWheel<TValue>(TValue value, PointerWheelEventArgs e, TValue largeChange, TValue smallChange)
+    internal static TValue StepByWheel<TValue>(
+        TValue value,
+        PointerWheelEventArgs e,
+        TValue largeChange,
+        TValue smallChange
+    )
         where TValue : INumber<TValue>
     {
         TValue delta = largeChange;
@@ -180,7 +187,7 @@ public static class NumberEditorHelper
         {
             < 0 => AddPreservingScale(value, -delta),
             > 0 => AddPreservingScale(value, delta),
-            _ => value
+            _ => value,
         };
     }
 
@@ -198,12 +205,11 @@ public static class NumberEditorHelper
     // Zero and the property's default are reference points, including fast scrubs past either.
     // Staying at a reference (e.g. a clamped lower bound) does not repeat the feedback.
     internal static bool CrossedHapticReference<TValue>(TValue oldValue, TValue newValue, TValue reference)
-        where TValue : INumber<TValue>
-        => CrossedReference(oldValue, newValue, TValue.Zero)
-            || (reference != TValue.Zero && CrossedReference(oldValue, newValue, reference));
+        where TValue : INumber<TValue> =>
+        CrossedReference(oldValue, newValue, TValue.Zero)
+        || (reference != TValue.Zero && CrossedReference(oldValue, newValue, reference));
 
     private static bool CrossedReference<TValue>(TValue oldValue, TValue newValue, TValue reference)
-        where TValue : INumber<TValue>
-        => (oldValue < reference && newValue >= reference)
-            || (oldValue > reference && newValue <= reference);
+        where TValue : INumber<TValue> =>
+        (oldValue < reference && newValue >= reference) || (oldValue > reference && newValue <= reference);
 }

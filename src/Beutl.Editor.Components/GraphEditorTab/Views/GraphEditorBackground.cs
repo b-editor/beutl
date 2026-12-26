@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using Avalonia.Media;
-
 using Beutl.Editor.Components.Helpers;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
@@ -10,9 +9,12 @@ public sealed partial class GraphEditorBackground : GraphEditorRulerControl
     [GeneratedStyledProperty]
     public partial bool IsSpeedGraph { get; set; }
 
-    public static readonly DirectProperty<GraphEditorBackground, Size> ViewportProperty
-        = AvaloniaProperty.RegisterDirect<GraphEditorBackground, Size>(
-            nameof(Viewport), o => o.Viewport, (o, v) => o.Viewport = v);
+    public static readonly DirectProperty<GraphEditorBackground, Size> ViewportProperty =
+        AvaloniaProperty.RegisterDirect<GraphEditorBackground, Size>(
+            nameof(Viewport),
+            o => o.Viewport,
+            (o, v) => o.Viewport = v
+        );
 
     private Size _viewport;
 
@@ -22,9 +24,7 @@ public sealed partial class GraphEditorBackground : GraphEditorRulerControl
     }
 
     public GraphEditorBackground()
-        : base("GraphEditorGridLineBrush")
-    {
-    }
+        : base("GraphEditorGridLineBrush") { }
 
     public Size Viewport
     {
@@ -45,7 +45,8 @@ public sealed partial class GraphEditorBackground : GraphEditorRulerControl
         var viewport = new Rect((Point)Offset, _viewport);
 
         double originY = Baseline;
-        if (!(Scale > 0) || !double.IsFinite(Scale) || !double.IsFinite(originY)) return;
+        if (!(Scale > 0) || !double.IsFinite(Scale) || !double.IsFinite(originY))
+            return;
         foreach (var (_, y) in MajorTicks(viewport.Top, viewport.Bottom))
         {
             if (y >= viewport.Top && y <= viewport.Bottom)
@@ -58,7 +59,8 @@ public sealed partial class GraphEditorBackground : GraphEditorRulerControl
                 }
         }
 
-        if (IsSpeedGraph) return;
+        if (IsSpeedGraph)
+            return;
 
         using (context.PushOpacity(0.1))
         {
@@ -66,9 +68,7 @@ public sealed partial class GraphEditorBackground : GraphEditorRulerControl
             double maxY = originY - maxPixel;
             if (double.IsFinite(maxY) && maxY >= 0)
             {
-                context.FillRectangle(
-                    Brush,
-                    new Rect(viewport.Left, 0, viewport.Width, maxY));
+                context.FillRectangle(Brush, new Rect(viewport.Left, 0, viewport.Width, maxY));
             }
 
             double minPixel = Minimum * Scale;
@@ -77,7 +77,8 @@ public sealed partial class GraphEditorBackground : GraphEditorRulerControl
             {
                 context.FillRectangle(
                     Brush,
-                    new Rect(new Point(viewport.Left, minY), new Point(viewport.Right, viewport.Bottom)));
+                    new Rect(new Point(viewport.Left, minY), new Point(viewport.Right, viewport.Bottom))
+                );
             }
         }
     }

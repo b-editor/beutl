@@ -52,13 +52,20 @@ internal static class HtmlCompositionWriter
     // Two seconds that differ by less than this are the same, as far as a file that is written with six places goes.
     public const double Tolerance = 2e-6;
 
-    private static readonly JsonSerializerOptions s_readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions s_readable = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     /// <summary>Applies the edits to the text of a composition.</summary>
     /// <param name="html">The text of the file.</param>
     /// <param name="edits">What to change, by clip id.</param>
     /// <param name="mediaLength">As for <see cref="HtmlCompositionReader.Read(string, Func{string, double?}?)"/>.</param>
-    public static HtmlWriteResult Apply(string html, IReadOnlyList<HtmlClipEdit> edits, Func<string, double?>? mediaLength = null)
+    public static HtmlWriteResult Apply(
+        string html,
+        IReadOnlyList<HtmlClipEdit> edits,
+        Func<string, double?>? mediaLength = null
+    )
     {
         ArgumentNullException.ThrowIfNull(html);
         ArgumentNullException.ThrowIfNull(edits);
@@ -100,21 +107,30 @@ internal static class HtmlCompositionWriter
 
             if (edit.MediaStart is { } mediaStart && info.Kind is HtmlClipKind.Video or HtmlClipKind.Audio)
             {
-                string name = element.Has("data-media-start") || !element.Has("data-playback-start") ? "data-media-start" : "data-playback-start";
+                string name =
+                    element.Has("data-media-start") || !element.Has("data-playback-start")
+                        ? "data-media-start"
+                        : "data-playback-start";
                 if (!SameSeconds(info.MediaStart ?? 0, mediaStart) || !element.Has(name) && mediaStart != 0)
                 {
                     patches.SetAttribute(element, name, FormatSeconds(mediaStart));
                 }
             }
 
-            if (edit.PlaybackRate is { } rate && info.Kind is HtmlClipKind.Video or HtmlClipKind.Audio
-                && !SameSeconds(info.PlaybackRate ?? 1, rate))
+            if (
+                edit.PlaybackRate is { } rate
+                && info.Kind is HtmlClipKind.Video or HtmlClipKind.Audio
+                && !SameSeconds(info.PlaybackRate ?? 1, rate)
+            )
             {
                 patches.SetAttribute(element, "data-playback-rate", FormatSeconds(rate));
             }
 
-            if (edit.Volume is { } volume && info.Kind is HtmlClipKind.Video or HtmlClipKind.Audio
-                && !SameSeconds(info.Volume ?? 1, volume))
+            if (
+                edit.Volume is { } volume
+                && info.Kind is HtmlClipKind.Video or HtmlClipKind.Audio
+                && !SameSeconds(info.Volume ?? 1, volume)
+            )
             {
                 patches.SetAttribute(element, "data-volume", FormatSeconds(volume));
             }
@@ -125,21 +141,27 @@ internal static class HtmlCompositionWriter
 
     // Where each clip starts once the edits are made: a clip that is edited starts where it is asked to, and one that follows a clip
     // starts where that one ends, wherever its end then is.
-    internal static Dictionary<string, double?> ResolveStarts(HtmlComposition composition, Dictionary<string, HtmlClipEdit> edits)
+    internal static Dictionary<string, double?> ResolveStarts(
+        HtmlComposition composition,
+        Dictionary<string, HtmlClipEdit> edits
+    )
     {
         var inputs = new List<HtmlCompositionReader.StartInput>(composition.Clips.Count);
         foreach (HtmlClipInfo clip in composition.Clips)
         {
             edits.TryGetValue(clip.Id, out HtmlClipEdit? edit);
             double? duration = edit?.Duration ?? clip.Duration;
-            inputs.Add(edit?.Start is { } start
-                ? new HtmlCompositionReader.StartInput(clip.Id, true, null, start, duration)
-                : new HtmlCompositionReader.StartInput(
-                    clip.Id,
-                    clip.ReferenceId is not null || clip.IsStartResolved,
-                    clip.ReferenceId,
-                    clip.ReferenceId is null ? clip.Start : clip.ReferenceOffset,
-                    duration));
+            inputs.Add(
+                edit?.Start is { } start
+                    ? new HtmlCompositionReader.StartInput(clip.Id, true, null, start, duration)
+                    : new HtmlCompositionReader.StartInput(
+                        clip.Id,
+                        clip.ReferenceId is not null || clip.IsStartResolved,
+                        clip.ReferenceId,
+                        clip.ReferenceId is null ? clip.Start : clip.ReferenceOffset,
+                        duration
+                    )
+            );
         }
 
         return HtmlCompositionReader.ResolveStarts(inputs, []);
@@ -149,13 +171,24 @@ internal static class HtmlCompositionWriter
     // file can be away for now. A start that leads to a clip that is gone, or back to the clip itself, never can.
     private static HashSet<string> FindFollowers(HtmlComposition composition, Dictionary<string, HtmlClipEdit> edits)
     {
-        IEnumerable<HtmlCompositionReader.StartInput> inputs = composition.Clips.Select(clip => new HtmlCompositionReader.StartInput(
-            clip.Id,
-            clip.ReferenceId is not null || clip.IsStartResolved,
-            clip.ReferenceId,
-            Value: 0,
-            edits.GetValueOrDefault(clip.Id)?.Duration ?? clip.Duration ?? (clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? 0 : null)));
-        return [.. HtmlCompositionReader.ResolveStarts([.. inputs], []).Where(start => start.Value is not null).Select(start => start.Key)];
+        IEnumerable<HtmlCompositionReader.StartInput> inputs = composition.Clips.Select(
+            clip => new HtmlCompositionReader.StartInput(
+                clip.Id,
+                clip.ReferenceId is not null || clip.IsStartResolved,
+                clip.ReferenceId,
+                Value: 0,
+                edits.GetValueOrDefault(clip.Id)?.Duration
+                    ?? clip.Duration
+                    ?? (clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? 0 : null)
+            )
+        );
+        return
+        [
+            .. HtmlCompositionReader
+                .ResolveStarts([.. inputs], [])
+                .Where(start => start.Value is not null)
+                .Select(start => start.Key),
+        ];
     }
 
     private static void EditTiming(
@@ -167,7 +200,8 @@ internal static class HtmlCompositionWriter
         HtmlClipInfo info,
         HtmlElement element,
         HtmlClipEdit edit,
-        List<string> problems)
+        List<string> problems
+    )
     {
         if (edit.Start is { } start)
         {
@@ -175,10 +209,18 @@ internal static class HtmlCompositionWriter
             if (info.ReferenceId is { } reference && followers.Contains(info.Id))
             {
                 HtmlClipInfo? followed = composition.Clips.FirstOrDefault(c => c.Id == reference);
-                double? followedDuration = followed is null ? null : edits.GetValueOrDefault(reference)?.Duration ?? followed.Duration;
-                if (followed is null || followedDuration is null || effectiveStarts.GetValueOrDefault(reference) is not { } followedStart)
+                double? followedDuration = followed is null
+                    ? null
+                    : edits.GetValueOrDefault(reference)?.Duration ?? followed.Duration;
+                if (
+                    followed is null
+                    || followedDuration is null
+                    || effectiveStarts.GetValueOrDefault(reference) is not { } followedStart
+                )
                 {
-                    problems.Add($"The clip '{info.Id}' follows '{reference}', whose end is not known; its start is not changed.");
+                    problems.Add(
+                        $"The clip '{info.Id}' follows '{reference}', whose end is not known; its start is not changed."
+                    );
                 }
                 else
                 {
@@ -226,7 +268,11 @@ internal static class HtmlCompositionWriter
 
         string raw = element.Document.Text.Substring(style.ValueStart, style.ValueEnd - style.ValueStart);
         System.Text.RegularExpressions.Match existing = System.Text.RegularExpressions.Regex.Match(
-            raw, @"(?<![\w-])z-index\s*:\s*[^;]*", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.RightToLeft);
+            raw,
+            @"(?<![\w-])z-index\s*:\s*[^;]*",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                | System.Text.RegularExpressions.RegexOptions.RightToLeft
+        );
         if (existing.Success)
         {
             // Only the value, so a comment or an order of declarations in the attribute is kept.
@@ -243,7 +289,12 @@ internal static class HtmlCompositionWriter
                 valueEnd--;
             }
 
-            patches.ReplaceInValue(style, style.ValueStart + valueStart, style.ValueStart + valueEnd, $"{z.ToString(CultureInfo.InvariantCulture)}{suffix}");
+            patches.ReplaceInValue(
+                style,
+                style.ValueStart + valueStart,
+                style.ValueStart + valueEnd,
+                $"{z.ToString(CultureInfo.InvariantCulture)}{suffix}"
+            );
             return;
         }
 
@@ -254,7 +305,10 @@ internal static class HtmlCompositionWriter
             last--;
         }
 
-        string addition = last == 0 ? declaration : raw[last - 1] == ';' ? $" {declaration};" : $"; {declaration}";
+        string addition =
+            last == 0 ? declaration
+            : raw[last - 1] == ';' ? $" {declaration};"
+            : $"; {declaration}";
         patches.ReplaceInValue(style, style.ValueStart + last, style.ValueStart + last, addition);
     }
 
@@ -264,7 +318,11 @@ internal static class HtmlCompositionWriter
         ArgumentNullException.ThrowIfNull(html);
         HtmlDocument document = HtmlDocument.Parse(html);
         return FindClipElements(document, HtmlCompositionReader.FindRoot(document))
-            .ToDictionary(clip => clip.Key, clip => html[clip.Value.Start..clip.Value.StartTagEnd], StringComparer.Ordinal);
+            .ToDictionary(
+                clip => clip.Key,
+                clip => html[clip.Value.Start..clip.Value.StartTagEnd],
+                StringComparer.Ordinal
+            );
     }
 
     /// <summary>
@@ -273,14 +331,19 @@ internal static class HtmlCompositionWriter
     /// <param name="html">The text of the file.</param>
     /// <param name="writes">The start tags before and after each write, by the id of the clip, with the last write first.</param>
     /// <returns>The text, and the ids of the clips whose tags are others in it.</returns>
-    public static (string Text, IReadOnlyCollection<string> ClipIds) TakeBack(string html, ILookup<string, (string Before, string After)> writes)
+    public static (string Text, IReadOnlyCollection<string> ClipIds) TakeBack(
+        string html,
+        ILookup<string, (string Before, string After)> writes
+    )
     {
         ArgumentNullException.ThrowIfNull(html);
         ArgumentNullException.ThrowIfNull(writes);
         HtmlDocument document = HtmlDocument.Parse(html);
         var patches = new PatchSet(html);
         var clipIds = new List<string>();
-        foreach ((string id, HtmlElement element) in FindClipElements(document, HtmlCompositionReader.FindRoot(document)))
+        foreach (
+            (string id, HtmlElement element) in FindClipElements(document, HtmlCompositionReader.FindRoot(document))
+        )
         {
             if (!writes.Contains(id))
             {
@@ -440,7 +503,8 @@ internal static class HtmlCompositionWriter
                         attribute,
                         attribute.ValueStart + decoded.RawIndex(declaration.DefaultStart),
                         attribute.ValueStart + decoded.RawIndex(declaration.DefaultEnd),
-                        json);
+                        json
+                    );
                 }
                 else
                 {
@@ -461,7 +525,13 @@ internal static class HtmlCompositionWriter
     }
 
     // One object of the array of a data-composition-variables, with where its default is in the text of the attribute.
-    private sealed record JsonDeclaration(string Id, int DefaultStart, int DefaultEnd, int ClosingBrace, bool HasMembers);
+    private sealed record JsonDeclaration(
+        string Id,
+        int DefaultStart,
+        int DefaultEnd,
+        int ClosingBrace,
+        bool HasMembers
+    );
 
     private static List<JsonDeclaration> ReadDeclarations(string json)
     {
@@ -471,7 +541,10 @@ internal static class HtmlCompositionWriter
         int CharOffset(long byteOffset) => Encoding.UTF8.GetCharCount(bytes, 0, (int)byteOffset);
         try
         {
-            var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            var reader = new Utf8JsonReader(
+                bytes,
+                new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }
+            );
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartArray)
             {
                 return found;
@@ -486,7 +559,8 @@ internal static class HtmlCompositionWriter
                 }
 
                 string? id = null;
-                int defaultStart = -1, defaultEnd = -1;
+                int defaultStart = -1,
+                    defaultEnd = -1;
                 bool hasMembers = false;
                 while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
                 {
@@ -515,7 +589,15 @@ internal static class HtmlCompositionWriter
                 // The object ended: its closing brace is the byte just before what the reader has consumed.
                 if (id is { Length: > 0 })
                 {
-                    found.Add(new JsonDeclaration(id, defaultStart, defaultEnd, CharOffset(reader.BytesConsumed - 1), hasMembers));
+                    found.Add(
+                        new JsonDeclaration(
+                            id,
+                            defaultStart,
+                            defaultEnd,
+                            CharOffset(reader.BytesConsumed - 1),
+                            hasMembers
+                        )
+                    );
                 }
             }
         }
@@ -581,16 +663,45 @@ internal static class HtmlCompositionWriter
             string name = raw.Substring(start + 1, end - start - 1);
             switch (name)
             {
-                case "quot": decoded = '"'; break;
-                case "amp": decoded = '&'; break;
-                case "lt": decoded = '<'; break;
-                case "gt": decoded = '>'; break;
-                case "apos": decoded = '\''; break;
+                case "quot":
+                    decoded = '"';
+                    break;
+                case "amp":
+                    decoded = '&';
+                    break;
+                case "lt":
+                    decoded = '<';
+                    break;
+                case "gt":
+                    decoded = '>';
+                    break;
+                case "apos":
+                    decoded = '\'';
+                    break;
                 default:
-                    if (name.Length > 1 && name[0] == '#'
-                        && (name[1] is 'x' or 'X'
-                            ? int.TryParse(name.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int hex) && hex is > 0 and < 0xFFFF && (decoded = (char)hex) != 0
-                            : int.TryParse(name.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number is > 0 and < 0xFFFF && (decoded = (char)number) != 0))
+                    if (
+                        name.Length > 1
+                        && name[0] == '#'
+                        && (
+                            name[1] is 'x' or 'X'
+                                ? int.TryParse(
+                                    name.AsSpan(2),
+                                    NumberStyles.HexNumber,
+                                    CultureInfo.InvariantCulture,
+                                    out int hex
+                                )
+                                    && hex is > 0 and < 0xFFFF
+                                    && (decoded = (char)hex) != 0
+                                : int.TryParse(
+                                    name.AsSpan(1),
+                                    NumberStyles.None,
+                                    CultureInfo.InvariantCulture,
+                                    out int number
+                                )
+                                    && number is > 0 and < 0xFFFF
+                                    && (decoded = (char)number) != 0
+                        )
+                    )
                     {
                         break;
                     }
@@ -661,13 +772,16 @@ internal static class HtmlCompositionWriter
 
             string raw = text.Substring(attribute.ValueStart, attribute.ValueEnd - attribute.ValueStart);
             string merged = string.Concat(
-                raw.AsSpan(0, start - attribute.ValueStart), EncodeForAttribute(replacement, '"'), raw.AsSpan(end - attribute.ValueStart));
+                raw.AsSpan(0, start - attribute.ValueStart),
+                EncodeForAttribute(replacement, '"'),
+                raw.AsSpan(end - attribute.ValueStart)
+            );
             Replace(attribute.ValueStart, attribute.ValueEnd, NeedsQuotes(merged) ? "\"" + merged + "\"" : merged);
         }
 
         // What an attribute value may not hold when it has no quotes, and that it may not be empty.
-        private static bool NeedsQuotes(string value)
-            => value.Length == 0 || value.AsSpan().IndexOfAny(" \t\r\n\f\"'=<>`") >= 0;
+        private static bool NeedsQuotes(string value) =>
+            value.Length == 0 || value.AsSpan().IndexOfAny(" \t\r\n\f\"'=<>`") >= 0;
 
         public string Apply()
         {
@@ -677,8 +791,11 @@ internal static class HtmlCompositionWriter
             }
 
             // Insertions at one place go in the order they were made; the rest from the end, so that places stay good.
-            var ordered = _patches.Select((p, index) => (p.Start, p.End, p.Text, Index: index))
-                .OrderByDescending(p => p.Start).ThenByDescending(p => p.Index).ToList();
+            var ordered = _patches
+                .Select((p, index) => (p.Start, p.End, p.Text, Index: index))
+                .OrderByDescending(p => p.Start)
+                .ThenByDescending(p => p.Index)
+                .ToList();
             var builder = new StringBuilder(text);
             int floor = int.MaxValue;
             foreach ((int start, int end, string replacement, _) in ordered)

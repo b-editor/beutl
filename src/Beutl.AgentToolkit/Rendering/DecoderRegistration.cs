@@ -29,7 +29,9 @@ public static class DecoderRegistration
             }
 
             // HTML clips are drawn by CEF in a worker. Nobody is there to ask, so it is downloaded when a page first needs it.
-            decoders.HtmlPages ??= new CefHtmlPageProvider(new AutomaticCefInstallPolicy(components.Register(new CefComponent())));
+            decoders.HtmlPages ??= new CefHtmlPageProvider(
+                new AutomaticCefInstallPolicy(components.Register(new CefComponent()))
+            );
         }
     }
 }

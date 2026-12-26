@@ -41,8 +41,11 @@ public sealed class DrawableDecoratorReplayTests
                 fresh.Render(fresh.Compositor.EvaluateGraphics(time));
                 using Bitmap expected = fresh.Snapshot();
 
-                Assert.That(expected.GetPixelSpan().SequenceEqual(first.GetPixelSpan()), Is.False,
-                    "The animated transform must visibly change the frame.");
+                Assert.That(
+                    expected.GetPixelSpan().SequenceEqual(first.GetPixelSpan()),
+                    Is.False,
+                    "The animated transform must visibly change the frame."
+                );
                 GoldenImageHarness.AssertByteIdentical(expected, actual);
             }
         });
@@ -50,7 +53,13 @@ public sealed class DrawableDecoratorReplayTests
 
     private static SceneRenderer CreateRenderer(Scene scene, float outputScale)
     {
-        return new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Delivery, outputScale, disableResourceShare: true)
+        return new SceneRenderer(
+            scene,
+            TestFonts.RenderServices,
+            RenderIntent.Delivery,
+            outputScale,
+            disableResourceShare: true
+        )
         {
             CacheOptions = RenderCacheOptions.Disabled,
         };
@@ -76,15 +85,29 @@ public sealed class DrawableDecoratorReplayTests
             parameter = transform.Rotation;
         }
 
-        parameter.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        parameter.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = scaleTransform ? 100 : 0 } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = scaleTransform ? 150 : 30 } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = scaleTransform ? 75 : -20 } },
-            },
-        });
+                KeyFrames =
+                {
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.Zero },
+                        Value = { Value = scaleTransform ? 100 : 0 },
+                    },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1) },
+                        Value = { Value = scaleTransform ? 150 : 30 },
+                    },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(2) },
+                        Value = { Value = scaleTransform ? 75 : -20 },
+                    },
+                },
+            }
+        );
 
         var scene = new Scene(256, 144, "decorator") { Uri = new Uri("file:///decorator/scene") };
         var element = new Element

@@ -12,10 +12,20 @@ public class EditorSpeedIntegralTests
     {
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(60000) }, Value = { Value = 300 }, Easing = { Value = new LinearEasing() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(60000) },
+                Value = { Value = 300 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         var editor = new EditorSpeedIntegral(animation, 48000);
 
-        EditorSpeedIntegral.Estimate estimate = editor.Integrate(MediaTime.FromSeconds(30000), MediaTime.FromSeconds(30002));
+        EditorSpeedIntegral.Estimate estimate = editor.Integrate(
+            MediaTime.FromSeconds(30000),
+            MediaTime.FromSeconds(30002)
+        );
 
         Assert.Multiple(() =>
         {
@@ -27,8 +37,8 @@ public class EditorSpeedIntegralTests
     private static IEnumerable<object[]> Curves()
     {
         foreach (string kind in new[] { "linear", "quadratic", "bounce", "elastic", "hold", "spline" })
-            foreach (double time in new[] { 0.0123456, 0.75, 2.3, 4.75 })
-                yield return [kind, time];
+        foreach (double time in new[] { 0.0123456, 0.75, 2.3, 4.75 })
+            yield return [kind, time];
     }
 
     [TestCaseSource(nameof(Curves))]
@@ -41,13 +51,36 @@ public class EditorSpeedIntegralTests
             "elastic" => new ElasticEaseOut(),
             "hold" => new HoldEasing(),
             "spline" => new SplineEasing(0.2f, 0.8f, 0.7f, 0.1f),
-            _ => new LinearEasing()
+            _ => new LinearEasing(),
         };
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(-0.75) }, Value = { Value = 175 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.4) }, Value = { Value = 50 }, Easing = { Value = easing } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.75) }, Value = { Value = 300 }, Easing = { Value = easing } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4.2) }, Value = { Value = 100 }, Easing = { Value = easing } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(-0.75) }, Value = { Value = 175 } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(0.4) },
+                Value = { Value = 50 },
+                Easing = { Value = easing },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1.75) },
+                Value = { Value = 300 },
+                Easing = { Value = easing },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(4.2) },
+                Value = { Value = 100 },
+                Easing = { Value = easing },
+            }
+        );
         const int SampleRate = 44100;
         var editor = new EditorSpeedIntegral(animation, SampleRate);
         MediaTime time = MediaTime.FromSeconds(seconds);
@@ -63,7 +96,11 @@ public class EditorSpeedIntegralTests
         Assert.Multiple(() =>
         {
             Assert.That(sum, Is.EqualTo(estimate.Seconds).Within(estimate.Error + 1e-7));
-            Assert.That(estimate.Error, Is.LessThan(0.002), "The allowance must remain useful for interactive trimming.");
+            Assert.That(
+                estimate.Error,
+                Is.LessThan(0.002),
+                "The allowance must remain useful for interactive trimming."
+            );
         });
     }
 }

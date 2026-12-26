@@ -45,7 +45,8 @@ internal sealed partial class NodeRecordingTransaction
             if (fanOutViolation)
             {
                 throw new InvalidOperationException(
-                    "A target-effect render fragment cannot be consumed or published more than once.");
+                    "A target-effect render fragment cannot be consumed or published more than once."
+                );
             }
         }
         finally
@@ -54,8 +55,7 @@ internal sealed partial class NodeRecordingTransaction
         }
     }
 
-    private static InvariantScratch RentScratch()
-        => t_scratch ??= new InvariantScratch();
+    private static InvariantScratch RentScratch() => t_scratch ??= new InvariantScratch();
 
     private static void ReturnScratch(InvariantScratch scratch)
     {
@@ -73,40 +73,42 @@ internal sealed partial class NodeRecordingTransaction
     }
 
     // Drop is not transitive and a parent never receives handles to a child's internal fragments.
-    private void ValidateNoOrphanedTargetEffects(
-        HashSet<RenderFragmentReference> reachable)
+    private void ValidateNoOrphanedTargetEffects(HashSet<RenderFragmentReference> reachable)
     {
         foreach (RecordedRenderFragmentEntry entry in Fragments)
         {
             RenderFragmentReference reference = entry.Reference;
-            if (!ReferenceEquals(entry.Origin, _origin)
+            if (
+                !ReferenceEquals(entry.Origin, _origin)
                 || !IsTargetEffect(reference.Kind)
                 || reachable.Contains(reference)
-                || _dropped?.Contains(reference) == true)
+                || _dropped?.Contains(reference) == true
+            )
             {
                 continue;
             }
 
             throw new InvalidOperationException(
                 "A recorded target-effect fragment was neither published nor consumed. "
-                + "Publish it, wrap it in a fragment you publish, or call Drop to abandon it "
-                + $"deliberately. Fragment kind: {reference.Kind}; recorded by: "
-                + $"{entry.Origin.GetType().FullName}.");
+                    + "Publish it, wrap it in a fragment you publish, or call Drop to abandon it "
+                    + $"deliberately. Fragment kind: {reference.Kind}; recorded by: "
+                    + $"{entry.Origin.GetType().FullName}."
+            );
         }
     }
 
-    private static bool IsTargetEffect(RenderFragmentKind kind)
-        => kind is RenderFragmentKind.TargetCommand
-            or RenderFragmentKind.RawTargetCommand
-            or RenderFragmentKind.TargetScope
-            or RenderFragmentKind.RawTargetScope
-            or RenderFragmentKind.TargetLayerScope;
+    private static bool IsTargetEffect(RenderFragmentKind kind) =>
+        kind
+            is RenderFragmentKind.TargetCommand
+                or RenderFragmentKind.RawTargetCommand
+                or RenderFragmentKind.TargetScope
+                or RenderFragmentKind.RawTargetScope
+                or RenderFragmentKind.TargetLayerScope;
 
     private sealed class InvariantScratch
     {
         public HashSet<RenderFragmentReference> Reachable { get; } = new(ReferenceEqualityComparer.Instance);
 
-        public HashSet<RenderFragmentReference> FanOutRestricted { get; } =
-            new(ReferenceEqualityComparer.Instance);
+        public HashSet<RenderFragmentReference> FanOutRestricted { get; } = new(ReferenceEqualityComparer.Instance);
     }
 }

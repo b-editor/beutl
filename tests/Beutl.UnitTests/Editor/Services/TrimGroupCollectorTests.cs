@@ -14,7 +14,11 @@ public class TrimGroupCollectorTests
     [SetUp]
     public void Setup()
     {
-        _harness = new SceneHistoryHarness("beutl_trimcollect", start: MediaTime.Zero, duration: MediaTime.FromSeconds(30));
+        _harness = new SceneHistoryHarness(
+            "beutl_trimcollect",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(30)
+        );
         _scene = _harness.Scene;
     }
 
@@ -24,8 +28,8 @@ public class TrimGroupCollectorTests
         _harness.Dispose();
     }
 
-    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
-        => _harness.AddElement(start, length, zIndex);
+    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0) =>
+        _harness.AddElement(start, length, zIndex);
 
     // --- CollectRollPairs ---
 
@@ -36,7 +40,10 @@ public class TrimGroupCollectorTests
         Element back = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(3));
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [front], MediaTime.FromSeconds(2));
+            _scene,
+            [front],
+            MediaTime.FromSeconds(2)
+        );
 
         Assert.That(pairs, Is.EqualTo(new[] { new ElementTrimPair(front, back) }));
     }
@@ -48,7 +55,10 @@ public class TrimGroupCollectorTests
         Element back = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(3));
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [back], MediaTime.FromSeconds(2));
+            _scene,
+            [back],
+            MediaTime.FromSeconds(2)
+        );
 
         Assert.That(pairs, Is.EqualTo(new[] { new ElementTrimPair(front, back) }));
     }
@@ -60,7 +70,10 @@ public class TrimGroupCollectorTests
         Element back = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(3));
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [front, back], MediaTime.FromSeconds(2));
+            _scene,
+            [front, back],
+            MediaTime.FromSeconds(2)
+        );
 
         Assert.That(pairs, Is.EqualTo(new[] { new ElementTrimPair(front, back) }));
     }
@@ -74,13 +87,15 @@ public class TrimGroupCollectorTests
         Element backB = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(3), zIndex: 1);
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [frontA, frontB], MediaTime.FromSeconds(2));
+            _scene,
+            [frontA, frontB],
+            MediaTime.FromSeconds(2)
+        );
 
-        Assert.That(pairs, Is.EquivalentTo(new[]
-        {
-            new ElementTrimPair(frontA, backA),
-            new ElementTrimPair(frontB, backB)
-        }));
+        Assert.That(
+            pairs,
+            Is.EquivalentTo(new[] { new ElementTrimPair(frontA, backA), new ElementTrimPair(frontB, backB) })
+        );
     }
 
     [Test]
@@ -92,7 +107,10 @@ public class TrimGroupCollectorTests
         AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), zIndex: 1);
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [frontA, offBoundary], MediaTime.FromSeconds(2));
+            _scene,
+            [frontA, offBoundary],
+            MediaTime.FromSeconds(2)
+        );
 
         Assert.That(pairs, Is.EqualTo(new[] { new ElementTrimPair(frontA, backA) }));
     }
@@ -105,7 +123,10 @@ public class TrimGroupCollectorTests
         Element lonely = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), zIndex: 1);
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [frontA, lonely], MediaTime.FromSeconds(2));
+            _scene,
+            [frontA, lonely],
+            MediaTime.FromSeconds(2)
+        );
 
         Assert.That(pairs, Is.EqualTo(new[] { new ElementTrimPair(frontA, backA) }));
     }
@@ -120,7 +141,10 @@ public class TrimGroupCollectorTests
         lockedBack.IsLocked.Value = true;
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [frontA, frontB], MediaTime.FromSeconds(2));
+            _scene,
+            [frontA, frontB],
+            MediaTime.FromSeconds(2)
+        );
 
         Assert.That(pairs, Is.Null);
     }
@@ -135,7 +159,10 @@ public class TrimGroupCollectorTests
         lockedFront.IsLocked.Value = true;
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [frontA, lockedFront], MediaTime.FromSeconds(2));
+            _scene,
+            [frontA, lockedFront],
+            MediaTime.FromSeconds(2)
+        );
 
         Assert.That(pairs, Is.Null);
     }
@@ -143,10 +170,17 @@ public class TrimGroupCollectorTests
     [Test]
     public void CollectRollPairs_OffSceneMember_IsExcluded()
     {
-        var offScene = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var offScene = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
 
         IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-            _scene, [offScene], MediaTime.FromSeconds(2));
+            _scene,
+            [offScene],
+            MediaTime.FromSeconds(2)
+        );
 
         Assert.That(pairs, Is.Empty);
     }
@@ -181,7 +215,9 @@ public class TrimGroupCollectorTests
         Element back = AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(3));
 
         IReadOnlyList<ElementSlideLane>? lanes = TrimGroupCollector.CollectSlideLanes(
-            _scene, [secondMiddle, firstMiddle]);
+            _scene,
+            [secondMiddle, firstMiddle]
+        );
 
         Assert.That(lanes, Is.Not.Null);
         Assert.Multiple(() =>
@@ -202,8 +238,7 @@ public class TrimGroupCollectorTests
         Element middleB = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), zIndex: 1);
         Element backB = AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), zIndex: 1);
 
-        IReadOnlyList<ElementSlideLane>? lanes = TrimGroupCollector.CollectSlideLanes(
-            _scene, [middleA, middleB]);
+        IReadOnlyList<ElementSlideLane>? lanes = TrimGroupCollector.CollectSlideLanes(_scene, [middleA, middleB]);
 
         Assert.That(lanes, Is.Not.Null);
         Assert.Multiple(() =>
@@ -225,7 +260,9 @@ public class TrimGroupCollectorTests
         AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(3));
 
         IReadOnlyList<ElementSlideLane>? lanes = TrimGroupCollector.CollectSlideLanes(
-            _scene, [firstMiddle, secondMiddle]);
+            _scene,
+            [firstMiddle, secondMiddle]
+        );
 
         Assert.That(lanes, Is.Null);
     }
@@ -238,8 +275,7 @@ public class TrimGroupCollectorTests
         AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(3), zIndex: 0);
         Element noNeighbours = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), zIndex: 1);
 
-        IReadOnlyList<ElementSlideLane>? lanes = TrimGroupCollector.CollectSlideLanes(
-            _scene, [middleA, noNeighbours]);
+        IReadOnlyList<ElementSlideLane>? lanes = TrimGroupCollector.CollectSlideLanes(_scene, [middleA, noNeighbours]);
 
         Assert.That(lanes, Is.Null);
     }

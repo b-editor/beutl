@@ -8,21 +8,28 @@ internal static class BrowserSessionCookies
     {
         int capacity = Math.Max(300, cookies.Count);
         var container = new CookieContainer(capacity, capacity, 4096);
-        if (!BrowserMediaDownload.IsHttpUri(source)) return container;
+        if (!BrowserMediaDownload.IsHttpUri(source))
+            return container;
         foreach (Cookie cookie in cookies)
         {
-            if (cookie.Expired || string.IsNullOrEmpty(cookie.Domain)) continue;
+            if (cookie.Expired || string.IsNullOrEmpty(cookie.Domain))
+                continue;
             try
             {
                 string domain = new UriBuilder(Uri.UriSchemeHttps, cookie.Domain.TrimStart('.')).Uri.IdnHost;
-                if (!source.IdnHost.Equals(domain, StringComparison.OrdinalIgnoreCase)
-                    && !(cookie.Domain.StartsWith('.') && source.IdnHost.EndsWith('.' + domain, StringComparison.OrdinalIgnoreCase)))
+                if (
+                    !source.IdnHost.Equals(domain, StringComparison.OrdinalIgnoreCase)
+                    && !(
+                        cookie.Domain.StartsWith('.')
+                        && source.IdnHost.EndsWith('.' + domain, StringComparison.OrdinalIgnoreCase)
+                    )
+                )
                     continue;
                 var copy = new Cookie(cookie.Name, cookie.Value, cookie.Path)
                 {
                     Expires = cookie.Expires,
                     HttpOnly = cookie.HttpOnly,
-                    Secure = cookie.Secure
+                    Secure = cookie.Secure,
                 };
                 // Native cookie stores prefix domain cookies with a dot. Keep plain domains
                 // host-only: setting Cookie.Domain would otherwise also authorize subdomains.

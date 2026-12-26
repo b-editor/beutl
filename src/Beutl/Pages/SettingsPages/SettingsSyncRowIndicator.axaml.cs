@@ -17,8 +17,10 @@ internal sealed partial class SettingsSyncRowIndicator : UserControl
 
     private async void OnUseDefaultClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is SettingsSyncRowViewModel row
-            && sender is StyledElement { DataContext: SettingsSyncValueSection section })
+        if (
+            DataContext is SettingsSyncRowViewModel row
+            && sender is StyledElement { DataContext: SettingsSyncValueSection section }
+        )
         {
             // The mark can go away with the difference, and its flyout would stay open without it.
             Mark.Flyout?.Hide();
@@ -28,8 +30,10 @@ internal sealed partial class SettingsSyncRowIndicator : UserControl
 
     private async void OnSetEveryEnvironmentClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is SettingsSyncRowViewModel row
-            && sender is StyledElement { DataContext: SettingsSyncValueGroup group })
+        if (
+            DataContext is SettingsSyncRowViewModel row
+            && sender is StyledElement { DataContext: SettingsSyncValueGroup group }
+        )
         {
             Mark.Flyout?.Hide();
             await row.SetEveryEnvironmentAsync(group);

@@ -11,8 +11,8 @@ public sealed partial class EditViewModel
     [Conditional("DEBUG")]
     private void WarnAboutEditsPendingAfterInput()
     {
-        InputElement.PointerReleasedEvent.RouteFinished
-            .Merge(InputElement.KeyUpEvent.RouteFinished)
+        InputElement
+            .PointerReleasedEvent.RouteFinished.Merge(InputElement.KeyUpEvent.RouteFinished)
             .Subscribe(_ => Dispatcher.UIThread.Post(WarnAboutPendingEdits, DispatcherPriority.Background))
             .DisposeWith(_disposables);
     }

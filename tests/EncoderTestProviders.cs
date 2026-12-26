@@ -9,8 +9,7 @@ namespace Beutl;
 
 // Deterministic BGRA gradient per frame — lets us both create an input clip and later
 // verify we decoded roughly what we encoded (exact match is not guaranteed because H.264 is lossy).
-internal sealed class GradientFrameProvider(long frameCount, Rational frameRate, int width, int height)
-    : IFrameProvider
+internal sealed class GradientFrameProvider(long frameCount, Rational frameRate, int width, int height) : IFrameProvider
 {
     private long _nextFrame;
 
@@ -33,10 +32,10 @@ internal sealed class GradientFrameProvider(long frameCount, Rational frameRate,
                 for (int x = 0; x < width; x++)
                 {
                     int i = (y * bitmap.RowBytes) + (x * 4);
-                    pixels[i + 0] = (byte)(x * 4 & 0xFF);       // B
-                    pixels[i + 1] = (byte)(y * 4 & 0xFF);       // G
+                    pixels[i + 0] = (byte)(x * 4 & 0xFF); // B
+                    pixels[i + 1] = (byte)(y * 4 & 0xFF); // G
                     pixels[i + 2] = (byte)((frame * 8) & 0xFF); // R varies per frame
-                    pixels[i + 3] = 0xFF;                       // A
+                    pixels[i + 3] = 0xFF; // A
                 }
             }
         }
@@ -51,8 +50,12 @@ internal sealed class GradientFrameProvider(long frameCount, Rational frameRate,
 
 // Cancels the token right after the first frame, so the encode loop's next iteration sees cancellation.
 internal sealed class CancelAfterFirstFrameProvider(
-    CancellationTokenSource cts, long frameCount, Rational frameRate, int width, int height)
-    : IFrameProvider
+    CancellationTokenSource cts,
+    long frameCount,
+    Rational frameRate,
+    int width,
+    int height
+) : IFrameProvider
 {
     private readonly GradientFrameProvider _inner = new(frameCount, frameRate, width, height);
 
@@ -97,12 +100,10 @@ internal sealed class SolidFrameProvider(PixelSize size, long frameCount = 1) : 
         return bitmap;
     }
 
-    public ValueTask<Bitmap?> ReadNextFrame()
-        => ValueTask.FromResult<Bitmap?>(_nextFrame++ < frameCount ? CreateFrame(size) : null);
+    public ValueTask<Bitmap?> ReadNextFrame() =>
+        ValueTask.FromResult<Bitmap?>(_nextFrame++ < frameCount ? CreateFrame(size) : null);
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }
 
 // Primaries expose a wrong YUV matrix, gray exposes a wrong transfer, and black/white expose a wrong range.
@@ -117,7 +118,15 @@ internal sealed class ColorBarsFrameProvider : IFrameProvider
     public static Bitmap CreateFrame()
     {
         var bitmap = new Bitmap(Width, Height);
-        byte[][] colors = [[0, 0, 255], [0, 255, 0], [255, 0, 0], [128, 128, 128], [0, 0, 0], [255, 255, 255]];
+        byte[][] colors =
+        [
+            [0, 0, 255],
+            [0, 255, 0],
+            [255, 0, 0],
+            [128, 128, 128],
+            [0, 0, 0],
+            [255, 255, 255],
+        ];
         for (int y = 0; y < Height; y++)
         {
             Span<byte> row = bitmap.GetRow(y);
@@ -130,7 +139,8 @@ internal sealed class ColorBarsFrameProvider : IFrameProvider
         return bitmap;
     }
 
-    public ValueTask<Bitmap?> ReadNextFrame() => ValueTask.FromResult<Bitmap?>(_next++ < FrameCount ? CreateFrame() : null);
+    public ValueTask<Bitmap?> ReadNextFrame() =>
+        ValueTask.FromResult<Bitmap?>(_next++ < FrameCount ? CreateFrame() : null);
 
     public void Dispose() { }
 }
@@ -173,7 +183,8 @@ internal sealed class SineSampleProvider(long sampleCount, long sampleRate, floa
     }
 }
 
-internal sealed class SpeakerToneSampleProvider(long sampleCount, int sampleRate, AudioChannelLayout layout) : ISampleProvider
+internal sealed class SpeakerToneSampleProvider(long sampleCount, int sampleRate, AudioChannelLayout layout)
+    : ISampleProvider
 {
     private long _nextSample;
     public long SampleCount => sampleCount;
@@ -189,15 +200,18 @@ internal sealed class SpeakerToneSampleProvider(long sampleCount, int sampleRate
             return ValueTask.FromResult<AudioBuffer?>(null);
         var audio = new AudioBuffer(sampleRate, layout.ChannelCount, length);
         for (int ch = 0; ch < layout.ChannelCount; ch++)
-            for (int i = 0; i < Math.Min(length, SampleCount - _nextSample); i++)
-                audio.GetChannelData(ch)[i] = (float)(0.25 * Math.Sin(2 * Math.PI * Frequency(ch) * (_nextSample + i) / sampleRate));
+        for (int i = 0; i < Math.Min(length, SampleCount - _nextSample); i++)
+            audio.GetChannelData(ch)[i] = (float)(
+                0.25 * Math.Sin(2 * Math.PI * Frequency(ch) * (_nextSample + i) / sampleRate)
+            );
         _nextSample += length;
         return ValueTask.FromResult<AudioBuffer?>(audio);
     }
 
     public static double ToneLevel(ReadOnlySpan<float> samples, int frequency, int rate)
     {
-        double real = 0, imaginary = 0;
+        double real = 0,
+            imaginary = 0;
         for (int i = 0; i < samples.Length; i++)
         {
             double phase = 2 * Math.PI * frequency * i / rate;

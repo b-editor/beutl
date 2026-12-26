@@ -6,14 +6,9 @@ internal sealed class RenderNodeCacheLookup : IRenderCacheLookup
 {
     public static RenderNodeCacheLookup Instance { get; } = new();
 
-    private RenderNodeCacheLookup()
-    {
-    }
+    private RenderNodeCacheLookup() { }
 
-    public bool TryGet(
-        RenderCacheCandidate candidate,
-        RenderOutputCacheIdentity identity,
-        out RenderCacheEntry? entry)
+    public bool TryGet(RenderCacheCandidate candidate, RenderOutputCacheIdentity identity, out RenderCacheEntry? entry)
     {
         if (candidate.Cache?.TryGetCachedOutput(identity, out RenderNodeCachedOutput? output) == true)
         {

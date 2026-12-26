@@ -48,25 +48,47 @@ public sealed class AgentEditFollowerTests
             Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Width"] = 200 })));
             HeadlessTestHelpers.Render(2);
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => fixture.Window.GetVisualDescendants().OfType<ElementView>()
-                .Any(view => ((ElementViewModel)view.DataContext!).Model == fixture.Far && flashes.Targets.Contains(view.border)));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                fixture
+                    .Window.GetVisualDescendants()
+                    .OfType<ElementView>()
+                    .Any(view =>
+                        ((ElementViewModel)view.DataContext!).Model == fixture.Far
+                        && flashes.Targets.Contains(view.border)
+                    )
+            );
 
-            ElementView farView = fixture.Window.GetVisualDescendants().OfType<ElementView>()
+            ElementView farView = fixture
+                .Window.GetVisualDescendants()
+                .OfType<ElementView>()
                 .Single(view => ((ElementViewModel)view.DataContext!).Model == fixture.Far);
             ElementPropertyTabViewModel properties = fixture.Editor.FindToolTab<ElementPropertyTabViewModel>()!;
             Assert.Multiple(() =>
             {
                 Assert.That(fixture.Selection.Value, Is.SameAs(fixture.Far));
-                Assert.That(fixture.Clock.Value, Is.EqualTo(fixture.Far.Start.Value), "The playhead moves the least to show the element.");
+                Assert.That(
+                    fixture.Clock.Value,
+                    Is.EqualTo(fixture.Far.Start.Value),
+                    "The playhead moves the least to show the element."
+                );
                 Assert.That(properties.Items.Single()!.Model, Is.SameAs(fixture.FarRect));
                 Assert.That(flashes.Targets, Does.Contain(farView.border), "The timeline clip flashes.");
-                Assert.That(flashes.Targets.Any(target => target.FindAncestorOfType<ElementPropertyTabView>() is not null
-                                                          && IsRowOf(target, fixture.FarRect.Width)),
-                    Is.True, "The edited property's row flashes.");
+                Assert.That(
+                    flashes.Targets.Any(target =>
+                        target.FindAncestorOfType<ElementPropertyTabView>() is not null
+                        && IsRowOf(target, fixture.FarRect.Width)
+                    ),
+                    Is.True,
+                    "The edited property's row flashes."
+                );
             });
 
             await fixture.WaitForScrollAsync();
-            Assert.That(fixture.Timeline.Options.Value.Offset.Y, Is.GreaterThan(0), "The timeline scrolls to the element's layer.");
+            Assert.That(
+                fixture.Timeline.Options.Value.Offset.Y,
+                Is.GreaterThan(0),
+                "The timeline scrolls to the element's layer."
+            );
         }
         finally
         {
@@ -87,9 +109,11 @@ public sealed class AgentEditFollowerTests
                 Start = { Value = MediaTime.Zero },
                 Length = { Value = MediaTime.FromSeconds(2) },
                 ZIndex = { Value = 1 },
-                Uri = new Uri(Path.Combine(fixture.Directory, "sound.belm"))
+                Uri = new Uri(Path.Combine(fixture.Directory, "sound.belm")),
             };
-            sound.AddObject(new SourceSound { Source = { Value = SoundSource.Open(Path.Combine(fixture.Directory, "beat.wav")) } });
+            sound.AddObject(
+                new SourceSound { Source = { Value = SoundSource.Open(Path.Combine(fixture.Directory, "beat.wav")) } }
+            );
             fixture.Editor.Scene.Children.Insert(0, sound);
             HeadlessTestHelpers.Settle();
 
@@ -117,7 +141,11 @@ public sealed class AgentEditFollowerTests
         {
             var animation = new KeyFrameAnimation<float>();
             var first = new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } };
-            var second = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 100 } };
+            var second = new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1.5) },
+                Value = { Value = 100 },
+            };
             animation.KeyFrames.Add(first, out _);
             animation.KeyFrames.Add(second, out _);
             fixture.FarRect.Opacity.SetKeyFrameAnimation(animation);
@@ -126,10 +154,21 @@ public sealed class AgentEditFollowerTests
             await using McpClient client = await ConnectAsync(host);
 
             var keyFrames = new JsonArray(new JsonObject { ["Id"] = second.Id.Value.ToString(), ["Value"] = 40 });
-            Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject
-            {
-                ["Animations"] = new JsonObject { ["Opacity"] = new JsonObject { ["KeyFrames"] = keyFrames } }
-            })));
+            Success(
+                await client.CallToolAsync(
+                    "apply_edit",
+                    Patch(
+                        fixture,
+                        new JsonObject
+                        {
+                            ["Animations"] = new JsonObject
+                            {
+                                ["Opacity"] = new JsonObject { ["KeyFrames"] = keyFrames },
+                            },
+                        }
+                    )
+                )
+            );
             HeadlessTestHelpers.Render(2);
 
             Assert.Multiple(() =>
@@ -168,9 +207,24 @@ public sealed class AgentEditFollowerTests
             await host.StartAsync();
             await using McpClient client = await ConnectAsync(host);
 
-            Success(await client.CallToolAsync("apply_edit", Patch(fixture, fixture.Near, new JsonObject { ["Width"] = 150 })));
-            Success(await client.CallToolAsync("apply_edit", Patch(fixture, fixture.Far, new JsonObject { ["Width"] = 200 })));
-            Success(await client.CallToolAsync("apply_edit", Patch(fixture, fixture.Near, new JsonObject { ["Height"] = 150 })));
+            Success(
+                await client.CallToolAsync(
+                    "apply_edit",
+                    Patch(fixture, fixture.Near, new JsonObject { ["Width"] = 150 })
+                )
+            );
+            Success(
+                await client.CallToolAsync(
+                    "apply_edit",
+                    Patch(fixture, fixture.Far, new JsonObject { ["Width"] = 200 })
+                )
+            );
+            Success(
+                await client.CallToolAsync(
+                    "apply_edit",
+                    Patch(fixture, fixture.Near, new JsonObject { ["Height"] = 150 })
+                )
+            );
             HeadlessTestHelpers.Render(2);
             fixture.Select(null);
 
@@ -182,7 +236,11 @@ public sealed class AgentEditFollowerTests
             Assert.Multiple(() =>
             {
                 Assert.That(fixture.FarRect.Width.Value, Is.EqualTo(100));
-                Assert.That(fixture.Selection.Value, Is.SameAs(fixture.Far), "Follows the last edit the undo reverted.");
+                Assert.That(
+                    fixture.Selection.Value,
+                    Is.SameAs(fixture.Far),
+                    "Follows the last edit the undo reverted."
+                );
             });
         }
         finally
@@ -206,7 +264,10 @@ public sealed class AgentEditFollowerTests
             ElementPropertyTabViewModel properties = fixture.PropertyTabs.Single();
             int reveals = 0;
             using IDisposable revealing = properties.RevealRequested.Subscribe(_ => reveals++);
-            Assert.That(fixture.Editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null), Is.True);
+            Assert.That(
+                fixture.Editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null),
+                Is.True
+            );
             if (closed)
                 fixture.Editor.CloseToolTab(properties);
             if (anotherInFrontElsewhere)
@@ -241,7 +302,11 @@ public sealed class AgentEditFollowerTests
                 Assert.That(fixture.Clock.Value, Is.EqualTo(fixture.Far.Start.Value));
             });
             if (!closed)
-                Assert.That(properties.Element.Value, Is.SameAs(fixture.Far), "The tab shows the selection once the user brings it forward.");
+                Assert.That(
+                    properties.Element.Value,
+                    Is.SameAs(fixture.Far),
+                    "The tab shows the selection once the user brings it forward."
+                );
         }
         finally
         {
@@ -273,9 +338,15 @@ public sealed class AgentEditFollowerTests
             Assert.Multiple(() =>
             {
                 Assert.That(pinned.Element.Value, Is.SameAs(fixture.Near));
-                Assert.That((fixture.FrontTool(DockAnchor.Right) as ElementPropertyTabViewModel)?.Element.Value, Is.SameAs(fixture.Far));
-                Assert.That(flashes.Targets.Any(target => IsRowOf(target, fixture.FarRect.Width)),
-                    Is.True, "The tab that opened flashes the edited row.");
+                Assert.That(
+                    (fixture.FrontTool(DockAnchor.Right) as ElementPropertyTabViewModel)?.Element.Value,
+                    Is.SameAs(fixture.Far)
+                );
+                Assert.That(
+                    flashes.Targets.Any(target => IsRowOf(target, fixture.FarRect.Width)),
+                    Is.True,
+                    "The tab that opened flashes the edited row."
+                );
             });
         }
         finally
@@ -307,7 +378,10 @@ public sealed class AgentEditFollowerTests
             }
 
             await fixture.WaitForScrollAsync();
-            Assert.That(fixture.Clock.Value, Is.EqualTo(MediaTime.FromSeconds(13.25).RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero)));
+            Assert.That(
+                fixture.Clock.Value,
+                Is.EqualTo(MediaTime.FromSeconds(13.25).RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero))
+            );
         }
         finally
         {
@@ -417,10 +491,11 @@ public sealed class AgentEditFollowerTests
         Element Far,
         RectShape FarRect,
         string Directory,
-        AiAgentConfig Config)
+        AiAgentConfig Config
+    )
     {
-        public IReadOnlyReactiveProperty<CoreObject?> Selection
-            => Editor.GetRequiredService<IEditorSelection>().SelectedObject;
+        public IReadOnlyReactiveProperty<CoreObject?> Selection =>
+            Editor.GetRequiredService<IEditorSelection>().SelectedObject;
 
         public IReadOnlyReactiveProperty<MediaTime> Clock => Editor.GetRequiredService<IEditorClock>().CurrentTime;
 
@@ -431,18 +506,25 @@ public sealed class AgentEditFollowerTests
         public TimelineTabViewModel Timeline => Editor.FindToolTab<TimelineTabViewModel>()!;
 
         // An animation scrolls the timeline to the element. It goes by the time that passes, however many frames are drawn.
-        public Task WaitForScrollAsync()
-            => HeadlessTestHelpers.WaitUntilAsync(() => Timeline.Options.Value.Offset.X > 0, message: "The timeline did not scroll to the element.");
+        public Task WaitForScrollAsync() =>
+            HeadlessTestHelpers.WaitUntilAsync(
+                () => Timeline.Options.Value.Offset.X > 0,
+                message: "The timeline did not scroll to the element."
+            );
 
-        public ElementPropertyTabViewModel[] PropertyTabs
-            => [.. Editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext).OfType<ElementPropertyTabViewModel>()];
+        public ElementPropertyTabViewModel[] PropertyTabs =>
+            [
+                .. Editor
+                    .DockHost.Factory.EnumerateTools()
+                    .Select(tool => tool.ToolContext)
+                    .OfType<ElementPropertyTabViewModel>(),
+            ];
 
         public IToolDock DockOf(DockAnchor anchor) => Editor.DockHost.Factory.GetAnchoredDock(anchor)!;
 
         public IToolContext? FrontTool(DockAnchor anchor) => DockOf(anchor).ActiveDockable?.Context as IToolContext;
 
-        public AgentHostEndpoint CreateHost()
-            => new(TestShell.Project, TestShell.Editor, Config);
+        public AgentHostEndpoint CreateHost() => new(TestShell.Project, TestShell.Editor, Config);
     }
 
     private static async Task<Fixture> CreateFixtureAsync(bool follow)
@@ -450,7 +532,9 @@ public sealed class AgentEditFollowerTests
         await TestReset.ResetShellAsync();
         string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "follow-" + Guid.NewGuid().ToString("N"));
         System.IO.Directory.CreateDirectory(directory);
-        Project project = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Follow", directory))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Follow", directory)
+        )!;
         Scene scene = project.Items.OfType<Scene>().Single();
         scene.Duration.Value = MediaTime.FromSeconds(20);
         Element near = AddRectangle(scene, directory, "near", MediaTime.Zero, 0);
@@ -460,7 +544,12 @@ public sealed class AgentEditFollowerTests
         HeadlessTestHelpers.Settle();
 
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1280, Height = 800 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1280,
+            Height = 800,
+        };
         window.Show();
         HeadlessTestHelpers.Render(5);
         editor.GetRequiredService<IEditorSelection>().Select(null);
@@ -479,15 +568,22 @@ public sealed class AgentEditFollowerTests
             Start = { Value = start },
             Length = { Value = MediaTime.FromSeconds(2) },
             ZIndex = { Value = zIndex },
-            Uri = new Uri(Path.Combine(directory, $"{name}.belm"))
+            Uri = new Uri(Path.Combine(directory, $"{name}.belm")),
         };
-        element.AddObject(new RectShape { Name = { Value = name }, Width = { Value = 100 }, Height = { Value = 100 } });
+        element.AddObject(
+            new RectShape
+            {
+                Name = { Value = name },
+                Width = { Value = 100 },
+                Height = { Value = 100 },
+            }
+        );
         scene.Children.Add(element);
         return element;
     }
 
-    private static Dictionary<string, object?> Patch(Fixture fixture, JsonObject rect)
-        => Patch(fixture, fixture.Far, rect);
+    private static Dictionary<string, object?> Patch(Fixture fixture, JsonObject rect) =>
+        Patch(fixture, fixture.Far, rect);
 
     private static Dictionary<string, object?> Patch(Fixture fixture, Element element, JsonObject rect)
     {
@@ -496,21 +592,18 @@ public sealed class AgentEditFollowerTests
         arguments["schemaVersion"] = "1";
         arguments["patch"] = new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(rect)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject { ["Id"] = element.Id.Value.ToString(), ["Objects"] = new JsonArray(rect) }
+            ),
         };
         return arguments;
     }
 
     // Whether the control is the row of an element property tab that edits `property`.
-    private static bool IsRowOf(Control target, IProperty property)
-        => target.FindAncestorOfType<ElementPropertyTabView>() is not null
-           && target.DataContext is PropertyEditorViewModel row
-           && row.EditedProperties.Any(adapter => ReferenceEquals(adapter.GetEngineProperty(), property));
+    private static bool IsRowOf(Control target, IProperty property) =>
+        target.FindAncestorOfType<ElementPropertyTabView>() is not null
+        && target.DataContext is PropertyEditorViewModel row
+        && row.EditedProperties.Any(adapter => ReferenceEquals(adapter.GetEngineProperty(), property));
 
-    private static Dictionary<string, object?> Target(Guid sceneId)
-        => new() { ["sceneId"] = sceneId.ToString() };
+    private static Dictionary<string, object?> Target(Guid sceneId) => new() { ["sceneId"] = sceneId.ToString() };
 }

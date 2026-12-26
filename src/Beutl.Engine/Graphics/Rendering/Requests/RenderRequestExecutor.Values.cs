@@ -49,21 +49,21 @@ internal sealed partial class RenderRequestExecutor
         private static void AddResolvedDomain(
             ref Dictionary<RenderFragmentId, Rect>? domains,
             RenderFragmentId fragmentId,
-            Rect domain)
+            Rect domain
+        )
         {
             domains ??= [];
             if (domains.TryGetValue(fragmentId, out Rect existing) && existing != domain)
             {
                 throw new InvalidOperationException(
-                    "One target-effect fragment cannot execute in two different target domains.");
+                    "One target-effect fragment cannot execute in two different target domains."
+                );
             }
 
             domains[fragmentId] = domain;
         }
 
-        private static TargetScopePlan GetScope(
-            ImmutableArray<TargetScopePlan> scopes,
-            TargetScopeId id)
+        private static TargetScopePlan GetScope(ImmutableArray<TargetScopePlan> scopes, TargetScopeId id)
         {
             int index = id.Value - 1;
             if ((uint)index >= (uint)scopes.Length || scopes[index].Id != id)
@@ -74,7 +74,8 @@ internal sealed partial class RenderRequestExecutor
         private T ExecuteOnDeviceGrid<T>(
             ImmediateCanvas currentTarget,
             Func<T> execute,
-            bool normalizeGridPhase = false)
+            bool normalizeGridPhase = false
+        )
         {
             Vector previousOffset = _activeDeviceGridOffset;
             bool previousNormalized = _deviceGridPhaseNormalized;
@@ -106,16 +107,15 @@ internal sealed partial class RenderRequestExecutor
             Vector? deviceGridOffset = null,
             bool physicalDeviceBoundsAreAligned = false,
             bool allowPreviewDrop = false,
-            bool initializeTarget = true)
+            bool initializeTarget = true
+        )
         {
             if (scale.IsUnbounded)
                 throw new InvalidOperationException("An allocated render value requires a concrete density.");
             Vector gridOffset = deviceGridOffset ?? _activeDeviceGridOffset;
             // Cache identity requires the planned density. The pool reports device-budget failures through
             // the existing preview-drop or delivery-failure path instead of re-clamping it.
-            PixelRect semanticDeviceBounds = PixelRect.FromRect(
-                bounds.Translate(gridOffset),
-                scale.Value);
+            PixelRect semanticDeviceBounds = PixelRect.FromRect(bounds.Translate(gridOffset), scale.Value);
             PixelRect deviceBounds;
             if (physicalDeviceBounds is not { } requestedPhysicalBounds)
             {
@@ -136,21 +136,26 @@ internal sealed partial class RenderRequestExecutor
                     semanticDeviceBounds.X - leftApron,
                     semanticDeviceBounds.Y - topApron,
                     semanticDeviceBounds.Width + leftApron + rightApron,
-                    semanticDeviceBounds.Height + topApron + bottomApron);
+                    semanticDeviceBounds.Height + topApron + bottomApron
+                );
             }
-            if (deviceBounds.Width <= 0
+            if (
+                deviceBounds.Width <= 0
                 || deviceBounds.Height <= 0
-                || !DeviceBoundsValidation.Covers(deviceBounds, semanticDeviceBounds))
+                || !DeviceBoundsValidation.Covers(deviceBounds, semanticDeviceBounds)
+            )
             {
                 throw new ArgumentException(
                     "An allocated render value's physical device bounds must contain its semantic bounds.",
-                    nameof(physicalDeviceBounds));
+                    nameof(physicalDeviceBounds)
+                );
             }
             // The session applies the preview fallback to both budget refusals and eligible allocator refusals.
             RenderTargetLease? lease = _targets.TryAcquire(
                 deviceBounds.Size,
                 clearContents: initializeTarget,
-                allowPreviewDrop: allowPreviewDrop);
+                allowPreviewDrop: allowPreviewDrop
+            );
             if (lease is null)
                 throw new PreviewAllocationDropException();
             _intermediateTargetAcquisitions++;
@@ -162,13 +167,7 @@ internal sealed partial class RenderRequestExecutor
                     if (!lease.Target.HasTransparentContents)
                         lease.Target.ClearToTransparent();
                 }
-                var value = new MaterializedRenderValue(
-                    lease,
-                    bounds,
-                    scale,
-                    deviceBounds,
-                    gridOffset,
-                    completeBounds);
+                var value = new MaterializedRenderValue(lease, bounds, scale, deviceBounds, gridOffset, completeBounds);
                 _ownedValues.Add(value);
                 succeeded = true;
                 return value;
@@ -192,7 +191,8 @@ internal sealed partial class RenderRequestExecutor
                 ? RenderScaleUtilities.ResolveWorkingScale(
                     fragment.Inputs.SelectToArray(static input => input.EffectiveScale),
                     _options.OutputScale,
-                    _options.MaxWorkingScale)
+                    _options.MaxWorkingScale
+                )
                 : fragment.EffectiveScale.Value;
             scale = RenderMaterializationDensityPolicy.Clamp(fragment, scale);
             return EffectiveScale.At(scale);
@@ -201,50 +201,42 @@ internal sealed partial class RenderRequestExecutor
         private EffectiveScale ClampToActiveDeviceGrid(
             Rect completeBounds,
             EffectiveScale scale,
-            bool requiresRasterApron = false)
+            bool requiresRasterApron = false
+        )
         {
-            return ClampToDeviceGrid(
-                completeBounds,
-                scale,
-                _activeDeviceGridOffset,
-                requiresRasterApron);
+            return ClampToDeviceGrid(completeBounds, scale, _activeDeviceGridOffset, requiresRasterApron);
         }
 
         private EffectiveScale ClampToDeviceGrid(
             Rect completeBounds,
             EffectiveScale scale,
             Vector deviceGridOffset,
-            bool requiresRasterApron = false)
+            bool requiresRasterApron = false
+        )
         {
             Rect alignedBounds = completeBounds.Translate(deviceGridOffset);
             float density = requiresRasterApron
-                ? BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(
-                    alignedBounds,
-                    scale.Value)
-                : BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(
-                    alignedBounds,
-                    scale.Value);
+                ? BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(alignedBounds, scale.Value)
+                : BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(alignedBounds, scale.Value);
             return EffectiveScale.At(density);
         }
 
-        private void DrawValues(
-            IReadOnlyList<MaterializedRenderValue> values,
-            ImmediateCanvas destination)
+        private void DrawValues(IReadOnlyList<MaterializedRenderValue> values, ImmediateCanvas destination)
         {
             foreach (MaterializedRenderValue value in values)
                 DrawValue(value, destination);
         }
 
-        private void DrawValue(
-            MaterializedRenderValue value,
-            ImmediateCanvas destination)
+        private void DrawValue(MaterializedRenderValue value, ImmediateCanvas destination)
         {
             if (_activeLayerDepthCollector is not null && ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
                 _activeLayerDepthCollector(value, destination);
 
-            if (value.PreserveImperativeRasterPlacement
+            if (
+                value.PreserveImperativeRasterPlacement
                 && value.EffectiveScale.Value == 1f
-                && destination.Density == 1f)
+                && destination.Density == 1f
+            )
             {
                 destination.DrawRenderTargetWithoutFlush(value.Target, value.RasterBounds.Position);
             }
@@ -254,16 +246,14 @@ internal sealed partial class RenderRequestExecutor
             }
         }
 
-        private static void ValidateOutputCount(
-            RenderValueCardinality cardinality,
-            int count)
+        private static void ValidateOutputCount(RenderValueCardinality cardinality, int count)
         {
-            if (count < cardinality.Minimum
-                || (cardinality.Maximum is { } maximum && count > maximum))
+            if (count < cardinality.Minimum || (cardinality.Maximum is { } maximum && count > maximum))
             {
                 throw new InvalidOperationException(
                     $"The deferred callback published {count} values outside its declared cardinality "
-                    + $"[{cardinality.Minimum}, {cardinality.Maximum?.ToString() ?? "unbounded"}].");
+                        + $"[{cardinality.Minimum}, {cardinality.Maximum?.ToString() ?? "unbounded"}]."
+                );
             }
         }
 
@@ -274,7 +264,8 @@ internal sealed partial class RenderRequestExecutor
             PixelRect deviceBounds,
             Vector deviceGridOffset = default,
             Rect? completeBounds = null,
-            bool preserveImperativeRasterPlacement = false)
+            bool preserveImperativeRasterPlacement = false
+        )
         {
             RenderTarget copy = target.ShallowCopy();
             try
@@ -286,7 +277,8 @@ internal sealed partial class RenderRequestExecutor
                     deviceBounds,
                     deviceGridOffset: deviceGridOffset,
                     completeBounds: completeBounds,
-                    preserveImperativeRasterPlacement: preserveImperativeRasterPlacement);
+                    preserveImperativeRasterPlacement: preserveImperativeRasterPlacement
+                );
             }
             catch
             {
@@ -294,6 +286,5 @@ internal sealed partial class RenderRequestExecutor
                 throw;
             }
         }
-
     }
 }

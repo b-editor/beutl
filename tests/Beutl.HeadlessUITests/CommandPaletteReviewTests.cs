@@ -36,13 +36,18 @@ public sealed class CommandPaletteReviewTests
         {
             palette.Open();
             Task operation = palette.ExecuteSelectedAsync();
-            if (betweenSteps) await palette.ExecuteSelectedAsync();
+            if (betweenSteps)
+                await palette.ExecuteSelectedAsync();
             await UntilAsync(() => waiting);
             var context = TestShell.CreateEditorContextMock();
-            context.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+            context
+                .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+                .Returns(TestShell.Configuration);
             context.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
             context.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
-            context.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
+            context
+                .Setup(x => x.GetService(typeof(Beutl.Services.INotificationService)))
+                .Returns(TestShell.Notifications);
             context.SetupGet(item => item.Object).Returns(new Scene());
             context.SetupGet(item => item.Extension).Returns(SceneEditorExtension.Instance);
             editor.SelectedTabItem.Value = new EditorTabItem(context.Object);
@@ -70,10 +75,13 @@ public sealed class CommandPaletteReviewTests
         bool fail = phase == "initial";
         string? result = "pending";
         var (palette, _) = CreatePalette(async execution =>
-            result = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions
-            {
-                Validate = _ => fail ? throw new InvalidOperationException("Validator failed.") : null
-            }));
+            result = await execution.Interaction!.ShowInputAsync(
+                new ContextCommandInputOptions
+                {
+                    Validate = _ => fail ? throw new InvalidOperationException("Validator failed.") : null,
+                }
+            )
+        );
         using (palette)
         {
             try
@@ -84,10 +92,15 @@ public sealed class CommandPaletteReviewTests
                 Exception? failure = null;
                 try
                 {
-                    if (phase == "submit") await palette.ExecuteSelectedAsync();
-                    else if (phase == "query") palette.Query.Value = "edited value";
+                    if (phase == "submit")
+                        await palette.ExecuteSelectedAsync();
+                    else if (phase == "query")
+                        palette.Query.Value = "edited value";
                 }
-                catch (Exception ex) { failure = ex; }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
                 bool closed = !palette.IsOpen.Value && palette.Prompt.Value is null;
                 palette.Close();
                 await operation;
@@ -113,7 +126,9 @@ public sealed class CommandPaletteReviewTests
         string? result = "pending";
         var (palette, _) = CreatePalette(async execution =>
         {
-            using var registration = execution.CancellationToken.Register(() => throw new InvalidOperationException("Cancellation callback failed."));
+            using var registration = execution.CancellationToken.Register(() =>
+                throw new InvalidOperationException("Cancellation callback failed.")
+            );
             result = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions());
         });
         using (palette)
@@ -123,8 +138,14 @@ public sealed class CommandPaletteReviewTests
                 palette.Open();
                 Task operation = palette.ExecuteSelectedAsync();
                 Exception? failure = null;
-                try { palette.Close(); }
-                catch (Exception ex) { failure = ex; }
+                try
+                {
+                    palette.Close();
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
                 bool closed = !palette.IsOpen.Value && palette.Prompt.Value is null;
                 palette.Close();
                 await operation;
@@ -161,16 +182,32 @@ public sealed class CommandPaletteReviewTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (CommandPaletteService Service, IReadOnlyList<PaletteCommand> Snapshot, WeakReference Assembly) CreateRetiredCollectibleSnapshot()
+    private static (
+        CommandPaletteService Service,
+        IReadOnlyList<PaletteCommand> Snapshot,
+        WeakReference Assembly
+    ) CreateRetiredCollectibleSnapshot()
     {
-        var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("PaletteCollectible" + Guid.NewGuid().ToString("N")), AssemblyBuilderAccess.RunAndCollect);
-        Type type = assembly.DefineDynamicModule("Palette").DefineType("CollectibleCommand", TypeAttributes.Public, typeof(CollectibleCommandExtensionBase)).CreateType()!;
+        var assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName("PaletteCollectible" + Guid.NewGuid().ToString("N")),
+            AssemblyBuilderAccess.RunAndCollect
+        );
+        Type type = assembly
+            .DefineDynamicModule("Palette")
+            .DefineType("CollectibleCommand", TypeAttributes.Public, typeof(CollectibleCommandExtensionBase))
+            .CreateType()!;
         var extension = (ViewExtension)Activator.CreateInstance(type)!;
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         provider.AddExtensions(-43004, [extension]);
         var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
-        var service = new CommandPaletteService(manager, new FixedHandlerProvider(new Handler(_ => Task.CompletedTask)), () => null, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), provider);
+        var service = new CommandPaletteService(
+            manager,
+            new FixedHandlerProvider(new Handler(_ => Task.CompletedTask)),
+            () => null,
+            new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            provider
+        );
         IReadOnlyList<PaletteCommand> snapshot = service.EnumerateCommands();
         manager.Unregister(extension);
         provider.RemoveExtensions(-43004).DrainAsync().AsTask().GetAwaiter().GetResult();
@@ -180,12 +217,12 @@ public sealed class CommandPaletteReviewTests
     public class CollectibleCommandExtensionBase : ViewExtension
     {
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            new("test.collectible", "Collectible command")
-            {
-                Scope = ContextCommandScope.Extension,
-                ExecuteAsync = static _ => Task.CompletedTask
-            }
-        ];
+            [
+                new("test.collectible", "Collectible command")
+                {
+                    Scope = ContextCommandScope.Extension,
+                    ExecuteAsync = static _ => Task.CompletedTask,
+                },
+            ];
     }
 }

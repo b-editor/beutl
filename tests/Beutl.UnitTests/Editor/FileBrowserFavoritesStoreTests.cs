@@ -226,9 +226,7 @@ public class FileBrowserFavoritesStoreTests
         var item = alive.FavoriteItems.Single(i => i.FullPath == directory);
         item.IsExpanded.Value = true;
 
-        Assert.That(
-            item.Children?.Select(c => c.FullPath),
-            Is.EqualTo(new[] { Path.Combine(directory, "child") }));
+        Assert.That(item.Children?.Select(c => c.FullPath), Is.EqualTo(new[] { Path.Combine(directory, "child") }));
     }
 
     [Test]

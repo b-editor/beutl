@@ -17,6 +17,7 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
     private readonly CompositeDisposable _disposables = [];
     private readonly IEditorContext _editorContext;
     private readonly IPropertiesEditorFactory _factory;
+
     // インデックスが大きい方が新しい
     private readonly List<IPropertiesEditorViewModel> _cache = new(MaxCachedEditors + 1);
     private readonly List<WeakReference<ICoreObject>> _backStack = new(MaxBackStackLength + 1);
@@ -39,23 +40,23 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Header = _pin.IsPinned
-            .CombineLatest(ChildContext, (pinned, child) => pinned ? child?.Target as CoreObject : null)
+        Header = _pin
+            .IsPinned.CombineLatest(ChildContext, (pinned, child) => pinned ? child?.Target as CoreObject : null)
             .Select(ToolTabHeaderHelper.ObserveObjectLabel)
             .Switch()
             .Select(label => ToolTabHeaderHelper.Compose(Strings.Properties, label))
             .ToReadOnlyReactivePropertySlim(Strings.Properties)
             .DisposeWith(_disposables)!;
 
-        ChildContext.Subscribe(child => WatchTarget(child?.Target as IHierarchical))
-            .DisposeWith(_disposables);
+        ChildContext.Subscribe(child => WatchTarget(child?.Target as IHierarchical)).DisposeWith(_disposables);
 
         // A pinned tab outlives the property editor that opened its object, so its editors stop taking services
         // from that editor and take them from the tab, which finds the owning element itself.
         _pin.IsPinned.Where(pinned => pinned)
             .Subscribe(_ =>
             {
-                if (ChildContext.Value is not { } child) return;
+                if (ChildContext.Value is not { } child)
+                    return;
                 _providers.Remove(child.Target);
                 AcceptChildren(child, null);
             })
@@ -87,7 +88,8 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
             editorContext,
             t => ReferenceEquals(t.ChildContext.Value?.Target, target),
             t => t.ChildContext.Value is null,
-            retargetAnyOpen: true);
+            retargetAnyOpen: true
+        );
     }
 
     /// <summary>
@@ -95,21 +97,24 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
     /// </summary>
     public static void Open(IEditorContext editorContext, ICoreObject? target, IServiceProvider? provider)
     {
-        ObjectPropertyTabViewModel tab = FindReusable(editorContext, target) ?? new ObjectPropertyTabViewModel(editorContext);
+        ObjectPropertyTabViewModel tab = FindReusable(editorContext, target)
+            ?? new ObjectPropertyTabViewModel(editorContext);
         tab.NavigateCore(target, false, provider);
         editorContext.OpenToolTab(tab);
     }
 
     public void Back()
     {
-        if (IsPinned.Value) return;
+        if (IsPinned.Value)
+            return;
 
         for (int i = _backStack.Count - 2; i >= 0; i--)
         {
             WeakReference<ICoreObject> item = _backStack[i];
             if (item.TryGetTarget(out ICoreObject? obj))
             {
-                IServiceProvider? provider = _providers.TryGetValue(obj, out IServiceProvider? p) ? p : null; ;
+                IServiceProvider? provider = _providers.TryGetValue(obj, out IServiceProvider? p) ? p : null;
+                ;
                 NavigateCore(obj, true, provider);
                 return;
             }
@@ -124,11 +129,13 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
     public void NavigateCore(ICoreObject? obj, bool back, IServiceProvider? provider)
     {
         // Showing the same object again would only clear it for a moment, which releases a pin.
-        if (obj != null && ReferenceEquals(ChildContext.Value?.Target, obj)) return;
+        if (obj != null && ReferenceEquals(ChildContext.Value?.Target, obj))
+            return;
 
         ChildContext.Value = null;
-        WeakReference<ICoreObject> weakRef = _backStack.Find(x => x.TryGetTarget(out ICoreObject? item) && ReferenceEquals(item, obj))
-            ?? new WeakReference<ICoreObject>(obj!);
+        WeakReference<ICoreObject> weakRef = _backStack.Find(x =>
+            x.TryGetTarget(out ICoreObject? item) && ReferenceEquals(item, obj)
+        ) ?? new WeakReference<ICoreObject>(obj!);
 
         if (obj != null)
         {
@@ -236,10 +243,12 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
 
     public void ReadFromJson(JsonObject json)
     {
-        if (ToolTabPin.WasPinned(json)
+        if (
+            ToolTabPin.WasPinned(json)
             && json.TryGetPropertyValueAsJsonValue(PinnedObjectJsonKey, out Guid id)
             && _editorContext.GetService<Scene>() is { } scene
-            && new ObjectSearcher(scene, o => o is CoreObject obj && obj.Id.Value == id).Search() is ICoreObject target)
+            && new ObjectSearcher(scene, o => o is CoreObject obj && obj.Id.Value == id).Search() is ICoreObject target
+        )
         {
             NavigateCore(target, false, null);
             _pin.IsPinned.Value = true;

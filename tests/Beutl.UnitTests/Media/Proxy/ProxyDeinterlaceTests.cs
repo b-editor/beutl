@@ -20,17 +20,27 @@ public sealed class ProxyDeinterlaceTests
             var uri = new Uri(source);
             var fingerprint = ProxyFingerprint.FromFile(source);
             var store = new ProxyStore(Path.Combine(root, "proxies"));
-            var inactive = new VideoDeinterlaceOptions(DeinterlaceMode.Off, DeinterlaceFieldOrder.TopFieldFirst,
-                DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
+            var inactive = new VideoDeinterlaceOptions(
+                DeinterlaceMode.Off,
+                DeinterlaceFieldOrder.TopFieldFirst,
+                DeinterlaceMethod.Bwdif,
+                DeinterlaceFrameRateMode.Field
+            );
             var active = inactive with { Mode = DeinterlaceMode.On };
             ProxyEntry off = Register(inactive, DeinterlaceApplicationStatus.Off);
             ProxyEntry on = Register(active, DeinterlaceApplicationStatus.Applied);
 
             Assert.That(off.Deinterlace, Is.EqualTo(VideoDeinterlaceOptions.Default));
-            Assert.That(off.ProxyFileRelative, Is.EqualTo(ProxyPathUtilities.BuildRelativePath(fingerprint, ProxyPreset.Half)));
+            Assert.That(
+                off.ProxyFileRelative,
+                Is.EqualTo(ProxyPathUtilities.BuildRelativePath(fingerprint, ProxyPreset.Half))
+            );
             Assert.That(on.ProxyFileRelative, Is.Not.EqualTo(off.ProxyFileRelative));
             Assert.That(store.TryGet(fingerprint, ProxyPreset.Half, inactive), Is.EqualTo(off));
-            Assert.That(new ProxyStore(store.StoreRootPath).TryGet(fingerprint, ProxyPreset.Half, active), Is.EqualTo(on));
+            Assert.That(
+                new ProxyStore(store.StoreRootPath).TryGet(fingerprint, ProxyPreset.Half, active),
+                Is.EqualTo(on)
+            );
 
             File.Delete(source);
             File.Delete(Path.Combine(store.StoreRootPath, "index.json"));
@@ -40,8 +50,14 @@ public sealed class ProxyDeinterlaceTests
             var solution = resolver.Resolve(uri, ProxyPreset.Half, active);
             Assert.That(solution?.DeinterlaceStatus, Is.EqualTo(DeinterlaceApplicationStatus.Applied));
             Assert.That(solution?.DetectedFieldOrder, Is.EqualTo(VideoFieldOrder.TopFieldFirst));
-            Assert.That(resolver.Resolve(uri, ProxyPreset.Half, inactive)?.Deinterlace, Is.EqualTo(default(VideoDeinterlaceOptions)));
-            Assert.That(resolver.Resolve(uri, ProxyPreset.Half, active with { Method = DeinterlaceMethod.Yadif }), Is.Null);
+            Assert.That(
+                resolver.Resolve(uri, ProxyPreset.Half, inactive)?.Deinterlace,
+                Is.EqualTo(default(VideoDeinterlaceOptions))
+            );
+            Assert.That(
+                resolver.Resolve(uri, ProxyPreset.Half, active with { Method = DeinterlaceMethod.Yadif }),
+                Is.Null
+            );
 
             string onPath = solution!.AbsoluteProxyFilePath;
             using (resolver.Pin(solution))
@@ -56,13 +72,27 @@ public sealed class ProxyDeinterlaceTests
 
             ProxyEntry Register(VideoDeinterlaceOptions options, DeinterlaceApplicationStatus status)
             {
-                string relative = ProxyPathUtilities.BuildRelativePath(fingerprint, ProxyPreset.Half, deinterlace: options);
+                string relative = ProxyPathUtilities.BuildRelativePath(
+                    fingerprint,
+                    ProxyPreset.Half,
+                    deinterlace: options
+                );
                 string path = Path.Combine(store.StoreRootPath, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllBytes(path, [1, 2, 3]);
                 DateTime now = DateTime.UtcNow;
-                var entry = new ProxyEntry(fingerprint, ProxyPreset.Half, ProxyState.Ready, relative, 3,
-                    new PixelSize(64, 32), new PixelSize(32, 16), now, now, null)
+                var entry = new ProxyEntry(
+                    fingerprint,
+                    ProxyPreset.Half,
+                    ProxyState.Ready,
+                    relative,
+                    3,
+                    new PixelSize(64, 32),
+                    new PixelSize(32, 16),
+                    now,
+                    now,
+                    null
+                )
                 {
                     Deinterlace = options,
                     DeinterlaceStatus = status,

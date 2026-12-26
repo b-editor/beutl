@@ -45,7 +45,10 @@ internal static class PathUnion
                 pathCount++;
                 foreach (List<Contour> apart in GroupByBounds([.. path]))
                 {
-                    if (Execute([.. apart.Select(contour => ToGrid(contour.Points, scale))], apart[0].Rule) is not { } area)
+                    if (
+                        Execute([.. apart.Select(contour => ToGrid(contour.Points, scale))], apart[0].Rule)
+                        is not { } area
+                    )
                         return null;
 
                     areas.AddRange(area);
@@ -133,9 +136,7 @@ internal static class PathUnion
             open.Add(i);
         }
 
-        return Enumerable.Range(0, contours.Count)
-            .GroupBy(Find, i => contours[i])
-            .Select(group => group.ToList());
+        return Enumerable.Range(0, contours.Count).GroupBy(Find, i => contours[i]).Select(group => group.ToList());
 
         int Find(int i)
         {

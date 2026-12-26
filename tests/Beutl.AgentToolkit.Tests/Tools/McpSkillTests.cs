@@ -36,10 +36,13 @@ public sealed class McpSkillTests
                 }
 
                 JsonElement parameters = tool.JsonSchema.GetProperty("properties");
-                failures.AddRange(s_argumentName.Matches(call.Groups[2].Value)
-                    .Select(argument => argument.Groups[1].Value)
-                    .Where(name => !parameters.TryGetProperty(name, out _))
-                    .Select(name => $"{asset.RelativePath}: {call.Value} names a missing parameter '{name}'."));
+                failures.AddRange(
+                    s_argumentName
+                        .Matches(call.Groups[2].Value)
+                        .Select(argument => argument.Groups[1].Value)
+                        .Where(name => !parameters.TryGetProperty(name, out _))
+                        .Select(name => $"{asset.RelativePath}: {call.Value} names a missing parameter '{name}'.")
+                );
             }
         }
 
@@ -57,7 +60,9 @@ public sealed class McpSkillTests
 
         // By default an optional skill is neither served nor recommended.
         string[] served = await AssertServesAsync(
-            server.Client, BundledAgentToolkitAssets.Load().Offered(AgentToolkitOptionalGroups.None));
+            server.Client,
+            BundledAgentToolkitAssets.Load().Offered(AgentToolkitOptionalGroups.None)
+        );
         Assert.That(served, Does.Not.Contain("beutl-agent-film-craft"));
     }
 
@@ -66,7 +71,8 @@ public sealed class McpSkillTests
     {
         await using var server = await InProcessAgentToolkitServer.StartAsync(
             TestWorkspace.CreateDirectory(),
-            optionalSkillGroups: AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft));
+            optionalSkillGroups: AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft)
+        );
 
         // Its references too, with the text the skill names them by; LICENSE has no extension and is served as text.
         string[] served = await AssertServesAsync(server.Client, BundledAgentToolkitAssets.Load());
@@ -88,18 +94,24 @@ public sealed class McpSkillTests
         var skills = await client.ListSkillsAsync();
         var resources = await client.ListResourcesAsync();
         Assert.That(skills.Select(skill => skill.Name), Is.EquivalentTo(bundled.Select(group => group.Key)));
-        Assert.That(resources.Select(resource => resource.Uri).Where(uri => uri.StartsWith("skill://", StringComparison.Ordinal)),
-            Is.EquivalentTo(bundled.SelectMany(group => group).Select(asset => $"skill://beutl/{asset.RelativePath}")));
+        Assert.That(
+            resources
+                .Select(resource => resource.Uri)
+                .Where(uri => uri.StartsWith("skill://", StringComparison.Ordinal)),
+            Is.EquivalentTo(bundled.SelectMany(group => group).Select(asset => $"skill://beutl/{asset.RelativePath}"))
+        );
 
         var guide = ToolResultReader.Read<GettingStartedResponse>(await client.CallToolAsync("get_started")).Value!;
-        Assert.That(guide.RecommendedSkills.Select(skill => skill.Name), Is.EquivalentTo(skills.Select(skill => skill.Name)));
+        Assert.That(
+            guide.RecommendedSkills.Select(skill => skill.Name),
+            Is.EquivalentTo(skills.Select(skill => skill.Name))
+        );
         foreach (var listed in skills)
         {
             string name = listed.Name!;
             string skillUri = $"skill://beutl/{name}/SKILL.md";
             Assert.That(listed.Uri, Is.EqualTo(skillUri));
-            Assert.That(guide.RecommendedSkills.Single(skill => skill.Name == name).HowToLoad,
-                Does.Contain(skillUri));
+            Assert.That(guide.RecommendedSkills.Single(skill => skill.Name == name).HowToLoad, Does.Contain(skillUri));
 
             var entry = await client.GetSkillAsync(skillUri);
             Assert.That(entry.Description, Is.EqualTo(listed.Description).And.Not.Empty);

@@ -54,15 +54,15 @@ public sealed class UserProfilePageViewModel : BasePageViewModel, ISupportRefres
         Refresh.Execute();
 
         More = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(() => StorePageCommand.RunAsync(_notifications,
-                IsBusy, null, CancellationToken.None, _logger,
-                async _ =>
+            .WithSubscribe(() =>
+                StorePageCommand.RunAsync(_notifications, IsBusy, null, CancellationToken.None, _logger, async _ =>
                 {
                     using (await Profile.Lock.LockAsync())
                     {
                         await MoreLoadPackages();
                     }
-                }))
+                })
+            )
             .DisposeWith(_disposables);
     }
 
@@ -92,7 +92,8 @@ public sealed class UserProfilePageViewModel : BasePageViewModel, ISupportRefres
         Package[] array = await Profile.GetPackagesAsync(
             CancellationToken.None,
             PackagePageList.NextPageStart(Packages),
-            PackagePageList.PageSize);
+            PackagePageList.PageSize
+        );
         PackagePageList.AppendNextPage(Packages, array);
     }
 }

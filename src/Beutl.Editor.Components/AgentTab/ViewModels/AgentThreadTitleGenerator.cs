@@ -4,8 +4,8 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
 internal static partial class AgentThreadTitleGenerator
 {
-    public static string ForkTitle(string title)
-        => string.Format(CultureInfo.CurrentCulture, AgentStrings.ForkedThreadTitle, title);
+    public static string ForkTitle(string title) =>
+        string.Format(CultureInfo.CurrentCulture, AgentStrings.ForkedThreadTitle, title);
 
     public static string? MakeTitle(string text)
     {
@@ -23,10 +23,15 @@ internal static partial class AgentThreadTitleGenerator
             line = LeadingMarkdownPrefixRegex().Replace(line, "");
             line = MarkdownLinkRegex().Replace(line, "$1");
             line = InlineReferenceRegex().Replace(line, "");
-            line = WhitespaceRegex().Replace(line.Replace("`", "").Replace("**", "").Replace("__", "").Replace("~~", ""), " ")
+            line = WhitespaceRegex()
+                .Replace(line.Replace("`", "").Replace("**", "").Replace("__", "").Replace("~~", ""), " ")
                 .Trim(' ', '*', '_', '-', '.', '!', '?', '。', '！', '？');
             // The text of a send with only pasted text is the PastedText label, which names nothing.
-            if (string.IsNullOrWhiteSpace(line) || line == AgentStrings.PastedText || GreetingTitleRegex().IsMatch(line))
+            if (
+                string.IsNullOrWhiteSpace(line)
+                || line == AgentStrings.PastedText
+                || GreetingTitleRegex().IsMatch(line)
+            )
                 continue;
             int[] characters = StringInfo.ParseCombiningCharacters(line);
             return characters.Length > 60 ? line[..characters[59]].TrimEnd() + "…" : line;
@@ -46,7 +51,9 @@ internal static partial class AgentThreadTitleGenerator
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();
 
-    [GeneratedRegex(@"^(?:hi|hello|hey|test|hola|prueba|こんにちは|テスト|안녕하세요|你好|测试)$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"^(?:hi|hello|hey|test|hola|prueba|こんにちは|テスト|안녕하세요|你好|测试)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex GreetingTitleRegex();
 }

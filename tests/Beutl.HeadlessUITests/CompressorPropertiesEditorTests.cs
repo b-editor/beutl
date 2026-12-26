@@ -26,8 +26,8 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class CompressorPropertiesEditorTests
 {
-    private static PropertyEditorExtension[] Extensions => LoadPrimitiveExtensionTask.PrimitiveExtensions
-        .OfType<PropertyEditorExtension>().ToArray();
+    private static PropertyEditorExtension[] Extensions =>
+        LoadPrimitiveExtensionTask.PrimitiveExtensions.OfType<PropertyEditorExtension>().ToArray();
 
     // The gain computer as CompressorNode had it before the shared function; the curve must sample it.
     private static float OldGainReductionDb(float envelopeDb, float thresholdDb, float ratio, float kneeDb)
@@ -64,8 +64,7 @@ public class CompressorPropertiesEditorTests
         for (int input = -60; input <= 0; input++)
         {
             float expected = input - OldGainReductionDb(input, threshold, ratio, knee) + makeup;
-            Assert.That(host.Curve.OutputDb(input), Is.EqualTo(expected),
-                $"input={input} dB");
+            Assert.That(host.Curve.OutputDb(input), Is.EqualTo(expected), $"input={input} dB");
         }
     }
 
@@ -80,8 +79,11 @@ public class CompressorPropertiesEditorTests
         host.Drag(handle, new Point(targetX, handle.Y));
 
         Assert.That(host.Effect.Threshold.Value, Is.EqualTo(-40f).Within(0.6f));
-        Assert.That(box.Value, Is.EqualTo(host.Effect.Threshold.Value).Within(1e-4f),
-            "The number box must show the dragged threshold.");
+        Assert.That(
+            box.Value,
+            Is.EqualTo(host.Effect.Threshold.Value).Within(1e-4f),
+            "The number box must show the dragged threshold."
+        );
         Assert.That(host.ViewModel.Threshold.Value, Is.EqualTo(host.Effect.Threshold.Value).Within(1e-4f));
         Assert.That(host.History.UndoCount, Is.EqualTo(1), "One drag must be one undo step.");
 
@@ -89,8 +91,7 @@ public class CompressorPropertiesEditorTests
         HeadlessTestHelpers.Render();
 
         Assert.That(host.Effect.Threshold.Value, Is.EqualTo(-20f).Within(1e-4f));
-        Assert.That(box.Value, Is.EqualTo(-20f).Within(1e-4f),
-            "Undo must reach the number box too.");
+        Assert.That(box.Value, Is.EqualTo(-20f).Within(1e-4f), "Undo must reach the number box too.");
     }
 
     [AvaloniaTest]
@@ -152,13 +153,19 @@ public class CompressorPropertiesEditorTests
         Point start = host.Curve.PointOf(-4f);
 
         host.Drag(start, start);
-        Assert.That(host.Effect.Ratio.Value, Is.EqualTo(4f).Within(1e-3f),
-            "Pressing without moving must not change the ratio.");
+        Assert.That(
+            host.Effect.Ratio.Value,
+            Is.EqualTo(4f).Within(1e-3f),
+            "Pressing without moving must not change the ratio."
+        );
 
         Point down = new(start.X, start.Y + 2);
         host.Drag(start, down);
-        Assert.That(host.Effect.Ratio.Value, Is.GreaterThan(4f),
-            "Dragging down must compress more; the old computation jumped straight to the range end.");
+        Assert.That(
+            host.Effect.Ratio.Value,
+            Is.GreaterThan(4f),
+            "Dragging down must compress more; the old computation jumped straight to the range end."
+        );
         Assert.That(host.Effect.Ratio.Value, Is.LessThan(20f));
     }
 
@@ -195,16 +202,18 @@ public class CompressorPropertiesEditorTests
 
         host.Window.MouseMove(startInWindow, RawInputModifiers.LeftMouseButton);
         HeadlessTestHelpers.Render();
-        Assert.That(host.Effect.Ratio.Value, Is.EqualTo(4f).Within(1e-4f),
-            "Returning to the press height must restore the ratio the drag started from.");
+        Assert.That(
+            host.Effect.Ratio.Value,
+            Is.EqualTo(4f).Within(1e-4f),
+            "Returning to the press height must restore the ratio the drag started from."
+        );
 
         // A drag that ends where it started changes nothing, so it records nothing; going down again
         // shows the return stays inside the drag's single undo step.
         host.Window.MouseMove(downInWindow, RawInputModifiers.LeftMouseButton);
         host.Window.MouseUp(downInWindow, MouseButton.Left);
         HeadlessTestHelpers.Render();
-        Assert.That(host.History.UndoCount, Is.EqualTo(1),
-            "The whole drag, including the return, is one undo step.");
+        Assert.That(host.History.UndoCount, Is.EqualTo(1), "The whole drag, including the return, is one undo step.");
 
         host.History.Undo();
         HeadlessTestHelpers.Render();
@@ -254,8 +263,11 @@ public class CompressorPropertiesEditorTests
 
         host.Drag(handle, new Point(targetX, handle.Y));
 
-        Assert.That(first.Value.Value, Is.EqualTo(-30f).Within(0.6f),
-            "The drag must edit the keyframe at the playhead, not the property below the animation.");
+        Assert.That(
+            first.Value.Value,
+            Is.EqualTo(-30f).Within(0.6f),
+            "The drag must edit the keyframe at the playhead, not the property below the animation."
+        );
         Assert.That(second.Value.Value, Is.EqualTo(-40f).Within(1e-4f));
         Assert.That(host.Curve.Threshold, Is.EqualTo(-30f).Within(0.6f));
 
@@ -290,17 +302,23 @@ public class CompressorPropertiesEditorTests
             host.Window.RequestedThemeVariant = theme;
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(
-                host.Window, string.Empty, $"compressor-curve-{theme.ToString().ToLowerInvariant()}");
+                host.Window,
+                string.Empty,
+                $"compressor-curve-{theme.ToString().ToLowerInvariant()}"
+            );
 
             Rect area = host.Curve.PlotBounds;
             ThemePixels.AssertBrushOverWindow(
                 host.Curve,
                 new Point(area.X + area.Width * 0.5, area.Y + area.Height * 0.1),
-                "ControlFillColorDefaultBrush");
+                "ControlFillColorDefaultBrush"
+            );
             ThemePixels.AssertBrushOverWindow(
-                host.Curve, host.Curve.ThresholdHandleCenter, "AccentTextFillColorPrimaryBrush");
-            ThemePixels.AssertBrushOverWindow(
-                host.Curve, host.Curve.PointOf(-5f), "AccentTextFillColorPrimaryBrush");
+                host.Curve,
+                host.Curve.ThresholdHandleCenter,
+                "AccentTextFillColorPrimaryBrush"
+            );
+            ThemePixels.AssertBrushOverWindow(host.Curve, host.Curve.PointOf(-5f), "AccentTextFillColorPrimaryBrush");
         }
     }
 
@@ -311,8 +329,11 @@ public class CompressorPropertiesEditorTests
         private readonly Mock<IEditorClock> _clock;
 
         public CompressorHost(
-            bool animateThreshold = false, float thresholdDb = -20f, float kneeDb = 6f,
-            float makeupGainDb = 0f)
+            bool animateThreshold = false,
+            float thresholdDb = -20f,
+            float kneeDb = 6f,
+            float makeupGainDb = 0f
+        )
         {
             Effect = new CompressorEffect();
             Effect.Threshold.Value = thresholdDb;
@@ -321,22 +342,20 @@ public class CompressorPropertiesEditorTests
             Effect.MakeupGain.Value = makeupGainDb;
             if (animateThreshold)
             {
-                Effect.Threshold.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-                {
-                    KeyFrames =
+                Effect.Threshold.SetKeyFrameAnimation(
+                    new KeyFrameAnimation<float>
                     {
-                        new KeyFrame<float>
+                        KeyFrames =
                         {
-                            KeyTime = { Value = MediaTime.Zero },
-                            Value = { Value = -20f },
+                            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = -20f } },
+                            new KeyFrame<float>
+                            {
+                                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                                Value = { Value = -40f },
+                            },
                         },
-                        new KeyFrame<float>
-                        {
-                            KeyTime = { Value = MediaTime.FromSeconds(1) },
-                            Value = { Value = -40f },
-                        },
-                    },
-                });
+                    }
+                );
             }
 
             _history = new PropertyEditorTestHost.HistoryScope(Effect);
@@ -345,20 +364,32 @@ public class CompressorPropertiesEditorTests
             _clock.SetupGet(clock => clock.CurrentTime).Returns(CurrentTime);
 
             PropertyEditorResolver.CreateContexts(
-                PropertyAdapterFactory.CreateAdapters(Effect), Extensions, PropertyEditorSurface.Panel, _contexts.Add);
+                PropertyAdapterFactory.CreateAdapters(Effect),
+                Extensions,
+                PropertyEditorSurface.Panel,
+                _contexts.Add
+            );
             ViewModel = _contexts.OfType<CompressorPropertiesViewModel>().Single();
 
             var factory = new Mock<IPropertyEditorFactory>();
-            factory.Setup(f => f.CreateEditor(It.IsAny<IPropertyAdapter>()))
-                .Returns((IPropertyAdapter property) =>
-                    PropertyEditorResolver.CreateContext(property, Extensions, PropertyEditorSurface.Panel));
-            ViewModel.Accept(new PropertyEditorTestHost.ServiceVisitor(
-                (typeof(IPropertyEditorFactory), factory.Object),
-                (typeof(HistoryManager), _history.History),
-                (typeof(IEditorClock), _clock.Object)));
+            factory
+                .Setup(f => f.CreateEditor(It.IsAny<IPropertyAdapter>()))
+                .Returns(
+                    (IPropertyAdapter property) =>
+                        PropertyEditorResolver.CreateContext(property, Extensions, PropertyEditorSurface.Panel)
+                );
+            ViewModel.Accept(
+                new PropertyEditorTestHost.ServiceVisitor(
+                    (typeof(IPropertyEditorFactory), factory.Object),
+                    (typeof(HistoryManager), _history.History),
+                    (typeof(IEditorClock), _clock.Object)
+                )
+            );
 
-            Assert.That(PropertyEditorHost.TryCreateControl(
-                ViewModel, PropertyEditorSurface.Panel, out Control? control), Is.True);
+            Assert.That(
+                PropertyEditorHost.TryCreateControl(ViewModel, PropertyEditorSurface.Panel, out Control? control),
+                Is.True
+            );
             Editor = (CompressorPropertiesEditor)control!;
             Editor.DataContext = ViewModel;
             Window = new Window
@@ -390,7 +421,9 @@ public class CompressorPropertiesEditorTests
         public NumberSliderEditor<float> NumberBox(NumberEditorViewModel<float>? editor)
         {
             Assert.That(editor, Is.Not.Null);
-            return Editor.GetVisualDescendants().OfType<NumberSliderEditor<float>>()
+            return Editor
+                .GetVisualDescendants()
+                .OfType<NumberSliderEditor<float>>()
                 .Single(box => ReferenceEquals(box.DataContext, editor));
         }
 

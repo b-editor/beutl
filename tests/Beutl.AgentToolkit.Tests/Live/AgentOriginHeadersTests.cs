@@ -15,8 +15,7 @@ public sealed class AgentOriginHeadersTests
     [Test]
     public void A_client_name_keeps_one_line_and_drops_control_characters()
     {
-        Assert.That(AgentHostPeerClient.SanitizeHeaderValue(" Claude\r\nDesktop\u0000 "),
-            Is.EqualTo("Claude Desktop"));
+        Assert.That(AgentHostPeerClient.SanitizeHeaderValue(" Claude\r\nDesktop\u0000 "), Is.EqualTo("Claude Desktop"));
     }
 
     [Test]

@@ -38,19 +38,28 @@ internal sealed class ApiSettingsSyncPackageSource(BeutlApiApplication app) : IS
     {
         // The file, not what this process loaded: another Beutl on the home or the package tool may have changed it, and
         // every process on the home has to list the same packages.
-        if (!app.GetResource<InstalledPackageRepository>().TryGetCompleteProfilePackages(out PackageIdentity[] packages))
+        if (
+            !app.GetResource<InstalledPackageRepository>().TryGetCompleteProfilePackages(out PackageIdentity[] packages)
+        )
             return null;
 
         // One per package: the newest version, should the file hold several.
         return
         [
-            .. packages.GroupBy(package => package.Id, StringComparer.OrdinalIgnoreCase)
+            .. packages
+                .GroupBy(package => package.Id, StringComparer.OrdinalIgnoreCase)
                 .Select(versions => versions.MaxBy(package => package.Version)!)
-                .Select(package => new SettingsSyncEnvironmentPackage(package.Id, package.Version.ToNormalizedString()))
+                .Select(package => new SettingsSyncEnvironmentPackage(
+                    package.Id,
+                    package.Version.ToNormalizedString()
+                )),
         ];
     }
 
-    public async Task<IReadOnlyCollection<string>> GetLibraryAsync(string accountId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyCollection<string>> GetLibraryAsync(
+        string accountId,
+        CancellationToken cancellationToken
+    )
     {
         // Every page is bound to the user, so a request made after another account signed in fails instead of answering
         // with that account's library.
@@ -59,12 +68,17 @@ internal sealed class ApiSettingsSyncPackageSource(BeutlApiApplication app) : IS
             throw new SettingsSyncException(SettingsSyncErrorKind.SignedOut);
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int start = 0; ;)
+        for (int start = 0; ; )
         {
             int from = start;
-            AcquirePackageResponse[] page = (await app.SendAuthenticatedAsync(
-                (_, token) => app.Library.GetLibrary(token, from, PageSize), cancellationToken, user)
-                .ConfigureAwait(false)).Value;
+            AcquirePackageResponse[] page = (
+                await app.SendAuthenticatedAsync(
+                        (_, token) => app.Library.GetLibrary(token, from, PageSize),
+                        cancellationToken,
+                        user
+                    )
+                    .ConfigureAwait(false)
+            ).Value;
             int known = names.Count;
             foreach (AcquirePackageResponse item in page)
             {

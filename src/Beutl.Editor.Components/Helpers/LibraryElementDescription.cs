@@ -12,8 +12,13 @@ internal readonly record struct LibraryElementItem(string? LibraryItemId, Type T
 
 internal static class LibraryElementDescription
 {
-    public static ElementDescription Create(Type type, MediaTime start, MediaTime length, int layer, Point? position = null)
-        => Create(null, null, type, start, length, layer, position);
+    public static ElementDescription Create(
+        Type type,
+        MediaTime start,
+        MediaTime length,
+        int layer,
+        Point? position = null
+    ) => Create(null, null, type, start, length, layer, position);
 
     public static ElementDescription Create(
         LibraryService? library,
@@ -22,36 +27,54 @@ internal static class LibraryElementDescription
         MediaTime start,
         MediaTime length,
         int layer,
-        Point? position = null)
+        Point? position = null
+    )
     {
         if (type == typeof(Scene3D))
         {
             // Place the scene and cube together, the cube in the scene's box.
-            return new ElementDescription(start, Length: null, layer,
-                new ElementSource.ElementSetTemplate(() => CreateScene3DSet(library, libraryItemId, start, length, position)));
+            return new ElementDescription(
+                start,
+                Length: null,
+                layer,
+                new ElementSource.ElementSetTemplate(() =>
+                    CreateScene3DSet(library, libraryItemId, start, length, position)
+                )
+            );
         }
 
         if (typeof(IFlowOperator).IsAssignableFrom(type))
         {
             // The factory applies the drop position while setting up the drawable's transforms.
-            return new ElementDescription(start, length, layer,
+            return new ElementDescription(
+                start,
+                length,
+                layer,
                 new ElementSource.ElementTemplate(() =>
                     CreateElement(
                         (EngineObject)LibraryItemFactory.CreateInstance(library, libraryItemId, type),
                         start,
                         length,
                         layer,
-                        position)),
-                Position: null)
+                        position
+                    )
+                ),
+                Position: null
+            )
             {
                 TakesInNextLayer = true,
             };
         }
 
-        return new ElementDescription(start, length, layer,
-            new ElementSource.EngineObject(
-                () => (EngineObject)LibraryItemFactory.CreateInstance(library, libraryItemId, type)),
-            Position: position);
+        return new ElementDescription(
+            start,
+            length,
+            layer,
+            new ElementSource.EngineObject(() =>
+                (EngineObject)LibraryItemFactory.CreateInstance(library, libraryItemId, type)
+            ),
+            Position: position
+        );
     }
 
     private static ElementSet CreateScene3DSet(
@@ -59,7 +82,8 @@ internal static class LibraryElementDescription
         string? libraryItemId,
         MediaTime start,
         MediaTime length,
-        Point? position)
+        Point? position
+    )
     {
         var scene = (Scene3D)LibraryItemFactory.CreateInstance(library, libraryItemId, typeof(Scene3D));
         Element sceneElement = CreateElement(scene, start, length, layer: 0, position: position);
@@ -70,7 +94,19 @@ internal static class LibraryElementDescription
         return set;
     }
 
-    private static Element CreateElement(EngineObject value, MediaTime start, MediaTime length, int layer, Point? position = null)
-        => ElementDescriptionMaterializer.CreateElement(
-            value, TypeDisplayHelpers.GetLocalizedName(value.GetType()), start, length, layer, position);
+    private static Element CreateElement(
+        EngineObject value,
+        MediaTime start,
+        MediaTime length,
+        int layer,
+        Point? position = null
+    ) =>
+        ElementDescriptionMaterializer.CreateElement(
+            value,
+            TypeDisplayHelpers.GetLocalizedName(value.GetType()),
+            start,
+            length,
+            layer,
+            position
+        );
 }

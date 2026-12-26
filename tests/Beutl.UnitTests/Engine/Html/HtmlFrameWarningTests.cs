@@ -12,8 +12,8 @@ public sealed class HtmlFrameWarningTests
 {
     private static HtmlPageRequest Request() => new("folder", "index.html", 8, 8);
 
-    private static Counter<HtmlFrame> Frame(HtmlFrameService service, double seconds)
-        => service.GetFrame(Request(), 1, seconds, 30, "{}", clips: null, CancellationToken.None);
+    private static Counter<HtmlFrame> Frame(HtmlFrameService service, double seconds) =>
+        service.GetFrame(Request(), 1, seconds, 30, "{}", clips: null, CancellationToken.None);
 
     [Test]
     public void A_frame_comes_with_what_the_page_reported_while_it_was_drawn()
@@ -27,7 +27,10 @@ public sealed class HtmlFrameWarningTests
 
         Counter<HtmlFrame> frame = Frame(service, 1);
 
-        Assert.That(frame.Value.Warnings, Is.EqualTo(new[] { "seek threw: Error: boom", "console: the page complains" }));
+        Assert.That(
+            frame.Value.Warnings,
+            Is.EqualTo(new[] { "seek threw: Error: boom", "console: the page complains" })
+        );
         frame.Release();
     }
 
@@ -46,7 +49,11 @@ public sealed class HtmlFrameWarningTests
     [Test]
     public void A_frame_from_the_cache_keeps_what_the_page_reported_when_it_was_drawn()
     {
-        var provider = new FakeHtmlPageProvider { Duration = 30, WarningsAt = static _ => ["console: the page complains"] };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 30,
+            WarningsAt = static _ => ["console: the page complains"],
+        };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         Counter<HtmlFrame> drawn = Frame(service, 1);
@@ -83,8 +90,16 @@ public sealed class HtmlFrameWarningTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(first.Value.Warnings, Is.EqualTo(new[] { "seek threw: Error: boom" }));
-            Assert.That(provider.RenderCount, Is.EqualTo(2), "the page is drawn at the later time, whatever it says of itself");
-            Assert.That(provider.ReuseQuestions, Is.Empty, "a frame with something to say is not one the page is asked to be the same as");
+            Assert.That(
+                provider.RenderCount,
+                Is.EqualTo(2),
+                "the page is drawn at the later time, whatever it says of itself"
+            );
+            Assert.That(
+                provider.ReuseQuestions,
+                Is.Empty,
+                "a frame with something to say is not one the page is asked to be the same as"
+            );
             Assert.That(later.Value, Is.Not.SameAs(first.Value));
             Assert.That(later.Value.Warnings, Is.Empty, "what the page reported at 1 is not what it reported at 2");
         }
@@ -98,7 +113,12 @@ public sealed class HtmlFrameWarningTests
     [Test]
     public void A_frame_with_nothing_to_report_still_stands_for_a_later_time_where_the_page_is_as_it_was()
     {
-        var provider = new FakeHtmlPageProvider { Duration = 30, SupportsReuse = true, AsItWas = static (_, _) => true };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 30,
+            SupportsReuse = true,
+            AsItWas = static (_, _) => true,
+        };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         Counter<HtmlFrame> first = Frame(service, 1);

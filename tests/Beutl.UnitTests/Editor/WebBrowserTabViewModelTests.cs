@@ -14,7 +14,9 @@ public class WebBrowserTabViewModelTests
     [Test]
     public void AddressSuggestions_KeepRecentSuccessfulVisitsWithoutDuplicates()
     {
-        using var viewModel = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object);
+        using var viewModel = new WebBrowserTabViewModel(
+            Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object
+        );
         for (int i = 0; i < 105; i++)
         {
             viewModel.CompleteNavigation(new Uri($"https://example.com/{i}"), true, false, false);
@@ -44,7 +46,8 @@ public class WebBrowserTabViewModelTests
             IsSupported: true,
             IsInstalled: true,
             UnavailableReason: null,
-            WebViewEmbeddingScenario.NativeDialog);
+            WebViewEmbeddingScenario.NativeDialog
+        );
 
         Assert.That(WebBrowserTabView.IsAdapterAvailable(info), Is.True);
     }
@@ -59,7 +62,6 @@ public class WebBrowserTabViewModelTests
     {
         Assert.That(WebBrowserTabView.NormalizePageTitle(result), Is.EqualTo(expected));
     }
-
 
     [Test]
     public void BlankPage_UsesTheNewTabHeader()
@@ -181,7 +183,10 @@ public class WebBrowserTabViewModelTests
     {
         var first = new Uri("https://first.example/page");
         var next = new Uri(destination);
-        using var vm = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object, first);
+        using var vm = new WebBrowserTabViewModel(
+            Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object,
+            first
+        );
         vm.CompleteNavigation(first, true, false, false);
         vm.SetPageTitle(first, "Previous document");
         vm.CompleteNavigation(next, true, true, false);

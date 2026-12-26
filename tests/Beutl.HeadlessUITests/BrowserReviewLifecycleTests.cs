@@ -1,5 +1,4 @@
 ﻿using System.Runtime.Versioning;
-
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
@@ -25,8 +24,15 @@ public class BrowserReviewLifecycleTests
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
-        using var first = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, new Uri("https://first.example/"), profile);
-        using var second = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, new Uri("https://second.example/"));
+        using var first = new WebBrowserTabViewModel(
+            TestShell.CreateEditorContextMock().Object,
+            new Uri("https://first.example/"),
+            profile
+        );
+        using var second = new WebBrowserTabViewModel(
+            TestShell.CreateEditorContextMock().Object,
+            new Uri("https://second.example/")
+        );
         using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false));
         try
         {
@@ -41,9 +47,16 @@ public class BrowserReviewLifecycleTests
             view.DataContext = second;
             Assert.That(addressBox.SuggestionsEnabled, Is.True);
             Assert.That(view.FindControl<ContentControl>("WebViewHost")!.Content, Is.TypeOf<NativeWebView>());
-            Assert.That(((NativeWebView)view.FindControl<ContentControl>("WebViewHost")!.Content!).Source, Is.EqualTo(second.CurrentUri));
+            Assert.That(
+                ((NativeWebView)view.FindControl<ContentControl>("WebViewHost")!.Content!).Source,
+                Is.EqualTo(second.CurrentUri)
+            );
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -52,7 +65,10 @@ public class BrowserReviewLifecycleTests
     public void MissingRuntimeKeepsItsGuidanceWhenNavigationIsRequested(string address)
     {
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object);
-        using var view = new WebBrowserTabView(_ => throw new AssertionException("No runtime"), () => (false, "missing runtime", true));
+        using var view = new WebBrowserTabView(
+            _ => throw new AssertionException("No runtime"),
+            () => (false, "missing runtime", true)
+        );
         view.DataContext = vm;
         vm.Address.Value = address;
         view.NavigateFromAddress();
@@ -74,15 +90,19 @@ public class BrowserReviewLifecycleTests
     {
         var safe = new Uri("https://safe.example/");
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: includesSubframes);
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: includesSubframes
+        );
         view.DataContext = vm;
         var request = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
         view.OnNavigationStarted(null, request);
         Assert.That(request.Cancel, Is.True);
         Assert.That(vm.CurrentUri, Is.EqualTo(safe));
         Assert.That(vm.IsLoading.Value, Is.EqualTo(includesSubframes));
-        if (includesSubframes) Assert.That(vm.ErrorMessage.Value, Is.Null);
+        if (includesSubframes)
+            Assert.That(vm.ErrorMessage.Value, Is.Null);
     }
 
     [AvaloniaTest]
@@ -90,15 +110,18 @@ public class BrowserReviewLifecycleTests
     [TestCase("blob:null/generated", false, true)]
     [TestCase("blob:https://safe.example/object", true, false)]
     [TestCase("https://safe.example/policy", true, true)]
-    public void GeneratedBlobNavigationIsLeftToWebKitOnLinux(
-        string address, bool includesSubframes, bool adoptionHook)
+    public void GeneratedBlobNavigationIsLeftToWebKitOnLinux(string address, bool includesSubframes, bool adoptionHook)
     {
-        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        if (!OperatingSystem.IsLinux())
+            Assert.Ignore("The GTK policy decision is Linux-only.");
         var safe = new Uri("https://safe.example/");
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
             navigationStartedIncludesSubframes: includesSubframes,
-            generatedDownloadAdoptionOverride: adoptionHook);
+            generatedDownloadAdoptionOverride: adoptionHook
+        );
         view.DataContext = vm;
         vm.SetWebViewUnavailable("prior error", false);
         string? priorError = vm.ErrorMessage.Value;
@@ -119,21 +142,27 @@ public class BrowserReviewLifecycleTests
             Assert.That(vm.CurrentUri, Is.EqualTo(safe));
         });
         // A canceled or undecided blob decision must not clear an error the tab already showed.
-        if (leftUndecided) Assert.That(vm.ErrorMessage.Value, Is.EqualTo(priorError));
+        if (leftUndecided)
+            Assert.That(vm.ErrorMessage.Value, Is.EqualTo(priorError));
         // A non-blob navigation reaches the normal path, which invalidates the pending offer
         // instead of leaving it stale; returning early in the blob guard would keep it shown.
-        if (seededOffer != null) Assert.That(seededOffer.IsVisible, Is.False);
+        if (seededOffer != null)
+            Assert.That(seededOffer.IsVisible, Is.False);
     }
 
     [AvaloniaTest, Platform("Linux"), SupportedOSPlatform("linux")]
     [TestCase("blob:https://safe.example/object")]
     public void BlobNavigationWithoutARegisteredHandlerIsCanceledOnLinux(string address)
     {
-        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        if (!OperatingSystem.IsLinux())
+            Assert.Ignore("The GTK policy decision is Linux-only.");
         var safe = new Uri("https://safe.example/");
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true);
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true
+        );
         view.DataContext = vm;
         var request = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
 
@@ -148,14 +177,16 @@ public class BrowserReviewLifecycleTests
             Assert.That(LinuxBrowserDownloadHandler.IsGeneratedDownloadAdoptionAvailable(null), Is.False);
             Assert.That(
                 LinuxBrowserDownloadHandler.IsGeneratedDownloadAdoptionAvailable(new NativeWebView()),
-                Is.False);
+                Is.False
+            );
         });
     }
 
     [AvaloniaTest, Platform("Linux"), SupportedOSPlatform("linux")]
     public void AdoptionRequiresALiveNonWpeHandlerWithTheDownloadHookOnLinux()
     {
-        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        if (!OperatingSystem.IsLinux())
+            Assert.Ignore("The GTK policy decision is Linux-only.");
         Assert.Multiple(() =>
         {
             Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, true, true), Is.True);
@@ -163,20 +194,27 @@ public class BrowserReviewLifecycleTests
             Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, true, true, true), Is.False);
             Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, false, true), Is.False);
             Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, true, false, true), Is.False);
-            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, true, false), Is.False,
-                "Downloads need the response hook to stop a blob document before it replaces the tab.");
+            Assert.That(
+                LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, true, false),
+                Is.False,
+                "Downloads need the response hook to stop a blob document before it replaces the tab."
+            );
         });
     }
 
     [AvaloniaTest]
     public void NavigationWithNoRequestIsLeftAloneWhenAdoptionIsAvailableOnLinux()
     {
-        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        if (!OperatingSystem.IsLinux())
+            Assert.Ignore("The GTK policy decision is Linux-only.");
         var safe = new Uri("https://safe.example/");
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
             navigationStartedIncludesSubframes: true,
-            generatedDownloadAdoptionOverride: true);
+            generatedDownloadAdoptionOverride: true
+        );
         view.DataContext = vm;
         Button seededOffer = SeedUnbackedDownloadOffer(view);
         var request = new WebViewNavigationStartingEventArgs();
@@ -196,10 +234,13 @@ public class BrowserReviewLifecycleTests
     private static Button SeedUnbackedDownloadOffer(WebBrowserTabView view)
     {
         view.OpensPageDownloadOptionsDirectly = false;
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        {
-            Body = """{"kind":"beutl-download","url":"https://safe.example/file.zip","name":"file.zip"}"""
-        });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://safe.example/file.zip","name":"file.zip"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True, "The seeded download offer is shown before navigation.");
@@ -215,7 +256,10 @@ public class BrowserReviewLifecycleTests
     {
         var safe = new Uri("https://safe.example/");
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false)) { DataContext = vm };
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false))
+        {
+            DataContext = vm,
+        };
         vm.BeginNavigation(safe);
         var request = new WebViewNewWindowRequestedEventArgs { Request = new Uri(address) };
         view.OnNewWindowRequested(null, request);
@@ -229,10 +273,20 @@ public class BrowserReviewLifecycleTests
     public void FailedReparentingRestoresPreviouslyAcquiredScopes()
     {
         int restored = 0;
-        using var first = new BeutlToolDockable(new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object), null!)
-        { ToolContent = new ReparentingContent(() => System.Reactive.Disposables.Disposable.Create(() => restored++)) };
-        using var second = new BeutlToolDockable(new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object), null!)
-        { ToolContent = new ReparentingContent(() => throw new InvalidOperationException("detach failed")) };
+        using var first = new BeutlToolDockable(
+            new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object),
+            null!
+        )
+        {
+            ToolContent = new ReparentingContent(() => System.Reactive.Disposables.Disposable.Create(() => restored++)),
+        };
+        using var second = new BeutlToolDockable(
+            new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object),
+            null!
+        )
+        {
+            ToolContent = new ReparentingContent(() => throw new InvalidOperationException("detach failed")),
+        };
         Assert.Throws<InvalidOperationException>(() => BeutlDockFactory.BeginToolContentReparenting(first, second));
         Assert.That(restored, Is.EqualTo(1));
     }
@@ -243,7 +297,9 @@ public class BrowserReviewLifecycleTests
         Func<Task>? action = null;
         int cleared = 0;
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        using var vm = new BrowserSettingsPageViewModel(new BrowserProfile(Path.Combine(root, "profile.json")), () => action);
+        using var vm = new BrowserSettingsPageViewModel(new BrowserProfile(Path.Combine(root, "profile.json")), () =>
+            action
+        );
         var page = new BrowserSettingsPage { DataContext = vm };
         var view = new NativeWebView();
         var window = new Window { Content = page };
@@ -253,7 +309,11 @@ public class BrowserReviewLifecycleTests
             var confirmation = page.GetVisualDescendants().OfType<CheckBox>().Single();
             Assert.That(vm.CanClearCookies, Is.False);
             Assert.That(confirmation.IsEnabled, Is.False);
-            action = () => { cleared++; return Task.CompletedTask; };
+            action = () =>
+            {
+                cleared++;
+                return Task.CompletedTask;
+            };
             BrowserWebViewRegistry.Register(view);
             Dispatcher.UIThread.RunJobs();
             Assert.That(vm.CanClearCookies, Is.True);
@@ -267,7 +327,11 @@ public class BrowserReviewLifecycleTests
             Assert.That(vm.CanClearCookies, Is.False);
             Assert.That(confirmation.IsEnabled, Is.False);
         }
-        finally { BrowserWebViewRegistry.Unregister(view); window.Close(); }
+        finally
+        {
+            BrowserWebViewRegistry.Unregister(view);
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -286,7 +350,10 @@ public class BrowserReviewLifecycleTests
             Assert.That(profile.Engine, Is.EqualTo(BrowserSearchEngine.Google));
             Assert.That(vm.Feedback.Value, Is.Not.Empty);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     private sealed class ReparentingContent(Func<IDisposable> begin) : Control, IWebViewReparentingContent

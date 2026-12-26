@@ -19,8 +19,13 @@ internal static class RemoteHandshake
     private const int NonceLength = 32;
     private static readonly byte[] s_info = Encoding.UTF8.GetBytes(RemoteProtocol.KeyLabel + " keys");
 
-    internal sealed class ClientState(RemoteIdentity identity, RemotePublicKey host, ECDiffieHellman ephemeral,
-        RemotePublicKey ephemeralKey, byte[] nonce) : IDisposable
+    internal sealed class ClientState(
+        RemoteIdentity identity,
+        RemotePublicKey host,
+        ECDiffieHellman ephemeral,
+        RemotePublicKey ephemeralKey,
+        byte[] nonce
+    ) : IDisposable
     {
         internal RemoteIdentity Identity { get; } = identity;
         internal RemotePublicKey Host { get; } = host;
@@ -31,33 +36,57 @@ internal static class RemoteHandshake
         public void Dispose() => Ephemeral.Dispose();
     }
 
-    internal static (RemoteHelloFrame Hello, ClientState State) CreateHello(RemoteIdentity identity, RemotePublicKey host)
+    internal static (RemoteHelloFrame Hello, ClientState State) CreateHello(
+        RemoteIdentity identity,
+        RemotePublicKey host
+    )
     {
         var ephemeral = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
         var ephemeralKey = RemotePublicKey.FromKey(ephemeral);
         byte[] nonce = RandomNumberGenerator.GetBytes(NonceLength);
-        var hello = new RemoteHelloFrame(RemoteProtocol.WireVersion, identity.PublicKey.Value, host.Value,
-            ephemeralKey.Value, Base64Url.EncodeToString(nonce));
+        var hello = new RemoteHelloFrame(
+            RemoteProtocol.WireVersion,
+            identity.PublicKey.Value,
+            host.Value,
+            ephemeralKey.Value,
+            Base64Url.EncodeToString(nonce)
+        );
         return (hello, new ClientState(identity, host, ephemeral, ephemeralKey, nonce));
     }
 
     internal static RemoteCipher CompleteClient(ClientState state, RemoteWelcomeFrame welcome)
     {
-        if (!RemotePublicKey.TryParse(welcome.Ephemeral, out var hostEphemeral) || !TryReadNonce(welcome.Nonce, out byte[]? hostNonce))
+        if (
+            !RemotePublicKey.TryParse(welcome.Ephemeral, out var hostEphemeral)
+            || !TryReadNonce(welcome.Nonce, out byte[]? hostNonce)
+        )
             throw new RemoteProtocolException("The welcome is malformed.");
 
         byte[] ee = Agree(state.Ephemeral, hostEphemeral);
         byte[] es = Agree(state.Ephemeral, state.Host);
         byte[] se = state.Identity.Agree(hostEphemeral);
-        byte[] transcript = Transcript(state.Identity.PublicKey, state.Host, state.EphemeralKey, hostEphemeral, state.Nonce, hostNonce);
+        byte[] transcript = Transcript(
+            state.Identity.PublicKey,
+            state.Host,
+            state.EphemeralKey,
+            hostEphemeral,
+            state.Nonce,
+            hostNonce
+        );
         return Derive(transcript, ee, es, se, isHost: false);
     }
 
     // Validates the hello's keys; the caller has already checked the version, the host key and trust.
-    internal static (RemoteWelcomeFrame Welcome, RemoteCipher Cipher) AcceptHello(RemoteIdentity host, RemotePublicKey client,
-        RemoteHelloFrame hello)
+    internal static (RemoteWelcomeFrame Welcome, RemoteCipher Cipher) AcceptHello(
+        RemoteIdentity host,
+        RemotePublicKey client,
+        RemoteHelloFrame hello
+    )
     {
-        if (!RemotePublicKey.TryParse(hello.Ephemeral, out var clientEphemeral) || !TryReadNonce(hello.Nonce, out byte[]? clientNonce))
+        if (
+            !RemotePublicKey.TryParse(hello.Ephemeral, out var clientEphemeral)
+            || !TryReadNonce(hello.Nonce, out byte[]? clientNonce)
+        )
             throw new RemoteProtocolException("The hello is malformed.");
 
         using var ephemeral = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
@@ -74,13 +103,19 @@ internal static class RemoteHandshake
 
     internal static bool IsValidNonce(string? value) => TryReadNonce(value, out _);
 
-    private static bool TryReadNonce(string? value, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out byte[]? nonce)
+    private static bool TryReadNonce(
+        string? value,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out byte[]? nonce
+    )
     {
         nonce = null;
-        if (value is null || value.Length != Base64Url.GetEncodedLength(NonceLength)) return false;
+        if (value is null || value.Length != Base64Url.GetEncodedLength(NonceLength))
+            return false;
         byte[] buffer = new byte[NonceLength];
-        if (Base64Url.DecodeFromChars(value, buffer, out _, out int written) != System.Buffers.OperationStatus.Done
-            || written != NonceLength)
+        if (
+            Base64Url.DecodeFromChars(value, buffer, out _, out int written) != System.Buffers.OperationStatus.Done
+            || written != NonceLength
+        )
             return false;
         nonce = buffer;
         return true;
@@ -93,8 +128,14 @@ internal static class RemoteHandshake
     }
 
     // SHA-256 over the label, a zero byte, then every public value in a fixed order.
-    private static byte[] Transcript(RemotePublicKey clientStatic, RemotePublicKey hostStatic, RemotePublicKey clientEphemeral,
-        RemotePublicKey hostEphemeral, byte[] clientNonce, byte[] hostNonce)
+    private static byte[] Transcript(
+        RemotePublicKey clientStatic,
+        RemotePublicKey hostStatic,
+        RemotePublicKey clientEphemeral,
+        RemotePublicKey hostEphemeral,
+        byte[] clientNonce,
+        byte[] hostNonce
+    )
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes(RemoteProtocol.KeyLabel));
@@ -162,7 +203,13 @@ internal sealed class RemoteCipher : IDisposable
         long counter = _sendCounter++;
         Span<byte> nonce = stackalloc byte[NonceLength];
         WriteNonce(nonce, counter);
-        _send.Encrypt(nonce, plaintext, output.AsSpan(0, plaintext.Length), output.AsSpan(plaintext.Length), _transcript);
+        _send.Encrypt(
+            nonce,
+            plaintext,
+            output.AsSpan(0, plaintext.Length),
+            output.AsSpan(plaintext.Length),
+            _transcript
+        );
         return new RemoteSealedFrame(counter, Base64Url.EncodeToString(output));
     }
 
@@ -171,16 +218,29 @@ internal sealed class RemoteCipher : IDisposable
         if (frame.Counter != _receiveCounter)
             throw new RemoteProtocolException($"Expected sealed frame {_receiveCounter}, got {frame.Counter}.");
         byte[] input;
-        try { input = Base64Url.DecodeFromChars(frame.Data); }
-        catch (FormatException ex) { throw new RemoteProtocolException("A sealed frame is not base64url.", ex); }
-        if (input.Length < TagLength) throw new RemoteProtocolException("A sealed frame is too short.");
+        try
+        {
+            input = Base64Url.DecodeFromChars(frame.Data);
+        }
+        catch (FormatException ex)
+        {
+            throw new RemoteProtocolException("A sealed frame is not base64url.", ex);
+        }
+        if (input.Length < TagLength)
+            throw new RemoteProtocolException("A sealed frame is too short.");
 
         byte[] plaintext = new byte[input.Length - TagLength];
         Span<byte> nonce = stackalloc byte[NonceLength];
         WriteNonce(nonce, frame.Counter);
         try
         {
-            _receive.Decrypt(nonce, input.AsSpan(0, plaintext.Length), input.AsSpan(plaintext.Length), plaintext, _transcript);
+            _receive.Decrypt(
+                nonce,
+                input.AsSpan(0, plaintext.Length),
+                input.AsSpan(plaintext.Length),
+                plaintext,
+                _transcript
+            );
         }
         catch (AuthenticationTagMismatchException ex)
         {

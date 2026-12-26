@@ -13,10 +13,13 @@ internal static class TriangleWarpRenderer
 {
     // Bilinear filtering spreads a source pixel up to half a pixel past an outline along its edge.
     private const float FilterReach = 0.5f;
+
     // A sharp corner of the outline moves out at most this many margins along its miter.
     private const float MaxMiter = 4;
+
     // How far inside a side that does not fade every point lies, in output pixels.
     private const float FarInside = -1e4f;
+
     // A side covers all of a pixel centered this far inside it, in output pixels, and none of one this far outside.
     private const float HalfPixel = 0.5f;
     private static readonly float[] s_fadeEnds = [-HalfPixel, HalfPixel];
@@ -48,11 +51,13 @@ internal static class TriangleWarpRenderer
         CustomFilterEffectContext context,
         EffectTarget target,
         EffectTarget output,
-        ILogger logger)
+        ILogger logger
+    )
     {
         RenderTarget source = target.RenderTarget!;
         source.PrepareForSampling(
-            RenderTargetSamplingIntent.SameContextTextureSampling(output.RenderTarget!.RawValue.Context));
+            RenderTargetSamplingIntent.SameContextTextureSampling(output.RenderTarget!.RawValue.Context)
+        );
         using SurfaceSnapshot.Lease? snapshot = SurfaceSnapshot.TryTake(source.Value);
         if (snapshot is null)
             return context.ReportSamplingFailure(target.Placement.DeviceBounds, logger);
@@ -63,8 +68,14 @@ internal static class TriangleWarpRenderer
         float dstScale = dst.Scale.Value;
         SKSamplingOptions sampling = RasterShaderMapping.SamplingFor(srcScale, dstScale);
         using SKShader? shader = CreateSourceShader(
-            snapshot.Image, source.RawValue.Context, target.Bounds, src, sampling, out Rect srcRasterBounds,
-            out SKSizeI sourceSize);
+            snapshot.Image,
+            source.RawValue.Context,
+            target.Bounds,
+            src,
+            sampling,
+            out Rect srcRasterBounds,
+            out SKSizeI sourceSize
+        );
         if (shader is null)
             return context.ReportSamplingFailure(src.DeviceBounds, logger);
 
@@ -97,9 +108,11 @@ internal static class TriangleWarpRenderer
         }
         return true;
 
-        static SKPoint ToDevice(Point point, Size size, Point origin, float scale)
-            => new((float)((origin.X + (double)point.X * size.Width) * scale),
-                (float)((origin.Y + (double)point.Y * size.Height) * scale));
+        static SKPoint ToDevice(Point point, Size size, Point origin, float scale) =>
+            new(
+                (float)((origin.X + (double)point.X * size.Width) * scale),
+                (float)((origin.Y + (double)point.Y * size.Height) * scale)
+            );
     }
 
     // Moves each corner of the outline out along its miter, as far as the source can still show past it, and joins it
@@ -111,9 +124,11 @@ internal static class TriangleWarpRenderer
         SKPoint[] positions,
         ushort[] indices,
         ReadOnlySpan<OutlineEdge> outline,
-        SKSizeI size)
+        SKSizeI size
+    )
     {
-        if (outline.IsEmpty) return null;
+        if (outline.IsEmpty)
+            return null;
 
         Sides fading = Sides.None;
         var corners = new Dictionary<int, Corner>(outline.Length);
@@ -122,7 +137,8 @@ internal static class TriangleWarpRenderer
             Vector2 start = ToVector(texs[edge.Start]);
             Vector2 end = ToVector(texs[edge.End]);
             Vector2 along = end - start;
-            if (along.LengthSquared() == 0) continue;
+            if (along.LengthSquared() == 0)
+                continue;
 
             var normal = Vector2.Normalize(new Vector2(along.Y, -along.X));
             if (Vector2.Dot(normal, ToVector(texs[edge.Opposite]) - start) > 0)
@@ -156,11 +172,13 @@ internal static class TriangleWarpRenderer
         foreach ((int vertex, Corner corner) in corners)
         {
             float normalsSquared = corner.Normals.LengthSquared();
-            if (corner.Maps == 0 || normalsSquared < 1e-6f) continue;
+            if (corner.Maps == 0 || normalsSquared < 1e-6f)
+                continue;
 
             Matrix3x2 toOutput = corner.ToOutput * (1f / corner.Maps);
             float margin = Margin(texs[vertex], corner.Sides, size, toOutput);
-            if (margin <= 0) continue;
+            if (margin <= 0)
+                continue;
 
             // Scaled so that it lies one margin out from both edges at the corner: the miter.
             Vector2 miter = corner.Normals * (corner.Edges / normalsSquared);
@@ -170,7 +188,8 @@ internal static class TriangleWarpRenderer
 
             Vector2 offset = miter * margin;
             Vector2 position = ToVector(positions[vertex]) + Vector2.Transform(offset, toOutput);
-            if (!float.IsFinite(position.X) || !float.IsFinite(position.Y)) continue;
+            if (!float.IsFinite(position.X) || !float.IsFinite(position.Y))
+                continue;
 
             if (corner.Sides != Sides.None)
                 reach = MathF.Max(reach, margin);
@@ -179,7 +198,8 @@ internal static class TriangleWarpRenderer
             movedPositions.Add(new SKPoint(position.X, position.Y));
         }
 
-        if (moved.Count == 0) return null;
+        if (moved.Count == 0)
+            return null;
 
         var strips = new List<(int Triangle, int A, int B, int C)>(outline.Length * 2);
         foreach (OutlineEdge edge in outline)
@@ -207,7 +227,13 @@ internal static class TriangleWarpRenderer
         for (; next < strips.Count; next++)
             AddStrip(strips[next]);
 
-        return new Extension([.. texs, .. movedTexs], [.. positions, .. movedPositions], ordered.ToArray(), fading, reach);
+        return new Extension(
+            [.. texs, .. movedTexs],
+            [.. positions, .. movedPositions],
+            ordered.ToArray(),
+            fading,
+            reach
+        );
 
         void AddStrip((int Triangle, int A, int B, int C) strip)
         {
@@ -221,10 +247,14 @@ internal static class TriangleWarpRenderer
     private static Sides SidesAlong(Vector2 start, Vector2 end, Vector2 normal, SKSizeI size)
     {
         Sides sides = Sides.None;
-        if (normal.X < -0.5f && Near(start.X) && Near(end.X)) sides |= Sides.Left;
-        if (normal.Y < -0.5f && Near(start.Y) && Near(end.Y)) sides |= Sides.Top;
-        if (normal.X > 0.5f && Near(size.Width - start.X) && Near(size.Width - end.X)) sides |= Sides.Right;
-        if (normal.Y > 0.5f && Near(size.Height - start.Y) && Near(size.Height - end.Y)) sides |= Sides.Bottom;
+        if (normal.X < -0.5f && Near(start.X) && Near(end.X))
+            sides |= Sides.Left;
+        if (normal.Y < -0.5f && Near(start.Y) && Near(end.Y))
+            sides |= Sides.Top;
+        if (normal.X > 0.5f && Near(size.Width - start.X) && Near(size.Width - end.X))
+            sides |= Sides.Right;
+        if (normal.Y > 0.5f && Near(size.Height - start.Y) && Near(size.Height - end.Y))
+            sides |= Sides.Bottom;
         return sides;
 
         // A source pixel within one pixel of a side holds the content's edge there.
@@ -235,34 +265,45 @@ internal static class TriangleWarpRenderer
     // at a side that fades, the rest of the way to the side and one output pixel past it at the corner's scale.
     private static float Margin(SKPoint point, Sides sides, SKSizeI size, Matrix3x2 toOutput)
     {
-        if (!Matrix3x2.Invert(toOutput, out Matrix3x2 toSource)) return 0;
+        if (!Matrix3x2.Invert(toOutput, out Matrix3x2 toSource))
+            return 0;
 
         (float acrossColumns, float acrossRows) = Across(toSource);
         float margin = FilterReach;
-        if (sides.HasFlag(Sides.Left)) margin = MathF.Max(margin, point.X + acrossColumns);
-        if (sides.HasFlag(Sides.Top)) margin = MathF.Max(margin, point.Y + acrossRows);
-        if (sides.HasFlag(Sides.Right)) margin = MathF.Max(margin, size.Width - point.X + acrossColumns);
-        if (sides.HasFlag(Sides.Bottom)) margin = MathF.Max(margin, size.Height - point.Y + acrossRows);
+        if (sides.HasFlag(Sides.Left))
+            margin = MathF.Max(margin, point.X + acrossColumns);
+        if (sides.HasFlag(Sides.Top))
+            margin = MathF.Max(margin, point.Y + acrossRows);
+        if (sides.HasFlag(Sides.Right))
+            margin = MathF.Max(margin, size.Width - point.X + acrossColumns);
+        if (sides.HasFlag(Sides.Bottom))
+            margin = MathF.Max(margin, size.Height - point.Y + acrossRows);
         return float.IsFinite(margin) ? margin : 0;
     }
 
     // Source pixels one output pixel crosses toward a side between columns, and toward a side between rows.
-    private static (float Columns, float Rows) Across(Matrix3x2 toSource)
-        => (new Vector2(toSource.M11, toSource.M21).Length(), new Vector2(toSource.M12, toSource.M22).Length());
+    private static (float Columns, float Rows) Across(Matrix3x2 toSource) =>
+        (new Vector2(toSource.M11, toSource.M21).Length(), new Vector2(toSource.M12, toSource.M22).Length());
 
     // The linear part of a triangle's map from one set of its corners to the other, for row vectors.
     private static bool TryMap(SKPoint[] from, SKPoint[] to, int a, int b, int c, out Matrix3x2 map)
     {
         map = default;
-        if (!Matrix3x2.Invert(Basis(from), out Matrix3x2 inverse)) return false;
+        if (!Matrix3x2.Invert(Basis(from), out Matrix3x2 inverse))
+            return false;
 
         map = inverse * Basis(to);
-        return float.IsFinite(map.M11) && float.IsFinite(map.M12)
-               && float.IsFinite(map.M21) && float.IsFinite(map.M22);
+        return float.IsFinite(map.M11) && float.IsFinite(map.M12) && float.IsFinite(map.M21) && float.IsFinite(map.M22);
 
-        Matrix3x2 Basis(SKPoint[] points)
-            => new(points[b].X - points[a].X, points[b].Y - points[a].Y,
-                points[c].X - points[a].X, points[c].Y - points[a].Y, 0, 0);
+        Matrix3x2 Basis(SKPoint[] points) =>
+            new(
+                points[b].X - points[a].X,
+                points[b].Y - points[a].Y,
+                points[c].X - points[a].X,
+                points[c].Y - points[a].Y,
+                0,
+                0
+            );
     }
 
     private static Vector2 ToVector(SKPoint point) => new(point.X, point.Y);
@@ -275,19 +316,28 @@ internal static class TriangleWarpRenderer
         RenderPlacement src,
         SKSamplingOptions sampling,
         out Rect rasterBounds,
-        out SKSizeI size)
+        out SKSizeI size
+    )
     {
         rasterBounds = src.RasterBounds;
         size = default;
-        if (image is null) return null;
+        if (image is null)
+            return null;
 
         var imageBounds = new PixelRect(new PixelSize(image.Width, image.Height));
         (_, PixelRect semanticSubset, Rect semanticRasterBounds) = RasterShaderMapping.ResolveSemanticSubset(
-            sourceBounds, src.Scale.Value, src.DeviceBounds, src.RasterBounds);
+            sourceBounds,
+            src.Scale.Value,
+            src.DeviceBounds,
+            src.RasterBounds
+        );
 
-        if (semanticSubset != imageBounds
-            && semanticSubset.Width > 0 && semanticSubset.Height > 0
-            && imageBounds.Contains(semanticSubset))
+        if (
+            semanticSubset != imageBounds
+            && semanticSubset.Width > 0
+            && semanticSubset.Height > 0
+            && imageBounds.Contains(semanticSubset)
+        )
         {
             using SKImage? subset = RasterShaderMapping.SubsetImage(image, recordingContext, semanticSubset);
             if (subset is not null)
@@ -324,8 +374,13 @@ internal static class TriangleWarpRenderer
         {
             if (Positions.Length <= ushort.MaxValue + 1)
             {
-                using SKVertices all = SKVertices.CreateCopy(SKVertexMode.Triangles, Positions, Texs, Colors,
-                    Array.ConvertAll(Indices, static index => (ushort)index));
+                using SKVertices all = SKVertices.CreateCopy(
+                    SKVertexMode.Triangles,
+                    Positions,
+                    Texs,
+                    Colors,
+                    Array.ConvertAll(Indices, static index => (ushort)index)
+                );
                 canvas.DrawVertices(all, SKBlendMode.Modulate, paint);
                 return;
             }
@@ -363,8 +418,13 @@ internal static class TriangleWarpRenderer
             {
                 if (indices.Count > 0)
                 {
-                    using SKVertices part = SKVertices.CreateCopy(SKVertexMode.Triangles, positions.ToArray(),
-                        texs.ToArray(), colors?.ToArray(), indices.ToArray());
+                    using SKVertices part = SKVertices.CreateCopy(
+                        SKVertexMode.Triangles,
+                        positions.ToArray(),
+                        texs.ToArray(),
+                        colors?.ToArray(),
+                        indices.ToArray()
+                    );
                     canvas.DrawVertices(part, SKBlendMode.Modulate, paint);
                 }
 
@@ -386,6 +446,7 @@ internal static class TriangleWarpRenderer
         private readonly Extension _mesh;
         private readonly List<SKPoint> _texs;
         private readonly List<SKPoint> _positions;
+
         // How far a vertex lies outside the left, top, right and bottom side, in output pixels.
         private readonly List<Vector4> _outside;
         private readonly List<SKColor> _colors;
@@ -412,11 +473,14 @@ internal static class TriangleWarpRenderer
                     int a = indices[i];
                     int b = indices[i + 1];
                     int c = indices[i + 2];
-                    if (!Reaches(a) && !Reaches(b) && !Reaches(c)) continue;
-                    if (!TryMap(mesh.Positions, mesh.Texs, a, b, c, out Matrix3x2 toSource)) continue;
+                    if (!Reaches(a) && !Reaches(b) && !Reaches(c))
+                        continue;
+                    if (!TryMap(mesh.Positions, mesh.Texs, a, b, c, out Matrix3x2 toSource))
+                        continue;
 
                     (float columns, float rows) = Across(toSource);
-                    if (!(columns > 0) || !(rows > 0) || !float.IsFinite(columns) || !float.IsFinite(rows)) continue;
+                    if (!(columns > 0) || !(rows > 0) || !float.IsFinite(columns) || !float.IsFinite(rows))
+                        continue;
 
                     var scale = new Vector3(columns, rows, 1);
                     scales[a] += scale;
@@ -433,10 +497,14 @@ internal static class TriangleWarpRenderer
                         float columns = scale.X / scale.Z;
                         float rows = scale.Y / scale.Z;
                         SKPoint tex = mesh.Texs[vertex];
-                        if (mesh.Fading.HasFlag(Sides.Left)) outside.X = -tex.X / columns;
-                        if (mesh.Fading.HasFlag(Sides.Top)) outside.Y = -tex.Y / rows;
-                        if (mesh.Fading.HasFlag(Sides.Right)) outside.Z = (tex.X - size.Width) / columns;
-                        if (mesh.Fading.HasFlag(Sides.Bottom)) outside.W = (tex.Y - size.Height) / rows;
+                        if (mesh.Fading.HasFlag(Sides.Left))
+                            outside.X = -tex.X / columns;
+                        if (mesh.Fading.HasFlag(Sides.Top))
+                            outside.Y = -tex.Y / rows;
+                        if (mesh.Fading.HasFlag(Sides.Right))
+                            outside.Z = (tex.X - size.Width) / columns;
+                        if (mesh.Fading.HasFlag(Sides.Bottom))
+                            outside.W = (tex.Y - size.Height) / rows;
                     }
 
                     _outside.Add(outside);
@@ -453,9 +521,9 @@ internal static class TriangleWarpRenderer
                 SKPoint tex = mesh.Texs[vertex];
                 float reach = mesh.Reach;
                 return (mesh.Fading.HasFlag(Sides.Left) && tex.X < reach)
-                       || (mesh.Fading.HasFlag(Sides.Top) && tex.Y < reach)
-                       || (mesh.Fading.HasFlag(Sides.Right) && tex.X > size.Width - reach)
-                       || (mesh.Fading.HasFlag(Sides.Bottom) && tex.Y > size.Height - reach);
+                    || (mesh.Fading.HasFlag(Sides.Top) && tex.Y < reach)
+                    || (mesh.Fading.HasFlag(Sides.Right) && tex.X > size.Width - reach)
+                    || (mesh.Fading.HasFlag(Sides.Bottom) && tex.Y > size.Height - reach);
             }
         }
 
@@ -471,8 +539,11 @@ internal static class TriangleWarpRenderer
         private void Add(int a, int b, int c)
         {
             // Away from the sides the source covers the whole triangle, which is affine in the distances.
-            if (Farthest(_outside[a]) <= -HalfPixel && Farthest(_outside[b]) <= -HalfPixel
-                && Farthest(_outside[c]) <= -HalfPixel)
+            if (
+                Farthest(_outside[a]) <= -HalfPixel
+                && Farthest(_outside[b]) <= -HalfPixel
+                && Farthest(_outside[c]) <= -HalfPixel
+            )
             {
                 _indices.Add(a);
                 _indices.Add(b);
@@ -480,10 +551,14 @@ internal static class TriangleWarpRenderer
                 return;
             }
 
-            List<List<int>> pieces = [[a, .. Cuts(a, b), b, .. Cuts(b, c), c, .. Cuts(c, a)]];
+            List<List<int>> pieces =
+            [
+                [a, .. Cuts(a, b), b, .. Cuts(b, c), c, .. Cuts(c, a)],
+            ];
             for (int side = 0; side < 4; side++)
             {
-                if (!_mesh.Fading.HasFlag(SideAt(side))) continue;
+                if (!_mesh.Fading.HasFlag(SideAt(side)))
+                    continue;
 
                 foreach (float level in s_fadeEnds)
                     pieces = Cut(pieces, side, level);
@@ -491,7 +566,8 @@ internal static class TriangleWarpRenderer
 
             foreach (List<int> piece in pieces)
             {
-                if (IsBeyond(piece)) continue;
+                if (IsBeyond(piece))
+                    continue;
 
                 for (int k = 1; k + 1 < piece.Count; k++)
                 {
@@ -511,7 +587,8 @@ internal static class TriangleWarpRenderer
                 var crossings = new List<(float T, int Side, float Level)>();
                 for (int side = 0; side < 4; side++)
                 {
-                    if (!_mesh.Fading.HasFlag(SideAt(side))) continue;
+                    if (!_mesh.Fading.HasFlag(SideAt(side)))
+                        continue;
 
                     foreach (float level in s_fadeEnds)
                     {
@@ -529,7 +606,8 @@ internal static class TriangleWarpRenderer
                 _cuts.Add((low, high), points);
             }
 
-            if (a == low) return points;
+            if (a == low)
+                return points;
 
             var reversed = new int[points.Length];
             for (int i = 0; i < points.Length; i++)
@@ -554,8 +632,10 @@ internal static class TriangleWarpRenderer
                     int q = piece[(i + 1) % piece.Count];
                     float fp = _outside[p][side] - level;
                     float fq = _outside[q][side] - level;
-                    if (fp <= 0) below.Add(p);
-                    if (fp >= 0) above.Add(p);
+                    if (fp <= 0)
+                        below.Add(p);
+                    if (fp >= 0)
+                        above.Add(p);
                     hasBelow |= fp < 0;
                     hasAbove |= fp > 0;
                     if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0))
@@ -566,8 +646,10 @@ internal static class TriangleWarpRenderer
                     }
                 }
 
-                if (hasBelow && below.Count >= 3) result.Add(below);
-                if (hasAbove && above.Count >= 3) result.Add(above);
+                if (hasBelow && below.Count >= 3)
+                    result.Add(below);
+                if (hasAbove && above.Count >= 3)
+                    result.Add(above);
             }
 
             return result;
@@ -578,12 +660,14 @@ internal static class TriangleWarpRenderer
         {
             for (int side = 0; side < 4; side++)
             {
-                if (!_mesh.Fading.HasFlag(SideAt(side))) continue;
+                if (!_mesh.Fading.HasFlag(SideAt(side)))
+                    continue;
 
                 bool beyond = true;
                 foreach (int vertex in piece)
                     beyond &= _outside[vertex][side] >= HalfPixel;
-                if (beyond) return true;
+                if (beyond)
+                    return true;
             }
 
             return false;
@@ -600,8 +684,8 @@ internal static class TriangleWarpRenderer
             return _texs.Count - 1;
         }
 
-        private static SKPoint Lerp(SKPoint from, SKPoint to, float t)
-            => new(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t);
+        private static SKPoint Lerp(SKPoint from, SKPoint to, float t) =>
+            new(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t);
 
         // How much of a pixel centered this far outside the sides the source covers, as the alpha of white.
         private static SKColor ColorOf(Vector4 outside)
@@ -611,8 +695,8 @@ internal static class TriangleWarpRenderer
             return new SKColor(255, 255, 255, (byte)MathF.Round(coverage * 255));
         }
 
-        private static float Farthest(Vector4 outside)
-            => MathF.Max(MathF.Max(outside.X, outside.Y), MathF.Max(outside.Z, outside.W));
+        private static float Farthest(Vector4 outside) =>
+            MathF.Max(MathF.Max(outside.X, outside.Y), MathF.Max(outside.Z, outside.W));
 
         private static Sides SideAt(int side) => (Sides)(1 << side);
     }

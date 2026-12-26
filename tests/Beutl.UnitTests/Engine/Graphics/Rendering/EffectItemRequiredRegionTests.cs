@@ -14,12 +14,14 @@ public sealed class EffectItemRequiredRegionTests
     {
         // Blur declares a 3σ footprint, so the destination's 50×50 region can only be reached by the
         // matching 6-unit apron of the source.
-        yield return new TestCaseData(new Func<FilterEffectRenderNode>(static () => CreateBlurNode(sigma: 2)))
-            .SetName("SubRegionRequest_RestrictsEffectItemSourceToBackwardRegion");
+        yield return new TestCaseData(new Func<FilterEffectRenderNode>(static () => CreateBlurNode(sigma: 2))).SetName(
+            "SubRegionRequest_RestrictsEffectItemSourceToBackwardRegion"
+        );
         // Erode declares an identity output map yet reads the whole radius neighbourhood, so the
         // destination's 50×50 region still needs the source's matching 6-unit apron.
-        yield return new TestCaseData(new Func<FilterEffectRenderNode>(static () => CreateErodeNode(radius: 6)))
-            .SetName("SubRegionRequest_RestrictsErodeSourceToItsRadiusNeighbourhood");
+        yield return new TestCaseData(
+            new Func<FilterEffectRenderNode>(static () => CreateErodeNode(radius: 6))
+        ).SetName("SubRegionRequest_RestrictsErodeSourceToItsRadiusNeighbourhood");
     }
 
     [TestCaseSource(nameof(SubRegionFilters))]
@@ -29,16 +31,21 @@ public sealed class EffectItemRequiredRegionTests
         var requestedRegion = new Rect(0, 0, 50, 50);
         var observed = new List<Rect>();
         using FilterEffectRenderNode filter = createFilter();
-        filter.AddChild(ScaleRecordingTestHelper.Source(
-            EffectiveScale.At(1),
-            sourceBounds,
-            session => observed.Add(session.OutputPlacement.LogicalBounds)));
-        using var renderer = new RenderNodeRenderer(filter, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            RequestedRegion = requestedRegion,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new BudgetedCpuTargetFactory(int.MaxValue));
+        filter.AddChild(
+            ScaleRecordingTestHelper.Source(EffectiveScale.At(1), sourceBounds, session =>
+                observed.Add(session.OutputPlacement.LogicalBounds)
+            )
+        );
+        using var renderer = new RenderNodeRenderer(
+            filter,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                RequestedRegion = requestedRegion,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new BudgetedCpuTargetFactory(int.MaxValue)
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 
@@ -51,10 +58,18 @@ public sealed class EffectItemRequiredRegionTests
         var sourceBounds = new Rect(0, 0, 100, 100);
         var requestedRegion = new Rect(30, 30, 40, 40);
 
-        (Rect completeBounds, float[] completeAlpha, int completeWidth) =
-            RasterizeAlpha(CreateErodeNode(radius: 6), sourceBounds, RenderIntent.Preview, requestedRegion: null);
-        (Rect partialBounds, float[] partialAlpha, int partialWidth) =
-            RasterizeAlpha(CreateErodeNode(radius: 6), sourceBounds, RenderIntent.Preview, requestedRegion);
+        (Rect completeBounds, float[] completeAlpha, int completeWidth) = RasterizeAlpha(
+            CreateErodeNode(radius: 6),
+            sourceBounds,
+            RenderIntent.Preview,
+            requestedRegion: null
+        );
+        (Rect partialBounds, float[] partialAlpha, int partialWidth) = RasterizeAlpha(
+            CreateErodeNode(radius: 6),
+            sourceBounds,
+            RenderIntent.Preview,
+            requestedRegion
+        );
 
         Assert.That(partialBounds, Is.EqualTo(requestedRegion));
         Assert.That(completeBounds, Is.EqualTo(sourceBounds));
@@ -74,8 +89,11 @@ public sealed class EffectItemRequiredRegionTests
             }
         }
 
-        Assert.That(mismatches, Is.Zero,
-            "a partially requested erode must match the complete render inside the same region");
+        Assert.That(
+            mismatches,
+            Is.Zero,
+            "a partially requested erode must match the complete render inside the same region"
+        );
     }
 
     [Test]
@@ -85,42 +103,46 @@ public sealed class EffectItemRequiredRegionTests
         var frame = new PixelSize(400, 300);
         var requestedSizes = new List<PixelSize>();
         using FilterEffectRenderNode filter = CreateBlurNode(sigma: 4);
-        filter.AddChild(new RectangleRenderNode(
-            new Rect(0, 0, 4200, 4200),
-            Brushes.Resource.White,
-            null));
+        filter.AddChild(new RectangleRenderNode(new Rect(0, 0, 4200, 4200), Brushes.Resource.White, null));
         // A materialization that ignores the destination's needs asks for the element's complete
         // 4200×4200 footprint at density 4, which no backend can satisfy.
         var factory = new BudgetedCpuTargetFactory(8192, requestedSizes);
-        using var destination = new CpuRenderTarget(
-            (int)(frame.Width * scale),
-            (int)(frame.Height * scale));
+        using var destination = new CpuRenderTarget((int)(frame.Width * scale), (int)(frame.Height * scale));
         using var canvas = new ImmediateCanvas(destination, RenderIntent.Preview, scale, logicalSize: frame.ToSize(1));
-        using var renderer = new RenderNodeRenderer(filter, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(default, frame.ToSize(1)),
-            OutputScale = scale,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, factory);
+        using var renderer = new RenderNodeRenderer(
+            filter,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(default, frame.ToSize(1)),
+                OutputScale = scale,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            factory
+        );
 
         renderer.Render(canvas);
 
         using Bitmap result = destination.Snapshot();
         Assert.Multiple(() =>
         {
-            Assert.That(CountCoveredPixels(result), Is.EqualTo(frame.Width * scale * frame.Height * scale),
-                "the blurred element must still cover the frame");
+            Assert.That(
+                CountCoveredPixels(result),
+                Is.EqualTo(frame.Width * scale * frame.Height * scale),
+                "the blurred element must still cover the frame"
+            );
             Assert.That(
                 requestedSizes.Select(static size => Math.Max(size.Width, size.Height)),
                 Is.All.LessThanOrEqualTo(2048),
-                "no intermediate may exceed what the destination region needs");
+                "no intermediate may exceed what the destination region needs"
+            );
         });
     }
 
     [Test]
     public void OutOfDomainMorphologyRadius_RecordsNoStageAndLeavesTheDeclaredBoundsAlone(
-        [Values(-6f, 0f)] float radius)
+        [Values(-6f, 0f)] float radius
+    )
     {
         var bounds = new Rect(0, 0, 120, 80);
         using var dilate = new FilterEffectContext(bounds);
@@ -131,12 +153,21 @@ public sealed class EffectItemRequiredRegionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(dilate.CountItems(), Is.Zero,
-                "a morphology radius outside the operation's domain must record no stage");
-            Assert.That(erode.CountItems(), Is.Zero,
-                "a morphology radius outside the operation's domain must record no stage");
-            Assert.That(dilate.Bounds, Is.EqualTo(bounds),
-                "a pass-through must not deflate the declared output bounds");
+            Assert.That(
+                dilate.CountItems(),
+                Is.Zero,
+                "a morphology radius outside the operation's domain must record no stage"
+            );
+            Assert.That(
+                erode.CountItems(),
+                Is.Zero,
+                "a morphology radius outside the operation's domain must record no stage"
+            );
+            Assert.That(
+                dilate.Bounds,
+                Is.EqualTo(bounds),
+                "a pass-through must not deflate the declared output bounds"
+            );
             Assert.That(erode.Bounds, Is.EqualTo(bounds));
         });
     }
@@ -151,28 +182,46 @@ public sealed class EffectItemRequiredRegionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(context.CountItems(), Is.EqualTo(1),
-                "clamping is per axis, so an in-domain y radius still describes a real dilate");
-            Assert.That(context.Bounds, Is.EqualTo(new Rect(0, -5, 120, 90)),
-                "only the in-domain axis may grow the declared output bounds");
+            Assert.That(
+                context.CountItems(),
+                Is.EqualTo(1),
+                "clamping is per axis, so an in-domain y radius still describes a real dilate"
+            );
+            Assert.That(
+                context.Bounds,
+                Is.EqualTo(new Rect(0, -5, 120, 90)),
+                "only the in-domain axis may grow the declared output bounds"
+            );
         });
     }
 
     [Test]
     public void NegativeDilateRadius_RasterizesTheCompleteSource(
-        [Values(RenderIntent.Preview, RenderIntent.Delivery)] RenderIntent intent)
+        [Values(RenderIntent.Preview, RenderIntent.Delivery)] RenderIntent intent
+    )
     {
         var sourceBounds = new Rect(0, 0, 120, 80);
 
-        (Rect passThroughBounds, float[] passThroughAlpha, int passThroughWidth) =
-            RasterizeAlpha(CreateDilateNode(radius: 0), sourceBounds, intent, requestedRegion: null);
-        (Rect negativeBounds, float[] negativeAlpha, int negativeWidth) =
-            RasterizeAlpha(CreateDilateNode(radius: -6), sourceBounds, intent, requestedRegion: null);
+        (Rect passThroughBounds, float[] passThroughAlpha, int passThroughWidth) = RasterizeAlpha(
+            CreateDilateNode(radius: 0),
+            sourceBounds,
+            intent,
+            requestedRegion: null
+        );
+        (Rect negativeBounds, float[] negativeAlpha, int negativeWidth) = RasterizeAlpha(
+            CreateDilateNode(radius: -6),
+            sourceBounds,
+            intent,
+            requestedRegion: null
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(negativeBounds, Is.EqualTo(sourceBounds),
-                "a dilate can never delete source content, so a negative radius must be a pass-through");
+            Assert.That(
+                negativeBounds,
+                Is.EqualTo(sourceBounds),
+                "a dilate can never delete source content, so a negative radius must be a pass-through"
+            );
             Assert.That(negativeWidth, Is.EqualTo(passThroughWidth));
             Assert.That(passThroughBounds, Is.EqualTo(sourceBounds));
         });
@@ -190,7 +239,8 @@ public sealed class EffectItemRequiredRegionTests
             CreateDilateNode(radius: -21),
             sourceBounds,
             RenderIntent.Delivery,
-            requestedRegion: null);
+            requestedRegion: null
+        );
 
         Assert.Multiple(() =>
         {
@@ -212,11 +262,15 @@ public sealed class EffectItemRequiredRegionTests
         layer.AddChild(new RectangleRenderNode(new Rect(40, 40, 10, 10), Brushes.Resource.White, null));
         using var destination = new CpuRenderTarget(64, 64);
         using var canvas = new ImmediateCanvas(destination, intent);
-        using var renderer = new RenderNodeRenderer(layer, new RenderNodeRenderRequest
-        {
-            Intent = intent,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            layer,
+            new RenderNodeRenderRequest
+            {
+                Intent = intent,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         // Keep the same renderer across the boundary so a plan reused after a collapsed frame must
         // restore the input's requirements. The other rectangle must remain visible throughout.
@@ -224,7 +278,8 @@ public sealed class EffectItemRequiredRegionTests
         {
             transform.Update(
                 Matrix.CreateScale(collapseX ? scale : 1, collapseX ? 1 : scale),
-                TransformOperator.Prepend);
+                TransformOperator.Prepend
+            );
             canvas.Clear();
 
             renderer.Render(canvas);
@@ -232,10 +287,16 @@ public sealed class EffectItemRequiredRegionTests
             using Bitmap result = destination.Snapshot();
             Assert.Multiple(() =>
             {
-                Assert.That(AlphaAt(result, 1, 1), Is.EqualTo(scale == 0 ? 0f : 1f).Within(0.01f),
-                    $"the transformed input must follow its scale ({scale})");
-                Assert.That(AlphaAt(result, 45, 45), Is.GreaterThan(0.99f),
-                    "collapsing one input must preserve the other layer input");
+                Assert.That(
+                    AlphaAt(result, 1, 1),
+                    Is.EqualTo(scale == 0 ? 0f : 1f).Within(0.01f),
+                    $"the transformed input must follow its scale ({scale})"
+                );
+                Assert.That(
+                    AlphaAt(result, 45, 45),
+                    Is.GreaterThan(0.99f),
+                    "collapsing one input must preserve the other layer input"
+                );
                 Assert.That(AlphaAt(result, 30, 30), Is.Zero);
             });
         }
@@ -268,20 +329,25 @@ public sealed class EffectItemRequiredRegionTests
         FilterEffectRenderNode filter,
         Rect sourceBounds,
         RenderIntent intent,
-        Rect? requestedRegion)
+        Rect? requestedRegion
+    )
     {
         using FilterEffectRenderNode ownedFilter = filter;
         ownedFilter.AddChild(new RectangleRenderNode(sourceBounds, Brushes.Resource.White, null));
-        using var renderer = new RenderNodeRenderer(ownedFilter, new RenderNodeRenderRequest
-        {
-            Intent = intent,
-            RequestedRegion = requestedRegion,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new BudgetedCpuTargetFactory(int.MaxValue));
+        using var renderer = new RenderNodeRenderer(
+            ownedFilter,
+            new RenderNodeRenderRequest
+            {
+                Intent = intent,
+                RequestedRegion = requestedRegion,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new BudgetedCpuTargetFactory(int.MaxValue)
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap
-                        ?? throw new InvalidOperationException("The filter render produced no bitmap.");
+            ?? throw new InvalidOperationException("The filter render produced no bitmap.");
         Assert.That(bitmap.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
 
         ReadOnlySpan<ushort> pixels = bitmap.GetPixelSpan<ushort>();

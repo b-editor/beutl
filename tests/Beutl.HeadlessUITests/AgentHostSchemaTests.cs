@@ -22,14 +22,19 @@ public sealed class AgentHostSchemaTests
             await host.StartAsync();
             await using McpClient client = await ConnectAsync(host);
 
-            JsonObject schema = Success(await client.CallToolAsync(
-                "get_schema", new Dictionary<string, object?> { ["includeProperties"] = false }));
+            JsonObject schema = Success(
+                await client.CallToolAsync(
+                    "get_schema",
+                    new Dictionary<string, object?> { ["includeProperties"] = false }
+                )
+            );
             string[] listed = [.. schema["types"]!.AsArray().Select(type => type!["type"]!.GetValue<string>())];
             string[] library =
             [
-                .. typeof(KnownLibraryItemFormats).GetFields()
+                .. typeof(KnownLibraryItemFormats)
+                    .GetFields()
                     .SelectMany(field => TestShell.Library.GetTypesFromFormat((string)field.GetValue(null)!))
-                    .Select(type => type.FullName!)
+                    .Select(type => type.FullName!),
             ];
 
             Assert.Multiple(() =>

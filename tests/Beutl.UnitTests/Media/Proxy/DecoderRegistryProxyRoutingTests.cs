@@ -25,7 +25,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             scope.OriginalPath,
-            new MediaOptions(MediaMode.Video) { PreferProxy = true });
+            new MediaOptions(MediaMode.Video) { PreferProxy = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -41,18 +42,25 @@ public class DecoderRegistryProxyRoutingTests
     {
         using var scope = ProxyTestScope.CreateWithoutProxy(new PixelSize(100, 100));
         ProxyTestScope.RegisterTestVideoProxy(
-            scope.Store, scope.OriginalPath, new PixelSize(100, 100), new PixelSize(50, 50), ProxyPreset.Half);
+            scope.Store,
+            scope.OriginalPath,
+            new PixelSize(100, 100),
+            new PixelSize(50, 50),
+            ProxyPreset.Half
+        );
         ProxyTestScope.RegisterTestVideoProxy(
-            scope.Store, scope.OriginalPath, new PixelSize(100, 100), new PixelSize(25, 25), ProxyPreset.Quarter);
+            scope.Store,
+            scope.OriginalPath,
+            new PixelSize(100, 100),
+            new PixelSize(25, 25),
+            ProxyPreset.Quarter
+        );
         _decoders.ProxyResolver = new ProxyResolver(scope.Store);
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             scope.OriginalPath,
-            new MediaOptions(MediaMode.Video)
-            {
-                PreferProxy = true,
-                PreferredProxyPreset = ProxyPreset.Half,
-            });
+            new MediaOptions(MediaMode.Video) { PreferProxy = true, PreferredProxyPreset = ProxyPreset.Half }
+        );
 
         Assert.Multiple(() =>
         {
@@ -72,7 +80,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             scope.OriginalPath,
-            new MediaOptions(MediaMode.Video) { PreferProxy = true });
+            new MediaOptions(MediaMode.Video) { PreferProxy = true }
+        );
 
         ProxyEntry entry = scope.Store.Enumerate().Single();
         string proxyPath = ProxyPathUtilities.ResolveRelativePath(scope.Store.StoreRootPath, entry.ProxyFileRelative);
@@ -93,7 +102,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             original,
-            new MediaOptions(MediaMode.Video) { PreferProxy = true });
+            new MediaOptions(MediaMode.Video) { PreferProxy = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -111,7 +121,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             scope.OriginalPath,
-            new MediaOptions(MediaMode.Video) { PreferProxy = false });
+            new MediaOptions(MediaMode.Video) { PreferProxy = false }
+        );
 
         Assert.Multiple(() =>
         {
@@ -132,7 +143,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             scope.OriginalPath,
-            new MediaOptions(MediaMode.Video) { PreferProxy = true });
+            new MediaOptions(MediaMode.Video) { PreferProxy = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -143,7 +155,8 @@ public class DecoderRegistryProxyRoutingTests
             // a reader that adopts it (VideoSource) still observes proxy register/replace/delete events.
             Assert.That(
                 reader.ProxyResolution!.Source.AbsolutePath,
-                Is.EqualTo(ProxyFingerprint.ResolveComparableKey(scope.OriginalPath)));
+                Is.EqualTo(ProxyFingerprint.ResolveComparableKey(scope.OriginalPath))
+            );
         });
     }
 
@@ -158,7 +171,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             scope.OriginalPath,
-            new MediaOptions(MediaMode.Video) { PreferProxy = false });
+            new MediaOptions(MediaMode.Video) { PreferProxy = false }
+        );
 
         Assert.That(reader, Is.Null);
     }
@@ -174,14 +188,22 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader reader = MediaReader.Open(
             scope.OriginalPath,
-            new MediaOptions(MediaMode.Video) { PreferProxy = true }, _decoders);
+            new MediaOptions(MediaMode.Video) { PreferProxy = true },
+            _decoders
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(reader.ProxyResolution, Is.Not.Null);
             Assert.That(
-                () => MediaReader.Open(scope.OriginalPath, new MediaOptions(MediaMode.Video) { PreferProxy = false }, _decoders),
-                Throws.InstanceOf<FileNotFoundException>());
+                () =>
+                    MediaReader.Open(
+                        scope.OriginalPath,
+                        new MediaOptions(MediaMode.Video) { PreferProxy = false },
+                        _decoders
+                    ),
+                Throws.InstanceOf<FileNotFoundException>()
+            );
         });
     }
 
@@ -193,7 +215,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             original,
-            new MediaOptions(MediaMode.Video) { PreferProxy = true });
+            new MediaOptions(MediaMode.Video) { PreferProxy = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -211,7 +234,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             original,
-            new MediaOptions(MediaMode.Video) { PreferProxy = true });
+            new MediaOptions(MediaMode.Video) { PreferProxy = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -231,7 +255,8 @@ public class DecoderRegistryProxyRoutingTests
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             scope.OriginalPath,
-            new MediaOptions(MediaMode.Audio) { PreferProxy = true });
+            new MediaOptions(MediaMode.Audio) { PreferProxy = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -246,13 +271,18 @@ public class DecoderRegistryProxyRoutingTests
     [Test]
     public void MediaReaderOpen_WhenFileExistsButUnsupported_ThrowsUnsupportedMediaException()
     {
-        string unsupported = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"unsupported-{Guid.NewGuid():N}.txt");
+        string unsupported = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"unsupported-{Guid.NewGuid():N}.txt"
+        );
         File.WriteAllBytes(unsupported, [1, 2, 3, 4]);
         try
         {
             Assert.That(
-                () => MediaReader.Open(unsupported, new MediaOptions(MediaMode.Video) { PreferProxy = false }, _decoders),
-                Throws.InstanceOf<UnsupportedMediaException>());
+                () =>
+                    MediaReader.Open(unsupported, new MediaOptions(MediaMode.Video) { PreferProxy = false }, _decoders),
+                Throws.InstanceOf<UnsupportedMediaException>()
+            );
         }
         finally
         {
@@ -298,17 +328,20 @@ public class DecoderRegistryProxyRoutingTests
         Directory.CreateDirectory(Path.GetDirectoryName(proxy)!);
         File.WriteAllBytes(proxy, [1, 2, 3]);
         var now = DateTime.UtcNow;
-        scope.Store.Register(new ProxyEntry(
-            ProxyFingerprint.FromFile(scope.OriginalPath),
-            ProxyPreset.Quarter,
-            ProxyState.Ready,
-            relative,
-            new FileInfo(proxy).Length,
-            new PixelSize(100, 100),
-            new PixelSize(50, 50),
-            now,
-            now,
-            null));
+        scope.Store.Register(
+            new ProxyEntry(
+                ProxyFingerprint.FromFile(scope.OriginalPath),
+                ProxyPreset.Quarter,
+                ProxyState.Ready,
+                relative,
+                new FileInfo(proxy).Length,
+                new PixelSize(100, 100),
+                new PixelSize(50, 50),
+                now,
+                now,
+                null
+            )
+        );
     }
 
     private sealed class ThrowingProxyResolver(bool throwOnPin) : IProxyResolver
@@ -323,7 +356,8 @@ public class DecoderRegistryProxyRoutingTests
                 ProxyFingerprint.FromFile(sourceUri.LocalPath),
                 preferredPreset,
                 new PixelSize(100, 100),
-                new PixelSize(50, 50));
+                new PixelSize(50, 50)
+            );
         }
 
         public long GetSourceVersion(string absolutePath) => 0;

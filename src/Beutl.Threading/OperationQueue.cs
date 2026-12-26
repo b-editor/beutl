@@ -9,7 +9,7 @@ internal sealed class OperationQueue
     [
         new Queue<DispatcherOperation>(),
         new Queue<DispatcherOperation>(),
-        new Queue<DispatcherOperation>()
+        new Queue<DispatcherOperation>(),
     ];
 
     public void Enqueue(DispatcherOperation operation)

@@ -51,7 +51,8 @@ public sealed class FallbackEditorPersistenceTests
     {
         public NullableRecoveryHolder() => ScanProperties<NullableRecoveryHolder>();
 
-        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } = Property.CreateExpression<DisplacementMapTransform?>();
+        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } =
+            Property.CreateExpression<DisplacementMapTransform?>();
 
         public IExpressionProperty<float> Amount { get; } = Property.CreateExpression<float>();
 
@@ -68,14 +69,17 @@ public sealed class FallbackEditorPersistenceTests
     {
         public AnimatableRecoveryHolder() => ScanProperties<AnimatableRecoveryHolder>();
 
-        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } = Property.CreateAnimatable<DisplacementMapTransform?>();
+        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } =
+            Property.CreateAnimatable<DisplacementMapTransform?>();
 
         public override void Deserialize(ICoreSerializationContext context)
         {
             Id.Value = context.GetValue<Guid>(nameof(Id));
             Transform.Value = context.GetValue<EngineObject>(nameof(Transform)) as DisplacementMapTransform;
-            if (context.GetValue<Dictionary<string, IPropertyAnimation>>("Animations") is { } animations
-                && animations.TryGetValue(nameof(Transform), out IPropertyAnimation? animation))
+            if (
+                context.GetValue<Dictionary<string, IPropertyAnimation>>("Animations") is { } animations
+                && animations.TryGetValue(nameof(Transform), out IPropertyAnimation? animation)
+            )
             {
                 Transform.SetPropertyAnimation(animation);
             }
@@ -88,7 +92,8 @@ public sealed class FallbackEditorPersistenceTests
     {
         public IdlessRecoveryHolder() => ScanProperties<IdlessRecoveryHolder>();
 
-        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } = Property.CreateExpression<DisplacementMapTransform?>();
+        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } =
+            Property.CreateExpression<DisplacementMapTransform?>();
 
         public override void Deserialize(ICoreSerializationContext context)
         {
@@ -103,9 +108,11 @@ public sealed class FallbackEditorPersistenceTests
     {
         public NestingRecoveryHolder() => ScanProperties<NestingRecoveryHolder>();
 
-        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } = Property.CreateExpression<DisplacementMapTransform?>();
+        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } =
+            Property.CreateExpression<DisplacementMapTransform?>();
 
-        public IExpressionProperty<IdlessRecoveryHolder?> Child { get; } = Property.CreateExpression<IdlessRecoveryHolder?>();
+        public IExpressionProperty<IdlessRecoveryHolder?> Child { get; } =
+            Property.CreateExpression<IdlessRecoveryHolder?>();
 
         public override void Deserialize(ICoreSerializationContext context)
         {
@@ -128,8 +135,10 @@ public sealed class FallbackEditorPersistenceTests
             Recovered recovered = StoreCorruptAndRestore(
                 root,
                 new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } },
-                json => json[nameof(Element.Objects)]!.AsArray()[0]![nameof(Shape.Fill)]!.AsObject()["$type"]
-                    = "[Beutl.Engine]Beutl.Media:DoesNotExist");
+                json =>
+                    json[nameof(Element.Objects)]!.AsArray()[0]![nameof(Shape.Fill)]!.AsObject()["$type"] =
+                        "[Beutl.Engine]Beutl.Media:DoesNotExist"
+            );
             Element recoveredElement = recovered.Element;
             var recoveredShape = (RectShape)recoveredElement.Objects.Single();
             Assert.That(recoveredShape.Fill.Value, Is.InstanceOf<IFallback>());
@@ -138,16 +147,19 @@ public sealed class FallbackEditorPersistenceTests
             using var history = new HistoryScope(recoveredElement);
             var adapter = new SimplePropertyAdapter<Brush?>(
                 (SimpleProperty<Brush?>)recoveredShape.Fill,
-                recoveredShape);
+                recoveredShape
+            );
             using var viewModel = new BrushEditorViewModel(adapter);
             viewModel.Accept(Services(recoveredElement, history.History));
 
             bool pasted = viewModel.TryPasteJson(
-                CoreSerializer.SerializeToJsonString(new SolidColorBrush(Colors.Blue)));
+                CoreSerializer.SerializeToJsonString(new SolidColorBrush(Colors.Blue))
+            );
 
             Assert.That(pasted, Is.True);
-            AssertRepairThenUndoRestoresBytes(recovered, history.History,
-                () => Assert.That(recoveredShape.Fill.Value, Is.InstanceOf<IFallback>()));
+            AssertRepairThenUndoRestoresBytes(recovered, history.History, () =>
+                Assert.That(recoveredShape.Fill.Value, Is.InstanceOf<IFallback>())
+            );
         }
         finally
         {
@@ -170,11 +182,10 @@ public sealed class FallbackEditorPersistenceTests
             var pen = new Pen();
             pen.Brush.Value = new SolidColorBrush(Colors.Red);
             holder.PenValue.Value = pen;
-            Recovered recovered = StoreCorruptAndRestore(
-                root,
-                holder,
-                json => FindObject(json, obj => obj.ContainsKey(nameof(Pen.Brush)))![nameof(Pen.Brush)]!.AsObject()["$type"]
-                    = "[Beutl.Engine]Beutl.Media:MissingBrush");
+            Recovered recovered = StoreCorruptAndRestore(root, holder, json =>
+                FindObject(json, obj => obj.ContainsKey(nameof(Pen.Brush)))![nameof(Pen.Brush)]!.AsObject()["$type"] =
+                    "[Beutl.Engine]Beutl.Media:MissingBrush"
+            );
             Element recoveredElement = recovered.Element;
             var recoveredHolder = (EditorValueHolder)recoveredElement.Objects.Single();
             var recoveredPen = recoveredHolder.PenValue.Value!;
@@ -183,7 +194,8 @@ public sealed class FallbackEditorPersistenceTests
             using var history = new HistoryScope(recoveredElement);
             var adapter = new SimplePropertyAdapter<Pen?>(
                 (SimpleProperty<Pen?>)recoveredHolder.PenValue,
-                recoveredHolder);
+                recoveredHolder
+            );
             using var viewModel = new PenEditorViewModel(adapter);
             viewModel.Accept(Services(recoveredElement, history.History));
 
@@ -192,8 +204,7 @@ public sealed class FallbackEditorPersistenceTests
             viewModel.SetValue(recoveredPen, directPen);
             AssertFallbackBrushRestored();
 
-            bool applied = viewModel.ApplyTemplate(
-                ObjectTemplateItem.CreateFromInstance(new Pen(), "Template"));
+            bool applied = viewModel.ApplyTemplate(ObjectTemplateItem.CreateFromInstance(new Pen(), "Template"));
             Assert.That(applied, Is.True);
             AssertFallbackBrushRestored();
 
@@ -201,8 +212,10 @@ public sealed class FallbackEditorPersistenceTests
             Assert.That(pasted, Is.True);
             AssertFallbackBrushRestored();
 
-            void AssertFallbackBrushRestored() => AssertRepairThenUndoRestoresBytes(recovered, history.History,
-                () => Assert.That(recoveredHolder.PenValue.Value!.Brush.Value, Is.InstanceOf<FallbackBrush>()));
+            void AssertFallbackBrushRestored() =>
+                AssertRepairThenUndoRestoresBytes(recovered, history.History, () =>
+                    Assert.That(recoveredHolder.PenValue.Value!.Brush.Value, Is.InstanceOf<FallbackBrush>())
+                );
         }
         finally
         {
@@ -256,21 +269,26 @@ public sealed class FallbackEditorPersistenceTests
         {
             var shape = new RectShape();
             var animation = new KeyFrameAnimation<float>();
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 32 } });
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 48 } });
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 32 } }
+            );
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 48 } }
+            );
             shape.Width.SetKeyFrameAnimation(animation);
-            Recovered recovered = StoreCorruptAndRestore(
-                root,
-                shape,
-                json => FindObject(json, obj => obj["KeyFrames"] is JsonArray { Count: > 0 })!["KeyFrames"]![1]!
-                    [nameof(KeyFrame.Easing)] = MissingEasingType);
+            Recovered recovered = StoreCorruptAndRestore(root, shape, json =>
+                FindObject(json, obj => obj["KeyFrames"] is JsonArray { Count: > 0 })!["KeyFrames"]![1]![
+                    nameof(KeyFrame.Easing)
+                ] = MissingEasingType
+            );
 
             Element recoveredElement = recovered.Element;
             var recoveredShape = (RectShape)recoveredElement.Objects.Single();
             var recoveredAnimation = (KeyFrameAnimation<float>)recoveredShape.Width.GetKeyFrameAnimation()!;
             using var history = new HistoryScope(recoveredElement);
-            using var viewModel = new ValueEditorViewModel<float>(new AnimatablePropertyAdapter<float>(
-                (AnimatableProperty<float>)recoveredShape.Width, recoveredShape));
+            using var viewModel = new ValueEditorViewModel<float>(
+                new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)recoveredShape.Width, recoveredShape)
+            );
             viewModel.Accept(Services(recoveredElement, history.History));
 
             viewModel.RemoveKeyFrame(MediaTime.Zero);
@@ -307,8 +325,9 @@ public sealed class FallbackEditorPersistenceTests
             var recoveredHolder = (NullableRecoveryHolder)recovered.Objects.Single();
             Assert.That(recovered.SuppressedStorageSource, Is.Not.Null);
             using var history = new HistoryScope(recovered);
-            using var viewModel = new ValueEditorViewModel<float>(new SimplePropertyAdapter<float>(
-                (SimpleProperty<float>)recoveredHolder.Amount, recoveredHolder));
+            using var viewModel = new ValueEditorViewModel<float>(
+                new SimplePropertyAdapter<float>((SimpleProperty<float>)recoveredHolder.Amount, recoveredHolder)
+            );
             viewModel.Accept(Services(recovered, history.History));
 
             bool set = viewModel.SetExpression("1 + 2", out _);
@@ -385,7 +404,10 @@ public sealed class FallbackEditorPersistenceTests
             {
                 using var editor = new CoreObjectEditorViewModel<DisplacementMapTransform>(
                     new SimplePropertyAdapter<DisplacementMapTransform>(
-                        (SimpleProperty<DisplacementMapTransform>)holder.Transform, holder));
+                        (SimpleProperty<DisplacementMapTransform>)holder.Transform,
+                        holder
+                    )
+                );
                 editor.Accept(Services(recovered, history.History));
                 editor.SetValue(new DisplacementMapTranslateTransform());
             }
@@ -413,14 +435,18 @@ public sealed class FallbackEditorPersistenceTests
             Recovered stored = StoreCorruptAndRestore(root, original, json =>
             {
                 CorruptTheTransform(json);
-                json["Objects"]![0]!["Child"]!["Transform"]!["$type"] = "[Missing.Plugin]Missing.Namespace:MissingTransform";
+                json["Objects"]![0]!["Child"]!["Transform"]!["$type"] =
+                    "[Missing.Plugin]Missing.Namespace:MissingTransform";
             });
             Element recovered = stored.Element;
             var holder = (NestingRecoveryHolder)recovered.Objects.Single();
             using var history = new HistoryScope(recovered);
             using var editor = new CoreObjectEditorViewModel<DisplacementMapTransform>(
                 new SimplePropertyAdapter<DisplacementMapTransform>(
-                    (SimpleProperty<DisplacementMapTransform>)holder.Transform, holder));
+                    (SimpleProperty<DisplacementMapTransform>)holder.Transform,
+                    holder
+                )
+            );
             editor.Accept(Services(recovered, history.History));
 
             editor.SetValue(new DisplacementMapTranslateTransform());
@@ -456,7 +482,10 @@ public sealed class FallbackEditorPersistenceTests
             using var history = new HistoryScope(recovered);
             using var editor = new CoreObjectEditorViewModel<DisplacementMapTransform>(
                 new SimplePropertyAdapter<DisplacementMapTransform>(
-                    (SimpleProperty<DisplacementMapTransform>)holder.Transform, holder));
+                    (SimpleProperty<DisplacementMapTransform>)holder.Transform,
+                    holder
+                )
+            );
             editor.Accept(Services(recovered, history.History));
 
             editor.SetValue(new DisplacementMapTranslateTransform());
@@ -481,24 +510,39 @@ public sealed class FallbackEditorPersistenceTests
     public async Task CoreObjectApplyTemplate_UpdatesEditingKeyFrameOnly()
     {
         await AssertApplyTemplateUpdatesOnlyTheEditingKeyFrame<EngineObject>(
-            holder => holder.CoreValue, new RectShape(), new RectShape(),
-            adapter => new CoreObjectEditorViewModel<EngineObject>(adapter), new EllipseShape(), "Ellipse");
+            holder => holder.CoreValue,
+            new RectShape(),
+            new RectShape(),
+            adapter => new CoreObjectEditorViewModel<EngineObject>(adapter),
+            new EllipseShape(),
+            "Ellipse"
+        );
     }
 
     [AvaloniaTest]
     public async Task GeometryApplyTemplate_UpdatesEditingKeyFrameOnly()
     {
         await AssertApplyTemplateUpdatesOnlyTheEditingKeyFrame<Geometry?>(
-            holder => holder.GeometryValue, new RectGeometry(), new RectGeometry(),
-            adapter => new GeometryEditorViewModel(adapter), new EllipseGeometry(), "Ellipse");
+            holder => holder.GeometryValue,
+            new RectGeometry(),
+            new RectGeometry(),
+            adapter => new GeometryEditorViewModel(adapter),
+            new EllipseGeometry(),
+            "Ellipse"
+        );
     }
 
     [AvaloniaTest]
     public async Task BrushApplyTemplate_UpdatesEditingKeyFrameOnly()
     {
         KeyFrame<Brush?> keyFrame = await AssertApplyTemplateUpdatesOnlyTheEditingKeyFrame<Brush?>(
-            holder => holder.BrushValue, new SolidColorBrush(Colors.Red), new SolidColorBrush(Colors.Blue),
-            adapter => new BrushEditorViewModel(adapter), new SolidColorBrush(Colors.Green), "Green");
+            holder => holder.BrushValue,
+            new SolidColorBrush(Colors.Red),
+            new SolidColorBrush(Colors.Blue),
+            adapter => new BrushEditorViewModel(adapter),
+            new SolidColorBrush(Colors.Green),
+            "Green"
+        );
 
         Assert.That(((SolidColorBrush)keyFrame.Value.Value!).Color.Value, Is.EqualTo(Colors.Green));
     }
@@ -517,18 +561,23 @@ public sealed class FallbackEditorPersistenceTests
             var texture = new DrawableTextureSource();
             texture.Drawable.Value = new DrawablePresenter { Transform = { Value = new TranslateTransform() } };
             holder.TextureValue.Value = texture;
-            Element recovered = StoreCorruptAndRestore(
-                root,
-                holder,
-                json => AddUnreadableEasing<TranslateTransform>(
-                    DrawableJson(json)[nameof(Drawable.Transform)]!.AsObject(), nameof(TranslateTransform.X))).Element;
+            Element recovered = StoreCorruptAndRestore(root, holder, json =>
+                AddUnreadableEasing<TranslateTransform>(
+                    DrawableJson(json)[nameof(Drawable.Transform)]!.AsObject(),
+                    nameof(TranslateTransform.X)
+                )
+            ).Element;
             var recoveredHolder = (EditorValueHolder)recovered.Objects.Single();
             var recoveredTexture = (DrawableTextureSource)recoveredHolder.TextureValue.Value!;
             var presenter = (DrawablePresenter)recoveredTexture.Drawable.Value!;
             Assert.That(recovered.SuppressedStorageSource, Is.Not.Null);
             using var history = new HistoryScope(recovered);
-            using var editor = new CoreObjectEditorViewModel<Drawable>(new SimplePropertyAdapter<Drawable>(
-                (SimpleProperty<Drawable>)recoveredTexture.Drawable, recoveredTexture));
+            using var editor = new CoreObjectEditorViewModel<Drawable>(
+                new SimplePropertyAdapter<Drawable>(
+                    (SimpleProperty<Drawable>)recoveredTexture.Drawable,
+                    recoveredTexture
+                )
+            );
             editor.Accept(Services(recovered, history.History));
 
             editor.SetTarget(new EllipseShape());
@@ -559,10 +608,9 @@ public sealed class FallbackEditorPersistenceTests
             var texture = new DrawableTextureSource();
             texture.Drawable.Value = new RectShape();
             holder.TextureValue.Value = texture;
-            Recovered recovered = StoreCorruptAndRestore(
-                root,
-                holder,
-                json => DrawableJson(json)["$type"] = "[Beutl.Engine]Beutl.Graphics:MissingDrawable");
+            Recovered recovered = StoreCorruptAndRestore(root, holder, json =>
+                DrawableJson(json)["$type"] = "[Beutl.Engine]Beutl.Graphics:MissingDrawable"
+            );
             Element recoveredElement = recovered.Element;
             var recoveredHolder = (EditorValueHolder)recoveredElement.Objects.Single();
             var recoveredTexture = (DrawableTextureSource)recoveredHolder.TextureValue.Value!;
@@ -571,7 +619,8 @@ public sealed class FallbackEditorPersistenceTests
             using var history = new HistoryScope(recoveredElement);
             var adapter = new SimplePropertyAdapter<TextureSource?>(
                 (SimpleProperty<TextureSource?>)recoveredHolder.TextureValue,
-                recoveredHolder);
+                recoveredHolder
+            );
             using var viewModel = new TextureSourceEditorViewModel(adapter);
             viewModel.Accept(Services(recoveredElement, history.History));
 
@@ -604,18 +653,18 @@ public sealed class FallbackEditorPersistenceTests
             Recovered recovered = StoreCorruptAndRestore(
                 root,
                 new RectShape { FilterEffect = { Value = group } },
-                json => FindObject(json, obj => obj[nameof(FilterEffectGroup.Children)] is JsonArray { Count: > 0 })!
-                    [nameof(FilterEffectGroup.Children)]!.AsArray()[0]!.AsObject()["$type"]
-                    = "[Beutl.Engine]Beutl.Graphics.Effects:MissingFilterEffect");
+                json =>
+                    FindObject(json, obj => obj[nameof(FilterEffectGroup.Children)] is JsonArray { Count: > 0 })![
+                        nameof(FilterEffectGroup.Children)
+                    ]!.AsArray()[0]!.AsObject()["$type"] = "[Beutl.Engine]Beutl.Graphics.Effects:MissingFilterEffect"
+            );
             Element recoveredElement = recovered.Element;
             var recoveredShape = (RectShape)recoveredElement.Objects.Single();
             var recoveredGroup = (FilterEffectGroup)recoveredShape.FilterEffect.Value!;
             Assert.That(recoveredGroup.Children.Single(), Is.InstanceOf<FallbackFilterEffect>());
             Assert.That(recoveredElement.SuppressedStorageSource, Is.Null);
             using var history = new HistoryScope(recoveredElement);
-            var adapter = new EnginePropertyAdapter<ICoreList<FilterEffect>>(
-                recoveredGroup.Children,
-                recoveredGroup);
+            var adapter = new EnginePropertyAdapter<ICoreList<FilterEffect>>(recoveredGroup.Children, recoveredGroup);
             using var viewModel = new ListEditorViewModel<FilterEffect>(adapter);
             viewModel.Accept(Services(recoveredElement, history.History));
 
@@ -624,8 +673,9 @@ public sealed class FallbackEditorPersistenceTests
             else
                 viewModel.RemoveItem(0);
 
-            AssertRepairThenUndoRestoresBytes(recovered, history.History,
-                () => Assert.That(recoveredGroup.Children.Single(), Is.InstanceOf<FallbackFilterEffect>()));
+            AssertRepairThenUndoRestoresBytes(recovered, history.History, () =>
+                Assert.That(recoveredGroup.Children.Single(), Is.InstanceOf<FallbackFilterEffect>())
+            );
         }
         finally
         {
@@ -648,7 +698,10 @@ public sealed class FallbackEditorPersistenceTests
             using var history = new HistoryScope(recovered);
             using var editor = new CoreObjectEditorViewModel<DisplacementMapTransform>(
                 new SimplePropertyAdapter<DisplacementMapTransform>(
-                    (SimpleProperty<DisplacementMapTransform>)recoveredHolder.Transform, recoveredHolder));
+                    (SimpleProperty<DisplacementMapTransform>)recoveredHolder.Transform,
+                    recoveredHolder
+                )
+            );
             editor.Accept(Services(recovered, history.History));
 
             editor.SetValue(new DisplacementMapTranslateTransform());
@@ -657,8 +710,12 @@ public sealed class FallbackEditorPersistenceTests
             Assert.Multiple(() =>
             {
                 Assert.That(recovered.SuppressedStorageSource, Is.Null);
-                Assert.That(((NullableRecoveryHolder)CoreSerializer.RestoreFromUri<Element>(recovered.Uri!)
-                    .Objects.Single()).Transform.Value, Is.InstanceOf<DisplacementMapTranslateTransform>());
+                Assert.That(
+                    ((NullableRecoveryHolder)CoreSerializer.RestoreFromUri<Element>(recovered.Uri!).Objects.Single())
+                        .Transform
+                        .Value,
+                    Is.InstanceOf<DisplacementMapTranslateTransform>()
+                );
             });
         }
         finally
@@ -691,12 +748,16 @@ public sealed class FallbackEditorPersistenceTests
                 if (drawableIsUnreadable)
                 {
                     AddUnreadableEasing<EllipseShape>(
-                        brushJson[nameof(DrawableBrush.Drawable)]!.AsObject(), nameof(EllipseShape.Width));
+                        brushJson[nameof(DrawableBrush.Drawable)]!.AsObject(),
+                        nameof(EllipseShape.Width)
+                    );
                 }
                 else
                 {
                     AddUnreadableEasing<TranslateTransform>(
-                        brushJson[nameof(Brush.Transform)]!.AsObject(), nameof(TranslateTransform.X));
+                        brushJson[nameof(Brush.Transform)]!.AsObject(),
+                        nameof(TranslateTransform.X)
+                    );
                 }
             }).Element;
 
@@ -706,14 +767,18 @@ public sealed class FallbackEditorPersistenceTests
             Assert.That(recovered.SuppressedStorageSource, Is.Not.Null);
             using var history = new HistoryScope(recovered);
             using var editor = new BrushEditorViewModel(
-                new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)recoveredShape.Fill, recoveredShape));
+                new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)recoveredShape.Fill, recoveredShape)
+            );
             editor.Accept(Services(recovered, history.History));
 
             if (!drawableIsUnreadable)
             {
                 editor.SetDrawableTarget(null);
-                Assert.That(brush.Drawable.Value, Is.SameAs(drawableBefore),
-                    "Pointing the kept brush at a target replaces only its drawable.");
+                Assert.That(
+                    brush.Drawable.Value,
+                    Is.SameAs(drawableBefore),
+                    "Pointing the kept brush at a target replaces only its drawable."
+                );
             }
 
             editor.ChangeDrawableType(typeof(RectShape));
@@ -751,17 +816,22 @@ public sealed class FallbackEditorPersistenceTests
         {
             var shape = new RectShape();
             shape.Transform.Value = new TranslateTransform();
-            Element recovered = StoreCorruptAndRestore(
-                root,
-                shape,
-                json => AddUnreadableEasing<TranslateTransform>(
-                    json["Objects"]![0]![nameof(RectShape.Transform)]!.AsObject(), nameof(TranslateTransform.X))).Element;
+            Element recovered = StoreCorruptAndRestore(root, shape, json =>
+                AddUnreadableEasing<TranslateTransform>(
+                    json["Objects"]![0]![nameof(RectShape.Transform)]!.AsObject(),
+                    nameof(TranslateTransform.X)
+                )
+            ).Element;
             var recoveredShape = (RectShape)recovered.Objects.Single();
             Transform? unavailable = recoveredShape.Transform.Value;
             Assert.That(recovered.SuppressedStorageSource, Is.Not.Null);
             using var history = new HistoryScope(recovered);
-            using var editor = new CoreObjectEditorViewModel<Transform>(new SimplePropertyAdapter<Transform>(
-                (SimpleProperty<Transform>)recoveredShape.Transform, recoveredShape));
+            using var editor = new CoreObjectEditorViewModel<Transform>(
+                new SimplePropertyAdapter<Transform>(
+                    (SimpleProperty<Transform>)recoveredShape.Transform,
+                    recoveredShape
+                )
+            );
             editor.Accept(Services(recovered, history.History));
             var replacement = new TransformGroup();
             replacement.Children.Add(CreateWithUnreadableEasing<TranslateTransform>(nameof(TranslateTransform.X)));
@@ -794,21 +864,31 @@ public sealed class FallbackEditorPersistenceTests
             Element recovered = StoreCorruptAndRestore(
                 root,
                 new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } },
-                json => AddUnreadableEasing<SolidColorBrush>(
-                    json[nameof(Element.Objects)]![0]![nameof(Shape.Fill)]!.AsObject(), nameof(Brush.Opacity))).Element;
+                json =>
+                    AddUnreadableEasing<SolidColorBrush>(
+                        json[nameof(Element.Objects)]![0]![nameof(Shape.Fill)]!.AsObject(),
+                        nameof(Brush.Opacity)
+                    )
+            ).Element;
             var recoveredShape = (RectShape)recovered.Objects.Single();
             Brush? unavailable = recoveredShape.Fill.Value;
             Assert.That(recovered.SuppressedStorageSource, Is.Not.Null);
             using var history = new HistoryScope(recovered);
-            using var viewModel = new BrushEditorViewModel(new SimplePropertyAdapter<Brush?>(
-                (SimpleProperty<Brush?>)recoveredShape.Fill, recoveredShape));
+            using var viewModel = new BrushEditorViewModel(
+                new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)recoveredShape.Fill, recoveredShape)
+            );
             viewModel.Accept(Services(recovered, history.History));
-            JsonObject pastedJson = CoreSerializer.SerializeToJsonObject(new DrawableBrush
-            {
-                Drawable = { Value = new EllipseShape() },
-                Transform = { Value = new TranslateTransform() },
-            });
-            AddUnreadableEasing<TranslateTransform>(pastedJson[nameof(Brush.Transform)]!.AsObject(), nameof(TranslateTransform.X));
+            JsonObject pastedJson = CoreSerializer.SerializeToJsonObject(
+                new DrawableBrush
+                {
+                    Drawable = { Value = new EllipseShape() },
+                    Transform = { Value = new TranslateTransform() },
+                }
+            );
+            AddUnreadableEasing<TranslateTransform>(
+                pastedJson[nameof(Brush.Transform)]!.AsObject(),
+                nameof(TranslateTransform.X)
+            );
 
             viewModel.TryPasteJson(pastedJson.ToJsonString());
 
@@ -841,13 +921,20 @@ public sealed class FallbackEditorPersistenceTests
             using var history = new HistoryScope(recovered);
             using var editor = new CoreObjectEditorViewModel<DisplacementMapTransform>(
                 new SimplePropertyAdapter<DisplacementMapTransform>(
-                    (SimpleProperty<DisplacementMapTransform>)recoveredEffect.Transform, recoveredEffect));
+                    (SimpleProperty<DisplacementMapTransform>)recoveredEffect.Transform,
+                    recoveredEffect
+                )
+            );
             editor.Accept(Services(recovered, history.History));
 
             editor.SetNewInstance(typeof(DisplacementMapTranslateTransform));
             CoreSerializer.StoreToUri(recovered, recovered.Uri!);
-            Assert.That(((NullableRecoveryHolder)CoreSerializer.RestoreFromUri<Element>(recovered.Uri!)
-                .Objects.Single()).Transform.Value, Is.InstanceOf<DisplacementMapTranslateTransform>());
+            Assert.That(
+                ((NullableRecoveryHolder)CoreSerializer.RestoreFromUri<Element>(recovered.Uri!).Objects.Single())
+                    .Transform
+                    .Value,
+                Is.InstanceOf<DisplacementMapTranslateTransform>()
+            );
             Assert.That(history.History.Undo(), Is.True);
             CoreSerializer.StoreToUri(recovered, recovered.Uri!);
             Assert.That(File.ReadAllBytes(stored.ElementPath), Is.EqualTo(stored.OriginalBytes));
@@ -870,7 +957,10 @@ public sealed class FallbackEditorPersistenceTests
     [TestCase(PresenterKind.Transform, false)]
     [TestCase(PresenterKind.FilterEffect, false)]
     [TestCase(PresenterKind.Transform, true)]
-    public async Task PresenterClearTarget_OverAFallback_IsSavedAndUndoWritesTheFallbackBack(PresenterKind kind, bool genericEditor)
+    public async Task PresenterClearTarget_OverAFallback_IsSavedAndUndoWritesTheFallbackBack(
+        PresenterKind kind,
+        bool genericEditor
+    )
     {
         await TestReset.ResetShellAsync();
 
@@ -879,17 +969,17 @@ public sealed class FallbackEditorPersistenceTests
         {
             var shape = new RectShape();
             SetPresenter(shape, kind);
-            Recovered recovered = StoreCorruptAndRestore(
-                root,
-                shape,
-                json => FindObject(json, obj => obj.ContainsKey(nameof(BrushPresenter.Target)))!
-                    [nameof(BrushPresenter.Target)]!.AsObject()["$type"] = kind switch
-                    {
-                        PresenterKind.Brush => "[Beutl.Engine]Beutl.Media:MissingBrush",
-                        PresenterKind.Transform => "[Beutl.Engine]Beutl.Graphics.Transformation:MissingTransform",
-                        PresenterKind.FilterEffect => "[Beutl.Engine]Beutl.Graphics.Effects:MissingFilterEffect",
-                        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
-                    });
+            Recovered recovered = StoreCorruptAndRestore(root, shape, json =>
+                FindObject(json, obj => obj.ContainsKey(nameof(BrushPresenter.Target)))![
+                    nameof(BrushPresenter.Target)
+                ]!.AsObject()["$type"] = kind switch
+                {
+                    PresenterKind.Brush => "[Beutl.Engine]Beutl.Media:MissingBrush",
+                    PresenterKind.Transform => "[Beutl.Engine]Beutl.Graphics.Transformation:MissingTransform",
+                    PresenterKind.FilterEffect => "[Beutl.Engine]Beutl.Graphics.Effects:MissingFilterEffect",
+                    _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+                }
+            );
             Element recoveredElement = recovered.Element;
             var recoveredShape = (RectShape)recoveredElement.Objects.Single();
             Assert.That(GetPresenterTarget(recoveredShape, kind), Is.InstanceOf<IFallback>());
@@ -897,7 +987,11 @@ public sealed class FallbackEditorPersistenceTests
             using var history = new HistoryScope(recoveredElement);
             using PropertyEditorViewModel viewModel = genericEditor
                 ? new CoreObjectEditorViewModel<Transform>(
-                    new SimplePropertyAdapter<Transform>((SimpleProperty<Transform>)recoveredShape.Transform, recoveredShape))
+                    new SimplePropertyAdapter<Transform>(
+                        (SimpleProperty<Transform>)recoveredShape.Transform,
+                        recoveredShape
+                    )
+                )
                 : CreatePresenterEditor(recoveredShape, kind);
             viewModel.Accept(Services(recoveredElement, history.History));
 
@@ -906,8 +1000,9 @@ public sealed class FallbackEditorPersistenceTests
             else
                 ClearPresenterTarget(viewModel, kind);
 
-            AssertRepairThenUndoRestoresBytes(recovered, history.History,
-                () => Assert.That(GetPresenterTarget(recoveredShape, kind), Is.InstanceOf<IFallback>()));
+            AssertRepairThenUndoRestoresBytes(recovered, history.History, () =>
+                Assert.That(GetPresenterTarget(recoveredShape, kind), Is.InstanceOf<IFallback>())
+            );
         }
         finally
         {
@@ -931,9 +1026,7 @@ public sealed class FallbackEditorPersistenceTests
             var animation = (KeyFrameAnimation<float>)shape.Width.GetKeyFrameAnimation()!;
             Assert.That(animation.KeyFrames, Has.Count.EqualTo(1));
             using var history = new HistoryScope(recoveredElement);
-            var adapter = new AnimatablePropertyAdapter<float>(
-                (AnimatableProperty<float>)shape.Width,
-                shape);
+            var adapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
             using var viewModel = new ValueEditorViewModel<float>(adapter);
             viewModel.Accept(Services(recoveredElement, history.History));
 
@@ -983,9 +1076,9 @@ public sealed class FallbackEditorPersistenceTests
             var shape = (RectShape)recoveredElement.Objects.Single();
             var animation = (KeyFrameAnimation<float>)shape.Width.GetKeyFrameAnimation()!;
             using var history = new HistoryScope(recoveredElement);
-            using var viewModel = new ValueEditorViewModel<float>(new AnimatablePropertyAdapter<float>(
-                (AnimatableProperty<float>)shape.Width,
-                shape));
+            using var viewModel = new ValueEditorViewModel<float>(
+                new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape)
+            );
             viewModel.Accept(Services(recoveredElement, history.History));
 
             bool set = viewModel.SetExpression("1 + 2", out _);
@@ -1011,7 +1104,9 @@ public sealed class FallbackEditorPersistenceTests
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
-    public async Task SetExpression_OnPropertyWithDroppedValueAndAnimation_RespectsRetainedAnimationBlocker(bool lossyEasing)
+    public async Task SetExpression_OnPropertyWithDroppedValueAndAnimation_RespectsRetainedAnimationBlocker(
+        bool lossyEasing
+    )
     {
         await TestReset.ResetShellAsync();
 
@@ -1043,7 +1138,9 @@ public sealed class FallbackEditorPersistenceTests
             using var viewModel = new ValueEditorViewModel<DisplacementMapTransform?>(
                 new AnimatablePropertyAdapter<DisplacementMapTransform?>(
                     (AnimatableProperty<DisplacementMapTransform?>)recoveredHolder.Transform,
-                    recoveredHolder));
+                    recoveredHolder
+                )
+            );
             viewModel.Accept(Services(recoveredElement, history.History));
 
             bool set = viewModel.SetExpression("null", out _);
@@ -1057,7 +1154,8 @@ public sealed class FallbackEditorPersistenceTests
                 Assert.That(recoveredElement.SuppressedStorageSource, lossyEasing ? Is.Not.Null : Is.Null);
                 Assert.That(
                     File.ReadAllBytes(recovered.ElementPath),
-                    lossyEasing ? Is.EqualTo(recovered.OriginalBytes) : Is.Not.EqualTo(recovered.OriginalBytes));
+                    lossyEasing ? Is.EqualTo(recovered.OriginalBytes) : Is.Not.EqualTo(recovered.OriginalBytes)
+                );
             });
         }
         finally
@@ -1071,22 +1169,13 @@ public sealed class FallbackEditorPersistenceTests
         switch (kind)
         {
             case PresenterKind.Brush:
-                shape.Fill.Value = new BrushPresenter
-                {
-                    Target = { Value = new SolidColorBrush(Colors.Red) },
-                };
+                shape.Fill.Value = new BrushPresenter { Target = { Value = new SolidColorBrush(Colors.Red) } };
                 break;
             case PresenterKind.Transform:
-                shape.Transform.Value = new TransformPresenter
-                {
-                    Target = { Value = new TranslateTransform() },
-                };
+                shape.Transform.Value = new TransformPresenter { Target = { Value = new TranslateTransform() } };
                 break;
             case PresenterKind.FilterEffect:
-                shape.FilterEffect.Value = new FilterEffectPresenter
-                {
-                    Target = { Value = new Blur() },
-                };
+                shape.FilterEffect.Value = new FilterEffectPresenter { Target = { Value = new Blur() } };
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind));
@@ -1098,11 +1187,14 @@ public sealed class FallbackEditorPersistenceTests
         return kind switch
         {
             PresenterKind.Brush => new BrushEditorViewModel(
-                new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)),
+                new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+            ),
             PresenterKind.Transform => new TransformEditorViewModel(
-                new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape)),
+                new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape)
+            ),
             PresenterKind.FilterEffect => new FilterEffectEditorViewModel(
-                new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)),
+                new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
     }
@@ -1143,7 +1235,8 @@ public sealed class FallbackEditorPersistenceTests
         T keyFrameValue,
         Func<AnimatablePropertyAdapter<T>, PropertyEditorViewModel> createEditor,
         ICoreSerializable template,
-        string templateName)
+        string templateName
+    )
         where T : class?
     {
         await TestReset.ResetShellAsync();
@@ -1160,7 +1253,9 @@ public sealed class FallbackEditorPersistenceTests
         viewModel.Accept(Services(element, history.History));
         viewModel.EditingKeyFrame.Value = keyFrame;
 
-        bool applied = ((IObjectEditorCommands)viewModel).ApplyTemplate(ObjectTemplateItem.CreateFromInstance(template, templateName));
+        bool applied = ((IObjectEditorCommands)viewModel).ApplyTemplate(
+            ObjectTemplateItem.CreateFromInstance(template, templateName)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1173,7 +1268,11 @@ public sealed class FallbackEditorPersistenceTests
 
     // Saves the repaired element, then undoes the repair and saves again. The repair must change the file, and the
     // undo must bring back what could not be loaded (assertRestored checks it) and the file as it was read.
-    private static void AssertRepairThenUndoRestoresBytes(Recovered recovered, HistoryManager history, Action assertRestored)
+    private static void AssertRepairThenUndoRestoresBytes(
+        Recovered recovered,
+        HistoryManager history,
+        Action assertRestored
+    )
     {
         Element element = recovered.Element;
         CoreSerializer.StoreToUri(element, element.Uri!);
@@ -1192,9 +1291,7 @@ public sealed class FallbackEditorPersistenceTests
 
     private static string CreateRoot()
     {
-        string root = Path.Combine(
-            BeutlHomeIsolation.CurrentHome!,
-            $"fallback-editor-{Guid.NewGuid():N}");
+        string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"fallback-editor-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
         return root;
     }
@@ -1219,23 +1316,27 @@ public sealed class FallbackEditorPersistenceTests
         File.WriteAllText(elementPath, originalJson);
         byte[] originalBytes = File.ReadAllBytes(elementPath);
         return new Recovered(
-            CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single(), elementPath, originalJson, originalBytes);
+            CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single(),
+            elementPath,
+            originalJson,
+            originalBytes
+        );
     }
 
-    private static ServiceVisitor Services(Element element, HistoryManager history)
-        => new((typeof(Element), element), (typeof(HistoryManager), history), (typeof(ExtensionProvider), TestShell.Extensions),
+    private static ServiceVisitor Services(Element element, HistoryManager history) =>
+        new(
+            (typeof(Element), element),
+            (typeof(HistoryManager), history),
+            (typeof(ExtensionProvider), TestShell.Extensions),
             (typeof(Beutl.Services.LibraryService), TestShell.Library),
-            (typeof(Beutl.Editor.Services.ObjectTemplateService), TestShell.Templates));
+            (typeof(Beutl.Editor.Services.ObjectTemplateService), TestShell.Templates)
+        );
 
     private static RectShape CreateAnimatedShape()
     {
         var shape = new RectShape();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 32 },
-        });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 32 } });
         shape.Width.SetKeyFrameAnimation(animation);
         return shape;
     }
@@ -1247,11 +1348,11 @@ public sealed class FallbackEditorPersistenceTests
         return holder;
     }
 
-    private static void CorruptTheEasing(JsonObject json)
-        => FindObject(json, obj => obj.ContainsKey(nameof(KeyFrame.Easing)))![nameof(KeyFrame.Easing)] = MissingEasingType;
+    private static void CorruptTheEasing(JsonObject json) =>
+        FindObject(json, obj => obj.ContainsKey(nameof(KeyFrame.Easing)))![nameof(KeyFrame.Easing)] = MissingEasingType;
 
-    private static void CorruptTheTransform(JsonObject json)
-        => json["Objects"]![0]!["Transform"]!["$type"] = "[Missing.Plugin]Missing.Namespace:MissingTransform";
+    private static void CorruptTheTransform(JsonObject json) =>
+        json["Objects"]![0]!["Transform"]!["$type"] = "[Missing.Plugin]Missing.Namespace:MissingTransform";
 
     // Adds a copy of the first holder, with Ids of its own, and makes both transforms unreadable.
     private static void CorruptTwoTransforms(JsonObject json)
@@ -1267,9 +1368,10 @@ public sealed class FallbackEditorPersistenceTests
         }
     }
 
-    private static JsonObject DrawableJson(JsonObject json)
-        => FindObject(json, obj => obj.ContainsKey(nameof(DrawableTextureSource.Drawable)))!
-            [nameof(DrawableTextureSource.Drawable)]!.AsObject();
+    private static JsonObject DrawableJson(JsonObject json) =>
+        FindObject(json, obj => obj.ContainsKey(nameof(DrawableTextureSource.Drawable)))![
+            nameof(DrawableTextureSource.Drawable)
+        ]!.AsObject();
 
     private const string MissingEasingType = "[Missing.Assembly]Missing.Namespace:MissingEasing";
 

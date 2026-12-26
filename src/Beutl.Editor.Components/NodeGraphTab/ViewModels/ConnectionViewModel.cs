@@ -17,21 +17,25 @@ public class ConnectionViewModel : IDisposable
         Connection = connection;
         FallbackInput = nodeGraph.NodeGraph.FindSavedFallbackPort(connection, input: true)?.Node;
         FallbackOutput = nodeGraph.NodeGraph.FindSavedFallbackPort(connection, input: false)?.Node;
-        InputPortVM = connection.Input.GetObservable()
-            .Select(i => FallbackInput == null && i.Value is IInputPort input
-                ? _nodeGraph.FindNodePortViewModel(input) as InputPortViewModel
-                : null)
+        InputPortVM = connection
+            .Input.GetObservable()
+            .Select(i =>
+                FallbackInput == null && i.Value is IInputPort input
+                    ? _nodeGraph.FindNodePortViewModel(input) as InputPortViewModel
+                    : null
+            )
             .ToReactiveProperty()
             .DisposeWith(_disposables);
-        OutputPortVM = connection.Output.GetObservable()
-            .Select(i => FallbackOutput == null && i.Value is IOutputPort output
-                ? _nodeGraph.FindNodePortViewModel(output) as OutputPortViewModel
-                : null)
+        OutputPortVM = connection
+            .Output.GetObservable()
+            .Select(i =>
+                FallbackOutput == null && i.Value is IOutputPort output
+                    ? _nodeGraph.FindNodePortViewModel(output) as OutputPortViewModel
+                    : null
+            )
             .ToReactiveProperty()
             .DisposeWith(_disposables);
-        Status = connection.Status.GetObservable()
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
+        Status = connection.Status.GetObservable().ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
 
         TrackPortMembership(InputPortVM);
         TrackPortMembership(OutputPortVM);
@@ -71,7 +75,8 @@ public class ConnectionViewModel : IDisposable
     internal void Disconnect()
     {
         if (CanEdit)
-            _nodeGraph.EditorContext.GetRequiredService<INodeGraphMutationService>()
+            _nodeGraph
+                .EditorContext.GetRequiredService<INodeGraphMutationService>()
                 .DisconnectConnection(_nodeGraph.NodeGraph, Connection);
     }
 

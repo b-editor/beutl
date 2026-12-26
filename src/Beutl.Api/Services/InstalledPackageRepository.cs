@@ -1,12 +1,9 @@
 ﻿using System.Reactive;
 using System.Reactive.Subjects;
 using System.Text.Json;
-
 using Beutl.Logging;
 using Beutl.Reactive;
-
 using Microsoft.Extensions.Logging;
-
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
@@ -21,9 +18,7 @@ public class InstalledPackageRepository : IBeutlApiResource
     private Snapshot _current;
 
     public InstalledPackageRepository()
-        : this(Helper.AppRoot)
-    {
-    }
+        : this(Helper.AppRoot) { }
 
     // The packages of another profile than this process's, which a host without an editor reads.
     internal InstalledPackageRepository(string profileDirectory)
@@ -40,8 +35,8 @@ public class InstalledPackageRepository : IBeutlApiResource
 
     public IEnumerable<PackageIdentity> GetLocalPackages() => Current.Packages.Keys;
 
-    public IEnumerable<PackageIdentity> GetLocalPackages(string name)
-        => GetLocalPackages().Where(package => HasName(package, name));
+    public IEnumerable<PackageIdentity> GetLocalPackages(string name) =>
+        GetLocalPackages().Where(package => HasName(package, name));
 
     // Live extensions are per process. Installed package records belong to the profile.
     internal PackageIdentity[] GetProfilePackages() => [.. ReadSnapshot().Packages.Keys];
@@ -55,12 +50,15 @@ public class InstalledPackageRepository : IBeutlApiResource
 
     internal void RequireNoReplacement(PackageIdentity package)
     {
-        if (GetProfilePackages().FirstOrDefault(item => HasName(item, package.Id) && !package.Equals(item)) is { } installed)
+        if (
+            GetProfilePackages().FirstOrDefault(item => HasName(item, package.Id) && !package.Equals(item)) is
+            { } installed
+        )
             throw new PackageVersionConflictException(installed);
     }
 
-    internal PackageIdentity? GetLatestLocalPackage(string name)
-        => GetLocalPackages(name).MaxBy(package => package.Version);
+    internal PackageIdentity? GetLatestLocalPackage(string name) =>
+        GetLocalPackages(name).MaxBy(package => package.Version);
 
     internal Action UpgradePackagesAndDeferNotifications(PackageIdentity package, bool allowReplacement = true)
     {
@@ -68,7 +66,8 @@ public class InstalledPackageRepository : IBeutlApiResource
         if (ReadForWrite() is not { } packages)
         {
             throw new InvalidOperationException(
-                "Cannot register an installed package because installedPackages.json could not be restored.");
+                "Cannot register an installed package because installedPackages.json could not be restored."
+            );
         }
 
         PackageIdentity[] removedItems = [.. packages.Keys.Where(item => HasName(item, package.Id))];
@@ -79,7 +78,11 @@ public class InstalledPackageRepository : IBeutlApiResource
             packages.Remove(item);
         }
 
-        _logger.LogInformation("Registering package {PackageId} version {PackageVersion}.", package.Id, package.Version);
+        _logger.LogInformation(
+            "Registering package {PackageId} version {PackageVersion}.",
+            package.Id,
+            package.Version
+        );
         packages.Add(package, BeutlApplication.Version);
         PublishSnapshot(packages);
 
@@ -91,43 +94,53 @@ public class InstalledPackageRepository : IBeutlApiResource
         };
     }
 
-    private void ReportObserverFailure(Exception exception)
-        => _logger.LogError(exception, "An installed-package observer failed while receiving a notification.");
+    private void ReportObserverFailure(Exception exception) =>
+        _logger.LogError(exception, "An installed-package observer failed while receiving a notification.");
 
     // Wrap each subscription, not only the subject: one returned observable can
     // itself have several observers through LightweightObservableBase.PublishNext.
-    private sealed class ObserverIsolatingObservable<T>(IObservable<T> source, Action<Exception> failure) : IObservable<T>
+    private sealed class ObserverIsolatingObservable<T>(IObservable<T> source, Action<Exception> failure)
+        : IObservable<T>
     {
         public IDisposable Subscribe(IObserver<T> observer)
         {
             ArgumentNullException.ThrowIfNull(observer);
-            return source.Subscribe(Observer.Create<T>(
-                value => Forward(() => observer.OnNext(value)),
-                error => Forward(() => observer.OnError(error)),
-                () => Forward(observer.OnCompleted)));
+            return source.Subscribe(
+                Observer.Create<T>(
+                    value => Forward(() => observer.OnNext(value)),
+                    error => Forward(() => observer.OnError(error)),
+                    () => Forward(observer.OnCompleted)
+                )
+            );
 
             void Forward(Action notification)
             {
-                try { notification(); }
-                catch (Exception ex) { failure(ex); }
+                try
+                {
+                    notification();
+                }
+                catch (Exception ex)
+                {
+                    failure(ex);
+                }
             }
         }
     }
 
-    public void RemovePackage(PackageIdentity package)
-        => RemovePackagesWhere(package.Equals);
+    public void RemovePackage(PackageIdentity package) => RemovePackagesWhere(package.Equals);
 
-    public void RemovePackages(string name)
-        => RemovePackagesWhere(package => HasName(package, name));
+    public void RemovePackages(string name) => RemovePackagesWhere(package => HasName(package, name));
 
     private void RemovePackagesWhere(Func<PackageIdentity, bool> matches)
     {
         PackageIdentity[] removed;
         using (PackageFileLock.Acquire(FilePath + ".lock"))
         {
-            if (ReadForWrite() is not { } packages) return;
+            if (ReadForWrite() is not { } packages)
+                return;
             removed = [.. packages.Keys.Where(matches)];
-            if (removed.Length == 0) return;
+            if (removed.Length == 0)
+                return;
             foreach (PackageIdentity package in removed)
                 packages.Remove(package);
             PublishSnapshot(packages);
@@ -135,19 +148,21 @@ public class InstalledPackageRepository : IBeutlApiResource
 
         foreach (PackageIdentity package in removed)
         {
-            _logger.LogInformation("Removed package {PackageId} version {PackageVersion}.", package.Id, package.Version);
+            _logger.LogInformation(
+                "Removed package {PackageId} version {PackageVersion}.",
+                package.Id,
+                package.Version
+            );
             _subject.OnNext((package, false));
         }
     }
 
-    public bool ExistsPackage(PackageIdentity package)
-        => Current.Packages.ContainsKey(package);
+    public bool ExistsPackage(PackageIdentity package) => Current.Packages.ContainsKey(package);
 
-    public bool ExistsPackage(string name, string version)
-        => ExistsPackage(new PackageIdentity(name, new NuGetVersion(version)));
+    public bool ExistsPackage(string name, string version) =>
+        ExistsPackage(new PackageIdentity(name, new NuGetVersion(version)));
 
-    public bool ExistsPackage(string name)
-        => GetLocalPackages(name).Any();
+    public bool ExistsPackage(string name) => GetLocalPackages(name).Any();
 
     public IObservable<bool> GetObservable(string name)
     {
@@ -156,7 +171,10 @@ public class InstalledPackageRepository : IBeutlApiResource
 
     public IObservable<PackageIdentity?> GetPackageObservable(string name)
     {
-        return new ObserverIsolatingObservable<PackageIdentity?>(new _PackageObservable(this, name), ReportObserverFailure);
+        return new ObserverIsolatingObservable<PackageIdentity?>(
+            new _PackageObservable(this, name),
+            ReportObserverFailure
+        );
     }
 
     public PackageIdentity[] GetPackagesNeedingDependencyReResolution()
@@ -168,9 +186,11 @@ public class InstalledPackageRepository : IBeutlApiResource
     public void SetResolvedBeutlVersion(string packageId, string beutlVersion)
     {
         using var lease = PackageFileLock.Acquire(FilePath + ".lock");
-        if (ReadForWrite() is not { } packages) return;
+        if (ReadForWrite() is not { } packages)
+            return;
         PackageIdentity[] resolved = [.. packages.Keys.Where(package => HasName(package, packageId))];
-        if (resolved.Length == 0) return;
+        if (resolved.Length == 0)
+            return;
         foreach (PackageIdentity package in resolved)
             packages[package] = beutlVersion;
         PublishSnapshot(packages);
@@ -199,7 +219,12 @@ public class InstalledPackageRepository : IBeutlApiResource
         int skipped = 0;
         try
         {
-            using var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            using var stream = new FileStream(
+                fileName,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read | FileShare.Delete
+            );
             using JsonDocument document = JsonDocument.Parse(stream);
             if (document.RootElement.ValueKind != JsonValueKind.Array)
                 throw new JsonException("The installed packages file does not contain an array.");
@@ -218,7 +243,8 @@ public class InstalledPackageRepository : IBeutlApiResource
                         continue;
                     }
 
-                    packages[new PackageIdentity(package.Name, new NuGetVersion(package.Version))] = package.BeutlVersion;
+                    packages[new PackageIdentity(package.Name, new NuGetVersion(package.Version))] =
+                        package.BeutlVersion;
                 }
                 catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException)
                 {
@@ -231,7 +257,8 @@ public class InstalledPackageRepository : IBeutlApiResource
         {
             return new Snapshot(packages, Incomplete: false);
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             _logger.LogError(ex, "Failed to restore packages from file; keeping the file unchanged.");
             KeepBackup(fileName);
@@ -239,7 +266,8 @@ public class InstalledPackageRepository : IBeutlApiResource
         }
 
         // Keep the incomplete registry unchanged so protection remains active after restart.
-        if (skipped > 0) KeepBackup(fileName);
+        if (skipped > 0)
+            KeepBackup(fileName);
         return new Snapshot(packages, Incomplete: skipped > 0);
     }
 
@@ -265,8 +293,8 @@ public class InstalledPackageRepository : IBeutlApiResource
 
     private sealed record Snapshot(Dictionary<PackageIdentity, string?> Packages, bool Incomplete);
 
-    private static bool HasName(PackageIdentity package, string name)
-        => StringComparer.OrdinalIgnoreCase.Equals(package.Id, name);
+    private static bool HasName(PackageIdentity package, string name) =>
+        StringComparer.OrdinalIgnoreCase.Equals(package.Id, name);
 
     private sealed class _Observable : LightweightObservableBase<bool>
     {
@@ -293,8 +321,7 @@ public class InstalledPackageRepository : IBeutlApiResource
 
         protected override void Initialize()
         {
-            _disposable = _repository._subject
-                .Subscribe(OnReceived);
+            _disposable = _repository._subject.Subscribe(OnReceived);
         }
 
         private void OnReceived((PackageIdentity Package, bool Exists) obj)

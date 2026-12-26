@@ -58,8 +58,9 @@ public sealed record CompositionConditions
     // Preview comparison bypasses this effect where authored. A reference to it is evaluated normally.
     internal FilterEffect? BypassedFilterEffect { get; init; }
 
-    internal bool Disables(EngineObject obj)
-        => ReferenceEquals(BypassedFilterEffect, obj) || DisabledObjects is { Count: > 0 } objects && objects.Contains(obj);
+    internal bool Disables(EngineObject obj) =>
+        ReferenceEquals(BypassedFilterEffect, obj)
+        || DisabledObjects is { Count: > 0 } objects && objects.Contains(obj);
 
     /// <summary>Filter effects that leave out their per-pixel color stages in this evaluation.</summary>
     /// <remarks>
@@ -71,6 +72,6 @@ public sealed record CompositionConditions
     /// </remarks>
     internal IReadOnlySet<EngineObject>? ColorStagesSkipped { get; init; }
 
-    internal bool SkipsColorStages(EngineObject obj)
-        => ColorStagesSkipped is { Count: > 0 } objects && objects.Contains(obj);
+    internal bool SkipsColorStages(EngineObject obj) =>
+        ColorStagesSkipped is { Count: > 0 } objects && objects.Contains(obj);
 }

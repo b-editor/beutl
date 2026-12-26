@@ -12,6 +12,6 @@ public static class CustomDataTypes
     public const string Code = "Code";
 
     /// <summary>Whether the attribute marks <see cref="Code"/>.</summary>
-    public static bool IsCode(this DataTypeAttribute attribute)
-        => attribute is { DataType: DataType.Custom, CustomDataType: Code };
+    public static bool IsCode(this DataTypeAttribute attribute) =>
+        attribute is { DataType: DataType.Custom, CustomDataType: Code };
 }

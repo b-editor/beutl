@@ -38,7 +38,8 @@ internal sealed record HtmlPlannedElement(
     int Layer,
     string Name,
     HtmlMediaLayout? Layout = null,
-    bool LengthIsGuess = false);
+    bool LengthIsGuess = false
+);
 
 /// <summary>The elements of a composition, as its file gives them.</summary>
 /// <param name="LayoutNotes">
@@ -51,7 +52,8 @@ internal sealed record HtmlCompositionPlan(
     IReadOnlyList<HtmlPlannedElement> Elements,
     IReadOnlyList<string> Notes,
     IReadOnlyList<HtmlVariableDeclaration> Variables,
-    IReadOnlyList<string>? LayoutNotes = null);
+    IReadOnlyList<string>? LayoutNotes = null
+);
 
 /// <summary>Decides the elements of a composition: when each starts and how long it is, and the layer it is on.</summary>
 internal static class HtmlCompositionPlanner
@@ -76,7 +78,9 @@ internal static class HtmlCompositionPlanner
         ArgumentException.ThrowIfNullOrEmpty(path);
         if (new FileInfo(path).Length > MaxFileBytes)
         {
-            throw new IOException($"The HTML file is larger than {MaxFileBytes / (1024 * 1024)} MiB, which a composition is not.");
+            throw new IOException(
+                $"The HTML file is larger than {MaxFileBytes / (1024 * 1024)} MiB, which a composition is not."
+            );
         }
 
         return Plan(path, File.ReadAllText(path), mediaLength);
@@ -87,15 +91,18 @@ internal static class HtmlCompositionPlanner
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(html);
         string? folder = System.IO.Path.GetDirectoryName(path);
-        Func<string, double?>? sourceLength = mediaLength is null || folder is null
-            ? null
-            : src => ResolveLocalPath(folder, src) is { } local ? mediaLength(local) : null;
+        Func<string, double?>? sourceLength =
+            mediaLength is null || folder is null
+                ? null
+                : src => ResolveLocalPath(folder, src) is { } local ? mediaLength(local) : null;
 
         HtmlComposition composition = HtmlCompositionReader.Read(html, sourceLength);
         var notes = new List<string>(composition.Notes);
         double compositionLength = composition.Length;
 
-        var timed = new List<(HtmlClipInfo Clip, double Start, double Length, bool Guessed, bool Sound)>(composition.Clips.Count);
+        var timed = new List<(HtmlClipInfo Clip, double Start, double Length, bool Guessed, bool Sound)>(
+            composition.Clips.Count
+        );
         foreach (HtmlClipInfo clip in composition.Clips)
         {
             double length;
@@ -127,7 +134,9 @@ internal static class HtmlCompositionPlanner
 
             if (clip.TrackIndex > HtmlClipLayers.MaxLane)
             {
-                notes.Add($"The data-track-index of '{clip.Id}' is {clip.TrackIndex}; a lane above {HtmlClipLayers.MaxLane} is the lane {HtmlClipLayers.MaxLane}.");
+                notes.Add(
+                    $"The data-track-index of '{clip.Id}' is {clip.TrackIndex}; a lane above {HtmlClipLayers.MaxLane} is the lane {HtmlClipLayers.MaxLane}."
+                );
             }
 
             timed.Add((clip, clip.Start, Math.Max(length, MinimumSeconds), guessed, HasSoundElement(clip, folder)));
@@ -136,10 +145,22 @@ internal static class HtmlCompositionPlanner
         var layerInputs = new List<HtmlClipLayerInput>(timed.Count);
         foreach ((HtmlClipInfo clip, double start, double length, _, bool sound) in timed)
         {
-            layerInputs.Add(new HtmlClipLayerInput(clip.Id, start, start + length, clip.ZIndex, clip.Order, clip.TrackIndex));
+            layerInputs.Add(
+                new HtmlClipLayerInput(clip.Id, start, start + length, clip.ZIndex, clip.Order, clip.TrackIndex)
+            );
             if (sound)
             {
-                layerInputs.Add(new HtmlClipLayerInput(AudioKey(clip.Id), start, start + length, clip.ZIndex, clip.Order, clip.TrackIndex, SubOrder: 1));
+                layerInputs.Add(
+                    new HtmlClipLayerInput(
+                        AudioKey(clip.Id),
+                        start,
+                        start + length,
+                        clip.ZIndex,
+                        clip.Order,
+                        clip.TrackIndex,
+                        SubOrder: 1
+                    )
+                );
             }
         }
 
@@ -172,18 +193,37 @@ internal static class HtmlCompositionPlanner
                 MediaTime.FromSeconds(pageLength),
                 HtmlClipLayers.BaseLayer,
                 System.IO.Path.GetFileNameWithoutExtension(path),
-                LengthIsGuess: pageLengthIsGuess),
+                LengthIsGuess: pageLengthIsGuess
+            ),
         };
         foreach ((HtmlClipInfo clip, double start, double length, bool guessed, bool sound) in timed)
         {
-            elements.Add(new HtmlPlannedElement(
-                clip.Id, HtmlElementRole.Clip, clip, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layers[clip.Id], clip.Id,
-                LengthIsGuess: guessed));
+            elements.Add(
+                new HtmlPlannedElement(
+                    clip.Id,
+                    HtmlElementRole.Clip,
+                    clip,
+                    MediaTime.FromSeconds(start),
+                    MediaTime.FromSeconds(length),
+                    layers[clip.Id],
+                    clip.Id,
+                    LengthIsGuess: guessed
+                )
+            );
             if (sound)
             {
-                elements.Add(new HtmlPlannedElement(
-                    clip.Id, HtmlElementRole.Audio, clip, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layers[AudioKey(clip.Id)], clip.Id,
-                    LengthIsGuess: guessed));
+                elements.Add(
+                    new HtmlPlannedElement(
+                        clip.Id,
+                        HtmlElementRole.Audio,
+                        clip,
+                        MediaTime.FromSeconds(start),
+                        MediaTime.FromSeconds(length),
+                        layers[AudioKey(clip.Id)],
+                        clip.Id,
+                        LengthIsGuess: guessed
+                    )
+                );
             }
         }
 
@@ -194,14 +234,17 @@ internal static class HtmlCompositionPlanner
     /// How many seconds a clip that says nothing of its length lasts when it starts at <paramref name="start"/>: until the composition ends, where the page's
     /// own clock does, and as long as any other clip where it starts after that.
     /// </summary>
-    internal static double GetOpenLength(HtmlComposition composition, double start)
-        => composition.Length > start ? composition.Length - start : DefaultClipSeconds;
+    internal static double GetOpenLength(HtmlComposition composition, double start) =>
+        composition.Length > start ? composition.Length - start : DefaultClipSeconds;
 
     // A video has an element for its sound when Beutl plays its file. A file that is not local is one that only the page could play, and
     // the page has no sound to give: an element for it would be the page drawing the clip a second time.
-    private static bool HasSoundElement(HtmlClipInfo clip, string? folder)
-        => clip.Kind == HtmlClipKind.Video && clip.HasAudio
-           && clip.Source is { } src && folder is not null && ResolveLocalPath(folder, src) is not null;
+    private static bool HasSoundElement(HtmlClipInfo clip, string? folder) =>
+        clip.Kind == HtmlClipKind.Video
+        && clip.HasAudio
+        && clip.Source is { } src
+        && folder is not null
+        && ResolveLocalPath(folder, src) is not null;
 
     /// <summary>The key that the layering gives the sound of a video.</summary>
     internal static string AudioKey(string clipId) => clipId + "#audio";
@@ -251,14 +294,23 @@ internal static class HtmlCompositionPlanner
         }
 
         string root = System.IO.Path.GetFullPath(folder);
-        string full = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, text.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+        string full = System.IO.Path.GetFullPath(
+            System.IO.Path.Combine(root, text.Replace('/', System.IO.Path.DirectorySeparatorChar))
+        );
         return IsInside(root, full) && !PassesThroughLink(root, full) ? full : null;
     }
 
     private static bool IsInside(string root, string full)
     {
-        string prefix = root.EndsWith(System.IO.Path.DirectorySeparatorChar) ? root : root + System.IO.Path.DirectorySeparatorChar;
-        return full.StartsWith(prefix, OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        string prefix = root.EndsWith(System.IO.Path.DirectorySeparatorChar)
+            ? root
+            : root + System.IO.Path.DirectorySeparatorChar;
+        return full.StartsWith(
+            prefix,
+            OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal
+        );
     }
 
     // Whether the file, or a folder on the way down to it from the root, is a link. A link is not followed, and where it leads is not

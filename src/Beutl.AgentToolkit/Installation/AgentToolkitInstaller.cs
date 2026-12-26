@@ -7,7 +7,8 @@ public static class AgentToolkitInstaller
     public static async Task<AgentToolkitInstallResult> InstallAsync(
         AgentToolkitInstallOptions options,
         IEnumerable<AgentToolkitAsset> assets,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(assets);
@@ -21,9 +22,11 @@ public static class AgentToolkitInstaller
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if ((asset.Kind == AgentToolkitAssetKind.Skill && !options.InstallSkills)
+            if (
+                (asset.Kind == AgentToolkitAssetKind.Skill && !options.InstallSkills)
                 || (asset.Kind == AgentToolkitAssetKind.Subagent && !options.InstallSubagents)
-                || !asset.IsOffered(options.OptionalGroups))
+                || !asset.IsOffered(options.OptionalGroups)
+            )
             {
                 continue;
             }
@@ -32,21 +35,26 @@ public static class AgentToolkitInstaller
             // The file itself, not the way to it: one agent's skills folder can be a link to another's, and both then have
             // the same files.
             string targetPath = FilePathComparison.ResolveCanonicalPath(
-                GetAssetTargetPath(agentRoot, options, asset.Kind, relativePath));
+                GetAssetTargetPath(agentRoot, options, asset.Kind, relativePath)
+            );
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            if (await BackUpEditedFileAsync(targetPath, content, options.PreviousFiles, cancellationToken)
-                    .ConfigureAwait(false) is { } backup)
+            if (
+                await BackUpEditedFileAsync(targetPath, content, options.PreviousFiles, cancellationToken)
+                    .ConfigureAwait(false) is
+                { } backup
+            )
             {
                 backedUpFiles.Add(backup);
             }
 
             await File.WriteAllTextAsync(targetPath, content, cancellationToken).ConfigureAwait(false);
             installedFiles.Add(targetPath);
-            assetFileRecords.Add(new InstalledFileRecord(
-                targetPath, AgentToolkitInstallManifestStore.ComputeContentHash(content))
-            {
-                Kind = asset.Kind,
-            });
+            assetFileRecords.Add(
+                new InstalledFileRecord(targetPath, AgentToolkitInstallManifestStore.ComputeContentHash(content))
+                {
+                    Kind = asset.Kind,
+                }
+            );
         }
 
         string? mcpConfigPath = null;
@@ -60,7 +68,8 @@ public static class AgentToolkitInstaller
             }
             else
             {
-                manualMcpEdit = await JsonMcpConfigWriter.WriteAsync(mcpConfigPath, options, cancellationToken)
+                manualMcpEdit = await JsonMcpConfigWriter
+                    .WriteAsync(mcpConfigPath, options, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -79,22 +88,29 @@ public static class AgentToolkitInstaller
     }
 
     // The file an asset is installed as, which for a subagent of Codex is TOML.
-    internal static (string RelativePath, string Content) Render(AgentToolkitAsset asset, SubagentFileFormat subagentFormat)
+    internal static (string RelativePath, string Content) Render(
+        AgentToolkitAsset asset,
+        SubagentFileFormat subagentFormat
+    )
     {
         if (asset.Kind != AgentToolkitAssetKind.Subagent || subagentFormat != SubagentFileFormat.CodexToml)
             return (asset.RelativePath, asset.Content);
 
         return (
             Path.ChangeExtension(asset.RelativePath, ".toml"),
-            CodexSubagentConverter.Convert(asset.Content, Path.GetFileNameWithoutExtension(asset.RelativePath)));
+            CodexSubagentConverter.Convert(asset.Content, Path.GetFileNameWithoutExtension(asset.RelativePath))
+        );
     }
 
     internal static string[] ServerNames() => [AgentToolkitInstallOptions.DefaultServerName, .. ObsoleteServerNames()];
 
     // Keep the target recorded until any required manual edit is done.
     internal static async Task<bool> RemoveMcpAsync(
-        InstalledMcpTarget target, McpConfigFormat fallbackFormat, string fallbackProperty,
-        CancellationToken cancellationToken = default)
+        InstalledMcpTarget target,
+        McpConfigFormat fallbackFormat,
+        string fallbackProperty,
+        CancellationToken cancellationToken = default
+    )
     {
         string path = FilePathComparison.ResolveCanonicalPath(target.Location);
         if (AgentToolkitInstallManifestStore.IsMissing(path))
@@ -102,9 +118,10 @@ public static class AgentToolkitInstaller
 
         string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
         string property = target.ServersPropertyName ?? fallbackProperty;
-        string? updated = (target.ConfigFormat ?? fallbackFormat) == McpConfigFormat.CodexToml
-            ? CodexMcpConfigWriter.Remove(text, property, ServerNames())
-            : JsonMcpConfigWriter.Remove(text, path, property, ServerNames(), target.ServersPropertyName is null);
+        string? updated =
+            (target.ConfigFormat ?? fallbackFormat) == McpConfigFormat.CodexToml
+                ? CodexMcpConfigWriter.Remove(text, property, ServerNames())
+                : JsonMcpConfigWriter.Remove(text, path, property, ServerNames(), target.ServersPropertyName is null);
         if (updated is null)
             return false;
 
@@ -122,7 +139,8 @@ public static class AgentToolkitInstaller
         string path,
         string content,
         IReadOnlyList<InstalledFileRecord> previousFiles,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!File.Exists(path))
         {
@@ -136,8 +154,12 @@ public static class AgentToolkitInstaller
         }
 
         string hash = AgentToolkitInstallManifestStore.ComputeContentHash(existing);
-        if (previousFiles.Any(record => AgentToolkitInstallManifestStore.PathComparer.Equals(record.Path, path)
-                                        && string.Equals(record.Sha256, hash, StringComparison.OrdinalIgnoreCase)))
+        if (
+            previousFiles.Any(record =>
+                AgentToolkitInstallManifestStore.PathComparer.Equals(record.Path, path)
+                && string.Equals(record.Sha256, hash, StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
             return null;
         }
@@ -157,7 +179,8 @@ public static class AgentToolkitInstaller
         string agentRoot,
         AgentToolkitInstallOptions options,
         AgentToolkitAssetKind kind,
-        string relativePath)
+        string relativePath
+    )
     {
         string baseRelativePath = kind switch
         {
@@ -195,7 +218,10 @@ public static class AgentToolkitInstaller
 
         if (HasParentTraversal(relativePath))
         {
-            throw new ArgumentException($"Path cannot contain parent directory traversal: {relativePath}", nameof(relativePath));
+            throw new ArgumentException(
+                $"Path cannot contain parent directory traversal: {relativePath}",
+                nameof(relativePath)
+            );
         }
 
         string fullRoot = FilePathComparison.ResolveCanonicalPath(Path.GetFullPath(root));

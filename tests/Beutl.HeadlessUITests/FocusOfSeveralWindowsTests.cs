@@ -29,8 +29,18 @@ public sealed class FocusOfSeveralWindowsTests
     {
         _textInFirst = new TextBox();
         _textInSecond = new TextBox();
-        _first = new Window { Content = _textInFirst, Width = 600, Height = 400 };
-        _second = new Window { Content = _textInSecond, Width = 600, Height = 400 };
+        _first = new Window
+        {
+            Content = _textInFirst,
+            Width = 600,
+            Height = 400,
+        };
+        _second = new Window
+        {
+            Content = _textInSecond,
+            Width = 600,
+            Height = 400,
+        };
         WindowFocusGuard.Add(_first);
         WindowFocusGuard.Add(_second);
         _first.Show();
@@ -89,7 +99,14 @@ public sealed class FocusOfSeveralWindowsTests
         ShowWindows();
         var flyout = new VersionControlPickerFlyout();
         Task<VersionControlIdentityInput?> answer = flyout.ShowIdentityAsync(
-            _textInFirst, "Title", "Name", "Email", "", "me@example.com", CancellationToken.None);
+            _textInFirst,
+            "Title",
+            "Name",
+            "Email",
+            "",
+            "me@example.com",
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Render(3);
 
         Type(_second, "a");
@@ -97,9 +114,15 @@ public sealed class FocusOfSeveralWindowsTests
 
         GoTo(_first);
         Type(_first, "Me");
-        flyout.Presenter!.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
+        flyout
+            .Presenter!.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Name == "AcceptButton")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.That(await answer.WaitAsync(s_timeout), Is.EqualTo(new VersionControlIdentityInput("Me", "me@example.com")));
+        Assert.That(
+            await answer.WaitAsync(s_timeout),
+            Is.EqualTo(new VersionControlIdentityInput("Me", "me@example.com"))
+        );
     }
 
     // It gives the focus back when it closes, as when the work that asks is canceled.
@@ -128,8 +151,10 @@ public sealed class FocusOfSeveralWindowsTests
     public void The_focus_goes_on_to_every_other_window()
     {
         ShowWindows();
-        TextBox inTool = new(), inStranger = new();
-        Window tool = new() { Content = inTool }, stranger = new() { Content = inStranger };
+        TextBox inTool = new(),
+            inStranger = new();
+        Window tool = new() { Content = inTool },
+            stranger = new() { Content = inStranger };
         tool.Show(_first);
         stranger.Show();
         HeadlessTestHelpers.Settle();
@@ -210,11 +235,15 @@ public sealed class FocusOfSeveralWindowsTests
     // A dialog takes a moment to close.
     private static async Task<FAContentDialogResult> AnswerAsync(Task<FAContentDialogResult> answer)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return answer.IsCompleted;
-        }, s_timeout, "The dialog is not answered.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return answer.IsCompleted;
+            },
+            s_timeout,
+            "The dialog is not answered."
+        );
         HeadlessTestHelpers.Render(2);
         return await answer;
     }

@@ -16,6 +16,7 @@ internal sealed class LibraryPreviewCapture
     private static readonly TimeSpan s_firstFrameWait = TimeSpan.FromSeconds(2);
 
     private readonly Scene _scene;
+
     // Only compared with, so the frame is not kept for it.
     private WeakReference<Bitmap>? _taken;
 
@@ -30,8 +31,9 @@ internal sealed class LibraryPreviewCapture
     // The capture for the editor's preview, or null without a preview to read it from.
     public static LibraryPreviewCapture? Create(IServiceProvider? editor)
     {
-        return editor?.GetService(typeof(IPreviewPlayer)) is IPreviewPlayer player
-               && editor.GetService(typeof(Scene)) is Scene scene
+        return
+            editor?.GetService(typeof(IPreviewPlayer)) is IPreviewPlayer player
+            && editor.GetService(typeof(Scene)) is Scene scene
             ? new LibraryPreviewCapture(player, scene)
             : null;
     }
@@ -40,8 +42,8 @@ internal sealed class LibraryPreviewCapture
     public bool IsNew(Ref<Bitmap> frame)
     {
         return frame.Value is not { } bitmap
-               || _taken?.TryGetTarget(out Bitmap? taken) != true
-               || !ReferenceEquals(taken, bitmap);
+            || _taken?.TryGetTarget(out Bitmap? taken) != true
+            || !ReferenceEquals(taken, bitmap);
     }
 
     public async Task<LibraryThumbnailSubject?> CaptureAsync(CancellationToken cancellationToken)
@@ -60,8 +62,8 @@ internal sealed class LibraryPreviewCapture
 
         try
         {
-            Ref<Bitmap>? drawn = await Player.CleanPreviewImage
-                .Where(frame => frame != null)
+            Ref<Bitmap>? drawn = await Player
+                .CleanPreviewImage.Where(frame => frame != null)
                 .FirstAsync()
                 .Timeout(s_firstFrameWait)
                 .ToTask(cancellationToken);

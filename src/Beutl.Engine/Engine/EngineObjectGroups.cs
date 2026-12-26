@@ -6,7 +6,11 @@ internal static class EngineObjectGroups
 {
     // The group the value is, or a new one that takes the value's place and holds it; created says which.
     public static TGroup GetOrCreateGroup<T, TGroup>(
-        T? current, Action<TGroup> replace, Func<TGroup, IListProperty<T>> childrenOf, out bool created)
+        T? current,
+        Action<TGroup> replace,
+        Func<TGroup, IListProperty<T>> childrenOf,
+        out bool created
+    )
         where T : EngineObject
         where TGroup : T, new()
     {

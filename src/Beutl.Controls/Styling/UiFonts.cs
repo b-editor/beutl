@@ -39,8 +39,8 @@ public static class UiFonts
         return new FontFamily(string.Join(", ", GetOrderedFamilies(culture).Select(family => family.ToString())));
     }
 
-    public static AppBuilder UseUiFonts(this AppBuilder builder, CultureInfo culture)
-        => builder
+    public static AppBuilder UseUiFonts(this AppBuilder builder, CultureInfo culture) =>
+        builder
             .With(CreateFontManagerOptions(culture))
             .ConfigureFonts(fonts => fonts.AddFontCollection(new VariableFontCollection()));
 
@@ -67,7 +67,12 @@ public static class UiFonts
 
         // Ask for a Latin face like Consolas and Menlo: under a CJK locale fontconfig ranks a CJK monospace
         // first, whose full-width box-drawing glyphs overflow the terminal's single-width cells.
-        using SKTypeface? monospace = SKFontManager.Default.MatchCharacter("monospace", SKFontStyle.Normal, ["en"], 'M');
+        using SKTypeface? monospace = SKFontManager.Default.MatchCharacter(
+            "monospace",
+            SKFontStyle.Normal,
+            ["en"],
+            'M'
+        );
         return string.IsNullOrEmpty(monospace?.FamilyName)
             ? null
             : new Dictionary<string, FontFamily> { ["monospace"] = new FontFamily(monospace.FamilyName) };
@@ -77,7 +82,12 @@ public static class UiFonts
     {
         // Keep the macOS keyboard font local to shortcut labels so ordinary text can use emoji.
         return OperatingSystem.IsMacOS()
-            ? new FontFamily(string.Join(", ", GetOrderedFamilies(culture).Select(family => family.ToString()).Prepend("Lucida Grande")))
+            ? new FontFamily(
+                string.Join(
+                    ", ",
+                    GetOrderedFamilies(culture).Select(family => family.ToString()).Prepend("Lucida Grande")
+                )
+            )
             : GetFontFamily(culture);
     }
 
@@ -89,12 +99,14 @@ public static class UiFonts
         return
         [
             GetEmbeddedFontFamily("Noto Sans"),
-            .. familyNames.Where(name => name != "Noto Sans").Select(GetEmbeddedFontFamily)
+            .. familyNames.Where(name => name != "Noto Sans").Select(GetEmbeddedFontFamily),
         ];
     }
 
     internal static FontFamily GetEmbeddedFontFamily(string name) =>
-        new(BundledFontCatalog.GetVariableFontResource(name) is null
-            ? $"resm:{BundledFontCatalog.GetResourcePrefix(name)}?assembly={BundledFontsAssemblyName}#{name}"
-            : $"{VariableFontCollection.Source}#{name}");
+        new(
+            BundledFontCatalog.GetVariableFontResource(name) is null
+                ? $"resm:{BundledFontCatalog.GetResourcePrefix(name)}?assembly={BundledFontsAssemblyName}#{name}"
+                : $"{VariableFontCollection.Source}#{name}"
+        );
 }

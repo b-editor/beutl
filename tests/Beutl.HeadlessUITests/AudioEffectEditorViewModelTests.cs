@@ -18,7 +18,10 @@ public class AudioEffectEditorViewModelTests
         var sound = new SourceSound();
         sound.Effect.Value = new DelayEffect();
         AudioEffectEditorViewModel viewModel = CreateExpanded(sound);
-        PropertyEditorViewModel[] children = [.. viewModel.Properties.Value!.Properties.OfType<PropertyEditorViewModel>()];
+        PropertyEditorViewModel[] children =
+        [
+            .. viewModel.Properties.Value!.Properties.OfType<PropertyEditorViewModel>(),
+        ];
         Assert.That(children, Is.Not.Empty);
 
         viewModel.Dispose();
@@ -50,11 +53,13 @@ public class AudioEffectEditorViewModelTests
     // Supplies the extension provider the expanded editor needs to build its property editors.
     private sealed class Services(ExtensionProvider extensions) : IPropertyEditorContextVisitor, IServiceProvider
     {
-        public void Visit(IPropertyEditorContext context)
-        {
-        }
+        public void Visit(IPropertyEditorContext context) { }
 
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(ExtensionProvider) ? extensions : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(ExtensionProvider) ? extensions
+            : null;
     }
 }

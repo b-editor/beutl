@@ -6,15 +6,14 @@ public interface IContextCommandInteraction
     CancellationToken CancellationToken { get; }
 
     /// <summary>Returns the entered text, or null when the request is cancelled.</summary>
-    Task<string?> ShowInputAsync(
-        ContextCommandInputOptions options,
-        CancellationToken cancellationToken = default);
+    Task<string?> ShowInputAsync(ContextCommandInputOptions options, CancellationToken cancellationToken = default);
 
     /// <summary>Returns the selected item, or null when the request is cancelled.</summary>
     Task<ContextCommandPickItem<T>?> ShowQuickPickAsync<T>(
         IReadOnlyList<ContextCommandPickItem<T>> items,
         ContextCommandPickOptions? options = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
 
 public sealed class ContextCommandInputOptions

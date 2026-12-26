@@ -20,14 +20,20 @@ internal sealed class SettingsSyncEnvironmentEditSession : IDisposable
 {
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncEnvironmentEditSession>();
     private readonly SettingsSyncService _service;
+
     // Tells an edit of the configuration from what a sync, or a page that is being created, sets in it.
     private readonly SettingsSyncSettingsDocument _recorder;
+
     // The value the environment uses of each synced setting it has one for, with the edits not pushed yet.
     private Dictionary<string, JsonNode?> _values;
     private bool _ended;
 
     internal SettingsSyncEnvironmentEditSession(
-        SettingsSyncService service, GlobalConfiguration source, string environmentId, Dictionary<string, JsonNode?> values)
+        SettingsSyncService service,
+        GlobalConfiguration source,
+        string environmentId,
+        Dictionary<string, JsonNode?> values
+    )
     {
         _service = service;
         _values = values;
@@ -72,8 +78,13 @@ internal sealed class SettingsSyncEnvironmentEditSession : IDisposable
         if (!SettingsSyncScopes.IsShared(key))
             throw new ArgumentException($"{key} is not a Shared setting.", nameof(key));
 
-        if (_ended || !_service.TryRecordForEnvironment(
-                EnvironmentId, [new SettingsSyncWrite(key, SettingsSyncSlot.Environment, null, Removed: true)]))
+        if (
+            _ended
+            || !_service.TryRecordForEnvironment(
+                EnvironmentId,
+                [new SettingsSyncWrite(key, SettingsSyncSlot.Environment, null, Removed: true)]
+            )
+        )
         {
             End();
             throw new InvalidOperationException("Settings sync is off for settings, or the environment was removed.");
@@ -161,7 +172,9 @@ internal sealed class SettingsSyncEnvironmentEditSession : IDisposable
     private static GlobalConfiguration Copy(GlobalConfiguration source)
     {
         var copy = new GlobalConfiguration();
-        foreach (((string _, ConfigurationBase from), (string _, ConfigurationBase to)) in source.Sections.Zip(copy.Sections))
+        foreach (
+            ((string _, ConfigurationBase from), (string _, ConfigurationBase to)) in source.Sections.Zip(copy.Sections)
+        )
         {
             CoreSerializer.PopulateFromJsonObject(to, to.GetType(), CoreSerializer.SerializeToJsonObject(from));
             to.TakeDeserializeFailures();

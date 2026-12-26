@@ -11,7 +11,8 @@ internal sealed partial class GitCliVersionControlService
     public Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesAsync(
         ProjectRevision revision,
         IReadOnlyCollection<string> paths,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ThrowIfDisposed();
         _ = ToGitRevision(revision, nameof(revision));
@@ -19,49 +20,54 @@ internal sealed partial class GitCliVersionControlService
         if (uniquePaths.Length == 0)
         {
             return Task.FromResult<IReadOnlyDictionary<string, byte[]?>>(
-                new Dictionary<string, byte[]?>(StringComparer.Ordinal));
+                new Dictionary<string, byte[]?>(StringComparer.Ordinal)
+            );
         }
 
         return RunSerializedAsync(
             () => ReadFilesCoreAsync(revision, uniquePaths, cancellationToken),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     public Task<IReadOnlyList<FileChange>> GetChangesAgainstWorkingTreeAsync(
         ProjectRevision revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ThrowIfDisposed();
         _ = ToGitRevision(revision, nameof(revision));
         return RunSerializedAsync(
             () => GetChangesAgainstWorkingTreeCoreAsync(revision, cancellationToken),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     public Task<IReadOnlyList<FileChange>> GetChangesBetweenAsync(
         ProjectRevision from,
         ProjectRevision to,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ThrowIfDisposed();
         _ = ToGitRevision(from, nameof(from));
         _ = ToGitRevision(to, nameof(to));
-        return RunSerializedAsync(
-            () => GetChangesBetweenCoreAsync(from, to, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => GetChangesBetweenCoreAsync(from, to, cancellationToken), cancellationToken);
     }
 
     public Task<string> GetDiffAgainstWorkingTreeAsync(
         ProjectRevision revision,
         string path,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ThrowIfDisposed();
         _ = ToGitRevision(revision, nameof(revision));
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         return RunSerializedAsync(
             () => GetDiffAgainstWorkingTreeCoreAsync(revision, path, cancellationToken),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private static string ToGitRevision(ProjectRevision revision, string paramName)
@@ -94,9 +100,7 @@ internal sealed partial class GitCliVersionControlService
             // it read a different path than the one the result is keyed by.
             if (path.AsSpan().IndexOfAny('\n', '\r', '\0') >= 0)
             {
-                throw new ArgumentException(
-                    "A path must not contain a line break or a NUL character.",
-                    nameof(paths));
+                throw new ArgumentException("A path must not contain a line break or a NUL character.", nameof(paths));
             }
 
             if (seen.Add(path))
@@ -111,7 +115,8 @@ internal sealed partial class GitCliVersionControlService
     private async Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesCoreAsync(
         ProjectRevision revision,
         IReadOnlyList<string> paths,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -137,16 +142,19 @@ internal sealed partial class GitCliVersionControlService
             input.Append(commitId).Append(':').Append(path).Append('\n');
         }
 
-        GitCommandResult result = await runner.RunAsync(
-            repository,
-            ["cat-file", "--batch"],
-            GitCommandOptions.Local with
-            {
-                StandardInput = input.ToString(),
-                CaptureStdoutBytes = true,
-                MaxStdoutBytes = limit,
-            },
-            cancellationToken).ConfigureAwait(false);
+        GitCommandResult result = await runner
+            .RunAsync(
+                repository,
+                ["cat-file", "--batch"],
+                GitCommandOptions.Local with
+                {
+                    StandardInput = input.ToString(),
+                    CaptureStdoutBytes = true,
+                    MaxStdoutBytes = limit,
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         if (result.StdoutTruncated)
         {
             throw new RevisionReadLimitExceededException(limit);
@@ -158,9 +166,7 @@ internal sealed partial class GitCliVersionControlService
     // Each reply is "<oid> <type> <size>\n<content>\n", or "<name> missing\n" when the revision lacks
     // the path. A missing reply echoes the path, which can contain spaces, so it is recognized by its
     // suffix before a header is split.
-    private static Dictionary<string, byte[]?> ParseBatchOutput(
-        IReadOnlyList<string> paths,
-        byte[] output)
+    private static Dictionary<string, byte[]?> ParseBatchOutput(IReadOnlyList<string> paths, byte[] output)
     {
         var files = new Dictionary<string, byte[]?>(paths.Count, StringComparer.Ordinal);
         int position = 0;
@@ -180,9 +186,11 @@ internal sealed partial class GitCliVersionControlService
                 continue;
             }
 
-            if (!TryParseBatchHeader(header, out bool isBlob, out long size)
+            if (
+                !TryParseBatchHeader(header, out bool isBlob, out long size)
                 || size > output.Length - position - 1
-                || output[position + (int)size] != (byte)'\n')
+                || output[position + (int)size] != (byte)'\n'
+            )
             {
                 throw CreateUnexpectedBatchOutputException();
             }
@@ -206,27 +214,27 @@ internal sealed partial class GitCliVersionControlService
         size = 0;
         int typeStart = header.IndexOf((byte)' ') + 1;
         int sizeStart = header.LastIndexOf((byte)' ') + 1;
-        if (typeStart <= 1
+        if (
+            typeStart <= 1
             || sizeStart <= typeStart
-            || !long.TryParse(header[sizeStart..], NumberStyles.None, CultureInfo.InvariantCulture, out size))
+            || !long.TryParse(header[sizeStart..], NumberStyles.None, CultureInfo.InvariantCulture, out size)
+        )
         {
             return false;
         }
 
         ReadOnlySpan<byte> type = header[typeStart..(sizeStart - 1)];
         isBlob = type.SequenceEqual("blob"u8);
-        return isBlob
-               || type.SequenceEqual("tree"u8)
-               || type.SequenceEqual("commit"u8)
-               || type.SequenceEqual("tag"u8);
+        return isBlob || type.SequenceEqual("tree"u8) || type.SequenceEqual("commit"u8) || type.SequenceEqual("tag"u8);
     }
 
-    private static GitOperationException CreateUnexpectedBatchOutputException()
-        => new(-1, "Unexpected cat-file output.");
+    private static GitOperationException CreateUnexpectedBatchOutputException() =>
+        new(-1, "Unexpected cat-file output.");
 
     private async Task<IReadOnlyList<FileChange>> GetChangesAgainstWorkingTreeCoreAsync(
         ProjectRevision revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -234,16 +242,34 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         // Comparing with the working tree hashes each file whose stat data changed through its clean
         // filter, Git LFS included, so like status its time grows with the media.
-        GitCommandResult diff = await runner.RunAsync(
-            repository,
-            ["diff", "--raw", "--numstat", "--abbrev=64", "--no-ext-diff", "--no-textconv", "--no-renames", "-z", treeish, "--", repository.Pathspec],
-            new GitCommandOptions(GitCommandExecutionKind.LocalUnbounded),
-            cancellationToken).ConfigureAwait(false);
-        GitCommandResult untracked = await runner.RunAsync(
-            repository,
-            ["ls-files", "--others", "--exclude-standard", "-z", "--", repository.Pathspec],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
+        GitCommandResult diff = await runner
+            .RunAsync(
+                repository,
+                [
+                    "diff",
+                    "--raw",
+                    "--numstat",
+                    "--abbrev=64",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--no-renames",
+                    "-z",
+                    treeish,
+                    "--",
+                    repository.Pathspec,
+                ],
+                new GitCommandOptions(GitCommandExecutionKind.LocalUnbounded),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        GitCommandResult untracked = await runner
+            .RunAsync(
+                repository,
+                ["ls-files", "--others", "--exclude-standard", "-z", "--", repository.Pathspec],
+                GitCommandOptions.Local,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
 
         List<RevisionFileChange> changes = ParseRevisionChanges(diff.Stdout);
         var indexes = new Dictionary<string, int>(changes.Count, StringComparer.Ordinal);
@@ -272,13 +298,21 @@ internal sealed partial class GitCliVersionControlService
             }
         }
 
-        return await ClassifyRevisionChangesAsync(repository, runner, changes, includesWorkingTree: true, cancellationToken).ConfigureAwait(false);
+        return await ClassifyRevisionChangesAsync(
+                repository,
+                runner,
+                changes,
+                includesWorkingTree: true,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<FileChange>> GetChangesBetweenCoreAsync(
         ProjectRevision from,
         ProjectRevision to,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -286,20 +320,42 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         string toTreeish = await ResolveDiffTreeishCoreAsync(repository, runner, to, cancellationToken)
             .ConfigureAwait(false);
-        GitCommandResult diff = await runner.RunAsync(
-            repository,
-            ["diff", "--raw", "--numstat", "--abbrev=64", "--no-ext-diff", "--no-textconv", "--no-renames", "-z", fromTreeish, toTreeish, "--", repository.Pathspec],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
+        GitCommandResult diff = await runner
+            .RunAsync(
+                repository,
+                [
+                    "diff",
+                    "--raw",
+                    "--numstat",
+                    "--abbrev=64",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--no-renames",
+                    "-z",
+                    fromTreeish,
+                    toTreeish,
+                    "--",
+                    repository.Pathspec,
+                ],
+                GitCommandOptions.Local,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return await ClassifyRevisionChangesAsync(
-                repository, runner, ParseRevisionChanges(diff.Stdout), includesWorkingTree: false, cancellationToken)
+                repository,
+                runner,
+                ParseRevisionChanges(diff.Stdout),
+                includesWorkingTree: false,
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
     private async Task<string> GetDiffAgainstWorkingTreeCoreAsync(
         ProjectRevision revision,
         string path,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         RepositoryInfo repository = GetRepository();
         string pathspec = ValidateDiffPath(repository, path);
@@ -308,11 +364,14 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         // As for the list of changes, comparing with the working tree can refresh the index, so a canceled diff is
         // stopped gracefully.
-        GitCommandResult diff = await runner.RunAsync(
-            repository,
-            ["diff", "--no-color", "--no-ext-diff", "--unified=3", treeish, "--", pathspec],
-            new GitCommandOptions(GitCommandExecutionKind.LocalUnbounded, MaxStdoutBytes: MaxDiffBytes),
-            cancellationToken).ConfigureAwait(false);
+        GitCommandResult diff = await runner
+            .RunAsync(
+                repository,
+                ["diff", "--no-color", "--no-ext-diff", "--unified=3", treeish, "--", pathspec],
+                new GitCommandOptions(GitCommandExecutionKind.LocalUnbounded, MaxStdoutBytes: MaxDiffBytes),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         if (diff.StdoutTruncated)
         {
             return string.Concat(diff.Stdout, DiffTruncationMarker);
@@ -323,11 +382,14 @@ internal sealed partial class GitCliVersionControlService
             return diff.Stdout;
         }
 
-        GitCommandResult untracked = await runner.RunAsync(
-            repository,
-            ["ls-files", "--others", "--exclude-standard", "-z", "--", pathspec],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
+        GitCommandResult untracked = await runner
+            .RunAsync(
+                repository,
+                ["ls-files", "--others", "--exclude-standard", "-z", "--", pathspec],
+                GitCommandOptions.Local,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return GitCliRunner.SplitNullSeparated(untracked.Stdout).Contains(pathspec, StringComparer.Ordinal)
             ? await ReadUntrackedFileDiffAsync(repository, pathspec, cancellationToken).ConfigureAwait(false)
             : string.Empty;
@@ -338,7 +400,8 @@ internal sealed partial class GitCliVersionControlService
     private static async Task<string> ReadUntrackedFileDiffAsync(
         RepositoryInfo repository,
         string path,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         byte[] buffer;
         int count;
@@ -355,9 +418,11 @@ internal sealed partial class GitCliVersionControlService
                 fullPath,
                 FileMode.Open,
                 FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete);
+                FileShare.ReadWrite | FileShare.Delete
+            );
             buffer = new byte[(int)Math.Min(stream.Length, MaxDiffBytes)];
-            count = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken)
+            count = await stream
+                .ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken)
                 .ConfigureAwait(false);
             truncated = stream.Length > count;
         }
@@ -413,25 +478,34 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         ProjectRevision revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (revision is not ProjectRevision.ParentOf)
         {
             return ToGitRevision(revision, nameof(revision));
         }
 
-        if (await ResolveCommitIdCoreAsync(repository, runner, revision, cancellationToken)
-                .ConfigureAwait(false) is { } parent)
+        if (
+            await ResolveCommitIdCoreAsync(repository, runner, revision, cancellationToken).ConfigureAwait(false) is
+            { } parent
+        )
         {
             return parent;
         }
 
         // Hashed rather than hard-coded: a SHA-256 repository has a different empty tree.
-        GitCommandResult emptyTree = await runner.RunAsync(
-            repository,
-            ["hash-object", "-t", "tree", "--stdin"],
-            GitCommandOptions.Local with { StandardInput = string.Empty },
-            cancellationToken).ConfigureAwait(false);
+        GitCommandResult emptyTree = await runner
+            .RunAsync(
+                repository,
+                ["hash-object", "-t", "tree", "--stdin"],
+                GitCommandOptions.Local with
+                {
+                    StandardInput = string.Empty,
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return emptyTree.Stdout.Trim();
     }
 
@@ -441,37 +515,45 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         ProjectRevision revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string gitRevision = ToGitRevision(revision, nameof(revision));
         if (revision is ProjectRevision.ParentOf parentOf)
         {
             try
             {
-                GitCommandResult parent = await runner.RunAsync(
-                    repository,
-                    ["rev-parse", "--verify", "--quiet", $"{gitRevision}^{{commit}}"],
-                    GitCommandOptions.Local,
-                    cancellationToken).ConfigureAwait(false);
+                GitCommandResult parent = await runner
+                    .RunAsync(
+                        repository,
+                        ["rev-parse", "--verify", "--quiet", $"{gitRevision}^{{commit}}"],
+                        GitCommandOptions.Local,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
                 return parent.Stdout.Trim();
             }
-            catch (GitOperationException ex) when (ex.ExitCode == 1)
-            {
-            }
+            catch (GitOperationException ex) when (ex.ExitCode == 1) { }
 
-            await runner.RunAsync(
-                repository,
-                ["rev-parse", "--verify", $"{parentOf.Sha}^{{commit}}"],
-                GitCommandOptions.Local,
-                cancellationToken).ConfigureAwait(false);
+            await runner
+                .RunAsync(
+                    repository,
+                    ["rev-parse", "--verify", $"{parentOf.Sha}^{{commit}}"],
+                    GitCommandOptions.Local,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             return null;
         }
 
-        GitCommandResult commit = await runner.RunAsync(
-            repository,
-            ["rev-parse", "--verify", $"{gitRevision}^{{commit}}"],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
+        GitCommandResult commit = await runner
+            .RunAsync(
+                repository,
+                ["rev-parse", "--verify", $"{gitRevision}^{{commit}}"],
+                GitCommandOptions.Local,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return commit.Stdout.Trim();
     }
 }

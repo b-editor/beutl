@@ -13,11 +13,7 @@ public sealed class LifetimeCancellationSourceTests
             var source = new LifetimeCancellationSource();
             CancellationToken token = source.Token;
 
-            Assert.DoesNotThrow(() => Parallel.Invoke(
-                source.Cancel,
-                source.Dispose,
-                source.Cancel,
-                source.Dispose));
+            Assert.DoesNotThrow(() => Parallel.Invoke(source.Cancel, source.Dispose, source.Cancel, source.Dispose));
             Assert.That(token.IsCancellationRequested, Is.True);
         }
     }

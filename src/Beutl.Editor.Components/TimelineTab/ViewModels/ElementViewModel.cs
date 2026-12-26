@@ -76,101 +76,93 @@ public sealed partial class ElementViewModel : IDisposable
         FollowNearestBeat.Subscribe(() => TimelineTabExtension.FollowNearestBeat(this)).AddTo(_disposables);
         StopFollowing.Subscribe(() => TimelineTabExtension.StopFollowing(this)).AddTo(_disposables);
 
-        FollowIndicator = element.FollowMarker.GetObservable()
-            .CombineLatest(element.FollowBeat.GetObservable(), element.FollowOffset.GetObservable(), CreateFollowIndicator)
+        FollowIndicator = element
+            .FollowMarker.GetObservable()
+            .CombineLatest(
+                element.FollowBeat.GetObservable(),
+                element.FollowOffset.GetObservable(),
+                CreateFollowIndicator
+            )
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
 
-        IsEnabled = element.IsEnabled.GetObservable()
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
+        IsEnabled = element.IsEnabled.GetObservable().ToReadOnlyReactivePropertySlim().AddTo(_disposables);
 
-        IsLocked = element.IsLocked.GetObservable()
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
+        IsLocked = element.IsLocked.GetObservable().ToReadOnlyReactivePropertySlim().AddTo(_disposables);
 
-        Name = element.Name.GetObservable()
-            .ToReactiveProperty()
-            .AddTo(_disposables)!;
+        Name = element.Name.GetObservable().ToReactiveProperty().AddTo(_disposables)!;
 
         IObservable<int> zIndexSubject = element.ZIndex.GetObservable();
-        Margin = zIndexSubject.CombineLatest(Tail, ObserveTop)
+        Margin = zIndexSubject
+            .CombineLatest(Tail, ObserveTop)
             .Switch()
             .CombineLatest(FoldOffset, (top, offset) => new Thickness(0, top + offset, 0, 0))
             .ToReactiveProperty()
             .AddTo(_disposables);
 
-        BorderMargin = element.Start.GetObservable()
+        BorderMargin = element
+            .Start.GetObservable()
             .CombineLatest(timeline.Scale)
             .Select(item => new Thickness(item.First.TimeToPixel(item.Second), 0, 0, 0))
             .ToReactiveProperty()
             .AddTo(_disposables);
 
-        Width = element.Length.GetObservable()
+        Width = element
+            .Length.GetObservable()
             .CombineLatest(timeline.Scale)
             .Select(item => item.First.TimeToPixel(item.Second))
             .ToReactiveProperty()
             .AddTo(_disposables);
 
-        Color = element.AccentColor.GetObservable()
+        Color = element
+            .AccentColor.GetObservable()
             .Select(c => c.ToAvaColor())
             .ToReactiveProperty()
             .AddTo(_disposables);
 
-        RestBorderColor = Color.Select(GetRestBorderColor)
-            .ToReadOnlyReactivePropertySlim();
+        RestBorderColor = Color.Select(GetRestBorderColor).ToReadOnlyReactivePropertySlim();
 
-        TextColor = Color.Select(ColorGenerator.GetTextColor)
-            .ToReadOnlyReactivePropertySlim()
+        TextColor = Color.Select(ColorGenerator.GetTextColor).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
+
+        Split.Where(_ => GetClickedTime != null).Subscribe(_ => OnSplit(GetClickedTime!())).AddTo(_disposables);
+
+        SplitByCurrentFrame.Subscribe(_ => OnSplit(timeline.CurrentTime.Value)).AddTo(_disposables);
+
+        Cut.Subscribe(OnCut).AddTo(_disposables);
+
+        Copy = new AsyncReactiveCommand().WithSubscribe(OnCopy).DisposeWith(_disposables);
+
+        Delete.Subscribe(OnDelete).AddTo(_disposables);
+
+        Color
+            .Skip(1)
+            .Subscribe(c =>
+                Timeline
+                    .EditorContext.GetRequiredService<IElementAttributeService>()
+                    .SetAccentColor(Model, c.ToBtlColor())
+            )
             .AddTo(_disposables);
 
-        Split.Where(_ => GetClickedTime != null)
-            .Subscribe(_ => OnSplit(GetClickedTime!()))
-            .AddTo(_disposables);
+        FinishEditingAnimation.Subscribe(OnFinishEditingAnimation).AddTo(_disposables);
 
-        SplitByCurrentFrame
-            .Subscribe(_ => OnSplit(timeline.CurrentTime.Value))
-            .AddTo(_disposables);
+        BringAnimationToTop.Subscribe(OnBringAnimationToTop).AddTo(_disposables);
 
-        Cut.Subscribe(OnCut)
-            .AddTo(_disposables);
+        ChangeToOriginalDuration.Subscribe(OnChangeToOriginalDuration).AddTo(_disposables);
 
-        Copy = new AsyncReactiveCommand()
-            .WithSubscribe(OnCopy)
-            .DisposeWith(_disposables);
-
-        Delete.Subscribe(OnDelete)
-            .AddTo(_disposables);
-
-        Color.Skip(1)
-            .Subscribe(c => Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
-                .SetAccentColor(Model, c.ToBtlColor()))
-            .AddTo(_disposables);
-
-        FinishEditingAnimation.Subscribe(OnFinishEditingAnimation)
-            .AddTo(_disposables);
-
-        BringAnimationToTop.Subscribe(OnBringAnimationToTop)
-            .AddTo(_disposables);
-
-        ChangeToOriginalDuration.Subscribe(OnChangeToOriginalDuration)
-            .AddTo(_disposables);
-
-        zIndexSubject.Subscribe(number =>
+        zIndexSubject
+            .Subscribe(number =>
             {
                 // A header's number is its index in LayerHeaders.
-                LayerHeader.Value = number >= 0 && number < Timeline.LayerHeaders.Count
-                    ? Timeline.LayerHeaders[number]
-                    : null;
+                LayerHeader.Value =
+                    number >= 0 && number < Timeline.LayerHeaders.Count ? Timeline.LayerHeaders[number] : null;
             })
             .AddTo(_disposables);
 
         IsLockedItself = IsLocked
             .CombineLatest(
-                LayerHeader.Select(h => h is null
-                    ? Observable.Return(false)
-                    : h.IsLocked).Switch(),
-                (el, layer) => el || layer)
+                LayerHeader.Select(h => h is null ? Observable.Return(false) : h.IsLocked).Switch(),
+                (el, layer) => el || layer
+            )
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
 
@@ -180,9 +172,11 @@ public sealed partial class ElementViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
 
-        IsRecoveryProtected = Observable.FromEventPattern(
+        IsRecoveryProtected = Observable
+            .FromEventPattern(
                 handler => element.RecoveryProtectionChanged += handler,
-                handler => element.RecoveryProtectionChanged -= handler)
+                handler => element.RecoveryProtectionChanged -= handler
+            )
             .Select(_ => element.IsRecoveryProtected)
             .ToReadOnlyReactivePropertySlim(element.IsRecoveryProtected)
             .AddTo(_disposables);
@@ -193,7 +187,9 @@ public sealed partial class ElementViewModel : IDisposable
             .CombineLatest(IsRecoveryProtected, (locked, isProtected) => !locked && !isProtected)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        IsEditable.Skip(1).Merge(IsLockedByUser.Skip(1))
+        IsEditable
+            .Skip(1)
+            .Merge(IsLockedByUser.Skip(1))
             .Where(_ => IsSelected.Value)
             .Subscribe(_ => Timeline.InvalidateSelectionBar())
             .AddTo(_disposables);
@@ -212,8 +208,10 @@ public sealed partial class ElementViewModel : IDisposable
 
         _flowInputWarning.AddTo(_disposables);
         UndisplayableDataToolTip.AddTo(_disposables);
-        ClipToolTip = RecoveryProtectionToolTip.CombineLatest(UndisplayableDataToolTip, _flowInputWarning,
-                (recovery, data, warning) => string.Join("\n\n", new[] { recovery, data, warning }.OfType<string>()))
+        ClipToolTip = RecoveryProtectionToolTip
+            .CombineLatest(UndisplayableDataToolTip, _flowInputWarning, (recovery, data, warning) =>
+                string.Join("\n\n", new[] { recovery, data, warning }.OfType<string>())
+            )
             .Select(text => text.Length == 0 ? null : text)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
@@ -225,7 +223,8 @@ public sealed partial class ElementViewModel : IDisposable
             {
                 if (IsEditable.Value)
                     Timeline.EditorContext.GetRequiredService<IElementAttributeService>().SetName(Model, v);
-                else if (v != Model.Name.Value) Name.Value = Model.Name.Value;
+                else if (v != Model.Name.Value)
+                    Name.Value = Model.Name.Value;
             })
             .AddTo(_disposables);
 
@@ -235,10 +234,12 @@ public sealed partial class ElementViewModel : IDisposable
         _exitPart.AddTo(_disposables);
         MatteIndicator.AddTo(_disposables);
 
-        IsThumbnailsKindAudio = ThumbnailsKind.Select(k => k == Engine.ThumbnailsKind.Audio)
+        IsThumbnailsKindAudio = ThumbnailsKind
+            .Select(k => k == Engine.ThumbnailsKind.Audio)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        IsThumbnailsKindVideo = ThumbnailsKind.Select(k => k == Engine.ThumbnailsKind.Video)
+        IsThumbnailsKindVideo = ThumbnailsKind
+            .Select(k => k == Engine.ThumbnailsKind.Video)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
 
@@ -256,7 +257,8 @@ public sealed partial class ElementViewModel : IDisposable
 
     internal void InitializeViewState()
     {
-        if (_isDisposed || _viewStateInitialized) return;
+        if (_isDisposed || _viewStateInitialized)
+            return;
         _viewStateInitialized = true;
         InitializeTransition();
         InitializeTrackMatte();
@@ -268,7 +270,8 @@ public sealed partial class ElementViewModel : IDisposable
 
     private void InitializeUndisplayableDataIndicator()
     {
-        _elementEditedSubject.Merge(IsRecoveryProtected.Skip(1).Select(_ => Unit.Default))
+        _elementEditedSubject
+            .Merge(IsRecoveryProtected.Skip(1).Select(_ => Unit.Default))
             .Throttle(TimeSpan.FromMilliseconds(250))
             .ObserveOnUIDispatcher()
             .Subscribe(_ => RefreshUndisplayableDataIndicator())
@@ -278,15 +281,31 @@ public sealed partial class ElementViewModel : IDisposable
 
     private void RefreshUndisplayableDataIndicator()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
         try
         {
             var counts = UndisplayableDataScanner.CountIssues(Model);
-            UndisplayableDataToolTip.Value = counts.Count == 0 ? null : string.Format(CultureInfo.CurrentCulture,
-                UndisplayableDataStrings.ClipIssueSummary,
-                string.Join("\n", counts.OrderBy(pair => pair.Key).Select(pair =>
-                    string.Format(CultureInfo.CurrentCulture, UndisplayableDataStrings.IssueCount,
-                        UndisplayableDataEntry.GetKindLabel(pair.Key), pair.Value))));
+            UndisplayableDataToolTip.Value =
+                counts.Count == 0
+                    ? null
+                    : string.Format(
+                        CultureInfo.CurrentCulture,
+                        UndisplayableDataStrings.ClipIssueSummary,
+                        string.Join(
+                            "\n",
+                            counts
+                                .OrderBy(pair => pair.Key)
+                                .Select(pair =>
+                                    string.Format(
+                                        CultureInfo.CurrentCulture,
+                                        UndisplayableDataStrings.IssueCount,
+                                        UndisplayableDataEntry.GetKindLabel(pair.Key),
+                                        pair.Value
+                                    )
+                                )
+                        )
+                    );
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
@@ -297,18 +316,16 @@ public sealed partial class ElementViewModel : IDisposable
 
     private void InitializeElementGroup()
     {
-        GroupSelectedElements.Subscribe(_ => OnGroupSelectedElements())
-            .AddTo(_disposables);
+        GroupSelectedElements.Subscribe(_ => OnGroupSelectedElements()).AddTo(_disposables);
 
-        UngroupSelectedElements.Subscribe(_ => OnUngroupSelectedElements())
-            .AddTo(_disposables);
+        UngroupSelectedElements.Subscribe(_ => OnUngroupSelectedElements()).AddTo(_disposables);
     }
 
-    public Func<(Thickness Margin, Thickness BorderMargin, double Width), CancellationToken, Task> AnimationRequested
-    {
-        get;
-        set;
-    } = (_, _) => Task.CompletedTask;
+    public Func<
+        (Thickness Margin, Thickness BorderMargin, double Width),
+        CancellationToken,
+        Task
+    > AnimationRequested { get; set; } = (_, _) => Task.CompletedTask;
 
     public Action RenameRequested { get; set; } = () => { };
 
@@ -365,8 +382,8 @@ public sealed partial class ElementViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<Avalonia.Media.Color> RestBorderColor { get; }
 
-    internal static Avalonia.Media.Color GetRestBorderColor(Avalonia.Media.Color color)
-        => ((Color2)color).LightenPercent(-0.3f);
+    internal static Avalonia.Media.Color GetRestBorderColor(Avalonia.Media.Color color) =>
+        ((Color2)color).LightenPercent(-0.3f);
 
     public ReadOnlyReactivePropertySlim<Avalonia.Media.Color> TextColor { get; }
 
@@ -436,21 +453,24 @@ public sealed partial class ElementViewModel : IDisposable
 
     public IReadOnlyList<ElementViewModel> GetGroupOrSelectedElements()
     {
-        return GetGroupOrSelectedModels()
-            .Select(Timeline.GetViewModelFor)
-            .OfType<ElementViewModel>()
-            .ToArray();
+        return GetGroupOrSelectedModels().Select(Timeline.GetViewModelFor).OfType<ElementViewModel>().ToArray();
     }
 
     // The same clips, for what only reads them: a clip that is not on screen has no view model until it needs one.
-    internal Element[] GetGroupOrSelectedModels()
-        => DuplicateHelper.FindTargets(
-            Scene, Timeline.SelectedElements.Select(item => item.Model.Id.Value), Model.Id.Value);
+    internal Element[] GetGroupOrSelectedModels() =>
+        DuplicateHelper.FindTargets(
+            Scene,
+            Timeline.SelectedElements.Select(item => item.Model.Id.Value),
+            Model.Id.Value
+        );
 
     // The elements a trim acts on. The bar of a group changes its own time alone, not that of what is in it.
-    internal Element[] GetLinkedOrSelectedModels()
-        => DuplicateHelper.FindWithGroupSiblings(
-            Scene, Timeline.SelectedElements.Select(item => item.Model.Id.Value), Model.Id.Value);
+    internal Element[] GetLinkedOrSelectedModels() =>
+        DuplicateHelper.FindWithGroupSiblings(
+            Scene,
+            Timeline.SelectedElements.Select(item => item.Model.Id.Value),
+            Model.Id.Value
+        );
 
     internal Element[] GetGroupOrSelectedModelsOrSelf()
     {
@@ -462,14 +482,20 @@ public sealed partial class ElementViewModel : IDisposable
     {
         var selection = Timeline.EditorContext.GetRequiredService<IEditorSelection>().SelectedElements;
         IEnumerable<Element> targets = selection.Contains(Model) ? selection : [Model];
-        return [.. targets.Where(element => ReferenceEquals(element.HierarchicalParent, Scene) && !Scene.IsElementLocked(element))];
+        return
+        [
+            .. targets.Where(element =>
+                ReferenceEquals(element.HierarchicalParent, Scene) && !Scene.IsElementLocked(element)
+            ),
+        ];
     }
 
     internal sealed record FollowIndicatorContent(string Label, string Tooltip, bool IsMarker);
 
     private static FollowIndicatorContent? CreateFollowIndicator(string? marker, double? beat, MediaTime offset)
     {
-        if (marker is null && beat is null) return null;
+        if (marker is null && beat is null)
+            return null;
 
         CultureInfo culture = CultureInfo.CurrentCulture;
         string signedOffset = offset.ToSeconds().ToString("+0.00;-0.00;+0.00", culture);
@@ -480,7 +506,11 @@ public sealed partial class ElementViewModel : IDisposable
         }
 
         string beatLabel = beat!.Value.ToString("0.########", culture);
-        return new($"♩ {beatLabel}", string.Format(culture, Strings.FollowsBeatTooltip, beatLabel, signedOffset), IsMarker: false);
+        return new(
+            $"♩ {beatLabel}",
+            string.Format(culture, Strings.FollowsBeatTooltip, beatLabel, signedOffset),
+            IsMarker: false
+        );
     }
 
     public bool CanGroupSelectedElements()
@@ -539,8 +569,8 @@ public sealed partial class ElementViewModel : IDisposable
 
     public async void AnimationRequest(int layerNum)
     {
-        var inlines = Timeline.Inlines
-            .Where(x => x.Element == this)
+        var inlines = Timeline
+            .Inlines.Where(x => x.Element == this)
             .Select(x => (ViewModel: x, Context: x.PrepareAnimation()))
             .ToArray();
         var scope = Scope.PrepareAnimation();
@@ -587,24 +617,36 @@ public sealed partial class ElementViewModel : IDisposable
     // exact model coordinate — re-deriving it through a lossy pixel->frame round-trip would leak a
     // sub-frame delta onto the wrong side for an off-frame clip and ripple the wrong neighbours.
     internal static (MediaTime Start, MediaTime Length) ResolveRippleResizeBounds(
-        bool leftEdge, MediaTime roundedStart, MediaTime roundedLength, MediaTime modelStart, MediaTime modelEnd)
+        bool leftEdge,
+        MediaTime roundedStart,
+        MediaTime roundedLength,
+        MediaTime modelStart,
+        MediaTime modelEnd
+    )
     {
-        return leftEdge
-            ? (roundedStart, modelEnd - roundedStart)
-            : (modelStart, roundedLength);
+        return leftEdge ? (roundedStart, modelEnd - roundedStart) : (modelStart, roundedLength);
     }
 
     internal TimeRange GetResizeRange(bool ripple, bool leftEdge, float scale, Rational rate)
     {
-        MediaTime roundedStart = BorderMargin.Value.Left.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+        MediaTime roundedStart = BorderMargin
+            .Value.Left.PixelToTime(scale)
+            .RoundToFrame(rate, MidpointRounding.AwayFromZero);
         MediaTime roundedLength = Width.Value.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        (MediaTime start, MediaTime length) = ripple || leftEdge
-            ? ResolveRippleResizeBounds(leftEdge, roundedStart, roundedLength, Model.Start.Value, Model.Range.End)
-            : (roundedStart, roundedLength);
+        (MediaTime start, MediaTime length) =
+            ripple || leftEdge
+                ? ResolveRippleResizeBounds(leftEdge, roundedStart, roundedLength, Model.Start.Value, Model.Range.End)
+                : (roundedStart, roundedLength);
         return new TimeRange(start, length);
     }
 
-    internal ElementResizeRequest GetResizeRequest(bool ripple, bool leftEdge, float scale, Rational rate, bool addHeaders)
+    internal ElementResizeRequest GetResizeRequest(
+        bool ripple,
+        bool leftEdge,
+        float scale,
+        Rational rate,
+        bool addHeaders
+    )
     {
         TimeRange range = GetResizeRange(ripple, leftEdge, scale, rate);
         return new ElementResizeRequest(Model, range.Start, range.Duration, GetShownLayer(addHeaders));
@@ -616,10 +658,14 @@ public sealed partial class ElementViewModel : IDisposable
         MediaTime beforeStart = Model.Start.Value;
         MediaTime beforeEnd = Model.Range.End;
 
-        ElementResizeRequest request = GetResizeRequest(ripple, leftEdge,
-            Timeline.Options.Value.Scale, Timeline.FrameRate.Value, addHeaders: true);
-        Timeline.EditorContext.GetRequiredService<IElementResizeService>()
-            .Resize(Scene, [request], ripple);
+        ElementResizeRequest request = GetResizeRequest(
+            ripple,
+            leftEdge,
+            Timeline.Options.Value.Scale,
+            Timeline.FrameRate.Value,
+            addHeaders: true
+        );
+        Timeline.EditorContext.GetRequiredService<IElementResizeService>().Resize(Scene, [request], ripple);
 
         EndResizeMediaPreview(beforeStart, beforeEnd);
         await AnimationRequest(context);
@@ -631,27 +677,29 @@ public sealed partial class ElementViewModel : IDisposable
             Margin: Margin.Value,
             BorderMargin: BorderMargin.Value,
             Width: Width.Value,
-            Inlines: Timeline.Inlines
-                .Where(x => x.Element == this)
+            Inlines: Timeline
+                .Inlines.Where(x => x.Element == this)
                 .Select(x => (ViewModel: x, Context: x.PrepareAnimation()))
                 .ToArray(),
-            Scope: Scope.PrepareAnimation());
+            Scope: Scope.PrepareAnimation()
+        );
     }
 
     private void OnDelete()
     {
         Element[] targets = RemovableTargets();
-        if (targets.Length == 0) return;
-        Timeline.EditorContext.GetRequiredService<IElementStructureService>()
+        if (targets.Length == 0)
+            return;
+        Timeline
+            .EditorContext.GetRequiredService<IElementStructureService>()
             .Delete(Scene, targets, Timeline.IsRippleEnabled.Value);
     }
 
-    internal Element[] EditableTargets()
-        => GetGroupOrSelectedModels().Where(e => !Scene.IsElementLocked(e)).ToArray();
+    internal Element[] EditableTargets() => GetGroupOrSelectedModels().Where(e => !Scene.IsElementLocked(e)).ToArray();
 
     // IElementStructureService skips the user-locked ones.
-    private Element[] RemovableTargets()
-        => Timeline.EditorContext.GetRequiredService<IEditorSelection>().GetTargetElements(Scene);
+    private Element[] RemovableTargets() =>
+        Timeline.EditorContext.GetRequiredService<IEditorSelection>().GetTargetElements(Scene);
 
     private void OnBringAnimationToTop()
     {
@@ -674,7 +722,8 @@ public sealed partial class ElementViewModel : IDisposable
 
     private void OnFinishEditingAnimation()
     {
-        if (!IsEditable.Value) return;
+        if (!IsEditable.Value)
+            return;
         foreach (InlineAnimationLayerViewModel item in Timeline.Inlines.Where(x => x.Element == this).ToArray())
         {
             Timeline.DetachInline(item);
@@ -683,9 +732,9 @@ public sealed partial class ElementViewModel : IDisposable
 
     private HashSet<Guid> GetEditableSelectedIdsOrSelf()
     {
-        var ids = new HashSet<Guid>(Timeline.SelectedElements
-            .Where(x => x.IsEditable.Value)
-            .Select(x => x.Model.Id.Value));
+        var ids = new HashSet<Guid>(
+            Timeline.SelectedElements.Where(x => x.IsEditable.Value).Select(x => x.Model.Id.Value)
+        );
 
         if (ids.Count == 0 && IsEditable.Value)
         {
@@ -700,14 +749,16 @@ public sealed partial class ElementViewModel : IDisposable
         // No self-editability guard: a mixed selection dispatched through a
         // locked first clip must still group its editable members.
         IReadOnlyCollection<Guid> ids = GetEditableSelectedIdsOrSelf();
-        if (ids.Count == 0) return;
+        if (ids.Count == 0)
+            return;
         Timeline.EditorContext.GetRequiredService<IElementStructureService>().Group(Scene, ids);
     }
 
     private void OnUngroupSelectedElements()
     {
         IReadOnlyCollection<Guid> ids = GetEditableSelectedIdsOrSelf();
-        if (ids.Count == 0) return;
+        if (ids.Count == 0)
+            return;
         Timeline.EditorContext.GetRequiredService<IElementStructureService>().Ungroup(Scene, ids);
     }
 
@@ -720,8 +771,10 @@ public sealed partial class ElementViewModel : IDisposable
     private async Task OnCut()
     {
         Element[] models = EditableTargets();
-        if (models.Length == 0) return;
-        await Timeline.EditorContext.GetRequiredService<IElementClipboardService>()
+        if (models.Length == 0)
+            return;
+        await Timeline
+            .EditorContext.GetRequiredService<IElementClipboardService>()
             .CutAsync(Scene, models, Timeline.IsRippleEnabled.Value);
     }
 
@@ -745,11 +798,15 @@ public sealed partial class ElementViewModel : IDisposable
 
     private async void OnChangeToOriginalDuration()
     {
-        if (!IsEditable.Value) return;
+        if (!IsEditable.Value)
+            return;
 
         PrepareAnimationContext context = PrepareAnimation();
-        if (Timeline.EditorContext.GetRequiredService<IElementResizeService>()
-            .ResizeToOriginalDuration(Scene, Model, Timeline.IsRippleEnabled.Value))
+        if (
+            Timeline
+                .EditorContext.GetRequiredService<IElementResizeService>()
+                .ResizeToOriginalDuration(Scene, Model, Timeline.IsRippleEnabled.Value)
+        )
         {
             await AnimationRequest(context);
         }
@@ -764,13 +821,26 @@ public sealed partial class ElementViewModel : IDisposable
         Thickness Margin,
         Thickness BorderMargin,
         double Width,
-        (InlineAnimationLayerViewModel ViewModel, InlineAnimationLayerViewModel.PrepareAnimationContext Context)[]
-            Inlines,
-        ElementScopeViewModel.PrepareAnimationContext Scope);
+        (
+            InlineAnimationLayerViewModel ViewModel,
+            InlineAnimationLayerViewModel.PrepareAnimationContext Context
+        )[] Inlines,
+        ElementScopeViewModel.PrepareAnimationContext Scope
+    );
 
-    private static readonly IBrush s_proxyReadyBrush = new ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(0x4C, 0xAF, 0x50));
-    private static readonly IBrush s_proxyGeneratingBrush = new ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(0x21, 0x96, 0xF3));
-    private static readonly IBrush s_proxyStaleBrush = new ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(0xFF, 0xB3, 0x00));
-    private static readonly IBrush s_proxyFailedBrush = new ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(0xF4, 0x43, 0x36));
-    private static readonly IBrush s_proxyNoneBrush = new ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(0x9E, 0x9E, 0x9E));
+    private static readonly IBrush s_proxyReadyBrush = new ImmutableSolidColorBrush(
+        Avalonia.Media.Color.FromRgb(0x4C, 0xAF, 0x50)
+    );
+    private static readonly IBrush s_proxyGeneratingBrush = new ImmutableSolidColorBrush(
+        Avalonia.Media.Color.FromRgb(0x21, 0x96, 0xF3)
+    );
+    private static readonly IBrush s_proxyStaleBrush = new ImmutableSolidColorBrush(
+        Avalonia.Media.Color.FromRgb(0xFF, 0xB3, 0x00)
+    );
+    private static readonly IBrush s_proxyFailedBrush = new ImmutableSolidColorBrush(
+        Avalonia.Media.Color.FromRgb(0xF4, 0x43, 0x36)
+    );
+    private static readonly IBrush s_proxyNoneBrush = new ImmutableSolidColorBrush(
+        Avalonia.Media.Color.FromRgb(0x9E, 0x9E, 0x9E)
+    );
 }

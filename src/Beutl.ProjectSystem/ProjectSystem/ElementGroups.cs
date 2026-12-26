@@ -15,7 +15,8 @@ internal static class ElementGroups
         for (int i = groups.Count - 1; i >= 0; i--)
         {
             ImmutableHashSet<Guid> group = groups[i];
-            if (!group.Any(idSet.Contains)) continue;
+            if (!group.Any(idSet.Contains))
+                continue;
 
             ImmutableHashSet<Guid> updated = group.Except(group.Where(idSet.Contains));
             if (updated.Count >= 2)
@@ -33,17 +34,21 @@ internal static class ElementGroups
         return removed;
     }
 
-    public static string[] Write(IEnumerable<ImmutableHashSet<Guid>> groups)
-        => groups.Select(ids => string.Join(':', ids)).ToArray();
+    public static string[] Write(IEnumerable<ImmutableHashSet<Guid>> groups) =>
+        groups.Select(ids => string.Join(':', ids)).ToArray();
 
     // A group keeps only the ids in elementIds, after mapId, and is dropped once fewer than two are left. Text that
     // is not an id reads as Guid.Empty.
     public static IEnumerable<ImmutableHashSet<Guid>> Read(
-        string[]? groups, IReadOnlySet<Guid> elementIds, Func<Guid, Guid>? mapId = null)
+        string[]? groups,
+        IReadOnlySet<Guid> elementIds,
+        Func<Guid, Guid>? mapId = null
+    )
     {
         foreach (string group in groups ?? [])
         {
-            ImmutableHashSet<Guid> ids = group.Split(':')
+            ImmutableHashSet<Guid> ids = group
+                .Split(':')
                 .Select(text => Guid.TryParse(text, out Guid id) ? id : Guid.Empty)
                 .Select(id => mapId?.Invoke(id) ?? id)
                 .Where(elementIds.Contains)

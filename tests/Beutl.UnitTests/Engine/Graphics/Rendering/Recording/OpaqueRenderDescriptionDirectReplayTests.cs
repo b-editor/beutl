@@ -14,10 +14,7 @@ public sealed class OpaqueRenderDescriptionDirectReplayTests
     [Test]
     public void VectorPaintedSource_WithPlainBrush_DeclaresDirectMaterialization()
     {
-        using var node = new RectangleRenderNode(
-            new Rect(2, 3, 24, 16),
-            Brushes.Resource.White,
-            null);
+        using var node = new RectangleRenderNode(new Rect(2, 3, 24, 16), Brushes.Resource.White, null);
 
         RecordSingleOpaqueSource(node, static (reference, description) =>
         {
@@ -34,10 +31,7 @@ public sealed class OpaqueRenderDescriptionDirectReplayTests
     public void VectorPaintedSource_WithDrawableBrush_RequiresOpaqueExternalWork()
     {
         using Brush.Resource brush = CreateDrawableBrush();
-        using var node = new RectangleRenderNode(
-            new Rect(2, 3, 24, 16),
-            brush,
-            null);
+        using var node = new RectangleRenderNode(new Rect(2, 3, 24, 16), brush, null);
 
         RecordSingleOpaqueSource(node, static (reference, description) =>
         {
@@ -82,16 +76,20 @@ public sealed class OpaqueRenderDescriptionDirectReplayTests
 
     private static void RecordSingleOpaqueSource(
         RenderNode node,
-        Action<RenderFragmentReference, OpaqueRenderDescription> assert)
+        Action<RenderFragmentReference, OpaqueRenderDescription> assert
+    )
     {
         using var owner = new RenderRequestOwner();
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            targetDomain: new Rect(0, 0, 64, 64),
-            outputScale: 1,
-            maxWorkingScale: 1,
-            owner: owner));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                targetDomain: new Rect(0, 0, 64, 64),
+                outputScale: 1,
+                maxWorkingScale: 1,
+                owner: owner
+            )
+        );
 
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
         RenderFragmentId rootId = graph.PublicationRoots.Single();

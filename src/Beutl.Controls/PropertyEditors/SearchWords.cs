@@ -22,6 +22,8 @@ internal readonly struct SearchWords
         for (int i = 0; i < folded.Length; i++)
             folded[i] = Fold(texts[i]);
 
-        return Array.TrueForAll(Words, word => Array.Exists(folded, text => text.Contains(word, StringComparison.Ordinal)));
+        return Array.TrueForAll(Words, word =>
+            Array.Exists(folded, text => text.Contains(word, StringComparison.Ordinal))
+        );
     }
 }

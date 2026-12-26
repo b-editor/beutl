@@ -56,10 +56,10 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         }
 
         // In the window that shows the scene, which can be one of its own.
-        IEditorWindowHost dialogHost = editorService.TryGetTabItem(scene, out EditorTabItem? tab)
-                                       && tab.Context.Value is IEditorWindowHost editor
-            ? editor
-            : editorService;
+        IEditorWindowHost dialogHost =
+            editorService.TryGetTabItem(scene, out EditorTabItem? tab) && tab.Context.Value is IEditorWindowHost editor
+                ? editor
+                : editorService;
         string? newName = await AskNewNameAsync(target, dialogHost);
         if (string.IsNullOrWhiteSpace(newName))
             return null;
@@ -83,7 +83,8 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         string projectFile,
         SceneDiskRenameTarget target,
         string newName,
-        IReadOnlyList<string> protectedFolders)
+        IReadOnlyList<string> protectedFolders
+    )
     {
         EditorWorkspace ownWorkspace = editorService.WorkspaceForFile(projectFile);
         if (ownWorkspace.HasActiveOutputOperations || ownWorkspace.IsWorktreeMutationActive)
@@ -92,8 +93,9 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             return null;
         }
 
-        await using ProjectService.ProjectTransitionScope transition =
-            await projectService.BeginRenameTransitionAsync(this);
+        await using ProjectService.ProjectTransitionScope transition = await projectService.BeginRenameTransitionAsync(
+            this
+        );
 
         // Until the project is open again, no other window opens a project that uses the scene, or replaces files
         // around it.
@@ -151,9 +153,11 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             try
             {
                 outcome = await Task.Run(() =>
-                    RenameIfUnchanged(target.SceneFile, projectFile, target, newName, protectedFolders));
+                    RenameIfUnchanged(target.SceneFile, projectFile, target, newName, protectedFolders)
+                );
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+            catch (Exception ex)
+                when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             {
                 s_logger.LogError(ex, "Failed to rename scene {Path} to {NewName}.", target.Path, newName);
                 Notifications.ShowError(Strings.RenameScene, ex.Message);
@@ -181,7 +185,8 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             DocumentRenameHelpers.UpdateRecentPathsForSceneRename(ViewConfig, target.SceneFile, newSceneFile);
             // A window of the scene's own waits for it under its new name.
             editorService.MoveDetachedScenes(
-                DocumentRenameHelpers.CreatePathMap(target.SceneFile, newSceneFile, isFolder: false));
+                DocumentRenameHelpers.CreatePathMap(target.SceneFile, newSceneFile, isFolder: false)
+            );
 
             reservation.Dispose();
 
@@ -200,7 +205,8 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         Scene scene,
         SceneDiskRenameTarget target,
         string newName,
-        IReadOnlyList<string> protectedFolders)
+        IReadOnlyList<string> protectedFolders
+    )
     {
         EditorWorkspace shell = editorService.ShellWorkspace;
         if (shell.HasActiveOutputOperations || shell.IsWorktreeMutationActive)
@@ -239,9 +245,11 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             try
             {
                 outcome = await Task.Run(() =>
-                    RenameIfUnchanged(target.SceneFile, projectFile: null, target, newName, protectedFolders));
+                    RenameIfUnchanged(target.SceneFile, projectFile: null, target, newName, protectedFolders)
+                );
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+            catch (Exception ex)
+                when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             {
                 s_logger.LogError(ex, "Failed to rename standalone scene {Path} to {NewName}.", target.Path, newName);
                 Notifications.ShowError(Strings.RenameScene, ex.Message);
@@ -291,7 +299,8 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
     internal static SceneDiskRenameTarget? Resolve(
         string sceneFile,
         string? projectFile,
-        IReadOnlyCollection<string> protectedFolders)
+        IReadOnlyCollection<string> protectedFolders
+    )
     {
         if (!File.Exists(sceneFile))
             return null;
@@ -304,16 +313,23 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
 
     internal static (string NewSceneFile, string NewPath) ComputeDestination(
         SceneDiskRenameTarget target,
-        string newName)
-        => DocumentRenameHelpers.ComputeDestination(
-            target.SceneFile, target.Path, target.IsFolder, newName, EditorConstants.SceneFileExtension);
+        string newName
+    ) =>
+        DocumentRenameHelpers.ComputeDestination(
+            target.SceneFile,
+            target.Path,
+            target.IsFolder,
+            newName,
+            EditorConstants.SceneFileExtension
+        );
 
     internal static DocumentRenameOutcome RenameIfUnchanged(
         string sceneFile,
         string? projectFile,
         SceneDiskRenameTarget confirmed,
         string newName,
-        IReadOnlyCollection<string> protectedFolders)
+        IReadOnlyCollection<string> protectedFolders
+    )
     {
         if (!DocumentRenameHelpers.IsValidFileSystemName(newName))
             throw new ArgumentException(MessageStrings.InvalidString, nameof(newName));
@@ -326,8 +342,15 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             return DocumentRenameOutcome.Changed;
 
         (string newSceneFile, string newPath) = ComputeDestination(current, newName);
-        if (DocumentRenameHelpers.HasRenameConflict(
-                current.SceneFile, current.Path, current.IsFolder, newSceneFile, newPath))
+        if (
+            DocumentRenameHelpers.HasRenameConflict(
+                current.SceneFile,
+                current.Path,
+                current.IsFolder,
+                newSceneFile,
+                newPath
+            )
+        )
         {
             return DocumentRenameOutcome.Conflict;
         }
@@ -374,20 +397,38 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         {
             if (sceneJsonWritten)
             {
-                try { DocumentRenameHelpers.WriteBytesAtomically(newSceneFile, originalSceneBytes); }
-                catch (Exception rollbackEx) { s_logger.LogError(rollbackEx, "Failed to restore scene JSON during rollback."); }
+                try
+                {
+                    DocumentRenameHelpers.WriteBytesAtomically(newSceneFile, originalSceneBytes);
+                }
+                catch (Exception rollbackEx)
+                {
+                    s_logger.LogError(rollbackEx, "Failed to restore scene JSON during rollback.");
+                }
             }
 
             if (sceneFileMoved)
             {
-                try { DocumentRenameHelpers.MoveEntry(newSceneFile, movedSceneSource, isDirectory: false); }
-                catch (Exception rollbackEx) { s_logger.LogError(rollbackEx, "Failed to roll back scene file move."); }
+                try
+                {
+                    DocumentRenameHelpers.MoveEntry(newSceneFile, movedSceneSource, isDirectory: false);
+                }
+                catch (Exception rollbackEx)
+                {
+                    s_logger.LogError(rollbackEx, "Failed to roll back scene file move.");
+                }
             }
 
             if (folderMoved)
             {
-                try { DocumentRenameHelpers.MoveEntry(newPath, current.Path, isDirectory: true); }
-                catch (Exception rollbackEx) { s_logger.LogError(rollbackEx, "Failed to roll back scene folder move."); }
+                try
+                {
+                    DocumentRenameHelpers.MoveEntry(newPath, current.Path, isDirectory: true);
+                }
+                catch (Exception rollbackEx)
+                {
+                    s_logger.LogError(rollbackEx, "Failed to roll back scene folder move.");
+                }
             }
 
             throw;
@@ -404,15 +445,15 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
     private static JsonObject ParseJsonObject(byte[] bytes, string path)
     {
         using var stream = new MemoryStream(bytes, writable: false);
-        return JsonNode.Parse(stream) as JsonObject
-               ?? throw new JsonException($"'{path}' is not a JSON object.");
+        return JsonNode.Parse(stream) as JsonObject ?? throw new JsonException($"'{path}' is not a JSON object.");
     }
 
     private static bool TryRewriteProjectItemReference(
         JsonObject projectJson,
         string projectFile,
         string oldSceneFile,
-        string newSceneFile)
+        string newSceneFile
+    )
     {
         if (projectJson["items"] is not JsonArray items)
             return false;
@@ -426,7 +467,11 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         bool changed = false;
         for (int i = 0; i < items.Count; i++)
         {
-            if (items[i] is not JsonValue value || !value.TryGetValue(out string? raw) || string.IsNullOrWhiteSpace(raw))
+            if (
+                items[i] is not JsonValue value
+                || !value.TryGetValue(out string? raw)
+                || string.IsNullOrWhiteSpace(raw)
+            )
                 continue;
 
             Uri resolved;
@@ -451,11 +496,12 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                     matches = string.Equals(
                         FilePathComparison.ResolveCanonicalPath(resolvedFull),
                         canonicalOld,
-                        StringComparison.Ordinal);
+                        StringComparison.Ordinal
+                    );
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-                {
-                }
+                catch (Exception ex)
+                    when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+                    ) { }
             }
 
             if (matches)
@@ -488,22 +534,28 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         string sceneFile,
         string folder,
         string? projectFile,
-        IReadOnlyCollection<string> protectedFolders)
+        IReadOnlyCollection<string> protectedFolders
+    )
     {
-        if (Path.GetDirectoryName(folder) is null
+        if (
+            Path.GetDirectoryName(folder) is null
             || !string.Equals(
                 Path.GetFileName(folder),
                 Path.GetFileNameWithoutExtension(sceneFile),
-                StringComparison.Ordinal))
+                StringComparison.Ordinal
+            )
+        )
         {
             return false;
         }
 
         try
         {
-            if (DocumentRenameHelpers.IsLink(folder)
+            if (
+                DocumentRenameHelpers.IsLink(folder)
                 || DocumentRenameHelpers.IsLink(sceneFile)
-                || protectedFolders.Any(path => FilePathComparison.IsSameOrDescendant(folder, path)))
+                || protectedFolders.Any(path => FilePathComparison.IsSameOrDescendant(folder, path))
+            )
             {
                 return false;
             }
@@ -512,12 +564,26 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 return false;
 
             // A folder holding any project file or another scene file is shared.
-            if (Directory.EnumerateFiles(folder, $"*.{EditorConstants.ProjectFileExtension}", DocumentRenameHelpers.s_folderScan).Any())
+            if (
+                Directory
+                    .EnumerateFiles(
+                        folder,
+                        $"*.{EditorConstants.ProjectFileExtension}",
+                        DocumentRenameHelpers.s_folderScan
+                    )
+                    .Any()
+            )
                 return false;
 
-            if (!Directory
-                    .EnumerateFiles(folder, $"*.{EditorConstants.SceneFileExtension}", DocumentRenameHelpers.s_folderScan)
-                    .All(file => FilePathComparison.AreSameCanonicalPath(file, sceneFile)))
+            if (
+                !Directory
+                    .EnumerateFiles(
+                        folder,
+                        $"*.{EditorConstants.SceneFileExtension}",
+                        DocumentRenameHelpers.s_folderScan
+                    )
+                    .All(file => FilePathComparison.AreSameCanonicalPath(file, sceneFile))
+            )
             {
                 return false;
             }
@@ -528,10 +594,8 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
 
             return true;
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             s_logger.LogWarning(ex, "Could not inspect the scene folder {Folder}.", folder);
             return false;
@@ -549,38 +613,72 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             string? projectDir = Path.GetDirectoryName(projectFile);
             if (!string.IsNullOrEmpty(projectDir) && Directory.Exists(projectDir))
             {
-                foreach (string doc in Directory.EnumerateFiles(projectDir, $"*.{EditorConstants.SceneFileExtension}", DocumentRenameHelpers.s_folderScan))
+                foreach (
+                    string doc in Directory.EnumerateFiles(
+                        projectDir,
+                        $"*.{EditorConstants.SceneFileExtension}",
+                        DocumentRenameHelpers.s_folderScan
+                    )
+                )
                     pending.Enqueue(doc);
 
-                foreach (string doc in Directory.EnumerateFiles(projectDir, $"*.{EditorConstants.ElementFileExtension}", DocumentRenameHelpers.s_folderScan))
+                foreach (
+                    string doc in Directory.EnumerateFiles(
+                        projectDir,
+                        $"*.{EditorConstants.ElementFileExtension}",
+                        DocumentRenameHelpers.s_folderScan
+                    )
+                )
                     pending.Enqueue(doc);
             }
 
             if (File.Exists(projectFile))
             {
                 Uri projectUri = UriHelper.CreateFromPath(projectFile);
-                using var stream = new FileStream(projectFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var stream = new FileStream(
+                    projectFile,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete
+                );
                 using var projectDoc = JsonDocument.Parse(stream);
-                if (projectDoc.RootElement.ValueKind == JsonValueKind.Object
+                if (
+                    projectDoc.RootElement.ValueKind == JsonValueKind.Object
                     && projectDoc.RootElement.TryGetProperty("items", out JsonElement items)
-                    && items.ValueKind == JsonValueKind.Array)
+                    && items.ValueKind == JsonValueKind.Array
+                )
                 {
                     foreach (JsonElement item in items.EnumerateArray())
                     {
                         if (item.ValueKind != JsonValueKind.String)
                             continue;
 
-                        string? itemPath = TryResolveLocalPath(item.GetString(), projectUri, requirePathIndicator: false);
+                        string? itemPath = TryResolveLocalPath(
+                            item.GetString(),
+                            projectUri,
+                            requirePathIndicator: false
+                        );
                         if (itemPath is null)
                             continue;
 
                         pending.Enqueue(itemPath);
-                        if (HasExtension(itemPath, EditorConstants.SceneFileExtension)
+                        if (
+                            HasExtension(itemPath, EditorConstants.SceneFileExtension)
                             && Path.GetDirectoryName(itemPath) is { Length: > 0 } sceneDir
                             && Directory.Exists(sceneDir)
-                            && !FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, FilePathComparison.ResolveCanonicalPath(sceneDir)))
+                            && !FilePathComparison.IsSameOrDescendantCanonicalPath(
+                                canonicalFolder,
+                                FilePathComparison.ResolveCanonicalPath(sceneDir)
+                            )
+                        )
                         {
-                            foreach (string elem in Directory.EnumerateFiles(sceneDir, $"*.{EditorConstants.ElementFileExtension}", DocumentRenameHelpers.s_folderScan))
+                            foreach (
+                                string elem in Directory.EnumerateFiles(
+                                    sceneDir,
+                                    $"*.{EditorConstants.ElementFileExtension}",
+                                    DocumentRenameHelpers.s_folderScan
+                                )
+                            )
                                 pending.Enqueue(elem);
                         }
                     }
@@ -593,27 +691,51 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                     continue;
 
                 string canonicalDoc = FilePathComparison.ResolveCanonicalPath(docPath);
-                if (FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, canonicalDoc) || !visited.Add(canonicalDoc))
+                if (
+                    FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, canonicalDoc)
+                    || !visited.Add(canonicalDoc)
+                )
                     continue;
 
-                using var stream = new FileStream(docPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var stream = new FileStream(
+                    docPath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete
+                );
                 using var json = JsonDocument.Parse(stream);
                 Uri baseUri = UriHelper.CreateFromPath(docPath);
                 bool isScene = HasExtension(docPath, EditorConstants.SceneFileExtension);
 
-                if (JsonReferencesFolder(json.RootElement, baseUri, canonicalFolder, pending, isSceneRoot: isScene, inFingerprintsObject: false))
+                if (
+                    JsonReferencesFolder(
+                        json.RootElement,
+                        baseUri,
+                        canonicalFolder,
+                        pending,
+                        isSceneRoot: isScene,
+                        inFingerprintsObject: false
+                    )
+                )
                     return true;
             }
 
             return false;
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or JsonException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or ArgumentException
+                        or NotSupportedException
+            )
         {
-            s_logger.LogWarning(ex, "Could not verify external references to scene folder {Folder}; keeping folder in place.", folder);
+            s_logger.LogWarning(
+                ex,
+                "Could not verify external references to scene folder {Folder}; keeping folder in place.",
+                folder
+            );
             return true;
         }
     }
@@ -624,7 +746,8 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         string canonicalFolder,
         Queue<string> pending,
         bool isSceneRoot,
-        bool inFingerprintsObject)
+        bool inFingerprintsObject
+    )
     {
         switch (node.ValueKind)
         {
@@ -635,14 +758,25 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                     if (isSceneRoot && member.NameEquals("Elements") && member.Value.ValueKind == JsonValueKind.Object)
                         continue;
 
-                    if (isSceneRoot
+                    if (
+                        isSceneRoot
                         && member.NameEquals("MediaFingerprintFile")
-                        && member.Value.ValueKind == JsonValueKind.String)
+                        && member.Value.ValueKind == JsonValueKind.String
+                    )
                     {
-                        string? fpPath = TryResolveLocalPath(member.Value.GetString(), baseUri, requirePathIndicator: false);
+                        string? fpPath = TryResolveLocalPath(
+                            member.Value.GetString(),
+                            baseUri,
+                            requirePathIndicator: false
+                        );
                         if (fpPath is not null)
                         {
-                            if (FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, FilePathComparison.ResolveCanonicalPath(fpPath)))
+                            if (
+                                FilePathComparison.IsSameOrDescendantCanonicalPath(
+                                    canonicalFolder,
+                                    FilePathComparison.ResolveCanonicalPath(fpPath)
+                                )
+                            )
                                 return true;
 
                             pending.Enqueue(fpPath);
@@ -654,20 +788,28 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                     if (inFingerprintsObject)
                     {
                         string? keyPath = TryResolveLocalPath(member.Name, baseUri, requirePathIndicator: true);
-                        if (keyPath is not null
-                            && FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, FilePathComparison.ResolveCanonicalPath(keyPath)))
+                        if (
+                            keyPath is not null
+                            && FilePathComparison.IsSameOrDescendantCanonicalPath(
+                                canonicalFolder,
+                                FilePathComparison.ResolveCanonicalPath(keyPath)
+                            )
+                        )
                         {
                             return true;
                         }
                     }
 
-                    if (JsonReferencesFolder(
+                    if (
+                        JsonReferencesFolder(
                             member.Value,
                             baseUri,
                             canonicalFolder,
                             pending,
                             isSceneRoot: false,
-                            inFingerprintsObject: member.NameEquals("Fingerprints")))
+                            inFingerprintsObject: member.NameEquals("Fingerprints")
+                        )
+                    )
                     {
                         return true;
                     }
@@ -678,7 +820,16 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             case JsonValueKind.Array:
                 foreach (JsonElement child in node.EnumerateArray())
                 {
-                    if (JsonReferencesFolder(child, baseUri, canonicalFolder, pending, isSceneRoot: false, inFingerprintsObject: false))
+                    if (
+                        JsonReferencesFolder(
+                            child,
+                            baseUri,
+                            canonicalFolder,
+                            pending,
+                            isSceneRoot: false,
+                            inFingerprintsObject: false
+                        )
+                    )
                         return true;
                 }
 
@@ -708,10 +859,12 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         if (string.IsNullOrWhiteSpace(value))
             return null;
 
-        if (requirePathIndicator
+        if (
+            requirePathIndicator
             && !value.Contains('/')
             && !value.Contains('\\')
-            && !value.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            && !value.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return null;
         }
@@ -739,12 +892,12 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         }
     }
 
-    private static bool IsProjectDocument(string path)
-        => HasExtension(path, EditorConstants.SceneFileExtension)
-            || HasExtension(path, EditorConstants.ElementFileExtension);
+    private static bool IsProjectDocument(string path) =>
+        HasExtension(path, EditorConstants.SceneFileExtension)
+        || HasExtension(path, EditorConstants.ElementFileExtension);
 
-    private static bool HasExtension(string path, string extension)
-        => Path.GetExtension(path).Equals("." + extension, StringComparison.OrdinalIgnoreCase);
+    private static bool HasExtension(string path, string extension) =>
+        Path.GetExtension(path).Equals("." + extension, StringComparison.OrdinalIgnoreCase);
 
     private async Task<string?> AskNewNameAsync(SceneDiskRenameTarget target, IEditorWindowHost dialogHost)
     {
@@ -761,7 +914,8 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             sourcePath: target.Path,
             destinationFor: name => ComputeDestination(target, name).NewPath,
             previewPathFor: name => ComputeDestination(target, name).NewSceneFile,
-            out TextBox nameBox);
+            out TextBox nameBox
+        );
 
         FAContentDialogResult result = ConfirmAsync is { } confirm
             ? await confirm(dialog)

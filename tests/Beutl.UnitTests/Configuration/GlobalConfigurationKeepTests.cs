@@ -1,7 +1,6 @@
 ﻿using System.Globalization;
 using System.Text.Json.Nodes;
 using Beutl.Configuration;
-
 using NUnit.Framework;
 
 namespace Beutl.UnitTests.Configuration;
@@ -25,13 +24,15 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
             ["Snap"] = true,
             ["Guides"] = new JsonArray(1.5, "日本語", new JsonObject { ["Nested"] = null }),
         };
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Timeline"] = timeline.DeepClone(),
-            ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "before" },
-            ["Flag"] = false,
-            ["Cleared"] = null,
-        }.ToJsonString());
+        GlobalConfiguration config = Restore(
+            new JsonObject
+            {
+                ["Timeline"] = timeline.DeepClone(),
+                ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "before" },
+                ["Flag"] = false,
+                ["Cleared"] = null,
+            }.ToJsonString()
+        );
 
         config.GraphicsConfig.SelectedGpuName.Value = "after";
 
@@ -42,8 +43,11 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
             Assert.That(UnreadableCopies(), Is.Empty);
             Assert.That(JsonNode.DeepEquals(saved["Timeline"], timeline), Is.True, saved.ToJsonString());
             Assert.That(saved["Flag"]?.GetValue<bool>(), Is.False);
-            Assert.That(saved.TryGetPropertyValue("Cleared", out JsonNode? cleared) && cleared is null, Is.True,
-                "a null section is kept too");
+            Assert.That(
+                saved.TryGetPropertyValue("Cleared", out JsonNode? cleared) && cleared is null,
+                Is.True,
+                "a null section is kept too"
+            );
             Assert.That(saved["Graphics"]?["SelectedGpuName"]?.GetValue<string>(), Is.EqualTo("after"));
         });
     }
@@ -53,10 +57,16 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
     public void Settings_a_known_section_does_not_know_are_written_back_when_a_setting_changes()
     {
         var future = new JsonObject { ["Mode"] = "Fast", ["Levels"] = new JsonArray(1, 2) };
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "before", ["FutureSetting"] = future.DeepClone() },
-        }.ToJsonString());
+        GlobalConfiguration config = Restore(
+            new JsonObject
+            {
+                ["Graphics"] = new JsonObject
+                {
+                    ["SelectedGpuName"] = "before",
+                    ["FutureSetting"] = future.DeepClone(),
+                },
+            }.ToJsonString()
+        );
 
         config.GraphicsConfig.SelectedGpuName.Value = "after";
 
@@ -64,8 +74,11 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
         Assert.Multiple(() =>
         {
             Assert.That(saved["Graphics"]?["SelectedGpuName"]?.GetValue<string>(), Is.EqualTo("after"));
-            Assert.That(JsonNode.DeepEquals(saved["Graphics"]?["FutureSetting"], future), Is.True,
-                saved.ToJsonString());
+            Assert.That(
+                JsonNode.DeepEquals(saved["Graphics"]?["FutureSetting"], future),
+                Is.True,
+                saved.ToJsonString()
+            );
         });
     }
 
@@ -73,17 +86,19 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
     [Test]
     public void Removed_settings_are_dropped_when_a_setting_changes()
     {
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Backup"] = new JsonObject { ["BackupSettings"] = false },
-            ["backup"] = new JsonObject { ["BackupSettings"] = false },
-            ["Tutorial"] = new JsonObject
+        GlobalConfiguration config = Restore(
+            new JsonObject
             {
-                ["CompletedTutorialIds"] = new JsonArray("intro"),
-                ["ShowTutorialsOnStartup"] = false,
-            },
-            ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "before" },
-        }.ToJsonString());
+                ["Backup"] = new JsonObject { ["BackupSettings"] = false },
+                ["backup"] = new JsonObject { ["BackupSettings"] = false },
+                ["Tutorial"] = new JsonObject
+                {
+                    ["CompletedTutorialIds"] = new JsonArray("intro"),
+                    ["ShowTutorialsOnStartup"] = false,
+                },
+                ["Graphics"] = new JsonObject { ["SelectedGpuName"] = "before" },
+            }.ToJsonString()
+        );
 
         config.GraphicsConfig.SelectedGpuName.Value = "after";
 
@@ -101,12 +116,14 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
     [Test]
     public void Kept_sections_follow_the_known_ones_in_the_order_the_file_had_them()
     {
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["Zeta"] = 1,
-            ["Font"] = new JsonObject(),
-            ["Alpha"] = new JsonObject { ["Value"] = 2 },
-        }.ToJsonString());
+        GlobalConfiguration config = Restore(
+            new JsonObject
+            {
+                ["Zeta"] = 1,
+                ["Font"] = new JsonObject(),
+                ["Alpha"] = new JsonObject { ["Value"] = 2 },
+            }.ToJsonString()
+        );
         config.Save(SettingsPath);
         string first = File.ReadAllText(SettingsPath);
 
@@ -119,7 +136,11 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
         {
             Assert.That(keys[0], Is.EqualTo("Version"));
             Assert.That(keys[^2..], Is.EqualTo(new[] { "Zeta", "Alpha" }));
-            Assert.That(File.ReadAllText(SettingsPath), Is.EqualTo(first), "saving what a save wrote writes the same file");
+            Assert.That(
+                File.ReadAllText(SettingsPath),
+                Is.EqualTo(first),
+                "saving what a save wrote writes the same file"
+            );
         });
     }
 
@@ -128,10 +149,9 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
     {
         // Builds before 1.0.0-preview.2 wrote lower-case keys, which are read in place of the current key when
         // present, so writing one back would hide every later change to its section.
-        GlobalConfiguration config = Restore(new JsonObject
-        {
-            ["view"] = new JsonObject { ["UICulture"] = "ja-JP" },
-        }.ToJsonString());
+        GlobalConfiguration config = Restore(
+            new JsonObject { ["view"] = new JsonObject { ["UICulture"] = "ja-JP" } }.ToJsonString()
+        );
         Assert.That(config.ViewConfig.UICulture.Value, Is.EqualTo(CultureInfo.GetCultureInfo("ja-JP")));
 
         config.ViewConfig.UICulture.Value = CultureInfo.GetCultureInfo("en-US");
@@ -233,15 +253,16 @@ public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("gl
                 File.WriteAllText(Path.Combine(DirectoryPath, "probe"), string.Empty);
                 Assert.Ignore("This process can write to a folder it has no permission to write to.");
             }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            catch (UnauthorizedAccessException) { }
 
             config.Restore(SettingsPath);
         }
         finally
         {
-            File.SetUnixFileMode(DirectoryPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(
+                DirectoryPath,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            );
         }
 
         // The folder can be written to again, so only the failed copy keeps these saves from replacing the file.

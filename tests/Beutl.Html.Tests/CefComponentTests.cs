@@ -53,8 +53,15 @@ public sealed class CefComponentTests
             Assert.That(root, Is.EqualTo(Path.Combine(_home, "cef", CefPin.Version + "-test")));
             Assert.That(component.IsInstalled, Is.True);
             Assert.That(File.Exists(Path.Combine(root, "LICENSE.txt")), Is.True);
-            Assert.That(Directory.GetDirectories(Path.Combine(_home, "cef")), Is.EqualTo(new[] { root }), "Nothing else remains.");
-            Assert.That(await component.FindInstalledAsync(_timeout.Token), Is.EqualTo(new RuntimeComponentInfo(CefPin.Version.Split('+')[0], root)));
+            Assert.That(
+                Directory.GetDirectories(Path.Combine(_home, "cef")),
+                Is.EqualTo(new[] { root }),
+                "Nothing else remains."
+            );
+            Assert.That(
+                await component.FindInstalledAsync(_timeout.Token),
+                Is.EqualTo(new RuntimeComponentInfo(CefPin.Version.Split('+')[0], root))
+            );
         }
 
         if (!OperatingSystem.IsMacOS())
@@ -100,7 +107,10 @@ public sealed class CefComponentTests
 
         Assert.That((await late).IsInstalled, Is.True);
         Assert.That(File.Exists(inUse), Is.True, "The installation that was there was replaced.");
-        Assert.That(Directory.GetDirectories(Path.Combine(_home, "cef")), Is.EqualTo(new[] { component.InstallDirectory }));
+        Assert.That(
+            Directory.GetDirectories(Path.Combine(_home, "cef")),
+            Is.EqualTo(new[] { component.InstallDirectory })
+        );
     }
 
     [Test]
@@ -134,7 +144,10 @@ public sealed class CefComponentTests
         await InstallAsync(component);
 
         Assert.That(component.IsInstalled, Is.True);
-        Assert.That(File.ReadAllText(Path.Combine(component.InstallDirectory, CefComponent.MarkerName)), Does.Contain("\"platform\":\"test\""));
+        Assert.That(
+            File.ReadAllText(Path.Combine(component.InstallDirectory, CefComponent.MarkerName)),
+            Does.Contain("\"platform\":\"test\"")
+        );
     }
 
     [Test]
@@ -201,8 +214,10 @@ public sealed class CefComponentTests
 
         Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, root);
         Assert.That(CefInstallation.FindInstalledRoot(), Is.EqualTo(root));
-        Assert.That(await component.FindInstalledAsync(_timeout.Token),
-            Is.EqualTo(new RuntimeComponentInfo(null, root, RuntimeComponentOrigin.External) { CanInstall = false }));
+        Assert.That(
+            await component.FindInstalledAsync(_timeout.Token),
+            Is.EqualTo(new RuntimeComponentInfo(null, root, RuntimeComponentOrigin.External) { CanInstall = false })
+        );
         Assert.That(component.FindObstacle(), Is.Null);
 
         Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, _home);
@@ -212,8 +227,8 @@ public sealed class CefComponentTests
 
     private CefComponent Component() => new(_home, _build.Distribution);
 
-    private Task<RuntimeComponentResult> InstallAsync(CefComponent component, FakeServer? server = null)
-        => Installer(component, server).EnsureInstalledAsync(_timeout.Token);
+    private Task<RuntimeComponentResult> InstallAsync(CefComponent component, FakeServer? server = null) =>
+        Installer(component, server).EnsureInstalledAsync(_timeout.Token);
 
     private RuntimeComponentInstaller Installer(CefComponent component, FakeServer? server = null)
     {

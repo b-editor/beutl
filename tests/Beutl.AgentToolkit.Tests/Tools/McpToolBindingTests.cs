@@ -16,24 +16,33 @@ public sealed class McpToolBindingTests
     public async Task Frame_measurement_returns_raw_data_for_a_static_empty_scene()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
-        AssertToolResultSuccess(await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(workspace, "static.bep"),
-            ["width"] = 32,
-            ["height"] = 18,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:03"
-        }));
+        AssertToolResultSuccess(
+            await client.CallToolAsync(
+                "create_project",
+                new Dictionary<string, object?>
+                {
+                    ["path"] = Path.Combine(workspace, "static.bep"),
+                    ["width"] = 32,
+                    ["height"] = 18,
+                    ["frameRate"] = 30,
+                    ["duration"] = "00:00:03",
+                }
+            )
+        );
 
-        CallToolResult result = await client.CallToolAsync("measure_frame_differences", new Dictionary<string, object?>
-        {
-            ["timeSeconds"] = new[] { 0.5, 1.5 },
-            ["pixelDeltaThreshold"] = 32,
-            ["foregroundLumaThreshold"] = 16
-        });
+        CallToolResult result = await client.CallToolAsync(
+            "measure_frame_differences",
+            new Dictionary<string, object?>
+            {
+                ["timeSeconds"] = new[] { 0.5, 1.5 },
+                ["pixelDeltaThreshold"] = 32,
+                ["foregroundLumaThreshold"] = 16,
+            }
+        );
         AssertToolResultSuccess(result);
         using JsonDocument document = JsonDocument.Parse(ReadText(result));
         JsonElement value = document.RootElement.GetProperty("value");
@@ -43,11 +52,21 @@ public sealed class McpToolBindingTests
             Assert.That(value.GetProperty("averageChangedPixelRatio").GetDouble(), Is.Zero);
             Assert.That(value.GetProperty("pixelDeltaThreshold").GetInt32(), Is.EqualTo(32));
             Assert.That(value.GetProperty("foregroundLumaThreshold").GetInt32(), Is.EqualTo(16));
-            Assert.That(value.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(new[]
-            {
-                "pixelDeltaThreshold", "foregroundLumaThreshold", "minimumChangedPixelRatio",
-                "averageChangedPixelRatio", "samples", "pairVariations", "frameCoverage"
-            }));
+            Assert.That(
+                value.EnumerateObject().Select(property => property.Name),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "pixelDeltaThreshold",
+                        "foregroundLumaThreshold",
+                        "minimumChangedPixelRatio",
+                        "averageChangedPixelRatio",
+                        "samples",
+                        "pairVariations",
+                        "frameCoverage",
+                    }
+                )
+            );
         });
     }
 
@@ -60,8 +79,9 @@ public sealed class McpToolBindingTests
         }
 
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
 
         CallToolResult create = await client.CallToolAsync(
@@ -72,8 +92,9 @@ public sealed class McpToolBindingTests
                 ["width"] = 320,
                 ["height"] = 180,
                 ["frameRate"] = 30,
-                ["duration"] = "00:00:02"
-            });
+                ["duration"] = "00:00:02",
+            }
+        );
         AssertToolResultSuccess(create);
 
         CallToolResult result = await client.CallToolAsync(
@@ -82,8 +103,9 @@ public sealed class McpToolBindingTests
             {
                 // .webm is FFmpeg-only on every platform, so the absent-worker guard fires even where
                 // AVFoundation would otherwise handle .mp4/.mov without the worker.
-                ["outputPath"] = Path.Combine(workspace, "out.webm")
-            });
+                ["outputPath"] = Path.Combine(workspace, "out.webm"),
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -96,19 +118,26 @@ public sealed class McpToolBindingTests
     [Test]
     public async Task Get_schema_lists_every_library_type()
     {
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
 
         CallToolResult result = await server.Client.CallToolAsync(
-            "get_schema", new Dictionary<string, object?> { ["includeProperties"] = false });
+            "get_schema",
+            new Dictionary<string, object?> { ["includeProperties"] = false }
+        );
 
         AssertToolResultSuccess(result);
         using JsonDocument document = JsonDocument.Parse(ReadText(result));
-        string[] listed = document.RootElement.GetProperty("value").GetProperty("types").EnumerateArray()
+        string[] listed = document
+            .RootElement.GetProperty("value")
+            .GetProperty("types")
+            .EnumerateArray()
             .Select(type => type.GetProperty("type").GetString()!)
             .ToArray();
         using var libraryService = Beutl.AgentToolkit.Schema.TypeRegistration.CreateLibraryService();
-        string[] library = typeof(KnownLibraryItemFormats).GetFields()
+        string[] library = typeof(KnownLibraryItemFormats)
+            .GetFields()
             .SelectMany(field => libraryService.GetTypesFromFormat((string)field.GetValue(null)!))
             .Select(type => type.FullName!)
             .ToArray();
@@ -122,8 +151,9 @@ public sealed class McpToolBindingTests
     [Test]
     public async Task Missing_required_tool_argument_returns_typed_validation_error_through_mcp()
     {
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
 
         CallToolResult result = await client.CallToolAsync("render_still", new Dictionary<string, object?>());
@@ -138,17 +168,15 @@ public sealed class McpToolBindingTests
     [Test]
     public async Task Unknown_tool_argument_returns_typed_validation_error_with_accepted_parameters()
     {
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
 
         CallToolResult result = await client.CallToolAsync(
             "render_still",
-            new Dictionary<string, object?>
-            {
-                ["outputPath"] = "still.png",
-                ["time"] = 1.25
-            });
+            new Dictionary<string, object?> { ["outputPath"] = "still.png", ["time"] = 1.25 }
+        );
         string text = ReadText(result);
 
         Assert.Multiple(() =>
@@ -166,8 +194,9 @@ public sealed class McpToolBindingTests
     public async Task Save_project_uses_current_session_when_session_is_omitted()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
 
         CallToolResult create = await client.CallToolAsync(
@@ -178,8 +207,9 @@ public sealed class McpToolBindingTests
                 ["width"] = 320,
                 ["height"] = 180,
                 ["frameRate"] = 30,
-                ["duration"] = "00:00:03"
-            });
+                ["duration"] = "00:00:03",
+            }
+        );
         AssertToolResultSuccess(create);
 
         CallToolResult result = await client.CallToolAsync("save_project", new Dictionary<string, object?>());
@@ -213,6 +243,6 @@ public sealed class McpToolBindingTests
         });
     }
 
-    private static string ReadText(CallToolResult result)
-        => string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+    private static string ReadText(CallToolResult result) =>
+        string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
 }

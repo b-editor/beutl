@@ -49,10 +49,17 @@ public sealed class RenderTargetImageLease : IDisposable
 
     public void Dispose()
     {
-        if (_target is not { } target) return;
+        if (_target is not { } target)
+            return;
         target.VerifyAccess();
         _target = null;
-        try { _snapshot.Dispose(); }
-        finally { target.Dispose(); }
+        try
+        {
+            _snapshot.Dispose();
+        }
+        finally
+        {
+            target.Dispose();
+        }
     }
 }

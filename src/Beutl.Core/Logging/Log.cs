@@ -19,8 +19,10 @@ public class Log
     // NullLogger, so a later call can still switch to the real application logger.
     internal static ILogger GetLoggerOnceConfigured(ref ILogger? cache, Type type)
     {
-        if (cache is not null) return cache;
-        if (!IsLoggerFactoryConfigured) return NullLogger.Instance;
+        if (cache is not null)
+            return cache;
+        if (!IsLoggerFactoryConfigured)
+            return NullLogger.Instance;
 
         try
         {

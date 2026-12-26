@@ -15,7 +15,9 @@ internal sealed class EasingJsonConverter : JsonConverter<Easing>
         {
             Type type = ResolveEasingType(TypeFormat.ToType(typeName));
             if (type.GetConstructor(Type.EmptyTypes) is null)
-                throw new JsonException($"The easing type '{typeName}' does not have a public parameterless constructor.");
+                throw new JsonException(
+                    $"The easing type '{typeName}' does not have a public parameterless constructor."
+                );
 
             return (Easing)Activator.CreateInstance(type)!;
         }
@@ -32,9 +34,13 @@ internal sealed class EasingJsonConverter : JsonConverter<Easing>
             try
             {
                 var spline = obj.Deserialize<SplineEasing>(options)
-                             ?? throw new JsonException("Could not deserialize the spline easing.");
-                if (!float.IsFinite(spline.X1) || !float.IsFinite(spline.Y1)
-                    || !float.IsFinite(spline.X2) || !float.IsFinite(spline.Y2))
+                    ?? throw new JsonException("Could not deserialize the spline easing.");
+                if (
+                    !float.IsFinite(spline.X1)
+                    || !float.IsFinite(spline.Y1)
+                    || !float.IsFinite(spline.X2)
+                    || !float.IsFinite(spline.Y2)
+                )
                     throw new JsonException("Spline easing control points must be finite numbers.");
 
                 return spline;
@@ -48,8 +54,9 @@ internal sealed class EasingJsonConverter : JsonConverter<Easing>
         Easing easing;
         try
         {
-            easing = obj.Deserialize(actualType, options) as Easing
-                     ?? throw new JsonException($"Could not deserialize the easing type '{actualType}'.");
+            easing =
+                obj.Deserialize(actualType, options) as Easing
+                ?? throw new JsonException($"Could not deserialize the easing type '{actualType}'.");
         }
         catch (ArgumentException ex)
         {
@@ -61,7 +68,9 @@ internal sealed class EasingJsonConverter : JsonConverter<Easing>
             SpringEasing.SpringState state = spring.Snapshot();
             if (!SpringEasing.IsValid(state.Mass, state.Stiffness, state.Damping, state.InitialVelocity))
             {
-                throw new JsonException("Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 and Damping of 0 or more.");
+                throw new JsonException(
+                    "Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 and Damping of 0 or more."
+                );
             }
         }
 
@@ -72,8 +81,9 @@ internal sealed class EasingJsonConverter : JsonConverter<Easing>
     {
         // Serialize the runtime type to retain derived properties rather than the empty
         // abstract Easing contract, then identify that type for the corresponding read.
-        JsonObject obj = JsonSerializer.SerializeToNode(value, value.GetType(), options) as JsonObject
-                         ?? throw new JsonException("An easing must serialize to an object.");
+        JsonObject obj =
+            JsonSerializer.SerializeToNode(value, value.GetType(), options) as JsonObject
+            ?? throw new JsonException("An easing must serialize to an object.");
         obj.WriteDiscriminator(value.GetType());
         obj.WriteTo(writer, options);
     }
@@ -81,7 +91,10 @@ internal sealed class EasingJsonConverter : JsonConverter<Easing>
     // Shared with KeyFrame; each caller decides whether it also needs a parameterless constructor.
     internal static bool IsConcreteEasingType([NotNullWhen(true)] Type? type)
     {
-        return type is not null && typeof(Easing).IsAssignableFrom(type) && !type.IsAbstract && !type.ContainsGenericParameters;
+        return type is not null
+            && typeof(Easing).IsAssignableFrom(type)
+            && !type.IsAbstract
+            && !type.ContainsGenericParameters;
     }
 
     private static Type ResolveEasingType(Type? type)

@@ -18,15 +18,34 @@ internal sealed partial class MobilePreviewServer
             return !_stop.IsCancellationRequested && _paired.ContainsKey(id) && _relayClients.Any(c => c.Id == id);
     }
 
-    internal void PublishPlayback(bool playing, double position, double minimum, double duration, double frameRate, bool enabled)
+    internal void PublishPlayback(
+        bool playing,
+        double position,
+        double minimum,
+        double duration,
+        double frameRate,
+        bool enabled
+    )
     {
         PreviewTransport? transport;
         (string Id, string Address)[] clients;
-        string json = JsonSerializer.Serialize(new { type = "playback", playing, position, minimum, duration, frameRate, enabled });
+        string json = JsonSerializer.Serialize(
+            new
+            {
+                type = "playback",
+                playing,
+                position,
+                minimum,
+                duration,
+                frameRate,
+                enabled,
+            }
+        );
         PreviewPlaybackState state;
         lock (_gate)
         {
-            if (_stop.IsCancellationRequested) return;
+            if (_stop.IsCancellationRequested)
+                return;
             state = _playbackState = new(_playbackState.Revision + 1, json);
             transport = _transport;
             clients = _relayClients;
@@ -49,12 +68,26 @@ internal sealed partial class MobilePreviewServer
 
     private async Task HandleControlAsync(string id, JsonElement message, CancellationToken ct)
     {
-        if (!message.TryGetProperty("requestId", out var request) || request.ValueKind != JsonValueKind.Number || !request.TryGetInt32(out int requestId)) return;
-        string? action = message.TryGetProperty("action", out var kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() : null;
+        if (
+            !message.TryGetProperty("requestId", out var request)
+            || request.ValueKind != JsonValueKind.Number
+            || !request.TryGetInt32(out int requestId)
+        )
+            return;
+        string? action =
+            message.TryGetProperty("action", out var kind) && kind.ValueKind == JsonValueKind.String
+                ? kind.GetString()
+                : null;
         double position = 0;
-        bool valid = action is "play" or "pause" or "previous" or "next" || (action == "seek"
-            && message.TryGetProperty("position", out var value) && value.ValueKind == JsonValueKind.Number
-            && value.TryGetDouble(out position) && double.IsFinite(position));
+        bool valid =
+            action is "play" or "pause" or "previous" or "next"
+            || (
+                action == "seek"
+                && message.TryGetProperty("position", out var value)
+                && value.ValueKind == JsonValueKind.Number
+                && value.TryGetDouble(out position)
+                && double.IsFinite(position)
+            );
         bool ok = false;
         if (valid)
         {
@@ -65,10 +98,25 @@ internal sealed partial class MobilePreviewServer
                     ok = await control(id, new PreviewControl(action!, position), ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-            catch (Exception ex) { Log.CreateLogger<MobilePreviewServer>().LogWarning(ex, "Mobile preview control failed."); }
-            finally { _controlGate.Release(); }
+            catch (Exception ex)
+            {
+                Log.CreateLogger<MobilePreviewServer>().LogWarning(ex, "Mobile preview control failed.");
+            }
+            finally
+            {
+                _controlGate.Release();
+            }
         }
         lock (_gate)
-            if (IsClientConnected(id)) SendToViewer(id, new { type = "control-result", requestId, ok });
+            if (IsClientConnected(id))
+                SendToViewer(
+                    id,
+                    new
+                    {
+                        type = "control-result",
+                        requestId,
+                        ok,
+                    }
+                );
     }
 }

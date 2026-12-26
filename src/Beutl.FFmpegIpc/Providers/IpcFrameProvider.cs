@@ -1,5 +1,4 @@
 ﻿using System.Collections.Concurrent;
-
 using Beutl.Extensibility;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
@@ -21,8 +20,14 @@ internal sealed class IpcFrameProvider : IFrameProvider
     private long _nextFrame;
     private volatile bool _disposed;
 
-    public IpcFrameProvider(IpcConnection connection, SharedMemoryBuffer[] videoBuffers,
-        long frameCount, Rational frameRate, int sourceWidth, int sourceHeight)
+    public IpcFrameProvider(
+        IpcConnection connection,
+        SharedMemoryBuffer[] videoBuffers,
+        long frameCount,
+        Rational frameRate,
+        int sourceWidth,
+        int sourceHeight
+    )
     {
         _connection = connection;
         _videoBuffers = videoBuffers;
@@ -34,6 +39,7 @@ internal sealed class IpcFrameProvider : IFrameProvider
 
     public long FrameCount { get; }
     public Rational FrameRate { get; }
+
     // Test-only probe: no production code reads it.
     public long FramesRendered => _nextFrame;
 
@@ -61,8 +67,11 @@ internal sealed class IpcFrameProvider : IFrameProvider
                 readBufferIndex = 1 - readBufferIndex;
             }
 
-            var request = IpcMessage.Create(_connection.NextId(), MessageType.RequestFrame,
-                new RequestFrameMessage { FrameIndex = frame, BufferIndex = readBufferIndex });
+            var request = IpcMessage.Create(
+                _connection.NextId(),
+                MessageType.RequestFrame,
+                new RequestFrameMessage { FrameIndex = frame, BufferIndex = readBufferIndex }
+            );
             response = await _connection.SendAndReceiveAsync(request);
         }
 
@@ -83,8 +92,11 @@ internal sealed class IpcFrameProvider : IFrameProvider
             int prefetchBufferIndex = 1 - readBufferIndex;
             if (Volatile.Read(ref _slotLeaseActive[prefetchBufferIndex]) == 0)
             {
-                var nextRequest = IpcMessage.Create(_connection.NextId(), MessageType.RequestFrame,
-                    new RequestFrameMessage { FrameIndex = nextFrame, BufferIndex = prefetchBufferIndex });
+                var nextRequest = IpcMessage.Create(
+                    _connection.NextId(),
+                    MessageType.RequestFrame,
+                    new RequestFrameMessage { FrameIndex = nextFrame, BufferIndex = prefetchBufferIndex }
+                );
                 _prefetch.Arm(nextFrame, prefetchBufferIndex, _connection.SendAndReceiveAsync(nextRequest).AsTask());
             }
         }
@@ -99,25 +111,29 @@ internal sealed class IpcFrameProvider : IFrameProvider
         // SharedMemoryBuffer.Read checks only the shared buffer, so reject a frame that would overrun the bitmap.
         if (frameInfo.Width <= 0 || frameInfo.Height <= 0)
             throw new InvalidOperationException(
-                $"Frame has non-positive dimensions {frameInfo.Width}x{frameInfo.Height}.");
+                $"Frame has non-positive dimensions {frameInfo.Width}x{frameInfo.Height}."
+            );
 
         // The encoder copies each frame into a MediaFrame fixed at the source size, which a larger frame would overrun.
         if (frameInfo.Width != _sourceWidth || frameInfo.Height != _sourceHeight)
             throw new InvalidOperationException(
-                $"Frame dimensions {frameInfo.Width}x{frameInfo.Height} do not match the negotiated source " +
-                $"size {_sourceWidth}x{_sourceHeight}.");
+                $"Frame dimensions {frameInfo.Width}x{frameInfo.Height} do not match the negotiated source "
+                    + $"size {_sourceWidth}x{_sourceHeight}."
+            );
 
         (BitmapColorType colorType, BitmapColorSpace colorSpace, int bytesPerPixel) = GetFrameFormat(frameInfo);
         long expected = (long)frameInfo.Width * frameInfo.Height * bytesPerPixel;
         if (frameInfo.DataLength != expected)
             throw new InvalidOperationException(
-                $"Frame DataLength {frameInfo.DataLength} does not match the {frameInfo.Width}x{frameInfo.Height} " +
-                $"{colorType} buffer size {expected}.");
+                $"Frame DataLength {frameInfo.DataLength} does not match the {frameInfo.Width}x{frameInfo.Height} "
+                    + $"{colorType} buffer size {expected}."
+            );
 
         // Reject a frame larger than the shared buffer before allocating a native bitmap that Read would reject.
         if (expected > _videoBuffers[bufferIndex].Capacity)
             throw new InvalidOperationException(
-                $"Frame size {expected} exceeds the shared buffer capacity {_videoBuffers[bufferIndex].Capacity}.");
+                $"Frame size {expected} exceeds the shared buffer capacity {_videoBuffers[bufferIndex].Capacity}."
+            );
 
         var alphaType = frameInfo.Premul ? BitmapAlphaType.Premul : BitmapAlphaType.Unpremul;
         int rowBytes = checked(frameInfo.Width * bytesPerPixel);
@@ -125,8 +141,10 @@ internal sealed class IpcFrameProvider : IFrameProvider
 
         // Wrap shared memory zero-copy via InstallPixels when this double-buffer slot is free AND the other
         // slot is not also held, guaranteeing at least one slot remains writable if a caller retains a frame.
-        if (Volatile.Read(ref _slotLeaseActive[1 - bufferIndex]) == 0
-            && Interlocked.CompareExchange(ref _slotLeaseActive[bufferIndex], 1, 0) == 0)
+        if (
+            Volatile.Read(ref _slotLeaseActive[1 - bufferIndex]) == 0
+            && Interlocked.CompareExchange(ref _slotLeaseActive[bufferIndex], 1, 0) == 0
+        )
         {
             unsafe
             {
@@ -152,7 +170,8 @@ internal sealed class IpcFrameProvider : IFrameProvider
                                 {
                                     Volatile.Write(ref _slotLeaseActive[bufferIndex], 0);
                                 }
-                            });
+                            }
+                        );
                     }
                     catch
                     {
@@ -171,7 +190,8 @@ internal sealed class IpcFrameProvider : IFrameProvider
         {
             bmp.Dispose();
             throw new InvalidOperationException(
-                $"Allocated bitmap byte count {bmp.ByteCount} does not match expected frame size {expected}.");
+                $"Allocated bitmap byte count {bmp.ByteCount} does not match expected frame size {expected}."
+            );
         }
 
         try
@@ -188,7 +208,8 @@ internal sealed class IpcFrameProvider : IFrameProvider
     }
 
     private static (BitmapColorType ColorType, BitmapColorSpace ColorSpace, int BytesPerPixel) GetFrameFormat(
-        ProvideFrameMessage frameInfo)
+        ProvideFrameMessage frameInfo
+    )
     {
         // The host always sends the frame's color type, which the guards and the bitmap are built from.
         if (frameInfo.ColorType < 0 || !Enum.IsDefined((BitmapColorType)frameInfo.ColorType))
@@ -203,8 +224,8 @@ internal sealed class IpcFrameProvider : IFrameProvider
 
     private static readonly ConcurrentDictionary<BitmapColorType, int> s_bytesPerPixelCache = new();
 
-    private static int BytesPerPixelOf(BitmapColorType colorType)
-        => s_bytesPerPixelCache.GetOrAdd(colorType, static ct =>
+    private static int BytesPerPixelOf(BitmapColorType colorType) =>
+        s_bytesPerPixelCache.GetOrAdd(colorType, static ct =>
         {
             using var probe = new Bitmap(1, 1, ct, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
             return probe.BytesPerPixel;
@@ -215,9 +236,15 @@ internal sealed class IpcFrameProvider : IFrameProvider
     {
         // Beutl's render-target frames are linear float; integer formats (SDR and 16-bit integer
         // HDR alike) are sRGB-encoded.
-        return colorType is BitmapColorType.RgbaF16 or BitmapColorType.RgbaF16Clamped
-            or BitmapColorType.RgbaF32 or BitmapColorType.AlphaF16 or BitmapColorType.RgF16
-            or BitmapColorType.RgbF16F16F16x or BitmapColorType.RF16
+        return
+            colorType
+                is BitmapColorType.RgbaF16
+                    or BitmapColorType.RgbaF16Clamped
+                    or BitmapColorType.RgbaF32
+                    or BitmapColorType.AlphaF16
+                    or BitmapColorType.RgF16
+                    or BitmapColorType.RgbF16F16F16x
+                    or BitmapColorType.RF16
             ? BitmapColorSpace.LinearSrgb
             : BitmapColorSpace.Srgb;
     }
@@ -228,15 +255,22 @@ internal sealed class IpcFrameProvider : IFrameProvider
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         // Don't wait on a prefetch whose connection may be closing; only observe its fault. Unlike a sample
         // prefetch, a successful frame prefetch holds nothing to release.
-        _prefetch.Detach()?.ContinueWith(
-            static t => { _ = t.Exception; },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously | TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
+        _prefetch
+            .Detach()
+            ?.ContinueWith(
+                static t =>
+                {
+                    _ = t.Exception;
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously | TaskContinuationOptions.OnlyOnFaulted,
+                TaskScheduler.Default
+            );
     }
 }

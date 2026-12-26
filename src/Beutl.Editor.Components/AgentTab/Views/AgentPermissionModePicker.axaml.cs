@@ -9,8 +9,10 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 internal sealed partial class AgentPermissionModePicker : UserControl
 {
-    public static readonly StyledProperty<bool> IsCompactProperty =
-        AvaloniaProperty.Register<AgentPermissionModePicker, bool>(nameof(IsCompact));
+    public static readonly StyledProperty<bool> IsCompactProperty = AvaloniaProperty.Register<
+        AgentPermissionModePicker,
+        bool
+    >(nameof(IsCompact));
 
     private AgentTabViewModel? _viewModel;
     private bool _syncingSelection;
@@ -66,7 +68,13 @@ internal sealed partial class AgentPermissionModePicker : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AgentTabViewModel.SelectedPermissionMode) or nameof(AgentTabViewModel.PermissionModes) or null or "")
+        if (
+            e.PropertyName
+            is nameof(AgentTabViewModel.SelectedPermissionMode)
+                or nameof(AgentTabViewModel.PermissionModes)
+                or null
+                or ""
+        )
             SyncSelection();
     }
 
@@ -87,7 +95,10 @@ internal sealed partial class AgentPermissionModePicker : UserControl
     {
         if (_syncingSelection || DataContext is not AgentTabViewModel viewModel)
             return;
-        if (PermissionComboBox.SelectedItem is AgentPermissionChoiceItem choice && choice != viewModel.SelectedPermissionMode)
+        if (
+            PermissionComboBox.SelectedItem is AgentPermissionChoiceItem choice
+            && choice != viewModel.SelectedPermissionMode
+        )
         {
             await viewModel.SetPermissionModeAsync(choice);
             SyncSelection();

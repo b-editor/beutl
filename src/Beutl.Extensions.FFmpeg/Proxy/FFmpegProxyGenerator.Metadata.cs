@@ -5,8 +5,8 @@ namespace Beutl.Extensions.FFmpeg.Proxy;
 
 public sealed partial class FFmpegProxyGenerator
 {
-    private static string GetMetadataPath(string finalPath)
-        => Path.Combine(Path.GetDirectoryName(finalPath)!, "meta.json");
+    private static string GetMetadataPath(string finalPath) =>
+        Path.Combine(Path.GetDirectoryName(finalPath)!, "meta.json");
 
     internal static void WriteMetadata(string finalPath, ProxyEntry entry)
     {
@@ -27,8 +27,11 @@ public sealed partial class FFmpegProxyGenerator
                 return;
 
             ProxyEntry[] entries = ReadMetadataEntries(metadataPath, entry.Source)
-                .Where(existing => existing.Preset != entry.Preset || existing.Deinterlace != entry.Deinterlace
-                    || existing.ProxyFileRelative != entry.ProxyFileRelative)
+                .Where(existing =>
+                    existing.Preset != entry.Preset
+                    || existing.Deinterlace != entry.Deinterlace
+                    || existing.ProxyFileRelative != entry.ProxyFileRelative
+                )
                 .ToArray();
             if (entries.Length == 0)
             {
@@ -38,18 +41,12 @@ public sealed partial class FFmpegProxyGenerator
 
             WriteMetadataFile(metadataPath, entry.Source, entries);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private static void WriteMetadataFile(string metadataPath, ProxyFingerprint source, ProxyEntry[] entries)
     {
-        var metadata = new ProxySourceMetadata
-        {
-            Source = source,
-            Entries = [.. entries],
-        };
+        var metadata = new ProxySourceMetadata { Source = source, Entries = [.. entries] };
         File.WriteAllText(metadataPath, JsonSerializer.Serialize(metadata, s_jsonOptions));
     }
 
@@ -61,16 +58,11 @@ public sealed partial class FFmpegProxyGenerator
         ProxySourceMetadata? metadata = null;
         try
         {
-            metadata = JsonSerializer.Deserialize<ProxySourceMetadata>(
-                File.ReadAllText(metadataPath),
-                s_jsonOptions);
+            metadata = JsonSerializer.Deserialize<ProxySourceMetadata>(File.ReadAllText(metadataPath), s_jsonOptions);
         }
-        catch
-        {
-        }
+        catch { }
 
-        if (metadata is not { Version: ProxySourceMetadata.CurrentVersion }
-            || metadata.Source != source)
+        if (metadata is not { Version: ProxySourceMetadata.CurrentVersion } || metadata.Source != source)
         {
             yield break;
         }

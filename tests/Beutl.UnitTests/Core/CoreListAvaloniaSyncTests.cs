@@ -24,12 +24,14 @@ public class CoreListAvaloniaSyncTests
             switch (e.Action)
             {
                 case NotifyCollectionChangedAction.Move:
-                    if (e.OldStartingIndex >= 0
+                    if (
+                        e.OldStartingIndex >= 0
                         && e.OldStartingIndex < mirror.Count
                         && e.NewStartingIndex >= 0
                         && e.NewStartingIndex < mirror.Count
                         && e.OldStartingIndex != e.NewStartingIndex
-                        && e.OldItems is { Count: 1 })
+                        && e.OldItems is { Count: 1 }
+                    )
                     {
                         mirror.Move(e.OldStartingIndex, e.NewStartingIndex);
                     }

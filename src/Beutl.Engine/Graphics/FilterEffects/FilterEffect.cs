@@ -40,8 +40,8 @@ public abstract partial class FilterEffect : EngineObject
 
         /// <summary>Records the replacement input in the drawable's parent coordinates.</summary>
         /// <remarks>The engine applies subsequent effects and the owner's blend mode once afterwards.</remarks>
-        public virtual void RenderInput(GraphicsContext2D context, FilterEffectInputContext input)
-            => input.Evaluate(input.EvaluationContext.Time).Draw(context);
+        public virtual void RenderInput(GraphicsContext2D context, FilterEffectInputContext input) =>
+            input.Evaluate(input.EvaluationContext.Time).Draw(context);
 
         /// <summary>Whether this effect needs to control the remaining effects in its containing chain.</summary>
         /// <remarks>Such chains are recorded together so callbacks can retain and execute their suffix.</remarks>
@@ -72,7 +72,8 @@ public abstract partial class FilterEffect : EngineObject
             {
                 throw new InvalidOperationException(
                     "The default FilterEffectRenderNode cannot be created from a detached filter-effect resource. "
-                    + "Override CreateRenderNode() to provide a render node that supports detached resources.");
+                        + "Override CreateRenderNode() to provide a render node that supports detached resources."
+                );
             }
 
             return new FilterEffectRenderNode(this);
@@ -83,7 +84,8 @@ public abstract partial class FilterEffect : EngineObject
             return context.PushNode(
                 this,
                 resource => resource.CreateRenderNode(),
-                (node, resource) => node.Update(resource));
+                (node, resource) => node.Update(resource)
+            );
         }
 
         // GraphicsContext2D.PushFilterEffect records through this, so a group can give its children their own nodes

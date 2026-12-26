@@ -2,9 +2,7 @@
 
 internal sealed partial class GitCliVersionControlService
 {
-    private async Task<bool> CanCreateBranchCoreAsync(
-        string name,
-        CancellationToken cancellationToken)
+    private async Task<bool> CanCreateBranchCoreAsync(string name, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -15,35 +13,31 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            GitCommandResult result = await runner.RunAsync(
-                repository,
-                ["check-ref-format", "--branch", name],
-                GitCommandOptions.Local,
-                cancellationToken).ConfigureAwait(false);
+            GitCommandResult result = await runner
+                .RunAsync(
+                    repository,
+                    ["check-ref-format", "--branch", name],
+                    GitCommandOptions.Local,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             string validatedName = RemoveSingleTrailingLineEnding(result.Stdout);
             if (!string.Equals(validatedName, name, StringComparison.Ordinal))
             {
                 return false;
             }
 
-            IEnumerable<BranchInfo> branches = (await GetBranchesCoreAsync(cancellationToken)
-                    .ConfigureAwait(false))
-                .Where(static branch => !branch.IsRemote);
+            IEnumerable<BranchInfo> branches = (
+                await GetBranchesCoreAsync(cancellationToken).ConfigureAwait(false)
+            ).Where(static branch => !branch.IsRemote);
             // Two branches that differ only in case collide once the repository is on a case-insensitive
             // volume, so case variants are refused on every storage, whatever volume holds it now.
-            if (branches.Any(branch => BranchNamesConflict(
-                    branch.Name,
-                    name,
-                    StringComparison.OrdinalIgnoreCase)))
+            if (branches.Any(branch => BranchNamesConflict(branch.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
             }
 
-            return !await HasLooseBranchPathCollisionAsync(
-                    repository,
-                    runner,
-                    name,
-                    cancellationToken)
+            return !await HasLooseBranchPathCollisionAsync(repository, runner, name, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (GitOperationException)
@@ -62,17 +56,12 @@ internal sealed partial class GitCliVersionControlService
         return value.EndsWith('\n') ? value[..^1] : value;
     }
 
-    private async Task CreateBranchCoreAsync(
-        string name,
-        string startPoint,
-        CancellationToken cancellationToken)
+    private async Task CreateBranchCoreAsync(string name, string startPoint, CancellationToken cancellationToken)
     {
         GitRevisionValidator.ValidateCommitId(startPoint, nameof(startPoint));
         if (!await CanCreateBranchCoreAsync(name, cancellationToken).ConfigureAwait(false))
         {
-            throw new ArgumentException(
-                "The branch must be a valid, unused local branch name.",
-                nameof(name));
+            throw new ArgumentException("The branch must be a valid, unused local branch name.", nameof(name));
         }
 
         await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -81,19 +70,17 @@ internal sealed partial class GitCliVersionControlService
         // An abbreviated ID is a valid start point, but HEAD reads back as a full ID, so the comparison,
         // the switch and the cleanup all use the commit the start point resolves to.
         string startCommit = await TryResolveCommitAsync(repository, runner, startPoint, cancellationToken)
-                .ConfigureAwait(false)
+            .ConfigureAwait(false)
             ?? throw new ArgumentException(
                 "The start point must identify a commit in the repository.",
-                nameof(startPoint));
+                nameof(startPoint)
+            );
         // Like git switch -c, a branch that starts at the checked-out commit changes no file, so it does
         // not need the project to be closed. Any other start point rewrites the worktree.
         bool projectOpen = !_isWorktreeMutationAllowed();
         if (projectOpen)
         {
-            CheckedOutBranchTip head = await GetCheckedOutBranchTipCoreAsync(
-                    repository,
-                    runner,
-                    cancellationToken)
+            CheckedOutBranchTip head = await GetCheckedOutBranchTipCoreAsync(repository, runner, cancellationToken)
                 .ConfigureAwait(false);
             if (!string.Equals(head.Commit, startCommit, StringComparison.OrdinalIgnoreCase))
             {
@@ -108,19 +95,22 @@ internal sealed partial class GitCliVersionControlService
         string[] hooksOverride = projectOpen ? ["-c", "core.hooksPath=/dev/null"] : [];
         try
         {
-            await runner.RunAsync(
-                repository,
-                [
-                    .. s_lfsPathFilterOverrides,
-                    .. hooksOverride,
-                    "switch",
-                    "--no-overwrite-ignore",
-                    "-c",
-                    name,
-                    startCommit,
-                ],
-                new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
-                cancellationToken).ConfigureAwait(false);
+            await runner
+                .RunAsync(
+                    repository,
+                    [
+                        .. s_lfsPathFilterOverrides,
+                        .. hooksOverride,
+                        "switch",
+                        "--no-overwrite-ignore",
+                        "-c",
+                        name,
+                        startCommit,
+                    ],
+                    new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
         }
         catch (GitOperationException ex) when (ex.Stderr.Contains("already exists", StringComparison.Ordinal))
         {
@@ -138,7 +128,8 @@ internal sealed partial class GitCliVersionControlService
                     runner,
                     $"refs/heads/{name}",
                     startCommit,
-                    switchFailure)
+                    switchFailure
+                )
                 .ConfigureAwait(false);
             if (!headMoved || !projectOpen)
             {
@@ -157,16 +148,19 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         string branchRef,
         string startPoint,
-        Exception switchFailure)
+        Exception switchFailure
+    )
     {
         string headRef;
         try
         {
-            GitCommandResult symbolicRef = await runner.RunAsync(
+            GitCommandResult symbolicRef = await runner
+                .RunAsync(
                     repository,
                     ["symbolic-ref", "--quiet", "HEAD"],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
             headRef = symbolicRef.Stdout.Trim();
         }
@@ -184,11 +178,13 @@ internal sealed partial class GitCliVersionControlService
         // index, and then there is nothing to remove.
         try
         {
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     ["rev-parse", "--verify", "--quiet", branchRef],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is GitOperationException or TimeoutException)
@@ -198,11 +194,13 @@ internal sealed partial class GitCliVersionControlService
 
         try
         {
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     ["update-ref", "-d", branchRef, startPoint],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
         }
         catch (Exception cleanupFailure)
@@ -210,29 +208,32 @@ internal sealed partial class GitCliVersionControlService
             throw new AggregateException(
                 $"Switching to the new branch '{branchRef}' failed, and the branch could not be removed.",
                 switchFailure,
-                cleanupFailure);
+                cleanupFailure
+            );
         }
 
         return false;
     }
 
-    private async Task SwitchBranchCoreAsync(
-        string name,
-        CancellationToken cancellationToken)
+    private async Task SwitchBranchCoreAsync(string name, CancellationToken cancellationToken)
     {
         ValidateSwitchBranchName(name);
         await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
         EnsureWorktreeMutationAllowed();
-        IReadOnlyList<BranchInfo> branches = await GetBranchesCoreAsync(cancellationToken)
-            .ConfigureAwait(false);
+        IReadOnlyList<BranchInfo> branches = await GetBranchesCoreAsync(cancellationToken).ConfigureAwait(false);
         bool originOnly = !ContainsLocalBranch(branches, name);
-        if (originOnly
-            && (!ContainsOriginOnlyBranch(branches, name)
-                || !await CanCreateBranchCoreAsync(name, cancellationToken).ConfigureAwait(false)))
+        if (
+            originOnly
+            && (
+                !ContainsOriginOnlyBranch(branches, name)
+                || !await CanCreateBranchCoreAsync(name, cancellationToken).ConfigureAwait(false)
+            )
+        )
         {
             throw new ArgumentException(
                 "The branch must exactly name an existing local branch or a branch only origin has.",
-                nameof(name));
+                nameof(name)
+            );
         }
 
         RepositoryInfo repository = GetRepository();
@@ -250,11 +251,14 @@ internal sealed partial class GitCliVersionControlService
                 $"{OriginRefPrefix}{name}",
             ]
             : [.. s_lfsPathFilterOverrides, "switch", "--no-overwrite-ignore", name];
-        await runner.RunAsync(
-            repository,
-            arguments,
-            new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
-            cancellationToken).ConfigureAwait(false);
+        await runner
+            .RunAsync(
+                repository,
+                arguments,
+                new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -265,61 +269,45 @@ internal sealed partial class GitCliVersionControlService
         {
             throw new ArgumentException(
                 "The branch name must not be interpreted as a Git command-line option.",
-                nameof(name));
+                nameof(name)
+            );
         }
     }
 
-    private static bool ContainsLocalBranch(
-        IReadOnlyList<BranchInfo> branches,
-        string name)
+    private static bool ContainsLocalBranch(IReadOnlyList<BranchInfo> branches, string name)
     {
-        return branches.Any(branch =>
-            !branch.IsRemote
-            && string.Equals(branch.Name, name, StringComparison.Ordinal));
+        return branches.Any(branch => !branch.IsRemote && string.Equals(branch.Name, name, StringComparison.Ordinal));
     }
 
-    private static bool ContainsOriginOnlyBranch(
-        IReadOnlyList<BranchInfo> branches,
-        string name)
+    private static bool ContainsOriginOnlyBranch(IReadOnlyList<BranchInfo> branches, string name)
     {
-        return branches.Any(branch =>
-            branch.IsRemote
-            && string.Equals(branch.Name, name, StringComparison.Ordinal));
+        return branches.Any(branch => branch.IsRemote && string.Equals(branch.Name, name, StringComparison.Ordinal));
     }
 
-    private static bool BranchNamesConflict(
-        string existingName,
-        string candidateName,
-        StringComparison comparison)
+    private static bool BranchNamesConflict(string existingName, string candidateName, StringComparison comparison)
     {
         return string.Equals(existingName, candidateName, comparison)
-               || existingName.StartsWith($"{candidateName}/", comparison)
-               || candidateName.StartsWith($"{existingName}/", comparison);
+            || existingName.StartsWith($"{candidateName}/", comparison)
+            || candidateName.StartsWith($"{existingName}/", comparison);
     }
 
     private static async Task<bool> HasLooseBranchPathCollisionAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
         string candidateName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        string headsDirectory = await ResolveGitPathAsync(
-                repository,
-                runner,
-                "refs/heads",
-                cancellationToken)
+        string headsDirectory = await ResolveGitPathAsync(repository, runner, "refs/heads", cancellationToken)
             .ConfigureAwait(false);
-        string candidatePath = Path.Combine(
-            headsDirectory,
-            candidateName.Replace('/', Path.DirectorySeparatorChar));
+        string candidatePath = Path.Combine(headsDirectory, candidateName.Replace('/', Path.DirectorySeparatorChar));
         if (Path.Exists(candidatePath))
         {
             return true;
         }
 
         string? parent = Path.GetDirectoryName(candidatePath);
-        while (parent is not null
-               && !string.Equals(parent, headsDirectory, StringComparison.Ordinal))
+        while (parent is not null && !string.Equals(parent, headsDirectory, StringComparison.Ordinal))
         {
             if (File.Exists(parent))
             {

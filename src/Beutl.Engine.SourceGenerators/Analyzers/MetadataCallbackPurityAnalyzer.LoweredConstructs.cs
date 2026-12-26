@@ -16,7 +16,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         WithExpressionSyntax with,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
         ITypeSymbol? copiedType = model.GetTypeInfo(with.Expression, context.CancellationToken).Type;
         INamedTypeSymbol? made = null;
@@ -25,15 +26,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         {
             // A record copies itself through a virtual clone, so the copy constructor that runs is the one
             // of the type the value was made as.
-            made = FollowValueCreation(
-                context,
-                model,
-                body,
-                with.Expression,
-                with,
-                depth,
-                walked,
-                report);
+            made = FollowValueCreation(context, model, body, with.Expression, with, depth, walked, report);
             INamedTypeSymbol runs = made ?? copied;
 
             if (GetCopyConstructor(runs) is { } copy)
@@ -47,9 +40,11 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
         foreach (ExpressionSyntax assigned in with.Initializer.Expressions)
         {
-            if (assigned is AssignmentExpressionSyntax { Left: { } target }
+            if (
+                assigned is AssignmentExpressionSyntax { Left: { } target }
                 && model.GetSymbolInfo(target, context.CancellationToken).Symbol
-                    is IPropertySymbol { IsStatic: false, SetMethod: { } setter })
+                    is IPropertySymbol { IsStatic: false, SetMethod: { } setter }
+            )
             {
                 // The initializer assigns the clone, which is an instance of the type the value was made as,
                 // so a virtual init accessor runs as that type overrides it.
@@ -62,10 +57,11 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         }
     }
 
-    private static IMethodSymbol? GetCopyConstructor(INamedTypeSymbol type)
-        => type.InstanceConstructors.FirstOrDefault(
-            constructor => constructor.Parameters.Length == 1
-                           && SymbolEqualityComparer.Default.Equals(constructor.Parameters[0].Type, type));
+    private static IMethodSymbol? GetCopyConstructor(INamedTypeSymbol type) =>
+        type.InstanceConstructors.FirstOrDefault(constructor =>
+            constructor.Parameters.Length == 1
+            && SymbolEqualityComparer.Default.Equals(constructor.Parameters[0].Type, type)
+        );
 
     /// <summary>Follows the disposal a <c>using</c> scope runs when it ends.</summary>
     /// <remarks>
@@ -80,7 +76,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNode scope,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
         VariableDeclarationSyntax? declaration;
         ExpressionSyntax? resource;
@@ -109,15 +106,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
             INamedTypeSymbol? made = value is null
                 ? null
-                : FollowValueCreation(
-                    context,
-                    model,
-                    body,
-                    value,
-                    scope,
-                    depth,
-                    walked,
-                    report);
+                : FollowValueCreation(context, model, body, value, scope, depth, walked, report);
 
             // Resolved again on the made type rather than only mapped from the static one, because the made
             // type can reimplement the disposal interface with a body the static type's mapping never names.
@@ -130,7 +119,9 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             {
                 bool throughInterface =
                     context.Compilation.GetTypeByMetadataName(
-                        asynchronous ? AsyncDisposableTypeName : DisposableTypeName) is { } disposable
+                        asynchronous ? AsyncDisposableTypeName : DisposableTypeName
+                    )
+                        is { } disposable
                     && type.AllInterfaces.Contains(disposable, SymbolEqualityComparer.Default);
                 ReportOverridable(scope, type, runs, "method", report, throughInterface);
             }
@@ -168,10 +159,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     private static IMethodSymbol? GetDisposeMethod(
         SyntaxNodeAnalysisContext context,
         ITypeSymbol type,
-        bool asynchronous)
+        bool asynchronous
+    )
     {
-        if (type is INamedTypeSymbol named
-            && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        if (type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
         {
             type = named.TypeArguments[0];
         }
@@ -182,9 +173,11 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
         string disposableName = asynchronous ? AsyncDisposableTypeName : DisposableTypeName;
 
-        if (context.Compilation.GetTypeByMetadataName(disposableName) is { } disposable
+        if (
+            context.Compilation.GetTypeByMetadataName(disposableName) is { } disposable
             && disposable.GetMembers(name).FirstOrDefault() is { } declared
-            && type.FindImplementationForInterfaceMember(declared) is IMethodSymbol implementation)
+            && type.FindImplementationForInterfaceMember(declared) is IMethodSymbol implementation
+        )
         {
             return implementation;
         }
@@ -214,10 +207,13 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         CollectionExpressionSyntax collection,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
-        if (model.GetOperation(collection, context.CancellationToken)
-            is not ICollectionExpressionOperation { ConstructMethod: { } construct })
+        if (
+            model.GetOperation(collection, context.CancellationToken)
+            is not ICollectionExpressionOperation { ConstructMethod: { } construct }
+        )
         {
             return;
         }
@@ -228,14 +224,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             return;
         }
 
-        FollowCall(
-            context,
-            construct,
-            collection,
-            DescribeCallKind(construct),
-            depth,
-            walked,
-            report);
+        FollowCall(context, construct, collection, DescribeCallKind(construct), depth, walked, report);
     }
 
     /// <summary>Follows the handler an interpolated string is filled through.</summary>
@@ -249,7 +238,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         InterpolatedStringExpressionSyntax interpolated,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
         IOperation? operation = model.GetOperation(interpolated, context.CancellationToken);
 
@@ -273,20 +263,18 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
         foreach (IOperation part in creation.Descendants())
         {
-            if (part is not IInterpolatedStringAppendOperation
-                { AppendCall: IInvocationOperation { TargetMethod: { } appended } })
+            if (
+                part
+                is not IInterpolatedStringAppendOperation
+                {
+                    AppendCall: IInvocationOperation { TargetMethod: { } appended }
+                }
+            )
             {
                 continue;
             }
 
-            FollowCall(
-                context,
-                appended,
-                interpolated,
-                DescribeCallKind(appended),
-                depth,
-                walked,
-                report);
+            FollowCall(context, appended, interpolated, DescribeCallKind(appended), depth, walked, report);
         }
     }
 
@@ -302,7 +290,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         QueryExpressionSyntax query,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
         // The receiver the chain has yet to run its first operator on. A Cast on the query's own from
         // expression is that operator, and everything after it runs on what the Cast handed back.
@@ -312,8 +301,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         // source does not spell a receiver for.
         ITypeSymbol? previousResult = null;
 
-        foreach ((SyntaxNode node, ISymbol? chosen, ExpressionSyntax? cast) in
-                 GetQueryOperators(context, model, query))
+        foreach ((SyntaxNode node, ISymbol? chosen, ExpressionSyntax? cast) in GetQueryOperators(context, model, query))
         {
             if (chosen is not IMethodSymbol rewritten)
                 continue;
@@ -335,15 +323,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
             INamedTypeSymbol? made = on is null
                 ? null
-                : FollowValueCreation(
-                    context,
-                    model,
-                    body,
-                    on,
-                    node,
-                    depth,
-                    walked,
-                    report);
+                : FollowValueCreation(context, model, body, on, node, depth, walked, report);
 
             // An operator the chain runs on what the one before it handed back runs on exactly that type when
             // it is sealed, and may be an override that type declares.
@@ -380,12 +360,14 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     private static IEnumerable<(SyntaxNode Node, ISymbol? Chosen, ExpressionSyntax? Cast)> GetQueryOperators(
         SyntaxNodeAnalysisContext context,
         SemanticModel model,
-        QueryExpressionSyntax query)
+        QueryExpressionSyntax query
+    )
     {
         // The predicate is asked of the query itself before it is asked of anything inside it, so the
         // query has to answer for itself that its own clauses are to be read.
-        foreach (SyntaxNode node in query.DescendantNodes(
-            child => child == query || child is not QueryExpressionSyntax))
+        foreach (
+            SyntaxNode node in query.DescendantNodes(child => child == query || child is not QueryExpressionSyntax)
+        )
         {
             switch (node)
             {
@@ -400,7 +382,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
                 // A select or a group names the value it produces rather than the Select or GroupBy
                 // producing it, and an ordering names the key rather than the OrderBy or ThenBy it is
                 // handed to.
-                case SelectOrGroupClauseSyntax or OrderingSyntax:
+                case SelectOrGroupClauseSyntax
+                or OrderingSyntax:
                     yield return (node, model.GetSymbolInfo(node, context.CancellationToken).Symbol, null);
                     break;
             }
@@ -412,8 +395,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     /// Only a from and a join can be explicitly typed, and each runs its <c>Cast</c> on the sequence it
     /// introduces. Any other clause carries no <c>Cast</c>, so none of them has a source to name.
     /// </remarks>
-    private static ExpressionSyntax? GetCastSource(QueryClauseSyntax clause)
-        => clause switch
+    private static ExpressionSyntax? GetCastSource(QueryClauseSyntax clause) =>
+        clause switch
         {
             FromClauseSyntax from => from.Expression,
             JoinClauseSyntax join => join.InExpression,
@@ -432,7 +415,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         CommonForEachStatementSyntax loop,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
         ForEachStatementInfo iteration = model.GetForEachStatementInfo(loop);
         ITypeSymbol? sequence = model.GetTypeInfo(loop.Expression, context.CancellationToken).Type;
@@ -448,20 +432,21 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             loop,
             depth,
             walked,
-            report);
+            report
+        );
 
         IMethodSymbol? Follow(
             ITypeSymbol? receiver,
             INamedTypeSymbol? made,
             IMethodSymbol? member,
             string? kind = null,
-            INamedTypeSymbol? dispatch = null)
+            INamedTypeSymbol? dispatch = null
+        )
         {
             // A member reached through an interface is resolved on the type the value was made as, which can
             // reimplement the interface and run a body the static type's mapping never names.
-            ITypeSymbol? dispatchedOn = made is not null && member?.ContainingType is { TypeKind: TypeKind.Interface }
-                ? made
-                : receiver;
+            ITypeSymbol? dispatchedOn =
+                made is not null && member?.ContainingType is { TypeKind: TypeKind.Interface } ? made : receiver;
             if (RunsOn(dispatchedOn, member) is not { } bound)
                 return null;
 
@@ -477,7 +462,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
                     run,
                     kind,
                     report,
-                    member?.ContainingType is { TypeKind: TypeKind.Interface });
+                    member?.ContainingType is { TypeKind: TypeKind.Interface }
+                );
             }
 
             return run;
@@ -485,8 +471,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
         // An override can narrow GetEnumerator's return type. A sealed one is exactly the enumerator the loop
         // then advances, whatever the binder's declaration returned.
-        ITypeSymbol? advanced = Follow(sequence, madeSequence, iteration.GetEnumeratorMethod)?.ReturnType
-                                ?? enumerator;
+        ITypeSymbol? advanced = Follow(sequence, madeSequence, iteration.GetEnumeratorMethod)?.ReturnType ?? enumerator;
         INamedTypeSymbol? exactEnumerator =
             advanced is INamedTypeSymbol { IsSealed: true } narrowed
             && !SymbolEqualityComparer.Default.Equals(narrowed, enumerator)
@@ -499,11 +484,9 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             && !SymbolEqualityComparer.Default.Equals(unsealed, enumerator)
                 ? unsealed
                 : null;
-        Follow(
-            advanced, exactEnumerator, iteration.MoveNextMethod, dispatch: narrowedEnumerator);
+        Follow(advanced, exactEnumerator, iteration.MoveNextMethod, dispatch: narrowedEnumerator);
         Follow(advanced, exactEnumerator, iteration.CurrentProperty?.GetMethod, "property", narrowedEnumerator);
-        Follow(
-            advanced, exactEnumerator, iteration.DisposeMethod, dispatch: narrowedEnumerator);
+        Follow(advanced, exactEnumerator, iteration.DisposeMethod, dispatch: narrowedEnumerator);
 
         // An await foreach awaits what MoveNextAsync and DisposeAsync hand back, with no await written.
         if (iteration.IsAsynchronous)
@@ -540,21 +523,14 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNode node,
         int depth,
         Dictionary<ISymbol, int> walked,
-        Action<SyntaxNode, string, ISymbol, string> report)
+        Action<SyntaxNode, string, ISymbol, string> report
+    )
     {
         if (deconstruction.Method is { } deconstruct)
         {
             INamedTypeSymbol? made = value is null
                 ? null
-                : FollowValueCreation(
-                    context,
-                    model,
-                    body,
-                    value,
-                    node,
-                    depth,
-                    walked,
-                    report);
+                : FollowValueCreation(context, model, body, value, node, depth, walked, report);
             IMethodSymbol runs = RunsAsMade(made, deconstruct);
             string kind = DescribeCallKind(runs);
 
@@ -569,19 +545,31 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
         // Each nested part is deconstructed as the static type its slot hands out: a Deconstruct's out
         // parameter, or a tuple's element.
-        ImmutableArray<ITypeSymbol> parts = deconstruction.Method is { } method
-            ? method.Parameters.Skip(RunsAStaticMethod(method) && method.ReducedFrom is null ? 1 : 0)
-                .Select(static parameter => parameter.Type)
-                .ToImmutableArray()
+        ImmutableArray<ITypeSymbol> parts =
+            deconstruction.Method is { } method
+                ? method
+                    .Parameters.Skip(RunsAStaticMethod(method) && method.ReducedFrom is null ? 1 : 0)
+                    .Select(static parameter => parameter.Type)
+                    .ToImmutableArray()
             : receiver is INamedTypeSymbol { IsTupleType: true } tuple
                 ? tuple.TupleElements.Select(static element => element.Type).ToImmutableArray()
-                : ImmutableArray<ITypeSymbol>.Empty;
+            : ImmutableArray<ITypeSymbol>.Empty;
 
         for (int index = 0; index < deconstruction.Nested.Length; index++)
         {
             ITypeSymbol? part = parts.Length == deconstruction.Nested.Length ? parts[index] : null;
             FollowDeconstruction(
-                context, model, body, deconstruction.Nested[index], null, part, node, depth, walked, report);
+                context,
+                model,
+                body,
+                deconstruction.Nested[index],
+                null,
+                part,
+                node,
+                depth,
+                walked,
+                report
+            );
         }
     }
 }

@@ -33,55 +33,100 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
 
     public bool HasNode => _node is null or { IsInstalled: true };
     public RuntimeComponentStatus NodeStatus => _nodeInstaller?.Status ?? RuntimeComponentStatus.Idle;
-    public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
-    public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
+    public Func<
+        AgentPermissionRequest,
+        CancellationToken,
+        Task<AgentPermissionDecision>
+    >? PermissionHandler { get; set; }
+    public Func<
+        AgentUserQuestionRequest,
+        CancellationToken,
+        Task<IReadOnlyDictionary<string, string[]>>
+    >? QuestionHandler { get; set; }
 
     // For tests: the worker's process id and its embedded Node.
-    internal Task<AgentWorkerHealth> PingAsync(CancellationToken cancellationToken = default)
-        => RequestAsync<AgentWorkerHealth>("ping", null, cancellationToken);
+    internal Task<AgentWorkerHealth> PingAsync(CancellationToken cancellationToken = default) =>
+        RequestAsync<AgentWorkerHealth>("ping", null, cancellationToken);
 
     public async Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(
-        AgentModelListRequest request, CancellationToken cancellationToken = default)
-        => await RequestAsync<AgentModelDescriptor[]>("models/list", request, cancellationToken).ConfigureAwait(false);
+        AgentModelListRequest request,
+        CancellationToken cancellationToken = default
+    ) => await RequestAsync<AgentModelDescriptor[]>("models/list", request, cancellationToken).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
-        AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
-        => await RequestAsync<AgentComposerSuggestion[]>("suggestions/list", request, cancellationToken).ConfigureAwait(false);
+        AgentComposerSuggestionRequest request,
+        CancellationToken cancellationToken = default
+    ) =>
+        await RequestAsync<AgentComposerSuggestion[]>("suggestions/list", request, cancellationToken)
+            .ConfigureAwait(false);
 
     public async Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(
-        AgentUsageLimitRequest request, CancellationToken cancellationToken = default)
-        => await RequestAsync<AgentUsageLimit[]>("limits/read", request, cancellationToken).ConfigureAwait(false);
+        AgentUsageLimitRequest request,
+        CancellationToken cancellationToken = default
+    ) => await RequestAsync<AgentUsageLimit[]>("limits/read", request, cancellationToken).ConfigureAwait(false);
 
-    public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default)
-        => RequestAsync<string>("text/generate", request, cancellationToken);
+    public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default) =>
+        RequestAsync<string>("text/generate", request, cancellationToken);
 
     // For a message that the user has sent.
-    public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
-        => RequestAsync<AgentSessionInfo>("session/open", request, cancellationToken, isAskedFor: true);
+    public Task<AgentSessionInfo> OpenSessionAsync(
+        AgentSessionOpenRequest request,
+        CancellationToken cancellationToken = default
+    ) => RequestAsync<AgentSessionInfo>("session/open", request, cancellationToken, isAskedFor: true);
 
-    public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default)
-        => GetRunningWorker() is null ? CreateWorkerStartInfoAsync(isAskedFor, cancellationToken) : Task.CompletedTask;
+    public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default) =>
+        GetRunningWorker() is null ? CreateWorkerStartInfoAsync(isAskedFor, cancellationToken) : Task.CompletedTask;
 
     private async Task<TResult> RequestAsync<TResult>(
-        string method, object? request, CancellationToken cancellationToken, bool isAskedFor = false)
+        string method,
+        object? request,
+        CancellationToken cancellationToken,
+        bool isAskedFor = false
+    )
     {
         JsonElement? parameters = request is null ? null : AgentJson.ToElement(request);
         var worker = await GetWorkerAsync(isAskedFor, cancellationToken).ConfigureAwait(false);
-        return AgentJson.Read<TResult>(await worker.Rpc.RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false));
+        return AgentJson.Read<TResult>(
+            await worker.Rpc.RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false)
+        );
     }
 
-    public Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
-        => RunTurnOperationAsync<AgentTurnSummary>("turn/run", AgentJson.ToElement(request), request.ThreadId, request.TurnId, cancellationToken);
+    public Task<AgentTurnSummary> RunTurnAsync(
+        AgentTurnRequest request,
+        CancellationToken cancellationToken = default
+    ) =>
+        RunTurnOperationAsync<AgentTurnSummary>(
+            "turn/run",
+            AgentJson.ToElement(request),
+            request.ThreadId,
+            request.TurnId,
+            cancellationToken
+        );
 
-    public Task<AgentCompactionResult> CompactContextAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default)
-        => RunTurnOperationAsync<AgentCompactionResult>("turn/compact", AgentJson.ToElement(new { threadId, turnId }),
-            threadId, turnId, cancellationToken);
+    public Task<AgentCompactionResult> CompactContextAsync(
+        Guid threadId,
+        Guid turnId,
+        CancellationToken cancellationToken = default
+    ) =>
+        RunTurnOperationAsync<AgentCompactionResult>(
+            "turn/compact",
+            AgentJson.ToElement(new { threadId, turnId }),
+            threadId,
+            turnId,
+            cancellationToken
+        );
 
     private async Task<T> RunTurnOperationAsync<T>(
-        string method, JsonElement parameters, Guid threadId, Guid turnId, CancellationToken cancellationToken)
+        string method,
+        JsonElement parameters,
+        Guid threadId,
+        Guid turnId,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var worker = GetRunningWorker() ?? throw new AgentWorkerDisconnectedException("Open the agent session before starting a turn.");
+        var worker = GetRunningWorker()
+            ?? throw new AgentWorkerDisconnectedException("Open the agent session before starting a turn.");
         var running = worker.Rpc.RequestAsync(method, parameters, CancellationToken.None);
         try
         {
@@ -92,7 +137,8 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
             using var timeout = new CancellationTokenSource(s_shutdownTimeout);
             try
             {
-                await worker.Rpc.RequestAsync("turn/cancel", AgentJson.ToElement(new { threadId, turnId }), timeout.Token)
+                await worker
+                    .Rpc.RequestAsync("turn/cancel", AgentJson.ToElement(new { threadId, turnId }), timeout.Token)
                     .ConfigureAwait(false);
                 await running.WaitAsync(timeout.Token).ConfigureAwait(false);
             }
@@ -111,38 +157,75 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
         cancellationToken.ThrowIfCancellationRequested();
         if (GetRunningWorker() is not { } worker)
             return false;
-        var result = await worker.Rpc.RequestAsync("turn/steer", AgentJson.ToElement(request), cancellationToken).ConfigureAwait(false);
+        var result = await worker
+            .Rpc.RequestAsync("turn/steer", AgentJson.ToElement(request), cancellationToken)
+            .ConfigureAwait(false);
         return result.GetProperty("steered").GetBoolean();
     }
 
-    public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default)
-        => RequestIfRunningAsync("turn/cancel", new { threadId, turnId }, cancellationToken);
+    public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default) =>
+        RequestIfRunningAsync("turn/cancel", new { threadId, turnId }, cancellationToken);
 
     public async Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
-        Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default)
+        Guid threadId,
+        Guid turnId,
+        string toolCallId,
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (GetRunningWorker() is not { } worker)
             return AgentBackgroundStopResult.Unavailable;
-        var result = await worker.Rpc.RequestAsync("turn/stopTask", AgentJson.ToElement(new { threadId, turnId, toolCallId }),
-            cancellationToken).ConfigureAwait(false);
+        var result = await worker
+            .Rpc.RequestAsync(
+                "turn/stopTask",
+                AgentJson.ToElement(
+                    new
+                    {
+                        threadId,
+                        turnId,
+                        toolCallId,
+                    }
+                ),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return AgentJson.Read<AgentBackgroundStopResult>(result);
     }
 
-    public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default)
-        => RequestIfRunningAsync("session/setMode", new { threadId, mode }, cancellationToken);
+    public Task SetPermissionModeAsync(
+        Guid threadId,
+        AgentPermissionMode mode,
+        CancellationToken cancellationToken = default
+    ) => RequestIfRunningAsync("session/setMode", new { threadId, mode }, cancellationToken);
 
-    public Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default)
-        => RequestIfRunningAsync("session/setModel", new { threadId, model, reasoningEffort }, cancellationToken);
+    public Task SetModelAsync(
+        Guid threadId,
+        string? model,
+        string? reasoningEffort,
+        CancellationToken cancellationToken = default
+    ) =>
+        RequestIfRunningAsync(
+            "session/setModel",
+            new
+            {
+                threadId,
+                model,
+                reasoningEffort,
+            },
+            cancellationToken
+        );
 
-    public Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)
-        => RequestIfRunningAsync("session/close", new { threadId }, cancellationToken);
+    public Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default) =>
+        RequestIfRunningAsync("session/close", new { threadId }, cancellationToken);
 
     private async Task RequestIfRunningAsync<T>(string method, T request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (GetRunningWorker() is { } worker)
-            await worker.Rpc.RequestAsync(method, AgentJson.ToElement(request), cancellationToken).ConfigureAwait(false);
+            await worker
+                .Rpc.RequestAsync(method, AgentJson.ToElement(request), cancellationToken)
+                .ConfigureAwait(false);
     }
 
     private WorkerConnection? GetRunningWorker()
@@ -157,11 +240,15 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
     private async Task<WorkerConnection> GetWorkerAsync(bool isAskedFor, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return GetRunningWorker() ?? StartWorker(await CreateWorkerStartInfoAsync(isAskedFor, cancellationToken).ConfigureAwait(false));
+        return GetRunningWorker()
+            ?? StartWorker(await CreateWorkerStartInfoAsync(isAskedFor, cancellationToken).ConfigureAwait(false));
     }
 
     // Installs Node.js first when the worker needs it.
-    private async Task<ProcessStartInfo> CreateWorkerStartInfoAsync(bool isAskedFor, CancellationToken cancellationToken)
+    private async Task<ProcessStartInfo> CreateWorkerStartInfoAsync(
+        bool isAskedFor,
+        CancellationToken cancellationToken
+    )
     {
         var start = CreateStartInfo(AppContext.BaseDirectory);
         if (_nodeInstaller is { } installer)
@@ -187,14 +274,20 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
             if (GetRunningWorker() is { } existing)
                 return existing;
 
-            var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the agent worker.");
+            var process = Process.Start(start)
+                ?? throw new InvalidOperationException("Could not start the agent worker.");
             SafeFileHandle? job = null;
             try
             {
                 if (OperatingSystem.IsWindows())
                     job = AgentWorkerProcess.CreateJob(process);
 
-                var rpc = new AgentJsonRpc(process.StandardOutput, process.StandardInput, HandleRequestAsync, OnNotification);
+                var rpc = new AgentJsonRpc(
+                    process.StandardOutput,
+                    process.StandardInput,
+                    HandleRequestAsync,
+                    OnNotification
+                );
                 var worker = new WorkerConnection(process, job, rpc);
                 rpc.Start();
                 worker.Completion = ObserveAsync(worker);
@@ -228,8 +321,10 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
     {
         string location = Path.GetFullPath(applicationDirectory);
         string nested = Path.Combine(location, WorkerName);
-        return File.Exists(Path.Combine(nested, ExecutableName)) || File.Exists(Path.Combine(nested, WorkerName + ".dll"))
-            ? nested : location;
+        return
+            File.Exists(Path.Combine(nested, ExecutableName)) || File.Exists(Path.Combine(nested, WorkerName + ".dll"))
+            ? nested
+            : location;
     }
 
     internal static ProcessStartInfo CreateStartInfo(string applicationDirectory)
@@ -249,7 +344,7 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
             StandardOutputEncoding = encoding,
             StandardErrorEncoding = encoding,
             UseShellExecute = false,
-            CreateNoWindow = true
+            CreateNoWindow = true,
         };
 
         if (File.Exists(executable))
@@ -268,7 +363,11 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
         return start;
     }
 
-    private async Task<JsonElement?> HandleRequestAsync(string method, JsonElement? parameters, CancellationToken cancellationToken)
+    private async Task<JsonElement?> HandleRequestAsync(
+        string method,
+        JsonElement? parameters,
+        CancellationToken cancellationToken
+    )
     {
         // Host callbacks may synchronously dispatch to UI code. Keep the RPC reader free.
         await Task.Yield();
@@ -304,7 +403,11 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             // Every thread shares this connection, so one event from a newer provider must not end it.
-            _logger.LogWarning(ex, "Skipped an agent event of type {EventType} that could not be read.", EventType(parameters));
+            _logger.LogWarning(
+                ex,
+                "Skipped an agent event of type {EventType} that could not be read.",
+                EventType(parameters)
+            );
             return;
         }
 
@@ -319,9 +422,12 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
     }
 
     // Only a string type is a protocol name; anything else could carry provider content into the log.
-    private static string? EventType(JsonElement? parameters)
-        => parameters is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("type", out var type)
-            && type.ValueKind == JsonValueKind.String ? type.GetString() : null;
+    private static string? EventType(JsonElement? parameters) =>
+        parameters is { ValueKind: JsonValueKind.Object } value
+        && value.TryGetProperty("type", out var type)
+        && type.ValueKind == JsonValueKind.String
+            ? type.GetString()
+            : null;
 
     private async Task ObserveAsync(WorkerConnection worker)
     {
@@ -388,7 +494,8 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
             await worker.Rpc.RequestAsync("shutdown", null, timeout.Token).ConfigureAwait(false);
             worker.Process.StandardInput.Close();
         }
-        catch (Exception ex) when (ex is AgentRpcException or IOException or InvalidOperationException or OperationCanceledException)
+        catch (Exception ex)
+            when (ex is AgentRpcException or IOException or InvalidOperationException or OperationCanceledException)
         {
             _logger.LogDebug(ex, "The agent worker did not acknowledge shutdown.");
             worker.Terminate();

@@ -13,9 +13,7 @@ public abstract class EditorExtension : ViewExtension
     /// <remarks>See docs/extension-authoring/avalonia-12-migration.md for the migration steps.</remarks>
     public abstract FAIconSource? GetIcon();
 
-    public abstract bool TryCreateEditor(
-        CoreObject obj,
-        [NotNullWhen(true)] out Control? editor);
+    public abstract bool TryCreateEditor(CoreObject obj, [NotNullWhen(true)] out Control? editor);
 
     /// <summary>
     /// Creates the editor context for <paramref name="obj"/>.
@@ -34,7 +32,8 @@ public abstract class EditorExtension : ViewExtension
     public abstract bool TryCreateContext(
         CoreObject obj,
         IEditorContextServices services,
-        [NotNullWhen(true)] out IEditorContext? context);
+        [NotNullWhen(true)] out IEditorContext? context
+    );
 
     public virtual bool IsSupported(string? file)
     {

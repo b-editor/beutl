@@ -33,7 +33,8 @@ public sealed class RenderContractPrimitiveTests
             Assert.That(() => RenderValueCardinality.Range(2, 1), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(
                 () => default(RenderValueCardinality).ThrowIfUninitialized("cardinality"),
-                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("cardinality"));
+                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("cardinality")
+            );
         });
     }
 
@@ -59,11 +60,15 @@ public sealed class RenderContractPrimitiveTests
         Assert.Multiple(() =>
         {
             Assert.That(() => TargetRegion.Region(Rect.Invalid), Throws.TypeOf<ArgumentException>());
-            Assert.That(() => TargetRegion.Region(new Rect(0, 0, float.PositiveInfinity, 1)), Throws.TypeOf<ArgumentException>());
+            Assert.That(
+                () => TargetRegion.Region(new Rect(0, 0, float.PositiveInfinity, 1)),
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(() => TargetRegion.Region(new Rect(0, 0, -1, 1)), Throws.TypeOf<ArgumentException>());
             Assert.That(
                 () => default(TargetRegion).ThrowIfUninitialized("region"),
-                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("region"));
+                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("region")
+            );
         });
     }
 
@@ -88,7 +93,8 @@ public sealed class RenderContractPrimitiveTests
     {
         RenderBoundsContract contract = RenderBoundsContract.Create(
             static input => input.Inflate(new Thickness(2, 3)),
-            static output => output.Inflate(new Thickness(4, 5)));
+            static output => output.Inflate(new Thickness(4, 5))
+        );
         var bounds = new Rect(10, 20, 30, 40);
 
         Assert.Multiple(() =>
@@ -97,17 +103,25 @@ public sealed class RenderContractPrimitiveTests
             Assert.That(contract.GetRequiredInputBounds(bounds), Is.EqualTo(bounds.Inflate(new Thickness(4, 5))));
             Assert.That(contract.RequiresFullInput, Is.False);
             Assert.That(
-                RenderBoundsContract.CreateFullInput(static input => input.Translate(new Vector(3, 4)))
+                RenderBoundsContract
+                    .CreateFullInput(static input => input.Translate(new Vector(3, 4)))
                     .RequiresFullInput,
-                Is.True);
+                Is.True
+            );
             Assert.That(
-                () => RenderBoundsContract.Create(static _ => Rect.Invalid, static value => value)
-                    .TransformBounds(bounds),
-                Throws.TypeOf<InvalidOperationException>());
+                () =>
+                    RenderBoundsContract
+                        .Create(static _ => Rect.Invalid, static value => value)
+                        .TransformBounds(bounds),
+                Throws.TypeOf<InvalidOperationException>()
+            );
             Assert.That(
-                () => RenderBoundsContract.Create(static value => value, static _ => Rect.Invalid)
-                    .GetRequiredInputBounds(bounds),
-                Throws.TypeOf<InvalidOperationException>());
+                () =>
+                    RenderBoundsContract
+                        .Create(static value => value, static _ => Rect.Invalid)
+                        .GetRequiredInputBounds(bounds),
+                Throws.TypeOf<InvalidOperationException>()
+            );
         });
     }
 
@@ -118,19 +132,21 @@ public sealed class RenderContractPrimitiveTests
         {
             Assert.That(
                 () => RenderBoundsContract.Create(null!, static value => value),
-                Throws.TypeOf<ArgumentNullException>());
+                Throws.TypeOf<ArgumentNullException>()
+            );
             Assert.That(
                 () => RenderBoundsContract.Create(static value => value, null!),
-                Throws.TypeOf<ArgumentNullException>());
-            Assert.That(
-                () => RenderBoundsContract.CreateFullInput(null!),
-                Throws.TypeOf<ArgumentNullException>());
+                Throws.TypeOf<ArgumentNullException>()
+            );
+            Assert.That(() => RenderBoundsContract.CreateFullInput(null!), Throws.TypeOf<ArgumentNullException>());
             Assert.That(
                 () => default(RenderBoundsContract).TransformBounds(Rect.Empty),
-                Throws.TypeOf<InvalidOperationException>());
+                Throws.TypeOf<InvalidOperationException>()
+            );
             Assert.That(
                 () => default(RenderBoundsContract).ThrowIfUninitialized("bounds"),
-                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("bounds"));
+                Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("bounds")
+            );
         });
     }
 }

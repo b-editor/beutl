@@ -183,8 +183,11 @@ public class MaterialTextureColorSpaceTests
         {
             Assert.That(maxValue, Is.GreaterThan(0.1f), "The sphere must be lit for the comparison to mean anything.");
             // 8-bit maps quantize to 1/255, and a 128 normal map tilts the normal by under half a degree.
-            Assert.That(maxDelta, Is.LessThan(0.05f),
-                "A uniform texture map must shade like the scalar factor it encodes.");
+            Assert.That(
+                maxDelta,
+                Is.LessThan(0.05f),
+                "A uniform texture map must shade like the scalar factor it encodes."
+            );
         }
     }
 }

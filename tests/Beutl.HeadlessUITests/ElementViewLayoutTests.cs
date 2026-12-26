@@ -41,9 +41,19 @@ public class ElementViewLayoutTests
             try
             {
                 (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(name);
-                await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(2));
+                await TestShell.AddElementAsync(
+                    editor,
+                    () => new RectShape(),
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(2)
+                );
 
-                var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 800 };
+                var window = new Window
+                {
+                    Content = new EditView { DataContext = editor },
+                    Width = 1200,
+                    Height = 800,
+                };
                 window.Show();
                 HeadlessTestHelpers.Render(5);
 
@@ -75,8 +85,11 @@ public class ElementViewLayoutTests
         double labelLeftInset = scope.Part("textBlock").TranslatePoint(new Point(0, 0), scope.Part("border"))!.Value.X;
 
         // A 6px margin on top of the 1px border stroke clears the 4px corner arc.
-        Assert.That(labelLeftInset, Is.EqualTo(7).Within(0.5),
-            $"Label left inset was {labelLeftInset}; expected 7 (1px border stroke + 6px margin).");
+        Assert.That(
+            labelLeftInset,
+            Is.EqualTo(7).Within(0.5),
+            $"Label left inset was {labelLeftInset}; expected 7 (1px border stroke + 6px margin)."
+        );
     }
 
     [AvaloniaTest]
@@ -97,8 +110,11 @@ public class ElementViewLayoutTests
 
         // Asserted against the glyph's measured width rather than a reserved constant, so growing
         // the glyph's FontSize fails here instead of silently overlapping the name.
-        Assert.That(labelLeft, Is.GreaterThanOrEqualTo(glyphRight),
-            $"The name overlaps the lock glyph: glyph ends at {glyphRight}, label starts at {labelLeft}.");
+        Assert.That(
+            labelLeft,
+            Is.GreaterThanOrEqualTo(glyphRight),
+            $"The name overlaps the lock glyph: glyph ends at {glyphRight}, label starts at {labelLeft}."
+        );
     }
 
     [AvaloniaTest]
@@ -116,16 +132,22 @@ public class ElementViewLayoutTests
         // shift that renaming actually shows.
         ((ElementViewModel)scope.Element.DataContext!).RenameRequested();
         HeadlessTestHelpers.Render(5);
-        Assert.That(textBox.IsVisible && textBox.IsFocused, Is.True,
-            "Rename did not put the focused editor on screen, so this comparison would prove nothing.");
+        Assert.That(
+            textBox.IsVisible && textBox.IsFocused,
+            Is.True,
+            "Rename did not put the focused editor on screen, so this comparison would prove nothing."
+        );
 
         TextPresenter presenter = textBox.GetVisualDescendants().OfType<TextPresenter>().First();
         double editInset = presenter.TranslatePoint(new Point(0, 0), border)!.Value.X;
 
-        Assert.That(editInset, Is.EqualTo(labelInset).Within(0.5),
+        Assert.That(
+            editInset,
+            Is.EqualTo(labelInset).Within(0.5),
             $"Renaming must not shift the name horizontally: label at {labelInset}px, edit text at "
-            + $"{editInset}px (off by {editInset - labelInset}px). Check ElementNameTextBoxTheme's "
-            + "Padding against the label's Margin.");
+                + $"{editInset}px (off by {editInset - labelInset}px). Check ElementNameTextBoxTheme's "
+                + "Padding against the label's Margin."
+        );
     }
 
     [AvaloniaTest]
@@ -139,24 +161,38 @@ public class ElementViewLayoutTests
         var mediaClip = (Border)scope.Part("mediaClip");
         Assert.Multiple(() =>
         {
-            Assert.That(outer.CornerRadius, Is.EqualTo(new CornerRadius(4)),
-                "Elements must keep the timeline's tighter rounding.");
-            Assert.That(outer.ClipToBounds, Is.True,
-                "The clip's Border must clip its children, or renaming paints the focus accent into the corner.");
-            Assert.That(mediaClip.CornerRadius, Is.EqualTo(new CornerRadius(3)),
-                "Media host must round to the clip's inner radius.");
-            Assert.That(mediaClip.ClipToBounds, Is.True,
-                "Media host must clip its children to the rounded rect.");
+            Assert.That(
+                outer.CornerRadius,
+                Is.EqualTo(new CornerRadius(4)),
+                "Elements must keep the timeline's tighter rounding."
+            );
+            Assert.That(
+                outer.ClipToBounds,
+                Is.True,
+                "The clip's Border must clip its children, or renaming paints the focus accent into the corner."
+            );
+            Assert.That(
+                mediaClip.CornerRadius,
+                Is.EqualTo(new CornerRadius(3)),
+                "Media host must round to the clip's inner radius."
+            );
+            Assert.That(mediaClip.ClipToBounds, Is.True, "Media host must clip its children to the rounded rect.");
         });
 
         Control thumbnailStrip = scope.Part("thumbnailStrip");
         Control waveform = scope.Part("waveformControl");
         Assert.Multiple(() =>
         {
-            Assert.That(thumbnailStrip.GetVisualAncestors(), Does.Contain(mediaClip),
-                "The thumbnail strip must sit inside the rounded media host.");
-            Assert.That(waveform.GetVisualAncestors(), Does.Contain(mediaClip),
-                "The waveform must sit inside the rounded media host.");
+            Assert.That(
+                thumbnailStrip.GetVisualAncestors(),
+                Does.Contain(mediaClip),
+                "The thumbnail strip must sit inside the rounded media host."
+            );
+            Assert.That(
+                waveform.GetVisualAncestors(),
+                Does.Contain(mediaClip),
+                "The waveform must sit inside the rounded media host."
+            );
         });
     }
 }

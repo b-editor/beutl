@@ -55,7 +55,7 @@ public sealed class ShaderUniformWriter
     {
         ThrowIfInactive();
         return _value
-               ?? throw new InvalidOperationException("A shader uniform binder must set its writer exactly once.");
+            ?? throw new InvalidOperationException("A shader uniform binder must set its writer exactly once.");
     }
 
     internal void Deactivate() => _active = false;

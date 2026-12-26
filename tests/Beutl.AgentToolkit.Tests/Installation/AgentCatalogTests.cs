@@ -13,7 +13,8 @@ public sealed class AgentCatalogTests
             Assert.That(AgentCatalog.Agents, Is.Not.Empty);
             Assert.That(
                 AgentCatalog.Agents.Select(a => a.Id).Distinct().Count(),
-                Is.EqualTo(AgentCatalog.Agents.Count));
+                Is.EqualTo(AgentCatalog.Agents.Count)
+            );
             Assert.That(AgentCatalog.Agents.All(a => a.DisplayName.Length > 0), Is.True);
         });
     }
@@ -60,10 +61,12 @@ public sealed class AgentCatalogTests
         {
             Assert.That(
                 agent.SkillsDirectory(AgentInstallScope.Project),
-                Is.EqualTo(Path.Combine(".claude", "skills")));
+                Is.EqualTo(Path.Combine(".claude", "skills"))
+            );
             Assert.That(
                 agent.SubagentsDirectory(AgentInstallScope.Project),
-                Is.EqualTo(Path.Combine(".claude", "agents")));
+                Is.EqualTo(Path.Combine(".claude", "agents"))
+            );
             Assert.That(agent.Mcp(AgentInstallScope.Project)!.ConfigFileName, Is.EqualTo(".mcp.json"));
             Assert.That(agent.Mcp(AgentInstallScope.Project)!.ServersPropertyName, Is.EqualTo("mcpServers"));
             // ~/.claude.json is app-managed state; user scope goes through `claude mcp add`.
@@ -130,13 +133,13 @@ public sealed class AgentCatalogTests
         {
             Assert.That(
                 agent.SkillsDirectory(AgentInstallScope.Project),
-                Is.EqualTo(Path.Combine(".agents", "skills")));
-            Assert.That(
-                agent.SkillsDirectory(AgentInstallScope.Global),
-                Is.EqualTo(Path.Combine(".agents", "skills")));
+                Is.EqualTo(Path.Combine(".agents", "skills"))
+            );
+            Assert.That(agent.SkillsDirectory(AgentInstallScope.Global), Is.EqualTo(Path.Combine(".agents", "skills")));
             Assert.That(
                 agent.SubagentsDirectory(AgentInstallScope.Global),
-                Is.EqualTo(Path.Combine(".codex", "agents")));
+                Is.EqualTo(Path.Combine(".codex", "agents"))
+            );
             Assert.That(agent.SubagentFormat, Is.EqualTo(SubagentFileFormat.CodexToml));
             foreach (AgentInstallScope scope in Enum.GetValues<AgentInstallScope>())
             {

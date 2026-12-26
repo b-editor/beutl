@@ -61,7 +61,7 @@ internal sealed class ColorSwatchPanel : Panel
             Key.Right => index + 1,
             Key.Up => index - Columns,
             Key.Down => index + Columns,
-            _ => null
+            _ => null,
         };
         if (index < 0 || target is not { } next)
         {

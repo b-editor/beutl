@@ -42,10 +42,14 @@ public class PreviewFrameCacheSizingTests
         {
             var panel = new Size(panelWidth, panelWidth * 1080f / 1920f);
             PixelSize? size = PreviewFrameCacheSizing.DeriveCacheSize(panel, Frame);
-            if (size is not { } cache) continue;
+            if (size is not { } cache)
+                continue;
 
-            Assert.That(cache.Width, Is.GreaterThanOrEqualTo((int)panel.Width),
-                $"panel {panelWidth}px would be upscaled from a {cache.Width}px entry");
+            Assert.That(
+                cache.Width,
+                Is.GreaterThanOrEqualTo((int)panel.Width),
+                $"panel {panelWidth}px would be upscaled from a {cache.Width}px entry"
+            );
         }
     }
 

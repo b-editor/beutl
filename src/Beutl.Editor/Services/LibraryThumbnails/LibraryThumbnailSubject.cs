@@ -36,7 +36,9 @@ internal sealed class LibraryThumbnailSubject : IDisposable
     private const int ProbeSize = 640;
 
     // Allow room for effect inputs and conservative output bounds before falling back to the probe.
-    private static readonly BufferDimensionBudget s_objectRasterBudget = BufferDimensionBudget.Named(MaxPictureSize * 2);
+    private static readonly BufferDimensionBudget s_objectRasterBudget = BufferDimensionBudget.Named(
+        MaxPictureSize * 2
+    );
 
     // The room a thumbnail leaves around an object, as a share of its larger side, so a shadow or an outline an
     // effect adds shows.
@@ -83,7 +85,10 @@ internal sealed class LibraryThumbnailSubject : IDisposable
     /// <paramref name="frame"/>.
     /// </summary>
     public static Task<LibraryThumbnailSubject?> FromFrameAsync(
-        Ref<Bitmap>? frame, PixelSize frameSize, CancellationToken cancellationToken = default)
+        Ref<Bitmap>? frame,
+        PixelSize frameSize,
+        CancellationToken cancellationToken = default
+    )
     {
         if (frame == null)
             return Task.FromResult<LibraryThumbnailSubject?>(null);
@@ -97,7 +102,8 @@ internal sealed class LibraryThumbnailSubject : IDisposable
                 Picture? picture = TryKeep(TryCopy(frame.Value), frameSize.ToSize(1), crop: null);
                 // The frame comes in from nothing, which every transition shows, a slide included, and goes out the same
                 // way played backwards.
-                return (LibraryThumbnailSubject?)new LibraryThumbnailSubject(picture, frameSize.ToSize(1), from: null, to: picture);
+                return (LibraryThumbnailSubject?)
+                    new LibraryThumbnailSubject(picture, frameSize.ToSize(1), from: null, to: picture);
             }
         });
     }
@@ -115,7 +121,8 @@ internal sealed class LibraryThumbnailSubject : IDisposable
         Element element,
         MediaTime time,
         Guid? hiddenObjectId = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -127,10 +134,12 @@ internal sealed class LibraryThumbnailSubject : IDisposable
             () =>
             {
                 (Picture? Picture, Size Area) captured = CaptureObject(copy);
-                return (LibraryThumbnailSubject?)new LibraryThumbnailSubject(captured.Picture, captured.Area, null, null);
+                return (LibraryThumbnailSubject?)
+                    new LibraryThumbnailSubject(captured.Picture, captured.Area, null, null);
             },
             DispatchPriority.Low,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -138,7 +147,11 @@ internal sealed class LibraryThumbnailSubject : IDisposable
     /// what a picker for the transition there shows transitions between. A side with no element is empty.
     /// </summary>
     public static async Task<LibraryThumbnailSubject?> CaptureEdgeAsync(
-        SceneRenderServices services, Element element, ElementEdge edge, CancellationToken cancellationToken = default)
+        SceneRenderServices services,
+        Element element,
+        ElementEdge edge,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -151,7 +164,8 @@ internal sealed class LibraryThumbnailSubject : IDisposable
         (Picture? From, Picture? To) sides = await RenderThread.Dispatcher.InvokeAsync(
             () => (CaptureFrame(from), CaptureFrame(to)),
             DispatchPriority.Low,
-            cancellationToken);
+            cancellationToken
+        );
         return new LibraryThumbnailSubject(null, default, sides.From, sides.To);
     }
 
@@ -194,7 +208,11 @@ internal sealed class LibraryThumbnailSubject : IDisposable
         }
 
         var content = new Rect(
-            covered.X / probeScale, covered.Y / probeScale, covered.Width / probeScale, covered.Height / probeScale);
+            covered.X / probeScale,
+            covered.Y / probeScale,
+            covered.Width / probeScale,
+            covered.Height / probeScale
+        );
         float scale = Math.Clamp(MaxPictureSize / Math.Max(content.Width, content.Height), probeScale, 1f);
         Bitmap? bitmap = probe;
         PixelRect? area = covered;
@@ -225,7 +243,12 @@ internal sealed class LibraryThumbnailSubject : IDisposable
     // copy keeps the live element out of a second scene. It drops the element's transitions, which would fade it in or
     // out at the edge it is drawn at, and keeps its times, so an animation on the scene's clock reads the time the
     // project shows.
-    private static Copy? CopyAlone(SceneRenderServices services, Element element, MediaTime time, Guid? hiddenObjectId = null)
+    private static Copy? CopyAlone(
+        SceneRenderServices services,
+        Element element,
+        MediaTime time,
+        Guid? hiddenObjectId = null
+    )
     {
         try
         {
@@ -251,7 +274,10 @@ internal sealed class LibraryThumbnailSubject : IDisposable
                 at = end - start > EdgeInset ? end - EdgeInset : start;
 
             Scene scene = LibraryThumbnailRenderer.CreateScene(
-                frameSize, end > MediaTime.Zero ? end : MediaTime.FromSeconds(1), copy);
+                frameSize,
+                end > MediaTime.Zero ? end : MediaTime.FromSeconds(1),
+                copy
+            );
             return new Copy(services, scene, at);
         }
         catch (Exception ex)
@@ -285,8 +311,15 @@ internal sealed class LibraryThumbnailSubject : IDisposable
         try
         {
             using var compositor = new SceneCompositor(copy.Scene, copy.Services);
-            using RenderNodeRasterization rasterization = RasterizeObject(compositor.EvaluateGraphics(copy.Time), scale);
-            bitmap = rasterization.Bitmap?.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            using RenderNodeRasterization rasterization = RasterizeObject(
+                compositor.EvaluateGraphics(copy.Time),
+                scale
+            );
+            bitmap = rasterization.Bitmap?.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.Srgb
+            );
             return true;
         }
         catch (Exception ex)
@@ -299,7 +332,10 @@ internal sealed class LibraryThumbnailSubject : IDisposable
     }
 
     internal static RenderNodeRasterization RasterizeObject(
-        CompositionFrame frame, float scale, IRenderTargetFactory? targetFactory = null)
+        CompositionFrame frame,
+        float scale,
+        IRenderTargetFactory? targetFactory = null
+    )
     {
         Size sceneSize = frame.Size.ToSize(1);
         using var root = new ContainerRenderNode();
@@ -315,15 +351,19 @@ internal sealed class LibraryThumbnailSubject : IDisposable
         }
 
         // Rasterize selects the graph's output bounds and starts with a transparent target.
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(default, sceneSize),
-            OutputScale = scale,
-            MaxWorkingScale = WorkingScaleCeiling.Preview(scale),
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, targetFactory);
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(default, sceneSize),
+                OutputScale = scale,
+                MaxWorkingScale = WorkingScaleCeiling.Preview(scale),
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            targetFactory
+        );
         return renderer.Rasterize(requestOptions: null, executionTargetBudget: s_objectRasterBudget);
     }
 
@@ -349,9 +389,12 @@ internal sealed class LibraryThumbnailSubject : IDisposable
                     Math.Max(1, (int)MathF.Round(converted.Height * scale)),
                     SKColorType.Bgra8888,
                     SKAlphaType.Premul,
-                    converted.SKBitmap.ColorSpace);
+                    converted.SKBitmap.ColorSpace
+                );
                 SKBitmap? scaled = converted.SKBitmap.Resize(
-                    info, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+                    info,
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+                );
                 return scaled == null ? null : Bitmap.FromFixedLayout(scaled);
             }
             finally
@@ -394,7 +437,8 @@ internal sealed class LibraryThumbnailSubject : IDisposable
                 : Picture.TryOpen(
                     UriHelper.CreateBase64DataUri("image/png", data.ToArray()),
                     new PixelSize(picture.Width, picture.Height),
-                    size);
+                    size
+                );
         }
         catch (Exception ex)
         {
@@ -410,7 +454,10 @@ internal sealed class LibraryThumbnailSubject : IDisposable
     // The smallest rectangle holding every pixel that is not clear, or null when all are.
     private static PixelRect? FindCovered(Bitmap bitmap)
     {
-        int left = bitmap.Width, top = bitmap.Height, right = -1, bottom = -1;
+        int left = bitmap.Width,
+            top = bitmap.Height,
+            right = -1,
+            bottom = -1;
         int bytesPerPixel = bitmap.BytesPerPixel;
         for (int y = 0; y < bitmap.Height; y++)
         {

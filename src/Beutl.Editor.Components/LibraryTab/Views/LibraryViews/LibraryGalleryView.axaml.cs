@@ -15,9 +15,7 @@ public partial class LibraryGalleryView : UserControl
     private IDisposable? _preview;
 
     public LibraryGalleryView()
-        : this(KnownLibraryItemFormats.FilterEffect)
-    {
-    }
+        : this(KnownLibraryItemFormats.FilterEffect) { }
 
     public LibraryGalleryView(string format)
     {
@@ -62,8 +60,10 @@ public partial class LibraryGalleryView : UserControl
 
     private async void OnTilePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(Sections).Properties.IsLeftButtonPressed
-            || (e.Source as StyledElement)?.DataContext is not LibraryGalleryItemViewModel tile)
+        if (
+            !e.GetCurrentPoint(Sections).Properties.IsLeftButtonPressed
+            || (e.Source as StyledElement)?.DataContext is not LibraryGalleryItemViewModel tile
+        )
         {
             return;
         }

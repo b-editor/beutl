@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
@@ -44,7 +43,8 @@ public class HitTestRenderScaleTests
     public void CapturedDepthAlignsWithTheVisibleForwardPass()
     {
         var graphics = VulkanTestEnvironment.EnsureAvailable();
-        if (!graphics.Supports3DRendering) Assert.Ignore("3D rendering is unavailable.");
+        if (!graphics.Supports3DRendering)
+            Assert.Ignore("3D rendering is unavailable.");
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var context = CompositionContext.Default;
@@ -53,7 +53,13 @@ public class HitTestRenderScaleTests
             {
                 Radius = { Value = 0.55f },
                 Position = { Value = new Vector3(0, 0.9f, 0) },
-                Material = { Value = new Beutl.Graphics3D.Materials.UnlitMaterial { AlphaMode = { Value = Beutl.Graphics3D.Materials.AlphaMode.Opaque } } }
+                Material =
+                {
+                    Value = new Beutl.Graphics3D.Materials.UnlitMaterial
+                    {
+                        AlphaMode = { Value = Beutl.Graphics3D.Materials.AlphaMode.Opaque },
+                    },
+                },
             };
             scene.Camera.Value = new PerspectiveCamera { Position = { Value = new Vector3(0, 0, 5) } };
             scene.Objects.Add(sphere);
@@ -79,11 +85,21 @@ public class HitTestRenderScaleTests
             using (var image = surface!.Snapshot())
             using (var pixels = SkiaSharp.SKBitmap.FromImage(image))
             {
-                var visible = Enumerable.Range(0, depth.Length).Where(i => pixels.GetPixel(i % size.Width, i / size.Width).Red > 200).ToArray();
+                var visible = Enumerable
+                    .Range(0, depth.Length)
+                    .Where(i => pixels.GetPixel(i % size.Width, i / size.Width).Red > 200)
+                    .ToArray();
                 Assert.That(visible.Length, Is.GreaterThan(8));
-                Assert.That(visible.All(i => depth[i] < 1), Is.True, "Even the forward material's depth must line up with the color output.");
+                Assert.That(
+                    visible.All(i => depth[i] < 1),
+                    Is.True,
+                    "Even the forward material's depth must line up with the color output."
+                );
                 int interior = visible[visible.Length / 2];
-                Assert.That(depth[(size.Height - 1 - interior / size.Width) * size.Width + interior % size.Width], Is.EqualTo(1));
+                Assert.That(
+                    depth[(size.Height - 1 - interior / size.Width) * size.Width + interior % size.Width],
+                    Is.EqualTo(1)
+                );
             }
 
             renderer.Resize(64, 48);
@@ -138,8 +154,11 @@ public class HitTestRenderScaleTests
             var logicalCenter = new Point(LogicalWidth / 2f, LogicalHeight / 2f);
             Object3D.Resource hit = renderer.HitTestWithPath(logicalCenter).Last();
 
-            Assert.That(hit, Is.SameAs(sphere),
-                $"the live Renderer3D.HitTestWithPath must hit the centred sphere at render scale {scale}");
+            Assert.That(
+                hit,
+                Is.SameAs(sphere),
+                $"the live Renderer3D.HitTestWithPath must hit the centred sphere at render scale {scale}"
+            );
 
             sphere.Dispose();
             camera.Dispose();

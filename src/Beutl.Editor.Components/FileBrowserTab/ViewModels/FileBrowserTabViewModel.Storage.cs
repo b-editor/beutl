@@ -19,20 +19,24 @@ public sealed partial class FileBrowserTabViewModel
         StorageProviders = registry?.Providers ?? [];
         ActiveStorageProvider.DisposeWith(_disposables);
         StorageBrowser.DisposeWith(_disposables);
-        IsStorageView = ActiveStorageProvider.Select(provider => provider != null)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        StorageNavigation = StorageBrowser.Select(browser => browser as IFileBrowserStorageNavigation)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        IsStorageView = ActiveStorageProvider
+            .Select(provider => provider != null)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        StorageNavigation = StorageBrowser
+            .Select(browser => browser as IFileBrowserStorageNavigation)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
     }
 
     public void OpenStorage(IFileBrowserStorageProvider provider)
     {
-        if (_disposed
-            || !StorageProviders.Any(item => ReferenceEquals(item, provider)))
+        if (_disposed || !StorageProviders.Any(item => ReferenceEquals(item, provider)))
             return;
 
         CloseProjectAssets();
-        if (ReferenceEquals(ActiveStorageProvider.Value, provider)) return;
+        if (ReferenceEquals(ActiveStorageProvider.Value, provider))
+            return;
         ShowLocalFiles();
         try
         {
@@ -53,13 +57,16 @@ public sealed partial class FileBrowserTabViewModel
         {
             ShowLocalFiles();
             _logger.LogError(ex, "Failed to open storage provider {ProviderId}.", provider.Id);
-            _editorContext.GetRequiredService<INotificationService>().ShowError(provider.DisplayName, Strings.StorageProviderOpenFailed);
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(provider.DisplayName, Strings.StorageProviderOpenFailed);
         }
     }
 
     public void ShowLocalFiles()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         CloseProjectAssets();
         CloseStorageBrowser();
     }

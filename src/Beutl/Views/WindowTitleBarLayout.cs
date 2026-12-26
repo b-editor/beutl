@@ -11,8 +11,13 @@ internal static class WindowTitleBarLayout
 {
     // On macOS the native menu bar has the menus and the traffic lights the left end; keepsPointer exempts a press from dragging.
     public static void UseMacOSLayout(
-        Visual view, Grid titlebar, Control windowIcon, Control menuBar, Control notificationPanel,
-        Func<PointerPressedEventArgs, bool>? keepsPointer = null)
+        Visual view,
+        Grid titlebar,
+        Control windowIcon,
+        Control menuBar,
+        Control notificationPanel,
+        Func<PointerPressedEventArgs, bool>? keepsPointer = null
+    )
     {
         windowIcon.IsVisible = false;
         menuBar.IsVisible = false;

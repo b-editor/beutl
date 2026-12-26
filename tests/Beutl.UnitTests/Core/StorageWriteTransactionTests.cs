@@ -29,10 +29,13 @@ public class StorageWriteTransactionTests
         DateTime lastWrite = File.GetLastWriteTimeUtc(path);
         byte[] original = File.ReadAllBytes(path);
         int replacements = 0;
-        using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, target) =>
-        {
-            if (step == StorageWriteStep.Replace && target == path) replacements++;
-        });
+        using var faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, target) =>
+            {
+                if (step == StorageWriteStep.Replace && target == path)
+                    replacements++;
+            }
+        );
 
         CoreSerializer.StoreToUri(element, element.Uri);
 
@@ -65,10 +68,13 @@ public class StorageWriteTransactionTests
         File.SetLastWriteTimeUtc(project.Uri.LocalPath, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         DateTime projectStamp = File.GetLastWriteTimeUtc(project.Uri.LocalPath);
         var replaced = new List<string>();
-        using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Replace) replaced.Add(path);
-        });
+        using var faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Replace)
+                    replaced.Add(path);
+            }
+        );
 
         element.Name.Value = "after";
         CoreSerializer.StoreToUri(project, project.Uri);
@@ -116,16 +122,22 @@ public class StorageWriteTransactionTests
         CoreSerializer.StoreToUri(project, project.Uri);
         File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         bool inspected = false;
-        using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, target) =>
-        {
-            if (OperatingSystem.IsWindows() || step != StorageWriteStep.Replace || target != path) return;
-            string temporary = Directory.GetFiles(_directory, "private.bep.*.tmp").Single();
-            Assert.That(File.GetUnixFileMode(temporary), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
-            Assert.That(File.ReadAllText(temporary), Does.Contain("after"));
-            // The publisher must observe a permission change made while serialization ran.
-            File.SetUnixFileMode(path, expectedMode);
-            inspected = true;
-        });
+        using var faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, target) =>
+            {
+                if (OperatingSystem.IsWindows() || step != StorageWriteStep.Replace || target != path)
+                    return;
+                string temporary = Directory.GetFiles(_directory, "private.bep.*.tmp").Single();
+                Assert.That(
+                    File.GetUnixFileMode(temporary),
+                    Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite)
+                );
+                Assert.That(File.ReadAllText(temporary), Does.Contain("after"));
+                // The publisher must observe a permission change made while serialization ran.
+                File.SetUnixFileMode(path, expectedMode);
+                inspected = true;
+            }
+        );
         project.Name.Value = "after";
 
         CoreSerializer.StoreToUri(project, project.Uri);
@@ -146,12 +158,15 @@ public class StorageWriteTransactionTests
             return;
         }
         string path = CreateFile("private.json", "original");
-        const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite;
+        const UnixFileMode mode =
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite;
         File.SetUnixFileMode(path, mode);
         using var transaction = StorageWriteTransaction.Begin();
         Replace(path, "changed");
-        if (destinationRemoved) File.Delete(path);
-        else File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        if (destinationRemoved)
+            File.Delete(path);
+        else
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
         Assert.That(transaction.Rollback(), Is.True);
 
@@ -170,7 +185,11 @@ public class StorageWriteTransactionTests
         }
         string path = PathOf("private.belm");
         var scene = new Beutl.ProjectSystem.Scene(64, 64, "scene");
-        var element = new Beutl.ProjectSystem.Element { Uri = new Uri(path), Length = { Value = MediaTime.FromSeconds(2) } };
+        var element = new Beutl.ProjectSystem.Element
+        {
+            Uri = new Uri(path),
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         scene.Children.Add(element);
         CoreSerializer.StoreToUri(element, element.Uri);
         const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -181,8 +200,10 @@ public class StorageWriteTransactionTests
         autoSave.SaveObjects([element]);
 
         Assert.That(File.GetUnixFileMode(path), Is.EqualTo(mode));
-        Assert.That(CoreSerializer.RestoreFromUri<Beutl.ProjectSystem.Element>(element.Uri).Start.Value,
-            Is.EqualTo(MediaTime.FromSeconds(1)));
+        Assert.That(
+            CoreSerializer.RestoreFromUri<Beutl.ProjectSystem.Element>(element.Uri).Start.Value,
+            Is.EqualTo(MediaTime.FromSeconds(1))
+        );
     }
 
     [Test]
@@ -218,12 +239,15 @@ public class StorageWriteTransactionTests
     {
         string path = CreateFile("deleted.json", "before");
         const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, mode);
-        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, file) =>
-        {
-            if (restoreFails && step == StorageWriteStep.Restore && file == path)
-                throw new IOException("The folder is locked.");
-        });
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(path, mode);
+        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, file) =>
+            {
+                if (restoreFails && step == StorageWriteStep.Restore && file == path)
+                    throw new IOException("The folder is locked.");
+            }
+        );
         bool restored;
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
@@ -240,7 +264,8 @@ public class StorageWriteTransactionTests
             if (!restoreFails)
             {
                 Assert.That(File.ReadAllText(path), Is.EqualTo("before"));
-                if (!OperatingSystem.IsWindows()) Assert.That(File.GetUnixFileMode(path), Is.EqualTo(mode));
+                if (!OperatingSystem.IsWindows())
+                    Assert.That(File.GetUnixFileMode(path), Is.EqualTo(mode));
             }
         });
     }
@@ -281,11 +306,13 @@ public class StorageWriteTransactionTests
         string first = CreateFile("first.belm", "first-before");
         string second = CreateFile("second.belm", "second-before");
         var restorations = new List<string>();
-        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Restore)
-                restorations.Add(path);
-        });
+        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Restore)
+                    restorations.Add(path);
+            }
+        );
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
         {
@@ -312,11 +339,13 @@ public class StorageWriteTransactionTests
         string unrestorable = CreateFile("first.belm", "first-before");
         string restorable = CreateFile("second.belm", "second-before");
         string created = PathOf("third.belm");
-        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Restore && path == unrestorable)
-                throw new IOException("The sidecar is locked.");
-        });
+        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Restore && path == unrestorable)
+                    throw new IOException("The sidecar is locked.");
+            }
+        );
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
         {
@@ -341,11 +370,13 @@ public class StorageWriteTransactionTests
     {
         string gate = CreateFile("project.bep", "gate-before");
         string sidecar = CreateFile("element.belm", "sidecar-before");
-        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Restore && path == gate)
-                throw new IOException("The project file is locked.");
-        });
+        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Restore && path == gate)
+                    throw new IOException("The project file is locked.");
+            }
+        );
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
         {
@@ -367,11 +398,13 @@ public class StorageWriteTransactionTests
         string projectPath = CreateFile("project.bep", "project-before");
         string sidecar = CreateFile("element.belm", "sidecar-before");
         var project = new Project { Uri = new Uri(projectPath) };
-        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Restore && path == sidecar)
-                throw new IOException("The sidecar is locked.");
-        });
+        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Restore && path == sidecar)
+                    throw new IOException("The sidecar is locked.");
+            }
+        );
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
         {
@@ -388,11 +421,13 @@ public class StorageWriteTransactionTests
     {
         string collision = CreateFile("collision.belm", "theirs");
         string injected = CreateFile("injected.belm", "before");
-        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Replace && path == injected)
-                throw new IOException("The disk is full.");
-        });
+        using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Replace && path == injected)
+                    throw new IOException("The disk is full.");
+            }
+        );
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
         {
@@ -433,22 +468,21 @@ public class StorageWriteTransactionTests
     [Test]
     public void ParallelWorkers_JournalIntoTheTransactionOfTheirFlow()
     {
-        string[] paths = Enumerable.Range(0, 32)
+        string[] paths = Enumerable
+            .Range(0, 32)
             .Select(index => CreateFile($"element-{index}.belm", $"before-{index}"))
             .ToArray();
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
         {
-            Parallel.ForEach(
-                paths,
-                new ParallelOptions { MaxDegreeOfParallelism = 8 },
-                path => Replace(path, "after"));
+            Parallel.ForEach(paths, new ParallelOptions { MaxDegreeOfParallelism = 8 }, path => Replace(path, "after"));
             Assert.That(transaction.Rollback(), Is.True);
         }
 
         Assert.That(
             paths.Select(File.ReadAllText),
-            Is.EqualTo(Enumerable.Range(0, 32).Select(index => $"before-{index}")));
+            Is.EqualTo(Enumerable.Range(0, 32).Select(index => $"before-{index}"))
+        );
     }
 
     [Test]
@@ -565,23 +599,26 @@ public class StorageWriteTransactionTests
     [Test]
     public void Batch_TakesTheWritesOfParallelWorkersAndRollsThemBack()
     {
-        string[] paths = Enumerable.Range(0, 32)
+        string[] paths = Enumerable
+            .Range(0, 32)
             .Select(index => CreateFile($"element-{index}.belm", $"before-{index}"))
             .ToArray();
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
         {
-            transaction.WriteInBatch(() => Parallel.ForEach(
-                paths,
-                new ParallelOptions { MaxDegreeOfParallelism = 8 },
-                path => WriteJson(path, "after")));
+            transaction.WriteInBatch(() =>
+                Parallel.ForEach(paths, new ParallelOptions { MaxDegreeOfParallelism = 8 }, path =>
+                    WriteJson(path, "after")
+                )
+            );
             Assert.That(paths.Select(File.ReadAllText), Is.All.EqualTo("\"after\""));
             Assert.That(transaction.Rollback(), Is.True);
         }
 
         Assert.That(
             paths.Select(File.ReadAllText),
-            Is.EqualTo(Enumerable.Range(0, 32).Select(index => $"before-{index}")));
+            Is.EqualTo(Enumerable.Range(0, 32).Select(index => $"before-{index}"))
+        );
     }
 
     [Test]
@@ -609,11 +646,13 @@ public class StorageWriteTransactionTests
         string existing = CreateFile("existing.belm", "before");
         using StorageWriteTransaction transaction = StorageWriteTransaction.Begin();
 
-        Assert.Throws<IOException>(() => transaction.WriteInBatch(() =>
-        {
-            WriteJson(existing, "after");
-            throw new IOException("The next write failed.");
-        }));
+        Assert.Throws<IOException>(() =>
+            transaction.WriteInBatch(() =>
+            {
+                WriteJson(existing, "after");
+                throw new IOException("The next write failed.");
+            })
+        );
 
         Assert.Multiple(() =>
         {
@@ -632,17 +671,24 @@ public class StorageWriteTransactionTests
         bool restored;
 
         using (StorageWriteTransaction transaction = StorageWriteTransaction.Begin())
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, target) =>
-               {
-                   if (step == StorageWriteStep.Replace && target == second) throw new IOException("The move failed.");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, target) =>
+                {
+                    if (step == StorageWriteStep.Replace && target == second)
+                        throw new IOException("The move failed.");
+                }
+            )
+        )
         {
-            Assert.Throws<IOException>(() => transaction.WriteInBatch(() =>
-            {
-                WriteJson(first, "after");
-                WriteJson(second, "after");
-                WriteJson(third, "after");
-            }));
+            Assert.Throws<IOException>(() =>
+                transaction.WriteInBatch(() =>
+                {
+                    WriteJson(first, "after");
+                    WriteJson(second, "after");
+                    WriteJson(third, "after");
+                })
+            );
             Assert.That(File.ReadAllText(first), Is.EqualTo("\"after\""));
             restored = transaction.Rollback();
         }
@@ -689,7 +735,9 @@ public class StorageWriteTransactionTests
             WriteJson(Path.Combine(nested, "third.belm"), "after");
         });
 
-        StorageWriteStep[] flushes = OperatingSystem.IsMacOS() ? [StorageWriteStep.FlushDevice, StorageWriteStep.FlushDevice] : [];
+        StorageWriteStep[] flushes = OperatingSystem.IsMacOS()
+            ? [StorageWriteStep.FlushDevice, StorageWriteStep.FlushDevice]
+            : [];
         Assert.That(steps, Is.EqualTo(flushes.Concat(Enumerable.Repeat(StorageWriteStep.Replace, 3))));
     }
 
@@ -699,7 +747,8 @@ public class StorageWriteTransactionTests
         using StorageWriteTransaction transaction = StorageWriteTransaction.Begin();
 
         transaction.WriteInBatch(() =>
-            Assert.Throws<InvalidOperationException>(() => transaction.WriteInBatch(() => { })));
+            Assert.Throws<InvalidOperationException>(() => transaction.WriteInBatch(() => { }))
+        );
     }
 
     [Test]
@@ -751,18 +800,15 @@ public class StorageWriteTransactionTests
         return path;
     }
 
-    private static void WriteJson(string path, string contents, bool isCompatibilityGate = false)
-        => JsonHelper.WriteAtomically(
+    private static void WriteJson(string path, string contents, bool isCompatibilityGate = false) =>
+        JsonHelper.WriteAtomically(
             path,
             writer => writer.WriteStringValue(contents),
             journal: true,
-            isCompatibilityGate: isCompatibilityGate);
+            isCompatibilityGate: isCompatibilityGate
+        );
 
-    private static void Replace(
-        string path,
-        string contents,
-        bool overwrite = true,
-        bool isCompatibilityGate = false)
+    private static void Replace(string path, string contents, bool overwrite = true, bool isCompatibilityGate = false)
     {
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         File.WriteAllText(temporary, contents);

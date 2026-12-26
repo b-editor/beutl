@@ -29,8 +29,13 @@ using AvaloniaBitmap = Avalonia.Media.Imaging.Bitmap;
 namespace Beutl.AgentHost;
 
 internal sealed partial class BeutlAgentWorkspaceHost(
-    AgentRuntimeManager runtime, AgentHostEndpoint endpoint, AiAgentConfig config, string beutlHome,
-    Func<SettingsDialogViewModel>? createDialog = null, IAgentNotificationSoundPlayer? soundPlayer = null) : IAgentWorkspaceHost
+    AgentRuntimeManager runtime,
+    AgentHostEndpoint endpoint,
+    AiAgentConfig config,
+    string beutlHome,
+    Func<SettingsDialogViewModel>? createDialog = null,
+    IAgentNotificationSoundPlayer? soundPlayer = null
+) : IAgentWorkspaceHost
 {
     private static readonly ILogger s_logger = Log.CreateLogger<BeutlAgentWorkspaceHost>();
     private readonly AgentAttachmentStore _attachmentStore = new(beutlHome);
@@ -38,10 +43,14 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public AgentThreadSessionHub ThreadSessions { get; } = new(beutlHome, soundPlayer);
     public IProperty<bool> FollowLiveMcpEdits => config.FollowLiveMcpEdits;
     public string DefaultProviderId => config.DefaultRuntimeProviderId.Value?.Trim() ?? "";
-    public string? DefaultModel => string.IsNullOrWhiteSpace(config.DefaultModel.Value) ? null : config.DefaultModel.Value.Trim();
-    public string? DefaultReasoningEffort => string.IsNullOrWhiteSpace(config.DefaultReasoningEffort.Value)
-        ? null : config.DefaultReasoningEffort.Value.Trim();
-    public AgentPermissionMode DefaultPermissionMode => AgentRuntimeConfiguration.ParsePermissionMode(config.DefaultPermissionMode.Value);
+    public string? DefaultModel =>
+        string.IsNullOrWhiteSpace(config.DefaultModel.Value) ? null : config.DefaultModel.Value.Trim();
+    public string? DefaultReasoningEffort =>
+        string.IsNullOrWhiteSpace(config.DefaultReasoningEffort.Value)
+            ? null
+            : config.DefaultReasoningEffort.Value.Trim();
+    public AgentPermissionMode DefaultPermissionMode =>
+        AgentRuntimeConfiguration.ParsePermissionMode(config.DefaultPermissionMode.Value);
     public bool SteerOnSend => config.SteerOnSend.Value;
     public AgentComposerSendKey ComposerSendKey => config.ComposerSendKey.Value;
     public bool SuggestNextMessage => config.SuggestNextMessage.Value;
@@ -55,11 +64,18 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     // The settings an Agent tab reads while it runs; a change to any other setting needs no tab to react.
     private static readonly HashSet<string> s_runtimeSettings =
     [
-        nameof(AiAgentConfig.DefaultRuntimeProviderId), nameof(AiAgentConfig.DefaultPermissionMode),
-        nameof(AiAgentConfig.DefaultModel), nameof(AiAgentConfig.DefaultReasoningEffort), nameof(AiAgentConfig.SteerOnSend),
-        nameof(AiAgentConfig.ComposerSendKey), nameof(AiAgentConfig.SuggestNextMessage), nameof(AiAgentConfig.EnableNotifications),
-        nameof(AiAgentConfig.EnableNotificationSound), nameof(AiAgentConfig.ClaudeCodeExecutablePath),
-        nameof(AiAgentConfig.CodexExecutablePath), nameof(AiAgentConfig.CustomRuntimeProvidersJson)
+        nameof(AiAgentConfig.DefaultRuntimeProviderId),
+        nameof(AiAgentConfig.DefaultPermissionMode),
+        nameof(AiAgentConfig.DefaultModel),
+        nameof(AiAgentConfig.DefaultReasoningEffort),
+        nameof(AiAgentConfig.SteerOnSend),
+        nameof(AiAgentConfig.ComposerSendKey),
+        nameof(AiAgentConfig.SuggestNextMessage),
+        nameof(AiAgentConfig.EnableNotifications),
+        nameof(AiAgentConfig.EnableNotificationSound),
+        nameof(AiAgentConfig.ClaudeCodeExecutablePath),
+        nameof(AiAgentConfig.CodexExecutablePath),
+        nameof(AiAgentConfig.CustomRuntimeProvidersJson),
     ];
     private EventHandler<PropertyChangedEventArgs>? _runtimeSettingsChanged;
 
@@ -98,8 +114,10 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     {
         try
         {
-            return AgentRuntimeConfiguration.GetProviders(config,
-                AgentRuntimeConfiguration.ReadCustomProviders(config.CustomRuntimeProvidersJson.Value));
+            return AgentRuntimeConfiguration.GetProviders(
+                config,
+                AgentRuntimeConfiguration.ReadCustomProviders(config.CustomRuntimeProvidersJson.Value)
+            );
         }
         catch (JsonException ex)
         {
@@ -120,9 +138,13 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         string path = Path.GetFullPath(uri.LocalPath);
         if (project is not null)
         {
-            runtime.SetProjectScenes(path, project.Items.OfType<Scene>()
-                .Where(item => item.Uri is { IsFile: true })
-                .Select(item => item.Uri!.LocalPath));
+            runtime.SetProjectScenes(
+                path,
+                project
+                    .Items.OfType<Scene>()
+                    .Where(item => item.Uri is { IsFile: true })
+                    .Select(item => item.Uri!.LocalPath)
+            );
         }
 
         return new AgentTabViewModel(this, editor, path);
@@ -137,8 +159,13 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     }
 
     public async Task<AgentTurnSummary> RunTurnAsync(
-        IEditorContext? editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
+        IEditorContext? editor,
+        string projectPath,
+        AgentProviderDescriptor provider,
+        AgentTurnRequest request,
+        AgentTurnCallbacks callbacks,
+        CancellationToken cancellationToken
+    )
     {
         // Null when no editor of the project is open, as for a phone's turn in a project loaded in the background.
         var edit = (EditViewModel?)editor;
@@ -150,17 +177,37 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             // Before the scene is looked at, which can change during a download.
             await runtime.PrepareAsync(isAskedFor: true, cancellationToken);
             prepared = await PrepareRequestAsync(edit, projectPath, request, cancellationToken);
-            servers = await GetMcpServersAsync(request.ThreadId,
-                message => callbacks.Timeline(new AgentErrorNotice(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, message,
-                    AgentDiagnosticKind.McpUnavailable)),
-                cancellationToken);
+            servers = await GetMcpServersAsync(
+                request.ThreadId,
+                message =>
+                    callbacks.Timeline(
+                        new AgentErrorNotice(
+                            request.ThreadId,
+                            request.TurnId,
+                            DateTimeOffset.UtcNow,
+                            message,
+                            AgentDiagnosticKind.McpUnavailable
+                        )
+                    ),
+                cancellationToken
+            );
         }
-        var turn = await Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            if (edit is not null)
-                EnsureEditorAvailable(edit);
-            return endpoint.TurnHistory.TryBegin(request.ThreadId, request.TurnId, edit?.HistoryManager, projectPath, edit);
-        }, DispatcherPriority.Normal, cancellationToken) ?? throw new InvalidOperationException(AgentStrings.ThreadBusy);
+        var turn = await Dispatcher.UIThread.InvokeAsync(
+            () =>
+            {
+                if (edit is not null)
+                    EnsureEditorAvailable(edit);
+                return endpoint.TurnHistory.TryBegin(
+                    request.ThreadId,
+                    request.TurnId,
+                    edit?.HistoryManager,
+                    projectPath,
+                    edit
+                );
+            },
+            DispatcherPriority.Normal,
+            cancellationToken
+        ) ?? throw new InvalidOperationException(AgentStrings.ThreadBusy);
 
         runtime.PredictsNextMessages = SuggestNextMessage;
         try
@@ -169,12 +216,20 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         }
         finally
         {
-            var (edited, scenes) = await Dispatcher.UIThread.InvokeAsync(() => (endpoint.TurnHistory.Finish(turn), turn.CaptureScenes()));
+            var (edited, scenes) = await Dispatcher.UIThread.InvokeAsync(() =>
+                (endpoint.TurnHistory.Finish(turn), turn.CaptureScenes())
+            );
             int count = edited.Sum(edit => edit.Count);
             if (count > 0)
             {
-                var entry = new AgentTurnHistoryRecorded(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, count,
-                    turn.Changes.ToArray(), await DescribeEditsAsync(request.TurnId, edited, scenes));
+                var entry = new AgentTurnHistoryRecorded(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    count,
+                    turn.Changes.ToArray(),
+                    await DescribeEditsAsync(request.TurnId, edited, scenes)
+                );
                 try
                 {
                     await runtime.RecordTurnHistoryAsync(projectPath, entry);
@@ -182,8 +237,14 @@ internal sealed partial class BeutlAgentWorkspaceHost(
                 catch (Exception ex)
                 {
                     s_logger.LogWarning(ex, "Could not save the agent turn's history count.");
-                    callbacks.Timeline(new AgentErrorNotice(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                        AgentStrings.HistorySaveFailed));
+                    callbacks.Timeline(
+                        new AgentErrorNotice(
+                            request.ThreadId,
+                            request.TurnId,
+                            DateTimeOffset.UtcNow,
+                            AgentStrings.HistorySaveFailed
+                        )
+                    );
                 }
                 callbacks.Timeline(entry);
             }
@@ -191,45 +252,80 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     }
 
     public async Task<bool> SteerTurnAsync(
-        IEditorContext? editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
+        IEditorContext? editor,
+        string projectPath,
+        AgentTurnRequest request,
+        CancellationToken cancellationToken
+    )
     {
         var prepared = await PrepareRequestAsync((EditViewModel?)editor, projectPath, request, cancellationToken);
         return await runtime.SteerTurnAsync(prepared, cancellationToken);
     }
 
     private async Task<AgentTurnRequest> PrepareRequestAsync(
-        EditViewModel? edit, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
+        EditViewModel? edit,
+        string projectPath,
+        AgentTurnRequest request,
+        CancellationToken cancellationToken
+    )
     {
-        IReadOnlyList<AgentAttachedFile> attachments =
-            request.Attachments?.Select(attachment => new AgentAttachedFile(
-                attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray() ?? [];
+        IReadOnlyList<AgentAttachedFile> attachments = request
+            .Attachments?.Select(attachment => new AgentAttachedFile(
+                attachment.Path,
+                attachment.MediaType,
+                attachment.Label,
+                attachment.Detail
+            ))
+            .ToArray()
+            ?? [];
         var context = await Dispatcher.UIThread.InvokeAsync(
-            () => CaptureContext(edit, request.ThreadId, projectPath, request.IncludeSceneContext ?? true, attachments,
-                request.Mentions),
-            DispatcherPriority.Normal, cancellationToken);
+            () =>
+                CaptureContext(
+                    edit,
+                    request.ThreadId,
+                    projectPath,
+                    request.IncludeSceneContext ?? true,
+                    attachments,
+                    request.Mentions
+                ),
+            DispatcherPriority.Normal,
+            cancellationToken
+        );
         return request with
         {
             Context = context,
-            BundledSkills = ResolveBundledSkills(request.Text, OptionalSkillGroups)
+            BundledSkills = ResolveBundledSkills(request.Text, OptionalSkillGroups),
         };
     }
 
     public async Task<AgentThreadMetadata> CompactContextAsync(
-        string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
+        string projectPath,
+        Guid threadId,
+        AgentProviderDescriptor provider,
+        AgentTurnCallbacks callbacks,
+        CancellationToken cancellationToken
+    )
     {
         var servers = await GetMcpServersAsync(threadId, null, cancellationToken);
         runtime.PredictsNextMessages = SuggestNextMessage;
-        return await runtime.CompactContextAsync(projectPath, threadId, provider, servers, callbacks, cancellationToken);
+        return await runtime.CompactContextAsync(
+            projectPath,
+            threadId,
+            provider,
+            servers,
+            callbacks,
+            cancellationToken
+        );
     }
 
-    public Task<AgentAttachedFile> SavePastedImageAsync(AvaloniaBitmap image, CancellationToken cancellationToken)
-        => _attachmentStore.SavePastedImageAsync(image, cancellationToken);
+    public Task<AgentAttachedFile> SavePastedImageAsync(AvaloniaBitmap image, CancellationToken cancellationToken) =>
+        _attachmentStore.SavePastedImageAsync(image, cancellationToken);
 
-    public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken)
-        => _attachmentStore.SavePastedTextAsync(text, cancellationToken);
+    public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken) =>
+        _attachmentStore.SavePastedTextAsync(text, cancellationToken);
 
-    public Task<AgentAttachedFile> SaveFrameImageAsync(byte[] image, CancellationToken cancellationToken)
-        => _attachmentStore.SaveAsync("frame-", ".jpg", "image/jpeg", stream => stream.Write(image), cancellationToken);
+    public Task<AgentAttachedFile> SaveFrameImageAsync(byte[] image, CancellationToken cancellationToken) =>
+        _attachmentStore.SaveAsync("frame-", ".jpg", "image/jpeg", stream => stream.Write(image), cancellationToken);
 
     public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
 
@@ -244,42 +340,82 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         await edit.Player.Pause();
         double seconds = (edit.Player.CurrentFrame.Value - edit.Scene.Start.Value).ToSeconds();
         using var frame = await editor.GetRequiredService<IFullScaleFrameRenderer>().DrawFrameAtFullScale();
-        var file = await _attachmentStore.SaveAsync("frame-", ".png", "image/png", stream =>
+        var file = await _attachmentStore.SaveAsync(
+            "frame-",
+            ".png",
+            "image/png",
+            stream =>
+            {
+                if (!frame.Save(stream, EncodedImageFormat.Png))
+                    throw new IOException(AgentStrings.FrameCaptureFailed);
+            },
+            cancellationToken
+        );
+        return file with
         {
-            if (!frame.Save(stream, EncodedImageFormat.Png))
-                throw new IOException(AgentStrings.FrameCaptureFailed);
-        }, cancellationToken);
-        return file with { Label = string.Format(AgentStrings.FrameAt, Math.Round(seconds, 3)), Detail = edit.Scene.Name.Value };
+            Label = string.Format(AgentStrings.FrameAt, Math.Round(seconds, 3)),
+            Detail = edit.Scene.Name.Value,
+        };
     }
 
-    public bool CanRevertTurn(IEditorContext editor, Guid turnId)
-        => editor is EditViewModel edit && IsAvailable(edit)
-            && endpoint.TurnHistory.HistoriesToRevert(turnId).Any(target => target.History is { } history && CanRevert(history, turnId));
+    public bool CanRevertTurn(IEditorContext editor, Guid turnId) =>
+        editor is EditViewModel edit
+        && IsAvailable(edit)
+        && endpoint
+            .TurnHistory.HistoriesToRevert(turnId)
+            .Any(target => target.History is { } history && CanRevert(history, turnId));
 
-    private bool CanRevert(HistoryManager history, Guid turnId)
-        => IsAvailable(endpoint.FindEditor(history)) && endpoint.TurnHistory.CanRevert(history, turnId);
+    private bool CanRevert(HistoryManager history, Guid turnId) =>
+        IsAvailable(endpoint.FindEditor(history)) && endpoint.TurnHistory.CanRevert(history, turnId);
 
     // Reverts the turn in every scene whose history still allows it; the scenes it cannot reach keep the turn's edits.
-    public Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
-        => RevertAsync(editor, endpoint.TurnHistory.HistoriesToRevert(turnId),
-            history => CanRevert(history, turnId), history => endpoint.TurnHistory.Revert(history, turnId), cancellationToken);
+    public Task<AgentTurnRevert> RevertTurnAsync(
+        IEditorContext editor,
+        Guid turnId,
+        CancellationToken cancellationToken
+    ) =>
+        RevertAsync(
+            editor,
+            endpoint.TurnHistory.HistoriesToRevert(turnId),
+            history => CanRevert(history, turnId),
+            history => endpoint.TurnHistory.Revert(history, turnId),
+            cancellationToken
+        );
 
-    public Task<AgentTurnRevert> RevertTurnsAsync(IEditorContext editor, IReadOnlySet<Guid> turnIds, CancellationToken cancellationToken)
+    public Task<AgentTurnRevert> RevertTurnsAsync(
+        IEditorContext editor,
+        IReadOnlySet<Guid> turnIds,
+        CancellationToken cancellationToken
+    )
     {
-        (HistoryManager? History, string Scene)[] scenes = [.. HistoriesOf(turnIds).Where(scene =>
-            IsLost(scene.History) || AgentTurnHistoryTracker.FindApplied(scene.History, turnIds).Length > 0)];
+        (HistoryManager? History, string Scene)[] scenes =
+        [
+            .. HistoriesOf(turnIds)
+                .Where(scene =>
+                    IsLost(scene.History) || AgentTurnHistoryTracker.FindApplied(scene.History, turnIds).Length > 0
+                ),
+        ];
         // The conversation goes back with all of the scenes or not at all, so none is undone while another cannot be.
         if (scenes.Any(scene => scene.History is not { } history || !IsAvailable(endpoint.FindEditor(history))))
             return Task.FromResult(new AgentTurnRevert(AgentTurnRevertResult.Unavailable, []));
         if (scenes.Any(scene => !AgentTurnHistoryTracker.CanRevert(scene.History!, turnIds)))
             return Task.FromResult(new AgentTurnRevert(AgentTurnRevertResult.HistoryChanged, []));
-        return RevertAsync(editor, scenes, history => AgentTurnHistoryTracker.CanRevert(history, turnIds),
-            history => AgentTurnHistoryTracker.Revert(history, turnIds), cancellationToken);
+        return RevertAsync(
+            editor,
+            scenes,
+            history => AgentTurnHistoryTracker.CanRevert(history, turnIds),
+            history => AgentTurnHistoryTracker.Revert(history, turnIds),
+            cancellationToken
+        );
     }
 
     private async Task<AgentTurnRevert> RevertAsync(
-        IEditorContext editor, IReadOnlyList<(HistoryManager? History, string Scene)> scenes,
-        Func<HistoryManager, bool> canRevert, Func<HistoryManager, AgentTurnRevertResult> revert, CancellationToken cancellationToken)
+        IEditorContext editor,
+        IReadOnlyList<(HistoryManager? History, string Scene)> scenes,
+        Func<HistoryManager, bool> canRevert,
+        Func<HistoryManager, AgentTurnRevertResult> revert,
+        CancellationToken cancellationToken
+    )
     {
         if (editor is not EditViewModel edit || !IsAvailable(edit))
             return new(AgentTurnRevertResult.Unavailable, []);
@@ -293,20 +429,28 @@ internal sealed partial class BeutlAgentWorkspaceHost(
                 result = await owner.ExecuteGuardedHistoryMutationAsync(
                     () => canRevert(history),
                     () => owner.IsEnabled.Value ? revert(history) : AgentTurnRevertResult.Unavailable,
-                    cancellationToken);
+                    cancellationToken
+                );
             }
             results.Add((scene, result));
         }
 
-        string[] unreverted = [.. results.Where(item => item.Result != AgentTurnRevertResult.Reverted).Select(item => item.Scene)];
+        string[] unreverted =
+        [
+            .. results.Where(item => item.Result != AgentTurnRevertResult.Reverted).Select(item => item.Scene),
+        ];
         if (results.Count == 0)
             return new(AgentTurnRevertResult.Unavailable, []);
         if (unreverted.Length == 0)
             return new(AgentTurnRevertResult.Reverted, []);
         if (unreverted.Length < results.Count)
             return new(AgentTurnRevertResult.PartlyReverted, unreverted);
-        return new(results.Any(item => item.Result == AgentTurnRevertResult.HistoryChanged)
-            ? AgentTurnRevertResult.HistoryChanged : AgentTurnRevertResult.Unavailable, unreverted);
+        return new(
+            results.Any(item => item.Result == AgentTurnRevertResult.HistoryChanged)
+                ? AgentTurnRevertResult.HistoryChanged
+                : AgentTurnRevertResult.Unavailable,
+            unreverted
+        );
     }
 
     public void ForgetTurn(Guid turnId) => endpoint.TurnHistory.Forget(turnId);
@@ -314,8 +458,12 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public AgentTurnEdits? FindTurnEdits(IEditorContext editor, IReadOnlyList<AgentTurnHistoryRecorded> turns)
     {
         var turnIds = turns.Select(turn => turn.TurnId).OfType<Guid>().ToHashSet();
-        var lost = turns.Where(turn => turn.TurnId is { } id
-            && endpoint.TurnHistory.HistoriesOf(id)?.All(scene => !IsLost(scene.History)) != true).ToArray();
+        var lost = turns
+            .Where(turn =>
+                turn.TurnId is { } id
+                && endpoint.TurnHistory.HistoriesOf(id)?.All(scene => !IsLost(scene.History)) != true
+            )
+            .ToArray();
         string? obstacle = lost.Length > 0 ? AgentStrings.TurnEditsNotInHistory : null;
         var changes = lost.SelectMany(DescribeRecordedEdits).ToList();
         var editedTurns = lost.Select(turn => turn.TurnId).ToHashSet();
@@ -325,16 +473,24 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         turnIds.ExceptWith(editedTurns.OfType<Guid>());
         foreach (var (history, _) in HistoriesOf(turnIds))
         {
-            if (IsLost(history) || endpoint.FindEditor(history) is not { } owner
-                || AgentTurnHistoryTracker.FindApplied(history, turnIds) is not { Length: > 0 } applied)
+            if (
+                IsLost(history)
+                || endpoint.FindEditor(history) is not { } owner
+                || AgentTurnHistoryTracker.FindApplied(history, turnIds) is not { Length: > 0 } applied
+            )
                 continue;
             if (!IsAvailable(owner))
                 obstacle ??= AgentStrings.EditorUnavailable;
             else if (!AgentTurnHistoryTracker.CanRevert(history, turnIds))
                 obstacle ??= AgentStrings.SceneEditedSinceTurn;
-            changes.AddRange(DescribeEdits(applied, owner.Scene).Select(change =>
-                ReferenceEquals(owner, editor) || change.StartsWith("Scene '", StringComparison.Ordinal)
-                    ? change : $"Scene '{owner.Scene.Name.Value}': {change}"));
+            changes.AddRange(
+                DescribeEdits(applied, owner.Scene)
+                    .Select(change =>
+                        ReferenceEquals(owner, editor) || change.StartsWith("Scene '", StringComparison.Ordinal)
+                            ? change
+                            : $"Scene '{owner.Scene.Name.Value}': {change}"
+                    )
+            );
             editedTurns.UnionWith(applied.Select(edit => edit.Origin.TurnId));
             count += applied.Length;
         }
@@ -343,30 +499,44 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     // The editor of the scene has closed: its edits are in the scene, without a history that could undo them. So are those of
     // a turn that ran before Beutl was restarted, of which the tracker does not know.
-    private bool IsLost([NotNullWhen(false)] HistoryManager? history) => history is null || endpoint.FindEditor(history) is null;
+    private bool IsLost([NotNullWhen(false)] HistoryManager? history) =>
+        history is null || endpoint.FindEditor(history) is null;
 
     // Each once, though its scene can have had another name in every turn.
-    private IReadOnlyList<(HistoryManager? History, string Scene)> HistoriesOf(IEnumerable<Guid> turnIds)
-        => [.. turnIds.SelectMany(id => endpoint.TurnHistory.HistoriesOf(id) ?? []).DistinctBy(scene => scene.History)];
+    private IReadOnlyList<(HistoryManager? History, string Scene)> HistoriesOf(IEnumerable<Guid> turnIds) =>
+        [.. turnIds.SelectMany(id => endpoint.TurnHistory.HistoriesOf(id) ?? []).DistinctBy(scene => scene.History)];
 
     // The newest changes, as many as an agent can make use of.
-    private static IEnumerable<string> DescribeEdits(HistoryTransaction[] edits, Scene scene)
-        => edits.Reverse().SelectMany(edit => HistoryChangeSummarizer.SummarizeStrings(edit, scene) is { Count: > 0 } changes
-                ? changes.Reverse() : [HistoryChangeSummarizer.TransactionDisplayName(edit) ?? "Edit"])
-            .Take(40).Reverse();
+    private static IEnumerable<string> DescribeEdits(HistoryTransaction[] edits, Scene scene) =>
+        edits
+            .Reverse()
+            .SelectMany(edit =>
+                HistoryChangeSummarizer.SummarizeStrings(edit, scene) is { Count: > 0 } changes
+                    ? changes.Reverse()
+                    : [HistoryChangeSummarizer.TransactionDisplayName(edit) ?? "Edit"]
+            )
+            .Take(40)
+            .Reverse();
 
     private static IEnumerable<string> DescribeRecordedEdits(AgentTurnHistoryRecorded turn)
     {
         string changes = string.Join(", ", (turn.Changes ?? []).Distinct());
         string scenes = string.Join(", ", (turn.Scenes ?? []).Select(scene => $"'{scene.Scene}'"));
-        yield return $"{turn.TransactionCount} edits" + (scenes.Length > 0 ? $" of {scenes}" : "") + (changes.Length > 0 ? $": {changes}" : "");
+        yield return $"{turn.TransactionCount} edits"
+            + (scenes.Length > 0 ? $" of {scenes}" : "")
+            + (changes.Length > 0 ? $": {changes}" : "");
     }
 
     private async Task<IReadOnlyList<McpServerSpec>> GetMcpServersAsync(
-        Guid threadId, Action<string>? report, CancellationToken cancellationToken)
+        Guid threadId,
+        Action<string>? report,
+        CancellationToken cancellationToken
+    )
     {
         string? commandOverride = config.StdioCommand.Value?.Trim();
-        var server = string.IsNullOrEmpty(commandOverride) ? AgentToolkitMcpServerLocator.ResolveDefault() : new(commandOverride, []);
+        var server = string.IsNullOrEmpty(commandOverride)
+            ? AgentToolkitMcpServerLocator.ResolveDefault()
+            : new(commandOverride, []);
         if (server is null)
         {
             report?.Invoke(AgentStrings.McpLauncherMissing);
@@ -389,12 +559,13 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
         string argumentsOverride = config.StdioArguments.Value;
         IReadOnlyList<string> arguments = string.IsNullOrWhiteSpace(argumentsOverride)
-            ? server.Arguments : AgentToolkitMcpServerCommand.ParseArguments(argumentsOverride);
+            ? server.Arguments
+            : AgentToolkitMcpServerCommand.ParseArguments(argumentsOverride);
         // Thread IDs only correlate undo history. The stdio broker handles profile authentication.
         var environment = new Dictionary<string, string>
         {
             ["BEUTL_HOME"] = beutlHome,
-            [AgentHostPeerClient.AgentThreadEnvironmentVariable] = threadId.ToString("D")
+            [AgentHostPeerClient.AgentThreadEnvironmentVariable] = threadId.ToString("D"),
         };
         // The launch's telemetry session correlates feedback with the logs a maintainer reads.
         if (endpoint.FeedbackTraceId is { } feedbackTraceId && !string.IsNullOrWhiteSpace(feedbackTraceId))
@@ -407,20 +578,41 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         IReadOnlySet<string> optionalSkills = OptionalSkillGroups;
         if (optionalSkills.Count > 0)
         {
-            environment[AgentToolkitOptionalGroups.EnvironmentVariable] = AgentToolkitOptionalGroups.Format(optionalSkills);
+            environment[AgentToolkitOptionalGroups.EnvironmentVariable] = AgentToolkitOptionalGroups.Format(
+                optionalSkills
+            );
         }
 
         return [new StdioMcpServerSpec("beutl", server.Command, arguments, environment)];
     }
 
-    private AgentContextSnapshot CaptureContext(EditViewModel? editor, Guid threadId, string projectPath, bool includeScene,
-        IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions)
+    private AgentContextSnapshot CaptureContext(
+        EditViewModel? editor,
+        Guid threadId,
+        string projectPath,
+        bool includeScene,
+        IReadOnlyList<AgentAttachedFile> attachments,
+        IReadOnlyList<AgentContextMention>? mentions
+    )
     {
         // Without an editor the turn sees the project, and no scene.
         if (editor is null)
         {
-            return new(endpoint.InstanceId, projectPath, Path.GetFileNameWithoutExtension(projectPath), null, null, null, null,
-                null, null, null, [], attachments, mentions);
+            return new(
+                endpoint.InstanceId,
+                projectPath,
+                Path.GetFileNameWithoutExtension(projectPath),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                [],
+                attachments,
+                mentions
+            );
         }
         EnsureEditorAvailable(editor);
         Scene scene = editor.Scene;
@@ -429,23 +621,54 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         if (string.IsNullOrWhiteSpace(projectName))
             projectName = Path.GetFileNameWithoutExtension(projectPath);
         if (!includeScene)
-            return new(endpoint.InstanceId, projectPath, projectName, null, null, null, null, null, null, null, [], attachments, mentions);
+            return new(
+                endpoint.InstanceId,
+                projectPath,
+                projectName,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                [],
+                attachments,
+                mentions
+            );
 
         var size = scene.FrameSize.Value;
         var clock = editor.GetRequiredService<IEditorClock>();
         var selection = editor.GetRequiredService<IEditorSelection>();
-        (IReadOnlyList<AgentManualEditSummary>? editsSinceLastTurn, int? undoneSelfEditsCount) =
-            CaptureOutsideEdits(editor, threadId);
-        return new(endpoint.InstanceId, projectPath, projectName, scene.Id.Value.ToString("D"), scene.Name.Value,
-            size.Width, size.Height, scene.FrameRate.Value.ToDouble(), scene.Duration.Value.ToSeconds(),
-            clock.CurrentTime.Value.ToSeconds(), selection.SelectedElements.Select(element => element.Id.Value.ToString("D")).ToArray(),
-            attachments, mentions, editsSinceLastTurn, undoneSelfEditsCount);
+        (IReadOnlyList<AgentManualEditSummary>? editsSinceLastTurn, int? undoneSelfEditsCount) = CaptureOutsideEdits(
+            editor,
+            threadId
+        );
+        return new(
+            endpoint.InstanceId,
+            projectPath,
+            projectName,
+            scene.Id.Value.ToString("D"),
+            scene.Name.Value,
+            size.Width,
+            size.Height,
+            scene.FrameRate.Value.ToDouble(),
+            scene.Duration.Value.ToSeconds(),
+            clock.CurrentTime.Value.ToSeconds(),
+            selection.SelectedElements.Select(element => element.Id.Value.ToString("D")).ToArray(),
+            attachments,
+            mentions,
+            editsSinceLastTurn,
+            undoneSelfEditsCount
+        );
     }
 
     // What other actors changed since this thread's last edit, so a later turn knows the scene moved
     // under it. Read-only: never commits, undoes or flushes history.
     private (IReadOnlyList<AgentManualEditSummary>? Edits, int? UndoneSelfEditsCount) CaptureOutsideEdits(
-        EditViewModel editor, Guid threadId)
+        EditViewModel editor,
+        Guid threadId
+    )
     {
         HistoryOrigin self = HistoryOrigin.ForAgentTurn(threadId);
         HistoryOutsideEditsSnapshot snapshot = editor.HistoryManager.CaptureOutsideEditsSnapshot(self);
@@ -456,9 +679,8 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         if (snapshot.LastCommittedSelfSequence is not null && snapshot.OutsideEdits.Length > 0)
         {
             // Bound to the last 10 transactions before building change summaries on the UI thread.
-            HistoryTransactionSnapshot[] outside = snapshot.OutsideEdits.Length > 10
-                ? snapshot.OutsideEdits[^10..]
-                : snapshot.OutsideEdits;
+            HistoryTransactionSnapshot[] outside =
+                snapshot.OutsideEdits.Length > 10 ? snapshot.OutsideEdits[^10..] : snapshot.OutsideEdits;
             Scene scene = editor.Scene;
             edits = new List<AgentManualEditSummary>(outside.Length);
             foreach (HistoryTransactionSnapshot item in outside)
@@ -467,26 +689,32 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
         // With the agent's edits undone there is no self anchor in the undo stack; report the redo
         // depth instead of listing the user's unrelated earlier history.
-        int undone = snapshot.UndoneSelfEditsCount
+        int undone =
+            snapshot.UndoneSelfEditsCount
             - snapshot.Redo.Count(edit => edit.Origin.IsSameActor(self) && endpoint.TurnHistory.IsForgotten(edit));
         return (edits, undone > 0 ? undone : null);
     }
 
-    private static AgentManualEditSummary SummarizeEdit(HistoryTransaction transaction, Scene scene, bool pending = false)
-        => new(
+    private static AgentManualEditSummary SummarizeEdit(
+        HistoryTransaction transaction,
+        Scene scene,
+        bool pending = false
+    ) =>
+        new(
             transaction.Id.ToString(CultureInfo.InvariantCulture),
             HistoryChangeSummarizer.TransactionDisplayName(transaction, pending),
             HistoryChangeSummarizer.ToOriginSummary(transaction.Origin).Kind,
             HistoryChangeSummarizer.SummarizeStrings(transaction, scene),
-            DescribeOriginDetail(transaction.Origin));
+            DescribeOriginDetail(transaction.Origin)
+        );
 
-    private static string? DescribeOriginDetail(HistoryOrigin origin)
-        => origin.Kind switch
+    private static string? DescribeOriginDetail(HistoryOrigin origin) =>
+        origin.Kind switch
         {
             HistoryOriginKind.ExternalMcp => origin.ClientName ?? origin.ClientId,
             HistoryOriginKind.AgentTurn => origin.ThreadId?.ToString("D"),
             HistoryOriginKind.FileSession => origin.SessionId,
-            _ => null
+            _ => null,
         };
 
     private static void EnsureEditorAvailable(EditViewModel editor)
@@ -496,6 +724,6 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             throw new InvalidOperationException(AgentStrings.EditorUnavailable);
     }
 
-    private static bool IsAvailable(EditViewModel? editor)
-        => editor is { IsDisposingOrDisposed: false } && editor.IsEnabled.Value;
+    private static bool IsAvailable(EditViewModel? editor) =>
+        editor is { IsDisposingOrDisposed: false } && editor.IsEnabled.Value;
 }

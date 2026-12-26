@@ -11,16 +11,19 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 /// </summary>
 internal sealed class RollingContent : Panel
 {
-    public static readonly StyledProperty<object?> ContentProperty = ContentControl.ContentProperty.AddOwner<RollingContent>();
+    public static readonly StyledProperty<object?> ContentProperty =
+        ContentControl.ContentProperty.AddOwner<RollingContent>();
 
     public static readonly StyledProperty<IDataTemplate?> ContentTemplateProperty =
         ContentControl.ContentTemplateProperty.AddOwner<RollingContent>();
 
-    public static readonly StyledProperty<object?> SubjectProperty =
-        AvaloniaProperty.Register<RollingContent, object?>(nameof(Subject));
+    public static readonly StyledProperty<object?> SubjectProperty = AvaloniaProperty.Register<RollingContent, object?>(
+        nameof(Subject)
+    );
 
-    public static readonly StyledProperty<bool> EasesWidthProperty =
-        AvaloniaProperty.Register<RollingContent, bool>(nameof(EasesWidth));
+    public static readonly StyledProperty<bool> EasesWidthProperty = AvaloniaProperty.Register<RollingContent, bool>(
+        nameof(EasesWidth)
+    );
 
     private const double Distance = 7;
 
@@ -29,14 +32,30 @@ internal sealed class RollingContent : Panel
     private double _widthBefore;
     private double _widthProgress = 1;
 
-    public object? Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
+    public object? Content
+    {
+        get => GetValue(ContentProperty);
+        set => SetValue(ContentProperty, value);
+    }
 
-    public IDataTemplate? ContentTemplate { get => GetValue(ContentTemplateProperty); set => SetValue(ContentTemplateProperty, value); }
+    public IDataTemplate? ContentTemplate
+    {
+        get => GetValue(ContentTemplateProperty);
+        set => SetValue(ContentTemplateProperty, value);
+    }
 
-    public object? Subject { get => GetValue(SubjectProperty); set => SetValue(SubjectProperty, value); }
+    public object? Subject
+    {
+        get => GetValue(SubjectProperty);
+        set => SetValue(SubjectProperty, value);
+    }
 
     /// <summary>Whether the width goes along from one content to the next, for what stands beside it.</summary>
-    public bool EasesWidth { get => GetValue(EasesWidthProperty); set => SetValue(EasesWidthProperty, value); }
+    public bool EasesWidth
+    {
+        get => GetValue(EasesWidthProperty);
+        set => SetValue(EasesWidthProperty, value);
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -49,7 +68,8 @@ internal sealed class RollingContent : Panel
     {
         Size natural = base.MeasureOverride(availableSize);
         return _widthProgress < 1 && _current is not null
-            ? natural.WithWidth(double.Lerp(_widthBefore, _current.DesiredSize.Width, _widthProgress)) : natural;
+            ? natural.WithWidth(double.Lerp(_widthBefore, _current.DesiredSize.Width, _widthProgress))
+            : natural;
     }
 
     // Neither content is cut while the width is on its way.

@@ -26,9 +26,9 @@ public sealed partial class ToolTabBarPanel : Panel
             child.Measure(new Size(availableSize.Width, double.PositiveInfinity));
 
         List<Row> rows = BuildRows(availableSize.Width);
-        return rows.Count == 0 ? default : new Size(
-            rows.Max(row => row.Width),
-            rows.Sum(row => row.Height) + LineSpacing * (rows.Count - 1));
+        return rows.Count == 0
+            ? default
+            : new Size(rows.Max(row => row.Width), rows.Sum(row => row.Height) + LineSpacing * (rows.Count - 1));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -54,7 +54,8 @@ public sealed partial class ToolTabBarPanel : Panel
         var row = new Row();
         foreach (Control child in Children)
         {
-            if (!child.IsVisible) continue;
+            if (!child.IsVisible)
+                continue;
             double gap = row.Controls.Count > 0 ? ItemSpacing : 0;
             if (row.Controls.Count > 0 && row.Width + gap + child.DesiredSize.Width > width)
             {
@@ -66,7 +67,8 @@ public sealed partial class ToolTabBarPanel : Panel
             row.Width += gap + child.DesiredSize.Width;
             row.Height = Math.Max(row.Height, child.DesiredSize.Height);
         }
-        if (row.Controls.Count > 0) rows.Add(row);
+        if (row.Controls.Count > 0)
+            rows.Add(row);
         return rows;
     }
 

@@ -48,13 +48,14 @@ public class CoreSerializerVisitorTests
     {
         object[] collections =
         [
-            new UnenumerableItems<uint>(), new UnenumerableItems<float>(),
-            new UnenumerableItems<decimal>(), new UnenumerableItems<uint?>(),
+            new UnenumerableItems<uint>(),
+            new UnenumerableItems<float>(),
+            new UnenumerableItems<decimal>(),
+            new UnenumerableItems<uint?>(),
             new UnenumerableItems<Vertex3D>(),
         ];
 
-        Assert.That(Collect(collections).Where(v => v.Index is not null).Select(v => v.Value),
-            Is.EqualTo(collections));
+        Assert.That(Collect(collections).Where(v => v.Index is not null).Select(v => v.Value), Is.EqualTo(collections));
     }
 
     [Test]
@@ -65,7 +66,14 @@ public class CoreSerializerVisitorTests
             Indices = { Value = [0, 1, 2] },
             Vertices = { Value = [default, default, default] },
         };
-        var root = new SavedObject { Saved = new object[] { mesh, new Dictionary<string, uint> { ["count"] = 3 } } };
+        var root = new SavedObject
+        {
+            Saved = new object[]
+            {
+                mesh,
+                new Dictionary<string, uint> { ["count"] = 3 },
+            },
+        };
         var visits = Collect(root);
 
         Assert.Multiple(() =>
@@ -87,8 +95,10 @@ public class CoreSerializerVisitorTests
             new Dictionary<int, TestFileSource> { [7] = file },
         ];
 
-        Assert.That(Collect(collections).Where(v => ReferenceEquals(v.Value, file)).Select(v => v.Path),
-            Is.EqualTo(new[] { "$[0][0]", "$[1][0]/Value", "$[2]/asset/Value", "$[3][0]/Value" }));
+        Assert.That(
+            Collect(collections).Where(v => ReferenceEquals(v.Value, file)).Select(v => v.Path),
+            Is.EqualTo(new[] { "$[0][0]", "$[1][0]/Value", "$[2]/asset/Value", "$[3][0]/Value" })
+        );
     }
 
     [Test]
@@ -100,8 +110,10 @@ public class CoreSerializerVisitorTests
 
         var visits = Collect(root);
 
-        Assert.That(visits.Where(v => ReferenceEquals(v.Value, child)).Select(v => v.Path),
-            Is.EqualTo(new[] { "$/Saved[0]", "$/Saved[1]" }));
+        Assert.That(
+            visits.Where(v => ReferenceEquals(v.Value, child)).Select(v => v.Path),
+            Is.EqualTo(new[] { "$/Saved[0]", "$/Saved[1]" })
+        );
         Assert.That(root.Writes, Is.EqualTo(1));
         Assert.That(child.Writes, Is.EqualTo(1));
     }
@@ -129,7 +141,11 @@ public class CoreSerializerVisitorTests
     private static List<CoreSerializationVisit> Collect(object root)
     {
         var visits = new List<CoreSerializationVisit>();
-        CoreSerializer.Visit(root, visit => { visits.Add(visit); return false; });
+        CoreSerializer.Visit(root, visit =>
+        {
+            visits.Add(visit);
+            return false;
+        });
         return visits;
     }
 
@@ -139,7 +155,8 @@ public class CoreSerializerVisitorTests
 
     private sealed class UnenumerableItems<T> : IEnumerable<T>
     {
-        public IEnumerator<T> GetEnumerator() => throw new InvalidOperationException("Scalar items must not be enumerated.");
+        public IEnumerator<T> GetEnumerator() =>
+            throw new InvalidOperationException("Scalar items must not be enumerated.");
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
@@ -149,11 +166,14 @@ public class CoreSerializerVisitorTests
 
     private sealed class OpaqueConverter : JsonConverter<OpaqueItems>
     {
-        public override OpaqueItems Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-            => throw new NotSupportedException();
+        public override OpaqueItems Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options
+        ) => throw new NotSupportedException();
 
-        public override void Write(Utf8JsonWriter writer, OpaqueItems value, JsonSerializerOptions options)
-            => throw new InvalidOperationException("The visitor must not write JSON.");
+        public override void Write(Utf8JsonWriter writer, OpaqueItems value, JsonSerializerOptions options) =>
+            throw new InvalidOperationException("The visitor must not write JSON.");
     }
 
     private sealed class SavedObject : CoreObject

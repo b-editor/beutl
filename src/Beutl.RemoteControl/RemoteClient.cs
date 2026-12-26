@@ -52,9 +52,15 @@ public sealed class RemoteClient : IAsyncDisposable
 
     // Takes ownership of the transport. When Resumed is false the session is new and initialized: anything the app
     // showed from an earlier session must be fetched again.
-    public async Task<RemoteConnection> ConnectAsync(IRemoteTransport transport, CancellationToken cancellationToken = default)
+    public async Task<RemoteConnection> ConnectAsync(
+        IRemoteTransport transport,
+        CancellationToken cancellationToken = default
+    )
     {
-        try { await _connectGate.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            await _connectGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
         catch
         {
             await transport.DisposeAsync().ConfigureAwait(false);
@@ -67,7 +73,8 @@ public sealed class RemoteClient : IAsyncDisposable
         {
             previous = Session is { IsClosed: false } current ? current : null;
             // Stop reading the old link first, so the position sent in open cannot move while the host answers.
-            if (previous is not null) await previous.DetachAsync().ConfigureAwait(false);
+            if (previous is not null)
+                await previous.DetachAsync().ConfigureAwait(false);
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(_options.HandshakeTimeout);
@@ -76,7 +83,9 @@ public sealed class RemoteClient : IAsyncDisposable
             using (state)
             {
                 await RemoteFrames.SendAsync(transport, hello, timeout.Token).ConfigureAwait(false);
-                RemoteCipher cipher = await RemoteFrames.ReceiveAsync(transport, timeout.Token).ConfigureAwait(false) switch
+                RemoteCipher cipher = await RemoteFrames
+                    .ReceiveAsync(transport, timeout.Token)
+                    .ConfigureAwait(false) switch
                 {
                     RemoteWelcomeFrame welcome => RemoteHandshake.CompleteClient(state, welcome),
                     RemoteRejectFrame reject => throw new RemoteRejectedException(reject.Reason),
@@ -100,15 +109,25 @@ public sealed class RemoteClient : IAsyncDisposable
             }
 
             // The host no longer has the session, for example after a restart. Fail what was in flight and start over.
-            if (previous is not null) await previous.CloseCoreAsync("The host started a new session.", notifyPeer: false).ConfigureAwait(false);
-            var session = new RemoteSession(opened.Session, _host, isHost: false,
-                new RemoteSessionOptions(TimeSpan.Zero, _options.MaxUnackedMessages, _options.AckDelay))
+            if (previous is not null)
+                await previous
+                    .CloseCoreAsync("The host started a new session.", notifyPeer: false)
+                    .ConfigureAwait(false);
+            var session = new RemoteSession(
+                opened.Session,
+                _host,
+                isHost: false,
+                new RemoteSessionOptions(TimeSpan.Zero, _options.MaxUnackedMessages, _options.AckDelay)
+            )
             {
                 RequestHandler = _options.RequestHandler,
                 NotificationHandler = _options.NotificationHandler,
             };
             attached = true;
-            try { session.Attach(link, opened.Received); }
+            try
+            {
+                session.Attach(link, opened.Received);
+            }
             catch
             {
                 await session.CloseCoreAsync("The host sent a bad opened.", notifyPeer: false).ConfigureAwait(false);
@@ -117,8 +136,17 @@ public sealed class RemoteClient : IAsyncDisposable
             Session = session;
             try
             {
-                await session.InitializeClientAsync(new RemoteInitializeParams(_options.ProtocolVersion, _options.MinProtocolVersion,
-                    _options.Capabilities, _options.Info), timeout.Token).ConfigureAwait(false);
+                await session
+                    .InitializeClientAsync(
+                        new RemoteInitializeParams(
+                            _options.ProtocolVersion,
+                            _options.MinProtocolVersion,
+                            _options.Capabilities,
+                            _options.Info
+                        ),
+                        timeout.Token
+                    )
+                    .ConfigureAwait(false);
             }
             catch
             {
@@ -130,12 +158,14 @@ public sealed class RemoteClient : IAsyncDisposable
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // Once attached, the session owns the link and has closed or will close it.
-            if (!attached) await FailAsync(link, transport, previous).ConfigureAwait(false);
+            if (!attached)
+                await FailAsync(link, transport, previous).ConfigureAwait(false);
             throw new RemoteProtocolException("The handshake timed out.");
         }
         catch
         {
-            if (!attached) await FailAsync(link, transport, previous).ConfigureAwait(false);
+            if (!attached)
+                await FailAsync(link, transport, previous).ConfigureAwait(false);
             throw;
         }
         finally
@@ -146,7 +176,8 @@ public sealed class RemoteClient : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (Session is { } session) await session.CloseAsync("The client stopped.").ConfigureAwait(false);
+        if (Session is { } session)
+            await session.CloseAsync("The client stopped.").ConfigureAwait(false);
     }
 
     // The old link was already let go, so the session is now without one: say so, as a dropped link would.

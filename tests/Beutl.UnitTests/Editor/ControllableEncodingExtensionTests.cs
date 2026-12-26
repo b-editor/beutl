@@ -27,7 +27,6 @@ public class ControllableEncodingExtensionTests
             yield return ".mov";
         }
 
-        public override EncodingController CreateController(string file)
-            => throw new NotSupportedException();
+        public override EncodingController CreateController(string file) => throw new NotSupportedException();
     }
 }

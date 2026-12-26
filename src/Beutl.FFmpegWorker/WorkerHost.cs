@@ -62,9 +62,7 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
                 {
                     await connection.WaitForReceiveLoopAsync(ct);
                 }
-                catch (OperationCanceledException)
-                {
-                }
+                catch (OperationCanceledException) { }
                 break;
             }
         }
@@ -72,24 +70,27 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
 
     private void StartParallel(IpcMessage msg, Func<IpcMessage, IpcMessage> handler, CancellationToken ct)
     {
-        _ = Task.Run(async () =>
-        {
-            IpcMessage response;
-            try
+        _ = Task.Run(
+            async () =>
             {
-                response = handler(msg);
-            }
-            catch (Exception ex)
-            {
-                response = CreateErrorResponse(msg, ex);
-            }
+                IpcMessage response;
+                try
+                {
+                    response = handler(msg);
+                }
+                catch (Exception ex)
+                {
+                    response = CreateErrorResponse(msg, ex);
+                }
 
-            try
-            {
-                await connection.SendAsync(response, ct);
-            }
-            catch (IOException) { }
-        }, ct);
+                try
+                {
+                    await connection.SendAsync(response, ct);
+                }
+                catch (IOException) { }
+            },
+            ct
+        );
     }
 
     private async Task<IpcMessage> HandleSequentialAsync(IpcMessage message, CancellationToken ct)
@@ -115,8 +116,11 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
     private static IpcMessage CreateErrorResponse(IpcMessage request, Exception ex)
     {
         return IpcMessage.CreateError(
-            request.Id, ex.Message, ex.StackTrace,
-            FFmpegErrorCodeExtractor.TryGetFFmpegErrorCode(ex));
+            request.Id,
+            ex.Message,
+            ex.StackTrace,
+            FFmpegErrorCodeExtractor.TryGetFFmpegErrorCode(ex)
+        );
     }
 
     // The handler of a message that may run in parallel, or null for one handled sequentially.

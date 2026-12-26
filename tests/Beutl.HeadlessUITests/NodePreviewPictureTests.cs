@@ -94,7 +94,8 @@ public class NodePreviewPictureTests
                     HeadlessTestHelpers.Render();
                     return first.RefCount == 0;
                 },
-                message: "The replaced picture is still held.");
+                message: "The replaced picture is still held."
+            );
             GC.KeepAlive(copyOfFirst);
         }
         finally
@@ -140,7 +141,11 @@ public class NodePreviewPictureTests
             renderThread.Start();
             Assert.That(renderThread.Join(TimeSpan.FromSeconds(10)), Is.True);
             Assert.That(failure, Is.Null);
-            Assert.That(monitorViewModel.DisplayBitmap!.Value, Is.SameAs(firstBitmap), "The UI thread has not run yet.");
+            Assert.That(
+                monitorViewModel.DisplayBitmap!.Value,
+                Is.SameAs(firstBitmap),
+                "The UI thread has not run yet."
+            );
 
             AssertShows(window, SKColors.Lime, 40, 40);
             AssertShowsNo(window, SKColors.Blue);
@@ -231,7 +236,8 @@ public class NodePreviewPictureTests
                         HeadlessTestHelpers.Render();
                         return picture.RefCount == 2;
                     },
-                    message: "The view still holds the picture after the window closes.");
+                    message: "The view still holds the picture after the window closes."
+                );
                 Assert.That(picture.RefCount, Is.EqualTo(2), "The node's and the view model's.");
             }
 
@@ -242,7 +248,8 @@ public class NodePreviewPictureTests
                     HeadlessTestHelpers.Render();
                     return picture.RefCount == 1;
                 },
-                message: "The view still holds the picture after the graph closes.");
+                message: "The view still holds the picture after the graph closes."
+            );
             Assert.That(picture.RefCount, Is.EqualTo(1), "Only the node's.");
 
             Assert.Multiple(() =>
@@ -250,11 +257,14 @@ public class NodePreviewPictureTests
                 Assert.That(monitorViewModel.DisplayBitmap, Is.Null);
                 Assert.That(copy.Value, Is.Null, "The view model releases its own copy.");
             });
-            Assert.That(() =>
-            {
-                monitor.Value = later;
-                HeadlessTestHelpers.Render(3);
-            }, Throws.Nothing);
+            Assert.That(
+                () =>
+                {
+                    monitor.Value = later;
+                    HeadlessTestHelpers.Render(3);
+                },
+                Throws.Nothing
+            );
             Assert.That(later.RefCount, Is.EqualTo(1), "A closed graph takes no new picture.");
             GC.KeepAlive(view);
         }
@@ -286,7 +296,8 @@ public class NodePreviewPictureTests
                     HeadlessTestHelpers.Render();
                     return picture.RefCount == 2;
                 },
-                message: "The cleared graph view still holds the picture.");
+                message: "The cleared graph view still holds the picture."
+            );
             Assert.That(picture.RefCount, Is.EqualTo(2), "The node's and the view model's.");
             GC.KeepAlive(view);
         }
@@ -317,7 +328,8 @@ public class NodePreviewPictureTests
                     HeadlessTestHelpers.Render();
                     return picture.RefCount == 2;
                 },
-                message: "The graph view still holds the picture while it is out of the window.");
+                message: "The graph view still holds the picture while it is out of the window."
+            );
             Assert.That(picture.RefCount, Is.EqualTo(2), "The node's and the view model's.");
 
             window.Content = graphView;
@@ -348,7 +360,11 @@ public class NodePreviewPictureTests
             using var target = new RenderTargetBitmap(Avalonia.PixelSize.FromSize(graphView.Bounds.Size, 1));
             target.Render(graphView);
             target.Render(graphView);
-            Assert.That(picture.RefCount, Is.EqualTo(held), "Drawing the graph view into a render target left a clone behind.");
+            Assert.That(
+                picture.RefCount,
+                Is.EqualTo(held),
+                "Drawing the graph view into a render target left a clone behind."
+            );
 
             window.Close();
             viewModel.Dispose();
@@ -358,7 +374,8 @@ public class NodePreviewPictureTests
                     HeadlessTestHelpers.Render();
                     return picture.RefCount == 1;
                 },
-                message: "The picture drawn into a render target still holds the preview picture.");
+                message: "The picture drawn into a render target still holds the preview picture."
+            );
             Assert.That(picture.RefCount, Is.EqualTo(1), "Only the node's.");
             GC.KeepAlive(view);
         }
@@ -401,11 +418,14 @@ public class NodePreviewPictureTests
             Assert.That(second.RefCount, Is.EqualTo(1), "Only the node's.");
         });
 
-        Assert.That(() =>
-        {
-            monitor.Value = later;
-            HeadlessTestHelpers.Settle();
-        }, Throws.Nothing);
+        Assert.That(
+            () =>
+            {
+                monitor.Value = later;
+                HeadlessTestHelpers.Settle();
+            },
+            Throws.Nothing
+        );
         Assert.That(later.RefCount, Is.EqualTo(1));
     }
 
@@ -479,8 +499,8 @@ public class NodePreviewPictureTests
         return window;
     }
 
-    private static NodeMonitorViewModel MonitorViewModelOf(NodeGraphViewModel viewModel)
-        => viewModel.Nodes.SelectMany(node => node.Items).OfType<NodeMonitorViewModel>().Single();
+    private static NodeMonitorViewModel MonitorViewModelOf(NodeGraphViewModel viewModel) =>
+        viewModel.Nodes.SelectMany(node => node.Items).OfType<NodeMonitorViewModel>().Single();
 
     // As PreviewNode makes its picture: one reference, which the node holds.
     private static Ref<BtlBitmap> CreatePicture(SKColor color, int width, int height)
@@ -525,15 +545,21 @@ public class NodePreviewPictureTests
         Assert.That(buffer.Format, Is.EqualTo(PixelFormat.Rgba8888).Or.EqualTo(PixelFormat.Bgra8888));
         int red = buffer.Format == PixelFormat.Rgba8888 ? 0 : 2;
         var row = new byte[buffer.RowBytes];
-        int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1, otherPixels = 0;
+        int left = int.MaxValue,
+            top = int.MaxValue,
+            right = -1,
+            bottom = -1,
+            otherPixels = 0;
         for (int y = 0; y < buffer.Size.Height; y++)
         {
             Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, row.Length);
             for (int x = 0; x < buffer.Size.Width; x++)
             {
-                if (IsNear(row[x * 4 + red], color.Red)
+                if (
+                    IsNear(row[x * 4 + red], color.Red)
                     && IsNear(row[x * 4 + 1], color.Green)
-                    && IsNear(row[x * 4 + 2 - red], color.Blue))
+                    && IsNear(row[x * 4 + 2 - red], color.Blue)
+                )
                 {
                     left = Math.Min(left, x);
                     top = Math.Min(top, y);

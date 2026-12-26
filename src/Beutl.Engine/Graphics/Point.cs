@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
-
 using Beutl.Converters;
 using Beutl.Utilities;
 
@@ -14,28 +13,26 @@ namespace Beutl.Graphics;
 [TypeConverter(typeof(PointConverter))]
 public readonly struct Point(float x, float y)
     : IEquatable<Point>,
-      IParsable<Point>,
-      IFormattable,
-      ISpanParsable<Point>,
-      ISpanFormattable,
-      IUtf8SpanParsable<Point>,
-      IUtf8SpanFormattable,
-      IEqualityOperators<Point, Point, bool>,
-      IUnaryNegationOperators<Point, Point>,
-      IAdditionOperators<Point, Point, Point>,
-      IAdditionOperators<Point, Vector, Point>,
-      ISubtractionOperators<Point, Point, Point>,
-      ISubtractionOperators<Point, Vector, Point>,
-      IMultiplyOperators<Point, float, Point>,
-      IDivisionOperators<Point, float, Point>,
-      IMultiplyOperators<Point, Matrix, Point>,
-      ITupleConvertible<Point, float>
+        IParsable<Point>,
+        IFormattable,
+        ISpanParsable<Point>,
+        ISpanFormattable,
+        IUtf8SpanParsable<Point>,
+        IUtf8SpanFormattable,
+        IEqualityOperators<Point, Point, bool>,
+        IUnaryNegationOperators<Point, Point>,
+        IAdditionOperators<Point, Point, Point>,
+        IAdditionOperators<Point, Vector, Point>,
+        ISubtractionOperators<Point, Point, Point>,
+        ISubtractionOperators<Point, Vector, Point>,
+        IMultiplyOperators<Point, float, Point>,
+        IDivisionOperators<Point, float, Point>,
+        IMultiplyOperators<Point, Matrix, Point>,
+        ITupleConvertible<Point, float>
 {
     // Expressions calculate in double, as Time is one.
     public Point(double x, double y)
-        : this((float)x, (float)y)
-    {
-    }
+        : this((float)x, (float)y) { }
 
     public static readonly Point Invalid = new(float.NaN, float.NaN);
 
@@ -134,8 +131,7 @@ public readonly struct Point(float x, float y)
 
     public bool Equals(Point other)
     {
-        return X == other.X &&
-               Y == other.Y;
+        return X == other.X && Y == other.Y;
     }
 
     public override bool Equals(object? obj)
@@ -186,11 +182,12 @@ public readonly struct Point(float x, float y)
 
     public static Point Parse(ReadOnlySpan<char> s, IFormatProvider? provider)
     {
-        using var tokenizer = new RefStringTokenizer(s, provider ?? CultureInfo.InvariantCulture, exceptionMessage: "Invalid Point.");
-        return new Point(
-            tokenizer.ReadSingle(),
-            tokenizer.ReadSingle()
+        using var tokenizer = new RefStringTokenizer(
+            s,
+            provider ?? CultureInfo.InvariantCulture,
+            exceptionMessage: "Invalid Point."
         );
+        return new Point(tokenizer.ReadSingle(), tokenizer.ReadSingle());
     }
 
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out Point result)
@@ -236,7 +233,12 @@ public readonly struct Point(float x, float y)
         return ToString(formatProvider);
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
         return MemoryExtensions.TryWrite(destination, provider, $"{X}{separator} {Y}", out charsWritten);
@@ -271,7 +273,12 @@ public readonly struct Point(float x, float y)
         }
     }
 
-    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
         return Utf8.TryWrite(utf8Destination, provider, $"{X}{separator} {Y}", out bytesWritten);

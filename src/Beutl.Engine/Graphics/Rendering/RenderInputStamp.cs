@@ -86,10 +86,9 @@ internal sealed class RenderInputStamp : IEquatable<RenderInputStamp>
             pending.Push(children[index]);
     }
 
-    public bool Equals(RenderInputStamp? other)
-        => other is not null
-           && (ReferenceEquals(this, other)
-               || (_hash == other._hash && _nodes.AsSpan().SequenceEqual(other._nodes)));
+    public bool Equals(RenderInputStamp? other) =>
+        other is not null
+        && (ReferenceEquals(this, other) || (_hash == other._hash && _nodes.AsSpan().SequenceEqual(other._nodes)));
 
     public override bool Equals(object? obj) => obj is RenderInputStamp other && Equals(other);
 

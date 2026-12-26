@@ -20,7 +20,11 @@ public class PlayerViewModelPauseTimeoutTests
         sw.Stop();
 
         Assert.That(completed, Is.False, "the bounded wait must give up instead of hanging");
-        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)), "the wait must return near the timeout, not hang");
+        Assert.That(
+            sw.Elapsed,
+            Is.LessThan(TimeSpan.FromSeconds(2)),
+            "the wait must return near the timeout, not hang"
+        );
         Assert.That(logger.Errors, Is.Not.Empty, "a timeout must be logged as an error");
     }
 
@@ -30,7 +34,11 @@ public class PlayerViewModelPauseTimeoutTests
         var logger = new CapturingLogger();
 
         bool completed = await PlayerViewModel.WaitForPlaybackStopAsync(
-            Task.CompletedTask, TimeSpan.FromSeconds(5), logger, "scene-1");
+            Task.CompletedTask,
+            TimeSpan.FromSeconds(5),
+            logger,
+            "scene-1"
+        );
 
         Assert.That(completed, Is.True);
         Assert.That(logger.Errors, Is.Empty, "no error is logged when the task stops in time");
@@ -44,7 +52,8 @@ public class PlayerViewModelPauseTimeoutTests
 
         // Pause() catches and resets a fault that completes before the timeout.
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await PlayerViewModel.WaitForPlaybackStopAsync(faulted, TimeSpan.FromSeconds(5), logger, "scene-1"));
+            await PlayerViewModel.WaitForPlaybackStopAsync(faulted, TimeSpan.FromSeconds(5), logger, "scene-1")
+        );
     }
 
     [Test]
@@ -54,19 +63,22 @@ public class PlayerViewModelPauseTimeoutTests
         using var playbackEntered = new ManualResetEventSlim();
         using var releasePlayback = new ManualResetEventSlim();
         var stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task playback = Task.Run(() => PlayerViewModel.RunAudioPlaybackWithImmediateStopAsync(
-            playbackCts.Token,
-            () => stopped.TrySetResult(true),
-            () =>
-            {
-                playbackEntered.Set();
-                if (!releasePlayback.Wait(TimeSpan.FromSeconds(5)))
+        Task playback = Task.Run(() =>
+            PlayerViewModel.RunAudioPlaybackWithImmediateStopAsync(
+                playbackCts.Token,
+                () => stopped.TrySetResult(true),
+                () =>
                 {
-                    throw new TimeoutException("The simulated synchronous buffer composition was not released.");
-                }
+                    playbackEntered.Set();
+                    if (!releasePlayback.Wait(TimeSpan.FromSeconds(5)))
+                    {
+                        throw new TimeoutException("The simulated synchronous buffer composition was not released.");
+                    }
 
-                return Task.CompletedTask;
-            }));
+                    return Task.CompletedTask;
+                }
+            )
+        );
 
         try
         {
@@ -74,8 +86,11 @@ public class PlayerViewModelPauseTimeoutTests
             playbackCts.Cancel();
 
             await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.That(playback.IsCompleted, Is.False,
-                "audio must stop without waiting for synchronous buffer composition to return");
+            Assert.That(
+                playback.IsCompleted,
+                Is.False,
+                "audio must stop without waiting for synchronous buffer composition to return"
+            );
         }
         finally
         {
@@ -89,13 +104,18 @@ public class PlayerViewModelPauseTimeoutTests
     {
         public List<string> Errors { get; } = [];
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(
-            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
         {
             if (logLevel == LogLevel.Error)
             {

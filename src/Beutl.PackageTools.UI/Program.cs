@@ -39,8 +39,7 @@ internal class Program
         try
         {
             PackageInstaller.RecoverDataPackageInstalls();
-            BuildAvaloniaApp(config)
-                .StartWithClassicDesktopLifetime(args);
+            BuildAvaloniaApp(config).StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)
         {
@@ -52,7 +51,8 @@ internal class Program
 
     private static AppBuilder BuildAvaloniaApp(GlobalConfiguration configuration)
     {
-        return AppBuilder.Configure(() => new App(configuration))
+        return AppBuilder
+            .Configure(() => new App(configuration))
             .UsePlatformDetect()
             .UseUiFonts(configuration.ViewConfig.UICulture.Value)
             .LogToTrace();

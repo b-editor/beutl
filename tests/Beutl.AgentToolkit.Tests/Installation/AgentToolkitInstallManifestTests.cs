@@ -12,7 +12,8 @@ public sealed class AgentToolkitInstallManifestTests
     {
         _tempRoot = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
-            "agent-toolkit-manifest-" + Guid.NewGuid().ToString("N"));
+            "agent-toolkit-manifest-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_tempRoot);
     }
 
@@ -36,9 +37,11 @@ public sealed class AgentToolkitInstallManifestTests
 
         string hash = AgentToolkitInstallManifestStore.ComputeAssetsHash(assets);
         string reordered = AgentToolkitInstallManifestStore.ComputeAssetsHash(assets.Reverse());
-        string changed = AgentToolkitInstallManifestStore.ComputeAssetsHash(
-        [
-            assets[0] with { Content = "alpha v2" },
+        string changed = AgentToolkitInstallManifestStore.ComputeAssetsHash([
+            assets[0] with
+            {
+                Content = "alpha v2",
+            },
             assets[1],
         ]);
 
@@ -53,9 +56,7 @@ public sealed class AgentToolkitInstallManifestTests
     public void Save_and_load_roundtrip_and_invalid_files_load_as_null()
     {
         string path = Path.Combine(_tempRoot, "manifest.json");
-        var manifest = new AgentToolkitInstallManifest(
-            "HASH",
-            [new InstalledFileRecord("/x/SKILL.md", "ABCD")]);
+        var manifest = new AgentToolkitInstallManifest("HASH", [new InstalledFileRecord("/x/SKILL.md", "ABCD")]);
 
         AgentToolkitInstallManifestStore.Save(path, manifest);
         AgentToolkitInstallManifest? loaded = AgentToolkitInstallManifestStore.Load(path);
@@ -69,9 +70,7 @@ public sealed class AgentToolkitInstallManifestTests
             Assert.That(loaded!.AssetsHash, Is.EqualTo("HASH"));
             Assert.That(loaded.Files, Is.EqualTo(manifest.Files));
             Assert.That(corrupted, Is.Null);
-            Assert.That(
-                AgentToolkitInstallManifestStore.Load(Path.Combine(_tempRoot, "missing.json")),
-                Is.Null);
+            Assert.That(AgentToolkitInstallManifestStore.Load(Path.Combine(_tempRoot, "missing.json")), Is.Null);
         });
     }
 
@@ -85,8 +84,10 @@ public sealed class AgentToolkitInstallManifestTests
         File.WriteAllText(path, $$"""{ "AssetsHash": "{{hash}}", "Files": [] }""");
 
         AgentToolkitInstallManifest? legacy = AgentToolkitInstallManifestStore.Load(path);
-        AgentToolkitInstallManifestStore.Save(path,
-            new AgentToolkitInstallManifest(hash, [], AgentToolkitInstallManifest.CurrentMcpLayout));
+        AgentToolkitInstallManifestStore.Save(
+            path,
+            new AgentToolkitInstallManifest(hash, [], AgentToolkitInstallManifest.CurrentMcpLayout)
+        );
         AgentToolkitInstallManifest? current = AgentToolkitInstallManifestStore.Load(path);
 
         Assert.Multiple(() =>
@@ -149,9 +150,8 @@ public sealed class AgentToolkitInstallManifestTests
 
         IReadOnlyList<string> deleted = AgentToolkitInstallManifestStore.RemoveStaleFiles(
             previous,
-            new HashSet<string>(
-                [currentPath],
-                AgentToolkitInstallManifestStore.PathComparer));
+            new HashSet<string>([currentPath], AgentToolkitInstallManifestStore.PathComparer)
+        );
 
         Assert.Multiple(() =>
         {
@@ -188,8 +188,11 @@ public sealed class AgentToolkitInstallManifestTests
 
         IReadOnlyList<string> deleted = AgentToolkitInstallManifestStore.RemoveStaleFiles(
             files.Select(file => new InstalledFileRecord(
-                file, AgentToolkitInstallManifestStore.ComputeContentHash(Path.GetFileName(file)))),
-            new HashSet<string>([other], AgentToolkitInstallManifestStore.PathComparer));
+                file,
+                AgentToolkitInstallManifestStore.ComputeContentHash(Path.GetFileName(file))
+            )),
+            new HashSet<string>([other], AgentToolkitInstallManifestStore.PathComparer)
+        );
 
         Assert.Multiple(() =>
         {

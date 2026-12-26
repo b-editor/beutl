@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
@@ -177,7 +176,10 @@ public class HitTester3DVisibilityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(HitTester3D.HitTest(s_center, 1920, 1080, camera, [resource]) is not null, Is.EqualTo(expected));
+            Assert.That(
+                HitTester3D.HitTest(s_center, 1920, 1080, camera, [resource]) is not null,
+                Is.EqualTo(expected)
+            );
             Assert.That(resource.PartCastsVisibleShadow(0), Is.EqualTo(expected));
         });
     }
@@ -188,16 +190,21 @@ public class HitTester3DVisibilityTests
     public void CoincidentGlassMeshes_TheEarlierOneTakesTheHitOnlyWhenItRefracts(float thickness, bool earlier)
     {
         using var camera = CreateCamera(farPlane: 10000);
-        Cube3D Glass() => new()
-        {
-            Material = { Value = new Beutl.Graphics3D.Materials.TransparentMaterial { Thickness = { Value = thickness } } },
-        };
+        Cube3D Glass() =>
+            new()
+            {
+                Material =
+                {
+                    Value = new Beutl.Graphics3D.Materials.TransparentMaterial { Thickness = { Value = thickness } },
+                },
+            };
         using var first = (Object3D.Resource)Glass().ToResource(CompositionContext.Default);
         using var second = (Object3D.Resource)Glass().ToResource(CompositionContext.Default);
 
         Assert.That(
             HitTester3D.HitTest(s_center, 1920, 1080, camera, [first, second]),
-            Is.SameAs(earlier ? first : second));
+            Is.SameAs(earlier ? first : second)
+        );
     }
 
     [Test]
@@ -230,10 +237,12 @@ public class HitTester3DVisibilityTests
         {
             Assert.That(
                 HitTester3D.HitTest(s_center, 1920, 1080, camera, [firstResource, secondResource]),
-                Is.SameAs(secondResource));
+                Is.SameAs(secondResource)
+            );
             Assert.That(
                 HitTester3D.HitTestWithPath(s_center, 1920, 1080, camera, [firstResource, secondResource]).Last(),
-                Is.SameAs(secondResource));
+                Is.SameAs(secondResource)
+            );
         });
     }
 
@@ -250,7 +259,8 @@ public class HitTester3DVisibilityTests
             Assert.That(HitTester3D.HitTest(s_center, 1920, 1080, camera, [first, second]), Is.SameAs(first));
             Assert.That(
                 HitTester3D.HitTestWithPath(s_center, 1920, 1080, camera, [first, second]).Last(),
-                Is.SameAs(first));
+                Is.SameAs(first)
+            );
         });
     }
 

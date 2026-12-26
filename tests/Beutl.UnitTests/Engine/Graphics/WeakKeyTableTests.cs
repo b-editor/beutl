@@ -21,34 +21,34 @@ public sealed class WeakKeyTableTests
                 switch (random.Next(4))
                 {
                     case 0:
+                    {
+                        var marker = new Marker(operation);
+                        bool added = table.TryAdd(key, marker);
+                        Assert.That(added, Is.EqualTo(!model.ContainsKey(key)));
+                        if (added)
                         {
-                            var marker = new Marker(operation);
-                            bool added = table.TryAdd(key, marker);
-                            Assert.That(added, Is.EqualTo(!model.ContainsKey(key)));
-                            if (added)
-                            {
-                                model[key] = marker;
-                            }
-
-                            break;
+                            model[key] = marker;
                         }
+
+                        break;
+                    }
                     case 1:
+                    {
+                        bool found = table.TryGetValue(key, out Marker? value);
+                        Assert.That(found, Is.EqualTo(model.TryGetValue(key, out Marker? expected)));
+                        if (found)
                         {
-                            bool found = table.TryGetValue(key, out Marker? value);
-                            Assert.That(found, Is.EqualTo(model.TryGetValue(key, out Marker? expected)));
-                            if (found)
-                            {
-                                Assert.That(value, Is.SameAs(model[key]));
-                            }
+                            Assert.That(value, Is.SameAs(model[key]));
+                        }
 
-                            break;
-                        }
+                        break;
+                    }
                     case 2:
-                        {
-                            bool removed = table.Remove(key);
-                            Assert.That(removed, Is.EqualTo(model.Remove(key)));
-                            break;
-                        }
+                    {
+                        bool removed = table.Remove(key);
+                        Assert.That(removed, Is.EqualTo(model.Remove(key)));
+                        break;
+                    }
                     default:
                         if (random.Next(100) == 0)
                         {
@@ -159,8 +159,7 @@ public sealed class WeakKeyTableTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (WeakReference Key, WeakReference Value) AddAndDropKey(
-        WeakKeyTable<object, ReferencingValue> table)
+    private static (WeakReference Key, WeakReference Value) AddAndDropKey(WeakKeyTable<object, ReferencingValue> table)
     {
         var key = new object();
         var value = new ReferencingValue(key);

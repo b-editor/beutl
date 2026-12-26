@@ -34,7 +34,8 @@ public sealed class RecordingCollectionPoolTests
         Assert.That(
             RecordingCollectionPool<OversizedListItem>.RentList(),
             Is.Not.SameAs(list),
-            "An outsized list must not pin its capacity in the pool.");
+            "An outsized list must not pin its capacity in the pool."
+        );
     }
 
     [Test]
@@ -48,8 +49,8 @@ public sealed class RecordingCollectionPoolTests
 
         Assert.That(rented.Count(list => returned.Contains(list)), Is.EqualTo(4));
 
-        static List<PooledListItem>[] RentLists(int count)
-            => [.. Enumerable.Range(0, count).Select(_ => RecordingCollectionPool<PooledListItem>.RentList())];
+        static List<PooledListItem>[] RentLists(int count) =>
+            [.. Enumerable.Range(0, count).Select(_ => RecordingCollectionPool<PooledListItem>.RentList())];
     }
 
     [Test]
@@ -79,7 +80,8 @@ public sealed class RecordingCollectionPoolTests
         Assert.That(
             RecordingCollectionPool<OversizedSetItem>.RentSet(),
             Is.Not.SameAs(set),
-            "An outsized set must not pin its buckets in the pool.");
+            "An outsized set must not pin its buckets in the pool."
+        );
     }
 
     [Test]
@@ -93,8 +95,8 @@ public sealed class RecordingCollectionPoolTests
 
         Assert.That(rented.Count(set => returned.Contains(set)), Is.EqualTo(4));
 
-        static HashSet<PooledSetItem>[] RentSets(int count)
-            => [.. Enumerable.Range(0, count).Select(_ => RecordingCollectionPool<PooledSetItem>.RentSet())];
+        static HashSet<PooledSetItem>[] RentSets(int count) =>
+            [.. Enumerable.Range(0, count).Select(_ => RecordingCollectionPool<PooledSetItem>.RentSet())];
     }
 
     // Equal by value, so a set that compared them by value instead of by reference would hold only one.

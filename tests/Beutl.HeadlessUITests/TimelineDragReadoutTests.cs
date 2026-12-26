@@ -33,8 +33,15 @@ public class TimelineDragReadoutTests
         {
             Assert.That(overlay.GetHintBounds(beside, 120, readout).TopLeft, Is.EqualTo(beside));
             Assert.That(overlay.GetHintBounds(under, 120, null).TopLeft, Is.EqualTo(under));
-            Assert.That(overlay.GetHintBounds(under, 120, readout).TopLeft, Is.EqualTo(new Point(readout.X, readout.Bottom + 4)));
-            Assert.That(overlay.GetHintBounds(low.TopLeft, 120, low).Bottom, Is.EqualTo(low.Y - 4), "above it where there is no room below");
+            Assert.That(
+                overlay.GetHintBounds(under, 120, readout).TopLeft,
+                Is.EqualTo(new Point(readout.X, readout.Bottom + 4))
+            );
+            Assert.That(
+                overlay.GetHintBounds(low.TopLeft, 120, low).Bottom,
+                Is.EqualTo(low.Y - 4),
+                "above it where there is no room below"
+            );
         });
     }
 
@@ -48,8 +55,10 @@ public class TimelineDragReadoutTests
     {
         using var configuration = await ResetWithFormat(TimeDisplayFormat.Frames);
         List<ElementDescription> clips = [Clip(1, 2, 0)];
-        if (gesture is "roll" or "slide") clips.Add(Clip(3, 2, 0));
-        if (gesture == "slide") clips.Add(Clip(0, 1, 0));
+        if (gesture is "roll" or "slide")
+            clips.Add(Clip(3, 2, 0));
+        if (gesture == "slide")
+            clips.Add(Clip(0, 1, 0));
 
         using var host = await TimelineTestHost.CreateAsync($"drag-readout-{gesture}", Seconds(10), clips);
         host.Model.IsSnapEnabled.Value = false;
@@ -67,7 +76,7 @@ public class TimelineDragReadoutTests
             "left" => press.WithX(WindowPosition(host, Seconds(0.5)).X),
             "right" => press.WithX(WindowPosition(host, Seconds(3.5)).X),
             "move" => press + new Vector(Seconds(0.5).TimeToPixel(1), host.Model.LayerRowHeight.Value),
-            _ => press + new Vector(Seconds(0.5).TimeToPixel(1), 0)
+            _ => press + new Vector(Seconds(0.5).TimeToPixel(1), 0),
         };
         MovePointer(host, release);
         var readout = overlay.DragReadout;
@@ -87,11 +96,27 @@ public class TimelineDragReadoutTests
             Assert.That(element.ZIndex.Value, Is.EqualTo(gesture == "move" ? 1 : 0));
             string details = gesture switch
             {
-                "left" => string.Format(Strings.TimelineDrag_StartLength, Frames(element.Start.Value), Frames(element.Length.Value)),
-                "right" => string.Format(Strings.TimelineDrag_EndLength, Frames(element.Range.End), Frames(element.Length.Value)),
+                "left" => string.Format(
+                    Strings.TimelineDrag_StartLength,
+                    Frames(element.Start.Value),
+                    Frames(element.Length.Value)
+                ),
+                "right" => string.Format(
+                    Strings.TimelineDrag_EndLength,
+                    Frames(element.Range.End),
+                    Frames(element.Length.Value)
+                ),
                 "move" => string.Format(Strings.TimelineDrag_StartLayer, Frames(element.Start.Value), "1"),
-                "roll" => string.Format(Strings.TimelineDrag_RollLengths, Frames(element.Length.Value), Frames(back!.Length.Value)),
-                _ => string.Format(Strings.TimelineDrag_StartEnd, Frames(element.Start.Value), Frames(element.Range.End))
+                "roll" => string.Format(
+                    Strings.TimelineDrag_RollLengths,
+                    Frames(element.Length.Value),
+                    Frames(back!.Length.Value)
+                ),
+                _ => string.Format(
+                    Strings.TimelineDrag_StartEnd,
+                    Frames(element.Start.Value),
+                    Frames(element.Range.End)
+                ),
             };
             Assert.That(readout?.Details, Is.EqualTo(details));
         });
@@ -101,7 +126,12 @@ public class TimelineDragReadoutTests
     public async Task MoveReadout_UsesTheSelectionBoundary()
     {
         using var configuration = await ResetWithFormat(TimeDisplayFormat.Frames);
-        using var host = await TimelineTestHost.CreateAsync("drag-readout-group", Seconds(10), [Clip(1, 1, 0), Clip(5, 1, 1)], width: 1200);
+        using var host = await TimelineTestHost.CreateAsync(
+            "drag-readout-group",
+            Seconds(10),
+            [Clip(1, 1, 0), Clip(5, 1, 1)],
+            width: 1200
+        );
         host.Model.IsSnapEnabled.Value = false;
         Element first = host.Scene.Children.Single(clip => clip.ZIndex.Value == 0);
         Element anchor = host.Scene.Children.Single(clip => clip.ZIndex.Value == 1);
@@ -117,7 +147,10 @@ public class TimelineDragReadoutTests
         MovePointer(host, release);
         TimelineOverlay overlay = GetOverlay(host);
         Assert.That(overlay.DragReadout?.Change, Is.EqualTo("-30f"));
-        Assert.That(overlay.DragReadout?.Details, Is.EqualTo(string.Format(Strings.TimelineDrag_StartLayer, "120f", "1")));
+        Assert.That(
+            overlay.DragReadout?.Details,
+            Is.EqualTo(string.Format(Strings.TimelineDrag_StartLayer, "120f", "1"))
+        );
 
         host.Window.MouseUp(release, MouseButton.Left);
         HeadlessTestHelpers.Settle();
@@ -130,7 +163,11 @@ public class TimelineDragReadoutTests
     public async Task TrimReadout_UsesTheLockedRippleBoundary()
     {
         using var configuration = await ResetWithFormat(TimeDisplayFormat.Frames);
-        using var host = await TimelineTestHost.CreateAsync("drag-readout-ripple", Seconds(10), [Clip(0, 2, 0), Clip(2, 2, 0), Clip(5, 2, 0)]);
+        using var host = await TimelineTestHost.CreateAsync(
+            "drag-readout-ripple",
+            Seconds(10),
+            [Clip(0, 2, 0), Clip(2, 2, 0), Clip(5, 2, 0)]
+        );
         host.Model.IsSnapEnabled.Value = false;
         host.Model.IsRippleEnabled.Value = true;
         Element target = host.Scene.Children.Single(clip => clip.Start.Value == MediaTime.Zero);
@@ -143,7 +180,10 @@ public class TimelineDragReadoutTests
 
         TimelineOverlay overlay = GetOverlay(host);
         Assert.That(overlay.DragReadout?.Change, Is.EqualTo("+30f"));
-        Assert.That(overlay.DragReadout?.Details, Is.EqualTo(string.Format(Strings.TimelineDrag_EndLength, "90f", "90f")));
+        Assert.That(
+            overlay.DragReadout?.Details,
+            Is.EqualTo(string.Format(Strings.TimelineDrag_EndLength, "90f", "90f"))
+        );
         host.Window.MouseUp(release, MouseButton.Left);
         HeadlessTestHelpers.Settle();
         Assert.That(target.Range.End, Is.EqualTo(Seconds(3)));
@@ -156,7 +196,11 @@ public class TimelineDragReadoutTests
     public async Task RippleTrim_ShiftsTheFollowerOnceForAGroupedEdgeOnOneLayer()
     {
         using var configuration = await ResetWithFormat(TimeDisplayFormat.Frames);
-        using var host = await TimelineTestHost.CreateAsync("ripple-shared-edge", Seconds(10), [Clip(0, 2, 0), Clip(2, 1, 0)]);
+        using var host = await TimelineTestHost.CreateAsync(
+            "ripple-shared-edge",
+            Seconds(10),
+            [Clip(0, 2, 0), Clip(2, 1, 0)]
+        );
         host.Model.IsSnapEnabled.Value = false;
         host.Model.IsRippleEnabled.Value = true;
         Element first = host.Scene.Children.Single(clip => clip.Start.Value == MediaTime.Zero);
@@ -189,15 +233,24 @@ public class TimelineDragReadoutTests
     public async Task DragReadout_FitsTheScrolledViewportAndDisappearsOnEscape()
     {
         using var configuration = await ResetWithFormat(TimeDisplayFormat.Timecode);
-        using var host = await TimelineTestHost.CreateAsync("drag-readout-viewport", Seconds(20), [Clip(3, 2, 0)],
-            width: 760, theme: ThemeVariant.Light);
+        using var host = await TimelineTestHost.CreateAsync(
+            "drag-readout-viewport",
+            Seconds(20),
+            [Clip(3, 2, 0)],
+            width: 760,
+            theme: ThemeVariant.Light
+        );
         host.Model.IsSnapEnabled.Value = false;
         host.Content.Offset = new Vector(180, 0);
         HeadlessTestHelpers.Render(4);
         Element element = host.Scene.Children.Single();
         PressClip(host, element, "move");
-        Point release = host.Timeline.TranslatePoint(new Point(host.Content.Offset.X + host.Content.Viewport.Width - 6,
-            host.Content.Viewport.Height - 6), host.Window)!.Value;
+        Point release = host
+            .Timeline.TranslatePoint(
+                new Point(host.Content.Offset.X + host.Content.Viewport.Width - 6, host.Content.Viewport.Height - 6),
+                host.Window
+            )!
+            .Value;
         MovePointer(host, release);
 
         TimelineOverlay overlay = GetOverlay(host);
@@ -225,13 +278,16 @@ public class TimelineDragReadoutTests
 
     private static Point PressClip(TimelineTestHost host, Element element, string gesture)
     {
-        var border = host.View.GetVisualDescendants().OfType<ElementView>()
-            .Single(view => (view.DataContext as ElementViewModel)?.Model == element).FindControl<Border>("border")!;
+        var border = host
+            .View.GetVisualDescendants()
+            .OfType<ElementView>()
+            .Single(view => (view.DataContext as ElementViewModel)?.Model == element)
+            .FindControl<Border>("border")!;
         double x = gesture switch
         {
             "left" => 2,
             "right" or "roll" => border.Bounds.Width - 2,
-            _ => border.Bounds.Width / 2
+            _ => border.Bounds.Width / 2,
         };
         Point press = border.TranslatePoint(new Point(x, border.Bounds.Height / 2), host.Window)!.Value;
         TimelineTestHost.WaitForHitTest(host.Window, border, press);
@@ -255,15 +311,19 @@ public class TimelineDragReadoutTests
         return System.Reactive.Disposables.Disposable.Create(() => setting.Value = original);
     }
 
-    private static Point WindowPosition(TimelineTestHost host, MediaTime time)
-        => host.Timeline.TranslatePoint(new Point(time.TimeToPixel(1), host.Model.LayerRowHeight.Value / 2), host.Window)!.Value;
+    private static Point WindowPosition(TimelineTestHost host, MediaTime time) =>
+        host
+            .Timeline.TranslatePoint(new Point(time.TimeToPixel(1), host.Model.LayerRowHeight.Value / 2), host.Window)!
+            .Value;
 
-    private static TimelineOverlay GetOverlay(TimelineTestHost host) => host.View.FindControl<TimelineOverlay>("overlay")!;
+    private static TimelineOverlay GetOverlay(TimelineTestHost host) =>
+        host.View.FindControl<TimelineOverlay>("overlay")!;
 
     private static MediaTime Seconds(double value) => MediaTime.FromSeconds(value);
 
-    private static string Frames(MediaTime value) => TimeDisplayFormatter.Format(value, new Rational(30, 1), TimeDisplayFormat.Frames) + "f";
+    private static string Frames(MediaTime value) =>
+        TimeDisplayFormatter.Format(value, new Rational(30, 1), TimeDisplayFormat.Frames) + "f";
 
-    private static ElementDescription Clip(double start, double length, int layer)
-        => new(Seconds(start), Seconds(length), layer, new ElementSource.EngineObject(() => new RectShape()));
+    private static ElementDescription Clip(double start, double length, int layer) =>
+        new(Seconds(start), Seconds(length), layer, new ElementSource.EngineObject(() => new RectShape()));
 }

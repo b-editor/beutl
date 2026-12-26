@@ -24,11 +24,13 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
 
         SourceBitmap.Value = _player.PreviewImage.Value;
 
-        _player.AfterRendered.CombineLatest(IsSelected)
+        _player
+            .AfterRendered.CombineLatest(IsSelected)
             .ObserveOnUIDispatcher()
             .Subscribe(_ =>
             {
-                if (!IsSelected.Value) return;
+                if (!IsSelected.Value)
+                    return;
 
                 SourceBitmap.Value = _player.PreviewImage.Value;
                 UpdateHistogramForCurrentGroup();
@@ -119,8 +121,8 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
         InitializeColorRange();
     }
 
-    private static CurveVisualization ToVisualization(CurveGroup group, CustomCurveChannel channel)
-        => (group, channel) switch
+    private static CurveVisualization ToVisualization(CurveGroup group, CustomCurveChannel channel) =>
+        (group, channel) switch
         {
             (CurveGroup.Custom, CustomCurveChannel.Master) => CurveVisualization.Master,
             (CurveGroup.Custom, CustomCurveChannel.Red) => CurveVisualization.Red,
@@ -131,11 +133,11 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
             (CurveGroup.HueVsLuminance, _) => CurveVisualization.HueVsLuminance,
             (CurveGroup.LuminanceVsSaturation, _) => CurveVisualization.LuminanceVsSaturation,
             (CurveGroup.SaturationVsSaturation, _) => CurveVisualization.SaturationVsSaturation,
-            _ => CurveVisualization.None
+            _ => CurveVisualization.None,
         };
 
-    private IObservable<CurvePresenterViewModel?> CurveFor(CurveVisualization visualization)
-        => visualization switch
+    private IObservable<CurvePresenterViewModel?> CurveFor(CurveVisualization visualization) =>
+        visualization switch
         {
             CurveVisualization.Master => MasterCurve,
             CurveVisualization.Red => RedCurve,
@@ -146,7 +148,7 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
             CurveVisualization.HueVsLuminance => HueVsLuminance,
             CurveVisualization.LuminanceVsSaturation => LuminanceVsSaturation,
             CurveVisualization.SaturationVsSaturation => SaturationVsSaturation,
-            _ => Observable.Return<CurvePresenterViewModel?>(null)
+            _ => Observable.Return<CurvePresenterViewModel?>(null),
         };
 
     public override ToolTabExtension Extension => CurvesTabExtension.Instance;
@@ -317,7 +319,7 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
             CurveGroup.HueVsLuminance => HistogramCategory.Hue,
             CurveGroup.LuminanceVsSaturation => HistogramCategory.Luminance,
             CurveGroup.SaturationVsSaturation => HistogramCategory.Saturation,
-            _ => HistogramCategory.None
+            _ => HistogramCategory.None,
         };
     }
 }

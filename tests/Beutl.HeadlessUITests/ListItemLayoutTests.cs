@@ -29,7 +29,11 @@ using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using static Beutl.HeadlessUITests.PropertyEditorTestHost;
-using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    Beutl.Graphics.Point,
+    (float, float)
+>;
 using TextBlock = Avalonia.Controls.TextBlock;
 
 namespace Beutl.HeadlessUITests;
@@ -48,7 +52,12 @@ public sealed class ListItemLayoutTests
         var group = new FilterEffectGroup { Children = { blur } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -69,13 +78,20 @@ public sealed class ListItemLayoutTests
         var group = new FilterEffectGroup { Children = { first, second } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await Settle();
             FilterEffectListItemEditor item = await Expand(window, first);
-            FilterEffectListItemEditor next = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
+            FilterEffectListItemEditor next = window
+                .GetVisualDescendants()
+                .OfType<FilterEffectListItemEditor>()
                 .Single(i => i != item);
 
             TreeLineDecorator line = Line(item);
@@ -97,7 +113,12 @@ public sealed class ListItemLayoutTests
         var group = new FilterEffectGroup { Children = { inner } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -121,12 +142,20 @@ public sealed class ListItemLayoutTests
         var group = new FilterEffectGroup { Children = { new Blur(), new FilterEffectPresenter() } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await Settle();
-            FilterEffectListItemEditor[] items = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>().ToArray();
+            FilterEffectListItemEditor[] items = window
+                .GetVisualDescendants()
+                .OfType<FilterEffectListItemEditor>()
+                .ToArray();
             FilterEffectListItemEditor effect = items.Single(i => i.ReorderHandle is ToggleButton);
             FilterEffectListItemEditor presenter = items.Single(i => i != effect);
             ReferenceEditor reference = presenter.GetVisualDescendants().OfType<ReferenceEditor>().Single();
@@ -146,7 +175,12 @@ public sealed class ListItemLayoutTests
         var child = new Border { Height = 40 };
         var host = new ListItemEditorHost();
         host.SetChild(child);
-        var window = new Window { Content = host, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = host,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -155,7 +189,10 @@ public sealed class ListItemLayoutTests
             Assert.That(Center(host.ReorderHandle!, window), Is.EqualTo(GripCenter));
             Assert.That(Left(host.GetVisualDescendants().OfType<TextBlock>().First(), window), Is.EqualTo(NameStart));
             Assert.That(Left(child, window), Is.EqualTo(NameStart - 8));
-            Assert.That(Left(host.GetVisualDescendants().OfType<TreeLineDecorator>().Single(), window) + LineInset, Is.EqualTo(GripCenter));
+            Assert.That(
+                Left(host.GetVisualDescendants().OfType<TreeLineDecorator>().Single(), window) + LineInset,
+                Is.EqualTo(GripCenter)
+            );
         }
         finally
         {
@@ -168,19 +205,34 @@ public sealed class ListItemLayoutTests
     [TestCase(false)]
     public async Task Only_an_effect_that_is_not_a_group_has_a_line_beside_its_content(bool isGroup)
     {
-        var shape = new RectShape { FilterEffect = { Value = isGroup ? new FilterEffectGroup { Children = { new Blur() } } : new Blur() } };
+        var shape = new RectShape
+        {
+            FilterEffect = { Value = isGroup ? new FilterEffectGroup { Children = { new Blur() } } : new Blur() },
+        };
         using var history = new HistoryScope(shape);
-        using var viewModel = new FilterEffectEditorViewModel(new EnginePropertyAdapter<FilterEffect?>(shape.FilterEffect, shape));
+        using var viewModel = new FilterEffectEditorViewModel(
+            new EnginePropertyAdapter<FilterEffect?>(shape.FilterEffect, shape)
+        );
         viewModel.Accept(Services(history));
         viewModel.IsExpanded.Value = true;
-        var window = new Window { Content = new FilterEffectEditor { DataContext = viewModel }, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = new FilterEffectEditor { DataContext = viewModel },
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await Settle();
 
-            TreeLineDecorator line = window.GetVisualDescendants().OfType<EffectEditorContent>().Single()
-                .GetVisualDescendants().OfType<TreeLineDecorator>().First();
+            TreeLineDecorator line = window
+                .GetVisualDescendants()
+                .OfType<EffectEditorContent>()
+                .Single()
+                .GetVisualDescendants()
+                .OfType<TreeLineDecorator>()
+                .First();
             Assert.That(line.IsVisible, Is.EqualTo(!isGroup));
         }
         finally
@@ -199,7 +251,12 @@ public sealed class ListItemLayoutTests
         using var viewModel = new GeometryEditorViewModel(new EnginePropertyAdapter<Geometry?>(shape.Data, shape));
         viewModel.Accept(Services(history));
         viewModel.IsExpanded.Value = true;
-        var window = new Window { Content = new GeometryEditor { DataContext = viewModel }, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = new GeometryEditor { DataContext = viewModel },
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -225,7 +282,12 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { move, scale } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = width, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = width,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -243,8 +305,10 @@ public sealed class ListItemLayoutTests
                 // rows move down for the icon instead.
                 Assert.That(Middle(grip, window), Is.EqualTo(Middle(label, window)).Within(1));
                 Assert.That(Top(grip, window), Is.GreaterThanOrEqualTo(Top(item, window)));
-                Assert.That(AutomationProperties.GetName((ToggleButton)item.ReorderHandle!),
-                    Is.EqualTo(((TransformEditorViewModel)item.DataContext!).TransformName.Value).And.Not.Empty);
+                Assert.That(
+                    AutomationProperties.GetName((ToggleButton)item.ReorderHandle!),
+                    Is.EqualTo(((TransformEditorViewModel)item.DataContext!).TransformName.Value).And.Not.Empty
+                );
             }
         }
         finally
@@ -261,7 +325,12 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { move, scale } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -275,7 +344,10 @@ public sealed class ListItemLayoutTests
             Panel content = item.FindControl<Panel>("content")!;
             Assert.That(Left(line, window) + LineInset, Is.EqualTo(GripCenter));
             Assert.That(Top(line, window), Is.EqualTo(Top(grip, window) + grip.Bounds.Height));
-            Assert.That(Top(line, window) + line.Bounds.Height, Is.EqualTo(Top(content, window) + content.Bounds.Height));
+            Assert.That(
+                Top(line, window) + line.Bounds.Height,
+                Is.EqualTo(Top(content, window) + content.Bounds.Height)
+            );
             Assert.That(line.LineBrush, Is.Not.Null);
         }
         finally
@@ -292,14 +364,20 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { move } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await Settle();
             TransformListItemEditor item = Item(window, move);
-            PointRow pair = ((TransformEditorViewModel)item.DataContext!).Properties.Value!
-                .Properties.OfType<PointRow>().Single();
+            PointRow pair = ((TransformEditorViewModel)item.DataContext!)
+                .Properties.Value!.Properties.OfType<PointRow>()
+                .Single();
             pair.SeparateComponents();
             await Settle();
 
@@ -310,7 +388,10 @@ public sealed class ListItemLayoutTests
             Panel content = item.FindControl<Panel>("content")!;
             Assert.That(Middle(grip, window), Is.EqualTo(Middle(labels[0], window)).Within(2));
             Assert.That(Top(line, window), Is.EqualTo(Top(grip, window) + grip.Bounds.Height));
-            Assert.That(Top(line, window) + line.Bounds.Height, Is.EqualTo(Top(content, window) + content.Bounds.Height));
+            Assert.That(
+                Top(line, window) + line.Bounds.Height,
+                Is.EqualTo(Top(content, window) + content.Bounds.Height)
+            );
 
             pair.UnseparateComponents();
             await Settle();
@@ -330,14 +411,20 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { move } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 300, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 300,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await Settle();
             TransformListItemEditor item = Item(window, move);
             TextBlock label = Labels(item).Single();
-            Border box = item.GetVisualDescendants().OfType<Border>()
+            Border box = item.GetVisualDescendants()
+                .OfType<Border>()
                 .First(b => b.Name == "PART_BackgroundBorder" && b.IsEffectivelyVisible);
             Assert.That(Top(box, window), Is.GreaterThanOrEqualTo(Top(label, window) + label.Bounds.Height));
 
@@ -346,7 +433,10 @@ public sealed class ListItemLayoutTests
             Panel content = item.FindControl<Panel>("content")!;
             Assert.That(Middle(grip, window), Is.EqualTo(Middle(label, window)).Within(1));
             Assert.That(Top(line, window), Is.EqualTo(Top(grip, window) + grip.Bounds.Height));
-            Assert.That(Top(line, window) + line.Bounds.Height, Is.EqualTo(Top(content, window) + content.Bounds.Height));
+            Assert.That(
+                Top(line, window) + line.Bounds.Height,
+                Is.EqualTo(Top(content, window) + content.Bounds.Height)
+            );
         }
         finally
         {
@@ -361,7 +451,12 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { scale } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -414,7 +509,12 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { scale } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -449,7 +549,12 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { move, scale } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -482,7 +587,12 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { move, scale } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -523,16 +633,26 @@ public sealed class ListItemLayoutTests
         var scale = new ScaleTransform();
         var group = new TransformGroup { Children = { scale } };
         using var history = new HistoryScope(group);
-        var list = new ListEditorViewModel<Transform>(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group));
+        var list = new ListEditorViewModel<Transform>(
+            new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group)
+        );
         using (list)
         {
-            list.Accept(new ServiceVisitor(
-                (typeof(HistoryManager), history.History),
-                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-                (typeof(ExtensionProvider), TestShell.Extensions),
-                (typeof(GraphNode), new LayerInputNode())));
+            list.Accept(
+                new ServiceVisitor(
+                    (typeof(HistoryManager), history.History),
+                    (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                    (typeof(ExtensionProvider), TestShell.Extensions),
+                    (typeof(GraphNode), new LayerInputNode())
+                )
+            );
             list.IsExpanded.Value = true;
-            var window = new Window { Content = new ListEditor { DataContext = list }, Width = 640, Height = 600 };
+            var window = new Window
+            {
+                Content = new ListEditor { DataContext = list },
+                Width = 640,
+                Height = 600,
+            };
             try
             {
                 window.Show();
@@ -565,7 +685,12 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { move, presenter } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 640, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 640,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -574,7 +699,9 @@ public sealed class ListItemLayoutTests
             TransformListItemEditor item = Item(window, presenter);
             ReferenceEditor reference = item.GetVisualDescendants().OfType<ReferenceEditor>().Single();
             Control picker = reference.GetVisualDescendants().OfType<DropDownButton>().Single();
-            Border box = Item(window, move).GetVisualDescendants().OfType<Border>()
+            Border box = Item(window, move)
+                .GetVisualDescendants()
+                .OfType<Border>()
                 .First(b => b.Name == "PART_BackgroundBorder" && b.IsEffectivelyVisible);
             Assert.That(item.ReorderHandle, Is.SameAs(reference.ReorderHandle));
             Assert.That(Center(reference.ReorderHandle!, window), Is.EqualTo(GripCenter));
@@ -597,15 +724,23 @@ public sealed class ListItemLayoutTests
         var group = new TransformGroup { Children = { scale } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<Transform>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = width, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = width,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await Settle();
             TransformListItemEditor item = Item(window, scale);
 
-            Assert.That(Right(Box(item, "PART_InnerTextBox"), window), Is.EqualTo(Right(Box(item, "PART_InnerSecondTextBox"), window)),
-                "Scale ends where Scale XY does.");
+            Assert.That(
+                Right(Box(item, "PART_InnerTextBox"), window),
+                Is.EqualTo(Right(Box(item, "PART_InnerSecondTextBox"), window)),
+                "Scale ends where Scale XY does."
+            );
         }
         finally
         {
@@ -622,27 +757,46 @@ public sealed class ListItemLayoutTests
         var group = new FilterEffectGroup { Children = { bokeh } };
         using var history = new HistoryScope(group);
         using var list = CreateList(new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group), history);
-        var window = new Window { Content = new ListEditor { DataContext = list }, Width = 300, Height = 600 };
+        var window = new Window
+        {
+            Content = new ListEditor { DataContext = list },
+            Width = 300,
+            Height = 600,
+        };
         try
         {
             window.Show();
             await Settle();
             FilterEffectListItemEditor item = await Expand(window, bokeh);
 
-            PropertyEditorGrid[] rows = item.GetVisualDescendants().OfType<PropertyEditorGrid>()
-                .Where(row => row.IsEffectivelyVisible).ToArray();
-            Assert.That(rows.Select(row => row.FindAncestorOfType<PropertyEditor>()),
-                Has.Some.InstanceOf<EnumEditor>().And.Some.InstanceOf<NumberEditor<float>>());
+            PropertyEditorGrid[] rows = item.GetVisualDescendants()
+                .OfType<PropertyEditorGrid>()
+                .Where(row => row.IsEffectivelyVisible)
+                .ToArray();
+            Assert.That(
+                rows.Select(row => row.FindAncestorOfType<PropertyEditor>()),
+                Has.Some.InstanceOf<EnumEditor>().And.Some.InstanceOf<NumberEditor<float>>()
+            );
             string[] outside = rows.SelectMany(row =>
-            {
-                double start = row.ColumnDefinitions.Take(row.ValueColumn).Sum(column => column.ActualWidth);
-                double end = start + row.ColumnDefinitions[row.ValueColumn].ActualWidth;
-                return row.Children
-                    .Where(value => value.IsVisible && Grid.GetColumn(value) == row.ValueColumn && Grid.GetColumnSpan(value) == 1
-                        && (value.Bounds.Left - value.Margin.Left < start - .01 || value.Bounds.Right + value.Margin.Right > end + .01))
-                    .Select(value => $"{row.FindAncestorOfType<PropertyEditor>()?.Header}: {value.Bounds.Left - value.Margin.Left}"
-                        + $"..{value.Bounds.Right + value.Margin.Right} in {start}..{end}");
-            }).ToArray();
+                {
+                    double start = row.ColumnDefinitions.Take(row.ValueColumn).Sum(column => column.ActualWidth);
+                    double end = start + row.ColumnDefinitions[row.ValueColumn].ActualWidth;
+                    return row
+                        .Children.Where(value =>
+                            value.IsVisible
+                            && Grid.GetColumn(value) == row.ValueColumn
+                            && Grid.GetColumnSpan(value) == 1
+                            && (
+                                value.Bounds.Left - value.Margin.Left < start - .01
+                                || value.Bounds.Right + value.Margin.Right > end + .01
+                            )
+                        )
+                        .Select(value =>
+                            $"{row.FindAncestorOfType<PropertyEditor>()?.Header}: {value.Bounds.Left - value.Margin.Left}"
+                            + $"..{value.Bounds.Right + value.Margin.Right} in {start}..{end}"
+                        );
+                })
+                .ToArray();
             Assert.That(outside, Is.Empty);
         }
         finally
@@ -651,25 +805,31 @@ public sealed class ListItemLayoutTests
         }
     }
 
-    private static TextBox Box(Control item, string name)
-        => item.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == name && box.IsEffectivelyVisible);
+    private static TextBox Box(Control item, string name) =>
+        item.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == name && box.IsEffectivelyVisible);
 
     // The decorator draws its line this far into itself.
     private const double LineInset = 8;
 
-    private static TransformListItemEditor Item(Window window, Transform transform)
-        => window.GetVisualDescendants().OfType<TransformListItemEditor>()
+    private static TransformListItemEditor Item(Window window, Transform transform) =>
+        window
+            .GetVisualDescendants()
+            .OfType<TransformListItemEditor>()
             .Single(i => ((TransformEditorViewModel)i.DataContext!).Value.Value == transform);
 
-    private static Button[] NameRowButtons(TransformListItemEditor item)
-        => ((Panel)item.FindControl<ToggleButton>("reorderHandle")!.Parent!).Children.OfType<Button>()
-            .Where(b => b.Name != "reorderHandle").ToArray();
+    private static Button[] NameRowButtons(TransformListItemEditor item) =>
+        ((Panel)item.FindControl<ToggleButton>("reorderHandle")!.Parent!)
+            .Children.OfType<Button>()
+            .Where(b => b.Name != "reorderHandle")
+            .ToArray();
 
-    private static IEnumerable<TextBlock> Labels(Control item) => item.GetVisualDescendants().OfType<TextBlock>()
-        .Where(t => t.Name == "PART_HeaderTextBlock" && t.IsEffectivelyVisible);
+    private static IEnumerable<TextBlock> Labels(Control item) =>
+        item.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Where(t => t.Name == "PART_HeaderTextBlock" && t.IsEffectivelyVisible);
 
-    private static TreeLineDecorator Line(TransformListItemEditor item)
-        => item.FindControl<Panel>("content")!.GetVisualDescendants().OfType<TreeLineDecorator>().First();
+    private static TreeLineDecorator Line(TransformListItemEditor item) =>
+        item.FindControl<Panel>("content")!.GetVisualDescendants().OfType<TreeLineDecorator>().First();
 
     private static double Middle(Control control, Visual root) => Top(control, root) + control.Bounds.Height / 2;
 
@@ -678,7 +838,8 @@ public sealed class ListItemLayoutTests
         Assert.That(Center(Grip(item), root), Is.EqualTo(itemLeft + GripCenter));
         Assert.That(Left(Title(item), root), Is.EqualTo(itemLeft + NameStart));
 
-        TextBlock label = item.GetVisualDescendants().OfType<TextBlock>()
+        TextBlock label = item.GetVisualDescendants()
+            .OfType<TextBlock>()
             .First(t => t.Name == "PART_HeaderTextBlock" && t.IsEffectivelyVisible);
         Assert.That(Left(label, root), Is.EqualTo(itemLeft + NameStart));
 
@@ -686,19 +847,24 @@ public sealed class ListItemLayoutTests
         Assert.That(Line(item).LineBrush, Is.Not.Null);
     }
 
-    private static TreeLineDecorator Line(FilterEffectListItemEditor item)
-        => item.FindControl<Panel>("content")!.Children.OfType<TreeLineDecorator>().Single();
+    private static TreeLineDecorator Line(FilterEffectListItemEditor item) =>
+        item.FindControl<Panel>("content")!.Children.OfType<TreeLineDecorator>().Single();
 
     private static ContentPresenter Grip(FilterEffectListItemEditor item) => Grip((ToggleButton)item.ReorderHandle!);
 
-    private static ContentPresenter Grip(ToggleButton header) => header.GetVisualDescendants().OfType<ContentPresenter>()
-        .Single(c => c.Name == "TagContentPresenter");
+    private static ContentPresenter Grip(ToggleButton header) =>
+        header.GetVisualDescendants().OfType<ContentPresenter>().Single(c => c.Name == "TagContentPresenter");
 
-    private static ContentPresenter Title(FilterEffectListItemEditor item) => ((ToggleButton)item.ReorderHandle!)
-        .GetVisualDescendants().OfType<ContentPresenter>().Single(c => c.Name == "ContentPresenter");
+    private static ContentPresenter Title(FilterEffectListItemEditor item) =>
+        ((ToggleButton)item.ReorderHandle!)
+            .GetVisualDescendants()
+            .OfType<ContentPresenter>()
+            .Single(c => c.Name == "ContentPresenter");
 
-    private static Button DeleteButton(FilterEffectListItemEditor item) => item.GetVisualDescendants().OfType<Button>()
-        .Last(b => b.IsEffectivelyVisible && b is not ToggleButton && b is not DropDownButton);
+    private static Button DeleteButton(FilterEffectListItemEditor item) =>
+        item.GetVisualDescendants()
+            .OfType<Button>()
+            .Last(b => b.IsEffectivelyVisible && b is not ToggleButton && b is not DropDownButton);
 
     private static double Left(Control control, Visual root) => control.TranslatePoint(default, root)!.Value.X;
 
@@ -710,7 +876,9 @@ public sealed class ListItemLayoutTests
 
     private static async Task<FilterEffectListItemEditor> Expand(Window window, FilterEffect effect)
     {
-        FilterEffectListItemEditor item = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
+        FilterEffectListItemEditor item = window
+            .GetVisualDescendants()
+            .OfType<FilterEffectListItemEditor>()
             .Single(i => ((FilterEffectEditorViewModel)i.DataContext!).Value.Value == effect);
         ((FilterEffectEditorViewModel)item.DataContext!).IsExpanded.Value = true;
         await Settle();
@@ -730,10 +898,12 @@ public sealed class ListItemLayoutTests
         HeadlessTestHelpers.Render(3);
     }
 
-    private static ServiceVisitor Services(HistoryScope history) => new(
-        (typeof(HistoryManager), history.History),
-        (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-        (typeof(ExtensionProvider), TestShell.Extensions));
+    private static ServiceVisitor Services(HistoryScope history) =>
+        new(
+            (typeof(HistoryManager), history.History),
+            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+            (typeof(ExtensionProvider), TestShell.Extensions)
+        );
 
     private static ListEditorViewModel<T> CreateList<T>(IPropertyAdapter<ICoreList<T>> adapter, HistoryScope history)
     {

@@ -23,17 +23,23 @@ public sealed class RemoteControlSectionTests
     private string _directory = null!;
 
     [SetUp]
-    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-section", Guid.NewGuid().ToString("N"));
+    public void SetUp() =>
+        _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-section", Guid.NewGuid().ToString("N"));
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
     }
 
-    private static BeutlApiApplication CreateApi()
-        => new(new HttpClient(), new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
-            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+    private static BeutlApiApplication CreateApi() =>
+        new(
+            new HttpClient(),
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
 
     [AvaloniaTest]
     public async Task The_row_asks_for_sign_in_while_signed_out()
@@ -42,7 +48,13 @@ public sealed class RemoteControlSectionTests
         await using var service = new RemoteControlService(api, new NotificationService(), _directory);
         using var viewModel = new RemoteControlSectionViewModel(service, new ReactivePropertySlim<bool>(false));
         var section = new RemoteControlSection { DataContext = viewModel };
-        var window = new Window { Content = section, Width = 800, Height = 400, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = section,
+            Width = 800,
+            Height = 400,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -78,10 +90,18 @@ public sealed class RemoteControlSectionTests
         await using var api = CreateApi();
         await using var service = new RemoteControlService(api, new NotificationService(), _directory);
         using var approved = RemoteIdentity.Create();
-        service.Store.Trust(new RemoteTrustedDevice(approved.PublicKey.Value, "Yuto's iPhone", "iOS 26.1", DateTimeOffset.UtcNow));
+        service.Store.Trust(
+            new RemoteTrustedDevice(approved.PublicKey.Value, "Yuto's iPhone", "iOS 26.1", DateTimeOffset.UtcNow)
+        );
         using var viewModel = new RemoteControlSectionViewModel(service, new ReactivePropertySlim<bool>(true));
         var section = new RemoteControlSection { DataContext = viewModel };
-        var window = new Window { Content = section, Width = 800, Height = 520, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = section,
+            Width = 800,
+            Height = 520,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -99,14 +119,21 @@ public sealed class RemoteControlSectionTests
             using var phone = RemoteIdentity.Create();
             var (phoneEnd, hostEnd) = TransportPair.Create();
             Task accept = service.Host.AcceptAsync(hostEnd);
-            var client = new RemoteClient(phone, service.Host.PublicKey!, new RemoteClientOptions { Info = new("Beutl for iOS", "1.0") });
+            var client = new RemoteClient(
+                phone,
+                service.Host.PublicKey!,
+                new RemoteClientOptions { Info = new("Beutl for iOS", "1.0") }
+            );
             var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => client.ConnectAsync(phoneEnd));
             Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired));
             await accept;
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Pending.Count == 1);
             HeadlessTestHelpers.Render(3);
-            Assert.That(section.GetVisualDescendants().OfType<Beutl.Controls.OptionsDisplayItem>().Single().IsExpanded, Is.True,
-                "a waiting phone unfolds the row");
+            Assert.That(
+                section.GetVisualDescendants().OfType<Beutl.Controls.OptionsDisplayItem>().Single().IsExpanded,
+                Is.True,
+                "a waiting phone unfolds the row"
+            );
 
             Assert.That(viewModel.Devices.Select(d => d.Name), Is.EqualTo(new[] { "Yuto's iPhone" }));
             if (HeadlessCapture.IsRequested)
@@ -117,13 +144,19 @@ public sealed class RemoteControlSectionTests
             }
             HeadlessCapture.SaveIfRequested(window, nameof(RemoteControlSectionTests), "pending-and-approved");
 
-            Button allow = section.GetVisualDescendants().OfType<Button>()
+            Button allow = section
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => Equals(button.Content, SettingsStrings.RemoteControl_Allow));
             allow.Command!.Execute(null);
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Devices.Count == 2 && viewModel.Pending.Count == 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.Devices.Count == 2 && viewModel.Pending.Count == 0
+            );
             Assert.That(service.Store.IsTrusted(phone.PublicKey), Is.True);
 
-            Button remove = section.GetVisualDescendants().OfType<Button>()
+            Button remove = section
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .First(button => Equals(button.Content, SettingsStrings.RemoteControl_Remove));
             remove.Command!.Execute(null);
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Devices.Count == 1);
@@ -149,14 +182,26 @@ public sealed class RemoteControlSectionTests
 
         public async ValueTask SendAsync(string frame, CancellationToken cancellationToken)
         {
-            try { await outgoing.Writer.WriteAsync(frame, cancellationToken); }
-            catch (ChannelClosedException ex) { throw new IOException("Closed.", ex); }
+            try
+            {
+                await outgoing.Writer.WriteAsync(frame, cancellationToken);
+            }
+            catch (ChannelClosedException ex)
+            {
+                throw new IOException("Closed.", ex);
+            }
         }
 
         public async ValueTask<string?> ReceiveAsync(CancellationToken cancellationToken)
         {
-            try { return await incoming.Reader.ReadAsync(cancellationToken); }
-            catch (ChannelClosedException) { return null; }
+            try
+            {
+                return await incoming.Reader.ReadAsync(cancellationToken);
+            }
+            catch (ChannelClosedException)
+            {
+                return null;
+            }
         }
 
         public ValueTask DisposeAsync()

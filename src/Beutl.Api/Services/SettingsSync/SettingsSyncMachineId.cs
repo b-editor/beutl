@@ -25,15 +25,16 @@ internal static class SettingsSyncMachineId
         string? id;
         try
         {
-            id = OperatingSystem.IsWindows() ? ReadWindows()
+            id =
+                OperatingSystem.IsWindows() ? ReadWindows()
                 : OperatingSystem.IsMacOS() ? ReadMacOS()
                 : OperatingSystem.IsLinux() ? ReadLinux(s_linuxFiles)
                 : null;
         }
         catch (Exception ex)
         {
-            Log.CreateLogger(typeof(SettingsSyncMachineId)).LogWarning(
-                ex, "Could not read this machine's id; settings sync tells this machine by its name.");
+            Log.CreateLogger(typeof(SettingsSyncMachineId))
+                .LogWarning(ex, "Could not read this machine's id; settings sync tells this machine by its name.");
             return null;
         }
 
@@ -41,8 +42,8 @@ internal static class SettingsSyncMachineId
         // its home a new environment.
         if (id is null)
         {
-            Log.CreateLogger(typeof(SettingsSyncMachineId)).LogWarning(
-                "This machine has no id that can be read; settings sync tells this machine by its name.");
+            Log.CreateLogger(typeof(SettingsSyncMachineId))
+                .LogWarning("This machine has no id that can be read; settings sync tells this machine by its name.");
         }
 
         return id;
@@ -60,8 +61,8 @@ internal static class SettingsSyncMachineId
     }
 
     // A GUID in any spelling, as Windows' MachineGuid and a Mac's hardware UUID are. The empty GUID is no id.
-    internal static string? ParseGuid(string? text)
-        => Guid.TryParse(text, out Guid id) && id != Guid.Empty ? id.ToString("D") : null;
+    internal static string? ParseGuid(string? text) =>
+        Guid.TryParse(text, out Guid id) && id != Guid.Empty ? id.ToString("D") : null;
 
     // machine-id(5): 32 hexadecimal digits and a newline. Anything else is no id, as an empty file in an image and
     // "uninitialized" during a first boot are.

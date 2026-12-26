@@ -2,7 +2,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json.Serialization;
-
 using Beutl.Converters;
 using Beutl.Graphics.Transformation;
 using Beutl.Utilities;
@@ -17,7 +16,7 @@ namespace Beutl.Graphics;
 /// 1st row | scaleX  | skewY   | persX  |
 /// 2nd row | skewX   | scaleY  | persY  |
 /// 3rd row | transX  | transY  | persZ  |
-/// 
+///
 /// Note: Skia.SkMatrix uses a transposed layout (where for example skewX/skewY and perspp0/tranX are swapped).
 /// </remarks>
 /// <param name="scaleX">The first element of the first row.</param>
@@ -32,15 +31,22 @@ namespace Beutl.Graphics;
 [JsonConverter(typeof(MatrixJsonConverter))]
 [TypeConverter(typeof(MatrixConverter))]
 public readonly struct Matrix(
-    float scaleX, float skewY, float persX,
-    float skewX, float scaleY, float persY,
-    float offsetX, float offsetY, float persZ)
+    float scaleX,
+    float skewY,
+    float persX,
+    float skewX,
+    float scaleY,
+    float persY,
+    float offsetX,
+    float offsetY,
+    float persZ
+)
     : IEquatable<Matrix>,
-      IParsable<Matrix>,
-      ISpanParsable<Matrix>,
-      IMultiplyOperators<Matrix, Matrix, Matrix>,
-      IUnaryNegationOperators<Matrix, Matrix>,
-      ITupleConvertible<Matrix, float>
+        IParsable<Matrix>,
+        ISpanParsable<Matrix>,
+        IMultiplyOperators<Matrix, Matrix, Matrix>,
+        IUnaryNegationOperators<Matrix, Matrix>,
+        ITupleConvertible<Matrix, float>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="Matrix"/> struct (equivalent to a 2x3 Matrix without perspective).
@@ -51,16 +57,8 @@ public readonly struct Matrix(
     /// <param name="scaleY">The second element of the second row.</param>
     /// <param name="offsetX">The first element of the third row.</param>
     /// <param name="offsetY">The second element of the third row.</param>
-    public Matrix(
-        float scaleX, float skewY,
-        float skewX, float scaleY,
-        float offsetX, float offsetY)
-        : this(
-              scaleX, skewY, 0,
-              skewX, scaleY, 0,
-              offsetX, offsetY, 1)
-    {
-    }
+    public Matrix(float scaleX, float skewY, float skewX, float scaleY, float offsetX, float offsetY)
+        : this(scaleX, skewY, 0, skewX, scaleY, 0, offsetX, offsetY, 1) { }
 
     /// <summary>
     /// Returns the multiplicative identity matrix.
@@ -145,7 +143,8 @@ public readonly struct Matrix(
             (value1.M21 * value2.M13) + (value1.M22 * value2.M23) + (value1.M23 * value2.M33),
             (value1.M31 * value2.M11) + (value1.M32 * value2.M21) + (value1.M33 * value2.M31),
             (value1.M31 * value2.M12) + (value1.M32 * value2.M22) + (value1.M33 * value2.M32),
-            (value1.M31 * value2.M13) + (value1.M32 * value2.M23) + (value1.M33 * value2.M33));
+            (value1.M31 * value2.M13) + (value1.M32 * value2.M23) + (value1.M33 * value2.M33)
+        );
     }
 
     /// <summary>
@@ -280,9 +279,7 @@ public readonly struct Matrix(
     public float GetDeterminant()
     {
         // implemented using "Laplace expansion":
-        return M11 * (M22 * M33 - M23 * M32)
-             - M12 * (M21 * M33 - M23 * M31)
-             + M13 * (M21 * M32 - M22 * M31);
+        return M11 * (M22 * M33 - M23 * M32) - M12 * (M21 * M33 - M23 * M31) + M13 * (M21 * M32 - M22 * M31);
     }
 
     /// <summary>
@@ -301,12 +298,7 @@ public readonly struct Matrix(
         // reasons we will use the more complex calculation only if necessary
         if (ContainsPerspective())
         {
-            var m44 = new Matrix4x4(
-                M11, M12, M13, 0,
-                M21, M22, M23, 0,
-                M31, M32, M33, 0,
-                0, 0, 0, 1
-            );
+            var m44 = new Matrix4x4(M11, M12, M13, 0, M21, M22, M23, 0, M31, M32, M33, 0, 0, 0, 0, 1);
 
             var vector = new Vector3(p.X, p.Y, 1);
             var transformedVector = Vector3.Transform(vector, m44);
@@ -316,9 +308,7 @@ public readonly struct Matrix(
         }
         else
         {
-            return new Point(
-                (p.X * M11) + (p.Y * M21) + M31,
-                (p.X * M12) + (p.Y * M22) + M32);
+            return new Point((p.X * M11) + (p.Y * M21) + M31, (p.X * M12) + (p.Y * M22) + M32);
         }
 
         return transformedResult;
@@ -331,15 +321,15 @@ public readonly struct Matrix(
     /// <returns>True if this matrix is equal to other; False otherwise.</returns>
     public bool Equals(Matrix other)
     {
-        return M11 == other.M11 &&
-               M12 == other.M12 &&
-               M13 == other.M13 &&
-               M21 == other.M21 &&
-               M22 == other.M22 &&
-               M23 == other.M23 &&
-               M31 == other.M31 &&
-               M32 == other.M32 &&
-               M33 == other.M33;
+        return M11 == other.M11
+            && M12 == other.M12
+            && M13 == other.M13
+            && M21 == other.M21
+            && M22 == other.M22
+            && M23 == other.M23
+            && M31 == other.M31
+            && M32 == other.M32
+            && M33 == other.M33;
     }
 
     /// <summary>
@@ -379,10 +369,16 @@ public readonly struct Matrix(
         return M13 != 0 || M23 != 0 || M33 != 1;
     }
 
-    internal bool IsFinite()
-        => float.IsFinite(M11) && float.IsFinite(M12) && float.IsFinite(M13)
-            && float.IsFinite(M21) && float.IsFinite(M22) && float.IsFinite(M23)
-            && float.IsFinite(M31) && float.IsFinite(M32) && float.IsFinite(M33);
+    internal bool IsFinite() =>
+        float.IsFinite(M11)
+        && float.IsFinite(M12)
+        && float.IsFinite(M13)
+        && float.IsFinite(M21)
+        && float.IsFinite(M22)
+        && float.IsFinite(M23)
+        && float.IsFinite(M31)
+        && float.IsFinite(M32)
+        && float.IsFinite(M33);
 
     /// <summary>
     ///  Returns the homogeneous divisor <paramref name="p"/> is divided by when it is transformed by this
@@ -399,7 +395,9 @@ public readonly struct Matrix(
     {
         if (ContainsPerspective())
         {
-            return FormattableString.Invariant($"matrix({M11}, {M12}, {M13}, {M21}, {M22}, {M23}, {M31}, {M32}, {M33})");
+            return FormattableString.Invariant(
+                $"matrix({M11}, {M12}, {M13}, {M21}, {M22}, {M23}, {M31}, {M32}, {M33})"
+            );
         }
         else
         {
@@ -433,7 +431,8 @@ public readonly struct Matrix(
             (M21 * M13 - M11 * M23) * invdet,
             (M21 * M32 - M31 * M22) * invdet,
             (M31 * M12 - M11 * M32) * invdet,
-            (M11 * M22 - M21 * M12) * invdet);
+            (M11 * M22 - M21 * M12) * invdet
+        );
 
         return true;
     }
@@ -509,7 +508,11 @@ public readonly struct Matrix(
         return Parse(s);
     }
 
-    static bool IParsable<Matrix>.TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider, [MaybeNullWhen(false)] out Matrix result)
+    static bool IParsable<Matrix>.TryParse(
+        [NotNullWhen(true)] string? s,
+        IFormatProvider? provider,
+        [MaybeNullWhen(false)] out Matrix result
+    )
     {
         result = default;
         return s != null && TryParse(s, out result);
@@ -520,7 +523,11 @@ public readonly struct Matrix(
         return Parse(s);
     }
 
-    static bool ISpanParsable<Matrix>.TryParse([NotNullWhen(true)] ReadOnlySpan<char> s, IFormatProvider? provider, [MaybeNullWhen(false)] out Matrix result)
+    static bool ISpanParsable<Matrix>.TryParse(
+        [NotNullWhen(true)] ReadOnlySpan<char> s,
+        IFormatProvider? provider,
+        [MaybeNullWhen(false)] out Matrix result
+    )
     {
         return TryParse(s, out result);
     }
@@ -528,7 +535,7 @@ public readonly struct Matrix(
     /// <summary>
     /// Decomposes given matrix into transform operations.
     /// </summary>
-    /// <returns>The status of the operation.</returns>        
+    /// <returns>The status of the operation.</returns>
     public bool TryDecomposeTransform(out Vector translate, out Vector scale, out Vector skew, out float angle)
     {
         float determinant = GetDeterminant();
@@ -612,11 +619,6 @@ public readonly struct Matrix(
 
     static void ITupleConvertible<Matrix, float>.ConvertFrom(Span<float> tuple, out Matrix self)
     {
-        self = new Matrix
-        (
-            tuple[0], tuple[1], tuple[2],
-            tuple[3], tuple[4], tuple[5],
-            tuple[6], tuple[7], tuple[8]
-        );
+        self = new Matrix(tuple[0], tuple[1], tuple[2], tuple[3], tuple[4], tuple[5], tuple[6], tuple[7], tuple[8]);
     }
 }

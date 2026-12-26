@@ -46,7 +46,10 @@ public sealed class MobilePreviewTests
             input[i * channels + 2] = 0.25f;
             input[i * channels + 4] = 0.125f;
         }
-        var snapshot = new Beutl.Editor.Models.AudioFrameSnapshot(input, 48000, channels, MediaTime.Zero) { PlaybackId = 7 };
+        var snapshot = new Beutl.Editor.Models.AudioFrameSnapshot(input, 48000, channels, MediaTime.Zero)
+        {
+            PlaybackId = 7,
+        };
         var output = new float[960 * 2];
         Assert.That(MobilePreviewServer.SampleAudio([snapshot], 7, 0, output), Is.True);
         var matrix = AudioChannelMatrix.Create(AudioChannelLayout.GetDefault(channels), AudioChannelLayout.Stereo);
@@ -63,7 +66,8 @@ public sealed class MobilePreviewTests
     {
         var expires = new DateTimeOffset(2026, 10, 28, 0, 0, 0, TimeSpan.FromHours(9));
         var now = expires.ToUniversalTime().AddSeconds(-remainingSeconds);
-        string expected = remaining is null ? Beutl.Language.Strings.MobilePreviewCodeExpired
+        string expected = remaining is null
+            ? Beutl.Language.Strings.MobilePreviewCodeExpired
             : string.Format(Beutl.Language.Strings.MobilePreviewExpires, remaining);
         Assert.That(MobilePreviewTabViewModel.FormatExpiry(expires, now), Is.EqualTo(expected));
     }
@@ -75,7 +79,12 @@ public sealed class MobilePreviewTests
         var (_, _, editor) = await TestShell.OpenNewSceneAsync("mobile-preview-expiry");
         var mobile = new MobilePreviewTabViewModel(editor);
         var view = new MobilePreviewTabView { DataContext = mobile };
-        var owner = new Window { Content = view, Width = 300, Height = 420 };
+        var owner = new Window
+        {
+            Content = view,
+            Width = 300,
+            Height = 420,
+        };
         try
         {
             owner.Show();
@@ -89,13 +98,22 @@ public sealed class MobilePreviewTests
             await mobile.StartSharingAsync(host.Session with { CodeExpires = DateTimeOffset.UtcNow.AddSeconds(-1) });
             var relay = await host.AcceptAsync();
             HeadlessTestHelpers.Render();
-            Assert.That(view.FindControl<Avalonia.Controls.TextBlock>("ExpiryText")!.Text, Is.EqualTo(Beutl.Language.Strings.MobilePreviewCodeExpired));
+            Assert.That(
+                view.FindControl<Avalonia.Controls.TextBlock>("ExpiryText")!.Text,
+                Is.EqualTo(Beutl.Language.Strings.MobilePreviewCodeExpired)
+            );
             HeadlessCapture.SaveIfRequested(owner, nameof(MobilePreviewTests), "desktop-code-expired");
 
             mobile.RenewCode();
-            Assert.That(mobile.Expiry.Value, Is.EqualTo(string.Format(Beutl.Language.Strings.MobilePreviewExpires, "10:00")));
+            Assert.That(
+                mobile.Expiry.Value,
+                Is.EqualTo(string.Format(Beutl.Language.Strings.MobilePreviewExpires, "10:00"))
+            );
             var pairing = await ReadMessage(relay, m => m.GetProperty("type").GetString() == "pairing");
-            Assert.That(pairing.GetProperty("expires").GetInt64(), Is.EqualTo(mobile.Server!.CodeExpires.ToUnixTimeMilliseconds()));
+            Assert.That(
+                pairing.GetProperty("expires").GetInt64(),
+                Is.EqualTo(mobile.Server!.CodeExpires.ToUnixTimeMilliseconds())
+            );
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(owner, nameof(MobilePreviewTests), "desktop-code-renewed");
         }
@@ -147,49 +165,118 @@ public sealed class MobilePreviewTests
         await Send(new { clients = devices, paired = devices });
         await WaitUntil(() => server.GetClients().Length == 2);
         Assert.That(server.GetDevices().All(d => d.Connected), Is.True);
-        for (int i = 0; i < 1000; i++) server.PublishPlayback(true, i / 10.0, 0, 120, 30, true);
+        for (int i = 0; i < 1000; i++)
+            server.PublishPlayback(true, i / 10.0, 0, 120, 30, true);
         server.RenewPairingCode();
         var pairing = await ReadMessage(relay, _ => true);
-        Assert.That(pairing.GetProperty("type").GetString(), Is.EqualTo("pairing"),
-            "Frequent playback updates must never enter the billed relay, even before WebRTC is ready.");
+        Assert.That(
+            pairing.GetProperty("type").GetString(),
+            Is.EqualTo("pairing"),
+            "Frequent playback updates must never enter the billed relay, even before WebRTC is ready."
+        );
         Assert.That(pairing.GetProperty("code").GetString(), Is.EqualTo(server.PairingCode));
 
         server.ControlRequested = (id, _, _) => Task.FromResult(id == "two");
-        foreach (string message in new[] { "null", "[]", "{\"type\":false}", "{\"type\":\"offer\"}",
-                     "{\"type\":\"offer\",\"sdp\":17}", "{\"type\":\"candidate\"}",
-                     "{\"type\":\"offer\",\"sdp\":\"invalid SDP\",\"hdr\":\"false\"}",
-                     "{\"type\":\"candidate\",\"candidate\":{\"candidate\":17}}" })
-            await Send(new { type = "signal", id = "one", signal = JsonSerializer.Deserialize<JsonElement>(message) });
+        foreach (
+            string message in new[]
+            {
+                "null",
+                "[]",
+                "{\"type\":false}",
+                "{\"type\":\"offer\"}",
+                "{\"type\":\"offer\",\"sdp\":17}",
+                "{\"type\":\"candidate\"}",
+                "{\"type\":\"offer\",\"sdp\":\"invalid SDP\",\"hdr\":\"false\"}",
+                "{\"type\":\"candidate\",\"candidate\":{\"candidate\":17}}",
+            }
+        )
+            await Send(
+                new
+                {
+                    type = "signal",
+                    id = "one",
+                    signal = JsonSerializer.Deserialize<JsonElement>(message),
+                }
+            );
 
-        Task Offer(string id, string connectionId, object iceServers) => Send(new
-        {
-            type = "signal",
-            id,
-            signal = new { type = "offer", connectionId, sdp = PreviewTransportTests.Offer, iceServers }
-        });
+        Task Offer(string id, string connectionId, object iceServers) =>
+            Send(
+                new
+                {
+                    type = "signal",
+                    id,
+                    signal = new
+                    {
+                        type = "offer",
+                        connectionId,
+                        sdp = PreviewTransportTests.Offer,
+                        iceServers,
+                    },
+                }
+            );
         async Task AssertAnswer(string connectionId)
         {
-            var answer = await ReadSignal(relay, m => m.GetProperty("type").GetString() == "answer"
-                && m.GetProperty("connectionId").GetString() == connectionId);
+            var answer = await ReadSignal(relay, m =>
+                m.GetProperty("type").GetString() == "answer"
+                && m.GetProperty("connectionId").GetString() == connectionId
+            );
             Assert.That(answer.GetProperty("sdp").GetString(), Does.Contain("a=rtpmap:98 VP8/90000"));
             Assert.That(answer.GetProperty("hdr").GetBoolean(), Is.False);
         }
         await Offer("two", "connected", Array.Empty<PreviewIceServer>());
         await AssertAnswer("connected");
-        foreach (string ice in new[] { "{}", "null", "[null]", "[{}]", "[{\"urls\":null}]", "[{\"urls\":[null]}]", "[{\"urls\":[17]}]" })
+        foreach (
+            string ice in new[]
+            {
+                "{}",
+                "null",
+                "[null]",
+                "[{}]",
+                "[{\"urls\":null}]",
+                "[{\"urls\":[null]}]",
+                "[{\"urls\":[17]}]",
+            }
+        )
         {
             await Offer("one", "malformed", JsonSerializer.Deserialize<JsonElement>(ice));
-            var error = await ReadSignal(relay, m => m.GetProperty("type").GetString() == "error"
-                && m.GetProperty("connectionId").GetString() == "malformed");
+            var error = await ReadSignal(relay, m =>
+                m.GetProperty("type").GetString() == "error" && m.GetProperty("connectionId").GetString() == "malformed"
+            );
             Assert.That(error.GetProperty("message").GetString(), Is.EqualTo("negotiation-failed"));
         }
         foreach (object candidate in new object[] { new { candidate = 17 }, "invalid", new { candidate = "" } })
-            await Send(new { type = "signal", id = "two", signal = new { type = "candidate", connectionId = "connected", candidate } });
+            await Send(
+                new
+                {
+                    type = "signal",
+                    id = "two",
+                    signal = new
+                    {
+                        type = "candidate",
+                        connectionId = "connected",
+                        candidate,
+                    },
+                }
+            );
         await Offer("one", "recovered", Array.Empty<PreviewIceServer>());
         await AssertAnswer("recovered");
-        await Send(new { type = "signal", id = "two", signal = new { type = "control", requestId = 1, action = "play" } });
-        var result = await ReadMessage(relay, m => m.GetProperty("type").GetString() == "signal"
-            && m.GetProperty("signal").GetProperty("type").GetString() == "control-result");
+        await Send(
+            new
+            {
+                type = "signal",
+                id = "two",
+                signal = new
+                {
+                    type = "control",
+                    requestId = 1,
+                    action = "play",
+                },
+            }
+        );
+        var result = await ReadMessage(relay, m =>
+            m.GetProperty("type").GetString() == "signal"
+            && m.GetProperty("signal").GetProperty("type").GetString() == "control-result"
+        );
         Assert.That(result.GetProperty("id").GetString(), Is.EqualTo("two"));
         Assert.That(result.GetProperty("signal").GetProperty("ok").GetBoolean(), Is.True);
 
@@ -219,20 +306,34 @@ public sealed class MobilePreviewTests
         await SendMessage(relay, new { clients = devices, paired = devices });
         await WaitUntil(() => server.GetClients().Length == 1);
 
-        await SendMessage(relay, new
-        {
-            type = "signal",
-            id = "one",
-            signal = new { type = "offer", connectionId = "rejected", sdp = "invalid SDP" }
-        });
-        var error = await ReadSignal(relay, m => m.GetProperty("type").GetString() == "error"
-            && m.GetProperty("connectionId").GetString() == "rejected");
+        await SendMessage(
+            relay,
+            new
+            {
+                type = "signal",
+                id = "one",
+                signal = new
+                {
+                    type = "offer",
+                    connectionId = "rejected",
+                    sdp = "invalid SDP",
+                },
+            }
+        );
+        var error = await ReadSignal(relay, m =>
+            m.GetProperty("type").GetString() == "error" && m.GetProperty("connectionId").GetString() == "rejected"
+        );
         Assert.That(error.GetProperty("message").GetString(), Is.EqualTo("negotiation-failed"));
 
         // The encoders pick their profiles, and the audio loop decides whether to run, from these viewers.
-        var peers = (Dictionary<string, MobilePreviewServer.Viewer>)typeof(MobilePreviewServer)
-            .GetField("_peers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(server)!;
+        var peers =
+            (Dictionary<string, MobilePreviewServer.Viewer>)
+                typeof(MobilePreviewServer)
+                    .GetField(
+                        "_peers",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+                    )!
+                    .GetValue(server)!;
         await WaitUntil(() => peers.Count == 0);
     }
 
@@ -244,17 +345,31 @@ public sealed class MobilePreviewTests
         var relay = await host.AcceptAsync();
         await Roster(relay, ["one", "two"]);
         await WaitUntil(() => server.GetClients().Length == 2);
-        var peers = (Dictionary<string, MobilePreviewServer.Viewer>)typeof(MobilePreviewServer)
-            .GetField("_peers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(server)!;
+        var peers =
+            (Dictionary<string, MobilePreviewServer.Viewer>)
+                typeof(MobilePreviewServer)
+                    .GetField(
+                        "_peers",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+                    )!
+                    .GetValue(server)!;
 
         foreach (var (id, relayOnly) in new[] { ("one", true), ("two", false) })
-            await SendMessage(relay, new
-            {
-                type = "signal",
-                id,
-                signal = new { type = "offer", connectionId = id, sdp = PreviewTransportTests.Offer, relayOnly }
-            });
+            await SendMessage(
+                relay,
+                new
+                {
+                    type = "signal",
+                    id,
+                    signal = new
+                    {
+                        type = "offer",
+                        connectionId = id,
+                        sdp = PreviewTransportTests.Offer,
+                        relayOnly,
+                    },
+                }
+            );
         await WaitUntil(() => peers.Count == 2);
         Assert.That(peers["one"], Is.EqualTo(new MobilePreviewServer.Viewer(false, true)));
         Assert.That(peers["two"], Is.EqualTo(new MobilePreviewServer.Viewer(false, false)));
@@ -268,16 +383,27 @@ public sealed class MobilePreviewTests
         var relay = await host.AcceptAsync();
         await Roster(relay, ["one", "two"]);
         await WaitUntil(() => server.GetClients().Length == 2);
-        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var peers = (Dictionary<string, MobilePreviewServer.Viewer>)typeof(MobilePreviewServer).GetField("_peers", flags)!.GetValue(server)!;
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var peers =
+            (Dictionary<string, MobilePreviewServer.Viewer>)
+                typeof(MobilePreviewServer).GetField("_peers", flags)!.GetValue(server)!;
         var keyFrame = typeof(MobilePreviewServer).GetField("_keyFrame", flags)!;
         foreach (string id in new[] { "one", "two" })
-            await SendMessage(relay, new
-            {
-                type = "signal",
-                id,
-                signal = new { type = "offer", connectionId = id, sdp = PreviewTransportTests.Offer }
-            });
+            await SendMessage(
+                relay,
+                new
+                {
+                    type = "signal",
+                    id,
+                    signal = new
+                    {
+                        type = "offer",
+                        connectionId = id,
+                        sdp = PreviewTransportTests.Offer,
+                    },
+                }
+            );
         await WaitUntil(() => peers.Count == 2);
         var direct = new MobilePreviewServer.StreamSettings(Relayed: false, Background: false);
         Assert.That(server.Settings, Is.EqualTo(direct));
@@ -296,7 +422,11 @@ public sealed class MobilePreviewTests
             Assert.That(server.Settings, Is.EqualTo(direct), "the other viewer still shows the preview");
         }
 
-        Assert.That(SwitchStartsAgain("two", RemotePreviewQuality.Reduced), Is.True, "the lower settings start from a key frame");
+        Assert.That(
+            SwitchStartsAgain("two", RemotePreviewQuality.Reduced),
+            Is.True,
+            "the lower settings start from a key frame"
+        );
         Assert.That(server.Settings, Is.EqualTo(direct with { Relayed = true }), "the best that a viewer asks for");
         Assert.That(SwitchStartsAgain("two", RemotePreviewQuality.Background), Is.True);
         Assert.That(server.Settings, Is.EqualTo(direct with { Background = true }));
@@ -311,24 +441,39 @@ public sealed class MobilePreviewTests
     [TestCase(RemotePreviewQuality.Reduced, true, 15, 1280, 2_000_000, 4_000_000)]
     [TestCase(RemotePreviewQuality.Background, false, 4, 640, 250_000, 400_000)]
     [TestCase(RemotePreviewQuality.Background, true, 4, 640, 250_000, 400_000)]
-    public async Task Each_quality_picks_its_settings_on_a_direct_and_on_a_relayed_path(RemotePreviewQuality quality, bool relayOnly,
-        int frameRate, int width, int bitRate, int hdrBitRate)
+    public async Task Each_quality_picks_its_settings_on_a_direct_and_on_a_relayed_path(
+        RemotePreviewQuality quality,
+        bool relayOnly,
+        int frameRate,
+        int width,
+        int bitRate,
+        int hdrBitRate
+    )
     {
         await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { });
         server.SetQuality("phone", quality);
-        await server.SignalAsync("phone", JsonSerializer.SerializeToElement(new
-        {
-            type = "offer",
-            connectionId = "one",
-            sdp = PreviewTransportTests.Offer,
-            relayOnly
-        }), CancellationToken.None);
+        await server.SignalAsync(
+            "phone",
+            JsonSerializer.SerializeToElement(
+                new
+                {
+                    type = "offer",
+                    connectionId = "one",
+                    sdp = PreviewTransportTests.Offer,
+                    relayOnly,
+                }
+            ),
+            CancellationToken.None
+        );
         var settings = server.Settings;
         using var bitmap = new Bitmap(2560, 1440);
         Assert.Multiple(() =>
         {
             Assert.That(settings.FrameRate, Is.EqualTo(frameRate));
-            Assert.That(MobilePreviewServer.FrameSize(bitmap, settings.Relayed, settings.Background).Width, Is.EqualTo(width));
+            Assert.That(
+                MobilePreviewServer.FrameSize(bitmap, settings.Relayed, settings.Background).Width,
+                Is.EqualTo(width)
+            );
             Assert.That(settings.VideoBitRate(hdr: false), Is.EqualTo(bitRate));
             Assert.That(settings.VideoBitRate(hdr: true), Is.EqualTo(hdrBitRate));
         });
@@ -371,10 +516,17 @@ public sealed class MobilePreviewTests
         Assert.That(Coded(3), Is.EqualTo(count), "A new paused frame starts over.");
         // A key frame, requested or scheduled, falls back to one frame's budget, so the count restarts after it,
         // however often the frame was refined before.
-        Assert.That(Enumerable.Range(0, 4).Select(_ => Coded(3, firstIsKeyFrame: true)).ToArray(), Is.All.EqualTo(count));
+        Assert.That(
+            Enumerable.Range(0, 4).Select(_ => Coded(3, firstIsKeyFrame: true)).ToArray(),
+            Is.All.EqualTo(count)
+        );
         // Key frames that keep arriving while a frame is refined cannot make it be coded forever.
         Assert.That(Coded(4, keyFrames: true), Is.EqualTo(count * 3));
-        Assert.That(Coded(4, firstIsKeyFrame: true), Is.EqualTo(count), "A key frame asked for after that is refined again.");
+        Assert.That(
+            Coded(4, firstIsKeyFrame: true),
+            Is.EqualTo(count),
+            "A key frame asked for after that is refined again."
+        );
     }
 
     [TestCase(new byte[] { 0x10, 0x02, 0x00 }, false, true)]
@@ -394,14 +546,30 @@ public sealed class MobilePreviewTests
     [TestCase(480, 300, 320, 200, UIToneMappingOperator.None)]
     [TestCase(320, 200, 320, 200, UIToneMappingOperator.ACES)]
     [TestCase(480, 300, 320, 200, UIToneMappingOperator.ACES)]
-    public void Converting_a_frame_in_bands_matches_drawing_it_in_one_piece(int width, int height, int targetWidth, int targetHeight,
-        UIToneMappingOperator toneMapping)
+    public void Converting_a_frame_in_bands_matches_drawing_it_in_one_piece(
+        int width,
+        int height,
+        int targetWidth,
+        int targetHeight,
+        UIToneMappingOperator toneMapping
+    )
     {
-        using var bitmap = new Bitmap(width, height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using var bitmap = new Bitmap(
+            width,
+            height,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         var random = new Random(1);
         // Values up to 4 give the tone mapper highlights to compress.
         foreach (ref var pixel in bitmap.GetPixelSpan<RgbaF16>())
-            pixel = new RgbaF16((Half)(random.NextSingle() * 4), (Half)(random.NextSingle() * 4), (Half)(random.NextSingle() * 4), (Half)1);
+            pixel = new RgbaF16(
+                (Half)(random.NextSingle() * 4),
+                (Half)(random.NextSingle() * 4),
+                (Half)(random.NextSingle() * 4),
+                (Half)1
+            );
         // Four bands whatever the processor count, so every machine checks the band edges.
         using var converter = new MobilePreviewServer.FrameConverter(targetWidth, targetHeight, hdr: false, bands: 4);
         byte[] banded = converter.Convert(bitmap, toneMapping, 0);
@@ -411,9 +579,17 @@ public sealed class MobilePreviewTests
         {
             canvas.Clear(SKColors.Black);
             // The converter skips resampling for a frame already at its size.
-            Beutl.Controls.PreviewFrameRenderer.Draw(canvas, bitmap, SKRect.Create(width, height), SKRect.Create(targetWidth, targetHeight),
-                width == targetWidth ? Avalonia.Media.Imaging.BitmapInterpolationMode.None : Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality,
-                toneMapping, 0);
+            Beutl.Controls.PreviewFrameRenderer.Draw(
+                canvas,
+                bitmap,
+                SKRect.Create(width, height),
+                SKRect.Create(targetWidth, targetHeight),
+                width == targetWidth
+                    ? Avalonia.Media.Imaging.BitmapInterpolationMode.None
+                    : Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality,
+                toneMapping,
+                0
+            );
         }
         byte[] expected = whole.Bytes;
         Assert.That(banded.Zip(expected, (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(1));
@@ -423,22 +599,43 @@ public sealed class MobilePreviewTests
     [TestCase(2)]
     public void Audio_continues_between_low_rate_video_frames_and_stops_on_pause(int frameRate)
     {
-        var blocks = new[] { new AudioFrameSnapshot(Enumerable.Repeat(0.25f, 48000 * 2).ToArray(),
-            48000, 2, MediaTime.Zero) { PlaybackId = 7 } };
-        using var frame = new MobilePreviewServer.PendingFrame(SolidFrame(0, 0, 0), UIToneMappingOperator.None,
-            0, true, 0, 7, 0);
+        var blocks = new[]
+        {
+            new AudioFrameSnapshot(Enumerable.Repeat(0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero)
+            {
+                PlaybackId = 7,
+            },
+        };
+        using var frame = new MobilePreviewServer.PendingFrame(
+            SolidFrame(0, 0, 0),
+            UIToneMappingOperator.None,
+            0,
+            true,
+            0,
+            7,
+            0
+        );
         long nextSample = 0;
         var samples = new float[960 * 2];
         for (int packet = 0; packet < 50 / frameRate; packet++)
         {
-            Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, packet * 0.02, ref nextSample, samples), Is.True,
-                $"Audio packet {packet} between {frameRate} fps frames.");
+            Assert.That(
+                MobilePreviewServer.SampleCurrentAudio(blocks, frame, packet * 0.02, ref nextSample, samples),
+                Is.True,
+                $"Audio packet {packet} between {frameRate} fps frames."
+            );
             Assert.That(samples, Is.All.EqualTo(0.25f));
             nextSample += 960;
         }
-        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Playing = false }, 1, ref nextSample, samples), Is.False);
+        Assert.That(
+            MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Playing = false }, 1, ref nextSample, samples),
+            Is.False
+        );
         Assert.That(nextSample, Is.Zero);
-        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { PlaybackId = 8 }, 1, ref nextSample, samples), Is.False);
+        Assert.That(
+            MobilePreviewServer.SampleCurrentAudio(blocks, frame with { PlaybackId = 8 }, 1, ref nextSample, samples),
+            Is.False
+        );
     }
 
     [Test]
@@ -450,7 +647,10 @@ public sealed class MobilePreviewTests
         await Roster(relay, ["one"]);
         await WaitUntil(() => server.GetClients().Length == 1);
         using var image = SolidFrame(0, 0, 0);
-        var latest = typeof(MobilePreviewServer).GetField("_latest", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var latest = typeof(MobilePreviewServer).GetField(
+            "_latest",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        )!;
         MobilePreviewServer.PendingFrame Frame() => (MobilePreviewServer.PendingFrame)latest.GetValue(server)!;
 
         server.Publish(image, UIToneMappingOperator.None, 0, true, 0, 7);
@@ -462,7 +662,10 @@ public sealed class MobilePreviewTests
         var blocks = new[] { new AudioFrameSnapshot(samples, 48000, 2, MediaTime.Zero) { PlaybackId = 7 } };
         long nextSample = (long)((clock + 0.55) * 48000);
         var packet = new float[960 * 2];
-        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, Frame(), clock + 0.55, ref nextSample, packet), Is.True);
+        Assert.That(
+            MobilePreviewServer.SampleCurrentAudio(blocks, Frame(), clock + 0.55, ref nextSample, packet),
+            Is.True
+        );
         Assert.That(packet, Is.All.EqualTo(0.5f));
 
         server.Publish(image, UIToneMappingOperator.None, 0, true, 1, 7);
@@ -481,10 +684,20 @@ public sealed class MobilePreviewTests
     [Test]
     public void Audio_selects_the_visible_time_and_playback_and_crosses_block_boundaries()
     {
-        var blocks = new[] {
-            new AudioFrameSnapshot(Enumerable.Repeat(0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero) { PlaybackId = 7 },
-            new AudioFrameSnapshot(Enumerable.Repeat(0.5f, 48000 * 2).ToArray(), 48000, 2, MediaTime.FromSeconds(1)) { PlaybackId = 7 },
-            new AudioFrameSnapshot(Enumerable.Repeat(-0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero) { PlaybackId = 8 }
+        var blocks = new[]
+        {
+            new AudioFrameSnapshot(Enumerable.Repeat(0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero)
+            {
+                PlaybackId = 7,
+            },
+            new AudioFrameSnapshot(Enumerable.Repeat(0.5f, 48000 * 2).ToArray(), 48000, 2, MediaTime.FromSeconds(1))
+            {
+                PlaybackId = 7,
+            },
+            new AudioFrameSnapshot(Enumerable.Repeat(-0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero)
+            {
+                PlaybackId = 8,
+            },
         };
         var sample = new float[960 * 2];
         Assert.That(MobilePreviewServer.SampleAudio(blocks, 7, 0.99, sample), Is.True);
@@ -498,31 +711,82 @@ public sealed class MobilePreviewTests
     [Test]
     public void Playback_clock_keeps_audio_on_the_playhead_when_a_frame_renders_late()
     {
-        var blocks = new[] {
-            new AudioFrameSnapshot(Enumerable.Repeat(0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero) { PlaybackId = 7 },
-            new AudioFrameSnapshot(Enumerable.Repeat(0.5f, 48000 * 2).ToArray(), 48000, 2, MediaTime.FromSeconds(1)) { PlaybackId = 7 }
+        var blocks = new[]
+        {
+            new AudioFrameSnapshot(Enumerable.Repeat(0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero)
+            {
+                PlaybackId = 7,
+            },
+            new AudioFrameSnapshot(Enumerable.Repeat(0.5f, 48000 * 2).ToArray(), 48000, 2, MediaTime.FromSeconds(1))
+            {
+                PlaybackId = 7,
+            },
         };
         // The frame shows time 0, but it was published at clock 0.5 after a slow render.
-        using var frame = new MobilePreviewServer.PendingFrame(SolidFrame(0, 0, 0), UIToneMappingOperator.None,
-            0, true, 0, 7, 0.5);
+        using var frame = new MobilePreviewServer.PendingFrame(
+            SolidFrame(0, 0, 0),
+            UIToneMappingOperator.None,
+            0,
+            true,
+            0,
+            7,
+            0.5
+        );
         var sample = new float[960 * 2];
         long nextSample = (long)(1.2 * 48000);
-        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
+        Assert.That(
+            MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample, playbackClock: (0, 0)),
+            Is.True
+        );
         Assert.That(sample, Is.All.EqualTo(0.5f), "the elapsed render time does not hold the audio at frame time 0");
 
         nextSample = (long)(1.2 * 48000);
         Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample), Is.True);
-        Assert.That(sample, Is.All.EqualTo(0.25f), "without a playback clock the frame's publish time defines the sample");
+        Assert.That(
+            sample,
+            Is.All.EqualTo(0.25f),
+            "without a playback clock the frame's publish time defines the sample"
+        );
 
         // Consecutive packets advance by 960 samples even when timer ticks are 25 ms apart.
         nextSample = 0;
-        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Clock = 0 }, 0.976, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
+        Assert.That(
+            MobilePreviewServer.SampleCurrentAudio(
+                blocks,
+                frame with
+                {
+                    Clock = 0,
+                },
+                0.976,
+                ref nextSample,
+                sample,
+                playbackClock: (0, 0)
+            ),
+            Is.True
+        );
         Assert.That(sample, Is.All.EqualTo(0.25f));
         nextSample += 960;
-        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Clock = 0 }, 1.001, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
+        Assert.That(
+            MobilePreviewServer.SampleCurrentAudio(
+                blocks,
+                frame with
+                {
+                    Clock = 0,
+                },
+                1.001,
+                ref nextSample,
+                sample,
+                playbackClock: (0, 0)
+            ),
+            Is.True
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(sample[0], Is.EqualTo(0.25f), "the next 20 ms starts where the last packet ended, not at the late tick");
+            Assert.That(
+                sample[0],
+                Is.EqualTo(0.25f),
+                "the next 20 ms starts where the last packet ended, not at the late tick"
+            );
             Assert.That(sample[^1], Is.EqualTo(0.5f));
         });
     }
@@ -530,13 +794,23 @@ public sealed class MobilePreviewTests
     [Test]
     public void Hdr_conversion_preserves_highlights_above_reference_white()
     {
-        using var bitmap = new Bitmap(32, 32, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using var bitmap = new Bitmap(
+            32,
+            32,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         var (width, height) = MobilePreviewServer.FrameSize(bitmap, relayed: true);
         using var converter = new MobilePreviewServer.FrameConverter(width, height, hdr: true);
         bitmap.GetPixelSpan<RgbaF16>().Fill(new RgbaF16((Half)1, (Half)1, (Half)1, (Half)1));
-        ushort white = BinaryPrimitives.ReadUInt16LittleEndian(converter.Convert(bitmap, UIToneMappingOperator.ACES, 0));
+        ushort white = BinaryPrimitives.ReadUInt16LittleEndian(
+            converter.Convert(bitmap, UIToneMappingOperator.ACES, 0)
+        );
         bitmap.GetPixelSpan<RgbaF16>().Fill(new RgbaF16((Half)4, (Half)4, (Half)4, (Half)1));
-        ushort highlight = BinaryPrimitives.ReadUInt16LittleEndian(converter.Convert(bitmap, UIToneMappingOperator.ACES, 0));
+        ushort highlight = BinaryPrimitives.ReadUInt16LittleEndian(
+            converter.Convert(bitmap, UIToneMappingOperator.ACES, 0)
+        );
         Assert.That(white / 65535d, Is.EqualTo(0.581).Within(0.01), "PQ reference white is 203 nits.");
         Assert.That(highlight / 65535d, Is.EqualTo(0.73).Within(0.02));
         Assert.That(highlight, Is.GreaterThan(white));
@@ -556,9 +830,20 @@ public sealed class MobilePreviewTests
     [TestCase(UIToneMappingOperator.FitToDisplay, 0f, 1f, 229)]
     [TestCase(UIToneMappingOperator.FitToDisplay, 0f, 2f, 250)]
     [TestCase(UIToneMappingOperator.FitToDisplay, -1f, 4f, 250)]
-    public void Linear_frames_are_tone_mapped_and_encoded_as_sdr(UIToneMappingOperator mode, float exposure, float intensity, int expected)
+    public void Linear_frames_are_tone_mapped_and_encoded_as_sdr(
+        UIToneMappingOperator mode,
+        float exposure,
+        float intensity,
+        int expected
+    )
     {
-        using var bitmap = new Bitmap(32, 32, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using var bitmap = new Bitmap(
+            32,
+            32,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         bitmap.GetPixelSpan<RgbaF16>().Fill(new RgbaF16((Half)intensity, (Half)intensity, (Half)intensity, (Half)1));
         using var decoded = SdrBitmap(bitmap, mode, exposure);
         SKColor pixel = decoded.GetPixel(16, 16);
@@ -570,7 +855,13 @@ public sealed class MobilePreviewTests
     [Test]
     public void Fit_to_display_rolls_colors_off_without_shifting_their_hue()
     {
-        using var bitmap = new Bitmap(32, 32, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using var bitmap = new Bitmap(
+            32,
+            32,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         bitmap.GetPixelSpan<RgbaF16>().Fill(new RgbaF16((Half)4, (Half)2, (Half)1, (Half)1));
         using var clipped = SdrBitmap(bitmap, UIToneMappingOperator.None, 0);
         using var fitted = SdrBitmap(bitmap, UIToneMappingOperator.FitToDisplay, 0);
@@ -649,11 +940,17 @@ public sealed class MobilePreviewTests
     [AvaloniaTest]
     public void Mobile_sdr_colors_match_the_editor_surface()
     {
-        using var bitmap = Ref<Bitmap>.Create(new Bitmap(32, 32, BitmapColorType.RgbaF16,
-            BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb));
+        using var bitmap = Ref<Bitmap>.Create(
+            new Bitmap(32, 32, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb)
+        );
         bitmap.Value.GetPixelSpan<RgbaF16>().Fill(new RgbaF16((Half)4, (Half)4, (Half)4, (Half)1));
         var image = new Beutl.Controls.BitmapView { Source = bitmap, ToneMapping = UIToneMappingOperator.Reinhard };
-        var window = new Window { Content = image, Width = 64, Height = 64 };
+        var window = new Window
+        {
+            Content = image,
+            Width = 64,
+            Height = 64,
+        };
         try
         {
             window.Show();
@@ -666,7 +963,11 @@ public sealed class MobilePreviewTests
             Assert.That((int)actual.Green, Is.EqualTo(expected.G).Within(3));
             Assert.That((int)actual.Blue, Is.EqualTo(expected.B).Within(3));
         }
-        finally { image.Source = null; window.Close(); }
+        finally
+        {
+            image.Source = null;
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -677,30 +978,46 @@ public sealed class MobilePreviewTests
         await using var host = await RelayHost.StartAsync();
         TestGpu.RequireAnyDevice();
         var (_, _, editor) = await TestShell.OpenNewSceneAsync("mobile-preview", 320, 240);
-        var owner = new Window { Content = new EditView { DataContext = editor }, Width = 1100, Height = 800 };
+        var owner = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1100,
+            Height = 800,
+        };
         var presentation = new PresentationWindow(editor.Player);
         MobilePreviewTabViewModel? mobile = null;
         try
         {
-            await TestShell.AddElementAsync(editor, () => new RectShape
-            {
-                Width = { Value = 60 },
-                Height = { Value = 50 },
-                Fill = { Value = new SolidColorBrush(Colors.Red) }
-            }, MediaTime.Zero, MediaTime.FromSeconds(10));
+            await TestShell.AddElementAsync(
+                editor,
+                () =>
+                    new RectShape
+                    {
+                        Width = { Value = 60 },
+                        Height = { Value = 50 },
+                        Fill = { Value = new SolidColorBrush(Colors.Red) },
+                    },
+                MediaTime.Zero,
+                MediaTime.FromSeconds(10)
+            );
             editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Last());
             owner.Show();
             HeadlessTestHelpers.Render();
             var playerView = owner.GetVisualDescendants().OfType<PlayerView>().Single();
             void OpenMobile()
             {
-                var button = playerView.GetVisualDescendants().OfType<Button>()
-                    .Single(button => AutomationProperties.GetName(button) == Beutl.Language.Strings.PresentationWindow);
+                var button = playerView
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(button =>
+                        AutomationProperties.GetName(button) == Beutl.Language.Strings.PresentationWindow
+                    );
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 HeadlessTestHelpers.Render();
                 var popup = owner.OpenedPopups.Single(popup => popup.Child is FAMenuFlyoutPresenter);
                 HeadlessCapture.SaveIfRequested(owner, nameof(MobilePreviewTests), "projection-menu");
-                var item = ((FAMenuFlyoutPresenter)popup.Child!).Items.OfType<FAMenuFlyoutItem>()
+                var item = ((FAMenuFlyoutPresenter)popup.Child!)
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == Beutl.Language.Strings.MobilePreview);
                 item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 popup.IsOpen = false;
@@ -714,12 +1031,17 @@ public sealed class MobilePreviewTests
             void AssertPage(string name)
             {
                 foreach (string page in new[] { "StartPage", "ConnectionPage", "DetailsPage" })
-                    Assert.That(View().FindControl<ScrollViewer>(page)!.IsEffectivelyVisible, Is.EqualTo(page == name), page);
+                    Assert.That(
+                        View().FindControl<ScrollViewer>(page)!.IsEffectivelyVisible,
+                        Is.EqualTo(page == name),
+                        page
+                    );
             }
             void Capture(string name)
             {
                 HeadlessCapture.SaveIfRequested(owner, nameof(MobilePreviewTests), name);
-                if (!HeadlessCapture.IsRequested || !closePresentationFirst) return;
+                if (!HeadlessCapture.IsRequested || !closePresentationFirst)
+                    return;
                 var theme = owner.RequestedThemeVariant;
                 owner.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
                 HeadlessTestHelpers.Render();
@@ -748,7 +1070,10 @@ public sealed class MobilePreviewTests
             presentation.ShowOnScreen(owner, null, false);
             OpenMobile();
             Assert.That(editor.FindToolTab<MobilePreviewTabViewModel>(), Is.SameAs(mobile));
-            Assert.That(editor.DockHost.Factory.EnumerateTools().Count(t => t.ToolContext is MobilePreviewTabViewModel), Is.EqualTo(1));
+            Assert.That(
+                editor.DockHost.Factory.EnumerateTools().Count(t => t.ToolContext is MobilePreviewTabViewModel),
+                Is.EqualTo(1)
+            );
             await mobile.StartSharingAsync(host.Session);
             var server = mobile.Server!;
             var socket = await host.AcceptAsync();
@@ -818,8 +1143,10 @@ public sealed class MobilePreviewTests
             HeadlessTestHelpers.Render();
             AssertPage("ConnectionPage");
             Assert.That(View().FindControl<Button>("DetailsButton")!.IsEffectivelyVisible, Is.False);
-            if (closePresentationFirst) TestShell.Editor.SelectedTabItem.Value = null;
-            else editor.CloseToolTab(mobile);
+            if (closePresentationFirst)
+                TestShell.Editor.SelectedTabItem.Value = null;
+            else
+                editor.CloseToolTab(mobile);
             await mobile.StopSharingAsync();
             Assert.That(mobile.IsSharing.Value, Is.False);
             Assert.That(mobile.Server, Is.Null);
@@ -861,13 +1188,32 @@ public sealed class MobilePreviewTests
             async Task<bool> Control(string action, double position = 0)
             {
                 int id = ++request;
-                await SendMessage(socket, new { type = "signal", id = "one", signal = new { type = "control", requestId = id, action, position } });
-                var result = await ReadSignal(socket, m => m.GetProperty("type").GetString() == "control-result" && m.GetProperty("requestId").GetInt32() == id);
+                await SendMessage(
+                    socket,
+                    new
+                    {
+                        type = "signal",
+                        id = "one",
+                        signal = new
+                        {
+                            type = "control",
+                            requestId = id,
+                            action,
+                            position,
+                        },
+                    }
+                );
+                var result = await ReadSignal(socket, m =>
+                    m.GetProperty("type").GetString() == "control-result" && m.GetProperty("requestId").GetInt32() == id
+                );
                 return result.GetProperty("ok").GetBoolean();
             }
 
             Assert.That(await Control("play"), Is.True);
-            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Player.CurrentFrame.Value > MediaTime.FromSeconds(1.1), pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.Player.CurrentFrame.Value > MediaTime.FromSeconds(1.1),
+                pump: false
+            );
             Assert.That(await Control("seek", 2.5), Is.True);
             Assert.That(editor.Player.IsPlaying.Value, Is.False);
             Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
@@ -923,12 +1269,21 @@ public sealed class MobilePreviewTests
             await release.Task.WaitAsync(ct);
             return true;
         };
-        Task Control(string id, int requestId) => SendMessage(relay, new
-        {
-            type = "signal",
-            id,
-            signal = new { type = "control", requestId, action = "next" }
-        });
+        Task Control(string id, int requestId) =>
+            SendMessage(
+                relay,
+                new
+                {
+                    type = "signal",
+                    id,
+                    signal = new
+                    {
+                        type = "control",
+                        requestId,
+                        action = "next",
+                    },
+                }
+            );
         try
         {
             await Control("one", 1);
@@ -937,10 +1292,19 @@ public sealed class MobilePreviewTests
             server.Disconnect("two");
             release.TrySetResult();
             await Control("one", 3);
-            await ReadSignal(relay, m => m.GetProperty("type").GetString() == "control-result" && m.GetProperty("requestId").GetInt32() == 3);
-            Assert.That(applied, Is.EqualTo(2), "The revoked device's queued command must not run; the remaining device still works.");
+            await ReadSignal(relay, m =>
+                m.GetProperty("type").GetString() == "control-result" && m.GetProperty("requestId").GetInt32() == 3
+            );
+            Assert.That(
+                applied,
+                Is.EqualTo(2),
+                "The revoked device's queued command must not run; the remaining device still works."
+            );
         }
-        finally { release.TrySetResult(); }
+        finally
+        {
+            release.TrySetResult();
+        }
     }
 
     [Test]
@@ -971,8 +1335,14 @@ public sealed class MobilePreviewTests
     {
         var backoff = new MobilePreviewServer.CongestionBackoff();
         backoff.Connected(TimeSpan.FromSeconds(100));
-        Assert.That(new[] { 100.5, 101, 104.9 }.Select(time => backoff.KeyFrameRequested(TimeSpan.FromSeconds(time))).ToArray(), Is.All.Null);
-        Assert.That(new[] { 106, 107 }.Select(time => backoff.KeyFrameRequested(TimeSpan.FromSeconds(time))).ToArray(), Is.All.Null);
+        Assert.That(
+            new[] { 100.5, 101, 104.9 }.Select(time => backoff.KeyFrameRequested(TimeSpan.FromSeconds(time))).ToArray(),
+            Is.All.Null
+        );
+        Assert.That(
+            new[] { 106, 107 }.Select(time => backoff.KeyFrameRequested(TimeSpan.FromSeconds(time))).ToArray(),
+            Is.All.Null
+        );
         Assert.That(backoff.KeyFrameRequested(TimeSpan.FromSeconds(108)), Is.EqualTo(TimeSpan.FromSeconds(30)));
     }
 
@@ -984,24 +1354,40 @@ public sealed class MobilePreviewTests
         var relay = await host.AcceptAsync();
         await Roster(relay, ["one"]);
         await WaitUntil(() => server.GetClients().Length == 1);
-        await SendMessage(relay, new
-        {
-            type = "signal",
-            id = "one",
-            signal = new { type = "offer", connectionId = "direct", sdp = PreviewTransportTests.Offer }
-        });
-        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var peers = (Dictionary<string, MobilePreviewServer.Viewer>)typeof(MobilePreviewServer).GetField("_peers", flags)!.GetValue(server)!;
+        await SendMessage(
+            relay,
+            new
+            {
+                type = "signal",
+                id = "one",
+                signal = new
+                {
+                    type = "offer",
+                    connectionId = "direct",
+                    sdp = PreviewTransportTests.Offer,
+                },
+            }
+        );
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var peers =
+            (Dictionary<string, MobilePreviewServer.Viewer>)
+                typeof(MobilePreviewServer).GetField("_peers", flags)!.GetValue(server)!;
         await WaitUntil(() => peers.Count == 1);
         object gate = typeof(MobilePreviewServer).GetField("_gate", flags)!.GetValue(server)!;
         var usesRelayedSettings = typeof(MobilePreviewServer).GetMethod("UsesRelayedSettings", flags)!;
         var onTransportMessage = typeof(MobilePreviewServer).GetMethod("OnTransportMessage", flags)!;
-        bool Relayed() { lock (gate) return (bool)usesRelayedSettings.Invoke(server, null)!; }
-        void Report(PreviewTransportEventKind kind, string value = "") => onTransportMessage.Invoke(server,
-            [new PreviewTransportEvent(kind, "one", "direct", false, value)]);
+        bool Relayed()
+        {
+            lock (gate)
+                return (bool)usesRelayedSettings.Invoke(server, null)!;
+        }
+        void Report(PreviewTransportEventKind kind, string value = "") =>
+            onTransportMessage.Invoke(server, [new PreviewTransportEvent(kind, "one", "direct", false, value)]);
         void RequestKeyFrames(int count)
         {
-            for (int i = 0; i < count; i++) Report(PreviewTransportEventKind.KeyFrame);
+            for (int i = 0; i < count; i++)
+                Report(PreviewTransportEventKind.KeyFrame);
         }
 
         // A browser asks for key frames to start decoding, both before and right after its connection is up.
@@ -1012,9 +1398,11 @@ public sealed class MobilePreviewTests
         Assert.That(Relayed(), Is.False, "Requests right after connecting do not count.");
 
         // As if the viewer had connected long enough ago.
-        var congestion = (Dictionary<string, MobilePreviewServer.CongestionBackoff>)typeof(MobilePreviewServer)
-            .GetField("_congestion", flags)!.GetValue(server)!;
-        lock (gate) congestion["one"].Connected(-MobilePreviewServer.CongestionBackoff.Settling);
+        var congestion =
+            (Dictionary<string, MobilePreviewServer.CongestionBackoff>)
+                typeof(MobilePreviewServer).GetField("_congestion", flags)!.GetValue(server)!;
+        lock (gate)
+            congestion["one"].Connected(-MobilePreviewServer.CongestionBackoff.Settling);
         RequestKeyFrames(2);
         Assert.That(Relayed(), Is.False, "One lost key frame can bring two requests.");
         RequestKeyFrames(1);
@@ -1023,44 +1411,68 @@ public sealed class MobilePreviewTests
 
     [TestCase(RemotePreviewQuality.Full)]
     [TestCase(RemotePreviewQuality.Reduced)]
-    public async Task A_paused_frame_is_sent_again_when_the_end_of_a_hold_brings_better_settings(RemotePreviewQuality quality)
+    public async Task A_paused_frame_is_sent_again_when_the_end_of_a_hold_brings_better_settings(
+        RemotePreviewQuality quality
+    )
     {
         await using var host = await RelayHost.StartAsync();
         await using var server = await MobilePreviewServer.StartAsync(host.Session);
         var relay = await host.AcceptAsync();
         await Roster(relay, ["one"]);
         await WaitUntil(() => server.GetClients().Length == 1);
-        await SendMessage(relay, new
-        {
-            type = "signal",
-            id = "one",
-            signal = new { type = "offer", connectionId = "direct", sdp = PreviewTransportTests.Offer }
-        });
-        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var peers = (Dictionary<string, MobilePreviewServer.Viewer>)typeof(MobilePreviewServer).GetField("_peers", flags)!.GetValue(server)!;
+        await SendMessage(
+            relay,
+            new
+            {
+                type = "signal",
+                id = "one",
+                signal = new
+                {
+                    type = "offer",
+                    connectionId = "direct",
+                    sdp = PreviewTransportTests.Offer,
+                },
+            }
+        );
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var peers =
+            (Dictionary<string, MobilePreviewServer.Viewer>)
+                typeof(MobilePreviewServer).GetField("_peers", flags)!.GetValue(server)!;
         await WaitUntil(() => peers.Count == 1);
         object gate = typeof(MobilePreviewServer).GetField("_gate", flags)!.GetValue(server)!;
-        var congestion = (Dictionary<string, MobilePreviewServer.CongestionBackoff>)typeof(MobilePreviewServer)
-            .GetField("_congestion", flags)!.GetValue(server)!;
+        var congestion =
+            (Dictionary<string, MobilePreviewServer.CongestionBackoff>)
+                typeof(MobilePreviewServer).GetField("_congestion", flags)!.GetValue(server)!;
         var keyFrame = typeof(MobilePreviewServer).GetField("_keyFrame", flags)!;
         var usesRelayedSettings = typeof(MobilePreviewServer).GetMethod("UsesRelayedSettings", flags)!;
         var onKeyFrameRequested = typeof(MobilePreviewServer).GetMethod("OnKeyFrameRequested", flags)!;
-        bool Relayed() { lock (gate) return (bool)usesRelayedSettings.Invoke(server, null)!; }
+        bool Relayed()
+        {
+            lock (gate)
+                return (bool)usesRelayedSettings.Invoke(server, null)!;
+        }
 
         server.SetQuality("one", quality);
         // A viewer that connected long enough ago, with a short hold.
         var backoff = new MobilePreviewServer.CongestionBackoff(TimeSpan.FromSeconds(1));
         backoff.Connected(-MobilePreviewServer.CongestionBackoff.Settling);
-        lock (gate) congestion["one"] = backoff;
+        lock (gate)
+            congestion["one"] = backoff;
         // With nothing published, a key frame request stays pending, so it shows the paused frame being asked for again.
         keyFrame.SetValue(server, 0);
-        for (int i = 0; i < MobilePreviewServer.CongestionBackoff.Requests; i++) onKeyFrameRequested.Invoke(server, ["one"]);
+        for (int i = 0; i < MobilePreviewServer.CongestionBackoff.Requests; i++)
+            onKeyFrameRequested.Invoke(server, ["one"]);
         Assert.That(Relayed(), Is.True);
         if (quality == RemotePreviewQuality.Reduced)
         {
             await WaitUntil(() => !Relayed());
             await Task.Delay(300);
-            Assert.That((int)keyFrame.GetValue(server)!, Is.Zero, "The reduced quality has the same settings without the hold.");
+            Assert.That(
+                (int)keyFrame.GetValue(server)!,
+                Is.Zero,
+                "The reduced quality has the same settings without the hold."
+            );
             return;
         }
         await WaitUntil(() => (int)keyFrame.GetValue(server)! == 1);
@@ -1080,27 +1492,45 @@ public sealed class MobilePreviewTests
             Assert.That(editor.OpenToolTab(mobile), Is.True);
             Task start = mobile.StartSharingAsync(host.Session);
             editor.CloseToolTab(mobile);
-            try { await start; } catch (OperationCanceledException) { }
+            try
+            {
+                await start;
+            }
+            catch (OperationCanceledException) { }
             await mobile.StopSharingAsync();
             Assert.That(mobile.Server, Is.Null);
             Assert.That(editor.Player.IsCleanPreviewEnabled, Is.False);
         }
-        finally { owner.Close(); await TestReset.ResetShellAsync(); }
+        finally
+        {
+            owner.Close();
+            await TestReset.ResetShellAsync();
+        }
     }
 
-    private static async Task SendMessage(WebSocket socket, object message)
-        => await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(message), WebSocketMessageType.Text, true, CancellationToken.None);
+    private static async Task SendMessage(WebSocket socket, object message) =>
+        await socket.SendAsync(
+            JsonSerializer.SerializeToUtf8Bytes(message),
+            WebSocketMessageType.Text,
+            true,
+            CancellationToken.None
+        );
 
-    private static Task Roster(WebSocket socket, string[] connected, string[]? paired = null)
-        => SendMessage(socket, new
-        {
-            clients = connected.Select(id => new { id, address = "Phone " + id }),
-            paired = (paired ?? connected).Select(id => new { id, address = "Phone " + id })
-        });
+    private static Task Roster(WebSocket socket, string[] connected, string[]? paired = null) =>
+        SendMessage(
+            socket,
+            new
+            {
+                clients = connected.Select(id => new { id, address = "Phone " + id }),
+                paired = (paired ?? connected).Select(id => new { id, address = "Phone " + id }),
+            }
+        );
 
     private static async Task<JsonElement> ReadSignal(WebSocket socket, Func<JsonElement, bool> predicate)
     {
-        var message = await ReadMessage(socket, m => m.GetProperty("type").GetString() == "signal" && predicate(m.GetProperty("signal")));
+        var message = await ReadMessage(socket, m =>
+            m.GetProperty("type").GetString() == "signal" && predicate(m.GetProperty("signal"))
+        );
         return message.GetProperty("signal").Clone();
     }
 
@@ -1127,8 +1557,13 @@ public sealed class MobilePreviewTests
                 await host._stop.Task;
             });
             await app.StartAsync();
-            host.Session = new PreviewSessionResponse(new Uri("https://beutl.beditor.net/preview/" + new string('a', 64) + "/" + Guid.NewGuid() + "/"),
-                new UriBuilder(app.Urls.Single()) { Scheme = "ws" }.Uri, "test-publisher", "123456", DateTimeOffset.UtcNow.AddMinutes(10));
+            host.Session = new PreviewSessionResponse(
+                new Uri("https://beutl.beditor.net/preview/" + new string('a', 64) + "/" + Guid.NewGuid() + "/"),
+                new UriBuilder(app.Urls.Single()) { Scheme = "ws" }.Uri,
+                "test-publisher",
+                "123456",
+                DateTimeOffset.UtcNow.AddMinutes(10)
+            );
             return host;
         }
 
@@ -1160,7 +1595,8 @@ public sealed class MobilePreviewTests
                 count += message.Count;
             } while (!message.EndOfMessage);
             using var json = JsonDocument.Parse(buffer.AsMemory(0, count));
-            if (predicate(json.RootElement)) return json.RootElement.Clone();
+            if (predicate(json.RootElement))
+                return json.RootElement.Clone();
         }
     }
 
@@ -1203,6 +1639,7 @@ public sealed class MobilePreviewTests
     private static async Task WaitUntil(Func<bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (!condition()) await Task.Delay(10, timeout.Token);
+        while (!condition())
+            await Task.Delay(10, timeout.Token);
     }
 }

@@ -43,15 +43,17 @@ public sealed class ApplyEditHistoryScopeTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: rename ? new JsonObject { [nameof(CoreObject.Name)] = "updated" } : new JsonObject(),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(result.Value?.ChangeCount, Is.EqualTo(rename ? 1 : 0));
-            Assert.That(DescribeOperations(session.History.PeekUndo()), Is.EqualTo(rename
-                ? new[] { $"{pen.Id.Value}:Name original -> updated" }
-                : Array.Empty<string>()));
+            Assert.That(
+                DescribeOperations(session.History.PeekUndo()),
+                Is.EqualTo(rename ? new[] { $"{pen.Id.Value}:Name original -> updated" } : Array.Empty<string>())
+            );
             Assert.That(pen.DashArray.Value, Is.SameAs(original));
             Assert.That(changed, Is.Zero);
         });
@@ -75,7 +77,7 @@ public sealed class ApplyEditHistoryScopeTests
         {
             Name = { Value = "original" },
             Vertices = { Value = [new Vertex3D()] },
-            Indices = { Value = [0] }
+            Indices = { Value = [0] },
         };
         ImmutableArray<Vertex3D> vertices = mesh.Vertices.Value;
         ImmutableArray<uint> indices = mesh.Indices.Value;
@@ -87,15 +89,17 @@ public sealed class ApplyEditHistoryScopeTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: rename ? new JsonObject { [nameof(CoreObject.Name)] = "updated" } : new JsonObject(),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(result.Value?.ChangeCount, Is.EqualTo(rename ? 1 : 0));
-            Assert.That(DescribeOperations(session.History.PeekUndo()), Is.EqualTo(rename
-                ? new[] { $"{mesh.Id.Value}:Name original -> updated" }
-                : Array.Empty<string>()));
+            Assert.That(
+                DescribeOperations(session.History.PeekUndo()),
+                Is.EqualTo(rename ? new[] { $"{mesh.Id.Value}:Name original -> updated" } : Array.Empty<string>())
+            );
             Assert.That(mesh.Vertices.Value == vertices, Is.True);
             Assert.That(mesh.Indices.Value == indices, Is.True);
             Assert.That(changed, Is.Zero);
@@ -123,7 +127,8 @@ public sealed class ApplyEditHistoryScopeTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: new JsonObject { [nameof(Pen.DashArray)] = new JsonArray(4, 5) },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         CoreList<float>? applied = pen.DashArray.Value;
 
         Assert.Multiple(() =>
@@ -155,10 +160,14 @@ public sealed class ApplyEditHistoryScopeTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: CreateObjectPatch(second, secondRect, new JsonObject { [nameof(RectShape.Width)] = 200 }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        Assert.That(DescribeOperations(session.History.PeekUndo()), Is.EqualTo(new[] { $"{secondRect.Id.Value}:Width 100 -> 200" }));
+        Assert.That(
+            DescribeOperations(session.History.PeekUndo()),
+            Is.EqualTo(new[] { $"{secondRect.Id.Value}:Width 100 -> 200" })
+        );
 
         bool undone = session.History.Undo();
         float undoneWidth = secondRect.Width.Value;
@@ -190,15 +199,20 @@ public sealed class ApplyEditHistoryScopeTests
         EditTools tools = session.CreateEditTools();
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
-            patch: CreateObjectPatch(second, secondRect, new JsonObject
-            {
-                [nameof(Shape.Fill)] = new JsonObject
+            patch: CreateObjectPatch(
+                second,
+                secondRect,
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SolidColorBrush)),
-                    [nameof(SolidColorBrush.Color)] = CoreSerializer.SerializeToJsonNode(Colors.Blue)
+                    [nameof(Shape.Fill)] = new JsonObject
+                    {
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SolidColorBrush)),
+                        [nameof(SolidColorBrush.Color)] = CoreSerializer.SerializeToJsonNode(Colors.Blue),
+                    },
                 }
-            }),
-            schemaVersion: SchemaVersion.Current);
+            ),
+            schemaVersion: SchemaVersion.Current
+        );
 
         string[] operations = DescribeOperations(session.History.PeekUndo());
         Assert.Multiple(() =>
@@ -207,7 +221,10 @@ public sealed class ApplyEditHistoryScopeTests
             // The brush is changed in place, as in the editor (#2987).
             Assert.That(secondRect.Fill.Value, Is.SameAs(secondFill));
             Assert.That(secondFill.Color.Value, Is.EqualTo(Colors.Blue));
-            Assert.That(operations, Is.EqualTo(new[] { $"{secondFill.Id.Value}:Color {Colors.White} -> {Colors.Blue}" }));
+            Assert.That(
+                operations,
+                Is.EqualTo(new[] { $"{secondFill.Id.Value}:Color {Colors.White} -> {Colors.Blue}" })
+            );
             Assert.That(secondRect.Transform.Value, Is.SameAs(secondTransform));
             Assert.That(secondRect.FilterEffect.Value, Is.SameAs(secondFilterEffect));
             AssertSameNested(firstRect, firstNested);
@@ -261,16 +278,20 @@ public sealed class ApplyEditHistoryScopeTests
             patch: editAnotherElement
                 ? CreateObjectPatch(otherElement, otherRect, new JsonObject { [nameof(RectShape.Width)] = 200 })
                 : new JsonObject(),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(result.Value?.ChangeCount, Is.EqualTo(editAnotherElement ? 1 : 0));
             Assert.That(result.Value?.CreatedIdCount, Is.Zero);
-            Assert.That(DescribeOperations(session.History.PeekUndo()), Is.EqualTo(editAnotherElement
-                ? new[] { $"{otherRect.Id.Value}:Width 100 -> 200" }
-                : Array.Empty<string>()));
+            Assert.That(
+                DescribeOperations(session.History.PeekUndo()),
+                Is.EqualTo(
+                    editAnotherElement ? new[] { $"{otherRect.Id.Value}:Width 100 -> 200" } : Array.Empty<string>()
+                )
+            );
             Assert.That(element.CustomTransform.Value, Is.SameAs(transform));
             Assert.That(element.EnterTransition.Value, Is.SameAs(enter));
             Assert.That(element.ExitTransition.Value, Is.SameAs(exit));
@@ -322,13 +343,12 @@ public sealed class ApplyEditHistoryScopeTests
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [propertyName] = value
-                })
+                ["Elements"] = new JsonArray(
+                    new JsonObject { [nameof(CoreObject.Id)] = element.Id.Value.ToString(), [propertyName] = value }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         // A transition takes its TimeRange from the element when attached, so only the element's member is recorded.
@@ -342,8 +362,12 @@ public sealed class ApplyEditHistoryScopeTests
             Assert.That(operation.PropertyPath.Split('.')[^1], Is.EqualTo(propertyName));
             Assert.That(operation.OldValue, Is.SameAs(original[propertyName]));
             Assert.That(applied, Is.Not.SameAs(original[propertyName]));
-            Assert.That(remove ? applied is null : JsonNode.DeepEquals(
-                DocumentJson.Serialize((ICoreSerializable)applied!), value), Is.True);
+            Assert.That(
+                remove
+                    ? applied is null
+                    : JsonNode.DeepEquals(DocumentJson.Serialize((ICoreSerializable)applied!), value),
+                Is.True
+            );
             foreach ((string name, Func<object?> property) in properties.Where(pair => pair.Key != propertyName))
             {
                 Assert.That(property(), Is.SameAs(original[name]));
@@ -364,7 +388,7 @@ public sealed class ApplyEditHistoryScopeTests
             Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "custom.belm")),
             CustomTransform = { Value = new TranslateTransform(10, 20) },
             EnterTransition = { Value = new CrossDissolveTransition() },
-            ExitTransition = { Value = new WipeTransition() }
+            ExitTransition = { Value = new WipeTransition() },
         };
         element.AddObject(new RectShape());
         scene.Children.Add(element);
@@ -392,7 +416,7 @@ public sealed class ApplyEditHistoryScopeTests
         {
             Length = { Value = MediaTime.FromSeconds(2) },
             Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "converted.belm")),
-            Dimensions = { Value = new Dimensions(3, 4) }
+            Dimensions = { Value = new Dimensions(3, 4) },
         };
         var rect = new RectShape();
         element.AddObject(rect);
@@ -403,15 +427,18 @@ public sealed class ApplyEditHistoryScopeTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: CreateObjectPatch(element, rect, new JsonObject { [nameof(RectShape.Width)] = 200 }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(rect.Width.Value, Is.EqualTo(200f));
             Assert.That(element.Dimensions.Value, Is.SameAs(dimensions));
-            Assert.That(DescribeOperations(session.History.PeekUndo()),
-                Is.EqualTo(new[] { $"{rect.Id.Value}:Width 100 -> 200" }));
+            Assert.That(
+                DescribeOperations(session.History.PeekUndo()),
+                Is.EqualTo(new[] { $"{rect.Id.Value}:Width 100 -> 200" })
+            );
         });
     }
 
@@ -428,7 +455,7 @@ public sealed class ApplyEditHistoryScopeTests
         {
             ["$type"] = "[Missing.Plugin]Missing.Namespace:MissingDrawable",
             [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
-            [nameof(Drawable.Transform)] = CoreSerializer.SerializeToJsonObject(transform)
+            [nameof(Drawable.Transform)] = CoreSerializer.SerializeToJsonObject(transform),
         };
         var fallback = (Drawable)CoreSerializer.DeserializeFromJsonObject(fallbackJson, typeof(Drawable));
         var holder = new Element
@@ -437,7 +464,7 @@ public sealed class ApplyEditHistoryScopeTests
             Start = { Value = MediaTime.FromSeconds(2) },
             Length = { Value = MediaTime.FromSeconds(2) },
             ZIndex = { Value = 1 },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "holder.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "holder.belm")),
         };
         holder.AddObject(fallback);
         scene.Children.Add(holder);
@@ -446,7 +473,8 @@ public sealed class ApplyEditHistoryScopeTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: CreateObjectPatch(edited, rect, new JsonObject { [nameof(RectShape.Width)] = 200 }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -464,23 +492,27 @@ public sealed class ApplyEditHistoryScopeTests
         CoreObject[] before = [.. scene.EnumerateAllChildren<CoreObject>()];
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject(),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: new JsonObject(), schemaVersion: SchemaVersion.Current);
 
         CoreObject[] after = [.. scene.EnumerateAllChildren<CoreObject>()];
         Assert.Multiple(() =>
         {
             Assert.That(
                 before.Select(item => item.GetType()),
-                Is.SupersetOf(TestRegisteredTypes.All().Where(type => type.IsAssignableTo(typeof(CoreObject)))));
+                Is.SupersetOf(TestRegisteredTypes.All().Where(type => type.IsAssignableTo(typeof(CoreObject))))
+            );
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(result.Value?.ChangeCount, Is.Zero);
             Assert.That(DescribeOperations(session.History.PeekUndo()), Is.Empty);
             Assert.That(
-                before.Except<CoreObject>(after, ReferenceEqualityComparer.Instance).Select(item => item.GetType().Name),
+                before
+                    .Except<CoreObject>(after, ReferenceEqualityComparer.Instance)
+                    .Select(item => item.GetType().Name),
                 Is.Empty,
-                "Replaced");
+                "Replaced"
+            );
         });
     }
 
@@ -489,29 +521,31 @@ public sealed class ApplyEditHistoryScopeTests
         properties[nameof(CoreObject.Id)] = rect.Id.Value.ToString();
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Objects)] = new JsonArray(properties)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Objects)] = new JsonArray(properties),
+                }
+            ),
         };
     }
 
     private static object?[] CaptureNested(RectShape rect)
     {
-        return
-        [
-            rect.Fill.Value,
-            rect.Pen.Value,
-            rect.Transform.Value,
-            rect.FilterEffect.Value
-        ];
+        return [rect.Fill.Value, rect.Pen.Value, rect.Transform.Value, rect.FilterEffect.Value];
     }
 
     private static void AssertSameNested(RectShape rect, object?[] expected)
     {
         object?[] actual = CaptureNested(rect);
-        string[] names = [nameof(Shape.Fill), nameof(Shape.Pen), nameof(Drawable.Transform), nameof(Drawable.FilterEffect)];
+        string[] names =
+        [
+            nameof(Shape.Fill),
+            nameof(Shape.Pen),
+            nameof(Drawable.Transform),
+            nameof(Drawable.FilterEffect),
+        ];
         for (int i = 0; i < names.Length; i++)
         {
             Assert.That(actual[i], Is.SameAs(expected[i]), $"{rect.Name.Value}.{names[i]} was replaced.");
@@ -536,7 +570,9 @@ public sealed class ApplyEditHistoryScopeTests
         // Drawables and sounds first, so that each Wrap chain ends at one.
         Type[] types =
         [
-            .. TestRegisteredTypes.All().OrderBy(type => type.IsAssignableTo(typeof(Drawable)) || type.IsAssignableTo(typeof(Sound)) ? 0 : 1)
+            .. TestRegisteredTypes
+                .All()
+                .OrderBy(type => type.IsAssignableTo(typeof(Drawable)) || type.IsAssignableTo(typeof(Sound)) ? 0 : 1),
         ];
         object[] instances = [.. types.Select(type => Activator.CreateInstance(type)!)];
         Scene scene = TestWorkspace.CreateScene();
@@ -557,8 +593,13 @@ public sealed class ApplyEditHistoryScopeTests
         foreach (Easing easing in instances.OfType<Easing>())
         {
             easings.KeyFrames.Add(
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds((50 * easings.KeyFrames.Count) / 1000d) }, Easing = { Value = easing } },
-                out _);
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds((50 * easings.KeyFrames.Count) / 1000d) },
+                    Easing = { Value = easing },
+                },
+                out _
+            );
         }
 
         var animated = new RectShape();
@@ -593,9 +634,11 @@ public sealed class ApplyEditHistoryScopeTests
 
         foreach (Type type in types)
         {
-            if (type != obj.GetType()
+            if (
+                type != obj.GetType()
                 && Activator.CreateInstance(type) is EngineObject host
-                && host.Properties.FirstOrDefault(property => Holds(property, obj)) is { } slot)
+                && host.Properties.FirstOrDefault(property => Holds(property, obj)) is { } slot
+            )
             {
                 if (slot is IListProperty list)
                 {
@@ -614,8 +657,8 @@ public sealed class ApplyEditHistoryScopeTests
         return obj;
     }
 
-    private static bool Holds(IProperty property, EngineObject obj)
-        => (property is IListProperty list ? list.ElementType : property.ValueType).IsInstanceOfType(obj);
+    private static bool Holds(IProperty property, EngineObject obj) =>
+        (property is IListProperty list ? list.ElementType : property.ValueType).IsInstanceOfType(obj);
 
     private static Element AddObjectElement(Scene scene, EngineObject obj)
     {
@@ -623,7 +666,7 @@ public sealed class ApplyEditHistoryScopeTests
         {
             Length = { Value = MediaTime.FromSeconds(2) },
             ZIndex = { Value = scene.Children.Count },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{scene.Children.Count}.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{scene.Children.Count}.belm")),
         };
         element.AddObject(obj);
         scene.Children.Add(element);
@@ -638,27 +681,15 @@ public sealed class ApplyEditHistoryScopeTests
             Start = { Value = start },
             Length = { Value = MediaTime.FromSeconds(2) },
             ZIndex = { Value = zIndex },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{name}.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{name}.belm")),
         };
         var rect = new RectShape
         {
             Name = { Value = $"{name} rect" },
             Fill = { Value = new SolidColorBrush(Colors.White) },
             Pen = { Value = new Pen { Brush = { Value = new SolidColorBrush(Colors.Red) } } },
-            Transform =
-            {
-                Value = new TransformGroup
-                {
-                    Children = { new TranslateTransform(10, 20) }
-                }
-            },
-            FilterEffect =
-            {
-                Value = new FilterEffectGroup
-                {
-                    Children = { new Blur() }
-                }
-            }
+            Transform = { Value = new TransformGroup { Children = { new TranslateTransform(10, 20) } } },
+            FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur() } } },
         };
         element.AddObject(rect);
         scene.Children.Add(element);

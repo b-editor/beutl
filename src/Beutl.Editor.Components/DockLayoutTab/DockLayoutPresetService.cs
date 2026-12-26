@@ -20,20 +20,18 @@ public sealed class DockLayoutPresetItem(string name, JsonObject layout)
 
     public static JsonNode ToJson(DockLayoutPresetItem item)
     {
-        return new JsonObject
-        {
-            [nameof(Name)] = item.Name.Value,
-            [nameof(Layout)] = item.Layout.DeepClone(),
-        };
+        return new JsonObject { [nameof(Name)] = item.Name.Value, [nameof(Layout)] = item.Layout.DeepClone() };
     }
 
     public static DockLayoutPresetItem? FromJson(JsonNode json, ILogger logger)
     {
         try
         {
-            if (json[nameof(Name)] is not JsonValue nameValue
+            if (
+                json[nameof(Name)] is not JsonValue nameValue
                 || !nameValue.TryGetValue(out string? name)
-                || string.IsNullOrWhiteSpace(name))
+                || string.IsNullOrWhiteSpace(name)
+            )
             {
                 logger.LogWarning("Dock layout preset has no name.");
                 return null;
@@ -97,8 +95,8 @@ public sealed class DockLayoutPresetService
     // False when the store's file could not be read: the presets here are then not all there are, and nothing is saved.
     internal bool IsRestored => _isRestored;
 
-    private string FilePath => _filePathOverride
-                               ?? Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "dock-layout-presets.json");
+    private string FilePath =>
+        _filePathOverride ?? Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "dock-layout-presets.json");
 
     /// <summary>Adds a preset, or overwrites the one already using <paramref name="name"/>.</summary>
     /// <returns>
@@ -147,7 +145,8 @@ public sealed class DockLayoutPresetService
     public bool Remove(DockLayoutPresetItem item)
     {
         int index = _items.IndexOf(item);
-        if (index < 0) return false;
+        if (index < 0)
+            return false;
 
         _items.RemoveAt(index);
         if (!Write(items => items.RemoveAll(other => HasName(other, item.Name.Value))))
@@ -164,9 +163,12 @@ public sealed class DockLayoutPresetService
     public bool Rename(DockLayoutPresetItem item, string newName)
     {
         newName = newName.Trim();
-        if (newName.Length == 0) return false;
-        if (!_items.Contains(item)) return false;
-        if (Find(newName) is { } other && !ReferenceEquals(other, item)) return false;
+        if (newName.Length == 0)
+            return false;
+        if (!_items.Contains(item))
+            return false;
+        if (Find(newName) is { } other && !ReferenceEquals(other, item))
+            return false;
 
         // The name is put back when the store cannot be written.
         string previousName = item.Name.Value;
@@ -191,7 +193,8 @@ public sealed class DockLayoutPresetService
     {
         DockLayoutPresetItem[] previous = [.. _items];
         Reconcile(items);
-        if (Write(null)) return true;
+        if (Write(null))
+            return true;
 
         Reconcile(previous);
         return false;
@@ -207,7 +210,8 @@ public sealed class DockLayoutPresetService
 
         for (int i = 0; i < target.Count; i++)
         {
-            if (i < _items.Count && ReferenceEquals(_items[i], target[i])) continue;
+            if (i < _items.Count && ReferenceEquals(_items[i], target[i]))
+                continue;
 
             int index = _items.IndexOf(target[i]);
             if (index >= 0)
@@ -224,8 +228,8 @@ public sealed class DockLayoutPresetService
 
     public bool Exists(string name) => Find(name) is not null;
 
-    private static bool HasName(DockLayoutPresetItem item, string name)
-        => string.Equals(item.Name.Value, name.Trim(), StringComparison.OrdinalIgnoreCase);
+    private static bool HasName(DockLayoutPresetItem item, string name) =>
+        string.Equals(item.Name.Value, name.Trim(), StringComparison.OrdinalIgnoreCase);
 
     // Puts the preset in the place of the one that has its name, or at the end.
     private static void Put(List<DockLayoutPresetItem> items, DockLayoutPresetItem item)
@@ -262,7 +266,8 @@ public sealed class DockLayoutPresetService
     private bool Write(Action<List<DockLayoutPresetItem>>? edit)
     {
         // Never overwrite a file we failed to read; a transient IO error would wipe every preset.
-        if (!_isRestored) return false;
+        if (!_isRestored)
+            return false;
 
         try
         {
@@ -286,8 +291,7 @@ public sealed class DockLayoutPresetService
             }
 
             array.JsonSave(filePath);
-            _logger.LogInformation(
-                "Saved {Count} dock layout presets to file: {FilePath}", items.Count, filePath);
+            _logger.LogInformation("Saved {Count} dock layout presets to file: {FilePath}", items.Count, filePath);
             return true;
         }
         catch (Exception ex)
@@ -321,7 +325,8 @@ public sealed class DockLayoutPresetService
         var items = new List<DockLayoutPresetItem>(jsonArray.Count);
         foreach (JsonNode? jsonItem in jsonArray)
         {
-            if (jsonItem is null) continue;
+            if (jsonItem is null)
+                continue;
             DockLayoutPresetItem? item = DockLayoutPresetItem.FromJson(jsonItem, _logger);
             if (item is not null && !items.Exists(other => HasName(other, item.Name.Value)))
             {
@@ -363,7 +368,10 @@ public sealed class DockLayoutPresetService
 
             _isRestored = true;
             _logger.LogInformation(
-                "Restored {Count} dock layout presets from file: {FilePath}", _items.Count, filePath);
+                "Restored {Count} dock layout presets from file: {FilePath}",
+                _items.Count,
+                filePath
+            );
         }
         catch (Exception ex)
         {

@@ -41,7 +41,11 @@ public class TimelineMediaDurationTests
     [TestCase(0.01d, 0d, 100f, 0d)]
     [TestCase(null, 1d, 200f, 1d)]
     public async Task OriginalDuration_UsesRemainingTimelineTimeAndKeepsMinimumFrame(
-        double? sourceSeconds, double offsetSeconds, float speed, double expectedSeconds)
+        double? sourceSeconds,
+        double offsetSeconds,
+        float speed,
+        double expectedSeconds
+    )
     {
         using var configuration = new EditorConfigScope();
         SceneSound sound = CreateSound(sourceSeconds, offsetSeconds, speed);
@@ -58,8 +62,11 @@ public class TimelineMediaDurationTests
         {
             Assert.That(model.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(model.Model.Length.Value, Is.EqualTo(ExpectedLength(expectedSeconds)));
-            Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(offsetSeconds)),
-                "Changing the duration must not trim the source in-point.");
+            Assert.That(
+                sound.OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(offsetSeconds)),
+                "Changing the duration must not trim the source in-point."
+            );
             if (!sourceSeconds.HasValue)
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
         });
@@ -95,7 +102,12 @@ public class TimelineMediaDurationTests
     [TestCase(0.01d, 0d, 100f, true, 0d)]
     [TestCase(null, 1d, 200f, true, 4d)]
     public async Task RightEdgeDrag_PreviewsAndCommitsMediaBoundWithoutChangingOffset(
-        double? sourceSeconds, double offsetSeconds, float speed, bool clamp, double expectedSeconds)
+        double? sourceSeconds,
+        double offsetSeconds,
+        float speed,
+        bool clamp,
+        double expectedSeconds
+    )
     {
         using var configuration = new EditorConfigScope(clamp: clamp);
         SceneSound sound = CreateSound(sourceSeconds, offsetSeconds, speed);
@@ -109,18 +121,28 @@ public class TimelineMediaDurationTests
         float scale = view.Scale;
         double y = border.Bounds.Height / 2;
         Point press = border.TranslatePoint(new Point(border.Bounds.Width - 2, y), view.Window)!.Value;
-        Point release = border.TranslatePoint(new Point(MediaTime.FromSeconds(4).TimeToPixel(scale), y), view.Window)!.Value;
+        Point release = border
+            .TranslatePoint(new Point(MediaTime.FromSeconds(4).TimeToPixel(scale), y), view.Window)!
+            .Value;
 
         view.Drag(press, release, RawInputModifiers.Alt, () =>
         {
-            CapturePreview(view.Window, $"source-{sourceSeconds?.ToString() ?? "unknown"}-offset-{offsetSeconds}-clamp-{clamp}");
+            CapturePreview(
+                view.Window,
+                $"source-{sourceSeconds?.ToString() ?? "unknown"}-offset-{offsetSeconds}-clamp-{clamp}"
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(model.Width.Value,
-                    Is.EqualTo(ExpectedLength(expectedSeconds).TimeToPixel(scale)).Within(0.0001));
-                Assert.That(model.Model.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)),
-                    "Dragging previews geometry without writing the element.");
+                Assert.That(
+                    model.Width.Value,
+                    Is.EqualTo(ExpectedLength(expectedSeconds).TimeToPixel(scale)).Within(0.0001)
+                );
+                Assert.That(
+                    model.Model.Length.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(1)),
+                    "Dragging previews geometry without writing the element."
+                );
                 Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(offsetSeconds)));
             });
         });
@@ -129,8 +151,11 @@ public class TimelineMediaDurationTests
         {
             Assert.That(model.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(model.Model.Length.Value, Is.EqualTo(ExpectedLength(expectedSeconds)));
-            Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(offsetSeconds)),
-                "Normal edge resize remains geometry-only.");
+            Assert.That(
+                sound.OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(offsetSeconds)),
+                "Normal edge resize remains geometry-only."
+            );
         });
     }
 
@@ -139,7 +164,11 @@ public class TimelineMediaDurationTests
     [TestCase(7d, 3d, 4d, true)]
     [TestCase(5d, 4d, 4d, false)]
     public async Task LeftEdgeDrag_ClampsStartAndPreservesEnd(
-        double sourceSeconds, double requestedStartSeconds, double expectedStartSeconds, bool clamp)
+        double sourceSeconds,
+        double requestedStartSeconds,
+        double expectedStartSeconds,
+        bool clamp
+    )
     {
         using var configuration = new EditorConfigScope(clamp: clamp);
         SceneSound sound = CreateSound(sourceSeconds, 1, 200);
@@ -152,8 +181,12 @@ public class TimelineMediaDurationTests
         Border border = view.Border;
         float scale = view.Scale;
         Point press = border.TranslatePoint(new Point(2, border.Bounds.Height / 2), view.Window)!.Value;
-        Point release = element.TranslatePoint(new Point(
-            MediaTime.FromSeconds(requestedStartSeconds).TimeToPixel(scale), element.Bounds.Height / 2), view.Window)!.Value;
+        Point release = element
+            .TranslatePoint(
+                new Point(MediaTime.FromSeconds(requestedStartSeconds).TimeToPixel(scale), element.Bounds.Height / 2),
+                view.Window
+            )!
+            .Value;
         MediaTime expectedStart = MediaTime.FromSeconds(expectedStartSeconds);
         MediaTime end = MediaTime.FromSeconds(7);
 
@@ -165,7 +198,10 @@ public class TimelineMediaDurationTests
             {
                 Assert.That(model.BorderMargin.Value.Left, Is.EqualTo(expectedStart.TimeToPixel(scale)).Within(0.0001));
                 Assert.That(model.Width.Value, Is.EqualTo((end - expectedStart).TimeToPixel(scale)).Within(0.0001));
-                Assert.That(model.BorderMargin.Value.Left + model.Width.Value, Is.EqualTo(end.TimeToPixel(scale)).Within(0.0001));
+                Assert.That(
+                    model.BorderMargin.Value.Left + model.Width.Value,
+                    Is.EqualTo(end.TimeToPixel(scale)).Within(0.0001)
+                );
                 Assert.That(model.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
                 Assert.That(model.Model.Length.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
                 Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
@@ -176,8 +212,11 @@ public class TimelineMediaDurationTests
         {
             Assert.That(model.Model.Start.Value, Is.EqualTo(expectedStart));
             Assert.That(model.Model.Range.End, Is.EqualTo(end), "The untouched right edge must not move on commit.");
-            Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)),
-                "Normal left-edge resize remains geometry-only.");
+            Assert.That(
+                sound.OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(1)),
+                "Normal left-edge resize remains geometry-only."
+            );
         });
     }
 
@@ -187,25 +226,37 @@ public class TimelineMediaDurationTests
         using var configuration = new EditorConfigScope(clamp: true);
         SceneSound sound = CreateSound(9, 0, 300);
         var speed = new KeyFrameAnimation<float> { UseGlobalClock = { Value = false } };
-        speed.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 300 },
-            Easing = { Value = new LinearEasing() }
-        });
-        speed.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(4) },
-            Value = { Value = 100 },
-            Easing = { Value = new LinearEasing() }
-        });
+        speed.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 300 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        speed.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(4) },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         sound.Speed.SetKeyFrameAnimation(speed);
         ElementViewModel back = await OpenElement(sound, startSeconds: 4, lengthSeconds: 4);
         TimelineTabViewModel timeline = back.Timeline;
         var adder = (IElementAdder)timeline.EditorContext.GetService(typeof(IElementAdder))!;
-        ElementAddResult added = await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero, Length: MediaTime.FromSeconds(4), Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        ElementAddResult added = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(4),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Assert.That(added.IsSuccess, Is.True);
         HeadlessTestHelpers.Settle();
         ElementViewModel front = timeline.GetViewModelFor(back.Scene.Children.Single(e => e != back.Model))!;
@@ -219,8 +270,9 @@ public class TimelineMediaDurationTests
             using var view = OpenTimelineView(front, width: 1600);
             Border border = view.Border;
             float scale = view.Scale;
-            Point press = border.TranslatePoint(
-                new Point(border.Bounds.Width - 2, border.Bounds.Height / 2), view.Window)!.Value;
+            Point press = border
+                .TranslatePoint(new Point(border.Bounds.Width - 2, border.Bounds.Height / 2), view.Window)!
+                .Value;
             Point release = press.WithX(press.X + MediaTime.FromSeconds(2).TimeToPixel(scale));
             double previewDeltaSeconds = 0;
 
@@ -235,8 +287,10 @@ public class TimelineMediaDurationTests
                 {
                     Assert.That(previewDeltaSeconds, Is.EqualTo(2 - Math.Sqrt(2)).Within(0.001));
                     Assert.That(front.Width.Value, Is.EqualTo(back.BorderMargin.Value.Left).Within(0.0001));
-                    Assert.That(back.BorderMargin.Value.Left + back.Width.Value,
-                        Is.EqualTo(MediaTime.FromSeconds(8).TimeToPixel(scale)).Within(0.0001));
+                    Assert.That(
+                        back.BorderMargin.Value.Left + back.Width.Value,
+                        Is.EqualTo(MediaTime.FromSeconds(8).TimeToPixel(scale)).Within(0.0001)
+                    );
                     Assert.That(front.Model.Length.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
                     Assert.That(back.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
                     Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
@@ -248,13 +302,19 @@ public class TimelineMediaDurationTests
             MediaTime sourceEnd = sound.OffsetPosition.Value + integrator.Integrate(back.Model.Length.Value, speed);
             Assert.Multiple(() =>
             {
-                Assert.That((back.Model.Start.Value - MediaTime.FromSeconds(4)).ToSeconds(),
-                    Is.EqualTo(previewDeltaSeconds).Within(0.000001), "The committed cut must match the drag preview.");
+                Assert.That(
+                    (back.Model.Start.Value - MediaTime.FromSeconds(4)).ToSeconds(),
+                    Is.EqualTo(previewDeltaSeconds).Within(0.000001),
+                    "The committed cut must match the drag preview."
+                );
                 Assert.That(front.Model.Range.End, Is.EqualTo(back.Model.Start.Value));
                 Assert.That(back.Model.Range.End, Is.EqualTo(MediaTime.FromSeconds(8)));
                 Assert.That(sound.OffsetPosition.Value, Is.GreaterThan(MediaTime.Zero));
-                Assert.That(sourceEnd, Is.LessThanOrEqualTo(MediaTime.FromSeconds(9)),
-                    "The applied offset plus the restarted local speed integral must fit the source.");
+                Assert.That(
+                    sourceEnd,
+                    Is.LessThanOrEqualTo(MediaTime.FromSeconds(9)),
+                    "The applied offset plus the restarted local speed integral must fit the source."
+                );
             });
         }
         finally
@@ -302,21 +362,39 @@ public class TimelineMediaDurationTests
     {
         using var configuration = new EditorConfigScope(clamp: false);
         ElementViewModel model = await OpenElement(CreateDurationVideo(), startSeconds: 5);
-        model.Model.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            OffsetPosition = { Value = MediaTime.FromSeconds(4) },
-            Loop = { Value = true }
-        });
+        model.Model.Objects.Add(
+            new DrawableTimeController
+            {
+                Speed = { Value = 50 },
+                OffsetPosition = { Value = MediaTime.FromSeconds(4) },
+                Loop = { Value = true },
+            }
+        );
         var adder = (IElementAdder)model.Timeline.EditorContext.GetService(typeof(IElementAdder))!;
-        Assert.That((await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.FromSeconds(6.5), Length: MediaTime.FromSeconds(1), Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None)).IsSuccess, Is.True);
+        Assert.That(
+            (
+                await adder.AddAsync(
+                    [
+                        new ElementDescription(
+                            Start: MediaTime.FromSeconds(6.5),
+                            Length: MediaTime.FromSeconds(1),
+                            Layer: 0,
+                            Source: new ElementSource.EngineObject(() => new RectShape())
+                        ),
+                    ],
+                    CancellationToken.None
+                )
+            ).IsSuccess,
+            Is.True
+        );
         HeadlessTestHelpers.Settle();
         model.ChangeToOriginalDuration.Execute();
         HeadlessTestHelpers.Settle(4);
-        Assert.That(model.Model.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)),
-            "The neighbour's 1.5s limit is an unsafe loop period and must be revalidated.");
+        Assert.That(
+            model.Model.Length.Value,
+            Is.EqualTo(MediaTime.FromSeconds(1)),
+            "The neighbour's 1.5s limit is an unsafe loop period and must be revalidated."
+        );
     }
 
     [AvaloniaTest]
@@ -326,12 +404,14 @@ public class TimelineMediaDurationTests
     {
         using var configuration = new EditorConfigScope(clamp: true);
         ElementViewModel model = await OpenElement(CreateDurationVideo(), startSeconds: 5);
-        model.Model.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            OffsetPosition = { Value = MediaTime.FromSeconds(leftEdge ? 4 : 10) },
-            Loop = { Value = true }
-        });
+        model.Model.Objects.Add(
+            new DrawableTimeController
+            {
+                Speed = { Value = 50 },
+                OffsetPosition = { Value = MediaTime.FromSeconds(leftEdge ? 4 : 10) },
+                Loop = { Value = true },
+            }
+        );
         var timeline = model.Timeline;
         timeline.ClearSelected();
         timeline.SelectElement(model);
@@ -340,11 +420,16 @@ public class TimelineMediaDurationTests
         float scale = view.Scale;
         double y = border.Bounds.Height / 2;
         Point press = border.TranslatePoint(new Point(leftEdge ? 2 : border.Bounds.Width - 2, y), view.Window)!.Value;
-        Point release = border.TranslatePoint(new Point(MediaTime.FromSeconds(leftEdge ? -1.8 : 1.6).TimeToPixel(scale), y), view.Window)!.Value;
+        Point release = border
+            .TranslatePoint(new Point(MediaTime.FromSeconds(leftEdge ? -1.8 : 1.6).TimeToPixel(scale), y), view.Window)!
+            .Value;
         view.Drag(press, release, RawInputModifiers.Alt, () =>
         {
             CapturePreview(view.Window, leftEdge ? "later-safe-left-loop-phase" : "later-safe-loop-phase");
-            Assert.That(model.Width.Value, Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 2 : 1.6).TimeToPixel(scale)).Within(0.0001));
+            Assert.That(
+                model.Width.Value,
+                Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 2 : 1.6).TimeToPixel(scale)).Within(0.0001)
+            );
         });
         Assert.That(model.Model.Length.Value, Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 2 : 1.6)));
         Assert.That(model.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 4 : 5)));
@@ -356,14 +441,30 @@ public class TimelineMediaDurationTests
     public async Task EdgeDrag_PortalBecomesActive_KeepsRequestedDuration(bool leftEdge)
     {
         using var configuration = new EditorConfigScope(clamp: true, snap: false);
-        ElementViewModel model = await OpenElement(new DrawableTimeController { Speed = { Value = 50 } },
-            startSeconds: leftEdge ? 4 : 1, lengthSeconds: leftEdge ? 1 : 0.5);
+        ElementViewModel model = await OpenElement(
+            new DrawableTimeController { Speed = { Value = 50 } },
+            startSeconds: leftEdge ? 4 : 1,
+            lengthSeconds: leftEdge ? 1 : 0.5
+        );
         model.Model.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         var timeline = model.Timeline;
         var adder = (IElementAdder)timeline.EditorContext.GetService(typeof(IElementAdder))!;
-        Assert.That((await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.FromSeconds(leftEdge ? 0 : 2), Length: MediaTime.FromSeconds(leftEdge ? 3 : 4), Layer: 1,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None)).IsSuccess, Is.True);
+        Assert.That(
+            (
+                await adder.AddAsync(
+                    [
+                        new ElementDescription(
+                            Start: MediaTime.FromSeconds(leftEdge ? 0 : 2),
+                            Length: MediaTime.FromSeconds(leftEdge ? 3 : 4),
+                            Layer: 1,
+                            Source: new ElementSource.EngineObject(() => new RectShape())
+                        ),
+                    ],
+                    CancellationToken.None
+                )
+            ).IsSuccess,
+            Is.True
+        );
         Element owner = model.Scene.Children.Single(e => e != model.Model);
         owner.Objects.Clear();
         owner.Objects.Add(CreateDurationVideo());
@@ -377,11 +478,16 @@ public class TimelineMediaDurationTests
         float scale = view.Scale;
         double y = border.Bounds.Height / 2;
         Point press = border.TranslatePoint(new Point(leftEdge ? 2 : border.Bounds.Width - 2, y), view.Window)!.Value;
-        Point release = border.TranslatePoint(new Point(MediaTime.FromSeconds(leftEdge ? -4 : 3).TimeToPixel(scale), y), view.Window)!.Value;
+        Point release = border
+            .TranslatePoint(new Point(MediaTime.FromSeconds(leftEdge ? -4 : 3).TimeToPixel(scale), y), view.Window)!
+            .Value;
         view.Drag(press, release, RawInputModifiers.Alt, () =>
         {
             CapturePreview(view.Window, $"portal-new-overlap-left-{leftEdge}");
-            Assert.That(model.Width.Value, Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 5 : 3).TimeToPixel(scale)).Within(0.0001));
+            Assert.That(
+                model.Width.Value,
+                Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 5 : 3).TimeToPixel(scale)).Within(0.0001)
+            );
         });
         Assert.That(model.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 0 : 1)));
         Assert.That(model.Model.Length.Value, Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 5 : 3)));
@@ -393,8 +499,16 @@ public class TimelineMediaDurationTests
     public async Task EdgeDrag_DisabledFlowController_UsesCurrentPlaybackBounds(bool leftEdge)
     {
         using var configuration = new EditorConfigScope(clamp: true, snap: false);
-        ElementViewModel model = await OpenElement(CreateDurationVideo(), startSeconds: leftEdge ? 2 : 1, lengthSeconds: 0.5);
-        var controller = new DrawableTimeController { IsEnabled = { Value = false }, OffsetPosition = { Value = MediaTime.FromSeconds(0.2) } };
+        ElementViewModel model = await OpenElement(
+            CreateDurationVideo(),
+            startSeconds: leftEdge ? 2 : 1,
+            lengthSeconds: 0.5
+        );
+        var controller = new DrawableTimeController
+        {
+            IsEnabled = { Value = false },
+            OffsetPosition = { Value = MediaTime.FromSeconds(0.2) },
+        };
         model.Model.Objects.Add(controller);
         var timeline = model.Timeline;
         timeline.ClearSelected();
@@ -404,18 +518,34 @@ public class TimelineMediaDurationTests
         float scale = view.Scale;
         double y = border.Bounds.Height / 2;
         Point press = border.TranslatePoint(new Point(leftEdge ? 2 : border.Bounds.Width - 2, y), view.Window)!.Value;
-        Point release = border.TranslatePoint(new Point(MediaTime.FromSeconds(leftEdge ? -1 : 1.5).TimeToPixel(scale), y), view.Window)!.Value;
+        Point release = border
+            .TranslatePoint(new Point(MediaTime.FromSeconds(leftEdge ? -1 : 1.5).TimeToPixel(scale), y), view.Window)!
+            .Value;
         view.Drag(press, release, RawInputModifiers.Alt, () =>
         {
             CapturePreview(view.Window, $"disabled-flow-controller-left-{leftEdge}");
             Assert.Multiple(() =>
             {
                 Assert.That(model.Width.Value, Is.EqualTo(MediaTime.FromSeconds(1).TimeToPixel(scale)).Within(0.0001));
-                Assert.That(model.Model.Length.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)), "Preview must not mutate the element.");
+                Assert.That(
+                    model.Model.Length.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(0.5)),
+                    "Preview must not mutate the element."
+                );
             });
         });
-        using var compositor = new SceneCompositor(model.Scene, new SceneRenderServices(TestShell.FontManager, TestShell.Decoders)) { DisableResourceShare = true, ForceOriginalSource = true };
-        var video = compositor.EvaluateGraphics(model.Model.Range.End - OneFrameAt30).Objects.OfType<SourceVideo.Resource>().Single();
+        using var compositor = new SceneCompositor(
+            model.Scene,
+            new SceneRenderServices(TestShell.FontManager, TestShell.Decoders)
+        )
+        {
+            DisableResourceShare = true,
+            ForceOriginalSource = true,
+        };
+        var video = compositor
+            .EvaluateGraphics(model.Model.Range.End - OneFrameAt30)
+            .Objects.OfType<SourceVideo.Resource>()
+            .Single();
         Assert.Multiple(() =>
         {
             Assert.That(model.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 1.5 : 1)));
@@ -423,7 +553,10 @@ public class TimelineMediaDurationTests
             Assert.That(video.RequestedPosition + video.OffsetPosition, Is.LessThanOrEqualTo(MediaTime.FromSeconds(1)));
         });
         controller.IsEnabled.Value = true;
-        Assert.That(SlippableMedia.GetOriginalDuration(model.Model, decoders: TestShell.Decoders), Is.EqualTo(MediaTime.FromSeconds(0.8)));
+        Assert.That(
+            SlippableMedia.GetOriginalDuration(model.Model, decoders: TestShell.Decoders),
+            Is.EqualTo(MediaTime.FromSeconds(0.8))
+        );
     }
 
     [AvaloniaTest]
@@ -435,9 +568,15 @@ public class TimelineMediaDurationTests
         ElementViewModel model = await OpenElement(new PortalObject { Count = { Value = 10 } }, 2, 3);
         var editor = (EditViewModel)model.Timeline.EditorContext;
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementDescription[] providers = Enumerable.Range(1, 2).Select(layer => new ElementDescription(
-            Start: MediaTime.FromSeconds(2), Length: MediaTime.FromSeconds(3), Layer: layer,
-            Source: new ElementSource.EngineObject(() => new RectShape()))).ToArray();
+        ElementDescription[] providers = Enumerable
+            .Range(1, 2)
+            .Select(layer => new ElementDescription(
+                Start: MediaTime.FromSeconds(2),
+                Length: MediaTime.FromSeconds(3),
+                Layer: layer,
+                Source: new ElementSource.EngineObject(() => new RectShape())
+            ))
+            .ToArray();
         Assert.That((await adder.AddAsync(providers, CancellationToken.None)).IsSuccess, Is.True);
         model.Model.Name.Value = "Portal Count=10";
         editor.HistoryManager.Commit("Set up portal resize");
@@ -448,7 +587,12 @@ public class TimelineMediaDurationTests
         Border border = view.Border;
         double y = border.Bounds.Height / 2;
         Point press = border.TranslatePoint(new Point(leftEdge ? 2 : border.Bounds.Width - 2, y), view.Window)!.Value;
-        Point release = border.TranslatePoint(new Point(MediaTime.FromSeconds(leftEdge ? -1 : 5).TimeToPixel(view.Scale), y), view.Window)!.Value;
+        Point release = border
+            .TranslatePoint(
+                new Point(MediaTime.FromSeconds(leftEdge ? -1 : 5).TimeToPixel(view.Scale), y),
+                view.Window
+            )!
+            .Value;
         MediaTime length = MediaTime.FromSeconds(leftEdge ? 4 : 5);
         view.Drag(press, release, RawInputModifiers.Alt, () =>
         {
@@ -461,8 +605,10 @@ public class TimelineMediaDurationTests
             Assert.That(model.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(leftEdge ? 1 : 2)));
             Assert.That(model.Model.Length.Value, Is.EqualTo(length));
             Assert.That(model.HasOriginalDuration(), Is.False);
-            Assert.That(model.Scene.Children.Where(child => child != model.Model).Select(child => child.Length.Value),
-                Is.All.EqualTo(MediaTime.FromSeconds(3)));
+            Assert.That(
+                model.Scene.Children.Where(child => child != model.Model).Select(child => child.Length.Value),
+                Is.All.EqualTo(MediaTime.FromSeconds(3))
+            );
         });
         editor.HistoryManager.Undo();
         Assert.That(model.Model.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(3))));
@@ -485,34 +631,50 @@ public class TimelineMediaDurationTests
     private sealed class DurationVideoDecoder : IDecoderInfo
     {
         public string Name => "Trim duration test decoder";
+
         public IEnumerable<string> VideoExtensions() => [".trim-duration-video"];
+
         public IEnumerable<string> AudioExtensions() => [];
-        public MediaReader? Open(string file, MediaOptions options)
-            => Path.GetExtension(file) == ".trim-duration-video" ? new DurationVideoReader() : null;
+
+        public MediaReader? Open(string file, MediaOptions options) =>
+            Path.GetExtension(file) == ".trim-duration-video" ? new DurationVideoReader() : null;
     }
 
     private sealed class DurationVideoReader : MediaReader
     {
-        public override VideoStreamInfo VideoInfo { get; } = new("test", 30, new Beutl.Media.PixelSize(80, 80), new Rational(30, 1));
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("test", 30, new Beutl.Media.PixelSize(80, 80), new Rational(30, 1));
         public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
         public override bool HasVideo => true;
         public override bool HasAudio => false;
-        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Beutl.Media.Bitmap>? image) { image = null; return false; }
-        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) { sound = null; return false; }
+
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Beutl.Media.Bitmap>? image)
+        {
+            image = null;
+            return false;
+        }
+
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+        {
+            sound = null;
+            return false;
+        }
     }
 
-    private static MediaTime ExpectedLength(double seconds)
-        => seconds == 0 ? OneFrameAt30 : MediaTime.FromSeconds(seconds);
+    private static MediaTime ExpectedLength(double seconds) =>
+        seconds == 0 ? OneFrameAt30 : MediaTime.FromSeconds(seconds);
 
-    private static SceneSound CreateSound(double? sourceSeconds, double offsetSeconds, float speed)
-        => new()
+    private static SceneSound CreateSound(double? sourceSeconds, double offsetSeconds, float speed) =>
+        new()
         {
             ReferencedScene =
             {
-                Value = sourceSeconds is { } seconds ? new Scene { Duration = { Value = MediaTime.FromSeconds(seconds) } } : null
+                Value = sourceSeconds is { } seconds
+                    ? new Scene { Duration = { Value = MediaTime.FromSeconds(seconds) } }
+                    : null,
             },
             OffsetPosition = { Value = MediaTime.FromSeconds(offsetSeconds) },
-            Speed = { Value = speed }
+            Speed = { Value = speed },
         };
 
     [AvaloniaTest]
@@ -522,7 +684,9 @@ public class TimelineMediaDurationTests
         SceneSound sound = CreateSound(3, 0, 100);
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = 200 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = 200 } }
+        );
         sound.Speed.SetKeyFrameAnimation(animation);
         ElementViewModel model = await OpenElement(sound, lengthSeconds: 2);
         TimelineTabViewModel timeline = model.Timeline;
@@ -533,7 +697,9 @@ public class TimelineMediaDurationTests
         Border border = view.Border;
         float scale = view.Scale;
         double width = model.Width.Value;
-        Point press = border.TranslatePoint(new Point(border.Bounds.Width / 2, border.Bounds.Height / 2), view.Window)!.Value;
+        Point press = border
+            .TranslatePoint(new Point(border.Bounds.Width / 2, border.Bounds.Height / 2), view.Window)!
+            .Value;
         Point release = press + new Avalonia.Vector(MediaTime.FromSeconds(6).TimeToPixel(scale), 0);
         view.Drag(press, release, RawInputModifiers.None, () =>
         {
@@ -563,9 +729,22 @@ public class TimelineMediaDurationTests
         owner.Model.ZIndex.Value = 1;
         TimelineTabViewModel timeline = owner.Timeline;
         var adder = (IElementAdder)timeline.EditorContext.GetService(typeof(IElementAdder))!;
-        Assert.That((await adder.AddAsync([new ElementDescription(
-            Start: owner.Model.Start.Value, Length: owner.Model.Length.Value, Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None)).IsSuccess, Is.True);
+        Assert.That(
+            (
+                await adder.AddAsync(
+                    [
+                        new ElementDescription(
+                            Start: owner.Model.Start.Value,
+                            Length: owner.Model.Length.Value,
+                            Layer: 0,
+                            Source: new ElementSource.EngineObject(() => new RectShape())
+                        ),
+                    ],
+                    CancellationToken.None
+                )
+            ).IsSuccess,
+            Is.True
+        );
         Element peer = owner.Scene.Children.Single(e => e != owner.Model);
         Assert.That(peer.Range, Is.EqualTo(owner.Model.Range));
         if (subFrameStarts)
@@ -591,7 +770,9 @@ public class TimelineMediaDurationTests
         using var view = OpenTimelineView(presented, width: 1200);
         Border border = view.Border;
         float scale = view.Scale;
-        Point press = border.TranslatePoint(new Point(leftEdge ? 2 : border.Bounds.Width - 2, border.Bounds.Height / 2), view.Window)!.Value;
+        Point press = border
+            .TranslatePoint(new Point(leftEdge ? 2 : border.Bounds.Width - 2, border.Bounds.Height / 2), view.Window)!
+            .Value;
         double releaseX = MediaTime.FromSeconds(leftEdge ? -0.35 : 0.75).TimeToPixel(scale);
         Point release = border.TranslatePoint(new Point(releaseX, border.Bounds.Height / 2), view.Window)!.Value;
         view.Drag(press, release, RawInputModifiers.Alt, () =>
@@ -599,16 +780,35 @@ public class TimelineMediaDurationTests
             CapturePreview(view.Window, $"grouped-shared-clock-left-{leftEdge}-subframe-{subFrameStarts}");
             Assert.Multiple(() =>
             {
-                Assert.That(owner.Width.Value, Is.EqualTo(MediaTime.FromSeconds(0.5).TimeToPixel(scale)).Within(0.0001));
-                Assert.That(presented.BorderMargin.Value.Left + presented.Width.Value,
-                    Is.EqualTo(owner.BorderMargin.Value.Left + owner.Width.Value).Within(0.0001));
+                Assert.That(
+                    owner.Width.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(0.5).TimeToPixel(scale)).Within(0.0001)
+                );
+                Assert.That(
+                    presented.BorderMargin.Value.Left + presented.Width.Value,
+                    Is.EqualTo(owner.BorderMargin.Value.Left + owner.Width.Value).Within(0.0001)
+                );
             });
         });
         Assert.Multiple(() =>
         {
             Assert.That(owner.Model.Length.Value, Is.EqualTo(MediaTime.FromSeconds(subFrameStarts ? 0.495 : 0.5)));
-            Assert.That(owner.Model.Start.Value, Is.EqualTo(subFrameStarts ? MediaTime.FromTimeSpan(TimeSpan.FromTicks(10050000)) : MediaTime.FromSeconds(leftEdge ? 0.9 : 1)));
-            Assert.That(peer.Start.Value, Is.EqualTo(subFrameStarts ? MediaTime.FromTimeSpan(TimeSpan.FromTicks(10200000)) : MediaTime.FromSeconds(leftEdge ? 0.9 : 1)));
+            Assert.That(
+                owner.Model.Start.Value,
+                Is.EqualTo(
+                    subFrameStarts
+                        ? MediaTime.FromTimeSpan(TimeSpan.FromTicks(10050000))
+                        : MediaTime.FromSeconds(leftEdge ? 0.9 : 1)
+                )
+            );
+            Assert.That(
+                peer.Start.Value,
+                Is.EqualTo(
+                    subFrameStarts
+                        ? MediaTime.FromTimeSpan(TimeSpan.FromTicks(10200000))
+                        : MediaTime.FromSeconds(leftEdge ? 0.9 : 1)
+                )
+            );
             Assert.That(peer.Range.End, Is.EqualTo(owner.Model.Range.End));
         });
         HeadlessTestHelpers.Render(5);
@@ -624,15 +824,18 @@ public class TimelineMediaDurationTests
         using var configuration = new EditorConfigScope();
         SourceVideo video = CreateDurationVideo();
         EngineObject root = video;
-        if (kind == "source") video.Source.Expression = Expression.Create<VideoSource?>("null");
+        if (kind == "source")
+            video.Source.Expression = Expression.Create<VideoSource?>("null");
         if (kind == "presenter")
             root = new DrawablePresenter
             {
-                Target = { Value = video, Expression = Expression.Create<Drawable?>("null") }
+                Target = { Value = video, Expression = Expression.Create<Drawable?>("null") },
             };
         ElementViewModel model = await OpenElement(root, lengthSeconds: 2);
         if (kind == "controller")
-            model.Model.Objects.Add(new DrawableTimeController { Speed = { Expression = Expression.Create<float>("200") } });
+            model.Model.Objects.Add(
+                new DrawableTimeController { Speed = { Expression = Expression.Create<float>("200") } }
+            );
         var editor = (EditViewModel)model.Timeline.EditorContext;
         editor.HistoryManager.Commit();
         int undo = editor.HistoryManager.UndoCount;
@@ -651,13 +854,25 @@ public class TimelineMediaDurationTests
         });
     }
 
-    private static async Task<ElementViewModel> OpenElement(EngineObject media, double startSeconds = 1, double lengthSeconds = 1)
+    private static async Task<ElementViewModel> OpenElement(
+        EngineObject media,
+        double startSeconds = 1,
+        double lengthSeconds = 1
+    )
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("timeline-media-duration");
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        ElementAddResult added = await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.FromSeconds(startSeconds), Length: MediaTime.FromSeconds(lengthSeconds), Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        ElementAddResult added = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.FromSeconds(startSeconds),
+                    Length: MediaTime.FromSeconds(lengthSeconds),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Assert.That(added.IsSuccess, Is.True);
 
         // Keep the referenced fixture scene in memory; this test does not exercise serialization.
@@ -708,12 +923,19 @@ public class TimelineMediaDurationTests
         public TimelineViewScope(ElementViewModel target, int width)
         {
             _view = new TimelineTabView { DataContext = target.Timeline };
-            Window = new Window { Content = _view, Width = width, Height = 420 };
+            Window = new Window
+            {
+                Content = _view,
+                Width = width,
+                Height = 420,
+            };
             try
             {
                 Window.Show();
                 HeadlessTestHelpers.Render(5);
-                Element = _view.GetVisualDescendants().OfType<ElementView>()
+                Element = _view
+                    .GetVisualDescendants()
+                    .OfType<ElementView>()
                     .Single(v => ReferenceEquals(v.DataContext, target));
                 Border = Element.FindControl<Border>("border")!;
                 Scale = target.Timeline.Options.Value.Scale;
@@ -761,7 +983,8 @@ public class TimelineMediaDurationTests
 
     private static void CapturePreview(Window window, string name)
     {
-        if (Environment.GetEnvironmentVariable("BEUTL_TRIM_DURATION_CAPTURE") is not { Length: > 0 } directory) return;
+        if (Environment.GetEnvironmentVariable("BEUTL_TRIM_DURATION_CAPTURE") is not { Length: > 0 } directory)
+            return;
         Directory.CreateDirectory(directory);
         using var frame = window.CaptureRenderedFrame();
         Assert.That(frame, Is.Not.Null, "The real headless renderer must produce a frame.");

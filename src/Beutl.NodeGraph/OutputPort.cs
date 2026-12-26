@@ -17,7 +17,8 @@ public class OutputPort<T> : NodePort<T>, IOutputPort
     }
 
     [NotAutoSerialized]
-    public IListProperty<Reference<Connection>> Connections { get; } = new ListProperty<Reference<Connection>> { AffectsRender = false };
+    public IListProperty<Reference<Connection>> Connections { get; } =
+        new ListProperty<Reference<Connection>> { AffectsRender = false };
 
     public override void NotifyConnected(Connection connection)
     {

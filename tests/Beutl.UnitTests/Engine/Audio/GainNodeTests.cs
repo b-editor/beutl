@@ -3,7 +3,6 @@ using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Composition;
 using Beutl.Engine;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestProperties;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -35,8 +34,7 @@ public class GainNodeTests
             Span<float> data = result.GetChannelData(ch);
             for (int i = 0; i < data.Length; i++)
             {
-                Assert.That(data[i], Is.EqualTo(0.5f).Within(1e-6f),
-                    $"channel {ch} sample {i}");
+                Assert.That(data[i], Is.EqualTo(0.5f).Within(1e-6f), $"channel {ch} sample {i}");
             }
         }
     }
@@ -73,7 +71,8 @@ public class GainNodeTests
         Span<float> data = result.GetChannelData(0);
         for (int i = 0; i < data.Length; i++)
         {
-            float expected = gain.Evaluate(new CompositionContext(MediaTime.FromSeconds(i / (double)SampleRate))) / 100f;
+            float expected =
+                gain.Evaluate(new CompositionContext(MediaTime.FromSeconds(i / (double)SampleRate))) / 100f;
             Assert.That(data[i], Is.EqualTo(expected).Within(1e-6f), $"sample {i}");
         }
     }

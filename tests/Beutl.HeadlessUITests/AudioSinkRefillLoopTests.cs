@@ -15,20 +15,34 @@ public class AudioSinkRefillLoopTests
         var sink = new FakeAudioSink(bufferCount: 2);
         var composed = new List<double>();
         var published = new List<double>();
-        AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 4,
-            onPoll: _ => sink.CompleteBuffers(1), published: published);
+        AudioSinkRefillLoop loop = CreateLoop(
+            sink,
+            composed,
+            sceneEndSeconds: 4,
+            onPoll: _ => sink.CompleteBuffers(1),
+            published: published
+        );
 
         await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Multiple(() =>
         {
-            Assert.That(composed, Is.EqualTo(new double[] { 0, 1, 2, 3 }),
-                "each buffer composes the second after the previous one, and refilling stops at the scene end");
+            Assert.That(
+                composed,
+                Is.EqualTo(new double[] { 0, 1, 2, 3 }),
+                "each buffer composes the second after the previous one, and refilling stops at the scene end"
+            );
             Assert.That(published, Is.EqualTo(composed), "every queued buffer is published with its start time");
-            Assert.That(sink.Events.Take(3), Is.EqualTo(new[] { "queue", "queue", "play" }),
-                "every buffer is queued before playback starts");
-            Assert.That(sink.Events.Count(e => e == "requeue"), Is.EqualTo(2),
-                "a buffer is refilled only after the sink reports it as processed");
+            Assert.That(
+                sink.Events.Take(3),
+                Is.EqualTo(new[] { "queue", "queue", "play" }),
+                "every buffer is queued before playback starts"
+            );
+            Assert.That(
+                sink.Events.Count(e => e == "requeue"),
+                Is.EqualTo(2),
+                "a buffer is refilled only after the sink reports it as processed"
+            );
             Assert.That(sink.QueuedCount, Is.Zero, "the queued audio plays out before the loop stops");
             Assert.That(sink.Events[^1], Is.EqualTo("stop"));
         });
@@ -40,16 +54,20 @@ public class AudioSinkRefillLoopTests
         var sink = new FakeAudioSink(bufferCount: 2);
         var composed = new List<double>();
         // The first poll finds both buffers played: the device ran dry and stopped.
-        AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 6,
-            onPoll: poll => sink.CompleteBuffers(poll == 0 ? 2 : 1));
+        AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 6, onPoll: poll =>
+            sink.CompleteBuffers(poll == 0 ? 2 : 1)
+        );
 
         await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Multiple(() =>
         {
             Assert.That(composed, Is.EqualTo(new double[] { 0, 1, 2, 3, 4, 5 }));
-            Assert.That(sink.Events.Count(e => e == "play"), Is.EqualTo(2),
-                "a sink that ran out of buffers is started again once refilled");
+            Assert.That(
+                sink.Events.Count(e => e == "play"),
+                Is.EqualTo(2),
+                "a sink that ran out of buffers is started again once refilled"
+            );
             Assert.That(sink.MaxQueued, Is.LessThanOrEqualTo(2));
         });
     }
@@ -60,13 +78,18 @@ public class AudioSinkRefillLoopTests
         var sink = new FakeAudioSink(bufferCount: 2);
         var composed = new List<double>();
         bool playing = true;
-        AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 60,
+        AudioSinkRefillLoop loop = CreateLoop(
+            sink,
+            composed,
+            sceneEndSeconds: 60,
             onPoll: poll =>
             {
                 sink.CompleteBuffers(1);
-                if (poll == 2) playing = false;
+                if (poll == 2)
+                    playing = false;
             },
-            isPlaying: () => playing);
+            isPlaying: () => playing
+        );
 
         await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -84,12 +107,12 @@ public class AudioSinkRefillLoopTests
         var sink = new FakeAudioSink(bufferCount: 2);
         var composed = new List<double>();
         using var cts = new CancellationTokenSource();
-        AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 60,
-            onPoll: poll =>
-            {
-                sink.CompleteBuffers(1);
-                if (poll == 1) cts.Cancel();
-            });
+        AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 60, onPoll: poll =>
+        {
+            sink.CompleteBuffers(1);
+            if (poll == 1)
+                cts.Cancel();
+        });
 
         await loop.RunAsync(cts.Token).WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -106,13 +129,18 @@ public class AudioSinkRefillLoopTests
         var sink = new FakeAudioSink(bufferCount: 2);
         var clock = new AudioPlaybackClock();
         var anchored = new List<double>();
-        AudioSinkRefillLoop loop = CreateLoop(sink, [], sceneEndSeconds: 4,
+        AudioSinkRefillLoop loop = CreateLoop(
+            sink,
+            [],
+            sceneEndSeconds: 4,
             onPoll: _ =>
             {
                 anchored.Add(clock.GetTime()!.Value.ToSeconds());
                 sink.CompleteBuffers(1);
             },
-            clock: clock, startSeconds: 10);
+            clock: clock,
+            startSeconds: 10
+        );
 
         await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -131,8 +159,9 @@ public class AudioSinkRefillLoopTests
         var sink = new FakeAudioSink(bufferCount: 2);
         var composed = new List<double>();
         // The device plays the first buffer, then stops making progress (unplugged or suspended).
-        AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 60,
-            onPoll: poll => sink.CompleteBuffers(poll == 0 ? 1 : 0));
+        AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 60, onPoll: poll =>
+            sink.CompleteBuffers(poll == 0 ? 1 : 0)
+        );
 
         await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -169,7 +198,7 @@ public class AudioSinkRefillLoopTests
             {
                 sink.CompleteBuffers(polls++ == 0 ? 1 : 0);
                 return Task.CompletedTask;
-            }
+            },
         };
 
         await refill.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
@@ -209,23 +238,24 @@ public class AudioSinkRefillLoopTests
             BufferDuration = LoopPlayback.BufferDuration,
             RefillInterval = LoopPlayback.PollInterval,
             Compose = time => (playback.ComposeAudio(time, 1, (range, _) =>
-            {
-                int count = (int)range.Duration.ToSamples(SampleRate, MidpointRounding.ToPositiveInfinity);
-                long start = range.Start.ToSamples(SampleRate, MidpointRounding.AwayFromZero);
-                var audio = new AudioBuffer(SampleRate, 1, count);
-                Span<float> samples = audio.GetChannelData(0);
-                for (int i = 0; i < samples.Length; i++)
-                    samples[i] = (start + i) / samplesPerFrame;
-                return audio;
-            }), MediaTime.MaxValue),
+                    {
+                        int count = (int)range.Duration.ToSamples(SampleRate, MidpointRounding.ToPositiveInfinity);
+                        long start = range.Start.ToSamples(SampleRate, MidpointRounding.AwayFromZero);
+                        var audio = new AudioBuffer(SampleRate, 1, count);
+                        Span<float> samples = audio.GetChannelData(0);
+                        for (int i = 0; i < samples.Length; i++)
+                            samples[i] = (start + i) / samplesPerFrame;
+                        return audio;
+                    }), MediaTime.MaxValue),
             Publish = (_, _) => { },
             IsPlaying = () => true,
             Delay = (_, _) =>
             {
                 sink.CompleteBuffers(1);
-                if (queued.Count >= 3) stop.Cancel();
+                if (queued.Count >= 3)
+                    stop.Cancel();
                 return Task.CompletedTask;
-            }
+            },
         };
 
         await refill.RunAsync(stop.Token).WaitAsync(TimeSpan.FromSeconds(10));
@@ -233,20 +263,33 @@ public class AudioSinkRefillLoopTests
         Assert.Multiple(() =>
         {
             Assert.That(queued, Has.Count.EqualTo(3));
-            Assert.That(queued.SelectMany(x => x).Take(7 * samplesPerFrame),
-                Is.EqualTo(new[] { 4f, 5f, 6f, 8f, 9f, 8f, 9f }.SelectMany(x => Enumerable.Repeat(x, samplesPerFrame))));
+            Assert.That(
+                queued.SelectMany(x => x).Take(7 * samplesPerFrame),
+                Is.EqualTo(new[] { 4f, 5f, 6f, 8f, 9f, 8f, 9f }.SelectMany(x => Enumerable.Repeat(x, samplesPerFrame)))
+            );
             Assert.That(sink.Events.Count(x => x == "play"), Is.EqualTo(1));
-            Assert.That(playback.GetPosition(MediaTime.FromSamples(3 * samplesPerFrame - 1, SampleRate)), Is.EqualTo(2));
+            Assert.That(
+                playback.GetPosition(MediaTime.FromSamples(3 * samplesPerFrame - 1, SampleRate)),
+                Is.EqualTo(2)
+            );
             Assert.That(playback.GetPosition(MediaTime.FromSamples(3 * samplesPerFrame, SampleRate)), Is.EqualTo(3));
-            Assert.That(playback.GetSceneTime(MediaTime.FromSamples(3 * samplesPerFrame, SampleRate)),
-                Is.EqualTo(MediaTime.FromFrames(8, new Rational(rate))));
+            Assert.That(
+                playback.GetSceneTime(MediaTime.FromSamples(3 * samplesPerFrame, SampleRate)),
+                Is.EqualTo(MediaTime.FromFrames(8, new Rational(rate)))
+            );
         });
     }
 
     private static AudioSinkRefillLoop CreateLoop(
-        FakeAudioSink sink, List<double> composed, double sceneEndSeconds, Action<int> onPoll,
-        List<double>? published = null, Func<bool>? isPlaying = null,
-        AudioPlaybackClock? clock = null, double startSeconds = 0)
+        FakeAudioSink sink,
+        List<double> composed,
+        double sceneEndSeconds,
+        Action<int> onPoll,
+        List<double>? published = null,
+        Func<bool>? isPlaying = null,
+        AudioPlaybackClock? clock = null,
+        double startSeconds = 0
+    )
     {
         MediaTime sceneEnd = MediaTime.FromSeconds(startSeconds + sceneEndSeconds);
         int poll = 0;
@@ -267,7 +310,8 @@ public class AudioSinkRefillLoopTests
             {
                 token.ThrowIfCancellationRequested();
                 // A loop that stops making progress fails here instead of spinning forever.
-                if (poll >= 100) throw new InvalidOperationException("The loop kept polling without finishing.");
+                if (poll >= 100)
+                    throw new InvalidOperationException("The loop kept polling without finishing.");
                 onPoll(poll++);
                 return Task.CompletedTask;
             },
@@ -307,12 +351,14 @@ public class AudioSinkRefillLoopTests
                 _processed.Enqueue(samples);
             }
 
-            if (_queued.Count == 0) _playing = false;
+            if (_queued.Count == 0)
+                _playing = false;
         }
 
         public void QueueBuffer(AudioBuffer? audio)
         {
-            if (_unqueued == 0) throw new InvalidOperationException("Every buffer is already queued.");
+            if (_unqueued == 0)
+                throw new InvalidOperationException("Every buffer is already queued.");
             _unqueued--;
             Enqueue(audio);
             Events.Add("queue");
@@ -320,7 +366,8 @@ public class AudioSinkRefillLoopTests
 
         public void RequeueProcessedBuffer(AudioBuffer? audio)
         {
-            if (_processed.Count == 0) throw new InvalidOperationException("No buffer has finished playing.");
+            if (_processed.Count == 0)
+                throw new InvalidOperationException("No buffer has finished playing.");
             _processed.Dequeue();
             Enqueue(audio);
             Events.Add("requeue");

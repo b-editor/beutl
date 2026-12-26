@@ -19,8 +19,13 @@ namespace Beutl.UnitTests.Editor.VersionControl.Changes;
 public class ProjectChangeDetectorGraphTests
 {
     // A pen factory and a layer input that can feed its brush's opacity, not yet connected.
-    private static (Element Element, NodeGraphDrawable Drawable, GraphModel Graph, FactoryNode<Pen> Factory, LayerInputNode.LayerInputPort<float> Source)
-        CreateGraphElement()
+    private static (
+        Element Element,
+        NodeGraphDrawable Drawable,
+        GraphModel Graph,
+        FactoryNode<Pen> Factory,
+        LayerInputNode.LayerInputPort<float> Source
+    ) CreateGraphElement()
     {
         var element = new Element { Name = { Value = "Graph" }, Length = { Value = MediaTime.FromSeconds(4) } };
         var graph = new GraphModel();
@@ -44,16 +49,16 @@ public class ProjectChangeDetectorGraphTests
 
     // Puts a key frame animation on the source port, at the given seconds and values.
     private static KeyFrameAnimation<float> AnimatePort(
-        LayerInputNode.LayerInputPort<float> source, params (double Seconds, float Value)[] keyFrames)
+        LayerInputNode.LayerInputPort<float> source,
+        params (double Seconds, float Value)[] keyFrames
+    )
     {
         var animation = new KeyFrameAnimation<float>();
         foreach ((double seconds, float value) in keyFrames)
         {
-            animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(seconds) },
-                Value = { Value = value },
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(seconds) }, Value = { Value = value } }
+            );
         }
 
         ((NodePropertyAdapter<float>)source.Property!).Animation = animation;
@@ -61,11 +66,21 @@ public class ProjectChangeDetectorGraphTests
     }
 
     // The element starts at 2 s, so a port key frame at 1 s is at 3 s in the scene.
-    private static (Element Element, NodeGraphDrawable Drawable, GraphModel Graph, LayerInputNode.LayerInputPort<float> Source, string PortPath)
-        CreateAnimatedGraphElement()
+    private static (
+        Element Element,
+        NodeGraphDrawable Drawable,
+        GraphModel Graph,
+        LayerInputNode.LayerInputPort<float> Source,
+        string PortPath
+    ) CreateAnimatedGraphElement()
     {
-        (Element element, NodeGraphDrawable drawable, GraphModel graph, _, LayerInputNode.LayerInputPort<float> source)
-            = CreateGraphElement();
+        (
+            Element element,
+            NodeGraphDrawable drawable,
+            GraphModel graph,
+            _,
+            LayerInputNode.LayerInputPort<float> source
+        ) = CreateGraphElement();
         element.Start.Value = MediaTime.FromSeconds(2);
         string port = PersistedMembers.DisplayName(typeof(LayerInputNode), "Opacity");
         string portPath = NodeName(SourceNode(graph)) + ElementChangeClassifier.PathSeparator + port;
@@ -91,8 +106,18 @@ public class ProjectChangeDetectorGraphTests
             Assert.That(added[0].Kind, Is.EqualTo(ProjectChangeKind.NodeGraphChanged));
             Assert.That(added[0].ObjectPath, Is.EqualTo(new[] { drawable.Id.Value, graph.Id.Value }));
             Assert.That(added[0].PropertyName, Is.EqualTo("Nodes"));
-            Assert.That(added[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_AddedFormat, NodeName(scene))));
-            Assert.That(removed[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_RemovedFormat, NodeName(scene))));
+            Assert.That(
+                added[0].Title,
+                Is.EqualTo(
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_AddedFormat, NodeName(scene))
+                )
+            );
+            Assert.That(
+                removed[0].Title,
+                Is.EqualTo(
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_RemovedFormat, NodeName(scene))
+                )
+            );
         });
     }
 
@@ -100,8 +125,8 @@ public class ProjectChangeDetectorGraphTests
     [Test]
     public void Connecting_two_ports_is_one_change_named_by_its_ends()
     {
-        (Element element, _, GraphModel graph, FactoryNode<Pen> factory, LayerInputNode.LayerInputPort<float> source)
-            = CreateGraphElement();
+        (Element element, _, GraphModel graph, FactoryNode<Pen> factory, LayerInputNode.LayerInputPort<float> source) =
+            CreateGraphElement();
         byte[] before = ToBytes(element);
         INestedInputPort opacity = Find(factory, factory.Object.Value.Brush.Value!.Opacity);
         graph.Connect(opacity, source);
@@ -110,26 +135,45 @@ public class ProjectChangeDetectorGraphTests
         IReadOnlyList<ProjectChange> connected = DetectItems(before, after);
         IReadOnlyList<ProjectChange> disconnected = DetectItems(after, before);
 
-        string output = NodeName(SourceNode(graph)) + ElementChangeClassifier.PathSeparator
-                        + PersistedMembers.DisplayName(typeof(LayerInputNode), "Opacity");
-        string input = NodeName(factory) + ElementChangeClassifier.PathSeparator
-                       + PersistedMembers.DisplayName(factory.GetType(), opacity.Name.Value);
+        string output =
+            NodeName(SourceNode(graph))
+            + ElementChangeClassifier.PathSeparator
+            + PersistedMembers.DisplayName(typeof(LayerInputNode), "Opacity");
+        string input =
+            NodeName(factory)
+            + ElementChangeClassifier.PathSeparator
+            + PersistedMembers.DisplayName(factory.GetType(), opacity.Name.Value);
         Assert.That(connected, Has.Count.EqualTo(1));
         Assert.That(disconnected, Has.Count.EqualTo(1));
         Assert.Multiple(() =>
         {
             Assert.That(connected[0].Kind, Is.EqualTo(ProjectChangeKind.NodeGraphChanged));
             Assert.That(connected[0].PropertyName, Is.EqualTo("AllConnections"));
-            Assert.That(connected[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ConnectedFormat, output, input)));
-            Assert.That(disconnected[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_DisconnectedFormat, output, input)));
+            Assert.That(
+                connected[0].Title,
+                Is.EqualTo(
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ConnectedFormat, output, input)
+                )
+            );
+            Assert.That(
+                disconnected[0].Title,
+                Is.EqualTo(
+                    string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_DisconnectedFormat, output, input)
+                )
+            );
         });
     }
 
     [Test]
     public void A_port_value_change_is_a_change_of_the_port()
     {
-        (Element element, NodeGraphDrawable drawable, GraphModel graph, _, LayerInputNode.LayerInputPort<float> source)
-            = CreateGraphElement();
+        (
+            Element element,
+            NodeGraphDrawable drawable,
+            GraphModel graph,
+            _,
+            LayerInputNode.LayerInputPort<float> source
+        ) = CreateGraphElement();
         GraphNode node = SourceNode(graph);
         byte[] before = ToBytes(element);
         source.Property!.SetValue(50f);
@@ -141,10 +185,16 @@ public class ProjectChangeDetectorGraphTests
         Assert.Multiple(() =>
         {
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.PropertyChanged));
-            Assert.That(items[0].ObjectPath, Is.EqualTo(new[] { drawable.Id.Value, graph.Id.Value, node.Id.Value, source.Id.Value }));
+            Assert.That(
+                items[0].ObjectPath,
+                Is.EqualTo(new[] { drawable.Id.Value, graph.Id.Value, node.Id.Value, source.Id.Value })
+            );
             Assert.That(items[0].PropertyName, Is.EqualTo("Setter"));
             Assert.That(items[0].Path, Does.EndWith(NodeName(node) + ElementChangeClassifier.PathSeparator + port));
-            Assert.That(items[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ChangedFormat, port)));
+            Assert.That(
+                items[0].Title,
+                Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ChangedFormat, port))
+            );
             Assert.That(items[0].OldValue?.Text, Is.EqualTo(42f.ToString(CultureInfo.CurrentCulture)));
             Assert.That(items[0].NewValue?.Text, Is.EqualTo(50f.ToString(CultureInfo.CurrentCulture)));
         });
@@ -154,8 +204,13 @@ public class ProjectChangeDetectorGraphTests
     [Test]
     public void An_added_key_frame_on_an_animated_port_is_at_its_time_in_the_scene()
     {
-        (Element element, NodeGraphDrawable drawable, GraphModel graph, LayerInputNode.LayerInputPort<float> source, string portPath)
-            = CreateAnimatedGraphElement();
+        (
+            Element element,
+            NodeGraphDrawable drawable,
+            GraphModel graph,
+            LayerInputNode.LayerInputPort<float> source,
+            string portPath
+        ) = CreateAnimatedGraphElement();
         KeyFrameAnimation<float> animation = AnimatePort(source, (0, 10), (1, 20));
         GraphNode node = SourceNode(graph);
         byte[] before = ToBytes(element);
@@ -168,7 +223,10 @@ public class ProjectChangeDetectorGraphTests
         Assert.Multiple(() =>
         {
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.KeyFrameAdded));
-            Assert.That(items[0].ObjectPath, Is.EqualTo(new[] { drawable.Id.Value, graph.Id.Value, node.Id.Value, source.Id.Value }));
+            Assert.That(
+                items[0].ObjectPath,
+                Is.EqualTo(new[] { drawable.Id.Value, graph.Id.Value, node.Id.Value, source.Id.Value })
+            );
             Assert.That(items[0].PropertyName, Is.EqualTo("Setter"));
             Assert.That(items[0].KeyFrameId, Is.EqualTo(keyFrame.Id.Value));
             Assert.That(items[0].Time, Is.EqualTo(MediaTime.FromSeconds(4)));
@@ -181,8 +239,8 @@ public class ProjectChangeDetectorGraphTests
     [Test]
     public void A_moved_and_revalued_key_frame_on_an_animated_port_are_key_frame_changes()
     {
-        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath)
-            = CreateAnimatedGraphElement();
+        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath) =
+            CreateAnimatedGraphElement();
         KeyFrameAnimation<float> animation = AnimatePort(source, (0, 10), (1, 20));
         byte[] before = ToBytes(element);
         animation.KeyFrames[0].KeyTime.Value = MediaTime.FromSeconds(0.5);
@@ -212,8 +270,8 @@ public class ProjectChangeDetectorGraphTests
     [Test]
     public void A_removed_key_frame_on_an_animated_port_is_at_its_former_time()
     {
-        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath)
-            = CreateAnimatedGraphElement();
+        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath) =
+            CreateAnimatedGraphElement();
         KeyFrameAnimation<float> animation = AnimatePort(source, (0, 10), (1, 20));
         byte[] before = ToBytes(element);
         IKeyFrame keyFrame = animation.KeyFrames[1];
@@ -236,8 +294,8 @@ public class ProjectChangeDetectorGraphTests
     [Test]
     public void The_global_clock_of_an_animated_port_is_its_own_change()
     {
-        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath)
-            = CreateAnimatedGraphElement();
+        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath) =
+            CreateAnimatedGraphElement();
         KeyFrameAnimation<float> animation = AnimatePort(source, (0, 10), (1, 20));
         byte[] before = ToBytes(element);
         animation.UseGlobalClock.Value = true;
@@ -252,15 +310,18 @@ public class ProjectChangeDetectorGraphTests
             Assert.That(items[0].PropertyName, Is.EqualTo("UseGlobalClock"));
             Assert.That(items[0].ObjectPath[^1], Is.EqualTo(animation.Id.Value));
             Assert.That(items[0].Path, Does.EndWith(portPath + ElementChangeClassifier.PathSeparator + display));
-            Assert.That(items[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ChangedFormat, display)));
+            Assert.That(
+                items[0].Title,
+                Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ChangedFormat, display))
+            );
         });
     }
 
     [Test]
     public void A_value_change_on_an_animated_port_is_a_change_of_the_port()
     {
-        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath)
-            = CreateAnimatedGraphElement();
+        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath) =
+            CreateAnimatedGraphElement();
         AnimatePort(source, (0, 10), (1, 20));
         byte[] before = ToBytes(element);
         source.Property!.SetValue(50f);
@@ -282,8 +343,8 @@ public class ProjectChangeDetectorGraphTests
     [Test]
     public void Animating_a_port_is_one_change_of_the_port()
     {
-        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath)
-            = CreateAnimatedGraphElement();
+        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath) =
+            CreateAnimatedGraphElement();
         byte[] before = ToBytes(element);
         AnimatePort(source, (0, 10), (1, 20));
 
@@ -296,7 +357,10 @@ public class ProjectChangeDetectorGraphTests
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.PropertyChanged));
             Assert.That(items[0].PropertyName, Is.EqualTo("Setter"));
             Assert.That(items[0].Path, Does.EndWith(portPath));
-            Assert.That(items[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ChangedFormat, port)));
+            Assert.That(
+                items[0].Title,
+                Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ChangedFormat, port))
+            );
         });
     }
 
@@ -304,8 +368,8 @@ public class ProjectChangeDetectorGraphTests
     [Test]
     public void An_animation_of_a_different_type_on_a_port_is_one_change_of_the_port()
     {
-        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath)
-            = CreateAnimatedGraphElement();
+        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath) =
+            CreateAnimatedGraphElement();
         AnimatePort(source, (0, 10), (1, 20));
         byte[] before = ToBytes(element);
 
@@ -328,9 +392,11 @@ public class ProjectChangeDetectorGraphTests
     {
         if (node is JsonObject obj)
         {
-            if (obj["Animation"] is JsonObject { } animation
+            if (
+                obj["Animation"] is JsonObject { } animation
                 && PersistedJson.GetString(animation, PersistedJson.TypeKey) is { } type
-                && type.Contains("KeyFrameAnimation", StringComparison.Ordinal))
+                && type.Contains("KeyFrameAnimation", StringComparison.Ordinal)
+            )
             {
                 animation[PersistedJson.TypeKey] = type.Replace("System:Single", "System:Double");
                 return;
@@ -354,24 +420,46 @@ public class ProjectChangeDetectorGraphTests
     [Test]
     public void A_port_key_frame_change_resolves_to_the_animations_key_frame()
     {
-        (Element element, NodeGraphDrawable drawable, GraphModel graph, LayerInputNode.LayerInputPort<float> source, _)
-            = CreateAnimatedGraphElement();
+        (
+            Element element,
+            NodeGraphDrawable drawable,
+            GraphModel graph,
+            LayerInputNode.LayerInputPort<float> source,
+            _
+        ) = CreateAnimatedGraphElement();
         KeyFrameAnimation<float> animation = AnimatePort(source, (0, 10), (1, 20), (2, 30));
         GraphNode node = SourceNode(graph);
         var keyFrame = (KeyFrame<float>)animation.KeyFrames[2];
         var scene = new Scene(1920, 1080, "Main");
         scene.Children.Add(element);
         var changes = new ElementChanges(
-            element.Id.Value, ElementChangeStatus.Modified, element.Name.Value, "scene/clip.belm", 0,
-            element.Start.Value, element.Length.Value, element.AccentColor.Value, []);
+            element.Id.Value,
+            ElementChangeStatus.Modified,
+            element.Name.Value,
+            "scene/clip.belm",
+            0,
+            element.Start.Value,
+            element.Length.Value,
+            element.AccentColor.Value,
+            []
+        );
         var change = new ProjectChange(
-            ProjectChangeKind.KeyFrameAdded, "Added a keyframe", null, null, null, MediaTime.FromSeconds(4),
-            [drawable.Id.Value, graph.Id.Value, node.Id.Value, source.Id.Value], "Setter", KeyFrameId: keyFrame.Id.Value);
+            ProjectChangeKind.KeyFrameAdded,
+            "Added a keyframe",
+            null,
+            null,
+            null,
+            MediaTime.FromSeconds(4),
+            [drawable.Id.Value, graph.Id.Value, node.Id.Value, source.Id.Value],
+            "Setter",
+            KeyFrameId: keyFrame.Id.Value
+        );
 
         SceneLocation? location = VersionChangeLocationResolver.Resolve(
             new VersionChangeTarget("scene/main.scene", changes, change),
             [(scene, "scene/main.scene")],
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
 
         Assert.Multiple(() =>
         {
@@ -418,7 +506,10 @@ public class ProjectChangeDetectorGraphTests
         {
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.PropertyChanged));
             Assert.That(items[0].PropertyName, Is.EqualTo("Thickness"));
-            Assert.That(items[0].ObjectPath.TakeLast(3), Is.EqualTo(new[] { graph.Id.Value, factory.Id.Value, pen.Id.Value }));
+            Assert.That(
+                items[0].ObjectPath.TakeLast(3),
+                Is.EqualTo(new[] { graph.Id.Value, factory.Id.Value, pen.Id.Value })
+            );
             Assert.That(items[0].Path, Does.Contain(NodeName(factory) + ElementChangeClassifier.PathSeparator));
         });
     }

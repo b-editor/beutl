@@ -26,10 +26,7 @@ public class PixelSortEffectTests
             using Bitmap source = sourceRenderTarget!.Snapshot();
 
             var bounds = new Rect(0, 0, 16, 16);
-            using var targets = new EffectTargets
-            {
-                new EffectTarget(sourceRenderTarget!, bounds),
-            };
+            using var targets = new EffectTargets { new EffectTarget(sourceRenderTarget!, bounds) };
 
             using var feCtx = new FilterEffectContext(bounds);
             var effect = new PixelSortEffect();
@@ -49,7 +46,8 @@ public class PixelSortEffectTests
                 builder,
                 RenderIntent.Delivery,
                 RenderRequestPurpose.Auxiliary,
-                drawableBrushMaterializer: null);
+                drawableBrushMaterializer: null
+            );
             executor.Apply(feCtx);
             executor.Flush(false);
 
@@ -79,17 +77,20 @@ public class PixelSortEffectTests
     {
         Assert.Multiple(() =>
         {
-            Assert.Throws<InvalidOperationException>(
-                () => EffectTargetAllocation.FailDeliveryOrDrop(RenderIntent.Delivery, null, "No GPU texture."));
-            Assert.DoesNotThrow(
-                () => EffectTargetAllocation.FailDeliveryOrDrop(RenderIntent.Preview, null, "No GPU texture."));
+            Assert.Throws<InvalidOperationException>(() =>
+                EffectTargetAllocation.FailDeliveryOrDrop(RenderIntent.Delivery, null, "No GPU texture.")
+            );
+            Assert.DoesNotThrow(() =>
+                EffectTargetAllocation.FailDeliveryOrDrop(RenderIntent.Preview, null, "No GPU texture.")
+            );
         });
     }
 
     private static RenderTarget? CreateGradientTarget(int width, int height)
     {
         var target = RenderTarget.Create(width, height);
-        if (target == null) return null;
+        if (target == null)
+            return null;
 
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview))
         {
@@ -99,7 +100,8 @@ public class PixelSortEffectTests
             {
                 byte v = (byte)(255 * x / Math.Max(1, width - 1));
                 var brush = new SolidColorBrush(new Color(255, v, v, v));
-                var brushResource = (SolidColorBrush.Resource)(object)brush.ToResource(new CompositionContext(MediaTime.Zero));
+                var brushResource = (SolidColorBrush.Resource)
+                    (object)brush.ToResource(new CompositionContext(MediaTime.Zero));
                 canvas.DrawRectangle(new Rect(x, 0, 1, height), brushResource, pen: null);
             }
         }

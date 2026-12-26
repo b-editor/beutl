@@ -59,7 +59,11 @@ internal interface IPropertyLinkSelectionHost
 // What a pick keeps of the source, so the link still writes after the element panel disposes its editors for another
 // element.
 internal sealed class PropertyLinkSource(
-    PropertyEditorViewModel editor, IProperty property, CoreObject owner, PropertyLinkExpressionWriter? writer)
+    PropertyEditorViewModel editor,
+    IProperty property,
+    CoreObject owner,
+    PropertyLinkExpressionWriter? writer
+)
 {
     public PropertyEditorViewModel Editor { get; } = editor;
 
@@ -71,22 +75,23 @@ internal sealed class PropertyLinkSource(
 
     public PropertyLinkExpressionWriter? Writer { get; } = writer;
 
-    public bool Matches(PropertyEditorViewModel editor)
-        => !editor.IsDisposed
-           && editor.PropertyAdapter.GetEngineProperty() is { } property
-           && IsSameProperty(Property, property);
+    public bool Matches(PropertyEditorViewModel editor) =>
+        !editor.IsDisposed
+        && editor.PropertyAdapter.GetEngineProperty() is { } property
+        && IsSameProperty(Property, property);
 
     // The same live property, or one of the copy that stands for several elements, which keeps the owner's Id and name.
     public static bool IsSameProperty(IProperty source, IProperty target)
     {
-        if (ReferenceEquals(source, target)) return true;
+        if (ReferenceEquals(source, target))
+            return true;
 
         CoreObject? sourceOwner = source.GetOwnerObject();
         CoreObject? targetOwner = target.GetOwnerObject();
         return sourceOwner is not null
-               && targetOwner is not null
-               && sourceOwner.Id.Value == targetOwner.Id.Value
-               && source.Name == target.Name;
+            && targetOwner is not null
+            && sourceOwner.Id.Value == targetOwner.Id.Value
+            && source.Name == target.Name;
     }
 }
 

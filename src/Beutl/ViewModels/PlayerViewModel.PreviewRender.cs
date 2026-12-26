@@ -20,8 +20,10 @@ public partial class PlayerViewModel
     // Guarded by _renderRequestLock. Scene edits can request one follow-up while a preview is in flight.
     private bool _previewRenderScheduled;
     private bool _previewEditPending;
+
     // An edit of a nested scene changed the shown frame while this editor was not on screen. Used on the UI thread only.
     private bool _nestedEditPending;
+
     // Precomputed on RenderThread at the end of RenderPreviewFrame so PlayerView.UpdateTransformHandles never blocks UI.
     private PrecomputedOverlayGeometry? _precomputedOverlayGeometry;
 
@@ -31,19 +33,23 @@ public partial class PlayerViewModel
         Drawable Target,
         MediaTime Time,
         bool AllowLayoutFallback,
-        (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? Geometry);
+        (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? Geometry
+    );
 
     internal bool TryGetPrecomputedOverlayGeometry(
         Drawable target,
         MediaTime time,
         bool allowLayoutFallback,
-        out (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? geometry)
+        out (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? geometry
+    )
     {
         PrecomputedOverlayGeometry? snapshot = Volatile.Read(ref _precomputedOverlayGeometry);
-        if (snapshot is not null
+        if (
+            snapshot is not null
             && ReferenceEquals(snapshot.Target, target)
             && snapshot.Time == time
-            && snapshot.AllowLayoutFallback == allowLayoutFallback)
+            && snapshot.AllowLayoutFallback == allowLayoutFallback
+        )
         {
             geometry = snapshot.Geometry;
             return true;
@@ -54,9 +60,15 @@ public partial class PlayerViewModel
     }
 
     // Both displayed images retain their own reference; the caller still owns the supplied frames.
-    private void UpdateImage(Ref<Bitmap> source, Ref<Bitmap>? cleanSource, MediaTime time, long playbackId = 0,
-        IEditingStageProvider? editingStage = null, GraphEditingFrame? graphEditingFrame = null,
-        EffectComparisonFrame? comparison = null)
+    private void UpdateImage(
+        Ref<Bitmap> source,
+        Ref<Bitmap>? cleanSource,
+        MediaTime time,
+        long playbackId = 0,
+        IEditingStageProvider? editingStage = null,
+        GraphEditingFrame? graphEditingFrame = null,
+        EffectComparisonFrame? comparison = null
+    )
     {
         lock (_cleanPreviewLock)
         {
@@ -81,10 +93,7 @@ public partial class PlayerViewModel
         previous?.Dispose();
     }
 
-    internal bool ApplyPlaybackRenderFailure(
-        BufferedPlayer.RenderFailure failure,
-        Rational rate,
-        Func<bool> isCurrent)
+    internal bool ApplyPlaybackRenderFailure(BufferedPlayer.RenderFailure failure, Rational rate, Func<bool> isCurrent)
     {
         ArgumentNullException.ThrowIfNull(failure);
         ArgumentNullException.ThrowIfNull(isCurrent);
@@ -111,9 +120,7 @@ public partial class PlayerViewModel
             // request was superseded. Keep the status scoped to the preview that still owns it.
             // Invalid newer updates do not advance the applied version, so they cannot suppress
             // an older update that is still valid for the current request.
-            if (Scene is not null
-                && isCurrent()
-                && version > _previewRenderStatusAppliedVersion)
+            if (Scene is not null && isCurrent() && version > _previewRenderStatusAppliedVersion)
             {
                 _previewRenderStatusAppliedVersion = version;
                 _previewRenderError.Value = error;
@@ -128,9 +135,7 @@ public partial class PlayerViewModel
         }
         else
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(
-                Update,
-                Avalonia.Threading.DispatcherPriority.Background);
+            Avalonia.Threading.Dispatcher.UIThread.Post(Update, Avalonia.Threading.DispatcherPriority.Background);
         }
     }
 
@@ -200,7 +205,8 @@ public partial class PlayerViewModel
                 }
             },
             Avalonia.Threading.DispatcherPriority.Background,
-            token);
+            token
+        );
     }
 
     private void CompletePreviewRender(CancellationToken token)
@@ -235,10 +241,21 @@ public partial class PlayerViewModel
         IReadOnlySet<EngineObject>? disabledEffects = GetEditingStageDisabledEffects(stage);
         (Drawable Target, bool AllowLayoutFallback)? overlayTarget = ResolvePrecomputeOverlayTarget();
         RenderThread.Dispatcher.Dispatch(
-            () => RenderPreviewFrame(
-                token, onionEnabled, onionPrevCount, onionNextCount, onionPrevOpacity, onionNextOpacity,
-                stage, disabledEffects, capture, overlayTarget),
-            ct: token);
+            () =>
+                RenderPreviewFrame(
+                    token,
+                    onionEnabled,
+                    onionPrevCount,
+                    onionNextCount,
+                    onionPrevOpacity,
+                    onionNextOpacity,
+                    stage,
+                    disabledEffects,
+                    capture,
+                    overlayTarget
+                ),
+            ct: token
+        );
     }
 
     private (Drawable Target, bool AllowLayoutFallback)? ResolvePrecomputeOverlayTarget()
@@ -248,17 +265,22 @@ public partial class PlayerViewModel
 
         Func<Element, Drawable?> resolveDrawable = OverlayDrawableResolver
             ?? (element => element.Objects.OfType<Drawable>().FirstOrDefault());
-        return ResolveOverlayTarget(resolveDrawable) is { } target ? (target.Drawable, target.Provider is not null) : null;
+        return ResolveOverlayTarget(resolveDrawable) is { } target
+            ? (target.Drawable, target.Provider is not null)
+            : null;
     }
 
     // The selected element and the drawable whose transform handles show at the current time, or null when none.
-    internal (Element Element, Drawable Drawable, IEditingHandleProvider? Provider, MediaTime Time)? ResolveOverlayTarget(
-        Func<Element, Drawable?> resolveDrawable)
+    internal (
+        Element Element,
+        Drawable Drawable,
+        IEditingHandleProvider? Provider,
+        MediaTime Time
+    )? ResolveOverlayTarget(Func<Element, Drawable?> resolveDrawable)
     {
         var selection = EditViewModel.GetRequiredService<Beutl.Editor.Services.IEditorSelection>();
         object? selected = selection.SelectedObject.Value;
-        Element? element = selected as Element
-            ?? (selected as IHierarchical)?.FindHierarchicalParent<Element>();
+        Element? element = selected as Element ?? (selected as IHierarchical)?.FindHierarchicalParent<Element>();
         if (element is null)
             return null;
 
@@ -284,7 +306,8 @@ public partial class PlayerViewModel
         IEditingStageProvider? stage,
         IReadOnlySet<EngineObject>? disabledEffects,
         EffectComparisonCapture? comparison,
-        (Drawable Target, bool AllowLayoutFallback)? overlayTarget)
+        (Drawable Target, bool AllowLayoutFallback)? overlayTarget
+    )
     {
         int frame = 0;
         bool useOnionSkin = false;
@@ -296,17 +319,21 @@ public partial class PlayerViewModel
             // Mid-swap the properties can briefly expose a disposed instance (the pair is
             // replaced as two swaps, renderer first). Bail out — the cache swap queues a fresh
             // render once both halves are in place.
-            if (renderer is not { IsDisposed: false, IsGraphicsRendering: false }
-                || cacheManager.IsDisposed)
+            if (renderer is not { IsDisposed: false, IsGraphicsRendering: false } || cacheManager.IsDisposed)
                 return;
-            if (Scene is not { } scene || comparison is not null && !ReferenceEquals(comparison.Target, ComparisonTarget))
+            if (
+                Scene is not { } scene
+                || comparison is not null && !ReferenceEquals(comparison.Target, ComparisonTarget)
+            )
                 return;
 
             Rational rate = GetFrameRate();
             MediaTime time = _editorClock.CurrentTime.Value;
             frame = (int)time.ToFrame(rate, MidpointRounding.AwayFromZero);
             time = MediaTime.FromFrames(frame, rate);
-            EffectComparisonRenderScene? renderScene = comparison is null ? null : GetComparisonRenderScene(renderer, comparison);
+            EffectComparisonRenderScene? renderScene = comparison is null
+                ? null
+                : GetComparisonRenderScene(renderer, comparison);
             SceneRenderer drawingRenderer = renderScene?.Renderer ?? renderer;
             Scene drawingScene = renderScene?.Renderer.Compositor.Scene ?? scene;
             // A side contributes nothing when its opacity is 0, so fold opacity into the
@@ -316,7 +343,8 @@ public partial class PlayerViewModel
             int effectiveNextCount = onionNextOpacity > 0f ? onionNextCount : 0;
             // The comparison's before side shows the frame without the compared effect, so an
             // onion skin drawn there would show the effect over it. Leave onion skin out entirely.
-            useOnionSkin = onionEnabled
+            useOnionSkin =
+                onionEnabled
                 && comparison is null
                 && !IsPlaying.Value
                 && (effectivePrevCount > 0 || effectiveNextCount > 0);
@@ -325,9 +353,15 @@ public partial class PlayerViewModel
             if (useOnionSkin)
             {
                 onionSamples = OnionSkinHelper.EnumerateOnionSkinTimes(
-                    frame, drawingScene.Start.Value, drawingScene.Duration.Value, rate,
-                    effectivePrevCount, effectiveNextCount,
-                    onionPrevOpacity, onionNextOpacity);
+                    frame,
+                    drawingScene.Start.Value,
+                    drawingScene.Duration.Value,
+                    rate,
+                    effectivePrevCount,
+                    effectiveNextCount,
+                    onionPrevOpacity,
+                    onionNextOpacity
+                );
                 onionSampleCount = onionSamples.Count;
                 if (onionSamples.Count == 0)
                 {
@@ -335,21 +369,33 @@ public partial class PlayerViewModel
                     // instead of taking the heavier (cache-less) onion branch for nothing.
                     _logger.LogDebug(
                         "Onion skin enabled but no samples in range at frame {Frame}; using normal preview.",
-                        frame);
+                        frame
+                    );
                     useOnionSkin = false;
                 }
             }
 
-            using EffectComparisonFrame? comparisonFrame = renderScene is null ? null : RenderComparisonBefore(renderScene, time);
+            using EffectComparisonFrame? comparisonFrame = renderScene is null
+                ? null
+                : RenderComparisonBefore(renderScene, time);
             // The clean output is for watching, so it keeps the effects that the editing stage hides.
             using Ref<Bitmap>? wholeChainClean = disabledEffects is null
                 ? null
                 : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame, _isOnScreen.Value);
-            using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
+            using Ref<Bitmap> bitmapRef = GetPreviewFrame(
+                drawingRenderer,
+                cacheManager,
+                time,
+                frame,
+                disabledEffects,
+                stage as FilterEffect,
                 useCache: _isOnScreen.Value && !useOnionSkin && disabledEffects is null && comparison is null,
-                out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
+                out GraphEditingFrame? graphEditingFrame,
+                out PreviewRenderDiagnostics diagnostics
+            );
             Bitmap bitmap = bitmapRef.Value;
-            using Ref<Bitmap>? cleanFrame = wholeChainClean is not null ? null
+            using Ref<Bitmap>? cleanFrame =
+                wholeChainClean is not null ? null
                 : useOnionSkin ? CopyCleanFrame(drawingRenderer, bitmap)
                 : CreatePlaybackCleanFrame(drawingRenderer, bitmapRef);
             if (useOnionSkin)
@@ -371,19 +417,32 @@ public partial class PlayerViewModel
 
             if (overlayTarget is { } target)
             {
-                (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? geometry = ComputeOverlayGeometryOnRenderThread(
-                    renderer, target.Target, scene.FrameSize.Value.ToSize(1.0f), time, target.AllowLayoutFallback);
+                (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? geometry =
+                    ComputeOverlayGeometryOnRenderThread(
+                        renderer,
+                        target.Target,
+                        scene.FrameSize.Value.ToSize(1.0f),
+                        time,
+                        target.AllowLayoutFallback
+                    );
                 Volatile.Write(
                     ref _precomputedOverlayGeometry,
-                    new PrecomputedOverlayGeometry(target.Target, time, target.AllowLayoutFallback, geometry));
+                    new PrecomputedOverlayGeometry(target.Target, time, target.AllowLayoutFallback, geometry)
+                );
             }
             else
             {
                 Volatile.Write(ref _precomputedOverlayGeometry, null);
             }
 
-            UpdateImage(bitmapRef, wholeChainClean ?? cleanFrame, time, editingStage: disabledEffects is null ? null : stage,
-                graphEditingFrame: graphEditingFrame, comparison: comparisonFrame);
+            UpdateImage(
+                bitmapRef,
+                wholeChainClean ?? cleanFrame,
+                time,
+                editingStage: disabledEffects is null ? null : stage,
+                graphEditingFrame: graphEditingFrame,
+                comparison: comparisonFrame
+            );
 
             // Dispose と並走した場合に AfterRendered が破棄されている可能性があるためトークンを確認する
             if (!token.IsCancellationRequested)
@@ -399,11 +458,16 @@ public partial class PlayerViewModel
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex,
+            _logger.LogError(
+                ex,
                 "An exception occurred while drawing the frame. onionSkin={UseOnionSkin}, sampleCount={Count}, frame={Frame}.",
-                useOnionSkin, onionSampleCount, frame);
-            UpdatePreviewRenderStatus(MessageStrings.FrameDrawingException, default,
-                () => !token.IsCancellationRequested);
+                useOnionSkin,
+                onionSampleCount,
+                frame
+            );
+            UpdatePreviewRenderStatus(MessageStrings.FrameDrawingException, default, () =>
+                !token.IsCancellationRequested
+            );
         }
         finally
         {
@@ -416,25 +480,29 @@ public partial class PlayerViewModel
         Drawable target,
         Size availableSize,
         MediaTime ctxTime,
-        bool allowLayoutFallback)
+        bool allowLayoutFallback
+    )
     {
         try
         {
             if (!TryGetOverlayBounds(renderer, target, allowLayoutFallback, out Rect? bounds))
                 return null;
 
-            Drawable.Resource? renderedResource = renderer.Time == ctxTime
-                ? renderer.TryGetRenderedDrawableResource(target)
-                : null;
+            Drawable.Resource? renderedResource =
+                renderer.Time == ctxTime ? renderer.TryGetRenderedDrawableResource(target) : null;
             Drawable.Resource? ownedResource = null;
             try
             {
                 Drawable.Resource resource = renderedResource
-                    ?? (ownedResource = target.ToResource(new CompositionContext(ctxTime)
-                    {
-                        Fonts = renderer.Compositor.Fonts,
-                        Decoders = renderer.Compositor.Decoders,
-                    }));
+                    ?? (
+                        ownedResource = target.ToResource(
+                            new CompositionContext(ctxTime)
+                            {
+                                Fonts = renderer.Compositor.Fonts,
+                                Decoders = renderer.Compositor.Decoders,
+                            }
+                        )
+                    );
 
                 return MeasureOverlayGeometry(renderer, target, resource, bounds, availableSize, allowLayoutFallback);
             }
@@ -450,7 +518,12 @@ public partial class PlayerViewModel
         }
     }
 
-    internal static bool TryGetOverlayBounds(SceneRenderer renderer, Drawable target, bool allowLayoutFallback, out Rect? bounds)
+    internal static bool TryGetOverlayBounds(
+        SceneRenderer renderer,
+        Drawable target,
+        bool allowLayoutFallback,
+        out Rect? bounds
+    )
     {
         bounds = renderer.GetBoundary(target, out bool unknownEffectBounds);
         // An effect with draw-time bounds still has a drawable in this frame. GetLocalBoundary
@@ -465,7 +538,8 @@ public partial class PlayerViewModel
         Drawable.Resource resource,
         Rect? bounds,
         Size availableSize,
-        bool allowLayoutFallback)
+        bool allowLayoutFallback
+    )
     {
         Size localSize = resource.Measure(availableSize);
         if (localSize.Width <= 0 || localSize.Height <= 0)
@@ -475,7 +549,14 @@ public partial class PlayerViewModel
 
         // The box is what the drawable draws (glyph extents, effects, offset geometry), measured inside its
         // transform: it turns with the drawable, and its axis-aligned extent is the boundary drawn in the frame.
-        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback, precomputedLocalSize: localSize) is { } drawn)
+        if (
+            renderer.GetLocalBoundary(
+                target,
+                allowDirectContent: allowLayoutFallback,
+                precomputedLocalSize: localSize
+            ) is
+            { } drawn
+        )
         {
             return (drawn.Bounds, drawn.Transform, pivot);
         }
@@ -487,12 +568,19 @@ public partial class PlayerViewModel
             return (new Rect(localSize), userMatrix, pivot);
 
         Matrix adjusted = TransformHandleMath.AlignUserMatrixToRenderedBounds(
-            userMatrix, localSize, renderedBounds, new Rect(availableSize));
+            userMatrix,
+            localSize,
+            renderedBounds,
+            new Rect(availableSize)
+        );
         return (new Rect(localSize), adjusted, pivot);
     }
 
     private static CompositionFrame EvaluatePreviewFrame(
-        SceneRenderer renderer, MediaTime time, IReadOnlySet<EngineObject>? disabledEffects)
+        SceneRenderer renderer,
+        MediaTime time,
+        IReadOnlySet<EngineObject>? disabledEffects
+    )
     {
         SceneCompositor compositor = renderer.Compositor;
         if (disabledEffects is null)
@@ -518,25 +606,47 @@ public partial class PlayerViewModel
 
     // Drawn before the stage, so the renderer is left on the stage's geometry for the handles.
     private Ref<Bitmap>? RenderWholeChainCleanFrame(
-        SceneRenderer renderer, FrameCacheManager cacheManager, MediaTime time, int frame, bool useCache)
+        SceneRenderer renderer,
+        FrameCacheManager cacheManager,
+        MediaTime time,
+        int frame,
+        bool useCache
+    )
     {
         if (!_cleanPreviewEnabled)
             return null;
 
-        using Ref<Bitmap> wholeChain = GetPreviewFrame(renderer, cacheManager, time, frame, null, null, useCache: useCache,
-            out _, out _);
+        using Ref<Bitmap> wholeChain = GetPreviewFrame(
+            renderer,
+            cacheManager,
+            time,
+            frame,
+            null,
+            null,
+            useCache: useCache,
+            out _,
+            out _
+        );
         return CreatePlaybackCleanFrame(renderer, wholeChain);
     }
 
     private static Ref<Bitmap> GetPreviewFrame(
-        SceneRenderer renderer, FrameCacheManager cacheManager, MediaTime time, int frame,
-        IReadOnlySet<EngineObject>? disabledEffects, FilterEffect? stage, bool useCache,
-        out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics)
+        SceneRenderer renderer,
+        FrameCacheManager cacheManager,
+        MediaTime time,
+        int frame,
+        IReadOnlySet<EngineObject>? disabledEffects,
+        FilterEffect? stage,
+        bool useCache,
+        out GraphEditingFrame? graphEditingFrame,
+        out PreviewRenderDiagnostics diagnostics
+    )
     {
         graphEditingFrame = null;
-        using var placement = stage is not null && FindEditingGraph(stage) is { } graph
-            ? EffectEditingPlacement.Begin(stage, graph)
-            : null;
+        using var placement =
+            stage is not null && FindEditingGraph(stage) is { } graph
+                ? EffectEditingPlacement.Begin(stage, graph)
+                : null;
         useCache &= placement is null;
         int invalidations = cacheManager.Invalidations;
         CompositionFrame compositionFrame = EvaluatePreviewFrame(renderer, time, disabledEffects);
@@ -576,7 +686,8 @@ public partial class PlayerViewModel
         int frame,
         IReadOnlyList<OnionSkinSample> onionSamples,
         IReadOnlySet<EngineObject>? disabledEffects,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
         Bitmap? onionScratch = null;
 
@@ -619,9 +730,11 @@ public partial class PlayerViewModel
             }
             catch (Exception restoreEx)
             {
-                _logger.LogError(restoreEx,
+                _logger.LogError(
+                    restoreEx,
                     "Failed to restore playhead after onion-skin render failure at frame {Frame}.",
-                    frame);
+                    frame
+                );
             }
 
             throw;
@@ -636,7 +749,8 @@ public partial class PlayerViewModel
     {
         QueueRender();
 
-        if (Scene == null) return;
+        if (Scene == null)
+            return;
 
         if (_editorClock.CurrentTime.Value != timeSpan)
         {

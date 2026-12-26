@@ -21,12 +21,18 @@ public class PreviewRenderTests
     private static async Task<Scene> NewSceneWithRectangle(string name)
     {
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name, 320, 240);
-        await TestShell.AddElementAsync(editor, () => new RectShape
-        {
-            Width = { Value = 200 },
-            Height = { Value = 150 },
-            Fill = { Value = new SolidColorBrush(Colors.Red) }
-        }, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+                new RectShape
+                {
+                    Width = { Value = 200 },
+                    Height = { Value = 150 },
+                    Fill = { Value = new SolidColorBrush(Colors.Red) },
+                },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2)
+        );
         return editor.Scene;
     }
 
@@ -40,7 +46,11 @@ public class PreviewRenderTests
 
         Bitmap snapshot = RenderThread.Dispatcher.Invoke(() =>
         {
-            using var renderer = new SceneRenderer(scene, new SceneRenderServices(TestShell.FontManager), RenderIntent.Preview);
+            using var renderer = new SceneRenderer(
+                scene,
+                new SceneRenderServices(TestShell.FontManager),
+                RenderIntent.Preview
+            );
             CompositionFrame frame = renderer.Compositor.EvaluateGraphics(MediaTime.Zero);
             renderer.Render(frame);
             return renderer.Snapshot();
@@ -92,14 +102,21 @@ public class PreviewRenderTests
         var shape = new GeometryShapeNode();
         var output = new OutputNode();
         graph.Nodes.AddRange([rect, shape, output]);
-        Connection[] connections = [graph.Connect(shape.Geometry, rect.OutputPort), graph.Connect(output.InputPort, shape.Output)];
+        Connection[] connections =
+        [
+            graph.Connect(shape.Geometry, rect.OutputPort),
+            graph.Connect(output.InputPort, shape.Output),
+        ];
         await TestShell.AddElementAsync(editor, () => drawable, MediaTime.Zero, MediaTime.FromSeconds(2));
 
         editor.FrameCacheManager.Value.Clear();
         editor.Player.QueuePreviewRender();
         RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
 
-        Assert.That(connections.Select(connection => connection.Status.Value), Is.All.EqualTo(ConnectionStatus.Success));
+        Assert.That(
+            connections.Select(connection => connection.Status.Value),
+            Is.All.EqualTo(ConnectionStatus.Success)
+        );
     }
 
     // The scene holds only an opaque red rectangle, so a red pixel proves the frame was drawn.

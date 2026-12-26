@@ -30,16 +30,18 @@ public class HtmlPageDurationCefTests
     // The page is as long as the variable "seconds" says.
     private static string Seconds(int seconds) => $$"""{"seconds":{{seconds}}}""";
 
-    private Task<HtmlPage> Open(string? variables)
-        => _client.OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = CefTestEnvironment.PageFolder("variables-duration"),
-            Width = 200,
-            Height = 100,
-            VariablesJson = variables,
-            ReadyTimeout = TimeSpan.FromSeconds(20),
-            FrameTimeout = TimeSpan.FromSeconds(20),
-        });
+    private Task<HtmlPage> Open(string? variables) =>
+        _client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder("variables-duration"),
+                Width = 200,
+                Height = 100,
+                VariablesJson = variables,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            }
+        );
 
     [Test]
     public async Task Zero_is_reported_without_a_timeout_and_the_next_positive_duration_restores_the_contract()
@@ -77,20 +79,14 @@ public class HtmlPageDurationCefTests
         await using HtmlPage page = await Open(Seconds(2));
         double opened = page.Duration!.Value;
 
-        using (await page.RenderAsync(0, Seconds(5)))
-        {
-        }
+        using (await page.RenderAsync(0, Seconds(5))) { }
 
         double longer = page.Duration!.Value;
-        using (await page.RenderAsync(0, Seconds(3)))
-        {
-        }
+        using (await page.RenderAsync(0, Seconds(3))) { }
 
         double shorter = page.Duration!.Value;
         // No variables leave the page as it is, with the length that it has.
-        using (await page.RenderAsync(0.5))
-        {
-        }
+        using (await page.RenderAsync(0.5)) { }
 
         using (Assert.EnterMultipleScope())
         {
@@ -108,7 +104,14 @@ public class HtmlPageDurationCefTests
         using HtmlPageFrame first = await page.RenderAsync(0, Seconds(4));
 
         // New values load the page again, so it is drawn whatever the stamp of the frame that the caller holds.
-        HtmlPageFrame? other = await page.RenderIfChangedAsync(0, Seconds(9), null, requirePixels: true, first.Stamp, CancellationToken.None);
+        HtmlPageFrame? other = await page.RenderIfChangedAsync(
+            0,
+            Seconds(9),
+            null,
+            requirePixels: true,
+            first.Stamp,
+            CancellationToken.None
+        );
         other?.Dispose();
 
         using (Assert.EnterMultipleScope())
@@ -147,13 +150,18 @@ public class HtmlPageDurationCefTests
     public void The_page_of_the_provider_says_the_length_after_each_call()
     {
         var provider = new CefHtmlPageProvider(client: _client);
-        var request = new HtmlPageRequest(CefTestEnvironment.PageFolder("variables-duration"), "index.html", 200, 100, 1f, Seconds(2));
+        var request = new HtmlPageRequest(
+            CefTestEnvironment.PageFolder("variables-duration"),
+            "index.html",
+            200,
+            100,
+            1f,
+            Seconds(2)
+        );
 
         using IHtmlPage page = provider.Open(request, CancellationToken.None);
         double opened = page.Duration!.Value;
-        using (Bitmap _ = page.Render(0, Seconds(6), CancellationToken.None))
-        {
-        }
+        using (Bitmap _ = page.Render(0, Seconds(6), CancellationToken.None)) { }
 
         double drawn = page.Duration!.Value;
         page.QueryClips(0, Seconds(8), includeStyles: false, CancellationToken.None);

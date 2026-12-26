@@ -12,11 +12,16 @@ public sealed partial class EditorService
     // the tab that was selected; Project is the model they edit, so a later model of the same file never takes them.
     // WasShown is false for the editors opened for a project loaded in the background that the editor has not shown yet,
     // such as those of an agent; that project still opens as one read from its file does, with these editors among its tabs.
-    internal sealed record InactiveTabSet(Project Project, EditorTabItem[] Items, EditorTabItem? Selected, bool WasShown = true);
+    internal sealed record InactiveTabSet(
+        Project Project,
+        EditorTabItem[] Items,
+        EditorTabItem? Selected,
+        bool WasShown = true
+    );
 
     // Every tab put aside, for checks that cover every editor this service owns.
-    internal IEnumerable<EditorTabItem> InactiveTabItems
-        => Workspaces.SelectMany(workspace => workspace.InactiveTabs?.Items ?? []);
+    internal IEnumerable<EditorTabItem> InactiveTabItems =>
+        Workspaces.SelectMany(workspace => workspace.InactiveTabs?.Items ?? []);
 
     // The tabs of every project of the window: the open ones and those put aside.
     internal IEnumerable<EditorTabItem> AllTabItems => _tabItems.Concat(InactiveTabItems);
@@ -45,7 +50,11 @@ public sealed partial class EditorService
         else if (workspace.InactiveTabs is { } stale)
         {
             // Another model of the same file left tabs behind; they are not this project's to take over.
-            _logger.LogWarning("Replaced {Count} tabs put aside for another model of {File}.", stale.Items.Length, workspace.ProjectFile);
+            _logger.LogWarning(
+                "Replaced {Count} tabs put aside for another model of {File}.",
+                stale.Items.Length,
+                workspace.ProjectFile
+            );
         }
 
         workspace.InactiveTabs = new InactiveTabSet(project, items, selected);
@@ -92,7 +101,10 @@ public sealed partial class EditorService
         var created = new EditorTabItem(context) { IsSelected = { Value = false } };
         workspace.InactiveTabs = set is null
             ? new InactiveTabSet(project, [created], null, WasShown: false)
-            : set with { Items = [.. set.Items, created] };
+            : set with
+            {
+                Items = [.. set.Items, created],
+            };
         return created;
     }
 

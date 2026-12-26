@@ -64,8 +64,7 @@ public sealed class BpmEstimateViewTests
     [AvaloniaTest]
     public void Confirm_is_disabled_while_analyzing()
     {
-        var (flyout, host) = ShowEstimate(
-            new BpmGridOptions(90, 6, MediaTime.Zero, false), _ => { });
+        var (flyout, host) = ShowEstimate(new BpmGridOptions(90, 6, MediaTime.Zero, false), _ => { });
         using (host)
         {
             flyout.EstimateView.ShowAnalyzing();
@@ -84,8 +83,7 @@ public sealed class BpmEstimateViewTests
     [AvaloniaTest]
     public void Confirm_is_disabled_on_error()
     {
-        var (flyout, host) = ShowEstimate(
-            new BpmGridOptions(90, 6, MediaTime.Zero, false), _ => { });
+        var (flyout, host) = ShowEstimate(new BpmGridOptions(90, 6, MediaTime.Zero, false), _ => { });
         using (host)
         {
             flyout.EstimateView.ShowError(string.Join(' ', Enumerable.Repeat("failed", 40)));
@@ -100,7 +98,8 @@ public sealed class BpmEstimateViewTests
                 Assert.That(flyout.EstimateView.StatusText.TextWrapping, Is.EqualTo(Avalonia.Media.TextWrapping.Wrap));
                 Assert.That(
                     flyout.EstimateView.StatusText.Bounds.Width,
-                    Is.LessThanOrEqualTo(flyout.EstimateView.Bounds.Width));
+                    Is.LessThanOrEqualTo(flyout.EstimateView.Bounds.Width)
+                );
             });
         }
     }
@@ -111,8 +110,7 @@ public sealed class BpmEstimateViewTests
         const double bpm = 110;
         const double trimSeconds = 0.25;
         const double clipStartSeconds = 3;
-        string path = Path.Combine(
-            TestContext.CurrentContext.WorkDirectory, $"bpm-flyout-{Guid.NewGuid():N}.wav");
+        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"bpm-flyout-{Guid.NewGuid():N}.wav");
         using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(44100, 1)))
         {
             float[] samples = CreateClickSamples(bpm, 8, 44100);
@@ -133,15 +131,21 @@ public sealed class BpmEstimateViewTests
                 Start = { Value = MediaTime.FromSeconds(clipStartSeconds) },
                 Length = { Value = MediaTime.FromSeconds(8 - trimSeconds) },
             };
-            element.AddObject(new SourceSound
-            {
-                Source = { Value = SoundSource.Open(path) },
-                OffsetPosition = { Value = MediaTime.FromSeconds(trimSeconds) },
-            });
+            element.AddObject(
+                new SourceSound
+                {
+                    Source = { Value = SoundSource.Open(path) },
+                    OffsetPosition = { Value = MediaTime.FromSeconds(trimSeconds) },
+                }
+            );
             scene.Children.Add(element);
             BpmGridOptions? applied = null;
             var (flyout, host) = ShowEstimate(
-                new BpmGridOptions(90, 6, MediaTime.Zero, false), grid => applied = grid, scene, element);
+                new BpmGridOptions(90, 6, MediaTime.Zero, false),
+                grid => applied = grid,
+                scene,
+                element
+            );
             using (host)
             {
                 await flyout.AnalyzeAsync();
@@ -159,7 +163,8 @@ public sealed class BpmEstimateViewTests
                     Assert.That(result.Bpm, Is.EqualTo(bpm).Within(1));
                     Assert.That(
                         Math.Abs(Math.IEEERemainder(firstBeatInScene - result.Offset.ToSeconds(), beatLength)),
-                        Is.LessThanOrEqualTo(1d / 30));
+                        Is.LessThanOrEqualTo(1d / 30)
+                    );
                     Assert.That(result.IsEnabled, Is.True);
                     Assert.That(result.Subdivisions, Is.EqualTo(6));
                 });
@@ -174,8 +179,7 @@ public sealed class BpmEstimateViewTests
     [AvaloniaTest]
     public void The_flyout_shows_the_editable_result_in_the_grid_layout()
     {
-        var (flyout, host) = ShowEstimate(
-            new BpmGridOptions(120, 4, MediaTime.Zero, false), _ => { });
+        var (flyout, host) = ShowEstimate(new BpmGridOptions(120, 4, MediaTime.Zero, false), _ => { });
         using (host)
         {
             flyout.EstimateView.ShowResult(110, 0.4375);
@@ -209,7 +213,8 @@ public sealed class BpmEstimateViewTests
 
             Assert.That(
                 flyout.EstimateView.BpmInput.Text,
-                Is.EqualTo(128.25m.ToString("0.0#", CultureInfo.CurrentCulture)));
+                Is.EqualTo(128.25m.ToString("0.0#", CultureInfo.CurrentCulture))
+            );
             HeadlessTestHelpers.Click(flyout.ConfirmButton!, move: true);
 
             Assert.That(applied, Is.Not.Null);
@@ -238,8 +243,7 @@ public sealed class BpmEstimateViewTests
         gridFlyout.Hide();
         HeadlessTestHelpers.Render(2);
 
-        var (estimateFlyout, estimateHost) = ShowEstimate(
-            new BpmGridOptions(110, 4, MediaTime.Zero, false), _ => { });
+        var (estimateFlyout, estimateHost) = ShowEstimate(new BpmGridOptions(110, 4, MediaTime.Zero, false), _ => { });
         using (estimateHost)
         {
             estimateFlyout.EstimateView.ShowResult(110, 0.4375);
@@ -260,10 +264,17 @@ public sealed class BpmEstimateViewTests
         BpmGridOptions current,
         Action<BpmGridOptions> apply,
         Scene? scene = null,
-        Element? element = null)
+        Element? element = null
+    )
     {
         var flyout = new BpmEstimateFlyout(
-            scene ?? new Scene(), element ?? new Element(), TestShell.FontManager, TestShell.Decoders, current, apply);
+            scene ?? new Scene(),
+            element ?? new Element(),
+            TestShell.FontManager,
+            TestShell.Decoders,
+            current,
+            apply
+        );
         var anchor = CreateAnchor();
         var host = new ControlHost(new Panel { Children = { anchor } }, 420, 420);
         flyout.ShowAt(anchor, true);

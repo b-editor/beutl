@@ -21,8 +21,10 @@ public sealed partial class TimelineTabView
     private const double FitMargin = 32;
 
     // How far a zoom has come, from the view it started at (0) to the fitted one (1). The settle animation drives it.
-    private static readonly StyledProperty<double> ZoomProgressProperty =
-        AvaloniaProperty.Register<TimelineTabView, double>("ZoomProgress");
+    private static readonly StyledProperty<double> ZoomProgressProperty = AvaloniaProperty.Register<
+        TimelineTabView,
+        double
+    >("ZoomProgress");
 
     private TimelineHelper.ZoomMotion? _zoomMotion;
     private bool _updatingScrollExtent;
@@ -43,7 +45,8 @@ public sealed partial class TimelineTabView
     {
         InvalidateElementViewport();
         // The first layout reports the offset the viewer starts at. OnLoaded has yet to apply the saved one.
-        if (ViewModel == null || !IsLoaded || _updatingScrollExtent) return;
+        if (ViewModel == null || !IsLoaded || _updatingScrollExtent)
+            return;
         TimelineTabViewModel viewModel = ViewModel;
         Avalonia.Vector aOffset = ContentScroll.Offset;
         var offset = new Vector2((float)aOffset.X, (float)aOffset.Y);
@@ -57,8 +60,14 @@ public sealed partial class TimelineTabView
         if (offset.X > ContentScroll.ScrollBarMaximum.X && TimelinePanel.Width > ContentScroll.Extent.Width)
         {
             _updatingScrollExtent = true;
-            try { ContentScroll.UpdateLayout(); }
-            finally { _updatingScrollExtent = false; }
+            try
+            {
+                ContentScroll.UpdateLayout();
+            }
+            finally
+            {
+                _updatingScrollExtent = false;
+            }
         }
 
         ContentScroll.Offset = new Avalonia.Vector(offset.X, offset.Y);
@@ -69,12 +78,16 @@ public sealed partial class TimelineTabView
     {
         Avalonia.Vector offset = ContentScroll.Offset;
         viewModel.SetScaleAround(
-            pointerX, new Vector2((float)offset.X, (float)offset.Y), (float)(factor * viewModel.Options.Value.Scale));
+            pointerX,
+            new Vector2((float)offset.X, (float)offset.Y),
+            (float)(factor * viewModel.Options.Value.Scale)
+        );
     }
 
     private void ContentScroll_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null)
+            return;
         TimelineTabViewModel viewModel = ViewModel;
         StopZooming();
 
@@ -86,7 +99,11 @@ public sealed partial class TimelineTabView
         {
             Avalonia.Vector aOffset = ContentScroll.Offset;
             var offset = new Vector2((float)aOffset.X, (float)aOffset.Y);
-            Avalonia.Vector delta = TimelineHelper.GetScrollOffsetDelta(e, _usesGestureAxes(e), viewModel.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig);
+            Avalonia.Vector delta = TimelineHelper.GetScrollOffsetDelta(
+                e,
+                _usesGestureAxes(e),
+                viewModel.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig
+            );
             offset.X += (float)delta.X;
             offset.Y += (float)delta.Y;
             viewModel.Options.Value = viewModel.Options.Value with { Offset = offset };
@@ -106,29 +123,32 @@ public sealed partial class TimelineTabView
         e.Handled = true;
     }
 
-    private void ContentScroll_Pinch(object? sender, PinchEventArgs e)
-        => OnTimelinePinch(ContentScroll, ref _contentPinchScale, e);
+    private void ContentScroll_Pinch(object? sender, PinchEventArgs e) =>
+        OnTimelinePinch(ContentScroll, ref _contentPinchScale, e);
 
-    private void RulerBar_Pinch(object? sender, PinchEventArgs e)
-        => OnTimelinePinch(RulerBar, ref _rulerPinchScale, e);
+    private void RulerBar_Pinch(object? sender, PinchEventArgs e) => OnTimelinePinch(RulerBar, ref _rulerPinchScale, e);
 
     private void OnPinchEnded(object? sender, PinchEndedEventArgs e) => ResetPinchScale();
 
     private void OnTimelinePinch(Visual owner, ref double previousScale, PinchEventArgs e)
     {
         e.Handled = true;
-        if (ViewModel is not { } viewModel) return;
+        if (ViewModel is not { } viewModel)
+            return;
 
         double scale = e.Scale;
-        if (!double.IsFinite(scale) || scale <= 0) return;
+        if (!double.IsFinite(scale) || scale <= 0)
+            return;
 
         double factor = scale / previousScale;
         previousScale = scale;
-        if (!double.IsFinite(factor) || factor <= 0 || factor == 1) return;
+        if (!double.IsFinite(factor) || factor <= 0 || factor == 1)
+            return;
 
         // ScaleOrigin is relative to the control that holds the recognizer, not to the timeline panel.
         Point? mapped = owner.TranslatePoint(e.ScaleOrigin, TimelinePanel);
-        if (mapped is not { } origin || !double.IsFinite(origin.X)) return;
+        if (mapped is not { } origin || !double.IsFinite(origin.X))
+            return;
 
         StopZooming();
         UpdateZoom(viewModel, factor, origin.X);
@@ -142,8 +162,11 @@ public sealed partial class TimelineTabView
 
     private void ZoomClick(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is FAMenuFlyoutItem menuItem && ViewModel != null
-            && TimelineHelper.TryParseZoom(menuItem.CommandParameter, out float zoom))
+        if (
+            e.Source is FAMenuFlyoutItem menuItem
+            && ViewModel != null
+            && TimelineHelper.TryParseZoom(menuItem.CommandParameter, out float zoom)
+        )
         {
             Beutl.ProjectSystem.TimelineOptions options = ViewModel.Options.Value;
             ViewModel.SetScaleAround(_pointerFrame.TimeToPixel(options.Scale), options.Offset, zoom);
@@ -152,7 +175,8 @@ public sealed partial class TimelineTabView
 
     private void OnCurrentTimeChangedForAutoScroll(MediaTime currentTime)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null)
+            return;
 
         TimelineHelper.AutoScrollToPlayhead(ContentScroll, ViewModel.EditorContext, ViewModel.Options, currentTime);
     }
@@ -186,20 +210,26 @@ public sealed partial class TimelineTabView
                 TimeSpan.FromSeconds(0.5),
                 FillMode.None,
                 [new Setter(ScrollViewer.OffsetProperty, ContentScroll.Offset)],
-                [new Setter(ScrollViewer.OffsetProperty, new Avalonia.Vector(newOffsetX, newOffsetY))]);
+                [new Setter(ScrollViewer.OffsetProperty, new Avalonia.Vector(newOffsetX, newOffsetY))]
+            );
             try
             {
                 await anm.RunAsync(ContentScroll, cancellation.Token);
-                if (cancellation.IsCancellationRequested || ViewModel != viewModel) return;
+                if (cancellation.IsCancellationRequested || ViewModel != viewModel)
+                    return;
                 ContentScroll.ClearValue(ScrollViewer.OffsetProperty);
                 ContentScroll.Offset = new Avalonia.Vector(newOffsetX, newOffsetY);
                 viewModel.Options.Value = viewModel.Options.Value with
                 {
-                    Offset = new Vector2((float)newOffsetX, (float)newOffsetY)
+                    Offset = new Vector2((float)newOffsetX, (float)newOffsetY),
                 };
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-            finally { if (ReferenceEquals(_scrollCts, cancellation)) _scrollCts = null; }
+            finally
+            {
+                if (ReferenceEquals(_scrollCts, cancellation))
+                    _scrollCts = null;
+            }
         }
     }
 
@@ -221,12 +251,16 @@ public sealed partial class TimelineTabView
         if (ContentScroll.Viewport.Width <= 0)
         {
             await ContentScroll.GetObservable(ScrollViewer.ViewportProperty).FirstAsync(viewport => viewport.Width > 0);
-            if (ViewModel != viewModel) return;
+            if (ViewModel != viewModel)
+                return;
         }
 
         viewModel.PendingFit.Value = null;
         (float scale, double offsetX) = TimelineHelper.FitRange(range, ContentScroll.Viewport.Width, FitMargin);
-        var target = new Avalonia.Vector(offsetX, zindex is { } layer ? OffsetYShowing(viewModel, layer) : ContentScroll.Offset.Y);
+        var target = new Avalonia.Vector(
+            offsetX,
+            zindex is { } layer ? OffsetYShowing(viewModel, layer) : ContentScroll.Offset.Y
+        );
 
         _scrollCts?.Cancel();
         using var cancellation = new CancellationTokenSource();
@@ -238,25 +272,30 @@ public sealed partial class TimelineTabView
         // wheel does.
         using IDisposable takeover = viewModel.Scale.Subscribe(value =>
         {
-            if (value != _fitScale) StopZooming();
+            if (value != _fitScale)
+                StopZooming();
         });
         var anm = TimelineSettleAnimation.Create(
             this,
             TimeSpan.FromSeconds(0.5),
             FillMode.None,
             [new Setter(ZoomProgressProperty, 0d)],
-            [new Setter(ZoomProgressProperty, 1d)]);
+            [new Setter(ZoomProgressProperty, 1d)]
+        );
         try
         {
             await anm.RunAsync(this, cancellation.Token);
-            if (cancellation.IsCancellationRequested || ViewModel != viewModel) return;
+            if (cancellation.IsCancellationRequested || ViewModel != viewModel)
+                return;
             ShowView(viewModel, scale, target);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         finally
         {
-            if (ReferenceEquals(_scrollCts, cancellation)) _scrollCts = null;
-            if (ReferenceEquals(_zoomMotion, motion)) _zoomMotion = null;
+            if (ReferenceEquals(_scrollCts, cancellation))
+                _scrollCts = null;
+            if (ReferenceEquals(_zoomMotion, motion))
+                _zoomMotion = null;
         }
     }
 
@@ -264,8 +303,12 @@ public sealed partial class TimelineTabView
     {
         base.OnPropertyChanged(change);
         // Only the animation's frames move the view, not the value it falls back to when it ends or stops.
-        if (change.Property == ZoomProgressProperty && change.Priority == BindingPriority.Animation
-            && _zoomMotion is { } motion && ViewModel is { } viewModel)
+        if (
+            change.Property == ZoomProgressProperty
+            && change.Priority == BindingPriority.Animation
+            && _zoomMotion is { } motion
+            && ViewModel is { } viewModel
+        )
         {
             (float scale, Avalonia.Vector offset) = motion.At(change.GetNewValue<double>());
             ShowView(viewModel, scale, offset);
@@ -277,11 +320,15 @@ public sealed partial class TimelineTabView
     private void ShowView(TimelineTabViewModel viewModel, float scale, Avalonia.Vector offset)
     {
         // As the options will hold it.
-        _fitScale = Math.Clamp(scale, Beutl.ProjectSystem.TimelineOptions.MinScale, Beutl.ProjectSystem.TimelineOptions.MaxScale);
+        _fitScale = Math.Clamp(
+            scale,
+            Beutl.ProjectSystem.TimelineOptions.MinScale,
+            Beutl.ProjectSystem.TimelineOptions.MaxScale
+        );
         viewModel.Options.Value = viewModel.Options.Value with
         {
             Scale = _fitScale,
-            Offset = new Vector2((float)offset.X, (float)offset.Y)
+            Offset = new Vector2((float)offset.X, (float)offset.Y),
         };
         ContentScroll.Offset = offset;
         PaneScroll.Offset = new Avalonia.Vector(0, offset.Y);
@@ -290,7 +337,8 @@ public sealed partial class TimelineTabView
     // Another zoom takes over from a fit in progress.
     private void StopZooming()
     {
-        if (_zoomMotion is null) return;
+        if (_zoomMotion is null)
+            return;
 
         _zoomMotion = null;
         _scrollCts?.Cancel();

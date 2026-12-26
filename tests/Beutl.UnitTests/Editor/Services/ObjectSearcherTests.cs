@@ -14,7 +14,8 @@ public class ObjectSearcherTests
         int characterVisits = 0;
         var searcher = new ObjectSearcher(new object[] { script, target }, value =>
         {
-            if (value is char) characterVisits++;
+            if (value is char)
+                characterVisits++;
             return ReferenceEquals(value, target);
         });
         long before = GC.GetAllocatedBytesForCurrentThread();

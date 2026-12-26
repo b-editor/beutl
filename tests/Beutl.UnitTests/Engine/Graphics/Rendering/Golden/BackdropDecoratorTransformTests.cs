@@ -33,7 +33,8 @@ public sealed class BackdropDecoratorTransformTests
             Assert.That(
                 actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()),
                 Is.True,
-                $"The transformed backdrop differs at scale {scale}: SSIM={ssim:F6}, MAE={mae:F6}.");
+                $"The transformed backdrop differs at scale {scale}: SSIM={ssim:F6}, MAE={mae:F6}."
+            );
         });
     }
 

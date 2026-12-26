@@ -30,7 +30,8 @@ public readonly ref struct SpectrumRenderContext
         ImmediateCanvas canvas,
         Rect bounds,
         ReadOnlySpan<float> normalizedBars,
-        Brush.Resource fill)
+        Brush.Resource fill
+    )
     {
         Canvas = canvas;
         Bounds = bounds;

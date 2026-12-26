@@ -19,8 +19,7 @@ public sealed partial class PortalObject : EngineObject
     [Display(Name = nameof(Strings.Portal_Clear), ResourceType = typeof(Strings))]
     public IExpressionProperty<bool> Clear { get; } = Property.CreateExpression<bool>();
 
-    internal (int First, int Last) GetInputLayerSpan(int count)
-        => (ZIndex.Value + 1, ZIndex.Value + count);
+    internal (int First, int Last) GetInputLayerSpan(int count) => (ZIndex.Value + 1, ZIndex.Value + count);
 
     // A portal takes each input out of the current pass before that input can take other layers.
     internal static Element? TakeNextInput(IList<Element> elements, (int First, int Last) span, ref int index)
@@ -29,8 +28,10 @@ public sealed partial class PortalObject : EngineObject
         {
             Element item = elements[index];
             int layer = item.ZIndex.Value;
-            if (layer > span.Last) break;
-            if (layer < span.First) continue;
+            if (layer > span.Last)
+                break;
+            if (layer < span.First)
+                continue;
 
             elements.RemoveAt(index);
             return item;

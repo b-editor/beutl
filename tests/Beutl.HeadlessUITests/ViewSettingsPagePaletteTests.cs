@@ -43,22 +43,31 @@ public class ViewSettingsPagePaletteTests
     {
         using var viewModel = new ViewSettingsPageViewModel(TestShell.Configuration.ViewConfig);
         var page = new ViewSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+        };
 
         window.Show();
         try
         {
             // The palette lives inside the collapsed accent OptionsDisplayItem, so its containers are
             // not realized until it expands.
-            foreach (OptionsDisplayItem item in page.GetLogicalDescendants().OfType<OptionsDisplayItem>()
-                         .Where(x => x.Expands))
+            foreach (
+                OptionsDisplayItem item in page.GetLogicalDescendants()
+                    .OfType<OptionsDisplayItem>()
+                    .Where(x => x.Expands)
+            )
             {
                 item.IsExpanded = true;
             }
 
             window.UpdateLayout();
 
-            ListBox palette = page.GetLogicalDescendants().OfType<ListBox>()
+            ListBox palette = page.GetLogicalDescendants()
+                .OfType<ListBox>()
                 .First(x => ReferenceEquals(x.ItemsSource, viewModel.PredefinedColors));
             palette.UpdateLayout();
 
@@ -67,7 +76,8 @@ public class ViewSettingsPagePaletteTests
             Assert.That(container, Is.Not.Null, "the palette should realize its item containers once expanded");
             container!.ApplyTemplate();
 
-            SolidColorBrush?[] brushes = container.GetVisualDescendants()
+            SolidColorBrush?[] brushes = container
+                .GetVisualDescendants()
                 .OfType<Border>()
                 .Select(x => x.Background as SolidColorBrush)
                 .Where(x => x != null)
@@ -75,8 +85,10 @@ public class ViewSettingsPagePaletteTests
 
             Assert.That(brushes, Is.Not.Empty, "the swatch template should produce a SolidColorBrush");
             Assert.That(
-                brushes.Select(x => x!.Color), Does.Contain(expected),
-                $"a swatch should paint its own palette color ({expected}), not the page's DataContext");
+                brushes.Select(x => x!.Color),
+                Does.Contain(expected),
+                $"a swatch should paint its own palette color ({expected}), not the page's DataContext"
+            );
         }
         finally
         {

@@ -19,15 +19,15 @@ public class GraphicsContextFactoryTests
     {
         bool hadPreviousSwitch = AppContext.TryGetSwitch(
             GraphicsContextFactory.VulkanValidationAppContextSwitch,
-            out bool previousSwitch);
+            out bool previousSwitch
+        );
         string? previous = Environment.GetEnvironmentVariable(
-            GraphicsContextFactory.VulkanValidationEnvironmentVariable);
+            GraphicsContextFactory.VulkanValidationEnvironmentVariable
+        );
         try
         {
             AppContext.SetSwitch(GraphicsContextFactory.VulkanValidationAppContextSwitch, false);
-            Environment.SetEnvironmentVariable(
-                GraphicsContextFactory.VulkanValidationEnvironmentVariable,
-                value);
+            Environment.SetEnvironmentVariable(GraphicsContextFactory.VulkanValidationEnvironmentVariable, value);
 
             Assert.That(GraphicsContextFactory.IsVulkanValidationEnabled(), Is.EqualTo(expected));
         }
@@ -35,10 +35,9 @@ public class GraphicsContextFactoryTests
         {
             AppContext.SetSwitch(
                 GraphicsContextFactory.VulkanValidationAppContextSwitch,
-                hadPreviousSwitch && previousSwitch);
-            Environment.SetEnvironmentVariable(
-                GraphicsContextFactory.VulkanValidationEnvironmentVariable,
-                previous);
+                hadPreviousSwitch && previousSwitch
+            );
+            Environment.SetEnvironmentVariable(GraphicsContextFactory.VulkanValidationEnvironmentVariable, previous);
         }
     }
 
@@ -51,7 +50,8 @@ public class GraphicsContextFactoryTests
     public void Predict3DRenderingSupport_FollowsTheInstalledState(
         bool failedToInitialize,
         bool? installedSupports3D,
-        bool expected)
+        bool expected
+    )
     {
         IGraphicsContext? installed = null;
         if (installedSupports3D is { } supports3D)
@@ -62,14 +62,22 @@ public class GraphicsContextFactoryTests
         }
 
         using var scope = InstalledGraphicsScope.Install(
-            new InstalledGraphics(installed, null, null, failedToInitialize));
+            new InstalledGraphics(installed, null, null, failedToInitialize)
+        );
         Assert.That(GraphicsContextFactory.Predict3DRenderingSupport(), Is.EqualTo(expected));
     }
 
     // The extent budget is settled the same way: only a context that exists and can render 3D reports
     // limits, and every other state answers Unreported, which refuses nothing.
     [TestCase(null, 0, 0, 0, 0, TestName = "Predict3DExtentBudget_BeforeAnyContext_IsUnreported")]
-    [TestCase(true, 8192, 4096, 8192, 4096, TestName = "Predict3DExtentBudget_UnderA3DCapableContext_IsTheDeviceLimits")]
+    [TestCase(
+        true,
+        8192,
+        4096,
+        8192,
+        4096,
+        TestName = "Predict3DExtentBudget_UnderA3DCapableContext_IsTheDeviceLimits"
+    )]
     [TestCase(false, 8192, 4096, 0, 0, TestName = "Predict3DExtentBudget_UnderAContextWithout3D_IsUnreported")]
     [TestCase(true, 0, 4096, 0, 4096, TestName = "Predict3DExtentBudget_CarriesTheOneLimitTheDeviceReported")]
     public void Predict3DExtentBudget_FollowsTheInstalledState(
@@ -77,7 +85,8 @@ public class GraphicsContextFactoryTests
         int installedAttachment,
         int installedCube,
         int expectedAttachment,
-        int expectedCube)
+        int expectedCube
+    )
     {
         IGraphicsContext? installed = null;
         if (installedSupports3D is { } supports3D)
@@ -92,7 +101,8 @@ public class GraphicsContextFactoryTests
         using var scope = InstalledGraphicsScope.Install(installed);
         Assert.That(
             GraphicsContextFactory.Predict3DExtentBudget(),
-            Is.EqualTo(new Device3DExtentBudget(expectedAttachment, expectedCube)));
+            Is.EqualTo(new Device3DExtentBudget(expectedAttachment, expectedCube))
+        );
     }
 
     [Test]
@@ -102,8 +112,11 @@ public class GraphicsContextFactoryTests
 
         var devices = GraphicsContextFactory.GetAvailableDevices();
 
-        Assert.That(devices.Length, Is.GreaterThan(0),
-            "Vulkanインスタンスは作成できているのにデバイスが0件なのは想定外です。");
+        Assert.That(
+            devices.Length,
+            Is.GreaterThan(0),
+            "Vulkanインスタンスは作成できているのにデバイスが0件なのは想定外です。"
+        );
 
         foreach (var device in devices)
         {
@@ -121,8 +134,11 @@ public class GraphicsContextFactoryTests
         Assert.That(selected, Is.Not.Null);
 
         var devices = GraphicsContextFactory.GetAvailableDevices();
-        Assert.That(devices.Any(d => d.Name == selected!.Name), Is.True,
-            "GetSelectedDevice の返すデバイス名が GetAvailableDevices に含まれていません。");
+        Assert.That(
+            devices.Any(d => d.Name == selected!.Name),
+            Is.True,
+            "GetSelectedDevice の返すデバイス名が GetAvailableDevices に含まれていません。"
+        );
     }
 
     [Test]

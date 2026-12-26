@@ -28,15 +28,16 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     bool ITimeMappedSource.HasDynamicTimeline => SceneReference.IsDynamic(ReferencedScene);
 
-    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
+    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) =>
+        SceneReference.GetDuration(this, ReferencedScene);
 
     // The scenes that scene references are drawing on the current flow. A filter effect's graph runs when the frame
     // renders, after the evaluation that built it has returned, so it takes the path along and resumes it there: a Scene
     // node in it then ends where a scene reference in the frame would.
     internal static SceneEvaluationGuard.Node? CaptureScenePath() => Resource.s_evaluatingScenes.Capture();
 
-    internal static SceneEvaluationGuard.Scope ResumeScenePath(SceneEvaluationGuard.Node? path)
-        => Resource.s_evaluatingScenes.Resume(path);
+    internal static SceneEvaluationGuard.Scope ResumeScenePath(SceneEvaluationGuard.Node? path) =>
+        Resource.s_evaluatingScenes.Resume(path);
 
     // A split moves the offset of a scene directly in an element or inside groups and decorators, but not in a brush.
     private static bool SplitMovesOffset(SceneDrawable scene)
@@ -51,7 +52,10 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     private readonly struct CapturedCompositionFrame(CompositionFrame frame)
     {
-        public readonly ImmutableArray<(EngineObject.Resource Resource, int Version)> Objects = [.. frame.Objects.Select(r => (r, r.Version))];
+        public readonly ImmutableArray<(EngineObject.Resource Resource, int Version)> Objects =
+        [
+            .. frame.Objects.Select(r => (r, r.Version)),
+        ];
         public readonly PixelSize Size = frame.Size;
 
         public bool IsSame(CompositionFrame frame)
@@ -99,7 +103,8 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
             context.DrawNode(
                 parameters,
                 static parameters => SceneBitmapRenderNode.Create(parameters),
-                static (node, parameters) => node.Update(parameters));
+                static (node, parameters) => node.Update(parameters)
+            );
         }
 
         partial void PostReconcile(SceneDrawable obj, CompositionContext context)
@@ -115,33 +120,51 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
             // would show a scene a third time on this path, inside that copy, draws nothing.
             Scene? scene = ReferencedScene;
             SceneEvaluationGuard.Scope scope = default;
-            if (scene != null
-                && !s_evaluatingScenes.TryEnter(scene, SceneCompositor.FindHolder(context, CompositionTarget.Graphics), out scope))
+            if (
+                scene != null
+                && !s_evaluatingScenes.TryEnter(
+                    scene,
+                    SceneCompositor.FindHolder(context, CompositionTarget.Graphics),
+                    out scope
+                )
+            )
             {
                 scene = null;
             }
 
             using (scope)
             {
-                if (_compositor is { } previous && previous.Scene != scene && SceneReference.IsDynamic(obj.ReferencedScene))
+                if (
+                    _compositor is { } previous
+                    && previous.Scene != scene
+                    && SceneReference.IsDynamic(obj.ReferencedScene)
+                )
                     previous.InvalidateOuterFrameCache();
 
                 SceneCompositor.Refresh(ref _compositor, scene, obj, context);
                 CapturedCompositionFrame? oldFrame = Frame != null ? new CapturedCompositionFrame(Frame.Value) : null;
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
-                Frame = scene != null
-                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
-                    : null;
+                Frame =
+                    scene != null
+                        ? _compositor?.EvaluateGraphicsWithContext(
+                            scene.FromWindowTime(context.Time - obj.Start + OffsetPosition),
+                            context
+                        )
+                        : null;
 
                 // A split moves the offset of a scene directly in an element or in a group or decorator, but not of one
                 // in a brush (#6275), in a 3D container (#6271) or in the drawable of a particle. Before its start, such
                 // a scene can have nothing to draw, and then holds the picture of its start. A scene that draws
                 // something is left as it is, since its offset may already count from the cut, and so is one whose
                 // offset an expression gives. The hold is needed until a split moves all of those offsets.
-                if (scene != null && context.ContinuesBefore(obj) && !SplitMovesOffset(obj)
+                if (
+                    scene != null
+                    && context.ContinuesBefore(obj)
+                    && !SplitMovesOffset(obj)
                     && !obj.OffsetPosition.HasExpression
-                    && Frame?.Objects.Any(static item => item is Drawable.Resource) != true)
+                    && Frame?.Objects.Any(static item => item is Drawable.Resource) != true
+                )
                 {
                     Frame = _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(OffsetPosition), context);
                 }
@@ -232,10 +255,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
             return true;
         }
 
-        private void ReconcileChildren(
-            CompositionFrame? frame,
-            float outputScale,
-            bool rebuildAll)
+        private void ReconcileChildren(CompositionFrame? frame, float outputScale, bool rebuildAll)
         {
             int childIndex = 0;
             if (frame is { } currentFrame)
@@ -247,22 +267,16 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                         continue;
 
                     Drawable drawable = drawableResource.RequireOriginal();
-                    DrawableRenderNode? node = childIndex < Children.Count
-                        ? Children[childIndex] as DrawableRenderNode
-                        : null;
-                    bool canReuse = node?.Drawable is { } captured
-                                    && ReferenceEquals(captured.Resource.GetOriginal(), drawable);
+                    DrawableRenderNode? node =
+                        childIndex < Children.Count ? Children[childIndex] as DrawableRenderNode : null;
+                    bool canReuse =
+                        node?.Drawable is { } captured && ReferenceEquals(captured.Resource.GetOriginal(), drawable);
                     if (canReuse)
                     {
                         bool resourceChanged = !drawableResource.Compare(node!.Drawable);
                         if (resourceChanged || rebuildAll)
                         {
-                            RebuildChild(
-                                node,
-                                drawable,
-                                drawableResource,
-                                canvasSize,
-                                outputScale);
+                            RebuildChild(node, drawable, drawableResource, canvasSize, outputScale);
                         }
                     }
                     else
@@ -292,7 +306,8 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
             Drawable drawable,
             Drawable.Resource drawableResource,
             Size canvasSize,
-            float outputScale)
+            float outputScale
+        )
         {
             var node = new DrawableRenderNode(drawableResource);
             try
@@ -322,7 +337,8 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
             Drawable drawable,
             Drawable.Resource resource,
             Size canvasSize,
-            float outputScale)
+            float outputScale
+        )
         {
             Render(node, drawable, resource, canvasSize, outputScale);
             node.Update(resource);
@@ -334,7 +350,8 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
             Drawable drawable,
             Drawable.Resource resource,
             Size canvasSize,
-            float outputScale)
+            float outputScale
+        )
         {
             using var graphics = new GraphicsContext2D(node, canvasSize, outputScale);
             resource.Render(graphics);

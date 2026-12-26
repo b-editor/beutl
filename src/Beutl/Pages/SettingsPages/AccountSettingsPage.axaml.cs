@@ -1,7 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Beutl.ViewModels.SettingsPages;
-
 using Reactive.Bindings.Extensions;
 
 namespace Beutl.Pages.SettingsPages;

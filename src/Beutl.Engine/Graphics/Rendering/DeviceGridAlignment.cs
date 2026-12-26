@@ -15,7 +15,8 @@ internal static class DeviceGridAlignment
 
         return new Vector(
             (transform.M31 + canvas.DeviceOrigin.X) / density,
-            (transform.M32 + canvas.DeviceOrigin.Y) / density);
+            (transform.M32 + canvas.DeviceOrigin.Y) / density
+        );
     }
 
     /// <summary>
@@ -27,8 +28,8 @@ internal static class DeviceGridAlignment
     /// <see langword="false"/> when the canvas transform is singular. The whole surface then collapses
     /// onto a point, so no logical region has a preimage of non-zero area and there is nothing to sample.
     /// </returns>
-    public static bool TryResolveSurfaceToLogical(ImmediateCanvas canvas, out Matrix surfaceToLogical)
-        => canvas.Transform.TryInvert(out surfaceToLogical);
+    public static bool TryResolveSurfaceToLogical(ImmediateCanvas canvas, out Matrix surfaceToLogical) =>
+        canvas.Transform.TryInvert(out surfaceToLogical);
 
     /// <summary>
     /// Surface pixels per unit of <paramref name="canvas"/>'s current logical space.
@@ -36,19 +37,20 @@ internal static class DeviceGridAlignment
     /// scaling transform pushed on top of it leaves the two apart: reading the surface back at
     /// <see cref="ImmediateCanvas.Density"/> under a 2x transform would allocate half the target's supply.
     /// </summary>
-    public static float ResolveLocalDensity(ImmediateCanvas canvas)
-        => ResolveAffineDensity(canvas.Transform, canvas.Density);
+    public static float ResolveLocalDensity(ImmediateCanvas canvas) =>
+        ResolveAffineDensity(canvas.Transform, canvas.Density);
 
     /// <summary>Whether <paramref name="transform"/> has a perspective part, making its density positional.</summary>
-    public static bool IsPerspective(Matrix transform)
-        => transform.M13 != 0 || transform.M23 != 0 || transform.M33 != 1;
+    public static bool IsPerspective(Matrix transform) =>
+        transform.M13 != 0 || transform.M23 != 0 || transform.M33 != 1;
 
     public static float ResolveAffineDensity(Matrix transform, float fallbackDensity)
     {
         if (IsPerspective(transform))
         {
             throw new NotSupportedException(
-                "PreserveTargetSupply cannot represent the position-dependent density of a perspective transform.");
+                "PreserveTargetSupply cannot represent the position-dependent density of a perspective transform."
+            );
         }
 
         // The operator norm is the only scalar affine supply that stays lossless under shear as well as
@@ -59,9 +61,7 @@ internal static class DeviceGridAlignment
         double d = transform.M22;
         double squaredFrobenius = (a * a) + (b * b) + (c * c) + (d * d);
         double determinant = (a * d) - (b * c);
-        double discriminant = Math.Max(
-            0d,
-            (squaredFrobenius * squaredFrobenius) - (4d * determinant * determinant));
+        double discriminant = Math.Max(0d, (squaredFrobenius * squaredFrobenius) - (4d * determinant * determinant));
         double largestEigenvalue = (squaredFrobenius + Math.Sqrt(discriminant)) / 2d;
         float density = (float)Math.Sqrt(largestEigenvalue);
         return float.IsFinite(density) && density > 0f ? density : fallbackDensity;
@@ -75,27 +75,23 @@ internal static class DeviceGridAlignment
             return (deviceOffset - MathF.Floor(deviceOffset)) / activeDensity;
         }
 
-        return new Vector(
-            Normalize(logicalOffset.X, density),
-            Normalize(logicalOffset.Y, density));
+        return new Vector(Normalize(logicalOffset.X, density), Normalize(logicalOffset.Y, density));
     }
 
-    public static Vector ResolveRasterTranslation(
-        PixelRect deviceBounds,
-        Vector logicalOffset,
-        float density)
+    public static Vector ResolveRasterTranslation(PixelRect deviceBounds, Vector logicalOffset, float density)
     {
         return new Vector(
             ((logicalOffset.X * density) - deviceBounds.X) / density,
-            ((logicalOffset.Y * density) - deviceBounds.Y) / density);
+            ((logicalOffset.Y * density) - deviceBounds.Y) / density
+        );
     }
 
-    private static bool HasTranslationOnlyLinearPart(Matrix transform, float linearScale)
-        => transform.M11 == linearScale
-           && transform.M12 == 0
-           && transform.M13 == 0
-           && transform.M21 == 0
-           && transform.M22 == linearScale
-           && transform.M23 == 0
-           && transform.M33 == 1;
+    private static bool HasTranslationOnlyLinearPart(Matrix transform, float linearScale) =>
+        transform.M11 == linearScale
+        && transform.M12 == 0
+        && transform.M13 == 0
+        && transform.M21 == 0
+        && transform.M22 == linearScale
+        && transform.M23 == 0
+        && transform.M33 == 1;
 }

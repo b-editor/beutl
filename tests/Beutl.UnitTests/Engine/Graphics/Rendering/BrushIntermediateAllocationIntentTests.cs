@@ -21,13 +21,21 @@ public sealed class BrushIntermediateAllocationIntentTests
     {
         using ImageBrush.Resource brush = CreateImageBrush();
         var constructor = new BrushConstructor(
-            s_bounds, brush, BlendMode.SrcOver, RenderIntent.Delivery,
-            drawableBrushMaterializer: null, scale: UnallocatableScale, maxWorkingScale: 4f);
+            s_bounds,
+            brush,
+            BlendMode.SrcOver,
+            RenderIntent.Delivery,
+            drawableBrushMaterializer: null,
+            scale: UnallocatableScale,
+            maxWorkingScale: 4f
+        );
 
         Assert.That(
             () => constructor.CreateShader(),
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.StartWith("Tile-brush intermediate allocation failed"));
+            Throws
+                .TypeOf<InvalidOperationException>()
+                .With.Message.StartWith("Tile-brush intermediate allocation failed")
+        );
     }
 
     [Test]
@@ -42,15 +50,24 @@ public sealed class BrushIntermediateAllocationIntentTests
         using var resource = (ImageBrush.Resource)brush.ToResource(CompositionContext.Default);
 
         var constructor = new BrushConstructor(
-            s_bounds, resource, BlendMode.SrcOver, RenderIntent.Delivery,
-            drawableBrushMaterializer: null, scale: UnallocatableScale, maxWorkingScale: 4f);
+            s_bounds,
+            resource,
+            BlendMode.SrcOver,
+            RenderIntent.Delivery,
+            drawableBrushMaterializer: null,
+            scale: UnallocatableScale,
+            maxWorkingScale: 4f
+        );
 
         using SKShader? shader = constructor.CreateShader();
         Assert.Multiple(() =>
         {
             Assert.That(resource.Source?.CachedImage, Is.Not.Null);
-            Assert.That(shader, Is.Not.Null,
-                "An uncropped full-fill ImageBrush builds a direct SKShader without allocating a tile intermediate.");
+            Assert.That(
+                shader,
+                Is.Not.Null,
+                "An uncropped full-fill ImageBrush builds a direct SKShader without allocating a tile intermediate."
+            );
         });
     }
 
@@ -59,9 +76,14 @@ public sealed class BrushIntermediateAllocationIntentTests
     {
         using ImageBrush.Resource brush = CreateImageBrush();
         var constructor = new BrushConstructor(
-            s_bounds, brush, BlendMode.SrcOver, RenderIntent.Preview,
-            drawableBrushMaterializer: null, scale: UnallocatableScale,
-            maxWorkingScale: float.PositiveInfinity);
+            s_bounds,
+            brush,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null,
+            scale: UnallocatableScale,
+            maxWorkingScale: float.PositiveInfinity
+        );
 
         SKShader? shader = null;
         Assert.That(() => shader = constructor.CreateShader(), Throws.Nothing);
@@ -84,27 +106,27 @@ public sealed class BrushIntermediateAllocationIntentTests
             {
                 materialized = true;
                 return new MaterializedDrawableBrush(CreateOpaqueImage(8, 8), contentBounds);
-            });
+            }
+        );
 
         SKShader? shader = null;
         Assert.That(() => shader = constructor.CreateShader(), Throws.Nothing);
         Assert.Multiple(() =>
         {
-            Assert.That(materialized, Is.True,
-                "The fixture must reach the tile-intermediate allocation to test how it degrades.");
+            Assert.That(
+                materialized,
+                Is.True,
+                "The fixture must reach the tile-intermediate allocation to test how it degrades."
+            );
             Assert.That(shader, Is.Null);
         });
     }
 
     private static SKImage CreateOpaqueImage(int width, int height)
     {
-        using SKSurface surface = SKSurface.Create(new SKImageInfo(
-                width,
-                height,
-                SKColorType.RgbaF16,
-                SKAlphaType.Premul,
-                SKColorSpace.CreateSrgbLinear()))
-            ?? throw new InvalidOperationException("The materializer fixture needs a CPU surface.");
+        using SKSurface surface = SKSurface.Create(
+            new SKImageInfo(width, height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())
+        ) ?? throw new InvalidOperationException("The materializer fixture needs a CPU surface.");
         surface.Canvas.Clear(SKColors.White);
         return surface.Snapshot();
     }
@@ -113,9 +135,16 @@ public sealed class BrushIntermediateAllocationIntentTests
     public void UndefinedIntent_IsRejected()
     {
         Assert.That(
-            () => new BrushConstructor(
-                s_bounds, brush: null, BlendMode.SrcOver, (RenderIntent)12345, drawableBrushMaterializer: null),
-            Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("intent"));
+            () =>
+                new BrushConstructor(
+                    s_bounds,
+                    brush: null,
+                    BlendMode.SrcOver,
+                    (RenderIntent)12345,
+                    drawableBrushMaterializer: null
+                ),
+            Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("intent")
+        );
     }
 
     [Test]
@@ -128,9 +157,11 @@ public sealed class BrushIntermediateAllocationIntentTests
         Assert.That(canvas.Intent, Is.EqualTo(RenderIntent.Delivery));
         Assert.That(
             () => canvas.DrawRectangle(new Rect(0, 0, UnallocatableScale, UnallocatableScale), brush, pen: null),
-            Throws.TypeOf<InvalidOperationException>()
+            Throws
+                .TypeOf<InvalidOperationException>()
                 .With.Message.StartWith("Tile-brush intermediate allocation failed"),
-            "A delivery canvas must propagate its intent into the brush intermediates it allocates.");
+            "A delivery canvas must propagate its intent into the brush intermediates it allocates."
+        );
     }
 
     [Test]
@@ -143,18 +174,21 @@ public sealed class BrushIntermediateAllocationIntentTests
         Assert.That(canvas.Intent, Is.EqualTo(RenderIntent.Preview));
         Assert.That(
             () => canvas.DrawRectangle(new Rect(0, 0, UnallocatableScale, UnallocatableScale), brush, pen: null),
-            Throws.Nothing);
+            Throws.Nothing
+        );
     }
 
     [Test]
     public void CanvasBrushConstructorHelper_CarriesDensityCeilingAndIntent()
     {
         using RenderTarget target = RenderTarget.CreateNull(8, 8);
-        using var canvas = new ImmediateCanvas(
-            target, RenderIntent.Delivery, density: 2f, maxWorkingScale: 4f);
+        using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery, density: 2f, maxWorkingScale: 4f);
 
         BrushConstructor constructor = canvas.CreateBrushConstructor(
-            s_bounds, Brushes.Resource.White, BlendMode.SrcOver);
+            s_bounds,
+            Brushes.Resource.White,
+            BlendMode.SrcOver
+        );
 
         Assert.Multiple(() =>
         {
@@ -185,13 +219,17 @@ public sealed class BrushIntermediateAllocationIntentTests
         using var node = new UnallocatableBrushOpaqueNode(s_bounds);
         using RenderNodeRenderer renderer = CreateRenderer(node, RenderIntent.Delivery);
 
-        RenderTargetAllocationException? failure = Assert.Throws<RenderTargetAllocationException>(
-            () => renderer.Rasterize());
+        RenderTargetAllocationException? failure = Assert.Throws<RenderTargetAllocationException>(() =>
+            renderer.Rasterize()
+        );
         Assert.Multiple(() =>
         {
             Assert.That(failure!.IsBudgetRefusal, Is.True);
             Assert.That(failure.MaxDimension, Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
-            Assert.That(failure.DeviceSize, Is.EqualTo(new PixelSize((int)UnallocatableScale, (int)UnallocatableScale)));
+            Assert.That(
+                failure.DeviceSize,
+                Is.EqualTo(new PixelSize((int)UnallocatableScale, (int)UnallocatableScale))
+            );
         });
     }
 
@@ -217,15 +255,18 @@ public sealed class BrushIntermediateAllocationIntentTests
         Assert.That(observed, Is.EqualTo(intent));
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root, RenderIntent intent)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = intent,
-            TargetDomain = s_bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode root, RenderIntent intent) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = intent,
+                TargetDomain = s_bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
     private static ImageBrush.Resource CreateImageBrush()
     {
@@ -267,7 +308,8 @@ public sealed class BrushIntermediateAllocationIntentTests
                 OpaqueRenderBoundsContract.Source(bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
             context.Publish(context.OpaqueSource(description));
         }
     }
@@ -284,19 +326,23 @@ public sealed class BrushIntermediateAllocationIntentTests
             OpaqueRenderDescription description = OpaqueRenderDescription.Create(
                 bounds,
                 static (session, state) => session.UseResource(s_brushSlot, currentBrush =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(state);
-                    output.Canvas.Use(canvas => canvas.DrawRectangle(
-                        new Rect(0, 0, UnallocatableScale, UnallocatableScale),
-                        currentBrush,
-                        pen: null));
-                    session.Publish(output);
-                }),
+                    {
+                        using OpaqueRenderOutput output = session.CreateOutput(state);
+                        output.Canvas.Use(canvas =>
+                            canvas.DrawRectangle(
+                                new Rect(0, 0, UnallocatableScale, UnallocatableScale),
+                                currentBrush,
+                                pen: null
+                            )
+                        );
+                        session.Publish(output);
+                    }),
                 OpaqueRenderBoundsContract.Source(bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
                 RenderScaleContract.MaterializeAtWorkingScale,
-                resources: [s_brushSlot.Bind(brushToken)]);
+                resources: [s_brushSlot.Bind(brushToken)]
+            );
             context.Publish(context.OpaqueSource(description));
         }
 
@@ -316,7 +362,8 @@ public sealed class BrushIntermediateAllocationIntentTests
                 session => session.Canvas.Use(probe),
                 TargetRegion.Region(bounds),
                 bounds,
-                RenderHitTestContract.None);
+                RenderHitTestContract.None
+            );
             context.Publish(context.TargetCommand([], command));
         }
     }

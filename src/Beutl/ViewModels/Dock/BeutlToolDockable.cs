@@ -43,41 +43,48 @@ public class BeutlToolDockable : Tool, IDisposable
         if (context is WebBrowserTabViewModel browser)
         {
             // Finishing a fast navigation cancels the pending reveal immediately.
-            _browserLoadingSubscription = browser.IsLoading
-                .Select(loading => loading
-                    ? Observable.Return(true).Delay(TimeSpan.FromMilliseconds(200), UiThreadScheduler.Instance)
-                    : Observable.Return(false))
+            _browserLoadingSubscription = browser
+                .IsLoading.Select(loading =>
+                    loading
+                        ? Observable.Return(true).Delay(TimeSpan.FromMilliseconds(200), UiThreadScheduler.Instance)
+                        : Observable.Return(false)
+                )
                 .Switch()
                 .Subscribe(visible => ShowsLoadingIndicator = visible);
         }
 
-        _headerSubscription = context.Header
-            .DistinctUntilChanged()
+        _headerSubscription = context
+            .Header.DistinctUntilChanged()
             .Subscribe(v =>
             {
-                if (_isDisposed) return;
+                if (_isDisposed)
+                    return;
                 string title = ResolveTitle(context, v);
-                if (Title != title) Title = title;
+                if (Title != title)
+                    Title = title;
             });
 
-        _isSelectedSubscription = context.IsSelected
-            .DistinctUntilChanged()
+        _isSelectedSubscription = context
+            .IsSelected.DistinctUntilChanged()
             .Subscribe(v =>
             {
-                if (_isDisposed) return;
-                if (IsSelected != v) IsSelected = v;
+                if (_isDisposed)
+                    return;
+                if (IsSelected != v)
+                    IsSelected = v;
             });
 
         UnpinCommand.Subscribe(_ =>
         {
-            if (Pinnable is { } pinnable) pinnable.IsPinned.Value = false;
+            if (Pinnable is { } pinnable)
+                pinnable.IsPinned.Value = false;
         });
 
         PropertyChanged += OnPropertyChanged;
     }
 
-    internal INotificationService? Notifications => (_toolContext is { } context
-            ? ExtensionGuard.FindNotifications(context) : null)
+    internal INotificationService? Notifications =>
+        (_toolContext is { } context ? ExtensionGuard.FindNotifications(context) : null)
         ?? EditViewModel?.GetService<INotificationService>();
 
     /// <summary>Gets the tool the tab shows.</summary>
@@ -119,15 +126,18 @@ public class BeutlToolDockable : Tool, IDisposable
 
     internal void RecordInteraction()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
         _usage.Interact();
         EditViewModel?.Usage?.ActivateTool(this, _usage.Tool);
     }
 
     private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_isDisposed) return;
-        if (e.PropertyName != nameof(IsSelected)) return;
+        if (_isDisposed)
+            return;
+        if (e.PropertyName != nameof(IsSelected))
+            return;
 
         if (ToolContext.IsSelected.Value != IsSelected)
             ToolContext.IsSelected.Value = IsSelected;
@@ -135,7 +145,8 @@ public class BeutlToolDockable : Tool, IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
         _isDisposed = true;
         PropertyChanged -= OnPropertyChanged;
         _headerSubscription.Dispose();
@@ -149,8 +160,7 @@ public class BeutlToolDockable : Tool, IDisposable
         try
         {
             ReleaseContents();
-            if (content is IDisposable disposableContent
-                && !ReferenceEquals(disposableContent, context))
+            if (content is IDisposable disposableContent && !ReferenceEquals(disposableContent, context))
             {
                 disposableContent.Dispose();
             }
@@ -177,7 +187,8 @@ public class BeutlToolDockable : Tool, IDisposable
     {
         foreach (WeakReference<Control> reference in _contents)
         {
-            if (!reference.TryGetTarget(out Control? content)) continue;
+            if (!reference.TryGetTarget(out Control? content))
+                continue;
             if (content.Parent is ContentControl owner && ReferenceEquals(owner.Content, content))
                 owner.Content = null;
             content.DataContext = null;
@@ -204,8 +215,6 @@ public class BeutlToolDockable : Tool, IDisposable
     {
         // Unique id per instance for CanMultiple tools, stable id for singletons.
         var typeName = extension.GetType().FullName ?? extension.Name;
-        return extension.CanMultiple
-            ? $"{typeName}#{Guid.NewGuid():N}"
-            : typeName;
+        return extension.CanMultiple ? $"{typeName}#{Guid.NewGuid():N}" : typeName;
     }
 }

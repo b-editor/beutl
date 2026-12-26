@@ -27,7 +27,11 @@ public sealed class DrawableBrushFractionalContentExtentTests
         {
             using Drawable.Resource host = CreateBrushHost(tileMode);
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-                host, Frame, RenderScale, clearColor: Colors.Transparent);
+                host,
+                Frame,
+                RenderScale,
+                clearColor: Colors.Transparent
+            );
 
             PixelRect covered = GetCoveredBounds(rendered);
 
@@ -35,11 +39,14 @@ public sealed class DrawableBrushFractionalContentExtentTests
             float expectedWidth = ContentWidth * uniformScale * RenderScale;
 
             TestContext.WriteLine(
-                $"covered={covered} expected width {expectedWidth:F2} device px "
-                + $"(uniform scale {uniformScale:F5})");
+                $"covered={covered} expected width {expectedWidth:F2} device px " + $"(uniform scale {uniformScale:F5})"
+            );
 
-            Assert.That(covered.Width, Is.EqualTo(expectedWidth).Within(3d),
-                "the fill must be scaled by the content's fractional bounds, not a rounded size");
+            Assert.That(
+                covered.Width,
+                Is.EqualTo(expectedWidth).Within(3d),
+                "the fill must be scaled by the content's fractional bounds, not a rounded size"
+            );
         });
     }
 
@@ -51,7 +58,11 @@ public sealed class DrawableBrushFractionalContentExtentTests
         {
             using Drawable.Resource host = CreateOverreachingBrushHost();
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-                host, Frame, RenderScale, clearColor: Colors.Transparent);
+                host,
+                Frame,
+                RenderScale,
+                clearColor: Colors.Transparent
+            );
 
             PixelRect covered = GetCoveredBounds(rendered);
 
@@ -61,13 +72,14 @@ public sealed class DrawableBrushFractionalContentExtentTests
 
             TestContext.WriteLine(
                 $"covered={covered} expected height {expectedHeight:F2} device px "
-                + $"(uniform scale {uniformScale:F5} over artwork width {artworkWidth})");
+                    + $"(uniform scale {uniformScale:F5} over artwork width {artworkWidth})"
+            );
 
             Assert.That(
                 covered.Height,
                 Is.EqualTo(expectedHeight).Within(3d),
-                "the fill must be scaled by the artwork's own extent, not by the part inside the "
-                + "destination");
+                "the fill must be scaled by the artwork's own extent, not by the part inside the " + "destination"
+            );
         });
     }
 

@@ -3,9 +3,7 @@ using Beutl.Api.Objects;
 
 namespace Beutl.Api.Services;
 
-internal readonly record struct AuthenticatedApiResult<T>(
-    T Value,
-    AuthenticatedUser User);
+internal readonly record struct AuthenticatedApiResult<T>(T Value, AuthenticatedUser User);
 
 internal sealed class AuthenticatedSessionContext(
     AuthenticatedUser user,
@@ -13,7 +11,8 @@ internal sealed class AuthenticatedSessionContext(
     AuthResponse authentication,
     CancellationToken authenticationToken,
     CancellationToken applicationToken,
-    CancellationTokenSource linkedCancellation) : IDisposable
+    CancellationTokenSource linkedCancellation
+) : IDisposable
 {
     public AuthenticatedUser User { get; } = user;
 

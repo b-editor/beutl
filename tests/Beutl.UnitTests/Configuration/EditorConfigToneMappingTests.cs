@@ -25,9 +25,8 @@ public class EditorConfigToneMappingTests
     {
         JsonObject json = CoreSerializer.SerializeToJsonObject(new EditorConfig());
         json[nameof(EditorConfig.ToneMappingMode)] = saved;
-        UIToneMappingOperator other = expected == UIToneMappingOperator.Reinhard
-            ? UIToneMappingOperator.ACES
-            : UIToneMappingOperator.Reinhard;
+        UIToneMappingOperator other =
+            expected == UIToneMappingOperator.Reinhard ? UIToneMappingOperator.ACES : UIToneMappingOperator.Reinhard;
         var restored = new EditorConfig { ToneMappingMode = { Value = other } };
 
         CoreSerializer.PopulateFromJsonObject(restored, json);
@@ -53,7 +52,10 @@ public class EditorConfigToneMappingTests
     [TestCase(UIToneMappingOperator.FitToDisplay, false, UIToneMappingOperator.FitToDisplay)]
     [TestCase(UIToneMappingOperator.Reinhard, true, UIToneMappingOperator.Reinhard)]
     public void Resolve_SettlesAutoByWhetherThePreviewShowsHdr(
-        UIToneMappingOperator mode, bool showsHdr, UIToneMappingOperator expected)
+        UIToneMappingOperator mode,
+        bool showsHdr,
+        UIToneMappingOperator expected
+    )
     {
         Assert.That(mode.Resolve(showsHdr), Is.EqualTo(expected));
     }

@@ -5,9 +5,7 @@ namespace Beutl.Media.Decoding.APNG.Chunks;
 internal class fdATChunk : Chunk
 {
     public fdATChunk(Chunk chunk)
-        : base(chunk)
-    {
-    }
+        : base(chunk) { }
 
     public uint SequenceNumber { get; private set; }
 

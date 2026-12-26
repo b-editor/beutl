@@ -17,7 +17,10 @@ public sealed class CodexMcpConfigWriterTests
     [SetUp]
     public void SetUp()
     {
-        _root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "beutl-codex-install-" + Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            "beutl-codex-install-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
     }
 
@@ -25,20 +28,24 @@ public sealed class CodexMcpConfigWriterTests
     public void TearDown() => Directory.Delete(_root, true);
 
     // One stdio entry for live and headless editing; the config never carries a URL or the token.
-    private AgentToolkitInstallOptions Options => new()
-    {
-        AgentRoot = _root,
-        InstallSkills = false,
-        InstallSubagents = false,
-        McpConfigFileName = Path.Combine(".codex", "config.toml"),
-        McpConfigFormat = McpConfigFormat.CodexToml,
-        McpServersPropertyName = "mcp_servers",
-        McpCommand = ServerCommand,
-        McpEnvironment = new Dictionary<string, string> { ["BEUTL_HOME"] = ProfileHome },
-    };
+    private AgentToolkitInstallOptions Options =>
+        new()
+        {
+            AgentRoot = _root,
+            InstallSkills = false,
+            InstallSubagents = false,
+            McpConfigFileName = Path.Combine(".codex", "config.toml"),
+            McpConfigFormat = McpConfigFormat.CodexToml,
+            McpServersPropertyName = "mcp_servers",
+            McpCommand = ServerCommand,
+            McpEnvironment = new Dictionary<string, string> { ["BEUTL_HOME"] = ProfileHome },
+        };
 
-    private static AgentToolkitInstallOptions WithHome(AgentToolkitInstallOptions options, string home)
-        => options with { McpEnvironment = new Dictionary<string, string> { ["BEUTL_HOME"] = home } };
+    private static AgentToolkitInstallOptions WithHome(AgentToolkitInstallOptions options, string home) =>
+        options with
+        {
+            McpEnvironment = new Dictionary<string, string> { ["BEUTL_HOME"] = home },
+        };
 
     private static TomlTable Server(TomlTable servers) => (TomlTable)servers["beutl-agent"];
 
@@ -82,7 +89,8 @@ public sealed class CodexMcpConfigWriterTests
         await AgentToolkitInstaller.InstallAsync(options, []);
 
         Assert.That(File.GetUnixFileMode(ConfigPath), Is.EqualTo(mode));
-        var servers = (TomlTable)TomlSerializer.Deserialize<TomlTable>(await File.ReadAllTextAsync(ConfigPath))!["mcp_servers"];
+        var servers = (TomlTable)
+            TomlSerializer.Deserialize<TomlTable>(await File.ReadAllTextAsync(ConfigPath))!["mcp_servers"];
         Assert.That(Home(Server(servers)), Is.EqualTo(options.McpEnvironment["BEUTL_HOME"]));
     }
 
@@ -95,15 +103,19 @@ public sealed class CodexMcpConfigWriterTests
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public async Task Failed_or_cancelled_writes_preserve_the_original_and_remove_temporary_files(bool exists, bool cancel)
+    public async Task Failed_or_cancelled_writes_preserve_the_original_and_remove_temporary_files(
+        bool exists,
+        bool cancel
+    )
     {
-        const string original = "# User configuration\nmodel = 'custom'\n\n[mcp_servers.other]\ncommand = 'keep this'\n";
+        const string original =
+            "# User configuration\nmodel = 'custom'\n\n[mcp_servers.other]\ncommand = 'keep this'\n";
         if (exists)
             await File.WriteAllTextAsync(ConfigPath, original);
         using var cancellation = new CancellationTokenSource();
 
-        Task Write() => CodexMcpConfigWriter.WriteAsync(ConfigPath, Options, cancellation.Token,
-            async (stream, _, token) =>
+        Task Write() =>
+            CodexMcpConfigWriter.WriteAsync(ConfigPath, Options, cancellation.Token, async (stream, _, token) =>
             {
                 await stream.WriteAsync("partial"u8.ToArray(), CancellationToken.None);
                 if (cancel)
@@ -154,9 +166,13 @@ public sealed class CodexMcpConfigWriterTests
     {
         await AgentToolkitInstaller.InstallAsync(Options, []);
 
-        Assert.That(await File.ReadAllTextAsync(ConfigPath), Is.EqualTo(
-            "[mcp_servers.beutl-agent]\ncommand = \"beutl-mcp\"\nargs = []\n\n"
-            + "[mcp_servers.beutl-agent.env]\nBEUTL_HOME = \"/home/user/.beutl\"\n"));
+        Assert.That(
+            await File.ReadAllTextAsync(ConfigPath),
+            Is.EqualTo(
+                "[mcp_servers.beutl-agent]\ncommand = \"beutl-mcp\"\nargs = []\n\n"
+                    + "[mcp_servers.beutl-agent.env]\nBEUTL_HOME = \"/home/user/.beutl\"\n"
+            )
+        );
     }
 
     [Test]
@@ -196,18 +212,22 @@ public sealed class CodexMcpConfigWriterTests
     [TestCase("\r\n")]
     public async Task Previously_generated_dotted_keys_are_moved_into_tables(string newline)
     {
-        string original = string.Join(newline,
-        [
-            "# User settings",
-            "model = 'custom-model'",
-            "", "",
-            "mcp_servers.beutl-agent.command = \"old-command\" # Keep this comment",
-            "mcp_servers.beutl-agent.env.BEUTL_WORKSPACE = \"/old/workspace\"",
-            "",
-            "[mcp_servers.other]",
-            "command   = 'keep this'",
-            "", "",
-        ]);
+        string original = string.Join(
+            newline,
+            [
+                "# User settings",
+                "model = 'custom-model'",
+                "",
+                "",
+                "mcp_servers.beutl-agent.command = \"old-command\" # Keep this comment",
+                "mcp_servers.beutl-agent.env.BEUTL_WORKSPACE = \"/old/workspace\"",
+                "",
+                "[mcp_servers.other]",
+                "command   = 'keep this'",
+                "",
+                "",
+            ]
+        );
         await File.WriteAllTextAsync(ConfigPath, original);
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
@@ -215,13 +235,22 @@ public sealed class CodexMcpConfigWriterTests
         string updated = await File.ReadAllTextAsync(ConfigPath);
         Assert.Multiple(() =>
         {
-            Assert.That(updated, Does.Contain($"[mcp_servers.beutl-agent]{newline}command = \"beutl-mcp\"{newline}args = []{newline}"));
-            Assert.That(updated, Does.Contain($"[mcp_servers.beutl-agent.env]{newline}BEUTL_HOME = \"/home/user/.beutl\"{newline}"));
+            Assert.That(
+                updated,
+                Does.Contain($"[mcp_servers.beutl-agent]{newline}command = \"beutl-mcp\"{newline}args = []{newline}")
+            );
+            Assert.That(
+                updated,
+                Does.Contain($"[mcp_servers.beutl-agent.env]{newline}BEUTL_HOME = \"/home/user/.beutl\"{newline}")
+            );
             Assert.That(updated, Does.Not.Contain("mcp_servers.beutl-agent.command ="));
             Assert.That(updated, Does.Not.Contain("BEUTL_WORKSPACE"));
             Assert.That(updated, Does.Contain($"model = 'custom-model'{newline}{newline}{newline}"));
             Assert.That(updated, Does.Contain("# Keep this comment"));
-            Assert.That(updated, Does.Contain($"[mcp_servers.other]{newline}command   = 'keep this'{newline}{newline}"));
+            Assert.That(
+                updated,
+                Does.Contain($"[mcp_servers.other]{newline}command   = 'keep this'{newline}{newline}")
+            );
         });
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
@@ -237,48 +266,56 @@ public sealed class CodexMcpConfigWriterTests
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
 
-        Assert.That(await File.ReadAllTextAsync(ConfigPath), Is.EqualTo(original
-            + "[mcp_servers.beutl-agent.env]\nBEUTL_HOME = \"/home/user/.beutl\"\n"));
+        Assert.That(
+            await File.ReadAllTextAsync(ConfigPath),
+            Is.EqualTo(original + "[mcp_servers.beutl-agent.env]\nBEUTL_HOME = \"/home/user/.beutl\"\n")
+        );
     }
 
     [TestCase("\n")]
     [TestCase("\r\n")]
     public async Task New_server_tables_follow_the_last_existing_mcp_table_before_other_settings(string newline)
     {
-        string prefix = string.Join(newline,
-        [
-            "model = 'custom'",
-            "",
-            "[mcp_servers.first]",
-            "command = 'first'",
-            "",
-            "[features]",
-            "enabled = true",
-            "",
-            "[\"mcp_servers\".\"last.server\"]",
-            "url = 'https://example.com/mcp'",
-            "",
-            "[mcp_servers.\"last.server\".http_headers]",
-            "Existing = 'keep this' # Existing header",
-            "",
-        ]);
-        string suffix = string.Join(newline,
-        [
-            "", "",
-            "# Project settings stay with their table",
-            "[projects.\"/work/example\"]",
-            "trust_level = 'trusted'",
-            "",
-            "[other]",
-            "description = '[mcp_servers.fake]'",
-            "",
-        ]);
+        string prefix = string.Join(
+            newline,
+            [
+                "model = 'custom'",
+                "",
+                "[mcp_servers.first]",
+                "command = 'first'",
+                "",
+                "[features]",
+                "enabled = true",
+                "",
+                "[\"mcp_servers\".\"last.server\"]",
+                "url = 'https://example.com/mcp'",
+                "",
+                "[mcp_servers.\"last.server\".http_headers]",
+                "Existing = 'keep this' # Existing header",
+                "",
+            ]
+        );
+        string suffix = string.Join(
+            newline,
+            [
+                "",
+                "",
+                "# Project settings stay with their table",
+                "[projects.\"/work/example\"]",
+                "trust_level = 'trusted'",
+                "",
+                "[other]",
+                "description = '[mcp_servers.fake]'",
+                "",
+            ]
+        );
         await File.WriteAllTextAsync(ConfigPath, prefix + suffix);
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
 
-        string inserted = $"{newline}[mcp_servers.beutl-agent]{newline}command = \"beutl-mcp\"{newline}args = []{newline}"
-                          + $"{newline}[mcp_servers.beutl-agent.env]{newline}BEUTL_HOME = \"/home/user/.beutl\"{newline}";
+        string inserted =
+            $"{newline}[mcp_servers.beutl-agent]{newline}command = \"beutl-mcp\"{newline}args = []{newline}"
+            + $"{newline}[mcp_servers.beutl-agent.env]{newline}BEUTL_HOME = \"/home/user/.beutl\"{newline}";
         string expected = prefix + inserted + suffix;
         Assert.That(await File.ReadAllTextAsync(ConfigPath), Is.EqualTo(expected));
 
@@ -290,7 +327,8 @@ public sealed class CodexMcpConfigWriterTests
     [Test]
     public async Task New_env_table_follows_an_updated_server_before_the_next_settings_table()
     {
-        const string original = "[mcp_servers.beutl-agent]\ncommand = 'old'\n\n# Project settings\n[projects.example]\ntrust_level = 'trusted'\n";
+        const string original =
+            "[mcp_servers.beutl-agent]\ncommand = 'old'\n\n# Project settings\n[projects.example]\ntrust_level = 'trusted'\n";
         await File.WriteAllTextAsync(ConfigPath, original);
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
@@ -326,7 +364,10 @@ public sealed class CodexMcpConfigWriterTests
 
         string updated = await File.ReadAllTextAsync(ConfigPath);
         Assert.That(updated, Does.StartWith(original));
-        Assert.That(updated.IndexOf("[mcp_servers.beutl-agent]", StringComparison.Ordinal), Is.GreaterThanOrEqualTo(original.Length));
+        Assert.That(
+            updated.IndexOf("[mcp_servers.beutl-agent]", StringComparison.Ordinal),
+            Is.GreaterThanOrEqualTo(original.Length)
+        );
         var servers = (TomlTable)TomlSerializer.Deserialize<TomlTable>(updated)!["mcp_servers"];
         Assert.That(Server(servers)["command"], Is.EqualTo(ServerCommand));
     }
@@ -335,27 +376,33 @@ public sealed class CodexMcpConfigWriterTests
     [TestCase("\r\n")]
     public async Task Reinstall_changes_only_values_and_preserves_blank_lines_and_formatting(string newline)
     {
-        string original = string.Join(newline,
-        [
-            "# User settings 日本語 🎬",
-            "model   = 'custom-model'   # Keep spacing",
-            "", "",
-            "[mcp_servers.other]",
-            "args = [ 'one',  'two' ]",
-            "command = 'other'",
-            "",
-            "# Beutl server",
-            "[mcp_servers.\"beutl-agent\"]  # Keep header",
-            "command  = \"old-command\"   # Keep comment",
-            "args = []",
-            "", "",
-            "[mcp_servers.'beutl-agent'.env]",
-            "BEUTL_HOME = \"/old/home\"",
-            "", "",
-            "[projects.\"/work/a.b\"]",
-            "trust_level  = 'trusted'",
-            "", "",
-        ]);
+        string original = string.Join(
+            newline,
+            [
+                "# User settings 日本語 🎬",
+                "model   = 'custom-model'   # Keep spacing",
+                "",
+                "",
+                "[mcp_servers.other]",
+                "args = [ 'one',  'two' ]",
+                "command = 'other'",
+                "",
+                "# Beutl server",
+                "[mcp_servers.\"beutl-agent\"]  # Keep header",
+                "command  = \"old-command\"   # Keep comment",
+                "args = []",
+                "",
+                "",
+                "[mcp_servers.'beutl-agent'.env]",
+                "BEUTL_HOME = \"/old/home\"",
+                "",
+                "",
+                "[projects.\"/work/a.b\"]",
+                "trust_level  = 'trusted'",
+                "",
+                "",
+            ]
+        );
         await File.WriteAllTextAsync(ConfigPath, original);
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
@@ -367,13 +414,18 @@ public sealed class CodexMcpConfigWriterTests
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
 
-        Assert.That(await File.ReadAllTextAsync(ConfigPath), Is.EqualTo(expected), "Reinstalling unchanged settings must preserve the entire file.");
+        Assert.That(
+            await File.ReadAllTextAsync(ConfigPath),
+            Is.EqualTo(expected),
+            "Reinstalling unchanged settings must preserve the entire file."
+        );
     }
 
     [Test]
     public async Task Adding_a_server_preserves_all_existing_text()
     {
-        const string original = "# Keep this header\n\nmodel = 'custom'\n\n\n[mcp_servers.other]\ncommand   = 'other'\n\n# Footer\n";
+        const string original =
+            "# Keep this header\n\nmodel = 'custom'\n\n\n[mcp_servers.other]\ncommand   = 'other'\n\n# Footer\n";
         await File.WriteAllTextAsync(ConfigPath, original);
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
@@ -384,23 +436,30 @@ public sealed class CodexMcpConfigWriterTests
         Assert.That(updated, Does.EndWith("\n\n# Footer\n"));
     }
 
-    [TestCase("mcp_servers = { other = { command = 'other' },  beutl-agent = { command = \"old-command\", args = [], env = { BEUTL_HOME = \"/old/home\" } } }\n\n")]
+    [TestCase(
+        "mcp_servers = { other = { command = 'other' },  beutl-agent = { command = \"old-command\", args = [], env = { BEUTL_HOME = \"/old/home\" } } }\n\n"
+    )]
     public async Task Inline_server_updates_preserve_original_spacing(string original)
     {
         await File.WriteAllTextAsync(ConfigPath, original);
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
 
-        Assert.That(await File.ReadAllTextAsync(ConfigPath), Is.EqualTo(original
-            .Replace("\"old-command\"", "\"beutl-mcp\"")
-            .Replace("\"/old/home\"", "\"/home/user/.beutl\"")));
+        Assert.That(
+            await File.ReadAllTextAsync(ConfigPath),
+            Is.EqualTo(
+                original.Replace("\"old-command\"", "\"beutl-mcp\"").Replace("\"/old/home\"", "\"/home/user/.beutl\"")
+            )
+        );
     }
 
     [TestCase("model = 'custom' # No final newline")]
     [TestCase("# Header\n\n[mcp_servers.beutl-agent]")]
     [TestCase("# Header\n\nmcp_servers = { }")]
     [TestCase("[mcp_servers.beutl-agent.env]\n# Keep this comment")]
-    [TestCase("mcp_servers.beutl-agent = { url = 'http://127.0.0.1:59737/mcp', http_headers = { Authorization = 'Bearer old-token' } }")]
+    [TestCase(
+        "mcp_servers.beutl-agent = { url = 'http://127.0.0.1:59737/mcp', http_headers = { Authorization = 'Bearer old-token' } }"
+    )]
     [TestCase("mcp_servers.beutl-agent = { command = 'old', url = 'http://127.0.0.1:59737/mcp' }")]
     [TestCase("mcp_servers.beutl-agent = { command = 'old', args = ['--x'], env = { OLD = 'value' } }")]
     public async Task Additions_and_transport_changes_are_valid_and_idempotent(string original)
@@ -421,8 +480,11 @@ public sealed class CodexMcpConfigWriterTests
             Assert.That(server.ContainsKey("url"), Is.False);
             Assert.That(server.ContainsKey("http_headers"), Is.False);
             Assert.That(updated, Does.Not.Contain("old-token"));
-            Assert.That(System.Text.RegularExpressions.Regex.IsMatch(updated, @",\s*}"), Is.False,
-                "Do not leave a trailing comma when removing inline settings; older TOML readers reject it.");
+            Assert.That(
+                System.Text.RegularExpressions.Regex.IsMatch(updated, @",\s*}"),
+                Is.False,
+                "Do not leave a trailing comma when removing inline settings; older TOML readers reject it."
+            );
         });
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
@@ -453,13 +515,18 @@ public sealed class CodexMcpConfigWriterTests
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
 
-        Assert.That(await File.ReadAllTextAsync(ConfigPath), Is.EqualTo(original.Replace("\"/old/home\"", "\"/home/user/.beutl\"")));
+        Assert.That(
+            await File.ReadAllTextAsync(ConfigPath),
+            Is.EqualTo(original.Replace("\"/old/home\"", "\"/home/user/.beutl\""))
+        );
     }
 
     [Test]
     public async Task Install_preserves_user_settings_and_foreign_servers_and_replaces_only_its_own_entry()
     {
-        await File.WriteAllTextAsync(ConfigPath, """
+        await File.WriteAllTextAsync(
+            ConfigPath,
+            """
             # User settings
             model = "custom-model" # Keep this choice
             [mcp_servers.other]
@@ -477,7 +544,8 @@ public sealed class CodexMcpConfigWriterTests
             OLD = "obsolete"
             [projects."/work/a.b"]
             trust_level = "trusted"
-            """);
+            """
+        );
 
         AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(Options, []);
         // A reinstall updates the profile rather than duplicating the TOML table.
@@ -513,14 +581,18 @@ public sealed class CodexMcpConfigWriterTests
     public async Task Fresh_install_escapes_arguments_and_writes_the_environment()
     {
         string[] arguments = ["--path", "a path with spaces", "quoted \"text\"", @"C:\video\日本語", "line\nbreak"];
-        await AgentToolkitInstaller.InstallAsync(Options with
-        {
-            McpCommand = @"C:\Program Files\Beutl\mcp.exe",
-            McpArguments = arguments,
-            McpEnvironment = new Dictionary<string, string> { ["EXTRA"] = "value", ["BEUTL_HOME"] = ProfileHome },
-        }, []);
+        await AgentToolkitInstaller.InstallAsync(
+            Options with
+            {
+                McpCommand = @"C:\Program Files\Beutl\mcp.exe",
+                McpArguments = arguments,
+                McpEnvironment = new Dictionary<string, string> { ["EXTRA"] = "value", ["BEUTL_HOME"] = ProfileHome },
+            },
+            []
+        );
 
-        var servers = (TomlTable)TomlSerializer.Deserialize<TomlTable>(await File.ReadAllTextAsync(ConfigPath))!["mcp_servers"];
+        var servers = (TomlTable)
+            TomlSerializer.Deserialize<TomlTable>(await File.ReadAllTextAsync(ConfigPath))!["mcp_servers"];
         TomlTable server = Server(servers);
         Assert.That(File.Exists(Path.Combine(_root, ".mcp.json")), Is.False);
         Assert.Multiple(() =>
@@ -543,7 +615,8 @@ public sealed class CodexMcpConfigWriterTests
 
         await AgentToolkitInstaller.InstallAsync(Options, []);
 
-        var servers = (TomlTable)TomlSerializer.Deserialize<TomlTable>(await File.ReadAllTextAsync(ConfigPath))!["mcp_servers"];
+        var servers = (TomlTable)
+            TomlSerializer.Deserialize<TomlTable>(await File.ReadAllTextAsync(ConfigPath))!["mcp_servers"];
         Assert.Multiple(() =>
         {
             Assert.That(((TomlTable)servers["other"])["url"], Is.EqualTo("https://example.com/mcp"));
@@ -566,11 +639,14 @@ public sealed class CodexMcpConfigWriterTests
     public async Task Mcp_config_can_use_a_separate_codex_home()
     {
         string codexRoot = Path.Combine(_root, "custom-codex-home");
-        AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(Options with
-        {
-            McpConfigRoot = codexRoot,
-            McpConfigFileName = "config.toml",
-        }, []);
+        AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(
+            Options with
+            {
+                McpConfigRoot = codexRoot,
+                McpConfigFileName = "config.toml",
+            },
+            []
+        );
 
         string configPath = Path.Combine(codexRoot, "config.toml");
         Assert.That(result.InstalledFiles, Is.EqualTo(new[] { configPath }));

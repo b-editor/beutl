@@ -18,8 +18,10 @@ internal sealed partial class LoadedProjects
 
     private readonly ILogger _logger = Log.CreateLogger<LoadedProjects>();
     private readonly BeutlApplication _app;
+
     // The windows in the order they were current, the current one last. One that was never current is at the front.
     private readonly List<ProjectSessionRegistry> _registries = [];
+
     // The window the user is in, once whoever owns the windows has said so.
     private ProjectSessionRegistry? _userWindow;
 
@@ -57,8 +59,8 @@ internal sealed partial class LoadedProjects
 
     // The files of the projects that the windows show, one for each window that shows one, in the order the windows were
     // current, the current one last.
-    internal IEnumerable<string> ShownProjectFiles
-        => _registries.Select(static registry => registry.ActiveSession.Value?.FilePath).OfType<string>();
+    internal IEnumerable<string> ShownProjectFiles =>
+        _registries.Select(static registry => registry.ActiveSession.Value?.FilePath).OfType<string>();
 
     // The projects that a recovery after a crash has yet to open, on the UI thread. They stay among the projects written down
     // for the next crash until each has had its try, so that a crash while one of them opens loses none of the others.
@@ -66,8 +68,10 @@ internal sealed partial class LoadedProjects
 
     // The services of the windows other than asking.
     internal IEnumerable<(ProjectService Projects, EditorService Editors)> GetServicesOfOthers(
-        ProjectSessionRegistry asking)
-        => _registries.Where(registry => !ReferenceEquals(registry, asking))
+        ProjectSessionRegistry asking
+    ) =>
+        _registries
+            .Where(registry => !ReferenceEquals(registry, asking))
             .SelectMany(static registry => registry.Services);
 
     // Makes registry the current window, as the one the user is in. Whoever owns the windows calls it when the user

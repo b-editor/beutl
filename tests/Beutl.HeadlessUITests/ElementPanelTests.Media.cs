@@ -35,7 +35,9 @@ public sealed partial class ElementPanelTests
             using (SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100))
                 File.WriteAllBytes(path, data.ToArray());
 
-            using Panel_ panel = await Panel_.OpenAsync(() => new SourceImage { Source = { Value = Read<ImageSource>(path) } });
+            using Panel_ panel = await Panel_.OpenAsync(() =>
+                new SourceImage { Source = { Value = Read<ImageSource>(path) } }
+            );
             IProperty<ImageSource?> source = ((SourceImage)panel.Object).Source;
             var field = (StorageFileEditor)panel.Field(source);
             await HeadlessTestHelpers.WaitUntilAsync(() => field.Details is not null);
@@ -63,11 +65,16 @@ public sealed partial class ElementPanelTests
         {
             // A name that would be another one as an address.
             string drawing = Path.Combine(folder.FullName, "50%20off.svg");
-            File.WriteAllText(drawing, "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='red'/></svg>");
+            File.WriteAllText(
+                drawing,
+                "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='red'/></svg>"
+            );
             string broken = Path.Combine(folder.FullName, "broken.png");
             File.WriteAllText(broken, "This is no picture.");
 
-            using Panel_ panel = await Panel_.OpenAsync(() => new SourceImage { Source = { Value = Read<ImageSource>(drawing) } });
+            using Panel_ panel = await Panel_.OpenAsync(() =>
+                new SourceImage { Source = { Value = Read<ImageSource>(drawing) } }
+            );
             IProperty<ImageSource?> source = ((SourceImage)panel.Object).Source;
             var field = (StorageFileEditor)panel.Field(source);
             await HeadlessTestHelpers.WaitUntilAsync(() => field.Details is not null);
@@ -102,13 +109,19 @@ public sealed partial class ElementPanelTests
 
             using Panel_ panel = await Panel_.OpenAsync(
                 () => new SourceImage { Source = { Value = Read<ImageSource>(paths[0]) } },
-                () => new SourceImage { Source = { Value = Read<ImageSource>(paths[1]) } });
+                () => new SourceImage { Source = { Value = Read<ImageSource>(paths[1]) } }
+            );
             var field = (StorageFileEditor)panel.Field(((SourceImage)panel.Object).Source);
-            Assert.That((field.Preview, PropertyFieldPanel.GetMixedText(field)), Is.EqualTo(((object?)null, Strings.PropertyPanel_Mixed)));
+            Assert.That(
+                (field.Preview, PropertyFieldPanel.GetMixedText(field)),
+                Is.EqualTo(((object?)null, Strings.PropertyPanel_Mixed))
+            );
 
             ((SourceImage)panel.Elements[1].Objects[0]).Source.Value = Read<ImageSource>(paths[0]);
             panel.Tab.MultipleElements.Value!.Refresh();
-            await HeadlessTestHelpers.WaitUntilAsync(() => ((StorageFileEditor)panel.Field(((SourceImage)panel.Object).Source)).Preview is not null);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                ((StorageFileEditor)panel.Field(((SourceImage)panel.Object).Source)).Preview is not null
+            );
         }
         finally
         {
@@ -129,8 +142,12 @@ public sealed partial class ElementPanelTests
             string path = Path.Combine(folder.FullName, "sound" + LateDecoder.Extension);
             WriteWave(path, seconds: 1);
             TestShell.Decoders.Register(decoder);
-            using Panel_ panel = await Panel_.OpenAsync(
-                [.. Enumerable.Repeat<Func<EngineObject>>(() => new SourceSound { Source = { Value = Read<SoundSource>(path) } }, count)]);
+            using Panel_ panel = await Panel_.OpenAsync([
+                .. Enumerable.Repeat<Func<EngineObject>>(
+                    () => new SourceSound { Source = { Value = Read<SoundSource>(path) } },
+                    count
+                ),
+            ]);
             var field = (StorageFileEditor)panel.Field(((SourceSound)panel.Object).Source);
             await panel.RestAsync();
             Assert.That(field.Preview, hasWaveform ? Is.Not.Null : Is.Null);
@@ -152,7 +169,9 @@ public sealed partial class ElementPanelTests
             string path = Path.Combine(folder.FullName, "sound" + LateDecoder.Extension);
             WriteWave(path, seconds: 4);
             // The element is two seconds long.
-            using Panel_ panel = await Panel_.OpenAsync(() => new SourceSound { Source = { Value = Read<SoundSource>(path) } });
+            using Panel_ panel = await Panel_.OpenAsync(() =>
+                new SourceSound { Source = { Value = Read<SoundSource>(path) } }
+            );
             var sound = (SourceSound)panel.Object;
             var field = (StorageFileEditor)panel.Field(sound.Source);
             await HeadlessTestHelpers.WaitUntilAsync(() => field.Preview is null);
@@ -193,7 +212,8 @@ public sealed partial class ElementPanelTests
 
         static string Seconds(string seconds) => string.Format(Strings.PropertyPanel_Seconds, seconds);
 
-        static string Used(string seconds) => string.Format(Strings.PropertyPanel_UsedLength, Seconds("4"), Seconds(seconds));
+        static string Used(string seconds) =>
+            string.Format(Strings.PropertyPanel_UsedLength, Seconds("4"), Seconds(seconds));
     }
 
     [AvaloniaTest]
@@ -210,7 +230,9 @@ public sealed partial class ElementPanelTests
 
         Animate(video.IsLoop, (0, true), (1, false));
         Assert.That(Describe(), Is.EqualTo(whole));
-        ((IAnimatablePropertyAdapter)PropertyAdapters.PropertyAdapterFactory.CreateAdapter(video.IsLoop, video)).Animation = null;
+        (
+            (IAnimatablePropertyAdapter)PropertyAdapters.PropertyAdapterFactory.CreateAdapter(video.IsLoop, video)
+        ).Animation = null;
         Assert.That(Describe(), Is.EqualTo(Used("2")));
 
         element.AddObject(new DrawableTimeController());
@@ -218,7 +240,12 @@ public sealed partial class ElementPanelTests
 
         string Describe() => MediaFieldPreview.Describe(MediaTime.FromSeconds(4), element, video);
 
-        string Used(string seconds) => string.Format(Strings.PropertyPanel_UsedLength, whole, string.Format(Strings.PropertyPanel_Seconds, seconds));
+        string Used(string seconds) =>
+            string.Format(
+                Strings.PropertyPanel_UsedLength,
+                whole,
+                string.Format(Strings.PropertyPanel_Seconds, seconds)
+            );
     }
 
     // The file of a sound can be that of a video, whose size the file browser shows.
@@ -244,8 +271,9 @@ public sealed partial class ElementPanelTests
         }
     }
 
-    private static string? DetailsOf(StorageFileEditor field)
-        => field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Details") is { IsEffectivelyVisible: true } details
+    private static string? DetailsOf(StorageFileEditor field) =>
+        field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Details")
+            is { IsEffectivelyVisible: true } details
             ? details.Text
             : null;
 

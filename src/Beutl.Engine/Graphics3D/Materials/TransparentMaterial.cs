@@ -45,7 +45,10 @@ public sealed partial class TransparentMaterial : Material3D
     /// Gets the index of refraction (1.0-2.5). Higher values increase edge reflection
     /// and bend light when there is thickness.
     /// </summary>
-    [Display(Name = nameof(GraphicsStrings.TransparentMaterial_IndexOfRefraction), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.TransparentMaterial_IndexOfRefraction),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(1f, 2.5f), NumberStep(0.1, 0.01)]
     public IExpressionProperty<float> IndexOfRefraction { get; } = Property.CreateAnimatable(1.5f);
 
@@ -55,7 +58,8 @@ public sealed partial class TransparentMaterial : Material3D
     [Display(
         Name = nameof(GraphicsStrings.TransparentMaterial_Thickness),
         Description = nameof(GraphicsStrings.TransparentMaterial_Thickness_Description),
-        ResourceType = typeof(GraphicsStrings))]
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0f, float.MaxValue), NumberStep(1, 0.1)]
     public IExpressionProperty<float> Thickness { get; } = Property.CreateAnimatable(0f);
 
@@ -84,7 +88,16 @@ public sealed partial class TransparentMaterial : Material3D
         private const float NarrowBlurRoughness = 0.2f;
 
         private readonly MaterialPipelineState[] _pipelineStates =
-            [new(), new(), new(), new(), new(), new(), new(), new()];
+        [
+            new(),
+            new(),
+            new(),
+            new(),
+            new(),
+            new(),
+            new(),
+            new(),
+        ];
         private IRenderPass3D? _pipelineRenderPass;
         private int _currentVariant;
 
@@ -162,7 +175,10 @@ public sealed partial class TransparentMaterial : Material3D
                 FragmentShaderSource(variant),
                 textureCount,
                 options,
-                [[255, 255, 255, 255]]);
+                [
+                    [255, 255, 255, 255],
+                ]
+            );
             state.CreateEnvironmentFallbacks(context.GraphicsContext);
 
             IsPipelineInitialized = true;
@@ -180,8 +196,8 @@ public sealed partial class TransparentMaterial : Material3D
             var graphicsContext = context.GraphicsContext;
 
             ITexture2D? colorTex = MaterialGpuResources.ResolveColorMap(context, ColorMap, out bool colorFromPart);
-            int hasTexture = (colorTex != null ? 1 : 0) | (colorFromPart ? 2 : 0)
-                | (context.ReadsPartColorMapWhereCovered ? 4 : 0);
+            int hasTexture =
+                (colorTex != null ? 1 : 0) | (colorFromPart ? 2 : 0) | (context.ReadsPartColorMapWhereCovered ? 4 : 0);
             ITextureCubeArray? environmentPrefiltered = context.EnvironmentPrefiltered;
             ITextureCube? environmentIrradiance = context.EnvironmentIrradiance;
             bool hasEnvironment = environmentPrefiltered is not null && environmentIrradiance is not null;
@@ -238,15 +254,16 @@ public sealed partial class TransparentMaterial : Material3D
         [StructLayout(LayoutKind.Sequential)]
         private struct TransparentMaterialUBO
         {
-            public Matrix4x4 Model;          // 64 bytes
-            public Matrix4x4 View;           // 64 bytes
-            public Matrix4x4 Projection;     // 64 bytes
-            public Vector4 CameraPosition;   // 16 bytes
-            public Vector4 BaseColor;        // 16 bytes
-            public Vector4 AmbientColor;     // 16 bytes
-            public float Opacity;            // 4 bytes
-            public float IndexOfRefraction;  // 4 bytes
-            public float Roughness;          // 4 bytes
+            public Matrix4x4 Model; // 64 bytes
+            public Matrix4x4 View; // 64 bytes
+            public Matrix4x4 Projection; // 64 bytes
+            public Vector4 CameraPosition; // 16 bytes
+            public Vector4 BaseColor; // 16 bytes
+            public Vector4 AmbientColor; // 16 bytes
+            public float Opacity; // 4 bytes
+            public float IndexOfRefraction; // 4 bytes
+            public float Roughness; // 4 bytes
+
             // 4 bytes, bit flags: 1=color map, 2=the map is the part's, whose alpha is coverage, 4=and is always read
             // where the part covers the pixel, 8=environment maps, 16=smaller copies of the background
             public int HasTexture;

@@ -56,7 +56,9 @@ public class TrimTimeControllerTests
         double[] localSamples = [0, 0.5, 1.5];
         double[] shiftedPlayback = localSamples.Select(t => ReadPosition(controller, 5 + t + 0.25)).ToArray();
         MediaTime clamped = SlippableMedia.ClampSharedDelta(targets, Seconds(1));
-        MediaTime? maximumDuration = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration();
+        MediaTime? maximumDuration = SlippableMedia
+            .CreateResizeConstraints(element, decoders: _decoders)
+            .GetMaximumDuration();
 
         Assert.Multiple(() =>
         {
@@ -77,8 +79,11 @@ public class TrimTimeControllerTests
             Assert.That(element.Length.Value, Is.EqualTo(Seconds(2)));
             for (int i = 0; i < localSamples.Length; i++)
             {
-                Assert.That(ReadPosition(controller, 5 + localSamples[i]),
-                    Is.EqualTo(shiftedPlayback[i]).Within(0.000001), $"Playback at local {localSamples[i]}s");
+                Assert.That(
+                    ReadPosition(controller, 5 + localSamples[i]),
+                    Is.EqualTo(shiftedPlayback[i]).Within(0.000001),
+                    $"Playback at local {localSamples[i]}s"
+                );
             }
         });
     }
@@ -162,7 +167,9 @@ public class TrimTimeControllerTests
         // Reversed 200% playback needs -2s source per +1s timeline. The 1s source
         // offset therefore permits only +0.5s before the offset would become negative.
         MediaTime clamped = SlippableMedia.ClampSharedDelta(
-            SlippableMedia.Collect(element, decoders: _decoders), Seconds(1));
+            SlippableMedia.Collect(element, decoders: _decoders),
+            Seconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -194,7 +201,9 @@ public class TrimTimeControllerTests
         // Window endpoints both wrap to source 2s, but interior frames approach 4s.
         // Only +1s source remains, permitting +0.5s rather than the requested +0.75s.
         MediaTime clamped = SlippableMedia.ClampSharedDelta(
-            SlippableMedia.Collect(element, decoders: _decoders), Seconds(0.75));
+            SlippableMedia.Collect(element, decoders: _decoders),
+            Seconds(0.75)
+        );
 
         Assert.Multiple(() =>
         {
@@ -217,7 +226,11 @@ public class TrimTimeControllerTests
     [TestCase(true, false, -1d, 1d)]
     [TestCase(false, true, 5d, 5d)]
     public void Slip_HeldControllerFrame_DoesNotChangeOffsetOrCommit(
-        bool holdFirst, bool holdLast, double controllerOffset, double expectedPosition)
+        bool holdFirst,
+        bool holdLast,
+        double controllerOffset,
+        double expectedPosition
+    )
     {
         var video = CreateVideo(6, offsetSeconds: 1);
         video.IsTimeAnchor.Value = true;
@@ -252,12 +265,14 @@ public class TrimTimeControllerTests
         video.IsTimeAnchor.Value = true;
         video.TimeRange.Value = new TimeRange(Seconds(5), Seconds(2));
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = false } };
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 100 },
-            Easing = { Value = new LinearEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         video.Speed.SetKeyFrameAnimation(animation);
         var controller = CreateController(video, offsetSeconds: -1.5);
         controller.TimeRange.Value = new TimeRange(Seconds(5), Seconds(2));
@@ -272,7 +287,9 @@ public class TrimTimeControllerTests
             Assert.That(ReadPosition(controller, 7), Is.EqualTo(1.5).Within(0.000001));
         });
 
-        MediaTime? maximumDuration = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration();
+        MediaTime? maximumDuration = SlippableMedia
+            .CreateResizeConstraints(element, decoders: _decoders)
+            .GetMaximumDuration();
 
         Assert.Multiple(() =>
         {
@@ -318,7 +335,7 @@ public class TrimTimeControllerTests
         var controller = new DrawableTimeController
         {
             Speed = { Value = 200 },
-            OffsetPosition = { Value = Seconds(0.25) }
+            OffsetPosition = { Value = Seconds(0.25) },
         };
         element.Objects.Add(controller);
         using var compositor = CreateCompositor(_harness.Scene);
@@ -333,13 +350,19 @@ public class TrimTimeControllerTests
 
         var targets = SlippableMedia.Collect(element, decoders: _decoders);
         MediaTime clamped = SlippableMedia.ClampSharedDelta(targets, Seconds(1));
-        MediaTime? maximumDuration = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration();
+        MediaTime? maximumDuration = SlippableMedia
+            .CreateResizeConstraints(element, decoders: _decoders)
+            .GetMaximumDuration();
         double beforeShiftedStart = ReadFlowPosition(0.25);
 
         Assert.Multiple(() =>
         {
             Assert.That(controller.Target.Value, Is.Null);
-            Assert.That(targets, Has.Count.EqualTo(1), "The consumed video must not also be collected without its controller.");
+            Assert.That(
+                targets,
+                Has.Count.EqualTo(1),
+                "The consumed video must not also be collected without its controller."
+            );
             Assert.That(ReadFlowPosition(0), Is.EqualTo(0.5).Within(0.000001));
             Assert.That(beforeShiftedStart, Is.EqualTo(1).Within(0.000001));
             Assert.That(clamped.ToSeconds(), Is.EqualTo(0.25).Within(0.000001));
@@ -381,8 +404,10 @@ public class TrimTimeControllerTests
             Assert.That(group.Children, Is.Empty);
             Assert.That(controller.Target.Value, Is.Null);
             Assert.That(targets, Has.Count.EqualTo(2));
-            Assert.That(targets.Select(target => target.Offset),
-                Is.EquivalentTo(new[] { first.OffsetPosition, second.OffsetPosition }));
+            Assert.That(
+                targets.Select(target => target.Offset),
+                Is.EquivalentTo(new[] { first.OffsetPosition, second.OffsetPosition })
+            );
             Assert.That(first.OffsetPosition.Value, Is.EqualTo(Seconds(2)));
             Assert.That(second.OffsetPosition.Value, Is.EqualTo(Seconds(2)));
             Assert.That(element.Start.Value, Is.EqualTo(Seconds(5)));
@@ -396,11 +421,7 @@ public class TrimTimeControllerTests
     {
         var video = CreateVideo(4);
         Element element = AddElement(5, 2, video);
-        var controller = new DrawableTimeController
-        {
-            IsEnabled = { Value = false },
-            Speed = { Value = 50 }
-        };
+        var controller = new DrawableTimeController { IsEnabled = { Value = false }, Speed = { Value = 50 } };
         element.Objects.Add(controller);
         int before = _harness.History.UndoCount;
         var targets = SlippableMedia.Collect(element, decoders: _decoders);
@@ -419,12 +440,18 @@ public class TrimTimeControllerTests
             Assert.That(targets, Has.Count.EqualTo(1));
             Assert.That(clamped.ToSeconds(), Is.EqualTo(2).Within(0.000001));
             Assert.That(video.OffsetPosition.Value.ToSeconds(), Is.EqualTo(2).Within(0.000001));
-            Assert.That(frame.Objects[0], Is.TypeOf<SourceVideo.Resource>(),
-                "Playback skips the disabled controller and renders the video directly.");
+            Assert.That(
+                frame.Objects[0],
+                Is.TypeOf<SourceVideo.Resource>(),
+                "Playback skips the disabled controller and renders the video directly."
+            );
             Assert.That(ReadPosition(frame.Objects[0]), Is.EqualTo(3.5).Within(0.000001));
             // The exact out-point is outside scene selection, so evaluate the same video resource path directly.
-            Assert.That(ReadPosition(video, 7), Is.EqualTo(4).Within(0.000001),
-                "Applying the disabled 50% clock would allow offset 2.5 and request source time 4.5.");
+            Assert.That(
+                ReadPosition(video, 7),
+                Is.EqualTo(4).Within(0.000001),
+                "Applying the disabled 50% clock would allow offset 2.5 and request source time 4.5."
+            );
             Assert.That(element.Start.Value, Is.EqualTo(Seconds(5)));
             Assert.That(element.Length.Value, Is.EqualTo(Seconds(2)));
             Assert.That(_harness.History.UndoCount, Is.EqualTo(before + 1));
@@ -441,7 +468,9 @@ public class TrimTimeControllerTests
 
         // SourceVideo wraps controller time 6..7 with OffsetPosition added, so no offset leaves the source.
         MediaTime clamped = SlippableMedia.ClampSharedDelta(
-            SlippableMedia.Collect(element, decoders: _decoders), Seconds(3.5));
+            SlippableMedia.Collect(element, decoders: _decoders),
+            Seconds(3.5)
+        );
 
         Assert.Multiple(() =>
         {
@@ -527,12 +556,18 @@ public class TrimTimeControllerTests
         video.IsLoop.Value = true;
         Element element = AddElement(0, 2, video);
 
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(12), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(12), 0)]
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(element.Length.Value, Is.EqualTo(Seconds(12)));
-            Assert.That(SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration(), Is.Null);
+            Assert.That(
+                SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration(),
+                Is.Null
+            );
         });
     }
 
@@ -547,7 +582,7 @@ public class TrimTimeControllerTests
         var sound = new SceneSound
         {
             ReferencedScene = { Value = new Scene { Duration = { Value = Seconds(5) } } },
-            Speed = { Value = 100 }
+            Speed = { Value = 100 },
         };
         audioElement.Objects.Add(sound);
         Element[] elements = reverseOrder ? [audioElement, videoElement] : [videoElement, audioElement];
@@ -615,19 +650,25 @@ public class TrimTimeControllerTests
     {
         var video = CreateVideo(1);
         Element element = AddElement(5, 1, video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            OffsetPosition = { Value = Seconds(4) },
-            Loop = { Value = true }
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                Speed = { Value = 50 },
+                OffsetPosition = { Value = Seconds(4) },
+                Loop = { Value = true },
+            }
+        );
         var constraints = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders);
         var service = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
         Assert.That(constraints.GetMaximumDuration()?.ToSeconds(), Is.EqualTo(2).Within(0.000001));
         // At length 1.5 the new loop period requests source 0.5..1.25, even
         // though both the original length 1 and the maximum length 2 are safe.
         MediaTime preview = constraints.ClampLength(Seconds(1.5));
-        service.Resize(_harness.Scene, [new ElementResizeRequest(element, element.Start.Value, Seconds(1.5), 0)], ripple);
+        service.Resize(
+            _harness.Scene,
+            [new ElementResizeRequest(element, element.Start.Value, Seconds(1.5), 0)],
+            ripple
+        );
         Assert.Multiple(() =>
         {
             Assert.That(preview, Is.EqualTo(Seconds(1)));
@@ -637,7 +678,9 @@ public class TrimTimeControllerTests
 
         service.Resize(_harness.Scene, [new ElementResizeRequest(element, element.Start.Value, Seconds(2), 0)], ripple);
         using var compositor = CreateCompositor(_harness.Scene);
-        CompositionFrame frame = compositor.EvaluateGraphics(element.Range.End - MediaTime.FromTimeSpan(TimeSpan.FromTicks(1)));
+        CompositionFrame frame = compositor.EvaluateGraphics(
+            element.Range.End - MediaTime.FromTimeSpan(TimeSpan.FromTicks(1))
+        );
         Assert.Multiple(() =>
         {
             Assert.That(element.Length.Value, Is.EqualTo(Seconds(2)));
@@ -649,8 +692,15 @@ public class TrimTimeControllerTests
     [TestCase(true, 9.5, 9.5, 1, 0, 10.5, 9.5)]
     [TestCase(false, -9.5, -4, 4, 15, 0, 11)]
     [TestCase(true, -9.5, -4, 4, 15, 0, 11)]
-    public void Slip_LinkedLoopingSource_DoesNotWrapTheOffsetWrite(bool reverseOrder, double requested,
-        double expectedDelta, double videoOffset, double audioOffset, double expectedVideo, double expectedAudio)
+    public void Slip_LinkedLoopingSource_DoesNotWrapTheOffsetWrite(
+        bool reverseOrder,
+        double requested,
+        double expectedDelta,
+        double videoOffset,
+        double audioOffset,
+        double expectedVideo,
+        double expectedAudio
+    )
     {
         var video = CreateVideo(5, offsetSeconds: videoOffset);
         video.IsLoop.Value = true;
@@ -659,7 +709,7 @@ public class TrimTimeControllerTests
         var audio = new SceneSound
         {
             ReferencedScene = { Value = new Scene { Duration = { Value = Seconds(30) } } },
-            OffsetPosition = { Value = Seconds(audioOffset) }
+            OffsetPosition = { Value = Seconds(audioOffset) },
         };
         audioElement.Objects.Add(audio);
         Element[] elements = reverseOrder ? [audioElement, videoElement] : [videoElement, audioElement];
@@ -690,8 +740,7 @@ public class TrimTimeControllerTests
         var resize = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
 
         bool applied = slide
-            ? resize.Slide(_harness.Scene,
-                [new(frontA, [middleA!], backA), new(frontB, [middleB!], backB)], Seconds(1))
+            ? resize.Slide(_harness.Scene, [new(frontA, [middleA!], backA), new(frontB, [middleB!], backB)], Seconds(1))
             : resize.Roll(_harness.Scene, [new(frontA, backA), new(frontB, backB)], Seconds(1));
 
         Assert.Multiple(() =>
@@ -715,9 +764,15 @@ public class TrimTimeControllerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration(), Is.Null);
+            Assert.That(
+                SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration(),
+                Is.Null
+            );
             Assert.That(SlippableMedia.HasOriginalDuration(element, decoders: _decoders), Is.True);
-            Assert.That(SlippableMedia.GetOriginalDuration(element, decoders: _decoders), Is.EqualTo(Seconds(expected)));
+            Assert.That(
+                SlippableMedia.GetOriginalDuration(element, decoders: _decoders),
+                Is.EqualTo(Seconds(expected))
+            );
         });
     }
 
@@ -727,13 +782,19 @@ public class TrimTimeControllerTests
     [TestCase(5d, 5d, false)]
     [TestCase(7d, 3d, false)]
     [TestCase(7d, 3d, true)]
-    public void OriginalDuration_LoopingVideo_CountsFromWhereTheLoopReadsTheOffset(double offset, double expected, bool animated)
+    public void OriginalDuration_LoopingVideo_CountsFromWhereTheLoopReadsTheOffset(
+        double offset,
+        double expected,
+        bool animated
+    )
     {
         var video = CreateVideo(5, offsetSeconds: offset);
         if (animated)
         {
             var animation = new KeyFrameAnimation<bool>();
-            animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = true } });
+            animation.KeyFrames.Add(
+                new KeyFrame<bool> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = true } }
+            );
             video.IsLoop.SetKeyFrameAnimation(animation);
         }
         else
@@ -764,20 +825,27 @@ public class TrimTimeControllerTests
         {
             Source =
             {
-                Value = VideoSource.Open(Path.Combine(
-                    Path.GetTempPath(), $"beutl-offline-{Guid.NewGuid():N}.mp4"))
-            }
+                Value = VideoSource.Open(Path.Combine(Path.GetTempPath(), $"beutl-offline-{Guid.NewGuid():N}.mp4")),
+            },
         };
         Element element = _harness.AddElement(MediaTime.Zero, Seconds(5));
         element.Objects.Add(video);
 
         Assert.Multiple(() =>
         {
-            Assert.That(SlippableMedia.Collect(element, decoders: _decoders).Single().Total, Is.Null,
-                "an offline source must not report a zero total duration");
-            Assert.That(SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration(), Is.Null);
-            Assert.That(SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).ClampLength(Seconds(8)),
-                Is.EqualTo(Seconds(8)));
+            Assert.That(
+                SlippableMedia.Collect(element, decoders: _decoders).Single().Total,
+                Is.Null,
+                "an offline source must not report a zero total duration"
+            );
+            Assert.That(
+                SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration(),
+                Is.Null
+            );
+            Assert.That(
+                SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).ClampLength(Seconds(8)),
+                Is.EqualTo(Seconds(8))
+            );
             Assert.That(SlippableMedia.GetOriginalDuration(element, decoders: _decoders), Is.Null);
         });
     }
@@ -787,12 +855,14 @@ public class TrimTimeControllerTests
     {
         var video = CreateVideo(1);
         Element element = AddElement(5, 1, video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            OffsetPosition = { Value = Seconds(4) },
-            Loop = { Value = true }
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                Speed = { Value = 50 },
+                OffsetPosition = { Value = Seconds(4) },
+                Loop = { Value = true },
+            }
+        );
         Element locked = _harness.AddElement(Seconds(6.5), Seconds(1));
         locked.IsLocked.Value = true;
         var service = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
@@ -816,7 +886,10 @@ public class TrimTimeControllerTests
         video.IsLoop.SetKeyFrameAnimation(animation);
         Element element = AddElement(0, 2, video);
 
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(10), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(10), 0)]
+        );
 
         Assert.That(element.Length.Value, Is.EqualTo(Seconds(5)));
     }
@@ -827,7 +900,14 @@ public class TrimTimeControllerTests
         var video = CreateVideo(1);
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 20 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = Seconds(1) }, Value = { Value = 120 }, Easing = { Value = new BackEaseIn() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = Seconds(1) },
+                Value = { Value = 120 },
+                Easing = { Value = new BackEaseIn() },
+            }
+        );
         video.Speed.SetKeyFrameAnimation(animation);
         Element element = AddElement(0, 1, video);
         int before = _harness.History.UndoCount;
@@ -842,15 +922,20 @@ public class TrimTimeControllerTests
     {
         var video = CreateVideo(1);
         Element element = AddElement(0, 1, video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            OffsetPosition = { Value = Seconds(10) },
-            Loop = { Value = true }
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                Speed = { Value = 50 },
+                OffsetPosition = { Value = Seconds(10) },
+                Loop = { Value = true },
+            }
+        );
         MediaTime? maximum = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration();
         Assert.That(maximum?.ToSeconds(), Is.GreaterThanOrEqualTo(1.6));
-        Assert.That(SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).ClampLength(Seconds(1.6)), Is.EqualTo(Seconds(1.6)));
+        Assert.That(
+            SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).ClampLength(Seconds(1.6)),
+            Is.EqualTo(Seconds(1.6))
+        );
     }
 
     [TestCase("resize")]
@@ -860,12 +945,14 @@ public class TrimTimeControllerTests
     {
         var video = CreateVideo(1);
         Element front = AddElement(0, 1, video);
-        front.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            OffsetPosition = { Value = Seconds(4) },
-            Loop = { Value = true }
-        });
+        front.Objects.Add(
+            new DrawableTimeController
+            {
+                Speed = { Value = 50 },
+                OffsetPosition = { Value = Seconds(4) },
+                Loop = { Value = true },
+            }
+        );
         var service = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
         if (mode == "resize")
             service.Resize(_harness.Scene, [new(front, front.Start.Value, Seconds(2.8), 0)]);
@@ -895,7 +982,10 @@ public class TrimTimeControllerTests
         Element element = AddElement(5, 1, video);
 
         Assert.That(ReadPosition(video, 14.5), Is.EqualTo(0.5));
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(10), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(10), 0)]
+        );
 
         Assert.That(element.Length.Value, Is.EqualTo(Seconds(10)));
     }
@@ -956,16 +1046,29 @@ public class TrimTimeControllerTests
     public void AnimatedVideoSource_RejectsOffsetWritesButAllowsResize(bool baseSource)
     {
         var video = CreateVideo(10);
-        if (!baseSource) video.Source.Value = null;
+        if (!baseSource)
+            video.Source.Value = null;
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = CreateVideo(1).Source.Value } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = CreateVideo(1).Source.Value },
+            }
+        );
         video.Source.SetKeyFrameAnimation(animation);
         Element element = AddElement(0, 0.5, video);
-        using (var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders }))
+        using (
+            var resource = (SourceVideo.Resource)
+                video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders })
+        )
             Assert.That(resource.Source!.Duration, Is.EqualTo(Seconds(1)));
 
         Assert.That(_slip.Slip(_harness.Scene, [element], Seconds(2)), Is.False);
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(2), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(2), 0)]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
@@ -992,15 +1095,17 @@ public class TrimTimeControllerTests
         _testConfiguration.EditorConfig.ClampResizeToOriginalLength.Value = clamp;
         var service = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
 
-        bool applied = mode == "roll"
-            ? service.Roll(_harness.Scene, [new(front, back)], Seconds(1))
-            : service.Slide(_harness.Scene, [new(front, [middle!], back)], Seconds(1));
+        bool applied =
+            mode == "roll"
+                ? service.Roll(_harness.Scene, [new(front, back)], Seconds(1))
+                : service.Slide(_harness.Scene, [new(front, [middle!], back)], Seconds(1));
 
         Assert.Multiple(() =>
         {
             Assert.That(applied, Is.False);
             Assert.That(front.Length.Value, Is.EqualTo(Seconds(2)));
-            if (middle != null) Assert.That(middle.Start.Value, Is.EqualTo(Seconds(2)));
+            if (middle != null)
+                Assert.That(middle.Start.Value, Is.EqualTo(Seconds(2)));
             Assert.That(back.Range, Is.EqualTo(before));
             Assert.That(backVideo.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
             Assert.That(_harness.History.UndoCount, Is.EqualTo(history));
@@ -1026,12 +1131,22 @@ public class TrimTimeControllerTests
         var video = CreateVideo(1);
         var animation = new KeyFrameAnimation<bool>();
         animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = true } });
-        animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = Seconds(10) }, Value = { Value = false }, Easing = { Value = new BackEaseOut() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<bool>
+            {
+                KeyTime = { Value = Seconds(10) },
+                Value = { Value = false },
+                Easing = { Value = new BackEaseOut() },
+            }
+        );
         video.IsLoop.SetKeyFrameAnimation(animation);
         Element element = AddElement(0, 1, video);
         Assert.That(ReadPosition(video, 7), Is.EqualTo(7));
 
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(8), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(8), 0)]
+        );
 
         Assert.That(element.Length.Value, Is.EqualTo(Seconds(1)));
     }
@@ -1052,19 +1167,38 @@ public class TrimTimeControllerTests
         presented.Objects.Add(controller);
         MediaTime start = Seconds(leftEdge ? 4 : 5);
         ElementResizeRequest[] requests = [new(owner, start, Seconds(3), 1), new(presented, start, Seconds(3), 0)];
-        if (reverseOrder) Array.Reverse(requests);
+        if (reverseOrder)
+            Array.Reverse(requests);
         using var compositor = CreateCompositor(_harness.Scene);
-        Assert.That(ReadPosition(compositor.EvaluateGraphics(owner.Start.Value).Objects.OfType<DrawableTimeController.Resource>().Single()), Is.EqualTo(4));
+        Assert.That(
+            ReadPosition(
+                compositor
+                    .EvaluateGraphics(owner.Start.Value)
+                    .Objects.OfType<DrawableTimeController.Resource>()
+                    .Single()
+            ),
+            Is.EqualTo(4)
+        );
 
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, requests);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            requests
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(owner.Start.Value, Is.EqualTo(Seconds(leftEdge ? 4.5 : 5)));
             Assert.That(owner.Length.Value, Is.EqualTo(Seconds(2.5)));
             Assert.That(presented.Range, Is.EqualTo(owner.Range));
-            Assert.That(ReadPosition(compositor.EvaluateGraphics(presented.Start.Value).Objects.OfType<DrawableTimeController.Resource>().Single()),
-                Is.EqualTo(5).Within(0.000001));
+            Assert.That(
+                ReadPosition(
+                    compositor
+                        .EvaluateGraphics(presented.Start.Value)
+                        .Objects.OfType<DrawableTimeController.Resource>()
+                        .Single()
+                ),
+                Is.EqualTo(5).Within(0.000001)
+            );
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
         });
         _harness.History.Undo();
@@ -1086,15 +1220,20 @@ public class TrimTimeControllerTests
         if (barrier)
             _harness.AddElement(Seconds(6.25), Seconds(1), 1).IsLocked.Value = true;
         else
-            owner.Objects.Add(new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = Seconds(1.5) } } } });
+            owner.Objects.Add(
+                new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = Seconds(1.5) } } } }
+            );
         Element presented = _harness.AddElement(Seconds(5), Seconds(1), 0);
         var controller = CreateController(video);
         controller.Reverse.Value = true;
         presented.Objects.Add(new PortalObject { Count = { Value = 1 } });
         presented.Objects.Add(controller);
 
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene,
-            [new(owner, owner.Start.Value, Seconds(3), 1), new(presented, presented.Start.Value, Seconds(3), 0)], ripple);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(owner, owner.Start.Value, Seconds(3), 1), new(presented, presented.Start.Value, Seconds(3), 0)],
+            ripple
+        );
 
         Assert.That(owner.Length.Value, Is.EqualTo(Seconds(barrier ? 1.25 : 1.5)));
         Assert.That(presented.Range, Is.EqualTo(owner.Range));
@@ -1108,7 +1247,8 @@ public class TrimTimeControllerTests
         AddElement(5, 1, evaluated);
         var stored = CreateVideo(20);
         var controller = CreateController(stored);
-        if (emptyStoredTarget) controller.Target.Value = null;
+        if (emptyStoredTarget)
+            controller.Target.Value = null;
         controller.Target.Expression = new ReferenceExpression<Drawable?>(evaluated.Id.Value);
         Element element = AddElement(0, 0.5, controller);
         var linkedVideo = CreateVideo(20);
@@ -1166,15 +1306,29 @@ public class TrimTimeControllerTests
         middleB.Objects.Add(new PortalObject { Count = { Value = 1 } });
         middleB.Objects.Add(controller);
         ElementSlideLane[] lanes = [new(frontA, [middleA], backA), new(frontB, [middleB], backB)];
-        if (reverseOrder) Array.Reverse(lanes);
+        if (reverseOrder)
+            Array.Reverse(lanes);
         int history = _harness.History.UndoCount;
-        MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene,
-            lanes.Select(lane => new ElementTrimPair(lane.Front, lane.Back)).ToArray(), _testConfiguration.EditorConfig, _decoders, [middleA, middleB]).Clamp(Seconds(-1));
+        MediaTime preview = ElementResizeService
+            .CreateTrimConstraints(
+                _harness.Scene,
+                lanes.Select(lane => new ElementTrimPair(lane.Front, lane.Back)).ToArray(),
+                _testConfiguration.EditorConfig,
+                _decoders,
+                [middleA, middleB]
+            )
+            .Clamp(Seconds(-1));
 
-        bool applied = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Slide(_harness.Scene, lanes, Seconds(-1));
+        bool applied = new ElementResizeService(
+            _harness.History,
+            _testConfiguration.EditorConfig,
+            decoders: _decoders
+        ).Slide(_harness.Scene, lanes, Seconds(-1));
         using var compositor = CreateCompositor(_harness.Scene);
-        var resource = compositor.EvaluateGraphics(middleB.Start.Value + Seconds(1.5)).Objects
-            .OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(middleB.Start.Value + Seconds(1.5))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         double position = ReadPosition(resource);
 
         Assert.Multiple(() =>
@@ -1206,13 +1360,31 @@ public class TrimTimeControllerTests
         frontB.Objects.Add(new PortalObject { Count = { Value = 1 } });
         frontB.Objects.Add(controller);
         ElementSlideLane[] lanes = [new(frontA, [middleA], backA), new(frontB, [middleB], backB)];
-        if (reverseOrder) Array.Reverse(lanes);
+        if (reverseOrder)
+            Array.Reverse(lanes);
 
-        MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene,
-            lanes.Select(lane => new ElementTrimPair(lane.Front, lane.Back)).ToArray(), _testConfiguration.EditorConfig, _decoders, [middleA, middleB]).Clamp(Seconds(1));
-        Assert.That(new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Slide(_harness.Scene, lanes, Seconds(1)), Is.True);
+        MediaTime preview = ElementResizeService
+            .CreateTrimConstraints(
+                _harness.Scene,
+                lanes.Select(lane => new ElementTrimPair(lane.Front, lane.Back)).ToArray(),
+                _testConfiguration.EditorConfig,
+                _decoders,
+                [middleA, middleB]
+            )
+            .Clamp(Seconds(1));
+        Assert.That(
+            new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Slide(
+                _harness.Scene,
+                lanes,
+                Seconds(1)
+            ),
+            Is.True
+        );
         using var compositor = CreateCompositor(_harness.Scene);
-        var resource = compositor.EvaluateGraphics(Seconds(4.5)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(Seconds(4.5))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         Assert.Multiple(() =>
         {
             Assert.That(frontB.Length.Value, Is.EqualTo(Seconds(6)));
@@ -1234,11 +1406,15 @@ public class TrimTimeControllerTests
         owner.ZIndex.Value = 1;
         var stored = CreateVideo(20);
         var controller = CreateController(stored, speed: 200);
-        if (emptyStoredTarget) controller.Target.Value = null;
+        if (emptyStoredTarget)
+            controller.Target.Value = null;
         Element element = AddElement(0, 1, controller);
         element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         using var compositor = CreateCompositor(_harness.Scene);
-        var resource = compositor.EvaluateGraphics(Seconds(0.5)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(Seconds(0.5))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         Assert.That(resource.Target!.GetOriginal(), Is.SameAs(imported));
 
         Assert.That(_slip.Slip(_harness.Scene, [element], Seconds(3)), Is.True);
@@ -1259,13 +1435,20 @@ public class TrimTimeControllerTests
         owner.ZIndex.Value = 1;
         var stored = CreateVideo(20);
         var controller = CreateController(stored, speed: 200);
-        if (emptyStoredTarget) controller.Target.Value = null;
+        if (emptyStoredTarget)
+            controller.Target.Value = null;
         Element element = AddElement(0, 1, controller);
         element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
 
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(5), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(5), 0)]
+        );
         using var compositor = CreateCompositor(_harness.Scene);
-        var resource = compositor.EvaluateGraphics(element.Range.End - Seconds(0.5)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(element.Range.End - Seconds(0.5))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         Assert.Multiple(() =>
         {
             Assert.That(element.Length.Value, Is.EqualTo(Seconds(5)));
@@ -1290,15 +1473,18 @@ public class TrimTimeControllerTests
         var controller = CreateController(first);
         Element element = AddElement(0, 2, controller);
         var portal = new PortalObject { Count = { Value = 1 } };
-        if (expressionCount) portal.Count.Expression = Expression.Create<int>("1");
+        if (expressionCount)
+            portal.Count.Expression = Expression.Create<int>("1");
         element.Objects.Insert(0, portal);
         var linkedVideo = CreateVideo(10);
         Element linked = AddElement(0, 2, linkedVideo);
         linked.ZIndex.Value = 2;
 
         Assert.That(_slip.Slip(_harness.Scene, [linked, element], Seconds(0.25)), Is.False);
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene,
-            [new(element, element.Start.Value, Seconds(3), 0), new(linked, linked.Start.Value, Seconds(3), 2)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(3), 0), new(linked, linked.Start.Value, Seconds(3), 2)]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(first.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
@@ -1321,10 +1507,17 @@ public class TrimTimeControllerTests
             owner.ZIndex.Value = 1;
             element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         }
-        else element.Objects.Insert(0, video);
-        element.Objects.Insert(1, new PortalObject { Clear = { Value = true }, Count = { Value = importedInput ? 1 : 0 } });
+        else
+            element.Objects.Insert(0, video);
+        element.Objects.Insert(
+            1,
+            new PortalObject { Clear = { Value = true }, Count = { Value = importedInput ? 1 : 0 } }
+        );
         using var compositor = CreateCompositor(_harness.Scene);
-        var resource = compositor.EvaluateGraphics(Seconds(0.5)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(Seconds(0.5))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         Assert.That(resource.Target, Is.Null);
 
         Assert.That(_slip.Slip(_harness.Scene, [element], Seconds(0.25)), Is.False);
@@ -1337,18 +1530,25 @@ public class TrimTimeControllerTests
     {
         var video = CreateVideo(1);
         Element element = AddElement(4, 1, video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            OffsetPosition = { Value = Seconds(4) },
-            Loop = { Value = true }
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                Speed = { Value = 50 },
+                OffsetPosition = { Value = Seconds(4) },
+                Loop = { Value = true },
+            }
+        );
         MediaTime requestedStart = Seconds(2.2);
         MediaTime end = element.Range.End;
-        MediaTime preview = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).ClampStart(requestedStart);
+        MediaTime preview = SlippableMedia
+            .CreateResizeConstraints(element, decoders: _decoders)
+            .ClampStart(requestedStart);
 
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene,
-            [new(element, requestedStart, end - requestedStart, 0)], ripple);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, requestedStart, end - requestedStart, 0)],
+            ripple
+        );
 
         Assert.Multiple(() =>
         {
@@ -1371,11 +1571,17 @@ public class TrimTimeControllerTests
         Element element = AddElement(0, 0.5, controller);
         element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         using var compositor = CreateCompositor(_harness.Scene);
-        var resource = compositor.EvaluateGraphics(Seconds(0.25)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(Seconds(0.25))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         Assert.That(resource.Target, Is.Null);
 
         Assert.That(_slip.Slip(_harness.Scene, [element], Seconds(0.25)), Is.False);
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(2), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(2), 0)]
+        );
         Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
         Assert.That(element.Length.Value, Is.EqualTo(Seconds(2)));
     }
@@ -1384,7 +1590,11 @@ public class TrimTimeControllerTests
     [TestCase(1, 2.5, 1.5)]
     [TestCase(4, 2, 1.5)]
     [TestCase(5, 2, 2.5)]
-    public void Portal_InactiveProvider_DoesNotBlockEmptyClipResize(double providerStart, double newStart, double newLength)
+    public void Portal_InactiveProvider_DoesNotBlockEmptyClipResize(
+        double providerStart,
+        double newStart,
+        double newLength
+    )
     {
         var video = CreateVideo(1);
         Element owner = AddElement(providerStart, 1, video);
@@ -1393,12 +1603,19 @@ public class TrimTimeControllerTests
         Element element = AddElement(2, 2, controller);
         element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         using var compositor = CreateCompositor(_harness.Scene);
-        Assert.That(compositor.EvaluateGraphics(Seconds(3)).Objects.OfType<DrawableTimeController.Resource>().Single().Target, Is.Null);
+        Assert.That(
+            compositor.EvaluateGraphics(Seconds(3)).Objects.OfType<DrawableTimeController.Resource>().Single().Target,
+            Is.Null
+        );
         var constraints = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders);
-        MediaTime preview = newStart == 2 ? constraints.ClampLength(Seconds(newLength)) : constraints.ClampStart(Seconds(newStart));
+        MediaTime preview =
+            newStart == 2 ? constraints.ClampLength(Seconds(newLength)) : constraints.ClampStart(Seconds(newStart));
 
         Assert.That(_slip.Slip(_harness.Scene, [element], Seconds(0.25)), Is.False);
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, Seconds(newStart), Seconds(newLength), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, Seconds(newStart), Seconds(newLength), 0)]
+        );
 
         Assert.Multiple(() =>
         {
@@ -1406,8 +1623,14 @@ public class TrimTimeControllerTests
             Assert.That(element.Start.Value, Is.EqualTo(Seconds(newStart)));
             Assert.That(element.Length.Value, Is.EqualTo(Seconds(newLength)));
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
-            Assert.That(compositor.EvaluateGraphics(element.Start.Value + new MediaTime(element.Length.Value.Flicks / 2)).Objects
-                .OfType<DrawableTimeController.Resource>().Single().Target, Is.Null);
+            Assert.That(
+                compositor
+                    .EvaluateGraphics(element.Start.Value + new MediaTime(element.Length.Value.Flicks / 2))
+                    .Objects.OfType<DrawableTimeController.Resource>()
+                    .Single()
+                    .Target,
+                Is.Null
+            );
         });
     }
 
@@ -1425,7 +1648,7 @@ public class TrimTimeControllerTests
         var sound = new SceneSound
         {
             ReferencedScene = { Value = new Scene { Duration = { Value = Seconds(20) } } },
-            OffsetPosition = { Value = Seconds(2) }
+            OffsetPosition = { Value = Seconds(2) },
         };
         owner.Objects.Add(sound);
         TimelineLayer layer = _harness.AddLayer(1);
@@ -1439,21 +1662,37 @@ public class TrimTimeControllerTests
         Element linked = AddElement(4, 2, linkedVideo);
         linked.ZIndex.Value = 2;
         using var compositor = CreateCompositor(_harness.Scene);
-        Assert.That(compositor.EvaluateGraphics(Seconds(4.5)).Objects.OfType<DrawableTimeController.Resource>()
-            .Single().Target!.GetOriginal(), Is.SameAs(video), "Locks restrict editing, not playback.");
+        Assert.That(
+            compositor
+                .EvaluateGraphics(Seconds(4.5))
+                .Objects.OfType<DrawableTimeController.Resource>()
+                .Single()
+                .Target!.GetOriginal(),
+            Is.SameAs(video),
+            "Locks restrict editing, not playback."
+        );
         var resize = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
         int history = _harness.History.UndoCount;
-        MediaTime preview = operation == "slip"
-            ? SlippableMedia.ClampSharedDelta(SlippableMedia.Collect(element, decoders: _decoders), Seconds(0.5))
-            : ElementResizeService.CreateTrimConstraints(_harness.Scene, [new(front, element)], _testConfiguration.EditorConfig,
-                _decoders, middle == null ? [] : [middle]).Clamp(Seconds(0.5));
+        MediaTime preview =
+            operation == "slip"
+                ? SlippableMedia.ClampSharedDelta(SlippableMedia.Collect(element, decoders: _decoders), Seconds(0.5))
+                : ElementResizeService
+                    .CreateTrimConstraints(
+                        _harness.Scene,
+                        [new(front, element)],
+                        _testConfiguration.EditorConfig,
+                        _decoders,
+                        middle == null ? [] : [middle]
+                    )
+                    .Clamp(Seconds(0.5));
 
-        bool Apply() => operation switch
-        {
-            "slip" => _slip.Slip(_harness.Scene, [linked, element], Seconds(0.5)),
-            "roll" => resize.Roll(_harness.Scene, [new(front, element)], Seconds(0.5)),
-            _ => resize.Slide(_harness.Scene, [new(front, [middle!], element)], Seconds(0.5))
-        };
+        bool Apply() =>
+            operation switch
+            {
+                "slip" => _slip.Slip(_harness.Scene, [linked, element], Seconds(0.5)),
+                "roll" => resize.Roll(_harness.Scene, [new(front, element)], Seconds(0.5)),
+                _ => resize.Slide(_harness.Scene, [new(front, [middle!], element)], Seconds(0.5)),
+            };
 
         bool applied = Apply();
         Assert.Multiple(() =>
@@ -1464,7 +1703,8 @@ public class TrimTimeControllerTests
             Assert.That(sound.OffsetPosition.Value, Is.EqualTo(Seconds(2)));
             Assert.That(linkedVideo.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
             Assert.That(front.Length.Value, Is.EqualTo(Seconds(operation == "slide" ? 2 : 4)));
-            if (middle != null) Assert.That(middle.Start.Value, Is.EqualTo(Seconds(2)));
+            if (middle != null)
+                Assert.That(middle.Start.Value, Is.EqualTo(Seconds(2)));
             Assert.That(element.Start.Value, Is.EqualTo(Seconds(4)));
             Assert.That(element.Length.Value, Is.EqualTo(Seconds(2)));
             Assert.That(_harness.History.UndoCount, Is.EqualTo(history));
@@ -1496,7 +1736,10 @@ public class TrimTimeControllerTests
         disabled.IsEnabled.Value = false;
         disabled.Objects.Add(new PortalObject { Count = { Value = 2 } });
         using var compositor = CreateCompositor(_harness.Scene);
-        var resource = compositor.EvaluateGraphics(Seconds(0.25)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(Seconds(0.25))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         Assert.That(resource.Target!.GetOriginal(), Is.SameAs(video));
 
         Assert.That(_slip.Slip(_harness.Scene, [element], Seconds(1)), Is.True);
@@ -1515,7 +1758,7 @@ public class TrimTimeControllerTests
         var controller = new DrawableTimeController
         {
             OffsetPosition = { Value = Seconds(10) },
-            Loop = { Value = true }
+            Loop = { Value = true },
         };
         controller.Speed.SetKeyFrameAnimation(speed);
         element.Objects.Add(controller);
@@ -1529,15 +1772,22 @@ public class TrimTimeControllerTests
             var length = new MediaTime(low + (high - low) / 2);
             MediaTime start = end - length;
             MediaTime phase = playback.Integrate(start + Seconds(10), speed) - playback.Integrate(start, speed);
-            if (phase >= length) low = length.Flicks;
-            else high = length.Flicks;
+            if (phase >= length)
+                low = length.Flicks;
+            else
+                high = length.Flicks;
         }
         var expected = new MediaTime(low);
         MediaTime requestedStart = Seconds(2.2);
-        MediaTime preview = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).ClampStart(requestedStart);
+        MediaTime preview = SlippableMedia
+            .CreateResizeConstraints(element, decoders: _decoders)
+            .ClampStart(requestedStart);
 
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene,
-            [new(element, requestedStart, end - requestedStart, 0)], ripple);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, requestedStart, end - requestedStart, 0)],
+            ripple
+        );
 
         Assert.Multiple(() =>
         {
@@ -1555,17 +1805,31 @@ public class TrimTimeControllerTests
         var video = CreateVideo(2);
         Element owner = AddElement(0, 1, video);
         owner.ZIndex.Value = 1;
-        _harness.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 0 }, IsSolo = { Value = visibility != "mute" } });
+        _harness.Scene.Layers.Add(
+            new TimelineLayer { ZIndex = { Value = 0 }, IsSolo = { Value = visibility != "mute" } }
+        );
         if (visibility != "missing-layer")
-            _harness.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = visibility == "mute" } });
+            _harness.Scene.Layers.Add(
+                new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = visibility == "mute" } }
+            );
         var controller = CreateController(video);
         Element element = AddElement(0, 0.5, controller);
         element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         using var compositor = CreateCompositor(_harness.Scene);
-        Assert.That(compositor.EvaluateGraphics(Seconds(0.25)).Objects.OfType<DrawableTimeController.Resource>().Single().Target, Is.Null);
+        Assert.That(
+            compositor
+                .EvaluateGraphics(Seconds(0.25))
+                .Objects.OfType<DrawableTimeController.Resource>()
+                .Single()
+                .Target,
+            Is.Null
+        );
 
         Assert.That(_slip.Slip(_harness.Scene, [element], Seconds(0.25)), Is.False);
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(3), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(3), 0)]
+        );
         Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
         Assert.That(element.Length.Value, Is.EqualTo(Seconds(3)));
     }
@@ -1589,7 +1853,10 @@ public class TrimTimeControllerTests
         Element linked = AddElement(3, 0.5, linkedVideo);
 
         Assert.That(_slip.Slip(_harness.Scene, [linked, element], Seconds(1)), Is.False);
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(3), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(3), 0)]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(element.Length.Value, Is.EqualTo(Seconds(3)));
@@ -1608,7 +1875,14 @@ public class TrimTimeControllerTests
         owner.ZIndex.Value = 1;
         var sound = new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = Seconds(6) } } } };
         owner.Objects.Add(sound);
-        _harness.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = videoMuted }, IsAudioMuted = { Value = !videoMuted } });
+        _harness.Scene.Layers.Add(
+            new TimelineLayer
+            {
+                ZIndex = { Value = 1 },
+                IsVideoMuted = { Value = videoMuted },
+                IsAudioMuted = { Value = !videoMuted },
+            }
+        );
         Element element = _harness.AddElement(MediaTime.Zero, Seconds(1), 0);
         element.Objects.Add(new PortalObject { Count = { Value = 1 } });
         element.Objects.Add(new DrawableTimeController());
@@ -1630,15 +1904,22 @@ public class TrimTimeControllerTests
         AddElement(0, 1, before).ZIndex.Value = 1;
         AddElement(12, 1, after).ZIndex.Value = 1;
         var active = CreateVideo(6);
-        if (hasActiveProvider) AddElement(2, 8, active).ZIndex.Value = 1;
+        if (hasActiveProvider)
+            AddElement(2, 8, active).ZIndex.Value = 1;
         Element element = AddElement(2, 2, new DrawableTimeController());
         element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         using var compositor = CreateCompositor(_harness.Scene);
-        var resource = compositor.EvaluateGraphics(Seconds(3)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(Seconds(3))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         Assert.That(resource.Target?.GetOriginal(), Is.SameAs(hasActiveProvider ? active : null));
 
         bool slipped = _slip.Slip(_harness.Scene, [element], Seconds(0.5));
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(3), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, element.Start.Value, Seconds(3), 0)]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(slipped, Is.EqualTo(hasActiveProvider));
@@ -1662,8 +1943,15 @@ public class TrimTimeControllerTests
         var resize = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
         MediaTime oldBackStart = back.Start.Value;
         _harness.History.Commit();
-        MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene, [new(front, back)], _testConfiguration.EditorConfig,
-            _decoders, middle == null ? [] : [middle]).Clamp(Seconds(0.5));
+        MediaTime preview = ElementResizeService
+            .CreateTrimConstraints(
+                _harness.Scene,
+                [new(front, back)],
+                _testConfiguration.EditorConfig,
+                _decoders,
+                middle == null ? [] : [middle]
+            )
+            .Clamp(Seconds(0.5));
 
         bool applied = slide
             ? resize.Slide(_harness.Scene, [new(front, [middle!], back)], Seconds(0.5))
@@ -1676,7 +1964,8 @@ public class TrimTimeControllerTests
             Assert.That(back.Start.Value, Is.EqualTo(oldBackStart + Seconds(0.5)));
             Assert.That(back.Length.Value, Is.EqualTo(Seconds(3.5)));
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(Seconds(1)));
-            if (middle != null) Assert.That(middle.Start.Value, Is.EqualTo(Seconds(2.5)));
+            if (middle != null)
+                Assert.That(middle.Start.Value, Is.EqualTo(Seconds(2.5)));
         });
         _harness.History.Undo();
         Assert.That(back.Start.Value, Is.EqualTo(oldBackStart));
@@ -1695,14 +1984,25 @@ public class TrimTimeControllerTests
         Element element = AddElement(leftEdge ? 4 : 0, 1, new DrawableTimeController { Speed = { Value = 200 } });
         element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         using var compositor = CreateCompositor(_harness.Scene);
-        Assert.That(compositor.EvaluateGraphics(element.Start.Value + Seconds(0.5)).Objects
-            .OfType<DrawableTimeController.Resource>().Single().Target, Is.Null);
+        Assert.That(
+            compositor
+                .EvaluateGraphics(element.Start.Value + Seconds(0.5))
+                .Objects.OfType<DrawableTimeController.Resource>()
+                .Single()
+                .Target,
+            Is.Null
+        );
         var constraints = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders);
         MediaTime preview = leftEdge ? constraints.ClampStart(Seconds(1)) : constraints.ClampLength(Seconds(5));
-        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene,
-            [new(element, Seconds(leftEdge ? 1 : 0), Seconds(leftEdge ? 4 : 5), 0)]);
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene,
+            [new(element, Seconds(leftEdge ? 1 : 0), Seconds(leftEdge ? 4 : 5), 0)]
+        );
 
-        var resource = compositor.EvaluateGraphics(Seconds(2.9)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var resource = compositor
+            .EvaluateGraphics(Seconds(2.9))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         Assert.Multiple(() =>
         {
             Assert.That(preview, Is.EqualTo(Seconds(leftEdge ? 1 : 5)));
@@ -1724,7 +2024,10 @@ public class TrimTimeControllerTests
         Element element = AddElement(0, 1, new DrawableTimeController { Speed = { Value = 200 } });
         element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
         new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
-            _harness.Scene, [new(element, Seconds(0), Seconds(5), 0)], ripple: true);
+            _harness.Scene,
+            [new(element, Seconds(0), Seconds(5), 0)],
+            ripple: true
+        );
 
         Assert.That(element.Length.Value, Is.EqualTo(Seconds(5)));
         Assert.That((clip.Start.Value, clip.Length.Value), Is.EqualTo((Seconds(6), Seconds(8))));
@@ -1746,21 +2049,27 @@ public class TrimTimeControllerTests
         return element;
     }
 
-    private static DrawableTimeController CreateController(Drawable target, float speed = 100, double offsetSeconds = 0)
-        => new()
+    private static DrawableTimeController CreateController(
+        Drawable target,
+        float speed = 100,
+        double offsetSeconds = 0
+    ) =>
+        new()
         {
             Target = { Value = target },
             Speed = { Value = speed },
-            OffsetPosition = { Value = Seconds(offsetSeconds) }
+            OffsetPosition = { Value = Seconds(offsetSeconds) },
         };
 
     private static double ReadPosition(Drawable drawable, double absoluteSeconds)
     {
-        using var resource = drawable.ToResource(new CompositionContext(Seconds(absoluteSeconds))
-        {
-            Decoders = TestMediaHelper.CreateRegistry(),
-            DisableResourceShare = true
-        });
+        using var resource = drawable.ToResource(
+            new CompositionContext(Seconds(absoluteSeconds))
+            {
+                Decoders = TestMediaHelper.CreateRegistry(),
+                DisableResourceShare = true,
+            }
+        );
         return ReadPosition(resource);
     }
 
@@ -1769,8 +2078,11 @@ public class TrimTimeControllerTests
         while (resource is DrawableTimeController.Resource controller)
         {
             Assert.That(controller.Target, Is.Not.Null, "Playback must resolve a target for every controller.");
-            Assert.That(controller.Target!.RequireOriginal().TimeRange.Value.Duration, Is.GreaterThan(MediaTime.Zero),
-                "The fixture must give every target a duration so playback evaluates the controller instead of bypassing it.");
+            Assert.That(
+                controller.Target!.RequireOriginal().TimeRange.Value.Duration,
+                Is.GreaterThan(MediaTime.Zero),
+                "The fixture must give every target a duration so playback evaluates the controller instead of bypassing it."
+            );
             resource = controller.Target!;
         }
 

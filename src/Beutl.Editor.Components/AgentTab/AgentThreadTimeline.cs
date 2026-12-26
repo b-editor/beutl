@@ -11,7 +11,8 @@ namespace Beutl.Editor.Components.AgentTab;
 internal sealed partial class AgentThreadTimeline : AgentBindable
 {
     private readonly ObservableCollection<AgentTimelineItemViewModel> _timeline = [];
-    private readonly Dictionary<(Guid? TurnId, string? ParentId, string? MessageId), AgentAssistantItem> _messages = new();
+    private readonly Dictionary<(Guid? TurnId, string? ParentId, string? MessageId), AgentAssistantItem> _messages =
+        new();
     private readonly List<AgentAssistantItem> _assistantItems = [];
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), AgentToolItem> _tools = new();
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), AgentSurfaceItem> _surfaces = new();
@@ -19,6 +20,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private readonly Dictionary<Guid, AgentPlanItem> _plans = new();
     private readonly Dictionary<Guid, AgentTurnStatsItem> _turnHeaders = new();
     private readonly Dictionary<Guid, AgentAssistantItem> _replyCandidates = new();
+
     // The turns that no message began, so there is none to send again.
     private readonly HashSet<Guid> _unaskedTurns = [];
     private readonly Func<AgentToolItem, Task>? _stopWork;
@@ -36,9 +38,18 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
 
     public ReadOnlyObservableCollection<AgentTimelineItemViewModel> Items { get; }
     public event Action? TurnLayoutChanged;
-    public AgentContextUsage? ContextUsage { get; private set => Set(ref field, value); }
+    public AgentContextUsage? ContextUsage
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
     // The last turn, when a limit of the provider's plan stopped it.
-    public Guid? LimitedTurnId { get; private set => Set(ref field, value); }
+    public Guid? LimitedTurnId
+    {
+        get;
+        private set => Set(ref field, value);
+    }
 
     public void ResetContextUsage(bool keepWindow = true)
     {
@@ -51,8 +62,18 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     // while, and the item then stands for what it echoes.
     public void ShowSending(AgentTurnRequest request)
     {
-        _sending = new AgentUserItem(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text,
-            request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes));
+        _sending = new AgentUserItem(
+            new AgentUserMessage(
+                request.ThreadId,
+                request.TurnId,
+                DateTimeOffset.UtcNow,
+                request.Text,
+                request.Attachments,
+                request.IncludeSceneContext,
+                request.Mentions,
+                request.Notes
+            )
+        );
         _timeline.Add(_sending);
     }
 
@@ -79,19 +100,22 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         }
     }
 
-    public bool ContainsTool(AgentToolItem tool)
-        => _tools.TryGetValue((tool.TurnId, tool.ToolCallId), out var current) && ReferenceEquals(current, tool);
+    public bool ContainsTool(AgentToolItem tool) =>
+        _tools.TryGetValue((tool.TurnId, tool.ToolCallId), out var current) && ReferenceEquals(current, tool);
 
-    public void Restore(IReadOnlyList<AgentTimelineEvent> entries)
-        => RestorePrepared(entries, MergeAdjacentDeltas(entries));
+    public void Restore(IReadOnlyList<AgentTimelineEvent> entries) =>
+        RestorePrepared(entries, MergeAdjacentDeltas(entries));
 
     // Applies entries that were already merged. The merge only reads the recorded events, so a caller can run
     // MergeAdjacentDeltas off the UI thread and then build the timeline items here, on the thread that owns them.
     // The original entries give an interrupted turn its real last timestamp; the merged run keeps the first one so
     // that its item starts and replays from where it began.
     // work is what still goes on in the background, whose commands have no end in the entries yet.
-    internal void RestorePrepared(IReadOnlyList<AgentTimelineEvent> entries, IReadOnlyList<AgentTimelineEvent> mergedEntries,
-        AgentBackgroundWorkChanged? work = null)
+    internal void RestorePrepared(
+        IReadOnlyList<AgentTimelineEvent> entries,
+        IReadOnlyList<AgentTimelineEvent> mergedEntries,
+        AgentBackgroundWorkChanged? work = null
+    )
     {
         Clear();
         SetInBackground(work?.Running);
@@ -129,12 +153,23 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         }
 
         // A turn the app ended during before later turns ran has no terminal event either.
-        foreach (AgentTimelineEvent end in entries
-                     .Where(entry => entry.TurnId is { } id && _turnHeaders.TryGetValue(id, out var header) && header.IsRunning)
-                     .GroupBy(entry => entry.TurnId).Select(turn => turn.Last()).ToArray())
+        foreach (
+            AgentTimelineEvent end in entries
+                .Where(entry =>
+                    entry.TurnId is { } id && _turnHeaders.TryGetValue(id, out var header) && header.IsRunning
+                )
+                .GroupBy(entry => entry.TurnId)
+                .Select(turn => turn.Last())
+                .ToArray()
+        )
             FinishActivity(end);
-        Guid?[] interrupted = [.. _tools.Values.Where(tool => tool.IsInProgress && !IsInBackground(tool))
-            .Select(tool => tool.TurnId).Distinct()];
+        Guid?[] interrupted =
+        [
+            .. _tools
+                .Values.Where(tool => tool.IsInProgress && !IsInBackground(tool))
+                .Select(tool => tool.TurnId)
+                .Distinct(),
+        ];
         foreach (Guid? turnId in interrupted)
             FinishTools(turnId, AgentToolStatus.Cancelled);
         if (interrupted.Length > 0)
@@ -170,29 +205,34 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     }
 
     // Also joins the deltas that arrive in one UI pass: see AgentThreadController.DrainPendingTimeline.
-    internal static bool CanMerge(AgentTimelineEvent first, AgentTimelineEvent next) => (first, next) switch
-    {
-        (AgentReasoningDelta a, AgentReasoningDelta b) =>
-            a.ThreadId == b.ThreadId && a.TurnId == b.TurnId && a.ParentToolCallId == b.ParentToolCallId,
-        (AgentAssistantTextDelta a, AgentAssistantTextDelta b) =>
-            a.ThreadId == b.ThreadId && a.TurnId == b.TurnId
-            && a.MessageId == b.MessageId && a.ParentToolCallId == b.ParentToolCallId,
-        _ => false
-    };
+    internal static bool CanMerge(AgentTimelineEvent first, AgentTimelineEvent next) =>
+        (first, next) switch
+        {
+            (AgentReasoningDelta a, AgentReasoningDelta b) => a.ThreadId == b.ThreadId
+                && a.TurnId == b.TurnId
+                && a.ParentToolCallId == b.ParentToolCallId,
+            (AgentAssistantTextDelta a, AgentAssistantTextDelta b) => a.ThreadId == b.ThreadId
+                && a.TurnId == b.TurnId
+                && a.MessageId == b.MessageId
+                && a.ParentToolCallId == b.ParentToolCallId,
+            _ => false,
+        };
 
-    internal static string DeltaText(AgentTimelineEvent entry) => entry switch
-    {
-        AgentReasoningDelta reasoning => reasoning.Text,
-        AgentAssistantTextDelta delta => delta.Text,
-        _ => ""
-    };
+    internal static string DeltaText(AgentTimelineEvent entry) =>
+        entry switch
+        {
+            AgentReasoningDelta reasoning => reasoning.Text,
+            AgentAssistantTextDelta delta => delta.Text,
+            _ => "",
+        };
 
-    internal static AgentTimelineEvent WithText(AgentTimelineEvent entry, string text) => entry switch
-    {
-        AgentReasoningDelta reasoning => reasoning with { Text = text },
-        AgentAssistantTextDelta delta => delta with { Text = text },
-        _ => entry
-    };
+    internal static AgentTimelineEvent WithText(AgentTimelineEvent entry, string text) =>
+        entry switch
+        {
+            AgentReasoningDelta reasoning => reasoning with { Text = text },
+            AgentAssistantTextDelta delta => delta with { Text = text },
+            _ => entry,
+        };
 
     public void Clear()
     {
@@ -256,7 +296,13 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 if (turnStarted is { IsContinuation: true, TurnId: { } unasked })
                 {
                     _unaskedTurns.Add(unasked);
-                    _timeline.Add(new AgentTimelineDividerItem(unasked, AgentStrings.ContinuedAfterBackgroundWork, Icon.ArrowForward));
+                    _timeline.Add(
+                        new AgentTimelineDividerItem(
+                            unasked,
+                            AgentStrings.ContinuedAfterBackgroundWork,
+                            Icon.ArrowForward
+                        )
+                    );
                     AddTurnHeader(unasked, turnStarted.Timestamp, segment: 0);
                 }
                 break;
@@ -291,7 +337,12 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 break;
             case AgentAssistantMessageCompleted message:
                 RecordResponse(message, message.ParentToolCallId);
-                var reply = GetAssistantItem(message, message.ParentToolCallId, message.MessageId, out var messageParent);
+                var reply = GetAssistantItem(
+                    message,
+                    message.ParentToolCallId,
+                    message.MessageId,
+                    out var messageParent
+                );
                 reply.Complete(message.Text);
                 RecordReplyCandidate(message, reply, messageParent);
                 messageParent?.UpdateScopedActivity(message.Text);
@@ -337,7 +388,9 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 break;
             case AgentContextCompacted compacted:
                 ChangePhase(compacted, AgentTurnPhase.Thinking);
-                _timeline.Add(new AgentTimelineDividerItem(compacted.TurnId, AgentStrings.ContextCompacted, Icon.ArrowMinimize));
+                _timeline.Add(
+                    new AgentTimelineDividerItem(compacted.TurnId, AgentStrings.ContextCompacted, Icon.ArrowMinimize)
+                );
                 break;
             case AgentThreadModelChanged changed:
                 _timeline.Add(new AgentModelChangeItem(changed));
@@ -348,7 +401,9 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 break;
             case AgentContextCleared cleared:
                 ResetContextUsage();
-                _timeline.Add(new AgentTimelineDividerItem(cleared.TurnId, AgentStrings.ContextCleared, Icon.ArrowReset));
+                _timeline.Add(
+                    new AgentTimelineDividerItem(cleared.TurnId, AgentStrings.ContextCleared, Icon.ArrowReset)
+                );
                 break;
             case AgentCompactionStarted started:
                 StartActivity(started);
@@ -361,8 +416,15 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                     if (compacted.UsedHandoff)
                         ResetContextUsage();
                     else
-                        ContextUsage = compacted.ContextUsage ?? new AgentContextUsage(ContextWindowTokens: ContextUsage?.ContextWindowTokens);
-                    _timeline.Add(new AgentTimelineDividerItem(compacted.TurnId, AgentStrings.ContextCompacted, Icon.ArrowMinimize));
+                        ContextUsage = compacted.ContextUsage
+                            ?? new AgentContextUsage(ContextWindowTokens: ContextUsage?.ContextWindowTokens);
+                    _timeline.Add(
+                        new AgentTimelineDividerItem(
+                            compacted.TurnId,
+                            AgentStrings.ContextCompacted,
+                            Icon.ArrowMinimize
+                        )
+                    );
                 }
                 break;
             case AgentPlanUpdated plan:
@@ -382,17 +444,23 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 }
                 break;
             case AgentUiSurfaceStateChanged state:
-                if (_surfaces.TryGetValue((state.SurfaceTurnId, state.ToolCallId), out var card)
-                    && card.Surface.SurfaceId == state.SurfaceId)
+                if (
+                    _surfaces.TryGetValue((state.SurfaceTurnId, state.ToolCallId), out var card)
+                    && card.Surface.SurfaceId == state.SurfaceId
+                )
                 {
                     if (state.SelectedOptionId is { } optionId)
                         card.Choices.Choose(optionId);
                     if (state.IsFormCompletion)
-                        card.Choices.CompleteForm(new AgentUiFormResult(state.FormSkipped, state.FormSkipped ? null : state.FormValues));
+                        card.Choices.CompleteForm(
+                            new AgentUiFormResult(state.FormSkipped, state.FormSkipped ? null : state.FormValues)
+                        );
                 }
-                else if (state.SelectedOptionId is { } inlineOptionId
+                else if (
+                    state.SelectedOptionId is { } inlineOptionId
                     && _tools.TryGetValue((state.SurfaceTurnId, state.ToolCallId), out var tool)
-                    && tool.RichSurface?.SurfaceId == state.SurfaceId)
+                    && tool.RichSurface?.SurfaceId == state.SurfaceId
+                )
                 {
                     tool.SurfaceChoices.Choose(inlineOptionId);
                 }
@@ -407,12 +475,17 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 FinishActivity(turnCompleted);
                 if (turnCompleted.ContextUsage is { } contextUsage)
                     ContextUsage = contextUsage;
-                if (turnCompleted.TurnId is { } completedId && _replyCandidates.Remove(completedId, out var assistant)
-                    && !string.IsNullOrWhiteSpace(assistant.Text))
+                if (
+                    turnCompleted.TurnId is { } completedId
+                    && _replyCandidates.Remove(completedId, out var assistant)
+                    && !string.IsNullOrWhiteSpace(assistant.Text)
+                )
                 {
                     assistant.MarkFinal(canRetry: !_unaskedTurns.Contains(completedId));
-                    if (_turnHeaders.TryGetValue(completedId, out var section)
-                        && _timeline.IndexOf(assistant) < _timeline.IndexOf(section))
+                    if (
+                        _turnHeaders.TryGetValue(completedId, out var section)
+                        && _timeline.IndexOf(assistant) < _timeline.IndexOf(section)
+                    )
                     {
                         _timeline.Remove(assistant);
                         _timeline.Add(assistant);
@@ -446,9 +519,12 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private void RecordReplyCandidate(AgentTimelineEvent entry, AgentAssistantItem message, AgentToolItem? parent)
     {
         // Text copies the whole reply, so the item that already is the candidate is not read again.
-        if (parent is null && entry.TurnId is { } turnId
+        if (
+            parent is null
+            && entry.TurnId is { } turnId
             && !(_replyCandidates.TryGetValue(turnId, out var current) && ReferenceEquals(current, message))
-            && !string.IsNullOrWhiteSpace(message.Text))
+            && !string.IsNullOrWhiteSpace(message.Text)
+        )
             _replyCandidates[turnId] = message;
     }
 
@@ -458,7 +534,12 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             _replyCandidates.Remove(turnId);
     }
 
-    private AgentAssistantItem GetAssistantItem(AgentTimelineEvent entry, string? parentId, string? messageId, out AgentToolItem? parent)
+    private AgentAssistantItem GetAssistantItem(
+        AgentTimelineEvent entry,
+        string? parentId,
+        string? messageId,
+        out AgentToolItem? parent
+    )
     {
         parent = GetScope(entry, parentId);
         var key = (entry.TurnId, parentId, messageId);
@@ -475,19 +556,33 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     }
 
     // A transcript can begin before the corresponding tool_use message. Keep it scoped immediately.
-    private AgentToolItem? GetScope(AgentTimelineEvent entry, string? parentId)
-        => string.IsNullOrEmpty(parentId) ? null : GetTool(entry, parentId, null);
+    private AgentToolItem? GetScope(AgentTimelineEvent entry, string? parentId) =>
+        string.IsNullOrEmpty(parentId) ? null : GetTool(entry, parentId, null);
 
-    private AgentToolItem GetTool(AgentTimelineEvent entry, string toolCallId, string? parentId, AgentToolCallStarted? description = null)
+    private AgentToolItem GetTool(
+        AgentTimelineEvent entry,
+        string toolCallId,
+        string? parentId,
+        AgentToolCallStarted? description = null
+    )
     {
         var key = (entry.TurnId, toolCallId);
         bool exists = _tools.TryGetValue(key, out var tool);
         if (tool is null)
         {
-            tool = new AgentToolItem(description ?? new AgentToolCallStarted(
-                entry.ThreadId, entry.TurnId, entry.Timestamp, toolCallId, AgentStrings.Tool), _runningToolFormat)
+            tool = new AgentToolItem(
+                description
+                    ?? new AgentToolCallStarted(
+                        entry.ThreadId,
+                        entry.TurnId,
+                        entry.Timestamp,
+                        toolCallId,
+                        AgentStrings.Tool
+                    ),
+                _runningToolFormat
+            )
             {
-                ProjectDirectory = _projectDirectory
+                ProjectDirectory = _projectDirectory,
             };
             UpdateStopAction(tool);
             _tools.Add(key, tool);
@@ -549,7 +644,11 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
 
     public void AddNotice(Guid? turnId, string message, FAInfoBarSeverity severity)
     {
-        if (_timeline.LastOrDefault() is AgentNoticeItem previous && previous.TurnId == turnId && previous.Message == message)
+        if (
+            _timeline.LastOrDefault() is AgentNoticeItem previous
+            && previous.TurnId == turnId
+            && previous.Message == message
+        )
             return;
         _timeline.Add(new AgentNoticeItem(turnId, message, severity));
     }

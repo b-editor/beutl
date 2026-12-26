@@ -1,6 +1,5 @@
 ﻿using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Engines;
-
 using Beutl.Threading;
 
 namespace Beutl.Benchmarks;

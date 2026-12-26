@@ -15,11 +15,13 @@ public class GraphGroup : GraphModel
     // Input and Output name nodes that Nodes holds, so they do not take them as children.
     [NotAutoSerialized]
     [NotTracked]
-    public IProperty<GroupInput?> Input { get; } = new ValueOnlyProperty<GroupInput?>(null) { OwnsValue = false, AffectsRender = false };
+    public IProperty<GroupInput?> Input { get; } =
+        new ValueOnlyProperty<GroupInput?>(null) { OwnsValue = false, AffectsRender = false };
 
     [NotAutoSerialized]
     [NotTracked]
-    public IProperty<GroupOutput?> Output { get; } = new ValueOnlyProperty<GroupOutput?>(null) { OwnsValue = false, AffectsRender = false };
+    public IProperty<GroupOutput?> Output { get; } =
+        new ValueOnlyProperty<GroupOutput?>(null) { OwnsValue = false, AffectsRender = false };
 
     private void OnNodeAttached(GraphNode obj)
     {

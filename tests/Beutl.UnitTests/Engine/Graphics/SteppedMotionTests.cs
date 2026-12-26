@@ -81,7 +81,8 @@ public sealed class SteppedMotionTests
         var effect = new SteppedMotion { FrameRate = { Value = 29.97f } };
         MotionBlurTests.Animate(effect.FrameRate, 1, 2);
         var shape = new RectShape { FilterEffect = { Value = effect } };
-        var restored = (RectShape)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
+        var restored = (RectShape)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
         Assert.That(((SteppedMotion)restored.FilterEffect.Value!).FrameRate.Value, Is.EqualTo(29.97f));
 
         using var resource = restored.ToResource(new CompositionContext(MediaTime.FromSeconds(1)));
@@ -95,13 +96,22 @@ public sealed class SteppedMotionTests
     [Test]
     public void TheGridOffsetASplitWroteIsSavedAndCountsFromTheEarlierStart()
     {
-        var effect = new SteppedMotion { FrameRate = { Value = 2 }, GridOffset = { Value = MediaTime.FromSeconds(0.3) } };
+        var effect = new SteppedMotion
+        {
+            FrameRate = { Value = 2 },
+            GridOffset = { Value = MediaTime.FromSeconds(0.3) },
+        };
         var shape = new RectShape { FilterEffect = { Value = effect } };
-        var restored = (RectShape)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
+        var restored = (RectShape)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
         var restoredEffect = (SteppedMotion)restored.FilterEffect.Value!;
         restored.FilterEffect.Value = null;
 
-        MediaTime[] held = HeldTimes(restoredEffect, MediaTime.FromSeconds(1), [MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(1.25)]);
+        MediaTime[] held = HeldTimes(
+            restoredEffect,
+            MediaTime.FromSeconds(1),
+            [MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(1.25)]
+        );
 
         Assert.Multiple(() =>
         {
@@ -124,12 +134,15 @@ public sealed class SteppedMotionTests
             int step = (120 * a * frame + (b - a) * frame * frame) / 3600;
             double stepStart = 2 * (Math.Sqrt(a * a + (b - a) * step) - a) / (b - a);
             Assert.That((held[frame] - start).ToSeconds(), Is.EqualTo(stepStart).Within(1e-5), $"frame {frame}");
-            if (frame == 0) continue;
+            if (frame == 0)
+                continue;
 
             // Every frame of a step holds the very same time, and the next step's is later.
             int previous = (120 * a * (frame - 1) + (b - a) * (frame - 1) * (frame - 1)) / 3600;
-            if (previous == step) Assert.That(held[frame], Is.EqualTo(held[frame - 1]), $"frame {frame}");
-            else Assert.That(held[frame], Is.GreaterThan(held[frame - 1]), $"frame {frame}");
+            if (previous == step)
+                Assert.That(held[frame], Is.EqualTo(held[frame - 1]), $"frame {frame}");
+            else
+                Assert.That(held[frame], Is.GreaterThan(held[frame - 1]), $"frame {frame}");
         }
     }
 
@@ -139,14 +152,23 @@ public sealed class SteppedMotionTests
     public void HoldKeyframesChangeTheStepLengthAtTheirTime()
     {
         var effect = new SteppedMotion();
-        effect.FrameRate.SetKeyFrameAnimation(Keys(Key(0, 2), Key(0.9, 6, new HoldEasing()), Key(2.1, 3, new HoldEasing())));
+        effect.FrameRate.SetKeyFrameAnimation(
+            Keys(Key(0, 2), Key(0.9, 6, new HoldEasing()), Key(2.1, 3, new HoldEasing()))
+        );
         MediaTime start = MediaTime.FromSeconds(0.3);
         MediaTime[] held = HeldTimes(effect, start, Enumerable.Range(0, 94));
 
         for (int frame = 0; frame <= 93; frame++)
         {
-            int stepStart = frame < 28 ? frame / 15 * 15 : frame < 63 ? 28 + (frame - 28) / 5 * 5 : 63 + (frame - 63) / 10 * 10;
-            Assert.That(held[frame], Is.EqualTo(start + MediaTime.FromFrames(stepStart, new Rational(30))), $"frame {frame}");
+            int stepStart =
+                frame < 28 ? frame / 15 * 15
+                : frame < 63 ? 28 + (frame - 28) / 5 * 5
+                : 63 + (frame - 63) / 10 * 10;
+            Assert.That(
+                held[frame],
+                Is.EqualTo(start + MediaTime.FromFrames(stepStart, new Rational(30))),
+                $"frame {frame}"
+            );
         }
     }
 
@@ -189,7 +211,7 @@ public sealed class SteppedMotionTests
         // last reached a whole number.
         double seconds = time.ToSeconds();
         var points = new List<(double Time, double Count)> { (0, 0) };
-        for (double t = 0; t < seconds;)
+        for (double t = 0; t < seconds; )
         {
             double width = Math.Min(t < 1 ? 1e-5 : 1e-3, seconds - t);
             float rate = animation.Interpolate(MediaTime.FromSeconds(t + width / 2));
@@ -266,15 +288,20 @@ public sealed class SteppedMotionTests
         Assert.That(evaluated.Sample!.Time, Is.EqualTo(MediaTime.Zero));
     }
 
-    private static void Reconcile(RectShape.Resource resource, RectShape shape, CompositionContext context, MediaTime time)
+    private static void Reconcile(
+        RectShape.Resource resource,
+        RectShape shape,
+        CompositionContext context,
+        MediaTime time
+    )
     {
         bool changed = false;
         context.Time = time;
         resource.Reconcile(shape, context, ref changed);
     }
 
-    private static MediaTime[] HeldTimes(SteppedMotion effect, MediaTime start, IEnumerable<int> frames)
-        => HeldTimes(effect, start, [.. frames.Select(frame => start + MediaTime.FromFrames(frame, new Rational(30)))]);
+    private static MediaTime[] HeldTimes(SteppedMotion effect, MediaTime start, IEnumerable<int> frames) =>
+        HeldTimes(effect, start, [.. frames.Select(frame => start + MediaTime.FromFrames(frame, new Rational(30)))]);
 
     // The held time at each of the times in turn, from one evaluated shape whose element starts at start.
     private static MediaTime[] HeldTimes(SteppedMotion effect, MediaTime start, MediaTime[] times)
@@ -284,11 +311,14 @@ public sealed class SteppedMotionTests
         var context = new CompositionContext(times[0]);
         using var resource = shape.ToResource(context);
         var evaluated = (SteppedMotion.Resource)resource.FilterEffect!;
-        return [.. times.Select(time =>
-        {
-            Reconcile(resource, shape, context, time);
-            return evaluated.Sample!.Time;
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                Reconcile(resource, shape, context, time);
+                return evaluated.Sample!.Time;
+            }),
+        ];
     }
 
     // Key frames count from their element's start only once attached to a project, as in the app.
@@ -314,14 +344,16 @@ public sealed class SteppedMotionTests
     private static KeyFrameAnimation<float> Keys(params KeyFrame<float>[] keys)
     {
         var animation = new KeyFrameAnimation<float>();
-        foreach (KeyFrame<float> key in keys) animation.KeyFrames.Add(key);
+        foreach (KeyFrame<float> key in keys)
+            animation.KeyFrames.Add(key);
         return animation;
     }
 
-    private static KeyFrame<float> Key(double seconds, float rate, Easing? easing = null) => new()
-    {
-        KeyTime = { Value = MediaTime.FromSeconds(seconds) },
-        Value = { Value = rate },
-        Easing = { Value = easing ?? new LinearEasing() },
-    };
+    private static KeyFrame<float> Key(double seconds, float rate, Easing? easing = null) =>
+        new()
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(seconds) },
+            Value = { Value = rate },
+            Easing = { Value = easing ?? new LinearEasing() },
+        };
 }

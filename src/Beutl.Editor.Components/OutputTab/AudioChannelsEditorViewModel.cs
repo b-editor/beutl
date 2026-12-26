@@ -39,8 +39,11 @@ internal sealed class AudioChannelsEditorViewModel(IPropertyAdapter<int> propert
     private void UpdateItems(int current)
     {
         int[] values = current is 1 or 2 or 6 or 8 ? [1, 2, 6, 8] : [1, 2, 6, 8, current];
-        if (_editor == null || !_editor.TryGetTarget(out EnumEditor? editor)
-            || (editor.Items != null && _values.SequenceEqual(values)))
+        if (
+            _editor == null
+            || !_editor.TryGetTarget(out EnumEditor? editor)
+            || (editor.Items != null && _values.SequenceEqual(values))
+        )
             return;
 
         _refreshing = true;
@@ -57,12 +60,13 @@ internal sealed class AudioChannelsEditorViewModel(IPropertyAdapter<int> propert
         }
     }
 
-    private static string Label(int channels) => channels switch
-    {
-        1 => Strings.SpeakerLayout_Mono,
-        2 => Strings.SpeakerLayout_Stereo,
-        6 => Strings.SpeakerLayout_Surround51,
-        8 => Strings.SpeakerLayout_Surround71,
-        _ => channels.ToString(),
-    };
+    private static string Label(int channels) =>
+        channels switch
+        {
+            1 => Strings.SpeakerLayout_Mono,
+            2 => Strings.SpeakerLayout_Stereo,
+            6 => Strings.SpeakerLayout_Surround51,
+            8 => Strings.SpeakerLayout_Surround71,
+            _ => channels.ToString(),
+        };
 }

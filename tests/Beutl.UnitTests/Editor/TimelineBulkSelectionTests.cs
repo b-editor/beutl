@@ -28,8 +28,10 @@ public class TimelineBulkSelectionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(model.SelectedElements.Select(item => item.Model),
-                Is.EquivalentTo(expected.Select(index => scene.Children[index])));
+            Assert.That(
+                model.SelectedElements.Select(item => item.Model),
+                Is.EquivalentTo(expected.Select(index => scene.Children[index]))
+            );
             Assert.That(scene.Children.Select(element => element.Start.Value), Is.EqualTo(starts));
             Assert.That(model.IsRollMode.Value, Is.True);
         });
@@ -43,8 +45,10 @@ public class TimelineBulkSelectionTests
 
         model.SelectElements(SelectionKind.AtPosition, MediaTime.FromSeconds(2), 0);
 
-        Assert.That(model.SelectedElements.Select(item => item.Model),
-            Is.EquivalentTo(new[] { scene.Children[1], scene.Children[4], scene.Children[6] }));
+        Assert.That(
+            model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { scene.Children[1], scene.Children[4], scene.Children[6] })
+        );
     }
 
     [Test]
@@ -56,8 +60,7 @@ public class TimelineBulkSelectionTests
 
         model.SelectElements(SelectionKind.Following, MediaTime.FromSeconds(2.02), 0);
 
-        Assert.That(model.SelectedElements.Select(item => item.Model),
-            Is.EquivalentTo(scene.Children.Skip(1).Take(3)));
+        Assert.That(model.SelectedElements.Select(item => item.Model), Is.EquivalentTo(scene.Children.Skip(1).Take(3)));
     }
 
     [Test]
@@ -72,8 +75,10 @@ public class TimelineBulkSelectionTests
 
         model.SelectElements(SelectionKind.Group, MediaTime.Zero, 0);
 
-        Assert.That(model.SelectedElements.Select(item => item.Model),
-            Is.EquivalentTo(new[] { scene.Children[0], scene.Children[5] }));
+        Assert.That(
+            model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { scene.Children[0], scene.Children[5] })
+        );
         scene.Groups.Clear();
         Assert.That(model.CanSelectGroup(null), Is.False);
     }
@@ -82,22 +87,30 @@ public class TimelineBulkSelectionTests
     {
         var scene = new Scene();
         scene.Duration.Value = MediaTime.FromSeconds(10);
-        scene.Children.AddRange(new[]
-        {
-            Describe(0, 2, 0), Describe(2, 1, 0), Describe(4, 1, 0), Describe(100, 1, 0),
-            Describe(1, 2, 1), Describe(5, 1, 1), Describe(2, 2, 2)
-        });
+        scene.Children.AddRange(
+            new[]
+            {
+                Describe(0, 2, 0),
+                Describe(2, 1, 0),
+                Describe(4, 1, 0),
+                Describe(100, 1, 0),
+                Describe(1, 2, 1),
+                Describe(5, 1, 1),
+                Describe(2, 2, 2),
+            }
+        );
         scene.Children[2].IsLocked.Value = true;
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
         scene.Groups.Add([scene.Children[1].Id.Value, scene.Children[4].Id.Value]);
         scene.Groups.Add([scene.Children[0].Id.Value, scene.Children[5].Id.Value]);
         return scene;
 
-        static Element Describe(double start, double length, int layer) => new()
-        {
-            Start = { Value = MediaTime.FromSeconds(start) },
-            Length = { Value = MediaTime.FromSeconds(length) },
-            ZIndex = { Value = layer }
-        };
+        static Element Describe(double start, double length, int layer) =>
+            new()
+            {
+                Start = { Value = MediaTime.FromSeconds(start) },
+                Length = { Value = MediaTime.FromSeconds(length) },
+                ZIndex = { Value = layer },
+            };
     }
 }

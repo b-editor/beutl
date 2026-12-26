@@ -11,7 +11,8 @@ internal sealed record SuppressedStorageSource(
     bool HasNonFallbackIncidents = false,
     SuppressedReferencedStorageSource[]? ReferencedStorageSources = null,
     string? SourceRootPath = null,
-    SuppressedRecoveryIncident[]? RecoveryIncidents = null)
+    SuppressedRecoveryIncident[]? RecoveryIncidents = null
+)
 {
     /// <summary>
     /// True when this suppression record was put back by undoing an in-process repair. Only a
@@ -25,12 +26,10 @@ internal sealed record SuppressedStorageSource(
 internal sealed record SuppressedReferencedStorageSource(
     byte[] RawBytes,
     string RelativePath,
-    string ElementRelativePath);
+    string ElementRelativePath
+);
 
-internal sealed record SuppressedRecoveryIncident(
-    string Reason,
-    string? TypeName,
-    string? Message)
+internal sealed record SuppressedRecoveryIncident(string Reason, string? TypeName, string? Message)
 {
     // Weak so replacing the content also releases its object graph.
     public WeakReference<CoreObject>? Owner { get; init; }

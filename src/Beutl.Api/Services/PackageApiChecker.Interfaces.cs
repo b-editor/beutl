@@ -24,8 +24,12 @@ internal sealed partial class PackageApiChecker
                 MethodDefinition method = reader.GetMethodDefinition(handle);
                 string name = reader.GetString(method.Name);
                 // A method with a default implementation needs none from the package.
-                if ((method.Attributes & MethodAttributes.Abstract) == 0
-                    || explicitImplementations.Contains(new(reader, @interface.Handle, name, Key(method.DecodeSignature(_provider, null)))))
+                if (
+                    (method.Attributes & MethodAttributes.Abstract) == 0
+                    || explicitImplementations.Contains(
+                        new(reader, @interface.Handle, name, Key(method.DecodeSignature(_provider, null)))
+                    )
+                )
                 {
                     continue;
                 }
@@ -33,14 +37,21 @@ internal sealed partial class PackageApiChecker
                 MethodSignature<SigType> signature = method.DecodeSignature(_provider, @interface.Context);
                 string key = Key(signature);
                 // An implicit implementation is a public method with the same name and signature, virtual unless static.
-                if (!types.Exists(type => FindMethod(type, name, key) is { } candidate
+                if (
+                    !types.Exists(type =>
+                        FindMethod(type, name, key) is { } candidate
                         && (candidate.Attributes & MethodAttributes.MemberAccessMask) == MethodAttributes.Public
-                        && (candidate.Attributes & (MethodAttributes.Virtual | MethodAttributes.Static)) != 0))
+                        && (candidate.Attributes & (MethodAttributes.Virtual | MethodAttributes.Static)) != 0
+                    )
+                )
                 {
-                    _problems.Add(new(
-                        PackageApiProblemKind.UnimplementedMethod,
-                        module.Name,
-                        $"{FullName(reader, @interface.Handle)}.{name}{Display(signature)}"));
+                    _problems.Add(
+                        new(
+                            PackageApiProblemKind.UnimplementedMethod,
+                            module.Name,
+                            $"{FullName(reader, @interface.Handle)}.{name}{Display(signature)}"
+                        )
+                    );
                 }
             }
         }
@@ -56,8 +67,16 @@ internal sealed partial class PackageApiChecker
         {
             foreach (InterfaceImplementationHandle handle in type.Definition.GetInterfaceImplementations())
             {
-                if (Named(type, type.Reader.GetInterfaceImplementation(handle).Interface) is { } @interface
-                    && seen.Add((@interface.Reader, @interface.Handle, string.Join(",", @interface.Context?.Select(argument => argument.Key) ?? []))))
+                if (
+                    Named(type, type.Reader.GetInterfaceImplementation(handle).Interface) is { } @interface
+                    && seen.Add(
+                        (
+                            @interface.Reader,
+                            @interface.Handle,
+                            string.Join(",", @interface.Context?.Select(argument => argument.Key) ?? [])
+                        )
+                    )
+                )
                 {
                     interfaces.Add(@interface);
                     pending.Enqueue(@interface);

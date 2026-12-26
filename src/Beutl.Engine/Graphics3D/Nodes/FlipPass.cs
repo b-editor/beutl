@@ -14,9 +14,7 @@ public sealed class FlipPass : GraphicsNode3D
     private ITexture2D? _inputTexture;
 
     public FlipPass(IGraphicsContext context, IShaderCompiler shaderCompiler)
-        : base(context, shaderCompiler)
-    {
-    }
+        : base(context, shaderCompiler) { }
 
     /// <summary>
     /// Gets the output texture with corrected orientation.
@@ -55,7 +53,8 @@ public sealed class FlipPass : GraphicsNode3D
             SamplerFilter.Linear,
             SamplerFilter.Linear,
             SamplerAddressMode.ClampToEdge,
-            SamplerAddressMode.ClampToEdge);
+            SamplerAddressMode.ClampToEdge
+        );
         var pipeline = GetOrCreatePipeline(_inputTexture is { SampleCount: > 1 });
         if (_inputTexture is { } input)
             pipeline.Descriptors.UpdateTexture(0, input, _sampler);
@@ -72,7 +71,8 @@ public sealed class FlipPass : GraphicsNode3D
         var (pipeline, descriptors) = CreateSingleTexturePipeline(
             FlipVertexShader,
             multisampled ? MultisampleFlipFragmentShader : FlipFragmentShader,
-            PipelineOptions.Fullscreen);
+            PipelineOptions.Fullscreen
+        );
         _pipeline = (pipeline, descriptors, multisampled);
         return (pipeline, descriptors);
     }
@@ -113,7 +113,14 @@ public sealed class FlipPass : GraphicsNode3D
 
     protected override void OnDispose()
     {
-        DisposeResources([_pipeline?.Descriptors, _pipeline?.Pipeline, _sampler, Framebuffer, RenderPass, OutputTexture]);
+        DisposeResources([
+            _pipeline?.Descriptors,
+            _pipeline?.Pipeline,
+            _sampler,
+            Framebuffer,
+            RenderPass,
+            OutputTexture,
+        ]);
     }
 
     private void DisposePipeline()

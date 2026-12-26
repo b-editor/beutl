@@ -25,14 +25,16 @@ internal static class TerminalLauncher
         return CreateStartInfo(
             command,
             name => FindExecutable(name, path),
-            Environment.GetEnvironmentVariable("TERMINAL"));
+            Environment.GetEnvironmentVariable("TERMINAL")
+        );
     }
 
     // Returns null when no terminal is found.
     internal static ProcessStartInfo? CreateStartInfo(
         IReadOnlyList<string> command,
         Func<string, string?> findExecutable,
-        string? preferredTerminal)
+        string? preferredTerminal
+    )
     {
         // $TERMINAL is the user's choice. A terminal not listed above gets the xterm convention, -e.
         if (!string.IsNullOrWhiteSpace(preferredTerminal) && findExecutable(preferredTerminal) is { } preferred)

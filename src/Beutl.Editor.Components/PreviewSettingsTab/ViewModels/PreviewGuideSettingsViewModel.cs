@@ -1,8 +1,6 @@
 ﻿using Avalonia.Media;
-
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
-
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
@@ -37,18 +35,24 @@ public sealed class PreviewGuideSettingsViewModel : IDisposable
         IsAspectRatioEnabled = Kinds.Single(item => item.Kind == PreviewGuideKinds.AspectRatio).IsChecked;
 
         // Written as #AARRGGBB: Color.ToString would write a known color's name instead.
-        Color = SettingBinding.Bind(config.PreviewGuideColor, ParseColor, color => $"#{color.ToUInt32():X8}", _disposables);
+        Color = SettingBinding.Bind(
+            config.PreviewGuideColor,
+            ParseColor,
+            color => $"#{color.ToUInt32():X8}",
+            _disposables
+        );
         Opacity = SettingBinding.Bind(config.PreviewGuideOpacity, v => (double)v, v => (float)v, _disposables);
         GridColumns = SettingBinding.Bind(config.PreviewGuideGridColumns, _disposables);
         GridRows = SettingBinding.Bind(config.PreviewGuideGridRows, _disposables);
 
         // Only a list that reads is saved; the text box keeps one that does not, with its error, while it is edited.
         AspectRatios = new ReactiveProperty<string>(config.PreviewGuideAspectRatios.Value)
-            .SetValidateNotifyError(text => PreviewGuideAspectRatio.TryParseList(text, out _)
-                ? null
-                : Strings.PreviewGuide_AspectRatios_Invalid)
+            .SetValidateNotifyError(text =>
+                PreviewGuideAspectRatio.TryParseList(text, out _) ? null : Strings.PreviewGuide_AspectRatios_Invalid
+            )
             .DisposeWith(_disposables);
-        config.PreviewGuideAspectRatios.GetObservable()
+        config
+            .PreviewGuideAspectRatios.GetObservable()
             .Subscribe(text => AspectRatios.Value = text)
             .DisposeWith(_disposables);
         AspectRatios
@@ -59,9 +63,10 @@ public sealed class PreviewGuideSettingsViewModel : IDisposable
 
         // Presets can share their ratios, so the one picked stays shown while the list still matches it.
         SelectedPreset = new ReactiveProperty<PreviewGuideAspectRatioPreset?>(
-                PreviewGuideAspectRatioPreset.Find(config.PreviewGuideAspectRatios.Value))
-            .DisposeWith(_disposables);
-        config.PreviewGuideAspectRatios.GetObservable()
+            PreviewGuideAspectRatioPreset.Find(config.PreviewGuideAspectRatios.Value)
+        ).DisposeWith(_disposables);
+        config
+            .PreviewGuideAspectRatios.GetObservable()
             .Where(text => SelectedPreset.Value?.Matches(text) != true)
             .Subscribe(text => SelectedPreset.Value = PreviewGuideAspectRatioPreset.Find(text))
             .DisposeWith(_disposables);
@@ -97,8 +102,8 @@ public sealed class PreviewGuideSettingsViewModel : IDisposable
     public static decimal GridMaxCells => EditorConfig.PreviewGuideGridMaxCells;
 
     // The overlay reads the setting the same way, so the editor shows the color the guides are drawn in.
-    internal static Color ParseColor(string? text)
-        => Avalonia.Media.Color.TryParse(text, out Color color) ? color : Colors.White;
+    internal static Color ParseColor(string? text) =>
+        Avalonia.Media.Color.TryParse(text, out Color color) ? color : Colors.White;
 
     public void Dispose()
     {
@@ -115,14 +120,14 @@ public sealed class PreviewGuideKindItem : IDisposable
     {
         Kind = kind;
         DisplayName = displayName;
-        IsChecked = config.PreviewGuideKinds.GetObservable()
-            .Select(kinds => kinds.HasFlag(kind))
-            .ToReactiveProperty();
-        _subscription = IsChecked.Skip(1).Subscribe(on =>
-        {
-            PreviewGuideKinds kinds = config.PreviewGuideKinds.Value;
-            config.PreviewGuideKinds.Value = on ? kinds | kind : kinds & ~kind;
-        });
+        IsChecked = config.PreviewGuideKinds.GetObservable().Select(kinds => kinds.HasFlag(kind)).ToReactiveProperty();
+        _subscription = IsChecked
+            .Skip(1)
+            .Subscribe(on =>
+            {
+                PreviewGuideKinds kinds = config.PreviewGuideKinds.Value;
+                config.PreviewGuideKinds.Value = on ? kinds | kind : kinds & ~kind;
+            });
     }
 
     public PreviewGuideKinds Kind { get; }
@@ -165,13 +170,13 @@ public sealed class PreviewGuideAspectRatioPreset
 
     public string AspectRatios { get; }
 
-    public bool Matches(string? aspectRatios)
-        => PreviewGuideAspectRatio.TryParseList(aspectRatios, out PreviewGuideAspectRatio[] ratios)
-           && ratios.SequenceEqual(_ratios);
+    public bool Matches(string? aspectRatios) =>
+        PreviewGuideAspectRatio.TryParseList(aspectRatios, out PreviewGuideAspectRatio[] ratios)
+        && ratios.SequenceEqual(_ratios);
 
     // The first preset with these ratios, in this order.
-    public static PreviewGuideAspectRatioPreset? Find(string? aspectRatios)
-        => All.FirstOrDefault(preset => preset.Matches(aspectRatios));
+    public static PreviewGuideAspectRatioPreset? Find(string? aspectRatios) =>
+        All.FirstOrDefault(preset => preset.Matches(aspectRatios));
 
     public override string ToString() => $"{Name} ({AspectRatios})";
 }

@@ -49,37 +49,56 @@ public sealed class PuppetPinResetTests
 
         using var inspector = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         inspector.Element.Value = element;
-        var window = new Window { Width = 360, Height = 720, Content = new ElementPropertyTabView { DataContext = inspector } };
+        var window = new Window
+        {
+            Width = 360,
+            Height = 720,
+            Content = new ElementPropertyTabView { DataContext = inspector },
+        };
         window.Show();
         try
         {
             HeadlessTestHelpers.Render();
-            FilterEffectEditorViewModel group = inspector.Items
-                .SelectMany(item => Flatten(item.Properties, includeGroups: false))
+            FilterEffectEditorViewModel group = inspector
+                .Items.SelectMany(item => Flatten(item.Properties, includeGroups: false))
                 .OfType<FilterEffectEditorViewModel>()
                 .Single(item => ReferenceEquals(item.Value.Value, shape.FilterEffect.Value));
             group.IsExpanded.Value = true;
             PuppetPinsEditor? pins = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render(2);
-                FilterEffectListItemEditor? row = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
-                    .FirstOrDefault(item => item.DataContext is FilterEffectEditorViewModel vm && ReferenceEquals(vm.Value.Value, effect));
-                if (row?.DataContext is not FilterEffectEditorViewModel effectEditor) return false;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render(2);
+                    FilterEffectListItemEditor? row = window
+                        .GetVisualDescendants()
+                        .OfType<FilterEffectListItemEditor>()
+                        .FirstOrDefault(item =>
+                            item.DataContext is FilterEffectEditorViewModel vm
+                            && ReferenceEquals(vm.Value.Value, effect)
+                        );
+                    if (row?.DataContext is not FilterEffectEditorViewModel effectEditor)
+                        return false;
 
-                effectEditor.IsExpanded.Value = true;
-                pins = row.GetVisualDescendants().OfType<PuppetPinsEditor>().FirstOrDefault();
-                return Rows() is [{ IsEffectivelyVisible: true }, { IsEffectivelyVisible: true }];
-            }, message: "The Puppet effect's two pin rows should be shown.");
+                    effectEditor.IsExpanded.Value = true;
+                    pins = row.GetVisualDescendants().OfType<PuppetPinsEditor>().FirstOrDefault();
+                    return Rows() is [{ IsEffectivelyVisible: true }, { IsEffectivelyVisible: true }];
+                },
+                message: "The Puppet effect's two pin rows should be shown."
+            );
 
-            TextBox x = Rows()[1].GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "PART_InnerFirstTextBox");
+            TextBox x = Rows()[1]
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .Single(box => box.Name == "PART_InnerFirstTextBox");
             int beforeMove = editor.HistoryManager.UndoCount;
             x.Focus();
             x.SelectAll();
             window.KeyTextInput(0.9f.ToString(CultureInfo.CurrentCulture));
             window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-            await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount == beforeMove + 1,
-                message: "Typing a coordinate should move the pin.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.HistoryManager.UndoCount == beforeMove + 1,
+                message: "Typing a coordinate should move the pin."
+            );
             Point moved = moving.Position.Value;
             Assert.That(moved, Is.EqualTo(new Point(0.9f, movingRest.Y)));
 
@@ -101,29 +120,35 @@ public sealed class PuppetPinResetTests
                 KeyFrames =
                 {
                     new KeyFrame<Point> { Value = { Value = start } },
-                    new KeyFrame<Point> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = end } }
-                }
+                    new KeyFrame<Point> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = end } },
+                },
             };
             moving.Position.SetKeyFrameAnimation(animation);
             editor.HistoryManager.Commit("Animate test pin");
             editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(1));
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-                Rows().ElementAtOrDefault(1)?.DataContext is PropertyEditorViewModel position
-                && ReferenceEquals(position.EditingKeyFrame.Value, animation.KeyFrames[1]),
-                message: "The row should edit the keyframe under the playhead.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                    Rows().ElementAtOrDefault(1)?.DataContext is PropertyEditorViewModel position
+                    && ReferenceEquals(position.EditingKeyFrame.Value, animation.KeyFrames[1]),
+                message: "The row should edit the keyframe under the playhead."
+            );
 
             int beforeKeyReset = editor.HistoryManager.UndoCount;
             ResetFromMenu(Rows()[1]);
             Assert.Multiple(() =>
             {
                 Assert.That(moving.Position.GetKeyFrameAnimation(), Is.SameAs(animation));
-                Assert.That(animation.KeyFrames.Select(key => key.Value), Is.EqualTo(new object[] { start, movingRest }));
+                Assert.That(
+                    animation.KeyFrames.Select(key => key.Value),
+                    Is.EqualTo(new object[] { start, movingRest })
+                );
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(beforeKeyReset + 1));
             });
             editor.HistoryManager.Undo();
             Assert.That(animation.KeyFrames.Select(key => key.Value), Is.EqualTo(new object[] { start, end }));
 
-            Vector2Editor<float>[] Rows() => pins?.GetVisualDescendants().OfType<Vector2Editor<float>>().ToArray() ?? [];
+            Vector2Editor<float>[] Rows() =>
+                pins?.GetVisualDescendants().OfType<Vector2Editor<float>>().ToArray() ?? [];
         }
         finally
         {
@@ -145,13 +170,20 @@ public sealed class PuppetPinResetTests
 
         using var inspector = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         inspector.Element.Value = element;
-        var window = new Window { Width = 360, Height = 720, Content = new ElementPropertyTabView { DataContext = inspector } };
+        var window = new Window
+        {
+            Width = 360,
+            Height = 720,
+            Content = new ElementPropertyTabView { DataContext = inspector },
+        };
         window.Show();
         try
         {
             Vector2Editor<float> row = (await ShowPinRowsAsync(window, inspector, count: 1)).Single();
             ((PropertyEditorViewModel)row.DataContext!).SeparateComponents();
-            IReadOnlyList<IProperty> components = ((IComponentAnimation)pin.Position.GetPropertyAnimation()!).Components;
+            IReadOnlyList<IProperty> components = (
+                (IComponentAnimation)pin.Position.GetPropertyAnimation()!
+            ).Components;
             var moved = new Point(0.9f, 0.1f);
             components.Single(component => component.Name == "X").Value = moved.X;
             components.Single(component => component.Name == "Y").Value = moved.Y;
@@ -196,8 +228,16 @@ public sealed class PuppetPinResetTests
         Point[] rests = [new(0.2f, 0.5f), new(0.6f, 0.3f)];
         Point[] moved = [new(0.9f, 0.1f), new(0.1f, 0.8f)];
         PuppetPin[] pins = Pins(rests, moved);
-        (EditViewModel editor, ElementPropertyTabViewModel inspector) = await OpenTogetherAsync("puppet-pin-reset-elements", pins);
-        var window = new Window { Width = 360, Height = 720, Content = new ElementPropertyTabView { DataContext = inspector } };
+        (EditViewModel editor, ElementPropertyTabViewModel inspector) = await OpenTogetherAsync(
+            "puppet-pin-reset-elements",
+            pins
+        );
+        var window = new Window
+        {
+            Width = 360,
+            Height = 720,
+            Content = new ElementPropertyTabView { DataContext = inspector },
+        };
         window.Show();
         try
         {
@@ -230,9 +270,16 @@ public sealed class PuppetPinResetTests
         PuppetPin[] pins = Pins(rests, moved);
         foreach (PuppetPin pin in pins)
             ComponentAnimations.Separate(pin.Position);
-        (EditViewModel editor, ElementPropertyTabViewModel inspector) =
-            await OpenTogetherAsync("puppet-pin-reset-element-components", pins);
-        var window = new Window { Width = 360, Height = 720, Content = new ElementPropertyTabView { DataContext = inspector } };
+        (EditViewModel editor, ElementPropertyTabViewModel inspector) = await OpenTogetherAsync(
+            "puppet-pin-reset-element-components",
+            pins
+        );
+        var window = new Window
+        {
+            Width = 360,
+            Height = 720,
+            Content = new ElementPropertyTabView { DataContext = inspector },
+        };
         window.Show();
         try
         {
@@ -242,8 +289,10 @@ public sealed class PuppetPinResetTests
             ResetFromMenu(rows[0]);
             Assert.Multiple(() =>
             {
-                Assert.That(pins.Select(SeparatedPosition),
-                    Is.EqualTo(rests.Zip(moved, (rest, position) => new Point(rest.X, position.Y))));
+                Assert.That(
+                    pins.Select(SeparatedPosition),
+                    Is.EqualTo(rests.Zip(moved, (rest, position) => new Point(rest.X, position.Y)))
+                );
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
             });
 
@@ -260,18 +309,30 @@ public sealed class PuppetPinResetTests
     }
 
     // A pin resting at each of rests, moved to the position at its place in positions.
-    private static PuppetPin[] Pins(Point[] rests, Point[] positions)
-        => [.. rests.Zip(positions, (rest, position) => new PuppetPin { RestPosition = { Value = rest }, Position = { Value = position } })];
+    private static PuppetPin[] Pins(Point[] rests, Point[] positions) =>
+        [
+            .. rests.Zip(positions, (rest, position) =>
+                new PuppetPin { RestPosition = { Value = rest }, Position = { Value = position } }
+            ),
+        ];
 
     // Opens a scene with an element for each pin, which a Puppet on a shape holds, and a tab that edits them together.
     private static async Task<(EditViewModel Editor, ElementPropertyTabViewModel Inspector)> OpenTogetherAsync(
-        string name, PuppetPin[] pins)
+        string name,
+        PuppetPin[] pins
+    )
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(name);
         for (int i = 0; i < pins.Length; i++)
         {
             PuppetPin pin = pins[i];
-            await TestShell.AddElementAsync(editor, () => PuppetShape(pin), MediaTime.Zero, MediaTime.FromSeconds(4), i);
+            await TestShell.AddElementAsync(
+                editor,
+                () => PuppetShape(pin),
+                MediaTime.Zero,
+                MediaTime.FromSeconds(4),
+                i
+            );
         }
 
         Element[] elements = [.. scene.Children.OrderBy(element => element.ZIndex.Value)];
@@ -293,7 +354,8 @@ public sealed class PuppetPinResetTests
         IReadOnlyList<IProperty> components = ((IComponentAnimation)pin.Position.GetPropertyAnimation()!).Components;
         return new Point(
             (float)components.Single(component => component.Name == "X").Value!,
-            (float)components.Single(component => component.Name == "Y").Value!);
+            (float)components.Single(component => component.Name == "Y").Value!
+        );
     }
 
     // A shape whose Puppet effect holds pin.
@@ -306,30 +368,45 @@ public sealed class PuppetPinResetTests
 
     // Shows the pin rows of the Puppet on the shape the tab shows, which stands for every element it edits.
     private static async Task<Vector2Editor<float>[]> ShowPinRowsAsync(
-        Window window, ElementPropertyTabViewModel inspector, int count)
+        Window window,
+        ElementPropertyTabViewModel inspector,
+        int count
+    )
     {
         var shape = (RectShape)inspector.DisplayedElement.Value!.Objects[0];
         var effects = (FilterEffectGroup)shape.FilterEffect.Value!;
         Puppet effect = effects.Children.OfType<Puppet>().Single();
         HeadlessTestHelpers.Render();
-        FilterEffectEditorViewModel group = inspector.Items
-            .SelectMany(item => Flatten(item.Properties, includeGroups: false))
+        FilterEffectEditorViewModel group = inspector
+            .Items.SelectMany(item => Flatten(item.Properties, includeGroups: false))
             .OfType<FilterEffectEditorViewModel>()
             .Single(item => ReferenceEquals(item.Value.Value, effects));
         group.IsExpanded.Value = true;
         Vector2Editor<float>[] rows = [];
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render(2);
-            FilterEffectListItemEditor? item = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
-                .FirstOrDefault(editor => editor.DataContext is FilterEffectEditorViewModel vm && ReferenceEquals(vm.Value.Value, effect));
-            if (item?.DataContext is not FilterEffectEditorViewModel effectEditor) return false;
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render(2);
+                FilterEffectListItemEditor? item = window
+                    .GetVisualDescendants()
+                    .OfType<FilterEffectListItemEditor>()
+                    .FirstOrDefault(editor =>
+                        editor.DataContext is FilterEffectEditorViewModel vm && ReferenceEquals(vm.Value.Value, effect)
+                    );
+                if (item?.DataContext is not FilterEffectEditorViewModel effectEditor)
+                    return false;
 
-            effectEditor.IsExpanded.Value = true;
-            rows = [.. item.GetVisualDescendants().OfType<PuppetPinsEditor>()
-                .SelectMany(pins => pins.GetVisualDescendants().OfType<Vector2Editor<float>>())];
-            return rows.Length == count && rows.All(row => row.IsEffectivelyVisible);
-        }, message: $"The Puppet effect's {count} pin rows should be shown.");
+                effectEditor.IsExpanded.Value = true;
+                rows =
+                [
+                    .. item.GetVisualDescendants()
+                        .OfType<PuppetPinsEditor>()
+                        .SelectMany(pins => pins.GetVisualDescendants().OfType<Vector2Editor<float>>()),
+                ];
+                return rows.Length == count && rows.All(row => row.IsEffectivelyVisible);
+            },
+            message: $"The Puppet effect's {count} pin rows should be shown."
+        );
         return rows;
     }
 
@@ -339,15 +416,24 @@ public sealed class PuppetPinResetTests
         Button button = ((PropertyEditorMenu)row.MenuContent!).GetVisualDescendants().OfType<Button>().Single();
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         NumberEditor<float>[] rows = [];
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render(2);
-            rows = [.. window.OpenedPopups.Select(popup => popup.Child).OfType<FlyoutPresenter>()
-                .Select(presenter => presenter.Content).OfType<ComponentEditors>()
-                .SelectMany(editors => editors.GetVisualDescendants().OfType<NumberEditor<float>>())
-                .Where(component => component.IsEffectivelyVisible)];
-            return rows.Length == 2;
-        }, message: "The flyout should show a row for each component of the pin's position.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render(2);
+                rows =
+                [
+                    .. window
+                        .OpenedPopups.Select(popup => popup.Child)
+                        .OfType<FlyoutPresenter>()
+                        .Select(presenter => presenter.Content)
+                        .OfType<ComponentEditors>()
+                        .SelectMany(editors => editors.GetVisualDescendants().OfType<NumberEditor<float>>())
+                        .Where(component => component.IsEffectivelyVisible),
+                ];
+                return rows.Length == 2;
+            },
+            message: "The flyout should show a row for each component of the pin's position."
+        );
         return rows;
     }
 

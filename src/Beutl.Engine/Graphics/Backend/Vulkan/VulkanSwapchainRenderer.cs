@@ -69,9 +69,11 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         Silk.NET.Vulkan.Buffer StagingBuffer,
         uint RowLength,
         int Width,
-        int Height);
+        int Height
+    );
 
     private readonly FrameSlot[] _frameSlots = new FrameSlot[MaxFramesInFlight];
+
     // The render-finished semaphores, one for each swapchain image, and the fences acquires get to tell when the
     // presentation engine is done with one a present waited on.
     private readonly SwapchainPresentHistory _presentHistory;
@@ -144,8 +146,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         _vk = vulkanInstance.Vk;
         _instance = vulkanInstance.Instance;
 
-        var gpuDetails = GraphicsContextFactory.GetSelectedGpuDetails()
-            ?? vulkanInstance.SelectBestPhysicalDevice();
+        var gpuDetails = GraphicsContextFactory.GetSelectedGpuDetails() ?? vulkanInstance.SelectBestPhysicalDevice();
 
         _physicalDevice = gpuDetails.Device;
         _presentHistory = CreatePresentHistory();
@@ -178,7 +179,13 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
     {
         _surfaceInfo = VulkanSurfaceHelper.CreateSurface(_vk, _instance, nativeHandle);
         _swapchain = new VulkanSwapchain(_vk, _instance, _physicalDevice, _device, _surfaceInfo.Surface, width, height);
-        _pipeline = new VulkanPresentPipeline(_vk, _device, _swapchain.Format, _swapchain.ImageViews, _swapchain.Extent);
+        _pipeline = new VulkanPresentPipeline(
+            _vk,
+            _device,
+            _swapchain.Format,
+            _swapchain.ImageViews,
+            _swapchain.Extent
+        );
         _calls = new DeviceCalls(this);
         for (int i = 0; i < MaxFramesInFlight; i++)
         {
@@ -262,11 +269,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
     private void StartPresentThread()
     {
         _running = true;
-        _presentThread = new Thread(PresentThreadLoop)
-        {
-            Name = "Beutl.PresentThread",
-            IsBackground = true
-        };
+        _presentThread = new Thread(PresentThreadLoop) { Name = "Beutl.PresentThread", IsBackground = true };
         _presentThread.Start();
     }
 
@@ -299,11 +302,14 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
                 // change, or its native view takes a new size after the last frame, so the last one is drawn again.
                 if (batch.IsEmpty)
                 {
-                    if (_lastRenderParams is not { } lastParams
+                    if (
+                        _lastRenderParams is not { } lastParams
                         || !ShouldRedrawPaused(
                             RefreshDisplay(lastParams.DisplayPeakLuminance),
                             _faulted ? null : _calls?.GetSurfaceExtent(),
-                            _presentedExtent))
+                            _presentedExtent
+                        )
+                    )
                     {
                         continue;
                     }
@@ -515,16 +521,22 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
     // stands in for the one the display reports.
     private bool RefreshDisplay(float peakLuminanceOverride)
     {
-        if (!OperatingSystem.IsWindows() || _windowsDisplay == null || _swapchain?.IsHdr != true
-            || !_windowsDisplay.Refresh(peakLuminanceOverride))
+        if (
+            !OperatingSystem.IsWindows()
+            || _windowsDisplay == null
+            || _swapchain?.IsHdr != true
+            || !_windowsDisplay.Refresh(peakLuminanceOverride)
+        )
         {
             return false;
         }
 
         _logger.LogInformation(
             "Fitting the preview to its display: reference white {ReferenceWhite}, headroom {Headroom}, gamut {Gamut}",
-            _windowsDisplay.Current.ReferenceWhite, _windowsDisplay.Current.Headroom,
-            _windowsDisplay.Gamut.IsEnabled ? "display" : "none");
+            _windowsDisplay.Current.ReferenceWhite,
+            _windowsDisplay.Current.Headroom,
+            _windowsDisplay.Gamut.IsEnabled ? "display" : "none"
+        );
         return true;
     }
 
@@ -563,7 +575,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             slot.Staging.Buffer,
             (uint)(bitmap.RowBytes / bitmap.BytesPerPixel),
             width,
-            height);
+            height
+        );
     }
 
     // Draws the overlay picture at the swapchain's size directly into the slot's persistently mapped staging buffer.
@@ -576,8 +589,12 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         _pendingOverlayUpload = null;
 
         OverlayContent? content = _overlay;
-        if (content?.Picture is not { } picture || !(content.Width > 0 && content.Height > 0)
-            || extent.Width == 0 || extent.Height == 0)
+        if (
+            content?.Picture is not { } picture
+            || !(content.Width > 0 && content.Height > 0)
+            || extent.Width == 0
+            || extent.Height == 0
+        )
         {
             return;
         }
@@ -617,7 +634,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         CommandBuffer cmdBuf,
         PendingImageUpload upload,
         Image image,
-        ref ImageLayout layout)
+        ref ImageLayout layout
+    )
     {
         TransitionImageLayout(cmdBuf, image, layout, ImageLayout.TransferDstOptimal);
         layout = ImageLayout.TransferDstOptimal;
@@ -632,10 +650,10 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
                 AspectMask = ImageAspectFlags.ColorBit,
                 MipLevel = 0,
                 BaseArrayLayer = 0,
-                LayerCount = 1
+                LayerCount = 1,
             },
             ImageOffset = new Offset3D(0, 0, 0),
-            ImageExtent = new Extent3D((uint)upload.Width, (uint)upload.Height, 1)
+            ImageExtent = new Extent3D((uint)upload.Width, (uint)upload.Height, 1),
         };
 
         _vk.CmdCopyBufferToImage(cmdBuf, upload.StagingBuffer, image, ImageLayout.TransferDstOptimal, 1, &region);
@@ -676,7 +694,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         // (RenderParams.DisplayPeakLuminance). Elsewhere an HDR swapchain gets values as they are: on macOS the
         // layer's EDR metadata has Core Animation tone map them (HdrBitmapView), and on Linux the display's headroom
         // is not known.
-        PresentLuminance luminance = !_swapchain.IsHdr ? PresentLuminance.Sdr
+        PresentLuminance luminance =
+            !_swapchain.IsHdr ? PresentLuminance.Sdr
             : OperatingSystem.IsWindows() ? _windowsDisplay!.Current
             : PresentLuminance.Unknown;
         pushConstants.ReferenceWhite = luminance.ReferenceWhite;
@@ -689,7 +708,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
 
         // Colors outside the gamut go the same way: an SDR format holds sRGB, and an HDR swapchain hands colors to a
         // display whose gamut Windows reports (WindowsDisplayLuminance) and HdrBitmapView looks up elsewhere.
-        var gamut = !_swapchain.IsHdr ? PreviewGamutMapping.Srgb
+        var gamut =
+            !_swapchain.IsHdr ? PreviewGamutMapping.Srgb
             : OperatingSystem.IsWindows() ? _windowsDisplay!.Gamut
             : renderParams.DisplayGamut;
         pushConstants.SetGamut(gamut);
@@ -706,23 +726,47 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             Framebuffer = _pipeline.Framebuffers[imageIndex],
             RenderArea = new Rect2D { Offset = new Offset2D(0, 0), Extent = extent },
             ClearValueCount = 1,
-            PClearValues = &clearValue
+            PClearValues = &clearValue,
         };
 
         _vk.CmdBeginRenderPass(cmdBuf, &renderPassInfo, SubpassContents.Inline);
         _vk.CmdBindPipeline(cmdBuf, PipelineBindPoint.Graphics, _pipeline.PipelineHandle);
 
-        var viewport = new Viewport { X = 0, Y = 0, Width = extent.Width, Height = extent.Height, MinDepth = 0, MaxDepth = 1 };
+        var viewport = new Viewport
+        {
+            X = 0,
+            Y = 0,
+            Width = extent.Width,
+            Height = extent.Height,
+            MinDepth = 0,
+            MaxDepth = 1,
+        };
         var scissor = new Rect2D { Offset = new Offset2D(0, 0), Extent = extent };
         _vk.CmdSetViewport(cmdBuf, 0, 1, &viewport);
         _vk.CmdSetScissor(cmdBuf, 0, 1, &scissor);
 
         fixed (DescriptorSet* pSet = &_descriptorSet)
         {
-            _vk.CmdBindDescriptorSets(cmdBuf, PipelineBindPoint.Graphics, _pipeline.PipelineLayoutHandle, 0, 1, pSet, 0, null);
+            _vk.CmdBindDescriptorSets(
+                cmdBuf,
+                PipelineBindPoint.Graphics,
+                _pipeline.PipelineLayoutHandle,
+                0,
+                1,
+                pSet,
+                0,
+                null
+            );
         }
 
-        _vk.CmdPushConstants(cmdBuf, _pipeline.PipelineLayoutHandle, ShaderStageFlags.FragmentBit, 0, (uint)sizeof(PresentPushConstants), &pushConstants);
+        _vk.CmdPushConstants(
+            cmdBuf,
+            _pipeline.PipelineLayoutHandle,
+            ShaderStageFlags.FragmentBit,
+            0,
+            (uint)sizeof(PresentPushConstants),
+            &pushConstants
+        );
 
         _vk.CmdDraw(cmdBuf, 3, 1, 0, 0);
 
@@ -747,7 +791,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             CommandBufferCount = 1,
             PCommandBuffers = &cmdBuf,
             SignalSemaphoreCount = 1,
-            PSignalSemaphores = &signalSemaphore
+            PSignalSemaphores = &signalSemaphore,
         };
 
         Result result = _vk.QueueSubmit(_graphicsQueue, 1, &submitInfo, slot.InFlightFence);
@@ -788,11 +832,15 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
 
         if (srcW <= 0 || srcH <= 0 || destW <= 0 || destH <= 0)
         {
-            pc.DstX = 0; pc.DstY = 0; pc.DstW = 1; pc.DstH = 1;
+            pc.DstX = 0;
+            pc.DstY = 0;
+            pc.DstW = 1;
+            pc.DstH = 1;
             return;
         }
 
-        float scaleX, scaleY;
+        float scaleX,
+            scaleY;
         switch (p.Stretch)
         {
             case Stretch.None:
@@ -814,7 +862,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
                 scaleY = srcH * scaleFill / destH;
                 break;
             default:
-                scaleX = 1; scaleY = 1;
+                scaleX = 1;
+                scaleY = 1;
                 break;
         }
 
@@ -838,7 +887,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         {
             _logger.LogWarning(
                 "The presentation thread did not stop within {Timeout} ms, so the preview's resources are left to it",
-                PresentThreadStopTimeoutMilliseconds);
+                PresentThreadStopTimeoutMilliseconds
+            );
             return;
         }
 
@@ -908,6 +958,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
     private abstract record RenderCommand
     {
         public sealed record DrawCommand(Ref<Bitmap> BitmapRef, RenderParams Params, long Stamp) : RenderCommand;
+
         public sealed record ResizeCommand(uint Width, uint Height) : RenderCommand;
 
         // Only wakes the thread, which takes what is pending (TakePending).

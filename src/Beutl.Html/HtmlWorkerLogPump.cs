@@ -71,7 +71,14 @@ internal sealed class HtmlWorkerLogPump
             if (text[i] == '\\' && i + 1 < text.Length)
             {
                 char next = text[++i];
-                builder.Append(next switch { 'n' => '\n', 'r' => '\r', _ => next });
+                builder.Append(
+                    next switch
+                    {
+                        'n' => '\n',
+                        'r' => '\r',
+                        _ => next,
+                    }
+                );
             }
             else
             {
@@ -110,8 +117,6 @@ internal sealed class HtmlWorkerLogPump
                 s_logger.Log(isError ? LogLevel.Warning : LogLevel.Debug, "{Line}", line);
             }
         }
-        catch
-        {
-        }
+        catch { }
     }
 }

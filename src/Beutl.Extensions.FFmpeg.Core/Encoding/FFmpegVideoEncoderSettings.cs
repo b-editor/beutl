@@ -7,8 +7,10 @@ using Beutl.Serialization;
 
 #if BEUTL_FFMPEG_WORKER
 namespace Beutl.FFmpegWorker.Encoding;
+
 #else
 namespace Beutl.Extensions.FFmpeg.Encoding;
+
 #endif
 
 public sealed class AdditionalOption : CoreObject
@@ -42,12 +44,7 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
     public FFmpegVideoEncoderSettings()
     {
         ScanProperties<FFmpegVideoEncoderSettings>();
-        Options.Value =
-        [
-            new("preset", "medium"),
-            new("crf", "22"),
-            new("profile", "high")
-        ];
+        Options.Value = [new("preset", "medium"), new("crf", "22"), new("profile", "high")];
         ContainerOptions.Value = [];
     }
 
@@ -66,10 +63,16 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
 
     public IProperty<FFColorRange> ColorRange { get; } = Property.CreateValue(FFColorRange.UNSPECIFIED);
 
-    public IProperty<CoreList<AdditionalOption>> Options { get; } = Property.CreateValue<CoreList<AdditionalOption>>(null!);
+    public IProperty<CoreList<AdditionalOption>> Options { get; } =
+        Property.CreateValue<CoreList<AdditionalOption>>(null!);
 
-    [Display(Name = nameof(Strings.ContainerOptions), Description = nameof(Strings.ContainerOptions_Tip), ResourceType = typeof(Strings))]
-    public IProperty<CoreList<AdditionalOption>> ContainerOptions { get; } = Property.CreateValue<CoreList<AdditionalOption>>(null!);
+    [Display(
+        Name = nameof(Strings.ContainerOptions),
+        Description = nameof(Strings.ContainerOptions_Tip),
+        ResourceType = typeof(Strings)
+    )]
+    public IProperty<CoreList<AdditionalOption>> ContainerOptions { get; } =
+        Property.CreateValue<CoreList<AdditionalOption>>(null!);
 
     public string? OutputFile { get; set; }
 
@@ -79,7 +82,8 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
         string? codecName = context.GetValue<string>(nameof(Codec));
         if (codecName != null)
         {
-            Codec.Value = VideoCodecChoicesProvider.GetChoices()
+            Codec.Value = VideoCodecChoicesProvider
+                .GetChoices()
                 .Cast<CodecRecord>()
                 .FirstOrDefault(i => i.Name == codecName, CodecRecord.Default);
         }
@@ -98,16 +102,19 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
 
     private void SetOption(ICoreSerializationContext context, string key, string newKey)
     {
-        if (!context.Contains(key)) return;
+        if (!context.Contains(key))
+            return;
 
         string? value = context.GetValue<string>(key);
-        if (string.IsNullOrEmpty(value)) return;
+        if (string.IsNullOrEmpty(value))
+            return;
         bool unset = value.Equals("(unset)", StringComparison.OrdinalIgnoreCase);
 
         AdditionalOption? option = Options.Value.FirstOrDefault(i => i.Name.Value == newKey);
         if (option == null)
         {
-            if (unset) return;
+            if (unset)
+                return;
             option = new AdditionalOption(newKey, value);
             Options.Value.Add(option);
         }

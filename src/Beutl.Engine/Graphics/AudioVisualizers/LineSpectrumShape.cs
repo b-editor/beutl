@@ -36,7 +36,8 @@ public sealed partial class LineSpectrumShape : SpectrumShape
             Brush.Resource fill = context.Fill;
 
             int barCount = normalizedBars.Length;
-            if (barCount < 2) return;
+            if (barCount < 2)
+                return;
 
             float width = (float)bounds.Width;
             float height = (float)bounds.Height;
@@ -57,8 +58,10 @@ public sealed partial class LineSpectrumShape : SpectrumShape
                 float magnitude = normalizedBars[i];
                 float x = (float)bounds.X + i * slotWidth + slotWidth * 0.5f;
                 float y = (float)bounds.Y + height - MathF.Max(1f, magnitude * height);
-                if (i == 0) _builder.MoveTo(x, y);
-                else _builder.LineTo(x, y);
+                if (i == 0)
+                    _builder.MoveTo(x, y);
+                else
+                    _builder.LineTo(x, y);
             }
 
             using SKPath path = _builder.Detach();

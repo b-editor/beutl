@@ -1,5 +1,4 @@
 ﻿using Avalonia.Threading;
-
 using FluentAvalonia.UI.Media;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -17,8 +16,7 @@ public partial class ColorDropper
         _timer.Interval = TimeSpan.FromMilliseconds(10);
     }
 
-    public static bool IsSupported =>
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+    public static bool IsSupported => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
     public static async Task<(Color2, int X, int Y)> Run(CancellationToken ct = default)
     {

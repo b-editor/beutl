@@ -12,12 +12,12 @@ internal sealed class GLSLFilterPipeline : IDisposable
     // Vulkan guarantees at least 16 fragment samplers. Unknown context implementations use that portable limit.
     internal const int PortableInputLimit = 16;
 
-    internal static int GetMaximumInputCount(IGraphicsContext context)
-        => TryResolveVulkan(context) is { } vulkan ? vulkan.MaxFragmentShaderInputTextures : PortableInputLimit;
+    internal static int GetMaximumInputCount(IGraphicsContext context) =>
+        TryResolveVulkan(context) is { } vulkan ? vulkan.MaxFragmentShaderInputTextures : PortableInputLimit;
 
     /// <summary>Gets the Vulkan context that records this pipeline's passes, directly or behind a composite.</summary>
-    internal static VulkanContext? TryResolveVulkan(IGraphicsContext? context)
-        => context switch
+    internal static VulkanContext? TryResolveVulkan(IGraphicsContext? context) =>
+        context switch
         {
             VulkanContext vulkan => vulkan,
             CompositeContext composite => composite.Vulkan,
@@ -64,6 +64,7 @@ internal sealed class GLSLFilterPipeline : IDisposable
     private readonly ISampler _sampler;
     private readonly long _retainedByteSize;
     private readonly ShaderOutputCoverage _outputCoverage;
+
     // Null when the backend is not Vulkan, which creates a set for each pass.
     private readonly VulkanDescriptorSetRecycler? _descriptorSets;
     private bool _disposed;
@@ -83,22 +84,29 @@ internal sealed class GLSLFilterPipeline : IDisposable
         byte[] vertexShaderSpirv,
         byte[] fragmentShaderSpirv,
         ShaderOutputCoverage outputCoverage,
-        int inputCount)
+        int inputCount
+    )
     {
         _context = context;
         _renderPass = renderPass;
         _pipeline = pipeline;
         _sampler = sampler;
-        _retainedByteSize = Math.Max(
-            1,
-            checked((long)vertexShaderSpirv.Length + fragmentShaderSpirv.Length));
+        _retainedByteSize = Math.Max(1, checked((long)vertexShaderSpirv.Length + fragmentShaderSpirv.Length));
         _outputCoverage = outputCoverage;
         InputCount = inputCount;
         if (pipeline is VulkanPipeline3D vulkanPipeline)
         {
-            _descriptorSets = new VulkanDescriptorSetRecycler(vulkanPipeline.OwnerContext,
-                vulkanPipeline.DescriptorSetLayoutHandle, vulkanPipeline.DescriptorBindings,
-                [new Silk.NET.Vulkan.DescriptorPoolSize(Silk.NET.Vulkan.DescriptorType.CombinedImageSampler, (uint)inputCount)]);
+            _descriptorSets = new VulkanDescriptorSetRecycler(
+                vulkanPipeline.OwnerContext,
+                vulkanPipeline.DescriptorSetLayoutHandle,
+                vulkanPipeline.DescriptorBindings,
+                [
+                    new Silk.NET.Vulkan.DescriptorPoolSize(
+                        Silk.NET.Vulkan.DescriptorType.CombinedImageSampler,
+                        (uint)inputCount
+                    ),
+                ]
+            );
         }
     }
 
@@ -115,7 +123,8 @@ internal sealed class GLSLFilterPipeline : IDisposable
         IGraphicsContext context,
         string fragmentShaderSource,
         ShaderOutputCoverage outputCoverage,
-        int inputCount = 1)
+        int inputCount = 1
+    )
     {
         ValidateInputCount(context, inputCount);
         if (!context.Supports3DRendering)
@@ -136,19 +145,20 @@ internal sealed class GLSLFilterPipeline : IDisposable
                 depthFormat: null,
                 colorLoadOp: outputCoverage == ShaderOutputCoverage.ProvablyFull
                     ? AttachmentLoadOp.DontCare
-                    : AttachmentLoadOp.Clear);
+                    : AttachmentLoadOp.Clear
+            );
 
             sampler = context.CreateSampler(
                 SamplerFilter.Linear,
                 SamplerFilter.Linear,
                 SamplerAddressMode.ClampToEdge,
-                SamplerAddressMode.ClampToEdge);
+                SamplerAddressMode.ClampToEdge
+            );
 
             var descriptorBindings = new DescriptorBinding[inputCount];
             for (int i = 0; i < inputCount; i++)
             {
-                descriptorBindings[i] = new(
-                    (uint)i, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment);
+                descriptorBindings[i] = new((uint)i, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment);
             }
 
             pipeline = context.CreatePipeline3D(
@@ -157,7 +167,8 @@ internal sealed class GLSLFilterPipeline : IDisposable
                 fragmentShaderSpirv,
                 descriptorBindings,
                 VertexInputDescription.Empty,
-                PipelineOptions.Fullscreen);
+                PipelineOptions.Fullscreen
+            );
 
             return new GLSLFilterPipeline(
                 context,
@@ -167,7 +178,8 @@ internal sealed class GLSLFilterPipeline : IDisposable
                 vertexShaderSpirv,
                 fragmentShaderSpirv,
                 outputCoverage,
-                inputCount);
+                inputCount
+            );
         }
         catch (Exception ex)
         {
@@ -204,16 +216,11 @@ internal sealed class GLSLFilterPipeline : IDisposable
         }
     }
 
-    public void Execute<T>(
-        ITexture2D sourceTexture,
-        ITexture2D destinationTexture,
-        T pushConstants) where T : unmanaged
-        => Execute([sourceTexture], destinationTexture, pushConstants);
+    public void Execute<T>(ITexture2D sourceTexture, ITexture2D destinationTexture, T pushConstants)
+        where T : unmanaged => Execute([sourceTexture], destinationTexture, pushConstants);
 
-    public void Execute<T>(
-        ReadOnlySpan<ITexture2D> inputTextures,
-        ITexture2D destinationTexture,
-        T pushConstants) where T : unmanaged
+    public void Execute<T>(ReadOnlySpan<ITexture2D> inputTextures, ITexture2D destinationTexture, T pushConstants)
+        where T : unmanaged
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (inputTextures.Length != InputCount)
@@ -226,13 +233,16 @@ internal sealed class GLSLFilterPipeline : IDisposable
         using IFramebuffer3D framebuffer = _context.CreateFramebuffer3D(
             _renderPass,
             [destinationTexture],
-            depthTexture: null);
+            depthTexture: null
+        );
 
         // Bind each input at its corresponding set-0 sampler binding.
         VulkanDescriptorSetRecycler.Lease? recycled = _descriptorSets?.Rent();
-        IDescriptorSet descriptorSet = recycled?.Set ?? _context.CreateDescriptorSet(
-            _pipeline,
-            [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, (uint)InputCount)]);
+        IDescriptorSet descriptorSet = recycled?.Set
+            ?? _context.CreateDescriptorSet(
+                _pipeline,
+                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, (uint)InputCount)]
+            );
         try
         {
             for (int i = 0; i < inputTextures.Length; i++)
@@ -271,7 +281,8 @@ internal sealed class GLSLFilterPipeline : IDisposable
             if (destinationTexture is not ITransparentClearableTexture clearableTexture)
             {
                 throw new InvalidOperationException(
-                    "A conservative native shader requires an ordered transparent-clear texture.");
+                    "A conservative native shader requires an ordered transparent-clear texture."
+                );
             }
 
             clearableTexture.ClearToTransparent();
@@ -291,7 +302,8 @@ internal sealed class GLSLFilterPipeline : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         try

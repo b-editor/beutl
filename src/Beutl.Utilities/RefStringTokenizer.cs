@@ -20,7 +20,11 @@ public ref struct RefStringTokenizer
         _formatProvider = formatProvider;
     }
 
-    public RefStringTokenizer(ReadOnlySpan<char> s, char separator = TokenizerHelper.DefaultSeparatorChar, string exceptionMessage = "")
+    public RefStringTokenizer(
+        ReadOnlySpan<char> s,
+        char separator = TokenizerHelper.DefaultSeparatorChar,
+        string exceptionMessage = ""
+    )
     {
         _s = s;
         _length = s.Length;
@@ -45,8 +49,8 @@ public ref struct RefStringTokenizer
         }
     }
 
-    public bool TryReadInt32(out int result, char? separator = null)
-        => TryReadNumber(out result, NumberStyles.Integer, separator);
+    public bool TryReadInt32(out int result, char? separator = null) =>
+        TryReadNumber(out result, NumberStyles.Integer, separator);
 
     public int ReadInt32(char? separator = null)
     {
@@ -58,8 +62,8 @@ public ref struct RefStringTokenizer
         return result;
     }
 
-    public bool TryReadDouble(out double result, char? separator = null)
-        => TryReadNumber(out result, NumberStyles.Float, separator);
+    public bool TryReadDouble(out double result, char? separator = null) =>
+        TryReadNumber(out result, NumberStyles.Float, separator);
 
     public double ReadDouble(char? separator = null)
     {
@@ -71,8 +75,8 @@ public ref struct RefStringTokenizer
         return result;
     }
 
-    public bool TryReadSingle(out float result, char? separator = null)
-        => TryReadNumber(out result, NumberStyles.Float, separator);
+    public bool TryReadSingle(out float result, char? separator = null) =>
+        TryReadNumber(out result, NumberStyles.Float, separator);
 
     public float ReadSingle(char? separator = null)
     {

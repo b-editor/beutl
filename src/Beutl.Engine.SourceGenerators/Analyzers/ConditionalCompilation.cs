@@ -25,19 +25,24 @@ internal static class ConditionalCompilation
             {
                 // The name test is what keeps this affordable: it costs a string compare per attribute and
                 // leaves the symbol lookup to the attributes that could be this one.
-                if (attribute.AttributeClass is not { Name: nameof(ConditionalAttribute) } declared
+                if (
+                    attribute.AttributeClass is not { Name: nameof(ConditionalAttribute) } declared
                     || !SymbolEqualityComparer.Default.Equals(
                         declared,
-                        compilation.GetTypeByMetadataName(ConditionalAttributeMetadataName)))
+                        compilation.GetTypeByMetadataName(ConditionalAttributeMetadataName)
+                    )
+                )
                 {
                     continue;
                 }
 
                 conditional = true;
-                if (attribute.ConstructorArguments.Length == 1
+                if (
+                    attribute.ConstructorArguments.Length == 1
                     && attribute.ConstructorArguments[0].Value is string defined
                     && tree.Options is CSharpParseOptions options
-                    && options.PreprocessorSymbolNames.Contains(defined))
+                    && options.PreprocessorSymbolNames.Contains(defined)
+                )
                 {
                     return true;
                 }

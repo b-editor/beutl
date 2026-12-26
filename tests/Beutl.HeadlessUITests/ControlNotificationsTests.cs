@@ -16,9 +16,7 @@ public sealed class ControlNotificationsTests
     {
         using var editor = new NotificationCapture();
         using var inherited = new NotificationCapture();
-        using var provider = new ServiceCollection()
-            .AddSingleton<INotificationService>(editor)
-            .BuildServiceProvider();
+        using var provider = new ServiceCollection().AddSingleton<INotificationService>(editor).BuildServiceProvider();
         using var emptyProvider = new ServiceCollection().BuildServiceProvider();
         var control = new Border { DataContext = provider };
         var window = new Window { Content = control };
@@ -37,7 +35,9 @@ public sealed class ControlNotificationsTests
 
         window.Content = null;
         int failed = 0;
-        ControlNotifications.FromDataContextOrDefault(control).ShowError("Title", "Message", onShowFailed: () => failed++);
+        ControlNotifications
+            .FromDataContextOrDefault(control)
+            .ShowError("Title", "Message", onShowFailed: () => failed++);
         Assert.That(failed, Is.EqualTo(1));
     }
 
@@ -93,7 +93,10 @@ public sealed class ControlNotificationsTests
         using var inherited = new NotificationCapture();
         var window = new Window { Content = view };
         ControlNotifications.SetNotifications(window, inherited);
-        Assert.That(Notifications(view), Is.SameAs(TestShell.MainViewModel.Services.GetRequiredService<INotificationService>()));
+        Assert.That(
+            Notifications(view),
+            Is.SameAs(TestShell.MainViewModel.Services.GetRequiredService<INotificationService>())
+        );
         view.DataContext = null;
         Assert.That(Notifications(view), Is.SameAs(inherited));
         window.Content = null;
@@ -102,6 +105,9 @@ public sealed class ControlNotificationsTests
         Assert.That(failed, Is.EqualTo(1));
     }
 
-    private static INotificationService Notifications(Control view) => (INotificationService)view.GetType()
-        .GetProperty("Notifications", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view)!;
+    private static INotificationService Notifications(Control view) =>
+        (INotificationService)
+            view.GetType()
+                .GetProperty("Notifications", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(view)!;
 }

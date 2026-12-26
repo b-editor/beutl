@@ -31,10 +31,12 @@ public class ReferencedChildRevalidationTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(steadyState, Is.False,
-                    "Re-recording an unchanged reference must not invalidate what depends on it.");
-                Assert.That(afterSwap, Is.True,
-                    "Pointing the reference at another node must revalidate it.");
+                Assert.That(
+                    steadyState,
+                    Is.False,
+                    "Re-recording an unchanged reference must not invalidate what depends on it."
+                );
+                Assert.That(afterSwap, Is.True, "Pointing the reference at another node must revalidate it.");
                 Assert.That(FindReference(renderer, drawable).Child, Is.SameAs(second));
             });
         });
@@ -55,7 +57,8 @@ public class ReferencedChildRevalidationTests
             drawable.ShouldFault = false;
             Assert.DoesNotThrow(
                 () => renderer.Render(CreateFrame(new(16, 16), drawable)),
-                "A failed recording must not poison the retained node tree.");
+                "A failed recording must not poison the retained node tree."
+            );
         });
     }
 
@@ -79,11 +82,12 @@ internal sealed partial class ReferencingDrawable : Drawable
 
     public bool LastRecordingObservedChange { get; private set; }
 
-    private void RenderContent(GraphicsContext2D context)
-        => context.DrawNode(
+    private void RenderContent(GraphicsContext2D context) =>
+        context.DrawNode(
             Child,
             static node => new ReferencesChildRenderNode(node),
-            (reference, node) => LastRecordingObservedChange = reference.Update(node));
+            (reference, node) => LastRecordingObservedChange = reference.Update(node)
+        );
 
     public new partial class Resource
     {
@@ -91,9 +95,7 @@ internal sealed partial class ReferencingDrawable : Drawable
 
         protected override Size MeasureCore(Size availableSize) => new(4, 4);
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
@@ -119,8 +121,6 @@ internal sealed partial class SwitchableFaultingDrawable : Drawable
 
         protected override Size MeasureCore(Size availableSize) => new(4, 4);
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

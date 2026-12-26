@@ -39,7 +39,10 @@ public class UpdateExtractionTests
             await process.WaitForExitAsync(timeout.Token);
             Assert.That(process.ExitCode, Is.Zero);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -71,7 +74,10 @@ public class UpdateExtractionTests
             Assert.That(File.Exists(archive), Is.True, "Keep the failed download available for diagnosis/retry.");
             Assert.That(Directory.Exists(destination), Is.False, "An incomplete app must not remain installable.");
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -96,10 +102,16 @@ public class UpdateExtractionTests
 
             Assert.That(await ExtractAsync("app", archive, destination), Is.True);
             Assert.That(File.Exists(archive), Is.False);
-            Assert.That(File.GetUnixFileMode(Path.Combine(destination, "Beutl.app", "Contents", "MacOS", "Beutl"))
-                .HasFlag(UnixFileMode.UserExecute), Is.True);
+            Assert.That(
+                File.GetUnixFileMode(Path.Combine(destination, "Beutl.app", "Contents", "MacOS", "Beutl"))
+                    .HasFlag(UnixFileMode.UserExecute),
+                Is.True
+            );
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -107,7 +119,8 @@ public class UpdateExtractionTests
     [TestCase("app")]
     public async Task Cancellation_does_not_leave_installable_staging(string type)
     {
-        if (type == "app" && !OperatingSystem.IsMacOS()) Assert.Ignore("Uses the macOS ditto extractor.");
+        if (type == "app" && !OperatingSystem.IsMacOS())
+            Assert.Ignore("Uses the macOS ditto extractor.");
         string root = Directory.CreateTempSubdirectory("beutl-update-").FullName;
         try
         {
@@ -121,7 +134,10 @@ public class UpdateExtractionTests
             Assert.That(File.Exists(archive), Is.True);
             Assert.That(Directory.Exists(destination), Is.False);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -143,7 +159,10 @@ public class UpdateExtractionTests
             Assert.That(File.Exists(archive), Is.False);
             Assert.That(File.Exists(Path.Combine(destination, "Beutl")), Is.True);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -159,9 +178,14 @@ public class UpdateExtractionTests
     [TestCase("zip", "libhostfxr.dylib", false)]
     [TestCase("zip", "libhostpolicy.dylib", false)]
     [TestCase("app", "Beutl.dll", false)]
-    public async Task An_incomplete_payload_is_rejected_without_touching_the_installed_app(string type, string missing, bool empty)
+    public async Task An_incomplete_payload_is_rejected_without_touching_the_installed_app(
+        string type,
+        string missing,
+        bool empty
+    )
     {
-        if (type == "app" && !OperatingSystem.IsMacOS()) Assert.Ignore("Uses the macOS ditto extractor.");
+        if (type == "app" && !OperatingSystem.IsMacOS())
+            Assert.Ignore("Uses the macOS ditto extractor.");
         string root = Directory.CreateTempSubdirectory("beutl-update-").FullName;
         try
         {
@@ -184,7 +208,8 @@ public class UpdateExtractionTests
                         writer.Write("<plist><dict/></plist>");
                     }
                     AddApplicationPayload(zip, prefix: prefix, omitted: missing);
-                    if (empty) zip.CreateEntry(prefix + missing);
+                    if (empty)
+                        zip.CreateEntry(prefix + missing);
                 }
             }
             string destination = Directory.CreateDirectory(Path.Combine(root, "extracted")).FullName;
@@ -194,7 +219,10 @@ public class UpdateExtractionTests
             Assert.That(Directory.Exists(destination), Is.False);
             Assert.That(File.ReadAllText(Path.Combine(installed, "Beutl")), Is.EqualTo("working application"));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -219,11 +247,19 @@ public class UpdateExtractionTests
             Assert.That(File.ReadAllText(existing), Is.EqualTo("existing data"));
             Assert.That(Directory.Exists(destination), Is.False);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     internal static void AddApplicationPayload(
-        ZipArchive zip, string os = "osx", bool standalone = true, string prefix = "", string? omitted = null)
+        ZipArchive zip,
+        string os = "osx",
+        bool standalone = true,
+        string prefix = "",
+        string? omitted = null
+    )
     {
         const string executable = "Beutl";
         List<string> files = [executable, "Beutl.dll", "Beutl.deps.json", "Beutl.runtimeconfig.json"];
@@ -236,23 +272,33 @@ public class UpdateExtractionTests
         foreach (string file in files.Where(file => file != omitted))
         {
             var entry = zip.CreateEntry(prefix + file);
-            if (file == executable) entry.ExternalAttributes = Convert.ToInt32("100755", 8) << 16;
+            if (file == executable)
+                entry.ExternalAttributes = Convert.ToInt32("100755", 8) << 16;
             using var writer = new StreamWriter(entry.Open());
             writer.Write(file == executable ? "#!/bin/sh\nexit 0\n" : "required application file");
         }
     }
 
     private static Task<bool> ExtractAsync(
-        string type, string archive, string destination, bool cancel = false, string os = "osx", bool standalone = true)
+        string type,
+        string archive,
+        string destination,
+        bool cancel = false,
+        string os = "osx",
+        bool standalone = true
+    )
     {
-        var viewModel = new UpdateDialogViewModel(new AppUpdateResponse
-        {
-            LatestVersion = "test",
-            Url = null,
-            DownloadUrl = null,
-            IsLatest = false,
-            MustLatest = false,
-        }, new Beutl.Configuration.UpdateConfig());
+        var viewModel = new UpdateDialogViewModel(
+            new AppUpdateResponse
+            {
+                LatestVersion = "test",
+                Url = null,
+                DownloadUrl = null,
+                IsLatest = false,
+                MustLatest = false,
+            },
+            new Beutl.Configuration.UpdateConfig()
+        );
         var metadata = new AssetMetadataJson
         {
             Id = "test",
@@ -262,9 +308,11 @@ public class UpdateExtractionTests
             Standalone = standalone ? "true" : "false",
             Type = type,
         };
-        if (cancel) viewModel.Cancel();
-        return (Task<bool>)typeof(UpdateDialogViewModel)
-            .GetMethod("ExtractIfNeeded", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(viewModel, [metadata, archive, destination])!;
+        if (cancel)
+            viewModel.Cancel();
+        return (Task<bool>)
+            typeof(UpdateDialogViewModel)
+                .GetMethod("ExtractIfNeeded", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(viewModel, [metadata, archive, destination])!;
     }
 }

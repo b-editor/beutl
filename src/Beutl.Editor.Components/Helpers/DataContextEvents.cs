@@ -4,7 +4,11 @@ namespace Beutl.Editor.Components.Helpers;
 
 public static class DataContextEvents
 {
-    public static IDisposable SubscribeDataContextChange<T>(this StyledElement self, Action<T> attached, Action<T> detached)
+    public static IDisposable SubscribeDataContextChange<T>(
+        this StyledElement self,
+        Action<T> attached,
+        Action<T> detached
+    )
         where T : class
     {
         T? prevContext = null;
@@ -12,7 +16,8 @@ public static class DataContextEvents
 
         void AttachContext()
         {
-            if (isDisposed) return;
+            if (isDisposed)
+                return;
 
             if (self.DataContext is T newContext && prevContext != newContext)
             {
@@ -38,14 +43,16 @@ public static class DataContextEvents
 
         void OnDetachedFromLogicalTree(object? sender, Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs e)
         {
-            if (isDisposed) return;
+            if (isDisposed)
+                return;
 
             DetachContext();
         }
 
         void OnDataContextChanged(object? sender, EventArgs e)
         {
-            if (isDisposed) return;
+            if (isDisposed)
+                return;
 
             DetachContext();
             AttachContext();

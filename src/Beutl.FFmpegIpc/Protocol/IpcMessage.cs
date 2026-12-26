@@ -33,8 +33,7 @@ public sealed class IpcMessage
     }
 
     internal T RequirePayload<T>(MessageType expected)
-        where T : class
-        => GetPayload<T>() ?? throw new InvalidOperationException($"Missing payload for {expected}");
+        where T : class => GetPayload<T>() ?? throw new InvalidOperationException($"Missing payload for {expected}");
 
     public static IpcMessage Create<T>(int id, MessageType type, T payload)
     {
@@ -46,8 +45,7 @@ public sealed class IpcMessage
         };
     }
 
-    public static IpcMessage CreateError(
-        int id, string error, string? stackTrace = null, int? errorCode = null)
+    public static IpcMessage CreateError(int id, string error, string? stackTrace = null, int? errorCode = null)
     {
         return new IpcMessage
         {
@@ -112,5 +110,6 @@ public sealed class IpcMessage
 [JsonSerializable(typeof(HtmlWorkerInfoResponse))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+)]
 internal partial class IpcJsonContext : JsonSerializerContext;

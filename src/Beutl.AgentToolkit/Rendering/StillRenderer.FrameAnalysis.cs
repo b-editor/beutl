@@ -57,8 +57,9 @@ public sealed partial class StillRenderer
         double backgroundLuma = borderPixels == 0 ? meanLuma : borderLuma / borderPixels;
         int lumaRange = maxLuma - minLuma;
         int foregroundDeltaThreshold = Math.Clamp(lumaRange / 3, 4, maxForegroundDeltaThreshold);
-        ForegroundCoverage coverage = MeasureForeground(
-            bitmap, (r, g, b) => Math.Abs(Rec709Luma(r, g, b) - backgroundLuma) > foregroundDeltaThreshold);
+        ForegroundCoverage coverage = MeasureForeground(bitmap, (r, g, b) =>
+            Math.Abs(Rec709Luma(r, g, b) - backgroundLuma) > foregroundDeltaThreshold
+        );
 
         return new StillFrameVisibilityAnalysis(
             totalPixels,
@@ -79,7 +80,8 @@ public sealed partial class StillRenderer
             backgroundLuma,
             nearBlackThreshold,
             foregroundDeltaThreshold,
-            []);
+            []
+        );
     }
 
     internal readonly record struct ForegroundCoverage(
@@ -90,7 +92,8 @@ public sealed partial class StillRenderer
         int Left,
         int Top,
         int Right,
-        int Bottom);
+        int Bottom
+    );
 
     // Counts the pixels whose sRGB color isForeground accepts, with their bounds and the share of them in the
     // busiest quadrant. FrameDifferenceAnalyzer measures its frames with it too.
@@ -146,13 +149,15 @@ public sealed partial class StillRenderer
             left,
             top,
             right,
-            bottom);
+            bottom
+        );
     }
 
     private static StillFrameVisibilityAnalysis EmptyAnalysis(
         string warning,
         int visibilityThreshold,
-        int foregroundDeltaThreshold)
+        int foregroundDeltaThreshold
+    )
     {
         return new StillFrameVisibilityAnalysis(
             0,
@@ -173,13 +178,15 @@ public sealed partial class StillRenderer
             0,
             visibilityThreshold,
             foregroundDeltaThreshold,
-            [warning]);
+            [warning]
+        );
     }
 
     internal static NormalizedFocalPoint EstimateFocalPoint(
         Scene scene,
         RenderedFrameAnalysis frame,
-        StillFrameVisibilityAnalysis visibility)
+        StillFrameVisibilityAnalysis visibility
+    )
     {
         if (TryEstimateTextFocalPoint(scene, frame.TextBounds, out NormalizedFocalPoint textFocalPoint))
         {
@@ -192,7 +199,8 @@ public sealed partial class StillRenderer
     private static bool TryEstimateTextFocalPoint(
         Scene scene,
         IReadOnlyList<RenderedTextBounds> textBounds,
-        out NormalizedFocalPoint focalPoint)
+        out NormalizedFocalPoint focalPoint
+    )
     {
         RenderedTextBounds? best = textBounds
             .Where(item => item.TextBlock.IsEnabled.Value)
@@ -211,13 +219,15 @@ public sealed partial class StillRenderer
         double height = scene.FrameSize.Value.Height > 0 ? scene.FrameSize.Value.Height : best.Bounds.Bottom;
         focalPoint = new NormalizedFocalPoint(
             NormalizeUnit(best.Bounds.Center.X, width),
-            NormalizeUnit(best.Bounds.Center.Y, height));
+            NormalizeUnit(best.Bounds.Center.Y, height)
+        );
         return true;
     }
 
     private static NormalizedFocalPoint EstimateForegroundFocalPoint(
         Bitmap bitmap,
-        StillFrameVisibilityAnalysis visibility)
+        StillFrameVisibilityAnalysis visibility
+    )
     {
         if (bitmap.Width <= 0 || bitmap.Height <= 0 || visibility.ForegroundPixels <= 0)
         {
@@ -307,9 +317,7 @@ public sealed partial class StillRenderer
 
         double focalX = bestWeight > 0 ? (globalCentroidX * 0.35) + (bestX * 0.65) : globalCentroidX;
         double focalY = bestWeight > 0 ? (globalCentroidY * 0.35) + (bestY * 0.65) : globalCentroidY;
-        return new NormalizedFocalPoint(
-            NormalizeUnit(focalX, bitmap.Width),
-            NormalizeUnit(focalY, bitmap.Height));
+        return new NormalizedFocalPoint(NormalizeUnit(focalX, bitmap.Width), NormalizeUnit(focalY, bitmap.Height));
 
         void AddForegroundNeighbor(int x, int y)
         {
@@ -331,7 +339,8 @@ public sealed partial class StillRenderer
 
     private static NormalizedFocalPoint FocalFromVisibilityBounds(
         Bitmap bitmap,
-        StillFrameVisibilityAnalysis visibility)
+        StillFrameVisibilityAnalysis visibility
+    )
     {
         if (visibility.Right <= visibility.Left || visibility.Bottom <= visibility.Top)
         {
@@ -340,9 +349,7 @@ public sealed partial class StillRenderer
 
         double x = (visibility.Left + visibility.Right + 1) / 2d;
         double y = (visibility.Top + visibility.Bottom + 1) / 2d;
-        return new NormalizedFocalPoint(
-            NormalizeUnit(x, bitmap.Width),
-            NormalizeUnit(y, bitmap.Height));
+        return new NormalizedFocalPoint(NormalizeUnit(x, bitmap.Width), NormalizeUnit(y, bitmap.Height));
     }
 
     private static double NormalizeUnit(double value, double denominator)
@@ -358,10 +365,7 @@ public sealed partial class StillRenderer
     private static bool IsBorderPixel(int width, int height, int x, int y)
     {
         const int borderWidth = 2;
-        return x < borderWidth
-               || y < borderWidth
-               || x >= width - borderWidth
-               || y >= height - borderWidth;
+        return x < borderWidth || y < borderWidth || x >= width - borderWidth || y >= height - borderWidth;
     }
 
     // The renderer hands back RgbaF16 — linear, premultiplied half-floats — so reading bytes
@@ -415,12 +419,15 @@ public sealed partial class StillRenderer
     // Render snapshots are always premultiplied RgbaF16.
     internal static LumaPixelReader GetLumaPixelReader(Bitmap bitmap)
     {
-        if (bitmap.ColorType is not (BitmapColorType.RgbaF16 or BitmapColorType.RgbaF16Clamped)
+        if (
+            bitmap.ColorType is not (BitmapColorType.RgbaF16 or BitmapColorType.RgbaF16Clamped)
             || bitmap.BytesPerPixel < 8
-            || bitmap.AlphaType != BitmapAlphaType.Premul)
+            || bitmap.AlphaType != BitmapAlphaType.Premul
+        )
         {
             throw new NotSupportedException(
-                $"Frame analysis reads premultiplied RgbaF16 render snapshots, not {bitmap.ColorType} with {bitmap.AlphaType} alpha.");
+                $"Frame analysis reads premultiplied RgbaF16 render snapshots, not {bitmap.ColorType} with {bitmap.AlphaType} alpha."
+            );
         }
 
         return default;

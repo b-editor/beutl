@@ -1,7 +1,5 @@
 ﻿using System.Text;
-
 using Avalonia.Input;
-
 using Beutl.Graphics;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -110,7 +108,8 @@ internal static class RelativeUnitParser
         out RelativeUnit newUnit,
         out float oldValue,
         out RelativeUnit oldUnit,
-        bool allowSameValue)
+        bool allowSameValue
+    )
     {
         if (TryParse(newText, out newValue, out newUnit))
         {
@@ -151,7 +150,7 @@ internal static class RelativeUnitParser
         {
             < 0 => value - delta3,
             > 0 => value + delta3,
-            _ => value
+            _ => value,
         };
     }
 }

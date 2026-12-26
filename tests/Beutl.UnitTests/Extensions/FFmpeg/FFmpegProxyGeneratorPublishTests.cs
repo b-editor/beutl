@@ -19,7 +19,9 @@ public sealed class FFmpegProxyGeneratorPublishTests
     public void Configure_DoesNotForceH264Level()
     {
         var controller = new FFmpegEncodingControllerProxy(
-            Path.Combine(ProxyTestScope.CreateRoot(), "proxy.mp4"), new FFmpegEncodingSettings());
+            Path.Combine(ProxyTestScope.CreateRoot(), "proxy.mp4"),
+            new FFmpegEncodingSettings()
+        );
         var videoInfo = new VideoStreamInfo("h264", numFrames: 60, new PixelSize(3840, 2160), new Rational(60, 1));
 
         FFmpegProxyGenerator.Configure(controller, videoInfo, new PixelSize(1920, 1080), ProxyPreset.Half);
@@ -31,7 +33,10 @@ public sealed class FFmpegProxyGeneratorPublishTests
     public void IsAvailable_RemainsFalseDuringVerification()
     {
         FFmpegLibraryState.MarkInstalled();
-        var generator = new FFmpegProxyGenerator(new TransitionRecordingStore(ProxyTestScope.CreateRoot()), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        var generator = new FFmpegProxyGenerator(
+            new TransitionRecordingStore(ProxyTestScope.CreateRoot()),
+            new Beutl.Media.Decoding.DecoderRegistry(new())
+        );
 
         try
         {
@@ -39,8 +44,11 @@ public sealed class FFmpegProxyGeneratorPublishTests
 
             FFmpegLibraryState.MarkVerificationStarted();
 
-            Assert.That(generator.IsAvailable, Is.False,
-                "proxy generation must stay paused while FFmpeg installation is being verified");
+            Assert.That(
+                generator.IsAvailable,
+                Is.False,
+                "proxy generation must stay paused while FFmpeg installation is being verified"
+            );
         }
         finally
         {
@@ -94,7 +102,8 @@ public sealed class FFmpegProxyGeneratorPublishTests
                 return true;
             },
             maxAttempts: 5,
-            retryDelay: TimeSpan.FromMilliseconds(1));
+            retryDelay: TimeSpan.FromMilliseconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -124,7 +133,9 @@ public sealed class FFmpegProxyGeneratorPublishTests
                     return false;
                 },
                 maxAttempts: 3,
-                retryDelay: TimeSpan.FromMilliseconds(1)));
+                retryDelay: TimeSpan.FromMilliseconds(1)
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -145,23 +156,31 @@ public sealed class FFmpegProxyGeneratorPublishTests
         IOException thrown0 = new("share violation 0");
         IOException thrown1 = new("share violation 1");
 
-        IOException ex = (await Assert.ThrowsAsync<IOException>(async () =>
-            await FFmpegProxyGenerator.MoveWithRetryAsync(
-                source,
-                dest,
-                CancellationToken.None,
-                moveAttempt: (_, _) =>
-                {
-                    attempts++;
-                    throw attempts == 1 ? thrown0 : thrown1;
-                },
-                maxAttempts: 2,
-                retryDelay: TimeSpan.FromMilliseconds(1))))!;
+        IOException ex = (
+            await Assert.ThrowsAsync<IOException>(async () =>
+                await FFmpegProxyGenerator.MoveWithRetryAsync(
+                    source,
+                    dest,
+                    CancellationToken.None,
+                    moveAttempt: (_, _) =>
+                    {
+                        attempts++;
+                        throw attempts == 1 ? thrown0 : thrown1;
+                    },
+                    maxAttempts: 2,
+                    retryDelay: TimeSpan.FromMilliseconds(1)
+                )
+            )
+        )!;
 
         Assert.Multiple(() =>
         {
             Assert.That(attempts, Is.EqualTo(2));
-            Assert.That(ex, Is.SameAs(thrown1), "the last thrown IOException must be rethrown after exhausting attempts");
+            Assert.That(
+                ex,
+                Is.SameAs(thrown1),
+                "the last thrown IOException must be rethrown after exhausting attempts"
+            );
             Assert.That(File.Exists(source), Is.True);
         });
     }
@@ -176,11 +195,10 @@ public sealed class FFmpegProxyGeneratorPublishTests
         using var cts = new CancellationTokenSource();
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await FFmpegProxyGenerator.MoveWithRetryAsync(
-                source,
-                dest,
-                cts.Token,
-                moveAttempt: (_, _) => throw new OperationCanceledException(cts.Token)));
+            await FFmpegProxyGenerator.MoveWithRetryAsync(source, dest, cts.Token, moveAttempt: (_, _) =>
+                throw new OperationCanceledException(cts.Token)
+            )
+        );
     }
 
     [Test]
@@ -207,9 +225,15 @@ public sealed class FFmpegProxyGeneratorPublishTests
                     return false;
                 },
                 maxAttempts: 5,
-                retryDelay: TimeSpan.FromMilliseconds(50)));
+                retryDelay: TimeSpan.FromMilliseconds(50)
+            )
+        );
 
-        Assert.That(attempts, Is.EqualTo(1), "the retry delay after the first failure must observe the canceled token and stop");
+        Assert.That(
+            attempts,
+            Is.EqualTo(1),
+            "the retry delay after the first failure must observe the canceled token and stop"
+        );
     }
 
     [Test]
@@ -224,15 +248,12 @@ public sealed class FFmpegProxyGeneratorPublishTests
         int attempts = 0;
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await FFmpegProxyGenerator.MoveWithRetryAsync(
-                source,
-                dest,
-                cts.Token,
-                moveAttempt: (_, _) =>
-                {
-                    attempts++;
-                    return true;
-                }));
+            await FFmpegProxyGenerator.MoveWithRetryAsync(source, dest, cts.Token, moveAttempt: (_, _) =>
+            {
+                attempts++;
+                return true;
+            })
+        );
 
         Assert.That(attempts, Is.EqualTo(0), "a pre-canceled token must fail fast before invoking the delegate");
     }
@@ -267,11 +288,17 @@ public sealed class FFmpegProxyGeneratorPublishTests
                     File.Move(s, d, overwrite: true);
                     cts.Cancel();
                     return true;
-                }));
+                }
+            )
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.Exists(finalPath), Is.False, "the moved artifact must be cleaned up so it is not left as an orphan claiming to be the proxy");
+            Assert.That(
+                File.Exists(finalPath),
+                Is.False,
+                "the moved artifact must be cleaned up so it is not left as an orphan claiming to be the proxy"
+            );
             Assert.That(store.RegisterAttempts, Is.EqualTo(0), "a cancel after the move must not register the proxy");
             Assert.That(store.LastRegistered, Is.Null);
         });
@@ -309,7 +336,9 @@ public sealed class FFmpegProxyGeneratorPublishTests
                         return false;
                     File.Move(s, d, overwrite: true);
                     return true;
-                }));
+                }
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -334,8 +363,17 @@ public sealed class FFmpegProxyGeneratorPublishTests
         File.WriteAllBytes(finalPath, [7, 7, 7]);
         File.WriteAllBytes(tempPath, [9, 9, 9, 9, 9]);
 
-        await Assert.ThrowsAsync<IOException>(() => generator.PublishAsync(tempPath, finalPath, job,
-            "quarter.mp4", new PixelSize(64, 48), new PixelSize(32, 24), CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() =>
+            generator.PublishAsync(
+                tempPath,
+                finalPath,
+                job,
+                "quarter.mp4",
+                new PixelSize(64, 48),
+                new PixelSize(32, 24),
+                CancellationToken.None
+            )
+        );
         Assert.Multiple(() =>
         {
             Assert.That(File.ReadAllBytes(finalPath), Is.EqualTo(new byte[] { 7, 7, 7 }));
@@ -346,7 +384,9 @@ public sealed class FFmpegProxyGeneratorPublishTests
 
     [Test]
     public async Task PublishAsync_PinnedProxy_PublishesNewGenerationWithoutMovingOldFile(
-        [Values] bool legacyPath, [Values] bool stale)
+        [Values] bool legacyPath,
+        [Values] bool stale
+    )
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new ProxyStore(root);
@@ -355,14 +395,27 @@ public sealed class FFmpegProxyGeneratorPublishTests
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
-        string oldRelative = ProxyPathUtilities.BuildRelativePath(fingerprint, ProxyPreset.Quarter,
-            legacyPath ? null : Guid.NewGuid());
+        string oldRelative = ProxyPathUtilities.BuildRelativePath(
+            fingerprint,
+            ProxyPreset.Quarter,
+            legacyPath ? null : Guid.NewGuid()
+        );
         string oldPath = ProxyPathUtilities.ResolveRelativePath(root, oldRelative);
         Directory.CreateDirectory(Path.GetDirectoryName(oldPath)!);
         File.WriteAllBytes(oldPath, [7, 7, 7]);
         var now = DateTime.UtcNow;
-        var oldEntry = new ProxyEntry(fingerprint, ProxyPreset.Quarter, ProxyState.Ready, oldRelative,
-            3, new PixelSize(64, 48), new PixelSize(32, 24), now, now, null);
+        var oldEntry = new ProxyEntry(
+            fingerprint,
+            ProxyPreset.Quarter,
+            ProxyState.Ready,
+            oldRelative,
+            3,
+            new PixelSize(64, 48),
+            new PixelSize(32, 24),
+            now,
+            now,
+            null
+        );
         store.Register(oldEntry);
         ProxyResolution oldResolution = resolver.Resolve(new Uri(source), ProxyPreset.Quarter)!;
         using IDisposable pin = resolver.Pin(oldResolution);
@@ -377,8 +430,15 @@ public sealed class FFmpegProxyGeneratorPublishTests
         File.WriteAllBytes(tempPath, [9, 9, 9, 9, 9]);
         var job = new ProxyJob(fingerprint, ProxyPreset.Quarter);
 
-        await generator.PublishAsync(tempPath, finalPath, job, relative, oldEntry.OriginalLogicalFrameSize,
-            oldEntry.ProxyDecodedFrameSize, CancellationToken.None);
+        await generator.PublishAsync(
+            tempPath,
+            finalPath,
+            job,
+            relative,
+            oldEntry.OriginalLogicalFrameSize,
+            oldEntry.ProxyDecodedFrameSize,
+            CancellationToken.None
+        );
         // Reconcile must spare even an aged, unindexed generation while its reader is pinned.
         File.SetLastWriteTimeUtc(oldPath, DateTime.UtcNow.AddDays(-3));
         await store.ReconcileAsync(CancellationToken.None);
@@ -392,8 +452,11 @@ public sealed class FFmpegProxyGeneratorPublishTests
             Assert.That(replacement.AbsoluteProxyFilePath, Is.EqualTo(finalPath));
             Assert.That(resolver.GetSourceVersion(fingerprint.AbsolutePath), Is.GreaterThan(oldVersion));
             Assert.That(store.GetTotalBytes(), Is.EqualTo(8), "pinned old generations still occupy the cache");
-            Assert.That(() => resolver.Pin(oldResolution), Throws.InvalidOperationException,
-                "a stale resolution cannot race reclamation by acquiring a new pin");
+            Assert.That(
+                () => resolver.Pin(oldResolution),
+                Throws.InvalidOperationException,
+                "a stale resolution cannot race reclamation by acquiring a new pin"
+            );
         });
 
         reader.Dispose();
@@ -439,13 +502,27 @@ public sealed class FFmpegProxyGeneratorPublishTests
                 },
                 // A metadata backup path that does not exist makes RestoreMetadata's File.Copy fail
                 // during rollback; that fault must not mask the primary Register failure.
-                metadataBackupAttempt: _ => Path.Combine(root, "missing.bak")));
+                metadataBackupAttempt: _ => Path.Combine(root, "missing.bak")
+            )
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(thrown, Is.InstanceOf<InvalidOperationException>(), "the primary Register failure must survive a rollback-restore fault");
-            Assert.That(File.ReadAllBytes(oldPath), Is.EqualTo(previousProxy), "the old generation must remain untouched");
-            Assert.That(File.Exists(finalPath), Is.True, "the valid new artifact remains recoverable after registration failure");
+            Assert.That(
+                thrown,
+                Is.InstanceOf<InvalidOperationException>(),
+                "the primary Register failure must survive a rollback-restore fault"
+            );
+            Assert.That(
+                File.ReadAllBytes(oldPath),
+                Is.EqualTo(previousProxy),
+                "the old generation must remain untouched"
+            );
+            Assert.That(
+                File.Exists(finalPath),
+                Is.True,
+                "the valid new artifact remains recoverable after registration failure"
+            );
         });
     }
 
@@ -465,8 +542,17 @@ public sealed class FFmpegProxyGeneratorPublishTests
         File.WriteAllBytes(tempPath, [9, 9, 9, 9, 9]);
         var job = new ProxyJob(fingerprint, ProxyPreset.Quarter);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => generator.PublishAsync(tempPath, finalPath, job,
-            relative, new PixelSize(64, 48), new PixelSize(32, 24), CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            generator.PublishAsync(
+                tempPath,
+                finalPath,
+                job,
+                relative,
+                new PixelSize(64, 48),
+                new PixelSize(32, 24),
+                CancellationToken.None
+            )
+        );
         var recovered = new ProxyStore(root);
         await recovered.ReconcileAsync(CancellationToken.None);
         Assert.That(recovered.TryGet(fingerprint, ProxyPreset.Quarter)!.ProxyFileRelative, Is.EqualTo(relative));
@@ -477,10 +563,11 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string temp = CreateTempArtifact();
 
-        InvalidOperationException? thrown = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(
-                temp,
-                () => throw new InvalidOperationException("encode failed")));
+        InvalidOperationException? thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(temp, () =>
+                throw new InvalidOperationException("encode failed")
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -494,10 +581,9 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string temp = CreateTempArtifact();
 
-        await Assert.CatchAsync<OperationCanceledException>(
-            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(
-                temp,
-                () => throw new OperationCanceledException()));
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(temp, () => throw new OperationCanceledException())
+        );
 
         Assert.That(File.Exists(temp), Is.False, "a canceled generation must not leave its temp artifact behind");
     }
@@ -507,10 +593,11 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string temp = CreateTempArtifact();
 
-        await Assert.ThrowsAsync<ProxyGeneratorUnavailableException>(
-            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(
-                temp,
-                () => throw new FFmpegLibrariesNotFoundException("libs missing")));
+        await Assert.ThrowsAsync<ProxyGeneratorUnavailableException>(() =>
+            FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(temp, () =>
+                throw new FFmpegLibrariesNotFoundException("libs missing")
+            )
+        );
 
         Assert.That(File.Exists(temp), Is.False);
     }
@@ -547,11 +634,12 @@ public sealed class FFmpegProxyGeneratorPublishTests
 
         await Assert.ThrowsAsync<ProxyGenerationSkippedException>(async () => await generator.GenerateAsync(job));
 
-        Assert.That(store.Transitions, Is.EquivalentTo(new[]
-        {
-            (queued, ProxyPreset.Half, ProxyState.Stale),
-            (queued, ProxyPreset.Quarter, ProxyState.Stale),
-        }));
+        Assert.That(
+            store.Transitions,
+            Is.EquivalentTo(
+                new[] { (queued, ProxyPreset.Half, ProxyState.Stale), (queued, ProxyPreset.Quarter, ProxyState.Stale) }
+            )
+        );
     }
 
     [Test]
@@ -583,15 +671,22 @@ public sealed class FFmpegProxyGeneratorPublishTests
         // before the encode.
         File.WriteAllBytes(source, [1, 2, 3, 4, 5, 6]);
 
-        Assert.That(() => FFmpegProxyGenerator.EnsureSourceUnchanged(store, job, source),
-            Throws.TypeOf<ProxyGenerationSkippedException>());
+        Assert.That(
+            () => FFmpegProxyGenerator.EnsureSourceUnchanged(store, job, source),
+            Throws.TypeOf<ProxyGenerationSkippedException>()
+        );
         // Every Ready entry for the pre-change fingerprint must be marked Stale before the skip so offline
         // resolution never ranks any of them for the replacement bytes.
-        Assert.That(store.Transitions, Is.EquivalentTo(new[]
-        {
-            (fingerprint, ProxyPreset.Half, ProxyState.Stale),
-            (fingerprint, ProxyPreset.Quarter, ProxyState.Stale),
-        }));
+        Assert.That(
+            store.Transitions,
+            Is.EquivalentTo(
+                new[]
+                {
+                    (fingerprint, ProxyPreset.Half, ProxyState.Stale),
+                    (fingerprint, ProxyPreset.Quarter, ProxyState.Stale),
+                }
+            )
+        );
     }
 
     [Test]
@@ -608,8 +703,10 @@ public sealed class FFmpegProxyGeneratorPublishTests
         var job = new ProxyJob(fingerprint, ProxyPreset.Quarter);
         File.Delete(source);
 
-        Assert.That(() => FFmpegProxyGenerator.EnsureSourceUnchanged(store, job, source),
-            Throws.TypeOf<ProxyGenerationSkippedException>());
+        Assert.That(
+            () => FFmpegProxyGenerator.EnsureSourceUnchanged(store, job, source),
+            Throws.TypeOf<ProxyGenerationSkippedException>()
+        );
         // A vanished source cannot be re-fingerprinted, so there is no changed-bytes entry to mark stale.
         Assert.That(store.Transitions, Is.Empty);
     }
@@ -633,14 +730,31 @@ public sealed class FFmpegProxyGeneratorPublishTests
         public void SeedReady(ProxyFingerprint source, ProxyPreset preset)
         {
             var now = DateTime.UtcNow;
-            Entries.Add(new ProxyEntry(
-                source, preset, ProxyState.Ready, $"hash/{preset}.mp4".ToLowerInvariant(), 512,
-                new PixelSize(1920, 1080), new PixelSize(480, 270), now, now, null));
+            Entries.Add(
+                new ProxyEntry(
+                    source,
+                    preset,
+                    ProxyState.Ready,
+                    $"hash/{preset}.mp4".ToLowerInvariant(),
+                    512,
+                    new PixelSize(1920, 1080),
+                    new PixelSize(480, 270),
+                    now,
+                    now,
+                    null
+                )
+            );
         }
 
         public override IReadOnlyList<ProxyEntry> Enumerate() => Entries;
 
-        public override bool TryTransition(ProxyFingerprint source, ProxyPreset preset, ProxyState newState, string? failureReason = null, VideoDeinterlaceOptions deinterlace = default)
+        public override bool TryTransition(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            ProxyState newState,
+            string? failureReason = null,
+            VideoDeinterlaceOptions deinterlace = default
+        )
         {
             Transitions.Add((source, preset, newState));
             return true;

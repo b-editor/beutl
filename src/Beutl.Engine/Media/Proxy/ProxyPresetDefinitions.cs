@@ -8,7 +8,8 @@ public readonly record struct ProxyEncodeParameters(
     int Crf,
     int? LongEdgeClamp,
     string Tune,
-    string Preset);
+    string Preset
+);
 
 /// <summary>
 /// Provides the encode parameters for the built-in <see cref="ProxyPreset"/> values. <see cref="Unregister"/>
@@ -16,24 +17,28 @@ public readonly record struct ProxyEncodeParameters(
 /// </summary>
 public static class ProxyPresetDefinitions
 {
-    private static readonly IReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters> s_builtIn =
-        new ReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters>(
-            new Dictionary<ProxyPreset, ProxyEncodeParameters>
-            {
-                [ProxyPreset.Half] = new(0.5f, 25, 1920, "fastdecode", "fast"),
-                [ProxyPreset.Quarter] = new(0.25f, 26, 1280, "fastdecode", "fast"),
-                [ProxyPreset.Eighth] = new(0.125f, 28, 960, "fastdecode", "fast"),
-            });
+    private static readonly IReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters> s_builtIn = new ReadOnlyDictionary<
+        ProxyPreset,
+        ProxyEncodeParameters
+    >(
+        new Dictionary<ProxyPreset, ProxyEncodeParameters>
+        {
+            [ProxyPreset.Half] = new(0.5f, 25, 1920, "fastdecode", "fast"),
+            [ProxyPreset.Quarter] = new(0.25f, 26, 1280, "fastdecode", "fast"),
+            [ProxyPreset.Eighth] = new(0.125f, 28, 960, "fastdecode", "fast"),
+        }
+    );
 
-    private static readonly ConcurrentDictionary<ProxyPreset, ProxyEncodeParameters> s_active =
-        new(s_builtIn.ToDictionary(kv => kv.Key, kv => kv.Value));
+    private static readonly ConcurrentDictionary<ProxyPreset, ProxyEncodeParameters> s_active = new(
+        s_builtIn.ToDictionary(kv => kv.Key, kv => kv.Value)
+    );
 
     /// <summary>
     /// Converts a persisted <see cref="ProxyPreset"/> integer value, falling back to <see cref="ProxyPreset.Quarter"/>
     /// when the value is not a defined preset.
     /// </summary>
-    public static ProxyPreset FromConfigValue(int value)
-        => Enum.IsDefined((ProxyPreset)value) ? (ProxyPreset)value : ProxyPreset.Quarter;
+    public static ProxyPreset FromConfigValue(int value) =>
+        Enum.IsDefined((ProxyPreset)value) ? (ProxyPreset)value : ProxyPreset.Quarter;
 
     public static ProxyEncodeParameters Get(ProxyPreset preset)
     {
@@ -50,7 +55,11 @@ public static class ProxyPresetDefinitions
     public static void Register(ProxyPreset preset, ProxyEncodeParameters parameters)
     {
         if (!Enum.IsDefined(preset))
-            throw new ArgumentOutOfRangeException(nameof(preset), preset, "Only built-in proxy presets can be overridden.");
+            throw new ArgumentOutOfRangeException(
+                nameof(preset),
+                preset,
+                "Only built-in proxy presets can be overridden."
+            );
 
         s_active[preset] = parameters;
     }
@@ -64,7 +73,11 @@ public static class ProxyPresetDefinitions
     public static bool Unregister(ProxyPreset preset)
     {
         if (!Enum.IsDefined(preset))
-            throw new ArgumentOutOfRangeException(nameof(preset), preset, "Only built-in proxy presets can be restored.");
+            throw new ArgumentOutOfRangeException(
+                nameof(preset),
+                preset,
+                "Only built-in proxy presets can be restored."
+            );
 
         ProxyEncodeParameters builtIn = s_builtIn[preset];
         ProxyEncodeParameters current = s_active[preset];
@@ -76,7 +89,8 @@ public static class ProxyPresetDefinitions
     /// A non-mutating snapshot of the active parameters for every built-in preset. Callers cannot mutate
     /// the live registry through the returned view.
     /// </summary>
-    public static IReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters> All
-        => new ReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters>(
-            new Dictionary<ProxyPreset, ProxyEncodeParameters>(s_active));
+    public static IReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters> All =>
+        new ReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters>(
+            new Dictionary<ProxyPreset, ProxyEncodeParameters>(s_active)
+        );
 }

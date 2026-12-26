@@ -26,7 +26,8 @@ internal sealed class RenderRecordingFamily
                 .Append(node)
                 .Select(static item => item.GetType().FullName ?? item.GetType().Name);
             throw new InvalidOperationException(
-                $"A render-node recording cycle was detected: {string.Join(" -> ", cycle)}.");
+                $"A render-node recording cycle was detected: {string.Join(" -> ", cycle)}."
+            );
         }
 
         _activeNodes.Add(node);

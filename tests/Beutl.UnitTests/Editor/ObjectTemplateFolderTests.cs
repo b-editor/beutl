@@ -98,10 +98,24 @@ public class ObjectTemplateFolderTests
     [Test]
     public void A_template_that_is_not_a_file_below_the_root_belongs_to_the_root()
     {
-        var unsaved = new ObjectTemplateItem(Guid.NewGuid(), typeof(Element), typeof(Element), new JsonObject(), "Unsaved", "", null);
+        var unsaved = new ObjectTemplateItem(
+            Guid.NewGuid(),
+            typeof(Element),
+            typeof(Element),
+            new JsonObject(),
+            "Unsaved",
+            "",
+            null
+        );
         var outside = new ObjectTemplateItem(
-            Guid.NewGuid(), typeof(Element), typeof(Element), new JsonObject(), "Outside", "",
-            Path.Combine(Path.GetDirectoryName(s_root)!, "elsewhere", "Outside.json"));
+            Guid.NewGuid(),
+            typeof(Element),
+            typeof(Element),
+            new JsonObject(),
+            "Outside",
+            "",
+            Path.Combine(Path.GetDirectoryName(s_root)!, "elsewhere", "Outside.json")
+        );
 
         ObjectTemplateFolder root = Create(unsaved, outside);
 
@@ -121,20 +135,28 @@ public class ObjectTemplateFolderTests
 
         (ObjectTemplateItem Template, string? Path)[] flat = Create(mine, neon, glow).Flatten().ToArray();
 
-        Assert.That(flat, Is.EqualTo(new (ObjectTemplateItem, string?)[]
-        {
-            (glow, "Pack / Lower thirds"),
-            (neon, "Pack"),
-            (mine, null),
-        }));
+        Assert.That(
+            flat,
+            Is.EqualTo(
+                new (ObjectTemplateItem, string?)[] { (glow, "Pack / Lower thirds"), (neon, "Pack"), (mine, null) }
+            )
+        );
     }
 
-    private static ObjectTemplateFolder Create(params ObjectTemplateItem[] templates)
-        => ObjectTemplateFolder.Create(s_root, templates, _ => null);
+    private static ObjectTemplateFolder Create(params ObjectTemplateItem[] templates) =>
+        ObjectTemplateFolder.Create(s_root, templates, _ => null);
 
     private static ObjectTemplateItem Template(string name, params string[] directories)
     {
         string path = Path.Combine([s_root, .. directories, name + ".json"]);
-        return new ObjectTemplateItem(Guid.NewGuid(), typeof(Element), typeof(Element), new JsonObject(), name, "", path);
+        return new ObjectTemplateItem(
+            Guid.NewGuid(),
+            typeof(Element),
+            typeof(Element),
+            new JsonObject(),
+            name,
+            "",
+            path
+        );
     }
 }

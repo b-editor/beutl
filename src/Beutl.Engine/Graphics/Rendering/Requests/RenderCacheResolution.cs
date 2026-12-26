@@ -20,13 +20,16 @@ internal sealed class RenderCacheResolution
             RenderCacheDecision decision = decisions[index];
             ArgumentNullException.ThrowIfNull(decision.Candidate);
             RenderCacheCandidateId id = decision.Candidate.Id;
-            if (id.Value != index + 1L
+            if (
+                id.Value != index + 1L
                 || decision.Candidate.FragmentId.RequestId != id.RequestId
-                || index > 0 && id.RequestId != _requestId)
+                || index > 0 && id.RequestId != _requestId
+            )
             {
                 throw new ArgumentException(
                     "Render-cache decisions must follow their request's dense candidate order.",
-                    nameof(decisions));
+                    nameof(decisions)
+                );
             }
             if (index == 0)
                 _requestId = id.RequestId;
@@ -42,13 +45,19 @@ internal sealed class RenderCacheResolution
                     break;
                 case RenderCacheResolutionKind.MissCapture:
                     if (decision.MissIdentity is null || decision.HitEntry is not null)
-                        throw new ArgumentException("A cache miss capture requires only its identity.", nameof(decisions));
+                        throw new ArgumentException(
+                            "A cache miss capture requires only its identity.",
+                            nameof(decisions)
+                        );
                     missCaptureCount++;
                     break;
                 case RenderCacheResolutionKind.Bypass:
                 case RenderCacheResolutionKind.Superseded:
                     if (decision.MissIdentity is not null || decision.HitEntry is not null)
-                        throw new ArgumentException("Only a selected cache decision may carry an outcome.", nameof(decisions));
+                        throw new ArgumentException(
+                            "Only a selected cache decision may carry an outcome.",
+                            nameof(decisions)
+                        );
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(decisions), "A cache decision has an invalid kind.");
@@ -56,9 +65,7 @@ internal sealed class RenderCacheResolution
         }
 
         MissCaptureCount = missCaptureCount;
-        _selectedDecisionIndices = hitCount + missCaptureCount == 0
-            ? []
-            : new int[hitCount + missCaptureCount];
+        _selectedDecisionIndices = hitCount + missCaptureCount == 0 ? [] : new int[hitCount + missCaptureCount];
         int selected = 0;
         for (int index = 0; index < decisions.Length; index++)
         {
@@ -83,7 +90,8 @@ internal sealed class RenderCacheResolution
             {
                 throw new ArgumentException(
                     "One fragment cannot have more than one selected cache hit.",
-                    nameof(decisions));
+                    nameof(decisions)
+                );
             }
             producerHasHit |= decision.Kind == RenderCacheResolutionKind.Hit;
         }
@@ -110,14 +118,12 @@ internal sealed class RenderCacheResolution
         return false;
     }
 
-    public bool HasHitProducer(RenderFragmentId producerId)
-        => TryGetHit(producerId, out _);
+    public bool HasHitProducer(RenderFragmentId producerId) => TryGetHit(producerId, out _);
 
-    public bool HasMissCaptureProducer(RenderFragmentId producerId)
-        => !GetMissCaptureDecisionIndices(producerId).IsEmpty;
+    public bool HasMissCaptureProducer(RenderFragmentId producerId) =>
+        !GetMissCaptureDecisionIndices(producerId).IsEmpty;
 
-    public bool HasSelectedProducer(RenderFragmentId producerId)
-        => FindFirst(producerId) >= 0;
+    public bool HasSelectedProducer(RenderFragmentId producerId) => FindFirst(producerId) >= 0;
 
     public ReadOnlySpan<int> GetMissCaptureDecisionIndices(RenderFragmentId producerId)
     {
@@ -138,8 +144,7 @@ internal sealed class RenderCacheResolution
         while (end < _selectedDecisionIndices.Length)
         {
             RenderCacheDecision decision = Decisions[_selectedDecisionIndices[end]];
-            if (decision.Candidate.FragmentId != producerId
-                || decision.Kind != RenderCacheResolutionKind.MissCapture)
+            if (decision.Candidate.FragmentId != producerId || decision.Kind != RenderCacheResolutionKind.MissCapture)
             {
                 break;
             }
@@ -164,14 +169,14 @@ internal sealed class RenderCacheResolution
                 high = middle;
         }
 
-        return low < _selectedDecisionIndices.Length
-               && ProducerValue(Decisions[_selectedDecisionIndices[low]]) == producerId.Value
+        return
+            low < _selectedDecisionIndices.Length
+            && ProducerValue(Decisions[_selectedDecisionIndices[low]]) == producerId.Value
             ? low
             : -1;
     }
 
-    private static long ProducerValue(RenderCacheDecision decision)
-        => decision.Candidate.FragmentId.Value;
+    private static long ProducerValue(RenderCacheDecision decision) => decision.Candidate.FragmentId.Value;
 
     private sealed class ProducerDecisionComparer(ImmutableArray<RenderCacheDecision> decisions) : IComparer<int>
     {
@@ -183,9 +188,7 @@ internal sealed class RenderCacheResolution
             if (producer != 0)
                 return producer;
             int kind = left.Kind.CompareTo(right.Kind);
-            return kind != 0
-                ? kind
-                : left.Candidate.Id.Value.CompareTo(right.Candidate.Id.Value);
+            return kind != 0 ? kind : left.Candidate.Id.Value.CompareTo(right.Candidate.Id.Value);
         }
     }
 }

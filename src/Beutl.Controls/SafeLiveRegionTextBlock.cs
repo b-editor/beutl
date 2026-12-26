@@ -18,9 +18,11 @@ public partial class SafeLiveRegionTextBlock : TextBlock
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == MessageProperty
+        if (
+            change.Property == MessageProperty
                 ? !string.IsNullOrEmpty(Message) || !IsVisible
-                : change.Property == IsVisibleProperty && !IsVisible && IsSet(MessageProperty))
+                : change.Property == IsVisibleProperty && !IsVisible && IsSet(MessageProperty)
+        )
         {
             // A message that comes back before the block has hidden finds its own text there. Only a change is announced.
             if (change.Property == MessageProperty && Text == Message)
@@ -29,11 +31,9 @@ public partial class SafeLiveRegionTextBlock : TextBlock
         }
     }
 
-    protected override AutomationPeer OnCreateAutomationPeer()
-        => new SafeLiveRegionTextBlockAutomationPeer(this);
+    protected override AutomationPeer OnCreateAutomationPeer() => new SafeLiveRegionTextBlockAutomationPeer(this);
 
-    private sealed class SafeLiveRegionTextBlockAutomationPeer(TextBlock owner)
-        : TextBlockAutomationPeer(owner)
+    private sealed class SafeLiveRegionTextBlockAutomationPeer(TextBlock owner) : TextBlockAutomationPeer(owner)
     {
         protected override string? GetNameCore()
         {

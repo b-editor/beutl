@@ -13,7 +13,9 @@ public class EnginePropertyAdapter<T> : IPropertyAdapter<T>, IChildObjectSource
     public EnginePropertyAdapter(IProperty<T> property, CoreObject obj)
     {
         _attributes = new Lazy<Attribute[]>(() => property.GetAttributes() ?? []);
-        _displayAttribute = new Lazy<DisplayAttribute?>(() => _attributes.Value.FirstOrDefault(i => i is DisplayAttribute) as DisplayAttribute);
+        _displayAttribute = new Lazy<DisplayAttribute?>(() =>
+            _attributes.Value.FirstOrDefault(i => i is DisplayAttribute) as DisplayAttribute
+        );
         Object = obj;
         Property = property;
     }
@@ -31,7 +33,8 @@ public class EnginePropertyAdapter<T> : IPropertyAdapter<T>, IChildObjectSource
 
     IEnumerable<object?> IChildObjectSource.GetChildObjects() => [Property];
 
-    [field: AllowNull, MaybeNull] public Type ImplementedType => field ??= Object.GetType();
+    [field: AllowNull, MaybeNull]
+    public Type ImplementedType => field ??= Object.GetType();
 
     public Type PropertyType => Property.ValueType;
 

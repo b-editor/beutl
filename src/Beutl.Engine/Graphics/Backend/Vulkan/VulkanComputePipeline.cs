@@ -16,8 +16,12 @@ internal sealed unsafe class VulkanComputePipeline : IDisposable
     public DescriptorSetLayout DescriptorLayout => _descriptorLayout;
     public VulkanDescriptorBindingTable Bindings { get; }
 
-    public VulkanComputePipeline(VulkanContext context, byte[] source, DescriptorBinding[] bindings,
-        ImmutableArray<SpecializationConstant> specializationConstants = default)
+    public VulkanComputePipeline(
+        VulkanContext context,
+        byte[] source,
+        DescriptorBinding[] bindings,
+        ImmutableArray<SpecializationConstant> specializationConstants = default
+    )
     {
         _context = context;
         DescriptorSetLayoutBinding[] declarations = bindings.Select(VulkanFlagConverter.ToVulkan).ToArray();
@@ -25,8 +29,14 @@ internal sealed unsafe class VulkanComputePipeline : IDisposable
         try
         {
             _shader = VulkanPipeline3D.CreateShaderModule(context.Vk, context.Device, source);
-            VulkanPipeline3D.CreateLayouts(context.Vk, context.Device, declarations, ShaderStageFlags.ComputeBit,
-                out _descriptorLayout, out _layout);
+            VulkanPipeline3D.CreateLayouts(
+                context.Vk,
+                context.Device,
+                declarations,
+                ShaderStageFlags.ComputeBit,
+                out _descriptorLayout,
+                out _layout
+            );
             var specialization = new VulkanSpecializationData(specializationConstants);
             fixed (byte* entryPoint = "main\0"u8)
             fixed (SpecializationMapEntry* entries = specialization.MapEntries)
@@ -46,7 +56,14 @@ internal sealed unsafe class VulkanComputePipeline : IDisposable
                         PSpecializationInfo = values.MapEntryCount == 0 ? null : &values,
                     },
                 };
-                Result result = context.Vk.CreateComputePipelines(context.Device, default, 1, &pipelineInfo, null, out var pipeline);
+                Result result = context.Vk.CreateComputePipelines(
+                    context.Device,
+                    default,
+                    1,
+                    &pipelineInfo,
+                    null,
+                    out var pipeline
+                );
                 Handle = pipeline;
                 Check(result);
             }

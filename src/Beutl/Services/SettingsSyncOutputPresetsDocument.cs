@@ -26,6 +26,7 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
 
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncOutputPresetsDocument>();
     private readonly OutputPresetSyncStore _store;
+
     // Whether the last capture read the presets of this environment.
     private volatile bool _captured;
 
@@ -62,8 +63,11 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
     }
 
     public override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    )
     {
         JsonObject content = CopyOrCreate(cloud);
         JsonObject presets = GetOrAddObject(content, PresetsProperty);
@@ -86,7 +90,10 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
     }
 
     public override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    )
     {
         try
         {
@@ -157,7 +164,11 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
             // Kept and not here: the outbox has its removal.
             foreach ((string key, JsonObject value) in cloud)
             {
-                if (!here.Contains(key) && !keep.Contains(key) && OutputPresetSyncStore.TryGetName(key, out string? name))
+                if (
+                    !here.Contains(key)
+                    && !keep.Contains(key)
+                    && OutputPresetSyncStore.TryGetName(key, out string? name)
+                )
                 {
                     next.Add(OutputPresetSyncStore.ToEntry(name, value, null));
                     changed.Add(key);
@@ -202,7 +213,10 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
     // The file's presets are added to those here, and one whose name is here takes the file's version in its place,
     // with the destination file it had here. None here is removed. A preset this build cannot read is skipped. Null
     // when the presets could not be read or written.
-    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(
+        JsonObject part,
+        SettingsSyncFileImportContext context
+    )
     {
         if (_store.Read() is not { } current)
             return null;
@@ -214,7 +228,8 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
             if (OutputPresetSyncStore.TryGetName(key, out string? name) && OutputPresetSyncStore.IsSyncValue(value))
             {
                 imported[key] = OutputPresetSyncStore.ToSyncValue(
-                    OutputPresetSyncStore.ToEntry(name, (JsonObject)value, null));
+                    OutputPresetSyncStore.ToEntry(name, (JsonObject)value, null)
+                );
             }
         }
 
@@ -225,10 +240,12 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
         {
             // A platform preset, anything that is no preset of the user's, and a later preset of a name, which is not
             // the synced one, stay as they are.
-            if (!OutputPresetSyncStore.TryGetSyncedName(node, out string? name)
+            if (
+                !OutputPresetSyncStore.TryGetSyncedName(node, out string? name)
                 || !here.Add(OutputPresetSyncStore.KeyOf(name))
                 || !imported.TryGetValue(OutputPresetSyncStore.KeyOf(name), out JsonObject? value)
-                || SettingsSyncJson.DeepEquals(OutputPresetSyncStore.ToSyncValue((JsonObject)node!), value))
+                || SettingsSyncJson.DeepEquals(OutputPresetSyncStore.ToSyncValue((JsonObject)node!), value)
+            )
             {
                 next.Add(node?.DeepClone());
                 continue;
@@ -259,9 +276,12 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
     {
         try
         {
-            OnLocalChanged(
-            [
-                .. changes.Select(change => new SettingsSyncLocalChange(change.Key, change.Value, Removed: change.Value is null)),
+            OnLocalChanged([
+                .. changes.Select(change => new SettingsSyncLocalChange(
+                    change.Key,
+                    change.Value,
+                    Removed: change.Value is null
+                )),
             ]);
         }
         catch (Exception ex)

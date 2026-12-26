@@ -9,16 +9,20 @@ namespace Beutl.Editor.Components.GraphEditorTab.Views;
 // background draws them as grid lines.
 public abstract partial class GraphEditorRulerControl : Control
 {
-    public static readonly DirectProperty<GraphEditorRulerControl, double> ScaleProperty
-        = AvaloniaProperty.RegisterDirect<GraphEditorRulerControl, double>(
+    public static readonly DirectProperty<GraphEditorRulerControl, double> ScaleProperty =
+        AvaloniaProperty.RegisterDirect<GraphEditorRulerControl, double>(
             nameof(Scale),
-            o => o.Scale, (o, v) => o.Scale = v,
-            1d);
+            o => o.Scale,
+            (o, v) => o.Scale = v,
+            1d
+        );
 
-    public static readonly DirectProperty<GraphEditorRulerControl, double> BaselineProperty
-        = AvaloniaProperty.RegisterDirect<GraphEditorRulerControl, double>(
+    public static readonly DirectProperty<GraphEditorRulerControl, double> BaselineProperty =
+        AvaloniaProperty.RegisterDirect<GraphEditorRulerControl, double>(
             nameof(Baseline),
-            o => o.Baseline, (o, v) => o.Baseline = v);
+            o => o.Baseline,
+            (o, v) => o.Baseline = v
+        );
 
     private readonly string _brushResourceKey;
     private double _scale = 1;
@@ -33,10 +37,7 @@ public abstract partial class GraphEditorRulerControl : Control
     protected GraphEditorRulerControl(string brushResourceKey)
     {
         _brushResourceKey = brushResourceKey;
-        Pen = new Pen()
-        {
-            Brush = Brush
-        };
+        Pen = new Pen() { Brush = Brush };
     }
 
     public double Scale
@@ -59,8 +60,8 @@ public abstract partial class GraphEditorRulerControl : Control
     protected Pen Pen { get; }
 
     // The major ticks from the baseline between top and bottom, in pixels from the top of the graph.
-    protected IEnumerable<(double Value, double Y)> MajorTicks(double top, double bottom)
-        => GraphEditorGridMetrics.MajorTicks(_scale, _baseline, top, bottom);
+    protected IEnumerable<(double Value, double Y)> MajorTicks(double top, double bottom) =>
+        GraphEditorGridMetrics.MajorTicks(_scale, _baseline, top, bottom);
 
     // The three minor ticks above a major tick at y.
     protected IEnumerable<double> MinorTicks(double y)
@@ -73,15 +74,16 @@ public abstract partial class GraphEditorRulerControl : Control
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        _disposable = this.GetResourceObservable(_brushResourceKey).Subscribe(b =>
-        {
-            if (b is IBrush brush)
+        _disposable = this.GetResourceObservable(_brushResourceKey)
+            .Subscribe(b =>
             {
-                Brush = brush;
-                Pen.Brush = brush;
-                InvalidateVisual();
-            }
-        });
+                if (b is IBrush brush)
+                {
+                    Brush = brush;
+                    Pen.Brush = brush;
+                    InvalidateVisual();
+                }
+            });
     }
 
     protected override void OnUnloaded(RoutedEventArgs e)

@@ -25,9 +25,14 @@ public class EasingSerializationTests
         public IProperty<Easing> Easing { get; } = new ValueOnlyProperty<Easing>(new LinearEasing());
     }
 
-    private static IEnumerable<Type> BuiltInEasingTypes => typeof(Easing).Assembly.GetTypes()
-        .Where(type => !type.IsAbstract && typeof(Easing).IsAssignableFrom(type)
-                       && type.GetConstructor(Type.EmptyTypes) is not null);
+    private static IEnumerable<Type> BuiltInEasingTypes =>
+        typeof(Easing)
+            .Assembly.GetTypes()
+            .Where(type =>
+                !type.IsAbstract
+                && typeof(Easing).IsAssignableFrom(type)
+                && type.GetConstructor(Type.EmptyTypes) is not null
+            );
 
     [TestCaseSource(nameof(BuiltInEasingTypes))]
     public void JsonSerializer_BaseEasingRoundTrip_PreservesConcreteType(Type type)
@@ -81,8 +86,10 @@ public class EasingSerializationTests
         var restored = JsonSerializer.Deserialize<Easing>(json, options) as SplineEasing;
 
         Assert.That(restored, Is.Not.Null);
-        Assert.That(new[] { restored!.X1, restored.Y1, restored.X2, restored.Y2 },
-            Is.EqualTo(new[] { 0.125f, -0.25f, 0.75f, 1.5f }));
+        Assert.That(
+            new[] { restored!.X1, restored.Y1, restored.X2, restored.Y2 },
+            Is.EqualTo(new[] { 0.125f, -0.25f, 0.75f, 1.5f })
+        );
     }
 
     [Test]
@@ -95,8 +102,10 @@ public class EasingSerializationTests
         var restored = JsonSerializer.Deserialize<Easing>(json, JsonHelper.SerializerOptions) as SplineEasing;
 
         Assert.That(restored, Is.Not.Null);
-        Assert.That(new[] { restored!.X1, restored.Y1, restored.X2, restored.Y2 },
-            Is.EqualTo(new[] { 0.5f, -0.25f, 0.75f, 1.5f }));
+        Assert.That(
+            new[] { restored!.X1, restored.Y1, restored.X2, restored.Y2 },
+            Is.EqualTo(new[] { 0.5f, -0.25f, 0.75f, 1.5f })
+        );
     }
 
     [Test]
@@ -115,10 +124,7 @@ public class EasingSerializationTests
     {
         var json = new JsonObject
         {
-            ["Easing"] = new JsonObject
-            {
-                [discriminatorKey] = TypeFormat.ToString(typeof(HoldEasing)),
-            },
+            ["Easing"] = new JsonObject { [discriminatorKey] = TypeFormat.ToString(typeof(HoldEasing)) },
         };
         var context = new JsonSerializationContext(typeof(EasingHolder), json: json);
 
@@ -131,10 +137,10 @@ public class EasingSerializationTests
     [TestCase(typeof(HoldEasing))]
     public void JsonSerializationContext_LegacyTypeName_RestoresConcreteType(Type type)
     {
-        var context = new JsonSerializationContext(typeof(EasingHolder), json: new JsonObject
-        {
-            ["Easing"] = TypeFormat.ToString(type),
-        });
+        var context = new JsonSerializationContext(
+            typeof(EasingHolder),
+            json: new JsonObject { ["Easing"] = TypeFormat.ToString(type) }
+        );
 
         Assert.That(context.GetValue<Easing>("Easing"), Is.TypeOf(type));
     }
@@ -144,10 +150,10 @@ public class EasingSerializationTests
     public void JsonSerializationContext_LegacySpline_UsesMissingControlPointDefaults(bool empty)
     {
         var splineJson = empty ? new JsonObject() : new JsonObject { ["X1"] = 0.1f, ["Y1"] = 0.2f };
-        var context = new JsonSerializationContext(typeof(EasingHolder), json: new JsonObject
-        {
-            ["Easing"] = splineJson,
-        });
+        var context = new JsonSerializationContext(
+            typeof(EasingHolder),
+            json: new JsonObject { ["Easing"] = splineJson }
+        );
 
         var restored = context.GetValue<Easing>("Easing") as SplineEasing;
 
@@ -177,12 +183,10 @@ public class EasingSerializationTests
     public void JsonSerializationContext_EasingCollectionRoundTrip_PreservesTypesAndValues()
     {
         var context = new JsonSerializationContext(typeof(EasingHolder));
-        context.SetValue<Easing[]>("Easings",
-        [
-            new HoldEasing(),
-            new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f),
-            new StatefulEasing { Scale = 2.5f },
-        ]);
+        context.SetValue<Easing[]>(
+            "Easings",
+            [new HoldEasing(), new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f), new StatefulEasing { Scale = 2.5f }]
+        );
 
         Easing[] restored = context.GetValue<Easing[]>("Easings")!;
 

@@ -33,12 +33,12 @@ public partial class ShaderNodeRenderingTests
         });
         (int Difference, int X, int Y) largest = default;
         for (int y = 0; y < partial.Length; y++)
-            for (int x = 0; x < partial[y].Length; x++)
-            {
-                int difference = Math.Abs(partial[y][x] - plain[y][x]);
-                if (difference > largest.Difference)
-                    largest = (difference, x / 4, y);
-            }
+        for (int x = 0; x < partial[y].Length; x++)
+        {
+            int difference = Math.Abs(partial[y][x] - plain[y][x]);
+            if (difference > largest.Difference)
+                largest = (difference, x / 4, y);
+        }
         Assert.That(largest.Difference, Is.LessThanOrEqualTo(2), $"at ({largest.X}, {largest.Y})");
     }
 
@@ -66,12 +66,14 @@ public partial class ShaderNodeRenderingTests
         graph.Connect(output.InputPort, pass.Out("color"));
 
         var effects = new FilterEffectGroup();
-        effects.Children.Add(new RepeatEffect
-        {
-            Columns = { Value = 100 },
-            Rows = { Value = 100 },
-            Spacing = { Value = new Size(80, 120) },
-        });
+        effects.Children.Add(
+            new RepeatEffect
+            {
+                Columns = { Value = 100 },
+                Rows = { Value = 100 },
+                Spacing = { Value = new Size(80, 120) },
+            }
+        );
         effects.Children.Add(effect);
         var gradient = new LinearGradientBrush
         {
@@ -89,8 +91,18 @@ public partial class ShaderNodeRenderingTests
         return VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using var resource = (Drawable.Resource)picture.ToResource(CompositionContext.Default);
-            using Bitmap rendered = GoldenImageHarness.RenderAtScale(resource, new PixelSize(1920, 1080), 1, null, Colors.Transparent);
-            using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+            using Bitmap rendered = GoldenImageHarness.RenderAtScale(
+                resource,
+                new PixelSize(1920, 1080),
+                1,
+                null,
+                Colors.Transparent
+            );
+            using Bitmap bytes = rendered.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.LinearSrgb
+            );
             return Enumerable.Range(0, bytes.Height).Select(y => bytes.GetRow(y).ToArray()).ToArray();
         });
     }

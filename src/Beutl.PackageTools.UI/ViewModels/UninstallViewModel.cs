@@ -1,8 +1,6 @@
 ﻿using Beutl.Logging;
 using Beutl.PackageTools.UI.Models;
-
 using NuGet.Packaging.Core;
-
 using Reactive.Bindings;
 
 namespace Beutl.PackageTools.UI.ViewModels;
@@ -22,7 +20,11 @@ public class UninstallViewModel(BeutlApiApplication app, ChangesModel changesMod
     {
         try
         {
-            _logger.LogInformation("Starting uninstallation process for package {PackageId} version {Version}.", Model.Id, Model.Version);
+            _logger.LogInformation(
+                "Starting uninstallation process for package {PackageId} version {Version}.",
+                Model.Id,
+                Model.Version
+            );
 
             var package = new PackageIdentity(Model.Id, Model.Version);
             InstalledPackageRepository repos = app.GetResource<InstalledPackageRepository>();
@@ -72,10 +74,18 @@ public class UninstallViewModel(BeutlApiApplication app, ChangesModel changesMod
 
                     if (context.FailedPackages?.Count > 0)
                     {
-                        _logger.LogError("Failed to delete some packages: {FailedPackages}.", string.Join(", ", context.FailedPackages));
+                        _logger.LogError(
+                            "Failed to delete some packages: {FailedPackages}.",
+                            string.Join(", ", context.FailedPackages)
+                        );
                         ErrorMessage.Value = $"""
                             {Strings.These_packages_were_not_deleted_successfully}
-                            {string.Join('\n', context.FailedPackages.Select(i => $"- {(i == installed ? DisplayName : Path.GetFileName(i))}"))}
+                            {string.Join(
+                                '\n',
+                                context.FailedPackages.Select(i =>
+                                    $"- {(i == installed ? DisplayName : Path.GetFileName(i))}"
+                                )
+                            )}
                             """;
                         // Reporting success here would drop the queue while a payload or
                         // extracted file is still on disk.
@@ -100,7 +110,11 @@ public class UninstallViewModel(BeutlApiApplication app, ChangesModel changesMod
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "An exception occurred during the uninstallation process for package {PackageId}.", Model.Id);
+            _logger.LogError(
+                ex,
+                "An exception occurred during the uninstallation process for package {PackageId}.",
+                Model.Id
+            );
             ErrorMessage.Value = ex.Message;
             Failed.Value = true;
         }

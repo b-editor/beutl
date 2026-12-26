@@ -25,8 +25,13 @@ public sealed class HtmlPaintOrderCostBenchmark
         var client = new HtmlWorkerClient(process);
         string scratch = Path.Combine(Path.GetTempPath(), "beutl-html-order-cost-" + Guid.NewGuid().ToString("N"));
         var report = new StringBuilder();
-        report.AppendLine(CultureInfo.InvariantCulture, $"1280x720, 4 clips, {Environment.ProcessorCount} logical processors, {Environment.OSVersion}");
-        report.AppendLine("| boxes in the page | asking for the order (ms) | one render of the page and its 4 clips (ms) | grouped: both (ms) | clip by clip: 5 renders (ms) | grouped, against clip by clip |");
+        report.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"1280x720, 4 clips, {Environment.ProcessorCount} logical processors, {Environment.OSVersion}"
+        );
+        report.AppendLine(
+            "| boxes in the page | asking for the order (ms) | one render of the page and its 4 clips (ms) | grouped: both (ms) | clip by clip: 5 renders (ms) | grouped, against clip by clip |"
+        );
         report.AppendLine("|---|---|---|---|---|---|");
 
         try
@@ -36,21 +41,28 @@ public sealed class HtmlPaintOrderCostBenchmark
                 string folder = Path.Combine(scratch, "boxes-" + boxes.ToString(CultureInfo.InvariantCulture));
                 Directory.CreateDirectory(folder);
                 await File.WriteAllTextAsync(Path.Combine(folder, "index.html"), Page(boxes));
-                await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions
-                {
-                    RootDirectory = folder,
-                    Width = 1280,
-                    Height = 720,
-                    ReadyTimeout = TimeSpan.FromSeconds(60),
-                    FrameTimeout = TimeSpan.FromSeconds(60),
-                });
+                await using HtmlPage page = await client.OpenPageAsync(
+                    new HtmlPageOptions
+                    {
+                        RootDirectory = folder,
+                        Width = 1280,
+                        Height = 720,
+                        ReadyTimeout = TimeSpan.FromSeconds(60),
+                        FrameTimeout = TimeSpan.FromSeconds(60),
+                    }
+                );
                 HtmlClipSet everything = HtmlClipSet.Create(true, ["stripes", "glass", "mult", "label"]);
 
                 // A frame asks for the order, and then draws: the two take turns on the page as they do in the scene.
                 for (int i = 0; i < 12; i++)
                 {
                     await page.QueryPaintOrderAsync(i / 30.0, null, CancellationToken.None);
-                    using HtmlPageFrame warm = await page.RenderAsync(i / 30.0, null, everything, CancellationToken.None);
+                    using HtmlPageFrame warm = await page.RenderAsync(
+                        i / 30.0,
+                        null,
+                        everything,
+                        CancellationToken.None
+                    );
                 }
 
                 var ask = new List<double>();
@@ -60,10 +72,19 @@ public sealed class HtmlPaintOrderCostBenchmark
                 {
                     double seconds = 0.5 + (i / 30.0);
                     var watch = Stopwatch.StartNew();
-                    IReadOnlyDictionary<string, int> order = await page.QueryPaintOrderAsync(seconds, null, CancellationToken.None);
+                    IReadOnlyDictionary<string, int> order = await page.QueryPaintOrderAsync(
+                        seconds,
+                        null,
+                        CancellationToken.None
+                    );
                     ask.Add(watch.Elapsed.TotalMilliseconds);
                     watch.Restart();
-                    using HtmlPageFrame frame = await page.RenderAsync(seconds, null, everything, CancellationToken.None);
+                    using HtmlPageFrame frame = await page.RenderAsync(
+                        seconds,
+                        null,
+                        everything,
+                        CancellationToken.None
+                    );
                     draw.Add(watch.Elapsed.TotalMilliseconds);
                     Assert.That(order, Has.Count.EqualTo(4));
 
@@ -80,7 +101,10 @@ public sealed class HtmlPaintOrderCostBenchmark
                 double asked = Median(ask);
                 double drawn = Median(draw);
                 double oneByOne = Median(alone);
-                report.AppendLine(CultureInfo.InvariantCulture, $"| {boxes} | {asked:0.0} | {drawn:0.0} | {asked + drawn:0.0} | {oneByOne:0.0} | {(asked + drawn) / oneByOne:P0} |");
+                report.AppendLine(
+                    CultureInfo.InvariantCulture,
+                    $"| {boxes} | {asked:0.0} | {drawn:0.0} | {asked + drawn:0.0} | {oneByOne:0.0} | {(asked + drawn) / oneByOne:P0} |"
+                );
             }
         }
         finally

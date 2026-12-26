@@ -38,15 +38,23 @@ public sealed class AgentTabPolishViewTests
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
         await using var workspace = new AgentTabTestWorkspace
         {
-            BundledSkills = [new("beutl-look", "Build an effect chain for the selected scene.", AgentComposerSuggestionKind.Skill, Source: "Beutl")]
+            BundledSkills =
+            [
+                new(
+                    "beutl-look",
+                    "Build an effect chain for the selected scene.",
+                    AgentComposerSuggestionKind.Skill,
+                    Source: "Beutl"
+                ),
+            ],
         };
         workspace.Bridge.SuggestionCatalog = _ =>
-        [
-            new("compact", "Summarize the thread to free up context.", AgentComposerSuggestionKind.Command),
-            new("compose", "Start composing a new sequence.", AgentComposerSuggestionKind.Command, "<scene>"),
-            new("edit-guide", "Load the editing workflow.", AgentComposerSuggestionKind.Skill),
-            new("beutl-look", "Duplicate entry", AgentComposerSuggestionKind.Skill)
-        ];
+            [
+                new("compact", "Summarize the thread to free up context.", AgentComposerSuggestionKind.Command),
+                new("compose", "Start composing a new sequence.", AgentComposerSuggestionKind.Command, "<scene>"),
+                new("edit-guide", "Load the editing workflow.", AgentComposerSuggestionKind.Skill),
+                new("beutl-look", "Duplicate entry", AgentComposerSuggestionKind.Skill),
+            ];
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         var view = new AgentTabView { DataContext = viewModel };
@@ -64,13 +72,24 @@ public sealed class AgentTabPolishViewTests
             await HeadlessTestHelpers.WaitUntilAsync(() => popup.IsOpen && list.ItemCount == 5);
             HeadlessTestHelpers.Render(4);
             var composerCard = composer.FindControl<Border>("ComposerCard")!;
-            Assert.That(list.TranslatePoint(default, window)!.Value.Y, Is.LessThan(composerCard.TranslatePoint(default, window)!.Value.Y));
-            Assert.That(list.Items.Cast<AgentComposerSuggestionRow>().Single(item => item.Token == "/beutl-look").Suggestion!.Source, Is.EqualTo("Beutl"));
+            Assert.That(
+                list.TranslatePoint(default, window)!.Value.Y,
+                Is.LessThan(composerCard.TranslatePoint(default, window)!.Value.Y)
+            );
+            Assert.That(
+                list.Items.Cast<AgentComposerSuggestionRow>()
+                    .Single(item => item.Token == "/beutl-look")
+                    .Suggestion!.Source,
+                Is.EqualTo("Beutl")
+            );
             HeadlessCapture.SaveIfRequested(view, string.Empty, "composer-slash-autocomplete");
 
             window.KeyTextInput("co");
             HeadlessTestHelpers.Render(3);
-            Assert.That(list.Items.Cast<AgentComposerSuggestionRow>().Select(item => item.Token), Is.EqualTo(new[] { "/compact", "/compose" }));
+            Assert.That(
+                list.Items.Cast<AgentComposerSuggestionRow>().Select(item => item.Token),
+                Is.EqualTo(new[] { "/compact", "/compose" })
+            );
             Press(window, PhysicalKey.ArrowDown);
             Assert.That(list.SelectedIndex, Is.EqualTo(1));
             Press(window, PhysicalKey.ArrowUp);
@@ -82,7 +101,10 @@ public sealed class AgentTabPolishViewTests
             Assert.That(viewModel.IsRunning, Is.False);
 
             SetDraft("Prepare $", "Prepare $".Length);
-            Assert.That(list.Items.Cast<AgentComposerSuggestionRow>().Select(item => item.Token), Is.EqualTo(new[] { "$beutl-look", "$edit-guide" }));
+            Assert.That(
+                list.Items.Cast<AgentComposerSuggestionRow>().Select(item => item.Token),
+                Is.EqualTo(new[] { "$beutl-look", "$edit-guide" })
+            );
             HeadlessCapture.SaveIfRequested(view, string.Empty, "composer-skill-autocomplete");
 
             SetDraft("Prepare $edi-stale keep tail", "Prepare $edi".Length);
@@ -136,23 +158,86 @@ public sealed class AgentTabPolishViewTests
         {
             var (thread, turn, _, _) = request;
             var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "shell", "Bash",
-                IsBackground: true, BackgroundTitle: "ffmpeg -i trailer.mp4 -vf fps=1 preview-%03d.png"));
-            workspace.Bridge.Emit(new AgentToolCallUpdated(thread, turn, now, "shell", AgentToolStatus.Running, "Rendering thumbnails…"));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    now,
+                    "shell",
+                    "Bash",
+                    IsBackground: true,
+                    BackgroundTitle: "ffmpeg -i trailer.mp4 -vf fps=1 preview-%03d.png"
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallUpdated(thread, turn, now, "shell", AgentToolStatus.Running, "Rendering thumbnails…")
+            );
             await startAgents.Task.WaitAsync(ct);
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "review", "Agent",
-                Subagent: new("scene-reviewer", "Review the opening sequence")));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "tool", "render_still", "beutl", ParentToolCallId: "review"));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "tool", AgentToolStatus.Completed,
-                [new("text", "Captured the opening frame at 0.5 s")], ParentToolCallId: "review"));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "The title stays legible over the establishing shot.",
-                "response", "review"));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "audio", "Agent",
-                Subagent: new("audio-reviewer", "Check the audio levels")));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    now,
+                    "review",
+                    "Agent",
+                    Subagent: new("scene-reviewer", "Review the opening sequence")
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(thread, turn, now, "tool", "render_still", "beutl", ParentToolCallId: "review")
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "tool",
+                    AgentToolStatus.Completed,
+                    [new("text", "Captured the opening frame at 0.5 s")],
+                    ParentToolCallId: "review"
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "The title stays legible over the establishing shot.",
+                    "response",
+                    "review"
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    now,
+                    "audio",
+                    "Agent",
+                    Subagent: new("audio-reviewer", "Check the audio levels")
+                )
+            );
             workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "audio", AgentToolStatus.Completed));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "I’m reviewing the scene and generating thumbnails.", "response"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "I’m reviewing the scene and generating thumbnails.",
+                    "response"
+                )
+            );
             await finish.Task.WaitAsync(ct);
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "shell", AgentToolStatus.Completed, [new("text", "Rendered 12 thumbnails.")]));
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "shell",
+                    AgentToolStatus.Completed,
+                    [new("text", "Rendered 12 thumbnails.")]
+                )
+            );
             workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "review", AgentToolStatus.Completed));
         };
 
@@ -172,26 +257,46 @@ public sealed class AgentTabPolishViewTests
             Assert.That(agents.IsEffectivelyVisible, Is.False);
 
             startAgents.SetResult();
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Subagents.Items.Count == 2 && viewModel.Subagents.Counter == "1/2");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.Subagents.Items.Count == 2 && viewModel.Subagents.Counter == "1/2"
+            );
             HeadlessTestHelpers.Render(4);
             var composerCard = Composer(view).FindControl<Border>("ComposerCard")!;
             Assert.That(agents.IsEffectivelyVisible, Is.True);
             Assert.That(commands.Bounds.Width, Is.EqualTo(agents.Bounds.Width).Within(1));
             Assert.That(commands.Bounds.Width, Is.LessThan(singleWidth));
             Assert.That(bar.Bounds.Width, Is.EqualTo(composerCard.Bounds.Width).Within(1));
-            Assert.That(bar.TranslatePoint(default, window)!.Value.Y, Is.LessThan(composerCard.TranslatePoint(default, window)!.Value.Y));
+            Assert.That(
+                bar.TranslatePoint(default, window)!.Value.Y,
+                Is.LessThan(composerCard.TranslatePoint(default, window)!.Value.Y)
+            );
             HeadlessCapture.SaveIfRequested(view, string.Empty, "background-work-split-bar");
 
             var timeline = view.GetVisualDescendants().OfType<AgentTimelineView>().Single();
-            var worker = timeline.GetVisualDescendants().OfType<AgentToolView>()
+            var worker = timeline
+                .GetVisualDescendants()
+                .OfType<AgentToolView>()
                 .Single(tool => tool.DataContext is AgentToolItem { Title: "Review the opening sequence" });
             OpenWorkDetails(worker);
-            var nested = worker.GetVisualDescendants().OfType<AgentToolView>().Single(tool => tool.IsEffectivelyVisible);
+            var nested = worker
+                .GetVisualDescendants()
+                .OfType<AgentToolView>()
+                .Single(tool => tool.IsEffectivelyVisible);
             Assert.That(nested.IsEffectivelyVisible, Is.True);
             Assert.That(nested.DataContext, Is.TypeOf<AgentToolItem>());
-            Assert.That(worker.GetVisualDescendants().OfType<SelectableTextBlock>().Any(text => text.IsEffectivelyVisible
-                && text.Text == "The title stays legible over the establishing shot."), Is.True);
-            Assert.That(viewModel.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("I’m reviewing the scene and generating thumbnails."));
+            Assert.That(
+                worker
+                    .GetVisualDescendants()
+                    .OfType<SelectableTextBlock>()
+                    .Any(text =>
+                        text.IsEffectivelyVisible && text.Text == "The title stays legible over the establishing shot."
+                    ),
+                Is.True
+            );
+            Assert.That(
+                viewModel.Timeline.OfType<AgentAssistantItem>().Single().Text,
+                Is.EqualTo("I’m reviewing the scene and generating thumbnails.")
+            );
             HeadlessCapture.SaveIfRequested(view, string.Empty, "subagent-timeline");
 
             var card = bar.FindControl<Border>("WorkCard")!;
@@ -199,15 +304,28 @@ public sealed class AgentTabPolishViewTests
             Click(commands.GetVisualDescendants().OfType<Button>().Single());
             Assert.That(flyout.IsOpen, Is.True);
             var flyoutContent = (Control)flyout.Content!;
-            Assert.That(flyoutContent.TranslatePoint(default, window)!.Value.Y, Is.LessThan(card.TranslatePoint(default, window)!.Value.Y));
+            Assert.That(
+                flyoutContent.TranslatePoint(default, window)!.Value.Y,
+                Is.LessThan(card.TranslatePoint(default, window)!.Value.Y)
+            );
             var flyoutTools = flyoutContent.GetVisualDescendants().OfType<AgentToolView>().ToArray();
             var command = flyoutTools.Single(tool => tool.DataContext is AgentToolItem { IsBackground: true });
-            var subagent = flyoutTools.Single(tool => tool.DataContext is AgentToolItem { Title: "Review the opening sequence" });
+            var subagent = flyoutTools.Single(tool =>
+                tool.DataContext is AgentToolItem { Title: "Review the opening sequence" }
+            );
             OpenWorkDetails(command);
             OpenWorkDetails(subagent);
-            Assert.That(subagent.GetVisualDescendants().OfType<AgentToolView>().Any(tool => tool.IsEffectivelyVisible), Is.True);
-            Assert.That(command.GetVisualDescendants().OfType<SelectableTextBlock>().Any(text => text.IsEffectivelyVisible
-                && text.Text == "Rendering thumbnails…"), Is.True);
+            Assert.That(
+                subagent.GetVisualDescendants().OfType<AgentToolView>().Any(tool => tool.IsEffectivelyVisible),
+                Is.True
+            );
+            Assert.That(
+                command
+                    .GetVisualDescendants()
+                    .OfType<SelectableTextBlock>()
+                    .Any(text => text.IsEffectivelyVisible && text.Text == "Rendering thumbnails…"),
+                Is.True
+            );
             HeadlessCapture.SaveIfRequested(view, string.Empty, "background-work-flyout");
             flyout.Hide();
         }
@@ -226,7 +344,10 @@ public sealed class AgentTabPolishViewTests
         {
             var expander = tool.FindControl<Expander>("WorkExpander")!;
             Assert.That(expander.Theme, Is.SameAs(expander.FindResource("ToolTabExpanderTheme")));
-            var header = expander.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "ExpanderHeader");
+            var header = expander
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
+                .Single(button => button.Name == "ExpanderHeader");
             Click(header);
             Assert.That(expander.IsExpanded, Is.True);
         }
@@ -239,23 +360,60 @@ public sealed class AgentTabPolishViewTests
         await using var workspace = CreateWorkspace();
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
-        var surface = new AgentUiSurface("follow-up", "Follow up", new AgentUiTextNode("The opening is dim."),
-            Actions: [new AgentUiPromptAction("Brighten it", "Brighten the opening.", Primary: true)]);
-        string envelope = JsonSerializer.Serialize(new
-        {
-            isSuccess = true,
-            value = new { uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
-        });
+        var surface = new AgentUiSurface(
+            "follow-up",
+            "Follow up",
+            new AgentUiTextNode("The opening is dim."),
+            Actions: [new AgentUiPromptAction("Brighten it", "Brighten the opening.", Primary: true)]
+        );
+        string envelope = JsonSerializer.Serialize(
+            new
+            {
+                isSuccess = true,
+                value = new
+                {
+                    uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion,
+                    surface = AgentUiSurfaceCodec.ToJsonElement(surface),
+                },
+            }
+        );
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         workspace.Bridge.Script = async (request, ct) =>
         {
             var (thread, turn, _, _) = request;
             var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "review", "Agent",
-                Subagent: new("scene-reviewer", "Review the opening sequence")));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "card", "mcp__beutl__present_ui", "beutl", ParentToolCallId: "review"));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "card", AgentToolStatus.Completed,
-                [new("text", envelope)], ParentToolCallId: "review"));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    now,
+                    "review",
+                    "Agent",
+                    Subagent: new("scene-reviewer", "Review the opening sequence")
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    now,
+                    "card",
+                    "mcp__beutl__present_ui",
+                    "beutl",
+                    ParentToolCallId: "review"
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "card",
+                    AgentToolStatus.Completed,
+                    [new("text", envelope)],
+                    ParentToolCallId: "review"
+                )
+            );
             await finish.Task.WaitAsync(ct);
             workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "review", AgentToolStatus.Completed));
         };
@@ -275,19 +433,30 @@ public sealed class AgentTabPolishViewTests
             Click(bar.FindControl<Panel>("SubagentSection")!.GetVisualDescendants().OfType<Button>().Single());
             Assert.That(flyout.IsOpen, Is.True);
             var flyoutContent = (Control)flyout.Content!;
-            var subagent = flyoutContent.GetVisualDescendants().OfType<AgentToolView>()
+            var subagent = flyoutContent
+                .GetVisualDescendants()
+                .OfType<AgentToolView>()
                 .Single(tool => tool.DataContext is AgentToolItem { Title: "Review the opening sequence" });
             Expand(subagent);
-            var nested = subagent.GetVisualDescendants().OfType<AgentToolView>()
-                .Single(tool => tool.IsEffectivelyVisible && tool.DataContext is AgentToolItem { RichSurface: not null });
+            var nested = subagent
+                .GetVisualDescendants()
+                .OfType<AgentToolView>()
+                .Single(tool =>
+                    tool.IsEffectivelyVisible && tool.DataContext is AgentToolItem { RichSurface: not null }
+                );
             var shown = nested.GetVisualDescendants().OfType<AgentSurfaceView>().Single(x => x.IsEffectivelyVisible);
-            var button = shown.GetVisualDescendants().OfType<Button>().Single(x => AutomationProperties.GetName(x) == "Brighten it");
+            var button = shown
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(x => AutomationProperties.GetName(x) == "Brighten it");
             button.BringIntoView();
             HeadlessTestHelpers.Render(4);
 
             Click(button);
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.QueuedMessages.Any(x => x.Text == "Brighten the opening."));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.QueuedMessages.Any(x => x.Text == "Brighten the opening.")
+            );
         }
         finally
         {
@@ -321,7 +490,9 @@ public sealed class AgentTabPolishViewTests
         var file = new Mock<IStorageFile>();
         file.SetupGet(value => value.Path).Returns(new Uri(filePath));
         var storage = new Mock<IStorageProvider>();
-        storage.Setup(value => value.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).ReturnsAsync(new[] { file.Object });
+        storage
+            .Setup(value => value.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()))
+            .ReturnsAsync(new[] { file.Object });
         var view = new AgentTabView { DataContext = viewModel };
         var window = CreateWindow(view, ThemeVariant.Dark);
         TestStorageProviderFactory.SetProvider(window, storage.Object);
@@ -335,7 +506,10 @@ public sealed class AgentTabPolishViewTests
             var sceneContext = MenuAction(flyout, AgentStrings.AttachSceneContext);
             Click(add);
             Assert.That(flyout.IsOpen, Is.True);
-            Assert.That(sceneContext.TranslatePoint(default, window)!.Value.Y, Is.LessThan(add.TranslatePoint(default, window)!.Value.Y));
+            Assert.That(
+                sceneContext.TranslatePoint(default, window)!.Value.Y,
+                Is.LessThan(add.TranslatePoint(default, window)!.Value.Y)
+            );
             Assert.That(sceneContext.IsChecked, Is.True);
 
             Click(sceneContext);
@@ -346,7 +520,10 @@ public sealed class AgentTabPolishViewTests
             Click(add);
             Click(MenuAction(flyout, AgentStrings.AttachFile));
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Attachments.Count == 1 && viewModel.CanManage);
-            storage.Verify(value => value.OpenFilePickerAsync(It.Is<FilePickerOpenOptions>(options => options.AllowMultiple)), Times.Once);
+            storage.Verify(
+                value => value.OpenFilePickerAsync(It.Is<FilePickerOpenOptions>(options => options.AllowMultiple)),
+                Times.Once
+            );
             Assert.That(viewModel.Attachments[0].Label, Is.EqualTo("opening-brief.txt"));
 
             Click(add);
@@ -361,14 +538,25 @@ public sealed class AgentTabPolishViewTests
             Assert.That(sceneChip.IsEffectivelyVisible, Is.True);
             Assert.That(ToolTip.GetTip(sceneChip), Is.EqualTo(viewModel.SceneContextTooltip));
             Assert.That(viewModel.SceneContextTooltip, Does.Contain("オープニング"));
-            Assert.That(composer.GetVisualDescendants().OfType<Image>().Single(image => image.Source == thumbnail).IsEffectivelyVisible, Is.True);
+            Assert.That(
+                composer
+                    .GetVisualDescendants()
+                    .OfType<Image>()
+                    .Single(image => image.Source == thumbnail)
+                    .IsEffectivelyVisible,
+                Is.True
+            );
             Click(add);
             Assert.That(flyout.IsOpen, Is.True);
             Capture(view, window, "dark-docked-attachments");
             flyout.Hide();
 
-            var removeFrame = composer.GetVisualDescendants().OfType<Button>()
-                .Single(button => ReferenceEquals(button.DataContext, frame) && button.Name != "ComposerImageThumbnail");
+            var removeFrame = composer
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button =>
+                    ReferenceEquals(button.DataContext, frame) && button.Name != "ComposerImageThumbnail"
+                );
             var removeBadge = (Border)removeFrame.Parent!;
             Assert.That(removeBadge.IsHitTestVisible, Is.False);
             Assert.That(removeBadge.Opacity, Is.EqualTo(0));
@@ -384,8 +572,14 @@ public sealed class AgentTabPolishViewTests
 
             window.MouseMove(HeadlessTestHelpers.Center(sceneChip, window));
             HeadlessTestHelpers.Render(4);
-            Assert.That(sceneChip.GetVisualDescendants().OfType<FluentIcons.Avalonia.Fluent.FluentIcon>()
-                .Single(icon => icon.Classes.Contains("agent-scene-icon-hover")).IsEffectivelyVisible, Is.True);
+            Assert.That(
+                sceneChip
+                    .GetVisualDescendants()
+                    .OfType<FluentIcons.Avalonia.Fluent.FluentIcon>()
+                    .Single(icon => icon.Classes.Contains("agent-scene-icon-hover"))
+                    .IsEffectivelyVisible,
+                Is.True
+            );
             HeadlessCapture.SaveIfRequested(view, string.Empty, "dark-docked-scene-hover");
             Click(sceneChip);
             Assert.That(viewModel.IncludeSceneContext, Is.False);
@@ -423,7 +617,9 @@ public sealed class AgentTabPolishViewTests
             var picker = (AgentModelPickerView)popover.Content!;
             Click(trigger);
             Assert.That(popover.IsOpen, Is.True);
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.ModelRows.Any(row => row.Model.Id == "gpt-5.4-pro"));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.ModelRows.Any(row => row.Model.Id == "gpt-5.4-pro")
+            );
             var search = picker.FindControl<TextBox>("ModelSearchBox")!;
             var modelList = picker.FindControl<ListBox>("ModelRows")!;
             var effortList = picker.FindControl<ListBox>("EffortRows")!;
@@ -432,7 +628,14 @@ public sealed class AgentTabPolishViewTests
             Assert.That(popover.FlyoutPresenterTheme, Is.Null);
             Assert.That(modelList.ItemCount, Is.EqualTo(4));
             Assert.That(effortList.ItemCount, Is.GreaterThan(0));
-            Assert.That(picker.FindControl<ItemsControl>("ModelProviderRows")!.GetVisualDescendants().OfType<ToggleButton>().Count(), Is.EqualTo(3));
+            Assert.That(
+                picker
+                    .FindControl<ItemsControl>("ModelProviderRows")!
+                    .GetVisualDescendants()
+                    .OfType<ToggleButton>()
+                    .Count(),
+                Is.EqualTo(3)
+            );
             search.Focus();
             Capture(view, window, "dark-docked-model-picker");
             Click(picker.FindControl<Button>("ShowMoreModels")!);
@@ -440,8 +643,11 @@ public sealed class AgentTabPolishViewTests
 
             Click(Action(picker, "Claude Code"));
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.ModelRows.Any(row => row.Model.Id == Opus));
-            var claudeIcons = picker.GetVisualDescendants().OfType<AgentProviderIcon>()
-                .Where(icon => icon.Brand == AgentProviderBrand.ClaudeCode).ToArray();
+            var claudeIcons = picker
+                .GetVisualDescendants()
+                .OfType<AgentProviderIcon>()
+                .Where(icon => icon.Brand == AgentProviderBrand.ClaudeCode)
+                .ToArray();
             Assert.That(claudeIcons, Is.Not.Empty);
             Assert.That(claudeIcons.Select(icon => icon.HasBrandImage), Is.All.True);
             search.Text = "sonnet";
@@ -462,17 +668,27 @@ public sealed class AgentTabPolishViewTests
             var effort = composer.FindControl<TextBlock>("ReasoningEffortLabel")!;
             Assert.That(name.Text, Is.EqualTo("Opus 5.5"));
             Assert.That(effort.Text, Is.EqualTo(AgentStrings.EffortHigh));
-            Assert.That(((ISolidColorBrush)name.Foreground!).Color, Is.Not.EqualTo(((ISolidColorBrush)effort.Foreground!).Color));
+            Assert.That(
+                ((ISolidColorBrush)name.Foreground!).Color,
+                Is.Not.EqualTo(((ISolidColorBrush)effort.Foreground!).Color)
+            );
 
             Assert.That(popover.IsOpen, Is.True);
             Click(Action(picker, "Studio ACP"));
             Assert.That(popover.IsOpen, Is.True);
-            Assert.That(viewModel.ModelProviders.Single(row => row.IsSelected).Provider.Descriptor.Id, Is.EqualTo("studio"));
+            Assert.That(
+                viewModel.ModelProviders.Single(row => row.IsSelected).Provider.Descriptor.Id,
+                Is.EqualTo("studio")
+            );
             search.Text = "studio/custom-v2";
             HeadlessTestHelpers.Render(3);
             Assert.That(viewModel.ModelRows.Select(row => row.Model.Id), Is.EqualTo(new[] { "studio/custom-v2" }));
-            var custom = modelList.GetVisualDescendants().OfType<ListBoxItem>()
-                .Single(item => item.IsEffectivelyVisible && item.DataContext is AgentModelRow { Model.Id: "studio/custom-v2" });
+            var custom = modelList
+                .GetVisualDescendants()
+                .OfType<ListBoxItem>()
+                .Single(item =>
+                    item.IsEffectivelyVisible && item.DataContext is AgentModelRow { Model.Id: "studio/custom-v2" }
+                );
             Assert.That(AutomationProperties.GetName(custom), Does.Contain("studio/custom-v2"));
             Click(custom);
             Assert.That(viewModel.ShortModelName, Is.EqualTo("studio/custom-v2"));
@@ -486,7 +702,9 @@ public sealed class AgentTabPolishViewTests
             Assert.That(viewModel.ModelEfforts.Single(row => row.IsDefault).Label, Is.EqualTo(AgentStrings.EffortLow));
             var footer = picker.GetVisualDescendants().OfType<AgentPermissionModePicker>().Single();
             var footerCombo = footer.FindControl<ComboBox>("PermissionComboBox")!;
-            footerCombo.SelectedItem = viewModel.PermissionModes.Single(mode => mode.Mode == AgentPermissionMode.Supervised);
+            footerCombo.SelectedItem = viewModel.PermissionModes.Single(mode =>
+                mode.Mode == AgentPermissionMode.Supervised
+            );
             HeadlessTestHelpers.Render(3);
             Assert.That(viewModel.SelectedPermissionMode.Mode, Is.EqualTo(AgentPermissionMode.Supervised));
             popover.Hide();
@@ -499,7 +717,10 @@ public sealed class AgentTabPolishViewTests
             var composerPermission = composer.FindControl<AgentPermissionModePicker>("PermissionPicker")!;
             var composerPermissionCombo = composerPermission.FindControl<ComboBox>("PermissionComboBox")!;
             Assert.That(composerPermission.IsCompact, Is.False);
-            var wideIcon = composerPermissionCombo.GetVisualDescendants().OfType<FluentIcons.Avalonia.Fluent.FluentIcon>().Single();
+            var wideIcon = composerPermissionCombo
+                .GetVisualDescendants()
+                .OfType<FluentIcons.Avalonia.Fluent.FluentIcon>()
+                .Single();
             Point wideOrigin = wideIcon.TranslatePoint(default, composerPermission)!.Value;
             double wideCenterY = wideOrigin.Y + (wideIcon.Bounds.Height / 2);
             Capture(view, window, "dark-docked-wide");
@@ -507,36 +728,70 @@ public sealed class AgentTabPolishViewTests
             window.Width = 300;
             HeadlessTestHelpers.Render(4);
             Assert.That(composerPermission.IsCompact, Is.True);
-            Assert.That(composerPermissionCombo.GetVisualDescendants().OfType<Control>()
-                .Single(control => control.Name == "DropDownGlyph").IsEffectivelyVisible, Is.False);
-            Assert.That(composerPermissionCombo.GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Classes.Contains("agent-permission-label")).IsEffectivelyVisible, Is.False);
-            var compactIcon = composerPermissionCombo.GetVisualDescendants().OfType<FluentIcons.Avalonia.Fluent.FluentIcon>().Single();
+            Assert.That(
+                composerPermissionCombo
+                    .GetVisualDescendants()
+                    .OfType<Control>()
+                    .Single(control => control.Name == "DropDownGlyph")
+                    .IsEffectivelyVisible,
+                Is.False
+            );
+            Assert.That(
+                composerPermissionCombo
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Single(text => text.Classes.Contains("agent-permission-label"))
+                    .IsEffectivelyVisible,
+                Is.False
+            );
+            var compactIcon = composerPermissionCombo
+                .GetVisualDescendants()
+                .OfType<FluentIcons.Avalonia.Fluent.FluentIcon>()
+                .Single();
             Point compactOrigin = compactIcon.TranslatePoint(default, composerPermission)!.Value;
             double compactCenterY = compactOrigin.Y + (compactIcon.Bounds.Height / 2);
             double compactCenterX = compactOrigin.X + (compactIcon.Bounds.Width / 2);
-            Assert.That(Math.Abs(compactOrigin.X - wideOrigin.X), Is.LessThanOrEqualTo(0.1),
-                $"Compact icon X ({compactOrigin.X:0.##}) drifted from wide icon X ({wideOrigin.X:0.##}).");
-            Assert.That(Math.Abs(compactOrigin.Y - wideOrigin.Y), Is.LessThanOrEqualTo(0.1),
-                $"Compact icon Y ({compactOrigin.Y:0.##}) drifted from wide icon Y ({wideOrigin.Y:0.##}).");
-            Assert.That(Math.Abs(compactCenterY - wideCenterY), Is.LessThanOrEqualTo(0.1),
-                $"Compact icon center Y ({compactCenterY:0.##}) drifted from wide icon center Y ({wideCenterY:0.##}).");
-            Assert.That(Math.Abs(compactCenterX - (composerPermissionCombo.Bounds.Width / 2)), Is.LessThanOrEqualTo(0.1),
-                $"Compact icon center X ({compactCenterX:0.##}) is not centered inside button width ({composerPermissionCombo.Bounds.Width:0.##}).");
-            Assert.That(Math.Abs(compactCenterY - (composerPermissionCombo.Bounds.Height / 2)), Is.LessThanOrEqualTo(0.1),
-                $"Compact icon center Y ({compactCenterY:0.##}) is not centered inside button height ({composerPermissionCombo.Bounds.Height:0.##}).");
+            Assert.That(
+                Math.Abs(compactOrigin.X - wideOrigin.X),
+                Is.LessThanOrEqualTo(0.1),
+                $"Compact icon X ({compactOrigin.X:0.##}) drifted from wide icon X ({wideOrigin.X:0.##})."
+            );
+            Assert.That(
+                Math.Abs(compactOrigin.Y - wideOrigin.Y),
+                Is.LessThanOrEqualTo(0.1),
+                $"Compact icon Y ({compactOrigin.Y:0.##}) drifted from wide icon Y ({wideOrigin.Y:0.##})."
+            );
+            Assert.That(
+                Math.Abs(compactCenterY - wideCenterY),
+                Is.LessThanOrEqualTo(0.1),
+                $"Compact icon center Y ({compactCenterY:0.##}) drifted from wide icon center Y ({wideCenterY:0.##})."
+            );
+            Assert.That(
+                Math.Abs(compactCenterX - (composerPermissionCombo.Bounds.Width / 2)),
+                Is.LessThanOrEqualTo(0.1),
+                $"Compact icon center X ({compactCenterX:0.##}) is not centered inside button width ({composerPermissionCombo.Bounds.Width:0.##})."
+            );
+            Assert.That(
+                Math.Abs(compactCenterY - (composerPermissionCombo.Bounds.Height / 2)),
+                Is.LessThanOrEqualTo(0.1),
+                $"Compact icon center Y ({compactCenterY:0.##}) is not centered inside button height ({composerPermissionCombo.Bounds.Height:0.##})."
+            );
             Capture(view, window, "dark-docked-narrow");
             Click(trigger);
             Assert.That(picker.Bounds.Width, Is.LessThanOrEqualTo(composer.Bounds.Width));
             Assert.That(Grid.GetRow(picker.FindControl<Border>("EffortPane")!), Is.EqualTo(1));
             Click(Option(modelList, "GPT-6.2 Astra"));
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.SelectedThread?.Model == Astra && viewModel.CanManage);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.SelectedThread?.Model == Astra && viewModel.CanManage
+            );
             Assert.That(popover.IsOpen, Is.True);
             var high = Option(effortList, AgentStrings.EffortHigh);
             high.BringIntoView();
             HeadlessTestHelpers.Render(3);
             Click(high);
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.SelectedThread?.ReasoningEffort == "high" && viewModel.CanManage);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                viewModel.SelectedThread?.ReasoningEffort == "high" && viewModel.CanManage
+            );
             popover.Hide();
             viewModel.Prompt = "Review the closing title.";
             await viewModel.SendAsync();
@@ -587,11 +842,15 @@ public sealed class AgentTabPolishViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(composer.FindControl<TextBlock>("ShortModelLabel")!.Text, Is.EqualTo("5.4 Pro"));
-                Assert.That(viewModel.ModelRows.Select(row => row.Model.DisplayName),
-                    Is.EqualTo(new[] { "GPT-6.2 Sol", "GPT-6.2 Astra", "GPT-5.4 Pro", "GPT-5.3 Codex" }));
+                Assert.That(
+                    viewModel.ModelRows.Select(row => row.Model.DisplayName),
+                    Is.EqualTo(new[] { "GPT-6.2 Sol", "GPT-6.2 Astra", "GPT-5.4 Pro", "GPT-5.3 Codex" })
+                );
                 Assert.That(viewModel.SelectedModelRow?.Model.Id, Is.EqualTo("gpt-5.4-pro"));
-                Assert.That(viewModel.ModelEfforts.Select(row => row.Label),
-                    Is.EqualTo(new[] { AgentStrings.EffortLow, AgentStrings.EffortMedium, AgentStrings.EffortHigh }));
+                Assert.That(
+                    viewModel.ModelEfforts.Select(row => row.Label),
+                    Is.EqualTo(new[] { AgentStrings.EffortLow, AgentStrings.EffortMedium, AgentStrings.EffortHigh })
+                );
             });
         }
         finally
@@ -631,13 +890,36 @@ public sealed class AgentTabPolishViewTests
             if (frame is not null)
             {
                 var now = DateTimeOffset.UtcNow;
-                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "preview", "render_still", "beutl"));
-                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "preview", AgentToolStatus.Completed,
-                    [new AgentToolOutput("image", Data: frame)]));
+                workspace.Bridge.Emit(
+                    new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "preview", "render_still", "beutl")
+                );
+                workspace.Bridge.Emit(
+                    new AgentToolCallCompleted(
+                        request.ThreadId,
+                        request.TurnId,
+                        now,
+                        "preview",
+                        AgentToolStatus.Completed,
+                        [new AgentToolOutput("image", Data: frame)]
+                    )
+                );
             }
-            decisions.Add(await workspace.Bridge.AskPermissionAsync(request, "dotnet test", null, ct, "dotnet test --nologo"));
-            decisions.Add(await workspace.Bridge.AskPermissionAsync(request, "read scene notes", null, ct, options:
-                [new(AgentPermissionDecision.AllowOnce, "Allow"), new(AgentPermissionDecision.RejectOnce, "Reject")]));
+            decisions.Add(
+                await workspace.Bridge.AskPermissionAsync(request, "dotnet test", null, ct, "dotnet test --nologo")
+            );
+            decisions.Add(
+                await workspace.Bridge.AskPermissionAsync(
+                    request,
+                    "read scene notes",
+                    null,
+                    ct,
+                    options:
+                    [
+                        new(AgentPermissionDecision.AllowOnce, "Allow"),
+                        new(AgentPermissionDecision.RejectOnce, "Reject"),
+                    ]
+                )
+            );
         };
         var view = new AgentTabView { DataContext = viewModel };
         var window = CreateWindow(view, variant);
@@ -706,17 +988,29 @@ public sealed class AgentTabPolishViewTests
             Assert.That(composer.IsEffectivelyVisible, Is.True);
             Assert.That(card.IsEffectivelyVisible, Is.False);
             Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>().Select(item => item.IsPending), Is.All.False);
-            Assert.That(decisions, Is.EqualTo(new[]
-            {
-                dark ? AgentPermissionDecision.AllowAlways : AgentPermissionDecision.RejectOnce, AgentPermissionDecision.AllowOnce
-            }));
-            var workToggle = view.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => toggle.Name == "TurnStatsToggle");
+            Assert.That(
+                decisions,
+                Is.EqualTo(
+                    new[]
+                    {
+                        dark ? AgentPermissionDecision.AllowAlways : AgentPermissionDecision.RejectOnce,
+                        AgentPermissionDecision.AllowOnce,
+                    }
+                )
+            );
+            var workToggle = view.GetVisualDescendants()
+                .OfType<ToggleButton>()
+                .Single(toggle => toggle.Name == "TurnStatsToggle");
             Assert.That(workToggle.IsChecked, Is.False);
             Click(workToggle);
             FrameClock.SkipMotion(window);
             Assert.That(workToggle.IsChecked, Is.True);
-            Assert.That(view.GetVisualDescendants().OfType<Grid>().Count(grid => grid.Classes.Contains("agent-resolution") && grid.IsEffectivelyVisible),
-                Is.EqualTo(2));
+            Assert.That(
+                view.GetVisualDescendants()
+                    .OfType<Grid>()
+                    .Count(grid => grid.Classes.Contains("agent-resolution") && grid.IsEffectivelyVisible),
+                Is.EqualTo(2)
+            );
         }
         finally
         {
@@ -725,8 +1019,11 @@ public sealed class AgentTabPolishViewTests
         }
     }
 
-    private static AgentTabTestWorkspace CreateWorkspace(AgentPermissionMode defaultPermissionMode = AgentPermissionMode.Auto,
-        string defaultModel = Sol, string defaultEffort = "max")
+    private static AgentTabTestWorkspace CreateWorkspace(
+        AgentPermissionMode defaultPermissionMode = AgentPermissionMode.Auto,
+        string defaultModel = Sol,
+        string defaultEffort = "max"
+    )
     {
         var scene = new Scene { Name = { Value = "オープニング" } };
         string executable = Environment.ProcessPath!;
@@ -739,36 +1036,67 @@ public sealed class AgentTabPolishViewTests
             DefaultReasoningEffort = defaultEffort,
             ProviderDescriptors =
             [
-                AgentProviderDescriptor.Codex with { Command = executable },
-                AgentProviderDescriptor.ClaudeCode with { Command = executable },
-                new("studio", AgentProviderKind.Acp, "Studio ACP", executable)
-            ]
-        };
-        workspace.Bridge.ModelCatalog = request => request.ProviderId switch
-        {
-            "codex" =>
-            [
-                new(Sol, "GPT-6.2 Sol", "6.2 Sol", "codex", ["low", "medium", "high", "xhigh", "max"], "low", IsProviderDefault: true),
-                new(Astra, "GPT-6.2 Astra", "6.2 Astra", "codex", ["low", "medium", "high", "xhigh", "max"], "low"),
-                new("gpt-5.4-pro", "GPT-5.4 Pro", "5.4 Pro", "codex", ["low", "medium", "high"], "medium"),
-                new("gpt-5.3-codex", "GPT-5.3 Codex", "5.3 Codex", "codex", ["low", "medium", "high"], "medium"),
-                new("gpt-5.4-mini", "GPT-5.4 Mini", "5.4 Mini", "codex", ["low", "medium", "high"], "medium", IsSecondary: true)
+                AgentProviderDescriptor.Codex with
+                {
+                    Command = executable,
+                },
+                AgentProviderDescriptor.ClaudeCode with
+                {
+                    Command = executable,
+                },
+                new("studio", AgentProviderKind.Acp, "Studio ACP", executable),
             ],
-            "claude" =>
-            [
-                new(Opus, "Claude Opus 5.5", "Opus 5.5", "claude", ["low", "medium", "high", "xhigh"], "medium"),
-                new("claude-sonnet-5-5", "Claude Sonnet 5.5", "Sonnet 5.5", "claude", ["low", "medium", "high"], "medium")
-            ],
-            _ => []
         };
+        workspace.Bridge.ModelCatalog = request =>
+            request.ProviderId switch
+            {
+                "codex" =>
+                [
+                    new(
+                        Sol,
+                        "GPT-6.2 Sol",
+                        "6.2 Sol",
+                        "codex",
+                        ["low", "medium", "high", "xhigh", "max"],
+                        "low",
+                        IsProviderDefault: true
+                    ),
+                    new(Astra, "GPT-6.2 Astra", "6.2 Astra", "codex", ["low", "medium", "high", "xhigh", "max"], "low"),
+                    new("gpt-5.4-pro", "GPT-5.4 Pro", "5.4 Pro", "codex", ["low", "medium", "high"], "medium"),
+                    new("gpt-5.3-codex", "GPT-5.3 Codex", "5.3 Codex", "codex", ["low", "medium", "high"], "medium"),
+                    new(
+                        "gpt-5.4-mini",
+                        "GPT-5.4 Mini",
+                        "5.4 Mini",
+                        "codex",
+                        ["low", "medium", "high"],
+                        "medium",
+                        IsSecondary: true
+                    ),
+                ],
+                "claude" =>
+                [
+                    new(Opus, "Claude Opus 5.5", "Opus 5.5", "claude", ["low", "medium", "high", "xhigh"], "medium"),
+                    new(
+                        "claude-sonnet-5-5",
+                        "Claude Sonnet 5.5",
+                        "Sonnet 5.5",
+                        "claude",
+                        ["low", "medium", "high"],
+                        "medium"
+                    ),
+                ],
+                _ => [],
+            };
         return workspace;
     }
 
     private static async Task<AgentPermissionCard> WaitForApprovalAsync(AgentTabView view)
     {
         var card = view.FindControl<AgentPermissionCard>("ActivePermissionCard")!;
-        await HeadlessTestHelpers.WaitUntilAsync(() => card.IsEffectivelyVisible
-            && card.DataContext is AgentPermissionItem { IsPending: true });
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            card.IsEffectivelyVisible && card.DataContext is AgentPermissionItem { IsPending: true }
+        );
         HeadlessTestHelpers.Render(4);
         return card;
     }
@@ -776,16 +1104,21 @@ public sealed class AgentTabPolishViewTests
     private static Window CreateWindow(AgentTabView view, ThemeVariant variant) =>
         AgentTabViewTests.CreateDockWindow(view, variant, 550, 586);
 
-    private static AgentComposerView Composer(AgentTabView view) => view.GetVisualDescendants().OfType<AgentComposerView>().Single();
+    private static AgentComposerView Composer(AgentTabView view) =>
+        view.GetVisualDescendants().OfType<AgentComposerView>().Single();
 
-    private static Button Action(Control root, string name) => root.GetVisualDescendants().OfType<Button>()
-        .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+    private static Button Action(Control root, string name) =>
+        root.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
 
-    private static ListBoxItem Option(ListBox list, string name) => list.GetVisualDescendants().OfType<ListBoxItem>()
-        .Single(item => item.IsEffectivelyVisible && AutomationProperties.GetName(item) == name);
+    private static ListBoxItem Option(ListBox list, string name) =>
+        list.GetVisualDescendants()
+            .OfType<ListBoxItem>()
+            .Single(item => item.IsEffectivelyVisible && AutomationProperties.GetName(item) == name);
 
-    private static MenuItem MenuAction(MenuFlyout flyout, string label) => flyout.Items.OfType<MenuItem>()
-        .Single(item => Equals(item.Header, label));
+    private static MenuItem MenuAction(MenuFlyout flyout, string label) =>
+        flyout.Items.OfType<MenuItem>().Single(item => Equals(item.Header, label));
 
     // Waits for what moves to arrive first: a click lands where things are drawn.
     private static void Click(Control target)
@@ -812,6 +1145,7 @@ public sealed class AgentTabPolishViewTests
         private readonly CultureInfo _previous = CultureInfo.CurrentUICulture;
 
         public JapaneseCulture() => CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ja-JP");
+
         public void Dispose() => CultureInfo.CurrentUICulture = _previous;
     }
 }

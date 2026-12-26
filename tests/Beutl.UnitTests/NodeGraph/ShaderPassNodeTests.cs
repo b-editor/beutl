@@ -21,14 +21,23 @@ public class ShaderPassNodeTests
         void main() { color = texture(source, uv) * parameters.amount; }
         """;
 
-    private static string[] PortNames(GraphNode node)
-        => [.. node.Items.Where(item => item.Name.Value.StartsWith("In.") || item.Name.Value.StartsWith("Out.")).Select(item => item.Name.Value)];
+    private static string[] PortNames(GraphNode node) =>
+        [
+            .. node
+                .Items.Where(item => item.Name.Value.StartsWith("In.") || item.Name.Value.StartsWith("Out."))
+                .Select(item => item.Name.Value),
+        ];
 
-    private static string[] Labels(GraphNode node) => [.. node.Items.OfType<INodePort>()
-        .Where(item => item.Name.Value.StartsWith("In.") || item.Name.Value.StartsWith("Out."))
-        .Select(item => item.Display.Value!.GetName()!)];
+    private static string[] Labels(GraphNode node) =>
+        [
+            .. node
+                .Items.OfType<INodePort>()
+                .Where(item => item.Name.Value.StartsWith("In.") || item.Name.Value.StartsWith("Out."))
+                .Select(item => item.Display.Value!.GetName()!),
+        ];
 
-    private static void AssertNewNodeMatchesItsCode<T>() where T : ShaderPassNode, new()
+    private static void AssertNewNodeMatchesItsCode<T>()
+        where T : ShaderPassNode, new()
     {
         var node = new T();
         string[] before = PortNames(node);
@@ -65,14 +74,29 @@ public class ShaderPassNodeTests
             """;
         Assert.That(node.Error.Value, Is.Null);
 
-        Assert.That(PortNames(node), Is.EqualTo(new[]
-        {
-            "Out.first", "Out.second",
-            "In.source", "In.mask",
-            "In.parameters", "In.parameters.amount", "In.parameters.offset", "In.parameters.tint",
-            "In.parameters.transform", "In.parameters.weights", "In.parameters.steps", "In.parameters.invert",
-            "In.lookup", "In.constants.time", "In.taps"
-        }));
+        Assert.That(
+            PortNames(node),
+            Is.EqualTo(
+                new[]
+                {
+                    "Out.first",
+                    "Out.second",
+                    "In.source",
+                    "In.mask",
+                    "In.parameters",
+                    "In.parameters.amount",
+                    "In.parameters.offset",
+                    "In.parameters.tint",
+                    "In.parameters.transform",
+                    "In.parameters.weights",
+                    "In.parameters.steps",
+                    "In.parameters.invert",
+                    "In.lookup",
+                    "In.constants.time",
+                    "In.taps",
+                }
+            )
+        );
         Assert.That(Labels(node), Does.Contain("amount").And.Contain("taps").And.Contain("first"));
         Assert.That(node.In("parameters.amount").AssociatedType, Is.EqualTo(typeof(float)));
         Assert.That(node.In("parameters.offset").AssociatedType, Is.EqualTo(typeof(Vector2)));
@@ -81,9 +105,17 @@ public class ShaderPassNodeTests
         Assert.That(node.In("parameters.transform").Property!.GetValue(), Is.EqualTo(Matrix.Identity));
         Assert.That(node.In("parameters.weights").AssociatedType, Is.EqualTo(typeof(byte[])));
         Assert.That(node.In("parameters.steps").AssociatedType, Is.EqualTo(typeof(int)));
-        Assert.That(node.In("parameters.invert").AssociatedType, Is.EqualTo(typeof(uint)), "A block stores a bool as a uint.");
+        Assert.That(
+            node.In("parameters.invert").AssociatedType,
+            Is.EqualTo(typeof(uint)),
+            "A block stores a bool as a uint."
+        );
         Assert.That(node.In("taps").AssociatedType, Is.EqualTo(typeof(int)));
-        Assert.That(node.In("taps").Property!.GetValue(), Is.EqualTo(5), "A constant starts at the value the code gives it.");
+        Assert.That(
+            node.In("taps").Property!.GetValue(),
+            Is.EqualTo(5),
+            "A constant starts at the value the code gives it."
+        );
         Assert.That(node.In("source").AssociatedType, Is.EqualTo(typeof(ShaderGraphValue<ShaderImage>)));
         Assert.That(node.In("lookup").AssociatedType, Is.EqualTo(typeof(ShaderGraphValue<ShaderBuffer>)));
     }
@@ -104,10 +136,14 @@ public class ShaderPassNodeTests
             """;
         Assert.That(node.Error.Value, Is.Null);
 
-        Assert.That(PortNames(node).Where(name => name.StartsWith("Out.")),
-            Is.EqualTo(new[] { "Out.result", "Out.history", "Out.output_" }));
-        Assert.That(PortNames(node).Where(name => name.StartsWith("In.")),
-            Is.EqualTo(new[] { "In.reference", "In.result", "In.history", "In.input_", "In.output_" }));
+        Assert.That(
+            PortNames(node).Where(name => name.StartsWith("Out.")),
+            Is.EqualTo(new[] { "Out.result", "Out.history", "Out.output_" })
+        );
+        Assert.That(
+            PortNames(node).Where(name => name.StartsWith("In.")),
+            Is.EqualTo(new[] { "In.reference", "In.result", "In.history", "In.input_", "In.output_" })
+        );
         Assert.That(node.Out("output_").AssociatedType, Is.EqualTo(typeof(ShaderGraphValue<ShaderBuffer>)));
     }
 
@@ -131,10 +167,10 @@ public class ShaderPassNodeTests
             """;
         Assert.That(node.Error.Value, Is.Null);
 
-        Assert.That(PortNames(node), Is.EqualTo(new[]
-        {
-            "Out.color", "In.shared_", "In.shared_.amount", "In.source", "In.constants.time"
-        }));
+        Assert.That(
+            PortNames(node),
+            Is.EqualTo(new[] { "Out.color", "In.shared_", "In.shared_.amount", "In.source", "In.constants.time" })
+        );
     }
 
     [Test]
@@ -154,10 +190,10 @@ public class ShaderPassNodeTests
             """;
         Assert.That(node.Error.Value, Is.Null);
 
-        Assert.That(PortNames(node), Is.EqualTo(new[]
-        {
-            "Out.color", "In.shared_", "In.shared_.amount", "In.shared_.tint"
-        }));
+        Assert.That(
+            PortNames(node),
+            Is.EqualTo(new[] { "Out.color", "In.shared_", "In.shared_.amount", "In.shared_.tint" })
+        );
     }
 
     [Test]
@@ -333,7 +369,10 @@ public class ShaderPassNodeTests
         CoreSerializer.PopulateFromJsonObject(restored, CoreSerializer.SerializeToJsonObject(graph));
 
         ShaderFullscreenPassNode[] passes = [.. restored.Nodes.OfType<ShaderFullscreenPassNode>()];
-        Assert.That(passes[1].In("source").Connection.Value.Value!.Output.Value.Value, Is.SameAs(passes[0].Out("color")));
+        Assert.That(
+            passes[1].In("source").Connection.Value.Value!.Output.Value.Value,
+            Is.SameAs(passes[0].Out("color"))
+        );
     }
 
     [Test]
@@ -348,7 +387,8 @@ public class ShaderPassNodeTests
         Connection connection = graph.Connect(original, NodeGraphTestHelpers.Source(graph, 0.5f));
         using var history = new HistoryHarness(graph);
 
-        string changed = Code.Replace("float amount", "vec2 amount").Replace("* parameters.amount", "* parameters.amount.x");
+        string changed = Code.Replace("float amount", "vec2 amount")
+            .Replace("* parameters.amount", "* parameters.amount.x");
         node.Code.Value = changed;
         history.History.Commit("Change a shader parameter's type");
         IInputPort replacement = node.In("parameters.amount");
@@ -379,10 +419,16 @@ public class ShaderPassNodeTests
 
         node.Mode.Value = ShaderDrawMode.Indirect;
         history.History.Commit("Change the draw mode");
-        Assert.That(node.Items.Select(item => item.Name.Value), Does.Contain("Commands").And.Not.Contain("VertexCount"));
+        Assert.That(
+            node.Items.Select(item => item.Name.Value),
+            Does.Contain("Commands").And.Not.Contain("VertexCount")
+        );
 
         history.History.Undo();
-        Assert.That(node.Items.Select(item => item.Name.Value), Does.Contain("VertexCount").And.Not.Contain("Commands"));
+        Assert.That(
+            node.Items.Select(item => item.Name.Value),
+            Does.Contain("VertexCount").And.Not.Contain("Commands")
+        );
 
         node.Mode.Value = ShaderDrawMode.Indexed;
         node.NamedInput("IndexCount").Property!.SetValue(12);
@@ -412,8 +458,11 @@ public class ShaderPassNodeTests
         history.History.Commit("Add a state");
         Assert.That(body.Input.Value.Items, Has.Count.EqualTo(2));
         Assert.That(body.Output.Value!.Items, Has.Count.EqualTo(2));
-        Assert.That(((IInputPort)body.Output.Value.Items[1]).Connection.Value.IsNull, Is.True,
-            "Nothing has to be disconnected before wiring what the state becomes.");
+        Assert.That(
+            ((IInputPort)body.Output.Value.Items[1]).Connection.Value.IsNull,
+            Is.True,
+            "Nothing has to be disconnected before wiring what the state becomes."
+        );
         Assert.That(loop.Items.OfType<IOutputPort>().Count(), Is.EqualTo(2));
         Assert.That(loop.Items.OfType<IInputPort>().Count(), Is.EqualTo(3));
 
@@ -421,7 +470,13 @@ public class ShaderPassNodeTests
         history.History.Commit("Add a state from the other end");
         Assert.That(body.Input.Value.Items, Has.Count.EqualTo(3));
 
-        Assert.That(new NodeGraphMutationService(history.History).RemovePort(body.Output.Value, (INodePort)body.Output.Value.Items[2]), Is.True);
+        Assert.That(
+            new NodeGraphMutationService(history.History).RemovePort(
+                body.Output.Value,
+                (INodePort)body.Output.Value.Items[2]
+            ),
+            Is.True
+        );
         Assert.That(body.Input.Value.Items, Has.Count.EqualTo(2));
         Assert.That(body.Output.Value.Items, Has.Count.EqualTo(2));
 
@@ -449,7 +504,10 @@ public class ShaderPassNodeTests
         Assert.That(before[2..4], Has.All.InstanceOf<IInputPort>());
 
         GraphNode end = fromOutput ? body.Output.Value! : body.Input.Value!;
-        Assert.That(new NodeGraphMutationService(history.History).RemovePort(end, (INodePort)end.Items[state]), Is.True);
+        Assert.That(
+            new NodeGraphMutationService(history.History).RemovePort(end, (INodePort)end.Items[state]),
+            Is.True
+        );
 
         Assert.That(loop.Items, Is.EqualTo(new[] { before[1 - state], before[3 - state] }.Concat(before[4..])));
 

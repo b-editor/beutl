@@ -32,7 +32,8 @@ public sealed partial class FilledAreaSpectrumShape : SpectrumShape
             Brush.Resource fill = context.Fill;
 
             int barCount = normalizedBars.Length;
-            if (barCount < 2) return;
+            if (barCount < 2)
+                return;
 
             float width = (float)bounds.Width;
             float height = (float)bounds.Height;

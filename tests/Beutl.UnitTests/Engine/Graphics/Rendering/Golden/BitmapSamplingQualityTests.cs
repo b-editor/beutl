@@ -21,15 +21,17 @@ public sealed class BitmapSamplingQualityTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using Drawable.Resource source = CreateSourceImage(
-                64,
-                64,
-                static (x, y) => (((x / 2) + (y / 2)) & 1) == 0 ? byte.MinValue : byte.MaxValue);
+            using Drawable.Resource source = CreateSourceImage(64, 64, static (x, y) =>
+                (((x / 2) + (y / 2)) & 1) == 0 ? byte.MinValue : byte.MaxValue
+            );
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(source, new PixelSize(64, 64), 0.5f);
 
             float[] observed = ReadInteriorRedValues(rendered);
-            Assert.That(observed, Is.EquivalentTo(new[] { 0f, 1f }),
-                "Each destination pixel covers one uniform source block and must retain its exact endpoint.");
+            Assert.That(
+                observed,
+                Is.EquivalentTo(new[] { 0f, 1f }),
+                "Each destination pixel covers one uniform source block and must retain its exact endpoint."
+            );
         });
     }
 
@@ -39,10 +41,9 @@ public sealed class BitmapSamplingQualityTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using Drawable.Resource source = CreateSourceImage(
-                64,
-                64,
-                static (x, y) => (((x / 2) + (y / 2)) & 1) == 0 ? (byte)96 : (byte)176);
+            using Drawable.Resource source = CreateSourceImage(64, 64, static (x, y) =>
+                (((x / 2) + (y / 2)) & 1) == 0 ? (byte)96 : (byte)176
+            );
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(source, new PixelSize(64, 64), 0.5f);
 
             float[] observed = ReadInteriorRedValues(rendered);
@@ -64,7 +65,11 @@ public sealed class BitmapSamplingQualityTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using Drawable.Resource source = CreateSourceImage(
-                64, 64, static (x, y) => ((x + y) & 1) == 0 ? byte.MinValue : byte.MaxValue, CreateBrightness(75f));
+                64,
+                64,
+                static (x, y) => ((x + y) & 1) == 0 ? byte.MinValue : byte.MaxValue,
+                CreateBrightness(75f)
+            );
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(source, new PixelSize(64, 64), 1f);
             float[] observed = ReadInteriorRedValues(rendered);
             Assert.That(observed[0], Is.Zero, "An aligned black pixel must not include its white neighbours.");
@@ -78,16 +83,18 @@ public sealed class BitmapSamplingQualityTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using Drawable.Resource source = CreateSourceImage(
-                64,
-                64,
-                static (x, y) => ((x + y) & 1) == 0 ? byte.MinValue : byte.MaxValue);
+            using Drawable.Resource source = CreateSourceImage(64, 64, static (x, y) =>
+                ((x + y) & 1) == 0 ? byte.MinValue : byte.MaxValue
+            );
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(source, new PixelSize(64, 64), 0.75f);
 
             float[] observed = ReadInteriorRedValues(rendered);
             float spread = observed[^1] - observed[0];
-            Assert.That(spread, Is.LessThanOrEqualTo(0.26f),
-                "Non-integer minification must retain the branch's lower-aliasing two-stage path.");
+            Assert.That(
+                spread,
+                Is.LessThanOrEqualTo(0.26f),
+                "Non-integer minification must retain the branch's lower-aliasing two-stage path."
+            );
         });
     }
 
@@ -110,20 +117,28 @@ public sealed class BitmapSamplingQualityTests
                         CreateBrightness(75f),
                         CreateBrightness(80f),
                     },
-                });
+                }
+            );
             using RenderResult result = Render(source, new PixelSize(2, 1), 4f);
 
-            float[] values = Enumerable.Range(1, result.Bitmap.Width - 2)
+            float[] values = Enumerable
+                .Range(1, result.Bitmap.Width - 2)
                 .Select(x => ReadRed(result.Bitmap, x, result.Bitmap.Height / 2))
                 .ToArray();
             int distinct = values.Distinct().Count();
             Assert.Multiple(() =>
             {
-                Assert.That(result.Statistics.FusedShaderRunExecutions, Is.EqualTo(1),
-                    "The fixture must exercise the fused colour-stage path.");
+                Assert.That(
+                    result.Statistics.FusedShaderRunExecutions,
+                    Is.EqualTo(1),
+                    "The fixture must exercise the fused colour-stage path."
+                );
                 Assert.That(result.Statistics.ShaderStageExecutions, Is.GreaterThanOrEqualTo(2));
-                Assert.That(distinct, Is.GreaterThan(2),
-                    "Magnification must interpolate instead of repeating two nearest-neighbour plateaus.");
+                Assert.That(
+                    distinct,
+                    Is.GreaterThan(2),
+                    "Magnification must interpolate instead of repeating two nearest-neighbour plateaus."
+                );
                 Assert.That(values, Has.Some.GreaterThan(0f).And.LessThan(1f));
             });
         });
@@ -140,14 +155,16 @@ public sealed class BitmapSamplingQualityTests
         int width,
         int height,
         Func<int, int, byte> red,
-        FilterEffect? effect = null)
+        FilterEffect? effect = null
+    )
     {
         using var bitmap = new Bitmap(
             width,
             height,
             BitmapColorType.Bgra8888,
             BitmapAlphaType.Opaque,
-            BitmapColorSpace.Srgb);
+            BitmapColorSpace.Srgb
+        );
         for (int y = 0; y < height; y++)
         {
             Span<Bgra8888> row = bitmap.GetRow<Bgra8888>(y);
@@ -180,18 +197,21 @@ public sealed class BitmapSamplingQualityTests
             source.Render(context);
         }
 
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            TargetDomain = new Rect(default, frame.ToSize(1)),
-            OutputScale = scale,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = FusionMode.Enabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                TargetDomain = new Rect(default, frame.ToSize(1)),
+                OutputScale = scale,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = FusionMode.Enabled,
+            }
+        );
         using RenderTarget target = RenderTarget.Create(
             (int)MathF.Ceiling(frame.Width * scale),
-            (int)MathF.Ceiling(frame.Height * scale))
-            ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+            (int)MathF.Ceiling(frame.Height * scale)
+        ) ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, scale, logicalSize: frame.ToSize(1));
         canvas.Clear(Colors.Black);
         renderer.Render(canvas);
@@ -210,12 +230,14 @@ public sealed class BitmapSamplingQualityTests
     {
         const int budget = 2;
         int distance = Math.Abs(
-            BitConverter.HalfToInt16Bits((Half)actual) - BitConverter.HalfToInt16Bits((Half)expected));
+            BitConverter.HalfToInt16Bits((Half)actual) - BitConverter.HalfToInt16Bits((Half)expected)
+        );
         Assert.That(
             distance,
             Is.LessThanOrEqualTo(budget),
             $"The {label} block must land within {budget} RgbaF16 codes of its source value; "
-            + $"measured {actual:R} against {expected:R}.");
+                + $"measured {actual:R} against {expected:R}."
+        );
     }
 
     private static float[] ReadInteriorRedValues(Bitmap bitmap)

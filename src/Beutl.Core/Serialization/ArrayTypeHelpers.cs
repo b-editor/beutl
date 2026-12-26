@@ -83,8 +83,12 @@ internal static class ArrayTypeHelpers
                 if (!s_elementTypes.TryGetValue(arrayType, out elementType))
                 {
                     Type[] interfaces = arrayType.GetInterfaces();
-                    if (interfaces.FirstOrDefault(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                         is { } interfaceType)
+                    if (
+                        interfaces.FirstOrDefault(x =>
+                            x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>)
+                        ) is
+                        { } interfaceType
+                    )
                     {
                         elementType = interfaceType.GetGenericArguments()[0];
                         s_elementTypes.Add(arrayType, elementType);
@@ -104,8 +108,7 @@ internal static class ArrayTypeHelpers
             {
                 if (!s_genericArgsTypes.TryGetValue(elementType, out var result))
                 {
-                    if (elementType.IsGenericType
-                        && elementType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+                    if (elementType.IsGenericType && elementType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
                     {
                         Type[] args = elementType.GetGenericArguments();
                         result = new(args[0], args[1]);

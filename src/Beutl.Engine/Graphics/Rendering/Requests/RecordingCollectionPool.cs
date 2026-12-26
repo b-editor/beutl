@@ -16,8 +16,7 @@ internal static class RecordingCollectionPool<T>
     [ThreadStatic]
     private static Stack<HashSet<T>>? t_sets;
 
-    public static List<T> RentList()
-        => t_lists is { } pool && pool.TryPop(out List<T>? list) ? list : [];
+    public static List<T> RentList() => t_lists is { } pool && pool.TryPop(out List<T>? list) ? list : [];
 
     /// <summary>Takes back <paramref name="list"/> emptied, unless it held more than <paramref name="sizeLimit"/> items.</summary>
     /// <remarks>The size cap keeps one outsized tenant from pinning its capacity for the life of the thread.</remarks>
@@ -33,8 +32,8 @@ internal static class RecordingCollectionPool<T>
     }
 
     /// <summary>Rents a set that compares by reference.</summary>
-    public static HashSet<T> RentSet()
-        => t_sets is { } pool && pool.TryPop(out HashSet<T>? set)
+    public static HashSet<T> RentSet() =>
+        t_sets is { } pool && pool.TryPop(out HashSet<T>? set)
             ? set
             : new HashSet<T>(ReferenceEqualityComparer.Instance);
 

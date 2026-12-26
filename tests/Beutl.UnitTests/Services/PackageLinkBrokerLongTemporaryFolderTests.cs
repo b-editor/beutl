@@ -17,14 +17,19 @@ public sealed class PackageLinkBrokerLongTemporaryFolderTests
             Assert.Ignore("Windows pipes are not sockets, and have no path.");
         }
 
-        string folder = Path.Combine(Path.GetTempPath(), "bt-long-" + Guid.NewGuid().ToString("N")[..8] + "-" + new string('x', 60));
+        string folder = Path.Combine(
+            Path.GetTempPath(),
+            "bt-long-" + Guid.NewGuid().ToString("N")[..8] + "-" + new string('x', 60)
+        );
         Directory.CreateDirectory(folder);
         try
         {
             // A process of its own: .NET reads the temporary folder once, so only a process that starts with a long one is in the
             // situation of an application whose TMPDIR is long.
             await TestWorkerProgram.RunAsync(
-                start => start.Environment["TMPDIR"] = folder, TestWorkerProgram.PackageLinkBrokerWorkerArgument);
+                start => start.Environment["TMPDIR"] = folder,
+                TestWorkerProgram.PackageLinkBrokerWorkerArgument
+            );
         }
         finally
         {
@@ -37,7 +42,9 @@ public sealed class PackageLinkBrokerLongTemporaryFolderTests
         string pipe = PackageLinkBroker.PipeName;
         if (!Path.IsPathRooted(pipe))
         {
-            throw new InvalidOperationException($"The pipe '{pipe}' is a name, so its socket is in the long temporary folder.");
+            throw new InvalidOperationException(
+                $"The pipe '{pipe}' is a name, so its socket is in the long temporary folder."
+            );
         }
 
         try

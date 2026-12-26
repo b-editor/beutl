@@ -29,22 +29,35 @@ public class ChipKeysTests
     {
         string key = NativeProofKey.Create();
 
-        string[] proof = NativeProofKey.Sign(key, HttpMethod.Get, new Uri("https://example.test/api/v3/user")).Split('.');
+        string[] proof = NativeProofKey
+            .Sign(key, HttpMethod.Get, new Uri("https://example.test/api/v3/user"))
+            .Split('.');
         JsonElement jwk = JsonDocument.Parse(Decode(proof[0])).RootElement.GetProperty("jwk");
-        using var publicKey = ECDsa.Create(new ECParameters
-        {
-            Curve = ECCurve.NamedCurves.nistP256,
-            Q = new ECPoint { X = Decode(jwk.GetProperty("x").GetString()!), Y = Decode(jwk.GetProperty("y").GetString()!) },
-        });
+        using var publicKey = ECDsa.Create(
+            new ECParameters
+            {
+                Curve = ECCurve.NamedCurves.nistP256,
+                Q = new ECPoint
+                {
+                    X = Decode(jwk.GetProperty("x").GetString()!),
+                    Y = Decode(jwk.GetProperty("y").GetString()!),
+                },
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(key, Does.StartWith("test-chip:"));
             Assert.That(NativeProofKey.Thumbprint(key), Is.EqualTo(NativeProofKey.Hash(jwk.GetRawText())));
             Assert.That(
-                publicKey.VerifyData(Encoding.ASCII.GetBytes($"{proof[0]}.{proof[1]}"), Decode(proof[2]), HashAlgorithmName.SHA256,
-                    DSASignatureFormat.IeeeP1363FixedFieldConcatenation),
-                Is.True);
+                publicKey.VerifyData(
+                    Encoding.ASCII.GetBytes($"{proof[0]}.{proof[1]}"),
+                    Decode(proof[2]),
+                    HashAlgorithmName.SHA256,
+                    DSASignatureFormat.IeeeP1363FixedFieldConcatenation
+                ),
+                Is.True
+            );
         });
     }
 
@@ -122,11 +135,13 @@ public class ChipKeysTests
 
         Thread[] threads =
         [
-            .. Enumerable.Range(0, start.ParticipantCount).Select(_ => new Thread(() =>
-            {
-                start.SignalAndWait();
-                NativeProofKey.Check(key);
-            })),
+            .. Enumerable
+                .Range(0, start.ParticipantCount)
+                .Select(_ => new Thread(() =>
+                {
+                    start.SignalAndWait();
+                    NativeProofKey.Check(key);
+                })),
         ];
         Array.ForEach(threads, thread => thread.Start());
         Array.ForEach(threads, thread => thread.Join());
@@ -149,7 +164,12 @@ public class ChipKeysTests
         try
         {
             Task<string> proof = NativeProofKey.SignAsync(
-                key, HttpMethod.Get, new Uri("https://example.test/api/v3/user"), accessToken: null, cancellation.Token);
+                key,
+                HttpMethod.Get,
+                new Uri("https://example.test/api/v3/user"),
+                accessToken: null,
+                cancellation.Token
+            );
             started.Wait();
 
             await cancellation.CancelAsync();
@@ -180,7 +200,11 @@ public class ChipKeysTests
             Assert.Throws<DeviceKeyUnavailableException>(() => store.StartBeutl().Unprotect(text));
             ChipKeys.Default = null;
             var withoutChip = Assert.Throws<DeviceKeyUnavailableException>(() => store.StartBeutl().Unprotect(text));
-            Assert.That(withoutChip?.InnerException?.Message, Does.Contain("test-chip"), "the log says what is missing");
+            Assert.That(
+                withoutChip?.InnerException?.Message,
+                Does.Contain("test-chip"),
+                "the log says what is missing"
+            );
         });
     }
 
@@ -198,6 +222,6 @@ public class ChipKeysTests
         });
     }
 
-    private static byte[] Decode(string value) => Convert.FromBase64String(value.Replace('-', '+').Replace('_', '/')
-        .PadRight((value.Length + 3) / 4 * 4, '='));
+    private static byte[] Decode(string value) =>
+        Convert.FromBase64String(value.Replace('-', '+').Replace('_', '/').PadRight((value.Length + 3) / 4 * 4, '='));
 }

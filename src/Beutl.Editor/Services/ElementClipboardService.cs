@@ -33,19 +33,22 @@ internal sealed class ElementClipboardService : IElementClipboardService
     /// from a bitmap paste. Production passes <c>ElementAccentColorGenerator.GenerateColor</c>;
     /// tests can pass a fixed color.</param>
     internal ElementClipboardService(
-        HistoryManager historyManager, EditorConfig configuration,
+        HistoryManager historyManager,
+        EditorConfig configuration,
         IClipboardGateway clipboard,
         IElementDuplicateService duplicateService,
         Func<Color> imageAccentColorFactory,
         SceneFileImporter? fileImporter,
         Func<IReadOnlyList<CaptionTemplate>, Task<CaptionTemplate?>>? chooseCaptionTemplate,
-        IEditorContext? editor = null)
+        IEditorContext? editor = null
+    )
     {
         _configuration = configuration;
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
         _clipboard = clipboard ?? throw new ArgumentNullException(nameof(clipboard));
         _duplicateService = duplicateService ?? throw new ArgumentNullException(nameof(duplicateService));
-        _imageAccentColorFactory = imageAccentColorFactory ?? throw new ArgumentNullException(nameof(imageAccentColorFactory));
+        _imageAccentColorFactory = imageAccentColorFactory
+            ?? throw new ArgumentNullException(nameof(imageAccentColorFactory));
         _fileImporter = fileImporter;
         _chooseCaptionTemplate = chooseCaptionTemplate;
         _editor = editor;
@@ -57,7 +60,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
     public async Task<bool> CopyAsync(IReadOnlyList<Element> elements)
     {
         ArgumentNullException.ThrowIfNull(elements);
-        if (elements.Count == 0) return false;
+        if (elements.Count == 0)
+            return false;
 
         var entries = new List<ClipboardEntry>(3);
         string singleJson = CoreSerializer.SerializeToJsonString(elements[0]);
@@ -67,7 +71,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
         if (elements.Count > 1)
         {
             JsonNode multiNode = new JsonArray(
-                elements.Select(JsonNode (e) => CoreSerializer.SerializeToJsonObject(e)).ToArray());
+                elements.Select(JsonNode (e) => CoreSerializer.SerializeToJsonObject(e)).ToArray()
+            );
             entries.Add(new ClipboardEntry(BeutlClipboardFormats.Elements, multiNode.ToJsonString()));
             // A cut takes the clips out of their groups in the scene, and another scene never had them.
             entries.Add(new ClipboardEntry(BeutlClipboardFormats.ElementGroups, SerializeGroups(elements)));
@@ -88,7 +93,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
     // Null when the clipboard has no groups that can be read, which leaves the groups of the scene to go by.
     private static List<ImmutableHashSet<Guid>>? ParseGroups(string? json)
     {
-        if (json is null) return null;
+        if (json is null)
+            return null;
 
         try
         {
@@ -106,7 +112,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(elements);
         Element[] editable = elements.Where(e => !scene.IsElementLocked(e)).ToArray();
-        if (editable.Length == 0) return false;
+        if (editable.Length == 0)
+            return false;
 
         // Abort the delete half if the clipboard write failed, else the user
         // loses the elements with no way to paste them back.
@@ -114,14 +121,16 @@ internal sealed class ElementClipboardService : IElementClipboardService
         {
             s_logger.LogWarning(
                 "CutAsync aborted: clipboard unavailable, preserving {Count} element(s).",
-                editable.Length);
+                editable.Length
+            );
             return false;
         }
 
         // A lock applied to a clip or its layer during the awaited clipboard write must still be
         // honored: re-filter before removal so a now-locked clip is not deleted (it stays copyable).
         editable = editable.Where(e => !scene.IsElementLocked(e)).ToArray();
-        if (editable.Length == 0) return true;
+        if (editable.Length == 0)
+            return true;
 
         GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, editable);
         RippleHelper.RemoveAndShiftAfter(scene, editable, ripple, scene.RemoveChild);
@@ -179,14 +188,16 @@ internal sealed class ElementClipboardService : IElementClipboardService
         }
 
         string? json = await _clipboard.TryGetStringAsync(BeutlClipboardFormats.Elements);
-        if (json is null) return ElementPasteOutcome.Empty;
+        if (json is null)
+            return ElementPasteOutcome.Empty;
         if (ClipboardJson.TryParse(json) is not JsonArray array || array.Count == 0)
         {
             return ElementPasteOutcome.Empty;
         }
 
-        List<ImmutableHashSet<Guid>>? groups =
-            ParseGroups(await _clipboard.TryGetStringAsync(BeutlClipboardFormats.ElementGroups));
+        List<ImmutableHashSet<Guid>>? groups = ParseGroups(
+            await _clipboard.TryGetStringAsync(BeutlClipboardFormats.ElementGroups)
+        );
 
         // Re-check after the awaited clipboard read: the layer may have been locked during the await.
         if (scene.IsLayerLocked(clickedLayer))
@@ -203,10 +214,16 @@ internal sealed class ElementClipboardService : IElementClipboardService
             oldElements[i] = element;
         }
 
-        if (IsEditorSuspended) return Refused(new ElementEditorSuspendedFailure());
+        if (IsEditorSuspended)
+            return Refused(new ElementEditorSuspendedFailure());
 
-        DuplicateOutcome outcome =
-            _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer, groups);
+        DuplicateOutcome outcome = _duplicateService.DuplicateAtClickedPosition(
+            scene,
+            oldElements,
+            clickedFrame,
+            clickedLayer,
+            groups
+        );
 
         if (!outcome.Success)
         {
@@ -214,7 +231,10 @@ internal sealed class ElementClipboardService : IElementClipboardService
             // multi-element paste is diagnosable (no free slot, staging I/O).
             s_logger.LogWarning(
                 "PasteElementsAsync skipped: DuplicateAtClickedPosition failed for {Count} element(s) at ({Frame}, layer {Layer}).",
-                oldElements.Length, clickedFrame, clickedLayer);
+                oldElements.Length,
+                clickedFrame,
+                clickedLayer
+            );
             return Refused(new InvalidElementMaterializationFailure("The pasted elements could not be duplicated."));
         }
 
@@ -222,10 +242,15 @@ internal sealed class ElementClipboardService : IElementClipboardService
             Pasted: true,
             ScrollTo: outcome.ScrollToRange,
             ScrollToZIndex: outcome.ScrollToZIndex,
-            AddFailure: null);
+            AddFailure: null
+        );
     }
 
-    private async Task<ElementPasteOutcome> PasteSingleElementAsync(Scene scene, MediaTime clickedFrame, int clickedLayer)
+    private async Task<ElementPasteOutcome> PasteSingleElementAsync(
+        Scene scene,
+        MediaTime clickedFrame,
+        int clickedLayer
+    )
     {
         if (scene.Uri is null)
         {
@@ -240,13 +265,18 @@ internal sealed class ElementClipboardService : IElementClipboardService
         }
 
         string? json = await _clipboard.TryGetStringAsync(BeutlClipboardFormats.Element);
-        if (json is null) return ElementPasteOutcome.Empty;
-        if (ClipboardJson.TryParse(json) is not JsonObject obj) return ElementPasteOutcome.Empty;
+        if (json is null)
+            return ElementPasteOutcome.Empty;
+        if (ClipboardJson.TryParse(json) is not JsonObject obj)
+            return ElementPasteOutcome.Empty;
 
         // Re-check after the awaited clipboard read: the layer may have been locked during the await.
         if (scene.IsLayerLocked(clickedLayer))
         {
-            s_logger.LogWarning("PasteSingleElementAsync skipped: layer {Layer} was locked during paste.", clickedLayer);
+            s_logger.LogWarning(
+                "PasteSingleElementAsync skipped: layer {Layer} was locked during paste.",
+                clickedLayer
+            );
             return Refused(new LockedElementLayerFailure(clickedLayer));
         }
 
@@ -262,14 +292,22 @@ internal sealed class ElementClipboardService : IElementClipboardService
 
     private async Task<ElementPasteOutcome> PasteFilesAsync(Scene scene, MediaTime clickedFrame, int clickedLayer)
     {
-        if (_fileImporter is null) return ElementPasteOutcome.Empty;
+        if (_fileImporter is null)
+            return ElementPasteOutcome.Empty;
 
         IReadOnlyList<string>? files = await _clipboard.TryGetFilePathsAsync();
-        if (files is null || files.Count == 0) return ElementPasteOutcome.Empty;
+        if (files is null || files.Count == 0)
+            return ElementPasteOutcome.Empty;
 
         SceneFileImportResult? imported = await _fileImporter.AddAsync(
-            scene, files, clickedFrame, clickedLayer, chooseCaptionTemplate: _chooseCaptionTemplate);
-        if (imported is null) return ElementPasteOutcome.Empty;
+            scene,
+            files,
+            clickedFrame,
+            clickedLayer,
+            chooseCaptionTemplate: _chooseCaptionTemplate
+        );
+        if (imported is null)
+            return ElementPasteOutcome.Empty;
         if (!imported.AddResult.IsSuccess)
         {
             return Refused(imported.AddResult.Failure!);
@@ -281,7 +319,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
             Pasted: true,
             ScrollTo: scrollTarget.Range,
             ScrollToZIndex: scrollTarget.ZIndex.Value,
-            AddFailure: null);
+            AddFailure: null
+        );
     }
 
     private async Task<ElementPasteOutcome> PasteBitmapAsync(Scene scene, MediaTime clickedFrame, int clickedLayer)
@@ -299,7 +338,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
         }
 
         ReadOnlyMemory<byte>? png = await _clipboard.TryGetBitmapPngAsync();
-        if (png is null) return ElementPasteOutcome.Empty;
+        if (png is null)
+            return ElementPasteOutcome.Empty;
 
         // Re-check after the awaited clipboard read: the layer may have been locked during the await.
         if (scene.IsLayerLocked(clickedLayer))
@@ -308,7 +348,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
             return Refused(new LockedElementLayerFailure(clickedLayer));
         }
 
-        if (IsEditorSuspended) return Refused(new ElementEditorSuspendedFailure());
+        if (IsEditorSuspended)
+            return Refused(new ElementEditorSuspendedFailure());
 
         string dir = Path.GetDirectoryName(scene.Uri.LocalPath)!;
         string resDir = Path.Combine(dir, "resources");
@@ -365,7 +406,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
     // The element's file is written when the scene is next saved.
     private ElementPasteOutcome AddPastedElement(Scene scene, Element newElement)
     {
-        if (IsEditorSuspended) return Refused(new ElementEditorSuspendedFailure());
+        if (IsEditorSuspended)
+            return Refused(new ElementEditorSuspendedFailure());
 
         // AddChild's default Auto handling would slide the clip into the next gap and shorten it.
         // Paste instead searches for a free slot like duplicate, keeping the clip length and using
@@ -378,7 +420,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
             rowOffsets,
             lockedRows,
             newElement.Start.Value,
-            newElement.ZIndex.Value);
+            newElement.ZIndex.Value
+        );
         if (anchor is null)
         {
             s_logger.LogWarning("AddPastedElement skipped: free-slot search was exhausted.");
@@ -391,8 +434,7 @@ internal sealed class ElementClipboardService : IElementClipboardService
         // insertion boundary so placement never depends on that invariant alone.
         if (ElementPlacementHelper.AnyDestinationRowLocked(zIndex, rowOffsets, lockedRows))
         {
-            s_logger.LogWarning(
-                "AddPastedElement skipped: free-slot search returned a locked layer {Layer}.", zIndex);
+            s_logger.LogWarning("AddPastedElement skipped: free-slot search returned a locked layer {Layer}.", zIndex);
             return Refused(new LockedElementLayerFailure(zIndex));
         }
 
@@ -406,6 +448,7 @@ internal sealed class ElementClipboardService : IElementClipboardService
             Pasted: true,
             ScrollTo: newElement.Range,
             ScrollToZIndex: newElement.ZIndex.Value,
-            AddFailure: null);
+            AddFailure: null
+        );
     }
 }

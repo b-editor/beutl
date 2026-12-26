@@ -33,24 +33,38 @@ public sealed class SettingsSyncPresetListsTests
 
         // The other environment: stores of its own.
         DockLayoutPresetService otherLayouts = DockLayoutPresetTests.NewService();
-        (OutputPresetSyncStore otherStore, OutputPresetService otherPresets) = NewPresets(Path.Combine(scratch, "other.json"));
-        using var other = new SettingsSyncTestProcess(server, Path.Combine(scratch, "other-home"), "PC-1", additionalDocuments:
-        [
-            new SettingsSyncDockLayoutsDocument(otherLayouts),
-            new SettingsSyncOutputPresetsDocument(otherStore),
-        ]);
+        (OutputPresetSyncStore otherStore, OutputPresetService otherPresets) = NewPresets(
+            Path.Combine(scratch, "other.json")
+        );
+        using var other = new SettingsSyncTestProcess(
+            server,
+            Path.Combine(scratch, "other-home"),
+            "PC-1",
+            additionalDocuments:
+            [
+                new SettingsSyncDockLayoutsDocument(otherLayouts),
+                new SettingsSyncOutputPresetsDocument(otherStore),
+            ]
+        );
         other.SignIn(Account);
 
         // This environment: the app's layouts, which the menu follows, and presets a picker is open on.
         DockLayoutPresetService layouts = DockLayoutPresetService.Instance;
         (OutputPresetSyncStore store, OutputPresetService presets) = NewPresets(Path.Combine(scratch, "here.json"));
-        using var environment = new SettingsSyncTestEnvironment(server, time, "PC-2", additionalDocuments:
-        [
-            new SettingsSyncDockLayoutsDocument(layouts),
-            new SettingsSyncOutputPresetsDocument(store),
-        ]);
-        IReadOnlyList<MainMenuItem> menu = TestShell.MainViewModel.MenuItems.Single(item => item.Header == Strings.View).Items!
-            .Single(item => item.Header == Strings.ApplyDockLayout).Items!;
+        using var environment = new SettingsSyncTestEnvironment(
+            server,
+            time,
+            "PC-2",
+            additionalDocuments:
+            [
+                new SettingsSyncDockLayoutsDocument(layouts),
+                new SettingsSyncOutputPresetsDocument(store),
+            ]
+        );
+        IReadOnlyList<MainMenuItem> menu = TestShell
+            .MainViewModel.MenuItems.Single(item => item.Header == Strings.View)
+            .Items!.Single(item => item.Header == Strings.ApplyDockLayout)
+            .Items!;
         using var picker = new OutputPickerViewModel(new CoreList<OutputProfileItem>(), presets.Items);
 
         try
@@ -58,8 +72,15 @@ public sealed class SettingsSyncPresetListsTests
             await other.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
             await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
 
-            DockLayoutPresetItem layout = otherLayouts.Save("Synced layout", new JsonObject { ["DockLayout"] = new JsonObject() })!;
-            var preset = new OutputPresetItem(SceneOutputExtension.Instance, new JsonObject { ["Marker"] = "synced" }, "Synced preset");
+            DockLayoutPresetItem layout = otherLayouts.Save(
+                "Synced layout",
+                new JsonObject { ["DockLayout"] = new JsonObject() }
+            )!;
+            var preset = new OutputPresetItem(
+                SceneOutputExtension.Instance,
+                new JsonObject { ["Marker"] = "synced" },
+                "Synced preset"
+            );
             otherPresets.Items.Add(preset);
             otherPresets.SaveItems();
             await other.SyncAsync();
@@ -81,14 +102,21 @@ public sealed class SettingsSyncPresetListsTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(menu.Select(item => item.Header), Does.Contain("Renamed layout").And.Not.Contain("Synced layout"));
+                Assert.That(
+                    menu.Select(item => item.Header),
+                    Does.Contain("Renamed layout").And.Not.Contain("Synced layout")
+                );
                 Assert.That(picker.PresetItems.Select(item => item.DisplayName), Does.Not.Contain("Synced preset"));
             });
         }
         finally
         {
             // The app's layouts outlive the test.
-            foreach (DockLayoutPresetItem item in layouts.Items.Where(item => item.Name.Value is "Synced layout" or "Renamed layout").ToArray())
+            foreach (
+                DockLayoutPresetItem item in layouts
+                    .Items.Where(item => item.Name.Value is "Synced layout" or "Renamed layout")
+                    .ToArray()
+            )
                 layouts.Remove(item);
         }
     }
@@ -100,12 +128,19 @@ public sealed class SettingsSyncPresetListsTests
     {
         SettingsSyncService? sync = TestShell.MainViewModel.SettingsSync;
         Assert.That(sync, Is.Not.Null);
-        Assert.That(sync!.Documents, Does.Contain(SettingsSyncDockLayoutsDocument.DocumentName)
-            .And.Contain(SettingsSyncOutputPresetsDocument.DocumentName));
+        Assert.That(
+            sync!.Documents,
+            Does.Contain(SettingsSyncDockLayoutsDocument.DocumentName)
+                .And.Contain(SettingsSyncOutputPresetsDocument.DocumentName)
+        );
 
         OutputPresetService presets = OutputPresetService.Instance;
         string name = $"Wiring {Guid.NewGuid():N}";
-        var preset = new OutputPresetItem(SceneOutputExtension.Instance, new JsonObject { ["Marker"] = "wiring" }, name);
+        var preset = new OutputPresetItem(
+            SceneOutputExtension.Instance,
+            new JsonObject { ["Marker"] = "wiring" },
+            name
+        );
         var edits = new List<OutputPresetSyncChange>();
         void OnEdited(IReadOnlyList<OutputPresetSyncChange> changes) => edits.AddRange(changes);
         OutputPresetSyncStore.App.Edited += OnEdited;
@@ -116,11 +151,15 @@ public sealed class SettingsSyncPresetListsTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(edits.Select(edit => (edit.Key, Removed: edit.Value is null)),
-                    Is.EqualTo(new[] { (OutputPresetSyncStore.KeyOf(name), false) }));
+                Assert.That(
+                    edits.Select(edit => (edit.Key, Removed: edit.Value is null)),
+                    Is.EqualTo(new[] { (OutputPresetSyncStore.KeyOf(name), false) })
+                );
                 // What the document captures is the loaded presets.
-                Assert.That(OutputPresetSyncStore.SyncedPresets(OutputPresetSyncStore.App.Read()!).Keys,
-                    Does.Contain(OutputPresetSyncStore.KeyOf(name)));
+                Assert.That(
+                    OutputPresetSyncStore.SyncedPresets(OutputPresetSyncStore.App.Read()!).Keys,
+                    Does.Contain(OutputPresetSyncStore.KeyOf(name))
+                );
             });
         }
         finally
@@ -135,8 +174,16 @@ public sealed class SettingsSyncPresetListsTests
     private static (OutputPresetSyncStore Store, OutputPresetService Presets) NewPresets(string path)
     {
         // A platform preset in the file, so that the load makes none of the presets a new home starts with.
-        new JsonArray(OutputPresetItem.ToJson(new OutputPresetItem(
-            SceneOutputExtension.Instance, [], Strings.Preset_YouTube_1080p60, "Platform.YouTube_1080p60"))).JsonSave(path);
+        new JsonArray(
+            OutputPresetItem.ToJson(
+                new OutputPresetItem(
+                    SceneOutputExtension.Instance,
+                    [],
+                    Strings.Preset_YouTube_1080p60,
+                    "Platform.YouTube_1080p60"
+                )
+            )
+        ).JsonSave(path);
         var preferences = new SettingsSyncOutputPresetsTests.MemoryPreferences();
         var presets = new OutputPresetService(path, preferences);
         var store = new OutputPresetSyncStore(path, preferences, () => presets);

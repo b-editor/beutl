@@ -10,9 +10,7 @@ using static Beutl.AgentToolkit.Schema.SamplePatchBuilder;
 
 namespace Beutl.AgentToolkit.Schema;
 
-public sealed record CompositionTemplateList(
-    string Seed,
-    IReadOnlyList<CompositionTemplateSummary> Compositions);
+public sealed record CompositionTemplateList(string Seed, IReadOnlyList<CompositionTemplateSummary> Compositions);
 
 public sealed record CompositionTemplateSummary(
     string Name,
@@ -20,7 +18,8 @@ public sealed record CompositionTemplateSummary(
     IReadOnlyList<string> Tags,
     IReadOnlyDictionary<string, string> StyleAxes,
     IReadOnlyList<string> PropNames,
-    CompositionMetadata DefaultMetadata);
+    CompositionMetadata DefaultMetadata
+);
 
 public sealed record CompositionTemplateDetail(
     string Name,
@@ -31,13 +30,10 @@ public sealed record CompositionTemplateDetail(
     IReadOnlyList<CompositionPropDescriptor> Props,
     CompositionMetadata DefaultMetadata,
     IReadOnlyList<CompositionSequenceDescriptor> Sequences,
-    IReadOnlyList<CompositionTransitionDescriptor> Transitions);
+    IReadOnlyList<CompositionTransitionDescriptor> Transitions
+);
 
-public sealed record CompositionPropDescriptor(
-    string Name,
-    string ValueType,
-    object? Default,
-    string Description);
+public sealed record CompositionPropDescriptor(string Name, string ValueType, object? Default, string Description);
 
 public sealed record CompositionMetadata(
     string Id,
@@ -46,7 +42,8 @@ public sealed record CompositionMetadata(
     int Fps,
     double DurationSeconds,
     int DurationInFrames,
-    string Duration);
+    string Duration
+);
 
 public sealed record CompositionSequenceDescriptor(
     string Name,
@@ -55,7 +52,8 @@ public sealed record CompositionSequenceDescriptor(
     string From,
     string Duration,
     string Layout,
-    IReadOnlyList<string> Roles);
+    IReadOnlyList<string> Roles
+);
 
 public sealed record CompositionTransitionDescriptor(
     string Name,
@@ -64,7 +62,8 @@ public sealed record CompositionTransitionDescriptor(
     int DurationInFrames,
     string From,
     string Duration,
-    string Easing);
+    string Easing
+);
 
 public sealed record CompositionRender(
     string Name,
@@ -74,7 +73,8 @@ public sealed record CompositionRender(
     CompositionMetadata Metadata,
     IReadOnlyList<CompositionSequenceDescriptor> Sequences,
     IReadOnlyList<CompositionTransitionDescriptor> Transitions,
-    JsonObject Patch);
+    JsonObject Patch
+);
 
 public sealed partial class CompositionTemplateCatalog
 {
@@ -95,11 +95,12 @@ public sealed partial class CompositionTemplateCatalog
         {
             foreach (JsonObject element in elements.OfType<JsonObject>())
             {
-                TimeSpan start = element["Start"] is JsonValue value
-                                 && value.TryGetValue(out string? text)
-                                 && TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture, out TimeSpan parsed)
-                    ? parsed
-                    : TimeSpan.Zero;
+                TimeSpan start =
+                    element["Start"] is JsonValue value
+                    && value.TryGetValue(out string? text)
+                    && TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture, out TimeSpan parsed)
+                        ? parsed
+                        : TimeSpan.Zero;
                 element["Start"] = (start + sceneStart).ToString("c");
             }
         }
@@ -108,11 +109,12 @@ public sealed partial class CompositionTemplateCatalog
         {
             foreach (JsonObject marker in markers.OfType<JsonObject>())
             {
-                TimeSpan time = marker["Time"] is JsonValue value
-                                && value.TryGetValue(out string? text)
-                                && TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture, out TimeSpan parsed)
-                    ? parsed
-                    : TimeSpan.Zero;
+                TimeSpan time =
+                    marker["Time"] is JsonValue value
+                    && value.TryGetValue(out string? text)
+                    && TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture, out TimeSpan parsed)
+                        ? parsed
+                        : TimeSpan.Zero;
                 marker["Time"] = (time + sceneStart).ToString("c");
             }
         }
@@ -122,8 +124,8 @@ public sealed partial class CompositionTemplateCatalog
 
     public CompositionTemplateList List(string? tag, string seed)
     {
-        CompositionTemplateSummary[] summaries = s_templates.Value
-            .Where(spec => MatchesTag(spec, tag))
+        CompositionTemplateSummary[] summaries = s_templates
+            .Value.Where(spec => MatchesTag(spec, tag))
             .Select(CreateSummary)
             .ToArray();
 
@@ -143,7 +145,8 @@ public sealed partial class CompositionTemplateCatalog
             spec.Props.ToArray(),
             metadata,
             spec.CreateSequences(metadata),
-            spec.CreateTransitions(metadata));
+            spec.CreateTransitions(metadata)
+        );
     }
 
     public CompositionRender Render(string name, JsonObject? inputProps, string seed)
@@ -159,7 +162,8 @@ public sealed partial class CompositionTemplateCatalog
             resolvedProps,
             metadata,
             spec.CreateSequences(metadata),
-            spec.CreateTransitions(metadata));
+            spec.CreateTransitions(metadata)
+        );
 
         return spec.Render(context);
     }
@@ -172,26 +176,33 @@ public sealed partial class CompositionTemplateCatalog
             return;
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
-            "Composition templates require an explicit template name.",
-            null,
-            "Call list_compositions to inspect options, then pass a returned name only when the user explicitly asked for a reusable template/starter. "
-            + customPatchAdvice));
+        throw new ReconcileException(
+            new ToolError(
+                ErrorCode.ValidationRejected,
+                "Composition templates require an explicit template name.",
+                null,
+                "Call list_compositions to inspect options, then pass a returned name only when the user explicitly asked for a reusable template/starter. "
+                    + customPatchAdvice
+            )
+        );
     }
 
     private static CompositionTemplateSpec Find(string name)
     {
-        CompositionTemplateSpec? spec = s_templates.Value
-            .FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+        CompositionTemplateSpec? spec = s_templates.Value.FirstOrDefault(item =>
+            string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (spec is null)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.UnknownType,
-                $"No composition template named '{name}' exists.",
-                name,
-                "Call list_compositions to inspect available template names."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.UnknownType,
+                    $"No composition template named '{name}' exists.",
+                    name,
+                    "Call list_compositions to inspect available template names."
+                )
+            );
         }
 
         return spec;
@@ -205,7 +216,8 @@ public sealed partial class CompositionTemplateCatalog
             spec.Tags.ToArray(),
             new Dictionary<string, string>(spec.StyleAxes, StringComparer.Ordinal),
             spec.Props.Select(prop => prop.Name).ToArray(),
-            CalculateMetadata(spec.Name, spec.DefaultProps));
+            CalculateMetadata(spec.Name, spec.DefaultProps)
+        );
     }
 
     private static CompositionTemplateSpec[] CreateTemplates()
@@ -222,13 +234,14 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "push-reveal",
                     ["palette"] = "seeded-electric",
                     ["effectMood"] = "glow-blur",
-                    ["typography"] = "wide-display"
+                    ["typography"] = "wide-display",
                 },
                 DefaultProps("Beutl motion", "Declarative composition with seeded variation"),
                 SharedProps("Beutl motion", "Declarative composition with seeded variation"),
                 CreateKineticSequences,
                 CreateDefaultTransitions,
-                RenderKineticRibbon),
+                RenderKineticRibbon
+            ),
             new CompositionTemplateSpec(
                 "orbital-radar-map",
                 "Reusable composition template for orbit rings, a radar sweep, seeded signal nodes, pens, glow effects, and calculated metadata.",
@@ -239,13 +252,14 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "scan-orbit",
                     ["palette"] = "seeded-instrument",
                     ["effectMood"] = "neon-shadow",
-                    ["typography"] = "technical-label"
+                    ["typography"] = "technical-label",
                 },
                 DefaultProps("Orbit map", "Signal route notes"),
                 SharedProps("Orbit map", "Signal route notes"),
                 CreateOrbitalSequences,
                 CreateDefaultTransitions,
-                RenderOrbitalRadar),
+                RenderOrbitalRadar
+            ),
             new CompositionTemplateSpec(
                 "split-screen-type-system",
                 "Reusable composition template for split-screen editorial panels, seeded block layout, animated typography, gradients, and color effects.",
@@ -256,13 +270,14 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "panel-slide",
                     ["palette"] = "seeded-editorial",
                     ["effectMood"] = "saturated-shadow",
-                    ["typography"] = "stacked-display"
+                    ["typography"] = "stacked-display",
                 },
                 DefaultProps("Frame flow", "Kinetic layout with restrained gradients"),
                 SharedProps("Frame flow", "Kinetic layout with restrained gradients"),
                 CreateSplitSequences,
                 CreateDefaultTransitions,
-                RenderSplitScreen),
+                RenderSplitScreen
+            ),
             new CompositionTemplateSpec(
                 "liquid-gradient-system",
                 "Reusable composition template for liquid blobs, oversized gradient fields, soft focus, and drifting typography.",
@@ -273,13 +288,14 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "drift-morph",
                     ["palette"] = "seeded-liquid",
                     ["effectMood"] = "soft-saturate",
-                    ["typography"] = "floating-title"
+                    ["typography"] = "floating-title",
                 },
                 DefaultProps("Liquid signal", "Soft gradient field with drifting blobs"),
                 SharedProps("Liquid signal", "Soft gradient field with drifting blobs"),
                 CreateLiquidSequences,
                 CreateDefaultTransitions,
-                RenderLiquidGradient),
+                RenderLiquidGradient
+            ),
             new CompositionTemplateSpec(
                 "data-bar-dashboard",
                 "Reusable composition template for animated metric bars, dense data strips, dashboard labels, and editorial color grading.",
@@ -290,13 +306,14 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "metric-rise",
                     ["palette"] = "seeded-analytics",
                     ["effectMood"] = "high-contrast-grade",
-                    ["typography"] = "metric-label"
+                    ["typography"] = "metric-label",
                 },
                 DefaultProps("Signal index", "Editorial data system"),
                 SharedProps("Signal index", "Editorial data system"),
                 CreateDataSequences,
                 CreateDefaultTransitions,
-                RenderDataDashboard),
+                RenderDataDashboard
+            ),
             new CompositionTemplateSpec(
                 "glitch-cutout-collage",
                 "Reusable composition template for glitch slices, cutout panels, chromatic shifts, pixel sampling, and hard title cuts.",
@@ -307,13 +324,14 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "jump-cut-slice",
                     ["palette"] = "seeded-glitch",
                     ["effectMood"] = "chromatic-pixel",
-                    ["typography"] = "hard-cut"
+                    ["typography"] = "hard-cut",
                 },
                 DefaultProps("Glitch cut", "Chromatic collage with pixel slices"),
                 SharedProps("Glitch cut", "Chromatic collage with pixel slices"),
                 CreateGlitchSequences,
                 CreateDefaultTransitions,
-                RenderGlitchCollage),
+                RenderGlitchCollage
+            ),
             new CompositionTemplateSpec(
                 "depth-stage-3d-launch",
                 "Reusable 3D composition template staging 2D title cards and 3D geometry at distinct depths with an animated PerspectiveCamera dolly/orbit push-in, lighting, and bloom.",
@@ -324,13 +342,14 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "dolly-orbit",
                     ["palette"] = "seeded-launch",
                     ["effectMood"] = "depth-bloom",
-                    ["typography"] = "floating-3d-card"
+                    ["typography"] = "floating-3d-card",
                 },
                 DefaultProps("Launch stage", "Spatial motion with camera depth"),
                 SharedProps("Launch stage", "Spatial motion with camera depth"),
                 CreateDepthStage3DSequences,
                 CreateDefaultTransitions,
-                RenderDepthStage3DLaunch),
+                RenderDepthStage3DLaunch
+            ),
             new CompositionTemplateSpec(
                 "editorial-stroke-reveal",
                 "Reusable composition template combining vector PathGeometry stroke reveals (Pen TrimStart/TrimEnd), subtle FilmGrain, and staggered editorial typography.",
@@ -341,13 +360,14 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "trim-path-draw",
                     ["palette"] = "seeded-editorial",
                     ["effectMood"] = "film-grain",
-                    ["typography"] = "staggered-editorial"
+                    ["typography"] = "staggered-editorial",
                 },
                 DefaultProps("Editorial stroke", "Path-driven motion and grain"),
                 SharedProps("Editorial stroke", "Path-driven motion and grain"),
                 CreateEditorialStrokeSequences,
                 CreateDefaultTransitions,
-                RenderEditorialStrokeReveal),
+                RenderEditorialStrokeReveal
+            ),
             new CompositionTemplateSpec(
                 "shortform-hook-caption",
                 "Reusable vertical 9:16 short-form template with a high-contrast 2-second opening hook, causal beat structure markers, and mobile-safe caption clips.",
@@ -358,13 +378,26 @@ public sealed partial class CompositionTemplateCatalog
                     ["motionLanguage"] = "hook-punch",
                     ["palette"] = "seeded-shortform",
                     ["effectMood"] = "high-contrast-caption",
-                    ["typography"] = "mobile-hook"
+                    ["typography"] = "mobile-hook",
                 },
-                DefaultProps("Stop scrolling", "Here is why this format works", width: 1080, height: 1920, durationSeconds: 10),
-                SharedProps("Stop scrolling", "Here is why this format works", width: 1080, height: 1920, durationSeconds: 10),
+                DefaultProps(
+                    "Stop scrolling",
+                    "Here is why this format works",
+                    width: 1080,
+                    height: 1920,
+                    durationSeconds: 10
+                ),
+                SharedProps(
+                    "Stop scrolling",
+                    "Here is why this format works",
+                    width: 1080,
+                    height: 1920,
+                    durationSeconds: 10
+                ),
                 CreateShortformHookSequences,
                 CreateDefaultTransitions,
-                RenderShortformHookCaption)
+                RenderShortformHookCaption
+            ),
         ];
     }
 
@@ -373,7 +406,8 @@ public sealed partial class CompositionTemplateCatalog
         string subtitle,
         int width = 1920,
         int height = 1080,
-        double durationSeconds = 8)
+        double durationSeconds = 8
+    )
     {
         return new JsonObject
         {
@@ -384,7 +418,7 @@ public sealed partial class CompositionTemplateCatalog
             ["fps"] = 30,
             ["durationSeconds"] = durationSeconds,
             ["density"] = 1,
-            ["intensity"] = 1
+            ["intensity"] = 1,
         };
     }
 
@@ -393,7 +427,8 @@ public sealed partial class CompositionTemplateCatalog
         string subtitle,
         int width = 1920,
         int height = 1080,
-        double durationSeconds = 8)
+        double durationSeconds = 8
+    )
     {
         return
         [
@@ -408,8 +443,13 @@ public sealed partial class CompositionTemplateCatalog
             new("backgroundA", "color", null, "Optional ARGB color override. If omitted, seed selects a palette."),
             new("backgroundB", "color", null, "Optional ARGB color override. If omitted, seed selects a palette."),
             new("accent", "color", null, "Optional ARGB accent color override. If omitted, seed selects a palette."),
-            new("secondaryAccent", "color", null, "Optional ARGB secondary accent color override. If omitted, seed selects a palette."),
-            new("foreground", "color", null, "Optional ARGB text color override. If omitted, seed selects a palette.")
+            new(
+                "secondaryAccent",
+                "color",
+                null,
+                "Optional ARGB secondary accent color override. If omitted, seed selects a palette."
+            ),
+            new("foreground", "color", null, "Optional ARGB text color override. If omitted, seed selects a palette."),
         ];
     }
 
@@ -458,13 +498,24 @@ public sealed partial class CompositionTemplateCatalog
         return CreateSequences(metadata, "vertical-9x16", "hook-and-beats", "mobile-captions");
     }
 
-    private static CompositionSequenceDescriptor[] CreateSequences(CompositionMetadata metadata, string layout, string bodyRole, string textRole)
+    private static CompositionSequenceDescriptor[] CreateSequences(
+        CompositionMetadata metadata,
+        string layout,
+        string bodyRole,
+        string textRole
+    )
     {
-        int intro = Math.Min(Math.Clamp(metadata.Fps, 12, Math.Max(12, metadata.DurationInFrames / 3)), metadata.DurationInFrames);
+        int intro = Math.Min(
+            Math.Clamp(metadata.Fps, 12, Math.Max(12, metadata.DurationInFrames / 3)),
+            metadata.DurationInFrames
+        );
         int outro = intro;
         int bodyFrom = intro / 2;
         int bodyDuration = Math.Max(1, metadata.DurationInFrames - bodyFrom);
-        int textFrom = Math.Min(Math.Max(1, (int)Math.Round(metadata.Fps * 0.8)), Math.Max(0, metadata.DurationInFrames - 1));
+        int textFrom = Math.Min(
+            Math.Max(1, (int)Math.Round(metadata.Fps * 0.8)),
+            Math.Max(0, metadata.DurationInFrames - 1)
+        );
         int textDuration = Math.Max(1, metadata.DurationInFrames - textFrom);
 
         return
@@ -472,22 +523,54 @@ public sealed partial class CompositionTemplateCatalog
             CreateSequence("intro", 0, intro, metadata, layout, ["background", "reveal"]),
             CreateSequence("body", bodyFrom, bodyDuration, metadata, layout, ["background", bodyRole]),
             CreateSequence("typography", textFrom, textDuration, metadata, layout, [textRole]),
-            CreateSequence("outro", Math.Max(0, metadata.DurationInFrames - outro), outro, metadata, layout, ["fade-out"])
+            CreateSequence(
+                "outro",
+                Math.Max(0, metadata.DurationInFrames - outro),
+                outro,
+                metadata,
+                layout,
+                ["fade-out"]
+            ),
         ];
     }
 
     private static CompositionTransitionDescriptor[] CreateDefaultTransitions(CompositionMetadata metadata)
     {
         int transitionFrames = Math.Min(Math.Clamp(metadata.Fps / 2, 8, 24), metadata.DurationInFrames);
-        int introStart = Math.Clamp(metadata.Fps - transitionFrames, 0, Math.Max(0, metadata.DurationInFrames - transitionFrames));
+        int introStart = Math.Clamp(
+            metadata.Fps - transitionFrames,
+            0,
+            Math.Max(0, metadata.DurationInFrames - transitionFrames)
+        );
         return
         [
-            CreateTransition("intro-to-body", "opacity+translate", introStart, transitionFrames, metadata, nameof(CubicEaseOut)),
-            CreateTransition("body-to-outro", "opacity", Math.Max(0, metadata.DurationInFrames - transitionFrames), transitionFrames, metadata, nameof(SineEaseInOut))
+            CreateTransition(
+                "intro-to-body",
+                "opacity+translate",
+                introStart,
+                transitionFrames,
+                metadata,
+                nameof(CubicEaseOut)
+            ),
+            CreateTransition(
+                "body-to-outro",
+                "opacity",
+                Math.Max(0, metadata.DurationInFrames - transitionFrames),
+                transitionFrames,
+                metadata,
+                nameof(SineEaseInOut)
+            ),
         ];
     }
 
-    private static CompositionSequenceDescriptor CreateSequence(string name, int fromFrame, int durationInFrames, CompositionMetadata metadata, string layout, string[] roles)
+    private static CompositionSequenceDescriptor CreateSequence(
+        string name,
+        int fromFrame,
+        int durationInFrames,
+        CompositionMetadata metadata,
+        string layout,
+        string[] roles
+    )
     {
         return new CompositionSequenceDescriptor(
             name,
@@ -496,10 +579,18 @@ public sealed partial class CompositionTemplateCatalog
             FrameToTime(fromFrame, metadata.Fps),
             FrameToTime(durationInFrames, metadata.Fps),
             layout,
-            roles);
+            roles
+        );
     }
 
-    private static CompositionTransitionDescriptor CreateTransition(string name, string type, int fromFrame, int durationInFrames, CompositionMetadata metadata, string easing)
+    private static CompositionTransitionDescriptor CreateTransition(
+        string name,
+        string type,
+        int fromFrame,
+        int durationInFrames,
+        CompositionMetadata metadata,
+        string easing
+    )
     {
         return new CompositionTransitionDescriptor(
             name,
@@ -508,7 +599,8 @@ public sealed partial class CompositionTemplateCatalog
             durationInFrames,
             FrameToTime(fromFrame, metadata.Fps),
             FrameToTime(durationInFrames, metadata.Fps),
-            easing);
+            easing
+        );
     }
 
     private static CompositionMetadata CalculateMetadata(string id, JsonObject props)
@@ -525,7 +617,8 @@ public sealed partial class CompositionTemplateCatalog
             fps,
             durationSeconds,
             durationInFrames,
-            TimeSpan.FromSeconds(durationSeconds).ToString("c"));
+            TimeSpan.FromSeconds(durationSeconds).ToString("c")
+        );
     }
 
     private static JsonObject MergeProps(JsonObject defaults, JsonObject input)
@@ -561,13 +654,15 @@ public sealed partial class CompositionTemplateCatalog
 
         string[] tokens = SearchTokens(tag);
         return tokens.Length == 0
-               || tokens.Any(token =>
-                   spec.Name.Contains(token, StringComparison.OrdinalIgnoreCase)
-                   || spec.Description.Contains(token, StringComparison.OrdinalIgnoreCase)
-                   || spec.Tags.Any(value => value.Contains(token, StringComparison.OrdinalIgnoreCase))
-                   || spec.StyleAxes.Any(axis =>
-                       axis.Key.Contains(token, StringComparison.OrdinalIgnoreCase)
-                       || axis.Value.Contains(token, StringComparison.OrdinalIgnoreCase)));
+            || tokens.Any(token =>
+                spec.Name.Contains(token, StringComparison.OrdinalIgnoreCase)
+                || spec.Description.Contains(token, StringComparison.OrdinalIgnoreCase)
+                || spec.Tags.Any(value => value.Contains(token, StringComparison.OrdinalIgnoreCase))
+                || spec.StyleAxes.Any(axis =>
+                    axis.Key.Contains(token, StringComparison.OrdinalIgnoreCase)
+                    || axis.Value.Contains(token, StringComparison.OrdinalIgnoreCase)
+                )
+            );
     }
 
     private static JsonObject CloneObject(JsonObject value)
@@ -652,7 +747,8 @@ public sealed partial class CompositionTemplateCatalog
         IReadOnlyList<CompositionPropDescriptor> Props,
         Func<CompositionMetadata, CompositionSequenceDescriptor[]> CreateSequences,
         Func<CompositionMetadata, CompositionTransitionDescriptor[]> CreateTransitions,
-        Func<CompositionContext, CompositionRender> Render);
+        Func<CompositionContext, CompositionRender> Render
+    );
 
     private sealed record CompositionContext(
         CompositionTemplateSpec Spec,
@@ -661,7 +757,8 @@ public sealed partial class CompositionTemplateCatalog
         JsonObject ResolvedProps,
         CompositionMetadata Metadata,
         IReadOnlyList<CompositionSequenceDescriptor> Sequences,
-        IReadOnlyList<CompositionTransitionDescriptor> Transitions)
+        IReadOnlyList<CompositionTransitionDescriptor> Transitions
+    )
     {
         public SeededValues Random { get; } = new($"{Seed}:{Spec.Name}");
     }

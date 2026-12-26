@@ -1,11 +1,9 @@
 ﻿using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
 using Beutl.Graphics;
 using Beutl.IO;
 using Beutl.Media.Source;
-
 using SkiaSharp;
 
 namespace Beutl.Media;
@@ -19,23 +17,33 @@ public sealed class Bitmap : ICloneable, IDisposable
     private readonly Action? _onDispose;
     private int _disposeState;
 
-    public Bitmap(int width, int height,
+    public Bitmap(
+        int width,
+        int height,
         BitmapColorType colorType = BitmapColorType.Bgra8888,
         BitmapAlphaType alphaType = BitmapAlphaType.Unpremul,
-        BitmapColorSpace? colorSpace = null)
-        : this(width, height, colorType, alphaType, colorSpace, clear: true)
-    {
-    }
+        BitmapColorSpace? colorSpace = null
+    )
+        : this(width, height, colorType, alphaType, colorSpace, clear: true) { }
 
-    private Bitmap(int width, int height,
+    private Bitmap(
+        int width,
+        int height,
         BitmapColorType colorType,
         BitmapAlphaType alphaType,
         BitmapColorSpace? colorSpace,
-        bool clear)
+        bool clear
+    )
     {
         ThrowOutOfRange(width, height);
         _colorSpace = colorSpace ?? BitmapColorSpace.Srgb;
-        var info = new SKImageInfo(width, height, colorType.ToSKColorType(), alphaType.ToSKAlphaType(), _colorSpace.SKColorSpace);
+        var info = new SKImageInfo(
+            width,
+            height,
+            colorType.ToSKColorType(),
+            alphaType.ToSKAlphaType(),
+            _colorSpace.SKColorSpace
+        );
         _skBitmap = new SKBitmap(info);
         if (clear)
             _skBitmap.Erase(SKColor.Empty);
@@ -44,16 +52,16 @@ public sealed class Bitmap : ICloneable, IDisposable
     }
 
     // Omits the full-buffer zero-fill when internal callers immediately overwrite every pixel.
-    internal static Bitmap CreateUninitialized(int width, int height,
+    internal static Bitmap CreateUninitialized(
+        int width,
+        int height,
         BitmapColorType colorType = BitmapColorType.Bgra8888,
         BitmapAlphaType alphaType = BitmapAlphaType.Unpremul,
-        BitmapColorSpace? colorSpace = null)
-        => new(width, height, colorType, alphaType, colorSpace, clear: false);
+        BitmapColorSpace? colorSpace = null
+    ) => new(width, height, colorType, alphaType, colorSpace, clear: false);
 
     public Bitmap(SKBitmap skBitmap)
-        : this(skBitmap, ownsData: true, cacheLayout: false)
-    {
-    }
+        : this(skBitmap, ownsData: true, cacheLayout: false) { }
 
     private Bitmap(SKBitmap skBitmap, bool ownsData, bool cacheLayout)
     {
@@ -67,23 +75,40 @@ public sealed class Bitmap : ICloneable, IDisposable
     }
 
     // A public caller can reallocate its SKBitmap. Cache the layout only when Beutl controls the pixel storage.
-    internal static Bitmap FromFixedLayout(SKBitmap skBitmap, bool ownsData = true)
-        => new(skBitmap, ownsData, cacheLayout: true);
+    internal static Bitmap FromFixedLayout(SKBitmap skBitmap, bool ownsData = true) =>
+        new(skBitmap, ownsData, cacheLayout: true);
 
-    internal Bitmap(IntPtr data, int width, int height, int rowBytes,
-        BitmapColorType colorType, BitmapAlphaType alphaType, BitmapColorSpace? colorSpace)
-        : this(data, width, height, rowBytes, colorType, alphaType, colorSpace, onDispose: null)
-    {
-    }
+    internal Bitmap(
+        IntPtr data,
+        int width,
+        int height,
+        int rowBytes,
+        BitmapColorType colorType,
+        BitmapAlphaType alphaType,
+        BitmapColorSpace? colorSpace
+    )
+        : this(data, width, height, rowBytes, colorType, alphaType, colorSpace, onDispose: null) { }
 
-    private Bitmap(IntPtr data, int width, int height, int rowBytes,
-        BitmapColorType colorType, BitmapAlphaType alphaType, BitmapColorSpace? colorSpace,
-        Action? onDispose)
+    private Bitmap(
+        IntPtr data,
+        int width,
+        int height,
+        int rowBytes,
+        BitmapColorType colorType,
+        BitmapAlphaType alphaType,
+        BitmapColorSpace? colorSpace,
+        Action? onDispose
+    )
     {
         ThrowOutOfRange(width, height);
         _colorSpace = colorSpace ?? BitmapColorSpace.Srgb;
-        var info = new SKImageInfo(width, height, colorType.ToSKColorType(),
-            alphaType.ToSKAlphaType(), _colorSpace.SKColorSpace);
+        var info = new SKImageInfo(
+            width,
+            height,
+            colorType.ToSKColorType(),
+            alphaType.ToSKAlphaType(),
+            _colorSpace.SKColorSpace
+        );
         _skBitmap = new SKBitmap();
         if (!_skBitmap.InstallPixels(info, data, rowBytes))
         {
@@ -96,10 +121,16 @@ public sealed class Bitmap : ICloneable, IDisposable
     }
 
     // Wraps caller-managed native pixel memory zero-copy and invokes onDispose once the SKBitmap is released.
-    internal static Bitmap WrapExternalMemory(IntPtr data, int width, int height, int rowBytes,
-        BitmapColorType colorType, BitmapAlphaType alphaType, BitmapColorSpace? colorSpace,
-        Action onDispose)
-        => new(data, width, height, rowBytes, colorType, alphaType, colorSpace, onDispose);
+    internal static Bitmap WrapExternalMemory(
+        IntPtr data,
+        int width,
+        int height,
+        int rowBytes,
+        BitmapColorType colorType,
+        BitmapAlphaType alphaType,
+        BitmapColorSpace? colorSpace,
+        Action onDispose
+    ) => new(data, width, height, rowBytes, colorType, alphaType, colorSpace, onDispose);
 
     ~Bitmap()
     {
@@ -161,7 +192,10 @@ public sealed class Bitmap : ICloneable, IDisposable
                 return SKImage.FromBitmap(bitmap._skBitmap);
 
             image = SKImage.FromPixels(
-                pixmap, static (_, context) => ReleaseImageReference((Ref<Bitmap>)context), held);
+                pixmap,
+                static (_, context) => ReleaseImageReference((Ref<Bitmap>)context),
+                held
+            );
             return image;
         }
         finally
@@ -194,7 +228,8 @@ public sealed class Bitmap : ICloneable, IDisposable
         return new Span<byte>((void*)Data, ByteCount);
     }
 
-    public unsafe Span<T> GetPixelSpan<T>() where T : unmanaged
+    public unsafe Span<T> GetPixelSpan<T>()
+        where T : unmanaged
     {
         ThrowIfDisposed();
         return MemoryMarshal.Cast<byte, T>(new Span<byte>((void*)Data, ByteCount));
@@ -209,7 +244,8 @@ public sealed class Bitmap : ICloneable, IDisposable
         return new Span<byte>(ptr, layout.Width * layout.BytesPerPixel);
     }
 
-    public Span<T> GetRow<T>(int y) where T : unmanaged => MemoryMarshal.Cast<byte, T>(GetRow(y));
+    public Span<T> GetRow<T>(int y)
+        where T : unmanaged => MemoryMarshal.Cast<byte, T>(GetRow(y));
 
     public Bitmap ExtractSubset(PixelRect roi)
     {
@@ -247,7 +283,10 @@ public sealed class Bitmap : ICloneable, IDisposable
         ThrowIfDisposed();
         source.ThrowIfDisposed();
         if (source.BytesPerPixel != BytesPerPixel)
-            throw new ArgumentException($"Pixel format mismatch: source has {source.BytesPerPixel} bytes per pixel, destination has {BytesPerPixel}.", nameof(source));
+            throw new ArgumentException(
+                $"Pixel format mismatch: source has {source.BytesPerPixel} bytes per pixel, destination has {BytesPerPixel}.",
+                nameof(source)
+            );
         ThrowOutOfRange(destRoi);
 
         int bytesPerRow = Math.Min(source.Width, destRoi.Width) * BytesPerPixel;
@@ -270,7 +309,8 @@ public sealed class Bitmap : ICloneable, IDisposable
     {
         ArgumentNullException.ThrowIfNull(stream);
         var skBitmap = SKBitmap.Decode(stream);
-        if (skBitmap == null) throw new InvalidOperationException("Failed to decode bitmap from stream.");
+        if (skBitmap == null)
+            throw new InvalidOperationException("Failed to decode bitmap from stream.");
 
         return FromFixedLayout(skBitmap);
     }
@@ -278,10 +318,12 @@ public sealed class Bitmap : ICloneable, IDisposable
     public static Bitmap FromFile(string file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        if (!File.Exists(file)) throw new FileNotFoundException(null, file);
+        if (!File.Exists(file))
+            throw new FileNotFoundException(null, file);
 
         var skBitmap = SKBitmap.Decode(file);
-        if (skBitmap == null) throw new InvalidOperationException($"Failed to decode bitmap from file: {file}");
+        if (skBitmap == null)
+            throw new InvalidOperationException($"Failed to decode bitmap from file: {file}");
 
         return FromFixedLayout(skBitmap);
     }
@@ -331,13 +373,23 @@ public sealed class Bitmap : ICloneable, IDisposable
         return _skBitmap.Encode((SKEncodedImageFormat)format, quality);
     }
 
-    public Bitmap Convert(BitmapColorType colorType, BitmapAlphaType? alphaType = null, BitmapColorSpace? colorSpace = null)
+    public Bitmap Convert(
+        BitmapColorType colorType,
+        BitmapAlphaType? alphaType = null,
+        BitmapColorSpace? colorSpace = null
+    )
     {
         ThrowIfDisposed();
         var destAlpha = alphaType ?? AlphaType;
         var destColorSpace = colorSpace ?? _colorSpace;
 
-        var destInfo = new SKImageInfo(Width, Height, colorType.ToSKColorType(), destAlpha.ToSKAlphaType(), destColorSpace.SKColorSpace);
+        var destInfo = new SKImageInfo(
+            Width,
+            Height,
+            colorType.ToSKColorType(),
+            destAlpha.ToSKAlphaType(),
+            destColorSpace.SKColorSpace
+        );
         var destBitmap = new SKBitmap(destInfo);
         using var canvas = new SKCanvas(destBitmap);
         // Skia applies the dither only where the destination loses precision (e.g. the F16 linear
@@ -355,10 +407,17 @@ public sealed class Bitmap : ICloneable, IDisposable
         int destRowBytes,
         BitmapColorType colorType,
         BitmapAlphaType alphaType,
-        BitmapColorSpace colorSpace)
+        BitmapColorSpace colorSpace
+    )
     {
         ThrowIfDisposed();
-        var destInfo = new SKImageInfo(Width, Height, colorType.ToSKColorType(), alphaType.ToSKAlphaType(), colorSpace.SKColorSpace);
+        var destInfo = new SKImageInfo(
+            Width,
+            Height,
+            colorType.ToSKColorType(),
+            alphaType.ToSKAlphaType(),
+            colorSpace.SKColorSpace
+        );
         using SKSurface? destSurface = SKSurface.Create(destInfo, destData, destRowBytes);
         if (destSurface is null)
             return false;
@@ -485,8 +544,8 @@ public sealed class Bitmap : ICloneable, IDisposable
             throw new ArgumentOutOfRangeException(nameof(height), "'height' is less than 0.");
     }
 
-    private static (int Width, int Height, int BytesPerPixel) GetLayout(SKImageInfo info)
-        => (info.Width, info.Height, info.BytesPerPixel);
+    private static (int Width, int Height, int BytesPerPixel) GetLayout(SKImageInfo info) =>
+        (info.Width, info.Height, info.BytesPerPixel);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void ThrowRowOutOfRange(int y, int height)
@@ -502,7 +561,9 @@ public sealed class Bitmap : ICloneable, IDisposable
     {
         if (roi.X < 0 || roi.Y < 0 || roi.Width < 0 || roi.Height < 0)
             throw new ArgumentOutOfRangeException(nameof(roi));
-        if (roi.Bottom > Height) throw new ArgumentOutOfRangeException(nameof(roi));
-        if (roi.Right > Width) throw new ArgumentOutOfRangeException(nameof(roi));
+        if (roi.Bottom > Height)
+            throw new ArgumentOutOfRangeException(nameof(roi));
+        if (roi.Right > Width)
+            throw new ArgumentOutOfRangeException(nameof(roi));
     }
 }

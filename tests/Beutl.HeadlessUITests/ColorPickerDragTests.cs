@@ -33,7 +33,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class ColorPickerDragTests
 {
-    public enum DragEnd { CaptureLoss, Playback, Escape, Undo }
+    public enum DragEnd
+    {
+        CaptureLoss,
+        Playback,
+        Escape,
+        Undo,
+    }
 
     [AvaloniaTest]
     public void The_grading_picker_previews_a_component_wheel_drag_and_confirms_it_on_release()
@@ -48,7 +54,10 @@ public sealed class ColorPickerDragTests
         List<(GradingColor, GradingColor)> confirmed = [];
         picker.ColorChanged += (_, e) => changed = e;
         picker.ColorConfirmed += (_, e) => confirmed.Add(e);
-        GradingWheel red = picker.GetVisualDescendants().OfType<GradingWheel>().Single(w => w.Name == "FirstComponentWheel");
+        GradingWheel red = picker
+            .GetVisualDescendants()
+            .OfType<GradingWheel>()
+            .Single(w => w.Name == "FirstComponentWheel");
         Point start = red.TranslatePoint(new Point(red.Bounds.Width / 2, red.Bounds.Height / 2), host.Window)!.Value;
         Point end = start + new Vector(30, 0);
         host.Window.MouseMove(start);
@@ -67,17 +76,27 @@ public sealed class ColorPickerDragTests
     [AvaloniaTest]
     [TestCase(GradingColorPickerInputType.Rgb)]
     [TestCase(GradingColorPickerInputType.Hsv)]
-    public void The_grading_picker_still_previews_and_confirms_values_entered_in_its_boxes(GradingColorPickerInputType inputType)
+    public void The_grading_picker_still_previews_and_confirms_values_entered_in_its_boxes(
+        GradingColorPickerInputType inputType
+    )
     {
         var initial = new GradingColor(0.8f, 0, 0);
         var expected = new GradingColor(1.1f, 0, 0);
-        var picker = new GradingColorPicker { Color = initial, InputType = inputType, ShowDetails = true };
+        var picker = new GradingColorPicker
+        {
+            Color = initial,
+            InputType = inputType,
+            ShowDetails = true,
+        };
         var focusTarget = new Border { Focusable = true, Child = picker };
         using var host = new ControlHost(focusTarget, 360, 650);
         List<(GradingColor, GradingColor)> confirmed = [];
         picker.ColorConfirmed += (_, e) => confirmed.Add(e);
         var components = picker.GetVisualDescendants().OfType<GradingColorComponentsEditor>().Single();
-        TextBox box = components.GetVisualDescendants().OfType<TextBox>().ElementAt(inputType == GradingColorPickerInputType.Rgb ? 0 : 2);
+        TextBox box = components
+            .GetVisualDescendants()
+            .OfType<TextBox>()
+            .ElementAt(inputType == GradingColorPickerInputType.Rgb ? 0 : 2);
 
         box.Focus();
         box.SelectAll();
@@ -94,7 +113,7 @@ public sealed class ColorPickerDragTests
     private static Task WaitForColorMapAsync(ColorSpectrum spectrum)
     {
         FieldInfo map = typeof(ColorSpectrum).GetField("_hsvValues", BindingFlags.Instance | BindingFlags.NonPublic)
-                        ?? throw new AssertionException("ColorSpectrum no longer keeps its color map in _hsvValues.");
+            ?? throw new AssertionException("ColorSpectrum no longer keeps its color map in _hsvValues.");
         return HeadlessTestHelpers.WaitUntilAsync(() => ((ICollection)map.GetValue(spectrum)!).Count > 0);
     }
 
@@ -107,18 +126,32 @@ public sealed class ColorPickerDragTests
         var picker = new SimpleColorPicker { Color = AvaColors.Red };
         int confirmed = 0;
         picker.ColorConfirmed += (_, _) => confirmed++;
-        var window = new Window { Content = picker, Width = 400, Height = 600 };
+        var window = new Window
+        {
+            Content = picker,
+            Width = 400,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            ColorSpectrum spectrum = picker.GetVisualDescendants().OfType<ColorSpectrum>().First(s => s.IsEffectivelyVisible);
+            ColorSpectrum spectrum = picker
+                .GetVisualDescendants()
+                .OfType<ColorSpectrum>()
+                .First(s => s.IsEffectivelyVisible);
             await WaitForColorMapAsync(spectrum);
             IPointer? pointer = null;
-            spectrum.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                RoutingStrategies.Tunnel, handledEventsToo: true);
-            Point At(double x, double y) => spectrum.TranslatePoint(
-                new Point(x * spectrum.Bounds.Width, y * spectrum.Bounds.Height), window)!.Value;
+            spectrum.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Tunnel,
+                handledEventsToo: true
+            );
+            Point At(double x, double y) =>
+                spectrum
+                    .TranslatePoint(new Point(x * spectrum.Bounds.Width, y * spectrum.Bounds.Height), window)!
+                    .Value;
 
             window.MouseMove(At(0.3, 0.3));
             window.MouseDown(At(0.3, 0.3), MouseButton.Left);
@@ -138,7 +171,11 @@ public sealed class ColorPickerDragTests
             {
                 Assert.That(picker.IsDragging, Is.False);
                 Assert.That(picker.Color, Is.EqualTo(reached));
-                Assert.That(confirmed, Is.EqualTo(stop ? 0 : 1), "Capture loss confirms as release does; StopDrag does not.");
+                Assert.That(
+                    confirmed,
+                    Is.EqualTo(stop ? 0 : 1),
+                    "Capture loss confirms as release does; StopDrag does not."
+                );
             });
 
             window.MouseUp(At(0.8, 0.2), MouseButton.Left);
@@ -166,7 +203,8 @@ public sealed class ColorPickerDragTests
     [TestCase(DragEnd.Escape)]
     [TestCase(DragEnd.Undo)]
     public async Task A_solid_color_drag_in_the_brush_flyout_keeps_on_capture_loss_and_playback_and_reverts_on_Escape_and_Undo(
-        DragEnd end)
+        DragEnd end
+    )
     {
         var brush = new SolidColorBrush(Colors.Red);
         var shape = new RectShape { Fill = { Value = brush } };
@@ -175,23 +213,40 @@ public sealed class ColorPickerDragTests
         var player = new Mock<IPreviewPlayer>();
         player.SetupGet(x => x.IsPlaying).Returns(playing);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
-        viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IPreviewPlayer), player.Object)));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
+        viewModel.Accept(
+            new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IPreviewPlayer), player.Object))
+        );
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 700 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 700,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
-            ColorSpectrum spectrum = window.GetVisualDescendants().OfType<ColorSpectrum>().First(s => s.IsEffectivelyVisible);
+            ColorSpectrum spectrum = window
+                .GetVisualDescendants()
+                .OfType<ColorSpectrum>()
+                .First(s => s.IsEffectivelyVisible);
             await WaitForColorMapAsync(spectrum);
             IPointer? pointer = null;
-            spectrum.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                RoutingStrategies.Tunnel, handledEventsToo: true);
-            Point At(double x, double y) => spectrum.TranslatePoint(
-                new Point(x * spectrum.Bounds.Width, y * spectrum.Bounds.Height), window)!.Value;
+            spectrum.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Tunnel,
+                handledEventsToo: true
+            );
+            Point At(double x, double y) =>
+                spectrum
+                    .TranslatePoint(new Point(x * spectrum.Bounds.Width, y * spectrum.Bounds.Height), window)!
+                    .Value;
 
             window.MouseMove(At(0.3, 0.3));
             window.MouseDown(At(0.3, 0.3), MouseButton.Left);
@@ -230,7 +285,10 @@ public sealed class ColorPickerDragTests
             SimpleColorPicker picker = window.GetVisualDescendants().OfType<SimpleColorPicker>().Single();
             Color Shown() => Color.FromArgb(picker.Color.A, picker.Color.R, picker.Color.G, picker.Color.B);
             // A reverted color reaches the picker through the render thread, which Render does not wait for.
-            await HeadlessTestHelpers.WaitUntilAsync(() => Shown() == brush.Color.Value, message: "The picker shows the brush's color.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => Shown() == brush.Color.Value,
+                message: "The picker shows the brush's color."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(brush.Color.Value, Is.EqualTo(kept ? reached : Colors.Red));
@@ -252,17 +310,23 @@ public sealed class ColorPickerDragTests
         var brush = new SolidColorBrush(Colors.Red);
         var animation = new KeyFrameAnimation<Color>();
         animation.KeyFrames.Add(new KeyFrame<Color> { Value = { Value = Colors.Blue } });
-        animation.KeyFrames.Add(new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Colors.Lime } });
+        animation.KeyFrames.Add(
+            new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Colors.Lime } }
+        );
         brush.Color.SetKeyFrameAnimation(animation);
-        if (separated) ComponentAnimations.Separate(brush.Color);
+        if (separated)
+            ComponentAnimations.Separate(brush.Color);
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         var time = new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(0.5));
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(x => x.CurrentTime).Returns(time);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
-        viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IEditorClock), clock.Object)));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
+        viewModel.Accept(
+            new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IEditorClock), clock.Object))
+        );
         Color At(double seconds) => brush.Color.Evaluate(new EvaluationContext(MediaTime.FromSeconds(seconds)));
         Color between = At(0.5);
         await HeadlessTestHelpers.WaitUntilAsync(() => Picked() == between);
@@ -279,7 +343,10 @@ public sealed class ColorPickerDragTests
             Assert.That(brush.Color.Value, Is.EqualTo(Colors.Red));
             Assert.That(history.History.UndoCount, Is.EqualTo(1));
         });
-        await HeadlessTestHelpers.WaitUntilAsync(() => Picked() == At(0.8), message: "The picker follows the playhead again.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => Picked() == At(0.8),
+            message: "The picker follows the playhead again."
+        );
 
         Assert.That(history.History.Undo(), Is.True);
         Assert.That(At(0.5), Is.EqualTo(between));
@@ -300,8 +367,12 @@ public sealed class ColorPickerDragTests
     {
         var brush = new SolidColorBrush(Colors.Red);
         var animation = new KeyFrameAnimation<Color>();
-        animation.KeyFrames.Add(new KeyFrame<Color> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = Colors.Blue } });
-        animation.KeyFrames.Add(new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Colors.Lime } });
+        animation.KeyFrames.Add(
+            new KeyFrame<Color> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = Colors.Blue } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Colors.Lime } }
+        );
         brush.Color.SetKeyFrameAnimation(animation);
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
@@ -309,10 +380,18 @@ public sealed class ColorPickerDragTests
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(x => x.CurrentTime).Returns(time);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
-        viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IEditorClock), clock.Object)));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
+        viewModel.Accept(
+            new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IEditorClock), clock.Object))
+        );
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 700 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 700,
+        };
         try
         {
             window.Show();
@@ -321,10 +400,16 @@ public sealed class ColorPickerDragTests
             HeadlessTestHelpers.Render(3);
             SimpleColorPicker picker = window.GetVisualDescendants().OfType<SimpleColorPicker>().Single();
             Color Shown() => Color.FromArgb(picker.Color.A, picker.Color.R, picker.Color.G, picker.Color.B);
-            await HeadlessTestHelpers.WaitUntilAsync(() => Shown() == Colors.Blue, message: "The picker shows the color at 0s.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => Shown() == Colors.Blue,
+                message: "The picker shows the color at 0s."
+            );
 
             time.Value = MediaTime.FromSeconds(1);
-            await HeadlessTestHelpers.WaitUntilAsync(() => Shown() == Colors.Lime, message: "The picker follows the seek.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => Shown() == Colors.Lime,
+                message: "The picker follows the seek."
+            );
             HeadlessTestHelpers.Render(3);
 
             history.History.Commit();
@@ -353,20 +438,34 @@ public sealed class ColorPickerDragTests
         var player = new Mock<IPreviewPlayer>();
         player.SetupGet(x => x.IsPlaying).Returns(playing);
         using var viewModel = new GradingColorEditorViewModel(
-            new AnimatablePropertyAdapter<GradingColor>((AnimatableProperty<GradingColor>)effect.Shadows, effect));
-        viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IPreviewPlayer), player.Object)));
+            new AnimatablePropertyAdapter<GradingColor>((AnimatableProperty<GradingColor>)effect.Shadows, effect)
+        );
+        viewModel.Accept(
+            new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IPreviewPlayer), player.Object))
+        );
         var wheel = new ColorGradingWheel();
         viewModel.Accept(wheel);
-        var window = new Window { Content = wheel, Width = 300, Height = 500 };
+        var window = new Window
+        {
+            Content = wheel,
+            Width = 300,
+            Height = 500,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             GradingWheel thumb = wheel.GetVisualDescendants().OfType<GradingWheel>().First(w => w.IsEffectivelyVisible);
             IPointer? pointer = null;
-            thumb.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                RoutingStrategies.Tunnel, handledEventsToo: true);
-            Point start = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+            thumb.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Tunnel,
+                handledEventsToo: true
+            );
+            Point start = thumb
+                .TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!
+                .Value;
 
             window.MouseMove(start);
             window.MouseDown(start, MouseButton.Left);

@@ -18,8 +18,7 @@ public class MFReaderIntegrationTests
 {
     private string _workDir = string.Empty;
 
-    private static string SampleVideoPath
-        => Path.Combine(AppContext.BaseDirectory, "Fixtures", "sample.mp4");
+    private static string SampleVideoPath => Path.Combine(AppContext.BaseDirectory, "Fixtures", "sample.mp4");
 
     private static IDecoderInfo CreateDecoderInfo() => new MFDecoderInfo(new MFDecodingExtension());
 
@@ -170,8 +169,8 @@ public class MFReaderIntegrationTests
             writer.Write("data"u8);
             writer.Write(dataLength);
             for (int i = 0; i < frames; i++)
-                for (int ch = 0; ch < channels; ch++)
-                    writer.Write((short)((ch + 1) * 1000 + i));
+            for (int ch = 0; ch < channels; ch++)
+                writer.Write((short)((ch + 1) * 1000 + i));
         }
         using var reader = CreateDecoderInfo().Open(path, new MediaOptions(MediaMode.Audio));
         Assert.That(reader, Is.Not.Null);
@@ -183,8 +182,10 @@ public class MFReaderIntegrationTests
             Assert.That(audio!.ChannelCount, Is.EqualTo(channels));
             Assert.That(audio.SampleCount, Is.EqualTo(4));
             for (int ch = 0; ch < channels; ch++)
-                Assert.That(audio.GetChannelData(ch).ToArray(),
-                    Is.EqualTo(Enumerable.Range(0, 4).Select(i => ((ch + 1) * 1000 + i) / 32768f)));
+                Assert.That(
+                    audio.GetChannelData(ch).ToArray(),
+                    Is.EqualTo(Enumerable.Range(0, 4).Select(i => ((ch + 1) * 1000 + i) / 32768f))
+                );
         }
         Assert.That(reader.ReadAudio(0, 0, out var empty), Is.True);
         using (empty)
@@ -199,7 +200,10 @@ public class MFReaderIntegrationTests
     [TestCase(2d, 0.5d, 100f)]
     [TestCase(2d, 0d, 200f)]
     public async Task GetWaveformChunks_SourceRangePastEnd_ProducesAllChunksWithSilentTail(
-        double duration, double offset, float speed)
+        double duration,
+        double offset,
+        float speed
+    )
     {
         string wav = SineWav.Write(_workDir, seconds: 2);
         IDecoderInfo decoder = CreateDecoderInfo();
@@ -208,7 +212,9 @@ public class MFReaderIntegrationTests
         var source = new SoundSource();
         source.ReadFrom(new Uri(wav));
         // A private reader, so the check sees what the decoder opened rather than a shared handle.
-        using var metadata = source.ToResource(new CompositionContext(MediaTime.Zero) { DisableResourceShare = true, Decoders = decoders });
+        using var metadata = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { DisableResourceShare = true, Decoders = decoders }
+        );
         Assert.That(metadata.MediaReader, Is.TypeOf<MFReader>());
 
         var sound = new SourceSound
@@ -216,7 +222,7 @@ public class MFReaderIntegrationTests
             Source = { Value = source },
             TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(duration)) },
             OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
-            Speed = { Value = speed }
+            Speed = { Value = speed },
         };
 
         var chunks = new List<WaveformChunk>();

@@ -11,10 +11,19 @@ namespace Beutl.Services;
 // The agent runtime as the thread methods read it.
 internal interface IRemoteThreadSource
 {
-    Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string projectFile, Guid threadId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(
+        string projectFile,
+        Guid threadId,
+        CancellationToken cancellationToken
+    );
 
-    Task<AgentThreadObservation> ObserveThreadAsync(string projectFile, Guid threadId, Action<AgentTimelineEvent> observer,
-        Action<AgentThreadRewound>? onRewound, CancellationToken cancellationToken);
+    Task<AgentThreadObservation> ObserveThreadAsync(
+        string projectFile,
+        Guid threadId,
+        Action<AgentTimelineEvent> observer,
+        Action<AgentThreadRewound>? onRewound,
+        CancellationToken cancellationToken
+    );
 }
 
 // The thread methods (#5527): a project's threads, their stored events a page of turns at a time, and live events of
@@ -24,9 +33,11 @@ internal sealed class RemoteThreadStreams
     // One event, with its large parts cut, fits in this; a page of them in MaxPageBytes, under the message cap.
     internal const int MaxEntryBytes = 16 * 1024;
     internal const int MaxPageBytes = 96 * 1024;
+
     // Text deltas are joined up to this length, so a joined one still fits in an entry even when every UTF-16 unit is
     // written as a six-byte \uXXXX escape (Japanese text is), with room left for the rest of the event.
     private const int MaxJoinedTextLength = (MaxEntryBytes - 1024) / 6;
+
     // A tool call's input and outputs on request.
     private const int MaxToolOutputBytes = 112 * 1024;
 
@@ -37,14 +48,19 @@ internal sealed class RemoteThreadStreams
     private readonly TimeSpan _batchDelay;
     private readonly object _gate = new();
     private readonly Dictionary<RemoteSession, Dictionary<Guid, Subscription>> _subscriptions = [];
+
     // The number of the latest subscribe or unsubscribe of a thread, so a subscription still reading the thread is dropped
     // once a later request for that thread has been answered. Numbers come from one counter per session, kept while the
     // session lives, so none is given twice.
     private readonly Dictionary<(RemoteSession Session, Guid ThreadId), long> _generations = [];
     private readonly Dictionary<RemoteSession, long> _counters = [];
 
-    public RemoteThreadStreams(IRemoteThreadSource threads, IRemoteProjectSources sources, RemoteProjectCatalog catalog,
-        TimeSpan? batchDelay = null)
+    public RemoteThreadStreams(
+        IRemoteThreadSource threads,
+        IRemoteProjectSources sources,
+        RemoteProjectCatalog catalog,
+        TimeSpan? batchDelay = null
+    )
     {
         _threads = threads;
         _sources = sources;
@@ -52,40 +68,65 @@ internal sealed class RemoteThreadStreams
         _batchDelay = batchDelay ?? TimeSpan.FromMilliseconds(100);
     }
 
-    public async Task<RemoteThreadList> ListAsync(RemoteSession session, RemoteThreadListParams parameters,
-        CancellationToken cancellationToken)
+    public async Task<RemoteThreadList> ListAsync(
+        RemoteSession session,
+        RemoteThreadListParams parameters,
+        CancellationToken cancellationToken
+    )
     {
         string file = await _catalog.GetFileAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
         // A client that only negotiated threads treats the result as the complete list.
         bool paging = session.Supports(RemoteThreadMethods.PagingCapability);
-        return await _catalog.ListThreadsAsync(file, cancellationToken,
-            paging ? Math.Clamp(parameters.Limit ?? 500, 1, 500) : int.MaxValue,
-            boundBytes: paging, after: paging ? parameters.After : null).ConfigureAwait(false);
+        return await _catalog
+            .ListThreadsAsync(
+                file,
+                cancellationToken,
+                paging ? Math.Clamp(parameters.Limit ?? 500, 1, 500) : int.MaxValue,
+                boundBytes: paging,
+                after: paging ? parameters.After : null
+            )
+            .ConfigureAwait(false);
     }
 
-    public async Task<RemoteThreadHistory> HistoryAsync(RemoteSession session, RemoteThreadHistoryParams parameters,
-        CancellationToken cancellationToken)
+    public async Task<RemoteThreadHistory> HistoryAsync(
+        RemoteSession session,
+        RemoteThreadHistoryParams parameters,
+        CancellationToken cancellationToken
+    )
     {
-        var (file, thread) = await _catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<AgentTimelineEvent> events = await _threads.LoadTimelineAsync(file, thread.Id, cancellationToken).ConfigureAwait(false);
+        var (file, thread) = await _catalog
+            .FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<AgentTimelineEvent> events = await _threads
+            .LoadTimelineAsync(file, thread.Id, cancellationToken)
+            .ConfigureAwait(false);
         // Compaction can move the boundary even when its old index is still in range. Appending events
         // leaves it intact. Older clients send only the index.
         int before = Math.Clamp(parameters.Before ?? events.Count, 0, events.Count);
         bool paging = session.Supports(RemoteThreadMethods.PagingCapability);
-        bool restart = paging && parameters.Anchor is { } anchor
-            && (before == events.Count || Anchor(events[before]) != anchor);
+        bool restart =
+            paging && parameters.Anchor is { } anchor && (before == events.Count || Anchor(events[before]) != anchor);
         if (restart)
             before = events.Count;
         int maxTurns = Math.Clamp(parameters.MaxTurns ?? 10, 1, 50);
         var (entries, start) = Page(events, before, maxTurns);
-        return new RemoteThreadHistory(entries, start, start > 0, paging && start > 0 ? Anchor(events[start]) : null, restart);
+        return new RemoteThreadHistory(
+            entries,
+            start,
+            start > 0,
+            paging && start > 0 ? Anchor(events[start]) : null,
+            restart
+        );
     }
 
-    private static string Anchor(AgentTimelineEvent entry)
-        => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(entry, AgentTimelineJson.Options)));
+    private static string Anchor(AgentTimelineEvent entry) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(entry, AgentTimelineJson.Options)));
 
-    public async Task<RemoteThreadSubscribed> SubscribeAsync(RemoteSession session, RemoteThreadParams parameters,
-        CancellationToken cancellationToken)
+    public async Task<RemoteThreadSubscribed> SubscribeAsync(
+        RemoteSession session,
+        RemoteThreadParams parameters,
+        CancellationToken cancellationToken
+    )
     {
         // Counted before anything is read, so an unsubscribe sent after this request wins however long the read takes.
         Guid requested = RemoteProjectCatalog.ParseThreadId(parameters.ThreadId);
@@ -94,7 +135,9 @@ internal sealed class RemoteThreadStreams
         Guid threadId;
         try
         {
-            var found = await _catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+            var found = await _catalog
+                .FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken)
+                .ConfigureAwait(false);
             (file, threadId) = (found.File, found.Thread.Id);
         }
         catch
@@ -106,8 +149,9 @@ internal sealed class RemoteThreadStreams
         AgentThreadObservation observation;
         try
         {
-            observation = await _threads.ObserveThreadAsync(file, threadId, subscription.OnEvent, subscription.OnRewound,
-                cancellationToken).ConfigureAwait(false);
+            observation = await _threads
+                .ObserveThreadAsync(file, threadId, subscription.OnEvent, subscription.OnRewound, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -122,8 +166,13 @@ internal sealed class RemoteThreadStreams
         (int Start, int End) latest = groups.Count > 0 ? groups[^1] : (0, 0);
         // The whole turn, in as many messages as the cap needs.
         var entries = stored.Skip(latest.Start).Take(latest.End - latest.Start).Select(Entry).ToList();
-        string? turnId = stored.Skip(latest.Start).Take(latest.End - latest.Start)
-            .Select(entry => entry.TurnId).OfType<Guid>().Select(id => id.ToString("D")).FirstOrDefault();
+        string? turnId = stored
+            .Skip(latest.Start)
+            .Take(latest.End - latest.Start)
+            .Select(entry => entry.TurnId)
+            .OfType<Guid>()
+            .Select(id => id.ToString("D"))
+            .FirstOrDefault();
         bool running = _sources.GetActiveThreads().Any(thread => thread.ThreadId == threadId);
 
         // A cancelled request leaves the subscription it would replace as it was.
@@ -163,17 +212,34 @@ internal sealed class RemoteThreadStreams
         return Task.FromResult<object?>(null);
     }
 
-    public async Task<RemoteToolOutput> ToolOutputAsync(RemoteToolOutputParams parameters, CancellationToken cancellationToken)
+    public async Task<RemoteToolOutput> ToolOutputAsync(
+        RemoteToolOutputParams parameters,
+        CancellationToken cancellationToken
+    )
     {
-        var (file, thread) = await _catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<AgentTimelineEvent> events = await _threads.LoadTimelineAsync(file, thread.Id, cancellationToken).ConfigureAwait(false);
-        var started = events.OfType<AgentToolCallStarted>().LastOrDefault(entry => entry.ToolCallId == parameters.ToolCallId);
-        var completed = events.OfType<AgentToolCallCompleted>().LastOrDefault(entry => entry.ToolCallId == parameters.ToolCallId);
+        var (file, thread) = await _catalog
+            .FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<AgentTimelineEvent> events = await _threads
+            .LoadTimelineAsync(file, thread.Id, cancellationToken)
+            .ConfigureAwait(false);
+        var started = events
+            .OfType<AgentToolCallStarted>()
+            .LastOrDefault(entry => entry.ToolCallId == parameters.ToolCallId);
+        var completed = events
+            .OfType<AgentToolCallCompleted>()
+            .LastOrDefault(entry => entry.ToolCallId == parameters.ToolCallId);
         if (started is null && completed is null)
             throw new RemoteRpcException(RemoteErrorCodes.ThreadNotFound, "The tool call is not in the thread.");
 
         var parts = (completed?.Outputs ?? [])
-            .Select(output => new RemoteToolOutputPart(output.Type, output.Text, output.MimeType, output.Data, output.Uri))
+            .Select(output => new RemoteToolOutputPart(
+                output.Type,
+                output.Text,
+                output.MimeType,
+                output.Data,
+                output.Uri
+            ))
             .ToList();
         JsonElement? input = started?.Input;
         var whole = new RemoteToolOutput(parts, true, input);
@@ -191,20 +257,26 @@ internal sealed class RemoteThreadStreams
         int texts = Math.Max(1, parts.Count(part => part.Text is not null));
         for (int budget = MaxToolOutputBytes / texts; ; budget /= 2)
         {
-            var cut = new RemoteToolOutput([.. parts.Select(part => part with { Text = part.Text is { } text ? Cut(text, budget) : null })],
-                false, input);
+            var cut = new RemoteToolOutput(
+                [.. parts.Select(part => part with { Text = part.Text is { } text ? Cut(text, budget) : null })],
+                false,
+                input
+            );
             if (WireSize(cut) <= MaxToolOutputBytes || budget < 64)
                 return cut;
         }
     }
 
-    private static int WireSize(RemoteToolOutput output)
-        => JsonSerializer.SerializeToUtf8Bytes(output, RemoteJson.Options).Length;
+    private static int WireSize(RemoteToolOutput output) =>
+        JsonSerializer.SerializeToUtf8Bytes(output, RemoteJson.Options).Length;
 
     // Stored events before `before`, newest turns first until maxTurns or the page is full, returned oldest first.
     // A turn too large for the page is cut at its start; the page then starts inside it.
     internal static (IReadOnlyList<RemoteTimelineEntry> Entries, int Start) Page(
-        IReadOnlyList<AgentTimelineEvent> events, int before, int maxTurns)
+        IReadOnlyList<AgentTimelineEvent> events,
+        int before,
+        int maxTurns
+    )
     {
         var page = new List<RemoteTimelineEntry>();
         int size = 0;
@@ -279,15 +351,23 @@ internal sealed class RemoteThreadStreams
                 AgentToolCallStarted started => started with { Input = null },
                 AgentToolCallCompleted completed => completed with
                 {
-                    Outputs = completed.Outputs?
-                        .Select(output => output with { Data = null, Text = output.Text is { } text ? Cut(text, share / Math.Max(1, completed.Outputs.Count)) : null })
-                        .ToArray()
+                    Outputs = completed
+                        .Outputs?.Select(output =>
+                            output with
+                            {
+                                Data = null,
+                                Text = output.Text is { } text
+                                    ? Cut(text, share / Math.Max(1, completed.Outputs.Count))
+                                    : null,
+                            }
+                        )
+                        .ToArray(),
                 },
                 AgentAssistantMessageCompleted message => message with { Text = Cut(message.Text, share) },
                 AgentUserMessage message => message with { Text = Cut(message.Text, share), Notes = null },
                 AgentTurnHistoryRecorded history => history with
                 {
-                    Scenes = history.Scenes?.Select(scene => scene with { Changes = null, Elements = null }).ToArray()
+                    Scenes = history.Scenes?.Select(scene => scene with { Changes = null, Elements = null }).ToArray(),
                 },
                 AgentAssistantTextDelta delta => delta with { Text = Cut(delta.Text, share) },
                 AgentReasoningDelta delta => delta with { Text = Cut(delta.Text, share) },
@@ -304,13 +384,19 @@ internal sealed class RemoteThreadStreams
             if (Size(element) <= MaxEntryBytes)
                 return new RemoteTimelineEntry(element, IsCut: true);
         }
-        element = Serialize(new AgentErrorNotice(entry.ThreadId, entry.TurnId, entry.Timestamp,
-            "This event is too large to show on the phone."));
+        element = Serialize(
+            new AgentErrorNotice(
+                entry.ThreadId,
+                entry.TurnId,
+                entry.Timestamp,
+                "This event is too large to show on the phone."
+            )
+        );
         return new RemoteTimelineEntry(element, IsCut: true);
     }
 
-    private static JsonElement Serialize(AgentTimelineEvent entry)
-        => JsonSerializer.SerializeToElement(entry, AgentTimelineJson.Options);
+    private static JsonElement Serialize(AgentTimelineEvent entry) =>
+        JsonSerializer.SerializeToElement(entry, AgentTimelineJson.Options);
 
     private static int Size(JsonElement element) => RemoteJson.Utf8Length(element);
 
@@ -350,16 +436,17 @@ internal sealed class RemoteThreadStreams
     }
 
     // Under _gate.
-    private long NextNumber(RemoteSession session)
-        => _counters[session] = _counters.GetValueOrDefault(session) + 1;
+    private long NextNumber(RemoteSession session) => _counters[session] = _counters.GetValueOrDefault(session) + 1;
 
     // A failed subscribe's count goes, unless a later request or a kept subscription of the thread still needs it.
     private void ForgetGeneration(RemoteSession session, Guid threadId, long generation)
     {
         lock (_gate)
         {
-            if (_generations.GetValueOrDefault((session, threadId)) == generation
-                && !(_subscriptions.TryGetValue(session, out var held) && held.ContainsKey(threadId)))
+            if (
+                _generations.GetValueOrDefault((session, threadId)) == generation
+                && !(_subscriptions.TryGetValue(session, out var held) && held.ContainsKey(threadId))
+            )
             {
                 _generations.Remove((session, threadId));
             }
@@ -381,7 +468,11 @@ internal sealed class RemoteThreadStreams
         get
         {
             lock (_gate)
-                return _subscriptions.Keys.Concat(_counters.Keys).Concat(_generations.Keys.Select(key => key.Session)).Distinct().Count();
+                return _subscriptions
+                    .Keys.Concat(_counters.Keys)
+                    .Concat(_generations.Keys.Select(key => key.Session))
+                    .Distinct()
+                    .Count();
         }
     }
 
@@ -497,7 +588,14 @@ internal sealed class RemoteThreadStreams
                 bool first = true;
                 foreach (var chunk in Chunks(stored))
                 {
-                    Send(new RemoteThreadEvents(threadId.ToString("D"), chunk, Replace: first, TurnId: first ? turnId : null));
+                    Send(
+                        new RemoteThreadEvents(
+                            threadId.ToString("D"),
+                            chunk,
+                            Replace: first,
+                            TurnId: first ? turnId : null
+                        )
+                    );
                     first = false;
                 }
                 if (first)
@@ -563,10 +661,14 @@ internal sealed class RemoteThreadStreams
                     FlushBatch(batch);
                     if (session.Supports(RemoteThreadMethods.RewindCapability))
                     {
-                        session.NotifyAs(RemoteThreadMethods.Rewound, new RemoteThreadRewound(
-                            threadId.ToString("D"),
-                            rewound.RewoundTurnId.ToString("D"),
-                            rewound.ThroughTurnId?.ToString("D")));
+                        session.NotifyAs(
+                            RemoteThreadMethods.Rewound,
+                            new RemoteThreadRewound(
+                                threadId.ToString("D"),
+                                rewound.RewoundTurnId.ToString("D"),
+                                rewound.ThroughTurnId?.ToString("D")
+                            )
+                        );
                     }
                 }
                 FlushBatch(batch);
@@ -586,17 +688,24 @@ internal sealed class RemoteThreadStreams
         private void Send(RemoteThreadEvents events) => session.NotifyAs(RemoteThreadMethods.Event, events);
 
         // Consecutive deltas of one message join while short.
-        private static AgentTimelineEvent? Join(AgentTimelineEvent last, AgentTimelineEvent next)
-            => (last, next) switch
+        private static AgentTimelineEvent? Join(AgentTimelineEvent last, AgentTimelineEvent next) =>
+            (last, next) switch
             {
                 (AgentAssistantTextDelta a, AgentAssistantTextDelta b)
-                    when a.TurnId == b.TurnId && a.MessageId == b.MessageId && a.ParentToolCallId == b.ParentToolCallId
-                         && a.Text.Length + b.Text.Length <= MaxJoinedTextLength
-                    => a with { Text = a.Text + b.Text },
+                    when a.TurnId == b.TurnId
+                        && a.MessageId == b.MessageId
+                        && a.ParentToolCallId == b.ParentToolCallId
+                        && a.Text.Length + b.Text.Length <= MaxJoinedTextLength => a with
+                {
+                    Text = a.Text + b.Text,
+                },
                 (AgentReasoningDelta a, AgentReasoningDelta b)
-                    when a.TurnId == b.TurnId && a.ParentToolCallId == b.ParentToolCallId
-                         && a.Text.Length + b.Text.Length <= MaxJoinedTextLength
-                    => a with { Text = a.Text + b.Text },
+                    when a.TurnId == b.TurnId
+                        && a.ParentToolCallId == b.ParentToolCallId
+                        && a.Text.Length + b.Text.Length <= MaxJoinedTextLength => a with
+                {
+                    Text = a.Text + b.Text,
+                },
                 _ => null,
             };
 

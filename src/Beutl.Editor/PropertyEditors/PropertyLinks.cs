@@ -19,84 +19,95 @@ internal static class PropertyLinks
     public static IProperty? FindEdited(IProperty property) => Walk(property, null, null, out _);
 
     // The property the link of property names, or null when it has no link or the link leads nowhere.
-    public static IProperty? FindFollowed(IProperty property)
-        => TryFollow(property, null, out IProperty? next) ? next : null;
+    public static IProperty? FindFollowed(IProperty property) =>
+        TryFollow(property, null, out IProperty? next) ? next : null;
 
     // The Id of the object whose property the link of property names, which may be gone, or null when it has no link.
-    public static Guid? FindLinkedObjectId(IProperty property)
-        => TryGetLink(property, out Guid objectId, out _) ? objectId : null;
+    public static Guid? FindLinkedObjectId(IProperty property) =>
+        TryGetLink(property, out Guid objectId, out _) ? objectId : null;
 
     // FindEdited now, and again whenever the expression of a property on the way changes or an object they name comes
     // or goes.
     public static IObservable<IProperty?> ObserveEdited(IProperty property)
     {
-        return Observable.Create<IProperty?>(observer =>
-        {
-            var serial = new SerialDisposable();
-            bool disposed = false;
-
-            void Update()
+        return Observable
+            .Create<IProperty?>(observer =>
             {
-                if (disposed) return;
+                var serial = new SerialDisposable();
+                bool disposed = false;
 
-                var properties = new List<IProperty>();
-                var objectIds = new HashSet<Guid>();
-                IProperty? edited = Walk(property, properties, objectIds, out IHierarchicalRoot? root);
-
-                var watch = new CompositeDisposable();
-                foreach (IProperty passed in properties)
+                void Update()
                 {
-                    if (passed.GetOwnerObject() is { } owner
-                        && PropertyAdapterFactory.CreateAdapter(passed, owner) is IExpressionPropertyAdapter adapter)
-                    {
-                        watch.Add(adapter.ObserveExpression.Skip(1).Subscribe(_ => Update()));
-                    }
-                }
+                    if (disposed)
+                        return;
 
-                if (objectIds.Count > 0 && root is not null)
-                {
-                    void OnAttached(object? sender, IHierarchical descendant)
-                    {
-                        if (descendant is ICoreObject obj && objectIds.Contains(obj.Id.Value))
-                            Update();
-                    }
+                    var properties = new List<IProperty>();
+                    var objectIds = new HashSet<Guid>();
+                    IProperty? edited = Walk(property, properties, objectIds, out IHierarchicalRoot? root);
 
-                    void OnDetached(object? sender, IHierarchical descendant)
+                    var watch = new CompositeDisposable();
+                    foreach (IProperty passed in properties)
                     {
-                        if (descendant is ICoreObject obj && objectIds.Contains(obj.Id.Value))
-                            Update();
+                        if (
+                            passed.GetOwnerObject() is { } owner
+                            && PropertyAdapterFactory.CreateAdapter(passed, owner) is IExpressionPropertyAdapter adapter
+                        )
+                        {
+                            watch.Add(adapter.ObserveExpression.Skip(1).Subscribe(_ => Update()));
+                        }
                     }
 
-                    root.DescendantAttached += OnAttached;
-                    root.DescendantDetached += OnDetached;
-                    watch.Add(Disposable.Create(() =>
+                    if (objectIds.Count > 0 && root is not null)
                     {
-                        root.DescendantAttached -= OnAttached;
-                        root.DescendantDetached -= OnDetached;
-                    }));
+                        void OnAttached(object? sender, IHierarchical descendant)
+                        {
+                            if (descendant is ICoreObject obj && objectIds.Contains(obj.Id.Value))
+                                Update();
+                        }
+
+                        void OnDetached(object? sender, IHierarchical descendant)
+                        {
+                            if (descendant is ICoreObject obj && objectIds.Contains(obj.Id.Value))
+                                Update();
+                        }
+
+                        root.DescendantAttached += OnAttached;
+                        root.DescendantDetached += OnDetached;
+                        watch.Add(
+                            Disposable.Create(() =>
+                            {
+                                root.DescendantAttached -= OnAttached;
+                                root.DescendantDetached -= OnDetached;
+                            })
+                        );
+                    }
+
+                    if (disposed)
+                    {
+                        watch.Dispose();
+                        return;
+                    }
+
+                    serial.Disposable = watch;
+                    observer.OnNext(edited);
                 }
 
-                if (disposed)
+                Update();
+                return Disposable.Create(() =>
                 {
-                    watch.Dispose();
-                    return;
-                }
-
-                serial.Disposable = watch;
-                observer.OnNext(edited);
-            }
-
-            Update();
-            return Disposable.Create(() =>
-            {
-                disposed = true;
-                serial.Dispose();
-            });
-        }).DistinctUntilChanged<IProperty?>(ReferenceEqualityComparer.Instance);
+                    disposed = true;
+                    serial.Dispose();
+                });
+            })
+            .DistinctUntilChanged<IProperty?>(ReferenceEqualityComparer.Instance);
     }
 
     private static IProperty? Walk(
-        IProperty property, List<IProperty>? onTheWay, HashSet<Guid>? namedIds, out IHierarchicalRoot? root)
+        IProperty property,
+        List<IProperty>? onTheWay,
+        HashSet<Guid>? namedIds,
+        out IHierarchicalRoot? root
+    )
     {
         root = (property.GetOwnerObject() as IHierarchical)?.FindHierarchicalRoot() ?? BeutlApplication.Current;
         var passed = new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
@@ -137,7 +148,9 @@ internal static class PropertyLinks
         if (found is null || found.ValueType != current.ValueType)
             return true;
 
-        Scene? currentScene = (current.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true);
+        Scene? currentScene = (current.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>(
+            includeSelf: true
+        );
         Scene? nextScene = (found.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true);
         if (!ReferenceEquals(currentScene, nextScene))
             return true;
@@ -146,8 +159,7 @@ internal static class PropertyLinks
         return true;
     }
 
-    private static bool TryGetLink(
-        IProperty? property, out Guid objectId, [NotNullWhen(true)] out string? propertyName)
+    private static bool TryGetLink(IProperty? property, out Guid objectId, [NotNullWhen(true)] out string? propertyName)
     {
         objectId = default;
         propertyName = null;
@@ -164,6 +176,10 @@ internal static class PropertyLinks
         }
 
         return PropertyPaths.TryParseGetPropertyCode(
-            expression.ExpressionString, property.ValueType, out objectId, out propertyName);
+            expression.ExpressionString,
+            property.ValueType,
+            out objectId,
+            out propertyName
+        );
     }
 }

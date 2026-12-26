@@ -1,5 +1,4 @@
 ﻿using System.Reflection;
-
 using Beutl.Graphics;
 
 namespace Beutl.PublicApiContractTests;
@@ -25,23 +24,26 @@ public sealed class PerspectiveBoundsContractTests
 
         Assert.That(
             published.Select(static method => method.Name),
-            Is.EquivalentTo(new[]
-            {
-                nameof(Rect.TransformToAABB),
-                nameof(Rect.TransformToDeliveredAABB),
-            }),
-            "the mapped-corner box must not be published alongside the camera-plane aware ones");
+            Is.EquivalentTo(new[] { nameof(Rect.TransformToAABB), nameof(Rect.TransformToDeliveredAABB) }),
+            "the mapped-corner box must not be published alongside the camera-plane aware ones"
+        );
         Assert.That(
-            published.Single(static method => method.Name == nameof(Rect.TransformToAABB))
-                .GetParameters().Select(static p => p.Name),
+            published
+                .Single(static method => method.Name == nameof(Rect.TransformToAABB))
+                .GetParameters()
+                .Select(static p => p.Name),
             Is.EqualTo(new[] { "matrix", "nearPlane" }),
-            "the near plane must stay selectable so a caller can opt into Rect.RasterizerNearPlane");
+            "the near plane must stay selectable so a caller can opt into Rect.RasterizerNearPlane"
+        );
         Assert.That(
-            published.Single(static method => method.Name == nameof(Rect.TransformToDeliveredAABB))
-                .GetParameters().Select(static p => p.Name),
+            published
+                .Single(static method => method.Name == nameof(Rect.TransformToDeliveredAABB))
+                .GetParameters()
+                .Select(static p => p.Name),
             Is.EqualTo(new[] { "matrix", "deliveredTo" }),
             "the delivery region is the whole of what makes the exact near plane affordable, so it is "
-            + "named rather than defaulted");
+                + "named rather than defaulted"
+        );
     }
 
     [Test]
@@ -57,12 +59,12 @@ public sealed class PerspectiveBoundsContractTests
             for (float y = 0; y <= s_local.Height; y += 0.5f)
             {
                 var source = new Point(x, y);
-                if (matrix.GetTransformDivisor(source) < Rect.DefaultNearPlane) continue;
+                if (matrix.GetTransformDivisor(source) < Rect.DefaultNearPlane)
+                    continue;
 
                 sampled++;
                 Point image = source.Transform(matrix);
-                if (image.X < bounds.Left || image.X > bounds.Right
-                    || image.Y < bounds.Top || image.Y > bounds.Bottom)
+                if (image.X < bounds.Left || image.X > bounds.Right || image.Y < bounds.Top || image.Y > bounds.Bottom)
                 {
                     outside++;
                 }

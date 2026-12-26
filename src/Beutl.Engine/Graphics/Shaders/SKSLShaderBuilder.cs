@@ -27,12 +27,12 @@ public sealed class SKSLShaderBuilder : IDisposable
         return _owner.Build(Uniforms, Children);
     }
 
-    internal bool IsOwnedBy(SKSLShader shader)
-        => ReferenceEquals(_owner, shader);
+    internal bool IsOwnedBy(SKSLShader shader) => ReferenceEquals(_owner, shader);
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         Uniforms.Dispose();
         Children.Dispose();

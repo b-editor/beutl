@@ -44,13 +44,19 @@ public class Tier1ParameterScaleProbeTests
             using Bitmap full = GoldenImageHarness.RenderAtScale(fullResource, Frame, 1f);
             using Drawable.Resource doubledResource = Make();
             using Bitmap doubled = GoldenImageHarness.RenderAtScale(doubledResource, Frame, 2f);
-            using Bitmap downscaled = GoldenImageHarness.MitchellResampleTo(doubled, new PixelSize(full.Width, full.Height));
+            using Bitmap downscaled = GoldenImageHarness.MitchellResampleTo(
+                doubled,
+                new PixelSize(full.Width, full.Height)
+            );
             double ssim = ImageMetrics.Ssim(full, downscaled);
             double mae = ImageMetrics.MeanAbsoluteError(full, downscaled);
             TestContext.WriteLine($"[PerlinNoiseBrush lossless] 2.0-down vs 1.0 SSIM={ssim:F4} MAE={mae:F4}");
-            Assert.That(ssim, Is.GreaterThan(0.9),
-                $"PerlinNoiseBrush SSIM={ssim:F4} — low-frequency noise structure did not survive the lossless " +
-                "(2.0 → 1.0) direction, so the shader is NOT following the CTM");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(0.9),
+                $"PerlinNoiseBrush SSIM={ssim:F4} — low-frequency noise structure did not survive the lossless "
+                    + "(2.0 → 1.0) direction, so the shader is NOT following the CTM"
+            );
         });
     }
 
@@ -87,8 +93,11 @@ public class Tier1ParameterScaleProbeTests
             double mae = ImageMetrics.MeanAbsoluteError(full, upscaled);
             TestContext.WriteLine($"[PerlinNoiseBrush] reduced-scale SSIM={ssim:F4} MAE={mae:F4}");
             // Best-effort; /w made it worse. Loose floor catches only a gross regression.
-            Assert.That(ssim, Is.GreaterThan(0.6),
-                $"PerlinNoiseBrush SSIM={ssim:F4} (best-effort procedural texture; ÷w empirically does not help)");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(0.6),
+                $"PerlinNoiseBrush SSIM={ssim:F4} (best-effort procedural texture; ÷w empirically does not help)"
+            );
         });
     }
 
@@ -120,8 +129,11 @@ public class Tier1ParameterScaleProbeTests
             TestContext.WriteLine($"[ShakeEffect] reduced-scale SSIM={ssim:F4} MAE={mae:F4}");
             // ShakeEffect is already scale-correct (logical-bounds translate); gate it as an "exact" effect.
             // A regression here (SSIM drop) would flag someone wrongly ×w-ing Strength (double-scaling it).
-            Assert.That(ssim, Is.GreaterThan(GoldenThresholds.ExactSsimMin),
-                $"ShakeEffect SSIM={ssim:F4} — Strength must stay logical (do not ×w)");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(GoldenThresholds.ExactSsimMin),
+                $"ShakeEffect SSIM={ssim:F4} — Strength must stay logical (do not ×w)"
+            );
         });
     }
 }

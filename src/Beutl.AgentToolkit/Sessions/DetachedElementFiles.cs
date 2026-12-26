@@ -10,8 +10,10 @@ internal sealed class DetachedElementFiles : IDisposable
 {
     private readonly object _sync = new();
     private readonly Project _project;
+
     // The handler on each scene's Children, to take it off again.
     private readonly Dictionary<Scene, Action<Element>> _watched = new(ReferenceEqualityComparer.Instance);
+
     // The scene each element left last. One that came back is told by its parent when the save settles it.
     private readonly Dictionary<Element, Scene> _detached = new(ReferenceEqualityComparer.Instance);
     private bool _disposed;

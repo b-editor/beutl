@@ -15,9 +15,7 @@ public sealed class ParticleSimulatorDeterminismTests
     [TestCase(45, ParticlePreset.Far)]
     [TestCase(89, ParticlePreset.Far)]
     [TestCase(839, ParticlePreset.Far)]
-    public void AbsoluteTimeSimulation_MatchesSequentialFrameEvaluation(
-        int targetFrame,
-        ParticlePreset preset)
+    public void AbsoluteTimeSimulation_MatchesSequentialFrameEvaluation(int targetFrame, ParticlePreset preset)
     {
         const float frameRate = 30;
         var sequential = new ParticleSimulator();
@@ -34,16 +32,15 @@ public sealed class ParticleSimulatorDeterminismTests
         Assert.That(
             sequentialParticles,
             Is.EqualTo(directParticles),
-            "Particle state at an absolute timestamp must not depend on whether earlier export frames were evaluated.");
+            "Particle state at an absolute timestamp must not depend on whether earlier export frames were evaluated."
+        );
     }
 
     [TestCase(89, ParticlePreset.Near)]
     [TestCase(839, ParticlePreset.Near)]
     [TestCase(89, ParticlePreset.Far)]
     [TestCase(839, ParticlePreset.Far)]
-    public void ResourceUpdate_AtExportTimestampMatchesColdSeek(
-        int targetFrame,
-        ParticlePreset preset)
+    public void ResourceUpdate_AtExportTimestampMatchesColdSeek(int targetFrame, ParticlePreset preset)
     {
         const long frameRate = 30;
         var emitter = CreateEmitter(preset);
@@ -51,18 +48,17 @@ public sealed class ParticleSimulatorDeterminismTests
         for (int frame = 1; frame <= targetFrame; frame++)
         {
             var versionBumped = false;
-            sequential.Reconcile(
-                emitter,
-                new CompositionContext(ExportTimestamp(frame, frameRate)),
-                ref versionBumped);
+            sequential.Reconcile(emitter, new CompositionContext(ExportTimestamp(frame, frameRate)), ref versionBumped);
         }
 
         using ParticleEmitter.Resource direct = emitter.ToResource(
-            new CompositionContext(ExportTimestamp(targetFrame, frameRate)));
+            new CompositionContext(ExportTimestamp(targetFrame, frameRate))
+        );
         Assert.That(
             sequential.GetAliveParticles().ToArray(),
             Is.EqualTo(direct.GetAliveParticles().ToArray()),
-            "ParticleEmitter.Resource must preserve deterministic seek semantics at the exact export timestamp.");
+            "ParticleEmitter.Resource must preserve deterministic seek semantics at the exact export timestamp."
+        );
     }
 
     [TestCase(30, false)]
@@ -97,8 +93,11 @@ public sealed class ParticleSimulatorDeterminismTests
             using var cold = emitter.ToResource(context);
 
             Assert.That(cold.GetAliveParticles().Length, Is.GreaterThan(0));
-            Assert.That(sequential.GetAliveParticles().ToArray(), Is.EqualTo(cold.GetAliveParticles().ToArray()),
-                $"Animated particle parameters at {seconds}s must not reuse checkpoints from earlier values.");
+            Assert.That(
+                sequential.GetAliveParticles().ToArray(),
+                Is.EqualTo(cold.GetAliveParticles().ToArray()),
+                $"Animated particle parameters at {seconds}s must not reuse checkpoints from earlier values."
+            );
         }
     }
 
@@ -127,7 +126,11 @@ public sealed class ParticleSimulatorDeterminismTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(resource.Version, Is.EqualTo(version + 1), "One reconcile pass must only bump the version once.");
+            Assert.That(
+                resource.Version,
+                Is.EqualTo(version + 1),
+                "One reconcile pass must only bump the version once."
+            );
             Assert.That(resource.GetAliveParticles().ToArray(), Is.Not.EqualTo(before));
             Assert.That(resource.GetAliveParticles().ToArray(), Is.EqualTo(cold.GetAliveParticles().ToArray()));
         });
@@ -142,9 +145,7 @@ public sealed class ParticleSimulatorDeterminismTests
     [TestCase(839, ParticlePreset.Near)]
     [TestCase(89, ParticlePreset.Far)]
     [TestCase(839, ParticlePreset.Far)]
-    public void RoundedStillTimestamp_MatchesExportFrame(
-        int targetFrame,
-        ParticlePreset preset)
+    public void RoundedStillTimestamp_MatchesExportFrame(int targetFrame, ParticlePreset preset)
     {
         const long frameRate = 30;
         float exportTime = (float)ExportTimestamp(targetFrame, frameRate).ToSeconds();
@@ -158,7 +159,8 @@ public sealed class ParticleSimulatorDeterminismTests
         Assert.That(
             still.GetAliveParticles().ToArray(),
             Is.EqualTo(export.GetAliveParticles().ToArray()),
-            "A decimal timestamp naming the same 30 fps frame must not introduce a query-specific partial simulation step.");
+            "A decimal timestamp naming the same 30 fps frame must not introduce a query-specific partial simulation step."
+        );
     }
 
     // 60 fps carries the full ten-minute horizon; the 30 fps arm stops after three minutes (still
@@ -169,8 +171,7 @@ public sealed class ParticleSimulatorDeterminismTests
     {
         int[] ages = [.. new[] { 1, 3, 10, 60, 300, 600 }.Where(age => age <= maxAge)];
         ParticleEmitter emitter = CreateSyntheticEmitter();
-        using ParticleEmitter.Resource sequential =
-            emitter.ToResource(new CompositionContext(MediaTime.Zero));
+        using ParticleEmitter.Resource sequential = emitter.ToResource(new CompositionContext(MediaTime.Zero));
         int previousFrame = 0;
 
         foreach (int age in ages)
@@ -182,15 +183,18 @@ public sealed class ParticleSimulatorDeterminismTests
                 sequential.Reconcile(
                     emitter,
                     new CompositionContext(ExportTimestamp(frame, frameRate)),
-                    ref versionBumped);
+                    ref versionBumped
+                );
             }
 
             using ParticleEmitter.Resource cold = emitter.ToResource(
-                new CompositionContext(MediaTime.FromSeconds(age)));
+                new CompositionContext(MediaTime.FromSeconds(age))
+            );
             Assert.That(
                 sequential.GetAliveParticles().ToArray(),
                 Is.EqualTo(cold.GetAliveParticles().ToArray()),
-                $"Particle state at age {age}s and {frameRate} fps must be independent of evaluation history.");
+                $"Particle state at age {age}s and {frameRate} fps must be independent of evaluation history."
+            );
             previousFrame = targetFrame;
         }
     }
@@ -198,7 +202,9 @@ public sealed class ParticleSimulatorDeterminismTests
     private static void Simulate(ParticleSimulator simulator, float time, ParticlePreset preset)
     {
         ParticleSettings settings = ParticleEmitter.Resource.CreateSettings(
-            CreateEmitter(preset), new CompositionContext(MediaTime.Zero));
+            CreateEmitter(preset),
+            new CompositionContext(MediaTime.Zero)
+        );
         simulator.Simulate(time, in settings);
     }
 
@@ -226,12 +232,7 @@ public sealed class ParticleSimulatorDeterminismTests
             TurbulenceSpeed = { Value = near ? 0.4f : 0.25f },
             ParticleSize = { Value = near ? 2.2f : 9 },
             SizeRandom = { Value = near ? 2.4f : 5 },
-            ParticleColor =
-            {
-                Value = near
-                    ? new Color(255, 178, 193, 210)
-                    : new Color(255, 132, 161, 194),
-            },
+            ParticleColor = { Value = near ? new Color(255, 178, 193, 210) : new Color(255, 132, 161, 194) },
             ParticleOpacity = { Value = 9 },
             EndSizeMultiplier = { Value = near ? 0.6f : 1.2f },
             EndOpacityMultiplier = { Value = 0 },
@@ -272,8 +273,8 @@ public sealed class ParticleSimulatorDeterminismTests
         };
     }
 
-    private static MediaTime ExportTimestamp(long frame, long frameRate)
-        => MediaTime.FromTimeSpan(TimeSpan.FromTicks(frame * TimeSpan.TicksPerSecond / frameRate));
+    private static MediaTime ExportTimestamp(long frame, long frameRate) =>
+        MediaTime.FromTimeSpan(TimeSpan.FromTicks(frame * TimeSpan.TicksPerSecond / frameRate));
 
     private static KeyFrameAnimation<float> CreateAnimation(float start, float end)
     {

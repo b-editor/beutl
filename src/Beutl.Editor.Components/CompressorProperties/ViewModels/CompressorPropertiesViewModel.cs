@@ -8,7 +8,6 @@ using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
-
 using static Beutl.Audio.Effects.CompressorParameters;
 
 namespace Beutl.Editor.Components.CompressorProperties.ViewModels;
@@ -51,7 +50,8 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISha
     public void Accept(IPropertyEditorContextVisitor visitor)
     {
         visitor.Visit(this);
-        if (visitor is not IServiceProvider services) return;
+        if (visitor is not IServiceProvider services)
+            return;
 
         _parentServices = services;
         CreateEditors();
@@ -62,11 +62,11 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISha
         }
     }
 
-    public void ReadFromJson(JsonObject json)
-        => NestedEditorContextHelper.ReadEditorArray(json, nameof(Properties), Properties);
+    public void ReadFromJson(JsonObject json) =>
+        NestedEditorContextHelper.ReadEditorArray(json, nameof(Properties), Properties);
 
-    public void WriteToJson(JsonObject json)
-        => NestedEditorContextHelper.WriteEditorArray(json, nameof(Properties), Properties);
+    public void WriteToJson(JsonObject json) =>
+        NestedEditorContextHelper.WriteEditorArray(json, nameof(Properties), Properties);
 
     // A drag of the curve's handle or of the curve itself is one history session, as a number
     // editor's drag is: previews write the value, and the session's completion makes one undo step.
@@ -77,13 +77,18 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISha
         NumberEditorViewModel<float>? editor = fromThreshold ? ThresholdEditor : RatioEditor;
         // An expression decides the value, so the curve only shows that result; the number row keeps
         // editing the value under it.
-        if (editor is null || !editor.CanEdit.Value || editor.HasExpression.Value) return false;
+        if (editor is null || !editor.CanEdit.Value || editor.HasExpression.Value)
+            return false;
 
         _drag = DragSession.Begin(
-            this, owner, CommandNames.EditProperty,
+            this,
+            owner,
+            CommandNames.EditProperty,
             confirm: () => _drag = null,
-            cancel: () => _drag = null);
-        if (_drag is null) return false;
+            cancel: () => _drag = null
+        );
+        if (_drag is null)
+            return false;
 
         _drag.EndPreview = editor.EndPreview;
         return true;
@@ -91,18 +96,22 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISha
 
     public void SetThreshold(float thresholdDb)
     {
-        if (_drag is null || ThresholdEditor is null) return;
+        if (_drag is null || ThresholdEditor is null)
+            return;
 
         using (_drag.Enter())
         {
             ThresholdEditor.PreviewEdit(
-                Math.Clamp(thresholdDb, MinThresholdDb, MaxThresholdDb), new ValueEditRequest());
+                Math.Clamp(thresholdDb, MinThresholdDb, MaxThresholdDb),
+                new ValueEditRequest()
+            );
         }
     }
 
     public void SetRatio(float ratio)
     {
-        if (_drag is null || RatioEditor is null) return;
+        if (_drag is null || RatioEditor is null)
+            return;
 
         using (_drag.Enter())
         {
@@ -134,10 +143,12 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISha
 
     private void CreateEditors()
     {
-        if (_editorsCreated) return;
+        if (_editorsCreated)
+            return;
         _editorsCreated = true;
 
-        if (_parentServices?.GetService<IPropertyEditorFactory>() is not { } factory) return;
+        if (_parentServices?.GetService<IPropertyEditorFactory>() is not { } factory)
+            return;
 
         Properties.EnsureCapacity(_props.Count);
         foreach (IPropertyAdapter prop in _props)
@@ -162,32 +173,33 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISha
         Subscribe(makeupEditor, FindAdapter(compressor.MakeupGain), MakeupGain, DefaultMakeupGainDb);
     }
 
-    private NumberEditorViewModel<float>? FindNumberEditor(IProperty property)
-        => Properties.OfType<NumberEditorViewModel<float>>()
+    private NumberEditorViewModel<float>? FindNumberEditor(IProperty property) =>
+        Properties
+            .OfType<NumberEditorViewModel<float>>()
             .FirstOrDefault(editor => ReferenceEquals(editor.PropertyAdapter.GetEngineProperty(), property));
 
-    private IPropertyAdapter<float>? FindAdapter(IProperty property)
-        => _props.OfType<IPropertyAdapter<float>>()
+    private IPropertyAdapter<float>? FindAdapter(IProperty property) =>
+        _props
+            .OfType<IPropertyAdapter<float>>()
             .FirstOrDefault(adapter => ReferenceEquals(adapter.GetEngineProperty(), property));
 
     // A non-finite animated value would break the curve's geometry; draw its fallback instead, as the
     // node falls back to the declared defaults. An extension can replace a number's editor, so fall
     // back to the adapter's own value there: the curve still reads even if only the rows can edit it.
     private void Subscribe(
-        NumberEditorViewModel<float>? editor, IPropertyAdapter<float>? adapter,
-        ReactivePropertySlim<float> target, float fallback)
+        NumberEditorViewModel<float>? editor,
+        IPropertyAdapter<float>? adapter,
+        ReactivePropertySlim<float> target,
+        float fallback
+    )
     {
         if (editor is not null)
         {
-            editor.Value
-                .Subscribe(value => target.Value = FiniteOr(value, fallback))
-                .AddTo(_subscriptions);
+            editor.Value.Subscribe(value => target.Value = FiniteOr(value, fallback)).AddTo(_subscriptions);
         }
         else if (adapter is not null)
         {
-            adapter.GetObservable()
-                .Subscribe(value => target.Value = FiniteOr(value, fallback))
-                .AddTo(_subscriptions);
+            adapter.GetObservable().Subscribe(value => target.Value = FiniteOr(value, fallback)).AddTo(_subscriptions);
         }
         else
         {
@@ -195,6 +207,5 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISha
         }
     }
 
-    private static float FiniteOr(float? value, float fallback)
-        => value is { } v && float.IsFinite(v) ? v : fallback;
+    private static float FiniteOr(float? value, float fallback) => value is { } v && float.IsFinite(v) ? v : fallback;
 }

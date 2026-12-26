@@ -34,8 +34,8 @@ internal sealed class MediaTimeJsonConverter : JsonConverter<MediaTime>
     }
 
     // Ticks from a file read as the frame of `rate` less than two ticks from them, or else rounded up to a flick.
-    internal static MediaTime FromFileTicks(long ticks, Rational? rate)
-        => rate is { } grid && TryGetFrameNearTicks(ticks, grid, out MediaTime frame)
+    internal static MediaTime FromFileTicks(long ticks, Rational? rate) =>
+        rate is { } grid && TryGetFrameNearTicks(ticks, grid, out MediaTime frame)
             ? frame
             : MediaTime.FromTicks(ticks, MidpointRounding.ToPositiveInfinity);
 
@@ -47,9 +47,7 @@ internal sealed class MediaTimeJsonConverter : JsonConverter<MediaTime>
 
         long below = frame.ToTicks(MidpointRounding.ToNegativeInfinity);
         long above = frame.ToTicks(MidpointRounding.ToPositiveInfinity);
-        return below == above
-            ? Math.Abs(ticks - below) <= 1
-            : ticks >= below - 1 && ticks <= above + 1;
+        return below == above ? Math.Abs(ticks - below) <= 1 : ticks >= below - 1 && ticks <= above + 1;
     }
 
     // Agent documents show times as TimeSpan strings; the scope is the thread's, so it must not span an await.
@@ -80,8 +78,9 @@ internal sealed class MediaTimeJsonConverter : JsonConverter<MediaTime>
     // A time less than two ticks from a frame, as a template's or a hand-written time can be, as that frame.
     internal static MediaTime SnapToFrame(MediaTime time, Rational rate)
     {
-        return TryRoundToFrame(time, rate, out MediaTime frame)
-               && Math.Abs(frame.Flicks - time.Flicks) < MediaTime.FromTicks(2, MidpointRounding.ToPositiveInfinity).Flicks
+        return
+            TryRoundToFrame(time, rate, out MediaTime frame)
+            && Math.Abs(frame.Flicks - time.Flicks) < MediaTime.FromTicks(2, MidpointRounding.ToPositiveInfinity).Flicks
             ? frame
             : time;
     }
@@ -107,19 +106,29 @@ internal sealed class MediaTimeJsonConverter : JsonConverter<MediaTime>
         if (t_stringScopes == 0)
             return length;
 
-        long ticks = (start + length).ToTicks(MidpointRounding.ToNegativeInfinity)
-                     - start.ToTicks(MidpointRounding.ToNegativeInfinity);
+        long ticks =
+            (start + length).ToTicks(MidpointRounding.ToNegativeInfinity)
+            - start.ToTicks(MidpointRounding.ToNegativeInfinity);
         return MediaTime.FromTicks(ticks, MidpointRounding.ToPositiveInfinity);
     }
 
     // Reverses LengthToWrite for a start and a length that were read from TimeSpan strings, or, in a document an agent
     // wrote, from numbers of seconds, so that both forms end in the same place.
     internal static MediaTime LengthRead(
-        ICoreSerializationContext context, string startName, string lengthName, MediaTime start, MediaTime length)
+        ICoreSerializationContext context,
+        string startName,
+        string lengthName,
+        MediaTime start,
+        MediaTime length
+    )
     {
-        if (context is not IJsonSerializationContext json
-            || json.GetNode(startName) is not JsonValue startNode || !IsReadAsTicks(startNode)
-            || json.GetNode(lengthName) is not JsonValue lengthNode || !IsReadAsTicks(lengthNode))
+        if (
+            context is not IJsonSerializationContext json
+            || json.GetNode(startName) is not JsonValue startNode
+            || !IsReadAsTicks(startNode)
+            || json.GetNode(lengthName) is not JsonValue lengthNode
+            || !IsReadAsTicks(lengthNode)
+        )
         {
             return length;
         }
@@ -129,21 +138,22 @@ internal sealed class MediaTimeJsonConverter : JsonConverter<MediaTime>
     }
 
     // A string is a time in ticks; a number is one only in a document an agent wrote, as a file's number counts flicks.
-    private static bool IsReadAsTicks(JsonValue node)
-        => node.GetValueKind() switch
+    private static bool IsReadAsTicks(JsonValue node) =>
+        node.GetValueKind() switch
         {
             JsonValueKind.String => true,
             JsonValueKind.Number => t_numbersAreSeconds,
-            _ => false
+            _ => false,
         };
 
     // The ticks of a time written as a string, which in a document an agent wrote may hold a number of seconds, as a
     // number there does.
     private static long ReadTicks(JsonValue node)
     {
-        return t_numbersAreSeconds
-               && AgentTime.TryReadSeconds(node, out double seconds)
-               && AgentTime.TryFromSeconds(seconds, out TimeSpan time)
+        return
+            t_numbersAreSeconds
+            && AgentTime.TryReadSeconds(node, out double seconds)
+            && AgentTime.TryFromSeconds(seconds, out TimeSpan time)
             ? time.Ticks
             : node.Deserialize<TimeSpan>().Ticks;
     }
@@ -197,11 +207,10 @@ internal sealed class MediaTimeJsonConverter : JsonConverter<MediaTime>
         return FromFileTicks(time.Ticks, s_frameGrid.Value);
     }
 
-    private static JsonException NotATime(string text)
-        => new($"'{text}' is not a time: write {AgentTime.Forms}.");
+    private static JsonException NotATime(string text) => new($"'{text}' is not a time: write {AgentTime.Forms}.");
 
-    private static string ReadNumberText(in Utf8JsonReader reader)
-        => reader.HasValueSequence
+    private static string ReadNumberText(in Utf8JsonReader reader) =>
+        reader.HasValueSequence
             ? Encoding.UTF8.GetString(reader.ValueSequence)
             : Encoding.UTF8.GetString(reader.ValueSpan);
 

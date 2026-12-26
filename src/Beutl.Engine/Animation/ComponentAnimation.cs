@@ -8,9 +8,14 @@ using ValidationContext = Beutl.Validation.ValidationContext;
 namespace Beutl.Animation;
 
 // A hierarchical container, not an EngineObject: its tracks inherit the owning object's time origin.
-public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IComponentAnimation,
-    IComponentAnimation<T>, IComponentKeyFrames<T>, IKeyFrameExpression, IComponentInterpolator<TComponent>,
-    ILoopContinuation<T>
+public sealed partial class ComponentAnimation<T, TComponent>
+    : Hierarchical,
+        IComponentAnimation,
+        IComponentAnimation<T>,
+        IComponentKeyFrames<T>,
+        IKeyFrameExpression,
+        IComponentInterpolator<TComponent>,
+        ILoopContinuation<T>
 {
     private static readonly ComponentSet<T, TComponent> s_set = ComponentAnimations.GetComponentSet<T, TComponent>();
     private readonly AnimatableProperty<TComponent>[] _components;
@@ -23,18 +28,22 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
         UnitSource.Edited += OnEdited;
         UnitSource.ValueChanged += (_, e) =>
         {
-            if (e.OldValue != null) e.OldValue.AttachedToHierarchy -= OnUnitSourceAttached;
-            if (e.NewValue != null) e.NewValue.AttachedToHierarchy += OnUnitSourceAttached;
+            if (e.OldValue != null)
+                e.OldValue.AttachedToHierarchy -= OnUnitSourceAttached;
+            if (e.NewValue != null)
+                e.NewValue.AttachedToHierarchy += OnUnitSourceAttached;
         };
-        _components = s_set.Components.Select(definition =>
-        {
-            var property = new AnimatableProperty<TComponent>(default!);
-            property.SetAttributes(definition.Name, []);
-            property.SetOwnerObject(this);
-            property.Edited += OnEdited;
-            RegisterProperty(property);
-            return property;
-        }).ToArray();
+        _components = s_set
+            .Components.Select(definition =>
+            {
+                var property = new AnimatableProperty<TComponent>(default!);
+                property.SetAttributes(definition.Name, []);
+                property.SetOwnerObject(this);
+                property.Edited += OnEdited;
+                RegisterProperty(property);
+                return property;
+            })
+            .ToArray();
     }
 
     public IProperty<T> BaseValue { get; } = Property.CreateValue(default(T)!);
@@ -46,10 +55,19 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
     public Type ValueType => typeof(T);
     public string ExpressionString => "[Components]";
     public event EventHandler? Edited;
+
     private void OnEdited(object? sender, EventArgs e) => Edited?.Invoke(this, EventArgs.Empty);
+
     // Undo restores the unit schedule before its attachment establishes the owner's time origin.
-    private void OnUnitSourceAttached(object? sender, HierarchyAttachmentEventArgs e) => OnEdited(sender, EventArgs.Empty);
-    public bool Validate(out string? error) { error = null; return true; }
+    private void OnUnitSourceAttached(object? sender, HierarchyAttachmentEventArgs e) =>
+        OnEdited(sender, EventArgs.Empty);
+
+    public bool Validate(out string? error)
+    {
+        error = null;
+        return true;
+    }
+
     public T Evaluate(ExpressionContext context) => EvaluateComponents(context);
 
     public T EvaluateAt(MediaTime time) => EvaluateComponents(new EvaluationContext(time));
@@ -73,22 +91,31 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
                 continue;
 
             var definition = s_set.Components[i];
-            value = definition.Set(value,
-                KeyFrameContinuation.Continue(track, definition.Get(value), time, boundary, loopOut));
+            value = definition.Set(
+                value,
+                KeyFrameContinuation.Continue(track, definition.Get(value), time, boundary, loopOut)
+            );
         }
 
         return value;
     }
 
-    public T GetEditingValue(MediaTime time)
-        => ((IComponentKeyFrames<T>)this).GetEditingValue(time, animation => animation.ToLocal(time), animation =>
-        {
-            MediaTime keyTime = animation.ToLocal(time);
-            return animation.KeyFrames.FirstOrDefault(keyFrame => keyFrame.KeyTime.Value == keyTime);
-        });
+    public T GetEditingValue(MediaTime time) =>
+        ((IComponentKeyFrames<T>)this).GetEditingValue(
+            time,
+            animation => animation.ToLocal(time),
+            animation =>
+            {
+                MediaTime keyTime = animation.ToLocal(time);
+                return animation.KeyFrames.FirstOrDefault(keyFrame => keyFrame.KeyTime.Value == keyTime);
+            }
+        );
 
     T IComponentKeyFrames<T>.GetEditingValue(
-        MediaTime time, Func<IKeyFrameAnimation, MediaTime> toKeyTime, Func<IKeyFrameAnimation, IKeyFrame?> pick)
+        MediaTime time,
+        Func<IKeyFrameAnimation, MediaTime> toKeyTime,
+        Func<IKeyFrameAnimation, IKeyFrame?> pick
+    )
     {
         T value = UnitSource.Value is { } source ? source.GetAnimatedValue(time)! : BaseValue.Value;
         for (int i = 0; i < _components.Length; i++)
@@ -98,14 +125,16 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
             if (component.HasExpression)
                 current = component.Evaluate(new EvaluationContext(time));
             else if (component.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation)
-                current = pick(animation) is KeyFrame<TComponent> keyFrame ? keyFrame.Value.Value! : animation.Interpolate(toKeyTime(animation))!;
+                current = pick(animation) is KeyFrame<TComponent> keyFrame
+                    ? keyFrame.Value.Value!
+                    : animation.Interpolate(toKeyTime(animation))!;
             value = s_set.Components[i].Set(value, current);
         }
         return value;
     }
 
-    public void SetValue(T value, MediaTime time)
-        => ((IComponentKeyFrames<T>)this).SetValue(value, GetEditingValue(time), animation =>
+    public void SetValue(T value, MediaTime time) =>
+        ((IComponentKeyFrames<T>)this).SetValue(value, GetEditingValue(time), animation =>
         {
             var (before, after) = animation.GetPreviousAndNextKeyFrame(animation.ToLocal(time));
             return after ?? before;
@@ -116,10 +145,13 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
         for (int i = 0; i < _components.Length; i++)
         {
             TComponent next = s_set.Components[i].Get(value);
-            if (EqualityComparer<TComponent>.Default.Equals(s_set.Components[i].Get(shown), next)) continue;
+            if (EqualityComparer<TComponent>.Default.Equals(s_set.Components[i].Get(shown), next))
+                continue;
             var component = _components[i];
-            if (component.GetKeyFrameAnimation() is not { KeyFrames.Count: > 0 } animation) component.Value = next;
-            else if (pick(animation) is KeyFrame<TComponent> keyFrame) keyFrame.Value.Value = next;
+            if (component.GetKeyFrameAnimation() is not { KeyFrames.Count: > 0 } animation)
+                component.Value = next;
+            else if (pick(animation) is KeyFrame<TComponent> keyFrame)
+                keyFrame.Value.Value = next;
         }
         // The components hold all of the value but its unit. Replace an inherited unit schedule only for an explicit edit
         // of the unit, so that components put back to what they were leave no change behind.
@@ -142,31 +174,46 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
             if (component.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation)
             {
                 var (before, after) = animation.GetPreviousAndNextKeyFrame(animation.ToLocal(time));
-                if (after?.KeyTime.Value == animation.ToLocal(time)) before = null;
-                if (before is KeyFrame<TComponent> previous) previous.Value.Value = Apply(previous.Value.Value!);
-                if (after is KeyFrame<TComponent> next) next.Value.Value = Apply(next.Value.Value!);
+                if (after?.KeyTime.Value == animation.ToLocal(time))
+                    before = null;
+                if (before is KeyFrame<TComponent> previous)
+                    previous.Value.Value = Apply(previous.Value.Value!);
+                if (after is KeyFrame<TComponent> next)
+                    next.Value.Value = Apply(next.Value.Value!);
             }
-            else component.Value = Apply(component.Value);
+            else
+                component.Value = Apply(component.Value);
         }
     }
 
     // Without a unit schedule, a linear value type interpolates each component linearly on its own.
-    bool IComponentInterpolator<TComponent>.InterpolatesLinearly
-        => s_set.UnitChanged is null && ComponentAnimations.InterpolatesLinearly<T>();
+    bool IComponentInterpolator<TComponent>.InterpolatesLinearly =>
+        s_set.UnitChanged is null && ComponentAnimations.InterpolatesLinearly<T>();
 
-    TComponent IComponentInterpolator<TComponent>.Interpolate(KeyFrameAnimation<TComponent> animation,
-        float progress, TComponent oldValue, TComponent newValue, MediaTime previousTime, MediaTime nextTime, MediaTime time)
+    TComponent IComponentInterpolator<TComponent>.Interpolate(
+        KeyFrameAnimation<TComponent> animation,
+        float progress,
+        TComponent oldValue,
+        TComponent newValue,
+        MediaTime previousTime,
+        MediaTime nextTime,
+        MediaTime time
+    )
     {
-        int index = Array.FindIndex(_components, property => ReferenceEquals(property.GetKeyFrameAnimation(), animation));
+        int index = Array.FindIndex(_components, property =>
+            ReferenceEquals(property.GetKeyFrameAnimation(), animation)
+        );
         var definition = s_set.Components[index];
-        T previous = BaseValue.Value, next = previous;
+        T previous = BaseValue.Value,
+            next = previous;
         if (UnitSource.Value is { } source)
         {
             previous = source.GetAnimatedValue(animation.ToScene(previousTime))!;
             next = source.GetAnimatedValue(animation.ToScene(nextTime))!;
         }
-        return definition.Get(s_animator.Interpolate(progress,
-            definition.Set(previous, oldValue), definition.Set(next, newValue)));
+        return definition.Get(
+            s_animator.Interpolate(progress, definition.Set(previous, oldValue), definition.Set(next, newValue))
+        );
     }
 
     internal static ComponentAnimation<T, TComponent> Create(IProperty<T> property)
@@ -175,7 +222,12 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
         result.BaseValue.Value = property.Value;
         var source = property.GetKeyFrameAnimation();
         if (source != null && s_set.UnitChanged != null)
-            result.UnitSource.Value = (KeyFrameAnimation<T>)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(source), typeof(KeyFrameAnimation<T>));
+            result.UnitSource.Value =
+                (KeyFrameAnimation<T>)
+                    CoreSerializer.DeserializeFromJsonObject(
+                        CoreSerializer.SerializeToJsonObject(source),
+                        typeof(KeyFrameAnimation<T>)
+                    );
         for (int i = 0; i < result._components.Length; i++)
         {
             var component = result._components[i];
@@ -212,25 +264,39 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
         {
             var definition = s_set.Components[i];
             _components[i].DefaultValue = definition.Get(owner.DefaultValue);
-            _components[i].SetAttributes(definition.Name,
-                [ComponentAnimations.GetDisplayAttribute(definition.Name),
-                    .. owner.GetAttributes()?.Where(x => x is NumberStepAttribute or UnitAttribute or DisplayFormatAttribute or RangeAttribute) ?? []]);
+            _components[i]
+                .SetAttributes(
+                    definition.Name,
+                    [
+                        ComponentAnimations.GetDisplayAttribute(definition.Name),
+                        .. owner
+                            .GetAttributes()
+                            ?.Where(x =>
+                                x is NumberStepAttribute or UnitAttribute or DisplayFormatAttribute or RangeAttribute
+                            )
+                            ?? [],
+                    ]
+                );
             if (owner.GetValidator() is IValidator<T> validator)
                 _components[i].SetValidator(new ComponentValidator(validator, definition, this));
         }
     }
 
-    private sealed class ComponentValidator(IValidator<T> validator, ComponentDefinition<T, TComponent> definition,
-        ComponentAnimation<T, TComponent> animation) : IValidator<TComponent>
+    private sealed class ComponentValidator(
+        IValidator<T> validator,
+        ComponentDefinition<T, TComponent> definition,
+        ComponentAnimation<T, TComponent> animation
+    ) : IValidator<TComponent>
     {
-        public string? Validate(ValidationContext context, TComponent? value)
-            => validator.Validate(context, definition.Set(animation.BaseValue.Value, value!));
+        public string? Validate(ValidationContext context, TComponent? value) =>
+            validator.Validate(context, definition.Set(animation.BaseValue.Value, value!));
 
         public bool TryCoerce(ValidationContext context, ref TComponent? value)
         {
             T? composite = definition.Set(animation.BaseValue.Value, value!);
             bool coerced = validator.TryCoerce(context, ref composite);
-            if (coerced) value = definition.Get(composite!);
+            if (coerced)
+                value = definition.Get(composite!);
             return coerced;
         }
     }
@@ -238,10 +304,18 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
-        context.SetValue("Animations", _components.Where(p => p.GetPropertyAnimation() != null)
-            .ToDictionary(p => p.Name, p => p.GetPropertyAnimation()!));
-        context.SetValue("Expressions", _components.Where(p => p.SerializeExpression() != null)
-            .ToDictionary(p => p.Name, p => p.SerializeExpression()!));
+        context.SetValue(
+            "Animations",
+            _components
+                .Where(p => p.GetPropertyAnimation() != null)
+                .ToDictionary(p => p.Name, p => p.GetPropertyAnimation()!)
+        );
+        context.SetValue(
+            "Expressions",
+            _components
+                .Where(p => p.SerializeExpression() != null)
+                .ToDictionary(p => p.Name, p => p.SerializeExpression()!)
+        );
     }
 
     public override void Deserialize(ICoreSerializationContext context)
@@ -253,8 +327,10 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
         {
             if (context.Contains("Animations"))
                 property.SetPropertyAnimation(animations?.GetValueOrDefault(property.Name));
-            if (expressions?.TryGetValue(property.Name, out var expression) == true) property.DeserializeExpression(expression);
-            else if (context.Contains("Expressions")) property.Expression = null;
+            if (expressions?.TryGetValue(property.Name, out var expression) == true)
+                property.DeserializeExpression(expression);
+            else if (context.Contains("Expressions"))
+                property.Expression = null;
         }
     }
 }

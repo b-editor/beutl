@@ -21,9 +21,11 @@ internal sealed partial class SceneRecovery
             MarkRecoveredFallbacks(element, uri, incidentCapture, storageCapture);
             return element;
         }
-        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex)
-                                   && !ExceptionHelpers.ContainsNonRecoverableFileSystemFailure(ex)
-                                   && ExceptionHelpers.Find<UnsupportedFileVersionException>(ex) is null)
+        catch (Exception ex)
+            when (!ExceptionHelpers.ContainsFatalFailure(ex)
+                && !ExceptionHelpers.ContainsNonRecoverableFileSystemFailure(ex)
+                && ExceptionHelpers.Find<UnsupportedFileVersionException>(ex) is null
+            )
         {
             return CreateUnreadableElement(uri, ex, storageCapture);
         }
@@ -33,7 +35,8 @@ internal sealed partial class SceneRecovery
         Element element,
         Uri uri,
         DeserializationIncidents.Capture incidentCapture,
-        ReferencedStorageCapture storageCapture)
+        ReferencedStorageCapture storageCapture
+    )
     {
         IFallback[] fallbacks = EnumerateSerializedGraphFallbacks(element).ToArray();
         IReadOnlyList<DeserializationIncidents.DeserializationIncident> incidents = incidentCapture.Incidents;
@@ -53,9 +56,7 @@ internal sealed partial class SceneRecovery
             return;
         }
 
-        var traversedFallbacks = new HashSet<IFallback>(
-            fallbacks,
-            ReferenceEqualityComparer.Instance);
+        var traversedFallbacks = new HashSet<IFallback>(fallbacks, ReferenceEqualityComparer.Instance);
         foreach (IFallback fallback in fallbacks)
         {
             if (fallback is CoreObject fallbackObject)
@@ -66,9 +67,7 @@ internal sealed partial class SceneRecovery
                 }
                 else
                 {
-                    _idlessRecoveredDescendants.GetValue(
-                        fallbackObject,
-                        static _ => new IdlessRecoveredDescendant());
+                    _idlessRecoveredDescendants.GetValue(fallbackObject, static _ => new IdlessRecoveredDescendant());
                 }
             }
 
@@ -86,7 +85,8 @@ internal sealed partial class SceneRecovery
             uri,
             recoveryIncidents.Length > 0,
             recoveryIncidents,
-            storageCapture.Sources);
+            storageCapture.Sources
+        );
     }
 
     // Whether saving the element would lose part of what it was read with, so that recovery must keep its
@@ -96,10 +96,13 @@ internal sealed partial class SceneRecovery
     // whose type could not be loaded survives the save.
     private static bool KeepsOriginalFile(
         Element element,
-        IReadOnlyList<DeserializationIncidents.DeserializationIncident> incidents)
+        IReadOnlyList<DeserializationIncidents.DeserializationIncident> incidents
+    )
     {
-        if (element.Objects.Any(ElementMigration.IsUnmigratedContent)
-            || incidents.Any(static incident => incident.Fallback is null))
+        if (
+            element.Objects.Any(ElementMigration.IsUnmigratedContent)
+            || incidents.Any(static incident => incident.Fallback is null)
+        )
         {
             return true;
         }
@@ -116,7 +119,8 @@ internal sealed partial class SceneRecovery
             {
                 BaseUri = element.Uri,
                 Mode = CoreSerializationMode.ReadWrite | CoreSerializationMode.EmbedReferencedObjects,
-            });
+            }
+        );
         return incidents.Any(incident => !serialized.Contains(incident.Fallback!));
     }
 
@@ -124,9 +128,7 @@ internal sealed partial class SceneRecovery
     // identity across saves and an agent edit can match it. Nothing else in its JSON changes.
     private static void GiveIdlessFallbackItsRuntimeId(IFallback fallback)
     {
-        if (fallback is CoreObject coreObject
-            && fallback.Json is { } json
-            && !json.ContainsKey(nameof(CoreObject.Id)))
+        if (fallback is CoreObject coreObject && fallback.Json is { } json && !json.ContainsKey(nameof(CoreObject.Id)))
         {
             json[nameof(CoreObject.Id)] = coreObject.Id.Value.ToString();
         }
@@ -149,24 +151,21 @@ internal sealed partial class SceneRecovery
             IsEnabled = { Value = false },
         };
         string? topLevelTypeName = RecoveredElementJsonScanner.TryGetTopLevelTypeName(metadataBytes, rawText, root);
-        FallbackReason fallbackReason = topLevelTypeName is not null
-                                        && TypeFormat.ToType(topLevelTypeName) is null
-            ? FallbackReason.TypeNotFound
-            : FallbackReason.DeserializationFailed;
+        FallbackReason fallbackReason =
+            topLevelTypeName is not null && TypeFormat.ToType(topLevelTypeName) is null
+                ? FallbackReason.TypeNotFound
+                : FallbackReason.DeserializationFailed;
         var fallback = new FallbackEngineObject
         {
             Name = { Value = "Unreadable element data" },
             Reason = fallbackReason,
-            ErrorMessage = fallbackReason == FallbackReason.DeserializationFailed
-                ? $"{ex.GetType().Name}: {ex.Message}"
-                : null,
+            ErrorMessage =
+                fallbackReason == FallbackReason.DeserializationFailed ? $"{ex.GetType().Name}: {ex.Message}" : null,
         };
         fallback.Json = CreateFallbackProjection(fallback, topLevelTypeName);
         s_unreadableElementData.Add(fallback, new(topLevelTypeName, $"{ex.GetType().Name}: {ex.Message}"));
         element.AddObject(fallback);
-        _idlessRecoveredDescendants.GetValue(
-            fallback,
-            static _ => new IdlessRecoveredDescendant());
+        _idlessRecoveredDescendants.GetValue(fallback, static _ => new IdlessRecoveredDescendant());
         MarkRecoveredElement(element, rawBytes, uri, referencedSources: storageCapture.Sources);
         return element;
     }
@@ -177,10 +176,11 @@ internal sealed partial class SceneRecovery
     // none of the file's content, so removing one is the repair that accepts losing that content.
     internal sealed record UnreadableElementData(string? TypeName, string ErrorMessage);
 
-    private static readonly ConditionalWeakTable<FallbackEngineObject, UnreadableElementData> s_unreadableElementData = new();
+    private static readonly ConditionalWeakTable<FallbackEngineObject, UnreadableElementData> s_unreadableElementData =
+        new();
 
-    internal static UnreadableElementData? GetUnreadableElementData(FallbackEngineObject fallback)
-        => s_unreadableElementData.TryGetValue(fallback, out var data) ? data : null;
+    internal static UnreadableElementData? GetUnreadableElementData(FallbackEngineObject fallback) =>
+        s_unreadableElementData.TryGetValue(fallback, out var data) ? data : null;
 
     private void MarkRecoveredElement(
         Element element,
@@ -188,38 +188,39 @@ internal sealed partial class SceneRecovery
         Uri uri,
         bool hasNonFallbackIncidents = false,
         SuppressedRecoveryIncident[]? recoveryIncidents = null,
-        IReadOnlyList<Uri>? referencedSources = null)
+        IReadOnlyList<Uri>? referencedSources = null
+    )
     {
         string sourceRootPath = Path.GetDirectoryName(Uri?.LocalPath ?? uri.LocalPath)
-                                ?? throw new JsonException("Recovered element has no source directory.");
+            ?? throw new JsonException("Recovered element has no source directory.");
         element.SuppressedStorageSource = new SuppressedStorageSource(
             rawBytes,
             uri,
             hasNonFallbackIncidents,
             CollectReferencedStorageSources(element, uri, sourceRootPath, referencedSources ?? []),
             sourceRootPath,
-            recoveryIncidents);
+            recoveryIncidents
+        );
     }
 
     private static SuppressedRecoveryIncident CreateSuppressedRecoveryIncident(
         DeserializationIncidents.DeserializationIncident incident,
-        Dictionary<DeserializationIncidents.DeserializationIncident, (CoreObject Owner, string? Member)?> droppedValues)
+        Dictionary<DeserializationIncidents.DeserializationIncident, (CoreObject Owner, string? Member)?> droppedValues
+    )
     {
         SuppressedRecoveryIncident summary;
         if (incident.Fallback is { } fallback)
         {
             fallback.TryGetTypeName(out string? typeName);
-            summary = new SuppressedRecoveryIncident(
-                fallback.Reason.ToString(),
-                typeName,
-                fallback.ErrorMessage);
+            summary = new SuppressedRecoveryIncident(fallback.Reason.ToString(), typeName, fallback.ErrorMessage);
         }
         else
         {
             summary = new SuppressedRecoveryIncident(
                 incident.Reason?.ToString() ?? nameof(FallbackReason.DeserializationFailed),
                 incident.TypeName,
-                incident.Message);
+                incident.Message
+            );
         }
 
         if (droppedValues.TryGetValue(incident, out var location))
@@ -232,7 +233,10 @@ internal sealed partial class SceneRecovery
                     Json = incident.Json?.DeepClone().AsObject(),
                     IsDroppedValue = true,
                 }
-                : summary with { CoveredByFallback = true };
+                : summary with
+                {
+                    CoveredByFallback = true,
+                };
         }
 
         CoreObject? owner = incident.Owner ?? incident.Fallback as CoreObject;
@@ -243,11 +247,13 @@ internal sealed partial class SceneRecovery
         Element element,
         Uri elementUri,
         string sourceRootPath,
-        IReadOnlyList<Uri> referencedSources)
+        IReadOnlyList<Uri> referencedSources
+    )
     {
         string sourceRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourceRootPath));
         string resolvedSourceRoot = Path.TrimEndingDirectorySeparator(
-            FilePathComparison.ResolveCanonicalPath(sourceRoot));
+            FilePathComparison.ResolveCanonicalPath(sourceRoot)
+        );
         string elementPath = Path.GetFullPath(elementUri.LocalPath);
         string resolvedElementPath = FilePathComparison.ResolveCanonicalPath(elementPath);
         if (!FilePathComparison.IsSameOrDescendant(resolvedSourceRoot, resolvedElementPath))
@@ -256,34 +262,38 @@ internal sealed partial class SceneRecovery
         }
 
         string elementDirectory = Path.GetDirectoryName(elementPath)
-                                  ?? throw new JsonException("Recovered element has no source directory.");
+            ?? throw new JsonException("Recovered element has no source directory.");
         // Save As must retain every serialized path, including distinct symlink aliases.
         // Do not fold case: differently cased sidecars may be distinct files.
         var seenPaths = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<SuppressedReferencedStorageSource>();
-        foreach (string sourcePath in EnumerateSerializedGraphObjects(element)
-            .OfType<CoreObject>()
-            .Select(static coreObject => coreObject.Uri)
-            .Concat(referencedSources)
-            .Where(static uri => uri is { IsFile: true })
-            .Select(static uri => Path.GetFullPath(uri!.LocalPath)))
+        foreach (
+            string sourcePath in EnumerateSerializedGraphObjects(element)
+                .OfType<CoreObject>()
+                .Select(static coreObject => coreObject.Uri)
+                .Concat(referencedSources)
+                .Where(static uri => uri is { IsFile: true })
+                .Select(static uri => Path.GetFullPath(uri!.LocalPath))
+        )
         {
             string resolvedSourcePath = FilePathComparison.ResolveCanonicalPath(sourcePath);
-            if (string.Equals(
-                    resolvedSourcePath,
-                    resolvedElementPath,
-                    StringComparison.Ordinal)
+            if (
+                string.Equals(resolvedSourcePath, resolvedElementPath, StringComparison.Ordinal)
                 || !FilePathComparison.IsSameOrDescendant(resolvedSourceRoot, resolvedSourcePath)
                 || !File.Exists(sourcePath)
-                || !seenPaths.Add(sourcePath))
+                || !seenPaths.Add(sourcePath)
+            )
             {
                 continue;
             }
 
-            result.Add(new SuppressedReferencedStorageSource(
-                File.ReadAllBytes(sourcePath),
-                Path.GetRelativePath(sourceRoot, sourcePath),
-                Path.GetRelativePath(elementDirectory, sourcePath)));
+            result.Add(
+                new SuppressedReferencedStorageSource(
+                    File.ReadAllBytes(sourcePath),
+                    Path.GetRelativePath(sourceRoot, sourcePath),
+                    Path.GetRelativePath(elementDirectory, sourcePath)
+                )
+            );
         }
 
         return result.Count > 0 ? result.ToArray() : null;
@@ -291,8 +301,7 @@ internal sealed partial class SceneRecovery
 
     internal static SuppressedStorageSource? TryResumeElementPersistence(Element element)
     {
-        if (element.SuppressedStorageSource is not { } source
-            || HoldsUnresolvedRecoveryBlocker(element))
+        if (element.SuppressedStorageSource is not { } source || HoldsUnresolvedRecoveryBlocker(element))
         {
             return null;
         }
@@ -305,8 +314,7 @@ internal sealed partial class SceneRecovery
     // TryResumeElementPersistence. False for an element recovery does not protect.
     internal static bool HasUnresolvedRecoveryBlocker(Element element)
     {
-        return element.SuppressedStorageSource is not null
-               && HoldsUnresolvedRecoveryBlocker(element);
+        return element.SuppressedStorageSource is not null && HoldsUnresolvedRecoveryBlocker(element);
     }
 
     // Whether content (an element, one of its objects, or a value or animation inside one) holds
@@ -324,21 +332,20 @@ internal sealed partial class SceneRecovery
     internal static bool IsRecoveryBlocker(object value)
     {
         return value is KeyFrame { HasLossyEasing: true }
-               || (value is EngineObject obj && IsRecoveryBlockerObject(obj))
-               || (value is CoreObject owner && HoldsUnresolvedDroppedValue(owner));
+            || (value is EngineObject obj && IsRecoveryBlockerObject(obj))
+            || (value is CoreObject owner && HoldsUnresolvedDroppedValue(owner));
     }
 
     private static bool IsRecoveryBlockerObject(EngineObject obj)
     {
         return ElementMigration.IsUnmigratedContent(obj)
-               || (obj is FallbackEngineObject fallback && GetUnreadableElementData(fallback) is not null);
+            || (obj is FallbackEngineObject fallback && GetUnreadableElementData(fallback) is not null);
     }
 
     internal static bool HoldsUnresolvedRecoveryBlocker(Element element)
     {
         SaveDroppedValues(element);
-        return HoldsRecoveryBlocker(element)
-               || HasUnresolvedSerializedRecoveryBlocker(element);
+        return HoldsRecoveryBlocker(element) || HasUnresolvedSerializedRecoveryBlocker(element);
     }
 
     // Finds lossy easings, and objects with values that loading dropped, where the serialized graph does not reach.
@@ -354,10 +361,12 @@ internal sealed partial class SceneRecovery
             {
                 BaseUri = element.Uri,
                 Mode = CoreSerializationMode.ReadWrite | CoreSerializationMode.EmbedReferencedObjects,
-            });
+            }
+        );
         return capture.HasLossyEasing
-               || (saved?.Objects.Where(static obj => s_droppedValues.TryGetValue(obj, out _)).ToArray() ?? [])
-                   .Any(HoldsUnresolvedDroppedValue);
+            || (saved?.Objects.Where(static obj => s_droppedValues.TryGetValue(obj, out _)).ToArray() ?? []).Any(
+                HoldsUnresolvedDroppedValue
+            );
     }
 
     private static void EnsureFallbackProjection(IFallback fallback)
@@ -396,11 +405,7 @@ internal sealed partial class SceneRecovery
         return json;
     }
 
-    private Guid ResolveRecoveredElementId(
-        ReadOnlySpan<byte> rawBytes,
-        string rawText,
-        JsonObject? root,
-        Uri uri)
+    private Guid ResolveRecoveredElementId(ReadOnlySpan<byte> rawBytes, string rawText, JsonObject? root, Uri uri)
     {
         if (RecoveredElementJsonScanner.TryGetTopLevelId(rawBytes, rawText, root, out Guid id))
         {

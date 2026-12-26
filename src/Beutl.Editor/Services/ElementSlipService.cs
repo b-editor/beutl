@@ -26,7 +26,8 @@ internal sealed class ElementSlipService : IElementSlipService
                 throw new ArgumentNullException(nameof(elements), "elements must not contain null.");
         }
 
-        if (delta == MediaTime.Zero) return false;
+        if (delta == MediaTime.Zero)
+            return false;
 
         // Re-check membership and lock at the mutation boundary (matching Resize): a direct
         // caller may pass an off-scene element, and a clip or its layer may have been locked
@@ -36,17 +37,22 @@ internal sealed class ElementSlipService : IElementSlipService
         var applicable = new List<SlippableMedia.Target>();
         foreach (Element element in elements)
         {
-            if (!seen.Add(element)) continue;
-            if (!scene.Children.Contains(element)) continue;
-            if (scene.IsElementLocked(element)) continue;
+            if (!seen.Add(element))
+                continue;
+            if (!scene.Children.Contains(element))
+                continue;
+            if (scene.IsElementLocked(element))
+                continue;
 
             List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, _decoders);
-            if (targets.Count == 0) continue;
+            if (targets.Count == 0)
+                continue;
 
             applicable.AddRange(targets);
         }
 
-        if (PlanSlip(applicable, delta) is not { } plan) return false;
+        if (PlanSlip(applicable, delta) is not { } plan)
+            return false;
         SlippableMedia.ApplyOffsetChanges(plan.Changes);
 
         _historyManager.CommitUnlessJoined(CommandNames.SlipElement);
@@ -54,13 +60,19 @@ internal sealed class ElementSlipService : IElementSlipService
     }
 
     internal static (MediaTime Delta, Dictionary<IProperty<MediaTime>, MediaTime> Changes)? PlanSlip(
-        IReadOnlyList<SlippableMedia.Target> targets, MediaTime delta)
+        IReadOnlyList<SlippableMedia.Target> targets,
+        MediaTime delta
+    )
     {
-        if (delta == MediaTime.Zero || targets.Count == 0) return null;
+        if (delta == MediaTime.Zero || targets.Count == 0)
+            return null;
         MediaTime effective = SlippableMedia.ClampSharedDelta(targets, delta);
-        if (effective == MediaTime.Zero
+        if (
+            effective == MediaTime.Zero
             || !SlippableMedia.TryGetOffsetChanges(targets, effective, trim: false, out var changes)
-            || changes.Values.All(change => change == MediaTime.Zero)) return null;
+            || changes.Values.All(change => change == MediaTime.Zero)
+        )
+            return null;
 
         return (effective, changes);
     }

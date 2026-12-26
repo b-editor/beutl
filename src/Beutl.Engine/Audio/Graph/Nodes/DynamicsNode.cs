@@ -45,7 +45,8 @@ public abstract class DynamicsNode : AudioNode
     {
         if (Inputs.Count != 1)
             throw new InvalidOperationException(
-                $"{DiagnosticName} node requires exactly one input but got {Inputs.Count}.");
+                $"{DiagnosticName} node requires exactly one input but got {Inputs.Count}."
+            );
 
         return RecordProcessedOutput(ProcessTail(Inputs[0].Process(context), context, draining: false));
     }
@@ -58,7 +59,8 @@ public abstract class DynamicsNode : AudioNode
             // This node does not resample; mismatched rates would produce mislabeled output.
             if (input.SampleRate != context.SampleRate)
                 throw new InvalidOperationException(
-                    $"{DiagnosticName} node: sample rate mismatch. context={context.SampleRate}, input={input.SampleRate}.");
+                    $"{DiagnosticName} node: sample rate mismatch. context={context.SampleRate}, input={input.SampleRate}."
+                );
 
             // A sample-rate change needs new coefficients, so treat it as a full session boundary and
             // re-arm the diagnostics too.
@@ -145,7 +147,12 @@ public abstract class DynamicsNode : AudioNode
     /// channels, to samples [<paramref name="start"/>, <paramref name="start"/> + <paramref name="count"/>).
     /// </summary>
     private protected void ApplyLinkedGain<TGain>(
-        AudioBuffer input, AudioBuffer output, int start, int count, ref TGain gain)
+        AudioBuffer input,
+        AudioBuffer output,
+        int start,
+        int count,
+        ref TGain gain
+    )
         where TGain : ILinkedGain, allows ref struct
     {
         int end = start + count;
@@ -193,7 +200,10 @@ public abstract class DynamicsNode : AudioNode
         {
             Logger.LogWarning(
                 "{Node} parameter '{Param}' produced a non-finite value; falling back to {Fallback}. Further occurrences for this parameter will be suppressed.",
-                DiagnosticName, paramName, fallback);
+                DiagnosticName,
+                paramName,
+                fallback
+            );
         }
 
         float clamped = Math.Clamp(safe, min, max);
@@ -202,7 +212,13 @@ public abstract class DynamicsNode : AudioNode
             ClampWarnings++;
             Logger.LogWarning(
                 "{Node} parameter '{Param}' value {Value} is outside its valid range [{Min}, {Max}]; clamping to {Clamped}. Further out-of-range occurrences for this parameter will be suppressed.",
-                DiagnosticName, paramName, safe, min, max, clamped);
+                DiagnosticName,
+                paramName,
+                safe,
+                min,
+                max,
+                clamped
+            );
         }
         return clamped;
     }
@@ -225,13 +241,15 @@ public abstract class DynamicsNode : AudioNode
     /// </summary>
     protected float SanitizeOutput(float sample)
     {
-        if (float.IsFinite(sample)) return sample;
+        if (float.IsFinite(sample))
+            return sample;
         if (!_loggedNonFiniteSample)
         {
             NonFiniteSampleWarnings++;
             Logger.LogWarning(
                 "{Node} encountered a non-finite (NaN/Infinity) sample — with all parameters clamped this almost certainly originates upstream — and replaced it with 0 to protect downstream nodes. Further occurrences will be suppressed.",
-                DiagnosticName);
+                DiagnosticName
+            );
             _loggedNonFiniteSample = true;
         }
         return 0f;
@@ -247,7 +265,6 @@ public abstract class DynamicsNode : AudioNode
     {
         return MathF.Exp(-1f / (timeMs * 0.001f * sampleRate));
     }
-
 }
 
 // Computes the linear gain of one sample from its linked peak. A struct (or ref struct) type argument keeps

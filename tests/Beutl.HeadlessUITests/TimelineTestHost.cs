@@ -19,8 +19,8 @@ namespace Beutl.HeadlessUITests;
 internal static class TimelineTabViewModelTestExtensions
 {
     // Every element's view model, in scene order, created for those not shown yet.
-    public static List<ElementViewModel> AllElements(this TimelineTabViewModel timeline)
-        => [.. timeline.Scene.Children.Select(element => timeline.GetViewModelFor(element)!)];
+    public static List<ElementViewModel> AllElements(this TimelineTabViewModel timeline) =>
+        [.. timeline.Scene.Children.Select(element => timeline.GetViewModelFor(element)!)];
 }
 
 // A new scene's timeline tab shown in a window at scale 1 and offset 0.
@@ -32,13 +32,19 @@ internal sealed class TimelineTestHost : IDisposable
         Func<PointerWheelEventArgs, bool>? scrollDetector,
         double width,
         ThemeVariant? theme,
-        bool show)
+        bool show
+    )
     {
         Scene = scene;
         Model = model;
         View = scrollDetector is null ? new TimelineTabView() : new TimelineTabView(scrollDetector);
         View.DataContext = model;
-        Window = new Window { Content = View, Width = width, Height = 420 };
+        Window = new Window
+        {
+            Content = View,
+            Width = width,
+            Height = 420,
+        };
         if (theme is not null)
         {
             Window.RequestedThemeVariant = theme;
@@ -81,7 +87,8 @@ internal sealed class TimelineTestHost : IDisposable
         Func<PointerWheelEventArgs, bool>? scrollDetector = null,
         double width = 960,
         ThemeVariant? theme = null,
-        bool show = true)
+        bool show = true
+    )
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(name);
         scene.Duration.Value = duration;
@@ -105,7 +112,9 @@ internal sealed class TimelineTestHost : IDisposable
     // Resets the shell and adds the clips to a new ten-second scene whose timeline is at scale 1 and offset 0,
     // without showing the timeline.
     public static async Task<(EditViewModel Editor, TimelineTabViewModel Timeline)> OpenTimelineAsync(
-        string name, IReadOnlyList<ElementDescription> clips)
+        string name,
+        IReadOnlyList<ElementDescription> clips
+    )
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
@@ -122,7 +131,8 @@ internal sealed class TimelineTestHost : IDisposable
     public static void Close(TimelineTabView? view, Window? window)
     {
         window?.MouseUp(new Point(5, 5), MouseButton.Left);
-        if (view is not null) view.DataContext = null;
+        if (view is not null)
+            view.DataContext = null;
         window?.Close();
         HeadlessTestHelpers.Settle();
     }

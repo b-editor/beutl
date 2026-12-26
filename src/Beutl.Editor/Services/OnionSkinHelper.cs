@@ -13,9 +13,15 @@ public static class OnionSkinHelper
     // Sample times are derived from absolute frame numbers with MediaTime.FromFrames, so they land on
     // exactly the frame grid the player uses.
     public static IReadOnlyList<OnionSkinSample> EnumerateOnionSkinTimes(
-        int currentFrame, MediaTime sceneStart, MediaTime sceneDuration,
-        Rational frameRate, int prevCount, int nextCount,
-        float prevBaseOpacity, float nextBaseOpacity)
+        int currentFrame,
+        MediaTime sceneStart,
+        MediaTime sceneDuration,
+        Rational frameRate,
+        int prevCount,
+        int nextCount,
+        float prevBaseOpacity,
+        float nextBaseOpacity
+    )
     {
         if (frameRate.Numerator <= 0 || frameRate.Denominator <= 0)
             return [];
@@ -79,9 +85,14 @@ public static class OnionSkinHelper
         IReadOnlyList<TimeRange> affectedRange,
         MediaTime currentTime,
         bool onionSkinEnabled,
-        int prevCount, float prevOpacity,
-        int nextCount, float nextOpacity,
-        Rational frameRate, MediaTime sceneStart, MediaTime sceneDuration)
+        int prevCount,
+        float prevOpacity,
+        int nextCount,
+        float nextOpacity,
+        Rational frameRate,
+        MediaTime sceneStart,
+        MediaTime sceneDuration
+    )
     {
         if (affectedRange.Any(v => v.Contains(currentTime)))
             return true;
@@ -101,8 +112,15 @@ public static class OnionSkinHelper
 
         int frame = (int)currentTime.ToFrame(frameRate, MidpointRounding.AwayFromZero);
         IReadOnlyList<OnionSkinSample> samples = EnumerateOnionSkinTimes(
-            frame, sceneStart, sceneDuration, frameRate,
-            effectivePrev, effectiveNext, prevOpacity, nextOpacity);
+            frame,
+            sceneStart,
+            sceneDuration,
+            frameRate,
+            effectivePrev,
+            effectiveNext,
+            prevOpacity,
+            nextOpacity
+        );
 
         return samples.Any(s => affectedRange.Any(v => v.Contains(s.Time)));
     }

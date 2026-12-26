@@ -16,10 +16,12 @@ public sealed class WaveformControl : AudioVisualizerControlBase
         context.FillRectangle(Brushes.Transparent, bounds);
 
         AudioSampleRingBuffer? buffer = RingBuffer;
-        if (buffer == null || bounds.Width < 4 || bounds.Height < 4) return;
+        if (buffer == null || bounds.Width < 4 || bounds.Height < 4)
+            return;
 
         int got = buffer.ReadAroundTime(PlayheadTime, _left, _right, DisplaySamples);
-        if (got <= 0) return;
+        if (got <= 0)
+            return;
 
         double halfHeight = bounds.Height / 2.0;
         double midTop = halfHeight / 2.0;
@@ -37,7 +39,13 @@ public sealed class WaveformControl : AudioVisualizerControlBase
         context.DrawLine(axisPen, new Point(0, midBottom), new Point(bounds.Width, midBottom));
     }
 
-    private void DrawChannel(DrawingContext context, ReadOnlySpan<float> samples, double centerY, double areaHeight, IBrush brush)
+    private void DrawChannel(
+        DrawingContext context,
+        ReadOnlySpan<float> samples,
+        double centerY,
+        double areaHeight,
+        IBrush brush
+    )
     {
         int count = samples.Length;
         double width = Bounds.Width;
@@ -61,8 +69,10 @@ public sealed class WaveformControl : AudioVisualizerControlBase
 
     private static float ClampSample(float v)
     {
-        if (v > 1f) return 1f;
-        if (v < -1f) return -1f;
+        if (v > 1f)
+            return 1f;
+        if (v < -1f)
+            return -1f;
         return v;
     }
 }

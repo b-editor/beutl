@@ -17,7 +17,8 @@ public class CanonicalTransformLayoutTests
 
     // A group holding one Translate, Rotation and Scale, in the order the letters of order name them.
     private static (TransformGroup Group, TranslateTransform T, RotationTransform R, ScaleTransform S) CreateGroup(
-        string order)
+        string order
+    )
     {
         var t = new TranslateTransform(5f, 5f);
         var r = new RotationTransform(45f);
@@ -25,13 +26,15 @@ public class CanonicalTransformLayoutTests
         var group = new TransformGroup();
         foreach (char kind in order)
         {
-            group.Children.Add(kind switch
-            {
-                'T' => (Transform)t,
-                'R' => r,
-                'S' => s,
-                _ => throw new ArgumentOutOfRangeException(nameof(order)),
-            });
+            group.Children.Add(
+                kind switch
+                {
+                    'T' => (Transform)t,
+                    'R' => r,
+                    'S' => s,
+                    _ => throw new ArgumentOutOfRangeException(nameof(order)),
+                }
+            );
         }
 
         return (group, t, r, s);
@@ -49,7 +52,8 @@ public class CanonicalTransformLayoutTests
         {
             Assert.That(
                 group.Children.Select(child => child.GetType()),
-                Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform), typeof(ScaleTransform) }));
+                Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform), typeof(ScaleTransform) })
+            );
             Assert.That(translate, Is.SameAs(group.Children[0]));
         });
     }
@@ -118,7 +122,10 @@ public class CanonicalTransformLayoutTests
         (TransformGroup group, TranslateTransform t, _, _) = CreateGroup("TRS");
         t.IsEnabled.Value = false;
 
-        Assert.That(CanonicalTransformLayout.GetInsertionIndex(group.Children, new TranslateTransform()), Is.EqualTo(0));
+        Assert.That(
+            CanonicalTransformLayout.GetInsertionIndex(group.Children, new TranslateTransform()),
+            Is.EqualTo(0)
+        );
     }
 
     [Test]

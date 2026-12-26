@@ -19,6 +19,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
     private readonly OpenFileResponse _openResponse;
     private readonly Func<(IpcConnection Connection, OpenFileResponse Response)>? _reopen;
     private readonly FFmpegReaderIdleTracker? _idleTracker;
+
     // Serializes reads with suspension and disposal, which replace the worker reader and its buffers.
     private readonly Lock _gate = new();
     private IpcConnection _connection;
@@ -45,7 +46,8 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         int readerId,
         OpenFileResponse openResponse,
         Func<(IpcConnection Connection, OpenFileResponse Response)>? reopen = null,
-        FFmpegReaderIdleTracker? idleTracker = null)
+        FFmpegReaderIdleTracker? idleTracker = null
+    )
     {
         _connection = connection;
         _readerId = readerId;
@@ -72,9 +74,10 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
                 ai.AudioCodecName ?? "Unknown",
                 new Rational(ai.AudioDurationNum, ai.AudioDurationDen),
                 ai.AudioSampleRate,
-                ai.AudioNumChannels)
+                ai.AudioNumChannels
+            )
             {
-                ChannelLayout = new AudioChannelLayout(ai.AudioNumChannels, (AudioSpeakers)ai.AudioSpeakerMask)
+                ChannelLayout = new AudioChannelLayout(ai.AudioNumChannels, (AudioSpeakers)ai.AudioSpeakerMask),
             };
         }
 
@@ -117,8 +120,12 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
 
         try
         {
-            if (_closeRequested || _closed || _suspended
-                || Volatile.Read(ref _lastAccessTicks) != expectedLastAccessTicks)
+            if (
+                _closeRequested
+                || _closed
+                || _suspended
+                || Volatile.Read(ref _lastAccessTicks) != expectedLastAccessTicks
+            )
             {
                 return false;
             }
@@ -139,8 +146,8 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         }
     }
 
-    public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
-        => ReadVideoThumbnail(frame, allowKeyframe: false, out image);
+    public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) =>
+        ReadVideoThumbnail(frame, allowKeyframe: false, out image);
 
     public override bool ReadVideoThumbnail(int frame, bool allowKeyframe, [NotNullWhen(true)] out Ref<Bitmap>? image)
     {
@@ -182,9 +189,17 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
 
     private unsafe bool ReadVideoCore(int frame, bool allowKeyframe, [NotNullWhen(true)] out Ref<Bitmap>? image)
     {
-        var request = new ReadVideoRequest { ReaderId = _readerId, Frame = frame, AllowKeyframe = allowKeyframe };
+        var request = new ReadVideoRequest
+        {
+            ReaderId = _readerId,
+            Frame = frame,
+            AllowKeyframe = allowKeyframe,
+        };
         var response = Request<ReadVideoRequest, ReadVideoResponse>(
-            MessageType.ReadVideo, MessageType.ReadVideoResult, request);
+            MessageType.ReadVideo,
+            MessageType.ReadVideoResult,
+            request
+        );
 
         if (!response.Success)
         {
@@ -220,8 +235,14 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         {
             long readOffset = response.SlotDataOffset;
             var bmp = new Bitmap(
-                (IntPtr)(ptr + readOffset), response.Width, response.Height, rowBytes,
-                colorType, BitmapAlphaType.Unpremul, colorSpace);
+                (IntPtr)(ptr + readOffset),
+                response.Width,
+                response.Height,
+                rowBytes,
+                colorType,
+                BitmapAlphaType.Unpremul,
+                colorSpace
+            );
 
             image = Ref<Bitmap>.Create(bmp, onRelease: buffer.ReleasePointer);
             return true;
@@ -286,9 +307,17 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
 
     private unsafe bool ReadAudioCore(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
     {
-        var request = new ReadAudioRequest { ReaderId = _readerId, Start = start, Length = length };
+        var request = new ReadAudioRequest
+        {
+            ReaderId = _readerId,
+            Start = start,
+            Length = length,
+        };
         var response = Request<ReadAudioRequest, ReadAudioResponse>(
-            MessageType.ReadAudio, MessageType.ReadAudioResult, request);
+            MessageType.ReadAudio,
+            MessageType.ReadAudioResult,
+            request
+        );
 
         if (!response.Success)
         {
@@ -298,12 +327,17 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
 
         int channels = AudioInfo.ChannelLayout.ChannelCount;
         long expectedLength = (long)response.NumSamples * channels * sizeof(float);
-        if (response.NumChannels != channels || response.NumSamples < 0 || response.NumSamples > length
-            || response.DataLength != expectedLength)
+        if (
+            response.NumChannels != channels
+            || response.NumSamples < 0
+            || response.NumSamples > length
+            || response.DataLength != expectedLength
+        )
         {
             throw new InvalidOperationException(
-                $"Audio response does not match the requested {channels}-channel float buffer: " +
-                $"{response.NumChannels} channels, {response.NumSamples} samples, {response.DataLength} bytes.");
+                $"Audio response does not match the requested {channels}-channel float buffer: "
+                    + $"{response.NumChannels} channels, {response.NumSamples} samples, {response.DataLength} bytes."
+            );
         }
 
         // EOF needs no shared-memory mapping (a zero-length mapping is not valid on every platform).
@@ -452,7 +486,10 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         {
             if (!close.Wait(CloseWarningDelay))
             {
-                _logger.LogWarning("Waiting for the worker to close FFmpeg reader {ReaderId} before reopening it", _readerId);
+                _logger.LogWarning(
+                    "Waiting for the worker to close FFmpeg reader {ReaderId} before reopening it",
+                    _readerId
+                );
                 close.Wait();
             }
 
@@ -483,7 +520,8 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
             _streamsChanged = true;
             _logger.LogWarning(
                 "The media file of FFmpeg reader {ReaderId} changed its streams while the reader was suspended; it no longer returns media",
-                _readerId);
+                _readerId
+            );
             return false;
         }
 
@@ -516,40 +554,49 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
             return false;
 
         return !original.HasAudio
-            || (original.AudioCodecName == reopened.AudioCodecName
+            || (
+                original.AudioCodecName == reopened.AudioCodecName
                 && original.AudioSampleRate == reopened.AudioSampleRate
                 && original.AudioNumChannels == reopened.AudioNumChannels
                 && original.AudioSpeakerMask == reopened.AudioSpeakerMask
                 && original.AudioDurationNum == reopened.AudioDurationNum
-                && original.AudioDurationDen == reopened.AudioDurationDen);
+                && original.AudioDurationDen == reopened.AudioDurationDen
+            );
     }
 
-    private static VideoStreamInfo ToVideoInfo(OpenFileResponse response) => new(
-        response.VideoCodecName ?? "Unknown",
-        response.VideoNumFrames,
-        new PixelSize(response.VideoWidth, response.VideoHeight),
-        new Rational(response.FrameRateNum, response.FrameRateDen))
-    {
-        Duration = new Rational(response.DurationNum, response.DurationDen),
-        ColorTags = response.VideoColorTags,
-        HasIccProfile = response.VideoHasIccProfile,
-        DetectedFieldOrder = response.DetectedFieldOrder,
-        DeinterlaceStatus = response.DeinterlaceStatus,
-    };
+    private static VideoStreamInfo ToVideoInfo(OpenFileResponse response) =>
+        new(
+            response.VideoCodecName ?? "Unknown",
+            response.VideoNumFrames,
+            new PixelSize(response.VideoWidth, response.VideoHeight),
+            new Rational(response.FrameRateNum, response.FrameRateDen)
+        )
+        {
+            Duration = new Rational(response.DurationNum, response.DurationDen),
+            ColorTags = response.VideoColorTags,
+            HasIccProfile = response.VideoHasIccProfile,
+            DetectedFieldOrder = response.DetectedFieldOrder,
+            DeinterlaceStatus = response.DeinterlaceStatus,
+        };
 
     // The returned task never faults; the worker answers only after disposing the reader.
-    private Task CloseWorkerReader(IpcConnection connection, int readerId)
-        => FFmpegWorkerRequests.CloseReader(connection, readerId, RequestTimeout);
+    private Task CloseWorkerReader(IpcConnection connection, int readerId) =>
+        FFmpegWorkerRequests.CloseReader(connection, readerId, RequestTimeout);
 
     private TResponse Request<TRequest, TResponse>(MessageType requestType, MessageType responseType, TRequest payload)
     {
         try
         {
             return FFmpegWorkerRequests.Send<TRequest, TResponse>(
-                _connection, requestType, responseType, payload, RequestTimeout);
+                _connection,
+                requestType,
+                responseType,
+                payload,
+                RequestTimeout
+            );
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException
-            or TimeoutException)
+        catch (Exception ex)
+            when (ex is IOException or ObjectDisposedException or OperationCanceledException or TimeoutException)
         {
             throw new WorkerLostException(ex);
         }
@@ -596,8 +643,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
             return;
 
         _videoBuffer?.Dispose();
-        string shmName = _videoShmName
-            ?? throw new InvalidOperationException("Video shared memory name not provided");
+        string shmName = _videoShmName ?? throw new InvalidOperationException("Video shared memory name not provided");
         _videoBuffer = SharedMemoryBuffer.Open(shmName, requiredCapacity);
         // The worker mapped the buffer when it created it, so both ends hold it now; a worker killed from here on leaves
         // nothing behind. Each name is opened once: a larger ring buffer gets a new name, and a resumed reader new ones.
@@ -610,8 +656,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
             return;
 
         _audioBuffer?.Dispose();
-        string shmName = _audioShmName
-            ?? throw new InvalidOperationException("Audio shared memory name not provided");
+        string shmName = _audioShmName ?? throw new InvalidOperationException("Audio shared memory name not provided");
         // A worker that gives its buffer's size has it mapped whole, and no later read needs to open it by name again.
         // Only then is its name removed, since an older worker's buffer is opened again to read more than before.
         bool mappedWhole = _audioBufferSize >= requiredSize;
@@ -633,7 +678,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
             C = transferFn[3],
             D = transferFn[4],
             E = transferFn[5],
-            F = transferFn[6]
+            F = transferFn[6],
         };
         var xyz = BitmapColorSpaceXyz.Create(toXyzD50);
 

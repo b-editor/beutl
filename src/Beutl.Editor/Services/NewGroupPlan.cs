@@ -29,6 +29,7 @@ internal sealed class NewGroupPlan
 
     private int _layer;
     private (int At, int Count) _insertion;
+
     // Set when the content gathers: its rows then follow the group's one after another.
     private bool _gathers;
 
@@ -51,15 +52,24 @@ internal sealed class NewGroupPlan
     // Null when there is nothing to group, or no group that could hold it.
     public static NewGroupPlan? Create(Scene scene, IReadOnlyCollection<Element> elements)
     {
-        if (scene.Uri is null) return null;
+        if (scene.Uri is null)
+            return null;
 
-        HashSet<Element> content = scene.IncludeGroupContents(elements.Where(element => !scene.IsElementLocked(element)));
-        if (content.Count == 0 || content.Any(element => element.IsRecoveryProtected)) return null;
+        HashSet<Element> content = scene.IncludeGroupContents(
+            elements.Where(element => !scene.IsElementLocked(element))
+        );
+        if (content.Count == 0 || content.Any(element => element.IsRecoveryProtected))
+            return null;
 
         HashSet<Element> held =
-            [.. scene.GroupElements.Where(group => content.Contains(group.Element)).SelectMany(group => group.GetMembers(scene))];
+        [
+            .. scene
+                .GroupElements.Where(group => content.Contains(group.Element))
+                .SelectMany(group => group.GetMembers(scene)),
+        ];
         HashSet<Element> outermost = [.. content.Where(element => !held.Contains(element))];
-        if (GetOperatorType(scene, outermost) is not { } operatorType) return null;
+        if (GetOperatorType(scene, outermost) is not { } operatorType)
+            return null;
 
         var plan = new NewGroupPlan(scene, operatorType, content, outermost.MaxBy(element => element.ZIndex.Value)!);
         plan.Place();
@@ -70,14 +80,18 @@ internal sealed class NewGroupPlan
     // sounds are heard as before.
     private static Type? GetOperatorType(Scene scene, HashSet<Element> elements)
     {
-        FlowInputKind kinds = elements.Aggregate(
-            FlowInputKind.None, (kinds, element) => kinds | FlowInputDiagnostics.GetOutputKinds(element));
-        if (kinds == FlowInputKind.Sound) return typeof(SoundGroup);
-        if ((kinds & (FlowInputKind.Object3D | FlowInputKind.Light3D)) == 0) return typeof(DrawableGroup);
+        FlowInputKind kinds = elements.Aggregate(FlowInputKind.None, (kinds, element) =>
+            kinds | FlowInputDiagnostics.GetOutputKinds(element)
+        );
+        if (kinds == FlowInputKind.Sound)
+            return typeof(SoundGroup);
+        if ((kinds & (FlowInputKind.Object3D | FlowInputKind.Light3D)) == 0)
+            return typeof(DrawableGroup);
 
         // A 3D object only shows in a 3D scene, so it cannot leave its scene for another group.
-        return (kinds & (FlowInputKind.Drawable | FlowInputKind.Sound)) == 0
-               && !scene.GroupElements.Any(group => group.GetMembers(scene).Exists(elements.Contains))
+        return
+            (kinds & (FlowInputKind.Drawable | FlowInputKind.Sound)) == 0
+            && !scene.GroupElements.Any(group => group.GetMembers(scene).Exists(elements.Contains))
             ? typeof(Scene3D)
             : null;
     }
@@ -87,8 +101,9 @@ internal sealed class NewGroupPlan
         // The groups it does not go into, with the rows that are left of them once the content is out.
         (int First, long Last)[] others =
         [
-            .. _others.Where(group => group.Element.Range.Intersects(_range))
-                .Select(group => (group.Layer, GetLastLayerWithoutContent(group)))
+            .. _others
+                .Where(group => group.Element.Range.Intersects(_range))
+                .Select(group => (group.Layer, GetLastLayerWithoutContent(group))),
         ];
         HashSet<int> taken = FindTakenRows(others);
         int first = _contentRows[0];
@@ -111,14 +126,20 @@ internal sealed class NewGroupPlan
         // Between the rows of another group it would become part of that group.
         foreach ((int groupFirst, long groupLast) in others.OrderBy(rows => rows.First))
         {
-            if (groupFirst < _layer && _layer <= groupLast) _layer = (int)groupLast + 1;
+            if (groupFirst < _layer && _layer <= groupLast)
+                _layer = (int)groupLast + 1;
         }
 
         int free = 0;
-        while (free < needed && IsFree(_layer + free)) free++;
-        if (free < needed) _insertion = (_layer + free, needed - free);
+        while (free < needed && IsFree(_layer + free))
+            free++;
+        if (free < needed)
+            _insertion = (_layer + free, needed - free);
 
-        bool IsFree(int row) => !taken.Contains(row) && !_scene.IsLayerLocked(row) && _outer.All(group => group.Layer < row && row <= group.LastLayer);
+        bool IsFree(int row) =>
+            !taken.Contains(row)
+            && !_scene.IsLayerLocked(row)
+            && _outer.All(group => group.Layer < row && row <= group.LastLayer);
     }
 
     // The box of a group that ended with its content draws back when the content leaves it.
@@ -138,20 +159,22 @@ internal sealed class NewGroupPlan
         _scene.ElementIndex.Query(_range.Start, _range.End, found);
         foreach (Element element in found)
         {
-            if (!_content.Contains(element) && element.Range.Intersects(_range)) taken.Add(element.ZIndex.Value);
+            if (!_content.Contains(element) && element.Range.Intersects(_range))
+                taken.Add(element.ZIndex.Value);
         }
 
         int lastRow = _scene.GetFirstFreeLayer() - 1;
         foreach ((int first, long last) in others)
         {
-            for (int row = first; row <= Math.Min(last, lastRow); row++) taken.Add(row);
+            for (int row = first; row <= Math.Min(last, lastRow); row++)
+                taken.Add(row);
         }
 
         return taken;
     }
 
-    private SceneRowInsertion CreateInsertion()
-        => new(_scene, _insertion.At, _insertion.Count, _gathers ? _content : new HashSet<Element>());
+    private SceneRowInsertion CreateInsertion() =>
+        new(_scene, _insertion.At, _insertion.Count, _gathers ? _content : new HashSet<Element>());
 
     /// <summary>Makes the group. The caller owns the history transaction.</summary>
     public Element Apply(bool autoAdjustDuration)
@@ -159,11 +182,12 @@ internal sealed class NewGroupPlan
         (Element Matte, Element Source)[] mattes = FindMattes();
         (GroupElement Group, List<Element> Members, bool Fits)[] boxes =
         [
-            .. _outer.Concat(_others)
+            .. _outer
+                .Concat(_others)
                 .Where(group => group.CanResize)
                 .OrderByDescending(group => group.Layer)
                 .Select(group => (group, group.GetMembers(_scene)))
-                .Select(item => (item.group, item.Item2, item.group.Fits(item.Item2)))
+                .Select(item => (item.group, item.Item2, item.group.Fits(item.Item2))),
         ];
 
         SceneRowInsertion? insertion = _insertion.Count > 0 ? CreateInsertion() : null;
@@ -174,8 +198,7 @@ internal sealed class NewGroupPlan
                 element.ZIndex.Value = _layer + 1 + Array.IndexOf(_contentRows, element.ZIndex.Value);
         }
 
-        int last = _gathers ? _layer + _contentRows.Length
-            : insertion?.GetRow(_contentRows[^1]) ?? _contentRows[^1];
+        int last = _gathers ? _layer + _contentRows.Length : insertion?.GetRow(_contentRows[^1]) ?? _contentRows[^1];
         GroupRoom.CutSpareRows(_content, last);
         Element created = CreateElement(last);
         _scene.AddChild(created, ElementOverlapHandling.Allow, autoAdjustDuration);
@@ -185,12 +208,14 @@ internal sealed class NewGroupPlan
         {
             IEnumerable<Element> left = members.Where(member => !_content.Contains(member));
             long end = group.GetContentEnd(_outer.Contains(group) ? left.Append(created) : left);
-            if (fits || end > group.LastLayer) group.Portal.Count.Value = (int)(end - group.Layer);
+            if (fits || end > group.LastLayer)
+                group.Portal.Count.Value = (int)(end - group.Layer);
         }
 
         foreach ((Element matte, Element source) in mattes)
         {
-            if (matte.GetMatteSourceZIndex(_scene, matte.Start.Value) == source.ZIndex.Value) continue;
+            if (matte.GetMatteSourceZIndex(_scene, matte.Start.Value) == source.ZIndex.Value)
+                continue;
             matte.MatteSourceKind.Value = MatteSourceKind.Layer;
             matte.MatteSourceZIndex.Value = source.ZIndex.Value;
         }
@@ -202,7 +227,13 @@ internal sealed class NewGroupPlan
     {
         var value = (EngineObject)Activator.CreateInstance(_operatorType)!;
         Element element = ElementDescriptionMaterializer.CreateElement(
-            value, TypeDisplayHelpers.GetLocalizedName(_operatorType), _range.Start, _range.Duration, _layer, position: null);
+            value,
+            TypeDisplayHelpers.GetLocalizedName(_operatorType),
+            _range.Start,
+            _range.Duration,
+            _layer,
+            position: null
+        );
         element.Objects.OfType<PortalObject>().Single().Count.Value = last - _layer;
         element.Uri = ElementFileNaming.GetUri(_scene.Uri!, element.Id.Value);
         return element;
@@ -215,11 +246,16 @@ internal sealed class NewGroupPlan
         var mattes = new List<(Element Matte, Element Source)>();
         foreach (Element element in _scene.Children)
         {
-            if (!element.HasTrackMatte) continue;
+            if (!element.HasTrackMatte)
+                continue;
             MediaTime start = element.Start.Value;
-            if (element.GetMatteSourceZIndex(_scene, start) is { } layer
-                && _scene.Children.FirstOrDefault(other => other != element && other.ZIndex.Value == layer && other.Range.Contains(start))
-                    is { } source)
+            if (
+                element.GetMatteSourceZIndex(_scene, start) is { } layer
+                && _scene.Children.FirstOrDefault(other =>
+                    other != element && other.ZIndex.Value == layer && other.Range.Contains(start)
+                )
+                    is { } source
+            )
             {
                 mattes.Add((element, source));
             }

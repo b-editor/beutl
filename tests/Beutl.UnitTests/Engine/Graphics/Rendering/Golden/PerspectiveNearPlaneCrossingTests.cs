@@ -27,22 +27,36 @@ public sealed class PerspectiveNearPlaneCrossingTests
             using Drawable.Resource straddling = CreateRotatedRect(Width, Height, 60f, depth: 500f)
                 .ToResource(CompositionContext.Default);
             using Bitmap bitmap = GoldenImageHarness.RenderAtScale(
-                straddling, s_frame, 1f, clearColor: Colors.Transparent);
+                straddling,
+                s_frame,
+                1f,
+                clearColor: Colors.Transparent
+            );
 
             Matrix matrix = ComposeCenteredRotation(Width, Height, 60f, depth: 500f);
             AnalyticAgreement agreement = CompareWithAnalyticImage(bitmap, matrix, Width, Height);
             TestContext.WriteLine(
                 $"[wdefault 1200x54 @60deg depth500] rendered={ImageMetrics.CountCoveredPixels(bitmap)} "
-                + $"analytic={agreement.AnalyticCovered} missing={agreement.MissingFromRender} "
-                + $"agreement={agreement.Ratio:P3}");
+                    + $"analytic={agreement.AnalyticCovered} missing={agreement.MissingFromRender} "
+                    + $"agreement={agreement.Ratio:P3}"
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(agreement.AnalyticCovered, Is.GreaterThan(8000),
-                    "the fixture must put a substantial wedge inside the frame");
-                Assert.That(agreement.MissingFromRender, Is.LessThan(agreement.AnalyticCovered / 100),
-                    "the render dropped part of the front half of a camera-plane-crossing layer");
-                Assert.That(agreement.Ratio, Is.GreaterThan(0.99),
-                    "the render must reproduce the near-plane-clipped image, not a mirrored one");
+                Assert.That(
+                    agreement.AnalyticCovered,
+                    Is.GreaterThan(8000),
+                    "the fixture must put a substantial wedge inside the frame"
+                );
+                Assert.That(
+                    agreement.MissingFromRender,
+                    Is.LessThan(agreement.AnalyticCovered / 100),
+                    "the render dropped part of the front half of a camera-plane-crossing layer"
+                );
+                Assert.That(
+                    agreement.Ratio,
+                    Is.GreaterThan(0.99),
+                    "the render must reproduce the near-plane-clipped image, not a mirrored one"
+                );
             });
         });
     }
@@ -59,25 +73,37 @@ public sealed class PerspectiveNearPlaneCrossingTests
             using Drawable.Resource straddling = CreateRotatedRect(Width, Height, RotationY, depth: 500f)
                 .ToResource(CompositionContext.Default);
             using Bitmap bitmap = GoldenImageHarness.RenderAtScale(
-                straddling, s_frame, 1f, clearColor: Colors.Transparent);
+                straddling,
+                s_frame,
+                1f,
+                clearColor: Colors.Transparent
+            );
 
             Matrix matrix = ComposeCenteredRotation(Width, Height, RotationY, depth: 500f);
             Rect declared = new Rect(0, 0, Width, Height).TransformToAABB(matrix);
             NearPlaneResidual residual = MeasureResidual(bitmap, matrix, Width, Height, declared);
             TestContext.WriteLine(
                 $"[wdefault 1200x54 @89.5deg depth500] declared={declared} "
-                + $"inside={residual.InsideDeclared} insideMissing={residual.InsideDeclaredMissing} "
-                + $"outside={residual.OutsideDeclared} outsideRendered={residual.OutsideDeclaredRendered}");
+                    + $"inside={residual.InsideDeclared} insideMissing={residual.InsideDeclaredMissing} "
+                    + $"outside={residual.OutsideDeclared} outsideRendered={residual.OutsideDeclaredRendered}"
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(residual.InsideDeclaredMissing, Is.LessThan(residual.InsideDeclared / 100),
-                    "everything the pragmatic bounds do cover must still be drawn");
-                Assert.That(residual.OutsideDeclared, Is.GreaterThan(6000),
-                    "the fixture must put a substantial wedge outside the pragmatic bounds");
+                Assert.That(
+                    residual.InsideDeclaredMissing,
+                    Is.LessThan(residual.InsideDeclared / 100),
+                    "everything the pragmatic bounds do cover must still be drawn"
+                );
+                Assert.That(
+                    residual.OutsideDeclared,
+                    Is.GreaterThan(6000),
+                    "the fixture must put a substantial wedge outside the pragmatic bounds"
+                );
                 Assert.That(
                     residual.OutsideDeclaredRendered,
                     Is.GreaterThan(residual.OutsideDeclared - (residual.OutsideDeclared / 100)),
-                    "the wedge outside the pragmatic bounds is inside the frame, so it must be drawn");
+                    "the wedge outside the pragmatic bounds is inside the frame, so it must be drawn"
+                );
             });
         });
     }
@@ -92,17 +118,22 @@ public sealed class PerspectiveNearPlaneCrossingTests
             group.Children.Add(CreateRotatedRect(120, 54, 60f, depth: 50f));
             group.Transform.Value = new TranslateTransform(60f, 0f);
             using Drawable.Resource nested = group.ToResource(CompositionContext.Default);
-            using Bitmap bitmap = GoldenImageHarness.RenderAtScale(
-                nested, s_frame, 1f, clearColor: Colors.Transparent);
+            using Bitmap bitmap = GoldenImageHarness.RenderAtScale(nested, s_frame, 1f, clearColor: Colors.Transparent);
             long covered = ImageMetrics.CountCoveredPixels(bitmap);
             int leftmost = LeftmostCoveredColumn(bitmap);
             TestContext.WriteLine($"[nested group-t60 depth50] covered={covered} leftmost={leftmost}");
             Assert.Multiple(() =>
             {
-                Assert.That(covered, Is.GreaterThan(8000),
-                    "the straddling child must survive the group's own transform scope");
-                Assert.That(leftmost, Is.Zero,
-                    "a root-space bound would clip the wedge at the group's translate, not at the frame edge");
+                Assert.That(
+                    covered,
+                    Is.GreaterThan(8000),
+                    "the straddling child must survive the group's own transform scope"
+                );
+                Assert.That(
+                    leftmost,
+                    Is.Zero,
+                    "a root-space bound would clip the wedge at the group's translate, not at the frame edge"
+                );
             });
         });
     }
@@ -115,10 +146,7 @@ public sealed class PerspectiveNearPlaneCrossingTests
         shape.Width.Value = width;
         shape.Height.Value = height;
         shape.Fill.Value = Brushes.White;
-        shape.Transform.Value = new Rotation3DTransform(0f, rotationY, 0f, 0f, 0f, 0f)
-        {
-            Depth = { Value = depth },
-        };
+        shape.Transform.Value = new Rotation3DTransform(0f, rotationY, 0f, 0f, 0f, 0f) { Depth = { Value = depth } };
         return shape;
     }
 
@@ -130,13 +158,10 @@ public sealed class PerspectiveNearPlaneCrossingTests
     private static Matrix ComposeCenteredRotation(float width, float height, float rotationY, float depth)
     {
         float radians = MathF.PI * rotationY / 180f;
-        var rotation = new Matrix(
-            MathF.Cos(radians), 0, MathF.Sin(radians) / depth,
-            0, 1, 0,
-            0, 0, 1);
+        var rotation = new Matrix(MathF.Cos(radians), 0, MathF.Sin(radians) / depth, 0, 1, 0, 0, 0, 1);
         return Matrix.CreateTranslation(-width / 2, -height / 2)
-               * rotation
-               * Matrix.CreateTranslation(s_frame.Width / 2f, s_frame.Height / 2f);
+            * rotation
+            * Matrix.CreateTranslation(s_frame.Width / 2f, s_frame.Height / 2f);
     }
 
     /// <summary>
@@ -144,8 +169,7 @@ public sealed class PerspectiveNearPlaneCrossingTests
     /// recovers a positive homogeneous divisor (in front of the camera plane) and lands inside the local
     /// rectangle, and compares that mask against the render.
     /// </summary>
-    private static AnalyticAgreement CompareWithAnalyticImage(
-        Bitmap bitmap, Matrix matrix, float width, float height)
+    private static AnalyticAgreement CompareWithAnalyticImage(Bitmap bitmap, Matrix matrix, float width, float height)
     {
         Matrix inverse = matrix.Invert();
         ReadOnlySpan<ushort> pixels = bitmap.GetPixelSpan<ushort>();
@@ -159,20 +183,20 @@ public sealed class PerspectiveNearPlaneCrossingTests
                 var device = new Point(x + 0.5f, y + 0.5f);
                 Point local = device.Transform(inverse);
                 float recoveredDivisor = inverse.GetTransformDivisor(device);
-                bool expected = recoveredDivisor > 0
-                                && local.X >= 0 && local.X <= width
-                                && local.Y >= 0 && local.Y <= height;
-                float alpha = (float)BitConverter.UInt16BitsToHalf(
-                    pixels[(((y * bitmap.Width) + x) * 4) + 3]);
+                bool expected =
+                    recoveredDivisor > 0 && local.X >= 0 && local.X <= width && local.Y >= 0 && local.Y <= height;
+                float alpha = (float)BitConverter.UInt16BitsToHalf(pixels[(((y * bitmap.Width) + x) * 4) + 3]);
                 bool actual = alpha > 0.5f;
-                if (expected) analyticCovered++;
-                if (expected && !actual) missing++;
-                if (expected == actual) agreeing++;
+                if (expected)
+                    analyticCovered++;
+                if (expected && !actual)
+                    missing++;
+                if (expected == actual)
+                    agreeing++;
             }
         }
 
-        return new AnalyticAgreement(
-            analyticCovered, missing, (double)agreeing / (bitmap.Width * bitmap.Height));
+        return new AnalyticAgreement(analyticCovered, missing, (double)agreeing / (bitmap.Width * bitmap.Height));
     }
 
     /// <summary>
@@ -181,7 +205,12 @@ public sealed class PerspectiveNearPlaneCrossingTests
     /// <paramref name="declared"/> becomes, and reports how much of each half the render actually drew.
     /// </summary>
     private static NearPlaneResidual MeasureResidual(
-        Bitmap bitmap, Matrix matrix, float width, float height, Rect declared)
+        Bitmap bitmap,
+        Matrix matrix,
+        float width,
+        float height,
+        Rect declared
+    )
     {
         Matrix inverse = matrix.Invert();
         // The planner rasterizes the declared bounds with a one-pixel apron, so that column is drawn too.
@@ -204,25 +233,25 @@ public sealed class PerspectiveNearPlaneCrossingTests
                 if (local.X < 0 || local.X > width || local.Y < 0 || local.Y > height)
                     continue;
 
-                float alpha = (float)BitConverter.UInt16BitsToHalf(
-                    pixels[(((y * bitmap.Width) + x) * 4) + 3]);
+                float alpha = (float)BitConverter.UInt16BitsToHalf(pixels[(((y * bitmap.Width) + x) * 4) + 3]);
                 bool rendered = alpha > 0.5f;
                 bool covered = clip.Contains(new PixelPoint(x, y));
                 if (covered)
                 {
                     insideDeclared++;
-                    if (!rendered) insideDeclaredMissing++;
+                    if (!rendered)
+                        insideDeclaredMissing++;
                 }
                 else
                 {
                     outsideDeclared++;
-                    if (rendered) outsideDeclaredRendered++;
+                    if (rendered)
+                        outsideDeclaredRendered++;
                 }
             }
         }
 
-        return new NearPlaneResidual(
-            insideDeclared, insideDeclaredMissing, outsideDeclared, outsideDeclaredRendered);
+        return new NearPlaneResidual(insideDeclared, insideDeclaredMissing, outsideDeclared, outsideDeclaredRendered);
     }
 
     private static int LeftmostCoveredColumn(Bitmap bitmap)
@@ -251,5 +280,6 @@ public sealed class PerspectiveNearPlaneCrossingTests
         int InsideDeclared,
         int InsideDeclaredMissing,
         int OutsideDeclared,
-        int OutsideDeclaredRendered);
+        int OutsideDeclaredRendered
+    );
 }

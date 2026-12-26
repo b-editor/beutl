@@ -27,14 +27,19 @@ public sealed class FFmpegReaderVideoSeekTests
         var controller = FFmpegTestHelpers.CreateController(_path, size, rate, 44100, 2);
         controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
         controller.VideoSettings.Format.Value = (int)AVPixelFormat.AV_PIX_FMT_YUV420P;
-        controller.VideoSettings.Options.Value.Add(new("x264-params", "keyint=50:min-keyint=50:scenecut=0:bframes=3:b-adapt=0"));
+        controller.VideoSettings.Options.Value.Add(
+            new("x264-params", "keyint=50:min-keyint=50:scenecut=0:bframes=3:b-adapt=0")
+        );
         using var frames = new GradientFrameProvider(150, rate, size.Width, size.Height);
         using var samples = new EmptySampleProvider();
         await controller.Encode(frames, samples, CancellationToken.None);
 
         using var demuxer = MediaDemuxer.Open(_path);
-        Assert.That(demuxer.First(s => s.CodecparRef.codec_type == AVMediaType.AVMEDIA_TYPE_VIDEO)
-            .CodecparRef.video_delay, Is.GreaterThan(0), "the fixture must contain reordered B frames");
+        Assert.That(
+            demuxer.First(s => s.CodecparRef.codec_type == AVMediaType.AVMEDIA_TYPE_VIDEO).CodecparRef.video_delay,
+            Is.GreaterThan(0),
+            "the fixture must contain reordered B frames"
+        );
     }
 
     [OneTimeTearDown]
@@ -59,14 +64,21 @@ public sealed class FFmpegReaderVideoSeekTests
         settings.ThreadCount.Value = 1;
         using var exact = new FFmpegReader(_path, options, settings);
         using var thumbnail = new FFmpegReader(_path, options, settings);
-        Assert.That(thumbnail.VideoInfo.FrameSize, Is.EqualTo(new PixelSize(96, 64)), "slot layout uses source dimensions");
+        Assert.That(
+            thumbnail.VideoInfo.FrameSize,
+            Is.EqualTo(new PixelSize(96, 64)),
+            "slot layout uses source dimensions"
+        );
         byte[] keyframe = Read(exact, 50, false);
         byte[] target = Read(exact, 60, false);
         Assert.That(target, Is.Not.EqualTo(keyframe), "the fixture distinguishes keyframe and exact reads");
         Assert.That(Read(thumbnail, 60, true), Is.EqualTo(keyframe));
         Assert.That(Read(thumbnail, 60, false), Is.EqualTo(target));
-        Assert.That(Read(thumbnail, 85, true), Is.EqualTo(Read(exact, 85, false)),
-            "a distant keyframe falls back to the accurate frame");
+        Assert.That(
+            Read(thumbnail, 85, true),
+            Is.EqualTo(Read(exact, 85, false)),
+            "a distant keyframe falls back to the accurate frame"
+        );
 
         static byte[] Read(FFmpegReader reader, int frame, bool allowKeyframe)
         {
@@ -99,7 +111,12 @@ public sealed class FFmpegReaderVideoSeekTests
         var options = new MediaOptions(MediaMode.Video)
         {
             Deinterlace = deinterlace
-                ? new(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto, DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field)
+                ? new(
+                    DeinterlaceMode.On,
+                    DeinterlaceFieldOrder.Auto,
+                    DeinterlaceMethod.Bwdif,
+                    DeinterlaceFrameRateMode.Field
+                )
                 : default,
         };
         List<byte[]> expected = ReadSequentialFrames(path, settings, options);
@@ -123,33 +140,49 @@ public sealed class FFmpegReaderVideoSeekTests
             byte* data = memory.AcquirePointer();
             try
             {
-                Assert.That(new ReadOnlySpan<byte>(data + offset, slotSize).SequenceEqual(expected[frame]),
-                    Is.True, $"shared pixels at frame {frame}");
+                Assert.That(
+                    new ReadOnlySpan<byte>(data + offset, slotSize).SequenceEqual(expected[frame]),
+                    Is.True,
+                    $"shared pixels at frame {frame}"
+                );
             }
-            finally { memory.ReleasePointer(); }
+            finally
+            {
+                memory.ReleasePointer();
+            }
         }
 
         void WaitForPrefetch(params int[] frames)
         {
-            bool ready = SpinWait.SpinUntil(() =>
-            {
-                if (!gate.Wait(TimeSpan.FromMilliseconds(50)))
-                    return false;
-                byte* data = memory.AcquirePointer();
-                try
+            bool ready = SpinWait.SpinUntil(
+                () =>
                 {
-                    foreach (int frame in frames)
+                    if (!gate.Wait(TimeSpan.FromMilliseconds(50)))
+                        return false;
+                    byte* data = memory.AcquirePointer();
+                    try
                     {
-                        bool found = false;
-                        for (int slot = 0; slot < 4; slot++)
-                            found |= new ReadOnlySpan<byte>(data + slot * slotSize, slotSize).SequenceEqual(expected[frame]);
-                        if (!found) return false;
-                    }
+                        foreach (int frame in frames)
+                        {
+                            bool found = false;
+                            for (int slot = 0; slot < 4; slot++)
+                                found |= new ReadOnlySpan<byte>(data + slot * slotSize, slotSize).SequenceEqual(
+                                    expected[frame]
+                                );
+                            if (!found)
+                                return false;
+                        }
 
-                    return true;
-                }
-                finally { memory.ReleasePointer(); gate.Release(); }
-            }, TimeSpan.FromSeconds(5));
+                        return true;
+                    }
+                    finally
+                    {
+                        memory.ReleasePointer();
+                        gate.Release();
+                    }
+                },
+                TimeSpan.FromSeconds(5)
+            );
             Assert.That(ready, Is.True, $"prefetched frames {string.Join(", ", frames)}");
         }
 
@@ -183,7 +216,11 @@ public sealed class FFmpegReaderVideoSeekTests
         {
             Assert.That(seeking.ReadVideo(frame, out var image), Is.True, $"seek frame {frame}");
             using (image)
-                Assert.That(image!.Value.GetPixelSpan().SequenceEqual(expected[frame]), Is.True, $"pixels at frame {frame}");
+                Assert.That(
+                    image!.Value.GetPixelSpan().SequenceEqual(expected[frame]),
+                    Is.True,
+                    $"pixels at frame {frame}"
+                );
         }
 
         Assert.That(seeking.ReadVideo(expected.Count, out _), Is.False, "EOF");
@@ -195,7 +232,11 @@ public sealed class FFmpegReaderVideoSeekTests
         }
     }
 
-    private static List<byte[]> ReadSequentialFrames(string path, FFmpegDecodingSettings settings, MediaOptions? options = null)
+    private static List<byte[]> ReadSequentialFrames(
+        string path,
+        FFmpegDecodingSettings settings,
+        MediaOptions? options = null
+    )
     {
         var expected = new List<byte[]>();
         using (var sequential = new FFmpegReader(path, options ?? new MediaOptions(MediaMode.Video), settings))

@@ -92,8 +92,10 @@ internal sealed class InMemoryKeyChip : IKeyChip
 
         public override bool VerifyHash(byte[] hash, byte[] signature) => _key!.VerifyHash(hash, signature);
 
-        public override ECParameters ExportParameters(bool includePrivateParameters)
-            => includePrivateParameters ? throw new CryptographicException("Not from a chip.") : _key!.ExportParameters(false);
+        public override ECParameters ExportParameters(bool includePrivateParameters) =>
+            includePrivateParameters
+                ? throw new CryptographicException("Not from a chip.")
+                : _key!.ExportParameters(false);
 
         protected override void Dispose(bool disposing)
         {

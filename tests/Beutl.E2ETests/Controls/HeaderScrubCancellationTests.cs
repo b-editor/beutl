@@ -22,15 +22,37 @@ public class HeaderScrubCancellationTests
     private static readonly EditorCase[] s_editors =
     [
         new("Number", () => new NumberEditor<int> { Header = "N" }, e => ((NumberEditor<int>)e).Value),
-        new("Rational", () => new RationalEditor { Header = "R", Value = new Rational(30, 1) }, e => ((RationalEditor)e).Value),
-        new("Vector2", () => new Vector2Editor<int> { Header = "V2" },
-            e => (((Vector2Editor<int>)e).FirstValue, ((Vector2Editor<int>)e).SecondValue)),
-        new("Vector3", () => new Vector3Editor<float> { Header = "V3" },
-            e => (((Vector3Editor<float>)e).FirstValue, ((Vector3Editor<float>)e).SecondValue,
-                ((Vector3Editor<float>)e).ThirdValue)),
-        new("Vector4", () => new Vector4Editor<float> { Header = "V4" },
-            e => (((Vector4Editor<float>)e).FirstValue, ((Vector4Editor<float>)e).SecondValue,
-                ((Vector4Editor<float>)e).ThirdValue, ((Vector4Editor<float>)e).FourthValue)),
+        new(
+            "Rational",
+            () => new RationalEditor { Header = "R", Value = new Rational(30, 1) },
+            e => ((RationalEditor)e).Value
+        ),
+        new(
+            "Vector2",
+            () => new Vector2Editor<int> { Header = "V2" },
+            e => (((Vector2Editor<int>)e).FirstValue, ((Vector2Editor<int>)e).SecondValue)
+        ),
+        new(
+            "Vector3",
+            () => new Vector3Editor<float> { Header = "V3" },
+            e =>
+                (
+                    ((Vector3Editor<float>)e).FirstValue,
+                    ((Vector3Editor<float>)e).SecondValue,
+                    ((Vector3Editor<float>)e).ThirdValue
+                )
+        ),
+        new(
+            "Vector4",
+            () => new Vector4Editor<float> { Header = "V4" },
+            e =>
+                (
+                    ((Vector4Editor<float>)e).FirstValue,
+                    ((Vector4Editor<float>)e).SecondValue,
+                    ((Vector4Editor<float>)e).ThirdValue,
+                    ((Vector4Editor<float>)e).FourthValue
+                )
+        ),
     ];
 
     private PointerLockScope? _pointerLock;
@@ -132,7 +154,11 @@ public class HeaderScrubCancellationTests
             Pointer = Host.PressAndDrag(_header, _offset);
             _dragged = editorCase.Read(Host.Editor);
             Assert.That(_dragged, Is.Not.EqualTo(_initial), "precondition: the drag changed the value");
-            Assert.That(HeaderScrubGesture.ActiveCount, Is.EqualTo(_activeBefore + 1), "precondition: the scrub hid the cursor");
+            Assert.That(
+                HeaderScrubGesture.ActiveCount,
+                Is.EqualTo(_activeBefore + 1),
+                "precondition: the scrub hid the cursor"
+            );
         }
 
         public EditorTestHost<PropertyEditor> Host { get; }
@@ -144,7 +170,10 @@ public class HeaderScrubCancellationTests
         public void MoveOverHeader(RawInputModifiers modifiers)
         {
             _offset += 40;
-            Point? point = _header.TranslatePoint(new Point(_header.Bounds.Width / 2 + _offset, _header.Bounds.Height / 2), Host.Window);
+            Point? point = _header.TranslatePoint(
+                new Point(_header.Bounds.Width / 2 + _offset, _header.Bounds.Height / 2),
+                Host.Window
+            );
             Host.Window.MouseMove(point ?? default, modifiers);
             HeadlessTestHelpers.Settle();
         }

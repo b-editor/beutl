@@ -44,10 +44,12 @@ public sealed class LoadDevelopmentExtensionTaskTests
             restricted: false,
             package =>
             {
-                if (package == broken) throw new InvalidOperationException("Broken build.");
+                if (package == broken)
+                    throw new InvalidOperationException("Broken build.");
                 loaded.Add(package);
             },
-            failures => shown = failures);
+            failures => shown = failures
+        );
 
         await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -62,13 +64,15 @@ public sealed class LoadDevelopmentExtensionTaskTests
         IReadOnlyList<LocalPackage> packages,
         bool restricted,
         Action<LocalPackage> load,
-        Action<IReadOnlyList<(LocalPackage, Exception)>> showFailures)
-        => new(
+        Action<IReadOnlyList<(LocalPackage, Exception)>> showFailures
+    ) =>
+        new(
             () => packages,
             package => new PreparedPackage(package, [], null, []),
             () => Task.CompletedTask,
             prepared => load(prepared.Package),
             () => Task.FromResult(restricted),
             showFailures,
-            NullLogger.Instance);
+            NullLogger.Instance
+        );
 }

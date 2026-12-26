@@ -34,7 +34,7 @@ internal sealed class PropertyLinkSelectionOverlay : Border
             IsVisible = false,
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(2, 1),
-            [!Border.BackgroundProperty] = new DynamicResourceExtension("SubtleFillColorSecondaryBrush")
+            [!Border.BackgroundProperty] = new DynamicResourceExtension("SubtleFillColorSecondaryBrush"),
         };
         Child = _highlight;
 

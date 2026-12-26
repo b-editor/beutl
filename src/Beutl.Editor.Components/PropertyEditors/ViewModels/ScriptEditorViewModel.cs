@@ -22,9 +22,10 @@ public sealed class ScriptEditorViewModel : ValueEditorViewModel<string?>
             .Subscribe(result =>
             {
                 CompileError.Value = result.Status == ScriptCompilationStatus.Failed ? result.Error : null;
-                ValidationNotice.Value = result.Status == ScriptCompilationStatus.Unavailable
-                    ? MessageStrings.ScriptValidationUnavailable
-                    : null;
+                ValidationNotice.Value =
+                    result.Status == ScriptCompilationStatus.Unavailable
+                        ? MessageStrings.ScriptValidationUnavailable
+                        : null;
             })
             .DisposeWith(Disposables);
     }

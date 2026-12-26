@@ -38,8 +38,10 @@ public sealed class TrackMatteTests
         using var render = new SceneRender(scene);
         using Bitmap bitmap = render.Draw();
         Assert.That(Pixel(bitmap, 8, 16).A, Is.EqualTo(expected).Within(2));
-        Assert.That(Pixel(bitmap, 48, 16).A,
-            Is.EqualTo(mode is MatteMode.InvertedAlpha or MatteMode.InvertedLuma ? 255 : 0));
+        Assert.That(
+            Pixel(bitmap, 48, 16).A,
+            Is.EqualTo(mode is MatteMode.InvertedAlpha or MatteMode.InvertedLuma ? 255 : 0)
+        );
     }
 
     [TestCase(MatteMode.Alpha, 0)]
@@ -98,7 +100,11 @@ public sealed class TrackMatteTests
     [TestCase(MatteSourceKind.Above, 4, 1, 3)]
     [TestCase(MatteSourceKind.Below, 8, 11, 9)]
     public void RelativeSources_SkipEmptyLayers_AndSwitchAtClipBoundaries(
-        MatteSourceKind kind, int nearLayer, int farLayer, int movedLayer)
+        MatteSourceKind kind,
+        int nearLayer,
+        int farLayer,
+        int movedLayer
+    )
     {
         var scene = new Scene(Width, Height, string.Empty);
         Element near = Add(scene, nearLayer, Rect(Colors.White, Width / 2));
@@ -148,7 +154,12 @@ public sealed class TrackMatteTests
         Element target = Add(scene, 6, Rect(Colors.Blue));
         target.Length.Value = Seconds(2);
         target.MatteMode.Value = MatteMode.Alpha;
-        var incoming = new Element { ZIndex = { Value = 6 }, Start = { Value = Seconds(2) }, Length = { Value = Seconds(2) } };
+        var incoming = new Element
+        {
+            ZIndex = { Value = 6 },
+            Start = { Value = Seconds(2) },
+            Length = { Value = Seconds(2) },
+        };
         incoming.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = Seconds(1) } };
         scene.Children.Add(incoming);
         using var render = new SceneRender(scene);
@@ -163,11 +174,19 @@ public sealed class TrackMatteTests
         (Scene scene, Element source, _) = CreateScene(MatteMode.Alpha, Colors.White);
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 16 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = Seconds(1) }, Value = { Value = 64 }, Easing = { Value = new LinearEasing() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = Seconds(1) },
+                Value = { Value = 64 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         ((RectShape)source.Objects[0]).Width.SetKeyFrameAnimation(animation);
         using var preview = new SceneRender(scene);
         using var delivery = new SceneRender(scene, RenderIntent.Delivery);
-        for (int i = 0; i < 6; i++) preview.Draw().Dispose();
+        for (int i = 0; i < 6; i++)
+            preview.Draw().Dispose();
         Assert.That(HasCachedNode(preview.Root), Is.True, "exercise invalidation after persistent node caching");
         using Bitmap early = preview.Draw();
         using Bitmap late = preview.Draw(Seconds(1));
@@ -233,7 +252,11 @@ public sealed class TrackMatteTests
 
     [TestCase(MatteSourceKind.Above, 2, 0)]
     [TestCase(MatteSourceKind.Below, 8, 10)]
-    public void ReplayedRelativeMatte_ReselectsTheSourceAtTheAdjustedTime(MatteSourceKind kind, int nearLayer, int farLayer)
+    public void ReplayedRelativeMatte_ReselectsTheSourceAtTheAdjustedTime(
+        MatteSourceKind kind,
+        int nearLayer,
+        int farLayer
+    )
     {
         var scene = new Scene(Width, Height, string.Empty);
         Element far = Add(scene, farLayer, Rect(Colors.White));
@@ -269,7 +292,11 @@ public sealed class TrackMatteTests
         scene.Children.Remove(far);
         scene.Children.Remove(near);
         using Bitmap absent = preview.Draw();
-        Assert.That(Pixel(absent, 8, 16).A, Is.Zero, "an absent source or a cycle through the importing portal supplies no matte");
+        Assert.That(
+            Pixel(absent, 8, 16).A,
+            Is.Zero,
+            "an absent source or a cycle through the importing portal supplies no matte"
+        );
     }
 
     [Test]
@@ -282,7 +309,8 @@ public sealed class TrackMatteTests
         RectShape background = Rect(Colors.Red);
         Add(scene, -1, background);
         using var render = new SceneRender(scene);
-        for (int frame = 0; frame < 6; frame++) render.Draw().Dispose();
+        for (int frame = 0; frame < 6; frame++)
+            render.Draw().Dispose();
         using Bitmap first = render.Draw();
         Assert.That(Pixel(first, 8, 16).A, Is.EqualTo(127).Within(2));
         // The working surface is linear; half intensity becomes about 188 in the sRGB snapshot.
@@ -304,12 +332,18 @@ public sealed class TrackMatteTests
         second.MatteMode.Value = MatteMode.Alpha;
         using var render = new SceneRender(scene);
         render.Update(MediaTime.Zero);
-        using var request = new RenderRequest(new RenderRequestOptions(RenderIntent.Preview,
-            RenderRequestPurpose.Frame, targetDomain: new Rect(0, 0, Width, Height)));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain: new Rect(0, 0, Width, Height)
+            )
+        );
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(render.Root);
-        RenderFragmentId?[] sourceIds = graph.Fragments
-            .Where(f => f.Payload is BlendRenderFragmentPayload { BlendMode: BlendMode.DstIn })
-            .Select(f => f.Inputs[0].Id).ToArray();
+        RenderFragmentId?[] sourceIds = graph
+            .Fragments.Where(f => f.Payload is BlendRenderFragmentPayload { BlendMode: BlendMode.DstIn })
+            .Select(f => f.Inputs[0].Id)
+            .ToArray();
         Assert.That(sourceIds, Has.Length.EqualTo(2));
         Assert.That(sourceIds.Distinct().Count(), Is.EqualTo(1));
         using Bitmap first = render.Draw();
@@ -352,15 +386,21 @@ public sealed class TrackMatteTests
         {
             using Bitmap bitmap = render.Draw(Seconds(time));
             Assert.That(Pixel(bitmap, 8, 16).A, Is.EqualTo(255), $"both sides supply the matte at {time}");
-            Assert.That(Pixel(bitmap, 24, 16).A,
+            Assert.That(
+                Pixel(bitmap, 24, 16).A,
                 Is.EqualTo(hideOutgoing ? incomingAlpha : 255 - incomingAlpha).Within(2),
-                $"only the visible side contributes to output at {time}");
+                $"only the visible side contributes to output at {time}"
+            );
         }
 
         outgoing.IsVisibleInOutput.Value = incoming.IsVisibleInOutput.Value = false;
         incoming.EnterTransition.Value = new DipToColorTransition { Duration = { Value = Seconds(0.5) } };
         using Bitmap hidden = render.Draw(Seconds(2));
-        Assert.That(Pixel(hidden, 24, 16).A, Is.Zero, "a transition must not draw its color when both sides are hidden");
+        Assert.That(
+            Pixel(hidden, 24, 16).A,
+            Is.Zero,
+            "a transition must not draw its color when both sides are hidden"
+        );
     }
 
     [Test]
@@ -425,12 +465,14 @@ public sealed class TrackMatteTests
     {
         (Scene scene, Element source, _) = CreateScene(MatteMode.Alpha, Colors.White);
         source.Objects.Clear();
-        source.Objects.Add(new TextBlock
-        {
-            Text = { Value = "MATTE" },
-            Size = { Value = 15 },
-            FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
-        });
+        source.Objects.Add(
+            new TextBlock
+            {
+                Text = { Value = "MATTE" },
+                Size = { Value = 15 },
+                FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
+            }
+        );
         using var render = new SceneRender(scene, RenderIntent.Delivery);
         using Bitmap bitmap = render.Draw();
         int ink = 0;
@@ -438,8 +480,13 @@ public sealed class TrackMatteTests
         for (int y = 0; y < Height; y++)
             foreach (Bgra8888 pixel in bitmap.GetRow<Bgra8888>(y))
             {
-                if (pixel.A > 200) { ink++; Assert.That(pixel.B, Is.EqualTo(255).Within(1)); }
-                if (pixel.A == 0) clear++;
+                if (pixel.A > 200)
+                {
+                    ink++;
+                    Assert.That(pixel.B, Is.EqualTo(255).Within(1));
+                }
+                if (pixel.A == 0)
+                    clear++;
             }
         Assert.That(ink, Is.GreaterThan(20));
         Assert.That(clear, Is.GreaterThan(Width * Height / 2));
@@ -462,7 +509,12 @@ public sealed class TrackMatteTests
             (Scene scene, Element source, Element target) = CreateScene(mode, Color.FromArgb(128, 255, 0, 0));
             var shape = (RectShape)target.Objects[0];
             using var preview = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
-            using SceneRenderer delivery = ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()), renderScale: 1);
+            using SceneRenderer delivery = ExportRendererFactory.Create(
+                scene,
+                TestFonts.Manager,
+                new DecoderRegistry(new()),
+                renderScale: 1
+            );
             for (int frame = 0; frame < 2; frame++)
             {
                 ((RectShape)source.Objects[0]).Width.Value = frame == 0 ? Width / 2 : Width;
@@ -471,8 +523,16 @@ public sealed class TrackMatteTests
                 delivery.Render(delivery.Compositor.EvaluateGraphics(Seconds(frame)));
                 using Bitmap previewSnapshot = preview.Snapshot();
                 using Bitmap deliverySnapshot = delivery.Snapshot();
-                using Bitmap a = previewSnapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
-                using Bitmap b = deliverySnapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+                using Bitmap a = previewSnapshot.Convert(
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Unpremul,
+                    BitmapColorSpace.Srgb
+                );
+                using Bitmap b = deliverySnapshot.Convert(
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Unpremul,
+                    BitmapColorSpace.Srgb
+                );
                 for (int y = 0; y < Height; y++)
                     Assert.That(a.GetRow<Bgra8888>(y).ToArray(), Is.EqualTo(b.GetRow<Bgra8888>(y).ToArray()));
                 Assert.That(preview.HitTest(composition, new Point(8, 16)), Is.SameAs(shape));
@@ -485,21 +545,30 @@ public sealed class TrackMatteTests
             shape.Width.Value = 16;
             CompositionFrame smallTarget = preview.Compositor.EvaluateGraphics(Seconds(1));
             preview.Render(smallTarget);
-            Assert.That(preview.HitTest(smallTarget, new Point(24, 16)), Is.SameAs(background),
-                "a matte's pixels must not block selection of the layers behind an empty part of its target");
+            Assert.That(
+                preview.HitTest(smallTarget, new Point(24, 16)),
+                Is.SameAs(background),
+                "a matte's pixels must not block selection of the layers behind an empty part of its target"
+            );
 
             target.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = Seconds(1) } };
             CompositionFrame transitioning = preview.Compositor.EvaluateGraphics(Seconds(0.5));
             preview.Render(transitioning);
             Assert.That(preview.HitTest(transitioning, new Point(8, 16)), Is.SameAs(shape));
-            Assert.That(preview.HitTest(transitioning, new Point(24, 16)), Is.SameAs(background),
-                "transition selection must not return a synthetic matte presenter");
+            Assert.That(
+                preview.HitTest(transitioning, new Point(24, 16)),
+                Is.SameAs(background),
+                "transition selection must not return a synthetic matte presenter"
+            );
 
             target.EnterTransition.Value = new DipToColorTransition { Duration = { Value = Seconds(1) } };
             CompositionFrame fill = preview.Compositor.EvaluateGraphics(Seconds(0.5));
             preview.Render(fill);
-            Assert.That(preview.HitTest(fill, new Point(24, 16)), Is.SameAs(shape),
-                "the transition's own fill still selects the document's matted content");
+            Assert.That(
+                preview.HitTest(fill, new Point(24, 16)),
+                Is.SameAs(shape),
+                "the transition's own fill still selects the document's matted content"
+            );
         });
     }
 
@@ -519,7 +588,8 @@ public sealed class TrackMatteTests
         Assert.That(target.MatteMode.Value, Is.EqualTo(MatteMode.None));
         Assert.That(harness.History.Redo(), Is.True);
         service.SetVisibleInOutput(target, false);
-        var restored = (Element)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(target), typeof(Element));
+        var restored = (Element)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(target), typeof(Element));
         Assert.That(restored.MatteSourceZIndex.Value, Is.EqualTo(0));
         Assert.That(restored.MatteMode.Value, Is.EqualTo(MatteMode.InvertedLuma));
         Assert.That(restored.IsVisibleInOutput.Value, Is.False);
@@ -537,7 +607,8 @@ public sealed class TrackMatteTests
     {
         using var harness = new SceneHistoryHarness("relative-track-matte");
         Element target = harness.AddElement(MediaTime.Zero, Seconds(4), 2);
-        foreach (int layer in new[] { 0, 3, 5 }) harness.AddElement(MediaTime.Zero, Seconds(4), layer);
+        foreach (int layer in new[] { 0, 3, 5 })
+            harness.AddElement(MediaTime.Zero, Seconds(4), layer);
         var service = new ElementAttributeService(harness.History);
         harness.History.Commit("Setup");
         Assert.That(target.MatteSourceKind.Value, Is.EqualTo(MatteSourceKind.Above));
@@ -549,16 +620,25 @@ public sealed class TrackMatteTests
         Assert.That(target.MatteSourceKind.Value, Is.EqualTo(MatteSourceKind.Above));
         Assert.That(target.MatteMode.Value, Is.EqualTo(MatteMode.None));
         Assert.That(harness.History.Redo(), Is.True);
-        var restored = (Element)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(target), typeof(Element));
+        var restored = (Element)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(target), typeof(Element));
         Assert.That(restored.MatteSourceKind.Value, Is.EqualTo(kind));
-        Assert.That(restored.GetMatteSourceZIndex(harness.Scene, MediaTime.Zero), Is.EqualTo(kind == MatteSourceKind.Above ? 0 : 3));
+        Assert.That(
+            restored.GetMatteSourceZIndex(harness.Scene, MediaTime.Zero),
+            Is.EqualTo(kind == MatteSourceKind.Above ? 0 : 3)
+        );
 
         new LayerMoveService(harness.History).ApplyMove(harness.Scene, 2, 4, [target]);
         Assert.That(target.MatteSourceKind.Value, Is.EqualTo(kind));
-        Assert.That(target.GetMatteSourceZIndex(harness.Scene, MediaTime.Zero), Is.EqualTo(kind == MatteSourceKind.Above ? 2 : 5));
+        Assert.That(
+            target.GetMatteSourceZIndex(harness.Scene, MediaTime.Zero),
+            Is.EqualTo(kind == MatteSourceKind.Above ? 2 : 5)
+        );
         Assert.That(harness.History.Undo(), Is.True);
-        Assert.That(target.GetMatteSourceZIndex(harness.Scene, MediaTime.Zero),
-            Is.EqualTo(restored.GetMatteSourceZIndex(harness.Scene, MediaTime.Zero)));
+        Assert.That(
+            target.GetMatteSourceZIndex(harness.Scene, MediaTime.Zero),
+            Is.EqualTo(restored.GetMatteSourceZIndex(harness.Scene, MediaTime.Zero))
+        );
     }
 
     [TestCase(null)]
@@ -595,24 +675,28 @@ public sealed class TrackMatteTests
         return element;
     }
 
-    private static RectShape Rect(Color color, int width = Width) => new()
-    {
-        Width = { Value = width },
-        Height = { Value = Height },
-        Fill = { Value = new SolidColorBrush(color) },
-        AlignmentX = { Value = AlignmentX.Left },
-        AlignmentY = { Value = AlignmentY.Top },
-    };
+    private static RectShape Rect(Color color, int width = Width) =>
+        new()
+        {
+            Width = { Value = width },
+            Height = { Value = Height },
+            Fill = { Value = new SolidColorBrush(color) },
+            AlignmentX = { Value = AlignmentX.Left },
+            AlignmentY = { Value = AlignmentY.Top },
+        };
 
     private static bool HasCachedNode(RenderNode node)
     {
-        if (node.Cache.IsCached) return true;
+        if (node.Cache.IsCached)
+            return true;
         foreach (RenderNode child in node.ChildNodes)
-            if (HasCachedNode(child)) return true;
+            if (HasCachedNode(child))
+                return true;
         return false;
     }
 
     private static Bgra8888 Pixel(Bitmap bitmap, int x, int y) => bitmap.GetRow<Bgra8888>(y)[x];
+
     private static MediaTime Seconds(double value) => MediaTime.FromSeconds(value);
 
     private sealed class SceneRender : IDisposable
@@ -627,13 +711,18 @@ public sealed class TrackMatteTests
         {
             _compositor = new SceneCompositor(scene, TestFonts.RenderServices);
             _canvas = new ImmediateCanvas(_target, intent);
-            _renderer = new RenderNodeRenderer(Root, new RenderNodeRenderRequest
-            {
-                Intent = intent,
-                TargetDomain = new Rect(0, 0, Width, Height),
-                Purpose = RenderRequestPurpose.Frame,
-                CacheOptions = intent == RenderIntent.Preview ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled,
-            }, new CpuRenderTargetFactory());
+            _renderer = new RenderNodeRenderer(
+                Root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = intent,
+                    TargetDomain = new Rect(0, 0, Width, Height),
+                    Purpose = RenderRequestPurpose.Frame,
+                    CacheOptions =
+                        intent == RenderIntent.Preview ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled,
+                },
+                new CpuRenderTargetFactory()
+            );
         }
 
         public void Update(MediaTime time)
@@ -641,7 +730,8 @@ public sealed class TrackMatteTests
             CompositionFrame frame = _compositor.EvaluateGraphics(time);
             using var context = new GraphicsContext2D(Root, new Size(Width, Height));
             context.Clear();
-            foreach (Drawable.Resource drawable in frame.Objects.OfType<Drawable.Resource>()) context.DrawDrawable(drawable);
+            foreach (Drawable.Resource drawable in frame.Objects.OfType<Drawable.Resource>())
+                context.DrawDrawable(drawable);
         }
 
         public Bitmap Draw(MediaTime time = default)

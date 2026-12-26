@@ -10,7 +10,12 @@ public static class ExpandTransitionHelper
     public static readonly TimeSpan ListItemDuration = TimeSpan.FromMilliseconds(167);
 
     // Opening fades the content in as it moves down into place; closing fades it out quickly before it goes.
-    public static IDisposable Attach(ToggleButton toggle, Visual content, TimeSpan? duration = null, Func<bool>? canShow = null)
+    public static IDisposable Attach(
+        ToggleButton toggle,
+        Visual content,
+        TimeSpan? duration = null,
+        Func<bool>? canShow = null
+    )
     {
         TimeSpan revealDuration = duration ?? DefaultDuration;
 
@@ -30,12 +35,14 @@ public static class ExpandTransitionHelper
         void OnAttached(object? sender, VisualTreeAttachmentEventArgs e) => HideIfCollapsed();
 
         content.AttachedToVisualTree += OnAttached;
-        IDisposable shown = content.GetObservable(Visual.IsVisibleProperty)
+        IDisposable shown = content
+            .GetObservable(Visual.IsVisibleProperty)
             .Skip(1)
             .Where(visible => visible)
             .Subscribe(_ => HideIfCollapsed());
 
-        IDisposable subscription = toggle.GetObservable(ToggleButton.IsCheckedProperty)
+        IDisposable subscription = toggle
+            .GetObservable(ToggleButton.IsCheckedProperty)
             .Subscribe(v =>
             {
                 if (v == true && canShow?.Invoke() != false)

@@ -21,11 +21,13 @@ public sealed class BundledFontFallbackTests
     private const string Latin = "Ag";
     private const string Cjk = "\u6F22\u5B57";
     private const string Emoji = "\U0001F600";
+
     // MAN, ZWJ, WOMAN, ZWJ, GIRL: one family glyph.
     private const string ZwjSequence = "\U0001F468\u200D\U0001F469\u200D\U0001F467";
 
     private string _root = null!;
     private FileSessionSource? _source;
+
     // The opened project's scope of TestFonts.Manager, which resolves its bundled fonts.
     private FontManager _projectFonts = null!;
 
@@ -34,12 +36,21 @@ public sealed class BundledFontFallbackTests
     {
         _root = Directory.CreateTempSubdirectory("beutl-agent-bundled-fonts-").FullName;
         string fontDirectory = Directory.CreateDirectory(Path.Combine(_root, "resources", "fonts")).FullName;
-        using (Stream input = typeof(BundledFontFallbackTests).Assembly.GetManifestResourceStream("LatinOnlyFontFixture.ttf")!)
+        using (
+            Stream input = typeof(BundledFontFallbackTests).Assembly.GetManifestResourceStream(
+                "LatinOnlyFontFixture.ttf"
+            )!
+        )
         using (Stream output = File.Create(Path.Combine(fontDirectory, "latin.ttf")))
             input.CopyTo(output);
         string path = Path.Combine(_root, "project.bep");
         using (var creator = new FileSessionSource(TestFonts.Manager))
-            TestWorkspace.CreateFileSession(creator, new ProjectCreateOptions(path, 64, 64, new Rational(30), TimeSpan.FromSeconds(1))).Save(skipConflictCheck: true);
+            TestWorkspace
+                .CreateFileSession(
+                    creator,
+                    new ProjectCreateOptions(path, 64, 64, new Rational(30), TimeSpan.FromSeconds(1))
+                )
+                .Save(skipConflictCheck: true);
         _source = new FileSessionSource(TestFonts.Manager);
         _projectFonts = _source.OpenProject(path).Fonts;
 
@@ -86,8 +97,13 @@ public sealed class BundledFontFallbackTests
             Assert.That(TestFonts.Manager.IsRegistered(s_emojiFont), Is.True);
             foreach (string name in expected)
             {
-                Assert.That(TestFonts.Manager.GetTypefaces(new FontFamily(name)).Select(typeface => typeface.Weight),
-                    Is.SupersetOf(new[] { FontWeight.Regular, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold }), name);
+                Assert.That(
+                    TestFonts.Manager.GetTypefaces(new FontFamily(name)).Select(typeface => typeface.Weight),
+                    Is.SupersetOf(
+                        new[] { FontWeight.Regular, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold }
+                    ),
+                    name
+                );
             }
         });
     }
@@ -133,24 +149,33 @@ public sealed class BundledFontFallbackTests
         var scene = new Scene(640, 160, "bundled-fonts")
         {
             Duration = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var element = new Element
         {
             Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(dir, "element.belm"))
+            Uri = new Uri(Path.Combine(dir, "element.belm")),
         };
-        element.AddObject(new TextBlock
-        {
-            Text = { Value = $"{Latin} {Cjk} {Emoji} {ZwjSequence}" },
-            FontFamily = { Value = s_projectFont },
-            Size = { Value = 64 },
-            Fill = { Value = new SolidColorBrush(Colors.White) }
-        });
+        element.AddObject(
+            new TextBlock
+            {
+                Text = { Value = $"{Latin} {Cjk} {Emoji} {ZwjSequence}" },
+                FontFamily = { Value = s_projectFont },
+                Size = { Value = 64 },
+                Fill = { Value = new SolidColorBrush(Colors.White) },
+            }
+        );
         scene.Children.Add(element);
         string output = Path.Combine(dir, "bundled-fonts.png");
 
-        await new StillRenderer(new DecoderRegistry(new())).RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, _projectFonts);
+        await new StillRenderer(new DecoderRegistry(new())).RenderAsync(
+            scene,
+            MediaTime.Zero,
+            output,
+            1,
+            CancellationToken.None,
+            _projectFonts
+        );
 
         using SKBitmap bitmap = SKBitmap.Decode(output);
         int opaque = 0;
@@ -163,7 +188,11 @@ public sealed class BundledFontFallbackTests
                 if (color.Alpha < 200)
                     continue;
                 opaque++;
-                if (Math.Max(color.Red, Math.Max(color.Green, color.Blue)) - Math.Min(color.Red, Math.Min(color.Green, color.Blue)) > 80)
+                if (
+                    Math.Max(color.Red, Math.Max(color.Green, color.Blue))
+                        - Math.Min(color.Red, Math.Min(color.Green, color.Blue))
+                    > 80
+                )
                     colored++;
             }
         }
@@ -187,6 +216,12 @@ public sealed class BundledFontFallbackTests
 
     private FormattedText CreateText(string text, FontFamily font, FontWeight weight)
     {
-        return new FormattedText(_projectFonts) { Font = font, Text = text, Size = 64f, Weight = weight };
+        return new FormattedText(_projectFonts)
+        {
+            Font = font,
+            Text = text,
+            Size = 64f,
+            Weight = weight,
+        };
     }
 }

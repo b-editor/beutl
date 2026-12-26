@@ -45,32 +45,46 @@ public partial class PlayerViewModel : IPreviewEyedropper
 
     // A throwaway renderer with the preview's scale, so the preview's own resources and caches stay as they are.
     async Task<(Bitmap Frame, float Scale)?> IPreviewEyedropper.DrawFrameReceivedBy(
-        FilterEffect effect, CancellationToken cancellationToken)
+        FilterEffect effect,
+        CancellationToken cancellationToken
+    )
     {
         await Pause();
         cancellationToken.ThrowIfCancellationRequested();
         float scale = EditViewModel.Renderer.Value.OutputScale;
         HashSet<EngineObject> after = FilterEffectOrder.After(effect);
 
-        return await RenderThread.Dispatcher.InvokeAsync<(Bitmap Frame, float Scale)?>(() =>
-        {
-            if (Scene is not { } scene)
-                return null;
+        return await RenderThread.Dispatcher.InvokeAsync<(Bitmap Frame, float Scale)?>(
+            () =>
+            {
+                if (Scene is not { } scene)
+                    return null;
 
-            cancellationToken.ThrowIfCancellationRequested();
-            using SceneRenderer renderer = EditViewModel.CreatePreviewRenderer(scene, scale, disableResourceShare: true);
-            renderer.CacheOptions = RenderCacheOptions.Disabled;
-            renderer.Compositor.DisabledObjects = new HashSet<EngineObject> { effect };
-            renderer.Compositor.ColorStagesSkipped = after;
-            renderer.Render(renderer.Compositor.EvaluateGraphics(CurrentFrame.Value, GetFrameRate(), cancellationToken));
-            return (renderer.Snapshot(), scale);
-        }, ct: cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                using SceneRenderer renderer = EditViewModel.CreatePreviewRenderer(
+                    scene,
+                    scale,
+                    disableResourceShare: true
+                );
+                renderer.CacheOptions = RenderCacheOptions.Disabled;
+                renderer.Compositor.DisabledObjects = new HashSet<EngineObject> { effect };
+                renderer.Compositor.ColorStagesSkipped = after;
+                renderer.Render(
+                    renderer.Compositor.EvaluateGraphics(CurrentFrame.Value, GetFrameRate(), cancellationToken)
+                );
+                return (renderer.Snapshot(), scale);
+            },
+            ct: cancellationToken
+        );
     }
 }
 
 // A click on the frame that a tool tab waits for; see IPreviewEyedropper.PickPointAsync.
-internal sealed class PreviewPointPick(Action<BtlPoint?> hovered, CoreObject? localOwner = null,
-    Func<BtlPoint, bool>? accepts = null)
+internal sealed class PreviewPointPick(
+    Action<BtlPoint?> hovered,
+    CoreObject? localOwner = null,
+    Func<BtlPoint, bool>? accepts = null
+)
 {
     private readonly TaskCompletionSource<BtlPoint?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

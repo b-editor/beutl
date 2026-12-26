@@ -27,11 +27,16 @@ internal sealed partial class WindowCommands
 
     // Newest first, as in the menu. The folder tells apart files that share a name.
     private static async Task<string?> PickRecentAsync(
-        IEnumerable<string> files, IContextCommandInteraction interaction)
+        IEnumerable<string> files,
+        IContextCommandInteraction interaction
+    )
     {
         ContextCommandPickItem<string>[] items = files
             .Select(file => new ContextCommandPickItem<string>(
-                Path.GetFileName(file), file, Path.GetDirectoryName(file)))
+                Path.GetFileName(file),
+                file,
+                Path.GetDirectoryName(file)
+            ))
             .ToArray();
         return (await interaction.ShowQuickPickAsync(items))?.Value;
     }
@@ -40,9 +45,13 @@ internal sealed partial class WindowCommands
     {
         ViewConfig config = Configuration.ViewConfig;
         string? currentId = ThemeRegistry.ResolveOrDefault(config.Theme.Value)?.Id;
-        ContextCommandPickItem<ThemeDescriptor>[] items = ThemeRegistry.Enumerate()
+        ContextCommandPickItem<ThemeDescriptor>[] items = ThemeRegistry
+            .Enumerate()
             .Select(theme => new ContextCommandPickItem<ThemeDescriptor>(
-                theme.DisplayName, theme, CommandPaletteInput.DescribeCurrent(theme.Id == currentId)))
+                theme.DisplayName,
+                theme,
+                CommandPaletteInput.DescribeCurrent(theme.Id == currentId)
+            ))
             .ToArray();
         if (await interaction.ShowQuickPickAsync(items) is { } picked)
         {
@@ -55,13 +64,16 @@ internal sealed partial class WindowCommands
     {
         Project? expectedProject = _projectService.CurrentProject.Value;
         IProjectVersionControlService? expectedService = _versionControl.CurrentService;
-        if (expectedProject is null || expectedService is null) return;
+        if (expectedProject is null || expectedService is null)
+            return;
 
-        string? message = await interaction.ShowInputAsync(new ContextCommandInputOptions
-        {
-            Prompt = Strings.VersionControl_CommitMessage,
-            Validate = CommandPaletteInput.Required
-        });
+        string? message = await interaction.ShowInputAsync(
+            new ContextCommandInputOptions
+            {
+                Prompt = Strings.VersionControl_CommitMessage,
+                Validate = CommandPaletteInput.Required,
+            }
+        );
         if (message is not null)
         {
             await CommitVersionAsync(expectedProject, expectedService, message);
@@ -70,11 +82,16 @@ internal sealed partial class WindowCommands
 
     // Shared by the menu's flyout and the palette's input step.
     internal async Task CommitVersionAsync(
-        Project expectedProject, IProjectVersionControlService expectedService, string message)
+        Project expectedProject,
+        IProjectVersionControlService expectedService,
+        string message
+    )
     {
         // The project or its repository may have been replaced while the message was being typed.
-        if (!ReferenceEquals(expectedProject, _projectService.CurrentProject.Value)
-            || !ReferenceEquals(expectedService, _versionControl.CurrentService))
+        if (
+            !ReferenceEquals(expectedProject, _projectService.CurrentProject.Value)
+            || !ReferenceEquals(expectedService, _versionControl.CurrentService)
+        )
         {
             return;
         }
@@ -86,11 +103,10 @@ internal sealed partial class WindowCommands
                 Strings.VersionControl,
                 result is CommitResult.NoChanges
                     ? Strings.VersionControl_NothingToCommit
-                    : Strings.VersionControl_CommitCreated);
+                    : Strings.VersionControl_CommitCreated
+            );
         }
-        catch (GitIdentityRequiredException)
-        {
-        }
+        catch (GitIdentityRequiredException) { }
         catch (Exception ex)
         {
             await ex.Handle(Notifications);

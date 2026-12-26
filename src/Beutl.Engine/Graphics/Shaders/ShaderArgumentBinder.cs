@@ -10,7 +10,8 @@ internal static class ShaderArgumentBinder
         int index,
         string name,
         ShaderExecutionContext? context,
-        SKRuntimeEffectUniforms uniforms)
+        SKRuntimeEffectUniforms uniforms
+    )
     {
         ShaderUniformBinding binding = description.Uniforms[index];
         if (!description.Source.Uniforms.TryGetValue(binding.Name, out SkslUniformDeclaration declaration))
@@ -25,10 +26,15 @@ internal static class ShaderArgumentBinder
         string name,
         ShaderExecutionContext? context,
         SKRuntimeEffectChildren runtimeChildren,
-        List<SKShader> children)
+        List<SKShader> children
+    )
     {
-        SKShader child = description.Resources[index].Bind(context
-            ?? throw new InvalidOperationException("A shader resource binding requires an execution context."));
+        SKShader child = description
+            .Resources[index]
+            .Bind(
+                context
+                    ?? throw new InvalidOperationException("A shader resource binding requires an execution context.")
+            );
         children.Add(child);
         runtimeChildren[name] = child;
     }
@@ -39,7 +45,8 @@ internal static class ShaderArgumentBinder
         ShaderExecutionContext? context,
         SKRuntimeEffectUniforms uniforms,
         SKRuntimeEffectChildren runtimeChildren,
-        List<SKShader> children)
+        List<SKShader> children
+    )
     {
         for (int index = 0; index < description.Uniforms.Count; index++)
             BindUniform(description, index, description.Uniforms[index].Name, context, uniforms);

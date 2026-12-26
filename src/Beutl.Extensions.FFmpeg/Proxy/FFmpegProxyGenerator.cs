@@ -10,7 +10,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Extensions.FFmpeg.Proxy;
 
-public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegistry decoders) : IProxyGenerator, IProxyGeneratorAvailability
+public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegistry decoders)
+    : IProxyGenerator,
+        IProxyGeneratorAvailability
 {
     private static readonly ILogger s_logger = Log.CreateLogger<FFmpegProxyGenerator>();
 
@@ -23,9 +25,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public bool IsAvailable
-        => !FFmpegLibraryState.IsLibrariesMissing
-            && !FFmpegLibraryState.IsVerificationInProgress;
+    public bool IsAvailable => !FFmpegLibraryState.IsLibrariesMissing && !FFmpegLibraryState.IsVerificationInProgress;
 
     public event EventHandler? AvailabilityChanged
     {
@@ -59,7 +59,9 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
             throw new ProxyGenerationSkippedException("Source has no video stream.");
 
         if (reader.VideoInfo.DeinterlaceStatus == DeinterlaceApplicationStatus.UnsupportedByBackend)
-            throw new ProxyGenerationSkippedException("No available decoder supports the requested deinterlacing settings.");
+            throw new ProxyGenerationSkippedException(
+                "No available decoder supports the requested deinterlacing settings."
+            );
 
         long frameCount = ResolveFrameCount(reader.VideoInfo);
         if (frameCount <= 0)
@@ -94,8 +96,17 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
 
             EnsureSourceUnchanged(store, job, sourcePath);
 
-            await PublishAsync(tempPath, finalPath, job, relative, originalSize, proxySize, job.CancellationToken,
-                sourceVideo: reader.VideoInfo, originalIccColorSpace: frameProvider.OriginalIccColorSpace);
+            await PublishAsync(
+                tempPath,
+                finalPath,
+                job,
+                relative,
+                originalSize,
+                proxySize,
+                job.CancellationToken,
+                sourceVideo: reader.VideoInfo,
+                originalIccColorSpace: frameProvider.OriginalIccColorSpace
+            );
         });
     }
 
@@ -147,7 +158,8 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
         FFmpegEncodingControllerProxy controller,
         VideoStreamInfo videoInfo,
         PixelSize proxySize,
-        ProxyPreset preset)
+        ProxyPreset preset
+    )
     {
         ProxyEncodeParameters parameters = ProxyPresetDefinitions.Get(preset);
         var videoSettings = controller.VideoSettings;
@@ -197,7 +209,9 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
         {
             return MediaReader.Open(
                 sourcePath,
-                new MediaOptions(MediaMode.Video) { IsBackground = true, Deinterlace = deinterlace }, decoders);
+                new MediaOptions(MediaMode.Video) { IsBackground = true, Deinterlace = deinterlace },
+                decoders
+            );
         }
         catch (FFmpegLibrariesNotFoundException ex)
         {
@@ -220,7 +234,9 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
     private bool OpensAsAudio(string sourcePath)
     {
         using MediaReader? reader = decoders.OpenMediaFile(
-            sourcePath, new MediaOptions(MediaMode.Audio) { PreferProxy = false, IsBackground = true });
+            sourcePath,
+            new MediaOptions(MediaMode.Audio) { PreferProxy = false, IsBackground = true }
+        );
         return reader != null;
     }
 
@@ -233,11 +249,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
     // Formats that can only ever hold one frame: reject them without paying to open a reader.
     internal static bool IsAlwaysStillImage(string path)
     {
-        return Path.GetExtension(path).ToLowerInvariant() is ".jpg"
-            or ".jpeg"
-            or ".bmp"
-            or ".tif"
-            or ".tiff";
+        return Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff";
     }
 
     // Image containers that may be animated (APNG / GIF / WebP): stillness is decided by frame count
@@ -245,10 +257,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
     // advertises it too, so a single-frame .apng must also be frame-count-checked rather than proxied.
     internal static bool IsAnimatableImage(string path)
     {
-        return Path.GetExtension(path).ToLowerInvariant() is ".png"
-            or ".apng"
-            or ".gif"
-            or ".webp";
+        return Path.GetExtension(path).ToLowerInvariant() is ".png" or ".apng" or ".gif" or ".webp";
     }
 
     private static ProxyGeneratorUnavailableException CreateUnavailableException(Exception ex)
@@ -271,8 +280,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
         return estimate > 0 ? Math.Max(1L, (long)estimate) : 0;
     }
 
-    internal static string CreateTempPathForOutput(string finalPath)
-        => CreateSiblingPath(finalPath, "tmp");
+    internal static string CreateTempPathForOutput(string finalPath) => CreateSiblingPath(finalPath, "tmp");
 
     private static string CreateSiblingPath(string path, string tag)
     {

@@ -29,14 +29,21 @@ public class LongTemporaryFolderTests
         // not what the rest of this test run (and the folders of the tests after this one) is left with.
         try
         {
-            using var warm = new NamedPipeServerStream("beutl-warm-" + Guid.NewGuid().ToString("N")[..16], PipeDirection.InOut, 1);
+            using var warm = new NamedPipeServerStream(
+                "beutl-warm-" + Guid.NewGuid().ToString("N")[..16],
+                PipeDirection.InOut,
+                1
+            );
         }
         catch (ArgumentOutOfRangeException)
         {
             // The folder of this whole run is already too long for a pipe, and that is the one .NET has read.
         }
 
-        string root = Path.Combine(Path.GetTempPath(), "bt-long-" + Guid.NewGuid().ToString("N")[..8] + "-" + new string('x', 60));
+        string root = Path.Combine(
+            Path.GetTempPath(),
+            "bt-long-" + Guid.NewGuid().ToString("N")[..8] + "-" + new string('x', 60)
+        );
         Directory.CreateDirectory(root);
         string? previous = Environment.GetEnvironmentVariable("TMPDIR");
         Environment.SetEnvironmentVariable("TMPDIR", root);

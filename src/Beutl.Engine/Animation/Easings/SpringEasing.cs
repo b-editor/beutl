@@ -27,9 +27,7 @@ public sealed class SpringEasing : Easing
     private readonly object _writeLock = new();
 
     public SpringEasing()
-        : this(DefaultMass, DefaultStiffness, DefaultDamping, DefaultInitialVelocity)
-    {
-    }
+        : this(DefaultMass, DefaultStiffness, DefaultDamping, DefaultInitialVelocity) { }
 
     public SpringEasing(float mass, float stiffness, float damping, float initialVelocity = DefaultInitialVelocity)
     {
@@ -62,7 +60,12 @@ public sealed class SpringEasing : Easing
     }
 
     private static readonly string[] s_parameterNames =
-        [nameof(Mass), nameof(Stiffness), nameof(Damping), nameof(InitialVelocity)];
+    [
+        nameof(Mass),
+        nameof(Stiffness),
+        nameof(Damping),
+        nameof(InitialVelocity),
+    ];
 
     [JsonIgnore]
     public override IReadOnlyList<string> ParameterNames => s_parameterNames;
@@ -72,11 +75,21 @@ public sealed class SpringEasing : Easing
         SpringState state = Volatile.Read(ref _state);
         switch (name)
         {
-            case nameof(Mass): value = state.Mass; return true;
-            case nameof(Stiffness): value = state.Stiffness; return true;
-            case nameof(Damping): value = state.Damping; return true;
-            case nameof(InitialVelocity): value = state.InitialVelocity; return true;
-            default: value = default; return false;
+            case nameof(Mass):
+                value = state.Mass;
+                return true;
+            case nameof(Stiffness):
+                value = state.Stiffness;
+                return true;
+            case nameof(Damping):
+                value = state.Damping;
+                return true;
+            case nameof(InitialVelocity):
+                value = state.InitialVelocity;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 
@@ -84,11 +97,20 @@ public sealed class SpringEasing : Easing
     {
         switch (name)
         {
-            case nameof(Mass): Mass = value; return true;
-            case nameof(Stiffness): Stiffness = value; return true;
-            case nameof(Damping): Damping = value; return true;
-            case nameof(InitialVelocity): InitialVelocity = value; return true;
-            default: return false;
+            case nameof(Mass):
+                Mass = value;
+                return true;
+            case nameof(Stiffness):
+                Stiffness = value;
+                return true;
+            case nameof(Damping):
+                Damping = value;
+                return true;
+            case nameof(InitialVelocity):
+                InitialVelocity = value;
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -98,8 +120,8 @@ public sealed class SpringEasing : Easing
         return new SpringEasing(state.Mass, state.Stiffness, state.Damping, state.InitialVelocity);
     }
 
-    public override bool ValuesEqual(Easing? other)
-        => other is SpringEasing spring && Snapshot().Equals(spring.Snapshot());
+    public override bool ValuesEqual(Easing? other) =>
+        other is SpringEasing spring && Snapshot().Equals(spring.Snapshot());
 
     internal SpringState Snapshot() => Volatile.Read(ref _state);
 
@@ -116,11 +138,13 @@ public sealed class SpringEasing : Easing
     internal override bool TryReadParameters(JsonObject source)
     {
         SpringState current = Volatile.Read(ref _state);
-        if (!TryReadParameter(source, nameof(Mass), current.Mass, out float mass)
+        if (
+            !TryReadParameter(source, nameof(Mass), current.Mass, out float mass)
             || !TryReadParameter(source, nameof(Stiffness), current.Stiffness, out float stiffness)
             || !TryReadParameter(source, nameof(Damping), current.Damping, out float damping)
             || !TryReadParameter(source, nameof(InitialVelocity), current.InitialVelocity, out float initialVelocity)
-            || !IsValid(mass, stiffness, damping, initialVelocity))
+            || !IsValid(mass, stiffness, damping, initialVelocity)
+        )
         {
             return false;
         }
@@ -137,16 +161,20 @@ public sealed class SpringEasing : Easing
     private static bool TryReadParameter(JsonObject source, string name, float fallback, out float result)
     {
         result = fallback;
-        if (!source.TryGetPropertyValue(name, out JsonNode? node)) return true;
+        if (!source.TryGetPropertyValue(name, out JsonNode? node))
+            return true;
         return TryReadNumber(node, out result);
     }
 
     /// <summary>Whether the four parameters describe a spring that can be evaluated.</summary>
-    public static bool IsValid(float mass, float stiffness, float damping, float initialVelocity)
-        => float.IsFinite(mass) && mass > 0
-           && float.IsFinite(stiffness) && stiffness > 0
-           && float.IsFinite(damping) && damping >= 0
-           && float.IsFinite(initialVelocity);
+    public static bool IsValid(float mass, float stiffness, float damping, float initialVelocity) =>
+        float.IsFinite(mass)
+        && mass > 0
+        && float.IsFinite(stiffness)
+        && stiffness > 0
+        && float.IsFinite(damping)
+        && damping >= 0
+        && float.IsFinite(initialVelocity);
 
     private static void Validate(float mass, float stiffness, float damping, float initialVelocity)
     {
@@ -166,14 +194,22 @@ public sealed class SpringEasing : Easing
     private static float ValidateStiffness(float value)
     {
         if (!float.IsFinite(value) || value <= 0)
-            throw new ArgumentOutOfRangeException(nameof(Stiffness), value, "Stiffness must be a finite number greater than 0.");
+            throw new ArgumentOutOfRangeException(
+                nameof(Stiffness),
+                value,
+                "Stiffness must be a finite number greater than 0."
+            );
         return value;
     }
 
     private static float ValidateDamping(float value)
     {
         if (!float.IsFinite(value) || value < 0)
-            throw new ArgumentOutOfRangeException(nameof(Damping), value, "Damping must be a finite number of 0 or more.");
+            throw new ArgumentOutOfRangeException(
+                nameof(Damping),
+                value,
+                "Damping must be a finite number of 0 or more."
+            );
         return value;
     }
 
@@ -201,7 +237,8 @@ public sealed class SpringEasing : Easing
         {
             SpringState state = Volatile.Read(ref _state);
             double omega = Math.Sqrt(state.Stiffness / (double)state.Mass);
-            if (!double.IsFinite(omega)) return 512;
+            if (!double.IsFinite(omega))
+                return 512;
             // About eight panels per oscillation, so an adaptive rule cannot step over a peak.
             double panels = Math.Ceiling(omega / (2d * Math.PI) * 8d);
             return int.Clamp((int)panels, 1, 512);
@@ -211,8 +248,10 @@ public sealed class SpringEasing : Easing
     public override bool TryGetOutputRange(out float minimum, out float maximum)
     {
         SpringState state = Volatile.Read(ref _state);
-        if (!TryGetOscillatorRange(state, out double oscillatorMin, out double oscillatorMax)
-            || !TryOscillate(state, 1d, out double settled))
+        if (
+            !TryGetOscillatorRange(state, out double oscillatorMin, out double oscillatorMax)
+            || !TryOscillate(state, 1d, out double settled)
+        )
         {
             minimum = default;
             maximum = default;
@@ -223,8 +262,7 @@ public sealed class SpringEasing : Easing
         double blend = 1d - settled;
         double low = Math.Min(oscillatorMin + Math.Min(0, blend), 0d);
         double high = Math.Max(oscillatorMax + Math.Max(0, blend), 1d);
-        if (!double.IsFinite(low) || !double.IsFinite(high)
-            || low < -float.MaxValue || high > float.MaxValue)
+        if (!double.IsFinite(low) || !double.IsFinite(high) || low < -float.MaxValue || high > float.MaxValue)
         {
             minimum = default;
             maximum = default;
@@ -238,8 +276,10 @@ public sealed class SpringEasing : Easing
 
     public override float Ease(float progress)
     {
-        if (progress <= 0f) return 0f;
-        if (progress >= 1f) return 1f;
+        if (progress <= 0f)
+            return 0f;
+        if (progress >= 1f)
+            return 1f;
 
         SpringState state = Volatile.Read(ref _state);
         if (!TryOscillate(state, progress, out double value) || !TryOscillate(state, 1d, out double settled))
@@ -251,12 +291,18 @@ public sealed class SpringEasing : Easing
     }
 
     // The step response of the oscillator at time t (progress as one nominal second).
-    private static bool TryOscillate(SpringState state, double t, out double value)
-        => TryOscillate(state.Mass, state.Stiffness, state.Damping, state.InitialVelocity, t, out value);
+    private static bool TryOscillate(SpringState state, double t, out double value) =>
+        TryOscillate(state.Mass, state.Stiffness, state.Damping, state.InitialVelocity, t, out value);
 
     // The same response for any parameters that IsValid accepts, t in seconds. Expressions call it as Spring.
     internal static bool TryOscillate(
-        double mass, double stiffness, double damping, double initialVelocity, double t, out double value)
+        double mass,
+        double stiffness,
+        double damping,
+        double initialVelocity,
+        double t,
+        out double value
+    )
     {
         double omega = Math.Sqrt(stiffness / mass);
         double zeta = damping / (2d * Math.Sqrt(stiffness * mass));

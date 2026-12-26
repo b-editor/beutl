@@ -49,29 +49,34 @@ public class NoTargetTransformOffsetInputTests
             double mae = ImageMetrics.MeanAbsoluteError(viaEffect, viaDrawableTransform);
             Point contentOffset = AlphaBoundsPosition(untransformed);
             TestContext.WriteLine(
-                $"offset-input notarget transform vs oracle SSIM={ssim:F4} MAE={mae:F6} content offset={contentOffset}");
+                $"offset-input notarget transform vs oracle SSIM={ssim:F4} MAE={mae:F6} content offset={contentOffset}"
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     ImageMetrics.FirstNonFinite(("effect", viaEffect), ("oracle", viaDrawableTransform)),
-                    Is.Null);
+                    Is.Null
+                );
 
                 // Without this the effect inputs could be origin-anchored and the case would be vacuous.
                 Assert.That(
                     contentOffset,
                     Is.EqualTo(s_firstChild.Position),
-                    "the group's effect inputs must not be origin-anchored.");
+                    "the group's effect inputs must not be origin-anchored."
+                );
 
                 // Without this both sides could agree on a blank frame.
                 Assert.That(
                     ImageMetrics.CoveredPixelRatio(viaEffect),
                     Is.GreaterThan(MinimumCoverageRatio),
-                    "the transformed children must produce substantial coverage.");
+                    "the transformed children must produce substantial coverage."
+                );
                 Assert.That(
                     ssim,
                     Is.GreaterThan(MinimumOracleSsim),
-                    "the notarget transform diverged from its independently rendered oracle");
+                    "the notarget transform diverged from its independently rendered oracle"
+                );
             });
         });
     }
@@ -110,7 +115,11 @@ public class NoTargetTransformOffsetInputTests
             group.Transform.Value = groupTransform;
 
         return GoldenImageHarness.RenderAtScale(
-            group.ToResource(CompositionContext.Default), s_frame, 1f, clearColor: Colors.Transparent);
+            group.ToResource(CompositionContext.Default),
+            s_frame,
+            1f,
+            clearColor: Colors.Transparent
+        );
     }
 
     private static RectShape MakeChild(Rect placement, Color fill)

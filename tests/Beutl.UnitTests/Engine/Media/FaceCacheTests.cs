@@ -13,8 +13,9 @@ public class FaceCacheTests
     [OneTimeSetUp]
     public void LoadFont()
     {
-        using Stream stream = typeof(FaceCacheTests).Assembly
-            .GetManifestResourceStream("Beutl.UnitTests.Assets.Font.Roboto-Regular.ttf")!;
+        using Stream stream = typeof(FaceCacheTests).Assembly.GetManifestResourceStream(
+            "Beutl.UnitTests.Assets.Font.Roboto-Regular.ttf"
+        )!;
         _typeface = SKTypeface.FromStream(stream);
     }
 

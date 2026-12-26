@@ -19,17 +19,24 @@ namespace Beutl.AgentToolkit.Tests.Rendering;
 [TestFixture]
 public sealed class UnloadedObjectDiagnosticsTests
 {
-    private const string PsdType =
-        "[Beutl.Extensions.PsdTachie]Beutl.Extensions.PsdTachie.Graphics:PsdTachieDrawable";
+    private const string PsdType = "[Beutl.Extensions.PsdTachie]Beutl.Extensions.PsdTachie.Graphics:PsdTachieDrawable";
 
     private const string LinesType = "[FocusLinesAssembly]FocusLines.Graphics:FocusLinesDrawable";
     private const string MissingType = "[Missing.Assembly]Missing.Namespace:MissingShape";
 
     private static readonly InstalledExtensionPackage s_psd = new(
-        "Beutl.Extensions.PsdTachie", "0.1.15", ["Beutl.Extensions.PsdTachie"], "it uses APIs this Beutl lacks");
+        "Beutl.Extensions.PsdTachie",
+        "0.1.15",
+        ["Beutl.Extensions.PsdTachie"],
+        "it uses APIs this Beutl lacks"
+    );
 
     private static readonly InstalledExtensionPackage s_lines = new(
-        "Focus.Lines.Package", "1.2.0", ["FocusLinesAssembly", "FocusLinesHelpers"], null);
+        "Focus.Lines.Package",
+        "1.2.0",
+        ["FocusLinesAssembly", "FocusLinesHelpers"],
+        null
+    );
 
     [Test]
     public void Installed_package_type_not_found_warning_names_package_version_count_and_reason()
@@ -39,7 +46,10 @@ public sealed class UnloadedObjectDiagnosticsTests
         element.AddObject(CreateFallback(PsdType));
 
         IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTime(
-            scene, MediaTime.FromSeconds(0.5), [s_psd]);
+            scene,
+            MediaTime.FromSeconds(0.5),
+            [s_psd]
+        );
 
         Assert.Multiple(() =>
         {
@@ -47,7 +57,8 @@ public sealed class UnloadedObjectDiagnosticsTests
             Assert.That(warnings[0], Does.StartWith("The render left out 2 object(s) Beutl could not load:"));
             Assert.That(
                 warnings[0],
-                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (2 object(s); it uses APIs this Beutl lacks)"));
+                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (2 object(s); it uses APIs this Beutl lacks)")
+            );
             Assert.That(warnings[0], Does.Not.Contain("not installed"));
         });
     }
@@ -59,7 +70,10 @@ public sealed class UnloadedObjectDiagnosticsTests
         element.AddObject(CreateFallback(MissingType));
 
         IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTime(
-            scene, MediaTime.FromSeconds(0.5), [s_psd]);
+            scene,
+            MediaTime.FromSeconds(0.5),
+            [s_psd]
+        );
 
         Assert.Multiple(() =>
         {
@@ -67,7 +81,10 @@ public sealed class UnloadedObjectDiagnosticsTests
             Assert.That(warnings[0], Does.StartWith("The render left out 1 object(s) Beutl could not load:"));
             Assert.That(
                 warnings[0],
-                Does.Contain("1 object(s) with type not found (TypeNotFound: a newer version of Beutl or an extension that is not installed)"));
+                Does.Contain(
+                    "1 object(s) with type not found (TypeNotFound: a newer version of Beutl or an extension that is not installed)"
+                )
+            );
             Assert.That(warnings[0], Does.Not.Contain("Beutl.Extensions.PsdTachie"));
         });
     }
@@ -81,7 +98,10 @@ public sealed class UnloadedObjectDiagnosticsTests
         element.AddObject(CreateFallback(MissingType));
 
         IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTime(
-            scene, MediaTime.FromSeconds(0.5), [s_psd, s_lines]);
+            scene,
+            MediaTime.FromSeconds(0.5),
+            [s_psd, s_lines]
+        );
 
         Assert.Multiple(() =>
         {
@@ -89,10 +109,12 @@ public sealed class UnloadedObjectDiagnosticsTests
             Assert.That(warnings[0], Does.StartWith("The render left out 3 object(s) Beutl could not load:"));
             Assert.That(
                 warnings[0],
-                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)"));
+                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)")
+            );
             Assert.That(
                 warnings[0],
-                Does.Contain("Focus.Lines.Package 1.2.0 (1 object(s); its types could not be loaded here:"));
+                Does.Contain("Focus.Lines.Package 1.2.0 (1 object(s); its types could not be loaded here:")
+            );
             Assert.That(warnings[0], Does.Contain("1 object(s) with type not found (TypeNotFound:"));
         });
     }
@@ -105,7 +127,10 @@ public sealed class UnloadedObjectDiagnosticsTests
         element.AddObject(CreateFallback(PsdType, FallbackReason.DeserializationFailed, "bad value"));
 
         IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTime(
-            scene, MediaTime.FromSeconds(0.5), [s_psd]);
+            scene,
+            MediaTime.FromSeconds(0.5),
+            [s_psd]
+        );
 
         Assert.Multiple(() =>
         {
@@ -133,11 +158,20 @@ public sealed class UnloadedObjectDiagnosticsTests
         ];
 
         IReadOnlyList<string> inside = UnloadedObjectDiagnostics.CollectForTime(
-            scene, MediaTime.FromSeconds(0.5), packages);
+            scene,
+            MediaTime.FromSeconds(0.5),
+            packages
+        );
         IReadOnlyList<string> between = UnloadedObjectDiagnostics.CollectForTime(
-            scene, MediaTime.FromSeconds(1.5), packages);
+            scene,
+            MediaTime.FromSeconds(1.5),
+            packages
+        );
         IReadOnlyList<string> later = UnloadedObjectDiagnostics.CollectForTime(
-            scene, MediaTime.FromSeconds(2.5), packages);
+            scene,
+            MediaTime.FromSeconds(2.5),
+            packages
+        );
 
         Assert.Multiple(() =>
         {
@@ -160,7 +194,8 @@ public sealed class UnloadedObjectDiagnosticsTests
         IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTimes(
             scene,
             [MediaTime.FromSeconds(0.1), MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.9)],
-            [s_psd]);
+            [s_psd]
+        );
 
         Assert.Multiple(() =>
         {
@@ -204,7 +239,8 @@ public sealed class UnloadedObjectDiagnosticsTests
             Assert.That(warnings[0], Does.Contain("Test.Included 1.0.0 (1 object(s);"));
             Assert.That(
                 warnings[0],
-                Does.Not.Contain("Test.Before").And.Not.Contain("Test.After").And.Not.Contain("Test.Disabled"));
+                Does.Not.Contain("Test.Before").And.Not.Contain("Test.After").And.Not.Contain("Test.Disabled")
+            );
         });
     }
 
@@ -223,7 +259,9 @@ public sealed class UnloadedObjectDiagnosticsTests
         before.AddObject(CreateFallback("[Missing.Before]Before:Thing"));
 
         IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForWindow(
-            scene, [Package("Test.Before", "Missing.Before")]);
+            scene,
+            [Package("Test.Before", "Missing.Before")]
+        );
 
         Assert.That(warnings, Is.Empty);
     }
@@ -280,10 +318,14 @@ public sealed class UnloadedObjectDiagnosticsTests
             [
                 new SuppressedRecoveryIncident(nameof(FallbackReason.TypeNotFound), PsdType, null),
                 new SuppressedRecoveryIncident(nameof(FallbackReason.DeserializationFailed), null, "bad value"),
-            ]);
+            ]
+        );
 
         IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTime(
-            scene, MediaTime.FromSeconds(0.5), [s_psd]);
+            scene,
+            MediaTime.FromSeconds(0.5),
+            [s_psd]
+        );
 
         Assert.Multiple(() =>
         {
@@ -291,7 +333,8 @@ public sealed class UnloadedObjectDiagnosticsTests
             Assert.That(warnings[0], Does.StartWith("The render left out 2 object(s) Beutl could not load:"));
             Assert.That(
                 warnings[0],
-                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)"));
+                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)")
+            );
             Assert.That(warnings[0], Does.Contain("1 object(s) could not be deserialized (DeserializationFailed)"));
         });
     }
@@ -310,8 +353,16 @@ public sealed class UnloadedObjectDiagnosticsTests
             Package("Test.Audio", "Missing.Audio"),
         ];
 
-        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages);
-        IReadOnlyList<string> board = UnloadedObjectDiagnostics.CollectForTimes(scene, [MediaTime.FromSeconds(0.5)], packages);
+        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(
+            scene,
+            MediaTime.FromSeconds(0.5),
+            packages
+        );
+        IReadOnlyList<string> board = UnloadedObjectDiagnostics.CollectForTimes(
+            scene,
+            [MediaTime.FromSeconds(0.5)],
+            packages
+        );
         IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
 
         Assert.Multiple(() =>
@@ -338,8 +389,16 @@ public sealed class UnloadedObjectDiagnosticsTests
             Package("Test.Audio", "Missing.Audio"),
         ];
 
-        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages);
-        IReadOnlyList<string> board = UnloadedObjectDiagnostics.CollectForTimes(scene, [MediaTime.FromSeconds(0.5)], packages);
+        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(
+            scene,
+            MediaTime.FromSeconds(0.5),
+            packages
+        );
+        IReadOnlyList<string> board = UnloadedObjectDiagnostics.CollectForTimes(
+            scene,
+            [MediaTime.FromSeconds(0.5)],
+            packages
+        );
         IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
 
         Assert.Multiple(() =>
@@ -378,9 +437,17 @@ public sealed class UnloadedObjectDiagnosticsTests
             Package("Test.Unlayered", "Missing.Unlayered"),
         ];
 
-        IReadOnlyList<string> soloActive = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages);
+        IReadOnlyList<string> soloActive = UnloadedObjectDiagnostics.CollectForTime(
+            scene,
+            MediaTime.FromSeconds(0.5),
+            packages
+        );
         soloLayer.IsVideoMuted.Value = true;
-        IReadOnlyList<string> soloMuted = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages);
+        IReadOnlyList<string> soloMuted = UnloadedObjectDiagnostics.CollectForTime(
+            scene,
+            MediaTime.FromSeconds(0.5),
+            packages
+        );
 
         Assert.Multiple(() =>
         {
@@ -438,15 +505,30 @@ public sealed class UnloadedObjectDiagnosticsTests
         ];
 
         // outer t=2.0 -> local 1.0 + offset 1.5 = 2.5 -> inner 10 + 2.5 = 12.5 (inside innerActive [12, 13))
-        IReadOnlyList<string> hit = UnloadedObjectDiagnostics.CollectForTime(outer, MediaTime.FromSeconds(2.0), packages);
+        IReadOnlyList<string> hit = UnloadedObjectDiagnostics.CollectForTime(
+            outer,
+            MediaTime.FromSeconds(2.0),
+            packages
+        );
         // outer t=1.2 -> local 0.2 + offset 1.5 = 1.7 -> inner 11.7 (before innerActive)
-        IReadOnlyList<string> miss = UnloadedObjectDiagnostics.CollectForTime(outer, MediaTime.FromSeconds(1.2), packages);
+        IReadOnlyList<string> miss = UnloadedObjectDiagnostics.CollectForTime(
+            outer,
+            MediaTime.FromSeconds(1.2),
+            packages
+        );
         IReadOnlyList<string> board = UnloadedObjectDiagnostics.CollectForTimes(
-            outer, [MediaTime.FromSeconds(1.2), MediaTime.FromSeconds(2.0), MediaTime.FromSeconds(2.2)], packages);
+            outer,
+            [MediaTime.FromSeconds(1.2), MediaTime.FromSeconds(2.0), MediaTime.FromSeconds(2.2)],
+            packages
+        );
         IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
 
         embed.IsEnabled.Value = false;
-        IReadOnlyList<string> disabled = UnloadedObjectDiagnostics.CollectForTime(outer, MediaTime.FromSeconds(2.0), packages);
+        IReadOnlyList<string> disabled = UnloadedObjectDiagnostics.CollectForTime(
+            outer,
+            MediaTime.FromSeconds(2.0),
+            packages
+        );
 
         Assert.Multiple(() =>
         {
@@ -490,7 +572,11 @@ public sealed class UnloadedObjectDiagnosticsTests
         InstalledExtensionPackage[] packages = [Package("Test.InnerAudio", "Missing.InnerAudio")];
 
         // outer [0, 2) at 200% speed + 0.5s offset -> inner [0.5, 4.5) clamped to [0, 4), hits [3, 4).
-        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(outer, MediaTime.FromSeconds(1.5), packages);
+        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(
+            outer,
+            MediaTime.FromSeconds(1.5),
+            packages
+        );
         IReadOnlyList<string> exportHit = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
 
         embed.Speed.Value = 100f;
@@ -529,7 +615,11 @@ public sealed class UnloadedObjectDiagnosticsTests
         backToA.AddObject(CreateFallback("[Missing.CycleB]CycleB:Thing"));
         InstalledExtensionPackage[] packages = [Package("Test.CycleB", "Missing.CycleB")];
 
-        IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTime(sceneA, MediaTime.FromSeconds(1), packages);
+        IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTime(
+            sceneA,
+            MediaTime.FromSeconds(1),
+            packages
+        );
 
         Assert.Multiple(() =>
         {
@@ -568,7 +658,9 @@ public sealed class UnloadedObjectDiagnosticsTests
         UnloadedObjectSceneCapture capture = UnloadedObjectDiagnostics.Capture(scenes[0]);
         IReadOnlyList<string> firstShot = capture.ForTime(MediaTime.FromSeconds(0.5), packages);
         IReadOnlyList<string> board = capture.ForTimes(
-            [MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(1.5)], packages);
+            [MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(1.5)],
+            packages
+        );
         IReadOnlyList<string> export = capture.ForWindow(packages);
         IReadOnlyList<string> miss = capture.ForTime(MediaTime.FromSeconds(2.5), packages);
 
@@ -720,7 +812,10 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages),
+                Is.Empty
+            );
             Assert.That(UnloadedObjectDiagnostics.CollectForWindow(scene, packages), Is.Empty);
         });
     }
@@ -747,8 +842,15 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
-            IReadOnlyList<string> duringExit = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1.5), packages);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages),
+                Is.Empty
+            );
+            IReadOnlyList<string> duringExit = UnloadedObjectDiagnostics.CollectForTime(
+                scene,
+                MediaTime.FromSeconds(1.5),
+                packages
+            );
             Assert.That(duringExit, Has.Count.EqualTo(1));
             Assert.That(duringExit[0], Does.Contain("Test.Incoming 1.0.0 (1 object(s);"));
             IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
@@ -770,10 +872,17 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         Assert.Multiple(() =>
         {
-            IReadOnlyList<string> duringEnter = UnloadedObjectDiagnostics.CollectForTime(enterScene, MediaTime.FromSeconds(2.5), packages);
+            IReadOnlyList<string> duringEnter = UnloadedObjectDiagnostics.CollectForTime(
+                enterScene,
+                MediaTime.FromSeconds(2.5),
+                packages
+            );
             Assert.That(duringEnter, Has.Count.EqualTo(1));
             Assert.That(duringEnter[0], Does.Contain("Test.Outgoing 1.0.0 (1 object(s);"));
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(enterScene, MediaTime.FromSeconds(3.5), packages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(enterScene, MediaTime.FromSeconds(3.5), packages),
+                Is.Empty
+            );
         });
     }
 
@@ -811,7 +920,11 @@ public sealed class UnloadedObjectDiagnosticsTests
         consumer.MatteSourceKind.Value = MatteSourceKind.Layer;
         consumer.MatteSourceZIndex.Value = 0;
 
-        IReadOnlyList<string> withMatte = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages);
+        IReadOnlyList<string> withMatte = UnloadedObjectDiagnostics.CollectForTime(
+            scene,
+            MediaTime.FromSeconds(1),
+            packages
+        );
         Assert.Multiple(() =>
         {
             Assert.That(withMatte, Has.Count.EqualTo(1));
@@ -846,10 +959,17 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         Assert.Multiple(() =>
         {
-            IReadOnlyList<string> held = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1.99), packages);
+            IReadOnlyList<string> held = UnloadedObjectDiagnostics.CollectForTime(
+                scene,
+                MediaTime.FromSeconds(1.99),
+                packages
+            );
             Assert.That(held, Has.Count.EqualTo(1));
             Assert.That(held[0], Does.Contain("Test.TailHold 1.0.0 (1 object(s);"));
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages),
+                Is.Empty
+            );
         });
     }
 
@@ -871,11 +991,7 @@ public sealed class UnloadedObjectDiagnosticsTests
             Duration = { Value = MediaTime.FromSeconds(4) },
         };
         Element el = AddElement(scene, 0, 1);
-        el.AddObject(new SceneSound
-        {
-            ReferencedScene = { Value = child },
-            Speed = { Value = 1e13f },
-        });
+        el.AddObject(new SceneSound { ReferencedScene = { Value = child }, Speed = { Value = 1e13f } });
         InstalledExtensionPackage[] packages = [Package("Test.FastAudio", "Missing.FastAudio")];
 
         IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
@@ -920,7 +1036,11 @@ public sealed class UnloadedObjectDiagnosticsTests
         Assert.Multiple(() =>
         {
             Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages), Is.Empty);
-            IReadOnlyList<string> unshadowed = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(3), packages);
+            IReadOnlyList<string> unshadowed = UnloadedObjectDiagnostics.CollectForTime(
+                scene,
+                MediaTime.FromSeconds(3),
+                packages
+            );
             Assert.That(unshadowed, Has.Count.EqualTo(1));
             Assert.That(unshadowed[0], Does.Contain("Test.Farther 1.0.0 (1 object(s);"));
             IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
@@ -952,8 +1072,14 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(2.5), packages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages),
+                Is.Empty
+            );
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(2.5), packages),
+                Is.Empty
+            );
             Assert.That(UnloadedObjectDiagnostics.CollectForWindow(scene, packages), Is.Empty);
         });
 
@@ -961,8 +1087,15 @@ public sealed class UnloadedObjectDiagnosticsTests
         consumer.Length.Value = MediaTime.FromSeconds(2.5);
         Assert.Multiple(() =>
         {
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.25), packages), Is.Empty);
-            IReadOnlyList<string> overlap = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.75), packages);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.25), packages),
+                Is.Empty
+            );
+            IReadOnlyList<string> overlap = UnloadedObjectDiagnostics.CollectForTime(
+                scene,
+                MediaTime.FromSeconds(0.75),
+                packages
+            );
             Assert.That(overlap, Has.Count.EqualTo(1));
             Assert.That(overlap[0], Does.Contain("Test.TimedMatte 1.0.0 (1 object(s);"));
             IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
@@ -1074,7 +1207,11 @@ public sealed class UnloadedObjectDiagnosticsTests
         Assert.Multiple(() =>
         {
             Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages), Is.Empty);
-            IReadOnlyList<string> unshadowed = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(3), packages);
+            IReadOnlyList<string> unshadowed = UnloadedObjectDiagnostics.CollectForTime(
+                scene,
+                MediaTime.FromSeconds(3),
+                packages
+            );
             Assert.That(unshadowed, Has.Count.EqualTo(1));
             Assert.That(unshadowed[0], Does.Contain("Test.BelowFar 1.0.0 (1 object(s);"));
             IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
@@ -1120,7 +1257,11 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         Assert.Multiple(() =>
         {
-            IReadOnlyList<string> frame = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages);
+            IReadOnlyList<string> frame = UnloadedObjectDiagnostics.CollectForTime(
+                scene,
+                MediaTime.FromSeconds(1),
+                packages
+            );
             Assert.That(frame, Has.Count.EqualTo(1));
             Assert.That(frame[0], Does.Contain("Test.ChainMid"));
             Assert.That(frame[0], Does.Contain("Test.ChainLeaf"));
@@ -1163,10 +1304,17 @@ public sealed class UnloadedObjectDiagnosticsTests
         InstalledExtensionPackage[] endPackages = [Package("Test.EndMatte", "Missing.EndMatte")];
         Assert.Multiple(() =>
         {
-            IReadOnlyList<string> duringHold = UnloadedObjectDiagnostics.CollectForTime(endScene, MediaTime.FromSeconds(2.5), endPackages);
+            IReadOnlyList<string> duringHold = UnloadedObjectDiagnostics.CollectForTime(
+                endScene,
+                MediaTime.FromSeconds(2.5),
+                endPackages
+            );
             Assert.That(duringHold, Has.Count.EqualTo(1));
             Assert.That(duringHold[0], Does.Contain("Test.EndMatte"));
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(endScene, MediaTime.FromSeconds(3.5), endPackages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(endScene, MediaTime.FromSeconds(3.5), endPackages),
+                Is.Empty
+            );
             IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(endScene, endPackages);
             Assert.That(export, Has.Count.EqualTo(1));
             Assert.That(export[0], Does.Contain("Test.EndMatte"));
@@ -1195,8 +1343,15 @@ public sealed class UnloadedObjectDiagnosticsTests
         InstalledExtensionPackage[] startPackages = [Package("Test.StartMatte", "Missing.StartMatte")];
         Assert.Multiple(() =>
         {
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(startScene, MediaTime.FromSeconds(0.5), startPackages), Is.Empty);
-            IReadOnlyList<string> duringHold = UnloadedObjectDiagnostics.CollectForTime(startScene, MediaTime.FromSeconds(1.5), startPackages);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(startScene, MediaTime.FromSeconds(0.5), startPackages),
+                Is.Empty
+            );
+            IReadOnlyList<string> duringHold = UnloadedObjectDiagnostics.CollectForTime(
+                startScene,
+                MediaTime.FromSeconds(1.5),
+                startPackages
+            );
             Assert.That(duringHold, Has.Count.EqualTo(1));
             Assert.That(duringHold[0], Does.Contain("Test.StartMatte"));
             IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(startScene, startPackages);
@@ -1233,15 +1388,22 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages),
+                Is.Empty
+            );
             IReadOnlyList<string> during = UnloadedObjectDiagnostics.CollectForTime(
                 scene,
                 MediaTime.FromSeconds(2.5),
-                packages);
+                packages
+            );
             Assert.That(during, Has.Count.EqualTo(1));
             Assert.That(during[0], Does.Contain("Test.EnterTransition 1.0.0 (1 object(s);"));
             Assert.That(during[0], Does.Not.Contain("Test.HiddenGfx"));
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(3.5), packages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(3.5), packages),
+                Is.Empty
+            );
             IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
             Assert.That(export, Has.Count.EqualTo(1));
             Assert.That(export[0], Does.Contain("Test.EnterTransition 1.0.0 (1 object(s);"));
@@ -1273,15 +1435,22 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(exitScene, MediaTime.FromSeconds(0.5), exitPackages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(exitScene, MediaTime.FromSeconds(0.5), exitPackages),
+                Is.Empty
+            );
             IReadOnlyList<string> during = UnloadedObjectDiagnostics.CollectForTime(
                 exitScene,
                 MediaTime.FromSeconds(1.5),
-                exitPackages);
+                exitPackages
+            );
             Assert.That(during, Has.Count.EqualTo(1));
             Assert.That(during[0], Does.Contain("Test.ExitTransition 1.0.0 (1 object(s);"));
             Assert.That(during[0], Does.Not.Contain("Test.HiddenOutGfx"));
-            Assert.That(UnloadedObjectDiagnostics.CollectForTime(exitScene, MediaTime.FromSeconds(2.5), exitPackages), Is.Empty);
+            Assert.That(
+                UnloadedObjectDiagnostics.CollectForTime(exitScene, MediaTime.FromSeconds(2.5), exitPackages),
+                Is.Empty
+            );
             IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(exitScene, exitPackages);
             Assert.That(export, Has.Count.EqualTo(1));
             Assert.That(export[0], Does.Contain("Test.ExitTransition 1.0.0 (1 object(s);"));
@@ -1315,11 +1484,13 @@ public sealed class UnloadedObjectDiagnosticsTests
         IReadOnlyList<string> firstSample = UnloadedObjectDiagnostics.CollectForTime(
             outer,
             MediaTime.FromSeconds(1),
-            packages);
+            packages
+        );
         IReadOnlyList<string> secondSample = UnloadedObjectDiagnostics.CollectForTime(
             outer,
             MediaTime.FromSeconds(2),
-            packages);
+            packages
+        );
         IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
 
         embed.OffsetPosition.Expression = null;
@@ -1327,7 +1498,8 @@ public sealed class UnloadedObjectDiagnosticsTests
         IReadOnlyList<string> constantOffset = UnloadedObjectDiagnostics.CollectForTime(
             outer,
             MediaTime.FromSeconds(2),
-            packages);
+            packages
+        );
 
         Assert.Multiple(() =>
         {
@@ -1412,7 +1584,8 @@ public sealed class UnloadedObjectDiagnosticsTests
         IReadOnlyList<string> atSample = UnloadedObjectDiagnostics.CollectForTime(
             outer,
             MediaTime.FromSeconds(0.5),
-            packages);
+            packages
+        );
         IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
 
         Assert.Multiple(() =>
@@ -1465,8 +1638,8 @@ public sealed class UnloadedObjectDiagnosticsTests
             return true;
         }
 
-        public MediaTime Evaluate(ExpressionContext context)
-            => context.Time >= MediaTime.FromSeconds(2) ? MediaTime.FromSeconds(1) : MediaTime.Zero;
+        public MediaTime Evaluate(ExpressionContext context) =>
+            context.Time >= MediaTime.FromSeconds(2) ? MediaTime.FromSeconds(1) : MediaTime.Zero;
     }
 
     private sealed class ConstantOffsetExpression(MediaTime offset) : IExpression<MediaTime>
@@ -1492,8 +1665,7 @@ public sealed class UnloadedObjectDiagnosticsTests
             return true;
         }
 
-        public float Evaluate(ExpressionContext context)
-            => context.Time >= MediaTime.FromSeconds(2) ? 100f : 0f;
+        public float Evaluate(ExpressionContext context) => context.Time >= MediaTime.FromSeconds(2) ? 100f : 0f;
     }
 
     private static Scene CreateScene(out Element element)
@@ -1514,9 +1686,9 @@ public sealed class UnloadedObjectDiagnosticsTests
             Start = { Value = MediaTime.FromSeconds(startSeconds) },
             Length = { Value = MediaTime.FromSeconds(lengthSeconds) },
             IsEnabled = { Value = enabled },
-            Uri = new Uri(Path.Combine(
-                Path.GetDirectoryName(scene.Uri!.LocalPath)!,
-                $"element-{Guid.NewGuid():N}.belm")),
+            Uri = new Uri(
+                Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"element-{Guid.NewGuid():N}.belm")
+            ),
         };
         scene.Children.Add(element);
         return element;
@@ -1525,7 +1697,8 @@ public sealed class UnloadedObjectDiagnosticsTests
     private static FallbackDrawable CreateFallback(
         string typeName,
         FallbackReason reason = FallbackReason.TypeNotFound,
-        string? message = null)
+        string? message = null
+    )
     {
         return new FallbackDrawable
         {
@@ -1538,7 +1711,8 @@ public sealed class UnloadedObjectDiagnosticsTests
     private static FallbackSound CreateFallbackSound(
         string typeName,
         FallbackReason reason = FallbackReason.TypeNotFound,
-        string? message = null)
+        string? message = null
+    )
     {
         return new FallbackSound
         {

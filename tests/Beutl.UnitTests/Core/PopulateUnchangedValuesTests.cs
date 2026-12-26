@@ -36,10 +36,11 @@ public class PopulateUnchangedValuesTests
         CoreObject original = owner.Child!;
         JsonObject document = JsonNode.Parse(CoreSerializer.SerializeToJsonString(owner))!.AsObject();
 
-        CoreSerializer.PopulateFromJsonObject(owner, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = preserve
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            owner,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = preserve }
+        );
 
         Assert.Multiple(() =>
         {
@@ -70,10 +71,11 @@ public class PopulateUnchangedValuesTests
                 break;
         }
 
-        CoreSerializer.PopulateFromJsonObject(owner, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = true
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            owner,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -112,10 +114,11 @@ public class PopulateUnchangedValuesTests
         Guid childId = owner.Children[0].Id.Value;
         JsonObject document = CoreSerializer.SerializeToJsonObject(owner);
 
-        CoreSerializer.PopulateFromJsonObject(owner, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = true
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            owner,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -127,21 +130,15 @@ public class PopulateUnchangedValuesTests
     [Test]
     public void Populate_preserves_project_variables_when_the_document_is_unchanged()
     {
-        var project = new Project
-        {
-            Variables =
-            { Value = {
-                ["author"] = "beutl",
-                ["take"] = "2"
-            } }
-        };
+        var project = new Project { Variables = { Value = { ["author"] = "beutl", ["take"] = "2" } } };
         KeyValuePair<string, string>[] variables = project.Variables.Value.ToArray();
         JsonObject document = CoreSerializer.SerializeToJsonObject(project);
 
-        CoreSerializer.PopulateFromJsonObject(project, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = true
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            project,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = true }
+        );
 
         Assert.That(project.Variables.Value, Is.EquivalentTo(variables));
     }
@@ -164,10 +161,11 @@ public class PopulateUnchangedValuesTests
         List<int> original = owner.Values.Value;
         JsonObject document = CoreSerializer.SerializeToJsonObject(owner);
 
-        CoreSerializer.PopulateFromJsonObject(owner, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = true
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            owner,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -201,10 +199,11 @@ public class PopulateUnchangedValuesTests
         JsonObject document = CoreSerializer.SerializeToJsonObject(owner);
         document[nameof(CoreObject.Name)] = "updated";
 
-        CoreSerializer.PopulateFromJsonObject(owner, document, new CoreSerializerOptions
-        {
-            PreserveUnchangedValues = true
-        });
+        CoreSerializer.PopulateFromJsonObject(
+            owner,
+            document,
+            new CoreSerializerOptions { PreserveUnchangedValues = true }
+        );
 
         Assert.Multiple(() =>
         {

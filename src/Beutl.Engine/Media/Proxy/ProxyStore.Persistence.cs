@@ -1,5 +1,4 @@
 ﻿using System.Text.Json;
-
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Media.Proxy;
@@ -27,7 +26,8 @@ public sealed partial class ProxyStore
                 s_logger.LogWarning(
                     ex,
                     "Proxy index persistence for '{IndexPath}' failed; skipping durable persistence and serving in-memory state until a later flush succeeds.",
-                    _indexPath);
+                    _indexPath
+                );
             }
             _persistenceDegraded = true;
         }
@@ -62,7 +62,8 @@ public sealed partial class ProxyStore
             {
                 s_logger.LogError(
                     ex,
-                    "Deferred proxy touch flush failed unexpectedly; LastUsedUtc updates stay pending and will retry every second.");
+                    "Deferred proxy touch flush failed unexpectedly; LastUsedUtc updates stay pending and will retry every second."
+                );
             }
         }
         finally
@@ -81,5 +82,4 @@ public sealed partial class ProxyStore
         if (Interlocked.Exchange(ref _touchFlushScheduled, 1) == 0)
             _ = FlushTouchesAsync();
     }
-
 }

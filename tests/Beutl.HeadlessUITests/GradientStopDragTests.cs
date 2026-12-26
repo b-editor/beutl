@@ -30,7 +30,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class GradientStopDragTests
 {
-    public enum DragEnd { CaptureLoss, Playback, Escape, Undo }
+    public enum DragEnd
+    {
+        CaptureLoss,
+        Playback,
+        Escape,
+        Undo,
+    }
 
     [AvaloniaTest]
     [TestCase(DragEnd.CaptureLoss)]
@@ -49,20 +55,37 @@ public sealed class GradientStopDragTests
         var player = new Mock<IPreviewPlayer>();
         player.SetupGet(x => x.IsPlaying).Returns(playing);
         (PropertyEditorViewModel viewModel, Control editor) = CreateControl(
-            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush));
-        viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IPreviewPlayer), player.Object)));
-        var window = new Window { Content = editor, Width = 400, Height = 200 };
+            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush)
+        );
+        viewModel.Accept(
+            new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IPreviewPlayer), player.Object))
+        );
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 200,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             GradientStopsSlider slider = editor.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
-            Thumb thumb = slider.GetVisualDescendants().OfType<Thumb>()
-                .OrderBy(t => t.TranslatePoint(default, window)!.Value.X).First();
+            Thumb thumb = slider
+                .GetVisualDescendants()
+                .OfType<Thumb>()
+                .OrderBy(t => t.TranslatePoint(default, window)!.Value.X)
+                .First();
             IPointer? pointer = null;
-            thumb.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                RoutingStrategies.Bubble, handledEventsToo: true);
-            Point start = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+            thumb.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            Point start = thumb
+                .TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!
+                .Value;
 
             window.MouseMove(start);
             window.MouseDown(start, MouseButton.Left);
@@ -126,24 +149,37 @@ public sealed class GradientStopDragTests
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         (PropertyEditorViewModel viewModel, Control editor) = CreateControl(
-            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush));
+            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush)
+        );
         viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History)));
-        var window = new Window { Content = editor, Width = 400, Height = 300 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 300,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             GradientStopsSlider slider = editor.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
-            Thumb thumb = slider.GetVisualDescendants().OfType<Thumb>()
-                .OrderBy(t => t.TranslatePoint(default, window)!.Value.X).ElementAt(deleted);
+            Thumb thumb = slider
+                .GetVisualDescendants()
+                .OfType<Thumb>()
+                .OrderBy(t => t.TranslatePoint(default, window)!.Value.X)
+                .ElementAt(deleted);
             slider.SelectedStop = (Avalonia.Media.GradientStop)thumb.DataContext!;
-            Point position = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+            Point position = thumb
+                .TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!
+                .Value;
 
             window.MouseMove(position);
             window.MouseDown(position, MouseButton.Right);
             window.MouseUp(position, MouseButton.Right);
             HeadlessTestHelpers.Render(3);
-            FAMenuFlyoutItem delete = window.GetVisualDescendants().OfType<FAMenuFlyoutItem>()
+            FAMenuFlyoutItem delete = window
+                .GetVisualDescendants()
+                .OfType<FAMenuFlyoutItem>()
                 .Single(item => item.Text == Strings.Delete);
             HeadlessTestHelpers.Click(delete, move: true);
             HeadlessTestHelpers.Render(3);
@@ -176,15 +212,24 @@ public sealed class GradientStopDragTests
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         (PropertyEditorViewModel viewModel, Control editor) = CreateControl(
-            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush));
+            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush)
+        );
         viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History)));
-        var window = new Window { Content = editor, Width = 400, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             GradientStopsSlider slider = editor.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
-            SimpleColorPickerButton colorButton = editor.GetVisualDescendants().OfType<SimpleColorPickerButton>().Single();
+            SimpleColorPickerButton colorButton = editor
+                .GetVisualDescendants()
+                .OfType<SimpleColorPickerButton>()
+                .Single();
             Button delete = colorButton.GetVisualParent()!.GetVisualChildren().OfType<Button>().Single();
             slider.SelectedStop = slider.Stops![deleted];
             HeadlessTestHelpers.Render(3);
@@ -225,9 +270,15 @@ public sealed class GradientStopDragTests
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         (PropertyEditorViewModel viewModel, Control editor) = CreateControl(
-            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush));
+            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush)
+        );
         viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History)));
-        var window = new Window { Content = editor, Width = 400, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -235,7 +286,10 @@ public sealed class GradientStopDragTests
             history.History.Commit("insert");
             HeadlessTestHelpers.Render(3);
             GradientStopsSlider slider = editor.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
-            SimpleColorPickerButton colorButton = editor.GetVisualDescendants().OfType<SimpleColorPickerButton>().Single();
+            SimpleColorPickerButton colorButton = editor
+                .GetVisualDescendants()
+                .OfType<SimpleColorPickerButton>()
+                .Single();
             slider.SelectedStop = slider.Stops![1];
             HeadlessTestHelpers.Render(3);
 
@@ -253,7 +307,8 @@ public sealed class GradientStopDragTests
                 Assert.That(slider.SelectedStop, Is.SameAs(selected is { } index ? slider.Stops![index] : null));
                 Assert.That(colorButton.IsEffectivelyEnabled, Is.EqualTo(selected is not null));
             });
-            if (selected is not { } remaining) return;
+            if (selected is not { } remaining)
+                return;
 
             PickYellow(window, colorButton);
 
@@ -273,16 +328,26 @@ public sealed class GradientStopDragTests
         foreach (float offset in new[] { 0f, 0.5f, 1f })
             brush.GradientStops.Add(new GradientStop(Colors.Red, offset));
         (PropertyEditorViewModel viewModel, Control editor) = CreateControl(
-            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush));
+            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush)
+        );
         var element = new Element();
         viewModel.Accept(new ServiceVisitor((typeof(Element), element)));
-        var window = new Window { Content = editor, Width = 400, Height = 300 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 300,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             GradientStopsSlider slider = editor.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
-            Control buttons = editor.GetVisualDescendants().OfType<SimpleColorPickerButton>().Single().GetVisualParent<Control>()!;
+            Control buttons = editor
+                .GetVisualDescendants()
+                .OfType<SimpleColorPickerButton>()
+                .Single()
+                .GetVisualParent<Control>()!;
             slider.SelectedStop = slider.Stops![1];
             HeadlessTestHelpers.Render(3);
             Assert.That(buttons.IsEffectivelyEnabled, Is.True);
@@ -308,7 +373,10 @@ public sealed class GradientStopDragTests
         hex.Focus();
         hex.SelectAll();
         window.KeyTextInput("#FFFF00");
-        HeadlessTestHelpers.Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton"), move: true);
+        HeadlessTestHelpers.Click(
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton"),
+            move: true
+        );
         HeadlessTestHelpers.Render(3);
     }
 
@@ -324,10 +392,16 @@ public sealed class GradientStopDragTests
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -335,12 +409,21 @@ public sealed class GradientStopDragTests
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
             GradientStopsSlider slider = window.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
-            Thumb thumb = slider.GetVisualDescendants().OfType<Thumb>()
-                .OrderBy(t => t.TranslatePoint(default, window)!.Value.X).First();
+            Thumb thumb = slider
+                .GetVisualDescendants()
+                .OfType<Thumb>()
+                .OrderBy(t => t.TranslatePoint(default, window)!.Value.X)
+                .First();
             IPointer? pointer = null;
-            thumb.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                RoutingStrategies.Bubble, handledEventsToo: true);
-            Point start = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+            thumb.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            Point start = thumb
+                .TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!
+                .Value;
 
             window.MouseMove(start);
             window.MouseDown(start, MouseButton.Left);
@@ -388,10 +471,16 @@ public sealed class GradientStopDragTests
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();

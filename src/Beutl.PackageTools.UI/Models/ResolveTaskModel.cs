@@ -1,5 +1,4 @@
 ﻿using NuGet.Common;
-
 using Reactive.Bindings;
 
 namespace Beutl.PackageTools.UI.Models;

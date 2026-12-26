@@ -32,7 +32,8 @@ public sealed class StringExpression<T> : IReplacingExpression<T>
 
     public IExpression<T>? Replaced { get; }
 
-    IExpression<T> IReplacingExpression<T>.WithReplaced(IExpression<T>? replaced) => new StringExpression<T>(this, replaced);
+    IExpression<T> IReplacingExpression<T>.WithReplaced(IExpression<T>? replaced) =>
+        new StringExpression<T>(this, replaced);
 
     public T Evaluate(ExpressionContext context) => _script.Evaluate(context, Replaced);
 
@@ -66,7 +67,10 @@ internal static class StringExpressionParser
         var root = (CompilationUnitSyntax)CSharpSyntaxTree.ParseText(expressionString, ParseOptions).GetRoot();
         foreach (IdentifierNameSyntax identifier in root.DescendantNodes().OfType<IdentifierNameSyntax>())
         {
-            if (identifier.Identifier.ValueText is not ("Value" or "ValueAtTime" or "LoopOut" or "LoopIn" or "WiggleValue"))
+            if (
+                identifier.Identifier.ValueText
+                is not ("Value" or "ValueAtTime" or "LoopOut" or "LoopIn" or "WiggleValue")
+            )
                 continue;
 
             if (identifier.Parent is MemberAccessExpressionSyntax memberAccess && memberAccess.Name == identifier)
@@ -78,8 +82,10 @@ internal static class StringExpressionParser
             if (identifier.Parent is NameColonSyntax nameColon && nameColon.Name == identifier)
                 continue;
 
-            if (identifier.Parent is AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax } assignment
-                && assignment.Left == identifier)
+            if (
+                identifier.Parent is AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax } assignment
+                && assignment.Left == identifier
+            )
             {
                 continue;
             }
@@ -95,16 +101,20 @@ internal static class StringExpressionParser
         foreach (GlobalStatementSyntax global in root.Members.OfType<GlobalStatementSyntax>())
         {
             // Returns inside lambdas or local functions do not return from the script.
-            var results = global.Statement.DescendantNodesAndSelf(node =>
-                    node is not AnonymousFunctionExpressionSyntax and not LocalFunctionStatementSyntax)
+            var results = global
+                .Statement.DescendantNodesAndSelf(node =>
+                    node is not AnonymousFunctionExpressionSyntax and not LocalFunctionStatementSyntax
+                )
                 .OfType<ReturnStatementSyntax>()
                 .Select(statement => statement.Expression)
                 .OfType<ExpressionSyntax>();
             foreach (ExpressionSyntax result in results)
                 yield return result;
 
-            if (global == root.Members.LastOrDefault()
-                && global.Statement is ExpressionStatementSyntax { SemicolonToken.IsMissing: true } final)
+            if (
+                global == root.Members.LastOrDefault()
+                && global.Statement is ExpressionStatementSyntax { SemicolonToken.IsMissing: true } final
+            )
             {
                 yield return final.Expression;
             }
@@ -161,7 +171,8 @@ internal sealed class CompiledStringExpression<TResult, TValue>
             var script = CSharpScript.Create<object>(
                 ExpressionString,
                 s_scriptOptions,
-                typeof(ExpressionGlobals<TValue>));
+                typeof(ExpressionGlobals<TValue>)
+            );
 
             var errors = SynchronousScriptCompiler.GetErrors(script);
 
@@ -185,15 +196,19 @@ internal sealed class CompiledStringExpression<TResult, TValue>
     private static string? ValidateResultTypes(CSharpCompilation compilation)
     {
         ITypeSymbol? targetType = GetTypeSymbol(compilation, typeof(TResult));
-        if (targetType == null) return null;
+        if (targetType == null)
+            return null;
 
         foreach (SyntaxTree tree in compilation.SyntaxTrees)
         {
             SemanticModel model = compilation.GetSemanticModel(tree);
-            foreach (ExpressionSyntax result in StringExpressionParser.GetResults((CompilationUnitSyntax)tree.GetRoot()))
+            foreach (
+                ExpressionSyntax result in StringExpressionParser.GetResults((CompilationUnitSyntax)tree.GetRoot())
+            )
             {
                 // ConvertResult accepts null as default(TResult), regardless of its declared type.
-                if (model.GetConstantValue(result) is { HasValue: true, Value: null }) continue;
+                if (model.GetConstantValue(result) is { HasValue: true, Value: null })
+                    continue;
 
                 ITypeSymbol? sourceType = model.GetTypeInfo(result).Type;
                 if (sourceType != null && !CanConvertResultType(compilation, sourceType, targetType))
@@ -210,19 +225,23 @@ internal sealed class CompiledStringExpression<TResult, TValue>
     {
         // Object/dynamic results need the runtime check. A null result (including void scripts)
         // continues to mean default(TResult), as it does in ConvertResult.
-        if (source.SpecialType is SpecialType.System_Object or SpecialType.System_Void
-            || source.TypeKind == TypeKind.Dynamic)
+        if (
+            source.SpecialType is SpecialType.System_Object or SpecialType.System_Void
+            || source.TypeKind == TypeKind.Dynamic
+        )
             return true;
 
         if (source is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
             source = nullable.TypeArguments[0];
 
-        ITypeSymbol unwrappedTarget = target is INamedTypeSymbol
-        { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullableTarget
+        ITypeSymbol unwrappedTarget = target
+            is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullableTarget
             ? nullableTarget.TypeArguments[0]
             : target;
-        if (SymbolEqualityComparer.Default.Equals(source, unwrappedTarget)) return true;
-        if (IsSavedTimeResult(source, unwrappedTarget)) return true;
+        if (SymbolEqualityComparer.Default.Equals(source, unwrappedTarget))
+            return true;
+        if (IsSavedTimeResult(source, unwrappedTarget))
+            return true;
 
         Conversion conversion = compilation.ClassifyConversion(source, target);
         if (conversion.IsIdentity || conversion.IsReference || conversion.IsBoxing || conversion.IsUnboxing)
@@ -230,7 +249,7 @@ internal sealed class CompiledStringExpression<TResult, TValue>
 
         // Match ConvertResult, including narrowing numeric conversions and numeric-to-bool.
         return IsNumericType(source.SpecialType)
-               && (IsNumericType(target.SpecialType) || target.SpecialType == SpecialType.System_Boolean);
+            && (IsNumericType(target.SpecialType) || target.SpecialType == SpecialType.System_Boolean);
     }
 
     private static ITypeSymbol? GetTypeSymbol(Compilation compilation, Type type)
@@ -243,9 +262,12 @@ internal sealed class CompiledStringExpression<TResult, TValue>
 
         Type definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
         INamedTypeSymbol? symbol = compilation.GetTypeByMetadataName(definition.FullName!);
-        if (symbol == null || !type.IsGenericType) return symbol;
+        if (symbol == null || !type.IsGenericType)
+            return symbol;
 
-        ITypeSymbol?[] arguments = type.GetGenericArguments().Select(argument => GetTypeSymbol(compilation, argument)).ToArray();
+        ITypeSymbol?[] arguments = type.GetGenericArguments()
+            .Select(argument => GetTypeSymbol(compilation, argument))
+            .ToArray();
         // If a plugin type cannot be resolved, retain the runtime conversion check.
         return arguments.Length == symbol.Arity && arguments.All(argument => argument != null)
             ? symbol.Construct(arguments!)
@@ -253,35 +275,38 @@ internal sealed class CompiledStringExpression<TResult, TValue>
     }
 
     // Expressions saved before #2885 return TimeSpan for the time properties, which hold MediaTime now.
-    private static bool IsSavedTimeResult(ITypeSymbol source, ITypeSymbol target)
-        => source.ToDisplayString() == "System.TimeSpan" && target.ToDisplayString() == "Beutl.MediaTime";
+    private static bool IsSavedTimeResult(ITypeSymbol source, ITypeSymbol target) =>
+        source.ToDisplayString() == "System.TimeSpan" && target.ToDisplayString() == "Beutl.MediaTime";
 
     private static bool IsNumericType(SpecialType type)
     {
-        return type is SpecialType.System_Byte or SpecialType.System_SByte
-            or SpecialType.System_Int16 or SpecialType.System_UInt16
-            or SpecialType.System_Int32 or SpecialType.System_UInt32
-            or SpecialType.System_Int64 or SpecialType.System_UInt64
-            or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal;
+        return type
+            is SpecialType.System_Byte
+                or SpecialType.System_SByte
+                or SpecialType.System_Int16
+                or SpecialType.System_UInt16
+                or SpecialType.System_Int32
+                or SpecialType.System_UInt32
+                or SpecialType.System_Int64
+                or SpecialType.System_UInt64
+                or SpecialType.System_Single
+                or SpecialType.System_Double
+                or SpecialType.System_Decimal;
     }
 
     private static ScriptOptions CreateScriptOptions()
     {
-        ScriptOptions options = ScriptOptions.Default
-            .AddReferences(
+        ScriptOptions options = ScriptOptions
+            .Default.AddReferences(
                 typeof(object).Assembly,
                 typeof(Math).Assembly,
                 typeof(Console).Assembly,
                 typeof(Enumerable).Assembly,
                 typeof(TResult).Assembly,
                 typeof(BeutlApplication).Assembly,
-                typeof(ExpressionGlobals).Assembly)
-            .AddImports(
-                "System",
-                "System.Linq",
-                "Beutl.Media",
-                "Beutl.Graphics",
-                "Beutl.Engine");
+                typeof(ExpressionGlobals).Assembly
+            )
+            .AddImports("System", "System.Linq", "Beutl.Media", "Beutl.Graphics", "Beutl.Engine");
 
         if (typeof(TValue).Assembly != typeof(TResult).Assembly)
         {
@@ -327,12 +352,17 @@ internal sealed class CompiledStringExpression<TResult, TValue>
 
     private static bool IsNumericType(Type type)
     {
-        return type == typeof(byte) || type == typeof(sbyte) ||
-               type == typeof(short) || type == typeof(ushort) ||
-               type == typeof(int) || type == typeof(uint) ||
-               type == typeof(long) || type == typeof(ulong) ||
-               type == typeof(float) || type == typeof(double) ||
-               type == typeof(decimal);
+        return type == typeof(byte)
+            || type == typeof(sbyte)
+            || type == typeof(short)
+            || type == typeof(ushort)
+            || type == typeof(int)
+            || type == typeof(uint)
+            || type == typeof(long)
+            || type == typeof(ulong)
+            || type == typeof(float)
+            || type == typeof(double)
+            || type == typeof(decimal);
     }
 
     private sealed record ParseResult(ScriptRunner<object>? ScriptRunner, string? ParseError);

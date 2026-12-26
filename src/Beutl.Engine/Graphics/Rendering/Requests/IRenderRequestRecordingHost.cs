@@ -10,14 +10,16 @@ internal interface IRenderRequestRecordingHost
         NodeRecordingTransaction parent,
         RenderNode node,
         IReadOnlyList<RenderFragmentReference> inputs,
-        bool subtree);
+        bool subtree
+    );
 
     IReadOnlyList<RenderFragmentReference> RecordSharedSubtree(
-        NodeRecordingTransaction parent, object identity, RenderNode root);
+        NodeRecordingTransaction parent,
+        object identity,
+        RenderNode root
+    );
 
-    RecordedNestedRenderRequest RecordNestedRequest(
-        RenderNode root,
-        RenderRequestOptions options);
+    RecordedNestedRenderRequest RecordNestedRequest(RenderNode root, RenderRequestOptions options);
 
     void Commit(in NodeRecordingCommit commit);
 }

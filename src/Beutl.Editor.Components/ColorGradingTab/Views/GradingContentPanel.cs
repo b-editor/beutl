@@ -25,7 +25,8 @@ internal sealed class GradingContentPanel : Panel
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
             field = value;
             InvalidateMeasure();
         }
@@ -38,7 +39,8 @@ internal sealed class GradingContentPanel : Panel
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
             field = value;
             InvalidateMeasure();
         }
@@ -49,8 +51,12 @@ internal sealed class GradingContentPanel : Panel
         double width = availableSize.Width;
         double height = Math.Min(availableSize.Height, ViewportHeight);
         ColorWheelsPanel? wheels = Wheels;
-        var placement = Placement ?? (width >= BesideMinWidth && width >= height * BesideAspectRatio
-            ? AdjustmentsPlacement.Beside : AdjustmentsPlacement.Above);
+        var placement = Placement
+            ?? (
+                width >= BesideMinWidth && width >= height * BesideAspectRatio
+                    ? AdjustmentsPlacement.Beside
+                    : AdjustmentsPlacement.Above
+            );
 
         if (Scroller.IsVisible && placement == AdjustmentsPlacement.Above)
         {
@@ -74,7 +80,8 @@ internal sealed class GradingContentPanel : Panel
         if (!above)
         {
             SetCompact(placement == AdjustmentsPlacement.Compact);
-            scrollerWidth = placement == AdjustmentsPlacement.Beside ? Math.Min(width, ColumnWidth) : double.PositiveInfinity;
+            scrollerWidth =
+                placement == AdjustmentsPlacement.Beside ? Math.Min(width, ColumnWidth) : double.PositiveInfinity;
             Scroller.Measure(new Size(scrollerWidth, height));
         }
 
@@ -110,9 +117,11 @@ internal sealed class GradingContentPanel : Panel
         double width = above ? finalSize.Width : finalSize.Width - extent;
         if (Scroller.IsVisible)
         {
-            Scroller.Arrange(above
-                ? new Rect(0, 0, width, Math.Max(0, extent - AboveGap))
-                : new Rect(width + BesideGap, 0, Math.Max(0, extent - BesideGap), finalSize.Height));
+            Scroller.Arrange(
+                above
+                    ? new Rect(0, 0, width, Math.Max(0, extent - AboveGap))
+                    : new Rect(width + BesideGap, 0, Math.Max(0, extent - BesideGap), finalSize.Height)
+            );
         }
 
         ColorWheelsPanel? wheels = Wheels;
@@ -130,9 +139,14 @@ internal sealed class GradingContentPanel : Panel
 
     private double ScrollerExtent(double limit)
     {
-        if (!Scroller.IsVisible) return 0;
-        return Math.Min(limit, CurrentPlacement == AdjustmentsPlacement.Above
-            ? Scroller.DesiredSize.Height + AboveGap : Scroller.DesiredSize.Width + BesideGap);
+        if (!Scroller.IsVisible)
+            return 0;
+        return Math.Min(
+            limit,
+            CurrentPlacement == AdjustmentsPlacement.Above
+                ? Scroller.DesiredSize.Height + AboveGap
+                : Scroller.DesiredSize.Width + BesideGap
+        );
     }
 
     private void SetCompact(bool compact)

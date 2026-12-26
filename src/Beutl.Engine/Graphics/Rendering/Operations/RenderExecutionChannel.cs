@@ -19,18 +19,14 @@ internal readonly struct RenderExecutionChannel<TSession>
         _binding = binding;
     }
 
-    private RenderExecutionBinding<TSession> Binding
-        => _binding ?? throw new InvalidOperationException("The execution channel has no state binding.");
+    private RenderExecutionBinding<TSession> Binding =>
+        _binding ?? throw new InvalidOperationException("The execution channel has no state binding.");
 
-    internal static RenderExecutionChannel<TSession> FromState<TState>(
-        TState state,
-        Action<TSession, TState> execute)
-        where TState : notnull
-        => new(null, new StateRenderExecutionBinding<TSession, TState>(state, execute));
+    internal static RenderExecutionChannel<TSession> FromState<TState>(TState state, Action<TSession, TState> execute)
+        where TState : notnull => new(null, new StateRenderExecutionBinding<TSession, TState>(state, execute));
 
     // Test seam: only the CreateRequestLocal factories, which only tests call, reach this path.
-    internal static RenderExecutionChannel<TSession> RequestLocal(Action<TSession> execute)
-        => new(execute, null);
+    internal static RenderExecutionChannel<TSession> RequestLocal(Action<TSession> execute) => new(execute, null);
 
     internal void Invoke(TSession session)
     {

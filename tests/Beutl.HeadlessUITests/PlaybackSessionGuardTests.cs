@@ -30,8 +30,11 @@ public class PlaybackSessionGuardTests
 
         guard.Disown();
 
-        Assert.That(guard.Owns(token), Is.False,
-            "a Pause() timeout disowns the running task so its late restore becomes a no-op");
+        Assert.That(
+            guard.Owns(token),
+            Is.False,
+            "a Pause() timeout disowns the running task so its late restore becomes a no-op"
+        );
     }
 
     // Models the exact race the generation guard fixes: a playback task (session A) is abandoned by a
@@ -43,8 +46,8 @@ public class PlaybackSessionGuardTests
         var guard = new PlaybackSessionGuard();
         int sessionA = guard.Claim(static () => { });
 
-        guard.Disown();                                 // Pause() timed out and abandoned session A
-        int sessionB = guard.Claim(static () => { });   // a new Play() took over
+        guard.Disown(); // Pause() timed out and abandoned session A
+        int sessionB = guard.Claim(static () => { }); // a new Play() took over
 
         Assert.Multiple(() =>
         {
@@ -83,15 +86,15 @@ public class PlaybackSessionGuardTests
         using var claimStarted = new ManualResetEventSlim();
 
         Task<bool> updateTask = Task.Run(() => guard.TryApply(first, () =>
-        {
-            updateEntered.Set();
-            if (!releaseUpdate.Wait(TimeSpan.FromSeconds(5)))
             {
-                throw new TimeoutException("The guarded update was not released within the test timeout.");
-            }
+                updateEntered.Set();
+                if (!releaseUpdate.Wait(TimeSpan.FromSeconds(5)))
+                {
+                    throw new TimeoutException("The guarded update was not released within the test timeout.");
+                }
 
-            state = 1;
-        }));
+                state = 1;
+            }));
         Assert.That(updateEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
 
         Task<int> claimTask = Task.Run(() =>
@@ -104,8 +107,11 @@ public class PlaybackSessionGuardTests
         {
             Assert.That(claimStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
             await Task.Delay(20);
-            Assert.That(claimTask.IsCompleted, Is.False,
-                "a new session cannot initialize while the old session is applying a final update");
+            Assert.That(
+                claimTask.IsCompleted,
+                Is.False,
+                "a new session cannot initialize while the old session is applying a final update"
+            );
         }
         finally
         {

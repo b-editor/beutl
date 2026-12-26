@@ -22,11 +22,16 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     private readonly Slot<RotationTransform> _rotation;
     private readonly IPropertyEditorContext[] _others;
     private readonly IDisposable _shownTransform;
+
     // The transform that an expression, such as a link, gives the object in place of its own.
     private Transform? _followed;
     private bool _scalesSeparately;
 
-    public PlacementSectionViewModel(string title, TransformEditorViewModel transform, IEnumerable<IPropertyEditorContext> others)
+    public PlacementSectionViewModel(
+        string title,
+        TransformEditorViewModel transform,
+        IEnumerable<IPropertyEditorContext> others
+    )
         : base(title)
     {
         Transform = transform;
@@ -35,8 +40,10 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         _translate = new(this);
         _scale = new(this);
         _rotation = new(this);
-        CanEditFields = transform.HasExpression
-            .CombineLatest(transform.CanEditProperty, (hasExpression, canEdit) => !hasExpression || canEdit)
+        CanEditFields = transform
+            .HasExpression.CombineLatest(transform.CanEditProperty, (hasExpression, canEdit) =>
+                !hasExpression || canEdit
+            )
             .ToReadOnlyReactivePropertySlim();
 
         List<IPropertyEditorContext> rest = [.. others];
@@ -47,7 +54,10 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
         Update();
         _property.Edited += OnEdited;
-        _shownTransform = transform.Value.CombineLatest(transform.HasExpression, (_, _) => 0).Skip(1).Subscribe(_ => Update());
+        _shownTransform = transform
+            .Value.CombineLatest(transform.HasExpression, (_, _) => 0)
+            .Skip(1)
+            .Subscribe(_ => Update());
     }
 
     public TransformEditorViewModel Transform { get; }
@@ -77,11 +87,17 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             return Fields.FirstOrDefault();
 
         // A side of the scale that is set apart, as by whoever asks for it, shows its field from now on.
-        if (ReferenceEquals(target, _scale.Target) && propertyName is nameof(ScaleTransform.ScaleX) or nameof(ScaleTransform.ScaleY))
+        if (
+            ReferenceEquals(target, _scale.Target)
+            && propertyName is nameof(ScaleTransform.ScaleX) or nameof(ScaleTransform.ScaleY)
+        )
             ScaleSeparately();
 
-        return EngineObjectPropertyViewModel.FindEditor([.. Fields, AlignmentX, AlignmentY, Origin], target, propertyName)
-            ?? (ShowsStack.Value ? Transform.FindRow(target, propertyName) : null);
+        return EngineObjectPropertyViewModel.FindEditor(
+            [.. Fields, AlignmentX, AlignmentY, Origin],
+            target,
+            propertyName
+        ) ?? (ShowsStack.Value ? Transform.FindRow(target, propertyName) : null);
     }
 
     // Shows the fields of the width's and the height's own scale, which multiply the one they share.
@@ -114,7 +130,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         where T : class, IPropertyEditorContext
     {
         T? taken = contexts.OfType<T>().FirstOrDefault();
-        if (taken is not null) contexts.Remove(taken);
+        if (taken is not null)
+            contexts.Remove(taken);
         return taken;
     }
 
@@ -124,11 +141,14 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     // Its edits, as they do not go on to the property.
     private void Follow(Transform? transform)
     {
-        if (ReferenceEquals(_followed, transform)) return;
+        if (ReferenceEquals(_followed, transform))
+            return;
 
-        if (_followed is not null) _followed.Edited -= OnEdited;
+        if (_followed is not null)
+            _followed.Edited -= OnEdited;
         _followed = transform;
-        if (transform is not null) transform.Edited += OnEdited;
+        if (transform is not null)
+            transform.Edited += OnEdited;
     }
 
     private void Update()
@@ -137,8 +157,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         bool hasExpression = Transform.HasExpression.Value;
         Transform? value = hasExpression ? Transform.Value.Value : _property.Value;
         Follow(hasExpression ? value : null);
-        (RotationTransform? rotation, ScaleTransform? scale, TranslateTransform? translate)
-            = CanonicalTransformLayout.FindCanonicalTransforms(value);
+        (RotationTransform? rotation, ScaleTransform? scale, TranslateTransform? translate) =
+            CanonicalTransformLayout.FindCanonicalTransforms(value);
         _translate.Follow(translate);
         if (_scale.Follow(scale))
         {
@@ -146,7 +166,10 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             if (_scale.Find(_scale.Target?.Scale) is { } editor)
             {
                 editor.HostCommand = new PropertyEditorHostCommand(
-                    Strings.PropertyPanel_ScaleSeparately, ScaleSeparately, () => !_scalesSeparately);
+                    Strings.PropertyPanel_ScaleSeparately,
+                    ScaleSeparately,
+                    () => !_scalesSeparately
+                );
             }
         }
 
@@ -160,17 +183,21 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         IsFlippedVertically.Value = IsNegative(_scale.Target?.ScaleY);
 
         Transform[] placed = [.. new Transform?[] { translate, rotation, scale }.OfType<Transform>()];
-        bool isStacked = value is TransformGroup group ? !group.Children.SequenceEqual(placed) : value is not null && placed.Length == 0;
-        if (isStacked) Transform.MakeRows();
+        bool isStacked = value is TransformGroup group
+            ? !group.Children.SequenceEqual(placed)
+            : value is not null && placed.Length == 0;
+        if (isStacked)
+            Transform.MakeRows();
         ShowsStack.Value = isStacked;
     }
 
     private void UpdateFields()
     {
-        Fields.Update(
-        [
+        Fields.Update([
             .. _translate.Editors,
-            .. _scale.Editors.Where(editor => _scalesSeparately || ReferenceEquals(editor, _scale.Find(_scale.Target?.Scale))),
+            .. _scale.Editors.Where(editor =>
+                _scalesSeparately || ReferenceEquals(editor, _scale.Find(_scale.Target?.Scale))
+            ),
             .. _rotation.Editors,
             .. _others,
         ]);
@@ -180,19 +207,21 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         _rotation.DisposeReplaced();
     }
 
-    private static bool IsOwnScale(IExpressionProperty<float> property)
-        => property.HasExpression || property.GetPropertyAnimation() is not null || MathF.Abs(property.Value) != 100;
+    private static bool IsOwnScale(IExpressionProperty<float> property) =>
+        property.HasExpression || property.GetPropertyAnimation() is not null || MathF.Abs(property.Value) != 100;
 
-    private static bool IsNegative(IExpressionProperty<float>? property)
-        => property?.GetPropertyAnimation() is KeyFrameAnimation<float> { KeyFrames: [KeyFrame<float> key, ..] }
+    private static bool IsNegative(IExpressionProperty<float>? property) =>
+        property?.GetPropertyAnimation() is KeyFrameAnimation<float> { KeyFrames: [KeyFrame<float> key, ..] }
             ? key.Value.Value < 0
             : property?.Value < 0;
 
     private static void Flip(PropertyEditorViewModel? editor)
     {
-        if (editor is not PropertyEditorViewModel<float> { IsDisposed: false } scale
+        if (
+            editor is not PropertyEditorViewModel<float> { IsDisposed: false } scale
             || scale.Mirrors((other, _) => Flip(other))
-            || !scale.CanEdit.Value)
+            || !scale.CanEdit.Value
+        )
         {
             return;
         }
@@ -227,11 +256,14 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         {
             // Of the copy that stands for several elements, and of a transform that belongs elsewhere, only what is there is shown.
             bool canAdd = !section.Transform.EditsSeveralElements && !section.Transform.HasExpression.Value;
-            if (target is null && _isDetached && canAdd) return false;
+            if (target is null && _isDetached && canAdd)
+                return false;
 
             _isDetached = target is null && canAdd;
-            if (_isDetached) target = CreateDetached();
-            if (ReferenceEquals(Target, target)) return false;
+            if (_isDetached)
+                target = CreateDetached();
+            if (ReferenceEquals(Target, target))
+                return false;
 
             _replaced.AddRange(Editors);
             Target = target;
@@ -239,10 +271,12 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             return true;
         }
 
-        public PropertyEditorViewModel? Find(IProperty? property)
-            => property is null
+        public PropertyEditorViewModel? Find(IProperty? property) =>
+            property is null
                 ? null
-                : Editors.OfType<PropertyEditorViewModel>().FirstOrDefault(editor => editor.EngineProperties.Contains(property));
+                : Editors
+                    .OfType<PropertyEditorViewModel>()
+                    .FirstOrDefault(editor => editor.EngineProperties.Contains(property));
 
         // Once no field shows them any more.
         public void DisposeReplaced()
@@ -284,14 +318,19 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
                 ? new ChildVisitor(section.Transform)
                 : new LinkedEditorServices(section.Transform, target);
             CoreObjectPropertyEditorBuilder.CreateContexts(
-                [.. target.GetDisplayProperties().Select(property => PropertyAdapterFactory.CreateAdapter(property, target))],
+                [
+                    .. target
+                        .GetDisplayProperties()
+                        .Select(property => PropertyAdapterFactory.CreateAdapter(property, target)),
+                ],
                 section._extensionProvider,
                 editor =>
                 {
                     editors.Add(editor);
                     editor.Accept(visitor);
                 },
-                PropertyEditorSurface.Field);
+                PropertyEditorSurface.Field
+            );
             return editors;
         }
     }

@@ -77,9 +77,12 @@ internal static class VerticalOrientation
         {
             int mid = (low + high) / 2;
             var range = Ranges[mid];
-            if (scalar < range.Start) high = mid - 1;
-            else if (scalar > range.End) low = mid + 1;
-            else return range.Orientation;
+            if (scalar < range.Start)
+                high = mid - 1;
+            else if (scalar > range.End)
+                low = mid + 1;
+            else
+                return range.Orientation;
         }
         return 0;
     }

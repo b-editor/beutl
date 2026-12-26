@@ -10,6 +10,7 @@ public partial class ModelSource
 {
     private const double DefaultTicksPerSecond = 25;
     private const double MinimumKeyDistance = 1.0 / 240.0;
+
     // Relative to the size of the model and to the scale of the node.
     private const float PositionTolerance = 0.0005f;
     private const float ScaleTolerance = 0.001f;
@@ -27,12 +28,14 @@ public partial class ModelSource
         bool Mirrored,
         bool IsRoot,
         bool HasMeshBelow,
-        ImmutableArray<NodeSourceInfo> Children);
+        ImmutableArray<NodeSourceInfo> Children
+    );
 
     private sealed record AnimationChannel(
         (double Time, Vector3 Value)[] Position,
         (double Time, Quaternion Value)[] Rotation,
-        (double Time, Vector3 Value)[] Scale);
+        (double Time, Vector3 Value)[] Scale
+    );
 
     private static NodeTransform DecomposeRest(Matrix4x4 matrix)
     {
@@ -64,8 +67,13 @@ public partial class ModelSource
         var names = new HashSet<string>(StringComparer.Ordinal);
         CollectAnimatableNames(root, names);
         // A channel knows its node only by the name, so it could belong to any node with that name.
-        names.ExceptWith(GetNames(root).GroupBy(name => name, StringComparer.Ordinal)
-            .Where(group => group.Count() > 1).Select(group => group.Key).ToArray());
+        names.ExceptWith(
+            GetNames(root)
+                .GroupBy(name => name, StringComparer.Ordinal)
+                .Where(group => group.Count() > 1)
+                .Select(group => group.Key)
+                .ToArray()
+        );
 
         // .NET loads version 6 of the library on Windows and version 5 elsewhere, whose rotation keys lack the
         // interpolation that the binding declares.
@@ -86,18 +94,23 @@ public partial class ModelSource
         }
 
         (Vector3 Min, Vector3 Max)[] bounds = [.. GetMeshBounds()];
-        float modelSize = bounds.Length == 0 ? 0f : Vector3.Distance(
-            bounds.Select(mesh => mesh.Min).Aggregate(Vector3.Min),
-            bounds.Select(mesh => mesh.Max).Aggregate(Vector3.Max));
+        float modelSize =
+            bounds.Length == 0
+                ? 0f
+                : Vector3.Distance(
+                    bounds.Select(mesh => mesh.Min).Aggregate(Vector3.Min),
+                    bounds.Select(mesh => mesh.Max).Aggregate(Vector3.Max)
+                );
         return AttachAnimations(root, animations, modelSize, Quaternion.CreateFromRotationMatrix(_toYUp));
     }
 
-    private static IEnumerable<string> GetNames(NodeSourceInfo info)
-        => info.Chain.Select(node => node.RawName).Concat(info.Children.SelectMany(GetNames));
+    private static IEnumerable<string> GetNames(NodeSourceInfo info) =>
+        info.Chain.Select(node => node.RawName).Concat(info.Children.SelectMany(GetNames));
 
     private static void CollectAnimatableNames(NodeSourceInfo info, HashSet<string> names)
     {
-        if (!info.HasMeshBelow) return;
+        if (!info.HasMeshBelow)
+            return;
 
         foreach (ChainNode node in info.Chain)
             names.Add(node.RawName);
@@ -122,7 +135,8 @@ public partial class ModelSource
         return new AnimationChannel(
             ReadKeys(channel->MPositionKeys, channel->MNumPositionKeys),
             [.. rotation],
-            ReadKeys(channel->MScalingKeys, channel->MNumScalingKeys));
+            ReadKeys(channel->MScalingKeys, channel->MNumScalingKeys)
+        );
 
         (double Time, Vector3 Value)[] ReadKeys(VectorKey* keys, uint count)
         {
@@ -140,7 +154,11 @@ public partial class ModelSource
 
     /// <param name="size">The size of the model in the space of the parent.</param>
     private static ModelNode AttachAnimations(
-        NodeSourceInfo info, Dictionary<string, AnimationChannel>[] animations, float size, Quaternion toYUp)
+        NodeSourceInfo info,
+        Dictionary<string, AnimationChannel>[] animations,
+        float size,
+        Quaternion toYUp
+    )
     {
         if (!info.HasMeshBelow)
             return info.Node;
@@ -156,24 +174,33 @@ public partial class ModelSource
     }
 
     private static ModelNodeAnimation? CreateNodeAnimation(
-        NodeSourceInfo info, Dictionary<string, AnimationChannel> channels, float size, Quaternion toYUp)
+        NodeSourceInfo info,
+        Dictionary<string, AnimationChannel> channels,
+        float size,
+        Quaternion toYUp
+    )
     {
         AnimationChannel?[] chain = [.. info.Chain.Select(node => channels.GetValueOrDefault(node.RawName))];
         double[] times =
         [
-            .. chain.OfType<AnimationChannel>()
-                .SelectMany(channel => channel.Position.Select(key => key.Time)
-                    .Concat(channel.Rotation.Select(key => key.Time))
-                    .Concat(channel.Scale.Select(key => key.Time)))
+            .. chain
+                .OfType<AnimationChannel>()
+                .SelectMany(channel =>
+                    channel
+                        .Position.Select(key => key.Time)
+                        .Concat(channel.Rotation.Select(key => key.Time))
+                        .Concat(channel.Scale.Select(key => key.Time))
+                )
                 .Distinct()
-                .Order()
+                .Order(),
         ];
         if (times.Length == 0)
             return null;
 
         // A scale with two negative signs is a half turn, which the import puts into the rotation.
         Vector3 signs = Signs(Sample(info, chain, times[0], toYUp).Scale);
-        if (signs.X * signs.Y * signs.Z < 0) signs = Vector3.One;
+        if (signs.X * signs.Y * signs.Z < 0)
+            signs = Vector3.One;
         Quaternion halfTurn = signs switch
         {
             { X: > 0, Y: < 0 } => new Quaternion(1, 0, 0, 0),
@@ -185,26 +212,30 @@ public partial class ModelSource
         Vector3[] scales = [.. times.Select(time => Vector3.Abs(Sample(info, chain, time, toYUp).Scale))];
         float largestScale = scales.Max(scale => MathF.Max(scale.X, MathF.Max(scale.Y, scale.Z)));
         var result = new ModelNodeAnimation(
-            FitTrack(times, info.Node.Position, PositionTolerance * size, Vector3.Distance,
-                (time, _) => Sample(info, chain, time, toYUp).Translation),
+            FitTrack(times, info.Node.Position, PositionTolerance * size, Vector3.Distance, (time, _) =>
+                Sample(info, chain, time, toYUp).Translation
+            ),
             [
-                .. FitTrack(times, info.Node.Rotation, RotationToleranceDegrees, AngleBetween,
-                        (time, near) => ToEulerDegrees(
-                            Quaternion.Concatenate(halfTurn, Sample(info, chain, time, toYUp).Rotation), near))
-                    .Select(key => key with { Value = RoundNearInteger(key.Value, toZero: true) })
+                .. FitTrack(times, info.Node.Rotation, RotationToleranceDegrees, AngleBetween, (time, near) =>
+                        ToEulerDegrees(
+                            Quaternion.Concatenate(halfTurn, Sample(info, chain, time, toYUp).Rotation),
+                            near
+                        )
+                    )
+                    .Select(key => key with { Value = RoundNearInteger(key.Value, toZero: true) }),
             ],
-            FitTrack(times, info.Node.Scale, ScaleTolerance * largestScale, Vector3.Distance,
-                (time, _) => Sample(info, chain, time, toYUp).Scale * signs));
+            FitTrack(times, info.Node.Scale, ScaleTolerance * largestScale, Vector3.Distance, (time, _) =>
+                Sample(info, chain, time, toYUp).Scale * signs
+            )
+        );
         return result.IsEmpty ? null : result;
 
-        static Vector3 Signs(Vector3 value)
-            => new(value.X < 0 ? -1 : 1, value.Y < 0 ? -1 : 1, value.Z < 0 ? -1 : 1);
+        static Vector3 Signs(Vector3 value) => new(value.X < 0 ? -1 : 1, value.Y < 0 ? -1 : 1, value.Z < 0 ? -1 : 1);
     }
 
     // The transform of the object at a time, as ReadNode makes it from the matrix at rest. It does without matrices,
     // because one with a scale of 0 cannot be taken apart again.
-    private static NodeTransform Sample(
-        NodeSourceInfo info, AnimationChannel?[] chain, double time, Quaternion toYUp)
+    private static NodeTransform Sample(NodeSourceInfo info, AnimationChannel?[] chain, double time, Quaternion toYUp)
     {
         var (scale, rotation, translation) = (Vector3.One, Quaternion.Identity, Vector3.Zero);
         for (int i = 0; i < chain.Length; i++)
@@ -215,7 +246,8 @@ public partial class ModelSource
                 outer = new NodeTransform(
                     Interpolate(channel.Scale, time, outer.Scale, Vector3.Lerp),
                     Interpolate(channel.Rotation, time, outer.Rotation, Quaternion.Slerp),
-                    Interpolate(channel.Position, time, outer.Translation, Vector3.Lerp));
+                    Interpolate(channel.Position, time, outer.Translation, Vector3.Lerp)
+                );
             }
 
             scale *= outer.Scale;
@@ -240,24 +272,37 @@ public partial class ModelSource
         return new NodeTransform(scale, Quaternion.Normalize(rotation), translation);
     }
 
-    private static T Interpolate<T>((double Time, T Value)[] keys, double time, T rest, Func<T, T, float, T> interpolate)
+    private static T Interpolate<T>(
+        (double Time, T Value)[] keys,
+        double time,
+        T rest,
+        Func<T, T, float, T> interpolate
+    )
     {
-        if (keys.Length == 0) return rest;
+        if (keys.Length == 0)
+            return rest;
 
         int next = 0;
         int end = keys.Length;
         while (next < end)
         {
             int middle = (next + end) / 2;
-            if (keys[middle].Time < time) next = middle + 1;
-            else end = middle;
+            if (keys[middle].Time < time)
+                next = middle + 1;
+            else
+                end = middle;
         }
 
-        if (next == keys.Length) return keys[^1].Value;
-        if (next == 0 || keys[next].Time == time) return keys[next].Value;
+        if (next == keys.Length)
+            return keys[^1].Value;
+        if (next == 0 || keys[next].Time == time)
+            return keys[next].Value;
         (double Time, T Value) previous = keys[next - 1];
-        return interpolate(previous.Value, keys[next].Value,
-            (float)((time - previous.Time) / (keys[next].Time - previous.Time)));
+        return interpolate(
+            previous.Value,
+            keys[next].Value,
+            (float)((time - previous.Time) / (keys[next].Time - previous.Time))
+        );
     }
 
     /// <summary>
@@ -266,8 +311,12 @@ public partial class ModelSource
     /// </summary>
     /// <param name="sample">The value at a time. Angles come back as the turn nearest to the given ones.</param>
     private static ImmutableArray<ModelAnimationKey> FitTrack(
-        double[] times, Vector3 rest, float tolerance,
-        Func<Vector3, Vector3, float> difference, Func<double, Vector3, Vector3> sample)
+        double[] times,
+        Vector3 rest,
+        float tolerance,
+        Func<Vector3, Vector3, float> difference,
+        Func<double, Vector3, Vector3> sample
+    )
     {
         // Both steps may add up to the tolerance. Between the keys of a baked animation there is little to add.
         float addTolerance = tolerance * 0.25f;
@@ -288,10 +337,12 @@ public partial class ModelSource
             for (int i = range.Start + 1; i < range.End; i++)
             {
                 float current = difference(Between(keys[range.Start], keys[range.End], keys[i].Time), keys[i].Value);
-                if (current > distance) (farthest, distance) = (i, current);
+                if (current > distance)
+                    (farthest, distance) = (i, current);
             }
 
-            if (farthest == 0) continue;
+            if (farthest == 0)
+                continue;
             kept.Add(farthest);
             ranges.Push((range.Start, farthest));
             ranges.Push((farthest, range.End));
@@ -299,12 +350,14 @@ public partial class ModelSource
 
         // The first and the last value are held anyway.
         List<ModelAnimationKey> result = [.. kept.Select(index => keys[index])];
-        while (result.Count > 1 && result[0].Value == result[1].Value) result.RemoveAt(0);
-        while (result.Count > 1 && result[^1].Value == result[^2].Value) result.RemoveAt(result.Count - 1);
+        while (result.Count > 1 && result[0].Value == result[1].Value)
+            result.RemoveAt(0);
+        while (result.Count > 1 && result[^1].Value == result[^2].Value)
+            result.RemoveAt(result.Count - 1);
         return result.Count == 1 ? Single(result[0]) : [.. result];
 
-        ImmutableArray<ModelAnimationKey> Single(ModelAnimationKey key)
-            => difference(key.Value, rest) <= tolerance ? [] : [key];
+        ImmutableArray<ModelAnimationKey> Single(ModelAnimationKey key) =>
+            difference(key.Value, rest) <= tolerance ? [] : [key];
 
         void AddUntil(double time)
         {
@@ -313,8 +366,12 @@ public partial class ModelSource
             double length = time - start.Time;
             double middle = start.Time + (length / 2);
             // The middle of two very late times can round to one of them.
-            if (length > MinimumKeyDistance && middle > start.Time && middle < time
-                && !(IsStraight(0.25) && IsStraight(0.5) && IsStraight(0.75)))
+            if (
+                length > MinimumKeyDistance
+                && middle > start.Time
+                && middle < time
+                && !(IsStraight(0.25) && IsStraight(0.5) && IsStraight(0.75))
+            )
             {
                 AddUntil(middle);
                 AddUntil(time);
@@ -332,15 +389,16 @@ public partial class ModelSource
             }
         }
 
-        static Vector3 Between(ModelAnimationKey start, ModelAnimationKey end, double time)
-            => Vector3.Lerp(start.Value, end.Value, (float)((time - start.Time) / (end.Time - start.Time)));
+        static Vector3 Between(ModelAnimationKey start, ModelAnimationKey end, double time) =>
+            Vector3.Lerp(start.Value, end.Value, (float)((time - start.Time) / (end.Time - start.Time)));
     }
 
     private static float AngleBetween(Vector3 eulerDegrees, Vector3 other)
     {
         Quaternion difference = Quaternion.Concatenate(
             Viewport3DTransformMath.EulerDegreesToQuaternion(eulerDegrees),
-            Quaternion.Conjugate(Viewport3DTransformMath.EulerDegreesToQuaternion(other)));
+            Quaternion.Conjugate(Viewport3DTransformMath.EulerDegreesToQuaternion(other))
+        );
         // The arc cosine of W alone is too coarse for small angles.
         float sine = new Vector3(difference.X, difference.Y, difference.Z).Length();
         return 2f * MathF.Atan2(sine, MathF.Abs(difference.W)) * (180f / MathF.PI);
@@ -353,7 +411,8 @@ public partial class ModelSource
         var other = new Vector3(
             Viewport3DTransformMath.UnwrapAngleDegrees(180f - angles.X, near.X),
             Viewport3DTransformMath.UnwrapAngleDegrees(angles.Y + 180f, near.Y),
-            Viewport3DTransformMath.UnwrapAngleDegrees(angles.Z + 180f, near.Z));
+            Viewport3DTransformMath.UnwrapAngleDegrees(angles.Z + 180f, near.Z)
+        );
         return Vector3.DistanceSquared(angles, near) <= Vector3.DistanceSquared(other, near) ? angles : other;
     }
 }

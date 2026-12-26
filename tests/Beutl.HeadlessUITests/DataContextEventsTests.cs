@@ -68,10 +68,10 @@ public class DataContextEventsTests
         var detached = new List<object>();
         IDisposable? subscription = null;
         using (subscription = control.SubscribeDataContextChange<object>(attached.Add, value =>
-               {
-                   detached.Add(value);
-                   subscription?.Dispose();
-               }))
+            {
+                detached.Add(value);
+                subscription?.Dispose();
+            }))
         {
             control.DataContext = new object();
             control.DataContext = new object();
@@ -93,10 +93,10 @@ public class DataContextEventsTests
         var detached = new List<object>();
         IDisposable? subscription = null;
         using (subscription = control.SubscribeDataContextChange<object>(attached.Add, value =>
-               {
-                   detached.Add(value);
-                   subscription?.Dispose();
-               }))
+            {
+                detached.Add(value);
+                subscription?.Dispose();
+            }))
         {
             var window = new Window { Content = control };
             try
@@ -129,11 +129,16 @@ public class DataContextEventsTests
         var attached = new List<object>();
         var detached = new List<object>();
         IDisposable? subscription = null;
-        using (subscription = control.SubscribeDataContextChange<object>(value =>
-               {
-                   attached.Add(value);
-                   subscription?.Dispose();
-               }, detached.Add))
+        using (
+            subscription = control.SubscribeDataContextChange<object>(
+                value =>
+                {
+                    attached.Add(value);
+                    subscription?.Dispose();
+                },
+                detached.Add
+            )
+        )
         {
             control.DataContext = context;
             control.DataContext = new object();

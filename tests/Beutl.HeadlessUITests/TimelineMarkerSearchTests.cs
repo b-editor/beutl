@@ -19,14 +19,21 @@ public class TimelineMarkerSearchTests
     public async Task Search_seeks_to_the_current_scene_time_only_for_a_live_result()
     {
         var (editor, timeline) = await TimelineTestHost.OpenTimelineAsync(
-            "marker-search", [new(At(3), At(4), 0, new ElementSource.EngineObject(() => new RectShape()))]);
+            "marker-search",
+            [new(At(3), At(4), 0, new ElementSource.EngineObject(() => new RectShape()))]
+        );
         var clip = editor.Scene.Children.Single();
         var marker = new ElementMarker(At(2), "Title", note: "入場");
         clip.Markers.Add(marker);
         editor.Scene.Markers.Add(new SceneMarker(At(1), "Intro"));
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 1400, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1400,
+            Height = 420,
+        };
         try
         {
             window.Show();
@@ -70,10 +77,13 @@ public class TimelineMarkerSearchTests
                 window.MouseUp(point, MouseButton.Left);
                 HeadlessTestHelpers.Render(5);
                 var popup = window.OpenedPopups.Single(pop =>
-                    pop.Child?.GetVisualDescendants().OfType<TextBox>().Any(b => b.Name == "MarkerSearchBox") == true);
+                    pop.Child?.GetVisualDescendants().OfType<TextBox>().Any(b => b.Name == "MarkerSearchBox") == true
+                );
                 var descendants = popup.Child!.GetVisualDescendants().ToArray();
-                return (descendants.OfType<TextBox>().Single(b => b.Name == "MarkerSearchBox"),
-                    descendants.OfType<ListBox>().Single(b => b.Name == "MarkerSearchResults"));
+                return (
+                    descendants.OfType<TextBox>().Single(b => b.Name == "MarkerSearchBox"),
+                    descendants.OfType<ListBox>().Single(b => b.Name == "MarkerSearchResults")
+                );
             }
         }
         finally

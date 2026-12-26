@@ -41,7 +41,8 @@ public sealed partial class DrillDownPanel : Panel
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_moving) Finish();
+        if (_moving)
+            Finish();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -50,10 +51,13 @@ public sealed partial class DrillDownPanel : Panel
         base.OnPropertyChanged(change);
         if (change.Property == IsPageOpenProperty)
         {
-            if (IsInitialized) Switch();
+            if (IsInitialized)
+                Switch();
         }
-        else if (change.Property == BoundsProperty
-            && change.GetOldValue<Rect>().Width != change.GetNewValue<Rect>().Width)
+        else if (
+            change.Property == BoundsProperty
+            && change.GetOldValue<Rect>().Width != change.GetNewValue<Rect>().Width
+        )
         {
             // A push on its way was for the old width.
             if (_moving)
@@ -65,15 +69,19 @@ public sealed partial class DrillDownPanel : Panel
 
     private void Switch()
     {
-        if (Children is not [Control list, Control page]) return;
+        if (Children is not [Control list, Control page])
+            return;
 
         (Control shown, Control left) = IsPageOpen ? (page, list) : (list, page);
         // A push turned back halfway goes on from where both are. Otherwise what comes in has to wait at its edge.
         // Where motion is reduced the two swap at once.
-        if (!UiMotion.CanMove(this) || TopLevel.GetTopLevel(this) is not { } topLevel
+        if (
+            !UiMotion.CanMove(this)
+            || TopLevel.GetTopLevel(this) is not { } topLevel
             || ElementComposition.GetElementVisual(shown) is not { } incoming
             || ElementComposition.GetElementVisual(left) is not { } outgoing
-            || (!_moving && incoming.Translation == default))
+            || (!_moving && incoming.Translation == default)
+        )
         {
             Settle();
             return;
@@ -92,7 +100,8 @@ public sealed partial class DrillDownPanel : Panel
     }
 
     // Where a child is while the other is shown: the list past the left edge and the page past the right one.
-    private Vector3D Edge(Control child) => new(ReferenceEquals(child, Children[0]) ? -Bounds.Width : Bounds.Width, 0, 0);
+    private Vector3D Edge(Control child) =>
+        new(ReferenceEquals(child, Children[0]) ? -Bounds.Width : Bounds.Width, 0, 0);
 
     // Moves the visual from where it is.
     private static void Move(CompositionVisual visual, Vector3D to)
@@ -127,15 +136,18 @@ public sealed partial class DrillDownPanel : Panel
     // frame after its first, so one that also set the start would flash what comes in at its end.
     private void Place()
     {
-        if (_moving) return;
+        if (_moving)
+            return;
 
         foreach (Control child in Children)
         {
-            if (ElementComposition.GetElementVisual(child) is not { } visual) continue;
+            if (ElementComposition.GetElementVisual(child) is not { } visual)
+                continue;
 
             Vector3D at = child.IsVisible ? default : Edge(child);
             // Only a value that differs is sent, and one has to be: an animation on its way to the same place ends with it.
-            if (visual.Translation == at) visual.Translation = at + new Vector3D(1, 0, 0);
+            if (visual.Translation == at)
+                visual.Translation = at + new Vector3D(1, 0, 0);
             visual.Translation = at;
         }
     }

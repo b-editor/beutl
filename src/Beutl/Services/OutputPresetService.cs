@@ -25,14 +25,17 @@ public sealed class OutputPresetService : IOutputPresetStore
 
     public static readonly OutputPresetService Instance = new();
     private readonly CoreList<OutputPresetItem> _items = [];
+
     // The entries of the file that did not load, such as a preset of an extension that is not installed here, each with
     // its place among the file's entries. They are written back as they are: a save here must not delete what another
     // PC, or this one after the extension is installed, can load.
     private readonly List<(int Index, JsonNode Entry)> _unloaded = [];
+
     // What a save tells this instance's edit from another instance's by (#5235); MergeIntoFile says how.
     // The baseline is memory's entries when this instance last read or wrote the file, so where memory differs from
     // it now, this instance has made an edit.
     private JsonArray _baseline = [];
+
     // The file's entries as this instance last read or wrote them, while memory holds all of them. Null when there
     // was no file to read, and once a save has kept another instance's entries in the file, which memory lacks.
     private JsonArray? _knownFile;
@@ -75,7 +78,8 @@ public sealed class OutputPresetService : IOutputPresetStore
 
     public void AddItem(IOutputContext context, string name)
     {
-        if (context is not ISupportOutputPreset outputPreset) return;
+        if (context is not ISupportOutputPreset outputPreset)
+            return;
         var item = OutputPresetItem.CreateFromContext(outputPreset, name);
         Items.Add(item);
         _logger.LogInformation("Added new OutputPresetItem. Context: {Context}", context);
@@ -92,7 +96,8 @@ public sealed class OutputPresetService : IOutputPresetStore
     // False when the file was not read, and is therefore not written.
     private bool WriteItems()
     {
-        if (!_isRestored) return false;
+        if (!_isRestored)
+            return false;
 
         JsonArray memory = ToEntries();
 
@@ -123,7 +128,8 @@ public sealed class OutputPresetService : IOutputPresetStore
     {
         try
         {
-            if (!File.Exists(_filePath)) return null;
+            if (!File.Exists(_filePath))
+                return null;
 
             JsonArray? file;
             using (var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -138,11 +144,16 @@ public sealed class OutputPresetService : IOutputPresetStore
 
             return OutputPresetFileMerge.Apply(file, _baseline, memory);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
             // A JSON object reads its members on first use, which throws an ArgumentException for a repeated key.
             // What another writer left in the file must not fail a save.
-            _logger.LogWarning(ex, "Could not read the output preset file to keep what another instance saved: {FilePath}", _filePath);
+            _logger.LogWarning(
+                ex,
+                "Could not read the output preset file to keep what another instance saved: {FilePath}",
+                _filePath
+            );
             return null;
         }
     }
@@ -175,7 +186,8 @@ public sealed class OutputPresetService : IOutputPresetStore
     // showing it keeps its selection. False, and nothing changes, when the file could not be written.
     internal bool ReplaceEntries(JsonArray entries)
     {
-        if (!_isRestored) return false;
+        if (!_isRestored)
+            return false;
 
         OutputPresetItem[] previousItems = [.. _items];
         (int Index, JsonNode Entry)[] previousUnloaded = [.. _unloaded];
@@ -184,7 +196,8 @@ public sealed class OutputPresetService : IOutputPresetStore
         var unloaded = new List<(int Index, JsonNode Entry)>();
         for (int i = 0; i < entries.Count; i++)
         {
-            if (entries[i] is not { } entry) continue;
+            if (entries[i] is not { } entry)
+                continue;
 
             int index = reusable.FindIndex(pair => SettingsSyncJson.DeepEquals(pair.Json, entry));
             OutputPresetItem? item = null;
@@ -216,10 +229,16 @@ public sealed class OutputPresetService : IOutputPresetStore
             }
         }
 
-        if (items.SequenceEqual(previousItems)
+        if (
+            items.SequenceEqual(previousItems)
             && unloaded.Count == previousUnloaded.Length
-            && unloaded.Zip(previousUnloaded).All(pair => pair.First.Index == pair.Second.Index
-                                                          && SettingsSyncJson.DeepEquals(pair.First.Entry, pair.Second.Entry)))
+            && unloaded
+                .Zip(previousUnloaded)
+                .All(pair =>
+                    pair.First.Index == pair.Second.Index
+                    && SettingsSyncJson.DeepEquals(pair.First.Entry, pair.Second.Entry)
+                )
+        )
         {
             return true;
         }
@@ -227,7 +246,8 @@ public sealed class OutputPresetService : IOutputPresetStore
         SetEntries(items, unloaded);
         try
         {
-            if (WriteItems()) return true;
+            if (WriteItems())
+                return true;
         }
         catch (Exception ex)
         {
@@ -250,7 +270,8 @@ public sealed class OutputPresetService : IOutputPresetStore
 
         for (int i = 0; i < items.Count; i++)
         {
-            if (i < _items.Count && ReferenceEquals(_items[i], items[i])) continue;
+            if (i < _items.Count && ReferenceEquals(_items[i], items[i]))
+                continue;
 
             int index = _items.IndexOf(items[i]);
             if (index >= 0)
@@ -281,7 +302,11 @@ public sealed class OutputPresetService : IOutputPresetStore
             // Share delete too: another instance's save replaces the file with File.Move(overwrite: true), which
             // Windows refuses while a read-only handle without delete sharing is open.
             using FileStream stream = new FileStream(
-                _filePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                _filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read | FileShare.Delete
+            );
             var jsonNode = JsonNode.Parse(stream);
             if (jsonNode is not JsonArray jsonArray)
             {
@@ -300,7 +325,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             for (int i = 0; i < jsonArray.Count; i++)
             {
                 JsonNode? jsonItem = jsonArray[i];
-                if (jsonItem == null) continue;
+                if (jsonItem == null)
+                    continue;
 
                 var item = OutputPresetItem.FromJson(jsonItem, _logger);
                 if (item != null)
@@ -348,8 +374,7 @@ public sealed class OutputPresetService : IOutputPresetStore
         vid.KeyframeRate.Value = 12;
         vid.Codec.Value = FindVideoCodec("libx264");
         vid.Options.Value.Clear();
-        vid.Options.Value.AddRange(
-        [
+        vid.Options.Value.AddRange([
             new AdditionalOption("preset", "veryslow"),
             new AdditionalOption("crf", "18"),
             new AdditionalOption("profile", "high"),
@@ -391,7 +416,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             aud,
             FFColorTransfer.SMPTE2084,
             "colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:range=limited"
-            + ":master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400:repeat-headers=1");
+                + ":master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400:repeat-headers=1"
+        );
 
         _items.Add(CreateFFmpegPreset(vid, aud, "HDR10 (PQ)"));
 
@@ -399,11 +425,7 @@ public sealed class OutputPresetService : IOutputPresetStore
         ObjectRegenerator.Regenerate<FFmpegVideoEncoderSettings>(vid, out vid);
         ObjectRegenerator.Regenerate<FFmpegAudioEncoderSettings>(aud, out aud);
 
-        ConfigureHdr(
-            vid,
-            aud,
-            FFColorTransfer.ARIB_STD_B67,
-            "repeat-headers=1");
+        ConfigureHdr(vid, aud, FFColorTransfer.ARIB_STD_B67, "repeat-headers=1");
 
         _items.Add(CreateFFmpegPreset(vid, aud, "HLG"));
 
@@ -420,7 +442,8 @@ public sealed class OutputPresetService : IOutputPresetStore
         FFmpegVideoEncoderSettings vid,
         FFmpegAudioEncoderSettings aud,
         FFColorTransfer transfer,
-        string x265Params)
+        string x265Params
+    )
     {
         vid.Format.Value = FFPixelFormat.YUV420P10LE;
         vid.Bitrate.Value = 20000000;
@@ -431,8 +454,7 @@ public sealed class OutputPresetService : IOutputPresetStore
         vid.ColorSpace.Value = FFColorSpace.BT2020_NCL;
         vid.ColorRange.Value = FFColorRange.MPEG;
         vid.Options.Value.Clear();
-        vid.Options.Value.AddRange(
-        [
+        vid.Options.Value.AddRange([
             new AdditionalOption("preset", "medium"),
             new AdditionalOption("crf", "20"),
             new AdditionalOption("profile", "main10"),
@@ -457,7 +479,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             preset: "slow",
             crf: "20",
             profile: "high",
-            level: "4.2");
+            level: "4.2"
+        );
 
         changed |= AddH264Preset(
             presetKey: "Platform.YouTube_4K60",
@@ -469,7 +492,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             preset: "slow",
             crf: "20",
             profile: "high",
-            level: "5.2");
+            level: "5.2"
+        );
 
         changed |= AddH264Preset(
             presetKey: "Platform.Twitter_1080p",
@@ -481,7 +505,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             preset: "medium",
             crf: "21",
             profile: "high",
-            level: "4.0");
+            level: "4.0"
+        );
 
         changed |= AddH264Preset(
             presetKey: "Platform.Instagram_Reels",
@@ -493,7 +518,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             preset: "medium",
             crf: "23",
             profile: "high",
-            level: "4.0");
+            level: "4.0"
+        );
 
         changed |= AddH264Preset(
             presetKey: "Platform.Instagram_Feed",
@@ -505,7 +531,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             preset: "medium",
             crf: "23",
             profile: "high",
-            level: "4.0");
+            level: "4.0"
+        );
 
         changed |= AddH264Preset(
             presetKey: "Platform.TikTok",
@@ -517,7 +544,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             preset: "medium",
             crf: "23",
             profile: "high",
-            level: "4.0");
+            level: "4.0"
+        );
 
         changed |= AddH264Preset(
             presetKey: "Platform.Discord_8MB",
@@ -530,7 +558,8 @@ public sealed class OutputPresetService : IOutputPresetStore
             crf: "30",
             profile: "main",
             level: "3.1",
-            audioSampleRate: 44100);
+            audioSampleRate: 44100
+        );
 
         if (changed)
         {
@@ -544,7 +573,10 @@ public sealed class OutputPresetService : IOutputPresetStore
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An exception has occurred while saving output presets after platform preset migration.");
+                _logger.LogError(
+                    ex,
+                    "An exception has occurred while saving output presets after platform preset migration."
+                );
                 return;
             }
         }
@@ -558,7 +590,10 @@ public sealed class OutputPresetService : IOutputPresetStore
             catch (Exception ex)
             {
                 // Failing here only means the next start matches the names again.
-                _logger.LogError(ex, "An exception has occurred while recording that the platform preset names were matched.");
+                _logger.LogError(
+                    ex,
+                    "An exception has occurred while recording that the platform preset names were matched."
+                );
             }
         }
     }
@@ -574,15 +609,16 @@ public sealed class OutputPresetService : IOutputPresetStore
         string crf,
         string profile,
         string level,
-        int audioSampleRate = 48000)
+        int audioSampleRate = 48000
+    )
     {
         // 既知のプラットフォームプリセットは PresetKey で照合し、ロケール変更で
         // ローカライズ名が変わっても重複追加されないようにする。PresetKey 未対応の
         // 保存データから復元したアイテムは PresetKey が null なので、最初の一度だけ
         // 名前一致で後方互換照合した上でキーをバックフィルする。
-        OutputPresetItem? existing = _items.FirstOrDefault(
-            i => i.PresetKey == presetKey
-                 || (_matchesPlatformPresetNames && i.PresetKey == null && i.Name.Value == name));
+        OutputPresetItem? existing = _items.FirstOrDefault(i =>
+            i.PresetKey == presetKey || (_matchesPlatformPresetNames && i.PresetKey == null && i.Name.Value == name)
+        );
 
         if (existing != null)
         {
@@ -601,15 +637,17 @@ public sealed class OutputPresetService : IOutputPresetStore
         {
             Format = { Value = FFPixelFormat.YUV420P },
             Bitrate = { Value = videoBitrate },
-            KeyframeRate = { Value = (int)Math.Round((double)frameRate.Numerator / Math.Max(1, frameRate.Denominator) * 2) },
+            KeyframeRate =
+            {
+                Value = (int)Math.Round((double)frameRate.Numerator / Math.Max(1, frameRate.Denominator) * 2),
+            },
             Codec = { Value = videoCodec },
             SourceSize = { Value = destinationSize },
             DestinationSize = { Value = destinationSize },
-            FrameRate = { Value = frameRate }
+            FrameRate = { Value = frameRate },
         };
         vid.Options.Value.Clear();
-        vid.Options.Value.AddRange(
-        [
+        vid.Options.Value.AddRange([
             new AdditionalOption("preset", preset),
             new AdditionalOption("crf", crf),
             new AdditionalOption("profile", profile),
@@ -620,7 +658,7 @@ public sealed class OutputPresetService : IOutputPresetStore
         {
             Bitrate = { Value = audioBitrate },
             SampleRate = { Value = audioSampleRate },
-            Codec = { Value = audioCodec }
+            Codec = { Value = audioCodec },
         };
 
         OutputPresetItem item = CreateFFmpegPreset(vid, aud, name, presetKey);
@@ -649,8 +687,10 @@ public sealed class OutputPresetService : IOutputPresetStore
     /// <summary>Makes a preset apply its frame size and rates, reporting whether it did not already.</summary>
     private static bool MarkAsApplyingFrameSizeAndRates(JsonObject preset)
     {
-        if (preset.TryGetPropertyValueAsJsonValue(OutputViewModel.AppliesFrameSizeAndRatesKey, out bool applies)
-            && applies)
+        if (
+            preset.TryGetPropertyValueAsJsonValue(OutputViewModel.AppliesFrameSizeAndRatesKey, out bool applies)
+            && applies
+        )
         {
             return false;
         }
@@ -663,7 +703,8 @@ public sealed class OutputPresetService : IOutputPresetStore
         FFmpegVideoEncoderSettings vid,
         FFmpegAudioEncoderSettings aud,
         string name,
-        string? presetKey = null)
+        string? presetKey = null
+    )
     {
         return new OutputPresetItem(
             SceneOutputExtension.Instance,
@@ -671,23 +712,22 @@ public sealed class OutputPresetService : IOutputPresetStore
             {
                 ["SelectedEncoder"] = TypeFormat.ToString(typeof(FFmpegControlledEncodingExtension)),
                 ["VideoSettings"] = CoreSerializer.SerializeToJsonObject(vid),
-                ["AudioSettings"] = CoreSerializer.SerializeToJsonObject(aud)
+                ["AudioSettings"] = CoreSerializer.SerializeToJsonObject(aud),
             },
             name,
-            presetKey);
+            presetKey
+        );
     }
 
     private static CodecRecord FindVideoCodec(string name)
     {
-        return VideoCodecChoicesProvider.GetChoices()
-            .Cast<CodecRecord>()
-            .FirstOrDefault(i => i.Name == name) ?? CodecRecord.Default;
+        return VideoCodecChoicesProvider.GetChoices().Cast<CodecRecord>().FirstOrDefault(i => i.Name == name)
+            ?? CodecRecord.Default;
     }
 
     private static CodecRecord FindAudioCodec(string name)
     {
-        return AudioCodecChoicesProvider.GetChoices()
-            .Cast<CodecRecord>()
-            .FirstOrDefault(i => i.Name == name) ?? CodecRecord.Default;
+        return AudioCodecChoicesProvider.GetChoices().Cast<CodecRecord>().FirstOrDefault(i => i.Name == name)
+            ?? CodecRecord.Default;
     }
 }

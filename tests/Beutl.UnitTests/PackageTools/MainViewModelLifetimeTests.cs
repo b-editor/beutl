@@ -18,7 +18,12 @@ public sealed class MainViewModelLifetimeTests
         int cancelRequestsCount = 0;
         int disposeResourcesCount = 0;
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var viewModel = CreateViewModel(
             httpClient,
             app,
@@ -28,14 +33,16 @@ public sealed class MainViewModelLifetimeTests
                 await ObserveCancellationAndWaitToFinish(
                     cancellationToken,
                     cancellationObserved,
-                    releaseInitialization);
+                    releaseInitialization
+                );
             },
             () => Interlocked.Increment(ref cancelRequestsCount),
             () =>
             {
                 Interlocked.Increment(ref disposeResourcesCount);
                 return ValueTask.CompletedTask;
-            });
+            }
+        );
 
         try
         {
@@ -82,7 +89,12 @@ public sealed class MainViewModelLifetimeTests
         int disposeResourcesCount = 0;
         int navigationCount = 0;
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var viewModel = CreateViewModel(
             httpClient,
             app,
@@ -92,33 +104,29 @@ public sealed class MainViewModelLifetimeTests
             {
                 Interlocked.Increment(ref disposeResourcesCount);
                 return ValueTask.CompletedTask;
-            });
+            }
+        );
 
         try
         {
             await viewModel.InitializationTask.WaitAsync(TimeSpan.FromSeconds(5));
             Task firstOperation = viewModel.RunOperationAsync(
-                cancellationToken => BlockUntilCanceledThenReleased(
-                    cancellationToken,
-                    firstStarted,
-                    firstCancellation,
-                    releaseFirst),
+                cancellationToken =>
+                    BlockUntilCanceledThenReleased(cancellationToken, firstStarted, firstCancellation, releaseFirst),
                 () => Interlocked.Increment(ref navigationCount),
-                CancellationToken.None);
+                CancellationToken.None
+            );
             Task secondOperation = viewModel.RunOperationAsync(
-                cancellationToken => BlockUntilCanceledThenReleased(
-                    cancellationToken,
-                    secondStarted,
-                    secondCancellation,
-                    releaseSecond),
+                cancellationToken =>
+                    BlockUntilCanceledThenReleased(cancellationToken, secondStarted, secondCancellation, releaseSecond),
                 () => Interlocked.Increment(ref navigationCount),
-                CancellationToken.None);
+                CancellationToken.None
+            );
             await Task.WhenAll(firstStarted.Task, secondStarted.Task).WaitAsync(TimeSpan.FromSeconds(5));
 
             Task firstDispose = viewModel.DisposeAsync().AsTask();
             Task secondDispose = viewModel.DisposeAsync().AsTask();
-            await Task.WhenAll(firstCancellation.Task, secondCancellation.Task)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(firstCancellation.Task, secondCancellation.Task).WaitAsync(TimeSpan.FromSeconds(5));
 
             releaseFirst.TrySetResult();
             await firstOperation.WaitAsync(TimeSpan.FromSeconds(5));
@@ -133,19 +141,21 @@ public sealed class MainViewModelLifetimeTests
             }
 
             releaseSecond.TrySetResult();
-            await Task.WhenAll(secondOperation, firstDispose, secondDispose)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(secondOperation, firstDispose, secondDispose).WaitAsync(TimeSpan.FromSeconds(5));
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(disposeResourcesCount, Is.EqualTo(1));
                 Assert.That(navigationCount, Is.Zero);
                 Assert.That(
-                    () => viewModel.RunOperationAsync(
-                        static _ => Task.CompletedTask,
-                        static () => { },
-                        CancellationToken.None),
-                    Throws.TypeOf<ObjectDisposedException>());
+                    () =>
+                        viewModel.RunOperationAsync(
+                            static _ => Task.CompletedTask,
+                            static () => { },
+                            CancellationToken.None
+                        ),
+                    Throws.TypeOf<ObjectDisposedException>()
+                );
             }
         }
         finally
@@ -163,7 +173,12 @@ public sealed class MainViewModelLifetimeTests
     {
         var events = new List<string>();
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var viewModel = new PackageToolsMainViewModel(
             httpClient,
             app,
@@ -174,13 +189,16 @@ public sealed class MainViewModelLifetimeTests
             cancelPendingRequests: static () => { },
             disposeResources: () =>
             {
-                lock (events) events.Add("dispose");
+                lock (events)
+                    events.Add("dispose");
                 return ValueTask.CompletedTask;
             },
             startBeutl: () =>
             {
-                lock (events) events.Add("start");
-            });
+                lock (events)
+                    events.Add("start");
+            }
+        );
 
         await viewModel.InitializationTask.WaitAsync(TimeSpan.FromSeconds(5));
         if (asked)
@@ -199,7 +217,12 @@ public sealed class MainViewModelLifetimeTests
     {
         var releaseInitialization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var viewModel = new PackageToolsMainViewModel(
             httpClient,
             app,
@@ -209,7 +232,8 @@ public sealed class MainViewModelLifetimeTests
             initialize: _ => releaseInitialization.Task,
             cancelPendingRequests: static () => { },
             disposeResources: static () => ValueTask.CompletedTask,
-            startsAutomatically: true);
+            startsAutomatically: true
+        );
 
         try
         {
@@ -230,13 +254,19 @@ public sealed class MainViewModelLifetimeTests
     public async Task ShouldStartAutomaticallyAsync_IsFalseWithoutARestart()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var viewModel = CreateViewModel(
             httpClient,
             app,
             static _ => Task.CompletedTask,
             static () => { },
-            static () => ValueTask.CompletedTask);
+            static () => ValueTask.CompletedTask
+        );
 
         try
         {
@@ -252,7 +282,12 @@ public sealed class MainViewModelLifetimeTests
     public async Task ShouldStartAutomaticallyAsync_IsFalseWhenInitializationFails()
     {
         using var httpClient = new HttpClient();
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         // A disposed application refuses its resources, so reading the changes fails.
         await app.DisposeAsync();
         var viewModel = new PackageToolsMainViewModel(
@@ -263,7 +298,8 @@ public sealed class MainViewModelLifetimeTests
             [],
             cancelPendingRequests: static () => { },
             disposeResources: static () => ValueTask.CompletedTask,
-            startsAutomatically: true);
+            startsAutomatically: true
+        );
 
         try
         {
@@ -280,7 +316,12 @@ public sealed class MainViewModelLifetimeTests
     {
         var releaseInitialization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var viewModel = new PackageToolsMainViewModel(
             httpClient,
             app,
@@ -290,7 +331,8 @@ public sealed class MainViewModelLifetimeTests
             initialize: _ => releaseInitialization.Task,
             cancelPendingRequests: static () => { },
             disposeResources: static () => ValueTask.CompletedTask,
-            startsAutomatically: true);
+            startsAutomatically: true
+        );
 
         Task<bool> decision = viewModel.ShouldStartAutomaticallyAsync();
         Task dispose = viewModel.DisposeAsync().AsTask();
@@ -304,7 +346,12 @@ public sealed class MainViewModelLifetimeTests
     public async Task AnotherPackageToolsProcess_KeepsTheChangesFromStartingAutomatically()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         using Process self = Process.GetCurrentProcess();
         using Process other = Process.GetCurrentProcess();
         var viewModel = new PackageToolsMainViewModel(
@@ -315,7 +362,8 @@ public sealed class MainViewModelLifetimeTests
             [self, other],
             cancelPendingRequests: static () => { },
             disposeResources: static () => ValueTask.CompletedTask,
-            startsAutomatically: true);
+            startsAutomatically: true
+        );
 
         try
         {
@@ -334,7 +382,8 @@ public sealed class MainViewModelLifetimeTests
         BeutlApiApplication app,
         Func<CancellationToken, Task> initialize,
         Action cancelPendingRequests,
-        Func<ValueTask> disposeResources)
+        Func<ValueTask> disposeResources
+    )
     {
         return new PackageToolsMainViewModel(
             httpClient,
@@ -344,14 +393,16 @@ public sealed class MainViewModelLifetimeTests
             [],
             initialize,
             cancelPendingRequests,
-            disposeResources);
+            disposeResources
+        );
     }
 
     private static async Task BlockUntilCanceledThenReleased(
         CancellationToken cancellationToken,
         TaskCompletionSource started,
         TaskCompletionSource cancellationObserved,
-        TaskCompletionSource release)
+        TaskCompletionSource release
+    )
     {
         started.TrySetResult();
         await ObserveCancellationAndWaitToFinish(cancellationToken, cancellationObserved, release);
@@ -360,7 +411,8 @@ public sealed class MainViewModelLifetimeTests
     private static async Task ObserveCancellationAndWaitToFinish(
         CancellationToken cancellationToken,
         TaskCompletionSource cancellationObserved,
-        TaskCompletionSource release)
+        TaskCompletionSource release
+    )
     {
         try
         {

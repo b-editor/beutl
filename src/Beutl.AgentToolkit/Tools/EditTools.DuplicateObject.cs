@@ -17,15 +17,22 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class EditTools
 {
     [McpServerTool(Name = "duplicate_object")]
-    [Description("Duplicates one EngineObject with fresh Ids on every nested node and returns the new object's Id. With wrapInGroup=false, the source must be a direct Element.Objects entry and the copy is appended there. For new grouped effects such as additive bloom, prefer this mode and arrange [original, copy, PortalObject(Count=0, Clear=false), DrawableGroup] with empty group Children, or use captured timeline layers. Isolate unrelated content in separate Elements outside the portal span, preserving timing and draw order. For a drawable already nested in DrawableGroup.Children, use wrapInGroup=true to append the copy to its existing group; patch the returned copy ID at its actual nested path from read_document, preserving parent groups. For a direct drawable, wrapInGroup=true creates a nested group around the source and copy. See get_effect_recipe \"additive-bloom\".")]
+    [Description(
+        "Duplicates one EngineObject with fresh Ids on every nested node and returns the new object's Id. With wrapInGroup=false, the source must be a direct Element.Objects entry and the copy is appended there. For new grouped effects such as additive bloom, prefer this mode and arrange [original, copy, PortalObject(Count=0, Clear=false), DrawableGroup] with empty group Children, or use captured timeline layers. Isolate unrelated content in separate Elements outside the portal span, preserving timing and draw order. For a drawable already nested in DrawableGroup.Children, use wrapInGroup=true to append the copy to its existing group; patch the returned copy ID at its actual nested path from read_document, preserving parent groups. For a direct drawable, wrapInGroup=true creates a nested group around the source and copy. See get_effect_recipe \"additive-bloom\"."
+    )]
     public ToolResult<DuplicateObjectResponse> DuplicateObject(
-        [Description("Id of the object to duplicate. wrapInGroup=false searches direct Element.Objects entries; wrapInGroup=true also searches drawables nested inside DrawableGroup.Children.")]
-        string objectId,
+        [Description(
+            "Id of the object to duplicate. wrapInGroup=false searches direct Element.Objects entries; wrapInGroup=true also searches drawables nested inside DrawableGroup.Children."
+        )]
+            string objectId,
         [Description("Optional owning Element Id to scope the search; omit to search every element for objectId.")]
-        string? elementId = null,
-        [Description("When true, wrap the original drawable and the new copy in a DrawableGroup inside the same Element. If the source drawable is already inside a DrawableGroup, the copy is appended to that existing group instead.")]
-        bool wrapInGroup = false,
-        CancellationToken cancellationToken = default)
+            string? elementId = null,
+        [Description(
+            "When true, wrap the original drawable and the new copy in a DrawableGroup inside the same Element. If the source drawable is already inside a DrawableGroup, the copy is appended to that existing group instead."
+        )]
+            bool wrapInGroup = false,
+        CancellationToken cancellationToken = default
+    )
     {
         return Execute(() =>
         {
@@ -34,42 +41,59 @@ public sealed partial class EditTools
             {
                 // Locate/read/clone the source and mutate all on the session dispatcher so a
                 // LiveEditor wrap does not traverse the UI-owned scene on the MCP request thread.
-                return session.EditOnSession(() => DuplicateObjectIntoDrawableGroup(session, objectId, elementId), cancellationToken);
+                return session.EditOnSession(
+                    () => DuplicateObjectIntoDrawableGroup(session, objectId, elementId),
+                    cancellationToken
+                );
             }
 
             // Read the source document, clone, and plan/apply all inside the reconcile dispatch so a
             // LiveEditor duplicate does not read the UI-owned scene on the MCP request thread.
             string elementId2 = string.Empty;
             string copyId = string.Empty;
-            ReconcileResult result = ReconcilerFor(session).ApplyFromCurrent(session, desired =>
-            {
-                (JsonObject element, JsonArray objects, JsonObject source) = FindObjectInElements(desired, objectId, elementId);
-                elementId2 = ReadId(element) ?? string.Empty;
-                JsonObject copy = CopyObject(session.Root, elementId2, ReadId(source) ?? objectId);
-                copyId = ReadId(copy) ?? string.Empty;
-                objects.Add(copy);
-                return (desired, CollectionReconciler.CollectIds(copy));
-            }, cancellationToken);
+            ReconcileResult result = ReconcilerFor(session)
+                .ApplyFromCurrent(
+                    session,
+                    desired =>
+                    {
+                        (JsonObject element, JsonArray objects, JsonObject source) = FindObjectInElements(
+                            desired,
+                            objectId,
+                            elementId
+                        );
+                        elementId2 = ReadId(element) ?? string.Empty;
+                        JsonObject copy = CopyObject(session.Root, elementId2, ReadId(source) ?? objectId);
+                        copyId = ReadId(copy) ?? string.Empty;
+                        objects.Add(copy);
+                        return (desired, CollectionReconciler.CollectIds(copy));
+                    },
+                    cancellationToken
+                );
 
             return new DuplicateObjectResponse(
                 result.Plan.Valid,
                 elementId2,
                 copyId,
-                CreateCreatedIdSummary(result.Plan));
+                CreateCreatedIdSummary(result.Plan)
+            );
         });
     }
 
     private static DuplicateObjectResponse DuplicateObjectIntoDrawableGroup(
         IEditingSession session,
         string objectId,
-        string? elementId)
+        string? elementId
+    )
     {
         if (session.Root is not Scene scene)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "duplicate_object wrapInGroup requires a scene editing session.",
-                objectId));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    "duplicate_object wrapInGroup requires a scene editing session.",
+                    objectId
+                )
+            );
         }
 
         (Guid sourceId, Guid? scopedElementId) = ParseDuplicateTarget(objectId, elementId);
@@ -107,9 +131,12 @@ public sealed partial class EditTools
 
             group = new DrawableGroup
             {
-                Name = { Value = string.IsNullOrWhiteSpace(source.Name.Value)
-                    ? "Drawable bloom group"
-                    : $"{source.Name.Value} bloom group" }
+                Name =
+                {
+                    Value = string.IsNullOrWhiteSpace(source.Name.Value)
+                        ? "Drawable bloom group"
+                        : $"{source.Name.Value} bloom group",
+                },
             };
 
             location.Element.InsertObject(sourceIndex, group);
@@ -130,7 +157,8 @@ public sealed partial class EditTools
             location.Element.Id.Value.ToString(),
             clone.Id.Value.ToString(),
             createdIds,
-            group.Id.Value.ToString());
+            group.Id.Value.ToString()
+        );
     }
 
     private static (Guid SourceId, Guid? ScopedElementId) ParseDuplicateTarget(string objectId, string? elementId)
@@ -158,11 +186,14 @@ public sealed partial class EditTools
     {
         if (location.Source is not Drawable source)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Object '{objectId}' is not a Drawable and cannot be wrapped in a DrawableGroup.",
-                objectId,
-                "Use wrapInGroup only for drawable objects such as TextBlock, RectShape, SourceImage, or SourceVideo."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Object '{objectId}' is not a Drawable and cannot be wrapped in a DrawableGroup.",
+                    objectId,
+                    "Use wrapInGroup only for drawable objects such as TextBlock, RectShape, SourceImage, or SourceVideo."
+                )
+            );
         }
 
         if (location.ParentGroup is null && source is IFlowOperator)
@@ -170,11 +201,14 @@ public sealed partial class EditTools
             // A flow operator placed directly on its element is preceded by its own paired portal.
             // Wrapping it moves the operator into a new group but leaves that portal behind, orphaned;
             // wrap one of its child drawables (or move it to another element) instead.
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Object '{objectId}' is a flow operator on its element, so wrapping it in a new group would orphan its existing portal.",
-                objectId,
-                "Duplicate one of its child drawables with wrapInGroup, or move it into another element without wrapping."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Object '{objectId}' is a flow operator on its element, so wrapping it in a new group would orphan its existing portal.",
+                    objectId,
+                    "Duplicate one of its child drawables with wrapInGroup, or move it into another element without wrapping."
+                )
+            );
         }
 
         return source;
@@ -186,7 +220,8 @@ public sealed partial class EditTools
         DuplicateObjectLocation location,
         PortalObject? portal,
         DrawableGroup group,
-        Drawable clone)
+        Drawable clone
+    )
     {
         var createdIds = new List<AppliedEntityId>();
         if (portal is not null)
@@ -213,7 +248,11 @@ public sealed partial class EditTools
         // Written as flick counts, so the copy keeps exact times, as the editor's duplicates do.
         return CoreSerializer.SerializeToJsonObject(
             copy,
-            DocumentAdapter.CreateOptions(root) with { BaseUri = DeclarativeDocumentApplier.ResolveBaseUri(element) });
+            DocumentAdapter.CreateOptions(root) with
+            {
+                BaseUri = DeclarativeDocumentApplier.ResolveBaseUri(element),
+            }
+        );
     }
 
     private static AppliedEntityId CreateAppliedEntityId(CoreObject obj, string path)
@@ -222,17 +261,19 @@ public sealed partial class EditTools
             obj.Id.Value.ToString(),
             path,
             IdentityHelper.WriteDiscriminator(obj.GetType()),
-            string.IsNullOrWhiteSpace(obj.Name.Value) ? null : obj.Name.Value);
+            string.IsNullOrWhiteSpace(obj.Name.Value) ? null : obj.Name.Value
+        );
     }
 
-    private static string DirectObjectPath(Element element, CoreObject obj)
-        => $"$/Elements[Id={element.Id.Value}]/Objects[Id={obj.Id.Value}]";
+    private static string DirectObjectPath(Element element, CoreObject obj) =>
+        $"$/Elements[Id={element.Id.Value}]/Objects[Id={obj.Id.Value}]";
 
     private static DuplicateObjectLocation FindObjectLocation(
         Scene scene,
         Guid objectId,
         Guid? elementId,
-        string objectIdText)
+        string objectIdText
+    )
     {
         foreach (Element element in scene.Children)
         {
@@ -248,13 +289,16 @@ public sealed partial class EditTools
                     return new DuplicateObjectLocation(element, obj, null);
                 }
 
-                if (obj is DrawableGroup group
+                if (
+                    obj is DrawableGroup group
                     && TryFindObjectInDrawableGroup(
                         element,
                         group,
                         DirectObjectPath(element, group),
                         objectId,
-                        out DuplicateObjectLocation? location))
+                        out DuplicateObjectLocation? location
+                    )
+                )
                 {
                     return location;
                 }
@@ -269,7 +313,8 @@ public sealed partial class EditTools
         DrawableGroup group,
         string groupPath,
         Guid objectId,
-        [NotNullWhen(true)] out DuplicateObjectLocation? location)
+        [NotNullWhen(true)] out DuplicateObjectLocation? location
+    )
     {
         foreach (Drawable child in group.Children)
         {
@@ -279,9 +324,16 @@ public sealed partial class EditTools
                 return true;
             }
 
-            if (child is DrawableGroup childGroup
+            if (
+                child is DrawableGroup childGroup
                 && TryFindObjectInDrawableGroup(
-                    element, childGroup, $"{groupPath}/Children[Id={childGroup.Id.Value}]", objectId, out location))
+                    element,
+                    childGroup,
+                    $"{groupPath}/Children[Id={childGroup.Id.Value}]",
+                    objectId,
+                    out location
+                )
+            )
             {
                 return true;
             }
@@ -294,7 +346,8 @@ public sealed partial class EditTools
     private static (JsonObject Element, JsonArray Objects, JsonObject Source) FindObjectInElements(
         JsonObject document,
         string objectId,
-        string? elementId)
+        string? elementId
+    )
     {
         foreach (JsonNode? elementNode in RequireElementsArray(document))
         {
@@ -329,11 +382,14 @@ public sealed partial class EditTools
         JsonNode? elementNode,
         string? elementId,
         [NotNullWhen(true)] out JsonObject? element,
-        [NotNullWhen(true)] out JsonArray? objects)
+        [NotNullWhen(true)] out JsonArray? objects
+    )
     {
-        if (elementNode is not JsonObject elementObject
+        if (
+            elementNode is not JsonObject elementObject
             || (elementId is not null && ReadId(elementObject) != elementId)
-            || elementObject["Objects"] is not JsonArray elementObjects)
+            || elementObject["Objects"] is not JsonArray elementObjects
+        )
         {
             element = null;
             objects = null;
@@ -347,16 +403,17 @@ public sealed partial class EditTools
 
     private static ReconcileException StaleObject(string objectId)
     {
-        return new ReconcileException(new ToolError(
-            ErrorCode.StaleHandle,
-            $"No object with Id '{objectId}' exists in a timeline element.",
-            objectId));
+        return new ReconcileException(
+            new ToolError(
+                ErrorCode.StaleHandle,
+                $"No object with Id '{objectId}' exists in a timeline element.",
+                objectId
+            )
+        );
     }
 
     private static string? ReadId(JsonObject obj)
     {
-        return obj.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? node)
-            ? node?.GetValue<string>()
-            : null;
+        return obj.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? node) ? node?.GetValue<string>() : null;
     }
 }

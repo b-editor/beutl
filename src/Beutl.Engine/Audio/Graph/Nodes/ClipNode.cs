@@ -28,9 +28,7 @@ public class ClipNode : AudioNode
         if (latency == int.MaxValue)
             return null;
         end += latency;
-        return base.GetFiniteSourceEndSample(sampleRate) is { } inputEnd
-            ? Math.Min(end, start + inputEnd)
-            : end;
+        return base.GetFiniteSourceEndSample(sampleRate) is { } inputEnd ? Math.Min(end, start + inputEnd) : end;
     }
 
     public override AudioBuffer Process(AudioProcessContext context)
@@ -57,18 +55,16 @@ public class ClipNode : AudioNode
             newRange.SubtractStart(Start),
             context.SampleRate,
             context.AnimationSampler,
-            context.OriginalTimeRange)
+            context.OriginalTimeRange
+        )
         {
             ProcessEndTime = context.ProcessEndTime is { } parentEnd
                 ? (parentEnd - Start < Duration ? parentEnd - Start : Duration)
-                : Duration
+                : Duration,
         };
         _lastProcessedLocalEnd = newRange.End - Start;
         using var buffer = Inputs[0].Process(clippedContext);
-        var newBuffer = new AudioBuffer(
-            context.SampleRate,
-            buffer.ChannelCount,
-            context.GetSampleCount());
+        var newBuffer = new AudioBuffer(context.SampleRate, buffer.ChannelCount, context.GetSampleCount());
         try
         {
             // padBefore (truncated) and buffer.SampleCount (from Math.Ceiling) can each drift by ±1,
@@ -108,7 +104,8 @@ public class ClipNode : AudioNode
             new TimeRange(_lastProcessedLocalEnd ?? Duration, context.TimeRange.Duration),
             context.SampleRate,
             context.AnimationSampler,
-            context.OriginalTimeRange);
+            context.OriginalTimeRange
+        );
 
         var result = Inputs[0].Flush(drainContext);
 
@@ -132,12 +129,11 @@ public class ClipNode : AudioNode
             return;
 
         var drainContext = new AudioProcessContext(
-            new TimeRange(
-                Duration,
-                AudioProcessContext.GetDurationForSampleCount(drainCount, context.SampleRate)),
+            new TimeRange(Duration, AudioProcessContext.GetDurationForSampleCount(drainCount, context.SampleRate)),
             context.SampleRate,
             context.AnimationSampler,
-            context.OriginalTimeRange);
+            context.OriginalTimeRange
+        );
 
         using var tail = Inputs[0].Flush(drainContext);
         int copyCount = Math.Min(tail.SampleCount, drainCount);

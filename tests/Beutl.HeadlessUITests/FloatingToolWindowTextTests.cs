@@ -34,10 +34,11 @@ public class FloatingToolWindowTextTests
 
     private static Control ViewOf(Visual root, BeutlToolDockable tool)
     {
-        return (Control)root.GetVisualDescendants()
-            .OfType<ToolTabContent>()
-            .Single(content => ReferenceEquals(content.DataContext, tool))
-            .Content!;
+        return (Control)
+            root.GetVisualDescendants()
+                .OfType<ToolTabContent>()
+                .Single(content => ReferenceEquals(content.DataContext, tool))
+                .Content!;
     }
 
     // What a label in the tool inherits.
@@ -48,7 +49,8 @@ public class FloatingToolWindowTextTests
             return new Text(
                 TextElement.GetFontSize(control),
                 TextElement.GetFontFamily(control),
-                ((ISolidColorBrush)TextElement.GetForeground(control)!).Color);
+                ((ISolidColorBrush)TextElement.GetForeground(control)!).Color
+            );
         }
     }
 
@@ -80,17 +82,26 @@ public class FloatingToolWindowTextTests
             await TestReset.ResetShellAsync();
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
             BeutlDockFactory factory = editor.DockHost.Factory;
-            var main = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+            var main = new Window
+            {
+                Content = new EditView { DataContext = editor },
+                Width = 1200,
+                Height = 700,
+            };
             IHostWindow? host = null;
             try
             {
                 main.Show();
                 Assert.That(
                     editor.DockHost.OpenToolTabFromExtension(
-                        SceneSettingsTabExtension.Instance, factory.GetAnchoredDock(DockAnchor.Right)),
-                    Is.True);
+                        SceneSettingsTabExtension.Instance,
+                        factory.GetAnchoredDock(DockAnchor.Right)
+                    ),
+                    Is.True
+                );
                 HeadlessTestHelpers.Render(2);
-                BeutlToolDockable tool = BeutlDockFactory.Traverse(editor.DockHost.Layout.Value)
+                BeutlToolDockable tool = BeutlDockFactory
+                    .Traverse(editor.DockHost.Layout.Value)
                     .OfType<BeutlToolDockable>()
                     .Single(dockable => dockable.ToolContext.Extension == SceneSettingsTabExtension.Instance);
                 Text docked = Text.Of(ViewOf(main, tool));

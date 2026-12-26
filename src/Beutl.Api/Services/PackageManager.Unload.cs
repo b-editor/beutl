@@ -23,8 +23,7 @@ public sealed partial class PackageManager
             if (_loadingPackages.Contains(package.LocalId))
                 return new ValueTask<bool>(false);
 
-            completion = new TaskCompletionSource<bool>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+            completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             operation = completion.Task;
             _unloadOperations.Add(package.LocalId, operation);
         }
@@ -33,9 +32,7 @@ public sealed partial class PackageManager
         return new ValueTask<bool>(operation);
     }
 
-    private async Task RunUnloadAsync(
-        LocalPackage package,
-        TaskCompletionSource<bool> completion)
+    private async Task RunUnloadAsync(LocalPackage package, TaskCompletionSource<bool> completion)
     {
         try
         {
@@ -78,9 +75,7 @@ public sealed partial class PackageManager
         }
     }
 
-    private async ValueTask<WeakReference?> UnloadCoreAsync(
-        Activity? activity,
-        LocalPackage package)
+    private async ValueTask<WeakReference?> UnloadCoreAsync(Activity? activity, LocalPackage package)
     {
         activity?.SetTag("PackageName", package.Name);
 
@@ -90,9 +85,7 @@ public sealed partial class PackageManager
             return null;
         }
 
-        ExtensionRemoval removal = RemovePackageRegistrations(
-            package,
-            out List<Exception>? retirementFailures);
+        ExtensionRemoval removal = RemovePackageRegistrations(package, out List<Exception>? retirementFailures);
         IReadOnlyList<Extension> extensions = removal.Extensions;
         retirementFailures = RetireExtensions(extensions, retirementFailures);
 
@@ -108,7 +101,8 @@ public sealed partial class PackageManager
             _logger.LogError(
                 ex,
                 "Package {PackageName} registrations failed to drain; the load context remains quarantined.",
-                package.Name);
+                package.Name
+            );
         }
 
         if (retirementFailures is not null)
@@ -135,9 +129,7 @@ public sealed partial class PackageManager
         return new WeakReference(info.LoadContext, trackResurrection: true);
     }
 
-    private ExtensionRemoval RemovePackageRegistrations(
-        LocalPackage package,
-        out List<Exception>? retirementFailures)
+    private ExtensionRemoval RemovePackageRegistrations(LocalPackage package, out List<Exception>? retirementFailures)
     {
         retirementFailures = null;
         try
@@ -151,9 +143,7 @@ public sealed partial class PackageManager
         }
     }
 
-    private List<Exception>? RetireExtensions(
-        IReadOnlyList<Extension> extensions,
-        List<Exception>? retirementFailures)
+    private List<Exception>? RetireExtensions(IReadOnlyList<Extension> extensions, List<Exception>? retirementFailures)
     {
         foreach (Extension ext in extensions)
         {
@@ -169,7 +159,8 @@ public sealed partial class PackageManager
                 _logger.LogError(
                     ex,
                     "Failed to unregister commands for extension {ExtensionName}.",
-                    ext.GetType().Name);
+                    ext.GetType().Name
+                );
             }
 
             try
@@ -181,10 +172,7 @@ public sealed partial class PackageManager
             catch (Exception ex)
             {
                 (retirementFailures ??= []).Add(ex);
-                _logger.LogError(
-                    ex,
-                    "Failed to detach settings for extension {ExtensionName}.",
-                    ext.GetType().Name);
+                _logger.LogError(ex, "Failed to detach settings for extension {ExtensionName}.", ext.GetType().Name);
             }
         }
 

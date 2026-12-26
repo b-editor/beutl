@@ -80,7 +80,8 @@ public static class GotoTimecodeParser
         IReadOnlyList<SceneMarker> markers,
         TimeDisplayFormat format,
         out MediaTime result,
-        out GotoTimecodeError error)
+        out GotoTimecodeError error
+    )
     {
         result = MediaTime.Zero;
         error = GotoTimecodeError.None;
@@ -131,7 +132,12 @@ public static class GotoTimecodeParser
         return TryParseAbsolute(text, out result, out error);
     }
 
-    private static bool TryParseTimecode(string[] fields, Rational frameRate, out MediaTime result, out GotoTimecodeError error)
+    private static bool TryParseTimecode(
+        string[] fields,
+        Rational frameRate,
+        out MediaTime result,
+        out GotoTimecodeError error
+    )
     {
         result = MediaTime.Zero;
         var values = new ulong[fields.Length];
@@ -145,7 +151,11 @@ public static class GotoTimecodeParser
             }
         }
 
-        if (!TimecodeCounting.For(frameRate).TryGetFrame(values[0], values[1], values[2], values[3], out long frame, out error))
+        if (
+            !TimecodeCounting
+                .For(frameRate)
+                .TryGetFrame(values[0], values[1], values[2], values[3], out long frame, out error)
+        )
             return false;
 
         try
@@ -186,9 +196,11 @@ public static class GotoTimecodeParser
     private static bool TryParseFrameSuffix(string text, Rational frameRate, out MediaTime result)
     {
         result = MediaTime.Zero;
-        if (text.Length < 2) return false;
+        if (text.Length < 2)
+            return false;
         char last = text[^1];
-        if (last != 'f' && last != 'F') return false;
+        if (last != 'f' && last != 'F')
+            return false;
 
         string numberPart = text[..^1].Trim();
         if (!int.TryParse(numberPart, NumberStyles.Integer, CultureInfo.InvariantCulture, out int frame))
@@ -200,7 +212,12 @@ public static class GotoTimecodeParser
         return true;
     }
 
-    private static bool TryParseFrame(string text, Rational frameRate, out MediaTime result, out GotoTimecodeError error)
+    private static bool TryParseFrame(
+        string text,
+        Rational frameRate,
+        out MediaTime result,
+        out GotoTimecodeError error
+    )
     {
         result = MediaTime.Zero;
         error = GotoTimecodeError.None;
@@ -225,7 +242,8 @@ public static class GotoTimecodeParser
         Rational frameRate,
         MediaTime currentTime,
         out MediaTime result,
-        out GotoTimecodeError error)
+        out GotoTimecodeError error
+    )
     {
         result = MediaTime.Zero;
         error = GotoTimecodeError.None;
@@ -255,8 +273,11 @@ public static class GotoTimecodeParser
             return false;
         }
 
-        if (!double.TryParse(numberPart, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-            || double.IsNaN(value) || double.IsInfinity(value))
+        if (
+            !double.TryParse(numberPart, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            || double.IsNaN(value)
+            || double.IsInfinity(value)
+        )
         {
             error = GotoTimecodeError.InvalidFormat;
             return false;
@@ -268,7 +289,8 @@ public static class GotoTimecodeParser
             {
                 's' or 'S' => MediaTime.FromSeconds(value),
                 'm' or 'M' => MediaTime.FromSeconds(value * 60),
-                _ /* 'f' or 'F' */ => double.IsInteger(value) && Math.Abs(value) < 1e15
+                _ /* 'f' or 'F' */
+                => double.IsInteger(value) && Math.Abs(value) < 1e15
                     ? MediaTime.FromFrames((long)value, frameRate)
                     : MediaTime.FromSeconds(value / frameRate.ToDouble()),
             };
@@ -297,7 +319,8 @@ public static class GotoTimecodeParser
         string name,
         IReadOnlyList<SceneMarker> markers,
         out MediaTime result,
-        out GotoTimecodeError error)
+        out GotoTimecodeError error
+    )
     {
         result = MediaTime.Zero;
         error = GotoTimecodeError.None;
@@ -311,8 +334,10 @@ public static class GotoTimecodeParser
         for (int i = 0; i < markers.Count; i++)
         {
             SceneMarker marker = markers[i];
-            if (!string.IsNullOrEmpty(marker.Name.Value)
-                && marker.Name.Value.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+            if (
+                !string.IsNullOrEmpty(marker.Name.Value)
+                && marker.Name.Value.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 result = marker.Time.Value;
                 return true;

@@ -74,15 +74,31 @@ internal static unsafe class D3D11Native
 
     [DllImport("d3d11", ExactSpelling = true)]
     private static extern int D3D11CreateDevice(
-        void* adapter, uint driverType, nint software, uint flags, uint* featureLevels, uint featureLevelCount, uint sdkVersion,
-        void** device, uint* featureLevel, void** immediateContext);
+        void* adapter,
+        uint driverType,
+        nint software,
+        uint flags,
+        uint* featureLevels,
+        uint featureLevelCount,
+        uint sdkVersion,
+        void** device,
+        uint* featureLevel,
+        void** immediateContext
+    );
 
     [DllImport("kernel32", ExactSpelling = true)]
     private static extern nint OpenProcess(uint access, int inherit, uint processId);
 
     [DllImport("kernel32", ExactSpelling = true)]
     private static extern int DuplicateHandle(
-        nint sourceProcess, nint sourceHandle, nint targetProcess, nint* targetHandle, uint access, int inherit, uint options);
+        nint sourceProcess,
+        nint sourceHandle,
+        nint targetProcess,
+        nint* targetHandle,
+        uint access,
+        int inherit,
+        uint options
+    );
 
     [DllImport("kernel32", ExactSpelling = true)]
     public static extern int CloseHandle(nint handle);
@@ -95,7 +111,18 @@ internal static unsafe class D3D11Native
     {
         uint* levels = stackalloc uint[] { FeatureLevel11_1, FeatureLevel11_0 };
         uint level;
-        return D3D11CreateDevice(null, DriverTypeHardware, 0, CreateDeviceBgraSupport, levels, 2, SdkVersion, device, &level, context);
+        return D3D11CreateDevice(
+            null,
+            DriverTypeHardware,
+            0,
+            CreateDeviceBgraSupport,
+            levels,
+            2,
+            SdkVersion,
+            device,
+            &level,
+            context
+        );
     }
 
     /// <summary>A handle of this process that can duplicate handles into <paramref name="processId"/>'s; zero when it cannot be had.</summary>
@@ -105,7 +132,8 @@ internal static unsafe class D3D11Native
     public static bool DuplicateInto(nint targetProcess, nint handle, out nint duplicate)
     {
         nint result;
-        bool done = DuplicateHandle(GetCurrentProcess(), handle, targetProcess, &result, 0, 0, DuplicateSameAccess) != 0;
+        bool done =
+            DuplicateHandle(GetCurrentProcess(), handle, targetProcess, &result, 0, 0, DuplicateSameAccess) != 0;
         duplicate = done ? result : 0;
         return done;
     }
@@ -114,8 +142,8 @@ internal static unsafe class D3D11Native
 
     private static void* Slot(void* self, int index) => (*(void***)self)[index];
 
-    public static int QueryInterface(void* self, Guid iid, void** result)
-        => ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)Slot(self, 0))(self, &iid, result);
+    public static int QueryInterface(void* self, Guid iid, void** result) =>
+        ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)Slot(self, 0))(self, &iid, result);
 
     public static void Release(void* self)
     {
@@ -126,44 +154,71 @@ internal static unsafe class D3D11Native
     }
 
     // ID3D11Device
-    public static int CreateTexture2D(void* device, D3D11Texture2DDesc* desc, void** texture)
-        => ((delegate* unmanaged[Stdcall]<void*, D3D11Texture2DDesc*, void*, void**, int>)Slot(device, 5))(device, desc, null, texture);
+    public static int CreateTexture2D(void* device, D3D11Texture2DDesc* desc, void** texture) =>
+        ((delegate* unmanaged[Stdcall]<void*, D3D11Texture2DDesc*, void*, void**, int>)Slot(device, 5))(
+            device,
+            desc,
+            null,
+            texture
+        );
 
-    public static int CreateQuery(void* device, D3D11QueryDesc* desc, void** query)
-        => ((delegate* unmanaged[Stdcall]<void*, D3D11QueryDesc*, void**, int>)Slot(device, 24))(device, desc, query);
+    public static int CreateQuery(void* device, D3D11QueryDesc* desc, void** query) =>
+        ((delegate* unmanaged[Stdcall]<void*, D3D11QueryDesc*, void**, int>)Slot(device, 24))(device, desc, query);
 
-    public static void GetImmediateContext(void* device, void** context)
-        => ((delegate* unmanaged[Stdcall]<void*, void**, void>)Slot(device, 40))(device, context);
+    public static void GetImmediateContext(void* device, void** context) =>
+        ((delegate* unmanaged[Stdcall]<void*, void**, void>)Slot(device, 40))(device, context);
 
     // ID3D11Device1
-    public static int OpenSharedResource1(void* device1, nint handle, Guid iid, void** resource)
-        => ((delegate* unmanaged[Stdcall]<void*, nint, Guid*, void**, int>)Slot(device1, 48))(device1, handle, &iid, resource);
+    public static int OpenSharedResource1(void* device1, nint handle, Guid iid, void** resource) =>
+        ((delegate* unmanaged[Stdcall]<void*, nint, Guid*, void**, int>)Slot(device1, 48))(
+            device1,
+            handle,
+            &iid,
+            resource
+        );
 
     // ID3D11Texture2D
-    public static void GetDesc(void* texture, D3D11Texture2DDesc* desc)
-        => ((delegate* unmanaged[Stdcall]<void*, D3D11Texture2DDesc*, void>)Slot(texture, 10))(texture, desc);
+    public static void GetDesc(void* texture, D3D11Texture2DDesc* desc) =>
+        ((delegate* unmanaged[Stdcall]<void*, D3D11Texture2DDesc*, void>)Slot(texture, 10))(texture, desc);
 
     // IDXGIResource1
-    public static int CreateSharedHandle(void* resource, uint access, nint* handle)
-        => ((delegate* unmanaged[Stdcall]<void*, void*, uint, char*, nint*, int>)Slot(resource, 13))(resource, null, access, null, handle);
+    public static int CreateSharedHandle(void* resource, uint access, nint* handle) =>
+        ((delegate* unmanaged[Stdcall]<void*, void*, uint, char*, nint*, int>)Slot(resource, 13))(
+            resource,
+            null,
+            access,
+            null,
+            handle
+        );
 
     // ID3D11DeviceContext
-    public static int Map(void* context, void* resource, uint mapType, D3D11MappedSubresource* mapped)
-        => ((delegate* unmanaged[Stdcall]<void*, void*, uint, uint, uint, D3D11MappedSubresource*, int>)Slot(context, 14))(
-            context, resource, 0, mapType, 0, mapped);
+    public static int Map(void* context, void* resource, uint mapType, D3D11MappedSubresource* mapped) =>
+        ((delegate* unmanaged[Stdcall]<void*, void*, uint, uint, uint, D3D11MappedSubresource*, int>)Slot(context, 14))(
+            context,
+            resource,
+            0,
+            mapType,
+            0,
+            mapped
+        );
 
-    public static void Unmap(void* context, void* resource)
-        => ((delegate* unmanaged[Stdcall]<void*, void*, uint, void>)Slot(context, 15))(context, resource, 0);
+    public static void Unmap(void* context, void* resource) =>
+        ((delegate* unmanaged[Stdcall]<void*, void*, uint, void>)Slot(context, 15))(context, resource, 0);
 
-    public static void End(void* context, void* asynchronous)
-        => ((delegate* unmanaged[Stdcall]<void*, void*, void>)Slot(context, 28))(context, asynchronous);
+    public static void End(void* context, void* asynchronous) =>
+        ((delegate* unmanaged[Stdcall]<void*, void*, void>)Slot(context, 28))(context, asynchronous);
 
-    public static int GetData(void* context, void* asynchronous)
-        => ((delegate* unmanaged[Stdcall]<void*, void*, void*, uint, uint, int>)Slot(context, 29))(context, asynchronous, null, 0, 0);
+    public static int GetData(void* context, void* asynchronous) =>
+        ((delegate* unmanaged[Stdcall]<void*, void*, void*, uint, uint, int>)Slot(context, 29))(
+            context,
+            asynchronous,
+            null,
+            0,
+            0
+        );
 
-    public static void CopyResource(void* context, void* destination, void* source)
-        => ((delegate* unmanaged[Stdcall]<void*, void*, void*, void>)Slot(context, 47))(context, destination, source);
+    public static void CopyResource(void* context, void* destination, void* source) =>
+        ((delegate* unmanaged[Stdcall]<void*, void*, void*, void>)Slot(context, 47))(context, destination, source);
 
-    public static void Flush(void* context)
-        => ((delegate* unmanaged[Stdcall]<void*, void>)Slot(context, 111))(context);
+    public static void Flush(void* context) => ((delegate* unmanaged[Stdcall]<void*, void>)Slot(context, 111))(context);
 }

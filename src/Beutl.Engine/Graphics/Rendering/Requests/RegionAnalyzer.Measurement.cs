@@ -5,7 +5,8 @@ internal sealed partial class RegionAnalyzer
     private static RenderNodeMeasurement Measure(
         RenderRequestOptions options,
         IReadOnlyList<RenderFragmentReference> roots,
-        Rect[] queryBoundsByIndex)
+        Rect[] queryBoundsByIndex
+    )
     {
         Rect outputBounds = default;
         Rect queryBounds = default;
@@ -19,9 +20,10 @@ internal sealed partial class RegionAnalyzer
         {
             RenderFragmentReference root = roots[i];
             minimum = checked(minimum + root.ValueCardinality.Minimum);
-            maximum = maximum is null || root.ValueCardinality.Maximum is null
-                ? null
-                : checked(maximum.Value + root.ValueCardinality.Maximum.Value);
+            maximum =
+                maximum is null || root.ValueCardinality.Maximum is null
+                    ? null
+                    : checked(maximum.Value + root.ValueCardinality.Maximum.Value);
             hasContributingValues |= root.ContributesValuesToTarget;
             hasTargetEffects |= root.HasTargetEffects;
 
@@ -38,9 +40,7 @@ internal sealed partial class RegionAnalyzer
         if (options.TargetDomain is { } targetDomain)
             outputBounds = outputBounds.Intersect(targetDomain);
 
-        EffectiveScale effectiveScale = densestSupply > 0
-            ? EffectiveScale.At(densestSupply)
-            : EffectiveScale.Unbounded;
+        EffectiveScale effectiveScale = densestSupply > 0 ? EffectiveScale.At(densestSupply) : EffectiveScale.Unbounded;
         return new RenderNodeMeasurement(
             outputBounds,
             queryBounds,
@@ -48,7 +48,8 @@ internal sealed partial class RegionAnalyzer
             RenderValueCardinality.Range(minimum, maximum),
             roots.Count > 0,
             hasContributingValues,
-            hasTargetEffects);
+            hasTargetEffects
+        );
     }
 
     private static Rect ComputeQueryBounds(
@@ -56,10 +57,10 @@ internal sealed partial class RegionAnalyzer
         int maxFragmentIndex,
         Rect[] queryBoundsByIndex,
         ref Rect[]? declaredFootprintsByIndex,
-        ref bool[]? declaredFootprintComputed)
+        ref bool[]? declaredFootprintComputed
+    )
     {
-        if (reference.Kind is RenderFragmentKind.TargetCapture
-            or RenderFragmentKind.BuiltInBackdropCapture)
+        if (reference.Kind is RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture)
         {
             return reference.ContributesValuesToTarget ? reference.Bounds : Rect.Empty;
         }
@@ -85,14 +86,13 @@ internal sealed partial class RegionAnalyzer
             Rect declaredQueryFootprint = ResolveDeclaredQueryFootprint(
                 reference,
                 declaredFootprintsByIndex,
-                declaredFootprintComputed);
+                declaredFootprintComputed
+            );
             return reference.Bounds.Union(declaredQueryFootprint);
         }
         if (reference.Kind == RenderFragmentKind.OpacityMask)
         {
-            return reference.Inputs.IsDefaultOrEmpty
-                ? Rect.Empty
-                : queryBoundsByIndex[GetIndex(reference.Inputs[0])];
+            return reference.Inputs.IsDefaultOrEmpty ? Rect.Empty : queryBoundsByIndex[GetIndex(reference.Inputs[0])];
         }
 
         Rect result = default;
@@ -108,14 +108,14 @@ internal sealed partial class RegionAnalyzer
     private static Rect ResolveDeclaredQueryFootprint(
         RenderFragmentReference root,
         Rect[] declaredFootprintsByIndex,
-        bool[] computedByIndex)
+        bool[] computedByIndex
+    )
     {
         int rootIdx = GetIndex(root);
         if (computedByIndex[rootIdx])
             return declaredFootprintsByIndex[rootIdx];
 
-        if (root.Payload is LayerRenderFragmentPayload
-            { DomainIsQueryFootprint: true, Domain: { } rootQueryFootprint })
+        if (root.Payload is LayerRenderFragmentPayload { DomainIsQueryFootprint: true, Domain: { } rootQueryFootprint })
         {
             declaredFootprintsByIndex[rootIdx] = rootQueryFootprint;
             computedByIndex[rootIdx] = true;
@@ -161,8 +161,13 @@ internal sealed partial class RegionAnalyzer
             if (computedByIndex[idx])
                 continue;
 
-            if (current.Payload is LayerRenderFragmentPayload
-                { DomainIsQueryFootprint: true, Domain: { } queryFootprint })
+            if (
+                current.Payload is LayerRenderFragmentPayload
+                {
+                    DomainIsQueryFootprint: true,
+                    Domain: { } queryFootprint
+                }
+            )
             {
                 declaredFootprintsByIndex[idx] = queryFootprint;
                 computedByIndex[idx] = true;
@@ -199,14 +204,12 @@ internal sealed partial class RegionAnalyzer
 
         return reference.Payload switch
         {
-            TargetScopeRenderFragmentPayload scope
-                => scope.Description.Bounds.TransformBounds(result),
-            RawTargetScopeRenderFragmentPayload scope
-                => scope.Description.Bounds.TransformBounds(result),
-            TargetLayerScopeRenderFragmentPayload layer
-                => layer.Region.Kind == TargetRegionKind.Region
-                    ? result.Intersect(layer.Region.Value)
-                    : layer.Region.Kind == TargetRegionKind.Empty ? Rect.Empty : result,
+            TargetScopeRenderFragmentPayload scope => scope.Description.Bounds.TransformBounds(result),
+            RawTargetScopeRenderFragmentPayload scope => scope.Description.Bounds.TransformBounds(result),
+            TargetLayerScopeRenderFragmentPayload layer => layer.Region.Kind == TargetRegionKind.Region
+                ? result.Intersect(layer.Region.Value)
+            : layer.Region.Kind == TargetRegionKind.Empty ? Rect.Empty
+            : result,
             _ => result,
         };
     }

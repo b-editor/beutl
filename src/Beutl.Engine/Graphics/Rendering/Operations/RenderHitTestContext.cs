@@ -9,7 +9,8 @@ public sealed class RenderHitTestContext
     internal RenderHitTestContext(
         Rect outputBounds,
         IReadOnlyList<RenderHitTestInput> inputs,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         OutputBounds = outputBounds;
         Inputs = inputs;
@@ -43,7 +44,6 @@ public sealed class RenderHitTestContext
             }
         }
 
-        throw new KeyNotFoundException(
-            "No resource was bound to the requested slot for this hit test.");
+        throw new KeyNotFoundException("No resource was bound to the requested slot for this hit test.");
     }
 }

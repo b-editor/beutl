@@ -21,10 +21,7 @@ public sealed class OpaqueRenderBoundsContract
     {
         Kind = OpaqueRenderBoundsKind.Map;
         _mapBounds = mapBounds;
-        StructuralIdentity = new OpaqueRenderBoundsStructuralIdentity(
-            Kind,
-            mapBounds.StructuralIdentity,
-            null);
+        StructuralIdentity = new OpaqueRenderBoundsStructuralIdentity(Kind, mapBounds.StructuralIdentity, null);
     }
 
     private OpaqueRenderBoundsContract(
@@ -32,7 +29,8 @@ public sealed class OpaqueRenderBoundsContract
         Func<IReadOnlyList<Rect>, Rect> transformBounds,
         Func<Rect, IReadOnlyList<Rect>, IReadOnlyList<Rect>>? getRequiredInputBounds,
         Delegate? forwardIdentity = null,
-        Delegate? backwardIdentity = null)
+        Delegate? backwardIdentity = null
+    )
     {
         Kind = kind;
         _transformBounds = transformBounds;
@@ -44,7 +42,8 @@ public sealed class OpaqueRenderBoundsContract
         StructuralIdentity = new OpaqueRenderBoundsStructuralIdentity(
             kind,
             RenderDescriptionValidation.StructuralIdentityOf(forwardIdentity ?? transformBounds),
-            backward is null ? null : RenderDescriptionValidation.StructuralIdentityOf(backward));
+            backward is null ? null : RenderDescriptionValidation.StructuralIdentityOf(backward)
+        );
     }
 
     /// <summary>
@@ -75,21 +74,22 @@ public sealed class OpaqueRenderBoundsContract
             throw new ArgumentOutOfRangeException(
                 nameof(rasterOutset),
                 rasterOutset,
-                "A raster outset must be finite and non-negative on every side.");
+                "A raster outset must be finite and non-negative on every side."
+            );
         }
 
         return new OpaqueRenderBoundsContract(outputBounds, rasterOutset);
     }
 
-    private static bool IsUsableOutset(Thickness outset)
-        => float.IsFinite(outset.Left)
-           && float.IsFinite(outset.Top)
-           && float.IsFinite(outset.Right)
-           && float.IsFinite(outset.Bottom)
-           && outset.Left >= 0
-           && outset.Top >= 0
-           && outset.Right >= 0
-           && outset.Bottom >= 0;
+    private static bool IsUsableOutset(Thickness outset) =>
+        float.IsFinite(outset.Left)
+        && float.IsFinite(outset.Top)
+        && float.IsFinite(outset.Right)
+        && float.IsFinite(outset.Bottom)
+        && outset.Left >= 0
+        && outset.Top >= 0
+        && outset.Right >= 0
+        && outset.Bottom >= 0;
 
     public static OpaqueRenderBoundsContract Map(RenderBoundsContract bounds)
     {
@@ -99,29 +99,24 @@ public sealed class OpaqueRenderBoundsContract
 
     public static OpaqueRenderBoundsContract Combine(
         Func<IReadOnlyList<Rect>, Rect> transformBounds,
-        Func<Rect, IReadOnlyList<Rect>, IReadOnlyList<Rect>> getRequiredInputBounds)
+        Func<Rect, IReadOnlyList<Rect>, IReadOnlyList<Rect>> getRequiredInputBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(transformBounds);
         ArgumentNullException.ThrowIfNull(getRequiredInputBounds);
         RenderDescriptionValidation.ValidatePureMetadataCallback(transformBounds, nameof(transformBounds));
         RenderDescriptionValidation.ValidatePureMetadataCallback(
             getRequiredInputBounds,
-            nameof(getRequiredInputBounds));
-        return new OpaqueRenderBoundsContract(
-            OpaqueRenderBoundsKind.Combine,
-            transformBounds,
-            getRequiredInputBounds);
+            nameof(getRequiredInputBounds)
+        );
+        return new OpaqueRenderBoundsContract(OpaqueRenderBoundsKind.Combine, transformBounds, getRequiredInputBounds);
     }
 
-    public static OpaqueRenderBoundsContract FullInputs(
-        Func<IReadOnlyList<Rect>, Rect> transformBounds)
+    public static OpaqueRenderBoundsContract FullInputs(Func<IReadOnlyList<Rect>, Rect> transformBounds)
     {
         ArgumentNullException.ThrowIfNull(transformBounds);
         RenderDescriptionValidation.ValidatePureMetadataCallback(transformBounds, nameof(transformBounds));
-        return new OpaqueRenderBoundsContract(
-            OpaqueRenderBoundsKind.FullInputs,
-            transformBounds,
-            null);
+        return new OpaqueRenderBoundsContract(OpaqueRenderBoundsKind.FullInputs, transformBounds, null);
     }
 
     /// <summary>
@@ -134,21 +129,24 @@ public sealed class OpaqueRenderBoundsContract
     public static OpaqueRenderBoundsContract Combine<TState>(
         TState state,
         Func<TState, IReadOnlyList<Rect>, Rect> transformBounds,
-        Func<TState, Rect, IReadOnlyList<Rect>, IReadOnlyList<Rect>> getRequiredInputBounds)
+        Func<TState, Rect, IReadOnlyList<Rect>, IReadOnlyList<Rect>> getRequiredInputBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(transformBounds);
         ArgumentNullException.ThrowIfNull(getRequiredInputBounds);
         RenderDescriptionValidation.ValidatePureMetadataCallback(transformBounds, nameof(transformBounds));
         RenderDescriptionValidation.ValidatePureMetadataCallback(
             getRequiredInputBounds,
-            nameof(getRequiredInputBounds));
+            nameof(getRequiredInputBounds)
+        );
         var binding = new CombineBoundsMapping<TState>(state, transformBounds, getRequiredInputBounds);
         return new OpaqueRenderBoundsContract(
             OpaqueRenderBoundsKind.Combine,
             binding.TransformBounds,
             binding.GetRequiredInputBounds,
             transformBounds,
-            getRequiredInputBounds);
+            getRequiredInputBounds
+        );
     }
 
     /// <summary>
@@ -159,7 +157,8 @@ public sealed class OpaqueRenderBoundsContract
     /// <param name="transformBounds">A pure forward mapping, declared <see langword="static"/>.</param>
     public static OpaqueRenderBoundsContract FullInputs<TState>(
         TState state,
-        Func<TState, IReadOnlyList<Rect>, Rect> transformBounds)
+        Func<TState, IReadOnlyList<Rect>, Rect> transformBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(transformBounds);
         RenderDescriptionValidation.ValidatePureMetadataCallback(transformBounds, nameof(transformBounds));
@@ -168,19 +167,21 @@ public sealed class OpaqueRenderBoundsContract
             OpaqueRenderBoundsKind.FullInputs,
             binding.TransformBounds,
             null,
-            transformBounds);
+            transformBounds
+        );
     }
 
     /// <summary>Holds one recording's state so the combining mappings themselves stay static.</summary>
     private sealed class CombineBoundsMapping<TState>(
         TState state,
         Func<TState, IReadOnlyList<Rect>, Rect> transformBounds,
-        Func<TState, Rect, IReadOnlyList<Rect>, IReadOnlyList<Rect>>? getRequiredInputBounds)
+        Func<TState, Rect, IReadOnlyList<Rect>, IReadOnlyList<Rect>>? getRequiredInputBounds
+    )
     {
         public Rect TransformBounds(IReadOnlyList<Rect> inputs) => transformBounds(state, inputs);
 
-        public IReadOnlyList<Rect> GetRequiredInputBounds(Rect output, IReadOnlyList<Rect> inputs)
-            => getRequiredInputBounds!(state, output, inputs);
+        public IReadOnlyList<Rect> GetRequiredInputBounds(Rect output, IReadOnlyList<Rect> inputs) =>
+            getRequiredInputBounds!(state, output, inputs);
     }
 
     internal OpaqueRenderBoundsKind Kind { get; }
@@ -196,23 +197,24 @@ public sealed class OpaqueRenderBoundsContract
         {
             OpaqueRenderBoundsKind.Source when inputBounds.Count == 0 => _sourceBounds,
             OpaqueRenderBoundsKind.Source => throw new InvalidOperationException(
-                "A source bounds contract cannot receive input bounds."),
+                "A source bounds contract cannot receive input bounds."
+            ),
             OpaqueRenderBoundsKind.Map when inputBounds.Count == 1 => _mapBounds.TransformBounds(inputBounds[0]),
             OpaqueRenderBoundsKind.Map => throw new InvalidOperationException(
-                "A map bounds contract requires exactly one input bound."),
+                "A map bounds contract requires exactly one input bound."
+            ),
             OpaqueRenderBoundsKind.Combine or OpaqueRenderBoundsKind.FullInputs => _transformBounds!(inputBounds),
             _ => throw new InvalidOperationException("The opaque render bounds contract is invalid."),
         };
 
         RenderRectValidation.ThrowIfInvalidResult(
             result,
-            "The opaque render bounds forward mapping returned an invalid rectangle.");
+            "The opaque render bounds forward mapping returned an invalid rectangle."
+        );
         return result;
     }
 
-    internal IReadOnlyList<Rect> GetRequiredInputBounds(
-        Rect requestedOutputBounds,
-        IReadOnlyList<Rect> inputBounds)
+    internal IReadOnlyList<Rect> GetRequiredInputBounds(Rect requestedOutputBounds, IReadOnlyList<Rect> inputBounds)
     {
         RenderRectValidation.ThrowIfInvalidInput(requestedOutputBounds, nameof(requestedOutputBounds));
         ArgumentNullException.ThrowIfNull(inputBounds);
@@ -233,11 +235,10 @@ public sealed class OpaqueRenderBoundsContract
             if (inputBounds.Count != 1)
                 throw new InvalidOperationException("A map bounds contract requires exactly one input bound.");
 
-            Rect required = emptyRequirement
-                ? Rect.Empty
-                : _mapBounds.RequiresFullInput
-                    ? inputBounds[0]
-                    : _mapBounds.GetRequiredInputBounds(requestedOutputBounds);
+            Rect required =
+                emptyRequirement ? Rect.Empty
+                : _mapBounds.RequiresFullInput ? inputBounds[0]
+                : _mapBounds.GetRequiredInputBounds(requestedOutputBounds);
             result = [required];
         }
         else if (Kind == OpaqueRenderBoundsKind.FullInputs)
@@ -255,7 +256,8 @@ public sealed class OpaqueRenderBoundsContract
         if (result.Count != inputBounds.Count)
         {
             throw new InvalidOperationException(
-                "The opaque render bounds backward mapping must return exactly one rectangle per input.");
+                "The opaque render bounds backward mapping must return exactly one rectangle per input."
+            );
         }
 
         ValidateResultRectangles(result);
@@ -268,8 +270,9 @@ public sealed class OpaqueRenderBoundsContract
         {
             OpaqueRenderTopology.Source => Kind == OpaqueRenderBoundsKind.Source,
             OpaqueRenderTopology.Map => Kind == OpaqueRenderBoundsKind.Map,
-            OpaqueRenderTopology.Combine or OpaqueRenderTopology.Expand =>
-                Kind is OpaqueRenderBoundsKind.Combine or OpaqueRenderBoundsKind.FullInputs,
+            OpaqueRenderTopology.Combine or OpaqueRenderTopology.Expand => Kind
+                is OpaqueRenderBoundsKind.Combine
+                    or OpaqueRenderBoundsKind.FullInputs,
             _ => false,
         };
 
@@ -277,7 +280,8 @@ public sealed class OpaqueRenderBoundsContract
         {
             throw new ArgumentException(
                 $"The {Kind} bounds contract is incompatible with {topology} topology.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
@@ -289,7 +293,8 @@ public sealed class OpaqueRenderBoundsContract
             {
                 throw new ArgumentException(
                     $"Input bound {index} must be finite and have non-negative dimensions.",
-                    parameterName);
+                    parameterName
+                );
             }
         }
     }
@@ -301,7 +306,8 @@ public sealed class OpaqueRenderBoundsContract
             if (!RenderRectValidation.IsFiniteNonNegative(values[index]))
             {
                 throw new InvalidOperationException(
-                    $"The opaque render bounds backward mapping returned an invalid rectangle at index {index}.");
+                    $"The opaque render bounds backward mapping returned an invalid rectangle at index {index}."
+                );
             }
         }
     }
@@ -310,4 +316,5 @@ public sealed class OpaqueRenderBoundsContract
 internal readonly record struct OpaqueRenderBoundsStructuralIdentity(
     OpaqueRenderBoundsKind Kind,
     object? ForwardIdentity,
-    object? BackwardIdentity);
+    object? BackwardIdentity
+);

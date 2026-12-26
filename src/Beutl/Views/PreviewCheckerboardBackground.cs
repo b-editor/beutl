@@ -4,9 +4,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
-
 using SkiaSharp;
-
 using PreviewCheckerboard = Beutl.Media.PreviewCheckerboard;
 
 namespace Beutl.Views;
@@ -48,12 +46,10 @@ internal sealed partial class PreviewCheckerboardBackground : Control
 
         public Rect Bounds { get; } = bounds;
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
-        public bool Equals(ICustomDrawOperation? other)
-            => other is CheckerboardDrawOperation draw && draw.Bounds == Bounds && draw._origin == _origin;
+        public bool Equals(ICustomDrawOperation? other) =>
+            other is CheckerboardDrawOperation draw && draw.Bounds == Bounds && draw._origin == _origin;
 
         private readonly Point _origin = origin;
 
@@ -71,7 +67,12 @@ internal sealed partial class PreviewCheckerboardBackground : Control
                 SKShaderTileMode.Repeat,
                 new SKSamplingOptions(SKFilterMode.Nearest),
                 SKMatrix.CreateScaleTranslation(
-                    PreviewCheckerboard.SquareSize, PreviewCheckerboard.SquareSize, (float)_origin.X, (float)_origin.Y));
+                    PreviewCheckerboard.SquareSize,
+                    PreviewCheckerboard.SquareSize,
+                    (float)_origin.X,
+                    (float)_origin.Y
+                )
+            );
             using var paint = new SKPaint { Shader = shader };
             lease.SkCanvas.DrawRect(Bounds.ToSKRect(), paint);
         }

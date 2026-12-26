@@ -17,7 +17,9 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class QueryTools
 {
     [McpServerTool(Name = "read_document_summary")]
-    [Description("Reads a compact summary of the current scene without returning the full declarative JSON. Use this for live progress observation or before deciding whether a full read_document call is necessary.")]
+    [Description(
+        "Reads a compact summary of the current scene without returning the full declarative JSON. Use this for live progress observation or before deciding whether a full read_document call is necessary."
+    )]
     public ToolResult<DocumentSummaryResponse> ReadDocumentSummary()
     {
         return Execute(() =>
@@ -38,21 +40,26 @@ public sealed partial class QueryTools
                     scene.Duration.Value.ToTimeSpan().ToString("c"),
                     scene.Children.Count,
                     scene.Children.Select(CreateElementSummary).ToArray(),
-                    scene.Markers.Count);
+                    scene.Markers.Count
+                );
             });
         });
     }
 
     [McpServerTool(Name = "read_document")]
-    [Description("Reads the current declarative document, or a subtree selected by rootId. This can be large; use read_document_summary for progress checks, or pass outputPath to write the JSON to disk and return compact metadata instead of the inline document. In live MCP, pass sceneId on each call; in the stdio host, call open_project or create_project first.")]
+    [Description(
+        "Reads the current declarative document, or a subtree selected by rootId. This can be large; use read_document_summary for progress checks, or pass outputPath to write the JSON to disk and return compact metadata instead of the inline document. In live MCP, pass sceneId on each call; in the stdio host, call open_project or create_project first."
+    )]
     public ToolResult<ReadDocumentResponse> ReadDocument(
         [Description("Optional entity Id to read only that subtree. Omit to read the full scene document.")]
-        string? rootId = null,
-        [Description("Optional absolute output path to write the declarative document JSON instead of returning it inline. Existing files require confirmOverwrite.")]
-        string? outputPath = null,
-        [Description("Required when outputPath already exists.")]
-        bool confirmOverwrite = false,
-        CancellationToken cancellationToken = default)
+            string? rootId = null,
+        [Description(
+            "Optional absolute output path to write the declarative document JSON instead of returning it inline. Existing files require confirmOverwrite."
+        )]
+            string? outputPath = null,
+        [Description("Required when outputPath already exists.")] bool confirmOverwrite = false,
+        CancellationToken cancellationToken = default
+    )
     {
         return Execute(() =>
         {
@@ -73,7 +80,8 @@ public sealed partial class QueryTools
                 nameof(outputPath),
                 _destructiveGuard,
                 confirmOverwrite,
-                cancellationToken);
+                cancellationToken
+            );
             return new ReadDocumentResponse(null, SchemaVersion.Current, resolvedOutputPath, byteCount);
         });
     }
@@ -85,16 +93,14 @@ public sealed partial class QueryTools
             return session.Documents.Read(session.Root);
         }
 
-        if (Guid.TryParse(rootId, out Guid id)
-            && session.Root.FindById(id) is CoreObject subtree)
+        if (Guid.TryParse(rootId, out Guid id) && session.Root.FindById(id) is CoreObject subtree)
         {
             return session.Documents.Read(subtree);
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.StaleHandle,
-            $"No entity with Id '{rootId}' exists in the current session.",
-            rootId));
+        throw new ReconcileException(
+            new ToolError(ErrorCode.StaleHandle, $"No entity with Id '{rootId}' exists in the current session.", rootId)
+        );
     }
 
     private static ElementSummary CreateElementSummary(Element element)
@@ -106,7 +112,8 @@ public sealed partial class QueryTools
             element.Length.Value.ToTimeSpan().ToString("c"),
             element.ZIndex.Value,
             element.Objects.Select(CreateObjectSummary).ToArray(),
-            element.Markers.Count);
+            element.Markers.Count
+        );
     }
 
     private static ObjectSummary CreateObjectSummary(EngineObject obj)
@@ -128,24 +135,35 @@ public sealed partial class QueryTools
             obj.Name.Value,
             obj.GetType().FullName ?? obj.GetType().Name,
             IdentityHelper.WriteDiscriminator(obj.GetType()),
-            properties.Where(property => property.GetPropertyAnimation() is not null).Select(property => property.Name).ToArray(),
-            properties.Where(property => property is IExpressionProperty { HasExpression: true }).Select(property => property.Name).ToArray(),
+            properties
+                .Where(property => property.GetPropertyAnimation() is not null)
+                .Select(property => property.Name)
+                .ToArray(),
+            properties
+                .Where(property => property is IExpressionProperty { HasExpression: true })
+                .Select(property => property.Name)
+                .ToArray(),
             properties.Where(IsBrushProperty).Select(property => property.Name).ToArray(),
             properties.Where(IsEffectProperty).Select(property => property.Name).ToArray(),
-            properties.SelectMany(property => CreateNestedAnimatedPropertySummaries(
-                    property.Name,
-                    property.Value,
-                    new HashSet<Guid>()))
+            properties
+                .SelectMany(property =>
+                    CreateNestedAnimatedPropertySummaries(property.Name, property.Value, new HashSet<Guid>())
+                )
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray(),
             isFallback,
             fallbackReason,
             fallbackTypeName,
-            fallbackMessage);
+            fallbackMessage
+        );
     }
 
-    private static IEnumerable<string> CreateNestedAnimatedPropertySummaries(string path, object? value, ISet<Guid> visited)
+    private static IEnumerable<string> CreateNestedAnimatedPropertySummaries(
+        string path,
+        object? value,
+        ISet<Guid> visited
+    )
     {
         switch (value)
         {
@@ -156,7 +174,9 @@ public sealed partial class QueryTools
                 }
 
                 // Base fields, which take no animation, are not entered.
-                foreach (IProperty property in engineObject.Properties.Where(property => !engineObject.IsBaseField(property)))
+                foreach (
+                    IProperty property in engineObject.Properties.Where(property => !engineObject.IsBaseField(property))
+                )
                 {
                     string propertyPath = $"{path}.{property.Name}";
                     if (property.GetPropertyAnimation() is not null)
@@ -164,7 +184,9 @@ public sealed partial class QueryTools
                         yield return propertyPath;
                     }
 
-                    foreach (string child in CreateNestedAnimatedPropertySummaries(propertyPath, property.Value, visited))
+                    foreach (
+                        string child in CreateNestedAnimatedPropertySummaries(propertyPath, property.Value, visited)
+                    )
                     {
                         yield return child;
                     }
@@ -189,13 +211,11 @@ public sealed partial class QueryTools
 
     private static bool IsBrushProperty(IProperty property)
     {
-        return typeof(Brush).IsAssignableFrom(property.ValueType)
-               && property.Value is not null;
+        return typeof(Brush).IsAssignableFrom(property.ValueType) && property.Value is not null;
     }
 
     private static bool IsEffectProperty(IProperty property)
     {
-        return typeof(FilterEffect).IsAssignableFrom(property.ValueType)
-               && property.Value is not null;
+        return typeof(FilterEffect).IsAssignableFrom(property.ValueType) && property.Value is not null;
     }
 }

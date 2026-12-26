@@ -22,7 +22,8 @@ internal sealed class CompositeContext : IGraphicsContext
         if (!physicalDevice.IsMoltenVK)
         {
             throw new NotSupportedException(
-                $"{physicalDevice.Name} is not driven by MoltenVK, and Skia on macOS renders only through Metal.");
+                $"{physicalDevice.Name} is not driven by MoltenVK, and Skia on macOS renders only through Metal."
+            );
         }
 
         Vulkan = new VulkanContext(vulkanInstance, physicalDevice);
@@ -47,10 +48,7 @@ internal sealed class CompositeContext : IGraphicsContext
     {
         ExtMetalObjects metalObjects = GetMetalObjects(vulkan);
 
-        var deviceInfo = new ExportMetalDeviceInfoEXT
-        {
-            SType = StructureType.ExportMetalDeviceInfoExt,
-        };
+        var deviceInfo = new ExportMetalDeviceInfoEXT { SType = StructureType.ExportMetalDeviceInfoExt };
         var objectsInfo = new ExportMetalObjectsInfoEXT
         {
             SType = StructureType.ExportMetalObjectsInfoExt,
@@ -69,7 +67,8 @@ internal sealed class CompositeContext : IGraphicsContext
         if (!vulkan.Vk.TryGetDeviceExtension(vulkan.Instance, vulkan.Device, out ExtMetalObjects metalObjects))
         {
             throw new NotSupportedException(
-                "VK_EXT_metal_objects is not available, so the Metal device behind the Vulkan device is not known.");
+                "VK_EXT_metal_objects is not available, so the Metal device behind the Vulkan device is not known."
+            );
         }
 
         return metalObjects;
@@ -92,8 +91,8 @@ internal sealed class CompositeContext : IGraphicsContext
 
     public int MaxCubeFaceDimension => Vulkan.MaxCubeFaceDimension;
 
-    public int GetSupportedSampleCount(int requested, IReadOnlyList<TextureFormat> formats)
-        => Vulkan.GetSupportedSampleCount(requested, formats);
+    public int GetSupportedSampleCount(int requested, IReadOnlyList<TextureFormat> formats) =>
+        Vulkan.GetSupportedSampleCount(requested, formats);
 
     /// <inheritdoc cref="VulkanContext.MaxImageDimension2D"/>
     internal int MaxImageDimension2D => Vulkan.MaxImageDimension2D;
@@ -114,8 +113,8 @@ internal sealed class CompositeContext : IGraphicsContext
         return Vulkan.CreateTexture2D(width, height, format);
     }
 
-    public ITexture2D CreateTexture2D(int width, int height, TextureFormat format, int sampleCount)
-        => sampleCount == 1
+    public ITexture2D CreateTexture2D(int width, int height, TextureFormat format, int sampleCount) =>
+        sampleCount == 1
             ? CreateTexture2D(width, height, format)
             : Vulkan.CreateTexture2D(width, height, format, sampleCount);
 
@@ -148,7 +147,8 @@ internal sealed class CompositeContext : IGraphicsContext
         IReadOnlyList<TextureFormat> colorFormats,
         TextureFormat? depthFormat,
         AttachmentLoadOp colorLoadOp = AttachmentLoadOp.Clear,
-        AttachmentLoadOp depthLoadOp = AttachmentLoadOp.Clear)
+        AttachmentLoadOp depthLoadOp = AttachmentLoadOp.Clear
+    )
     {
         return Vulkan.CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp);
     }
@@ -158,13 +158,14 @@ internal sealed class CompositeContext : IGraphicsContext
         TextureFormat? depthFormat,
         AttachmentLoadOp colorLoadOp,
         AttachmentLoadOp depthLoadOp,
-        int sampleCount)
-        => Vulkan.CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp, sampleCount);
+        int sampleCount
+    ) => Vulkan.CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp, sampleCount);
 
     public IFramebuffer3D CreateFramebuffer3D(
         IRenderPass3D renderPass,
         IReadOnlyList<ITexture2D> colorTextures,
-        ITexture2D? depthTexture)
+        ITexture2D? depthTexture
+    )
     {
         return Vulkan.CreateFramebuffer3D(renderPass, colorTextures, depthTexture);
     }
@@ -175,9 +176,17 @@ internal sealed class CompositeContext : IGraphicsContext
         byte[] fragmentShaderSpirv,
         DescriptorBinding[] descriptorBindings,
         VertexInputDescription vertexInput,
-        PipelineOptions? options = null)
+        PipelineOptions? options = null
+    )
     {
-        return Vulkan.CreatePipeline3D(renderPass, vertexShaderSpirv, fragmentShaderSpirv, descriptorBindings, vertexInput, options);
+        return Vulkan.CreatePipeline3D(
+            renderPass,
+            vertexShaderSpirv,
+            fragmentShaderSpirv,
+            descriptorBindings,
+            vertexInput,
+            options
+        );
     }
 
     public IDescriptorSet CreateDescriptorSet(IPipeline3D pipeline, DescriptorPoolSize[] poolSizes)
@@ -189,7 +198,8 @@ internal sealed class CompositeContext : IGraphicsContext
         SamplerFilter minFilter = SamplerFilter.Linear,
         SamplerFilter magFilter = SamplerFilter.Linear,
         SamplerAddressMode addressModeU = SamplerAddressMode.ClampToEdge,
-        SamplerAddressMode addressModeV = SamplerAddressMode.ClampToEdge)
+        SamplerAddressMode addressModeV = SamplerAddressMode.ClampToEdge
+    )
     {
         return Vulkan.CreateSampler(minFilter, magFilter, addressModeU, addressModeV);
     }
@@ -198,7 +208,6 @@ internal sealed class CompositeContext : IGraphicsContext
     {
         Vulkan.CopyBuffer(source, destination, size);
     }
-
 
     public void CopyTexture(ITexture2D source, ITexture2D destination)
     {
@@ -215,13 +224,17 @@ internal sealed class CompositeContext : IGraphicsContext
         Vulkan.BlitTextureToCubeFace(source, destination, faceIndex);
     }
 
-
     public void CopyTextureToArrayLayer(ITexture2D source, ITextureArray destination, int layerIndex)
     {
         Vulkan.CopyTextureToArrayLayer(source, destination, layerIndex);
     }
 
-    public void CopyTextureToCubeArrayFace(ITexture2D source, ITextureCubeArray destination, int arrayIndex, int faceIndex)
+    public void CopyTextureToCubeArrayFace(
+        ITexture2D source,
+        ITextureCubeArray destination,
+        int arrayIndex,
+        int faceIndex
+    )
     {
         Vulkan.CopyTextureToCubeArrayFace(source, destination, arrayIndex, faceIndex);
     }
@@ -234,7 +247,8 @@ internal sealed class CompositeContext : IGraphicsContext
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         try

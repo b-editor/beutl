@@ -39,14 +39,21 @@ public class ProjectFontChangeTests
         DrawPreview(editor);
         Assert.That(cache.TryGet(0, out Ref<Bitmap>? frame), Is.True);
         byte[] cached;
-        using (frame) cached = frame!.Value.GetPixelSpan().ToArray();
+        using (frame)
+            cached = frame!.Value.GetPixelSpan().ToArray();
         Assert.That(ShowsFallback(), Is.True);
 
         string file = WriteFont(fonts);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !ShowsFallback(), message: "The text was not drawn with the added font.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !ShowsFallback(),
+            message: "The text was not drawn with the added font."
+        );
 
         File.Delete(file);
-        await HeadlessTestHelpers.WaitUntilAsync(ShowsFallback, message: "The text was still drawn with the deleted font.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            ShowsFallback,
+            message: "The text was still drawn with the deleted font."
+        );
 
         bool ShowsFallback()
         {
@@ -60,15 +67,23 @@ public class ProjectFontChangeTests
     {
         using var notifications = new NotificationCapture(TestShell.Notifications);
         (_, string fonts) = await OpenTextAsync("font-warning");
-        await HeadlessTestHelpers.WaitUntilAsync(() => !notifications.All.IsEmpty, message: "The font was not reported missing.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !notifications.All.IsEmpty,
+            message: "The font was not reported missing."
+        );
         Notification warning = notifications.Single();
 
         string file = WriteFont(fonts);
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => warning.CancellationToken.IsCancellationRequested, message: "The warning outlived the missing font.");
+            () => warning.CancellationToken.IsCancellationRequested,
+            message: "The warning outlived the missing font."
+        );
 
         File.Delete(file);
-        await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Count == 2, message: "The deleted font was not reported missing.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => notifications.All.Count == 2,
+            message: "The deleted font was not reported missing."
+        );
     }
 
     [AvaloniaTest]
@@ -116,14 +131,25 @@ public class ProjectFontChangeTests
         (EditViewModel editor, string fonts) = await OpenTextAsync("font-phone-export");
         string project = TestShell.Project.CurrentProject.Value!.Uri!.LocalPath;
         var encoder = new FirstFrameEncoder();
-        await using var agents = new AgentRuntimeManager(new AgentTabTestBridge(),
-            new AgentThreadStore(CreateDirectory("phone-export-")), new AgentBinaryLocator(probeVersions: false));
+        await using var agents = new AgentRuntimeManager(
+            new AgentTabTestBridge(),
+            new AgentThreadStore(CreateDirectory("phone-export-")),
+            new AgentBinaryLocator(probeVersions: false)
+        );
         await using var api = RemoteTestPhone.CreateApi();
-        using var sources = new AppRemoteProjectSources(BeutlApplication.Current, TestShell.Configuration.ViewConfig, agents,
-            TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(), TestShell.Configuration.EditorConfig, api,
-            TestShell.Configuration, ((TestApp)Application.Current!).Services)
+        using var sources = new AppRemoteProjectSources(
+            BeutlApplication.Current,
+            TestShell.Configuration.ViewConfig,
+            agents,
+            TestShell.Project.Sessions.Ledger,
+            TestShell.CreateRenderServices(),
+            TestShell.Configuration.EditorConfig,
+            api,
+            TestShell.Configuration,
+            ((TestApp)Application.Current!).Services
+        )
         {
-            Encoders = new EncoderRegistration(encoder)
+            Encoders = new EncoderRegistration(encoder),
         };
         byte[] fallback = await ExportAsync();
         Assert.That(await ExportAsync(), Is.EqualTo(fallback), "The same text is drawn alike each time.");
@@ -132,16 +158,28 @@ public class ProjectFontChangeTests
         FontManager projectFonts = TestShell.Project.ProjectFonts!;
         await HeadlessTestHelpers.WaitUntilAsync(() => projectFonts.IsRegistered(Family));
 
-        Assert.That((await ExportAsync()).SequenceEqual(fallback), Is.False, "The export drew the text in a fallback font.");
+        Assert.That(
+            (await ExportAsync()).SequenceEqual(fallback),
+            Is.False,
+            "The export drew the text in a fallback font."
+        );
 
         async Task<byte[]> ExportAsync()
         {
             var ended = new TaskCompletionSource<RemoteExport>(TaskCreationOptions.RunContinuationsAsynchronously);
-            await sources.StartExportAsync(Guid.NewGuid().ToString("N"), "project", project, editor.Scene.Uri!.LocalPath, "account",
+            await sources.StartExportAsync(
+                Guid.NewGuid().ToString("N"),
+                "project",
+                project,
+                editor.Scene.Uri!.LocalPath,
+                "account",
                 export =>
                 {
-                    if (export.State != RemoteExportState.Running) ended.TrySetResult(export);
-                }, CancellationToken.None);
+                    if (export.State != RemoteExportState.Running)
+                        ended.TrySetResult(export);
+                },
+                CancellationToken.None
+            );
             RemoteExport export = await ended.Task.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.That(export.State, Is.EqualTo(RemoteExportState.Completed), export.Message);
             return encoder.Frame!;
@@ -151,13 +189,24 @@ public class ProjectFontChangeTests
     // Opens a project with text in a font nobody has, and returns the folder for its fonts, which does not exist.
     private static async Task<(EditViewModel Editor, string Fonts)> OpenTextAsync(string name)
     {
-        var (project, _, editor) = await TestShell.OpenNewSceneAsync(name, 320, 120, duration: MediaTime.FromSeconds(2));
-        await TestShell.AddElementAsync(editor, () => new TextBlock
-        {
-            Text = { Value = "IIII" },
-            FontFamily = { Value = Family },
-            Size = { Value = 80 },
-        }, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var (project, _, editor) = await TestShell.OpenNewSceneAsync(
+            name,
+            320,
+            120,
+            duration: MediaTime.FromSeconds(2)
+        );
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+                new TextBlock
+                {
+                    Text = { Value = "IIII" },
+                    FontFamily = { Value = Family },
+                    Size = { Value = 80 },
+                },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2)
+        );
         string fonts = Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts");
         Assert.That(Directory.Exists(fonts), Is.False);
         return (editor, fonts);
@@ -167,7 +216,9 @@ public class ProjectFontChangeTests
     {
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "custom.ttf");
-        using Stream input = typeof(ProjectFontChangeTests).Assembly.GetManifestResourceStream("ProjectFontFixture.ttf")!;
+        using Stream input = typeof(ProjectFontChangeTests).Assembly.GetManifestResourceStream(
+            "ProjectFontFixture.ttf"
+        )!;
         using Stream output = File.Create(path);
         input.CopyTo(output);
         return path;
@@ -199,7 +250,11 @@ public class ProjectFontChangeTests
 
             public override AudioEncoderSettings AudioSettings { get; } = new();
 
-            public override async ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token)
+            public override async ValueTask Encode(
+                IFrameProvider frames,
+                ISampleProvider samples,
+                CancellationToken token
+            )
             {
                 using Bitmap frame = (await frames.ReadNextFrame())!;
                 owner.Frame = frame.GetPixelSpan().ToArray();

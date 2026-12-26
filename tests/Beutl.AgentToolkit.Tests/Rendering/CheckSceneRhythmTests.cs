@@ -52,9 +52,7 @@ public sealed class CheckSceneRhythmTests
             AddCut(exactScene, click, 0.2);
         }
 
-        CheckSceneResponse exact = await AnalyzeAsync(
-            exactScene,
-            RhythmOptions(rhythmElementId: sound.Id.Value));
+        CheckSceneResponse exact = await AnalyzeAsync(exactScene, RhythmOptions(rhythmElementId: sound.Id.Value));
 
         Scene lateScene = CreateScene(duration: 60, startSeconds: 10);
         Element lateSound = AddClickSound(lateScene, path, soundStart, soundLength, offset, 100);
@@ -63,13 +61,10 @@ public sealed class CheckSceneRhythmTests
             AddCut(lateScene, click + 0.12, 0.2);
         }
 
-        CheckSceneResponse late = await AnalyzeAsync(
-            lateScene,
-            RhythmOptions(rhythmElementId: lateSound.Id.Value));
+        CheckSceneResponse late = await AnalyzeAsync(lateScene, RhythmOptions(rhythmElementId: lateSound.Id.Value));
 
         SceneCheckFinding[] lateFindings = [.. late.Findings.Where(f => f.Code == SceneCheckCodes.CutOffBeat)];
-        SceneCheckFinding[] lateFindingsAfter45 =
-            [.. lateFindings.Where(f => f.TimeRange.StartSeconds > 45)];
+        SceneCheckFinding[] lateFindingsAfter45 = [.. lateFindings.Where(f => f.TimeRange.StartSeconds > 45)];
         int expectedAfter45 = clicks.Count(time => time > 45);
         Assert.Multiple(() =>
         {
@@ -85,13 +80,10 @@ public sealed class CheckSceneRhythmTests
             Assert.That(lateSummary.MomentCount, Is.EqualTo(clicks.Length));
             Assert.That(lateSummary.AlignedMomentCount, Is.Zero);
             Assert.That(lateFindings, Has.Length.EqualTo(clicks.Length));
-            Assert.That(
-                lateFindings.Select(f => f.DeltaMilliseconds!.Value),
-                Is.All.InRange(95, 145));
+            Assert.That(lateFindings.Select(f => f.DeltaMilliseconds!.Value), Is.All.InRange(95, 145));
             for (int index = 0; index < clicks.Length; index++)
             {
-                Assert.That(lateFindings[index].TimeRange.StartSeconds,
-                    Is.EqualTo(clicks[index] + 0.12).Within(0.002));
+                Assert.That(lateFindings[index].TimeRange.StartSeconds, Is.EqualTo(clicks[index] + 0.12).Within(0.002));
             }
 
             Assert.That(lateFindingsAfter45, Has.Length.EqualTo(expectedAfter45));
@@ -118,7 +110,8 @@ public sealed class CheckSceneRhythmTests
 
         CheckSceneResponse speedResponse = await AnalyzeAsync(
             speedScene,
-            RhythmOptions(rhythmElementId: sound.Id.Value));
+            RhythmOptions(rhythmElementId: sound.Id.Value)
+        );
 
         double[] fileClicks = FileClickTimes(Bpm, 60, 1, 4);
         Scene fileScene = CreateScene(duration: 60, startSeconds: 5);
@@ -127,9 +120,7 @@ public sealed class CheckSceneRhythmTests
             AddCut(fileScene, click, 0.2);
         }
 
-        CheckSceneResponse fileResponse = await AnalyzeAsync(
-            fileScene,
-            RhythmOptions(rhythmAudioPath: path));
+        CheckSceneResponse fileResponse = await AnalyzeAsync(fileScene, RhythmOptions(rhythmAudioPath: path));
 
         Assert.Multiple(() =>
         {
@@ -158,7 +149,7 @@ public sealed class CheckSceneRhythmTests
         outgoing.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.Red));
         outgoing.ExitTransition.Value = new CrossDissolveTransition
         {
-            Duration = { Value = MediaTime.FromSeconds(0.3) }
+            Duration = { Value = MediaTime.FromSeconds(0.3) },
         };
         Element incoming = CheckSceneTestHelpers.AddElement(scene, 5, 3);
         incoming.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.Blue));
@@ -185,7 +176,7 @@ public sealed class CheckSceneRhythmTests
         Element outgoing = AddCut(scene, 0, 5);
         outgoing.ExitTransition.Value = new CrossDissolveTransition
         {
-            Duration = { Value = MediaTime.FromSeconds(0.3) }
+            Duration = { Value = MediaTime.FromSeconds(0.3) },
         };
         Element incoming = AddCut(scene, 5, 3);
         incoming.IsVisibleInOutput.Value = false;
@@ -252,8 +243,10 @@ public sealed class CheckSceneRhythmTests
         Assert.Multiple(() =>
         {
             SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
-            Assert.That(summary.Sections.Select(section => (section.StartSeconds, section.EndSeconds)),
-                Is.EqualTo(new[] { (0d, 15d), (15d, 29.75d) }));
+            Assert.That(
+                summary.Sections.Select(section => (section.StartSeconds, section.EndSeconds)),
+                Is.EqualTo(new[] { (0d, 15d), (15d, 29.75d) })
+            );
             Assert.That(summary.BeatCount, Is.EqualTo(60));
             Assert.That(summary.OnsetCount, Is.EqualTo(59).Within(2));
             Assert.That(summary.MomentCount, Is.EqualTo(1));
@@ -283,7 +276,8 @@ public sealed class CheckSceneRhythmTests
             SceneCheckFinding[] findings = [.. response.Findings.Where(f => f.Code == SceneCheckCodes.CutOffBeat)];
             Assert.That(
                 findings.Select(f => f.ElementId),
-                Is.EquivalentTo(new[] { onBoundary.Id.Value.ToString(), late.Id.Value.ToString() }));
+                Is.EquivalentTo(new[] { onBoundary.Id.Value.ToString(), late.Id.Value.ToString() })
+            );
         });
     }
 
@@ -300,8 +294,10 @@ public sealed class CheckSceneRhythmTests
         {
             Assert.That(response.ChecksRun, Does.Contain(SceneCheckCategories.RhythmAlignment));
             SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
-            Assert.That((summary.BeatCount, summary.OnsetCount, summary.MomentCount, summary.AlignedMomentCount),
-                Is.EqualTo((0, 0, 0, 0)));
+            Assert.That(
+                (summary.BeatCount, summary.OnsetCount, summary.MomentCount, summary.AlignedMomentCount),
+                Is.EqualTo((0, 0, 0, 0))
+            );
             Assert.That(response.Findings.Any(f => f.Code == SceneCheckCodes.CutOffBeat), Is.False);
             Assert.That(response.Warnings, Has.Some.Contains("no beats or onsets"));
         });
@@ -326,18 +322,25 @@ public sealed class CheckSceneRhythmTests
         await AssertRejected(tools.CheckScene(rhythmElementId: disabled.Id.Value.ToString()), "rhythmElementId");
         await AssertRejected(
             tools.CheckScene(rhythmElementId: sound.Id.Value.ToString(), rhythmAudioPath: path),
-            "rhythmAudioPath");
+            "rhythmAudioPath"
+        );
 
         string missing = Path.Combine(_directory, "missing.wav");
-        ToolResult<CheckSceneResponse> missingResult =
-            await tools.CheckScene(rhythmAudioPath: missing, checks: [SceneCheckCategories.RhythmAlignment]);
-        Assert.That((missingResult.Error?.Code, missingResult.Error?.Target),
-            Is.EqualTo((ErrorCode.MediaNotFound, Path.GetFullPath(missing))));
+        ToolResult<CheckSceneResponse> missingResult = await tools.CheckScene(
+            rhythmAudioPath: missing,
+            checks: [SceneCheckCategories.RhythmAlignment]
+        );
+        Assert.That(
+            (missingResult.Error?.Code, missingResult.Error?.Target),
+            Is.EqualTo((ErrorCode.MediaNotFound, Path.GetFullPath(missing)))
+        );
 
         string unreadable = Path.Combine(_directory, "unreadable.wav");
         await File.WriteAllTextAsync(unreadable, "not audio");
-        ToolResult<CheckSceneResponse> unreadableResult =
-            await tools.CheckScene(rhythmAudioPath: unreadable, checks: [SceneCheckCategories.RhythmAlignment]);
+        ToolResult<CheckSceneResponse> unreadableResult = await tools.CheckScene(
+            rhythmAudioPath: unreadable,
+            checks: [SceneCheckCategories.RhythmAlignment]
+        );
         Assert.That(unreadableResult.Error?.Code, Is.EqualTo(ErrorCode.CodecUnavailable));
 
         string broken = Path.Combine(_directory, "broken.wav");
@@ -347,7 +350,8 @@ public sealed class CheckSceneRhythmTests
         RenderTools brokenTools = TestRenderTools.Create(brokenSession.CreateManager(), decoders: _decoders);
         ToolResult<CheckSceneResponse> brokenResult = await brokenTools.CheckScene(
             rhythmElementId: brokenSound.Id.Value.ToString(),
-            checks: [SceneCheckCategories.RhythmAlignment]);
+            checks: [SceneCheckCategories.RhythmAlignment]
+        );
         Assert.Multiple(() =>
         {
             Assert.That(brokenResult.IsSuccess, Is.True, brokenResult.Error?.Message);
@@ -370,9 +374,7 @@ public sealed class CheckSceneRhythmTests
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = TestRenderTools.Create(session.CreateManager(), decoders: _decoders);
 
-        ToolResult<CheckSceneResponse> result = await tools.CheckScene(
-            sampleIntervalSeconds: 0.5,
-            maxSamples: 2);
+        ToolResult<CheckSceneResponse> result = await tools.CheckScene(sampleIntervalSeconds: 0.5, maxSamples: 2);
 
         Assert.Multiple(() =>
         {
@@ -389,41 +391,53 @@ public sealed class CheckSceneRhythmTests
         string directory = TestWorkspace.CreateDirectory();
         string path = Path.Combine(directory, "clicks-120.wav");
         CheckSceneTestHelpers.WriteClickTrack(path, 120, 4);
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
-        CallToolResult create = await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(directory, "check.bep"),
-            ["width"] = 32,
-            ["height"] = 18,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:04"
-        });
+        CallToolResult create = await client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(directory, "check.bep"),
+                ["width"] = 32,
+                ["height"] = 18,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:04",
+            }
+        );
         Assert.That(ToolResultReader.Read<object>(create).IsSuccess, Is.True);
 
-        CallToolResult result = await client.CallToolAsync("check_scene", new Dictionary<string, object?>
-        {
-            ["checks"] = new[]
+        CallToolResult result = await client.CallToolAsync(
+            "check_scene",
+            new Dictionary<string, object?>
             {
-                SceneCheckCategories.MotionEasings,
-                SceneCheckCategories.OpeningMotion,
-                SceneCheckCategories.RhythmAlignment
-            },
-            ["rhythmAudioPath"] = path,
-            ["sampleIntervalSeconds"] = 1
-        });
+                ["checks"] = new[]
+                {
+                    SceneCheckCategories.MotionEasings,
+                    SceneCheckCategories.OpeningMotion,
+                    SceneCheckCategories.RhythmAlignment,
+                },
+                ["rhythmAudioPath"] = path,
+                ["sampleIntervalSeconds"] = 1,
+            }
+        );
 
         ToolResult<CheckSceneResponse> read = ToolResultReader.Read<CheckSceneResponse>(result);
         Assert.Multiple(() =>
         {
             Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
-            Assert.That(read.Value!.ChecksRun, Is.EquivalentTo(new[]
-            {
-                SceneCheckCategories.MotionEasings,
-                SceneCheckCategories.OpeningMotion,
-                SceneCheckCategories.RhythmAlignment
-            }));
+            Assert.That(
+                read.Value!.ChecksRun,
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        SceneCheckCategories.MotionEasings,
+                        SceneCheckCategories.OpeningMotion,
+                        SceneCheckCategories.RhythmAlignment,
+                    }
+                )
+            );
             Assert.That(read.Value.MotionEasings, Is.Not.Null);
             Assert.That(read.Value.OpeningMotion, Is.Not.Null);
             Assert.That(read.Value.RhythmAlignment, Is.Not.Null);
@@ -455,14 +469,17 @@ public sealed class CheckSceneRhythmTests
                 Checks = [SceneCheckCategories.RhythmAlignment],
                 RhythmAudioPath = path,
                 StartSeconds = 10,
-                DurationSeconds = 20
-            });
+                DurationSeconds = 20,
+            }
+        );
 
         Assert.Multiple(() =>
         {
             SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
-            Assert.That(summary.Sections.Select(section => (section.StartSeconds, section.EndSeconds)),
-                Is.EqualTo(new[] { (10d, 25d), (25d, 30d) }));
+            Assert.That(
+                summary.Sections.Select(section => (section.StartSeconds, section.EndSeconds)),
+                Is.EqualTo(new[] { (10d, 25d), (25d, 30d) })
+            );
             Assert.That(summary.MomentCount, Is.EqualTo(inWindow.Length));
             Assert.That(summary.AlignedMomentCount, Is.EqualTo(inWindow.Length));
             Assert.That(response.Findings.Any(f => f.Code == SceneCheckCodes.CutOffBeat), Is.False);
@@ -489,7 +506,7 @@ public sealed class CheckSceneRhythmTests
             Checks = [SceneCheckCategories.RhythmAlignment],
             RhythmAudioPath = path,
             StartSeconds = windowStart,
-            DurationSeconds = windowEnd - windowStart
+            DurationSeconds = windowEnd - windowStart,
         };
 
         CheckSceneResponse strict = await AnalyzeAsync(scene, options);
@@ -503,8 +520,10 @@ public sealed class CheckSceneRhythmTests
             Assert.That(findings[1].DeltaMilliseconds, Is.EqualTo(-late * 1000).Within(20));
             Assert.That(tolerant.RhythmAlignment!.AlignedMomentCount, Is.EqualTo(2));
             Assert.That(tolerant.Findings.Any(f => f.Code == SceneCheckCodes.CutOffBeat), Is.False);
-            Assert.That(strict.RhythmAlignment!.BeatCount,
-                Is.EqualTo((int)Math.Round((after - before) / BeatInterval) - 1));
+            Assert.That(
+                strict.RhythmAlignment!.BeatCount,
+                Is.EqualTo((int)Math.Round((after - before) / BeatInterval) - 1)
+            );
         });
     }
 
@@ -521,12 +540,10 @@ public sealed class CheckSceneRhythmTests
         double windowStart,
         double length,
         double offsetSeconds = 0,
-        float speed = 100)
+        float speed = 100
+    )
     {
-        Element element = CheckSceneTestHelpers.AddElement(
-            scene,
-            scene.Start.Value.ToSeconds() + windowStart,
-            length);
+        Element element = CheckSceneTestHelpers.AddElement(scene, scene.Start.Value.ToSeconds() + windowStart, length);
         var source = new SoundSource();
         source.ReadFrom(new Uri(path));
         var sound = new SourceSound { Source = { Value = source } };
@@ -541,7 +558,8 @@ public sealed class CheckSceneRhythmTests
         Element element = CheckSceneTestHelpers.AddElement(
             scene,
             scene.Start.Value.ToSeconds() + windowSeconds,
-            length);
+            length
+        );
         element.ZIndex.Value = layer;
         element.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(32, 18, Colors.White));
         return element;
@@ -556,7 +574,8 @@ public sealed class CheckSceneRhythmTests
         double fileDuration,
         double sceneDuration,
         int firstBeat = 1,
-        int beatStep = 4)
+        int beatStep = 4
+    )
     {
         double interval = 60.0 / bpm;
         var times = new List<double>();
@@ -574,10 +593,12 @@ public sealed class CheckSceneRhythmTests
             }
 
             double windowTime = soundStart + ((fileTime - offsetSeconds) * 100.0 / speed);
-            if (windowTime < soundStart - 1e-9
+            if (
+                windowTime < soundStart - 1e-9
                 || windowTime > soundStart + soundLength + 1e-9
                 || windowTime >= sceneDuration - 1e-9
-                || fileTime > offsetSeconds + (soundLength * speed / 100.0) + 1e-9)
+                || fileTime > offsetSeconds + (soundLength * speed / 100.0) + 1e-9
+            )
             {
                 continue;
             }
@@ -588,11 +609,7 @@ public sealed class CheckSceneRhythmTests
         return [.. times];
     }
 
-    private static double[] FileClickTimes(
-        double bpm,
-        double fileDuration,
-        int firstBeat = 1,
-        int beatStep = 4)
+    private static double[] FileClickTimes(double bpm, double fileDuration, int firstBeat = 1, int beatStep = 4)
     {
         double interval = 60.0 / bpm;
         var times = new List<double>();
@@ -610,12 +627,12 @@ public sealed class CheckSceneRhythmTests
         return [.. times];
     }
 
-    private static SceneCheckOptions RhythmOptions(Guid? rhythmElementId = null, string? rhythmAudioPath = null)
-        => new()
+    private static SceneCheckOptions RhythmOptions(Guid? rhythmElementId = null, string? rhythmAudioPath = null) =>
+        new()
         {
             Checks = [SceneCheckCategories.RhythmAlignment],
             RhythmElementId = rhythmElementId,
-            RhythmAudioPath = rhythmAudioPath
+            RhythmAudioPath = rhythmAudioPath,
         };
 
     private void WriteToneWithClick(string path, double seconds, double clickSeconds)
@@ -643,6 +660,6 @@ public sealed class CheckSceneRhythmTests
         }
     }
 
-    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options)
-        => await CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
+    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options) =>
+        await CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
 }

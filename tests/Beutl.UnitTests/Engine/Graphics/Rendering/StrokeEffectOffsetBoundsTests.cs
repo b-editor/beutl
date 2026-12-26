@@ -46,10 +46,16 @@ public class StrokeEffectOffsetBoundsTests
         Rect bounds = TransformedBounds(new Point(ox, oy));
 
         // Centered on the source, NOT drifting by offset/2.
-        Assert.That(bounds.Center.X, Is.EqualTo(Source.Center.X).Within(0.001),
-            "output box drifted horizontally — source would appear pinned to a corner of its selection box");
-        Assert.That(bounds.Center.Y, Is.EqualTo(Source.Center.Y).Within(0.001),
-            "output box drifted vertically — source would appear pinned to a corner of its selection box");
+        Assert.That(
+            bounds.Center.X,
+            Is.EqualTo(Source.Center.X).Within(0.001),
+            "output box drifted horizontally — source would appear pinned to a corner of its selection box"
+        );
+        Assert.That(
+            bounds.Center.Y,
+            Is.EqualTo(Source.Center.Y).Within(0.001),
+            "output box drifted vertically — source would appear pinned to a corner of its selection box"
+        );
 
         // It must still ENCLOSE the offset stroke (the box has to grow as the offset grows).
         Assert.That(bounds.Width, Is.GreaterThanOrEqualTo(Source.Width + 2 * MathF.Abs(ox)));

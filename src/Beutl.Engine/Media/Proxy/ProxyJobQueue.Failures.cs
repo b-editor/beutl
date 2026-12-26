@@ -28,20 +28,23 @@ public sealed partial class ProxyJobQueue
         try
         {
             var now = DateTime.UtcNow;
-            _store.Register(new ProxyEntry(
-                job.Source,
-                job.Preset,
-                ProxyState.Failed,
-                ProxyPathUtilities.BuildRelativePath(job.Source, job.Preset, deinterlace: job.Deinterlace),
-                0,
-                default,
-                default,
-                now,
-                now,
-                failureReason)
-            {
-                Deinterlace = job.Deinterlace,
-            });
+            _store.Register(
+                new ProxyEntry(
+                    job.Source,
+                    job.Preset,
+                    ProxyState.Failed,
+                    ProxyPathUtilities.BuildRelativePath(job.Source, job.Preset, deinterlace: job.Deinterlace),
+                    0,
+                    default,
+                    default,
+                    now,
+                    now,
+                    failureReason
+                )
+                {
+                    Deinterlace = job.Deinterlace,
+                }
+            );
             return new FailureRegistration(previous, Changed: true);
         }
         catch (Exception ex)
@@ -60,7 +63,8 @@ public sealed partial class ProxyJobQueue
             failure,
             "Failed to record Failed proxy entry for {Source} ({Preset}).",
             job.Source.AbsolutePath,
-            job.Preset);
+            job.Preset
+        );
     }
 
     private static void AppendBookkeepingError(ProxyJob job, Exception failure)
@@ -92,7 +96,8 @@ public sealed partial class ProxyJobQueue
             if (!Equals(restored, registration.Previous))
             {
                 throw new InvalidOperationException(
-                    "Proxy failure bookkeeping could not be restored after cancellation.");
+                    "Proxy failure bookkeeping could not be restored after cancellation."
+                );
             }
 
             return null;
@@ -104,7 +109,8 @@ public sealed partial class ProxyJobQueue
                 ex,
                 "Failed to roll back the proxy failure entry after cancellation for {Source} ({Preset}).",
                 job.Source.AbsolutePath,
-                job.Preset);
+                job.Preset
+            );
             return ex;
         }
     }

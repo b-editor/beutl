@@ -13,7 +13,8 @@ public sealed class AgentToolkitInstallerTests
     {
         _tempRoot = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
-            "agent-toolkit-install-" + Guid.NewGuid().ToString("N"));
+            "agent-toolkit-install-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_tempRoot);
     }
 
@@ -32,10 +33,18 @@ public sealed class AgentToolkitInstallerTests
         string path = Path.Combine(_tempRoot, ".mcp.json");
         File.WriteAllText(path, "{}");
         const string changed = """{"other":true}""";
-        await Assert.ThrowsAsync<IOException>(() => McpConfigFile.ReplaceAsync(path, "{}", async (_, _, token) =>
-        {
-            await File.WriteAllTextAsync(path, changed, token);
-        }, CancellationToken.None, "{}"));
+        await Assert.ThrowsAsync<IOException>(() =>
+            McpConfigFile.ReplaceAsync(
+                path,
+                "{}",
+                async (_, _, token) =>
+                {
+                    await File.WriteAllTextAsync(path, changed, token);
+                },
+                CancellationToken.None,
+                "{}"
+            )
+        );
         Assert.That(File.ReadAllText(path), Is.EqualTo(changed));
         Assert.That(Directory.GetFiles(_tempRoot), Has.Length.EqualTo(1));
     }
@@ -44,12 +53,18 @@ public sealed class AgentToolkitInstallerTests
     private static readonly string[] s_filmCraftFiles =
     [
         "beutl-agent-film-craft/SKILL.md",
-        "beutl-agent-film-craft/references/LICENSE", "beutl-agent-film-craft/references/SOURCE.md",
-        "beutl-agent-film-craft/references/story.md", "beutl-agent-film-craft/references/spec.md",
-        "beutl-agent-film-craft/references/look.md", "beutl-agent-film-craft/references/motion.md",
-        "beutl-agent-film-craft/references/film.md", "beutl-agent-film-craft/references/sound.md",
-        "beutl-agent-film-craft/references/review.md", "beutl-agent-film-craft/references/storyboard.md",
-        "beutl-agent-film-craft/references/types/launch.md", "beutl-agent-film-craft/references/types/vertical.md",
+        "beutl-agent-film-craft/references/LICENSE",
+        "beutl-agent-film-craft/references/SOURCE.md",
+        "beutl-agent-film-craft/references/story.md",
+        "beutl-agent-film-craft/references/spec.md",
+        "beutl-agent-film-craft/references/look.md",
+        "beutl-agent-film-craft/references/motion.md",
+        "beutl-agent-film-craft/references/film.md",
+        "beutl-agent-film-craft/references/sound.md",
+        "beutl-agent-film-craft/references/review.md",
+        "beutl-agent-film-craft/references/storyboard.md",
+        "beutl-agent-film-craft/references/types/launch.md",
+        "beutl-agent-film-craft/references/types/vertical.md",
     ];
 
     [Test]
@@ -58,17 +73,26 @@ public sealed class AgentToolkitInstallerTests
         IReadOnlyList<AgentToolkitAsset> assets = BundledAgentToolkitAssets.Load();
         Assert.Multiple(() =>
         {
-            Assert.That(assets.Where(asset => asset.Kind == AgentToolkitAssetKind.Skill).Select(asset => asset.RelativePath),
-                Is.EquivalentTo(new[]
-                {
-                    "beutl-agent-timeline-from-shotlist/SKILL.md", "beutl-agent-look-effect-chain/SKILL.md",
-                    "beutl-agent-reanimate/SKILL.md",
-                    "beutl-agent-sound-design/SKILL.md",
-                    "beutl-agent-source-grounding/SKILL.md", "beutl-agent-source-grounding/agents/openai.yaml",
-                    "media-asset-sourcing/SKILL.md", "media-asset-sourcing/references/sources.md"
-                }.Concat(s_filmCraftFiles)));
-            Assert.That(assets.Where(asset => asset.Kind == AgentToolkitAssetKind.Subagent).Select(asset => asset.RelativePath),
-                Is.EquivalentTo(new[] { "beutl-agent-timeline-builder.md", "beutl-agent-look-applier.md" }));
+            Assert.That(
+                assets.Where(asset => asset.Kind == AgentToolkitAssetKind.Skill).Select(asset => asset.RelativePath),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "beutl-agent-timeline-from-shotlist/SKILL.md",
+                        "beutl-agent-look-effect-chain/SKILL.md",
+                        "beutl-agent-reanimate/SKILL.md",
+                        "beutl-agent-sound-design/SKILL.md",
+                        "beutl-agent-source-grounding/SKILL.md",
+                        "beutl-agent-source-grounding/agents/openai.yaml",
+                        "media-asset-sourcing/SKILL.md",
+                        "media-asset-sourcing/references/sources.md",
+                    }.Concat(s_filmCraftFiles)
+                )
+            );
+            Assert.That(
+                assets.Where(asset => asset.Kind == AgentToolkitAssetKind.Subagent).Select(asset => asset.RelativePath),
+                Is.EquivalentTo(new[] { "beutl-agent-timeline-builder.md", "beutl-agent-look-applier.md" })
+            );
             Assert.That(assets.All(asset => !string.IsNullOrWhiteSpace(asset.Content)), Is.True);
         });
     }
@@ -80,13 +104,22 @@ public sealed class AgentToolkitInstallerTests
         IReadOnlyList<AgentToolkitAsset> assets = BundledAgentToolkitAssets.Load();
         Assert.Multiple(() =>
         {
-            Assert.That(assets.Where(asset => asset.OptionalGroup is not null).Select(asset => asset.RelativePath),
-                Is.EquivalentTo(s_filmCraftFiles));
-            Assert.That(assets.Where(asset => asset.OptionalGroup is not null).Select(asset => asset.OptionalGroup).Distinct(),
-                Is.EqualTo(new[] { AgentToolkitOptionalGroups.FilmCraft }));
-            Assert.That(assets.Offered(AgentToolkitOptionalGroups.None).Select(asset => asset.RelativePath),
-                Is.EquivalentTo(assets.Select(asset => asset.RelativePath).Except(s_filmCraftFiles)));
-            Assert.That(assets.Offered(AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft)), Is.EqualTo(assets));
+            Assert.That(
+                assets.Where(asset => asset.OptionalGroup is not null).Select(asset => asset.RelativePath),
+                Is.EquivalentTo(s_filmCraftFiles)
+            );
+            Assert.That(
+                assets.Where(asset => asset.OptionalGroup is not null).Select(asset => asset.OptionalGroup).Distinct(),
+                Is.EqualTo(new[] { AgentToolkitOptionalGroups.FilmCraft })
+            );
+            Assert.That(
+                assets.Offered(AgentToolkitOptionalGroups.None).Select(asset => asset.RelativePath),
+                Is.EquivalentTo(assets.Select(asset => asset.RelativePath).Except(s_filmCraftFiles))
+            );
+            Assert.That(
+                assets.Offered(AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft)),
+                Is.EqualTo(assets)
+            );
         });
     }
 
@@ -96,22 +129,35 @@ public sealed class AgentToolkitInstallerTests
     public void BundledAssets_AreEveryFileOfTheAssetsFolderAsItIsOnDisk()
     {
         string assetsDirectory = Path.Combine(
-            FindRepositoryRoot(), "src", "Beutl.AgentToolkit", "Installation", "Assets");
+            FindRepositoryRoot(),
+            "src",
+            "Beutl.AgentToolkit",
+            "Installation",
+            "Assets"
+        );
         Dictionary<string, string> onDisk = Directory
             .EnumerateFiles(assetsDirectory, "*", SearchOption.AllDirectories)
             .ToDictionary(
                 path => Path.GetRelativePath(assetsDirectory, path).Replace(Path.DirectorySeparatorChar, '/'),
-                path => File.ReadAllText(path));
-        Dictionary<string, string> bundled = BundledAgentToolkitAssets.Load().ToDictionary(
-            asset => (asset.Kind == AgentToolkitAssetKind.Skill ? "skills/" : "agents/") + asset.RelativePath,
-            asset => asset.Content);
+                path => File.ReadAllText(path)
+            );
+        Dictionary<string, string> bundled = BundledAgentToolkitAssets
+            .Load()
+            .ToDictionary(
+                asset => (asset.Kind == AgentToolkitAssetKind.Skill ? "skills/" : "agents/") + asset.RelativePath,
+                asset => asset.Content
+            );
 
         Assert.That(bundled, Is.EquivalentTo(onDisk));
     }
 
     private static string FindRepositoryRoot([CallerFilePath] string source = "")
     {
-        for (DirectoryInfo? directory = new FileInfo(source).Directory; directory is not null; directory = directory.Parent)
+        for (
+            DirectoryInfo? directory = new FileInfo(source).Directory;
+            directory is not null;
+            directory = directory.Parent
+        )
         {
             if (File.Exists(Path.Combine(directory.FullName, "Beutl.slnx")))
                 return directory.FullName;
@@ -130,20 +176,23 @@ public sealed class AgentToolkitInstallerTests
                 InstallSubagents = false,
                 InstallMcp = false,
             },
-            BundledAgentToolkitAssets.Load());
+            BundledAgentToolkitAssets.Load()
+        );
 
         string metadataPath = Path.Combine(
             _tempRoot,
             "skills",
             "beutl-agent-source-grounding",
             "agents",
-            "openai.yaml");
+            "openai.yaml"
+        );
         string sourcesReferencePath = Path.Combine(
             _tempRoot,
             "skills",
             "media-asset-sourcing",
             "references",
-            "sources.md");
+            "sources.md"
+        );
 
         Assert.Multiple(() =>
         {
@@ -164,7 +213,8 @@ public sealed class AgentToolkitInstallerTests
                 InstallSubagents = false,
                 InstallMcp = false,
             },
-            BundledAgentToolkitAssets.Load());
+            BundledAgentToolkitAssets.Load()
+        );
 
         string skills = Path.Combine(_tempRoot, "skills");
         Assert.Multiple(() =>
@@ -172,7 +222,10 @@ public sealed class AgentToolkitInstallerTests
             Assert.That(Directory.Exists(Path.Combine(skills, "beutl-agent-film-craft")), Is.False);
             Assert.That(File.Exists(Path.Combine(skills, "beutl-agent-timeline-from-shotlist", "SKILL.md")), Is.True);
             Assert.That(result.InstalledFiles, Has.None.Contains("beutl-agent-film-craft"));
-            Assert.That(result.AssetFileRecords.Select(record => record.Path), Has.None.Contains("beutl-agent-film-craft"));
+            Assert.That(
+                result.AssetFileRecords.Select(record => record.Path),
+                Has.None.Contains("beutl-agent-film-craft")
+            );
         });
     }
 
@@ -188,7 +241,8 @@ public sealed class AgentToolkitInstallerTests
                 InstallMcp = false,
                 OptionalGroups = AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft),
             },
-            assets);
+            assets
+        );
 
         string skills = Path.Combine(_tempRoot, "skills");
         Assert.Multiple(() =>
@@ -197,9 +251,15 @@ public sealed class AgentToolkitInstallerTests
             {
                 string path = Path.Combine(skills, relativePath.Replace('/', Path.DirectorySeparatorChar));
                 // The references are written as they are bundled, so they stay HyperFrames' text.
-                Assert.That(File.ReadAllBytes(path),
-                    Is.EqualTo(System.Text.Encoding.UTF8.GetBytes(assets.Single(asset => asset.RelativePath == relativePath).Content)),
-                    relativePath);
+                Assert.That(
+                    File.ReadAllBytes(path),
+                    Is.EqualTo(
+                        System.Text.Encoding.UTF8.GetBytes(
+                            assets.Single(asset => asset.RelativePath == relativePath).Content
+                        )
+                    ),
+                    relativePath
+                );
                 Assert.That(result.AssetFileRecords.Select(record => record.Path), Does.Contain(path));
             }
 
@@ -220,7 +280,8 @@ public sealed class AgentToolkitInstallerTests
                 InstallMcp = false,
                 OptionalGroups = AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft),
             },
-            BundledAgentToolkitAssets.Load());
+            BundledAgentToolkitAssets.Load()
+        );
 
         Assert.Multiple(() =>
         {
@@ -242,7 +303,8 @@ public sealed class AgentToolkitInstallerTests
               },
               "otherSetting": true
             }
-            """);
+            """
+        );
 
         AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(
             new AgentToolkitInstallOptions
@@ -254,7 +316,8 @@ public sealed class AgentToolkitInstallerTests
             [
                 new AgentToolkitAsset(AgentToolkitAssetKind.Skill, "demo/SKILL.md", "skill"),
                 new AgentToolkitAsset(AgentToolkitAssetKind.Subagent, "demo.md", "agent"),
-            ]);
+            ]
+        );
 
         Assert.That(File.ReadAllText(Path.Combine(_tempRoot, "skills", "demo", "SKILL.md")), Is.EqualTo("skill"));
         Assert.That(File.ReadAllText(Path.Combine(_tempRoot, "agents", "demo.md")), Is.EqualTo("agent"));
@@ -268,8 +331,10 @@ public sealed class AgentToolkitInstallerTests
         JsonObject beutlServer = servers["beutl-agent"]!.AsObject();
         Assert.That(beutlServer["type"], Is.Null);
         Assert.That(beutlServer["command"]!.GetValue<string>(), Is.EqualTo("dotnet"));
-        Assert.That(beutlServer["args"]!.AsArray().Select(x => x!.GetValue<string>()).ToArray(),
-            Is.EqualTo(new[] { "run", "--project", "server.csproj" }));
+        Assert.That(
+            beutlServer["args"]!.AsArray().Select(x => x!.GetValue<string>()).ToArray(),
+            Is.EqualTo(new[] { "run", "--project", "server.csproj" })
+        );
         Assert.That(beutlServer["env"], Is.Null);
         Assert.That(root["otherSetting"]!.GetValue<bool>(), Is.True);
     }
@@ -288,7 +353,8 @@ public sealed class AgentToolkitInstallerTests
                 "beutl-live": { "type": "http", "url": "http://127.0.0.1:59737/mcp", "headers": { "Authorization": "Bearer old-token" } }
               }
             }
-            """);
+            """
+        );
 
         await AgentToolkitInstaller.InstallAsync(
             new AgentToolkitInstallOptions
@@ -298,7 +364,8 @@ public sealed class AgentToolkitInstallerTests
                 InstallSubagents = false,
                 McpCommand = "beutl-mcp",
             },
-            []);
+            []
+        );
 
         string json = await File.ReadAllTextAsync(configPath);
         JsonObject servers = ReadJson(configPath)["mcpServers"]!.AsObject();
@@ -328,7 +395,8 @@ public sealed class AgentToolkitInstallerTests
             [
                 new AgentToolkitAsset(AgentToolkitAssetKind.Skill, "demo/SKILL.md", "skill"),
                 new AgentToolkitAsset(AgentToolkitAssetKind.Subagent, "demo.md", "agent"),
-            ]);
+            ]
+        );
 
         Assert.That(File.Exists(Path.Combine(_tempRoot, ".claude", "skills", "demo", "SKILL.md")), Is.True);
         Assert.That(File.Exists(Path.Combine(_tempRoot, ".claude", "agents", "demo.md")), Is.True);
@@ -365,7 +433,8 @@ public sealed class AgentToolkitInstallerTests
                 McpCommand = "beutl-mcp",
                 McpTypeValue = "stdio",
             },
-            []);
+            []
+        );
 
         JsonObject servers = ReadJson(Path.Combine(_tempRoot, ".gemini", "settings.json"))["mcpServers"]!.AsObject();
         JsonObject server = servers["beutl-agent"]!.AsObject();
@@ -381,16 +450,19 @@ public sealed class AgentToolkitInstallerTests
     [TestCase(McpConfigFormat.CodexToml, "config.toml")]
     public async Task InstallAsync_RequiresTheServerCommand(McpConfigFormat format, string configFileName)
     {
-        await Assert.ThrowsAsync<InvalidOperationException>(() => AgentToolkitInstaller.InstallAsync(
-            new AgentToolkitInstallOptions
-            {
-                AgentRoot = _tempRoot,
-                InstallSkills = false,
-                InstallSubagents = false,
-                McpConfigFileName = configFileName,
-                McpConfigFormat = format,
-            },
-            []));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            AgentToolkitInstaller.InstallAsync(
+                new AgentToolkitInstallOptions
+                {
+                    AgentRoot = _tempRoot,
+                    InstallSkills = false,
+                    InstallSubagents = false,
+                    McpConfigFileName = configFileName,
+                    McpConfigFormat = format,
+                },
+                []
+            )
+        );
         Assert.That(File.Exists(Path.Combine(_tempRoot, configFileName)), Is.False);
     }
 
@@ -414,7 +486,8 @@ public sealed class AgentToolkitInstallerTests
                 InstallSkills = false,
                 InstallMcp = false,
             },
-            [new AgentToolkitAsset(AgentToolkitAssetKind.Subagent, "beutl-agent-demo.md", markdown)]);
+            [new AgentToolkitAsset(AgentToolkitAssetKind.Subagent, "beutl-agent-demo.md", markdown)]
+        );
 
         string tomlPath = Path.Combine(_tempRoot, ".codex", "agents", "beutl-agent-demo.toml");
         Assert.Multiple(() =>
@@ -442,7 +515,8 @@ public sealed class AgentToolkitInstallerTests
             [
                 new AgentToolkitAsset(AgentToolkitAssetKind.Skill, "demo/SKILL.md", "skill"),
                 new AgentToolkitAsset(AgentToolkitAssetKind.Subagent, "demo.md", "agent"),
-            ]);
+            ]
+        );
 
         Assert.That(File.Exists(Path.Combine(_tempRoot, "custom", "skill-pack", "demo", "SKILL.md")), Is.True);
         Assert.That(File.Exists(Path.Combine(_tempRoot, "custom", "agent-pack", "demo.md")), Is.True);
@@ -460,7 +534,8 @@ public sealed class AgentToolkitInstallerTests
                 McpServersPropertyName = "servers",
                 McpCommand = "beutl-agent",
             },
-            []);
+            []
+        );
 
         JsonObject root = ReadJson(Path.Combine(_tempRoot, ".mcp.json"));
         Assert.That(root["mcpServers"], Is.Null);
@@ -479,7 +554,8 @@ public sealed class AgentToolkitInstallerTests
                 McpServersPropertyName = "amp.mcpServers",
                 McpCommand = "beutl-agent",
             },
-            []);
+            []
+        );
 
         JsonObject root = ReadJson(Path.Combine(_tempRoot, ".mcp.json"));
         Assert.That(root["amp.mcpServers"], Is.Null, "The dotted name must not be written as a single flat key.");
@@ -490,30 +566,30 @@ public sealed class AgentToolkitInstallerTests
     [Test]
     public async Task InstallAsync_RejectsAssetPathsOutsideAgentRoot()
     {
-        await Assert.ThrowsAsync<ArgumentException>(() => AgentToolkitInstaller.InstallAsync(
-            new AgentToolkitInstallOptions
-            {
-                AgentRoot = _tempRoot,
-                InstallMcp = false,
-            },
-            [
-                new AgentToolkitAsset(AgentToolkitAssetKind.Skill, "../escape.md", "bad"),
-            ]));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            AgentToolkitInstaller.InstallAsync(
+                new AgentToolkitInstallOptions { AgentRoot = _tempRoot, InstallMcp = false },
+                [new AgentToolkitAsset(AgentToolkitAssetKind.Skill, "../escape.md", "bad")]
+            )
+        );
     }
 
     [Test]
     public async Task InstallAsync_RejectsMcpConfigPathsOutsideAgentRoot()
     {
-        await Assert.ThrowsAsync<ArgumentException>(() => AgentToolkitInstaller.InstallAsync(
-            new AgentToolkitInstallOptions
-            {
-                AgentRoot = _tempRoot,
-                InstallSkills = false,
-                InstallSubagents = false,
-                McpConfigFileName = "../.mcp.json",
-                McpCommand = "dotnet",
-            },
-            []));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            AgentToolkitInstaller.InstallAsync(
+                new AgentToolkitInstallOptions
+                {
+                    AgentRoot = _tempRoot,
+                    InstallSkills = false,
+                    InstallSubagents = false,
+                    McpConfigFileName = "../.mcp.json",
+                    McpCommand = "dotnet",
+                },
+                []
+            )
+        );
     }
 
     // Writing a JSON file back drops its comments, so a file with comments is left as it is and the
@@ -543,7 +619,8 @@ public sealed class AgentToolkitInstallerTests
                 McpConfigFileName = Path.Combine(".gemini", "settings.json"),
                 McpCommand = "beutl-mcp",
             },
-            []);
+            []
+        );
 
         Assert.Multiple(() =>
         {
@@ -564,8 +641,9 @@ public sealed class AgentToolkitInstallerTests
     public async Task InstallAsync_DoesNotRewriteAConfigThatAlreadyHasTheEntry(bool withComment)
     {
         string configPath = Path.Combine(_tempRoot, ".mcp.json");
-        string original = (withComment ? "// managed by hand\n" : "")
-                          + "{\n    \"mcpServers\": {\n        \"beutl-agent\": { \"command\": \"beutl-mcp\", \"args\": [ \"mcp\" ] }\n    }\n}\n";
+        string original =
+            (withComment ? "// managed by hand\n" : "")
+            + "{\n    \"mcpServers\": {\n        \"beutl-agent\": { \"command\": \"beutl-mcp\", \"args\": [ \"mcp\" ] }\n    }\n}\n";
         await File.WriteAllTextAsync(configPath, original);
 
         AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(
@@ -577,7 +655,8 @@ public sealed class AgentToolkitInstallerTests
                 McpCommand = "beutl-mcp",
                 McpArguments = ["mcp"],
             },
-            []);
+            []
+        );
 
         Assert.Multiple(() =>
         {
@@ -594,7 +673,8 @@ public sealed class AgentToolkitInstallerTests
     [TestCase(true, true)]
     public async Task JsonMcpConfig_failed_or_cancelled_writes_preserve_the_original_and_remove_temporary_files(
         bool exists,
-        bool cancel)
+        bool cancel
+    )
     {
         string configPath = Path.Combine(_tempRoot, ".mcp.json");
         const string original = "{\n  \"mcpServers\": {\n    \"other\": { \"command\": \"keep this\" }\n  }\n}\n";
@@ -604,21 +684,23 @@ public sealed class AgentToolkitInstallerTests
         }
 
         using var cancellation = new CancellationTokenSource();
-        Task Write() => JsonMcpConfigWriter.WriteAsync(
-            configPath,
-            new AgentToolkitInstallOptions { AgentRoot = _tempRoot, McpCommand = "beutl-mcp" },
-            cancellation.Token,
-            async (stream, _, token) =>
-            {
-                await stream.WriteAsync("partial"u8.ToArray(), CancellationToken.None);
-                if (cancel)
+        Task Write() =>
+            JsonMcpConfigWriter.WriteAsync(
+                configPath,
+                new AgentToolkitInstallOptions { AgentRoot = _tempRoot, McpCommand = "beutl-mcp" },
+                cancellation.Token,
+                async (stream, _, token) =>
                 {
-                    cancellation.Cancel();
-                    token.ThrowIfCancellationRequested();
-                }
+                    await stream.WriteAsync("partial"u8.ToArray(), CancellationToken.None);
+                    if (cancel)
+                    {
+                        cancellation.Cancel();
+                        token.ThrowIfCancellationRequested();
+                    }
 
-                throw new IOException("Simulated write failure.");
-            });
+                    throw new IOException("Simulated write failure.");
+                }
+            );
 
         if (cancel)
         {
@@ -661,7 +743,8 @@ public sealed class AgentToolkitInstallerTests
                 InstallSubagents = false,
                 McpCommand = "beutl-mcp",
             },
-            []);
+            []
+        );
 
         JsonObject root = ReadJson(target);
         UnixFileMode mode = File.GetUnixFileMode(target);
@@ -691,11 +774,15 @@ public sealed class AgentToolkitInstallerTests
         await File.WriteAllTextAsync(skillPath, "my edits");
 
         AgentToolkitInstallResult second = await AgentToolkitInstaller.InstallAsync(
-            options with { PreviousFiles = first.AssetFileRecords },
+            options with
+            {
+                PreviousFiles = first.AssetFileRecords,
+            },
             [
                 new(AgentToolkitAssetKind.Skill, "demo/SKILL.md", "updated skill"),
                 new(AgentToolkitAssetKind.Subagent, "demo.md", "updated agent"),
-            ]);
+            ]
+        );
 
         Assert.That(second.BackedUpFiles, Has.Count.EqualTo(1));
         BackedUpFile backup = second.BackedUpFiles[0];
@@ -728,7 +815,8 @@ public sealed class AgentToolkitInstallerTests
             [
                 new AgentToolkitAsset(AgentToolkitAssetKind.Skill, "demo/SKILL.md", "bundled skill"),
                 new AgentToolkitAsset(AgentToolkitAssetKind.Subagent, "demo.md", "bundled agent"),
-            ]);
+            ]
+        );
 
         Assert.Multiple(() =>
         {

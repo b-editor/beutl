@@ -26,19 +26,23 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
     public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
         (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(query);
-        if (!EffectEditingFrames.HasArea(bounds)) return [];
+        if (!EffectEditingFrames.HasArea(bounds))
+            return [];
 
         var evaluation = new EvaluationContext(evaluationTime);
         var handles = new List<EditingHandle>(Pins.Count);
         for (int i = 0; i < Pins.Count; i++)
         {
             PuppetPin pin = Pins[i];
-            if (pin is null) continue;
+            if (pin is null)
+                continue;
 
             Point normalized = pin.Position.Evaluate(evaluation);
             var position = new Point(bounds.X + normalized.X * bounds.Width, bounds.Y + normalized.Y * bounds.Height);
             if (float.IsFinite(position.X) && float.IsFinite(position.Y))
-                handles.Add(new EditingHandle(pin.Id.Value.ToString(), position, $"{GraphicsStrings.Puppet_Pin} {i + 1}"));
+                handles.Add(
+                    new EditingHandle(pin.Id.Value.ToString(), position, $"{GraphicsStrings.Puppet_Pin} {i + 1}")
+                );
         }
         return handles;
     }
@@ -51,12 +55,17 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
         Rational rate = IFrameRateSource.ReadFromHierarchy(this);
         return position =>
         {
-            if (!EffectEditingFrames.HasArea(bounds) || !float.IsFinite(position.X) || !float.IsFinite(position.Y)
-                || FindPin(id) is not { } pin)
+            if (
+                !EffectEditingFrames.HasArea(bounds)
+                || !float.IsFinite(position.X)
+                || !float.IsFinite(position.Y)
+                || FindPin(id) is not { } pin
+            )
                 return;
 
             var normalized = new Point((position.X - bounds.X) / bounds.Width, (position.Y - bounds.Y) / bounds.Height);
-            if (pin.Position.HasExpression || !float.IsFinite(normalized.X) || !float.IsFinite(normalized.Y)) return;
+            if (pin.Position.HasExpression || !float.IsFinite(normalized.X) || !float.IsFinite(normalized.Y))
+                return;
 
             if (pin.Position.GetPropertyAnimation() is ComponentAnimation<Point, float> components)
             {
@@ -71,14 +80,15 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
     }
 
     // Each editing handle is named after its pin's Id.
-    internal PuppetPin? FindPin(string handleId)
-        => Guid.TryParse(handleId, out Guid id) ? Pins.FirstOrDefault(pin => pin?.Id.Value == id) : null;
+    internal PuppetPin? FindPin(string handleId) =>
+        Guid.TryParse(handleId, out Guid id) ? Pins.FirstOrDefault(pin => pin?.Id.Value == id) : null;
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.Puppet_EditingPreviewHint;
 
     private static void SetValueAt<T>(IExpressionProperty<T> property, T value, MediaTime evaluationTime, Rational rate)
     {
-        if (property.HasExpression) return;
+        if (property.HasExpression)
+            return;
 
         if (property.GetKeyFrameAnimation() is not KeyFrameAnimation<T> animation)
         {
@@ -96,15 +106,20 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
             for (int i = animation.KeyFrames.Count - 1; i >= 0; i--)
             {
                 IKeyFrame other = animation.KeyFrames[i];
-                if (!ReferenceEquals(other, key)
-                    && MediaTimeJsonConverter.SnapToFrame(other.KeyTime.Value, rate) == frameOfKey)
+                if (
+                    !ReferenceEquals(other, key)
+                    && MediaTimeJsonConverter.SnapToFrame(other.KeyTime.Value, rate) == frameOfKey
+                )
                 {
                     animation.KeyFrames.RemoveAt(i);
                 }
             }
         }
 
-        if (key is not null || !EqualityComparer<T>.Default.Equals(property.Evaluate(new EvaluationContext(evaluationTime)), value))
+        if (
+            key is not null
+            || !EqualityComparer<T>.Default.Equals(property.Evaluate(new EvaluationContext(evaluationTime)), value)
+        )
             EffectEditingFrames.WriteKeyFrame(animation, key, localTime, value);
     }
 
@@ -165,7 +180,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
             return new PuppetPin
             {
                 RestPosition = { Value = anchor },
-                Position = { Value = ReferenceEquals(mesh.Rest, deformed) ? anchor : destination }
+                Position = { Value = ReferenceEquals(mesh.Rest, deformed) ? anchor : destination },
             };
         }
     }

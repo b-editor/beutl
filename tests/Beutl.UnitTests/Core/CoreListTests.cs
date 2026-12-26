@@ -252,7 +252,8 @@ public class CoreListTests
     [Test]
     public void SpanRange_RaisesAttachedAndPropertyChanged(
         [Values] SpanRangeCall call,
-        [Values] bool withCollectionChangedHandler)
+        [Values] bool withCollectionChangedHandler
+    )
     {
         var list = new SpanRangeRecordingList { "a", "b", "c" };
         var attached = new List<string>();
@@ -278,8 +279,7 @@ public class CoreListTests
     public void SpanRange_KeepsDynamicDataMirrorEqualToTheList([Values] SpanRangeCall call)
     {
         var list = new SpanRangeRecordingList { "a", "b", "c" };
-        using IDisposable subscription = list
-            .ToObservableChangeSet<CoreList<string>, string>()
+        using IDisposable subscription = list.ToObservableChangeSet<CoreList<string>, string>()
             .Bind(out ReadOnlyObservableCollection<string> mirror)
             .Subscribe();
 

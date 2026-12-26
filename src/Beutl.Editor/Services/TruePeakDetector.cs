@@ -34,7 +34,11 @@ internal static class TruePeakDetector
 
     // s_phases by tap, one lane per phase, so a single multiply covers all four phases.
     private static readonly Vector128<float>[] s_tapColumns =
-        [.. Enumerable.Range(0, Taps).Select(k => Vector128.Create(s_phases[0][k], s_phases[1][k], s_phases[2][k], s_phases[3][k]))];
+    [
+        .. Enumerable
+            .Range(0, Taps)
+            .Select(k => Vector128.Create(s_phases[0][k], s_phases[1][k], s_phases[2][k], s_phases[3][k])),
+    ];
 
     public static float Detect(ReadOnlySpan<float> samples)
     {
@@ -42,7 +46,8 @@ internal static class TruePeakDetector
         // short to interpolate, or through the filter's passband ripple.
         float peak = AudioMath.FindPeak(samples);
         // All zeros interpolate to zero, and a NaN never reads above the floor.
-        if (peak == 0f) return 0f;
+        if (peak == 0f)
+            return 0f;
 
         // Plain multiplies and adds in tap order: a fused form rounds differently and would change the reading.
         Vector128<float>[] columns = s_tapColumns;
@@ -50,14 +55,16 @@ internal static class TruePeakDetector
         for (int n = Taps - 1; n < samples.Length; n++)
         {
             Vector128<float> y = Vector128<float>.Zero;
-            for (int k = 0; k < Taps; k++) y += columns[k] * Vector128.Create(samples[n - k]);
+            for (int k = 0; k < Taps; k++)
+                y += columns[k] * Vector128.Create(samples[n - k]);
             Vector128<float> a = Vector128.Abs(y);
             peaks = Vector128.ConditionalSelect(Vector128.GreaterThan(a, peaks), a, peaks);
         }
 
         for (int i = 0; i < Vector128<float>.Count; i++)
         {
-            if (peaks[i] > peak) peak = peaks[i];
+            if (peaks[i] > peak)
+                peak = peaks[i];
         }
 
         return peak;

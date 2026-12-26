@@ -56,7 +56,13 @@ public sealed class HtmlPageVariablesTests
     private static readonly string[] s_declared = ["title", "size", "accent", "show", "theme"];
 
     private static readonly string[] s_defaults =
-        ["title=text Hello", "size=number 48", "accent=color #ff112233", "show=boolean True", "theme=text dark"];
+    [
+        "title=text Hello",
+        "size=number 48",
+        "accent=color #ff112233",
+        "show=boolean True",
+        "theme=text dark",
+    ];
 
     private string _root = null!;
     private string _page = null!;
@@ -74,8 +80,16 @@ public sealed class HtmlPageVariablesTests
         File.WriteAllText(_page, Page);
         File.WriteAllText(_second, SecondPage);
         _source = new FileSessionSource(TestFonts.Manager);
-        _session = TestWorkspace.CreateFileSession(_source, new ProjectCreateOptions(
-            Path.Combine(_root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(10)));
+        _session = TestWorkspace.CreateFileSession(
+            _source,
+            new ProjectCreateOptions(
+                Path.Combine(_root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(10)
+            )
+        );
         _manager = new AgentSessionManager();
         _manager.UseSource(_source);
     }
@@ -100,18 +114,31 @@ public sealed class HtmlPageVariablesTests
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ApplyEditResponse response = result.Value!;
         HtmlClip clip = Clip();
-        AppliedEntityId[] variables = [.. response.CreatedIds.Where(created => created.Path.Contains("/Variables[", StringComparison.Ordinal))];
+        AppliedEntityId[] variables =
+        [
+            .. response.CreatedIds.Where(created => created.Path.Contains("/Variables[", StringComparison.Ordinal)),
+        ];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(variables.Select(created => created.Name), Is.EqualTo(s_declared));
-            Assert.That(variables.Select(created => created.Id), Is.EqualTo(clip.Variables.Select(v => v.Id.Value.ToString())));
-            Assert.That(variables[0].Path, Is.EqualTo(
-                $"$/Elements[Id={PlacedElement().Id.Value}]/Objects[Id={clip.Id.Value}]/Variables[Id={variables[0].Id}]"));
+            Assert.That(
+                variables.Select(created => created.Id),
+                Is.EqualTo(clip.Variables.Select(v => v.Id.Value.ToString()))
+            );
+            Assert.That(
+                variables[0].Path,
+                Is.EqualTo(
+                    $"$/Elements[Id={PlacedElement().Id.Value}]/Objects[Id={clip.Id.Value}]/Variables[Id={variables[0].Id}]"
+                )
+            );
             Assert.That(variables[0].Type, Does.EndWith(":HtmlTextVariable"));
             // Told as what the edit inserted: no change of its own, and the Element it wrote is the one that holds them.
             Assert.That(response.Operations, Is.EquivalentTo(new Dictionary<string, int> { ["insert-child"] = 1 }));
             JsonObject written = InsertedClip(response);
-            Assert.That(((JsonArray)written[nameof(HtmlClip.Variables)]!).Select(v => v!["Name"]!.GetValue<string>()), Is.EqualTo(s_declared));
+            Assert.That(
+                ((JsonArray)written[nameof(HtmlClip.Variables)]!).Select(v => v!["Name"]!.GetValue<string>()),
+                Is.EqualTo(s_declared)
+            );
             Assert.That(response.Hint, Is.Null, "the answer to adding one page is still the full one");
         }
     }
@@ -123,8 +150,11 @@ public sealed class HtmlPageVariablesTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(
-            result.Value!.CreatedIds.Where(created => created.Path.Contains("/Variables[", StringComparison.Ordinal)).Select(created => created.Name),
-            Is.EqualTo(s_declared));
+            result
+                .Value!.CreatedIds.Where(created => created.Path.Contains("/Variables[", StringComparison.Ordinal))
+                .Select(created => created.Name),
+            Is.EqualTo(s_declared)
+        );
     }
 
     [Test]
@@ -133,46 +163,67 @@ public sealed class HtmlPageVariablesTests
         Guid holder = Guid.NewGuid();
         var patch = new JsonObject
         {
-            [nameof(Scene.Inputs)] = new JsonArray(new JsonObject
-            {
-                ["Name"] = "Accent",
-                [nameof(SceneInput.Holder)] = new JsonObject
+            [nameof(Scene.Inputs)] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
-                    ["Id"] = holder.ToString(),
-                    [nameof(TextBlock.Text)] = "From the input",
-                },
-                [nameof(SceneInput.PropertyNames)] = new JsonArray(nameof(TextBlock.Text)),
-            }),
-            ["Elements"] = new JsonArray(PageElement(_page, variables:
-            [
-                Variable(typeof(HtmlTextVariable), "title", extra: new JsonObject
-                {
-                    ["Expressions"] = new JsonObject
+                    ["Name"] = "Accent",
+                    [nameof(SceneInput.Holder)] = new JsonObject
                     {
-                        [nameof(HtmlTextVariable.Value)] = new JsonObject
-                        {
-                            ["ObjectId"] = holder.ToString(),
-                            ["PropertyPath"] = nameof(TextBlock.Text),
-                        },
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
+                        ["Id"] = holder.ToString(),
+                        [nameof(TextBlock.Text)] = "From the input",
                     },
-                }),
-                Variable(typeof(HtmlNumberVariable), "size", 12, new JsonObject
-                {
-                    ["Animations"] = new JsonObject
-                    {
-                        [nameof(HtmlNumberVariable.Value)] = new JsonObject
-                        {
-                            ["$kf"] = new JsonArray(new JsonArray(0, 10), new JsonArray(2, 50)),
-                        },
-                    },
-                }),
-                Variable(typeof(HtmlColorVariable), "accent", "#ff445566"),
-                Variable(typeof(HtmlBooleanVariable), "show", true, new JsonObject
-                {
-                    ["Expressions"] = new JsonObject { [nameof(HtmlBooleanVariable.Value)] = "false" },
-                }),
-            ])),
+                    [nameof(SceneInput.PropertyNames)] = new JsonArray(nameof(TextBlock.Text)),
+                }
+            ),
+            ["Elements"] = new JsonArray(
+                PageElement(
+                    _page,
+                    variables:
+                    [
+                        Variable(
+                            typeof(HtmlTextVariable),
+                            "title",
+                            extra: new JsonObject
+                            {
+                                ["Expressions"] = new JsonObject
+                                {
+                                    [nameof(HtmlTextVariable.Value)] = new JsonObject
+                                    {
+                                        ["ObjectId"] = holder.ToString(),
+                                        ["PropertyPath"] = nameof(TextBlock.Text),
+                                    },
+                                },
+                            }
+                        ),
+                        Variable(
+                            typeof(HtmlNumberVariable),
+                            "size",
+                            12,
+                            new JsonObject
+                            {
+                                ["Animations"] = new JsonObject
+                                {
+                                    [nameof(HtmlNumberVariable.Value)] = new JsonObject
+                                    {
+                                        ["$kf"] = new JsonArray(new JsonArray(0, 10), new JsonArray(2, 50)),
+                                    },
+                                },
+                            }
+                        ),
+                        Variable(typeof(HtmlColorVariable), "accent", "#ff445566"),
+                        Variable(
+                            typeof(HtmlBooleanVariable),
+                            "show",
+                            true,
+                            new JsonObject
+                            {
+                                ["Expressions"] = new JsonObject { [nameof(HtmlBooleanVariable.Value)] = "false" },
+                            }
+                        ),
+                    ]
+                )
+            ),
         };
 
         ToolResult<ApplyEditResponse> result = Apply(patch);
@@ -185,14 +236,25 @@ public sealed class HtmlPageVariablesTests
         var show = (HtmlBooleanVariable)clip.Variables.Single(v => v.Name.Value == "show");
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(clip.Variables.Select(v => v.Name.Value), Is.EquivalentTo(s_declared), "no second one for a name that was given");
+            Assert.That(
+                clip.Variables.Select(v => v.Name.Value),
+                Is.EquivalentTo(s_declared),
+                "no second one for a name that was given"
+            );
             Assert.That(title.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo("From the input"));
             Assert.That(title.Value.Expression, Is.InstanceOf<IReferenceExpression>());
             Assert.That(size.Value.Expression, Is.InstanceOf<IPropertyAnimation<float>>());
-            Assert.That(size.Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(2))), Is.EqualTo(50f).Within(1e-3f));
+            Assert.That(
+                size.Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(2))),
+                Is.EqualTo(50f).Within(1e-3f)
+            );
             Assert.That(accent.Value.Value.ToString(), Is.EqualTo("#ff445566"));
             Assert.That(show.Value.Expression, Is.InstanceOf<StringExpression<bool>>());
-            Assert.That(clip.Variables.Single(v => v.Name.Value == "theme"), Is.InstanceOf<HtmlTextVariable>(), "the rest are made");
+            Assert.That(
+                clip.Variables.Single(v => v.Name.Value == "theme"),
+                Is.InstanceOf<HtmlTextVariable>(),
+                "the rest are made"
+            );
         }
     }
 
@@ -203,10 +265,19 @@ public sealed class HtmlPageVariablesTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         HtmlClip clip = Clip();
-        Assert.That(Describe(clip), Is.EquivalentTo(new[]
-        {
-            "size=text big", "title=text Hello", "accent=color #ff112233", "show=boolean True", "theme=text dark"
-        }));
+        Assert.That(
+            Describe(clip),
+            Is.EquivalentTo(
+                new[]
+                {
+                    "size=text big",
+                    "title=text Hello",
+                    "accent=color #ff112233",
+                    "show=boolean True",
+                    "theme=text dark",
+                }
+            )
+        );
     }
 
     [Test]
@@ -256,9 +327,7 @@ public sealed class HtmlPageVariablesTests
                 _ = File.ReadAllText(_page);
                 Assert.Ignore("This user reads a file whose mode forbids it, as root does.");
             }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            catch (UnauthorizedAccessException) { }
 
             ToolResult<ApplyEditResponse> result = Add(_page);
 
@@ -300,10 +369,20 @@ public sealed class HtmlPageVariablesTests
         {
             // "title" keeps its value, "size" gives way to the type that the new page declares, "headline" is new, and what the new page
             // does not declare stays.
-            Assert.That(Describe(clip), Is.EquivalentTo(new[]
-            {
-                "title=text Hello", "size=text large", "headline=text News", "accent=color #ff112233", "show=boolean True", "theme=text dark"
-            }));
+            Assert.That(
+                Describe(clip),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "title=text Hello",
+                        "size=text large",
+                        "headline=text News",
+                        "accent=color #ff112233",
+                        "show=boolean True",
+                        "theme=text dark",
+                    }
+                )
+            );
             foreach (string name in new[] { "title", "accent", "show", "theme" })
             {
                 Assert.That(clip.Variables.Single(v => v.Name.Value == name).Id.Value, Is.EqualTo(before[name]), name);
@@ -325,20 +404,31 @@ public sealed class HtmlPageVariablesTests
         string list = $"$/Elements[Id={PlacedElement().Id.Value}]/Objects[Id={clip.Id.Value}]/Variables";
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(response.CreatedIds.Select(created => (created.Name, created.Path)), Is.EquivalentTo(clip.Variables
-                .Where(v => v.Name.Value is "size" or "headline")
-                .Select(v => (v.Name.Value, $"{list}[Id={v.Id.Value}]"))));
-            Assert.That(response.Operations, Is.EquivalentTo(new Dictionary<string, int>
-            {
-                ["set-property"] = 1,
-                ["insert-child"] = 2,
-                ["remove-child"] = 1,
-            }));
+            Assert.That(
+                response.CreatedIds.Select(created => (created.Name, created.Path)),
+                Is.EquivalentTo(
+                    clip.Variables.Where(v => v.Name.Value is "size" or "headline")
+                        .Select(v => (v.Name.Value, $"{list}[Id={v.Id.Value}]"))
+                )
+            );
+            Assert.That(
+                response.Operations,
+                Is.EquivalentTo(
+                    new Dictionary<string, int>
+                    {
+                        ["set-property"] = 1,
+                        ["insert-child"] = 2,
+                        ["remove-child"] = 1,
+                    }
+                )
+            );
             ChangeSetEntry removed = response.Changes!.Single(c => c.Operation == "remove-child");
             Assert.That((removed.Path, removed.TargetId), Is.EqualTo((list, oldSize)));
             Assert.That(removed.OldValue!["Name"]!.GetValue<string>(), Is.EqualTo("size"));
-            Assert.That(response.Changes!.Where(c => c.Operation == "insert-child").Select(c => (c.Path, c.Index)),
-                Is.All.Matches<(string Path, int? Index)>(change => change.Path == list && change.Index >= 0));
+            Assert.That(
+                response.Changes!.Where(c => c.Operation == "insert-child").Select(c => (c.Path, c.Index)),
+                Is.All.Matches<(string Path, int? Index)>(change => change.Path == list && change.Index >= 0)
+            );
         }
     }
 
@@ -374,11 +464,15 @@ public sealed class HtmlPageVariablesTests
         HtmlClip clip = Clip();
         Guid size = clip.Variables.Single(v => v.Name.Value == "size").Id.Value;
 
-        ToolResult<ApplyEditResponse> result = SetSource(clip, _second, variables:
-        [
-            new JsonObject { ["Id"] = size.ToString(), [nameof(HtmlNumberVariable.Value)] = 72 },
-            Variable(typeof(HtmlTextVariable), "headline", "Mine"),
-        ]);
+        ToolResult<ApplyEditResponse> result = SetSource(
+            clip,
+            _second,
+            variables:
+            [
+                new JsonObject { ["Id"] = size.ToString(), [nameof(HtmlNumberVariable.Value)] = 72 },
+                Variable(typeof(HtmlTextVariable), "headline", "Mine"),
+            ]
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
@@ -397,19 +491,29 @@ public sealed class HtmlPageVariablesTests
 
         // Given without an Id: a second one of the name would be one that the page never reads.
         ToolResult<ApplyEditResponse> result = SetSource(
-            clip, _second, variables: [Variable(typeof(HtmlTextVariable), "title", "Mine")], quiet: false);
+            clip,
+            _second,
+            variables: [Variable(typeof(HtmlTextVariable), "title", "Mine")],
+            quiet: false
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(clip.Variables.Select(v => v.Name.Value), Is.Unique);
             Assert.That(Describe(clip), Does.Contain("title=text Mine").And.Contain("size=text large"));
-            Assert.That(result.Value!.Changes!.Where(c => c.Operation == "remove-child").Select(c => c.TargetId), Does.Contain(title));
+            Assert.That(
+                result.Value!.Changes!.Where(c => c.Operation == "remove-child").Select(c => c.TargetId),
+                Does.Contain(title)
+            );
         }
 
         // A name that the new page does not declare is the agent's own, so both of them stay.
         ToolResult<ApplyEditResponse> undeclared = SetSource(
-            clip, _page, variables: [Variable(typeof(HtmlTextVariable), "headline", "Again")]);
+            clip,
+            _page,
+            variables: [Variable(typeof(HtmlTextVariable), "headline", "Again")]
+        );
 
         Assert.That(undeclared.IsSuccess, Is.True, undeclared.Error?.Message);
         Assert.That(clip.Variables.Count(v => v.Name.Value == "headline"), Is.EqualTo(2));
@@ -421,17 +525,26 @@ public sealed class HtmlPageVariablesTests
         Add(_page);
         HtmlClip clip = Clip();
         Guid removed = clip.Variables.Single(v => v.Name.Value == "theme").Id.Value;
-        ToolResult<ApplyEditResponse> delete = SetObject(clip, new JsonObject
-        {
-            [nameof(HtmlClip.Variables)] = new JsonArray(new JsonObject { ["Id"] = removed.ToString(), ["$delete"] = true }),
-        });
+        ToolResult<ApplyEditResponse> delete = SetObject(
+            clip,
+            new JsonObject
+            {
+                [nameof(HtmlClip.Variables)] = new JsonArray(
+                    new JsonObject { ["Id"] = removed.ToString(), ["$delete"] = true }
+                ),
+            }
+        );
         Assert.That(delete.IsSuccess, Is.True, delete.Error?.Message);
 
         ToolResult<ApplyEditResponse> same = SetSource(clip, _page);
-        ToolResult<ApplyEditResponse> moved = Apply(new JsonObject
-        {
-            ["Elements"] = new JsonArray(new JsonObject { ["Id"] = PlacedElement().Id.Value.ToString(), [nameof(Element.Start)] = 1 }),
-        });
+        ToolResult<ApplyEditResponse> moved = Apply(
+            new JsonObject
+            {
+                ["Elements"] = new JsonArray(
+                    new JsonObject { ["Id"] = PlacedElement().Id.Value.ToString(), [nameof(Element.Start)] = 1 }
+                ),
+            }
+        );
 
         Assert.That(same.IsSuccess, Is.True, same.Error?.Message);
         Assert.That(moved.IsSuccess, Is.True, moved.Error?.Message);
@@ -441,60 +554,84 @@ public sealed class HtmlPageVariablesTests
     [Test]
     public void A_clip_added_to_an_element_that_is_there_gets_them()
     {
-        ToolResult<ApplyEditResponse> first = Apply(new JsonObject
-        {
-            ["Elements"] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> first = Apply(
+            new JsonObject
             {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(Element.Start)] = 0,
-                [nameof(Element.Length)] = 2,
-                [nameof(Element.Objects)] = new JsonArray(new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)) }),
-            }),
-        });
+                ["Elements"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                        [nameof(Element.Start)] = 0,
+                        [nameof(Element.Length)] = 2,
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)) }
+                        ),
+                    }
+                ),
+            }
+        );
         Assert.That(first.IsSuccess, Is.True, first.Error?.Message);
         Element element = _session.Scene.Children.Single();
 
-        ToolResult<ApplyEditResponse> result = Apply(new JsonObject
-        {
-            ["Elements"] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> result = Apply(
+            new JsonObject
             {
-                ["Id"] = element.Id.Value.ToString(),
-                [nameof(Element.Objects)] = new JsonArray(Clip(_page)),
-            }),
-        });
+                ["Elements"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["Id"] = element.Id.Value.ToString(),
+                        [nameof(Element.Objects)] = new JsonArray(Clip(_page)),
+                    }
+                ),
+            }
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         HtmlClip clip = element.Objects.OfType<HtmlClip>().Single();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Describe(clip), Is.EqualTo(s_defaults));
-            Assert.That(result.Value!.CreatedIds.Where(c => c.Path.Contains("/Variables[", StringComparison.Ordinal)).Select(c => c.Name),
-                Is.EqualTo(s_declared));
+            Assert.That(
+                result
+                    .Value!.CreatedIds.Where(c => c.Path.Contains("/Variables[", StringComparison.Ordinal))
+                    .Select(c => c.Name),
+                Is.EqualTo(s_declared)
+            );
         }
     }
 
     [Test]
     public void A_clip_inside_a_group_gets_them()
     {
-        ToolResult<ApplyEditResponse> result = Apply(new JsonObject
-        {
-            ["Elements"] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> result = Apply(
+            new JsonObject
             {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                [nameof(Element.Start)] = 0,
-                [nameof(Element.Length)] = 2,
-                [nameof(Element.Objects)] = new JsonArray(
-                    new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(PortalObject)) },
+                ["Elements"] = new JsonArray(
                     new JsonObject
                     {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(DrawableGroup)),
-                        [nameof(DrawableGroup.Children)] = new JsonArray(Clip(_page)),
-                    }),
-            }),
-        });
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                        [nameof(Element.Start)] = 0,
+                        [nameof(Element.Length)] = 2,
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(PortalObject)) },
+                            new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(DrawableGroup)),
+                                [nameof(DrawableGroup.Children)] = new JsonArray(Clip(_page)),
+                            }
+                        ),
+                    }
+                ),
+            }
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        HtmlClip clip = _session.Scene.Children.Single().Objects.OfType<DrawableGroup>().Single().Children.OfType<HtmlClip>().Single();
+        HtmlClip clip = _session
+            .Scene.Children.Single()
+            .Objects.OfType<DrawableGroup>()
+            .Single()
+            .Children.OfType<HtmlClip>()
+            .Single();
         Assert.That(Describe(clip), Is.EqualTo(s_defaults));
     }
 
@@ -505,10 +642,9 @@ public sealed class HtmlPageVariablesTests
         JsonObject broken = PageElement(_page);
         broken[nameof(Element.Length)] = -1;
 
-        ToolResult<ApplyEditResponse> result = Apply(new JsonObject
-        {
-            ["Elements"] = new JsonArray(PageElement(_page), broken),
-        });
+        ToolResult<ApplyEditResponse> result = Apply(
+            new JsonObject { ["Elements"] = new JsonArray(PageElement(_page), broken) }
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -522,13 +658,11 @@ public sealed class HtmlPageVariablesTests
     [Test]
     public void A_project_that_holds_a_page_without_variables_opens_and_reloads_as_it_was_saved()
     {
-        var element = new Element
-        {
-            Start = { Value = MediaTime.Zero },
-            Length = { Value = MediaTime.FromSeconds(2) },
-        };
+        var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(2) } };
         element.AddObject(new HtmlClip { Source = { Value = HtmlSource.Open(_page) } });
-        _session.Invoke(() => _session.Scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: false));
+        _session.Invoke(() =>
+            _session.Scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: false)
+        );
         _session.Save(skipConflictCheck: false);
 
         FileEditingSession opened = _source.OpenProject(_session.Project.Uri!.LocalPath);
@@ -545,11 +679,13 @@ public sealed class HtmlPageVariablesTests
         Scene scene = TestWorkspace.CreateScene();
         using RecordingPipeline recording = RecordingPipeline.Create(scene);
         AgentSessionManager manager = TestSessions.CreateManager(
-            LiveEditingSession.Create(new FakeLiveBinding(scene, recording.History), TestFonts.Manager));
+            LiveEditingSession.Create(new FakeLiveBinding(scene, recording.History), TestFonts.Manager)
+        );
 
         ToolResult<ApplyEditResponse> result = new EditTools(manager).ApplyEdit(
             patch: new JsonObject { ["Elements"] = new JsonArray(PageElement(_page)) },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         HtmlClip clip = scene.Children.Single().Objects.OfType<HtmlClip>().Single();
@@ -562,7 +698,9 @@ public sealed class HtmlPageVariablesTests
     public void A_composition_gets_the_variables_it_got_before_and_no_more()
     {
         string film = Path.Combine(_root, "film.html");
-        File.WriteAllText(film, """
+        File.WriteAllText(
+            film,
+            """
             <!doctype html>
             <html data-composition-variables='[{"id":"title","type":"string","default":"Hello"}]'>
             <body>
@@ -572,7 +710,8 @@ public sealed class HtmlPageVariablesTests
             </div>
             </body>
             </html>
-            """);
+            """
+        );
 
         ToolResult<ApplyEditResponse> result = Add(film, quiet: false);
 
@@ -585,12 +724,18 @@ public sealed class HtmlPageVariablesTests
             {
                 HtmlClip clip = element.Objects.OfType<HtmlClip>().Single();
                 // A media clip is Beutl's own media Element, whose disabled HtmlClip has no variables.
-                Assert.That(clip.Variables.Select(v => v.Name.Value), Is.EqualTo(clip.IsEnabled.Value ? ["title"] : Array.Empty<string>()));
+                Assert.That(
+                    clip.Variables.Select(v => v.Name.Value),
+                    Is.EqualTo(clip.IsEnabled.Value ? ["title"] : Array.Empty<string>())
+                );
             }
 
             Assert.That(
-                result.Value!.CreatedIds.Count(created => created.Path.Contains("/Variables[", StringComparison.Ordinal)),
-                Is.EqualTo(elements.Sum(e => e.Objects.OfType<HtmlClip>().Sum(c => c.Variables.Count))));
+                result.Value!.CreatedIds.Count(created =>
+                    created.Path.Contains("/Variables[", StringComparison.Ordinal)
+                ),
+                Is.EqualTo(elements.Sum(e => e.Objects.OfType<HtmlClip>().Sum(c => c.Variables.Count)))
+            );
         }
 
         // A file that is placed already stays one page, which is a page as any other.
@@ -612,21 +757,33 @@ public sealed class HtmlPageVariablesTests
         string script = Content(html, "script");
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(html, Does.Contain("<html data-composition-variables='"), "declared on the root element, as HyperFrames documents");
-            Assert.That(declarations.Select(d => d.Type).Distinct(), Is.EquivalentTo(new[] { "string", "number", "color", "boolean" }));
+            Assert.That(
+                html,
+                Does.Contain("<html data-composition-variables='"),
+                "declared on the root element, as HyperFrames documents"
+            );
+            Assert.That(
+                declarations.Select(d => d.Type).Distinct(),
+                Is.EquivalentTo(new[] { "string", "number", "color", "boolean" })
+            );
             Assert.That(declarations.Select(d => d.Label), Is.All.Not.Null.And.All.Not.Empty);
             // The page binds its text and its styles as HyperFrames documents, which Beutl applies, so its script reads only what
             // the markup cannot say.
-            Assert.That(script, Does.Contain("window.__hyperframes.getVariables()")
-                .And.Not.Contain("setProperty")
-                .And.Not.Contain("data-var-text"));
+            Assert.That(
+                script,
+                Does.Contain("window.__hyperframes.getVariables()")
+                    .And.Not.Contain("setProperty")
+                    .And.Not.Contain("data-var-text")
+            );
             foreach (HtmlVariableDeclaration declaration in declarations)
             {
                 bool read = declaration.Type switch
                 {
                     // The element holds the default as its own text.
-                    "string" => Regex.IsMatch(html,
-                        $@"data-var-text=""{declaration.Id}""[^>]*>{Regex.Escape(declaration.Default!.Value.GetString()!)}<"),
+                    "string" => Regex.IsMatch(
+                        html,
+                        $@"data-var-text=""{declaration.Id}""[^>]*>{Regex.Escape(declaration.Default!.Value.GetString()!)}<"
+                    ),
                     "boolean" => Regex.IsMatch(script, $@"\bv\.{declaration.Id}\b"),
                     _ => style.Contains($"var(--{declaration.Id})", StringComparison.Ordinal),
                 };
@@ -643,11 +800,14 @@ public sealed class HtmlPageVariablesTests
         // The clips of the sample hold nothing but text, so their tags hold all their attributes.
         (string Id, string Tag)[] clips =
         [
-            .. Regex.Matches(html, @"<\w+ id=""(?<id>\w+)"" class=""clip""[^>]*>").Select(m => (m.Groups["id"].Value, m.Value)),
+            .. Regex
+                .Matches(html, @"<\w+ id=""(?<id>\w+)"" class=""clip""[^>]*>")
+                .Select(m => (m.Groups["id"].Value, m.Value)),
         ];
         (string Selector, string Body)[] rules =
         [
-            .. Regex.Matches(Content(html, "style"), @"(?<selector>[^{}]+)\{(?<body>[^{}]*)\}")
+            .. Regex
+                .Matches(Content(html, "style"), @"(?<selector>[^{}]+)\{(?<body>[^{}]*)\}")
                 .Select(m => (m.Groups["selector"].Value.Trim(), m.Groups["body"].Value)),
         ];
 
@@ -656,22 +816,33 @@ public sealed class HtmlPageVariablesTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(clips.Select(clip => clip.Id), Is.EqualTo(new[] { "backdrop", "title", "logo", "caption" }));
-            Assert.That(shown.Select(d => d.Id), Is.EquivalentTo(new[] { "title", "titleSize", "caption", "background", "logoColor" }));
+            Assert.That(
+                shown.Select(d => d.Id),
+                Is.EquivalentTo(new[] { "title", "titleSize", "caption", "background", "logoColor" })
+            );
             foreach (HtmlVariableDeclaration declaration in shown)
             {
                 string[] styled =
                 [
-                    .. rules.Where(rule => rule.Body.Contains($"var(--{declaration.Id})", StringComparison.Ordinal))
+                    .. rules
+                        .Where(rule => rule.Body.Contains($"var(--{declaration.Id})", StringComparison.Ordinal))
                         .Select(rule => rule.Selector),
                 ];
                 string[] tied =
                 [
-                    .. clips.Where(clip => clip.Tag.Contains($"=\"{declaration.Id}\"", StringComparison.Ordinal)
-                                           || styled.Contains($"#{clip.Id}"))
+                    .. clips
+                        .Where(clip =>
+                            clip.Tag.Contains($"=\"{declaration.Id}\"", StringComparison.Ordinal)
+                            || styled.Contains($"#{clip.Id}")
+                        )
                         .Select(clip => clip.Id),
                 ];
                 Assert.That(tied, Has.Length.EqualTo(1), declaration.Id);
-                Assert.That(styled, Is.SubsetOf(clips.Select(clip => $"#{clip.Id}")), $"{declaration.Id} is styled by no rule of the page");
+                Assert.That(
+                    styled,
+                    Is.SubsetOf(clips.Select(clip => $"#{clip.Id}")),
+                    $"{declaration.Id} is styled by no rule of the page"
+                );
             }
         }
     }
@@ -692,29 +863,30 @@ public sealed class HtmlPageVariablesTests
     }
 
     // What is between the tags of the one element of this name.
-    private static string Content(string html, string element)
-        => Regex.Match(html, $"<{element}>(?<content>.*)</{element}>", RegexOptions.Singleline).Groups["content"].Value;
+    private static string Content(string html, string element) =>
+        Regex.Match(html, $"<{element}>(?<content>.*)</{element}>", RegexOptions.Singleline).Groups["content"].Value;
 
     private Element PlacedElement() => _session.Scene.Children.Single();
 
     private HtmlClip Clip() => PlacedElement().Objects.OfType<HtmlClip>().Single();
 
-    private static string[] Describe(HtmlClip clip) => [.. clip.Variables.Select(variable => $"{variable.Name.Value}={variable switch
+    private static string[] Describe(HtmlClip clip) =>
+        [
+            .. clip.Variables.Select(variable =>
+                $"{variable.Name.Value}={variable switch
     {
         HtmlTextVariable text => $"text {text.Value.Value}",
         HtmlNumberVariable number => $"number {number.Value.Value.ToString(CultureInfo.InvariantCulture)}",
         HtmlColorVariable color => $"color {color.Value.Value}",
         HtmlBooleanVariable boolean => $"boolean {boolean.Value.Value}",
         _ => "unknown",
-    }}")];
+    }}"
+            ),
+        ];
 
     private static JsonObject Variable(Type type, string name, JsonNode? value = null, JsonObject? extra = null)
     {
-        var variable = new JsonObject
-        {
-            ["$type"] = IdentityHelper.WriteDiscriminator(type),
-            ["Name"] = name,
-        };
+        var variable = new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(type), ["Name"] = name };
         if (value is not null)
         {
             variable["Value"] = value;
@@ -744,19 +916,20 @@ public sealed class HtmlPageVariablesTests
         return clip;
     }
 
-    private static JsonObject PageElement(string file, JsonArray? variables = null) => new()
-    {
-        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-        [nameof(Element.Start)] = 0,
-        [nameof(Element.Length)] = 4,
-        [nameof(Element.Objects)] = new JsonArray(Clip(file, variables)),
-    };
+    private static JsonObject PageElement(string file, JsonArray? variables = null) =>
+        new()
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+            [nameof(Element.Start)] = 0,
+            [nameof(Element.Length)] = 4,
+            [nameof(Element.Objects)] = new JsonArray(Clip(file, variables)),
+        };
 
-    private ToolResult<ApplyEditResponse> Apply(JsonObject patch, bool? quiet = null)
-        => new EditTools(_manager).ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current, quiet: quiet);
+    private ToolResult<ApplyEditResponse> Apply(JsonObject patch, bool? quiet = null) =>
+        new EditTools(_manager).ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current, quiet: quiet);
 
-    private ToolResult<ApplyEditResponse> Add(string file, JsonArray? variables = null, bool? quiet = null)
-        => Apply(new JsonObject { ["Elements"] = new JsonArray(PageElement(file, variables)) }, quiet);
+    private ToolResult<ApplyEditResponse> Add(string file, JsonArray? variables = null, bool? quiet = null) =>
+        Apply(new JsonObject { ["Elements"] = new JsonArray(PageElement(file, variables)) }, quiet);
 
     private ToolResult<ApplyEditResponse> SetObject(HtmlClip clip, JsonObject changes, bool? quiet = null)
     {
@@ -764,16 +937,24 @@ public sealed class HtmlPageVariablesTests
         return Apply(
             new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    ["Id"] = PlacedElement().Id.Value.ToString(),
-                    [nameof(Element.Objects)] = new JsonArray(changes),
-                }),
+                ["Elements"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["Id"] = PlacedElement().Id.Value.ToString(),
+                        [nameof(Element.Objects)] = new JsonArray(changes),
+                    }
+                ),
             },
-            quiet);
+            quiet
+        );
     }
 
-    private ToolResult<ApplyEditResponse> SetSource(HtmlClip clip, string file, JsonArray? variables = null, bool? quiet = null)
+    private ToolResult<ApplyEditResponse> SetSource(
+        HtmlClip clip,
+        string file,
+        JsonArray? variables = null,
+        bool? quiet = null
+    )
     {
         var changes = new JsonObject { [nameof(HtmlClip.Source)] = file };
         if (variables is not null)
@@ -785,6 +966,9 @@ public sealed class HtmlPageVariablesTests
     }
 
     // The clip that the change of an added Element holds.
-    private static JsonObject InsertedClip(ApplyEditResponse response)
-        => (JsonObject)response.Changes!.Single(change => change.Operation == "insert-child").NewValue![nameof(Element.Objects)]![0]!;
+    private static JsonObject InsertedClip(ApplyEditResponse response) =>
+        (JsonObject)
+            response.Changes!.Single(change => change.Operation == "insert-child").NewValue![nameof(Element.Objects)]![
+                0
+            ]!;
 }

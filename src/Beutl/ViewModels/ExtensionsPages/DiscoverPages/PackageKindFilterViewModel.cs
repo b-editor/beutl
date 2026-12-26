@@ -15,7 +15,7 @@ public sealed class PackageKindFilterViewModel : IDisposable
         PackageKindFilter.All,
         PackageKindFilter.Extension,
         PackageKindFilter.Material,
-        PackageKindFilter.Template
+        PackageKindFilter.Template,
     ];
 
     private readonly IDisposable _subscription;

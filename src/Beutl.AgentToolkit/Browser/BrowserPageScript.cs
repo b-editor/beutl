@@ -19,8 +19,8 @@ internal static class BrowserPageScript
     internal static int LibraryLines => s_libraryLines.Value;
 
     // host is the site the call was made for. The script refuses to run on any other.
-    internal static string Call(string operation, JsonObject arguments, string? host)
-        => Build(operation, arguments, "null", host);
+    internal static string Call(string operation, JsonObject arguments, string? host) =>
+        Build(operation, arguments, "null", host);
 
     // The caller's code becomes source of the call, since a page can forbid eval. As an expression its
     // value is returned; as a function body it returns what the code returns.
@@ -31,10 +31,22 @@ internal static class BrowserPageScript
     // calls nothing and reads only location, which no script can redeclare: a function the caller's text
     // declares is hoisted above it, so a name it called (Error, say) could be the caller's.
     // run names the call: of the scripts that carry the same one, a page runs only the first.
-    internal static string Evaluate(string code, bool asExpression, int maxChars, string host, string run)
-        => "if(location.hostname!==" + JsonSerializer.Serialize(host) + ")throw \"The tab shows another site.\";\n"
-           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars, ["run"] = run, ["again"] = !asExpression, ["lines"] = s_libraryLines.Value },
-               asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}", host);
+    internal static string Evaluate(string code, bool asExpression, int maxChars, string host, string run) =>
+        "if(location.hostname!=="
+        + JsonSerializer.Serialize(host)
+        + ")throw \"The tab shows another site.\";\n"
+        + Build(
+            "evaluate",
+            new JsonObject
+            {
+                ["maxChars"] = maxChars,
+                ["run"] = run,
+                ["again"] = !asExpression,
+                ["lines"] = s_libraryLines.Value,
+            },
+            asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}",
+            host
+        );
 
     internal static string Library => s_library.Value;
 
@@ -62,8 +74,10 @@ internal static class BrowserPageScript
             char c = code[i];
             if (frames.Peek() == Template)
             {
-                if (c == '\\') i++;
-                else if (c == '`') frames.Pop();
+                if (c == '\\')
+                    i++;
+                else if (c == '`')
+                    frames.Pop();
                 else if (c == '$' && i + 1 < code.Length && code[i + 1] == '{')
                 {
                     frames.Push(0);
@@ -79,11 +93,13 @@ internal static class BrowserPageScript
                     int end = i + 1;
                     while (end < code.Length && code[end] != c)
                     {
-                        if (code[end] is '\n' or '\r') return "A string literal runs past the end of its line.";
+                        if (code[end] is '\n' or '\r')
+                            return "A string literal runs past the end of its line.";
                         end += code[end] == '\\' ? 2 : 1;
                     }
 
-                    if (end >= code.Length) return "A string literal is not closed.";
+                    if (end >= code.Length)
+                        return "A string literal is not closed.";
                     i = end;
                     break;
                 case '`':
@@ -99,9 +115,11 @@ internal static class BrowserPageScript
                     break;
                 case ')' or ']' or '}':
                     int depth = frames.Pop();
-                    if (depth > 0) frames.Push(depth - 1);
+                    if (depth > 0)
+                        frames.Push(depth - 1);
                     // The brace that ends a template's substitution leaves the code of that substitution.
-                    else if (c != '}' || frames.Count == 0) return "The script closes a bracket it did not open.";
+                    else if (c != '}' || frames.Count == 0)
+                        return "The script closes a bracket it did not open.";
                     break;
             }
         }
@@ -132,31 +150,50 @@ internal static class BrowserPageScript
 
     internal static (string Path, string Host, string Url)? ReadFrameProbe(string? raw)
     {
-        if (string.IsNullOrEmpty(raw)) return null;
+        if (string.IsNullOrEmpty(raw))
+            return null;
         // As in TryParse, an engine hands the string back as it is or as a JSON literal.
         if (raw[0] == '"')
         {
-            try { raw = JsonSerializer.Deserialize<string>(raw) ?? ""; }
-            catch (JsonException) { return null; }
+            try
+            {
+                raw = JsonSerializer.Deserialize<string>(raw) ?? "";
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
 
         return raw.Split('\n', 3) is [{ Length: > 0 } path, var host, var url] ? (path, host, url) : null;
     }
 
-    private static string Build(string operation, JsonObject arguments, string code, string? host)
-        => "(" + s_library.Value + ")(" + JsonSerializer.Serialize(operation) + "," + arguments.ToJsonString() + ","
-           + code + "," + (host is null ? "null" : JsonSerializer.Serialize(host)) + ")";
+    private static string Build(string operation, JsonObject arguments, string code, string? host) =>
+        "("
+        + s_library.Value
+        + ")("
+        + JsonSerializer.Serialize(operation)
+        + ","
+        + arguments.ToJsonString()
+        + ","
+        + code
+        + ","
+        + (host is null ? "null" : JsonSerializer.Serialize(host))
+        + ")";
 
     // What the script answered, or the tool error it reported.
     internal static JsonElement Parse(string? raw)
     {
         if (!TryParse(raw, out JsonElement result))
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.BrowserScriptFailed,
-                "The page returned no result. It may be loading, or it may not allow scripts.",
-                null,
-                "Call browser_read_page to see what the tab shows, then retry."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.BrowserScriptFailed,
+                    "The page returned no result. It may be loading, or it may not allow scripts.",
+                    null,
+                    "Call browser_read_page to see what the tab shows, then retry."
+                )
+            );
         }
 
         return result;
@@ -204,20 +241,36 @@ internal static class BrowserPageScript
     {
         string code = error.TryGetProperty("code", out JsonElement c) ? c.GetString() ?? "" : "";
         string message = error.TryGetProperty("message", out JsonElement m) ? m.GetString() ?? "" : "";
-        return new ReconcileException(code switch
-        {
-            "stale_ref" => new ToolError(ErrorCode.StaleHandle, message, "ref",
-                "Refs last until their element leaves the page. Call browser_read_page or browser_find again."),
-            "page_changed" => new ToolError(ErrorCode.BrowserPageChanged, message, "tabId",
-                "Call the tool again to work on the page the tab shows now."),
-            "sensitive_field" => new ToolError(ErrorCode.ValidationRejected, message, "ref"),
-            "invalid_selector" => new ToolError(ErrorCode.ValidationRejected, message, "selector"),
-            "no_option" => new ToolError(ErrorCode.ValidationRejected, message, "text",
-                "browser_read_page lists the options of a list."),
-            "invalid_argument" or "no_element" or "element_disabled" or "unsupported_element"
-                => new ToolError(ErrorCode.ValidationRejected, message),
-            _ => new ToolError(ErrorCode.BrowserScriptFailed, "The page script failed: " + message)
-        });
+        return new ReconcileException(
+            code switch
+            {
+                "stale_ref" => new ToolError(
+                    ErrorCode.StaleHandle,
+                    message,
+                    "ref",
+                    "Refs last until their element leaves the page. Call browser_read_page or browser_find again."
+                ),
+                "page_changed" => new ToolError(
+                    ErrorCode.BrowserPageChanged,
+                    message,
+                    "tabId",
+                    "Call the tool again to work on the page the tab shows now."
+                ),
+                "sensitive_field" => new ToolError(ErrorCode.ValidationRejected, message, "ref"),
+                "invalid_selector" => new ToolError(ErrorCode.ValidationRejected, message, "selector"),
+                "no_option" => new ToolError(
+                    ErrorCode.ValidationRejected,
+                    message,
+                    "text",
+                    "browser_read_page lists the options of a list."
+                ),
+                "invalid_argument" or "no_element" or "element_disabled" or "unsupported_element" => new ToolError(
+                    ErrorCode.ValidationRejected,
+                    message
+                ),
+                _ => new ToolError(ErrorCode.BrowserScriptFailed, "The page script failed: " + message),
+            }
+        );
     }
 
     private static string LoadLibrary()

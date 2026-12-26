@@ -15,16 +15,20 @@ public sealed class ExtensionAndCaptionAuthoringContractTests
         {
             Assert.That(
                 typeof(ExtensionDescriptor).GetProperties().Select(property => property.PropertyType),
-                Does.Not.Contain(typeof(Type)).And.Not.Contain(typeof(Extension)));
+                Does.Not.Contain(typeof(Type)).And.Not.Contain(typeof(Extension))
+            );
         }
     }
 
     [Test]
     public void EveryExtensionKind_LivesInBeutlExtensibility()
     {
-        Type[] kinds = [.. new[] { typeof(ExtensionProvider).Assembly, typeof(CaptionTemplateRegistry).Assembly }
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .Where(type => type.IsAbstract && type.IsSubclassOf(typeof(Extension)))];
+        Type[] kinds =
+        [
+            .. new[] { typeof(ExtensionProvider).Assembly, typeof(CaptionTemplateRegistry).Assembly }
+                .SelectMany(assembly => assembly.GetExportedTypes())
+                .Where(type => type.IsAbstract && type.IsSubclassOf(typeof(Extension))),
+        ];
 
         Assert.That(kinds, Is.Empty);
     }
@@ -32,26 +36,17 @@ public sealed class ExtensionAndCaptionAuthoringContractTests
     [Test]
     public void MetadataTypes_CanBeCreatedByExternalProviderImplementations()
     {
-        var extension = new ExtensionDescriptor(
-            new ExtensionId(Guid.NewGuid()),
-            "Example.Extension, Example.Package");
+        var extension = new ExtensionDescriptor(new ExtensionId(Guid.NewGuid()), "Example.Extension, Example.Package");
         IExtensionProvider provider = new MetadataExtensionProvider(extension);
         var captionFormat = new CaptionFormatId("example");
-        var codecDescriptor = new CaptionCodecDescriptor(
-            captionFormat,
-            [".example"],
-            order: 20);
-        var codec = new CaptionCodecInfo(
-            captionFormat,
-            [".example"],
-            canDecode: true,
-            canEncode: false,
-            order: 20);
+        var codecDescriptor = new CaptionCodecDescriptor(captionFormat, [".example"], order: 20);
+        var codec = new CaptionCodecInfo(captionFormat, [".example"], canDecode: true, canEncode: false, order: 20);
         var template = new CaptionTemplateDescriptor(
             new CaptionTemplateId("example.template"),
             new CaptionTemplateProviderId("example"),
             "Example template",
-            order: 30);
+            order: 30
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -69,13 +64,18 @@ public sealed class ExtensionAndCaptionAuthoringContractTests
             new CaptionTemplateDescriptor(
                 new CaptionTemplateId("vendor.caption"),
                 new CaptionTemplateProviderId("vendor"),
-                "Vendor caption"),
+                "Vendor caption"
+            ),
             factory,
-            new CustomCaptionPlacement());
+            new CustomCaptionPlacement()
+        );
 
-        ElementDescription result = template.CreateElements(
-            new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "text"),
-            new CaptionElementContext(2, "Caption")).Single();
+        ElementDescription result = template
+            .CreateElements(
+                new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "text"),
+                new CaptionElementContext(2, "Caption")
+            )
+            .Single();
 
         using (Assert.EnterMultipleScope())
         {
@@ -83,9 +83,9 @@ public sealed class ExtensionAndCaptionAuthoringContractTests
             Assert.That(result.Layer, Is.EqualTo(8));
             Assert.That(result.Position, Is.EqualTo(new Point(10, 20)));
             Assert.That(
-                typeof(CaptionElementPlacement).GetProperties()
-                    .Select(property => property.PropertyType),
-                Does.Not.Contain(typeof(ElementSource)));
+                typeof(CaptionElementPlacement).GetProperties().Select(property => property.PropertyType),
+                Does.Not.Contain(typeof(ElementSource))
+            );
         }
     }
 
@@ -100,12 +100,9 @@ public sealed class ExtensionAndCaptionAuthoringContractTests
         public IReadOnlyList<ExtensionDescriptor> Extensions { get; } = [descriptor];
 
         public IReadOnlyList<ExtensionDescriptor> GetDescriptors<TExtension>()
-            where TExtension : Extension
-            => Extensions;
+            where TExtension : Extension => Extensions;
 
-        public bool TryAcquire<TExtension>(
-            ExtensionId id,
-            [NotNullWhen(true)] out IExtensionLease<TExtension>? lease)
+        public bool TryAcquire<TExtension>(ExtensionId id, [NotNullWhen(true)] out IExtensionLease<TExtension>? lease)
             where TExtension : Extension
         {
             lease = null;
@@ -118,10 +115,15 @@ public sealed class ExtensionAndCaptionAuthoringContractTests
         public ElementSource Source { get; } =
             new ElementSource.EngineObject(() => new Beutl.Graphics.Shapes.TextBlock());
 
-        public IReadOnlyList<ElementDescription> CreateElements(
-            CaptionCue cue,
-            CaptionElementContext context)
-            => [new ElementDescription(MediaTime.FromTimeSpan(cue.Start), MediaTime.FromTimeSpan(cue.End - cue.Start), context.Layer, Source)];
+        public IReadOnlyList<ElementDescription> CreateElements(CaptionCue cue, CaptionElementContext context) =>
+            [
+                new ElementDescription(
+                    MediaTime.FromTimeSpan(cue.Start),
+                    MediaTime.FromTimeSpan(cue.End - cue.Start),
+                    context.Layer,
+                    Source
+                ),
+            ];
     }
 
     private sealed class CustomCaptionPlacement : ICaptionPlacementPolicy
@@ -130,7 +132,7 @@ public sealed class ExtensionAndCaptionAuthoringContractTests
             CaptionCue cue,
             CaptionElementContext context,
             CaptionElementPlacement placement,
-            int elementIndex)
-            => placement with { Layer = 8, Position = new Point(10, 20) };
+            int elementIndex
+        ) => placement with { Layer = 8, Position = new Point(10, 20) };
     }
 }

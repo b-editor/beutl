@@ -14,7 +14,8 @@ public sealed class PreviewTransportTests
         Task? playback = null;
         await using var transport = new PreviewTransport(message =>
         {
-            if (message.Kind != PreviewTransportEventKind.Error) return;
+            if (message.Kind != PreviewTransportEventKind.Error)
+                return;
             // Emulate the UI publishing while signaling reports an error to the server.
             playback = Task.Run(() => current!.SendPlayback("phone", new PreviewPlaybackState(0, "{}")));
             playbackCompleted = playback.Wait(TimeSpan.FromSeconds(2));
@@ -30,11 +31,14 @@ public sealed class PreviewTransportTests
     public async Task Playback_drops_late_snapshots_but_replays_the_latest_state_when_a_channel_opens()
     {
         var sent = new List<string>();
-        await using var transport = new PreviewTransport(_ => { }, (_, json) =>
-        {
-            sent.Add(json);
-            return 0;
-        });
+        await using var transport = new PreviewTransport(
+            _ => { },
+            (_, json) =>
+            {
+                sent.Add(json);
+                return 0;
+            }
+        );
         var old = new PreviewPlaybackState(1, "{\"type\":\"playback\",\"playing\":false,\"duration\":10}");
         var current = new PreviewPlaybackState(2, "{\"type\":\"playback\",\"playing\":false,\"duration\":60}");
         var next = new PreviewPlaybackState(3, "{\"type\":\"playback\",\"playing\":true,\"duration\":60}");
@@ -52,7 +56,11 @@ public sealed class PreviewTransportTests
         Assert.That(sent[^1], Is.EqualTo(old.Json), "Each viewer has its own publication order.");
         transport.Offer("phone", "replacement", Offer, false, [], false);
         transport.SendPlayback("phone", next);
-        Assert.That(sent[^1], Is.EqualTo(next.Json), "A replacement connection must receive the paused or playing state without waiting for another update.");
+        Assert.That(
+            sent[^1],
+            Is.EqualTo(next.Json),
+            "A replacement connection must receive the paused or playing state without waiting for another update."
+        );
     }
 
     [Test]
@@ -84,35 +92,36 @@ public sealed class PreviewTransportTests
         transport.AddCandidate("phone", "sdr", "invalid", "0");
     }
 
-    internal static readonly string Offer = """
-        v=0
-        o=- 1 1 IN IP4 127.0.0.1
-        s=-
-        t=0 0
-        a=group:BUNDLE 0 1 2
-        a=ice-ufrag:preview
-        a=ice-pwd:preview-test-password-123456
-        a=fingerprint:sha-256 AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA
-        a=setup:actpass
-        m=video 9 UDP/TLS/RTP/SAVPF 98
-        c=IN IP4 0.0.0.0
-        a=mid:0
-        a=recvonly
-        a=rtcp-mux
-        a=rtpmap:98 VP8/90000
-        a=rtcp-fb:98 nack
-        a=rtcp-fb:98 nack pli
-        a=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid
-        m=audio 9 UDP/TLS/RTP/SAVPF 109
-        c=IN IP4 0.0.0.0
-        a=mid:1
-        a=recvonly
-        a=rtcp-mux
-        a=rtpmap:109 opus/48000/2
-        a=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid
-        m=application 9 UDP/DTLS/SCTP webrtc-datachannel
-        c=IN IP4 0.0.0.0
-        a=mid:2
-        a=sctp-port:5000
-        """.Replace("\n", "\r\n") + "\r\n";
+    internal static readonly string Offer =
+        """
+            v=0
+            o=- 1 1 IN IP4 127.0.0.1
+            s=-
+            t=0 0
+            a=group:BUNDLE 0 1 2
+            a=ice-ufrag:preview
+            a=ice-pwd:preview-test-password-123456
+            a=fingerprint:sha-256 AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA
+            a=setup:actpass
+            m=video 9 UDP/TLS/RTP/SAVPF 98
+            c=IN IP4 0.0.0.0
+            a=mid:0
+            a=recvonly
+            a=rtcp-mux
+            a=rtpmap:98 VP8/90000
+            a=rtcp-fb:98 nack
+            a=rtcp-fb:98 nack pli
+            a=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid
+            m=audio 9 UDP/TLS/RTP/SAVPF 109
+            c=IN IP4 0.0.0.0
+            a=mid:1
+            a=recvonly
+            a=rtcp-mux
+            a=rtpmap:109 opus/48000/2
+            a=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid
+            m=application 9 UDP/DTLS/SCTP webrtc-datachannel
+            c=IN IP4 0.0.0.0
+            a=mid:2
+            a=sctp-port:5000
+            """.Replace("\n", "\r\n") + "\r\n";
 }

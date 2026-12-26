@@ -116,8 +116,8 @@ internal sealed class TwoMainWindows : IAsyncDisposable
         return copy;
     }
 
-    public static EditViewModel EditorOf(MainViewModel window)
-        => (EditViewModel)window.EditorService.SelectedTabItem.Value!.Context.Value;
+    public static EditViewModel EditorOf(MainViewModel window) =>
+        (EditViewModel)window.EditorService.SelectedTabItem.Value!.Context.Value;
 
     // Makes an edit in the scene that window shows. It is not saved.
     public static Scene Edit(MainViewModel window, int seconds)
@@ -128,7 +128,8 @@ internal sealed class TwoMainWindows : IAsyncDisposable
         return editor.Scene;
     }
 
-    public static MediaTime ReadDuration(Scene scene) => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value;
+    public static MediaTime ReadDuration(Scene scene) =>
+        CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value;
 
     public static string WriteImage(string directory, string name)
     {
@@ -148,7 +149,9 @@ internal sealed class TwoMainWindows : IAsyncDisposable
         source.ReadFrom(UriHelper.CreateFromPath(file));
         var element = new Element
         {
-            Uri = UriHelper.CreateFromPath(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm")),
+            Uri = UriHelper.CreateFromPath(
+                Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm")
+            ),
             Length = { Value = MediaTime.FromSeconds(1) },
         };
         element.AddObject(new SourceImage { Source = { Value = source } });

@@ -59,9 +59,7 @@ public abstract class RenderNode : IDisposable
     /// them here against <paramref name="preparation"/>. It runs once per request, before <see cref="Process"/>,
     /// however the node is reached, so an override that changes nothing must cost nothing.
     /// </remarks>
-    public virtual void PrepareForRequest(RenderNodePreparation preparation)
-    {
-    }
+    public virtual void PrepareForRequest(RenderNodePreparation preparation) { }
 
     public void Dispose()
     {
@@ -85,7 +83,5 @@ public abstract class RenderNode : IDisposable
             _clearedVersion = observedVersion;
     }
 
-    protected virtual void OnDispose(bool disposing)
-    {
-    }
+    protected virtual void OnDispose(bool disposing) { }
 }

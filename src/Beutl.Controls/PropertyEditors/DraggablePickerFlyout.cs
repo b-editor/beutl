@@ -1,8 +1,6 @@
 ﻿using System.ComponentModel;
-
 using Avalonia.Controls;
 using Avalonia.Input;
-
 using FluentAvalonia.Core;
 using FluentAvalonia.UI.Controls.Primitives;
 
@@ -21,10 +19,7 @@ public abstract class DraggablePickerFlyout<TPicker> : FAPickerFlyoutBase
 
     protected override Control CreatePresenter()
     {
-        var pfp = new SimpleColorPickerFlyoutPresenter()
-        {
-            Content = ColorPicker
-        };
+        var pfp = new SimpleColorPickerFlyoutPresenter() { Content = ColorPicker };
         pfp.Confirmed += OnFlyoutConfirmed;
         pfp.Dismissed += OnFlyoutDismissed;
         pfp.CloseClicked += OnFlyoutCloseClicked;

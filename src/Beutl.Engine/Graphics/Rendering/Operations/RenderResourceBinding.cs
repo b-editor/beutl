@@ -21,13 +21,11 @@ public readonly struct RenderResourceBinding
         _resource = resource;
     }
 
-    internal object SlotIdentity
-        => _slotIdentity
-           ?? throw new InvalidOperationException("The render resource binding is uninitialized.");
+    internal object SlotIdentity =>
+        _slotIdentity ?? throw new InvalidOperationException("The render resource binding is uninitialized.");
 
-    internal RenderResource Resource
-        => _resource
-           ?? throw new InvalidOperationException("The render resource binding is uninitialized.");
+    internal RenderResource Resource =>
+        _resource ?? throw new InvalidOperationException("The render resource binding is uninitialized.");
 
     internal bool IsInitialized => _slotIdentity is not null && _resource is not null;
 

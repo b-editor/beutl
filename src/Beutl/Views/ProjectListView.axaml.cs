@@ -20,12 +20,15 @@ public partial class ProjectListView : UserControl
     private ProjectListViewModel? _viewModel;
     private IDisposable? _expandedSubscription;
     private IDisposable? _widthSubscription;
+
     // An entry the list has just moved to another place, until its row shows there.
     private RecentProjectItem? _movedItem;
+
     // A press on the grip, until the button is up: where in the window it began and how wide the list was then.
     private bool _resizing;
     private double _resizeStartX;
     private double _resizeStartWidth;
+
     // The width the drag has given the list so far; null before it moves, and again once it has closed the pane.
     private double? _resizeWidth;
     private bool _resizeClosed;
@@ -48,9 +51,10 @@ public partial class ProjectListView : UserControl
     // from under it.
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        _movedItem = e.Action == NotifyCollectionChangedAction.Move && pane.IsEffectivelyVisible
-            ? e.NewItems?[0] as RecentProjectItem
-            : null;
+        _movedItem =
+            e.Action == NotifyCollectionChangedAction.Move && pane.IsEffectivelyVisible
+                ? e.NewItems?[0] as RecentProjectItem
+                : null;
         // Its row shows in the next layout, unless it lands out of view; scrolling to it later shows it at once.
         projectList.LayoutUpdated -= OnProjectListLayoutUpdated;
         if (_movedItem is not null)
@@ -133,15 +137,23 @@ public partial class ProjectListView : UserControl
         bool moving = pane.IsSet(WidthProperty);
         // Before it is first laid out, as when the window opens narrow, it takes its state at once, and so where
         // motion is reduced.
-        if (!animate || UiMotion.IsReduced(this) || TopLevel.GetTopLevel(this) is null || !IsLoaded
-            || (!moving && pane.IsVisible == expanded))
+        if (
+            !animate
+            || UiMotion.IsReduced(this)
+            || TopLevel.GetTopLevel(this) is null
+            || !IsLoaded
+            || (!moving && pane.IsVisible == expanded)
+        )
         {
             UiMotion.Cancel(pane);
             Settle(expanded);
             return;
         }
 
-        double from = !pane.IsVisible ? 0 : moving ? pane.Width : full;
+        double from =
+            !pane.IsVisible ? 0
+            : moving ? pane.Width
+            : full;
         double to = expanded ? full : 0;
         pane.Width = from;
         pane.IsVisible = true;
@@ -151,7 +163,8 @@ public partial class ProjectListView : UserControl
             pane,
             ExpandDuration * (Math.Abs(to - from) / full),
             progress => pane.Width = from + ((to - from) * progress),
-            () => Settle(expanded));
+            () => Settle(expanded)
+        );
     }
 
     private void Settle(bool expanded)
@@ -262,8 +275,10 @@ public partial class ProjectListView : UserControl
     // Shows the items that depend on whether the project is loaded, looked up as the menu opens.
     private void ItemMenu_Opening(object? sender, EventArgs e)
     {
-        if (sender is not FAMenuFlyout { Target.DataContext: RecentProjectItem item } menu
-            || DataContext is not ProjectListViewModel viewModel)
+        if (
+            sender is not FAMenuFlyout { Target.DataContext: RecentProjectItem item } menu
+            || DataContext is not ProjectListViewModel viewModel
+        )
         {
             return;
         }
@@ -286,7 +301,10 @@ public partial class ProjectListView : UserControl
 
     private async void OpenItem_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { DataContext: RecentProjectItem item } || DataContext is not ProjectListViewModel viewModel)
+        if (
+            sender is not Control { DataContext: RecentProjectItem item }
+            || DataContext is not ProjectListViewModel viewModel
+        )
             return;
 
         if (item.IsRemoteOnly)
@@ -321,8 +339,10 @@ public partial class ProjectListView : UserControl
 
     private async void CopyPath_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: RecentProjectItem { IsRemoteOnly: false } item }
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (
+            sender is Control { DataContext: RecentProjectItem { IsRemoteOnly: false } item }
+            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard
+        )
         {
             await clipboard.SetTextAsync(item.FullName);
         }
@@ -351,9 +371,11 @@ public partial class ProjectListView : UserControl
     // Enter or Space selects the focused entry, which switches to it as a click does.
     private void OnProjectListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key.ToNavigationDirection() is not { } direction
+        if (
+            e.Key.ToNavigationDirection() is not { } direction
             || !direction.IsDirectional()
-            || projectList.ItemsPanelRoot is not INavigableContainer panel)
+            || projectList.ItemsPanelRoot is not INavigableContainer panel
+        )
         {
             return;
         }
@@ -383,9 +405,9 @@ public partial class ProjectListView : UserControl
             next.Focus(NavigationMethod.Directional, e.KeyModifiers);
     }
 
-    private INotificationService Notifications
-        => (TopLevel.GetTopLevel(this)?.DataContext as MainViewModel)?.Services.GetService<INotificationService>()
-           ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
+    private INotificationService Notifications =>
+        (TopLevel.GetTopLevel(this)?.DataContext as MainViewModel)?.Services.GetService<INotificationService>()
+        ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     private async void CreateNewProject_Click(object? sender, RoutedEventArgs e)
     {

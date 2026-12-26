@@ -43,11 +43,7 @@ public sealed class TransparentMaterialTests
     [TestCase(1f)]
     public void Opacity_premultiplies_the_lit_color_over_the_background(float opacity)
     {
-        var material = new TransparentMaterial
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = opacity },
-        };
+        var material = new TransparentMaterial { Color = { Value = Colors.White }, Opacity = { Value = opacity } };
 
         byte[] pixels = RenderPlane(material, s_background, [], Colors.White, 1f, sampleCount: 1);
         Vector4 pixel = ReadCenter(pixels);
@@ -62,13 +58,19 @@ public sealed class TransparentMaterialTests
             if (opacity == 0f)
             {
                 Vector3 background = s_background.ToLinearPremultiplied().AsVector3();
-                Assert.That(Vector3.Distance(pixel.AsVector3(), background), Is.LessThan(0.03f),
-                    "At opacity 0 the material adds almost nothing.");
+                Assert.That(
+                    Vector3.Distance(pixel.AsVector3(), background),
+                    Is.LessThan(0.03f),
+                    "At opacity 0 the material adds almost nothing."
+                );
             }
             else if (opacity == 1f)
             {
-                Assert.That(Vector3.Distance(pixel.AsVector3(), Vector3.One), Is.LessThan(0.01f),
-                    "At opacity 1 the background is gone.");
+                Assert.That(
+                    Vector3.Distance(pixel.AsVector3(), Vector3.One),
+                    Is.LessThan(0.01f),
+                    "At opacity 1 the background is gone."
+                );
             }
 
             Assert.That(pixel.Y, Is.GreaterThanOrEqualTo(-0.01f));
@@ -126,8 +128,7 @@ public sealed class TransparentMaterialTests
         Vector4 pixel = ReadCenter(pixels);
         float premultiplied = alpha / 255f;
         var texColor = new Vector4(premultiplied, premultiplied, premultiplied, premultiplied);
-        Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.7f, Colors.White, 1f, texColor, [light]);
+        Vector4 expected = ExpectedOverBackground(material, s_background, 0.7f, Colors.White, 1f, texColor, [light]);
         TestContext.Out.WriteLine($"Map alpha {alpha}: pixel {pixel}, expected {expected}");
         Assert.Multiple(() =>
         {
@@ -138,8 +139,11 @@ public sealed class TransparentMaterialTests
             if (alpha == 0)
             {
                 Vector4 background = s_background.ToLinearPremultiplied();
-                Assert.That(pixel.X, Is.EqualTo(background.X).Within(0.001f),
-                    "Alpha 0 shows only the background even under a highlight.");
+                Assert.That(
+                    pixel.X,
+                    Is.EqualTo(background.X).Within(0.001f),
+                    "Alpha 0 shows only the background even under a highlight."
+                );
                 Assert.That(pixel.Y, Is.EqualTo(background.Y).Within(0.001f));
                 Assert.That(pixel.Z, Is.EqualTo(background.Z).Within(0.001f));
                 Assert.That(pixel.W, Is.EqualTo(1f).Within(0.001f));
@@ -170,16 +174,18 @@ public sealed class TransparentMaterialTests
 
         Vector3 HighlightAtOpacity(float opacity)
         {
-            var material = new TransparentMaterial
-            {
-                Color = { Value = Colors.White },
-                Opacity = { Value = opacity },
-            };
+            var material = new TransparentMaterial { Color = { Value = Colors.White }, Opacity = { Value = opacity } };
             Vector4 lit = ReadCenter(RenderPlane(material, s_background, [light], Colors.White, 1f, sampleCount: 1));
             Vector4 unlit = ReadCenter(RenderPlane(material, s_background, [], Colors.White, 1f, sampleCount: 1));
             Vector4 expectedUnlit = ExpectedOverBackground(material, s_background, opacity, Colors.White, 1f);
             Vector4 expectedLit = ExpectedOverBackground(
-                material, s_background, opacity, Colors.White, 1f, lights: [light]);
+                material,
+                s_background,
+                opacity,
+                Colors.White,
+                1f,
+                lights: [light]
+            );
             Assert.That(lit.X, Is.EqualTo(expectedLit.X).Within(0.01f));
             Assert.That(unlit.X, Is.EqualTo(expectedUnlit.X).Within(0.01f));
 
@@ -194,15 +200,23 @@ public sealed class TransparentMaterialTests
     [Test]
     public void Msaa_keeps_the_center_pixel()
     {
-        var material = new TransparentMaterial
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = 0.5f },
-        };
+        var material = new TransparentMaterial { Color = { Value = Colors.White }, Opacity = { Value = 0.5f } };
         (byte[] onePixel, int oneSamples) = RenderPlaneScene(
-            material, s_background, [], Colors.White, 1f, sampleCount: 1);
+            material,
+            s_background,
+            [],
+            Colors.White,
+            1f,
+            sampleCount: 1
+        );
         (byte[] fourPixels, int fourSamples) = RenderPlaneScene(
-            material, s_background, [], Colors.White, 1f, sampleCount: 4);
+            material,
+            s_background,
+            [],
+            Colors.White,
+            1f,
+            sampleCount: 4
+        );
         Assert.That(oneSamples, Is.EqualTo(1));
         Assert.That(fourSamples, Is.EqualTo(4));
 
@@ -221,22 +235,15 @@ public sealed class TransparentMaterialTests
     [Test]
     public void Double_sided_draws_a_pane_from_behind_and_one_sided_does_not()
     {
-        var material = new TransparentMaterial
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = 0.5f },
-        };
-        byte[] offPixels = RenderPlane(
-            material, s_background, [], Colors.White, 1f, sampleCount: 1, front: false);
+        var material = new TransparentMaterial { Color = { Value = Colors.White }, Opacity = { Value = 0.5f } };
+        byte[] offPixels = RenderPlane(material, s_background, [], Colors.White, 1f, sampleCount: 1, front: false);
         material.DoubleSided.Value = true;
-        byte[] onPixels = RenderPlane(
-            material, s_background, [], Colors.White, 1f, sampleCount: 1, front: false);
+        byte[] onPixels = RenderPlane(material, s_background, [], Colors.White, 1f, sampleCount: 1, front: false);
 
         Vector4 off = ReadCenter(offPixels);
         Vector4 on = ReadCenter(onPixels);
         Vector4 background = s_background.ToLinearPremultiplied();
-        Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.5f, Colors.White, 1f, back: true);
+        Vector4 expected = ExpectedOverBackground(material, s_background, 0.5f, Colors.White, 1f, back: true);
         TestContext.Out.WriteLine($"Behind: off {off}, on {on}, expected {expected}");
         Assert.Multiple(() =>
         {
@@ -274,8 +281,16 @@ public sealed class TransparentMaterialTests
             Intensity = { Value = 1f },
         };
         Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.4f, ambientColor, ambientIntensity, lights: [frontLight]);
-        TestContext.Out.WriteLine($"Front {front}, mirrored {mirrored}: plain {plain}, actual {actual}, expected {expected}");
+            material,
+            s_background,
+            0.4f,
+            ambientColor,
+            ambientIntensity,
+            lights: [frontLight]
+        );
+        TestContext.Out.WriteLine(
+            $"Front {front}, mirrored {mirrored}: plain {plain}, actual {actual}, expected {expected}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(actual.X, Is.EqualTo(plain.X).Within(0.01f), "red matches the plain front");
@@ -301,8 +316,15 @@ public sealed class TransparentMaterialTests
                 Intensity = { Value = 1f },
             };
             return RenderPlane(
-                material, s_background, [light], ambientColor, ambientIntensity,
-                sampleCount: 1, isFront, isMirrored);
+                material,
+                s_background,
+                [light],
+                ambientColor,
+                ambientIntensity,
+                sampleCount: 1,
+                isFront,
+                isMirrored
+            );
         }
     }
 
@@ -316,18 +338,15 @@ public sealed class TransparentMaterialTests
             renderer.Initialize(Size, Size);
             var composition = new CompositionContext(MediaTime.Zero);
             using var cameraResource = CreateCamera(composition, front: false);
-            var material = new TransparentMaterial
-            {
-                Color = { Value = Colors.White },
-                Opacity = { Value = 0.5f },
-            };
+            var material = new TransparentMaterial { Color = { Value = Colors.White }, Opacity = { Value = 0.5f } };
             using var materialResource = (TransparentMaterial.Resource)material.ToResource(composition);
-            using var nearResource = (Object3D.Resource)new Plane3D
-            {
-                Width = { Value = 2f },
-                Height = { Value = 2f },
-                Rotation = { Value = new Vector3(90, 0, 0) },
-            }.ToResource(composition);
+            using var nearResource = (Object3D.Resource)
+                new Plane3D
+                {
+                    Width = { Value = 2f },
+                    Height = { Value = 2f },
+                    Rotation = { Value = new Vector3(90, 0, 0) },
+                }.ToResource(composition);
             nearResource.Material = materialResource;
 
             var results = new List<byte[]>();
@@ -355,8 +374,11 @@ public sealed class TransparentMaterialTests
                 using var freshResource = (Object3D.Resource)freshPlane.ToResource(composition);
                 renderer.Render(composition, cameraResource, [freshResource], [], s_background, Colors.White, 1f);
                 byte[] expected = renderer.DownloadPixels();
-                Assert.That(actual, Is.EqualTo(expected),
-                    $"Frame doubleSided={doubleSided} must match a fresh material.");
+                Assert.That(
+                    actual,
+                    Is.EqualTo(expected),
+                    $"Frame doubleSided={doubleSided} must match a fresh material."
+                );
                 results.Add(actual);
             }
 
@@ -388,8 +410,7 @@ public sealed class TransparentMaterialTests
         var light = CreatePointLight(range: 2.5f);
 
         Vector4 actual = ReadCenter(RenderPlane(material, s_background, [light], Colors.White, 0.1f, sampleCount: 1));
-        Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.5f, Colors.White, 0.1f, lights: [light]);
+        Vector4 expected = ExpectedOverBackground(material, s_background, 0.5f, Colors.White, 0.1f, lights: [light]);
         AssertPixelMatchesFormula(actual, expected, "Point light");
     }
 
@@ -406,20 +427,34 @@ public sealed class TransparentMaterialTests
         PointLight3D outOfRange = CreatePointLight(range: 1.5f);
 
         Vector4 lit = ReadCenter(RenderPlane(material, s_background, [inRange], Colors.White, 0.1f, sampleCount: 1));
-        Vector4 unlit = ReadCenter(RenderPlane(material, s_background, [outOfRange], Colors.White, 0.1f, sampleCount: 1));
+        Vector4 unlit = ReadCenter(
+            RenderPlane(material, s_background, [outOfRange], Colors.White, 0.1f, sampleCount: 1)
+        );
         Vector4 expectedUnlit = ExpectedOverBackground(
-            material, s_background, 0.5f, Colors.White, 0.1f, lights: [outOfRange]);
-        Vector4 expectedUnlitWithoutLight = ExpectedOverBackground(
-            material, s_background, 0.5f, Colors.White, 0.1f);
+            material,
+            s_background,
+            0.5f,
+            Colors.White,
+            0.1f,
+            lights: [outOfRange]
+        );
+        Vector4 expectedUnlitWithoutLight = ExpectedOverBackground(material, s_background, 0.5f, Colors.White, 0.1f);
         TestContext.Out.WriteLine(
-            $"In range {lit}, out of range {unlit}, expected {expectedUnlit}, without light {expectedUnlitWithoutLight}");
+            $"In range {lit}, out of range {unlit}, expected {expectedUnlit}, without light {expectedUnlitWithoutLight}"
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(Vector3.Distance(lit.AsVector3(), unlit.AsVector3()), Is.GreaterThan(0.05f),
-                "The light in range must illuminate the pane.");
+            Assert.That(
+                Vector3.Distance(lit.AsVector3(), unlit.AsVector3()),
+                Is.GreaterThan(0.05f),
+                "The light in range must illuminate the pane."
+            );
             Assert.That(Vector4.Distance(unlit, expectedUnlit), Is.LessThan(0.01f), "out-of-range formula");
-            Assert.That(Vector4.Distance(unlit, expectedUnlitWithoutLight), Is.LessThan(0.01f),
-                "Beyond its range a light adds nothing.");
+            Assert.That(
+                Vector4.Distance(unlit, expectedUnlitWithoutLight),
+                Is.LessThan(0.01f),
+                "Beyond its range a light adds nothing."
+            );
         });
     }
 
@@ -427,7 +462,9 @@ public sealed class TransparentMaterialTests
     [TestCase(20f, true)]
     [TestCase(40f, false)]
     public void Spot_light_lights_the_center_fades_at_the_soft_edge_and_stops_outside_the_cone(
-        float angleDegrees, bool contributes)
+        float angleDegrees,
+        bool contributes
+    )
     {
         const float innerAngle = 10f;
         const float outerAngle = 30f;
@@ -453,20 +490,24 @@ public sealed class TransparentMaterialTests
         };
 
         Vector4 actual = ReadCenter(RenderPlane(material, s_background, [light], Colors.White, 0.1f, sampleCount: 1));
-        Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.5f, Colors.White, 0.1f, lights: [light]);
+        Vector4 expected = ExpectedOverBackground(material, s_background, 0.5f, Colors.White, 0.1f, lights: [light]);
         Vector4 unlit = ExpectedOverBackground(material, s_background, 0.5f, Colors.White, 0.1f);
-        TestContext.Out.WriteLine(
-            $"Spot {angleDegrees} degrees: pixel {actual}, expected {expected}, unlit {unlit}");
+        TestContext.Out.WriteLine($"Spot {angleDegrees} degrees: pixel {actual}, expected {expected}, unlit {unlit}");
         Assert.Multiple(() =>
         {
             AssertPixelChannels(actual, expected, "spot formula");
             if (contributes)
-                Assert.That(Vector3.Distance(actual.AsVector3(), unlit.AsVector3()), Is.GreaterThan(0.01f),
-                    "The light must contribute inside its cone.");
+                Assert.That(
+                    Vector3.Distance(actual.AsVector3(), unlit.AsVector3()),
+                    Is.GreaterThan(0.01f),
+                    "The light must contribute inside its cone."
+                );
             else
-                Assert.That(Vector3.Distance(actual.AsVector3(), unlit.AsVector3()), Is.LessThan(0.01f),
-                    "The light must add nothing outside its cone.");
+                Assert.That(
+                    Vector3.Distance(actual.AsVector3(), unlit.AsVector3()),
+                    Is.LessThan(0.01f),
+                    "The light must add nothing outside its cone."
+                );
         });
     }
 
@@ -496,10 +537,17 @@ public sealed class TransparentMaterialTests
             QuadraticAttenuation = { Value = 0.1f },
         };
 
-        Vector4 actual = ReadCenter(RenderPlane(
-            material, s_background, [directional, point], Colors.White, 0.1f, sampleCount: 1));
+        Vector4 actual = ReadCenter(
+            RenderPlane(material, s_background, [directional, point], Colors.White, 0.1f, sampleCount: 1)
+        );
         Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.4f, Colors.White, 0.1f, lights: [directional, point]);
+            material,
+            s_background,
+            0.4f,
+            Colors.White,
+            0.1f,
+            lights: [directional, point]
+        );
         AssertPixelMatchesFormula(actual, expected, "Two lights");
     }
 
@@ -531,10 +579,17 @@ public sealed class TransparentMaterialTests
             Intensity = { Value = 0.9f },
         };
 
-        Vector4 actual = ReadCenter(RenderPlane(
-            material, s_background, [red, green, blue], Colors.White, 0.1f, sampleCount: 1));
+        Vector4 actual = ReadCenter(
+            RenderPlane(material, s_background, [red, green, blue], Colors.White, 0.1f, sampleCount: 1)
+        );
         Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.5f, Colors.White, 0.1f, lights: [red, green, blue]);
+            material,
+            s_background,
+            0.5f,
+            Colors.White,
+            0.1f,
+            lights: [red, green, blue]
+        );
         AssertPixelMatchesFormula(actual, expected, "Three directional lights");
     }
 
@@ -550,25 +605,30 @@ public sealed class TransparentMaterialTests
         var lights = new List<Light3D>();
         for (int i = 0; i < 8; i++)
         {
-            lights.Add(new DirectionalLight3D
-            {
-                Direction = { Value = Vector3.Normalize(new Vector3(-0.7f + (0.2f * i), 0.3f * ((i % 3) - 1), 1f)) },
-                Color = { Value = Colors.White },
-                Intensity = { Value = 0.1f },
-            });
+            lights.Add(
+                new DirectionalLight3D
+                {
+                    Direction =
+                    {
+                        Value = Vector3.Normalize(new Vector3(-0.7f + (0.2f * i), 0.3f * ((i % 3) - 1), 1f)),
+                    },
+                    Color = { Value = Colors.White },
+                    Intensity = { Value = 0.1f },
+                }
+            );
         }
 
-        lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.UnitZ },
-            Color = { Value = Colors.White },
-            Intensity = { Value = 5f },
-        });
+        lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.UnitZ },
+                Color = { Value = Colors.White },
+                Intensity = { Value = 5f },
+            }
+        );
 
-        Vector4 actual = ReadCenter(RenderPlane(
-            material, s_background, lights, Colors.White, 0.05f, sampleCount: 1));
-        Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.5f, Colors.White, 0.05f, lights: lights);
+        Vector4 actual = ReadCenter(RenderPlane(material, s_background, lights, Colors.White, 0.05f, sampleCount: 1));
+        Vector4 expected = ExpectedOverBackground(material, s_background, 0.5f, Colors.White, 0.05f, lights: lights);
         TestContext.Out.WriteLine($"Nine lights: pixel {actual}, expected first eight {expected}");
         AssertPixelMatchesFormula(actual, expected, "Nine lights");
     }
@@ -591,32 +651,27 @@ public sealed class TransparentMaterialTests
             Intensity = { Value = 1f },
         };
 
-        Vector4 actual = ReadCenter(RenderPlane(
-            material, s_background, [light], Colors.White, 0.2f, sampleCount: 1));
-        Vector4 expected = ExpectedOverBackground(
-            material, s_background, 0.5f, Colors.White, 0.2f, lights: [light]);
+        Vector4 actual = ReadCenter(RenderPlane(material, s_background, [light], Colors.White, 0.2f, sampleCount: 1));
+        Vector4 expected = ExpectedOverBackground(material, s_background, 0.5f, Colors.White, 0.2f, lights: [light]);
         Vector4 withoutLight = ExpectedOverBackground(material, s_background, 0.5f, Colors.White, 0.2f);
-        TestContext.Out.WriteLine(
-            $"Behind light: pixel {actual}, expected {expected}, without light {withoutLight}");
+        TestContext.Out.WriteLine($"Behind light: pixel {actual}, expected {expected}, without light {withoutLight}");
         Assert.Multiple(() =>
         {
             AssertPixelChannels(actual, expected, "behind light formula");
-            Assert.That(Vector3.Distance(actual.AsVector3(), withoutLight.AsVector3()), Is.LessThan(0.01f),
-                "A light behind the pane must add neither diffuse light nor a highlight.");
+            Assert.That(
+                Vector3.Distance(actual.AsVector3(), withoutLight.AsVector3()),
+                Is.LessThan(0.01f),
+                "A light behind the pane must add neither diffuse light nor a highlight."
+            );
         });
     }
 
     [Test]
     public void Without_lights_or_ambient_only_the_background_shows_through_the_coverage()
     {
-        var material = new TransparentMaterial
-        {
-            Color = { Value = Colors.White },
-            Opacity = { Value = 0.5f },
-        };
+        var material = new TransparentMaterial { Color = { Value = Colors.White }, Opacity = { Value = 0.5f } };
 
-        Vector4 actual = ReadCenter(RenderPlane(
-            material, s_background, [], Colors.Black, 0f, sampleCount: 1));
+        Vector4 actual = ReadCenter(RenderPlane(material, s_background, [], Colors.Black, 0f, sampleCount: 1));
         Vector4 expected = ExpectedOverBackground(material, s_background, 0.5f, Colors.Black, 0f);
         AssertPixelMatchesFormula(actual, expected, "No light, no ambient");
 
@@ -662,21 +717,30 @@ public sealed class TransparentMaterialTests
             using var glassPane = (Object3D.Resource)MakePane(-0.6f, glassMaterial).ToResource(composition);
             using var opaquePane = (Object3D.Resource)MakePane(0.6f, opaqueMaterial).ToResource(composition);
 
-            renderer.Render(composition, camera, [glassPane, opaquePane], [lightResource],
-                Colors.Black, Colors.Black, 0f);
+            renderer.Render(
+                composition,
+                camera,
+                [glassPane, opaquePane],
+                [lightResource],
+                Colors.Black,
+                Colors.Black,
+                0f
+            );
             byte[] pixels = renderer.DownloadPixels();
             Vector4 glass = ReadPixel(pixels, Size, 45, Size / 2);
             Vector4 opaque = ReadPixel(pixels, Size, 83, Size / 2);
             float maxDifference = MathF.Max(
                 MathF.Abs(glass.X - opaque.X),
-                MathF.Max(MathF.Abs(glass.Y - opaque.Y), MathF.Abs(glass.Z - opaque.Z)));
+                MathF.Max(MathF.Abs(glass.Y - opaque.Y), MathF.Abs(glass.Z - opaque.Z))
+            );
             // At normal incidence and roughness 1, glass leaves its diffuse unattenuated and adds a Fresnel-scaled
             // Blinn-Phong highlight of f0; opaque PBR attenuates diffuse by (1 - f0) and adds f0 / 4 of GGX highlight.
             // The gap between 1 + f0 and 1 - f0 + f0 / 4 is 1.75 f0; allow up to 2 f0 for filtering and rounding.
             float f0 = FresnelF0(glassMaterial.IndexOfRefraction.Value);
             float tolerance = 2f * f0;
             TestContext.Out.WriteLine(
-                $"Glass {glass}, opaque {opaque}, max difference {maxDifference}, tolerance {tolerance}");
+                $"Glass {glass}, opaque {opaque}, max difference {maxDifference}, tolerance {tolerance}"
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(glass.X, Is.GreaterThan(0.5f), "glass is lit");
@@ -701,8 +765,7 @@ public sealed class TransparentMaterialTests
                 Opacity = { Value = 0.5f },
                 Roughness = { Value = 0.2f },
             };
-            using var sharedMaterialResource =
-                (TransparentMaterial.Resource)sharedMaterial.ToResource(composition);
+            using var sharedMaterialResource = (TransparentMaterial.Resource)sharedMaterial.ToResource(composition);
             using var leftShared = CreatePane(composition, -0.6f, sharedMaterialResource);
             using var rightShared = CreatePane(composition, 0.6f, sharedMaterialResource);
             Object3D.Resource[] sharedObjects = [leftShared, rightShared];
@@ -721,11 +784,9 @@ public sealed class TransparentMaterialTests
                     Color = { Value = color },
                     Intensity = { Value = intensity },
                 };
-                using var lightResource =
-                    (DirectionalLight3D.Resource)lightModel.ToResource(composition);
+                using var lightResource = (DirectionalLight3D.Resource)lightModel.ToResource(composition);
 
-                renderer.Render(composition, camera, sharedObjects, [lightResource],
-                    s_background, Colors.White, 0.1f);
+                renderer.Render(composition, camera, sharedObjects, [lightResource], s_background, Colors.White, 0.1f);
                 byte[] actual = renderer.DownloadPixels();
 
                 var freshLeftMaterial = new TransparentMaterial
@@ -740,32 +801,43 @@ public sealed class TransparentMaterialTests
                     Opacity = { Value = 0.5f },
                     Roughness = { Value = 0.2f },
                 };
-                using var freshLeftMaterialResource =
-                    (TransparentMaterial.Resource)freshLeftMaterial.ToResource(composition);
-                using var freshRightMaterialResource =
-                    (TransparentMaterial.Resource)freshRightMaterial.ToResource(composition);
+                using var freshLeftMaterialResource = (TransparentMaterial.Resource)
+                    freshLeftMaterial.ToResource(composition);
+                using var freshRightMaterialResource = (TransparentMaterial.Resource)
+                    freshRightMaterial.ToResource(composition);
                 using var freshLeft = CreatePane(composition, -0.6f, freshLeftMaterialResource);
                 using var freshRight = CreatePane(composition, 0.6f, freshRightMaterialResource);
-                renderer.Render(composition, camera, [freshLeft, freshRight], [lightResource],
-                    s_background, Colors.White, 0.1f);
+                renderer.Render(
+                    composition,
+                    camera,
+                    [freshLeft, freshRight],
+                    [lightResource],
+                    s_background,
+                    Colors.White,
+                    0.1f
+                );
                 byte[] expected = renderer.DownloadPixels();
 
-                Assert.That(actual, Is.EqualTo(expected),
-                    $"Frame with light direction {direction} must match fresh materials.");
+                Assert.That(
+                    actual,
+                    Is.EqualTo(expected),
+                    $"Frame with light direction {direction} must match fresh materials."
+                );
             }
         });
     }
 
-    private static PointLight3D CreatePointLight(float range) => new()
-    {
-        Position = { Value = new Vector3(0f, 0f, -2f) },
-        Color = { Value = Color.FromRgb(255, 200, 120) },
-        Intensity = { Value = 0.8f },
-        Range = { Value = range },
-        ConstantAttenuation = { Value = 1f },
-        LinearAttenuation = { Value = 0.5f },
-        QuadraticAttenuation = { Value = 0.25f },
-    };
+    private static PointLight3D CreatePointLight(float range) =>
+        new()
+        {
+            Position = { Value = new Vector3(0f, 0f, -2f) },
+            Color = { Value = Color.FromRgb(255, 200, 120) },
+            Intensity = { Value = 0.8f },
+            Range = { Value = range },
+            ConstantAttenuation = { Value = 1f },
+            LinearAttenuation = { Value = 0.5f },
+            QuadraticAttenuation = { Value = 0.25f },
+        };
 
     private static void AssertPixelMatchesFormula(Vector4 actual, Vector4 expected, string label)
     {
@@ -784,17 +856,21 @@ public sealed class TransparentMaterialTests
         });
     }
 
-    private static Plane3D MakePane(float x, Material3D material) => new()
-    {
-        Width = { Value = 0.8f },
-        Height = { Value = 2f },
-        Position = { Value = new Vector3(x, 0f, 0f) },
-        Rotation = { Value = new Vector3(90f, 0f, 0f) },
-        Material = { Value = material },
-    };
+    private static Plane3D MakePane(float x, Material3D material) =>
+        new()
+        {
+            Width = { Value = 0.8f },
+            Height = { Value = 2f },
+            Position = { Value = new Vector3(x, 0f, 0f) },
+            Rotation = { Value = new Vector3(90f, 0f, 0f) },
+            Material = { Value = material },
+        };
 
     private static Object3D.Resource CreatePane(
-        CompositionContext composition, float x, Material3D.Resource materialResource)
+        CompositionContext composition,
+        float x,
+        Material3D.Resource materialResource
+    )
     {
         var pane = new Plane3D
         {
@@ -816,10 +892,19 @@ public sealed class TransparentMaterialTests
         float ambientIntensity,
         int sampleCount,
         bool front = true,
-        bool mirrored = false)
+        bool mirrored = false
+    )
     {
         return RenderPlaneScene(
-            material, background, lights, ambientColor, ambientIntensity, sampleCount, front, mirrored).Pixels;
+            material,
+            background,
+            lights,
+            ambientColor,
+            ambientIntensity,
+            sampleCount,
+            front,
+            mirrored
+        ).Pixels;
     }
 
     private (byte[] Pixels, int Samples) RenderPlaneScene(
@@ -830,7 +915,8 @@ public sealed class TransparentMaterialTests
         float ambientIntensity,
         int sampleCount,
         bool front = true,
-        bool mirrored = false)
+        bool mirrored = false
+    )
     {
         var plane = new Plane3D
         {
@@ -852,8 +938,15 @@ public sealed class TransparentMaterialTests
             {
                 foreach (Light3D light in lights)
                     lightResources.Add((Light3D.Resource)light.ToResource(composition));
-                renderer.Render(composition, cameraResource, [planeResource], lightResources,
-                    background, ambientColor, ambientIntensity);
+                renderer.Render(
+                    composition,
+                    cameraResource,
+                    [planeResource],
+                    lightResources,
+                    background,
+                    ambientColor,
+                    ambientIntensity
+                );
                 return (renderer.DownloadPixels(), renderer.SampleCount);
             }
             finally
@@ -889,7 +982,8 @@ public sealed class TransparentMaterialTests
         bool back = false,
         Vector4? environmentIrradiance = null,
         Vector3? environmentReflection = null,
-        float environmentIntensity = 0f)
+        float environmentIntensity = 0f
+    )
     {
         Vector4 baseColor = material.Color.Value.ToLinearPremultiplied();
         if (texColor is { } texture)
@@ -928,9 +1022,13 @@ public sealed class TransparentMaterialTests
                     if (distance > data.Range)
                         continue;
                     toLight = lightToFrag / distance;
-                    float attenuation = 1f / (data.ConstantAttenuation
-                        + (data.LinearAttenuation * distance)
-                        + (data.QuadraticAttenuation * distance * distance));
+                    float attenuation =
+                        1f
+                        / (
+                            data.ConstantAttenuation
+                            + (data.LinearAttenuation * distance)
+                            + (data.QuadraticAttenuation * distance * distance)
+                        );
                     float spotEffect = 1f;
                     if (data.Type == (int)LightType.Spot)
                     {
@@ -958,8 +1056,9 @@ public sealed class TransparentMaterialTests
         Vector3 ambient = baseRgb * ambientColorLinear;
         if (environmentIrradiance is { } irradiance)
         {
-            ambient = baseRgb * ((irradiance.AsVector3() * environmentIntensity)
-                + (ambientColorLinear * (1f - irradiance.W)));
+            ambient =
+                baseRgb
+                * ((irradiance.AsVector3() * environmentIntensity) + (ambientColorLinear * (1f - irradiance.W)));
         }
 
         Vector3 reflection = Vector3.Zero;
@@ -975,58 +1074,60 @@ public sealed class TransparentMaterialTests
         float alpha = coverage * baseColor.W;
         return new Vector4(
             lit + (backgroundColor.AsVector3() * (1f - alpha)),
-            alpha + (backgroundColor.W * (1f - alpha)));
+            alpha + (backgroundColor.W * (1f - alpha))
+        );
     }
 
-    private static LightData ToLightData(Light3D light) => light switch
-    {
-        DirectionalLight3D directional => new LightData
+    private static LightData ToLightData(Light3D light) =>
+        light switch
         {
-            PositionOrDirection = LightData.NormalizeDirection(directional.Direction.Value),
-            Type = (int)LightType.Directional,
-            Color = directional.Color.Value.ToLinearPremultiplied().AsVector3(),
-            Intensity = directional.Intensity.Value,
-            Direction = Vector3.Zero,
-            Range = float.MaxValue,
-            ConstantAttenuation = 1f,
-            LinearAttenuation = 0f,
-            QuadraticAttenuation = 0f,
-            InnerCutoff = 0f,
-            OuterCutoff = 0f,
-            ShadowIndex = -1,
-        },
-        PointLight3D point => new LightData
-        {
-            PositionOrDirection = point.Position.Value,
-            Type = (int)LightType.Point,
-            Color = point.Color.Value.ToLinearPremultiplied().AsVector3(),
-            Intensity = point.Intensity.Value,
-            Direction = Vector3.Zero,
-            Range = point.Range.Value,
-            ConstantAttenuation = point.ConstantAttenuation.Value,
-            LinearAttenuation = point.LinearAttenuation.Value,
-            QuadraticAttenuation = point.QuadraticAttenuation.Value,
-            InnerCutoff = 0f,
-            OuterCutoff = 0f,
-            ShadowIndex = -1,
-        },
-        SpotLight3D spot => new LightData
-        {
-            PositionOrDirection = spot.Position.Value,
-            Type = (int)LightType.Spot,
-            Color = spot.Color.Value.ToLinearPremultiplied().AsVector3(),
-            Intensity = spot.Intensity.Value,
-            Direction = LightData.NormalizeDirection(spot.Direction.Value),
-            Range = spot.Range.Value,
-            ConstantAttenuation = spot.ConstantAttenuation.Value,
-            LinearAttenuation = spot.LinearAttenuation.Value,
-            QuadraticAttenuation = spot.QuadraticAttenuation.Value,
-            InnerCutoff = MathF.Cos(spot.InnerConeAngle.Value * MathF.PI / 180f),
-            OuterCutoff = MathF.Cos(spot.OuterConeAngle.Value * MathF.PI / 180f),
-            ShadowIndex = -1,
-        },
-        _ => throw new ArgumentOutOfRangeException(nameof(light)),
-    };
+            DirectionalLight3D directional => new LightData
+            {
+                PositionOrDirection = LightData.NormalizeDirection(directional.Direction.Value),
+                Type = (int)LightType.Directional,
+                Color = directional.Color.Value.ToLinearPremultiplied().AsVector3(),
+                Intensity = directional.Intensity.Value,
+                Direction = Vector3.Zero,
+                Range = float.MaxValue,
+                ConstantAttenuation = 1f,
+                LinearAttenuation = 0f,
+                QuadraticAttenuation = 0f,
+                InnerCutoff = 0f,
+                OuterCutoff = 0f,
+                ShadowIndex = -1,
+            },
+            PointLight3D point => new LightData
+            {
+                PositionOrDirection = point.Position.Value,
+                Type = (int)LightType.Point,
+                Color = point.Color.Value.ToLinearPremultiplied().AsVector3(),
+                Intensity = point.Intensity.Value,
+                Direction = Vector3.Zero,
+                Range = point.Range.Value,
+                ConstantAttenuation = point.ConstantAttenuation.Value,
+                LinearAttenuation = point.LinearAttenuation.Value,
+                QuadraticAttenuation = point.QuadraticAttenuation.Value,
+                InnerCutoff = 0f,
+                OuterCutoff = 0f,
+                ShadowIndex = -1,
+            },
+            SpotLight3D spot => new LightData
+            {
+                PositionOrDirection = spot.Position.Value,
+                Type = (int)LightType.Spot,
+                Color = spot.Color.Value.ToLinearPremultiplied().AsVector3(),
+                Intensity = spot.Intensity.Value,
+                Direction = LightData.NormalizeDirection(spot.Direction.Value),
+                Range = spot.Range.Value,
+                ConstantAttenuation = spot.ConstantAttenuation.Value,
+                LinearAttenuation = spot.LinearAttenuation.Value,
+                QuadraticAttenuation = spot.QuadraticAttenuation.Value,
+                InnerCutoff = MathF.Cos(spot.InnerConeAngle.Value * MathF.PI / 180f),
+                OuterCutoff = MathF.Cos(spot.OuterConeAngle.Value * MathF.PI / 180f),
+                ShadowIndex = -1,
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(light)),
+        };
 
     private static Vector2 EnvironmentBrdf(float roughness, float nDotV)
     {
@@ -1049,28 +1150,30 @@ public sealed class TransparentMaterialTests
     {
         ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
         int i = (y * width + x) * 4;
-        return new Vector4(
-            (float)values[i], (float)values[i + 1], (float)values[i + 2], (float)values[i + 3]);
+        return new Vector4((float)values[i], (float)values[i + 1], (float)values[i + 2], (float)values[i + 3]);
     }
 
-    private ImageTextureSource CreateMap(
-        string name, int width, int height, (byte R, byte G, byte B, byte A)[] pixels)
+    private ImageTextureSource CreateMap(string name, int width, int height, (byte R, byte G, byte B, byte A)[] pixels)
     {
         return CreateMap(name, width, height, (x, y) => pixels[y * width + x]);
     }
 
     private ImageTextureSource CreateMap(
-        string name, int width, int height, Func<int, int, (byte R, byte G, byte B, byte A)> pixelAt)
+        string name,
+        int width,
+        int height,
+        Func<int, int, (byte R, byte G, byte B, byte A)> pixelAt
+    )
     {
         string path = Path.Combine(_directory.FullName, name);
         using (var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
         {
             for (int y = 0; y < height; y++)
-                for (int x = 0; x < width; x++)
-                {
-                    var p = pixelAt(x, y);
-                    bitmap.SetPixel(x, y, new SKColor(p.R, p.G, p.B, p.A));
-                }
+            for (int x = 0; x < width; x++)
+            {
+                var p = pixelAt(x, y);
+                bitmap.SetPixel(x, y, new SKColor(p.R, p.G, p.B, p.A));
+            }
             using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
             using FileStream stream = File.Create(path);
             data.SaveTo(stream);

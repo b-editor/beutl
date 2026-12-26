@@ -53,7 +53,7 @@ internal sealed partial class AgentPermissionCard : UserControl
             Key.Down => Math.Min(item.Options.Count - 1, item.SelectedIndex + 1),
             >= Key.D1 and <= Key.D3 => e.Key - Key.D1,
             >= Key.NumPad1 and <= Key.NumPad3 => e.Key - Key.NumPad1,
-            _ => -1
+            _ => -1,
         };
         if (index >= 0 && index < item.Options.Count)
         {
@@ -64,9 +64,11 @@ internal sealed partial class AgentPermissionCard : UserControl
 
     private void OnOptionDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (DataContext is AgentPermissionItem { IsPending: true } item
+        if (
+            DataContext is AgentPermissionItem { IsPending: true } item
             && e.Source is Visual visual
-            && visual.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is AgentPermissionChoice choice)
+            && visual.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is AgentPermissionChoice choice
+        )
         {
             item.SelectedIndex = choice.Number - 1;
             item.SubmitSelected();

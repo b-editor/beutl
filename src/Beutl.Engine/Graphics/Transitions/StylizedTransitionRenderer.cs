@@ -21,11 +21,16 @@ internal enum TransitionStyle
 internal static class StylizedTransitionRenderer
 {
     public static void Draw(
-        ClipTransitionContext context, TransitionStyle style, float strength,
-        ClipTransitionDirection direction = ClipTransitionDirection.LeftToRight, bool zoomOut = false,
-        GradientSpreadMethod tileMode = GradientSpreadMethod.Decal)
+        ClipTransitionContext context,
+        TransitionStyle style,
+        float strength,
+        ClipTransitionDirection direction = ClipTransitionDirection.LeftToRight,
+        bool zoomOut = false,
+        GradientSpreadMethod tileMode = GradientSpreadMethod.Decal
+    )
     {
-        if (context.DrawSettledSide()) return;
+        if (context.DrawSettledSide())
+            return;
 
         strength = float.IsFinite(strength) ? Math.Clamp(strength / 100, 0, 1) : 0;
         if (strength == 0)
@@ -38,20 +43,52 @@ internal static class StylizedTransitionRenderer
         StyleInfo info = GetStyleInfo(style);
         float blend = SmoothStep(info.BlendStart, info.BlendEnd, progress);
         Vector travel = ClipTransitionContext.GetDirection(direction);
-        var state = new ShaderState(style, context.Graphics.Size, progress, strength, false, new Vector2(travel.X, travel.Y), zoomOut, tileMode);
+        var state = new ShaderState(
+            style,
+            context.Graphics.Size,
+            progress,
+            strength,
+            false,
+            new Vector2(travel.X, travel.Y),
+            zoomOut,
+            tileMode
+        );
         using (context.PushIsolation())
         {
             DrawSide(context, context.From, state, info.SelfWeighted ? 1 : 1 - blend, BlendMode.SrcOver);
-            DrawSide(context, context.To, state with { Incoming = true }, info.SelfWeighted ? 1 : blend, BlendMode.Plus);
+            DrawSide(
+                context,
+                context.To,
+                state with
+                {
+                    Incoming = true,
+                },
+                info.SelfWeighted ? 1 : blend,
+                BlendMode.Plus
+            );
         }
     }
 
     public static void DrawZoomSide(
-        ClipTransitionContext context, IReadOnlyList<Drawable.Resource> drawables,
-        float scale, float weight, BlendMode blendMode, GradientSpreadMethod tileMode)
+        ClipTransitionContext context,
+        IReadOnlyList<Drawable.Resource> drawables,
+        float scale,
+        float weight,
+        BlendMode blendMode,
+        GradientSpreadMethod tileMode
+    )
     {
-        var state = new ShaderState(TransitionStyle.CrossZoom, context.Graphics.Size, context.Progress,
-            0, false, Vector2.Zero, false, tileMode, scale);
+        var state = new ShaderState(
+            TransitionStyle.CrossZoom,
+            context.Graphics.Size,
+            context.Progress,
+            0,
+            false,
+            Vector2.Zero,
+            false,
+            tileMode,
+            scale
+        );
         DrawSide(context, drawables, state, weight, blendMode);
     }
 
@@ -62,16 +99,25 @@ internal static class StylizedTransitionRenderer
     }
 
     private static void DrawSide(
-        ClipTransitionContext context, IReadOnlyList<Drawable.Resource> drawables,
-        ShaderState state, float weight, BlendMode blendMode)
+        ClipTransitionContext context,
+        IReadOnlyList<Drawable.Resource> drawables,
+        ShaderState state,
+        float weight,
+        BlendMode blendMode
+    )
     {
-        if (drawables.Count == 0 || weight <= 0) return;
+        if (drawables.Count == 0 || weight <= 0)
+            return;
 
         using (context.Graphics.PushBlendMode(blendMode))
         using (context.Graphics.PushOpacity(weight))
-        using (context.Graphics.PushNode(
-                   state, static value => new TransitionShaderNode(value),
-                   static (node, value) => node.Update(value)))
+        using (
+            context.Graphics.PushNode(
+                state,
+                static value => new TransitionShaderNode(value),
+                static (node, value) => node.Update(value)
+            )
+        )
         using (context.Graphics.PushClip(new Rect(state.Size)))
         {
             foreach (Drawable.Resource drawable in drawables)
@@ -80,30 +126,80 @@ internal static class StylizedTransitionRenderer
     }
 
     private readonly record struct ShaderState(
-        TransitionStyle Style, Size Size, float Progress, float Strength, bool Incoming, Vector2 Direction, bool ZoomOut,
-        GradientSpreadMethod TileMode, float Scale = 1);
+        TransitionStyle Style,
+        Size Size,
+        float Progress,
+        float Strength,
+        bool Incoming,
+        Vector2 Direction,
+        bool ZoomOut,
+        GradientSpreadMethod TileMode,
+        float Scale = 1
+    );
 
     // A style's shader, the progress window over which the incoming side takes over, whether the shader weights
     // the two sides itself, and the uniforms it declares beyond the common ones.
     private readonly record struct StyleInfo(
-        SkslSource Source, float BlendStart, float BlendEnd, bool SelfWeighted, bool UsesDirection, bool UsesTileMode,
-        bool UsesScale);
+        SkslSource Source,
+        float BlendStart,
+        float BlendEnd,
+        bool SelfWeighted,
+        bool UsesDirection,
+        bool UsesTileMode,
+        bool UsesScale
+    );
 
-    private static StyleInfo GetStyleInfo(TransitionStyle style) => style switch
-    {
-        TransitionStyle.ZoomBlur => new(s_zoomBlurSource, 0.35f, 0.65f, SelfWeighted: false,
-            UsesDirection: false, UsesTileMode: true, UsesScale: false),
-        TransitionStyle.WhipPan => new(s_whipPanSource, 0.35f, 0.65f, SelfWeighted: false,
-            UsesDirection: true, UsesTileMode: false, UsesScale: false),
-        // The cut varies by scan band, so the shader applies complementary weights itself.
-        TransitionStyle.Glitch => new(s_glitchSource, 0.35f, 0.65f, SelfWeighted: true,
-            UsesDirection: false, UsesTileMode: false, UsesScale: false),
-        TransitionStyle.LightLeak => new(s_lightLeakSource, 0.45f, 0.55f, SelfWeighted: false,
-            UsesDirection: false, UsesTileMode: false, UsesScale: false),
-        TransitionStyle.CrossZoom => new(s_crossZoomSource, 0.35f, 0.65f, SelfWeighted: false,
-            UsesDirection: false, UsesTileMode: true, UsesScale: true),
-        _ => throw new ArgumentOutOfRangeException(nameof(style), style, null),
-    };
+    private static StyleInfo GetStyleInfo(TransitionStyle style) =>
+        style switch
+        {
+            TransitionStyle.ZoomBlur => new(
+                s_zoomBlurSource,
+                0.35f,
+                0.65f,
+                SelfWeighted: false,
+                UsesDirection: false,
+                UsesTileMode: true,
+                UsesScale: false
+            ),
+            TransitionStyle.WhipPan => new(
+                s_whipPanSource,
+                0.35f,
+                0.65f,
+                SelfWeighted: false,
+                UsesDirection: true,
+                UsesTileMode: false,
+                UsesScale: false
+            ),
+            // The cut varies by scan band, so the shader applies complementary weights itself.
+            TransitionStyle.Glitch => new(
+                s_glitchSource,
+                0.35f,
+                0.65f,
+                SelfWeighted: true,
+                UsesDirection: false,
+                UsesTileMode: false,
+                UsesScale: false
+            ),
+            TransitionStyle.LightLeak => new(
+                s_lightLeakSource,
+                0.45f,
+                0.55f,
+                SelfWeighted: false,
+                UsesDirection: false,
+                UsesTileMode: false,
+                UsesScale: false
+            ),
+            TransitionStyle.CrossZoom => new(
+                s_crossZoomSource,
+                0.35f,
+                0.65f,
+                SelfWeighted: false,
+                UsesDirection: false,
+                UsesTileMode: true,
+                UsesScale: true
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(style), style, null),
+        };
 
     private sealed class TransitionShaderNode(ShaderState state) : ContainerRenderNode
     {
@@ -111,7 +207,8 @@ internal static class StylizedTransitionRenderer
 
         public bool Update(ShaderState value)
         {
-            if (_state == value) return false;
+            if (_state == value)
+                return false;
             _state = value;
             MarkChanged();
             return true;
@@ -119,7 +216,8 @@ internal static class StylizedTransitionRenderer
 
         public override void Process(RenderNodeContext context)
         {
-            if (context.Inputs.Count == 0) return;
+            if (context.Inputs.Count == 0)
+                return;
 
             ShaderState value = _state;
             StyleInfo info = GetStyleInfo(value.Style);
@@ -131,8 +229,12 @@ internal static class StylizedTransitionRenderer
                 bindings =>
                 {
                     bindings.Uniform("resolution", Vector2.Zero, static (writer, _, execution) =>
-                        writer.Set(new Vector2(execution.SemanticOutputSize.Width, execution.SemanticOutputSize.Height)));
-                    bindings.Uniform("parameters", new Vector4(value.Progress, value.Strength, value.Incoming ? 1 : 0, value.ZoomOut ? -1 : 1));
+                        writer.Set(new Vector2(execution.SemanticOutputSize.Width, execution.SemanticOutputSize.Height))
+                    );
+                    bindings.Uniform(
+                        "parameters",
+                        new Vector4(value.Progress, value.Strength, value.Incoming ? 1 : 0, value.ZoomOut ? -1 : 1)
+                    );
                     if (info.UsesDirection)
                         bindings.Uniform("direction", value.Direction);
                     if (info.UsesTileMode)
@@ -141,7 +243,8 @@ internal static class StylizedTransitionRenderer
                         bindings.Uniform("scale", value.Scale);
                 },
                 SKShaderTileMode.Decal,
-                hitTest: RenderHitTestContract.OutputBounds);
+                hitTest: RenderHitTestContract.OutputBounds
+            );
             context.Publish(context.Shader(input, shader));
         }
     }
@@ -175,7 +278,10 @@ internal static class StylizedTransitionRenderer
         }
         """;
 
-    private static readonly SkslSource s_zoomBlurSource = new(CommonSource + ZoomSamplingSource + """
+    private static readonly SkslSource s_zoomBlurSource = new(
+        CommonSource
+            + ZoomSamplingSource
+            + """
 
             half4 main(float2 coord) {
                 float p = parameters.x;
@@ -197,9 +303,13 @@ internal static class StylizedTransitionRenderer
                 }
                 return color / half(total);
             }
-            """, ShaderDescriptionKind.WholeSource);
+            """,
+        ShaderDescriptionKind.WholeSource
+    );
 
-    private static readonly SkslSource s_whipPanSource = new(CommonSource + """
+    private static readonly SkslSource s_whipPanSource = new(
+        CommonSource
+            + """
 
             uniform float2 direction;
             half4 main(float2 coord) {
@@ -215,9 +325,13 @@ internal static class StylizedTransitionRenderer
                 }
                 return color / 24.0;
             }
-            """, ShaderDescriptionKind.WholeSource);
+            """,
+        ShaderDescriptionKind.WholeSource
+    );
 
-    private static readonly SkslSource s_glitchSource = new(CommonSource + """
+    private static readonly SkslSource s_glitchSource = new(
+        CommonSource
+            + """
 
             float noise(float2 value) {
                 return fract(sin(dot(value, float2(127.1, 311.7))) * 43758.5453);
@@ -246,9 +360,13 @@ internal static class StylizedTransitionRenderer
                 float weight = parameters.z > 0.5 ? cut : 1.0 - cut;
                 return half4(half3(straight * float(green.a) * scan), green.a) * half(weight);
             }
-            """, ShaderDescriptionKind.WholeSource);
+            """,
+        ShaderDescriptionKind.WholeSource
+    );
 
-    private static readonly SkslSource s_lightLeakSource = new(CommonSource + """
+    private static readonly SkslSource s_lightLeakSource = new(
+        CommonSource
+            + """
 
             half4 main(float2 coord) {
                 half4 color = src.eval(coord);
@@ -268,13 +386,20 @@ internal static class StylizedTransitionRenderer
                 // Light changes the existing pixels' color, never the transparency of an empty clip.
                 return half4(mix(color.rgb, half3(color.a), half3(glow)), color.a);
             }
-            """, ShaderDescriptionKind.WholeSource);
+            """,
+        ShaderDescriptionKind.WholeSource
+    );
 
-    private static readonly SkslSource s_crossZoomSource = new(CommonSource + ZoomSamplingSource + """
+    private static readonly SkslSource s_crossZoomSource = new(
+        CommonSource
+            + ZoomSamplingSource
+            + """
 
             uniform float scale;
             half4 main(float2 coord) {
                 return sampleZoomFrame(0.5 + (coord / resolution - 0.5) / scale);
             }
-            """, ShaderDescriptionKind.WholeSource);
+            """,
+        ShaderDescriptionKind.WholeSource
+    );
 }

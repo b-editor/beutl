@@ -25,7 +25,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public class NodeGraphDragTests
 {
-    public enum DragEnd { CaptureLoss, Playback, Escape, Undo }
+    public enum DragEnd
+    {
+        CaptureLoss,
+        Playback,
+        Escape,
+        Undo,
+    }
 
     [AvaloniaTest]
     [TestCase(false, false)]
@@ -39,8 +45,12 @@ public class NodeGraphDragTests
         using var scope = PortScope.Create(source, output, other);
         using var feedback = new HapticFeedbackRecorder();
         Point start = scope.Socket(source.Output).TranslatePoint(new Point(5, 5), scope.Window)!.Value;
-        Point target = scope.Socket(valid ? output.InputPort : other.Output).TranslatePoint(new Point(5, 5), scope.Window)!.Value;
-        if (reverse) (start, target) = (target, start);
+        Point target = scope
+            .Socket(valid ? output.InputPort : other.Output)
+            .TranslatePoint(new Point(5, 5), scope.Window)!
+            .Value;
+        if (reverse)
+            (start, target) = (target, start);
         scope.Window.MouseMove(target);
         Assert.That(feedback.Pulses, Is.Empty, "Hover without dragging stays silent.");
         scope.Window.MouseMove(start);
@@ -79,8 +89,12 @@ public class NodeGraphDragTests
         scope.Graph.Connect(target.InputPort, first.Output);
         scope.History.Commit();
         HeadlessTestHelpers.Render(3);
-        NodePortPoint slot = scope.View.GetVisualDescendants().OfType<NodePortPoint>()
-            .Single(p => p.Tag is ConnectionViewModel && p.DataContext is NodePortViewModel vm && vm.Model == target.InputPort);
+        NodePortPoint slot = scope
+            .View.GetVisualDescendants()
+            .OfType<NodePortPoint>()
+            .Single(p =>
+                p.Tag is ConnectionViewModel && p.DataContext is NodePortViewModel vm && vm.Model == target.InputPort
+            );
         NodePortPoint placeholder = scope.Socket(target.InputPort);
         using var feedback = new HapticFeedbackRecorder();
         Point start = scope.Socket(source.Output).TranslatePoint(new Point(5, 5), scope.Window)!.Value;
@@ -101,7 +115,10 @@ public class NodeGraphDragTests
 
         void Hover(NodePortPoint point, int pulses)
         {
-            scope.Window.MouseMove(point.TranslatePoint(new Point(5, 5), scope.Window)!.Value, RawInputModifiers.LeftMouseButton);
+            scope.Window.MouseMove(
+                point.TranslatePoint(new Point(5, 5), scope.Window)!.Value,
+                RawInputModifiers.LeftMouseButton
+            );
             Assert.That(feedback.Pulses, Has.Count.EqualTo(pulses));
             Assert.That(scope.Graph.AllConnections, Has.Count.EqualTo(1), "Hover must not change the graph.");
         }
@@ -194,8 +211,14 @@ public class NodeGraphDragTests
         scope.Graph.Connect(target.InputPort, first.Output);
         scope.History.Commit();
         HeadlessTestHelpers.Render(3);
-        NodePortPoint slot = scope.View.GetVisualDescendants().OfType<NodePortPoint>()
-            .Single(p => p.Tag is ConnectionViewModel && p.DataContext is InputPortViewModel input && input.Model == target.InputPort);
+        NodePortPoint slot = scope
+            .View.GetVisualDescendants()
+            .OfType<NodePortPoint>()
+            .Single(p =>
+                p.Tag is ConnectionViewModel
+                && p.DataContext is InputPortViewModel input
+                && input.Model == target.InputPort
+            );
         Point start = slot.TranslatePoint(new Point(5, 5), scope.Window)!.Value;
 
         scope.Window.MouseMove(start);
@@ -214,8 +237,11 @@ public class NodeGraphDragTests
         }
 
         Hover(scope.OnRow(third.Output, 0.5), scope.PortCenter(third.Output), "Another output");
-        Assert.That(Point.Distance(scope.Wire().StartPoint, scope.ToCanvas(start)), Is.LessThan(0.01),
-            "An input's wire starts at the input, as a connection's does.");
+        Assert.That(
+            Point.Distance(scope.Wire().StartPoint, scope.ToCanvas(start)),
+            Is.LessThan(0.01),
+            "An input's wire starts at the input, as a connection's does."
+        );
         Hover(OnRow(first.Output, out Point feeding), feeding, "The output that already feeds the slot");
         Hover(OnRow(third.InputPort, out Point input), input, "An input");
         Hover(OnRow(target.Output, out Point cycle), cycle, "An output that would close a cycle");
@@ -261,8 +287,12 @@ public class NodeGraphDragTests
         scope.Graph.Connect(target.InputPort, first.Output);
         scope.History.Commit();
         HeadlessTestHelpers.Render(3);
-        NodePortPoint slot = scope.View.GetVisualDescendants().OfType<NodePortPoint>()
-            .Single(p => p.Tag is ConnectionViewModel && p.DataContext is NodePortViewModel vm && vm.Model == target.InputPort);
+        NodePortPoint slot = scope
+            .View.GetVisualDescendants()
+            .OfType<NodePortPoint>()
+            .Single(p =>
+                p.Tag is ConnectionViewModel && p.DataContext is NodePortViewModel vm && vm.Model == target.InputPort
+            );
         Point start = scope.Socket(source.Output).TranslatePoint(new Point(5, 5), scope.Window)!.Value;
         Point end = scope.OnRow(target.InputPort, 0.5);
         Point placeholder = scope.PortCenter(target.InputPort);
@@ -271,15 +301,22 @@ public class NodeGraphDragTests
         scope.Window.MouseDown(start, MouseButton.Left);
         scope.Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
         scope.AssertWireEnd(fromInput: false, placeholder, "Over the row, the new connection takes the free place");
-        scope.Window.MouseMove(slot.TranslatePoint(new Point(5, 5), scope.Window)!.Value, RawInputModifiers.LeftMouseButton);
+        scope.Window.MouseMove(
+            slot.TranslatePoint(new Point(5, 5), scope.Window)!.Value,
+            RawInputModifiers.LeftMouseButton
+        );
         scope.AssertWireEnd(fromInput: false, placeholder, "Over a slot, the new connection still goes after it");
         scope.Window.MouseUp(end, MouseButton.Left);
         HeadlessTestHelpers.Render(3);
         HeadlessTestHelpers.Render(3);
 
-        Assert.That(target.InputPort.Connections.Select(c => c.Value!.Output.Value.Value),
-            Is.EqualTo(new object[] { first.Output, source.Output }));
-        Point landed = scope.Model.AllConnections.Single(c => c.Connection.Output.Value.Value == source.Output).InputPortPosition.Value;
+        Assert.That(
+            target.InputPort.Connections.Select(c => c.Value!.Output.Value.Value),
+            Is.EqualTo(new object[] { first.Output, source.Output })
+        );
+        Point landed = scope
+            .Model.AllConnections.Single(c => c.Connection.Output.Value.Value == source.Output)
+            .InputPortPosition.Value;
         Assert.That(Point.Distance(landed, placeholder), Is.LessThan(0.01), "The wire must not jump when it connects.");
     }
 
@@ -373,8 +410,12 @@ public class NodeGraphDragTests
         NodePortPoint from = scope.Socket(source.Output);
         NodePortPoint to = scope.Socket(output.InputPort);
         IPointer? pointer = null;
-        from.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-            RoutingStrategies.Bubble, handledEventsToo: true);
+        from.AddHandler(
+            InputElement.PointerPressedEvent,
+            (_, e) => pointer = e.Pointer,
+            RoutingStrategies.Bubble,
+            handledEventsToo: true
+        );
         Point start = from.TranslatePoint(new Point(5, 5), scope.Window)!.Value;
         Point over = to.TranslatePoint(new Point(5, 5), scope.Window)!.Value;
 
@@ -421,14 +462,25 @@ public class NodeGraphDragTests
         scope.History.Commit();
         HeadlessTestHelpers.Render(3);
         int undoCount = scope.History.UndoCount;
-        NodePortPoint[] slots = scope.View.GetVisualDescendants().OfType<NodePortPoint>()
-            .Where(p => p.Tag is ConnectionViewModel && p.DataContext is InputPortViewModel input && input.Model == target.InputPort)
+        NodePortPoint[] slots = scope
+            .View.GetVisualDescendants()
+            .OfType<NodePortPoint>()
+            .Where(p =>
+                p.Tag is ConnectionViewModel
+                && p.DataContext is InputPortViewModel input
+                && input.Model == target.InputPort
+            )
             .OrderBy(p => p.TranslatePoint(default, scope.Window)!.Value.Y)
             .ToArray();
         Assert.That(slots, Has.Length.EqualTo(2));
         IPointer? pointer = null;
-        slots[0].AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-            RoutingStrategies.Tunnel, handledEventsToo: true);
+        slots[0]
+            .AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Tunnel,
+                handledEventsToo: true
+            );
         Point start = slots[0].TranslatePoint(new Point(5, 5), scope.Window)!.Value;
 
         scope.Window.MouseMove(start);
@@ -445,12 +497,19 @@ public class NodeGraphDragTests
         bool kept = end is DragEnd.CaptureLoss or DragEnd.Playback;
         Assert.Multiple(() =>
         {
-            Assert.That(target.InputPort.Connections.Select(c => c.Value!.Output.Value.Value),
-                Is.EqualTo(kept ? new object[] { second.Output, first.Output } : new object[] { first.Output, second.Output }));
+            Assert.That(
+                target.InputPort.Connections.Select(c => c.Value!.Output.Value.Value),
+                Is.EqualTo(
+                    kept ? new object[] { second.Output, first.Output } : new object[] { first.Output, second.Output }
+                )
+            );
             Assert.That(scope.History.UndoCount, Is.EqualTo(undoCount + (kept ? 1 : 0)));
             Assert.That(scope.History.IsEditing, Is.False);
-            Assert.That(slots.All(slot => slot.RenderTransform is null || !slot.IsAttachedToVisualTree()), Is.True,
-                "No slot stays shifted.");
+            Assert.That(
+                slots.All(slot => slot.RenderTransform is null || !slot.IsAttachedToVisualTree()),
+                Is.True,
+                "No slot stays shifted."
+            );
         });
     }
 
@@ -463,8 +522,14 @@ public class NodeGraphDragTests
         var node = new ExpressionNode { Position = { Value = (20, 40) } };
         using var scope = PortScope.Create(node);
         GraphNodeViewModel model = scope.Model.Nodes.Single();
-        Border handle = scope.View.GetVisualDescendants().OfType<GraphNodeView>().Single().FindControl<Border>("handle")!;
-        Point point = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), scope.Window)!.Value;
+        Border handle = scope
+            .View.GetVisualDescendants()
+            .OfType<GraphNodeView>()
+            .Single()
+            .FindControl<Border>("handle")!;
+        Point point = handle
+            .TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), scope.Window)!
+            .Value;
 
         scope.Window.MouseMove(point);
         scope.Window.MouseDown(point, MouseButton.Left, modifier);
@@ -490,13 +555,21 @@ public class NodeGraphDragTests
         using var scope = PortScope.Create(first, second);
         foreach (GraphNodeViewModel node in scope.Model.Nodes)
             node.IsSelected.Value = true;
-        GraphNodeView firstView = scope.View.GetVisualDescendants().OfType<GraphNodeView>()
+        GraphNodeView firstView = scope
+            .View.GetVisualDescendants()
+            .OfType<GraphNodeView>()
             .Single(v => v.DataContext is GraphNodeViewModel vm && vm.GraphNode == first);
         Border handle = firstView.FindControl<Border>("handle")!;
         IPointer? pointer = null;
-        handle.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-            RoutingStrategies.Bubble, handledEventsToo: true);
-        Point start = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), scope.Window)!.Value;
+        handle.AddHandler(
+            InputElement.PointerPressedEvent,
+            (_, e) => pointer = e.Pointer,
+            RoutingStrategies.Bubble,
+            handledEventsToo: true
+        );
+        Point start = handle
+            .TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), scope.Window)!
+            .Value;
 
         scope.Window.MouseMove(start);
         scope.Window.MouseDown(start, MouseButton.Left);
@@ -517,7 +590,10 @@ public class NodeGraphDragTests
             Assert.That(first.Position.Value, Is.EqualTo((20 + dx, 40 + dy)));
             Assert.That(second.Position.Value, Is.EqualTo((20 + dx, 260 + dy)));
             foreach (GraphNodeViewModel node in scope.Model.Nodes)
-                Assert.That(node.Position.Value, Is.EqualTo(new Point(node.GraphNode.Position.Value.X, node.GraphNode.Position.Value.Y)));
+                Assert.That(
+                    node.Position.Value,
+                    Is.EqualTo(new Point(node.GraphNode.Position.Value.X, node.GraphNode.Position.Value.Y))
+                );
             Assert.That(scope.History.UndoCount, Is.EqualTo(kept ? 1 : 0));
             Assert.That(scope.History.IsEditing, Is.False);
         });
@@ -535,7 +611,9 @@ public class NodeGraphDragTests
         foreach (GraphNodeViewModel node in scope.Model.Nodes.Take(selected))
             node.IsSelected.Value = true;
         Border handle = scope.NodeView(first).FindControl<Border>("handle")!;
-        Point start = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), scope.Window)!.Value;
+        Point start = handle
+            .TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), scope.Window)!
+            .Value;
         Point end = start + new Vector(60, 30);
 
         scope.Window.MouseMove(start);
@@ -613,7 +691,15 @@ public class NodeGraphDragTests
         Assert.That(scope.History.IsEditing, Is.False);
     }
 
-    public enum SlotDrop { OwnPlaceholder, OwnRow, AnotherInput, AnotherInputRow, AnotherOutput, AnotherOutputRow }
+    public enum SlotDrop
+    {
+        OwnPlaceholder,
+        OwnRow,
+        AnotherInput,
+        AnotherInputRow,
+        AnotherOutput,
+        AnotherOutputRow,
+    }
 
     [AvaloniaTest]
     [TestCase(SlotDrop.OwnPlaceholder)]
@@ -634,8 +720,14 @@ public class NodeGraphDragTests
         scope.History.Commit();
         HeadlessTestHelpers.Render(3);
         int undoCount = scope.History.UndoCount;
-        NodePortPoint slot = scope.View.GetVisualDescendants().OfType<NodePortPoint>()
-            .Where(p => p.Tag is ConnectionViewModel && p.DataContext is InputPortViewModel input && input.Model == target.InputPort)
+        NodePortPoint slot = scope
+            .View.GetVisualDescendants()
+            .OfType<NodePortPoint>()
+            .Where(p =>
+                p.Tag is ConnectionViewModel
+                && p.DataContext is InputPortViewModel input
+                && input.Model == target.InputPort
+            )
             .MinBy(p => p.TranslatePoint(default, scope.Window)!.Value.Y)!;
         Point OnPoint(INodePort port) => scope.Socket(port).TranslatePoint(new Point(5, 5), scope.Window)!.Value;
         Point start = slot.TranslatePoint(new Point(5, 5), scope.Window)!.Value;
@@ -660,9 +752,14 @@ public class NodeGraphDragTests
         bool rewired = drop is SlotDrop.AnotherOutput or SlotDrop.AnotherOutputRow;
         Assert.Multiple(() =>
         {
-            Assert.That(SlotSources(), Is.EqualTo(rewired
-                ? new object[] { third.Output, second.Output }
-                : new object[] { first.Output, second.Output }));
+            Assert.That(
+                SlotSources(),
+                Is.EqualTo(
+                    rewired
+                        ? new object[] { third.Output, second.Output }
+                        : new object[] { first.Output, second.Output }
+                )
+            );
             Assert.That(scope.History.UndoCount, Is.EqualTo(undoCount + (rewired ? 1 : 0)));
             Assert.That(scope.History.IsEditing, Is.False);
             Assert.That(scope.Lines(), Is.EqualTo(2), "The drag wire is gone and each slot keeps its wire.");
@@ -671,7 +768,11 @@ public class NodeGraphDragTests
         if (rewired)
         {
             scope.History.Undo();
-            Assert.That(SlotSources(), Is.EqualTo(new object[] { first.Output, second.Output }), "One Undo restores the slot.");
+            Assert.That(
+                SlotSources(),
+                Is.EqualTo(new object[] { first.Output, second.Output }),
+                "One Undo restores the slot."
+            );
         }
 
         object?[] SlotSources() => [.. target.InputPort.Connections.Select(c => c.Value!.Output.Value.Value)];
@@ -696,7 +797,12 @@ public class NodeGraphDragTests
             editor.Setup(x => x.GetService(typeof(IPreviewPlayer))).Returns(player.Object);
             Model = new NodeGraphViewModel(graph, editor.Object);
             View = new NodeGraphView { DataContext = Model };
-            Window = new Window { Content = View, Width = 800, Height = 550 };
+            Window = new Window
+            {
+                Content = View,
+                Width = 800,
+                Height = 550,
+            };
             Window.Show();
             HeadlessTestHelpers.Render(3);
             ZoomBorder zoom = View.FindControl<ZoomBorder>("zoomBorder")!;
@@ -723,30 +829,40 @@ public class NodeGraphDragTests
         }
 
         // A null port is the point that a dynamic node offers for a new port.
-        public NodePortPoint Socket(INodePort? port) => View.GetVisualDescendants().OfType<NodePortPoint>()
-            .Single(p => p.DataContext is NodePortViewModel vm && vm.Model == port && p.Tag is null);
+        public NodePortPoint Socket(INodePort? port) =>
+            View.GetVisualDescendants()
+                .OfType<NodePortPoint>()
+                .Single(p => p.DataContext is NodePortViewModel vm && vm.Model == port && p.Tag is null);
 
         public Point PortCenter(INodePort? port) => Socket(port).TranslatePoint(new Point(5, 5), Canvas)!.Value;
 
         public Point ToCanvas(Point windowPoint) => Window.TranslatePoint(windowPoint, Canvas)!.Value;
 
         // The wire being dragged, which unlike a connection's has no view model.
-        public ConnectionLine Wire() => Canvas.Children.OfType<ConnectionLine>().Single(line => line.ConnectionViewModel == null);
+        public ConnectionLine Wire() =>
+            Canvas.Children.OfType<ConnectionLine>().Single(line => line.ConnectionViewModel == null);
 
         public void AssertWireEnd(bool fromInput, Point expected, string message)
         {
             ConnectionLine wire = Wire();
-            Assert.That(Point.Distance(fromInput ? wire.EndPoint : wire.StartPoint, expected), Is.LessThan(0.01), message);
+            Assert.That(
+                Point.Distance(fromInput ? wire.EndPoint : wire.StartPoint, expected),
+                Is.LessThan(0.01),
+                message
+            );
         }
 
-        public GraphNodeView NodeView(GraphNode node) => View.GetVisualDescendants().OfType<GraphNodeView>()
-            .Single(view => view.DataContext is GraphNodeViewModel vm && vm.GraphNode == node);
+        public GraphNodeView NodeView(GraphNode node) =>
+            View.GetVisualDescendants()
+                .OfType<GraphNodeView>()
+                .Single(view => view.DataContext is GraphNodeViewModel vm && vm.GraphNode == node);
 
         // A point at half the height of a port's row, the given fraction across its width. A null port is the row
         // that a dynamic node offers for a new port.
         public Point OnRow(INodePort? port, double across)
         {
-            NodePortView row = View.GetVisualDescendants().OfType<NodePortView>()
+            NodePortView row = View.GetVisualDescendants()
+                .OfType<NodePortView>()
                 .Single(view => view.DataContext is NodePortViewModel vm && vm.Model == port);
             return row.TranslatePoint(new Point(row.Bounds.Width * across, row.Bounds.Height / 2), Window)!.Value;
         }

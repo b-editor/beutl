@@ -12,7 +12,8 @@ internal static class SynchronousScriptCompiler
         // Scripts access frame-owned state and their callers wait synchronously. Reject every await
         // form, including those in nested methods/lambdas, before creating an executable delegate.
         bool containsAwait = compilation.SyntaxTrees.Any(tree =>
-            tree.GetRoot().DescendantTokens().Any(token => token.IsKind(SyntaxKind.AwaitKeyword)));
+            tree.GetRoot().DescendantTokens().Any(token => token.IsKind(SyntaxKind.AwaitKeyword))
+        );
 
         // Compile uses the cached compilation and includes emit diagnostics that GetDiagnostics omits.
         // Keep that full validation for synchronous scripts, but do not emit rejected scripts.
@@ -23,7 +24,9 @@ internal static class SynchronousScriptCompiler
             .ToList();
 
         if (containsAwait)
-            errors.Add("C# scripts in this context are synchronous and do not support 'await', 'await using', or 'await foreach'.");
+            errors.Add(
+                "C# scripts in this context are synchronous and do not support 'await', 'await using', or 'await foreach'."
+            );
 
         return errors;
     }

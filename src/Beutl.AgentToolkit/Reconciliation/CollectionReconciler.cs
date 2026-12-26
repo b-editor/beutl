@@ -35,7 +35,8 @@ public static class CollectionReconciler
         HashSet<Guid> minted,
         HashSet<Guid> reserved,
         string path,
-        bool isIdentityItem = false)
+        bool isIdentityItem = false
+    )
     {
         if (node is JsonObject obj)
         {
@@ -44,10 +45,16 @@ public static class CollectionReconciler
             // Minting an Id for them would make every unchanged containing object compare unequal.
             // Direct members of concrete identity lists such as Markers and Inputs omit $type (their types are sealed)
             // and still need minted Ids so inserts stay deterministic and appear in createdIds.
-            if (!obj.ContainsKey(nameof(CoreObject.Id))
-                && (isIdentityItem
-                    || (obj.ContainsKey("$type")
-                        && (obj.GetDiscriminator() is not { } type || typeof(CoreObject).IsAssignableFrom(type)))))
+            if (
+                !obj.ContainsKey(nameof(CoreObject.Id))
+                && (
+                    isIdentityItem
+                    || (
+                        obj.ContainsKey("$type")
+                        && (obj.GetDiscriminator() is not { } type || typeof(CoreObject).IsAssignableFrom(type))
+                    )
+                )
+            )
             {
                 Guid id = CreateDeterministicId(path, obj);
                 for (int salt = 2; reserved.Contains(id); salt++)
@@ -67,7 +74,13 @@ public static class CollectionReconciler
                 {
                     for (int i = 0; i < identityArray.Count; i++)
                     {
-                        MintMissingIds(identityArray[i], minted, reserved, $"{path}/{pair.Key}[{i}]", isIdentityItem: true);
+                        MintMissingIds(
+                            identityArray[i],
+                            minted,
+                            reserved,
+                            $"{path}/{pair.Key}[{i}]",
+                            isIdentityItem: true
+                        );
                     }
                 }
                 else
@@ -121,7 +134,8 @@ public static class CollectionReconciler
 
     public static ToolError? ValidateNoDuplicateIdsInIdentityArrays(
         JsonNode? node,
-        IReadOnlySet<Guid>? toleratedIds = null)
+        IReadOnlySet<Guid>? toleratedIds = null
+    )
     {
         var seenIds = new Dictionary<Guid, string>();
         return ValidateNoDuplicateIdsInIdentityArrays(node, toleratedIds, "$", seenIds);
@@ -131,7 +145,8 @@ public static class CollectionReconciler
         JsonNode? node,
         IReadOnlySet<Guid>? toleratedIds,
         string path,
-        Dictionary<Guid, string> seenIds)
+        Dictionary<Guid, string> seenIds
+    )
     {
         if (node is JsonObject obj)
         {
@@ -146,13 +161,17 @@ public static class CollectionReconciler
                         ErrorCode.ValidationRejected,
                         $"Desired document contains Id '{id}' more than once at '{seenIds[id]}' and '{path}'.",
                         id.ToString(),
-                        "Each Id may appear at most once in the desired document. Remove the duplicate entry, or omit Id so a fresh object is created.");
+                        "Each Id may appear at most once in the desired document. Remove the duplicate entry, or omit Id so a fresh object is created."
+                    );
                 }
             }
 
             foreach (KeyValuePair<string, JsonNode?> pair in obj.ToArray())
             {
-                if (ValidateNoDuplicateIdsInIdentityArrays(pair.Value, toleratedIds, $"{path}/{pair.Key}", seenIds) is { } error)
+                if (
+                    ValidateNoDuplicateIdsInIdentityArrays(pair.Value, toleratedIds, $"{path}/{pair.Key}", seenIds) is
+                    { } error
+                )
                 {
                     return error;
                 }
@@ -162,7 +181,9 @@ public static class CollectionReconciler
         {
             for (int i = 0; i < array.Count; i++)
             {
-                if (ValidateNoDuplicateIdsInIdentityArrays(array[i], toleratedIds, $"{path}[{i}]", seenIds) is { } error)
+                if (
+                    ValidateNoDuplicateIdsInIdentityArrays(array[i], toleratedIds, $"{path}[{i}]", seenIds) is { } error
+                )
                 {
                     return error;
                 }
@@ -200,7 +221,8 @@ public static class CollectionReconciler
                     ErrorCode.StaleHandle,
                     $"No entity with Id '{id}' exists in the current session.",
                     id.ToString(),
-                    StaleHandleHint);
+                    StaleHandleHint
+                );
             }
 
             if (type is not null && currentType is not null && type != currentType)
@@ -209,14 +231,19 @@ public static class CollectionReconciler
                     ErrorCode.ValidationRejected,
                     $"Entity '{id}' cannot change type from '{currentType}' to '{type}'.",
                     id.ToString(),
-                    "Delete the old entity and insert a new one without reusing the Id.");
+                    "Delete the old entity and insert a new one without reusing the Id."
+                );
             }
         }
 
         return null;
     }
 
-    internal static HashSet<Guid> CollectInsertedIds(JsonObject current, JsonObject desired, IReadOnlySet<Guid>? mintedIds = null)
+    internal static HashSet<Guid> CollectInsertedIds(
+        JsonObject current,
+        JsonObject desired,
+        IReadOnlySet<Guid>? mintedIds = null
+    )
     {
         var ids = new HashSet<Guid>();
         CollectInsertedIds(current, desired, ids, mintedIds);
@@ -227,7 +254,8 @@ public static class CollectionReconciler
         JsonNode? current,
         JsonNode? desired,
         HashSet<Guid> inserted,
-        IReadOnlySet<Guid>? mintedIds)
+        IReadOnlySet<Guid>? mintedIds
+    )
     {
         if (current is null)
         {
@@ -361,8 +389,8 @@ public static class CollectionReconciler
     {
         id = default;
         return obj.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? idNode)
-               && idNode?.GetValue<string>() is { } idText
-               && Guid.TryParse(idText, out id);
+            && idNode?.GetValue<string>() is { } idText
+            && Guid.TryParse(idText, out id);
     }
 
     internal static void RemoveIds(JsonNode? node)

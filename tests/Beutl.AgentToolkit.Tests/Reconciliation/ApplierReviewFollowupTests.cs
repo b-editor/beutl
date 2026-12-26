@@ -89,8 +89,8 @@ public sealed class ApplierReviewFollowupTests
             CoreSerializer.StoreToUri(scene, sceneUri);
 
             JsonObject elementJson = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
-            FindById(elementJson, keyFrame.Id.Value)![nameof(KeyFrame.Easing)]
-                = "[Missing.Plugin]Missing.Namespace:MissingEasing";
+            FindById(elementJson, keyFrame.Id.Value)![nameof(KeyFrame.Easing)] =
+                "[Missing.Plugin]Missing.Namespace:MissingEasing";
             File.WriteAllText(elementPath, elementJson.ToJsonString());
             byte[] originalBytes = File.ReadAllBytes(elementPath);
 
@@ -103,7 +103,8 @@ public sealed class ApplierReviewFollowupTests
 
             ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
                 desired: desired,
-                schemaVersion: SchemaVersion.Current);
+                schemaVersion: SchemaVersion.Current
+            );
             CoreSerializer.StoreToUri(recoveredElement, recoveredElement.Uri!);
 
             // Saving would not write the rename, so it is refused instead of reported as applied (#2968).
@@ -129,7 +130,7 @@ public sealed class ApplierReviewFollowupTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "second.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "second.belm")),
         };
         second.AddObject(new TextBlock { Text = { Value = "Second" } });
         scene.Children.Add(second);
@@ -139,7 +140,11 @@ public sealed class ApplierReviewFollowupTests
         JsonObject document = session.Documents.Read(session.Root);
         JsonArray elements = (JsonArray)document["Elements"]!;
         JsonObject firstJson = FindById(document, first.Id.Value)!;
-        var third = new Element { Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var third = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(1) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         third.AddObject(new TextBlock { Text = { Value = "Third" } });
         JsonObject thirdJson = CoreSerializer.SerializeToJsonObject(third);
         elements.Clear();
@@ -151,7 +156,10 @@ public sealed class ApplierReviewFollowupTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(scene.Children.Select(element => element.Id.Value), Is.EqualTo(new[] { first.Id.Value, third.Id.Value }));
+            Assert.That(
+                scene.Children.Select(element => element.Id.Value),
+                Is.EqualTo(new[] { first.Id.Value, third.Id.Value })
+            );
             Assert.That(scene.Groups, Has.Count.EqualTo(1));
             Assert.That(scene.Groups[0], Is.EquivalentTo(new[] { first.Id.Value, third.Id.Value }));
         });
@@ -170,8 +178,24 @@ public sealed class ApplierReviewFollowupTests
         Scene scene = CreateSceneWithElement(out element);
         text = element.Objects.OfType<TextBlock>().Single();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 }, Easing = { Value = new LinearEasing() } }, out _);
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 }, Easing = { Value = new LinearEasing() } }, out _);
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 0 },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
         text.Opacity.SetKeyFrameAnimation(animation);
         return scene;
     }
@@ -181,9 +205,11 @@ public sealed class ApplierReviewFollowupTests
         switch (node)
         {
             case JsonObject obj:
-                if (obj.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? idNode)
+                if (
+                    obj.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? idNode)
                     && Guid.TryParse(idNode?.GetValue<string>(), out Guid parsed)
-                    && parsed == id)
+                    && parsed == id
+                )
                 {
                     return obj;
                 }

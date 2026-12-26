@@ -24,43 +24,45 @@ internal sealed class ElementHeadViewModel : IDisposable
         _services = services;
         IObservable<EngineObject?> mainObject = ElementKind.ObserveMainObject(element);
         IObservable<string> kind = mainObject.Select(ElementKind.GetName);
-        Name = element.Name.GetObservable()
+        Name = element
+            .Name.GetObservable()
             .CombineLatest(kind, ElementKind.GetLabel)
             .ToReadOnlyReactivePropertySlim("")
             .AddTo(_disposables);
-        IsLocked = element.IsLocked.GetObservable()
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
+        IsLocked = element.IsLocked.GetObservable().ToReadOnlyReactivePropertySlim().AddTo(_disposables);
         IObservable<bool> canEdit = ElementEditability.Observe(element, services.GetService<Scene>());
-        Description = Name
-            .CombineLatest(kind, element.Length.GetObservable(), IsLocked,
-                (name, what, length, locked) => string.Join(" ・ ", new[]
-                {
-                    name == what ? null : what,
-                    locked ? Strings.PropertyPanel_Locked : ElementKind.FormatLength(length),
-                }.OfType<string>()))
+        Description = Name.CombineLatest(kind, element.Length.GetObservable(), IsLocked, (name, what, length, locked) =>
+                string.Join(
+                    " ・ ",
+                    new[]
+                    {
+                        name == what ? null : what,
+                        locked ? Strings.PropertyPanel_Locked : ElementKind.FormatLength(length),
+                    }.OfType<string>()
+                )
+            )
             .ToReadOnlyReactivePropertySlim("")
             .AddTo(_disposables);
-        Icon = mainObject.Select(ElementKind.GetIcon)
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
-        Color = element.AccentColor.GetObservable()
+        Icon = mainObject.Select(ElementKind.GetIcon).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
+        Color = element
+            .AccentColor.GetObservable()
             .Select(color => color.ToAvaColor())
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        IsEnabled = ElementVisibility.Observe(element)
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
-        CanEdit = canEdit
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
+        IsEnabled = ElementVisibility.Observe(element).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
+        CanEdit = canEdit.ToReadOnlyReactivePropertySlim().AddTo(_disposables);
         // Locking an element that recovery protects would not be saved; unlocking one stays possible.
         CanToggleLock = IsLocked
             .CombineLatest(
-                Observable.FromEventPattern(h => element.RecoveryProtectionChanged += h, h => element.RecoveryProtectionChanged -= h)
+                Observable
+                    .FromEventPattern(
+                        h => element.RecoveryProtectionChanged += h,
+                        h => element.RecoveryProtectionChanged -= h
+                    )
                     .Select(_ => element.IsRecoveryProtected)
                     .StartWith(element.IsRecoveryProtected),
-                (locked, isProtected) => locked || !isProtected)
+                (locked, isProtected) => locked || !isProtected
+            )
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         TimeLine = new ElementTimeLineViewModel(element, services).AddTo(_disposables);
@@ -122,12 +124,14 @@ internal sealed class ElementTimeLineViewModel : IDisposable
         _scene = services.GetService<Scene>();
         _clock = services.GetService<IEditorClock>();
         _keyTimes = new ElementKeyTimes(element).AddTo(_disposables);
-        Length = element.Length.GetObservable()
-            .ToReadOnlyReactivePropertySlim()
-            .AddTo(_disposables);
-        Position = (_clock is null
+        Length = element.Length.GetObservable().ToReadOnlyReactivePropertySlim().AddTo(_disposables);
+        Position = (
+            _clock is null
                 ? Observable.Return<MediaTime?>(null)
-                : _clock.CurrentTime.CombineLatest(element.Start.GetObservable(), MediaTime? (time, start) => time - start))
+                : _clock.CurrentTime.CombineLatest(element.Start.GetObservable(), MediaTime? (time, start) =>
+                    time - start
+                )
+        )
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         _pointedKeys.AddTo(_disposables);
@@ -170,22 +174,25 @@ internal sealed class ElementTimeLineViewModel : IDisposable
 
     public void Point(PropertyEditorViewModel field, bool isPointed)
     {
-        if (!isPointed && !ReferenceEquals(_pointed, field)) return;
+        if (!isPointed && !ReferenceEquals(_pointed, field))
+            return;
 
         _pointed = isPointed ? field : null;
         // The field the pointer stays on can get and lose keyframes, as with its button.
-        _pointedKeys.Disposable = isPointed && !field.IsDisposed && field.PropertyAdapter.GetEngineProperty() is { } property
-            ? AnimationOperations.ObserveChanges(property).Subscribe(_ => ReadPointed())
-            : null;
+        _pointedKeys.Disposable =
+            isPointed && !field.IsDisposed && field.PropertyAdapter.GetEngineProperty() is { } property
+                ? AnimationOperations.ObserveChanges(property).Subscribe(_ => ReadPointed())
+                : null;
         ReadPointed();
     }
 
     public void Dispose() => _disposables.Dispose();
 
-    private void ReadPointed()
-        => PointedTimes.Value = _pointed is { IsDisposed: false } field && field.GetAnimation() is { KeyFrames.Count: > 0 } animation
-            ? ReadTimes(animation)
-            : null;
+    private void ReadPointed() =>
+        PointedTimes.Value =
+            _pointed is { IsDisposed: false } field && field.GetAnimation() is { KeyFrames.Count: > 0 } animation
+                ? ReadTimes(animation)
+                : null;
 
     private MediaTime[] ReadTimes(IKeyFrameAnimation animation)
     {

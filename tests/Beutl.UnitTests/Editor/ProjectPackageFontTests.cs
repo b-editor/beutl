@@ -21,8 +21,11 @@ public class ProjectPackageFontTests
         try
         {
             string font = Path.Combine(root, "custom.ttf");
-            using (Stream source = typeof(ProjectPackageFontTests).Assembly
-                       .GetManifestResourceStream("Beutl.UnitTests.Assets.Font.BeutlTestVariable.ttf")!)
+            using (
+                Stream source = typeof(ProjectPackageFontTests).Assembly.GetManifestResourceStream(
+                    "Beutl.UnitTests.Assets.Font.BeutlTestVariable.ttf"
+                )!
+            )
             using (Stream destination = File.Create(font))
                 source.CopyTo(destination);
             string projectRoot = Directory.CreateDirectory(Path.Combine(root, "sender")).FullName;
@@ -41,16 +44,27 @@ public class ProjectPackageFontTests
             string package = Path.Combine(root, "font.beutlpkg");
             var service = new ProjectPackageService(new ResourceRelocationService(_ => [font]));
 
-            ExportResult result = await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+            ExportResult result = await service.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                package
+            );
             Assert.That(result.Success, Is.True);
             Assert.That(result.FailedResources, Is.Empty);
             File.Delete(font);
             Directory.Delete(projectRoot, true);
 
-            await TestWorkerProgram.RunAsync(TestWorkerProgram.ProjectFontWorkerArgument,
-                package, Path.Combine(root, "recipient"));
+            await TestWorkerProgram.RunAsync(
+                TestWorkerProgram.ProjectFontWorkerArgument,
+                package,
+                Path.Combine(root, "recipient")
+            );
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     internal static async Task RunImportWorker(string package, string destination)
@@ -80,13 +94,18 @@ public class ProjectPackageFontTests
             string hostDirectory = Directory.CreateDirectory(Path.Combine(destination, "host-fonts")).FullName;
             File.WriteAllBytes(Path.Combine(hostDirectory, "host.ttf"), host);
             configuration.FontDirectories.Add(hostDirectory);
-            using (var stream = new MemoryStream(host)) fonts.AddFont(stream);
+            using (var stream = new MemoryStream(host))
+                fonts.AddFont(stream);
             Assert.That(FontRevision(fonts, family), Is.EqualTo(0x00020000));
 
             Project project = (await ProjectPackageService.Current.ImportAsync(package, destination))!;
 
             Assert.That(project, Is.Not.Null);
-            Assert.That(FontRevision(fonts, family), Is.EqualTo(0x00020000), "Import must not change the active project's fonts.");
+            Assert.That(
+                FontRevision(fonts, family),
+                Is.EqualTo(0x00020000),
+                "Import must not change the active project's fonts."
+            );
             fonts.LoadProjectFonts(project);
             Assert.That(fonts.IsRegistered(family), Is.True);
             Assert.That(fonts.ResolveSkia(new Typeface(family)).FamilyName, Is.EqualTo(family.Name));
@@ -102,8 +121,13 @@ public class ProjectPackageFontTests
             Assert.That(fonts.GetTypefaces(family).Length, Is.EqualTo(count));
             Assert.That(fonts.ResolveSkia(new Typeface(family)), Is.SameAs(originalTypeface));
 
-            string otherRoot = Directory.CreateDirectory(Path.Combine(destination, "other-project", "resources", "fonts")).Parent!.Parent!.FullName;
-            File.WriteAllBytes(Path.Combine(otherRoot, "resources", "fonts", "custom.ttf"), WithFontRevision(bundled, 0x00030000));
+            string otherRoot = Directory
+                .CreateDirectory(Path.Combine(destination, "other-project", "resources", "fonts"))
+                .Parent!.Parent!.FullName;
+            File.WriteAllBytes(
+                Path.Combine(otherRoot, "resources", "fonts", "custom.ttf"),
+                WithFontRevision(bundled, 0x00030000)
+            );
             fonts.LoadProjectFonts(new Project { Uri = new Uri(Path.Combine(otherRoot, "other.bep")) });
             Assert.That(FontRevision(fonts, family), Is.EqualTo(0x00030000));
             fonts.LoadProjectFonts(new Project { Uri = new Uri(Path.Combine(destination, "empty", "empty.bep")) });
@@ -112,7 +136,12 @@ public class ProjectPackageFontTests
             Assert.That(fonts.ResolveSkia(new Typeface(family)), Is.SameAs(originalTypeface));
 
             string secondPackage = Path.Combine(destination, "shared-again.beutlpkg");
-            ExportResult result = await ProjectPackageService.Current.ExportAsync(project, fonts, new Beutl.Media.Decoding.DecoderRegistry(new()), secondPackage);
+            ExportResult result = await ProjectPackageService.Current.ExportAsync(
+                project,
+                fonts,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                secondPackage
+            );
             Assert.That(result.Success, Is.True);
             Assert.That(result.FailedResources, Is.Empty);
             using var archive = ZipFile.OpenRead(secondPackage);
@@ -120,13 +149,19 @@ public class ProjectPackageFontTests
             File.Delete(Directory.GetFiles(fontsRoot).Single());
             Assert.That(fonts.ResolveSkia(new Typeface(family)).FamilyName, Is.EqualTo(family.Name));
         }
-        finally { BeutlHomeIsolation.End(); }
+        finally
+        {
+            BeutlHomeIsolation.End();
+        }
     }
 
-    private static uint FontRevision(FontManager fonts, FontFamily family)
-        => BinaryPrimitives.ReadUInt32BigEndian(fonts.ResolveSkia(new Typeface(family)).GetTableData(0x68656164).AsSpan(4));
+    private static uint FontRevision(FontManager fonts, FontFamily family) =>
+        BinaryPrimitives.ReadUInt32BigEndian(
+            fonts.ResolveSkia(new Typeface(family)).GetTableData(0x68656164).AsSpan(4)
+        );
 
-    private static uint ReadFontRevision(byte[] font) => BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(HeadOffset(font) + 4));
+    private static uint ReadFontRevision(byte[] font) =>
+        BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(HeadOffset(font) + 4));
 
     private static int HeadOffset(byte[] font)
     {

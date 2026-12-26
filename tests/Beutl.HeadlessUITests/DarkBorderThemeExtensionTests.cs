@@ -25,8 +25,11 @@ public class DarkBorderThemeExtensionTests
     [AvaloniaTest]
     public void Descriptor_HasTheDesignAccent()
     {
-        Assert.That(DarkBorderThemeExtension.Instance.GetThemeDescriptor().AccentColor, Is.EqualTo(Color.FromRgb(0x25, 0x63, 0xEB)),
-            "the design accent seeds SystemAccentColor* while no custom accent is configured");
+        Assert.That(
+            DarkBorderThemeExtension.Instance.GetThemeDescriptor().AccentColor,
+            Is.EqualTo(Color.FromRgb(0x25, 0x63, 0xEB)),
+            "the design accent seeds SystemAccentColor* while no custom accent is configured"
+        );
     }
 
     [AvaloniaTest]
@@ -57,8 +60,11 @@ public class DarkBorderThemeExtensionTests
             {
                 Assert.That(resolved, Is.Not.Null, "the configured default must resolve at the first apply");
                 Assert.That(resolved!.Id, Is.EqualTo(DarkBorderThemeExtension.ThemeId));
-                Assert.That(ThemeRegistry.GetOwner(resolved), Is.SameAs(DarkBorderThemeExtension.Instance),
-                    "the extension has to own its theme, or unloading it could not revert the app");
+                Assert.That(
+                    ThemeRegistry.GetOwner(resolved),
+                    Is.SameAs(DarkBorderThemeExtension.Instance),
+                    "the extension has to own its theme, or unloading it could not revert the app"
+                );
             });
         }
         finally
@@ -96,10 +102,16 @@ public class DarkBorderThemeExtensionTests
             Assert.Multiple(() =>
             {
                 Assert.That(applied, Is.Not.Null, "precondition: the default theme was registered and resolved");
-                Assert.That(ThemeRegistry.Resolve(config.Theme.Value), Is.SameAs(applied),
-                    "a repeat Load must leave the registered descriptor instance untouched");
-                Assert.That(Application.Current.Resources.MergedDictionaries, Is.EqualTo(mergedAfterFirstLoad),
-                    "a repeat Load must not swap the applied theme's resources");
+                Assert.That(
+                    ThemeRegistry.Resolve(config.Theme.Value),
+                    Is.SameAs(applied),
+                    "a repeat Load must leave the registered descriptor instance untouched"
+                );
+                Assert.That(
+                    Application.Current.Resources.MergedDictionaries,
+                    Is.EqualTo(mergedAfterFirstLoad),
+                    "a repeat Load must not swap the applied theme's resources"
+                );
             });
         }
         finally
@@ -149,8 +161,11 @@ public class DarkBorderThemeExtensionTests
                 Assert.That(newTheme, Is.Not.Null, "the border theme extension should be registered");
                 Assert.That(newTheme!.ResourceUri, Is.Not.Null);
                 Assert.That(classicDark, Is.Not.Null, "built-in dark must remain selectable");
-                Assert.That(classicDark!.DisplayName, Is.EqualTo(SettingsStrings.DarkClassic),
-                    "built-in dark is relabeled so it is distinct from the border theme's 'Dark'");
+                Assert.That(
+                    classicDark!.DisplayName,
+                    Is.EqualTo(SettingsStrings.DarkClassic),
+                    "built-in dark is relabeled so it is distinct from the border theme's 'Dark'"
+                );
             });
         }
         finally

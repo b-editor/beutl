@@ -36,16 +36,23 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
     private bool _disposed;
     private int _diskPressureSweepActive;
     private IDisposable? _configSubscription;
+
     // Tracks the disposal of queues replaced by a store-root change so shutdown can await them; each new
     // change chains onto the previous so DisposeAsync awaiting the latest awaits them all.
     private Task _replacedQueueDisposal = Task.CompletedTask;
+
     // The live config, so a rejected store-root rebuild can revert the persisted path to the last-good one.
     private ProxyStoreConfig? _config;
+
     // Monotonically increasing base for each rebuilt resolver's source versions, so a store-root swap
     // makes every open reader observe a version bump and reopen against the new store.
     private long _resolverVersionOffset;
 
-    public ProxyMediaServices(GlobalConfiguration configuration, INotificationService notifications, DecoderRegistry decoders)
+    public ProxyMediaServices(
+        GlobalConfiguration configuration,
+        INotificationService notifications,
+        DecoderRegistry decoders
+    )
     {
         _notifications = notifications;
         _decoders = decoders;
@@ -73,10 +80,12 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
         // would cancel in-flight generation. Both apply synchronously on the UI thread, so the service
         // fields are never torn, and Skip(1) drops the replay of the current value.
         _configSubscription = new CompositeDisposable(
-            config.StoreRootPath.GetObservable().Skip(1)
+            config
+                .StoreRootPath.GetObservable()
+                .Skip(1)
                 .Subscribe(_ => ReinitializeStore(config.StoreRootPath.Value, config.MaxTotalBytes.Value)),
-            config.MaxTotalBytes.GetObservable().Skip(1)
-                .Subscribe(_ => UpdateEvictionCap(config.MaxTotalBytes.Value)));
+            config.MaxTotalBytes.GetObservable().Skip(1).Subscribe(_ => UpdateEvictionCap(config.MaxTotalBytes.Value))
+        );
 
         _ = Task.Run(() => ReconcileAndSweepAsync(store, evictionService));
     }
@@ -101,8 +110,12 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
 
     public StableProxyCapInfoFacade CapInfoFacade { get; }
 
-    private (ProxyStore Store, ProxyResolver Resolver, ProxyJobQueue Queue, ProxyEvictionService Eviction)
-        BuildServices(string storeRootPath, long maxTotalBytes, long resolverVersionOffset)
+    private (
+        ProxyStore Store,
+        ProxyResolver Resolver,
+        ProxyJobQueue Queue,
+        ProxyEvictionService Eviction
+    ) BuildServices(string storeRootPath, long maxTotalBytes, long resolverVersionOffset)
     {
         var store = new ProxyStore(storeRootPath);
         var resolver = new ProxyResolver(store, resolverVersionOffset);
@@ -111,24 +124,31 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
             store,
             resolver,
             maxTotalBytes,
-            result => _notifications.ShowInformation(
-                NotificationTitle,
-                $"Evicted {result.RemovedCount} proxy file(s), reclaimed {MediaFileInfo.FormatFileSize(result.ReclaimedBytes)}."),
+            result =>
+                _notifications.ShowInformation(
+                    NotificationTitle,
+                    $"Evicted {result.RemovedCount} proxy file(s), reclaimed {MediaFileInfo.FormatFileSize(result.ReclaimedBytes)}."
+                ),
             minFreeDiskBytes: DefaultMinFreeDiskBytes,
             openProjectSourceProvider: CollectOpenProjectSources,
-            isGenerationActive: (source, preset, deinterlace) => queue.IsGenerating(source, preset, deinterlace));
+            isGenerationActive: (source, preset, deinterlace) => queue.IsGenerating(source, preset, deinterlace)
+        );
         queue = new ProxyJobQueue(ResolveGeneratorFactory(store, eviction), store);
         return (store, resolver, queue, eviction);
     }
 
     // Case-insensitive on Windows/macOS, whose filesystems are, so a case-only difference is not a move.
-    private static StringComparison StorePathComparison
-        => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+    private static StringComparison StorePathComparison =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
 
-    private (ProxyStore Store, ProxyResolver Resolver, ProxyJobQueue Queue, ProxyEvictionService Eviction)
-        BuildServicesWithFallback(ProxyStoreConfig config)
+    private (
+        ProxyStore Store,
+        ProxyResolver Resolver,
+        ProxyJobQueue Queue,
+        ProxyEvictionService Eviction
+    ) BuildServicesWithFallback(ProxyStoreConfig config)
     {
         // Read once: the fallback below compares this value with the default.
         string storeRootPath = config.StoreRootPath.Value;
@@ -142,13 +162,24 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
             // the default location so proxy services still initialize and the config subscriptions install
             // — the user can correct the path in Settings without a restart — and repair the persisted
             // value. If the default itself is the unusable path there is nothing better, so rethrow.
-            if (string.Equals(storeRootPath, Path.GetFullPath(ProxyStoreConfig.DefaultStoreRootPath), StorePathComparison))
+            if (
+                string.Equals(
+                    storeRootPath,
+                    Path.GetFullPath(ProxyStoreConfig.DefaultStoreRootPath),
+                    StorePathComparison
+                )
+            )
                 throw;
 
-            s_logger.LogWarning(ex, "Opening the proxy store at '{Path}' failed; falling back to the default location.", storeRootPath);
+            s_logger.LogWarning(
+                ex,
+                "Opening the proxy store at '{Path}' failed; falling back to the default location.",
+                storeRootPath
+            );
             _notifications.ShowWarning(
                 NotificationTitle,
-                "The proxy store location could not be opened. Using the default location instead.");
+                "The proxy store location could not be opened. Using the default location instead."
+            );
             config.StoreRootPath.Value = ProxyStoreConfig.DefaultStoreRootPath;
             return BuildServices(config.StoreRootPath.Value, config.MaxTotalBytes.Value, resolverVersionOffset: 0);
         }
@@ -217,14 +248,22 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
             // Building the store opens/creates its directory, which throws for a rejected path (an existing
             // file, a permission-denied location). Keep the live store on the old path and report the
             // rejection instead of letting the exception escape the config setter and tear nothing down.
-            s_logger.LogWarning(ex, "Rebuilding the proxy store at '{Path}' failed; keeping the previous store.", storeRootPath);
+            s_logger.LogWarning(
+                ex,
+                "Rebuilding the proxy store at '{Path}' failed; keeping the previous store.",
+                storeRootPath
+            );
             _notifications.ShowWarning(
                 NotificationTitle,
-                $"The proxy store location '{storeRootPath}' could not be opened. Keeping the previous location.");
+                $"The proxy store location '{storeRootPath}' could not be opened. Keeping the previous location."
+            );
             // Revert the persisted path to the last-good one so GlobalConfiguration's auto-save does not
             // write an unopenable store path to settings.json, which would fail proxy init on next launch.
             // The revert re-enters here with the current path and no-ops on the equality guard above.
-            if (_config is { } config && !string.Equals(config.StoreRootPath.Value, Store.StoreRootPath, StorePathComparison))
+            if (
+                _config is { } config
+                && !string.Equals(config.StoreRootPath.Value, Store.StoreRootPath, StorePathComparison)
+            )
                 config.StoreRootPath.Value = Store.StoreRootPath;
             return;
         }
@@ -280,7 +319,6 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
             s_logger.LogWarning(ex, "Disposing the previous proxy queue after a store-root change failed.");
         }
     }
-
 
     public async ValueTask DisposeAsync()
     {
@@ -412,9 +450,11 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
             // The set only biases eviction, so a source added mid-batch is merely unprotected until reopen.
             lock (s_openProjectSourcesLock)
             {
-                if (s_openProjectSourcesProjects is { } loaded
+                if (
+                    s_openProjectSourcesProjects is { } loaded
                     && loaded.AsSpan().SequenceEqual(projects, ReferenceEqualityComparer.Instance)
-                    && s_openProjectSources is { } cached)
+                    && s_openProjectSources is { } cached
+                )
                 {
                     return cached;
                 }
@@ -446,8 +486,7 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
 
     // Runs a disk-pressure sweep synchronously in the queue's dispatch path, right before the inner
     // generator writes, and forwards the inner generator's availability signal unchanged.
-    private class DiskHeadroomProxyGenerator(IProxyGenerator inner, ProxyEvictionService eviction)
-        : IProxyGenerator
+    private class DiskHeadroomProxyGenerator(IProxyGenerator inner, ProxyEvictionService eviction) : IProxyGenerator
     {
         public ValueTask GenerateAsync(ProxyJob job)
         {
@@ -461,8 +500,8 @@ internal sealed class ProxyMediaServices : IAsyncDisposable
 
     private sealed class AvailabilityAwareDiskHeadroomProxyGenerator(
         IProxyGenerator inner,
-        ProxyEvictionService eviction)
-        : DiskHeadroomProxyGenerator(inner, eviction), IProxyGeneratorAvailability
+        ProxyEvictionService eviction
+    ) : DiskHeadroomProxyGenerator(inner, eviction), IProxyGeneratorAvailability
     {
         private readonly IProxyGeneratorAvailability _availability = (IProxyGeneratorAvailability)inner;
 

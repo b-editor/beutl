@@ -55,10 +55,11 @@ internal static class DuplicateIds
 
             Logger.LogWarning(
                 "Duplicate Ids on {Occasion}: {Count} object(s) share their Id with another object in the project. "
-                + "Types: {Types}",
+                    + "Types: {Types}",
                 occasion,
                 count,
-                string.Join(", ", types.Select(TypeFormat.ToString)));
+                string.Join(", ", types.Select(TypeFormat.ToString))
+            );
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {

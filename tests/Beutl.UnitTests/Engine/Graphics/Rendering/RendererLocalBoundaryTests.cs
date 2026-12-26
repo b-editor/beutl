@@ -26,7 +26,8 @@ public class RendererLocalBoundaryTests
             Width,
             Height,
             renderer => (renderer.GetBoundary(ellipse), renderer.GetLocalBoundary(ellipse)),
-            ellipse);
+            ellipse
+        );
 
         Assert.That(local, Is.Not.Null);
         Rect mapped = MapToAABB(local!.Value.Bounds, local.Value.Transform);
@@ -50,9 +51,14 @@ public class RendererLocalBoundaryTests
             Width,
             Height,
             renderer => (renderer.GetBoundary(turned), renderer.GetLocalBoundary(turned)),
-            turned);
-        (Rect Bounds, Matrix Transform)? uprightLocal =
-            QueryFrame(Width, Height, renderer => renderer.GetLocalBoundary(upright), upright);
+            turned
+        );
+        (Rect Bounds, Matrix Transform)? uprightLocal = QueryFrame(
+            Width,
+            Height,
+            renderer => renderer.GetLocalBoundary(upright),
+            upright
+        );
 
         Assert.That(local, Is.Not.Null);
         Assert.That(uprightLocal, Is.Not.Null);
@@ -65,7 +71,8 @@ public class RendererLocalBoundaryTests
             AssertRect(bounds, uprightLocal!.Value.Bounds);
             Assert.That(
                 MathF.Atan2(topRight.Y - topLeft.Y, topRight.X - topLeft.X) * 180 / MathF.PI,
-                Is.EqualTo(30).Within(0.01));
+                Is.EqualTo(30).Within(0.01)
+            );
             // The blur is even on every side and the rectangle turns about its centre, which stays centred.
             Point center = transform.Transform(bounds.Center);
             Assert.That(center.X, Is.EqualTo(Width / 2f).Within(0.01));
@@ -92,7 +99,11 @@ public class RendererLocalBoundaryTests
         transform.Children.Add(new RotationTransform(rotation));
 
         (Rect? boundary, (Rect Bounds, Matrix Transform)? local) = QueryFrame(
-            Width, Height, renderer => (renderer.GetBoundary(rect), renderer.GetLocalBoundary(rect)), rect);
+            Width,
+            Height,
+            renderer => (renderer.GetBoundary(rect), renderer.GetLocalBoundary(rect)),
+            rect
+        );
 
         Assert.That(boundary, Is.Null, "The effect has not reported its bounds.");
         Assert.That(local, Is.Not.Null);
@@ -126,7 +137,8 @@ public class RendererLocalBoundaryTests
             Width,
             Height,
             renderer => (renderer.GetBoundary(rect), renderer.GetLocalBoundary(rect)),
-            rect);
+            rect
+        );
 
         Assert.Multiple(() =>
         {
@@ -146,8 +158,10 @@ public class RendererLocalBoundaryTests
             QueryFrame(
                 Width,
                 Height,
-                renderer => (renderer.GetLocalBoundary(group), renderer.GetLocalBoundary(absent), renderer.GetBoundary(group)),
-                group);
+                renderer =>
+                    (renderer.GetLocalBoundary(group), renderer.GetLocalBoundary(absent), renderer.GetBoundary(group)),
+                group
+            );
 
         Assert.Multiple(() =>
         {
@@ -167,8 +181,18 @@ public class RendererLocalBoundaryTests
         group.Children.Add(child);
         group.Transform.Value = new TranslateTransform(40, 30);
 
-        (Rect Bounds, Matrix Transform)? expected = QueryFrame(Width, Height, renderer => renderer.GetLocalBoundary(alone), alone);
-        (Rect Bounds, Matrix Transform)? local = QueryFrame(Width, Height, renderer => renderer.GetLocalBoundary(child), group);
+        (Rect Bounds, Matrix Transform)? expected = QueryFrame(
+            Width,
+            Height,
+            renderer => renderer.GetLocalBoundary(alone),
+            alone
+        );
+        (Rect Bounds, Matrix Transform)? local = QueryFrame(
+            Width,
+            Height,
+            renderer => renderer.GetLocalBoundary(child),
+            group
+        );
 
         Assert.That(expected, Is.Not.Null);
         Assert.That(local, Is.Not.Null);
@@ -271,7 +295,7 @@ public class RendererLocalBoundaryTests
             Height = { Value = 10 },
             AlignmentX = { Value = AlignmentX.Center },
             AlignmentY = { Value = AlignmentY.Center },
-            Fill = { Value = Brushes.White }
+            Fill = { Value = Brushes.White },
         };
         var inner = new DrawableGroup();
         inner.Children.Add(rect);
@@ -290,19 +314,27 @@ public class RendererLocalBoundaryTests
         });
     }
 
-    private static T QueryFrameAtScale<T>(int width, int height, float renderScale, Func<Renderer, T> query, params Drawable[] drawables)
-        => RenderThread.Dispatcher.Invoke(() =>
+    private static T QueryFrameAtScale<T>(
+        int width,
+        int height,
+        float renderScale,
+        Func<Renderer, T> query,
+        params Drawable[] drawables
+    ) =>
+        RenderThread.Dispatcher.Invoke(() =>
         {
             var deviceSize = new PixelSize(
                 (int)MathF.Ceiling(width * renderScale),
-                (int)MathF.Ceiling(height * renderScale));
+                (int)MathF.Ceiling(height * renderScale)
+            );
             using var renderer = new Renderer(
                 width,
                 height,
                 RenderIntent.Preview,
                 renderScale,
                 float.PositiveInfinity,
-                new CpuRenderTarget(deviceSize));
+                new CpuRenderTarget(deviceSize)
+            );
             renderer.UpdateFrame(CreateFrame(new PixelSize(width, height), drawables));
             return query(renderer);
         });
@@ -342,7 +374,8 @@ public class RendererLocalBoundaryTests
         ];
         return new Rect(
             new Point(corners.Min(p => p.X), corners.Min(p => p.Y)),
-            new Point(corners.Max(p => p.X), corners.Max(p => p.Y)));
+            new Point(corners.Max(p => p.X), corners.Max(p => p.Y))
+        );
     }
 
     private static void AssertRect(Rect actual, Rect expected)

@@ -24,7 +24,8 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         SceneInputConnectionsViewModel connections,
         IEditorContext editorContext,
         Scene scene,
-        IReadOnlyList<IProperty> properties)
+        IReadOnlyList<IProperty> properties
+    )
     {
         _connections = connections;
         _editorContext = editorContext;
@@ -65,27 +66,33 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
             return;
         }
 
-        _editorContext.GetService<ISceneLocator>()?.Locate(
-            new SceneLocation
-            {
-                Scene = _scene,
-                Element = _element,
-                PropertyOwner = _owner,
-                PropertyName = _properties[0].Name,
-                TransitionEdge = FindTransitionEdge(),
-            },
-            SceneLocateOptions.RevealProperties | SceneLocateOptions.OpenTransitionEditor);
+        _editorContext
+            .GetService<ISceneLocator>()
+            ?.Locate(
+                new SceneLocation
+                {
+                    Scene = _scene,
+                    Element = _element,
+                    PropertyOwner = _owner,
+                    PropertyName = _properties[0].Name,
+                    TransitionEdge = FindTransitionEdge(),
+                },
+                SceneLocateOptions.RevealProperties | SceneLocateOptions.OpenTransitionEditor
+            );
     }
 
     // The edge of the element whose transition has the property, or null. The element's own tab does not show transitions.
-    private ElementEdge? FindTransitionEdge()
-        => (_owner as IHierarchical)?.FindHierarchicalParent<ClipTransition>(includeSelf: true) is { } transition
-            ? ReferenceEquals(transition, _element?.EnterTransition.Value) ? ElementEdge.Start : ElementEdge.End
+    private ElementEdge? FindTransitionEdge() =>
+        (_owner as IHierarchical)?.FindHierarchicalParent<ClipTransition>(includeSelf: true) is { } transition
+            ? ReferenceEquals(transition, _element?.EnterTransition.Value)
+                ? ElementEdge.Start
+                : ElementEdge.End
             : null;
 
     public void Unlink()
     {
-        if (!CanUnlink) return;
+        if (!CanUnlink)
+            return;
 
         MediaTime time = _editorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero;
         SceneInputOperations.Unlink(_properties, time);
@@ -95,7 +102,8 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
 
     private void SetCanUnlink(bool value)
     {
-        if (CanUnlink == value) return;
+        if (CanUnlink == value)
+            return;
 
         CanUnlink = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanUnlink)));
@@ -105,9 +113,11 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
     private List<string> GetOwnerNames()
     {
         var names = new List<string>();
-        for (CoreObject? current = _owner;
-             current is IHierarchical { HierarchicalParent: CoreObject parent } && parent is not (Element or SceneInput);
-             current = parent)
+        for (
+            CoreObject? current = _owner;
+            current is IHierarchical { HierarchicalParent: CoreObject parent } && parent is not (Element or SceneInput);
+            current = parent
+        )
         {
             names.Insert(0, GetChildName(parent, current));
         }
@@ -118,11 +128,13 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
     // The property that holds child as its value names it. An item of a list goes by its own name or its type's.
     private static string GetChildName(CoreObject parent, CoreObject child)
     {
-        IProperty? holder = parent.Properties.FirstOrDefault(property
-            => property is not IListProperty
-               && property is not IExpressionProperty { IsReference: true }
-               && ReferenceEquals(property.Value, child));
-        if (holder is not null) return Property.GetLocalizedName(holder);
+        IProperty? holder = parent.Properties.FirstOrDefault(property =>
+            property is not IListProperty
+            && property is not IExpressionProperty { IsReference: true }
+            && ReferenceEquals(property.Value, child)
+        );
+        if (holder is not null)
+            return Property.GetLocalizedName(holder);
 
         string? name = child.Name.Value;
         return string.IsNullOrWhiteSpace(name) ? TypeDisplayHelpers.GetLocalizedName(child.GetType()) : name;

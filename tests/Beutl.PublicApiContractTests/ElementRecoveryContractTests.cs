@@ -21,14 +21,19 @@ public class ElementRecoveryContractTests
     [TestCase(true, true)]
     public void MissingPluginTypeInANestedSidecar_KeepsTheElementEditable_AndTheSidecarRoundTrips(
         bool rehome,
-        bool retainUri)
+        bool retainUri
+    )
     {
         string root = Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
             var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) };
-            var element = new Element { Uri = new Uri(Path.Combine(root, "element.belm")), Length = { Value = MediaTime.FromSeconds(1) } };
+            var element = new Element
+            {
+                Uri = new Uri(Path.Combine(root, "element.belm")),
+                Length = { Value = MediaTime.FromSeconds(1) },
+            };
             string transformPath = Path.Combine(root, "nested", "transform.json");
             var shape = new RectShape();
             shape.Transform.Value = new RotationTransform { Uri = new Uri(transformPath) };
@@ -63,9 +68,12 @@ public class ElementRecoveryContractTests
             history.Commit("Replace the transform");
             var copyUri = new Uri(Path.Combine(destinationRoot, "element.belm"));
             CoreSerializer.StoreToUri(recovered, copyUri);
-            JsonNode? savedReference = ReadJson(copyUri.LocalPath)[nameof(Element.Objects)]![0]![nameof(RectShape.Transform)];
+            JsonNode? savedReference = ReadJson(copyUri.LocalPath)[nameof(Element.Objects)]![0]![
+                nameof(RectShape.Transform)
+            ];
             Transform? savedTransform = ((RectShape)CoreSerializer.RestoreFromUri<Element>(copyUri).Objects.Single())
-                .Transform.Value;
+                .Transform
+                .Value;
             Assert.Multiple(() =>
             {
                 Assert.That(savedTransform, Is.TypeOf<RotationTransform>());
@@ -78,7 +86,11 @@ public class ElementRecoveryContractTests
                 }
                 else
                 {
-                    Assert.That(savedReference, Is.InstanceOf<JsonObject>(), "The transform is saved in the element file.");
+                    Assert.That(
+                        savedReference,
+                        Is.InstanceOf<JsonObject>(),
+                        "The transform is saved in the element file."
+                    );
                 }
             });
 

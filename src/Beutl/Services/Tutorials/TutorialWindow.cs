@@ -16,5 +16,6 @@ internal sealed class TutorialWindow(Func<(EditorService Editors, ProjectService
     // Where a step finds the controls that it points at.
     public TopLevel? TopLevel => Find() is { Editors: IEditorWindowHost editors } ? editors.FindWindow() : null;
 
-    public bool OpenLibraryTabIfNeeded() => Find() is { } window && TutorialHelpers.OpenLibraryTabIfNeeded(window.Editors);
+    public bool OpenLibraryTabIfNeeded() =>
+        Find() is { } window && TutorialHelpers.OpenLibraryTabIfNeeded(window.Editors);
 }

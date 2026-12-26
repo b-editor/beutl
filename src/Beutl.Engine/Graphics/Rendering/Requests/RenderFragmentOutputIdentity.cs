@@ -16,7 +16,8 @@ internal sealed class RenderFragmentOutputIdentity : IEquatable<RenderFragmentOu
         RenderFragmentReference reference,
         EffectiveScale? materializationDemand,
         object[] runtimeComponents,
-        RenderFragmentOutputIdentity[] inputs)
+        RenderFragmentOutputIdentity[] inputs
+    )
     {
         _kind = reference.Kind;
         _bounds = reference.Bounds;
@@ -56,31 +57,27 @@ internal sealed class RenderFragmentOutputIdentity : IEquatable<RenderFragmentOu
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale>? materializationDemands,
         IDictionary<RenderFragmentReference, RenderFragmentOutputIdentity> memo,
         float outputScale,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(memo);
-        return CreateCore(
-            reference,
-            graphRequestId,
-            materializationDemands,
-            memo,
-            outputScale,
-            maxWorkingScale);
+        return CreateCore(reference, graphRequestId, materializationDemands, memo, outputScale, maxWorkingScale);
     }
 
-    public bool Equals(RenderFragmentOutputIdentity? other)
-        => other is not null && EqualsCore(other, null);
+    public bool Equals(RenderFragmentOutputIdentity? other) => other is not null && EqualsCore(other, null);
 
     // Records pairs being proven so a shared subgraph is compared once, not once per path.
     private bool EqualsCore(
         RenderFragmentOutputIdentity other,
-        HashSet<(RenderFragmentOutputIdentity Left, RenderFragmentOutputIdentity Right)>? proven)
+        HashSet<(RenderFragmentOutputIdentity Left, RenderFragmentOutputIdentity Right)>? proven
+    )
     {
         if (ReferenceEquals(this, other))
             return true;
 
-        if (_hash != other._hash
+        if (
+            _hash != other._hash
             || _kind != other._kind
             || !_bounds.Equals(other._bounds)
             || _scaleBits != other._scaleBits
@@ -88,7 +85,8 @@ internal sealed class RenderFragmentOutputIdentity : IEquatable<RenderFragmentOu
             || !_cardinality.Equals(other._cardinality)
             || _contributes != other._contributes
             || _runtimeComponents.Length != other._runtimeComponents.Length
-            || _inputs.Length != other._inputs.Length)
+            || _inputs.Length != other._inputs.Length
+        )
         {
             return false;
         }
@@ -115,8 +113,7 @@ internal sealed class RenderFragmentOutputIdentity : IEquatable<RenderFragmentOu
         return true;
     }
 
-    public override bool Equals(object? obj)
-        => obj is RenderFragmentOutputIdentity other && Equals(other);
+    public override bool Equals(object? obj) => obj is RenderFragmentOutputIdentity other && Equals(other);
 
     public override int GetHashCode() => _hash;
 
@@ -126,37 +123,24 @@ internal sealed class RenderFragmentOutputIdentity : IEquatable<RenderFragmentOu
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale>? materializationDemands,
         IDictionary<RenderFragmentReference, RenderFragmentOutputIdentity> memo,
         float outputScale,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
         if (memo.TryGetValue(reference, out RenderFragmentOutputIdentity? cached))
             return cached;
 
-        RenderFragmentOutputIdentity[] inputs = reference.Inputs
-            .Select(input => CreateCore(
-                input,
-                requestId,
-                materializationDemands,
-                memo,
-                outputScale,
-                maxWorkingScale))
+        RenderFragmentOutputIdentity[] inputs = reference
+            .Inputs.Select(input =>
+                CreateCore(input, requestId, materializationDemands, memo, outputScale, maxWorkingScale)
+            )
             .ToArray();
         var components = new List<object>();
-        AddRequestScopedComponents(
-            reference,
-            requestId,
-            outputScale,
-            maxWorkingScale,
-            components);
-        EffectiveScale? demand = materializationDemands?.TryGetValue(
-            reference,
-            out EffectiveScale selectedDemand) == true
-            ? selectedDemand
-            : null;
-        var identity = new RenderFragmentOutputIdentity(
-            reference,
-            demand,
-            components.ToArray(),
-            inputs);
+        AddRequestScopedComponents(reference, requestId, outputScale, maxWorkingScale, components);
+        EffectiveScale? demand =
+            materializationDemands?.TryGetValue(reference, out EffectiveScale selectedDemand) == true
+                ? selectedDemand
+                : null;
+        var identity = new RenderFragmentOutputIdentity(reference, demand, components.ToArray(), inputs);
         memo.Add(reference, identity);
         return identity;
     }
@@ -166,7 +150,8 @@ internal sealed class RenderFragmentOutputIdentity : IEquatable<RenderFragmentOu
         RenderRequestId requestId,
         float outputScale,
         float maxWorkingScale,
-        ICollection<object> components)
+        ICollection<object> components
+    )
     {
         switch (reference.Payload)
         {
@@ -189,9 +174,12 @@ internal sealed class RenderFragmentOutputIdentity : IEquatable<RenderFragmentOu
                 // The stage's own scale already answers the density it runs at. These two are the request
                 // values a binder can read without either one moving that density, so nothing else in the
                 // identity separates two requests whose binder deliberately paints them differently.
-                components.Add(new RequestScaleRenderCacheIdentity(
-                    BitConverter.SingleToInt32Bits(outputScale),
-                    BitConverter.SingleToInt32Bits(maxWorkingScale)));
+                components.Add(
+                    new RequestScaleRenderCacheIdentity(
+                        BitConverter.SingleToInt32Bits(outputScale),
+                        BitConverter.SingleToInt32Bits(maxWorkingScale)
+                    )
+                );
                 return;
             default:
                 return;
@@ -201,23 +189,14 @@ internal sealed class RenderFragmentOutputIdentity : IEquatable<RenderFragmentOu
     private static object RequestLocalIdentity(
         RenderFragmentReference reference,
         RenderRequestId requestId,
-        string role)
-        => new RequestLocalRenderCacheIdentity(
-            requestId.Value,
-            reference.Id?.Value ?? 0,
-            role);
+        string role
+    ) => new RequestLocalRenderCacheIdentity(requestId.Value, reference.Id?.Value ?? 0, role);
 
-    private sealed record RequestLocalRenderCacheIdentity(
-        long RequestId,
-        long FragmentId,
-        string Role);
+    private sealed record RequestLocalRenderCacheIdentity(long RequestId, long FragmentId, string Role);
 
     /// <remarks>
     /// The scales are held as bits so two requests are only interchangeable when the binder would read the
     /// very same value, rather than whichever ones float equality happens to conflate.
     /// </remarks>
-    private sealed record RequestScaleRenderCacheIdentity(
-        int OutputScaleBits,
-        int MaxWorkingScaleBits);
-
+    private sealed record RequestScaleRenderCacheIdentity(int OutputScaleBits, int MaxWorkingScaleBits);
 }

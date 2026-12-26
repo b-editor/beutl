@@ -15,15 +15,17 @@ internal sealed partial class MobilePreviewServer
     private Task _relayTask = Task.CompletedTask;
     internal event EventHandler? RelayDisconnected;
 
-    internal static async Task<MobilePreviewServer> StartAsync(PreviewSessionResponse session,
-        CancellationToken cancellationToken = default)
+    internal static async Task<MobilePreviewServer> StartAsync(
+        PreviewSessionResponse session,
+        CancellationToken cancellationToken = default
+    )
     {
         var server = new MobilePreviewServer()
         {
             Endpoint = session.ViewerUrl,
             _pairingCode = session.PairingCode,
             _codeExpires = session.CodeExpires,
-            _relayClients = []
+            _relayClients = [],
         };
         var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Authorization", "Bearer " + session.PublisherToken);
@@ -56,7 +58,7 @@ internal sealed partial class MobilePreviewServer
         {
             Endpoint = new Uri("beutl-remote:" + Uri.EscapeDataString(viewerId)),
             _directSignals = signal,
-            _relayClients = [(viewerId, "")]
+            _relayClients = [(viewerId, "")],
         };
         server._paired[viewerId] = "";
         server._encoderTask = Task.Run(server.EncodeFramesAsync);
@@ -67,7 +69,10 @@ internal sealed partial class MobilePreviewServer
     private async Task RunRelayAsync(Client client)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-        try { await RunClientAsync(client, cancellation).ConfigureAwait(false); }
+        try
+        {
+            await RunClientAsync(client, cancellation).ConfigureAwait(false);
+        }
         catch (Exception ex)
         {
             Log.CreateLogger<MobilePreviewServer>().LogWarning(ex, "Mobile preview relay disconnected.");
@@ -82,7 +87,8 @@ internal sealed partial class MobilePreviewServer
                 _paired.Clear();
             }
             ClientsChanged?.Invoke(this, EventArgs.Empty);
-            if (!_stop.IsCancellationRequested) RelayDisconnected?.Invoke(this, EventArgs.Empty);
+            if (!_stop.IsCancellationRequested)
+                RelayDisconnected?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -99,8 +105,10 @@ internal sealed partial class MobilePreviewServer
     {
         if (message.TryGetProperty("clients", out var clients))
         {
-            var snapshot = clients.EnumerateArray().Select(c => (
-                c.GetProperty("id").GetString()!, c.GetProperty("address").GetString()!)).ToArray();
+            var snapshot = clients
+                .EnumerateArray()
+                .Select(c => (c.GetProperty("id").GetString()!, c.GetProperty("address").GetString()!))
+                .ToArray();
             string[] removed;
             lock (_gate)
             {
@@ -112,10 +120,15 @@ internal sealed partial class MobilePreviewServer
                     _latest = null;
                 }
                 _paired.Clear();
-                foreach (var device in message.TryGetProperty("paired", out var paired) ? paired.EnumerateArray() : clients.EnumerateArray())
+                foreach (
+                    var device in message.TryGetProperty("paired", out var paired)
+                        ? paired.EnumerateArray()
+                        : clients.EnumerateArray()
+                )
                     _paired[device.GetProperty("id").GetString()!] = device.GetProperty("address").GetString()!;
             }
-            foreach (string id in removed) await RemovePeerAsync(id).ConfigureAwait(false);
+            foreach (string id in removed)
+                await RemovePeerAsync(id).ConfigureAwait(false);
             ClientsChanged?.Invoke(this, EventArgs.Empty);
         }
         else if (message.TryGetProperty("signal", out var signal))
@@ -127,19 +140,30 @@ internal sealed partial class MobilePreviewServer
         var token = cancellation.Token;
         Task send = SendControlsAsync();
         Task receive = ReceiveAsync();
-        try { await Task.WhenAny(send, receive); }
+        try
+        {
+            await Task.WhenAny(send, receive);
+        }
         finally
         {
             cancellation.Cancel();
             client.Socket.Abort();
-            try { await Task.WhenAll(send, receive); }
+            try
+            {
+                await Task.WhenAll(send, receive);
+            }
             catch (Exception ex) when (ex is WebSocketException or OperationCanceledException) { }
         }
 
         async Task SendControlsAsync()
         {
             await foreach (string control in client.Controls.Reader.ReadAllAsync(token))
-                await client.Socket.SendAsync(Encoding.UTF8.GetBytes(control).AsMemory(), WebSocketMessageType.Text, true, token);
+                await client.Socket.SendAsync(
+                    Encoding.UTF8.GetBytes(control).AsMemory(),
+                    WebSocketMessageType.Text,
+                    true,
+                    token
+                );
         }
 
         async Task ReceiveAsync()
@@ -152,9 +176,11 @@ internal sealed partial class MobilePreviewServer
                 do
                 {
                     message = await client.Socket.ReceiveAsync(buffer.AsMemory(count), token);
-                    if (message.MessageType != WebSocketMessageType.Text) return;
+                    if (message.MessageType != WebSocketMessageType.Text)
+                        return;
                     count += message.Count;
-                    if (count == buffer.Length && !message.EndOfMessage) return;
+                    if (count == buffer.Length && !message.EndOfMessage)
+                        return;
                 } while (!message.EndOfMessage);
                 using var json = JsonDocument.Parse(buffer.AsMemory(0, count));
                 await HandleRelayMessageAsync(json.RootElement, token);

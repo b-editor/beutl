@@ -24,9 +24,9 @@ public class FrameImageSaveTests
         var file = new Mock<IStorageFile>(MockBehavior.Strict);
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
         FilePickerSaveOptions? captured = null;
-        storage.Setup(value => value.TryGetWellKnownFolderAsync(WellKnownFolder.Pictures))
-            .ReturnsAsync(folder.Object);
-        storage.Setup(value => value.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
+        storage.Setup(value => value.TryGetWellKnownFolderAsync(WellKnownFolder.Pictures)).ReturnsAsync(folder.Object);
+        storage
+            .Setup(value => value.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
             .Callback<FilePickerSaveOptions>(options => captured = options)
             .ReturnsAsync(file.Object);
 
@@ -38,13 +38,18 @@ public class FrameImageSaveTests
             Assert.That(captured!.DefaultExtension, Is.EqualTo("png"));
             Assert.That(captured.SuggestedFileName, Does.StartWith("frame ").And.EndWith(".png"));
             Assert.That(captured.SuggestedStartLocation, Is.SameAs(folder.Object));
-            Assert.That(captured.FileTypeChoices!.Single().Patterns,
-                Is.EquivalentTo(new[] { "*.png", "*.jpg", "*.jpeg", "*.webp" }));
+            Assert.That(
+                captured.FileTypeChoices!.Single().Patterns,
+                Is.EquivalentTo(new[] { "*.png", "*.jpg", "*.jpeg", "*.webp" })
+            );
             Assert.That(result, Is.SameAs(file.Object));
         });
         storage.Verify(value => value.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()), Times.Once);
         // Opening keeps the formats that can only be decoded.
-        Assert.That(SharedFilePickerOptions.OpenImage().FileTypeFilter!.Single().Patterns, Does.Contain("*.bmp").And.Contain("*.gif"));
+        Assert.That(
+            SharedFilePickerOptions.OpenImage().FileTypeFilter!.Single().Patterns,
+            Does.Contain("*.bmp").And.Contain("*.gif")
+        );
     }
 
     [Test]

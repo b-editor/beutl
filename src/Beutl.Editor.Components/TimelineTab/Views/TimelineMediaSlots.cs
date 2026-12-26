@@ -15,8 +15,8 @@ internal sealed class TimelineMediaSlots<T>(Action<T>? release = null)
         slots[index] = value;
     }
 
-    public bool TryGetValue(int index, [MaybeNullWhen(false)] out T value)
-        => _preview.TryGetValue(index, out value) || _base.TryGetValue(index, out value);
+    public bool TryGetValue(int index, [MaybeNullWhen(false)] out T value) =>
+        _preview.TryGetValue(index, out value) || _base.TryGetValue(index, out value);
 
     public List<int> GetMissingIndices(int start, int end)
     {

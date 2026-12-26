@@ -56,7 +56,8 @@ public class CreateNewProjectDialogTests
     {
         Assert.That(
             FrameRateText.Validate(text),
-            Is.EqualTo(notANumber ? MessageStrings.InvalidString : MessageStrings.ValueLessThanOrEqualToZero));
+            Is.EqualTo(notANumber ? MessageStrings.InvalidString : MessageStrings.ValueLessThanOrEqualToZero)
+        );
     }
 
     [AvaloniaTest]
@@ -80,7 +81,9 @@ public class CreateNewProjectDialogTests
 
             Project project = TestShell.Project.CurrentProject.Value!;
             Scene scene = project.Items.OfType<Scene>().Single();
-            System.Text.Json.Nodes.JsonNode file = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(scene.Uri!.LocalPath))!;
+            System.Text.Json.Nodes.JsonNode file = System.Text.Json.Nodes.JsonNode.Parse(
+                File.ReadAllText(scene.Uri!.LocalPath)
+            )!;
             Assert.Multiple(() =>
             {
                 Assert.That(scene.ChannelLayout.Value, Is.EqualTo(SpeakerLayout.Surround71));
@@ -98,7 +101,14 @@ public class CreateNewProjectDialogTests
     [AvaloniaTest]
     public async Task A_frame_rate_that_is_not_a_rate_blocks_creation()
     {
-        CreateNewProjectViewModel viewModel = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+        CreateNewProjectViewModel viewModel = CreateViewModel(
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            )
+        );
         viewModel.FrameRate.Value = "fast";
         await AnsweredAsync(viewModel);
         Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
@@ -121,8 +131,10 @@ public class CreateNewProjectDialogTests
         var configuration = new GlobalConfiguration();
         IProperty<string?> setting = configuration.EditorConfig.DefaultProjectDirectory;
 
-        Assert.That(CreateNewProjectViewModel.GetDefaultLocation(configuration),
-            Is.EqualTo(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)));
+        Assert.That(
+            CreateNewProjectViewModel.GetDefaultLocation(configuration),
+            Is.EqualTo(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))
+        );
 
         configuration.ViewConfig.UpdateRecentProject(Path.Combine(used, "Project1", "Project1.bep"));
         Assert.That(CreateNewProjectViewModel.GetDefaultLocation(configuration), Is.EqualTo(used));
@@ -140,7 +152,10 @@ public class CreateNewProjectDialogTests
         await TestReset.ResetShellAsync();
         IProperty<string?> setting = TestShell.Configuration.EditorConfig.DefaultProjectDirectory;
         string location = Path.Combine(
-            Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!, "default-location", "projects");
+            Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
+            "default-location",
+            "projects"
+        );
         try
         {
             setting.Value = location;
@@ -152,8 +167,10 @@ public class CreateNewProjectDialogTests
 
             await viewModel.Create.ExecuteAsync();
 
-            Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath,
-                Is.EqualTo(Path.Combine(location, "in-default", "in-default.bep")));
+            Assert.That(
+                TestShell.Project.CurrentProject.Value?.Uri?.LocalPath,
+                Is.EqualTo(Path.Combine(location, "in-default", "in-default.bep"))
+            );
 
             // Another location chosen for one project leaves the default as it is.
             viewModel = CreateViewModel(TestShell.Project);
@@ -180,7 +197,9 @@ public class CreateNewProjectDialogTests
         IProperty<string?> setting = TestShell.Configuration.EditorConfig.DefaultProjectDirectory;
         // No system makes a folder under a file.
         string file = Path.Combine(
-            Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!, "not-a-folder-" + Guid.NewGuid().ToString("N"));
+            Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
+            "not-a-folder-" + Guid.NewGuid().ToString("N")
+        );
         File.WriteAllText(file, "");
         try
         {
@@ -218,7 +237,14 @@ public class CreateNewProjectDialogTests
         try
         {
             config.EnableForNewProjects.Value = false;
-            CreateNewProjectViewModel vm = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+            CreateNewProjectViewModel vm = CreateViewModel(
+                new ProjectService(
+                    TestShell.Configuration.ViewConfig,
+                    TestShell.FontManager,
+                    TestShell.Notifications,
+                    TestShell.Sessions
+                )
+            );
             // The option sits at the left of the dialog's buttons.
             var dialog = new CreateNewProject { DataContext = vm };
             var checkbox = (CheckBox)dialog.FooterContent!;
@@ -265,8 +291,11 @@ public class CreateNewProjectDialogTests
                 Assert.That(((System.Windows.Input.ICommand)command).CanExecute(null), Is.True);
                 Assert.That(
                     MainViewExtension.Instance.CanRun(
-                        TestShell.MainViewModel, new ContextCommandExecution("main.enableVersionControl")),
-                    Is.True);
+                        TestShell.MainViewModel,
+                        new ContextCommandExecution("main.enableVersionControl")
+                    ),
+                    Is.True
+                );
             });
         }
         finally
@@ -287,17 +316,17 @@ public class CreateNewProjectDialogTests
         {
             config.GitExecutablePath.Value = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
-                "missing-git");
-            GitAvailability availability
-                = await TestShell.VersionControl.GetAvailabilityAsync();
+                "missing-git"
+            );
+            GitAvailability availability = await TestShell.VersionControl.GetAvailabilityAsync();
             Assert.That(availability.State, Is.EqualTo(GitAvailabilityState.NotInstalled));
 
             await TestShell.CreateProjectAsync("unavailable-command-gating");
 
             Assert.That(
-                ((System.Windows.Input.ICommand)TestShell.MainViewModel.MenuBar.EnableVersionControl)
-                .CanExecute(null),
-                Is.False);
+                ((System.Windows.Input.ICommand)TestShell.MainViewModel.MenuBar.EnableVersionControl).CanExecute(null),
+                Is.False
+            );
         }
         finally
         {
@@ -314,16 +343,16 @@ public class CreateNewProjectDialogTests
         VersionControlConfig config = TestShell.Configuration.VersionControlConfig;
         bool previousDefault = config.EnableForNewProjects.Value;
         var availabilitySource = new TaskCompletionSource<GitAvailability>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         try
         {
             config.EnableForNewProjects.Value = true;
             var initializer = new TestVersionControlInitializer(
                 _ => availabilitySource.Task,
-                (_, _) => Task.FromResult(true));
-            var viewModel = new CreateNewProjectViewModel(
-                TestShell.Project,
-                initializer, TestShell.Configuration);
+                (_, _) => Task.FromResult(true)
+            );
+            var viewModel = new CreateNewProjectViewModel(TestShell.Project, initializer, TestShell.Configuration);
 
             Assert.Multiple(() =>
             {
@@ -333,7 +362,9 @@ public class CreateNewProjectDialogTests
 
             availabilitySource.SetResult(s_installedGit);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value,
+                TimeSpan.FromSeconds(10)
+            );
 
             Assert.That(viewModel.TrackHistory.Value, Is.True);
         }
@@ -352,7 +383,8 @@ public class CreateNewProjectDialogTests
         VersionControlConfig config = TestShell.Configuration.VersionControlConfig;
         bool previousDefault = config.EnableForNewProjects.Value;
         var availabilitySource = new TaskCompletionSource<GitAvailability>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         int initializationRequests = 0;
         Task? createTask = null;
         try
@@ -364,19 +396,18 @@ public class CreateNewProjectDialogTests
                 {
                     Interlocked.Increment(ref initializationRequests);
                     return Task.FromResult(true);
-                });
-            var viewModel = new CreateNewProjectViewModel(
-                TestShell.Project,
-                initializer, TestShell.Configuration);
-            var availabilityPublished = new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable availabilitySubscription = viewModel.IsGitAvailable
-                .Where(static value => value)
+                }
+            );
+            var viewModel = new CreateNewProjectViewModel(TestShell.Project, initializer, TestShell.Configuration);
+            var availabilityPublished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable availabilitySubscription = viewModel
+                .IsGitAvailable.Where(static value => value)
                 .Take(1)
                 .Subscribe(_ => availabilityPublished.TrySetResult());
             string location = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
-                "create-detection-race");
+                "create-detection-race"
+            );
             Directory.CreateDirectory(location);
             viewModel.Location.Value = location;
             viewModel.Name.Value = "untracked-project";
@@ -391,7 +422,9 @@ public class CreateNewProjectDialogTests
 
             createTask = viewModel.Create.ExecuteAsync();
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => TestShell.Project.CurrentProject.Value is not null, TimeSpan.FromSeconds(10));
+                () => TestShell.Project.CurrentProject.Value is not null,
+                TimeSpan.FromSeconds(10)
+            );
             availabilitySource.SetResult(s_installedGit);
             await createTask.WaitAsync(TimeSpan.FromSeconds(10));
             await availabilityPublished.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -430,19 +463,18 @@ public class CreateNewProjectDialogTests
         try
         {
             var initializer = new TestVersionControlInitializer(
-                _ => Task.FromException<GitAvailability>(
-                    new IOException("simulated Git probe failure")),
+                _ => Task.FromException<GitAvailability>(new IOException("simulated Git probe failure")),
                 (_, _) =>
                 {
                     Interlocked.Increment(ref initializationRequests);
                     return Task.FromResult(true);
-                });
-            var viewModel = new CreateNewProjectViewModel(
-                TestShell.Project,
-                initializer, TestShell.Configuration);
+                }
+            );
+            var viewModel = new CreateNewProjectViewModel(TestShell.Project, initializer, TestShell.Configuration);
             string location = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
-                "create-detection-failure");
+                "create-detection-failure"
+            );
             Directory.CreateDirectory(location);
             viewModel.Location.Value = location;
             viewModel.Name.Value = "untracked-project";
@@ -472,10 +504,8 @@ public class CreateNewProjectDialogTests
         Project? openProjectDuringInitialization = null;
         int tabsDuringInitialization = -1;
         bool projectFileWrittenBeforeInitialization = false;
-        var initializationEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseInitialization = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var initializationEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseInitialization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task? createTask = null;
         try
         {
@@ -490,15 +520,17 @@ public class CreateNewProjectDialogTests
                     initializationEntered.TrySetResult();
                     await releaseInitialization.Task;
                     return true;
-                });
-            var viewModel = new CreateNewProjectViewModel(
-                TestShell.Project,
-                initializer, TestShell.Configuration);
+                }
+            );
+            var viewModel = new CreateNewProjectViewModel(TestShell.Project, initializer, TestShell.Configuration);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value,
+                TimeSpan.FromSeconds(10)
+            );
             string location = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
-                "create-explicit-version-control-target");
+                "create-explicit-version-control-target"
+            );
             Directory.CreateDirectory(location);
             viewModel.Location.Value = location;
             viewModel.Name.Value = "created-project";
@@ -561,17 +593,18 @@ public class CreateNewProjectDialogTests
                 (_, _) =>
                 {
                     Interlocked.Increment(ref initializationRequests);
-                    return Task.FromException<bool>(
-                        new IOException("simulated Git initialization failure"));
-                });
-            var viewModel = new CreateNewProjectViewModel(
-                TestShell.Project,
-                initializer, TestShell.Configuration);
+                    return Task.FromException<bool>(new IOException("simulated Git initialization failure"));
+                }
+            );
+            var viewModel = new CreateNewProjectViewModel(TestShell.Project, initializer, TestShell.Configuration);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value,
+                TimeSpan.FromSeconds(10)
+            );
             string location = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
-                "create-initialization-failure");
+                "create-initialization-failure"
+            );
             Directory.CreateDirectory(location);
             viewModel.Location.Value = location;
             viewModel.Name.Value = "created-project";
@@ -587,7 +620,8 @@ public class CreateNewProjectDialogTests
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
                 Assert.That(
                     Path.GetFileName(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath),
-                    Is.EqualTo("created-project.bep"));
+                    Is.EqualTo("created-project.bep")
+                );
                 Assert.That(Volatile.Read(ref initializationRequests), Is.EqualTo(1));
                 Assert.That(notification.Type, Is.EqualTo(NotificationType.Error));
                 Assert.That(notification.Message, Is.EqualTo("simulated Git initialization failure"));
@@ -698,13 +732,14 @@ public class CreateNewProjectDialogTests
             Assert.That(NameError(viewModel), Is.EqualTo(MessageStrings.AlreadyExists));
         });
 
-        void AssertTheFreeNameOfTheOtherLocation() => Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.Location.Value, Is.EqualTo(other));
-            Assert.That(viewModel.Name.Value, Is.EqualTo("Project3"));
-            Assert.That(viewModel.Name.HasErrors, Is.False);
-            Assert.That(viewModel.CanCreate.Value, Is.True);
-        });
+        void AssertTheFreeNameOfTheOtherLocation() =>
+            Assert.Multiple(() =>
+            {
+                Assert.That(viewModel.Location.Value, Is.EqualTo(other));
+                Assert.That(viewModel.Name.Value, Is.EqualTo("Project3"));
+                Assert.That(viewModel.Name.HasErrors, Is.False);
+                Assert.That(viewModel.CanCreate.Value, Is.True);
+            });
     }
 
     // Only the answer about the current name counts, whatever order the answers come in.
@@ -731,11 +766,12 @@ public class CreateNewProjectDialogTests
         HeadlessTestHelpers.Settle();
         AssertTheAnswerAboutTheLaterName();
 
-        void AssertTheAnswerAboutTheLaterName() => Assert.Multiple(() =>
-        {
-            Assert.That(NameError(viewModel), Is.EqualTo(later == "taken" ? MessageStrings.AlreadyExists : null));
-            Assert.That(viewModel.CanCreate.Value, Is.EqualTo(later == "free"));
-        });
+        void AssertTheAnswerAboutTheLaterName() =>
+            Assert.Multiple(() =>
+            {
+                Assert.That(NameError(viewModel), Is.EqualTo(later == "taken" ? MessageStrings.AlreadyExists : null));
+                Assert.That(viewModel.CanCreate.Value, Is.EqualTo(later == "free"));
+            });
     }
 
     [AvaloniaTest]
@@ -775,11 +811,12 @@ public class CreateNewProjectDialogTests
         await AnsweredAsync(viewModel);
         AssertName(MessageStrings.AlreadyExists, canCreate: false);
 
-        void AssertName(string? error, bool canCreate) => Assert.Multiple(() =>
-        {
-            Assert.That(NameError(viewModel), Is.EqualTo(error));
-            Assert.That(viewModel.CanCreate.Value, Is.EqualTo(canCreate));
-        });
+        void AssertName(string? error, bool canCreate) =>
+            Assert.Multiple(() =>
+            {
+                Assert.That(NameError(viewModel), Is.EqualTo(error));
+                Assert.That(viewModel.CanCreate.Value, Is.EqualTo(canCreate));
+            });
     }
 
     [AvaloniaTest]
@@ -809,7 +846,10 @@ public class CreateNewProjectDialogTests
     [TestCase("moves the caret", "Project10", "")]
     [TestCase("goes to another box", "Project10", "")]
     public async Task The_free_name_keeps_what_the_user_did_with_the_name_box(
-        string userDoes, string expectedName, string expectedSelection)
+        string userDoes,
+        string expectedName,
+        string expectedSelection
+    )
     {
         // The free name is longer than the proposed one.
         string location = NewLocation([.. Enumerable.Range(1, 9).Select(number => $"Project{number}")]);
@@ -869,10 +909,14 @@ public class CreateNewProjectDialogTests
         try
         {
             await using ShownDialog shown = await ShownDialog.OpenAsync(viewModel);
-            ListBox templates = shown.Dialog.GetVisualDescendants().OfType<ListBox>()
+            ListBox templates = shown
+                .Dialog.GetVisualDescendants()
+                .OfType<ListBox>()
                 .Single(list => list.Name == "BuiltInTemplates");
             // The height box leaves Enter to the dialog, which the name box and a template card keep for themselves.
-            TextBox height = shown.Dialog.GetVisualDescendants().OfType<TextBox>()
+            TextBox height = shown
+                .Dialog.GetVisualDescendants()
+                .OfType<TextBox>()
                 .Single(box => box.Name == "PART_InnerSecondTextBox");
             // Nothing is created either way when the gesture never arrives, so what reaches the dialog is counted.
             int reached = 0;
@@ -911,8 +955,10 @@ public class CreateNewProjectDialogTests
 
             await shown.Closed.WaitAsync(s_answerTimeout);
             await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is not null);
-            Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath,
-                Is.EqualTo(Path.Combine(location, "Project1", "Project1.bep")));
+            Assert.That(
+                TestShell.Project.CurrentProject.Value!.Uri!.LocalPath,
+                Is.EqualTo(Path.Combine(location, "Project1", "Project1.bep"))
+            );
         }
         finally
         {
@@ -923,8 +969,12 @@ public class CreateNewProjectDialogTests
 
     private static readonly TimeSpan s_answerTimeout = TimeSpan.FromSeconds(10);
 
-    private static readonly GitAvailability s_installedGit =
-        new(GitAvailabilityState.Installed, "git", new Version(2, 50, 0), LfsInstalled: false);
+    private static readonly GitAvailability s_installedGit = new(
+        GitAvailabilityState.Installed,
+        "git",
+        new Version(2, 50, 0),
+        LfsInstalled: false
+    );
 
     // A new folder that holds the given ones.
     private static string NewLocation(params string[] folders)
@@ -943,8 +993,8 @@ public class CreateNewProjectDialogTests
         HeadlessTestHelpers.Settle();
     }
 
-    private static object? NameError(NewDocumentViewModel viewModel)
-        => viewModel.Name.GetErrors(null)?.Cast<object>().Single();
+    private static object? NameError(NewDocumentViewModel viewModel) =>
+        viewModel.Name.GetErrors(null)?.Cast<object>().Single();
 
     // The first press on a card selects it, which draws and can take longer than the double-click window (500 ms by
     // default), so it is made apart, and the double click follows once that window has passed.
@@ -986,8 +1036,13 @@ public class CreateNewProjectDialogTests
             TestShell.Project,
             new TestVersionControlInitializer(
                 _ => Task.FromResult(GitAvailability.NotInstalled),
-                (_, _) => Task.FromResult(true)), TestShell.Configuration,
-            location, savedLayouts: [], directoryExists: disk.Exists);
+                (_, _) => Task.FromResult(true)
+            ),
+            TestShell.Configuration,
+            location,
+            savedLayouts: [],
+            directoryExists: disk.Exists
+        );
     }
 
     private static CreateNewProjectViewModel CreateViewModel(ProjectService projectService)
@@ -996,7 +1051,10 @@ public class CreateNewProjectDialogTests
             projectService,
             new TestVersionControlInitializer(
                 _ => Task.FromResult(GitAvailability.NotInstalled),
-                (_, _) => Task.FromResult(true)), TestShell.Configuration);
+                (_, _) => Task.FromResult(true)
+            ),
+            TestShell.Configuration
+        );
     }
 
     // The new project dialog, shown over a window of its own.
@@ -1018,13 +1076,15 @@ public class CreateNewProjectDialogTests
 
         public TextBox NameBox => Dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "NameBox");
 
-        public Button CreateButton
-            => Dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
+        public Button CreateButton =>
+            Dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
 
         public static async Task<ShownDialog> OpenAsync(CreateNewProjectViewModel viewModel)
         {
             var shown = new ShownDialog(
-                new Window { Width = 1200, Height = 800 }, new CreateNewProject { DataContext = viewModel });
+                new Window { Width = 1200, Height = 800 },
+                new CreateNewProject { DataContext = viewModel }
+            );
             await SettleDialogAsync();
             return shown;
         }
@@ -1040,8 +1100,8 @@ public class CreateNewProjectDialogTests
 
     private sealed class TestVersionControlInitializer(
         Func<CancellationToken, Task<GitAvailability>> getAvailabilityAsync,
-        Func<Project, CancellationToken, Task<bool>> initializeNewProjectAsync)
-        : IProjectVersionControlInitializer
+        Func<Project, CancellationToken, Task<bool>> initializeNewProjectAsync
+    ) : IProjectVersionControlInitializer
     {
         private readonly Func<Project, CancellationToken, Task<bool>> _initializeNewProjectAsync =
             initializeNewProjectAsync;
@@ -1052,20 +1112,16 @@ public class CreateNewProjectDialogTests
 
         public int DisposeCalls => Volatile.Read(ref _disposeCalls);
 
-        public Task<GitAvailability> GetAvailabilityAsync(
-            CancellationToken cancellationToken)
+        public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken)
         {
             return getAvailabilityAsync(cancellationToken);
         }
 
         // The dialog records the first version before the project opens, so it never initializes the
         // open project.
-        public Task<bool> InitializeCurrentProjectAsync(
-            Project project,
-            CancellationToken cancellationToken)
+        public Task<bool> InitializeCurrentProjectAsync(Project project, CancellationToken cancellationToken)
         {
-            throw new InvalidOperationException(
-                "The new-project dialog must not initialize the open project.");
+            throw new InvalidOperationException("The new-project dialog must not initialize the open project.");
         }
 
         public INewProjectVersionControlSetup BeginNewProject()

@@ -30,7 +30,7 @@ public enum ElementOverlapHandling
 
     Auto = Length | Start | ZIndex,
 
-    Allow = 1 << 3
+    Allow = 1 << 3,
 }
 
 public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMarkerSource, IBeatGridSource
@@ -44,22 +44,24 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     private readonly HashSet<Element> _markerFollowers = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Element> _beatFollowers = new(ReferenceEqualityComparer.Instance);
     private Element? _updatingFollowStart;
+
     // Element id to its first group, built on the first lookup. Only the document's thread reads the groups,
     // so unlike the element index it needs no lock.
     private Dictionary<Guid, ImmutableHashSet<Guid>>? _groupByElement;
+
     // The markers' names and times for expressions, which read them while rendering. The document's thread replaces the
     // whole lookup after every change to a marker.
     private Dictionary<string, MediaTime> _markerTimes = new(StringComparer.Ordinal);
+
     // The beat grid's length of a beat and offset for expressions, replaced whole when Bpm or BeatOffset changes.
     private BeatGridSnapshot _beatGrid = new(60d / DefaultBpm, MediaTime.Zero);
+
     // Set once an expression has read a marker or the beat grid. From then on a change of either changes what the scene
     // draws.
     private int _timingRead;
 
     public Scene()
-        : this(1920, 1080, string.Empty)
-    {
-    }
+        : this(1920, 1080, string.Empty) { }
 
     public Scene(int width, int height, string name)
     {
@@ -86,7 +88,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         Children.Detached += item =>
         {
             item.Edited -= OnElementEdited;
-            lock (_elementIndexLock) _transitionElements.Remove(item);
+            lock (_elementIndexLock)
+                _transitionElements.Remove(item);
             UpdateGroupElement(item, isInScene: false);
             _markerFollowers.Remove(item);
             _beatFollowers.Remove(item);
@@ -94,7 +97,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         Inputs.Attached += input => input.Edited += OnInputEdited;
         Inputs.Detached += input => input.Edited -= OnInputEdited;
         Inputs.CollectionChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
-        Edited += (_, _) => { lock (_elementIndexLock) _elementIndex?.InvalidateTransitions(); };
+        Edited += (_, _) =>
+        {
+            lock (_elementIndexLock)
+                _elementIndex?.InvalidateTransitions();
+        };
         // An added group is applied to the lookup as it arrives, so the groups a split adds after every cut do
         // not rebuild it. Any other change drops it until the next lookup.
         Markers.Attached += OnMarkerAttached;
@@ -105,7 +112,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         Groups.Attached += OnGroupAttached;
         Groups.CollectionChanged += (_, e) =>
         {
-            if (e.Action != NotifyCollectionChangedAction.Add) _groupByElement = null;
+            if (e.Action != NotifyCollectionChangedAction.Add)
+                _groupByElement = null;
         };
         Layers.CollectionChanged += Layers_CollectionChanged;
         Layers.Attached += OnLayerAttached;
@@ -128,12 +136,17 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     internal bool HasTransitions
     {
-        get { lock (_elementIndexLock) return _transitionElements.Count > 0; }
+        get
+        {
+            lock (_elementIndexLock)
+                return _transitionElements.Count > 0;
+        }
     }
 
     internal void UpdateElementIndex(Element element)
     {
-        lock (_elementIndexLock) _elementIndex?.Update(element);
+        lock (_elementIndexLock)
+            _elementIndex?.Update(element);
         NotifyGroupElementChanged(element);
     }
 
@@ -144,11 +157,16 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     {
         lock (_elementIndexLock)
         {
-            if (_elementIndex is not { } index) return;
+            if (_elementIndex is not { } index)
+                return;
 
-            if (e.Action == NotifyCollectionChangedAction.Add && e.NewStartingIndex + e.NewItems!.Count == Children.Count)
+            if (
+                e.Action == NotifyCollectionChangedAction.Add
+                && e.NewStartingIndex + e.NewItems!.Count == Children.Count
+            )
             {
-                foreach (Element element in e.NewItems) index.Append(element);
+                foreach (Element element in e.NewItems)
+                    index.Append(element);
             }
             else
             {
@@ -186,21 +204,24 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     // The beat grid's tempo in beats per minute. The timeline draws the grid from it, drags snap to it, and expressions
     // read it with Beat(n).
     [Display(Name = nameof(Strings.BpmValue), ResourceType = typeof(Strings))]
-    public IProperty<double> Bpm { get; } = new ValueOnlyProperty<double>(DefaultBpm)
-    {
-        Coerce = static (_, value) => double.IsFinite(value) ? Math.Clamp(value, MinBpm, MaxBpm) : DefaultBpm
-    };
+    public IProperty<double> Bpm { get; } =
+        new ValueOnlyProperty<double>(DefaultBpm)
+        {
+            Coerce = static (_, value) => double.IsFinite(value) ? Math.Clamp(value, MinBpm, MaxBpm) : DefaultBpm,
+        };
 
     // How many parts the grid divides each beat into.
     [Display(Name = nameof(Strings.BeatSubdivisions), ResourceType = typeof(Strings))]
-    public IProperty<int> BeatSubdivisions { get; } = new ValueOnlyProperty<int>(DefaultBeatSubdivisions)
-    {
-        Coerce = static (_, value) => Math.Clamp(value, 1, MaxBeatSubdivisions)
-    };
+    public IProperty<int> BeatSubdivisions { get; } =
+        new ValueOnlyProperty<int>(DefaultBeatSubdivisions)
+        {
+            Coerce = static (_, value) => Math.Clamp(value, 1, MaxBeatSubdivisions),
+        };
 
     // Where beat 0 of the grid lies on the timeline.
     [Display(Name = nameof(Strings.BpmOffset), ResourceType = typeof(Strings))]
-    public IProperty<MediaTime> BeatOffset { get; } = new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
+    public IProperty<MediaTime> BeatOffset { get; } =
+        new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
 
     internal const double DefaultBpm = 120;
     internal const int DefaultBeatSubdivisions = 4;
@@ -213,8 +234,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     internal bool HasSavedBeatGrid { get; private set; }
 
     // The rate GetFrameRate gives: the scene's when it is positive, or 30.
-    internal static Rational ReadFrameRate(Scene? scene)
-        => scene is not null ? IFrameRateSource.Normalize(scene.FrameRate.Value) : IFrameRateSource.DefaultFrameRate;
+    internal static Rational ReadFrameRate(Scene? scene) =>
+        scene is not null ? IFrameRateSource.Normalize(scene.FrameRate.Value) : IFrameRateSource.DefaultFrameRate;
 
     Rational IFrameRateSource.GetFrameRate() => ReadFrameRate(this);
 
@@ -230,11 +251,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         return TryGetMarkerTime(name, out time);
     }
 
-    internal bool TryGetMarkerTime(string name, out MediaTime time)
-        => Volatile.Read(ref _markerTimes).TryGetValue(name, out time);
+    internal bool TryGetMarkerTime(string name, out MediaTime time) =>
+        Volatile.Read(ref _markerTimes).TryGetValue(name, out time);
 
-    internal string[] GetMarkerNamesInTimeOrder()
-        => [.. Volatile.Read(ref _markerTimes).OrderBy(pair => pair.Value).Select(pair => pair.Key)];
+    internal string[] GetMarkerNamesInTimeOrder() =>
+        [.. Volatile.Read(ref _markerTimes).OrderBy(pair => pair.Value).Select(pair => pair.Key)];
 
     private void OnMarkerAttached(SceneMarker marker)
     {
@@ -258,7 +279,10 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         var markerTimes = new Dictionary<string, MediaTime>(StringComparer.Ordinal);
         foreach (SceneMarker marker in Markers)
         {
-            if (marker.Name.Value is { } name && (!markerTimes.TryGetValue(name, out MediaTime time) || marker.Time.Value < time))
+            if (
+                marker.Name.Value is { } name
+                && (!markerTimes.TryGetValue(name, out MediaTime time) || marker.Time.Value < time)
+            )
                 markerTimes[name] = marker.Time.Value;
         }
 
@@ -283,7 +307,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         BeatGridSnapshot grid = Volatile.Read(ref _beatGrid);
         double seconds = grid.Offset.ToSeconds() + beat * grid.SecondsPerBeat;
         time = default;
-        if (!double.IsFinite(seconds)) return false;
+        if (!double.IsFinite(seconds))
+            return false;
 
         try
         {
@@ -317,9 +342,14 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         return Math.Round(beat * subdivisions, MidpointRounding.AwayFromZero) / subdivisions;
     }
 
-    internal Dictionary<Element, MediaTime> CaptureFollowerStarts()
-        => _markerFollowers.Concat(_beatFollowers).ToDictionary<Element, Element, MediaTime>(
-            element => element, element => element.Start.Value, ReferenceEqualityComparer.Instance);
+    internal Dictionary<Element, MediaTime> CaptureFollowerStarts() =>
+        _markerFollowers
+            .Concat(_beatFollowers)
+            .ToDictionary<Element, Element, MediaTime>(
+                element => element,
+                element => element.Start.Value,
+                ReferenceEqualityComparer.Instance
+            );
 
     internal void UpdateElementFollowTarget(Element element)
     {
@@ -343,21 +373,29 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     internal void UpdateElementFollowStart(Element element)
     {
         // History restores the recorded Start and FollowOffset, even if the anchor is restored later in the transaction.
-        if (HistoryReplay.IsReplaying || !TryGetFollowTime(element, out MediaTime time)) return;
+        if (HistoryReplay.IsReplaying || !TryGetFollowTime(element, out MediaTime time))
+            return;
 
-        var start = new MediaTime((long)Int128.Clamp((Int128)time.Flicks + element.FollowOffset.Value.Flicks, 0, long.MaxValue));
+        var start = new MediaTime(
+            (long)Int128.Clamp((Int128)time.Flicks + element.FollowOffset.Value.Flicks, 0, long.MaxValue)
+        );
         MediaTime delta = start - element.Start.Value;
-        if (delta == MediaTime.Zero) return;
+        if (delta == MediaTime.Zero)
+            return;
 
         // What is in a group goes along, but for what follows a marker or a beat itself, with all that is in that.
         HashSet<Element> contents = IncludeGroupContents([element]);
         contents.Remove(element);
-        contents.ExceptWith(IncludeGroupContents(
-            [.. contents.Where(item => item.FollowMarker.Value is not null || item.FollowBeat.Value is not null)]));
+        contents.ExceptWith(
+            IncludeGroupContents([
+                .. contents.Where(item => item.FollowMarker.Value is not null || item.FollowBeat.Value is not null),
+            ])
+        );
         // The group stops where the first of it would start before zero.
         foreach (Element item in contents)
         {
-            if (delta < -item.Start.Value) delta = -item.Start.Value;
+            if (delta < -item.Start.Value)
+                delta = -item.Start.Value;
         }
 
         Element? previous = _updatingFollowStart;
@@ -377,7 +415,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     internal void UpdateElementFollowOffset(Element element)
     {
-        if (!ReferenceEquals(_updatingFollowStart, element) && !HistoryReplay.IsReplaying && TryGetFollowTime(element, out MediaTime time))
+        if (
+            !ReferenceEquals(_updatingFollowStart, element)
+            && !HistoryReplay.IsReplaying
+            && TryGetFollowTime(element, out MediaTime time)
+        )
         {
             Int128 offset = (Int128)element.Start.Value.Flicks - time.Flicks;
             element.FollowOffset.Value = new MediaTime((long)Int128.Clamp(offset, long.MinValue, long.MaxValue));
@@ -386,8 +428,10 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     private bool TryGetFollowTime(Element element, out MediaTime time)
     {
-        if (element.FollowMarker.Value is { } marker) return TryGetMarkerTime(marker, out time);
-        if (element.FollowBeat.Value is { } beat) return TryGetBeatTime(beat, out time);
+        if (element.FollowMarker.Value is { } marker)
+            return TryGetMarkerTime(marker, out time);
+        if (element.FollowBeat.Value is { } beat)
+            return TryGetBeatTime(beat, out time);
         time = default;
         return false;
     }
@@ -402,14 +446,17 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     public IListProperty<Element> Children { get; } = new ListProperty<Element> { AffectsRender = false };
 
     [Display(Name = nameof(Strings.StartTime), ResourceType = typeof(Strings))]
-    public IProperty<MediaTime> Start { get; } = new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
+    public IProperty<MediaTime> Start { get; } =
+        new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
 
     [Display(Name = nameof(Strings.DurationTime), ResourceType = typeof(Strings))]
-    public IProperty<MediaTime> Duration { get; } = new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
+    public IProperty<MediaTime> Duration { get; } =
+        new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
 
     // The volume of everything in the scene together, in percent.
     [Display(Name = nameof(Strings.MasterVolume), ResourceType = typeof(Strings))]
-    public IProperty<float> MasterVolume { get; } = new ValueOnlyProperty<float>(100f) { Coerce = static (_, value) => value > 0 ? value : 0 };
+    public IProperty<float> MasterVolume { get; } =
+        new ValueOnlyProperty<float>(100f) { Coerce = static (_, value) => value > 0 ? value : 0 };
 
     // What the mix is multiplied by.
     internal float MasterGain => MasterVolume.Value / 100f;
@@ -417,7 +464,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     // The elements linked with each other, which are selected, moved and deleted together. GroupElements are the groups
     // that hold others.
     [NotAutoSerialized]
-    public IListProperty<ImmutableHashSet<Guid>> Groups { get; } = new ListProperty<ImmutableHashSet<Guid>> { AffectsRender = false };
+    public IListProperty<ImmutableHashSet<Guid>> Groups { get; } =
+        new ListProperty<ImmutableHashSet<Guid>> { AffectsRender = false };
 
     public IListProperty<TimelineLayer> Layers { get; } = new ListProperty<TimelineLayer> { AffectsRender = false };
 
@@ -425,7 +473,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     public IListProperty<SceneMarker> Markers { get; } = new ListProperty<SceneMarker> { AffectsRender = false };
 
     // Layers is saved before Id and Name, where its CoreProperty form was, and Deserialize reads it.
-    internal override bool IsBaseField(IProperty property) => ReferenceEquals(property, Layers) || base.IsBaseField(property);
+    internal override bool IsBaseField(IProperty property) =>
+        ReferenceEquals(property, Layers) || base.IsBaseField(property);
 
     private static MediaTime NotNegative(MediaTime value) => value < MediaTime.Zero ? MediaTime.Zero : value;
 
@@ -437,7 +486,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     {
         foreach (TimelineLayer layer in Layers)
         {
-            if (layer.ZIndex.Value == zIndex && layer.IsLocked.Value) return true;
+            if (layer.ZIndex.Value == zIndex && layer.IsLocked.Value)
+                return true;
         }
 
         return false;
@@ -457,8 +507,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     internal bool IsElementLockedByUser(Element element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return element.IsLocked.Value || IsLayerLocked(element.ZIndex.Value)
-               || IsInLockedGroup(element);
+        return element.IsLocked.Value || IsLayerLocked(element.ZIndex.Value) || IsInLockedGroup(element);
     }
 
     // Prunes ids from every group and disbands any group left with fewer than two
@@ -478,7 +527,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
             var index = new Dictionary<Guid, ImmutableHashSet<Guid>>();
             foreach (ImmutableHashSet<Guid> group in Groups)
             {
-                foreach (Guid id in group) index.TryAdd(id, group);
+                foreach (Guid id in group)
+                    index.TryAdd(id, group);
             }
 
             _groupByElement = index;
@@ -489,7 +539,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     private void OnGroupAttached(ImmutableHashSet<Guid> group)
     {
-        if (_groupByElement is not { } index) return;
+        if (_groupByElement is not { } index)
+            return;
 
         foreach (Guid id in group)
         {
@@ -544,15 +595,13 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     private void Children_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        ImmutableArray<TimeRange>.Builder affectedRange
-            = ImmutableArray.CreateBuilder<TimeRange>(Math.Max(e.OldItems?.Count ?? 0, e.NewItems?.Count ?? 0));
+        ImmutableArray<TimeRange>.Builder affectedRange = ImmutableArray.CreateBuilder<TimeRange>(
+            Math.Max(e.OldItems?.Count ?? 0, e.NewItems?.Count ?? 0)
+        );
 
         // Exclude patterns are relative to the scene's directory like Deserialize's, or a removed element comes back.
-        string? dirPath = Uri is { IsFile: true } sceneUri
-            ? Path.GetDirectoryName(sceneUri.LocalPath)
-            : null;
-        if (e.Action == NotifyCollectionChangedAction.Remove
-            && e.OldItems != null)
+        string? dirPath = Uri is { IsFile: true } sceneUri ? Path.GetDirectoryName(sceneUri.LocalPath) : null;
+        if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems != null)
         {
             foreach (Element item in e.OldItems.OfType<Element>())
             {
@@ -566,8 +615,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
                 affectedRange.Add(item.Range);
             }
         }
-        else if (e.Action == NotifyCollectionChangedAction.Add
-                 && e.NewItems != null)
+        else if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null)
         {
             foreach (Element item in e.NewItems.OfType<Element>())
             {
@@ -596,7 +644,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
             {
                 foreach (TimeRange region in ElementTransitions.GetRegionsNear(this, item.Range, item.ZIndex.Value))
                 {
-                    if (regions.Add(region)) affectedRange.Add(region);
+                    if (regions.Add(region))
+                        affectedRange.Add(region);
                 }
             }
         }
@@ -608,12 +657,12 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     private static bool TryGetStoredElementPattern(
         string? dirPath,
         Element item,
-        [NotNullWhen(true)] out string? pattern)
+        [NotNullWhen(true)] out string? pattern
+    )
     {
         if (dirPath is not null && item.Uri is { IsFile: true } itemUri)
         {
-            pattern = NormalizeElementPattern(
-                Path.GetRelativePath(dirPath, itemUri.LocalPath));
+            pattern = NormalizeElementPattern(Path.GetRelativePath(dirPath, itemUri.LocalPath));
             return true;
         }
 
@@ -622,8 +671,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     }
 
     // Drops the exclusions that name the element file at path, in any spelling.
-    private void RemoveExclusions(string dirPath, string path)
-        => _excludeElements.RemoveAll(Path.GetFileName(path), pattern => AreSameElementPaths(dirPath, pattern, path));
+    private void RemoveExclusions(string dirPath, string path) =>
+        _excludeElements.RemoveAll(Path.GetFileName(path), pattern => AreSameElementPaths(dirPath, pattern, path));
 
     private void Layers_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -638,11 +687,16 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     private static bool AnyCompositionalLayer(System.Collections.IList? items)
     {
-        if (items is null) return false;
+        if (items is null)
+            return false;
         foreach (object? item in items)
         {
-            if (item is TimelineLayer { IsVideoMuted.Value: true } or TimelineLayer { IsAudioMuted.Value: true }
-                or TimelineLayer { IsSolo.Value: true })
+            if (
+                item
+                is TimelineLayer { IsVideoMuted.Value: true }
+                    or TimelineLayer { IsAudioMuted.Value: true }
+                    or TimelineLayer { IsSolo.Value: true }
+            )
             {
                 return true;
             }
@@ -669,11 +723,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     // Edited triggers a preview re-render; Name/Color/IsLocked are editor-only
     // and must not. ZIndex retargets existing mute/solo flags, so it counts.
-    private void OnLayerFlagChanged(object? sender, PropertyValueChangedEventArgs<bool> e)
-        => Edited?.Invoke(e.Property.GetOwnerObject(), EventArgs.Empty);
+    private void OnLayerFlagChanged(object? sender, PropertyValueChangedEventArgs<bool> e) =>
+        Edited?.Invoke(e.Property.GetOwnerObject(), EventArgs.Empty);
 
-    private void OnLayerZIndexChanged(object? sender, PropertyValueChangedEventArgs<int> e)
-        => Edited?.Invoke(e.Property.GetOwnerObject(), EventArgs.Empty);
+    private void OnLayerZIndexChanged(object? sender, PropertyValueChangedEventArgs<int> e) =>
+        Edited?.Invoke(e.Property.GetOwnerObject(), EventArgs.Empty);
 
     private void OnElementEdited(object? sender, EventArgs e)
     {

@@ -14,7 +14,13 @@ internal sealed class LiveEditDrag
 
     // Runs write in the current session, opening it on owner if needed. A write without a session applies immediately.
     // endPreview ends the edit that write previews (DragSession.EndPreview).
-    public void Write(IServiceProvider editor, Control? owner, Action stop, Action write, Action<bool>? endPreview = null)
+    public void Write(
+        IServiceProvider editor,
+        Control? owner,
+        Action stop,
+        Action write,
+        Action<bool>? endPreview = null
+    )
     {
         Open(editor, owner, stop, endPreview);
         using (_drag?.Enter())

@@ -5,7 +5,10 @@ namespace Beutl.Graphics.Effects;
 
 public enum PolarCoordinatesEdgeMode
 {
-    [Display(Name = nameof(GraphicsStrings.PolarCoordinatesEdgeMode_Transparent), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.PolarCoordinatesEdgeMode_Transparent),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     Transparent,
 
     [Display(Name = nameof(GraphicsStrings.PolarCoordinatesEdgeMode_Clamp), ResourceType = typeof(GraphicsStrings))]

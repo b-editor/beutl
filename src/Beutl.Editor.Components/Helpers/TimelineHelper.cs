@@ -16,12 +16,11 @@ public static class TimelineHelper
     // How far a press on a clip moves before it counts as a drag rather than a click.
     internal const double DragThreshold = 3;
 
-    internal static bool IsBeyondDragThreshold(Point press, Point current)
-        => Math.Abs(current.X - press.X) >= DragThreshold || Math.Abs(current.Y - press.Y) >= DragThreshold;
+    internal static bool IsBeyondDragThreshold(Point press, Point current) =>
+        Math.Abs(current.X - press.X) >= DragThreshold || Math.Abs(current.Y - press.Y) >= DragThreshold;
 
     // Touch and pen contacts drive the scroll and pinch recognizers; clip and ruler editing stay on the mouse.
-    internal static bool IsTouchOrPen(PointerEventArgs e)
-        => e.Pointer.Type is PointerType.Touch or PointerType.Pen;
+    internal static bool IsTouchOrPen(PointerEventArgs e) => e.Pointer.Type is PointerType.Touch or PointerType.Pen;
 
     internal static Vector GetScrollOffsetDelta(PointerWheelEventArgs e, bool gestureAxes, EditorConfig configuration)
     {
@@ -36,48 +35,56 @@ public static class TimelineHelper
     }
 
     // How the timeline's and the graph editor's rulers write times: as the player writes them.
-    internal static ReadOnlyReactivePropertySlim<TimeDisplayFormat> ObserveTimeDisplayFormat(EditorConfig configuration, CompositeDisposable disposables)
-        => configuration.TimeDisplayFormat.GetObservable()
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(disposables);
+    internal static ReadOnlyReactivePropertySlim<TimeDisplayFormat> ObserveTimeDisplayFormat(
+        EditorConfig configuration,
+        CompositeDisposable disposables
+    ) => configuration.TimeDisplayFormat.GetObservable().ToReadOnlyReactivePropertySlim().DisposeWith(disposables);
 
-    internal static ReadOnlyReactivePropertySlim<Rational> ObserveFrameRate(Scene scene, CompositeDisposable disposables)
-        => scene.FrameRate.GetObservable()
+    internal static ReadOnlyReactivePropertySlim<Rational> ObserveFrameRate(
+        Scene scene,
+        CompositeDisposable disposables
+    ) =>
+        scene
+            .FrameRate.GetObservable()
             .Select(_ => scene.GetFrameRate())
             .DistinctUntilChanged()
             .ToReadOnlyReactivePropertySlim(scene.GetFrameRate())
             .DisposeWith(disposables);
 
     // The timeline and the graph editor place the scene's start and end bars and size the panel the same way.
-    internal static (ReadOnlyReactivePropertySlim<Thickness> StartingBarMargin,
+    internal static (
+        ReadOnlyReactivePropertySlim<Thickness> StartingBarMargin,
         ReadOnlyReactivePropertySlim<Thickness> EndingBarMargin,
-        ReadOnlyReactivePropertySlim<double> PanelWidth) CreateSceneBarMargins(
-            Scene scene, IEditorClock clock, IObservable<float> scale, IObservable<double> viewportWidth,
-            CompositeDisposable disposables)
+        ReadOnlyReactivePropertySlim<double> PanelWidth
+    ) CreateSceneBarMargins(
+        Scene scene,
+        IEditorClock clock,
+        IObservable<float> scale,
+        IObservable<double> viewportWidth,
+        CompositeDisposable disposables
+    )
     {
-        ReadOnlyReactivePropertySlim<Thickness> startingBarMargin = scene.Start.GetObservable()
+        ReadOnlyReactivePropertySlim<Thickness> startingBarMargin = scene
+            .Start.GetObservable()
             .CombineLatest(scale)
             .Select(item => item.First.TimeToPixel(item.Second))
             .Select(p => new Thickness(p, 0, 0, 0))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
 
-        ReadOnlyReactivePropertySlim<Thickness> endingBarMargin = scene.Duration.GetObservable()
+        ReadOnlyReactivePropertySlim<Thickness> endingBarMargin = scene
+            .Duration.GetObservable()
             .CombineLatest(scale, startingBarMargin)
             .Select(item => item.First.TimeToPixel(item.Second) + item.Third.Left)
             .Select(p => new Thickness(p, 0, 0, 0))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
 
-        ReadOnlyReactivePropertySlim<double> panelWidth = clock.MaximumTime
-            .CombineLatest(
-                scene.Duration.GetObservable(),
-                scene.Start.GetObservable(),
-                clock.CurrentTime)
+        ReadOnlyReactivePropertySlim<double> panelWidth = clock
+            .MaximumTime.CombineLatest(scene.Duration.GetObservable(), scene.Start.GetObservable(), clock.CurrentTime)
             .Select(i => new MediaTime(
-                Math.Max(
-                    Math.Max(i.First.Flicks, i.Second.Flicks + i.Third.Flicks),
-                    i.Fourth.Flicks)))
+                Math.Max(Math.Max(i.First.Flicks, i.Second.Flicks + i.Third.Flicks), i.Fourth.Flicks)
+            ))
             .CombineLatest(scale, viewportWidth)
             // Leave enough room to scroll the end of the content near the left edge.
             .Select(i => i.First.TimeToPixel(i.Second) + Math.Max(500, i.Third))
@@ -89,22 +96,32 @@ public static class TimelineHelper
 
     // Keeps the playhead in view while the preview plays, as the auto-scroll setting asks.
     internal static void AutoScrollToPlayhead(
-        ScrollViewer scrollViewer, IEditorContext editorContext, IReactiveProperty<TimelineOptions> options,
-        MediaTime currentTime)
+        ScrollViewer scrollViewer,
+        IEditorContext editorContext,
+        IReactiveProperty<TimelineOptions> options,
+        MediaTime currentTime
+    )
     {
         var mode = editorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.TimelineAutoScrollMode.Value;
-        if (mode == TimelineAutoScrollMode.None) return;
+        if (mode == TimelineAutoScrollMode.None)
+            return;
 
         var previewPlayer = editorContext.GetService<IPreviewPlayer>();
-        if (previewPlayer == null || !previewPlayer.IsPlaying.Value) return;
+        if (previewPlayer == null || !previewPlayer.IsPlaying.Value)
+            return;
 
         float scale = options.Value.Scale;
         double seekBarPixel = currentTime.TimeToPixel(scale);
 
         double? newOffsetX = CalculateAutoScrollOffset(
-            seekBarPixel, scrollViewer.Viewport.Width, scrollViewer.Offset.X, mode);
+            seekBarPixel,
+            scrollViewer.Viewport.Width,
+            scrollViewer.Offset.X,
+            mode
+        );
 
-        if (newOffsetX is not { } offsetX) return;
+        if (newOffsetX is not { } offsetX)
+            return;
 
         scrollViewer.Offset = new Vector(offsetX, scrollViewer.Offset.Y);
     }
@@ -135,8 +152,10 @@ public static class TimelineHelper
 
         if (scale >= TimelineOptions.MaxScale)
         {
-            return (TimelineOptions.MaxScale,
-                Math.Max(0, (start + end) / 2 * TimelineOptions.MaxScale - viewportWidth / 2));
+            return (
+                TimelineOptions.MaxScale,
+                Math.Max(0, (start + end) / 2 * TimelineOptions.MaxScale - viewportWidth / 2)
+            );
         }
 
         if (scale <= TimelineOptions.MinScale)
@@ -157,8 +176,10 @@ public static class TimelineHelper
             double y = fromOffset.Y + (toOffset.Y - fromOffset.Y) * progress;
             if (Math.Abs(toScale - fromScale) <= fromScale * 1e-4)
             {
-                return ((float)(fromScale + (toScale - fromScale) * progress),
-                    new Vector(fromOffset.X + (toOffset.X - fromOffset.X) * progress, y));
+                return (
+                    (float)(fromScale + (toScale - fromScale) * progress),
+                    new Vector(fromOffset.X + (toOffset.X - fromOffset.X) * progress, y)
+                );
             }
 
             double scale = fromScale * Math.Pow((double)toScale / fromScale, progress);
@@ -176,7 +197,11 @@ public static class TimelineHelper
             && float.TryParse(str, NumberStyles.Float, CultureInfo.InvariantCulture, out zoom);
     }
 
-    internal static void ShowBpmGridFlyout(IReactiveProperty<TimelineOptions> options, Control target, IServiceProvider? editor)
+    internal static void ShowBpmGridFlyout(
+        IReactiveProperty<TimelineOptions> options,
+        Control target,
+        IServiceProvider? editor
+    )
     {
         var bpmGrid = options.Value.BpmGrid;
         var flyout = new BpmGridFlyout
@@ -227,7 +252,11 @@ public static class TimelineHelper
                 return;
 
             BpmGridOptions grid = _options.Value.BpmGrid;
-            if (grid.Bpm == _initial.Bpm && grid.Subdivisions == _initial.Subdivisions && grid.Offset == _initial.Offset)
+            if (
+                grid.Bpm == _initial.Bpm
+                && grid.Subdivisions == _initial.Subdivisions
+                && grid.Offset == _initial.Offset
+            )
                 session.Cancel();
             else
                 session.Complete();
@@ -238,7 +267,8 @@ public static class TimelineHelper
         double seekBarPixel,
         double viewportWidth,
         double currentOffsetX,
-        TimelineAutoScrollMode mode)
+        TimelineAutoScrollMode mode
+    )
     {
         double newOffsetX;
 
@@ -271,7 +301,7 @@ public static class TimelineHelper
         RangeSelectionPressed,
         EndingBarMarkerPressed,
         StartingBarMarkerPressed,
-        MarkerPressed
+        MarkerPressed,
     }
 
     private const int MarkerHeight = 18;
@@ -279,8 +309,8 @@ public static class TimelineHelper
 
     public static bool IsPointInTimelineScaleMarker(double x, double y, double startingBarX, double endingBarX)
     {
-        return IsPointInTimelineScaleStartingMarker(x, y, startingBarX) ||
-               IsPointInTimelineScaleEndingMarker(x, y, endingBarX);
+        return IsPointInTimelineScaleStartingMarker(x, y, startingBarX)
+            || IsPointInTimelineScaleEndingMarker(x, y, endingBarX);
     }
 
     public static bool IsPointInTimelineScaleStartingMarker(double x, double y, double startingBarX)

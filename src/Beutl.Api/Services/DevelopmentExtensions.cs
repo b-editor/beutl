@@ -37,11 +37,10 @@ internal static class DevelopmentExtensions
         {
             try
             {
-                if (Directory.Exists(partial)) Directory.Delete(partial, recursive: true);
+                if (Directory.Exists(partial))
+                    Directory.Delete(partial, recursive: true);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 
             throw;
         }
@@ -50,24 +49,29 @@ internal static class DevelopmentExtensions
     }
 
     // The newest copy of each development build, as a sideload.
-    public static IReadOnlyList<LocalPackage> GetLatest(string root)
-        => [.. List(root).Select(build => Create(build.Name, build.Folder))];
+    public static IReadOnlyList<LocalPackage> GetLatest(string root) =>
+        [.. List(root).Select(build => Create(build.Name, build.Folder))];
 
     // The development builds that load at the next start: the newest copy of each name, ordered by name.
     public static IReadOnlyList<DevelopmentBuild> List(string root)
     {
-        if (!Directory.Exists(root)) return [];
+        if (!Directory.Exists(root))
+            return [];
         var list = new List<DevelopmentBuild>();
         foreach (string nameFolder in Directory.GetDirectories(root).Order(StringComparer.Ordinal))
         {
             string name = Path.GetFileName(nameFolder);
-            string? latest = Directory.GetDirectories(nameFolder)
-                .Where(copy => !copy.EndsWith(PartialSuffix, StringComparison.Ordinal)
-                               && !File.Exists(Path.Combine(copy, FailedMarker))
-                               && File.Exists(Path.Combine(copy, name, $"{name}.dll")))
+            string? latest = Directory
+                .GetDirectories(nameFolder)
+                .Where(copy =>
+                    !copy.EndsWith(PartialSuffix, StringComparison.Ordinal)
+                    && !File.Exists(Path.Combine(copy, FailedMarker))
+                    && File.Exists(Path.Combine(copy, name, $"{name}.dll"))
+                )
                 .OrderBy(copy => copy, StringComparer.Ordinal)
                 .LastOrDefault();
-            if (latest is not null) list.Add(new DevelopmentBuild(name, Path.Combine(latest, name), ReadSource(latest)));
+            if (latest is not null)
+                list.Add(new DevelopmentBuild(name, Path.Combine(latest, name), ReadSource(latest)));
         }
 
         return list;
@@ -78,7 +82,8 @@ internal static class DevelopmentExtensions
         try
         {
             string path = Path.Combine(copy, SourceFile);
-            if (!File.Exists(path)) return null;
+            if (!File.Exists(path))
+                return null;
             string source = File.ReadAllText(path).Trim();
             return source.Length > 0 ? source : null;
         }
@@ -88,31 +93,38 @@ internal static class DevelopmentExtensions
         }
     }
 
-    public static LocalPackage Create(string name, string folder)
-        => new() { Name = name, DisplayName = name, InstalledPath = folder, SideLoad = true };
+    public static LocalPackage Create(string name, string folder) =>
+        new()
+        {
+            Name = name,
+            DisplayName = name,
+            InstalledPath = folder,
+            SideLoad = true,
+        };
 
-    public static bool IsDevelopmentBuild(string root, LocalPackage package)
-        => package.SideLoad
-           && package.InstalledPath is { } path
-           && Path.GetFullPath(path).StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    public static bool IsDevelopmentBuild(string root, LocalPackage package) =>
+        package.SideLoad
+        && package.InstalledPath is { } path
+        && Path.GetFullPath(path)
+            .StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     // Deletes the copies of name other than those in keep, which may still be loaded. A copy whose files are in use
     // is left for a later reload.
     public static void DeleteCopiesExcept(string root, string name, IEnumerable<string> keep)
     {
         string nameFolder = Path.Combine(root, name);
-        if (!Directory.Exists(nameFolder)) return;
+        if (!Directory.Exists(nameFolder))
+            return;
         var kept = new HashSet<string>(keep.Select(folder => Path.GetFullPath(Path.GetDirectoryName(folder)!)));
         foreach (string copy in Directory.GetDirectories(nameFolder))
         {
-            if (kept.Contains(Path.GetFullPath(copy))) continue;
+            if (kept.Contains(Path.GetFullPath(copy)))
+                continue;
             try
             {
                 Directory.Delete(copy, recursive: true);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 
@@ -125,23 +137,24 @@ internal static class DevelopmentExtensions
     public static void DeleteAll(string root, string name)
     {
         string nameFolder = Path.Combine(root, name);
-        if (!Directory.Exists(nameFolder)) return;
+        if (!Directory.Exists(nameFolder))
+            return;
         foreach (string copy in Directory.GetDirectories(nameFolder))
             DeleteOrMark(copy);
         try
         {
-            if (!Directory.EnumerateFileSystemEntries(nameFolder).Any()) Directory.Delete(nameFolder);
+            if (!Directory.EnumerateFileSystemEntries(nameFolder).Any())
+                Directory.Delete(nameFolder);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private static void DeleteOrMark(string folder)
     {
         try
         {
-            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -149,9 +162,7 @@ internal static class DevelopmentExtensions
             {
                 File.WriteAllText(Path.Combine(folder, FailedMarker), "");
             }
-            catch (Exception markerEx) when (markerEx is IOException or UnauthorizedAccessException)
-            {
-            }
+            catch (Exception markerEx) when (markerEx is IOException or UnauthorizedAccessException) { }
         }
     }
 

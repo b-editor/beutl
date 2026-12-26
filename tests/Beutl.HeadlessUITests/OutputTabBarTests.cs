@@ -52,7 +52,7 @@ public class OutputTabBarTests
             Content = view,
             Width = width,
             Height = 600,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -70,17 +70,23 @@ public class OutputTabBarTests
             {
                 Assert.That(bar.GetLogicalDescendants().OfType<ProgressBar>(), Is.Empty);
                 Assert.That(bar.GetLogicalDescendants().OfType<OutputView>(), Is.Empty);
-                Assert.That(bar.GetLogicalDescendants().OfType<Button>().Select(b => b.Content),
-                    Does.Not.Contain(Strings.Encode).And.Not.Contain(Strings.Cancel));
-                Assert.That(content.TranslatePoint(default, view)!.Value.Y,
-                    Is.GreaterThanOrEqualTo(bar.TranslatePoint(default, view)!.Value.Y + bar.Bounds.Height));
+                Assert.That(
+                    bar.GetLogicalDescendants().OfType<Button>().Select(b => b.Content),
+                    Does.Not.Contain(Strings.Encode).And.Not.Contain(Strings.Cancel)
+                );
+                Assert.That(
+                    content.TranslatePoint(default, view)!.Value.Y,
+                    Is.GreaterThanOrEqualTo(bar.TranslatePoint(default, view)!.Value.Y + bar.Bounds.Height)
+                );
             });
 
             OutputView output = content.GetVisualDescendants().OfType<OutputView>().Single();
             Assert.That(output.GetLogicalDescendants().OfType<ProgressBar>(), Is.Not.Empty);
             Assert.That(output.GetLogicalDescendants().OfType<ToolTabBar>(), Is.Empty);
-            Assert.That(output.GetLogicalDescendants().OfType<Button>().Select(b => b.Content),
-                Does.Contain(Strings.Encode).And.Contain(Strings.Cancel));
+            Assert.That(
+                output.GetLogicalDescendants().OfType<Button>().Select(b => b.Content),
+                Does.Contain(Strings.Encode).And.Contain(Strings.Cancel)
+            );
 
             int previousCount = model.Items.Count;
             HeadlessTestHelpers.Click(add);
@@ -99,22 +105,36 @@ public class OutputTabBarTests
             Assert.That(more.Flyout!.IsOpen, Is.True);
             more.Flyout.Hide();
 
-            Point profileCenter = profiles.TranslatePoint(new Point(profiles.Bounds.Width / 2, profiles.Bounds.Height / 2), window)!.Value;
+            Point profileCenter = profiles
+                .TranslatePoint(new Point(profiles.Bounds.Width / 2, profiles.Bounds.Height / 2), window)!
+                .Value;
             window.MouseMove(profileCenter);
             HeadlessTestHelpers.Render();
             Assert.That(((ISolidColorBrush)profileBorder.Background!).Color.A, Is.Zero);
             HeadlessTestHelpers.Click(profiles);
             var popup = window.OpenedPopups.Single(popup => popup.Child is OutputPickerFlyoutPresenter);
             var presenter = (OutputPickerFlyoutPresenter)popup.Child!;
-            HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ProfilesTabButton"));
+            HeadlessTestHelpers.Click(
+                presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ProfilesTabButton")
+            );
             Assert.That(presenter.ShowPresets, Is.False);
-            var profileList = presenter.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "PART_ProfileListBox");
-            profileList.SelectedItem = presenter.ProfileItems!.Single(item => ReferenceEquals(item.UserData, model.Items[0]));
+            var profileList = presenter
+                .GetVisualDescendants()
+                .OfType<ListBox>()
+                .Single(list => list.Name == "PART_ProfileListBox");
+            profileList.SelectedItem = presenter.ProfileItems!.Single(item =>
+                ReferenceEquals(item.UserData, model.Items[0])
+            );
             HeadlessTestHelpers.Settle();
-            HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton"));
+            HeadlessTestHelpers.Click(
+                presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
+            );
             Assert.That(popup.IsOpen, Is.False);
             Assert.That(model.SelectedItem.Value, Is.SameAs(model.Items[0]));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 }

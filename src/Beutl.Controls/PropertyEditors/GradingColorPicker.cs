@@ -18,7 +18,7 @@ namespace Beutl.Controls.PropertyEditors;
 public enum GradingColorPickerInputType
 {
     Rgb,
-    Hsv
+    Hsv,
 }
 
 [PseudoClasses(":details")]
@@ -27,8 +27,12 @@ public partial class GradingColorPicker : TemplatedControl
     private readonly CompositeDisposable _disposables = [];
     private ColorSpectrum? _ringSpectrum;
     private ColorPreviewer? _previewer;
-    private GradingWheel? _firstComponentWheel, _secondComponentWheel, _thirdComponentWheel, _fourthComponentWheel;
-    private ColorSlider? _hueSlider, _saturationSlider;
+    private GradingWheel? _firstComponentWheel,
+        _secondComponentWheel,
+        _thirdComponentWheel,
+        _fourthComponentWheel;
+    private ColorSlider? _hueSlider,
+        _saturationSlider;
     private ComboBox? _colorType;
     private ToggleButton? _detailsButton;
     private GradingColorComponentsEditor? _componentsBox;
@@ -38,9 +42,10 @@ public partial class GradingColorPicker : TemplatedControl
     private UnboundedHsv _currentHsv;
     private readonly ColorPartPress _press;
 
-    public static readonly StyledProperty<GradingColor> ColorProperty =
-        AvaloniaProperty.Register<GradingColorPicker, GradingColor>(
-            nameof(Color), new GradingColor(1, 1, 1), defaultBindingMode: BindingMode.TwoWay);
+    public static readonly StyledProperty<GradingColor> ColorProperty = AvaloniaProperty.Register<
+        GradingColorPicker,
+        GradingColor
+    >(nameof(Color), new GradingColor(1, 1, 1), defaultBindingMode: BindingMode.TwoWay);
 
     public GradingColorPicker()
     {
@@ -63,19 +68,10 @@ public partial class GradingColorPicker : TemplatedControl
     [GeneratedStyledProperty]
     public partial bool ShowDetails { get; set; }
 
-    private ColorSlider?[] GetColorSliders() =>
-    [
-        _hueSlider,
-        _saturationSlider
-    ];
+    private ColorSlider?[] GetColorSliders() => [_hueSlider, _saturationSlider];
 
     private GradingWheel?[] GetWheels() =>
-    [
-        _firstComponentWheel,
-        _secondComponentWheel,
-        _thirdComponentWheel,
-        _fourthComponentWheel
-    ];
+        [_firstComponentWheel, _secondComponentWheel, _thirdComponentWheel, _fourthComponentWheel];
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -121,14 +117,16 @@ public partial class GradingColorPicker : TemplatedControl
 
         foreach (ColorSlider? item in GetColorSliders())
         {
-            if (item == null) continue;
+            if (item == null)
+                continue;
             item.ColorChanged += OnColorSliderColorChanged;
             _press.Add(item);
         }
 
         foreach (GradingWheel? item in GetWheels())
         {
-            if (item == null) continue;
+            if (item == null)
+                continue;
             item.DragStarted += OnWheelDragStarted;
             item.DragDelta += OnWheelDragDelta;
             item.DragCompleted += OnWheelDragCompleted;
@@ -140,13 +138,15 @@ public partial class GradingColorPicker : TemplatedControl
             _componentsBox.ValueConfirmed += OnComponentsBoxValueConfirmed;
         }
 
-        _colorType?.GetPropertyChangedObservable(SelectingItemsControl.SelectedIndexProperty)
+        _colorType
+            ?.GetPropertyChangedObservable(SelectingItemsControl.SelectedIndexProperty)
             .Subscribe(_ => OnColorTypeChanged())
             .DisposeWith(_disposables);
 
         if (_detailsButton != null)
         {
-            _detailsButton.GetObservable(ToggleButton.IsCheckedProperty)
+            _detailsButton
+                .GetObservable(ToggleButton.IsCheckedProperty)
                 .Subscribe(OnToggleDetailsButtonIsCheckedChanged)
                 .DisposeWith(_disposables);
         }
@@ -163,7 +163,10 @@ public partial class GradingColorPicker : TemplatedControl
         if (sender is GradingWheel wheel)
         {
             float delta = (float)(e.Vector.X / wheel.Bounds.Width);
-            if ((InputType == GradingColorPickerInputType.Hsv || !PseudoClasses.Contains(":details")) && wheel.Name == "ThirdComponentWheel")
+            if (
+                (InputType == GradingColorPickerInputType.Hsv || !PseudoClasses.Contains(":details"))
+                && wheel.Name == "ThirdComponentWheel"
+            )
             {
                 // Hue, SaturationはSliderで操作するため、Valueのみ変更する
                 var hsv = _oldHsv;
@@ -213,7 +216,11 @@ public partial class GradingColorPicker : TemplatedControl
 
     private void OnComponentsBoxValueChanged(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (_componentsBox != null && !_ignoreColorChange && e is PropertyEditorValueChangedEventArgs<(float, float, float)> ee)
+        if (
+            _componentsBox != null
+            && !_ignoreColorChange
+            && e is PropertyEditorValueChangedEventArgs<(float, float, float)> ee
+        )
         {
             var newValue = _componentsBox.GetGradingColorOrUnboundedHsv(ee.NewValue);
             UpdateColor(newValue, ignoreComponents: true);
@@ -285,7 +292,8 @@ public partial class GradingColorPicker : TemplatedControl
 
     private void OnColorSliderColorChanged(object? sender, ColorChangedEventArgs args)
     {
-        if (_ignoreColorChange) return;
+        if (_ignoreColorChange)
+            return;
 
         if (sender is ColorSlider { ColorModel: ColorModel.Hsva } slider)
         {
@@ -314,7 +322,8 @@ public partial class GradingColorPicker : TemplatedControl
 
     private void UpdateColor((GradingColor?, UnboundedHsv?) color, bool ignoreComponents = false)
     {
-        if (_ignoreColorChange) return;
+        if (_ignoreColorChange)
+            return;
 
         try
         {
@@ -332,7 +341,8 @@ public partial class GradingColorPicker : TemplatedControl
 
             foreach (ColorSlider? item in GetColorSliders())
             {
-                if (item == null) continue;
+                if (item == null)
+                    continue;
 
                 if (item.ColorModel == ColorModel.Hsva)
                 {
@@ -375,7 +385,8 @@ public partial class GradingColorPicker : TemplatedControl
 
         foreach (ColorSlider? item in GetColorSliders())
         {
-            if (item == null) continue;
+            if (item == null)
+                continue;
 
             item.ColorChanged -= OnColorSliderColorChanged;
             _press.Remove(item);
@@ -383,7 +394,8 @@ public partial class GradingColorPicker : TemplatedControl
 
         foreach (GradingWheel? item in GetWheels())
         {
-            if (item == null) continue;
+            if (item == null)
+                continue;
 
             item.DragStarted -= OnWheelDragStarted;
             item.DragDelta -= OnWheelDragDelta;

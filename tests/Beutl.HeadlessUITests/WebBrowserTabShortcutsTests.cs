@@ -30,12 +30,20 @@ public sealed class WebBrowserTabShortcutsTests
         var page = new Uri("https://example.com/");
         NativeWebView? webView = null;
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, page);
-        using var view = new WebBrowserTabView(uri => webView = new NativeWebView { Source = uri }, () => (true, null, false))
+        using var view = new WebBrowserTabView(
+            uri => webView = new NativeWebView { Source = uri },
+            () => (true, null, false)
+        )
         {
-            DataContext = vm
+            DataContext = vm,
         };
         vm.CompleteNavigation(page, true, false, false);
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
         window.Show();
         try
         {
@@ -62,12 +70,20 @@ public sealed class WebBrowserTabShortcutsTests
         var page = new Uri("https://example.com/");
         NativeWebView? webView = null;
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, page);
-        using var view = new WebBrowserTabView(uri => webView = new NativeWebView { Source = uri }, () => (true, null, false))
+        using var view = new WebBrowserTabView(
+            uri => webView = new NativeWebView { Source = uri },
+            () => (true, null, false)
+        )
         {
-            DataContext = vm
+            DataContext = vm,
         };
         vm.CompleteNavigation(page, true, false, false);
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
         window.Show();
         try
         {
@@ -91,13 +107,21 @@ public sealed class WebBrowserTabShortcutsTests
         var page = new Uri("https://example.com/");
         NativeWebView? webView = null;
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, page);
-        using var view = new WebBrowserTabView(uri => webView = new NativeWebView { Source = uri }, () => (true, null, false))
+        using var view = new WebBrowserTabView(
+            uri => webView = new NativeWebView { Source = uri },
+            () => (true, null, false)
+        )
         {
             DataContext = vm,
-            PageScriptRunner = _ => Task.FromResult<string?>("true")
+            PageScriptRunner = _ => Task.FromResult<string?>("true"),
         };
         vm.CompleteNavigation(page, true, false, false);
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
         window.Show();
         try
         {
@@ -135,14 +159,22 @@ public sealed class WebBrowserTabShortcutsTests
         var page = new Uri("https://example.com/");
         NativeWebView? webView = null;
         using var browserVm = new WebBrowserTabViewModel(editor, page);
-        using var browserView = new WebBrowserTabView(uri => webView = new NativeWebView { Source = uri }, () => (true, null, false))
+        using var browserView = new WebBrowserTabView(
+            uri => webView = new NativeWebView { Source = uri },
+            () => (true, null, false)
+        )
         {
-            DataContext = browserVm
+            DataContext = browserVm,
         };
         browserVm.CompleteNavigation(page, true, false, false);
 
-        Panel host = mainView.GetVisualDescendants().OfType<EditorHostView>().Single()
-            .GetVisualDescendants().OfType<Panel>().First();
+        Panel host = mainView
+            .GetVisualDescendants()
+            .OfType<EditorHostView>()
+            .Single()
+            .GetVisualDescendants()
+            .OfType<Panel>()
+            .First();
         var outside = new Border { Focusable = true };
         host.Children.Add(browserView);
         host.Children.Add(outside);
@@ -157,26 +189,36 @@ public sealed class WebBrowserTabShortcutsTests
             KeyGesture closeTab = MainGesture(MainViewExtension.CloseTabCommandId);
             int toolCount = editor.DockHost.Factory.EnumerateTools().Count();
 
-            foreach (KeyEventArgs key in new[]
-            {
-                KeyDown(webView, toggleMarker.Key, toggleMarker.KeyModifiers),
-                KeyDown(webView, Key.Space, KeyModifiers.None),
-                KeyDown(webView, Key.Right, KeyModifiers.None),
-                KeyDown(webView, Key.Left, KeyModifiers.None),
-                KeyDown(webView, undo.Key, undo.KeyModifiers),
-                KeyDown(webView, closeTab.Key, closeTab.KeyModifiers)
-            })
+            foreach (
+                KeyEventArgs key in new[]
+                {
+                    KeyDown(webView, toggleMarker.Key, toggleMarker.KeyModifiers),
+                    KeyDown(webView, Key.Space, KeyModifiers.None),
+                    KeyDown(webView, Key.Right, KeyModifiers.None),
+                    KeyDown(webView, Key.Left, KeyModifiers.None),
+                    KeyDown(webView, undo.Key, undo.KeyModifiers),
+                    KeyDown(webView, closeTab.Key, closeTab.KeyModifiers),
+                }
+            )
             {
                 webView.RaiseEvent(key);
                 HeadlessTestHelpers.Settle();
-                Assert.That(key.Handled, Is.True, $"Expected {key.KeyModifiers}+{key.Key} to be handled inside NativeWebView.");
+                Assert.That(
+                    key.Handled,
+                    Is.True,
+                    $"Expected {key.KeyModifiers}+{key.Key} to be handled inside NativeWebView."
+                );
             }
 
             Assert.Multiple(() =>
             {
                 Assert.That(editor.Scene.Markers, Has.Count.EqualTo(1), "Marker must neither be toggled nor undone.");
                 Assert.That(clock.CurrentTime.Value, Is.EqualTo(start), "Playhead must not move.");
-                Assert.That(editor.DockHost.Factory.EnumerateTools().Count(), Is.EqualTo(toolCount), "No tool tab may close.");
+                Assert.That(
+                    editor.DockHost.Factory.EnumerateTools().Count(),
+                    Is.EqualTo(toolCount),
+                    "No tool tab may close."
+                );
             });
 
             // Leaving the web view restores Beutl shortcuts normally.
@@ -186,8 +228,10 @@ public sealed class WebBrowserTabShortcutsTests
             Assert.That(editor.Scene.Markers, Is.Empty);
 
             outside.RaiseEvent(KeyDown(outside, undo.Key, undo.KeyModifiers));
-            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Scene.Markers.Count == 1,
-                message: "Undo should still work once focus leaves NativeWebView.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.Scene.Markers.Count == 1,
+                message: "Undo should still work once focus leaves NativeWebView."
+            );
         }
         finally
         {
@@ -203,7 +247,13 @@ public sealed class WebBrowserTabShortcutsTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("browser-shortcuts-floating");
         var mainView = new MainView { DataContext = TestShell.MainViewModel };
-        var mainWindow = new Window { Content = mainView, DataContext = TestShell.MainViewModel, Width = 1000, Height = 720 };
+        var mainWindow = new Window
+        {
+            Content = mainView,
+            DataContext = TestShell.MainViewModel,
+            Width = 1000,
+            Height = 720,
+        };
         AppHelper.OverrideTopLevel = mainWindow;
         mainWindow.Show();
         HeadlessTestHelpers.Render(2);
@@ -213,15 +263,20 @@ public sealed class WebBrowserTabShortcutsTests
         factory.SplitToWindow((IDock)tool.Owner!, tool, 20, 20, 500, 400, null);
         HeadlessTestHelpers.Render(2);
         var floating = (Window)factory.FindRoot(tool, _ => true)!.Window!.Host!;
-        ToolTabContent toolContent = floating.GetVisualDescendants().OfType<ToolTabContent>()
+        ToolTabContent toolContent = floating
+            .GetVisualDescendants()
+            .OfType<ToolTabContent>()
             .Single(content => ReferenceEquals(content.DataContext, tool));
 
         var page = new Uri("https://example.com/");
         NativeWebView? webView = null;
         using var browserVm = new WebBrowserTabViewModel(editor, page);
-        using var browserView = new WebBrowserTabView(uri => webView = new NativeWebView { Source = uri }, () => (true, null, false))
+        using var browserView = new WebBrowserTabView(
+            uri => webView = new NativeWebView { Source = uri },
+            () => (true, null, false)
+        )
         {
-            DataContext = browserVm
+            DataContext = browserVm,
         };
         browserVm.CompleteNavigation(page, true, false, false);
         toolContent.Content = browserView;
@@ -245,37 +300,48 @@ public sealed class WebBrowserTabShortcutsTests
 
             floating.KeyPress(undo.Key, (RawInputModifiers)undo.KeyModifiers, PhysicalKey.None, null);
             HeadlessTestHelpers.Settle();
-            Assert.That(editor.Scene.Markers, Has.Count.EqualTo(1), "Floating browser web view must not trigger main shortcuts.");
+            Assert.That(
+                editor.Scene.Markers,
+                Has.Count.EqualTo(1),
+                "Floating browser web view must not trigger main shortcuts."
+            );
         }
         finally
         {
             AppHelper.OverrideTopLevel = null;
-            if (floating.IsVisible) floating.Close();
+            if (floating.IsVisible)
+                floating.Close();
             await CloseAsync(mainWindow, mainView);
         }
     }
 
-    private static KeyGesture MainGesture(string id)
-        => GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), id)!;
+    private static KeyGesture MainGesture(string id) =>
+        GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), id)!;
 
-    private static KeyGesture EditorGesture(string id)
-        => GetCommandGestureExtension.GetKeyGesture(typeof(SceneEditorExtension), id)!;
+    private static KeyGesture EditorGesture(string id) =>
+        GetCommandGestureExtension.GetKeyGesture(typeof(SceneEditorExtension), id)!;
 
-    private static KeyEventArgs KeyDown(Interactive source, Key key, KeyModifiers modifiers) => new()
-    {
-        RoutedEvent = InputElement.KeyDownEvent,
-        Source = source,
-        Key = key,
-        KeyModifiers = modifiers,
-        PhysicalKey = PhysicalKey.None
-    };
+    private static KeyEventArgs KeyDown(Interactive source, Key key, KeyModifiers modifiers) =>
+        new()
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Source = source,
+            Key = key,
+            KeyModifiers = modifiers,
+            PhysicalKey = PhysicalKey.None,
+        };
 
     private static async Task<(Window Window, MainView View, EditViewModel Editor)> ShowEditorAsync(string name)
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
         var view = new MainView { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1000, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 720,
+        };
         window.Show();
         HeadlessTestHelpers.Render(2);
         return (window, view, editor);
@@ -293,7 +359,11 @@ public sealed class WebBrowserTabShortcutsTests
     {
         public int Runs { get; private set; }
 
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
 
         public bool CanExecute(object? parameter) => true;
 

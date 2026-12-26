@@ -11,7 +11,11 @@ internal sealed partial class AgentTabViewModel
     public ReadOnlyObservableCollection<AgentReviewNoteItem> Notes { get; }
     public bool HasNotes => _notes.Count > 0;
     private bool AwaitsNotes => ReviewSession is { Added.IsCompleted: false };
-    public string? NotesTitle { get; private set => Set(ref field, value); }
+    public string? NotesTitle
+    {
+        get;
+        private set => Set(ref field, value);
+    }
 
     internal async Task AddNoteAsync(AgentReviewNote note)
     {
@@ -61,12 +65,16 @@ internal sealed partial class AgentTabViewModel
         notes ??= [];
         if (_notes.Select(item => item.Note).SequenceEqual(notes))
             return;
-        var items = notes.Select(note =>
-        {
-            var item = _notes.FirstOrDefault(item => item.Note.Id == note.Id && item.Note.ImagePath == note.ImagePath) ?? new(note);
-            item.Note = note;
-            return item;
-        }).ToArray();
+        var items = notes
+            .Select(note =>
+            {
+                var item = _notes.FirstOrDefault(item =>
+                    item.Note.Id == note.Id && item.Note.ImagePath == note.ImagePath
+                ) ?? new(note);
+                item.Note = note;
+                return item;
+            })
+            .ToArray();
         foreach (var item in _notes.Except(items).ToArray())
             item.Dispose();
         _notes.Clear();
@@ -93,6 +101,12 @@ internal sealed partial class AgentTabViewModel
     private void UpdateReviewSession(AgentTabViewModel? closing = null) => ReviewSession?.Update(closing);
 
     // Goes back to the moment the note is about.
-    public Task OpenNoteAsync(AgentReviewNote note) => OpenMarkdownLinkAsync(new AgentMarkdownLink(AgentMarkdownLinkKind.Time,
-        SceneId: Guid.TryParse(note.SceneId, out Guid scene) ? scene : null, Time: MediaTime.FromSeconds(note.StartSeconds)));
+    public Task OpenNoteAsync(AgentReviewNote note) =>
+        OpenMarkdownLinkAsync(
+            new AgentMarkdownLink(
+                AgentMarkdownLinkKind.Time,
+                SceneId: Guid.TryParse(note.SceneId, out Guid scene) ? scene : null,
+                Time: MediaTime.FromSeconds(note.StartSeconds)
+            )
+        );
 }

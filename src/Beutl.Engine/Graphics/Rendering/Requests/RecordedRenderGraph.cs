@@ -9,7 +9,8 @@ internal sealed class RecordedRenderGraph
         ImmutableArray<RenderFragmentReference> fragments,
         ImmutableArray<RenderFragmentId> publicationRoots,
         ImmutableArray<RenderCacheCandidate> cacheCandidates,
-        ImmutableArray<RecordedNestedRenderRequest> nestedRequests)
+        ImmutableArray<RecordedNestedRenderRequest> nestedRequests
+    )
     {
         RequestId = requestId;
         Fragments = fragments;

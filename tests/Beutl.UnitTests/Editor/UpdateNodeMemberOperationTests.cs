@@ -33,6 +33,7 @@ public class UpdateNodeMemberOperationTests
     private sealed class TestChangeOperation : ChangeOperation
     {
         public override void Apply() { }
+
         public override void Revert() { }
     }
 
@@ -44,11 +45,12 @@ public class UpdateNodeMemberOperationTests
         INodeMember nodeMember,
         string propertyPath,
         object? newValue,
-        object? oldValue)
+        object? oldValue
+    )
     {
         return new UpdateNodeMemberOperation(nodeMember, propertyPath, newValue, oldValue)
         {
-            SequenceNumber = _sequenceGenerator.GetNext()
+            SequenceNumber = _sequenceGenerator.GetNext(),
         };
     }
 
@@ -278,16 +280,23 @@ public class UpdateNodeMemberOperationTests
     private static IEnumerable<TestCaseData> AnimationAndExpressionReplacements()
     {
         yield return new TestCaseData(
-                "Property.Animation", new KeyFrameAnimation<float>(), new KeyFrameAnimation<float>())
-            .SetArgDisplayNames("Animation");
+            "Property.Animation",
+            new KeyFrameAnimation<float>(),
+            new KeyFrameAnimation<float>()
+        ).SetArgDisplayNames("Animation");
         yield return new TestCaseData(
-                "Property.Expression", new StringExpression<float>("1"), new StringExpression<float>("1"))
-            .SetArgDisplayNames("Expression");
+            "Property.Expression",
+            new StringExpression<float>("1"),
+            new StringExpression<float>("1")
+        ).SetArgDisplayNames("Expression");
     }
 
     [TestCaseSource(nameof(AnimationAndExpressionReplacements))]
     public void IsNoop_IsTrue_WhenAnAnimationOrExpressionReturnsToTheSameInstance(
-        string propertyPath, object original, object replacement)
+        string propertyPath,
+        object original,
+        object replacement
+    )
     {
         var nodeMember = new TestNodeMember<float>("TestProperty", 1.0f);
         var op = CreateOp(nodeMember, propertyPath, replacement, original);

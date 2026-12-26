@@ -17,13 +17,15 @@ internal sealed class SceneSettingsService : ISceneSettingsService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (scene.FrameSize.Value == settings.FrameSize
+        if (
+            scene.FrameSize.Value == settings.FrameSize
             && scene.Start.Value == settings.Start
             && scene.Duration.Value == settings.Duration
             && scene.FrameRate.Value == settings.FrameRate
             && scene.SampleRate.Value == settings.SampleRate
             && scene.ChannelLayout.Value == settings.ChannelLayout
-            && scene.MasterVolume.Value == settings.MasterVolume)
+            && scene.MasterVolume.Value == settings.MasterVolume
+        )
         {
             return false;
         }

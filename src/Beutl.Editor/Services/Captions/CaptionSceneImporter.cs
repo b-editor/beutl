@@ -6,9 +6,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services.Captions;
 
-internal readonly record struct CaptionSceneImportResult(
-    bool IsSuccess,
-    ElementAddFailureId? FailureId);
+internal readonly record struct CaptionSceneImportResult(bool IsSuccess, ElementAddFailureId? FailureId);
 
 internal static class CaptionSceneImporter
 {
@@ -17,7 +15,8 @@ internal static class CaptionSceneImporter
         IElementAdder adder,
         CaptionDocument document,
         CaptionTemplate template,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(adder);
@@ -38,14 +37,16 @@ internal static class CaptionSceneImporter
         CaptionTemplate template,
         CancellationToken cancellationToken = default,
         string? elementName = null,
-        MediaTime? minimumLength = null)
+        MediaTime? minimumLength = null
+    )
     {
         Point defaultPosition = new(0, scene.FrameSize.Value.Height * 0.35f);
         var context = new CaptionElementContext(
             firstLayer,
             elementName ?? Beutl.Language.Strings.Subtitles,
             defaultPosition,
-            minimumLength);
+            minimumLength
+        );
         var descriptions = new List<ElementDescription>(document.Count);
         var layerEnds = new Dictionary<int, MediaTime>();
         foreach (CaptionCue cue in document.Cues.OrderBy(cue => cue.Start))
@@ -54,13 +55,24 @@ internal static class CaptionSceneImporter
             IReadOnlyList<ElementDescription> elements = template.CreateElements(cue, context);
             (int Layer, MediaTime Start, MediaTime End)[] extents = [.. elements.SelectMany(GetExtents)];
             int shift = 0;
-            while (extents.Any(extent => layerEnds.TryGetValue(extent.Layer + shift, out MediaTime end) && extent.Start < end))
+            while (
+                extents.Any(extent =>
+                    layerEnds.TryGetValue(extent.Layer + shift, out MediaTime end) && extent.Start < end
+                )
+            )
                 shift++;
 
             if (shift > 0)
             {
-                elements = template.CreateElements(cue, new CaptionElementContext(
-                    firstLayer + shift, context.ElementName, context.DefaultPosition, context.MinimumLength));
+                elements = template.CreateElements(
+                    cue,
+                    new CaptionElementContext(
+                        firstLayer + shift,
+                        context.ElementName,
+                        context.DefaultPosition,
+                        context.MinimumLength
+                    )
+                );
                 extents = [.. elements.SelectMany(GetExtents)];
             }
 
@@ -79,7 +91,11 @@ internal static class CaptionSceneImporter
     // A file session has no UI element adder. Use the editor's materializers and placement
     // inside the caller's history transaction.
     internal static List<Element> AddToFileScene(
-        Scene scene, IReadOnlyList<ElementDescription> descriptions, bool autoAdjustDuration, CancellationToken cancellationToken)
+        Scene scene,
+        IReadOnlyList<ElementDescription> descriptions,
+        bool autoAdjustDuration,
+        CancellationToken cancellationToken
+    )
     {
         int firstFreeLayer = scene.GetFirstFreeLayer();
         var added = new List<Element>();
@@ -87,11 +103,22 @@ internal static class CaptionSceneImporter
         foreach (ElementDescription description in descriptions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            (Element[] elements, ImmutableHashSet<Guid>[] elementGroups) = ElementDescriptionMaterializer.Materialize(description);
-            if (!ElementDescriptionMaterializer.TryAddToScene(scene, elements,
-                    description.Source is ElementSource.ElementSetTemplate, firstFreeLayer, autoAdjustDuration))
+            (Element[] elements, ImmutableHashSet<Guid>[] elementGroups) = ElementDescriptionMaterializer.Materialize(
+                description
+            );
+            if (
+                !ElementDescriptionMaterializer.TryAddToScene(
+                    scene,
+                    elements,
+                    description.Source is ElementSource.ElementSetTemplate,
+                    firstFreeLayer,
+                    autoAdjustDuration
+                )
+            )
             {
-                throw new InvalidOperationException("No free place was found for elements that keep their arrangement.");
+                throw new InvalidOperationException(
+                    "No free place was found for elements that keep their arrangement."
+                );
             }
 
             added.AddRange(elements);
@@ -109,8 +136,11 @@ internal static class CaptionSceneImporter
         if (description.Source is not ElementSource.ElementSetTemplate source)
             return [(description.Layer, description.Start, description.Start + (description.Length ?? MediaTime.Zero))];
 
-        (TimeRange range, int minZIndex, int maxZIndex) = DuplicateHelper.ComputePlacementRange(source.Factory().Elements);
-        return Enumerable.Range(description.Layer, maxZIndex - minZIndex + 1)
+        (TimeRange range, int minZIndex, int maxZIndex) = DuplicateHelper.ComputePlacementRange(
+            source.Factory().Elements
+        );
+        return Enumerable
+            .Range(description.Layer, maxZIndex - minZIndex + 1)
             .Select(layer => (layer, description.Start, description.Start + range.Duration));
     }
 }

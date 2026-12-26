@@ -18,7 +18,8 @@ public sealed class RenderScaleMappingContractTests
     [TestCase(2, 4)]
     public void MapInputSupplyPreservingDemand_IsUsableByExternalRenderNodeAuthors(
         float inputDensity,
-        float expectedDensity)
+        float expectedDensity
+    )
     {
         using var node = new SupplyMappingNode(EffectiveScale.At(inputDensity));
         using var renderer = new RenderNodeRenderer(
@@ -27,7 +28,8 @@ public sealed class RenderScaleMappingContractTests
             {
                 Intent = RenderIntent.Preview,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
@@ -44,7 +46,8 @@ public sealed class RenderScaleMappingContractTests
             {
                 Intent = RenderIntent.Preview,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
@@ -159,7 +162,8 @@ public sealed class RenderScaleMappingContractTests
 
         Assert.That(
             () => renderer.Measure(),
-            Throws.ArgumentException.With.Message.Contains("per-input demand mapping"));
+            Throws.ArgumentException.With.Message.Contains("per-input demand mapping")
+        );
     }
 
     [Test]
@@ -169,9 +173,7 @@ public sealed class RenderScaleMappingContractTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => RenderScaleContract.MapInputSupply(mapper.MapSupply, mapper.MapDemand),
-                Throws.Nothing);
+            Assert.That(() => RenderScaleContract.MapInputSupply(mapper.MapSupply, mapper.MapDemand), Throws.Nothing);
             Assert.That(mapper.MapSupply(EffectiveScale.At(4)), Is.EqualTo(EffectiveScale.At(2)));
             Assert.That(mapper.MapSupply(EffectiveScale.Unbounded), Is.EqualTo(EffectiveScale.Unbounded));
             Assert.That(mapper.MapDemand(EffectiveScale.At(1)), Is.EqualTo(EffectiveScale.At(2)));
@@ -192,15 +194,15 @@ public sealed class RenderScaleMappingContractTests
 
     private readonly record struct AffineDensityMapper(Matrix Transform)
     {
-        public EffectiveScale MapSupply(EffectiveScale inputSupply)
-            => TransformRenderNode.RescaleDensity(inputSupply, Transform);
+        public EffectiveScale MapSupply(EffectiveScale inputSupply) =>
+            TransformRenderNode.RescaleDensity(inputSupply, Transform);
 
-        public EffectiveScale MapDemand(EffectiveScale outputDemand)
-            => TransformRenderNode.RescaleDemand(outputDemand, Transform);
+        public EffectiveScale MapDemand(EffectiveScale outputDemand) =>
+            TransformRenderNode.RescaleDemand(outputDemand, Transform);
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
             node,
             new RenderNodeRenderRequest
             {
@@ -208,25 +210,29 @@ public sealed class RenderScaleMappingContractTests
                 OutputScale = 1,
                 MaxWorkingScale = 4,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
-    private static RenderFragmentHandle ProbeSource(RenderNodeContext context, MaterializationDensityProbe probe)
-        => context.OpaqueSource(OpaqueRenderDescription.Create(
-            probe,
-            static (session, state) => state.Execute(session),
-            bounds: OpaqueRenderBoundsContract.Source(s_sourceBounds),
-            hitTest: RenderHitTestContract.OutputBounds,
-            valueCardinality: RenderValueCardinality.Single,
-            scale: RenderScaleContract.Vector));
+    private static RenderFragmentHandle ProbeSource(RenderNodeContext context, MaterializationDensityProbe probe) =>
+        context.OpaqueSource(
+            OpaqueRenderDescription.Create(
+                probe,
+                static (session, state) => state.Execute(session),
+                bounds: OpaqueRenderBoundsContract.Source(s_sourceBounds),
+                hitTest: RenderHitTestContract.OutputBounds,
+                valueCardinality: RenderValueCardinality.Single,
+                scale: RenderScaleContract.Vector
+            )
+        );
 
-    private static Rect Enlarge(Rect inputBounds)
-        => new(inputBounds.X * 2, inputBounds.Y * 2, inputBounds.Width * 2, inputBounds.Height * 2);
+    private static Rect Enlarge(Rect inputBounds) =>
+        new(inputBounds.X * 2, inputBounds.Y * 2, inputBounds.Width * 2, inputBounds.Height * 2);
 
-    private static Rect Shrink(Rect outputBounds)
-        => new(outputBounds.X / 2, outputBounds.Y / 2, outputBounds.Width / 2, outputBounds.Height / 2);
+    private static Rect Shrink(Rect outputBounds) =>
+        new(outputBounds.X / 2, outputBounds.Y / 2, outputBounds.Width / 2, outputBounds.Height / 2);
 
-    private static EffectiveScale DoubleDemand(EffectiveScale outputDemand)
-        => EffectiveScale.At(outputDemand.Value * 2);
+    private static EffectiveScale DoubleDemand(EffectiveScale outputDemand) =>
+        EffectiveScale.At(outputDemand.Value * 2);
 
     private sealed class MaterializationDensityProbe
     {
@@ -241,9 +247,7 @@ public sealed class RenderScaleMappingContractTests
         }
     }
 
-    private sealed class EnlargingMapNode(
-        MaterializationDensityProbe probe,
-        bool mapsOutputDemand) : RenderNode
+    private sealed class EnlargingMapNode(MaterializationDensityProbe probe, bool mapsOutputDemand) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
@@ -251,43 +255,43 @@ public sealed class RenderScaleMappingContractTests
             RenderScaleContract scale = mapsOutputDemand
                 ? RenderScaleContract.MapInputSupply(HalveSupply, DoubleDemand)
                 : RenderScaleContract.MapInputSupplyPreservingDemand(HalveSupply);
-            RenderFragmentHandle enlarged = context.OpaqueMap(source, RenderDescriptionFactory.Opaque(
-                execute: static session =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(Colors.White));
-                    session.Publish(output);
-                },
-                bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Create(Enlarge, Shrink)),
-                hitTest: RenderHitTestContract.OutputBounds,
-                valueCardinality: RenderValueCardinality.Single,
-                scale: scale));
+            RenderFragmentHandle enlarged = context.OpaqueMap(
+                source,
+                RenderDescriptionFactory.Opaque(
+                    execute: static session =>
+                    {
+                        using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                        output.Canvas.Use(static canvas => canvas.Clear(Colors.White));
+                        session.Publish(output);
+                    },
+                    bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Create(Enlarge, Shrink)),
+                    hitTest: RenderHitTestContract.OutputBounds,
+                    valueCardinality: RenderValueCardinality.Single,
+                    scale: scale
+                )
+            );
             context.Publish(enlarged);
         }
 
-        private static EffectiveScale HalveSupply(EffectiveScale inputSupply)
-            => inputSupply.IsUnbounded
-                ? EffectiveScale.Unbounded
-                : EffectiveScale.At(inputSupply.Value / 2);
+        private static EffectiveScale HalveSupply(EffectiveScale inputSupply) =>
+            inputSupply.IsUnbounded ? EffectiveScale.Unbounded : EffectiveScale.At(inputSupply.Value / 2);
     }
 
-    private sealed class EnlargingShaderNode(
-        MaterializationDensityProbe probe,
-        bool mapsOutputDemand) : RenderNode
+    private sealed class EnlargingShaderNode(MaterializationDensityProbe probe, bool mapsOutputDemand) : RenderNode
     {
         private const string EnlargingSource =
             "uniform shader src; half4 main(float2 coord) { return src.eval(coord * 0.5); }";
 
-        private static readonly ShaderDescription s_mapsDemand =
-            ShaderDescription.WholeSource(
-                EnlargingSource,
-                RenderBoundsContract.Create(Enlarge, Shrink),
-                inputDemand: RenderInputDemandContract.MapOutputDemandToInput(DoubleDemand));
+        private static readonly ShaderDescription s_mapsDemand = ShaderDescription.WholeSource(
+            EnlargingSource,
+            RenderBoundsContract.Create(Enlarge, Shrink),
+            inputDemand: RenderInputDemandContract.MapOutputDemandToInput(DoubleDemand)
+        );
 
-        private static readonly ShaderDescription s_leavesDemandUnchanged =
-            ShaderDescription.WholeSource(
-                EnlargingSource,
-                RenderBoundsContract.Create(Enlarge, Shrink));
+        private static readonly ShaderDescription s_leavesDemandUnchanged = ShaderDescription.WholeSource(
+            EnlargingSource,
+            RenderBoundsContract.Create(Enlarge, Shrink)
+        );
 
         public override void Process(RenderNodeContext context)
         {
@@ -300,37 +304,41 @@ public sealed class RenderScaleMappingContractTests
     private sealed class AsymmetricCombineNode(
         MaterializationDensityProbe enlarged,
         MaterializationDensityProbe passedThrough,
-        bool mapsPerInputDemand) : RenderNode
+        bool mapsPerInputDemand
+    ) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
             RenderFragmentHandle first = ProbeSource(context, enlarged);
             RenderFragmentHandle second = ProbeSource(context, passedThrough);
-            context.Publish(context.OpaqueCombine(
-                [first, second],
-                OpaqueRenderDescription.Create(
-                    nameof(AsymmetricCombineNode),
-                    static (session, _) =>
-                    {
-                        using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                        output.Canvas.Use(static canvas => canvas.Clear(s_white));
-                        session.Publish(output);
-                    },
-                    OpaqueRenderBoundsContract.Combine(
-                        static inputs => inputs[0].Union(inputs[1]),
-                        static (_, inputs) => inputs),
-                    RenderHitTestContract.OutputBounds,
-                    RenderValueCardinality.Single,
-                    RenderScaleContract.MaterializeAtWorkingScale,
-                    inputDemand: mapsPerInputDemand
-                        ? RenderInputDemandContract.MapOutputDemandPerInput(DoubleTheFirstInput)
-                        : default)));
+            context.Publish(
+                context.OpaqueCombine(
+                    [first, second],
+                    OpaqueRenderDescription.Create(
+                        nameof(AsymmetricCombineNode),
+                        static (session, _) =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                            output.Canvas.Use(static canvas => canvas.Clear(s_white));
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Combine(
+                            static inputs => inputs[0].Union(inputs[1]),
+                            static (_, inputs) => inputs
+                        ),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.MaterializeAtWorkingScale,
+                        inputDemand: mapsPerInputDemand
+                            ? RenderInputDemandContract.MapOutputDemandPerInput(DoubleTheFirstInput)
+                            : default
+                    )
+                )
+            );
         }
 
-        private static EffectiveScale DoubleTheFirstInput(int inputIndex, EffectiveScale outputDemand)
-            => inputIndex == 0
-                ? EffectiveScale.At(outputDemand.Value * 2)
-                : outputDemand;
+        private static EffectiveScale DoubleTheFirstInput(int inputIndex, EffectiveScale outputDemand) =>
+            inputIndex == 0 ? EffectiveScale.At(outputDemand.Value * 2) : outputDemand;
     }
 
     private sealed class PerInputDemandOnAMapNode : RenderNode
@@ -339,19 +347,29 @@ public sealed class RenderScaleMappingContractTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle source = context.OpaqueSource(RenderDescriptionFactory.Opaque(
-                execute: static _ => throw new AssertionException("Measurement must not execute opaque callbacks."),
-                bounds: OpaqueRenderBoundsContract.Source(s_bounds),
-                hitTest: RenderHitTestContract.None,
-                valueCardinality: RenderValueCardinality.Single,
-                scale: RenderScaleContract.Vector));
-            context.Publish(context.OpaqueMap(source, RenderDescriptionFactory.Opaque(
-                execute: static _ => throw new AssertionException("Measurement must not execute opaque callbacks."),
-                bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
-                hitTest: RenderHitTestContract.None,
-                valueCardinality: RenderValueCardinality.Single,
-                scale: RenderScaleContract.MaterializeAtWorkingScale,
-                inputDemand: RenderInputDemandContract.MapOutputDemandToInput(DoubleDemand))));
+            RenderFragmentHandle source = context.OpaqueSource(
+                RenderDescriptionFactory.Opaque(
+                    execute: static _ => throw new AssertionException("Measurement must not execute opaque callbacks."),
+                    bounds: OpaqueRenderBoundsContract.Source(s_bounds),
+                    hitTest: RenderHitTestContract.None,
+                    valueCardinality: RenderValueCardinality.Single,
+                    scale: RenderScaleContract.Vector
+                )
+            );
+            context.Publish(
+                context.OpaqueMap(
+                    source,
+                    RenderDescriptionFactory.Opaque(
+                        execute: static _ =>
+                            throw new AssertionException("Measurement must not execute opaque callbacks."),
+                        bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
+                        hitTest: RenderHitTestContract.None,
+                        valueCardinality: RenderValueCardinality.Single,
+                        scale: RenderScaleContract.MaterializeAtWorkingScale,
+                        inputDemand: RenderInputDemandContract.MapOutputDemandToInput(DoubleDemand)
+                    )
+                )
+            );
         }
     }
 
@@ -363,27 +381,31 @@ public sealed class RenderScaleMappingContractTests
         {
             RenderScaleContract sourceScale = inputSupply.IsUnbounded
                 ? RenderScaleContract.Vector
-                : RenderScaleContract.Custom(
-                    new FixedScaleResolver(inputSupply.Value).Resolve);
-            RenderFragmentHandle source = context.OpaqueSource(RenderDescriptionFactory.Opaque(
-                execute: static _ => throw new AssertionException("Measurement must not execute opaque callbacks."),
-                bounds: OpaqueRenderBoundsContract.Source(s_bounds),
-                hitTest: RenderHitTestContract.None,
-                valueCardinality: RenderValueCardinality.Single,
-                scale: sourceScale));
-            RenderFragmentHandle mapped = context.OpaqueMap(source, RenderDescriptionFactory.Opaque(
-                execute: static _ => throw new AssertionException("Measurement must not execute opaque callbacks."),
-                bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
-                hitTest: RenderHitTestContract.None,
-                valueCardinality: RenderValueCardinality.Single,
-                scale: RenderScaleContract.MapInputSupplyPreservingDemand(DoubleSupply)));
+                : RenderScaleContract.Custom(new FixedScaleResolver(inputSupply.Value).Resolve);
+            RenderFragmentHandle source = context.OpaqueSource(
+                RenderDescriptionFactory.Opaque(
+                    execute: static _ => throw new AssertionException("Measurement must not execute opaque callbacks."),
+                    bounds: OpaqueRenderBoundsContract.Source(s_bounds),
+                    hitTest: RenderHitTestContract.None,
+                    valueCardinality: RenderValueCardinality.Single,
+                    scale: sourceScale
+                )
+            );
+            RenderFragmentHandle mapped = context.OpaqueMap(
+                source,
+                RenderDescriptionFactory.Opaque(
+                    execute: static _ => throw new AssertionException("Measurement must not execute opaque callbacks."),
+                    bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
+                    hitTest: RenderHitTestContract.None,
+                    valueCardinality: RenderValueCardinality.Single,
+                    scale: RenderScaleContract.MapInputSupplyPreservingDemand(DoubleSupply)
+                )
+            );
             context.Publish(mapped);
         }
 
-        private static EffectiveScale DoubleSupply(EffectiveScale input)
-            => input.IsUnbounded
-                ? EffectiveScale.Unbounded
-                : EffectiveScale.At(input.Value * 2);
+        private static EffectiveScale DoubleSupply(EffectiveScale input) =>
+            input.IsUnbounded ? EffectiveScale.Unbounded : EffectiveScale.At(input.Value * 2);
 
         private readonly record struct FixedScaleResolver(float Value)
         {

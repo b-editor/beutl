@@ -25,7 +25,8 @@ internal sealed partial class WindowCommands : IDisposable
         MainViewModel main,
         IReadOnlyReactiveProperty<EditorTabItem?> shownTab,
         Action<CoreObject> show,
-        SceneInItsOwnWindow? scene = null)
+        SceneInItsOwnWindow? scene = null
+    )
     {
         Main = main;
         ShownTab = shownTab;
@@ -35,13 +36,23 @@ internal sealed partial class WindowCommands : IDisposable
         _versionControl = main.VersionControl;
         // The messages of the window of a scene show in it while it is on the screen, and in the main window otherwise.
         if (scene is not null)
-            _sceneNotifications = new WindowNotificationService(() => scene.Window, Services.GetRequiredService<INotificationService>());
+            _sceneNotifications = new WindowNotificationService(
+                () => scene.Window,
+                Services.GetRequiredService<INotificationService>()
+            );
 
         // A save in the window of a scene waits for the turn of the scene's project, which the main window can leave meanwhile.
         MenuBar = new MenuBarViewModel(
-            _projectService, _editorService, _versionControl, shownTab, show,
-            scene is null ? null : token => _editorService.WorkspaceForFile(scene.ProjectFile).BeginProjectFileWriteAsync(token),
-            _sceneNotifications);
+            _projectService,
+            _editorService,
+            _versionControl,
+            shownTab,
+            show,
+            scene is null
+                ? null
+                : token => _editorService.WorkspaceForFile(scene.ProjectFile).BeginProjectFileWriteAsync(token),
+            _sceneNotifications
+        );
 
         var paletteService = new CommandPaletteService(
             ContextCommandManager,
@@ -49,7 +60,8 @@ internal sealed partial class WindowCommands : IDisposable
             () => MenuBar,
             _editorService,
             ExtensionProvider,
-            shownTab);
+            shownTab
+        );
         CommandPalette = new CommandPaletteViewModel(paletteService, _editorService, shownTab);
         TabSwitcher = new TabSwitcherViewModel(_editorService, shownTab, show);
 
@@ -88,7 +100,8 @@ internal sealed partial class WindowCommands : IDisposable
     private IServiceProvider Services => Main.Services;
 
     // Where the messages of the window show.
-    internal INotificationService Notifications => _sceneNotifications ?? Services.GetRequiredService<INotificationService>();
+    internal INotificationService Notifications =>
+        _sceneNotifications ?? Services.GetRequiredService<INotificationService>();
 
     private GlobalConfiguration Configuration => Main.Configuration;
 

@@ -27,7 +27,8 @@ internal static class DistributionTrimmer
         string[] assemblies = [.. FindUnreferencedAspNetCoreAssemblies(directory)];
         string[] unused =
         [
-            .. Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .. Directory
+                .EnumerateFiles(directory, "*", SearchOption.AllDirectories)
                 .Select(path => Path.GetRelativePath(directory, path).Replace('\\', '/'))
                 .Where(path => IsNeverLoaded(directory, path, isMacOS)),
             .. assemblies,
@@ -43,29 +44,32 @@ internal static class DistributionTrimmer
         return unused;
     }
 
-    private static bool IsNeverLoaded(string directory, string path, bool isMacOS) => Path.GetFileName(path) switch
-    {
-        // Ultz.Native.Assimp has two versions of the library, and Silk.NET.Assimp loads the one named 5.
-        "libassimp.so.6" or "libassimp.6.dylib" => true,
-        // On macOS only a MoltenVK device can back Skia, so VulkanInstance never offers the driver that runs on the CPU.
-        "libvk_swiftshader.dylib" or "vk_swiftshader_icd.json" => isMacOS,
-        // Beutl.AgentToolkit brings these to every platform. A macOS package loads the copy next to the executable.
-        "libBeutlAVF.dylib" => path.StartsWith("runtimes/", StringComparison.Ordinal)
-            && (!isMacOS || File.Exists(Path.Combine(directory, "libBeutlAVF.dylib"))),
-        // Debug symbols of a native library, which no crash report of Beutl reads, and of generated string lookups.
-        "libHarfBuzzSharp.pdb" or "Beutl.Language.pdb" => true,
-        _ => false,
-    };
+    private static bool IsNeverLoaded(string directory, string path, bool isMacOS) =>
+        Path.GetFileName(path) switch
+        {
+            // Ultz.Native.Assimp has two versions of the library, and Silk.NET.Assimp loads the one named 5.
+            "libassimp.so.6" or "libassimp.6.dylib" => true,
+            // On macOS only a MoltenVK device can back Skia, so VulkanInstance never offers the driver that runs on the CPU.
+            "libvk_swiftshader.dylib" or "vk_swiftshader_icd.json" => isMacOS,
+            // Beutl.AgentToolkit brings these to every platform. A macOS package loads the copy next to the executable.
+            "libBeutlAVF.dylib" => path.StartsWith("runtimes/", StringComparison.Ordinal)
+                && (!isMacOS || File.Exists(Path.Combine(directory, "libBeutlAVF.dylib"))),
+            // Debug symbols of a native library, which no crash report of Beutl reads, and of generated string lookups.
+            "libHarfBuzzSharp.pdb" or "Beutl.Language.pdb" => true,
+            _ => false,
+        };
 
     private static IEnumerable<string> FindUnreferencedAspNetCoreAssemblies(string directory)
     {
-        var unreferenced = Directory.GetFiles(directory, "*.deps.json")
+        var unreferenced = Directory
+            .GetFiles(directory, "*.deps.json")
             .SelectMany(path => GetAspNetCoreAssemblies(JsonNode.Parse(File.ReadAllText(path))!))
             .SelectMany(assemblies => assemblies)
             .Select(assembly => assembly.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        Dictionary<string, string[]> references = Directory.GetFiles(directory, "*.dll")
+        Dictionary<string, string[]> references = Directory
+            .GetFiles(directory, "*.dll")
             .ToDictionary(path => Path.GetFileName(path), ReadReferences, StringComparer.OrdinalIgnoreCase);
         var pending = new Queue<string>(references.Keys.Where(file => !unreferenced.Contains(file)));
         while (pending.TryDequeue(out string? file))
@@ -92,8 +96,9 @@ internal static class DistributionTrimmer
         }
     }
 
-    private static IEnumerable<JsonObject> GetAspNetCoreAssemblies(JsonNode manifest)
-        => manifest["targets"]!.AsObject()
+    private static IEnumerable<JsonObject> GetAspNetCoreAssemblies(JsonNode manifest) =>
+        manifest["targets"]!
+            .AsObject()
             .SelectMany(target => target.Value!.AsObject())
             .Where(library => library.Key.StartsWith(AspNetCoreRuntimePack, StringComparison.Ordinal))
             .Select(library => library.Value!["runtime"]!.AsObject());
@@ -108,8 +113,9 @@ internal static class DistributionTrimmer
         MetadataReader metadata = pe.GetMetadataReader();
         return
         [
-            .. metadata.AssemblyReferences
-                .Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name) + ".dll")
+            .. metadata.AssemblyReferences.Select(handle =>
+                metadata.GetString(metadata.GetAssemblyReference(handle).Name) + ".dll"
+            ),
         ];
     }
 }

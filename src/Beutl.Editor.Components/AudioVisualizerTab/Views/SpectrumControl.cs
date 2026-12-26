@@ -9,6 +9,7 @@ namespace Beutl.Editor.Components.AudioVisualizerTab.Views;
 public sealed partial class SpectrumControl : AudioVisualizerControlBase
 {
     private const double FrequencyLabelFontSize = 12.0;
+
     // In parts of the plot's height, which leaves less than a pixel to a plot under 500 pixels tall.
     private const float SettledBarDelta = 0.002f;
     private static readonly double[] s_frequencyTicks = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
@@ -45,13 +46,15 @@ public sealed partial class SpectrumControl : AudioVisualizerControlBase
         context.FillRectangle(Brushes.Transparent, bounds);
 
         AudioSampleRingBuffer? buffer = RingBuffer;
-        if (buffer == null || bounds.Width < 8 || bounds.Height < 8) return;
+        if (buffer == null || bounds.Width < 8 || bounds.Height < 8)
+            return;
 
         int n = Fft.ClampToPowerOfTwo(FftSize, min: 256, max: 8192);
         EnsureBuffers(n);
 
         int got = buffer.ReadAroundTime(PlayheadTime, _samplesL, _samplesR, n);
-        if (got < n / 2) return;
+        if (got < n / 2)
+            return;
 
         Span<float> real = _real.AsSpan(0, n);
         Span<float> imag = _imag.AsSpan(0, n);
@@ -75,7 +78,8 @@ public sealed partial class SpectrumControl : AudioVisualizerControlBase
         {
             float db = MathF.Max(Fft.MagnitudeToDb(mags[i], referenceMag), minDb);
             float norm = (db - minDb) / rangeDb;
-            if (norm < 0) norm = 0;
+            if (norm < 0)
+                norm = 0;
             _smoothed[i] = _smoothed[i] * smoothFactor + norm * newWeight;
             // How far the bar still has to go: with heavy smoothing its last step is much smaller than that.
             IsSettling |= MathF.Abs(_smoothed[i] - norm) > SettledBarDelta;
@@ -87,7 +91,8 @@ public sealed partial class SpectrumControl : AudioVisualizerControlBase
             FlowDirection.LeftToRight,
             Typeface.Default,
             FrequencyLabelFontSize,
-            Brushes.White);
+            Brushes.White
+        );
         double labelHeight = f.Height;
         double labelBaseline = f.Baseline;
         double frequencyAxisHeight = labelHeight + 1;
@@ -135,7 +140,8 @@ public sealed partial class SpectrumControl : AudioVisualizerControlBase
             for (int k = start; k < end; k++)
             {
                 float v = _smoothed[k];
-                if (v > peak) peak = v;
+                if (v > peak)
+                    peak = v;
             }
             bandPeaks[b] = peak;
         }
@@ -216,17 +222,16 @@ public sealed partial class SpectrumControl : AudioVisualizerControlBase
 
     private void DrawFrequencyGrid(DrawingContext context, Rect plotBounds, int sampleRate, int bins)
     {
-        if (sampleRate <= 0 || bins < 2) return;
+        if (sampleRate <= 0 || bins < 2)
+            return;
 
-        var gridPen = new Pen(new SolidColorBrush(Colors.Gray, 0.35), 0.5)
-        {
-            DashStyle = DashStyle.Dash,
-        };
+        var gridPen = new Pen(new SolidColorBrush(Colors.Gray, 0.35), 0.5) { DashStyle = DashStyle.Dash };
 
         double nyquist = sampleRate * 0.5;
         foreach (double freq in s_frequencyTicks)
         {
-            if (freq >= nyquist) break;
+            if (freq >= nyquist)
+                break;
             double x = FrequencyToX(freq, plotBounds.Width, nyquist, bins);
             context.DrawLine(gridPen, new Point(x, plotBounds.Top), new Point(x, plotBounds.Bottom));
         }
@@ -234,14 +239,16 @@ public sealed partial class SpectrumControl : AudioVisualizerControlBase
 
     private void DrawFrequencyLabels(DrawingContext context, Rect bounds, int sampleRate, int bins, double labelY)
     {
-        if (sampleRate <= 0 || bins < 2) return;
+        if (sampleRate <= 0 || bins < 2)
+            return;
 
         double nyquist = sampleRate * 0.5;
         double plotWidth = bounds.Width;
 
         foreach (double freq in s_frequencyTicks)
         {
-            if (freq >= nyquist) break;
+            if (freq >= nyquist)
+                break;
             string label = freq >= 1000 ? $"{freq / 1000:0.#}k" : $"{freq:0}";
             var formatted = new FormattedText(
                 label,
@@ -249,12 +256,14 @@ public sealed partial class SpectrumControl : AudioVisualizerControlBase
                 FlowDirection.LeftToRight,
                 Typeface.Default,
                 FrequencyLabelFontSize,
-                Brushes.LightGray);
+                Brushes.LightGray
+            );
             double tickX = FrequencyToX(freq, plotWidth, nyquist, bins);
             double x = tickX - formatted.Width / 2;
             // Drop labels that would need clamping rather than offset them from
             // their tick — visible misalignment is worse than a missing label.
-            if (x < 0 || x + formatted.Width > plotWidth) continue;
+            if (x < 0 || x + formatted.Width > plotWidth)
+                continue;
             context.DrawText(formatted, new Point(x, labelY));
         }
     }
@@ -264,7 +273,8 @@ public sealed partial class SpectrumControl : AudioVisualizerControlBase
     private static double FrequencyToX(double freq, double width, double nyquist, int bins)
     {
         double targetBin = freq / nyquist * bins;
-        if (targetBin < 1) targetBin = 1;
+        if (targetBin < 1)
+            targetBin = 1;
         double t = Math.Log(targetBin) / Math.Log(bins);
         return Math.Clamp(t, 0, 1) * width;
     }

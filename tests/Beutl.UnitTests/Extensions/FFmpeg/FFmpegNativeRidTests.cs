@@ -1,5 +1,4 @@
 ﻿using System.Runtime.InteropServices;
-
 using Beutl.Extensions.FFmpeg;
 
 namespace Beutl.UnitTests.Extensions.FFmpeg;

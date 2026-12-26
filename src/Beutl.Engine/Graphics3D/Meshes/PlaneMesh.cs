@@ -57,7 +57,14 @@ public sealed partial class PlaneMesh : Mesh
     /// <summary>
     /// Generates plane mesh data on the XZ plane with the specified dimensions and segments.
     /// </summary>
-    public static void GeneratePlane(float width, float height, int widthSegments, int heightSegments, out Vertex3D[] vertices, out uint[] indices)
+    public static void GeneratePlane(
+        float width,
+        float height,
+        int widthSegments,
+        int heightSegments,
+        out Vertex3D[] vertices,
+        out uint[] indices
+    )
     {
         int xSegs = Math.Max(widthSegments, 1);
         int zSegs = Math.Max(heightSegments, 1);
@@ -86,11 +93,7 @@ public sealed partial class PlaneMesh : Mesh
                 float tx = (float)ix / xSegs;
                 float x = -halfW + tx * width;
 
-                vertices[vi++] = new Vertex3D(
-                    new Vector3(x, 0, z),
-                    normal,
-                    new Vector2(tx, tz),
-                    tangent);
+                vertices[vi++] = new Vertex3D(new Vector3(x, 0, z), normal, new Vector2(tx, tz), tangent);
             }
         }
 

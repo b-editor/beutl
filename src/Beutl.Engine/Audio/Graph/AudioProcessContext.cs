@@ -7,9 +7,17 @@ namespace Beutl.Audio.Graph;
 public sealed class AudioProcessContext
 {
     // One TimeSpan tick, the most that independently rounded boundaries of files differ by.
-    internal static readonly MediaTime TimestampQuantizationTolerance = MediaTime.FromTicks(1, MidpointRounding.ToPositiveInfinity);
+    internal static readonly MediaTime TimestampQuantizationTolerance = MediaTime.FromTicks(
+        1,
+        MidpointRounding.ToPositiveInfinity
+    );
 
-    public AudioProcessContext(TimeRange timeRange, int sampleRate, AnimationSampler animationSampler, TimeRange? originalTimeRange)
+    public AudioProcessContext(
+        TimeRange timeRange,
+        int sampleRate,
+        AnimationSampler animationSampler,
+        TimeRange? originalTimeRange
+    )
     {
         ArgumentNullException.ThrowIfNull(animationSampler);
 
@@ -52,11 +60,17 @@ public sealed class AudioProcessContext
         if (sampleRate <= 0)
             throw new ArgumentOutOfRangeException(nameof(sampleRate), "Sample rate must be positive.");
         if (range.Duration < MediaTime.Zero)
-            throw new ArgumentOutOfRangeException(nameof(range), $"Duration must be non-negative; was {range.Duration}.");
+            throw new ArgumentOutOfRangeException(
+                nameof(range),
+                $"Duration must be non-negative; was {range.Duration}."
+            );
 
         long samples = range.Duration.ToSamples(sampleRate, MidpointRounding.ToPositiveInfinity);
         if (samples > int.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(range), $"Sample count {samples} exceeds Int32.MaxValue at sampleRate={sampleRate}.");
+            throw new ArgumentOutOfRangeException(
+                nameof(range),
+                $"Sample count {samples} exceeds Int32.MaxValue at sampleRate={sampleRate}."
+            );
 
         return (int)samples;
     }
@@ -85,7 +99,8 @@ public sealed class AudioProcessContext
             throw new ArgumentOutOfRangeException(
                 nameof(sampleRate),
                 $"Could not represent exactly {sampleCount} samples at sampleRate={sampleRate}; "
-                + $"the closest duration produced {roundTripped} samples.");
+                    + $"the closest duration produced {roundTripped} samples."
+            );
         }
 
         return duration;

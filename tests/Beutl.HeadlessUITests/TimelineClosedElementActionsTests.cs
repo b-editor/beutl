@@ -101,8 +101,10 @@ public class TimelineClosedElementActionsTests
             Assert.Multiple(() =>
             {
                 Assert.That(editor.Scene.Children, Has.Count.EqualTo(1));
-                Assert.That(notifications.All.Select(notification => notification.Message),
-                    Is.EqualTo(new[] { Strings.Paste_ProjectNotSaved }));
+                Assert.That(
+                    notifications.All.Select(notification => notification.Message),
+                    Is.EqualTo(new[] { Strings.Paste_ProjectNotSaved })
+                );
             });
         }
         finally
@@ -122,7 +124,10 @@ public class TimelineClosedElementActionsTests
         Element element = await AddElementAsync(editor, () => new SourceVideo(), lengthSeconds: 5);
         var video = element.Objects.OfType<SourceVideo>().Single();
         CloseTimeline(editor);
-        var adapter = new AnimatablePropertyAdapter<VideoSource?>((AnimatableProperty<VideoSource?>)video.Source, video);
+        var adapter = new AnimatablePropertyAdapter<VideoSource?>(
+            (AnimatableProperty<VideoSource?>)video.Source,
+            video
+        );
         using var viewModel = new VideoSourceEditorViewModel(adapter);
         viewModel.Accept(new EditorServices(editor, element));
         var decoder = new TestVideoDecoder();
@@ -138,7 +143,14 @@ public class TimelineClosedElementActionsTests
             {
                 Assert.That(video.Source.Value, Is.Not.Null);
                 Assert.That(element.Start.Value, Is.EqualTo(MediaTime.Zero));
-                Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(37d / 25).RoundToFrame(new Rational(30), MidpointRounding.ToNegativeInfinity)));
+                Assert.That(
+                    element.Length.Value,
+                    Is.EqualTo(
+                        MediaTime
+                            .FromSeconds(37d / 25)
+                            .RoundToFrame(new Rational(30), MidpointRounding.ToNegativeInfinity)
+                    )
+                );
             });
         }
         finally
@@ -160,14 +172,20 @@ public class TimelineClosedElementActionsTests
         tab.Element.Value = element;
         HeadlessTestHelpers.Settle();
         var menu = new PropertyEditorMenu { DataContext = WidthEditor(tab, shape) };
-        var window = new Window { Width = 320, Height = 240, Content = menu };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 240,
+            Content = menu,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             menu.EnsureMenuInitialized();
             Button button = menu.GetVisualDescendants().OfType<Button>().First();
-            FAMenuFlyoutItem item = ((FAMenuFlyout)button.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>()
+            FAMenuFlyoutItem item = ((FAMenuFlyout)button.ContextFlyout!)
+                .Items.OfType<FAMenuFlyoutItem>()
                 .Single(i => i.Name == "editInlineAnimationItem");
 
             item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
@@ -190,10 +208,18 @@ public class TimelineClosedElementActionsTests
         }
     }
 
-    private static async Task<Element> AddElementAsync(EditViewModel editor, Func<EngineObject> create, double lengthSeconds)
+    private static async Task<Element> AddElementAsync(
+        EditViewModel editor,
+        Func<EngineObject> create,
+        double lengthSeconds
+    )
     {
         ElementAddResult result = await TestShell.AddElementAsync(
-            editor, create, MediaTime.Zero, MediaTime.FromSeconds(lengthSeconds));
+            editor,
+            create,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(lengthSeconds)
+        );
         Assert.That(result.IsSuccess, Is.True);
         return result.Items.Single().PrimaryElement;
     }
@@ -207,41 +233,62 @@ public class TimelineClosedElementActionsTests
 
     private static string CreateTestVideoFile()
     {
-        string path = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"replacement-{Guid.NewGuid():N}{TestVideoExtension}");
+        string path = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            $"replacement-{Guid.NewGuid():N}{TestVideoExtension}"
+        );
         File.WriteAllBytes(path, []);
         return path;
     }
 
-    private static NumberEditorViewModel<float> WidthEditor(ElementPropertyTabViewModel tab, RectShape shape)
-        => PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, shape.Width);
+    private static NumberEditorViewModel<float> WidthEditor(ElementPropertyTabViewModel tab, RectShape shape) =>
+        PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, shape.Width);
 
     // The services a property editor gets from the property tab it is shown in.
-    private sealed class EditorServices(EditViewModel editor, Element element) : IPropertyEditorContextVisitor, IServiceProvider
+    private sealed class EditorServices(EditViewModel editor, Element element)
+        : IPropertyEditorContextVisitor,
+            IServiceProvider
     {
-        public void Visit(IPropertyEditorContext context)
-        {
-        }
+        public void Visit(IPropertyEditorContext context) { }
 
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Element) ? element : editor.GetService(serviceType);
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Element) ? element
+            : editor.GetService(serviceType);
     }
 
     private sealed class TestVideoDecoder : IDecoderInfo
     {
         public string Name => "Timeline-closed test decoder";
+
         public IEnumerable<string> VideoExtensions() => [TestVideoExtension];
+
         public IEnumerable<string> AudioExtensions() => [];
-        public MediaReader? Open(string file, MediaOptions options)
-            => Path.GetExtension(file) == TestVideoExtension ? new TestVideoReader() : null;
+
+        public MediaReader? Open(string file, MediaOptions options) =>
+            Path.GetExtension(file) == TestVideoExtension ? new TestVideoReader() : null;
     }
 
     private sealed class TestVideoReader : MediaReader
     {
-        public override VideoStreamInfo VideoInfo { get; } = new("test", 37, new PixelSize(16, 16), new Rational(25, 1));
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("test", 37, new PixelSize(16, 16), new Rational(25, 1));
         public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
         public override bool HasVideo => true;
         public override bool HasAudio => false;
-        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) { image = null; return false; }
-        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) { sound = null; return false; }
+
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
+        {
+            image = null;
+            return false;
+        }
+
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+        {
+            sound = null;
+            return false;
+        }
     }
 }

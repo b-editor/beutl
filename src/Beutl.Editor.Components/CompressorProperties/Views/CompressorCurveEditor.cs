@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Beutl.Editor.Components.CompressorProperties.ViewModels;
 using Beutl.Editor.Components.Helpers;
-
 using static Beutl.Audio.Effects.CompressorParameters;
 
 namespace Beutl.Editor.Components.CompressorProperties.Views;
@@ -19,6 +18,7 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
     private const double HandleHitRadius = 12.0;
     private const double CurveHitRadius = 8.0;
     private const int CurveSamples = 121;
+
     // The plot spans the same decibels as the threshold's range.
     private const float MinPlotDb = MinThresholdDb;
     private const float MaxPlotDb = MaxThresholdDb;
@@ -40,8 +40,7 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
 
     static CompressorCurveEditor()
     {
-        AffectsRender<CompressorCurveEditor>(
-            ThresholdProperty, RatioProperty, KneeProperty, MakeupGainProperty);
+        AffectsRender<CompressorCurveEditor>(ThresholdProperty, RatioProperty, KneeProperty, MakeupGainProperty);
     }
 
     [GeneratedStyledProperty(DefaultValue = DefaultThresholdDb)]
@@ -77,8 +76,8 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
     internal Point PointOf(float inputDb, float outputDb) => new(XFromDb(inputDb), YFromDb(outputDb));
 
     // The shared gain computer, with the values the rows show clamped the way the node clamps them.
-    internal float OutputDb(float inputDb)
-        => ComputeOutputDb(inputDb, EffectiveThreshold, EffectiveRatio, EffectiveKnee, EffectiveMakeupGain);
+    internal float OutputDb(float inputDb) =>
+        ComputeOutputDb(inputDb, EffectiveThreshold, EffectiveRatio, EffectiveKnee, EffectiveMakeupGain);
 
     private float EffectiveThreshold => Sanitize(Threshold, DefaultThresholdDb, MinThresholdDb, MaxThresholdDb);
 
@@ -91,13 +90,16 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Editor is not { } editor) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Editor is not { } editor)
+            return;
 
         Point point = e.GetPosition(this);
         DragKind kind = HitTest(point);
-        if (kind == DragKind.None) return;
+        if (kind == DragKind.None)
+            return;
         // A gesture that cannot take history (or sits under an expression) leaves the rows to edit.
-        if (!editor.BeginDrag(this, kind == DragKind.Threshold)) return;
+        if (!editor.BeginDrag(this, kind == DragKind.Threshold))
+            return;
 
         _dragging = kind;
         if (kind == DragKind.Ratio)
@@ -118,7 +120,8 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_dragging == DragKind.None || Editor is not { } editor) return;
+        if (_dragging == DragKind.None || Editor is not { } editor)
+            return;
 
         Point point = e.GetPosition(this);
         if (_dragging == DragKind.Threshold)
@@ -131,8 +134,7 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
             if (pointerDelta != 0f)
             {
                 _ratioChanged = true;
-                editor.SetRatio(RatioFromGainReducedOutputDb(
-                    _ratioInputDb, _ratioStartOutputDb + pointerDelta));
+                editor.SetRatio(RatioFromGainReducedOutputDb(_ratioInputDb, _ratioStartOutputDb + pointerDelta));
             }
             else if (_ratioChanged)
             {
@@ -149,7 +151,8 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_dragging == DragKind.None) return;
+        if (_dragging == DragKind.None)
+            return;
 
         FinishDrag();
         e.Pointer.Capture(null);
@@ -177,7 +180,8 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
 
         DrawFrame(context);
         Rect area = PlotBounds;
@@ -231,17 +235,20 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
 
     private DragKind HitTest(Point point)
     {
-        if (!PlotBounds.Inflate(HandleHitRadius).Contains(point)) return DragKind.None;
+        if (!PlotBounds.Inflate(HandleHitRadius).Contains(point))
+            return DragKind.None;
 
         Point handle = ThresholdHandleCenter;
         double dx = point.X - handle.X;
         double dy = point.Y - handle.Y;
-        if (dx * dx + dy * dy <= HandleHitRadius * HandleHitRadius) return DragKind.Threshold;
+        if (dx * dx + dy * dy <= HandleHitRadius * HandleHitRadius)
+            return DragKind.Threshold;
 
         float inputDb = InputDbFromX(point.X);
         // The soft knee can compress below the threshold, so the drag starts anywhere the knee reaches:
         // above threshold - knee/2. This does not depend on the current ratio, which may still be 1:1.
-        if (inputDb <= EffectiveThreshold - EffectiveKnee * 0.5f) return DragKind.None;
+        if (inputDb <= EffectiveThreshold - EffectiveKnee * 0.5f)
+            return DragKind.None;
 
         double curveY = YFromDb(OutputDb(inputDb));
         return Math.Abs(point.Y - curveY) <= CurveHitRadius ? DragKind.Ratio : DragKind.None;
@@ -249,8 +256,8 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
 
     // The curve's output without makeup: what the gain computer alone produces. The ratio drag works
     // in this space so makeup cannot clip the value the pointer is compared against.
-    private float GainReducedOutputDb(float inputDb)
-        => inputDb - ComputeGainReductionDb(inputDb, EffectiveThreshold, EffectiveRatio, EffectiveKnee);
+    private float GainReducedOutputDb(float inputDb) =>
+        inputDb - ComputeGainReductionDb(inputDb, EffectiveThreshold, EffectiveRatio, EffectiveKnee);
 
     // Bisects the shared gain computer so the dragged point lands where the pointer is. More ratio
     // lowers the gain-reduced output for an input above the threshold, also through the knee.
@@ -261,8 +268,7 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
         for (int i = 0; i < 24; i++)
         {
             float middle = (low + high) * 0.5f;
-            float output = inputDb - ComputeGainReductionDb(
-                inputDb, EffectiveThreshold, middle, EffectiveKnee);
+            float output = inputDb - ComputeGainReductionDb(inputDb, EffectiveThreshold, middle, EffectiveKnee);
             if (output > targetOutputDb)
             {
                 low = middle;
@@ -304,6 +310,6 @@ public sealed partial class CompressorCurveEditor : AudioCanvas
         return (float)(MinPlotDb + t * (MaxPlotDb - MinPlotDb));
     }
 
-    private static float Sanitize(float value, float fallback, float min, float max)
-        => float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
+    private static float Sanitize(float value, float fallback, float min, float max) =>
+        float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 }

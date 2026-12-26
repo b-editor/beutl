@@ -9,16 +9,20 @@ internal static class CoreListExtensions
     {
         for (int i = list.Count - 1; i >= 0; i--)
         {
-            if (!items.Contains(list[i])) list.RemoveAt(i);
+            if (!items.Contains(list[i]))
+                list.RemoveAt(i);
         }
 
         for (int i = 0; i < items.Count; i++)
         {
-            if (i < list.Count && ReferenceEquals(list[i], items[i])) continue;
+            if (i < list.Count && ReferenceEquals(list[i], items[i]))
+                continue;
 
             int index = list.IndexOf(items[i]);
-            if (index < 0) list.Insert(i, items[i]);
-            else list.Move(index, i);
+            if (index < 0)
+                list.Insert(i, items[i]);
+            else
+                list.Move(index, i);
         }
     }
 }

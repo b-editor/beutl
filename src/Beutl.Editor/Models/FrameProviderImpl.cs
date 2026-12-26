@@ -14,6 +14,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
 {
     // The buffer size before the read-ahead budget, still the most frames an export renders ahead by default.
     private const int MaxBufferedFrames = 100;
+
     // Keep up to 2 async GPU readbacks in flight so the GPU renders frame N+1 while frame N transfers over PCIe.
     private const int MaxInFlightReadbacks = 2;
 
@@ -34,9 +35,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     private bool _disposed;
 
     public FrameProviderImpl(Scene scene, Rational rate, SceneRenderer renderer, Subject<MediaTime> progress)
-        : this(scene, rate, renderer, progress, RetainedRenderTargetCheckpoint.DefaultReleaseInterval)
-    {
-    }
+        : this(scene, rate, renderer, progress, RetainedRenderTargetCheckpoint.DefaultReleaseInterval) { }
 
     internal FrameProviderImpl(
         Scene scene,
@@ -45,7 +44,8 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         Subject<MediaTime> progress,
         int retainedRenderTargetReleaseInterval = RetainedRenderTargetCheckpoint.DefaultReleaseInterval,
         Action<Scene>? onFrameRendered = null,
-        BitmapColorSpace? sdrOutputColorSpace = null)
+        BitmapColorSpace? sdrOutputColorSpace = null
+    )
     {
         _scene = scene;
         _rate = rate;
@@ -64,14 +64,16 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
             : ReadAheadBudget.SnapshotBytes(renderer.FrameSize);
         int bufferSize = Preferences.Default.Get(
             "Output.FrameBufferSize",
-            ReadAheadBudget.FrameCount(frameBytes, MaxBufferedFrames));
+            ReadAheadBudget.FrameCount(frameBytes, MaxBufferedFrames)
+        );
         _channel = Channel.CreateBounded<Bitmap>(
             new BoundedChannelOptions(bufferSize)
             {
                 FullMode = BoundedChannelFullMode.Wait,
                 SingleReader = true,
                 SingleWriter = true,
-            });
+            }
+        );
 
         _producerTask = Task.Run(RenderFramesAsync, _cts.Token);
     }
@@ -81,9 +83,17 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     public Rational FrameRate => _rate;
 
     private (Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained) RenderCore(
-        MediaTime time, int htmlPrefetchAhead, CancellationToken cancellationToken)
+        MediaTime time,
+        int htmlPrefetchAhead,
+        CancellationToken cancellationToken
+    )
     {
-        var frame = _renderer.Compositor.EvaluateGraphics(_range.Start + time, _rate, cancellationToken, htmlPrefetchAhead);
+        var frame = _renderer.Compositor.EvaluateGraphics(
+            _range.Start + time,
+            _rate,
+            cancellationToken,
+            htmlPrefetchAhead
+        );
         _renderer.Render(frame);
         Task<Bitmap> snapshotTask = _renderer.SnapshotExportFrameAsync(_sdrOutputColorSpace);
         try
@@ -106,7 +116,9 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     // just short of its frame count, so truncating here would drop the last frame
     internal static long ToFrameCount(MediaTime duration, Rational rate)
     {
-        bool positiveRate = rate.Numerator != 0 && rate.Denominator != 0
+        bool positiveRate =
+            rate.Numerator != 0
+            && rate.Denominator != 0
             && long.IsNegative(rate.Numerator) == long.IsNegative(rate.Denominator);
         if (duration <= MediaTime.Zero || !positiveRate)
             return 0;
@@ -115,7 +127,9 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     }
 
     private async ValueTask<(Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained)> RenderFrameCore(
-        long frame, CancellationToken cancellationToken)
+        long frame,
+        CancellationToken cancellationToken
+    )
     {
         var time = FrameToTime(frame);
         int htmlPrefetchAhead = (int)Math.Clamp(_frameCount - 1 - frame, 0, 4);
@@ -127,7 +141,9 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         else
         {
             return await RenderThread.Dispatcher.InvokeAsync(
-                () => RenderCore(time, htmlPrefetchAhead, cancellationToken), ct: cancellationToken);
+                () => RenderCore(time, htmlPrefetchAhead, cancellationToken),
+                ct: cancellationToken
+            );
         }
     }
 
@@ -157,7 +173,9 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
                         }
 
                         await RenderThread.Dispatcher.InvokeAsync(
-                            () => _renderer.ReleaseRetainedRenderTargets(), ct: _cts.Token);
+                            () => _renderer.ReleaseRetainedRenderTargets(),
+                            ct: _cts.Token
+                        );
 
                         for (int i = 0; i < checkpointFrames.Count; i++)
                         {
@@ -194,9 +212,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
                 await WriteFrameAsync(_channel.Writer, completed, _cts.Token);
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "An error occurred while rendering frames.");
@@ -215,9 +231,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
                     Bitmap leftover = await pending;
                     leftover.Dispose();
                 }
-                catch
-                {
-                }
+                catch { }
             }
         }
 
@@ -237,12 +251,17 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
             },
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
     }
 
     // Ownership passes to the channel only after the write succeeds. Cancellation can arrive while
     // a completed GPU readback is waiting for an encoder to drain the bounded channel.
-    internal static async ValueTask WriteFrameAsync(ChannelWriter<Bitmap> writer, Bitmap bitmap, CancellationToken token)
+    internal static async ValueTask WriteFrameAsync(
+        ChannelWriter<Bitmap> writer,
+        Bitmap bitmap,
+        CancellationToken token
+    )
     {
         try
         {
@@ -278,7 +297,8 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _cts.Cancel();
 
@@ -288,9 +308,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
             {
                 _producerTask.Wait();
             }
-            catch
-            {
-            }
+            catch { }
         }
 
         while (_channel.Reader.TryRead(out Bitmap? bitmap))

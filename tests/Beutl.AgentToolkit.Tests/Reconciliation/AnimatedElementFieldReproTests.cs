@@ -29,22 +29,27 @@ public sealed class AnimatedElementFieldReproTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
-        ToolResult<DuplicateObjectResponse> duplicated =
-            tools.DuplicateObject(rect.Id.Value.ToString(), wrapInGroup: true);
+        ToolResult<DuplicateObjectResponse> duplicated = tools.DuplicateObject(
+            rect.Id.Value.ToString(),
+            wrapInGroup: true
+        );
         Assert.That(duplicated.IsSuccess, Is.True, duplicated.Error?.Message);
 
         JsonObject renamePatch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(CoreObject.Name)] = "[role:decorative] hero mark bloom"
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(CoreObject.Name)] = "[role:decorative] hero mark bloom",
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> renamed = tools.ApplyEdit(
             patch: renamePatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -72,30 +77,36 @@ public sealed class AnimatedElementFieldReproTests
 
         JsonObject replacePatch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
-                    ["Animations"] = new JsonObject
-                    {
-                        [nameof(Drawable.Opacity)] = new JsonObject
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
                         {
-                            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
-                                new JsonObject { ["$replace"] = true },
-                                CreateKeyFrameDocument(MediaTime.FromSeconds(0.5), 25),
-                                CreateKeyFrameDocument(MediaTime.FromSeconds(2), 90),
-                                CreateKeyFrameDocument(MediaTime.FromSeconds(3), 40))
+                            [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
+                            ["Animations"] = new JsonObject
+                            {
+                                [nameof(Drawable.Opacity)] = new JsonObject
+                                {
+                                    [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
+                                        new JsonObject { ["$replace"] = true },
+                                        CreateKeyFrameDocument(MediaTime.FromSeconds(0.5), 25),
+                                        CreateKeyFrameDocument(MediaTime.FromSeconds(2), 90),
+                                        CreateKeyFrameDocument(MediaTime.FromSeconds(3), 40)
+                                    ),
+                                },
+                            },
                         }
-                    }
-                })
-            })
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> applied = tools.ApplyEdit(
             patch: replacePatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(applied.IsSuccess, Is.True, applied.Error?.Message);
 
         var animation = (KeyFrameAnimation<float>)rect.Opacity.GetKeyFrameAnimation()!;
@@ -104,24 +115,24 @@ public sealed class AnimatedElementFieldReproTests
         Assert.Multiple(() =>
         {
             Assert.That(frames, Has.Length.EqualTo(3));
-            Assert.That(frames.Select(frame => frame.KeyTime.Value), Is.EqualTo(new[]
-            {
-                MediaTime.FromSeconds(0.5),
-                MediaTime.FromSeconds(2),
-                MediaTime.FromSeconds(3)
-            }));
+            Assert.That(
+                frames.Select(frame => frame.KeyTime.Value),
+                Is.EqualTo(new[] { MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(2), MediaTime.FromSeconds(3) })
+            );
             Assert.That(frames.Select(frame => frame.Value.Value), Is.EqualTo(new[] { 25f, 90f, 40f }));
         });
     }
 
     private static JsonObject CreateKeyFrameDocument(MediaTime keyTime, float value)
     {
-        JsonObject json = DocumentJson.Serialize(new KeyFrame<float>
-        {
-            KeyTime = { Value = keyTime },
-            Value = { Value = value },
-            Easing = { Value = new LinearEasing() }
-        });
+        JsonObject json = DocumentJson.Serialize(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = keyTime },
+                Value = { Value = value },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         json.Remove(nameof(CoreObject.Id));
         return json;
     }

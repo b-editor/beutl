@@ -6,4 +6,5 @@ public sealed record RenderStoryboardShot(
     string StillPath,
     StillFrameVisibilityAnalysis? VisibilityAnalysis,
     string Kind = "shot",
-    int SubdivisionLevel = 0);
+    int SubdivisionLevel = 0
+);

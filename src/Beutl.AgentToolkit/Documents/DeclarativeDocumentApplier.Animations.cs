@@ -36,7 +36,11 @@ internal sealed partial class DeclarativeDocumentApplier
 
         if (desired.TryGetPropertyValue(nameof(IKeyFrameAnimation.KeyFrames), out JsonNode? keyframesNode))
         {
-            ApplyKeyFrameList(animation.KeyFrames, RequireArrayMember(keyframesNode, nameof(IKeyFrameAnimation.KeyFrames)), target);
+            ApplyKeyFrameList(
+                animation.KeyFrames,
+                RequireArrayMember(keyframesNode, nameof(IKeyFrameAnimation.KeyFrames)),
+                target
+            );
         }
         else
         {
@@ -52,14 +56,18 @@ internal sealed partial class DeclarativeDocumentApplier
             ? keyFrameObject.Properties.FirstOrDefault(property => property.Name == nameof(KeyFrame<float>.Value))
             : null;
         JsonNode? valueNode = null;
-        bool hasValue = valueProperty is not null
-                        && desired.TryGetPropertyValue(nameof(KeyFrame<float>.Value), out valueNode);
+        bool hasValue =
+            valueProperty is not null && desired.TryGetPropertyValue(nameof(KeyFrame<float>.Value), out valueNode);
         object? pendingValue = null;
         if (hasValue)
         {
             pendingValue = valueNode is null
                 ? null
-                : EnumJsonValueNormalizer.Deserialize(valueNode, valueProperty!.ValueType, CreateOptions((CoreObject)keyFrame));
+                : EnumJsonValueNormalizer.Deserialize(
+                    valueNode,
+                    valueProperty!.ValueType,
+                    CreateOptions((CoreObject)keyFrame)
+                );
         }
 
         Easing? pendingEasing = null;
@@ -75,14 +83,18 @@ internal sealed partial class DeclarativeDocumentApplier
         }
 
         MediaTime? pendingKeyTime = null;
-        if (desired.TryGetPropertyValue(nameof(KeyFrame.KeyTime), out JsonNode? keyTimeNode)
+        if (
+            desired.TryGetPropertyValue(nameof(KeyFrame.KeyTime), out JsonNode? keyTimeNode)
             && keyTimeNode is not null
-            && !IsUnchangedDocumentTime(keyTimeNode, keyFrame.KeyTime.Value))
+            && !IsUnchangedDocumentTime(keyTimeNode, keyFrame.KeyTime.Value)
+        )
         {
-            pendingKeyTime = (MediaTime)CoreSerializer.DeserializeFromJsonNode(
-                keyTimeNode.DeepClone(),
-                typeof(MediaTime),
-                CreateOptions(keyFrame as CoreObject))!;
+            pendingKeyTime = (MediaTime)
+                CoreSerializer.DeserializeFromJsonNode(
+                    keyTimeNode.DeepClone(),
+                    typeof(MediaTime),
+                    CreateOptions(keyFrame as CoreObject)
+                )!;
         }
 
         if (keyFrame is CoreObject coreObject)
@@ -90,7 +102,8 @@ internal sealed partial class DeclarativeDocumentApplier
             ApplyRegisteredProperties(
                 coreObject,
                 desired,
-                new HashSet<string> { nameof(KeyFrame.KeyTime), nameof(KeyFrame.Easing), nameof(KeyFrame<float>.Value) });
+                new HashSet<string> { nameof(KeyFrame.KeyTime), nameof(KeyFrame.Easing), nameof(KeyFrame<float>.Value) }
+            );
         }
 
         if (hasValue)
@@ -117,12 +130,25 @@ internal sealed partial class DeclarativeDocumentApplier
 
         if (animations is not null)
         {
-            RequireTargetProperties(target, animations, "Animation", static property => property is IExpressionProperty { IsAnimatable: true }, "is not animatable");
+            RequireTargetProperties(
+                target,
+                animations,
+                "Animation",
+                static property => property is IExpressionProperty { IsAnimatable: true },
+                "is not animatable"
+            );
         }
 
-        foreach (IProperty property in target.Properties.Where(property => property is IExpressionProperty { IsAnimatable: true }))
+        foreach (
+            IProperty property in target.Properties.Where(property =>
+                property is IExpressionProperty { IsAnimatable: true }
+            )
+        )
         {
-            if (animations?.TryGetPropertyValue(property.Name, out JsonNode? node) == true && node is JsonObject animationJson)
+            if (
+                animations?.TryGetPropertyValue(property.Name, out JsonNode? node) == true
+                && node is JsonObject animationJson
+            )
             {
                 ApplyAnimation(property, animationJson);
             }
@@ -142,9 +168,11 @@ internal sealed partial class DeclarativeDocumentApplier
 
         HashSet<Guid>? changedValueIds = null;
         IPropertyAnimation? current = property.GetPropertyAnimation();
-        if (current is CoreObject currentObject
+        if (
+            current is CoreObject currentObject
             && IdentityMatches(currentObject, animationJson)
-            && TypeMatches(currentObject, animationJson))
+            && TypeMatches(currentObject, animationJson)
+        )
         {
             // A merge patch sends the whole document; do not replay unchanged animations, so pre-existing
             // values are not re-validated or coerced.
@@ -154,9 +182,7 @@ internal sealed partial class DeclarativeDocumentApplier
                 return;
             }
 
-            changedValueIds = KeyFrameValueChangeDetector.CollectChangedValueIds(
-                currentJson,
-                animationJson);
+            changedValueIds = KeyFrameValueChangeDetector.CollectChangedValueIds(currentJson, animationJson);
 
             if (currentObject is IKeyFrameAnimation currentKeyFrameAnimation)
             {
@@ -182,16 +208,21 @@ internal sealed partial class DeclarativeDocumentApplier
         }
         else
         {
-            var animation = (IPropertyAnimation)CoreSerializer.DeserializeFromJsonObject(
-                NormalizeCoreSerializableJson(animationJson, typeof(IPropertyAnimation)),
-                typeof(IPropertyAnimation),
-                CreateOptions(property.GetOwnerObject()));
+            var animation = (IPropertyAnimation)
+                CoreSerializer.DeserializeFromJsonObject(
+                    NormalizeCoreSerializableJson(animationJson, typeof(IPropertyAnimation)),
+                    typeof(IPropertyAnimation),
+                    CreateOptions(property.GetOwnerObject())
+                );
             if (animation.ValueType != property.ValueType)
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Animation value type '{animation.ValueType.FullName}' does not match property '{property.Name}' value type '{property.ValueType.FullName}'.",
-                    property.Name));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Animation value type '{animation.ValueType.FullName}' does not match property '{property.Name}' value type '{property.ValueType.FullName}'.",
+                        property.Name
+                    )
+                );
             }
 
             // CoreSerializer appends keyframes in JSON order, but GetPreviousAndNextKeyFrame walks collection order.
@@ -206,9 +237,7 @@ internal sealed partial class DeclarativeDocumentApplier
         RevalidateKeyFrameValues(property, changedValueIds);
     }
 
-    private void RevalidateKeyFrameValues(
-        IProperty property,
-        IReadOnlySet<Guid>? changedValueIds)
+    private void RevalidateKeyFrameValues(IProperty property, IReadOnlySet<Guid>? changedValueIds)
     {
         // A newly deserialized component animation acquires its projected validators on attachment.
         if (property.GetPropertyAnimation() is IComponentAnimation components)
@@ -240,14 +269,18 @@ internal sealed partial class DeclarativeDocumentApplier
                 property,
                 value,
                 options,
-                out object? acceptedValue);
+                out object? acceptedValue
+            );
             if (outcome.Status == ValidationStatus.Rejected)
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Animation value for property '{property.Name}' is invalid: {outcome.Message}",
-                    property.Name,
-                    outcome.Hint));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Animation value for property '{property.Name}' is invalid: {outcome.Message}",
+                        property.Name,
+                        outcome.Hint
+                    )
+                );
             }
 
             // A newly deserialized animation receives the owning property's validator only when it
@@ -285,7 +318,13 @@ internal sealed partial class DeclarativeDocumentApplier
 
         if (expressions is not null)
         {
-            RequireTargetProperties(target, expressions, "Expression", static property => property is IExpressionProperty, "does not support expressions");
+            RequireTargetProperties(
+                target,
+                expressions,
+                "Expression",
+                static property => property is IExpressionProperty,
+                "does not support expressions"
+            );
         }
 
         foreach (IExpressionProperty property in target.Properties.OfType<IExpressionProperty>())
@@ -312,27 +351,35 @@ internal sealed partial class DeclarativeDocumentApplier
         JsonObject members,
         string memberKind,
         Func<IProperty, bool> isSupported,
-        string unsupportedReason)
+        string unsupportedReason
+    )
     {
         foreach (string name in members.Select(pair => pair.Key))
         {
             // A base field holds only a value and takes neither.
-            IProperty? property = target.Properties.FirstOrDefault(
-                item => item.Name == name && !target.IsBaseField(item));
+            IProperty? property = target.Properties.FirstOrDefault(item =>
+                item.Name == name && !target.IsBaseField(item)
+            );
             if (property is null)
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"{memberKind} target property '{name}' does not exist on '{target.GetType().FullName}'.",
-                    target.Id.Value.ToString()));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"{memberKind} target property '{name}' does not exist on '{target.GetType().FullName}'.",
+                        target.Id.Value.ToString()
+                    )
+                );
             }
 
             if (!isSupported(property))
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Property '{name}' {unsupportedReason}.",
-                    target.Id.Value.ToString()));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Property '{name}' {unsupportedReason}.",
+                        target.Id.Value.ToString()
+                    )
+                );
             }
         }
     }
@@ -358,26 +405,33 @@ internal sealed partial class DeclarativeDocumentApplier
             {
                 // Skipping a non-object entry would leave its Id uncollected, so the removal pass
                 // below would then delete other existing keyframes — reject instead.
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"KeyFrames entry at index {index} is not an object.",
-                    $"KeyFrames[{index}]",
-                    "Each KeyFrames member must be a JSON object with an optional Id; remove null/primitive entries."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"KeyFrames entry at index {index} is not an object.",
+                        $"KeyFrames[{index}]",
+                        "Each KeyFrames member must be a JSON object with an optional Id; remove null/primitive entries."
+                    )
+                );
             }
 
             CoreObject item;
-            if (CollectionReconciler.TryGetId(itemJson, out Guid id)
-                && (repeatedId ? FindById(list, id) : framesById.GetValueOrDefault(id)) is { } existing)
+            if (
+                CollectionReconciler.TryGetId(itemJson, out Guid id)
+                && (repeatedId ? FindById(list, id) : framesById.GetValueOrDefault(id)) is { } existing
+            )
             {
                 item = existing;
                 ApplyCoreObject(existing, itemJson);
             }
             else
             {
-                item = (CoreObject)CoreSerializer.DeserializeFromJsonObject(
-                    NormalizeCoreSerializableJson(itemJson, typeof(IKeyFrame)),
-                    typeof(IKeyFrame),
-                    CreateOptions(owner));
+                item = (CoreObject)
+                    CoreSerializer.DeserializeFromJsonObject(
+                        NormalizeCoreSerializableJson(itemJson, typeof(IKeyFrame)),
+                        typeof(IKeyFrame),
+                        CreateOptions(owner)
+                    );
                 list.Add((IKeyFrame)item, out _);
                 framesById.TryAdd(item.Id.Value, item);
             }
@@ -406,9 +460,9 @@ internal sealed partial class DeclarativeDocumentApplier
                 return easing;
             }
 
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Unknown easing type '{typeName}'."));
+            throw new ReconcileException(
+                new ToolError(ErrorCode.ValidationRejected, $"Unknown easing type '{typeName}'.")
+            );
         }
 
         if (node is JsonObject obj)
@@ -424,9 +478,9 @@ internal sealed partial class DeclarativeDocumentApplier
                 type = ResolveEasingType(discriminator);
                 if (type is null)
                 {
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"Unknown easing type '{discriminator}'."));
+                    throw new ReconcileException(
+                        new ToolError(ErrorCode.ValidationRejected, $"Unknown easing type '{discriminator}'.")
+                    );
                 }
             }
 
@@ -444,7 +498,8 @@ internal sealed partial class DeclarativeDocumentApplier
             {
                 foreach (string name in easing.ParameterNames)
                 {
-                    if (!obj.TryGetPropertyValue(name, out JsonNode? parameter)) continue;
+                    if (!obj.TryGetPropertyValue(name, out JsonNode? parameter))
+                        continue;
                     if (!TryReadFiniteNumber(parameter, out float number) || !easing.TrySetParameter(name, number))
                     {
                         throw RejectedEasing($"Easing parameter '{name}' must be a finite number.");
@@ -454,14 +509,12 @@ internal sealed partial class DeclarativeDocumentApplier
                 return easing;
             }
 
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Unknown easing type '{type}'."));
+            throw new ReconcileException(new ToolError(ErrorCode.ValidationRejected, $"Unknown easing type '{type}'."));
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
-            "Easing must be a type string or spline object."));
+        throw new ReconcileException(
+            new ToolError(ErrorCode.ValidationRejected, "Easing must be a type string or spline object.")
+        );
     }
 
     private static SpringEasing ReadSpringEasing(JsonObject obj)
@@ -469,12 +522,17 @@ internal sealed partial class DeclarativeDocumentApplier
         float mass = ReadSpringParameter(obj, nameof(SpringEasing.Mass), SpringEasing.DefaultMass);
         float stiffness = ReadSpringParameter(obj, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness);
         float damping = ReadSpringParameter(obj, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping);
-        float initialVelocity = ReadSpringParameter(obj, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity);
+        float initialVelocity = ReadSpringParameter(
+            obj,
+            nameof(SpringEasing.InitialVelocity),
+            SpringEasing.DefaultInitialVelocity
+        );
         if (!SpringEasing.IsValid(mass, stiffness, damping, initialVelocity))
         {
             throw RejectedEasing(
                 "Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 and Damping of 0 or more: "
-                + $"Mass {mass}, Stiffness {stiffness}, Damping {damping}, InitialVelocity {initialVelocity}.");
+                    + $"Mass {mass}, Stiffness {stiffness}, Damping {damping}, InitialVelocity {initialVelocity}."
+            );
         }
 
         return new SpringEasing(mass, stiffness, damping, initialVelocity);
@@ -482,7 +540,8 @@ internal sealed partial class DeclarativeDocumentApplier
 
     private static float ReadSpringParameter(JsonObject obj, string name, float fallback)
     {
-        if (!obj.TryGetPropertyValue(name, out JsonNode? node)) return fallback;
+        if (!obj.TryGetPropertyValue(name, out JsonNode? node))
+            return fallback;
         if (!TryReadFiniteNumber(node, out float value))
         {
             throw RejectedEasing($"Spring easing parameter '{name}' must be a finite number.");
@@ -509,7 +568,8 @@ internal sealed partial class DeclarativeDocumentApplier
 
     private static float ReadSplinePoint(JsonObject obj, string name, float fallback)
     {
-        if (!obj.TryGetPropertyValue(name, out JsonNode? node)) return fallback;
+        if (!obj.TryGetPropertyValue(name, out JsonNode? node))
+            return fallback;
         if (!TryReadFiniteNumber(node, out float value))
         {
             throw RejectedEasing($"Spline easing control point '{name}' must be a finite number.");
@@ -518,27 +578,38 @@ internal sealed partial class DeclarativeDocumentApplier
         return value;
     }
 
-    private static ReconcileException RejectedEasing(string message)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, nameof(KeyFrame.Easing)));
+    private static ReconcileException RejectedEasing(string message) =>
+        new(new ToolError(ErrorCode.ValidationRejected, message, nameof(KeyFrame.Easing)));
 
     // A JSON node keeps the CLR type it was constructed with, so every numeric backing type is tried;
     // text and booleans are not numbers here, whatever a lenient reader might make of them.
     private static bool TryReadFiniteNumber(JsonNode? node, out float result)
     {
         result = default;
-        if (node is not JsonValue value) return false;
+        if (node is not JsonValue value)
+            return false;
         double number;
-        if (value.TryGetValue(out float asFloat)) number = asFloat;
-        else if (value.TryGetValue(out double asDouble)) number = asDouble;
-        else if (value.TryGetValue(out decimal asDecimal)) number = (double)asDecimal;
-        else if (value.TryGetValue(out int asInt)) number = asInt;
-        else if (value.TryGetValue(out long asLong)) number = asLong;
-        else if (value.TryGetValue(out System.Text.Json.JsonElement element)
-                 && element.ValueKind == System.Text.Json.JsonValueKind.Number
-                 && element.TryGetDouble(out double asElement)) number = asElement;
-        else return false;
+        if (value.TryGetValue(out float asFloat))
+            number = asFloat;
+        else if (value.TryGetValue(out double asDouble))
+            number = asDouble;
+        else if (value.TryGetValue(out decimal asDecimal))
+            number = (double)asDecimal;
+        else if (value.TryGetValue(out int asInt))
+            number = asInt;
+        else if (value.TryGetValue(out long asLong))
+            number = asLong;
+        else if (
+            value.TryGetValue(out System.Text.Json.JsonElement element)
+            && element.ValueKind == System.Text.Json.JsonValueKind.Number
+            && element.TryGetDouble(out double asElement)
+        )
+            number = asElement;
+        else
+            return false;
 
-        if (!double.IsFinite(number) || number is < -float.MaxValue or > float.MaxValue) return false;
+        if (!double.IsFinite(number) || number is < -float.MaxValue or > float.MaxValue)
+            return false;
         result = (float)number;
         return float.IsFinite(result);
     }
@@ -585,11 +656,15 @@ internal sealed partial class DeclarativeDocumentApplier
 
     private static string? ValidateSpringEasing(JsonObject obj)
     {
-        foreach (string name in new[]
-                 {
-                     nameof(SpringEasing.Mass), nameof(SpringEasing.Stiffness),
-                     nameof(SpringEasing.Damping), nameof(SpringEasing.InitialVelocity)
-                 })
+        foreach (
+            string name in new[]
+            {
+                nameof(SpringEasing.Mass),
+                nameof(SpringEasing.Stiffness),
+                nameof(SpringEasing.Damping),
+                nameof(SpringEasing.InitialVelocity),
+            }
+        )
         {
             if (obj.TryGetPropertyValue(name, out JsonNode? parameter) && !TryReadFiniteNumber(parameter, out _))
             {
@@ -598,20 +673,28 @@ internal sealed partial class DeclarativeDocumentApplier
         }
 
         float mass = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Mass), SpringEasing.DefaultMass);
-        float stiffness = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness);
+        float stiffness = ReadSpringParameterOrDefault(
+            obj,
+            nameof(SpringEasing.Stiffness),
+            SpringEasing.DefaultStiffness
+        );
         float damping = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping);
-        float initialVelocity = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity);
+        float initialVelocity = ReadSpringParameterOrDefault(
+            obj,
+            nameof(SpringEasing.InitialVelocity),
+            SpringEasing.DefaultInitialVelocity
+        );
         if (!SpringEasing.IsValid(mass, stiffness, damping, initialVelocity))
         {
             return "Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 "
-                   + $"and Damping of 0 or more: Mass {mass}, Stiffness {stiffness}, Damping {damping}, InitialVelocity {initialVelocity}.";
+                + $"and Damping of 0 or more: Mass {mass}, Stiffness {stiffness}, Damping {damping}, InitialVelocity {initialVelocity}.";
         }
 
         return null;
     }
 
-    private static float ReadSpringParameterOrDefault(JsonObject obj, string name, float fallback)
-        => obj.TryGetPropertyValue(name, out JsonNode? node) && TryReadFiniteNumber(node, out float value)
+    private static float ReadSpringParameterOrDefault(JsonObject obj, string name, float fallback) =>
+        obj.TryGetPropertyValue(name, out JsonNode? node) && TryReadFiniteNumber(node, out float value)
             ? value
             : fallback;
 
@@ -631,17 +714,20 @@ internal sealed partial class DeclarativeDocumentApplier
     private static Type? ResolveEasingType(string typeName)
     {
         return Type.GetType(typeName)
-               ?? typeof(Easing).Assembly.GetTypes().FirstOrDefault(candidate =>
-                   candidate.IsAssignableTo(typeof(Easing))
-                   && candidate.GetConstructor(Type.EmptyTypes) is not null
-                   && IsEasingTypeMatch(candidate, typeName));
+            ?? typeof(Easing)
+                .Assembly.GetTypes()
+                .FirstOrDefault(candidate =>
+                    candidate.IsAssignableTo(typeof(Easing))
+                    && candidate.GetConstructor(Type.EmptyTypes) is not null
+                    && IsEasingTypeMatch(candidate, typeName)
+                );
     }
 
     private static bool IsEasingTypeMatch(Type candidate, string typeName)
     {
         return candidate.Name == typeName
-               || candidate.FullName == typeName
-               || typeName.EndsWith($":{candidate.Name}", StringComparison.Ordinal)
-               || typeName.EndsWith($".{candidate.Name}", StringComparison.Ordinal);
+            || candidate.FullName == typeName
+            || typeName.EndsWith($":{candidate.Name}", StringComparison.Ordinal)
+            || typeName.EndsWith($".{candidate.Name}", StringComparison.Ordinal);
     }
 }

@@ -28,34 +28,48 @@ public sealed class DiscoverPageViewModel : BasePageViewModel, ISupportRefreshVi
         DataContextFactory = new DataContextFactory(_discover, apiApp, editorService, projectService);
 
         Refresh = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(() => StorePageCommand.RunAsync(editorService.AppServices.GetRequiredService<INotificationService>(),
-                IsBusy, "DiscoverPage.Refresh", _lifetimeCts.Token, _logger,
-                async activity =>
-                {
-                    Items.Clear();
-                    Items.AddRange(Enumerable.Repeat(new DummyItem(), 10));
+            .WithSubscribe(() =>
+                StorePageCommand.RunAsync(
+                    editorService.AppServices.GetRequiredService<INotificationService>(),
+                    IsBusy,
+                    "DiscoverPage.Refresh",
+                    _lifetimeCts.Token,
+                    _logger,
+                    async activity =>
+                    {
+                        Items.Clear();
+                        Items.AddRange(Enumerable.Repeat(new DummyItem(), 10));
 
-                    Package[] array = await LoadItems(0, PackagePageList.PageSize, activity, _lifetimeCts.Token);
-                    PackagePageList.ShowFirstPage(Items, array);
-                }))
+                        Package[] array = await LoadItems(0, PackagePageList.PageSize, activity, _lifetimeCts.Token);
+                        PackagePageList.ShowFirstPage(Items, array);
+                    }
+                )
+            )
             .DisposeWith(_disposables);
 
         More = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(() => StorePageCommand.RunAsync(editorService.AppServices.GetRequiredService<INotificationService>(),
-                IsBusy, "DiscoverPage.More", _lifetimeCts.Token, _logger,
-                async activity =>
-                {
-                    Package[] array = await LoadItems(
-                        PackagePageList.NextPageStart(Items),
-                        PackagePageList.PageSize,
-                        activity,
-                        _lifetimeCts.Token);
-                    PackagePageList.AppendNextPage(Items, array);
-                }))
+            .WithSubscribe(() =>
+                StorePageCommand.RunAsync(
+                    editorService.AppServices.GetRequiredService<INotificationService>(),
+                    IsBusy,
+                    "DiscoverPage.More",
+                    _lifetimeCts.Token,
+                    _logger,
+                    async activity =>
+                    {
+                        Package[] array = await LoadItems(
+                            PackagePageList.NextPageStart(Items),
+                            PackagePageList.PageSize,
+                            activity,
+                            _lifetimeCts.Token
+                        );
+                        PackagePageList.AppendNextPage(Items, array);
+                    }
+                )
+            )
             .DisposeWith(_disposables);
 
-        Kind = new PackageKindFilterViewModel(() => Refresh.Execute())
-            .DisposeWith(_disposables);
+        Kind = new PackageKindFilterViewModel(() => Refresh.Execute()).DisposeWith(_disposables);
 
         Refresh.Execute();
     }
@@ -76,7 +90,8 @@ public sealed class DiscoverPageViewModel : BasePageViewModel, ISupportRefreshVi
         int start,
         int count,
         Activity? activity,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using (await _discover.Lock.LockAsync(cancellationToken))
         {

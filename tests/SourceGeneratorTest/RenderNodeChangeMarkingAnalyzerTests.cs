@@ -13,7 +13,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [TestCase(true)]
     public void ConstructorSubscription_InLocalFunctionRequiresAReachableCall(bool called)
     {
-        var diagnostics = Analyze($$"""
+        var diagnostics = Analyze(
+            $$"""
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -28,9 +29,12 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                 }
                 public override void Process(RenderNodeContext context) => context.Publish(state);
             }
-            """);
-        Assert.That(diagnostics.Count(d => d.Id == "BESG005" && d.GetMessage().Contains("constructor subscription")),
-            Is.EqualTo(called ? 1 : 0));
+            """
+        );
+        Assert.That(
+            diagnostics.Count(d => d.Id == "BESG005" && d.GetMessage().Contains("constructor subscription")),
+            Is.EqualTo(called ? 1 : 0)
+        );
     }
 
     [TestCase(false)]
@@ -38,8 +42,10 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     public void BaseConstructorSubscription_IsReportedWithoutDuplicateBaseDiagnostics(bool baseReadsState)
     {
         string baseProcess = baseReadsState
-            ? "public override void Process(RenderNodeContext context) => context.Publish(bounds);" : "";
-        var diagnostics = Analyze($$"""
+            ? "public override void Process(RenderNodeContext context) => context.Publish(bounds);"
+            : "";
+        var diagnostics = Analyze(
+            $$"""
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -55,14 +61,19 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                 public Derived(Signals signals) : base(signals) { }
                 public override void Process(RenderNodeContext context) => context.Publish(bounds);
             }
-            """);
-        Assert.That(diagnostics.Count(d => d.Id == "BESG005" && d.GetMessage().Contains("constructor subscription")), Is.EqualTo(1));
+            """
+        );
+        Assert.That(
+            diagnostics.Count(d => d.Id == "BESG005" && d.GetMessage().Contains("constructor subscription")),
+            Is.EqualTo(1)
+        );
     }
 
     [Test]
     public void ChildNodesOnlyDependency_IsTracked()
     {
-        var diagnostics = Analyze("""
+        var diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics.Rendering;
             class Example : RenderNode
@@ -72,14 +83,16 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                 public void Replace(RenderNode child) => children = [child];
                 public override void Process(RenderNodeContext context) { }
             }
-            """);
+            """
+        );
         Assert.That(diagnostics.Any(d => d.Id == "BESG005"), Is.True);
     }
 
     [Test]
     public void MutableStructMemberWrite_IsReported()
     {
-        var diagnostics = Analyze("""
+        var diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
             struct Offset { public float X; }
@@ -89,14 +102,16 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                 public void Move(float dx) => offset.X += dx;
                 public override void Process(RenderNodeContext context) => context.Publish(new Rect(offset.X, 0, 1, 1));
             }
-            """);
+            """
+        );
         Assert.That(diagnostics.Any(diagnostic => diagnostic.Id == "BESG005"), Is.True);
     }
 
     [Test]
     public void DeferredConstructorEventWrite_IsReported()
     {
-        var diagnostics = Analyze("""
+        var diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -107,14 +122,16 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                 public Example(Signals signals) { signals.Changed += () => bounds = new Rect(0, 0, 2, 2); }
                 public override void Process(RenderNodeContext context) => context.Publish(bounds);
             }
-            """);
+            """
+        );
         Assert.That(diagnostics.Any(diagnostic => diagnostic.Id == "BESG005"), Is.True);
     }
 
     [Test]
     public void GenericBaseHelperMutation_IsReportedForDerivedProcess()
     {
-        var diagnostics = Analyze("""
+        var diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
             abstract class Base<T> : RenderNode
@@ -127,7 +144,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                 public void Update(Rect value) => Set(value);
                 public override void Process(RenderNodeContext context) => context.Publish(Bounds);
             }
-            """);
+            """
+        );
         Assert.That(diagnostics.Any(diagnostic => diagnostic.Id == "BESG005"), Is.True);
     }
 
@@ -167,7 +185,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AMutatorThatDoesNotMarkTheNode_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -185,18 +204,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "an Update that changes what Process reads and never marks the node is the case this rule exists for");
+            "an Update that changes what Process reads and never marks the node is the case this rule exists for"
+        );
     }
 
     [Test]
     public void AnAutoPropertyMutatedWithoutMarking_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -211,7 +233,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG005"));
     }
@@ -219,7 +242,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AMutatorThatMarksTheNode_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -242,7 +266,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -250,7 +275,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AMutatorThatMarksThroughAHelper_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -271,7 +297,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -279,7 +306,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AMutatorThatClearsInsteadOfMarking_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -302,18 +330,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "clearing the flag where the value changes leaves the recording stale, not marked");
+            "clearing the flag where the value changes leaves the recording stale, not marked"
+        );
     }
 
     [Test]
     public void AMutatorThatMarksAnotherNode_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -338,7 +369,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG005"));
     }
@@ -346,7 +378,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AFieldProcessNeverReads_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -370,18 +403,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "state no recording depends on cannot make a recording stale");
+            "state no recording depends on cannot make a recording stale"
+        );
     }
 
     [Test]
     public void ADisposalOverrideClearingState_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -400,7 +436,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     _payload = null;
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -408,7 +445,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AnAssignmentInsideProcess_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -424,7 +462,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -432,7 +471,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AConstructorAssignment_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -450,7 +490,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -458,7 +499,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void ATypeThatIsNotARenderNode_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -470,7 +512,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
 
                 public void Process(RenderNodeContext context) => context.Publish(_bounds);
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -478,7 +521,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AMutatorThatOnlyReadsAMarkingProperty_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -509,18 +553,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "a read cannot run the setter that marks, so it cannot excuse the assignment beside it");
+            "a read cannot run the setter that marks, so it cannot excuse the assignment beside it"
+        );
     }
 
     [Test]
     public void AMutatorThatWritesThroughAMarkingProperty_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -550,7 +597,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -558,7 +606,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AMutatorThatConditionallyMarksAnotherNode_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -583,18 +632,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "marking whatever _other happens to be says nothing about this node's own recording");
+            "marking whatever _other happens to be says nothing about this node's own recording"
+        );
     }
 
     [Test]
     public void AMutatorThatMarksAnotherNodeThroughAHelper_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -621,7 +673,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG005"));
     }
@@ -629,7 +682,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AMutatorThatMarksThroughThisAndBase_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -656,7 +710,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_generation, 0, 0, 0));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -664,7 +719,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void ADerivedNodeShadowedByAnUnrelatedProcessOverload_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -689,18 +745,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     Bounds = bounds;
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Where(static d => d.GetMessage().Contains("'DriftingNode.Update'")),
             Is.Not.Empty,
-            "the inherited override is the body that records, whatever else on the node shares its name");
+            "the inherited override is the body that records, whatever else on the node shares its name"
+        );
     }
 
     [Test]
     public void ANodeDeclaringAnUnrelatedProcessOverloadFirst_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -722,7 +781,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG005"));
     }
@@ -730,7 +790,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void ADerivedNodeWithAnUnrelatedProcessOverloadThatMarks_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -765,7 +826,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     Bounds = bounds;
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -773,7 +835,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void ASemiAutoPropertyMutatedWithoutMarking_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -790,7 +853,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG005"));
     }
@@ -798,7 +862,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void ASemiAutoPropertyThatMarks_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -819,7 +884,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -830,7 +896,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [TestCase("public Rect Bounds { get; internal set; }")]
     public void AnExternallyWritableAutoPropertyProcessReads_IsReported(string declaration)
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            $$"""
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -843,18 +910,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "a setter anyone outside the node can call changes what Process reads with no mark anywhere");
+            "a setter anyone outside the node can call changes what Process reads with no mark anywhere"
+        );
     }
 
     [Test]
     public void AnExternallyWritableAutoPropertyOnAnAbstractBase_DerivedProcessReads_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -870,19 +940,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "the abstract base has no Process body from which to learn that its public setter matters, "
-            + "so the derived node that reads it must report the source declaration");
+                + "so the derived node that reads it must report the source declaration"
+        );
     }
 
     [Test]
     public void AnExternallyWritableAutoPropertyOnAGenericBaseReadThroughItsHelper_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -903,19 +976,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     PublishBounds(context);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "a helper body on Base<T> binds to the original property definition, while the derived "
-            + "node inherits a constructed member; both symbols still name the same source declaration");
+                + "node inherits a constructed member; both symbols still name the same source declaration"
+        );
     }
 
     [Test]
     public void AnExternallyWritableAutoPropertyOnAGenericBaseWithItsOwnProcess_IsReportedOnce()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -941,13 +1017,15 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Where(static d => d.Id == "BESG005"),
             Has.Exactly(1).Items,
             "the base analysis owns the source declaration even when its Process reads the original "
-            + "generic member and the derived Process reads the constructed member");
+                + "generic member and the derived Process reads the constructed member"
+        );
     }
 
     [Test]
@@ -956,7 +1034,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [TestCase("internal event System.Action Invalidated;")]
     public void APublicFieldLikeEventProcessReads_IsReported(string declaration)
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            $$"""
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -970,13 +1049,14 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                         context.Publish(default);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "an event anyone outside the node can subscribe to changes what Process reads with no mark "
-            + "anywhere");
+            "an event anyone outside the node can subscribe to changes what Process reads with no mark " + "anywhere"
+        );
     }
 
     [Test]
@@ -985,7 +1065,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [TestCase("internal Rect Bounds;")]
     public void APublicFieldProcessReads_IsReported(string declaration)
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            $$"""
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -998,18 +1079,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "a field anyone outside the node can assign changes what Process reads with no mark anywhere");
+            "a field anyone outside the node can assign changes what Process reads with no mark anywhere"
+        );
     }
 
     [Test]
     public void AnEventWithAccessorsThatMark_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -1038,7 +1122,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                         context.Publish(default);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1046,7 +1131,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void APrivateEventProcessReads_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -1067,7 +1153,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                         context.Publish(default);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1075,7 +1162,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AReadonlyFieldProcessReads_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1090,7 +1178,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1098,7 +1187,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AnEventProcessNeverReads_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -1120,7 +1210,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_drawn);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1128,7 +1219,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AnInitOnlyAutoPropertyProcessReads_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1141,7 +1233,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1149,7 +1242,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void APrivateSetAutoPropertyWrittenWhereAMarkFollows_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1168,7 +1262,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1176,7 +1271,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AGetOnlyAutoPropertyProcessReads_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1191,7 +1287,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1199,7 +1296,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AnExternallyWritableAutoPropertyProcessNeverReads_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1220,7 +1318,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_drawn);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1228,7 +1327,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void APublicPropertyWhoseSetterMarks_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1251,7 +1351,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
@@ -1259,7 +1360,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     [Test]
     public void AMutatorWritingAnElementOfTrackedStateWithoutMarking_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1277,18 +1379,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds[0]);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "writing an element changes exactly the value Process reads back");
+            "writing an element changes exactly the value Process reads back"
+        );
     }
 
     [Test]
     public void AMutatorReadingAnElementOfTrackedState_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1307,18 +1412,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds[0]);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "taking an element out leaves the node's recording as valid as it was");
+            "taking an element out leaves the node's recording as valid as it was"
+        );
     }
 
     [Test]
     public void AMutatorWritingAnElementAndMarkingTheNode_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1337,18 +1445,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds[0]);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "the mark covers an element write as it covers a whole-field assignment");
+            "the mark covers an element write as it covers a whole-field assignment"
+        );
     }
 
     [Test]
     public void AMutatorDeconstructingIntoTrackedStateWithoutMarking_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1368,18 +1479,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_opacity, 0f, 0f, 0f));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "a deconstruction changes what Process reads exactly as two assignments would");
+            "a deconstruction changes what Process reads exactly as two assignments would"
+        );
     }
 
     [Test]
     public void AMutatorDeconstructingIntoTrackedStateThroughNestedTuples_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1399,18 +1513,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_opacity, 0f, 0f, 0f));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "a nested tuple still names the node's own state on the left of an assignment");
+            "a nested tuple still names the node's own state on the left of an assignment"
+        );
     }
 
     [Test]
     public void AMutatorDeconstructingIntoTrackedStateAndMarkingTheNode_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1431,18 +1548,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_opacity, 0f, 0f, 0f));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "the mark covers a deconstruction as it covers a whole-field assignment");
+            "the mark covers a deconstruction as it covers a whole-field assignment"
+        );
     }
 
     [Test]
     public void AMutatorDeconstructingIntoLocalsOnly_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1463,18 +1583,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "writing locals changes nothing the recording was made from");
+            "writing locals changes nothing the recording was made from"
+        );
     }
 
     [Test]
     public void AMutatorReadingTrackedStateThroughATuple_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1497,18 +1620,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_opacity, 0f, 0f, 0f));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "taking the state out into a tuple leaves the node's recording as valid as it was");
+            "taking the state out into a tuple leaves the node's recording as valid as it was"
+        );
     }
 
     [Test]
     public void AMutatorDeconstructingIntoAnotherNodesState_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1529,18 +1655,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_opacity, 0f, 0f, 0f));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "another instance's state is not what this node's mark decides");
+            "another instance's state is not what this node's mark decides"
+        );
     }
 
     [Test]
     public void StateReadOnlyInsideAnExecutionCallback_IsStateProcessReads()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1555,19 +1684,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
 
                 private static void Consume(float value) { }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "a node that only the drawing reads is still read by Process, so forgetting the mark is "
-            + "reported rather than left to a stale cached output");
+                + "reported rather than left to a stale cached output"
+        );
     }
 
     [Test]
     public void AMutatorHandingTheMarkToAScheduler_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System.Threading.Tasks;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -1587,19 +1719,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
             "handing the mark to a scheduler is still marking, and a rule that demanded an invocation "
-            + "would reject it");
+                + "would reject it"
+        );
     }
 
     [Test]
     public void AMutatorInvokingTheMarkThroughADelegate_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -1620,18 +1755,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "the mark runs, so the node is correct, however the invocation is spelled");
+            "the mark runs, so the node is correct, however the invocation is spelled"
+        );
     }
 
     [Test]
     public void APrivateHelperWhoseOnlyCallerMarks_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1662,19 +1800,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
             "nothing outside the node can reach the write except through an update that marks, so there "
-            + "is no way to leave this node holding a recording of the old bounds");
+                + "is no way to leave this node holding a recording of the old bounds"
+        );
     }
 
     [Test]
     public void APublicMutatorAMarkingMemberAlsoCalls_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1701,19 +1842,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_opacity, 0, 0, 0));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "a public mutator is its own way in, so a marking caller elsewhere says nothing about the "
-            + "holder that calls this one on its own");
+                + "holder that calls this one on its own"
+        );
     }
 
     [Test]
     public void ABaseHelperWhoseDerivedCallerMarks_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1764,18 +1908,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_radius, 0, 0, 0));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "the derived update marks for the whole change, so neither half of it is a node going stale");
+            "the derived update marks for the whole change, so neither half of it is a node going stale"
+        );
     }
 
     [Test]
     public void AnUnmarkedMutatorOnABaseType_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1795,19 +1942,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "the base declares the mutator and the derived node's Process reads what it writes, so this "
-            + "node goes stale for a write no member of its own type list carries");
+                + "node goes stale for a write no member of its own type list carries"
+        );
     }
 
     [Test]
     public void AMutatorOnABaseTypeThatMarksTheNode_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1831,18 +1981,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "the mark is what the rule asks for, wherever in the chain the write is declared");
+            "the mark is what the rule asks for, wherever in the chain the write is declared"
+        );
     }
 
     [Test]
     public void AMutatorOnABaseTypeWritingStateProcessDoesNotRead_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1866,18 +2019,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "no recording was built from the field the base writes, so nothing about it can go stale");
+            "no recording was built from the field the base writes, so nothing about it can go stale"
+        );
     }
 
     [Test]
     public void AnUnmarkedMutatorOnABaseTypeWithItsOwnProcess_IsReportedOnce()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1902,21 +2058,25 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(Bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Where(static d => d.Id == "BESG005"),
             Has.Exactly(1).Items,
             "the base reads the same state its own Process reads, so its analysis already reports the "
-            + "write; saying it again once per derived node would report one line as many times as the "
-            + "type is inherited");
+                + "write; saying it again once per derived node would report one line as many times as the "
+                + "type is inherited"
+        );
     }
 
     private static ImmutableArray<Diagnostic> AnalyzeRefLocal(
         string update,
         string declarations = "",
-        CancellationToken cancellationToken = default)
-        => Analyze($$"""
+        CancellationToken cancellationToken = default
+    ) =>
+        Analyze(
+            $$"""
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -1938,7 +2098,10 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_slots[0]);
                 }
             }
-            """, CSharpParseOptions.Default, cancellationToken);
+            """,
+            CSharpParseOptions.Default,
+            cancellationToken
+        );
 
     [TestCase("ref Rect alias = ref _bounds; alias = bounds;")]
     [TestCase("ref Rect alias = ref this._bounds; alias = bounds;")]
@@ -1953,7 +2116,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "the local names the node's own storage, so writing through it changes what Process reads");
+            "the local names the node's own storage, so writing through it changes what Process reads"
+        );
     }
 
     [Test]
@@ -1973,7 +2137,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
         Assert.That(
             () => diagnostics = AnalyzeRefLocal(update.ToString(), cancellationToken: timeout.Token),
             Throws.Nothing,
-            "forty levels of double bindings take 2^40 resolutions without a cache");
+            "forty levels of double bindings take 2^40 resolutions without a cache"
+        );
         Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG005"));
     }
 
@@ -1991,13 +2156,15 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Is.Empty,
             "the write is marked, lands on storage Process does not read, or may land elsewhere; a "
-            + "flow-insensitive walk cannot tell a rebound local's target, and this rule does not guess");
+                + "flow-insensitive walk cannot tell a rebound local's target, and this rule does not guess"
+        );
     }
 
     [Test]
     public void AMutatorAddingToACollectionProcessReads_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System.Collections.Generic;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2017,19 +2184,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                         context.Publish(item);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "the list Process reads holds something it did not before, so the recording built from the "
-            + "old contents is as stale as one built from an overwritten field");
+                + "old contents is as stale as one built from an overwritten field"
+        );
     }
 
     [Test]
     public void AMutatorAddingThroughAConditionalAccess_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System.Collections.Generic;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2052,19 +2222,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                         context.Publish(item);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "a conditional access spells the receiver once, in front of the chain, and the call it guards "
-            + "is the same call on the same state");
+                + "is the same call on the same state"
+        );
     }
 
     [Test]
     public void AMutatorMarkingAfterAddingToACollection_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System.Collections.Generic;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2085,18 +2258,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                         context.Publish(item);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "the mark is what the rule asks for, however the contents changed");
+            "the mark is what the rule asks for, however the contents changed"
+        );
     }
 
     [Test]
     public void AMemberOnlyReadingACollection_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System.Collections.Generic;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2117,19 +2293,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                         context.Publish(item);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
             "Contains, IndexOf and Count answer a question about the list and leave it as it was, so a "
-            + "rule that asked for a mark here would ask it of every read");
+                + "rule that asked for a mark here would ask it of every read"
+        );
     }
 
     [Test]
     public void AMutatorAddingToACollectionProcessDoesNotRead_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System.Collections.Generic;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2146,18 +2325,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "no recording was built from that list, so nothing about it can go stale");
+            "no recording was built from that list, so nothing about it can go stale"
+        );
     }
 
     [Test]
     public void AMemberCallingAMutatorNameOnAnImmutableValue_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2176,19 +2358,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(new Rect(_label.Length, (float)_offset.TotalSeconds, 0, 0));
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
             "a string and a readonly struct answer with a new value and leave the state holding what it "
-            + "held, so the mutator name on one of them writes nothing");
+                + "held, so the mutator name on one of them writes nothing"
+        );
     }
 
     [Test]
     public void AMutatorMarkingOnlyInAnUninvokedLocalFunction_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -2208,19 +2393,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "nothing names the local function, so the mark inside it is not in the program the author "
-            + "ships and the node renders stale content");
+                + "ships and the node renders stale content"
+        );
     }
 
     [Test]
     public void AMutatorMarkingOnlyInAnUninvokedLambda_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2240,18 +2428,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "the delegate is made and never invoked, so the mark inside it never runs");
+            "the delegate is made and never invoked, so the mark inside it never runs"
+        );
     }
 
     [Test]
     public void AMutatorInvokingTheLocalFunctionThatMarks_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -2272,18 +2463,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "the local function runs, so the mark runs with it");
+            "the local function runs, so the mark runs with it"
+        );
     }
 
     [Test]
     public void AMutatorHandingAMarkingLambdaToAScheduler_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System.Threading.Tasks;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2303,18 +2497,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "the lambda is handed to a scheduler, which is still marking");
+            "the lambda is handed to a scheduler, which is still marking"
+        );
     }
 
     [Test]
     public void AMutatorMarkingOnlyInAConditionalHelper_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System.Diagnostics;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2337,12 +2534,14 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "without DEBUG the compiler removes the call, so the shipped mutator never marks");
+            "without DEBUG the compiler removes the call, so the shipped mutator never marks"
+        );
     }
 
     [Test]
@@ -2373,12 +2572,14 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                 }
             }
             """,
-            CSharpParseOptions.Default.WithPreprocessorSymbols("DEBUG"));
+            CSharpParseOptions.Default.WithPreprocessorSymbols("DEBUG")
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "DEBUG is defined, so the call to the helper is compiled and the mark runs");
+            "DEBUG is defined, so the call to the helper is compiled and the mark runs"
+        );
     }
 
     [Test]
@@ -2410,18 +2611,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                 }
             }
             """,
-            CSharpParseOptions.Default.WithPreprocessorSymbols("TRACE"));
+            CSharpParseOptions.Default.WithPreprocessorSymbols("TRACE")
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "TRACE is defined, so the call is compiled however many other symbols are named");
+            "TRACE is defined, so the call is compiled however many other symbols are named"
+        );
     }
 
     [Test]
     public void AMutatorWhoseMarkingLocalFunctionIsNamedOnlyFromAnUninvokedLambda_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2444,19 +2648,22 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
             "nothing that runs names the local function, so the mark inside it is not in the shipped "
-            + "program however plainly the source spells it");
+                + "program however plainly the source spells it"
+        );
     }
 
     [Test]
     public void AMutatorMarkingOnlyInADiscardedLambda_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using System;
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
@@ -2476,18 +2683,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "the delegate is discarded where it is made, so the mark inside it can never run");
+            "the delegate is discarded where it is made, so the mark inside it can never run"
+        );
     }
 
     [Test]
     public void AMutatorWhoseAssignmentAndMarkBothSitInAnUninvokedLocalFunction_IsNotReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -2509,18 +2719,21 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Is.Empty,
-            "nothing runs, so there is no recording for this member to leave stale");
+            "nothing runs, so there is no recording for this member to leave stale"
+        );
     }
 
     [Test]
     public void AMutatorAssigningFromAnInvokedLocalFunction_IsReported()
     {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
+        ImmutableArray<Diagnostic> diagnostics = Analyze(
+            """
             using Beutl.Graphics;
             using Beutl.Graphics.Rendering;
 
@@ -2540,16 +2753,17 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
                     context.Publish(_bounds);
                 }
             }
-            """);
+            """
+        );
 
         Assert.That(
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG005"),
-            "the local function runs and nothing marks, so the node renders stale content");
+            "the local function runs and nothing marks, so the node renders stale content"
+        );
     }
 
-    private static ImmutableArray<Diagnostic> Analyze(string source)
-        => Analyze(source, CSharpParseOptions.Default);
+    private static ImmutableArray<Diagnostic> Analyze(string source) => Analyze(source, CSharpParseOptions.Default);
 
     /// <summary>Runs the analyzer over <paramref name="source"/> parsed with <paramref name="parseOptions"/>.</summary>
     /// <remarks>
@@ -2560,7 +2774,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
     private static ImmutableArray<Diagnostic> Analyze(
         string source,
         CSharpParseOptions parseOptions,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         CSharpCompilation compilation = CreateCompilation(source, parseOptions);
 
@@ -2569,7 +2784,8 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
         Assert.That(
             compilation.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error),
             Is.Empty,
-            "the test source must compile, or the assertions below prove nothing");
+            "the test source must compile, or the assertions below prove nothing"
+        );
 
         return compilation
             .WithAnalyzers([new RenderNodeChangeMarkingAnalyzer()])
@@ -2582,13 +2798,15 @@ public sealed class RenderNodeChangeMarkingAnalyzerTests
         "AnalyzerTest",
         [CSharpSyntaxTree.ParseText(RenderNodeStubs)],
         CompilationReferences.Framework,
-        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+    );
 
     private static CSharpCompilation CreateCompilation(string source, CSharpParseOptions parseOptions)
     {
         CSharpCompilation compilation = parseOptions.Equals(CSharpParseOptions.Default)
             ? BaseCompilation
-            : BaseCompilation.RemoveAllSyntaxTrees()
+            : BaseCompilation
+                .RemoveAllSyntaxTrees()
                 .AddSyntaxTrees(CSharpSyntaxTree.ParseText(RenderNodeStubs, parseOptions));
         return compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(source, parseOptions));
     }

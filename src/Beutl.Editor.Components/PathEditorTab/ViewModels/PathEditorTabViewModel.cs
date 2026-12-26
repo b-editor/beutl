@@ -23,6 +23,7 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
     private readonly CompositeDisposable _disposables = [];
     private readonly IEditorClock _clock;
     private readonly ToolTabPin _pin;
+
     // The editors a pinned tab detached from the property tab that lent FigureContext, or built when restored.
     private IGeometryEditorContext? _ownedGeometry;
     private IPathFigureEditorContext? _ownedFigure;
@@ -38,15 +39,14 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
         Element = chain.Element;
 
         _pin = new ToolTabPin(FigureContext.Select(context => context != null)).DisposeWith(_disposables);
-        _pin.IsPinned.Where(pinned => pinned)
-            .Subscribe(_ => DetachFigureContext())
-            .DisposeWith(_disposables);
-        FigureContext.Where(context => _ownedFigure != null && !ReferenceEquals(context, _ownedFigure))
+        _pin.IsPinned.Where(pinned => pinned).Subscribe(_ => DetachFigureContext()).DisposeWith(_disposables);
+        FigureContext
+            .Where(context => _ownedFigure != null && !ReferenceEquals(context, _ownedFigure))
             .Subscribe(_ => ReleaseOwnedEditors())
             .DisposeWith(_disposables);
 
-        Header = _pin.IsPinned
-            .CombineLatest(Element, (pinned, element) => pinned ? element : null)
+        Header = _pin
+            .IsPinned.CombineLatest(Element, (pinned, element) => pinned ? element : null)
             .Select(ToolTabHeaderHelper.ObserveElementLabel)
             .Switch()
             .Select(label => ToolTabHeaderHelper.Compose(Strings.PathEditor, label))
@@ -54,32 +54,50 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
             .DisposeWith(_disposables)!;
 
         GeometryResource = PathGeometry
-            .SwitchToEngineVersionedResource(_clock.CurrentTime, (o, c) => o.ToResource(c), EditorContext.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(EditorContext))
+            .SwitchToEngineVersionedResource(
+                _clock.CurrentTime,
+                (o, c) => o.ToResource(c),
+                EditorContext.GetRequiredService<FontManager>(),
+                ExtensionGuard.FindService<DecoderRegistry>(EditorContext)
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        IsClosed = PathFigure.Select(f => f != null
-                ? f.IsClosed.SubscribeEngineProperty(f, _clock.CurrentTime)
-                : Observable.ReturnThenNever(false))
+        IsClosed = PathFigure
+            .Select(f =>
+                f != null
+                    ? f.IsClosed.SubscribeEngineProperty(f, _clock.CurrentTime)
+                    : Observable.ReturnThenNever(false)
+            )
             .Switch()
             .ToReadOnlyReactiveProperty()
             .DisposeWith(_disposables);
 
-        FigureContext.Subscribe(_ => SelectedOperation.Value = null)
-            .DisposeWith(_disposables);
+        FigureContext.Subscribe(_ => SelectedOperation.Value = null).DisposeWith(_disposables);
 
-        var figureChanges = PathFigure.Select(figure => figure != null
-                ? Observable.FromEventPattern(h => figure.Edited += h, h => figure.Edited -= h)
-                    .Select(_ => 0).StartWith(0)
-                : Observable.ReturnThenNever(0))
+        var figureChanges = PathFigure
+            .Select(figure =>
+                figure != null
+                    ? Observable
+                        .FromEventPattern(h => figure.Edited += h, h => figure.Edited -= h)
+                        .Select(_ => 0)
+                        .StartWith(0)
+                    : Observable.ReturnThenNever(0)
+            )
             .Switch();
-        Observable.Merge(SelectedOperation.Select(_ => 0), Element.Select(_ => 0),
-                _clock.CurrentTime.Select(_ => 0), figureChanges)
+        Observable
+            .Merge(
+                SelectedOperation.Select(_ => 0),
+                Element.Select(_ => 0),
+                _clock.CurrentTime.Select(_ => 0),
+                figureChanges
+            )
             .ObserveOnUIDispatcher()
             .Subscribe(_ => UpdatePointProperties())
             .DisposeWith(_disposables);
 
-        PathFigure.CombineWithPrevious()
+        PathFigure
+            .CombineWithPrevious()
             .Subscribe(v =>
             {
                 if (v.OldValue is IHierarchical old)
@@ -113,15 +131,18 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
     private void UpdatePointProperties()
     {
         Element? element = Element.Value;
-        PathPointProperty[] properties = SelectedOperation.Value is { } anchor
-            && PathFigure.Value is { } figure && element != null
-            ? PathPointProperties.Get(figure, anchor, new CompositionContext(_clock.CurrentTime.Value)) : [];
-        if (ReferenceEquals(_propertiesElement, element) && _pointProperties.SequenceEqual(properties)) return;
+        PathPointProperty[] properties =
+            SelectedOperation.Value is { } anchor && PathFigure.Value is { } figure && element != null
+                ? PathPointProperties.Get(figure, anchor, new CompositionContext(_clock.CurrentTime.Value))
+                : [];
+        if (ReferenceEquals(_propertiesElement, element) && _pointProperties.SequenceEqual(properties))
+            return;
 
         ClearPointProperties();
         _propertiesElement = element;
         _pointProperties = properties;
-        if (properties.Length == 0 || element == null) return;
+        if (properties.Length == 0 || element == null)
+            return;
 
         var factory = EditorContext.GetRequiredService<IPropertyEditorFactory>();
         var visitor = new PropertyServices(EditorContext, element);
@@ -133,7 +154,7 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
                 PathPointPropertyRole.Position => GraphicsStrings.Position,
                 PathPointPropertyRole.Incoming => Strings.PathEditor_IncomingControlPoint,
                 PathPointPropertyRole.Outgoing => Strings.PathEditor_OutgoingControlPoint,
-                _ => GraphicsStrings.QuadraticBezierSegment_ControlPoint
+                _ => GraphicsStrings.QuadraticBezierSegment_ControlPoint,
             };
             IPropertyAdapter adapter = point.Property is AnimatableProperty<BtlPoint> animated
                 ? new AnimatedPathPointPropertyAdapter(animated, point.Owner, label)
@@ -151,16 +172,18 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
     {
         var previous = PointProperties.Value;
         PointProperties.Value = [];
-        foreach (var editor in previous) editor.Dispose();
+        foreach (var editor in previous)
+            editor.Dispose();
         _pointProperties = [];
         _propertiesElement = null;
     }
 
     private sealed record PropertyServices(IEditorContext Editor, Element Element)
-        : IPropertyEditorContextVisitor, IServiceProvider
+        : IPropertyEditorContextVisitor,
+            IServiceProvider
     {
-        public object? GetService(Type serviceType) => serviceType == typeof(Element)
-            ? Element : Editor.GetService(serviceType);
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Element) ? Element : Editor.GetService(serviceType);
 
         public void Visit(IPropertyEditorContext context) { }
     }
@@ -192,7 +215,8 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
             editorContext,
             t => t.IsEditing(figure),
             t => t.FigureContext.Value is null,
-            retargetAnyOpen: true);
+            retargetAnyOpen: true
+        );
     }
 
     public bool IsEditing(PathFigure? figure)
@@ -217,8 +241,10 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
     // switches to editors of its own for the same figure.
     private void DetachFigureContext()
     {
-        if (FigureContext.Value is not { } lent || ReferenceEquals(lent, _ownedFigure)) return;
-        if (PathFigure.Value is not { } figure || Element.Value is not { } element) return;
+        if (FigureContext.Value is not { } lent || ReferenceEquals(lent, _ownedFigure))
+            return;
+        if (PathFigure.Value is not { } figure || Element.Value is not { } element)
+            return;
         if (lent.GetParentContext()?.CreateDetached(new PropertyServices(EditorContext, element)) is not { } geometry)
             return;
 
@@ -229,10 +255,12 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
     // the figure's geometry, as the property tab would.
     private bool RestoreFigureContext(PathFigure figure)
     {
-        if (figure.HierarchicalParent is not PathGeometry pathGeometry
+        if (
+            figure.HierarchicalParent is not PathGeometry pathGeometry
             || pathGeometry.HierarchicalParent is not EngineObject owner
             || owner.Properties.FirstOrDefault(p => ReferenceEquals(p.Value, pathGeometry)) is not { } property
-            || pathGeometry.FindHierarchicalParent<Element>() is not { } element)
+            || pathGeometry.FindHierarchicalParent<Element>() is not { } element
+        )
         {
             return false;
         }
@@ -305,10 +333,12 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
     // Only a pinned tab is saved with its figure; an unpinned one waits for a property editor to open one.
     public void ReadFromJson(JsonObject json)
     {
-        if (ToolTabPin.WasPinned(json)
+        if (
+            ToolTabPin.WasPinned(json)
             && json.TryGetPropertyValueAsJsonValue(PinnedFigureJsonKey, out Guid id)
             && EditorContext.GetService<Scene>()?.FindById(id) is PathFigure figure
-            && RestoreFigureContext(figure))
+            && RestoreFigureContext(figure)
+        )
         {
             _pin.ReadFromJson(json);
         }

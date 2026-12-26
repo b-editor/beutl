@@ -23,46 +23,46 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
     private readonly BeutlApiApplication _app;
     private readonly LibraryService _library;
 
-    public RemoteUserPackageViewModel(Package package, BeutlApiApplication app, EditorService editorService, ProjectService projectService)
+    public RemoteUserPackageViewModel(
+        Package package,
+        BeutlApiApplication app,
+        EditorService editorService,
+        ProjectService projectService
+    )
     {
         Package = package;
         _app = app;
         _handler = new PackageOperationHandler(app, editorService, projectService);
         _library = app.GetResource<LibraryService>();
 
-        (CanCancel, IsInstallButtonVisible, IsUpdateButtonVisible, IsUninstallButtonVisible) = PackageButtonStates.Create(
-            _handler, package.Name, IsBusy, LatestRelease, _disposables);
+        (CanCancel, IsInstallButtonVisible, IsUpdateButtonVisible, IsUninstallButtonVisible) =
+            PackageButtonStates.Create(_handler, package.Name, IsBusy, LatestRelease, _disposables);
 
-        Install = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(InstallAsync)
-            .DisposeWith(_disposables);
+        Install = new AsyncReactiveCommand(IsBusy.Inverse()).WithSubscribe(InstallAsync).DisposeWith(_disposables);
 
-        Update = new AsyncReactiveCommand(IsUpdateButtonVisible)
-            .WithSubscribe(UpdateAsync)
-            .DisposeWith(_disposables);
+        Update = new AsyncReactiveCommand(IsUpdateButtonVisible).WithSubscribe(UpdateAsync).DisposeWith(_disposables);
 
-        Uninstall = new AsyncReactiveCommand(IsBusy.Inverse())
-            .WithSubscribe(UninstallAsync)
-            .DisposeWith(_disposables);
+        Uninstall = new AsyncReactiveCommand(IsBusy.Inverse()).WithSubscribe(UninstallAsync).DisposeWith(_disposables);
 
-        Cancel = new AsyncReactiveCommand()
-            .WithSubscribe(CancelAsync)
-            .DisposeWith(_disposables);
+        Cancel = new AsyncReactiveCommand().WithSubscribe(CancelAsync).DisposeWith(_disposables);
 
-        Restart = new AsyncReactiveCommand()
-            .WithSubscribe(_handler.RestartAsync)
-            .DisposeWith(_disposables);
+        Restart = new AsyncReactiveCommand().WithSubscribe(_handler.RestartAsync).DisposeWith(_disposables);
 
         RemoveFromLibrary = new AsyncReactiveCommand(
-                new[] { IsBusy.Inverse(), _app.AuthenticatedUser.Select(i => i != null) }.CombineLatestValuesAreAllTrue())
+            new[] { IsBusy.Inverse(), _app.AuthenticatedUser.Select(i => i != null) }.CombineLatestValuesAreAllTrue()
+        )
             .WithSubscribe(RemoveFromLibraryAsync)
             .DisposeWith(_disposables);
     }
 
     private Task InstallAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, "RemoteUserPackage.Install", CancellationToken.None, _logger,
+        return StorePageCommand.RunAsync(
+            _handler.Notifications,
+            IsBusy,
+            "RemoteUserPackage.Install",
+            CancellationToken.None,
+            _logger,
             async activity =>
             {
                 StatusText.Value = ExtensionsStrings.Installing;
@@ -77,7 +77,10 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
                     Release? release = await AcquirePackage();
                     if (release is null)
                     {
-                        _handler.Notifications.ShowWarning(PackageDisplayNames.Default.GetName(Package.Name), ExtensionsStrings.This_extension_does_not_support_your_Beutl_version);
+                        _handler.Notifications.ShowWarning(
+                            PackageDisplayNames.Default.GetName(Package.Name),
+                            ExtensionsStrings.This_extension_does_not_support_your_Beutl_version
+                        );
                         return;
                     }
 
@@ -86,13 +89,18 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
                     await _handler.InstallOrQueueAsync(release, packageId, _logger, CancellationToken.None);
                 }
             },
-            statusText: StatusText);
+            statusText: StatusText
+        );
     }
 
     private Task UpdateAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, "RemoteUserPackage.Update", CancellationToken.None, _logger,
+        return StorePageCommand.RunAsync(
+            _handler.Notifications,
+            IsBusy,
+            "RemoteUserPackage.Update",
+            CancellationToken.None,
+            _logger,
             async activity =>
             {
                 if (LatestRelease.Value is not { } release)
@@ -121,27 +129,33 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
                         packageId,
                         token => _handler.DownloadAndLoadPackage(release, packageId, token),
                         _logger,
-                        CancellationToken.None);
+                        CancellationToken.None
+                    );
                 }
             },
-            statusText: StatusText);
+            statusText: StatusText
+        );
     }
 
     private Task UninstallAsync()
     {
         return _handler.UninstallOrQueueAsync(
-            Package.Name, IsBusy, StatusText, "RemoteUserPackage.Uninstall", _logger, CancellationToken.None);
+            Package.Name,
+            IsBusy,
+            StatusText,
+            "RemoteUserPackage.Uninstall",
+            _logger,
+            CancellationToken.None
+        );
     }
 
     private Task CancelAsync()
     {
-        return StorePageCommand.RunAsync(_handler.Notifications,
-            IsBusy, null, CancellationToken.None, _logger,
-            _ =>
-            {
-                _handler.Cancel(Package.Name);
-                return Task.CompletedTask;
-            });
+        return StorePageCommand.RunAsync(_handler.Notifications, IsBusy, null, CancellationToken.None, _logger, _ =>
+        {
+            _handler.Cancel(Package.Name);
+            return Task.CompletedTask;
+        });
     }
 
     private async Task RemoveFromLibraryAsync()
@@ -162,10 +176,10 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
                     Content = new TextBlock
                     {
                         Text = string.Format(ExtensionsStrings.RemoveFromLibrary_PaidConfirmation, priceText),
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
                     },
                     PrimaryButtonText = ExtensionsStrings.RemoveFromLibrary,
-                    CloseButtonText = Strings.Cancel
+                    CloseButtonText = Strings.Cancel,
                 };
 
                 if (await _handler.ShowDialogAsync(dialog) is not FAContentDialogResult.Primary)

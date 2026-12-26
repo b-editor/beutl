@@ -10,15 +10,16 @@ public class ElementPlacementHelperTests
     private static readonly HashSet<int> s_noLocks = [];
     private static readonly HashSet<int> s_oneRow = [0];
 
-    private static Element Clip(double start, double length, int layer) => new()
-    {
-        Start = { Value = MediaTime.FromSeconds(start) },
-        Length = { Value = MediaTime.FromSeconds(length) },
-        ZIndex = { Value = layer },
-    };
+    private static Element Clip(double start, double length, int layer) =>
+        new()
+        {
+            Start = { Value = MediaTime.FromSeconds(start) },
+            Length = { Value = MediaTime.FromSeconds(length) },
+            ZIndex = { Value = layer },
+        };
 
-    private static MediaTime Frames(Scene scene, int frames)
-        => new(SceneTimeRangeService.GetFrameDuration(scene).Flicks * frames);
+    private static MediaTime Frames(Scene scene, int frames) =>
+        new(SceneTimeRangeService.GetFrameDuration(scene).Flicks * frames);
 
     [Test]
     public void FindFreeAnchor_FreeClickedSlot_IsTheAnchor()
@@ -27,7 +28,13 @@ public class ElementPlacementHelperTests
         scene.Children.Add(Clip(0, 1, 0));
 
         var anchor = ElementPlacementHelper.FindFreeAnchor(
-            scene, TimeRange.FromSeconds(1), s_oneRow, s_noLocks, MediaTime.FromSeconds(1), 0);
+            scene,
+            TimeRange.FromSeconds(1),
+            s_oneRow,
+            s_noLocks,
+            MediaTime.FromSeconds(1),
+            0
+        );
 
         Assert.That(anchor, Is.EqualTo((MediaTime.FromSeconds(1), 0)));
     }
@@ -39,7 +46,13 @@ public class ElementPlacementHelperTests
         scene.Children.Add(Clip(0, 10, 0));
 
         var anchor = ElementPlacementHelper.FindFreeAnchor(
-            scene, TimeRange.FromSeconds(1), s_oneRow, s_noLocks, MediaTime.FromSeconds(5), 0);
+            scene,
+            TimeRange.FromSeconds(1),
+            s_oneRow,
+            s_noLocks,
+            MediaTime.FromSeconds(5),
+            0
+        );
 
         // One frame right is still on the clip; the turn down reaches the empty layer below.
         Assert.That(anchor, Is.EqualTo((MediaTime.FromSeconds(5) + Frames(scene, 1), 1)));
@@ -52,14 +65,30 @@ public class ElementPlacementHelperTests
         scene.Children.Add(Clip(0, 10, 1));
         HashSet<int> sparse = [0, 2];
 
-        Assert.That(ElementPlacementHelper.FindFreeAnchor(
-                scene, TimeRange.FromSeconds(1), sparse, s_noLocks, MediaTime.FromSeconds(5), 0),
-            Is.EqualTo((MediaTime.FromSeconds(5), 0)));
+        Assert.That(
+            ElementPlacementHelper.FindFreeAnchor(
+                scene,
+                TimeRange.FromSeconds(1),
+                sparse,
+                s_noLocks,
+                MediaTime.FromSeconds(5),
+                0
+            ),
+            Is.EqualTo((MediaTime.FromSeconds(5), 0))
+        );
 
         scene.Children.Add(Clip(0, 10, 2));
-        Assert.That(ElementPlacementHelper.FindFreeAnchor(
-                scene, TimeRange.FromSeconds(1), sparse, s_noLocks, MediaTime.FromSeconds(5), 0),
-            Is.Not.EqualTo((MediaTime.FromSeconds(5), 0)));
+        Assert.That(
+            ElementPlacementHelper.FindFreeAnchor(
+                scene,
+                TimeRange.FromSeconds(1),
+                sparse,
+                s_noLocks,
+                MediaTime.FromSeconds(5),
+                0
+            ),
+            Is.Not.EqualTo((MediaTime.FromSeconds(5), 0))
+        );
     }
 
     [Test]
@@ -68,23 +97,38 @@ public class ElementPlacementHelperTests
         var scene = new Scene();
         scene.Children.Add(Clip(5.5, 0, 0));
 
-        Assert.That(ElementPlacementHelper.FindFreeAnchor(
-                scene, TimeRange.FromSeconds(1), s_oneRow, s_noLocks, MediaTime.FromSeconds(5), 0),
-            Is.Not.EqualTo((MediaTime.FromSeconds(5), 0)));
+        Assert.That(
+            ElementPlacementHelper.FindFreeAnchor(
+                scene,
+                TimeRange.FromSeconds(1),
+                s_oneRow,
+                s_noLocks,
+                MediaTime.FromSeconds(5),
+                0
+            ),
+            Is.Not.EqualTo((MediaTime.FromSeconds(5), 0))
+        );
     }
 
     [Test]
     public void FindFreeAnchor_ExhaustedSearch_DoesNotWalkTheElements()
     {
         var scene = new Scene();
-        for (int i = 0; i < 100; i++) scene.Children.Add(Clip(i, 1, 0));
+        for (int i = 0; i < 100; i++)
+            scene.Children.Add(Clip(i, 1, 0));
         HashSet<int> everyLayer = [.. Enumerable.Range(1, 2000)];
         _ = scene.ElementIndex;
         int walks = 0;
         ((ListProperty<Element>)scene.Children).BeforeAccess = () => walks++;
 
         var anchor = ElementPlacementHelper.FindFreeAnchor(
-            scene, TimeRange.FromSeconds(1), s_oneRow, everyLayer, MediaTime.FromSeconds(50), 0);
+            scene,
+            TimeRange.FromSeconds(1),
+            s_oneRow,
+            everyLayer,
+            MediaTime.FromSeconds(50),
+            0
+        );
 
         Assert.Multiple(() =>
         {
@@ -100,7 +144,8 @@ public class ElementPlacementHelperTests
         for (int layer = 0; layer < 50; layer++)
         {
             // Layer 30 is free but locked, and 40 is free.
-            if (layer is not (30 or 40)) scene.Children.Add(Clip(0, 10, layer));
+            if (layer is not (30 or 40))
+                scene.Children.Add(Clip(0, 10, layer));
         }
 
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 30 }, IsLocked = { Value = true } });
@@ -125,7 +170,8 @@ public class ElementPlacementHelperTests
         scene.Children.Add(Clip(0, 1, 0));
         SceneElementIndex index = scene.ElementIndex;
 
-        for (int i = 1; i < 50; i++) scene.AddChild(Clip(i, 1, 0), ElementOverlapHandling.Auto, true);
+        for (int i = 1; i < 50; i++)
+            scene.AddChild(Clip(i, 1, 0), ElementOverlapHandling.Auto, true);
 
         Assert.Multiple(() =>
         {

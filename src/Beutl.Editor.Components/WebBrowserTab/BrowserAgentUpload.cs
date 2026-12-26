@@ -7,8 +7,26 @@ internal sealed record BrowserAgentUpload(string Site, IReadOnlyList<string> Pat
 {
     private static readonly string[] s_mediaExtensions =
     [
-        ".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac",
-        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp"
+        ".mp4",
+        ".m4v",
+        ".mov",
+        ".webm",
+        ".mkv",
+        ".avi",
+        ".mp3",
+        ".m4a",
+        ".wav",
+        ".flac",
+        ".ogg",
+        ".opus",
+        ".aac",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".avif",
+        ".bmp",
     ];
 
     /// <summary>
@@ -17,10 +35,16 @@ internal sealed record BrowserAgentUpload(string Site, IReadOnlyList<string> Pat
     /// </summary>
     internal static bool IsProjectMedia(string path, string? projectDirectory)
     {
-        if (projectDirectory is null || !s_mediaExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)) return false;
+        if (
+            projectDirectory is null
+            || !s_mediaExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
+        )
+            return false;
         string project = FilePathComparison.ResolveCanonicalPath(projectDirectory);
         string relative = Path.GetRelativePath(project, path);
         string[] parts = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return !Path.IsPathRooted(relative) && parts is ["resources", _, ..] && !parts.Any(part => part.StartsWith('.'));
+        return !Path.IsPathRooted(relative)
+            && parts is ["resources", _, ..]
+            && !parts.Any(part => part.StartsWith('.'));
     }
 }

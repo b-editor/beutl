@@ -55,34 +55,44 @@ public sealed partial class SceneCheckAnalyzer
         double transitionMaxSeconds,
         List<SceneCheckFinding> findings,
         List<string> warnings,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         List<DetailSample> samples = ToDetailSamples(sampleTimes, sweep.DetailRatios, sweep.Coverage, probe: false);
         TransitionProbePlan plan = CreateTransitionProbePlan(
-            scene, samples, sweep.ChangedRatios, transitionMaxSeconds, cancellationToken);
+            scene,
+            samples,
+            sweep.ChangedRatios,
+            transitionMaxSeconds,
+            cancellationToken
+        );
         if (plan.Times.Count > 0)
         {
             SweepResult probeSweep = await SweepAsync(
-                scene,
-                plan.Times,
-                options,
-                fonts,
-                ignoreIds,
-                false,
-                true,
-                false,
-                true,
-                cancellationToken).ConfigureAwait(false);
+                    scene,
+                    plan.Times,
+                    options,
+                    fonts,
+                    ignoreIds,
+                    false,
+                    true,
+                    false,
+                    true,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             warnings.AddRange(probeSweep.Warnings);
             samples = MergeDetailSamples(
                 samples,
-                ToDetailSamples(plan.Times, probeSweep.DetailRatios, probeSweep.Coverage, probe: true));
+                ToDetailSamples(plan.Times, probeSweep.DetailRatios, probeSweep.Coverage, probe: true)
+            );
         }
 
         if (plan.ProbedGaps < plan.GapCount)
         {
             warnings.Add(
-                $"flat_frames and content_dips render at most {MaxTransitionProbeFrames} frames between samples and probed {plan.ProbedGaps} of {plan.GapCount} transitions; the others are measured on the sample grid only.");
+                $"flat_frames and content_dips render at most {MaxTransitionProbeFrames} frames between samples and probed {plan.ProbedGaps} of {plan.GapCount} transitions; the others are measured on the sample grid only."
+            );
         }
 
         double frameSeconds = MediaTime.FromFrames(1, scene.GetFrameRate()).ToSeconds();
@@ -90,7 +100,8 @@ public sealed partial class SceneCheckAnalyzer
         {
             AddFlatFrameFindings(findings, samples, frameSeconds, transitionMaxSeconds, wantsBlankFrames);
         }
-        if (wantsContentDips) AddContentDipFindings(findings, samples, frameSeconds, transitionMaxSeconds);
+        if (wantsContentDips)
+            AddContentDipFindings(findings, samples, frameSeconds, transitionMaxSeconds);
     }
 
     // The share of the frame's tiles that hold drawn detail, from the edges between neighbouring pixels in sRGB.
@@ -98,7 +109,8 @@ public sealed partial class SceneCheckAnalyzer
     {
         int width = bitmap.Width;
         int height = bitmap.Height;
-        if (width <= 0 || height <= 0) return 0;
+        if (width <= 0 || height <= 0)
+            return 0;
 
         StillRenderer.LumaPixelReader reader = StillRenderer.GetLumaPixelReader(bitmap);
         int tileSize = Math.Max(4, (int)Math.Round(Math.Min(width, height) / (double)DetailTilesAcrossShortSide));
@@ -112,15 +124,18 @@ public sealed partial class SceneCheckAnalyzer
         for (int y = 0; y < height; y++)
         {
             bool hasLower = y + 1 < height;
-            if (hasLower) ReadRow(y + 1, lower);
+            if (hasLower)
+                ReadRow(y + 1, lower);
 
             int tileRowOffset = y / tileSize * tilesX;
             for (int x = 0; x < width; x++)
             {
                 int pixel = upper[x];
-                bool edge = (x + 1 < width && ColorDelta(pixel, upper[x + 1]) > DetailEdgeDeltaThreshold)
-                            || (hasLower && ColorDelta(pixel, lower[x]) > DetailEdgeDeltaThreshold);
-                if (edge) edgeCounts[tileRowOffset + (x / tileSize)]++;
+                bool edge =
+                    (x + 1 < width && ColorDelta(pixel, upper[x + 1]) > DetailEdgeDeltaThreshold)
+                    || (hasLower && ColorDelta(pixel, lower[x]) > DetailEdgeDeltaThreshold);
+                if (edge)
+                    edgeCounts[tileRowOffset + (x / tileSize)]++;
             }
 
             (upper, lower) = (lower, upper);
@@ -134,7 +149,8 @@ public sealed partial class SceneCheckAnalyzer
             {
                 int tileWidth = Math.Min(tileSize, width - (tileX * tileSize));
                 int needed = Math.Max(1, (int)Math.Ceiling(tileWidth * tileHeight * DetailTileEdgeRatio));
-                if (edgeCounts[(tileY * tilesX) + tileX] >= needed) detailedTiles++;
+                if (edgeCounts[(tileY * tilesX) + tileX] >= needed)
+                    detailedTiles++;
             }
         }
 
@@ -150,17 +166,18 @@ public sealed partial class SceneCheckAnalyzer
             }
         }
 
-        static int ColorDelta(int first, int second)
-            => Math.Abs(((first >> 16) & 0xFF) - ((second >> 16) & 0xFF))
-               + Math.Abs(((first >> 8) & 0xFF) - ((second >> 8) & 0xFF))
-               + Math.Abs((first & 0xFF) - (second & 0xFF));
+        static int ColorDelta(int first, int second) =>
+            Math.Abs(((first >> 16) & 0xFF) - ((second >> 16) & 0xFF))
+            + Math.Abs(((first >> 8) & 0xFF) - ((second >> 8) & 0xFF))
+            + Math.Abs((first & 0xFF) - (second & 0xFF));
     }
 
     private static List<DetailSample> ToDetailSamples(
         IReadOnlyList<MediaTime> times,
         IReadOnlyList<double> detailRatios,
         IReadOnlyList<FrameCoverage> coverage,
-        bool probe)
+        bool probe
+    )
     {
         var samples = new List<DetailSample>(times.Count);
         for (int index = 0; index < times.Count && index < detailRatios.Count; index++)
@@ -179,29 +196,36 @@ public sealed partial class SceneCheckAnalyzer
         IReadOnlyList<DetailSample> samples,
         IReadOnlyList<double> changedRatios,
         double windowSeconds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         int count = samples.Count;
         bool[] candidates = [.. samples.Select(IsFlat)];
         foreach (ContentDipRun run in FindContentDipRuns(samples, windowSeconds))
         {
-            for (int index = run.Start; index <= run.End; index++) candidates[index] = true;
+            for (int index = run.Start; index <= run.End; index++)
+                candidates[index] = true;
         }
 
         var gaps = new List<int>();
         var queued = new HashSet<int>();
         for (int index = 0; index + 1 < count; index++)
         {
-            if (candidates[index] != candidates[index + 1] && queued.Add(index)) gaps.Add(index);
+            if (candidates[index] != candidates[index + 1] && queued.Add(index))
+                gaps.Add(index);
         }
 
         int pairCount = Math.Min(changedRatios.Count, count - 1);
-        foreach (int index in Enumerable.Range(0, Math.Max(0, pairCount))
-                     .Where(index => changedRatios[index] >= TransitionProbeChangeRatio)
-                     .OrderByDescending(index => changedRatios[index])
-                     .ThenBy(index => index))
+        foreach (
+            int index in Enumerable
+                .Range(0, Math.Max(0, pairCount))
+                .Where(index => changedRatios[index] >= TransitionProbeChangeRatio)
+                .OrderByDescending(index => changedRatios[index])
+                .ThenBy(index => index)
+        )
         {
-            if (queued.Add(index)) gaps.Add(index);
+            if (queued.Add(index))
+                gaps.Add(index);
         }
 
         Rational rate = scene.GetFrameRate();
@@ -215,8 +239,10 @@ public sealed partial class SceneCheckAnalyzer
                 samples[gap + 1].Time,
                 rate,
                 MaxTransitionProbesPerGap,
-                MaxTransitionProbeFrames - times.Count);
-            if (chosen is null) break;
+                MaxTransitionProbeFrames - times.Count
+            );
+            if (chosen is null)
+                break;
 
             times.AddRange(chosen);
             probedGaps++;
@@ -230,24 +256,30 @@ public sealed partial class SceneCheckAnalyzer
     // picked by frame number so that a long gap costs no more than a short one. Null when they would not fit in
     // budget, the probes left for the call.
     internal static List<MediaTime>? PickFramesBetween(
-        MediaTime start, MediaTime end, Rational rate, int maximum, int budget)
+        MediaTime start,
+        MediaTime end,
+        Rational rate,
+        int maximum,
+        int budget
+    )
     {
         long first = start.ToFrame(rate, MidpointRounding.ToNegativeInfinity) + 1;
         long last = end.ToFrame(rate, MidpointRounding.ToPositiveInfinity) - 1;
         long available = last - first + 1;
-        if (available <= 0 || maximum <= 0) return [];
+        if (available <= 0 || maximum <= 0)
+            return [];
 
         int count = (int)Math.Min(available, maximum);
-        if (count > budget) return null;
+        if (count > budget)
+            return null;
 
         var chosen = new List<MediaTime>(count);
         for (int index = 0; index < count; index++)
         {
-            long frame = count == 1
-                ? first
-                : first + (long)Math.Round(index * (available - 1) / (double)(count - 1));
+            long frame = count == 1 ? first : first + (long)Math.Round(index * (available - 1) / (double)(count - 1));
             MediaTime time = MediaTime.FromFrames(frame, rate);
-            if (time > start && time < end && (chosen.Count == 0 || chosen[^1] != time)) chosen.Add(time);
+            if (time > start && time < end && (chosen.Count == 0 || chosen[^1] != time))
+                chosen.Add(time);
         }
 
         return chosen;
@@ -255,8 +287,8 @@ public sealed partial class SceneCheckAnalyzer
 
     private static List<DetailSample> MergeDetailSamples(
         IReadOnlyList<DetailSample> first,
-        IReadOnlyList<DetailSample> second)
-        => [.. first.Concat(second).DistinctBy(sample => sample.Time).OrderBy(sample => sample.Time)];
+        IReadOnlyList<DetailSample> second
+    ) => [.. first.Concat(second).DistinctBy(sample => sample.Time).OrderBy(sample => sample.Time)];
 
     private static bool IsFlat(DetailSample sample) => sample.DetailRatio <= FlatDetailRatio;
 
@@ -269,7 +301,7 @@ public sealed partial class SceneCheckAnalyzer
         bool[] dips = FindContentDips(samples, windowSeconds, out double[] references);
         int count = samples.Count;
         var runs = new List<ContentDipRun>();
-        for (int index = 0; index < count;)
+        for (int index = 0; index < count; )
         {
             if (!dips[index])
             {
@@ -278,19 +310,23 @@ public sealed partial class SceneCheckAnalyzer
             }
 
             int start = index;
-            while (index + 1 < count && dips[index + 1]) index++;
+            while (index + 1 < count && dips[index + 1])
+                index++;
             int end = index;
             index++;
 
             int lowest = start;
             for (int sample = start + 1; sample <= end; sample++)
             {
-                if (samples[sample].DetailRatio < samples[lowest].DetailRatio) lowest = sample;
+                if (samples[sample].DetailRatio < samples[lowest].DetailRatio)
+                    lowest = sample;
             }
 
             double threshold = ContentDipRatio * references[lowest];
-            while (start > 0 && samples[start - 1].DetailRatio <= threshold) start--;
-            while (end < count - 1 && samples[end + 1].DetailRatio <= threshold) end++;
+            while (start > 0 && samples[start - 1].DetailRatio <= threshold)
+                start--;
+            while (end < count - 1 && samples[end + 1].DetailRatio <= threshold)
+                end++;
 
             if (runs.Count > 0 && start <= runs[^1].End + 1)
             {
@@ -300,7 +336,8 @@ public sealed partial class SceneCheckAnalyzer
                     previous.Start,
                     Math.Max(previous.End, end),
                     lower ? lowest : previous.Lowest,
-                    lower ? references[lowest] : previous.Reference);
+                    lower ? references[lowest] : previous.Reference
+                );
             }
             else
             {
@@ -320,7 +357,8 @@ public sealed partial class SceneCheckAnalyzer
     private static bool[] FindContentDips(
         IReadOnlyList<DetailSample> samples,
         double windowSeconds,
-        out double[] references)
+        out double[] references
+    )
     {
         int count = samples.Count;
         var dips = new bool[count];
@@ -335,19 +373,22 @@ public sealed partial class SceneCheckAnalyzer
             }
 
             double after = -1;
-            for (int other = index + 1;
-                 other < count && samples[other].Seconds - time <= windowSeconds + Epsilon;
-                 other++)
+            for (
+                int other = index + 1;
+                other < count && samples[other].Seconds - time <= windowSeconds + Epsilon;
+                other++
+            )
             {
                 after = Math.Max(after, samples[other].DetailRatio);
             }
 
-            if (before < 0 || after < 0) continue;
+            if (before < 0 || after < 0)
+                continue;
 
             double reference = Math.Min(before, after);
             references[index] = reference;
-            dips[index] = reference >= ContentDipMinReferenceRatio
-                          && samples[index].DetailRatio <= ContentDipRatio * reference;
+            dips[index] =
+                reference >= ContentDipMinReferenceRatio && samples[index].DetailRatio <= ContentDipRatio * reference;
         }
 
         return dips;
@@ -358,10 +399,11 @@ public sealed partial class SceneCheckAnalyzer
         IReadOnlyList<DetailSample> samples,
         double frameSeconds,
         double maxSeconds,
-        bool blankFramesReported)
+        bool blankFramesReported
+    )
     {
         int count = samples.Count;
-        for (int index = 0; index < count;)
+        for (int index = 0; index < count; )
         {
             if (!IsFlat(samples[index]))
             {
@@ -370,38 +412,46 @@ public sealed partial class SceneCheckAnalyzer
             }
 
             int start = index;
-            while (index + 1 < count && IsFlat(samples[index + 1])) index++;
+            while (index + 1 < count && IsFlat(samples[index + 1]))
+                index++;
             int end = index;
             index++;
 
             // Only a flat run between detailed frames is transitional: at the window's edge it may open or close the
             // video. A run of blank samples is blank_span's when blank_frames runs and the run holds a sample of the
             // regular grid, the only samples blank_frames sees; any other blank run is reported here.
-            if (start == 0 || end == count - 1) continue;
-            if (blankFramesReported
+            if (start == 0 || end == count - 1)
+                continue;
+            if (
+                blankFramesReported
                 && Enumerable.Range(start, end - start + 1).All(sample => samples[sample].Blank)
-                && Enumerable.Range(start, end - start + 1).Any(sample => !samples[sample].Probe))
+                && Enumerable.Range(start, end - start + 1).Any(sample => !samples[sample].Probe)
+            )
             {
                 continue;
             }
 
             double duration = samples[end].Seconds - samples[start].Seconds + frameSeconds;
-            if (duration > maxSeconds + Epsilon) continue;
+            if (duration > maxSeconds + Epsilon)
+                continue;
 
             double peakDetail = Enumerable.Range(start, end - start + 1).Max(sample => samples[sample].DetailRatio);
-            findings.Add(new SceneCheckFinding(
-                SceneCheckCodes.FlatFrame,
-                null,
-                null,
-                null,
-                null,
-                new SceneCheckTimeRange(Round(samples[start].Seconds), Round(samples[end].Seconds)),
-                $"edges in at most {FormatPercent(peakDetail)} of the frame's tiles for about {N(duration)} s between detailed frames",
-                $"flat when edges show in at most {FormatPercent(FlatDetailRatio)} of the frame's tiles; reported for a run of at most {N(maxSeconds)} s between detailed frames",
-                null,
-                end - start + 1,
-                start == end,
-                FlatFrameHint));
+            findings.Add(
+                new SceneCheckFinding(
+                    SceneCheckCodes.FlatFrame,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new SceneCheckTimeRange(Round(samples[start].Seconds), Round(samples[end].Seconds)),
+                    $"edges in at most {FormatPercent(peakDetail)} of the frame's tiles for about {N(duration)} s between detailed frames",
+                    $"flat when edges show in at most {FormatPercent(FlatDetailRatio)} of the frame's tiles; reported for a run of at most {N(maxSeconds)} s between detailed frames",
+                    null,
+                    end - start + 1,
+                    start == end,
+                    FlatFrameHint
+                )
+            );
         }
     }
 
@@ -409,26 +459,31 @@ public sealed partial class SceneCheckAnalyzer
         List<SceneCheckFinding> findings,
         IReadOnlyList<DetailSample> samples,
         double frameSeconds,
-        double maxSeconds)
+        double maxSeconds
+    )
     {
         foreach (ContentDipRun run in FindContentDipRuns(samples, maxSeconds))
         {
             double duration = samples[run.End].Seconds - samples[run.Start].Seconds + frameSeconds;
-            if (duration < ContentDipMinSeconds - Epsilon || duration > maxSeconds + Epsilon) continue;
+            if (duration < ContentDipMinSeconds - Epsilon || duration > maxSeconds + Epsilon)
+                continue;
 
-            findings.Add(new SceneCheckFinding(
-                SceneCheckCodes.ContentDip,
-                null,
-                null,
-                null,
-                null,
-                new SceneCheckTimeRange(Round(samples[run.Start].Seconds), Round(samples[run.End].Seconds)),
-                $"edges in {FormatPercent(samples[run.Lowest].DetailRatio)} of the frame's tiles at the lowest against {FormatPercent(run.Reference)} within {N(maxSeconds)} s before and after, for about {N(duration)} s",
-                $"a dip holds at most {FormatPercent(ContentDipRatio)} of the detail within {N(maxSeconds)} s before and after it; reported for a run of {N(ContentDipMinSeconds)} to {N(maxSeconds)} s",
-                null,
-                run.End - run.Start + 1,
-                run.Start == run.End,
-                ContentDipHint));
+            findings.Add(
+                new SceneCheckFinding(
+                    SceneCheckCodes.ContentDip,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new SceneCheckTimeRange(Round(samples[run.Start].Seconds), Round(samples[run.End].Seconds)),
+                    $"edges in {FormatPercent(samples[run.Lowest].DetailRatio)} of the frame's tiles at the lowest against {FormatPercent(run.Reference)} within {N(maxSeconds)} s before and after, for about {N(duration)} s",
+                    $"a dip holds at most {FormatPercent(ContentDipRatio)} of the detail within {N(maxSeconds)} s before and after it; reported for a run of {N(ContentDipMinSeconds)} to {N(maxSeconds)} s",
+                    null,
+                    run.End - run.Start + 1,
+                    run.Start == run.End,
+                    ContentDipHint
+                )
+            );
         }
     }
 

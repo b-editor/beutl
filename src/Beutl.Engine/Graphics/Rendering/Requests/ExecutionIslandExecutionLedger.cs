@@ -21,9 +21,7 @@ internal sealed class ExecutionIslandExecutionLedger
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
         if (graph.Fragments.Length != plan.FragmentCount)
         {
-            throw new ArgumentException(
-                "The execution graph does not match the immutable plan size.",
-                nameof(graph));
+            throw new ArgumentException("The execution graph does not match the immutable plan size.", nameof(graph));
         }
         _states = new byte[plan.Islands.Length];
     }
@@ -41,7 +39,8 @@ internal sealed class ExecutionIslandExecutionLedger
         if (membership.Island.ShaderRun is not null && !membership.IsTerminal)
         {
             throw new InvalidOperationException(
-                "A non-terminal Shader stage cannot execute independently of its compiled island.");
+                "A non-terminal Shader stage cannot execute independently of its compiled island."
+            );
         }
 
         ExecutionIsland island = membership.Island;
@@ -92,7 +91,8 @@ internal sealed class ExecutionIslandExecutionLedger
                 continue;
 
             throw new InvalidOperationException(
-                "Every scheduled execution island must complete before request publication.");
+                "Every scheduled execution island must complete before request publication."
+            );
         }
     }
 
@@ -102,16 +102,18 @@ internal sealed class ExecutionIslandExecutionLedger
         {
             RenderFragmentId fragmentId = _graph.Fragments[fragmentIndex].Id
                 ?? throw new InvalidOperationException("An execution-plan fragment is not committed.");
-            if (!regions.FragmentRequirements.TryGetValue(fragmentId, out RequiredRegion requirement)
-                || !requirement.IsEmpty)
+            if (
+                !regions.FragmentRequirements.TryGetValue(fragmentId, out RequiredRegion requirement)
+                || !requirement.IsEmpty
+            )
             {
                 return false;
             }
 
-            if (regions.TargetAccessRequirements.TryGetValue(
-                    fragmentId,
-                    out RequiredRegion targetRequirement)
-                && !targetRequirement.IsEmpty)
+            if (
+                regions.TargetAccessRequirements.TryGetValue(fragmentId, out RequiredRegion targetRequirement)
+                && !targetRequirement.IsEmpty
+            )
             {
                 return false;
             }

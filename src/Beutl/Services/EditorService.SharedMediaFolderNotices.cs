@@ -22,20 +22,26 @@ public sealed partial class EditorService
     {
         public static readonly SharedMediaFolderNoticeOwnerComparer Instance = new();
 
-        public bool Equals((object Owner, string Name) x, (object Owner, string Name) y)
-            => ReferenceEquals(x.Owner, y.Owner) && string.Equals(x.Name, y.Name, StringComparison.Ordinal);
+        public bool Equals((object Owner, string Name) x, (object Owner, string Name) y) =>
+            ReferenceEquals(x.Owner, y.Owner) && string.Equals(x.Name, y.Name, StringComparison.Ordinal);
 
-        public int GetHashCode((object Owner, string Name) obj)
-            => HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Owner), StringComparer.Ordinal.GetHashCode(obj.Name));
+        public int GetHashCode((object Owner, string Name) obj) =>
+            HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Owner), StringComparer.Ordinal.GetHashCode(obj.Name));
     }
 
-    private readonly Dictionary<string, SharedMediaFolderNoticeEntry> _sharedMediaFolderNotices = new(StringComparer.Ordinal);
-    private readonly HashSet<(object Owner, string Name)> _dismissedSharedMediaFolderNotices = new(SharedMediaFolderNoticeOwnerComparer.Instance);
-    private readonly HashSet<(object Owner, string Name)> _notifiedSharedMediaFolderRemoteMismatches = new(SharedMediaFolderNoticeOwnerComparer.Instance);
+    private readonly Dictionary<string, SharedMediaFolderNoticeEntry> _sharedMediaFolderNotices = new(
+        StringComparer.Ordinal
+    );
+    private readonly HashSet<(object Owner, string Name)> _dismissedSharedMediaFolderNotices = new(
+        SharedMediaFolderNoticeOwnerComparer.Instance
+    );
+    private readonly HashSet<(object Owner, string Name)> _notifiedSharedMediaFolderRemoteMismatches = new(
+        SharedMediaFolderNoticeOwnerComparer.Instance
+    );
 
     // True the first time a project is told that this computer's remote differs from the one the project lists.
-    internal bool TryClaimSharedMediaFolderRemoteMismatch(Project project, string name)
-        => _notifiedSharedMediaFolderRemoteMismatches.Add((project, name));
+    internal bool TryClaimSharedMediaFolderRemoteMismatch(Project project, string name) =>
+        _notifiedSharedMediaFolderRemoteMismatches.Add((project, name));
 
     // Opens the window's notice for name, at most one for each folder name, unless owner has closed it by hand. True
     // when the caller shows the notification, with token as its cancellation token.
@@ -72,7 +78,8 @@ public sealed partial class EditorService
         if (_sharedMediaFolderNotices.Count == 0)
             return;
 
-        SharedMediaFolders folders = AppServices.GetService<SharedMediaFolderService>()?.Current ?? SharedMediaFolders.Default;
+        SharedMediaFolders folders = AppServices.GetService<SharedMediaFolderService>()?.Current
+            ?? SharedMediaFolders.Default;
         foreach (SharedMediaFolderNoticeEntry entry in _sharedMediaFolderNotices.Values.ToArray())
         {
             if (Directory.Exists(folders.GetLocation(entry.Name)))
@@ -95,9 +102,11 @@ public sealed partial class EditorService
     // Project notices go with their project, and so does a dismissal: opening the project again shows them again.
     private void CloseSharedMediaFolderNoticesOfUnloadedProjects()
     {
-        if (_sharedMediaFolderNotices.Count == 0
+        if (
+            _sharedMediaFolderNotices.Count == 0
             && _dismissedSharedMediaFolderNotices.Count == 0
-            && _notifiedSharedMediaFolderRemoteMismatches.Count == 0)
+            && _notifiedSharedMediaFolderRemoteMismatches.Count == 0
+        )
             return;
 
         foreach (SharedMediaFolderNoticeEntry entry in _sharedMediaFolderNotices.Values.ToArray())
@@ -107,9 +116,12 @@ public sealed partial class EditorService
                 RemoveSharedMediaFolderNotice(entry);
         }
 
-        _dismissedSharedMediaFolderNotices.RemoveWhere(item => item.Owner is Project project && _sessions.Find(project) is null);
+        _dismissedSharedMediaFolderNotices.RemoveWhere(item =>
+            item.Owner is Project project && _sessions.Find(project) is null
+        );
         _notifiedSharedMediaFolderRemoteMismatches.RemoveWhere(item =>
-            item.Owner is Project project && _sessions.Find(project) is null);
+            item.Owner is Project project && _sessions.Find(project) is null
+        );
     }
 
     private void RemoveSharedMediaFolderNotice(SharedMediaFolderNoticeEntry entry)

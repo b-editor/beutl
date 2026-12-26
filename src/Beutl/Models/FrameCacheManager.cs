@@ -10,6 +10,7 @@ namespace Beutl.Models;
 public sealed partial class FrameCacheManager : IDisposable
 {
     private const int MaxPendingBackgroundAdds = 4;
+
     // How many of the latest invalidations a frame is checked against. A frame evaluated before more of them is dropped.
     internal const int RecentInvalidationCount = 64;
 
@@ -24,8 +25,10 @@ public sealed partial class FrameCacheManager : IDisposable
     private long _size;
     private long _totalSize;
     private FrameCacheOptions _options;
+
     // How often frames were dropped because what they show has changed, and not to make room.
     private int _invalidations;
+
     // The latest invalidations, each in the slot of its count modulo the length.
     private readonly Invalidation[] _recentInvalidations = new Invalidation[RecentInvalidationCount];
     private long _blocksVersion;
@@ -46,7 +49,8 @@ public sealed partial class FrameCacheManager : IDisposable
         PixelSize frameSize,
         FrameCacheOptions options,
         IObservable<long> maxSize,
-        FrameCacheBudget? budget = null)
+        FrameCacheBudget? budget = null
+    )
     {
         ArgumentNullException.ThrowIfNull(maxSize);
         FrameSize = frameSize;
@@ -116,22 +120,24 @@ public sealed partial class FrameCacheManager : IDisposable
         }
     }
 
-    public void Add(int frame, Ref<Bitmap> bitmap)
-        => Add(frame, bitmap, default);
+    public void Add(int frame, Ref<Bitmap> bitmap) => Add(frame, bitmap, default);
 
     // invalidations is what Invalidations gave before the frame was evaluated. When an invalidation since then dropped
     // this frame, it may show what that one replaced and is not added. Invalidations of other frames do not keep it out,
     // here or while it is encoded.
     internal void Add(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int? invalidations = null)
     {
-        if (!IsEnabled || _isDisposed) return;
+        if (!IsEnabled || _isDisposed)
+            return;
 
         FrameCacheOptions options;
         int expectedInvalidations;
         lock (_lock)
         {
-            if (_isDisposed || !IsEnabled) return;
-            if (invalidations.HasValue && IsInvalidatedSince(frame, invalidations.Value)) return;
+            if (_isDisposed || !IsEnabled)
+                return;
+            if (invalidations.HasValue && IsInvalidatedSince(frame, invalidations.Value))
+                return;
             expectedInvalidations = invalidations ?? _invalidations;
             options = _options;
         }
@@ -143,10 +149,12 @@ public sealed partial class FrameCacheManager : IDisposable
         bool shouldAutoDelete = false;
         lock (_lock)
         {
-            if (_isDisposed
+            if (
+                _isDisposed
                 || !IsEnabled
                 || !_options.ProducesSameCacheData(options)
-                || IsInvalidatedSince(frame, expectedInvalidations))
+                || IsInvalidatedSince(frame, expectedInvalidations)
+            )
             {
                 replacedPayload = payload;
             }
@@ -202,7 +210,12 @@ public sealed partial class FrameCacheManager : IDisposable
     /// Enqueues cache compression onto a bounded background worker so the caller (e.g. RenderThread during playback)
     /// does not block on CPU format conversion or YUV encoding. Takes ownership of <paramref name="bitmap"/>.
     /// </summary>
-    internal void EnqueueAdd(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int? invalidations = null)
+    internal void EnqueueAdd(
+        int frame,
+        Ref<Bitmap> bitmap,
+        PreviewRenderDiagnostics diagnostics,
+        int? invalidations = null
+    )
     {
         if (!IsEnabled || _isDisposed)
         {
@@ -301,13 +314,17 @@ public sealed partial class FrameCacheManager : IDisposable
         int Frame,
         Ref<Bitmap> Bitmap,
         PreviewRenderDiagnostics Diagnostics,
-        int? Invalidations);
+        int? Invalidations
+    );
 
-    public bool TryGet(int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap)
-        => TryGetWithDiagnostics(frame, out bitmap, out _);
+    public bool TryGet(int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap) =>
+        TryGetWithDiagnostics(frame, out bitmap, out _);
 
     internal bool TryGetWithDiagnostics(
-        int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap, out PreviewRenderDiagnostics diagnostics)
+        int frame,
+        [MaybeNullWhen(false)] out Ref<Bitmap> bitmap,
+        out PreviewRenderDiagnostics diagnostics
+    )
     {
         diagnostics = default;
         if (!IsEnabled || _isDisposed)
@@ -446,11 +463,11 @@ public sealed partial class FrameCacheManager : IDisposable
         }
     }
 
-    public void DeleteAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges)
-        => DeleteAndUpdateBlocks(timeRanges, invalidateLocked: false);
+    public void DeleteAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges) =>
+        DeleteAndUpdateBlocks(timeRanges, invalidateLocked: false);
 
-    internal void InvalidateAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges)
-        => DeleteAndUpdateBlocks(timeRanges, invalidateLocked: true);
+    internal void InvalidateAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges) =>
+        DeleteAndUpdateBlocks(timeRanges, invalidateLocked: true);
 
     private void DeleteAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges, bool invalidateLocked)
     {
@@ -578,7 +595,9 @@ public sealed partial class FrameCacheManager : IDisposable
             foreach (KeyValuePair<int, CacheEntry> item in _entries)
             {
                 if (!item.Value.IsLocked)
-                    candidates.Add(new EvictionCandidate(this, item.Key, item.Value.AccessSequence, item.Value.ByteCount, onScreen));
+                    candidates.Add(
+                        new EvictionCandidate(this, item.Key, item.Value.AccessSequence, item.Value.ByteCount, onScreen)
+                    );
             }
         }
     }
@@ -588,7 +607,8 @@ public sealed partial class FrameCacheManager : IDisposable
         int Frame,
         long AccessSequence,
         int ByteCount,
-        bool OnScreen);
+        bool OnScreen
+    );
 
     internal bool TryGetOldestEvictionCandidate(out EvictionCandidate candidate)
     {
@@ -597,9 +617,11 @@ public sealed partial class FrameCacheManager : IDisposable
             while (!_isDisposed && _evictionOrder.Count > 0)
             {
                 (long sequence, int frame) = _evictionOrder.Min;
-                if (_entries.TryGetValue(frame, out CacheEntry? entry)
+                if (
+                    _entries.TryGetValue(frame, out CacheEntry? entry)
                     && !entry.IsLocked
-                    && entry.AccessSequence == sequence)
+                    && entry.AccessSequence == sequence
+                )
                 {
                     candidate = new EvictionCandidate(this, frame, sequence, entry.ByteCount, true);
                     return true;
@@ -617,10 +639,12 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         lock (_lock)
         {
-            if (_isDisposed
+            if (
+                _isDisposed
                 || !_entries.TryGetValue(frame, out CacheEntry? entry)
                 || entry.IsLocked
-                || entry.AccessSequence != accessSequence)
+                || entry.AccessSequence != accessSequence
+            )
             {
                 return 0;
             }
@@ -651,7 +675,8 @@ public sealed partial class FrameCacheManager : IDisposable
     private void AutoDelete()
     {
         // Queued by Add via Task.Run, so it can still be scheduled after Dispose released _maxSize.
-        if (_isDisposed || _budget is not null) return;
+        if (_isDisposed || _budget is not null)
+            return;
 
         int currentFrame = CurrentFrame;
         ImmutableArray<CacheBlock>? blocks = null;
@@ -677,15 +702,21 @@ public sealed partial class FrameCacheManager : IDisposable
                     }
 
                     long excess = _size - _maxSize.Value;
-                    int sizePerCache = Math.Max(1, CalculateBitmapByteSize(
-                        Options.GetSize(FrameSize), Options.ColorType == FrameCacheColorType.YUV));
+                    int sizePerCache = Math.Max(
+                        1,
+                        CalculateBitmapByteSize(
+                            Options.GetSize(FrameSize),
+                            Options.ColorType == FrameCacheColorType.YUV
+                        )
+                    );
                     // At least one, so an excess smaller than a single entry still makes progress
                     // instead of spinning the loop out with an empty deletion set.
                     long targetCount = Math.Max(1, excess / sizePerCache);
 
-                    KeyValuePair<int, CacheEntry>[] items = strategy == FrameCacheDeletionStrategy.Old
-                        ? GetLeastRecentlyUsed(targetCount)
-                        : GetFarthestBehind(currentFrame, targetCount);
+                    KeyValuePair<int, CacheEntry>[] items =
+                        strategy == FrameCacheDeletionStrategy.Old
+                            ? GetLeastRecentlyUsed(targetCount)
+                            : GetFarthestBehind(currentFrame, targetCount);
                     DeleteUntilWithinBudget(items);
 
                     loop--;
@@ -752,9 +783,7 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         ImmutableArray<CacheBlock> blocks = CalculateBlocksCore(int.MinValue, currentFrame);
 
-        foreach (CacheBlock? item in blocks.Where(v => !v.IsLocked)
-            .OrderByDescending(b => b.Length)
-            .ToArray())
+        foreach (CacheBlock? item in blocks.Where(v => !v.IsLocked).OrderByDescending(b => b.Length).ToArray())
         {
             DeleteRangeLocked(item.Start, item.Start + item.Length, invalidateLocked: false, out _);
             if (_size <= _maxSize.Value)
@@ -764,14 +793,15 @@ public sealed partial class FrameCacheManager : IDisposable
 
     private static int CalculateBitmapByteSize(PixelSize size, bool i420)
     {
-        return i420 ? size.Width * (int)(size.Height * 1.5)
-            : size.Width * size.Height * 4;
+        return i420 ? size.Width * (int)(size.Height * 1.5) : size.Width * size.Height * 4;
     }
 
-    private static IEnumerable<KeyValuePair<int, CacheEntry>> GetRange(IEnumerable<KeyValuePair<int, CacheEntry>> source, int start, int end)
+    private static IEnumerable<KeyValuePair<int, CacheEntry>> GetRange(
+        IEnumerable<KeyValuePair<int, CacheEntry>> source,
+        int start,
+        int end
+    )
     {
-        return source
-            .SkipWhile(t => t.Key < start)
-            .TakeWhile(t => t.Key < end);
+        return source.SkipWhile(t => t.Key < start).TakeWhile(t => t.Key < end);
     }
 }

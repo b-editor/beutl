@@ -12,7 +12,10 @@ internal static partial class AgentWorkerProcess
     internal static void IsolateOnUnix()
     {
         if (!OperatingSystem.IsWindows() && SetProcessGroup(0, 0) != 0 && GetProcessGroup() != Environment.ProcessId)
-            throw new Win32Exception(Marshal.GetLastPInvokeError(), "Could not isolate the agent worker process group.");
+            throw new Win32Exception(
+                Marshal.GetLastPInvokeError(),
+                "Could not isolate the agent worker process group."
+            );
     }
 
     internal static SafeFileHandle CreateJob(Process process)
@@ -23,8 +26,10 @@ internal static partial class AgentWorkerProcess
         if (!job.IsInvalid)
         {
             var limits = new JobLimits { Basic = new BasicLimits { LimitFlags = killOnJobClose } };
-            if (SetInformationJobObject(job, extendedLimitInformation, in limits, (uint)Marshal.SizeOf<JobLimits>())
-                && AssignProcessToJobObject(job, process.SafeHandle))
+            if (
+                SetInformationJobObject(job, extendedLimitInformation, in limits, (uint)Marshal.SizeOf<JobLimits>())
+                && AssignProcessToJobObject(job, process.SafeHandle)
+            )
                 return job;
         }
 
@@ -67,7 +72,12 @@ internal static partial class AgentWorkerProcess
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetInformationJobObject(SafeFileHandle job, int infoClass, in JobLimits info, uint length);
+    private static partial bool SetInformationJobObject(
+        SafeFileHandle job,
+        int infoClass,
+        in JobLimits info,
+        uint length
+    );
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

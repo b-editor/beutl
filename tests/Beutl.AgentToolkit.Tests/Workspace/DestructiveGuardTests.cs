@@ -12,8 +12,7 @@ public class DestructiveGuardTests
 
         var guard = new DestructiveGuard();
 
-        var ex = Assert.Throws<DestructiveIntentException>(() =>
-            guard.EnsureOverwriteAllowed(path, confirmed: false));
+        var ex = Assert.Throws<DestructiveIntentException>(() => guard.EnsureOverwriteAllowed(path, confirmed: false));
         Assert.That(ex!.Code, Is.EqualTo(AgentToolkit.Common.ErrorCode.DestructiveIntent));
     }
 

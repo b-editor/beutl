@@ -59,8 +59,20 @@ internal sealed partial class HtmlCompositionSync
         // What a clip is made with, and what the element gives the objects it holds (its time and layer): not additions.
         HashSet<string> own =
         [
-            "Source", "ClipId", "Width", "Height", "Variables", "IsEnabled", "OffsetPosition", "Speed", "Gain", "Id", "Name",
-            "Start", "Duration", "ZIndex",
+            "Source",
+            "ClipId",
+            "Width",
+            "Height",
+            "Variables",
+            "IsEnabled",
+            "OffsetPosition",
+            "Speed",
+            "Gain",
+            "Id",
+            "Name",
+            "Start",
+            "Duration",
+            "ZIndex",
         ];
         var found = new List<string>();
         bool comparesLayoutWithTie = obj is SourceImage or SourceVideo && tie is not null;
@@ -69,10 +81,19 @@ internal sealed partial class HtmlCompositionSync
         try
         {
             json = CoreSerializer.SerializeToJsonObject(obj);
-            baseline = CoreSerializer.SerializeToJsonObject((ICoreSerializable)Activator.CreateInstance(obj.GetType())!);
+            baseline = CoreSerializer.SerializeToJsonObject(
+                (ICoreSerializable)Activator.CreateInstance(obj.GetType())!
+            );
         }
-        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or JsonException or MissingMethodException
-                                       or System.Reflection.TargetInvocationException or InvalidCastException)
+        catch (Exception ex)
+            when (ex
+                    is InvalidOperationException
+                        or NotSupportedException
+                        or JsonException
+                        or MissingMethodException
+                        or System.Reflection.TargetInvocationException
+                        or InvalidCastException
+            )
         {
             // An object that cannot be compared with a new one says nothing of what was added to it.
             return found;

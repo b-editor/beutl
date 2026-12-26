@@ -12,7 +12,8 @@ internal static class RenderProjection
 {
     public static TResult[] SelectToArray<TSource, TResult>(
         this ImmutableArray<TSource> source,
-        Func<TSource, TResult> selector)
+        Func<TSource, TResult> selector
+    )
     {
         var result = new TResult[source.Length];
         for (int index = 0; index < result.Length; index++)
@@ -24,7 +25,8 @@ internal static class RenderProjection
     public static TResult[] SelectToArray<TSource, TResult>(
         this ImmutableArray<TSource> source,
         int count,
-        Func<TSource, TResult> selector)
+        Func<TSource, TResult> selector
+    )
     {
         var result = new TResult[Math.Min(count, source.Length)];
         for (int index = 0; index < result.Length; index++)
@@ -34,7 +36,8 @@ internal static class RenderProjection
 
     public static TResult[] SelectToArray<TSource, TResult>(
         this IReadOnlyList<TSource> source,
-        Func<TSource, TResult> selector)
+        Func<TSource, TResult> selector
+    )
     {
         var result = new TResult[source.Count];
         for (int index = 0; index < result.Length; index++)
@@ -42,9 +45,7 @@ internal static class RenderProjection
         return result;
     }
 
-    public static TResult[] SelectToArray<TSource, TResult>(
-        this TSource[] source,
-        Func<TSource, TResult> selector)
+    public static TResult[] SelectToArray<TSource, TResult>(this TSource[] source, Func<TSource, TResult> selector)
     {
         var result = new TResult[source.Length];
         for (int index = 0; index < result.Length; index++)

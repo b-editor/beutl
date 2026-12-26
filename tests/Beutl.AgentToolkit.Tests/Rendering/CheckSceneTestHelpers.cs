@@ -22,14 +22,15 @@ internal static class CheckSceneTestHelpers
         int height,
         double duration,
         double startSeconds = 0,
-        double frameRate = 30)
+        double frameRate = 30
+    )
     {
         var scene = new Scene(width, height, "check")
         {
             Duration = { Value = MediaTime.FromSeconds(duration) },
             Start = { Value = MediaTime.FromSeconds(startSeconds) },
             FrameRate = { Value = new Rational((long)frameRate) },
-            Uri = new Uri(Path.Combine(directory, "Scene.scene"))
+            Uri = new Uri(Path.Combine(directory, "Scene.scene")),
         };
         var project = new Project();
         project.Items.Add(scene);
@@ -43,21 +44,15 @@ internal static class CheckSceneTestHelpers
 
         public event EventHandler<IHierarchical>? DescendantDetached;
 
-        public void Attach(Project project)
-            => ((IModifiableHierarchical)this).AddChild(project);
+        public void Attach(Project project) => ((IModifiableHierarchical)this).AddChild(project);
 
-        public void OnDescendantAttached(IHierarchical descendant)
-            => DescendantAttached?.Invoke(this, descendant);
+        public void OnDescendantAttached(IHierarchical descendant) => DescendantAttached?.Invoke(this, descendant);
 
-        public void OnDescendantDetached(IHierarchical descendant)
-            => DescendantDetached?.Invoke(this, descendant);
+        public void OnDescendantDetached(IHierarchical descendant) => DescendantDetached?.Invoke(this, descendant);
     }
 
-    public static Element AddElement(Scene scene, double startSeconds, double lengthSeconds)
-        => TestWorkspace.AddElement(
-            scene,
-            MediaTime.FromSeconds(startSeconds),
-            MediaTime.FromSeconds(lengthSeconds));
+    public static Element AddElement(Scene scene, double startSeconds, double lengthSeconds) =>
+        TestWorkspace.AddElement(scene, MediaTime.FromSeconds(startSeconds), MediaTime.FromSeconds(lengthSeconds));
 
     public static RectShape CreateFullFrameRect(int width, int height, Color color)
     {
@@ -65,7 +60,7 @@ internal static class CheckSceneTestHelpers
         {
             Width = { Value = width },
             Height = { Value = height },
-            Fill = { Value = new SolidColorBrush(color) }
+            Fill = { Value = new SolidColorBrush(color) },
         };
         rect.AlignmentX.Value = AlignmentX.Left;
         rect.AlignmentY.Value = AlignmentY.Top;
@@ -78,13 +73,14 @@ internal static class CheckSceneTestHelpers
         AlignmentX alignmentX = AlignmentX.Center,
         AlignmentY alignmentY = AlignmentY.Center,
         float translateX = 0,
-        float translateY = 0)
+        float translateY = 0
+    )
     {
         var textBlock = new TextBlock
         {
             Text = { Value = text },
             Size = { Value = size },
-            Fill = { Value = new SolidColorBrush(Colors.White) }
+            Fill = { Value = new SolidColorBrush(Colors.White) },
         };
         textBlock.AlignmentX.Value = alignmentX;
         textBlock.AlignmentY.Value = alignmentY;
@@ -98,17 +94,20 @@ internal static class CheckSceneTestHelpers
 
     public static KeyFrameAnimation<float> FloatAnimation(
         bool useGlobalClock,
-        params (double Time, float Value, Easing Easing)[] keys)
+        params (double Time, float Value, Easing Easing)[] keys
+    )
     {
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = useGlobalClock } };
         foreach ((double time, float value, Easing easing) in keys)
         {
-            animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(time) },
-                Value = { Value = value },
-                Easing = { Value = easing }
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(time) },
+                    Value = { Value = value },
+                    Easing = { Value = easing },
+                }
+            );
         }
 
         return animation;
@@ -117,9 +116,8 @@ internal static class CheckSceneTestHelpers
     public static async ValueTask<CheckSceneResponse> AnalyzeAsync(
         DecoderRegistry decoders,
         Scene scene,
-        SceneCheckOptions options)
-        => await new SceneCheckAnalyzer(decoders).AnalyzeAsync(
-            scene, options, TestFonts.Manager, CancellationToken.None);
+        SceneCheckOptions options
+    ) => await new SceneCheckAnalyzer(decoders).AnalyzeAsync(scene, options, TestFonts.Manager, CancellationToken.None);
 
     public static void WriteWave(string path, double? levelDb, double seconds)
     {
@@ -140,7 +138,8 @@ internal static class CheckSceneTestHelpers
         double seconds,
         int sampleRate = SampleRate,
         int channels = 2,
-        int clickLength = 72)
+        int clickLength = 72
+    )
     {
         int sampleCount = checked((int)Math.Round(seconds * sampleRate));
         var samples = new float[sampleCount];

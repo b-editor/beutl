@@ -12,7 +12,10 @@ internal sealed class SettingsSyncExtensionsNotifier : IDisposable
     private readonly Action _openLibrary;
 
     public SettingsSyncExtensionsNotifier(
-        SettingsSyncService sync, INotificationService notifications, Action openLibrary)
+        SettingsSyncService sync,
+        INotificationService notifications,
+        Action openLibrary
+    )
     {
         _sync = sync;
         _notifications = notifications;
@@ -28,6 +31,7 @@ internal sealed class SettingsSyncExtensionsNotifier : IDisposable
         _notifications.ShowInformation(
             SettingsStrings.SettingsSync,
             string.Format(SettingsStrings.SettingsSync_ExtensionsOnOtherEnvironments, packages.Count),
-            actions: [new(Strings.Open, _openLibrary)]);
+            actions: [new(Strings.Open, _openLibrary)]
+        );
     }
 }

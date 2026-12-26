@@ -11,8 +11,10 @@ namespace Beutl.UnitTests.Engine;
 [TestFixture]
 public class FormattedTextGeometryCacheTests
 {
-    private static readonly FieldInfo s_pathList =
-        typeof(FormattedText).GetField("_pathList", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static readonly FieldInfo s_pathList = typeof(FormattedText).GetField(
+        "_pathList",
+        BindingFlags.NonPublic | BindingFlags.Instance
+    )!;
 
     // Text drawn as one blob never asks for its glyphs one by one, so measuring it makes none of their geometries.
     [Test]
@@ -56,7 +58,8 @@ public class FormattedTextGeometryCacheTests
         }
     }
 
-    private static int GeometriesMade(FormattedText text) => ((List<Geometry.Resource>)s_pathList.GetValue(text)!).Count;
+    private static int GeometriesMade(FormattedText text) =>
+        ((List<Geometry.Resource>)s_pathList.GetValue(text)!).Count;
 
     // Regression: re-measuring in place reuses the per-glyph slot without bumping Version, so before the
     // fix the Version-keyed path cache kept returning the previous glyph (narrow 'I' after switching to 'W').
@@ -72,8 +75,11 @@ public class FormattedTextGeometryCacheTests
         // A single-codepoint re-measure reuses slot 0 in place; the outline is now the much wider 'W'.
         text.Text = "W";
         Geometry.Resource reused = text.ToGeometries()[0];
-        Assert.That(reused, Is.SameAs(glyph),
-            "single-codepoint re-measure should reuse the slot in place (the stale-cache precondition).");
+        Assert.That(
+            reused,
+            Is.SameAs(glyph),
+            "single-codepoint re-measure should reuse the slot in place (the stale-cache precondition)."
+        );
 
         Rect wideBounds = reused.Bounds;
 
@@ -81,12 +87,21 @@ public class FormattedTextGeometryCacheTests
         using FormattedText reference = TypefaceProvider.CreateText("W", 64f);
         Rect referenceBounds = reference.ToGeometries()[0].Bounds;
 
-        Assert.That(wideBounds.Width, Is.GreaterThan(narrowBounds.Width),
-            "after re-measure the cached path must reflect the wider 'W', not the stale 'I'.");
-        Assert.That(wideBounds.Width, Is.EqualTo(referenceBounds.Width).Within(0.01),
-            "the reused slot's cached path must match a freshly measured 'W'.");
-        Assert.That(wideBounds.Height, Is.EqualTo(referenceBounds.Height).Within(0.01),
-            "the reused slot's cached path must match a freshly measured 'W'.");
+        Assert.That(
+            wideBounds.Width,
+            Is.GreaterThan(narrowBounds.Width),
+            "after re-measure the cached path must reflect the wider 'W', not the stale 'I'."
+        );
+        Assert.That(
+            wideBounds.Width,
+            Is.EqualTo(referenceBounds.Width).Within(0.01),
+            "the reused slot's cached path must match a freshly measured 'W'."
+        );
+        Assert.That(
+            wideBounds.Height,
+            Is.EqualTo(referenceBounds.Height).Within(0.01),
+            "the reused slot's cached path must match a freshly measured 'W'."
+        );
     }
 
     // Version keys the render nodes' (resource, Version) snapshots as well as the path cache, so the bump
@@ -118,30 +133,37 @@ public class FormattedTextGeometryCacheTests
     public void ReMeasure_ReusingGlyphSlot_RebuildsCachedStrokePath()
     {
         using FormattedText text = TypefaceProvider.CreateText("I", 64f);
-        using Pen.Resource pen = new Pen
-        {
-            Thickness = { Value = 4f },
-            Brush = { Value = Brushes.White }
-        }.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using Pen.Resource pen = new Pen { Thickness = { Value = 4f }, Brush = { Value = Brushes.White } }.ToResource(
+            new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+        );
 
         Geometry.Resource glyph = text.ToGeometries()[0];
         Rect narrowStroke = glyph.GetRenderBounds(pen);
 
         text.Text = "W";
         Geometry.Resource reused = text.ToGeometries()[0];
-        Assert.That(reused, Is.SameAs(glyph),
-            "single-codepoint re-measure should reuse the slot in place (the stale-cache precondition).");
+        Assert.That(
+            reused,
+            Is.SameAs(glyph),
+            "single-codepoint re-measure should reuse the slot in place (the stale-cache precondition)."
+        );
 
         Rect wideStroke = reused.GetRenderBounds(pen);
 
         using FormattedText reference = TypefaceProvider.CreateText("W", 64f);
         Rect referenceStroke = reference.ToGeometries()[0].GetRenderBounds(pen);
 
-        Assert.That(wideStroke.Width, Is.GreaterThan(narrowStroke.Width),
-            "the stroked render bounds must follow the new glyph, not the stale cached stroke path.");
+        Assert.That(
+            wideStroke.Width,
+            Is.GreaterThan(narrowStroke.Width),
+            "the stroked render bounds must follow the new glyph, not the stale cached stroke path."
+        );
         Assert.That(wideStroke.Width, Is.EqualTo(referenceStroke.Width).Within(0.01));
-        Assert.That(wideStroke.Height, Is.EqualTo(referenceStroke.Height).Within(0.01),
-            "the stroked render bounds height should also match a freshly measured glyph.");
+        Assert.That(
+            wideStroke.Height,
+            Is.EqualTo(referenceStroke.Height).Within(0.01),
+            "the stroked render bounds height should also match a freshly measured glyph."
+        );
     }
 
     // Render-node layer: GeometryRenderNode diffs on a captured (resource, Version) snapshot, so a slot
@@ -153,16 +175,25 @@ public class FormattedTextGeometryCacheTests
         Geometry.Resource glyph = text.ToGeometries()[0];
 
         using var node = new GeometryRenderNode(glyph, null, null);
-        Assert.That(node.Update(glyph, null, null), Is.False,
-            "an unchanged geometry must not mark the render node dirty (baseline).");
+        Assert.That(
+            node.Update(glyph, null, null),
+            Is.False,
+            "an unchanged geometry must not mark the render node dirty (baseline)."
+        );
 
         text.Text = "W";
         Geometry.Resource reused = text.ToGeometries()[0];
-        Assert.That(reused, Is.SameAs(glyph),
-            "single-codepoint re-measure should reuse the slot in place (the stale-cache precondition).");
+        Assert.That(
+            reused,
+            Is.SameAs(glyph),
+            "single-codepoint re-measure should reuse the slot in place (the stale-cache precondition)."
+        );
 
-        Assert.That(node.Update(reused, null, null), Is.True,
-            "slot reuse must mark the render node changed so its rasterized cache tile is invalidated.");
+        Assert.That(
+            node.Update(reused, null, null),
+            Is.True,
+            "slot reuse must mark the render node changed so its rasterized cache tile is invalidated."
+        );
         Assert.That(node.HasChanges, Is.True);
     }
 }

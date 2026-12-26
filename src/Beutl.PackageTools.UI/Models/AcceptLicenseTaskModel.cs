@@ -1,8 +1,6 @@
 ﻿using Beutl.Logging;
-
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
-
 using Reactive.Bindings;
 
 namespace Beutl.PackageTools.UI.Models;
@@ -13,18 +11,12 @@ public record LicenseItem(PackageIdentity Package, LicenseMetadata License)
 
     public string Body
     {
-        get
-        {
-            return License.License;
-        }
+        get { return License.License; }
     }
 
     public string ShortName
     {
-        get
-        {
-            return License.LicenseExpression?.ToString() ?? License.License;
-        }
+        get { return License.LicenseExpression?.ToString() ?? License.License; }
     }
 }
 
@@ -41,8 +33,8 @@ public class AcceptLicenseTaskModel : ITaskStepModel
         _context = context;
         _acceptedLicenseManager = _app.GetResource<AcceptedLicenseManager>();
 
-        var licensesRequiringApproval = _context.LicensesRequiringApproval
-            .Where(x => !_acceptedLicenseManager.Accepted.ContainsKey(x.Item1))
+        var licensesRequiringApproval = _context
+            .LicensesRequiringApproval.Where(x => !_acceptedLicenseManager.Accepted.ContainsKey(x.Item1))
             .Select(x => new LicenseItem(x.Item1, x.Item2))
             .ToArray();
         if (licensesRequiringApproval.Length > 0)

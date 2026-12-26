@@ -18,8 +18,7 @@ public sealed class OrphanedTargetEffectContractTests
     [TestCase(TargetEffectKind.TargetCommand)]
     [TestCase(TargetEffectKind.TargetScope)]
     [TestCase(TargetEffectKind.TargetLayerScope)]
-    public void UnpublishedTargetEffect_FailsTheRecordingInsteadOfSilentlyDoingNothing(
-        TargetEffectKind kind)
+    public void UnpublishedTargetEffect_FailsTheRecordingInsteadOfSilentlyDoingNothing(TargetEffectKind kind)
     {
         using var node = new DelegateNode(context =>
         {
@@ -30,12 +29,15 @@ public sealed class OrphanedTargetEffectContractTests
 
         Assert.That(
             () => Rasterize(node),
-            Throws.TypeOf<InvalidOperationException>()
+            Throws
+                .TypeOf<InvalidOperationException>()
                 .With.Message.StartsWith(
                     "A recorded target-effect fragment was neither published nor consumed. "
-                    + "Publish it, wrap it in a fragment you publish, or call Drop to abandon it "
-                    + "deliberately.")
-                .And.Message.Contains($"Fragment kind: {kind}"));
+                        + "Publish it, wrap it in a fragment you publish, or call Drop to abandon it "
+                        + "deliberately."
+                )
+                .And.Message.Contains($"Fragment kind: {kind}")
+        );
     }
 
     [TestCase(TargetEffectKind.TargetCommand)]
@@ -47,11 +49,7 @@ public sealed class OrphanedTargetEffectContractTests
         using var node = new DelegateNode(context =>
         {
             RenderFragmentHandle source = context.OpaqueSource(ExecutingSource());
-            RenderFragmentHandle effect = RecordTargetEffect(
-                context,
-                kind,
-                source,
-                () => executions++);
+            RenderFragmentHandle effect = RecordTargetEffect(context, kind, source, () => executions++);
             context.Publish(context.Layer([effect], s_bounds));
         });
 
@@ -88,11 +86,9 @@ public sealed class OrphanedTargetEffectContractTests
         using var node = new DelegateNode(context =>
         {
             RenderFragmentHandle source = context.OpaqueSource(ExecutingSource());
-            RenderFragmentHandle command = RecordTargetEffect(
-                context,
-                TargetEffectKind.TargetCommand,
-                source,
-                () => executions++);
+            RenderFragmentHandle command = RecordTargetEffect(context, TargetEffectKind.TargetCommand, source, () =>
+                executions++
+            );
             metadataIsConcrete = command.TryGetMetadata(out _);
             context.Drop(command);
             context.Publish(source);
@@ -145,11 +141,12 @@ public sealed class OrphanedTargetEffectContractTests
 
         Assert.That(
             () => Rasterize(outer),
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.StartsWith(
-                    "A recorded target-effect fragment was neither published nor consumed.")
+            Throws
+                .TypeOf<InvalidOperationException>()
+                .With.Message.StartsWith("A recorded target-effect fragment was neither published nor consumed.")
                 .And.Message.Contains($"Fragment kind: {kind}")
-                .And.Message.Contains($"recorded by: {typeof(OrphaningChildNode).FullName}"));
+                .And.Message.Contains($"recorded by: {typeof(OrphaningChildNode).FullName}")
+        );
     }
 
     // Drop is not transitive and a parent never receives handles to a child's internal fragments.
@@ -160,11 +157,9 @@ public sealed class OrphanedTargetEffectContractTests
         using var inner = new DelegateNode(context =>
         {
             RenderFragmentHandle source = context.OpaqueSource(ExecutingSource());
-            RenderFragmentHandle command = RecordTargetEffect(
-                context,
-                TargetEffectKind.TargetCommand,
-                source,
-                () => executions++);
+            RenderFragmentHandle command = RecordTargetEffect(context, TargetEffectKind.TargetCommand, source, () =>
+                executions++
+            );
             context.PublishRange([source, command]);
         });
         using var outer = new DelegateNode(context =>
@@ -207,10 +202,7 @@ public sealed class OrphanedTargetEffectContractTests
         using var outer = new DelegateNode(context =>
         {
             RenderFragmentHandle source = context.OpaqueSource(ExecutingSource());
-            RenderFragmentHandle command = RecordTargetEffect(
-                context,
-                TargetEffectKind.TargetCommand,
-                source);
+            RenderFragmentHandle command = RecordTargetEffect(context, TargetEffectKind.TargetCommand, source);
             context.RecordNode(inner, [command]);
             context.Publish(context.OpaqueSource(ExecutingSource()));
         });
@@ -234,9 +226,10 @@ public sealed class OrphanedTargetEffectContractTests
 
         Assert.That(
             () => Rasterize(outer),
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.EqualTo(
-                    "The render fragment handle belongs to a different recording transaction."));
+            Throws
+                .TypeOf<InvalidOperationException>()
+                .With.Message.EqualTo("The render fragment handle belongs to a different recording transaction.")
+        );
     }
 
     [Test]
@@ -251,9 +244,10 @@ public sealed class OrphanedTargetEffectContractTests
 
         Assert.That(
             () => Rasterize(node),
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.EqualTo(
-                    "The render fragment was already published and cannot be dropped."));
+            Throws
+                .TypeOf<InvalidOperationException>()
+                .With.Message.EqualTo("The render fragment was already published and cannot be dropped.")
+        );
     }
 
     [Test]
@@ -268,16 +262,18 @@ public sealed class OrphanedTargetEffectContractTests
 
         Assert.That(
             () => Rasterize(node),
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.EqualTo(
-                    "The render fragment was already dropped and cannot be published."));
+            Throws
+                .TypeOf<InvalidOperationException>()
+                .With.Message.EqualTo("The render fragment was already dropped and cannot be published.")
+        );
     }
 
     private static RenderFragmentHandle RecordTargetEffect(
         RenderNodeContext context,
         TargetEffectKind kind,
         RenderFragmentHandle source,
-        Action? onExecute = null)
+        Action? onExecute = null
+    )
     {
         return kind switch
         {
@@ -287,7 +283,9 @@ public sealed class OrphanedTargetEffectContractTests
                     _ => onExecute?.Invoke(),
                     TargetRegion.Region(s_bounds),
                     s_bounds,
-                    RenderHitTestContract.None)),
+                    RenderHitTestContract.None
+                )
+            ),
             TargetEffectKind.TargetScope => context.TargetScope(
                 source,
                 RenderDescriptionFactory.TargetScope(
@@ -298,14 +296,17 @@ public sealed class OrphanedTargetEffectContractTests
                     },
                     RenderBoundsContract.Identity,
                     RenderHitTestContract.AnyInput,
-                    RenderScaleContract.PreserveInputSupply)),
+                    RenderScaleContract.PreserveInputSupply
+                )
+            ),
             TargetEffectKind.TargetLayerScope => context.TargetLayerScope(
                 [
                     onExecute is null
                         ? context.ContributeValues(source)
-                        : RecordTargetEffect(context, TargetEffectKind.TargetCommand, source, onExecute)
+                        : RecordTargetEffect(context, TargetEffectKind.TargetCommand, source, onExecute),
                 ],
-                TargetRegion.Region(s_bounds)),
+                TargetRegion.Region(s_bounds)
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
     }
@@ -321,7 +322,8 @@ public sealed class OrphanedTargetEffectContractTests
             OpaqueRenderBoundsContract.Source(s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
     }
 
     private static RenderNodeRasterization Rasterize(RenderNode node)
@@ -333,7 +335,8 @@ public sealed class OrphanedTargetEffectContractTests
                 Intent = RenderIntent.Preview,
                 TargetDomain = s_bounds,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
         return renderer.Rasterize();
     }
 

@@ -25,7 +25,11 @@ public sealed class SceneReferenceEditTests
         _harness = new SceneHistoryHarness("beutl_scene_reference", start: MediaTime.Zero, duration: Seconds(60));
         _referenced = new Scene { Duration = { Value = Seconds(5) } };
         _slip = new ElementSlipService(_harness.History, new DecoderRegistry(new()));
-        _resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        _resize = new ElementResizeService(
+            _harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
     }
 
     [TearDown]
@@ -33,11 +37,16 @@ public sealed class SceneReferenceEditTests
 
     private static MediaTime Seconds(double seconds) => MediaTime.FromSeconds(seconds);
 
-    private static IExpressionProperty<Scene?> ReferencedScene(EngineObject source)
-        => source is SceneDrawable drawable ? drawable.ReferencedScene : ((SceneSound)source).ReferencedScene;
+    private static IExpressionProperty<Scene?> ReferencedScene(EngineObject source) =>
+        source is SceneDrawable drawable ? drawable.ReferencedScene : ((SceneSound)source).ReferencedScene;
 
     // A clip whose source names no scene yet, ready for whichever form of reference a test gives it.
-    private (Element Element, EngineObject Source) AddUnreferencedClip(string sourceType, double start, double length, double offset)
+    private (Element Element, EngineObject Source) AddUnreferencedClip(
+        string sourceType,
+        double start,
+        double length,
+        double offset
+    )
     {
         EngineObject source = sourceType == nameof(SceneDrawable) ? new SceneDrawable() : new SceneSound();
         ((ITimeMappedSource)source).OffsetPosition.Value = Seconds(offset);
@@ -46,7 +55,12 @@ public sealed class SceneReferenceEditTests
         return (element, source);
     }
 
-    private (Element Element, ITimeMappedSource Source) AddClip(string sourceType, double start, double length, double offset = 0)
+    private (Element Element, ITimeMappedSource Source) AddClip(
+        string sourceType,
+        double start,
+        double length,
+        double offset = 0
+    )
     {
         (Element element, EngineObject source) = AddUnreferencedClip(sourceType, start, length, offset);
         ReferencedScene(source).Expression = SceneReferenceTestHelper.Create(_harness.Scene, _referenced);
@@ -130,7 +144,10 @@ public sealed class SceneReferenceEditTests
         Assert.Multiple(() =>
         {
             Assert.That(SlippableMedia.HasOriginalDuration(element, new DecoderRegistry(new())), Is.True);
-            Assert.That(SlippableMedia.GetOriginalDuration(element, new DecoderRegistry(new())), Is.EqualTo(Seconds(4)));
+            Assert.That(
+                SlippableMedia.GetOriginalDuration(element, new DecoderRegistry(new())),
+                Is.EqualTo(Seconds(4))
+            );
         });
     }
 
@@ -190,7 +207,10 @@ public sealed class SceneReferenceEditTests
     public void AnExpressionThatPicksTheScene_RejectsOffsetWritesButAllowsResize(string sourceType)
     {
         (Element element, EngineObject source) = AddUnreferencedClip(sourceType, 0, 2, 0);
-        ReferencedScene(source).Expression = new ReferenceExpression<Scene?>(Guid.NewGuid(), nameof(SceneSound.ReferencedScene));
+        ReferencedScene(source).Expression = new ReferenceExpression<Scene?>(
+            Guid.NewGuid(),
+            nameof(SceneSound.ReferencedScene)
+        );
 
         bool slipped = _slip.Slip(_harness.Scene, [element], Seconds(1));
         _resize.Resize(_harness.Scene, [new(element, element.Start.Value, Seconds(8), 0) { ClampToSource = true }]);

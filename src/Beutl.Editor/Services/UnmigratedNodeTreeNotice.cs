@@ -14,12 +14,21 @@ internal static class UnmigratedNodeTreeNotice
     public static Notification? Create(Project project, Action? showDetails = null)
     {
         ArgumentNullException.ThrowIfNull(project);
-        if (ElementNoticeFormatting.FormatNames(project.Items
-                .OfType<Scene>()
-                .SelectMany(static scene => scene.Children
-                    .Where(static element => element.Objects.Any(ElementMigration.IsUnmigratedNodeTree))
-                    .OrderBy(static element => element.Start.Value)
-                    .ThenBy(static element => element.ZIndex.Value))) is not { } listed)
+        if (
+            ElementNoticeFormatting.FormatNames(
+                project
+                    .Items.OfType<Scene>()
+                    .SelectMany(static scene =>
+                        scene
+                            .Children.Where(static element =>
+                                element.Objects.Any(ElementMigration.IsUnmigratedNodeTree)
+                            )
+                            .OrderBy(static element => element.Start.Value)
+                            .ThenBy(static element => element.ZIndex.Value)
+                    )
+            )
+            is not { } listed
+        )
         {
             return null;
         }
@@ -29,6 +38,7 @@ internal static class UnmigratedNodeTreeNotice
             string.Format(CultureInfo.CurrentCulture, MessageStrings.UnmigratedNodeTreeMessage, listed),
             NotificationType.Warning,
             Expiration: Timeout.InfiniteTimeSpan,
-            Actions: showDetails is null ? null : [new(UndisplayableDataStrings.ShowDetails, showDetails)]);
+            Actions: showDetails is null ? null : [new(UndisplayableDataStrings.ShowDetails, showDetails)]
+        );
     }
 }

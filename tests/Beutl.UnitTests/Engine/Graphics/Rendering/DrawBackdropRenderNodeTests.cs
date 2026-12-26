@@ -67,18 +67,19 @@ public sealed class DrawBackdropRenderNodeTests
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode root) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 
     private sealed class StubBackdrop : IBackdrop
     {
-        public void Draw(ImmediateCanvas canvas)
-        {
-        }
+        public void Draw(ImmediateCanvas canvas) { }
     }
 }

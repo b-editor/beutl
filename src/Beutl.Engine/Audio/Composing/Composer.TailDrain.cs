@@ -17,7 +17,8 @@ public partial class Composer
         AudioNode[] outputNodes,
         AudioProcessContext context,
         int sampleCount,
-        List<MixInput> buffers)
+        List<MixInput> buffers
+    )
     {
         foreach (AudioNode outputNode in outputNodes)
         {
@@ -48,29 +49,20 @@ public partial class Composer
             int outputLatency = outputNode.GetDrainLatencySamples(SampleRate);
             AudioLatency.ThrowIfNegative(outputNode, outputLatency, "total latency");
 
-            int inlineDrain = remainingLatency == int.MaxValue
-                ? 0
-                : Math.Max(0, outputLatency - remainingLatency);
-            SetTailBudget(
-                entry,
-                outputNode,
-                outputLatency,
-                inlineDrain,
-                allowUnknownFollowUp: true);
+            int inlineDrain = remainingLatency == int.MaxValue ? 0 : Math.Max(0, outputLatency - remainingLatency);
+            SetTailBudget(entry, outputNode, outputLatency, inlineDrain, allowUnknownFollowUp: true);
         }
     }
 
-    private static bool TryGetInlineRemaining(
-        AudioNode outputNode,
-        int sampleRate,
-        out int remainingLatency)
+    private static bool TryGetInlineRemaining(AudioNode outputNode, int sampleRate, out int remainingLatency)
     {
         var branches = new List<InlineDrainBranch>();
         CollectInlineDrainBranches(
             outputNode,
             sampleRate,
             branches,
-            new HashSet<AudioNode>(ReferenceEqualityComparer.Instance));
+            new HashSet<AudioNode>(ReferenceEqualityComparer.Instance)
+        );
         remainingLatency = 0;
         if (branches.Count == 0)
             return false;
@@ -78,16 +70,16 @@ public partial class Composer
         foreach (InlineDrainBranch branch in branches)
         {
             int branchRemaining = SubtractTail(
-                AudioLatency.SaturatingAdd(branch.LatencySamples, branch.DownstreamLatencySamples), branch.PaddingSamples);
+                AudioLatency.SaturatingAdd(branch.LatencySamples, branch.DownstreamLatencySamples),
+                branch.PaddingSamples
+            );
             if (branchRemaining == int.MaxValue)
             {
                 remainingLatency = int.MaxValue;
                 break;
             }
 
-            remainingLatency = Math.Max(
-                remainingLatency,
-                ScaleByFactor(branchRemaining, branch.OutputScale));
+            remainingLatency = Math.Max(remainingLatency, ScaleByFactor(branchRemaining, branch.OutputScale));
         }
 
         return true;
@@ -97,7 +89,8 @@ public partial class Composer
         int LatencySamples,
         int PaddingSamples,
         int DownstreamLatencySamples,
-        double OutputScale);
+        double OutputScale
+    );
 
     private static void CollectInlineDrainBranches(
         AudioNode node,
@@ -105,7 +98,8 @@ public partial class Composer
         List<InlineDrainBranch> branches,
         HashSet<AudioNode> visited,
         int downstreamLatency = 0,
-        double outputScale = 1d)
+        double outputScale = 1d
+    )
     {
         if (!visited.Add(node))
             return;
@@ -117,11 +111,9 @@ public partial class Composer
                 int latency = clipNode.InlineDrainLatencySamples ?? clipNode.GetDrainLatencySamples(sampleRate);
                 AudioLatency.ThrowIfNegative(clipNode, latency, "drain latency");
 
-                branches.Add(new InlineDrainBranch(
-                    latency,
-                    clipNode.InlinePaddingSamples,
-                    downstreamLatency,
-                    outputScale));
+                branches.Add(
+                    new InlineDrainBranch(latency, clipNode.InlinePaddingSamples, downstreamLatency, outputScale)
+                );
                 return;
             }
 
@@ -129,8 +121,14 @@ public partial class Composer
             {
                 // Child clips can end in different windows. The mixer's remaining budget includes
                 // both their queued compensation samples and the live siblings absent from the scan.
-                branches.Add(new InlineDrainBranch(
-                    trackedMixer.GetDrainLatencySamples(sampleRate), 0, downstreamLatency, outputScale));
+                branches.Add(
+                    new InlineDrainBranch(
+                        trackedMixer.GetDrainLatencySamples(sampleRate),
+                        0,
+                        downstreamLatency,
+                        outputScale
+                    )
+                );
                 return;
             }
 
@@ -145,11 +143,10 @@ public partial class Composer
                 nextDownstreamLatency = AudioLatency.ScaleSampleCount(
                     nextDownstreamLatency,
                     sampleRate,
-                    converter.SourceSampleRate);
+                    converter.SourceSampleRate
+                );
                 nextSampleRate = converter.SourceSampleRate;
-                nextOutputScale = MultiplyScale(
-                    outputScale,
-                    sampleRate / (double)converter.SourceSampleRate);
+                nextOutputScale = MultiplyScale(outputScale, sampleRate / (double)converter.SourceSampleRate);
             }
             else if (node is IAudioTimeMappingNode speedNode)
             {
@@ -176,7 +173,8 @@ public partial class Composer
                     branches,
                     visited,
                     AudioLatency.SaturatingAdd(nextDownstreamLatency, branchLatency),
-                    nextOutputScale);
+                    nextOutputScale
+                );
             }
         }
         finally
@@ -197,17 +195,13 @@ public partial class Composer
             return int.MaxValue;
 
         double scaled = sampleCount * factor;
-        return !double.IsFinite(scaled) || scaled >= int.MaxValue
-            ? int.MaxValue
-            : (int)Math.Ceiling(scaled);
+        return !double.IsFinite(scaled) || scaled >= int.MaxValue ? int.MaxValue : (int)Math.Ceiling(scaled);
     }
 
     private static double MultiplyScale(double first, double second)
     {
         double product = first * second;
-        return double.IsFinite(product) && product > 0
-            ? product
-            : double.PositiveInfinity;
+        return double.IsFinite(product) && product > 0 ? product : double.PositiveInfinity;
     }
 
     private int GetEntryLatency(AudioNodeEntry entry, AudioNode[] outputNodes, int sampleRate)
@@ -272,15 +266,14 @@ public partial class Composer
         AudioNode outputNode,
         int latency,
         int drainedSamples,
-        bool allowUnknownFollowUp = false)
+        bool allowUnknownFollowUp = false
+    )
     {
-        var budget = entry.TailBudgets.TryGetValue(outputNode, out var existing)
-            ? existing
-            : new TailBudget();
+        var budget = entry.TailBudgets.TryGetValue(outputNode, out var existing) ? existing : new TailBudget();
         if (latency == int.MaxValue)
         {
-            bool preserveUnknownFollowUp = allowUnknownFollowUp
-                || (drainedSamples == 0 && budget.UnknownFollowUpPending);
+            bool preserveUnknownFollowUp =
+                allowUnknownFollowUp || (drainedSamples == 0 && budget.UnknownFollowUpPending);
             budget.RemainingSamples = 0;
             budget.UnknownFollowUpPending = preserveUnknownFollowUp;
             budget.StopFurtherDrains = !preserveUnknownFollowUp;

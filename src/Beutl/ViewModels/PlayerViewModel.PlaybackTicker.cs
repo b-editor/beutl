@@ -8,8 +8,8 @@ namespace Beutl.ViewModels;
 public partial class PlayerViewModel
 {
     // For tests: the pass the audio is in and how many passes the loop keeps, or null when no loop is playing.
-    internal (int AudioPassPosition, int RetainedPassCount)? GetLoopPlaybackState()
-        => Volatile.Read(ref _activeTicker)?.GetLoopPlaybackState();
+    internal (int AudioPassPosition, int RetainedPassCount)? GetLoopPlaybackState() =>
+        Volatile.Read(ref _activeTicker)?.GetLoopPlaybackState();
 
     // Drives one playback run from the frame timer until playback stops, the renderer fails or the scene ends.
     // Ticks run on the thread pool and post, without waiting, what the editor follows (shown frame, clock and
@@ -27,14 +27,17 @@ public partial class PlayerViewModel
         private readonly int _endFrame;
         private readonly MediaTime _startTime;
         private readonly DateTime _startDateTime;
+
         // Completed from the timer and the UI thread; PlayInternal must not continue inline on either.
         private readonly TaskCompletionSource<bool> _tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _nextExpectedFrame;
         private int _processing;
         private bool _renderFailureHandled;
+
         // The newest frame waiting for the UI thread, and whether a post that shows it is queued.
         private PendingFrame? _pendingFrame;
         private int _framePostQueued;
+
         // Set on the UI thread once the run has ended; whatever the run posts after that changes nothing.
         private bool _retired;
 
@@ -49,7 +52,8 @@ public partial class PlayerViewModel
             MediaTime startTime,
             DateTime startDateTime,
             LoopPlayback? loop,
-            bool firstFrameShown)
+            bool firstFrameShown
+        )
         {
             _owner = owner;
             _generation = generation;
@@ -62,14 +66,17 @@ public partial class PlayerViewModel
             _endFrame = endFrame;
             _startTime = startTime;
             _startDateTime = startDateTime;
-            _nextExpectedFrame = loop == null ? startFrame + 1 : firstFrameShown ? 1 : 0;
+            _nextExpectedFrame =
+                loop == null ? startFrame + 1
+                : firstFrameShown ? 1
+                : 0;
         }
 
         public Task Completion => _tcs.Task;
 
         // Where playback is now: from the audio once it has started, and otherwise from the wall clock.
-        private MediaTime ClockTime
-            => _clock.GetTime() ?? _startTime + MediaTime.FromTimeSpan(DateTime.UtcNow - _startDateTime);
+        private MediaTime ClockTime =>
+            _clock.GetTime() ?? _startTime + MediaTime.FromTimeSpan(DateTime.UtcNow - _startDateTime);
 
         public MediaTime CurrentTime
         {
@@ -93,7 +100,8 @@ public partial class PlayerViewModel
 
         public (int AudioPassPosition, int RetainedPassCount)? GetLoopPlaybackState()
         {
-            if (_loop == null) return null;
+            if (_loop == null)
+                return null;
 
             ComputeExpectFrame(out LoopPlayback.Pass pass);
             return (pass.Position, _loop.RetainedPassCount);
@@ -102,8 +110,10 @@ public partial class PlayerViewModel
         private int ComputeExpectFrame(out LoopPlayback.Pass pass)
         {
             MediaTime elapsed = ClockTime - _startTime;
-            if (elapsed < MediaTime.Zero) elapsed = MediaTime.Zero;
-            if (_loop != null) return _loop.GetPosition(elapsed, out pass);
+            if (elapsed < MediaTime.Zero)
+                elapsed = MediaTime.Zero;
+            if (_loop != null)
+                return _loop.GetPosition(elapsed, out pass);
 
             pass = default;
             return (int)elapsed.ToFrame(_rate, MidpointRounding.ToNegativeInfinity) + _startFrame;
@@ -119,17 +129,15 @@ public partial class PlayerViewModel
                 return true;
 
             _renderFailureHandled = true;
-            Post(() => _owner.ApplyPlaybackRenderFailure(
-                failure,
-                _rate,
-                () => _owner._sessionGuard.Owns(_generation)));
+            Post(() => _owner.ApplyPlaybackRenderFailure(failure, _rate, () => _owner._sessionGuard.Owns(_generation)));
             _tcs.TrySetResult(true);
             return true;
         }
 
         public void OnTick(object? state)
         {
-            if (Interlocked.Exchange(ref _processing, 1) != 0) return;
+            if (Interlocked.Exchange(ref _processing, 1) != 0)
+                return;
             try
             {
                 // A completed run posts nothing more, so Retire comes after all it posted.
@@ -160,9 +168,10 @@ public partial class PlayerViewModel
                 }
 
                 int expectFrame = ComputeExpectFrame(out LoopPlayback.Pass audioPass);
-                bool reachedEnd = _loop == null
-                    ? expectFrame >= _endFrame
-                    : _loop.EndPosition is int end && expectFrame >= end && _nextExpectedFrame >= end;
+                bool reachedEnd =
+                    _loop == null
+                        ? expectFrame >= _endFrame
+                        : _loop.EndPosition is int end && expectFrame >= end && _nextExpectedFrame >= end;
                 if (_owner._stopRequested || !_owner.IsPlaying.Value || reachedEnd)
                 {
                     bool clearIsPlaying = false;
@@ -170,8 +179,12 @@ public partial class PlayerViewModel
                     {
                         // ループ用に endFrame で打ち切る場合、音声側にも停止を伝える。
                         // ただし停止要求中はループの自然終端とみなさず、再開させない。
-                        if (!_owner._stopRequested && _owner.Loops && reachedEnd
-                            && (_loop == null || _loop.ReachedNaturalEnd))
+                        if (
+                            !_owner._stopRequested
+                            && _owner.Loops
+                            && reachedEnd
+                            && (_loop == null || _loop.ReachedNaturalEnd)
+                        )
                         {
                             ReachedNaturalEnd = true;
                             clearIsPlaying = true;
@@ -184,7 +197,8 @@ public partial class PlayerViewModel
                             clearIsPlaying = true;
                         }
 
-                        if (reachedEnd && !_owner._stopRequested) _part?.MarkPlayed();
+                        if (reachedEnd && !_owner._stopRequested)
+                            _part?.MarkPlayed();
                     });
 
                     if (clearIsPlaying)
@@ -200,8 +214,11 @@ public partial class PlayerViewModel
                     _playerImpl.SkipCompletedPasses(audioPass.Position);
                 }
 
-                if (expectFrame < _nextExpectedFrame
-                    || Volatile.Read(ref _pendingFrame) is { Boundary: true } pending && pending.Frame.Position >= audioPass.Position)
+                if (
+                    expectFrame < _nextExpectedFrame
+                    || Volatile.Read(ref _pendingFrame) is { Boundary: true } pending
+                        && pending.Frame.Position >= audioPass.Position
+                )
                 {
                     return;
                 }
@@ -210,9 +227,10 @@ public partial class PlayerViewModel
                 {
                     // Give the first frame its own tick and stop a catch-up tick at the last
                     // frame, so neither endpoint is skipped while catching up within a pass.
-                    expectFrame = _nextExpectedFrame == pass.Position
-                        ? _nextExpectedFrame
-                        : Math.Min(expectFrame, pass.EndPosition - 1);
+                    expectFrame =
+                        _nextExpectedFrame == pass.Position
+                            ? _nextExpectedFrame
+                            : Math.Min(expectFrame, pass.EndPosition - 1);
                 }
 
                 int maxPosition = _loop == null ? int.MaxValue : expectFrame;
@@ -261,7 +279,8 @@ public partial class PlayerViewModel
                         return;
                     }
 
-                    if (!_owner._stopRequested) _part?.MarkPlayed();
+                    if (!_owner._stopRequested)
+                        _part?.MarkPlayed();
                     Post(() => _owner.IsPlaying.Value = false);
                     _tcs.TrySetResult(true);
                     return;
@@ -324,7 +343,8 @@ public partial class PlayerViewModel
                     {
                         // An already rendered frame may cross one cut while it waits for the UI.
                         ComputeExpectFrame(out LoopPlayback.Pass audioPass);
-                        if (frame.Position < audioPass.PreviousPosition) return;
+                        if (frame.Position < audioPass.PreviousPosition)
+                            return;
                     }
 
                     _owner.PresentPlaybackFrame(frame, pending.OutputTime, _rate, _generation);
@@ -340,46 +360,58 @@ public partial class PlayerViewModel
         // Applies a change of the session's state on the UI thread, after the frames posted before it.
         private void Post(Action update)
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_retired)
-                    return;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (_retired)
+                        return;
 
-                try
-                {
-                    _owner._sessionGuard.TryApply(_generation, update);
-                }
-                catch (Exception ex)
-                {
-                    Stop(ex);
-                }
-            }, DispatcherPriority.Normal);
+                    try
+                    {
+                        _owner._sessionGuard.TryApply(_generation, update);
+                    }
+                    catch (Exception ex)
+                    {
+                        Stop(ex);
+                    }
+                },
+                DispatcherPriority.Normal
+            );
         }
 
         // Ends playback after a failure in a tick or in a subscriber of the state it changes, instead of the process.
         private void Stop(Exception ex)
         {
-            _owner._logger.LogError(ex, "An exception occurred during playback; stopping the playback. ({SceneId})",
-                _owner._editViewModel.SceneId);
+            _owner._logger.LogError(
+                ex,
+                "An exception occurred during playback; stopping the playback. ({SceneId})",
+                _owner._editViewModel.SceneId
+            );
             // A failure in the loop end's own IsPlaying change must not count as a natural end, or PlayInternal
             // would rewind and start the next pass. PlayInternal reads this after Retire, which comes after us.
             ReachedNaturalEnd = false;
             // Posted before completing, so that it comes before Retire.
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_retired)
-                    return;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (_retired)
+                        return;
 
-                try
-                {
-                    _owner._sessionGuard.TryApply(_generation, () => _owner.IsPlaying.Value = false);
-                }
-                catch (Exception stopEx)
-                {
-                    _owner._logger.LogError(stopEx, "An exception occurred while stopping the playback. ({SceneId})",
-                        _owner._editViewModel.SceneId);
-                }
-            }, DispatcherPriority.Normal);
+                    try
+                    {
+                        _owner._sessionGuard.TryApply(_generation, () => _owner.IsPlaying.Value = false);
+                    }
+                    catch (Exception stopEx)
+                    {
+                        _owner._logger.LogError(
+                            stopEx,
+                            "An exception occurred while stopping the playback. ({SceneId})",
+                            _owner._editViewModel.SceneId
+                        );
+                    }
+                },
+                DispatcherPriority.Normal
+            );
             _tcs.TrySetResult(true);
         }
 

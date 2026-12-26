@@ -30,7 +30,8 @@ public sealed class ModelImportTests
     {
         var source = new ModelSource();
         source.ReadFrom(new Uri(ModelTestFiles.WriteGltf(_root, embeddedTexture: true, binary: binary)));
-        var model = new Model3D(); model.Source.Value = source;
+        var model = new Model3D();
+        model.Source.Value = source;
         var saved = new Uri(Path.Combine(_root, "saved.json"));
         CoreSerializer.StoreToUri(model, saved);
 
@@ -49,7 +50,12 @@ public sealed class ModelImportTests
     public unsafe void Raw_embedded_texture_preserves_bgra_pixels()
     {
         byte* pixels = stackalloc byte[] { 0, 0, 255, 255, 0, 255, 0, 255 };
-        var texture = new Silk.NET.Assimp.Texture { MWidth = 2, MHeight = 1, PcData = (Silk.NET.Assimp.Texel*)pixels };
+        var texture = new Silk.NET.Assimp.Texture
+        {
+            MWidth = 2,
+            MHeight = 1,
+            PcData = (Silk.NET.Assimp.Texel*)pixels,
+        };
         var uri = new Uri(ModelSource.EncodeEmbeddedTexture(&texture));
         using var stream = UriHelper.ResolveStream(uri);
         using var bitmap = Bitmap.FromStream(stream);
@@ -65,7 +71,8 @@ public sealed class ModelImportTests
         string texture = Path.Combine(_root, "albedo.png");
         File.WriteAllText(model, "mtllib material.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl Surface\nf 1 2 3\n");
         File.WriteAllText(material, "newmtl Surface\nKd 1 1 1\nmap_Kd albedo.png\n");
-        using (var bitmap = new Bitmap(2, 2)) bitmap.Save(texture);
+        using (var bitmap = new Bitmap(2, 2))
+            bitmap.Save(texture);
         var source = new ModelSource();
 
         source.ReadFrom(new Uri(model));
@@ -95,7 +102,8 @@ public sealed class ModelImportTests
 
         source.ReadFrom(new Uri(ModelTestFiles.WriteGltf(_root, binary: true, textureUri: "missing.png")));
 
-        var model = new Model3D(); model.Source.Value = source;
+        var model = new Model3D();
+        model.Source.Value = source;
         var material = (PBRMaterial)model.Children.Single().Material.Value!;
         Assert.Multiple(() =>
         {
@@ -110,7 +118,9 @@ public sealed class ModelImportTests
     public void Model3D_LoadsBothMeshesSharingOneMaterial()
     {
         string path = Path.Combine(_root, "shared.obj");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             o Left
             v 0 0 0
             v 1 0 0
@@ -121,7 +131,8 @@ public sealed class ModelImportTests
             f 1 2 3
             o Right
             f 4 5 6
-            """);
+            """
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         Assert.That(source.MeshCount, Is.EqualTo(2));
@@ -137,14 +148,19 @@ public sealed class ModelImportTests
     [Test]
     public void Model3D_UsesEachMeshMaterialInsteadOfItsPositionInTheMeshList()
     {
-        File.WriteAllText(Path.Combine(_root, "colors.mtl"), """
+        File.WriteAllText(
+            Path.Combine(_root, "colors.mtl"),
+            """
             newmtl Red
             Kd 1 0 0
             newmtl Green
             Kd 0 1 0
-            """);
+            """
+        );
         string path = Path.Combine(_root, "colors.obj");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             mtllib colors.mtl
             o GreenTriangle
             v 0 0 0
@@ -158,7 +174,8 @@ public sealed class ModelImportTests
             o RedTriangle
             usemtl Red
             f 4 5 6
-            """);
+            """
+        );
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
 
@@ -166,10 +183,14 @@ public sealed class ModelImportTests
         model.Source.Value = source;
 
         Assert.That(model.Children, Has.Count.EqualTo(2));
-        Assert.That(((PBRMaterial)model.Children[0].Material.Value!).Albedo.Value,
-            Is.EqualTo(Color.FromRgb(0, 255, 0)));
-        Assert.That(((PBRMaterial)model.Children[1].Material.Value!).Albedo.Value,
-            Is.EqualTo(Color.FromRgb(255, 0, 0)));
+        Assert.That(
+            ((PBRMaterial)model.Children[0].Material.Value!).Albedo.Value,
+            Is.EqualTo(Color.FromRgb(0, 255, 0))
+        );
+        Assert.That(
+            ((PBRMaterial)model.Children[1].Material.Value!).Albedo.Value,
+            Is.EqualTo(Color.FromRgb(255, 0, 0))
+        );
     }
 
     [Test]
@@ -181,12 +202,18 @@ public sealed class ModelImportTests
             _root,
             nodes:
             [
-                new { translation = new[] { 10f, 20f, 30f }, rotation = new[] { 0f, 0f, MathF.Sqrt(0.5f), MathF.Sqrt(0.5f) }, children = new[] { 1 } },
+                new
+                {
+                    translation = new[] { 10f, 20f, 30f },
+                    rotation = new[] { 0f, 0f, MathF.Sqrt(0.5f), MathF.Sqrt(0.5f) },
+                    children = new[] { 1 },
+                },
                 new { mesh = 0, scale = new[] { 2f, 3f, 4f } },
-                new { mesh = 0, translation = new[] { -5f, 0f, 0f } }
+                new { mesh = 0, translation = new[] { -5f, 0f, 0f } },
             ],
             roots: [0, 2],
-            normals: true);
+            normals: true
+        );
         var source = new ModelSource();
 
         source.ReadFrom(new Uri(path));
@@ -205,7 +232,11 @@ public sealed class ModelImportTests
     public void ModelSource_MirroredNodesKeepWindingConsistentWithNormals()
     {
         var source = new ModelSource();
-        source.ReadFrom(new Uri(ModelTestFiles.WriteGltf(_root, nodes: [new { mesh = 0, scale = new[] { -1f, 1f, 1f } }], normals: true)));
+        source.ReadFrom(
+            new Uri(
+                ModelTestFiles.WriteGltf(_root, nodes: [new { mesh = 0, scale = new[] { -1f, 1f, 1f } }], normals: true)
+            )
+        );
 
         MeshData mesh = source.GetMeshData(0);
 
@@ -214,8 +245,10 @@ public sealed class ModelImportTests
         Vector3 b = mesh.Vertices[(int)mesh.Indices[1]].Position;
         Vector3 c = mesh.Vertices[(int)mesh.Indices[2]].Position;
         // Beutl asks Assimp for clockwise winding, opposite the supplied normals.
-        Assert.That(Vector3.Dot(Vector3.Normalize(Vector3.Cross(b - a, c - a)), mesh.Vertices[0].Normal),
-            Is.EqualTo(-1f).Within(0.0001f));
+        Assert.That(
+            Vector3.Dot(Vector3.Normalize(Vector3.Cross(b - a, c - a)), mesh.Vertices[0].Normal),
+            Is.EqualTo(-1f).Within(0.0001f)
+        );
     }
 
     [Test]
@@ -245,21 +278,50 @@ public sealed class ModelImportTests
     {
         float[] vertices = [0, 0, 0, 1, 0, 0, 0, 1, 1];
         byte[] buffer = vertices.SelectMany(BitConverter.GetBytes).ToArray();
-        var json = JsonSerializer.SerializeToNode(new
-        {
-            asset = new { version = "2.0" },
-            scene = 0,
-            scenes = new[] { new { nodes = new[] { 0, 1 } } },
-            nodes = new[] { new { mesh = 0 }, new { mesh = 1 } },
-            meshes = new[]
+        var json = JsonSerializer.SerializeToNode(
+            new
             {
-                new { name = first, primitives = new[] { new { attributes = new { POSITION = 0 }, mode = 4 } } },
-                new { name = second, primitives = new[] { new { attributes = new { POSITION = 0 }, mode = 4 } } },
-            },
-            buffers = new[] { new { uri = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer), byteLength = buffer.Length } },
-            bufferViews = new[] { new { buffer = 0, byteOffset = 0, byteLength = 36, target = 34962 } },
-            accessors = new[] { new { bufferView = 0, componentType = 5126, count = 3, type = "VEC3", min = new[] { 0, 0, 0 }, max = new[] { 1, 1, 1 } } },
-        })!;
+                asset = new { version = "2.0" },
+                scene = 0,
+                scenes = new[] { new { nodes = new[] { 0, 1 } } },
+                nodes = new[] { new { mesh = 0 }, new { mesh = 1 } },
+                meshes = new[]
+                {
+                    new { name = first, primitives = new[] { new { attributes = new { POSITION = 0 }, mode = 4 } } },
+                    new { name = second, primitives = new[] { new { attributes = new { POSITION = 0 }, mode = 4 } } },
+                },
+                buffers = new[]
+                {
+                    new
+                    {
+                        uri = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer),
+                        byteLength = buffer.Length,
+                    },
+                },
+                bufferViews = new[]
+                {
+                    new
+                    {
+                        buffer = 0,
+                        byteOffset = 0,
+                        byteLength = 36,
+                        target = 34962,
+                    },
+                },
+                accessors = new[]
+                {
+                    new
+                    {
+                        bufferView = 0,
+                        componentType = 5126,
+                        count = 3,
+                        type = "VEC3",
+                        min = new[] { 0, 0, 0 },
+                        max = new[] { 1, 1, 1 },
+                    },
+                },
+            }
+        )!;
         string path = Path.Combine(directory, "named.gltf");
         File.WriteAllText(path, json.ToJsonString());
         return path;
@@ -269,7 +331,15 @@ public sealed class ModelImportTests
     public void Model3D_SaveAndReopenKeepsWorldPositionsWithoutApplyingTheTransformAgain()
     {
         var source = new ModelSource();
-        source.ReadFrom(new Uri(ModelTestFiles.WriteGltf(_root, nodes: [new { mesh = 0, translation = new[] { 5f, 0f, 0f } }], normals: true)));
+        source.ReadFrom(
+            new Uri(
+                ModelTestFiles.WriteGltf(
+                    _root,
+                    nodes: [new { mesh = 0, translation = new[] { 5f, 0f, 0f } }],
+                    normals: true
+                )
+            )
+        );
         var model = new Model3D();
         model.Source.Value = source;
         var uri = new Uri(Path.Combine(_root, "model.json"));
@@ -290,13 +360,14 @@ public sealed class ModelImportTests
         Assert.That(child.Scale.Value, Is.EqualTo(Vector3.One));
     }
 
-
     [Test]
     public void Gltf_mask_with_double_sided_keeps_base_color_alpha_and_file_cutoff()
     {
-        Material3D material = ImportGltfMaterial("""
+        Material3D material = ImportGltfMaterial(
+            """
             {"alphaMode":"MASK","alphaCutoff":0.3,"doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[0.2,0.4,0.6,0.4]}}
-            """);
+            """
+        );
 
         Assert.That(material, Is.TypeOf<PBRMaterial>());
         var pbr = (PBRMaterial)material;
@@ -330,8 +401,12 @@ public sealed class ModelImportTests
     public void Gltf_mask_with_a_base_color_alpha_at_the_cutoff_stays_visible(string alpha)
     {
         var pbr = (PBRMaterial)ImportGltfMaterial(
-            "{\"alphaMode\":\"MASK\",\"alphaCutoff\":" + alpha
-            + ",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1," + alpha + "]}}");
+            "{\"alphaMode\":\"MASK\",\"alphaCutoff\":"
+                + alpha
+                + ",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,"
+                + alpha
+                + "]}}"
+        );
         using var resource = (PBRMaterial.Resource)pbr.ToResource(CompositionContext.Default);
 
         Assert.That(resource.IsInvisible, Is.False);
@@ -340,9 +415,11 @@ public sealed class ModelImportTests
     [Test]
     public void Gltf_mask_without_a_cutoff_defaults_to_half()
     {
-        Material3D material = ImportGltfMaterial("""
+        Material3D material = ImportGltfMaterial(
+            """
             {"alphaMode":"MASK","pbrMetallicRoughness":{"baseColorFactor":[1,1,1,0.4]}}
-            """);
+            """
+        );
 
         Assert.That(material, Is.TypeOf<PBRMaterial>());
         var pbr = (PBRMaterial)material;
@@ -360,7 +437,8 @@ public sealed class ModelImportTests
             """
             {"alphaMode":"BLEND","pbrMetallicRoughness":{"baseColorFactor":[0.2,0.4,0.6,0.4],"roughnessFactor":0.25,"baseColorTexture":{"index":0}}}
             """,
-            embeddedTexture: true);
+            embeddedTexture: true
+        );
 
         Assert.That(material, Is.TypeOf<TransparentMaterial>());
         var transparent = (TransparentMaterial)material;
@@ -376,9 +454,11 @@ public sealed class ModelImportTests
     [Test]
     public void Gltf_blend_with_an_opaque_base_color_imports_as_pbr_with_half_cutoff()
     {
-        Material3D material = ImportGltfMaterial("""
+        Material3D material = ImportGltfMaterial(
+            """
             {"alphaMode":"BLEND","pbrMetallicRoughness":{"baseColorFactor":[0.2,0.4,0.6,1.0]}}
-            """);
+            """
+        );
 
         Assert.That(material, Is.TypeOf<PBRMaterial>());
         var pbr = (PBRMaterial)material;
@@ -397,8 +477,11 @@ public sealed class ModelImportTests
     [TestCase("BLEND", false)]
     public void Gltf_two_sided_flag_sets_double_sided_on_pbr_materials(string alphaMode, bool twoSided)
     {
-        string materialJson = "{\"alphaMode\":\"" + alphaMode
-            + "\",\"doubleSided\":" + (twoSided ? "true" : "false")
+        string materialJson =
+            "{\"alphaMode\":\""
+            + alphaMode
+            + "\",\"doubleSided\":"
+            + (twoSided ? "true" : "false")
             + ",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1]}}";
 
         Material3D material = ImportGltfMaterial(materialJson);
@@ -411,7 +494,8 @@ public sealed class ModelImportTests
     [TestCase(false)]
     public void Gltf_blend_two_sided_flag_sets_double_sided_on_transparent_materials(bool twoSided)
     {
-        string materialJson = "{\"alphaMode\":\"BLEND\",\"doubleSided\":"
+        string materialJson =
+            "{\"alphaMode\":\"BLEND\",\"doubleSided\":"
             + (twoSided ? "true" : "false")
             + ",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.2,0.4,0.6,0.4]}}";
 
@@ -424,12 +508,14 @@ public sealed class ModelImportTests
     [Test]
     public void Obj_with_translucent_opacity_imports_as_transparent_with_roughness_and_color_map()
     {
-        Material3D material = ImportObj("""
+        Material3D material = ImportObj(
+            """
             newmtl Surface
             Kd 0.2 0.4 0.6
             d 0.5
             map_Kd albedo.png
-            """);
+            """
+        );
 
         Assert.That(material, Is.TypeOf<TransparentMaterial>());
         var transparent = (TransparentMaterial)material;
@@ -445,11 +531,13 @@ public sealed class ModelImportTests
     [TestCase(1f)]
     public void Obj_with_opaque_opacity_imports_as_pbr_with_an_opaque_albedo(float opacity)
     {
-        Material3D material = ImportObj($"""
+        Material3D material = ImportObj(
+            $"""
             newmtl Surface
             Kd 0.2 0.4 0.6
             d {opacity.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}
-            """);
+            """
+        );
 
         Assert.That(material, Is.TypeOf<PBRMaterial>());
         var pbr = (PBRMaterial)material;
@@ -477,14 +565,17 @@ public sealed class ModelImportTests
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "surface.mtl"), mtl);
         string path = Path.Combine(directory, "model.obj");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             mtllib surface.mtl
             v 0 0 0
             v 1 0 0
             v 0 1 0
             usemtl Surface
             f 1 2 3
-            """);
+            """
+        );
         using (var bitmap = new Bitmap(2, 2))
         {
             bitmap.GetPixelSpan().Fill(255);
@@ -501,10 +592,13 @@ public sealed class ModelImportTests
     {
         Assert.That(mesh.Vertices, Has.Length.EqualTo(expected.Length));
         foreach (Vector3 point in expected)
-            Assert.That(mesh.Vertices.Any(vertex => Vector3.Distance(vertex.Position, point) < 0.0001f), Is.True,
-                $"Expected transformed vertex {point}.");
+            Assert.That(
+                mesh.Vertices.Any(vertex => Vector3.Distance(vertex.Position, point) < 0.0001f),
+                Is.True,
+                $"Expected transformed vertex {point}."
+            );
     }
 
-    private static void AssertVector(Vector3 actual, Vector3 expected)
-        => Assert.That(Vector3.Distance(actual, expected), Is.LessThan(0.0001f));
+    private static void AssertVector(Vector3 actual, Vector3 expected) =>
+        Assert.That(Vector3.Distance(actual, expected), Is.LessThan(0.0001f));
 }

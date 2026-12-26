@@ -15,7 +15,8 @@ public static class ElementRecoveryService
     {
         ArgumentNullException.ThrowIfNull(element);
         ArgumentNullException.ThrowIfNull(history);
-        if (SceneRecovery.TryResumeElementPersistence(element) is not { } suppression) return false;
+        if (SceneRecovery.TryResumeElementPersistence(element) is not { } suppression)
+            return false;
 
         try
         {
@@ -25,7 +26,8 @@ public static class ElementRecoveryService
                 {
                     suppression.WasReinstated = true;
                     element.SuppressedStorageSource = suppression;
-                });
+                }
+            );
         }
         catch
         {

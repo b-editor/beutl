@@ -34,8 +34,9 @@ public sealed class DelayAnimationEffectProxyContextTests
         using (var effectContext = new FilterEffectContext(new Rect(0, 0, 200, 100)))
         {
             effectContext.ApplyTransactional(resource);
-            ((IFEItem_Custom)effectContext.GetOrderedItems().Single()).Accepts(new CustomFilterEffectContext(
-                targets, new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)));
+            ((IFEItem_Custom)effectContext.GetOrderedItems().Single()).Accepts(
+                new CustomFilterEffectContext(targets, new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary))
+            );
         }
         var delayed = (BlendEffect.Resource)resource.DelayedResources.Single();
         Assert.That(delayed.EvaluationContext!.Conditions, Is.SameAs(composition.Conditions));
@@ -43,7 +44,12 @@ public sealed class DelayAnimationEffectProxyContextTests
         var delayedText = (TextBlock.Resource)brush.Drawable!;
         Assert.That(() => delayedText.Measure(new Size(200, 100)), Throws.Nothing);
 
-        var rectangle = new RectShape { Width = { Value = 200 }, Height = { Value = 100 }, FilterEffect = { Value = delay } };
+        var rectangle = new RectShape
+        {
+            Width = { Value = 200 },
+            Height = { Value = 100 },
+            FilterEffect = { Value = delay },
+        };
         RenderThread.Dispatcher.Invoke(() =>
         {
             using Renderer renderer = RendererTestSupport.CreateCpuRenderer(200, 100);
@@ -80,8 +86,8 @@ public sealed class DelayAnimationEffectProxyContextTests
     public void Resource_BumpsVersionWhenProxyPreferenceChanges()
     {
         var effect = new DelayAnimationEffect();
-        var resource = (DelayAnimationEffect.Resource)effect.ToResource(
-            new CompositionContext(MediaTime.Zero) { PreferProxy = false });
+        var resource = (DelayAnimationEffect.Resource)
+            effect.ToResource(new CompositionContext(MediaTime.Zero) { PreferProxy = false });
         int before = resource.Version;
 
         bool versionBumped = false;

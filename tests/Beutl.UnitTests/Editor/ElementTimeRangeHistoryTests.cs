@@ -29,9 +29,14 @@ public class ElementTimeRangeHistoryTests
         element.ZIndex.Value = 2;
         harness.History.Commit("Move");
 
-        Assert.That(harness.History.PeekUndo()!.Operations.Select(o => (o as IUpdatePropertyValueOperation)?.Object),
-            Is.EqualTo(new[] { element, element }));
-        Assert.That(inner.TimeRange.Value, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2))));
+        Assert.That(
+            harness.History.PeekUndo()!.Operations.Select(o => (o as IUpdatePropertyValueOperation)?.Object),
+            Is.EqualTo(new[] { element, element })
+        );
+        Assert.That(
+            inner.TimeRange.Value,
+            Is.EqualTo(new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2)))
+        );
         Assert.That(harness.History.Undo(), Is.True);
         Assert.Multiple(() =>
         {

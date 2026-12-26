@@ -8,7 +8,13 @@ internal interface ISpeedMappedProcessor
 
     void TrackPassthrough(AudioProcessContext context, int sampleCount);
 
-    AudioBuffer ProcessBuffer(AudioProcessContext context, float speed, int expectedOut, bool draining, bool forceReanchor);
+    AudioBuffer ProcessBuffer(
+        AudioProcessContext context,
+        float speed,
+        int expectedOut,
+        bool draining,
+        bool forceReanchor
+    );
 
     AudioBuffer ProcessBufferWithVariableSpeed(
         AudioProcessContext context,
@@ -16,7 +22,8 @@ internal interface ISpeedMappedProcessor
         int expectedOut,
         double sourceStartSeconds,
         bool draining,
-        bool forceReanchor);
+        bool forceReanchor
+    );
 }
 
 // The processing SpeedNode and TimeStretchNode share; they differ only in the speed mapping, the
@@ -25,7 +32,8 @@ internal sealed class SpeedMappedProcessing<TProcessor>(
     AudioNode owner,
     AudioSpeedMapping mapping,
     Func<int, int, TProcessor> createProcessor,
-    bool roundSampleClock)
+    bool roundSampleClock
+)
     where TProcessor : class, ISpeedMappedProcessor
 {
     private TProcessor? _processor;
@@ -45,7 +53,12 @@ internal sealed class SpeedMappedProcessing<TProcessor>(
         if (!draining)
             mapping.BeginWindow(context);
         bool upstreamChanged = AudioSourceStream.UpstreamChangedAndCapture(owner, ref _upstreamSnapshot);
-        if (_processor is null || _lastSampleRate != context.SampleRate || _lastChannelCount != channelCount || upstreamChanged)
+        if (
+            _processor is null
+            || _lastSampleRate != context.SampleRate
+            || _lastChannelCount != channelCount
+            || upstreamChanged
+        )
         {
             _processor = createProcessor(context.SampleRate, channelCount);
             _lastChannelCount = channelCount;
@@ -60,7 +73,13 @@ internal sealed class SpeedMappedProcessing<TProcessor>(
         return result;
     }
 
-    private AudioBuffer ProcessStaticSpeed(TProcessor processor, AudioProcessContext context, int expectedOut, bool draining, bool forceReanchor)
+    private AudioBuffer ProcessStaticSpeed(
+        TProcessor processor,
+        AudioProcessContext context,
+        int expectedOut,
+        bool draining,
+        bool forceReanchor
+    )
     {
         float speed = mapping.StaticSpeed;
         if (Math.Abs(speed - 1f) < float.Epsilon && (!draining || processor.CanPassThroughDrain))
@@ -72,7 +91,13 @@ internal sealed class SpeedMappedProcessing<TProcessor>(
         return processor.ProcessBuffer(context, speed, expectedOut, draining, forceReanchor);
     }
 
-    private AudioBuffer ProcessAnimatedSpeed(TProcessor processor, AudioProcessContext context, int expectedOut, bool draining, bool forceReanchor)
+    private AudioBuffer ProcessAnimatedSpeed(
+        TProcessor processor,
+        AudioProcessContext context,
+        int expectedOut,
+        bool draining,
+        bool forceReanchor
+    )
     {
         double sourceStart = mapping.MapOutputTimeToSource(context.TimeRange.Start).ToSeconds();
         double[] rented = ArrayPool<double>.Shared.Rent(expectedOut);
@@ -80,7 +105,14 @@ internal sealed class SpeedMappedProcessing<TProcessor>(
         {
             Span<double> speeds = rented.AsSpan(0, expectedOut);
             mapping.FillSpeedCurve(context, speeds, draining, roundSampleClock);
-            return processor.ProcessBufferWithVariableSpeed(context, speeds, expectedOut, sourceStart, draining, forceReanchor);
+            return processor.ProcessBufferWithVariableSpeed(
+                context,
+                speeds,
+                expectedOut,
+                sourceStart,
+                draining,
+                forceReanchor
+            );
         }
         finally
         {

@@ -27,7 +27,12 @@ internal sealed class SceneInItsOwnWindow
     private readonly ReactivePropertySlim<EditorTabItem?> _tab;
     private readonly ReactivePropertySlim<SceneInItsOwnWindowState> _state = new(SceneInItsOwnWindowState.Shown);
 
-    internal SceneInItsOwnWindow(string projectFile, string sceneFile, EditorTabItem tab, SavedSceneWindow? saved = null)
+    internal SceneInItsOwnWindow(
+        string projectFile,
+        string sceneFile,
+        EditorTabItem tab,
+        SavedSceneWindow? saved = null
+    )
     {
         ProjectFile = projectFile;
         SceneFile = sceneFile;
@@ -79,9 +84,11 @@ internal sealed class SceneInItsOwnWindow
 public sealed partial class EditorService
 {
     private readonly List<SceneInItsOwnWindow> _detachedScenes = [];
+
     // The tabs that windows of their own show, for what follows whether an editor is on the screen.
     private readonly ReactivePropertySlim<ImmutableArray<EditorTabItem>> _detachedOnScreen = new([]);
     private readonly Subject<Unit> _detachedScenesChanged = new();
+
     // The scenes the main window has shown, the last one last, so that it can show the one before again.
     private readonly List<EditorTabItem> _selectionHistory = [];
     private bool _settledRefreshPosted;
@@ -109,33 +116,33 @@ public sealed partial class EditorService
     }
 
     // The scene in a window of its own whose tab this is, open or put aside.
-    internal SceneInItsOwnWindow? FindDetached(EditorTabItem tab)
-        => _detachedScenes.Find(scene => ReferenceEquals(scene.Tab.Value, tab));
+    internal SceneInItsOwnWindow? FindDetached(EditorTabItem tab) =>
+        _detachedScenes.Find(scene => ReferenceEquals(scene.Tab.Value, tab));
 
-    internal SceneInItsOwnWindow? FindDetached(IEditorContext editor)
-        => _detachedScenes.Find(scene => ReferenceEquals(scene.Tab.Value?.Context.Value, editor));
+    internal SceneInItsOwnWindow? FindDetached(IEditorContext editor) =>
+        _detachedScenes.Find(scene => ReferenceEquals(scene.Tab.Value?.Context.Value, editor));
 
     internal bool IsDetached(EditorTabItem tab) => FindDetached(tab) is not null;
 
     // The window that shows editor: its own while it is on the screen, and the main window otherwise.
-    internal Window? WindowOf(IEditorContext editor)
-        => FindDetached(editor) is { State.Value: SceneInItsOwnWindowState.Shown, Window: { } window } ? window : Window;
+    internal Window? WindowOf(IEditorContext editor) =>
+        FindDetached(editor) is { State.Value: SceneInItsOwnWindowState.Shown, Window: { } window } ? window : Window;
 
     // The scenes that the main window shows itself. It always keeps one of them.
-    private IEnumerable<EditorTabItem> OwnSceneTabs
-        => _tabItems.Where(tab => tab.Context.Value is EditViewModel && !IsDetached(tab));
+    private IEnumerable<EditorTabItem> OwnSceneTabs =>
+        _tabItems.Where(tab => tab.Context.Value is EditViewModel && !IsDetached(tab));
 
     // Whether tab can go to a window of its own: a scene of the open project, which the main window has and is not the last
     // one it has.
-    internal bool CanDetach(EditorTabItem? tab)
-        => OpenSceneWindow is not null
-           && tab is { Context.Value: EditViewModel { IsDisposingOrDisposed: false, Scene: { } scene } }
-           && _tabItems.Contains(tab)
-           && !IsDetached(tab)
-           && ActiveWorkspace.Value.ProjectFile is not null
-           && scene.FindHierarchicalParent<Project>() is { } project
-           && project.Items.Contains(scene)
-           && OwnSceneTabs.Any(other => !ReferenceEquals(other, tab));
+    internal bool CanDetach(EditorTabItem? tab) =>
+        OpenSceneWindow is not null
+        && tab is { Context.Value: EditViewModel { IsDisposingOrDisposed: false, Scene: { } scene } }
+        && _tabItems.Contains(tab)
+        && !IsDetached(tab)
+        && ActiveWorkspace.Value.ProjectFile is not null
+        && scene.FindHierarchicalParent<Project>() is { } project
+        && project.Items.Contains(scene)
+        && OwnSceneTabs.Any(other => !ReferenceEquals(other, tab));
 
     // Shows tab in a window of its own, and the main window the scene it showed before. Null when it cannot go.
     internal SceneInItsOwnWindow? Detach(EditorTabItem tab) => Detach(tab, saved: null);
@@ -144,9 +151,11 @@ public sealed partial class EditorService
     private SceneInItsOwnWindow? Detach(EditorTabItem tab, SavedSceneWindow? saved)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (!CanDetach(tab)
+        if (
+            !CanDetach(tab)
             || ActiveWorkspace.Value.ProjectFile is not { } projectFile
-            || tab.FilePath.Value is not { } sceneFile)
+            || tab.FilePath.Value is not { } sceneFile
+        )
         {
             return null;
         }
@@ -232,8 +241,8 @@ public sealed partial class EditorService
 
     // The scenes of the project at projectFile that have windows of their own: on the screen, hidden with the project, or
     // waiting for their new tab.
-    internal IEnumerable<SceneInItsOwnWindow> DetachedScenesOf(string projectFile)
-        => _detachedScenes.Where(scene => FilePathComparison.AreSameCanonicalPath(scene.ProjectFile, projectFile));
+    internal IEnumerable<SceneInItsOwnWindow> DetachedScenesOf(string projectFile) =>
+        _detachedScenes.Where(scene => FilePathComparison.AreSameCanonicalPath(scene.ProjectFile, projectFile));
 
     // Opens again the windows that scenes of project, the active one, had when it last closed (#5306). The main window shows
     // selected, the scene it opened on, which never leaves it. Without one, the main window keeps the first scene of the
@@ -242,11 +251,13 @@ public sealed partial class EditorService
     internal void RestoreSceneWindows(Project project, ProjectItem? selected, IReadOnlyList<SavedSceneWindow> saved)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (saved.Count == 0
+        if (
+            saved.Count == 0
             || OpenSceneWindow is null
             || ActiveWorkspace.Value.ProjectFile is not { } projectFile
             || project.Uri is not { IsFile: true } projectUri
-            || !ActiveWorkspace.Value.IsAt(projectUri.LocalPath))
+            || !ActiveWorkspace.Value.IsAt(projectUri.LocalPath)
+        )
         {
             return;
         }
@@ -254,13 +265,22 @@ public sealed partial class EditorService
         var restoring = new List<(EditorTabItem Tab, SavedSceneWindow Saved)>();
         foreach (SavedSceneWindow window in saved)
         {
-            if (project.Items.FirstOrDefault(candidate => candidate.Uri is { IsFile: true } uri
-                    && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, window.SceneFile)) is not { } item
+            if (
+                project.Items.FirstOrDefault(candidate =>
+                    candidate.Uri is { IsFile: true } uri
+                    && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, window.SceneFile)
+                )
+                    is not { } item
                 || !TryGetTabItem(item, out EditorTabItem? tab)
                 || restoring.Exists(other => ReferenceEquals(other.Tab, tab))
-                || DetachedScenesOf(projectFile).Any(scene => FilePathComparison.AreSameCanonicalPath(scene.SceneFile, window.SceneFile)))
+                || DetachedScenesOf(projectFile)
+                    .Any(scene => FilePathComparison.AreSameCanonicalPath(scene.SceneFile, window.SceneFile))
+            )
             {
-                _logger.LogInformation("Did not open the window of a scene again, as it is not in its project or has one. File: {File}", window.SceneFile);
+                _logger.LogInformation(
+                    "Did not open the window of a scene again, as it is not in its project or has one. File: {File}",
+                    window.SceneFile
+                );
                 continue;
             }
 
@@ -269,11 +289,12 @@ public sealed partial class EditorService
 
         bool IsRestoring(EditorTabItem tab) => restoring.Exists(other => ReferenceEquals(other.Tab, tab));
         // The scenes that the main window has, in the order of the project.
-        IEnumerable<EditorTabItem> own = project.Items
-            .Select(item => TryGetTabItem(item, out EditorTabItem? tab) ? tab : null)
+        IEnumerable<EditorTabItem> own = project
+            .Items.Select(item => TryGetTabItem(item, out EditorTabItem? tab) ? tab : null)
             .OfType<EditorTabItem>()
             .Where(tab => !IsDetached(tab));
-        EditorTabItem? kept = selected is not null && TryGetTabItem(selected, out EditorTabItem? selectedTab) ? selectedTab : null;
+        EditorTabItem? kept =
+            selected is not null && TryGetTabItem(selected, out EditorTabItem? selectedTab) ? selectedTab : null;
         if (kept is null && own.All(IsRestoring))
             kept = own.FirstOrDefault();
 
@@ -386,11 +407,14 @@ public sealed partial class EditorService
             return;
 
         _settledRefreshPosted = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _settledRefreshPosted = false;
-            RefreshDetachedScenes(settled: true);
-        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _settledRefreshPosted = false;
+                RefreshDetachedScenes(settled: true);
+            },
+            DispatcherPriority.Background
+        );
     }
 
     // The main window shows a scene of its own whenever it has one, and gets one back when the scenes it had are gone.
@@ -427,8 +451,11 @@ public sealed partial class EditorService
     {
         foreach (EditorWorkspace workspace in Workspaces)
         {
-            if (workspace.InactiveTabs is { } tabs && workspace.IsAt(scene.ProjectFile)
-                && tabs.Items.FirstOrDefault(tab => IsOfFile(tab, scene.SceneFile)) is { } found)
+            if (
+                workspace.InactiveTabs is { } tabs
+                && workspace.IsAt(scene.ProjectFile)
+                && tabs.Items.FirstOrDefault(tab => IsOfFile(tab, scene.SceneFile)) is { } found
+            )
             {
                 return found;
             }
@@ -438,15 +465,18 @@ public sealed partial class EditorService
     }
 
     // The name first, which is cheap and tells most scenes apart before the comparison that reads the disk.
-    private static bool IsOfFile(EditorTabItem tab, string file)
-        => tab.Context.Value is not null
-           && tab.FilePath.Value is { } path
-           && string.Equals(Path.GetFileName(path), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
-           && FilePathComparison.AreSameCanonicalPath(path, file);
+    private static bool IsOfFile(EditorTabItem tab, string file) =>
+        tab.Context.Value is not null
+        && tab.FilePath.Value is { } path
+        && string.Equals(Path.GetFileName(path), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+        && FilePathComparison.AreSameCanonicalPath(path, file);
 
     private void RefreshOnScreen()
     {
-        ImmutableArray<EditorTabItem> shown = [.. _detachedScenes.Select(static scene => scene.ShownTab).OfType<EditorTabItem>()];
+        ImmutableArray<EditorTabItem> shown =
+        [
+            .. _detachedScenes.Select(static scene => scene.ShownTab).OfType<EditorTabItem>(),
+        ];
         if (!shown.SequenceEqual(_detachedOnScreen.Value))
             _detachedOnScreen.Value = shown;
     }

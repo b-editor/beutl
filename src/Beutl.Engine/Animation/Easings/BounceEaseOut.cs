@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Runtime.CompilerServices;
-
 using Beutl.Language;
 
 namespace Beutl.Animation.Easings;

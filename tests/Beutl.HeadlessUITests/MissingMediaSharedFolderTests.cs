@@ -61,15 +61,24 @@ public partial class MissingMediaTests
                 Assert.That(viewModel.IsEmpty.Value, Is.False);
                 Assert.That(viewModel.RowCount.Value, Is.EqualTo(2));
                 // The folder's two files and the other file are all missing.
-                Assert.That(viewModel.Summary.Value, Is.EqualTo(string.Format(MissingMediaStrings.CandidateSummary, 3, 0, 0, 0)));
+                Assert.That(
+                    viewModel.Summary.Value,
+                    Is.EqualTo(string.Format(MissingMediaStrings.CandidateSummary, 3, 0, 0, 0))
+                );
             });
 
             var view = new MissingMediaView { DataContext = viewModel };
-            var window = new Window { Content = view, Width = 360, Height = 600 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 360,
+                Height = 600,
+            };
             var folder = new Mock<IStorageFolder>();
             folder.Setup(item => item.Path).Returns(new Uri(moved));
             var storage = new Mock<IStorageProvider>();
-            storage.Setup(provider => provider.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
+            storage
+                .Setup(provider => provider.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
                 .ReturnsAsync(() => new[] { folder.Object });
             TestStorageProviderFactory.SetProvider(window, storage.Object);
             try
@@ -79,33 +88,63 @@ public partial class MissingMediaTests
                 viewModel.UseAllCandidates();
                 Assert.That(viewModel.FolderRows, Has.Count.EqualTo(1));
                 MissingMediaFolderRowViewModel folderRow = viewModel.FolderRows.Single();
-                Border rowView = view.GetVisualDescendants().OfType<Border>()
+                Border rowView = view.GetVisualDescendants()
+                    .OfType<Border>()
                     .Single(border => border.Name == "MissingMediaFolderRow");
-                Button chooseFolder = rowView.GetVisualDescendants().OfType<Button>()
+                Button chooseFolder = rowView
+                    .GetVisualDescendants()
+                    .OfType<Button>()
                     .Single(button => button.Name == "ChooseFolderButton");
                 Assert.Multiple(() =>
                 {
                     Assert.That(chooseFolder.DataContext, Is.SameAs(folderRow));
-                    Assert.That(rowView.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "footage"), Is.True);
-                    Assert.That(rowView.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == MissingMediaStrings.FolderNotOnThisComputer), Is.True);
-                    Assert.That(rowView.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == MissingMediaStrings.FilesCount.Replace("{0}", "2")), Is.True);
+                    Assert.That(
+                        rowView.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "footage"),
+                        Is.True
+                    );
+                    Assert.That(
+                        rowView
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text => text.Text == MissingMediaStrings.FolderNotOnThisComputer),
+                        Is.True
+                    );
+                    Assert.That(
+                        rowView
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text => text.Text == MissingMediaStrings.FilesCount.Replace("{0}", "2")),
+                        Is.True
+                    );
                 });
 
                 chooseFolder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.FolderRows.Count == 0 && !viewModel.IsBusy.Value);
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                    viewModel.FolderRows.Count == 0 && !viewModel.IsBusy.Value
+                );
                 Assert.Multiple(() =>
                 {
-                    Assert.That(configuration.EditorConfig.SharedMediaFolders["footage"],
-                        Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+                    Assert.That(
+                        configuration.EditorConfig.SharedMediaFolders["footage"],
+                        Is.EqualTo(Path.TrimEndingDirectorySeparator(moved))
+                    );
                     Assert.That(viewModel.Rows.Select(row => row.Name), Is.EqualTo(new[] { "other.png" }));
-                    Assert.That(editor.Scene.Children.Select(element =>
-                            ((SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath),
-                        Is.EquivalentTo(new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png"), otherMissing }));
+                    Assert.That(
+                        editor.Scene.Children.Select(element =>
+                            ((SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath
+                        ),
+                        Is.EquivalentTo(
+                            new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png"), otherMissing }
+                        )
+                    );
                 });
-                storage.Verify(provider => provider.OpenFolderPickerAsync(
-                    It.Is<FolderPickerOpenOptions>(options => !options.AllowMultiple)), Times.Once);
+                storage.Verify(
+                    provider =>
+                        provider.OpenFolderPickerAsync(
+                            It.Is<FolderPickerOpenOptions>(options => !options.AllowMultiple)
+                        ),
+                    Times.Once
+                );
 
                 string replacement = Path.Combine(directory, "replacement.png");
                 File.WriteAllBytes(replacement, s_png);
@@ -120,9 +159,15 @@ public partial class MissingMediaTests
                 });
                 using var folders = SharedMediaFolders.Use(configuration.EditorConfig.CreateSharedMediaFolders());
                 Scene saved = CoreSerializer.RestoreFromUri<Scene>(editor.Scene.Uri!);
-                Assert.That(saved.Children.SelectMany(element => element.Objects).OfType<SourceImage>()
+                Assert.That(
+                    saved
+                        .Children.SelectMany(element => element.Objects)
+                        .OfType<SourceImage>()
                         .Select(source => source.Source.Value!.Uri.LocalPath),
-                    Is.EquivalentTo(new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png"), replacement }));
+                    Is.EquivalentTo(
+                        new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png"), replacement }
+                    )
+                );
             }
             finally
             {
@@ -133,7 +178,8 @@ public partial class MissingMediaTests
         {
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
         }
     }
 
@@ -143,7 +189,8 @@ public partial class MissingMediaTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-row-clone-").FullName;
         try
         {
@@ -159,7 +206,8 @@ public partial class MissingMediaTests
                         AddImageElement(scene, Path.Combine(footage, "logo.png"));
                 },
                 gitOrigin: origin,
-                listedRemote: origin);
+                listedRemote: origin
+            );
             using var viewModel = new MissingMediaViewModel(fixture.Editor);
             MissingMediaFolderRowViewModel folder = viewModel.FolderRows.Single();
             Assert.Multiple(() =>
@@ -173,16 +221,26 @@ public partial class MissingMediaTests
             Assert.That(destination, Is.EqualTo(Path.TrimEndingDirectorySeparator(fixture.Footage)));
 
             var view = new MissingMediaView { DataContext = viewModel };
-            var window = new Window { Content = view, Width = 360, Height = 600 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 360,
+                Height = 600,
+            };
             try
             {
                 window.Show();
                 HeadlessTestHelpers.Render(3);
-                Border rowView = view.GetVisualDescendants().OfType<Border>()
+                Border rowView = view.GetVisualDescendants()
+                    .OfType<Border>()
                     .Single(border => border.Name == "MissingMediaFolderRow");
-                DropDownButton cloneFolder = rowView.GetVisualDescendants().OfType<DropDownButton>()
+                DropDownButton cloneFolder = rowView
+                    .GetVisualDescendants()
+                    .OfType<DropDownButton>()
                     .Single(button => button.Name == "CloneFolderButton");
-                Button chooseFolder = rowView.GetVisualDescendants().OfType<Button>()
+                Button chooseFolder = rowView
+                    .GetVisualDescendants()
+                    .OfType<Button>()
                     .Single(button => button.Name == "ChooseFolderButton");
                 Assert.Multiple(() =>
                 {
@@ -190,43 +248,60 @@ public partial class MissingMediaTests
                     Assert.That(chooseFolder.IsEffectivelyVisible, Is.True);
                     Assert.That(cloneFolder.Bounds.Height, Is.GreaterThan(0));
                     Assert.That(chooseFolder.Bounds.Height, Is.GreaterThan(0));
-                    Assert.That(cloneFolder.Bounds.Height, Is.EqualTo(chooseFolder.Bounds.Height),
-                        $"CloneFolderButton={cloneFolder.Bounds.Height:0.##}, ChooseFolderButton={chooseFolder.Bounds.Height:0.##}");
+                    Assert.That(
+                        cloneFolder.Bounds.Height,
+                        Is.EqualTo(chooseFolder.Bounds.Height),
+                        $"CloneFolderButton={cloneFolder.Bounds.Height:0.##}, ChooseFolderButton={chooseFolder.Bounds.Height:0.##}"
+                    );
                 });
                 var menu = (FAMenuFlyout)cloneFolder.Flyout!;
                 menu.ShowAt(cloneFolder);
                 HeadlessTestHelpers.Render(3);
                 FAMenuFlyoutItem header = menu.Items.OfType<FAMenuFlyoutItem>().First();
-                FAMenuFlyoutItem[] destinationItems = menu.Items.OfType<FAMenuFlyoutItem>()
-                    .Where(item => item.Tag is string).ToArray();
+                FAMenuFlyoutItem[] destinationItems = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
+                    .Where(item => item.Tag is string)
+                    .ToArray();
                 Assert.Multiple(() =>
                 {
                     Assert.That(cloneFolder.IsEffectivelyVisible, Is.True);
                     Assert.That(cloneFolder.DataContext, Is.SameAs(folder));
-                    Assert.That(cloneFolder.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == MissingMediaStrings.CloneFolder), Is.True);
+                    Assert.That(
+                        cloneFolder
+                            .GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .Any(text => text.Text == MissingMediaStrings.CloneFolder),
+                        Is.True
+                    );
                     Assert.That(chooseFolder.IsEffectivelyVisible, Is.True);
                     Assert.That(header.Text, Is.EqualTo(Strings.SharedMediaFolder_DownloadTo));
                     Assert.That(header.IsEnabled, Is.False);
                     Assert.That(destinationItems.Select(item => item.Tag), Is.EqualTo(destinations));
-                    Assert.That(destinationItems.Select(item => item.Text),
-                        Is.EqualTo(SharedMediaDownloadMenu.FormatDestinations(destinations)));
-                    Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Last().Text,
-                        Is.EqualTo(Strings.SharedMediaFolder_DownloadElsewhere));
+                    Assert.That(
+                        destinationItems.Select(item => item.Text),
+                        Is.EqualTo(SharedMediaDownloadMenu.FormatDestinations(destinations))
+                    );
+                    Assert.That(
+                        menu.Items.OfType<FAMenuFlyoutItem>().Last().Text,
+                        Is.EqualTo(Strings.SharedMediaFolder_DownloadElsewhere)
+                    );
                 });
 
                 FAMenuFlyoutItem chosen = destinationItems.Single(item => Equals(item.Tag, destination));
                 chosen.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => Directory.Exists(destination)
+                    () =>
+                        Directory.Exists(destination)
                         && File.Exists(Path.Combine(destination, "logo.png"))
                         && viewModel.FolderRows.Count == 0
                         && !viewModel.IsBusy.Value,
                     TimeSpan.FromSeconds(30),
-                    "The row did not clone the folder.");
+                    "The row did not clone the folder."
+                );
                 HeadlessTestHelpers.Settle();
-                IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor)
-                    .FindMissingMediaAsync(CancellationToken.None);
+                IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor).FindMissingMediaAsync(
+                    CancellationToken.None
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(File.ReadAllBytes(Path.Combine(destination, "logo.png")), Is.EqualTo(Png));
@@ -235,8 +310,10 @@ public partial class MissingMediaTests
                     Assert.That(viewModel.FolderRows, Is.Empty);
                     Assert.That(missing, Is.Empty);
                     Assert.That(Service.Current.GetRemote("footage"), Is.EqualTo(origin));
-                    Assert.That(TestShell.Configuration.EditorConfig.SharedMediaFolders["footage"],
-                        Is.EqualTo(destination));
+                    Assert.That(
+                        TestShell.Configuration.EditorConfig.SharedMediaFolders["footage"],
+                        Is.EqualTo(destination)
+                    );
                 });
                 menu.Hide();
             }

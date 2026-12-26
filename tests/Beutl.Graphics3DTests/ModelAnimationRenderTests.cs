@@ -51,10 +51,8 @@ public sealed class ModelAnimationRenderTests
 
         LinearImage atStart = RenderScene(scene, MediaTime.Zero);
         LinearImage later = RenderScene(scene, MediaTime.FromSeconds(1));
-        string startPath = Path.Combine(
-            Path.GetTempPath(), "beutl-graphics3d-captures", "model-animation-t0.png");
-        string laterPath = Path.Combine(
-            Path.GetTempPath(), "beutl-graphics3d-captures", "model-animation-t1.png");
+        string startPath = Path.Combine(Path.GetTempPath(), "beutl-graphics3d-captures", "model-animation-t0.png");
+        string laterPath = Path.Combine(Path.GetTempPath(), "beutl-graphics3d-captures", "model-animation-t1.png");
         GoldenImage.SavePng(startPath, atStart);
         GoldenImage.SavePng(laterPath, later);
         TestContext.Out.WriteLine($"Saved render: {startPath}");
@@ -64,7 +62,8 @@ public sealed class ModelAnimationRenderTests
         (int laterCount, float laterCentroid) = RedCentroid(later);
         float center = atStart.Width / 2f;
         TestContext.Out.WriteLine(
-            $"Red pixels start={startCount} centroid={startCentroid:F1}, later={laterCount} centroid={laterCentroid:F1}");
+            $"Red pixels start={startCount} centroid={startCentroid:F1}, later={laterCount} centroid={laterCentroid:F1}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(startCount, Is.GreaterThan(30));
@@ -130,12 +129,14 @@ public sealed class ModelAnimationRenderTests
             NearPlane = { Value = 0.1f },
             FarPlane = { Value = 100f },
         };
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.2f, 1f)) },
-            Color = { Value = Color.FromRgb(255, 250, 242) },
-            Intensity = { Value = 1f },
-        });
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.2f, 1f)) },
+                Color = { Value = Color.FromRgb(255, 250, 242) },
+                Intensity = { Value = 1f },
+            }
+        );
         return scene;
     }
 
@@ -150,14 +151,17 @@ public sealed class ModelAnimationRenderTests
             resource.Reconcile(scene, context, ref changed);
             node.Update(resource);
             var size = new PixelSize((int)resource.RenderWidth, (int)resource.RenderHeight);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, size.Width, size.Height),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, size.Width, size.Height),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization raster = renderer.Rasterize();
             Bitmap? bitmap = raster.Bitmap;
             Assert.That(bitmap, Is.Not.Null, "Rasterization produced no bitmap.");
@@ -199,17 +203,20 @@ public sealed class ModelAnimationRenderTests
         var accessors = new JsonArray();
         int Add(float[] values, int stride, string type, bool minMax)
         {
-            while (buffer.Count % 4 != 0) buffer.Add(0);
+            while (buffer.Count % 4 != 0)
+                buffer.Add(0);
             int offset = buffer.Count;
             byte[] bytes = values.SelectMany(BitConverter.GetBytes).ToArray();
             buffer.AddRange(bytes);
-            views.Add(new JsonObject
-            {
-                ["buffer"] = 0,
-                ["byteOffset"] = offset,
-                ["byteLength"] = bytes.Length,
-                ["target"] = 34962,
-            });
+            views.Add(
+                new JsonObject
+                {
+                    ["buffer"] = 0,
+                    ["byteOffset"] = offset,
+                    ["byteLength"] = bytes.Length,
+                    ["target"] = 34962,
+                }
+            );
             var accessor = new JsonObject
             {
                 ["bufferView"] = views.Count - 1,
@@ -243,39 +250,47 @@ public sealed class ModelAnimationRenderTests
             ["asset"] = new JsonObject { ["version"] = "2.0" },
             ["scene"] = 0,
             ["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray(0) }),
-            ["nodes"] = new JsonArray(new JsonObject
-            {
-                ["name"] = "Part",
-                ["mesh"] = 0,
-            }),
-            ["meshes"] = new JsonArray(new JsonObject
-            {
-                ["primitives"] = new JsonArray(new JsonObject
+            ["nodes"] = new JsonArray(new JsonObject { ["name"] = "Part", ["mesh"] = 0 }),
+            ["meshes"] = new JsonArray(
+                new JsonObject
                 {
-                    ["attributes"] = new JsonObject { ["POSITION"] = positionAccessor },
-                    ["mode"] = 4,
-                }),
-            }),
-            ["animations"] = new JsonArray(new JsonObject
-            {
-                ["name"] = "Slide",
-                ["channels"] = new JsonArray(new JsonObject
+                    ["primitives"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["attributes"] = new JsonObject { ["POSITION"] = positionAccessor },
+                            ["mode"] = 4,
+                        }
+                    ),
+                }
+            ),
+            ["animations"] = new JsonArray(
+                new JsonObject
                 {
-                    ["sampler"] = 0,
-                    ["target"] = new JsonObject { ["node"] = 0, ["path"] = "translation" },
-                }),
-                ["samplers"] = new JsonArray(new JsonObject
+                    ["name"] = "Slide",
+                    ["channels"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["sampler"] = 0,
+                            ["target"] = new JsonObject { ["node"] = 0, ["path"] = "translation" },
+                        }
+                    ),
+                    ["samplers"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["input"] = timeAccessor,
+                            ["output"] = translationAccessor,
+                            ["interpolation"] = "LINEAR",
+                        }
+                    ),
+                }
+            ),
+            ["buffers"] = new JsonArray(
+                new JsonObject
                 {
-                    ["input"] = timeAccessor,
-                    ["output"] = translationAccessor,
-                    ["interpolation"] = "LINEAR",
-                }),
-            }),
-            ["buffers"] = new JsonArray(new JsonObject
-            {
-                ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
-                ["byteLength"] = buffer.Count,
-            }),
+                    ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
+                    ["byteLength"] = buffer.Count,
+                }
+            ),
             ["bufferViews"] = views,
             ["accessors"] = accessors,
         };

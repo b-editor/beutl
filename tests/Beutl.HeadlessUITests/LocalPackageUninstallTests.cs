@@ -19,8 +19,12 @@ public sealed class LocalPackageUninstallTests
         using var registration = new AppRootFileBackup("installedPackages.json");
         using var queue = new AppRootFileBackup("packageChanges.json");
         using var http = new HttpClient();
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
-            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         var cleanup = new List<string>();
         try
         {
@@ -30,7 +34,9 @@ public sealed class LocalPackageUninstallTests
             string directory = TestPackages.CreateExtracted(installed, data: true, cleanup: cleanup).InstalledPath!;
             var repository = app.GetResource<InstalledPackageRepository>();
             repository.UpgradePackagesAndDeferNotifications(installed)();
-            LocalPackage listed = app.GetResource<PackageManager>().GetLocalSourcePackages().Single(package => package.Name == newer.Id);
+            LocalPackage listed = app.GetResource<PackageManager>()
+                .GetLocalSourcePackages()
+                .Single(package => package.Name == newer.Id);
             MainViewModel main = TestShell.MainViewModel;
             using var row = new LocalUserPackageViewModel(listed, app, main.EditorService, main.ProjectService);
 

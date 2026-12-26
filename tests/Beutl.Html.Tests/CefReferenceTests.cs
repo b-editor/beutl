@@ -71,7 +71,11 @@ public class CefReferenceTests
             TestContext.Out.WriteLine(log);
             Assert.That(process.ExitCode, Is.EqualTo(0), await standardError);
             Assert.That(log, Does.Contain("t=1.5:"), "the page was not drawn");
-            Assert.That(log, Does.Contain("browser released by CEF: True"), "something kept a reference to the browser");
+            Assert.That(
+                log,
+                Does.Contain("browser released by CEF: True"),
+                "something kept a reference to the browser"
+            );
         }
         finally
         {

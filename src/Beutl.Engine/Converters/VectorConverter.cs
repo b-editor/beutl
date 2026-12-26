@@ -1,7 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-
 using Beutl.Graphics;
 
 namespace Beutl.Converters;

@@ -24,11 +24,14 @@ public sealed partial class TimelineTabView
 
     private void TimelinePanel_PointerMoved(object? sender, PointerEventArgs e)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null)
+            return;
         TimelineTabViewModel viewModel = ViewModel;
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
         Rational rate = viewModel.Scene.GetFrameRate();
-        _pointerFrame = pointerPt.Position.X.PixelToTime(viewModel.Options.Value.Scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+        _pointerFrame = pointerPt
+            .Position.X.PixelToTime(viewModel.Options.Value.Scale)
+            .RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
         if (_pointerFrame < MediaTime.Zero)
         {
@@ -49,15 +52,22 @@ public sealed partial class TimelineTabView
         else if (_mouseFlag == MouseFlags.MarkerPressed && _pressedMarker is { } draggingMarker)
         {
             // 閾値を超えるまではドラッグとみなさず、クリックでのフライアウト表示の余地を残す
-            if (_markerDrag is null
+            if (
+                _markerDrag is null
                 && Math.Abs(pointerPt.Position.X - _markerPressPosition.X) < MarkerDragThreshold
-                && Math.Abs(pointerPt.Position.Y - _markerPressPosition.Y) < MarkerDragThreshold)
+                && Math.Abs(pointerPt.Position.Y - _markerPressPosition.Y) < MarkerDragThreshold
+            )
             {
                 return;
             }
 
             _markerDrag ??= DragSession.Begin(
-                viewModel.EditorContext, RulerBar, CommandNames.MoveMarker, EndMarkerDrag, EndMarkerDrag);
+                viewModel.EditorContext,
+                RulerBar,
+                CommandNames.MoveMarker,
+                EndMarkerDrag,
+                EndMarkerDrag
+            );
             if (_markerDrag is null)
             {
                 // Another gesture holds history.
@@ -87,8 +97,10 @@ public sealed partial class TimelineTabView
         double startingBarX = viewModel.StartingBarMargin.Value.Left;
         double endingBarX = viewModel.EndingBarMargin.Value.Left;
 
-        if (TimelineHelper.IsPointInTimelineScaleMarker(pointerPt.Position.X, posScale.Y, startingBarX, endingBarX)
-            || (Scale.IsPointerOver && Scale.HitTestMarker(pointerPt.Position.X, posScale.Y) != null))
+        if (
+            TimelineHelper.IsPointInTimelineScaleMarker(pointerPt.Position.X, posScale.Y, startingBarX, endingBarX)
+            || (Scale.IsPointerOver && Scale.HitTestMarker(pointerPt.Position.X, posScale.Y) != null)
+        )
         {
             Scale.Cursor = Cursors.SizeWestEast;
         }
@@ -101,8 +113,9 @@ public sealed partial class TimelineTabView
         {
             CacheBlock[] cacheBlocks = viewModel.BufferStatus.CacheBlocks.Value;
 
-            viewModel.HoveredCacheBlock.Value = Array.Find(cacheBlocks,
-                v => new TimeRange(v.Start, v.Length).Contains(_pointerFrame));
+            viewModel.HoveredCacheBlock.Value = Array.Find(cacheBlocks, v =>
+                new TimeRange(v.Start, v.Length).Contains(_pointerFrame)
+            );
         }
         else
         {
@@ -112,7 +125,8 @@ public sealed partial class TimelineTabView
 
     private void TimelinePanel_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null)
+            return;
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
 
         if (pointerPt.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonReleased)
@@ -176,20 +190,24 @@ public sealed partial class TimelineTabView
 
     private void ShowCacheTip(TimelineTabViewModel viewModel, CacheBlock cache)
     {
-        long size = viewModel.BufferStatus.CalculateCacheByteCount(cache.StartFrame, cache.StartFrame + cache.LengthFrame);
+        long size = viewModel.BufferStatus.CalculateCacheByteCount(
+            cache.StartFrame,
+            cache.StartFrame + cache.LengthFrame
+        );
 
         CacheTip.Content = $"""
-                            {Strings.MemoryUsage}: {Utilities.StringFormats.ToHumanReadableSize(size)}
-                            {Strings.StartTime}: {cache.Start}
-                            {Strings.DurationTime}: {cache.Length}
-                            {(cache.IsLocked ? Strings.Locked : Strings.Unlocked)}
-                            """;
+            {Strings.MemoryUsage}: {Utilities.StringFormats.ToHumanReadableSize(size)}
+            {Strings.StartTime}: {cache.Start}
+            {Strings.DurationTime}: {cache.Length}
+            {(cache.IsLocked ? Strings.Locked : Strings.Unlocked)}
+            """;
         CacheTip.IsOpen = true;
     }
 
     private void UpdateRangeSelection()
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null)
+            return;
         TimelineTabViewModel viewModel = ViewModel;
 
         // Hit-test only existing rows inside the visible scroll viewport.
@@ -242,16 +260,21 @@ public sealed partial class TimelineTabView
         MediaTime first = Math.Min(anchor, end).PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
         MediaTime last = Math.Max(anchor, end).PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
         MediaTime sceneStart = viewModel.Scene.Start.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        MediaTime sceneEnd = (viewModel.Scene.Start.Value + viewModel.Scene.Duration.Value)
-            .RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        if (first < sceneStart) first = sceneStart;
-        if (last > sceneEnd) last = sceneEnd;
+        MediaTime sceneEnd = (viewModel.Scene.Start.Value + viewModel.Scene.Duration.Value).RoundToFrame(
+            rate,
+            MidpointRounding.AwayFromZero
+        );
+        if (first < sceneStart)
+            first = sceneStart;
+        if (last > sceneEnd)
+            last = sceneEnd;
         viewModel.FrameSelection.Value = first < last ? new FrameSelectionRange(first, last) : null;
     }
 
     private void TimelinePanel_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ViewModel == null || TimelineHelper.IsTouchOrPen(e)) return;
+        if (ViewModel == null || TimelineHelper.IsTouchOrPen(e))
+            return;
         TimelineTabViewModel viewModel = ViewModel;
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
         SetClickedPosition(viewModel, pointerPt.Position);
@@ -271,7 +294,9 @@ public sealed partial class TimelineTabView
             // With seeking on a click turned off, only the ruler and a drag of the bar itself move the playhead,
             // which leaves the rest free to select.
             bool onRuler = IsOnRuler(e);
-            bool seeks = viewModel.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.SeekOnTimelineClick.Value || onRuler;
+            bool seeks =
+                viewModel.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.SeekOnTimelineClick.Value
+                || onRuler;
             KeyModifiers commandModifier = KeyGestureHelper.GetCommandModifier();
             bool command = (e.KeyModifiers & commandModifier) == commandModifier;
             bool additive = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
@@ -310,17 +335,17 @@ public sealed partial class TimelineTabView
     }
 
     // A clip that takes no drag, such as a locked one, was selected on the way and leaves its press to the timeline.
-    private static bool IsOnClip(PointerEventArgs e)
-        => (e.Source as Visual)?.FindAncestorOfType<ElementView>(includeSelf: true) is not null;
+    private static bool IsOnClip(PointerEventArgs e) =>
+        (e.Source as Visual)?.FindAncestorOfType<ElementView>(includeSelf: true) is not null;
 
     private bool IsOnRuler(PointerEventArgs e) => new Rect(RulerBar.Bounds.Size).Contains(e.GetPosition(RulerBar));
 
     // With seeking on a click turned off, the playhead's line takes a drag wherever a clip or a keyframe does not.
-    private bool IsOnSeekBar(TimelineTabViewModel viewModel, PointerEventArgs e, PointerPoint pointerPt)
-        => !viewModel.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.SeekOnTimelineClick.Value
-           && Math.Abs(pointerPt.Position.X - viewModel.SeekBarMargin.Value.Left) <= SeekBarGrabDistance
-           && !IsOnRuler(e)
-           && !IsOnClip(e);
+    private bool IsOnSeekBar(TimelineTabViewModel viewModel, PointerEventArgs e, PointerPoint pointerPt) =>
+        !viewModel.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.SeekOnTimelineClick.Value
+        && Math.Abs(pointerPt.Position.X - viewModel.SeekBarMargin.Value.Left) <= SeekBarGrabDistance
+        && !IsOnRuler(e)
+        && !IsOnClip(e);
 
     // Returns true when a point marker was pressed; that press is then fully handled.
     private bool BeginScalePress(TimelineTabViewModel viewModel, PointerPressedEventArgs e, PointerPoint pointerPt)
@@ -330,8 +355,7 @@ public sealed partial class TimelineTabView
         Point scalePoint = e.GetPosition(Scale);
 
         // ポイントマーカーの当たり判定（Scale 上端の三角ピン）
-        if (Scale.IsPointerOver
-            && Scale.HitTestMarker(pointerPt.Position.X, scalePoint.Y) is { } hitMarker)
+        if (Scale.IsPointerOver && Scale.HitTestMarker(pointerPt.Position.X, scalePoint.Y) is { } hitMarker)
         {
             _mouseFlag = MouseFlags.MarkerPressed;
             _pressedMarker = hitMarker;
@@ -353,14 +377,16 @@ public sealed partial class TimelineTabView
 
     private static void SetClickedPosition(TimelineTabViewModel viewModel, Point position)
     {
-        viewModel.ClickedFrame = position.X.PixelToTime(viewModel.Options.Value.Scale)
+        viewModel.ClickedFrame = position
+            .X.PixelToTime(viewModel.Options.Value.Scale)
             .RoundToFrame(viewModel.Scene.GetFrameRate(), MidpointRounding.AwayFromZero);
         viewModel.ClickedPosition = position;
     }
 
     private void TimelinePanel_PointerExited(object? sender, PointerEventArgs e)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null)
+            return;
 
         if (!_rightButtonPressed)
         {

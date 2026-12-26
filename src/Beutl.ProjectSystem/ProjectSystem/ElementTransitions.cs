@@ -11,6 +11,7 @@ namespace Beutl.ProjectSystem;
 internal static class ElementTransitions
 {
     private static readonly HashSet<Element> s_noParticipants = [];
+
     // Clip boundaries snap to frames, but a time typed by hand or read outside a project can leave one element's
     // end just off the next element's start. Anything closer than this is one boundary.
     internal static readonly MediaTime AdjacencyTolerance = MediaTime.FromSeconds(0.001);
@@ -20,12 +21,12 @@ internal static class ElementTransitions
     public static bool AreAdjacent(Element outgoing, Element incoming)
     {
         return outgoing != incoming
-               && outgoing.IsEnabled.Value
-               && incoming.IsEnabled.Value
-               && outgoing.ZIndex.Value == incoming.ZIndex.Value
-               && outgoing.Start.Value < incoming.Start.Value
-               && incoming.Start.Value <= outgoing.Range.End + AdjacencyTolerance
-               && outgoing.Range.End <= incoming.Range.End + AdjacencyTolerance;
+            && outgoing.IsEnabled.Value
+            && incoming.IsEnabled.Value
+            && outgoing.ZIndex.Value == incoming.ZIndex.Value
+            && outgoing.Start.Value < incoming.Start.Value
+            && incoming.Start.Value <= outgoing.Range.End + AdjacencyTolerance
+            && outgoing.Range.End <= incoming.Range.End + AdjacencyTolerance;
     }
 
     // The element whose end meets element's start and that meets no other element's start first, so each
@@ -47,17 +48,28 @@ internal static class ElementTransitions
 
     private static Element? FindPreviousCandidate(Element element)
     {
-        if (element.HierarchicalParent is not Scene scene) return null;
+        if (element.HierarchicalParent is not Scene scene)
+            return null;
 
         Element? previous = null;
         SceneElementIndex index = scene.ElementIndex;
         using var candidates = new PooledList<Element>();
-        index.Query(element.Start.Value - AdjacencyTolerance, element.Range.End + AdjacencyTolerance,
-            candidates, element.ZIndex.Value);
+        index.Query(
+            element.Start.Value - AdjacencyTolerance,
+            element.Range.End + AdjacencyTolerance,
+            candidates,
+            element.ZIndex.Value
+        );
         foreach (Element item in candidates)
         {
-            if (AreAdjacent(item, element) && (previous == null || item.Range.End > previous.Range.End
-                || item.Range.End == previous.Range.End && index.CompareSceneOrder(item, previous) < 0))
+            if (
+                AreAdjacent(item, element)
+                && (
+                    previous == null
+                    || item.Range.End > previous.Range.End
+                    || item.Range.End == previous.Range.End && index.CompareSceneOrder(item, previous) < 0
+                )
+            )
             {
                 previous = item;
             }
@@ -68,17 +80,28 @@ internal static class ElementTransitions
 
     private static Element? FindNextCandidate(Element element)
     {
-        if (element.HierarchicalParent is not Scene scene) return null;
+        if (element.HierarchicalParent is not Scene scene)
+            return null;
 
         Element? next = null;
         SceneElementIndex index = scene.ElementIndex;
         using var candidates = new PooledList<Element>();
-        index.Query(element.Start.Value - AdjacencyTolerance, element.Range.End + AdjacencyTolerance,
-            candidates, element.ZIndex.Value);
+        index.Query(
+            element.Start.Value - AdjacencyTolerance,
+            element.Range.End + AdjacencyTolerance,
+            candidates,
+            element.ZIndex.Value
+        );
         foreach (Element item in candidates)
         {
-            if (AreAdjacent(element, item) && (next == null || item.Start.Value < next.Start.Value
-                || item.Start.Value == next.Start.Value && index.CompareSceneOrder(item, next) < 0))
+            if (
+                AreAdjacent(element, item)
+                && (
+                    next == null
+                    || item.Start.Value < next.Start.Value
+                    || item.Start.Value == next.Start.Value && index.CompareSceneOrder(item, next) < 0
+                )
+            )
             {
                 next = item;
             }
@@ -88,17 +111,25 @@ internal static class ElementTransitions
     }
 
     // The transition at element's start, shared with the element before it when there is one.
-    public static TransitionBoundary? GetBoundaryAtStart(Element element, TransitionDurationOverride? durationOverride = null)
+    public static TransitionBoundary? GetBoundaryAtStart(
+        Element element,
+        TransitionDurationOverride? durationOverride = null
+    )
     {
-        if (!element.IsEnabled.Value) return null;
+        if (!element.IsEnabled.Value)
+            return null;
 
         return CreateBoundary(FindPrevious(element), element, durationOverride);
     }
 
     // The transition at element's end, shared with the element after it when there is one.
-    public static TransitionBoundary? GetBoundaryAtEnd(Element element, TransitionDurationOverride? durationOverride = null)
+    public static TransitionBoundary? GetBoundaryAtEnd(
+        Element element,
+        TransitionDurationOverride? durationOverride = null
+    )
     {
-        if (!element.IsEnabled.Value) return null;
+        if (!element.IsEnabled.Value)
+            return null;
 
         return CreateBoundary(element, FindNext(element), durationOverride);
     }
@@ -127,11 +158,13 @@ internal static class ElementTransitions
     // Element.CollectObjects selects for the graphics pass. An element hidden from the output draws nothing.
     public static bool DrawsBackdrop(Element element)
     {
-        if (!element.IsVisibleInOutput.Value) return false;
+        if (!element.IsVisibleInOutput.Value)
+            return false;
 
         foreach (EngineObject obj in element.Objects)
         {
-            if (obj is SourceBackdrop { IsEnabled.Value: true }) return true;
+            if (obj is SourceBackdrop { IsEnabled.Value: true })
+                return true;
         }
 
         return false;
@@ -139,16 +172,17 @@ internal static class ElementTransitions
 
     // Whether boundary is a scene change: both of its elements draw a backdrop, so each side takes the layers
     // beneath it as they are at its own time, and the transition draws them in place of the layers themselves.
-    public static bool IsSceneChange(in TransitionBoundary boundary)
-        => boundary is { Outgoing: { } outgoing, Incoming: { } incoming }
-           && DrawsBackdrop(outgoing) && DrawsBackdrop(incoming);
+    public static bool IsSceneChange(in TransitionBoundary boundary) =>
+        boundary is { Outgoing: { } outgoing, Incoming: { } incoming }
+        && DrawsBackdrop(outgoing)
+        && DrawsBackdrop(incoming);
 
     // The elements that can take part in a boundary transition: those that set an active side, and those
     // adjacent across such a side. No other element has a boundary at either end, so callers that look
     // at every element skip the neighbour searches for the rest; a scene without transitions costs one
     // pass.
-    public static HashSet<Element> GetParticipants(Scene scene)
-        => scene.HasTransitions ? scene.ElementIndex.GetTransitionParticipants() : s_noParticipants;
+    public static HashSet<Element> GetParticipants(Scene scene) =>
+        scene.HasTransitions ? scene.ElementIndex.GetTransitionParticipants() : s_noParticipants;
 
     internal static HashSet<Element> CollectParticipants(IEnumerable<Element> children, SceneElementIndex index)
     {
@@ -158,13 +192,18 @@ internal static class ElementTransitions
         {
             bool enter = IsActive(element.EnterTransition.Value);
             bool exit = IsActive(element.ExitTransition.Value);
-            if (!enter && !exit) continue;
+            if (!enter && !exit)
+                continue;
 
             participants ??= [];
             participants.Add(element);
             candidates.Clear();
-            index.Query(element.Start.Value - AdjacencyTolerance, element.Range.End + AdjacencyTolerance,
-                candidates, element.ZIndex.Value);
+            index.Query(
+                element.Start.Value - AdjacencyTolerance,
+                element.Range.End + AdjacencyTolerance,
+                candidates,
+                element.ZIndex.Value
+            );
             foreach (Element other in candidates)
             {
                 if ((enter && AreAdjacent(other, element)) || (exit && AreAdjacent(element, other)))
@@ -182,25 +221,30 @@ internal static class ElementTransitions
     // Reuse indexed single-range queries and the cached participant set for a bulk edit.
     public static List<TimeRange> GetRegionsNear(Scene scene, IReadOnlyList<TimeRange> ranges)
     {
-        if (!scene.HasTransitions || ranges.Count == 0) return [];
+        if (!scene.HasTransitions || ranges.Count == 0)
+            return [];
         var regions = new HashSet<TimeRange>();
-        foreach (TimeRange range in ranges) regions.UnionWith(GetRegionsNear(scene, range));
+        foreach (TimeRange range in ranges)
+            regions.UnionWith(GetRegionsNear(scene, range));
         return [.. regions];
     }
 
     public static List<TimeRange> GetRegionsNear(Scene scene, TimeRange range, int? layer = null)
     {
-        if (!scene.HasTransitions) return [];
+        if (!scene.HasTransitions)
+            return [];
         var regions = new HashSet<TimeRange>();
         // Per-element range changes already know the affected layer. Avoid rebuilding the global
         // participant set for every step of a bulk edit or history replay.
         HashSet<Element>? participants = layer is null ? GetParticipants(scene) : null;
-        if (participants?.Count == 0) return [];
+        if (participants?.Count == 0)
+            return [];
         using var candidates = new PooledList<Element>();
         scene.ElementIndex.Query(range.Start - AdjacencyTolerance, range.End + AdjacencyTolerance, candidates, layer);
         foreach (Element element in candidates)
         {
-            if (participants is not null && !participants.Contains(element)) continue;
+            if (participants is not null && !participants.Contains(element))
+                continue;
             if (GetBoundaryAtStart(element) is { } start && Touches(start.Region, range))
             {
                 regions.Add(start.Region);
@@ -216,8 +260,10 @@ internal static class ElementTransitions
             // other end, so when a neighbour arrives at or leaves that other end, the span can grow or
             // shrink anywhere in the element. The scene has already changed by now, so the span it had
             // cannot be recovered; the whole element counts instead.
-            if ((Reaches(range, element.Range.End) && HasStartTransition(element, null))
-                || (Reaches(range, element.Start.Value) && HasEndTransition(element, null)))
+            if (
+                (Reaches(range, element.Range.End) && HasStartTransition(element, null))
+                || (Reaches(range, element.Start.Value) && HasEndTransition(element, null))
+            )
             {
                 regions.Add(element.Range);
             }
@@ -253,7 +299,13 @@ internal static class ElementTransitions
     private static bool HasStartTransition(Element element, TransitionDurationOverride? durationOverride)
     {
         Element? previous = FindPrevious(element);
-        return HasSpan(previous, element, previous?.ExitTransition.Value, element.EnterTransition.Value, durationOverride);
+        return HasSpan(
+            previous,
+            element,
+            previous?.ExitTransition.Value,
+            element.EnterTransition.Value,
+            durationOverride
+        );
     }
 
     private static bool HasEndTransition(Element element, TransitionDurationOverride? durationOverride)
@@ -267,33 +319,44 @@ internal static class ElementTransitions
         Element? incoming,
         ClipTransition? exit,
         ClipTransition? enter,
-        TransitionDurationOverride? durationOverride)
+        TransitionDurationOverride? durationOverride
+    )
     {
-        if (!IsActive(exit) && !IsActive(enter)) return false;
+        if (!IsActive(exit) && !IsActive(enter))
+            return false;
 
         return GetDuration(exit, durationOverride) > MediaTime.Zero
-               || GetDuration(enter, durationOverride) > MediaTime.Zero
-               || (outgoing != null && incoming != null && incoming.Start.Value < outgoing.Range.End);
+            || GetDuration(enter, durationOverride) > MediaTime.Zero
+            || (outgoing != null && incoming != null && incoming.Start.Value < outgoing.Range.End);
     }
 
     private static MediaTime GetDuration(ClipTransition? transition, TransitionDurationOverride? durationOverride)
     {
-        if (!IsActive(transition)) return MediaTime.Zero;
+        if (!IsActive(transition))
+            return MediaTime.Zero;
 
-        MediaTime duration = durationOverride is { } value && ReferenceEquals(value.Transition, transition)
-            ? value.Duration
-            : transition!.Duration.Value;
+        MediaTime duration =
+            durationOverride is { } value && ReferenceEquals(value.Transition, transition)
+                ? value.Duration
+                : transition!.Duration.Value;
         return duration < MediaTime.Zero ? MediaTime.Zero : duration;
     }
 
     private static TransitionBoundary? CreateBoundary(
-        Element? outgoing, Element? incoming, TransitionDurationOverride? durationOverride)
+        Element? outgoing,
+        Element? incoming,
+        TransitionDurationOverride? durationOverride
+    )
     {
         ClipTransition? exit = outgoing?.ExitTransition.Value;
         ClipTransition? enter = incoming?.EnterTransition.Value;
         // The incoming side decides how the two blend; the outgoing side then only adds its duration.
-        ClipTransition? transition = IsActive(enter) ? enter : IsActive(exit) ? exit : null;
-        if (transition == null) return null;
+        ClipTransition? transition =
+            IsActive(enter) ? enter
+            : IsActive(exit) ? exit
+            : null;
+        if (transition == null)
+            return null;
 
         MediaTime start;
         MediaTime end;
@@ -335,7 +398,8 @@ internal static class ElementTransitions
             }
         }
 
-        if (end <= start) return null;
+        if (end <= start)
+            return null;
 
         return new TransitionBoundary(outgoing, incoming, transition, TimeRange.FromRange(start, end));
     }
@@ -357,9 +421,11 @@ internal readonly record struct TransitionBoundary(
     Element? Outgoing,
     Element? Incoming,
     ClipTransition Transition,
-    TimeRange Region)
+    TimeRange Region
+)
 {
-    internal bool HasVisibleSide => Outgoing?.IsVisibleInOutput.Value == true || Incoming?.IsVisibleInOutput.Value == true;
+    internal bool HasVisibleSide =>
+        Outgoing?.IsVisibleInOutput.Value == true || Incoming?.IsVisibleInOutput.Value == true;
 
     // How far the transition has played at time, before its easing, which the compositor applies as
     // evaluated for that time.
@@ -373,7 +439,8 @@ internal readonly record struct TransitionBoundary(
     // past its end.
     public MediaTime GetOutgoingTime(MediaTime time)
     {
-        if (Outgoing == null) return time;
+        if (Outgoing == null)
+            return time;
 
         MediaTime last = ElementTransitions.GetLastFrameTime(Outgoing);
         return time > last ? last : time;
@@ -383,7 +450,8 @@ internal readonly record struct TransitionBoundary(
     // ahead of its start.
     public MediaTime GetIncomingTime(MediaTime time)
     {
-        if (Incoming == null || time >= Incoming.Start.Value) return time;
+        if (Incoming == null || time >= Incoming.Start.Value)
+            return time;
 
         return Incoming.Start.Value;
     }

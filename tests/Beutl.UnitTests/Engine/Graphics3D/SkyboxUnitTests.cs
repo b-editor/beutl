@@ -25,11 +25,10 @@ public sealed class SkyboxUnitTests
     [TestCase(typeof(CubemapSkybox))]
     public void Skybox_LightingPropertiesHaveTheirDefaults(Type type)
     {
-        Skybox3D skybox = type == typeof(ProceduralSkybox)
-            ? new ProceduralSkybox()
-            : type == typeof(EquirectangularSkybox)
-                ? new EquirectangularSkybox()
-                : new CubemapSkybox();
+        Skybox3D skybox =
+            type == typeof(ProceduralSkybox) ? new ProceduralSkybox()
+            : type == typeof(EquirectangularSkybox) ? new EquirectangularSkybox()
+            : new CubemapSkybox();
 
         Assert.That(skybox.ShowBackground.Value, Is.True);
         Assert.That(skybox.LightsScene.Value, Is.False);
@@ -48,22 +47,26 @@ public sealed class SkyboxUnitTests
                 Vector4 transformed = Vector4.Transform(new Vector4(s, t, 1f, 1f), matrix);
                 Vector3 actual = Vector3.Normalize(new Vector3(transformed.X, transformed.Y, transformed.Z));
                 Vector3 expected = Vector3.Normalize(FaceDirection(face, s, t));
-                Assert.That(Vector3.Distance(actual, expected), Is.LessThan(1e-5f),
-                    $"face {face} at ({s}, {t}): expected {expected}, got {actual}");
+                Assert.That(
+                    Vector3.Distance(actual, expected),
+                    Is.LessThan(1e-5f),
+                    $"face {face} at ({s}, {t}): expected {expected}, got {actual}"
+                );
                 Assert.That(transformed.W, Is.EqualTo(0f).Within(1e-6f), $"face {face} at ({s}, {t}) W");
             }
         }
 
-        static Vector3 FaceDirection(int face, float s, float t) => face switch
-        {
-            0 => new Vector3(1f, -t, -s),
-            1 => new Vector3(-1f, -t, s),
-            2 => new Vector3(s, 1f, t),
-            3 => new Vector3(s, -1f, -t),
-            4 => new Vector3(s, -t, 1f),
-            5 => new Vector3(-s, -t, -1f),
-            _ => throw new ArgumentOutOfRangeException(nameof(face)),
-        };
+        static Vector3 FaceDirection(int face, float s, float t) =>
+            face switch
+            {
+                0 => new Vector3(1f, -t, -s),
+                1 => new Vector3(-1f, -t, s),
+                2 => new Vector3(s, 1f, t),
+                3 => new Vector3(s, -1f, -t),
+                4 => new Vector3(s, -t, 1f),
+                5 => new Vector3(-s, -t, -1f),
+                _ => throw new ArgumentOutOfRangeException(nameof(face)),
+            };
     }
 
     [TestCase(typeof(ProceduralSkybox))]
@@ -71,29 +74,30 @@ public sealed class SkyboxUnitTests
     [TestCase(typeof(CubemapSkybox))]
     public void Scene_RoundTripsSkyboxAndItsProperties(Type type)
     {
-        Skybox3D skybox = type == typeof(ProceduralSkybox)
-            ? new ProceduralSkybox
-            {
-                SkyColor = { Value = Colors.Red },
-                HorizonColor = { Value = Colors.Green },
-                GroundColor = { Value = Colors.Blue },
-                HorizonExponent = { Value = 1.5f },
-                SunDirection = { Value = Vector3.UnitX },
-                SunColor = { Value = Colors.Orange },
-                SunSize = { Value = 7f },
-                SunIntensity = { Value = 4f },
-            }
+        Skybox3D skybox =
+            type == typeof(ProceduralSkybox)
+                ? new ProceduralSkybox
+                {
+                    SkyColor = { Value = Colors.Red },
+                    HorizonColor = { Value = Colors.Green },
+                    GroundColor = { Value = Colors.Blue },
+                    HorizonExponent = { Value = 1.5f },
+                    SunDirection = { Value = Vector3.UnitX },
+                    SunColor = { Value = Colors.Orange },
+                    SunSize = { Value = 7f },
+                    SunIntensity = { Value = 4f },
+                }
             : type == typeof(EquirectangularSkybox)
                 ? new EquirectangularSkybox { Texture = { Value = MakeDrawableTexture(64) } }
-                : new CubemapSkybox
-                {
-                    PositiveX = { Value = MakeDrawableTexture(48) },
-                    NegativeX = { Value = MakeDrawableTexture(49) },
-                    PositiveY = { Value = MakeDrawableTexture(50) },
-                    NegativeY = { Value = MakeDrawableTexture(51) },
-                    PositiveZ = { Value = MakeDrawableTexture(52) },
-                    NegativeZ = { Value = MakeDrawableTexture(53) },
-                };
+            : new CubemapSkybox
+            {
+                PositiveX = { Value = MakeDrawableTexture(48) },
+                NegativeX = { Value = MakeDrawableTexture(49) },
+                PositiveY = { Value = MakeDrawableTexture(50) },
+                NegativeY = { Value = MakeDrawableTexture(51) },
+                PositiveZ = { Value = MakeDrawableTexture(52) },
+                NegativeZ = { Value = MakeDrawableTexture(53) },
+            };
         skybox.Rotation.Value = new Vector3(15, 30, 45);
         skybox.Tint.Value = Colors.Pink;
         skybox.Intensity.Value = 2f;
@@ -101,7 +105,8 @@ public sealed class SkyboxUnitTests
         var scene = new Scene3D { Skybox = { Value = skybox } };
 
         JsonObject json = CoreSerializer.SerializeToJsonObject(scene);
-        var restored = (Scene3D)CoreSerializer.DeserializeFromJsonObject(JsonNode.Parse(json.ToJsonString())!.AsObject(), typeof(Scene3D));
+        var restored = (Scene3D)
+            CoreSerializer.DeserializeFromJsonObject(JsonNode.Parse(json.ToJsonString())!.AsObject(), typeof(Scene3D));
         Assert.That(restored.Skybox.Value, Is.TypeOf(type));
         Assert.That(JsonNode.DeepEquals(json, CoreSerializer.SerializeToJsonObject(restored)), Is.True);
 
@@ -164,23 +169,35 @@ public sealed class SkyboxUnitTests
     [TestCase(true, true, 0f, false)]
     [TestCase(true, true, 0.2f, true)]
     public void HitTest_AnswersForAnEnabledSkyboxWithPositiveOpacity(
-        bool hasSkybox, bool enabled, float opacity, bool expected)
+        bool hasSkybox,
+        bool enabled,
+        float opacity,
+        bool expected
+    )
     {
         var scene = new Scene3D
         {
             RenderWidth = { Value = 32 },
             RenderHeight = { Value = 32 },
-            Skybox = { Value = hasSkybox ? new ProceduralSkybox { IsEnabled = { Value = enabled }, Opacity = { Value = opacity } } : null }
+            Skybox =
+            {
+                Value = hasSkybox
+                    ? new ProceduralSkybox { IsEnabled = { Value = enabled }, Opacity = { Value = opacity } }
+                    : null,
+            },
         };
         using Scene3D.Resource resource = scene.ToResource(CompositionContext.Default);
         using var node = new Scene3DRenderNode(resource);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 32, 32),
-            CacheOptions = RenderCacheOptions.Disabled,
-            Supports3DRendering = true,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 32, 32),
+                CacheOptions = RenderCacheOptions.Disabled,
+                Supports3DRendering = true,
+            }
+        );
         Assert.That(renderer.HitTest(new Point(16, 16)), Is.EqualTo(expected));
         Assert.That(renderer.HitTest(new Point(40, 40)), Is.False);
     }
@@ -189,8 +206,14 @@ public sealed class SkyboxUnitTests
     public void HitTest_IgnoresSkyboxesWithoutDrawableContent()
     {
         Assert.That(HitTestCenter(new EquirectangularSkybox()), Is.False);
-        Assert.That(HitTestCenter(new EquirectangularSkybox { Texture = { Value = new ImageTextureSource() } }), Is.False);
-        Assert.That(HitTestCenter(new EquirectangularSkybox { Texture = { Value = new DrawableTextureSource() } }), Is.False);
+        Assert.That(
+            HitTestCenter(new EquirectangularSkybox { Texture = { Value = new ImageTextureSource() } }),
+            Is.False
+        );
+        Assert.That(
+            HitTestCenter(new EquirectangularSkybox { Texture = { Value = new DrawableTextureSource() } }),
+            Is.False
+        );
 
         var disabledTexture = MakeDrawableTexture(64);
         disabledTexture.IsEnabled.Value = false;
@@ -200,7 +223,10 @@ public sealed class SkyboxUnitTests
         disabledDrawable.Drawable.Value!.IsEnabled.Value = false;
         Assert.That(HitTestCenter(new EquirectangularSkybox { Texture = { Value = disabledDrawable } }), Is.False);
 
-        Assert.That(HitTestCenter(new EquirectangularSkybox { Texture = { Value = MakeDrawableTexture(64) } }), Is.True);
+        Assert.That(
+            HitTestCenter(new EquirectangularSkybox { Texture = { Value = MakeDrawableTexture(64) } }),
+            Is.True
+        );
 
         Assert.That(HitTestCenter(new CubemapSkybox()), Is.False);
         Assert.That(HitTestCenter(new CubemapSkybox { PositiveX = { Value = new ImageTextureSource() } }), Is.False);
@@ -224,13 +250,16 @@ public sealed class SkyboxUnitTests
             };
             using Scene3D.Resource resource = scene.ToResource(CompositionContext.Default);
             using var node = new Scene3DRenderNode(resource);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, 32, 32),
-                CacheOptions = RenderCacheOptions.Disabled,
-                Supports3DRendering = true,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, 32, 32),
+                    CacheOptions = RenderCacheOptions.Disabled,
+                    Supports3DRendering = true,
+                }
+            );
             return renderer.HitTest(new Point(16, 16));
         }
     }
@@ -262,16 +291,30 @@ public sealed class SkyboxUnitTests
         scene.Children.Add(element);
 
         Uri[] expected = [faceUri, drawableUri];
-        Assert.That(ProxySourceEnumerator.EnumerateFileSources(element).Select(source => source.Uri), Is.EquivalentTo(expected));
-        Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()), Is.EquivalentTo(expected));
-        Assert.That(ExternalResourceCollector.Collect(element, projectDir).FileSources.Select(source => source.OriginalUri).Distinct(),
-            Is.EquivalentTo(expected));
+        Assert.That(
+            ProxySourceEnumerator.EnumerateFileSources(element).Select(source => source.Uri),
+            Is.EquivalentTo(expected)
+        );
+        Assert.That(
+            MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()),
+            Is.EquivalentTo(expected)
+        );
+        Assert.That(
+            ExternalResourceCollector
+                .Collect(element, projectDir)
+                .FileSources.Select(source => source.OriginalUri)
+                .Distinct(),
+            Is.EquivalentTo(expected)
+        );
     }
 
-    private static DrawableTextureSource MakeDrawableTexture(int width)
-        => new()
+    private static DrawableTextureSource MakeDrawableTexture(int width) =>
+        new()
         {
             TextureWidth = { Value = width },
-            Drawable = { Value = new RectShape { Width = { Value = 31 }, Height = { Value = 27 } } },
+            Drawable =
+            {
+                Value = new RectShape { Width = { Value = 31 }, Height = { Value = 27 } },
+            },
         };
 }

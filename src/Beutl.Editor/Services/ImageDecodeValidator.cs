@@ -33,14 +33,17 @@ internal static class ImageDecodeValidator
         }
     }
 
-    public static void Validate(SKImageInfo info)
-        => ValidateDimensions(info.Width, info.Height);
+    public static void Validate(SKImageInfo info) => ValidateDimensions(info.Width, info.Height);
 
     public static void ValidateDimensions(int width, int height)
     {
-        if (width <= 0 || height <= 0
-            || width > MaxDimension || height > MaxDimension
-            || (long)width * height > MaxPixels)
+        if (
+            width <= 0
+            || height <= 0
+            || width > MaxDimension
+            || height > MaxDimension
+            || (long)width * height > MaxPixels
+        )
         {
             throw new InvalidDataException("The image dimensions are unsupported.");
         }

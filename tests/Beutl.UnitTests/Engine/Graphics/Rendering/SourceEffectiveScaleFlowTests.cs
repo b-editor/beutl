@@ -44,18 +44,26 @@ public class SourceEffectiveScaleFlowTests
     public void ConcreteAtSource_ResolvesWorkingScaleToSupplyOrOutputFloor(
         float density,
         float outputScale,
-        float expectedW)
+        float expectedW
+    )
     {
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             MosaicNode(),
             EffectiveScale.At(density),
-            outputScale);
+            outputScale
+        );
 
         Assert.That(measurement.HasFragments, Is.True, "the effect dropped the input fragment");
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expectedW).Within(1e-4),
-            $"At({density}) @ outputScale {outputScale} resolved the wrong working scale");
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False,
-            "a concrete source density was lost (treated as re-rasterizable vector)");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(expectedW).Within(1e-4),
+            $"At({density}) @ outputScale {outputScale} resolved the wrong working scale"
+        );
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.False,
+            "a concrete source density was lost (treated as re-rasterizable vector)"
+        );
     }
 
     [TestCase(float.PositiveInfinity, 4.0f)]
@@ -66,11 +74,15 @@ public class SourceEffectiveScaleFlowTests
             MosaicNode(),
             EffectiveScale.At(4),
             outputScale: 1,
-            maxWorkingScale);
+            maxWorkingScale
+        );
 
         Assert.That(measurement.HasFragments, Is.True);
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expectedW).Within(1e-4),
-            $"maxWorkingScale {maxWorkingScale} did not cap the working scale through the node");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(expectedW).Within(1e-4),
+            $"maxWorkingScale {maxWorkingScale} did not cap the working scale through the node"
+        );
     }
 
     [TestCase(0.25f, 1f, false, true)]
@@ -80,16 +92,23 @@ public class SourceEffectiveScaleFlowTests
     [TestCase(0.625f, 0.55f, false, true)]
     [TestCase(0.25f, 1f, true, false)]
     public void PreviewFrame_ReportsWorkingScaleClampForVisibleMosaic(
-        float imageScale, float outputScale, bool outsideViewport, bool expectClamp)
+        float imageScale,
+        float outputScale,
+        bool outsideViewport,
+        bool expectClamp
+    )
     {
         var source = new ImageSource();
         source.ReadFrom(TestMediaHelper.CreateTestImageUri(64, 48));
         using var image = source.ToResource(CompositionContext.Default);
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             new ImageSourceRenderNode(image, Brushes.Resource.White, null),
-            new TransformRenderNode(Matrix.CreateScale(imageScale, imageScale)
-                * Matrix.CreateTranslation(outsideViewport ? 100 : 0, 0), TransformOperator.Prepend),
-            MosaicNode());
+            new TransformRenderNode(
+                Matrix.CreateScale(imageScale, imageScale) * Matrix.CreateTranslation(outsideViewport ? 100 : 0, 0),
+                TransformOperator.Prepend
+            ),
+            MosaicNode()
+        );
 
         float ceiling = WorkingScaleCeiling.Preview(outputScale);
         var viewport = new Rect(0, 0, 64, 48);
@@ -108,12 +127,16 @@ public class SourceEffectiveScaleFlowTests
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, outputScale, ceiling);
 
         float previewDensity = renderer.Measure().EffectiveScale.Value;
-        float exportDensity = renderer.Measure(request with
-        {
-            Intent = RenderIntent.Delivery,
-            OutputScale = 1,
-            MaxWorkingScale = WorkingScaleCeiling.Export(),
-        }).EffectiveScale.Value;
+        float exportDensity = renderer
+            .Measure(
+                request with
+                {
+                    Intent = RenderIntent.Delivery,
+                    OutputScale = 1,
+                    MaxWorkingScale = WorkingScaleCeiling.Export(),
+                }
+            )
+            .EffectiveScale.Value;
         PreviewRenderDiagnostics diagnostics = renderer.RenderWithDiagnostics(canvas, request, default);
         Assert.Multiple(() =>
         {
@@ -133,8 +156,11 @@ public class SourceEffectiveScaleFlowTests
             using Bitmap at1 = RenderThroughMosaicAtScale1(EffectiveScale.At(1));
             using Bitmap unbounded = RenderThroughMosaicAtScale1(EffectiveScale.Unbounded);
 
-            Assert.That(at1.GetPixelSpan().SequenceEqual(unbounded.GetPixelSpan()), Is.True,
-                "At(1) source diverged from Unbounded at s_out == 1");
+            Assert.That(
+                at1.GetPixelSpan().SequenceEqual(unbounded.GetPixelSpan()),
+                Is.True,
+                "At(1) source diverged from Unbounded at s_out == 1"
+            );
         });
     }
 
@@ -142,12 +168,16 @@ public class SourceEffectiveScaleFlowTests
     {
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(sourceScale),
-            MosaicNode());
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+            MosaicNode()
+        );
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         using RenderTarget target = RenderTarget.Create(120, 90)!;
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 1))
         {
@@ -170,7 +200,8 @@ public class SourceEffectiveScaleFlowTests
     public void Mosaic_OverADenserRaster_TakesTheSourceTexelStartingAtEachTileCentre(
         float tile,
         bool alongY,
-        float gridOffset)
+        float gridOffset
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -189,21 +220,26 @@ public class SourceEffectiveScaleFlowTests
                 {
                     source.Value.Canvas.DrawRect(
                         alongY ? SKRect.Create(0, texel, size.Width, 1) : SKRect.Create(texel, 0, 1, size.Height),
-                        paint);
+                        paint
+                    );
                 }
             }
 
             using Bitmap texels = source.Snapshot();
             using var pipeline = ScaleRecordingTestHelper.Pipeline(
                 new MaterializedSourceRenderNode(source, bounds, EffectiveScale.At(4), offset),
-                MosaicNode(tile));
-            using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                OutputScale = 2,
-                MaxWorkingScale = 2,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+                MosaicNode(tile)
+            );
+            using var renderer = new RenderNodeRenderer(
+                pipeline,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    OutputScale = 2,
+                    MaxWorkingScale = 2,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderTarget target = RenderTarget.Create(96, 96)!;
             using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 2))
             {
@@ -217,11 +253,13 @@ public class SourceEffectiveScaleFlowTests
                 Assert.That(
                     CountDarkPixels(texels),
                     Is.EqualTo((size.Width - whiteTexels) * size.Height),
-                    "The fixture must alternate white and black on every source texel along the tested axis.");
+                    "The fixture must alternate white and black on every source texel along the tested axis."
+                );
                 Assert.That(
                     CountDarkPixels(actual),
                     Is.Zero,
-                    "Every tile must take the source texel that starts at its centre, not a neighbour.");
+                    "Every tile must take the source texel that starts at its centre, not a neighbour."
+                );
             });
         });
     }
@@ -255,11 +293,15 @@ public class SourceEffectiveScaleFlowTests
     {
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             new TransformRenderNode(Matrix.CreateScale(scale, scale), TransformOperator.Prepend),
-            EffectiveScale.At(density));
+            EffectiveScale.At(density)
+        );
 
         Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False);
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expected).Within(1e-4),
-            $"Scale({scale}) on At({density}) must resolve to At({expected}) (density = px / logical unit)");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(expected).Within(1e-4),
+            $"Scale({scale}) on At({density}) must resolve to At({expected}) (density = px / logical unit)"
+        );
     }
 
     [Test]
@@ -267,10 +309,14 @@ public class SourceEffectiveScaleFlowTests
     {
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             new TransformRenderNode(Matrix.CreateScale(0.5f, 0.25f), TransformOperator.Prepend),
-            EffectiveScale.At(1));
+            EffectiveScale.At(1)
+        );
 
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(4).Within(1e-4),
-            "an anisotropic transform must project to the densest (most-shrunk) axis");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(4).Within(1e-4),
+            "an anisotropic transform must project to the densest (most-shrunk) axis"
+        );
     }
 
     [Test]
@@ -278,26 +324,32 @@ public class SourceEffectiveScaleFlowTests
     {
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             new TransformRenderNode(Matrix.CreateRotation(MathF.PI / 4), TransformOperator.Prepend),
-            EffectiveScale.At(2));
+            EffectiveScale.At(2)
+        );
 
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(2).Within(1e-4),
-            "a pure rotation must not change the supply density");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(2).Within(1e-4),
+            "a pure rotation must not change the supply density"
+        );
     }
 
     [Test]
     public void TransformRenderNode_DegenerateScale_LeavesDensityUnchanged()
     {
-        EffectiveScale zero = TransformRenderNode.RescaleDensity(
-            EffectiveScale.At(2),
-            Matrix.CreateScale(0, 0));
+        EffectiveScale zero = TransformRenderNode.RescaleDensity(EffectiveScale.At(2), Matrix.CreateScale(0, 0));
         Assert.That(zero.Value, Is.EqualTo(2).Within(1e-4));
         Assert.That(float.IsFinite(zero.Value), Is.True);
 
         EffectiveScale infinite = TransformRenderNode.RescaleDensity(
             EffectiveScale.At(2),
-            Matrix.CreateScale(float.PositiveInfinity, float.PositiveInfinity));
-        Assert.That(infinite.Value, Is.EqualTo(2).Within(1e-4),
-            "an infinite transform scale must not collapse the density to At(0)");
+            Matrix.CreateScale(float.PositiveInfinity, float.PositiveInfinity)
+        );
+        Assert.That(
+            infinite.Value,
+            Is.EqualTo(2).Within(1e-4),
+            "an infinite transform scale must not collapse the density to At(0)"
+        );
     }
 
     [Test]
@@ -305,10 +357,14 @@ public class SourceEffectiveScaleFlowTests
     {
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             new TransformRenderNode(Matrix.CreateScale(0.5f, 0.5f), TransformOperator.Prepend),
-            EffectiveScale.Unbounded);
+            EffectiveScale.Unbounded
+        );
 
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.True,
-            "a vector child must stay Unbounded through a transform");
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.True,
+            "a vector child must stay Unbounded through a transform"
+        );
     }
 
     [Test]
@@ -322,13 +378,21 @@ public class SourceEffectiveScaleFlowTests
                 new Size(120, 90),
                 AlignmentX.Left,
                 AlignmentY.Top,
-                new MemoryNode<Rect>(new Rect(0, 0, 120, 90))),
-            EffectiveScale.At(2));
+                new MemoryNode<Rect>(new Rect(0, 0, 120, 90))
+            ),
+            EffectiveScale.At(2)
+        );
 
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False,
-            "the group/decorator transform dropped a concrete density to Unbounded");
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(4).Within(1e-4),
-            "CustomTransformRenderNode must rescale density by the inverse transform scale, like TransformRenderNode");
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.False,
+            "the group/decorator transform dropped a concrete density to Unbounded"
+        );
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(4).Within(1e-4),
+            "CustomTransformRenderNode must rescale density by the inverse transform scale, like TransformRenderNode"
+        );
     }
 
     [Test]
@@ -342,11 +406,16 @@ public class SourceEffectiveScaleFlowTests
                 new Size(10, 10),
                 AlignmentX.Left,
                 AlignmentY.Top,
-                new MemoryNode<Rect>(new Rect(0, 0, 10, 10))),
-            EffectiveScale.Unbounded);
+                new MemoryNode<Rect>(new Rect(0, 0, 10, 10))
+            ),
+            EffectiveScale.Unbounded
+        );
 
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.True,
-            "a vector child must stay Unbounded through the group/decorator transform");
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.True,
+            "a vector child must stay Unbounded through the group/decorator transform"
+        );
     }
 
     [Test]
@@ -361,12 +430,11 @@ public class SourceEffectiveScaleFlowTests
             domain.Size,
             AlignmentX.Left,
             AlignmentY.Top,
-            new MemoryNode<Rect>(domain));
+            new MemoryNode<Rect>(domain)
+        );
         transform.AddChild(clip);
 
-        RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(
-            transform,
-            targetDomain: domain);
+        RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(transform, targetDomain: domain);
 
         Assert.Multiple(() =>
         {
@@ -380,8 +448,7 @@ public class SourceEffectiveScaleFlowTests
     public void CustomTransformRenderNode_FullTargetLayerChild_ReplaysInsideTransform()
     {
         var domain = new Rect(0, 0, 120, 90);
-        using Transform.Resource translation = new TranslateTransform(10, 0)
-            .ToResource(CompositionContext.Default);
+        using Transform.Resource translation = new TranslateTransform(10, 0).ToResource(CompositionContext.Default);
         var layer = new LayerRenderNode(default);
         layer.AddChild(new ClearRenderNode(Colors.White));
         using var transform = new DrawableGroup.CustomTransformRenderNode(
@@ -390,45 +457,49 @@ public class SourceEffectiveScaleFlowTests
             domain.Size,
             AlignmentX.Left,
             AlignmentY.Top,
-            new MemoryNode<Rect>(domain));
+            new MemoryNode<Rect>(domain)
+        );
         transform.AddChild(layer);
 
-        RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(
-            transform,
-            targetDomain: domain);
+        RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(transform, targetDomain: domain);
 
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            targetDomain: domain,
-            cachePolicy: RenderCacheOptions.Disabled));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                targetDomain: domain,
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(transform);
         using (CompiledRenderRequest compiled = new RenderRequestCompiler().Compile(request, graph))
         {
-            IReadOnlyDictionary<RenderFragmentId, RenderFragmentReference> references = graph.Fragments
-                .ToDictionary(
-                    static fragment => fragment.Id!.Value,
-                    static fragment => fragment);
+            IReadOnlyDictionary<RenderFragmentId, RenderFragmentReference> references = graph.Fragments.ToDictionary(
+                static fragment => fragment.Id!.Value,
+                static fragment => fragment
+            );
             RenderFragmentReference root = references[graph.PublicationRoots.Single()];
             RenderFragmentReference targetLayer = root.Inputs.Single();
-            TargetScopePlan transformedScope = compiled.TargetDependencies.Scopes.Single(
-                scope => scope.OwnerFragmentId == root.Id);
-            TargetScopePlan targetLayerScope = compiled.TargetDependencies.Scopes.Single(
-                scope => scope.OwnerFragmentId == targetLayer.Id);
+            TargetScopePlan transformedScope = compiled.TargetDependencies.Scopes.Single(scope =>
+                scope.OwnerFragmentId == root.Id
+            );
+            TargetScopePlan targetLayerScope = compiled.TargetDependencies.Scopes.Single(scope =>
+                scope.OwnerFragmentId == targetLayer.Id
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(root.Kind, Is.EqualTo(RenderFragmentKind.TargetScope));
-                Assert.That(
-                    ((TargetScopeRenderFragmentPayload)root.Payload!).Description.IsValueReplayMap,
-                    Is.True);
+                Assert.That(((TargetScopeRenderFragmentPayload)root.Payload!).Description.IsValueReplayMap, Is.True);
                 Assert.That(root.CanBeUsedAsValueInput, Is.False);
                 Assert.That(root.ContributesValuesToTarget, Is.False);
                 Assert.That(targetLayer.Kind, Is.EqualTo(RenderFragmentKind.TargetLayerScope));
                 Assert.That(
                     references.Values.Any(static reference =>
-                        reference.Kind is RenderFragmentKind.Layer or RenderFragmentKind.OpaqueMap),
-                    Is.False);
+                        reference.Kind is RenderFragmentKind.Layer or RenderFragmentKind.OpaqueMap
+                    ),
+                    Is.False
+                );
                 Assert.That(targetLayerScope.ParentId, Is.EqualTo(transformedScope.Id));
                 Assert.That(targetLayerScope.ResolvedDomain, Is.EqualTo(new Rect(-10, 0, 120, 90)));
             });
@@ -441,12 +512,16 @@ public class SourceEffectiveScaleFlowTests
             Assert.That(measurement.HasTargetEffects, Is.True);
         });
 
-        using var renderer = new RenderNodeRenderer(transform, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = domain,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            transform,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = domain,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap!;
         Span<ushort> row = bitmap.GetRow<ushort>((int)domain.Height / 2);
@@ -476,13 +551,20 @@ public class SourceEffectiveScaleFlowTests
 
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             new FilterEffectRenderNode(group.ToResource(CompositionContext.Default)),
-            EffectiveScale.At(density));
+            EffectiveScale.At(density)
+        );
 
         Assert.That(measurement.HasFragments, Is.True, "the [Mosaic, Blur] chain dropped the input fragment");
-        Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False,
-            "a flushed At(w) buffer behind a trailing Skia filter was over-reported as re-rasterizable Unbounded");
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expectedW).Within(1e-4),
-            $"the [Mosaic, Blur] chain resolved the wrong working scale for At({density})");
+        Assert.That(
+            measurement.EffectiveScale.IsUnbounded,
+            Is.False,
+            "a flushed At(w) buffer behind a trailing Skia filter was over-reported as re-rasterizable Unbounded"
+        );
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(expectedW).Within(1e-4),
+            $"the [Mosaic, Blur] chain resolved the wrong working scale for At({density})"
+        );
     }
 
     [Test]
@@ -496,14 +578,20 @@ public class SourceEffectiveScaleFlowTests
         stroke.Offset.Value = new Point(20000, 0);
 
         RenderNodeMeasurement measurement = default;
-        Assert.DoesNotThrow(() => measurement = ScaleRecordingTestHelper.MeasureThrough(
-            new FilterEffectRenderNode(stroke.ToResource(CompositionContext.Default)),
-            EffectiveScale.At(1)));
+        Assert.DoesNotThrow(() =>
+            measurement = ScaleRecordingTestHelper.MeasureThrough(
+                new FilterEffectRenderNode(stroke.ToResource(CompositionContext.Default)),
+                EffectiveScale.At(1)
+            )
+        );
 
         Assert.That(measurement.HasFragments, Is.True, "the over-budget StrokeEffect dropped its fragment");
         Assert.That(measurement.EffectiveScale.Value, Is.GreaterThan(0));
-        Assert.That(measurement.EffectiveScale.Value, Is.LessThan(1),
-            "the over-budget stroke bounds did not clamp the working scale below the nominal 1.0");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.LessThan(1),
+            "the over-budget stroke bounds did not clamp the working scale below the nominal 1.0"
+        );
     }
 
     [TestCase(1.0f, 1.0f)]
@@ -513,11 +601,15 @@ public class SourceEffectiveScaleFlowTests
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             new ClampToOutputEscapeHatchNode(new MosaicEffect().ToResource(CompositionContext.Default)),
             EffectiveScale.At(2),
-            outputScale);
+            outputScale
+        );
 
         Assert.That(measurement.HasFragments, Is.True);
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expectedW).Within(1e-4),
-            "the custom render node did not apply its clamp-to-output working scale — the CreateRenderNode() escape hatch is broken");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(expectedW).Within(1e-4),
+            "the custom render node did not apply its clamp-to-output working scale — the CreateRenderNode() escape hatch is broken"
+        );
     }
 
     [Test]
@@ -526,12 +618,17 @@ public class SourceEffectiveScaleFlowTests
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             new ConstantWorkingScaleRenderNode(
                 CreateIdentityShaderEffect().ToResource(CompositionContext.Default),
-                0.5f),
+                0.5f
+            ),
             EffectiveScale.At(1),
-            outputScale: 1);
+            outputScale: 1
+        );
 
-        Assert.That(measurement.EffectiveScale, Is.EqualTo(EffectiveScale.At(0.5f)),
-            "an explicit Custom contract must not inherit the default output-scale floor");
+        Assert.That(
+            measurement.EffectiveScale,
+            Is.EqualTo(EffectiveScale.At(0.5f)),
+            "an explicit Custom contract must not inherit the default output-scale floor"
+        );
     }
 
     [Test]
@@ -542,16 +639,17 @@ public class SourceEffectiveScaleFlowTests
         Rect firstBufferBounds = new(1, 2, 22, 12);
         Rect secondBufferBounds = new(99, 199, 10, 8);
         List<ScaleResolverObservation> observations = [];
-        var policy = new FilterEffectWorkingScalePolicy(RenderScaleContract.Custom(
-            observations,
-            ObserveBranchWorkingScale));
+        var policy = new FilterEffectWorkingScalePolicy(
+            RenderScaleContract.Custom(observations, ObserveBranchWorkingScale)
+        );
 
         EffectiveScale resolved = policy.Resolve(
             [EffectiveScale.At(0.5f), EffectiveScale.At(2)],
             [firstInputBounds, secondInputBounds],
             [firstBufferBounds, secondBufferBounds],
             outputScale: 1,
-            maxWorkingScale: 4);
+            maxWorkingScale: 4
+        );
 
         Assert.Multiple(() =>
         {
@@ -559,13 +657,16 @@ public class SourceEffectiveScaleFlowTests
             Assert.That(observations, Has.Count.EqualTo(2));
             Assert.That(
                 observations.Select(static item => item.InputSupplies),
-                Is.All.Matches<IReadOnlyList<EffectiveScale>>(static supplies => supplies is { Count: 1 }));
+                Is.All.Matches<IReadOnlyList<EffectiveScale>>(static supplies => supplies is { Count: 1 })
+            );
             Assert.That(
                 observations.Select(static item => item.InputSupplies.Single()),
-                Is.EqualTo(new[] { EffectiveScale.At(0.5f), EffectiveScale.At(2) }));
+                Is.EqualTo(new[] { EffectiveScale.At(0.5f), EffectiveScale.At(2) })
+            );
             Assert.That(
                 observations.Select(static item => item.OutputBounds),
-                Is.EqualTo(new[] { firstInputBounds, secondInputBounds }));
+                Is.EqualTo(new[] { firstInputBounds, secondInputBounds })
+            );
         });
     }
 
@@ -573,162 +674,145 @@ public class SourceEffectiveScaleFlowTests
     public void EffectItemBufferBudgets_UseLocalOriginsAndIncludeIntermediateMaterializations()
     {
         Rect inputBounds = new(100, 20, 100, 10);
-        var policy = new FilterEffectWorkingScalePolicy(RenderScaleContract.Custom(
-            static _ => 2));
+        var policy = new FilterEffectWorkingScalePolicy(RenderScaleContract.Custom(static _ => 2));
 
         using var localOriginContext = new FilterEffectContext(inputBounds);
         localOriginContext.AppendSkiaFilter(
             0,
             static (_, input, _) => input,
-            static (_, bounds) => bounds.WithWidth(bounds.Width + (bounds.X == 0 ? 20_000 : 0)));
+            static (_, bounds) => bounds.WithWidth(bounds.Width + (bounds.X == 0 ? 20_000 : 0))
+        );
         Rect[] localOriginFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
-                [inputBounds],
-                localOriginContext.GetOrderedItems(),
-                localOriginContext.Bounds);
+            [inputBounds],
+            localOriginContext.GetOrderedItems(),
+            localOriginContext.Bounds
+        );
 
         using var intermediateContext = new FilterEffectContext(inputBounds);
         intermediateContext.AppendSkiaFilter(
             0,
             static (_, input, _) => input,
-            static (_, bounds) => bounds.WithWidth(20_000));
-        intermediateContext.CustomEffect(
-            0,
-            static (_, _) => { },
-            static (_, bounds) => bounds.WithWidth(100));
+            static (_, bounds) => bounds.WithWidth(20_000)
+        );
+        intermediateContext.CustomEffect(0, static (_, _) => { }, static (_, bounds) => bounds.WithWidth(100));
         Rect[] intermediateFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
-                [inputBounds],
-                intermediateContext.GetOrderedItems(),
-                intermediateContext.Bounds);
+            [inputBounds],
+            intermediateContext.GetOrderedItems(),
+            intermediateContext.Bounds
+        );
 
         Rect firstBounds = new(0, 0, 100, 10);
         Rect secondBounds = new(20_000, 0, 100, 10);
         Rect combinedBounds = firstBounds.Union(secondBounds);
         using var combinedContext = new FilterEffectContext(combinedBounds);
-        combinedContext.CustomEffect(
-            0,
-            static (_, _) => { },
-            static (_, bounds) => bounds);
-        combinedContext.AppendSkiaFilter(
-            0,
-            static (_, input, _) => input,
-            static (_, bounds) => bounds);
+        combinedContext.CustomEffect(0, static (_, _) => { }, static (_, bounds) => bounds);
+        combinedContext.AppendSkiaFilter(0, static (_, input, _) => input, static (_, bounds) => bounds);
         Rect[] combinedFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
             [firstBounds, secondBounds],
             combinedContext.GetOrderedItems(),
-            combinedContext.Bounds);
+            combinedContext.Bounds
+        );
 
         Rect nonlinearFirstBounds = new(0, 0, 100, 10);
         Rect nonlinearSecondBounds = new(100, 0, 100, 10);
-        using var nonlinearContext = new FilterEffectContext(
-            nonlinearFirstBounds.Union(nonlinearSecondBounds));
+        using var nonlinearContext = new FilterEffectContext(nonlinearFirstBounds.Union(nonlinearSecondBounds));
         nonlinearContext.AppendSkiaFilter(
             0,
             static (_, input, _) => input,
-            static (_, bounds) => bounds.WithWidth(bounds.Width + bounds.X));
-        nonlinearContext.CustomEffect(
-            0,
-            static (_, _) => { },
-            static (_, bounds) => bounds);
+            static (_, bounds) => bounds.WithWidth(bounds.Width + bounds.X)
+        );
+        nonlinearContext.CustomEffect(0, static (_, _) => { }, static (_, bounds) => bounds);
         Rect[] nonlinearFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
             [nonlinearFirstBounds, nonlinearSecondBounds],
             nonlinearContext.GetOrderedItems(),
-            nonlinearContext.Bounds);
+            nonlinearContext.Bounds
+        );
 
         Rect largeInputBounds = new(50, 10, 20_000, 10);
         using var immediateCustomContext = new FilterEffectContext(largeInputBounds);
-        immediateCustomContext.CustomEffect(
-            0,
-            static (_, _) => { },
-            static (_, bounds) => bounds.WithWidth(100));
+        immediateCustomContext.CustomEffect(0, static (_, _) => { }, static (_, bounds) => bounds.WithWidth(100));
         Rect[] immediateCustomFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
             [largeInputBounds],
             immediateCustomContext.GetOrderedItems(),
-            immediateCustomContext.Bounds);
+            immediateCustomContext.Bounds
+        );
 
         Rect fractionalInputBounds = new(100, 0, 8_192, 10);
         using var fractionalOriginContext = new FilterEffectContext(fractionalInputBounds);
         fractionalOriginContext.AppendSkiaFilter(
             0,
             static (_, input, _) => input,
-            static (_, bounds) => bounds.X == 0 ? bounds.WithX(0.25f) : bounds);
+            static (_, bounds) => bounds.X == 0 ? bounds.WithX(0.25f) : bounds
+        );
         Rect[] fractionalOriginFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
             [fractionalInputBounds],
             fractionalOriginContext.GetOrderedItems(),
-            fractionalOriginContext.Bounds);
+            fractionalOriginContext.Bounds
+        );
         EffectiveScale fractionalOriginScale = policy.Resolve(
             [EffectiveScale.At(1)],
             [fractionalInputBounds],
             fractionalOriginFootprints,
             outputScale: 1,
-            maxWorkingScale: 4);
+            maxWorkingScale: 4
+        );
 
         Rect retainedBackingInputBounds = new(0, 0, BufferDimensionBudget.EngineCeiling.MaxDimension, 1);
         Rect movedSemanticBounds = new(0.5f, 0, 1, 1);
         using var retainedBackingContext = new FilterEffectContext(retainedBackingInputBounds);
-        retainedBackingContext.CustomEffect(
-            0,
-            static (_, _) => { },
-            (_, _) => movedSemanticBounds);
+        retainedBackingContext.CustomEffect(0, static (_, _) => { }, (_, _) => movedSemanticBounds);
         Rect[] retainedBackingFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
             [retainedBackingInputBounds],
             retainedBackingContext.GetOrderedItems(),
-            retainedBackingContext.Bounds);
-        var unitScalePolicy = new FilterEffectWorkingScalePolicy(RenderScaleContract.Custom(
-            static _ => 1));
+            retainedBackingContext.Bounds
+        );
+        var unitScalePolicy = new FilterEffectWorkingScalePolicy(RenderScaleContract.Custom(static _ => 1));
         EffectiveScale retainedBackingScale = unitScalePolicy.Resolve(
             [EffectiveScale.At(1)],
             [retainedBackingInputBounds],
             retainedBackingFootprints,
             outputScale: 1,
-            maxWorkingScale: 4);
+            maxWorkingScale: 4
+        );
 
-        Rect retainedThenInflatedInputBounds = new(
-            0,
-            0,
-            BufferDimensionBudget.EngineCeiling.MaxDimension - 4,
-            1);
+        Rect retainedThenInflatedInputBounds = new(0, 0, BufferDimensionBudget.EngineCeiling.MaxDimension - 4, 1);
         Rect shrunkenSemanticBounds = new(0, 0, 1, 1);
         using var retainedThenInflatedContext = new FilterEffectContext(retainedThenInflatedInputBounds);
-        retainedThenInflatedContext.CustomEffect(
-            0,
-            static (_, _) => { },
-            (_, _) => shrunkenSemanticBounds);
+        retainedThenInflatedContext.CustomEffect(0, static (_, _) => { }, (_, _) => shrunkenSemanticBounds);
         retainedThenInflatedContext.AppendSkiaFilter(
             0,
             static (_, input, _) => input,
-            static (_, bounds) => bounds.Inflate(new Thickness(3)));
+            static (_, bounds) => bounds.Inflate(new Thickness(3))
+        );
         Rect[] retainedThenInflatedFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
             [retainedThenInflatedInputBounds],
             retainedThenInflatedContext.GetOrderedItems(),
-            retainedThenInflatedContext.Bounds);
+            retainedThenInflatedContext.Bounds
+        );
         EffectiveScale retainedThenInflatedScale = unitScalePolicy.Resolve(
             [EffectiveScale.At(1)],
             [retainedThenInflatedInputBounds],
             retainedThenInflatedFootprints,
             outputScale: 1,
-            maxWorkingScale: 4);
+            maxWorkingScale: 4
+        );
 
-        Rect negativeFractionalInputBounds = new(
-            -0.25f,
-            0,
-            BufferDimensionBudget.EngineCeiling.MaxDimension,
-            1);
+        Rect negativeFractionalInputBounds = new(-0.25f, 0, BufferDimensionBudget.EngineCeiling.MaxDimension, 1);
         Rect integerMovedSemanticBounds = new(0, 0, 1, 1);
         using var negativeFractionalContext = new FilterEffectContext(negativeFractionalInputBounds);
-        negativeFractionalContext.CustomEffect(
-            0,
-            static (_, _) => { },
-            (_, _) => integerMovedSemanticBounds);
+        negativeFractionalContext.CustomEffect(0, static (_, _) => { }, (_, _) => integerMovedSemanticBounds);
         Rect[] negativeFractionalFootprints = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
             [negativeFractionalInputBounds],
             negativeFractionalContext.GetOrderedItems(),
-            negativeFractionalContext.Bounds);
+            negativeFractionalContext.Bounds
+        );
         EffectiveScale negativeFractionalScale = unitScalePolicy.Resolve(
             [EffectiveScale.At(1)],
             [negativeFractionalInputBounds],
             negativeFractionalFootprints,
             outputScale: 1,
-            maxWorkingScale: 4);
+            maxWorkingScale: 4
+        );
         PixelRect negativeFractionalRaster = PixelRect.FromRect(negativeFractionalInputBounds, 1);
         float negativeFractionalOffsetX = negativeFractionalRaster.X - negativeFractionalInputBounds.X;
 
@@ -737,49 +821,88 @@ public class SourceEffectiveScaleFlowTests
             [inputBounds],
             localOriginFootprints,
             outputScale: 1,
-            maxWorkingScale: 4);
+            maxWorkingScale: 4
+        );
         EffectiveScale intermediateScale = policy.Resolve(
             [EffectiveScale.At(1)],
             [inputBounds],
             intermediateFootprints,
             outputScale: 1,
-            maxWorkingScale: 4);
+            maxWorkingScale: 4
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(localOriginFootprints.Max(static bounds => bounds.Width), Is.EqualTo(20_100));
-            Assert.That(localOriginScale.Value, Is.LessThan(1),
-                "the runtime local-origin footprint must participate in the device-axis clamp");
+            Assert.That(
+                localOriginScale.Value,
+                Is.LessThan(1),
+                "the runtime local-origin footprint must participate in the device-axis clamp"
+            );
             Assert.That(intermediateFootprints.Max(static bounds => bounds.Width), Is.EqualTo(20_000));
             Assert.That(intermediateFootprints, Has.Some.Matches<Rect>(static bounds => bounds.Width == 100));
-            Assert.That(intermediateScale.Value, Is.LessThan(1),
-                "a large pre-Custom Flush footprint must not be lost when the final bounds shrink");
-            Assert.That(combinedFootprints.Max(static bounds => bounds.Width), Is.EqualTo(20_100),
-                "an arbitrary Custom operation may combine branches, so later footprints must use aggregate bounds");
-            Assert.That(nonlinearFootprints.Max(static bounds => bounds.Width), Is.EqualTo(300),
-                "Custom collapse must union transformed branch results, not transform the original sparse union once");
-            Assert.That(immediateCustomFootprints.Max(static bounds => bounds.Width), Is.EqualTo(20_000),
-                "Custom performs a forced pre-callback Flush even without pending Skia work");
+            Assert.That(
+                intermediateScale.Value,
+                Is.LessThan(1),
+                "a large pre-Custom Flush footprint must not be lost when the final bounds shrink"
+            );
+            Assert.That(
+                combinedFootprints.Max(static bounds => bounds.Width),
+                Is.EqualTo(20_100),
+                "an arbitrary Custom operation may combine branches, so later footprints must use aggregate bounds"
+            );
+            Assert.That(
+                nonlinearFootprints.Max(static bounds => bounds.Width),
+                Is.EqualTo(300),
+                "Custom collapse must union transformed branch results, not transform the original sparse union once"
+            );
+            Assert.That(
+                immediateCustomFootprints.Max(static bounds => bounds.Width),
+                Is.EqualTo(20_000),
+                "Custom performs a forced pre-callback Flush even without pending Skia work"
+            );
             Assert.That(fractionalOriginFootprints, Has.Some.Matches<Rect>(static bounds => bounds.X == 0.25));
-            Assert.That(fractionalOriginScale.Value, Is.LessThan(2),
-                "a transformed fractional allocation origin can add one device pixel at the axis limit");
-            Assert.That(retainedBackingFootprints, Has.Some.Matches<Rect>(bounds =>
+            Assert.That(
+                fractionalOriginScale.Value,
+                Is.LessThan(2),
+                "a transformed fractional allocation origin can add one device pixel at the axis limit"
+            );
+            Assert.That(
+                retainedBackingFootprints,
+                Has.Some.Matches<Rect>(bounds =>
                     bounds.Position == movedSemanticBounds.Position
-                    && bounds.Width == BufferDimensionBudget.EngineCeiling.MaxDimension),
-                "Custom may retain an input backing while moving or shrinking only its semantic bounds");
-            Assert.That(retainedBackingScale.Value, Is.LessThan(1),
-                "a retained axis-limit backing moved to a fractional origin must reserve its extra device pixel");
-            Assert.That(retainedThenInflatedFootprints, Has.Some.Matches<Rect>(bounds =>
-                    bounds.Width == BufferDimensionBudget.EngineCeiling.MaxDimension + 2),
-                "a Skia operation after Custom must transform the retained physical backing, not only semantics");
-            Assert.That(retainedThenInflatedScale.Value, Is.LessThan(1),
-                "the transformed retained backing must participate in the device-axis clamp");
-            Assert.That(negativeFractionalFootprints, Has.Some.Matches<Rect>(bounds =>
+                    && bounds.Width == BufferDimensionBudget.EngineCeiling.MaxDimension
+                ),
+                "Custom may retain an input backing while moving or shrinking only its semantic bounds"
+            );
+            Assert.That(
+                retainedBackingScale.Value,
+                Is.LessThan(1),
+                "a retained axis-limit backing moved to a fractional origin must reserve its extra device pixel"
+            );
+            Assert.That(
+                retainedThenInflatedFootprints,
+                Has.Some.Matches<Rect>(bounds => bounds.Width == BufferDimensionBudget.EngineCeiling.MaxDimension + 2),
+                "a Skia operation after Custom must transform the retained physical backing, not only semantics"
+            );
+            Assert.That(
+                retainedThenInflatedScale.Value,
+                Is.LessThan(1),
+                "the transformed retained backing must participate in the device-axis clamp"
+            );
+            Assert.That(
+                negativeFractionalFootprints,
+                Has.Some.Matches<Rect>(bounds =>
                     bounds.X == integerMovedSemanticBounds.X + negativeFractionalOffsetX
-                    && bounds.Width == negativeFractionalRaster.Width),
-                "reanchoring a retained backing must preserve its raster-to-semantic origin offset");
-            Assert.That(negativeFractionalScale.Value, Is.LessThan(1),
-                "a retained fractional raster offset can add one pixel after Custom repositions semantics");
+                    && bounds.Width == negativeFractionalRaster.Width
+                ),
+                "reanchoring a retained backing must preserve its raster-to-semantic origin offset"
+            );
+            Assert.That(
+                negativeFractionalScale.Value,
+                Is.LessThan(1),
+                "a retained fractional raster offset can add one pixel after Custom repositions semantics"
+            );
         });
     }
 
@@ -787,10 +910,10 @@ public class SourceEffectiveScaleFlowTests
     public void VectorWorkingScale_FallsBackToOutputScaleWhenEveryBranchIsUnbounded()
     {
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
-            new VectorWorkingScaleRenderNode(
-                CreateIdentityShaderEffect().ToResource(CompositionContext.Default)),
+            new VectorWorkingScaleRenderNode(CreateIdentityShaderEffect().ToResource(CompositionContext.Default)),
             EffectiveScale.Unbounded,
-            outputScale: 1.5f);
+            outputScale: 1.5f
+        );
 
         Assert.That(measurement.EffectiveScale, Is.EqualTo(EffectiveScale.At(1.5f)));
     }
@@ -799,12 +922,11 @@ public class SourceEffectiveScaleFlowTests
     public void NoOpEffect_DoesNotEvaluateUnobservedWorkingScaleHookOrResolver()
     {
         using var node = new ThrowingWorkingScaleRenderNode(
-            new FilterEffectGroup().ToResource(CompositionContext.Default));
+            new FilterEffectGroup().ToResource(CompositionContext.Default)
+        );
 
         RenderNodeMeasurement measurement = default;
-        Assert.DoesNotThrow(() => measurement = ScaleRecordingTestHelper.MeasureThrough(
-            node,
-            EffectiveScale.At(2)));
+        Assert.DoesNotThrow(() => measurement = ScaleRecordingTestHelper.MeasureThrough(node, EffectiveScale.At(2)));
 
         Assert.Multiple(() =>
         {
@@ -822,27 +944,35 @@ public class SourceEffectiveScaleFlowTests
         Rect targetDomain = new(0, 0, 24, 16);
         RenderExecutionStatistics baseline = RasterizeForStatistics(
             new TargetCommandSourceRenderNode(bounds, owningTargetDomain),
-            targetDomain);
+            targetDomain
+        );
         var owned = new FailureTestDisposable();
         var noOp = new WorkingScaleProbeEffect(context => _ = context.Own(owned));
         RenderExecutionStatistics filtered = RasterizeForStatistics(
             ScaleRecordingTestHelper.Pipeline(
                 new TargetCommandSourceRenderNode(bounds, owningTargetDomain),
-                new FilterEffectRenderNode(noOp.ToResource(CompositionContext.Default))),
-            targetDomain);
+                new FilterEffectRenderNode(noOp.ToResource(CompositionContext.Default))
+            ),
+            targetDomain
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 filtered.IntermediateTargetAcquisitions,
                 Is.EqualTo(baseline.IntermediateTargetAcquisitions),
-                "a no-op effect must not commit an extra GPU pass");
+                "a no-op effect must not commit an extra GPU pass"
+            );
             Assert.That(
                 filtered.ShaderRunExecutions,
                 Is.EqualTo(baseline.ShaderRunExecutions),
-                "a no-op effect must not commit an extra shader run");
-            Assert.That(owned.DisposeCalls, Is.EqualTo(1),
-                "a no-op effect must roll back resources that never enter the committed request");
+                "a no-op effect must not commit an extra shader run"
+            );
+            Assert.That(
+                owned.DisposeCalls,
+                Is.EqualTo(1),
+                "a no-op effect must roll back resources that never enter the committed request"
+            );
         });
     }
 
@@ -851,31 +981,32 @@ public class SourceEffectiveScaleFlowTests
     public void EffectItem_MaterializesUnboundedInputAtResolvedFragmentScale(
         float workingScale,
         int expectedDeviceWidth,
-        int expectedDeviceHeight)
+        int expectedDeviceHeight
+    )
     {
         float observedWorkingScale = 0;
         PixelRect observedDeviceBounds = default;
         Rect bounds = new(3, 5, 12, 8);
         var effect = new WorkingScaleProbeEffect(context => context.Brightness(0.75f));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
-            ScaleRecordingTestHelper.Source(
-                EffectiveScale.Unbounded,
-                bounds,
-                session =>
-                {
-                    observedWorkingScale = session.OutputPlacement.Scale.Value;
-                    observedDeviceBounds = session.OutputPlacement.DeviceBounds;
-                }),
-            new ConstantWorkingScaleRenderNode(
-                effect.ToResource(CompositionContext.Default),
-                workingScale));
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            OutputScale = 1,
-            TargetDomain = bounds,
-        }, new CpuRenderTargetFactory());
+            ScaleRecordingTestHelper.Source(EffectiveScale.Unbounded, bounds, session =>
+            {
+                observedWorkingScale = session.OutputPlacement.Scale.Value;
+                observedDeviceBounds = session.OutputPlacement.DeviceBounds;
+            }),
+            new ConstantWorkingScaleRenderNode(effect.ToResource(CompositionContext.Default), workingScale)
+        );
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                OutputScale = 1,
+                TargetDomain = bounds,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         using RenderNodeRasterization result = renderer.Rasterize();
@@ -888,7 +1019,8 @@ public class SourceEffectiveScaleFlowTests
             Assert.That(observedDeviceBounds, Is.EqualTo(PixelRect.FromRect(bounds, workingScale)));
             Assert.That(
                 observedDeviceBounds.Size,
-                Is.EqualTo(new PixelSize(expectedDeviceWidth, expectedDeviceHeight)));
+                Is.EqualTo(new PixelSize(expectedDeviceWidth, expectedDeviceHeight))
+            );
         });
     }
 
@@ -896,27 +1028,35 @@ public class SourceEffectiveScaleFlowTests
     [TestCase(1.5f, 1.5f)]
     public void UnboundedFanOut_MaterializesOnceAtHighestConsumerDensity(
         float maxWorkingScale,
-        float expectedWorkingScale)
+        float expectedWorkingScale
+    )
     {
         var observedWorkingScales = new List<float>();
         Rect bounds = new(0, 0, 12, 8);
         using var node = new DivergentScaleFanOutNode(bounds, observedWorkingScales);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            OutputScale = 1,
-            MaxWorkingScale = maxWorkingScale,
-            TargetDomain = bounds,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                OutputScale = 1,
+                MaxWorkingScale = maxWorkingScale,
+                TargetDomain = bounds,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization result = renderer.Rasterize();
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsEmpty, Is.False);
-            Assert.That(observedWorkingScales, Is.EqualTo(new[] { expectedWorkingScale }),
-                "A shared vector producer must select the highest downstream density before memoization.");
+            Assert.That(
+                observedWorkingScales,
+                Is.EqualTo(new[] { expectedWorkingScale }),
+                "A shared vector producer must select the highest downstream density before memoization."
+            );
         });
     }
 
@@ -927,16 +1067,19 @@ public class SourceEffectiveScaleFlowTests
         Rect bounds = new(0, 0, 12, 8);
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(EffectiveScale.At(2), bounds),
-            new LayerTargetCommandProbeNode(
-                bounds,
-                scale => observedScale = scale));
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            OutputScale = 1,
-            TargetDomain = bounds,
-        }, new CpuRenderTargetFactory());
+            new LayerTargetCommandProbeNode(bounds, scale => observedScale = scale)
+        );
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                OutputScale = 1,
+                TargetDomain = bounds,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization result = renderer.Rasterize();
 
@@ -955,22 +1098,25 @@ public class SourceEffectiveScaleFlowTests
         const float requestedDensity = 2;
         float expectedDensity = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(layerDomain, requestedDensity);
         var observedWorkingScales = new List<float>();
-        RenderNode source = ScaleRecordingTestHelper.Source(
-            EffectiveScale.Unbounded,
-            childBounds,
-            session => observedWorkingScales.Add(session.OutputPlacement.Scale.Value));
+        RenderNode source = ScaleRecordingTestHelper.Source(EffectiveScale.Unbounded, childBounds, session =>
+            observedWorkingScales.Add(session.OutputPlacement.Scale.Value)
+        );
         RenderNode layer = ScaleRecordingTestHelper.Layer(layerDomain);
         FailureTestSupport.WarmForCacheCapture(layer);
         using var pipeline = ScaleRecordingTestHelper.Pipeline(source, layer);
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
-            OutputScale = requestedDensity,
-            MaxWorkingScale = requestedDensity,
-            TargetDomain = childBounds,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
+                OutputScale = requestedDensity,
+                MaxWorkingScale = requestedDensity,
+                TargetDomain = childBounds,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization cold = renderer.Rasterize();
         using RenderNodeRasterization warm = renderer.Rasterize();
@@ -995,25 +1141,24 @@ public class SourceEffectiveScaleFlowTests
         var requestedRegion = new Rect(0, 0, 1, 1);
         const float requestedDensity = 2;
         int executeCount = 0;
-        RenderNode source = ScaleRecordingTestHelper.Source(
-            EffectiveScale.Unbounded,
-            childBounds,
-            _ => executeCount++);
+        RenderNode source = ScaleRecordingTestHelper.Source(EffectiveScale.Unbounded, childBounds, _ => executeCount++);
         RenderNode layer = ScaleRecordingTestHelper.Layer(layerDomain);
         FailureTestSupport.WarmForCacheCapture(layer);
         using var pipeline = ScaleRecordingTestHelper.Pipeline(source, layer);
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = new RenderCacheOptions(
-                true,
-                new RenderCacheRules(MaxPixels: 1_000, MinPixels: 1)),
-            OutputScale = requestedDensity,
-            MaxWorkingScale = requestedDensity,
-            TargetDomain = childBounds,
-            RequestedRegion = requestedRegion,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = new RenderCacheOptions(true, new RenderCacheRules(MaxPixels: 1_000, MinPixels: 1)),
+                OutputScale = requestedDensity,
+                MaxWorkingScale = requestedDensity,
+                TargetDomain = childBounds,
+                RequestedRegion = requestedRegion,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization first = renderer.Rasterize();
         using RenderNodeRasterization second = renderer.Rasterize();
@@ -1037,20 +1182,22 @@ public class SourceEffectiveScaleFlowTests
         var bounds = new Rect(0, 0, 8_000, 1);
         EffectiveScale sourceScale = EffectiveScale.At(2);
         PixelRect sourceDeviceBounds = PixelRect.FromRect(bounds, sourceScale.Value);
-        using RenderTarget source = new CpuRenderTarget(
-            sourceDeviceBounds.Width,
-            sourceDeviceBounds.Height);
+        using RenderTarget source = new CpuRenderTarget(sourceDeviceBounds.Width, sourceDeviceBounds.Height);
         using var node = new MaterializedSourceRenderNode(source, bounds, sourceScale);
         FailureTestSupport.WarmForCacheCapture(node);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
-            OutputScale = 1,
-            MaxWorkingScale = 4,
-            TargetDomain = bounds,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
+                OutputScale = 1,
+                MaxWorkingScale = 4,
+                TargetDomain = bounds,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization cold = renderer.Rasterize();
         using RenderNodeRasterization warm = renderer.Rasterize();
@@ -1059,14 +1206,13 @@ public class SourceEffectiveScaleFlowTests
         {
             Assert.That(
                 sourceDeviceBounds.Width,
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
             Assert.That(cold.IsEmpty, Is.False);
             Assert.That(warm.IsEmpty, Is.False);
             Assert.That(node.Cache.IsCached, Is.True);
             Assert.That(node.Cache.CurrentCacheIdentity().Density, Is.EqualTo(sourceScale.Value));
-            Assert.That(
-                warm.Bitmap!.GetPixelSpan().SequenceEqual(cold.Bitmap!.GetPixelSpan()),
-                Is.True);
+            Assert.That(warm.Bitmap!.GetPixelSpan().SequenceEqual(cold.Bitmap!.GetPixelSpan()), Is.True);
         });
     }
 
@@ -1077,22 +1223,24 @@ public class SourceEffectiveScaleFlowTests
         EffectiveScale sourceScale = EffectiveScale.At(2);
         float expectedDensity = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(bounds, sourceScale.Value);
         PixelRect sourceDeviceBounds = PixelRect.FromRect(bounds, sourceScale.Value);
-        using RenderTarget source = new CpuRenderTarget(
-            sourceDeviceBounds.Width,
-            sourceDeviceBounds.Height);
+        using RenderTarget source = new CpuRenderTarget(sourceDeviceBounds.Width, sourceDeviceBounds.Height);
         var materializedInput = new MaterializedSourceRenderNode(source, bounds, sourceScale);
         var opacity = new OpacityRenderNode(2);
         FailureTestSupport.WarmForCacheCapture(opacity);
         using var pipeline = ScaleRecordingTestHelper.Pipeline(materializedInput, opacity);
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
-            OutputScale = 1,
-            MaxWorkingScale = 4,
-            TargetDomain = bounds,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
+                OutputScale = 1,
+                MaxWorkingScale = 4,
+                TargetDomain = bounds,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization cold = renderer.Rasterize();
         using RenderNodeRasterization warm = renderer.Rasterize();
@@ -1105,9 +1253,7 @@ public class SourceEffectiveScaleFlowTests
             Assert.That(warm.IsEmpty, Is.False);
             Assert.That(opacity.Cache.IsCached, Is.True);
             Assert.That(opacity.Cache.CurrentCacheIdentity().Density, Is.EqualTo(expectedDensity));
-            Assert.That(
-                warm.Bitmap!.GetPixelSpan().SequenceEqual(cold.Bitmap!.GetPixelSpan()),
-                Is.True);
+            Assert.That(warm.Bitmap!.GetPixelSpan().SequenceEqual(cold.Bitmap!.GetPixelSpan()), Is.True);
         });
     }
 
@@ -1117,20 +1263,22 @@ public class SourceEffectiveScaleFlowTests
         var bounds = new Rect(0, 0, 10_000, 1);
         EffectiveScale sourceScale = EffectiveScale.At(2);
         PixelRect sourceDeviceBounds = PixelRect.FromRect(bounds, sourceScale.Value);
-        using RenderTarget source = new CpuRenderTarget(
-            sourceDeviceBounds.Width,
-            sourceDeviceBounds.Height);
+        using RenderTarget source = new CpuRenderTarget(sourceDeviceBounds.Width, sourceDeviceBounds.Height);
         using var node = new MaterializedSourceRenderNode(source, bounds, sourceScale);
         FailureTestSupport.WarmForCacheCapture(node);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
-            OutputScale = 1,
-            MaxWorkingScale = 4,
-            TargetDomain = bounds,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
+                OutputScale = 1,
+                MaxWorkingScale = 4,
+                TargetDomain = bounds,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization first = renderer.Rasterize();
         using RenderNodeRasterization second = renderer.Rasterize();
@@ -1141,9 +1289,7 @@ public class SourceEffectiveScaleFlowTests
             Assert.That(first.IsEmpty, Is.False);
             Assert.That(second.IsEmpty, Is.False);
             Assert.That(node.Cache.IsCached, Is.False);
-            Assert.That(
-                second.Bitmap!.GetPixelSpan().SequenceEqual(first.Bitmap!.GetPixelSpan()),
-                Is.True);
+            Assert.That(second.Bitmap!.GetPixelSpan().SequenceEqual(first.Bitmap!.GetPixelSpan()), Is.True);
         });
     }
 
@@ -1154,23 +1300,23 @@ public class SourceEffectiveScaleFlowTests
         var requestedRegion = new Rect(0, 0, 1, 1);
         EffectiveScale sourceScale = EffectiveScale.At(1);
         PixelRect sourceDeviceBounds = PixelRect.FromRect(bounds, sourceScale.Value);
-        using RenderTarget source = new CpuRenderTarget(
-            sourceDeviceBounds.Width,
-            sourceDeviceBounds.Height);
+        using RenderTarget source = new CpuRenderTarget(sourceDeviceBounds.Width, sourceDeviceBounds.Height);
         using var node = new MaterializedSourceRenderNode(source, bounds, sourceScale);
         FailureTestSupport.WarmForCacheCapture(node);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = new RenderCacheOptions(
-                true,
-                new RenderCacheRules(MaxPixels: 1_000, MinPixels: 1)),
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            TargetDomain = bounds,
-            RequestedRegion = requestedRegion,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = new RenderCacheOptions(true, new RenderCacheRules(MaxPixels: 1_000, MinPixels: 1)),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                TargetDomain = bounds,
+                RequestedRegion = requestedRegion,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization first = renderer.Rasterize();
         using RenderNodeRasterization second = renderer.Rasterize();
@@ -1198,27 +1344,27 @@ public class SourceEffectiveScaleFlowTests
             context.AppendSkiaFilter(
                 0,
                 static (_, input, _) => SKImageFilter.CreateBlur(1, 1, input),
-                static (_, current) => current.WithWidth(20_000));
-            context.CustomEffect(
-                0,
-                RecordAndShrinkEffectItemTargets,
-                static (_, current) => current.WithWidth(100));
+                static (_, current) => current.WithWidth(20_000)
+            );
+            context.CustomEffect(0, RecordAndShrinkEffectItemTargets, static (_, current) => current.WithWidth(100));
         });
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
-            ScaleRecordingTestHelper.Source(
-                EffectiveScale.Unbounded,
-                bounds,
-                session => observedSourceScale = session.OutputPlacement.Scale.Value),
-            new ConstantWorkingScaleRenderNode(
-                effect.ToResource(CompositionContext.Default),
-                2));
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            OutputScale = 1,
-            TargetDomain = bounds,
-        }, new CpuRenderTargetFactory());
+            ScaleRecordingTestHelper.Source(EffectiveScale.Unbounded, bounds, session =>
+                observedSourceScale = session.OutputPlacement.Scale.Value
+            ),
+            new ConstantWorkingScaleRenderNode(effect.ToResource(CompositionContext.Default), 2)
+        );
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                OutputScale = 1,
+                TargetDomain = bounds,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         using RenderNodeRasterization result = renderer.Rasterize();
@@ -1227,8 +1373,7 @@ public class SourceEffectiveScaleFlowTests
         // Planning clamps to the engine ceiling and allocation to this device's limit, so pin that the buffer
         // fits rather than re-deriving the density.
         int deviceBudget = BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation).MaxDimension;
-        int itemBufferWidth = (int)MathF.Ceiling(
-            intermediateFootprint.Width * s_effectItemCustomWorkingScale);
+        int itemBufferWidth = (int)MathF.Ceiling(intermediateFootprint.Width * s_effectItemCustomWorkingScale);
 
         Assert.Multiple(() =>
         {
@@ -1240,17 +1385,20 @@ public class SourceEffectiveScaleFlowTests
             Assert.That(
                 s_effectItemCustomWorkingScale,
                 Is.LessThanOrEqualTo(plannedScale),
-                "the allocation site may reduce the planned density but must never raise it");
+                "the allocation site may reduce the planned density but must never raise it"
+            );
             Assert.That(
                 itemBufferWidth,
                 Is.LessThanOrEqualTo(deviceBudget),
-                "the density the item ran at has to produce a buffer this device can attach");
+                "the density the item ran at has to produce a buffer this device can attach"
+            );
             if (deviceBudget >= BufferDimensionBudget.EngineCeiling.MaxDimension)
             {
                 Assert.That(
                     s_effectItemCustomWorkingScale,
                     Is.EqualTo(plannedScale),
-                    "a device that reaches the engine ceiling has nothing left to clamp");
+                    "a device that reaches the engine ceiling has nothing left to clamp"
+                );
             }
         });
     }
@@ -1264,25 +1412,26 @@ public class SourceEffectiveScaleFlowTests
         var effect = new WorkingScaleProbeEffect(context => context.Brightness(0.75f));
         using var pipeline = ScaleRecordingTestHelper.MultiInputPipeline(
             [
-                ScaleRecordingTestHelper.Source(
-                    EffectiveScale.Unbounded,
-                    firstBounds,
-                    session => observedSources.Add((session.OutputPlacement.Scale.Value, session.OutputPlacement.DeviceBounds))),
-                ScaleRecordingTestHelper.Source(
-                    EffectiveScale.Unbounded,
-                    secondBounds,
-                    session => observedSources.Add((session.OutputPlacement.Scale.Value, session.OutputPlacement.DeviceBounds))),
+                ScaleRecordingTestHelper.Source(EffectiveScale.Unbounded, firstBounds, session =>
+                    observedSources.Add((session.OutputPlacement.Scale.Value, session.OutputPlacement.DeviceBounds))
+                ),
+                ScaleRecordingTestHelper.Source(EffectiveScale.Unbounded, secondBounds, session =>
+                    observedSources.Add((session.OutputPlacement.Scale.Value, session.OutputPlacement.DeviceBounds))
+                ),
             ],
-            new ConstantWorkingScaleRenderNode(
-                effect.ToResource(CompositionContext.Default),
-                2));
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            RequestedRegion = firstBounds,
-            MaxWorkingScale = 4,
-        }, new CpuRenderTargetFactory());
+            new ConstantWorkingScaleRenderNode(effect.ToResource(CompositionContext.Default), 2)
+        );
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                RequestedRegion = firstBounds,
+                MaxWorkingScale = 4,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         using RenderNodeRasterization raster = renderer.Rasterize();
@@ -1291,14 +1440,21 @@ public class SourceEffectiveScaleFlowTests
         {
             Assert.That(raster.IsEmpty, Is.False);
             Assert.That(measurement.OutputBounds, Is.EqualTo(firstBounds.Union(secondBounds)));
-            Assert.That(measurement.EffectiveScale, Is.EqualTo(EffectiveScale.At(2)),
-                "the empty gap between independent buffers must not consume the dimension budget");
-            Assert.That(observedSources, Has.Count.EqualTo(1),
-                "the backward region excludes the buffer that cannot reach the requested region");
+            Assert.That(
+                measurement.EffectiveScale,
+                Is.EqualTo(EffectiveScale.At(2)),
+                "the empty gap between independent buffers must not consume the dimension budget"
+            );
+            Assert.That(
+                observedSources,
+                Has.Count.EqualTo(1),
+                "the backward region excludes the buffer that cannot reach the requested region"
+            );
             Assert.That(observedSources.Select(static item => item.WorkingScale), Is.All.EqualTo(2));
             Assert.That(
                 observedSources.Select(static item => item.DeviceBounds),
-                Is.EqualTo(new[] { PixelRect.FromRect(firstBounds, 2) }));
+                Is.EqualTo(new[] { PixelRect.FromRect(firstBounds, 2) })
+            );
         });
     }
 
@@ -1306,23 +1462,27 @@ public class SourceEffectiveScaleFlowTests
     public void CustomWorkingScale_NoOp_DoesNotRecordOrPlanAnExtraBoundary()
     {
         RenderExecutionStatistics baseline = RasterizeForStatistics(
-            ScaleRecordingTestHelper.Source(EffectiveScale.At(2)));
+            ScaleRecordingTestHelper.Source(EffectiveScale.At(2))
+        );
         RenderExecutionStatistics filtered = RasterizeForStatistics(
             ScaleRecordingTestHelper.Pipeline(
                 ScaleRecordingTestHelper.Source(EffectiveScale.At(2)),
-                new ClampToOutputEscapeHatchNode(
-                    new FilterEffectGroup().ToResource(CompositionContext.Default))));
+                new ClampToOutputEscapeHatchNode(new FilterEffectGroup().ToResource(CompositionContext.Default))
+            )
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 filtered.IntermediateTargetAcquisitions,
                 Is.EqualTo(baseline.IntermediateTargetAcquisitions),
-                "a no-op clamp must not commit an extra GPU pass");
+                "a no-op clamp must not commit an extra GPU pass"
+            );
             Assert.That(
                 filtered.ShaderRunExecutions,
                 Is.EqualTo(baseline.ShaderRunExecutions),
-                "a no-op clamp must not commit an extra shader run");
+                "a no-op clamp must not commit an extra shader run"
+            );
         });
     }
 
@@ -1333,26 +1493,29 @@ public class SourceEffectiveScaleFlowTests
         RenderExecutionStatistics baseline = RasterizeForStatistics(
             ScaleRecordingTestHelper.Pipeline(
                 ScaleRecordingTestHelper.Source(EffectiveScale.At(1)),
-                new FilterEffectRenderNode(
-                    baselineEffect.ToResource(CompositionContext.Default))));
+                new FilterEffectRenderNode(baselineEffect.ToResource(CompositionContext.Default))
+            )
+        );
         var effect = CreateIdentityShaderEffect();
         RenderExecutionStatistics snapshot = RasterizeForStatistics(
             ScaleRecordingTestHelper.Pipeline(
                 ScaleRecordingTestHelper.Source(EffectiveScale.At(1)),
-                new ConstantWorkingScaleRenderNode(
-                    effect.ToResource(CompositionContext.Default),
-                    2)));
+                new ConstantWorkingScaleRenderNode(effect.ToResource(CompositionContext.Default), 2)
+            )
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 snapshot.ShaderRunExecutions,
                 Is.EqualTo(baseline.ShaderRunExecutions),
-                "the working-scale hook must not add an opaque identity-map pass");
+                "the working-scale hook must not add an opaque identity-map pass"
+            );
             Assert.That(
                 snapshot.FusedShaderRunExecutions,
                 Is.EqualTo(baseline.FusedShaderRunExecutions),
-                "the working-scale hook must not add an opaque identity-map pass");
+                "the working-scale hook must not add an opaque identity-map pass"
+            );
         });
     }
 
@@ -1366,28 +1529,35 @@ public class SourceEffectiveScaleFlowTests
         Rect bounds = new(3, 5, 12, 8);
         var effect = new WorkingScaleProbeEffect(context =>
         {
-            context.Shader(ShaderDescription.CurrentPixel(
-                "half4 apply(half4 color) { return color; }"));
-            context.Geometry(GeometryDescription.CreateRequestLocal(
-                session =>
-                {
-                    observedInputScale = session.Input.Placement.Scale;
-                    observedInputDeviceBounds = session.Input.Placement.DeviceBounds;
-                    observedWorkingScale = session.OutputPlacement.Scale.Value;
-                    observedOutputDeviceBounds = session.OutputPlacement.DeviceBounds;
-                    session.Canvas.Use(session.Input.Draw);
-                },
-                RenderBoundsContract.Identity,
-                RenderHitTestContract.AnyInput));
+            context.Shader(ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }"));
+            context.Geometry(
+                GeometryDescription.CreateRequestLocal(
+                    session =>
+                    {
+                        observedInputScale = session.Input.Placement.Scale;
+                        observedInputDeviceBounds = session.Input.Placement.DeviceBounds;
+                        observedWorkingScale = session.OutputPlacement.Scale.Value;
+                        observedOutputDeviceBounds = session.OutputPlacement.DeviceBounds;
+                        session.Canvas.Use(session.Input.Draw);
+                    },
+                    RenderBoundsContract.Identity,
+                    RenderHitTestContract.AnyInput
+                )
+            );
         });
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(EffectiveScale.At(1), bounds),
-            new ConstantWorkingScaleRenderNode(effect.ToResource(CompositionContext.Default), 2));
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+            new ConstantWorkingScaleRenderNode(effect.ToResource(CompositionContext.Default), 2)
+        );
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization result = renderer.Rasterize();
 
@@ -1407,44 +1577,45 @@ public class SourceEffectiveScaleFlowTests
     {
         using var mismatch = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(EffectiveScale.At(1)),
-            new ConstantWorkingScaleRenderNode(
-                CreateIdentityShaderEffect().ToResource(CompositionContext.Default),
-                2),
-            new ConstantWorkingScaleRenderNode(
-                CreateIdentityShaderEffect().ToResource(CompositionContext.Default),
-                1));
+            new ConstantWorkingScaleRenderNode(CreateIdentityShaderEffect().ToResource(CompositionContext.Default), 2),
+            new ConstantWorkingScaleRenderNode(CreateIdentityShaderEffect().ToResource(CompositionContext.Default), 1)
+        );
         using CompiledRenderRequest mismatchRequest = Compile(mismatch);
 
         using var sameDensity = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(EffectiveScale.At(1)),
-            new ConstantWorkingScaleRenderNode(
-                CreateIdentityShaderEffect().ToResource(CompositionContext.Default),
-                2),
-            new ConstantWorkingScaleRenderNode(
-                CreateIdentityShaderEffect().ToResource(CompositionContext.Default),
-                2));
+            new ConstantWorkingScaleRenderNode(CreateIdentityShaderEffect().ToResource(CompositionContext.Default), 2),
+            new ConstantWorkingScaleRenderNode(CreateIdentityShaderEffect().ToResource(CompositionContext.Default), 2)
+        );
         using CompiledRenderRequest sameDensityRequest = Compile(sameDensity);
 
         using var adoptedVector = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(EffectiveScale.Unbounded),
             new DirectShaderRenderNode(),
-            new ConstantWorkingScaleRenderNode(
-                CreateIdentityShaderEffect().ToResource(CompositionContext.Default),
-                2));
+            new ConstantWorkingScaleRenderNode(CreateIdentityShaderEffect().ToResource(CompositionContext.Default), 2)
+        );
         using CompiledRenderRequest adoptedVectorRequest = Compile(adoptedVector);
 
         Assert.Multiple(() =>
         {
             Assert.That(mismatchRequest.ExecutionPlan.ShaderRuns.Count(), Is.EqualTo(2));
-            Assert.That(mismatchRequest.ExecutionPlan.ShaderRuns, Has.All.Matches<CompiledShaderRun>(
-                static run => run is { StageFragmentIndices.Length: 1 }));
-            Assert.That(mismatchRequest.ExecutionPlan.ShaderRuns.Last().GetInput(mismatchRequest.Graph),
-                Is.SameAs(mismatchRequest.ExecutionPlan.ShaderRuns.First().GetOutput(mismatchRequest.Graph)));
-            Assert.That(sameDensityRequest.ExecutionPlan.ShaderRuns.Single().StageFragmentIndices,
-                Has.Length.EqualTo(2));
-            Assert.That(adoptedVectorRequest.ExecutionPlan.ShaderRuns.Single().StageFragmentIndices,
+            Assert.That(
+                mismatchRequest.ExecutionPlan.ShaderRuns,
+                Has.All.Matches<CompiledShaderRun>(static run => run is { StageFragmentIndices.Length: 1 })
+            );
+            Assert.That(
+                mismatchRequest.ExecutionPlan.ShaderRuns.Last().GetInput(mismatchRequest.Graph),
+                Is.SameAs(mismatchRequest.ExecutionPlan.ShaderRuns.First().GetOutput(mismatchRequest.Graph))
+            );
+            Assert.That(
+                sameDensityRequest.ExecutionPlan.ShaderRuns.Single().StageFragmentIndices,
+                Has.Length.EqualTo(2)
+            );
+            Assert.That(
+                adoptedVectorRequest.ExecutionPlan.ShaderRuns.Single().StageFragmentIndices,
                 Has.Length.EqualTo(2),
-                "an Unbounded predecessor may adopt its concrete successor's density without a split");
+                "an Unbounded predecessor may adopt its concrete successor's density without a split"
+            );
         });
     }
 
@@ -1456,24 +1627,26 @@ public class SourceEffectiveScaleFlowTests
         using var enabledNode = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(EffectiveScale.At(1), bounds),
             new ConstantWorkingScaleRenderNode(
-                CreateContextProbeEffect(enabledObservations)
-                    .ToResource(CompositionContext.Default),
-                2),
+                CreateContextProbeEffect(enabledObservations).ToResource(CompositionContext.Default),
+                2
+            ),
             new FilterEffectRenderNode(
-                CreateContextProbeEffect(enabledObservations)
-                    .ToResource(CompositionContext.Default)));
+                CreateContextProbeEffect(enabledObservations).ToResource(CompositionContext.Default)
+            )
+        );
         using var enabled = CreateCpuRenderer(enabledNode, bounds, FusionMode.Enabled);
 
         var disabledObservations = new List<ShaderContextObservation>();
         using var disabledNode = ScaleRecordingTestHelper.Pipeline(
             ScaleRecordingTestHelper.Source(EffectiveScale.At(1), bounds),
             new ConstantWorkingScaleRenderNode(
-                CreateContextProbeEffect(disabledObservations)
-                    .ToResource(CompositionContext.Default),
-                2),
+                CreateContextProbeEffect(disabledObservations).ToResource(CompositionContext.Default),
+                2
+            ),
             new FilterEffectRenderNode(
-                CreateContextProbeEffect(disabledObservations)
-                    .ToResource(CompositionContext.Default)));
+                CreateContextProbeEffect(disabledObservations).ToResource(CompositionContext.Default)
+            )
+        );
         using var disabled = CreateCpuRenderer(disabledNode, bounds, FusionMode.Disabled);
 
         using RenderNodeRasterization enabledRaster = enabled.Rasterize();
@@ -1490,16 +1663,17 @@ public class SourceEffectiveScaleFlowTests
             Assert.That(enabledObservations, Is.EqualTo(disabledObservations));
             Assert.That(
                 enabledObservations.Select(static item => item.InputEffectiveScale),
-                Is.EqualTo(new[] { EffectiveScale.At(1), EffectiveScale.At(2) }));
-            Assert.That(
-                enabledObservations.Select(static item => item.WorkingScale),
-                Is.EqualTo(new[] { 2f, 2f }));
+                Is.EqualTo(new[] { EffectiveScale.At(1), EffectiveScale.At(2) })
+            );
+            Assert.That(enabledObservations.Select(static item => item.WorkingScale), Is.EqualTo(new[] { 2f, 2f }));
             Assert.That(
                 enabledObservations.Select(static item => item.DeviceBounds),
-                Is.All.EqualTo(PixelRect.FromRect(bounds, 2)));
+                Is.All.EqualTo(PixelRect.FromRect(bounds, 2))
+            );
             Assert.That(
                 enabledRaster.Bitmap!.GetPixelSpan().SequenceEqual(disabledRaster.Bitmap!.GetPixelSpan()),
-                Is.True);
+                Is.True
+            );
         });
     }
 
@@ -1516,19 +1690,17 @@ public class SourceEffectiveScaleFlowTests
         var enabledObservations = new List<ShaderContextObservation>();
         using var enabledNode = ScaleRecordingTestHelper.Pipeline(
             new MaterializedSourceRenderNode(source, bounds, sourceScale),
-            new DirectShaderRenderNode(
-                CreateContextProbeShaderDescription(enabledObservations)),
-            new DirectShaderRenderNode(
-                CreateContextProbeShaderDescription(enabledObservations)));
+            new DirectShaderRenderNode(CreateContextProbeShaderDescription(enabledObservations)),
+            new DirectShaderRenderNode(CreateContextProbeShaderDescription(enabledObservations))
+        );
         using var enabled = CreateCpuRenderer(enabledNode, bounds, FusionMode.Enabled);
 
         var disabledObservations = new List<ShaderContextObservation>();
         using var disabledNode = ScaleRecordingTestHelper.Pipeline(
             new MaterializedSourceRenderNode(source, bounds, sourceScale),
-            new DirectShaderRenderNode(
-                CreateContextProbeShaderDescription(disabledObservations)),
-            new DirectShaderRenderNode(
-                CreateContextProbeShaderDescription(disabledObservations)));
+            new DirectShaderRenderNode(CreateContextProbeShaderDescription(disabledObservations)),
+            new DirectShaderRenderNode(CreateContextProbeShaderDescription(disabledObservations))
+        );
         using var disabled = CreateCpuRenderer(disabledNode, bounds, FusionMode.Disabled);
 
         using RenderNodeRasterization enabledRaster = enabled.Rasterize();
@@ -1536,8 +1708,11 @@ public class SourceEffectiveScaleFlowTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(clampedScale, Is.LessThan(sourceScale.Value),
-                "the fixture must exceed the per-buffer device-axis limit");
+            Assert.That(
+                clampedScale,
+                Is.LessThan(sourceScale.Value),
+                "the fixture must exceed the per-buffer device-axis limit"
+            );
             Assert.That(enabled.LastExecutionStatistics.ShaderRunExecutions, Is.EqualTo(1));
             Assert.That(enabled.LastExecutionStatistics.FusedShaderRunExecutions, Is.EqualTo(1));
             Assert.That(disabled.LastExecutionStatistics.ShaderRunExecutions, Is.EqualTo(2));
@@ -1545,16 +1720,17 @@ public class SourceEffectiveScaleFlowTests
             Assert.That(enabledObservations, Is.EqualTo(disabledObservations));
             Assert.That(
                 enabledObservations.Select(static item => item.InputEffectiveScale),
-                Is.EqualTo(new[] { sourceScale, EffectiveScale.At(clampedScale) }));
-            Assert.That(
-                enabledObservations.Select(static item => item.WorkingScale),
-                Is.All.EqualTo(clampedScale));
+                Is.EqualTo(new[] { sourceScale, EffectiveScale.At(clampedScale) })
+            );
+            Assert.That(enabledObservations.Select(static item => item.WorkingScale), Is.All.EqualTo(clampedScale));
             Assert.That(
                 enabledObservations.Select(static item => item.DeviceBounds),
-                Is.All.EqualTo(clampedDeviceBounds));
+                Is.All.EqualTo(clampedDeviceBounds)
+            );
             Assert.That(
                 enabledRaster.Bitmap!.GetPixelSpan().SequenceEqual(disabledRaster.Bitmap!.GetPixelSpan()),
-                Is.True);
+                Is.True
+            );
         });
     }
 
@@ -1586,18 +1762,22 @@ public class SourceEffectiveScaleFlowTests
         });
     }
 
-    private static RenderExecutionStatistics RasterizeForStatistics(
-        RenderNode root,
-        Rect? targetDomain = null)
+    private static RenderExecutionStatistics RasterizeForStatistics(RenderNode root, Rect? targetDomain = null)
     {
         RenderExecutionStatistics statistics = default;
         using (root)
-        using (var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            TargetDomain = targetDomain,
-        }, new CpuRenderTargetFactory()))
+        using (
+            var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                    TargetDomain = targetDomain,
+                },
+                new CpuRenderTargetFactory()
+            )
+        )
         using (renderer.Rasterize())
         {
             statistics = renderer.LastExecutionStatistics;
@@ -1606,49 +1786,53 @@ public class SourceEffectiveScaleFlowTests
         return statistics;
     }
 
-    private static WorkingScaleProbeEffect CreateIdentityShaderEffect()
-        => new(static context => context.Shader(ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return color; }")));
+    private static WorkingScaleProbeEffect CreateIdentityShaderEffect() =>
+        new(static context =>
+            context.Shader(ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }"))
+        );
 
     private static WorkingScaleProbeEffect CreateContextProbeEffect(
-        ICollection<ShaderContextObservation> observations)
-        => new(context => context.Shader(CreateContextProbeShaderDescription(observations)));
+        ICollection<ShaderContextObservation> observations
+    ) => new(context => context.Shader(CreateContextProbeShaderDescription(observations)));
 
     private static ShaderDescription CreateContextProbeShaderDescription(
-        ICollection<ShaderContextObservation> observations)
-        => ShaderDescription.CurrentPixel(
+        ICollection<ShaderContextObservation> observations
+    ) =>
+        ShaderDescription.CurrentPixel(
             "uniform float gain; half4 apply(half4 color) { return color * gain; }",
-            bindings => bindings.Uniform(
-                "gain",
-                1f,
-                (writer, _, execution) =>
+            bindings => bindings.Uniform("gain", 1f, (writer, _, execution) =>
                 {
                     observations.Add(ShaderContextObservation.Capture(execution));
                     writer.Set(1f);
-                }));
+                })
+        );
 
-    private static RenderNodeRenderer CreateCpuRenderer(
-        RenderNode node,
-        Rect targetDomain,
-        FusionMode fusionMode)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            OutputScale = 1,
-            MaxWorkingScale = 4,
-            TargetDomain = targetDomain,
-            FusionMode = fusionMode,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateCpuRenderer(RenderNode node, Rect targetDomain, FusionMode fusionMode) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                OutputScale = 1,
+                MaxWorkingScale = 4,
+                TargetDomain = targetDomain,
+                FusionMode = fusionMode,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static CompiledRenderRequest Compile(RenderNode node)
     {
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            outputScale: 1,
-            maxWorkingScale: 4,
-            fusionMode: FusionMode.Enabled));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                outputScale: 1,
+                maxWorkingScale: 4,
+                fusionMode: FusionMode.Enabled
+            )
+        );
         try
         {
             RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
@@ -1668,24 +1852,20 @@ public class SourceEffectiveScaleFlowTests
         public ConstantWorkingScaleRenderNode(FilterEffect.Resource effect, float scale)
             : base(effect)
         {
-            _scale = RenderScaleContract.Custom(
-                new ScaleRecordingTestHelper.FixedScaleResolver(scale).Resolve);
+            _scale = RenderScaleContract.Custom(new ScaleRecordingTestHelper.FixedScaleResolver(scale).Resolve);
         }
 
         protected override RenderScaleContract? GetWorkingScaleContract() => _scale;
     }
 
-    private sealed class VectorWorkingScaleRenderNode(FilterEffect.Resource effect)
-        : FilterEffectRenderNode(effect)
+    private sealed class VectorWorkingScaleRenderNode(FilterEffect.Resource effect) : FilterEffectRenderNode(effect)
     {
         protected override RenderScaleContract? GetWorkingScaleContract() => RenderScaleContract.Vector;
     }
 
-    private sealed class PreserveWorkingScaleRenderNode(FilterEffect.Resource effect)
-        : FilterEffectRenderNode(effect)
+    private sealed class PreserveWorkingScaleRenderNode(FilterEffect.Resource effect) : FilterEffectRenderNode(effect)
     {
-        protected override RenderScaleContract? GetWorkingScaleContract()
-            => RenderScaleContract.PreserveInputSupply;
+        protected override RenderScaleContract? GetWorkingScaleContract() => RenderScaleContract.PreserveInputSupply;
     }
 
     private sealed class ThrowingWorkingScaleRenderNode : FilterEffectRenderNode
@@ -1694,8 +1874,7 @@ public class SourceEffectiveScaleFlowTests
         private readonly RenderScaleContract _scale;
 
         public ThrowingWorkingScaleRenderNode(FilterEffect.Resource effect)
-            : base(effect)
-            => _scale = RenderScaleContract.Custom(_log, ThrowWorkingScaleResolver);
+            : base(effect) => _scale = RenderScaleContract.Custom(_log, ThrowWorkingScaleResolver);
 
         public int HookCalls { get; private set; }
 
@@ -1722,15 +1901,14 @@ public class SourceEffectiveScaleFlowTests
             static (session, _) => session.Canvas.Use(static _ => { }),
             owningTargetDomain ? TargetRegion.Full : TargetRegion.Region(bounds),
             bounds,
-            RenderHitTestContract.None);
+            RenderHitTestContract.None
+        );
 
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.TargetCommand([], _description));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(context.TargetCommand([], _description));
     }
 
-    private sealed class LayerTargetCommandProbeNode(
-        Rect bounds,
-        Action<EffectiveScale> observe) : RenderNode
+    private sealed class LayerTargetCommandProbeNode(Rect bounds, Action<EffectiveScale> observe) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
@@ -1743,7 +1921,8 @@ public class SourceEffectiveScaleFlowTests
                 },
                 TargetRegion.Region(bounds),
                 bounds,
-                RenderHitTestContract.None);
+                RenderHitTestContract.None
+            );
             context.Publish(context.TargetCommand([layer], command));
         }
     }
@@ -1751,7 +1930,8 @@ public class SourceEffectiveScaleFlowTests
     private sealed class DirectShaderRenderNode(ShaderDescription? description = null) : RenderNode
     {
         private static readonly ShaderDescription s_shader = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return color; }");
+            "half4 apply(half4 color) { return color; }"
+        );
 
         private readonly ShaderDescription _description = description ?? s_shader;
 
@@ -1766,15 +1946,26 @@ public class SourceEffectiveScaleFlowTests
         RenderTarget source,
         Rect bounds,
         EffectiveScale scale,
-        Vector deviceGridOffset = default) : RenderNode
+        Vector deviceGridOffset = default
+    ) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
             RenderResource<RenderTarget> target = context.Borrow(source);
-            context.Publish(context.MaterializedInput(MaterializedInputDescription.FromRenderTarget(
-                target,
-                new RenderPlacement(bounds, scale, PixelRect.FromRect(bounds.Translate(deviceGridOffset), scale.Value), deviceGridOffset),
-                RenderHitTestContract.OutputBounds)));
+            context.Publish(
+                context.MaterializedInput(
+                    MaterializedInputDescription.FromRenderTarget(
+                        target,
+                        new RenderPlacement(
+                            bounds,
+                            scale,
+                            PixelRect.FromRect(bounds.Translate(deviceGridOffset), scale.Value),
+                            deviceGridOffset
+                        ),
+                        RenderHitTestContract.OutputBounds
+                    )
+                )
+            );
         }
     }
 
@@ -1791,10 +1982,12 @@ public class SourceEffectiveScaleFlowTests
             _bounds = bounds;
             _density = density;
             _preserve = new PreserveWorkingScaleRenderNode(
-                CreateIdentityShaderEffect().ToResource(CompositionContext.Default));
+                CreateIdentityShaderEffect().ToResource(CompositionContext.Default)
+            );
             _fixed = new ConstantWorkingScaleRenderNode(
                 CreateIdentityShaderEffect().ToResource(CompositionContext.Default),
-                1);
+                1
+            );
         }
 
         public void UpdateDensity(float density)
@@ -1811,17 +2004,17 @@ public class SourceEffectiveScaleFlowTests
             OpaqueRenderDescription description = OpaqueRenderDescription.Create(
                 (Bounds: _bounds, Density: density),
                 static (session, state) => session.UseResource(s_fillSlot, currentFill =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(state.Bounds);
-                    output.Canvas.Use(canvas => canvas.DrawRectangle(state.Bounds, currentFill, null));
-                    session.Publish(output);
-                }),
+                    {
+                        using OpaqueRenderOutput output = session.CreateOutput(state.Bounds);
+                        output.Canvas.Use(canvas => canvas.DrawRectangle(state.Bounds, currentFill, null));
+                        session.Publish(output);
+                    }),
                 OpaqueRenderBoundsContract.Source(_bounds),
                 RenderHitTestContract.None,
                 RenderValueCardinality.Single,
-                RenderScaleContract.Custom(
-                    new ScaleRecordingTestHelper.FixedScaleResolver(density).Resolve),
-                resources: [s_fillSlot.Bind(fillToken)]);
+                RenderScaleContract.Custom(new ScaleRecordingTestHelper.FixedScaleResolver(density).Resolve),
+                resources: [s_fillSlot.Bind(fillToken)]
+            );
             RenderFragmentHandle current = context.OpaqueSource(description);
             current = context.RecordNode(_preserve, [current]).Single();
             current = context.RecordNode(_fixed, [current]).Single();
@@ -1840,9 +2033,7 @@ public class SourceEffectiveScaleFlowTests
     {
         private readonly VectorSourceNode _source;
 
-        public DivergentScaleFanOutNode(
-            Rect bounds,
-            ICollection<float> observedWorkingScales)
+        public DivergentScaleFanOutNode(Rect bounds, ICollection<float> observedWorkingScales)
         {
             _source = new VectorSourceNode(bounds, observedWorkingScales);
         }
@@ -1860,8 +2051,8 @@ public class SourceEffectiveScaleFlowTests
             base.OnDispose(disposing);
         }
 
-        private static OpaqueRenderDescription CreateConsumer(float scale)
-            => OpaqueRenderDescription.CreateRequestLocal(
+        private static OpaqueRenderDescription CreateConsumer(float scale) =>
+            OpaqueRenderDescription.CreateRequestLocal(
                 execute: static session =>
                 {
                     using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
@@ -1871,12 +2062,10 @@ public class SourceEffectiveScaleFlowTests
                 bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                 hitTest: RenderHitTestContract.AnyInput,
                 valueCardinality: RenderValueCardinality.Single,
-                scale: RenderScaleContract.Custom(
-                    new ScaleRecordingTestHelper.FixedScaleResolver(scale).Resolve));
+                scale: RenderScaleContract.Custom(new ScaleRecordingTestHelper.FixedScaleResolver(scale).Resolve)
+            );
 
-        private sealed class VectorSourceNode(
-            Rect bounds,
-            ICollection<float> observedWorkingScales) : RenderNode
+        private sealed class VectorSourceNode(Rect bounds, ICollection<float> observedWorkingScales) : RenderNode
         {
             public override void Process(RenderNodeContext context)
             {
@@ -1891,7 +2080,8 @@ public class SourceEffectiveScaleFlowTests
                     OpaqueRenderBoundsContract.Source(bounds),
                     RenderHitTestContract.None,
                     RenderValueCardinality.Single,
-                    RenderScaleContract.Vector);
+                    RenderScaleContract.Vector
+                );
                 context.Publish(context.OpaqueSource(source));
             }
         }
@@ -1919,11 +2109,10 @@ public class SourceEffectiveScaleFlowTests
 
     private static float ObserveBranchWorkingScale(
         List<ScaleResolverObservation> observations,
-        RenderScaleContext context)
+        RenderScaleContext context
+    )
     {
-        observations.Add(new ScaleResolverObservation(
-            context.InputSupplies.ToArray(),
-            context.OutputBounds));
+        observations.Add(new ScaleResolverObservation(context.InputSupplies.ToArray(), context.OutputBounds));
         EffectiveScale supply = context.InputSupplies.Single();
         return supply.IsUnbounded ? context.OutputScale : supply.Value;
     }
@@ -1936,10 +2125,11 @@ public class SourceEffectiveScaleFlowTests
         EffectiveScale InputEffectiveScale,
         float OutputScale,
         float WorkingScale,
-        float MaxWorkingScale)
+        float MaxWorkingScale
+    )
     {
-        public static ShaderContextObservation Capture(ShaderExecutionContext context)
-            => new(
+        public static ShaderContextObservation Capture(ShaderExecutionContext context) =>
+            new(
                 context.InputBounds,
                 context.OutputBounds,
                 context.RequiredRegion,
@@ -1947,26 +2137,32 @@ public class SourceEffectiveScaleFlowTests
                 context.InputEffectiveScale,
                 context.OutputScale,
                 context.OutputPlacement.Scale.Value,
-                context.MaxWorkingScale);
+                context.MaxWorkingScale
+            );
     }
 
     private readonly record struct ScaleResolverObservation(
         IReadOnlyList<EffectiveScale> InputSupplies,
-        Rect OutputBounds);
+        Rect OutputBounds
+    );
 
     private readonly record struct TargetCommandSourceIdentity(Rect Bounds, bool OwningTargetDomain);
 
     private sealed class OversampleMosaicRenderNode(FilterEffect.Resource effect) : FilterEffectRenderNode(effect)
     {
-        private static readonly RenderScaleContract s_scale = RenderScaleContract.Custom(
-            static metadata => MathF.Min(
+        private static readonly RenderScaleContract s_scale = RenderScaleContract.Custom(static metadata =>
+            MathF.Min(
                 MathF.Max(
                     RenderScaleUtilities.ResolveWorkingScale(
                         metadata.InputSupplies.ToArray(),
                         metadata.OutputScale,
-                        metadata.MaxWorkingScale),
-                    2 * metadata.OutputScale),
-                metadata.MaxWorkingScale));
+                        metadata.MaxWorkingScale
+                    ),
+                    2 * metadata.OutputScale
+                ),
+                metadata.MaxWorkingScale
+            )
+        );
 
         protected override RenderScaleContract? GetWorkingScaleContract() => s_scale;
     }
@@ -1981,20 +2177,33 @@ public class SourceEffectiveScaleFlowTests
             mosaic.TileSize.Value = new Size(10, 10);
             using var pipeline = ScaleRecordingTestHelper.Pipeline(
                 ScaleRecordingTestHelper.Source(EffectiveScale.At(1)),
-                new OversampleMosaicRenderNode(mosaic.ToResource(CompositionContext.Default)));
-            using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+                new OversampleMosaicRenderNode(mosaic.ToResource(CompositionContext.Default))
+            );
+            using var renderer = new RenderNodeRenderer(
+                pipeline,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                }
+            );
 
             RenderNodeMeasurement measurement = renderer.Measure();
-            Assert.That(measurement.HasFragments, Is.True,
-                "the oversample escape hatch dropped its fragment — the effect did not apply");
-            Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(2).Within(1e-4),
-                "the oversample hatch must run the effect at w = 2 * s_out");
-            Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False,
-                "an oversampled effect buffer must be concrete At(w), not Unbounded");
+            Assert.That(
+                measurement.HasFragments,
+                Is.True,
+                "the oversample escape hatch dropped its fragment — the effect did not apply"
+            );
+            Assert.That(
+                measurement.EffectiveScale.Value,
+                Is.EqualTo(2).Within(1e-4),
+                "the oversample hatch must run the effect at w = 2 * s_out"
+            );
+            Assert.That(
+                measurement.EffectiveScale.IsUnbounded,
+                Is.False,
+                "an oversampled effect buffer must be concrete At(w), not Unbounded"
+            );
 
             using RenderTarget target = RenderTarget.Create(120, 90)!;
             using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 1))
@@ -2008,8 +2217,11 @@ public class SourceEffectiveScaleFlowTests
             using (var blackCanvas = new ImmediateCanvas(blackTarget, RenderIntent.Preview))
                 blackCanvas.Clear(Colors.Black);
             using Bitmap black = blackTarget.Snapshot();
-            Assert.That(ImageMetrics.MeanAbsoluteError(snapshot, black), Is.GreaterThan(0.01),
-                "the oversampled effect produced an all-black buffer (it silently failed to draw)");
+            Assert.That(
+                ImageMetrics.MeanAbsoluteError(snapshot, black),
+                Is.GreaterThan(0.01),
+                "the oversampled effect produced an all-black buffer (it silently failed to draw)"
+            );
         });
     }
 
@@ -2021,20 +2233,25 @@ public class SourceEffectiveScaleFlowTests
         using var container = new ContainerRenderNode();
         using var context = new GraphicsContext2D(container, new Size(120, 90), outputScale: 1);
 
-        using (resource.Push(context))
-        {
-        }
+        using (resource.Push(context)) { }
 
         Assert.That(container.Children, Has.Count.EqualTo(1), "Push added no render node");
-        Assert.That(container.Children[0], Is.TypeOf<ClampToOutputEscapeHatchNode>(),
-            "Push bypassed the overridden CreateRenderNode() escape hatch");
+        Assert.That(
+            container.Children[0],
+            Is.TypeOf<ClampToOutputEscapeHatchNode>(),
+            "Push bypassed the overridden CreateRenderNode() escape hatch"
+        );
 
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             container.Children[0],
-            EffectiveScale.At(2));
+            EffectiveScale.At(2)
+        );
         Assert.That(measurement.HasFragments, Is.True);
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(1).Within(1e-4),
-            "the overridden render node's clamp-to-output working scale did not drive the pipeline end-to-end");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(1).Within(1e-4),
+            "the overridden render node's clamp-to-output working scale did not drive the pipeline end-to-end"
+        );
     }
 }
 
@@ -2051,9 +2268,7 @@ internal sealed partial class ClampToOutputEffect : FilterEffect
 
     public new sealed class Resource : FilterEffect.Resource
     {
-        public Resource()
-        {
-        }
+        public Resource() { }
 
         public override FilterEffectRenderNode CreateRenderNode() => new ClampToOutputEscapeHatchNode(this);
 
@@ -2066,13 +2281,16 @@ internal sealed partial class ClampToOutputEffect : FilterEffect
 
 internal sealed class ClampToOutputEscapeHatchNode(FilterEffect.Resource effect) : FilterEffectRenderNode(effect)
 {
-    private static readonly RenderScaleContract s_scale = RenderScaleContract.Custom(
-        static metadata => MathF.Min(
+    private static readonly RenderScaleContract s_scale = RenderScaleContract.Custom(static metadata =>
+        MathF.Min(
             RenderScaleUtilities.ResolveWorkingScale(
                 metadata.InputSupplies.ToArray(),
                 metadata.OutputScale,
-                metadata.MaxWorkingScale),
-            metadata.OutputScale));
+                metadata.MaxWorkingScale
+            ),
+            metadata.OutputScale
+        )
+    );
 
     protected override RenderScaleContract? GetWorkingScaleContract() => s_scale;
 }
@@ -2080,8 +2298,7 @@ internal sealed class ClampToOutputEscapeHatchNode(FilterEffect.Resource effect)
 [SuppressResourceClassGeneration]
 internal sealed partial class WorkingScaleProbeEffect(Action<FilterEffectContext> apply) : FilterEffect
 {
-    private void ApplyEffect(FilterEffectContext context)
-        => apply(context);
+    private void ApplyEffect(FilterEffectContext context) => apply(context);
 
     public override Resource ToResource(CompositionContext context)
     {
@@ -2093,12 +2310,10 @@ internal sealed partial class WorkingScaleProbeEffect(Action<FilterEffectContext
 
     public new sealed class Resource : FilterEffect.Resource
     {
-        public Resource()
-        {
-        }
+        public Resource() { }
 
-        protected override void ApplyTo(FilterEffectContext context)
-            => ((WorkingScaleProbeEffect)RequireOriginal()).ApplyEffect(context);
+        protected override void ApplyTo(FilterEffectContext context) =>
+            ((WorkingScaleProbeEffect)RequireOriginal()).ApplyEffect(context);
     }
 }
 
@@ -2109,31 +2324,27 @@ internal static class ScaleRecordingTestHelper
     public static RenderNode Source(
         EffectiveScale scale,
         Rect? bounds = null,
-        Action<OpaqueRenderSession>? observe = null)
-        => new FixedScaleSourceRenderNode(bounds ?? s_defaultBounds, scale, observe);
+        Action<OpaqueRenderSession>? observe = null
+    ) => new FixedScaleSourceRenderNode(bounds ?? s_defaultBounds, scale, observe);
 
-    public static RenderNode Materialize()
-        => new MaterializeInputsRenderNode();
+    public static RenderNode Materialize() => new MaterializeInputsRenderNode();
 
-    public static RenderNode Layer(Rect domain)
-        => new FiniteLayerInputsRenderNode(domain);
+    public static RenderNode Layer(Rect domain) => new FiniteLayerInputsRenderNode(domain);
 
-    public static RecordingPipelineRenderNode Pipeline(params RenderNode[] stages)
-        => new(stages);
+    public static RecordingPipelineRenderNode Pipeline(params RenderNode[] stages) => new(stages);
 
-    public static RenderNode MultiInputPipeline(RenderNode[] sources, RenderNode stage)
-        => new MultiInputRecordingPipelineRenderNode(sources, stage);
+    public static RenderNode MultiInputPipeline(RenderNode[] sources, RenderNode stage) =>
+        new MultiInputRecordingPipelineRenderNode(sources, stage);
 
-    public static RecordingSubtreePipelineRenderNode SubtreePipeline(
-        RenderNode subtree,
-        params RenderNode[] stages)
-        => new(subtree, stages);
+    public static RecordingSubtreePipelineRenderNode SubtreePipeline(RenderNode subtree, params RenderNode[] stages) =>
+        new(subtree, stages);
 
     public static RenderNodeMeasurement MeasureThrough(
         RenderNode node,
         EffectiveScale sourceScale,
         float outputScale = 1,
-        float maxWorkingScale = float.PositiveInfinity)
+        float maxWorkingScale = float.PositiveInfinity
+    )
     {
         using var pipeline = Pipeline(Source(sourceScale), node);
         return Measure(pipeline, outputScale, maxWorkingScale);
@@ -2143,16 +2354,20 @@ internal static class ScaleRecordingTestHelper
         RenderNode root,
         float outputScale = 1,
         float maxWorkingScale = float.PositiveInfinity,
-        Rect? targetDomain = null)
+        Rect? targetDomain = null
+    )
     {
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = outputScale,
-            MaxWorkingScale = maxWorkingScale,
-            TargetDomain = targetDomain,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = outputScale,
+                MaxWorkingScale = maxWorkingScale,
+                TargetDomain = targetDomain,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         return renderer.Measure();
     }
 
@@ -2176,9 +2391,8 @@ internal static class ScaleRecordingTestHelper
         }
     }
 
-    internal sealed class RecordingSubtreePipelineRenderNode(
-        RenderNode subtree,
-        params RenderNode[] stages) : RenderNode
+    internal sealed class RecordingSubtreePipelineRenderNode(RenderNode subtree, params RenderNode[] stages)
+        : RenderNode
     {
         private readonly RenderNode _subtree = subtree;
         private readonly RenderNode[] _stages = stages;
@@ -2200,15 +2414,11 @@ internal static class ScaleRecordingTestHelper
         }
     }
 
-    private sealed class MultiInputRecordingPipelineRenderNode(
-        RenderNode[] sources,
-        RenderNode stage) : RenderNode
+    private sealed class MultiInputRecordingPipelineRenderNode(RenderNode[] sources, RenderNode stage) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle[] inputs = sources
-                .SelectMany(source => context.RecordNode(source, []))
-                .ToArray();
+            RenderFragmentHandle[] inputs = sources.SelectMany(source => context.RecordNode(source, [])).ToArray();
             context.PublishRange(context.RecordNode(stage, inputs));
         }
 
@@ -2224,7 +2434,8 @@ internal static class ScaleRecordingTestHelper
     private sealed class FixedScaleSourceRenderNode(
         Rect bounds,
         EffectiveScale scale,
-        Action<OpaqueRenderSession>? observe) : RenderNode
+        Action<OpaqueRenderSession>? observe
+    ) : RenderNode
     {
         private static readonly RenderResourceSlot<Brush.Resource> s_fillSlot = new();
         private static readonly RenderResourceSlot<SessionProbe<OpaqueRenderSession>> s_probeSlot = new();
@@ -2237,24 +2448,29 @@ internal static class ScaleRecordingTestHelper
             RenderResource<SessionProbe<OpaqueRenderSession>> probeToken = context.Borrow(_probe);
             RenderScaleContract scaleContract = scale.IsUnbounded
                 ? RenderScaleContract.Vector
-                : RenderScaleContract.Custom(
-                    new FixedScaleResolver(scale.Value).Resolve);
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                bounds,
-                static (session, currentBounds) =>
-                    session.UseResource(s_probeSlot, probe =>
-                        session.UseResource(s_fillSlot, currentFill =>
-                        {
-                            probe.Observe(session);
-                            using OpaqueRenderOutput output = session.CreateOutput(currentBounds);
-                            output.Canvas.Use(canvas => canvas.DrawRectangle(currentBounds, currentFill, null));
-                            session.Publish(output);
-                        })),
-                OpaqueRenderBoundsContract.Source(bounds),
-                RenderHitTestContract.None,
-                RenderValueCardinality.Single,
-                scaleContract,
-                resources: [s_fillSlot.Bind(fillToken), s_probeSlot.Bind(probeToken)])));
+                : RenderScaleContract.Custom(new FixedScaleResolver(scale.Value).Resolve);
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        bounds,
+                        static (session, currentBounds) =>
+                            session.UseResource(s_probeSlot, probe =>
+                                session.UseResource(s_fillSlot, currentFill =>
+                                {
+                                    probe.Observe(session);
+                                    using OpaqueRenderOutput output = session.CreateOutput(currentBounds);
+                                    output.Canvas.Use(canvas => canvas.DrawRectangle(currentBounds, currentFill, null));
+                                    session.Publish(output);
+                                })
+                            ),
+                        OpaqueRenderBoundsContract.Source(bounds),
+                        RenderHitTestContract.None,
+                        RenderValueCardinality.Single,
+                        scaleContract,
+                        resources: [s_fillSlot.Bind(fillToken), s_probeSlot.Bind(probeToken)]
+                    )
+                )
+            );
         }
     }
 
@@ -2274,7 +2490,8 @@ internal static class ScaleRecordingTestHelper
                     bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                     hitTest: RenderHitTestContract.AnyInput,
                     valueCardinality: RenderValueCardinality.Single,
-                    scale: RenderScaleContract.MaterializeAtWorkingScale);
+                    scale: RenderScaleContract.MaterializeAtWorkingScale
+                );
                 context.Publish(context.OpaqueMap(input, description));
             }
         }
@@ -2282,13 +2499,12 @@ internal static class ScaleRecordingTestHelper
 
     private sealed class FiniteLayerInputsRenderNode(Rect domain) : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.Layer(context.Inputs, domain));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(context.Layer(context.Inputs, domain));
     }
 
     internal sealed record FixedScaleResolver(float Value)
     {
         public float Resolve(RenderScaleContext _) => Value;
     }
-
 }

@@ -33,7 +33,12 @@ public sealed partial class DockLayoutSketchView : Control
     static DockLayoutSketchView()
     {
         AffectsRender<DockLayoutSketchView>(
-            SketchProperty, PaneBrushProperty, PreviewBrushProperty, AccentBrushProperty, DetailBrushProperty);
+            SketchProperty,
+            PaneBrushProperty,
+            PreviewBrushProperty,
+            AccentBrushProperty,
+            DetailBrushProperty
+        );
     }
 
     public override void Render(DrawingContext context)
@@ -75,7 +80,13 @@ public sealed partial class DockLayoutSketchView : Control
         if (rect.Width <= 0 || rect.Height <= 0)
             return;
 
-        context.DrawRectangle(kind == DockSketchPaneKind.Preview ? PreviewBrush : PaneBrush, null, rect, PaneRadius, PaneRadius);
+        context.DrawRectangle(
+            kind == DockSketchPaneKind.Preview ? PreviewBrush : PaneBrush,
+            null,
+            rect,
+            PaneRadius,
+            PaneRadius
+        );
 
         switch (kind)
         {
@@ -99,7 +110,8 @@ public sealed partial class DockLayoutSketchView : Control
 
     private void DrawPlaySign(DrawingContext context, Rect rect)
     {
-        if (AccentBrush is not { } brush) return;
+        if (AccentBrush is not { } brush)
+            return;
 
         double size = Math.Min(rect.Width, rect.Height) * 0.22;
         Point center = rect.Center;
@@ -122,8 +134,10 @@ public sealed partial class DockLayoutSketchView : Control
         {
             (double Top, double Start, double End)[] clips =
             [
-                (0.24, 0.06, 0.38), (0.24, 0.42, 0.70),
-                (0.48, 0.18, 0.55), (0.48, 0.60, 0.90),
+                (0.24, 0.06, 0.38),
+                (0.24, 0.42, 0.70),
+                (0.48, 0.18, 0.55),
+                (0.48, 0.60, 0.90),
                 (0.72, 0.10, 0.80),
             ];
             double height = Math.Clamp(rect.Height * 0.1, 1.5, 3);
@@ -133,7 +147,8 @@ public sealed partial class DockLayoutSketchView : Control
                     rect.X + (rect.Width * start),
                     rect.Y + (rect.Height * top) - (height / 2),
                     rect.Width * (end - start),
-                    height);
+                    height
+                );
                 context.DrawRectangle(detail, null, clip, height / 2, height / 2);
             }
         }
@@ -148,7 +163,8 @@ public sealed partial class DockLayoutSketchView : Control
     // Lines of text down the pane, as long as the pane has room for them.
     private void DrawLines(DrawingContext context, Rect rect)
     {
-        if (DetailBrush is not { } brush) return;
+        if (DetailBrush is not { } brush)
+            return;
 
         double[] lengths = [0.62, 0.44, 0.54, 0.36];
         const double height = 2;
@@ -156,45 +172,61 @@ public sealed partial class DockLayoutSketchView : Control
         for (int i = 0; i < lengths.Length; i++)
         {
             double y = rect.Y + 4 + (i * step);
-            if (y + height > rect.Bottom - 3) break;
+            if (y + height > rect.Bottom - 3)
+                break;
 
             context.DrawRectangle(
-                brush, null, new Rect(rect.X + 4, y, Math.Max(0, (rect.Width - 8) * lengths[i]), height), 1, 1);
+                brush,
+                null,
+                new Rect(rect.X + 4, y, Math.Max(0, (rect.Width - 8) * lengths[i]), height),
+                1,
+                1
+            );
         }
     }
 
     // The projects one under another, each across the pane, with the open one marked.
     private void DrawProjects(DrawingContext context, Rect rect)
     {
-        if (DetailBrush is not { } brush) return;
+        if (DetailBrush is not { } brush)
+            return;
 
         const int count = 4;
         const double height = 3;
         const double step = 6;
         double width = rect.Width - 6;
-        if (width <= 0) return;
+        if (width <= 0)
+            return;
 
         for (int i = 0; i < count; i++)
         {
             double y = rect.Y + 4 + (i * step);
-            if (y + height > rect.Bottom - 3) break;
+            if (y + height > rect.Bottom - 3)
+                break;
 
             context.DrawRectangle(
-                i == 0 ? AccentBrush ?? brush : brush, null, new Rect(rect.X + 3, y, width, height), 1, 1);
+                i == 0 ? AccentBrush ?? brush : brush,
+                null,
+                new Rect(rect.X + 3, y, width, height),
+                1,
+                1
+            );
         }
     }
 
     // Messages from both sides, as in a conversation.
     private void DrawMessages(DrawingContext context, Rect rect)
     {
-        if (DetailBrush is not { } brush) return;
+        if (DetailBrush is not { } brush)
+            return;
 
         (bool Right, double Length)[] messages = [(false, 0.7), (true, 0.5), (false, 0.6)];
         double height = Math.Clamp(rect.Height * 0.12, 3, 6);
         double y = rect.Y + 5;
         foreach ((bool right, double length) in messages)
         {
-            if (y + height > rect.Bottom - 4) break;
+            if (y + height > rect.Bottom - 4)
+                break;
 
             double width = (rect.Width - 10) * length;
             double x = right ? rect.Right - 5 - width : rect.X + 5;

@@ -56,7 +56,8 @@ internal sealed class Scene3DItemViewModel : IDisposable
 
     public void SetLayer(int? layer)
     {
-        if (LayerNumber.Value == layer) return;
+        if (LayerNumber.Value == layer)
+            return;
         LayerNumber.Value = layer;
         HasLayer.Value = layer.HasValue;
         LayerTooltip.Value = layer is { } number ? string.Format(Strings.Scene3DTabLayerTooltip, number) : null;
@@ -74,27 +75,28 @@ internal sealed class Scene3DItemViewModel : IDisposable
         LayerTooltip.Dispose();
     }
 
-    private static Icon ResolveIcon(EngineObject obj, Scene3DItemKind kind) => kind switch
-    {
-        Scene3DItemKind.Scene => Icon.CubeTree,
-        Scene3DItemKind.Camera => Icon.Camera,
-        Scene3DItemKind.Skybox => Icon.Image,
-        Scene3DItemKind.Light => obj switch
+    private static Icon ResolveIcon(EngineObject obj, Scene3DItemKind kind) =>
+        kind switch
         {
-            DirectionalLight3D => Icon.WeatherSunny,
-            PointLight3D => Icon.Lightbulb,
-            SpotLight3D => Icon.Flash,
-            _ => Icon.Lightbulb,
-        },
-        _ => obj switch
-        {
-            Model3D => Icon.CubeMultiple,
-            Group3D => Icon.Group,
-            MeshObject3D => Icon.Cube,
-            Extrusion3D => Icon.Shapes,
-            DrawableObject3D => Icon.DrawImage,
-            Cube3D or Sphere3D or Cylinder3D or Plane3D or Cone3D or Torus3D or Capsule3D => Icon.Cube,
-            _ => Icon.Cube,
-        },
-    };
+            Scene3DItemKind.Scene => Icon.CubeTree,
+            Scene3DItemKind.Camera => Icon.Camera,
+            Scene3DItemKind.Skybox => Icon.Image,
+            Scene3DItemKind.Light => obj switch
+            {
+                DirectionalLight3D => Icon.WeatherSunny,
+                PointLight3D => Icon.Lightbulb,
+                SpotLight3D => Icon.Flash,
+                _ => Icon.Lightbulb,
+            },
+            _ => obj switch
+            {
+                Model3D => Icon.CubeMultiple,
+                Group3D => Icon.Group,
+                MeshObject3D => Icon.Cube,
+                Extrusion3D => Icon.Shapes,
+                DrawableObject3D => Icon.DrawImage,
+                Cube3D or Sphere3D or Cylinder3D or Plane3D or Cone3D or Torus3D or Capsule3D => Icon.Cube,
+                _ => Icon.Cube,
+            },
+        };
 }

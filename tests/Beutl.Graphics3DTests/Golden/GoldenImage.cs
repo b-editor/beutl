@@ -14,7 +14,8 @@ internal sealed class LinearImage
         {
             throw new ArgumentException(
                 $"Expected {width * height * 4} floats for {width}x{height}, got {pixels.Length}.",
-                nameof(pixels));
+                nameof(pixels)
+            );
         }
 
         Width = width;
@@ -52,8 +53,7 @@ internal readonly record struct PixelBox(int Left, int Top, int Right, int Botto
 
     public int Height => IsEmpty ? 0 : Bottom - Top + 1;
 
-    public override string ToString()
-        => IsEmpty ? "none" : $"x {Left}..{Right}, y {Top}..{Bottom} ({Width}x{Height})";
+    public override string ToString() => IsEmpty ? "none" : $"x {Left}..{Right}, y {Top}..{Bottom} ({Width}x{Height})";
 }
 
 internal sealed record GoldenComparison(
@@ -65,7 +65,8 @@ internal sealed record GoldenComparison(
     int MaxX,
     int MaxY,
     int MaxChannel,
-    PixelBox OutlierBounds)
+    PixelBox OutlierBounds
+)
 {
     public bool MeansWithinLimit => MeanError <= GoldenImage.MaxMeanError;
 
@@ -117,7 +118,8 @@ internal static class GoldenImage
             sourceInfo.Height,
             SKColorType.Rgba8888,
             SKAlphaType.Unpremul,
-            SKColorSpace.CreateSrgb());
+            SKColorSpace.CreateSrgb()
+        );
         using SKBitmap? bitmap = SKBitmap.Decode(codec, info);
         if (bitmap is null)
             throw new InvalidDataException($"Could not decode PNG '{path}'.");
@@ -155,7 +157,8 @@ internal static class GoldenImage
             image.Height,
             SKColorType.Rgba8888,
             SKAlphaType.Unpremul,
-            SKColorSpace.CreateSrgb());
+            SKColorSpace.CreateSrgb()
+        );
         using var bitmap = new SKBitmap(info);
         int stride = bitmap.RowBytes;
         Span<byte> bytes = bitmap.GetPixelSpan();
@@ -192,7 +195,8 @@ internal static class GoldenImage
         if (expected.Width != actual.Width || expected.Height != actual.Height)
         {
             throw new InvalidOperationException(
-                $"Image sizes differ: expected {expected.Width}x{expected.Height}, actual {actual.Width}x{actual.Height}.");
+                $"Image sizes differ: expected {expected.Width}x{expected.Height}, actual {actual.Width}x{actual.Height}."
+            );
         }
 
         int width = expected.Width;
@@ -259,7 +263,8 @@ internal static class GoldenImage
             maxX,
             maxY,
             maxChannel,
-            new PixelBox(minLeft, minTop, maxRight, maxBottom));
+            new PixelBox(minLeft, minTop, maxRight, maxBottom)
+        );
     }
 
     /// <summary>Creates an opaque picture of the absolute difference multiplied by 8, clamped to 0..1.</summary>
@@ -270,7 +275,8 @@ internal static class GoldenImage
         if (expected.Width != actual.Width || expected.Height != actual.Height)
         {
             throw new InvalidOperationException(
-                $"Image sizes differ: expected {expected.Width}x{expected.Height}, actual {actual.Width}x{actual.Height}.");
+                $"Image sizes differ: expected {expected.Width}x{expected.Height}, actual {actual.Width}x{actual.Height}."
+            );
         }
 
         int width = expected.Width;
@@ -317,31 +323,31 @@ internal static class GoldenImage
         float maximum = 0;
         for (int i = 0; i < image.Pixels.Length; i += 4)
         {
-            maximum = MathF.Max(maximum, MathF.Max(image.Pixels[i], MathF.Max(image.Pixels[i + 1], image.Pixels[i + 2])));
+            maximum = MathF.Max(
+                maximum,
+                MathF.Max(image.Pixels[i], MathF.Max(image.Pixels[i + 1], image.Pixels[i + 2]))
+            );
         }
 
         throw new InvalidOperationException(
             $"Scene '{sceneName}' clips {clipped} of {total} pixels ({ratio:F4} of the picture, limit {MaxClippedPixelRatio:F4}) "
-            + $"with a channel above 1.0; the largest value is {maximum:F3}. Lower the light intensities so the golden picture fits "
-            + "in 0..1 before writing it.");
+                + $"with a channel above 1.0; the largest value is {maximum:F3}. Lower the light intensities so the golden picture fits "
+                + "in 0..1 before writing it."
+        );
     }
 
     internal static float LinearToSrgb(float linear)
     {
         linear = Math.Clamp(linear, 0f, 1f);
-        return linear <= 0.0031308f
-            ? linear * 12.92f
-            : 1.055f * MathF.Pow(linear, 1f / 2.4f) - 0.055f;
+        return linear <= 0.0031308f ? linear * 12.92f : 1.055f * MathF.Pow(linear, 1f / 2.4f) - 0.055f;
     }
 
     internal static float SrgbToLinear(float srgb)
     {
         srgb = Math.Clamp(srgb, 0f, 1f);
-        return srgb <= 0.04045f
-            ? srgb / 12.92f
-            : MathF.Pow((srgb + 0.055f) / 1.055f, 2.4f);
+        return srgb <= 0.04045f ? srgb / 12.92f : MathF.Pow((srgb + 0.055f) / 1.055f, 2.4f);
     }
 
-    internal static byte EncodeSrgbByte(float linear)
-        => (byte)Math.Clamp((int)MathF.Round(LinearToSrgb(linear) * 255f, MidpointRounding.AwayFromZero), 0, 255);
+    internal static byte EncodeSrgbByte(float linear) =>
+        (byte)Math.Clamp((int)MathF.Round(LinearToSrgb(linear) * 255f, MidpointRounding.AwayFromZero), 0, 255);
 }

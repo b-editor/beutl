@@ -11,9 +11,9 @@ namespace Beutl.AgentToolkit.Extensions;
 /// <param name="Tools">The names of its tools as they are listed, which are the names to call.</param>
 public sealed record ExtensionCapability(
     string Extension,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Capabilities,
-    IReadOnlyList<string> Tools);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Capabilities,
+    IReadOnlyList<string> Tools
+);
 
 /// <summary>The extensions that offer tools in the host that answers get_started.</summary>
 public interface IExtensionCapabilitySource

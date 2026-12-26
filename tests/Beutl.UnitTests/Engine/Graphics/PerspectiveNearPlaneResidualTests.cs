@@ -14,7 +14,13 @@ public sealed class PerspectiveNearPlaneResidualTests
     [TestCase(1200f, 54f, 89.8f, 500f, 18340, 13680)]
     [TestCase(124f, 58f, 60.0f, 10f, 18232, 2592)]
     public void TheDeclaredBounds_ExcludeFramePixelsTheRasterizerStillDraws(
-        float width, float height, float rotationY, float depth, int expectedDrawn, int expectedExcluded)
+        float width,
+        float height,
+        float rotationY,
+        float depth,
+        int expectedDrawn,
+        int expectedExcluded
+    )
     {
         Matrix matrix = PerspectiveTestMatrices.ComposeCenteredRotation(width, height, rotationY, depth);
         var local = new Rect(0, 0, width, height);
@@ -27,22 +33,34 @@ public sealed class PerspectiveNearPlaneResidualTests
         foreach (Point pixel in DrawnFramePixels(matrix, local))
         {
             drawn++;
-            if (!Covers(declared, pixel)) outsideDeclared++;
-            if (!Covers(rasterizerExact, pixel)) outsideRasterizerExact++;
+            if (!Covers(declared, pixel))
+                outsideDeclared++;
+            if (!Covers(rasterizerExact, pixel))
+                outsideRasterizerExact++;
         }
 
         TestContext.WriteLine(
             $"[{width}x{height} @{rotationY}deg depth{depth}] drawn={drawn} outsideDeclared={outsideDeclared} "
-            + $"outsideExact={outsideRasterizerExact} declared={declared} exactWidth={rasterizerExact.Width}");
+                + $"outsideExact={outsideRasterizerExact} declared={declared} exactWidth={rasterizerExact.Width}"
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(drawn, Is.EqualTo(expectedDrawn),
-                "the fixture must put the rasterizer's own image inside the frame");
-            Assert.That(outsideDeclared, Is.EqualTo(expectedExcluded),
-                "Rect.DefaultNearPlane's documented residual loss changed");
-            Assert.That(outsideRasterizerExact, Is.Zero,
-                "the loss is the default's alone: the rasterizer's own near plane bounds every drawn pixel");
+            Assert.That(
+                drawn,
+                Is.EqualTo(expectedDrawn),
+                "the fixture must put the rasterizer's own image inside the frame"
+            );
+            Assert.That(
+                outsideDeclared,
+                Is.EqualTo(expectedExcluded),
+                "Rect.DefaultNearPlane's documented residual loss changed"
+            );
+            Assert.That(
+                outsideRasterizerExact,
+                Is.Zero,
+                "the loss is the default's alone: the rasterizer's own near plane bounds every drawn pixel"
+            );
         });
     }
 
@@ -51,7 +69,11 @@ public sealed class PerspectiveNearPlaneResidualTests
     [TestCase(1200f, 54f, 89.8f, 500f)]
     [TestCase(124f, 58f, 60.0f, 10f)]
     public void TheDeliveredBounds_ExcludeNoFramePixelTheRasterizerDraws(
-        float width, float height, float rotationY, float depth)
+        float width,
+        float height,
+        float rotationY,
+        float depth
+    )
     {
         Matrix matrix = PerspectiveTestMatrices.ComposeCenteredRotation(width, height, rotationY, depth);
         var local = new Rect(0, 0, width, height);
@@ -64,19 +86,27 @@ public sealed class PerspectiveNearPlaneResidualTests
         foreach (Point pixel in DrawnFramePixels(matrix, local))
         {
             drawn++;
-            if (!Covers(delivered, pixel)) outsideDelivered++;
+            if (!Covers(delivered, pixel))
+                outsideDelivered++;
         }
 
         TestContext.WriteLine(
             $"[{width}x{height} @{rotationY}deg depth{depth}] drawn={drawn} outsideDelivered={outsideDelivered} "
-            + $"deliveredWidth={delivered.Width} pragmaticWidth={pragmatic.Width}");
+                + $"deliveredWidth={delivered.Width} pragmaticWidth={pragmatic.Width}"
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(outsideDelivered, Is.Zero,
-                "every pixel the rasterizer draws inside the frame must be declared");
-            Assert.That(delivered.Width, Is.LessThanOrEqualTo(pragmatic.Union(frame).Width + 0.001f),
-                "the delivered box must not cost more density than the pragmatic one already did");
+            Assert.That(
+                outsideDelivered,
+                Is.Zero,
+                "every pixel the rasterizer draws inside the frame must be declared"
+            );
+            Assert.That(
+                delivered.Width,
+                Is.LessThanOrEqualTo(pragmatic.Union(frame).Width + 0.001f),
+                "the delivered box must not cost more density than the pragmatic one already did"
+            );
             Assert.That(delivered.Height, Is.LessThanOrEqualTo(pragmatic.Union(frame).Height + 0.001f));
         });
     }
@@ -86,15 +116,19 @@ public sealed class PerspectiveNearPlaneResidualTests
     [TestCase(1200f, 54f, 89.8f, 500f)]
     [TestCase(124f, 58f, 60.0f, 10f)]
     public void TheDeclaredFarEdge_SitsWhereTheDocumentedFormulaPutsIt(
-        float width, float height, float rotationY, float depth)
+        float width,
+        float height,
+        float rotationY,
+        float depth
+    )
     {
         Matrix matrix = PerspectiveTestMatrices.ComposeCenteredRotation(width, height, rotationY, depth);
         Rect declared = new Rect(0, 0, width, height).TransformToAABB(matrix);
 
         float radians = MathF.PI * rotationY / 180f;
-        float expectedLeft = (s_frame.Width / 2f)
-                             - (((1f / Rect.DefaultNearPlane) - 1f) * depth * MathF.Cos(radians)
-                                / MathF.Sin(radians));
+        float expectedLeft =
+            (s_frame.Width / 2f)
+            - (((1f / Rect.DefaultNearPlane) - 1f) * depth * MathF.Cos(radians) / MathF.Sin(radians));
 
         Assert.That(declared.Left, Is.EqualTo(expectedLeft).Within(0.05f));
     }
@@ -114,17 +148,23 @@ public sealed class PerspectiveNearPlaneResidualTests
         float belowCrossoverScale = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(belowCrossover, 2f);
         TestContext.WriteLine(
             $"exactWidth={rasterizerExact.Width} exactScale={exactScale} declaredScale={declaredScale} "
-            + $"belowCrossoverScale={belowCrossoverScale}");
+                + $"belowCrossoverScale={belowCrossoverScale}"
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(rasterizerExact.Width, Is.GreaterThan(4_000_000f));
-            Assert.That(exactScale, Is.LessThan(0.005f),
-                "this is why the default is not the rasterizer's near plane");
-            Assert.That(declaredScale, Is.EqualTo(2f),
-                "and why it is not lower: 0.05 keeps an ordinary 60 degree flip unclamped at a 2x preview");
-            Assert.That(belowCrossoverScale, Is.LessThan(2f),
-                "below the ~0.035 crossover the same flip stops fitting the buffer budget at 2x");
+            Assert.That(exactScale, Is.LessThan(0.005f), "this is why the default is not the rasterizer's near plane");
+            Assert.That(
+                declaredScale,
+                Is.EqualTo(2f),
+                "and why it is not lower: 0.05 keeps an ordinary 60 degree flip unclamped at a 2x preview"
+            );
+            Assert.That(
+                belowCrossoverScale,
+                Is.LessThan(2f),
+                "below the ~0.035 crossover the same flip stops fitting the buffer budget at 2x"
+            );
         });
     }
 
@@ -146,8 +186,12 @@ public sealed class PerspectiveNearPlaneResidualTests
                     continue;
 
                 Point source = pixel.Transform(inverse);
-                if (source.X >= local.Left && source.X <= local.Right
-                                           && source.Y >= local.Top && source.Y <= local.Bottom)
+                if (
+                    source.X >= local.Left
+                    && source.X <= local.Right
+                    && source.Y >= local.Top
+                    && source.Y <= local.Bottom
+                )
                 {
                     yield return pixel;
                 }
@@ -155,6 +199,6 @@ public sealed class PerspectiveNearPlaneResidualTests
         }
     }
 
-    private static bool Covers(Rect rect, Point p)
-        => p.X >= rect.Left && p.X <= rect.Right && p.Y >= rect.Top && p.Y <= rect.Bottom;
+    private static bool Covers(Rect rect, Point p) =>
+        p.X >= rect.Left && p.X <= rect.Right && p.Y >= rect.Top && p.Y <= rect.Bottom;
 }

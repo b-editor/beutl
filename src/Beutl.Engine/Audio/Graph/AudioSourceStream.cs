@@ -15,7 +15,9 @@ internal sealed class AudioSourceStream(int sampleRate, int channels, Func<Media
 
     public bool Begin(double outputStartSeconds, double sourceStartSeconds, bool forceReanchor = false)
     {
-        bool seek = !IsInitialized || forceReanchor
+        bool seek =
+            !IsInitialized
+            || forceReanchor
             || Math.Abs(outputStartSeconds - _nextOutputStart) * sampleRate > SeekToleranceSamples;
         if (seek)
         {
@@ -73,11 +75,13 @@ internal sealed class AudioSourceStream(int sampleRate, int channels, Func<Media
             if (requestedFrames == 0)
                 return 0;
         }
-        var range = new TimeRange(MediaTime.FromSamples(Position, sampleRate),
-            AudioProcessContext.GetDurationForSampleCount(requestedFrames, sampleRate));
+        var range = new TimeRange(
+            MediaTime.FromSamples(Position, sampleRate),
+            AudioProcessContext.GetDurationForSampleCount(requestedFrames, sampleRate)
+        );
         var subContext = new AudioProcessContext(range, sampleRate, context.AnimationSampler, context.OriginalTimeRange)
         {
-            ProcessEndTime = context.ProcessEndTime is { } processEnd ? mapTime(processEnd) : null
+            ProcessEndTime = context.ProcessEndTime is { } processEnd ? mapTime(processEnd) : null,
         };
         // This reader consumes the pooled input fully; ownership does not escape it.
         using AudioBuffer result = draining ? input.Flush(subContext) : input.Process(subContext);

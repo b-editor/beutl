@@ -9,10 +9,35 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering;
 public class RenderScaleFootprintBudgetTests
 {
     private static readonly float[] s_origins =
-        [-40000.5f, -16384.5f, -1.5f, -0.75f, -0.5f, 0f, 0.1f, 0.5f, 0.50048828125f, 0.75f, 1.5f, 1000.3f, 16384f];
+    [
+        -40000.5f,
+        -16384.5f,
+        -1.5f,
+        -0.75f,
+        -0.5f,
+        0f,
+        0.1f,
+        0.5f,
+        0.50048828125f,
+        0.75f,
+        1.5f,
+        1000.3f,
+        16384f,
+    ];
 
     private static readonly float[] s_extents =
-        [0f, 0.25f, 1f, 16383.5f, 16384f, 16384.001953125f, 16384.5f, 20000.7f, 40000f, 100000f];
+    [
+        0f,
+        0.25f,
+        1f,
+        16383.5f,
+        16384f,
+        16384.001953125f,
+        16384.5f,
+        20000.7f,
+        40000f,
+        100000f,
+    ];
 
     private static readonly float[] s_scales = [0.5f, 1f, 1.7f, 4f, 7.9f, 8f, 12.5f];
 
@@ -26,10 +51,12 @@ public class RenderScaleFootprintBudgetTests
         Assert.That(
             PixelRect.FromRect(bounds, 1f).Height,
             Is.GreaterThan(BufferDimensionBudget.EngineCeiling.MaxDimension),
-            "the fixture must actually overflow at the requested scale");
+            "the fixture must actually overflow at the requested scale"
+        );
         Assert.That(
             PixelRect.FromRect(bounds, clamped).Height,
-            Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+            Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+        );
         Assert.That(clamped, Is.GreaterThan(0f).And.LessThanOrEqualTo(1f));
     }
 
@@ -43,10 +70,12 @@ public class RenderScaleFootprintBudgetTests
         Assert.That(
             RenderScaleUtilities.AddRasterApron(PixelRect.FromRect(bounds, 1f)).Height,
             Is.GreaterThan(BufferDimensionBudget.EngineCeiling.MaxDimension),
-            "the fixture must actually overflow at the requested scale");
+            "the fixture must actually overflow at the requested scale"
+        );
         Assert.That(
             RenderScaleUtilities.AddRasterApron(PixelRect.FromRect(bounds, clamped)).Height,
-            Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+            Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+        );
         Assert.That(clamped, Is.GreaterThan(0f).And.LessThanOrEqualTo(1f));
     }
 
@@ -60,10 +89,12 @@ public class RenderScaleFootprintBudgetTests
         Assert.That(
             PixelRect.FromRect(bounds, 1f).Width,
             Is.GreaterThan(BufferDimensionBudget.EngineCeiling.MaxDimension),
-            "the fixture must actually overflow at the requested scale");
+            "the fixture must actually overflow at the requested scale"
+        );
         Assert.That(
             PixelRect.FromRect(bounds, clamped).Width,
-            Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+            Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+        );
         Assert.That(clamped, Is.GreaterThan(0f).And.LessThanOrEqualTo(1f));
     }
 
@@ -75,10 +106,9 @@ public class RenderScaleFootprintBudgetTests
         Assert.That(() => BufferDimensionBudget.Named(-1), Throws.TypeOf<ArgumentOutOfRangeException>());
         Assert.That(
             () => default(BufferDimensionBudget).ClampWorkingScale(new Rect(0, 0, 100, 100), 2),
-            Throws.TypeOf<InvalidOperationException>());
-        Assert.That(
-            () => default(BufferDimensionBudget).MaxDimension,
-            Throws.TypeOf<InvalidOperationException>());
+            Throws.TypeOf<InvalidOperationException>()
+        );
+        Assert.That(() => default(BufferDimensionBudget).MaxDimension, Throws.TypeOf<InvalidOperationException>());
     }
 
     [Test]
@@ -93,24 +123,26 @@ public class RenderScaleFootprintBudgetTests
                     bounds,
                     requested,
                     BufferDimensionBudget.EngineCeiling.ClampWorkingScale(bounds, requested),
-                    apronPixels: 0);
+                    apronPixels: 0
+                );
                 AssertWithinBudget(
                     "exact",
                     bounds,
                     requested,
                     BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(bounds, requested),
-                    apronPixels: 0);
+                    apronPixels: 0
+                );
                 AssertWithinBudget(
                     "apron",
                     bounds,
                     requested,
                     BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(bounds, requested),
-                    apronPixels: 2);
+                    apronPixels: 2
+                );
             }
         }
 
-        static void AssertWithinBudget(
-            string clamp, Rect bounds, float requested, float clamped, int apronPixels)
+        static void AssertWithinBudget(string clamp, Rect bounds, float requested, float clamped, int apronPixels)
         {
             string context = $"{clamp}: bounds={bounds}, requested={requested}, clamped={clamped}";
             Assert.That(clamped, Is.GreaterThan(0f), context);
@@ -120,11 +152,13 @@ public class RenderScaleFootprintBudgetTests
             Assert.That(
                 footprint.Width + apronPixels,
                 Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension),
-                context);
+                context
+            );
             Assert.That(
                 footprint.Height + apronPixels,
                 Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension),
-                context);
+                context
+            );
         }
     }
 

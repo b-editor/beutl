@@ -19,42 +19,84 @@ public enum KnownTransformType
     Scale,
     Skew,
     Rotation3D,
-    Presenter
+    Presenter,
 }
 
 // A transform the editor offers: its type, how to create one, its name and the resource key of its icon (null for
 // none). The name is read on each use, so it follows the UI culture.
 internal sealed record KnownTransform(
-    KnownTransformType Kind, Type Type, Func<Transform> Create, Func<string> Name, string? IconKey);
+    KnownTransformType Kind,
+    Type Type,
+    Func<Transform> Create,
+    Func<string> Name,
+    string? IconKey
+);
 
-public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transform, TransformGroup, FallbackTransform>, IPresenterEditorViewModel
+public sealed class TransformEditorViewModel
+    : GroupableEditorViewModel<Transform, TransformGroup, FallbackTransform>,
+        IPresenterEditorViewModel
 {
     // In the order the menus list them.
     internal static IReadOnlyList<KnownTransform> KnownTransforms { get; } =
     [
-        new(KnownTransformType.Translate, typeof(TranslateTransform), () => new TranslateTransform(),
-            () => GraphicsStrings.TranslateTransform, "TranslateTransformIconData"),
-        new(KnownTransformType.Rotation, typeof(RotationTransform), () => new RotationTransform(),
-            () => GraphicsStrings.Rotation, "RotationTransformIconData"),
-        new(KnownTransformType.Scale, typeof(ScaleTransform), () => new ScaleTransform(),
-            () => GraphicsStrings.Scale, "ScaleTransformIconData"),
-        new(KnownTransformType.Skew, typeof(SkewTransform), () => new SkewTransform(),
-            () => GraphicsStrings.SkewTransform, "SkewTransformIconData"),
-        new(KnownTransformType.Rotation3D, typeof(Rotation3DTransform), () => new Rotation3DTransform(),
-            () => GraphicsStrings.Rotation3DTransform, "Rotation3DTransformIconData"),
-        new(KnownTransformType.Group, typeof(TransformGroup), () => new TransformGroup(),
-            () => GraphicsStrings.Group, null),
-        new(KnownTransformType.Presenter, typeof(TransformPresenter), () => new TransformPresenter(),
-            () => GraphicsStrings.Presenter, null),
+        new(
+            KnownTransformType.Translate,
+            typeof(TranslateTransform),
+            () => new TranslateTransform(),
+            () => GraphicsStrings.TranslateTransform,
+            "TranslateTransformIconData"
+        ),
+        new(
+            KnownTransformType.Rotation,
+            typeof(RotationTransform),
+            () => new RotationTransform(),
+            () => GraphicsStrings.Rotation,
+            "RotationTransformIconData"
+        ),
+        new(
+            KnownTransformType.Scale,
+            typeof(ScaleTransform),
+            () => new ScaleTransform(),
+            () => GraphicsStrings.Scale,
+            "ScaleTransformIconData"
+        ),
+        new(
+            KnownTransformType.Skew,
+            typeof(SkewTransform),
+            () => new SkewTransform(),
+            () => GraphicsStrings.SkewTransform,
+            "SkewTransformIconData"
+        ),
+        new(
+            KnownTransformType.Rotation3D,
+            typeof(Rotation3DTransform),
+            () => new Rotation3DTransform(),
+            () => GraphicsStrings.Rotation3DTransform,
+            "Rotation3DTransformIconData"
+        ),
+        new(
+            KnownTransformType.Group,
+            typeof(TransformGroup),
+            () => new TransformGroup(),
+            () => GraphicsStrings.Group,
+            null
+        ),
+        new(
+            KnownTransformType.Presenter,
+            typeof(TransformPresenter),
+            () => new TransformPresenter(),
+            () => GraphicsStrings.Presenter,
+            null
+        ),
     ];
 
-    internal static KnownTransform? Find(KnownTransformType type)
-        => KnownTransforms.FirstOrDefault(t => t.Kind == type);
+    internal static KnownTransform? Find(KnownTransformType type) =>
+        KnownTransforms.FirstOrDefault(t => t.Kind == type);
 
     // A drop is taken only for exactly one of these types, and not for a presenter.
-    internal static KnownTransformType FromDroppedType(Type type)
-        => KnownTransforms.FirstOrDefault(t => t.Type == type && t.Kind != KnownTransformType.Presenter)?.Kind
-           ?? KnownTransformType.Unknown;
+    internal static KnownTransformType FromDroppedType(Type type) =>
+        KnownTransforms.FirstOrDefault(t => t.Type == type && t.Kind != KnownTransformType.Presenter)?.Kind
+        ?? KnownTransformType.Unknown;
 
     private static KnownTransformType GetTransformType(Transform? obj)
     {
@@ -67,11 +109,10 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
     public TransformEditorViewModel(IPropertyAdapter<Transform?> property)
         : base(property)
     {
-        TransformType = Value.Select(GetTransformType)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables);
+        TransformType = Value.Select(GetTransformType).ToReadOnlyReactivePropertySlim().DisposeWith(Disposables);
 
-        TransformName = TransformType.Select(type => Find(type)?.Name() ?? "Null")
+        TransformName = TransformType
+            .Select(type => Find(type)?.Name() ?? "Null")
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
@@ -84,7 +125,8 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
                 IsPresenter,
                 ObserveExtensionProvider().Select(_ => this.GetService<GraphNode>() != null).StartWith(false),
                 (expanded, properties, fallback, presenter, inNode) =>
-                    !presenter && (!expanded || fallback || inNode || properties is not { Properties.Count: > 0 }))
+                    !presenter && (!expanded || fallback || inNode || properties is not { Properties.Count: > 0 })
+            )
             .ToReadOnlyReactivePropertySlim(true)
             .DisposeWith(Disposables);
 
@@ -95,9 +137,11 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
         {
             ObserveExtensionProvider()
                 .Take(1)
-                .Where(_ => this.GetService<GraphNode>() == null
+                .Where(_ =>
+                    this.GetService<GraphNode>() == null
                     && PropertiesEditorViewModel.SurfaceOf(this) != PropertyEditorSurface.Field
-                    && Value.Value is not TransformGroup)
+                    && Value.Value is not TransformGroup
+                )
                 .Subscribe(_ => IsExpanded.Value = true)
                 .DisposeWith(Disposables);
         }
@@ -135,6 +179,6 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
 
     protected override IListProperty<Transform> ChildrenOf(TransformGroup group) => group.Children;
 
-    protected override int GetInsertionIndex(IReadOnlyList<Transform> children, Transform instance)
-        => CanonicalTransformLayout.GetInsertionIndex(children, instance);
+    protected override int GetInsertionIndex(IReadOnlyList<Transform> children, Transform instance) =>
+        CanonicalTransformLayout.GetInsertionIndex(children, instance);
 }

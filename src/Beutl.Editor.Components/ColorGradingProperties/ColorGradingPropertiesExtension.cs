@@ -15,10 +15,14 @@ public sealed class ColorGradingPropertiesExtension : PropertyEditorExtension
         registry.RegisterGroup(
             properties =>
             {
-                IPropertyAdapter[] colorGradingProps = [.. properties.Where(p => p.GetEngineProperty()?.GetOwnerObject() is ColorGrading)];
+                IPropertyAdapter[] colorGradingProps =
+                [
+                    .. properties.Where(p => p.GetEngineProperty()?.GetOwnerObject() is ColorGrading),
+                ];
                 return colorGradingProps.Length > 1 ? colorGradingProps : [];
             },
             properties => new ColorGradingPropertiesViewModel(properties),
-            context => new ColorGradingPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context)));
+            context => new ColorGradingPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context))
+        );
     }
 }

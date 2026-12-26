@@ -14,7 +14,11 @@ public sealed partial class PerlinNoiseBrush : Brush
 
     [Range(0, 100)]
     [Display(Name = nameof(GraphicsStrings.PerlinNoiseBrush_BaseFrequencyX), ResourceType = typeof(GraphicsStrings))]
-    [CombinedEditor(nameof(BaseFrequencyY), Name = nameof(GraphicsStrings.PerlinNoiseBrush_BaseFrequency), ResourceType = typeof(GraphicsStrings))]
+    [CombinedEditor(
+        nameof(BaseFrequencyY),
+        Name = nameof(GraphicsStrings.PerlinNoiseBrush_BaseFrequency),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<float> BaseFrequencyX { get; } = Property.CreateAnimatable(0f);
 
     [Range(0, 100)]
@@ -28,5 +32,6 @@ public sealed partial class PerlinNoiseBrush : Brush
     public IExpressionProperty<float> Seed { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.PerlinNoiseBrush_PerlinNoiseType), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<PerlinNoiseType> PerlinNoiseType { get; } = Property.CreateAnimatable(Media.PerlinNoiseType.Turbulence);
+    public IExpressionProperty<PerlinNoiseType> PerlinNoiseType { get; } =
+        Property.CreateAnimatable(Media.PerlinNoiseType.Turbulence);
 }

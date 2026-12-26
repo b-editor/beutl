@@ -41,17 +41,30 @@ public class ElementClipboardServiceTests
         SceneFileImporter? fileImporter = null;
         if (elementAdder is not null)
         {
-            _templates = new ObjectTemplateService(TestFonts.RenderServices, Path.Combine(_harness.BasePath, "templates"));
-            fileImporter = new SceneFileImporter(elementAdder, new DecoderRegistry(new()), _templates,
-                new NotificationService(), static () => false, Mock.Of<IEditorContext>());
+            _templates = new ObjectTemplateService(
+                TestFonts.RenderServices,
+                Path.Combine(_harness.BasePath, "templates")
+            );
+            fileImporter = new SceneFileImporter(
+                elementAdder,
+                new DecoderRegistry(new()),
+                _templates,
+                new NotificationService(),
+                static () => false,
+                Mock.Of<IEditorContext>()
+            );
         }
 
         return new ElementClipboardService(
-            _history, new Beutl.Configuration.EditorConfig(),
+            _history,
+            new Beutl.Configuration.EditorConfig(),
             _clipboard,
             _duplicateService,
             imageAccentColorFactory: () => Colors.Magenta,
-            fileImporter, chooseCaptionTemplate: null, editor);
+            fileImporter,
+            chooseCaptionTemplate: null,
+            editor
+        );
     }
 
     [TearDown]
@@ -61,14 +74,13 @@ public class ElementClipboardServiceTests
         _harness.Dispose();
     }
 
-    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
-        => _harness.AddElement(start, length, zIndex);
+    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0) =>
+        _harness.AddElement(start, length, zIndex);
 
-    private static bool OverlapsAnotherChild(Scene scene, Element element)
-        => scene.Children.Any(child =>
-            child != element
-            && child.ZIndex.Value == element.ZIndex.Value
-            && child.Range.Intersects(element.Range));
+    private static bool OverlapsAnotherChild(Scene scene, Element element) =>
+        scene.Children.Any(child =>
+            child != element && child.ZIndex.Value == element.ZIndex.Value && child.Range.Intersects(element.Range)
+        );
 
     private void LockRowsAbove(int zIndex)
     {
@@ -199,10 +211,20 @@ public class ElementClipboardServiceTests
         Element e2 = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
         _scene.Groups.Add([e1.Id.Value, e2.Id.Value]);
         await _service.CopyAsync([e1, e2]);
-        using var other = new SceneHistoryHarness("beutl_clip_other", start: MediaTime.Zero, duration: MediaTime.FromSeconds(60));
+        using var other = new SceneHistoryHarness(
+            "beutl_clip_other",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(60)
+        );
         var service = new ElementClipboardService(
-            other.History, new Beutl.Configuration.EditorConfig(), _clipboard, new ElementDuplicateService(other.History, new Beutl.Configuration.EditorConfig()), imageAccentColorFactory: () => Colors.Magenta,
-            fileImporter: null, chooseCaptionTemplate: null);
+            other.History,
+            new Beutl.Configuration.EditorConfig(),
+            _clipboard,
+            new ElementDuplicateService(other.History, new Beutl.Configuration.EditorConfig()),
+            imageAccentColorFactory: () => Colors.Magenta,
+            fileImporter: null,
+            chooseCaptionTemplate: null
+        );
 
         await service.PasteAsync(other.Scene, MediaTime.FromSeconds(20), 0);
 
@@ -230,8 +252,13 @@ public class ElementClipboardServiceTests
         Element e1 = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         Element e2 = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
         _scene.Groups.Add([e1.Id.Value, e2.Id.Value]);
-        _clipboard.SetSingle(BeutlClipboardFormats.Elements, new JsonArray(
-            CoreSerializer.SerializeToJsonObject(e1), CoreSerializer.SerializeToJsonObject(e2)).ToJsonString());
+        _clipboard.SetSingle(
+            BeutlClipboardFormats.Elements,
+            new JsonArray(
+                CoreSerializer.SerializeToJsonObject(e1),
+                CoreSerializer.SerializeToJsonObject(e2)
+            ).ToJsonString()
+        );
 
         await _service.PasteAsync(_scene, MediaTime.FromSeconds(20), 0);
 
@@ -317,7 +344,8 @@ public class ElementClipboardServiceTests
         _clipboard.SetSingle(BeutlClipboardFormats.Element, json);
         int childrenBefore = _scene.Children.Count;
         // The destination row is locked while the clipboard read is in-flight, after the pre-await guard.
-        _clipboard.OnTryGetString = () => _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
+        _clipboard.OnTryGetString = () =>
+            _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
 
         ElementPasteOutcome outcome = await _service.PasteAsync(_scene, MediaTime.FromSeconds(10), 1);
 
@@ -334,7 +362,8 @@ public class ElementClipboardServiceTests
         _clipboard.SetBitmap([1, 2, 3, 4]);
         int childrenBefore = _scene.Children.Count;
         // The destination row is locked while the clipboard read is in-flight, after the pre-await guard.
-        _clipboard.OnTryGetBitmap = () => _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
+        _clipboard.OnTryGetBitmap = () =>
+            _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
 
         ElementPasteOutcome outcome = await _service.PasteAsync(_scene, MediaTime.FromSeconds(5), 2);
 
@@ -360,19 +389,27 @@ public class ElementClipboardServiceTests
         if (format == BeutlClipboardFormats.Bitmap)
             _clipboard.SetBitmap([1, 2, 3, 4]);
         else
-            Assert.That(await _service.CopyAsync(format == BeutlClipboardFormats.Elements ? originals : originals[..1]), Is.True);
+            Assert.That(
+                await _service.CopyAsync(format == BeutlClipboardFormats.Elements ? originals : originals[..1]),
+                Is.True
+            );
         Assert.That(await _clipboard.GetFormatsAsync(), Does.Contain(format));
         int undoCount = _history.UndoCount;
         _clipboard.OnTryGetString = _clipboard.OnTryGetBitmap = () => editor.IsEnabled.Value = false;
 
-        ElementPasteOutcome outcome = await CreateService(editor: editor).PasteAsync(_scene, MediaTime.FromSeconds(10), 1);
+        ElementPasteOutcome outcome = await CreateService(editor: editor)
+            .PasteAsync(_scene, MediaTime.FromSeconds(10), 1);
 
         Assert.Multiple(() =>
         {
             Assert.That(outcome.AddFailure, Is.InstanceOf<ElementEditorSuspendedFailure>());
             Assert.That(_scene.Children, Is.EquivalentTo(originals));
             Assert.That(_history.UndoCount, Is.EqualTo(undoCount));
-            Assert.That(Directory.Exists(Path.Combine(_harness.BasePath, "resources")), Is.False, "no picture is written");
+            Assert.That(
+                Directory.Exists(Path.Combine(_harness.BasePath, "resources")),
+                Is.False,
+                "no picture is written"
+            );
         });
     }
 
@@ -391,10 +428,7 @@ public class ElementClipboardServiceTests
         ElementClipboardService service = CreateService(elementAdder);
         _clipboard.SetFiles(["first.png", "second.png"]);
 
-        ElementPasteOutcome outcome = await service.PasteAsync(
-            _scene,
-            MediaTime.FromSeconds(12),
-            4);
+        ElementPasteOutcome outcome = await service.PasteAsync(_scene, MediaTime.FromSeconds(12), 4);
 
         Assert.Multiple(() =>
         {
@@ -402,11 +436,16 @@ public class ElementClipboardServiceTests
             Assert.That(outcome.AddFailure, Is.TypeOf<ElementMaterializationFailure>());
             Assert.That(elementAdder.CallCount, Is.EqualTo(1));
             Assert.That(elementAdder.Descriptions, Has.Count.EqualTo(2));
-            Assert.That(elementAdder.Descriptions, Has.All.Matches<ElementDescription>(description =>
-                description is not null && description.Start == MediaTime.FromSeconds(12)
-                && description.Length == MediaTime.FromSeconds(5)
-                && description.Layer == 4
-                && description.Source is ElementSource.File));
+            Assert.That(
+                elementAdder.Descriptions,
+                Has.All.Matches<ElementDescription>(description =>
+                    description is not null
+                    && description.Start == MediaTime.FromSeconds(12)
+                    && description.Length == MediaTime.FromSeconds(5)
+                    && description.Layer == 4
+                    && description.Source is ElementSource.File
+                )
+            );
         });
     }
 
@@ -432,10 +471,7 @@ public class ElementClipboardServiceTests
         ElementClipboardService service = CreateService(elementAdder);
         _clipboard.SetFiles(["video.mp4"]);
 
-        ElementPasteOutcome outcome = await service.PasteAsync(
-            _scene,
-            MediaTime.FromSeconds(12),
-            4);
+        ElementPasteOutcome outcome = await service.PasteAsync(_scene, MediaTime.FromSeconds(12), 4);
 
         Assert.Multiple(() =>
         {
@@ -488,10 +524,16 @@ public class ElementClipboardServiceTests
             Assert.That(outcome.Pasted, Is.True);
             Assert.That(outcome.ScrollTo, Is.EqualTo(pasted.Range));
             Assert.That(outcome.ScrollToZIndex, Is.EqualTo(pasted.ZIndex.Value));
-            Assert.That(pasted.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)),
-                "the clip keeps its length instead of being shortened to the gap");
-            Assert.That(OverlapsAnotherChild(_scene, pasted), Is.False,
-                "the free-slot search does not leave the clip on the occupied slot");
+            Assert.That(
+                pasted.Length.Value,
+                Is.EqualTo(MediaTime.FromSeconds(5)),
+                "the clip keeps its length instead of being shortened to the gap"
+            );
+            Assert.That(
+                OverlapsAnotherChild(_scene, pasted),
+                Is.False,
+                "the free-slot search does not leave the clip on the occupied slot"
+            );
         });
     }
 
@@ -513,8 +555,7 @@ public class ElementClipboardServiceTests
         {
             Assert.That(outcome.Pasted, Is.True);
             Assert.That(pasted.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
-            Assert.That(OverlapsAnotherChild(_scene, pasted), Is.False,
-                "a gap shorter than the clip is skipped");
+            Assert.That(OverlapsAnotherChild(_scene, pasted), Is.False, "a gap shorter than the clip is skipped");
         });
     }
 
@@ -531,13 +572,19 @@ public class ElementClipboardServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(outcome.Pasted, Is.True);
-            Assert.That(pasted.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)),
-                "a pasted bitmap keeps its 5s length instead of being shortened to the gap");
+            Assert.That(
+                pasted.Length.Value,
+                Is.EqualTo(MediaTime.FromSeconds(5)),
+                "a pasted bitmap keeps its 5s length instead of being shortened to the gap"
+            );
             Assert.That(OverlapsAnotherChild(_scene, pasted), Is.False);
             Assert.That(
-                ((TransformGroup)pasted.Objects.OfType<SourceImage>().Single().Transform.Value!).Children.Select(child => child.GetType()),
+                ((TransformGroup)pasted.Objects.OfType<SourceImage>().Single().Transform.Value!).Children.Select(
+                    child => child.GetType()
+                ),
                 Is.EqualTo(new[] { typeof(TranslateTransform), typeof(RotationTransform), typeof(ScaleTransform) }),
-                "a pasted bitmap starts with its transforms like any new object");
+                "a pasted bitmap starts with its transforms like any new object"
+            );
         });
     }
 
@@ -576,8 +623,11 @@ public class ElementClipboardServiceTests
         {
             Assert.That(outcome.Pasted, Is.False);
             Assert.That(_scene.Children, Is.EqualTo(childrenBefore));
-            Assert.That(Directory.Exists(resDir) ? Directory.GetFiles(resDir) : [], Is.Empty,
-                "a refused paste must not leave the written image behind");
+            Assert.That(
+                Directory.Exists(resDir) ? Directory.GetFiles(resDir) : [],
+                Is.Empty,
+                "a refused paste must not leave the written image behind"
+            );
         });
     }
 
@@ -586,7 +636,10 @@ public class ElementClipboardServiceTests
         Element original = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 5);
         if (format == BeutlClipboardFormats.Elements)
         {
-            _clipboard.SetSingle(format, new System.Text.Json.Nodes.JsonArray(CoreSerializer.SerializeToJsonObject(original)).ToJsonString());
+            _clipboard.SetSingle(
+                format,
+                new System.Text.Json.Nodes.JsonArray(CoreSerializer.SerializeToJsonObject(original)).ToJsonString()
+            );
         }
         else if (format == BeutlClipboardFormats.Element)
         {
@@ -703,7 +756,8 @@ public class ElementClipboardServiceTests
         Element e2 = AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), 0);
         var array = new System.Text.Json.Nodes.JsonArray(
             CoreSerializer.SerializeToJsonObject(e1),
-            CoreSerializer.SerializeToJsonObject(e2));
+            CoreSerializer.SerializeToJsonObject(e2)
+        );
         _clipboard.SetSingle(BeutlClipboardFormats.Elements, array.ToJsonString());
 
         MediaTime clicked = MediaTime.FromSeconds(20);
@@ -728,7 +782,8 @@ public class ElementClipboardServiceTests
         Element e2 = AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), 0);
         var array = new System.Text.Json.Nodes.JsonArray(
             CoreSerializer.SerializeToJsonObject(e1),
-            CoreSerializer.SerializeToJsonObject(e2));
+            CoreSerializer.SerializeToJsonObject(e2)
+        );
         _clipboard.SetSingle(BeutlClipboardFormats.Elements, array.ToJsonString());
         _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 3 }, IsLocked = { Value = true } });
         int childrenBefore = _scene.Children.Count;
@@ -766,23 +821,29 @@ public class ElementClipboardServiceTests
 
         public ValueTask<ElementAddResult> AddAsync(
             IReadOnlyList<ElementDescription> descriptions,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             CallCount++;
             Descriptions = descriptions;
             if (result.Count == 0)
             {
-                return ValueTask.FromResult(ElementAddResult.Failed(
-                    new ElementMaterializationFailure("The test element could not be materialized.")));
+                return ValueTask.FromResult(
+                    ElementAddResult.Failed(
+                        new ElementMaterializationFailure("The test element could not be materialized.")
+                    )
+                );
             }
 
             ElementAddItemResult[] items = result
-                .Select((element, index) =>
-                {
-                    ElementDescription description = descriptions[Math.Min(index, descriptions.Count - 1)];
-                    return new ElementAddItemResult(description, element, []);
-                })
+                .Select(
+                    (element, index) =>
+                    {
+                        ElementDescription description = descriptions[Math.Min(index, descriptions.Count - 1)];
+                        return new ElementAddItemResult(description, element, []);
+                    }
+                )
                 .ToArray();
             return ValueTask.FromResult(ElementAddResult.Succeeded(items));
         }

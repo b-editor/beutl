@@ -13,9 +13,23 @@ public class LibraryPageDisposalTests
     public async Task Refresh_AfterDisposal_DoesNotRepopulateLocalPackages()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
-        var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
-        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
+        var editorService = new EditorService(
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
+        var projectService = new ProjectService(
+            TestShell.Configuration.ViewConfig,
+            TestShell.FontManager,
+            TestShell.Notifications,
+            TestShell.Sessions
+        );
         var viewModel = new LibraryPageViewModel(null, app, editorService, projectService);
 
         // Let the constructor-triggered refresh settle before disposing.

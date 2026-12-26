@@ -28,18 +28,23 @@ public class ProjectThumbnailTests
     private static readonly Color s_blue = Color.FromRgb(0x20, 0x40, 0xF0);
     private static readonly Color s_red = Color.FromRgb(0xF0, 0x20, 0x20);
 
-    private static Func<EngineObject> FullFrame(Color color, int width, int height) => () =>
-    {
-        var rect = new RectShape();
-        rect.Width.Value = width;
-        rect.Height.Value = height;
-        rect.Fill.Value = new SolidColorBrush(color);
-        return rect;
-    };
+    private static Func<EngineObject> FullFrame(Color color, int width, int height) =>
+        () =>
+        {
+            var rect = new RectShape();
+            rect.Width.Value = width;
+            rect.Height.Value = height;
+            rect.Fill.Value = new SolidColorBrush(color);
+            return rect;
+        };
 
     private static (byte R, byte G, byte B, byte A) CenterPixel(Bitmap bitmap)
     {
-        using Bitmap converted = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        using Bitmap converted = bitmap.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.Srgb
+        );
         ReadOnlySpan<byte> row = converted.GetRow(converted.Height / 2);
         ReadOnlySpan<byte> pixel = row.Slice(converted.Width / 2 * converted.BytesPerPixel, 4);
         return (pixel[2], pixel[1], pixel[0], pixel[3]);
@@ -50,9 +55,16 @@ public class ProjectThumbnailTests
     {
         TestGpu.RequireAnyDevice();
         (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "thumbnail-playhead", duration: MediaTime.FromSeconds(4));
+            "thumbnail-playhead",
+            duration: MediaTime.FromSeconds(4)
+        );
         await TestShell.AddElementAsync(editor, FullFrame(s_blue, 640, 480), MediaTime.Zero, MediaTime.FromSeconds(2));
-        await TestShell.AddElementAsync(editor, FullFrame(s_red, 640, 480), MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(
+            editor,
+            FullFrame(s_red, 640, 480),
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(2)
+        );
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(3));
         HeadlessTestHelpers.Settle();
         string projectFile = project.Uri!.LocalPath;
@@ -78,7 +90,9 @@ public class ProjectThumbnailTests
     {
         TestGpu.RequireAnyDevice();
         (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "thumbnail-past-end", duration: MediaTime.FromSeconds(10));
+            "thumbnail-past-end",
+            duration: MediaTime.FromSeconds(10)
+        );
         await TestShell.AddElementAsync(editor, FullFrame(s_blue, 640, 480), MediaTime.Zero, MediaTime.FromSeconds(2));
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(8));
         HeadlessTestHelpers.Settle();
@@ -112,18 +126,28 @@ public class ProjectThumbnailTests
             ListBox list = fallback.FindControl<ListBox>("recentList")!;
 
             (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-                "thumbnail-start-page", duration: MediaTime.FromSeconds(2), reset: false);
-            await TestShell.AddElementAsync(editor, FullFrame(s_blue, 640, 480), MediaTime.Zero, MediaTime.FromSeconds(2));
+                "thumbnail-start-page",
+                duration: MediaTime.FromSeconds(2),
+                reset: false
+            );
+            await TestShell.AddElementAsync(
+                editor,
+                FullFrame(s_blue, 640, 480),
+                MediaTime.Zero,
+                MediaTime.FromSeconds(2)
+            );
             HeadlessTestHelpers.Render();
             string projectFile = project.Uri!.LocalPath;
             Assert.That(list.Items, Is.Empty, "The page holds nothing behind the editor.");
 
             await TestShell.Project.CloseProjectAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => list.Items.Cast<RecentProjectItem>().FirstOrDefault()?.Thumbnail.Value is not null);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                list.Items.Cast<RecentProjectItem>().FirstOrDefault()?.Thumbnail.Value is not null
+            );
             HeadlessTestHelpers.Render();
 
-            ListBoxItem row = list.GetRealizedContainers().OfType<ListBoxItem>()
+            ListBoxItem row = list.GetRealizedContainers()
+                .OfType<ListBoxItem>()
                 .First(item => ((RecentProjectItem)item.DataContext!).FullName == projectFile);
             Assert.Multiple(() =>
             {
@@ -170,7 +194,10 @@ public class ProjectThumbnailTests
         await TestShell.AddElementAsync(editor, FullFrame(s_blue, 640, 480), MediaTime.Zero, MediaTime.FromSeconds(2));
         string projectFile = project.Uri!.LocalPath;
 
-        bool closed = await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges);
+        bool closed = await TestShell.Project.TryCloseProjectAsync(
+            project,
+            ProjectService.ProjectCloseIntent.DiscardChanges
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -192,7 +219,10 @@ public class ProjectThumbnailTests
         using Bitmap saved = Bitmap.FromFile(picture);
         Assert.Multiple(() =>
         {
-            Assert.That(picture, Is.EqualTo(Path.Combine(Path.GetDirectoryName(file)!, ".beutl", "thumbnails", "fit.bep.png")));
+            Assert.That(
+                picture,
+                Is.EqualTo(Path.Combine(Path.GetDirectoryName(file)!, ".beutl", "thumbnails", "fit.bep.png"))
+            );
             Assert.That(saved.Height, Is.EqualTo(270));
             Assert.That(saved.Width, Is.EqualTo(151));
         });
@@ -233,20 +263,33 @@ public class ProjectThumbnailTests
         byte[]? uploadedBytes = null;
         var uploadedPaths = new List<string>();
 
-        using var http = new HttpClient(new StubHttpHandler(async request =>
-        {
-            Assert.That(request.Method, Is.EqualTo(HttpMethod.Put));
-            Assert.That(request.Content!.Headers.ContentType?.MediaType, Is.EqualTo("image/png"));
-            uploadedPaths.Add(request.RequestUri!.AbsolutePath);
-            uploadedBytes = await request.Content.ReadAsByteArrayAsync();
-            var now = DateTimeOffset.UtcNow;
-            var summary = new GitRepositorySummary(
-                repoId, "Demo", $"{BeutlApiApplication.BaseUrl}/api/v3/git/{repoId}.git", now, now, now);
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(summary) };
-        }));
+        using var http = new HttpClient(
+            new StubHttpHandler(async request =>
+            {
+                Assert.That(request.Method, Is.EqualTo(HttpMethod.Put));
+                Assert.That(request.Content!.Headers.ContentType?.MediaType, Is.EqualTo("image/png"));
+                uploadedPaths.Add(request.RequestUri!.AbsolutePath);
+                uploadedBytes = await request.Content.ReadAsByteArrayAsync();
+                var now = DateTimeOffset.UtcNow;
+                var summary = new GitRepositorySummary(
+                    repoId,
+                    "Demo",
+                    $"{BeutlApiApplication.BaseUrl}/api/v3/git/{repoId}.git",
+                    now,
+                    now,
+                    now
+                );
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(summary) };
+            })
+        );
         await using var api = new BeutlApiApplication(
-            http, new ExtensionProvider(new ExtensionConfig()), new ViewConfig(), new UpdateConfig(),
-            static () => new HttpClient(), persistAuthenticatedUser: _ => { });
+            http,
+            new ExtensionProvider(new ExtensionConfig()),
+            new ViewConfig(),
+            new UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: _ => { }
+        );
         AuthenticatedUser owner = await SignInTestUserAsync(api);
 
         (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("thumbnail-push-sync");
@@ -256,8 +299,12 @@ public class ProjectThumbnailTests
 
         var thumbnailService = new ProjectThumbnailService(TestShell.Project, TestShell.Editor);
         await thumbnailService.SyncRepositoryThumbnailAsync(
-            project, projectFile, api, owner,
-            pushUrls: [$"{BeutlApiApplication.BaseUrl}/api/v3/git/{pushRepoId}.git"]);
+            project,
+            projectFile,
+            api,
+            owner,
+            pushUrls: [$"{BeutlApiApplication.BaseUrl}/api/v3/git/{pushRepoId}.git"]
+        );
 
         Assert.Multiple(() =>
         {
@@ -268,45 +315,68 @@ public class ProjectThumbnailTests
         });
 
         await thumbnailService.SyncRepositoryThumbnailAsync(
-            project, projectFile, api, owner,
-            pushUrls: ["https://github.com/example/demo.git"]);
-        await thumbnailService.SyncRepositoryThumbnailAsync(
-            project, projectFile, api, owner,
-            pushUrls: null);
-        await thumbnailService.SyncRepositoryThumbnailAsync(
-            project, projectFile, api, owner,
-            pushUrls: []);
-        Assert.That(uploadedPaths, Has.Count.EqualTo(1), "Non-Beutl or unknown push destinations must not trigger thumbnail uploads.");
+            project,
+            projectFile,
+            api,
+            owner,
+            pushUrls: ["https://github.com/example/demo.git"]
+        );
+        await thumbnailService.SyncRepositoryThumbnailAsync(project, projectFile, api, owner, pushUrls: null);
+        await thumbnailService.SyncRepositoryThumbnailAsync(project, projectFile, api, owner, pushUrls: []);
+        Assert.That(
+            uploadedPaths,
+            Has.Count.EqualTo(1),
+            "Non-Beutl or unknown push destinations must not trigger thumbnail uploads."
+        );
 
         // A failure on one hosted destination must not skip uploading to another destination.
         const string rejectedRepoId = "11111111-1111-4111-8111-111111111111";
         var multiPaths = new List<string>();
-        using var multiHttp = new HttpClient(new StubHttpHandler(request =>
-        {
-            multiPaths.Add(request.RequestUri!.AbsolutePath);
-            if (request.RequestUri.AbsolutePath.Contains(rejectedRepoId, StringComparison.Ordinal))
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        using var multiHttp = new HttpClient(
+            new StubHttpHandler(request =>
+            {
+                multiPaths.Add(request.RequestUri!.AbsolutePath);
+                if (request.RequestUri.AbsolutePath.Contains(rejectedRepoId, StringComparison.Ordinal))
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
 
-            var now = DateTimeOffset.UtcNow;
-            var summary = new GitRepositorySummary(
-                pushRepoId, "Demo", $"{BeutlApiApplication.BaseUrl}/api/v3/git/{pushRepoId}.git", now, now, now);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(summary) });
-        }));
+                var now = DateTimeOffset.UtcNow;
+                var summary = new GitRepositorySummary(
+                    pushRepoId,
+                    "Demo",
+                    $"{BeutlApiApplication.BaseUrl}/api/v3/git/{pushRepoId}.git",
+                    now,
+                    now,
+                    now
+                );
+                return Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(summary) }
+                );
+            })
+        );
         await using var multiApi = new BeutlApiApplication(
-            multiHttp, new ExtensionProvider(new ExtensionConfig()), new ViewConfig(), new UpdateConfig(),
-            static () => new HttpClient(), persistAuthenticatedUser: _ => { });
+            multiHttp,
+            new ExtensionProvider(new ExtensionConfig()),
+            new ViewConfig(),
+            new UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: _ => { }
+        );
         AuthenticatedUser multiOwner = await SignInTestUserAsync(multiApi);
         await thumbnailService.SyncRepositoryThumbnailAsync(
-            project, projectFile, multiApi, multiOwner,
-            pushUrls: [
+            project,
+            projectFile,
+            multiApi,
+            multiOwner,
+            pushUrls:
+            [
                 $"{BeutlApiApplication.BaseUrl}/api/v3/git/{rejectedRepoId}.git",
                 $"{BeutlApiApplication.BaseUrl}/api/v3/git/{pushRepoId}.git",
-            ]);
-        Assert.That(multiPaths, Is.EqualTo(new[]
-        {
-            $"/api/v3/repos/{rejectedRepoId}/thumbnail",
-            $"/api/v3/repos/{pushRepoId}/thumbnail",
-        }));
+            ]
+        );
+        Assert.That(
+            multiPaths,
+            Is.EqualTo(new[] { $"/api/v3/repos/{rejectedRepoId}/thumbnail", $"/api/v3/repos/{pushRepoId}/thumbnail" })
+        );
     }
 
     [AvaloniaTest]
@@ -322,18 +392,25 @@ public class ProjectThumbnailTests
         byte[] pngBytes = await File.ReadAllBytesAsync(ProjectThumbnailService.GetPath(projectFile));
         bool missing = false;
 
-        using var http = new HttpClient(new StubHttpHandler(_ =>
-        {
-            if (missing)
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        using var http = new HttpClient(
+            new StubHttpHandler(_ =>
+            {
+                if (missing)
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
 
-            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(pngBytes) };
-            response.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-            return Task.FromResult(response);
-        }));
+                var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(pngBytes) };
+                response.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+                return Task.FromResult(response);
+            })
+        );
         await using var api = new BeutlApiApplication(
-            http, new ExtensionProvider(new ExtensionConfig()), new ViewConfig(), new UpdateConfig(),
-            static () => new HttpClient(), persistAuthenticatedUser: _ => { });
+            http,
+            new ExtensionProvider(new ExtensionConfig()),
+            new ViewConfig(),
+            new UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: _ => { }
+        );
         AuthenticatedUser owner = await SignInTestUserAsync(api);
         var service = api.GetResource<HostedGitRepositoryService>();
         var now = DateTimeOffset.UtcNow;
@@ -380,28 +457,39 @@ public class ProjectThumbnailTests
 
     private static async Task<AuthenticatedUser> SignInTestUserAsync(BeutlApiApplication api)
     {
-        var profile = new Profile(new ProfileResponse
-        {
-            Id = "owner",
-            Name = "owner",
-            DisplayName = "Owner",
-            Bio = null,
-            IconId = null,
-            IconUrl = null,
-        }, api);
-        var user = new AuthenticatedUser(profile, new AuthResponse
-        {
-            Token = "token",
-            RefreshToken = "refresh",
-            Expiration = DateTime.UtcNow.AddHours(1),
-        }, api, DateTime.UtcNow);
+        var profile = new Profile(
+            new ProfileResponse
+            {
+                Id = "owner",
+                Name = "owner",
+                DisplayName = "Owner",
+                Bio = null,
+                IconId = null,
+                IconUrl = null,
+            },
+            api
+        );
+        var user = new AuthenticatedUser(
+            profile,
+            new AuthResponse
+            {
+                Token = "token",
+                RefreshToken = "refresh",
+                Expiration = DateTime.UtcNow.AddHours(1),
+            },
+            api,
+            DateTime.UtcNow
+        );
         await api.RunInteractiveAuthenticationAsync(_ => Task.FromResult(user), CancellationToken.None);
         return user;
     }
 
-    private sealed class StubHttpHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    private sealed class StubHttpHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond)
+        : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => respond(request);
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => respond(request);
     }
 }

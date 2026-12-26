@@ -39,13 +39,19 @@ public abstract partial class Skybox3D : EngineObject
     public IExpressionProperty<float> Opacity { get; } = Property.CreateAnimatable(1f);
 
     /// <summary>Gets whether the skybox is drawn behind the scene.</summary>
-    [Display(Name = nameof(GraphicsStrings.Skybox3D_ShowBackground),
-        Description = nameof(GraphicsStrings.Skybox3D_ShowBackground_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Skybox3D_ShowBackground),
+        Description = nameof(GraphicsStrings.Skybox3D_ShowBackground_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<bool> ShowBackground { get; } = Property.CreateExpression(true);
 
     /// <summary>Gets whether the skybox lights the scene and shows its reflection on objects.</summary>
-    [Display(Name = nameof(GraphicsStrings.Skybox3D_LightsScene),
-        Description = nameof(GraphicsStrings.Skybox3D_LightsScene_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Skybox3D_LightsScene),
+        Description = nameof(GraphicsStrings.Skybox3D_LightsScene_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<bool> LightsScene { get; } = Property.CreateExpression(false);
 
     /// <summary>Gets the multiplier applied to the light contributed by the skybox.</summary>
@@ -85,8 +91,12 @@ public abstract partial class Skybox3D : EngineObject
         /// </param>
         /// <param name="surfaceDensity">The device pixels per logical unit for rasterizing drawable textures.</param>
         protected internal abstract (IPipeline3D Pipeline, IDescriptorSet Descriptors)? PrepareDraw(
-            IGraphicsContext context, IShaderCompiler shaderCompiler, IRenderPass3D renderPass,
-            Matrix4x4 clipToSky, float surfaceDensity);
+            IGraphicsContext context,
+            IShaderCompiler shaderCompiler,
+            IRenderPass3D renderPass,
+            Matrix4x4 clipToSky,
+            float surfaceDensity
+        );
 
         /// <summary>
         /// Gets the transform from world directions to the rotated Y-up environment space.
@@ -97,28 +107,40 @@ public abstract partial class Skybox3D : EngineObject
             Vector3 rotation = Rotation * radiansPerDegree;
             Matrix4x4 worldToEnvironment = Matrix4x4.CreateScale(1, -1, -1);
             Matrix4x4 inverseRotation = Matrix4x4.Transpose(
-                Matrix4x4.CreateFromYawPitchRoll(rotation.Y, rotation.X, rotation.Z));
+                Matrix4x4.CreateFromYawPitchRoll(rotation.Y, rotation.X, rotation.Z)
+            );
             return worldToEnvironment * inverseRotation;
         }
 
-        private protected SkyboxUniforms GetUniforms(Matrix4x4 clipToSky)
-            => new()
+        private protected SkyboxUniforms GetUniforms(Matrix4x4 clipToSky) =>
+            new()
             {
                 ClipToSky = clipToSky,
                 TintAndOpacity = new Vector4(
-                    Tint.ToLinear().AsVector3() * MathF.Max(0f, Intensity), Math.Clamp(Opacity, 0f, 1f)),
+                    Tint.ToLinear().AsVector3() * MathF.Max(0f, Intensity),
+                    Math.Clamp(Opacity, 0f, 1f)
+                ),
             };
 
         private protected SkyboxPipeline GetPipeline<TUniforms>(
-            IGraphicsContext context, IShaderCompiler compiler, IRenderPass3D renderPass,
-            string fragmentShader, SamplerAddressMode? textureAddressModeU = null)
+            IGraphicsContext context,
+            IShaderCompiler compiler,
+            IRenderPass3D renderPass,
+            string fragmentShader,
+            SamplerAddressMode? textureAddressModeU = null
+        )
             where TUniforms : unmanaged
         {
             if (_pipeline is { } existing && existing.Matches(context, renderPass))
                 return existing;
 
             var replacement = SkyboxPipeline.Create<TUniforms>(
-                context, compiler, renderPass, fragmentShader, textureAddressModeU);
+                context,
+                compiler,
+                renderPass,
+                fragmentShader,
+                textureAddressModeU
+            );
             SkyboxPipeline? previous = _pipeline;
             _pipeline = replacement;
             previous?.Dispose();
@@ -129,7 +151,13 @@ public abstract partial class Skybox3D : EngineObject
         {
             // Takes the new value with a version step of its own, so the generated code only steps for other changes.
             bool changed = false;
-            ResourceReconciler.ReconcileValue(this, context, obj.LightingIntensity, ref _lightingIntensity, ref changed);
+            ResourceReconciler.ReconcileValue(
+                this,
+                context,
+                obj.LightingIntensity,
+                ref _lightingIntensity,
+                ref changed
+            );
             if (changed)
                 _lightingIntensityChanges++;
         }
@@ -171,8 +199,12 @@ public abstract partial class Skybox3D : EngineObject
             """;
 
         private protected sealed class SkyboxPipeline(
-            IGraphicsContext context, IRenderPass3D renderPass, IPipeline3D pipeline,
-            MaterialDrawBindingPool bindings, ISampler? sampler) : IDisposable
+            IGraphicsContext context,
+            IRenderPass3D renderPass,
+            IPipeline3D pipeline,
+            MaterialDrawBindingPool bindings,
+            ISampler? sampler
+        ) : IDisposable
         {
             private const string VertexShader = """
                 #version 450
@@ -187,12 +219,16 @@ public abstract partial class Skybox3D : EngineObject
 
             public ISampler Sampler => sampler!;
 
-            public bool Matches(IGraphicsContext otherContext, IRenderPass3D otherPass)
-                => ReferenceEquals(context, otherContext) && ReferenceEquals(renderPass, otherPass);
+            public bool Matches(IGraphicsContext otherContext, IRenderPass3D otherPass) =>
+                ReferenceEquals(context, otherContext) && ReferenceEquals(renderPass, otherPass);
 
             public static SkyboxPipeline Create<TUniforms>(
-                IGraphicsContext context, IShaderCompiler compiler, IRenderPass3D renderPass,
-                string fragmentShader, SamplerAddressMode? textureAddressModeU)
+                IGraphicsContext context,
+                IShaderCompiler compiler,
+                IRenderPass3D renderPass,
+                string fragmentShader,
+                SamplerAddressMode? textureAddressModeU
+            )
                 where TUniforms : unmanaged
             {
                 uint textureCount = textureAddressModeU.HasValue ? 1u : 0u;
@@ -206,11 +242,16 @@ public abstract partial class Skybox3D : EngineObject
                         compiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment),
                         MaterialGpuResources.CreateDescriptorBindings(textureCount),
                         VertexInputDescription.Empty,
-                        PipelineOptions.Fullscreen);
+                        PipelineOptions.Fullscreen
+                    );
                     if (textureAddressModeU is { } addressMode)
                     {
                         sampler = context.CreateSampler(
-                            SamplerFilter.Linear, SamplerFilter.Linear, addressMode, SamplerAddressMode.ClampToEdge);
+                            SamplerFilter.Linear,
+                            SamplerFilter.Linear,
+                            addressMode,
+                            SamplerAddressMode.ClampToEdge
+                        );
                     }
 
                     var bindings = MaterialDrawBindingPool.Create<TUniforms>(context, pipeline, textureCount);
@@ -226,7 +267,9 @@ public abstract partial class Skybox3D : EngineObject
             public MaterialDrawBindings AcquireBindings() => bindings.Acquire();
 
             public (IPipeline3D Pipeline, IDescriptorSet Descriptors) PrepareDraw<TUniforms>(
-                MaterialDrawBindings drawBindings, in TUniforms uniforms)
+                MaterialDrawBindings drawBindings,
+                in TUniforms uniforms
+            )
                 where TUniforms : unmanaged
             {
                 drawBindings.Buffer.Upload(new ReadOnlySpan<TUniforms>(in uniforms));

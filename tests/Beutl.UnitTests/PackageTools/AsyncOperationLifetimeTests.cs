@@ -20,7 +20,8 @@ public sealed class AsyncOperationLifetimeTests
             {
                 resourceDisposeCount++;
                 return ValueTask.CompletedTask;
-            });
+            }
+        );
         Task operation = lifetime.RunAsync(async cancellationToken =>
         {
             operationStarted.TrySetResult();
@@ -62,7 +63,8 @@ public sealed class AsyncOperationLifetimeTests
             {
                 disposeCount++;
                 return ValueTask.CompletedTask;
-            });
+            }
+        );
 
         Task first = lifetime.DisposeAsync().AsTask();
         Task second = lifetime.DisposeAsync().AsTask();
@@ -73,7 +75,8 @@ public sealed class AsyncOperationLifetimeTests
             Assert.That(disposeCount, Is.EqualTo(1));
             Assert.That(
                 () => lifetime.RunAsync(static _ => Task.CompletedTask),
-                Throws.TypeOf<ObjectDisposedException>());
+                Throws.TypeOf<ObjectDisposedException>()
+            );
         });
     }
 
@@ -90,20 +93,18 @@ public sealed class AsyncOperationLifetimeTests
             {
                 Interlocked.Increment(ref resourceDisposeCount);
                 return ValueTask.CompletedTask;
-            });
+            }
+        );
         Task operation = lifetime.RunAsync(async cancellationToken =>
         {
             // The operation can finish while cancellation is still dispatching this callback.
-            _ = cancellationToken.Register(() =>
-                reentrantDisposal = lifetime.DisposeAsync().AsTask());
+            _ = cancellationToken.Register(() => reentrantDisposal = lifetime.DisposeAsync().AsTask());
             operationStarted.TrySetResult();
             try
             {
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         });
         await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -131,7 +132,8 @@ public sealed class AsyncOperationLifetimeTests
                 resourceDisposeCount++;
                 return ValueTask.CompletedTask;
             },
-            TimeSpan.FromMilliseconds(100));
+            TimeSpan.FromMilliseconds(100)
+        );
         Task operation = lifetime.RunAsync(async cancellationToken =>
         {
             // The operation can finish while cancellation is still dispatching this callback.
@@ -145,9 +147,7 @@ public sealed class AsyncOperationLifetimeTests
             {
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         });
         await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -173,19 +173,20 @@ public sealed class AsyncOperationLifetimeTests
             {
                 resourceDisposeCount++;
                 return ValueTask.CompletedTask;
-            });
+            }
+        );
         Task operation = lifetime.RunAsync(async cancellationToken =>
         {
             // Not disposed: the canceled operation can end and unregister it before Cancel reaches it.
-            _ = cancellationToken.Register(static () =>
-                throw new InvalidOperationException("callback failed"));
+            _ = cancellationToken.Register(static () => throw new InvalidOperationException("callback failed"));
             operationStarted.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         });
         await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await Assert.CatchAsync<Exception>(async () =>
-            await lifetime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+            await lifetime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))
+        );
         await Assert.CatchAsync<OperationCanceledException>(async () => await operation);
 
         using (Assert.EnterMultipleScope())
@@ -205,10 +206,12 @@ public sealed class AsyncOperationLifetimeTests
             {
                 resourcesDisposed = true;
                 return ValueTask.CompletedTask;
-            });
+            }
+        );
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await lifetime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+            await lifetime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))
+        );
         Assert.That(resourcesDisposed, Is.True);
     }
 
@@ -225,7 +228,8 @@ public sealed class AsyncOperationLifetimeTests
                 resourceDisposeCount++;
                 return ValueTask.CompletedTask;
             },
-            TimeSpan.FromMilliseconds(100));
+            TimeSpan.FromMilliseconds(100)
+        );
         Task operation = lifetime.RunAsync(async _ =>
         {
             operationStarted.TrySetResult();
@@ -240,8 +244,11 @@ public sealed class AsyncOperationLifetimeTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
-            Assert.That(resourceDisposeCount, Is.Zero,
-                "Resources must remain alive while the admitted operation can still use them.");
+            Assert.That(
+                resourceDisposeCount,
+                Is.Zero,
+                "Resources must remain alive while the admitted operation can still use them."
+            );
         }
 
         releaseOperation.TrySetResult();

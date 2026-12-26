@@ -44,8 +44,10 @@ public sealed class FrustumCullingTests
             List<Object3D.Resource> reducedObjects = CreateObjects(composition, includeOutside: false);
             try
             {
-                return (Full: Render(composition, camera, fullObjects, sampleCount),
-                    Reduced: Render(composition, camera, reducedObjects, sampleCount));
+                return (
+                    Full: Render(composition, camera, fullObjects, sampleCount),
+                    Reduced: Render(composition, camera, reducedObjects, sampleCount)
+                );
             }
             finally
             {
@@ -56,21 +58,34 @@ public sealed class FrustumCullingTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Full.Pixels, Is.EqualTo(result.Reduced.Pixels),
-                "Objects outside the view must not change the picture.");
+            Assert.That(
+                result.Full.Pixels,
+                Is.EqualTo(result.Reduced.Pixels),
+                "Objects outside the view must not change the picture."
+            );
             Assert.That(result.Full.DrawnParts, Is.EqualTo(3), "Only the three opaque parts in view are drawn.");
             Assert.That(result.Reduced.DrawnParts, Is.EqualTo(3));
-            Assert.That(result.Full.TransparentEntries, Is.EqualTo(0),
-                "The transparent card outside the view must not enter the transparent list.");
+            Assert.That(
+                result.Full.TransparentEntries,
+                Is.EqualTo(0),
+                "The transparent card outside the view must not enter the transparent list."
+            );
             Assert.That(result.Reduced.TransparentEntries, Is.EqualTo(0));
-            Assert.That(ReadPixel(result.Full.Pixels, CrossingX, CrossingY).X, Is.GreaterThan(0.05f),
-                "The cube crossing the view edge must stay in the picture.");
+            Assert.That(
+                ReadPixel(result.Full.Pixels, CrossingX, CrossingY).X,
+                Is.GreaterThan(0.05f),
+                "The cube crossing the view edge must stay in the picture."
+            );
             Assert.That(ReadPixel(result.Reduced.Pixels, CrossingX, CrossingY).X, Is.GreaterThan(0.05f));
         });
     }
 
     private (byte[] Pixels, int DrawnParts, int TransparentEntries) Render(
-        CompositionContext composition, Camera3D.Resource camera, IReadOnlyList<Object3D.Resource> objects, int sampleCount)
+        CompositionContext composition,
+        Camera3D.Resource camera,
+        IReadOnlyList<Object3D.Resource> objects,
+        int sampleCount
+    )
     {
         using var renderer = new Renderer3D(_context, sampleCount);
         renderer.Initialize(Size, Size);

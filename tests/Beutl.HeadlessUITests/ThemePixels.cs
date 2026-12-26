@@ -12,7 +12,12 @@ namespace Beutl.HeadlessUITests;
 // Checks that a custom-drawn control paints with its window's theme rather than with fixed colors.
 internal static class ThemePixels
 {
-    public static readonly ThemeVariant[] Themes = [ThemeVariant.Light, ThemeVariant.Dark, FluentAvaloniaTheme.HighContrastTheme];
+    public static readonly ThemeVariant[] Themes =
+    [
+        ThemeVariant.Light,
+        ThemeVariant.Dark,
+        FluentAvaloniaTheme.HighContrastTheme,
+    ];
 
     // Asserts that the rendered pixel at `point` in `control` is the theme brush `key` painted over the window's background.
     public static void AssertBrushOverWindow(Control control, Point point, string key)

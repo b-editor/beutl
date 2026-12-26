@@ -31,7 +31,12 @@ public sealed class CurvesTabCaptureTests
     private const int FrameWidth = 1280;
     private const int FrameHeight = 720;
 
-    public enum Scene { Picking, Adjusted, AcrossRed }
+    public enum Scene
+    {
+        Picking,
+        Adjusted,
+        AcrossRed,
+    }
 
     [AvaloniaTest]
     [TestCase(Scene.Picking)]
@@ -41,7 +46,11 @@ public sealed class CurvesTabCaptureTests
     {
         TestGpu.RequireAnyDevice();
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync($"curves-capture-{scene}", FrameWidth, FrameHeight);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            $"curves-capture-{scene}",
+            FrameWidth,
+            FrameHeight
+        );
         var curves = new Curves();
         await TestShell.AddElementAsync(editor, () => CreateShape(curves), MediaTime.Zero, MediaTime.FromSeconds(2));
 
@@ -54,7 +63,12 @@ public sealed class CurvesTabCaptureTests
         Grid.SetColumn(curvesView, 1);
         layout.Children.Add(playerView);
         layout.Children.Add(curvesView);
-        var window = new Window { Content = layout, Width = 1180, Height = 540 };
+        var window = new Window
+        {
+            Content = layout,
+            Width = 1180,
+            Height = 540,
+        };
         try
         {
             window.SetRenderScaling(2);
@@ -64,15 +78,26 @@ public sealed class CurvesTabCaptureTests
             HeadlessTestHelpers.Render(3);
 
             // The orange stripe, or the red one, which straddles hue 0.
-            AvaPoint target = OnFrame(playerView, window, scene == Scene.AcrossRed ? FrameWidth * 5 / 6 : FrameWidth / 6, FrameHeight / 2);
+            AvaPoint target = OnFrame(
+                playerView,
+                window,
+                scene == Scene.AcrossRed ? FrameWidth * 5 / 6 : FrameWidth / 6,
+                FrameHeight / 2
+            );
             HeadlessTestHelpers.Click(curvesView.FindControl<ToggleButton>("PickColorButton")!);
             window.MouseMove(target);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.HoverPosition.Value is not null, message: "No hover marker.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => model.HoverPosition.Value is not null,
+                message: "No hover marker."
+            );
             if (scene != Scene.Picking)
             {
                 window.MouseDown(target, MouseButton.Left);
                 window.MouseUp(target, MouseButton.Left);
-                await HeadlessTestHelpers.WaitUntilAsync(() => model.HasPickedColor.Value, message: "No color was picked.");
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => model.HasPickedColor.Value,
+                    message: "No color was picked."
+                );
                 model.ConfirmRangeValue(scene == Scene.Adjusted ? 30 : 40);
                 if (scene == Scene.AcrossRed)
                     model.ConfirmRangeWidth(90);
@@ -101,8 +126,10 @@ public sealed class CurvesTabCaptureTests
         };
         Color[] colors =
         [
-            Color.FromArgb(255, 230, 110, 40), Color.FromArgb(255, 60, 170, 80),
-            Color.FromArgb(255, 40, 90, 230), Color.FromArgb(255, 220, 30, 60),
+            Color.FromArgb(255, 230, 110, 40),
+            Color.FromArgb(255, 60, 170, 80),
+            Color.FromArgb(255, 40, 90, 230),
+            Color.FromArgb(255, 220, 30, 60),
         ];
         for (int i = 0; i < colors.Length; i++)
         {
@@ -113,7 +140,12 @@ public sealed class CurvesTabCaptureTests
             fill.GradientStops.Add(new GradientStop(colors[i], end));
         }
 
-        var shape = new RectShape { Width = { Value = FrameWidth }, Height = { Value = FrameHeight }, Fill = { Value = fill } };
+        var shape = new RectShape
+        {
+            Width = { Value = FrameWidth },
+            Height = { Value = FrameHeight },
+            Fill = { Value = fill },
+        };
         shape.FilterEffect.Value = curves;
         return shape;
     }

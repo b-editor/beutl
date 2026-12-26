@@ -71,9 +71,7 @@ internal sealed class SharedMediaDownload
         {
             _cancellation.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
 
         Changed?.Invoke(this, EventArgs.Empty);
     }

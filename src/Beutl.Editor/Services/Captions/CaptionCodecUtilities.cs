@@ -34,18 +34,15 @@ internal static class CaptionCodecUtilities
         {
             throw new CaptionExportException(
                 cueIndex,
-                $"{format} cannot represent a blank line inside one cue without ending the cue block.");
+                $"{format} cannot represent a blank line inside one cue without ending the cue block."
+            );
         }
     }
 
-    public static bool TrySplitTimingLine(
-        string value,
-        out string start,
-        out string end)
+    public static bool TrySplitTimingLine(string value, out string start, out string end)
     {
         int separator = value.IndexOf("-->", StringComparison.Ordinal);
-        if (separator < 0
-            || value.IndexOf("-->", separator + 3, StringComparison.Ordinal) >= 0)
+        if (separator < 0 || value.IndexOf("-->", separator + 3, StringComparison.Ordinal) >= 0)
         {
             start = string.Empty;
             end = string.Empty;
@@ -59,19 +56,16 @@ internal static class CaptionCodecUtilities
         return start.Length > 0 && end.Length > 0;
     }
 
-    public static bool TryParseSrtTime(string value, out TimeSpan result)
-        => TryParseTime(value, ',', 3, allowOmittedHours: false, minimumHourDigits: 2, out result);
+    public static bool TryParseSrtTime(string value, out TimeSpan result) =>
+        TryParseTime(value, ',', 3, allowOmittedHours: false, minimumHourDigits: 2, out result);
 
-    public static bool TryParseWebVttTime(string value, out TimeSpan result)
-        => TryParseTime(value, '.', 3, allowOmittedHours: true, minimumHourDigits: 2, out result);
+    public static bool TryParseWebVttTime(string value, out TimeSpan result) =>
+        TryParseTime(value, '.', 3, allowOmittedHours: true, minimumHourDigits: 2, out result);
 
-    public static bool TryParseAssTime(string value, out TimeSpan result)
-        => TryParseTime(value, '.', 2, allowOmittedHours: false, minimumHourDigits: 1, out result);
+    public static bool TryParseAssTime(string value, out TimeSpan result) =>
+        TryParseTime(value, '.', 2, allowOmittedHours: false, minimumHourDigits: 1, out result);
 
-    public static (TimeSpan Start, TimeSpan End) QuantizeCue(
-        CaptionCue cue,
-        int cueIndex,
-        long resolutionTicks)
+    public static (TimeSpan Start, TimeSpan End) QuantizeCue(CaptionCue cue, int cueIndex, long resolutionTicks)
     {
         long startTicks = cue.Start.Ticks - cue.Start.Ticks % resolutionTicks;
         long endTicks = cue.End.Ticks;
@@ -79,29 +73,25 @@ internal static class CaptionCodecUtilities
         if (remainder != 0)
         {
             long increment = resolutionTicks - remainder;
-            endTicks = endTicks <= TimeSpan.MaxValue.Ticks - increment
-                ? endTicks + increment
-                : endTicks - remainder;
+            endTicks = endTicks <= TimeSpan.MaxValue.Ticks - increment ? endTicks + increment : endTicks - remainder;
         }
 
         if (endTicks <= startTicks)
         {
             throw new CaptionExportException(
                 cueIndex,
-                "The cue is too short to represent at the target format's timing precision.");
+                "The cue is too short to represent at the target format's timing precision."
+            );
         }
 
         return (new TimeSpan(startTicks), new TimeSpan(endTicks));
     }
 
-    public static string FormatSrtTime(TimeSpan value)
-        => FormatTime(value, ',', 3);
+    public static string FormatSrtTime(TimeSpan value) => FormatTime(value, ',', 3);
 
-    public static string FormatWebVttTime(TimeSpan value)
-        => FormatTime(value, '.', 3);
+    public static string FormatWebVttTime(TimeSpan value) => FormatTime(value, '.', 3);
 
-    public static string FormatAssTime(TimeSpan value)
-        => FormatTime(value, '.', 2, minimumHourDigits: 1);
+    public static string FormatAssTime(TimeSpan value) => FormatTime(value, '.', 2, minimumHourDigits: 1);
 
     private static bool TryParseTime(
         string value,
@@ -109,7 +99,8 @@ internal static class CaptionCodecUtilities
         int fractionDigits,
         bool allowOmittedHours,
         int minimumHourDigits,
-        out TimeSpan result)
+        out TimeSpan result
+    )
     {
         result = default;
         value = value.Trim();
@@ -119,8 +110,10 @@ internal static class CaptionCodecUtilities
             return false;
 
         ReadOnlySpan<char> fractionSpan = value.AsSpan(fractionIndex + 1);
-        if (!IsAsciiDigits(fractionSpan)
-            || !int.TryParse(fractionSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int fraction))
+        if (
+            !IsAsciiDigits(fractionSpan)
+            || !int.TryParse(fractionSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int fraction)
+        )
         {
             return false;
         }
@@ -145,7 +138,8 @@ internal static class CaptionCodecUtilities
             secondsSpan = clockParts[1];
         }
 
-        if (hoursSpan.Length < (clockParts.Length == 3 ? minimumHourDigits : 1)
+        if (
+            hoursSpan.Length < (clockParts.Length == 3 ? minimumHourDigits : 1)
             || minutesSpan.Length != 2
             || secondsSpan.Length != 2
             || !IsAsciiDigits(hoursSpan)
@@ -155,7 +149,8 @@ internal static class CaptionCodecUtilities
             || !int.TryParse(minutesSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes)
             || !int.TryParse(secondsSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds)
             || minutes > 59
-            || seconds > 59)
+            || seconds > 59
+        )
         {
             return false;
         }
@@ -163,9 +158,10 @@ internal static class CaptionCodecUtilities
         try
         {
             long totalSeconds = checked(checked(hours * 60 + minutes) * 60 + seconds);
-            long fractionTicks = fractionDigits == 3
-                ? fraction * TimeSpan.TicksPerMillisecond
-                : fraction * (TimeSpan.TicksPerSecond / 100);
+            long fractionTicks =
+                fractionDigits == 3
+                    ? fraction * TimeSpan.TicksPerMillisecond
+                    : fraction * (TimeSpan.TicksPerSecond / 100);
             long ticks = checked(totalSeconds * TimeSpan.TicksPerSecond + fractionTicks);
             result = new TimeSpan(ticks);
             return true;
@@ -180,18 +176,21 @@ internal static class CaptionCodecUtilities
         TimeSpan value,
         char fractionSeparator,
         int fractionDigits,
-        int minimumHourDigits = 2)
+        int minimumHourDigits = 2
+    )
     {
         long hours = value.Ticks / TimeSpan.TicksPerHour;
         int minutes = value.Minutes;
         int seconds = value.Seconds;
-        long fraction = fractionDigits == 3
-            ? value.Ticks % TimeSpan.TicksPerSecond / TimeSpan.TicksPerMillisecond
-            : value.Ticks % TimeSpan.TicksPerSecond / (TimeSpan.TicksPerSecond / 100);
+        long fraction =
+            fractionDigits == 3
+                ? value.Ticks % TimeSpan.TicksPerSecond / TimeSpan.TicksPerMillisecond
+                : value.Ticks % TimeSpan.TicksPerSecond / (TimeSpan.TicksPerSecond / 100);
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{hours.ToString(new string('0', minimumHourDigits), CultureInfo.InvariantCulture)}:{minutes:00}:{seconds:00}{fractionSeparator}{fraction.ToString(new string('0', fractionDigits), CultureInfo.InvariantCulture)}");
+            $"{hours.ToString(new string('0', minimumHourDigits), CultureInfo.InvariantCulture)}:{minutes:00}:{seconds:00}{fractionSeparator}{fraction.ToString(new string('0', fractionDigits), CultureInfo.InvariantCulture)}"
+        );
     }
 
     private static bool IsAsciiDigits(ReadOnlySpan<char> value)
@@ -219,10 +218,7 @@ internal static class CaptionCodecUtilities
         }
         catch (EncoderFallbackException ex)
         {
-            throw new CaptionExportException(
-                cueIndex,
-                $"Cue {fieldName} contains invalid Unicode.",
-                ex);
+            throw new CaptionExportException(cueIndex, $"Cue {fieldName} contains invalid Unicode.", ex);
         }
     }
 }

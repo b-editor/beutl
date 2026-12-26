@@ -8,9 +8,7 @@ namespace Beutl.Editor.Components.SoundPannerProperties.Views;
 public sealed partial class SoundPannerEditor : UserControl
 {
     public SoundPannerEditor()
-        : this(PropertyEditorSurface.Panel)
-    {
-    }
+        : this(PropertyEditorSurface.Panel) { }
 
     internal SoundPannerEditor(PropertyEditorSurface surface)
     {
@@ -19,7 +17,8 @@ public sealed partial class SoundPannerEditor : UserControl
             ? PropertyEditorContextToViewConverter.Field
             : PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
-        if (isField) ShowAsFields();
+        if (isField)
+            ShowAsFields();
         ExpandTransitionHelper.Attach(expandToggle, content);
     }
 

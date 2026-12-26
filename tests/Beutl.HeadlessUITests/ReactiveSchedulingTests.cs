@@ -18,7 +18,8 @@ public class ReactiveSchedulingTests
         int observed = 0;
         property.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(property.Value)) observed = property.Value;
+            if (e.PropertyName == nameof(property.Value))
+                observed = property.Value;
         };
 
         property.Value = 42;
@@ -31,7 +32,8 @@ public class ReactiveSchedulingTests
     {
         using var property = new ReactiveProperty<int>();
         var notification = new TaskCompletionSource<(int Value, bool OnUIThread)>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         property.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(property.Value))
@@ -57,11 +59,15 @@ public class ReactiveSchedulingTests
         using IDisposable subscription = Observable
             .Interval(TimeSpan.FromMilliseconds(10), UiThreadScheduler.Instance)
             .Take(2)
-            .Subscribe(value =>
-            {
-                ticks.Add(value);
-                allTicksOnUIThread &= Dispatcher.UIThread.CheckAccess();
-            }, error => completed.TrySetException(error), () => completed.TrySetResult());
+            .Subscribe(
+                value =>
+                {
+                    ticks.Add(value);
+                    allTicksOnUIThread &= Dispatcher.UIThread.CheckAccess();
+                },
+                error => completed.TrySetException(error),
+                () => completed.TrySetResult()
+            );
 
         await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -121,9 +127,12 @@ public class ReactiveSchedulingTests
         bool invoked = false;
         // Keep the UI thread occupied until the queued work has been cancelled.
         Task.Run(() =>
-        {
-            using IDisposable work = UiThreadScheduler.Instance.Schedule(() => invoked = true);
-        }).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            {
+                using IDisposable work = UiThreadScheduler.Instance.Schedule(() => invoked = true);
+            })
+            .WaitAsync(TimeSpan.FromSeconds(5))
+            .GetAwaiter()
+            .GetResult();
 
         Dispatcher.UIThread.RunJobs();
 

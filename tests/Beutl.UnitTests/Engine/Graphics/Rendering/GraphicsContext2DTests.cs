@@ -27,11 +27,14 @@ public class GraphicsContext2DTests
         using (var context = new GraphicsContext2D(root))
         {
             Assert.That(
-                () => context.DrawNode(
-                    0,
-                    static _ => new TrackingRenderNode(),
-                    static (_, _) => throw new InvalidOperationException("update failed")),
-                Throws.InvalidOperationException.With.Message.EqualTo("update failed"));
+                () =>
+                    context.DrawNode(
+                        0,
+                        static _ => new TrackingRenderNode(),
+                        static (_, _) => throw new InvalidOperationException("update failed")
+                    ),
+                Throws.InvalidOperationException.With.Message.EqualTo("update failed")
+            );
         }
 
         Assert.Multiple(() =>
@@ -103,8 +106,9 @@ public class GraphicsContext2DTests
 
         using (var context = new GraphicsContext2D(root))
         {
-            InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-                () => context.DrawNode(replacement));
+            InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+                context.DrawNode(replacement)
+            );
             Assert.That(failure, Is.SameAs(replacementFailure));
         }
 
@@ -148,7 +152,9 @@ public class GraphicsContext2DTests
         var outerTrailing = new TrackingRenderNode();
         var primary = new InvalidOperationException("nested drawable failed");
         var drawable = new PartialFailureDrawable(retained, primary);
-        using Drawable.Resource resource = drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using Drawable.Resource resource = drawable.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
         var nested = new DrawableRenderNode(resource);
         nested.AddChild(retained);
         nested.AddChild(trailing);
@@ -158,8 +164,7 @@ public class GraphicsContext2DTests
         InvalidOperationException? failure;
         using (var context = new GraphicsContext2D(root))
         {
-            failure = Assert.Throws<InvalidOperationException>(
-                () => context.DrawDrawable(resource));
+            failure = Assert.Throws<InvalidOperationException>(() => context.DrawDrawable(resource));
         }
 
         Assert.Multiple(() =>
@@ -273,9 +278,12 @@ public class GraphicsContext2DTests
     public void PushFilterEffect_AFlattenedGroupClosesExactlyTheScopesOfItsChildren()
     {
         using var root = new ContainerRenderNode();
-        using var twoChildren = new FilterEffectGroup { Children = { new Blur(), new Blur() } }
-            .ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
-        using var noChildren = new FilterEffectGroup().ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var twoChildren = new FilterEffectGroup { Children = { new Blur(), new Blur() } }.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
+        using var noChildren = new FilterEffectGroup().ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
 
         using var context = new GraphicsContext2D(root, new Size(32, 24));
         using (context.Push())
@@ -370,8 +378,7 @@ public class GraphicsContext2DTests
         context.DrawEllipse(rect, Brushes.Resource.White, null);
     }
 
-    private static void RecordTransformScope(
-        ContainerRenderNode root, Size size, Matrix matrix, bool withEllipse)
+    private static void RecordTransformScope(ContainerRenderNode root, Size size, Matrix matrix, bool withEllipse)
     {
         var fill = Brushes.Resource.White;
         using var context = new GraphicsContext2D(root, size);
@@ -517,7 +524,9 @@ public class GraphicsContext2DTests
         var imageUri = TestMediaHelper.CreateTestImageUri(100, 100, Colors.White);
         var imageSource = new ImageSource();
         imageSource.ReadFrom(imageUri);
-        using var imageResource = imageSource.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var imageResource = imageSource.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
 
         context.DrawImageSource(imageResource, Brushes.Resource.White, null);
 
@@ -534,7 +543,9 @@ public class GraphicsContext2DTests
         var videoPath = TestMediaHelper.CreateTestVideoFile(100, 100, new Rational(30), 300);
         var videoSource = new VideoSource();
         videoSource.ReadFrom(new Uri(videoPath));
-        using var videoResource = videoSource.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var videoResource = videoSource.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
 
         context.DrawVideoSource(videoResource, 0, Brushes.Resource.White, null);
 
@@ -786,11 +797,8 @@ internal sealed partial class PartialFailureDrawable : Drawable
     {
         protected override void RenderCore(GraphicsContext2D context) => RequireOriginal().RenderContent(context);
 
-        protected override Size MeasureCore(Size availableSize)
-            => Size.Empty;
+        protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

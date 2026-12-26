@@ -8,7 +8,12 @@ namespace Beutl.Editor.Services;
 internal static class DetachedScene
 {
     public static Scene Create(
-        string directoryName, string sceneFileName, PixelSize frameSize, MediaTime duration, params ReadOnlySpan<Element> elements)
+        string directoryName,
+        string sceneFileName,
+        PixelSize frameSize,
+        MediaTime duration,
+        params ReadOnlySpan<Element> elements
+    )
     {
         string directory = Path.Combine(Path.GetTempPath(), directoryName);
         var scene = new Scene(frameSize.Width, frameSize.Height, string.Empty)

@@ -73,9 +73,7 @@ public sealed class PlayerViewPathEditingTests
     private static async Task RenderedAfter(PlayerViewModel player, Action change)
     {
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = player.AfterRendered
-            .Take(1)
-            .Subscribe(_ => rendered.TrySetResult());
+        using IDisposable subscription = player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
         change();
         HeadlessTestHelpers.Render();
         await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));

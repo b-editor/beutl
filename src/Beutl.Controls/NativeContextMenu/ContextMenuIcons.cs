@@ -1,9 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
-
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Controls.NativeContextMenu;
@@ -26,7 +24,8 @@ internal static class ContextMenuIcons
     // A PNG of the icon. Null for a source that has no icon element.
     public static byte[]? TryRender(FAIconSource source)
     {
-        if (CreateIcon(null, source) is not { } icon) return null;
+        if (CreateIcon(null, source) is not { } icon)
+            return null;
 
         if (icon is FASymbolIcon symbol)
             symbol.FontSize = SymbolFontSize;
@@ -48,5 +47,6 @@ internal static class ContextMenuIcons
     [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "CreateFromUnknown")]
     private static extern FAIconElement? CreateIcon(
         [UnsafeAccessorType("FluentAvalonia.UI.Controls.FAIconHelpers, FluentAvalonia")] object? helpers,
-        FAIconSource source);
+        FAIconSource source
+    );
 }

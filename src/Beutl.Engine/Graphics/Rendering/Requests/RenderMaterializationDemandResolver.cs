@@ -28,14 +28,16 @@ internal static class RenderMaterializationDemandResolver
         float Demand,
         DemandUse Use,
         bool UseSupplyFallback,
-        bool? IsEffectClassConsumer);
+        bool? IsEffectClassConsumer
+    );
 
     public static RenderMaterializationDemandResolution Resolve(
         IReadOnlyList<RenderFragmentReference> roots,
         float outputScale,
         float maxWorkingScale,
         IReadOnlySet<RenderFragmentReference> cacheBoundaries,
-        RecordedRenderGraph graph)
+        RecordedRenderGraph graph
+    )
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(graph);
@@ -44,15 +46,14 @@ internal static class RenderMaterializationDemandResolver
             throw new ArgumentOutOfRangeException(
                 nameof(outputScale),
                 outputScale,
-                "The output density must be finite and positive.");
+                "The output density must be finite and positive."
+            );
         }
 
         int n = graph.Fragments.Length;
         if (n == 0 || roots.Count == 0)
         {
-            return new RenderMaterializationDemandResolution(
-                DenseFragmentReferenceScaleMap.Empty,
-                EmptyReferences);
+            return new RenderMaterializationDemandResolution(DenseFragmentReferenceScaleMap.Empty, EmptyReferences);
         }
 
         float sanitizedMaxWorkingScale = RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale);
@@ -69,36 +70,36 @@ internal static class RenderMaterializationDemandResolver
         var pending = new Stack<PendingDemand>(Math.Max(roots.Count, 16));
         for (int index = roots.Count - 1; index >= 0; index--)
         {
-            pending.Push(new PendingDemand(
-                roots[index],
-                rootDemand,
-                DemandUse.ReplayTarget,
-                UseSupplyFallback: false,
-                IsEffectClassConsumer: null));
+            pending.Push(
+                new PendingDemand(
+                    roots[index],
+                    rootDemand,
+                    DemandUse.ReplayTarget,
+                    UseSupplyFallback: false,
+                    IsEffectClassConsumer: null
+                )
+            );
         }
 
         while (pending.TryPop(out var item))
         {
             RenderFragmentReference fragment = item.Fragment;
-            if (hasCacheBoundaries
-                && item.Use == DemandUse.ReplayTarget
-                && cacheBoundaries.Contains(fragment))
+            if (hasCacheBoundaries && item.Use == DemandUse.ReplayTarget && cacheBoundaries.Contains(fragment))
             {
-                pending.Push(new PendingDemand(
-                    fragment,
-                    item.Demand,
-                    DemandUse.MaterializeValue,
-                    item.UseSupplyFallback,
-                    IsEffectClassConsumer: false));
+                pending.Push(
+                    new PendingDemand(
+                        fragment,
+                        item.Demand,
+                        DemandUse.MaterializeValue,
+                        item.UseSupplyFallback,
+                        IsEffectClassConsumer: false
+                    )
+                );
                 continue;
             }
 
             int idx = checked((int)fragment.Id!.Value.Value - 1);
-            float demand = ResolveDemand(
-                fragment,
-                item.Demand,
-                item.UseSupplyFallback,
-                sanitizedMaxWorkingScale);
+            float demand = ResolveDemand(fragment, item.Demand, item.UseSupplyFallback, sanitizedMaxWorkingScale);
 
             byte f = flags[idx];
             bool outputDemandChanged;
@@ -121,12 +122,15 @@ internal static class RenderMaterializationDemandResolver
 
             if (outputDemandChanged && (f & FlagMaterializedUse) != 0)
             {
-                pending.Push(new PendingDemand(
-                    fragment,
-                    demand,
-                    DemandUse.MaterializeValue,
-                    UseSupplyFallback: false,
-                    IsEffectClassConsumer: null));
+                pending.Push(
+                    new PendingDemand(
+                        fragment,
+                        demand,
+                        DemandUse.MaterializeValue,
+                        UseSupplyFallback: false,
+                        IsEffectClassConsumer: null
+                    )
+                );
             }
 
             if (item.Use == DemandUse.MaterializeValue)
@@ -153,11 +157,7 @@ internal static class RenderMaterializationDemandResolver
                 flags[idx] = f;
                 materializedDemands[idx] = selectedDemand;
 
-                EnqueueMaterializedInputs(
-                    fragment,
-                    selectedDemand,
-                    sanitizedMaxWorkingScale,
-                    pending);
+                EnqueueMaterializedInputs(fragment, selectedDemand, sanitizedMaxWorkingScale, pending);
                 continue;
             }
 
@@ -182,8 +182,9 @@ internal static class RenderMaterializationDemandResolver
             {
                 if ((flags[i] & (FlagEffectClassUse | FlagOtherUse)) == FlagEffectClassUse)
                 {
-                    (set ??= new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance))
-                        .Add(graph.Fragments[i]);
+                    (set ??= new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance)).Add(
+                        graph.Fragments[i]
+                    );
                 }
             }
             if (set is not null)
@@ -192,7 +193,8 @@ internal static class RenderMaterializationDemandResolver
 
         return new RenderMaterializationDemandResolution(
             new DenseFragmentReferenceScaleMap(graph, resultValues, flags, resultCount),
-            previewDropEligible);
+            previewDropEligible
+        );
     }
 
     private sealed class DenseFragmentReferenceScaleMap : IReadOnlyDictionary<RenderFragmentReference, EffectiveScale>
@@ -214,7 +216,8 @@ internal static class RenderMaterializationDemandResolver
             RecordedRenderGraph graph,
             EffectiveScale[] values,
             byte[] flags,
-            int count)
+            int count
+        )
         {
             _graph = graph;
             _values = values;
@@ -224,8 +227,8 @@ internal static class RenderMaterializationDemandResolver
 
         public int Count => _count;
 
-        public EffectiveScale this[RenderFragmentReference key]
-            => TryGetValue(key, out EffectiveScale value)
+        public EffectiveScale this[RenderFragmentReference key] =>
+            TryGetValue(key, out EffectiveScale value)
                 ? value
                 : throw new KeyNotFoundException("Fragment reference not found in materialization demands.");
 
@@ -236,9 +239,11 @@ internal static class RenderMaterializationDemandResolver
             if (_graph is not null && key is not null && key.Id is { } id && id.RequestId == _graph.RequestId)
             {
                 int idx = (int)(id.Value - 1L);
-                if ((uint)idx < (uint)_values.Length
+                if (
+                    (uint)idx < (uint)_values.Length
                     && (_flags[idx] & FlagHasResult) != 0
-                    && ReferenceEquals(_graph.Fragments[idx], key))
+                    && ReferenceEquals(_graph.Fragments[idx], key)
+                )
                 {
                     value = _values[idx];
                     return true;
@@ -282,7 +287,10 @@ internal static class RenderMaterializationDemandResolver
             for (int i = 0; i < _flags.Length; i++)
             {
                 if ((_flags[i] & FlagHasResult) != 0)
-                    yield return new KeyValuePair<RenderFragmentReference, EffectiveScale>(_graph.Fragments[i], _values[i]);
+                    yield return new KeyValuePair<RenderFragmentReference, EffectiveScale>(
+                        _graph.Fragments[i],
+                        _values[i]
+                    );
             }
         }
 
@@ -293,7 +301,8 @@ internal static class RenderMaterializationDemandResolver
         RenderFragmentReference fragment,
         float requestedDemand,
         bool useSupplyFallback,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
         if (!fragment.EffectiveScale.IsUnbounded)
             return fragment.EffectiveScale.Value;
@@ -310,19 +319,16 @@ internal static class RenderMaterializationDemandResolver
             }
         }
 
-        demand = MathF.Min(
-            demand,
-            RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale));
-        return RenderMaterializationDensityPolicy.Clamp(
-            fragment,
-            demand);
+        demand = MathF.Min(demand, RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale));
+        return RenderMaterializationDensityPolicy.Clamp(fragment, demand);
     }
 
     private static void EnqueueReplayInputs(
         RenderFragmentReference fragment,
         float targetDemand,
         float maxWorkingScale,
-        Stack<PendingDemand> pending)
+        Stack<PendingDemand> pending
+    )
     {
         switch (fragment.Kind)
         {
@@ -334,13 +340,9 @@ internal static class RenderMaterializationDemandResolver
             case RenderFragmentKind.RawTargetScope:
                 // A raw scope's declared scale contract is the only statement of how its replayed input is
                 // consumed, so its backward map always applies.
-                float rawScopeInputDemand =
-                    fragment.Payload is RawTargetScopeRenderFragmentPayload rawScopePayload
-                        ? ResolveMappedInputDemand(
-                            rawScopePayload.Description.Scale,
-                            targetDemand,
-                            maxWorkingScale)
-                        : targetDemand;
+                float rawScopeInputDemand = fragment.Payload is RawTargetScopeRenderFragmentPayload rawScopePayload
+                    ? ResolveMappedInputDemand(rawScopePayload.Description.Scale, targetDemand, maxWorkingScale)
+                    : targetDemand;
                 EnqueueInputs(fragment, rawScopeInputDemand, DemandUse.ReplayTarget, pending);
                 return;
             case RenderFragmentKind.TargetScope:
@@ -352,39 +354,44 @@ internal static class RenderMaterializationDemandResolver
                 {
                     for (int index = fragment.Inputs.Length - 1; index >= 1; index--)
                     {
-                        pending.Push(new PendingDemand(
-                            fragment.Inputs[index],
-                            targetDemand,
-                            DemandUse.MaterializeValue,
-                            UseSupplyFallback: false,
-                            IsEffectClassConsumer: IsEffectClassConsumer(fragment)));
+                        pending.Push(
+                            new PendingDemand(
+                                fragment.Inputs[index],
+                                targetDemand,
+                                DemandUse.MaterializeValue,
+                                UseSupplyFallback: false,
+                                IsEffectClassConsumer: IsEffectClassConsumer(fragment)
+                            )
+                        );
                     }
 
-                    pending.Push(new PendingDemand(
-                        fragment.Inputs[0],
-                        targetDemand,
-                        DemandUse.ReplayTarget,
-                        UseSupplyFallback: false,
-                        IsEffectClassConsumer: null));
+                    pending.Push(
+                        new PendingDemand(
+                            fragment.Inputs[0],
+                            targetDemand,
+                            DemandUse.ReplayTarget,
+                            UseSupplyFallback: false,
+                            IsEffectClassConsumer: null
+                        )
+                    );
                 }
                 return;
             case RenderFragmentKind.TargetCommand:
-                RenderInputDemandContract commandDemand =
-                    fragment.Payload is TargetCommandRenderFragmentPayload commandPayload
-                        ? commandPayload.Description.InputDemand
-                        : default;
+                RenderInputDemandContract commandDemand = fragment.Payload
+                    is TargetCommandRenderFragmentPayload commandPayload
+                    ? commandPayload.Description.InputDemand
+                    : default;
                 for (int index = fragment.Inputs.Length - 1; index >= 0; index--)
                 {
-                    pending.Push(new PendingDemand(
-                        fragment.Inputs[index],
-                        ResolveMappedInputDemand(
-                            commandDemand,
-                            index,
-                            targetDemand,
-                            maxWorkingScale),
-                        DemandUse.MaterializeValue,
-                        UseSupplyFallback: true,
-                        IsEffectClassConsumer: IsEffectClassConsumer(fragment)));
+                    pending.Push(
+                        new PendingDemand(
+                            fragment.Inputs[index],
+                            ResolveMappedInputDemand(commandDemand, index, targetDemand, maxWorkingScale),
+                            DemandUse.MaterializeValue,
+                            UseSupplyFallback: true,
+                            IsEffectClassConsumer: IsEffectClassConsumer(fragment)
+                        )
+                    );
                 }
                 return;
             case RenderFragmentKind.RawTargetCommand:
@@ -395,7 +402,8 @@ internal static class RenderMaterializationDemandResolver
                     targetDemand,
                     DemandUse.MaterializeValue,
                     pending,
-                    IsEffectClassConsumer(fragment));
+                    IsEffectClassConsumer(fragment)
+                );
                 return;
             case RenderFragmentKind.ShaderGraph:
             case RenderFragmentKind.Shader:
@@ -409,16 +417,18 @@ internal static class RenderMaterializationDemandResolver
             case RenderFragmentKind.TargetCapture:
             case RenderFragmentKind.BuiltInBackdropCapture:
             case RenderFragmentKind.Layer:
-                pending.Push(new PendingDemand(
-                    fragment,
-                    targetDemand,
-                    DemandUse.MaterializeValue,
-                    UseSupplyFallback: false,
-                    IsEffectClassConsumer: false));
+                pending.Push(
+                    new PendingDemand(
+                        fragment,
+                        targetDemand,
+                        DemandUse.MaterializeValue,
+                        UseSupplyFallback: false,
+                        IsEffectClassConsumer: false
+                    )
+                );
                 return;
             default:
-                throw new InvalidOperationException(
-                    $"Fragment kind '{fragment.Kind}' has no replay demand rule.");
+                throw new InvalidOperationException($"Fragment kind '{fragment.Kind}' has no replay demand rule.");
         }
     }
 
@@ -426,7 +436,8 @@ internal static class RenderMaterializationDemandResolver
         RenderFragmentReference fragment,
         float valueDemand,
         float maxWorkingScale,
-        Stack<PendingDemand> pending)
+        Stack<PendingDemand> pending
+    )
     {
         switch (fragment.Kind)
         {
@@ -441,21 +452,17 @@ internal static class RenderMaterializationDemandResolver
                     fragment.ValueCardinality.Equals(RenderValueCardinality.Single)
                         ? DemandUse.ReplayTarget
                         : DemandUse.MaterializeValue,
-                    pending);
+                    pending
+                );
                 return;
             case RenderFragmentKind.OpaqueMap:
-                OpaqueRenderDescription description =
-                    ((OpaqueRenderFragmentPayload)fragment.Payload!).Description;
-                float inputDemand = ResolveMappedInputDemand(
-                    description.Scale,
-                    valueDemand,
-                    maxWorkingScale);
+                OpaqueRenderDescription description = ((OpaqueRenderFragmentPayload)fragment.Payload!).Description;
+                float inputDemand = ResolveMappedInputDemand(description.Scale, valueDemand, maxWorkingScale);
                 EnqueueInputs(fragment, inputDemand, DemandUse.MaterializeValue, pending);
                 return;
             case RenderFragmentKind.OpaqueCombine:
             case RenderFragmentKind.OpaqueExpand:
-                OpaqueRenderDescription many =
-                    ((OpaqueRenderFragmentPayload)fragment.Payload!).Description;
+                OpaqueRenderDescription many = ((OpaqueRenderFragmentPayload)fragment.Payload!).Description;
                 if (many.InputDemand.IsUnchanged)
                 {
                     EnqueueInputs(
@@ -463,42 +470,46 @@ internal static class RenderMaterializationDemandResolver
                         valueDemand,
                         DemandUse.MaterializeValue,
                         pending,
-                        IsEffectClassConsumer(fragment));
+                        IsEffectClassConsumer(fragment)
+                    );
                     return;
                 }
 
                 for (int index = fragment.Inputs.Length - 1; index >= 0; index--)
                 {
-                    pending.Push(new PendingDemand(
-                        fragment.Inputs[index],
-                        ResolveMappedInputDemand(many.InputDemand, index, valueDemand, maxWorkingScale),
-                        DemandUse.MaterializeValue,
-                        UseSupplyFallback: false,
-                        IsEffectClassConsumer: IsEffectClassConsumer(fragment)));
+                    pending.Push(
+                        new PendingDemand(
+                            fragment.Inputs[index],
+                            ResolveMappedInputDemand(many.InputDemand, index, valueDemand, maxWorkingScale),
+                            DemandUse.MaterializeValue,
+                            UseSupplyFallback: false,
+                            IsEffectClassConsumer: IsEffectClassConsumer(fragment)
+                        )
+                    );
                 }
                 return;
             case RenderFragmentKind.Shader:
-                ShaderDescription shader =
-                    ((ShaderRenderFragmentPayload)fragment.Payload!).Description;
+                ShaderDescription shader = ((ShaderRenderFragmentPayload)fragment.Payload!).Description;
                 EnqueueInputs(
                     fragment,
                     ResolveMappedInputDemand(shader.InputDemand, 0, valueDemand, maxWorkingScale),
                     DemandUse.MaterializeValue,
                     pending,
-                    IsEffectClassConsumer(fragment));
+                    IsEffectClassConsumer(fragment)
+                );
                 return;
             case RenderFragmentKind.ShaderGraph:
                 EnqueueInputs(fragment, valueDemand, DemandUse.MaterializeValue, pending, true);
                 return;
             case RenderFragmentKind.Geometry:
-                GeometryDescription geometry =
-                    ((GeometryRenderFragmentPayload)fragment.Payload!).Description;
+                GeometryDescription geometry = ((GeometryRenderFragmentPayload)fragment.Payload!).Description;
                 EnqueueInputs(
                     fragment,
                     ResolveMappedInputDemand(geometry.InputDemand, 0, valueDemand, maxWorkingScale),
                     DemandUse.MaterializeValue,
                     pending,
-                    IsEffectClassConsumer(fragment));
+                    IsEffectClassConsumer(fragment)
+                );
                 return;
             case RenderFragmentKind.MaterializedInput:
             case RenderFragmentKind.TargetCapture:
@@ -519,11 +530,13 @@ internal static class RenderMaterializationDemandResolver
                     valueDemand,
                     DemandUse.MaterializeValue,
                     pending,
-                    IsEffectClassConsumer(fragment));
+                    IsEffectClassConsumer(fragment)
+                );
                 return;
             default:
                 throw new InvalidOperationException(
-                    $"Fragment kind '{fragment.Kind}' has no materialization demand rule.");
+                    $"Fragment kind '{fragment.Kind}' has no materialization demand rule."
+                );
         }
     }
 
@@ -532,35 +545,36 @@ internal static class RenderMaterializationDemandResolver
         float demand,
         DemandUse use,
         Stack<PendingDemand> pending,
-        bool? isEffectClassConsumer = null)
+        bool? isEffectClassConsumer = null
+    )
     {
         for (int index = fragment.Inputs.Length - 1; index >= 0; index--)
         {
-            pending.Push(new PendingDemand(
-                fragment.Inputs[index],
-                demand,
-                use,
-                UseSupplyFallback: false,
-                IsEffectClassConsumer: isEffectClassConsumer));
+            pending.Push(
+                new PendingDemand(
+                    fragment.Inputs[index],
+                    demand,
+                    use,
+                    UseSupplyFallback: false,
+                    IsEffectClassConsumer: isEffectClassConsumer
+                )
+            );
         }
     }
 
     private static float ResolveTargetScopeInputDemand(
         RenderFragmentReference fragment,
         float demand,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
-        TargetScopeDescription targetScope =
-            ((TargetScopeRenderFragmentPayload)fragment.Payload!).Description;
+        TargetScopeDescription targetScope = ((TargetScopeRenderFragmentPayload)fragment.Payload!).Description;
         // Only a scope that says its transform is in the input's own coordinates. One defined
         // against the ambient target transform - TransformOperator.Append - has that scale carried
         // by the destination already, so pre-scaling the input would rasterize it twice as large
         // and then draw it scaled again.
         return targetScope.TransformSpace == RenderScopeTransformSpace.InputLogical
-            ? ResolveMappedInputDemand(
-                targetScope.Scale,
-                demand,
-                maxWorkingScale)
+            ? ResolveMappedInputDemand(targetScope.Scale, demand, maxWorkingScale)
             : demand;
     }
 
@@ -568,31 +582,27 @@ internal static class RenderMaterializationDemandResolver
         RenderInputDemandContract inputDemand,
         int inputIndex,
         float outputDemand,
-        float maxWorkingScale)
-        => BoundMappedInputDemand(
-            inputDemand.Resolve(inputIndex, EffectiveScale.At(outputDemand)).Value,
-            maxWorkingScale);
+        float maxWorkingScale
+    ) =>
+        BoundMappedInputDemand(inputDemand.Resolve(inputIndex, EffectiveScale.At(outputDemand)).Value, maxWorkingScale);
 
     private static float ResolveMappedInputDemand(
         RenderScaleContract scale,
         float outputDemand,
-        float maxWorkingScale)
-        => BoundMappedInputDemand(
-            scale.MapOutputDemandToInput(EffectiveScale.At(outputDemand)).Value,
-            maxWorkingScale);
+        float maxWorkingScale
+    ) => BoundMappedInputDemand(scale.MapOutputDemandToInput(EffectiveScale.At(outputDemand)).Value, maxWorkingScale);
 
     private static float BoundMappedInputDemand(float mapped, float maxWorkingScale)
     {
         // Cap amplification at the request ceiling before another map can observe it. The pending
         // input's ResolveDemand pass applies its own logical-bounds buffer budget if it materializes.
-        return MathF.Min(
-            mapped,
-            RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale));
+        return MathF.Min(mapped, RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale));
     }
 
-    private static bool IsEffectClassConsumer(RenderFragmentReference fragment)
-        => fragment.Payload is FilterEffectSegmentRenderFragmentPayload
-            or ShaderRenderFragmentPayload
-            or GeometryRenderFragmentPayload
-            or ShaderGraphRenderFragmentPayload;
+    private static bool IsEffectClassConsumer(RenderFragmentReference fragment) =>
+        fragment.Payload
+            is FilterEffectSegmentRenderFragmentPayload
+                or ShaderRenderFragmentPayload
+                or GeometryRenderFragmentPayload
+                or ShaderGraphRenderFragmentPayload;
 }

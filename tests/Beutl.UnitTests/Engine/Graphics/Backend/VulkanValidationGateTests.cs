@@ -78,11 +78,14 @@ public sealed class VulkanValidationGateTests
     public void AValidationErrorReportedDuringAnInvocation_FailsThatInvocation()
     {
         Assert.That(
-            () => VulkanTestEnvironment.InvokeOnRenderThread(
-                () => VulkanTestEnvironment.RecordDeliberateValidationError(
-                    "VUID-synthetic-gate-probe: undefined behaviour")),
-            Throws.InstanceOf<AssertionException>()
-                .With.Message.Contains("VUID-synthetic-gate-probe"));
+            () =>
+                VulkanTestEnvironment.InvokeOnRenderThread(() =>
+                    VulkanTestEnvironment.RecordDeliberateValidationError(
+                        "VUID-synthetic-gate-probe: undefined behaviour"
+                    )
+                ),
+            Throws.InstanceOf<AssertionException>().With.Message.Contains("VUID-synthetic-gate-probe")
+        );
     }
 
     [Test]
@@ -98,7 +101,8 @@ public sealed class VulkanValidationGateTests
         {
             Assert.Ignore(
                 "Validation was not requested (BEUTL_VULKAN_VALIDATION is unset), so the gate is idle and "
-                + "there is nothing to confirm.");
+                    + "there is nothing to confirm."
+            );
         }
 
         // Deliberately not EnsureAvailable(): that reports an unusable Vulkan as a skip, which is the very
@@ -109,13 +113,15 @@ public sealed class VulkanValidationGateTests
                 TestGpu.IsAvailable,
                 Is.True,
                 "Validation was requested but the Vulkan context could not be created, so every GPU test "
-                + "would skip and the gate would observe nothing: "
-                + (TestGpu.UnavailableReason ?? "(no reason recorded)"));
+                    + "would skip and the gate would observe nothing: "
+                    + (TestGpu.UnavailableReason ?? "(no reason recorded)")
+            );
             Assert.That(
                 GraphicsContextFactory.VulkanInstance?.EnableValidation,
                 Is.True,
                 "BEUTL_VULKAN_VALIDATION is set, so the instance must carry the validation layer and its "
-                + "debug messenger; otherwise nothing reports to the gate.");
+                    + "debug messenger; otherwise nothing reports to the gate."
+            );
         }
     }
 }

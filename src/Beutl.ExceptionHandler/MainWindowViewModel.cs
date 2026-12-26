@@ -1,7 +1,5 @@
 ﻿using System.Diagnostics;
-
 using Beutl.ExceptionHandler.Properties;
-
 using Reactive.Bindings;
 
 namespace Beutl.ExceptionHandler;
@@ -45,9 +43,7 @@ public class MainWindowViewModel
         if (!Directory.Exists(logFolder))
             return null;
 
-        return Directory.GetFiles(logFolder)
-            .OrderDescending()
-            .FirstOrDefault();
+        return Directory.GetFiles(logFolder).OrderDescending().FirstOrDefault();
     }
 
     private void OpenLatestLog()
@@ -56,15 +52,9 @@ public class MainWindowViewModel
         {
             if (_logFile == null || !File.Exists(_logFile))
                 return;
-            Process.Start(new ProcessStartInfo(_logFile)
-            {
-                Verb = "open",
-                UseShellExecute = true
-            });
+            Process.Start(new ProcessStartInfo(_logFile) { Verb = "open", UseShellExecute = true });
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private void OpenFeedbackPage()
@@ -78,9 +68,7 @@ public class MainWindowViewModel
             }
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     public string Header { get; }

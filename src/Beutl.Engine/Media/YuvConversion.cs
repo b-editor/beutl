@@ -34,8 +34,8 @@ public static class YuvConversion
 
     // Existing callers default to BT.601 coefficients (same as OpenCV).
 
-    public static unsafe void BgraToI420(byte* src, int srcStride, byte* dst, int width, int height)
-        => BgraToI420(src, srcStride, dst, width, height, bt709: false);
+    public static unsafe void BgraToI420(byte* src, int srcStride, byte* dst, int width, int height) =>
+        BgraToI420(src, srcStride, dst, width, height, bt709: false);
 
     public static unsafe void BgraToI420(byte* src, int srcStride, byte* dst, int width, int height, bool bt709)
     {
@@ -102,22 +102,36 @@ public static class YuvConversion
                     int byteOff = x * 4;
                     Vector128<byte> p0a = Vector128.Load(srcRow0 + byteOff);
                     Vector128<byte> p0b = Vector128.Load(srcRow0 + byteOff + 16);
-                    Vector128<ushort> b0 = Vector128.BitwiseOr(Vector128.Shuffle(p0a, bLoMask), Vector128.Shuffle(p0b, bHiMask)).AsUInt16();
-                    Vector128<ushort> g0 = Vector128.BitwiseOr(Vector128.Shuffle(p0a, gLoMask), Vector128.Shuffle(p0b, gHiMask)).AsUInt16();
-                    Vector128<ushort> r0 = Vector128.BitwiseOr(Vector128.Shuffle(p0a, rLoMask), Vector128.Shuffle(p0b, rHiMask)).AsUInt16();
+                    Vector128<ushort> b0 = Vector128
+                        .BitwiseOr(Vector128.Shuffle(p0a, bLoMask), Vector128.Shuffle(p0b, bHiMask))
+                        .AsUInt16();
+                    Vector128<ushort> g0 = Vector128
+                        .BitwiseOr(Vector128.Shuffle(p0a, gLoMask), Vector128.Shuffle(p0b, gHiMask))
+                        .AsUInt16();
+                    Vector128<ushort> r0 = Vector128
+                        .BitwiseOr(Vector128.Shuffle(p0a, rLoMask), Vector128.Shuffle(p0b, rHiMask))
+                        .AsUInt16();
 
                     // Max yr*255 + yg*255 + yb*255 + 128 = 56,228 <= 65,535: exact in uint16.
                     Vector128<ushort> yVal0 = (((r0 * vYr) + (g0 * vYg) + (b0 * vYb) + v128u) >>> 8) + v16u;
                     *(ulong*)(yRow0 + x) = Vector128.Shuffle(yVal0.AsByte(), packU16).AsUInt64().GetElement(0);
 
-                    Vector128<ushort> b1, g1, r1;
+                    Vector128<ushort> b1,
+                        g1,
+                        r1;
                     if (hasRow1)
                     {
                         Vector128<byte> p1a = Vector128.Load(srcRow1 + byteOff);
                         Vector128<byte> p1b = Vector128.Load(srcRow1 + byteOff + 16);
-                        b1 = Vector128.BitwiseOr(Vector128.Shuffle(p1a, bLoMask), Vector128.Shuffle(p1b, bHiMask)).AsUInt16();
-                        g1 = Vector128.BitwiseOr(Vector128.Shuffle(p1a, gLoMask), Vector128.Shuffle(p1b, gHiMask)).AsUInt16();
-                        r1 = Vector128.BitwiseOr(Vector128.Shuffle(p1a, rLoMask), Vector128.Shuffle(p1b, rHiMask)).AsUInt16();
+                        b1 = Vector128
+                            .BitwiseOr(Vector128.Shuffle(p1a, bLoMask), Vector128.Shuffle(p1b, bHiMask))
+                            .AsUInt16();
+                        g1 = Vector128
+                            .BitwiseOr(Vector128.Shuffle(p1a, gLoMask), Vector128.Shuffle(p1b, gHiMask))
+                            .AsUInt16();
+                        r1 = Vector128
+                            .BitwiseOr(Vector128.Shuffle(p1a, rLoMask), Vector128.Shuffle(p1b, rHiMask))
+                            .AsUInt16();
 
                         Vector128<ushort> yVal1 = (((r1 * vYr) + (g1 * vYg) + (b1 * vYb) + v128u) >>> 8) + v16u;
                         *(ulong*)(yRow1 + x) = Vector128.Shuffle(yVal1.AsByte(), packU16).AsUInt64().GetElement(0);
@@ -255,13 +269,41 @@ public static class YuvConversion
                     Vector128<int> crHi = v409 * eHi + v128;
 
                     int dstOff = x * 4;
-                    Convert8YToBgra(yRow0 + x, dstRow0 + dstOff, cbLo, cgLo, crLo, cbHi, cgHi, crHi,
-                        v16, v298, vZero, v255, vAlpha, widenY);
+                    Convert8YToBgra(
+                        yRow0 + x,
+                        dstRow0 + dstOff,
+                        cbLo,
+                        cgLo,
+                        crLo,
+                        cbHi,
+                        cgHi,
+                        crHi,
+                        v16,
+                        v298,
+                        vZero,
+                        v255,
+                        vAlpha,
+                        widenY
+                    );
 
                     if (hasRow1)
                     {
-                        Convert8YToBgra(yRow1 + x, dstRow1 + dstOff, cbLo, cgLo, crLo, cbHi, cgHi, crHi,
-                            v16, v298, vZero, v255, vAlpha, widenY);
+                        Convert8YToBgra(
+                            yRow1 + x,
+                            dstRow1 + dstOff,
+                            cbLo,
+                            cgLo,
+                            crLo,
+                            cbHi,
+                            cgHi,
+                            crHi,
+                            v16,
+                            v298,
+                            vZero,
+                            v255,
+                            vAlpha,
+                            widenY
+                        );
                     }
                 }
             }
@@ -298,10 +340,19 @@ public static class YuvConversion
     private static unsafe void Convert8YToBgra(
         byte* yPtr,
         byte* dstPtr,
-        Vector128<int> cbLo, Vector128<int> cgLo, Vector128<int> crLo,
-        Vector128<int> cbHi, Vector128<int> cgHi, Vector128<int> crHi,
-        Vector128<int> v16, Vector128<int> v298, Vector128<int> vZero, Vector128<int> v255,
-        Vector128<uint> vAlpha, Vector128<byte> widenY)
+        Vector128<int> cbLo,
+        Vector128<int> cgLo,
+        Vector128<int> crLo,
+        Vector128<int> cbHi,
+        Vector128<int> cgHi,
+        Vector128<int> crHi,
+        Vector128<int> v16,
+        Vector128<int> v298,
+        Vector128<int> vZero,
+        Vector128<int> v255,
+        Vector128<uint> vAlpha,
+        Vector128<byte> widenY
+    )
     {
         Vector128<byte> yLoRaw = Vector128.CreateScalarUnsafe(*(uint*)yPtr).AsByte();
         Vector128<int> cLo = v298 * (Vector128.Shuffle(yLoRaw, widenY).AsInt32() - v16);
@@ -318,11 +369,18 @@ public static class YuvConversion
         (bHi | (gHi << 8) | (rHi << 16) | vAlpha).AsByte().Store(dstPtr + 16);
     }
 
-    public static unsafe void Yuy2ToBgra(byte* src, byte* dst, int dstStride, int width, int height)
-        => Yuy2ToBgra(src, dst, dstStride, width, height, bt709: false, fullRange: false);
+    public static unsafe void Yuy2ToBgra(byte* src, byte* dst, int dstStride, int width, int height) =>
+        Yuy2ToBgra(src, dst, dstStride, width, height, bt709: false, fullRange: false);
 
     public static unsafe void Yuy2ToBgra(
-        byte* src, byte* dst, int dstStride, int width, int height, bool bt709, bool fullRange)
+        byte* src,
+        byte* dst,
+        int dstStride,
+        int width,
+        int height,
+        bool bt709,
+        bool fullRange
+    )
     {
         // YUV to full-range R'G'B' in 8.8 fixed point; the transfer function stays with the caller's color space.
         (int ym, int yo, int rv, int gu, int gv, int bu) = (bt709, fullRange) switch
@@ -353,17 +411,17 @@ public static class YuvConversion
 
                 // Pixel 0
                 int c0 = ym * (y0 - yo);
-                dstRow[i * 8] = Clamp((c0 + bu * d + 128) >> 8);             // B
+                dstRow[i * 8] = Clamp((c0 + bu * d + 128) >> 8); // B
                 dstRow[i * 8 + 1] = Clamp((c0 - gu * d - gv * e + 128) >> 8); // G
-                dstRow[i * 8 + 2] = Clamp((c0 + rv * e + 128) >> 8);         // R
-                dstRow[i * 8 + 3] = 255;                                      // A
+                dstRow[i * 8 + 2] = Clamp((c0 + rv * e + 128) >> 8); // R
+                dstRow[i * 8 + 3] = 255; // A
 
                 // Pixel 1
                 int c1 = ym * (y1 - yo);
-                dstRow[i * 8 + 4] = Clamp((c1 + bu * d + 128) >> 8);             // B
+                dstRow[i * 8 + 4] = Clamp((c1 + bu * d + 128) >> 8); // B
                 dstRow[i * 8 + 5] = Clamp((c1 - gu * d - gv * e + 128) >> 8); // G
-                dstRow[i * 8 + 6] = Clamp((c1 + rv * e + 128) >> 8);         // R
-                dstRow[i * 8 + 7] = 255;                                      // A
+                dstRow[i * 8 + 6] = Clamp((c1 + rv * e + 128) >> 8); // R
+                dstRow[i * 8 + 7] = 255; // A
             }
 
             // Handle last pixel for odd width
@@ -376,10 +434,10 @@ public static class YuvConversion
                 int c0 = ym * (y0 - yo);
                 int d = u - 128;
                 int dstOff = pairs * 8;
-                dstRow[dstOff] = Clamp((c0 + bu * d + 128) >> 8);     // B
+                dstRow[dstOff] = Clamp((c0 + bu * d + 128) >> 8); // B
                 dstRow[dstOff + 1] = Clamp((c0 - gu * d + 128) >> 8); // G
-                dstRow[dstOff + 2] = Clamp((c0 + 128) >> 8);          // R
-                dstRow[dstOff + 3] = 255;                              // A
+                dstRow[dstOff + 2] = Clamp((c0 + 128) >> 8); // R
+                dstRow[dstOff + 3] = 255; // A
             }
         });
     }

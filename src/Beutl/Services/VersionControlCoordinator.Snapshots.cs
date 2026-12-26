@@ -6,15 +6,17 @@ namespace Beutl.Services;
 
 internal partial class VersionControlCoordinator
 {
-    public Task<CommitResult> CommitManualAsync(
-        string message,
-        CancellationToken cancellationToken = default)
+    public Task<CommitResult> CommitManualAsync(string message, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         return RunOnUiThreadAsync(() => CommitManualCoreAsync(message, cancellationToken));
     }
 
-    internal Task<CommitResult> CommitForAgentAsync(Project project, string message, CancellationToken cancellationToken)
+    internal Task<CommitResult> CommitForAgentAsync(
+        Project project,
+        string message,
+        CancellationToken cancellationToken
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         return RunOnUiThreadAsync(() => CommitManualCoreAsync(message, cancellationToken, expectedProject: project));
@@ -23,7 +25,8 @@ internal partial class VersionControlCoordinator
     private async Task<CommitResult> CommitManualCoreAsync(
         string message,
         CancellationToken cancellationToken,
-        Project? expectedProject = null)
+        Project? expectedProject = null
+    )
     {
         using OperationLease operation = await BeginOperationAsync(cancellationToken);
         using IDisposable? worktreeMutation = await TryBeginWorktreeMutationAsync(operation.CancellationToken);
@@ -45,7 +48,8 @@ internal partial class VersionControlCoordinator
                 service,
                 trimmedMessage,
                 operationCancellation,
-                interactive: expectedProject is null);
+                interactive: expectedProject is null
+            );
         }
         catch (GitIdentityRequiredException) when (expectedProject is null)
         {
@@ -57,10 +61,7 @@ internal partial class VersionControlCoordinator
 
             operationCancellation.ThrowIfCancellationRequested();
             await service.SetLocalIdentityAsync(identity, operationCancellation);
-            return await SaveAndCommitManualWithEditorSuspensionAsync(
-                service,
-                trimmedMessage,
-                operationCancellation);
+            return await SaveAndCommitManualWithEditorSuspensionAsync(service, trimmedMessage, operationCancellation);
         }
     }
 
@@ -68,7 +69,8 @@ internal partial class VersionControlCoordinator
         IProjectVersionControlBackend service,
         string message,
         CancellationToken cancellationToken,
-        bool interactive = true)
+        bool interactive = true
+    )
     {
         // A manual version has to record what the user sees. Keep the editor frozen after the
         // save until Git and its message hooks publish the commit, so visible edits cannot land
@@ -76,8 +78,7 @@ internal partial class VersionControlCoordinator
         // enabled; the retry therefore acquires a fresh suspension and saves again.
         using IDisposable editorSuspension = SuspendEditorsBehindActivity(ProjectLifecycleActivity.CommittingVersion);
         await service.CheckManualCommitBeforeSaveAsync(interactive, cancellationToken);
-        if (TrackedProject is { } project
-            && !await TrySaveOpenProjectAsync(project, cancellationToken))
+        if (TrackedProject is { } project && !await TrySaveOpenProjectAsync(project, cancellationToken))
         {
             throw new InvalidOperationException(MessageStrings.OperationFailed);
         }
@@ -89,7 +90,8 @@ internal partial class VersionControlCoordinator
 
     private async Task CommitSaveSnapshotAsync(
         IProjectFileWriteLease? completedWrite,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // A coordinator without a project has no workspace the saved files could belong to.
         if (TrackedProject is null)
@@ -102,7 +104,8 @@ internal partial class VersionControlCoordinator
         {
             _logger.LogInformation(
                 "Skipped the {SnapshotKind} project snapshot because the workspace is reserved.",
-                SnapshotKind.Save);
+                SnapshotKind.Save
+            );
             return;
         }
 
@@ -116,7 +119,8 @@ internal partial class VersionControlCoordinator
         IProjectVersionControlBackend? service = await WaitForSaveSnapshotBackendAsync(
             savedProject,
             savedProjectRoot,
-            cancellationToken);
+            cancellationToken
+        );
         if (service is null)
         {
             return;
@@ -133,10 +137,7 @@ internal partial class VersionControlCoordinator
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to create the {SnapshotKind} project snapshot.", SnapshotKind.Save);
-            PublishNotification(() =>
-                _notifications.ShowWarning(
-                    Strings.VersionControl,
-                    FormatSnapshotFailure(ex)));
+            PublishNotification(() => _notifications.ShowWarning(Strings.VersionControl, FormatSnapshotFailure(ex)));
         }
     }
 
@@ -168,7 +169,8 @@ internal partial class VersionControlCoordinator
             _saveSnapshotDeferred = false;
             _logger.LogInformation(
                 "Dropped the deferred {SnapshotKind} project snapshot because the project is closing.",
-                SnapshotKind.Save);
+                SnapshotKind.Save
+            );
             return;
         }
 
@@ -176,8 +178,7 @@ internal partial class VersionControlCoordinator
         {
             // A save from here on defers a snapshot of its own, which runs after this one.
             _saveSnapshotDeferred = false;
-            if (!_config.AutoCommitOnSave.Value
-                || !ReferenceEquals(TrackedProject, savedProject))
+            if (!_config.AutoCommitOnSave.Value || !ReferenceEquals(TrackedProject, savedProject))
             {
                 return;
             }
@@ -185,19 +186,19 @@ internal partial class VersionControlCoordinator
             try
             {
                 // A save still writing finishes first, and none can start until the snapshot ends.
-                using IProjectFileWriteLease write =
-                    await Workspace.BeginProjectFileWriteAsync(operation.CancellationToken);
+                using IProjectFileWriteLease write = await Workspace.BeginProjectFileWriteAsync(
+                    operation.CancellationToken
+                );
                 await CommitSaveSnapshotAsync(write, operation.CancellationToken);
             }
-            catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested)
-            {
-            }
+            catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 _logger.LogError(
                     ex,
                     "Failed to create the deferred {SnapshotKind} project snapshot.",
-                    SnapshotKind.Save);
+                    SnapshotKind.Save
+                );
             }
         }
     }
@@ -206,37 +207,42 @@ internal partial class VersionControlCoordinator
     // the user knows what to fix before saving again.
     private static string FormatSnapshotFailure(Exception exception)
     {
-        return string.Format(
-            Strings.VersionControl_SaveSnapshotFailedFormat,
-            GetErrorText(exception));
+        return string.Format(Strings.VersionControl_SaveSnapshotFailedFormat, GetErrorText(exception));
     }
 
     private async Task<IProjectVersionControlBackend?> WaitForSaveSnapshotBackendAsync(
         Project savedProject,
         string savedProjectRoot,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ActivationContext? waitedActivation = null;
         while (true)
         {
-            if (_disposed
+            if (
+                _disposed
                 || !ReferenceEquals(TrackedProject, savedProject)
                 || _state.ProjectRoot is not { } currentRoot
-                || !PathsEqual(currentRoot, savedProjectRoot))
+                || !PathsEqual(currentRoot, savedProjectRoot)
+            )
             {
                 return null;
             }
 
-            if (ReferenceEquals(_state.OwnedService, _state.VisibleService)
-                && _state.OwnedService is { Repository: not null } ready)
+            if (
+                ReferenceEquals(_state.OwnedService, _state.VisibleService)
+                && _state.OwnedService is { Repository: not null } ready
+            )
             {
                 return ready;
             }
 
             ActivationContext? activation = _activation;
-            if (activation is null
+            if (
+                activation is null
                 || ReferenceEquals(activation, waitedActivation)
-                || !PathsEqual(activation.ProjectRoot, savedProjectRoot))
+                || !PathsEqual(activation.ProjectRoot, savedProjectRoot)
+            )
             {
                 return null;
             }

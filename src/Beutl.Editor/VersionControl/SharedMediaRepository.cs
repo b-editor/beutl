@@ -11,10 +11,7 @@ internal sealed class SharedMediaRepository : IDisposable
     private readonly string _repositoryRoot;
     private bool _disposed;
 
-    private SharedMediaRepository(
-        GitCliVersionControlService service,
-        string location,
-        string repositoryRoot)
+    private SharedMediaRepository(GitCliVersionControlService service, string location, string repositoryRoot)
     {
         _service = service;
         Location = location;
@@ -30,14 +27,15 @@ internal sealed class SharedMediaRepository : IDisposable
     internal static Task<SharedMediaRepository?> OpenAsync(
         GitInstallationLocator installation,
         string location,
-        CancellationToken cancellationToken)
-        => OpenAsync(installation, location, runnerFactory: null, cancellationToken);
+        CancellationToken cancellationToken
+    ) => OpenAsync(installation, location, runnerFactory: null, cancellationToken);
 
     internal static async Task<SharedMediaRepository?> OpenAsync(
         GitInstallationLocator installation,
         string location,
         Func<string, IGitCliRunner>? runnerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(installation);
         ArgumentException.ThrowIfNullOrWhiteSpace(location);
@@ -47,18 +45,19 @@ internal sealed class SharedMediaRepository : IDisposable
             return null;
         }
 
-        GitAvailability availability = await installation.LocateAsync(cancellationToken)
-            .ConfigureAwait(false);
+        GitAvailability availability = await installation.LocateAsync(cancellationToken).ConfigureAwait(false);
         if (availability.State != GitAvailabilityState.Installed || availability.GitPath is null)
         {
             return null;
         }
 
-        using GitCliVersionControlService discoveryService =
-            CreateService(installation, repository: null, runnerFactory);
-        RepositoryInfo? discovered = await discoveryService.DiscoverRepositoryAsync(
-                normalizedLocation,
-                cancellationToken)
+        using GitCliVersionControlService discoveryService = CreateService(
+            installation,
+            repository: null,
+            runnerFactory
+        );
+        RepositoryInfo? discovered = await discoveryService
+            .DiscoverRepositoryAsync(normalizedLocation, cancellationToken)
             .ConfigureAwait(false);
         if (discovered is null)
         {
@@ -82,15 +81,16 @@ internal sealed class SharedMediaRepository : IDisposable
         GitInstallationLocator installation,
         string location,
         GitIdentity? identity,
-        CancellationToken cancellationToken)
-        => InitializeAsync(installation, location, identity, runnerFactory: null, cancellationToken);
+        CancellationToken cancellationToken
+    ) => InitializeAsync(installation, location, identity, runnerFactory: null, cancellationToken);
 
     internal static async Task<SharedMediaRepository> InitializeAsync(
         GitInstallationLocator installation,
         string location,
         GitIdentity? identity,
         Func<string, IGitCliRunner>? runnerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(installation);
         ArgumentException.ThrowIfNullOrWhiteSpace(location);
@@ -101,13 +101,13 @@ internal sealed class SharedMediaRepository : IDisposable
                     installation,
                     normalizedLocation,
                     runnerFactory,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (existing is not null)
             {
                 existing.Dispose();
-                throw new InvalidOperationException(
-                    "The shared media folder is already inside a Git work tree.");
+                throw new InvalidOperationException("The shared media folder is already inside a Git work tree.");
             }
         }
 
@@ -115,9 +115,8 @@ internal sealed class SharedMediaRepository : IDisposable
         GitCliVersionControlService service = CreateService(installation, repository, runnerFactory);
         try
         {
-            await service.InitializeAsync(
-                    new InitOptions(repository) { Identity = identity },
-                    cancellationToken)
+            await service
+                .InitializeAsync(new InitOptions(repository) { Identity = identity }, cancellationToken)
                 .ConfigureAwait(false);
             RepositoryInfo bound = service.Repository ?? repository;
             return new SharedMediaRepository(service, normalizedLocation, bound.RepoRoot);
@@ -138,13 +137,12 @@ internal sealed class SharedMediaRepository : IDisposable
     public async Task<string?> GetRawRemoteAsync(CancellationToken cancellationToken)
     {
         // The service lists origin alone.
-        IReadOnlyList<RemoteInfo> remotes = await _service.GetRemotesAsync(cancellationToken)
-            .ConfigureAwait(false);
+        IReadOnlyList<RemoteInfo> remotes = await _service.GetRemotesAsync(cancellationToken).ConfigureAwait(false);
         return remotes.Count == 0 ? null : remotes[0].Url;
     }
 
-    public Task<bool> HasConfiguredUpstreamAsync(CancellationToken cancellationToken)
-        => _service.HasConfiguredUpstreamAsync(cancellationToken);
+    public Task<bool> HasConfiguredUpstreamAsync(CancellationToken cancellationToken) =>
+        _service.HasConfiguredUpstreamAsync(cancellationToken);
 
     // The URL another computer can clone: an http(s) URL loses the password or token it carries, and an SSH URL keeps the
     // user name it needs. A URL GitRemoteUrl refuses, such as one with a query, keeps nothing that looks like a secret.
@@ -156,11 +154,15 @@ internal sealed class SharedMediaRepository : IDisposable
         }
         catch (ArgumentException)
         {
-            if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+            if (
+                Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
                 && uri.Scheme is "http" or "https"
-                && !string.IsNullOrEmpty(uri.UserInfo))
+                && !string.IsNullOrEmpty(uri.UserInfo)
+            )
             {
-                url = new UriBuilder(uri) { UserName = string.Empty, Password = string.Empty }.Uri.AbsoluteUri;
+                url = new UriBuilder(uri) { UserName = string.Empty, Password = string.Empty }
+                    .Uri
+                    .AbsoluteUri;
             }
 
             return GitDiagnosticSanitizer.RedactCredentials(url);
@@ -170,7 +172,8 @@ internal sealed class SharedMediaRepository : IDisposable
     public async Task<SharedMediaCommit?> CommitFilesAsync(
         IReadOnlyCollection<string> files,
         string message,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
@@ -184,8 +187,7 @@ internal sealed class SharedMediaRepository : IDisposable
             return null;
         }
 
-        WorkspaceStatus status = await _service.GetStatusAsync(cancellationToken)
-            .ConfigureAwait(false);
+        WorkspaceStatus status = await _service.GetStatusAsync(cancellationToken).ConfigureAwait(false);
         var changedPaths = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (FileChange change in status.Changes)
         {
@@ -194,9 +196,7 @@ internal sealed class SharedMediaRepository : IDisposable
                 continue;
             }
 
-            string path = Path.Combine(
-                canonicalRoot,
-                change.Path.Replace('/', Path.DirectorySeparatorChar));
+            string path = Path.Combine(canonicalRoot, change.Path.Replace('/', Path.DirectorySeparatorChar));
             if (TryGetCanonicalPath(path, out string canonicalPath))
             {
                 changedPaths[canonicalPath] = change.Path;
@@ -224,10 +224,12 @@ internal sealed class SharedMediaRepository : IDisposable
                 continue;
             }
 
-            if (!TryGetCanonicalPath(fullPath, out string canonicalPath)
+            if (
+                !TryGetCanonicalPath(fullPath, out string canonicalPath)
                 || !FilePathComparison.IsSameOrDescendant(canonicalLocation, canonicalPath)
                 || !changedPaths.TryGetValue(canonicalPath, out string? repositoryRelativePath)
-                || !seenPaths.Add(repositoryRelativePath))
+                || !seenPaths.Add(repositoryRelativePath)
+            )
             {
                 continue;
             }
@@ -241,22 +243,16 @@ internal sealed class SharedMediaRepository : IDisposable
             return null;
         }
 
-        CommitResult result = await _service.CommitFilesAsync(
-                selectedPaths,
-                message,
-                cancellationToken)
+        CommitResult result = await _service
+            .CommitFilesAsync(selectedPaths, message, cancellationToken)
             .ConfigureAwait(false);
-        return result is CommitResult.Committed committed
-            ? new SharedMediaCommit(committed.Sha, selectedFiles)
-            : null;
+        return result is CommitResult.Committed committed ? new SharedMediaCommit(committed.Sha, selectedFiles) : null;
     }
 
-    public Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken)
-        => _service.PushAsync(progress, cancellationToken);
+    public Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken) =>
+        _service.PushAsync(progress, cancellationToken);
 
-    public async Task<RemoteOpResult> PullAsync(
-        IProgress<string>? progress,
-        CancellationToken cancellationToken)
+    public async Task<RemoteOpResult> PullAsync(IProgress<string>? progress, CancellationToken cancellationToken)
     {
         if (await GetRemoteAsync(cancellationToken).ConfigureAwait(false) is null)
         {
@@ -268,16 +264,15 @@ internal sealed class SharedMediaRepository : IDisposable
             return new RemoteOpResult.Failed("The current branch has no upstream branch.");
         }
 
-        return await ((IProjectVersionControlBackend)_service).ExecuteExclusiveAsync(
+        return await ((IProjectVersionControlBackend)_service)
+            .ExecuteExclusiveAsync(
                 async transaction =>
                 {
-                    CheckedOutBranchTip tip = await transaction.GetCheckedOutBranchTipAsync(
-                            cancellationToken)
+                    CheckedOutBranchTip tip = await transaction
+                        .GetCheckedOutBranchTipAsync(cancellationToken)
                         .ConfigureAwait(false);
-                    PullPreflightResult preflight = await transaction.PreflightPullAsync(
-                            tip,
-                            cancellationToken,
-                            progress)
+                    PullPreflightResult preflight = await transaction
+                        .PreflightPullAsync(tip, cancellationToken, progress)
                         .ConfigureAwait(false);
                     // A media folder keeps its own history; it never adopts a combined one.
                     if (preflight.Adoption is not null)
@@ -285,24 +280,25 @@ internal sealed class SharedMediaRepository : IDisposable
                         return new RemoteOpResult.Diverged(string.Empty);
                     }
 
-                    if (preflight.Result is RemoteOpResult.Success
-                        && preflight.UpstreamCommit is { } upstreamCommit)
+                    if (preflight.Result is RemoteOpResult.Success && preflight.UpstreamCommit is { } upstreamCommit)
                     {
-                        await transaction.PrefetchCommitLfsObjectsAsync(
+                        await transaction
+                            .PrefetchCommitLfsObjectsAsync(
                                 upstreamCommit,
                                 LfsPrefetchScope.RepositoryWide,
                                 cancellationToken,
-                                progress)
+                                progress
+                            )
                             .ConfigureAwait(false);
-                        return await transaction.PullFastForwardAsync(
-                                upstreamCommit,
-                                cancellationToken)
+                        return await transaction
+                            .PullFastForwardAsync(upstreamCommit, cancellationToken)
                             .ConfigureAwait(false);
                     }
 
                     return preflight.Result;
                 },
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
@@ -313,15 +309,14 @@ internal sealed class SharedMediaRepository : IDisposable
         await SetRemoteAsync(remote, expectedOrigin, cancellationToken).ConfigureAwait(false);
     }
 
-    internal Task SetRemoteAsync(
-        GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
+    internal Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(remote);
         return _service.SetRemoteAsync(remote, expectedOrigin, cancellationToken);
     }
 
-    public Task<GitIdentity?> GetIdentityAsync(CancellationToken cancellationToken)
-        => _service.GetIdentityAsync(cancellationToken);
+    public Task<GitIdentity?> GetIdentityAsync(CancellationToken cancellationToken) =>
+        _service.GetIdentityAsync(cancellationToken);
 
     public Task SetLocalIdentityAsync(GitIdentity identity, CancellationToken cancellationToken)
     {
@@ -343,28 +338,27 @@ internal sealed class SharedMediaRepository : IDisposable
     private static GitCliVersionControlService CreateService(
         GitInstallationLocator installation,
         RepositoryInfo? repository,
-        Func<string, IGitCliRunner>? runnerFactory)
+        Func<string, IGitCliRunner>? runnerFactory
+    )
     {
         return new GitCliVersionControlService(
             installation,
             repository,
             watcher: null,
             runnerFactory ?? (static gitPath => new GitCliRunner(gitPath)),
-            isWorktreeMutationAllowed: static () => true);
+            isWorktreeMutationAllowed: static () => true
+        );
     }
 
     private static bool TryGetCanonicalPath(string path, out string canonicalPath)
     {
         try
         {
-            canonicalPath = Path.TrimEndingDirectorySeparator(
-                FilePathComparison.ResolveCanonicalPath(path));
+            canonicalPath = Path.TrimEndingDirectorySeparator(FilePathComparison.ResolveCanonicalPath(path));
             return true;
         }
-        catch (Exception ex) when (ex is IOException
-                                       or UnauthorizedAccessException
-                                       or ArgumentException
-                                       or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             canonicalPath = string.Empty;
             return false;

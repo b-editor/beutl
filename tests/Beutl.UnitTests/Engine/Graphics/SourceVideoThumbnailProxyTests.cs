@@ -86,14 +86,21 @@ public class SourceVideoThumbnailProxyTests
         {
             Assert.That(
                 cache.Invalidated,
-                Is.EquivalentTo(new[]
-                {
-                    "clip" + SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Half),
-                    "clip" + SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Quarter),
-                    "clip" + SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Eighth),
-                    "clip" + SourceVideo.OriginalThumbnailCacheKeySuffix,
-                }));
-            Assert.That(cache.Invalidated.Contains("clip"), Is.False, "the unsuffixed base key is never stored and must not be the only key invalidated");
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "clip" + SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Half),
+                        "clip" + SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Quarter),
+                        "clip" + SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Eighth),
+                        "clip" + SourceVideo.OriginalThumbnailCacheKeySuffix,
+                    }
+                )
+            );
+            Assert.That(
+                cache.Invalidated.Contains("clip"),
+                Is.False,
+                "the unsuffixed base key is never stored and must not be the only key invalidated"
+            );
         });
     }
 
@@ -102,7 +109,8 @@ public class SourceVideoThumbnailProxyTests
     {
         Assert.That(
             SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Half),
-            Is.Not.EqualTo(SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Quarter)));
+            Is.Not.EqualTo(SourceVideo.GetProxyThumbnailCacheKeySuffix(ProxyPreset.Quarter))
+        );
     }
 
     [Test]
@@ -125,9 +133,19 @@ public class SourceVideoThumbnailProxyTests
         };
         drawable.Source.Value = media;
 
-        await foreach (var (_, _, thumbnail) in drawable.GetVisibleThumbnailLeasesAsync(TestFonts.Manager,
-                           width: 100, height: 25, new RecordingThumbnailCacheService(), CancellationToken.None,
-                           preferProxy, ProxyPreset.Quarter, _decoders, _ => ValueTask.FromResult<IReadOnlyList<int>>([])))
+        await foreach (
+            var (_, _, thumbnail) in drawable.GetVisibleThumbnailLeasesAsync(
+                TestFonts.Manager,
+                width: 100,
+                height: 25,
+                new RecordingThumbnailCacheService(),
+                CancellationToken.None,
+                preferProxy,
+                ProxyPreset.Quarter,
+                _decoders,
+                _ => ValueTask.FromResult<IReadOnlyList<int>>([])
+            )
+        )
         {
             thumbnail?.Dispose();
         }
@@ -156,20 +174,22 @@ public class SourceVideoThumbnailProxyTests
 
         public Ref<Bitmap>? AcquireVideo(string cacheKey, MediaTime time) => null;
 
-        public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap)
-        {
-        }
+        public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap) { }
 
-        public bool TryGetWaveform(string cacheKey, MediaTime time, MediaTime threshold, out float minValue, out float maxValue)
+        public bool TryGetWaveform(
+            string cacheKey,
+            MediaTime time,
+            MediaTime threshold,
+            out float minValue,
+            out float maxValue
+        )
         {
             minValue = 0;
             maxValue = 0;
             return false;
         }
 
-        public void SaveWaveform(string cacheKey, MediaTime time, float minValue, float maxValue)
-        {
-        }
+        public void SaveWaveform(string cacheKey, MediaTime time, float minValue, float maxValue) { }
 
         public void Invalidate(string cacheKey) => Invalidated.Add(cacheKey);
     }

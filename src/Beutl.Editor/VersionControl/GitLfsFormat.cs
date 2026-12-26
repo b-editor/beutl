@@ -19,26 +19,27 @@ internal static class GitLfsFormat
         // consume is missed. Text that only looks like a pointer makes the caller ask for Git LFS.
         string[] lines = Encoding.UTF8.GetString(contents).Trim().Split('\n');
         return lines.Any(static line => IsSupportedLfsPointerVersion(line.TrimEnd('\r')))
-               && lines.Any(static line => line.StartsWith("oid sha256:", StringComparison.Ordinal))
-               && lines.Any(static line => line.StartsWith("size ", StringComparison.Ordinal));
+            && lines.Any(static line => line.StartsWith("oid sha256:", StringComparison.Ordinal))
+            && lines.Any(static line => line.StartsWith("size ", StringComparison.Ordinal));
     }
 
     private static bool IsSupportedLfsPointerVersion(string line)
     {
-        return line is "version https://git-lfs.github.com/spec/v1"
-            or "version http://git-media.io/v/2"
-            or "version https://hawser.github.com/spec/v1";
+        return line
+            is "version https://git-lfs.github.com/spec/v1"
+                or "version http://git-media.io/v/2"
+                or "version https://hawser.github.com/spec/v1";
     }
 
-    internal static bool TryParseCanonicalLfsObjectList(
-        string json,
-        out IReadOnlyList<string> oids)
+    internal static bool TryParseCanonicalLfsObjectList(string json, out IReadOnlyList<string> oids)
     {
         try
         {
             using JsonDocument document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Object
-                || !document.RootElement.TryGetProperty("files", out JsonElement files))
+            if (
+                document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("files", out JsonElement files)
+            )
             {
                 oids = [];
                 return false;
@@ -59,12 +60,14 @@ internal static class GitLfsFormat
             var parsed = new List<string>(files.GetArrayLength());
             foreach (JsonElement file in files.EnumerateArray())
             {
-                if (file.ValueKind != JsonValueKind.Object
+                if (
+                    file.ValueKind != JsonValueKind.Object
                     || !file.TryGetProperty("oid", out JsonElement oidElement)
                     || oidElement.ValueKind != JsonValueKind.String
                     || oidElement.GetString() is not { } oid
                     || oid.Length != 64
-                    || !IsCanonicalLfsOid(oid))
+                    || !IsCanonicalLfsOid(oid)
+                )
                 {
                     oids = [];
                     return false;
@@ -83,9 +86,7 @@ internal static class GitLfsFormat
         }
     }
 
-    internal static bool TryParseCanonicalLfsObjectLines(
-        string output,
-        out IReadOnlyList<string> oids)
+    internal static bool TryParseCanonicalLfsObjectLines(string output, out IReadOnlyList<string> oids)
     {
         if (output.Length == 0)
         {
@@ -98,11 +99,13 @@ internal static class GitLfsFormat
         {
             string line = rawLine.EndsWith('\r') ? rawLine[..^1] : rawLine;
             const int OidLength = 64;
-            if (line.Length >= OidLength + 3
+            if (
+                line.Length >= OidLength + 3
                 && line[OidLength] == ' '
                 && line[OidLength + 1] is '*' or '-'
                 && line[OidLength + 2] == ' '
-                && IsCanonicalLfsOid(line.AsSpan(0, OidLength)))
+                && IsCanonicalLfsOid(line.AsSpan(0, OidLength))
+            )
             {
                 parsed.Add(line[..OidLength]);
             }

@@ -17,21 +17,30 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 // as after a trim, is kept but not drawn.
 public sealed class ElementMarkerStrip : Control, ICustomHitTest
 {
-    public static readonly StyledProperty<Element?> ElementProperty =
-        AvaloniaProperty.Register<ElementMarkerStrip, Element?>(nameof(Element));
+    public static readonly StyledProperty<Element?> ElementProperty = AvaloniaProperty.Register<
+        ElementMarkerStrip,
+        Element?
+    >(nameof(Element));
 
-    public static readonly StyledProperty<float> ScaleProperty =
-        AvaloniaProperty.Register<ElementMarkerStrip, float>(nameof(Scale), 1);
+    public static readonly StyledProperty<float> ScaleProperty = AvaloniaProperty.Register<ElementMarkerStrip, float>(
+        nameof(Scale),
+        1
+    );
 
-    public static readonly StyledProperty<IBrush?> StrokeProperty =
-        AvaloniaProperty.Register<ElementMarkerStrip, IBrush?>(nameof(Stroke));
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<
+        ElementMarkerStrip,
+        IBrush?
+    >(nameof(Stroke));
 
     internal const double PinWidth = 7;
     internal const double PinHeight = 9;
+
     // How far around a pin a press still takes it.
     private const double Reach = 2;
 
-    private readonly Dictionary<ElementMarker, IDisposable> _markerSubscriptions = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ElementMarker, IDisposable> _markerSubscriptions = new(
+        ReferenceEqualityComparer.Instance
+    );
     private Element? _subscribed;
     private ElementMarker? _hovered;
     private Pen? _pen;
@@ -64,15 +73,18 @@ public sealed class ElementMarkerStrip : Control, ICustomHitTest
     // inside it.
     internal IEnumerable<(ElementMarker Marker, double X)> Layout()
     {
-        if (Element is not { } element) yield break;
+        if (Element is not { } element)
+            yield break;
 
         double width = Bounds.Width;
-        if (width < PinWidth) yield break;
+        if (width < PinWidth)
+            yield break;
 
         foreach (ElementMarker marker in element.Markers)
         {
             double x = marker.Time.Value.TimeToPixel(Scale);
-            if (x < -0.5 || x > width + 0.5) continue;
+            if (x < -0.5 || x > width + 0.5)
+                continue;
 
             yield return (marker, Math.Clamp(x, PinWidth / 2, width - PinWidth / 2));
         }
@@ -144,7 +156,8 @@ public sealed class ElementMarkerStrip : Control, ICustomHitTest
 
     private void SetHovered(ElementMarker? marker)
     {
-        if (ReferenceEquals(_hovered, marker)) return;
+        if (ReferenceEquals(_hovered, marker))
+            return;
 
         _hovered = marker;
         ToolTip.SetTip(this, marker is not null && Element is { } element ? Describe(marker, element) : null);
@@ -157,13 +170,15 @@ public sealed class ElementMarkerStrip : Control, ICustomHitTest
         var text = new StringBuilder(marker.Name.Value);
         if (MarkerEditing.DescribeTarget(marker, element) is { } target)
         {
-            if (text.Length > 0) text.AppendLine();
+            if (text.Length > 0)
+                text.AppendLine();
             text.Append(target);
         }
 
         if (!string.IsNullOrWhiteSpace(marker.Note.Value))
         {
-            if (text.Length > 0) text.AppendLine();
+            if (text.Length > 0)
+                text.AppendLine();
             text.Append(marker.Note.Value);
         }
 
@@ -172,12 +187,14 @@ public sealed class ElementMarkerStrip : Control, ICustomHitTest
 
     private void Subscribe(Element? element)
     {
-        if (ReferenceEquals(_subscribed, element)) return;
+        if (ReferenceEquals(_subscribed, element))
+            return;
 
         if (_subscribed is not null)
         {
             ((INotifyCollectionChanged)_subscribed.Markers).CollectionChanged -= OnMarkersChanged;
-            foreach (IDisposable subscription in _markerSubscriptions.Values) subscription.Dispose();
+            foreach (IDisposable subscription in _markerSubscriptions.Values)
+                subscription.Dispose();
             _markerSubscriptions.Clear();
         }
 
@@ -186,7 +203,8 @@ public sealed class ElementMarkerStrip : Control, ICustomHitTest
         if (element is not null)
         {
             ((INotifyCollectionChanged)element.Markers).CollectionChanged += OnMarkersChanged;
-            foreach (ElementMarker marker in element.Markers) SubscribeMarker(marker);
+            foreach (ElementMarker marker in element.Markers)
+                SubscribeMarker(marker);
         }
 
         InvalidateVisual();
@@ -196,14 +214,16 @@ public sealed class ElementMarkerStrip : Control, ICustomHitTest
     {
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
-            foreach (IDisposable subscription in _markerSubscriptions.Values) subscription.Dispose();
+            foreach (IDisposable subscription in _markerSubscriptions.Values)
+                subscription.Dispose();
             _markerSubscriptions.Clear();
         }
         else if (e.OldItems is not null)
         {
             foreach (ElementMarker marker in e.OldItems.OfType<ElementMarker>())
             {
-                if (_markerSubscriptions.Remove(marker, out IDisposable? subscription)) subscription.Dispose();
+                if (_markerSubscriptions.Remove(marker, out IDisposable? subscription))
+                    subscription.Dispose();
             }
         }
 
@@ -218,14 +238,16 @@ public sealed class ElementMarkerStrip : Control, ICustomHitTest
 
     private void SubscribeMarker(ElementMarker marker)
     {
-        if (_markerSubscriptions.ContainsKey(marker)) return;
+        if (_markerSubscriptions.ContainsKey(marker))
+            return;
 
         // What Render draws and the tip shows.
         _markerSubscriptions[marker] = new CompositeDisposable(
             marker.Time.GetObservable().Subscribe(_ => OnMarkerChanged(marker)),
             marker.Color.GetObservable().Subscribe(_ => OnMarkerChanged(marker)),
             marker.Name.GetObservable().Subscribe(_ => OnMarkerChanged(marker)),
-            marker.Note.GetObservable().Subscribe(_ => OnMarkerChanged(marker)));
+            marker.Note.GetObservable().Subscribe(_ => OnMarkerChanged(marker))
+        );
     }
 
     private void OnMarkerChanged(ElementMarker marker)
@@ -272,7 +294,8 @@ public sealed class ElementMarkerStrip : Control, ICustomHitTest
 
     private Pen? GetRingPen()
     {
-        if (Stroke is not { } stroke) return null;
+        if (Stroke is not { } stroke)
+            return null;
         if (_pen is null || !ReferenceEquals(_pen.Brush, stroke))
             _pen = new Pen(stroke, 2, lineJoin: PenLineJoin.Miter);
         return _pen;

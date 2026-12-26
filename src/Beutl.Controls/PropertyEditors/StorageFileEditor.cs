@@ -12,12 +12,10 @@ namespace Beutl.Controls.PropertyEditors;
 
 public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<FileInfo?>
 {
-    public static readonly DirectProperty<StorageFileEditor, FileInfo?> ValueProperty =
-        AvaloniaProperty.RegisterDirect<StorageFileEditor, FileInfo?>(
-            nameof(Value),
-            o => o.Value,
-            (o, v) => o.Value = v,
-            defaultBindingMode: BindingMode.TwoWay);
+    public static readonly DirectProperty<StorageFileEditor, FileInfo?> ValueProperty = AvaloniaProperty.RegisterDirect<
+        StorageFileEditor,
+        FileInfo?
+    >(nameof(Value), o => o.Value, (o, v) => o.Value = v, defaultBindingMode: BindingMode.TwoWay);
 
     private FileInfo? _value;
     private FileInfo? _oldValue;
@@ -69,15 +67,19 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
         else if (change.Property == TextProperty && InnerTextBox is null)
             UpdateErrors();
 
-        if (change.Property == TextProperty || change.Property == EditorStyleProperty || change.Property == DataValidationErrors.HasErrorsProperty)
+        if (
+            change.Property == TextProperty
+            || change.Property == EditorStyleProperty
+            || change.Property == DataValidationErrors.HasErrorsProperty
+        )
             UpdateHeaderTooltip();
     }
 
     // The path of the file, of which the field style shows the name.
-    private protected override string? ValueTooltip
-        => EditorStyle != PropertyEditorStyle.Field ? null
-            : DataValidationErrors.GetHasErrors(this) ? $"{MessageStrings.FileDoesNotExist}\n{Text}"
-            : Text;
+    private protected override string? ValueTooltip =>
+        EditorStyle != PropertyEditorStyle.Field ? null
+        : DataValidationErrors.GetHasErrors(this) ? $"{MessageStrings.FileDoesNotExist}\n{Text}"
+        : Text;
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -117,7 +119,8 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
     private void OnDrop(object? sender, DragEventArgs e)
     {
         InnerTextBox?.Classes.Set("dragover", false);
-        if (!e.DataTransfer.Contains(DataFormat.File)) return;
+        if (!e.DataTransfer.Contains(DataFormat.File))
+            return;
 
         e.Handled = true;
         if (GetDroppedFile(e.DataTransfer) is { } file)
@@ -133,19 +136,17 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
 
     private FileInfo? GetDroppedFile(IDataTransfer data)
     {
-        if (IsReadOnly || !IsEffectivelyEnabled) return null;
+        if (IsReadOnly || !IsEffectivelyEnabled)
+            return null;
 
         IReadOnlyList<FilePickerFileType>? filters = OpenOptions.FileTypeFilter;
         foreach (IStorageItem item in data.TryGetFiles() ?? [])
         {
-            if (item is not IStorageFile
-                || item.TryGetLocalPath() is not { } path
-                || !File.Exists(path))
+            if (item is not IStorageFile || item.TryGetLocalPath() is not { } path || !File.Exists(path))
                 continue;
 
             string name = Path.GetFileName(path);
-            if (filters is not { Count: > 0 }
-                || filters.Any(type => FilePickerFileTypeMatcher.Matches(type, name)))
+            if (filters is not { Count: > 0 } || filters.Any(type => FilePickerFileTypeMatcher.Matches(type, name)))
             {
                 return new FileInfo(path);
             }
@@ -165,7 +166,8 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
 
     protected override void OnTextBoxGotFocus(FocusChangedEventArgs e)
     {
-        if (InnerTextBox == null) return;
+        if (InnerTextBox == null)
+            return;
         if (!DataValidationErrors.GetHasErrors(InnerTextBox))
         {
             _oldText = Text;
@@ -175,7 +177,8 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
 
     protected override void OnTextBoxLostFocus(RoutedEventArgs e)
     {
-        if (InnerTextBox == null) return;
+        if (InnerTextBox == null)
+            return;
         if (!DataValidationErrors.GetHasErrors(InnerTextBox))
         {
             Value = GetStorageFile(Text);
@@ -220,7 +223,8 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
     {
         // The field style has no text box for the file, so the editor itself is marked.
         Control? marked = EditorStyle == PropertyEditorStyle.Field ? this : InnerTextBox;
-        if (marked == null) return;
+        if (marked == null)
+            return;
         if (FileExists(InnerTextBox?.Text ?? Text))
         {
             DataValidationErrors.ClearErrors(marked);

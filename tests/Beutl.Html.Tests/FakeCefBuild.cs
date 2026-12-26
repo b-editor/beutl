@@ -19,8 +19,13 @@ internal sealed class FakeCefBuild
 
         Archive = stream.ToArray();
         Distribution = new CefDistribution(
-            platform, "minimal", "cef_binary_test.zip", "https://cef.example/cef_binary_test.zip",
-            Archive.Length, Convert.ToHexStringLower(SHA1.HashData(Archive)));
+            platform,
+            "minimal",
+            "cef_binary_test.zip",
+            "https://cef.example/cef_binary_test.zip",
+            Archive.Length,
+            Convert.ToHexStringLower(SHA1.HashData(Archive))
+        );
     }
 
     public byte[] Archive { get; }
@@ -33,13 +38,15 @@ internal sealed class FakeCefBuild
         string resources = Path.Combine(Top, "Resources");
         string license = Path.Combine(Top, "LICENSE.txt");
         return OperatingSystem.IsMacOS()
-            ? [
+            ?
+            [
                 CefLayout.MacHelperExecutable(release),
                 Path.Combine(CefLayout.MacFrameworkDirectory(release), "Chromium Embedded Framework"),
                 Path.Combine(CefLayout.MacFrameworkDirectory(release), "Resources", "icudtl.dat"),
                 license,
             ]
-            : [
+            :
+            [
                 CefLayout.LibraryPath(Top),
                 // The archive keeps the resource files in a folder beside Release.
                 Path.Combine(resources, "icudtl.dat"),

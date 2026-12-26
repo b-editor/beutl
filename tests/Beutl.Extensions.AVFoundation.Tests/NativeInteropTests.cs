@@ -25,7 +25,10 @@ public class NativeInteropTests
             Assert.That(Marshal.OffsetOf<BeutlAudioInfo>(nameof(BeutlAudioInfo.CodecFourCC)).ToInt32(), Is.EqualTo(4));
             Assert.That(Marshal.OffsetOf<BeutlAudioInfo>(nameof(BeutlAudioInfo.DurationNum)).ToInt32(), Is.EqualTo(8));
             Assert.That(Marshal.OffsetOf<BeutlAudioInfo>(nameof(BeutlAudioInfo.DurationDen)).ToInt32(), Is.EqualTo(16));
-            Assert.That(Marshal.OffsetOf<BeutlAudioInfo>(nameof(BeutlAudioInfo.OutputChannelCount)).ToInt32(), Is.EqualTo(24));
+            Assert.That(
+                Marshal.OffsetOf<BeutlAudioInfo>(nameof(BeutlAudioInfo.OutputChannelCount)).ToInt32(),
+                Is.EqualTo(24)
+            );
             Assert.That(Marshal.OffsetOf<BeutlAudioInfo>(nameof(BeutlAudioInfo.SpeakerMask)).ToInt32(), Is.EqualTo(28));
         });
     }

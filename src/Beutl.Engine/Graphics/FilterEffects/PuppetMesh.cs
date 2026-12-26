@@ -22,7 +22,8 @@ internal sealed partial class PuppetMesh(Vector2[] rest, ushort[] indices, int[]
             Vector2 v = deformed[c] - deformed[a];
             Vector2 offset = point - deformed[a];
             double area = Cross(u, v);
-            if (area == 0) continue;
+            if (area == 0)
+                continue;
 
             double wb = Cross(offset, v) / area;
             double wc = Cross(u, offset) / area;
@@ -37,7 +38,8 @@ internal sealed partial class PuppetMesh(Vector2[] rest, ushort[] indices, int[]
                 double sum = wa + wb + wc;
                 restPoint = new Vector2(
                     (float)((wa * Rest[a].X + wb * Rest[b].X + wc * Rest[c].X) / sum),
-                    (float)((wa * Rest[a].Y + wb * Rest[b].Y + wc * Rest[c].Y) / sum));
+                    (float)((wa * Rest[a].Y + wb * Rest[b].Y + wc * Rest[c].Y) / sum)
+                );
                 return true;
             }
         }
@@ -46,7 +48,8 @@ internal sealed partial class PuppetMesh(Vector2[] rest, ushort[] indices, int[]
         return false;
     }
 
-    internal static Vector2 ToLocal(Size size, Point normalized) => new(normalized.X * size.Width, normalized.Y * size.Height);
+    internal static Vector2 ToLocal(Size size, Point normalized) =>
+        new(normalized.X * size.Width, normalized.Y * size.Height);
 
     internal static Point Normalize(Size size, Vector2 point) => new(point.X / size.Width, point.Y / size.Height);
 

@@ -41,6 +41,7 @@ public sealed partial class ElementView : UserControl
     private MediaTime _pointerPosition;
     private static SimpleColorPickerFlyout? s_colorPickerFlyout;
     private _ResizeBehavior? _resizeBehavior;
+
     // The width of an element's edge that counts as its boundary with the element beside it; the same zone
     // the edge resize uses.
     private const double BoundaryHitWidth = 10;
@@ -51,7 +52,9 @@ public sealed partial class ElementView : UserControl
     private IPointer? _interactionPointer;
     private int _keepRealized;
 
-    internal bool KeepRealized => _keepRealized > 0 || IsKeyboardFocusWithin
+    internal bool KeepRealized =>
+        _keepRealized > 0
+        || IsKeyboardFocusWithin
         || border.ContextFlyout?.IsOpen == true
         || _interactionPointer?.Captured is Visual captured
             && (ReferenceEquals(captured, this) || this.IsVisualAncestorOf(captured));
@@ -59,12 +62,20 @@ public sealed partial class ElementView : UserControl
     public ElementView()
     {
         InitializeComponent();
-        AddHandler(PointerPressedEvent, (_, e) =>
-        {
-            _interactionPointer = e.Pointer;
-            if (DataContext is ElementViewModel viewModel && e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
-                _pointerPosition = e.GetPosition(this).X.PixelToTime(viewModel.Timeline.Options.Value.Scale);
-        }, RoutingStrategies.Tunnel, true);
+        AddHandler(
+            PointerPressedEvent,
+            (_, e) =>
+            {
+                _interactionPointer = e.Pointer;
+                if (
+                    DataContext is ElementViewModel viewModel
+                    && e.GetCurrentPoint(this).Properties.IsRightButtonPressed
+                )
+                    _pointerPosition = e.GetPosition(this).X.PixelToTime(viewModel.Timeline.Options.Value.Scale);
+            },
+            RoutingStrategies.Tunnel,
+            true
+        );
         LostFocus += (_, _) => _timeline?.InvalidateElementViewport();
         TimelineEditingModeMenu.Populate(editingModeMenu, "Timeline.");
 
@@ -100,7 +111,8 @@ public sealed partial class ElementView : UserControl
     // A flyout the view has just shown is anchored to it, so the view stays realized until the flyout closes.
     private void KeepRealizedWhileOpen(FlyoutBase flyout)
     {
-        if (!flyout.IsOpen) return;
+        if (!flyout.IsOpen)
+            return;
 
         IDisposable scope = KeepRealizedScope();
         flyout.Closed += OnClosed;
@@ -123,13 +135,23 @@ public sealed partial class ElementView : UserControl
 
     private void OnContextFlyoutOpening(object? sender, EventArgs e)
     {
-        if (DataContext is not ElementViewModel viewModel) return;
+        if (DataContext is not ElementViewModel viewModel)
+            return;
 
-        TimelineSelectionMenu.Populate(bulkSelectionMenu, viewModel.Timeline,
-            _pointerPosition, viewModel.Model.ZIndex.Value, viewModel.Model);
+        TimelineSelectionMenu.Populate(
+            bulkSelectionMenu,
+            viewModel.Timeline,
+            _pointerPosition,
+            viewModel.Model.ZIndex.Value,
+            viewModel.Model
+        );
         bool editable = viewModel.IsEditable.Value;
         change2OriginalDuration.IsEnabled = editable && viewModel.HasOriginalDuration();
-        splitByCurrent.IsEnabled = editable && viewModel.Model.Range.Contains(viewModel.Timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
+        splitByCurrent.IsEnabled =
+            editable
+            && viewModel.Model.Range.Contains(
+                viewModel.Timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value
+            );
         // Not gated by `editable`: these act on the selection's editable members, so they
         // stay valid from a locked element's menu when other selected elements are editable.
         // The checks already filter.
@@ -139,7 +161,9 @@ public sealed partial class ElementView : UserControl
         unlinkSelectedElements.IsEnabled = viewModel.CanUngroupSelectedElements();
         var toggleLinkAction = TimelineTabExtension.GetGroupToggleAction(viewModel.Timeline);
         KeyGesture? toggleLinkGesture = GetCommandGestureExtension.GetKeyGesture(
-            typeof(TimelineTabExtension), TimelineTabExtension.ToggleGroupCommandId);
+            typeof(TimelineTabExtension),
+            TimelineTabExtension.ToggleGroupCommandId
+        );
         linkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: false } ? toggleLinkGesture : null;
         unlinkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: true } ? toggleLinkGesture : null;
         split.IsEnabled = editable;
@@ -164,8 +188,7 @@ public sealed partial class ElementView : UserControl
         // With the layer locked, clearing the element flag has no visible effect
         // (IsEditable stays false), so the toggle would read as broken. A clip that recovery
         // protects cannot be locked either (ElementAttributeService.SetLocked refuses it).
-        lockElement.IsEnabled = viewModel.CanToggleLock.Value
-                                && viewModel.LayerHeader.Value?.IsLocked.Value != true;
+        lockElement.IsEnabled = viewModel.CanToggleLock.Value && viewModel.LayerHeader.Value?.IsLocked.Value != true;
         PopulateFollowMenu(viewModel);
         PopulateTrackMatteMenu(viewModel);
         PopulateTransitionMenu(viewModel, editable);
@@ -181,33 +204,43 @@ public sealed partial class ElementView : UserControl
         followMenu.Items.Clear();
         foreach (string name in names)
         {
-            followMenu.Items.Add(new FAMenuFlyoutItem
-            {
-                Text = name.Length == 0 ? Strings.MarkerSearch_Unnamed : name,
-                Command = viewModel.FollowMarker,
-                CommandParameter = name,
-            });
+            followMenu.Items.Add(
+                new FAMenuFlyoutItem
+                {
+                    Text = name.Length == 0 ? Strings.MarkerSearch_Unnamed : name,
+                    Command = viewModel.FollowMarker,
+                    CommandParameter = name,
+                }
+            );
         }
 
         if (names.Length > 0)
             followMenu.Items.Add(new FAMenuFlyoutSeparator());
 
-        followMenu.Items.Add(new FAMenuFlyoutItem { Text = Strings.FollowNearestBeat, Command = viewModel.FollowNearestBeat });
-        followMenu.Items.Add(new FAMenuFlyoutItem
-        {
-            Text = Strings.StopFollowing,
-            Command = viewModel.StopFollowing,
-            IsEnabled = targets.Any(element => element.FollowMarker.Value is not null || element.FollowBeat.Value is not null),
-        });
+        followMenu.Items.Add(
+            new FAMenuFlyoutItem { Text = Strings.FollowNearestBeat, Command = viewModel.FollowNearestBeat }
+        );
+        followMenu.Items.Add(
+            new FAMenuFlyoutItem
+            {
+                Text = Strings.StopFollowing,
+                Command = viewModel.StopFollowing,
+                IsEnabled = targets.Any(element =>
+                    element.FollowMarker.Value is not null || element.FollowBeat.Value is not null
+                ),
+            }
+        );
     }
 
     private async void SendToAgent_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel viewModel) return;
+        if (DataContext is not ElementViewModel viewModel)
+            return;
 
         var editor = viewModel.Timeline.EditorContext;
         var selection = editor.GetRequiredService<IEditorSelection>().SelectedElements;
-        Element[] elements = selection.Count > 1 && selection.Contains(viewModel.Model) ? [.. selection] : [viewModel.Model];
+        Element[] elements =
+            selection.Count > 1 && selection.Contains(viewModel.Model) ? [.. selection] : [viewModel.Model];
         await AgentComposerLauncher.SendElementsAsync(editor, elements);
     }
 
@@ -225,8 +258,10 @@ public sealed partial class ElementView : UserControl
 
     private async void EstimateBpm_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
-            || !BpmEstimateService.CanAnalyze(viewModel.Model))
+        if (
+            DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
+            || !BpmEstimateService.CanAnalyze(viewModel.Model)
+        )
         {
             return;
         }
@@ -239,7 +274,8 @@ public sealed partial class ElementView : UserControl
             ExtensionGuard.FindService<DecoderRegistry>(editor),
             viewModel.Timeline.Options.Value.BpmGrid,
             // The grid flyout writes the same options; it records no history, so neither does this.
-            options => viewModel.Timeline.Options.Value = viewModel.Timeline.Options.Value with { BpmGrid = options });
+            options => viewModel.Timeline.Options.Value = viewModel.Timeline.Options.Value with { BpmGrid = options }
+        );
         flyout.ShowAt(border, true);
         KeepRealizedWhileOpen(flyout);
         await flyout.AnalyzeAsync();
@@ -250,12 +286,20 @@ public sealed partial class ElementView : UserControl
     private void PopulateTransitionMenu(ElementViewModel viewModel, bool editable)
     {
         transitionMenu.Items.Clear();
-        transitionMenu.Items.Add(CreateTransitionEdgeItem(viewModel, ElementEdge.Start, Strings.EnterTransition, editable));
-        transitionMenu.Items.Add(CreateTransitionEdgeItem(viewModel, ElementEdge.End, Strings.ExitTransition, editable));
+        transitionMenu.Items.Add(
+            CreateTransitionEdgeItem(viewModel, ElementEdge.Start, Strings.EnterTransition, editable)
+        );
+        transitionMenu.Items.Add(
+            CreateTransitionEdgeItem(viewModel, ElementEdge.End, Strings.ExitTransition, editable)
+        );
     }
 
     private FAMenuFlyoutItem CreateTransitionEdgeItem(
-        ElementViewModel viewModel, ElementEdge edge, string text, bool editable)
+        ElementViewModel viewModel,
+        ElementEdge edge,
+        string text,
+        bool editable
+    )
     {
         var item = new FAMenuFlyoutItem
         {
@@ -269,11 +313,13 @@ public sealed partial class ElementView : UserControl
     private void OnTransitionHandlePressed(object? sender, PointerPressedEventArgs e)
     {
         ElementEdge edge = ReferenceEquals(sender, enterTransitionHandle) ? ElementEdge.Start : ElementEdge.End;
-        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
+        if (
+            DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
             || viewModel.Timeline.IsRazorMode.Value
             || TimelineHelper.IsTouchOrPen(e)
             || viewModel.GetOwnTransitionDuration(edge) is not { } duration
-            || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+        )
         {
             return;
         }
@@ -287,7 +333,8 @@ public sealed partial class ElementView : UserControl
 
     private void OnTransitionHandleMoved(object? sender, PointerEventArgs e)
     {
-        if (_draggingTransitionEdge is not { } edge || DataContext is not ElementViewModel viewModel) return;
+        if (_draggingTransitionEdge is not { } edge || DataContext is not ElementViewModel viewModel)
+            return;
 
         viewModel.PreviewTransitionDuration(edge, GetDraggedTransitionDuration(viewModel, edge, e));
         e.Handled = true;
@@ -295,7 +342,8 @@ public sealed partial class ElementView : UserControl
 
     private void OnTransitionHandleReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_draggingTransitionEdge is not { } edge || DataContext is not ElementViewModel viewModel) return;
+        if (_draggingTransitionEdge is not { } edge || DataContext is not ElementViewModel viewModel)
+            return;
 
         _draggingTransitionEdge = null;
         MediaTime duration = GetDraggedTransitionDuration(viewModel, edge, e);
@@ -306,7 +354,8 @@ public sealed partial class ElementView : UserControl
 
     private void OnTransitionHandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (_draggingTransitionEdge is not { } edge) return;
+        if (_draggingTransitionEdge is not { } edge)
+            return;
 
         _draggingTransitionEdge = null;
         (DataContext as ElementViewModel)?.PreviewTransitionDuration(edge, null);
@@ -318,15 +367,22 @@ public sealed partial class ElementView : UserControl
     private MediaTime GetDraggedTransitionDuration(ElementViewModel viewModel, ElementEdge edge, PointerEventArgs e)
     {
         double delta = e.GetPosition(border).X - _transitionDragStartX;
-        if (delta == 0) return _transitionDragStartDuration;
+        if (delta == 0)
+            return _transitionDragStartDuration;
 
         float scale = viewModel.Timeline.Options.Value.Scale;
         Rational rate = viewModel.Scene.GetFrameRate();
-        if (edge == ElementEdge.End) delta = -delta;
+        if (edge == ElementEdge.End)
+            delta = -delta;
 
-        MediaTime duration = (_transitionDragStartDuration + delta.PixelToTime(scale)).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        if (duration < MediaTime.Zero) duration = MediaTime.Zero;
-        if (duration > viewModel.Model.Length.Value) duration = viewModel.Model.Length.Value;
+        MediaTime duration = (_transitionDragStartDuration + delta.PixelToTime(scale)).RoundToFrame(
+            rate,
+            MidpointRounding.AwayFromZero
+        );
+        if (duration < MediaTime.Zero)
+            duration = MediaTime.Zero;
+        if (duration > viewModel.Model.Length.Value)
+            duration = viewModel.Model.Length.Value;
         return duration;
     }
 
@@ -334,7 +390,8 @@ public sealed partial class ElementView : UserControl
     // transition there, or edits the one already there. Returns whether the click was taken.
     internal bool HandleTransitionDoubleClick(PointerPressedEventArgs e)
     {
-        if (DataContext is not ElementViewModel viewModel) return false;
+        if (DataContext is not ElementViewModel viewModel)
+            return false;
 
         if (IsWithin(e, enterTransitionPart))
         {
@@ -349,10 +406,12 @@ public sealed partial class ElementView : UserControl
         }
 
         double x = e.GetPosition(border).X;
-        ElementEdge? edge = x < BoundaryHitWidth ? ElementEdge.Start
+        ElementEdge? edge =
+            x < BoundaryHitWidth ? ElementEdge.Start
             : x > border.Bounds.Width - BoundaryHitWidth ? ElementEdge.End
             : null;
-        if (edge is not { } boundaryEdge || !viewModel.HasTransitionPartner(boundaryEdge)) return false;
+        if (edge is not { } boundaryEdge || !viewModel.HasTransitionPartner(boundaryEdge))
+            return false;
 
         if (viewModel.GetTransitionType(boundaryEdge) != null)
             viewModel.EditTransition(boundaryEdge);
@@ -363,16 +422,16 @@ public sealed partial class ElementView : UserControl
 
     private static bool IsWithin(RoutedEventArgs e, Visual part)
     {
-        return part.IsVisible
-               && e.Source is Visual source
-               && (source == part || part.IsVisualAncestorOf(source));
+        return part.IsVisible && e.Source is Visual source && (source == part || part.IsVisualAncestorOf(source));
     }
 
     private void LockElement_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel viewModel) return;
+        if (DataContext is not ElementViewModel viewModel)
+            return;
         Element model = viewModel.Model;
-        viewModel.Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
+        viewModel
+            .Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
             .SetLocked(model, !model.IsLocked.Value);
     }
 
@@ -421,11 +480,13 @@ public sealed partial class ElementView : UserControl
                     var animation1 = TimelineSettleAnimation.Create(
                         this,
                         [new Setter(MarginProperty, border.Margin), new Setter(WidthProperty, border.Width)],
-                        [new Setter(MarginProperty, args.BorderMargin), new Setter(WidthProperty, args.Width)]);
+                        [new Setter(MarginProperty, args.BorderMargin), new Setter(WidthProperty, args.Width)]
+                    );
                     var animation2 = TimelineSettleAnimation.Create(
                         this,
                         [new Setter(MarginProperty, obj.Margin.Value)],
-                        [new Setter(MarginProperty, args.Margin)]);
+                        [new Setter(MarginProperty, args.Margin)]
+                    );
 
                     Task task1 = animation1.RunAsync(border, token);
                     Task task2 = animation2.RunAsync(this, token);
@@ -446,12 +507,12 @@ public sealed partial class ElementView : UserControl
         thumbnailStrip.VisibleRangeChanged += obj.OnVisibleRangeChanged;
         waveformControl.VisibleRangeChanged += obj.OnWaveformVisibleRangeChanged;
 
-        obj.IsSelected
-            .ObserveOnUIDispatcher()
+        obj.IsSelected.ObserveOnUIDispatcher()
             .Subscribe(v =>
             {
                 ZIndex = v ? 5 : 0;
-                if (!v) _timeline?.InvalidateElementViewport();
+                if (!v)
+                    _timeline?.InvalidateElementViewport();
             })
             .DisposeWith(_disposables);
 
@@ -518,10 +579,12 @@ public sealed partial class ElementView : UserControl
 
     private void EnableElementClick(object? sender, RoutedEventArgs e)
     {
-        if (!ViewModel.IsEditable.Value) return;
+        if (!ViewModel.IsEditable.Value)
+            return;
 
         Element model = ViewModel.Model;
-        ViewModel.Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
+        ViewModel
+            .Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
             .SetEnabled(model, !model.IsEnabled.Value);
     }
 
@@ -533,14 +596,16 @@ public sealed partial class ElementView : UserControl
 
     private void Duplicate_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel viewModel) return;
+        if (DataContext is not ElementViewModel viewModel)
+            return;
         viewModel.Timeline.FlushPendingNudgeCommit();
         viewModel.Timeline.Duplicate.Execute();
     }
 
     private void Rename_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel { IsEditable.Value: true }) return;
+        if (DataContext is not ElementViewModel { IsEditable.Value: true })
+            return;
 
         BeginRename();
     }
@@ -553,28 +618,39 @@ public sealed partial class ElementView : UserControl
         textBox.Focus();
     }
 
-    private void GroupSelection_Click(object? sender, RoutedEventArgs e)
-        => (DataContext as ElementViewModel)?.Timeline.GroupSelection();
+    private void GroupSelection_Click(object? sender, RoutedEventArgs e) =>
+        (DataContext as ElementViewModel)?.Timeline.GroupSelection();
 
-    private void UngroupSelection_Click(object? sender, RoutedEventArgs e)
-        => (DataContext as ElementViewModel)?.Timeline.UngroupSelection();
+    private void UngroupSelection_Click(object? sender, RoutedEventArgs e) =>
+        (DataContext as ElementViewModel)?.Timeline.UngroupSelection();
 
     private void SaveAsTemplate_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel viewModel) return;
+        if (DataContext is not ElementViewModel viewModel)
+            return;
 
         // The clips Copy takes: the selection, each clip with its group.
         var templates = viewModel.Timeline.EditorContext.GetRequiredService<ObjectTemplateService>();
-        KeepRealizedWhileOpen(TemplateSaving.ShowSaveFlyout(viewModel.Timeline.EditorContext.GetRequiredService<INotificationService>(),
-            templates, viewModel.Timeline.EditorContext.GetService<Media.FontManager>(), this,
-            ElementTemplateResolver.CreateTemplateContent(viewModel.Scene, viewModel.GetGroupOrSelectedModelsOrSelf()),
-            TimelineTabExtension.GetDefaultTemplateName(viewModel.Model, templates),
-            showAtPointer: true));
+        KeepRealizedWhileOpen(
+            TemplateSaving.ShowSaveFlyout(
+                viewModel.Timeline.EditorContext.GetRequiredService<INotificationService>(),
+                templates,
+                viewModel.Timeline.EditorContext.GetService<Media.FontManager>(),
+                this,
+                ElementTemplateResolver.CreateTemplateContent(
+                    viewModel.Scene,
+                    viewModel.GetGroupOrSelectedModelsOrSelf()
+                ),
+                TimelineTabExtension.GetDefaultTemplateName(viewModel.Model, templates),
+                showAtPointer: true
+            )
+        );
     }
 
     private void ChangeColor_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel) return;
+        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel)
+            return;
 
         s_colorPickerFlyout ??= new SimpleColorPickerFlyout();
         // The picker stays open while another clip is chosen; closing it first lets its clip let go of it before
@@ -613,23 +689,30 @@ public sealed partial class ElementView : UserControl
 
     // The clips moving along with this one leave where they are, so their edges do not count.
     private SnapResult SnapTime(
-        MediaTime time, float scale, bool disabled, IEnumerable<ElementViewModel>? moving = null)
-        => ViewModel.Timeline.SnapTime(time, scale, disabled, ViewModel.Model, moving);
+        MediaTime time,
+        float scale,
+        bool disabled,
+        IEnumerable<ElementViewModel>? moving = null
+    ) => ViewModel.Timeline.SnapTime(time, scale, disabled, ViewModel.Model, moving);
 
     // The delta of a slip, roll or slide drag, from the press point to the snapped current time, rounded to a frame. The
     // press point snaps with the same function, so a click that does not move near a cut resolves to zero.
-    private MediaTime GetSnappedDragDelta(double pressX, MediaTime current, float scale, bool alt, Rational rate)
-        => (current - SnapTime(pressX.PixelToTime(scale), scale, alt).Time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+    private MediaTime GetSnappedDragDelta(double pressX, MediaTime current, float scale, bool alt, Rational rate) =>
+        (current - SnapTime(pressX.PixelToTime(scale), scale, alt).Time).RoundToFrame(
+            rate,
+            MidpointRounding.AwayFromZero
+        );
 
     // Publish only the final preview, after any trim constraints have been applied.
     // Intermediate calculations and commit/undo must not produce feedback.
-    private void UpdateSnapFeedback(MediaTime? target, float scale, ulong timestamp)
-        => _snapFeedback.Update(ViewModel.Timeline, this, target, scale, timestamp);
+    private void UpdateSnapFeedback(MediaTime? target, float scale, ulong timestamp) =>
+        _snapFeedback.Update(ViewModel.Timeline, this, target, scale, timestamp);
 
     private void ClearDragFeedback()
     {
         _timeline?.ClearDragReadout(this);
-        if (DataContext is ElementViewModel viewModel) _snapFeedback.Clear(viewModel.Timeline);
+        if (DataContext is ElementViewModel viewModel)
+            _snapFeedback.Clear(viewModel.Timeline);
     }
 
     private string FormatDragTime(MediaTime time)
@@ -643,7 +726,8 @@ public sealed partial class ElementView : UserControl
     private void ShowDragReadout(PointerEventArgs e, MediaTime delta, string details)
     {
         string change = delta < MediaTime.Zero ? "-" + FormatDragTime(-delta) : FormatDragTime(delta);
-        if (delta > MediaTime.Zero) change = "+" + change;
+        if (delta > MediaTime.Zero)
+            change = "+" + change;
         _timeline?.ShowDragReadout(this, e, change, details);
     }
 

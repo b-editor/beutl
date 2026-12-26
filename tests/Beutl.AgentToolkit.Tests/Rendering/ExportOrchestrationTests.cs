@@ -40,7 +40,12 @@ public sealed class ExportOrchestrationTests
             ChannelLayout = { Value = layout },
         };
 
-        using SceneComposer composer = ExportRendererFactory.CreateComposer(scene, TestFonts.Manager, new DecoderRegistry(new()), 44100);
+        using SceneComposer composer = ExportRendererFactory.CreateComposer(
+            scene,
+            TestFonts.Manager,
+            new DecoderRegistry(new()),
+            44100
+        );
 
         Assert.Multiple(() =>
         {
@@ -69,15 +74,25 @@ public sealed class ExportOrchestrationTests
             ChannelLayout = { Value = SpeakerLayout.Surround51 },
         };
         var exporter = new VideoExporter(new EncoderRegistration(encoder), new DecoderRegistry(new()));
-        var response = await exporter.ExportAsync(scene, Path.Combine(TestWorkspace.CreateDirectory(), "movie.layout-test"),
-            new Rational(30), 48000, 1, CancellationToken.None, TestFonts.Manager);
+        var response = await exporter.ExportAsync(
+            scene,
+            Path.Combine(TestWorkspace.CreateDirectory(), "movie.layout-test"),
+            new Rational(30),
+            48000,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
         Assert.That(response.AudioChannels, Is.EqualTo(scene.GetChannelLayout().ChannelCount));
     }
 
     [Test]
     public async Task Missing_encoder_surfaces_codec_unavailable()
     {
-        var exporter = new VideoExporter(new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), new DecoderRegistry(new()));
+        var exporter = new VideoExporter(
+            new EncoderRegistration(new ServiceCollection().BuildServiceProvider()),
+            new DecoderRegistry(new())
+        );
         var scene = new Scene(64, 64, "export") { Duration = { Value = MediaTime.FromSeconds(1) } };
 
         await Assert.ThrowsAsync<CodecUnavailableException>(async () =>
@@ -88,13 +103,18 @@ public sealed class ExportOrchestrationTests
                 44100,
                 1,
                 CancellationToken.None,
-                TestFonts.Manager));
+                TestFonts.Manager
+            )
+        );
     }
 
     [Test]
     public async Task Missing_ffmpeg_libraries_surface_codec_unavailable_without_starting_worker()
     {
-        var exporter = new VideoExporter(new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), new DecoderRegistry(new()));
+        var exporter = new VideoExporter(
+            new EncoderRegistration(new ServiceCollection().BuildServiceProvider()),
+            new DecoderRegistry(new())
+        );
         var scene = new Scene(64, 64, "export") { Duration = { Value = MediaTime.FromSeconds(1) } };
         FFmpegLibraryState.MarkMissing();
 
@@ -110,7 +130,9 @@ public sealed class ExportOrchestrationTests
                     44100,
                     1,
                     CancellationToken.None,
-                    TestFonts.Manager));
+                    TestFonts.Manager
+                )
+            );
         }
         finally
         {
@@ -129,7 +151,9 @@ public sealed class ExportOrchestrationTests
             {
                 token.ThrowIfCancellationRequested();
                 using Bitmap? bitmap = await frames.ReadNextFrame();
-                completedWasReportedBeforeReturn |= progress.Any(item => item.Total > 0 && item.Completed == item.Total);
+                completedWasReportedBeforeReturn |= progress.Any(item =>
+                    item.Total > 0 && item.Completed == item.Total
+                );
             }
             await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
         });
@@ -144,7 +168,8 @@ public sealed class ExportOrchestrationTests
             1,
             CancellationToken.None,
             TestFonts.Manager,
-            onProgress: (completed, total) => progress.Add((completed, total)));
+            onProgress: (completed, total) => progress.Add((completed, total))
+        );
 
         Assert.Multiple(() =>
         {
@@ -162,14 +187,18 @@ public sealed class ExportOrchestrationTests
         string directory = TestWorkspace.CreateDirectory();
         long framesSeen = -1;
         long samplesSeen = -1;
-        var encoder = new DelegateEncoder(".audio-only", async (controller, frames, samples, token) =>
-        {
-            framesSeen = frames.FrameCount;
-            samplesSeen = samples.SampleCount;
-            using Bitmap? frame = await frames.ReadNextFrame();
-            Assert.That(frame, Is.Null);
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
-        }, videoEnabled: false);
+        var encoder = new DelegateEncoder(
+            ".audio-only",
+            async (controller, frames, samples, token) =>
+            {
+                framesSeen = frames.FrameCount;
+                samplesSeen = samples.SampleCount;
+                using Bitmap? frame = await frames.ReadNextFrame();
+                Assert.That(frame, Is.Null);
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
+            },
+            videoEnabled: false
+        );
         var scene = new Scene(64, 64, "audio-only") { Duration = { Value = MediaTime.FromSeconds(0.1) } };
         _ = new Project { Items = { scene } };
         scene.Children.Add(CreateMissingVideoElement(directory));
@@ -182,7 +211,8 @@ public sealed class ExportOrchestrationTests
             44100,
             1,
             CancellationToken.None,
-            TestFonts.Manager);
+            TestFonts.Manager
+        );
 
         Assert.Multiple(() =>
         {
@@ -198,24 +228,45 @@ public sealed class ExportOrchestrationTests
     {
         string output = Path.Combine(TestWorkspace.CreateDirectory(), "sound.audio-progress");
         var progress = new List<(long Completed, long Total, bool Published)>();
-        var encoder = new DelegateEncoder(".audio-progress", async (controller, _, samples, token) =>
-        {
-            for (int block = 0; block < 4; block++)
+        var encoder = new DelegateEncoder(
+            ".audio-progress",
+            async (controller, _, samples, token) =>
             {
-                using AudioBuffer? audio = await samples.ReadNextSamples(4410);
-            }
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
-        }, videoEnabled: false);
+                for (int block = 0; block < 4; block++)
+                {
+                    using AudioBuffer? audio = await samples.ReadNextSamples(4410);
+                }
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
+            },
+            videoEnabled: false
+        );
         var exporter = new VideoExporter(new EncoderRegistration(encoder), new DecoderRegistry(new()));
         var scene = new Scene(64, 64, "audio-progress") { Duration = { Value = MediaTime.FromSeconds(0.4) } };
 
-        await exporter.ExportAsync(scene, output, new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager,
-            onProgress: (completed, total) => progress.Add((completed, total, File.Exists(output))));
+        await exporter.ExportAsync(
+            scene,
+            output,
+            new Rational(30, 1),
+            44100,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager,
+            onProgress: (completed, total) => progress.Add((completed, total, File.Exists(output)))
+        );
 
-        Assert.That(progress, Is.EqualTo(new[]
-        {
-            (100L, 400L, false), (200L, 400L, false), (300L, 400L, false), (399L, 400L, false), (400L, 400L, true)
-        }));
+        Assert.That(
+            progress,
+            Is.EqualTo(
+                new[]
+                {
+                    (100L, 400L, false),
+                    (200L, 400L, false),
+                    (300L, 400L, false),
+                    (399L, 400L, false),
+                    (400L, 400L, true),
+                }
+            )
+        );
     }
 
     [Test]
@@ -236,7 +287,9 @@ public sealed class ExportOrchestrationTests
                 44100,
                 1,
                 CancellationToken.None,
-                TestFonts.Manager));
+                TestFonts.Manager
+            )
+        );
     }
 
     // A scene that starts between two frames is exported from the frame the preview begins at (#6258), so the sound, its
@@ -246,13 +299,25 @@ public sealed class ExportOrchestrationTests
     {
         string output = Path.Combine(TestWorkspace.CreateDirectory(), "sound.audio-start");
         var progress = new List<long>();
-        var encoder = new DelegateEncoder(".audio-start", async (controller, _, _, token) =>
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token), videoEnabled: false);
+        var encoder = new DelegateEncoder(
+            ".audio-start",
+            async (controller, _, _, token) =>
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token),
+            videoEnabled: false
+        );
         var exporter = new VideoExporter(new EncoderRegistration(encoder), new DecoderRegistry(new()));
         var scene = CreateSceneFromBetweenFrames("audio-start", endFrame: 12);
 
-        ExportVideoResponse response = await exporter.ExportAsync(scene, output, new Rational(30, 1), 48000, 1,
-            CancellationToken.None, TestFonts.Manager, onProgress: (_, total) => progress.Add(total));
+        ExportVideoResponse response = await exporter.ExportAsync(
+            scene,
+            output,
+            new Rational(30, 1),
+            48000,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager,
+            onProgress: (_, total) => progress.Add(total)
+        );
 
         Assert.Multiple(() =>
         {
@@ -280,8 +345,15 @@ public sealed class ExportOrchestrationTests
         scene.Children.Add(element);
         var exporter = new VideoExporter(new EncoderRegistration(encoder), new DecoderRegistry(new()));
 
-        await exporter.ExportAsync(scene, Path.Combine(directory, "movie.before-start"), new Rational(30, 1), 44100, 1,
-            CancellationToken.None, TestFonts.Manager);
+        await exporter.ExportAsync(
+            scene,
+            Path.Combine(directory, "movie.before-start"),
+            new Rational(30, 1),
+            44100,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager
+        );
 
         Assert.That(framesSeen, Is.EqualTo(2));
     }
@@ -322,8 +394,9 @@ public sealed class ExportOrchestrationTests
             Assert.Ignore("AVFoundation is only registered on macOS.");
         }
 
-        IReadOnlyList<ControllableEncodingExtension> candidates =
-            new EncoderRegistration(new ServiceCollection().BuildServiceProvider()).FindAllForOutput("movie.mp4");
+        IReadOnlyList<ControllableEncodingExtension> candidates = new EncoderRegistration(
+            new ServiceCollection().BuildServiceProvider()
+        ).FindAllForOutput("movie.mp4");
 
         Assert.Multiple(() =>
         {
@@ -331,7 +404,8 @@ public sealed class ExportOrchestrationTests
             Assert.That(candidates[0], Is.InstanceOf<FFmpegHeadlessEncodingExtension>());
             Assert.That(
                 candidates.Any(encoder => encoder is Beutl.Extensions.AVFoundation.Encoding.AVFEncodingExtension),
-                Is.True);
+                Is.True
+            );
         });
     }
 
@@ -348,7 +422,10 @@ public sealed class ExportOrchestrationTests
             Assert.Ignore("An FFmpeg worker is present next to the test host; the fallback path is not exercised.");
         }
 
-        var exporter = new VideoExporter(new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), new DecoderRegistry(new()));
+        var exporter = new VideoExporter(
+            new EncoderRegistration(new ServiceCollection().BuildServiceProvider()),
+            new DecoderRegistry(new())
+        );
         var scene = new Scene(64, 64, "export") { Duration = { Value = MediaTime.FromSeconds(1) } };
         string output = Path.Combine(TestWorkspace.CreateDirectory(), "movie.mov");
 
@@ -357,7 +434,8 @@ public sealed class ExportOrchestrationTests
         ExportVideoResponse? response = null;
         try
         {
-            response = exporter.ExportAsync(
+            response = exporter
+                .ExportAsync(
                     scene,
                     output,
                     new Rational(30, 1),
@@ -365,14 +443,17 @@ public sealed class ExportOrchestrationTests
                     1,
                     CancellationToken.None,
                     TestFonts.Manager,
-                    crf: 28)
+                    crf: 28
+                )
                 .AsTask()
                 .GetAwaiter()
                 .GetResult();
         }
         catch (CodecUnavailableException)
         {
-            Assert.Fail("The FFmpeg worker being absent must fall through to AVFoundation, not surface codec_unavailable.");
+            Assert.Fail(
+                "The FFmpeg worker being absent must fall through to AVFoundation, not surface codec_unavailable."
+            );
         }
         catch (Exception ex)
         {
@@ -386,7 +467,8 @@ public sealed class ExportOrchestrationTests
             Assert.That(response!.Encoder, Is.EqualTo("AVFoundation"));
             Assert.That(
                 response.Warnings,
-                Has.Some.Contains("AVFoundation").And.Some.Contains("crf").And.Some.Contains("ignored"));
+                Has.Some.Contains("AVFoundation").And.Some.Contains("crf").And.Some.Contains("ignored")
+            );
         });
     }
 }

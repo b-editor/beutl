@@ -61,7 +61,8 @@ public sealed partial class Cone3D : Object3D
                 context: context,
                 value: _mesh,
                 field: ref _meshResource,
-                changed: ref changed);
+                changed: ref changed
+            );
             if (changed)
                 Version++;
         }

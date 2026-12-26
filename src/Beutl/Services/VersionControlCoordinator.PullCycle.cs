@@ -6,8 +6,7 @@ namespace Beutl.Services;
 
 internal partial class VersionControlCoordinator
 {
-    private const string PullProjectChangedMessage =
-        "The open project changed while the pull was being prepared.";
+    private const string PullProjectChangedMessage = "The open project changed while the pull was being prepared.";
 
     // With pushAdoption, the cycle only takes over a history another copy combined, as a push that
     // met it needs; any other preflight result comes back as Diverged without a transition. The push
@@ -15,15 +14,18 @@ internal partial class VersionControlCoordinator
     private async Task<RemoteOpResult> RunPullCycleAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken,
-        PushAdoption? pushAdoption = null)
+        PushAdoption? pushAdoption = null
+    )
     {
         CancellationTokenSource? confirmationCancellation = null;
         try
         {
-            confirmationCancellation =
-                CreateProjectServiceEpochCancellation(cancellationToken);
-            RemoteOpResult? preliminaryResult =
-                await RunPullPreflightCycleAsync(progress, pushAdoption is not null, confirmationCancellation.Token);
+            confirmationCancellation = CreateProjectServiceEpochCancellation(cancellationToken);
+            RemoteOpResult? preliminaryResult = await RunPullPreflightCycleAsync(
+                progress,
+                pushAdoption is not null,
+                confirmationCancellation.Token
+            );
             if (preliminaryResult is not null)
             {
                 return preliminaryResult;
@@ -36,23 +38,22 @@ internal partial class VersionControlCoordinator
         }
         catch (OperationCanceledException)
             when (confirmationCancellation?.IsCancellationRequested == true
-                  && !cancellationToken.IsCancellationRequested)
+                && !cancellationToken.IsCancellationRequested
+            )
         {
-            return new RemoteOpResult.Failed(
-                "The open project changed while the pull was awaiting confirmation.");
+            return new RemoteOpResult.Failed("The open project changed while the pull was awaiting confirmation.");
         }
         catch (ObjectDisposedException ex)
         {
             _logger.LogInformation(
                 ex,
-                "Skipped pull because its project/service epoch was unavailable before confirmation.");
+                "Skipped pull because its project/service epoch was unavailable before confirmation."
+            );
             return new RemoteOpResult.Failed(PullProjectChangedMessage);
         }
         catch (VersionControlLifecycleUnavailableException ex)
         {
-            _logger.LogInformation(
-                ex,
-                "Skipped pull because the project lifecycle changed before confirmation.");
+            _logger.LogInformation(ex, "Skipped pull because the project lifecycle changed before confirmation.");
             return new RemoteOpResult.Failed(PullProjectChangedMessage);
         }
         catch (InvalidOperationException ex) when (ex is not VersionControlConflictedException)
@@ -72,16 +73,12 @@ internal partial class VersionControlCoordinator
         }
         catch (ObjectDisposedException ex)
         {
-            _logger.LogInformation(
-                ex,
-                "Skipped pull because its backend retired after confirmation.");
+            _logger.LogInformation(ex, "Skipped pull because its backend retired after confirmation.");
             return new RemoteOpResult.Failed(PullProjectChangedMessage);
         }
         catch (VersionControlLifecycleUnavailableException ex)
         {
-            _logger.LogInformation(
-                ex,
-                "Skipped pull because the project lifecycle changed after confirmation.");
+            _logger.LogInformation(ex, "Skipped pull because the project lifecycle changed after confirmation.");
             return new RemoteOpResult.Failed(PullProjectChangedMessage);
         }
         catch (InvalidOperationException ex) when (ex is not VersionControlConflictedException)
@@ -99,11 +96,10 @@ internal partial class VersionControlCoordinator
     private async Task<RemoteOpResult?> RunPullPreflightCycleAsync(
         IProgress<string>? progress,
         bool adoptOnly,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        using OperationLease operation = await BeginOperationAsync(
-            cancellationToken,
-            lifecycle: true);
+        using OperationLease operation = await BeginOperationAsync(cancellationToken, lifecycle: true);
         IProjectVersionControlBackend ownedService = GetTrackedBackend();
         return await ExecuteExclusiveOnUiThreadAsync(
             ownedService,
@@ -112,27 +108,26 @@ internal partial class VersionControlCoordinator
                 WorkspaceStatus status = await service.GetStatusAsync(cancellationToken);
                 if (!EnsureRepositoryIsNotConflicted(status))
                 {
-                    return new RemoteOpResult.Failed(
-                        Strings.VersionControl_ConflictGuidance);
+                    return new RemoteOpResult.Failed(Strings.VersionControl_ConflictGuidance);
                 }
 
-                CheckedOutBranchTip originalHead =
-                    await service.GetCheckedOutBranchTipAsync(cancellationToken);
+                CheckedOutBranchTip originalHead = await service.GetCheckedOutBranchTipAsync(cancellationToken);
                 PullPreflightResult preflight = await service.PreflightPullAsync(
                     originalHead,
                     cancellationToken,
-                    progress);
+                    progress
+                );
                 if (adoptOnly && preflight.Adoption is null)
                 {
                     return NotAdoptable(preflight);
                 }
 
-                return preflight.Result is RemoteOpResult.Success
-                       && preflight.RequiresTransition
+                return preflight.Result is RemoteOpResult.Success && preflight.RequiresTransition
                     ? null
                     : preflight.Result;
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     // Like the restore and the branch switch, the pull takes its project transition before the operation
@@ -140,7 +135,8 @@ internal partial class VersionControlCoordinator
     private async Task<RemoteOpResult> RunPullMutationCycleAsync(
         IProgress<string>? progress,
         PushAdoption? pushAdoption,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ThrowIfOperationUnavailable(lifecycle: true);
         Project project = GetOpenProject();
@@ -148,12 +144,8 @@ internal partial class VersionControlCoordinator
         IProjectVersionControlBackend ownedService = GetTrackedBackend();
         cancellationToken.ThrowIfCancellationRequested();
         await using ProjectService.ProjectTransitionScope transition =
-            await _projectService.BeginVersionControlTransitionAsync(
-                this,
-                cancellationToken);
-        using OperationLease operation = await BeginOperationAsync(
-            cancellationToken,
-            lifecycle: true);
+            await _projectService.BeginVersionControlTransitionAsync(this, cancellationToken);
+        using OperationLease operation = await BeginOperationAsync(cancellationToken, lifecycle: true);
         using IDisposable? worktreeMutation = await TryBeginWorktreeMutationAsync(operation.CancellationToken);
         if (worktreeMutation is null)
         {
@@ -162,23 +154,25 @@ internal partial class VersionControlCoordinator
 
         try
         {
-            if (!IsTrackedProjectActive(project)
-                || !ReferenceEquals(_state.OwnedService, ownedService))
+            if (!IsTrackedProjectActive(project) || !ReferenceEquals(_state.OwnedService, ownedService))
             {
                 return new RemoteOpResult.Failed(PullProjectChangedMessage);
             }
 
             return await ExecuteExclusiveOnUiThreadAsync(
                 ownedService,
-                service => PullWithinTransactionAsync(
-                    service,
-                    project,
-                    projectFile,
-                    transition,
-                    progress,
-                    pushAdoption,
-                    cancellationToken),
-                cancellationToken);
+                service =>
+                    PullWithinTransactionAsync(
+                        service,
+                        project,
+                        projectFile,
+                        transition,
+                        progress,
+                        pushAdoption,
+                        cancellationToken
+                    ),
+                cancellationToken
+            );
         }
         finally
         {
@@ -193,7 +187,8 @@ internal partial class VersionControlCoordinator
         ProjectService.ProjectTransitionScope transition,
         IProgress<string>? progress,
         PushAdoption? pushAdoption,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (Workspace.FindOverlappingLoadedProject() is not null)
         {
@@ -205,8 +200,7 @@ internal partial class VersionControlCoordinator
         using IDisposable editorSuspension = Workspace.SuspendEditors();
         if (!await TrySaveOpenProjectAsync(project, cancellationToken))
         {
-            return new RemoteOpResult.Failed(
-                "The open project could not be saved before pulling.");
+            return new RemoteOpResult.Failed("The open project could not be saved before pulling.");
         }
 
         WorkspaceStatus status = await service.GetStatusAsync(cancellationToken);
@@ -215,12 +209,8 @@ internal partial class VersionControlCoordinator
             return new RemoteOpResult.Failed(Strings.VersionControl_ConflictGuidance);
         }
 
-        CheckedOutBranchTip originalHead =
-            await service.GetCheckedOutBranchTipAsync(cancellationToken);
-        PullPreflightResult preflight = await service.PreflightPullAsync(
-            originalHead,
-            cancellationToken,
-            progress);
+        CheckedOutBranchTip originalHead = await service.GetCheckedOutBranchTipAsync(cancellationToken);
+        PullPreflightResult preflight = await service.PreflightPullAsync(originalHead, cancellationToken, progress);
         if (preflight.Adoption is { } adoption)
         {
             return await AdoptCombinedHistoryWithinTransactionAsync(
@@ -230,7 +220,8 @@ internal partial class VersionControlCoordinator
                 transition,
                 progress,
                 pushAdoption,
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         if (pushAdoption is not null)
@@ -238,9 +229,11 @@ internal partial class VersionControlCoordinator
             return NotAdoptable(preflight);
         }
 
-        if (preflight.Result is not RemoteOpResult.Success
+        if (
+            preflight.Result is not RemoteOpResult.Success
             || !preflight.RequiresTransition
-            || preflight.UpstreamCommit is not { } upstreamCommit)
+            || preflight.UpstreamCommit is not { } upstreamCommit
+        )
         {
             return preflight.Result;
         }
@@ -251,7 +244,8 @@ internal partial class VersionControlCoordinator
             upstreamCommit,
             LfsPrefetchScope.RepositoryWide,
             cancellationToken,
-            progress);
+            progress
+        );
         using IDisposable presentation = Workspace.BeginLifecycleActivity(ProjectLifecycleActivity.ApplyingPull);
         try
         {
@@ -288,7 +282,9 @@ internal partial class VersionControlCoordinator
                     : string.Format(
                         Strings.VersionControl_RecoveryFailed,
                         VersionControlTabViewModel.GetRemoteResultMessage(result),
-                        GetErrorText(ex)));
+                        GetErrorText(ex)
+                    )
+            );
         }
 
         return result;

@@ -1,5 +1,4 @@
 ﻿using Microsoft.Extensions.Logging;
-
 using NuGet.Frameworks;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
@@ -23,7 +22,8 @@ public partial class PackageInstaller
         {
             using var reader = new PackageFolderReader(directory);
             PackageIdentity package = reader.GetIdentity();
-            if (!needed.Contains(package)) unnecessary.Add(package);
+            if (!needed.Contains(package))
+                unnecessary.Add(package);
         }
         return [.. unnecessary];
     }
@@ -70,7 +70,10 @@ public partial class PackageInstaller
         return size;
     }
 
-    public PackageCleanContext PrepareForClean(IEnumerable<PackageIdentity>? excludedPackages = null, CancellationToken cancellationToken = default)
+    public PackageCleanContext PrepareForClean(
+        IEnumerable<PackageIdentity>? excludedPackages = null,
+        CancellationToken cancellationToken = default
+    )
     {
         return TrackSyncOperation(() =>
         {
@@ -81,7 +84,8 @@ public partial class PackageInstaller
             if (IsRegistryIncompleteForClean(out PackageIdentity[] installed))
             {
                 _logger.LogWarning(
-                    "The installed package registry is empty or could not be restored; skipping clean to preserve extracted packages and their data.");
+                    "The installed package registry is empty or could not be restored; skipping clean to preserve extracted packages and their data."
+                );
                 return new PackageCleanContext([], 0) { RegistryUnavailable = true };
             }
 
@@ -91,7 +95,11 @@ public partial class PackageInstaller
 
             long size = MeasureInstalledSize(unnecessaryPackages);
 
-            _logger.LogInformation("Prepared for clean. Unnecessary packages: {PackageCount}, Total size: {TotalSize} bytes", unnecessaryPackages.Length, size);
+            _logger.LogInformation(
+                "Prepared for clean. Unnecessary packages: {PackageCount}, Total size: {TotalSize} bytes",
+                unnecessaryPackages.Length,
+                size
+            );
 
             return new PackageCleanContext(unnecessaryPackages, size) { RecheckDependencies = true };
         });
@@ -100,7 +108,8 @@ public partial class PackageInstaller
     public void Clean(
         PackageCleanContext context,
         IProgress<double> progress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         TrackSyncOperation(() =>
         {
@@ -109,27 +118,41 @@ public partial class PackageInstaller
             if (IsRegistryIncompleteForClean(out PackageIdentity[] installed))
             {
                 throw new InvalidOperationException(
-                    "Cannot clean packages because installedPackages.json is empty or could not be restored.");
+                    "Cannot clean packages because installedPackages.json is empty or could not be restored."
+                );
             }
 
             PackageIdentity[] unnecessary = context.RecheckDependencies
-                ? [.. context.UnnecessaryPackages.Except(GetRequiredPackages(installed), PackageIdentityComparer.Default)]
+                ?
+                [
+                    .. context.UnnecessaryPackages.Except(
+                        GetRequiredPackages(installed),
+                        PackageIdentityComparer.Default
+                    ),
+                ]
                 : context.UnnecessaryPackages;
             List<string> failedPackages = RemovePackageDirectories(
                 unnecessary,
                 installed,
                 context.SizeToBeReleased,
                 progress,
-                out long totalSize);
+                out long totalSize
+            );
             context.FailedPackages = failedPackages;
 
             if (failedPackages.Count > 0)
             {
-                _logger.LogWarning("Clean completed with failures. Failed packages: {FailedPackageCount}", failedPackages.Count);
+                _logger.LogWarning(
+                    "Clean completed with failures. Failed packages: {FailedPackageCount}",
+                    failedPackages.Count
+                );
             }
             else
             {
-                _logger.LogInformation("Clean completed successfully. Total size released: {TotalSize} bytes", totalSize);
+                _logger.LogInformation(
+                    "Clean completed successfully. Total size released: {TotalSize} bytes",
+                    totalSize
+                );
             }
         });
     }
@@ -139,9 +162,11 @@ public partial class PackageInstaller
     private bool IsRegistryIncompleteForClean(out PackageIdentity[] packages)
     {
         return !_installedPackageRepository.TryGetCompleteProfilePackages(out packages)
-            || (packages.Length == 0
+            || (
+                packages.Length == 0
                 && Directory.Exists(Helper.InstallPath)
-                && Directory.EnumerateDirectories(Helper.InstallPath).Any());
+                && Directory.EnumerateDirectories(Helper.InstallPath).Any()
+            );
     }
 
     // Returns the directories that could not be removed completely.
@@ -150,7 +175,8 @@ public partial class PackageInstaller
         IReadOnlyCollection<PackageIdentity> installedPackages,
         long sizeToBeReleased,
         IProgress<double> progress,
-        out long totalSize)
+        out long totalSize
+    )
     {
         var failedPackages = new List<string>();
         totalSize = 0;
@@ -193,7 +219,12 @@ public partial class PackageInstaller
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Failed to delete file: {FileName} in package: {PackageId}", Path.GetFileName(file), package.Id);
+                    _logger.LogError(
+                        ex,
+                        "Failed to delete file: {FileName} in package: {PackageId}",
+                        Path.GetFileName(file),
+                        package.Id
+                    );
                     hasAnyFailures = true;
                 }
 
@@ -206,7 +237,12 @@ public partial class PackageInstaller
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to delete package directory: {Directory} for package: {PackageId}", directory, package.Id);
+                _logger.LogError(
+                    ex,
+                    "Failed to delete package directory: {Directory} for package: {PackageId}",
+                    directory,
+                    package.Id
+                );
                 hasAnyFailures = true;
             }
 
@@ -223,25 +259,40 @@ public partial class PackageInstaller
 
     // False means repair/removal failed, not that no survivor exists. Do not turn a
     // failed restoration into an unconditional deletion of the surviving payload.
-    private bool TryRemovePackagePayload(IReadOnlyCollection<PackageIdentity> removedPackages,
-        IReadOnlyCollection<PackageIdentity> installedPackages, PackageIdentity package)
+    private bool TryRemovePackagePayload(
+        IReadOnlyCollection<PackageIdentity> removedPackages,
+        IReadOnlyCollection<PackageIdentity> installedPackages,
+        PackageIdentity package
+    )
     {
         try
         {
             PackageIdentity? survivor = installedPackages
-                .Where(other => StringComparer.OrdinalIgnoreCase.Equals(other.Id, package.Id)
-                    && !other.Equals(package) && !removedPackages.Contains(other))
+                .Where(other =>
+                    StringComparer.OrdinalIgnoreCase.Equals(other.Id, package.Id)
+                    && !other.Equals(package)
+                    && !removedPackages.Contains(other)
+                )
                 .OrderByDescending(other => other.Version)
                 .FirstOrDefault(other => Directory.Exists(Helper.ResolveInstalledDirectory(other)));
             if (survivor is null)
                 return UninstallDataPackage(package.Id);
 
-            string[] roots = [BeutlEnvironment.GetMaterialsDirectoryPath(), BeutlEnvironment.GetTemplatesDirectoryPath()];
-            if (roots.Select(root => ReadPayloadOwner(Path.Combine(root, package.Id)))
-                .Any(owner => owner is not null
-                    && StringComparer.OrdinalIgnoreCase.Equals(owner.Name, package.Id)
-                    && NuGetVersion.TryParse(owner.Version, out NuGetVersion? ownerVersion)
-                    && ownerVersion == package.Version))
+            string[] roots =
+            [
+                BeutlEnvironment.GetMaterialsDirectoryPath(),
+                BeutlEnvironment.GetTemplatesDirectoryPath(),
+            ];
+            if (
+                roots
+                    .Select(root => ReadPayloadOwner(Path.Combine(root, package.Id)))
+                    .Any(owner =>
+                        owner is not null
+                        && StringComparer.OrdinalIgnoreCase.Equals(owner.Name, package.Id)
+                        && NuGetVersion.TryParse(owner.Version, out NuGetVersion? ownerVersion)
+                        && ownerVersion == package.Version
+                    )
+            )
             {
                 string installed = Helper.ResolveInstalledDirectory(survivor);
                 using var reader = new PackageFolderReader(installed);

@@ -81,7 +81,7 @@ public sealed class ReadDocumentTests
         var scene = new Scene(320, 180, "off-frame-measure")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var plate = new RectShape
         {
@@ -96,7 +96,7 @@ public sealed class ReadDocumentTests
         var element = new Element
         {
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "element.belm"))
+            Uri = new Uri(Path.Combine(dir, "element.belm")),
         };
         element.AddObject(plate);
         scene.Children.Add(element);
@@ -106,7 +106,8 @@ public sealed class ReadDocumentTests
 
         ToolResult<ObjectBoundsMeasurementResponse> result = tools.MeasureObjectBounds(
             objectId: plate.Id.Value.ToString(),
-            timeSeconds: 0.0);
+            timeSeconds: 0.0
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ObjectBoundsMeasurement measured = result.Value!.Objects.Single();
@@ -147,12 +148,15 @@ public sealed class ReadDocumentTests
             AlignmentX = { Value = AlignmentX.Left },
             AlignmentY = { Value = AlignmentY.Top },
             Fill = { Value = null },
-            Pen = { Value = new Pen
+            Pen =
             {
-                Brush = { Value = Brushes.White },
-                Thickness = { Value = 46 },
-                StrokeCap = { Value = StrokeCap.Round },
-            } },
+                Value = new Pen
+                {
+                    Brush = { Value = Brushes.White },
+                    Thickness = { Value = 46 },
+                    StrokeCap = { Value = StrokeCap.Round },
+                },
+            },
         };
 
         ObjectBoundsMeasurement measured = MeasureShape(shape);
@@ -189,7 +193,7 @@ public sealed class ReadDocumentTests
         var scene = new Scene(1280, 720, "disabled-transform-measure")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var plate = new RectShape
         {
@@ -197,12 +201,15 @@ public sealed class ReadDocumentTests
             Width = { Value = 100 },
             Height = { Value = 100 },
             Fill = { Value = Brushes.White },
-            Transform = { Value = hasTransform ? new TranslateTransform(200, 0) { IsEnabled = { Value = false } } : null },
+            Transform =
+            {
+                Value = hasTransform ? new TranslateTransform(200, 0) { IsEnabled = { Value = false } } : null,
+            },
         };
         var element = new Element
         {
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "element.belm"))
+            Uri = new Uri(Path.Combine(dir, "element.belm")),
         };
         element.AddObject(plate);
         scene.Children.Add(element);
@@ -212,7 +219,8 @@ public sealed class ReadDocumentTests
 
         ToolResult<ObjectBoundsMeasurementResponse> result = tools.MeasureObjectBounds(
             objectId: plate.Id.Value.ToString(),
-            timeSeconds: 0.0);
+            timeSeconds: 0.0
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ObjectBoundsMeasurement measured = result.Value!.Objects.Single();
@@ -231,7 +239,7 @@ public sealed class ReadDocumentTests
         var scene = new Scene(320, 180, "nested-measure")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
         };
         var group = new DrawableGroup { Name = { Value = "wrapper" } };
         var nested = new TextBlock { Name = { Value = "nested" }, Text = { Value = "Hi" } };
@@ -239,7 +247,7 @@ public sealed class ReadDocumentTests
         var element = new Element
         {
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "element.belm"))
+            Uri = new Uri(Path.Combine(dir, "element.belm")),
         };
         element.AddObject(group);
         scene.Children.Add(element);
@@ -250,7 +258,8 @@ public sealed class ReadDocumentTests
         // A time filter must not turn "found but nested (unsupported)" into an empty, successful result.
         ToolResult<ObjectBoundsMeasurementResponse> result = tools.MeasureObjectBounds(
             objectId: nested.Id.Value.ToString(),
-            timeSeconds: 0.0);
+            timeSeconds: 0.0
+        );
 
         Assert.Multiple(() =>
         {
@@ -271,7 +280,10 @@ public sealed class ReadDocumentTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Value!.Examples, Is.Not.Empty);
-            Assert.That(result.Value.Examples.Select(example => example.Name), Has.None.StartsWith("create-empty-scene-"));
+            Assert.That(
+                result.Value.Examples.Select(example => example.Name),
+                Has.None.StartsWith("create-empty-scene-")
+            );
         });
     }
 
@@ -282,16 +294,21 @@ public sealed class ReadDocumentTests
 
         ToolResult<CapabilitySchema> result = tools.GetSchema(
             type: $"{nameof(TextBlock)}, {nameof(RectShape)}",
-            includeUsageHints: false);
+            includeUsageHints: false
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
             Assert.That(
                 result.Value!.Types.Select(type => type.Type),
-                Is.EquivalentTo(new[] { typeof(TextBlock).FullName, typeof(RectShape).FullName }));
+                Is.EquivalentTo(new[] { typeof(TextBlock).FullName, typeof(RectShape).FullName })
+            );
             Assert.That(result.Value.Types.SelectMany(type => type.Properties), Is.Not.Empty);
-            Assert.That(result.Value.Types.SelectMany(type => type.Properties).Where(property => property.UsageHint != null), Is.Empty);
+            Assert.That(
+                result.Value.Types.SelectMany(type => type.Properties).Where(property => property.UsageHint != null),
+                Is.Empty
+            );
         });
     }
 
@@ -303,8 +320,8 @@ public sealed class ReadDocumentTests
         ToolResult<CapabilitySchema> result = tools.GetSchema(type: $"{nameof(TextBlock)}, {nameof(RectShape)}");
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        string[] hints = result.Value!.Types
-            .SelectMany(type => type.Properties)
+        string[] hints = result
+            .Value!.Types.SelectMany(type => type.Properties)
             .Select(property => property.UsageHint)
             .OfType<string>()
             .ToArray();
@@ -321,12 +338,16 @@ public sealed class ReadDocumentTests
         var tools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager);
 
         ToolResult<CapabilitySchema> single = tools.GetSchema(type: nameof(TextBlock), includeExamples: true);
-        ToolResult<CapabilitySchema> list = tools.GetSchema(type: $"{nameof(RectShape)}, {nameof(TextBlock)}", includeExamples: true);
+        ToolResult<CapabilitySchema> list = tools.GetSchema(
+            type: $"{nameof(RectShape)}, {nameof(TextBlock)}",
+            includeExamples: true
+        );
 
         Assert.That(single.Value!.Examples, Is.Not.Empty);
         Assert.That(
             list.Value!.Examples.Select(example => example.Name),
-            Is.SupersetOf(single.Value.Examples.Select(example => example.Name)));
+            Is.SupersetOf(single.Value.Examples.Select(example => example.Name))
+        );
     }
 
     [Test]
@@ -339,7 +360,10 @@ public sealed class ReadDocumentTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(partly.Value!.Types.Select(type => type.Type), Is.EqualTo(new[] { typeof(TextBlock).FullName }));
+            Assert.That(
+                partly.Value!.Types.Select(type => type.Type),
+                Is.EqualTo(new[] { typeof(TextBlock).FullName })
+            );
             Assert.That(partly.Value.UnmatchedTypes, Is.EqualTo(new[] { "PerspectveCamera" }));
             Assert.That(fully.Value!.UnmatchedTypes, Is.Null);
         });
@@ -361,13 +385,28 @@ public sealed class ReadDocumentTests
             Assert.That(shape.Value!.Types.Select(type => type.Type), Does.Contain(typeof(RectShape).FullName));
             Assert.That(shape.Value.Types.Select(type => type.Type), Does.Contain(typeof(EllipseShape).FullName));
             Assert.That(text.IsSuccess, Is.True, text.Error?.Message);
-            Assert.That(text.Value!.Types.Select(type => type.Type), Is.EquivalentTo(new[] { typeof(TextBlock).FullName }));
+            Assert.That(
+                text.Value!.Types.Select(type => type.Type),
+                Is.EquivalentTo(new[] { typeof(TextBlock).FullName })
+            );
             Assert.That(textCategory.IsSuccess, Is.True, textCategory.Error?.Message);
-            Assert.That(textCategory.Value!.Types.Select(type => type.Type), Is.EquivalentTo(new[] { typeof(TextBlock).FullName }));
+            Assert.That(
+                textCategory.Value!.Types.Select(type => type.Type),
+                Is.EquivalentTo(new[] { typeof(TextBlock).FullName })
+            );
             Assert.That(transform.IsSuccess, Is.True, transform.Error?.Message);
-            Assert.That(transform.Value!.Types.Select(type => type.Type), Does.Contain(typeof(TransformGroup).FullName));
-            Assert.That(transform.Value.Types.Select(type => type.Type), Does.Contain(typeof(TranslateTransform).FullName));
-            Assert.That(transform.Value.Types.Select(type => type.Type), Does.Contain(typeof(RotationTransform).FullName));
+            Assert.That(
+                transform.Value!.Types.Select(type => type.Type),
+                Does.Contain(typeof(TransformGroup).FullName)
+            );
+            Assert.That(
+                transform.Value.Types.Select(type => type.Type),
+                Does.Contain(typeof(TranslateTransform).FullName)
+            );
+            Assert.That(
+                transform.Value.Types.Select(type => type.Type),
+                Does.Contain(typeof(RotationTransform).FullName)
+            );
             Assert.That(transform.Value.Types.Select(type => type.Type), Does.Contain(typeof(ScaleTransform).FullName));
         });
     }
@@ -408,7 +447,10 @@ public sealed class ReadDocumentTests
             Assert.That(defaultSchema.Value!.Types, Is.Not.Empty);
             Assert.That(defaultSchema.Value.Examples, Is.Empty);
             Assert.That(schemaWithExamples.IsSuccess, Is.True, schemaWithExamples.Error?.Message);
-            Assert.That(schemaWithExamples.Value!.Examples.Select(example => example.Name), Does.Contain("insert-new-animated-text-keyframes"));
+            Assert.That(
+                schemaWithExamples.Value!.Examples.Select(example => example.Name),
+                Does.Contain("insert-new-animated-text-keyframes")
+            );
         });
     }
 
@@ -422,9 +464,9 @@ public sealed class ReadDocumentTests
         ToolResult<ListExamplesResponse> structureList = tools.ListExamples(category: "structure");
         ToolResult<ListExamplesResponse> defaultMotionList = tools.ListExamples(category: "motion");
         ToolResult<ListExamplesResponse> motionList = tools.ListExamples(category: "motion", includeStarters: true);
-        string selectedName = list.Value!.Examples
-            .Single(example => example.Name == "create-empty-scene-split-screen-type-system")
-            .Name;
+        string selectedName = list.Value!.Examples.Single(example =>
+            example.Name == "create-empty-scene-split-screen-type-system"
+        ).Name;
         ToolResult<GetExamplesResponse> skeleton = tools.GetExamples(name: "insert-new-element-skeleton");
         ToolResult<GetExamplesResponse> defaultExamples = tools.GetExamples(category: "motion");
         ToolResult<GetExamplesResponse> selected = tools.GetExamples(name: selectedName);
@@ -435,13 +477,22 @@ public sealed class ReadDocumentTests
             Assert.That(defaultList.Value!.Examples.Count(example => example.Tags.Contains("empty-scene")), Is.Zero);
             Assert.That(defaultList.Value.SelectionHint, Does.Contain("hidden by default"));
             Assert.That(list.IsSuccess, Is.True, list.Error?.Message);
-            Assert.That(list.Value!.Examples.Count(example => example.Tags.Contains("empty-scene")), Is.GreaterThanOrEqualTo(3));
+            Assert.That(
+                list.Value!.Examples.Count(example => example.Tags.Contains("empty-scene")),
+                Is.GreaterThanOrEqualTo(3)
+            );
             Assert.That(list.Value.SelectionHint, Does.Contain("includeStarters=true"));
             Assert.That(structureList.IsSuccess, Is.True, structureList.Error?.Message);
-            Assert.That(structureList.Value!.Examples.Select(example => example.Name), Does.Contain("insert-new-element-skeleton"));
+            Assert.That(
+                structureList.Value!.Examples.Select(example => example.Name),
+                Does.Contain("insert-new-element-skeleton")
+            );
             Assert.That(skeleton.IsSuccess, Is.True, skeleton.Error?.Message);
             Assert.That(skeleton.Value!.Examples, Has.Count.EqualTo(1));
-            Assert.That(skeleton.Value.Examples.Single().Patch.ToJsonString(), Does.Contain("[Beutl.ProjectSystem]:Element"));
+            Assert.That(
+                skeleton.Value.Examples.Single().Patch.ToJsonString(),
+                Does.Contain("[Beutl.ProjectSystem]:Element")
+            );
             Assert.That(skeleton.Value.Examples.Single().Patch.ToJsonString(), Does.Contain("\"$type\""));
             Assert.That(defaultMotionList.IsSuccess, Is.True, defaultMotionList.Error?.Message);
             Assert.That(defaultMotionList.Value!.Examples, Is.Empty);
@@ -449,9 +500,18 @@ public sealed class ReadDocumentTests
             Assert.That(defaultExamples.Value!.Examples, Is.Empty);
             Assert.That(defaultExamples.Value.SelectionHint, Does.Contain("Full-scene starters are hidden by default"));
             Assert.That(motionList.IsSuccess, Is.True, motionList.Error?.Message);
-            Assert.That(motionList.Value!.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-liquid-gradient-system"));
-            Assert.That(motionList.Value.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-data-bar-dashboard"));
-            Assert.That(motionList.Value.Examples.Select(example => example.Name), Does.Contain("create-empty-scene-glitch-cutout-collage"));
+            Assert.That(
+                motionList.Value!.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-liquid-gradient-system")
+            );
+            Assert.That(
+                motionList.Value.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-data-bar-dashboard")
+            );
+            Assert.That(
+                motionList.Value.Examples.Select(example => example.Name),
+                Does.Contain("create-empty-scene-glitch-cutout-collage")
+            );
             Assert.That(selected.IsSuccess, Is.True, selected.Error?.Message);
             Assert.That(selected.Value!.Examples, Has.Count.EqualTo(1));
             Assert.That(selected.Value.Examples.Single().Name, Is.EqualTo(selectedName));
@@ -467,7 +527,7 @@ public sealed class ReadDocumentTests
         {
             ["title"] = "Patch title",
             ["durationSeconds"] = 5,
-            ["fps"] = 20
+            ["fps"] = 20,
         };
 
         ToolResult<ListCompositionsResponse> list = tools.ListCompositions(seed: "tool-seed");
@@ -476,13 +536,17 @@ public sealed class ReadDocumentTests
         ToolResult<RenderCompositionPatchResponse> render = tools.RenderCompositionPatch(
             name: "split-screen-type-system",
             inputProps: inputProps,
-            seed: "tool-seed");
+            seed: "tool-seed"
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(list.IsSuccess, Is.True, list.Error?.Message);
             Assert.That(list.Value!.Seed, Is.EqualTo("tool-seed"));
-            Assert.That(list.Value.Compositions.Select(composition => composition.Name), Does.Contain("split-screen-type-system"));
+            Assert.That(
+                list.Value.Compositions.Select(composition => composition.Name),
+                Does.Contain("split-screen-type-system")
+            );
             Assert.That(motionList.IsSuccess, Is.True, motionList.Error?.Message);
             Assert.That(motionList.Value!.Compositions, Has.Count.GreaterThanOrEqualTo(6));
             Assert.That(detail.IsSuccess, Is.True, detail.Error?.Message);
@@ -544,7 +608,8 @@ public sealed class ReadDocumentTests
             Assert.That(
                 effects.Value.Effects.Single(effect => effect.Name == "PixelSortEffect").Notes,
                 Has.Some.Contains("SwiftShader"),
-                "PixelSort should advertise the SwiftShader software fallback, not a hard GPU requirement.");
+                "PixelSort should advertise the SwiftShader software fallback, not a hard GPU requirement."
+            );
             Assert.That(recipes.IsSuccess, Is.True, recipes.Error?.Message);
             Assert.That(recipes.Value!.Recipes.Select(item => item.Name), Does.Contain("digital-glitch"));
             Assert.That(recipes.Value.Recipes.Select(item => item.Name), Does.Contain("effect-color-shift"));
@@ -560,9 +625,13 @@ public sealed class ReadDocumentTests
             Assert.That(shaderRecipe.IsSuccess, Is.True, shaderRecipe.Error?.Message);
             Assert.That(shaderRecipe.Value!.Recipe.EffectNames, Does.Contain("SKSLScriptEffect"));
             Assert.That(shaderRecipe.Value.Recipe.Patch.ToJsonString(), Does.Contain("uniform shader src"));
-            Assert.That(shaderRecipe.Value.Recipe.Notes.Any(note =>
-                note.Contains("Requires shader source", StringComparison.OrdinalIgnoreCase)
-                || note.Contains("validate_shader", StringComparison.OrdinalIgnoreCase)), Is.False);
+            Assert.That(
+                shaderRecipe.Value.Recipe.Notes.Any(note =>
+                    note.Contains("Requires shader source", StringComparison.OrdinalIgnoreCase)
+                    || note.Contains("validate_shader", StringComparison.OrdinalIgnoreCase)
+                ),
+                Is.False
+            );
         });
     }
 
@@ -573,7 +642,10 @@ public sealed class ReadDocumentTests
         const string validSksl = "half4 main(float2 fragCoord) { return half4(1); }";
 
         ToolResult<ValidateShaderResponse> ok = tools.ValidateShader("SKSLScriptEffect", validSksl);
-        ToolResult<ValidateShaderResponse> broken = tools.ValidateShader("SKSLScriptEffect", "half4 main(float2 p) { return notAColor; }");
+        ToolResult<ValidateShaderResponse> broken = tools.ValidateShader(
+            "SKSLScriptEffect",
+            "half4 main(float2 p) { return notAColor; }"
+        );
         ToolResult<ValidateShaderResponse> unknown = tools.ValidateShader("NotARealEffect", validSksl);
         ToolResult<ValidateShaderResponse> notScript = tools.ValidateShader("Blur", validSksl);
 
@@ -608,8 +680,11 @@ public sealed class ReadDocumentTests
         {
             Assert.That(ok.IsSuccess, Is.True, ok.Error?.Message);
             Assert.That(ok.Value!.Status, Is.EqualTo("compiled"));
-            Assert.That(unbound.Value!.Status, Is.EqualTo("failed"),
-                "A script the effect cannot bind must not report compiled, even with no graphics context.");
+            Assert.That(
+                unbound.Value!.Status,
+                Is.EqualTo("failed"),
+                "A script the effect cannot bind must not report compiled, even with no graphics context."
+            );
             Assert.That(unbound.Value.Error, Is.Not.Null.And.Not.Empty);
         });
     }
@@ -639,7 +714,10 @@ public sealed class ReadDocumentTests
             Assert.That(afterApplyList.IsSuccess, Is.True, afterApplyList.Error?.Message);
             Assert.That(firstList.Value!.Seed, Does.StartWith("session:"));
             Assert.That(sameList.Value!.Seed, Is.EqualTo(firstList.Value.Seed));
-            Assert.That(sameList.Value.Compositions.Select(composition => composition.Name), Is.EqualTo(firstList.Value.Compositions.Select(composition => composition.Name)));
+            Assert.That(
+                sameList.Value.Compositions.Select(composition => composition.Name),
+                Is.EqualTo(firstList.Value.Compositions.Select(composition => composition.Name))
+            );
             Assert.That(plan.Value!.Composition.Seed, Is.EqualTo(firstList.Value.Seed));
             Assert.That(plan.Value.Composition.Name, Is.EqualTo(selectedName));
             Assert.That(plan.Value.DetailedPlan, Is.Null);
@@ -682,17 +760,19 @@ public sealed class ReadDocumentTests
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(2) }
+            Length = { Value = MediaTime.FromSeconds(2) },
         };
         element.AddObject(new TextBlock { Text = { Value = "Scoped" } });
         element.Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"));
         scene.Children.Add(element);
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "sibling" },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
-        });
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "sibling" },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
+            }
+        );
 
         using var session = new AgentToolkitTestSession(scene);
         AgentSessionManager manager = session.CreateManager();
@@ -734,7 +814,7 @@ public sealed class ReadDocumentTests
         var scene = new Scene(1280, 720, "Summary")
         {
             Duration = { Value = MediaTime.FromSeconds(8) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
         };
         var element = new Element
         {
@@ -742,7 +822,7 @@ public sealed class ReadDocumentTests
             Start = { Value = MediaTime.FromSeconds(1) },
             Length = { Value = MediaTime.FromSeconds(4) },
             ZIndex = { Value = 3 },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
         };
         var text = new TextBlock
         {
@@ -752,19 +832,16 @@ public sealed class ReadDocumentTests
             FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur() } } },
             Transform =
             {
-                Value = new TransformGroup
-                {
-                    Children =
-                    {
-                        new TranslateTransform(20, 30),
-                        new RotationTransform(12)
-                    }
-                }
-            }
+                Value = new TransformGroup { Children = { new TranslateTransform(20, 30), new RotationTransform(12) } },
+            },
         };
         text.Opacity.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
-        ((TranslateTransform)((TransformGroup)text.Transform.Value!).Children[0]).X.SetKeyFrameAnimation(CreateFloatAnimation());
-        ((RotationTransform)((TransformGroup)text.Transform.Value!).Children[1]).Rotation.SetKeyFrameAnimation(CreateFloatAnimation());
+        ((TranslateTransform)((TransformGroup)text.Transform.Value!).Children[0]).X.SetKeyFrameAnimation(
+            CreateFloatAnimation()
+        );
+        ((RotationTransform)((TransformGroup)text.Transform.Value!).Children[1]).Rotation.SetKeyFrameAnimation(
+            CreateFloatAnimation()
+        );
         element.AddObject(text);
         scene.Children.Add(element);
 
@@ -802,20 +879,20 @@ public sealed class ReadDocumentTests
         {
             Start = { Value = MediaTime.FromSeconds(30) },
             Duration = { Value = MediaTime.FromSeconds(5) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
         };
         var element = new Element
         {
             Name = { Value = "Clip" },
             Start = { Value = MediaTime.FromSeconds(32) },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
         };
         var plate = new RoundedRectShape
         {
             Name = { Value = "Plate" },
             Width = { Value = 200 },
-            Height = { Value = 80 }
+            Height = { Value = 80 },
         };
         element.AddObject(plate);
         scene.Children.Add(element);
@@ -843,20 +920,20 @@ public sealed class ReadDocumentTests
         var scene = new Scene(1920, 1080, "Measure")
         {
             Duration = { Value = MediaTime.FromSeconds(5) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
         };
         var titleElement = new Element
         {
             Name = { Value = "Title element" },
             Length = { Value = MediaTime.FromSeconds(5) },
             ZIndex = { Value = 2 },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
         };
         var title = new TextBlock
         {
             Name = { Value = "Centered title" },
             Text = { Value = "Center" },
-            Size = { Value = 100 }
+            Size = { Value = 100 },
         };
         titleElement.AddObject(title);
         scene.Children.Add(titleElement);
@@ -866,14 +943,14 @@ public sealed class ReadDocumentTests
             Name = { Value = "Plate element" },
             Length = { Value = MediaTime.FromSeconds(5) },
             ZIndex = { Value = 1 },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
         };
         var plate = new RoundedRectShape
         {
             Name = { Value = "Offset plate" },
             Width = { Value = 200 },
             Height = { Value = 80 },
-            Transform = { Value = new TranslateTransform(120, -40) }
+            Transform = { Value = new TranslateTransform(120, -40) },
         };
         plateElement.AddObject(plate);
         scene.Children.Add(plateElement);
@@ -883,10 +960,17 @@ public sealed class ReadDocumentTests
         var tools = new QueryTools(manager, new SchemaGenerator(_library), TestFonts.Manager);
 
         ToolResult<ObjectBoundsMeasurementResponse> all = tools.MeasureObjectBounds(timeSeconds: 0);
-        ToolResult<ObjectBoundsMeasurementResponse> plateOnly = tools.MeasureObjectBounds(plate.Id.Value.ToString(), timeSeconds: 0);
+        ToolResult<ObjectBoundsMeasurementResponse> plateOnly = tools.MeasureObjectBounds(
+            plate.Id.Value.ToString(),
+            timeSeconds: 0
+        );
         ToolResult<ObjectBoundsMeasurementResponse> late = tools.MeasureObjectBounds(timeSeconds: 6);
-        ObjectBoundsMeasurement titleBounds = all.Value!.Objects.Single(item => item.ObjectId == title.Id.Value.ToString());
-        ObjectBoundsMeasurement plateBounds = all.Value.Objects.Single(item => item.ObjectId == plate.Id.Value.ToString());
+        ObjectBoundsMeasurement titleBounds = all.Value!.Objects.Single(item =>
+            item.ObjectId == title.Id.Value.ToString()
+        );
+        ObjectBoundsMeasurement plateBounds = all.Value.Objects.Single(item =>
+            item.ObjectId == plate.Id.Value.ToString()
+        );
 
         Assert.Multiple(() =>
         {
@@ -924,13 +1008,13 @@ public sealed class ReadDocumentTests
         var scene = new Scene(200, 200, "Measure effect")
         {
             Duration = { Value = MediaTime.FromSeconds(5) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
         };
         var element = new Element
         {
             Name = { Value = "Plate element" },
             Length = { Value = MediaTime.FromSeconds(5) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
         };
         var plate = new RoundedRectShape
         {
@@ -943,9 +1027,9 @@ public sealed class ReadDocumentTests
                 {
                     Position = { Value = new Point(10, 5) },
                     Sigma = { Value = new Size(3, 4) },
-                    Color = { Value = Colors.Black }
-                }
-            }
+                    Color = { Value = Colors.Black },
+                },
+            },
         };
         element.AddObject(plate);
         scene.Children.Add(element);
@@ -954,7 +1038,10 @@ public sealed class ReadDocumentTests
         AgentSessionManager manager = session.CreateManager();
         var tools = new QueryTools(manager, new SchemaGenerator(_library), TestFonts.Manager);
 
-        ToolResult<ObjectBoundsMeasurementResponse> result = tools.MeasureObjectBounds(plate.Id.Value.ToString(), timeSeconds: 0);
+        ToolResult<ObjectBoundsMeasurementResponse> result = tools.MeasureObjectBounds(
+            plate.Id.Value.ToString(),
+            timeSeconds: 0
+        );
         ObjectBoundsMeasurement bounds = result.Value!.Objects.Single();
 
         Assert.Multiple(() =>
@@ -977,14 +1064,14 @@ public sealed class ReadDocumentTests
         var scene = new Scene(320, 180, "graph-measure-node")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
         };
         NodeGraphDrawable drawable = BuildMeasureNodeGraphDrawable();
         var element = new Element
         {
             Name = { Value = "Graph element" },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
         };
         element.AddObject(drawable);
         scene.Children.Add(element);
@@ -995,7 +1082,8 @@ public sealed class ReadDocumentTests
 
         ToolResult<ObjectBoundsMeasurementResponse> result = tools.MeasureObjectBounds(
             objectId: drawable.Id.Value.ToString(),
-            timeSeconds: 0.0);
+            timeSeconds: 0.0
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ObjectBoundsMeasurement measured = result.Value!.Objects.Single();
@@ -1056,23 +1144,20 @@ public sealed class ReadDocumentTests
         var scene = new Scene(1280, 720, "Fallback summary")
         {
             Duration = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.scene")),
         };
         var element = new Element
         {
             Name = { Value = "Fallback element" },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.belm")),
         };
         var fallback = new FallbackEngineObject
         {
             Name = { Value = "Fallback rect" },
             Reason = FallbackReason.DeserializationFailed,
             ErrorMessage = "Width: The JSON value could not be converted.",
-            Json = new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape))
-            }
+            Json = new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)) },
         };
         element.AddObject(fallback);
         scene.Children.Add(element);
@@ -1089,7 +1174,10 @@ public sealed class ReadDocumentTests
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(objectSummary.IsFallback, Is.True);
             Assert.That(objectSummary.FallbackReason, Is.EqualTo(nameof(FallbackReason.DeserializationFailed)));
-            Assert.That(objectSummary.FallbackTypeName, Is.EqualTo(IdentityHelper.WriteDiscriminator(typeof(RectShape))));
+            Assert.That(
+                objectSummary.FallbackTypeName,
+                Is.EqualTo(IdentityHelper.WriteDiscriminator(typeof(RectShape)))
+            );
             Assert.That(objectSummary.FallbackMessage, Does.Contain("Width"));
         });
     }
@@ -1167,17 +1255,19 @@ public sealed class ReadDocumentTests
             {
                 KeyTime = { Value = MediaTime.Zero },
                 Value = { Value = 0 },
-                Easing = { Value = new LinearEasing() }
+                Easing = { Value = new LinearEasing() },
             },
-            out _);
+            out _
+        );
         animation.KeyFrames.Add(
             new KeyFrame<float>
             {
                 KeyTime = { Value = MediaTime.FromSeconds(1) },
                 Value = { Value = 1 },
-                Easing = { Value = new SineEaseOut() }
+                Easing = { Value = new SineEaseOut() },
             },
-            out _);
+            out _
+        );
         return animation;
     }
 }

@@ -30,8 +30,7 @@ public class ElementAttributeServiceTests
         _harness.Dispose();
     }
 
-    private Element AddElement(bool isEnabled = true)
-        => _harness.AddElement(isEnabled);
+    private Element AddElement(bool isEnabled = true) => _harness.AddElement(isEnabled);
 
     [Test]
     public void Constructor_NullHistoryManager_Throws()

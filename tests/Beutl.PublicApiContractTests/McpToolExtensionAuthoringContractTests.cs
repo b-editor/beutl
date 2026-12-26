@@ -15,7 +15,8 @@ public sealed class McpToolExtensionAuthoringContractTests
 
         McpToolResult result = await extension.InvokeAsync(
             new McpToolCall("vendor.upper", arguments.RootElement, null, new Services()),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -48,7 +49,10 @@ public sealed class McpToolExtensionAuthoringContractTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(new ExtensionDescriptor(id, "Vendor.Tools").PackageId, Is.Null);
-            Assert.That(new ExtensionDescriptor(id, "Vendor.Tools") { PackageId = "Vendor.Package" }.PackageId, Is.EqualTo("Vendor.Package"));
+            Assert.That(
+                new ExtensionDescriptor(id, "Vendor.Tools") { PackageId = "Vendor.Package" }.PackageId,
+                Is.EqualTo("Vendor.Package")
+            );
         }
     }
 
@@ -78,7 +82,9 @@ public sealed class McpToolExtensionAuthoringContractTests
     {
         using JsonDocument schema = JsonDocument.Parse(json);
 
-        Assert.Throws<ArgumentException>(() => _ = new McpToolDefinition("vendor.tool", "Description.", schema.RootElement));
+        Assert.Throws<ArgumentException>(() =>
+            _ = new McpToolDefinition("vendor.tool", "Description.", schema.RootElement)
+        );
     }
 
     [Test]
@@ -93,7 +99,8 @@ public sealed class McpToolExtensionAuthoringContractTests
             Assert.That(definition.InputSchema.GetProperty("properties").TryGetProperty("a", out _), Is.True);
             Assert.That(
                 new McpToolDefinition("vendor.empty", "Description.").InputSchema.GetProperty("type").GetString(),
-                Is.EqualTo("object"));
+                Is.EqualTo("object")
+            );
         }
     }
 
@@ -115,24 +122,24 @@ public sealed class McpToolExtensionAuthoringContractTests
             Assert.That(array.StructuredContent, Is.Null);
             Assert.That(((McpTextContent)japanese.Content.Single()).Text, Is.EqualTo("{\"text\":\"字幕　😀\"}"));
             Assert.That(((McpTextContent)array.Content.Single()).Text, Is.EqualTo("[1,2]"));
-            Assert.Throws<ArgumentException>(() => _ = new McpToolResult(
-                [], JsonSerializer.SerializeToElement(1)));
+            Assert.Throws<ArgumentException>(() => _ = new McpToolResult([], JsonSerializer.SerializeToElement(1)));
         }
     }
 
     [Test]
     public void Calls_RequireObjectArguments()
     {
-        Assert.Throws<ArgumentException>(() => _ = new McpToolCall(
-            "vendor.tool", JsonSerializer.SerializeToElement(1), null, new Services()));
+        Assert.Throws<ArgumentException>(() =>
+            _ = new McpToolCall("vendor.tool", JsonSerializer.SerializeToElement(1), null, new Services())
+        );
     }
 
     private sealed class UndescribedToolExtension : McpToolExtension
     {
         public override IReadOnlyList<McpToolDefinition> Tools { get; } = [];
 
-        public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
-            => new(McpToolResult.Text("done"));
+        public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken) =>
+            new(McpToolResult.Text("done"));
     }
 
     private sealed class PluginToolExtension : McpToolExtension
@@ -144,16 +151,21 @@ public sealed class McpToolExtensionAuthoringContractTests
             new McpToolDefinition(
                 "vendor.upper",
                 "Converts text to upper case.",
-                JsonDocument.Parse("""{"type":"object","properties":{"text":{"type":"string"}}}""").RootElement)
+                JsonDocument.Parse("""{"type":"object","properties":{"text":{"type":"string"}}}""").RootElement
+            )
             {
-                ReadOnlyHint = true
-            }
+                ReadOnlyHint = true,
+            },
         ];
 
         public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
         {
             string text = call.Arguments.GetProperty("text").GetString()!.ToUpperInvariant();
-            return new(McpToolResult.Json(JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["text"] = text })));
+            return new(
+                McpToolResult.Json(
+                    JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["text"] = text })
+                )
+            );
         }
     }
 

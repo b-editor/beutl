@@ -19,9 +19,7 @@ public sealed class FFmpegEncodingScaleTests
         if (!FFmpegWorkerProcess.IsWorkerAvailable(AppContext.BaseDirectory))
             Assert.Ignore("FFmpeg worker binary not present in the test output; skipping.");
 
-        string outputPath = Path.Combine(
-            TestContext.CurrentContext.WorkDirectory,
-            $"{Guid.NewGuid():N}.mp4");
+        string outputPath = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.mp4");
 
         var controller = new FFmpegEncodingControllerProxy(outputPath, new FFmpegEncodingSettings());
         controller.VideoSettings.SourceSize.Value = new PixelSize(64, 48);
@@ -41,14 +39,22 @@ public sealed class FFmpegEncodingScaleTests
             Assert.Ignore($"FFmpeg natives unavailable ({ex.Message}); skipping.");
         }
 
-        using MediaReader? reader = new FFmpegDecoderInfo(new FFmpegDecodingSettings())
-            .Open(outputPath, new MediaOptions(MediaMode.Video));
+        using MediaReader? reader = new FFmpegDecoderInfo(new FFmpegDecodingSettings()).Open(
+            outputPath,
+            new MediaOptions(MediaMode.Video)
+        );
         Assert.That(reader, Is.Not.Null);
         Assert.That(reader!.VideoInfo.FrameSize, Is.EqualTo(new PixelSize(32, 24)));
         Assert.That(reader.ReadVideo(0, out Ref<Bitmap>? frame), Is.True);
 
         using (frame)
-        using (Bitmap srgb = frame!.Value.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb))
+        using (
+            Bitmap srgb = frame!.Value.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            )
+        )
         {
             Assert.Multiple(() =>
             {
@@ -132,9 +138,7 @@ public sealed class FFmpegEncodingScaleTests
             return ValueTask.FromResult<Bitmap?>(bitmap);
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private sealed class SilentSampleProvider : ISampleProvider
@@ -150,8 +154,6 @@ public sealed class FFmpegEncodingScaleTests
             return ValueTask.FromResult<AudioBuffer?>(null);
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

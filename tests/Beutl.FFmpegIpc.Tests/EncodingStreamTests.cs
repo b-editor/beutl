@@ -60,10 +60,13 @@ public class EncodingStreamTests
         {
             await controller.Encode(frames, samples, CancellationToken.None);
 
-            var streams = FFmpegWorkerRequests.Send<OpenFileRequest, OpenFileResponse>(connection,
-                MessageType.OpenFile, MessageType.OpenFileResult,
+            var streams = FFmpegWorkerRequests.Send<OpenFileRequest, OpenFileResponse>(
+                connection,
+                MessageType.OpenFile,
+                MessageType.OpenFileResult,
                 new OpenFileRequest { FilePath = path, StreamsToLoad = (int)MediaMode.AudioVideo },
-                FFmpegWorkerRequests.DefaultTimeout);
+                FFmpegWorkerRequests.DefaultTimeout
+            );
             await FFmpegWorkerRequests.CloseReader(connection, streams.ReaderId, FFmpegWorkerRequests.DefaultTimeout);
             Assert.Multiple(() =>
             {
@@ -103,7 +106,10 @@ public class EncodingStreamTests
     {
         public long FrameCount => 0;
         public Rational FrameRate => new(0, 1);
-        public ValueTask<Bitmap?> ReadNextFrame() => throw new AssertionException("An audio-only export must not ask for a frame.");
+
+        public ValueTask<Bitmap?> ReadNextFrame() =>
+            throw new AssertionException("An audio-only export must not ask for a frame.");
+
         public void Dispose() { }
     }
 

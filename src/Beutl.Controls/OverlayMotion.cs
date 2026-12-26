@@ -13,7 +13,9 @@ public static partial class OverlayMotion
 
     static OverlayMotion()
     {
-        IsOpenProperty.Changed.AddClassHandler<Control>((overlay, e) => OnIsOpenChanged(overlay, e.GetNewValue<bool>()));
+        IsOpenProperty.Changed.AddClassHandler<Control>(
+            (overlay, e) => OnIsOpenChanged(overlay, e.GetNewValue<bool>())
+        );
     }
 
     [GeneratedAttachedProperty]
@@ -36,31 +38,39 @@ public static partial class OverlayMotion
                 return;
             }
 
-            ScaleTransform? grow = surface is { RenderTransform: null or ScaleTransform } && !UiMotion.IsReduced(overlay)
-                ? new ScaleTransform(SurfaceStartScale, SurfaceStartScale)
-                : null;
-            if (grow != null) surface!.RenderTransform = grow;
+            ScaleTransform? grow =
+                surface is { RenderTransform: null or ScaleTransform } && !UiMotion.IsReduced(overlay)
+                    ? new ScaleTransform(SurfaceStartScale, SurfaceStartScale)
+                    : null;
+            if (grow != null)
+                surface!.RenderTransform = grow;
             overlay.Opacity = 0;
 
-            UiMotion.Run(overlay, UiMotion.Normal, progress =>
-            {
-                overlay.Opacity = progress;
-                if (grow != null && ReferenceEquals(surface!.RenderTransform, grow))
+            UiMotion.Run(
+                overlay,
+                UiMotion.Normal,
+                progress =>
                 {
-                    double scale = SurfaceStartScale + (1 - SurfaceStartScale) * progress;
-                    grow.ScaleX = scale;
-                    grow.ScaleY = scale;
+                    overlay.Opacity = progress;
+                    if (grow != null && ReferenceEquals(surface!.RenderTransform, grow))
+                    {
+                        double scale = SurfaceStartScale + (1 - SurfaceStartScale) * progress;
+                        grow.ScaleX = scale;
+                        grow.ScaleY = scale;
+                    }
+                },
+                () =>
+                {
+                    if (grow != null && ReferenceEquals(surface!.RenderTransform, grow))
+                        surface.RenderTransform = null;
                 }
-            }, () =>
-            {
-                if (grow != null && ReferenceEquals(surface!.RenderTransform, grow))
-                    surface.RenderTransform = null;
-            });
+            );
         }
         else
         {
             UiMotion.Cancel(overlay);
-            if (surface?.RenderTransform is ScaleTransform) surface.RenderTransform = null;
+            if (surface?.RenderTransform is ScaleTransform)
+                surface.RenderTransform = null;
             overlay.IsVisible = false;
             overlay.Opacity = 1;
         }

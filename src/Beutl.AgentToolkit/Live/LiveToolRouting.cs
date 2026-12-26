@@ -12,27 +12,33 @@ public static class LiveToolRouting
     // An instanceId is a GUID in "N" form, and list_instances never takes one.
     public static bool TryGetInstanceId(string toolName, JsonElement id, [NotNullWhen(true)] out string? instanceId)
     {
-        instanceId = toolName != LiveMcpBroker.ListInstancesToolName
-                     && id.ValueKind == JsonValueKind.String
-                     && Guid.TryParseExact(id.GetString(), "N", out _)
-            ? id.GetString()
-            : null;
+        instanceId =
+            toolName != LiveMcpBroker.ListInstancesToolName
+            && id.ValueKind == JsonValueKind.String
+            && Guid.TryParseExact(id.GetString(), "N", out _)
+                ? id.GetString()
+                : null;
         return instanceId is not null;
     }
 
     public static CallToolRequestParams WithArguments(
-        CallToolRequestParams request, IDictionary<string, JsonElement> arguments)
-        => new()
+        CallToolRequestParams request,
+        IDictionary<string, JsonElement> arguments
+    ) =>
+        new()
         {
             Name = request.Name,
             Arguments = arguments,
             Meta = request.Meta,
             InputResponses = request.InputResponses,
-            RequestState = request.RequestState
+            RequestState = request.RequestState,
         };
 
     public static CallToolRequestParams WithoutArgument(
-        CallToolRequestParams request, IDictionary<string, JsonElement> arguments, string name)
+        CallToolRequestParams request,
+        IDictionary<string, JsonElement> arguments,
+        string name
+    )
     {
         var forwarded = new Dictionary<string, JsonElement>(arguments, StringComparer.Ordinal);
         forwarded.Remove(name);
@@ -62,7 +68,10 @@ public static class LiveToolRouting
         }
     }
 
-    public static AgentHostInstanceInfo[] OrderByProcess(IEnumerable<AgentHostInstanceInfo?> infos)
-        => infos.OfType<AgentHostInstanceInfo>()
-            .OrderBy(info => info.ProcessId).ThenBy(info => info.InstanceId, StringComparer.Ordinal).ToArray();
+    public static AgentHostInstanceInfo[] OrderByProcess(IEnumerable<AgentHostInstanceInfo?> infos) =>
+        infos
+            .OfType<AgentHostInstanceInfo>()
+            .OrderBy(info => info.ProcessId)
+            .ThenBy(info => info.InstanceId, StringComparer.Ordinal)
+            .ToArray();
 }

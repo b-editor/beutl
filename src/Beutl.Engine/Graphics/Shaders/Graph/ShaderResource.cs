@@ -29,7 +29,8 @@ public readonly record struct SamplerState(
     SamplerFilter MinFilter,
     SamplerFilter MagFilter,
     SamplerAddressMode AddressU,
-    SamplerAddressMode AddressV)
+    SamplerAddressMode AddressV
+)
 {
     public SamplerAddressMode AddressW { get; init; } = AddressU;
     public SamplerFilter MipmapFilter { get; init; } = MinFilter;
@@ -37,17 +38,24 @@ public readonly record struct SamplerState(
     public float MaxLod { get; init; } = 1000;
     public CompareFunction? Compare { get; init; }
 
-    public static SamplerState LinearTransparent => new(
-        SamplerFilter.Linear, SamplerFilter.Linear,
-        SamplerAddressMode.ClampToBorder, SamplerAddressMode.ClampToBorder);
+    public static SamplerState LinearTransparent =>
+        new(
+            SamplerFilter.Linear,
+            SamplerFilter.Linear,
+            SamplerAddressMode.ClampToBorder,
+            SamplerAddressMode.ClampToBorder
+        );
 
-    public static SamplerState LinearClamp => new(
-        SamplerFilter.Linear, SamplerFilter.Linear,
-        SamplerAddressMode.ClampToEdge, SamplerAddressMode.ClampToEdge);
+    public static SamplerState LinearClamp =>
+        new(SamplerFilter.Linear, SamplerFilter.Linear, SamplerAddressMode.ClampToEdge, SamplerAddressMode.ClampToEdge);
 
-    public static SamplerState NearestClamp => new(
-        SamplerFilter.Nearest, SamplerFilter.Nearest,
-        SamplerAddressMode.ClampToEdge, SamplerAddressMode.ClampToEdge);
+    public static SamplerState NearestClamp =>
+        new(
+            SamplerFilter.Nearest,
+            SamplerFilter.Nearest,
+            SamplerAddressMode.ClampToEdge,
+            SamplerAddressMode.ClampToEdge
+        );
 }
 
 /// <summary>Immutable blending configuration for the color attachments of a graphics pass.</summary>
@@ -58,13 +66,22 @@ public readonly record struct BlendState(
     BlendOp ColorOperation,
     BlendFactor SourceAlpha,
     BlendFactor DestinationAlpha,
-    BlendOp AlphaOperation)
+    BlendOp AlphaOperation
+)
 {
-    public static BlendState Replace => new(false, BlendFactor.One, BlendFactor.Zero, BlendOp.Add,
-        BlendFactor.One, BlendFactor.Zero, BlendOp.Add);
+    public static BlendState Replace =>
+        new(false, BlendFactor.One, BlendFactor.Zero, BlendOp.Add, BlendFactor.One, BlendFactor.Zero, BlendOp.Add);
 
-    public static BlendState PremultipliedAlpha => new(true, BlendFactor.One, BlendFactor.OneMinusSrcAlpha,
-        BlendOp.Add, BlendFactor.One, BlendFactor.OneMinusSrcAlpha, BlendOp.Add);
+    public static BlendState PremultipliedAlpha =>
+        new(
+            true,
+            BlendFactor.One,
+            BlendFactor.OneMinusSrcAlpha,
+            BlendOp.Add,
+            BlendFactor.One,
+            BlendFactor.OneMinusSrcAlpha,
+            BlendOp.Add
+        );
 
     internal PipelineOptions ToPipelineOptions()
     {
@@ -100,9 +117,20 @@ public sealed class ShaderImage : ShaderResource
 {
     private ShaderImage? _rasterSource;
 
-    internal ShaderImage(object owner, int id, string name, TextureFormat format,
-        ShaderImage? like, Rect? bounds, float padding, float resolutionScale,
-        ImageDescription? description = null, ShaderImage? root = null, int baseMip = 0, int baseLayer = 0)
+    internal ShaderImage(
+        object owner,
+        int id,
+        string name,
+        TextureFormat format,
+        ShaderImage? like,
+        Rect? bounds,
+        float padding,
+        float resolutionScale,
+        ImageDescription? description = null,
+        ShaderImage? root = null,
+        int baseMip = 0,
+        int baseLayer = 0
+    )
         : base(owner, id, name)
     {
         Format = format;
@@ -143,17 +171,22 @@ public sealed class ShaderImage : ShaderResource
         get
         {
             for (int mip = BaseMipLevel; mip < BaseMipLevel + MipLevels; mip++)
-                for (int layer = BaseArrayLayer; layer < BaseArrayLayer + ArrayLayers; layer++)
-                {
-                    yield return (Root.Id, mip, layer, Format.IsDepthFormat() ? 1 : 0);
-                    if (Format.HasStencil()) yield return (Root.Id, mip, layer, 2);
-                }
+            for (int layer = BaseArrayLayer; layer < BaseArrayLayer + ArrayLayers; layer++)
+            {
+                yield return (Root.Id, mip, layer, Format.IsDepthFormat() ? 1 : 0);
+                if (Format.HasStencil())
+                    yield return (Root.Id, mip, layer, 2);
+            }
         }
     }
 
-    internal bool Overlaps(ShaderImage other) => ReferenceEquals(Root, other.Root)
-        && BaseMipLevel < other.BaseMipLevel + other.MipLevels && other.BaseMipLevel < BaseMipLevel + MipLevels
-        && BaseArrayLayer < other.BaseArrayLayer + other.ArrayLayers && other.BaseArrayLayer < BaseArrayLayer + ArrayLayers;
+    internal bool Overlaps(ShaderImage other) =>
+        ReferenceEquals(Root, other.Root)
+        && BaseMipLevel < other.BaseMipLevel + other.MipLevels
+        && other.BaseMipLevel < BaseMipLevel + MipLevels
+        && BaseArrayLayer < other.BaseArrayLayer + other.ArrayLayers
+        && other.BaseArrayLayer < BaseArrayLayer + ArrayLayers;
+
     internal ShaderImage? Like { get; }
 
     // Kept at the end of any chain, so images that each take after the last stay one step from the frame they share.
@@ -167,11 +200,12 @@ public sealed class ShaderImage : ShaderResource
     internal ShaderImage RasterRoot => _rasterSource ?? this;
 
     /// <summary>The fixed description, or a single 2D texel extent of <paramref name="size"/> in this format.</summary>
-    internal ImageDescription DescriptionFor(PixelSize size)
-        => Description ?? new(ImageKind.Image2D, size.Width, size.Height, Format);
+    internal ImageDescription DescriptionFor(PixelSize size) =>
+        Description ?? new(ImageKind.Image2D, size.Width, size.Height, Format);
 
     internal Rect? ExplicitBounds { get; }
     internal float Padding { get; }
+
     // Built-in radial sampling records affine extents around one origin for the complete input group.
     internal ImmutableArray<Matrix> BoundsTransforms { get; set; } = [];
     internal RelativePoint BoundsOrigin { get; set; } = RelativePoint.Center;
@@ -181,7 +215,8 @@ public sealed class ShaderImage : ShaderResource
 
     internal Rect ResolveBounds(Rect sourceBounds, Rect? referenceBounds = null)
     {
-        Rect bounds = IsInput ? sourceBounds
+        Rect bounds =
+            IsInput ? sourceBounds
             : BoundsFromGroup ? referenceBounds ?? sourceBounds
             : (ExplicitBounds ?? Like!.ResolveBounds(sourceBounds, referenceBounds)).Inflate(Padding);
         if (BoundsTransforms.IsEmpty || bounds.IsEmpty)

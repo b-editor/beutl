@@ -23,10 +23,7 @@ public class CustomOperationTests
         Action apply = () => { };
         Action revert = () => { };
 
-        var operation = new CustomOperation(apply, revert)
-        {
-            SequenceNumber = 1
-        };
+        var operation = new CustomOperation(apply, revert) { SequenceNumber = 1 };
 
         Assert.That(operation, Is.Not.Null);
         Assert.That(operation.SequenceNumber, Is.EqualTo(1));
@@ -38,7 +35,8 @@ public class CustomOperationTests
         Action revert = () => { };
 
         var exception = Assert.Throws<ArgumentNullException>(() =>
-            new CustomOperation(null!, revert) { SequenceNumber = 1 });
+            new CustomOperation(null!, revert) { SequenceNumber = 1 }
+        );
 
         Assert.That(exception!.ParamName, Is.EqualTo("apply"));
     }
@@ -49,7 +47,8 @@ public class CustomOperationTests
         Action apply = () => { };
 
         var exception = Assert.Throws<ArgumentNullException>(() =>
-            new CustomOperation(apply, null!) { SequenceNumber = 1 });
+            new CustomOperation(apply, null!) { SequenceNumber = 1 }
+        );
 
         Assert.That(exception!.ParamName, Is.EqualTo("revert"));
     }
@@ -62,12 +61,7 @@ public class CustomOperationTests
     public void ApplyThenRevert_ShouldRestoreOriginalState()
     {
         _root.Value = 50;
-        var operation = new CustomOperation(
-            () => _root.Value = 200,
-            () => _root.Value = 50)
-        {
-            SequenceNumber = 1
-        };
+        var operation = new CustomOperation(() => _root.Value = 200, () => _root.Value = 50) { SequenceNumber = 1 };
 
         operation.Apply();
         Assert.That(_root.Value, Is.EqualTo(200));
@@ -83,32 +77,26 @@ public class CustomOperationTests
     [Test]
     public void Create_ShouldThrowArgumentNullException_WhenDoActionIsNull()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            CustomOperation.Create(null!, () => { }, _sequenceGenerator));
+        Assert.Throws<ArgumentNullException>(() => CustomOperation.Create(null!, () => { }, _sequenceGenerator));
     }
 
     [Test]
     public void Create_ShouldThrowArgumentNullException_WhenUndoActionIsNull()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            CustomOperation.Create(() => { }, null!, _sequenceGenerator));
+        Assert.Throws<ArgumentNullException>(() => CustomOperation.Create(() => { }, null!, _sequenceGenerator));
     }
 
     [Test]
     public void Create_ShouldThrowArgumentNullException_WhenSequenceGeneratorIsNull()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            CustomOperation.Create(() => { }, () => { }, null!));
+        Assert.Throws<ArgumentNullException>(() => CustomOperation.Create(() => { }, () => { }, null!));
     }
 
     [Test]
     public void Create_ShouldSupportStateModification()
     {
         _root.Value = 0;
-        var operation = CustomOperation.Create(
-            () => _root.Value = 999,
-            () => _root.Value = 0,
-            _sequenceGenerator);
+        var operation = CustomOperation.Create(() => _root.Value = 999, () => _root.Value = 0, _sequenceGenerator);
 
         operation.Apply();
 
@@ -130,10 +118,7 @@ public class CustomOperationTests
 
         for (int i = 0; i < 10; i++)
         {
-            operations.Add(CustomOperation.Create(
-                () => { },
-                () => { },
-                generator));
+            operations.Add(CustomOperation.Create(() => { }, () => { }, generator));
         }
 
         var sequenceNumbers = operations.Select(op => op.SequenceNumber).ToList();

@@ -40,18 +40,28 @@ public sealed class WholeSourceHeadFusionParityTests
 
         TestContext.WriteLine(
             $"Output-size uniform parity: SSIM={parity.FullImage.Ssim:R}, "
-            + $"windowed={parity.FullImage.WindowedSsim:R}, "
-            + $"RGB MAE={parity.FullImage.LinearRgbMae:R}, alpha MAE={parity.FullImage.AlphaMae:R}");
+                + $"windowed={parity.FullImage.WindowedSsim:R}, "
+                + $"RGB MAE={parity.FullImage.LinearRgbMae:R}, alpha MAE={parity.FullImage.AlphaMae:R}"
+        );
         Assert.Multiple(() =>
         {
             foreach ((FusionMode mode, SKColor color) in expectedColorByMode)
             {
-                Assert.That(color.Green, Is.GreaterThanOrEqualTo(250),
-                    $"{mode} must expose the 16x12 semantic output size");
-                Assert.That(color.Red, Is.LessThanOrEqualTo(5),
-                    $"{mode} must not expose the physical execution backing");
-                Assert.That(color.Blue, Is.LessThanOrEqualTo(5),
-                    $"{mode} must not expose the physical execution backing");
+                Assert.That(
+                    color.Green,
+                    Is.GreaterThanOrEqualTo(250),
+                    $"{mode} must expose the 16x12 semantic output size"
+                );
+                Assert.That(
+                    color.Red,
+                    Is.LessThanOrEqualTo(5),
+                    $"{mode} must not expose the physical execution backing"
+                );
+                Assert.That(
+                    color.Blue,
+                    Is.LessThanOrEqualTo(5),
+                    $"{mode} must not expose the physical execution backing"
+                );
             }
         });
     }
@@ -83,14 +93,21 @@ public sealed class WholeSourceHeadFusionParityTests
 
         TestContext.WriteLine(
             $"Mosaic Clamp parity: SSIM={parity.FullImage.Ssim:R}, "
-            + $"windowed={parity.FullImage.WindowedSsim:R}, "
-            + $"RGB MAE={parity.FullImage.LinearRgbMae:R}, alpha MAE={parity.FullImage.AlphaMae:R}");
+                + $"windowed={parity.FullImage.WindowedSsim:R}, "
+                + $"RGB MAE={parity.FullImage.LinearRgbMae:R}, alpha MAE={parity.FullImage.AlphaMae:R}"
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(disabledEdgeAlpha, Is.Not.Zero,
-                "the standalone Clamp path must extend the semantic edge into the partial Mosaic tile");
-            Assert.That(enabledEdgeAlpha, Is.EqualTo(disabledEdgeAlpha),
-                "the WholeSource-headed run must bind the same Clamp semantic source");
+            Assert.That(
+                disabledEdgeAlpha,
+                Is.Not.Zero,
+                "the standalone Clamp path must extend the semantic edge into the partial Mosaic tile"
+            );
+            Assert.That(
+                enabledEdgeAlpha,
+                Is.EqualTo(disabledEdgeAlpha),
+                "the WholeSource-headed run must bind the same Clamp semantic source"
+            );
             Assert.That(enabledStatistics.ShaderRunExecutions, Is.EqualTo(1));
             Assert.That(enabledStatistics.ShaderStageExecutions, Is.EqualTo(2));
             Assert.That(enabledStatistics.FusedShaderRunExecutions, Is.EqualTo(1));
@@ -100,9 +117,7 @@ public sealed class WholeSourceHeadFusionParityTests
         });
     }
 
-    private static Bitmap Render(
-        FusionMode fusionMode,
-        out RenderExecutionStatistics statistics)
+    private static Bitmap Render(FusionMode fusionMode, out RenderExecutionStatistics statistics)
     {
         var mosaic = new MosaicEffect();
         mosaic.TileSize.Value = new Size(10, 10);
@@ -119,30 +134,31 @@ public sealed class WholeSourceHeadFusionParityTests
         using FilterEffect.Resource resource = effects.ToResource(CompositionContext.Default);
         using var root = new FilterEffectRenderNode(resource);
         root.AddChild(new RectangleRenderNode(s_bounds, Brushes.Resource.White, null));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = RenderCacheOptions.Disabled,
-            FusionMode = fusionMode,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = RenderCacheOptions.Disabled,
+                FusionMode = fusionMode,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         statistics = renderer.LastExecutionStatistics;
         return rasterization.Bitmap?.Clone()
-               ?? throw new InvalidOperationException("The Mosaic parity render produced no bitmap.");
+            ?? throw new InvalidOperationException("The Mosaic parity render produced no bitmap.");
     }
 
-    private static Bitmap RenderOutputSizeScript(
-        FusionMode fusionMode,
-        out RenderExecutionStatistics statistics)
+    private static Bitmap RenderOutputSizeScript(FusionMode fusionMode, out RenderExecutionStatistics statistics)
     {
         var script = new SKSLScriptEffect
         {
             Script =
             {
-                Value =
-                    """
+                Value = """
                     uniform shader src;
                     uniform float width;
                     uniform float height;
@@ -172,13 +188,17 @@ public sealed class WholeSourceHeadFusionParityTests
         using FilterEffect.Resource resource = effects.ToResource(CompositionContext.Default);
         using var root = new FilterEffectRenderNode(resource);
         root.AddChild(new RectangleRenderNode(contentBounds, Brushes.Resource.White, null));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = canvasBounds,
-            CacheOptions = RenderCacheOptions.Disabled,
-            FusionMode = fusionMode,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = canvasBounds,
+                CacheOptions = RenderCacheOptions.Disabled,
+                FusionMode = fusionMode,
+            },
+            new CpuRenderTargetFactory()
+        );
         using RenderTarget destination = new CpuRenderTarget(100, 100);
         using (var canvas = new ImmediateCanvas(destination, RenderIntent.Preview, logicalSize: canvasBounds.Size))
         {

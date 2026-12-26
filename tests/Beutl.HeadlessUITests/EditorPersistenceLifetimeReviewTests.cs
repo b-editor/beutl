@@ -19,14 +19,16 @@ public class EditorPersistenceLifetimeReviewTests
     [TestCase(false, true)]
     [TestCase(true, true)]
     public async Task Close_WhenViewStateDestinationIsOccupied_ReleasesEditorAndTabBeforeReportingSaveFailure(
-        bool failSelectionCleanupObserver, bool failTabCleanupObserver)
+        bool failSelectionCleanupObserver,
+        bool failTabCleanupObserver
+    )
     {
-        string workspace = Path.Combine(BeutlHomeIsolation.CurrentHome!, "dispose-occupied-" + Guid.NewGuid().ToString("N"));
+        string workspace = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            "dispose-occupied-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(workspace);
-        var scene = new Scene(320, 180, "dispose-occupied")
-        {
-            Uri = new Uri(Path.Combine(workspace, "main.scene")),
-        };
+        var scene = new Scene(320, 180, "dispose-occupied") { Uri = new Uri(Path.Combine(workspace, "main.scene")) };
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         var service = new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         var editor = new EditViewModel(scene, extensions, service);
@@ -39,8 +41,12 @@ public class EditorPersistenceLifetimeReviewTests
         bool filePathCompleted = false;
         using IDisposable contextSubscription = tab.Context.Subscribe(_ => { }, () => contextCompleted = true);
         using IDisposable filePathSubscription = tab.FilePath.Subscribe(_ => { }, () => filePathCompleted = true);
-        string stateFile = Path.Combine(workspace,
-            EditorConstants.BeutlFolder, EditorConstants.ViewStateFolder, "main.config");
+        string stateFile = Path.Combine(
+            workspace,
+            EditorConstants.BeutlFolder,
+            EditorConstants.ViewStateFolder,
+            "main.config"
+        );
         IDisposable? selectionObserver = null;
         IDisposable? tabObserver = null;
         bool selectionObserverInvoked = false;
@@ -56,28 +62,37 @@ public class EditorPersistenceLifetimeReviewTests
             {
                 var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
                 selection.Select(scene);
-                selectionObserver = selection.SelectedObject.Skip(1).Subscribe(_ =>
-                {
-                    selectionObserverInvoked = true;
-                    throw new InvalidOperationException("Injected selection cleanup observer failure.");
-                });
+                selectionObserver = selection
+                    .SelectedObject.Skip(1)
+                    .Subscribe(_ =>
+                    {
+                        selectionObserverInvoked = true;
+                        throw new InvalidOperationException("Injected selection cleanup observer failure.");
+                    });
             }
             if (failTabCleanupObserver)
             {
-                tabObserver = tab.Context.Skip(1).Subscribe(context =>
-                {
-                    if (context is null)
+                tabObserver = tab
+                    .Context.Skip(1)
+                    .Subscribe(context =>
                     {
-                        tabObserverInvoked = true;
-                        throw new InvalidOperationException("Injected tab cleanup observer failure.");
-                    }
-                });
+                        if (context is null)
+                        {
+                            tabObserverInvoked = true;
+                            throw new InvalidOperationException("Injected tab cleanup observer failure.");
+                        }
+                    });
             }
 
             Exception? error = await Assert.CatchAsync<Exception>(async () =>
-                await service.CloseTabItem(tab, saveChanges: false).AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
+                await service.CloseTabItem(tab, saveChanges: false).AsTask().WaitAsync(TimeSpan.FromSeconds(10))
+            );
             Assert.That(error, Is.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
-            Assert.That(error!.StackTrace, Does.Contain("SaveState"), "Preserve the view-state failure ahead of subscriber failures.");
+            Assert.That(
+                error!.StackTrace,
+                Does.Contain("SaveState"),
+                "Preserve the view-state failure ahead of subscriber failures."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(service.TabItems, Does.Not.Contain(tab));
@@ -87,7 +102,11 @@ public class EditorPersistenceLifetimeReviewTests
                 Assert.That(editor.Player, Is.Null);
                 Assert.That(tab.Context.Value, Is.Null);
                 Assert.That(contextCompleted, Is.True, "Context cleanup continues after a notification fails.");
-                Assert.That(filePathCompleted, Is.True, "A prior cleanup failure does not strand later tab subscriptions.");
+                Assert.That(
+                    filePathCompleted,
+                    Is.True,
+                    "A prior cleanup failure does not strand later tab subscriptions."
+                );
                 Assert.That(selectionObserverInvoked, Is.EqualTo(failSelectionCleanupObserver));
                 Assert.That(tabObserverInvoked, Is.EqualTo(failTabCleanupObserver));
             });

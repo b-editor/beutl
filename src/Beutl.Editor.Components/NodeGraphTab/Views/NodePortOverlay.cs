@@ -9,7 +9,8 @@ public sealed class NodePortOverlay : Panel
 {
     internal void SetPosition(Control port, Point position)
     {
-        if (Canvas.GetLeft(port) == position.X && Canvas.GetTop(port) == position.Y) return;
+        if (Canvas.GetLeft(port) == position.X && Canvas.GetTop(port) == position.Y)
+            return;
         Canvas.SetLeft(port, position.X);
         Canvas.SetTop(port, position.Y);
         InvalidateArrange();
@@ -17,7 +18,8 @@ public sealed class NodePortOverlay : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        foreach (Control child in Children) child.Measure(Size.Infinity);
+        foreach (Control child in Children)
+            child.Measure(Size.Infinity);
         // Connector positions follow the rows; they must not keep a collapsed node tall.
         return default;
     }

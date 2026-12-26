@@ -1,4 +1,5 @@
 ﻿using Beutl.Media.Decoding;
+
 namespace Beutl.Engine;
 
 public interface IOriginalDurationProvider

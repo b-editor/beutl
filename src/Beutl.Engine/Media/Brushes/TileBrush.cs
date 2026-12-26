@@ -56,5 +56,6 @@ public abstract partial class TileBrush : Brush
     /// Gets or sets the bitmap interpolation mode.
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.TileBrush_BitmapInterpolationMode), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<BitmapInterpolationMode> BitmapInterpolationMode { get; } = Property.CreateAnimatable(Media.BitmapInterpolationMode.Default);
+    public IExpressionProperty<BitmapInterpolationMode> BitmapInterpolationMode { get; } =
+        Property.CreateAnimatable(Media.BitmapInterpolationMode.Default);
 }

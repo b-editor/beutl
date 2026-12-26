@@ -30,7 +30,9 @@ public class VectorBoxDragTests
         var initial = new BeutlPoint(0.1f, 0.2f);
         pin.Position.Value = initial;
         using var history = new HistoryScope(pin);
-        using var model = VectorEditors.Point(new AnimatablePropertyAdapter<BeutlPoint>((AnimatableProperty<BeutlPoint>)pin.Position, pin));
+        using var model = VectorEditors.Point(
+            new AnimatablePropertyAdapter<BeutlPoint>((AnimatableProperty<BeutlPoint>)pin.Position, pin)
+        );
         var editor = new Vector2Editor<float>();
         model.Accept(ServiceVisitor.For(history.History));
         PropertyEditorControls.Attach(model, editor);
@@ -68,14 +70,23 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void A_drag_on_a_box_moves_that_component_alone_with_the_pointer_locked()
     {
-        var editor = new Vector2Editor<float> { Header = "H", FirstValue = 10, SecondValue = 20 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "H",
+            FirstValue = 10,
+            SecondValue = 20,
+        };
         using var host = new BoxHost(editor);
         int scrubs = HeaderScrubGesture.ActiveCount;
         TextBox second = host.Box("Second");
         AvaPoint press = host.Over(second);
 
         host.Press(press);
-        Assert.That(HeaderScrubGesture.ActiveCount, Is.EqualTo(scrubs), "A press alone can still be a click, which keeps the cursor.");
+        Assert.That(
+            HeaderScrubGesture.ActiveCount,
+            Is.EqualTo(scrubs),
+            "A press alone can still be a click, which keeps the cursor."
+        );
 
         AvaPoint started = press + new AvaPoint(4, 0);
         host.DragTo(started);
@@ -91,7 +102,11 @@ public class VectorBoxDragTests
         {
             Assert.That(editor.SecondValue, Is.EqualTo(50f));
             Assert.That(editor.FirstValue, Is.EqualTo(10f));
-            Assert.That(editor.Classes, Does.Contain(":border-pointerover"), "The border stays lit while the box is held.");
+            Assert.That(
+                editor.Classes,
+                Does.Contain(":border-pointerover"),
+                "The border stays lit while the box is held."
+            );
         });
 
         host.Release(end);
@@ -106,7 +121,12 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void A_click_on_a_box_edits_its_text_with_all_of_it_selected()
     {
-        var editor = new Vector2Editor<float> { Header = "H", FirstValue = 10, SecondValue = 20 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "H",
+            FirstValue = 10,
+            SecondValue = 20,
+        };
         using var host = new BoxHost(editor);
         TextBox first = host.Box("First");
         Assert.That(first.Cursor?.ToString(), Is.EqualTo("SizeWestEast"));
@@ -126,7 +146,12 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void A_drag_in_a_box_being_edited_stays_with_the_text()
     {
-        var editor = new Vector2Editor<float> { Header = "H", FirstValue = 10, SecondValue = 20 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "H",
+            FirstValue = 10,
+            SecondValue = 20,
+        };
         using var host = new BoxHost(editor);
         TextBox first = host.Box("First");
         AvaPoint point = host.Over(first);
@@ -151,7 +176,12 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void Enter_confirms_the_typed_number_and_leaves_the_box()
     {
-        var editor = new Vector2Editor<float> { Header = "H", FirstValue = 10, SecondValue = 20 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "H",
+            FirstValue = 10,
+            SecondValue = 20,
+        };
         using var host = new BoxHost(editor);
         TextBox first = host.Box("First");
         host.Click(host.Over(first));
@@ -171,7 +201,13 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void The_one_box_of_a_uniform_vector_moves_every_component()
     {
-        var editor = new Vector2Editor<float> { Header = "H", IsUniform = true, FirstValue = 10, SecondValue = 10 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "H",
+            IsUniform = true,
+            FirstValue = 10,
+            SecondValue = 10,
+        };
         using var host = new BoxHost(editor);
 
         host.Drag(host.Box("First"), 30);
@@ -186,7 +222,13 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void A_box_of_a_three_part_vector_moves_its_component()
     {
-        var editor = new Vector3Editor<float> { Header = "H", FirstValue = 1, SecondValue = 2, ThirdValue = 3 };
+        var editor = new Vector3Editor<float>
+        {
+            Header = "H",
+            FirstValue = 1,
+            SecondValue = 2,
+            ThirdValue = 3,
+        };
         using var host = new BoxHost(editor);
 
         host.Drag(host.Box("Third"), 30);
@@ -206,7 +248,14 @@ public class VectorBoxDragTests
     [TestCase("CornerRadiusEditorStyle")]
     public void A_box_of_a_four_part_vector_moves_its_component(string? theme)
     {
-        var editor = new Vector4Editor<float> { Header = "H", FirstValue = 1, SecondValue = 2, ThirdValue = 3, FourthValue = 4 };
+        var editor = new Vector4Editor<float>
+        {
+            Header = "H",
+            FirstValue = 1,
+            SecondValue = 2,
+            ThirdValue = 3,
+            FourthValue = 4,
+        };
         if (theme != null)
             editor.Theme = (Avalonia.Styling.ControlTheme)Application.Current!.FindResource(theme)!;
 
@@ -228,7 +277,13 @@ public class VectorBoxDragTests
     [TestCase(RelativeUnit.Absolute, 10f, 40f)]
     public void A_relative_point_moves_by_a_percent_or_a_unit_per_pixel(RelativeUnit unit, float start, float expected)
     {
-        var editor = new RelativePointEditor { Header = "P", Unit = unit, FirstValue = start, SecondValue = start };
+        var editor = new RelativePointEditor
+        {
+            Header = "P",
+            Unit = unit,
+            FirstValue = start,
+            SecondValue = start,
+        };
         using var host = new BoxHost(editor);
 
         host.Drag(host.Box("First"), 30);
@@ -245,7 +300,13 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void A_relative_value_gives_a_pulse_when_it_crosses_zero()
     {
-        var editor = new RelativePointEditor { Header = "P", Unit = RelativeUnit.Absolute, FirstValue = -10, SecondValue = 5 };
+        var editor = new RelativePointEditor
+        {
+            Header = "P",
+            Unit = RelativeUnit.Absolute,
+            FirstValue = -10,
+            SecondValue = 5,
+        };
         using var host = new BoxHost(editor);
         using var feedback = new HapticFeedbackRecorder();
 
@@ -261,9 +322,18 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void The_header_of_a_relative_component_drags_it_too()
     {
-        var editor = new RelativePointEditor { Header = "P", Unit = RelativeUnit.Relative, FirstValue = 0.5f, SecondValue = 0.5f };
+        var editor = new RelativePointEditor
+        {
+            Header = "P",
+            Unit = RelativeUnit.Relative,
+            FirstValue = 0.5f,
+            SecondValue = 0.5f,
+        };
         using var host = new BoxHost(editor);
-        TextBlock header = editor.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_HeaderFirstTextBlock");
+        TextBlock header = editor
+            .GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(text => text.Name == "PART_HeaderFirstTextBlock");
         AvaPoint press = HeadlessTestHelpers.Center(header, host.Window);
         TimelineTestHost.WaitForHitTest(host.Window, header, press);
 
@@ -281,7 +351,12 @@ public class VectorBoxDragTests
     [TestCase(false)]
     public void A_drag_ends_the_editing_of_the_box_beside_it(bool focusableParent)
     {
-        var editor = new Vector2Editor<float> { Header = "H", FirstValue = 10, SecondValue = 20 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "H",
+            FirstValue = 10,
+            SecondValue = 20,
+        };
         using var host = new BoxHost(editor, focusableParent);
         TextBox first = host.Box("First");
         host.Click(host.Over(first));
@@ -345,7 +420,13 @@ public class VectorBoxDragTests
     [AvaloniaTest]
     public void A_read_only_box_neither_drags_nor_edits()
     {
-        var editor = new Vector2Editor<float> { Header = "H", FirstValue = 10, SecondValue = 20, IsReadOnly = true };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "H",
+            FirstValue = 10,
+            SecondValue = 20,
+            IsReadOnly = true,
+        };
         using var host = new BoxHost(editor);
         TextBox first = host.Box("First");
         AvaPoint press = HeadlessTestHelpers.Center(first, host.Window);
@@ -367,7 +448,13 @@ public class VectorBoxDragTests
     [TestCase(PropertyEditorStyle.Compact)]
     public void Boxes_outside_the_panel_stay_plain_text_boxes(PropertyEditorStyle style)
     {
-        var editor = new Vector2Editor<float> { Header = "H", EditorStyle = style, FirstValue = 10, SecondValue = 20 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "H",
+            EditorStyle = style,
+            FirstValue = 10,
+            SecondValue = 20,
+        };
         using var host = new BoxHost(editor);
         TextBox first = host.Box("First");
 
@@ -392,7 +479,12 @@ public class VectorBoxDragTests
         {
             Editor = editor;
             editor.ValueConfirmed += (_, _) => Confirmed++;
-            Window = new Window { Content = new Border { Focusable = focusableParent, Child = editor }, Width = 520, Height = 120 };
+            Window = new Window
+            {
+                Content = new Border { Focusable = focusableParent, Child = editor },
+                Width = 520,
+                Height = 120,
+            };
             Beutl.Controls.ControlConfiguration.SetConfiguration(Window, TestShell.Configuration);
             Beutl.Controls.ControlFonts.SetFonts(Window, TestShell.FontManager);
             Beutl.Controls.ControlNotifications.SetNotifications(Window, TestShell.Notifications);
@@ -406,8 +498,8 @@ public class VectorBoxDragTests
 
         public int Confirmed { get; private set; }
 
-        public TextBox Box(string part)
-            => Editor.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == $"PART_Inner{part}TextBox");
+        public TextBox Box(string part) =>
+            Editor.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == $"PART_Inner{part}TextBox");
 
         public AvaPoint Over(TextBox box)
         {

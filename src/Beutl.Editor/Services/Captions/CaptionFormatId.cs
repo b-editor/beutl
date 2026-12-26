@@ -15,21 +15,17 @@ public readonly struct CaptionFormatId : IEquatable<CaptionFormatId>
 
     public string Value => _value ?? string.Empty;
 
-    public bool Equals(CaptionFormatId other)
-        => StringComparer.OrdinalIgnoreCase.Equals(Value, other.Value);
+    public bool Equals(CaptionFormatId other) => StringComparer.OrdinalIgnoreCase.Equals(Value, other.Value);
 
-    public override bool Equals(object? obj)
-        => obj is CaptionFormatId other && Equals(other);
+    public override bool Equals(object? obj) => obj is CaptionFormatId other && Equals(other);
 
-    public override int GetHashCode()
-        => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
 
     public override string ToString() => Value;
 
     public static bool operator ==(CaptionFormatId left, CaptionFormatId right) => left.Equals(right);
 
     public static bool operator !=(CaptionFormatId left, CaptionFormatId right) => !left.Equals(right);
-
 }
 
 /// <summary>

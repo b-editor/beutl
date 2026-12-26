@@ -47,17 +47,19 @@ public readonly record struct VideoDeinterlaceOptions(
     DeinterlaceMode Mode,
     DeinterlaceFieldOrder FieldOrder,
     DeinterlaceMethod Method,
-    DeinterlaceFrameRateMode FrameRateMode)
+    DeinterlaceFrameRateMode FrameRateMode
+)
 {
     public static VideoDeinterlaceOptions Default => default;
 
     public VideoDeinterlaceOptions Normalize() => Mode == DeinterlaceMode.Off ? Default : this;
 
-    public DeinterlaceApplicationStatus GetFallbackStatus(VideoFieldOrder detectedFieldOrder) => Mode switch
-    {
-        DeinterlaceMode.Off => DeinterlaceApplicationStatus.Off,
-        DeinterlaceMode.Auto when detectedFieldOrder == VideoFieldOrder.Progressive =>
-            DeinterlaceApplicationStatus.NotNeededProgressive,
-        _ => DeinterlaceApplicationStatus.UnsupportedByBackend,
-    };
+    public DeinterlaceApplicationStatus GetFallbackStatus(VideoFieldOrder detectedFieldOrder) =>
+        Mode switch
+        {
+            DeinterlaceMode.Off => DeinterlaceApplicationStatus.Off,
+            DeinterlaceMode.Auto when detectedFieldOrder == VideoFieldOrder.Progressive =>
+                DeinterlaceApplicationStatus.NotNeededProgressive,
+            _ => DeinterlaceApplicationStatus.UnsupportedByBackend,
+        };
 }

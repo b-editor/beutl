@@ -17,13 +17,10 @@ public interface IElementDuplicateService
         IReadOnlyList<Element> sources,
         MediaTime clickedFrame,
         int clickedLayer,
-        IReadOnlyCollection<ImmutableHashSet<Guid>>? sourceGroups);
+        IReadOnlyCollection<ImmutableHashSet<Guid>>? sourceGroups
+    );
 
-    bool DuplicateAtPosition(
-        Scene scene,
-        IReadOnlyList<Element> sources,
-        MediaTime anchorStart,
-        int anchorZIndex);
+    bool DuplicateAtPosition(Scene scene, IReadOnlyList<Element> sources, MediaTime anchorStart, int anchorZIndex);
 
     bool WouldOverlap(IReadOnlyList<Element> sources, MediaTime anchorStart, int anchorZIndex);
 }

@@ -24,18 +24,17 @@ public readonly struct TargetRegion
         {
             throw new ArgumentException(
                 "A target region must be finite and have non-negative dimensions.",
-                nameof(region));
+                nameof(region)
+            );
         }
 
-        return region.Width == 0 || region.Height == 0
-            ? Empty
-            : new TargetRegion(TargetRegionKind.Region, region);
+        return region.Width == 0 || region.Height == 0 ? Empty : new TargetRegion(TargetRegionKind.Region, region);
     }
 
     internal TargetRegionKind Kind => _kind;
 
-    internal Rect Value
-        => _kind == TargetRegionKind.Region
+    internal Rect Value =>
+        _kind == TargetRegionKind.Region
             ? _value
             : throw new InvalidOperationException("Only a finite target region has a Rect value.");
 
@@ -67,7 +66,8 @@ public readonly struct TargetRegion
         {
             throw new ArgumentException(
                 "default(TargetRegion) is uninitialized; use Full, Empty, or Region.",
-                parameterName);
+                parameterName
+            );
         }
     }
 }

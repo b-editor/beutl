@@ -1,5 +1,4 @@
 ﻿using System.Text.Json;
-
 using Beutl.Media.Proxy;
 
 namespace Beutl.UnitTests.Media.Proxy;
@@ -97,7 +96,10 @@ public class ProxyFingerprintTests
     {
         var mtime = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Utc);
         var lower = new ProxyFingerprint(CreatePath("clip.mov"), 123, mtime);
-        var mixed = new ProxyFingerprint(CreatePath("clip.mov"), 123, mtime) with { SourcePath = CreatePath("CLIP.MOV") };
+        var mixed = new ProxyFingerprint(CreatePath("clip.mov"), 123, mtime) with
+        {
+            SourcePath = CreatePath("CLIP.MOV"),
+        };
 
         Assert.Multiple(() =>
         {
@@ -148,8 +150,14 @@ public class ProxyFingerprintTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(ProxyFingerprint.ResolveComparableKey(link), Is.EqualTo(ProxyFingerprint.ResolveComparableKey(target)));
-            Assert.That(ProxyFingerprint.ResolveComparableKey(link), Is.EqualTo(ProxyFingerprint.FromFile(target).AbsolutePath));
+            Assert.That(
+                ProxyFingerprint.ResolveComparableKey(link),
+                Is.EqualTo(ProxyFingerprint.ResolveComparableKey(target))
+            );
+            Assert.That(
+                ProxyFingerprint.ResolveComparableKey(link),
+                Is.EqualTo(ProxyFingerprint.FromFile(target).AbsolutePath)
+            );
         });
     }
 
@@ -175,7 +183,10 @@ public class ProxyFingerprintTests
         else
             File.WriteAllBytes(target, []);
 
-        Assert.That(ProxyFingerprint.ResolveComparableKey(link), Is.EqualTo(ProxyFingerprint.NormalizeAbsolutePath(link)));
+        Assert.That(
+            ProxyFingerprint.ResolveComparableKey(link),
+            Is.EqualTo(ProxyFingerprint.NormalizeAbsolutePath(link))
+        );
     }
 
     [Test]
@@ -185,7 +196,8 @@ public class ProxyFingerprintTests
 
         Assert.That(
             ProxyFingerprint.ResolveComparableKey(missing),
-            Is.EqualTo(ProxyFingerprint.NormalizeAbsolutePath(missing)));
+            Is.EqualTo(ProxyFingerprint.NormalizeAbsolutePath(missing))
+        );
     }
 
     // ForPathKey is a tracking-only fingerprint: it carries the comparable path key (for AbsolutePath

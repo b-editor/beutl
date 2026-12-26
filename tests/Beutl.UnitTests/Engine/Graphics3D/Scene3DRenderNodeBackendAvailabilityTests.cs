@@ -26,11 +26,13 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
             Assert.That(
                 HitTestSceneCenter(supports3DRendering: false),
                 Is.True,
-                "the preview placeholder answers a hit over the scene's bounds");
+                "the preview placeholder answers a hit over the scene's bounds"
+            );
             Assert.That(
                 HitTestSceneCenter(supports3DRendering: true),
                 Is.True,
-                "the control: with a backend the same point over the same scene is hit");
+                "the control: with a backend the same point over the same scene is hit"
+            );
         });
     }
 
@@ -42,11 +44,17 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(without.Measurement.HasFragments, Is.True,
-                "the preview placeholder records a fragment over the scene's bounds");
+            Assert.That(
+                without.Measurement.HasFragments,
+                Is.True,
+                "the preview placeholder records a fragment over the scene's bounds"
+            );
             Assert.That(without.Measurement.OutputBounds, Is.EqualTo(s_sceneBounds));
-            Assert.That(with.Measurement.HasFragments, Is.True,
-                "the control: with a backend the scene records its value");
+            Assert.That(
+                with.Measurement.HasFragments,
+                Is.True,
+                "the control: with a backend the scene records its value"
+            );
             Assert.That(with.Measurement.OutputBounds, Is.EqualTo(s_sceneBounds));
         });
     }
@@ -68,12 +76,17 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(renderer.HitTest(insideRectOnly), Is.True,
-                "the 2D content beneath the placeholder still answers");
-            Assert.That(renderer.HitTest(insideSceneOnly), Is.True,
-                "the placeholder covers the whole area of the scene");
-            Assert.That(renderer.HitTest(outsideBoth), Is.False,
-                "a point outside both still hits nothing");
+            Assert.That(
+                renderer.HitTest(insideRectOnly),
+                Is.True,
+                "the 2D content beneath the placeholder still answers"
+            );
+            Assert.That(
+                renderer.HitTest(insideSceneOnly),
+                Is.True,
+                "the placeholder covers the whole area of the scene"
+            );
+            Assert.That(renderer.HitTest(outsideBoth), Is.False, "a point outside both still hits nothing");
         });
     }
 
@@ -84,17 +97,25 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
         // graphics state, which here records that building the shared context failed.
         bool afterFailure = HitTestSceneCenterUnder(
             new InstalledGraphics(null, null, null, FailedToInitialize: true),
-            supports3DRendering: null);
+            supports3DRendering: null
+        );
         bool beforeAnyContext = HitTestSceneCenterUnder(
             new InstalledGraphics(null, null, null, FailedToInitialize: false),
-            supports3DRendering: null);
+            supports3DRendering: null
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(afterFailure, Is.True,
-                "once the shared context is known to be unbuildable the preview draws a placeholder that answers");
-            Assert.That(beforeAnyContext, Is.True,
-                "the control: before any context exists the first allocation builds one, so the scene records");
+            Assert.That(
+                afterFailure,
+                Is.True,
+                "once the shared context is known to be unbuildable the preview draws a placeholder that answers"
+            );
+            Assert.That(
+                beforeAnyContext,
+                Is.True,
+                "the control: before any context exists the first allocation builds one, so the scene records"
+            );
         });
     }
 
@@ -106,7 +127,8 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
 
         bool result = HitTestSceneCenterUnder(
             new InstalledGraphics(context.Object, null, null, FailedToInitialize: false),
-            supports3DRendering: null);
+            supports3DRendering: null
+        );
 
         Assert.That(result, Is.True, "an installed context that cannot render 3D previews a placeholder that answers");
     }

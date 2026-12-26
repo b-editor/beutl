@@ -14,7 +14,10 @@ public sealed class VulkanImageMemoryTypeTests
         PhysicalDeviceMemoryProperties properties = CreateMemoryProperties();
         var requirements = new MemoryRequirements { Size = (ulong)size, MemoryTypeBits = 0b111 };
 
-        Assert.That(VulkanPhysicalDeviceQueries.FindImageMemoryType(in properties, requirements), Is.EqualTo((uint)expected));
+        Assert.That(
+            VulkanPhysicalDeviceQueries.FindImageMemoryType(in properties, requirements),
+            Is.EqualTo((uint)expected)
+        );
     }
 
     [Test]
@@ -23,8 +26,10 @@ public sealed class VulkanImageMemoryTypeTests
         PhysicalDeviceMemoryProperties properties = CreateMemoryProperties();
         var requirements = new MemoryRequirements { Size = 1024, MemoryTypeBits = 0b101 };
 
-        Assert.That(() => VulkanPhysicalDeviceQueries.FindImageMemoryType(in properties, requirements),
-            Throws.InvalidOperationException.With.Message.Contains("1024 bytes"));
+        Assert.That(
+            () => VulkanPhysicalDeviceQueries.FindImageMemoryType(in properties, requirements),
+            Throws.InvalidOperationException.With.Message.Contains("1024 bytes")
+        );
     }
 
     private static PhysicalDeviceMemoryProperties CreateMemoryProperties()
@@ -33,9 +38,21 @@ public sealed class VulkanImageMemoryTypeTests
         properties.MemoryHeaps[0] = new MemoryHeap { Size = 256, Flags = MemoryHeapFlags.DeviceLocalBit };
         properties.MemoryHeaps[1] = new MemoryHeap { Size = 2048 };
         properties.MemoryHeaps[2] = new MemoryHeap { Size = 768, Flags = MemoryHeapFlags.DeviceLocalBit };
-        properties.MemoryTypes[0] = new MemoryType { HeapIndex = 0, PropertyFlags = MemoryPropertyFlags.DeviceLocalBit };
-        properties.MemoryTypes[1] = new MemoryType { HeapIndex = 1, PropertyFlags = MemoryPropertyFlags.HostVisibleBit };
-        properties.MemoryTypes[2] = new MemoryType { HeapIndex = 2, PropertyFlags = MemoryPropertyFlags.DeviceLocalBit };
+        properties.MemoryTypes[0] = new MemoryType
+        {
+            HeapIndex = 0,
+            PropertyFlags = MemoryPropertyFlags.DeviceLocalBit,
+        };
+        properties.MemoryTypes[1] = new MemoryType
+        {
+            HeapIndex = 1,
+            PropertyFlags = MemoryPropertyFlags.HostVisibleBit,
+        };
+        properties.MemoryTypes[2] = new MemoryType
+        {
+            HeapIndex = 2,
+            PropertyFlags = MemoryPropertyFlags.DeviceLocalBit,
+        };
         return properties;
     }
 }

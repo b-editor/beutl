@@ -19,21 +19,25 @@ public sealed class LutEffectDomainTests
     [TestCase(3, "NaN", "1", 1f)]
     [TestCase(1, "-3.4e38", "3.4e38", 1f)]
     public void TheLookupUsesTheDeclaredDomainOrDefaultsAnInvalidRange(
-        int dimension, string domainMin, string domainMax, float expectedRed)
+        int dimension,
+        string domainMin,
+        string domainMax,
+        float expectedRed
+    )
     {
-        string data = dimension == 1
-            ? "0 0 0\n1 1 1"
-            : "0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1";
+        string data = dimension == 1 ? "0 0 0\n1 1 1" : "0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1";
         var effect = new LutEffect
         {
             Source =
             {
-                Value = CreateSource($"""
+                Value = CreateSource(
+                    $"""
                     LUT_{dimension}D_SIZE 2
                     DOMAIN_MIN {domainMin} {domainMin} {domainMin}
                     DOMAIN_MAX {domainMax} {domainMax} {domainMax}
                     {data}
-                    """),
+                    """
+                ),
             },
         };
 
@@ -45,8 +49,9 @@ public sealed class LutEffectDomainTests
     private static CubeSource CreateSource(string cubeText)
     {
         var source = new CubeSource();
-        source.ReadFrom(new Uri(
-            "data:text/plain;base64," + Convert.ToBase64String(Encoding.ASCII.GetBytes(cubeText + "\n"))));
+        source.ReadFrom(
+            new Uri("data:text/plain;base64," + Convert.ToBase64String(Encoding.ASCII.GetBytes(cubeText + "\n")))
+        );
         return source;
     }
 }

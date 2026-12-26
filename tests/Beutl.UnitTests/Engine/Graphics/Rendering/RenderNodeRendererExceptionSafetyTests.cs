@@ -40,7 +40,8 @@ public class RenderNodeRendererExceptionSafetyTests
             discharged,
             new RecordedOperationSpec("first"),
             new RecordedOperationSpec("fault", ThrowOnExecute: true),
-            new RecordedOperationSpec("remaining"));
+            new RecordedOperationSpec("remaining")
+        );
         using var renderer = CreateRenderer(node);
 
         var ex = Assert.Throws<InvalidOperationException>(() => Execute(entryPoint, renderer));
@@ -57,7 +58,8 @@ public class RenderNodeRendererExceptionSafetyTests
         using var node = CreateNode(
             discharged,
             new RecordedOperationSpec("first"),
-            new RecordedOperationSpec("second"));
+            new RecordedOperationSpec("second")
+        );
         int throwingTarget = entryPoint == EntryPoint.Rasterize ? 1 : 0;
         FailureTestTargetFactory factory = CreateDisposeFaultingFactory(throwingTarget);
         var renderer = CreateRenderer(node, factory);
@@ -80,7 +82,8 @@ public class RenderNodeRendererExceptionSafetyTests
         using var node = CreateNode(
             discharged,
             new RecordedOperationSpec("first"),
-            new RecordedOperationSpec("second"));
+            new RecordedOperationSpec("second")
+        );
         var factory = new FailureTestTargetFactory(createFailure: new InvalidOperationException("rt-create-fault"));
         using var renderer = CreateRenderer(node, factory);
 
@@ -98,30 +101,28 @@ public class RenderNodeRendererExceptionSafetyTests
         using var node = CreateNode(
             discharged,
             new RecordedOperationSpec("first"),
-            new RecordedOperationSpec("second"));
+            new RecordedOperationSpec("second")
+        );
         var factory = new FailureTestTargetFactory(failAt: 0);
         using var renderer = CreateRenderer(node, factory);
 
         var ex = Assert.Throws<RenderTargetAllocationException>(() => Execute(entryPoint, renderer));
 
-        Assert.That(
-            ex!.Message,
-            Does.StartWith("The render-target factory could not allocate 4x4 pixels"));
+        Assert.That(ex!.Message, Does.StartWith("The render-target factory could not allocate 4x4 pixels"));
         Assert.That(discharged, Is.EqualTo(new[] { "second", "first" }));
     }
 
     [TestCase(EntryPoint.Rasterize)]
     [TestCase(EntryPoint.Render)]
-    public void PreExecutionAllocationFailureRecordsTheFamilyOwnerWithoutDiagnostics(
-        EntryPoint entryPoint)
+    public void PreExecutionAllocationFailureRecordsTheFamilyOwnerWithoutDiagnostics(EntryPoint entryPoint)
     {
-        using var node = new ExpandedCaptureNode(
-            publishRasterOutput: entryPoint == EntryPoint.Rasterize);
+        using var node = new ExpandedCaptureNode(publishRasterOutput: entryPoint == EntryPoint.Rasterize);
         var factory = new FailureTestTargetFactory(createFailure: new InvalidOperationException("rt-create-fault"));
         using var renderer = CreateRenderer(node, factory);
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => Execute(entryPoint, renderer));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+            Execute(entryPoint, renderer)
+        );
         RenderRequestOwner owner = node.NestedRequest!.Recording.Request.Options.Owner;
 
         Assert.Multiple(() =>
@@ -138,22 +139,27 @@ public class RenderNodeRendererExceptionSafetyTests
         var discharged = new List<string>();
         using var owner = new RenderRequestOwner();
         Register(owner, new RecordedOperation(new RecordedOperationSpec("remaining"), discharged, true));
-        Register(owner, new RecordedOperation(
-            new RecordedOperationSpec("fault", ThrowOnDispose: true),
-            discharged,
-            true));
+        Register(
+            owner,
+            new RecordedOperation(new RecordedOperationSpec("fault", ThrowOnDispose: true), discharged, true)
+        );
 
         owner.Cleanup();
 
         Assert.Multiple(() =>
         {
-            Assert.That(owner.CleanupFailures.Length, Is.EqualTo(1),
-                "A resource that throws while being released is a cleanup fault, not an execution failure.");
+            Assert.That(
+                owner.CleanupFailures.Length,
+                Is.EqualTo(1),
+                "A resource that throws while being released is a cleanup fault, not an execution failure."
+            );
             Assert.That(owner.PrimaryFailure!.SourceException, Is.TypeOf<AggregateException>());
             Assert.That(
-                ((AggregateException)owner.PrimaryFailure.SourceException).InnerExceptions
-                    .Select(static inner => inner.Message),
-                Is.EqualTo(new[] { "fault" }));
+                ((AggregateException)owner.PrimaryFailure.SourceException).InnerExceptions.Select(static inner =>
+                    inner.Message
+                ),
+                Is.EqualTo(new[] { "fault" })
+            );
             Assert.That(discharged, Is.EqualTo(new[] { "fault", "remaining" }));
         });
     }
@@ -190,28 +196,34 @@ public class RenderNodeRendererExceptionSafetyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(owner.PrimaryFailure!.SourceException, Is.SameAs(executed),
-                "The executed outcome is what the caller sees; a later request-level failure must not replace it.");
-            Assert.That(owner.CleanupFailures, Is.Empty,
-                "A failure attributed at the request level is not a cleanup fault.");
+            Assert.That(
+                owner.PrimaryFailure!.SourceException,
+                Is.SameAs(executed),
+                "The executed outcome is what the caller sees; a later request-level failure must not replace it."
+            );
+            Assert.That(
+                owner.CleanupFailures,
+                Is.Empty,
+                "A failure attributed at the request level is not a cleanup fault."
+            );
         });
     }
 
-    private static FixedOpsNode CreateNode(
-        ICollection<string> discharged,
-        params RecordedOperationSpec[] operations)
-        => new(operations, discharged);
+    private static FixedOpsNode CreateNode(ICollection<string> discharged, params RecordedOperationSpec[] operations) =>
+        new(operations, discharged);
 
-    private static RenderNodeRenderer CreateRenderer(
-        RenderNode node,
-        IRenderTargetFactory? targetFactory = null)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1,
-            MaxWorkingScale = float.PositiveInfinity,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, targetFactory);
+    private static RenderNodeRenderer CreateRenderer(RenderNode node, IRenderTargetFactory? targetFactory = null) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1,
+                MaxWorkingScale = float.PositiveInfinity,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            targetFactory
+        );
 
     private static void Execute(EntryPoint entryPoint, RenderNodeRenderer renderer)
     {
@@ -226,9 +238,7 @@ public class RenderNodeRendererExceptionSafetyTests
         renderer.Render(canvas);
     }
 
-    private static RenderResource<RecordedOperation> Register(
-        RenderRequestOwner owner,
-        RecordedOperation operation)
+    private static RenderResource<RecordedOperation> Register(RenderRequestOwner owner, RecordedOperation operation)
     {
         RenderResource<RecordedOperation> resource = owner.ResourceRegistry.RegisterOwned(operation);
         owner.ResourceRegistry.Commit(resource);
@@ -236,10 +246,10 @@ public class RenderNodeRendererExceptionSafetyTests
     }
 
     // The target created at faultingTarget throws "rt-dispose-fault" when it is disposed.
-    private static FailureTestTargetFactory CreateDisposeFaultingFactory(int faultingTarget)
-        => new(disposeFailure: index => index == faultingTarget
-            ? new InvalidOperationException("rt-dispose-fault")
-            : null);
+    private static FailureTestTargetFactory CreateDisposeFaultingFactory(int faultingTarget) =>
+        new(disposeFailure: index =>
+            index == faultingTarget ? new InvalidOperationException("rt-dispose-fault") : null
+        );
 
     private sealed class ExpandedCaptureNode(bool publishRasterOutput = false) : RenderNode
     {
@@ -251,15 +261,19 @@ public class RenderNodeRendererExceptionSafetyTests
         public override void Process(RenderNodeContext context)
         {
             NestedRequest = context.RecordNestedTargetAtScale(_nested, s_domain, 1);
-            context.Publish(context.TargetCapture(TargetCaptureDescription.Create(
-                TargetRegion.Region(s_domain),
-                s_domain,
-                RenderHitTestContract.None,
-                TargetCaptureScaleContract.MaterializeAtWorkingScale)));
+            context.Publish(
+                context.TargetCapture(
+                    TargetCaptureDescription.Create(
+                        TargetRegion.Region(s_domain),
+                        s_domain,
+                        RenderHitTestContract.None,
+                        TargetCaptureScaleContract.MaterializeAtWorkingScale
+                    )
+                )
+            );
             if (publishRasterOutput)
             {
-                context.Publish(context.OpaqueSource(
-                    FailureTestSupport.SourceDescription()));
+                context.Publish(context.OpaqueSource(FailureTestSupport.SourceDescription()));
             }
         }
 
@@ -272,8 +286,6 @@ public class RenderNodeRendererExceptionSafetyTests
 
     private sealed class EmptyNode : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-        {
-        }
+        public override void Process(RenderNodeContext context) { }
     }
 }

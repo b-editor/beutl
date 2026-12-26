@@ -12,19 +12,15 @@ internal class DelegatingGitCliRunner(IGitCliRunner inner) : IGitCliRunner
         IReadOnlyList<string> arguments,
         GitCommandOptions options,
         CancellationToken cancellationToken,
-        IProgress<string>? stderrProgress = null)
-        => inner.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+        IProgress<string>? stderrProgress = null
+    ) => inner.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
 
-    public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository)
-        => inner.GetRecoverableRepositoryLock(repository);
+    public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository) =>
+        inner.GetRecoverableRepositoryLock(repository);
 
-    protected void RecordTemporaryPaths(
-        IReadOnlyList<string> arguments,
-        GitCommandOptions options)
+    protected void RecordTemporaryPaths(IReadOnlyList<string> arguments, GitCommandOptions options)
     {
-        if (options.EnvironmentOverrides?.TryGetValue(
-                "GIT_INDEX_FILE",
-                out string? indexPath) == true)
+        if (options.EnvironmentOverrides?.TryGetValue("GIT_INDEX_FILE", out string? indexPath) == true)
         {
             TemporaryIndexPath = indexPath;
         }
@@ -34,7 +30,8 @@ internal class DelegatingGitCliRunner(IGitCliRunner inner) : IGitCliRunner
 internal sealed record RecordedCommand(
     RepositoryInfo Repository,
     IReadOnlyList<string> Arguments,
-    GitCommandOptions Options);
+    GitCommandOptions Options
+);
 
 internal sealed class RecordingGitCliRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
 {
@@ -45,7 +42,8 @@ internal sealed class RecordingGitCliRunner(IGitCliRunner inner) : DelegatingGit
         IReadOnlyList<string> arguments,
         GitCommandOptions options,
         CancellationToken cancellationToken,
-        IProgress<string>? stderrProgress = null)
+        IProgress<string>? stderrProgress = null
+    )
     {
         lock (Commands)
         {

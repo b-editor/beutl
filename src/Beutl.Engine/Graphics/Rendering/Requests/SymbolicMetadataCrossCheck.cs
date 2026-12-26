@@ -23,9 +23,10 @@ internal static class SymbolicMetadataCrossCheck
 
         throw new InvalidOperationException(
             "A forward bounds mapping changed between recording and graph-wide metadata resolution. Asked "
-            + $"again for the input bounds it was recorded over, it answered {replayed} where recording "
-            + $"stored {reference.RecordedBounds}. A bounds mapping must be deterministic over its inputs, "
-            + "so this one reads state that moved after the recording that used it.");
+                + $"again for the input bounds it was recorded over, it answered {replayed} where recording "
+                + $"stored {reference.RecordedBounds}. A bounds mapping must be deterministic over its inputs, "
+                + "so this one reads state that moved after the recording that used it."
+        );
     }
 
     /// <summary>
@@ -33,32 +34,31 @@ internal static class SymbolicMetadataCrossCheck
     /// </summary>
     public static void VerifyForwardScale(RenderFragmentReference reference, RenderRequestOptions options)
     {
-        if (ReplayRecordedScale(reference, options) is not { } replayed
-            || replayed == reference.RecordedEffectiveScale)
+        if (ReplayRecordedScale(reference, options) is not { } replayed || replayed == reference.RecordedEffectiveScale)
         {
             return;
         }
 
         throw new InvalidOperationException(
             "A supply-density contract changed between recording and graph-wide metadata resolution. Asked "
-            + $"again for the input densities it was recorded over, it answered {Describe(replayed)} where "
-            + $"recording stored {Describe(reference.RecordedEffectiveScale)}. A density contract must be "
-            + "deterministic over its inputs, so this one reads state that moved after the recording that "
-            + "used it.");
+                + $"again for the input densities it was recorded over, it answered {Describe(replayed)} where "
+                + $"recording stored {Describe(reference.RecordedEffectiveScale)}. A density contract must be "
+                + "deterministic over its inputs, so this one reads state that moved after the recording that "
+                + "used it."
+        );
     }
 
-    private static bool DeclaresAmbientTransform(RenderFragmentReference reference)
-        => reference.Payload is TargetScopeRenderFragmentPayload
-        {
-            Description.AmbientTransform.DependsOnAmbient: true,
-        };
+    private static bool DeclaresAmbientTransform(RenderFragmentReference reference) =>
+        reference.Payload is TargetScopeRenderFragmentPayload { Description.AmbientTransform.DependsOnAmbient: true };
 
     private static Rect? ReplayRecordedBounds(RenderFragmentReference reference)
     {
         // An owning-domain fragment and a scope composing against the ambient carry placeholder bounds rather
         // than an answer an author mapping gave, so there is nothing to replay.
-        if (reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
-            || DeclaresAmbientTransform(reference))
+        if (
+            reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
+            || DeclaresAmbientTransform(reference)
+        )
         {
             return null;
         }
@@ -66,25 +66,30 @@ internal static class SymbolicMetadataCrossCheck
         switch (reference.Kind)
         {
             case RenderFragmentKind.Shader:
-                return ((ShaderRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(RecordedBoundsOf(reference, 0));
+                return ((ShaderRenderFragmentPayload)reference.Payload!).Description.Bounds.TransformBounds(
+                    RecordedBoundsOf(reference, 0)
+                );
             case RenderFragmentKind.Geometry:
-                return ((GeometryRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(RecordedBoundsOf(reference, 0));
+                return ((GeometryRenderFragmentPayload)reference.Payload!).Description.Bounds.TransformBounds(
+                    RecordedBoundsOf(reference, 0)
+                );
             case RenderFragmentKind.OpaqueSource:
             case RenderFragmentKind.OpaqueMap:
             case RenderFragmentKind.OpaqueCombine:
             case RenderFragmentKind.OpaqueExpand:
-                return ((OpaqueRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(RecordedInputBounds(reference, reference.Inputs.Length));
+                return ((OpaqueRenderFragmentPayload)reference.Payload!).Description.Bounds.TransformBounds(
+                    RecordedInputBounds(reference, reference.Inputs.Length)
+                );
             case RenderFragmentKind.FilterEffectSegment:
                 return ReplayEffectItemBounds(reference);
             case RenderFragmentKind.TargetScope:
-                return ((TargetScopeRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(RecordedBoundsOf(reference, 0));
+                return ((TargetScopeRenderFragmentPayload)reference.Payload!).Description.Bounds.TransformBounds(
+                    RecordedBoundsOf(reference, 0)
+                );
             case RenderFragmentKind.RawTargetScope:
-                return ((RawTargetScopeRenderFragmentPayload)reference.Payload!).Description.Bounds
-                    .TransformBounds(RecordedBoundsOf(reference, 0));
+                return ((RawTargetScopeRenderFragmentPayload)reference.Payload!).Description.Bounds.TransformBounds(
+                    RecordedBoundsOf(reference, 0)
+                );
             case RenderFragmentKind.ShaderGraph:
             case RenderFragmentKind.ContributeValues:
             case RenderFragmentKind.Opacity:
@@ -100,7 +105,8 @@ internal static class SymbolicMetadataCrossCheck
                 return null;
             default:
                 throw new InvalidOperationException(
-                    $"Fragment kind '{reference.Kind}' has no bounds cross-check rule.");
+                    $"Fragment kind '{reference.Kind}' has no bounds cross-check rule."
+                );
         }
     }
 
@@ -115,9 +121,7 @@ internal static class SymbolicMetadataCrossCheck
         return bounds;
     }
 
-    private static EffectiveScale? ReplayRecordedScale(
-        RenderFragmentReference reference,
-        RenderRequestOptions options)
+    private static EffectiveScale? ReplayRecordedScale(RenderFragmentReference reference, RenderRequestOptions options)
     {
         // The same placeholder rule the forward bounds follow: this scope's density contract reads the matrix
         // resolution supplies, so recording stored the engine's answer over a provisional one.
@@ -130,12 +134,14 @@ internal static class SymbolicMetadataCrossCheck
                 return ReplayWorkingScalePolicy(
                     reference,
                     ((ShaderRenderFragmentPayload)reference.Payload!).WorkingScalePolicy,
-                    options);
+                    options
+                );
             case RenderFragmentKind.Geometry:
                 return ReplayWorkingScalePolicy(
                     reference,
                     ((GeometryRenderFragmentPayload)reference.Payload!).WorkingScalePolicy,
-                    options);
+                    options
+                );
             case RenderFragmentKind.FilterEffectSegment:
                 return ReplayEffectItemScale(reference, options);
             case RenderFragmentKind.OpaqueSource:
@@ -146,30 +152,31 @@ internal static class SymbolicMetadataCrossCheck
                     RecordedInputScales(reference, reference.Inputs.Length),
                     reference.RecordedBounds,
                     options.OutputScale,
-                    options.MaxWorkingScale);
+                    options.MaxWorkingScale
+                );
             case RenderFragmentKind.TargetCapture:
-                {
-                    TargetCaptureScaleContract scale =
-                        ((TargetCaptureRenderFragmentPayload)reference.Payload!).Description.Scale;
-                    return scale.PreservesTargetSupply
-                        ? EffectiveScale.Unbounded
-                        : scale.ResolveDeclared(
-                            reference.RecordedBounds,
-                            options.OutputScale,
-                            options.MaxWorkingScale);
-                }
+            {
+                TargetCaptureScaleContract scale = ((TargetCaptureRenderFragmentPayload)reference.Payload!)
+                    .Description
+                    .Scale;
+                return scale.PreservesTargetSupply
+                    ? EffectiveScale.Unbounded
+                    : scale.ResolveDeclared(reference.RecordedBounds, options.OutputScale, options.MaxWorkingScale);
+            }
             case RenderFragmentKind.TargetScope:
                 return ((TargetScopeRenderFragmentPayload)reference.Payload!).Description.Scale.Resolve(
                     RecordedInputScales(reference, reference.Inputs.Length),
                     reference.RecordedBounds,
                     options.OutputScale,
-                    options.MaxWorkingScale);
+                    options.MaxWorkingScale
+                );
             case RenderFragmentKind.RawTargetScope:
                 return ((RawTargetScopeRenderFragmentPayload)reference.Payload!).Description.Scale.Resolve(
                     RecordedInputScales(reference, reference.Inputs.Length),
                     reference.RecordedBounds,
                     options.OutputScale,
-                    options.MaxWorkingScale);
+                    options.MaxWorkingScale
+                );
             case RenderFragmentKind.ShaderGraph:
             case RenderFragmentKind.ContributeValues:
             case RenderFragmentKind.Opacity:
@@ -183,27 +190,29 @@ internal static class SymbolicMetadataCrossCheck
             case RenderFragmentKind.RawTargetCommand:
                 return null;
             default:
-                throw new InvalidOperationException(
-                    $"Fragment kind '{reference.Kind}' has no scale cross-check rule.");
+                throw new InvalidOperationException($"Fragment kind '{reference.Kind}' has no scale cross-check rule.");
         }
     }
 
     private static EffectiveScale? ReplayWorkingScalePolicy(
         RenderFragmentReference reference,
         FilterEffectWorkingScalePolicy? policy,
-        RenderRequestOptions options)
-        => policy is { } declared
+        RenderRequestOptions options
+    ) =>
+        policy is { } declared
             ? declared.Resolve(
                 RecordedInputScales(reference, reference.Inputs.Length),
                 RecordedInputBounds(reference, reference.Inputs.Length),
                 reference.RecordedBounds,
                 options.OutputScale,
-                options.MaxWorkingScale)
+                options.MaxWorkingScale
+            )
             : null;
 
     private static EffectiveScale? ReplayEffectItemScale(
         RenderFragmentReference reference,
-        RenderRequestOptions options)
+        RenderRequestOptions options
+    )
     {
         var payload = (FilterEffectSegmentRenderFragmentPayload)reference.Payload!;
         if (payload.WorkingScalePolicy is not { } policy)
@@ -216,13 +225,15 @@ internal static class SymbolicMetadataCrossCheck
             FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
                 inputBounds,
                 payload.BoundsItems,
-                reference.RecordedBounds),
+                reference.RecordedBounds
+            ),
             options.OutputScale,
-            options.MaxWorkingScale);
+            options.MaxWorkingScale
+        );
     }
 
-    private static Rect RecordedBoundsOf(RenderFragmentReference reference, int index)
-        => reference.Inputs[index].RecordedBounds;
+    private static Rect RecordedBoundsOf(RenderFragmentReference reference, int index) =>
+        reference.Inputs[index].RecordedBounds;
 
     private static Rect[] RecordedInputBounds(RenderFragmentReference reference, int count)
     {
@@ -240,6 +251,6 @@ internal static class SymbolicMetadataCrossCheck
         return scales;
     }
 
-    private static string Describe(EffectiveScale scale)
-        => scale.IsUnbounded ? "unbounded" : scale.Value.ToString("R", CultureInfo.InvariantCulture);
+    private static string Describe(EffectiveScale scale) =>
+        scale.IsUnbounded ? "unbounded" : scale.Value.ToString("R", CultureInfo.InvariantCulture);
 }

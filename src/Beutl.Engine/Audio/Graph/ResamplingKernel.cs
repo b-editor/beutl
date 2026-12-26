@@ -20,7 +20,9 @@ internal sealed class ResamplingKernel
     // Kaiser windows. 16 samples stay flat to 80% of the lower rate's Nyquist frequency and reach about -53 dB past
     // 120% of it; 64 samples stay flat to 90% and reach about -97 dB past 120%.
     private static readonly Lazy<ResamplingKernel> s_sinc16 = new(() => CreateSinc(ResamplingMethod.Sinc16, 8, 5));
-    private static readonly Lazy<ResamplingKernel> s_sinc64 = new(() => CreateSinc(ResamplingMethod.Sinc64, MaxRadius, 9));
+    private static readonly Lazy<ResamplingKernel> s_sinc64 = new(() =>
+        CreateSinc(ResamplingMethod.Sinc64, MaxRadius, 9)
+    );
 
     private readonly float[]? _table;
 
@@ -48,15 +50,16 @@ internal sealed class ResamplingKernel
     public int Radius => Last;
 
     // An unknown method, from a newer version or a hand-edited file, holds like the default.
-    public static ResamplingKernel For(ResamplingMethod method) => method switch
-    {
-        ResamplingMethod.Linear => s_linear,
-        ResamplingMethod.CatmullRom => s_catmullRom,
-        ResamplingMethod.Lagrange => s_lagrange,
-        ResamplingMethod.Sinc16 => s_sinc16.Value,
-        ResamplingMethod.Sinc64 => s_sinc64.Value,
-        _ => s_hold,
-    };
+    public static ResamplingKernel For(ResamplingMethod method) =>
+        method switch
+        {
+            ResamplingMethod.Linear => s_linear,
+            ResamplingMethod.CatmullRom => s_catmullRom,
+            ResamplingMethod.Lagrange => s_lagrange,
+            ResamplingMethod.Sinc16 => s_sinc16.Value,
+            ResamplingMethod.Sinc64 => s_sinc64.Value,
+            _ => s_hold,
+        };
 
     // The weights of the samples First..Last for a position a fraction (0 <= fraction < 1) past the sample at offset
     // 0. They add up to one, so a constant passes through unchanged.

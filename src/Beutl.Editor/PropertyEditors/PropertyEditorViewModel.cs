@@ -49,6 +49,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     private readonly ReactivePropertySlim<int> _differingComponents = new();
     private IServiceProvider? _parentServices;
     private IPropertyEditorControlHost? _propertyEditorControlHost;
+
     // The ExtensionProvider Accept injects; editors that build child contexts wait for it.
     private readonly ReactivePropertySlim<ExtensionProvider?> _extensionProvider = new();
     private readonly ReactivePropertySlim<bool> _editsSeveralElements = new();
@@ -71,9 +72,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         Type propertyType = property.PropertyType;
         HoverInfo = new ReactivePropertySlim<string?>().AddTo(Disposables);
         Description
-            .CombineLatest(_tellsType, (description, tellsType) => tellsType
-                ? PropertyHoverInfoFormatter.Format(propertyType, description, attributes)
-                : description)
+            .CombineLatest(_tellsType, (description, tellsType) =>
+                tellsType ? PropertyHoverInfoFormatter.Format(propertyType, description, attributes) : description
+            )
             .Subscribe(value => HoverInfo.Value = value)
             .DisposeWith(Disposables);
 
@@ -83,11 +84,17 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         CurrentTime = _currentTime.AsObservable();
 
         SeparatedComponents = property.GetEngineProperty() is { } engineProperty
-            ? Observable.FromEventPattern(h => engineProperty.Edited += h, h => engineProperty.Edited -= h)
+            ? Observable
+                .FromEventPattern(h => engineProperty.Edited += h, h => engineProperty.Edited -= h)
                 .Select(_ => engineProperty.GetPropertyAnimation() as IComponentAnimation)
                 .StartWith(engineProperty.GetPropertyAnimation() as IComponentAnimation)
-                .DistinctUntilChanged().ToReadOnlyReactivePropertySlim().AddTo(Disposables)
-            : Observable.ReturnThenNever<IComponentAnimation?>(null).ToReadOnlyReactivePropertySlim().AddTo(Disposables);
+                .DistinctUntilChanged()
+                .ToReadOnlyReactivePropertySlim()
+                .AddTo(Disposables)
+            : Observable
+                .ReturnThenNever<IComponentAnimation?>(null)
+                .ToReadOnlyReactivePropertySlim()
+                .AddTo(Disposables);
 
         IObservable<bool> hasAnimation = property is IAnimatablePropertyAdapter anm
             ? anm.ObserveAnimation.Select(x => x != null)
@@ -100,8 +107,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         IObservable<bool> hasLink = property switch
         {
             IJoinedPropertyAdapter joined => joined.ObserveIsLinked,
-            IExpressionPropertyAdapter expressionProperty
-                => expressionProperty.ObserveExpression.Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty())),
+            IExpressionPropertyAdapter expressionProperty => expressionProperty.ObserveExpression.Select(_ =>
+                PropertyLinks.IsLinked(property.GetEngineProperty())
+            ),
             _ => Observable.ReturnThenNever(false),
         };
 
@@ -111,9 +119,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             .AddTo(Disposables);
 
         IObservable<bool> linkedCanEdit = _linkedFrom
-            .Select(linkedFrom => linkedFrom is null
-                ? (IObservable<bool>)Observable.Return(true)
-                : linkedFrom.CanEditProperty)
+            .Select(linkedFrom =>
+                linkedFrom is null ? (IObservable<bool>)Observable.Return(true) : linkedFrom.CanEditProperty
+            )
             .Switch();
 
         CanEditProperty = _isElementEditable
@@ -122,23 +130,21 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             .ToReadOnlyReactivePropertySlim()
             .AddTo(Disposables);
 
-        HasExpression = hasExpression
-            .ToReadOnlyReactiveProperty()
-            .AddTo(Disposables);
+        HasExpression = hasExpression.ToReadOnlyReactiveProperty().AddTo(Disposables);
 
-        IsLinked = HasLink.CombineLatest(_linkedFrom, (linked, linkedFrom) => linked || linkedFrom != null)
+        IsLinked = HasLink
+            .CombineLatest(_linkedFrom, (linked, linkedFrom) => linked || linkedFrom != null)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(Disposables);
 
         CanEdit = CanEditProperty
-            .CombineLatest(HasExpression, HasLink,
-                (canEdit, hasExpr, linked) => canEdit && (!hasExpr || (CanEditUnderExpression && !linked)))
+            .CombineLatest(HasExpression, HasLink, (canEdit, hasExpr, linked) =>
+                canEdit && (!hasExpr || (CanEditUnderExpression && !linked))
+            )
             .ToReadOnlyReactivePropertySlim()
             .AddTo(Disposables);
 
-        HasAnimation = hasAnimation
-            .ToReadOnlyReactiveProperty()
-            .AddTo(Disposables);
+        HasAnimation = hasAnimation.ToReadOnlyReactiveProperty().AddTo(Disposables);
 
         CanRemoveAnimation = _canReplaceAnimation
             .CombineLatest(hasAnimation, (canReplace, has) => canReplace && has && !property.IsReadOnly)
@@ -147,22 +153,28 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
         if (property is IAnimatablePropertyAdapter animatableProperty)
         {
-            KeyFrameCount = animatableProperty.ObserveAnimation
-                .Select(x => (x as IKeyFrameAnimation)?.KeyFrames.ObserveProperty(y => y.Count) ?? Observable.ReturnThenNever(0))
+            KeyFrameCount = animatableProperty
+                .ObserveAnimation.Select(x =>
+                    (x as IKeyFrameAnimation)?.KeyFrames.ObserveProperty(y => y.Count) ?? Observable.ReturnThenNever(0)
+                )
                 .Switch()
                 .ToReadOnlyReactiveProperty()
                 .DisposeWith(Disposables);
 
             KeyFrameIndex
-                .CombineLatest(animatableProperty.ObserveAnimation
-                    .Select(x => (x as IKeyFrameAnimation)?.KeyFrames)
-                    .Select(x => x?.CollectionChangedAsObservable()
-                        .Do(_ => _skipKeyFrameIndexSubscription = true)
-                        .Select(_ => x)
-                        .Publish(x)
-                        .RefCount())
-                    .Select(x => x ?? Observable.ReturnThenNever<IListProperty<IKeyFrame>?>(default))
-                    .Switch())
+                .CombineLatest(
+                    animatableProperty
+                        .ObserveAnimation.Select(x => (x as IKeyFrameAnimation)?.KeyFrames)
+                        .Select(x =>
+                            x?.CollectionChangedAsObservable()
+                                .Do(_ => _skipKeyFrameIndexSubscription = true)
+                                .Select(_ => x)
+                                .Publish(x)
+                                .RefCount()
+                        )
+                        .Select(x => x ?? Observable.ReturnThenNever<IListProperty<IKeyFrame>?>(default))
+                        .Switch()
+                )
                 .CombineWithPrevious()
                 .Subscribe(SyncEditingKeyFrame)
                 .DisposeWith(Disposables);
@@ -175,15 +187,19 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     ~PropertyEditorViewModel()
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
 
         Logger.LogWarning("Finalizer called on {TypeName}", GetType().Name);
         // Disposed on the thread that created it, as its subscriptions expect.
-        _synchronizationContext?.Post(_ =>
-        {
-            Dispose(false);
-            IsDisposed = true;
-        }, null);
+        _synchronizationContext?.Post(
+            _ =>
+            {
+                Dispose(false);
+                IsDisposed = true;
+            },
+            null
+        );
     }
 
     public bool IsDisposed { get; private set; }
@@ -204,7 +220,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             var properties = new IProperty[edited.Count];
             for (int i = 0; i < edited.Count; i++)
             {
-                if (edited[i].GetEngineProperty() is not { } property) return [];
+                if (edited[i].GetEngineProperty() is not { } property)
+                    return [];
                 properties[i] = property;
             }
 
@@ -226,10 +243,13 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     }
 
     // The properties nested editors show in place of the combined control, or null while that control shows.
-    internal virtual IObservable<IReadOnlyList<IPropertyAdapter>?> SeparatedProperties => SeparatedComponents
-        .Select(IReadOnlyList<IPropertyAdapter>? (animation) => animation is CoreObject obj
-            ? [.. animation.Components.Select(property => PropertyAdapterFactory.CreateAdapter(property, obj))]
-            : null);
+    internal virtual IObservable<IReadOnlyList<IPropertyAdapter>?> SeparatedProperties =>
+        SeparatedComponents.Select(
+            IReadOnlyList<IPropertyAdapter>? (animation) =>
+                animation is CoreObject obj
+                    ? [.. animation.Components.Select(property => PropertyAdapterFactory.CreateAdapter(property, obj))]
+                    : null
+        );
 
     // Whether the nested editors have the property's name and menu above them.
     internal virtual bool ShowsSeparatedHeader => true;
@@ -253,7 +273,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         }
     }
 
-    internal virtual string? ExpressionError => (PropertyAdapter.GetEngineProperty() as IExpressionProperty)?.ExpressionError;
+    internal virtual string? ExpressionError =>
+        (PropertyAdapter.GetEngineProperty() as IExpressionProperty)?.ExpressionError;
 
     // An expression to show the expression editor with, where what it returns is not the plain type of a property.
     internal virtual string? ExpressionExample => null;
@@ -269,16 +290,25 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     public virtual void SeparateComponents()
     {
-        if (Mirrors((editor, _) => editor.SeparateComponents())) return;
-        if (!IsElementEditable || PropertyAdapter.IsReadOnly || !CanSeparateComponents || SeparatedComponents.Value != null) return;
+        if (Mirrors((editor, _) => editor.SeparateComponents()))
+            return;
+        if (
+            !IsElementEditable
+            || PropertyAdapter.IsReadOnly
+            || !CanSeparateComponents
+            || SeparatedComponents.Value != null
+        )
+            return;
         ComponentAnimations.Separate(PropertyAdapter.GetEngineProperty()!);
         Commit();
     }
 
     public virtual void UnseparateComponents()
     {
-        if (Mirrors((editor, _) => editor.UnseparateComponents())) return;
-        if (!IsElementEditable || PropertyAdapter.IsReadOnly || SeparatedComponents.Value == null) return;
+        if (Mirrors((editor, _) => editor.UnseparateComponents()))
+            return;
+        if (!IsElementEditable || PropertyAdapter.IsReadOnly || SeparatedComponents.Value == null)
+            return;
         ComponentAnimations.Unseparate(PropertyAdapter.GetEngineProperty()!, CurrentTimeValue);
         Commit();
     }
@@ -292,7 +322,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     internal void LinkToSceneInput(SceneInput input)
     {
         IReadOnlyList<IProperty> properties = EngineProperties;
-        if (!IsElementEditable || !SceneInputOperations.CanLink(EditingScene, properties)) return;
+        if (!IsElementEditable || !SceneInputOperations.CanLink(EditingScene, properties))
+            return;
 
         SceneInputOperations.Link(input, properties);
         Commit(CommandNames.LinkToSceneInput);
@@ -301,8 +332,13 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     internal void LinkToNewSceneInput()
     {
         IReadOnlyList<IProperty> properties = EngineProperties;
-        if (!IsElementEditable || EditingScene is not { } scene
-            || !SceneInputOperations.CanLink(scene, properties) || !SceneInputOperations.CanCreate(properties)) return;
+        if (
+            !IsElementEditable
+            || EditingScene is not { } scene
+            || !SceneInputOperations.CanLink(scene, properties)
+            || !SceneInputOperations.CanCreate(properties)
+        )
+            return;
 
         SceneInput input = SceneInputOperations.Create(scene, properties, CurrentTimeValue);
         SceneInputOperations.Link(input, properties);
@@ -312,7 +348,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     internal void UnlinkFromSceneInput()
     {
         IReadOnlyList<IProperty> properties = EngineProperties;
-        if (!IsElementEditable || properties.Count == 0) return;
+        if (!IsElementEditable || properties.Count == 0)
+            return;
 
         SceneInputOperations.Unlink(properties, CurrentTimeValue);
         Commit(CommandNames.UnlinkSceneInput);
@@ -333,11 +370,13 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     {
         get
         {
-            if (DefaultValueOverride is not { } whole) return null;
+            if (DefaultValueOverride is not { } whole)
+                return null;
 
-            return component => ComponentAnimations.GetSeparatedProperty(component) is { } property
-                ? ComponentAnimations.GetComponentValue(component, whole(property))
-                : null;
+            return component =>
+                ComponentAnimations.GetSeparatedProperty(component) is { } property
+                    ? ComponentAnimations.GetComponentValue(component, whole(property))
+                    : null;
         }
     }
 
@@ -353,16 +392,17 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     internal string? UnitSymbol => _unitSymbol;
 
     // The symbol of the unit a property with these attributes is in, or null for one without.
-    internal static string? FindUnitSymbol(IEnumerable<Attribute>? attributes)
-        => attributes?.OfType<UnitAttribute>().FirstOrDefault()?.Unit switch
+    internal static string? FindUnitSymbol(IEnumerable<Attribute>? attributes) =>
+        attributes?.OfType<UnitAttribute>().FirstOrDefault()?.Unit switch
         {
             PropertyUnit.Percent => "%",
             PropertyUnit.Degrees => "°",
             PropertyUnit.Ratio => "×",
-            _ => null
+            _ => null,
         };
 
-    public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol})";
+    public string FormatHeader(string displayName) =>
+        _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol})";
 
     public ReactivePropertySlim<string?> Description { get; }
 
@@ -386,24 +426,26 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // Menus can replace an expression even when its result cannot be edited in place.
     public ReadOnlyReactivePropertySlim<bool> CanEditProperty { get; }
 
-    protected internal bool IsElementEditable
-        => !IsDisposed && ElementEditability.IsEditable(_element, _scene) && (LinkedFrom?.IsElementEditable ?? true);
+    protected internal bool IsElementEditable =>
+        !IsDisposed && ElementEditability.IsEditable(_element, _scene) && (LinkedFrom?.IsElementEditable ?? true);
 
     // Replacing or removing content is how the user repairs a recovery-protected element, so those
     // edits check this instead of IsElementEditable: they stay allowed there while the content holds
     // what could not be loaded, or while loading dropped the property's value (see ElementEditability).
-    protected internal bool CanReplace(object? content)
-        => !IsDisposed && LinkedFrom is not { IsElementEditable: false }
-           && ElementEditability.CanReplace(_element, content, PropertyAdapter, _scene);
+    protected internal bool CanReplace(object? content) =>
+        !IsDisposed
+        && LinkedFrom is not { IsElementEditable: false }
+        && ElementEditability.CanReplace(_element, content, PropertyAdapter, _scene);
 
     // CanReplace for an edit that writes replacement in place of content (see ElementEditability.CanReplace).
-    protected internal bool CanReplace(object? content, object? replacement)
-        => !IsDisposed && LinkedFrom is not { IsElementEditable: false }
-           && ElementEditability.CanReplace(_element, content, replacement, PropertyAdapter, _scene);
+    protected internal bool CanReplace(object? content, object? replacement) =>
+        !IsDisposed
+        && LinkedFrom is not { IsElementEditable: false }
+        && ElementEditability.CanReplace(_element, content, replacement, PropertyAdapter, _scene);
 
     // CanReplace for everything the property holds: its value and its animation.
-    protected internal bool CanReplaceContent
-        => !IsDisposed && CanReplace(new object?[] { PropertyAdapter.GetValue(), GetAnimation() });
+    protected internal bool CanReplaceContent =>
+        !IsDisposed && CanReplace(new object?[] { PropertyAdapter.GetValue(), GetAnimation() });
 
     public ReadOnlyReactiveProperty<bool> HasAnimation { get; }
 
@@ -443,7 +485,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // copy that stands for several elements does.
     private protected Scene? EditingScene => _scene;
 
-    [AllowNull] public PropertyEditorExtension Extension { get; set; }
+    [AllowNull]
+    public PropertyEditorExtension Extension { get; set; }
 
     protected void CompleteElementRepair()
     {
@@ -465,13 +508,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     public abstract void Reset();
 
-    public virtual void WriteToJson(JsonObject json)
-    {
-    }
+    public virtual void WriteToJson(JsonObject json) { }
 
-    public virtual void ReadFromJson(JsonObject json)
-    {
-    }
+    public virtual void ReadFromJson(JsonObject json) { }
 
     public IKeyFrameAnimation? GetAnimation()
     {
@@ -480,7 +519,12 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     // Follows the keyframe index slider: when the user moved it, edits the keyframe it points at and seeks the clock to
     // that keyframe. The index also follows the playhead, which decides itself where an edit goes.
-    private void SyncEditingKeyFrame(((float First, IListProperty<IKeyFrame>? Second) OldValue, (float First, IListProperty<IKeyFrame>? Second) NewValue) t)
+    private void SyncEditingKeyFrame(
+        (
+            (float First, IListProperty<IKeyFrame>? Second) OldValue,
+            (float First, IListProperty<IKeyFrame>? Second) NewValue
+        ) t
+    )
     {
         (float oldIndex, _) = t.OldValue;
         (float newIndex, IListProperty<IKeyFrame>? keyframes) = t.NewValue;
@@ -495,7 +539,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         {
             IKeyFrame keyFrame = keyframes[(int)Math.Clamp(MathF.Ceiling(newIndex), 0, keyframes.Count - 1)];
             // An edit being previewed stays with the keyframe it began with.
-            if (!_isPreviewing.Value) PointEdit(keyFrame, null);
+            if (!_isPreviewing.Value)
+                PointEdit(keyFrame, null);
             _clock.Seek(keyFrame.KeyTime.Value + AnimationOperations.GetTimeOrigin(animation, _node));
         }
     }
@@ -529,16 +574,17 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // value at once.
     private void PointEdit(IKeyFrame? keyFrame, MediaTime? newKeyTime)
     {
-        if (keyFrame is null) NewKeyTime.Value = newKeyTime;
+        if (keyFrame is null)
+            NewKeyTime.Value = newKeyTime;
         EditingKeyFrame.Value = keyFrame;
         NewKeyTime.Value = newKeyTime;
     }
 
     // The playhead as this editor goes by it: it stands still while an edit is previewed, so that all of the edit goes to
     // the keyframe it began with.
-    private IObservable<MediaTime> ObservePlayhead(IEditorClock clock)
-        => clock.CurrentTime
-            .Do(_ => EndAbandonedPreview())
+    private IObservable<MediaTime> ObservePlayhead(IEditorClock clock) =>
+        clock
+            .CurrentTime.Do(_ => EndAbandonedPreview())
             .CombineLatest(_isPreviewing, (time, previewing) => (time, previewing))
             .Where(t => !t.previewing)
             .Select(t => t.time);
@@ -562,24 +608,26 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // it added only when it changed the value there; a host that reverts what the edit did ends it unconfirmed.
     internal void EndPreview(bool confirmed)
     {
-        if (IsPreviewing && Mirrors((editor, _) => editor.EndPreview(confirmed), commit: false)) return;
+        if (IsPreviewing && Mirrors((editor, _) => editor.EndPreview(confirmed), commit: false))
+            return;
 
         EndOwnPreview(confirmed);
     }
 
     private protected virtual void EndOwnPreview(bool confirmed)
     {
-        if (confirmed) AddedKeyFrames.RemoveUnchanged();
+        if (confirmed)
+            AddedKeyFrames.RemoveUnchanged();
         AddedKeyFrames.Clear();
         _isPreviewing.Value = false;
     }
 
     // The value an edit of property, which this editor edits, changes: that of the keyframe it changes, or what the
     // keyframes make at the frame where it adds one, or the property's own.
-    private protected TValue? ReadEditingValue<TValue>(IPropertyAdapter<TValue> property)
-        => FindEditingKeyFrame(property) is { } keyFrame ? keyFrame.Value.Value
-            : NewKeyTime.Value is { } keyTime && FindAnimation(property) is { } animation ? animation.Interpolate(keyTime)
-            : property.GetValue();
+    private protected TValue? ReadEditingValue<TValue>(IPropertyAdapter<TValue> property) =>
+        FindEditingKeyFrame(property) is { } keyFrame ? keyFrame.Value.Value
+        : NewKeyTime.Value is { } keyTime && FindAnimation(property) is { } animation ? animation.Interpolate(keyTime)
+        : property.GetValue();
 
     // Writes where ReadEditingValue reads.
     private protected void WriteEditingValue<TValue>(IPropertyAdapter<TValue> property, TValue? value)
@@ -594,23 +642,32 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         }
         else if (IsElementEditable)
         {
-            AnimationOperations.SetEditingValue(animation, value, CurrentTimeValue, AddedKeyFrames, Logger, _scene, _node);
+            AnimationOperations.SetEditingValue(
+                animation,
+                value,
+                CurrentTimeValue,
+                AddedKeyFrames,
+                Logger,
+                _scene,
+                _node
+            );
         }
         else
         {
             // On an element that recovery protects, an edit only replaces what could not be loaded, which a keyframe
             // beside it would not. The value shown is the next keyframe's then, as nothing lies between two objects.
             (IKeyFrame? previous, IKeyFrame? next) = animation.GetPreviousAndNextKeyFrame(keyTime);
-            if ((next ?? previous) is KeyFrame<TValue> held) held.Value.Value = value;
+            if ((next ?? previous) is KeyFrame<TValue> held)
+                held.Value.Value = value;
         }
     }
 
     // A joined row writes through an editor of each property; its own keyframes only view theirs.
-    private KeyFrame<TValue>? FindEditingKeyFrame<TValue>(IPropertyAdapter<TValue> property)
-        => property is IJoinedPropertyAdapter ? null : EditingKeyFrame.Value as KeyFrame<TValue>;
+    private KeyFrame<TValue>? FindEditingKeyFrame<TValue>(IPropertyAdapter<TValue> property) =>
+        property is IJoinedPropertyAdapter ? null : EditingKeyFrame.Value as KeyFrame<TValue>;
 
-    private static KeyFrameAnimation<TValue>? FindAnimation<TValue>(IPropertyAdapter<TValue> property)
-        => (property as IAnimatablePropertyAdapter<TValue>)?.Animation;
+    private static KeyFrameAnimation<TValue>? FindAnimation<TValue>(IPropertyAdapter<TValue> property) =>
+        (property as IAnimatablePropertyAdapter<TValue>)?.Animation;
 
     public virtual void Accept(IPropertyEditorContextVisitor visitor)
     {
@@ -618,19 +675,24 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         if (visitor is IServiceProvider serviceProvider)
         {
             _parentServices = serviceProvider;
-            _propertyEditorControlHost = serviceProvider.GetService<IPropertyEditorControlHost>()?.CreateChildHost(PropertyAdapter);
+            _propertyEditorControlHost = serviceProvider
+                .GetService<IPropertyEditorControlHost>()
+                ?.CreateChildHost(PropertyAdapter);
             _element = serviceProvider.GetService<Element>();
             _scene = serviceProvider.GetService<Scene>();
             _node = serviceProvider.GetService<GraphNode>();
             _elementEditabilitySubscription?.Dispose();
-            _elementEditabilitySubscription = ElementEditability.Observe(_element, _scene)
+            _elementEditabilitySubscription = ElementEditability
+                .Observe(_element, _scene)
                 .Subscribe(editable => _isElementEditable.Value = editable);
             _animationRepairSubscription?.Dispose();
             _animationRepairSubscription = PropertyAdapter is IAnimatablePropertyAdapter animatable
-                ? animatable.ObserveAnimation
-                    .Select(animation => animation is null
-                        ? Observable.Return(false)
-                        : ElementEditability.ObserveRepair(_element, animation, _scene))
+                ? animatable
+                    .ObserveAnimation.Select(animation =>
+                        animation is null
+                            ? Observable.Return(false)
+                            : ElementEditability.ObserveRepair(_element, animation, _scene)
+                    )
                     .Switch()
                     .Subscribe(canReplace => _canReplaceAnimation.Value = canReplace)
                 : null;
@@ -638,7 +700,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             _mirror = serviceProvider.GetService<IPropertyEditorMirror>();
             _editsSeveralElements.Value = _mirror != null;
             _differenceSubscription?.Dispose();
-            _differenceSubscription = _mirror?.ObserveDifference(this)
+            _differenceSubscription = _mirror
+                ?.ObserveDifference(this)
                 .Subscribe(difference =>
                 {
                     _differingComponents.Value = difference?.Components ?? 0;
@@ -657,22 +720,30 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
                         ?? Observable.ReturnThenNever(IFrameRateSource.DefaultFrameRate);
                     MediaTime? lastTime = null;
                     _currentFrameRevoker = ObservePlayhead(_clock)
-                        .CombineLatest(animatableProperty.ObserveAnimation
-                            .Select(animation => animation == null
-                                ? Observable.ReturnThenNever<IListProperty<IKeyFrame>?>(null)
-                                // A keyframe that is moved in time can leave the playhead, or come to it.
-                                : AnimationOperations.ObserveChanges(animation)
-                                    .CombineLatest(AnimationOperations.ObserveTimeRange(animation, _node),
-                                        animation.UseGlobalClock.GetObservable(),
-                                        (_, _, _) => animation.KeyFrames))
-                            .Switch(),
+                        .CombineLatest(
+                            animatableProperty
+                                .ObserveAnimation.Select(animation =>
+                                    animation == null
+                                        ? Observable.ReturnThenNever<IListProperty<IKeyFrame>?>(null)
+                                        // A keyframe that is moved in time can leave the playhead, or come to it.
+                                        : AnimationOperations
+                                            .ObserveChanges(animation)
+                                            .CombineLatest(
+                                                AnimationOperations.ObserveTimeRange(animation, _node),
+                                                animation.UseGlobalClock.GetObservable(),
+                                                (_, _, _) => animation.KeyFrames
+                                            )
+                                )
+                                .Switch(),
                             frameRate,
-                            static (time, keyFrames, _) => (time, keyFrames))
+                            static (time, keyFrames, _) => (time, keyFrames)
+                        )
                         .Subscribe(t =>
                         {
                             // Before CurrentTime moves, as what then shows an expression also reads the value below it.
                             UpdateKeyFrameIndicator(t);
-                            if (lastTime == t.time) return;
+                            if (lastTime == t.time)
+                                return;
 
                             lastTime = t.time;
                             _currentTime.OnNext(t.time);
@@ -680,8 +751,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
                 }
                 else
                 {
-                    _currentFrameRevoker = ObservePlayhead(_clock)
-                        .Subscribe(_currentTime.OnNext);
+                    _currentFrameRevoker = ObservePlayhead(_clock).Subscribe(_currentTime.OnNext);
                 }
             }
         }
@@ -707,24 +777,28 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     public virtual bool CanMatchOtherElements => false;
 
     // Writes the value shown to the other elements, so that they all hold it.
-    public virtual void MatchOtherElements()
-    {
-    }
+    public virtual void MatchOtherElements() { }
 
     // Runs command through the mirror, which runs it here and on the other elements; false when there is none, or while
     // it runs a command, so that the caller goes on as it would alone.
-    internal bool Mirrors(Action<PropertyEditorViewModel, MediaTime> command, bool commit = true, string? commitName = null)
-        => _mirror?.Run(this, command, commit, commitName) == true;
+    internal bool Mirrors(
+        Action<PropertyEditorViewModel, MediaTime> command,
+        bool commit = true,
+        string? commitName = null
+    ) => _mirror?.Run(this, command, commit, commitName) == true;
 
     // Mirrors setting an expression, and gives what setting it on this editor's element returned.
     internal bool MirrorsSetExpression(string expressionString, out bool result, out string? error)
     {
         (bool Set, string? Error) shown = (false, null);
-        bool mirrored = Mirrors((editor, _) =>
-        {
-            bool set = editor.SetExpression(expressionString, out string? failure);
-            if (ReferenceEquals(editor, this)) shown = (set, failure);
-        });
+        bool mirrored = Mirrors(
+            (editor, _) =>
+            {
+                bool set = editor.SetExpression(expressionString, out string? failure);
+                if (ReferenceEquals(editor, this))
+                    shown = (set, failure);
+            }
+        );
         result = shown.Set;
         error = mirrored && !shown.Set ? shown.Error ?? MessageStrings.OperationFailed : null;
         return mirrored;
@@ -743,8 +817,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     protected object? GetDefaultValue()
     {
-        if (DefaultValueOverride is { } defaultValue && PropertyAdapter.GetEngineProperty() is { } property
-            && defaultValue(property) is { } value)
+        if (
+            DefaultValueOverride is { } defaultValue
+            && PropertyAdapter.GetEngineProperty() is { } property
+            && defaultValue(property) is { } value
+        )
         {
             return value;
         }
@@ -787,31 +864,19 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         PropertyAdapter = null!;
     }
 
-    public virtual void InsertKeyFrame(MediaTime keyTime)
-    {
-    }
+    public virtual void InsertKeyFrame(MediaTime keyTime) { }
 
-    public virtual void RemoveKeyFrame(MediaTime keyTime)
-    {
-    }
+    public virtual void RemoveKeyFrame(MediaTime keyTime) { }
 
-    public virtual void PrepareToEditAnimation()
-    {
-    }
+    public virtual void PrepareToEditAnimation() { }
 
     // Starts the movement of a value that has none: its first keyframe is at keyTime and holds the value it has.
-    internal virtual void StartAnimation(MediaTime keyTime)
-    {
-    }
+    internal virtual void StartAnimation(MediaTime keyTime) { }
 
     // Ends the movement of the value, which stays what the last keyframe made it.
-    internal virtual void EndAnimation()
-    {
-    }
+    internal virtual void EndAnimation() { }
 
-    public virtual void RemoveAnimation()
-    {
-    }
+    public virtual void RemoveAnimation() { }
 
     public virtual bool SetExpression(string expressionString, [NotNullWhen(false)] out string? error)
     {
@@ -823,9 +888,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // when it shows another element while a link target is picked.
     internal virtual PropertyLinkExpressionWriter? CreateLinkExpressionWriter() => null;
 
-    public virtual void RemoveExpression()
-    {
-    }
+    public virtual void RemoveExpression() { }
 
     public virtual string? GetExpressionString()
     {

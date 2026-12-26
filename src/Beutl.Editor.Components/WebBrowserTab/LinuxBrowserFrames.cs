@@ -2,9 +2,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text.Json;
-
 using Avalonia.Platform;
-
 using static Beutl.Editor.Components.WebBrowserTab.LinuxWebKit;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
@@ -45,6 +43,7 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
 
     private readonly Api _api;
     private readonly nint _webView;
+
     // Written on the GLib thread.
     private readonly Dictionary<string, Frame> _frames = [];
     private GCHandle _self;
@@ -58,20 +57,32 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
         _webView = webView;
     }
 
-    internal static LinuxBrowserFrames? TryAttach(IPlatformHandle? handle)
-        => TryGetWebView(handle, out nint webView, out bool wpe) && webView != 0 && (wpe ? Api.Wpe : Api.Gtk).Value is { } api
-            ? new LinuxBrowserFrames(api, ObjectRef(webView)) : null;
+    internal static LinuxBrowserFrames? TryAttach(IPlatformHandle? handle) =>
+        TryGetWebView(handle, out nint webView, out bool wpe)
+        && webView != 0
+        && (wpe ? Api.Wpe : Api.Gtk).Value is { } api
+            ? new LinuxBrowserFrames(api, ObjectRef(webView))
+            : null;
 
-    internal unsafe Task InstallAsync() => OnGlibAsync(() =>
-    {
-        if (_disposed) return;
-        nint manager = _api.GetManager(_webView);
-        if (!_api.Register(manager)) return;
-        _self = GCHandle.Alloc(this);
-        _signal = SignalConnect(manager, "script-message-with-reply-received::beutlFrame",
-            (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, int>)&OnMessage, GCHandle.ToIntPtr(_self), 0, 0);
-        _script = _api.AddScript(manager);
-    });
+    internal unsafe Task InstallAsync() =>
+        OnGlibAsync(() =>
+        {
+            if (_disposed)
+                return;
+            nint manager = _api.GetManager(_webView);
+            if (!_api.Register(manager))
+                return;
+            _self = GCHandle.Alloc(this);
+            _signal = SignalConnect(
+                manager,
+                "script-message-with-reply-received::beutlFrame",
+                (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, int>)&OnMessage,
+                GCHandle.ToIntPtr(_self),
+                0,
+                0
+            );
+            _script = _api.AddScript(manager);
+        });
 
     public IReadOnlyList<BrowserFrameScript> Frames
     {
@@ -79,8 +90,10 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
         {
             lock (_frames)
             {
-                return _frames.Values.OrderBy(frame => frame.Id)
-                    .Select(frame => new BrowserFrameScript(frame.Id, script => RunAsync(frame, script))).ToArray();
+                return _frames
+                    .Values.OrderBy(frame => frame.Id)
+                    .Select(frame => new BrowserFrameScript(frame.Id, script => RunAsync(frame, script)))
+                    .ToArray();
             }
         }
     }
@@ -109,7 +122,10 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
     private static int OnMessage(nint manager, nint value, nint reply, nint data)
     {
         const int handled = 1;
-        try { ((LinuxBrowserFrames)GCHandle.FromIntPtr(data).Target!).Receive(value, reply); }
+        try
+        {
+            ((LinuxBrowserFrames)GCHandle.FromIntPtr(data).Target!).Receive(value, reply);
+        }
         catch
         {
             // Exceptions must not escape a native callback. The frame then is not reached.
@@ -131,13 +147,18 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
         Frame? frame;
         lock (_frames)
         {
-            if (!_frames.TryGetValue(id, out frame)) _frames.Add(id, frame = new Frame());
+            if (!_frames.TryGetValue(id, out frame))
+                _frames.Add(id, frame = new Frame());
         }
 
-        if (frame.Reply != 0) _api.Release(frame.Reply);
+        if (frame.Reply != 0)
+            _api.Release(frame.Reply);
         frame.Reply = _api.Retain(reply);
-        if (!message.RootElement.TryGetProperty("ran", out _)) return;
-        frame.Running?.TrySetResult(message.RootElement.TryGetProperty("result", out JsonElement result) ? result.GetString() : null);
+        if (!message.RootElement.TryGetProperty("ran", out _))
+            return;
+        frame.Running?.TrySetResult(
+            message.RootElement.TryGetProperty("result", out JsonElement result) ? result.GetString() : null
+        );
         frame.Running = null;
     }
 
@@ -146,17 +167,20 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
         Frame? frame;
         lock (_frames)
         {
-            if (!_frames.Remove(id, out frame)) return;
+            if (!_frames.Remove(id, out frame))
+                return;
         }
 
-        if (frame.Reply != 0) _api.Release(frame.Reply);
+        if (frame.Reply != 0)
+            _api.Release(frame.Reply);
         frame.Reply = 0;
         frame.Running?.TrySetResult(null);
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _ = OnGlibAsync(() =>
         {
@@ -169,8 +193,10 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
             }
 
             string[] ids;
-            lock (_frames) ids = [.. _frames.Keys];
-            foreach (string id in ids) Remove(id);
+            lock (_frames)
+                ids = [.. _frames.Keys];
+            foreach (string id in ids)
+                Remove(id);
             ObjectUnref(_webView);
         });
     }
@@ -188,12 +214,17 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
     {
         internal static readonly Lazy<Api?> Gtk = new(() => Create(GtkLibraries));
         internal static readonly Lazy<Api?> Wpe = new(() => Create(WpeLibraries));
-        private readonly delegate* unmanaged[Cdecl]<nint, nint> _getManager, _retainReply, _valueToString;
+        private readonly delegate* unmanaged[Cdecl]<nint, nint> _getManager,
+            _retainReply,
+            _valueToString;
         private readonly delegate* unmanaged[Cdecl]<nint, byte*, byte*, int> _register;
         private readonly delegate* unmanaged[Cdecl]<nint, byte*, byte*, void> _unregister;
         private readonly delegate* unmanaged[Cdecl]<nint, int, int, byte*, nint, nint, nint> _newScript;
-        private readonly delegate* unmanaged[Cdecl]<nint, nint, void> _addScript, _removeScript, _returnValue;
-        private readonly delegate* unmanaged[Cdecl]<nint, void> _releaseScript, _releaseReply;
+        private readonly delegate* unmanaged[Cdecl]<nint, nint, void> _addScript,
+            _removeScript,
+            _returnValue;
+        private readonly delegate* unmanaged[Cdecl]<nint, void> _releaseScript,
+            _releaseReply;
         private readonly delegate* unmanaged[Cdecl]<nint, nint, nint> _newString;
         private readonly nint _context;
 
@@ -202,16 +233,30 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
             nint Export(string name) => NativeLibrary.GetExport(webkit, name);
             _getManager = (delegate* unmanaged[Cdecl]<nint, nint>)Export("webkit_web_view_get_user_content_manager");
             // Since WebKit 2.40.
-            _register = (delegate* unmanaged[Cdecl]<nint, byte*, byte*, int>)Export("webkit_user_content_manager_register_script_message_handler_with_reply");
+            _register = (delegate* unmanaged[Cdecl]<nint, byte*, byte*, int>)Export(
+                "webkit_user_content_manager_register_script_message_handler_with_reply"
+            );
             // WPE 2.0 gave the function for a world the plain name.
             _unregister = (delegate* unmanaged[Cdecl]<nint, byte*, byte*, void>)(
-                NativeLibrary.TryGetExport(webkit, "webkit_user_content_manager_unregister_script_message_handler_in_world", out nint inWorld)
-                    ? inWorld : Export("webkit_user_content_manager_unregister_script_message_handler"));
-            _newScript = (delegate* unmanaged[Cdecl]<nint, int, int, byte*, nint, nint, nint>)Export("webkit_user_script_new_for_world");
+                NativeLibrary.TryGetExport(
+                    webkit,
+                    "webkit_user_content_manager_unregister_script_message_handler_in_world",
+                    out nint inWorld
+                )
+                    ? inWorld
+                    : Export("webkit_user_content_manager_unregister_script_message_handler")
+            );
+            _newScript = (delegate* unmanaged[Cdecl]<nint, int, int, byte*, nint, nint, nint>)Export(
+                "webkit_user_script_new_for_world"
+            );
             _addScript = (delegate* unmanaged[Cdecl]<nint, nint, void>)Export("webkit_user_content_manager_add_script");
-            _removeScript = (delegate* unmanaged[Cdecl]<nint, nint, void>)Export("webkit_user_content_manager_remove_script");
+            _removeScript = (delegate* unmanaged[Cdecl]<nint, nint, void>)Export(
+                "webkit_user_content_manager_remove_script"
+            );
             _releaseScript = (delegate* unmanaged[Cdecl]<nint, void>)Export("webkit_user_script_unref");
-            _returnValue = (delegate* unmanaged[Cdecl]<nint, nint, void>)Export("webkit_script_message_reply_return_value");
+            _returnValue = (delegate* unmanaged[Cdecl]<nint, nint, void>)Export(
+                "webkit_script_message_reply_return_value"
+            );
             _retainReply = (delegate* unmanaged[Cdecl]<nint, nint>)Export("webkit_script_message_reply_ref");
             _releaseReply = (delegate* unmanaged[Cdecl]<nint, void>)Export("webkit_script_message_reply_unref");
             // From the JavaScriptCore library WebKit links.
@@ -222,8 +267,14 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
 
         private static Api? Create(string[] libraries)
         {
-            try { return new Api(LoadLibrary(libraries)); }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
+            try
+            {
+                return new Api(LoadLibrary(libraries));
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return null;
+            }
         }
 
         internal nint GetManager(nint webView) => _getManager(webView);
@@ -237,14 +288,19 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
 
         internal nint AddScript(nint manager)
         {
-            const int allFrames = 0, documentStart = 0; // WebKitUserContentInjectedFrames, WebKitUserScriptInjectionTime
+            const int allFrames = 0,
+                documentStart = 0; // WebKitUserContentInjectedFrames, WebKitUserScriptInjectionTime
             nint source = Marshal.StringToCoTaskMemUTF8(Source);
             nint script;
             try
             {
-                fixed (byte* world = "beutl"u8) script = _newScript(source, allFrames, documentStart, world, 0, 0);
+                fixed (byte* world = "beutl"u8)
+                    script = _newScript(source, allFrames, documentStart, world, 0, 0);
             }
-            finally { Marshal.FreeCoTaskMem(source); }
+            finally
+            {
+                Marshal.FreeCoTaskMem(source);
+            }
             _addScript(manager, script);
             return script;
         }
@@ -274,7 +330,8 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
             }
             finally
             {
-                if (value != 0) ObjectUnref(value);
+                if (value != 0)
+                    ObjectUnref(value);
                 Marshal.FreeCoTaskMem(source);
                 _releaseReply(reply);
             }
@@ -283,8 +340,14 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
         internal string? ReadString(nint value)
         {
             nint text = _valueToString(value);
-            try { return Marshal.PtrToStringUTF8(text); }
-            finally { Free(text); }
+            try
+            {
+                return Marshal.PtrToStringUTF8(text);
+            }
+            finally
+            {
+                Free(text);
+            }
         }
 
         [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_free")]

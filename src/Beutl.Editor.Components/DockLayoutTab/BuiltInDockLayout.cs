@@ -43,18 +43,19 @@ public static class BuiltInDockLayouts
     private const double MaxHalvedWindowWidth = 1800;
 
     public static IReadOnlyList<BuiltInDockLayout> All { get; } =
-        [BuiltInDockLayout.Landscape, BuiltInDockLayout.Portrait, BuiltInDockLayout.Agent];
+    [BuiltInDockLayout.Landscape, BuiltInDockLayout.Portrait, BuiltInDockLayout.Agent];
 
-    public static string GetDisplayName(BuiltInDockLayout layout) => layout switch
-    {
-        BuiltInDockLayout.Portrait => Strings.DockLayout_Portrait,
-        BuiltInDockLayout.Agent => AgentStrings.Title,
-        _ => Strings.DockLayout_Landscape,
-    };
+    public static string GetDisplayName(BuiltInDockLayout layout) =>
+        layout switch
+        {
+            BuiltInDockLayout.Portrait => Strings.DockLayout_Portrait,
+            BuiltInDockLayout.Agent => AgentStrings.Title,
+            _ => Strings.DockLayout_Landscape,
+        };
 
     /// <summary>The layout a scene of this size opens in when no other layout was chosen for it.</summary>
-    public static BuiltInDockLayout DefaultFor(int width, int height)
-        => height > width ? BuiltInDockLayout.Portrait : BuiltInDockLayout.Landscape;
+    public static BuiltInDockLayout DefaultFor(int width, int height) =>
+        height > width ? BuiltInDockLayout.Portrait : BuiltInDockLayout.Landscape;
 
     /// <summary>Whether the layout has the project list open beside the editor; the others close it.</summary>
     public static bool ShowsProjectList(BuiltInDockLayout layout) => layout == BuiltInDockLayout.Agent;
@@ -63,8 +64,8 @@ public static class BuiltInDockLayouts
     /// The tools the layout opens and the dock each goes to, or null when it opens the tools that open by default,
     /// each at its own anchor.
     /// </summary>
-    public static IReadOnlyList<(Type ExtensionType, DockAnchor Anchor)>? GetTools(BuiltInDockLayout layout)
-        => layout == BuiltInDockLayout.Agent
+    public static IReadOnlyList<(Type ExtensionType, DockAnchor Anchor)>? GetTools(BuiltInDockLayout layout) =>
+        layout == BuiltInDockLayout.Agent
             ? [(typeof(AgentTabExtension), DockAnchor.Left), (typeof(TimelineTabExtension), DockAnchor.Bottom)]
             : null;
 
@@ -91,8 +92,7 @@ public static class BuiltInDockLayouts
     }
 
     /// <summary>A scene view state that opens the scene in <paramref name="layout"/>.</summary>
-    public static JsonObject CreateViewState(BuiltInDockLayout layout)
-        => new() { [ViewStateKey] = ToKey(layout) };
+    public static JsonObject CreateViewState(BuiltInDockLayout layout) => new() { [ViewStateKey] = ToKey(layout) };
 
     internal static bool TryRead(JsonObject viewState, [NotNullWhen(true)] out BuiltInDockLayout? layout)
     {
@@ -100,18 +100,20 @@ public static class BuiltInDockLayouts
         return layout.HasValue;
     }
 
-    private static string ToKey(BuiltInDockLayout layout) => layout switch
-    {
-        BuiltInDockLayout.Portrait => "portrait",
-        BuiltInDockLayout.Agent => "agent",
-        _ => "landscape",
-    };
+    private static string ToKey(BuiltInDockLayout layout) =>
+        layout switch
+        {
+            BuiltInDockLayout.Portrait => "portrait",
+            BuiltInDockLayout.Agent => "agent",
+            _ => "landscape",
+        };
 
-    private static BuiltInDockLayout? Parse(string? key) => key switch
-    {
-        "landscape" => BuiltInDockLayout.Landscape,
-        "portrait" => BuiltInDockLayout.Portrait,
-        "agent" => BuiltInDockLayout.Agent,
-        _ => null,
-    };
+    private static BuiltInDockLayout? Parse(string? key) =>
+        key switch
+        {
+            "landscape" => BuiltInDockLayout.Landscape,
+            "portrait" => BuiltInDockLayout.Portrait,
+            "agent" => BuiltInDockLayout.Agent,
+            _ => null,
+        };
 }

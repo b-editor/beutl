@@ -29,7 +29,10 @@ public sealed class PropertyReferenceComparisonAnalyzer : DiagnosticAnalyzer
             }
 
             start.RegisterOperationAction(operation => AnalyzeBinary(operation, property), OperationKind.Binary);
-            start.RegisterOperationAction(operation => AnalyzeInvocation(operation, property), OperationKind.Invocation);
+            start.RegisterOperationAction(
+                operation => AnalyzeInvocation(operation, property),
+                OperationKind.Invocation
+            );
         });
     }
 
@@ -37,16 +40,20 @@ public sealed class PropertyReferenceComparisonAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeBinary(OperationAnalysisContext context, INamedTypeSymbol property)
     {
         var binary = (IBinaryOperation)context.Operation;
-        if (binary.OperatorKind is not (BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
+        if (
+            binary.OperatorKind is not (BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
             || binary.OperatorMethod is not null
             || !IsPropertyObject(binary.LeftOperand, property)
-            || !IsPropertyObject(binary.RightOperand, property))
+            || !IsPropertyObject(binary.RightOperand, property)
+        )
         {
             return;
         }
 
         string text = binary.OperatorKind == BinaryOperatorKind.Equals ? "==" : "!=";
-        context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.PropertyReferenceComparison, binary.Syntax.GetLocation(), text));
+        context.ReportDiagnostic(
+            Diagnostic.Create(DiagnosticDescriptors.PropertyReferenceComparison, binary.Syntax.GetLocation(), text)
+        );
     }
 
     // Equals(object) called on a property object, or the static object.Equals(a, b).
@@ -61,17 +68,23 @@ public sealed class PropertyReferenceComparisonAnalyzer : DiagnosticAnalyzer
 
         bool compares = method.IsStatic
             ? method.ContainingType.SpecialType == SpecialType.System_Object
-              && invocation.Arguments.Length == 2
-              && IsPropertyObject(invocation.Arguments[0].Value, property)
-              && IsPropertyObject(invocation.Arguments[1].Value, property)
+                && invocation.Arguments.Length == 2
+                && IsPropertyObject(invocation.Arguments[0].Value, property)
+                && IsPropertyObject(invocation.Arguments[1].Value, property)
             : method.Parameters.Length == 1
-              && method.Parameters[0].Type.SpecialType == SpecialType.System_Object
-              && invocation.Instance is { } instance
-              && IsPropertyObject(instance, property)
-              && IsPropertyObject(invocation.Arguments[0].Value, property);
+                && method.Parameters[0].Type.SpecialType == SpecialType.System_Object
+                && invocation.Instance is { } instance
+                && IsPropertyObject(instance, property)
+                && IsPropertyObject(invocation.Arguments[0].Value, property);
         if (compares)
         {
-            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.PropertyReferenceComparison, invocation.Syntax.GetLocation(), "Equals"));
+            context.ReportDiagnostic(
+                Diagnostic.Create(
+                    DiagnosticDescriptors.PropertyReferenceComparison,
+                    invocation.Syntax.GetLocation(),
+                    "Equals"
+                )
+            );
         }
     }
 
@@ -86,9 +99,12 @@ public sealed class PropertyReferenceComparisonAnalyzer : DiagnosticAnalyzer
                 return false;
             }
 
-            isProperty |= current.Type is { } type
-                          && (SymbolEqualityComparer.Default.Equals(type, property)
-                              || type.AllInterfaces.Contains(property, SymbolEqualityComparer.Default));
+            isProperty |=
+                current.Type is { } type
+                && (
+                    SymbolEqualityComparer.Default.Equals(type, property)
+                    || type.AllInterfaces.Contains(property, SymbolEqualityComparer.Default)
+                );
         }
 
         return isProperty;

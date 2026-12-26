@@ -128,7 +128,20 @@ public class AnimatedImageReaderTests
             : [];
         return
         [
-            .. "GIF89a"u8, 1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF,
+            .. "GIF89a"u8,
+            1,
+            0,
+            1,
+            0,
+            0x80,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0xFF,
+            0xFF,
+            0xFF,
             .. loop,
             .. Frame(0, blackDelay),
             .. Frame(1, whiteDelay),
@@ -138,6 +151,30 @@ public class AnimatedImageReaderTests
     }
 
     // The LZW data is a clear code, the color index and the end code.
-    private static byte[] Frame(int colorIndex, byte delay)
-        => [0x21, 0xF9, 4, 0, delay, 0, 0, 0, 0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, colorIndex == 0 ? (byte)0x44 : (byte)0x4C, 1, 0];
+    private static byte[] Frame(int colorIndex, byte delay) =>
+        [
+            0x21,
+            0xF9,
+            4,
+            0,
+            delay,
+            0,
+            0,
+            0,
+            0x2C,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            2,
+            2,
+            colorIndex == 0 ? (byte)0x44 : (byte)0x4C,
+            1,
+            0,
+        ];
 }

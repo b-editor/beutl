@@ -28,7 +28,8 @@ public sealed partial class CheckerboardTransition : ClipTransition
 
         public override void Draw(ClipTransitionContext context)
         {
-            if (context.DrawSettledSide()) return;
+            if (context.DrawSettledSide())
+                return;
 
             using var path = new GeometryContext();
             int columns = Math.Clamp(Columns, 1, 64);
@@ -41,10 +42,15 @@ public sealed partial class CheckerboardTransition : ClipTransition
                 for (int column = 0; column < columns; column++)
                 {
                     float amount = Math.Clamp(context.Progress * 2 - ((row + column) % 2), 0, 1);
-                    GeometryMask.AddRectangle(path, new Rect(
-                        (column + (1 - amount) / 2) * width,
-                        (row + (1 - amount) / 2) * height,
-                        width * amount, height * amount));
+                    GeometryMask.AddRectangle(
+                        path,
+                        new Rect(
+                            (column + (1 - amount) / 2) * width,
+                            (row + (1 - amount) / 2) * height,
+                            width * amount,
+                            height * amount
+                        )
+                    );
                 }
             }
 

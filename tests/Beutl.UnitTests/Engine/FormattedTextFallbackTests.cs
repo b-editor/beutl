@@ -16,8 +16,10 @@ public class FormattedTextFallbackTests
     private static readonly FontFamily s_emojiFont = new("Noto Color Emoji");
     private static readonly FontFamily s_chineseFont = new("Noto Sans SC");
     private static readonly FontFamily s_joinedEmojiFont = new("Beutl Test Color Emoji");
+
     // BeutlTestColorEmoji.ttf without GSUB, renamed under NotoColorEmoji-LICENSE.txt.
     private static readonly FontFamily s_separateEmojiFont = new("Beutl Test Separate Emoji");
+
     // NotoSansJP-Regular.otf subset to U+0065 and U+00E9, without U+0301 in cmap.
     // Renamed under the adjacent BeutlTestComposedText-LICENSE.txt (SIL OFL 1.1).
     private static readonly FontFamily s_composedFont = new("Beutl Test Composed Text");
@@ -50,7 +52,11 @@ public class FormattedTextFallbackTests
     [TestCase("AV日本ffi", "AV", "日本", "ffi")]
     [TestCase("AVか\u3099ffi", "AV", "か\u3099", "ffi")]
     public void MissingGlyphs_MatchExplicitUIRunsAndPreserveSelectedFont(
-        string value, string prefix, string fallback, string suffix)
+        string value,
+        string prefix,
+        string fallback,
+        string suffix
+    )
     {
         using FormattedText mixed = CreateText(value);
         using FormattedText first = CreateText(prefix);
@@ -74,8 +80,10 @@ public class FormattedTextFallbackTests
         {
             Assert.That(actual.Bytes, Is.EqualTo(expected.Bytes));
             Assert.That(mixed.Bounds.Width, Is.EqualTo(x).Within(0.001f));
-            Assert.That(mixed.ToGeometries().Length,
-                Is.EqualTo(first.ToGeometries().Length + middle.ToGeometries().Length + last.ToGeometries().Length));
+            Assert.That(
+                mixed.ToGeometries().Length,
+                Is.EqualTo(first.ToGeometries().Length + middle.ToGeometries().Length + last.ToGeometries().Length)
+            );
             Assert.That(mixed.Metrics.Ascent, Is.LessThanOrEqualTo(middle.Metrics.Ascent));
             Assert.That(mixed.Metrics.Descent, Is.GreaterThanOrEqualTo(middle.Metrics.Descent));
         });
@@ -106,7 +114,13 @@ public class FormattedTextFallbackTests
             Assert.That(font.ContainsGlyph('é'), Is.True);
             Assert.That(font.ContainsGlyph(0x0301), Is.False);
         });
-        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(TestFonts.Manager, text.Text.AsSpan(), font, text.Style, text.Weight);
+        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(
+            TestFonts.Manager,
+            text.Text.AsSpan(),
+            font,
+            text.Style,
+            text.Weight
+        );
         Assert.Multiple(() =>
         {
             Assert.That(runs, Has.Count.EqualTo(1));
@@ -125,7 +139,13 @@ public class FormattedTextFallbackTests
         using FormattedText expected = CreateText("e\u0300", s_uiFont);
         using SKFont font = text.ToSKFont();
         Assert.That(font.ContainsGlyph('è'), Is.False);
-        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(TestFonts.Manager, text.Text.AsSpan(), font, text.Style, text.Weight);
+        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(
+            TestFonts.Manager,
+            text.Text.AsSpan(),
+            font,
+            text.Style,
+            text.Weight
+        );
         Assert.That(runs[0].Typeface.FamilyName, Is.EqualTo(s_uiFont.Name));
         using SKBitmap actualImage = Draw(text);
         using SKBitmap expectedImage = Draw(expected);
@@ -153,7 +173,13 @@ public class FormattedTextFallbackTests
             Assert.That(primaryShaper.HasVariationGlyph(codepoint, selector), Is.False);
             Assert.That(fallbackShaper.HasVariationGlyph(codepoint, selector), Is.True);
         });
-        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(TestFonts.Manager, value.AsSpan(), primary, text.Style, text.Weight);
+        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(
+            TestFonts.Manager,
+            value.AsSpan(),
+            primary,
+            text.Style,
+            text.Weight
+        );
         Assert.That(runs, Has.Count.EqualTo(1));
         Assert.That(runs[0].Typeface.FamilyName, Is.EqualTo(fallbackFamily.Name));
         using SKBitmap actualImage = Draw(text);
@@ -165,11 +191,20 @@ public class FormattedTextFallbackTests
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(false, false)]
-    public void JoinedEmoji_PrefersACompleteFontOverSeparateComponentGlyphs(bool primaryHasJoinedGlyph, bool emojiHasComponents)
+    public void JoinedEmoji_PrefersACompleteFontOverSeparateComponentGlyphs(
+        bool primaryHasJoinedGlyph,
+        bool emojiHasComponents
+    )
     {
         const string value = "👩‍💻";
-        TestFonts.Manager.SetFallbackFonts([s_joinedEmojiFont], emojiHasComponents ? s_separateEmojiFont : s_composedFont);
-        FontFamily? primaryFamily = primaryHasJoinedGlyph ? s_joinedEmojiFont : emojiHasComponents ? null : s_separateEmojiFont;
+        TestFonts.Manager.SetFallbackFonts(
+            [s_joinedEmojiFont],
+            emojiHasComponents ? s_separateEmojiFont : s_composedFont
+        );
+        FontFamily? primaryFamily =
+            primaryHasJoinedGlyph ? s_joinedEmojiFont
+            : emojiHasComponents ? null
+            : s_separateEmojiFont;
         using FormattedText text = CreateText(value, primaryFamily);
         using FormattedText expected = CreateText(value, s_joinedEmojiFont);
         using FormattedText separate = CreateText(value, s_separateEmojiFont);
@@ -181,7 +216,13 @@ public class FormattedTextFallbackTests
         Assert.That(shaper.HasGlyphs(buffer), Is.True);
         Assert.That(buffer.Length, Is.GreaterThan(1));
         using SKFont primary = text.ToSKFont();
-        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(TestFonts.Manager, value.AsSpan(), primary, text.Style, text.Weight);
+        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(
+            TestFonts.Manager,
+            value.AsSpan(),
+            primary,
+            text.Style,
+            text.Weight
+        );
         Assert.That(runs, Has.Count.EqualTo(1));
         Assert.That(runs[0].Typeface.FamilyName, Is.EqualTo(s_joinedEmojiFont.Name));
         Assert.That(text.ToGeometries().Length, Is.EqualTo(1));
@@ -196,7 +237,13 @@ public class FormattedTextFallbackTests
         TestFonts.Manager.SetFallbackFonts([s_uiFont], s_separateEmojiFont);
         using FormattedText text = CreateText("👩‍💻");
         using SKFont primary = text.ToSKFont();
-        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(TestFonts.Manager, text.Text.AsSpan(), primary, text.Style, text.Weight);
+        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(
+            TestFonts.Manager,
+            text.Text.AsSpan(),
+            primary,
+            text.Style,
+            text.Weight
+        );
         Assert.That(runs[0].Typeface.FamilyName, Is.EqualTo(s_separateEmojiFont.Name));
         Assert.That(text.ToGeometries().Length, Is.GreaterThan(1));
         using SKBitmap image = Draw(text);
@@ -208,7 +255,13 @@ public class FormattedTextFallbackTests
     {
         using FormattedText text = CreateText("A\u200DB");
         using SKFont primary = text.ToSKFont();
-        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(TestFonts.Manager, text.Text.AsSpan(), primary, text.Style, text.Weight);
+        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(
+            TestFonts.Manager,
+            text.Text.AsSpan(),
+            primary,
+            text.Style,
+            text.Weight
+        );
         Assert.That(runs.All(run => ReferenceEquals(run.Typeface, primary.Typeface)), Is.True);
     }
 
@@ -219,7 +272,13 @@ public class FormattedTextFallbackTests
         TestFonts.Manager.SetFallbackFonts([s_separateEmojiFont], s_composedFont);
         using FormattedText text = CreateText("👩‍💻", primaryHasComponents ? s_separateEmojiFont : null);
         using SKFont primary = text.ToSKFont();
-        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(TestFonts.Manager, text.Text.AsSpan(), primary, text.Style, text.Weight);
+        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(
+            TestFonts.Manager,
+            text.Text.AsSpan(),
+            primary,
+            text.Style,
+            text.Weight
+        );
         Assert.That(runs[0].Typeface.FamilyName, Is.EqualTo(s_separateEmojiFont.Name));
         using SKBitmap image = Draw(text);
         Assert.That(ColorPixels(image).Count, Is.GreaterThan(100));
@@ -279,7 +338,13 @@ public class FormattedTextFallbackTests
             Assert.That(shaper.HasVariationGlyph(value[0], 0xFE0F), Is.True);
             Assert.That(shaper.HasVariationGlyph(value[0], 0xFE0E), Is.False);
         });
-        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(TestFonts.Manager, value.AsSpan(), primary, text.Style, text.Weight);
+        List<TextFontFallback.Run> runs = TextFontFallback.GetRuns(
+            TestFonts.Manager,
+            value.AsSpan(),
+            primary,
+            text.Style,
+            text.Weight
+        );
         Assert.That(runs, Has.Count.EqualTo(1));
         Assert.That(runs[0].Typeface.FamilyName, Is.EqualTo(s_uiFont.Name));
         using SKBitmap actualImage = Draw(text);
@@ -322,8 +387,11 @@ public class FormattedTextFallbackTests
         {
             SKRectI letterBounds = glyphBounds[index];
             float letterCenter = (letterBounds.Top + letterBounds.Bottom) / 2f;
-            Assert.That(emojiCenter, Is.EqualTo(letterCenter).Within(text.Size * scale * 0.05f + 1),
-                $"The rendered emoji must align with both letters at density {scale}.");
+            Assert.That(
+                emojiCenter,
+                Is.EqualTo(letterCenter).Within(text.Size * scale * 0.05f + 1),
+                $"The rendered emoji must align with both letters at density {scale}."
+            );
         }
         Assert.That(ColorPixels(grouped), Is.EqualTo(ColorPixels(split)));
     }
@@ -383,20 +451,25 @@ public class FormattedTextFallbackTests
                 Fill = { Value = Brushes.Black },
                 SplitByCharacters = { Value = split },
             };
-            using TextBlock.Resource resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            using TextBlock.Resource resource = block.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
             using var node = new DrawableRenderNode(resource);
             using (var context = new GraphicsContext2D(node, new Size(800, 220)))
             {
                 context.Clear(Colors.White);
                 resource.Render(context);
             }
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                OutputScale = scale,
-                TargetDomain = new Rect(0, 0, 800, 220),
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    OutputScale = scale,
+                    TargetDomain = new Rect(0, 0, 800, 220),
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization raster = renderer.Rasterize();
             Assert.That(raster.IsEmpty, Is.False);
             return ColorPixels(raster.Bitmap!.SKBitmap);
@@ -411,12 +484,13 @@ public class FormattedTextFallbackTests
         });
     }
 
-    private static FormattedText CreateText(string value, FontFamily? family = null) => new(TestFonts.Manager)
-    {
-        Font = family ?? new FontFamily("Roboto"),
-        Text = value,
-        Size = 64f,
-    };
+    private static FormattedText CreateText(string value, FontFamily? family = null) =>
+        new(TestFonts.Manager)
+        {
+            Font = family ?? new FontFamily("Roboto"),
+            Text = value,
+            Size = 64f,
+        };
 
     [TestCase("size")]
     [TestCase("spacing")]
@@ -430,12 +504,24 @@ public class FormattedTextFallbackTests
         _ = text.GetTextBlob(2f);
         switch (property)
         {
-            case "size": text.Size = 48; break;
-            case "spacing": text.Spacing = 9; break;
-            case "text": text.Text = "©️C語😁"; break;
-            case "font": text.Font = s_uiFont; break;
-            case "weight": text.Weight = FontWeight.Bold; break;
-            case "style": text.Style = FontStyle.Italic; break;
+            case "size":
+                text.Size = 48;
+                break;
+            case "spacing":
+                text.Spacing = 9;
+                break;
+            case "text":
+                text.Text = "©️C語😁";
+                break;
+            case "font":
+                text.Font = s_uiFont;
+                break;
+            case "weight":
+                text.Weight = FontWeight.Bold;
+                break;
+            case "style":
+                text.Style = FontStyle.Italic;
+                break;
         }
         using var fresh = new FormattedText(TestFonts.Manager)
         {
@@ -528,8 +614,12 @@ public class FormattedTextFallbackTests
             if (bounds.Count > 0 && bounds[^1].Right == x)
             {
                 SKRectI previous = bounds[^1];
-                bounds[^1] = new SKRectI(previous.Left, Math.Min(previous.Top, top),
-                    x + 1, Math.Max(previous.Bottom, bottom + 1));
+                bounds[^1] = new SKRectI(
+                    previous.Left,
+                    Math.Min(previous.Top, top),
+                    x + 1,
+                    Math.Max(previous.Bottom, bottom + 1)
+                );
             }
             else
             {
@@ -545,12 +635,12 @@ public class FormattedTextFallbackTests
     {
         var pixels = new List<(int, SKColor)>();
         for (int y = 0; y < bitmap.Height; y++)
-            for (int x = 0; x < bitmap.Width; x++)
-            {
-                SKColor pixel = bitmap.GetPixel(x, y);
-                if (pixel.Alpha > 0 && (pixel.Red != pixel.Green || pixel.Green != pixel.Blue))
-                    pixels.Add((y * bitmap.Width + x, pixel));
-            }
+        for (int x = 0; x < bitmap.Width; x++)
+        {
+            SKColor pixel = bitmap.GetPixel(x, y);
+            if (pixel.Alpha > 0 && (pixel.Red != pixel.Green || pixel.Green != pixel.Blue))
+                pixels.Add((y * bitmap.Width + x, pixel));
+        }
         return pixels;
     }
 }

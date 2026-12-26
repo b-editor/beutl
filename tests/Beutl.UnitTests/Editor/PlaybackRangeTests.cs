@@ -58,7 +58,10 @@ public sealed class PlaybackRangeTests
         const int rate = 30;
         MediaTime playhead = MediaTime.FromSeconds(frames / rate);
 
-        Assert.That(PlaybackRange.From(playhead, MediaTime.Zero, s_longScene, new Rational(rate)).StartFrame, Is.EqualTo(expected));
+        Assert.That(
+            PlaybackRange.From(playhead, MediaTime.Zero, s_longScene, new Rational(rate)).StartFrame,
+            Is.EqualTo(expected)
+        );
     }
 
     // Dragging the scene start sets Start to a RoundToFrame value and Duration to the end minus it, so the end frame
@@ -69,16 +72,25 @@ public sealed class PlaybackRangeTests
         var mismatches = new List<string>();
         for (int startFrame = 0; startFrame <= 300; startFrame++)
         {
-            MediaTime sceneStart = MediaTime.FromSeconds((startFrame + 0.25) / rate)
+            MediaTime sceneStart = MediaTime
+                .FromSeconds((startFrame + 0.25) / rate)
                 .RoundToFrame(new Rational(rate), MidpointRounding.AwayFromZero);
             for (int length = 1; length <= 300; length++)
             {
                 int endFrame = startFrame + length;
-                MediaTime sceneEnd = MediaTime.FromSeconds((endFrame + 0.25) / rate)
+                MediaTime sceneEnd = MediaTime
+                    .FromSeconds((endFrame + 0.25) / rate)
                     .RoundToFrame(new Rational(rate), MidpointRounding.AwayFromZero);
-                PlaybackRange range = PlaybackRange.From(sceneStart, sceneStart, sceneEnd - sceneStart, new Rational(rate));
+                PlaybackRange range = PlaybackRange.From(
+                    sceneStart,
+                    sceneStart,
+                    sceneEnd - sceneStart,
+                    new Rational(rate)
+                );
                 if (range.StartFrame != startFrame || range.EndFrame != endFrame)
-                    mismatches.Add($"frames {startFrame} to {endFrame} played as {range.StartFrame} to {range.EndFrame}");
+                    mismatches.Add(
+                        $"frames {startFrame} to {endFrame} played as {range.StartFrame} to {range.EndFrame}"
+                    );
             }
         }
 

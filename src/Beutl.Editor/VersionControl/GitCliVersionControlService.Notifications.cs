@@ -3,14 +3,18 @@
 internal sealed partial class GitCliVersionControlService
 {
     private async Task QueueStatusChangedCoreAsync(
-        CancellationToken cancellationToken, RepositoryChangeKind changeKind = RepositoryChangeKind.All)
+        CancellationToken cancellationToken,
+        RepositoryChangeKind changeKind = RepositoryChangeKind.All
+    )
     {
         WorkspaceStatus status = await GetStatusCoreAsync(cancellationToken).ConfigureAwait(false);
-        QueueStatusChanged(status with
-        {
-            ChangeKind = changeKind,
-            NotificationSequence = Interlocked.Increment(ref _statusNotificationSequence),
-        });
+        QueueStatusChanged(
+            status with
+            {
+                ChangeKind = changeKind,
+                NotificationSequence = Interlocked.Increment(ref _statusNotificationSequence),
+            }
+        );
     }
 
     // The status read has no time limit, so the operation's token stops it; the operation stands.
@@ -20,14 +24,10 @@ internal sealed partial class GitCliVersionControlService
         {
             await QueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            LogWarningBestEffort(
-                ex,
-                "Failed to publish version-control status after a durable Git operation.");
+            LogWarningBestEffort(ex, "Failed to publish version-control status after a durable Git operation.");
         }
     }
 
@@ -52,10 +52,7 @@ internal sealed partial class GitCliVersionControlService
 
     private static void QueueOnThreadPool(Action action)
     {
-        ThreadPool.UnsafeQueueUserWorkItem(
-            static state => ((Action)state!).Invoke(),
-            action,
-            preferLocal: false);
+        ThreadPool.UnsafeQueueUserWorkItem(static state => ((Action)state!).Invoke(), action, preferLocal: false);
     }
 
     private void DrainStatusNotifications()
@@ -68,8 +65,10 @@ internal sealed partial class GitCliVersionControlService
             }
 
             Volatile.Write(ref _statusNotificationDrainScheduled, 0);
-            if (_statusNotifications.IsEmpty
-                || Interlocked.CompareExchange(ref _statusNotificationDrainScheduled, 1, 0) != 0)
+            if (
+                _statusNotifications.IsEmpty
+                || Interlocked.CompareExchange(ref _statusNotificationDrainScheduled, 1, 0) != 0
+            )
             {
                 return;
             }
@@ -91,9 +90,7 @@ internal sealed partial class GitCliVersionControlService
             }
             catch (Exception ex)
             {
-                LogWarningBestEffort(
-                    ex,
-                    "Failed to notify a version-control status subscriber.");
+                LogWarningBestEffort(ex, "Failed to notify a version-control status subscriber.");
             }
         }
     }
@@ -102,10 +99,7 @@ internal sealed partial class GitCliVersionControlService
     {
         lock (_lifetimeSync)
         {
-            if (IsDisposed
-                || !_createWatcherWhenRepositoryAvailable
-                || _watcher is not null
-                || Repository is null)
+            if (IsDisposed || !_createWatcherWhenRepositoryAvailable || _watcher is not null || Repository is null)
             {
                 return;
             }
@@ -126,7 +120,8 @@ internal sealed partial class GitCliVersionControlService
             RepositoryWatcherFailure = ex;
             LogWarningBestEffort(
                 ex,
-                "Failed to start repository watching; version control continues without live refresh.");
+                "Failed to start repository watching; version control continues without live refresh."
+            );
         }
     }
 
@@ -157,8 +152,7 @@ internal sealed partial class GitCliVersionControlService
                 continue;
             }
 
-            if (current is GitOperationException gitException
-                && TryCaptureRecoverableLock(gitException))
+            if (current is GitOperationException gitException && TryCaptureRecoverableLock(gitException))
             {
                 return;
             }
@@ -184,9 +178,7 @@ internal sealed partial class GitCliVersionControlService
     {
         IGitCliRunner? runner = _runner;
         RepositoryInfo? repository = Repository;
-        if (!exception.IsRepositoryLockFailure
-            || repository is null
-            || runner is null)
+        if (!exception.IsRepositoryLockFailure || repository is null || runner is null)
         {
             return false;
         }
@@ -205,10 +197,12 @@ internal sealed partial class GitCliVersionControlService
     // The user removes the lock by hand, and the watcher ignores lock files, so each operation looks again.
     private void ForgetRemovedRecoverableLock()
     {
-        if (RecoverableLock is not null
+        if (
+            RecoverableLock is not null
             && _runner is { } runner
             && Repository is { } repository
-            && runner.GetRecoverableRepositoryLock(repository) is null)
+            && runner.GetRecoverableRepositoryLock(repository) is null
+        )
         {
             RecoverableLock = null;
         }
@@ -216,9 +210,7 @@ internal sealed partial class GitCliVersionControlService
 
     private void NotifyRecoverableLockAvailable(RepositoryLockInfo lockInfo)
     {
-        if (IsDisposed
-            || !ReferenceEquals(RecoverableLock, lockInfo)
-            || RecoverableLockAvailable is not { } handlers)
+        if (IsDisposed || !ReferenceEquals(RecoverableLock, lockInfo) || RecoverableLockAvailable is not { } handlers)
         {
             return;
         }
@@ -231,9 +223,7 @@ internal sealed partial class GitCliVersionControlService
             }
             catch (Exception ex)
             {
-                LogWarningBestEffort(
-                    ex,
-                    "Failed to notify a recoverable repository-lock subscriber.");
+                LogWarningBestEffort(ex, "Failed to notify a recoverable repository-lock subscriber.");
             }
         }
     }
@@ -271,26 +261,25 @@ internal sealed partial class GitCliVersionControlService
                             }
                             return QueueStatusChangedCoreAsync(_retirementCancellation.Token, kind);
                         },
-                        CancellationToken.None)
+                        CancellationToken.None
+                    )
                     .ConfigureAwait(false);
             }
-            catch (Exception) when (IsDisposed)
-            {
-            }
+            catch (Exception) when (IsDisposed) { }
             catch (Exception ex)
             {
                 Volatile.Write(ref _watcherRefreshInvalidated, 1);
-                LogWarningBestEffort(
-                    ex,
-                    "Failed to refresh version-control status after a repository change.");
+                LogWarningBestEffort(ex, "Failed to refresh version-control status after a repository change.");
             }
 
             // Release between reads so user operations can acquire the gate. If a change races
             // this handoff, either this loop or the event handler schedules the next read.
             Volatile.Write(ref _watcherRefreshScheduled, 0);
-            if (IsDisposed
+            if (
+                IsDisposed
                 || Volatile.Read(ref _watcherRefreshPending) == 0
-                || Interlocked.CompareExchange(ref _watcherRefreshScheduled, 1, 0) != 0)
+                || Interlocked.CompareExchange(ref _watcherRefreshScheduled, 1, 0) != 0
+            )
             {
                 return;
             }

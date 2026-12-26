@@ -43,7 +43,10 @@ internal static class MaterialGpuResources
     /// clamped.
     /// </param>
     public static ITexture2D? ResolveColorMap(
-        in RenderContext3D context, TextureSource.Resource? ownMap, out bool suppliedByPart)
+        in RenderContext3D context,
+        TextureSource.Resource? ownMap,
+        out bool suppliedByPart
+    )
     {
         // A part's map without a texture leaves the plain material color: the material's own map is not shown on
         // that part, so it is no fallback.
@@ -57,7 +60,11 @@ internal static class MaterialGpuResources
     // Opaque materials ignore alpha. Image files can retain RGB even under zero alpha, whereas
     // recorded textures and SVGs only supply premultiplied pixels.
     public static ITexture2D? ResolveOpaqueColorMap(
-        in RenderContext3D context, TextureSource.Resource? ownMap, out bool suppliedByPart, out bool straight)
+        in RenderContext3D context,
+        TextureSource.Resource? ownMap,
+        out bool suppliedByPart,
+        out bool straight
+    )
     {
         if (context.PartColorMap is null && ownMap?.GetStraightColorTexture(context.GraphicsContext) is { } texture)
         {
@@ -86,7 +93,8 @@ internal static class MaterialGpuResources
         return graphicsContext.CreateBuffer(
             (ulong)Marshal.SizeOf<TUbo>(),
             BufferUsage.UniformBuffer,
-            MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+            MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+        );
     }
 
     /// <summary>
@@ -97,17 +105,30 @@ internal static class MaterialGpuResources
     public static DescriptorBinding[] CreateDescriptorBindings(uint textureCount)
     {
         var bindings = new DescriptorBinding[textureCount + 1];
-        bindings[0] = new DescriptorBinding(0, DescriptorType.UniformBuffer, 1, ShaderStage.Vertex | ShaderStage.Fragment);
+        bindings[0] = new DescriptorBinding(
+            0,
+            DescriptorType.UniformBuffer,
+            1,
+            ShaderStage.Vertex | ShaderStage.Fragment
+        );
         for (uint binding = 1; binding <= textureCount; binding++)
         {
-            bindings[binding] = new DescriptorBinding(binding, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment);
+            bindings[binding] = new DescriptorBinding(
+                binding,
+                DescriptorType.CombinedImageSampler,
+                1,
+                ShaderStage.Fragment
+            );
         }
 
         return bindings;
     }
 
     public static MaterialDrawBindings CreateDrawBindings<TUbo>(
-        IGraphicsContext context, IPipeline3D pipeline, uint textureCount)
+        IGraphicsContext context,
+        IPipeline3D pipeline,
+        uint textureCount
+    )
         where TUbo : struct
     {
         IBuffer buffer = CreateUniformBuffer<TUbo>(context);
@@ -115,9 +136,10 @@ internal static class MaterialGpuResources
         try
         {
             var uniform = new DescriptorPoolSize(DescriptorType.UniformBuffer, 1);
-            descriptors = context.CreateDescriptorSet(pipeline, textureCount == 0
-                ? [uniform]
-                : [uniform, new(DescriptorType.CombinedImageSampler, textureCount)]);
+            descriptors = context.CreateDescriptorSet(
+                pipeline,
+                textureCount == 0 ? [uniform] : [uniform, new(DescriptorType.CombinedImageSampler, textureCount)]
+            );
             descriptors.UpdateBuffer(0, buffer);
             return new MaterialDrawBindings(buffer, descriptors);
         }
@@ -135,7 +157,8 @@ internal static class MaterialGpuResources
             SamplerFilter.Linear,
             SamplerFilter.Linear,
             SamplerAddressMode.Repeat,
-            SamplerAddressMode.Repeat);
+            SamplerAddressMode.Repeat
+        );
     }
 
     public static ISampler CreateLinearClampSampler(IGraphicsContext graphicsContext)
@@ -144,7 +167,8 @@ internal static class MaterialGpuResources
             SamplerFilter.Linear,
             SamplerFilter.Linear,
             SamplerAddressMode.ClampToEdge,
-            SamplerAddressMode.ClampToEdge);
+            SamplerAddressMode.ClampToEdge
+        );
     }
 
     public static ITexture2D Create1x1Texture(IGraphicsContext graphicsContext, ReadOnlySpan<byte> bgra)

@@ -22,13 +22,29 @@ public sealed class DrawableGroupPublishedBoundsTests
             var smallFrame = new PixelSize(256, 144);
             var largeFrame = new PixelSize(512, 288);
             using Bitmap small = GoldenImageHarness.RenderAtScale(
-                group, smallFrame, 1f, clearColor: Colors.Transparent);
+                group,
+                smallFrame,
+                1f,
+                clearColor: Colors.Transparent
+            );
             using Bitmap large = GoldenImageHarness.RenderAtScale(
-                group, largeFrame, 1f, clearColor: Colors.Transparent);
+                group,
+                largeFrame,
+                1f,
+                clearColor: Colors.Transparent
+            );
             using Bitmap expectedSmall = GoldenImageHarness.RenderAtScale(
-                control, smallFrame, 1f, clearColor: Colors.Transparent);
+                control,
+                smallFrame,
+                1f,
+                clearColor: Colors.Transparent
+            );
             using Bitmap expectedLarge = GoldenImageHarness.RenderAtScale(
-                control, largeFrame, 1f, clearColor: Colors.Transparent);
+                control,
+                largeFrame,
+                1f,
+                clearColor: Colors.Transparent
+            );
 
             LogicalAlphaBounds smallBounds = GetLogicalAlphaBounds(small, smallFrame);
             LogicalAlphaBounds largeBounds = GetLogicalAlphaBounds(large, largeFrame);
@@ -37,8 +53,11 @@ public sealed class DrawableGroupPublishedBoundsTests
             {
                 GoldenImageHarness.AssertByteIdentical(expectedSmall, small);
                 GoldenImageHarness.AssertByteIdentical(expectedLarge, large);
-                Assert.That(smallBounds, Is.EqualTo(largeBounds),
-                    "per-child group clipping must be measured from group content, not the scene domain");
+                Assert.That(
+                    smallBounds,
+                    Is.EqualTo(largeBounds),
+                    "per-child group clipping must be measured from group content, not the scene domain"
+                );
                 Assert.That(smallBounds.Width, Is.LessThan(200), "the horizontal clipping must be visible");
                 Assert.That(smallBounds.Height, Is.LessThan(120), "the vertical clipping must be visible");
             });
@@ -55,9 +74,12 @@ public sealed class DrawableGroupPublishedBoundsTests
             using Drawable.Resource ungrouped = CreateDrawableBrushHost(grouped: false);
             using Drawable.Resource grouped = CreateDrawableBrushHost(grouped: true);
             using Bitmap expected = GoldenImageHarness.RenderAtScale(
-                ungrouped, frame, 1f, clearColor: Colors.Transparent);
-            using Bitmap actual = GoldenImageHarness.RenderAtScale(
-                grouped, frame, 1f, clearColor: Colors.Transparent);
+                ungrouped,
+                frame,
+                1f,
+                clearColor: Colors.Transparent
+            );
+            using Bitmap actual = GoldenImageHarness.RenderAtScale(grouped, frame, 1f, clearColor: Colors.Transparent);
 
             GoldenImageHarness.AssertByteIdentical(expected, actual);
             LogicalAlphaBounds bounds = GetLogicalAlphaBounds(actual, frame);
@@ -170,12 +192,14 @@ public sealed class DrawableGroupPublishedBoundsTests
             (minX * 2) - frame.Width,
             (minY * 2) - frame.Height,
             maxX - minX + 1,
-            maxY - minY + 1);
+            maxY - minY + 1
+        );
     }
 
     private readonly record struct LogicalAlphaBounds(
         int TwiceLeftFromFrameCenter,
         int TwiceTopFromFrameCenter,
         int Width,
-        int Height);
+        int Height
+    );
 }

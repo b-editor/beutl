@@ -23,8 +23,8 @@ public sealed class LegacyNodeTreeNoticeTests
             using var notifications = new NotificationCapture(TestShell.Notifications);
             await TestShell.Project.OpenProject(projectPath);
             HeadlessTestHelpers.Settle();
-            Notification[] notices = notifications.All
-                .Where(notification => notification.Title == MessageStrings.UnmigratedNodeTreeTitle)
+            Notification[] notices = notifications
+                .All.Where(notification => notification.Title == MessageStrings.UnmigratedNodeTreeTitle)
                 .ToArray();
 
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
@@ -41,8 +41,11 @@ public sealed class LegacyNodeTreeNoticeTests
             await TestReset.ResetShellAsync();
             Assert.Multiple(() =>
             {
-                Assert.That(notices[0].CancellationToken.IsCancellationRequested, Is.True,
-                    "Closing the project must dismiss its notice.");
+                Assert.That(
+                    notices[0].CancellationToken.IsCancellationRequested,
+                    Is.True,
+                    "Closing the project must dismiss its notice."
+                );
                 Assert.That(File.ReadAllBytes(elementPath), Is.EqualTo(original));
             });
         }
@@ -61,7 +64,9 @@ public sealed class LegacyNodeTreeNoticeTests
         Directory.CreateDirectory(sceneDirectory);
         string projectPath = Path.Combine(root, "Legacy.bep");
         string elementPath = Path.Combine(sceneDirectory, "dg5k1o0w.belm");
-        File.WriteAllText(projectPath, """
+        File.WriteAllText(
+            projectPath,
+            """
             {
               "Id": "3f0d6c52-8a0e-4c1e-9b5e-6a51d7c0f2b4",
               "Name": "",
@@ -75,8 +80,11 @@ public sealed class LegacyNodeTreeNoticeTests
                 "samplerate": "44100"
               }
             }
-            """);
-        File.WriteAllText(Path.Combine(sceneDirectory, "Scene1.scene"), """
+            """
+        );
+        File.WriteAllText(
+            Path.Combine(sceneDirectory, "Scene1.scene"),
+            """
             {
               "Id": "a7f3e1c9-2b4d-4f6a-8c0e-1d3b5f7a9c2e",
               "Name": "Scene1",
@@ -89,8 +97,11 @@ public sealed class LegacyNodeTreeNoticeTests
                 "Include": "dg5k1o0w.belm"
               }
             }
-            """);
-        File.WriteAllText(elementPath, $$"""
+            """
+        );
+        File.WriteAllText(
+            elementPath,
+            $$"""
             {
               "Id": "2b0c6f8e-7c1d-4b5e-9a39-0d1c55b0a7e1",
               "Name": "{{ElementName}}",
@@ -128,7 +139,8 @@ public sealed class LegacyNodeTreeNoticeTests
                 "$type": "[Beutl.ProjectSystem]Beutl.NodeTree:ElementNodeTreeModel"
               }
             }
-            """);
+            """
+        );
         return (projectPath, elementPath);
     }
 }

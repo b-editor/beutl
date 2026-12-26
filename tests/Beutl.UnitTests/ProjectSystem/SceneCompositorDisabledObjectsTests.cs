@@ -42,13 +42,21 @@ public sealed class SceneCompositorDisabledObjectsTests
                 AlignmentY = { Value = AlignmentY.Top },
                 Transform = { Value = new TranslateTransform(32, 0) },
                 Fill = { Value = new SolidColorBrush(Colors.Red) },
-                FilterEffect = { Value = new FilterEffectPresenter
+                FilterEffect =
                 {
-                    Target = { Expression = Expression.CreateReference<FilterEffect>(target.Id.Value) },
-                } },
+                    Value = new FilterEffectPresenter
+                    {
+                        Target = { Expression = Expression.CreateReference<FilterEffect>(target.Id.Value) },
+                    },
+                },
             };
             var first = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Objects = { affected } };
-            var second = new Element { Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 1 }, Objects = { unaffected } };
+            var second = new Element
+            {
+                Length = { Value = MediaTime.FromSeconds(1) },
+                ZIndex = { Value = 1 },
+                Objects = { unaffected },
+            };
             var scene = new Scene(48, 16, string.Empty) { Children = { first, second } };
             _ = new Project { Items = { scene } };
             string saved = CoreSerializer.SerializeToJsonObject(first).ToJsonString();
@@ -56,18 +64,30 @@ public sealed class SceneCompositorDisabledObjectsTests
             scene.Edited += (_, _) => postedEdits++;
 
             using var preview = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
-            using var delivery = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Delivery,
-                disableResourceShare: true, forceOriginalSource: true);
+            using var delivery = new SceneRenderer(
+                scene,
+                TestFonts.RenderServices,
+                RenderIntent.Delivery,
+                disableResourceShare: true,
+                forceOriginalSource: true
+            );
             static Bgra8888[] RenderPixels(SceneRenderer renderer, CompositionFrame frame)
             {
                 renderer.Render(frame);
                 using Bitmap snapshot = renderer.Snapshot();
-                using Bitmap pixels = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+                using Bitmap pixels = snapshot.Convert(
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Unpremul,
+                    BitmapColorSpace.Srgb
+                );
                 return pixels.GetPixelSpan<Bgra8888>().ToArray();
             }
 
             Bgra8888[] baseline = RenderPixels(delivery, delivery.Compositor.EvaluateGraphics(MediaTime.Zero));
-            Bgra8888[] before = RenderPixels(preview, preview.Compositor.EvaluateGraphicsWithBypassedFilterEffect(MediaTime.Zero, target));
+            Bgra8888[] before = RenderPixels(
+                preview,
+                preview.Compositor.EvaluateGraphicsWithBypassedFilterEffect(MediaTime.Zero, target)
+            );
             Bgra8888[] exportAfterBypass = RenderPixels(delivery, delivery.Compositor.EvaluateGraphics(MediaTime.Zero));
             Bgra8888[] after = RenderPixels(preview, preview.Compositor.EvaluateGraphics(MediaTime.Zero));
             Bgra8888[] beforeRow = before[(48 * 8)..(48 * 9)];
@@ -83,8 +103,16 @@ public sealed class SceneCompositorDisabledObjectsTests
                 Assert.That(beforeRow[18].R, Is.GreaterThan(250), "Without hue rotation the target remains red.");
                 Assert.That(afterRow[18].R, Is.LessThan(64), "The normal side still applies the target.");
                 Assert.That(beforeRow[5].A, Is.Zero, "The transform sibling still shifts the shape.");
-                Assert.That(beforeRow[32..44], Is.EqualTo(afterRow[32..44]), "The other element keeps its reference to the effect.");
-                Assert.That(afterRow[38], Is.EqualTo(afterRow[18]), "The reference applies the same rotation on both sides.");
+                Assert.That(
+                    beforeRow[32..44],
+                    Is.EqualTo(afterRow[32..44]),
+                    "The other element keeps its reference to the effect."
+                );
+                Assert.That(
+                    afterRow[38],
+                    Is.EqualTo(afterRow[18]),
+                    "The reference applies the same rotation on both sides."
+                );
             });
         });
     }
@@ -106,13 +134,20 @@ public sealed class SceneCompositorDisabledObjectsTests
         scene.Children.Add(element);
 
         using var preview = new SceneCompositor(scene, TestFonts.RenderServices);
-        using var sampling = new SceneCompositor(scene, TestFonts.RenderServices) { DisabledObjects = new HashSet<EngineObject> { curves } };
+        using var sampling = new SceneCompositor(scene, TestFonts.RenderServices)
+        {
+            DisabledObjects = new HashSet<EngineObject> { curves },
+        };
 
         Assert.Multiple(() =>
         {
             Assert.That(EnabledEffects(preview), Is.EqualTo(new[] { true, true }));
             Assert.That(EnabledEffects(sampling), Is.EqualTo(new[] { false, true }));
-            Assert.That(EnabledEffects(preview), Is.EqualTo(new[] { true, true }), "Evaluating without it changes nothing else.");
+            Assert.That(
+                EnabledEffects(preview),
+                Is.EqualTo(new[] { true, true }),
+                "Evaluating without it changes nothing else."
+            );
             Assert.That(curves.IsEnabled.Value, Is.True);
         });
     }
@@ -153,7 +188,11 @@ public sealed class SceneCompositorDisabledObjectsTests
             Assert.That(preview[24].R, Is.LessThan(64), "The preview turns the red away.");
             Assert.That(picked[24].R, Is.GreaterThan(250), "The picked frame keeps the red.");
             Assert.That(Math.Max(picked[24].G, picked[24].B), Is.LessThan(5));
-            Assert.That((preview[8].A, picked[8].A), Is.EqualTo(((byte)0, (byte)0)), "Both move the rect off the left half.");
+            Assert.That(
+                (preview[8].A, picked[8].A),
+                Is.EqualTo(((byte)0, (byte)0)),
+                "Both move the rect off the left half."
+            );
         });
     }
 
@@ -253,14 +292,18 @@ public sealed class SceneCompositorDisabledObjectsTests
         });
     }
 
-    private static Bgra8888[] MiddleRow(Scene scene, Action<SceneCompositor> configure)
-        => VulkanTestEnvironment.InvokeOnRenderThread(() =>
+    private static Bgra8888[] MiddleRow(Scene scene, Action<SceneCompositor> configure) =>
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
             configure(renderer.Compositor);
             renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
             using Bitmap snapshot = renderer.Snapshot();
-            using Bitmap pixels = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            using Bitmap pixels = snapshot.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             return pixels.GetRow<Bgra8888>(16).ToArray();
         });
 

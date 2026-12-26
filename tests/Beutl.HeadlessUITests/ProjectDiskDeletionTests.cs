@@ -20,7 +20,8 @@ public class ProjectDiskDeletionTests
 
     private static async Task<(string ProjectFile, string SceneFile)> CreateClosedProjectAsync(
         string name,
-        string location)
+        string location
+    )
     {
         Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, name, location))!;
         HeadlessTestHelpers.Settle();
@@ -33,7 +34,8 @@ public class ProjectDiskDeletionTests
 
     private static ProjectDiskDeletion CreateDeletion(
         List<FAContentDialog> shown,
-        FAContentDialogResult answer = FAContentDialogResult.Primary)
+        FAContentDialogResult answer = FAContentDialogResult.Primary
+    )
     {
         return new ProjectDiskDeletion(TestShell.Project, TestShell.Editor)
         {
@@ -106,11 +108,22 @@ public class ProjectDiskDeletionTests
     {
         await TestReset.ResetShellAsync();
         ViewConfig viewConfig = TestShell.Configuration.ViewConfig;
-        Project active = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, "overlap-active", NewWorkspace("overlap-active")))!;
+        Project active = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "overlap-active",
+                NewWorkspace("overlap-active")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         // Saved next to the active project, so the two workspaces overlap and share their reservations.
-        string projectFile = CreateFile(Path.Combine(Path.GetDirectoryName(active.Uri!.LocalPath)!, "neighbor.bep"), "{}");
+        string projectFile = CreateFile(
+            Path.Combine(Path.GetDirectoryName(active.Uri!.LocalPath)!, "neighbor.bep"),
+            "{}"
+        );
         viewConfig.UpdateRecentProject(projectFile);
         var shown = new List<FAContentDialog>();
         try
@@ -120,7 +133,11 @@ public class ProjectDiskDeletionTests
             Assert.Multiple(() =>
             {
                 Assert.That(shown, Has.Count.EqualTo(1));
-                Assert.That(File.Exists(projectFile), Is.False, "The overlapping active workspace does not block the deletion.");
+                Assert.That(
+                    File.Exists(projectFile),
+                    Is.False,
+                    "The overlapping active workspace does not block the deletion."
+                );
                 Assert.That(File.Exists(active.Uri!.LocalPath), Is.True);
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(active));
             });
@@ -225,9 +242,7 @@ public class ProjectDiskDeletionTests
                 File.WriteAllText(Path.Combine(workspace, "probe"), string.Empty);
                 Assert.Ignore("This process can write to a folder it has no permission to write to.");
             }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            catch (UnauthorizedAccessException) { }
 
             await CreateDeletion([]).DeleteAsync(projectFile);
 
@@ -236,17 +251,17 @@ public class ProjectDiskDeletionTests
                 Assert.That(File.Exists(projectFile), Is.False);
                 Assert.That(Directory.Exists(folder), Is.True);
                 Assert.That(
-                    notifications.All.Where(notification => notification.Type == NotificationType.Error)
+                    notifications
+                        .All.Where(notification => notification.Type == NotificationType.Error)
                         .Select(notification => notification.Title),
-                    Does.Contain(Strings.DeleteFromDisk));
+                    Does.Contain(Strings.DeleteFromDisk)
+                );
                 Assert.That(viewConfig.RecentProjects, Does.Not.Contain(projectFile));
             });
         }
         finally
         {
-            File.SetUnixFileMode(
-                workspace,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(workspace, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
 
@@ -272,7 +287,8 @@ public class ProjectDiskDeletionTests
             Assert.That(File.Exists(sceneFile), Is.True);
             Assert.That(
                 notifications.All.Select(notification => notification.Message),
-                Does.Contain(MessageStrings.FileDoesNotExist));
+                Does.Contain(MessageStrings.FileDoesNotExist)
+            );
             Assert.That(TestShell.Configuration.ViewConfig.RecentProjects, Does.Not.Contain(projectFile));
         });
     }
@@ -284,8 +300,9 @@ public class ProjectDiskDeletionTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
         try
         {
-            Project project = (await TestShell.Project.CreateProject(
-                320, 180, new Rational(30), 44100, "busy", NewWorkspace("open")))!;
+            Project project = (
+                await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "busy", NewWorkspace("open"))
+            )!;
             HeadlessTestHelpers.Settle();
             string projectFile = project.Uri!.LocalPath;
             var shown = new List<FAContentDialog>();
@@ -299,7 +316,8 @@ public class ProjectDiskDeletionTests
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
                 Assert.That(
                     notifications.All.Select(notification => notification.Message),
-                    Does.Contain(MessageStrings.ProjectInUseCannotDeleteFromDisk));
+                    Does.Contain(MessageStrings.ProjectInUseCannotDeleteFromDisk)
+                );
             });
         }
         finally
@@ -312,8 +330,16 @@ public class ProjectDiskDeletionTests
     public async Task Deletes_nothing_when_the_project_is_opened_again_after_its_close()
     {
         await TestReset.ResetShellAsync();
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, "closed-reopened", NewWorkspace("closed-reopened")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "closed-reopened",
+                NewWorkspace("closed-reopened")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string projectFile = project.Uri!.LocalPath;
         var shown = new List<FAContentDialog>();
@@ -321,12 +347,16 @@ public class ProjectDiskDeletionTests
         try
         {
             // The close commits, and the project is opened again before the deletion takes the gate.
-            await CreateDeletion(shown).DeleteAsync(projectFile, async () =>
-            {
-                bool closed = await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges);
-                await TestShell.Project.OpenProject(projectFile);
-                return closed;
-            });
+            await CreateDeletion(shown)
+                .DeleteAsync(projectFile, async () =>
+                {
+                    bool closed = await TestShell.Project.TryCloseProjectAsync(
+                        project,
+                        ProjectService.ProjectCloseIntent.SaveChanges
+                    );
+                    await TestShell.Project.OpenProject(projectFile);
+                    return closed;
+                });
 
             Assert.Multiple(() =>
             {
@@ -335,7 +365,8 @@ public class ProjectDiskDeletionTests
                 Assert.That(File.Exists(projectFile), Is.True);
                 Assert.That(
                     notifications.All.Select(notification => notification.Message),
-                    Does.Contain(MessageStrings.ProjectInUseCannotDeleteFromDisk));
+                    Does.Contain(MessageStrings.ProjectInUseCannotDeleteFromDisk)
+                );
             });
         }
         finally
@@ -369,7 +400,8 @@ public class ProjectDiskDeletionTests
                 Assert.That(File.Exists(projectFile), Is.True);
                 Assert.That(
                     notifications.All.Select(notification => notification.Message),
-                    Does.Contain(MessageStrings.ProjectInUseCannotDeleteFromDisk));
+                    Does.Contain(MessageStrings.ProjectInUseCannotDeleteFromDisk)
+                );
             });
         }
         finally
@@ -402,7 +434,8 @@ public class ProjectDiskDeletionTests
             Assert.That(File.Exists(Path.Combine(folder, "copy", "copy.bep")), Is.True);
             Assert.That(
                 notifications.All.Select(notification => notification.Message),
-                Does.Contain(MessageStrings.OperationFailed));
+                Does.Contain(MessageStrings.OperationFailed)
+            );
         });
     }
 
@@ -412,7 +445,10 @@ public class ProjectDiskDeletionTests
     public async Task Deletes_a_project_in_the_background_while_the_active_project_renders()
     {
         await TestReset.ResetShellAsync();
-        (string projectFile, _) = await CreateClosedProjectAsync("background-deleted", NewWorkspace("background-deleted"));
+        (string projectFile, _) = await CreateClosedProjectAsync(
+            "background-deleted",
+            NewWorkspace("background-deleted")
+        );
         (string activeFile, _) = await CreateClosedProjectAsync("rendering", NewWorkspace("rendering"));
         await TestShell.Project.OpenProject(projectFile);
         await TestShell.Project.OpenProject(activeFile);
@@ -422,15 +458,22 @@ public class ProjectDiskDeletionTests
         try
         {
             var shown = new List<FAContentDialog>();
-            await CreateDeletion(shown).DeleteAsync(projectFile, () => TestShell.Project.TryCloseProjectAsync(
-                TestShell.Project.Sessions.Find(projectFile)!.Project, ProjectService.ProjectCloseIntent.DiscardChanges));
+            await CreateDeletion(shown)
+                .DeleteAsync(projectFile, () =>
+                    TestShell.Project.TryCloseProjectAsync(
+                        TestShell.Project.Sessions.Find(projectFile)!.Project,
+                        ProjectService.ProjectCloseIntent.DiscardChanges
+                    )
+                );
 
             Assert.Multiple(() =>
             {
                 Assert.That(File.Exists(projectFile), Is.False);
                 Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(activeFile));
-                Assert.That(notifications.All.Select(notification => notification.Message),
-                    Does.Not.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk));
+                Assert.That(
+                    notifications.All.Select(notification => notification.Message),
+                    Does.Not.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk)
+                );
             });
         }
         finally
@@ -459,7 +502,8 @@ public class ProjectDiskDeletionTests
                 Assert.That(File.Exists(projectFile), Is.True);
                 Assert.That(
                     notifications.All.Select(notification => notification.Message),
-                    Does.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk));
+                    Does.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk)
+                );
             });
 
             export.Dispose();
@@ -484,8 +528,16 @@ public class ProjectDiskDeletionTests
     public async Task Refuses_while_an_export_started_before_its_project_closed_holds_the_projects_workspace()
     {
         await TestReset.ResetShellAsync();
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, "exported-own", NewWorkspace("exporting-own")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "exported-own",
+                NewWorkspace("exporting-own")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string projectFile = project.Uri!.LocalPath;
         IDisposable export = TestShell.Editor.ActiveWorkspace.Value.TryBeginOutputOperation()!;
@@ -503,7 +555,8 @@ public class ProjectDiskDeletionTests
                 Assert.That(File.Exists(projectFile), Is.True);
                 Assert.That(
                     notifications.All.Select(notification => notification.Message),
-                    Does.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk));
+                    Does.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk)
+                );
             });
 
             export.Dispose();
@@ -522,7 +575,10 @@ public class ProjectDiskDeletionTests
     public async Task A_slow_recent_file_does_not_hold_the_gate_or_the_workspace()
     {
         await TestReset.ResetShellAsync();
-        (string projectFile, string sceneFile) = await CreateClosedProjectAsync("slow-recent", NewWorkspace("slow-recent"));
+        (string projectFile, string sceneFile) = await CreateClosedProjectAsync(
+            "slow-recent",
+            NewWorkspace("slow-recent")
+        );
         var checkStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseCheck = new ManualResetEventSlim();
         var deletion = new ProjectDiskDeletion(TestShell.Project, TestShell.Editor)
@@ -644,7 +700,8 @@ public class ProjectDiskDeletionTests
                 Assert.That(TestShell.Editor.TabItems.Select(tab => tab.FilePath.Value), Does.Not.Contain(sceneFile));
                 Assert.That(
                     notifications.All.Select(notification => notification.Message),
-                    Does.Contain(MessageStrings.ProjectFilesBeingChanged));
+                    Does.Contain(MessageStrings.ProjectFilesBeingChanged)
+                );
             });
 
             deletion.Dispose();
@@ -731,7 +788,8 @@ public class ProjectDiskDeletionTests
                 Assert.That(TestShell.Editor.TabItems.Select(tab => tab.FilePath.Value), Does.Not.Contain(sceneFile));
                 Assert.That(
                     notifications.All.Select(notification => notification.Message),
-                    Does.Contain(MessageStrings.ProjectFilesBeingChanged));
+                    Does.Contain(MessageStrings.ProjectFilesBeingChanged)
+                );
             });
 
             deletion.Dispose();
@@ -768,7 +826,8 @@ public class ProjectDiskDeletionTests
             Assert.That(shown, Is.Empty);
             Assert.That(
                 notifications.All.Select(notification => notification.Message),
-                Does.Contain(MessageStrings.FileDoesNotExist));
+                Does.Contain(MessageStrings.FileDoesNotExist)
+            );
         });
     }
 
@@ -817,9 +876,7 @@ public class ProjectDiskDeletionTests
                 _ = Directory.GetFileSystemEntries(locked);
                 Assert.Ignore("This process can list a folder it has no permission to list.");
             }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            catch (UnauthorizedAccessException) { }
 
             Assert.That(ProjectDiskDeletion.Resolve(projectFile, [])?.IsFolder, Is.False);
         }
@@ -841,7 +898,8 @@ public class ProjectDiskDeletionTests
             Assert.That(ProjectDiskDeletion.Resolve(projectFile, [folder])?.IsFolder, Is.False);
             Assert.That(
                 ProjectDiskDeletion.Resolve(projectFile, [Path.Combine(folder, "Documents")])?.IsFolder,
-                Is.False);
+                Is.False
+            );
             // A project folder inside a protected folder is still the project's own.
             Assert.That(ProjectDiskDeletion.Resolve(projectFile, [workspace])?.IsFolder, Is.True);
         });
@@ -854,8 +912,10 @@ public class ProjectDiskDeletionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(folders, Does.Contain(Path.GetFullPath(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))));
+            Assert.That(
+                folders,
+                Does.Contain(Path.GetFullPath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
+            );
             Assert.That(folders, Does.Contain(Path.GetFullPath(Path.GetTempPath())));
             Assert.That(folders, Does.Contain(Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath())));
         });

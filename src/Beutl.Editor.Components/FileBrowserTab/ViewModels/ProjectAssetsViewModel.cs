@@ -23,13 +23,15 @@ internal sealed class ProjectAssetsViewModel : IDisposable
         _projectDirectory = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         _modeSubscription = Mode.Subscribe(_ =>
         {
-            if (!IsBusy.Value) ClearFeedback();
+            if (!IsBusy.Value)
+                ClearFeedback();
             UpdateRows();
         });
     }
 
     internal Project Project { get; }
-    public string[] Modes { get; } = [ProjectAssetsStrings.Collect, ProjectAssetsStrings.Unused, ProjectAssetsStrings.Quarantined];
+    public string[] Modes { get; } =
+    [ProjectAssetsStrings.Collect, ProjectAssetsStrings.Unused, ProjectAssetsStrings.Quarantined];
     public ReactivePropertySlim<int> Mode { get; } = new();
     public ReactivePropertySlim<ProjectAssetRow[]> Rows { get; } = new([]);
     public ReactivePropertySlim<bool> IsBusy { get; } = new();
@@ -48,12 +50,13 @@ internal sealed class ProjectAssetsViewModel : IDisposable
     public ReactivePropertySlim<string?> Status { get; } = new();
     public ReactivePropertySlim<string?> DeleteConfirmation { get; } = new();
 
-    private ProjectAssetAction Action => Mode.Value switch
-    {
-        1 => ProjectAssetAction.Quarantine,
-        2 => ProjectAssetAction.Restore,
-        _ => ProjectAssetAction.Collect,
-    };
+    private ProjectAssetAction Action =>
+        Mode.Value switch
+        {
+            1 => ProjectAssetAction.Quarantine,
+            2 => ProjectAssetAction.Restore,
+            _ => ProjectAssetAction.Collect,
+        };
 
     internal Task RefreshAsync() => RunAsync(ProjectAssetsStrings.Scanning, LoadAsync);
 
@@ -63,7 +66,10 @@ internal sealed class ProjectAssetsViewModel : IDisposable
             return Task.CompletedTask;
 
         var action = delete ? ProjectAssetAction.Delete : Action;
-        ProjectAssetItem[] selected = [.. Rows.Value.Where(row => row.IsSelected && row.Item.CanApply(action)).Select(row => row.Item)];
+        ProjectAssetItem[] selected =
+        [
+            .. Rows.Value.Where(row => row.IsSelected && row.Item.CanApply(action)).Select(row => row.Item),
+        ];
         DeleteConfirmation.Value = null;
         return RunAsync(ProjectAssetsStrings.Working, async token =>
         {
@@ -71,11 +77,15 @@ internal sealed class ProjectAssetsViewModel : IDisposable
             {
                 await _host.ApplyAsync(Project, preview, action, selected, token);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException or ProjectAssetDeleteCanceledException { DeletedCount: > 0 })
+            catch (Exception ex)
+                when (ex is not OperationCanceledException or ProjectAssetDeleteCanceledException { DeletedCount: > 0 })
             {
                 _preview = null;
                 UpdateRows();
-                try { await LoadAsync(CancellationToken.None); }
+                try
+                {
+                    await LoadAsync(CancellationToken.None);
+                }
                 catch (Exception recoveryError)
                 {
                     s_logger.LogWarning(recoveryError, "Could not refresh project assets after an operation stopped.");
@@ -92,15 +102,19 @@ internal sealed class ProjectAssetsViewModel : IDisposable
     {
         var selectable = Rows.Value.Where(row => row.CanSelect).ToArray();
         bool select = selectable.Any(row => !row.IsSelected);
-        foreach (ProjectAssetRow row in selectable) row.SetSelected(select);
+        foreach (ProjectAssetRow row in selectable)
+            row.SetSelected(select);
         UpdateSelection();
     }
 
     internal void BeginDelete()
     {
-        if (!CanUseSecondary.Value || Action != ProjectAssetAction.Restore || DeleteConfirmation.Value != null) return;
-        DeleteConfirmation.Value = string.Format(ProjectAssetsStrings.DeleteConfirmation,
-            Rows.Value.Count(row => row.IsSelected && row.Item.CanApply(ProjectAssetAction.Delete)));
+        if (!CanUseSecondary.Value || Action != ProjectAssetAction.Restore || DeleteConfirmation.Value != null)
+            return;
+        DeleteConfirmation.Value = string.Format(
+            ProjectAssetsStrings.DeleteConfirmation,
+            Rows.Value.Count(row => row.IsSelected && row.Item.CanApply(ProjectAssetAction.Delete))
+        );
         UpdateSelection();
     }
 
@@ -120,7 +134,8 @@ internal sealed class ProjectAssetsViewModel : IDisposable
 
     private async Task RunAsync(string status, Func<CancellationToken, Task> operation)
     {
-        if (_operation != null) return;
+        if (_operation != null)
+            return;
         using var cancellation = new CancellationTokenSource();
         _operation = cancellation;
         ClearFeedback();
@@ -130,7 +145,8 @@ internal sealed class ProjectAssetsViewModel : IDisposable
         try
         {
             await operation(cancellation.Token);
-            if (Status.Value == status) Status.Value = null;
+            if (Status.Value == status)
+                Status.Value = null;
         }
         catch (ProjectAssetDeleteCanceledException ex) when (cancellation.IsCancellationRequested)
         {
@@ -173,8 +189,16 @@ internal sealed class ProjectAssetsViewModel : IDisposable
         ProjectAssetAction action = Action;
         ProjectAssetIssue? warning = action == ProjectAssetAction.Collect ? null : _preview?.CleanupIssue;
         Warning.Value = DescribeIssue(warning);
-        Rows.Value = [.. (_preview?.ForAction(action) ?? []).Select(item => new ProjectAssetRow(item, action,
-            _projectDirectory, item.Issue == warning ? null : DescribeIssue(item.Issue), UpdateSelection))];
+        Rows.Value =
+        [
+            .. (_preview?.ForAction(action) ?? []).Select(item => new ProjectAssetRow(
+                item,
+                action,
+                _projectDirectory,
+                item.Issue == warning ? null : DescribeIssue(item.Issue),
+                UpdateSelection
+            )),
+        ];
         UpdateSelection();
     }
 
@@ -187,35 +211,55 @@ internal sealed class ProjectAssetsViewModel : IDisposable
         int selectableCount = Rows.Value.Count(row => row.CanSelect);
         int selectedCount = Rows.Value.Count(row => row.IsSelected);
         CanSelect.Value = canEdit && selectableCount > 0;
-        AllSelected.Value = selectedCount == 0 ? false : selectedCount == selectableCount ? true : null;
-        CanApply.Value = !IsBusy.Value && Rows.Value.Any(row => row.IsSelected && row.Item.CanApply(confirming ? ProjectAssetAction.Delete : action));
-        CanUseSecondary.Value = !IsBusy.Value && action == ProjectAssetAction.Restore
+        AllSelected.Value =
+            selectedCount == 0 ? false
+            : selectedCount == selectableCount ? true
+            : null;
+        CanApply.Value =
+            !IsBusy.Value
+            && Rows.Value.Any(row =>
+                row.IsSelected && row.Item.CanApply(confirming ? ProjectAssetAction.Delete : action)
+            );
+        CanUseSecondary.Value =
+            !IsBusy.Value
+            && action == ProjectAssetAction.Restore
             && (confirming || Rows.Value.Any(row => row.IsSelected && row.Item.CanApply(ProjectAssetAction.Delete)));
-        ApplyLabel.Value = confirming ? ProjectAssetsStrings.DeletePermanently : action switch
-        {
-            ProjectAssetAction.Collect => ProjectAssetsStrings.Copy,
-            ProjectAssetAction.Quarantine => ProjectAssetsStrings.MoveAside,
-            _ => ProjectAssetsStrings.Restore,
-        };
-        SecondaryLabel.Value = action == ProjectAssetAction.Restore
-            ? confirming ? Strings.Cancel : ProjectAssetsStrings.DeletePermanently : null;
+        ApplyLabel.Value = confirming
+            ? ProjectAssetsStrings.DeletePermanently
+            : action switch
+            {
+                ProjectAssetAction.Collect => ProjectAssetsStrings.Copy,
+                ProjectAssetAction.Quarantine => ProjectAssetsStrings.MoveAside,
+                _ => ProjectAssetsStrings.Restore,
+            };
+        SecondaryLabel.Value =
+            action == ProjectAssetAction.Restore
+                ? confirming
+                    ? Strings.Cancel
+                    : ProjectAssetsStrings.DeletePermanently
+                : null;
         IsEmpty.Value = !IsBusy.Value && Error.Value == null && Rows.Value.Length == 0;
-        SelectionText.Value = string.Format(ProjectAssetsStrings.Selection, selectedCount,
-            selectableCount, MediaFileInfo.FormatFileSize(Rows.Value.Where(row => row.IsSelected).Sum(row => row.Item.Size)));
+        SelectionText.Value = string.Format(
+            ProjectAssetsStrings.Selection,
+            selectedCount,
+            selectableCount,
+            MediaFileInfo.FormatFileSize(Rows.Value.Where(row => row.IsSelected).Sum(row => row.Item.Size))
+        );
     }
 
-    internal static string? DescribeIssue(ProjectAssetIssue? issue) => issue switch
-    {
-        ProjectAssetIssue.Missing => ProjectAssetsStrings.Missing,
-        ProjectAssetIssue.UnsafePath => ProjectAssetsStrings.UnsafePath,
-        ProjectAssetIssue.SharedReference => ProjectAssetsStrings.SharedReference,
-        ProjectAssetIssue.IncompleteReferences => ProjectAssetsStrings.IncompleteReferences,
-        ProjectAssetIssue.EditHistory => ProjectAssetsStrings.EditHistory,
-        ProjectAssetIssue.InUse => ProjectAssetsStrings.InUse,
-        ProjectAssetIssue.DestinationExists => ProjectAssetsStrings.DestinationExists,
-        ProjectAssetIssue.Unavailable => ProjectAssetsStrings.Unavailable,
-        _ => null,
-    };
+    internal static string? DescribeIssue(ProjectAssetIssue? issue) =>
+        issue switch
+        {
+            ProjectAssetIssue.Missing => ProjectAssetsStrings.Missing,
+            ProjectAssetIssue.UnsafePath => ProjectAssetsStrings.UnsafePath,
+            ProjectAssetIssue.SharedReference => ProjectAssetsStrings.SharedReference,
+            ProjectAssetIssue.IncompleteReferences => ProjectAssetsStrings.IncompleteReferences,
+            ProjectAssetIssue.EditHistory => ProjectAssetsStrings.EditHistory,
+            ProjectAssetIssue.InUse => ProjectAssetsStrings.InUse,
+            ProjectAssetIssue.DestinationExists => ProjectAssetsStrings.DestinationExists,
+            ProjectAssetIssue.Unavailable => ProjectAssetsStrings.Unavailable,
+            _ => null,
+        };
 
     public void Dispose()
     {
@@ -224,39 +268,51 @@ internal sealed class ProjectAssetsViewModel : IDisposable
     }
 }
 
-internal sealed class ProjectAssetRow(ProjectAssetItem item, ProjectAssetAction action, string projectDirectory,
-    string? issue, Action onSelected) : INotifyPropertyChanged
+internal sealed class ProjectAssetRow(
+    ProjectAssetItem item,
+    ProjectAssetAction action,
+    string projectDirectory,
+    string? issue,
+    Action onSelected
+) : INotifyPropertyChanged
 {
     private bool _selected = action == ProjectAssetAction.Collect && item.CanApply(action);
 
     public ProjectAssetItem Item => item;
     public string Name => Path.GetFileName(item.Path);
-    public string Source => action == ProjectAssetAction.Restore ? ProjectAssetsStrings.QuarantineFolder : DisplayPath(item.Path);
-    public string Destination => action == ProjectAssetAction.Quarantine ? ProjectAssetsStrings.QuarantineFolder : DisplayPath(item.Destination);
+    public string Source =>
+        action == ProjectAssetAction.Restore ? ProjectAssetsStrings.QuarantineFolder : DisplayPath(item.Path);
+    public string Destination =>
+        action == ProjectAssetAction.Quarantine ? ProjectAssetsStrings.QuarantineFolder : DisplayPath(item.Destination);
     public string SourcePaths => string.Join(Environment.NewLine, item.Files.Select(file => file.Path));
     public string DestinationPaths => string.Join(Environment.NewLine, item.Files.Select(file => file.Destination));
     public string? Issue => issue;
-    public string Size => item.Files.All(file => file.Stamp == null) ? "" : item.Files.Length > 1
-        ? string.Format(ProjectAssetsStrings.BundleSize, item.Files.Length, MediaFileInfo.FormatFileSize(item.Size))
+    public string Size =>
+        item.Files.All(file => file.Stamp == null) ? ""
+        : item.Files.Length > 1
+            ? string.Format(ProjectAssetsStrings.BundleSize, item.Files.Length, MediaFileInfo.FormatFileSize(item.Size))
         : MediaFileInfo.FormatFileSize(item.Size);
-    public bool CanSelect => item.CanApply(action) || action == ProjectAssetAction.Restore && item.CanApply(ProjectAssetAction.Delete);
+    public bool CanSelect =>
+        item.CanApply(action) || action == ProjectAssetAction.Restore && item.CanApply(ProjectAssetAction.Delete);
     public bool IsSelected
     {
         get => _selected;
         set
         {
-            if (SetSelected(value)) onSelected();
+            if (SetSelected(value))
+                onSelected();
         }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private string DisplayPath(string path) => ProjectAssetPaths.IsBelow(projectDirectory, path)
-        ? Path.GetRelativePath(projectDirectory, path) : path;
+    private string DisplayPath(string path) =>
+        ProjectAssetPaths.IsBelow(projectDirectory, path) ? Path.GetRelativePath(projectDirectory, path) : path;
 
     internal bool SetSelected(bool value)
     {
-        if (!CanSelect || _selected == value) return false;
+        if (!CanSelect || _selected == value)
+            return false;
         _selected = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
         return true;

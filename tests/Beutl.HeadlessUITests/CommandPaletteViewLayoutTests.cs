@@ -34,7 +34,12 @@ public class CommandPaletteViewLayoutTests
         // ItemTemplate object is still present on the ListBox. The palette shows only while open, so it is shown
         // here by hand.
         var view = new CommandPaletteView { IsVisible = true };
-        var window = new Window { Content = view, Width = 480, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 480,
+        };
         Window? host = null;
         try
         {
@@ -53,14 +58,20 @@ public class CommandPaletteViewLayoutTests
                 CategoryName: CategoryText,
                 KeyGesture: new KeyGesture(Key.P, KeyModifiers.Control),
                 CanExecute: () => true,
-                ExecuteAsync: _ => Task.CompletedTask);
+                ExecuteAsync: _ => Task.CompletedTask
+            );
             var item = new CommandPaletteItemViewModel(command, isEnabled: true, relevance: 0);
 
             Control? built = template!.Build(item);
             Assert.That(built, Is.Not.Null, "the ItemTemplate should build a control for the item");
             built!.DataContext = item;
 
-            host = new Window { Content = built, Width = hostWidth, Height = 200 };
+            host = new Window
+            {
+                Content = built,
+                Width = hostWidth,
+                Height = 200,
+            };
             host.Show();
             HeadlessTestHelpers.Render();
             return (built, window, host);
@@ -98,8 +109,15 @@ public class CommandPaletteViewLayoutTests
         var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
         var handler = new Handler(async execution =>
-            await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions { Prompt = "Prompt message" }));
-        var service = new CommandPaletteService(manager, new FixedHandlerProvider(handler), () => null, editor, provider);
+            await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions { Prompt = "Prompt message" })
+        );
+        var service = new CommandPaletteService(
+            manager,
+            new FixedHandlerProvider(handler),
+            () => null,
+            editor,
+            provider
+        );
         using var palette = new CommandPaletteViewModel(service, editor);
         var view = new CommandPaletteView { DataContext = palette };
         var window = new Window
@@ -107,7 +125,7 @@ public class CommandPaletteViewLayoutTests
             Content = view,
             Width = width,
             Height = 640,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         window.Show();
         try
@@ -120,10 +138,17 @@ public class CommandPaletteViewLayoutTests
             double queryBottom = query.TranslatePoint(new Point(0, query.Bounds.Height), view)!.Value.Y;
             double firstTop = first.TranslatePoint(default, view)!.Value.Y;
 
-            Assert.That(firstTop - queryBottom, Is.InRange(0d, 16d),
-                "The command list must follow the input without reserving blank prompt messages.");
+            Assert.That(
+                firstTop - queryBottom,
+                Is.InRange(0d, 16d),
+                "The command list must follow the input without reserving blank prompt messages."
+            );
             Assert.That(results.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "."), Is.True);
-            HeadlessCapture.SaveIfRequested(window, nameof(CommandPaletteViewLayoutTests), $"command-search-{width}-{light}");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(CommandPaletteViewLayoutTests),
+                $"command-search-{width}-{light}"
+            );
 
             // Returning from an interactive step must not leave its message area behind.
             Task operation = palette.ExecuteSelectedAsync();
@@ -191,19 +216,19 @@ public class CommandPaletteViewLayoutTests
         Assert.That(CreateItem(null).KeyGestureText, Is.Null);
     }
 
-    private static CommandPaletteItemViewModel CreateItem(KeyGesture? gesture)
-        => new(new PaletteCommand("test", "Test", null, "Test", gesture, () => true, _ => Task.CompletedTask), true, 0);
+    private static CommandPaletteItemViewModel CreateItem(KeyGesture? gesture) =>
+        new(new PaletteCommand("test", "Test", null, "Test", gesture, () => true, _ => Task.CompletedTask), true, 0);
 
     private sealed class SearchExtension : ViewExtension
     {
         public override string DisplayName => "タイムライン";
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            HandlerCommand("test.moveRight", "1 フレーム右へ移動", [new("OemPeriod")]),
-            HandlerCommand("test.moveLeft", "1 フレーム左へ移動", [new("OemComma")]),
-            HandlerCommand("test.moveSecond", "1 秒右へ移動", [new("Alt+OemPeriod")]),
-            HandlerCommand("test.moveTen", "10 フレーム左へ移動", [new("Shift+OemComma")])
-        ];
+            [
+                HandlerCommand("test.moveRight", "1 フレーム右へ移動", [new("OemPeriod")]),
+                HandlerCommand("test.moveLeft", "1 フレーム左へ移動", [new("OemComma")]),
+                HandlerCommand("test.moveSecond", "1 秒右へ移動", [new("Alt+OemPeriod")]),
+                HandlerCommand("test.moveTen", "10 フレーム左へ移動", [new("Shift+OemComma")]),
+            ];
     }
 
     [AvaloniaTest]
@@ -221,7 +246,8 @@ public class CommandPaletteViewLayoutTests
             Assert.That(
                 descriptionY,
                 Is.GreaterThan(categoryY + 1),
-                "the description should wrap to its own line below the category, not sit beside it");
+                "the description should wrap to its own line below the category, not sit beside it"
+            );
         }
         finally
         {
@@ -242,7 +268,8 @@ public class CommandPaletteViewLayoutTests
             Assert.That(
                 category.Bounds.Width,
                 Is.LessThanOrEqualTo(CategoryMaxWidth + 0.5),
-                "the category label should be a compact, width-bounded label even for long category names");
+                "the category label should be a compact, width-bounded label even for long category names"
+            );
         }
         finally
         {
@@ -266,7 +293,8 @@ public class CommandPaletteViewLayoutTests
             Assert.That(
                 title.Bounds.Width,
                 Is.GreaterThan(CategoryMaxWidth + 60),
-                "the command title must keep a substantial, full-row width and not be starved by the category at narrow widths");
+                "the command title must keep a substantial, full-row width and not be starved by the category at narrow widths"
+            );
 
             double titleY = title.TranslatePoint(new Point(0, 0), built)!.Value.Y;
             double categoryY = category.TranslatePoint(new Point(0, 0), built)!.Value.Y;
@@ -274,7 +302,8 @@ public class CommandPaletteViewLayoutTests
             Assert.That(
                 categoryY,
                 Is.GreaterThan(titleY + 1),
-                "the category should sit on its own line below the title, not share the title's row");
+                "the category should sit on its own line below the title, not share the title's row"
+            );
         }
         finally
         {

@@ -44,8 +44,8 @@ public class ImageMetricsTests
         return bmp;
     }
 
-    private static void SetCode(Bitmap bitmap, int x, int y, int channel, int code)
-        => bitmap.GetRow<ushort>(y)[(x * 4) + channel] = (ushort)code;
+    private static void SetCode(Bitmap bitmap, int x, int y, int channel, int code) =>
+        bitmap.GetRow<ushort>(y)[(x * 4) + channel] = (ushort)code;
 
     private static void SetPremultipliedGray(Bitmap bitmap, int x, int y, float coverage)
     {
@@ -152,7 +152,8 @@ public class ImageMetricsTests
             Assert.That(unbounded.Green, Is.GreaterThan(0));
             Assert.That(
                 () => ImageMetrics.MaximumStorageCodeDistancePerChannel(a, b, 0),
-                Throws.InstanceOf<ArgumentOutOfRangeException>());
+                Throws.InstanceOf<ArgumentOutOfRangeException>()
+            );
         });
     }
 
@@ -196,10 +197,12 @@ public class ImageMetricsTests
         {
             Assert.That(
                 () => ImageMetrics.EdgeBandMeanAbsoluteError(reference, actual),
-                Throws.InvalidOperationException);
+                Throws.InvalidOperationException
+            );
             Assert.That(
                 () => ImageMetrics.EdgeBandMaximumAbsoluteErrorPerChannel(reference, actual),
-                Throws.InvalidOperationException);
+                Throws.InvalidOperationException
+            );
         });
     }
 
@@ -281,10 +284,16 @@ public class ImageMetricsTests
 
         double global = ImageMetrics.Ssim(baseImg, defect);
         double windowed = ImageMetrics.WindowedSsim(baseImg, defect, 16);
-        Assert.That(global, Is.GreaterThan(0.95),
-            "the global single-window SSIM dilutes a small localized defect into the matching background");
+        Assert.That(
+            global,
+            Is.GreaterThan(0.95),
+            "the global single-window SSIM dilutes a small localized defect into the matching background"
+        );
         Assert.That(windowed, Is.LessThan(global), "windowed SSIM is strictly more sensitive to a localized defect");
-        Assert.That(windowed, Is.LessThan(0.95),
-            "windowed SSIM must catch the localized defect the global metric misses");
+        Assert.That(
+            windowed,
+            Is.LessThan(0.95),
+            "windowed SSIM must catch the localized defect the global metric misses"
+        );
     }
 }

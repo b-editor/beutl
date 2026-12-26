@@ -10,8 +10,8 @@ namespace Beutl.UnitTests.NodeGraph;
 
 internal static class NodeGraphTestHelpers
 {
-    public static INestedInputPort Find(GraphNode node, IProperty property)
-        => node.NestedInputPorts.Single(p => ReferenceEquals(p.Property?.GetEngineProperty(), property));
+    public static INestedInputPort Find(GraphNode node, IProperty property) =>
+        node.NestedInputPorts.Single(p => ReferenceEquals(p.Property?.GetEngineProperty(), property));
 
     // A layer input holding value, added to graph as the source of a connection.
     public static LayerInputNode.LayerInputPort<T> Source<T>(GraphModel graph, T value, string name = "Value")

@@ -9,8 +9,7 @@ namespace Beutl.Graphics.Effects;
 /// </summary>
 internal static class BuiltInColorFilterShader
 {
-    private const string LumaColorSource =
-        """
+    private const string LumaColorSource = """
         half4 apply(half4 color) {
             // CurrentPixel input is premultiplied, so this dot product includes the source alpha. That is the
             // defining difference between Skia's LumaColor and a luminance-to-alpha color matrix.
@@ -19,8 +18,7 @@ internal static class BuiltInColorFilterShader
         }
         """;
 
-    private const string HighContrastSource =
-        """
+    private const string HighContrastSource = """
         uniform half grayscale;
         uniform half invertStyle;
         uniform half contrast;
@@ -73,35 +71,29 @@ internal static class BuiltInColorFilterShader
         }
         """;
 
-    private static readonly SkslSource s_lumaColorSource =
-        new(LumaColorSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_lumaColorSource = new(LumaColorSource, ShaderDescriptionKind.CurrentPixel);
 
-    private static readonly ShaderDescription s_lumaColor =
-        ShaderDescription.CurrentPixel(s_lumaColorSource, bindings: null);
+    private static readonly ShaderDescription s_lumaColor = ShaderDescription.CurrentPixel(
+        s_lumaColorSource,
+        bindings: null
+    );
 
-    private static readonly SkslSource s_highContrastSource =
-        new(HighContrastSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_highContrastSource = new(
+        HighContrastSource,
+        ShaderDescriptionKind.CurrentPixel
+    );
 
-    internal static ShaderDescription LumaColor()
-        => s_lumaColor;
+    internal static ShaderDescription LumaColor() => s_lumaColor;
 
-    internal static ShaderDescription HighContrast(
-        bool grayscale,
-        HighContrastInvertStyle invertStyle,
-        float contrast)
+    internal static ShaderDescription HighContrast(bool grayscale, HighContrastInvertStyle invertStyle, float contrast)
     {
-        float pinned = Math.Clamp(
-            contrast,
-            -1f + MathUtilities.FloatEpsilon,
-            1f - MathUtilities.FloatEpsilon);
+        float pinned = Math.Clamp(contrast, -1f + MathUtilities.FloatEpsilon, 1f - MathUtilities.FloatEpsilon);
         float contrastScale = (1f + pinned) / (1f - pinned);
-        return ShaderDescription.CurrentPixel(
-            s_highContrastSource,
-            bindings =>
-            {
-                bindings.Uniform("grayscale", grayscale ? 1f : 0f);
-                bindings.Uniform("invertStyle", (float)invertStyle);
-                bindings.Uniform("contrast", contrastScale);
-            });
+        return ShaderDescription.CurrentPixel(s_highContrastSource, bindings =>
+        {
+            bindings.Uniform("grayscale", grayscale ? 1f : 0f);
+            bindings.Uniform("invertStyle", (float)invertStyle);
+            bindings.Uniform("contrast", contrastScale);
+        });
     }
 }

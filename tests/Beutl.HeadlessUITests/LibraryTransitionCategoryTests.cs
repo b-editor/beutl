@@ -19,14 +19,31 @@ public sealed class LibraryTransitionCategoryTests
 {
     private static readonly (string Id, Type[] Types)[] s_categories =
     [
-        (KnownLibraryGroupIds.ClipTransitionFadesAndDissolves,
-            [typeof(CrossDissolveTransition), typeof(FadeTransition), typeof(DipToColorTransition)]),
-        (KnownLibraryGroupIds.ClipTransitionWipes,
-            [typeof(WipeTransition), typeof(IrisTransition), typeof(SplitTransition), typeof(BlindsTransition), typeof(CheckerboardTransition)]),
-        (KnownLibraryGroupIds.ClipTransitionMotion,
-            [typeof(PushTransition), typeof(SlideTransition), typeof(ZoomTransition), typeof(ZoomBlurTransition), typeof(WhipPanTransition)]),
-        (KnownLibraryGroupIds.ClipTransitionStylized,
-            [typeof(GlitchTransition), typeof(LightLeakTransition)]),
+        (
+            KnownLibraryGroupIds.ClipTransitionFadesAndDissolves,
+            [typeof(CrossDissolveTransition), typeof(FadeTransition), typeof(DipToColorTransition)]
+        ),
+        (
+            KnownLibraryGroupIds.ClipTransitionWipes,
+            [
+                typeof(WipeTransition),
+                typeof(IrisTransition),
+                typeof(SplitTransition),
+                typeof(BlindsTransition),
+                typeof(CheckerboardTransition),
+            ]
+        ),
+        (
+            KnownLibraryGroupIds.ClipTransitionMotion,
+            [
+                typeof(PushTransition),
+                typeof(SlideTransition),
+                typeof(ZoomTransition),
+                typeof(ZoomBlurTransition),
+                typeof(WhipPanTransition),
+            ]
+        ),
+        (KnownLibraryGroupIds.ClipTransitionStylized, [typeof(GlitchTransition), typeof(LightLeakTransition)]),
     ];
 
     [AvaloniaTest, SetUICulture("en")]
@@ -58,21 +75,34 @@ public sealed class LibraryTransitionCategoryTests
         }
 
         const string format = KnownLibraryItemFormats.ClipTransition;
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
-        Assert.That(viewModel.TransitionSections.Select(section => section.Key.Id), Is.EqualTo(s_categories.Select(category => category.Id)));
-        Assert.That(library.GetTypesFromFormat(format), Is.EquivalentTo(s_categories.SelectMany(category => category.Types)));
+        using var viewModel = new LibraryTabViewModel(
+            TestShell.FontManager,
+            library,
+            TestShell.Configuration.EditorConfig
+        );
+        Assert.That(
+            viewModel.TransitionSections.Select(section => section.Key.Id),
+            Is.EqualTo(s_categories.Select(category => category.Id))
+        );
+        Assert.That(
+            library.GetTypesFromFormat(format),
+            Is.EquivalentTo(s_categories.SelectMany(category => category.Types))
+        );
 
-        var gallery = new LibraryGalleryView(format)
+        var gallery = new LibraryGalleryView(format) { DataContext = viewModel, Margin = new Avalonia.Thickness(8) };
+        var window = new Window
         {
-            DataContext = viewModel,
-            Margin = new Avalonia.Thickness(8),
+            Content = gallery,
+            Width = 640,
+            Height = 880,
         };
-        var window = new Window { Content = gallery, Width = 640, Height = 880 };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            string?[] headings = gallery.GetVisualDescendants().OfType<TextBlock>()
+            string?[] headings = gallery
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Where(text => text.IsEffectivelyVisible && text.Classes.Contains("effectCategoryHeading"))
                 .Select(text => text.Text)
                 .ToArray();
@@ -81,23 +111,39 @@ public sealed class LibraryTransitionCategoryTests
                 Assert.That(headings, Is.EqualTo(localizedTitles));
                 for (int i = 0; i < s_categories.Length; i++)
                 {
-                    Assert.That(viewModel.TransitionSections[i].Items.Select(tile => tile.Type),
-                        Is.EqualTo(s_categories[i].Types), s_categories[i].Id);
+                    Assert.That(
+                        viewModel.TransitionSections[i].Items.Select(tile => tile.Type),
+                        Is.EqualTo(s_categories[i].Types),
+                        s_categories[i].Id
+                    );
                 }
             });
 
             if (HeadlessCapture.IsRequested && language == "en")
             {
-                await HeadlessTestHelpers.WaitUntilAsync(() =>
-                {
-                    HeadlessTestHelpers.Render();
-                    AnimatedThumbnail[] shown = gallery.GetVisualDescendants().OfType<AnimatedThumbnail>()
-                        .Where(thumbnail => thumbnail.IsOnScreen && thumbnail.Source != null)
-                        .ToArray();
-                    return shown.Length > 0 && shown.All(thumbnail =>
-                        thumbnail.Source!.Still != null || thumbnail.Source is LibraryThumbnailSource { Failed: true });
-                }, TimeSpan.FromSeconds(30), "The transition gallery thumbnails did not settle.");
-                HeadlessCapture.SaveIfRequested(gallery, nameof(LibraryTransitionCategoryTests), "transition-gallery-all-categories");
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () =>
+                    {
+                        HeadlessTestHelpers.Render();
+                        AnimatedThumbnail[] shown = gallery
+                            .GetVisualDescendants()
+                            .OfType<AnimatedThumbnail>()
+                            .Where(thumbnail => thumbnail.IsOnScreen && thumbnail.Source != null)
+                            .ToArray();
+                        return shown.Length > 0
+                            && shown.All(thumbnail =>
+                                thumbnail.Source!.Still != null
+                                || thumbnail.Source is LibraryThumbnailSource { Failed: true }
+                            );
+                    },
+                    TimeSpan.FromSeconds(30),
+                    "The transition gallery thumbnails did not settle."
+                );
+                HeadlessCapture.SaveIfRequested(
+                    gallery,
+                    nameof(LibraryTransitionCategoryTests),
+                    "transition-gallery-all-categories"
+                );
             }
         }
         finally

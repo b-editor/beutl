@@ -32,41 +32,54 @@ public sealed class AmbientTransformScopeTests
     {
         // Every case keeps the drawn rectangle on whole pixels inside the domain, so the pixels a request
         // commits can be compared to the bounds it selected without a resampling fringe in the way.
-        yield return Case("set under a translation",
+        yield return Case(
+            "set under a translation",
             (s_translate, TransformOperator.Prepend),
-            (Matrix.Identity, TransformOperator.Set));
-        yield return Case("set under a scale",
+            (Matrix.Identity, TransformOperator.Set)
+        );
+        yield return Case("set under a scale", (s_scale, TransformOperator.Prepend), (s_shift, TransformOperator.Set));
+        yield return Case(
+            "append under a scale",
             (s_scale, TransformOperator.Prepend),
-            (s_shift, TransformOperator.Set));
-        yield return Case("append under a scale",
-            (s_scale, TransformOperator.Prepend),
-            (s_shift, TransformOperator.Append));
-        yield return Case("append of a scale under a translation",
+            (s_shift, TransformOperator.Append)
+        );
+        yield return Case(
+            "append of a scale under a translation",
             (Matrix.CreateTranslation(4, 4), TransformOperator.Prepend),
-            (s_scale, TransformOperator.Append));
-        yield return Case("prepend under an append",
+            (s_scale, TransformOperator.Append)
+        );
+        yield return Case(
+            "prepend under an append",
             (s_scale, TransformOperator.Append),
-            (s_shift, TransformOperator.Prepend));
-        yield return Case("set under an append under a prepend",
+            (s_shift, TransformOperator.Prepend)
+        );
+        yield return Case(
+            "set under an append under a prepend",
             (s_translate, TransformOperator.Prepend),
             (s_scale, TransformOperator.Append),
-            (s_shift, TransformOperator.Set));
-        yield return Case("append under a set under a scale",
+            (s_shift, TransformOperator.Set)
+        );
+        yield return Case(
+            "append under a set under a scale",
             (s_scale, TransformOperator.Prepend),
             (s_translate, TransformOperator.Set),
-            (s_shift, TransformOperator.Append));
-        yield return Case("three prepends",
+            (s_shift, TransformOperator.Append)
+        );
+        yield return Case(
+            "three prepends",
             (Matrix.CreateTranslation(4, 0), TransformOperator.Prepend),
             (s_scale, TransformOperator.Prepend),
-            (Matrix.CreateTranslation(6, 0), TransformOperator.Prepend));
+            (Matrix.CreateTranslation(6, 0), TransformOperator.Prepend)
+        );
 
-        static TestCaseData Case(string name, params (Matrix Matrix, TransformOperator Operator)[] pushes)
-            => new TestCaseData((object)pushes).SetName($"{{m}}({name})");
+        static TestCaseData Case(string name, params (Matrix Matrix, TransformOperator Operator)[] pushes) =>
+            new TestCaseData((object)pushes).SetName($"{{m}}({name})");
     }
 
     [TestCaseSource(nameof(Compositions))]
     public void ACompositionIsMeasuredAndHitTestedWhereTheCanvasDrawsIt(
-        (Matrix Matrix, TransformOperator Operator)[] pushes)
+        (Matrix Matrix, TransformOperator Operator)[] pushes
+    )
     {
         Matrix composed = Compose(pushes);
         Rect expected = s_mark.TransformToAABB(composed);
@@ -79,11 +92,17 @@ public sealed class AmbientTransformScopeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(measurement.OutputBounds, Is.EqualTo(expected),
-                "the conservative output bounds must describe where the composition draws");
+            Assert.That(
+                measurement.OutputBounds,
+                Is.EqualTo(expected),
+                "the conservative output bounds must describe where the composition draws"
+            );
             Assert.That(rasterization.Bounds, Is.EqualTo(expected));
-            Assert.That(PaintedBounds(rasterization), Is.EqualTo(expected),
-                "the committed pixels must fill the bounds the request selected");
+            Assert.That(
+                PaintedBounds(rasterization),
+                Is.EqualTo(expected),
+                "the committed pixels must fill the bounds the request selected"
+            );
             Assert.That(renderer.HitTest(s_mark.Center * composed), Is.True);
             Assert.That(renderer.HitTest(Outside(expected)), Is.False);
         });
@@ -100,7 +119,8 @@ public sealed class AmbientTransformScopeTests
             s_domain.Size,
             AlignmentX.Left,
             AlignmentY.Top,
-            new MemoryNode<Rect>(s_domain));
+            new MemoryNode<Rect>(s_domain)
+        );
         group.AddChild(BuildChain([(Matrix.Identity, TransformOperator.Set)], new MarkNode()));
         using var renderer = CreateRenderer(group);
 
@@ -123,11 +143,9 @@ public sealed class AmbientTransformScopeTests
     public void ASetUnderASingularAmbientStaysCollapsed()
     {
         using RenderNode root = BuildChain(
-            [
-                (Matrix.CreateScale(0, 0), TransformOperator.Prepend),
-                (Matrix.Identity, TransformOperator.Set),
-            ],
-            new MarkNode());
+            [(Matrix.CreateScale(0, 0), TransformOperator.Prepend), (Matrix.Identity, TransformOperator.Set)],
+            new MarkNode()
+        );
         using var renderer = CreateRenderer(root);
 
         RenderNodeMeasurement measurement = renderer.Measure();
@@ -137,8 +155,11 @@ public sealed class AmbientTransformScopeTests
         {
             Assert.That(measurement.OutputBounds, Is.EqualTo(default(Rect)));
             Assert.That(rasterization.IsEmpty, Is.True);
-            Assert.That(renderer.HitTest(s_mark.Center), Is.False,
-                "A collapsed subtree must not answer a hit its content is not committed for.");
+            Assert.That(
+                renderer.HitTest(s_mark.Center),
+                Is.False,
+                "A collapsed subtree must not answer a hit its content is not committed for."
+            );
         });
     }
 
@@ -157,13 +178,20 @@ public sealed class AmbientTransformScopeTests
         using var renderer = CreateRenderer(root);
 
         using RenderNodeRasterization rasterization = renderer.Rasterize(
-            Request(s_domain) with { RequestedRegion = requested });
+            Request(s_domain) with
+            {
+                RequestedRegion = requested,
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(rasterization.Bounds, Is.EqualTo(requested));
-            Assert.That(PaintedBounds(rasterization), Is.EqualTo(requested),
-                "the selected half must be the half the composition draws there");
+            Assert.That(
+                PaintedBounds(rasterization),
+                Is.EqualTo(requested),
+                "the selected half must be the half the composition draws there"
+            );
         });
     }
 
@@ -223,8 +251,8 @@ public sealed class AmbientTransformScopeTests
 
         Assert.That(
             () => renderer.Measure(),
-            Throws.InvalidOperationException.With.Message.Contains(
-                "was reached under two different ambient transforms"));
+            Throws.InvalidOperationException.With.Message.Contains("was reached under two different ambient transforms")
+        );
     }
 
     /// <remarks>The control: a Prepend is stated in its input's own space, so two ambients ask it nothing.</remarks>
@@ -255,9 +283,7 @@ public sealed class AmbientTransformScopeTests
         return transform;
     }
 
-    private static RenderNode BuildChain(
-        (Matrix Matrix, TransformOperator Operator)[] pushes,
-        RenderNode leaf)
+    private static RenderNode BuildChain((Matrix Matrix, TransformOperator Operator)[] pushes, RenderNode leaf)
     {
         RenderNode current = leaf;
         for (int index = pushes.Length - 1; index >= 0; index--)
@@ -278,7 +304,10 @@ public sealed class AmbientTransformScopeTests
         if (rasterization.Bitmap is not { } bitmap)
             return default;
 
-        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+        int minX = int.MaxValue,
+            minY = int.MaxValue,
+            maxX = int.MinValue,
+            maxY = int.MinValue;
         for (int y = 0; y < bitmap.Height; y++)
         {
             for (int x = 0; x < bitmap.Width; x++)
@@ -295,15 +324,11 @@ public sealed class AmbientTransformScopeTests
 
         return minX > maxX
             ? default
-            : new Rect(
-                minX + rasterization.Bounds.X,
-                minY + rasterization.Bounds.Y,
-                maxX - minX + 1,
-                maxY - minY + 1);
+            : new Rect(minX + rasterization.Bounds.X, minY + rasterization.Bounds.Y, maxX - minX + 1, maxY - minY + 1);
     }
 
-    private static RenderNodeRenderRequest Request(Rect domain)
-        => new()
+    private static RenderNodeRenderRequest Request(Rect domain) =>
+        new()
         {
             Intent = RenderIntent.Preview,
             TargetDomain = domain,
@@ -330,7 +355,8 @@ public sealed class AmbientTransformScopeTests
             RenderNodeContext context,
             RenderFragmentHandle input,
             Matrix? transform,
-            float opacity)
+            float opacity
+        )
         {
             RenderFragmentHandle consumed = context.Opacity(input, opacity);
             return transform is not { } matrix
@@ -340,24 +366,31 @@ public sealed class AmbientTransformScopeTests
                     RenderScopeAmbientTransform.CreateScope(
                         new RenderScopeAmbientTransform(matrix, TransformOperator.Prepend, context.TargetDomain),
                         matrix,
-                        capturesBackingTarget: false));
+                        capturesBackingTarget: false
+                    )
+                );
         }
     }
 
     private sealed class MarkNode : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                "ambient-transform-mark",
-                static (session, _) =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(s_mark);
-                    output.Canvas.Use(static canvas => canvas.Clear(s_markColor));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(s_mark),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        "ambient-transform-mark",
+                        static (session, _) =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(s_mark);
+                            output.Canvas.Use(static canvas => canvas.Clear(s_markColor));
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Source(s_mark),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.MaterializeAtWorkingScale
+                    )
+                )
+            );
     }
 }

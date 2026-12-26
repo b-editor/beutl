@@ -41,9 +41,9 @@ public class CodecFormatSelectionTests
 
     // The pixel-format editor keys on int with FFPixelFormat.None (-1) as the sentinel, so the same
     // generic decision must hold for value types other than the audio enum.
-    [TestCase(62, false, 2)]   // present -> selected, no reset
-    [TestCase(999, true, 0)]   // absent & not sentinel -> reset to sentinel
-    [TestCase(-1, false, 0)]   // the sentinel itself -> no reset
+    [TestCase(62, false, 2)] // present -> selected, no reset
+    [TestCase(999, true, 0)] // absent & not sentinel -> reset to sentinel
+    [TestCase(-1, false, 0)] // the sentinel itself -> no reset
     public void Resolve_IntPixelFormats_BehavesLikeEnum(int current, bool expectedReset, int expectedIndex)
     {
         int[] formats = [-1, 0, 62];

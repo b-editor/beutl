@@ -9,7 +9,8 @@ public sealed class RawTargetCommandDescription
         Rect queryBounds,
         RenderHitTestContract hitTest,
         object definitionFingerprint,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         _execution = execution;
         QueryBounds = queryBounds;
@@ -43,18 +44,16 @@ public sealed class RawTargetCommandDescription
         Action<RawTargetCommandSession, TState> execute,
         Rect queryBounds,
         RenderHitTestContract hitTest,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        where TState : notnull
-        => CreateCore(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                execute,
-                nameof(state),
-                nameof(execute)),
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    )
+        where TState : notnull =>
+        CreateCore(
+            RenderDescriptionValidation.CreateStateChannel(state, execute, nameof(state), nameof(execute)),
             queryBounds,
             hitTest,
             RenderDescriptionValidation.StructuralIdentityOfExecution(execute),
-            resources);
+            resources
+        );
 
     /// <summary>
     /// Creates a raw command whose recorded work can never satisfy a later request's plan lookup.
@@ -64,20 +63,23 @@ public sealed class RawTargetCommandDescription
         Action<RawTargetCommandSession> execute,
         Rect queryBounds,
         RenderHitTestContract hitTest,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        => CreateCore(
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    ) =>
+        CreateCore(
             RenderDescriptionValidation.CreateRequestLocalChannel(execute, nameof(execute)),
             queryBounds,
             hitTest,
             execute,
-            resources);
+            resources
+        );
 
     internal static RawTargetCommandDescription CreateCore(
         RenderExecutionChannel<RawTargetCommandSession> execution,
         Rect queryBounds,
         RenderHitTestContract hitTest,
         object definitionFingerprint,
-        IReadOnlyList<RenderResourceBinding>? resources)
+        IReadOnlyList<RenderResourceBinding>? resources
+    )
     {
         RenderRectValidation.ThrowIfInvalidInput(queryBounds, nameof(queryBounds));
         hitTest.ThrowIfUninitialized(nameof(hitTest));
@@ -85,13 +87,11 @@ public sealed class RawTargetCommandDescription
         {
             throw new ArgumentException(
                 "A raw target command has no logical value inputs and cannot use AnyInput hit testing.",
-                nameof(hitTest));
+                nameof(hitTest)
+            );
         }
 
-        RenderDescriptionValidation.ThrowIfQueryContributionIncoherent(
-            queryBounds,
-            hitTest,
-            nameof(hitTest));
+        RenderDescriptionValidation.ThrowIfQueryContributionIncoherent(queryBounds, hitTest, nameof(hitTest));
         ArgumentNullException.ThrowIfNull(definitionFingerprint);
 
         return new RawTargetCommandDescription(
@@ -99,6 +99,7 @@ public sealed class RawTargetCommandDescription
             queryBounds,
             hitTest,
             definitionFingerprint,
-            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources)));
+            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources))
+        );
     }
 }

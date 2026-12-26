@@ -25,7 +25,8 @@ public static partial class AvaloniaTypeConverter
         public DrawableImageBrushHandler(
             DrawableBrush.Resource drawableBrush,
             ImageBrush imageBrush,
-            Beutl.Threading.Dispatcher renderDispatcher)
+            Beutl.Threading.Dispatcher renderDispatcher
+        )
         {
             _imageBrush = imageBrush;
             _drawableBrush = drawableBrush;
@@ -91,7 +92,8 @@ public static partial class AvaloniaTypeConverter
             if (token.IsCancellationRequested)
                 return;
 
-            if (_drawableBrush.Drawable == null) return;
+            if (_drawableBrush.Drawable == null)
+                return;
             {
                 // The node owns the recorded graph, and a thumbnail is re-rendered on every property change,
                 // so leaving it to the finalizer strands one graph per keystroke in the editor.
@@ -111,7 +113,8 @@ public static partial class AvaloniaTypeConverter
                         // resolved without a domain; use the canvas the content was recorded against.
                         TargetDomain = new Graphics.Rect(0, 0, 1920, 1080),
                         CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-                    });
+                    }
+                );
                 using RenderNodeRasterization rasterization = renderer.Rasterize();
                 Media.Bitmap? bitmap = rasterization.Bitmap;
                 if (token.IsCancellationRequested || bitmap is null)
@@ -122,7 +125,8 @@ public static partial class AvaloniaTypeConverter
 
                 await Dispatcher.UIThread.InvokeAsync(
                     () => PublishThumbnail(published, stretch, token),
-                    DispatcherPriority.Background);
+                    DispatcherPriority.Background
+                );
             }
         }
 

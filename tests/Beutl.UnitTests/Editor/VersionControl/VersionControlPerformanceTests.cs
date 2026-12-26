@@ -29,8 +29,9 @@ public class VersionControlPerformanceTests : RealGitTestRepository
         await RunGitAsync("config", "status.aheadBehind", "false");
         await CommitFileAsync("project.bep", "changed\n", "local change");
         var runner = new StatusCountingRunner(CreateRunner());
-        using var service = new GitCliVersionControlService(
-            CreateInstalledLocator(), Repository, watcher: null, _ => runner);
+        using var service = new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ =>
+            runner
+        );
 
         WorkspaceStatus status = await service.GetStatusAsync(CancellationToken.None);
 
@@ -72,10 +73,15 @@ public class VersionControlPerformanceTests : RealGitTestRepository
         var watcher = new RepositoryWatcher(Repository, timeProvider, startWatching: false);
         var runner = new StatusCountingRunner(CreateRunner(), blockFirstStatus: true);
         using var service = new GitCliVersionControlService(
-            CreateInstalledLocator(), Repository, watcher, _ => runner,
-            statusNotificationScheduler: action => action());
+            CreateInstalledLocator(),
+            Repository,
+            watcher,
+            _ => runner,
+            statusNotificationScheduler: action => action()
+        );
         var latestNotification = new TaskCompletionSource<WorkspaceStatus>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         service.StatusChanged += (_, status) =>
         {
             if (status.Changes.Any(change => change.Path == "latest.bep"))
@@ -118,8 +124,7 @@ public class VersionControlPerformanceTests : RealGitTestRepository
         Assert.Multiple(() =>
         {
             Assert.That(runner.StatusCount, Is.EqualTo(2));
-            Assert.That(latest.Changes,
-                Does.Contain(new FileChange("latest.bep", FileChangeStatus.Added)));
+            Assert.That(latest.Changes, Does.Contain(new FileChange("latest.bep", FileChangeStatus.Added)));
         });
 
         async Task NotifyWatcherAsync()
@@ -157,7 +162,8 @@ public class VersionControlPerformanceTests : RealGitTestRepository
             string fileName = $"{id}.belm";
             await File.WriteAllTextAsync(
                 Path.Combine(elementsDirectory, fileName),
-                $"{{\"id\":\"{id}\",\"opacity\":1.0,\"position\":{{\"x\":{index},\"y\":{index}}}}}\n");
+                $"{{\"id\":\"{id}\",\"opacity\":1.0,\"position\":{{\"x\":{index},\"y\":{index}}}}}\n"
+            );
         }
 
         using var service = CreateService();
@@ -166,10 +172,12 @@ public class VersionControlPerformanceTests : RealGitTestRepository
         CommitResult result = await service.CommitAllAsync(
             "beutl: snapshot on save",
             SnapshotKind.Save,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         stopwatch.Stop();
         TestContext.Progress.WriteLine(
-            $"SC-003 snapshot of {elementCount} elements: {stopwatch.Elapsed.TotalMilliseconds:F1} ms");
+            $"SC-003 snapshot of {elementCount} elements: {stopwatch.Elapsed.TotalMilliseconds:F1} ms"
+        );
 
         Assert.Multiple(() =>
         {
@@ -177,7 +185,8 @@ public class VersionControlPerformanceTests : RealGitTestRepository
             Assert.That(
                 stopwatch.Elapsed,
                 Is.LessThan(s_snapshotLimit),
-                $"A {elementCount}-element snapshot took {stopwatch.Elapsed.TotalMilliseconds:F1} ms.");
+                $"A {elementCount}-element snapshot took {stopwatch.Elapsed.TotalMilliseconds:F1} ms."
+            );
         });
     }
 
@@ -193,20 +202,26 @@ public class VersionControlPerformanceTests : RealGitTestRepository
         {
             string message = index == 0 ? "history baseline\n" : $"history {index}\n";
             string contents = $"{index}\n";
-            input.Append($"commit refs/heads/main\nmark :{index + 1}\n")
+            input
+                .Append($"commit refs/heads/main\nmark :{index + 1}\n")
                 .Append($"committer Beutl Test <beutl-test@example.invalid> {timestamp} +0000\n")
                 .Append($"data {Encoding.UTF8.GetByteCount(message)}\n{message}\n");
             if (index > 0)
                 input.Append($"from :{index}\n");
-            input.Append("M 100644 inline project.bep\n")
+            input
+                .Append("M 100644 inline project.bep\n")
                 .Append($"data {Encoding.UTF8.GetByteCount(contents)}\n{contents}\n\n");
         }
         input.Append("done\n");
         await Runner.RunAsync(
             Repository,
             ["fast-import", "--quiet"],
-            GitCommandOptions.Local with { StandardInput = input.ToString() },
-            CancellationToken.None);
+            GitCommandOptions.Local with
+            {
+                StandardInput = input.ToString(),
+            },
+            CancellationToken.None
+        );
         await RunGitAsync("reset", "--hard", "HEAD");
 
         using var service = CreateService();
@@ -214,30 +229,33 @@ public class VersionControlPerformanceTests : RealGitTestRepository
         IReadOnlyList<CommitInfo> history = await service.GetHistoryAsync(
             0,
             requestedCommitCount,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         stopwatch.Stop();
         TestContext.Progress.WriteLine(
-            $"SC-003 history load of {requestedCommitCount} commits: {stopwatch.Elapsed.TotalMilliseconds:F1} ms");
+            $"SC-003 history load of {requestedCommitCount} commits: {stopwatch.Elapsed.TotalMilliseconds:F1} ms"
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(history, Has.Count.EqualTo(requestedCommitCount));
-            Assert.That(history.Select(commit => commit.Subject),
-                Is.EqualTo(Enumerable.Range(1, requestedCommitCount).Reverse().Select(index => $"history {index}")));
+            Assert.That(
+                history.Select(commit => commit.Subject),
+                Is.EqualTo(Enumerable.Range(1, requestedCommitCount).Reverse().Select(index => $"history {index}"))
+            );
             Assert.That(
                 stopwatch.Elapsed,
                 Is.LessThan(s_historyLimit),
-                $"Loading {requestedCommitCount} commits took {stopwatch.Elapsed.TotalMilliseconds:F1} ms.");
+                $"Loading {requestedCommitCount} commits took {stopwatch.Elapsed.TotalMilliseconds:F1} ms."
+            );
         });
     }
 
     private GitCliVersionControlService CreateService()
     {
-        return new GitCliVersionControlService(
-            CreateInstalledLocator(),
-            Repository,
-            watcher: null,
-            _ => CreateRunner(TimeSpan.FromSeconds(30)));
+        return new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ =>
+            CreateRunner(TimeSpan.FromSeconds(30))
+        );
     }
 
     private sealed class StatusCountingRunner(IGitCliRunner inner, bool blockFirstStatus = false)
@@ -257,11 +275,17 @@ public class VersionControlPerformanceTests : RealGitTestRepository
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
             Commands.Enqueue([.. arguments]);
             GitCommandResult result = await base.RunAsync(
-                repository, arguments, options, cancellationToken, stderrProgress);
+                repository,
+                arguments,
+                options,
+                cancellationToken,
+                stderrProgress
+            );
             if (arguments[0] == "status" && Interlocked.Increment(ref _statusCount) == 1)
             {
                 FirstStatusStarted.TrySetResult();

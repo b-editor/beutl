@@ -37,16 +37,27 @@ public sealed class FilterEffectInactiveMarkTests
         var stepped = new SteppedMotion();
         var motionBlur = new MotionBlur();
         var blur = new Blur();
-        var delay = new DelayAnimationEffect { Effect = { Value = new FilterEffectGroup { Children = { echo, stepped, motionBlur, blur } } } };
+        var delay = new DelayAnimationEffect
+        {
+            Effect = { Value = new FilterEffectGroup { Children = { echo, stepped, motionBlur, blur } } },
+        };
         using var history = new HistoryManager(new OperationSequenceGenerator());
         using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
-        var window = new Window { Content = new ElementPropertyTabView { DataContext = tab }, Width = 360, Height = 900 };
+        var window = new Window
+        {
+            Content = new ElementPropertyTabView { DataContext = tab },
+            Width = 360,
+            Height = 900,
+        };
         try
         {
             tab.Element.Value = NewElement(new FilterEffectGroup { Children = { outside, delay } });
             window.Show();
-            FilterEffectEditorViewModel chain = Expand(Flatten(tab.Items.Single().Properties, includeGroups: false)
-                .OfType<FilterEffectEditorViewModel>().Single());
+            FilterEffectEditorViewModel chain = Expand(
+                Flatten(tab.Items.Single().Properties, includeGroups: false)
+                    .OfType<FilterEffectEditorViewModel>()
+                    .Single()
+            );
             FilterEffectEditorViewModel delayEffect = DelayEffectEditor(Item(chain, delay));
             await Task.Delay(350);
             HeadlessTestHelpers.Render(3);
@@ -57,8 +68,16 @@ public sealed class FilterEffectInactiveMarkTests
                 Assert.That(Item(delayEffect, echo).InactiveReason.Value, Is.EqualTo(expected));
                 Assert.That(Item(delayEffect, stepped).InactiveReason.Value, Is.EqualTo(expected));
                 Assert.That(Item(delayEffect, motionBlur).InactiveReason.Value, Is.EqualTo(expected));
-                Assert.That(Item(delayEffect, blur).InactiveReason.Value, Is.Null, "an effect that does not evaluate the input works");
-                Assert.That(Item(chain, outside).InactiveReason.Value, Is.Null, "the drawable evaluates the input outside");
+                Assert.That(
+                    Item(delayEffect, blur).InactiveReason.Value,
+                    Is.Null,
+                    "an effect that does not evaluate the input works"
+                );
+                Assert.That(
+                    Item(chain, outside).InactiveReason.Value,
+                    Is.Null,
+                    "the drawable evaluates the input outside"
+                );
                 Assert.That(Item(chain, delay).InactiveReason.Value, Is.Null);
                 Assert.That(delayEffect.InactiveReason.Value, Is.Null);
                 Assert.That(Mark(Row(window, echo)).IsEffectivelyVisible, Is.True);
@@ -67,7 +86,10 @@ public sealed class FilterEffectInactiveMarkTests
                 Assert.That(Mark(Row(window, outside)).IsEffectivelyVisible, Is.False);
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // Effects are usually added to a Delay Animation's group after it is open.
@@ -78,8 +100,16 @@ public sealed class FilterEffectInactiveMarkTests
         using var history = new HistoryManager(new OperationSequenceGenerator());
         using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = NewElement(new FilterEffectGroup { Children = { delay } });
-        FilterEffectEditorViewModel delayEffect = DelayEffectEditor(Item(Expand(Flatten(tab.Items.Single().Properties, includeGroups: false)
-            .OfType<FilterEffectEditorViewModel>().Single()), delay));
+        FilterEffectEditorViewModel delayEffect = DelayEffectEditor(
+            Item(
+                Expand(
+                    Flatten(tab.Items.Single().Properties, includeGroups: false)
+                        .OfType<FilterEffectEditorViewModel>()
+                        .Single()
+                ),
+                delay
+            )
+        );
 
         delayEffect.AddItem(typeof(Echo));
         HeadlessTestHelpers.Settle();
@@ -95,16 +125,31 @@ public sealed class FilterEffectInactiveMarkTests
         var delay = new DelayAnimationEffect { Effect = { Value = new MotionBlur() } };
         using var history = new HistoryManager(new OperationSequenceGenerator());
         using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
-        var window = new Window { Content = new ElementPropertyTabView { DataContext = tab }, Width = 360, Height = 700 };
+        var window = new Window
+        {
+            Content = new ElementPropertyTabView { DataContext = tab },
+            Width = 360,
+            Height = 700,
+        };
         try
         {
             tab.Element.Value = NewElement(new FilterEffectGroup { Children = { delay } });
             window.Show();
-            FilterEffectEditorViewModel delayEffect = DelayEffectEditor(Item(Expand(Flatten(tab.Items.Single().Properties, includeGroups: false)
-                .OfType<FilterEffectEditorViewModel>().Single()), delay));
+            FilterEffectEditorViewModel delayEffect = DelayEffectEditor(
+                Item(
+                    Expand(
+                        Flatten(tab.Items.Single().Properties, includeGroups: false)
+                            .OfType<FilterEffectEditorViewModel>()
+                            .Single()
+                    ),
+                    delay
+                )
+            );
             HeadlessTestHelpers.Render(3);
 
-            FilterEffectEditor header = window.GetVisualDescendants().OfType<FilterEffectEditor>()
+            FilterEffectEditor header = window
+                .GetVisualDescendants()
+                .OfType<FilterEffectEditor>()
                 .Single(editor => editor.DataContext == delayEffect);
             Assert.Multiple(() =>
             {
@@ -112,7 +157,10 @@ public sealed class FilterEffectInactiveMarkTests
                 Assert.That(Mark(header).IsEffectivelyVisible, Is.True);
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // "Replace effect" sets the property, which notifies its new value before it becomes the Delay Animation's child.
@@ -123,8 +171,16 @@ public sealed class FilterEffectInactiveMarkTests
         using var history = new HistoryManager(new OperationSequenceGenerator());
         using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = NewElement(new FilterEffectGroup { Children = { delay } });
-        FilterEffectEditorViewModel delayEffect = DelayEffectEditor(Item(Expand(Flatten(tab.Items.Single().Properties, includeGroups: false)
-            .OfType<FilterEffectEditorViewModel>().Single()), delay));
+        FilterEffectEditorViewModel delayEffect = DelayEffectEditor(
+            Item(
+                Expand(
+                    Flatten(tab.Items.Single().Properties, includeGroups: false)
+                        .OfType<FilterEffectEditorViewModel>()
+                        .Single()
+                ),
+                delay
+            )
+        );
         Assert.That(delayEffect.InactiveReason.Value, Is.Null);
 
         delayEffect.ChangeType(typeof(Echo));
@@ -145,8 +201,9 @@ public sealed class FilterEffectInactiveMarkTests
         using var history = new HistoryManager(new OperationSequenceGenerator());
         using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = NewElement(chain);
-        FilterEffectEditorViewModel chainEditor = Expand(Flatten(tab.Items.Single().Properties, includeGroups: false)
-            .OfType<FilterEffectEditorViewModel>().Single());
+        FilterEffectEditorViewModel chainEditor = Expand(
+            Flatten(tab.Items.Single().Properties, includeGroups: false).OfType<FilterEffectEditorViewModel>().Single()
+        );
         FilterEffectEditorViewModel delayEffect = DelayEffectEditor(Item(chainEditor, delay));
         Assert.That(Item(delayEffect, echo).InactiveReason.Value, Is.EqualTo(Reason(delay)));
 
@@ -168,11 +225,16 @@ public sealed class FilterEffectInactiveMarkTests
         var chain = new FilterEffectGroup { Children = { group, delay } };
         _ = new RectShape { FilterEffect = { Value = chain } };
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var list = new ListEditorViewModel<FilterEffect>(new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group));
-        list.Accept(new ServiceVisitor(
-            (typeof(HistoryManager), history),
-            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-            (typeof(ExtensionProvider), TestShell.Extensions)));
+        using var list = new ListEditorViewModel<FilterEffect>(
+            new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group)
+        );
+        list.Accept(
+            new ServiceVisitor(
+                (typeof(HistoryManager), history),
+                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                (typeof(ExtensionProvider), TestShell.Extensions)
+            )
+        );
         list.IsExpanded.Value = true;
         HeadlessTestHelpers.Settle();
         var editor = (FilterEffectEditorViewModel)list.Items.Single().Context!;
@@ -191,14 +253,15 @@ public sealed class FilterEffectInactiveMarkTests
         });
     }
 
-    private static string Reason(DelayAnimationEffect delay)
-        => string.Format(MessageStrings.EffectDoesNothingInside, TypeDisplayHelpers.GetLocalizedName(delay.GetType()));
+    private static string Reason(DelayAnimationEffect delay) =>
+        string.Format(MessageStrings.EffectDoesNothingInside, TypeDisplayHelpers.GetLocalizedName(delay.GetType()));
 
-    private static Element NewElement(FilterEffect effect) => new()
-    {
-        Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"inactive-mark-{Guid.NewGuid():N}.belm")),
-        Objects = { new RectShape { FilterEffect = { Value = effect } } }
-    };
+    private static Element NewElement(FilterEffect effect) =>
+        new()
+        {
+            Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"inactive-mark-{Guid.NewGuid():N}.belm")),
+            Objects = { new RectShape { FilterEffect = { Value = effect } } },
+        };
 
     private static FilterEffectEditorViewModel Expand(FilterEffectEditorViewModel editor)
     {
@@ -208,16 +271,26 @@ public sealed class FilterEffectInactiveMarkTests
     }
 
     // The editor of the effect in the group that the given editor shows, expanded.
-    private static FilterEffectEditorViewModel Item(FilterEffectEditorViewModel group, FilterEffect effect)
-        => Expand(group.Group.Value!.Items.Select(item => item.Context).OfType<FilterEffectEditorViewModel>()
-            .Single(editor => ReferenceEquals(editor.Value.Value, effect)));
+    private static FilterEffectEditorViewModel Item(FilterEffectEditorViewModel group, FilterEffect effect) =>
+        Expand(
+            group
+                .Group.Value!.Items.Select(item => item.Context)
+                .OfType<FilterEffectEditorViewModel>()
+                .Single(editor => ReferenceEquals(editor.Value.Value, effect))
+        );
 
     // The editor of the Delay Animation's Effect property, expanded.
-    private static FilterEffectEditorViewModel DelayEffectEditor(FilterEffectEditorViewModel delay)
-        => Expand(Flatten(delay.Properties.Value!.Properties, includeGroups: false).OfType<FilterEffectEditorViewModel>().Single());
+    private static FilterEffectEditorViewModel DelayEffectEditor(FilterEffectEditorViewModel delay) =>
+        Expand(
+            Flatten(delay.Properties.Value!.Properties, includeGroups: false)
+                .OfType<FilterEffectEditorViewModel>()
+                .Single()
+        );
 
-    private static FilterEffectListItemEditor Row(Window window, FilterEffect effect)
-        => window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
+    private static FilterEffectListItemEditor Row(Window window, FilterEffect effect) =>
+        window
+            .GetVisualDescendants()
+            .OfType<FilterEffectListItemEditor>()
             .Single(row => ReferenceEquals((row.DataContext as FilterEffectEditorViewModel)?.Value.Value, effect));
 
     private static FluentIcon Mark(Control editor) => editor.FindControl<FluentIcon>("inactiveMark")!;
@@ -225,7 +298,8 @@ public sealed class FilterEffectInactiveMarkTests
     private static IEditorContext Host(HistoryManager history)
     {
         Mock<IEditorContext> host = TestShell.CreateEditorContextMock();
-        host.Setup(h => h.GetService(typeof(IPropertyEditorFactory))).Returns(new PropertyEditorFactoryAdapter(TestShell.Extensions));
+        host.Setup(h => h.GetService(typeof(IPropertyEditorFactory)))
+            .Returns(new PropertyEditorFactoryAdapter(TestShell.Extensions));
         host.Setup(h => h.GetService(typeof(ExtensionProvider))).Returns(TestShell.Extensions);
         host.Setup(h => h.GetService(typeof(HistoryManager))).Returns(history);
         return host.Object;

@@ -27,7 +27,8 @@ public sealed record ComparedFrame(
     double MeanAbsoluteDelta,
     double ChangedPixelRatio,
     ComparedForeground? SceneForeground,
-    ComparedForeground? ReferenceForeground);
+    ComparedForeground? ReferenceForeground
+);
 
 public sealed record ComparedRegion(int X, int Y, int Width, int Height);
 
@@ -42,7 +43,8 @@ public sealed record CompareSceneWithMediaResponse(
     ComparedRegion ComparedRegion,
     int PixelDeltaThreshold,
     IReadOnlyList<ComparedFrame> Frames,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ComparisonSheetPath = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ComparisonSheetPath = null
+);
 
 public sealed partial class RenderTools
 {
@@ -50,29 +52,40 @@ public sealed partial class RenderTools
     private const int ComparisonCellMaxLongEdge = 960;
 
     [McpServerTool(Name = "compare_scene_with_media")]
-    [Description("Renders selected scene times and compares them with paired frames of a reference video file. Returns per-frame measurements: structural similarity of sRGB luma (1 for identical pictures, lower as pictures differ), mean absolute delta, changed pixel ratio, and foreground bounds of each picture. Only the region both pictures cover is compared, so letterbox bars are excluded. Optionally writes a side-by-side PNG comparison sheet with the scene left and the reference right, and appends the sheet as one downscaled image/png content block. Returns measurements only; no pass/fail verdict.")]
+    [Description(
+        "Renders selected scene times and compares them with paired frames of a reference video file. Returns per-frame measurements: structural similarity of sRGB luma (1 for identical pictures, lower as pictures differ), mean absolute delta, changed pixel ratio, and foreground bounds of each picture. Only the region both pictures cover is compared, so letterbox bars are excluded. Optionally writes a side-by-side PNG comparison sheet with the scene left and the reference right, and appends the sheet as one downscaled image/png content block. Returns measurements only; no pass/fail verdict."
+    )]
     public ValueTask<CallToolResult> CompareSceneWithMedia(
-        [Description("Absolute path of the reference video file.")]
-        string referencePath,
-        [Description("Optional explicit scene times in seconds, as in render_still. Entries are kept in the given order and paired by index with referenceTimeSeconds or shifted by referenceOffsetSeconds. From 1 to 24 entries.")]
-        double[]? timeSeconds = null,
-        [Description("Optional reference times in seconds, one for each timeSeconds entry. Requires timeSeconds of the same length and referenceOffsetSeconds of 0.")]
-        double[]? referenceTimeSeconds = null,
-        [Description("Reference time = scene time + referenceOffsetSeconds when referenceTimeSeconds is omitted. May be negative.")]
-        double referenceOffsetSeconds = 0,
-        [Description("Number of evenly spaced samples when timeSeconds is omitted, from 1 to 24.")]
-        int sampleCount = 5,
-        [Description(RenderScaleDescription)]
-        float renderScale = 1,
-        [Description("Sum of a pixel's absolute red, green and blue deltas in sRGB (0-765) above which it counts as changed. This is a measurement parameter, not a quality threshold.")]
-        int pixelDeltaThreshold = 48,
-        [Description("Optional absolute path of a side-by-side comparison PNG. Existing files require confirmOverwrite. It must not be the reference video file.")]
-        string? outputPath = null,
-        [Description(ConfirmOverwriteDescription)]
-        bool confirmOverwrite = false,
-        [Description("When true, append the comparison as one downscaled image/png MCP content block. Many pairs are placed side by side to keep them readable. Works without outputPath.")]
-        bool returnImageContent = false,
-        CancellationToken cancellationToken = default)
+        [Description("Absolute path of the reference video file.")] string referencePath,
+        [Description(
+            "Optional explicit scene times in seconds, as in render_still. Entries are kept in the given order and paired by index with referenceTimeSeconds or shifted by referenceOffsetSeconds. From 1 to 24 entries."
+        )]
+            double[]? timeSeconds = null,
+        [Description(
+            "Optional reference times in seconds, one for each timeSeconds entry. Requires timeSeconds of the same length and referenceOffsetSeconds of 0."
+        )]
+            double[]? referenceTimeSeconds = null,
+        [Description(
+            "Reference time = scene time + referenceOffsetSeconds when referenceTimeSeconds is omitted. May be negative."
+        )]
+            double referenceOffsetSeconds = 0,
+        [Description("Number of evenly spaced samples when timeSeconds is omitted, from 1 to 24.")] int sampleCount = 5,
+        [Description(RenderScaleDescription)] float renderScale = 1,
+        [Description(
+            "Sum of a pixel's absolute red, green and blue deltas in sRGB (0-765) above which it counts as changed. This is a measurement parameter, not a quality threshold."
+        )]
+            int pixelDeltaThreshold = 48,
+        [Description(
+            "Optional absolute path of a side-by-side comparison PNG. Existing files require confirmOverwrite. It must not be the reference video file."
+        )]
+            string? outputPath = null,
+        [Description(ConfirmOverwriteDescription)] bool confirmOverwrite = false,
+        [Description(
+            "When true, append the comparison as one downscaled image/png MCP content block. Many pairs are placed side by side to keep them readable. Works without outputPath."
+        )]
+            bool returnImageContent = false,
+        CancellationToken cancellationToken = default
+    )
     {
         return ExecuteMcpAsync<CompareSceneWithMediaResponse>(async () =>
         {
@@ -84,14 +97,16 @@ public sealed partial class RenderTools
             {
                 throw ReconcileException.Rejected(
                     "referenceOffsetSeconds must be finite.",
-                    nameof(referenceOffsetSeconds));
+                    nameof(referenceOffsetSeconds)
+                );
             }
 
             if (referenceTimeSeconds is not null && timeSeconds is null)
             {
                 throw ReconcileException.Rejected(
                     "referenceTimeSeconds requires timeSeconds.",
-                    nameof(referenceTimeSeconds));
+                    nameof(referenceTimeSeconds)
+                );
             }
 
             MediaTime sceneDuration = GetEffectiveSceneDuration(scene);
@@ -102,7 +117,8 @@ public sealed partial class RenderTools
                 {
                     throw ReconcileException.Rejected(
                         $"timeSeconds must contain between 1 and {MaxComparisonFrameCount} times.",
-                        nameof(timeSeconds));
+                        nameof(timeSeconds)
+                    );
                 }
 
                 if (referenceTimeSeconds is { } explicitReferenceTimes)
@@ -111,14 +127,16 @@ public sealed partial class RenderTools
                     {
                         throw ReconcileException.Rejected(
                             "referenceTimeSeconds must have the same length as timeSeconds.",
-                            nameof(referenceTimeSeconds));
+                            nameof(referenceTimeSeconds)
+                        );
                     }
 
                     if (referenceOffsetSeconds != 0)
                     {
                         throw ReconcileException.Rejected(
                             "referenceOffsetSeconds cannot be combined with referenceTimeSeconds; pass 0.",
-                            nameof(referenceOffsetSeconds));
+                            nameof(referenceOffsetSeconds)
+                        );
                     }
 
                     for (int i = 0; i < explicitReferenceTimes.Length; i++)
@@ -128,7 +146,8 @@ public sealed partial class RenderTools
                         {
                             throw ReconcileException.Rejected(
                                 $"referenceTimeSeconds[{i}] must be finite and zero or more.",
-                                nameof(referenceTimeSeconds));
+                                nameof(referenceTimeSeconds)
+                            );
                         }
 
                         try
@@ -139,7 +158,8 @@ public sealed partial class RenderTools
                         {
                             throw ReconcileException.Rejected(
                                 $"referenceTimeSeconds[{i}] is outside the supported range.",
-                                nameof(referenceTimeSeconds));
+                                nameof(referenceTimeSeconds)
+                            );
                         }
                     }
                 }
@@ -151,29 +171,30 @@ public sealed partial class RenderTools
                     double seconds = explicitTimes[i];
                     if (!double.IsFinite(seconds))
                     {
-                        throw ReconcileException.Rejected(
-                            $"timeSeconds[{i}] must be finite.",
-                            nameof(timeSeconds));
+                        throw ReconcileException.Rejected($"timeSeconds[{i}] must be finite.", nameof(timeSeconds));
                     }
 
                     if (seconds < 0 || seconds > sceneDurationSeconds)
                     {
                         throw ReconcileException.Rejected(
                             $"timeSeconds[{i}]={seconds.ToString(CultureInfo.InvariantCulture)} is outside the scene range 0..{sceneDurationSeconds.ToString(CultureInfo.InvariantCulture)} seconds.",
-                            nameof(timeSeconds));
+                            nameof(timeSeconds)
+                        );
                     }
 
                     try
                     {
                         resolvedSceneTimes[i] = ClampShotToRenderableRange(
                             MediaTime.FromSeconds(seconds),
-                            sceneDuration);
+                            sceneDuration
+                        );
                     }
                     catch (OverflowException)
                     {
                         throw ReconcileException.Rejected(
                             $"timeSeconds[{i}] is outside the supported range.",
-                            nameof(timeSeconds));
+                            nameof(timeSeconds)
+                        );
                     }
                 }
             }
@@ -181,7 +202,8 @@ public sealed partial class RenderTools
             {
                 throw ReconcileException.Rejected(
                     $"sampleCount must be between 1 and {MaxComparisonFrameCount}.",
-                    nameof(sampleCount));
+                    nameof(sampleCount)
+                );
             }
 
             string resolvedReferencePath = ToolPaths.RequireAbsolute(referencePath, nameof(referencePath));
@@ -189,13 +211,17 @@ public sealed partial class RenderTools
             if (outputPath is not null)
             {
                 resolvedOutputPath = ToolPaths.ResolveForWrite(outputPath, nameof(outputPath));
-                if (FilePathComparison.AreSameCanonicalPath(
+                if (
+                    FilePathComparison.AreSameCanonicalPath(
                         FilePathComparison.ResolveCanonicalPath(resolvedReferencePath),
-                        resolvedOutputPath))
+                        resolvedOutputPath
+                    )
+                )
                 {
                     throw ReconcileException.Rejected(
                         "outputPath must not be the reference video file.",
-                        nameof(outputPath));
+                        nameof(outputPath)
+                    );
                 }
 
                 destructiveGuard.EnsureOverwriteAllowed(resolvedOutputPath, confirmOverwrite);
@@ -207,15 +233,20 @@ public sealed partial class RenderTools
             try
             {
                 reference = await Task.Run(
-                    () => VideoFileReader.Open(resolvedReferencePath, decoders, cancellationToken),
-                    cancellationToken).ConfigureAwait(false);
+                        () => VideoFileReader.Open(resolvedReferencePath, decoders, cancellationToken),
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
             }
             catch (InvalidDataException)
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.MediaUnsupported,
-                    "The video's frames could not be read.",
-                    resolvedReferencePath));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.MediaUnsupported,
+                        "The video's frames could not be read.",
+                        resolvedReferencePath
+                    )
+                );
             }
 
             try
@@ -226,7 +257,8 @@ public sealed partial class RenderTools
                     resolvedSceneTimes,
                     timeSeconds is not null ? referenceTimeSeconds : null,
                     referenceOffsetSeconds,
-                    sampleCount);
+                    sampleCount
+                );
                 bool wantsSheet = resolvedOutputPath is not null || returnImageContent;
                 var sheetCells = wantsSheet ? new List<(string Label, byte[] Png)>(pairs.Count * 2) : null;
                 var frames = new List<ComparedFrame>(pairs.Count);
@@ -242,27 +274,29 @@ public sealed partial class RenderTools
                     Bitmap? referenceMeasurable = null;
                     try
                     {
-                        sceneBitmap = await stillRenderer.RenderBitmapAsync(
-                            scene,
-                            pair.SceneTime,
-                            renderScale,
-                            cancellationToken,
-                            fonts).ConfigureAwait(false);
+                        sceneBitmap = await stillRenderer
+                            .RenderBitmapAsync(scene, pair.SceneTime, renderScale, cancellationToken, fonts)
+                            .ConfigureAwait(false);
                         referenceFrame = await Task.Run(
-                            () =>
-                            {
-                                cancellationToken.ThrowIfCancellationRequested();
-                                if (!reference.TryReadFrame(pair.ReferenceFrameIndex, out Ref<Bitmap>? decoded))
+                                () =>
                                 {
-                                    throw new ReconcileException(new ToolError(
-                                        ErrorCode.MediaUnsupported,
-                                        "The video's frames could not be read.",
-                                        resolvedReferencePath));
-                                }
+                                    cancellationToken.ThrowIfCancellationRequested();
+                                    if (!reference.TryReadFrame(pair.ReferenceFrameIndex, out Ref<Bitmap>? decoded))
+                                    {
+                                        throw new ReconcileException(
+                                            new ToolError(
+                                                ErrorCode.MediaUnsupported,
+                                                "The video's frames could not be read.",
+                                                resolvedReferencePath
+                                            )
+                                        );
+                                    }
 
-                                return decoded;
-                            },
-                            cancellationToken).ConfigureAwait(false);
+                                    return decoded;
+                                },
+                                cancellationToken
+                            )
+                            .ConfigureAwait(false);
                         Bitmap referenceBitmap = referenceFrame.Value;
                         PixelSize frameSceneSize = new(sceneBitmap.Width, sceneBitmap.Height);
                         PixelRect region = MediaFrameComparer.FitInto(reference.FrameSize, frameSceneSize);
@@ -286,31 +320,39 @@ public sealed partial class RenderTools
                         referenceMeasurable = MediaFrameComparer.ToMeasurable(
                             referenceBitmap,
                             new PixelRect(0, 0, referenceBitmap.Width, referenceBitmap.Height),
-                            region.Size);
+                            region.Size
+                        );
                         referenceFrame.Dispose();
                         referenceFrame = null;
 
                         MediaFrameMeasurement measurement = MediaFrameComparer.Measure(
                             sceneMeasurable,
                             referenceMeasurable,
-                            normalizedDeltaThreshold);
-                        frames.Add(new ComparedFrame(
-                            pair.SceneTime.ToSeconds(),
-                            pair.ReferenceTime.ToSeconds(),
-                            pair.ReferenceFrameIndex,
-                            measurement.StructuralSimilarity,
-                            measurement.MeanAbsoluteDelta,
-                            measurement.ChangedPixelRatio,
-                            ToComparedForeground(measurement.SceneVisibility, region.Width, region.Height),
-                            ToComparedForeground(measurement.ReferenceVisibility, region.Width, region.Height)));
+                            normalizedDeltaThreshold
+                        );
+                        frames.Add(
+                            new ComparedFrame(
+                                pair.SceneTime.ToSeconds(),
+                                pair.ReferenceTime.ToSeconds(),
+                                pair.ReferenceFrameIndex,
+                                measurement.StructuralSimilarity,
+                                measurement.MeanAbsoluteDelta,
+                                measurement.ChangedPixelRatio,
+                                ToComparedForeground(measurement.SceneVisibility, region.Width, region.Height),
+                                ToComparedForeground(measurement.ReferenceVisibility, region.Width, region.Height)
+                            )
+                        );
                         if (sheetCells is not null)
                         {
-                            sheetCells.Add((
-                                $"scene {FormatComparisonTimecode(pair.SceneTime.ToSeconds())}",
-                                sceneCellPng!));
-                            sheetCells.Add((
-                                $"reference {FormatComparisonTimecode(pair.ReferenceTime.ToSeconds())} #{pair.ReferenceFrameIndex}",
-                                referenceCellPng!));
+                            sheetCells.Add(
+                                ($"scene {FormatComparisonTimecode(pair.SceneTime.ToSeconds())}", sceneCellPng!)
+                            );
+                            sheetCells.Add(
+                                (
+                                    $"reference {FormatComparisonTimecode(pair.ReferenceTime.ToSeconds())} #{pair.ReferenceFrameIndex}",
+                                    referenceCellPng!
+                                )
+                            );
                         }
                     }
                     finally
@@ -337,11 +379,15 @@ public sealed partial class RenderTools
                     if (returnImageContent)
                     {
                         PixelSize cellSize = ScaleDownSize(
-                            renderedSceneSize.Width, renderedSceneSize.Height, ComparisonCellMaxLongEdge);
+                            renderedSceneSize.Width,
+                            renderedSceneSize.Height,
+                            ComparisonCellMaxLongEdge
+                        );
                         imageBytes = storyboardRenderer.RenderContactSheetPng(
                             cells,
                             GetPreviewColumns(pairs.Count, cellSize),
-                            ImagePreviewEncoder.DefaultMaxLongEdge);
+                            ImagePreviewEncoder.DefaultMaxLongEdge
+                        );
                     }
 
                     if (imageBytes is not null)
@@ -361,7 +407,8 @@ public sealed partial class RenderTools
                     new ComparedRegion(comparedRegion.X, comparedRegion.Y, comparedRegion.Width, comparedRegion.Height),
                     normalizedDeltaThreshold,
                     frames,
-                    comparisonSheetPath);
+                    comparisonSheetPath
+                );
                 return (response, image);
             }
             finally
@@ -377,7 +424,8 @@ public sealed partial class RenderTools
         MediaTime[]? explicitSceneTimes,
         double[]? explicitReferenceTimes,
         double referenceOffsetSeconds,
-        int sampleCount)
+        int sampleCount
+    )
     {
         var pairs = new List<ComparisonPair>();
         if (explicitSceneTimes is not null)
@@ -399,7 +447,8 @@ public sealed partial class RenderTools
                     {
                         throw ReconcileException.Rejected(
                             $"referenceTimeSeconds[{i}] is at or past the end of the reference video.",
-                            "referenceTimeSeconds");
+                            "referenceTimeSeconds"
+                        );
                     }
                 }
                 else
@@ -409,7 +458,8 @@ public sealed partial class RenderTools
                     {
                         throw ReconcileException.Rejected(
                             $"The reference time for timeSeconds[{i}] is outside the reference range 0..{reference.Duration.ToSeconds().ToString(CultureInfo.InvariantCulture)} seconds.",
-                            nameof(referenceOffsetSeconds));
+                            nameof(referenceOffsetSeconds)
+                        );
                     }
 
                     referenceTime = new MediaTime((long)referenceFlicks);
@@ -429,7 +479,8 @@ public sealed partial class RenderTools
         {
             throw ReconcileException.Rejected(
                 "The scene and reference do not overlap at referenceOffsetSeconds; the sampled stretch is empty.",
-                nameof(referenceOffsetSeconds));
+                nameof(referenceOffsetSeconds)
+            );
         }
 
         for (int i = 0; i < sampleCount; i++)
@@ -445,7 +496,8 @@ public sealed partial class RenderTools
             {
                 throw ReconcileException.Rejected(
                     "The sampled scene time is outside the supported range.",
-                    nameof(sampleCount));
+                    nameof(sampleCount)
+                );
             }
 
             MediaTime referenceTime = MediaTime.FromSeconds(sceneSeconds + referenceOffsetSeconds);
@@ -453,7 +505,8 @@ public sealed partial class RenderTools
             {
                 throw ReconcileException.Rejected(
                     "The sampled reference time is outside the reference video at referenceOffsetSeconds.",
-                    nameof(referenceOffsetSeconds));
+                    nameof(referenceOffsetSeconds)
+                );
             }
 
             pairs.Add(new ComparisonPair(sceneTime, referenceTime, reference.GetFrameIndex(referenceTime)));
@@ -465,7 +518,8 @@ public sealed partial class RenderTools
     private static ComparedForeground? ToComparedForeground(
         StillFrameVisibilityAnalysis visibility,
         int width,
-        int height)
+        int height
+    )
     {
         if (visibility.ForegroundPixels <= 0)
         {
@@ -477,7 +531,8 @@ public sealed partial class RenderTools
             visibility.Top / (double)height,
             (visibility.Right + 1) / (double)width,
             (visibility.Bottom + 1) / (double)height,
-            visibility.ForegroundPixelRatio);
+            visibility.ForegroundPixelRatio
+        );
     }
 
     private static byte[] EncodeComparisonFramePng(Bitmap bitmap, int maxLongEdge)
@@ -492,7 +547,8 @@ public sealed partial class RenderTools
                 scaled = MediaFrameComparer.ToMeasurable(
                     bitmap,
                     new PixelRect(0, 0, bitmap.Width, bitmap.Height),
-                    targetSize);
+                    targetSize
+                );
                 toEncode = scaled;
             }
 
@@ -514,14 +570,20 @@ public sealed partial class RenderTools
     // them larger.
     private static int GetPreviewColumns(int pairCount, PixelSize cellSize)
     {
-        return Enumerable.Range(1, pairCount)
+        return Enumerable
+            .Range(1, pairCount)
             .Select(pairsPerRow => pairsPerRow * 2)
-            .MaxBy(columns => StoryboardRenderer.CalculateLayout(
-                pairCount * 2,
-                cellSize.Width,
-                cellSize.Height,
-                ImagePreviewEncoder.DefaultMaxLongEdge,
-                columns).CellWidth);
+            .MaxBy(columns =>
+                StoryboardRenderer
+                    .CalculateLayout(
+                        pairCount * 2,
+                        cellSize.Width,
+                        cellSize.Height,
+                        ImagePreviewEncoder.DefaultMaxLongEdge,
+                        columns
+                    )
+                    .CellWidth
+            );
     }
 
     private static ContactSheetCell[] CreateContactSheetCells(List<(string Label, byte[] Png)> sheetCells)
@@ -538,8 +600,7 @@ public sealed partial class RenderTools
 
     private static SKBitmap DecodeContactSheetPng(byte[] png)
     {
-        return SKBitmap.Decode(png)
-               ?? throw new IOException("Failed to read a comparison sheet cell image.");
+        return SKBitmap.Decode(png) ?? throw new IOException("Failed to read a comparison sheet cell image.");
     }
 
     private static string FormatComparisonTimecode(double timeSeconds)
@@ -548,8 +609,5 @@ public sealed partial class RenderTools
         return TimeSpan.FromSeconds(seconds).ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture);
     }
 
-    private sealed record ComparisonPair(
-        MediaTime SceneTime,
-        MediaTime ReferenceTime,
-        long ReferenceFrameIndex);
+    private sealed record ComparisonPair(MediaTime SceneTime, MediaTime ReferenceTime, long ReferenceFrameIndex);
 }

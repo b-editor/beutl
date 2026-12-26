@@ -19,10 +19,16 @@ public class AudioEncoderConfigTests
     [TestCase(AVFAudioEncoderSettings.AudioFormatType.AppleLossless, 6, true)]
     [TestCase(AVFAudioEncoderSettings.AudioFormatType.AppleLossless, 7, true)]
     [TestCase(AVFAudioEncoderSettings.AudioFormatType.AppleLossless, 8, false)]
-    public void ChannelValidationFollowsTheCodec(AVFAudioEncoderSettings.AudioFormatType format, int channels, bool accepted)
+    public void ChannelValidationFollowsTheCodec(
+        AVFAudioEncoderSettings.AudioFormatType format,
+        int channels,
+        bool accepted
+    )
     {
-        Assert.That(() => AVFEncodingController.ValidateAudioChannels(format, channels),
-            accepted ? Throws.Nothing : Throws.TypeOf<NotSupportedException>());
+        Assert.That(
+            () => AVFEncodingController.ValidateAudioChannels(format, channels),
+            accepted ? Throws.Nothing : Throws.TypeOf<NotSupportedException>()
+        );
     }
 
     // ABI 6 dropped the sample rate converter quality AVFoundation never applied, and carries the output's default
@@ -39,10 +45,22 @@ public class AudioEncoderConfigTests
         {
             Assert.That(BeutlAVFNative.ExpectedAbiVersion, Is.EqualTo(6));
             Assert.That(Marshal.SizeOf<BeutlAudioEncoderConfig>(), Is.EqualTo(40));
-            Assert.That(Marshal.OffsetOf<BeutlAudioEncoderConfig>(nameof(BeutlAudioEncoderConfig.LinearPcmBitDepth)).ToInt32(), Is.EqualTo(20));
-            Assert.That(Marshal.OffsetOf<BeutlAudioEncoderConfig>(nameof(BeutlAudioEncoderConfig.InputChannelCount)).ToInt32(), Is.EqualTo(28));
-            Assert.That(Marshal.OffsetOf<BeutlAudioEncoderConfig>(nameof(BeutlAudioEncoderConfig.InputSpeakerMask)).ToInt32(), Is.EqualTo(32));
-            Assert.That(Marshal.OffsetOf<BeutlAudioEncoderConfig>(nameof(BeutlAudioEncoderConfig.OutputSpeakerMask)).ToInt32(), Is.EqualTo(36));
+            Assert.That(
+                Marshal.OffsetOf<BeutlAudioEncoderConfig>(nameof(BeutlAudioEncoderConfig.LinearPcmBitDepth)).ToInt32(),
+                Is.EqualTo(20)
+            );
+            Assert.That(
+                Marshal.OffsetOf<BeutlAudioEncoderConfig>(nameof(BeutlAudioEncoderConfig.InputChannelCount)).ToInt32(),
+                Is.EqualTo(28)
+            );
+            Assert.That(
+                Marshal.OffsetOf<BeutlAudioEncoderConfig>(nameof(BeutlAudioEncoderConfig.InputSpeakerMask)).ToInt32(),
+                Is.EqualTo(32)
+            );
+            Assert.That(
+                Marshal.OffsetOf<BeutlAudioEncoderConfig>(nameof(BeutlAudioEncoderConfig.OutputSpeakerMask)).ToInt32(),
+                Is.EqualTo(36)
+            );
             Assert.That(config.InputChannelCount, Is.EqualTo(6));
             Assert.That(config.InputSpeakerMask, Is.EqualTo(0x3fu));
             Assert.That(config.ChannelCount, Is.EqualTo(channels));

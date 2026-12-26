@@ -15,8 +15,7 @@ public class BitmapTests
 
     internal static void RunSaveFailureWorker(bool linear)
     {
-        using var bitmap = new Bitmap(8, 8,
-            colorSpace: linear ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb);
+        using var bitmap = new Bitmap(8, 8, colorSpace: linear ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb);
         using var stream = new FailingWriteStream();
         Assert.Throws<IOException>(() => bitmap.Save(stream));
         Assert.That(stream.CanWrite, Is.True, "Save must not dispose the caller's stream.");
@@ -25,6 +24,7 @@ public class BitmapTests
     private sealed class FailingWriteStream : MemoryStream
     {
         public override void Write(byte[] buffer, int offset, int count) => throw new IOException("write failed");
+
         public override void Write(ReadOnlySpan<byte> buffer) => throw new IOException("write failed");
     }
 
@@ -44,7 +44,10 @@ public class BitmapTests
             Assert.That(File.ReadAllBytes(output), Is.EqualTo(previous));
             Assert.That(Directory.GetDirectories(root), Is.Empty);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -70,7 +73,10 @@ public class BitmapTests
             Assert.That(restored.Width, Is.EqualTo(8));
             Assert.That(Directory.GetDirectories(root), Is.Empty);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -105,8 +111,15 @@ public class BitmapTests
     public void GetRow_ExternalPixelsRespectStrideAndExcludePadding()
     {
         using var storage = new Bitmap(4, 2, BitmapColorType.Rgb565);
-        using var bitmap = new Bitmap(storage.Data, 3, 2, storage.RowBytes,
-            BitmapColorType.Rgb565, BitmapAlphaType.Opaque, storage.ColorSpace);
+        using var bitmap = new Bitmap(
+            storage.Data,
+            3,
+            2,
+            storage.RowBytes,
+            BitmapColorType.Rgb565,
+            BitmapAlphaType.Opaque,
+            storage.ColorSpace
+        );
 
         Assert.That(bitmap.GetRow(1).Length, Is.EqualTo(6));
         bitmap.GetRow<ushort>(1).Fill(42);
@@ -218,8 +231,10 @@ public class BitmapTests
     public void ExtractSubset_OutOfRange_Throws()
     {
         using var bitmap = new Bitmap(4, 4);
-        Assert.That(() => bitmap.ExtractSubset(new PixelRect(0, 0, 10, 10)),
-            Throws.InstanceOf<ArgumentException>().Or.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(
+            () => bitmap.ExtractSubset(new PixelRect(0, 0, 10, 10)),
+            Throws.InstanceOf<ArgumentException>().Or.InstanceOf<ArgumentOutOfRangeException>()
+        );
     }
 
     [Test]

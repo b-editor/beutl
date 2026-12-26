@@ -32,7 +32,8 @@ public sealed partial class ProceduralSkybox : Skybox3D
 
     /// <summary>Gets the direction toward the sun in Y-up environment space.</summary>
     [Display(Name = nameof(GraphicsStrings.ProceduralSkybox_SunDirection), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<Vector3> SunDirection { get; } = Property.CreateAnimatable(new Vector3(0.35f, 0.4f, -1f));
+    public IExpressionProperty<Vector3> SunDirection { get; } =
+        Property.CreateAnimatable(new Vector3(0.35f, 0.4f, -1f));
 
     [Display(Name = nameof(GraphicsStrings.ProceduralSkybox_SunColor), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<Color> SunColor { get; } = Property.CreateAnimatable(Color.FromRgb(255, 241, 204));
@@ -51,8 +52,12 @@ public sealed partial class ProceduralSkybox : Skybox3D
         protected internal override bool HasContent => SkyColor.A > 0 || HorizonColor.A > 0 || GroundColor.A > 0;
 
         protected internal override (IPipeline3D Pipeline, IDescriptorSet Descriptors)? PrepareDraw(
-            IGraphicsContext context, IShaderCompiler shaderCompiler, IRenderPass3D renderPass,
-            Matrix4x4 clipToSky, float surfaceDensity)
+            IGraphicsContext context,
+            IShaderCompiler shaderCompiler,
+            IRenderPass3D renderPass,
+            Matrix4x4 clipToSky,
+            float surfaceDensity
+        )
         {
             var pipeline = GetPipeline<ProceduralUniforms>(context, shaderCompiler, renderPass, FragmentShader);
             float length = SunDirection.Length();
@@ -65,10 +70,10 @@ public sealed partial class ProceduralSkybox : Skybox3D
                 GroundColor = GroundColor.ToLinearPremultiplied(),
                 SunRadianceAndExponent = new Vector4(
                     SunColor.ToLinearPremultiplied().AsVector3() * MathF.Max(0f, SunIntensity),
-                    Math.Clamp(HorizonExponent, 0.01f, 64f)),
-                SunDirectionAndSize = length > 0f && float.IsFinite(length)
-                    ? new Vector4(SunDirection / length, sunSize)
-                    : Vector4.Zero,
+                    Math.Clamp(HorizonExponent, 0.01f, 64f)
+                ),
+                SunDirectionAndSize =
+                    length > 0f && float.IsFinite(length) ? new Vector4(SunDirection / length, sunSize) : Vector4.Zero,
             };
             return pipeline.PrepareDraw(pipeline.AcquireBindings(), uniforms);
         }
@@ -84,29 +89,31 @@ public sealed partial class ProceduralSkybox : Skybox3D
             public Vector4 SunDirectionAndSize;
         }
 
-        private const string FragmentShader = FragmentHeader + """
-            layout(std140, binding = 0) uniform ProceduralSkyboxUBO {
-                SkyboxUniforms sky;
-                vec4 skyColor;
-                vec4 horizonColor;
-                vec4 groundColor;
-                vec4 sunRadianceAndExponent;
-                vec4 sunDirectionAndSize;
-            };
+        private const string FragmentShader =
+            FragmentHeader
+            + """
+                layout(std140, binding = 0) uniform ProceduralSkyboxUBO {
+                    SkyboxUniforms sky;
+                    vec4 skyColor;
+                    vec4 horizonColor;
+                    vec4 groundColor;
+                    vec4 sunRadianceAndExponent;
+                    vec4 sunDirectionAndSize;
+                };
 
-            void main() {
-                vec3 dir = skyDirection(sky);
-                float gradient = pow(clamp(abs(dir.y), 0.0, 1.0), sunRadianceAndExponent.w);
-                vec4 color = mix(horizonColor, dir.y >= 0.0 ? skyColor : groundColor, gradient);
-                float radius = sunDirectionAndSize.w;
-                if (radius > 0.0) {
-                    float angle = acos(clamp(dot(dir, sunDirectionAndSize.xyz), -1.0, 1.0));
-                    float disk = 1.0 - smoothstep(0.8 * radius, radius, angle);
-                    float glow = 0.15 * (1.0 - smoothstep(0.0, 3.0 * radius, angle));
-                    color.rgb += color.a * sunRadianceAndExponent.rgb * (disk + glow);
+                void main() {
+                    vec3 dir = skyDirection(sky);
+                    float gradient = pow(clamp(abs(dir.y), 0.0, 1.0), sunRadianceAndExponent.w);
+                    vec4 color = mix(horizonColor, dir.y >= 0.0 ? skyColor : groundColor, gradient);
+                    float radius = sunDirectionAndSize.w;
+                    if (radius > 0.0) {
+                        float angle = acos(clamp(dot(dir, sunDirectionAndSize.xyz), -1.0, 1.0));
+                        float disk = 1.0 - smoothstep(0.8 * radius, radius, angle);
+                        float glow = 0.15 * (1.0 - smoothstep(0.0, 3.0 * radius, angle));
+                        color.rgb += color.a * sunRadianceAndExponent.rgb * (disk + glow);
+                    }
+                    outColor = finishSky(color, sky);
                 }
-                outColor = finishSky(color, sky);
-            }
-            """;
+                """;
     }
 }

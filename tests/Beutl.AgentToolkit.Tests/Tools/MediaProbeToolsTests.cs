@@ -5,7 +5,6 @@ using Beutl.Configuration;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
-
 using NAudio.Wave;
 using SkiaSharp;
 
@@ -73,8 +72,24 @@ public sealed class MediaProbeToolsTests
             Assert.Multiple(() =>
             {
                 Assert.That(entry.Error, Is.Null);
-                Assert.That(entry.Video, Is.EqualTo(new ProbedVideo(
-                    1920, 1080, 3, 30000, 1001, "test-codec", "Rec2020", "Pq", "Bt2020", null, false)));
+                Assert.That(
+                    entry.Video,
+                    Is.EqualTo(
+                        new ProbedVideo(
+                            1920,
+                            1080,
+                            3,
+                            30000,
+                            1001,
+                            "test-codec",
+                            "Rec2020",
+                            "Pq",
+                            "Bt2020",
+                            null,
+                            false
+                        )
+                    )
+                );
                 Assert.That(entry.Audio, Is.Null);
                 Assert.That(decoder.Reader.IsDisposed, Is.True);
                 Assert.That(decoder.Options?.PreferProxy, Is.False);
@@ -99,7 +114,9 @@ public sealed class MediaProbeToolsTests
         public TestVideoReader Reader { get; } = new();
         public MediaOptions? Options { get; private set; }
         public string Name => "Test video";
+
         public IEnumerable<string> VideoExtensions() => [".testvideo"];
+
         public IEnumerable<string> AudioExtensions() => [];
 
         public MediaReader Open(string file, MediaOptions options)
@@ -115,17 +132,21 @@ public sealed class MediaProbeToolsTests
             new("test-codec", new Rational(3), new PixelSize(1920, 1080), new Rational(30000, 1001))
             {
                 ColorTags = new VideoColorTags(
-                    BitmapColorTransfer.Pq, BitmapColorPrimaries.Rec2020, VideoColorMatrix.Bt2020, VideoColorRange.Unknown)
+                    BitmapColorTransfer.Pq,
+                    BitmapColorPrimaries.Rec2020,
+                    VideoColorMatrix.Bt2020,
+                    VideoColorRange.Unknown
+                ),
             };
 
         public override AudioStreamInfo AudioInfo => throw new InvalidOperationException();
         public override bool HasVideo => true;
         public override bool HasAudio => false;
 
-        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
-            => throw new InvalidOperationException("The probe must not request decoded video frames.");
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) =>
+            throw new InvalidOperationException("The probe must not request decoded video frames.");
 
-        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
-            => throw new InvalidOperationException("The probe must not request decoded audio samples.");
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) =>
+            throw new InvalidOperationException("The probe must not request decoded audio samples.");
     }
 }

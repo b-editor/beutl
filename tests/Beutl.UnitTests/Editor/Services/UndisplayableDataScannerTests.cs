@@ -29,7 +29,10 @@ public sealed class UndisplayableDataScannerTests
     [SetUp]
     public void SetUp()
     {
-        _directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "undisplayable-data-" + Guid.NewGuid().ToString("N"));
+        _directory = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            "undisplayable-data-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_directory);
     }
 
@@ -89,7 +92,11 @@ public sealed class UndisplayableDataScannerTests
         var inner = new GroupNode();
         root.Nodes.Add(group);
         group.Group.Value.Nodes.Add(inner);
-        var node = new FallbackGraphNode { Json = new JsonObject { ["$type"] = Missing }, Name = { Value = "Inner node" } };
+        var node = new FallbackGraphNode
+        {
+            Json = new JsonObject { ["$type"] = Missing },
+            Name = { Value = "Inner node" },
+        };
         var sibling = new FallbackGraphNode { Json = new JsonObject { ["$type"] = Missing } };
         root.Nodes.Add(sibling);
         inner.Group.Value.Nodes.Add(node);
@@ -112,13 +119,19 @@ public sealed class UndisplayableDataScannerTests
             Assert.That(nodeEntry.RootGraph, Is.SameAs(root));
             Assert.That(nodeEntry.ContainingGraph, Is.SameAs(inner.Group.Value));
             Assert.That(nodeEntry.GraphNode, Is.SameAs(node));
-            Assert.That(nodeEntry.Breadcrumb, Does.Contain("Outer group").And.Contain("Inner node").And.Contain("Clip"));
+            Assert.That(
+                nodeEntry.Breadcrumb,
+                Does.Contain("Outer group").And.Contain("Inner node").And.Contain("Clip")
+            );
             Assert.That(entries.Single(item => item.TargetObject == sibling).ContainingGraph, Is.SameAs(root));
             Assert.That(entries.Single(item => item.TargetObject == nodeBrush).GraphNode, Is.SameAs(geometryNode));
         });
         shape.Fill.Value = new SolidColorBrush();
         inner.Group.Value.Nodes.Remove(node);
-        Assert.That(UndisplayableDataScanner.Scan(scene).Select(item => item.TargetObject), Does.Not.Contain(brush).And.Not.Contain(node));
+        Assert.That(
+            UndisplayableDataScanner.Scan(scene).Select(item => item.TargetObject),
+            Does.Not.Contain(brush).And.Not.Contain(node)
+        );
     }
 
     [Test]
@@ -182,13 +195,20 @@ public sealed class UndisplayableDataScannerTests
             Assert.That(entries[^1].Scene, Is.Null);
             Assert.That(entries.Single(item => item.TargetObject == layer).Layer, Is.SameAs(layer));
             Assert.That(entries.Single(item => item.TargetObject == marker).Marker, Is.SameAs(marker));
-            Assert.That(entries.Single(item => item.Kind == UndisplayableDataKind.UnknownAnimations).UnknownKeys,
-                Is.EqualTo(new[] { "FutureAnimation" }));
-            Assert.That(entries.Single(item => item.Kind == UndisplayableDataKind.UnknownExpressions).UnknownKeys,
-                Is.EqualTo(new[] { "FutureExpression" }));
+            Assert.That(
+                entries.Single(item => item.Kind == UndisplayableDataKind.UnknownAnimations).UnknownKeys,
+                Is.EqualTo(new[] { "FutureAnimation" })
+            );
+            Assert.That(
+                entries.Single(item => item.Kind == UndisplayableDataKind.UnknownExpressions).UnknownKeys,
+                Is.EqualTo(new[] { "FutureExpression" })
+            );
             Assert.That(fallback.UnknownAnimations, Is.Not.Null);
             Assert.That(fallback.UnknownExpressions, Is.Not.Null);
-            Assert.That(entries.Single(item => item.TargetObject == fallback).Kind, Is.EqualTo(UndisplayableDataKind.TypeNotFound));
+            Assert.That(
+                entries.Single(item => item.TargetObject == fallback).Kind,
+                Is.EqualTo(UndisplayableDataKind.TypeNotFound)
+            );
             Assert.That(entries.Single(item => item.TargetObject == element).Breadcrumb, Does.Contain("Graphics"));
             Assert.That(UndisplayableDataScanner.Scan(scene), Has.Count.EqualTo(8));
         });
@@ -245,11 +265,15 @@ public sealed class UndisplayableDataScannerTests
             ["UseNode"] = useNode,
             ["Operation"] = new JsonObject
             {
-                ["Children"] = useNode ? new JsonArray() : new JsonArray(new JsonObject
-                {
-                    ["$type"] = Missing,
-                    ["Value"] = new JsonObject { ["$type"] = Missing + "Value" },
-                }),
+                ["Children"] = useNode
+                    ? new JsonArray()
+                    : new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = Missing,
+                            ["Value"] = new JsonObject { ["$type"] = Missing + "Value" },
+                        }
+                    ),
             },
             ["NodeTree"] = new JsonObject { ["Nodes"] = new JsonArray(new JsonObject { ["Name"] = "Legacy" }) },
         };
@@ -263,7 +287,8 @@ public sealed class UndisplayableDataScannerTests
             Assert.That(entry.IsLegacyNodeTree, Is.EqualTo(useNode));
             Assert.That(entry.TypeName, Is.EqualTo(useNode ? ElementMigration.LegacyNodeTreeTypeName : Missing));
             Assert.That(entry.IsRecoveryProtected, Is.True);
-            if (!useNode) Assert.That(entry.GetPreview(), Does.Contain(Missing + "Value"));
+            if (!useNode)
+                Assert.That(entry.GetPreview(), Does.Contain(Missing + "Value"));
         });
     }
 
@@ -275,11 +300,13 @@ public sealed class UndisplayableDataScannerTests
         var shape = new DroppingBrush();
         var animation = new KeyFrameAnimation<Brush?>();
         animation.KeyFrames.Add(new KeyFrame<Brush?> { Value = { Value = new SolidColorBrush() } });
-        animation.KeyFrames.Add(new KeyFrame<Brush?>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = new SolidColorBrush() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<Brush?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = new SolidColorBrush() },
+            }
+        );
         shape.Fill.SetKeyFrameAnimation(animation);
         element.AddObject(shape);
         scene.Children.Add(element);
@@ -296,7 +323,9 @@ public sealed class UndisplayableDataScannerTests
         shape = (DroppingBrush)element.Objects.Single();
         animation = (KeyFrameAnimation<Brush?>)shape.Fill.GetKeyFrameAnimation()!;
         var entries = UndisplayableDataScanner.Scan(scene);
-        var first = entries.Single(item => item.Kind == UndisplayableDataKind.LossyEasing && item.KeyFrame?.KeyTime.Value == MediaTime.Zero);
+        var first = entries.Single(item =>
+            item.Kind == UndisplayableDataKind.LossyEasing && item.KeyFrame?.KeyTime.Value == MediaTime.Zero
+        );
         var value = entries.Single(item => item.Kind == UndisplayableDataKind.TypeNotFound);
         Assert.Multiple(() =>
         {
@@ -314,7 +343,10 @@ public sealed class UndisplayableDataScannerTests
 
         first.KeyFrame!.Easing.Value = new LinearEasing();
         Assert.That(element.IsRecoveryProtected, Is.True);
-        Assert.That(UndisplayableDataScanner.Scan(scene).Count(item => item.Kind == UndisplayableDataKind.LossyEasing), Is.EqualTo(1));
+        Assert.That(
+            UndisplayableDataScanner.Scan(scene).Count(item => item.Kind == UndisplayableDataKind.LossyEasing),
+            Is.EqualTo(1)
+        );
         animation.KeyFrames.Clear();
         Assert.That(SceneRecovery.TryResumeElementPersistence(element), Is.Not.Null);
         Assert.That(UndisplayableDataScanner.CountIssues(element), Is.Empty);
@@ -329,12 +361,19 @@ public sealed class UndisplayableDataScannerTests
         element.AddObject(RecoveryBlockers.CreateUnmigratedObject());
         scene.Children.Add(element);
         CoreSerializer.StoreToUri(scene, scene.Uri!);
-        Rewrite(element, json => json[nameof(Element.Objects)]![0]![nameof(DroppingBrush.Fill)] =
-            new JsonObject { ["$type"] = Missing, ["Payload"] = 2 });
+        Rewrite(element, json =>
+            json[nameof(Element.Objects)]![0]![nameof(DroppingBrush.Fill)] = new JsonObject
+            {
+                ["$type"] = Missing,
+                ["Payload"] = 2,
+            }
+        );
         scene = CoreSerializer.RestoreFromUri<Scene>(scene.Uri!);
         element = scene.Children.Single();
         var holder = (DroppingBrush)element.Objects[0];
-        var entry = UndisplayableDataScanner.Scan(scene).Single(item => item.Kind == UndisplayableDataKind.DroppedValue);
+        var entry = UndisplayableDataScanner
+            .Scan(scene)
+            .Single(item => item.Kind == UndisplayableDataKind.DroppedValue);
         Assert.Multiple(() =>
         {
             Assert.That(entry.TargetObject, Is.SameAs(holder));
@@ -346,7 +385,10 @@ public sealed class UndisplayableDataScannerTests
 
         // Repairing directly after Scan (without calling HeldDroppedValue first) must still retire the dropped entry.
         holder.Fill.Value = new SolidColorBrush();
-        Assert.That(UndisplayableDataScanner.Scan(scene).Any(item => item.Kind == UndisplayableDataKind.DroppedValue), Is.False);
+        Assert.That(
+            UndisplayableDataScanner.Scan(scene).Any(item => item.Kind == UndisplayableDataKind.DroppedValue),
+            Is.False
+        );
     }
 
     [Test]
@@ -371,7 +413,9 @@ public sealed class UndisplayableDataScannerTests
         // Cross-element reference: presenterClip appears before brushOwnerClip and references brushOwnerClip's FallbackBrush.
         var fallbackBrush = new FallbackBrush { Json = new JsonObject { ["$type"] = Missing } };
         var presenterClip = NewElement("PresenterClip");
-        presenterClip.AddObject(new RectShape { Fill = { Value = new BrushPresenter { Target = { Value = fallbackBrush } } } });
+        presenterClip.AddObject(
+            new RectShape { Fill = { Value = new BrushPresenter { Target = { Value = fallbackBrush } } } }
+        );
         hostScene.Children.Add(presenterClip);
 
         var brushOwnerClip = NewElement("BrushOwnerClip");
@@ -387,7 +431,10 @@ public sealed class UndisplayableDataScannerTests
         {
             Assert.That(UndisplayableDataScanner.CountIssues(hostRefClip), Is.Empty);
             Assert.That(UndisplayableDataScanner.CountIssues(presenterClip), Is.Empty);
-            Assert.That(UndisplayableDataScanner.CountIssues(brushOwnerClip)[UndisplayableDataKind.TypeNotFound], Is.EqualTo(1));
+            Assert.That(
+                UndisplayableDataScanner.CountIssues(brushOwnerClip)[UndisplayableDataKind.TypeNotFound],
+                Is.EqualTo(1)
+            );
             Assert.That(hostEntries, Has.Count.EqualTo(1));
             Assert.That(hostEntries[0].Element, Is.SameAs(brushOwnerClip));
             Assert.That(projectEntries, Has.Count.EqualTo(3));
@@ -416,7 +463,9 @@ public sealed class UndisplayableDataScannerTests
         foreignClip.AddObject(new RectShape { Transform = { Value = foreignGroup } });
 
         // First object presents the foreign group (which bounces back to localGroup); second object owns localGroup.
-        localClip.AddObject(new RectShape { Transform = { Value = new TransformPresenter { Target = { Value = foreignGroup } } } });
+        localClip.AddObject(
+            new RectShape { Transform = { Value = new TransformPresenter { Target = { Value = foreignGroup } } } }
+        );
         localClip.AddObject(new RectShape { Transform = { Value = localGroup } });
         scene.Children.Add(localClip);
         scene.Children.Add(foreignClip);
@@ -427,7 +476,10 @@ public sealed class UndisplayableDataScannerTests
             Assert.That(entries, Has.Count.EqualTo(1));
             Assert.That(entries[0].Element, Is.SameAs(localClip));
             Assert.That(entries[0].TargetObject, Is.SameAs(localFallback));
-            Assert.That(UndisplayableDataScanner.CountIssues(localClip)[UndisplayableDataKind.TypeNotFound], Is.EqualTo(1));
+            Assert.That(
+                UndisplayableDataScanner.CountIssues(localClip)[UndisplayableDataKind.TypeNotFound],
+                Is.EqualTo(1)
+            );
             Assert.That(UndisplayableDataScanner.CountIssues(foreignClip), Is.Empty);
         });
     }
@@ -437,8 +489,12 @@ public sealed class UndisplayableDataScannerTests
     {
         var scene = NewScene();
         var element = NewElement();
-        element.SuppressedStorageSource = new SuppressedStorageSource([], element.Uri!,
-            HasNonFallbackIncidents: true, RecoveryIncidents: [new("DeserializationFailed", Missing, "Recovery detail")]);
+        element.SuppressedStorageSource = new SuppressedStorageSource(
+            [],
+            element.Uri!,
+            HasNonFallbackIncidents: true,
+            RecoveryIncidents: [new("DeserializationFailed", Missing, "Recovery detail")]
+        );
         scene.Children.Add(element);
         var entry = UndisplayableDataScanner.Scan(scene).Single();
         Assert.Multiple(() =>
@@ -449,20 +505,22 @@ public sealed class UndisplayableDataScannerTests
         });
     }
 
-    private Scene NewScene() => new(64, 64, "Scene")
-    {
-        Uri = new Uri(Path.Combine(_directory, "scene.scene")),
-        Duration = { Value = MediaTime.FromSeconds(10) },
-    };
+    private Scene NewScene() =>
+        new(64, 64, "Scene")
+        {
+            Uri = new Uri(Path.Combine(_directory, "scene.scene")),
+            Duration = { Value = MediaTime.FromSeconds(10) },
+        };
 
-    private Element NewElement(string name = "Clip") => new()
-    {
-        Name = { Value = name },
-        Uri = new Uri(Path.Combine(_directory, name + ".belm")),
-        Start = { Value = MediaTime.FromSeconds(2) },
-        Length = { Value = MediaTime.FromSeconds(2) },
-        ZIndex = { Value = 1 },
-    };
+    private Element NewElement(string name = "Clip") =>
+        new()
+        {
+            Name = { Value = name },
+            Uri = new Uri(Path.Combine(_directory, name + ".belm")),
+            Start = { Value = MediaTime.FromSeconds(2) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+            ZIndex = { Value = 1 },
+        };
 
     private static void Rewrite(Element element, Action<JsonObject> edit)
     {
@@ -482,7 +540,8 @@ public sealed class UndisplayableDataScannerTests
         public override void Deserialize(ICoreSerializationContext context)
         {
             base.Deserialize(context);
-            if (Fill.Value is IFallback) Fill.Value = null;
+            if (Fill.Value is IFallback)
+                Fill.Value = null;
         }
     }
 }

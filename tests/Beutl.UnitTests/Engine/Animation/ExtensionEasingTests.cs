@@ -15,8 +15,12 @@ public class ExtensionEasingTests
         var frame = new KeyFrame<float> { Easing = { Value = easing } };
 
         JsonObject json = CoreSerializer.SerializeToJsonObject(frame);
-        var restored = (KeyFrame<float>)CoreSerializer.DeserializeFromJsonObject(
-            JsonNode.Parse(json.ToJsonString())!.AsObject(), typeof(KeyFrame<float>));
+        var restored =
+            (KeyFrame<float>)
+                CoreSerializer.DeserializeFromJsonObject(
+                    JsonNode.Parse(json.ToJsonString())!.AsObject(),
+                    typeof(KeyFrame<float>)
+                );
 
         Assert.That(restored.Easing.Value, Is.TypeOf<ExtensionPowerEasing>());
         Assert.That(restored.Easing.Value.Ease(0.5f), Is.EqualTo(0.125f));
@@ -37,7 +41,8 @@ public sealed class ExtensionPowerEasing : Easing
 
     public override bool TrySetParameter(string name, float value)
     {
-        if (name != "Power") return false;
+        if (name != "Power")
+            return false;
         _power = value;
         return true;
     }

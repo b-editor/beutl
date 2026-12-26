@@ -31,7 +31,12 @@ internal sealed class SettingsSyncFileException(SettingsSyncFileError error, Exc
 
 // The header of an exported file: what wrote it, when, and on which environment.
 internal sealed record SettingsSyncFileHeader(
-    string BeutlVersion, DateTimeOffset? ExportedAt, string EnvironmentId, string EnvironmentName, string Os);
+    string BeutlVersion,
+    DateTimeOffset? ExportedAt,
+    string EnvironmentId,
+    string EnvironmentName,
+    string Os
+);
 
 // The file an export writes and an import reads (#5196): indented JSON, so that it can be read and compared.
 //
@@ -136,10 +141,18 @@ internal static class SettingsSyncExportFile
 
         // The format is looked at before anything else of the file: a newer one may keep the rest differently.
         // Read as a number of any size, so that a format far ahead is still told from a broken one.
-        if (file[FormatProperty] is not JsonValue formatValue || formatValue.GetValueKind() != JsonValueKind.Number
+        if (
+            file[FormatProperty] is not JsonValue formatValue
+            || formatValue.GetValueKind() != JsonValueKind.Number
             || !double.TryParse(
-                formatValue.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double format)
-            || !(format >= 1) || format != Math.Floor(format))
+                formatValue.ToJsonString(),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double format
+            )
+            || !(format >= 1)
+            || format != Math.Floor(format)
+        )
         {
             throw new SettingsSyncFileException(SettingsSyncFileError.Malformed);
         }
@@ -147,22 +160,28 @@ internal static class SettingsSyncExportFile
         if (format > Format)
             throw new SettingsSyncFileException(SettingsSyncFileError.NewerFormat);
 
-        if (file[EnvironmentProperty] is not JsonObject environment
+        if (
+            file[EnvironmentProperty] is not JsonObject environment
             || !TryGetString(environment, IdProperty, out string? id)
             || !TryGetString(environment, OsProperty, out string? os)
-            || file[DocumentsProperty] is not JsonObject documents)
+            || file[DocumentsProperty] is not JsonObject documents
+        )
         {
             throw new SettingsSyncFileException(SettingsSyncFileError.Malformed);
         }
 
         TryGetString(environment, NameProperty, out string? name);
         TryGetString(file, BeutlVersionProperty, out string? version);
-        DateTimeOffset? exportedAt = TryGetString(file, ExportedAtProperty, out string? time)
-                                     && DateTimeOffset.TryParse(
-                                         time, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind,
-                                         out DateTimeOffset parsed)
-            ? parsed
-            : null;
+        DateTimeOffset? exportedAt =
+            TryGetString(file, ExportedAtProperty, out string? time)
+            && DateTimeOffset.TryParse(
+                time,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out DateTimeOffset parsed
+            )
+                ? parsed
+                : null;
         return (new SettingsSyncFileHeader(version ?? "", exportedAt, id, name ?? "", os), documents);
     }
 

@@ -5,9 +5,7 @@ namespace Beutl.UnitTests.Core;
 
 public class ProjectMutateAndPersistTests
 {
-    private sealed class FakeProjectItem : ProjectItem
-    {
-    }
+    private sealed class FakeProjectItem : ProjectItem { }
 
     [Test]
     public void AddItemAndPersist_NewItemPersistSucceeds_ItemAdded()
@@ -30,7 +28,8 @@ public class ProjectMutateAndPersistTests
         var item = new FakeProjectItem();
 
         Assert.Throws<InvalidOperationException>(() =>
-            ProjectPersistence.AddItemAndPersist(project, item, () => throw new InvalidOperationException("disk full")));
+            ProjectPersistence.AddItemAndPersist(project, item, () => throw new InvalidOperationException("disk full"))
+        );
 
         Assert.That(project.Items, Does.Not.Contain(item));
         Assert.That(item.HierarchicalParent, Is.Null);
@@ -44,7 +43,8 @@ public class ProjectMutateAndPersistTests
         project.Items.Add(item);
 
         Assert.Throws<InvalidOperationException>(() =>
-            ProjectPersistence.AddItemAndPersist(project, item, () => throw new InvalidOperationException("disk full")));
+            ProjectPersistence.AddItemAndPersist(project, item, () => throw new InvalidOperationException("disk full"))
+        );
 
         Assert.That(project.Items, Does.Contain(item));
     }
@@ -63,18 +63,24 @@ public class ProjectMutateAndPersistTests
 
     private static IEnumerable<TestCaseData> NullArgumentCalls()
     {
-        yield return Case("AddItemAndPersist, null project",
-            () => ProjectPersistence.AddItemAndPersist(null!, new FakeProjectItem(), () => { }));
-        yield return Case("AddItemAndPersist, null item",
-            () => ProjectPersistence.AddItemAndPersist(new Project(), null!, () => { }));
-        yield return Case("AddItemAndPersist, null persist",
-            () => ProjectPersistence.AddItemAndPersist(new Project(), new FakeProjectItem(), null!));
-        yield return Case("RemoveItemAndPersist, null project",
-            () => ProjectPersistence.RemoveItemAndPersist(null!, new FakeProjectItem(), () => { }));
-        yield return Case("RemoveItemAndPersist, null item",
-            () => ProjectPersistence.RemoveItemAndPersist(new Project(), null!, () => { }));
-        yield return Case("RemoveItemAndPersist, null persist",
-            () => ProjectPersistence.RemoveItemAndPersist(new Project(), new FakeProjectItem(), null!));
+        yield return Case("AddItemAndPersist, null project", () =>
+            ProjectPersistence.AddItemAndPersist(null!, new FakeProjectItem(), () => { })
+        );
+        yield return Case("AddItemAndPersist, null item", () =>
+            ProjectPersistence.AddItemAndPersist(new Project(), null!, () => { })
+        );
+        yield return Case("AddItemAndPersist, null persist", () =>
+            ProjectPersistence.AddItemAndPersist(new Project(), new FakeProjectItem(), null!)
+        );
+        yield return Case("RemoveItemAndPersist, null project", () =>
+            ProjectPersistence.RemoveItemAndPersist(null!, new FakeProjectItem(), () => { })
+        );
+        yield return Case("RemoveItemAndPersist, null item", () =>
+            ProjectPersistence.RemoveItemAndPersist(new Project(), null!, () => { })
+        );
+        yield return Case("RemoveItemAndPersist, null persist", () =>
+            ProjectPersistence.RemoveItemAndPersist(new Project(), new FakeProjectItem(), null!)
+        );
 
         static TestCaseData Case(string name, Action call) => new TestCaseData(call).SetArgDisplayNames(name);
     }
@@ -112,7 +118,10 @@ public class ProjectMutateAndPersistTests
         project.Items.Add(last);
 
         Assert.Throws<InvalidOperationException>(() =>
-            ProjectPersistence.RemoveItemAndPersist(project, target, () => throw new InvalidOperationException("disk full")));
+            ProjectPersistence.RemoveItemAndPersist(project, target, () =>
+                throw new InvalidOperationException("disk full")
+            )
+        );
 
         Assert.That(project.Items, Has.Count.EqualTo(3));
         Assert.That(project.Items[1], Is.SameAs(target));

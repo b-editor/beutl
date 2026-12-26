@@ -43,12 +43,14 @@ public class TimelineAnimationMarksTests
         var animation = new KeyFrameAnimation<T>();
         foreach ((double seconds, T value) in keys)
         {
-            animation.KeyFrames.Add(new KeyFrame<T>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(seconds) },
-                Value = { Value = value },
-                Easing = { Value = new SplineEasing() }
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<T>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(seconds) },
+                    Value = { Value = value },
+                    Easing = { Value = new SplineEasing() },
+                }
+            );
         }
 
         return animation;
@@ -72,24 +74,38 @@ public class TimelineAnimationMarksTests
         return shape;
     }
 
-    private static ElementDescription Clip(Func<EngineObject> create, double startSeconds = 1, double lengthSeconds = 4, int layer = 0)
-        => new(MediaTime.FromSeconds(startSeconds), MediaTime.FromSeconds(lengthSeconds), layer,
-            new ElementSource.EngineObject(create));
+    private static ElementDescription Clip(
+        Func<EngineObject> create,
+        double startSeconds = 1,
+        double lengthSeconds = 4,
+        int layer = 0
+    ) =>
+        new(
+            MediaTime.FromSeconds(startSeconds),
+            MediaTime.FromSeconds(lengthSeconds),
+            layer,
+            new ElementSource.EngineObject(create)
+        );
 
     private static MediaTime[] Seconds(params double[] seconds) => [.. seconds.Select(MediaTime.FromSeconds)];
 
-    private static HistoryManager History(TimelineTestHost host)
-        => host.Model.EditorContext.GetRequiredService<HistoryManager>();
+    private static HistoryManager History(TimelineTestHost host) =>
+        host.Model.EditorContext.GetRequiredService<HistoryManager>();
 
-    private static ElementView ViewOf(TimelineTestHost host, Element element)
-        => host.View.GetVisualDescendants().OfType<ElementView>()
+    private static ElementView ViewOf(TimelineTestHost host, Element element) =>
+        host
+            .View.GetVisualDescendants()
+            .OfType<ElementView>()
             .Single(view => view.DataContext is ElementViewModel model && model.Model == element);
 
     [AvaloniaTest]
     public async Task The_marks_hold_each_key_time_of_the_objects_from_the_clip_start_once()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "animation-marks-times", MediaTime.FromSeconds(10), [Clip(CreateAnimatedShape)]);
+            "animation-marks-times",
+            MediaTime.FromSeconds(10),
+            [Clip(CreateAnimatedShape)]
+        );
         HeadlessTestHelpers.Render(5);
         Element element = host.Scene.Children.Single();
         ElementViewModel model = host.Model.FindViewModelFor(element)!;
@@ -108,8 +124,10 @@ public class TimelineAnimationMarksTests
             // The marks span the clip's border too, so a time is at the x it has on the clip, the clip's end included.
             Assert.That(keyFrameMarks.Bounds.Width, Is.EqualTo(clip.Bounds.Width).Within(0.01));
             Assert.That(keyFrameMarks.TranslatePoint(default, clip)!.Value.X, Is.EqualTo(0).Within(0.01));
-            Assert.That(name.TranslatePoint(default, clip)!.Value.X,
-                Is.EqualTo(clip.BorderThickness.Left + plate.Margin.Left + plate.Padding.Left).Within(0.01));
+            Assert.That(
+                name.TranslatePoint(default, clip)!.Value.X,
+                Is.EqualTo(clip.BorderThickness.Left + plate.Margin.Left + plate.Padding.Left).Within(0.01)
+            );
         });
     }
 
@@ -118,7 +136,10 @@ public class TimelineAnimationMarksTests
     {
         RectShape? shape = null;
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "animation-marks-edits", MediaTime.FromSeconds(10), [Clip(() => shape = CreateAnimatedShape())]);
+            "animation-marks-edits",
+            MediaTime.FromSeconds(10),
+            [Clip(() => shape = CreateAnimatedShape())]
+        );
         HeadlessTestHelpers.Render(5);
         Element element = host.Scene.Children.Single();
         ElementViewModel model = host.Model.FindViewModelFor(element)!;
@@ -126,11 +147,13 @@ public class TimelineAnimationMarksTests
         var width = (KeyFrameAnimation<float>)shape!.Width.GetKeyFrameAnimation()!;
 
         // An added key raises no Edited, only the list of keys changes.
-        history.ExecuteInTransaction(() => width.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(3) },
-            Value = { Value = 10 }
-        }), "add");
+        history.ExecuteInTransaction(
+            () =>
+                width.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(3) }, Value = { Value = 10 } }
+                ),
+            "add"
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(model.KeyFrameMarkTimes.Value, Is.EqualTo(Seconds(0.5, 1, 1.5, 1.75, 3)));
 
@@ -148,9 +171,18 @@ public class TimelineAnimationMarksTests
         Assert.That(model.KeyFrameMarkTimes.Value, Is.EqualTo(Seconds(0.25, 0.75, 1, 1.5)));
 
         history.ExecuteInTransaction(() => shape.Width.SetKeyFrameAnimation(null), "remove the animation");
-        history.ExecuteInTransaction(() => ((TranslateTransform)shape.Transform.Value!).X.SetKeyFrameAnimation(null), "x");
-        history.ExecuteInTransaction(() => ((TranslateTransform)shape.Transform.Value!).Y.SetKeyFrameAnimation(null), "y");
-        history.ExecuteInTransaction(() => ((SolidColorBrush)shape.Fill.Value!).Opacity.SetKeyFrameAnimation(null), "fill");
+        history.ExecuteInTransaction(
+            () => ((TranslateTransform)shape.Transform.Value!).X.SetKeyFrameAnimation(null),
+            "x"
+        );
+        history.ExecuteInTransaction(
+            () => ((TranslateTransform)shape.Transform.Value!).Y.SetKeyFrameAnimation(null),
+            "y"
+        );
+        history.ExecuteInTransaction(
+            () => ((SolidColorBrush)shape.Fill.Value!).Opacity.SetKeyFrameAnimation(null),
+            "fill"
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(model.KeyFrameMarkTimes.Value, Is.Empty);
 
@@ -163,17 +195,21 @@ public class TimelineAnimationMarksTests
             Assert.That(model.KeyFrameMarkTimes.Value, Is.Empty);
             Assert.That(model.GetAnimationMenu(), Is.Empty);
         });
-        history.ExecuteInTransaction(() => empty.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(0.5) },
-            Value = { Value = 1 }
-        }), "first key");
+        history.ExecuteInTransaction(
+            () =>
+                empty.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 1 } }
+                ),
+            "first key"
+        );
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
             Assert.That(model.KeyFrameMarkTimes.Value, Is.EqualTo(Seconds(0.5)));
-            Assert.That(model.GetAnimationMenu().Select(row => row.Adapter.GetEngineProperty()),
-                Is.EqualTo(new[] { shape.Width }));
+            Assert.That(
+                model.GetAnimationMenu().Select(row => row.Adapter.GetEngineProperty()),
+                Is.EqualTo(new[] { shape.Width })
+            );
         });
         history.ExecuteInTransaction(() => shape.Width.SetKeyFrameAnimation(null), "remove it again");
         HeadlessTestHelpers.Settle();
@@ -188,8 +224,10 @@ public class TimelineAnimationMarksTests
         Assert.Multiple(() =>
         {
             Assert.That(model.KeyFrameMarkTimes.Value, Is.EqualTo(Seconds(2)));
-            Assert.That(model.GetAnimationMenu().Select(row => row.Adapter.GetEngineProperty()),
-                Is.EqualTo(new[] { shape.Opacity }));
+            Assert.That(
+                model.GetAnimationMenu().Select(row => row.Adapter.GetEngineProperty()),
+                Is.EqualTo(new[] { shape.Opacity })
+            );
         });
     }
 
@@ -200,12 +238,14 @@ public class TimelineAnimationMarksTests
         RectShape? second = null;
         RectShape? far = null;
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "animation-marks-scope", MediaTime.FromSeconds(120),
+            "animation-marks-scope",
+            MediaTime.FromSeconds(120),
             [
                 Clip(() => first = CreateAnimatedShape(), layer: 0),
                 Clip(() => second = CreateAnimatedShape(), layer: 1),
                 Clip(() => far = CreateAnimatedShape(), startSeconds: 100, layer: 2),
-            ]);
+            ]
+        );
         HeadlessTestHelpers.Render(5);
         ElementViewModel firstModel = host.Model.FindViewModelFor((Element)first!.HierarchicalParent!)!;
         ElementViewModel secondModel = host.Model.FindViewModelFor((Element)second!.HierarchicalParent!)!;
@@ -215,8 +255,14 @@ public class TimelineAnimationMarksTests
         int secondReads = secondModel.AnimationMarksReadCount;
         HistoryManager history = History(host);
 
-        history.ExecuteInTransaction(() => first.Width.GetKeyFrameAnimation()!.KeyFrames[0].KeyTime.Value = MediaTime.FromSeconds(0.25), "first");
-        history.ExecuteInTransaction(() => far.Width.GetKeyFrameAnimation()!.KeyFrames[0].KeyTime.Value = MediaTime.FromSeconds(0.25), "far");
+        history.ExecuteInTransaction(
+            () => first.Width.GetKeyFrameAnimation()!.KeyFrames[0].KeyTime.Value = MediaTime.FromSeconds(0.25),
+            "first"
+        );
+        history.ExecuteInTransaction(
+            () => far.Width.GetKeyFrameAnimation()!.KeyFrames[0].KeyTime.Value = MediaTime.FromSeconds(0.25),
+            "far"
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -234,7 +280,10 @@ public class TimelineAnimationMarksTests
     {
         RectShape? shape = null;
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "animation-marks-menu", MediaTime.FromSeconds(10), [Clip(() => shape = CreateAnimatedShape())]);
+            "animation-marks-menu",
+            MediaTime.FromSeconds(10),
+            [Clip(() => shape = CreateAnimatedShape())]
+        );
         HeadlessTestHelpers.Render(5);
         Element element = host.Scene.Children.Single();
         ElementView view = ViewOf(host, element);
@@ -252,7 +301,10 @@ public class TimelineAnimationMarksTests
             HeadlessTestHelpers.Render(3);
             var menu = view.FindControl<FAMenuFlyoutSubItem>("animationMenu")!;
             Assert.That(menu.Items.OfType<FAMenuFlyoutSubItem>(), Is.Empty);
-            return (menu.Items.OfType<FAMenuFlyoutItem>().First(), menu.Items.OfType<FAToggleMenuFlyoutItem>().ToArray());
+            return (
+                menu.Items.OfType<FAMenuFlyoutItem>().First(),
+                menu.Items.OfType<FAToggleMenuFlyoutItem>().ToArray()
+            );
         }
 
         void Click(FAMenuFlyoutItem item)
@@ -272,12 +324,17 @@ public class TimelineAnimationMarksTests
             {
                 Assert.That(showAll.Text, Is.EqualTo(Strings.ShowAllAnimations));
                 Assert.That(showAll.IsEnabled, Is.True);
-                Assert.That(toggles.Select(item => item.Text), Is.EqualTo(new[]
-                {
-                    width,
-                    $"{fillPath} › {opacityAdapter.DisplayName}",
-                    $"{transformPath} › {pair.DisplayName}",
-                }));
+                Assert.That(
+                    toggles.Select(item => item.Text),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            width,
+                            $"{fillPath} › {opacityAdapter.DisplayName}",
+                            $"{transformPath} › {pair.DisplayName}",
+                        }
+                    )
+                );
                 Assert.That(toggles.Select(item => item.IsChecked), Is.All.False);
             });
 
@@ -294,12 +351,17 @@ public class TimelineAnimationMarksTests
             Assert.Multiple(() =>
             {
                 Assert.That(host.Model.Inlines, Has.Count.EqualTo(3));
-                Assert.That(host.Model.Inlines.Any(layer => ReferenceEquals(layer.Property, pair)), Is.True,
-                    "the position's two properties stand as one layer");
+                Assert.That(
+                    host.Model.Inlines.Any(layer => ReferenceEquals(layer.Property, pair)),
+                    Is.True,
+                    "the position's two properties stand as one layer"
+                );
                 // An adapter of one of the two, such as a node's port has, finds that layer, as AttachInline opens it.
                 var xAdapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)translate.X, translate);
-                Assert.That(host.Model.FindInline(element, xAdapter),
-                    Is.SameAs(host.Model.Inlines.Single(layer => ReferenceEquals(layer.Property, pair))));
+                Assert.That(
+                    host.Model.FindInline(element, xAdapter),
+                    Is.SameAs(host.Model.Inlines.Single(layer => ReferenceEquals(layer.Property, pair)))
+                );
             });
 
             (showAll, toggles) = Open();
@@ -309,7 +371,10 @@ public class TimelineAnimationMarksTests
                 Assert.That(toggles.Select(item => item.IsChecked), Is.All.True);
             });
             Click(toggles[0]);
-            Assert.That(host.Model.Inlines.Select(layer => layer.Property.GetEngineProperty()), Has.None.SameAs(shape.Width));
+            Assert.That(
+                host.Model.Inlines.Select(layer => layer.Property.GetEngineProperty()),
+                Has.None.SameAs(shape.Width)
+            );
             Assert.That(host.Model.Inlines, Has.Count.EqualTo(2));
 
             // Separating the position replaces the pair's row and layer with one per property.
@@ -318,13 +383,18 @@ public class TimelineAnimationMarksTests
             (_, toggles) = Open();
             Assert.Multiple(() =>
             {
-                Assert.That(toggles.Select(item => item.Text), Is.EqualTo(new[]
-                {
-                    width,
-                    $"{fillPath} › {opacityAdapter.DisplayName}",
-                    $"{transformPath} › {pair.DisplayName} › {pair.Adapters[0].DisplayName}",
-                    $"{transformPath} › {pair.DisplayName} › {pair.Adapters[1].DisplayName}",
-                }));
+                Assert.That(
+                    toggles.Select(item => item.Text),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            width,
+                            $"{fillPath} › {opacityAdapter.DisplayName}",
+                            $"{transformPath} › {pair.DisplayName} › {pair.Adapters[0].DisplayName}",
+                            $"{transformPath} › {pair.DisplayName} › {pair.Adapters[1].DisplayName}",
+                        }
+                    )
+                );
                 Assert.That(toggles.Select(item => item.IsChecked), Is.EqualTo(new[] { false, true, true, true }));
             });
 
@@ -350,7 +420,10 @@ public class TimelineAnimationMarksTests
     public async Task A_clip_without_keys_says_so_in_its_animation_menu()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "animation-marks-none", MediaTime.FromSeconds(10), [Clip(() => new RectShape())]);
+            "animation-marks-none",
+            MediaTime.FromSeconds(10),
+            [Clip(() => new RectShape())]
+        );
         HeadlessTestHelpers.Render(5);
         ElementView view = ViewOf(host, host.Scene.Children.Single());
         var flyout = (FAMenuFlyout)view.FindControl<Border>("border")!.ContextFlyout!;
@@ -366,14 +439,18 @@ public class TimelineAnimationMarksTests
                 Assert.That(first.IsEnabled, Is.False);
                 Assert.That(menu.Items.OfType<FAToggleMenuFlyoutItem>(), Is.Empty);
                 // The two items the menu had before stay, once each, however often it opens.
-                Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
-                    Is.EqualTo(new[] { Strings.NoAnimations, Strings.FinishEditing, Strings.BringToTop }));
+                Assert.That(
+                    menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+                    Is.EqualTo(new[] { Strings.NoAnimations, Strings.FinishEditing, Strings.BringToTop })
+                );
             });
             flyout.Hide();
             flyout.ShowAt(view);
             HeadlessTestHelpers.Render(3);
-            Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
-                Is.EqualTo(new[] { Strings.NoAnimations, Strings.FinishEditing, Strings.BringToTop }));
+            Assert.That(
+                menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+                Is.EqualTo(new[] { Strings.NoAnimations, Strings.FinishEditing, Strings.BringToTop })
+            );
         }
         finally
         {
@@ -387,8 +464,7 @@ public class TimelineAnimationMarksTests
         float scale = 1;
         double width = MediaTime.FromSeconds(4).TimeToPixel(scale);
         double half = ElementKeyFrameMarks.MarkSize / 2;
-        List<double> centers = ElementKeyFrameMarks.Layout(
-            Seconds(-1, 0, 0.01, 1, 1.02, 4, 5), scale, width);
+        List<double> centers = ElementKeyFrameMarks.Layout(Seconds(-1, 0, 0.01, 1, 1.02, 4, 5), scale, width);
 
         Assert.That(centers, Is.EqualTo(new[] { half, MediaTime.FromSeconds(1).TimeToPixel(scale), width - half }));
     }
@@ -411,7 +487,12 @@ public class TimelineAnimationMarksTests
         InlineAnimationLayerViewModel inline = timeline.Inlines.Single(x => ReferenceEquals(x.Property, adapter));
 
         var graph = new InlineEasingGraphControl { DataContext = inline };
-        var window = new Window { Content = graph, Width = 800, Height = 60 };
+        var window = new Window
+        {
+            Content = graph,
+            Width = 800,
+            Height = 60,
+        };
         try
         {
             window.Show();
@@ -491,7 +572,12 @@ public class TimelineAnimationMarksTests
         KeyFrameAnimation<float> animation = Animation((0.0, 0f), (1.0, 100f));
         var factory = GraphEditorViewViewModelFactory.GetFactory(animation)!;
         InlineEasingGraphControl.ValueLine[] lines = InlineEasingGraphControl.ValueLine.Sample(
-            animation, [(0d, animation.KeyFrames[0]), (100d, animation.KeyFrames[1])], -20, 200, factory.ChannelReaders!);
+            animation,
+            [(0d, animation.KeyFrames[0]), (100d, animation.KeyFrames[1])],
+            -20,
+            200,
+            factory.ChannelReaders!
+        );
 
         InlineEasingGraphControl.ValueLine line = lines.Single();
         int middle = Array.IndexOf(line.X, 50d);
@@ -514,7 +600,12 @@ public class TimelineAnimationMarksTests
         // An easing that overshoots reaches past the keys, and the range takes it in.
         animation.KeyFrames[1].Easing.Value = new BackEaseOut();
         lines = InlineEasingGraphControl.ValueLine.Sample(
-            animation, [(0d, animation.KeyFrames[0]), (100d, animation.KeyFrames[1])], 0, 100, factory.ChannelReaders!);
+            animation,
+            [(0d, animation.KeyFrames[0]), (100d, animation.KeyFrames[1])],
+            0,
+            100,
+            factory.ChannelReaders!
+        );
         InlineEasingGraphControl.ValueLine.TryGetRange(lines, out _, out double overshoot);
         Assert.That(overshoot, Is.GreaterThan(100));
     }
@@ -524,8 +615,10 @@ public class TimelineAnimationMarksTests
     {
         var line = new InlineEasingGraphControl.ValueLine([0, 1, 2], [-1e308, 0, 1e308]);
         Assert.That(InlineEasingGraphControl.ValueLine.TryGetRange([line], out double min, out double max), Is.True);
-        Assert.That(line.Values.Select(value => InlineEasingGraphControl.ValueLine.ToHeight(value, min, max)),
-            Is.EqualTo(new[] { 1.0, 0.5, 0.0 }));
+        Assert.That(
+            line.Values.Select(value => InlineEasingGraphControl.ValueLine.ToHeight(value, min, max)),
+            Is.EqualTo(new[] { 1.0, 0.5, 0.0 })
+        );
     }
 
     [Test]
@@ -534,9 +627,15 @@ public class TimelineAnimationMarksTests
         KeyFrameAnimation<float> animation = Animation((0.0, 0f), (1.0, 100f));
         animation.KeyFrames[1].Easing.Value = new HoldEasing();
         var factory = GraphEditorViewViewModelFactory.GetFactory(animation)!;
-        InlineEasingGraphControl.ValueLine line = InlineEasingGraphControl.ValueLine.Sample(
-            animation, [(0d, animation.KeyFrames[0]), (1000d, animation.KeyFrames[1])], 0, 1000,
-            factory.ChannelReaders!).Single();
+        InlineEasingGraphControl.ValueLine line = InlineEasingGraphControl
+            .ValueLine.Sample(
+                animation,
+                [(0d, animation.KeyFrames[0]), (1000d, animation.KeyFrames[1])],
+                0,
+                1000,
+                factory.ChannelReaders!
+            )
+            .Single();
 
         Assert.Multiple(() =>
         {
@@ -551,7 +650,8 @@ public class TimelineAnimationMarksTests
     {
         SolidColorBrush? brush = null;
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "animation-marks-node-port", MediaTime.FromSeconds(10),
+            "animation-marks-node-port",
+            MediaTime.FromSeconds(10),
             [
                 Clip(() =>
                 {
@@ -565,8 +665,9 @@ public class TimelineAnimationMarksTests
                     var drawable = new NodeGraphDrawable();
                     drawable.Model.Value = graph;
                     return drawable;
-                })
-            ]);
+                }),
+            ]
+        );
         HeadlessTestHelpers.Render(5);
         ElementViewModel model = host.Model.FindViewModelFor(host.Scene.Children.Single())!;
         var channels = (IComponentAnimation)brush!.Color.GetPropertyAnimation()!;
@@ -576,8 +677,11 @@ public class TimelineAnimationMarksTests
             Assert.Multiple(() =>
             {
                 Assert.That(model.KeyFrameMarkTimes.Value, Is.EqualTo(Seconds(0, 1)));
-                Assert.That(toggles.Select(adapter => adapter.GetEngineProperty()), Is.EquivalentTo(channels.Components),
-                    "a toggle for each channel of the color held by the node's fill port");
+                Assert.That(
+                    toggles.Select(adapter => adapter.GetEngineProperty()),
+                    Is.EquivalentTo(channels.Components),
+                    "a toggle for each channel of the color held by the node's fill port"
+                );
             });
             model.ShowAllInlines(toggles);
             Assert.That(host.Model.Inlines, Has.Count.EqualTo(channels.Components.Count));
@@ -594,14 +698,21 @@ public class TimelineAnimationMarksTests
     {
         var points = new KeyFrameAnimation<GraphicsPoint>();
         points.KeyFrames.Add(new KeyFrame<GraphicsPoint> { Value = { Value = new GraphicsPoint(0, 10) } });
-        points.KeyFrames.Add(new KeyFrame<GraphicsPoint>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = new GraphicsPoint(100, 10) }
-        });
+        points.KeyFrames.Add(
+            new KeyFrame<GraphicsPoint>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = new GraphicsPoint(100, 10) },
+            }
+        );
         var factory = GraphEditorViewViewModelFactory.GetFactory(points)!;
         InlineEasingGraphControl.ValueLine[] lines = InlineEasingGraphControl.ValueLine.Sample(
-            points, [(0d, points.KeyFrames[0]), (100d, points.KeyFrames[1])], 0, 100, factory.ChannelReaders!);
+            points,
+            [(0d, points.KeyFrames[0]), (100d, points.KeyFrames[1])],
+            0,
+            100,
+            factory.ChannelReaders!
+        );
 
         Assert.Multiple(() =>
         {
@@ -610,8 +721,10 @@ public class TimelineAnimationMarksTests
             Assert.That(lines[0].Values[^1], Is.EqualTo(100));
             Assert.That(lines[1].Values, Is.All.EqualTo(10));
             Assert.That(GraphEditorViewViewModelFactory.GetFactory(new KeyFrameAnimation<bool>()), Is.Null);
-            Assert.That(GraphEditorViewViewModelFactory.GetFactory(new KeyFrameAnimation<Color>())!.ChannelReaders,
-                Has.Count.EqualTo(4));
+            Assert.That(
+                GraphEditorViewViewModelFactory.GetFactory(new KeyFrameAnimation<Color>())!.ChannelReaders,
+                Has.Count.EqualTo(4)
+            );
         });
     }
 
@@ -625,7 +738,8 @@ public class TimelineAnimationMarksTests
         RectShape? shape = null;
         RectShape? narrow = null;
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            $"animation-marks-capture-{theme}", MediaTime.FromSeconds(10),
+            $"animation-marks-capture-{theme}",
+            MediaTime.FromSeconds(10),
             [
                 Clip(() =>
                 {
@@ -633,31 +747,46 @@ public class TimelineAnimationMarksTests
                     shape.Opacity.Expression = Expression.Create<float>("Sin(Time) * 50 + 50");
                     var color = new KeyFrameAnimation<Color>();
                     color.KeyFrames.Add(new KeyFrame<Color> { Value = { Value = Colors.Orange } });
-                    color.KeyFrames.Add(new KeyFrame<Color>
-                    {
-                        KeyTime = { Value = MediaTime.FromSeconds(2) },
-                        Value = { Value = Colors.DeepSkyBlue },
-                        Easing = { Value = new BackEaseOut() }
-                    });
+                    color.KeyFrames.Add(
+                        new KeyFrame<Color>
+                        {
+                            KeyTime = { Value = MediaTime.FromSeconds(2) },
+                            Value = { Value = Colors.DeepSkyBlue },
+                            Easing = { Value = new BackEaseOut() },
+                        }
+                    );
                     ((SolidColorBrush)shape.Fill.Value!).Color.SetKeyFrameAnimation(color);
                     return shape;
                 }),
-                Clip(() =>
-                {
-                    var keys = new RectShape();
-                    keys.Height.SetKeyFrameAnimation(Animation((0.0, 0f), (0.02, 1f), (0.04, 2f), (2.0, 3f), (3.9, 4f)));
-                    return keys;
-                }, startSeconds: 0.5, lengthSeconds: 4, layer: 4),
+                Clip(
+                    () =>
+                    {
+                        var keys = new RectShape();
+                        keys.Height.SetKeyFrameAnimation(
+                            Animation((0.0, 0f), (0.02, 1f), (0.04, 2f), (2.0, 3f), (3.9, 4f))
+                        );
+                        return keys;
+                    },
+                    startSeconds: 0.5,
+                    lengthSeconds: 4,
+                    layer: 4
+                ),
                 // Too narrow for any details, keys included.
-                Clip(() =>
-                {
-                    narrow = new RectShape();
-                    narrow.Width.SetKeyFrameAnimation(Animation((0.0, 0f), (0.1, 1f)));
-                    return narrow;
-                }, startSeconds: 4.2, lengthSeconds: 0.1, layer: 6),
+                Clip(
+                    () =>
+                    {
+                        narrow = new RectShape();
+                        narrow.Width.SetKeyFrameAnimation(Animation((0.0, 0f), (0.1, 1f)));
+                        return narrow;
+                    },
+                    startSeconds: 4.2,
+                    lengthSeconds: 0.1,
+                    layer: 6
+                ),
             ],
             width: 1000,
-            theme: theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark);
+            theme: theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark
+        );
         Element element = (Element)shape!.HierarchicalParent!;
         ElementViewModel model = host.Model.FindViewModelFor(element)!;
         model.ShowAllInlines(model.GetAnimationMenu().Select(row => row.Adapter));
@@ -668,12 +797,21 @@ public class TimelineAnimationMarksTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(host.View.GetVisualDescendants().OfType<InlineEasingGraphControl>().Count(), Is.EqualTo(4),
-                    "the width, the fill's color and opacity, and the position each have a layer");
-                Assert.That(host.View.GetVisualDescendants().OfType<ElementView>()
-                        .Where(view => view.DataContext is ElementViewModel { Model: var clip }
-                                       && clip == narrow!.HierarchicalParent),
-                    Is.Empty, "a clip under 25 px is drawn without its details");
+                Assert.That(
+                    host.View.GetVisualDescendants().OfType<InlineEasingGraphControl>().Count(),
+                    Is.EqualTo(4),
+                    "the width, the fill's color and opacity, and the position each have a layer"
+                );
+                Assert.That(
+                    host.View.GetVisualDescendants()
+                        .OfType<ElementView>()
+                        .Where(view =>
+                            view.DataContext is ElementViewModel { Model: var clip }
+                            && clip == narrow!.HierarchicalParent
+                        ),
+                    Is.Empty,
+                    "a clip under 25 px is drawn without its details"
+                );
             });
             HeadlessCapture.SaveIfRequested(host.Window, nameof(TimelineAnimationMarksTests), $"marks-{theme}");
 
@@ -692,8 +830,7 @@ public class TimelineAnimationMarksTests
             HeadlessTestHelpers.Render(3);
             Control firstItem = menu.Items.OfType<Control>().First();
             Assert.That(firstItem.Bounds.Height, Is.GreaterThan(0));
-            HeadlessCapture.SaveIfRequested(firstItem, nameof(TimelineAnimationMarksTests),
-                $"menu-{theme}");
+            HeadlessCapture.SaveIfRequested(firstItem, nameof(TimelineAnimationMarksTests), $"menu-{theme}");
             flyout.Hide();
             host.Window.Height = 420;
 
@@ -702,7 +839,11 @@ public class TimelineAnimationMarksTests
             HeadlessTestHelpers.Render(8);
             await Task.Delay(500);
             HeadlessTestHelpers.Render(3);
-            HeadlessCapture.SaveIfRequested(host.Window, nameof(TimelineAnimationMarksTests), $"marks-zoomed-out-{theme}");
+            HeadlessCapture.SaveIfRequested(
+                host.Window,
+                nameof(TimelineAnimationMarksTests),
+                $"marks-zoomed-out-{theme}"
+            );
         }
         finally
         {

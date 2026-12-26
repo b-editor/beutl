@@ -4,4 +4,5 @@ public readonly record struct RenderScaleContext(
     IReadOnlyList<EffectiveScale> InputSupplies,
     Rect OutputBounds,
     float OutputScale,
-    float MaxWorkingScale);
+    float MaxWorkingScale
+);

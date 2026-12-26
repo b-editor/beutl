@@ -43,9 +43,17 @@ public sealed class NodeGraphFilterEffectTests
     [AvaloniaTest]
     public void FilterEffectMenu_FollowsLibraryCategories()
     {
-        using var model = new NodeGraphViewModel(new NodeGraphFilterEffect().Model.Value!, NodeGraphTestContext.Create().Object);
+        using var model = new NodeGraphViewModel(
+            new NodeGraphFilterEffect().Model.Value!,
+            NodeGraphTestContext.Create().Object
+        );
         var view = new NodeGraphView { DataContext = model };
-        var window = new Window { Content = view, Width = 820, Height = 650 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 820,
+            Height = 650,
+        };
         bool previousOverlayPopups = TestAppBuilder.HeadlessOptions.OverlayPopups;
         try
         {
@@ -58,18 +66,23 @@ public sealed class NodeGraphFilterEffectTests
             OpenSubmenu(filterEffects);
 
             Assert.That(filterEffects.Items, Has.All.InstanceOf<FAMenuFlyoutSubItem>());
-            Assert.That(filterEffects.Items.OfType<FAMenuFlyoutSubItem>().Select(item => item.Text), Is.EqualTo(new[]
-            {
-                GraphicsStrings.FilterEffectCategory_BlurAndSharpen,
-                GraphicsStrings.FilterEffectCategory_ColorCorrection,
-                GraphicsStrings.FilterEffectCategory_LightAndShadow,
-                GraphicsStrings.FilterEffectCategory_MaskingAndKeying,
-                GraphicsStrings.FilterEffectCategory_TransformAndDistort,
-                GraphicsStrings.FilterEffectCategory_TimeAndAnimation,
-                GraphicsStrings.FilterEffectCategory_Stylize,
-                GraphicsStrings.FilterEffectCategory_Compositing,
-                GraphicsStrings.FilterEffectCategory_ScriptAndNodes
-            }));
+            Assert.That(
+                filterEffects.Items.OfType<FAMenuFlyoutSubItem>().Select(item => item.Text),
+                Is.EqualTo(
+                    new[]
+                    {
+                        GraphicsStrings.FilterEffectCategory_BlurAndSharpen,
+                        GraphicsStrings.FilterEffectCategory_ColorCorrection,
+                        GraphicsStrings.FilterEffectCategory_LightAndShadow,
+                        GraphicsStrings.FilterEffectCategory_MaskingAndKeying,
+                        GraphicsStrings.FilterEffectCategory_TransformAndDistort,
+                        GraphicsStrings.FilterEffectCategory_TimeAndAnimation,
+                        GraphicsStrings.FilterEffectCategory_Stylize,
+                        GraphicsStrings.FilterEffectCategory_Compositing,
+                        GraphicsStrings.FilterEffectCategory_ScriptAndNodes,
+                    }
+                )
+            );
 
             var light = Submenu(filterEffects, GraphicsStrings.FilterEffectCategory_LightAndShadow);
             OpenSubmenu(light);
@@ -99,9 +112,17 @@ public sealed class NodeGraphFilterEffectTests
     [AvaloniaTest]
     public async Task AddNodeMenu_RefreshesWhileOpenWhenNodesRegisterOrUnloadOffTheUiThread()
     {
-        using var model = new NodeGraphViewModel(new NodeGraphDrawable().Model.Value!, NodeGraphTestContext.Create().Object);
+        using var model = new NodeGraphViewModel(
+            new NodeGraphDrawable().Model.Value!,
+            NodeGraphTestContext.Create().Object
+        );
         var view = new NodeGraphView { DataContext = model };
-        var window = new Window { Content = view, Width = 820, Height = 650 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 820,
+            Height = 650,
+        };
         const string title = "Late node";
 
         try
@@ -143,7 +164,12 @@ public sealed class NodeGraphFilterEffectTests
         using var loopView = new NodeGraphViewModel(loop.Group.Value, editor);
         using var drawableView = new NodeGraphViewModel(new NodeGraphDrawable().Model.Value!, editor);
         var view = new NodeGraphView();
-        var window = new Window { Content = view, Width = 820, Height = 650 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 820,
+            Height = 650,
+        };
         try
         {
             window.Show();
@@ -154,11 +180,23 @@ public sealed class NodeGraphFilterEffectTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(effectTypes, Does.Contain(typeof(FilterEffectInputNode)).And.Contain(typeof(OutputNode)));
-                Assert.That(drawableTypes, Does.Not.Contain(typeof(FilterEffectInputNode)).And.Contain(typeof(OutputNode)));
+                Assert.That(
+                    drawableTypes,
+                    Does.Not.Contain(typeof(FilterEffectInputNode)).And.Contain(typeof(OutputNode))
+                );
                 Assert.That(groupTypes, Does.Contain(typeof(GroupInput)).And.Contain(typeof(GroupOutput)));
-                Assert.That(groupTypes, Does.Not.Contain(typeof(FilterEffectInputNode)).And.Not.Contain(typeof(OutputNode)));
-                Assert.That(groupTypes, Does.Not.Contain(typeof(ShaderLoopInput)).And.Not.Contain(typeof(ShaderLoopInfoNode)));
-                Assert.That(loopTypes, Does.Contain(typeof(ShaderLoopInfoNode)).And.Not.Contain(typeof(ShaderLoopInput)));
+                Assert.That(
+                    groupTypes,
+                    Does.Not.Contain(typeof(FilterEffectInputNode)).And.Not.Contain(typeof(OutputNode))
+                );
+                Assert.That(
+                    groupTypes,
+                    Does.Not.Contain(typeof(ShaderLoopInput)).And.Not.Contain(typeof(ShaderLoopInfoNode))
+                );
+                Assert.That(
+                    loopTypes,
+                    Does.Contain(typeof(ShaderLoopInfoNode)).And.Not.Contain(typeof(ShaderLoopInput))
+                );
             }
         }
         finally
@@ -196,13 +234,9 @@ public sealed class NodeGraphFilterEffectTests
         var picture = (IOutputPort)node.Items[0];
         if (translation != 0 || scale != 100)
         {
-            var transform = new FilterEffectNode<TransformEffect>
-            {
-                Position = { Value = (505, 70) },
-            };
-            transform.Object.Value.Transform.Value = scale == 100
-                ? new TranslateTransform(translation, 0)
-                : new ScaleTransform(scale, scale);
+            var transform = new FilterEffectNode<TransformEffect> { Position = { Value = (505, 70) } };
+            transform.Object.Value.Transform.Value =
+                scale == 100 ? new TranslateTransform(translation, 0) : new ScaleTransform(scale, scale);
             output.Position.Value = (745, 70);
             graph.Nodes.Add(transform);
             graph.Connect((IInputPort)transform.Items[1], picture);
@@ -239,13 +273,16 @@ public sealed class NodeGraphFilterEffectTests
             editor.GetRequiredService<IEditorClock>().Seek(MediaTime.Zero);
             await RenderPreview(editor);
             var pins = view.GetVisualDescendants().OfType<PuppetPinsEditor>().Single();
-            var add = pins.GetVisualDescendants().OfType<Button>()
+            var add = pins.GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => AutomationProperties.GetName(button) == GraphicsStrings.Puppet_AddPin);
             Assert.That(add.IsEnabled, Is.True);
 
             HeadlessTestHelpers.Click(add, move: true);
-            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Player.PointPick.Value is not null,
-                message: "The Pins editor in the node should open the preview point picker.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.Player.PointPick.Value is not null,
+                message: "The Pins editor in the node should open the preview point picker."
+            );
             await RenderPreview(editor);
             Assert.That(player.transformHandlesOverlay.Drawable, Is.SameAs(shape));
 
@@ -263,7 +300,10 @@ public sealed class NodeGraphFilterEffectTests
 
             PuppetPin pin = puppet.Pins.Single();
             var handle = puppet.GetEditingHandles(new(MediaTime.Zero)).Single();
-            Assert.That(player.transformHandlesOverlay.HitTestEditingHandle(ToPreview(clicked))?.Handle.Id, Is.EqualTo(handle.Id));
+            Assert.That(
+                player.transformHandlesOverlay.HitTestEditingHandle(ToPreview(clicked))?.Handle.Id,
+                Is.EqualTo(handle.Id)
+            );
             Point target = clicked + new Point(34, -24);
             var oldEdge = new Point(10, 100);
             Assert.That(PreviewAlpha(oldEdge), Is.GreaterThan(200));
@@ -275,7 +315,11 @@ public sealed class NodeGraphFilterEffectTests
             window.MouseUp(end, MouseButton.Left);
             await RenderPreview(editor);
             if (translation != 0)
-                HeadlessCapture.SaveIfRequested(window, nameof(NodeGraphFilterEffectTests), "puppet-downstream-translate");
+                HeadlessCapture.SaveIfRequested(
+                    window,
+                    nameof(NodeGraphFilterEffectTests),
+                    "puppet-downstream-translate"
+                );
 
             Assert.Multiple(() =>
             {
@@ -287,15 +331,23 @@ public sealed class NodeGraphFilterEffectTests
             });
             if (scale == 100)
             {
-                await HeadlessTestHelpers.WaitUntilAsync(() =>
-                {
-                    HeadlessTestHelpers.Render(2);
-                    return PreviewAlpha(oldEdge) == 0
-                        && player.transformHandlesOverlay.HitTestEditingHandle(ToPreview(target))?.Handle.Id == handle.Id;
-                }, message: "Dragging the pin should move the rendered content and preview handle.");
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () =>
+                    {
+                        HeadlessTestHelpers.Render(2);
+                        return PreviewAlpha(oldEdge) == 0
+                            && player.transformHandlesOverlay.HitTestEditingHandle(ToPreview(target))?.Handle.Id
+                                == handle.Id;
+                    },
+                    message: "Dragging the pin should move the rendered content and preview handle."
+                );
             }
             if (translation == 0)
-                HeadlessCapture.SaveIfRequested(window, nameof(NodeGraphFilterEffectTests), scale == 100 ? "puppet-pin-drag" : "puppet-downstream-scale");
+                HeadlessCapture.SaveIfRequested(
+                    window,
+                    nameof(NodeGraphFilterEffectTests),
+                    scale == 100 ? "puppet-pin-drag" : "puppet-downstream-scale"
+                );
         }
         finally
         {
@@ -305,11 +357,15 @@ public sealed class NodeGraphFilterEffectTests
         byte? PreviewAlpha(Point local)
         {
             using var image = ((BitmapView)player.image).Source?.TryClone();
-            if (image is null) return null;
+            if (image is null)
+                return null;
             Point frame = ToFrame(local);
-            return image.Value.SKBitmap.GetPixel(
-                (int)(frame.X * image.Value.Width / scene.FrameSize.Value.Width),
-                (int)(frame.Y * image.Value.Height / scene.FrameSize.Value.Height)).Alpha;
+            return image
+                .Value.SKBitmap.GetPixel(
+                    (int)(frame.X * image.Value.Width / scene.FrameSize.Value.Width),
+                    (int)(frame.Y * image.Value.Height / scene.FrameSize.Value.Height)
+                )
+                .Alpha;
         }
 
         Point ToFrame(Point local)
@@ -323,7 +379,13 @@ public sealed class NodeGraphFilterEffectTests
         AvaPoint ToWindow(Point local) => player.image.TranslatePoint(ToPreview(local), window)!.Value;
     }
 
-    public enum Downstream { Translate, TranslateThenOpacity, ScaleThenTranslate, Warp }
+    public enum Downstream
+    {
+        Translate,
+        TranslateThenOpacity,
+        ScaleThenTranslate,
+        Warp,
+    }
 
     [AvaloniaTest]
     [TestCase(true, Downstream.Translate, false)]
@@ -341,7 +403,9 @@ public sealed class NodeGraphFilterEffectTests
         var center = new Point(width / 2, height / 2);
         var translation = new Point(110, 80);
         var frameSize = editor.Scene.FrameSize.Value;
-        Point drawableOrigin = drawableGraph ? default : new Point((frameSize.Width - width) / 2, (frameSize.Height - height) / 2);
+        Point drawableOrigin = drawableGraph
+            ? default
+            : new Point((frameSize.Width - width) / 2, (frameSize.Height - height) / 2);
         var mesh = new FilterEffectNode<MeshWarp>();
         var corners = new FilterEffectNode<CornerPin>();
         ConfigureNode node = meshWarp ? mesh : corners;
@@ -431,10 +495,9 @@ public sealed class NodeGraphFilterEffectTests
         await TestShell.AddElementAsync(editor, () => drawable, MediaTime.Zero, MediaTime.FromSeconds(4));
         if (meshWarp && downstream == Downstream.ScaleThenTranslate)
         {
-            editor.Scene.Children.Single().AddObject(new DrawableTimeController
-            {
-                OffsetPosition = { Value = MediaTime.FromSeconds(1) },
-            });
+            editor
+                .Scene.Children.Single()
+                .AddObject(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(1) } });
         }
         using var model = new NodeGraphViewModel(graph, editor);
         var view = new NodeGraphView { DataContext = model };
@@ -452,8 +515,11 @@ public sealed class NodeGraphFilterEffectTests
             editor.Player.IsMoveMode.Value = true;
             editor.GetRequiredService<IEditorClock>().Seek(MediaTime.Zero);
             HeadlessTestHelpers.Render(3);
-            var nodeView = view.GetVisualDescendants().OfType<GraphNodeView>()
-                .Single(item => item.DataContext is GraphNodeViewModel nodeModel && ReferenceEquals(nodeModel.GraphNode, node));
+            var nodeView = view.GetVisualDescendants()
+                .OfType<GraphNodeView>()
+                .Single(item =>
+                    item.DataContext is GraphNodeViewModel nodeModel && ReferenceEquals(nodeModel.GraphNode, node)
+                );
             var editInFrame = nodeView.FindControl<Button>("editInFrameButton")!;
             Assert.That(editInFrame.IsEffectivelyVisible, Is.True);
             HeadlessTestHelpers.Click(editInFrame, move: true);
@@ -466,11 +532,18 @@ public sealed class NodeGraphFilterEffectTests
                 using var image = ((BitmapView)player.image).Source?.TryClone();
                 Assert.That(image, Is.Not.Null);
                 Point frame = center + drawableOrigin + translation;
-                byte alpha = image!.Value.SKBitmap.GetPixel(
-                    (int)(frame.X * image.Value.Width / frameSize.Width),
-                    (int)(frame.Y * image.Value.Height / frameSize.Height)).Alpha;
+                byte alpha = image!
+                    .Value.SKBitmap.GetPixel(
+                        (int)(frame.X * image.Value.Width / frameSize.Width),
+                        (int)(frame.Y * image.Value.Height / frameSize.Height)
+                    )
+                    .Alpha;
                 Assert.That(alpha, Is.InRange(125, 130), "The downstream opacity should still render while editing.");
-                HeadlessCapture.SaveIfRequested(window, nameof(NodeGraphFilterEffectTests), "mesh-warp-downstream-opacity");
+                HeadlessCapture.SaveIfRequested(
+                    window,
+                    nameof(NodeGraphFilterEffectTests),
+                    "mesh-warp-downstream-opacity"
+                );
             }
             EditingHandle handle = effect.GetEditingHandles(new(MediaTime.Zero)).First();
             if (downstream == Downstream.Warp)
@@ -481,7 +554,10 @@ public sealed class NodeGraphFilterEffectTests
                 graph.Disconnect(outputConnection);
                 graph.Connect(output.InputPort, stageOutput);
                 await RenderPreview(editor);
-                Assert.That(overlay.HitTestEditingHandle(PreviewPoint(handle.Position))?.Handle.Id, Is.EqualTo(handle.Id));
+                Assert.That(
+                    overlay.HitTestEditingHandle(PreviewPoint(handle.Position))?.Handle.Id,
+                    Is.EqualTo(handle.Id)
+                );
                 return;
             }
 
@@ -501,15 +577,20 @@ public sealed class NodeGraphFilterEffectTests
             window.MouseUp(windowEnd, MouseButton.Left);
             await RenderPreview(editor);
 
-            Point edited = meshWarp ? mesh.Object.Value.Mesh.Value!.Points[0] : corners.Object.Value.TopLeft.Value.Point;
+            Point edited = meshWarp
+                ? mesh.Object.Value.Mesh.Value!.Points[0]
+                : corners.Object.Value.TopLeft.Value.Point;
             Assert.Multiple(() =>
             {
                 Assert.That(edited.X, Is.EqualTo(delta.X / width).Within(0.01f));
                 Assert.That(edited.Y, Is.EqualTo(delta.Y / height).Within(0.01f));
                 Assert.That(overlay.HitTestEditingHandle(end)?.Handle.Id, Is.EqualTo(handle.Id));
             });
-            HeadlessCapture.SaveIfRequested(window, nameof(NodeGraphFilterEffectTests),
-                $"{(meshWarp ? "mesh-warp" : "corner-pin")}-{downstream}");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(NodeGraphFilterEffectTests),
+                $"{(meshWarp ? "mesh-warp" : "corner-pin")}-{downstream}"
+            );
         }
         finally
         {
@@ -528,7 +609,9 @@ public sealed class NodeGraphFilterEffectTests
         graph.Nodes.Add(delay);
 
         using var model = new NodeGraphViewModel(graph, editor);
-        var member = model.Nodes.Single().Items.Single(item => item.Model?.Name.Value == nameof(DelayAnimationEffect.Effect));
+        var member = model
+            .Nodes.Single()
+            .Items.Single(item => item.Model?.Name.Value == nameof(DelayAnimationEffect.Effect));
         Assert.That(member.PropertyEditorContext, Is.TypeOf<FilterEffectEditorViewModel>());
         var effectEditor = (FilterEffectEditorViewModel)member.PropertyEditorContext!;
         effectEditor.ChangeType(typeof(OpacityEffect));
@@ -544,10 +627,13 @@ public sealed class NodeGraphFilterEffectTests
         HeadlessTestHelpers.Render(3);
     }
 
-    private static AvaPoint ToPreviewPoint(PlayerView player, Point frame)
-        => player.transformHandlesOverlay.Viewport!.ToPreview(new AvaPoint(frame.X, frame.Y));
+    private static AvaPoint ToPreviewPoint(PlayerView player, Point frame) =>
+        player.transformHandlesOverlay.Viewport!.ToPreview(new AvaPoint(frame.X, frame.Y));
 
-    private static (FAMenuFlyout Menu, FAMenuFlyoutSubItem AddNode) OpenCanvasMenu(NodeGraphView view, AvaPoint? position = null)
+    private static (FAMenuFlyout Menu, FAMenuFlyoutSubItem AddNode) OpenCanvasMenu(
+        NodeGraphView view,
+        AvaPoint? position = null
+    )
     {
         HeadlessTestHelpers.Render(3);
         var zoom = view.FindControl<ZoomBorder>("zoomBorder")!;
@@ -557,8 +643,8 @@ public sealed class NodeGraphFilterEffectTests
         return (menu, menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == "addNode"));
     }
 
-    private static FAMenuFlyoutSubItem Submenu(FAMenuFlyoutSubItem parent, string title)
-        => parent.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == title);
+    private static FAMenuFlyoutSubItem Submenu(FAMenuFlyoutSubItem parent, string title) =>
+        parent.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == title);
 
     private static IEnumerable<Type> TypesIn(FAMenuFlyoutSubItem menu)
     {
@@ -566,7 +652,8 @@ public sealed class NodeGraphFilterEffectTests
         {
             if (item is FAMenuFlyoutSubItem submenu)
             {
-                foreach (Type type in TypesIn(submenu)) yield return type;
+                foreach (Type type in TypesIn(submenu))
+                    yield return type;
             }
             else if (item is FAMenuFlyoutItem { DataContext: GraphNodeRegistry.RegistryItem registration })
             {
@@ -586,8 +673,11 @@ public sealed class NodeGraphFilterEffectTests
 
     private static FAMenuFlyoutItem AssertMenuItem<T>(FAMenuFlyoutSubItem menu, string label)
     {
-        var item = menu.Items.OfType<FAMenuFlyoutItem>()
-            .Single(item => item.DataContext is GraphNodeRegistry.RegistryItem registration && registration.Type == typeof(T));
+        var item = menu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item =>
+                item.DataContext is GraphNodeRegistry.RegistryItem registration && registration.Type == typeof(T)
+            );
         Assert.Multiple(() =>
         {
             Assert.That(item.Text, Is.EqualTo(label));

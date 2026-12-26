@@ -1,5 +1,4 @@
 ﻿using Beutl.Logging;
-
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Extensibility;
@@ -26,7 +25,8 @@ public static class ThemeRegistry
         {
             throw new ArgumentException(
                 "A system-following theme cannot specify ResourceUri: the host applies the OS-resolved variant and cannot honor per-variant resources.",
-                nameof(descriptor));
+                nameof(descriptor)
+            );
         }
 
         // Checked against the reserved-id rule rather than what is currently registered, so the
@@ -36,7 +36,8 @@ public static class ThemeRegistry
         {
             throw new ArgumentException(
                 $"Theme id '{descriptor.Id}' is reserved for a built-in theme and cannot be registered by an extension. Choose an id unique to the extension.",
-                nameof(descriptor));
+                nameof(descriptor)
+            );
         }
 
         lock (s_lock)
@@ -59,8 +60,7 @@ public static class ThemeRegistry
         bool removed;
         lock (s_lock)
         {
-            removed = IsRegisteredInstance(descriptor, out _)
-                      && s_themes.Remove(descriptor.Id);
+            removed = IsRegisteredInstance(descriptor, out _) && s_themes.Remove(descriptor.Id);
         }
 
         if (removed)
@@ -91,18 +91,15 @@ public static class ThemeRegistry
         ArgumentNullException.ThrowIfNull(descriptor);
         lock (s_lock)
         {
-            return IsRegisteredInstance(descriptor, out var entry)
-                ? entry.Extension
-                : null;
+            return IsRegisteredInstance(descriptor, out var entry) ? entry.Extension : null;
         }
     }
 
     // Called with s_lock held.
     private static bool IsRegisteredInstance(
         ThemeDescriptor descriptor,
-        out (ThemeDescriptor Descriptor, ThemeExtension? Extension) entry)
-        => s_themes.TryGetValue(descriptor.Id, out entry)
-           && ReferenceEquals(entry.Descriptor, descriptor);
+        out (ThemeDescriptor Descriptor, ThemeExtension? Extension) entry
+    ) => s_themes.TryGetValue(descriptor.Id, out entry) && ReferenceEquals(entry.Descriptor, descriptor);
 
     /// <summary>
     /// Resolves <paramref name="id"/>, falling back to the built-in Dark, then to the first

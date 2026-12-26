@@ -49,7 +49,8 @@ public class FontNameTests
     {
         byte[] table = BuildNameTable(
             (LanguageId: (ushort)0xFFFF, Value: "ZZ"),
-            (LanguageId: UsEnglishLanguageId, Value: "AB"));
+            (LanguageId: UsEnglishLanguageId, Value: "AB")
+        );
 
         using var stream = new MemoryStream(table, writable: false);
         FontName name = FontName.ReadFontName(stream);
@@ -73,10 +74,13 @@ public class FontNameTests
     {
         FontName name = Read(
             Record(FontFamilyNameId, UsEnglishLanguageId, "Inter Thin"),
-            Record(TypographicFamilyNameId, UsEnglishLanguageId, "Inter"));
+            Record(TypographicFamilyNameId, UsEnglishLanguageId, "Inter")
+        );
 
-        Assert.That(FontName.Localize(name.GetFamilySpellings("Inter"), CultureInfo.GetCultureInfo("en-US")),
-            Is.EqualTo("Inter"));
+        Assert.That(
+            FontName.Localize(name.GetFamilySpellings("Inter"), CultureInfo.GetCultureInfo("en-US")),
+            Is.EqualTo("Inter")
+        );
     }
 
     [Test]
@@ -85,10 +89,13 @@ public class FontNameTests
         // Optical sizes share a typographic family but are separate families to a font manager.
         FontName name = Read(
             Record(FontFamilyNameId, UsEnglishLanguageId, "Sitka Small"),
-            Record(TypographicFamilyNameId, UsEnglishLanguageId, "Sitka"));
+            Record(TypographicFamilyNameId, UsEnglishLanguageId, "Sitka")
+        );
 
-        Assert.That(FontName.Localize(name.GetFamilySpellings("Sitka Small"), CultureInfo.GetCultureInfo("en-US")),
-            Is.EqualTo("Sitka Small"));
+        Assert.That(
+            FontName.Localize(name.GetFamilySpellings("Sitka Small"), CultureInfo.GetCultureInfo("en-US")),
+            Is.EqualTo("Sitka Small")
+        );
     }
 
     [Test]
@@ -98,10 +105,13 @@ public class FontNameTests
             Record(FontFamilyNameId, UsEnglishLanguageId, "Yu Gothic Light"),
             Record(FontFamilyNameId, JapaneseLanguageId, "游ゴシック Light"),
             Record(TypographicFamilyNameId, UsEnglishLanguageId, "Yu Gothic"),
-            Record(TypographicFamilyNameId, JapaneseLanguageId, "游ゴシック"));
+            Record(TypographicFamilyNameId, JapaneseLanguageId, "游ゴシック")
+        );
 
-        Assert.That(name.GetFamilySpellings("yu gothic").Select(r => r.Value),
-            Is.EquivalentTo(new[] { "Yu Gothic", "游ゴシック" }));
+        Assert.That(
+            name.GetFamilySpellings("yu gothic").Select(r => r.Value),
+            Is.EquivalentTo(new[] { "Yu Gothic", "游ゴシック" })
+        );
     }
 
     [Test]
@@ -109,10 +119,13 @@ public class FontNameTests
     {
         FontName name = Read(
             Record(TypographicFamilyNameId, UsEnglishLanguageId, "Yu Gothic"),
-            Record(TypographicFamilyNameId, JapaneseLanguageId, "游ゴシック"));
+            Record(TypographicFamilyNameId, JapaneseLanguageId, "游ゴシック")
+        );
 
-        Assert.That(FontName.Localize(name.GetFamilySpellings("游ゴシック"), CultureInfo.GetCultureInfo("en-US")),
-            Is.EqualTo("Yu Gothic"));
+        Assert.That(
+            FontName.Localize(name.GetFamilySpellings("游ゴシック"), CultureInfo.GetCultureInfo("en-US")),
+            Is.EqualTo("Yu Gothic")
+        );
     }
 
     [Test]
@@ -130,10 +143,13 @@ public class FontNameTests
     {
         FontName name = Read(
             Record(TypographicFamilyNameId, JapaneseLanguageId, "游ゴシック"),
-            Record(TypographicFamilyNameId, UsEnglishLanguageId, "Yu Gothic"));
+            Record(TypographicFamilyNameId, UsEnglishLanguageId, "Yu Gothic")
+        );
 
-        Assert.That(FontName.Localize(name.GetFamilySpellings("Yu Gothic"), CultureInfo.GetCultureInfo(culture)),
-            Is.EqualTo(expected));
+        Assert.That(
+            FontName.Localize(name.GetFamilySpellings("Yu Gothic"), CultureInfo.GetCultureInfo(culture)),
+            Is.EqualTo(expected)
+        );
     }
 
     [TestCase("ja-JP", null)]
@@ -144,17 +160,22 @@ public class FontNameTests
         // name the font manager reports rather than showing the Arabic Windows record.
         FontName name = Read(
             Record(FontFamilyNameId, 0, "Al Nile", platformId: UnicodePlatformId),
-            Record(FontFamilyNameId, 0x0C01, "النيل"));
+            Record(FontFamilyNameId, 0x0C01, "النيل")
+        );
 
-        Assert.That(FontName.Localize(name.GetFamilySpellings("Al Nile"), CultureInfo.GetCultureInfo(culture)),
-            Is.EqualTo(expected));
+        Assert.That(
+            FontName.Localize(name.GetFamilySpellings("Al Nile"), CultureInfo.GetCultureInfo(culture)),
+            Is.EqualTo(expected)
+        );
     }
 
     [Test]
     public void ReadFontName_DecodesWindowsNamesAsUtf16WhateverTheEncodingId()
     {
         // Symbol fonts mark their Windows names with encoding 0; the strings are UTF-16BE all the same.
-        FontName name = Read(Record(FontFamilyNameId, UsEnglishLanguageId, "記号 Symbol", encodingId: SymbolEncodingId));
+        FontName name = Read(
+            Record(FontFamilyNameId, UsEnglishLanguageId, "記号 Symbol", encodingId: SymbolEncodingId)
+        );
 
         Assert.That(name.FamilyNames.Select(r => r.Value), Is.EqualTo(new[] { "記号 Symbol" }));
     }
@@ -166,7 +187,8 @@ public class FontNameTests
             Record(FontFamilyNameId, 0x0804, "宋体", encodingId: 3, encoding: CodePage(936)),
             Record(FontFamilyNameId, 0x0409, "MingLiU", encodingId: 4, encoding: CodePage(950)),
             Record(FontFamilyNameId, 0x0404, "細明體", encodingId: 4, encoding: CodePage(950)),
-            Record(FontFamilyNameId, 0x0412, "굴림", encodingId: 5, encoding: CodePage(949)));
+            Record(FontFamilyNameId, 0x0412, "굴림", encodingId: 5, encoding: CodePage(949))
+        );
 
         Assert.That(name.FamilyNames.Select(r => r.Value), Is.EqualTo(new[] { "宋体", "MingLiU", "細明體", "굴림" }));
     }
@@ -178,7 +200,8 @@ public class FontNameTests
             Record(FontFamilyNameId, 0, "Unicode Name", platformId: UnicodePlatformId),
             Record(FontFamilyNameId, 0, "Mac Name", platformId: MacintoshPlatformId),
             Record(FontFamilyNameId, UsEnglishLanguageId, "Windows Name"),
-            Record(4, UsEnglishLanguageId, "Windows Name Bold"));
+            Record(4, UsEnglishLanguageId, "Windows Name Bold")
+        );
 
         Assert.That(name.FamilyNames.Select(r => r.Value), Is.EqualTo(new[] { "Unicode Name", "Windows Name" }));
     }
@@ -190,20 +213,30 @@ public class FontNameTests
     }
 
     private static NameRecord Record(
-        ushort nameId, ushort languageId, string value,
-        ushort platformId = WindowsPlatformId, ushort encodingId = Unicode11EncodingId, Encoding? encoding = null)
-        => new(platformId, encodingId, languageId, nameId, value, encoding ?? Encoding.BigEndianUnicode);
+        ushort nameId,
+        ushort languageId,
+        string value,
+        ushort platformId = WindowsPlatformId,
+        ushort encodingId = Unicode11EncodingId,
+        Encoding? encoding = null
+    ) => new(platformId, encodingId, languageId, nameId, value, encoding ?? Encoding.BigEndianUnicode);
 
     private static Encoding CodePage(int codePage) => CodePagesEncodingProvider.Instance.GetEncoding(codePage)!;
 
     private readonly record struct NameRecord(
-        ushort PlatformId, ushort EncodingId, ushort LanguageId, ushort NameId, string Value, Encoding Encoding);
+        ushort PlatformId,
+        ushort EncodingId,
+        ushort LanguageId,
+        ushort NameId,
+        string Value,
+        Encoding Encoding
+    );
 
     private static byte[] BuildNameTable(params (ushort LanguageId, string Value)[] records)
     {
-        return BuildNameTable(records
-            .Select(record => Record(FontFamilyNameId, record.LanguageId, record.Value))
-            .ToArray());
+        return BuildNameTable(
+            records.Select(record => Record(FontFamilyNameId, record.LanguageId, record.Value)).ToArray()
+        );
     }
 
     private static byte[] BuildNameTable(params NameRecord[] records)

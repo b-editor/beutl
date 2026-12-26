@@ -79,7 +79,8 @@ public class LayerAttributeServiceTests
             _service.SetAudioMuted(_scene, 2, true);
             _service.SetAudioMuted(_scene, 2, false);
             bool kept = _scene.Layers.Contains(layer);
-            if (!kept) _scene.Layers.Add(layer);
+            if (!kept)
+                _scene.Layers.Add(layer);
             return kept;
         }
 
@@ -146,7 +147,12 @@ public class LayerAttributeServiceTests
     public void SetColor_NoChange_DoesNotCommit()
     {
         var color = Color.FromArgb(255, 50, 60, 70);
-        var existing = new TimelineLayer { Name = { Value = "L" }, ZIndex = { Value = 4 }, Color = { Value = color } };
+        var existing = new TimelineLayer
+        {
+            Name = { Value = "L" },
+            ZIndex = { Value = 4 },
+            Color = { Value = color },
+        };
         _scene.Layers.Add(existing);
         int before = _history.UndoCount;
 
@@ -199,7 +205,12 @@ public class LayerAttributeServiceTests
     public void SetName_Clearing_PrunesOnlyAModelLeftWithDefaults()
     {
         var namedOnly = new TimelineLayer { Name = { Value = "Text" }, ZIndex = { Value = 1 } };
-        var muted = new TimelineLayer { Name = { Value = "Music" }, ZIndex = { Value = 2 }, IsAudioMuted = { Value = true } };
+        var muted = new TimelineLayer
+        {
+            Name = { Value = "Music" },
+            ZIndex = { Value = 2 },
+            IsAudioMuted = { Value = true },
+        };
         _scene.Layers.Add(namedOnly);
         _scene.Layers.Add(muted);
         _history.Commit("Setup");

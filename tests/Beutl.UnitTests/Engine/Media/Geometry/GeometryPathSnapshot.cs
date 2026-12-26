@@ -23,17 +23,19 @@ internal static class GeometryPathSnapshot
         do
         {
             verb = iterator.Next(points);
-            elements.Add(verb switch
-            {
-                SKPathVerb.Move => $"[{index}] Move {points[0]}",
-                SKPathVerb.Line => $"[{index}] Line {points[0]} {points[1]}",
-                SKPathVerb.Quad => $"[{index}] Quad {points[0]} {points[1]} {points[2]}",
-                SKPathVerb.Conic =>
-                    $"[{index}] Conic {points[0]} {points[1]} {points[2]} w={iterator.ConicWeight()}",
-                SKPathVerb.Cubic => $"[{index}] Cubic {points[0]} {points[1]} {points[2]} {points[3]}",
-                SKPathVerb.Close => $"[{index}] Close",
-                _ => $"[{index}] Done",
-            });
+            elements.Add(
+                verb switch
+                {
+                    SKPathVerb.Move => $"[{index}] Move {points[0]}",
+                    SKPathVerb.Line => $"[{index}] Line {points[0]} {points[1]}",
+                    SKPathVerb.Quad => $"[{index}] Quad {points[0]} {points[1]} {points[2]}",
+                    SKPathVerb.Conic =>
+                        $"[{index}] Conic {points[0]} {points[1]} {points[2]} w={iterator.ConicWeight()}",
+                    SKPathVerb.Cubic => $"[{index}] Cubic {points[0]} {points[1]} {points[2]} {points[3]}",
+                    SKPathVerb.Close => $"[{index}] Close",
+                    _ => $"[{index}] Done",
+                }
+            );
             index++;
         } while (verb != SKPathVerb.Done);
 

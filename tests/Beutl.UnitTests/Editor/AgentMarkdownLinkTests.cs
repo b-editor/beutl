@@ -20,8 +20,16 @@ public sealed class AgentMarkdownLinkTests
     [TestCase("01%3A02.50", 62.5)]
     public void ParsesSceneRelativeSecondsAndTimecodes(string value, double seconds)
     {
-        Assert.That(Parse($"beutl://time/{value}?scene={Scene}"), Is.EqualTo(new AgentMarkdownLink(
-            AgentMarkdownLinkKind.Time, SceneId: Guid.Parse(Scene), Time: MediaTime.FromSeconds(seconds))));
+        Assert.That(
+            Parse($"beutl://time/{value}?scene={Scene}"),
+            Is.EqualTo(
+                new AgentMarkdownLink(
+                    AgentMarkdownLinkKind.Time,
+                    SceneId: Guid.Parse(Scene),
+                    Time: MediaTime.FromSeconds(seconds)
+                )
+            )
+        );
     }
 
     [Test]
@@ -29,13 +37,43 @@ public sealed class AgentMarkdownLinkTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(Parse($"beutl://element/{Element}"), Is.EqualTo(new AgentMarkdownLink(AgentMarkdownLinkKind.Element, Guid.Parse(Element))));
-            Assert.That(Parse($"beutl://element/{Element}?scene={Scene}&time=2.25s"), Is.EqualTo(new AgentMarkdownLink(
-                AgentMarkdownLinkKind.Element, Guid.Parse(Element), Guid.Parse(Scene), Time: MediaTime.FromSeconds(2.25))));
-            Assert.That(Parse($"beutl://object/{Object}?element={Element}&scene={Scene}&property=%57idth"), Is.EqualTo(new AgentMarkdownLink(
-                AgentMarkdownLinkKind.Object, Guid.Parse(Object), Guid.Parse(Scene), Guid.Parse(Element), PropertyName: "Width")));
-            Assert.That(Parse($"beutl://scene/{Scene}?time=00:01.1"), Is.EqualTo(new AgentMarkdownLink(
-                AgentMarkdownLinkKind.Scene, SceneId: Guid.Parse(Scene), Time: MediaTime.FromSeconds(1.1))));
+            Assert.That(
+                Parse($"beutl://element/{Element}"),
+                Is.EqualTo(new AgentMarkdownLink(AgentMarkdownLinkKind.Element, Guid.Parse(Element)))
+            );
+            Assert.That(
+                Parse($"beutl://element/{Element}?scene={Scene}&time=2.25s"),
+                Is.EqualTo(
+                    new AgentMarkdownLink(
+                        AgentMarkdownLinkKind.Element,
+                        Guid.Parse(Element),
+                        Guid.Parse(Scene),
+                        Time: MediaTime.FromSeconds(2.25)
+                    )
+                )
+            );
+            Assert.That(
+                Parse($"beutl://object/{Object}?element={Element}&scene={Scene}&property=%57idth"),
+                Is.EqualTo(
+                    new AgentMarkdownLink(
+                        AgentMarkdownLinkKind.Object,
+                        Guid.Parse(Object),
+                        Guid.Parse(Scene),
+                        Guid.Parse(Element),
+                        PropertyName: "Width"
+                    )
+                )
+            );
+            Assert.That(
+                Parse($"beutl://scene/{Scene}?time=00:01.1"),
+                Is.EqualTo(
+                    new AgentMarkdownLink(
+                        AgentMarkdownLinkKind.Scene,
+                        SceneId: Guid.Parse(Scene),
+                        Time: MediaTime.FromSeconds(1.1)
+                    )
+                )
+            );
         });
     }
 
@@ -59,8 +97,8 @@ public sealed class AgentMarkdownLinkTests
     [TestCase("beutl://element/not-a-guid")]
     [TestCase("beutl://scene/" + Scene + "?time=broken")]
     [TestCase("beutl://object/" + Object + "?element=nope")]
-    public void RejectsUnsupportedOrMalformedDestinations(string destination)
-        => Assert.That(Parse(destination), Is.Null);
+    public void RejectsUnsupportedOrMalformedDestinations(string destination) =>
+        Assert.That(Parse(destination), Is.Null);
 
     [Test]
     public void ResolvesLocalUrisAndProjectRelativeDestinations()
@@ -73,13 +111,24 @@ public sealed class AgentMarkdownLinkTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(directory.Resolve("media/clip%20notes.txt"), Is.EqualTo(new AgentMarkdownLocalPath(file, false)));
+            Assert.That(
+                directory.Resolve("media/clip%20notes.txt"),
+                Is.EqualTo(new AgentMarkdownLocalPath(file, false))
+            );
             Assert.That(directory.Resolve(absoluteUri), Is.EqualTo(new AgentMarkdownLocalPath(file, false)));
             Assert.That(directory.Resolve(file), Is.EqualTo(new AgentMarkdownLocalPath(file, false)));
             Assert.That(directory.Resolve(bareAbsolute), Is.EqualTo(new AgentMarkdownLocalPath(file, false)));
             Assert.That(directory.Resolve(outsideFile), Is.EqualTo(new AgentMarkdownLocalPath(outsideFile, false)));
-            Assert.That(directory.Resolve("media/"), Is.EqualTo(new AgentMarkdownLocalPath(Path.Combine(directory.Root, "media") + Path.DirectorySeparatorChar, true))
-                .Or.EqualTo(new AgentMarkdownLocalPath(Path.Combine(directory.Root, "media"), true)));
+            Assert.That(
+                directory.Resolve("media/"),
+                Is.EqualTo(
+                        new AgentMarkdownLocalPath(
+                            Path.Combine(directory.Root, "media") + Path.DirectorySeparatorChar,
+                            true
+                        )
+                    )
+                    .Or.EqualTo(new AgentMarkdownLocalPath(Path.Combine(directory.Root, "media"), true))
+            );
             Assert.That(directory.Resolve("missing.txt"), Is.Null);
             Assert.That(directory.Resolve("../outside.txt"), Is.Null);
             Assert.That(directory.Resolve("media/%2e%2e/%2e%2e/outside.txt"), Is.Null);
@@ -110,8 +159,8 @@ public sealed class AgentMarkdownLinkTests
         }
     }
 
-    private static AgentMarkdownLink? Parse(string destination)
-        => AgentMarkdownLink.Parse(new Uri(destination, UriKind.RelativeOrAbsolute));
+    private static AgentMarkdownLink? Parse(string destination) =>
+        AgentMarkdownLink.Parse(new Uri(destination, UriKind.RelativeOrAbsolute));
 
     private sealed class TemporaryProject : IDisposable
     {
@@ -126,8 +175,8 @@ public sealed class AgentMarkdownLinkTests
 
         public string Root => Path.Combine(_directory.FullName, "project");
 
-        public AgentMarkdownLocalPath? Resolve(string destination)
-            => Parse(destination)?.LocalPath is { } path ? AgentMarkdownLocalPath.Resolve(path, Root) : null;
+        public AgentMarkdownLocalPath? Resolve(string destination) =>
+            Parse(destination)?.LocalPath is { } path ? AgentMarkdownLocalPath.Resolve(path, Root) : null;
 
         public void Dispose() => _directory.Delete(recursive: true);
     }

@@ -40,10 +40,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     private CancellationTokenSource? _remoteOperationCancellation;
     private int _remoteOperationUserCancellation;
     private RemoteMutationLease? _remoteMutationOwner;
-    private TaskCompletionSource _remoteOperationCompletion =
-        CompletedCompletion();
-    private TaskCompletionSource _configureRemoteCompletion =
-        CompletedCompletion();
+    private TaskCompletionSource _remoteOperationCompletion = CompletedCompletion();
+    private TaskCompletionSource _configureRemoteCompletion = CompletedCompletion();
     private int _serviceRevision;
     private int _statusRefreshRevision;
     private long _lastStatusSequence;
@@ -60,29 +58,24 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     private static TaskCompletionSource CompletedCompletion()
     {
-        var completion = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         completion.TrySetResult();
         return completion;
     }
 
-    public VersionControlTabViewModel(
-        ToolTabExtension extension,
-        IEditorContext editorContext)
+    public VersionControlTabViewModel(ToolTabExtension extension, IEditorContext editorContext)
         : this(
             extension,
             editorContext,
-            editorContext.GetService(
-                    typeof(IReadOnlyReactiveProperty<IProjectVersionControlService?>))
+            editorContext.GetService(typeof(IReadOnlyReactiveProperty<IProjectVersionControlService?>))
                 as IReadOnlyReactiveProperty<IProjectVersionControlService?>
                 ?? throw new InvalidOperationException(
-                    "The editor context does not provide the version-control service observable."),
-            editorContext.GetService(typeof(IProjectVersionControlCoordinator))
-                as IProjectVersionControlCoordinator,
+                    "The editor context does not provide the version-control service observable."
+                ),
+            editorContext.GetService(typeof(IProjectVersionControlCoordinator)) as IProjectVersionControlCoordinator,
             VersionControlUiThread.Post,
-            timeProvider: null)
-    {
-    }
+            timeProvider: null
+        ) { }
 
     internal VersionControlTabViewModel(
         ToolTabExtension extension,
@@ -90,7 +83,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         IReadOnlyReactiveProperty<IProjectVersionControlService?> serviceSource,
         IProjectVersionControlCoordinator? versionControlCoordinator,
         Action<Action> postToUi,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null
+    )
     {
         Extension = extension;
         _editorContext = editorContext;
@@ -100,82 +94,58 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         _postToUi = postToUi;
         _relativeTimeFormatter = new VersionControlRelativeTimeFormatter(timeProvider ?? TimeProvider.System);
 
-        IsTracked = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        IsGitAvailable = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        IsUnavailable = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        IsConflicted = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        IsDetachedHead = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        HasBlockingGuidance = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        HasRecoverableLock = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        StaleLockGuidance = new ReactivePropertySlim<string>(string.Empty)
-            .DisposeWith(_disposables);
-        DirtySummary = new ReactivePropertySlim<string>()
-            .DisposeWith(_disposables);
-        StatusMessage = new ReactivePropertySlim<string>(string.Empty)
-            .DisposeWith(_disposables);
-        IsLoading = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        HasMoreHistory = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        IsHistoryEmpty = new ReactivePropertySlim<bool>(true)
-            .DisposeWith(_disposables);
-        _showingDetail = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        ShowingDetail = _showingDetail
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
-        SelectedCommit = new ReactivePropertySlim<VersionControlCommitViewModel?>()
-            .DisposeWith(_disposables);
+        IsTracked = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsGitAvailable = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsUnavailable = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsConflicted = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsDetachedHead = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        HasBlockingGuidance = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        HasRecoverableLock = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        StaleLockGuidance = new ReactivePropertySlim<string>(string.Empty).DisposeWith(_disposables);
+        DirtySummary = new ReactivePropertySlim<string>().DisposeWith(_disposables);
+        StatusMessage = new ReactivePropertySlim<string>(string.Empty).DisposeWith(_disposables);
+        IsLoading = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        HasMoreHistory = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsHistoryEmpty = new ReactivePropertySlim<bool>(true).DisposeWith(_disposables);
+        _showingDetail = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        ShowingDetail = _showingDetail.ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        SelectedCommit = new ReactivePropertySlim<VersionControlCommitViewModel?>().DisposeWith(_disposables);
         HasSelectedCommit = SelectedCommit
             .Select(static commit => commit is not null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        CommitMessage = new ReactivePropertySlim<string>()
-            .DisposeWith(_disposables);
-        RemoteUrl = new ReactivePropertySlim<string>()
-            .DisposeWith(_disposables);
-        HasRemote = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
+        CommitMessage = new ReactivePropertySlim<string>().DisposeWith(_disposables);
+        RemoteUrl = new ReactivePropertySlim<string>().DisposeWith(_disposables);
+        HasRemote = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         HostedRepositoryId = new ReactivePropertySlim<string?>().DisposeWith(_disposables);
-        IsHostedGitRemote = HostedRepositoryId.Select(static id => id is not null)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        IsHostedGitRemote = HostedRepositoryId
+            .Select(static id => id is not null)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         OpenOnWebCommand = new AsyncReactiveCommand(IsHostedGitRemote.AsObservable())
             .WithSubscribe(() => RunCommandAsync(() => OpenOnWebAsync(), nameof(OpenOnWebCommand)))
             .DisposeWith(_disposables);
-        RemoteProgress = new ReactivePropertySlim<VersionControlRemoteProgress>(new(string.Empty))
-            .DisposeWith(_disposables);
-        IsRemoteOperationRunning = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        _isConfiguringRemote = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        IsNestedRepository = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        RepositoryScopeText = new ReactivePropertySlim<string>(string.Empty)
-            .DisposeWith(_disposables);
-        PendingRepositoryAdoption = new ReactivePropertySlim<RepositoryAdoptionRequest?>()
-            .DisposeWith(_disposables);
+        RemoteProgress = new ReactivePropertySlim<VersionControlRemoteProgress>(new(string.Empty)).DisposeWith(
+            _disposables
+        );
+        IsRemoteOperationRunning = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        _isConfiguringRemote = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsNestedRepository = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        RepositoryScopeText = new ReactivePropertySlim<string>(string.Empty).DisposeWith(_disposables);
+        PendingRepositoryAdoption = new ReactivePropertySlim<RepositoryAdoptionRequest?>().DisposeWith(_disposables);
         HasPendingRepositoryAdoption = PendingRepositoryAdoption
             .Select(static request => request is not null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        CanEnableVersionControl = IsGitAvailable.CombineLatest(
-                IsTracked, HasPendingRepositoryAdoption,
-                static (available, tracked, pendingAdoption) => available && !tracked && !pendingAdoption)
+        CanEnableVersionControl = IsGitAvailable
+            .CombineLatest(IsTracked, HasPendingRepositoryAdoption, static (available, tracked, pendingAdoption) =>
+                available && !tracked && !pendingAdoption
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        IsEnablingVersionControl = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
+        IsEnablingVersionControl = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         EnableActionLabel = IsEnablingVersionControl
-            .Select(static enabling => enabling
-                ? Strings.VersionControl_Enabling
-                : Strings.VersionControl_Enable)
+            .Select(static enabling => enabling ? Strings.VersionControl_Enabling : Strings.VersionControl_Enable)
             .ToReadOnlyReactivePropertySlim(Strings.VersionControl_Enable)!
             .DisposeWith(_disposables);
 
@@ -192,9 +162,7 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             .WithSubscribe(() => PendingRepositoryAdoption.Value?.Respond(false))
             .DisposeWith(_disposables);
         EnableVersionControlCommand = new AsyncReactiveCommand(CanEnableVersionControl)
-            .WithSubscribe(() => RunCommandAsync(
-                EnableVersionControlAsync,
-                nameof(EnableVersionControlCommand)))
+            .WithSubscribe(() => RunCommandAsync(EnableVersionControlAsync, nameof(EnableVersionControlCommand)))
             .DisposeWith(_disposables);
         // AsyncReactiveCommand rewrites a writable property it is given as its busy flag, so this
         // command gets AsObservable().
@@ -203,9 +171,11 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             .DisposeWith(_disposables);
         IObservable<bool> canMutate = ObserveCanMutate();
         CommitCommand = new AsyncReactiveCommand(
-                canMutate.CombineLatest(
-                    CommitMessage.Select(static message => !string.IsNullOrWhiteSpace(message)),
-                    static (canRun, hasMessage) => canRun && hasMessage))
+            canMutate.CombineLatest(
+                CommitMessage.Select(static message => !string.IsNullOrWhiteSpace(message)),
+                static (canRun, hasMessage) => canRun && hasMessage
+            )
+        )
             .WithSubscribe(CommitManualAsync)
             .DisposeWith(_disposables);
         IObservable<bool> canUpdateRemote = ObserveCanUpdateRemote();
@@ -214,37 +184,35 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             .WithSubscribe(SetRemoteAsync)
             .DisposeWith(_disposables);
         PublishBranchCommand = new AsyncReactiveCommand(
-                canUpdateRemote.CombineLatest(
-                    HasRemote,
-                    static (canRun, hasRemote) => canRun && !hasRemote))
+            canUpdateRemote.CombineLatest(HasRemote, static (canRun, hasRemote) => canRun && !hasRemote)
+        )
             .WithSubscribe(PublishBranchAsync)
             .DisposeWith(_disposables);
         IObservable<bool> canRunRemoteOperation = canMutate.CombineLatest(
             HasRemote,
             IsRemoteOperationRunning,
-            static (canRun, hasRemote, isRunning) => canRun && hasRemote && !isRunning);
+            static (canRun, hasRemote, isRunning) => canRun && hasRemote && !isRunning
+        );
         PushCommand = new AsyncReactiveCommand(
-                canUpdateRemote.CombineLatest(
-                    HasRemote,
-                    static (canRun, hasRemote) => canRun && hasRemote))
+            canUpdateRemote.CombineLatest(HasRemote, static (canRun, hasRemote) => canRun && hasRemote)
+        )
             .WithSubscribe(PushAsync)
             .DisposeWith(_disposables);
-        PruneLocalLfsCommand = new AsyncReactiveCommand(canRunRemoteOperation.CombineLatest(
-                IsNestedRepository, static (canRun, nested) => canRun && !nested))
+        PruneLocalLfsCommand = new AsyncReactiveCommand(
+            canRunRemoteOperation.CombineLatest(IsNestedRepository, static (canRun, nested) => canRun && !nested)
+        )
             .WithSubscribe(PruneLocalLfsAsync)
             .DisposeWith(_disposables);
         PullCommand = new AsyncReactiveCommand(canRunRemoteOperation)
             .WithSubscribe(PullAsync)
             .DisposeWith(_disposables);
         // Combining works without a remote too, and like the remote operations it waits for one to end.
-        CanCombineHistory = canMutate.CombineLatest(
-                IsRemoteOperationRunning,
-                static (canRun, isRunning) => canRun && !isRunning)
+        CanCombineHistory = canMutate
+            .CombineLatest(IsRemoteOperationRunning, static (canRun, isRunning) => canRun && !isRunning)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        ShowLoadMore = HasMoreHistory.CombineLatest(
-                IsCombining,
-                static (hasMore, combining) => hasMore && !combining)
+        ShowLoadMore = HasMoreHistory
+            .CombineLatest(IsCombining, static (hasMore, combining) => hasMore && !combining)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         ConfirmCombineCommand = new AsyncReactiveCommand(CanConfirmCombine.AsObservable())
@@ -252,7 +220,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             .DisposeWith(_disposables);
         // A running combine cannot be left: its bar shows the progress until it finishes.
         CancelCombineCommand = new ReactiveCommandSlim(
-                IsCombining.CombineLatest(IsCombineRunning, static (combining, running) => combining && !running))
+            IsCombining.CombineLatest(IsCombineRunning, static (combining, running) => combining && !running)
+        )
             .WithSubscribe(CancelCombine)
             .DisposeWith(_disposables);
         // Another version-control operation starting leaves the mode; the combine's own does not.
@@ -268,25 +237,16 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         CombineSummaryText.DisposeWith(_disposables);
         CombineTagsText.DisposeWith(_disposables);
         CanConfirmCombine.DisposeWith(_disposables);
-        CancelRemoteOperationCommand = new ReactiveCommandSlim(
-                IsRemoteOperationRunning)
+        CancelRemoteOperationCommand = new ReactiveCommandSlim(IsRemoteOperationRunning)
             .WithSubscribe(CancelRemoteOperation)
             .DisposeWith(_disposables);
-        _disabledPrimaryActionCommand = new ReactiveCommandSlim(Observable.Return(false))
-            .DisposeWith(_disposables);
+        _disabledPrimaryActionCommand = new ReactiveCommandSlim(Observable.Return(false)).DisposeWith(_disposables);
         _primaryAction = new ReactivePropertySlim<VersionControlPrimaryAction>(
-                new(
-                    Strings.VersionControl_UpToDate,
-                    _disabledPrimaryActionCommand))
-            .DisposeWith(_disposables);
-        PrimaryAction = _primaryAction
-            .ToReadOnlyReactivePropertySlim(_primaryAction.Value)!
-            .DisposeWith(_disposables);
-        _isPrimaryActionEnabled = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        IsPrimaryActionEnabled = _isPrimaryActionEnabled
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
+            new(Strings.VersionControl_UpToDate, _disabledPrimaryActionCommand)
+        ).DisposeWith(_disposables);
+        PrimaryAction = _primaryAction.ToReadOnlyReactivePropertySlim(_primaryAction.Value)!.DisposeWith(_disposables);
+        _isPrimaryActionEnabled = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsPrimaryActionEnabled = _isPrimaryActionEnabled.ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         InvokePrimaryActionCommand = new ReactiveCommandSlim()
             .WithSubscribe(InvokePrimaryAction)
             .DisposeWith(_disposables);
@@ -304,8 +264,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             HasBlockingGuidance,
             IsRemoteOperationRunning,
             _isConfiguringRemote,
-            static (tracked, blocked, isRunning, isConfiguring) =>
-                tracked && !blocked && !isRunning && !isConfiguring);
+            static (tracked, blocked, isRunning, isConfiguring) => tracked && !blocked && !isRunning && !isConfiguring
+        );
     }
 
     // Pushing and publishing leave the worktree and the index alone, so, as with plain Git, an
@@ -321,10 +281,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             IsRemoteOperationRunning,
             _isConfiguringRemote,
             static (tracked, blocked, conflicted, detached, unavailable, isRunning, isConfiguring) =>
-                tracked
-                && (!blocked || (conflicted && !detached && !unavailable))
-                && !isRunning
-                && !isConfiguring);
+                tracked && (!blocked || (conflicted && !detached && !unavailable)) && !isRunning && !isConfiguring
+        );
     }
 
     // Configuring the remote needs no branch, so neither a conflict nor a detached HEAD blocks it.
@@ -335,14 +293,16 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             IsRemoteOperationRunning,
             _isConfiguringRemote,
             static (tracked, unavailable, isRunning, isConfiguring) =>
-                tracked && !unavailable && !isRunning && !isConfiguring);
+                tracked && !unavailable && !isRunning && !isConfiguring
+        );
     }
 
     [MemberNotNull(
         nameof(RequestBranchNameAsync),
         nameof(ShowRemoteResultAsync),
         nameof(RequestEnableVersionControlAsync),
-        nameof(LaunchUriAsync))]
+        nameof(LaunchUriAsync)
+    )]
     private void SetDefaultInteractionHandlers()
     {
         RequestBranchNameAsync = static _ => Task.FromResult<string?>(null);
@@ -353,12 +313,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     private void ObservePrimaryActionInputs()
     {
-        IsRemoteOperationRunning
-            .Subscribe(_ => UpdatePrimaryAction())
-            .DisposeWith(_disposables);
-        HasRemote
-            .Subscribe(_ => UpdatePrimaryAction())
-            .DisposeWith(_disposables);
+        IsRemoteOperationRunning.Subscribe(_ => UpdatePrimaryAction()).DisposeWith(_disposables);
+        HasRemote.Subscribe(_ => UpdatePrimaryAction()).DisposeWith(_disposables);
     }
 
     private void ObserveRepositoryAdoption()
@@ -373,7 +329,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     [MemberNotNull(nameof(Initialization))]
     private void BindServiceSource(
         IReadOnlyReactiveProperty<IProjectVersionControlService?> serviceSource,
-        IProjectVersionControlService? service)
+        IProjectVersionControlService? service
+    )
     {
         Initialization = RebindServiceAsync(service);
         serviceSource
@@ -393,7 +350,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             ? string.Format(
                 CultureInfo.CurrentCulture,
                 Strings.VersionControl_EnclosingRepositoryScopeFormat,
-                repository.RepoRoot)
+                repository.RepoRoot
+            )
             : string.Empty;
     }
 
@@ -401,8 +359,7 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
 
-    public IReadOnlyReactiveProperty<string> Header { get; }
-        = new ReactivePropertySlim<string>(Strings.VersionControl);
+    public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>(Strings.VersionControl);
 
     public ReactivePropertySlim<bool> IsTracked { get; }
 
@@ -525,13 +482,9 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         return _editorContext.GetService(serviceType);
     }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
     internal event EventHandler? Disposed;
 
@@ -562,8 +515,7 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         TryCancel(Volatile.Read(ref _remoteOperationCancellation));
         if (_observedPrimaryActionCommand is not null)
         {
-            _observedPrimaryActionCommand.CanExecuteChanged -=
-                OnPrimaryActionCanExecuteChanged;
+            _observedPrimaryActionCommand.CanExecuteChanged -= OnPrimaryActionCanExecuteChanged;
             _observedPrimaryActionCommand = null;
         }
 

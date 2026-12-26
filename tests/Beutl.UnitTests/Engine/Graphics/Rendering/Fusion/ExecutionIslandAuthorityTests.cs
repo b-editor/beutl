@@ -33,8 +33,7 @@ public sealed class ExecutionIslandAuthorityTests
             Assert.Multiple(() =>
             {
                 Assert.That(result.Bitmap, Is.Not.Null);
-                Assert.That(FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(result.Bitmap!),
-                    Is.GreaterThan(1));
+                Assert.That(FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(result.Bitmap!), Is.GreaterThan(1));
                 Assert.That(renderer.LastExecutionStatistics.ShaderRunExecutions, Is.EqualTo(1));
                 Assert.That(renderer.LastExecutionStatistics.ShaderStageExecutions, Is.EqualTo(2));
                 Assert.That(renderer.LastExecutionStatistics.FusedShaderRunExecutions, Is.EqualTo(1));
@@ -63,8 +62,11 @@ public sealed class ExecutionIslandAuthorityTests
             Assert.Multiple(() =>
             {
                 Assert.That(renderer.LastExecutionStatistics.Synchronizations, Is.Zero);
-                Assert.That(observed, Is.Empty,
-                    "A same-backend compiled run must not hide synchronization behind canvas disposal or blits.");
+                Assert.That(
+                    observed,
+                    Is.Empty,
+                    "A same-backend compiled run must not hide synchronization behind canvas disposal or blits."
+                );
             });
         });
     }
@@ -78,11 +80,14 @@ public sealed class ExecutionIslandAuthorityTests
         {
             Assert.That(compiled.ExecutionPlan.ShaderRuns, Is.Empty);
             Assert.That(compiled.ExecutionPlan.Islands, Has.Exactly(1).Items);
-            Assert.That(compiled.ExecutionPlan.TryGetMembership(
+            Assert.That(
+                compiled.ExecutionPlan.TryGetMembership(
                     compiled.Graph,
                     opacity,
-                    out ExecutionIslandMembership membership),
-                Is.True);
+                    out ExecutionIslandMembership membership
+                ),
+                Is.True
+            );
             Assert.That(membership.Island.ShaderRun, Is.Null);
         });
     }
@@ -103,12 +108,14 @@ public sealed class ExecutionIslandAuthorityTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(result.Bitmap!),
-                    Is.GreaterThan(1));
+                Assert.That(FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(result.Bitmap!), Is.GreaterThan(1));
                 Assert.That(renderer.LastExecutionStatistics.ShaderRunExecutions, Is.Zero);
                 Assert.That(renderer.LastExecutionStatistics.ShaderStageExecutions, Is.Zero);
-                Assert.That(maximumDifference, Is.LessThan(0.002),
-                    "Semantic opacity replay must scale every premultiplied channel and alpha by 0.625.");
+                Assert.That(
+                    maximumDifference,
+                    Is.LessThan(0.002),
+                    "Semantic opacity replay must scale every premultiplied channel and alpha by 0.625."
+                );
             });
         });
     }
@@ -141,12 +148,12 @@ public sealed class ExecutionIslandAuthorityTests
             using FusionBoundaryExecutionResult result = FusionBoundaryExecutionTestSupport.Execute(
                 node,
                 s_bounds,
-                FusionMode.Enabled);
+                FusionMode.Enabled
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(result.Bitmap),
-                    Is.GreaterThan(1));
+                Assert.That(FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(result.Bitmap), Is.GreaterThan(1));
                 Assert.That(result.Statistics.Synchronizations, Is.EqualTo(1));
             });
         });
@@ -162,7 +169,8 @@ public sealed class ExecutionIslandAuthorityTests
 
         Assert.That(
             () => ledger.Begin(interior),
-            Throws.InvalidOperationException.With.Message.Contains("non-terminal"));
+            Throws.InvalidOperationException.With.Message.Contains("non-terminal")
+        );
     }
 
     [Test]
@@ -178,7 +186,8 @@ public sealed class ExecutionIslandAuthorityTests
 
         Assert.That(
             () => ledger.Begin(output),
-            Throws.InvalidOperationException.With.Message.Contains("more than once"));
+            Throws.InvalidOperationException.With.Message.Contains("more than once")
+        );
     }
 
     [Test]
@@ -191,24 +200,17 @@ public sealed class ExecutionIslandAuthorityTests
 
         Assert.That(
             () => ledger.Begin(run.GetOutput(compiled.Graph)),
-            Throws.InvalidOperationException.With.Message.Contains("not assigned"));
+            Throws.InvalidOperationException.With.Message.Contains("not assigned")
+        );
     }
 
     [Test]
     public void Plan_RejectsOneFragmentAssignedToMultipleIslands()
     {
         Assert.That(
-            () => new ExecutionIslandPlan(
-            1,
-            [
-                new ExecutionIsland(
-                    0,
-                    [0]),
-                new ExecutionIsland(
-                    1,
-                    [0]),
-            ]),
-            Throws.ArgumentException.With.Message.Contains("more than one execution island"));
+            () => new ExecutionIslandPlan(1, [new ExecutionIsland(0, [0]), new ExecutionIsland(1, [0])]),
+            Throws.ArgumentException.With.Message.Contains("more than one execution island")
+        );
     }
 
     [Test]
@@ -222,7 +224,8 @@ public sealed class ExecutionIslandAuthorityTests
 
         Assert.That(
             () => ledger.ValidateCompleted(),
-            Throws.InvalidOperationException.With.Message.Contains("must complete"));
+            Throws.InvalidOperationException.With.Message.Contains("must complete")
+        );
     }
 
     [Test]
@@ -237,11 +240,10 @@ public sealed class ExecutionIslandAuthorityTests
                 Fragment(RenderFragmentKind.MaterializedInput, s_bounds, EffectiveScale.At(1), payload: null),
                 Fragment(RenderFragmentKind.Geometry, s_bounds, EffectiveScale.At(1), payload: null),
             ],
-            []);
+            []
+        );
 
-        Assert.That(
-            fixture.Plan.TryGetMembership(fixture.Graph, otherGraph.Fragments[3], out _),
-            Is.False);
+        Assert.That(fixture.Plan.TryGetMembership(fixture.Graph, otherGraph.Fragments[3], out _), Is.False);
     }
 
     [Test]
@@ -263,117 +265,120 @@ public sealed class ExecutionIslandAuthorityTests
         });
     }
 
-    private static CompiledRenderRequest CompileTerminalOpacity()
-        => CompileGraph(
+    private static CompiledRenderRequest CompileTerminalOpacity() =>
+        CompileGraph(
             new RenderRequestOptions(
                 RenderIntent.Preview,
                 RenderRequestPurpose.Frame,
                 targetDomain: s_bounds,
                 cachePolicy: RenderCacheOptions.Disabled,
-                fusionMode: FusionMode.Enabled),
+                fusionMode: FusionMode.Enabled
+            ),
             requestId =>
             {
                 RenderFragmentReference source = Fragment(
                     RenderFragmentKind.MaterializedInput,
                     s_bounds,
                     EffectiveScale.At(1),
-                    payload: null);
+                    payload: null
+                );
                 ShaderDescription shader = ShaderDescription.CurrentPixel(
-                    "half4 apply(half4 color) { return half4(color.bgr, color.a); }");
+                    "half4 apply(half4 color) { return half4(color.bgr, color.a); }"
+                );
                 RenderFragmentReference stage = Fragment(
                     RenderFragmentKind.Shader,
                     s_bounds,
                     EffectiveScale.Unbounded,
                     new ShaderRenderFragmentPayload(shader),
-                    source);
+                    source
+                );
                 RenderFragmentReference opacity = Fragment(
                     RenderFragmentKind.Opacity,
                     s_bounds,
                     EffectiveScale.Unbounded,
-                    new OpacityRenderFragmentPayload(
-                        0.625f,
-                        OpacityRenderNode.CreateFusionDescription(0.625f)),
-                    stage);
+                    new OpacityRenderFragmentPayload(0.625f, OpacityRenderNode.CreateFusionDescription(0.625f)),
+                    stage
+                );
                 return BuildGraph(requestId, [source, stage, opacity], [opacity]);
-            });
+            }
+        );
 
-    private static CompiledRenderRequest CompileOpacityOnly()
-        => CompileGraph(
+    private static CompiledRenderRequest CompileOpacityOnly() =>
+        CompileGraph(
             new RenderRequestOptions(
                 RenderIntent.Preview,
                 RenderRequestPurpose.Frame,
                 targetDomain: s_bounds,
                 cachePolicy: RenderCacheOptions.Disabled,
-                fusionMode: FusionMode.Enabled),
+                fusionMode: FusionMode.Enabled
+            ),
             requestId =>
             {
                 RenderFragmentReference source = Fragment(
                     RenderFragmentKind.MaterializedInput,
                     s_bounds,
                     EffectiveScale.At(1),
-                    payload: null);
+                    payload: null
+                );
                 RenderFragmentReference opacity = Fragment(
                     RenderFragmentKind.Opacity,
                     s_bounds,
                     EffectiveScale.At(1),
-                    new OpacityRenderFragmentPayload(
-                        0.625f,
-                        OpacityRenderNode.CreateFusionDescription(0.625f)),
-                    source);
+                    new OpacityRenderFragmentPayload(0.625f, OpacityRenderNode.CreateFusionDescription(0.625f)),
+                    source
+                );
                 return BuildGraph(requestId, [source, opacity], [opacity]);
-            });
+            }
+        );
 
     private static (
         RecordedRenderGraph Graph,
         ExecutionIslandPlan Plan,
         RenderFragmentReference First,
-        RenderFragmentReference Second) CreateReversePublicationFixture()
+        RenderFragmentReference Second
+    ) CreateReversePublicationFixture()
     {
         var requestId = new RenderRequestId(1);
         RenderFragmentReference firstSource = Fragment(
             RenderFragmentKind.MaterializedInput,
             s_bounds,
             EffectiveScale.At(1),
-            payload: null);
+            payload: null
+        );
         RenderFragmentReference first = Fragment(
             RenderFragmentKind.Geometry,
             s_bounds,
             EffectiveScale.At(1),
             payload: null,
-            firstSource);
+            firstSource
+        );
         RenderFragmentReference secondSource = Fragment(
             RenderFragmentKind.MaterializedInput,
             s_bounds,
             EffectiveScale.At(1),
-            payload: null);
+            payload: null
+        );
         RenderFragmentReference second = Fragment(
             RenderFragmentKind.Geometry,
             s_bounds,
             EffectiveScale.At(1),
             payload: null,
-            secondSource);
+            secondSource
+        );
         ImmutableArray<RenderFragmentReference> roots = [second, first];
-        RecordedRenderGraph graph = BuildGraph(
-            requestId,
-            [firstSource, first, secondSource, second],
-            roots);
+        RecordedRenderGraph graph = BuildGraph(requestId, [firstSource, first, secondSource, second], roots);
         var plan = new ExecutionIslandPlan(
             graph.Fragments.Length,
-            [
-                new ExecutionIsland(
-                    0,
-                    [1]),
-                new ExecutionIsland(
-                    1,
-                    [3]),
-            ]);
+            [new ExecutionIsland(0, [1]), new ExecutionIsland(1, [3])]
+        );
         return (graph, plan, first, second);
     }
 
     private sealed class TerminalOpacityNode(RenderTarget source) : RenderNode
     {
         private static readonly ShaderDescription s_shader = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return half4(color.bgr, color.a); }");
+            "half4 apply(half4 color) { return half4(color.bgr, color.a); }"
+        );
 
         public override void Process(RenderNodeContext context)
         {
@@ -416,7 +421,9 @@ public sealed class ExecutionIslandAuthorityTests
                         RenderHitTestContract.AnyInput,
                         RenderValueCardinality.Single,
                         RenderScaleContract.PreserveInputSupply,
-                        inputReadbacks: [RenderInputReadback.All]))
+                        inputReadbacks: [RenderInputReadback.All]
+                    )
+                )
                 : context.Geometry(
                     current,
                     GeometryDescription.Create(
@@ -428,7 +435,9 @@ public sealed class ExecutionIslandAuthorityTests
                         },
                         RenderBoundsContract.Identity,
                         RenderHitTestContract.AnyInput,
-                        requiresReadback: true));
+                        requiresReadback: true
+                    )
+                );
             context.Publish(current);
         }
     }

@@ -62,16 +62,26 @@ public sealed class PuppetPinLinkRowTests
 
         int before = editor.HistoryManager.UndoCount;
         const float next = 0.8f;
-        await TypeComponentAsync(window, linkedEditor, "PART_InnerFirstTextBox", next.ToString(CultureInfo.CurrentCulture));
+        await TypeComponentAsync(
+            window,
+            linkedEditor,
+            "PART_InnerFirstTextBox",
+            next.ToString(CultureInfo.CurrentCulture)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(holder.Position.Value.X, Is.EqualTo(next).Within(0.0001f));
             Assert.That(holder.Position.Value.Y, Is.EqualTo(0.2f).Within(0.0001f));
-            Assert.That(pin.Position.Expression?.ExpressionString,
+            Assert.That(
+                pin.Position.Expression?.ExpressionString,
                 Is.EqualTo(PropertyPaths.GetPropertyCode(holder, holder.Position)),
-                "Editing the linked row leaves the link naming the followed property.");
-            Assert.That(pin.Position.Evaluate(new EvaluationContext(MediaTime.Zero)).X, Is.EqualTo(next).Within(0.0001f));
+                "Editing the linked row leaves the link naming the followed property."
+            );
+            Assert.That(
+                pin.Position.Evaluate(new EvaluationContext(MediaTime.Zero)).X,
+                Is.EqualTo(next).Within(0.0001f)
+            );
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
         });
 
@@ -102,14 +112,18 @@ public sealed class PuppetPinLinkRowTests
             Assert.That(pinRow.ReorderHandle, Is.SameAs(linkedEditor.ReorderHandle));
             Assert.That(menu.EditComponentsInFlyout, Is.True);
             Assert.That(menu.DataContext, Is.SameAs(linkedEditor.DataContext));
-            Assert.That(((PropertyEditorViewModel)menu.DataContext!).LinkedFrom?.PropertyAdapter.GetEngineProperty(),
-                Is.SameAs(pin.Position));
+            Assert.That(
+                ((PropertyEditorViewModel)menu.DataContext!).LinkedFrom?.PropertyAdapter.GetEngineProperty(),
+                Is.SameAs(pin.Position)
+            );
         });
 
         FAMenuFlyout flyout = OpenMenu(menu);
-        FAMenuFlyoutItem removeExpression = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem removeExpression = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "removeExpressionItem");
-        FAMenuFlyoutItem linkToAnother = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem linkToAnother = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "linkToAnotherPropertyItem");
         Assert.Multiple(() =>
         {
@@ -120,7 +134,9 @@ public sealed class PuppetPinLinkRowTests
         flyout.Hide();
         HeadlessTestHelpers.Render(2);
 
-        TextBox xBox = linkedEditor.GetVisualDescendants().OfType<TextBox>()
+        TextBox xBox = linkedEditor
+            .GetVisualDescendants()
+            .OfType<TextBox>()
             .Single(box => box.Name == "PART_InnerFirstTextBox");
         xBox.Focus();
         HeadlessTestHelpers.Settle();
@@ -215,7 +231,9 @@ public sealed class PuppetPinLinkRowTests
 
         int deleteRequests = 0;
         pinRow.DeleteRequested += (_, _) => deleteRequests++;
-        Button deleteButton = ownEditor.GetVisualDescendants().OfType<Button>()
+        Button deleteButton = ownEditor
+            .GetVisualDescendants()
+            .OfType<Button>()
             .First(button => button.Name == "PART_DeleteButton");
         int beforeDelete = editor.HistoryManager.UndoCount;
         deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -248,13 +266,16 @@ public sealed class PuppetPinLinkRowTests
         var list = (ListEditorViewModel<PuppetPin>)pinsEditor.DataContext!;
         int beforeMove = editor.HistoryManager.UndoCount;
         list.MoveItem(0, 1);
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render(2);
-            return effect.Pins[0] == other
-                   && RowWrapperOf(view, pin.Position).PresentedControl is Vector2Editor<float> moved
-                   && moved.Header == "2";
-        }, message: "Reordering should move the linked pin's number to 2.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render(2);
+                return effect.Pins[0] == other
+                    && RowWrapperOf(view, pin.Position).PresentedControl is Vector2Editor<float> moved
+                    && moved.Header == "2";
+            },
+            message: "Reordering should move the linked pin's number to 2."
+        );
 
         PropertyLinkRow pinRow = RowWrapperOf(view, pin.Position);
         var movedEditor = (Vector2Editor<float>)pinRow.PresentedControl;
@@ -271,15 +292,20 @@ public sealed class PuppetPinLinkRowTests
             Assert.That(((PropertyEditor)remainingEditor).Header, Is.EqualTo("1"));
         });
 
-        Button deleteButton = movedEditor.GetVisualDescendants().OfType<Button>()
+        Button deleteButton = movedEditor
+            .GetVisualDescendants()
+            .OfType<Button>()
             .First(button => button.Name == "PART_DeleteButton");
         int beforeDelete = editor.HistoryManager.UndoCount;
         deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render(2);
-            return effect.Pins.Count == 1 && effect.Pins[0] == other;
-        }, message: "The linked pin's delete button should remove it.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render(2);
+                return effect.Pins.Count == 1 && effect.Pins[0] == other;
+            },
+            message: "The linked pin's delete button should remove it."
+        );
 
         Control lastEditor = DisplayedEditorOf(view, other.Position);
         Assert.Multiple(() =>
@@ -300,7 +326,7 @@ public sealed class PuppetPinLinkRowTests
             Content = pinRow,
             Width = 400,
             Height = 200,
-            RequestedThemeVariant = ThemeVariant.Light
+            RequestedThemeVariant = ThemeVariant.Light,
         };
         try
         {
@@ -352,7 +378,7 @@ public sealed class PuppetPinLinkRowTests
             Content = panel,
             Width = 400,
             Height = 200,
-            RequestedThemeVariant = ThemeVariant.Light
+            RequestedThemeVariant = ThemeVariant.Light,
         };
         try
         {
@@ -396,7 +422,9 @@ public sealed class PuppetPinLinkRowTests
             int deleteRequests = 0;
             pinRow.DeleteRequested += (_, _) => deleteRequests++;
             // The text box may bring buttons of its own scroll bars.
-            Button deleteButton = host.GetVisualDescendants().OfType<Button>().Single(button => button is not RepeatButton);
+            Button deleteButton = host.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button is not RepeatButton);
             deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Multiple(() =>
             {
@@ -472,15 +500,19 @@ public sealed class PuppetPinLinkRowTests
             Content = host,
             Width = 400,
             Height = 200,
-            RequestedThemeVariant = ThemeVariant.Light
+            RequestedThemeVariant = ThemeVariant.Light,
         };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(2);
             Assert.That(
-                window.GetVisualDescendants().OfType<ContentPresenter>().Any(presenter => ReferenceEquals(presenter.Content, menu)),
-                Is.True);
+                window
+                    .GetVisualDescendants()
+                    .OfType<ContentPresenter>()
+                    .Any(presenter => ReferenceEquals(presenter.Content, menu)),
+                Is.True
+            );
         }
         finally
         {
@@ -492,7 +524,8 @@ public sealed class PuppetPinLinkRowTests
     {
         PropertyEditorMenu menu = MenuOf(editor);
         FAMenuFlyout flyout = OpenMenu(menu);
-        FAMenuFlyoutItem removeExpression = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem removeExpression = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "removeExpressionItem");
         Assert.That(removeExpression.IsVisible, Is.True);
         Assert.That(removeExpression.IsEnabled, Is.True);
@@ -567,9 +600,18 @@ public sealed class PuppetPinLinkRowTests
     private sealed class PinLinkHost : IDisposable
     {
         private PinLinkHost(
-            Project project, Window window, EditViewModel editor, Element element,
-            RectShape shape, Puppet effect, PuppetPin[] pins, PointHolder holder,
-            ElementPropertyTabViewModel tab, ElementPropertyTabView view, PuppetPinsEditor pinsEditor)
+            Project project,
+            Window window,
+            EditViewModel editor,
+            Element element,
+            RectShape shape,
+            Puppet effect,
+            PuppetPin[] pins,
+            PointHolder holder,
+            ElementPropertyTabViewModel tab,
+            ElementPropertyTabView view,
+            PuppetPinsEditor pinsEditor
+        )
         {
             Project = project;
             Window = window;
@@ -628,33 +670,43 @@ public sealed class PuppetPinLinkRowTests
                 Content = view,
                 Width = 720,
                 Height = 900,
-                RequestedThemeVariant = ThemeVariant.Light
+                RequestedThemeVariant = ThemeVariant.Light,
             };
             try
             {
                 window.Show();
                 HeadlessTestHelpers.Render(3);
-                FilterEffectEditorViewModel group = tab.Items
-                    .SelectMany(item => Flatten(item.Properties, includeGroups: false))
+                FilterEffectEditorViewModel group = tab
+                    .Items.SelectMany(item => Flatten(item.Properties, includeGroups: false))
                     .OfType<FilterEffectEditorViewModel>()
                     .Single(item => ReferenceEquals(item.Value.Value, shape.FilterEffect.Value));
                 group.IsExpanded.Value = true;
                 PuppetPinsEditor? pinsEditor = null;
-                await HeadlessTestHelpers.WaitUntilAsync(() =>
-                {
-                    HeadlessTestHelpers.Render(2);
-                    FilterEffectListItemEditor? row = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
-                        .FirstOrDefault(item => item.DataContext is FilterEffectEditorViewModel vm
-                            && ReferenceEquals(vm.Value.Value, effect));
-                    if (row?.DataContext is not FilterEffectEditorViewModel effectEditor) return false;
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () =>
+                    {
+                        HeadlessTestHelpers.Render(2);
+                        FilterEffectListItemEditor? row = window
+                            .GetVisualDescendants()
+                            .OfType<FilterEffectListItemEditor>()
+                            .FirstOrDefault(item =>
+                                item.DataContext is FilterEffectEditorViewModel vm
+                                && ReferenceEquals(vm.Value.Value, effect)
+                            );
+                        if (row?.DataContext is not FilterEffectEditorViewModel effectEditor)
+                            return false;
 
-                    effectEditor.IsExpanded.Value = true;
-                    pinsEditor = row.GetVisualDescendants().OfType<PuppetPinsEditor>().FirstOrDefault();
-                    return pinsEditor is not null
-                           && pinsEditor.GetVisualDescendants().OfType<PuppetPinItemEditor>().Count() == pinCount
-                           && pinsEditor.GetVisualDescendants().OfType<Vector2Editor<float>>()
-                               .Count(editor => editor.IsEffectivelyVisible) == pinCount;
-                }, message: $"The Puppet effect's {pinCount} pin rows should be shown.");
+                        effectEditor.IsExpanded.Value = true;
+                        pinsEditor = row.GetVisualDescendants().OfType<PuppetPinsEditor>().FirstOrDefault();
+                        return pinsEditor is not null
+                            && pinsEditor.GetVisualDescendants().OfType<PuppetPinItemEditor>().Count() == pinCount
+                            && pinsEditor
+                                .GetVisualDescendants()
+                                .OfType<Vector2Editor<float>>()
+                                .Count(editor => editor.IsEffectivelyVisible) == pinCount;
+                    },
+                    message: $"The Puppet effect's {pinCount} pin rows should be shown."
+                );
                 return new(project, window, editor, element, shape, effect, pins, holder, tab, view, pinsEditor!);
             }
             catch
@@ -672,9 +724,17 @@ public sealed class PuppetPinLinkRowTests
         }
 
         public void Deconstruct(
-            out Window window, out EditViewModel editor, out Element element,
-            out RectShape shape, out Puppet effect, out PuppetPin[] pins, out PointHolder holder,
-            out ElementPropertyTabViewModel tab, out ElementPropertyTabView view, out PuppetPinsEditor pinsEditor)
+            out Window window,
+            out EditViewModel editor,
+            out Element element,
+            out RectShape shape,
+            out Puppet effect,
+            out PuppetPin[] pins,
+            out PointHolder holder,
+            out ElementPropertyTabViewModel tab,
+            out ElementPropertyTabView view,
+            out PuppetPinsEditor pinsEditor
+        )
         {
             window = Window;
             editor = Editor;

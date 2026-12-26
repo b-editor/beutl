@@ -12,7 +12,8 @@ public static class LibraryItemPickerHelper
     public static async Task<object?> ShowAsync(
         Control host,
         SelectLibraryItemDialogViewModel selectVm,
-        string multipleTypeFormat)
+        string multipleTypeFormat
+    )
     {
         PinnableLibraryItem? item = await ShowItemAsync(host, selectVm);
         selectVm.ReleaseThumbnails();

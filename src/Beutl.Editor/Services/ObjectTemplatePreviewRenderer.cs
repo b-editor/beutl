@@ -44,15 +44,19 @@ public static class ObjectTemplatePreviewRenderer
     /// The live object is only ever read; anything that has to be re-parented is cloned first.
     /// </remarks>
     public static async ValueTask<byte[]?> RenderPngAsync(
-        SceneRenderServices services, ICoreSerializable instance, CancellationToken cancellationToken = default)
+        SceneRenderServices services,
+        ICoreSerializable instance,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(instance);
 
         try
         {
-            byte[]? png = await RenderThread.Dispatcher.InvokeAsync(
-                () => Render(services, instance), ct: cancellationToken).ConfigureAwait(false);
+            byte[]? png = await RenderThread
+                .Dispatcher.InvokeAsync(() => Render(services, instance), ct: cancellationToken)
+                .ConfigureAwait(false);
 
             if (png is { Length: > MaxPreviewBytes })
             {
@@ -83,7 +87,7 @@ public static class ObjectTemplatePreviewRenderer
             ElementSet set => RenderElementSet(services, set),
             Sound or AudioEffect => null,
             Drawable drawable => RenderDrawable(services, drawable),
-            _ => RenderNonDrawable(services, instance)
+            _ => RenderNonDrawable(services, instance),
         };
     }
 
@@ -98,16 +102,23 @@ public static class ObjectTemplatePreviewRenderer
     {
         return set.Elements.Count == 0
             ? null
-            : RenderElements(services, [.. set.Elements], set.FrameSize.Value, new PixelSize(PreviewWidth, PreviewHeight));
+            : RenderElements(
+                services,
+                [.. set.Elements],
+                set.FrameSize.Value,
+                new PixelSize(PreviewWidth, PreviewHeight)
+            );
     }
 
     // The elements belong to the edited scene, so the throwaway scene gets clones. Start is
     // rebased because SceneCompositor only collects elements whose Range contains the time.
     private static byte[]? RenderElements(
-        SceneRenderServices services, IReadOnlyList<Element> elements,
+        SceneRenderServices services,
+        IReadOnlyList<Element> elements,
         PixelSize requestedFrameSize,
         PixelSize outputSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var copies = new List<Element>(elements.Count);
         foreach (Element element in elements)
@@ -120,20 +131,28 @@ public static class ObjectTemplatePreviewRenderer
         }
         cancellationToken.ThrowIfCancellationRequested();
 
-        MediaTime duration = copies.Select(item => item.Length.Value)
-            .Where(item => item > MediaTime.Zero).DefaultIfEmpty(MediaTime.Zero).Min();
-        MediaTime time = duration > MediaTime.Zero
-            ? new MediaTime(duration.Flicks / 2)
-            : MediaTime.Zero;
+        MediaTime duration = copies
+            .Select(item => item.Length.Value)
+            .Where(item => item > MediaTime.Zero)
+            .DefaultIfEmpty(MediaTime.Zero)
+            .Min();
+        MediaTime time = duration > MediaTime.Zero ? new MediaTime(duration.Flicks / 2) : MediaTime.Zero;
 
         // The element's sizes are authored against its own scene's frame — a caption is a 355pt
         // glyph in a 1920x1080 project — so the preview scene has to keep that frame for layout to
         // resolve the way it did there.
-        PixelSize frameSize = requestedFrameSize.Width > 0 && requestedFrameSize.Height > 0
-            ? requestedFrameSize : ResolveFrameSize(elements[0]);
+        PixelSize frameSize =
+            requestedFrameSize.Width > 0 && requestedFrameSize.Height > 0
+                ? requestedFrameSize
+                : ResolveFrameSize(elements[0]);
 
-        Scene scene = DetachedScene.Create("beutl-template-preview", "preview.scene", frameSize,
-            duration > MediaTime.Zero ? duration : MediaTime.FromSeconds(1), CollectionsMarshal.AsSpan(copies));
+        Scene scene = DetachedScene.Create(
+            "beutl-template-preview",
+            "preview.scene",
+            frameSize,
+            duration > MediaTime.Zero ? duration : MediaTime.FromSeconds(1),
+            CollectionsMarshal.AsSpan(copies)
+        );
 
         // The compositor, not a hand-rolled walk, is what resolves the flow operators an element
         // may carry (DrawableGroup / DrawableDecorator populate their children from the flow).
@@ -141,10 +160,7 @@ public static class ObjectTemplatePreviewRenderer
         using var compositor = new SceneCompositor(scene, services) { DisableResourceShare = true };
         CompositionFrame frame = compositor.EvaluateGraphics(scene.FromWindowTime(time));
 
-        return RenderResources(
-            [.. frame.Objects.OfType<Drawable.Resource>()],
-            frameSize.ToSize(1),
-            outputSize);
+        return RenderResources([.. frame.Objects.OfType<Drawable.Resource>()], frameSize.ToSize(1), outputSize);
     }
 
     // Read from the live element: the clone is detached and can no longer reach its scene. A
@@ -157,8 +173,7 @@ public static class ObjectTemplatePreviewRenderer
 
     private static byte[]? RenderNonDrawable(SceneRenderServices services, ICoreSerializable instance)
     {
-        if (instance is IHierarchical hierarchical
-            && hierarchical.FindHierarchicalParent<Drawable>() is { } owner)
+        if (instance is IHierarchical hierarchical && hierarchical.FindHierarchicalParent<Drawable>() is { } owner)
         {
             return RenderDrawable(services, owner);
         }
@@ -177,13 +192,10 @@ public static class ObjectTemplatePreviewRenderer
         {
             Fonts = services.Fonts,
             Decoders = services.Decoders,
-            TargetDomain = new Rect(default, availableSize)
+            TargetDomain = new Rect(default, availableSize),
         };
         using var resource = drawable.ToResource(context);
-        return RenderResources(
-            [resource],
-            availableSize,
-            new PixelSize(PreviewWidth, PreviewHeight));
+        return RenderResources([resource], availableSize, new PixelSize(PreviewWidth, PreviewHeight));
     }
 
     /// <summary>
@@ -199,7 +211,8 @@ public static class ObjectTemplatePreviewRenderer
     private static byte[]? RenderResources(
         IReadOnlyList<Drawable.Resource> resources,
         Size availableSize,
-        PixelSize outputSize)
+        PixelSize outputSize
+    )
     {
         if (resources.Count == 0)
             return null;
@@ -211,7 +224,8 @@ public static class ObjectTemplatePreviewRenderer
         float scale = Math.Clamp(
             MathF.Min(outputSize.Width / bounds.Width, outputSize.Height / bounds.Height),
             float.Epsilon,
-            MaxPreviewScale);
+            MaxPreviewScale
+        );
         scale = RenderScaleUtilities.SanitizeOutputScale(scale);
 
         PixelRect rect = PixelRect.FromRect(bounds, scale);
@@ -222,7 +236,13 @@ public static class ObjectTemplatePreviewRenderer
         if (target == null)
             return null;
 
-        using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, scale, scale * 2f, logicalSize: bounds.Size);
+        using var canvas = new ImmediateCanvas(
+            target,
+            RenderIntent.Preview,
+            scale,
+            scale * 2f,
+            logicalSize: bounds.Size
+        );
         canvas.Clear();
         using (canvas.PushTransform(Matrix.CreateTranslation(-bounds.X, -bounds.Y)))
         {
@@ -242,7 +262,8 @@ public static class ObjectTemplatePreviewRenderer
                         OutputScale = scale,
                         MaxWorkingScale = scale * 2f,
                         CacheOptions = RenderCacheOptions.Disabled,
-                    });
+                    }
+                );
                 renderer.Render(canvas);
             }
         }
@@ -286,7 +307,8 @@ public static class ObjectTemplatePreviewRenderer
                 Intent = RenderIntent.Preview,
                 TargetDomain = targetDomain,
                 CacheOptions = RenderCacheOptions.Disabled,
-            });
+            }
+        );
         return renderer.Measure().OutputBounds;
     }
 
@@ -299,38 +321,43 @@ public static class ObjectTemplatePreviewRenderer
         switch (instance)
         {
             case FilterEffect:
-                if (Clone(instance, typeof(FilterEffect)) is not FilterEffect effect) return null;
+                if (Clone(instance, typeof(FilterEffect)) is not FilterEffect effect)
+                    return null;
                 Shape subject = CreateSubject();
                 subject.FilterEffect.Value = effect;
                 return subject;
 
             case Transform:
-                if (Clone(instance, typeof(Transform)) is not Transform transform) return null;
+                if (Clone(instance, typeof(Transform)) is not Transform transform)
+                    return null;
                 Shape transformed = CreateSubject();
                 transformed.Transform.Value = transform;
                 return transformed;
 
             case Brush:
-                if (Clone(instance, typeof(Brush)) is not Brush brush) return null;
+                if (Clone(instance, typeof(Brush)) is not Brush brush)
+                    return null;
                 return new RectShape
                 {
                     Width = { Value = PreviewWidth },
                     Height = { Value = PreviewHeight },
-                    Fill = { Value = brush }
+                    Fill = { Value = brush },
                 };
 
             case Pen:
-                if (Clone(instance, typeof(Pen)) is not Pen pen) return null;
+                if (Clone(instance, typeof(Pen)) is not Pen pen)
+                    return null;
                 return new RectShape
                 {
                     Width = { Value = PreviewWidth },
                     Height = { Value = PreviewHeight },
                     Fill = { Value = null },
-                    Pen = { Value = pen }
+                    Pen = { Value = pen },
                 };
 
             case Geometry:
-                if (Clone(instance, typeof(Geometry)) is not Geometry geometry) return null;
+                if (Clone(instance, typeof(Geometry)) is not Geometry geometry)
+                    return null;
                 return new GeometryShape { Data = { Value = geometry } };
 
             default:
@@ -345,7 +372,7 @@ public static class ObjectTemplatePreviewRenderer
         var gradient = new LinearGradientBrush
         {
             StartPoint = { Value = RelativePoint.TopLeft },
-            EndPoint = { Value = RelativePoint.BottomRight }
+            EndPoint = { Value = RelativePoint.BottomRight },
         };
         gradient.GradientStops.Add(new GradientStop(Color.FromRgb(0x4F, 0x8A, 0xF7), 0f));
         gradient.GradientStops.Add(new GradientStop(Color.FromRgb(0xF7, 0x8A, 0x4F), 1f));
@@ -357,12 +384,8 @@ public static class ObjectTemplatePreviewRenderer
             Fill = { Value = gradient },
             Pen =
             {
-                Value = new Pen
-                {
-                    Brush = { Value = new SolidColorBrush(Colors.White) },
-                    Thickness = { Value = 6f }
-                }
-            }
+                Value = new Pen { Brush = { Value = new SolidColorBrush(Colors.White) }, Thickness = { Value = 6f } },
+            },
         };
     }
 
@@ -375,7 +398,10 @@ public static class ObjectTemplatePreviewRenderer
     private static byte[]? EncodePng(Bitmap bitmap)
     {
         using Bitmap converted = bitmap.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.Srgb
+        );
         if (IsBlank(converted))
             return null;
 

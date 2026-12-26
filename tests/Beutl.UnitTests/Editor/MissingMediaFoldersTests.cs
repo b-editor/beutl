@@ -23,7 +23,8 @@ public class MissingMediaFoldersTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     [Test]
@@ -38,8 +39,11 @@ public class MissingMediaFoldersTests
         string presentMedia = Path.Combine(present, "logo.png");
         string insideProject = Path.Combine(projectDir, "resources", "inside.png");
         string outside = Path.Combine(_root, "elsewhere", "logo.png");
-        (Project project, Scene scene) = CreateProject(projectDir, defaultRoot,
-            new SharedMediaFolders([new("footage", absent), new("present", present)], defaultRoot));
+        (Project project, Scene scene) = CreateProject(
+            projectDir,
+            defaultRoot,
+            new SharedMediaFolders([new("footage", absent), new("present", present)], defaultRoot)
+        );
         AddImage(scene, absentMedia);
         AddImage(scene, absentMedia);
         AddImage(scene, presentMedia);
@@ -66,7 +70,11 @@ public class MissingMediaFoldersTests
         string defaultRoot = Path.Combine(_root, "default");
         string projectDir = Path.Combine(_root, "project");
         string defaultMedia = Path.Combine(defaultRoot, "footage", "logo.png");
-        (Project project, Scene scene) = CreateProject(projectDir, defaultRoot, new SharedMediaFolders([], defaultRoot));
+        (Project project, Scene scene) = CreateProject(
+            projectDir,
+            defaultRoot,
+            new SharedMediaFolders([], defaultRoot)
+        );
         AddImage(scene, defaultMedia);
         var service = new MissingMediaService(_ => false, new DecoderRegistry(new()));
 
@@ -87,8 +95,11 @@ public class MissingMediaFoldersTests
         string footage = Directory.CreateDirectory(Path.Combine(_root, "footage")).FullName;
         string projectDir = Path.Combine(_root, "project");
         string media = Path.Combine(footage, "missing.png");
-        (Project project, Scene scene) = CreateProject(projectDir, defaultRoot,
-            new SharedMediaFolders([new("footage", footage)], defaultRoot));
+        (Project project, Scene scene) = CreateProject(
+            projectDir,
+            defaultRoot,
+            new SharedMediaFolders([new("footage", footage)], defaultRoot)
+        );
         AddImage(scene, media);
         var service = new MissingMediaService(_ => false, new DecoderRegistry(new()));
 
@@ -105,11 +116,7 @@ public class MissingMediaFoldersTests
         string scenePath = Path.Combine(projectDir, "Scene", "Scene.scene");
         string elementPath = Path.Combine(projectDir, "Scene", "element.belm");
         var folders = new SharedMediaFolders([new("footage", absent)], defaultRoot);
-        var project = new Project
-        {
-            Uri = UriHelper.CreateFromPath(projectPath),
-            SharedMediaFolders = folders,
-        };
+        var project = new Project { Uri = UriHelper.CreateFromPath(projectPath), SharedMediaFolders = folders };
         var scene = new Scene(64, 64, "Scene") { Uri = UriHelper.CreateFromPath(scenePath) };
         project.Items.Add(scene);
         var element = new Element
@@ -117,17 +124,13 @@ public class MissingMediaFoldersTests
             Uri = UriHelper.CreateFromPath(elementPath),
             Length = { Value = MediaTime.FromSeconds(1) },
         };
-        element.Objects.Add(new SourceImage
-        {
-            Source = { Value = ImageSource.Open(Path.Combine(absent, "logo.png")) },
-        });
+        element.Objects.Add(
+            new SourceImage { Source = { Value = ImageSource.Open(Path.Combine(absent, "logo.png")) } }
+        );
         scene.Children.Add(element);
         CoreSerializer.StoreToUri(project, project.Uri!);
         JsonObject json = JsonNode.Parse(File.ReadAllText(projectPath))!.AsObject();
-        json["sharedMediaFolders"] = new JsonObject
-        {
-            ["footage"] = "https://user:token@example.com/media.git",
-        };
+        json["sharedMediaFolders"] = new JsonObject { ["footage"] = "https://user:token@example.com/media.git" };
         File.WriteAllText(projectPath, json.ToJsonString());
 
         Project restored;
@@ -149,7 +152,10 @@ public class MissingMediaFoldersTests
     }
 
     private static (Project Project, Scene Scene) CreateProject(
-        string projectDir, string defaultRoot, SharedMediaFolders folders)
+        string projectDir,
+        string defaultRoot,
+        SharedMediaFolders folders
+    )
     {
         var project = new Project
         {

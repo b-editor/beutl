@@ -18,8 +18,10 @@ public sealed class GraphSnapshotFailureTests
         var model = CreateModel(first, failing);
         var snapshot = new GraphSnapshot();
 
-        Assert.That(Assert.Throws<InvalidOperationException>(() => snapshot.Build(model, CompositionContext.Default)),
-            Is.SameAs(failing.Failure));
+        Assert.That(
+            Assert.Throws<InvalidOperationException>(() => snapshot.Build(model, CompositionContext.Default)),
+            Is.SameAs(failing.Failure)
+        );
 
         Assert.Multiple(() =>
         {
@@ -67,8 +69,10 @@ public sealed class GraphSnapshotFailureTests
         var model = CreateModel(first, failing, last);
         var snapshot = new GraphSnapshot();
 
-        Assert.That(Assert.Throws<InvalidOperationException>(() => snapshot.Build(model, CompositionContext.Default)),
-            Is.SameAs(failing.Failure));
+        Assert.That(
+            Assert.Throws<InvalidOperationException>(() => snapshot.Build(model, CompositionContext.Default)),
+            Is.SameAs(failing.Failure)
+        );
 
         Assert.Multiple(() =>
         {
@@ -96,8 +100,10 @@ public sealed class GraphSnapshotFailureTests
         var model = CreateModel(first, failing);
         var snapshot = new GraphSnapshot();
 
-        Assert.That(Assert.Throws<InvalidOperationException>(() => snapshot.Build(model, CompositionContext.Default)),
-            Is.SameAs(failing.Failure));
+        Assert.That(
+            Assert.Throws<InvalidOperationException>(() => snapshot.Build(model, CompositionContext.Default)),
+            Is.SameAs(failing.Failure)
+        );
 
         Assert.Multiple(() =>
         {
@@ -190,7 +196,9 @@ public sealed class GraphSnapshotFailureTests
     [TestCase(true, false)]
     [TestCase(true, true)]
     public async Task ConcurrentLifecycleDuringCleanup_IsRejectedWithoutLosingResources(
-        bool disposing, bool competingDispose)
+        bool disposing,
+        bool competingDispose
+    )
     {
         var original = new ProbeNode();
         var replacement = new ProbeNode();
@@ -286,7 +294,8 @@ public sealed class GraphSnapshotFailureTests
 
         public override GraphNode.Resource ToResource(CompositionContext context)
         {
-            if (ConstructionFault == "resource") throw Failure;
+            if (ConstructionFault == "resource")
+                throw Failure;
             var resource = new Resource(this);
             bool versionBumped = true;
             resource.Reconcile(this, context, ref versionBumped);
@@ -302,14 +311,16 @@ public sealed class GraphSnapshotFailureTests
 
             public override void BindNodePortValues()
             {
-                if (owner.FailDuringBind) throw owner.Failure;
+                if (owner.FailDuringBind)
+                    throw owner.Failure;
             }
 
             public override void Initialize(GraphCompositionContext context)
             {
                 owner.ActiveSubscriptions++;
                 _subscribed = true;
-                if (owner.FailDuringInitialize) throw owner.Failure;
+                if (owner.FailDuringInitialize)
+                    throw owner.Failure;
             }
 
             public override void Uninitialize()
@@ -322,7 +333,8 @@ public sealed class GraphSnapshotFailureTests
                 }
 
                 owner.UninitializeCallback?.Invoke();
-                if (owner.CleanupFault == "uninitialize") throw owner.CleanupFailure;
+                if (owner.CleanupFault == "uninitialize")
+                    throw owner.CleanupFailure;
             }
 
             public override void Update(GraphCompositionContext context) => owner.EvaluationCount++;
@@ -332,7 +344,8 @@ public sealed class GraphSnapshotFailureTests
                 if (disposing)
                 {
                     DisposeCount++;
-                    if (owner.CleanupFault == "dispose") throw owner.CleanupFailure;
+                    if (owner.CleanupFault == "dispose")
+                        throw owner.CleanupFailure;
                 }
 
                 base.Dispose(disposing);
@@ -349,13 +362,15 @@ public sealed class GraphSnapshotFailureTests
 
         public IItemValue CreateItemValue()
         {
-            if (owner.ConstructionFault == "member" && index == 1) throw owner.Failure;
+            if (owner.ConstructionFault == "member" && index == 1)
+                throw owner.Failure;
             CreatedCount++;
             var value = new ItemValue<int>();
             value.RegisterDisposer(() =>
             {
                 DisposedCount++;
-                if (owner.CleanupFault == "item" && index == 0) throw owner.CleanupFailure;
+                if (owner.CleanupFault == "item" && index == 0)
+                    throw owner.CleanupFailure;
             });
             return value;
         }

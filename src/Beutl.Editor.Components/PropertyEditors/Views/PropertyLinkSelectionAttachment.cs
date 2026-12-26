@@ -28,8 +28,12 @@ internal sealed class PropertyLinkSelectionAttachment
         _promptHost = promptHost;
         _promptHost.Child = _prompt;
         _hasRows = hasRows;
-        _view.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel,
-            handledEventsToo: true);
+        _view.AddHandler(
+            InputElement.PointerPressedEvent,
+            OnPointerPressed,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true
+        );
         _view.AttachedToVisualTree += OnAttachedToVisualTree;
         _view.DetachedFromVisualTree += OnDetachedFromVisualTree;
     }
@@ -71,8 +75,7 @@ internal sealed class PropertyLinkSelectionAttachment
     {
         _attached = true;
         _topLevel = TopLevel.GetTopLevel(_view);
-        _topLevel?.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel,
-            handledEventsToo: true);
+        _topLevel?.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         // A tab that is shown again follows the service again, from its current state.
         Subscribe();
     }
@@ -93,7 +96,8 @@ internal sealed class PropertyLinkSelectionAttachment
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || _selection is not { IsSelectingLinkTarget.Value: true }) return;
+        if (e.Key != Key.Escape || _selection is not { IsSelectingLinkTarget.Value: true })
+            return;
 
         _selection.FinishLinkSelection();
         e.Handled = true;
@@ -102,10 +106,13 @@ internal sealed class PropertyLinkSelectionAttachment
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         // A picker goes on while the person opens sections and scrolls to the next row.
-        if (!_hasRows || _selection is not { IsSelectingLinkTarget.Value: true, Picker: null }) return;
+        if (!_hasRows || _selection is not { IsSelectingLinkTarget.Value: true, Picker: null })
+            return;
         // The rows' overlays take their own presses, and their menus must stay usable to cancel.
-        if (e.Source is Visual source
-            && source.GetSelfAndVisualAncestors().Any(v => v is PropertyLinkSelectionOverlay or PropertyEditorMenu))
+        if (
+            e.Source is Visual source
+            && source.GetSelfAndVisualAncestors().Any(v => v is PropertyLinkSelectionOverlay or PropertyEditorMenu)
+        )
         {
             return;
         }

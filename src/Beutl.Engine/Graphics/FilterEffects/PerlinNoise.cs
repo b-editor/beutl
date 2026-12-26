@@ -50,7 +50,8 @@ public class PerlinNoise
         int ba = _p[_p[xi + 1] + yi];
         int bb = _p[_p[xi + 1] + yi + 1];
 
-        float x1, x2;
+        float x1,
+            x2;
         x1 = Lerp(Grad(aa, xf, yf), Grad(ba, xf - 1, yf), u);
         x2 = Lerp(Grad(ab, xf, yf - 1), Grad(bb, xf - 1, yf - 1), u);
 
@@ -71,7 +72,10 @@ public class PerlinNoise
     {
         int h = hash & 15;
         float u = h < 8 ? x : y;
-        float v = h < 4 ? y : h == 12 || h == 14 ? x : 0;
+        float v =
+            h < 4 ? y
+            : h == 12 || h == 14 ? x
+            : 0;
         return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
     }
 }

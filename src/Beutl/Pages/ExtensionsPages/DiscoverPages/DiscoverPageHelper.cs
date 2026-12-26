@@ -21,6 +21,8 @@ internal static class DiscoverPageHelper
 
     public static DataContextFactory GetDataContextFactory(Control page)
     {
-        return ((ExtensionsPageViewModel)page.FindLogicalAncestorOfType<ExtensionsPage>()!.DataContext!).Discover.DataContextFactory;
+        return ((ExtensionsPageViewModel)page.FindLogicalAncestorOfType<ExtensionsPage>()!.DataContext!)
+            .Discover
+            .DataContextFactory;
     }
 }

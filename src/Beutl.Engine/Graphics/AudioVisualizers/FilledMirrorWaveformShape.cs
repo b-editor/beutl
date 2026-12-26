@@ -28,8 +28,8 @@ public sealed partial class FilledMirrorWaveformShape : WaveformShape
         private SKPaint? _paint;
         private SKPathBuilder? _builder;
 
-        protected internal override void Render(in WaveformRenderContext context)
-            => BarGeometry.DrawWaveformBars(
+        protected internal override void Render(in WaveformRenderContext context) =>
+            BarGeometry.DrawWaveformBars(
                 in context,
                 ref _paint,
                 ref _builder,
@@ -40,7 +40,8 @@ public sealed partial class FilledMirrorWaveformShape : WaveformShape
                     float magnitude = WaveformSampleMath.PeakMagnitude(c.Mins[i], c.Maxs[i], c.Gain);
                     float halfBarHeight = MathF.Max(0.5f, magnitude * halfHeight);
                     return (centerY - halfBarHeight, halfBarHeight * 2f);
-                });
+                }
+            );
 
         partial void PostDispose(bool disposing)
         {

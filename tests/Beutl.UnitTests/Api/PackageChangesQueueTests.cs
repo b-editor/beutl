@@ -76,7 +76,8 @@ public sealed class PackageChangesQueueTests
 
         Assert.That(
             queue.GetUnsavedArguments(),
-            Is.EqualTo(new[] { "--installs", "Queued.Install/1.0.0", "--uninstalls", "Queued.Uninstall/2.0.0" }));
+            Is.EqualTo(new[] { "--installs", "Queued.Install/1.0.0", "--uninstalls", "Queued.Uninstall/2.0.0" })
+        );
     }
 
     [Test]
@@ -90,7 +91,10 @@ public sealed class PackageChangesQueueTests
         queue.UninstallQueue(s_uninstall);
 
         queue.Remove(s_install, PackageChangesQueue.EventType.Install);
-        queue.Remove(new PackageIdentity("Queued.Latest", NuGetVersion.Parse("3.0.0")), PackageChangesQueue.EventType.Install);
+        queue.Remove(
+            new PackageIdentity("Queued.Latest", NuGetVersion.Parse("3.0.0")),
+            PackageChangesQueue.EventType.Install
+        );
         queue.Remove(s_uninstall, PackageChangesQueue.EventType.Install);
 
         var restored = new PackageChangesQueue(_path);
@@ -129,15 +133,27 @@ public sealed class PackageChangesQueueTests
             new PackageChangesQueue(path).UninstallQueue(s_uninstall);
             using var handler = new DelegateHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
             using var httpClient = new HttpClient(handler);
-            await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+            await using var app = new BeutlApiApplication(
+                httpClient,
+                new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+                new Beutl.Configuration.ViewConfig(),
+                new Beutl.Configuration.UpdateConfig()
+            );
             var viewModel = new PackageToolsMainViewModel(
-                httpClient, app, new ChangesModel(), [], [], disposeResources: () => ValueTask.CompletedTask);
+                httpClient,
+                app,
+                new ChangesModel(),
+                [],
+                [],
+                disposeResources: () => ValueTask.CompletedTask
+            );
 
             await viewModel.InitializationTask.WaitAsync(TimeSpan.FromSeconds(10));
 
             Assert.That(
                 viewModel.UninstallItems.Select(item => new PackageIdentity(item.Id, item.Version)),
-                Is.EqualTo(new[] { s_uninstall }));
+                Is.EqualTo(new[] { s_uninstall })
+            );
             await viewModel.DisposeAsync();
         }
         finally
@@ -152,12 +168,21 @@ public sealed class PackageChangesQueueTests
     [TestCase(true, false, false)]
     [TestCase(false, true, false)]
     [TestCase(false, false, true)]
-    public void PackageTools_removes_a_change_once_it_ran_whatever_the_result(bool succeeded, bool failed, bool canceled)
+    public void PackageTools_removes_a_change_once_it_ran_whatever_the_result(
+        bool succeeded,
+        bool failed,
+        bool canceled
+    )
     {
         var queue = new PackageChangesQueue(_path);
         queue.UninstallQueue(s_uninstall);
         var model = new PackageChangeModel(
-            s_uninstall.Id, s_uninstall.Version, s_uninstall.Id, false, PackageChangeAction.Uninstall);
+            s_uninstall.Id,
+            s_uninstall.Version,
+            s_uninstall.Id,
+            false,
+            PackageChangeAction.Uninstall
+        );
         var viewModel = new ActionViewModel(new ChangesModel(), model);
         PackageToolsMainViewModel.RemoveOnceRun(viewModel, queue);
 
@@ -167,7 +192,8 @@ public sealed class PackageChangesQueueTests
 
         Assert.That(
             new PackageChangesQueue(_path).GetUninstalls(),
-            canceled ? Is.EqualTo(new[] { s_uninstall }) : Is.Empty);
+            canceled ? Is.EqualTo(new[] { s_uninstall }) : Is.Empty
+        );
     }
 
     [Test]
@@ -176,7 +202,12 @@ public sealed class PackageChangesQueueTests
         var queue = new PackageChangesQueue(_path);
         queue.InstallQueue(new PackageIdentity("Queued.Latest", null));
         var model = new PackageChangeModel(
-            "Queued.Latest", NuGetVersion.Parse("3.0.0"), "Queued.Latest", true, PackageChangeAction.Install);
+            "Queued.Latest",
+            NuGetVersion.Parse("3.0.0"),
+            "Queued.Latest",
+            true,
+            PackageChangeAction.Install
+        );
         var viewModel = new ActionViewModel(new ChangesModel(), model);
         PackageToolsMainViewModel.RemoveOnceRun(viewModel, queue);
 

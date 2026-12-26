@@ -28,8 +28,10 @@ public class PreviewGamutMappingTests
     {
         PreviewGamutMapping mapping = PreviewGamutMapping.For(s_displayP3, withinSrgb: true);
 
-        Assert.That(ToDisplay(mapping, new Vector3(-0.2247f, 1.0419f, -0.0786f)),
-            Is.EqualTo(Vector3.UnitY).Using<Vector3>(Within(1e-3f)));
+        Assert.That(
+            ToDisplay(mapping, new Vector3(-0.2247f, 1.0419f, -0.0786f)),
+            Is.EqualTo(Vector3.UnitY).Using<Vector3>(Within(1e-3f))
+        );
         Assert.That(ToDisplay(mapping, Vector3.One), Is.EqualTo(Vector3.One).Using<Vector3>(Within(1e-4f)));
         Assert.That(mapping.WithinSrgb, Is.True);
         Assert.That(mapping.IsEnabled, Is.True);
@@ -120,12 +122,13 @@ public class PreviewGamutMappingTests
         return new Vector3(
             Vector3.Dot(mapping.ToDisplay0, srgb),
             Vector3.Dot(mapping.ToDisplay1, srgb),
-            Vector3.Dot(mapping.ToDisplay2, srgb));
+            Vector3.Dot(mapping.ToDisplay2, srgb)
+        );
     }
 
     private static Func<Vector3, Vector3, bool> Within(float tolerance)
     {
-        return (a, b) => MathF.Abs(a.X - b.X) <= tolerance && MathF.Abs(a.Y - b.Y) <= tolerance
-            && MathF.Abs(a.Z - b.Z) <= tolerance;
+        return (a, b) =>
+            MathF.Abs(a.X - b.X) <= tolerance && MathF.Abs(a.Y - b.Y) <= tolerance && MathF.Abs(a.Z - b.Z) <= tolerance;
     }
 }

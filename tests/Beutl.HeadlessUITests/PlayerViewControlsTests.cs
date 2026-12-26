@@ -56,8 +56,8 @@ public sealed class PlayerViewControlsTests
         Assert.That(view.image.Bounds.Width, Is.GreaterThan(0));
     }
 
-    private static T Part<T>(Player player, string name) where T : Control
-        => player.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    private static T Part<T>(Player player, string name)
+        where T : Control => player.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
     // Picks an entry of a combo box as a person does, through its open list.
     private static void Choose(ComboBox comboBox, Window window, int index)
@@ -76,11 +76,16 @@ public sealed class PlayerViewControlsTests
         TextBlock placeholder = parts.OfType<TextBlock>().Single(part => part.Name == "PlaceholderTextBlock");
         return placeholder.IsVisible
             ? placeholder.Text
-            : parts.Single(part => part.Name == "ContentPresenter").GetVisualDescendants().OfType<TextBlock>().Single().Text;
+            : parts
+                .Single(part => part.Name == "ContentPresenter")
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Single()
+                .Text;
     }
 
-    private static Point PreviewCenter(PlayerView view, Window window)
-        => view.image.TranslatePoint(new Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!.Value;
+    private static Point PreviewCenter(PlayerView view, Window window) =>
+        view.image.TranslatePoint(new Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!.Value;
 
     // The time editor is wider than the time, and takes more of the footer's leading part.
     [AvaloniaTest]
@@ -90,7 +95,12 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1200, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 400,
+        };
         try
         {
             await Prepare(view, window);
@@ -131,7 +141,12 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1200, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 520,
+        };
         try
         {
             await Prepare(view, window);
@@ -144,7 +159,11 @@ public sealed class PlayerViewControlsTests
             {
                 Assert.That(view.Bounds.Height - frameBottom, Is.LessThanOrEqualTo(40));
                 Assert.That(thumbTop, Is.GreaterThanOrEqualTo(-0.5), "The bar must hold its thumb.");
-                Assert.That(thumbTop + thumb.Bounds.Height, Is.LessThanOrEqualTo(seekBar.Bounds.Height + 0.5), "The bar must hold its thumb.");
+                Assert.That(
+                    thumbTop + thumb.Bounds.Height,
+                    Is.LessThanOrEqualTo(seekBar.Bounds.Height + 0.5),
+                    "The bar must hold its thumb."
+                );
             });
         }
         finally
@@ -161,11 +180,18 @@ public sealed class PlayerViewControlsTests
         const double SpaceBelowTheView = 2;
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1200, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 520,
+        };
         try
         {
             await Prepare(view, window);
-            Control track = Part<Slider>(view.Player, "PART_Slider").GetVisualDescendants().OfType<Control>()
+            Control track = Part<Slider>(view.Player, "PART_Slider")
+                .GetVisualDescendants()
+                .OfType<Control>()
                 .First(control => control.Name == "PART_Track");
             double trackLine = track.TranslatePoint(new Point(0, (track.Bounds.Height / 2) + 2), view)!.Value.Y;
             StackPanel buttons = Part<StackPanel>(view.Player, "PART_TransportPanel");
@@ -191,7 +217,12 @@ public sealed class PlayerViewControlsTests
         const double SpaceAfterTheIcon = 6;
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1200, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 520,
+        };
         try
         {
             await Prepare(view, window);
@@ -214,17 +245,26 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1200, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 520,
+        };
         try
         {
             await Prepare(view, window);
             Slider seekBar = Part<Slider>(view.Player, "PART_Slider");
-            Control track = seekBar.GetVisualDescendants().OfType<Control>().First(control => control.Name == "PART_Track");
+            Control track = seekBar
+                .GetVisualDescendants()
+                .OfType<Control>()
+                .First(control => control.Name == "PART_Track");
             // Clear of the buttons, which overlap the bottom of the bar and take its clicks there.
             Point top = seekBar.TranslatePoint(new Point(seekBar.Bounds.Width * 0.7, 0), window)!.Value;
             TimelineTestHost.WaitForHitTest(window, seekBar, top + new Vector(0, seekBar.Bounds.Height / 2));
 
-            bool InSeekBar(double y) => window.InputHitTest(top + new Vector(0, y)) is Visual hit
+            bool InSeekBar(double y) =>
+                window.InputHitTest(top + new Vector(0, y)) is Visual hit
                 && (hit == seekBar || seekBar.IsVisualAncestorOf(hit));
 
             Assert.Multiple(() =>
@@ -249,7 +289,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 1200, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 520,
+        };
         Point point = default;
         try
         {
@@ -288,11 +333,20 @@ public sealed class PlayerViewControlsTests
     // The frame-only view's button at the trailing end takes a second row below about 480 px.
     [TestCase(420, false, 2)]
     [TestCase(320, false, 2)]
-    public async Task The_total_time_gives_way_before_the_footer_takes_a_second_row(int width, bool showsTotal, int rows)
+    public async Task The_total_time_gives_way_before_the_footer_takes_a_second_row(
+        int width,
+        bool showsTotal,
+        int rows
+    )
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = width, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 400,
+        };
         try
         {
             await Prepare(view, window);
@@ -301,7 +355,10 @@ public sealed class PlayerViewControlsTests
             Assert.Multiple(() =>
             {
                 Assert.That(Part<StackPanel>(view.Player, "PART_DurationPanel").IsVisible, Is.EqualTo(showsTotal));
-                Assert.That(Part<PlayerFooterPanel>(view.Player, "PART_FooterPanel").Bounds.Height, Is.EqualTo(row * rows).Within(rows * 2));
+                Assert.That(
+                    Part<PlayerFooterPanel>(view.Player, "PART_FooterPanel").Bounds.Height,
+                    Is.EqualTo(row * rows).Within(rows * 2)
+                );
             });
         }
         finally
@@ -320,7 +377,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = width, Height = height };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = height,
+        };
         try
         {
             await Prepare(view, window);
@@ -333,7 +395,11 @@ public sealed class PlayerViewControlsTests
 
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            Assert.That(Part<StackPanel>(view.Player, "PART_DurationPanel").IsVisible, Is.True, "The total after the edit");
+            Assert.That(
+                Part<StackPanel>(view.Player, "PART_DurationPanel").IsVisible,
+                Is.True,
+                "The total after the edit"
+            );
             player.PlaybackDirection.Value = PlaybackDirection.Forward;
             player.PlaybackSpeed.Value = 32f;
             HeadlessTestHelpers.Render();
@@ -352,7 +418,12 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1000, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 400,
+        };
         try
         {
             await Prepare(view, window);
@@ -370,7 +441,12 @@ public sealed class PlayerViewControlsTests
     public void The_time_keeps_its_width_as_its_digits_change()
     {
         var player = new Player { CurrentTime = "00:00:00.00" };
-        var window = new Window { Content = player, Width = 640, Height = 360 };
+        var window = new Window
+        {
+            Content = player,
+            Width = 640,
+            Height = 360,
+        };
         try
         {
             window.Show();
@@ -397,7 +473,12 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 400,
+        };
         try
         {
             await Prepare(view, window);
@@ -418,7 +499,12 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 400,
+        };
         try
         {
             await Prepare(view, window);
@@ -433,17 +519,27 @@ public sealed class PlayerViewControlsTests
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(view.Player.Maximum, Is.GreaterThan(end.ToTimeSpan().TotalSeconds), "The seek bar reaches the playhead.");
+                Assert.That(
+                    view.Player.Maximum,
+                    Is.GreaterThan(end.ToTimeSpan().TotalSeconds),
+                    "The seek bar reaches the playhead."
+                );
                 Assert.That(total.Text, Is.EqualTo(expected), "A playhead past the end");
             });
 
             MediaTime elementEnd = playhead + MediaTime.FromSeconds(10);
-            scene.Children.Add(new Element { Start = { Value = playhead }, Length = { Value = elementEnd - playhead } });
+            scene.Children.Add(
+                new Element { Start = { Value = playhead }, Length = { Value = elementEnd - playhead } }
+            );
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(view.Player.Maximum, Is.GreaterThan(playhead.ToTimeSpan().TotalSeconds), "The seek bar reaches the element.");
+                Assert.That(
+                    view.Player.Maximum,
+                    Is.GreaterThan(playhead.ToTimeSpan().TotalSeconds),
+                    "The seek bar reaches the element."
+                );
                 Assert.That(total.Text, Is.EqualTo(expected), "An element past the end");
             });
         }
@@ -463,7 +559,12 @@ public sealed class PlayerViewControlsTests
     public void Every_transport_button_has_a_tip_and_a_name(string part)
     {
         var player = new Player();
-        var window = new Window { Content = player, Width = 640, Height = 360 };
+        var window = new Window
+        {
+            Content = player,
+            Width = 640,
+            Height = 360,
+        };
         try
         {
             window.Show();
@@ -487,7 +588,12 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 400,
+        };
         try
         {
             await Prepare(view, window);
@@ -519,7 +625,12 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 400,
+        };
         try
         {
             await Prepare(view, window);
@@ -535,7 +646,10 @@ public sealed class PlayerViewControlsTests
             Assert.Multiple(() =>
             {
                 Assert.That(ToolTip.GetIsOpen(toggle), Is.True);
-                Assert.That(ToolTip.GetTip(toggle), Is.EqualTo($"{label} ({KeyGesture.Parse(shortcut).ToString("p", null)})"));
+                Assert.That(
+                    ToolTip.GetTip(toggle),
+                    Is.EqualTo($"{label} ({KeyGesture.Parse(shortcut).ToString("p", null)})")
+                );
             });
         }
         finally
@@ -564,7 +678,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 400,
+        };
         try
         {
             await Prepare(view, window);
@@ -608,7 +727,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
@@ -656,18 +780,29 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
             ComboBox zoom = view.zoomComboBox;
             PreviewZoomOption[] options = [.. zoom.Items.Cast<PreviewZoomOption>()];
-            Assert.That(options.Select(option => option.Label),
-                Is.EqualTo(new[] { Strings.PreviewZoomFit, "10%", "25%", "50%", "100%", "200%", "400%", "800%" }));
+            Assert.That(
+                options.Select(option => option.Label),
+                Is.EqualTo(new[] { Strings.PreviewZoomFit, "10%", "25%", "50%", "100%", "200%", "400%", "800%" })
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(zoom.SelectedItem, Is.SameAs(options[0]));
-                Assert.That(ShownText(zoom), Does.EndWith("%").And.Not.EqualTo("100%"), "Fitting still shows the zoom it comes to.");
+                Assert.That(
+                    ShownText(zoom),
+                    Does.EndWith("%").And.Not.EqualTo("100%"),
+                    "Fitting still shows the zoom it comes to."
+                );
             });
 
             Choose(zoom, window, 4);
@@ -704,11 +839,19 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         ContextCommandManager manager = TestShell.MainViewModel.ContextCommandManager!;
-        OSPlatform platform = OperatingSystem.IsMacOS() ? OSPlatform.OSX
-            : OperatingSystem.IsWindows() ? OSPlatform.Windows : OSPlatform.Linux;
-        ContextCommandEntry fit = manager.GetDefinitions<SceneEditorExtension>()
+        OSPlatform platform =
+            OperatingSystem.IsMacOS() ? OSPlatform.OSX
+            : OperatingSystem.IsWindows() ? OSPlatform.Windows
+            : OSPlatform.Linux;
+        ContextCommandEntry fit = manager
+            .GetDefinitions<SceneEditorExtension>()
             .Single(command => command.Definition.Id == "editor.previewZoomFit");
         KeyGesture original = fit.KeyGestures.First(item => item.Platform == platform).KeyGesture!;
         var changed = KeyGesture.Parse("Alt+D9");
@@ -721,7 +864,13 @@ public sealed class PlayerViewControlsTests
             {
                 zoom.IsDropDownOpen = true;
                 HeadlessTestHelpers.Render(2);
-                string?[] texts = [.. ((Control)zoom.ContainerFromIndex(0)!).GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text)];
+                string?[] texts =
+                [
+                    .. ((Control)zoom.ContainerFromIndex(0)!)
+                        .GetVisualDescendants()
+                        .OfType<TextBlock>()
+                        .Select(text => text.Text),
+                ];
                 zoom.IsDropDownOpen = false;
                 HeadlessTestHelpers.Render(2);
                 return texts;
@@ -746,7 +895,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
@@ -761,7 +915,11 @@ public sealed class PlayerViewControlsTests
             {
                 Assert.That(selected?.Level, Is.EqualTo(0.5));
                 Assert.That(player.FrameMatrix.Value, Is.Not.EqualTo(before));
-                Assert.That(view.ScreenZoom, Is.EqualTo(0.5).Within(1e-3), "Selecting the option in step must not zoom again.");
+                Assert.That(
+                    view.ScreenZoom,
+                    Is.EqualTo(0.5).Within(1e-3),
+                    "Selecting the option in step must not zoom again."
+                );
                 Assert.That(player.CurrentFrame.Value, Is.EqualTo(time));
             });
         }
@@ -779,21 +937,32 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
             Point point = PreviewCenter(view, window);
 
-            foreach (Action selectTool in new Action[]
-                     {
-                         () => player.IsMoveMode.Value = true,
-                         () => player.IsCropMode.Value = true,
-                         () => player.IsCameraMode.Value = true,
-                         () => player.IsHandMode.Value = true,
-                     })
+            foreach (
+                Action selectTool in new Action[]
+                {
+                    () => player.IsMoveMode.Value = true,
+                    () => player.IsCropMode.Value = true,
+                    () => player.IsCameraMode.Value = true,
+                    () => player.IsHandMode.Value = true,
+                }
+            )
             {
-                player.IsMoveMode.Value = player.IsCropMode.Value = player.IsCameraMode.Value = player.IsHandMode.Value = false;
+                player.IsMoveMode.Value =
+                    player.IsCropMode.Value =
+                    player.IsCameraMode.Value =
+                    player.IsHandMode.Value =
+                        false;
                 selectTool();
                 player.FrameMatrix.Value = BtlMatrix.Identity;
 
@@ -814,7 +983,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
@@ -838,7 +1012,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
@@ -860,7 +1039,11 @@ public sealed class PlayerViewControlsTests
             player.IsMoveMode.Value = false;
             player.IsCameraMode.Value = true;
             window.MouseWheel(point, new Vector(0, 1));
-            Assert.That(player.FrameMatrix.Value, Is.EqualTo(zoomed), "In camera mode the wheel belongs to the camera.");
+            Assert.That(
+                player.FrameMatrix.Value,
+                Is.EqualTo(zoomed),
+                "In camera mode the wheel belongs to the camera."
+            );
         }
         finally
         {
@@ -875,7 +1058,12 @@ public sealed class PlayerViewControlsTests
         // EditorHostView attaches the editor's commands this way.
         var editView = new EditView { DataContext = editor };
         TestShell.MainViewModel.ContextCommandManager.Attach(editView, SceneEditorExtension.Instance);
-        var window = new Window { Content = editView, Width = 1400, Height = 900 };
+        var window = new Window
+        {
+            Content = editView,
+            Width = 1400,
+            Height = 900,
+        };
         window.Show();
         try
         {
@@ -913,10 +1101,19 @@ public sealed class PlayerViewControlsTests
     public async Task The_arrow_keys_step_one_frame_after_the_seek_bar_was_clicked(Key key, int frames)
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "preview-seek-keys", 1920, 1080, duration: MediaTime.FromSeconds(60));
+            "preview-seek-keys",
+            1920,
+            1080,
+            duration: MediaTime.FromSeconds(60)
+        );
         var editView = new EditView { DataContext = editor };
         TestShell.MainViewModel.ContextCommandManager.Attach(editView, SceneEditorExtension.Instance);
-        var window = new Window { Content = editView, Width = 1400, Height = 900 };
+        var window = new Window
+        {
+            Content = editView,
+            Width = 1400,
+            Height = 900,
+        };
         window.Show();
         try
         {
@@ -937,8 +1134,10 @@ public sealed class PlayerViewControlsTests
             window.KeyRelease(key, RawInputModifiers.None, physical, null);
             HeadlessTestHelpers.Settle();
 
-            Assert.That(editor.Player.CurrentFrame.Value,
-                Is.EqualTo(sought + MediaTime.FromFrames(frames, editor.Player.GetFrameRate())));
+            Assert.That(
+                editor.Player.CurrentFrame.Value,
+                Is.EqualTo(sought + MediaTime.FromFrames(frames, editor.Player.GetFrameRate()))
+            );
         }
         finally
         {
@@ -952,7 +1151,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
@@ -980,7 +1184,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
@@ -1017,7 +1226,12 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
@@ -1026,14 +1240,16 @@ public sealed class PlayerViewControlsTests
             player.IsPlaying.Value = true;
             await Task.WhenAll(
                 view.ChangePreviewScaleAsync(player, RenderScale.Half),
-                view.ChangePreviewScaleAsync(player, RenderScale.Full));
+                view.ChangePreviewScaleAsync(player, RenderScale.Full)
+            );
             HeadlessTestHelpers.Settle();
             Assert.That(editor.PreviewScale.Value, Is.EqualTo(RenderScale.Full));
 
             player.IsPlaying.Value = true;
             await Task.WhenAll(
                 view.ChangePreviewScaleAsync(player, RenderScale.Half),
-                view.ChangePreviewScaleAsync(player, RenderScale.Quarter));
+                view.ChangePreviewScaleAsync(player, RenderScale.Quarter)
+            );
             HeadlessTestHelpers.Settle();
             Assert.That(editor.PreviewScale.Value, Is.EqualTo(RenderScale.Quarter));
         }
@@ -1050,13 +1266,21 @@ public sealed class PlayerViewControlsTests
         EditViewModel editor = await OpenEditor();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
             RenderScale inUse = editor.PreviewScale.Value;
             // A pause still running is what the next caller waits for.
-            FieldInfo pauseTask = typeof(PlayerViewModel).GetField("_pauseTask", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            FieldInfo pauseTask = typeof(PlayerViewModel).GetField(
+                "_pauseTask",
+                BindingFlags.Instance | BindingFlags.NonPublic
+            )!;
             var pause = new TaskCompletionSource();
             pauseTask.SetValue(player, pause.Task);
 
@@ -1073,7 +1297,11 @@ public sealed class PlayerViewControlsTests
             {
                 Assert.That(editor.PreviewScale.Value, Is.EqualTo(inUse));
                 Assert.That(view.resolutionComboBox.SelectedItem, Is.EqualTo(inUse));
-                Assert.That(pauseTask.GetValue(player), Is.SameAs(pause.Task), "Going back must not start another pause.");
+                Assert.That(
+                    pauseTask.GetValue(player),
+                    Is.SameAs(pause.Task),
+                    "Going back must not start another pause."
+                );
             });
         }
         finally
@@ -1121,7 +1349,12 @@ public sealed class PlayerViewControlsTests
         config.IsPreviewCheckerboardEnabled.Value = false;
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await Prepare(view, window);
@@ -1162,13 +1395,20 @@ public sealed class PlayerViewControlsTests
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
-        FAMenuFlyoutItem? copyAsImage = null;
-        using IDisposable opened = Control.LoadedEvent.AddClassHandler<FAMenuFlyoutItem>((item, _) =>
+        var window = new Window
         {
-            if (item.Text == Strings.CopyAsImage)
-                copyAsImage = item;
-        });
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
+        FAMenuFlyoutItem? copyAsImage = null;
+        using IDisposable opened = Control.LoadedEvent.AddClassHandler<FAMenuFlyoutItem>(
+            (item, _) =>
+            {
+                if (item.Text == Strings.CopyAsImage)
+                    copyAsImage = item;
+            }
+        );
         try
         {
             await Prepare(view, window);
@@ -1219,17 +1459,27 @@ public sealed class PlayerViewControlsTests
     // The bounds count from the middle of the frame.
     private static void AddRectangle(Scene scene, BtlColor color, Rect bounds)
     {
-        var element = new Element { Length = { Value = scene.Duration.Value }, ZIndex = { Value = scene.Children.Count } };
-        element.AddObject(new RectShape
+        var element = new Element
         {
-            Width = { Value = (float)bounds.Width },
-            Height = { Value = (float)bounds.Height },
-            Fill = { Value = new Beutl.Media.SolidColorBrush(color) },
-            Transform =
+            Length = { Value = scene.Duration.Value },
+            ZIndex = { Value = scene.Children.Count },
+        };
+        element.AddObject(
+            new RectShape
             {
-                Value = new TranslateTransform { X = { Value = (float)bounds.Center.X }, Y = { Value = (float)bounds.Center.Y } }
+                Width = { Value = (float)bounds.Width },
+                Height = { Value = (float)bounds.Height },
+                Fill = { Value = new Beutl.Media.SolidColorBrush(color) },
+                Transform =
+                {
+                    Value = new TranslateTransform
+                    {
+                        X = { Value = (float)bounds.Center.X },
+                        Y = { Value = (float)bounds.Center.Y },
+                    },
+                },
             }
-        });
+        );
         scene.Children.Add(element);
     }
 }

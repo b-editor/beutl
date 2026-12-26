@@ -26,7 +26,8 @@ internal sealed class HtmlBackdropFrame(
     Size size,
     CancellationToken cancellationToken,
     Action<string?, HtmlPageFailure> report,
-    Action<IReadOnlyList<string>> reportWarnings) : IBackdrop
+    Action<IReadOnlyList<string>> reportWarnings
+) : IBackdrop
 {
     /// <summary>Reads what is under the page, has the page draw the part over it, and puts the frame in the page's place.</summary>
     public void Draw(ImmediateCanvas canvas)
@@ -34,8 +35,9 @@ internal sealed class HtmlBackdropFrame(
         try
         {
             using Bitmap below = CapturePage(canvas);
-            Counter<HtmlFrame> frame = HtmlFrameService.For(provider).GetFrameOver(
-                request, revision, seconds, frameRate, variablesJson, parts, below, cancellationToken);
+            Counter<HtmlFrame> frame = HtmlFrameService
+                .For(provider)
+                .GetFrameOver(request, revision, seconds, frameRate, variablesJson, parts, below, cancellationToken);
             try
             {
                 // Replaces what is in the page's place, which the frame holds already, with what the page made of it. Its pixels are the
@@ -44,7 +46,11 @@ internal sealed class HtmlBackdropFrame(
                 using (canvas.PushBlendMode(BlendMode.Src))
                 {
                     canvas.DrawHtmlFrameScaled(
-                        frame.Value, new Rect(size), Brushes.Resource.White, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
+                        frame.Value,
+                        new Rect(size),
+                        Brushes.Resource.White,
+                        new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None)
+                    );
                 }
 
                 report(null, HtmlPageFailure.Failed);
@@ -56,9 +62,7 @@ internal sealed class HtmlBackdropFrame(
                 frame.Release();
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (HtmlPageException ex)
         {
             report(ex.Message, ex.Failure);

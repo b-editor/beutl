@@ -150,7 +150,8 @@ internal sealed class WsolaTimeStretcher
             }
             else
             {
-                _output.AsSpan(_outputPosition * _channels, count * _channels)
+                _output
+                    .AsSpan(_outputPosition * _channels, count * _channels)
                     .CopyTo(output.Slice(written * _channels, count * _channels));
                 _outputPosition += count;
             }
@@ -188,9 +189,10 @@ internal sealed class WsolaTimeStretcher
         long target = checked((long)Math.Round(_sourcePosition));
         long first = _hasTail && !_repeatShortSource ? Math.Max(0, target - _searchFrames) : initial;
         first = Math.Max(first, _inputStart);
-        long last = _repeatShortSource
-            ? Math.Max(first, _receivedInputFrames - _activeHopFrames * 2)
-            : _hasTail ? target + _searchFrames : initial;
+        long last =
+            _repeatShortSource ? Math.Max(first, _receivedInputFrames - _activeHopFrames * 2)
+            : _hasTail ? target + _searchFrames
+            : initial;
         DiscardBefore(first);
 
         long requiredEnd = last + _activeHopFrames * 2;
@@ -248,12 +250,15 @@ internal sealed class WsolaTimeStretcher
         long bestPosition = Math.Clamp(target, first, last);
         for (long position = first; position <= last; position++, offset += _channels)
         {
-            double score = energy > 1e-12
-                ? Dot(tail, _input.AsSpan(offset, length)) / Math.Sqrt(referenceEnergy * energy)
-                : 0;
+            double score =
+                energy > 1e-12 ? Dot(tail, _input.AsSpan(offset, length)) / Math.Sqrt(referenceEnergy * energy) : 0;
             // Prefer the nearest equally good match to avoid drifting away from the tempo map.
-            if (score > bestScore + 1e-6
-                || (Math.Abs(score - bestScore) <= 1e-6 && Math.Abs(position - target) < Math.Abs(bestPosition - target)))
+            if (
+                score > bestScore + 1e-6
+                || (
+                    Math.Abs(score - bestScore) <= 1e-6 && Math.Abs(position - target) < Math.Abs(bestPosition - target)
+                )
+            )
             {
                 bestScore = score;
                 bestPosition = position;

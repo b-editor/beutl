@@ -50,10 +50,11 @@ public sealed partial class SceneInput : Hierarchical, INotifyEdited
     public static SceneInput? Find(IProperty property)
     {
         ArgumentNullException.ThrowIfNull(property);
-        return property.GetOwnerObject() is { } owner
-               && owner is IHierarchical { HierarchicalParent: SceneInput input }
-               && ReferenceEquals(input.Holder.Value, owner)
-               && input.PropertyNames.Contains(property.Name)
+        return
+            property.GetOwnerObject() is { } owner
+            && owner is IHierarchical { HierarchicalParent: SceneInput input }
+            && ReferenceEquals(input.Holder.Value, owner)
+            && input.PropertyNames.Contains(property.Name)
             ? input
             : null;
     }

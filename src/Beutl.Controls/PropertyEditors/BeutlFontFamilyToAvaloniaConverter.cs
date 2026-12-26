@@ -19,8 +19,16 @@ public class BeutlFontFamilyToAvaloniaConverter : IMultiValueConverter
     {
         FontManager manager = FontManager.Current;
         string name = family.Name;
-        if (fonts is not null
-            && !manager.SystemFonts.TryGetGlyphTypeface(name, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, out _))
+        if (
+            fonts is not null
+            && !manager.SystemFonts.TryGetGlyphTypeface(
+                name,
+                FontStyle.Normal,
+                FontWeight.Normal,
+                FontStretch.Normal,
+                out _
+            )
+        )
         {
             BeutlFontCollection collection = BeutlFontCollection.GetOrRegister(manager, fonts);
             if (collection.TryGetGlyphTypeface(name, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, out _))

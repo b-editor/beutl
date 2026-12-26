@@ -9,7 +9,9 @@ internal static class Object3DTraversal
     /// children before their parent. A disabled object hides its whole subtree.
     /// </summary>
     public static void ForEachEnabled(
-        IReadOnlyList<Object3D.Resource> roots, Action<Object3D.Resource, Matrix4x4> visit)
+        IReadOnlyList<Object3D.Resource> roots,
+        Action<Object3D.Resource, Matrix4x4> visit
+    )
     {
         foreach (Object3D.Resource root in roots)
         {

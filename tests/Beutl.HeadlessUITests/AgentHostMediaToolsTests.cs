@@ -44,7 +44,7 @@ public sealed class AgentHostMediaToolsTests
             ["read_proxy_status"] = ["elementIds", "mediaPaths", "preset", "jobIds"],
             ["remove_proxies"] = ["elementIds", "mediaPaths", "preset"],
             ["scan_missing_media"] = [],
-            ["relink_missing_media"] = ["replacements", "searchFolder", "folders"]
+            ["relink_missing_media"] = ["replacements", "searchFolder", "folders"],
         };
 
         foreach (var (name, inputs) in expected)
@@ -52,10 +52,16 @@ public sealed class AgentHostMediaToolsTests
             JsonElement schema = tools.Single(tool => tool.Name == name).JsonSchema;
             Assert.Multiple(() =>
             {
-                Assert.That(schema.GetProperty("required").EnumerateArray().Select(property => property.GetString()),
-                    Is.EquivalentTo(new[] { "sceneId" }), name);
-                Assert.That(schema.GetProperty("properties").EnumerateObject().Select(property => property.Name),
-                    Is.EquivalentTo(inputs.Concat(["sceneId", "instanceId"])), name);
+                Assert.That(
+                    schema.GetProperty("required").EnumerateArray().Select(property => property.GetString()),
+                    Is.EquivalentTo(new[] { "sceneId" }),
+                    name
+                );
+                Assert.That(
+                    schema.GetProperty("properties").EnumerateObject().Select(property => property.Name),
+                    Is.EquivalentTo(inputs.Concat(["sceneId", "instanceId"])),
+                    name
+                );
             });
             AssertError(await client.CallToolAsync(name), ErrorCode.ValidationRejected);
         }
@@ -64,7 +70,10 @@ public sealed class AgentHostMediaToolsTests
     [AvaloniaTest]
     public async Task Live_relink_saves_the_scene_and_keeps_the_editors_undo_stack()
     {
-        var (project, scene, editor) = await TestShell.OpenNewSceneAsync("Agent repair", duration: MediaTime.FromSeconds(2));
+        var (project, scene, editor) = await TestShell.OpenNewSceneAsync(
+            "Agent repair",
+            duration: MediaTime.FromSeconds(2)
+        );
         string directory = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         string missing = Path.Combine(directory, "missing.png");
         string replacement = Path.Combine(directory, "replacement.png");
@@ -96,7 +105,10 @@ public sealed class AgentHostMediaToolsTests
             Assert.That(repair["relinked"]!.AsArray(), Has.Count.EqualTo(1));
             Assert.That(repair["remainingMissing"]!.AsArray(), Is.Empty);
             Assert.That(imageObject.Source.Value!.Uri.LocalPath, Is.EqualTo(replacement));
-            Assert.That(((SourceImage)stored.Children.Single().Objects.Single()).Source.Value!.Uri.LocalPath, Is.EqualTo(replacement));
+            Assert.That(
+                ((SourceImage)stored.Children.Single().Objects.Single()).Source.Value!.Uri.LocalPath,
+                Is.EqualTo(replacement)
+            );
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
             Assert.That(editor.IsEnabled.Value, Is.True);
         });
@@ -125,7 +137,8 @@ public sealed class AgentHostMediaToolsTests
                 editor,
                 () => new SourceImage { Source = { Value = ImageSource.Open(image) } },
                 MediaTime.Zero,
-                MediaTime.FromSeconds(1));
+                MediaTime.FromSeconds(1)
+            );
             Assert.That(added.IsSuccess, Is.True);
             Assert.That(await editor.SaveAsync(), Is.True);
             await TestShell.WaitForAutoSavesAsync(editor);
@@ -133,7 +146,11 @@ public sealed class AgentHostMediaToolsTests
 
             string moved = Path.Combine(work, "moved-footage");
             Directory.Move(footage, moved);
-            await using var host = CreateHost(TestShell.Editor, CreateDirectory("agent-shared-relink-host-"), Guid.NewGuid().ToString("N"));
+            await using var host = CreateHost(
+                TestShell.Editor,
+                CreateDirectory("agent-shared-relink-host-"),
+                Guid.NewGuid().ToString("N")
+            );
             await host.StartAsync();
             await using McpClient client = await ConnectAsync(host);
             Dictionary<string, object?> target = Target(scene);
@@ -147,10 +164,14 @@ public sealed class AgentHostMediaToolsTests
             {
                 Assert.That(repair["remainingMissing"]!.AsArray(), Is.Empty);
                 Assert.That(live.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(moved, "logo.png")));
-                Assert.That(config.EditorConfig.SharedMediaFolders["footage"],
-                    Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
-                Assert.That(project.SharedMediaFolders.GetLocation("footage"),
-                    Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+                Assert.That(
+                    config.EditorConfig.SharedMediaFolders["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(moved))
+                );
+                Assert.That(
+                    project.SharedMediaFolders.GetLocation("footage"),
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(moved))
+                );
                 Assert.That(editor.IsEnabled.Value, Is.True);
             });
         }
@@ -158,7 +179,8 @@ public sealed class AgentHostMediaToolsTests
         {
             config.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(work)) TestFolders.Delete(work);
+            if (Directory.Exists(work))
+                TestFolders.Delete(work);
         }
     }
 
@@ -166,18 +188,33 @@ public sealed class AgentHostMediaToolsTests
     public async Task Removing_a_proxy_cancels_the_active_encode_and_keeps_the_original()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var factory = new GeneratorFactory((_, _) => new DelegateGenerator(async job =>
-        {
-            started.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, job.CancellationToken);
-        }));
+        var factory = new GeneratorFactory(
+            (_, _) =>
+                new DelegateGenerator(async job =>
+                {
+                    started.TrySetResult();
+                    await Task.Delay(Timeout.InfiniteTimeSpan, job.CancellationToken);
+                })
+        );
         await WithProxyProjectAsync(factory, async (client, proxy, scene, clip, path) =>
         {
             var fingerprint = ProxyFingerprint.FromFile(path);
             string relative = "existing.mp4";
             File.Copy(path, Path.Combine(proxy.Store.StoreRootPath, relative));
-            proxy.Store.Register(new ProxyEntry(fingerprint, ProxyPreset.Quarter, ProxyState.Ready, relative,
-                fingerprint.FileSizeBytes, new PixelSize(96, 64), new PixelSize(24, 16), DateTime.UtcNow, DateTime.UtcNow, null));
+            proxy.Store.Register(
+                new ProxyEntry(
+                    fingerprint,
+                    ProxyPreset.Quarter,
+                    ProxyState.Ready,
+                    relative,
+                    fingerprint.FileSizeBytes,
+                    new PixelSize(96, 64),
+                    new PixelSize(24, 16),
+                    DateTime.UtcNow,
+                    DateTime.UtcNow,
+                    null
+                )
+            );
             var byPath = Target(scene);
             byPath["mediaPaths"] = new[] { path };
             byPath["preset"] = "quarter";
@@ -186,10 +223,15 @@ public sealed class AgentHostMediaToolsTests
             var byElement = Target(scene);
             byElement["elementIds"] = new[] { "clip-1" };
             byElement["preset"] = "quarter";
-            Assert.That(Payload(await client.CallToolAsync("generate_proxies", byElement))["error"]?["message"]?.GetValue<string>(),
-                Is.EqualTo("Supply a valid element ID from read_document_summary."));
+            Assert.That(
+                Payload(await client.CallToolAsync("generate_proxies", byElement))["error"]
+                    ?["message"]?.GetValue<string>(),
+                Is.EqualTo("Supply a valid element ID from read_document_summary.")
+            );
             byElement["elementIds"] = new[] { clip.Id.Value.ToString() };
-            var queued = Success(await client.CallToolAsync("generate_proxies", byElement).AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
+            var queued = Success(
+                await client.CallToolAsync("generate_proxies", byElement).AsTask().WaitAsync(TimeSpan.FromSeconds(10))
+            );
             string jobId = queued["jobs"]!.AsArray().Single()!["jobId"]!.GetValue<string>();
             await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
             var byJob = Target(scene);
@@ -213,26 +255,44 @@ public sealed class AgentHostMediaToolsTests
     [AvaloniaTest]
     public async Task Status_and_removal_by_path_cover_cached_and_queued_variants_of_an_unreferenced_video()
     {
-        var factory = new GeneratorFactory((_, _) => new DelegateGenerator(async job =>
-            await Task.Delay(Timeout.InfiniteTimeSpan, job.CancellationToken)));
+        var factory = new GeneratorFactory(
+            (_, _) =>
+                new DelegateGenerator(async job => await Task.Delay(Timeout.InfiniteTimeSpan, job.CancellationToken))
+        );
         await WithProxyProjectAsync(factory, async (client, proxy, scene, _, path) =>
         {
             string unreferenced = Path.Combine(Path.GetDirectoryName(path)!, "unreferenced.mp4");
             File.Copy(path, unreferenced);
             var fingerprint = ProxyFingerprint.FromFile(unreferenced);
-            var cachedVariant = new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto,
-                DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
+            var cachedVariant = new VideoDeinterlaceOptions(
+                DeinterlaceMode.On,
+                DeinterlaceFieldOrder.Auto,
+                DeinterlaceMethod.Bwdif,
+                DeinterlaceFrameRateMode.Field
+            );
             var queuedVariant = cachedVariant with { FieldOrder = DeinterlaceFieldOrder.TopFieldFirst };
             var halfVariant = cachedVariant with { FieldOrder = DeinterlaceFieldOrder.BottomFieldFirst };
             foreach (ProxyPreset preset in new[] { ProxyPreset.Quarter, ProxyPreset.Half })
             {
                 string relative = $"{preset}.mp4";
                 File.Copy(path, Path.Combine(proxy.Store.StoreRootPath, relative));
-                proxy.Store.Register(new ProxyEntry(fingerprint, preset, ProxyState.Ready, relative,
-                    fingerprint.FileSizeBytes, new PixelSize(96, 64), new PixelSize(24, 16), DateTime.UtcNow, DateTime.UtcNow, null)
-                {
-                    Deinterlace = preset == ProxyPreset.Quarter ? cachedVariant : halfVariant
-                });
+                proxy.Store.Register(
+                    new ProxyEntry(
+                        fingerprint,
+                        preset,
+                        ProxyState.Ready,
+                        relative,
+                        fingerprint.FileSizeBytes,
+                        new PixelSize(96, 64),
+                        new PixelSize(24, 16),
+                        DateTime.UtcNow,
+                        DateTime.UtcNow,
+                        null
+                    )
+                    {
+                        Deinterlace = preset == ProxyPreset.Quarter ? cachedVariant : halfVariant,
+                    }
+                );
             }
 
             ProxyJob job = await proxy.Queue.EnqueueAsync(fingerprint, ProxyPreset.Quarter, deinterlace: queuedVariant);
@@ -244,16 +304,26 @@ public sealed class AgentHostMediaToolsTests
                 .Deserialize<ProxyTools.StatusResponse>(McpJsonUtilities.DefaultOptions)!;
             Assert.Multiple(() =>
             {
-                Assert.That(status.Proxies.Select(proxy => (proxy.Deinterlace, proxy.Preset, proxy.State)),
-                    Is.EquivalentTo(new[] { (cachedVariant, "quarter", "ready"), (queuedVariant, "quarter", "missing") }));
-                Assert.That(status.Jobs.Select(found => (found.JobId, found.Deinterlace)), Is.EqualTo(new[] { (job.JobId, queuedVariant) }));
+                Assert.That(
+                    status.Proxies.Select(proxy => (proxy.Deinterlace, proxy.Preset, proxy.State)),
+                    Is.EquivalentTo(
+                        new[] { (cachedVariant, "quarter", "ready"), (queuedVariant, "quarter", "missing") }
+                    )
+                );
+                Assert.That(
+                    status.Jobs.Select(found => (found.JobId, found.Deinterlace)),
+                    Is.EqualTo(new[] { (job.JobId, queuedVariant) })
+                );
             });
 
             var result = Success(await client.CallToolAsync("remove_proxies", arguments));
             Assert.Multiple(() =>
             {
                 Assert.That(result["removed"]!.AsArray(), Has.Count.EqualTo(1));
-                Assert.That(result["canceledJobIds"]!.AsArray().Single()!.GetValue<string>(), Is.EqualTo(job.JobId.ToString()));
+                Assert.That(
+                    result["canceledJobIds"]!.AsArray().Single()!.GetValue<string>(),
+                    Is.EqualTo(job.JobId.ToString())
+                );
                 Assert.That(proxy.Store.TryGet(fingerprint, ProxyPreset.Quarter, cachedVariant), Is.Null);
                 Assert.That(proxy.Store.TryGet(fingerprint, ProxyPreset.Half, halfVariant), Is.Not.Null);
             });
@@ -266,8 +336,14 @@ public sealed class AgentHostMediaToolsTests
         if (!FFmpegWorkerProcess.IsWorkerAvailable(AppContext.BaseDirectory))
             Assert.Ignore("FFmpeg worker binary is unavailable.");
 
-        try { await Task.Run(() => FFmpegWorkerProcess.DecodingInstance.EnsureStarted()); }
-        catch (FFmpegLibrariesNotFoundException ex) { Assert.Ignore($"FFmpeg natives unavailable ({ex.Message})."); }
+        try
+        {
+            await Task.Run(() => FFmpegWorkerProcess.DecodingInstance.EnsureStarted());
+        }
+        catch (FFmpegLibrariesNotFoundException ex)
+        {
+            Assert.Ignore($"FFmpeg natives unavailable ({ex.Message}).");
+        }
 
         var factory = new GeneratorFactory((store, decoders) => new FFmpegProxyGenerator(store, decoders));
         await WithProxyProjectAsync(factory, async (client, proxy, scene, clip, path) =>
@@ -283,10 +359,10 @@ public sealed class AgentHostMediaToolsTests
             do
             {
                 job = await ReadJobAsync(client, poll, deadline.Token);
-                if (job["status"]!.GetValue<string>() is not ("queued" or "running")) break;
+                if (job["status"]!.GetValue<string>() is not ("queued" or "running"))
+                    break;
                 await Task.Delay(50, deadline.Token);
-            }
-            while (true);
+            } while (true);
 
             Assert.That(job["status"]!.GetValue<string>(), Is.EqualTo("succeeded"), job.ToJsonString());
             var entry = proxy.Store.TryGet(ProxyFingerprint.FromFile(path), ProxyPreset.Quarter)!;
@@ -305,13 +381,22 @@ public sealed class AgentHostMediaToolsTests
         });
     }
 
-    private static async Task WithProxyProjectAsync(IProxyGeneratorFactory factory,
-        Func<McpClient, ProxyMediaServices, Scene, Element, string, Task> test)
+    private static async Task WithProxyProjectAsync(
+        IProxyGeneratorFactory factory,
+        Func<McpClient, ProxyMediaServices, Scene, Element, string, Task> test
+    )
     {
         await TestReset.ResetShellAsync();
         string directory = TestShell.NewWorkspace("agent-proxy-" + Guid.NewGuid().ToString("N"));
-        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(Path.Combine(directory, "Proxy.bep"),
-            640, 480, new Rational(30), TimeSpan.FromSeconds(1)));
+        Project project = ProjectOperations.CreateProject(
+            new ProjectCreateOptions(
+                Path.Combine(directory, "Proxy.bep"),
+                640,
+                480,
+                new Rational(30),
+                TimeSpan.FromSeconds(1)
+            )
+        );
         Scene scene = project.Items.OfType<Scene>().Single();
         string path = Path.Combine(directory, "video.mp4");
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "deinterlace-offset-tff.mp4"), path);
@@ -326,11 +411,14 @@ public sealed class AgentHostMediaToolsTests
         decoders.Register(new FFmpegDecoderInfo(new FFmpegDecodingSettings()));
         await using var proxy = new ProxyMediaServices(config, TestShell.Notifications, decoders);
         var services = new Mock<IServiceProvider>();
-        services.Setup(provider => provider.GetService(It.IsAny<Type>())).Returns<Type>(type =>
-            type == typeof(ProxyMediaServices) ? proxy
-            : type == typeof(DecoderRegistry) ? decoders
-            : type == typeof(GlobalConfiguration) ? config
-            : TestShell.MainViewModel.AppServices.GetService(type));
+        services
+            .Setup(provider => provider.GetService(It.IsAny<Type>()))
+            .Returns<Type>(type =>
+                type == typeof(ProxyMediaServices) ? proxy
+                : type == typeof(DecoderRegistry) ? decoders
+                : type == typeof(GlobalConfiguration) ? config
+                : TestShell.MainViewModel.AppServices.GetService(type)
+            );
         var editor = new EditorService(TestShell.MainViewModel.ExtensionProvider, services.Object, TestShell.Sessions);
         ProxyGeneratorRegistry.Register(factory);
         try
@@ -344,20 +432,28 @@ public sealed class AgentHostMediaToolsTests
         }
         finally
         {
-            if (editor.TryGetTabItem(scene, out var item)) await editor.CloseTabItem(item, saveChanges: false);
+            if (editor.TryGetTabItem(scene, out var item))
+                await editor.CloseTabItem(item, saveChanges: false);
             ProxyGeneratorRegistry.Unregister(factory);
         }
     }
 
     private static Dictionary<string, object?> Target(Scene scene) => new() { ["sceneId"] = scene.Id.Value.ToString() };
 
-    private static async Task<JsonNode> ReadProxyAsync(McpClient client, Dictionary<string, object?> arguments)
-        => Success(await client.CallToolAsync("read_proxy_status", arguments))["proxies"]!.AsArray().Single()!;
+    private static async Task<JsonNode> ReadProxyAsync(McpClient client, Dictionary<string, object?> arguments) =>
+        Success(await client.CallToolAsync("read_proxy_status", arguments))["proxies"]!.AsArray().Single()!;
 
-    private static async Task<JsonNode> ReadJobAsync(McpClient client, Dictionary<string, object?> arguments, CancellationToken token = default)
-        => Success(await client.CallToolAsync("read_proxy_status", arguments, cancellationToken: token))["jobs"]!.AsArray().Single()!;
+    private static async Task<JsonNode> ReadJobAsync(
+        McpClient client,
+        Dictionary<string, object?> arguments,
+        CancellationToken token = default
+    ) =>
+        Success(await client.CallToolAsync("read_proxy_status", arguments, cancellationToken: token))["jobs"]!
+            .AsArray()
+            .Single()!;
 
-    private sealed class GeneratorFactory(Func<IProxyStore, DecoderRegistry, IProxyGenerator> create) : IProxyGeneratorFactory
+    private sealed class GeneratorFactory(Func<IProxyStore, DecoderRegistry, IProxyGenerator> create)
+        : IProxyGeneratorFactory
     {
         public IProxyGenerator Create(IProxyStore store, DecoderRegistry decoders) => create(store, decoders);
     }

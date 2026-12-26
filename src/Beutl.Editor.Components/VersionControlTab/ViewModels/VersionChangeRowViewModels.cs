@@ -36,9 +36,7 @@ internal abstract class VersionChangeRowViewModel : INotifyPropertyChanged, IDis
 
     protected abstract void CopyFrom(VersionChangeRowViewModel newer);
 
-    public virtual void Dispose()
-    {
-    }
+    public virtual void Dispose() { }
 }
 
 internal sealed class VersionChangeSceneRowViewModel(string scenePath, string name) : VersionChangeRowViewModel
@@ -47,8 +45,8 @@ internal sealed class VersionChangeSceneRowViewModel(string scenePath, string na
 
     public string Name { get; private set; } = name;
 
-    protected override void CopyFrom(VersionChangeRowViewModel newer)
-        => Name = ((VersionChangeSceneRowViewModel)newer).Name;
+    protected override void CopyFrom(VersionChangeRowViewModel newer) =>
+        Name = ((VersionChangeSceneRowViewModel)newer).Name;
 }
 
 internal sealed class VersionChangeSectionRowViewModel(string key, string text) : VersionChangeRowViewModel
@@ -57,8 +55,8 @@ internal sealed class VersionChangeSectionRowViewModel(string key, string text) 
 
     public string Text { get; private set; } = text;
 
-    protected override void CopyFrom(VersionChangeRowViewModel newer)
-        => Text = ((VersionChangeSectionRowViewModel)newer).Text;
+    protected override void CopyFrom(VersionChangeRowViewModel newer) =>
+        Text = ((VersionChangeSectionRowViewModel)newer).Text;
 }
 
 internal sealed class VersionChangeNoteRowViewModel(string key, string text) : VersionChangeRowViewModel
@@ -67,8 +65,8 @@ internal sealed class VersionChangeNoteRowViewModel(string key, string text) : V
 
     public string Text { get; private set; } = text;
 
-    protected override void CopyFrom(VersionChangeRowViewModel newer)
-        => Text = ((VersionChangeNoteRowViewModel)newer).Text;
+    protected override void CopyFrom(VersionChangeRowViewModel newer) =>
+        Text = ((VersionChangeNoteRowViewModel)newer).Text;
 }
 
 // The list disposes an element's change rows, as a newer element row can hand them over to this one.
@@ -82,7 +80,8 @@ internal sealed class VersionChangeElementRowViewModel : VersionChangeRowViewMod
         string detail,
         IReadOnlyList<VersionChangeItemRowViewModel> children,
         bool isExpanded,
-        Action<VersionChangeElementRowViewModel> expandedChanged)
+        Action<VersionChangeElementRowViewModel> expandedChanged
+    )
     {
         _scenePath = scenePath;
         Element = element;
@@ -136,8 +135,8 @@ internal sealed class VersionChangeElementRowViewModel : VersionChangeRowViewMod
         BadgeText = row.BadgeText;
     }
 
-    private static string? GetBadgeText(ElementChangeStatus status)
-        => status switch
+    private static string? GetBadgeText(ElementChangeStatus status) =>
+        status switch
         {
             ElementChangeStatus.Added => Strings.VersionChange_Added,
             ElementChangeStatus.Removed => Strings.VersionChange_Removed,
@@ -163,7 +162,8 @@ internal sealed class VersionChangeItemRowViewModel : VersionChangeRowViewModel
         (string Text, IBrush? Swatch)? oldValue,
         (string Text, IBrush? Swatch)? newValue,
         bool canRevealProperties,
-        bool canOpenGraphEditor)
+        bool canOpenGraphEditor
+    )
     {
         Key = key;
         _target = target;
@@ -249,7 +249,8 @@ internal sealed class VersionChangeFileRowViewModel : VersionChangeRowViewModel
     public VersionChangeFileRowViewModel(
         OtherFileChange change,
         bool isDiffExpanded,
-        Action<VersionChangeFileRowViewModel> diffExpandedChanged)
+        Action<VersionChangeFileRowViewModel> diffExpandedChanged
+    )
     {
         Key = FileKey(change.Path);
         (Change, StatusText, Detail) = Describe(change);

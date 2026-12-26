@@ -17,8 +17,9 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
     private static readonly Color s_untintedParticle = Colors.White;
     private static readonly SKColor s_opaqueWhite = SKColors.White;
     private static readonly RenderResourceSlot<Brush.Resource> s_fallbackFillSlot = new();
-    private static readonly OpaqueRenderBoundsContract s_fallbackBoundsContract =
-        OpaqueRenderBoundsContract.Source(s_fallbackBounds);
+    private static readonly OpaqueRenderBoundsContract s_fallbackBoundsContract = OpaqueRenderBoundsContract.Source(
+        s_fallbackBounds
+    );
 
     public (ParticleEmitter.Resource Resource, int Version)? Particle { get; private set; } = particle.Capture();
 
@@ -53,7 +54,8 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
         if (!source.TryGetMetadata(out RenderFragmentMetadata sourceMetadata))
         {
             throw new InvalidOperationException(
-                "A particle source with symbolic metadata must be localized by an explicit finite Layer.");
+                "A particle source with symbolic metadata must be localized by an explicit finite Layer."
+            );
         }
 
         Rect sourceBounds = sourceMetadata.Bounds;
@@ -61,39 +63,32 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
         if (totalBounds.Width <= 0 || totalBounds.Height <= 0)
             return;
 
-        bool requiresClippedLayer = context.TargetDomain is not null
-                                    && RequiresClippedLayer(totalBounds, context.OutputScale);
+        bool requiresClippedLayer =
+            context.TargetDomain is not null && RequiresClippedLayer(totalBounds, context.OutputScale);
         RenderResource<Particle[]> particlesToken = context.Borrow(particles);
         RenderFragmentHandle painter = context.TargetCommand(
             [source],
             TargetCommandDescription.Create(
                 default(ParticleCommandState),
-                static (session, _) => session.UseResource(
-                    s_particlesSlot,
-                    current => DrawParticles(session, current)),
-                affectedRegion: requiresClippedLayer
-                    ? TargetRegion.Full
-                    : TargetRegion.Region(totalBounds),
+                static (session, _) => session.UseResource(s_particlesSlot, current => DrawParticles(session, current)),
+                affectedRegion: requiresClippedLayer ? TargetRegion.Full : TargetRegion.Region(totalBounds),
                 queryBounds: totalBounds,
                 hitTest: RenderHitTestContract.None,
-                resources: [s_particlesSlot.Bind(particlesToken)]));
+                resources: [s_particlesSlot.Bind(particlesToken)]
+            )
+        );
 
         // A union beyond the buffer budget is mostly off-target travel. Preserve the finite layer for
         // ordinary emitters, but clip an oversized union to its owning target before allocation.
-        context.Publish(requiresClippedLayer
-            ? context.OwningTargetLayer([painter])
-            : context.Layer([painter], totalBounds));
+        context.Publish(
+            requiresClippedLayer ? context.OwningTargetLayer([painter]) : context.Layer([painter], totalBounds)
+        );
     }
 
-    private static RenderFragmentHandle? RecordDrawableSource(
-        RenderNodeContext context,
-        Drawable.Resource drawable)
+    private static RenderFragmentHandle? RecordDrawableSource(RenderNodeContext context, Drawable.Resource drawable)
     {
         using var root = new DrawableRenderNode(drawable);
-        using (var graphics = new GraphicsContext2D(
-                   root,
-                   s_drawableRecordingDomain.Size,
-                   context.OutputScale))
+        using (var graphics = new GraphicsContext2D(root, s_drawableRecordingDomain.Size, context.OutputScale))
         {
             // This only builds the child's RenderNode tree. Pixel execution remains in the parent
             // request after RecordSubtree imports the complete child sequence.
@@ -112,16 +107,18 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
     {
         Brush.Resource fill = Brushes.Resource.White;
         RenderResource<Brush.Resource> fillToken = context.Borrow(fill);
-        return context.OpaqueSource(OpaqueRenderDescription.Create(
-            default(ParticleFallbackState),
-            static (session, _) => session.UseResource(
-                s_fallbackFillSlot,
-                fill => DrawFallbackParticle(session, fill)),
-            s_fallbackBoundsContract,
-            RenderHitTestContract.OutputBounds,
-            RenderValueCardinality.Single,
-            RenderScaleContract.Vector,
-            resources: [s_fallbackFillSlot.Bind(fillToken)]));
+        return context.OpaqueSource(
+            OpaqueRenderDescription.Create(
+                default(ParticleFallbackState),
+                static (session, _) =>
+                    session.UseResource(s_fallbackFillSlot, fill => DrawFallbackParticle(session, fill)),
+                s_fallbackBoundsContract,
+                RenderHitTestContract.OutputBounds,
+                RenderValueCardinality.Single,
+                RenderScaleContract.Vector,
+                resources: [s_fallbackFillSlot.Bind(fillToken)]
+            )
+        );
     }
 
     private static void DrawFallbackParticle(OpaqueRenderSession session, Brush.Resource fill)
@@ -152,10 +149,7 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
         });
     }
 
-    private static void DrawParticleInput(
-        ImmediateCanvas canvas,
-        RenderExecutionInput input,
-        Particle[] particles)
+    private static void DrawParticleInput(ImmediateCanvas canvas, RenderExecutionInput input, Particle[] particles)
     {
         Point center = input.Placement.LogicalBounds.Center;
         for (int i = 0; i < particles.Length; i++)
@@ -165,24 +159,30 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
                 continue;
 
             float rotation = particle.Rotation * MathF.PI / 180f;
-            Matrix transform = Matrix.CreateTranslation(-center.X, -center.Y)
-                               * Matrix.CreateScale(scale, scale)
-                               * Matrix.CreateRotation(rotation)
-                               * Matrix.CreateTranslation(particle.X, particle.Y);
+            Matrix transform =
+                Matrix.CreateTranslation(-center.X, -center.Y)
+                * Matrix.CreateScale(scale, scale)
+                * Matrix.CreateRotation(rotation)
+                * Matrix.CreateTranslation(particle.X, particle.Y);
             Color color = particle.CurrentColor;
-            using SKColorFilter? colorFilter = color == s_untintedParticle
-                ? null
-                : SKColorFilter.CreateBlendMode(
-                    new SKColor(color.R, color.G, color.B, color.A),
-                    SKBlendMode.Modulate);
+            using SKColorFilter? colorFilter =
+                color == s_untintedParticle
+                    ? null
+                    : SKColorFilter.CreateBlendMode(
+                        new SKColor(color.R, color.G, color.B, color.A),
+                        SKBlendMode.Modulate
+                    );
             using (canvas.PushTransform(transform))
-            using (var paint = new SKPaint
-            {
-                IsAntialias = true,
-                ColorFilter = colorFilter,
-                Color = s_opaqueWhite.WithAlpha(
-                           (byte)Math.Clamp(MathF.Round(opacity * byte.MaxValue), 0, byte.MaxValue)),
-            })
+            using (
+                var paint = new SKPaint
+                {
+                    IsAntialias = true,
+                    ColorFilter = colorFilter,
+                    Color = s_opaqueWhite.WithAlpha(
+                        (byte)Math.Clamp(MathF.Round(opacity * byte.MaxValue), 0, byte.MaxValue)
+                    ),
+                }
+            )
             {
                 // The blit resamples the source under the particle transform; see s_particleSampling.
                 input.Draw(canvas, paint, s_particleSampling);
@@ -201,10 +201,7 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
     {
         scale = particle.CurrentSize / 10f;
         opacity = particle.CurrentOpacity / 100f;
-        return float.IsFinite(scale)
-               && float.IsFinite(opacity)
-               && scale > 0
-               && opacity > 0;
+        return float.IsFinite(scale) && float.IsFinite(opacity) && scale > 0 && opacity > 0;
     }
 
     /// <summary>
@@ -239,11 +236,7 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
             if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 0 || height <= 0)
                 continue;
 
-            var particleBounds = new Rect(
-                particle.X - (width / 2f),
-                particle.Y - (height / 2f),
-                width,
-                height);
+            var particleBounds = new Rect(particle.X - (width / 2f), particle.Y - (height / 2f), width, height);
             totalBounds = hasBounds ? totalBounds.Union(particleBounds) : particleBounds;
             hasBounds = true;
         }
@@ -274,9 +267,7 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
         }
     }
 
-    private static Rect CalculateBounds(
-        IReadOnlyList<RenderFragmentHandle> fragments,
-        Rect symbolicOwnerDomain)
+    private static Rect CalculateBounds(IReadOnlyList<RenderFragmentHandle> fragments, Rect symbolicOwnerDomain)
     {
         Rect bounds = Rect.Empty;
         bool hasSymbolicMetadata = false;

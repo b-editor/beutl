@@ -1,16 +1,12 @@
 ﻿using System.Collections.Concurrent;
-
 using Avalonia.Headless.NUnit;
-
 using Beutl.Editor.Services;
 using Beutl.Graphics.Rendering;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
@@ -63,16 +59,26 @@ public class PlaybackFrameRangeTests
         // As dragging the scene start leaves it: the start and the end snapped to frames 1 and 4. Truncating the
         // start and adding the length rounded up gave frames 0 to 3.
         Scene scene = editor.Scene;
-        MediaTime end = MediaTime.FromSeconds(4d / Rate).RoundToFrame(new Rational(Rate), MidpointRounding.AwayFromZero);
-        scene.Start.Value = MediaTime.FromSeconds(1d / Rate).RoundToFrame(new Rational(Rate), MidpointRounding.AwayFromZero);
+        MediaTime end = MediaTime
+            .FromSeconds(4d / Rate)
+            .RoundToFrame(new Rational(Rate), MidpointRounding.AwayFromZero);
+        scene.Start.Value = MediaTime
+            .FromSeconds(1d / Rate)
+            .RoundToFrame(new Rational(Rate), MidpointRounding.AwayFromZero);
         scene.Duration.Value = end - scene.Start.Value;
         RenderThreadDrain.Drain(TimeSpan.FromSeconds(120));
 
         using var isPlaying = new ReactivePropertySlim<bool>(true);
         using var player = new BufferedPlayer(editor, isPlaying, new Rational(Rate), CancellationToken.None);
 
-        player.Start(PlaybackRange.From(scene.Start.Value, scene.Start.Value, scene.Duration.Value, new Rational(Rate)));
-        await HeadlessTestHelpers.WaitUntilAsync(() => player.QueuedFrames >= 3, TimeSpan.FromSeconds(120), pump: false);
+        player.Start(
+            PlaybackRange.From(scene.Start.Value, scene.Start.Value, scene.Duration.Value, new Rational(Rate))
+        );
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => player.QueuedFrames >= 3,
+            TimeSpan.FromSeconds(120),
+            pump: false
+        );
         // The producer then waits at the end of the range for an edit that drops frames, rendering nothing past it.
         await Task.Delay(TimeSpan.FromMilliseconds(300));
         isPlaying.Value = false;
@@ -94,7 +100,12 @@ public class PlaybackFrameRangeTests
 
     private static async Task<EditViewModel> OpenEditor()
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("playback-frame-range", 320, 240, frameRate: Rate);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "playback-frame-range",
+            320,
+            240,
+            frameRate: Rate
+        );
 
         // Let the preview render queued by opening the scene finish first.
         RenderThreadDrain.Drain(TimeSpan.FromSeconds(120));

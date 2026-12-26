@@ -28,7 +28,8 @@ public sealed class TargetAnalysisReuseTests
         string Name,
         Func<FilterEffect> CreateEffect,
         Action<FilterEffect>? ChangeSetting,
-        Func<FilterEffect.Resource, int> Analyses)
+        Func<FilterEffect.Resource, int> Analyses
+    )
     {
         public override string ToString() => Name;
     }
@@ -42,36 +43,46 @@ public sealed class TargetAnalysisReuseTests
         return pen;
     }
 
-    private static PuppetPin Pin(Point rest, Point position)
-        => new() { RestPosition = { Value = rest }, Position = { Value = position } };
+    private static PuppetPin Pin(Point rest, Point position) =>
+        new() { RestPosition = { Value = rest }, Position = { Value = position } };
 
     private static IEnumerable<TestCaseData> Cases()
     {
         Case[] cases =
         [
-            new("StrokeEffect",
+            new(
+                "StrokeEffect",
                 static () => new StrokeEffect { Pen = { Value = OutsidePen() } },
                 static effect => ((StrokeEffect)effect).Pen.Value!.Thickness.Value = 5,
-                static resource => ((StrokeEffect.Resource)resource).Outlines.Analyses),
-            new("FlatShadow",
-                static () => new FlatShadow
-                {
-                    Angle = { Value = 45 },
-                    Length = { Value = 6 },
-                    Brush = { Value = Brushes.Red },
-                },
+                static resource => ((StrokeEffect.Resource)resource).Outlines.Analyses
+            ),
+            new(
+                "FlatShadow",
+                static () =>
+                    new FlatShadow
+                    {
+                        Angle = { Value = 45 },
+                        Length = { Value = 6 },
+                        Brush = { Value = Brushes.Red },
+                    },
                 static effect => ((FlatShadow)effect).Length.Value = 10,
-                static resource => ((FlatShadow.Resource)resource).Outlines.Analyses),
-            new("PartsSplitEffect",
+                static resource => ((FlatShadow.Resource)resource).Outlines.Analyses
+            ),
+            new(
+                "PartsSplitEffect",
                 static () => new PartsSplitEffect(),
                 null,
-                static resource => ((PartsSplitEffect.Resource)resource).Parts.Analyses),
-            new("Clipping",
+                static resource => ((PartsSplitEffect.Resource)resource).Parts.Analyses
+            ),
+            new(
+                "Clipping",
                 // Centring what it keeps moves the content by what was found.
                 static () => new Clipping { AutoClip = { Value = true }, AutoCenter = { Value = true } },
                 static effect => ((Clipping)effect).Top.Value = 2,
-                static resource => ((Clipping.Resource)resource).Edges.Analyses),
-            new("Puppet",
+                static resource => ((Clipping.Resource)resource).Edges.Analyses
+            ),
+            new(
+                "Puppet",
                 static () =>
                 {
                     var puppet = new Puppet();
@@ -80,7 +91,8 @@ public sealed class TargetAnalysisReuseTests
                     return puppet;
                 },
                 static effect => ((Puppet)effect).Pins[1].Position.Value = new Point(0.45f, 0.7f),
-                static resource => ((Puppet.Resource)resource).MeshCache.MaskSamples),
+                static resource => ((Puppet.Resource)resource).MeshCache.MaskSamples
+            ),
         ];
 
         foreach (Case @case in cases)
@@ -91,14 +103,15 @@ public sealed class TargetAnalysisReuseTests
         }
     }
 
-    private static RectShape Content(FilterEffect effect) => new()
-    {
-        Width = { Value = 30 },
-        Height = { Value = 20 },
-        Fill = { Value = new SolidColorBrush(Colors.White) },
-        Transform = { Value = new TranslateTransform(16, 20) },
-        FilterEffect = { Value = effect },
-    };
+    private static RectShape Content(FilterEffect effect) =>
+        new()
+        {
+            Width = { Value = 30 },
+            Height = { Value = 20 },
+            Fill = { Value = new SolidColorBrush(Colors.White) },
+            Transform = { Value = new TranslateTransform(16, 20) },
+            FilterEffect = { Value = effect },
+        };
 
     // Clears the right half of the content, which keeps its bounds.
     private static LinearGradientBrush HalfClear()
@@ -115,12 +128,15 @@ public sealed class TargetAnalysisReuseTests
         return gradient;
     }
 
-    private static void Render(Renderer renderer, Drawable.Resource resource)
-        => renderer.Render(new CompositionFrame(
-            [resource],
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
-            new PixelSize(Size, Size),
-            null));
+    private static void Render(Renderer renderer, Drawable.Resource resource) =>
+        renderer.Render(
+            new CompositionFrame(
+                [resource],
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
+                new PixelSize(Size, Size),
+                null
+            )
+        );
 
     private static Renderer CreateRenderer(bool cacheEnabled)
     {
@@ -208,14 +224,29 @@ public sealed class TargetAnalysisReuseTests
                 Assert.That(counts[1], Is.EqualTo(1), "a change to the effect's own settings found it again");
                 Assert.That(counts[2], Is.EqualTo(2), "new content was not looked at");
                 Assert.That(counts[3], Is.EqualTo(2), "a frame after the change found it again");
-                GoldenImageHarness.AssertByteIdentical(first, unchanged, "an unchanged frame",
-                    requireVisibleContent: true);
-                GoldenImageHarness.AssertByteIdentical(expectedSetting, setting, "the changed setting",
-                    requireVisibleContent: true);
-                GoldenImageHarness.AssertByteIdentical(expectedContent, content, "the changed content",
-                    requireVisibleContent: true);
-                Assert.That(content.GetPixelSpan().ToArray(), Is.Not.EqualTo(setting.GetPixelSpan().ToArray()),
-                    "the content did not change what the effect draws");
+                GoldenImageHarness.AssertByteIdentical(
+                    first,
+                    unchanged,
+                    "an unchanged frame",
+                    requireVisibleContent: true
+                );
+                GoldenImageHarness.AssertByteIdentical(
+                    expectedSetting,
+                    setting,
+                    "the changed setting",
+                    requireVisibleContent: true
+                );
+                GoldenImageHarness.AssertByteIdentical(
+                    expectedContent,
+                    content,
+                    "the changed content",
+                    requireVisibleContent: true
+                );
+                Assert.That(
+                    content.GetPixelSpan().ToArray(),
+                    Is.Not.EqualTo(setting.GetPixelSpan().ToArray()),
+                    "the content did not change what the effect draws"
+                );
             });
         }
     }
@@ -226,12 +257,14 @@ public sealed class TargetAnalysisReuseTests
         pen.Thickness.Value = thickness;
         var group = new FilterEffectGroup();
         group.Children.Add(new StrokeEffect { Pen = { Value = pen } });
-        group.Children.Add(new FlatShadow
-        {
-            Angle = { Value = 45 },
-            Length = { Value = 6 },
-            Brush = { Value = Brushes.Red },
-        });
+        group.Children.Add(
+            new FlatShadow
+            {
+                Angle = { Value = 45 },
+                Length = { Value = 6 },
+                Brush = { Value = Brushes.Red },
+            }
+        );
         return group;
     }
 
@@ -246,8 +279,10 @@ public sealed class TargetAnalysisReuseTests
         (int Stroke, int Shadow) Analyses()
         {
             var effects = (FilterEffectGroup.Resource)resource.FilterEffect!;
-            return (effects.Children.OfType<StrokeEffect.Resource>().Single().Outlines.Analyses,
-                effects.Children.OfType<FlatShadow.Resource>().Single().Outlines.Analyses);
+            return (
+                effects.Children.OfType<StrokeEffect.Resource>().Single().Outlines.Analyses,
+                effects.Children.OfType<FlatShadow.Resource>().Single().Outlines.Analyses
+            );
         }
 
         var counts = new List<(int Stroke, int Shadow)>();
@@ -271,8 +306,12 @@ public sealed class TargetAnalysisReuseTests
             {
                 Assert.That(counts[0], Is.EqualTo((1, 1)), "frames that change nothing looked again");
                 Assert.That(counts[1], Is.EqualTo((1, 2)), "a thicker stroke is new content for the shadow alone");
-                GoldenImageHarness.AssertByteIdentical(expected, changed, "a thicker stroke under the shadow",
-                    requireVisibleContent: true);
+                GoldenImageHarness.AssertByteIdentical(
+                    expected,
+                    changed,
+                    "a thicker stroke under the shadow",
+                    requireVisibleContent: true
+                );
             });
         }
     }
@@ -299,8 +338,11 @@ public sealed class TargetAnalysisReuseTests
     {
         RectShape shape = Content(StrokeBeforePassthroughGraph());
         using var resource = (Drawable.Resource)shape.ToResource(CompositionContext.Default);
-        int Analyses() => ((FilterEffectGroup.Resource)resource.FilterEffect!)
-            .Children.OfType<StrokeEffect.Resource>().Single().Outlines.Analyses;
+        int Analyses() =>
+            ((FilterEffectGroup.Resource)resource.FilterEffect!)
+                .Children.OfType<StrokeEffect.Resource>()
+                .Single()
+                .Outlines.Analyses;
 
         (Bitmap before, Bitmap changed, int unchangedCount, int changedCount) = RenderThread.Dispatcher.Invoke(() =>
         {
@@ -327,10 +369,17 @@ public sealed class TargetAnalysisReuseTests
             {
                 Assert.That(unchangedCount, Is.EqualTo(1), "unchanged content was traced again");
                 Assert.That(changedCount, Is.EqualTo(2), "changed content must be traced exactly once more");
-                GoldenImageHarness.AssertByteIdentical(expected, changed, "new content before a passthrough graph",
-                    requireVisibleContent: true);
-                Assert.That(changed.GetPixelSpan().ToArray(), Is.Not.EqualTo(before.GetPixelSpan().ToArray()),
-                    "the content change did not reach the output");
+                GoldenImageHarness.AssertByteIdentical(
+                    expected,
+                    changed,
+                    "new content before a passthrough graph",
+                    requireVisibleContent: true
+                );
+                Assert.That(
+                    changed.GetPixelSpan().ToArray(),
+                    Is.Not.EqualTo(before.GetPixelSpan().ToArray()),
+                    "the content change did not reach the output"
+                );
             });
         }
     }
@@ -375,8 +424,12 @@ public sealed class TargetAnalysisReuseTests
         using (changed)
         using (Bitmap expected = RenderFresh(fresh))
         {
-            GoldenImageHarness.AssertByteIdentical(expected, changed, "new content inside a node graph",
-                requireVisibleContent: true);
+            GoldenImageHarness.AssertByteIdentical(
+                expected,
+                changed,
+                "new content inside a node graph",
+                requireVisibleContent: true
+            );
         }
     }
 }

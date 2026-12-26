@@ -87,7 +87,8 @@ public class PackageInstallerCleanupTests : PackageInstallerFixture
               { "Name": "{{valid.Id}}", "Version": "{{valid.Version}}" },
               { "Name": "{{skipped.Id}}", "Version": "not-a-version" }
             ]
-            """);
+            """
+        );
         ReloadRepository();
 
         PackageCleanContext context = _installer.PrepareForClean();
@@ -134,13 +135,13 @@ public class PackageInstallerCleanupTests : PackageInstallerFixture
 
         Assert.Multiple(() =>
         {
-            Assert.That(_repository.RestoreFailed, Is.False,
-                "a valid empty registry stays writable");
+            Assert.That(_repository.RestoreFailed, Is.False, "a valid empty registry stays writable");
             Assert.That(context.RegistryUnavailable, Is.True);
             Assert.That(context.UnnecessaryPackages, Is.Empty);
             Assert.That(Directory.Exists(directory), Is.True);
-            Assert.Throws<InvalidOperationException>(
-                () => _installer.Clean(new PackageCleanContext([package], 0), new Progress<double>()));
+            Assert.Throws<InvalidOperationException>(() =>
+                _installer.Clean(new PackageCleanContext([package], 0), new Progress<double>())
+            );
         });
 
         var next = new PackageIdentity("Beutl.Package.CleanTest.AfterEmpty", NuGetVersion.Parse("1.0.0"));
@@ -148,10 +149,11 @@ public class PackageInstallerCleanupTests : PackageInstallerFixture
         Assert.That(_repository.ExistsPackage(next), Is.True);
     }
 
-    private static void WriteNuspec(string directory, PackageIdentity package)
-        => File.WriteAllText(
+    private static void WriteNuspec(string directory, PackageIdentity package) =>
+        File.WriteAllText(
             Path.Combine(directory, package.Id + ".nuspec"),
-            $"<package><metadata><id>{package.Id}</id><version>{package.Version}</version><authors>tests</authors><description>tests</description></metadata></package>");
+            $"<package><metadata><id>{package.Id}</id><version>{package.Version}</version><authors>tests</authors><description>tests</description></metadata></package>"
+        );
 
     // No .nupkg: PackagePathResolver.GetInstalledPath resolves such a directory to null even though
     // its files are still on disk, which is the case cleanup must not skip.

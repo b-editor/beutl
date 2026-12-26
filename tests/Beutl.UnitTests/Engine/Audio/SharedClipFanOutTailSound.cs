@@ -30,8 +30,7 @@ public sealed partial class SharedClipFanOutTailSound : Sound
 
     private sealed class ForwardingLatencyNode(int latencySamples) : AudioNode
     {
-        public override AudioBuffer Process(AudioProcessContext context)
-            => Inputs[0].Process(context);
+        public override AudioBuffer Process(AudioProcessContext context) => Inputs[0].Process(context);
 
         public override int GetLatencySamples(int sampleRate) => latencySamples;
     }

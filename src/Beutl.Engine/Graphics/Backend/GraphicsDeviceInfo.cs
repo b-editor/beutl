@@ -7,11 +7,7 @@
 /// <param name="DeviceType">The type of the graphics device.</param>
 /// <param name="ApiVersion">The supported API version string.</param>
 /// <param name="TotalMemoryMB">The total device memory in megabytes.</param>
-public record GraphicsDeviceInfo(
-    string Name,
-    GraphicsDeviceType DeviceType,
-    string ApiVersion,
-    ulong TotalMemoryMB)
+public record GraphicsDeviceInfo(string Name, GraphicsDeviceType DeviceType, string ApiVersion, ulong TotalMemoryMB)
 {
     /// <summary>
     /// Gets a value indicating whether this device is running on MoltenVK, the Vulkan driver every Mac GPU runs on,

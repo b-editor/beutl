@@ -4,7 +4,6 @@ using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Avalonia.Xaml.Interactivity;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
-
 using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
@@ -34,7 +33,8 @@ public class ControlPointBehavior : GraphEditorPathBehavior
     {
         base.OnAttached();
 
-        if (AssociatedObject == null) return;
+        if (AssociatedObject == null)
+            return;
         AssociatedObject.PointerMoved += OnPointerMoved;
         AssociatedObject.PointerPressed += OnPointerPressed;
         AssociatedObject.PointerReleased += OnPointerReleased;
@@ -46,7 +46,8 @@ public class ControlPointBehavior : GraphEditorPathBehavior
     {
         base.OnDetaching();
 
-        if (AssociatedObject == null) return;
+        if (AssociatedObject == null)
+            return;
         AssociatedObject.PointerMoved -= OnPointerMoved;
         AssociatedObject.PointerPressed -= OnPointerPressed;
         AssociatedObject.PointerReleased -= OnPointerReleased;
@@ -64,13 +65,17 @@ public class ControlPointBehavior : GraphEditorPathBehavior
 
         Point position = new(e.GetPosition(view.views).X, e.GetPosition(view.grid).Y);
         Point delta = position - state.DragStart;
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) delta = delta.WithY(0);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            delta = delta.WithY(0);
         state.HandleVector += delta;
         state.DragStart = position;
 
         // Keep capture on the original visual. Only the edited side changes, so crossing
         // the key (and crossing back) remains one drag and one undo transaction.
-        if (GraphEditorTangentCoupling.CrossedSegment(state.Segment, state.Incoming, state.HandleVector.X) is { } crossed)
+        if (
+            GraphEditorTangentCoupling.CrossedSegment(state.Segment, state.Incoming, state.HandleVector.X) is
+            { } crossed
+        )
         {
             UpdateHandle(state.Segment, state.Incoming, state.HandleVector.WithX(0));
             state.Segment = crossed;
@@ -83,8 +88,11 @@ public class ControlPointBehavior : GraphEditorPathBehavior
             var opposite = GraphEditorTangentCoupling.OppositeSegment(state.Segment, state.Incoming);
             if (opposite?.Model.Easing.Value is Animation.Easings.SplineEasing)
             {
-                Point vector = GraphEditorTangentCoupling.Opposite(editorViewModel,
-                    GraphEditorTangentCoupling.Vector(state.Segment, state.Incoming), state.OppositeVector);
+                Point vector = GraphEditorTangentCoupling.Opposite(
+                    editorViewModel,
+                    GraphEditorTangentCoupling.Vector(state.Segment, state.Incoming),
+                    state.OppositeVector
+                );
                 UpdateHandle(opposite, !state.Incoming, GraphEditorTangentCoupling.ToPixels(editorViewModel, vector));
             }
         }
@@ -94,8 +102,10 @@ public class ControlPointBehavior : GraphEditorPathBehavior
 
     private static void UpdateHandle(GraphEditorKeyFrameViewModel segment, bool incoming, Point vector)
     {
-        if (incoming) segment.UpdateControlPoint2(segment.RightTop.Value + vector);
-        else segment.UpdateControlPoint1(segment.LeftBottom.Value + vector);
+        if (incoming)
+            segment.UpdateControlPoint2(segment.RightTop.Value + vector);
+        else
+            segment.UpdateControlPoint1(segment.LeftBottom.Value + vector);
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -109,10 +119,17 @@ public class ControlPointBehavior : GraphEditorPathBehavior
         if (AssociatedObject == null)
             return;
 
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Alt)
-            && view.GetVisualsAt(e.GetPosition(view)).OfType<Path>()
-                .FirstOrDefault(path => path.Name == "KeyTimeIcon"
-                    && path.DataContext is GraphEditorKeyFrameViewModel key && key.Parent == viewModel.Parent) is { } keyIcon)
+        if (
+            !e.KeyModifiers.HasFlag(KeyModifiers.Alt)
+            && view.GetVisualsAt(e.GetPosition(view))
+                .OfType<Path>()
+                .FirstOrDefault(path =>
+                    path.Name == "KeyTimeIcon"
+                    && path.DataContext is GraphEditorKeyFrameViewModel key
+                    && key.Parent == viewModel.Parent
+                )
+                is { } keyIcon
+        )
         {
             keyIcon.RaiseEvent(e);
             return;
@@ -133,10 +150,12 @@ public class ControlPointBehavior : GraphEditorPathBehavior
                 DragStart = new Point(e.GetPosition(view.views).X, point.Position.Y),
                 Segment = viewModel,
                 Incoming = incoming,
-                HandleVector = incoming ? viewModel.ControlPoint2.Value - viewModel.RightTop.Value
+                HandleVector = incoming
+                    ? viewModel.ControlPoint2.Value - viewModel.RightTop.Value
                     : viewModel.ControlPoint1.Value - viewModel.LeftBottom.Value,
                 OppositeVector = GraphEditorTangentCoupling.OppositeSegment(viewModel, incoming) is { } opposite
-                    ? GraphEditorTangentCoupling.Vector(opposite, !incoming) : default
+                    ? GraphEditorTangentCoupling.Vector(opposite, !incoming)
+                    : default,
             };
             view.Focus();
             editorViewModel.HistoryManager.FlushPendingMutations();
@@ -144,9 +163,11 @@ public class ControlPointBehavior : GraphEditorPathBehavior
             editorViewModel.BeginEditing();
             view.ControlPointMoveState.Complete = cancel =>
             {
-                if (view.ControlPointMoveState == null) return;
+                if (view.ControlPointMoveState == null)
+                    return;
                 view.ControlPointMoveState = null;
-                if (cancel) editorViewModel.HistoryManager.Rollback();
+                if (cancel)
+                    editorViewModel.HistoryManager.Rollback();
                 editorViewModel.EndEditting();
                 e.Pointer.Capture(null);
             };
@@ -157,17 +178,18 @@ public class ControlPointBehavior : GraphEditorPathBehavior
 
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (!TryGetValues(out var view, out _, out var viewModel)
-            || !e.TryGetPosition(view, out Point position))
+        if (!TryGetValues(out var view, out _, out var viewModel) || !e.TryGetPosition(view, out Point position))
             return;
 
         // A handle can cover its own keyframe or the previous segment's keyframe.
         // Context requests are raised on release, separately from PointerPressed.
         Path? keyTimeIcon = view.GetVisualsAt(position)
             .OfType<Path>()
-            .FirstOrDefault(path => path.Name == "KeyTimeIcon"
+            .FirstOrDefault(path =>
+                path.Name == "KeyTimeIcon"
                 && path.DataContext is GraphEditorKeyFrameViewModel keyFrame
-                && keyFrame.Parent == viewModel.Parent);
+                && keyFrame.Parent == viewModel.Parent
+            );
         if (keyTimeIcon == null)
             return;
 

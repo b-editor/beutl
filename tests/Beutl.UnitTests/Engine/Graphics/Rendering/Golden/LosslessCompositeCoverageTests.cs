@@ -62,21 +62,16 @@ public sealed class LosslessCompositeCoverageTests
         {
             var identity = new Brightness();
             identity.Amount.Value = 100;
-            using Drawable.Resource plain = CreateRectangle(
-                width: 301,
-                height: 201,
-                effect: null);
-            using Drawable.Resource filtered = CreateRectangle(
-                width: 301,
-                height: 201,
-                identity);
+            using Drawable.Resource plain = CreateRectangle(width: 301, height: 201, effect: null);
+            using Drawable.Resource filtered = CreateRectangle(width: 301, height: 201, identity);
             using Bitmap expected = RenderThroughPipeline(plain, density, s_fractionalFrame);
             using Bitmap actual = RenderThroughPipeline(filtered, density, s_fractionalFrame);
 
             GoldenImageHarness.AssertByteIdentical(
                 expected,
                 actual,
-                $"identity Brightness at fractional device position and density {density}");
+                $"identity Brightness at fractional device position and density {density}"
+            );
         });
     }
 
@@ -97,7 +92,8 @@ public sealed class LosslessCompositeCoverageTests
             GoldenImageHarness.AssertByteIdentical(
                 expected,
                 actual,
-                $"identity Brightness on fractionally positioned text at density {density}");
+                $"identity Brightness on fractionally positioned text at density {density}"
+            );
         });
     }
 
@@ -108,21 +104,20 @@ public sealed class LosslessCompositeCoverageTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using Drawable.Resource plain = CreateRectangle(
-                width: 301,
-                height: 201,
-                effect: null);
+            using Drawable.Resource plain = CreateRectangle(width: 301, height: 201, effect: null);
             using Drawable.Resource filtered = CreateRectangle(
                 width: 301,
                 height: 201,
-                new IdentityTypedShaderEffect());
+                new IdentityTypedShaderEffect()
+            );
             using Bitmap expected = RenderThroughPipeline(plain, density, s_fractionalFrame);
             using Bitmap actual = RenderThroughPipeline(filtered, density, s_fractionalFrame);
 
             AssertIdenticalUpToHalfWriteTruncation(
                 expected,
                 actual,
-                $"identity typed shader at fractional device position and density {density}");
+                $"identity typed shader at fractional device position and density {density}"
+            );
         });
     }
 
@@ -138,27 +133,28 @@ public sealed class LosslessCompositeCoverageTests
             using var cachedRenderer = CreateNodeRenderer(cachedRoot, useRenderCache: true);
             using Bitmap warm = RenderNodeRendererToBitmap(cachedRenderer);
 
-            cachedRoot.Update(
-                Matrix.CreateTranslation(0.75f, 0.75f),
-                TransformOperator.Prepend);
+            cachedRoot.Update(Matrix.CreateTranslation(0.75f, 0.75f), TransformOperator.Prepend);
             using Bitmap actual = RenderNodeRendererToBitmap(cachedRenderer);
 
             using FilterEffect.Resource controlEffect = CreateIdentityEffectResource(typedShader);
             using TransformRenderNode controlRoot = CreateCachedEffectTree(
                 controlEffect,
                 translation: 0.75f,
-                enableCaches: false);
+                enableCaches: false
+            );
             using var controlRenderer = CreateNodeRenderer(controlRoot, useRenderCache: false);
             using Bitmap expected = RenderNodeRendererToBitmap(controlRenderer);
 
             GoldenImageHarness.AssertByteIdentical(
                 expected,
                 actual,
-                $"{(typedShader ? "typed shader" : "effectItem filter")} after a device-phase cache move");
+                $"{(typedShader ? "typed shader" : "effectItem filter")} after a device-phase cache move"
+            );
             Assert.That(
                 cachedRoot.Children[0].Cache.IsCached,
                 Is.False,
-                "A subtree rasterized against an ambient device grid must not publish a phase-ambiguous cache.");
+                "A subtree rasterized against an ambient device grid must not publish a phase-ambiguous cache."
+            );
         });
     }
 
@@ -170,10 +166,7 @@ public sealed class LosslessCompositeCoverageTests
         {
             using FilterEffect.Resource effect = CreateIdentityEffectResource(typedShader: false);
             using TransformRenderNode cachedRoot = CreateCachedEffectTree(effect, translation: 0);
-            using var cachedRenderer = CreateNodeRenderer(
-                cachedRoot,
-                useRenderCache: true,
-                maxWorkingScale: 0.75f);
+            using var cachedRenderer = CreateNodeRenderer(cachedRoot, useRenderCache: true, maxWorkingScale: 0.75f);
             using Bitmap warm = RenderNodeRendererToBitmap(cachedRenderer, destinationTranslation: 1);
             using Bitmap actual = RenderNodeRendererToBitmap(cachedRenderer, destinationTranslation: 2);
 
@@ -181,25 +174,23 @@ public sealed class LosslessCompositeCoverageTests
             using TransformRenderNode controlRoot = CreateCachedEffectTree(
                 controlEffect,
                 translation: 0,
-                enableCaches: false);
-            using var controlRenderer = CreateNodeRenderer(
-                controlRoot,
-                useRenderCache: false,
-                maxWorkingScale: 0.75f);
-            using Bitmap expected = RenderNodeRendererToBitmap(
-                controlRenderer,
-                destinationTranslation: 2);
+                enableCaches: false
+            );
+            using var controlRenderer = CreateNodeRenderer(controlRoot, useRenderCache: false, maxWorkingScale: 0.75f);
+            using Bitmap expected = RenderNodeRendererToBitmap(controlRenderer, destinationTranslation: 2);
 
             Assert.Multiple(() =>
             {
                 GoldenImageHarness.AssertByteIdentical(
                     expected,
                     actual,
-                    "identity effect after an integral destination move at density 0.75");
+                    "identity effect after an integral destination move at density 0.75"
+                );
                 Assert.That(
                     cachedRoot.Children[0].Cache.IsCached,
                     Is.False,
-                    "The logical destination offset must be evaluated at the effect's working density.");
+                    "The logical destination offset must be evaluated at the effect's working density."
+                );
             });
         });
     }
@@ -211,20 +202,15 @@ public sealed class LosslessCompositeCoverageTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using FilterEffect.Resource effect = CreateIdentityEffectResource(typedShader: true);
-            var source = new RectangleRenderNode(
-                new Rect(20, 20, 101, 81),
-                Brushes.Resource.White,
-                pen: null);
+            var source = new RectangleRenderNode(new Rect(20, 20, 101, 81), Brushes.Resource.White, pen: null);
             var filter = new FilterEffectRenderNode(effect);
             filter.AddChild(source);
             var inner = new TransformRenderNode(
-                Matrix.CreateScale(new Vector(0.5f, 0.5f))
-                    .Append(Matrix.CreateTranslation(0.75f, 0.75f)),
-                TransformOperator.Prepend);
+                Matrix.CreateScale(new Vector(0.5f, 0.5f)).Append(Matrix.CreateTranslation(0.75f, 0.75f)),
+                TransformOperator.Prepend
+            );
             inner.AddChild(filter);
-            using var root = new TransformRenderNode(
-                Matrix.CreateScale(new Vector(2, 2)),
-                TransformOperator.Prepend);
+            using var root = new TransformRenderNode(Matrix.CreateScale(new Vector(2, 2)), TransformOperator.Prepend);
             root.AddChild(inner);
             source.Cache.RecordStableRequests();
             filter.Cache.RecordStableRequests();
@@ -240,7 +226,8 @@ public sealed class LosslessCompositeCoverageTests
                 Assert.That(
                     filter.Cache.IsCached,
                     Is.False,
-                    "The composed transform is translation-only even though neither transform is.");
+                    "The composed transform is translation-only even though neither transform is."
+                );
                 GoldenImageHarness.AssertByteIdentical(first, second, "repeated cancelling-transform render");
             });
         });
@@ -257,7 +244,8 @@ public sealed class LosslessCompositeCoverageTests
             using var fusedRenderer = CreateNodeRenderer(
                 fusedRoot,
                 useRenderCache: false,
-                fusionMode: FusionMode.Enabled);
+                fusionMode: FusionMode.Enabled
+            );
             using Bitmap fusedBitmap = RenderNodeRendererToBitmap(fusedRenderer);
 
             using var standaloneChain = new FootprintObservingShaderChainNode();
@@ -265,7 +253,8 @@ public sealed class LosslessCompositeCoverageTests
             using var standaloneRenderer = CreateNodeRenderer(
                 standaloneRoot,
                 useRenderCache: false,
-                fusionMode: FusionMode.Disabled);
+                fusionMode: FusionMode.Disabled
+            );
             using Bitmap standaloneBitmap = RenderNodeRendererToBitmap(standaloneRenderer);
 
             Assert.That(fusedChain.Observations, Has.Count.EqualTo(2));
@@ -276,11 +265,12 @@ public sealed class LosslessCompositeCoverageTests
                 foreach (ShaderFootprintObservation observation in fusedChain.Observations)
                 {
                     Assert.That(
-                        observation.DeviceBounds
-                            .ToRect(observation.WorkingScale)
+                        observation
+                            .DeviceBounds.ToRect(observation.WorkingScale)
                             .Translate(-observation.DeviceGridOffset)
                             .Position,
-                        Is.EqualTo(observation.LogicalOrigin));
+                        Is.EqualTo(observation.LogicalOrigin)
+                    );
                 }
             });
         });
@@ -303,13 +293,15 @@ public sealed class LosslessCompositeCoverageTests
                 height: 180,
                 effect: null,
                 alignmentX: AlignmentX.Left,
-                alignmentY: AlignmentY.Top);
+                alignmentY: AlignmentY.Top
+            );
             using Drawable.Resource filtered = CreateRectangle(
                 width: 180,
                 height: 180,
                 mosaic,
                 AlignmentX.Left,
-                AlignmentY.Top);
+                AlignmentY.Top
+            );
             using Bitmap expected = RenderThroughPipeline(plain, density, frame);
             using Bitmap actual = RenderThroughPipeline(filtered, density, frame);
 
@@ -332,7 +324,8 @@ public sealed class LosslessCompositeCoverageTests
                     {
                         minimumFarEdgeAlpha = Math.Min(
                             minimumFarEdgeAlpha,
-                            (float)BitConverter.UInt16BitsToHalf(actualPixels[pixelOffset + 3]));
+                            (float)BitConverter.UInt16BitsToHalf(actualPixels[pixelOffset + 3])
+                        );
                     }
                 }
             }
@@ -342,11 +335,13 @@ public sealed class LosslessCompositeCoverageTests
                 Assert.That(
                     differingChannels,
                     Is.Zero,
-                    "Mosaic over a constant opaque source must preserve every premultiplied channel.");
+                    "Mosaic over a constant opaque source must preserve every premultiplied channel."
+                );
                 Assert.That(
                     minimumFarEdgeAlpha,
                     Is.EqualTo(1).Within(0.001f),
-                    "Clamp sampling must preserve opaque alpha at the source's right and bottom edges.");
+                    "Clamp sampling must preserve opaque alpha at the source's right and bottom edges."
+                );
             });
         });
     }
@@ -379,11 +374,13 @@ public sealed class LosslessCompositeCoverageTests
                 Assert.That(
                     CountDarkPixels(source),
                     Is.EqualTo(source.Width * source.Height / 2),
-                    "The fixture must alternate white and black on every device pixel along the tested axis.");
+                    "The fixture must alternate white and black on every device pixel along the tested axis."
+                );
                 Assert.That(
                     CountDarkPixels(actual),
                     Is.Zero,
-                    "Every tile must take the pixel that starts at its centre, not the one before it.");
+                    "Every tile must take the pixel that starts at its centre, not the one before it."
+                );
             });
         });
     }
@@ -395,8 +392,10 @@ public sealed class LosslessCompositeCoverageTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using RenderTarget source = RenderTarget.Create(16, 16)
-                                        ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
-            using (var sourceCanvas = new ImmediateCanvas(source, RenderIntent.Preview, 1f, logicalSize: new Size(16, 16)))
+                ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+            using (
+                var sourceCanvas = new ImmediateCanvas(source, RenderIntent.Preview, 1f, logicalSize: new Size(16, 16))
+            )
             {
                 sourceCanvas.Clear();
                 using var dark = new SKPaint { IsAntialias = false, Color = new SKColor(64, 64, 64) };
@@ -406,9 +405,10 @@ public sealed class LosslessCompositeCoverageTests
             }
 
             using RenderTarget destination = RenderTarget.Create(64, 64)
-                                             ?? throw new InvalidOperationException(
-                                                 "RenderTarget.Create returned null.");
-            using (var canvas = new ImmediateCanvas(destination, RenderIntent.Preview, 1f, logicalSize: new Size(64, 64)))
+                ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+            using (
+                var canvas = new ImmediateCanvas(destination, RenderIntent.Preview, 1f, logicalSize: new Size(64, 64))
+            )
             {
                 canvas.Clear();
                 canvas.DrawRenderTargetScaled(source, new Rect(4, 4, 40, 40));
@@ -432,23 +432,36 @@ public sealed class LosslessCompositeCoverageTests
             // One RgbaF16 step near the bright plateau is ~4.9e-4, so only a real kernel lobe clears this.
             const double halfFloatTolerance = 1e-3;
             TestContext.WriteLine(
-                $"plateaus [{darkPlateau:F6}, {brightPlateau:F6}], resampled [{minimum:F6}, {maximum:F6}]");
+                $"plateaus [{darkPlateau:F6}, {brightPlateau:F6}], resampled [{minimum:F6}, {maximum:F6}]"
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(darkPlateau, Is.GreaterThan(0),
-                    "The scaled composite must retain the nonzero dark source plateau.");
-                Assert.That(brightPlateau, Is.GreaterThan(darkPlateau + halfFloatTolerance),
-                    "The scaled composite must retain two distinct source plateaus.");
-                Assert.That(maximum, Is.LessThanOrEqualTo(brightPlateau + halfFloatTolerance),
-                    "The resample kernel overshot the brightest sample it interpolated.");
-                Assert.That(minimum, Is.GreaterThanOrEqualTo(darkPlateau - halfFloatTolerance),
-                    "The resample kernel undershot the darkest sample it interpolated.");
+                Assert.That(
+                    darkPlateau,
+                    Is.GreaterThan(0),
+                    "The scaled composite must retain the nonzero dark source plateau."
+                );
+                Assert.That(
+                    brightPlateau,
+                    Is.GreaterThan(darkPlateau + halfFloatTolerance),
+                    "The scaled composite must retain two distinct source plateaus."
+                );
+                Assert.That(
+                    maximum,
+                    Is.LessThanOrEqualTo(brightPlateau + halfFloatTolerance),
+                    "The resample kernel overshot the brightest sample it interpolated."
+                );
+                Assert.That(
+                    minimum,
+                    Is.GreaterThanOrEqualTo(darkPlateau - halfFloatTolerance),
+                    "The resample kernel undershot the darkest sample it interpolated."
+                );
             });
         });
     }
 
-    private static double ReadRed(Bitmap bitmap, int x, int y)
-        => (double)BitConverter.UInt16BitsToHalf(bitmap.GetPixelSpan<ushort>()[((y * bitmap.Width) + x) * 4]);
+    private static double ReadRed(Bitmap bitmap, int x, int y) =>
+        (double)BitConverter.UInt16BitsToHalf(bitmap.GetPixelSpan<ushort>()[((y * bitmap.Width) + x) * 4]);
 
     /// <summary>
     /// Byte identity, except one half-float step at partially covered pixels on devices that truncate half
@@ -482,9 +495,12 @@ public sealed class LosslessCompositeCoverageTests
         {
             Assert.That(actual.Width, Is.EqualTo(expected.Width));
             Assert.That(actual.Height, Is.EqualTo(expected.Height));
-            Assert.That(exceeding, Is.Zero,
+            Assert.That(
+                exceeding,
+                Is.Zero,
                 $"{scenario}: {differing} channels differ, by up to {largestSteps} half-float steps; {exceeding} "
-                + $"exceed the allowance ({edgeSteps} at anti-aliased edges on this device, none elsewhere).");
+                    + $"exceed the allowance ({edgeSteps} at anti-aliased edges on this device, none elsewhere)."
+            );
         });
     }
 
@@ -495,11 +511,11 @@ public sealed class LosslessCompositeCoverageTests
     {
         const string source = "uniform float value; half4 main(float2 p) { return float4(value, value, value, 1.0); }";
         using SKRuntimeEffect effect = SKRuntimeEffect.CreateShader(source, out string? error)
-                                       ?? throw new InvalidOperationException(error);
+            ?? throw new InvalidOperationException(error);
         using var uniforms = new SKRuntimeEffectUniforms(effect) { ["value"] = MathF.BitDecrement(0.625f) };
         using SKShader shader = effect.ToShader(uniforms);
         using RenderTarget target = RenderTarget.Create(1, 1)
-                                    ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+            ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
         using var paint = new SKPaint { Shader = shader, BlendMode = SKBlendMode.Src };
         target.Value.Canvas.DrawRect(SKRect.Create(1, 1), paint);
         using Bitmap result = target.Snapshot();
@@ -514,15 +530,15 @@ public sealed class LosslessCompositeCoverageTests
         return Configure(shape, effect);
     }
 
-    private static Drawable.Resource CreateRectangle(FilterEffect? effect)
-        => CreateRectangle(120, 80, effect);
+    private static Drawable.Resource CreateRectangle(FilterEffect? effect) => CreateRectangle(120, 80, effect);
 
     private static Drawable.Resource CreateRectangle(
         float width,
         float height,
         FilterEffect? effect,
         AlignmentX alignmentX = AlignmentX.Center,
-        AlignmentY alignmentY = AlignmentY.Center)
+        AlignmentY alignmentY = AlignmentY.Center
+    )
     {
         var shape = new RectShape();
         shape.Width.Value = width;
@@ -536,7 +552,8 @@ public sealed class LosslessCompositeCoverageTests
         PixelSize frame,
         float density,
         bool alongY,
-        FilterEffect? effect)
+        FilterEffect? effect
+    )
     {
         // A period of two device pixels puts every pixel centre a quarter period inside a stop.
         float period = 2 / density;
@@ -621,17 +638,16 @@ public sealed class LosslessCompositeCoverageTests
     private static TransformRenderNode CreateCachedEffectTree(
         FilterEffect.Resource effect,
         float translation,
-        bool enableCaches = true)
+        bool enableCaches = true
+    )
     {
-        var source = new RectangleRenderNode(
-            new Rect(20, 20, 101, 81),
-            Brushes.Resource.White,
-            pen: null);
+        var source = new RectangleRenderNode(new Rect(20, 20, 101, 81), Brushes.Resource.White, pen: null);
         var filter = new FilterEffectRenderNode(effect);
         filter.AddChild(source);
         var transform = new TransformRenderNode(
             Matrix.CreateTranslation(translation, translation),
-            TransformOperator.Prepend);
+            TransformOperator.Prepend
+        );
         transform.AddChild(filter);
         if (enableCaches)
         {
@@ -647,28 +663,32 @@ public sealed class LosslessCompositeCoverageTests
         RenderNode root,
         bool useRenderCache,
         FusionMode fusionMode = FusionMode.Enabled,
-        float maxWorkingScale = 1)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            TargetDomain = new Rect(0, 0, 180, 140),
-            OutputScale = 1,
-            MaxWorkingScale = maxWorkingScale,
-            CacheOptions = new Beutl.Graphics.Rendering.Cache.RenderCacheOptions(useRenderCache, Beutl.Graphics.Rendering.Cache.RenderCacheRules.Default),
-            FusionMode = fusionMode,
-            Purpose = RenderRequestPurpose.Frame,
-        });
+        float maxWorkingScale = 1
+    ) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                TargetDomain = new Rect(0, 0, 180, 140),
+                OutputScale = 1,
+                MaxWorkingScale = maxWorkingScale,
+                CacheOptions = new Beutl.Graphics.Rendering.Cache.RenderCacheOptions(
+                    useRenderCache,
+                    Beutl.Graphics.Rendering.Cache.RenderCacheRules.Default
+                ),
+                FusionMode = fusionMode,
+                Purpose = RenderRequestPurpose.Frame,
+            }
+        );
 
-    private static Bitmap RenderNodeRendererToBitmap(
-        RenderNodeRenderer renderer,
-        float destinationTranslation = 0)
+    private static Bitmap RenderNodeRendererToBitmap(RenderNodeRenderer renderer, float destinationTranslation = 0)
     {
         using RenderTarget target = RenderTarget.Create(180, 140)
             ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, logicalSize: new Size(180, 140));
         canvas.Clear();
-        using (canvas.PushTransform(
-                   Matrix.CreateTranslation(destinationTranslation, destinationTranslation)))
+        using (canvas.PushTransform(Matrix.CreateTranslation(destinationTranslation, destinationTranslation)))
         {
             renderer.Render(canvas);
         }
@@ -678,9 +698,7 @@ public sealed class LosslessCompositeCoverageTests
 
     private static TransformRenderNode WrapInFractionalTranslation(RenderNode child)
     {
-        var transform = new TransformRenderNode(
-            Matrix.CreateTranslation(0.75f, 0.75f),
-            TransformOperator.Prepend);
+        var transform = new TransformRenderNode(Matrix.CreateTranslation(0.75f, 0.75f), TransformOperator.Prepend);
         transform.AddChild(child);
         return transform;
     }
@@ -690,16 +708,14 @@ public sealed class LosslessCompositeCoverageTests
         PixelSize DeviceSize,
         Point LogicalOrigin,
         Vector DeviceGridOffset,
-        float WorkingScale);
+        float WorkingScale
+    );
 
     private sealed class FootprintObservingShaderChainNode : ContainerRenderNode
     {
         public FootprintObservingShaderChainNode()
         {
-            AddChild(new RectangleRenderNode(
-                new Rect(20, 20, 101, 81),
-                Brushes.Resource.White,
-                pen: null));
+            AddChild(new RectangleRenderNode(new Rect(20, 20, 101, 81), Brushes.Resource.White, pen: null));
         }
 
         public List<ShaderFootprintObservation> Observations { get; } = [];
@@ -712,19 +728,20 @@ public sealed class LosslessCompositeCoverageTests
                 int capturedStage = stage;
                 ShaderDescription description = ShaderDescription.CurrentPixel(
                     "uniform float gain; half4 apply(half4 color) { return color * gain; }",
-                    bindings => bindings.Uniform(
-                        "gain",
-                        1f,
-                        (writer, value, execution) =>
+                    bindings => bindings.Uniform("gain", 1f, (writer, value, execution) =>
                         {
-                            Observations.Add(new ShaderFootprintObservation(
-                                execution.OutputPlacement.DeviceBounds,
-                                execution.OutputPlacement.DeviceSize,
-                                execution.OutputPlacement.LogicalOrigin,
-                                execution.OutputPlacement.DeviceGridOffset,
-                                execution.OutputPlacement.Scale.Value));
+                            Observations.Add(
+                                new ShaderFootprintObservation(
+                                    execution.OutputPlacement.DeviceBounds,
+                                    execution.OutputPlacement.DeviceSize,
+                                    execution.OutputPlacement.LogicalOrigin,
+                                    execution.OutputPlacement.DeviceGridOffset,
+                                    execution.OutputPlacement.Scale.Value
+                                )
+                            );
                             writer.Set(value);
-                        }));
+                        })
+                );
                 current = context.Shader(current, description);
             }
 
@@ -739,7 +756,7 @@ public sealed class LosslessCompositeCoverageTests
         Size shapeSize = resource.Measure(frameSize);
         Matrix transform = resource.GetTransformMatrix(frameSize, shapeSize);
         Geometry.Resource geometry = shapeResource.GetGeometry()
-                                     ?? throw new InvalidOperationException("The shape produced no geometry.");
+            ?? throw new InvalidOperationException("The shape produced no geometry.");
 
         using RenderTarget target = CreateFrameTarget(density);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, density, logicalSize: frameSize);
@@ -752,34 +769,29 @@ public sealed class LosslessCompositeCoverageTests
         return target.Snapshot();
     }
 
-    private static Bitmap RenderThroughPipeline(Drawable.Resource resource, float density)
-        => RenderThroughPipeline(resource, density, s_frame);
+    private static Bitmap RenderThroughPipeline(Drawable.Resource resource, float density) =>
+        RenderThroughPipeline(resource, density, s_frame);
 
-    private static Bitmap RenderThroughPipeline(
-        Drawable.Resource resource,
-        float density,
-        PixelSize frame)
-        => GoldenImageHarness.RenderAtScale(
+    private static Bitmap RenderThroughPipeline(Drawable.Resource resource, float density, PixelSize frame) =>
+        GoldenImageHarness.RenderAtScale(
             resource,
             frame,
             density,
             clearColor: Colors.Transparent,
             maxWorkingScale: density,
-            purpose: RenderRequestPurpose.Frame);
+            purpose: RenderRequestPurpose.Frame
+        );
 
-    private static RenderTarget CreateFrameTarget(float density)
-        => RenderTarget.Create(
-               (int)MathF.Ceiling(s_frame.Width * density),
-               (int)MathF.Ceiling(s_frame.Height * density))
-           ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+    private static RenderTarget CreateFrameTarget(float density) =>
+        RenderTarget.Create((int)MathF.Ceiling(s_frame.Width * density), (int)MathF.Ceiling(s_frame.Height * density))
+        ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
 }
 
 internal sealed partial class IdentityTypedShaderEffect : FilterEffect
 {
     public new partial class Resource
     {
-        protected override void ApplyTo(FilterEffectContext context)
-            => context.Shader(ShaderDescription.CurrentPixel(
-                "half4 apply(half4 color) { return color; }"));
+        protected override void ApplyTo(FilterEffectContext context) =>
+            context.Shader(ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }"));
     }
 }

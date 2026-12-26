@@ -13,12 +13,15 @@ public class SceneMoveChildrenTests
     public void MoveTenThousandOfTwentyThousandElementsAndUndo(int layers, bool withTransition)
     {
         var scene = new Scene();
-        var elements = Enumerable.Range(0, 20000).Select(i => new Element
-        {
-            Start = { Value = MediaTime.FromSeconds(i / layers * 4) },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            ZIndex = { Value = i % layers },
-        }).ToArray();
+        var elements = Enumerable
+            .Range(0, 20000)
+            .Select(i => new Element
+            {
+                Start = { Value = MediaTime.FromSeconds(i / layers * 4) },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                ZIndex = { Value = i % layers },
+            })
+            .ToArray();
         scene.Children.AddRange(elements);
         if (withTransition)
             elements[0].ExitTransition.Value = new Beutl.Graphics.Transitions.CrossDissolveTransition
@@ -31,13 +34,26 @@ public class SceneMoveChildrenTests
         var watch = System.Diagnostics.Stopwatch.StartNew();
         scene.MoveChildren(0, MediaTime.FromSeconds(1), selected, true);
         harness.History.Commit("Move 10000 clips");
-        TestContext.Out.WriteLine($"{layers} layers (transition={withTransition}): move 10000/20000 + history {watch.Elapsed.TotalMilliseconds:F1} ms");
-        Assert.That(selected.Select((element, i) => element.Start.Value == MediaTime.FromSeconds(i / layers * 4 + 1)), Has.All.True);
-        Assert.That(elements.Skip(10000).Select((element, i) => element.Start.Value == MediaTime.FromSeconds((i + 10000) / layers * 4)), Has.All.True);
+        TestContext.Out.WriteLine(
+            $"{layers} layers (transition={withTransition}): move 10000/20000 + history {watch.Elapsed.TotalMilliseconds:F1} ms"
+        );
+        Assert.That(
+            selected.Select((element, i) => element.Start.Value == MediaTime.FromSeconds(i / layers * 4 + 1)),
+            Has.All.True
+        );
+        Assert.That(
+            elements
+                .Skip(10000)
+                .Select((element, i) => element.Start.Value == MediaTime.FromSeconds((i + 10000) / layers * 4)),
+            Has.All.True
+        );
         watch.Restart();
         harness.History.Undo();
         TestContext.Out.WriteLine($"{layers} layers: undo 10000/20000 {watch.Elapsed.TotalMilliseconds:F1} ms");
-        Assert.That(elements.Select((element, i) => element.Start.Value == MediaTime.FromSeconds(i / layers * 4)), Has.All.True);
+        Assert.That(
+            elements.Select((element, i) => element.Start.Value == MediaTime.FromSeconds(i / layers * 4)),
+            Has.All.True
+        );
     }
 
     private static Element AddMatte(SceneHistoryHarness harness, MatteSourceKind kind, int sourceLayer)
@@ -131,8 +147,7 @@ public class SceneMoveChildrenTests
         using var harness = new SceneHistoryHarness("beutl_scene_movechildren");
         Scene scene = harness.Scene;
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => scene.MoveChildren(0, MediaTime.FromSeconds(1), [], true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => scene.MoveChildren(0, MediaTime.FromSeconds(1), [], true));
     }
 
     [Test]

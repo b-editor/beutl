@@ -16,7 +16,11 @@ public class NodePortViewModel : NodeMemberViewModel
     private readonly CompositeDisposable _disposables = new();
     private IDisposable? _connectionsSubscription;
 
-    public NodePortViewModel(INodePort? port, IPropertyEditorContext? propertyEditorContext, GraphNodeViewModel nodeViewModel)
+    public NodePortViewModel(
+        INodePort? port,
+        IPropertyEditorContext? propertyEditorContext,
+        GraphNodeViewModel nodeViewModel
+    )
         : base(port, propertyEditorContext, nodeViewModel)
     {
         if (port != null)
@@ -32,7 +36,8 @@ public class NodePortViewModel : NodeMemberViewModel
         _connectionsSubscription = Connections.ForEachItem(
             (_, _) => IsConnected.Value = Connections.Count > 0,
             (_, _) => IsConnected.Value = Connections.Count > 0,
-            () => IsConnected.Value = false);
+            () => IsConnected.Value = false
+        );
 
         _editorContext = nodeViewModel.EditorContext;
     }
@@ -59,12 +64,13 @@ public class NodePortViewModel : NodeMemberViewModel
     }
 
     // Output and list ports own their connection list; input ports observe a single connection.
-    private IListProperty<Reference<Connection>>? ModelConnections => Model switch
-    {
-        IOutputPort outputNodePort => outputNodePort.Connections,
-        IListPort outputNodePort => outputNodePort.Connections,
-        _ => null
-    };
+    private IListProperty<Reference<Connection>>? ModelConnections =>
+        Model switch
+        {
+            IOutputPort outputNodePort => outputNodePort.Connections,
+            IListPort outputNodePort => outputNodePort.Connections,
+            _ => null,
+        };
 
     // Reuses the graph's view model for the connection, or creates and registers one;
     // null when the reference no longer resolves.
@@ -74,7 +80,8 @@ public class NodePortViewModel : NodeMemberViewModel
         var connVM = graph.AllConnections.FirstOrDefault(i => i.Connection.Id.Value == connection.Id);
         if (connVM == null)
         {
-            if (connection.Value == null) return null;
+            if (connection.Value == null)
+                return null;
 
             connVM = new ConnectionViewModel(graph, connection.Value);
             graph.AllConnections.Add(connVM);
@@ -90,10 +97,12 @@ public class NodePortViewModel : NodeMemberViewModel
 
         if (connections != null)
         {
-            connections.ForEachItem(
+            connections
+                .ForEachItem(
                     connection =>
                     {
-                        if (AttachConnection(connection) is not { } connVM) return;
+                        if (AttachConnection(connection) is not { } connVM)
+                            return;
 
                         if (!Connections.Contains(connVM))
                         {
@@ -109,12 +118,14 @@ public class NodePortViewModel : NodeMemberViewModel
                             // NodeGraphViewModel側でDisposeされるのでDisposeしない
                         }
                     },
-                    () => Connections.Clear())
+                    () => Connections.Clear()
+                )
                 .DisposeWith(_disposables);
         }
         else if (Model is IInputPort inputNodePort)
         {
-            inputNodePort.GetConnectionObservable()
+            inputNodePort
+                .GetConnectionObservable()
                 .Subscribe(connection =>
                 {
                     if (connection.IsNull)
@@ -151,13 +162,21 @@ public class NodePortViewModel : NodeMemberViewModel
         return Connections.Count;
     }
 
-    internal bool CanConnectTo(NodePortViewModel target)
-        => _editorContext.GetRequiredService<INodeGraphMutationService>()
-            .CanConnect(GraphNodeViewModel.NodeGraphViewModel.NodeGraph, GraphNode, Model, target.GraphNode, target.Model);
+    internal bool CanConnectTo(NodePortViewModel target) =>
+        _editorContext
+            .GetRequiredService<INodeGraphMutationService>()
+            .CanConnect(
+                GraphNodeViewModel.NodeGraphViewModel.NodeGraph,
+                GraphNode,
+                Model,
+                target.GraphNode,
+                target.Model
+            );
 
     // As RewireListSlot decides: the target already feeding the slot leaves it as it is.
-    internal bool CanRewireListSlot(ConnectionViewModel connVM, NodePortViewModel target)
-        => (target.Model is null || !ReferenceEquals(connVM.Connection.Output.Value.Value, target.Model)) && CanConnectTo(target);
+    internal bool CanRewireListSlot(ConnectionViewModel connVM, NodePortViewModel target) =>
+        (target.Model is null || !ReferenceEquals(connVM.Connection.Output.Value.Value, target.Model))
+        && CanConnectTo(target);
 
     public bool TryConnect(NodePortViewModel target)
     {
@@ -170,43 +189,44 @@ public class NodePortViewModel : NodeMemberViewModel
 
     public void DisconnectAll()
     {
-        if (Model == null) return;
+        if (Model == null)
+            return;
 
         GraphModel graph = GraphNodeViewModel.NodeGraphViewModel.NodeGraph;
-        _editorContext.GetRequiredService<INodeGraphMutationService>()
-            .DisconnectAll(graph, Model);
+        _editorContext.GetRequiredService<INodeGraphMutationService>().DisconnectAll(graph, Model);
     }
 
     public void Remove()
     {
-        if (Model == null) return;
+        if (Model == null)
+            return;
 
-        _editorContext.GetRequiredService<INodeGraphMutationService>()
-            .RemovePort(GraphNode, Model);
+        _editorContext.GetRequiredService<INodeGraphMutationService>().RemovePort(GraphNode, Model);
     }
 
     public void MoveConnectionSlot(int oldIndex, int newIndex)
     {
-        if (Model == null) return;
+        if (Model == null)
+            return;
 
-        _editorContext.GetRequiredService<INodeGraphMutationService>()
-            .MoveConnectionSlot(Model, oldIndex, newIndex);
+        _editorContext.GetRequiredService<INodeGraphMutationService>().MoveConnectionSlot(Model, oldIndex, newIndex);
     }
 
     // Moves a list slot's connection to the target port; the slot keeps its connection when the target cannot take it.
     public bool RewireListSlot(ConnectionViewModel connVM, NodePortViewModel target)
     {
         GraphModel graph = GraphNodeViewModel.NodeGraphViewModel.NodeGraph;
-        return _editorContext.GetRequiredService<INodeGraphMutationService>()
+        return _editorContext
+            .GetRequiredService<INodeGraphMutationService>()
             .RewireListSlot(graph, connVM.Connection, target.GraphNode, target.Model);
     }
 
     public void UpdateName(string? e)
     {
-        if (Model == null || e == null) return;
+        if (Model == null || e == null)
+            return;
 
-        _editorContext.GetRequiredService<INodeGraphMutationService>()
-            .RenamePort(Model, e);
+        _editorContext.GetRequiredService<INodeGraphMutationService>().RenamePort(Model, e);
     }
 
     protected override void OnDispose()

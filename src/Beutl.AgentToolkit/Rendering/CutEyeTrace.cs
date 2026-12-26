@@ -5,4 +5,5 @@ public sealed record CutEyeTrace(
     string RightFrame,
     NormalizedFocalPoint LeftFocalPoint,
     NormalizedFocalPoint RightFocalPoint,
-    double DisplacementRatio);
+    double DisplacementRatio
+);

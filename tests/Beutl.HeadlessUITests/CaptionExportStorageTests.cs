@@ -17,15 +17,14 @@ public sealed class CaptionExportStorageTests
             return;
         }
 
-        string directory = Path.Combine(
-            Path.GetTempPath(),
-            $"beutl-caption-permissions-{Guid.NewGuid():N}");
+        string directory = Path.Combine(Path.GetTempPath(), $"beutl-caption-permissions-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         string destinationPath = Path.Combine(directory, "subtitles.srt");
         try
         {
             await File.WriteAllTextAsync(destinationPath, "old captions");
-            UnixFileMode mode = UnixFileMode.UserRead
+            UnixFileMode mode =
+                UnixFileMode.UserRead
                 | UnixFileMode.UserWrite
                 | UnixFileMode.GroupRead
                 | UnixFileMode.GroupWrite
@@ -37,7 +36,8 @@ public sealed class CaptionExportStorageTests
             await CaptionExportStorage.WriteAsync(
                 destination.Object,
                 "new captions"u8.ToArray(),
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             using (Assert.EnterMultipleScope())
             {
@@ -58,9 +58,8 @@ public sealed class CaptionExportStorageTests
         var destination = new Mock<IStorageFile>(MockBehavior.Strict);
         destination.SetupGet(file => file.Path).Returns(new Uri("content://test/subtitles.srt"));
 
-        await Assert.ThrowsAsync<NotSupportedException>(() => CaptionExportStorage.WriteAsync(
-            destination.Object,
-            "new captions"u8.ToArray(),
-            CancellationToken.None));
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            CaptionExportStorage.WriteAsync(destination.Object, "new captions"u8.ToArray(), CancellationToken.None)
+        );
     }
 }

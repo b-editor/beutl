@@ -4,7 +4,8 @@ public sealed record class AudioFrameSnapshot(
     float[] Interleaved,
     int SampleRate,
     int ChannelCount,
-    MediaTime StartTime)
+    MediaTime StartTime
+)
 {
     // Distinguishes repeated timestamps after a seek or loop in remote previews.
     internal long PlaybackId { get; init; }

@@ -36,14 +36,7 @@ public class TimelineMediaControlTests
             strip.ContentOffsetX = 0;
             strip.IsPreviewActive = true;
 
-            Assert.That(ranges, Is.EqualTo(new[]
-            {
-                (0, 99),
-                (0, 52),
-                (23, 77),
-                (0, 52),
-                (-2, 52),
-            }));
+            Assert.That(ranges, Is.EqualTo(new[] { (0, 99), (0, 52), (23, 77), (0, 52), (-2, 52) }));
         }
         finally
         {
@@ -67,14 +60,7 @@ public class TimelineMediaControlTests
             waveform.ContentOffsetX = 0;
             waveform.IsPreviewActive = true;
 
-            Assert.That(ranges, Is.EqualTo(new[]
-            {
-                (0, 99),
-                (0, 66),
-                (9, 91),
-                (0, 66),
-                (-16, 66),
-            }));
+            Assert.That(ranges, Is.EqualTo(new[] { (0, 99), (0, 66), (9, 91), (0, 66), (-16, 66) }));
         }
         finally
         {
@@ -102,8 +88,11 @@ public class TimelineMediaControlTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(ranges, Is.Empty,
-                    "ThumbnailStripControl does not reset its last notified range when preview state changes.");
+                Assert.That(
+                    ranges,
+                    Is.Empty,
+                    "ThumbnailStripControl does not reset its last notified range when preview state changes."
+                );
                 Assert.That(strip.GetVisibleRange(), Is.EqualTo((398, 502)));
             });
         }
@@ -129,8 +118,11 @@ public class TimelineMediaControlTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(ranges, Is.EqualTo(new[] { (384, 516) }),
-                    "WaveformControl resets its last notified range when preview state changes.");
+                Assert.That(
+                    ranges,
+                    Is.EqualTo(new[] { (384, 516) }),
+                    "WaveformControl resets its last notified range when preview state changes."
+                );
                 Assert.That(waveform.GetVisibleRange(), Is.EqualTo((384, 516)));
             });
         }

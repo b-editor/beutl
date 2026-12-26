@@ -25,14 +25,20 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
 
     string IFlowInputOperator.MissingInputMessage => MessageStrings.FlowInputMissingDrawable;
 
-    [Display(Name = nameof(GraphicsStrings.DrawableTimeController_OffsetPosition), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.DrawableTimeController_OffsetPosition),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<MediaTime> OffsetPosition { get; } = Property.CreateExpression<MediaTime>();
 
     [Display(Name = nameof(GraphicsStrings.Speed), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);
 
-    [Display(Name = nameof(GraphicsStrings.DrawableTimeController_AdjustTimeRange), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.DrawableTimeController_AdjustTimeRange),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<bool> AdjustTimeRange { get; } = Property.CreateExpression<bool>();
 
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_FrameRate), ResourceType = typeof(GraphicsStrings))]
@@ -50,14 +56,25 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_Reverse), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> Reverse { get; } = Property.CreateExpression<bool>();
 
-    [Display(Name = nameof(GraphicsStrings.DrawableTimeController_HoldFirstFrame), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.DrawableTimeController_HoldFirstFrame),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<bool> HoldFirstFrame { get; } = Property.CreateExpression<bool>();
 
-    [Display(Name = nameof(GraphicsStrings.DrawableTimeController_HoldLastFrame), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.DrawableTimeController_HoldLastFrame),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<bool> HoldLastFrame { get; } = Property.CreateExpression<bool>();
 
-    private MediaTime CalculateTargetTime(MediaTime currentTime, Resource resource, Drawable? targetDrawable,
-        out bool continuesBeforeStart, out bool beforeTargetStart)
+    private MediaTime CalculateTargetTime(
+        MediaTime currentTime,
+        Resource resource,
+        Drawable? targetDrawable,
+        out bool continuesBeforeStart,
+        out bool beforeTargetStart
+    )
     {
         continuesBeforeStart = false;
         beforeTargetStart = false;
@@ -132,8 +149,8 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
 
     // A time before the target's start continues the uncut clip when its uncut time, result + GridOffset, had reached
     // the target's start. Truncating speed in playback can leave that a flick or two below zero at the frame it begins.
-    private static bool ContinuesTargetBeforeStart(MediaTime result, MediaTime gridOffset)
-        => gridOffset > MediaTime.Zero && result < MediaTime.Zero && result + gridOffset >= new MediaTime(-2);
+    private static bool ContinuesTargetBeforeStart(MediaTime result, MediaTime gridOffset) =>
+        gridOffset > MediaTime.Zero && result < MediaTime.Zero && result + gridOffset >= new MediaTime(-2);
 
     public partial class Resource
     {
@@ -159,9 +176,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             return Target?.Measure(availableSize) ?? Size.Empty;
         }
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
         partial void PostReconcile(DrawableTimeController obj, CompositionContext context)
         {
@@ -204,13 +219,25 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             try
             {
                 context.DisplayTime ??= originalContextTime;
-                context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable,
-                    out bool continuesBeforeStart, out bool beforeTargetStart);
+                context.Time = obj.CalculateTargetTime(
+                    context.Time,
+                    this,
+                    targetDrawable,
+                    out bool continuesBeforeStart,
+                    out bool beforeTargetStart
+                );
                 context.TimeRemappedTarget = targetDrawable;
                 // Counted from the target's own start, what another element holds runs on that element's clock, which
                 // the cut did not move, so what an outer controller or effect continues stops at this one.
-                if (AdjustTimeRange && targetDrawable != null && previousRemappedTarget != null
-                    && !ReferenceEquals(FlowNode.GetClipOwner(targetDrawable), FlowNode.GetClipOwner(previousRemappedTarget)))
+                if (
+                    AdjustTimeRange
+                    && targetDrawable != null
+                    && previousRemappedTarget != null
+                    && !ReferenceEquals(
+                        FlowNode.GetClipOwner(targetDrawable),
+                        FlowNode.GetClipOwner(previousRemappedTarget)
+                    )
+                )
                 {
                     context.ContinuesBeforeStart = false;
                 }
@@ -228,7 +255,8 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                         context: context,
                         value: targetDrawable,
                         field: ref _target,
-                        changed: ref changed);
+                        changed: ref changed
+                    );
                 if (changed)
                     Version++;
             }

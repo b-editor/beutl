@@ -186,13 +186,14 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         return changed;
     }
 
-    internal static Type VariableTypeFor(HtmlVariableDeclaration declaration) => declaration.Type switch
-    {
-        "number" => typeof(HtmlNumberVariable),
-        "boolean" => typeof(HtmlBooleanVariable),
-        "color" => typeof(HtmlColorVariable),
-        _ => typeof(HtmlTextVariable),
-    };
+    internal static Type VariableTypeFor(HtmlVariableDeclaration declaration) =>
+        declaration.Type switch
+        {
+            "number" => typeof(HtmlNumberVariable),
+            "boolean" => typeof(HtmlBooleanVariable),
+            "color" => typeof(HtmlColorVariable),
+            _ => typeof(HtmlTextVariable),
+        };
 
     internal static bool TryGetDefaultValue(HtmlVariableDeclaration declaration, out object? value)
     {
@@ -200,7 +201,11 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         switch (declaration.Type)
         {
             case "number":
-                if (fallback is { ValueKind: JsonValueKind.Number } n && n.TryGetSingle(out float num) && float.IsFinite(num))
+                if (
+                    fallback is { ValueKind: JsonValueKind.Number } n
+                    && n.TryGetSingle(out float num)
+                    && float.IsFinite(num)
+                )
                 {
                     value = num;
                     return true;
@@ -218,7 +223,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 value = false;
                 return false;
             case "color":
-                if (fallback is { ValueKind: JsonValueKind.String } c && HtmlColorVariable.TryParseCss(c.GetString(), out Color parsed))
+                if (
+                    fallback is { ValueKind: JsonValueKind.String } c
+                    && HtmlColorVariable.TryParseCss(c.GetString(), out Color parsed)
+                )
                 {
                     value = parsed;
                     return true;
@@ -300,10 +308,12 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders)
     {
         timeSpan = default;
-        if (ClipId.Value is not null
+        if (
+            ClipId.Value is not null
             || Source.Value is not { HasUri: true } source
             || !source.Uri.IsFile
-            || decoders?.HtmlPages is not { } provider)
+            || decoders?.HtmlPages is not { } provider
+        )
         {
             return false;
         }
@@ -392,9 +402,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             TimeRange previewRange = context.GetPreviewTimeRange(obj) is { } preview
                 ? new TimeRange(preview.Start, preview.Duration)
                 : obj.TimeRange.Value;
-            MediaTime start = obj.ClipId.Value is not null
-                ? MediaTime.Zero
-                : previewRange.Start;
+            MediaTime start = obj.ClipId.Value is not null ? MediaTime.Zero : previewRange.Start;
             double fps = context.FrameRate.ToDouble();
             if (!double.IsFinite(fps) || fps <= 0)
             {
@@ -416,22 +424,26 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 Version++;
             }
 
-            _remainingElementSeconds = previewRange.Duration > MediaTime.Zero
-                ? Math.Max(0, (previewRange.End - context.Time).ToSeconds())
-                : double.PositiveInfinity;
-            _canLookahead = obj.ClipId.Value is null
+            _remainingElementSeconds =
+                previewRange.Duration > MediaTime.Zero
+                    ? Math.Max(0, (previewRange.End - context.Time).ToSeconds())
+                    : double.PositiveInfinity;
+            _canLookahead =
+                obj.ClipId.Value is null
                 && context.TimeRemappedTarget is null
                 && IsStaticProperty(obj.Source)
                 && IsStaticProperty(obj.Width)
                 && IsStaticProperty(obj.Height)
                 && AreVariablesStatic(obj.Variables);
 
-            _plannedRequest = context.TargetDomain is { } domain ? BuildRequest(domain.Size, context.Conditions.OutputScale) : null;
+            _plannedRequest = context.TargetDomain is { } domain
+                ? BuildRequest(domain.Size, context.Conditions.OutputScale)
+                : null;
             context.HtmlGroups?.Register(this);
         }
 
-        private static bool IsStaticProperty(IProperty property)
-            => property is not IExpressionProperty expr || expr.Expression is null;
+        private static bool IsStaticProperty(IProperty property) =>
+            property is not IExpressionProperty expr || expr.Expression is null;
 
         private static bool AreVariablesStatic(IListProperty<HtmlVariable> variables)
         {
@@ -484,20 +496,24 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         internal bool TryGetGroupCandidate(out HtmlGroupCandidate candidate)
         {
             candidate = default;
-            if (!IsEnabled
+            if (
+                !IsEnabled
                 || _isThumbnail
                 || ClipId is not { } clipId
                 || _provider is not { SupportsClipSets: true }
                 || _plannedRequest is not { } request
-                || Source is not { } source)
+                || Source is not { } source
+            )
             {
                 return false;
             }
 
-            if (Opacity != 100f
+            if (
+                Opacity != 100f
                 || BlendMode != Graphics.BlendMode.SrcOver
                 || !IsPlain(FilterEffect)
-                || (Transform is { } transform && !transform.Matrix.IsIdentity))
+                || (Transform is { } transform && !transform.Matrix.IsIdentity)
+            )
             {
                 return false;
             }
@@ -513,8 +529,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                     _variablesJson,
                     AlignmentX,
                     AlignmentY,
-                    TransformOrigin),
-                clipId);
+                    TransformOrigin
+                ),
+                clipId
+            );
             return true;
         }
 
@@ -527,20 +545,29 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         {
             provider = null!;
             job = default;
-            if (!IsEnabled
+            if (
+                !IsEnabled
                 || _isThumbnail
                 || _provider is not { } owner
                 || _plannedRequest is not { } request
                 || Source is not { IsOffline: false } source
                 || !(_group?.DrawsGroup ?? true)
-                || _group is { Reading.Kind: HtmlReadKind.LastResort })
+                || _group is { Reading.Kind: HtmlReadKind.LastResort }
+            )
             {
                 return false;
             }
 
             provider = owner;
             job = new HtmlFrameService.FrameJob(
-                request, source.Revision, PageSeconds, _frameRate, _variablesJson, _group?.Clips ?? HtmlClipSet.FromClipId(ClipId), _cancellationToken);
+                request,
+                source.Revision,
+                PageSeconds,
+                _frameRate,
+                _variablesJson,
+                _group?.Clips ?? HtmlClipSet.FromClipId(ClipId),
+                _cancellationToken
+            );
             return true;
         }
 
@@ -551,14 +578,12 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             int count,
             out IHtmlPageProvider provider,
             out HtmlFrameService.FrameJob current,
-            List<HtmlFrameService.FrameJob> ahead)
+            List<HtmlFrameService.FrameJob> ahead
+        )
         {
             provider = null!;
             current = default;
-            if (count <= 0
-                || !_canLookahead
-                || ClipId is not null
-                || !TryGetFrameJob(out provider, out current))
+            if (count <= 0 || !_canLookahead || ClipId is not null || !TryGetFrameJob(out provider, out current))
             {
                 return false;
             }
@@ -582,8 +607,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         internal bool CanReadBackdrop => _provider is { SupportsBackdrop: true };
 
         // An effect that is not there, or is turned off, or holds only such effects, changes nothing.
-        private static bool IsPlain(FilterEffect.Resource? effect)
-            => effect is null || !effect.IsEnabled || (effect is FilterEffectGroup.Resource group && group.Children.All(IsPlain));
+        private static bool IsPlain(FilterEffect.Resource? effect) =>
+            effect is null
+            || !effect.IsEnabled
+            || (effect is FilterEffectGroup.Resource group && group.Children.All(IsPlain));
 
         /// <summary>
         /// Says what the page knows of its clips at the time of this frame, or null when it cannot: where it paints each, where a clip
@@ -592,19 +619,30 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         /// </summary>
         internal IReadOnlyDictionary<string, HtmlClipPaintInfo>? GetClips(bool includeStyles)
         {
-            if (!IsEnabled
+            if (
+                !IsEnabled
                 || _isThumbnail
                 || _provider is not { SupportsClipSets: true } provider
                 || _plannedRequest is not { } request
-                || Source is not { } source)
+                || Source is not { } source
+            )
             {
                 return null;
             }
 
             try
             {
-                return HtmlFrameService.For(provider).GetClips(
-                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, includeStyles, _cancellationToken);
+                return HtmlFrameService
+                    .For(provider)
+                    .GetClips(
+                        request,
+                        source.Revision,
+                        PageSeconds,
+                        _frameRate,
+                        _variablesJson,
+                        includeStyles,
+                        _cancellationToken
+                    );
             }
             catch (HtmlPageException)
             {
@@ -637,7 +675,15 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             }
 
             HtmlClipShape shape = reading.Shape;
-            var key = new BackdropKey(reading.Backdrop, shape.Width, shape.Height, shape.TopLeft, shape.TopRight, shape.BottomRight, shape.BottomLeft);
+            var key = new BackdropKey(
+                reading.Backdrop,
+                shape.Width,
+                shape.Height,
+                shape.TopLeft,
+                shape.TopRight,
+                shape.BottomRight,
+                shape.BottomLeft
+            );
             if (_backdrop is not null && _backdropKey == key)
             {
                 return;
@@ -649,7 +695,9 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 return;
             }
 
-            FilterEffect.Resource effect = HtmlCssMapping.CreateEffect(functions).ToResource(CompositionContext.Default);
+            FilterEffect.Resource effect = HtmlCssMapping
+                .CreateEffect(functions)
+                .ToResource(CompositionContext.Default);
             Geometry.Resource? clip = null;
             if (shape.IsRounded)
             {
@@ -680,7 +728,14 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         }
 
         private readonly record struct BackdropKey(
-            string Backdrop, float Width, float Height, float TopLeft, float TopRight, float BottomRight, float BottomLeft);
+            string Backdrop,
+            float Width,
+            float Height,
+            float TopLeft,
+            float TopRight,
+            float BottomRight,
+            float BottomLeft
+        );
 
         private sealed class BackdropResources(FilterEffect.Resource effect, Geometry.Resource? clip) : IDisposable
         {
@@ -726,9 +781,11 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 float backdropOpacity = Math.Clamp(reading.BackdropOpacity * (Opacity / 100f), 0f, 1f);
                 using (context.PushTransform(transform))
                 using (context.PushTransform(Matrix.CreateTranslation(shape.X, shape.Y)))
-                using (backdrop.Clip is { } rounded
-                    ? context.PushClip(rounded)
-                    : context.PushClip(new Rect(0, 0, shape.Width, shape.Height)))
+                using (
+                    backdrop.Clip is { } rounded
+                        ? context.PushClip(rounded)
+                        : context.PushClip(new Rect(0, 0, shape.Width, shape.Height))
+                )
                 // What the page shows of its backdrop inside the box is the filtered image and not the backdrop and the image: it replaces
                 // it, unless the element is not opaque, and then the two mix.
                 using (context.PushTransform(Matrix.Identity, TransformOperator.Set))
@@ -755,9 +812,11 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         // nothing of its own: what the page made of the copy is the picture. False where this clip cannot be drawn so.
         private bool TryRenderOverBackdrop(GraphicsContext2D context)
         {
-            if (_group?.Clips is not { } parts
+            if (
+                _group?.Clips is not { } parts
                 || _provider is not { SupportsBackdrop: true } provider
-                || Source is not { IsOffline: false, Folder: { } folder, EntryFile: { } entry } source)
+                || Source is not { IsOffline: false, Folder: { } folder, EntryFile: { } entry } source
+            )
             {
                 return false;
             }
@@ -771,15 +830,33 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 return false;
             }
 
-            var request = new HtmlPageRequest(folder, entry, width, height, PageScale(context.OutputScale, width, height));
+            var request = new HtmlPageRequest(
+                folder,
+                entry,
+                width,
+                height,
+                PageScale(context.OutputScale, width, height)
+            );
             var backdrop = new HtmlBackdropFrame(
-                provider, request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, size, _cancellationToken, Report, ReportWarnings);
+                provider,
+                request,
+                source.Revision,
+                PageSeconds,
+                _frameRate,
+                _variablesJson,
+                parts,
+                size,
+                _cancellationToken,
+                Report,
+                ReportWarnings
+            );
             using (context.PushTransform(GetTransformMatrix(availableSize, size)))
             {
                 context.DrawNode(
                     (Backdrop: backdrop, Size: size),
                     static p => new HtmlBackdropRenderNode(p.Backdrop, p.Size),
-                    static (node, p) => node.Update(p.Backdrop, p.Size));
+                    static (node, p) => node.Update(p.Backdrop, p.Size)
+                );
                 _drawsOverBackdrop = true;
                 try
                 {
@@ -820,13 +897,18 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 context.DisableRenderCache();
                 RenderResource<HtmlBackdropFrame> resource = context.Borrow(_backdrop);
                 // The editor picks the clip by the node that draws nothing and holds its place; this one is only the work.
-                context.Publish(context.RawTargetCommand(
-                    RawTargetCommandDescription.Create(
-                        new CommandState(resource),
-                        static (session, state) => session.UseResource(state.Resource, value => value.Draw(session.Canvas)),
-                        new Rect(_size),
-                        RenderHitTestContract.None,
-                        resources: [s_slot.Bind(resource)])));
+                context.Publish(
+                    context.RawTargetCommand(
+                        RawTargetCommandDescription.Create(
+                            new CommandState(resource),
+                            static (session, state) =>
+                                session.UseResource(state.Resource, value => value.Draw(session.Canvas)),
+                            new Rect(_size),
+                            RenderHitTestContract.None,
+                            resources: [s_slot.Bind(resource)]
+                        )
+                    )
+                );
             }
 
             private readonly record struct CommandState(RenderResource<HtmlBackdropFrame> Resource);
@@ -862,9 +944,11 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             return Encoding.UTF8.GetString(buffer.WrittenSpan);
         }
 
-        protected override Size MeasureCore(Size availableSize) => new(
-            ToPixels(ResolveDimension(Width, availableSize.Width)),
-            ToPixels(ResolveDimension(Height, availableSize.Height)));
+        protected override Size MeasureCore(Size availableSize) =>
+            new(
+                ToPixels(ResolveDimension(Width, availableSize.Width)),
+                ToPixels(ResolveDimension(Height, availableSize.Height))
+            );
 
         private static float ResolveDimension(float value, float available)
         {
@@ -907,14 +991,29 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 return;
             }
 
-            var request = new HtmlPageRequest(folder, entry, width, height, PageScale(context.OutputScale, width, height));
+            var request = new HtmlPageRequest(
+                folder,
+                entry,
+                width,
+                height,
+                PageScale(context.OutputScale, width, height)
+            );
 
             // A clip that is drawn with the clips next to it asks for all of them in one render, and only the lowest of them does.
             HtmlClipSet? parts = _group?.Clips ?? HtmlClipSet.FromClipId(ClipId);
             bool draws = (_group?.DrawsGroup ?? true) && !_drawsOverBackdrop;
-            context.DrawNode((Clip: this, Request: request, Provider: provider, Size: new Size(width, height), Parts: parts, Draws: draws),
+            context.DrawNode(
+                (
+                    Clip: this,
+                    Request: request,
+                    Provider: provider,
+                    Size: new Size(width, height),
+                    Parts: parts,
+                    Draws: draws
+                ),
                 static p => new HtmlFrameRenderNode(p.Clip, p.Request, p.Provider, p.Size, p.Parts, p.Draws),
-                static (node, p) => node.Update(p.Clip, p.Request, p.Provider, p.Size, p.Parts, p.Draws));
+                static (node, p) => node.Update(p.Clip, p.Request, p.Provider, p.Size, p.Parts, p.Draws)
+            );
         }
 
         private void Report(string? error, HtmlPageFailure kind = HtmlPageFailure.Failed)
@@ -949,8 +1048,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         }
 
         // What the page reported while it drew the frame that the clip shows. It follows the report that the clip drew, which clears it.
-        private void ReportWarnings(IReadOnlyList<string> warnings)
-            => (GetOriginal() as HtmlClip)?.ReportRenderWarnings(warnings);
+        private void ReportWarnings(IReadOnlyList<string> warnings) =>
+            (GetOriginal() as HtmlClip)?.ReportRenderWarnings(warnings);
 
         // The clip got a frame, and it is for these variables: how long the page is, is asked for them. Not where the evaluation only
         // plans the frame (a thumbnail gets none), or where the draw fails.
@@ -967,8 +1066,17 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
             try
             {
-                Counter<HtmlFrame> frame = HtmlFrameService.For(provider).GetFrame(
-                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, _cancellationToken);
+                Counter<HtmlFrame> frame = HtmlFrameService
+                    .For(provider)
+                    .GetFrame(
+                        request,
+                        source.Revision,
+                        PageSeconds,
+                        _frameRate,
+                        _variablesJson,
+                        parts,
+                        _cancellationToken
+                    );
                 Report(null);
                 ReportDrawn();
                 // The frame may have come from the cache, and says what the page reported when it was drawn.
@@ -997,7 +1105,13 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             private Counter<HtmlFrame>? _frame;
 
             public HtmlFrameRenderNode(
-                Resource clip, HtmlPageRequest request, IHtmlPageProvider provider, Size size, HtmlClipSet? parts, bool draws)
+                Resource clip,
+                HtmlPageRequest request,
+                IHtmlPageProvider provider,
+                Size size,
+                HtmlClipSet? parts,
+                bool draws
+            )
             {
                 _request = request;
                 _provider = provider;
@@ -1008,9 +1122,16 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             }
 
             public bool Update(
-                Resource clip, HtmlPageRequest request, IHtmlPageProvider provider, Size size, HtmlClipSet? parts, bool draws)
+                Resource clip,
+                HtmlPageRequest request,
+                IHtmlPageProvider provider,
+                Size size,
+                HtmlClipSet? parts,
+                bool draws
+            )
             {
-                bool sameAsked = request == _request
+                bool sameAsked =
+                    request == _request
                     && ReferenceEquals(provider, _provider)
                     && size == _size
                     && Equals(parts, _parts)
@@ -1064,17 +1185,20 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                     {
                         // The group's picture is drawn by another clip, but this one is still there for the editor: it has its place in
                         // the frame, so that what is picked at a point and what is selected stay what the timeline holds.
-                        context.Publish(context.PaintedSource(
-                            state: _size,
-                            draw: static (_, _, _, _) => { },
-                            fill: null,
-                            pen: null,
-                            outputBounds: new Rect(_size),
-                            hitTest: RenderHitTestContract.OutputBounds,
-                            scale: RenderScaleContract.Vector,
-                            directReplayAtExactIntegerReduction: false,
-                            deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
-                            supportsDirectDstOut: true));
+                        context.Publish(
+                            context.PaintedSource(
+                                state: _size,
+                                draw: static (_, _, _, _) => { },
+                                fill: null,
+                                pen: null,
+                                outputBounds: new Rect(_size),
+                                hitTest: RenderHitTestContract.OutputBounds,
+                                scale: RenderScaleContract.Vector,
+                                directReplayAtExactIntegerReduction: false,
+                                deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
+                                supportsDirectDstOut: true
+                            )
+                        );
                     }
 
                     return;
@@ -1083,18 +1207,21 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 HtmlFrame htmlFrame = frame.Value;
                 // What the draw may use is what the request borrows: the bitmap of a frame in memory, or the texture's frame.
                 object borrowed = htmlFrame.Bitmap ?? (object)htmlFrame;
-                context.Publish(context.PaintedSource(
-                    state: (Frame: htmlFrame, Size: _size),
-                    draw: static (canvas, fill, _, state) =>
-                        canvas.DrawHtmlFrameScaled(state.Frame, new Rect(state.Size), fill),
-                    fill: Brushes.Resource.White,
-                    pen: null,
-                    outputBounds: new Rect(_size),
-                    hitTest: RenderHitTestContract.OutputBounds,
-                    scale: RenderScaleContract.Custom(_request.DeviceScaleFactor, static (density, _) => density),
-                    directReplayAtExactIntegerReduction: false,
-                    supportsDirectDstOut: true,
-                    resources: [context.Borrow(borrowed)]));
+                context.Publish(
+                    context.PaintedSource(
+                        state: (Frame: htmlFrame, Size: _size),
+                        draw: static (canvas, fill, _, state) =>
+                            canvas.DrawHtmlFrameScaled(state.Frame, new Rect(state.Size), fill),
+                        fill: Brushes.Resource.White,
+                        pen: null,
+                        outputBounds: new Rect(_size),
+                        hitTest: RenderHitTestContract.OutputBounds,
+                        scale: RenderScaleContract.Custom(_request.DeviceScaleFactor, static (density, _) => density),
+                        directReplayAtExactIntegerReduction: false,
+                        supportsDirectDstOut: true,
+                        resources: [context.Borrow(borrowed)]
+                    )
+                );
             }
 
             protected override void OnDispose(bool disposing)

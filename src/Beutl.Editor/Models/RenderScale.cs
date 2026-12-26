@@ -49,8 +49,7 @@ public static class RenderScaleExtensions
 
     private static float FitScale(PixelSize frameSize, Size previewSize)
     {
-        if (frameSize.Width <= 0 || frameSize.Height <= 0
-            || previewSize.Width <= 0 || previewSize.Height <= 0)
+        if (frameSize.Width <= 0 || frameSize.Height <= 0 || previewSize.Width <= 0 || previewSize.Height <= 0)
         {
             return 1f;
         }

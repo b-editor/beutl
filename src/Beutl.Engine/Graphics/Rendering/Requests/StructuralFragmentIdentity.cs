@@ -14,10 +14,7 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
     private readonly int[] _inputs;
     private readonly Component[] _components;
 
-    private StructuralFragmentIdentity(
-        RenderFragmentReference reference,
-        int[] inputs,
-        Component[] components)
+    private StructuralFragmentIdentity(RenderFragmentReference reference, int[] inputs, Component[] components)
     {
         _kind = reference.Kind;
         _cardinality = reference.ValueCardinality;
@@ -35,7 +32,8 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentOutOfRangeException.ThrowIfNegative(fragmentIndex);
         RenderFragmentReference reference = graph.GetFragment(
-            new RenderFragmentId(graph.RequestId, fragmentIndex + 1L));
+            new RenderFragmentId(graph.RequestId, fragmentIndex + 1L)
+        );
         int[] inputs = reference.Inputs.Length == 0 ? [] : new int[reference.Inputs.Length];
         // The graph builder only commits inputs that are earlier fragments of the same request.
         for (int index = 0; index < reference.Inputs.Length; index++)
@@ -46,7 +44,8 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
 
     public static StructuralFragmentIdentity Create(
         RenderFragmentReference reference,
-        IReadOnlyDictionary<RenderFragmentReference, int> indexes)
+        IReadOnlyDictionary<RenderFragmentReference, int> indexes
+    )
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(indexes);
@@ -55,17 +54,14 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         {
             if (!indexes.TryGetValue(reference.Inputs[index], out inputs[index]))
             {
-                throw new InvalidOperationException(
-                    "A structural-plan input is not part of the recorded graph.");
+                throw new InvalidOperationException("A structural-plan input is not part of the recorded graph.");
             }
         }
 
         return CreateCore(reference, inputs);
     }
 
-    private static StructuralFragmentIdentity CreateCore(
-        RenderFragmentReference reference,
-        int[] inputs)
+    private static StructuralFragmentIdentity CreateCore(RenderFragmentReference reference, int[] inputs)
     {
         ComponentBuilder components = ComponentBuilder.Rent();
         AddComponents(reference, ref components);
@@ -79,15 +75,18 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
     public bool Matches(RecordedRenderGraph graph, int fragmentIndex)
     {
         RenderFragmentReference reference = graph.GetFragment(
-            new RenderFragmentId(graph.RequestId, fragmentIndex + 1L));
-        if (_kind != reference.Kind
+            new RenderFragmentId(graph.RequestId, fragmentIndex + 1L)
+        );
+        if (
+            _kind != reference.Kind
             || !_cardinality.Equals(reference.ValueCardinality)
             || _contributesValuesToTarget != reference.ContributesValuesToTarget
             || _canBeUsedAsValueInput != reference.CanBeUsedAsValueInput
             || _hasTargetEffects != reference.HasTargetEffects
             || _potentiallyWritesTarget != reference.PotentiallyWritesTarget
             || _hasOpaqueExternalWork != reference.HasOpaqueExternalWork
-            || _inputs.Length != reference.Inputs.Length)
+            || _inputs.Length != reference.Inputs.Length
+        )
         {
             return false;
         }
@@ -105,36 +104,32 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
 
     private static void AddComponents(RenderFragmentReference reference, ref ComponentBuilder components)
     {
-        if (reference.Kind is RenderFragmentKind.Shader or RenderFragmentKind.Opacity
-            && reference.Inputs.Length == 1)
+        if (reference.Kind is RenderFragmentKind.Shader or RenderFragmentKind.Opacity && reference.Inputs.Length == 1)
         {
-            components.AddBoolean(ExecutionIslandPlanner.HasCompatibleMergeScale(
-                reference.Inputs[0],
-                reference));
+            components.AddBoolean(ExecutionIslandPlanner.HasCompatibleMergeScale(reference.Inputs[0], reference));
             if (reference.Kind == RenderFragmentKind.Opacity)
             {
-                components.AddBoolean(ExecutionIslandPlanner.HasCompatibleOpacityFusionMetadata(
-                    reference.Inputs[0],
-                    reference));
+                components.AddBoolean(
+                    ExecutionIslandPlanner.HasCompatibleOpacityFusionMetadata(reference.Inputs[0], reference)
+                );
             }
         }
         AddPayloadComponents(reference, ref components);
     }
 
-    public bool Equals(StructuralFragmentIdentity? other)
-        => other is not null
-           && _kind == other._kind
-           && _cardinality.Equals(other._cardinality)
-           && _contributesValuesToTarget == other._contributesValuesToTarget
-           && _canBeUsedAsValueInput == other._canBeUsedAsValueInput
-           && _hasTargetEffects == other._hasTargetEffects
-           && _potentiallyWritesTarget == other._potentiallyWritesTarget
-           && _hasOpaqueExternalWork == other._hasOpaqueExternalWork
-           && _inputs.AsSpan().SequenceEqual(other._inputs)
-           && _components.AsSpan().SequenceEqual(other._components);
+    public bool Equals(StructuralFragmentIdentity? other) =>
+        other is not null
+        && _kind == other._kind
+        && _cardinality.Equals(other._cardinality)
+        && _contributesValuesToTarget == other._contributesValuesToTarget
+        && _canBeUsedAsValueInput == other._canBeUsedAsValueInput
+        && _hasTargetEffects == other._hasTargetEffects
+        && _potentiallyWritesTarget == other._potentiallyWritesTarget
+        && _hasOpaqueExternalWork == other._hasOpaqueExternalWork
+        && _inputs.AsSpan().SequenceEqual(other._inputs)
+        && _components.AsSpan().SequenceEqual(other._components);
 
-    public override bool Equals(object? obj)
-        => obj is StructuralFragmentIdentity other && Equals(other);
+    public override bool Equals(object? obj) => obj is StructuralFragmentIdentity other && Equals(other);
 
     public override int GetHashCode()
     {
@@ -153,9 +148,7 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         return hash.ToHashCode();
     }
 
-    private static void AddPayloadComponents(
-        RenderFragmentReference reference,
-        ref ComponentBuilder components)
+    private static void AddPayloadComponents(RenderFragmentReference reference, ref ComponentBuilder components)
     {
         switch (reference.Payload)
         {
@@ -186,7 +179,8 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
                 components.AddBoolean(layer.Domain.HasValue);
                 components.AddBoolean(layer.DomainIsQueryFootprint);
                 components.AddBoolean(layer.HitTest.HasValue);
-                if (layer.HitTest is { } hitTest) components.AddReference(hitTest.StructuralIdentity);
+                if (layer.HitTest is { } hitTest)
+                    components.AddReference(hitTest.StructuralIdentity);
                 return;
             case TargetLayerScopeRenderFragmentPayload targetLayer:
                 components.AddBoolean(targetLayer.Region.Kind != TargetRegionKind.Empty);
@@ -240,13 +234,12 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
                 return;
             default:
                 throw new InvalidOperationException(
-                    $"Render fragment kind '{reference.Kind}' has an unrecognized structural payload.");
+                    $"Render fragment kind '{reference.Kind}' has an unrecognized structural payload."
+                );
         }
     }
 
-    private static void AddOpaqueStructuralIdentity(
-        OpaqueRenderFragmentPayload opaque,
-        ref ComponentBuilder components)
+    private static void AddOpaqueStructuralIdentity(OpaqueRenderFragmentPayload opaque, ref ComponentBuilder components)
     {
         OpaqueRenderDescription description = opaque.Description;
         components.AddEnum(opaque.Topology);
@@ -259,9 +252,7 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         components.AddBoolean(description.SupportsDirectOpacity);
     }
 
-    private static void AddInputReadbacks(
-        IReadOnlyList<RenderInputReadback> readbacks,
-        ref ComponentBuilder components)
+    private static void AddInputReadbacks(IReadOnlyList<RenderInputReadback> readbacks, ref ComponentBuilder components)
     {
         components.AddInt32(readbacks.Count);
         for (int index = 0; index < readbacks.Count; index++)
@@ -277,24 +268,21 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
 
     private static void AddTargetCaptureComponents(
         TargetCaptureDescription description,
-        ref ComponentBuilder components)
+        ref ComponentBuilder components
+    )
     {
         components.AddReference(description.HitTest.StructuralIdentity);
         components.AddReference(description.Scale.StructuralIdentity);
     }
 
-    private static void AddWorkingScalePolicy(
-        FilterEffectWorkingScalePolicy? policy,
-        ref ComponentBuilder components)
+    private static void AddWorkingScalePolicy(FilterEffectWorkingScalePolicy? policy, ref ComponentBuilder components)
     {
         components.AddBoolean(policy.HasValue);
         if (policy is { } value)
             components.AddReference(value.StructuralIdentity);
     }
 
-    private static void AddTargetScopeComponents(
-        TargetScopeDescription description,
-        ref ComponentBuilder components)
+    private static void AddTargetScopeComponents(TargetScopeDescription description, ref ComponentBuilder components)
     {
         components.AddReference(description.DefinitionFingerprint);
         components.AddReference(description.Bounds.StructuralIdentity);
@@ -314,7 +302,8 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
 
     private static void AddResourceTypes(
         IReadOnlyList<RenderResourceBinding> resources,
-        ref ComponentBuilder components)
+        ref ComponentBuilder components
+    )
     {
         components.AddInt32(resources.Count);
         for (int index = 0; index < resources.Count; index++)
@@ -346,13 +335,10 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         public static Component FromInt32(int value) => new(typeof(int), value, isValue: true);
 
         public static Component FromEnum<TEnum>(TEnum value)
-            where TEnum : unmanaged, Enum
-            => new(typeof(TEnum), ToInt64(value), isValue: true);
+            where TEnum : unmanaged, Enum => new(typeof(TEnum), ToInt64(value), isValue: true);
 
-        public bool Equals(Component other)
-            => _isValue == other._isValue
-               && _value == other._value
-               && Equals(_reference, other._reference);
+        public bool Equals(Component other) =>
+            _isValue == other._isValue && _value == other._value && Equals(_reference, other._reference);
 
         public override bool Equals(object? obj) => obj is Component other && Equals(other);
 
@@ -361,8 +347,8 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         // The read must match the enum's storage width: a wider one would take in bytes that are not part
         // of the value. Reading each width unsigned still maps distinct members of a type to distinct longs.
         private static long ToInt64<TEnum>(TEnum value)
-            where TEnum : unmanaged, Enum
-            => Unsafe.SizeOf<TEnum>() switch
+            where TEnum : unmanaged, Enum =>
+            Unsafe.SizeOf<TEnum>() switch
             {
                 1 => Unsafe.As<TEnum, byte>(ref value),
                 2 => Unsafe.As<TEnum, ushort>(ref value),
@@ -406,8 +392,7 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         public void AddInt32(int value) => Add(Component.FromInt32(value));
 
         public void AddEnum<TEnum>(TEnum value)
-            where TEnum : unmanaged, Enum
-            => Add(Component.FromEnum(value));
+            where TEnum : unmanaged, Enum => Add(Component.FromEnum(value));
 
         public Component[] Build()
         {

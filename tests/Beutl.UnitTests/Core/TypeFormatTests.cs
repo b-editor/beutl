@@ -85,7 +85,8 @@ public class TypeFormatTests
             Assert.That(TypeFormat.ToType("[Beutl.Embedding.FFmpeg].Decoding:FFmpegDecoderInfo"), Is.EqualTo(decoder));
             Assert.That(
                 TypeFormat.ToType("[Beutl.Embedding.FFmpeg].Encoding:FFmpegControlledEncodingExtension"),
-                Is.EqualTo(encoder));
+                Is.EqualTo(encoder)
+            );
             // A name in that assembly that no type gives as a former name does not resolve.
             Assert.That(TypeFormat.ToType("[Beutl.Embedding.FFmpeg]:NotARealType"), Is.Null);
         });
@@ -102,7 +103,8 @@ public class TypeFormatTests
             Assert.That(TypeFormat.ToType("[Beutl.Extensions.FFmpeg].Decoding:FFmpegDecoderInfo"), Is.EqualTo(decoder));
             Assert.That(
                 TypeFormat.ToString(decoder),
-                Is.EqualTo("[Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Decoding:FFmpegDecoderInfo"));
+                Is.EqualTo("[Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Decoding:FFmpegDecoderInfo")
+            );
         });
     }
 
@@ -117,12 +119,8 @@ public class TypeFormatTests
 
     public class NestedHost
     {
-        public class Nested
-        {
-        }
+        public class Nested { }
 
-        public class NestedGeneric<T>
-        {
-        }
+        public class NestedGeneric<T> { }
     }
 }

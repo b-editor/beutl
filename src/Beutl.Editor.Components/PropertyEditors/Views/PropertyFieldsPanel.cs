@@ -27,12 +27,14 @@ public sealed partial class PropertyFieldsPanel : Panel
 {
     internal const double Gap = PropertyFieldPanel.ColumnGap;
     internal const double MinTwoColumnsWidth = 300;
+
     // On the two sides of the name.
     private const double NameMargin = 18;
 
     internal static readonly ITemplate<Panel?> Template = new FuncTemplate<Panel?>(() => new PropertyFieldsPanel());
 
     private readonly Dictionary<string, double> _nameWidths = [];
+
     // Of the fields with two numbers that end in the middle of the panel, and of those that end at its edge.
     private readonly NumberColumns _middleColumns = new();
     private readonly NumberColumns _edgeColumns = new();
@@ -43,7 +45,8 @@ public sealed partial class PropertyFieldsPanel : Panel
         SharedRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
         NumbersRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
 
-        static void Invalidate(Control control) => control.FindAncestorOfType<PropertyFieldsPanel>()?.InvalidateMeasure();
+        static void Invalidate(Control control) =>
+            control.FindAncestorOfType<PropertyFieldsPanel>()?.InvalidateMeasure();
     }
 
     // What the control needs to share a row, or null for one that takes a row of its own.
@@ -93,7 +96,8 @@ public sealed partial class PropertyFieldsPanel : Panel
         double y = 0;
         foreach (Row row in Rows(finalSize.Width))
         {
-            if (y > 0) y += GapAbove(row);
+            if (y > 0)
+                y += GapAbove(row);
             double rowHeight = row.Cells.Max(cell => cell.Control.DesiredSize.Height);
             foreach (Cell cell in row.Cells)
                 cell.Control.Arrange(new Rect(cell.X, y, cell.Width, rowHeight));
@@ -113,10 +117,12 @@ public sealed partial class PropertyFieldsPanel : Panel
         Control? waiting = null;
         foreach (Control child in Children)
         {
-            if (!child.IsVisible) continue;
+            if (!child.IsVisible)
+                continue;
 
             SharedRowField? field = twoColumns ? GetSharedRow(Content(child)) : null;
-            double needed = field is null ? double.PositiveInfinity
+            double needed =
+                field is null ? double.PositiveInfinity
                 : SharesNarrowRows ? 0
                 : MeasureName(field.Name) + field.ValueWidth;
             if (waiting is not null && needed <= second && !field!.StartsPair)
@@ -141,19 +147,40 @@ public sealed partial class PropertyFieldsPanel : Panel
     // same edge. Rows of a table that follow each other with the same letters are one table.
     private void PlaceNumbers(double width)
     {
-        if (!double.IsFinite(width)) return;
+        if (!double.IsFinite(width))
+            return;
 
         (Control Control, NumbersRowField? Field)[] rows =
-            [.. Children.Where(child => child.IsVisible).Select(Content).Select(control => (control, GetNumbersRow(control)))];
+        [
+            .. Children
+                .Where(child => child.IsVisible)
+                .Select(Content)
+                .Select(control => (control, GetNumbersRow(control))),
+        ];
         Dictionary<int, TableRow> tables = rows.Where(row => row.Field is { IsTable: true })
             .GroupBy(row => row.Field!.Count, row => row.Field!)
-            .ToDictionary(fields => fields.Key, fields => VectorFieldPanel.FindTable(
-                fields.Key, width, fields.Max(field => MeasureName(field.Name)), fields.Any(field => field.HasButton)));
+            .ToDictionary(
+                fields => fields.Key,
+                fields =>
+                    VectorFieldPanel.FindTable(
+                        fields.Key,
+                        width,
+                        fields.Max(field => MeasureName(field.Name)),
+                        fields.Any(field => field.HasButton)
+                    )
+            );
         for (int i = 0; i < rows.Length; i++)
         {
-            VectorFieldPanel.SetTableRow(rows[i].Control, rows[i].Field is { IsTable: true } field
-                ? tables[field.Count] with { JoinsAbove = Joins(i - 1, i), JoinsBelow = Joins(i, i + 1) }
-                : null);
+            VectorFieldPanel.SetTableRow(
+                rows[i].Control,
+                rows[i].Field is { IsTable: true } field
+                    ? tables[field.Count] with
+                    {
+                        JoinsAbove = Joins(i - 1, i),
+                        JoinsBelow = Joins(i, i + 1),
+                    }
+                    : null
+            );
         }
 
         foreach (Control hidden in Children.Where(child => !child.IsVisible))
@@ -161,38 +188,55 @@ public sealed partial class PropertyFieldsPanel : Panel
         foreach (Cell cell in Rows(width).SelectMany(row => row.Cells))
         {
             Control control = Content(cell.Control);
-            VectorFieldPanel.SetColumns(control, GetNumbersRow(control) is { IsTable: false }
-                ? cell.X + cell.Width < width ? _middleColumns : _edgeColumns
-                : null);
+            VectorFieldPanel.SetColumns(
+                control,
+                GetNumbersRow(control) is { IsTable: false }
+                    ? cell.X + cell.Width < width
+                        ? _middleColumns
+                        : _edgeColumns
+                    : null
+            );
         }
 
-        bool Joins(int above, int below)
-            => above >= 0 && below < rows.Length
-               && rows[above].Field is { IsTable: true } field && !tables[field.Count].IsNarrow
-               && field.Letters == rows[below].Field?.Letters;
+        bool Joins(int above, int below) =>
+            above >= 0
+            && below < rows.Length
+            && rows[above].Field is { IsTable: true } field
+            && !tables[field.Count].IsNarrow
+            && field.Letters == rows[below].Field?.Letters;
     }
 
-    private static double GapAbove(Row row)
-        => VectorFieldPanel.GetTableRow(Content(row.Cells[0].Control)) is { JoinsAbove: true } ? VectorFieldPanel.RowGap : Gap;
+    private static double GapAbove(Row row) =>
+        VectorFieldPanel.GetTableRow(Content(row.Cells[0].Control)) is { JoinsAbove: true }
+            ? VectorFieldPanel.RowGap
+            : Gap;
 
     // With the room on its two sides.
     private double MeasureName(string? name)
     {
-        if (string.IsNullOrEmpty(name)) return 0;
-        if (_nameWidths.TryGetValue(name, out double width)) return width;
+        if (string.IsNullOrEmpty(name))
+            return 0;
+        if (_nameWidths.TryGetValue(name, out double width))
+            return width;
 
         using var text = new TextLayout(
             name,
-            new Typeface(TextElement.GetFontFamily(this), TextElement.GetFontStyle(this), TextElement.GetFontWeight(this)),
+            new Typeface(
+                TextElement.GetFontFamily(this),
+                TextElement.GetFontStyle(this),
+                TextElement.GetFontWeight(this)
+            ),
             TextElement.GetFontSize(this),
-            null);
+            null
+        );
         return _nameWidths[name] = text.Width + NameMargin;
     }
 
     // The items control puts each field in a presenter, which makes it the first time it is measured.
     private static Control Content(Control child)
     {
-        if (child is not ContentPresenter presenter) return child;
+        if (child is not ContentPresenter presenter)
+            return child;
 
         presenter.ApplyTemplate();
         return presenter.Child ?? child;

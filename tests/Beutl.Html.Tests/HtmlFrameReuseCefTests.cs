@@ -205,7 +205,8 @@ public sealed class HtmlFrameReuseCefTests
     /// <param name="Selected">What is drawn is the box alone, which the worker does by hiding the rest with a style of its own.</param>
     public sealed record Case(string Mode, double[] Times, int Unchanged, bool OwnClock = false, bool Selected = false)
     {
-        public override string ToString() => $"{Mode}{(Selected ? ", the box alone" : "")} ({Unchanged} of {Times.Length - 1} as it was)";
+        public override string ToString() =>
+            $"{Mode}{(Selected ? ", the box alone" : "")} ({Unchanged} of {Times.Length - 1} as it was)";
     }
 
     public static IEnumerable<Case> Cases()
@@ -287,11 +288,14 @@ public sealed class HtmlFrameReuseCefTests
         File.WriteAllText(Path.Combine(_folder, "nested.css"), "#ghost { background-image: url(anim.webp); }");
     }
 
-    private const string AnimatedWebp = "UklGRoQAAABXRUJQVlA4WAoAAAACAAAAJwAAJwAAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAAAAAAAACcAACcAADIAAAJWUDhMDwAAAC8nwAkABxD9j/4HIqL/AQBBTk1GKAAAAAAAAAAAACcAACcAADIAAABWUDhMDwAAAC8nwAkABxDR//4HIqL/AQA=";
+    private const string AnimatedWebp =
+        "UklGRoQAAABXRUJQVlA4WAoAAAACAAAAJwAAJwAAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAAAAAAAACcAACcAADIAAAJWUDhMDwAAAC8nwAkABxD9j/4HIqL/AQBBTk1GKAAAAAAAAAAAACcAACcAADIAAABWUDhMDwAAAC8nwAkABxDR//4HIqL/AQA=";
 
-    private const string StillAvif = "AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAlAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAABAAAAAQAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAtbWRhdAoLAgAABVV//Gr5gEAyFhAAugIIIEEBAAAIAJXR4n6sTNigKMA=";
+    private const string StillAvif =
+        "AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAlAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAABAAAAAQAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAtbWRhdAoLAgAABVV//Gr5gEAyFhAAugIIIEEBAAAIAJXR4n6sTNigKMA=";
 
-    private const string StillPng = "iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAL0lEQVR4nO3NAQ0AAAgDoGv/EEY1hpuDAlQmJ/qmFYvFYrFYLBaLxWKxWCwW/4wX17oA8HNPdUcAAAAASUVORK5CYII=";
+    private const string StillPng =
+        "iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAL0lEQVR4nO3NAQ0AAAgDoGv/EEY1hpuDAlQmJ/qmFYvFYrFYLBaLxWKxWCwW/4wX17oA8HNPdUcAAAAASUVORK5CYII=";
 
     [TearDown]
     public void TearDown()
@@ -303,14 +307,16 @@ public sealed class HtmlFrameReuseCefTests
         }
     }
 
-    private Task<HtmlPage> OpenAsync(string mode)
-        => new HtmlWorkerClient(_process).OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = _folder,
-            Width = 200,
-            Height = 100,
-            VariablesJson = $$"""{"mode":"{{mode}}"}""",
-        });
+    private Task<HtmlPage> OpenAsync(string mode) =>
+        new HtmlWorkerClient(_process).OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = _folder,
+                Width = 200,
+                Height = 100,
+                VariablesJson = $$"""{"mode":"{{mode}}"}""",
+            }
+        );
 
     [TestCaseSource(nameof(Cases))]
     public async Task A_frame_is_the_one_before_where_the_page_says_so_and_is_what_the_page_draws_either_way(Case sweep)
@@ -319,8 +325,8 @@ public sealed class HtmlFrameReuseCefTests
         await using HtmlPage reference = await OpenAsync(sweep.Mode);
 
         HtmlClipSet? parts = sweep.Selected ? HtmlClipSet.Create(false, ["box"]) : null;
-        Task<HtmlPageFrame> Draw(HtmlPage from, double at)
-            => parts is null
+        Task<HtmlPageFrame> Draw(HtmlPage from, double at) =>
+            parts is null
                 ? from.RenderAsync(at, null, (string?)null, CancellationToken.None)
                 : from.RenderAsync(at, null, parts, CancellationToken.None);
 
@@ -334,7 +340,14 @@ public sealed class HtmlFrameReuseCefTests
             {
                 HtmlPageFrame? drawn = held is null
                     ? await Draw(page, seconds)
-                    : await page.RenderIfChangedAsync(seconds, null, parts, requirePixels: true, held.Stamp, CancellationToken.None);
+                    : await page.RenderIfChangedAsync(
+                        seconds,
+                        null,
+                        parts,
+                        requirePixels: true,
+                        held.Stamp,
+                        CancellationToken.None
+                    );
                 if (drawn is null)
                 {
                     unchanged++;
@@ -348,15 +361,27 @@ public sealed class HtmlFrameReuseCefTests
                 // What the page draws at that time, drawn without being asked whether it changed.
                 HtmlPageFrame expected = await Draw(reference, seconds);
                 bool same = held!.Pixels.Span.SequenceEqual(expected.Pixels.Span);
-                bool moved = previousReference is not null && !previousReference.Pixels.Span.SequenceEqual(expected.Pixels.Span);
-                log.AppendLine(CultureInfo.InvariantCulture, $"t={seconds}: {(drawn is null ? "as it was" : "drawn")}, shown frame {(same ? "is" : "is NOT")} the page's, {(moved ? "moved" : "did not move")} since the frame before {string.Join("; ", drawn?.Warnings ?? [])}");
+                bool moved =
+                    previousReference is not null && !previousReference.Pixels.Span.SequenceEqual(expected.Pixels.Span);
+                log.AppendLine(
+                    CultureInfo.InvariantCulture,
+                    $"t={seconds}: {(drawn is null ? "as it was" : "drawn")}, shown frame {(same ? "is" : "is NOT")} the page's, {(moved ? "moved" : "did not move")} since the frame before {string.Join("; ", drawn?.Warnings ?? [])}"
+                );
                 if (!sweep.OwnClock)
                 {
-                    Assert.That(same, Is.True, $"{sweep.Mode} at {seconds}: a frame that was taken for the one before is not the page's picture.\n{log}");
+                    Assert.That(
+                        same,
+                        Is.True,
+                        $"{sweep.Mode} at {seconds}: a frame that was taken for the one before is not the page's picture.\n{log}"
+                    );
                 }
                 else
                 {
-                    Assert.That(drawn, Is.Not.Null, $"{sweep.Mode} at {seconds}: a page with a clock of its own is drawn every time.\n{log}");
+                    Assert.That(
+                        drawn,
+                        Is.Not.Null,
+                        $"{sweep.Mode} at {seconds}: a page with a clock of its own is drawn every time.\n{log}"
+                    );
                 }
 
                 previousReference?.Dispose();
@@ -369,7 +394,11 @@ public sealed class HtmlFrameReuseCefTests
             previousReference?.Dispose();
         }
 
-        Assert.That(unchanged, Is.EqualTo(sweep.Unchanged), $"{sweep.Mode}: how many frames were taken for the one before\n{log}");
+        Assert.That(
+            unchanged,
+            Is.EqualTo(sweep.Unchanged),
+            $"{sweep.Mode}: how many frames were taken for the one before\n{log}"
+        );
     }
 
     [Test]
@@ -378,8 +407,22 @@ public sealed class HtmlFrameReuseCefTests
         await using HtmlPage page = await OpenAsync("throws");
         using HtmlPageFrame first = await page.RenderAsync(0.2, null, (string?)null, CancellationToken.None);
 
-        HtmlPageFrame? quiet = await page.RenderIfChangedAsync(0.4, null, null, requirePixels: true, first.Stamp, CancellationToken.None);
-        HtmlPageFrame? reported = await page.RenderIfChangedAsync(0.8, null, null, requirePixels: true, first.Stamp, CancellationToken.None);
+        HtmlPageFrame? quiet = await page.RenderIfChangedAsync(
+            0.4,
+            null,
+            null,
+            requirePixels: true,
+            first.Stamp,
+            CancellationToken.None
+        );
+        HtmlPageFrame? reported = await page.RenderIfChangedAsync(
+            0.8,
+            null,
+            null,
+            requirePixels: true,
+            first.Stamp,
+            CancellationToken.None
+        );
         using (reported)
         {
             using (Assert.EnterMultipleScope())
@@ -387,7 +430,11 @@ public sealed class HtmlFrameReuseCefTests
                 Assert.That(first.Stamp, Is.Not.Zero, "the page can be told, which is what the rest depends on");
                 Assert.That(first.Warnings, Is.Empty);
                 Assert.That(quiet, Is.Null, "nothing was reported at 0.4, and the page is as it was");
-                Assert.That(reported, Is.Not.Null, "the frame of 0.8 is the one that carries what the page reported at 0.8");
+                Assert.That(
+                    reported,
+                    Is.Not.Null,
+                    "the frame of 0.8 is the one that carries what the page reported at 0.8"
+                );
                 Assert.That(reported!.Warnings, Has.Some.Contain("seek went wrong"));
             }
         }
@@ -398,15 +445,24 @@ public sealed class HtmlFrameReuseCefTests
     [Test]
     public async Task A_page_that_reports_once_at_a_time_still_says_it_when_it_is_drawn_again()
     {
-        await using HtmlPage page = await new HtmlWorkerClient(_process).OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = CefTestEnvironment.PageFolder("throws-once"),
-            Width = 200,
-            Height = 100,
-        });
+        await using HtmlPage page = await new HtmlWorkerClient(_process).OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder("throws-once"),
+                Width = 200,
+                Height = 100,
+            }
+        );
         using HtmlPageFrame first = await page.RenderAsync(0.2, null, (string?)null, CancellationToken.None);
 
-        HtmlPageFrame? reported = await page.RenderIfChangedAsync(0.8, null, null, requirePixels: true, first.Stamp, CancellationToken.None);
+        HtmlPageFrame? reported = await page.RenderIfChangedAsync(
+            0.8,
+            null,
+            null,
+            requirePixels: true,
+            first.Stamp,
+            CancellationToken.None
+        );
         // Without being asked whether it changed, the page at the same time throws no more: that is what the report of the frame above stands on.
         using HtmlPageFrame again = await page.RenderAsync(0.8, null, (string?)null, CancellationToken.None);
         using (reported)
@@ -429,14 +485,28 @@ public sealed class HtmlFrameReuseCefTests
 
         // The stamp of a frame is the frame of one set of parts: a render of the page without its clips is another picture, even where the
         // page is as it was.
-        HtmlPageFrame? other = await page.RenderIfChangedAsync(0.2, null, HtmlClipSet.PageOnly, requirePixels: true, whole.Stamp, CancellationToken.None);
+        HtmlPageFrame? other = await page.RenderIfChangedAsync(
+            0.2,
+            null,
+            HtmlClipSet.PageOnly,
+            requirePixels: true,
+            whole.Stamp,
+            CancellationToken.None
+        );
         using (other)
         {
             Assert.That(other, Is.Not.Null);
         }
 
         // The whole page again, against the stamp that is its own, is as it was.
-        HtmlPageFrame? again = await page.RenderIfChangedAsync(0.4, null, null, requirePixels: true, whole.Stamp, CancellationToken.None);
+        HtmlPageFrame? again = await page.RenderIfChangedAsync(
+            0.4,
+            null,
+            null,
+            requirePixels: true,
+            whole.Stamp,
+            CancellationToken.None
+        );
         Assert.That(again, Is.Null);
     }
 
@@ -452,8 +522,22 @@ public sealed class HtmlFrameReuseCefTests
         // What hides the clips that are not drawn is different for each part, and is not a change of the page.
         for (int round = 1; round <= 3; round++)
         {
-            HtmlPageFrame? boxAgain = await page.RenderIfChangedAsync(round * 0.1, null, box, requirePixels: true, boxFrame.Stamp, CancellationToken.None);
-            HtmlPageFrame? textAgain = await page.RenderIfChangedAsync(round * 0.1, null, text, requirePixels: true, textFrame.Stamp, CancellationToken.None);
+            HtmlPageFrame? boxAgain = await page.RenderIfChangedAsync(
+                round * 0.1,
+                null,
+                box,
+                requirePixels: true,
+                boxFrame.Stamp,
+                CancellationToken.None
+            );
+            HtmlPageFrame? textAgain = await page.RenderIfChangedAsync(
+                round * 0.1,
+                null,
+                text,
+                requirePixels: true,
+                textFrame.Stamp,
+                CancellationToken.None
+            );
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(boxAgain, Is.Null, $"the box, round {round}");
@@ -470,13 +554,31 @@ public sealed class HtmlFrameReuseCefTests
         using HtmlPageFrame second = await page.RenderAsync(0.1, null, (string?)null, CancellationToken.None);
 
         // The stamp of the first frame names a picture that the page drew before the second, so the second is the one that is as it was.
-        HtmlPageFrame? stale = await page.RenderIfChangedAsync(0.2, null, null, requirePixels: true, first.Stamp, CancellationToken.None);
+        HtmlPageFrame? stale = await page.RenderIfChangedAsync(
+            0.2,
+            null,
+            null,
+            requirePixels: true,
+            first.Stamp,
+            CancellationToken.None
+        );
         using (stale)
         {
-            Assert.That(stale, Is.Not.Null, "the frame that this stamp names is not the last one the page drew of these parts");
+            Assert.That(
+                stale,
+                Is.Not.Null,
+                "the frame that this stamp names is not the last one the page drew of these parts"
+            );
         }
 
-        HtmlPageFrame? latest = await page.RenderIfChangedAsync(0.3, null, null, requirePixels: true, stale!.Stamp, CancellationToken.None);
+        HtmlPageFrame? latest = await page.RenderIfChangedAsync(
+            0.3,
+            null,
+            null,
+            requirePixels: true,
+            stale!.Stamp,
+            CancellationToken.None
+        );
         Assert.That(latest, Is.Null);
     }
 
@@ -487,8 +589,20 @@ public sealed class HtmlFrameReuseCefTests
         using HtmlPageFrame first = await page.RenderAsync(0, null, (string?)null, CancellationToken.None);
 
         // Other variables load the page again: a new document, whose state is not the one that the stamp was given for.
-        using HtmlPageFrame other = await page.RenderAsync(0.1, """{"mode":"static","x":1}""", (string?)null, CancellationToken.None);
-        HtmlPageFrame? stale = await page.RenderIfChangedAsync(0.2, """{"mode":"static","x":1}""", null, requirePixels: true, first.Stamp, CancellationToken.None);
+        using HtmlPageFrame other = await page.RenderAsync(
+            0.1,
+            """{"mode":"static","x":1}""",
+            (string?)null,
+            CancellationToken.None
+        );
+        HtmlPageFrame? stale = await page.RenderIfChangedAsync(
+            0.2,
+            """{"mode":"static","x":1}""",
+            null,
+            requirePixels: true,
+            first.Stamp,
+            CancellationToken.None
+        );
         using (stale)
         {
             Assert.That(stale, Is.Not.Null);

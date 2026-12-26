@@ -9,8 +9,11 @@ using Beutl.Language;
 namespace Beutl.Graphics.Effects;
 
 /// <summary>Holds the drawable's input between samples spaced from the drawable's start.</summary>
-[Display(Name = nameof(GraphicsStrings.SteppedMotion), Description = nameof(GraphicsStrings.SteppedMotion_Description),
-    ResourceType = typeof(GraphicsStrings))]
+[Display(
+    Name = nameof(GraphicsStrings.SteppedMotion),
+    Description = nameof(GraphicsStrings.SteppedMotion_Description),
+    ResourceType = typeof(GraphicsStrings)
+)]
 public sealed partial class SteppedMotion : FilterEffect, ISplittable
 {
     private const double MinimumRate = 0.01;
@@ -24,8 +27,11 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
 
     internal override bool EvaluatesInput => true;
 
-    [Display(Name = nameof(GraphicsStrings.SteppedMotion_FrameRate),
-        Description = nameof(GraphicsStrings.SteppedMotion_FrameRate_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.SteppedMotion_FrameRate),
+        Description = nameof(GraphicsStrings.SteppedMotion_FrameRate_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(MinimumRate, MaximumRate)]
     public IExpressionProperty<float> FrameRate { get; } = Property.CreateAnimatable(12f);
 
@@ -35,7 +41,8 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
 
     void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
     {
-        if (backward) GridOffset.Value += startDelta;
+        if (backward)
+            GridOffset.Value += startDelta;
     }
 
     public new partial class Resource
@@ -50,13 +57,16 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
 
         public override bool PrepareInput(FilterEffectInputContext input)
         {
-            if (!float.IsFinite(FrameRate) || FrameRate <= 0) return false;
+            if (!float.IsFinite(FrameRate) || FrameRate <= 0)
+                return false;
 
             MediaTime start = input.InputStart - GridOffset;
             MediaTime time = input.EvaluationContext.Time;
             MediaTime heldTime;
-            if (GetOriginal() is SteppedMotion { FrameRate: var property }
-                && (_keyframedRate ??= new KeyframedRate()).Follows(property))
+            if (
+                GetOriginal() is SteppedMotion { FrameRate: var property }
+                && (_keyframedRate ??= new KeyframedRate()).Follows(property)
+            )
             {
                 heldTime = _keyframedRate.HeldTime(start, time);
             }
@@ -74,8 +84,8 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
             return true;
         }
 
-        public override void RenderInput(GraphicsContext2D context, FilterEffectInputContext input)
-            => Sample?.Draw(context);
+        public override void RenderInput(GraphicsContext2D context, FilterEffectInputContext input) =>
+            Sample?.Draw(context);
 
         partial void PostReconcile(SteppedMotion obj, CompositionContext context) => Sample = null;
 

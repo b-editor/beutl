@@ -26,7 +26,6 @@ public class Release
         AssetId = _response.Select(x => x.FileId).ToReadOnlyReactivePropertySlim();
     }
 
-
     public Package Package { get; }
 
     public string Id { get; }
@@ -57,10 +56,7 @@ public class Release
         token.ThrowIfCancellationRequested();
         using Activity? activity = _clients.ActivitySource.StartActivity("Release.Refresh", ActivityKind.Client);
 
-        ReleaseResponse response = await _clients.Releases.GetRelease(
-            Package.Name,
-            _response.Value.Version,
-            token);
+        ReleaseResponse response = await _clients.Releases.GetRelease(Package.Name, _response.Value.Version, token);
 
         token.ThrowIfCancellationRequested();
         _response.Value = response;

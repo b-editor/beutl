@@ -44,12 +44,21 @@ public sealed partial class ShaderGraphBuilder
             builder.ValidateResource(output.Image);
             if (output.Color != ColorEncoding.LinearPremultiplied)
             {
-                ShaderImage converted = builder.ConvertColor(builder.InternalName("output-color"),
-                    output.Image, output.Color, ColorEncoding.LinearPremultiplied);
+                ShaderImage converted = builder.ConvertColor(
+                    builder.InternalName("output-color"),
+                    output.Image,
+                    output.Color,
+                    ColorEncoding.LinearPremultiplied
+                );
                 output = new(output.Image, output.Color, converted);
             }
-            return new ShaderGraphDescription([.. builder._resources], [.. builder._passes], output,
-                builder._sceneDepth?.Id ?? -1, builder._preservesDepth);
+            return new ShaderGraphDescription(
+                [.. builder._resources],
+                [.. builder._passes],
+                output,
+                builder._sceneDepth?.Id ?? -1,
+                builder._preservesDepth
+            );
         }
         finally
         {
@@ -66,7 +75,7 @@ public sealed partial class ShaderGraphBuilder
         AddName(_resourceNames, name);
         var image = new ShaderImage(this, _resources.Count, name, TextureFormat.RGBA16Float, null, null, 0, 1)
         {
-            ExternalIndex = _externalImages++
+            ExternalIndex = _externalImages++,
         };
         _resources.Add(image);
         return image;
@@ -101,23 +110,38 @@ public sealed partial class ShaderGraphBuilder
 
     /// <summary>Declares an image with the logical bounds of another image, optionally expanded on all sides.</summary>
     /// <param name="resolutionScale">Raster density relative to the graph's working scale; independent of bounds.</param>
-    public ShaderImage Image2D(string name, ShaderImage like,
-        TextureFormat format = TextureFormat.RGBA16Float, float padding = 0, float resolutionScale = 1)
+    public ShaderImage Image2D(
+        string name,
+        ShaderImage like,
+        TextureFormat format = TextureFormat.RGBA16Float,
+        float padding = 0,
+        float resolutionScale = 1
+    )
     {
         ValidateResource(like);
         return AddImage(name, like, null, format, padding, resolutionScale);
     }
 
     /// <summary>Declares an image in an explicit composition-coordinate rectangle.</summary>
-    public ShaderImage Image2D(string name, Rect bounds,
-        TextureFormat format = TextureFormat.RGBA16Float, float resolutionScale = 1)
+    public ShaderImage Image2D(
+        string name,
+        Rect bounds,
+        TextureFormat format = TextureFormat.RGBA16Float,
+        float resolutionScale = 1
+    )
     {
         RenderRectValidation.ThrowIfInvalidInput(bounds, nameof(bounds));
         return AddImage(name, null, bounds, format, 0, resolutionScale);
     }
 
-    private ShaderImage AddImage(string name, ShaderImage? like, Rect? bounds,
-        TextureFormat format, float padding, float resolutionScale)
+    private ShaderImage AddImage(
+        string name,
+        ShaderImage? like,
+        Rect? bounds,
+        TextureFormat format,
+        float padding,
+        float resolutionScale
+    )
     {
         EnsureRecording();
         if (!Enum.IsDefined(format))
@@ -141,18 +165,17 @@ public sealed partial class ShaderGraphBuilder
     }
 
     /// <summary>Declares storage whose contents must be written by a pass before being read.</summary>
-    public ShaderBuffer Buffer<T>(string name, int count) where T : unmanaged
-        => AddBuffer(name, count, Unsafe.SizeOf<T>(), []);
+    public ShaderBuffer Buffer<T>(string name, int count)
+        where T : unmanaged => AddBuffer(name, count, Unsafe.SizeOf<T>(), []);
 
     /// <summary>Copies initial buffer bytes into the recorded request.</summary>
     /// <remarks>The element's unmanaged layout must match the shader's declared buffer layout.</remarks>
-    public ShaderBuffer Buffer<T>(string name, ReadOnlySpan<T> values) where T : unmanaged
-        => AddBuffer(name, values.Length, Unsafe.SizeOf<T>(), [.. MemoryMarshal.AsBytes(values)]);
+    public ShaderBuffer Buffer<T>(string name, ReadOnlySpan<T> values)
+        where T : unmanaged => AddBuffer(name, values.Length, Unsafe.SizeOf<T>(), [.. MemoryMarshal.AsBytes(values)]);
 
     /// <summary>Declares uninitialized storage with an explicit element layout, without a CLR element type.</summary>
     /// <remarks>The stride must match the shader's array stride, including any layout padding.</remarks>
-    public ShaderBuffer Buffer(string name, int count, int stride)
-        => AddBuffer(name, count, stride, []);
+    public ShaderBuffer Buffer(string name, int count, int stride) => AddBuffer(name, count, stride, []);
 
     /// <summary>Copies packed initial bytes with an explicit element stride.</summary>
     public ShaderBuffer Buffer(string name, ReadOnlySpan<byte> data, int stride)
@@ -174,18 +197,23 @@ public sealed partial class ShaderGraphBuilder
         return buffer;
     }
 
-    public void Compute(string name, ShaderProgram program, Action<ShaderPassBuilder> record)
-        => AddPass(name, program, record, compute: true, fullscreen: false);
+    public void Compute(string name, ShaderProgram program, Action<ShaderPassBuilder> record) =>
+        AddPass(name, program, record, compute: true, fullscreen: false);
 
-    public void Render(string name, ShaderProgram program, Action<ShaderPassBuilder> record)
-        => AddPass(name, program, record, compute: false, fullscreen: false);
+    public void Render(string name, ShaderProgram program, Action<ShaderPassBuilder> record) =>
+        AddPass(name, program, record, compute: false, fullscreen: false);
 
     /// <summary>Records a graphics pass with a three-vertex, one-instance draw.</summary>
-    public void Fullscreen(string name, ShaderProgram program, Action<ShaderPassBuilder> record)
-        => AddPass(name, program, record, compute: false, fullscreen: true);
+    public void Fullscreen(string name, ShaderProgram program, Action<ShaderPassBuilder> record) =>
+        AddPass(name, program, record, compute: false, fullscreen: true);
 
-    private void AddPass(string name, ShaderProgram program, Action<ShaderPassBuilder> record,
-        bool compute, bool fullscreen)
+    private void AddPass(
+        string name,
+        ShaderProgram program,
+        Action<ShaderPassBuilder> record,
+        bool compute,
+        bool fullscreen
+    )
     {
         EnsureRecording();
         ArgumentNullException.ThrowIfNull(program);
@@ -219,7 +247,10 @@ public sealed partial class ShaderGraphBuilder
         if (!Enum.IsDefined(color))
             throw new ArgumentOutOfRangeException(nameof(color));
         if (!image.IsAttachment || image.Format.IsDepthFormat() || image.Format.GetNumericType() != NumericType.Float)
-            throw new ArgumentException("The graph output must be a single 2D color subresource with floating-point sample values. Convert numeric or depth data in an explicit pass.", nameof(image));
+            throw new ArgumentException(
+                "The graph output must be a single 2D color subresource with floating-point sample values. Convert numeric or depth data in an explicit pass.",
+                nameof(image)
+            );
         return new(image, color);
     }
 

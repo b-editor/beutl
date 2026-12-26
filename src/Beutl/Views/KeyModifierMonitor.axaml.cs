@@ -23,10 +23,10 @@ public partial class KeyModifierMonitor : FAAppWindow
         base.OnOpened(e);
         if (Owner != null)
         {
-            Owner.AddDisposableHandler(KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel)
+            Owner
+                .AddDisposableHandler(KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel)
                 .DisposeWith(_disposables);
-            Owner.AddDisposableHandler(KeyUpEvent, OnOwnerKeyUp, RoutingStrategies.Tunnel)
-                .DisposeWith(_disposables);
+            Owner.AddDisposableHandler(KeyUpEvent, OnOwnerKeyUp, RoutingStrategies.Tunnel).DisposeWith(_disposables);
         }
     }
 
@@ -38,25 +38,26 @@ public partial class KeyModifierMonitor : FAAppWindow
 
     private static bool Skip(Key key)
     {
-        return key is Key.ImeAccept
-            or Key.ImeConvert
-            or Key.ImeModeChange
-            or Key.ImeNonConvert
-            or Key.ImeProcessed
-            or Key.DbeEnterImeConfigureMode
-            or Key.DbeAlphanumeric
-            or Key.DbeCodeInput
-            or Key.DbeDbcsChar
-            or Key.DbeDetermineString
-            or Key.DbeEnterDialogConversionMode
-            or Key.DbeEnterWordRegisterMode
-            or Key.DbeFlushString
-            or Key.DbeHiragana
-            or Key.DbeKatakana
-            or Key.DbeNoCodeInput
-            or Key.DbeNoRoman
-            or Key.DbeRoman
-            or Key.DbeSbcsChar;
+        return key
+            is Key.ImeAccept
+                or Key.ImeConvert
+                or Key.ImeModeChange
+                or Key.ImeNonConvert
+                or Key.ImeProcessed
+                or Key.DbeEnterImeConfigureMode
+                or Key.DbeAlphanumeric
+                or Key.DbeCodeInput
+                or Key.DbeDbcsChar
+                or Key.DbeDetermineString
+                or Key.DbeEnterDialogConversionMode
+                or Key.DbeEnterWordRegisterMode
+                or Key.DbeFlushString
+                or Key.DbeHiragana
+                or Key.DbeKatakana
+                or Key.DbeNoCodeInput
+                or Key.DbeNoRoman
+                or Key.DbeRoman
+                or Key.DbeSbcsChar;
     }
 
     private static string GetKeyName(KeyEventArgs e)
@@ -67,15 +68,16 @@ public partial class KeyModifierMonitor : FAAppWindow
             Key.LeftShift or Key.RightShift => "Shift",
             Key.LeftAlt or Key.RightAlt => "Alt",
             // What the key types in the current layout, such as ";" for Oem1 on a US keyboard.
-            _ when e.KeySymbol is { } symbol && !string.IsNullOrWhiteSpace(symbol) && !char.IsControl(symbol, 0)
-                => symbol.ToUpperInvariant(),
+            _ when e.KeySymbol is { } symbol && !string.IsNullOrWhiteSpace(symbol) && !char.IsControl(symbol, 0) =>
+                symbol.ToUpperInvariant(),
             _ => e.Key.ToString(),
         };
     }
 
     private async void OnOwnerKeyUp(object? sender, KeyEventArgs e)
     {
-        if (Skip(e.Key)) return;
+        if (Skip(e.Key))
+            return;
 
         if (_buttons.TryGetValue(e.Key, out Button? btn))
         {
@@ -94,17 +96,9 @@ public partial class KeyModifierMonitor : FAAppWindow
                 Duration = TimeSpan.FromSeconds(3),
                 Children =
                 {
-                    new KeyFrame
-                    {
-                        Cue = new Cue(0),
-                        Setters = { new Setter(OpacityProperty, 1d) }
-                    },
-                    new KeyFrame
-                    {
-                        Cue = new Cue(1),
-                        Setters = { new Setter(OpacityProperty, 0d) }
-                    },
-                }
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 1d) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 0d) } },
+                },
             };
 
             await anim.RunAsync(btn, cts.Token);
@@ -117,7 +111,8 @@ public partial class KeyModifierMonitor : FAAppWindow
 
     private void OnOwnerKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Skip(e.Key)) return;
+        if (Skip(e.Key))
+            return;
 
         if (_cts.TryGetValue(e.Key, out CancellationTokenSource? cts))
         {

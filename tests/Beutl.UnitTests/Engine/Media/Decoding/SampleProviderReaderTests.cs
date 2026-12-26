@@ -1,5 +1,4 @@
 ﻿using Beutl.Media.Decoding;
-
 using NAudio.Wave;
 
 namespace Beutl.UnitTests.Engine.Media.Decoding;
@@ -64,8 +63,7 @@ public class SampleProviderReaderTests
         foreach (int length in new[] { 0, -1, -50 })
         {
             using var result = SampleProviderReader.ReadStereo(provider, SampleRate, length);
-            Assert.That(result.SampleCount, Is.Zero,
-                $"length {length} must yield an empty buffer");
+            Assert.That(result.SampleCount, Is.Zero, $"length {length} must yield an empty buffer");
         }
     }
 
@@ -138,7 +136,12 @@ public class SampleProviderReaderTests
     [TestCase(6, 0, 10, 0)]
     [TestCase(6, 60, 0, 0)]
     [TestCase(6, 60, -1, 0)]
-    public void Read_NativeChannels_PreservesOrderAndReturnsOnlyWholeFrames(int channels, int elements, int length, int expectedFrames)
+    public void Read_NativeChannels_PreservesOrderAndReturnsOnlyWholeFrames(
+        int channels,
+        int elements,
+        int length,
+        int expectedFrames
+    )
     {
         var provider = new NativeProvider(channels, elements);
         using var result = SampleProviderReader.Read(provider, SampleRate, channels, length);
@@ -147,7 +150,10 @@ public class SampleProviderReaderTests
         Assert.That(result.SampleCount, Is.EqualTo(expectedFrames));
         Assert.That(provider.ReadCount, Is.EqualTo(length > 0 ? 1 : 0));
         for (int ch = 0; ch < channels; ch++)
-            Assert.That(result.GetChannelData(ch).ToArray(), Is.EqualTo(Enumerable.Range(0, expectedFrames).Select(i => (float)(i * channels + ch))));
+            Assert.That(
+                result.GetChannelData(ch).ToArray(),
+                Is.EqualTo(Enumerable.Range(0, expectedFrames).Select(i => (float)(i * channels + ch)))
+            );
     }
 
     private sealed class NativeProvider(int channels, int elements) : ISampleProvider
@@ -160,9 +166,9 @@ public class SampleProviderReaderTests
         {
             ReadCount++;
             int count = Math.Min(elements, buffer.Length);
-            for (int i = 0; i < count; i++) buffer[i] = i;
+            for (int i = 0; i < count; i++)
+                buffer[i] = i;
             return count;
         }
     }
-
 }

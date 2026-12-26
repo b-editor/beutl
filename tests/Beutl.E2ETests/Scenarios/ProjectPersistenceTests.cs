@@ -21,7 +21,8 @@ public class ProjectPersistenceTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_baseDir)) Directory.Delete(_baseDir, recursive: true);
+        if (Directory.Exists(_baseDir))
+            Directory.Delete(_baseDir, recursive: true);
     }
 
     [Test]
@@ -91,14 +92,8 @@ public class ProjectPersistenceTests
         var projectUri = new Uri(Path.Combine(_baseDir, "multi.bproj"));
         var project = new Project { Uri = projectUri };
 
-        var first = new Scene(800, 600, "first")
-        {
-            Uri = new Uri(Path.Combine(_baseDir, "a", "a.scene")),
-        };
-        var second = new Scene(400, 300, "second")
-        {
-            Uri = new Uri(Path.Combine(_baseDir, "b", "b.scene")),
-        };
+        var first = new Scene(800, 600, "first") { Uri = new Uri(Path.Combine(_baseDir, "a", "a.scene")) };
+        var second = new Scene(400, 300, "second") { Uri = new Uri(Path.Combine(_baseDir, "b", "b.scene")) };
         project.Items.Add(first);
         project.Items.Add(second);
 
@@ -153,7 +148,8 @@ public class ProjectPersistenceTests
     [TestCase("2.1.0", "2.1.0")]
     public void A_save_records_the_higher_of_the_recorded_minimum_and_the_floor(
         string recordedMinAppVersion,
-        string expectedMinAppVersion)
+        string expectedMinAppVersion
+    )
     {
         string path = SaveProjectRecording(recordedMinAppVersion);
 
@@ -179,12 +175,14 @@ public class ProjectPersistenceTests
     [TestCase("1.0.0-alpha..1", null)]
     public void A_project_recording_a_minimum_this_build_does_not_meet_is_refused(
         string recordedMinAppVersion,
-        string? displayVersion)
+        string? displayVersion
+    )
     {
         string path = SaveProjectRecording(recordedMinAppVersion);
 
         UnsupportedFileVersionException? refused = Assert.Throws<UnsupportedFileVersionException>(() =>
-            CoreSerializer.RestoreFromUri<Project>(new Uri(path)));
+            CoreSerializer.RestoreFromUri<Project>(new Uri(path))
+        );
 
         Assert.Multiple(() =>
         {
@@ -195,7 +193,8 @@ public class ProjectPersistenceTests
                 refused.Message,
                 displayVersion is null
                     ? Does.Contain(path).And.Not.Contain(recordedMinAppVersion)
-                    : Does.Contain(path).And.Contain(displayVersion));
+                    : Does.Contain(path).And.Contain(displayVersion)
+            );
         });
     }
 

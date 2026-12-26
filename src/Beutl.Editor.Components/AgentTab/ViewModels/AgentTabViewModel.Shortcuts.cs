@@ -12,15 +12,18 @@ internal sealed partial class AgentTabViewModel
 
     public bool ShowEscapeStopHint => _escapeStopTurn.HasValue;
     public string NewThreadTooltip => FormatPrimaryShortcut(AgentStrings.NewThread, "N");
-    public string ThreadPickerTooltip => HasBackgroundThreadActivity
-        ? $"{FormatPrimaryShortcut(ThreadTitle, "K")}\n{AgentStrings.BackgroundThreadActivity}"
-        : FormatPrimaryShortcut(ThreadTitle, "K");
+    public string ThreadPickerTooltip =>
+        HasBackgroundThreadActivity
+            ? $"{FormatPrimaryShortcut(ThreadTitle, "K")}\n{AgentStrings.BackgroundThreadActivity}"
+            : FormatPrimaryShortcut(ThreadTitle, "K");
     public string ModelPickerTooltip => FormatPrimaryShortcut(ProviderStatusLabel, "M");
-    public string PermissionModeTooltip => string.Format(AgentStrings.ShortcutTooltip, SelectedPermissionMode.Label, "Shift+Tab");
-    public string StopTooltip => string.Format(AgentStrings.ShortcutTooltip, AgentStrings.Stop, AgentStrings.StopShortcutKeys);
+    public string PermissionModeTooltip =>
+        string.Format(AgentStrings.ShortcutTooltip, SelectedPermissionMode.Label, "Shift+Tab");
+    public string StopTooltip =>
+        string.Format(AgentStrings.ShortcutTooltip, AgentStrings.Stop, AgentStrings.StopShortcutKeys);
 
-    private static string FormatPrimaryShortcut(string label, string key)
-        => string.Format(AgentStrings.ShortcutTooltip, label, $"{(OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl")}+{key}");
+    private static string FormatPrimaryShortcut(string label, string key) =>
+        string.Format(AgentStrings.ShortcutTooltip, label, $"{(OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl")}+{key}");
 
     internal Task CyclePermissionModeAsync()
     {

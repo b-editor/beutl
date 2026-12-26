@@ -32,7 +32,8 @@ internal sealed record SettingsSyncPutRequest(
     [property: JsonPropertyName("baseRevision"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? BaseRevision,
     [property: JsonPropertyName("content")] JsonObject Content,
     [property: JsonPropertyName("deviceName")] string DeviceName,
-    [property: JsonPropertyName("clientVersion")] string ClientVersion);
+    [property: JsonPropertyName("clientVersion")] string ClientVersion
+);
 
 internal sealed class SettingsSyncPutResponse
 {

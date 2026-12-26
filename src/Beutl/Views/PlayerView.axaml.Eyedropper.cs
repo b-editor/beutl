@@ -35,18 +35,25 @@ public partial class PlayerView
             return;
 
         // Pressing an existing Puppet pin returns to ordinary pin editing and lets this press start the drag.
-        if (puppet is not null && properties.IsLeftButtonPressed
+        if (
+            puppet is not null
+            && properties.IsLeftButtonPressed
             && transformHandlesOverlay.HitTestEditingHandle(e.GetPosition(image)) is { } target
-            && ReferenceEquals(target.Provider, puppet))
+            && ReferenceEquals(target.Provider, puppet)
+        )
         {
             model!.StopPuppetPinPlacement();
             return;
         }
 
         // A click off the frame picks nothing and waits for another.
-        if (pick is not null && (puppet is null || ReferenceEquals(puppet, pick.LocalOwner))
-            && properties.IsLeftButtonPressed && FramePointUnder(e) is { } point
-            && PointInPickSpace(pick, point) is { } local)
+        if (
+            pick is not null
+            && (puppet is null || ReferenceEquals(puppet, pick.LocalOwner))
+            && properties.IsLeftButtonPressed
+            && FramePointUnder(e) is { } point
+            && PointInPickSpace(pick, point) is { } local
+        )
             pick.Complete(local);
 
         e.Handled = true;
@@ -62,8 +69,10 @@ public partial class PlayerView
 
         if (e.InitialPressMouseButton == MouseButton.Right)
         {
-            if (placingPins) model!.StopPuppetPinPlacement();
-            else pick?.Cancel();
+            if (placingPins)
+                model!.StopPuppetPinPlacement();
+            else
+                pick?.Cancel();
         }
 
         e.Handled = true;
@@ -81,13 +90,16 @@ public partial class PlayerView
 
     private BtlPoint? PointInPickSpace(PreviewPointPick pick, BtlPoint point)
     {
-        if (pick.LocalOwner is not IHierarchical owner) return point;
+        if (pick.LocalOwner is not IHierarchical owner)
+            return point;
 
         Drawable? drawable = owner.FindHierarchicalParent<Drawable>();
         if (drawable is not null && !ReferenceEquals(drawable, transformHandlesOverlay.Drawable))
             UpdateTransformHandles(waitForGeometry: true);
 
-        return drawable is not null && ReferenceEquals(drawable, transformHandlesOverlay.Drawable)
+        return
+            drawable is not null
+            && ReferenceEquals(drawable, transformHandlesOverlay.Drawable)
             && transformHandlesOverlay.UserMatrix.TryInvert(out var inverse)
             ? inverse.Transform(point)
             : null;

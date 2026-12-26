@@ -44,7 +44,8 @@ namespace Beutl.HeadlessUITests;
 public sealed class LinkedPropertyRowTests
 {
     private static readonly byte[] s_png = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    );
 
     [AvaloniaTest]
     public async Task Typing_in_a_linked_number_row_edits_the_target_in_one_undo_step()
@@ -123,10 +124,12 @@ public sealed class LinkedPropertyRowTests
         AColor old = colorEditor.Value;
         AColor next = AColor.FromArgb(255, 12, 34, 56);
         colorEditor.Value = next;
-        colorEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<AColor>(
-            next, old, PropertyEditor.ValueChangedEvent));
-        colorEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<AColor>(
-            next, old, PropertyEditor.ValueConfirmedEvent));
+        colorEditor.RaiseEvent(
+            new PropertyEditorValueChangedEventArgs<AColor>(next, old, PropertyEditor.ValueChangedEvent)
+        );
+        colorEditor.RaiseEvent(
+            new PropertyEditorValueChangedEventArgs<AColor>(next, old, PropertyEditor.ValueConfirmedEvent)
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -155,8 +158,13 @@ public sealed class LinkedPropertyRowTests
         StorageFileEditor fileEditor = displayed.GetVisualDescendants().OfType<StorageFileEditor>().Single();
         FileInfo? old = fileEditor.Value;
         fileEditor.Value = new FileInfo(host.ImagePath);
-        fileEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<FileInfo?>(
-            fileEditor.Value, old, PropertyEditor.ValueConfirmedEvent));
+        fileEditor.RaiseEvent(
+            new PropertyEditorValueChangedEventArgs<FileInfo?>(
+                fileEditor.Value,
+                old,
+                PropertyEditor.ValueConfirmedEvent
+            )
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -178,18 +186,22 @@ public sealed class LinkedPropertyRowTests
         using RowHost host = await RowHost.OpenAsync();
         var (window, editor, _, a, b, _, _, view) = host;
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 10 },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 30 },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 10 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 30 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         b.Number.SetKeyFrameAnimation(animation);
         editor.HistoryManager.Commit("test setup");
         HeadlessTestHelpers.Settle();
@@ -217,9 +229,11 @@ public sealed class LinkedPropertyRowTests
         HeadlessTestHelpers.Settle();
         PropertyEditorMenu menu = MenuOf(displayed);
         Button button = ButtonOf(menu);
-        FluentIcon symbol = menu.GetVisualDescendants().OfType<FluentIcon>()
+        FluentIcon symbol = menu.GetVisualDescendants()
+            .OfType<FluentIcon>()
             .Single(candidate => candidate.Name == "symbolIcon");
-        FluentIcon badge = menu.GetVisualDescendants().OfType<FluentIcon>()
+        FluentIcon badge = menu.GetVisualDescendants()
+            .OfType<FluentIcon>()
             .Single(candidate => candidate.Name == "expressionBadge");
         Assert.Multiple(() =>
         {
@@ -232,15 +246,19 @@ public sealed class LinkedPropertyRowTests
         Assert.Multiple(() =>
         {
             Assert.That(animation.KeyFrames, Has.Count.EqualTo(3));
-            Assert.That(animation.KeyFrames.OfType<KeyFrame<float>>().Select(frame => frame.KeyTime.Value),
-                Does.Contain(MediaTime.FromSeconds(0.5)));
+            Assert.That(
+                animation.KeyFrames.OfType<KeyFrame<float>>().Select(frame => frame.KeyTime.Value),
+                Does.Contain(MediaTime.FromSeconds(0.5))
+            );
             Assert.That(ExpressionEditors(window), Is.Empty);
         });
         HeadlessTestHelpers.Click(button);
         HeadlessTestHelpers.Settle();
         Assert.That(animation.KeyFrames, Has.Count.EqualTo(2));
-        Assert.That(animation.KeyFrames.OfType<KeyFrame<float>>().Select(frame => frame.KeyTime.Value),
-            Does.Not.Contain(MediaTime.FromSeconds(0.5)));
+        Assert.That(
+            animation.KeyFrames.OfType<KeyFrame<float>>().Select(frame => frame.KeyTime.Value),
+            Does.Not.Contain(MediaTime.FromSeconds(0.5))
+        );
     }
 
     [AvaloniaTest]
@@ -267,7 +285,8 @@ public sealed class LinkedPropertyRowTests
         HeadlessTestHelpers.Click(button);
         HeadlessTestHelpers.Render(2);
         var flyout = (FAMenuFlyout)button.ContextFlyout!;
-        FAMenuFlyoutItem remove = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem remove = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "removeExpressionItem");
         Assert.Multiple(() =>
         {
@@ -311,11 +330,14 @@ public sealed class LinkedPropertyRowTests
         HeadlessTestHelpers.Click(button);
         HeadlessTestHelpers.Render(2);
         var flyout = (FAMenuFlyout)button.ContextFlyout!;
-        FAMenuFlyoutItem edit = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem edit = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "editExpressionItem");
-        FAMenuFlyoutItem remove = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem remove = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "removeExpressionItem");
-        FAMenuFlyoutItem link = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem link = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "linkToAnotherPropertyItem");
         Assert.Multiple(() =>
         {
@@ -334,14 +356,20 @@ public sealed class LinkedPropertyRowTests
         var (_, editor, sourceElement, source, _, target, _, view) = host;
         ComponentAnimations.Separate(target.TransformOrigin);
         source.TransformOrigin.Expression = new ReferenceExpression<Beutl.Graphics.RelativePoint>(
-            target.Id.Value, nameof(target.TransformOrigin));
+            target.Id.Value,
+            nameof(target.TransformOrigin)
+        );
         editor.HistoryManager.Commit("test setup");
         HeadlessTestHelpers.Settle();
         await ScrollToEditorAsync(view, source.TransformOrigin);
-        bool[] ComponentsTakeEdits() => [.. RowWrapperOf(view, source.TransformOrigin)
-            .GetVisualDescendants().OfType<PropertyEditor>()
-            .Where(row => row.IsEffectivelyVisible)
-            .Select(row => row.IsEffectivelyEnabled)];
+        bool[] ComponentsTakeEdits() =>
+            [
+                .. RowWrapperOf(view, source.TransformOrigin)
+                    .GetVisualDescendants()
+                    .OfType<PropertyEditor>()
+                    .Where(row => row.IsEffectivelyVisible)
+                    .Select(row => row.IsEffectivelyEnabled),
+            ];
         Assert.That(ComponentsTakeEdits(), Has.Length.GreaterThan(1).And.All.True);
 
         sourceElement.IsLocked.Value = true;
@@ -377,7 +405,11 @@ public sealed class LinkedPropertyRowTests
             Assert.That(ToolTip.GetTip(MenuOf(own)) as string, Does.Contain(MessageStrings.LinkedPropertyNotInScene));
         });
         ((PropertyEditorViewModel<float>)ownModel).SetValue(source.Opacity.Value, 99f);
-        Assert.That(source.Opacity.Value, Is.EqualTo(100f), "The row's own editor takes no edit while its link ends nowhere.");
+        Assert.That(
+            source.Opacity.Value,
+            Is.EqualTo(100f),
+            "The row's own editor takes no edit while its link ends nowhere."
+        );
 
         editor.HistoryManager.Undo();
         HeadlessTestHelpers.Settle();
@@ -406,10 +438,8 @@ public sealed class LinkedPropertyRowTests
         {
             Assert.That(linked.LinkedFrom?.PropertyAdapter.GetEngineProperty(), Is.SameAs(a.Number));
             Assert.That(linked.PropertyAdapter.GetEngineProperty(), Is.SameAs(c.Number));
-            Assert.That(a.Number.Expression?.ExpressionString,
-                Is.EqualTo(PropertyPaths.GetPropertyCode(b, b.Number)));
-            Assert.That(b.Number.Expression?.ExpressionString,
-                Is.EqualTo(PropertyPaths.GetPropertyCode(c, c.Number)));
+            Assert.That(a.Number.Expression?.ExpressionString, Is.EqualTo(PropertyPaths.GetPropertyCode(b, b.Number)));
+            Assert.That(b.Number.Expression?.ExpressionString, Is.EqualTo(PropertyPaths.GetPropertyCode(c, c.Number)));
         });
 
         int before = editor.HistoryManager.UndoCount;
@@ -432,8 +462,7 @@ public sealed class LinkedPropertyRowTests
     {
         using RowHost host = await RowHost.OpenAsync();
         var (window, editor, _, a, b, _, _, view) = host;
-        a.Number.Expression = new StringExpression<float>(
-            $"GetProperty<float>(\"{{{b.Id.Value}}}.Number\") * 2");
+        a.Number.Expression = new StringExpression<float>($"GetProperty<float>(\"{{{b.Id.Value}}}.Number\") * 2");
         HeadlessTestHelpers.Settle();
 
         Control displayed = await ScrollToEditorAsync(view, a.Number);
@@ -468,15 +497,21 @@ public sealed class LinkedPropertyRowTests
         Assert.That(linked.LinkedFrom, Is.Not.Null);
 
         PropertyEditorMenu menu = MenuOf(displayed);
-        FluentIcon icon = menu.GetVisualDescendants().OfType<FluentIcon>()
+        FluentIcon icon = menu.GetVisualDescendants()
+            .OfType<FluentIcon>()
             .Single(candidate => candidate.Name == "symbolIcon");
-        FluentIcon badge = menu.GetVisualDescendants().OfType<FluentIcon>()
+        FluentIcon badge = menu.GetVisualDescendants()
+            .OfType<FluentIcon>()
             .Single(candidate => candidate.Name == "expressionBadge");
         string label = ToolTabHeaderHelper.ElementLabel(element.Name.Value, element);
         if (string.IsNullOrWhiteSpace(label))
             label = Strings.Element;
         string expectedTip = string.Format(
-            CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty, "Number", label);
+            CultureInfo.CurrentCulture,
+            MessageStrings.LinkedToProperty,
+            "Number",
+            label
+        );
         Assert.Multiple(() =>
         {
             Assert.That(icon.Classes.Contains("linked"), Is.True);
@@ -487,8 +522,12 @@ public sealed class LinkedPropertyRowTests
 
         element.Name.Value = "Renamed element";
         HeadlessTestHelpers.Settle();
-        Assert.That(ToolTip.GetTip(menu) as string, Does.Contain(string.Format(
-            CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty, "Number", "Renamed element")));
+        Assert.That(
+            ToolTip.GetTip(menu) as string,
+            Does.Contain(
+                string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty, "Number", "Renamed element")
+            )
+        );
 
         Button button = ButtonOf(menu);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -496,12 +535,16 @@ public sealed class LinkedPropertyRowTests
         var flyout = (FAMenuFlyout)button.ContextFlyout!;
         Assert.Multiple(() =>
         {
-            Assert.That(window.OpenedPopups.Any(popup => popup.Child is FAMenuFlyoutPresenter), Is.True,
-                "A linked row without keyframes opens its menu.");
+            Assert.That(
+                window.OpenedPopups.Any(popup => popup.Child is FAMenuFlyoutPresenter),
+                Is.True,
+                "A linked row without keyframes opens its menu."
+            );
             Assert.That(ExpressionEditors(window), Is.Empty, "The link expression editor does not open.");
         });
 
-        FAMenuFlyoutItem remove = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem remove = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "removeExpressionItem");
         Assert.That(remove.IsVisible, Is.True);
         remove.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
@@ -522,7 +565,8 @@ public sealed class LinkedPropertyRowTests
         buttonAgain.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(2);
         var flyoutAgain = (FAMenuFlyout)buttonAgain.ContextFlyout!;
-        FAMenuFlyoutItem edit = flyoutAgain.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem edit = flyoutAgain
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "editExpressionItem");
         Assert.That(edit.IsVisible, Is.True);
         edit.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
@@ -531,9 +575,10 @@ public sealed class LinkedPropertyRowTests
 
         Popup popup = ExpressionEditors(window).Single();
         var presenter = (ExpressionEditorFlyoutPresenter)popup.Child!;
-        presenter.GetVisualDescendants().OfType<TextBox>()
-            .Single(text => text.Name == "ExpressionTextBox").Text = "21";
-        presenter.GetVisualDescendants().OfType<Button>()
+        presenter.GetVisualDescendants().OfType<TextBox>().Single(text => text.Name == "ExpressionTextBox").Text = "21";
+        presenter
+            .GetVisualDescendants()
+            .OfType<Button>()
             .Single(accept => accept.Name == "AcceptButton")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Settle();
@@ -556,13 +601,18 @@ public sealed class LinkedPropertyRowTests
 
         // A host that makes a menu of its own shows the own editor of a linked property.
         var menu = new PropertyEditorMenu { DataContext = RowWrapperOf(view, a.Number).Editor.DataContext };
-        Assert.That(ToolTip.GetTip(menu) as string, Does.Contain(string.Format(
-            CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty, "Number", "Title")));
+        Assert.That(
+            ToolTip.GetTip(menu) as string,
+            Does.Contain(string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty, "Number", "Title"))
+        );
 
         b.Number.Expression = new ReferenceExpression<float>(a.Id.Value, nameof(RowHolder.Number));
         HeadlessTestHelpers.Settle();
-        Assert.That(ToolTip.GetTip(menu) as string, Does.Contain(MessageStrings.LinkedPropertyNotInScene),
-            "Links that lead back end nowhere.");
+        Assert.That(
+            ToolTip.GetTip(menu) as string,
+            Does.Contain(MessageStrings.LinkedPropertyNotInScene),
+            "Links that lead back end nowhere."
+        );
     }
 
     [AvaloniaTest]
@@ -575,12 +625,18 @@ public sealed class LinkedPropertyRowTests
         await StartLinkAsync(view, c.Number);
         Control linkedRow = await ScrollToEditorAsync(view, a.Number);
         PropertyLinkSelectionOverlay linkedOverlay = OverlayOf(linkedRow);
-        Assert.That(linkedOverlay.IsCandidate, Is.True, "An editor of the followed property can be picked as a target.");
+        Assert.That(
+            linkedOverlay.IsCandidate,
+            Is.True,
+            "An editor of the followed property can be picked as a target."
+        );
         HeadlessTestHelpers.Click(linkedRow);
         HeadlessTestHelpers.Settle();
-        Assert.That(c.Number.Expression?.ExpressionString,
+        Assert.That(
+            c.Number.Expression?.ExpressionString,
             Is.EqualTo(PropertyPaths.GetPropertyCode(a, a.Number)),
-            "The link names the row's own property, not the one it follows.");
+            "The link names the row's own property, not the one it follows."
+        );
 
         await StartLinkAsync(view, a.Image);
         Control imageRow = await ScrollToEditorAsync(view, b.Image);
@@ -591,8 +647,7 @@ public sealed class LinkedPropertyRowTests
         Assert.Multiple(() =>
         {
             Assert.That(editor.GetRequiredService<IEditorSelection>().SelectedElements.Count, Is.EqualTo(1));
-            Assert.That(a.Image.Expression?.ExpressionString,
-                Is.EqualTo(PropertyPaths.GetPropertyCode(b, b.Image)));
+            Assert.That(a.Image.Expression?.ExpressionString, Is.EqualTo(PropertyPaths.GetPropertyCode(b, b.Image)));
         });
     }
 
@@ -636,7 +691,8 @@ public sealed class LinkedPropertyRowTests
         foreach (RowHolder holder in elements.Select(element => (RowHolder)element.Objects[0]))
         {
             holder.Number.Expression = new StringExpression<float>(
-                $"GetProperty<float>(\"{{{Guid.NewGuid()}}}.Number\")");
+                $"GetProperty<float>(\"{{{Guid.NewGuid()}}}.Number\")"
+            );
         }
 
         editor.HistoryManager.Commit("test setup");
@@ -647,13 +703,21 @@ public sealed class LinkedPropertyRowTests
         using var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = elements[0];
         var view = new ElementPropertyTabView { DataContext = tab };
-        var window = new Window { Content = view, Width = 720, Height = 860, RequestedThemeVariant = ThemeVariant.Light };
+        var window = new Window
+        {
+            Content = view,
+            Width = 720,
+            Height = 860,
+            RequestedThemeVariant = ThemeVariant.Light,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            await HeadlessTestHelpers.WaitUntilAsync(() => tab.MultipleElements.Value != null,
-                message: "The multiple-element view did not open.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => tab.MultipleElements.Value != null,
+                message: "The multiple-element view did not open."
+            );
             HeadlessTestHelpers.Settle();
             var copy = (RowHolder)tab.DisplayedElement.Value!.Objects[0];
             Control displayed = await ScrollToEditorAsync(view, copy.Number);
@@ -666,8 +730,12 @@ public sealed class LinkedPropertyRowTests
                 Assert.That(model.LinkedFrom, Is.Null);
                 Assert.That(model.PropertyAdapter.GetEngineProperty(), Is.SameAs(copy.Number));
                 Assert.That(model.CanEdit.Value, Is.True);
-                Assert.That(view.GetVisualDescendants().OfType<PropertyEditor>()
-                    .Where(row => row.DataContext is PropertyEditorViewModel { LinkedFrom: not null }), Is.Empty);
+                Assert.That(
+                    view.GetVisualDescendants()
+                        .OfType<PropertyEditor>()
+                        .Where(row => row.DataContext is PropertyEditorViewModel { LinkedFrom: not null }),
+                    Is.Empty
+                );
             });
         }
         finally
@@ -679,11 +747,9 @@ public sealed class LinkedPropertyRowTests
     [AvaloniaTest]
     public async Task Captures_show_linked_rows_in_light_and_dark()
     {
-        foreach ((ThemeVariant theme, string name) in new[]
-                 {
-                     (ThemeVariant.Light, "light"),
-                     (ThemeVariant.Dark, "dark"),
-                 })
+        foreach (
+            (ThemeVariant theme, string name) in new[] { (ThemeVariant.Light, "light"), (ThemeVariant.Dark, "dark") }
+        )
         {
             using RowHost host = await RowHost.OpenAsync(theme);
             var (window, editor, element, a, b, _, _, view) = host;
@@ -712,27 +778,29 @@ public sealed class LinkedPropertyRowTests
             HeadlessTestHelpers.Settle();
         }
 
-        foreach ((ThemeVariant theme, string name) in new[]
-                 {
-                     (ThemeVariant.Light, "light"),
-                     (ThemeVariant.Dark, "dark"),
-                 })
+        foreach (
+            (ThemeVariant theme, string name) in new[] { (ThemeVariant.Light, "light"), (ThemeVariant.Dark, "dark") }
+        )
         {
             using RowHost host = await RowHost.OpenAsync(theme);
             var (window, editor, _, a, b, _, _, view) = host;
             var animation = new KeyFrameAnimation<float>();
-            animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.Zero },
-                Value = { Value = 10 },
-                Easing = { Value = new LinearEasing() },
-            });
-            animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(1) },
-                Value = { Value = 30 },
-                Easing = { Value = new LinearEasing() },
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.Zero },
+                    Value = { Value = 10 },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(1) },
+                    Value = { Value = 30 },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
             b.Number.SetKeyFrameAnimation(animation);
             editor.HistoryManager.Commit("test setup");
             HeadlessTestHelpers.Settle();
@@ -758,7 +826,9 @@ public sealed class LinkedPropertyRowTests
 
     private static async Task TypeNumberAsync(Window window, PropertyEditor editor, string text)
     {
-        TextBox box = editor.GetVisualDescendants().OfType<TextBox>()
+        TextBox box = editor
+            .GetVisualDescendants()
+            .OfType<TextBox>()
             .Single(candidate => candidate.Name == "PART_InnerTextBox");
         box.Focus();
         HeadlessTestHelpers.Render();
@@ -770,7 +840,9 @@ public sealed class LinkedPropertyRowTests
 
     private static async Task TypeTextAsync(Window window, PropertyEditor editor, string text)
     {
-        TextBox box = editor.GetVisualDescendants().OfType<TextBox>()
+        TextBox box = editor
+            .GetVisualDescendants()
+            .OfType<TextBox>()
             .Single(candidate => candidate.Name == "PART_InnerTextBox");
         box.Focus();
         HeadlessTestHelpers.Render();
@@ -780,17 +852,16 @@ public sealed class LinkedPropertyRowTests
         HeadlessTestHelpers.Settle();
     }
 
-    private static PropertyEditorMenu MenuOf(Control editor)
-        => editor.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
+    private static PropertyEditorMenu MenuOf(Control editor) =>
+        editor.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
 
-    private static Button ButtonOf(PropertyEditorMenu menu)
-        => menu.GetVisualDescendants().OfType<Button>().First();
+    private static Button ButtonOf(PropertyEditorMenu menu) => menu.GetVisualDescendants().OfType<Button>().First();
 
-    private static IEnumerable<Popup> ExpressionEditors(TopLevel topLevel)
-        => topLevel.OpenedPopups.Where(popup => popup.Child is ExpressionEditorFlyoutPresenter);
+    private static IEnumerable<Popup> ExpressionEditors(TopLevel topLevel) =>
+        topLevel.OpenedPopups.Where(popup => popup.Child is ExpressionEditorFlyoutPresenter);
 
-    private static void Capture(Window window, string name)
-        => HeadlessCapture.SaveIfRequested(window, nameof(LinkedPropertyRowTests), name);
+    private static void Capture(Window window, string name) =>
+        HeadlessCapture.SaveIfRequested(window, nameof(LinkedPropertyRowTests), name);
 
     [SuppressResourceClassGeneration]
     public sealed class RowHolder : EngineObject
@@ -816,9 +887,17 @@ public sealed class LinkedPropertyRowTests
         private readonly string _imageDirectory;
 
         private RowHost(
-            Project project, Window window, EditViewModel editor, Element element,
-            RowHolder a, RowHolder b, RowHolder c, ElementPropertyTabViewModel tab, ElementPropertyTabView view,
-            string imageDirectory)
+            Project project,
+            Window window,
+            EditViewModel editor,
+            Element element,
+            RowHolder a,
+            RowHolder b,
+            RowHolder c,
+            ElementPropertyTabViewModel tab,
+            ElementPropertyTabView view,
+            string imageDirectory
+        )
         {
             Project = project;
             Window = window;
@@ -846,8 +925,10 @@ public sealed class LinkedPropertyRowTests
 
         public static async Task<RowHost> OpenAsync(ThemeVariant? theme = null)
         {
-            (Project project, Scene scene, EditViewModel editor) =
-                await TestShell.OpenNewSceneAsync("linked-row", duration: MediaTime.FromSeconds(6));
+            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                "linked-row",
+                duration: MediaTime.FromSeconds(6)
+            );
             var a = new RowHolder();
             var b = new RowHolder();
             var c = new RowHolder();
@@ -900,9 +981,15 @@ public sealed class LinkedPropertyRowTests
         }
 
         public void Deconstruct(
-            out Window window, out EditViewModel editor, out Element element,
-            out RowHolder a, out RowHolder b, out RowHolder c,
-            out ElementPropertyTabViewModel tab, out ElementPropertyTabView view)
+            out Window window,
+            out EditViewModel editor,
+            out Element element,
+            out RowHolder a,
+            out RowHolder b,
+            out RowHolder c,
+            out ElementPropertyTabViewModel tab,
+            out ElementPropertyTabView view
+        )
         {
             window = Window;
             editor = Editor;

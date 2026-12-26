@@ -30,6 +30,7 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
 {
     private readonly bool _selected;
     private readonly Func<ICompactClip, ElementView?> _realize;
+
     // Filled again on every pass, which runs for every frame of a scroll, so the list is kept rather than replaced.
     private readonly List<ICompactClip> _elements = [];
     private Vector _offset;
@@ -62,7 +63,10 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
 
     // The opacity of a clip that cannot be edited or is disabled, as ElementView's elm-locked and elm-disabled styles
     // give it.
-    internal static double ClipOpacity(bool editable, bool enabled) => !editable ? 0.6 : !enabled ? 0.5 : 1;
+    internal static double ClipOpacity(bool editable, bool enabled) =>
+        !editable ? 0.6
+        : !enabled ? 0.5
+        : 1;
 
     public override void Render(DrawingContext context)
     {
@@ -71,28 +75,41 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
         IBrush? warningBrush = null;
         foreach (ICompactClip entry in _elements)
         {
-            if (entry.IsSelected != _selected) continue;
+            if (entry.IsSelected != _selected)
+                continue;
             Rect bounds = entry.Bounds.Translate(-_offset);
-            if (bounds.Width <= 0 || bounds.Height <= 2 || !bounds.Intersects(new Rect(Bounds.Size))) continue;
+            if (bounds.Width <= 0 || bounds.Height <= 2 || !bounds.Intersects(new Rect(Bounds.Size)))
+                continue;
             double opacity = entry.Opacity;
             using var state = opacity == 1 ? default : context.PushOpacity(opacity);
             IPen pen = selectionPen ?? entry.RestBorderPen;
             if (bounds.Width <= 2)
                 context.FillRectangle(pen.Brush!, new Rect(bounds.X, bounds.Y + 1, bounds.Width, bounds.Height - 2));
             else
-                context.DrawRectangle(entry.FillBrush, pen,
-                    new Rect(bounds.X + 0.5, bounds.Y + 1.5, bounds.Width - 1, bounds.Height - 3), 3, 3);
+                context.DrawRectangle(
+                    entry.FillBrush,
+                    pen,
+                    new Rect(bounds.X + 0.5, bounds.Y + 1.5, bounds.Width - 1, bounds.Height - 3),
+                    3,
+                    3
+                );
 
             if (entry.HasFlowInputWarning && bounds.Height >= 6)
             {
-                warningBrush ??= this.TryFindResource("SystemFillColorCautionBrush", out object? resource) && resource is IBrush brush
-                    ? brush : Brushes.Orange;
-                IBrush outline = entry.FillBrush is ISolidColorBrush fill && ColorGenerator.GetTextColor(fill.Color) == Colors.White
-                    ? Brushes.White : Brushes.Black;
+                warningBrush ??=
+                    this.TryFindResource("SystemFillColorCautionBrush", out object? resource)
+                    && resource is IBrush brush
+                        ? brush
+                        : Brushes.Orange;
+                IBrush outline =
+                    entry.FillBrush is ISolidColorBrush fill && ColorGenerator.GetTextColor(fill.Color) == Colors.White
+                        ? Brushes.White
+                        : Brushes.Black;
                 double width = Math.Min(9, bounds.Width);
                 var marker = new Rect(bounds.Center.X - width / 2, bounds.Y + 2, width, 4);
                 context.FillRectangle(outline, marker);
-                if (width > 2) context.FillRectangle(warningBrush, new Rect(marker.X + 1, marker.Y + 1, width - 2, 2));
+                if (width > 2)
+                    context.FillRectangle(warningBrush, new Rect(marker.X + 1, marker.Y + 1, width - 2, 2));
             }
         }
     }
@@ -100,8 +117,10 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
     // The brush is looked up on every paint, as a theme can replace it, and the pen is made again only then.
     private Pen GetSelectionPen()
     {
-        IBrush brush = this.TryFindResource("TextControlForeground", out object? resource)
-            && resource is IBrush found ? found : Brushes.White;
+        IBrush brush =
+            this.TryFindResource("TextControlForeground", out object? resource) && resource is IBrush found
+                ? found
+                : Brushes.White;
         if (_selectionPen is null || !ReferenceEquals(_selectionPen.Brush, brush))
             _selectionPen = new Pen(brush);
         return _selectionPen;
@@ -113,7 +132,8 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
         for (int i = _elements.Count - 1; i >= 0; i--)
         {
             ICompactClip entry = _elements[i];
-            if (entry.IsSelected == _selected && entry.Bounds.Contains(point)) return entry;
+            if (entry.IsSelected == _selected && entry.Bounds.Contains(point))
+                return entry;
         }
         return null;
     }
@@ -124,8 +144,11 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (TopLevel.GetTopLevel(this) is { } root && FindElement(e.GetPosition(this)) is { } entry
-            && _realize(entry) is { } view)
+        if (
+            TopLevel.GetTopLevel(this) is { } root
+            && FindElement(e.GetPosition(this)) is { } entry
+            && _realize(entry) is { } view
+        )
         {
             ForwardMove(view, root, e);
             e.Handled = true;
@@ -135,24 +158,47 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (TopLevel.GetTopLevel(this) is not { } root || FindElement(e.GetPosition(this)) is not { } entry) return;
+        if (TopLevel.GetTopLevel(this) is not { } root || FindElement(e.GetPosition(this)) is not { } entry)
+            return;
         Point position = e.GetPosition(root);
         PointerPointProperties properties = e.GetCurrentPoint(root).Properties;
         bool transferCapture = ReferenceEquals(e.Pointer.Captured, this);
-        if (_realize(entry) is not { } view) return;
+        if (_realize(entry) is not { } view)
+            return;
 
         // The mouse device captured this surface before routing the press. The normal move behavior
         // starts its drag on the next move, so that implicit capture must follow the promoted border.
-        if (transferCapture) e.Pointer.Capture(view.border);
+        if (transferCapture)
+            e.Pointer.Capture(view.border);
 
         // Touch and clicks without a preceding move still need the normal resize/slip cursor state.
         ForwardMove(view, root, e);
-        view.border.RaiseEvent(new PointerPressedEventArgs(view.border, e.Pointer, root, position,
-            e.Timestamp, properties, e.KeyModifiers, e.ClickCount));
+        view.border.RaiseEvent(
+            new PointerPressedEventArgs(
+                view.border,
+                e.Pointer,
+                root,
+                position,
+                e.Timestamp,
+                properties,
+                e.KeyModifiers,
+                e.ClickCount
+            )
+        );
         e.Handled = true;
     }
 
-    private static void ForwardMove(ElementView view, Visual root, PointerEventArgs e)
-        => view.border.RaiseEvent(new PointerEventArgs(PointerMovedEvent, view.border, e.Pointer, root,
-            e.GetPosition(root), e.Timestamp, e.GetCurrentPoint(root).Properties, e.KeyModifiers));
+    private static void ForwardMove(ElementView view, Visual root, PointerEventArgs e) =>
+        view.border.RaiseEvent(
+            new PointerEventArgs(
+                PointerMovedEvent,
+                view.border,
+                e.Pointer,
+                root,
+                e.GetPosition(root),
+                e.Timestamp,
+                e.GetCurrentPoint(root).Properties,
+                e.KeyModifiers
+            )
+        );
 }

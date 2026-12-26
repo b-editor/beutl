@@ -34,7 +34,10 @@ public class ProjectPackageExportTests
             Assert.That(export.IsCompleted, Is.False);
             Assert.That(editor.IsEnabled.Value, Is.False);
         }
-        finally { writer.Dispose(); }
+        finally
+        {
+            writer.Dispose();
+        }
 
         Assert.That((await export.WaitAsync(TimeSpan.FromSeconds(15))).Success, Is.True);
         Project imported = await ImportAsync(output);
@@ -48,9 +51,17 @@ public class ProjectPackageExportTests
     {
         (Project project, EditViewModel editor, string output) = await OpenProjectAsync();
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.FromSeconds(1), Length: MediaTime.FromSeconds(3), Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.FromSeconds(1),
+                    Length: MediaTime.FromSeconds(3),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         await editor.SaveAsync();
         Element element = editor.Scene.Children.Single();
         var nudge = (IElementNudgeService)editor.GetService(typeof(IElementNudgeService))!;
@@ -62,8 +73,13 @@ public class ProjectPackageExportTests
         Project imported = await ImportAsync(output);
         // The file keeps the start to a tick, which reads back onto the same frame.
         Assert.That(
-            imported.Items.OfType<Scene>().Single().Children.Single().Start.Value.RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero),
-            Is.EqualTo(expected));
+            imported
+                .Items.OfType<Scene>()
+                .Single()
+                .Children.Single()
+                .Start.Value.RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero),
+            Is.EqualTo(expected)
+        );
     }
 
     [AvaloniaTest]
@@ -71,19 +87,33 @@ public class ProjectPackageExportTests
     {
         (Project project, EditViewModel editor, string output) = await OpenProjectAsync();
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero, Length: MediaTime.FromSeconds(3), Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(3),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         string projectFile = project.Uri!.LocalPath;
         // Nothing has pictured the project before the export.
-        Assert.That(File.Exists(EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ThumbnailFolder, ".png")), Is.False);
+        Assert.That(
+            File.Exists(EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ThumbnailFolder, ".png")),
+            Is.False
+        );
 
         Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output)).Success, Is.True);
 
         using ZipArchive zip = ZipFile.OpenRead(output);
         Assert.That(
-            zip.GetEntry($"{EditorConstants.BeutlFolder}/{EditorConstants.ThumbnailFolder}/{Path.GetFileName(projectFile)}.png"),
-            Is.Not.Null);
+            zip.GetEntry(
+                $"{EditorConstants.BeutlFolder}/{EditorConstants.ThumbnailFolder}/{Path.GetFileName(projectFile)}.png"
+            ),
+            Is.Not.Null
+        );
     }
 
     [AvaloniaTest]
@@ -92,19 +122,31 @@ public class ProjectPackageExportTests
         (Project project, EditViewModel editor, string output) = await OpenProjectAsync();
         File.WriteAllText(output, "previous complete package");
         editor.Scene.Duration.Value = MediaTime.FromSeconds(73);
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == editor.Scene.Uri!.LocalPath)
-                       throw new IOException("save failed");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == editor.Scene.Uri!.LocalPath)
+                        throw new IOException("save failed");
+                }
+            )
+        )
         {
             await Assert.ThrowsAsync<IOException>(() => TestShell.MainViewModel.ExportProjectAsync(project, output));
         }
 
         Assert.That(File.ReadAllText(output), Is.EqualTo("previous complete package"));
         Assert.That(editor.IsEnabled.Value, Is.True);
-        Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output).WaitAsync(TimeSpan.FromSeconds(15))).Success, Is.True);
-        Assert.That((await ImportAsync(output)).Items.OfType<Scene>().Single().Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
+        Assert.That(
+            (
+                await TestShell.MainViewModel.ExportProjectAsync(project, output).WaitAsync(TimeSpan.FromSeconds(15))
+            ).Success,
+            Is.True
+        );
+        Assert.That(
+            (await ImportAsync(output)).Items.OfType<Scene>().Single().Duration.Value,
+            Is.EqualTo(MediaTime.FromSeconds(73))
+        );
     }
 
     [AvaloniaTest]
@@ -116,7 +158,8 @@ public class ProjectPackageExportTests
         bool mutationRefused = false;
         var progress = new InlineProgress(value =>
         {
-            if (value.Progress != 0.1) return;
+            if (value.Progress != 0.1)
+                return;
             using IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
             mutationRefused = mutation is null;
             close = TestShell.Project.CloseProjectAsync();
@@ -138,8 +181,16 @@ public class ProjectPackageExportTests
     {
         (Project project, _, string output) = await OpenProjectAsync();
         string projectFile = project.Uri!.LocalPath;
-        Project other = (await TestShell.Project.CreateProject(
-            64, 64, new Rational(30), 44100, "Other", TestShell.NewWorkspace("package-export-other-" + Guid.NewGuid().ToString("N"))))!;
+        Project other = (
+            await TestShell.Project.CreateProject(
+                64,
+                64,
+                new Rational(30),
+                44100,
+                "Other",
+                TestShell.NewWorkspace("package-export-other-" + Guid.NewGuid().ToString("N"))
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string otherFile = other.Uri!.LocalPath;
         await TestShell.Project.EnsureSessionAsync(projectFile);
@@ -153,10 +204,12 @@ public class ProjectPackageExportTests
         Task<bool>? discard = null;
         var progress = new InlineProgress(value =>
         {
-            if (value.Progress != 0.1) return;
+            if (value.Progress != 0.1)
+                return;
             Task<ProjectSession?> activation = TestShell.Project.EnsureSessionAsync(otherFile);
-            switched = PumpUntil(() => activation.IsCompleted, TimeSpan.FromSeconds(15))
-                       && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
+            switched =
+                PumpUntil(() => activation.IsCompleted, TimeSpan.FromSeconds(15))
+                && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
 
             // The exported project is now in the background, idle for as long as the unloader cares to wait.
             TimeProvider time = TimeProvider.System;
@@ -166,8 +219,9 @@ public class ProjectPackageExportTests
 
             // A discarding close takes no write lease, so only the export's own guard holds it back.
             discard = TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges);
-            discardWaited = !PumpUntil(() => discard.IsCompleted, TimeSpan.FromMilliseconds(500))
-                            && TestShell.Project.Sessions.Find(project) is not null;
+            discardWaited =
+                !PumpUntil(() => discard.IsCompleted, TimeSpan.FromMilliseconds(500))
+                && TestShell.Project.Sessions.Find(project) is not null;
         });
 
         ExportResult result = await TestShell.MainViewModel.ExportProjectAsync(project, output, progress);
@@ -194,8 +248,16 @@ public class ProjectPackageExportTests
     {
         (Project project, _, _) = await OpenProjectAsync();
         string projectFile = project.Uri!.LocalPath;
-        Project other = (await TestShell.Project.CreateProject(
-            64, 64, new Rational(30), 44100, "Other", TestShell.NewWorkspace("package-export-other-" + Guid.NewGuid().ToString("N"))))!;
+        Project other = (
+            await TestShell.Project.CreateProject(
+                64,
+                64,
+                new Rational(30),
+                44100,
+                "Other",
+                TestShell.NewWorkspace("package-export-other-" + Guid.NewGuid().ToString("N"))
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string otherFile = other.Uri!.LocalPath;
         await TestShell.Project.EnsureSessionAsync(projectFile);
@@ -209,8 +271,9 @@ public class ProjectPackageExportTests
         ProjectLifecycleActivity activityWhileWaiting = workspace.LifecycleActivity.Value;
         bool closeWaited = !close.IsCompleted && TestShell.Project.Sessions.Find(project) is not null;
         Task<ProjectSession?> activation = TestShell.Project.EnsureSessionAsync(otherFile);
-        bool switched = PumpUntil(() => activation.IsCompleted, TimeSpan.FromSeconds(10))
-                        && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
+        bool switched =
+            PumpUntil(() => activation.IsCompleted, TimeSpan.FromSeconds(10))
+            && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
         bool stillClosing = !close.IsCompleted && TestShell.Project.Sessions.Find(project) is not null;
 
         export.Dispose();
@@ -220,8 +283,11 @@ public class ProjectPackageExportTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(activityWhileWaiting, Is.EqualTo(ProjectLifecycleActivity.ClosingProject),
-                "The close shows its wait over the project.");
+            Assert.That(
+                activityWhileWaiting,
+                Is.EqualTo(ProjectLifecycleActivity.ClosingProject),
+                "The close shows its wait over the project."
+            );
             Assert.That(closeWaited, Is.True);
             Assert.That(switched, Is.True, "The close must not hold the transition while the export runs.");
             Assert.That(stillClosing, Is.True);
@@ -272,7 +338,11 @@ public class ProjectPackageExportTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(canceledWhileWaiting, Is.False, "The newer open waits for its transition, not a cancellation.");
+                Assert.That(
+                    canceledWhileWaiting,
+                    Is.False,
+                    "The newer open waits for its transition, not a cancellation."
+                );
                 Assert.That(closed, Is.True);
                 Assert.That(opened, Is.Not.Null);
                 Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
@@ -304,7 +374,8 @@ public class ProjectPackageExportTests
         Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
         bool openedWhileWaiting = PumpUntil(
             () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
-            TimeSpan.FromSeconds(10));
+            TimeSpan.FromSeconds(10)
+        );
 
         export.Dispose();
         bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
@@ -338,7 +409,8 @@ public class ProjectPackageExportTests
         Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
         bool openedWhileWaiting = PumpUntil(
             () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
-            TimeSpan.FromSeconds(10));
+            TimeSpan.FromSeconds(10)
+        );
 
         export.Dispose();
         bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
@@ -391,7 +463,8 @@ public class ProjectPackageExportTests
 
             bool switched = PumpUntil(
                 () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
-                TimeSpan.FromSeconds(10));
+                TimeSpan.FromSeconds(10)
+            );
 
             export!.Dispose();
             exportReleased = true;
@@ -426,15 +499,18 @@ public class ProjectPackageExportTests
         guards.Push(workspace.BeginPackageExport());
         guards.Push(Disposable.Create(() => throw new InvalidOperationException("release failed")));
 
-        var failure = Assert.Throws<AggregateException>(
-            () => MainViewModel.ReleaseExportGuards(guards, null, NullLogger.Instance));
+        var failure = Assert.Throws<AggregateException>(() =>
+            MainViewModel.ReleaseExportGuards(guards, null, NullLogger.Instance)
+        );
         Assert.That(failure!.InnerExceptions.Single().Message, Is.EqualTo("release failed"));
         Assert.That(guards, Is.Empty);
 
         Assert.That(
-            await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges)
+            await TestShell
+                .Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges)
                 .WaitAsync(TimeSpan.FromSeconds(15)),
-            Is.True);
+            Is.True
+        );
     }
 
     [AvaloniaTest]
@@ -456,7 +532,11 @@ public class ProjectPackageExportTests
         using var cancellation = new CancellationTokenSource();
         using (await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None))
         {
-            Task<ExportResult> export = TestShell.MainViewModel.ExportProjectAsync(project, output, cancellationToken: cancellation.Token);
+            Task<ExportResult> export = TestShell.MainViewModel.ExportProjectAsync(
+                project,
+                output,
+                cancellationToken: cancellation.Token
+            );
             Assert.That(export.IsCompleted, Is.False);
             cancellation.Cancel();
             await Assert.CatchAsync<OperationCanceledException>(() => export);
@@ -464,7 +544,12 @@ public class ProjectPackageExportTests
 
         Assert.That(editor.IsEnabled.Value, Is.True);
         Assert.That(File.Exists(output), Is.False);
-        Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output).WaitAsync(TimeSpan.FromSeconds(15))).Success, Is.True);
+        Assert.That(
+            (
+                await TestShell.MainViewModel.ExportProjectAsync(project, output).WaitAsync(TimeSpan.FromSeconds(15))
+            ).Success,
+            Is.True
+        );
     }
 
     private static async Task<(Project Project, EditViewModel Editor, string Output)> OpenProjectAsync()
@@ -476,27 +561,40 @@ public class ProjectPackageExportTests
         {
             config.EnableForNewProjects.Value = false;
             string root = TestShell.NewWorkspace("package-export-" + Guid.NewGuid().ToString("N"));
-            Project project = (await TestShell.Project.CreateProject(64, 64, new Rational(30), 44100, "Project", root))!;
+            Project project = (
+                await TestShell.Project.CreateProject(64, 64, new Rational(30), 44100, "Project", root)
+            )!;
             TestShell.Editor.ActivateTabItem(project.Items.OfType<Scene>().Single());
             HeadlessTestHelpers.Settle();
             var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             await editor.SaveAsync();
             return (project, editor, Path.Combine(root, "export.beutlpkg"));
         }
-        finally { config.EnableForNewProjects.Value = enable; }
+        finally
+        {
+            config.EnableForNewProjects.Value = enable;
+        }
     }
 
     // Writes a project to disk and leaves no session loaded for it.
     private static async Task<string> CreateClosedProjectAsync(string name)
     {
-        Project project = (await TestShell.Project.CreateProject(
-            64, 64, new Rational(30), 44100,
-            name, TestShell.NewWorkspace($"package-export-{name}-" + Guid.NewGuid().ToString("N"))))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                64,
+                64,
+                new Rational(30),
+                44100,
+                name,
+                TestShell.NewWorkspace($"package-export-{name}-" + Guid.NewGuid().ToString("N"))
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string file = project.Uri!.LocalPath;
         Assert.That(
             await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges),
-            Is.True);
+            Is.True
+        );
         HeadlessTestHelpers.Settle();
         return file;
     }
@@ -521,7 +619,8 @@ public class ProjectPackageExportTests
         return done();
     }
 
-    private sealed class InlineProgress(Action<(string Message, double Progress)> report) : IProgress<(string Message, double Progress)>
+    private sealed class InlineProgress(Action<(string Message, double Progress)> report)
+        : IProgress<(string Message, double Progress)>
     {
         public void Report((string Message, double Progress) value) => report(value);
     }

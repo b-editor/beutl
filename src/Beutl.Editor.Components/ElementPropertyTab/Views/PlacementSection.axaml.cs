@@ -29,8 +29,8 @@ internal sealed partial class PlacementSection : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
-    private TransformEditorViewModel? Transform
-        => (DataContext as PlacementSectionViewModel)?.Transform is { IsDisposed: false } transform ? transform : null;
+    private TransformEditorViewModel? Transform =>
+        (DataContext as PlacementSectionViewModel)?.Transform is { IsDisposed: false } transform ? transform : null;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -51,8 +51,10 @@ internal sealed partial class PlacementSection : UserControl
     // The choices of an editor as icons, without the box of a field.
     private static Control? CreateIcons(IPropertyEditorContext? context)
     {
-        if (context is null
-            || !PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Field, out Control? control))
+        if (
+            context is null
+            || !PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Field, out Control? control)
+        )
         {
             return null;
         }
@@ -77,14 +79,14 @@ internal sealed partial class PlacementSection : UserControl
 
     private void ClearClick(object? sender, RoutedEventArgs e) => Transform?.SetNull();
 
-    private void FlipHorizontallyClick(object? sender, RoutedEventArgs e)
-        => (DataContext as PlacementSectionViewModel)?.FlipHorizontally();
+    private void FlipHorizontallyClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as PlacementSectionViewModel)?.FlipHorizontally();
 
-    private void FlipVerticallyClick(object? sender, RoutedEventArgs e)
-        => (DataContext as PlacementSectionViewModel)?.FlipVertically();
+    private void FlipVerticallyClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as PlacementSectionViewModel)?.FlipVertically();
 
-    private void OnDragOver(object? sender, DragEventArgs e)
-        => EditorDragDropHelper.HandleEditorDragOver(e, BeutlDataFormats.Transform);
+    private void OnDragOver(object? sender, DragEventArgs e) =>
+        EditorDragDropHelper.HandleEditorDragOver(e, BeutlDataFormats.Transform);
 
     private void OnDrop(object? sender, DragEventArgs e)
     {

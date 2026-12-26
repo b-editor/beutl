@@ -29,7 +29,7 @@ public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
             ShowSearchBox = true,
             NoResultsText = NoResultsText,
             // Every item is listed, so ShowAll would have nothing to add.
-            CanShowAll = false
+            CanShowAll = false,
         };
 
         PreparePresenter?.Invoke(pfp);
@@ -44,15 +44,19 @@ public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
                     pfp.SearchText = null;
                 }
             });
-        pfp.AddHandler(InputElement.KeyDownEvent, (_, e) =>
-        {
-            // Escape cancels the picker even from the search box, which would otherwise only close the box.
-            if (e.Key == Key.Escape)
+        pfp.AddHandler(
+            InputElement.KeyDownEvent,
+            (_, e) =>
             {
-                e.Handled = true;
-                Hide();
-            }
-        }, RoutingStrategies.Tunnel);
+                // Escape cancels the picker even from the search box, which would otherwise only close the box.
+                if (e.Key == Key.Escape)
+                {
+                    e.Handled = true;
+                    Hide();
+                }
+            },
+            RoutingStrategies.Tunnel
+        );
 
         return pfp;
     }

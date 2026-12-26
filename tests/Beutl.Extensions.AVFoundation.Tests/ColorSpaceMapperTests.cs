@@ -21,7 +21,9 @@ public class ColorSpaceMapperTests
     public void HdrUsesTheRec2020Gamut(BitmapColorTransfer transfer)
     {
         var expected = BitmapColorSpace.CreateRgb(
-            BitmapColorSpaceMapping.GetTransferFunction(transfer), BitmapColorSpaceXyz.Rec2020);
+            BitmapColorSpaceMapping.GetTransferFunction(transfer),
+            BitmapColorSpaceXyz.Rec2020
+        );
 
         var hdr = ColorSpaceMapper.BuildColorSpace(isHdr: true, transfer, BitmapColorPrimaries.Rec2020);
 
@@ -36,7 +38,10 @@ public class ColorSpaceMapperTests
         // decoder pick different gamuts for the same untagged content.
         var expected = BitmapColorSpace.CreateRgb(BitmapColorSpaceTransferFn.Pq, BitmapColorSpaceXyz.Rec2020);
         var actual = ColorSpaceMapper.BuildColorSpace(
-            isHdr: true, BitmapColorTransfer.Pq, BitmapColorPrimaries.Unknown);
+            isHdr: true,
+            BitmapColorTransfer.Pq,
+            BitmapColorPrimaries.Unknown
+        );
         Assert.That(actual, Is.EqualTo(expected));
     }
 }

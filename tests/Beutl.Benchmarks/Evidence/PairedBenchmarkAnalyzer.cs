@@ -58,7 +58,8 @@ public static class PairedBenchmarkAnalyzer
             if (baselineA.Count != feature.Count || baselineA.Count != baselineB.Count)
             {
                 throw new InvalidOperationException(
-                    "The three runs must contain exactly the same benchmark cases when no subset is requested.");
+                    "The three runs must contain exactly the same benchmark cases when no subset is requested."
+                );
             }
 
             foreach (string caseName in baselineA.Keys)
@@ -66,7 +67,8 @@ public static class PairedBenchmarkAnalyzer
                 if (!feature.ContainsKey(caseName) || !baselineB.ContainsKey(caseName))
                 {
                     throw new InvalidOperationException(
-                        "The three runs must contain exactly the same benchmark cases when no subset is requested.");
+                        "The three runs must contain exactly the same benchmark cases when no subset is requested."
+                    );
                 }
             }
 
@@ -87,11 +89,14 @@ public static class PairedBenchmarkAnalyzer
             double[] a = RequireSamples(baselineA, caseName, request.BaselineA.Label);
             double[] b = RequireSamples(baselineB, caseName, request.BaselineB.Label);
             uint repeatSeed = DeterministicBootstrapRandom.DeriveSeed(BaseSeed, caseName) ^ BaselineRepeatSeedXor;
-            ConfidenceInterval interval = BootstrapMedianRatioInterval(
-                b, a, repeatSeed, request.BootstrapIterations);
+            ConfidenceInterval interval = BootstrapMedianRatioInterval(b, a, repeatSeed, request.BootstrapIterations);
             repeatIntervals[caseName] = interval;
-            if (!(IntervalContainsOne(interval) && SymmetricToleranceFactor(interval)
-                    <= MaximumBaselineRepeatSymmetricToleranceFactor))
+            if (
+                !(
+                    IntervalContainsOne(interval)
+                    && SymmetricToleranceFactor(interval) <= MaximumBaselineRepeatSymmetricToleranceFactor
+                )
+            )
             {
                 allRepeatsStable = false;
             }
@@ -103,7 +108,9 @@ public static class PairedBenchmarkAnalyzer
         // A declared control workload the run never measured proves nothing, so it fails the gate instead of
         // passing it vacuously.
         string[] missingControlCases =
-            [.. controlCases.Except(cases, StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        [
+            .. controlCases.Except(cases, StringComparer.Ordinal).Order(StringComparer.Ordinal),
+        ];
         bool controlBarrierPassed = missingControlCases.Length == 0;
 
         foreach (string caseName in cases)
@@ -115,12 +122,11 @@ public static class PairedBenchmarkAnalyzer
 
             ConfidenceInterval repeat = repeatIntervals[caseName];
             double repeatFactor = SymmetricToleranceFactor(repeat);
-            bool repeatStable = IntervalContainsOne(repeat)
-                                && repeatFactor <= MaximumBaselineRepeatSymmetricToleranceFactor;
+            bool repeatStable =
+                IntervalContainsOne(repeat) && repeatFactor <= MaximumBaselineRepeatSymmetricToleranceFactor;
 
             uint seed = DeterministicBootstrapRandom.DeriveSeed(BaseSeed, caseName);
-            ConfidenceInterval interval = BootstrapMedianRatioInterval(
-                f, pooled, seed, request.BootstrapIterations);
+            ConfidenceInterval interval = BootstrapMedianRatioInterval(f, pooled, seed, request.BootstrapIterations);
 
             bool isControl = controlCases.Contains(caseName);
             bool belowOne = interval.Upper < 1.0;
@@ -143,8 +149,11 @@ public static class PairedBenchmarkAnalyzer
                 BaselineRepeatConfidenceInterval95 = repeat,
                 BaselineRepeatConfidenceContainsOne = IntervalContainsOne(repeat),
                 BaselineRepeatSymmetricToleranceFactor = repeatFactor,
-                BaselineRepeatSymmetricToleranceInterval =
-                    new ConfidenceInterval { Lower = 1.0 / repeatFactor, Upper = repeatFactor },
+                BaselineRepeatSymmetricToleranceInterval = new ConfidenceInterval
+                {
+                    Lower = 1.0 / repeatFactor,
+                    Upper = repeatFactor,
+                },
                 BaselineRepeatStable = repeatStable,
                 FeatureMedianNanoseconds = Median(f),
                 MedianRatio = Median(f) / Median(pooled),
@@ -158,7 +167,8 @@ public static class PairedBenchmarkAnalyzer
         if (!results.ContainsKey(request.PrimaryCase))
         {
             throw new InvalidOperationException(
-                $"The primary case '{request.PrimaryCase}' is not present in all three runs.");
+                $"The primary case '{request.PrimaryCase}' is not present in all three runs."
+            );
         }
 
         (bool comparable, string? mismatch, RenderEvidenceFingerprint? fingerprint) = CompareFingerprints(request);
@@ -201,7 +211,8 @@ public static class PairedBenchmarkAnalyzer
         double[] numeratorSamples,
         double[] denominatorSamples,
         uint seed,
-        int iterations)
+        int iterations
+    )
     {
         ArgumentNullException.ThrowIfNull(numeratorSamples);
         ArgumentNullException.ThrowIfNull(denominatorSamples);
@@ -257,9 +268,7 @@ public static class PairedBenchmarkAnalyzer
             throw new ArgumentException("A median needs at least one value.", nameof(values));
         Array.Sort(values);
         int middle = values.Length / 2;
-        return values.Length % 2 == 1
-            ? values[middle]
-            : (values[middle - 1] + values[middle]) / 2.0;
+        return values.Length % 2 == 1 ? values[middle] : (values[middle - 1] + values[middle]) / 2.0;
     }
 
     public static bool IntervalContainsOne(ConfidenceInterval interval)
@@ -277,10 +286,7 @@ public static class PairedBenchmarkAnalyzer
         return Math.Max(interval.Upper, 1.0 / interval.Lower);
     }
 
-    private static double[] RequireSamples(
-        IReadOnlyDictionary<string, double[]> samples,
-        string caseName,
-        string label)
+    private static double[] RequireSamples(IReadOnlyDictionary<string, double[]> samples, string caseName, string label)
     {
         if (!samples.TryGetValue(caseName, out double[]? values))
             throw new InvalidOperationException($"Run '{label}' has no samples for case '{caseName}'.");
@@ -288,7 +294,8 @@ public static class PairedBenchmarkAnalyzer
         {
             throw new InvalidOperationException(
                 $"Run '{label}' case '{caseName}' supplied {values.Length} samples; SC-008 requires exactly "
-                + $"{RequiredSamplesPerRun}.");
+                    + $"{RequiredSamplesPerRun}."
+            );
         }
 
         foreach (double value in values)
@@ -296,7 +303,8 @@ public static class PairedBenchmarkAnalyzer
             if (!double.IsFinite(value) || value <= 0)
             {
                 throw new InvalidOperationException(
-                    $"Run '{label}' case '{caseName}' contains a non-finite or non-positive sample.");
+                    $"Run '{label}' case '{caseName}' contains a non-finite or non-positive sample."
+                );
             }
         }
 
@@ -304,7 +312,8 @@ public static class PairedBenchmarkAnalyzer
     }
 
     private static (bool Comparable, string? Reason, RenderEvidenceFingerprint? Fingerprint) CompareFingerprints(
-        PairedBenchmarkAnalysisRequest request)
+        PairedBenchmarkAnalysisRequest request
+    )
     {
         RenderEvidenceFingerprint?[] fingerprints =
         [
@@ -314,10 +323,12 @@ public static class PairedBenchmarkAnalyzer
         ];
         if (Array.Exists(fingerprints, static item => item is null))
         {
-            return (false,
+            return (
+                false,
                 "At least one run did not record an environment fingerprint, so the runs cannot be shown "
-                + "to be comparable.",
-                null);
+                    + "to be comparable.",
+                null
+            );
         }
 
         RenderEvidenceFingerprint first = fingerprints[0]!;
@@ -325,10 +336,12 @@ public static class PairedBenchmarkAnalyzer
         {
             if (!first.IsComparableTo(fingerprints[index]))
             {
-                return (false,
+                return (
+                    false,
                     "The runs were produced under different conditions: comparability key "
-                    + $"{first.ComparabilityKey} does not match {fingerprints[index]!.ComparabilityKey}.",
-                    null);
+                        + $"{first.ComparabilityKey} does not match {fingerprints[index]!.ComparabilityKey}.",
+                    null
+                );
             }
         }
 
@@ -370,7 +383,8 @@ public sealed record PairedBenchmarkRun
         {
             throw new InvalidOperationException(
                 $"Run directory '{full}' holds {reports.Length} BenchmarkDotNet full reports; exactly one is "
-                + "required so the analysis cannot silently pick a stale one.");
+                    + "required so the analysis cannot silently pick a stale one."
+            );
         }
 
         string report = reports[0];
@@ -387,17 +401,20 @@ public sealed record PairedBenchmarkRun
             {
                 counterHashes[Path.GetFileName(counter)] = PairedBenchmarkAnalyzer.Sha256File(counter);
                 using JsonDocument document = JsonDocument.Parse(File.ReadAllText(counter));
-                if (fingerprint is null
+                if (
+                    fingerprint is null
                     && document.RootElement.TryGetProperty("fingerprint", out JsonElement element)
-                    && element.ValueKind == JsonValueKind.Object)
+                    && element.ValueKind == JsonValueKind.Object
+                )
                 {
-                    fingerprint = element.Deserialize<RenderEvidenceFingerprint>(
-                        RenderEvidenceFingerprint.JsonOptions);
+                    fingerprint = element.Deserialize<RenderEvidenceFingerprint>(RenderEvidenceFingerprint.JsonOptions);
                 }
 
-                if (fusionMode is null
+                if (
+                    fusionMode is null
                     && document.RootElement.TryGetProperty("fusionMode", out JsonElement mode)
-                    && mode.ValueKind == JsonValueKind.String)
+                    && mode.ValueKind == JsonValueKind.String
+                )
                 {
                     fusionMode = mode.GetString();
                 }
@@ -438,9 +455,11 @@ public sealed record PairedBenchmarkRun
         foreach (JsonElement benchmark in benchmarks.EnumerateArray())
         {
             string caseName = ReadCaseName(benchmark);
-            if (!benchmark.TryGetProperty("Statistics", out JsonElement statistics)
+            if (
+                !benchmark.TryGetProperty("Statistics", out JsonElement statistics)
                 || statistics.ValueKind != JsonValueKind.Object
-                || !statistics.TryGetProperty("OriginalValues", out JsonElement values))
+                || !statistics.TryGetProperty("OriginalValues", out JsonElement values)
+            )
             {
                 throw new InvalidOperationException($"'{reportPath}' case '{caseName}' has no OriginalValues.");
             }
@@ -461,19 +480,25 @@ public sealed record PairedBenchmarkRun
     /// </remarks>
     internal static string ReadCaseName(JsonElement benchmark)
     {
-        if (benchmark.TryGetProperty("FullName", out JsonElement fullName)
+        if (
+            benchmark.TryGetProperty("FullName", out JsonElement fullName)
             && fullName.ValueKind == JsonValueKind.String
             && fullName.GetString() is { Length: > 0 } full
-            && ExtractQuotedParameter(full, "CaseName") is { } fromFullName)
+            && ExtractQuotedParameter(full, "CaseName") is { } fromFullName
+        )
         {
             return fromFullName;
         }
 
-        if (benchmark.TryGetProperty("Parameters", out JsonElement parameters)
+        if (
+            benchmark.TryGetProperty("Parameters", out JsonElement parameters)
             && parameters.ValueKind == JsonValueKind.String
-            && parameters.GetString() is { Length: > 0 } text)
+            && parameters.GetString() is { Length: > 0 } text
+        )
         {
-            foreach (string pair in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (
+                string pair in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            )
             {
                 int separator = pair.IndexOf('=', StringComparison.Ordinal);
                 if (separator > 0 && pair.AsSpan(0, separator).Trim().SequenceEqual("CaseName"))
@@ -483,7 +508,8 @@ public sealed record PairedBenchmarkRun
                     {
                         throw new InvalidOperationException(
                             $"BenchmarkDotNet abbreviated the case name to '{value}' and the record carries no "
-                            + "usable FullName, so the analysis cannot identify the workload.");
+                                + "usable FullName, so the analysis cannot identify the workload."
+                        );
                     }
 
                     return value;

@@ -17,7 +17,10 @@ public class NestedInputPortOverrideTests
     [TestCase("animation", true)]
     [TestCase("expression", false)]
     [TestCase("expression", true)]
-    public void OverriddenAncestorsRejectDescendantsAndRefreshExistingConnections(string overrideKind, bool intermediate)
+    public void OverriddenAncestorsRejectDescendantsAndRefreshExistingConnections(
+        string overrideKind,
+        bool intermediate
+    )
     {
         var graph = new GraphModel();
         Scenario scenario = overrideKind == "animation" ? AnimatedPen(intermediate) : BrushWithExpression(intermediate);
@@ -30,7 +33,11 @@ public class NestedInputPortOverrideTests
 
         Assert.That(node.CanConnectInput(port), Is.False);
         Assert.Throws<InvalidOperationException>(() => graph.Connect(port, output));
-        Assert.That(node.CanConnectInput(scenario.Parent), Is.True, "The overridden input itself can still be overridden by a connection.");
+        Assert.That(
+            node.CanConnectInput(scenario.Parent),
+            Is.True,
+            "The overridden input itself can still be overridden by a connection."
+        );
         Assert.That(graph.AllConnections, Is.Empty);
 
         scenario.SetOverride(false);
@@ -82,7 +89,12 @@ public class NestedInputPortOverrideTests
     }
 
     // The node, the overridden ancestor input, the descendant property the port drives, and the override switch.
-    private sealed record Scenario(GraphNode Node, IInputPort Parent, IExpressionProperty<float> Connected, Action<bool> SetOverride);
+    private sealed record Scenario(
+        GraphNode Node,
+        IInputPort Parent,
+        IExpressionProperty<float> Connected,
+        Action<bool> SetOverride
+    );
 
     private static Scenario AnimatedPen(bool intermediate)
     {
@@ -94,8 +106,9 @@ public class NestedInputPortOverrideTests
             var factory = new FactoryNode<AnimatedPenHolder>();
             var container = factory.Object.Value.Value.Value;
             container.Pen.Value = pen;
-            return new Scenario(factory, Find(factory, container.Pen), pen.Thickness,
-                enabled => container.Pen.SetKeyFrameAnimation(enabled ? animation : null));
+            return new Scenario(factory, Find(factory, container.Pen), pen.Thickness, enabled =>
+                container.Pen.SetKeyFrameAnimation(enabled ? animation : null)
+            );
         }
 
         var shape = new GeometryShapeNode();
@@ -127,7 +140,8 @@ public class NestedInputPortOverrideTests
             node = factory;
         }
 
-        var parent = node.EnumerateMembers().OfType<IInputPort>()
+        var parent = node.EnumerateMembers()
+            .OfType<IInputPort>()
             .Single(p => ReferenceEquals(p.Property?.GetEngineProperty(), property));
         return new Scenario(node, parent, brush.Opacity, enabled => property.Expression = enabled ? expression : null);
     }
@@ -137,7 +151,8 @@ public sealed partial class AnimatedPenHolder : EngineObject
 {
     public AnimatedPenHolder() => ScanProperties<AnimatedPenHolder>();
 
-    public IExpressionProperty<AnimatedPenContainer> Value { get; } = Property.CreateExpression(new AnimatedPenContainer());
+    public IExpressionProperty<AnimatedPenContainer> Value { get; } =
+        Property.CreateExpression(new AnimatedPenContainer());
 }
 
 public sealed partial class AnimatedPenContainer : EngineObject

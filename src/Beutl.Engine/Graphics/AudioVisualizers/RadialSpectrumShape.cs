@@ -8,7 +8,7 @@ namespace Beutl.Graphics.AudioVisualizers;
 public enum RadialSpectrumDirection
 {
     Outward,
-    Inward
+    Inward,
 }
 
 [Display(Name = nameof(GraphicsStrings.SpectrumShape_Radial), ResourceType = typeof(GraphicsStrings))]
@@ -44,7 +44,8 @@ public sealed partial class RadialSpectrumShape : SpectrumShape
             Brush.Resource fill = context.Fill;
 
             int barCount = normalizedBars.Length;
-            if (barCount == 0) return;
+            if (barCount == 0)
+                return;
 
             float width = (float)bounds.Width;
             float height = (float)bounds.Height;
@@ -53,7 +54,8 @@ public sealed partial class RadialSpectrumShape : SpectrumShape
             float outerRadius = MathF.Min(width, height) * 0.5f;
             float innerRadius = BarGeometry.ResolveInnerRadius(InnerRadius, outerRadius);
             float maxLen = outerRadius - innerRadius;
-            if (maxLen <= 0f) return;
+            if (maxLen <= 0f)
+                return;
 
             float barWidth = MathF.Max(0.5f, BarWidth);
             float startAngleDeg = StartAngle;
@@ -65,7 +67,8 @@ public sealed partial class RadialSpectrumShape : SpectrumShape
                 float magnitude = normalizedBars[i];
                 float len = MathF.Max(1f, magnitude * maxLen);
 
-                float r1, r2;
+                float r1,
+                    r2;
                 if (outward)
                 {
                     r1 = innerRadius;

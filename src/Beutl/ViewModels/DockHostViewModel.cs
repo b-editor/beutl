@@ -21,6 +21,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     private readonly EditViewModel _editViewModel;
     private readonly ILogger _logger = Log.CreateLogger<DockHostViewModel>();
     private bool _layoutInitialized;
+
     // The built-in layout the dock was laid out as, which decides the tools it opens by default. Null for a layout
     // restored from a file or a preset, and before the dock is laid out, when the scene's size picks one.
     private BuiltInDockLayout? _builtInLayout;
@@ -41,27 +42,26 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
     public ReactivePropertySlim<IRootDock> Layout { get; }
 
-    public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext
+    public T? FindToolTab<T>(Func<T, bool> condition)
+        where T : IToolContext
     {
-        return Factory.EnumerateTools()
-            .Select(t => t.ToolContext)
-            .OfType<T>()
-            .FirstOrDefault(condition);
+        return Factory.EnumerateTools().Select(t => t.ToolContext).OfType<T>().FirstOrDefault(condition);
     }
 
     public IToolContext? FindToolContext(Type extensionType)
     {
-        return Factory.EnumerateTools()
+        return Factory
+            .EnumerateTools()
             .Select(t => t.ToolContext)
             .FirstOrDefault(ctx => ctx.Extension.GetType() == extensionType);
     }
 
-    internal BeutlToolDockable? FindDockable(IToolContext tool)
-        => Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool);
+    internal BeutlToolDockable? FindDockable(IToolContext tool) =>
+        Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool);
 
     // The tool in front of the dock that holds the given one, which may be that tool itself.
-    internal IToolContext? FindFrontTool(IToolContext tool)
-        => (FindDockable(tool)?.Owner as IDock)?.ActiveDockable?.Context as IToolContext;
+    internal IToolContext? FindFrontTool(IToolContext tool) =>
+        (FindDockable(tool)?.Owner as IDock)?.ActiveDockable?.Context as IToolContext;
 
     public bool OpenToolTab(IToolContext item)
     {
@@ -82,7 +82,11 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
     private bool OpenToolTab(IToolContext item, IToolDock? target, NewToolTabDockable? replacing, bool activate = true)
     {
-        _logger.LogInformation("Attempting to open tool tab '{ToolTabName}' ({SceneId})", item.Extension.Name, _sceneId);
+        _logger.LogInformation(
+            "Attempting to open tool tab '{ToolTabName}' ({SceneId})",
+            item.Extension.Name,
+            _sceneId
+        );
         try
         {
             EnsureDefaultLayout();
@@ -90,22 +94,30 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
             var existing = FindDockable(item);
             if (existing is not null)
             {
-                if (activate) Factory.SetActiveDockable(existing);
+                if (activate)
+                    Factory.SetActiveDockable(existing);
                 return true;
             }
 
-            if (!item.Extension.CanMultiple &&
-                Factory.EnumerateTools().Any(t => t.ToolContext.Extension == item.Extension))
+            if (
+                !item.Extension.CanMultiple
+                && Factory.EnumerateTools().Any(t => t.ToolContext.Extension == item.Extension)
+            )
             {
-                _logger.LogWarning("Tool tab '{ToolTabName}' cannot be opened multiple times. ({SceneId})", item.Extension.Name, _sceneId);
+                _logger.LogWarning(
+                    "Tool tab '{ToolTabName}' cannot be opened multiple times. ({SceneId})",
+                    item.Extension.Name,
+                    _sceneId
+                );
                 return false;
             }
 
             // Another tab of a tool already open goes into the same dock, e.g. next to a pinned tab.
             // Next comes a tab of a tool that opens in the same dock by default, which the user may
             // have moved elsewhere. With none to join, it goes to its tool's own dock.
-            target ??= Factory.EnumerateTools()
-                    .FirstOrDefault(t => t.ToolContext.Extension == item.Extension)?.Owner as IToolDock
+            target ??=
+                Factory.EnumerateTools().FirstOrDefault(t => t.ToolContext.Extension == item.Extension)?.Owner
+                    as IToolDock
                 ?? Factory.FindDockOfAnchoredTools(item.Extension.DefaultAnchor)
                 ?? Factory.GetAnchoredDock(item.Extension.DefaultAnchor);
 
@@ -114,10 +126,18 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
                 : Factory.ReplaceNewToolTab(replacing, item);
             if (dockable is null)
             {
-                _logger.LogWarning("No dock zone found for tool '{ToolTabName}'. ({SceneId})", item.Extension.Name, _sceneId);
+                _logger.LogWarning(
+                    "No dock zone found for tool '{ToolTabName}'. ({SceneId})",
+                    item.Extension.Name,
+                    _sceneId
+                );
                 return false;
             }
-            _logger.LogInformation("Tool tab '{ToolTabName}' opened successfully. ({SceneId})", item.Extension.Name, _sceneId);
+            _logger.LogInformation(
+                "Tool tab '{ToolTabName}' opened successfully. ({SceneId})",
+                item.Extension.Name,
+                _sceneId
+            );
             return true;
         }
         catch (Exception ex)
@@ -152,9 +172,12 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     internal IReadOnlyList<HeldToolTab> HoldToolTabs(Func<Type, bool> belongsToExtension)
     {
         var held = new List<HeldToolTab>();
-        foreach (BeutlToolDockable tool in Factory.EnumerateTools()
-                     .Where(tool => belongsToExtension(tool.ToolContext.Extension.GetType()))
-                     .ToList())
+        foreach (
+            BeutlToolDockable tool in Factory
+                .EnumerateTools()
+                .Where(tool => belongsToExtension(tool.ToolContext.Extension.GetType()))
+                .ToList()
+        )
         {
             JsonObject? state = new();
             try
@@ -163,8 +186,12 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to save tool state for '{ToolName}' before a reload ({SceneId})",
-                    tool.ToolContext.Extension.Name, _sceneId);
+                _logger.LogWarning(
+                    ex,
+                    "Failed to save tool state for '{ToolName}' before a reload ({SceneId})",
+                    tool.ToolContext.Extension.Name,
+                    _sceneId
+                );
                 state = null;
             }
 
@@ -187,16 +214,19 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         foreach (HeldToolTab tab in held)
         {
             IToolContext? context = null;
-            if (TypeFormat.ToType(tab.ExtensionType) is { } type
+            if (
+                TypeFormat.ToType(tab.ExtensionType) is { } type
                 && _editViewModel.ExtensionProvider.AllExtensions.FirstOrDefault(x => x.GetType() == type)
-                    is ToolTabExtension extension)
+                    is ToolTabExtension extension
+            )
             {
                 context = CreateToolContext(extension);
             }
 
             if (context is null)
             {
-                if (tab.Place?.Owner is not null) Factory.CloseDockable(tab.Place);
+                if (tab.Place?.Owner is not null)
+                    Factory.CloseDockable(tab.Place);
                 missing.Add(tab);
                 continue;
             }
@@ -209,18 +239,24 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "Failed to restore tool state for '{ToolName}' after a reload ({SceneId})",
-                        tab.Name, _sceneId);
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to restore tool state for '{ToolName}' after a reload ({SceneId})",
+                        tab.Name,
+                        _sceneId
+                    );
                 }
             }
 
-            BeutlToolDockable? dockable = tab.Place?.Owner is not null
-                ? Factory.ReplaceNewToolTab(tab.Place, context, activate: false)
-                : OpenToolTab(context, tab.Dock, activate: false) ? FindDockable(context) : null;
+            BeutlToolDockable? dockable =
+                tab.Place?.Owner is not null ? Factory.ReplaceNewToolTab(tab.Place, context, activate: false)
+                : OpenToolTab(context, tab.Dock, activate: false) ? FindDockable(context)
+                : null;
             if (dockable is null)
             {
                 context.Dispose();
-                if (tab.Place?.Owner is not null) Factory.CloseDockable(tab.Place);
+                if (tab.Place?.Owner is not null)
+                    Factory.CloseDockable(tab.Place);
                 missing.Add(tab);
                 continue;
             }
@@ -243,9 +279,12 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         {
             foreach ((Type extensionType, DockAnchor anchor) in tools)
             {
-                if (_editViewModel.ExtensionProvider.AllExtensions
-                        .OfType<ToolTabExtension>()
-                        .FirstOrDefault(e => e.GetType() == extensionType) is { } ext)
+                if (
+                    _editViewModel
+                        .ExtensionProvider.AllExtensions.OfType<ToolTabExtension>()
+                        .FirstOrDefault(e => e.GetType() == extensionType) is
+                    { } ext
+                )
                 {
                     OpenToolTabFromExtension(ext, Factory.GetAnchoredDock(anchor) ?? fallback);
                     if (FindToolContext(extensionType) is { } tool)
@@ -255,8 +294,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         }
         else
         {
-            var extensions = _editViewModel.ExtensionProvider.AllExtensions
-                .OfType<ToolTabExtension>()
+            var extensions = _editViewModel
+                .ExtensionProvider.AllExtensions.OfType<ToolTabExtension>()
                 .Where(e => e.OpenByDefault)
                 .OrderBy(e => (int)e.DefaultAnchor)
                 .ThenBy(e => e.DefaultOrder);
@@ -305,13 +344,15 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         return false;
     }
 
-    private IToolContext? CreateToolContext(ToolTabExtension extension)
-        => ExtensionGuard.Call(extension, _editViewModel.GetService<INotificationService>(),
-            () => extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null);
+    private IToolContext? CreateToolContext(ToolTabExtension extension) =>
+        ExtensionGuard.Call(extension, _editViewModel.GetService<INotificationService>(), () =>
+            extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null
+        );
 
     private void EnsureDefaultLayout()
     {
-        if (_layoutInitialized) return;
+        if (_layoutInitialized)
+            return;
         BuiltInDockLayout builtIn = _builtInLayout ?? BeutlDockFactory.DefaultLayoutFor(_editViewModel.Scene);
         var layout = Factory.CreateLayout(builtIn);
         Factory.InitLayout(layout);
@@ -373,8 +414,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
     private bool IsInWindowOfItsOwn => _editViewModel.EditorService.FindDetached(_editViewModel) is not null;
 
-    private IProperty<bool> ProjectListSetting
-        => _editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.IsProjectListExpanded;
+    private IProperty<bool> ProjectListSetting =>
+        _editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.IsProjectListExpanded;
 
     public void Dispose()
     {
@@ -399,14 +440,22 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     {
         _logger.LogInformation("Reading DockHostViewModel from JSON ({SceneId})", _sceneId);
 
-        if (IsCurrentVersion(json) &&
-            json.TryGetPropertyValue("DockLayout", out var layoutNode) &&
-            layoutNode is JsonObject layoutObj)
+        if (
+            IsCurrentVersion(json)
+            && json.TryGetPropertyValue("DockLayout", out var layoutNode)
+            && layoutNode is JsonObject layoutObj
+        )
         {
             try
             {
                 var reader = new DockLayoutJsonReader(
-                    Factory, _editViewModel, _logger, _sceneId, restoredTools: null, restoringArrangementOnly: false);
+                    Factory,
+                    _editViewModel,
+                    _logger,
+                    _sceneId,
+                    restoredTools: null,
+                    restoringArrangementOnly: false
+                );
                 var restored = reader.RestoreNode(layoutObj);
                 if (restored is IRootDock rootDock)
                 {
@@ -438,7 +487,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         {
             _logger.LogInformation(
                 "Dock layout version missing or mismatched, initializing defaults ({SceneId})",
-                _sceneId);
+                _sceneId
+            );
         }
 
         if (!HasOpenTabs())
@@ -456,7 +506,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
     public bool OpenBehind(IToolContext tool)
     {
-        if (!OpenToolTab(tool, target: null, activate: false)) return false;
+        if (!OpenToolTab(tool, target: null, activate: false))
+            return false;
         if (FindDockable(tool) is { Owner: IDock { ActiveDockable: null } } alone)
             Factory.SetActiveDockable(alone);
         return true;
@@ -515,8 +566,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     }
 
     // The project list stays as it is: the other scene's editor is in the same window.
-    internal void InheritLayout(DockHostViewModel source)
-        => ApplyLayout(source.CaptureLayout(), openDefaultTabs: source.HasOpenTabs());
+    internal void InheritLayout(DockHostViewModel source) =>
+        ApplyLayout(source.CaptureLayout(), openDefaultTabs: source.HasOpenTabs());
 
     private bool ApplyLayout(JsonObject layout, bool openDefaultTabs)
     {
@@ -529,18 +580,25 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         // A saved layout carries only the layout's part of a tool's state (see CaptureLayout), so the readers must
         // be skipped.
         var reader = new DockLayoutJsonReader(
-            Factory, _editViewModel, _logger, _sceneId, built, restoringArrangementOnly: true);
+            Factory,
+            _editViewModel,
+            _logger,
+            _sceneId,
+            built,
+            restoringArrangementOnly: true
+        );
         try
         {
             if (!IsCurrentVersion(layout))
             {
-                _logger.LogWarning(
-                    "Saved dock layout was written by an incompatible version ({SceneId})", _sceneId);
+                _logger.LogWarning("Saved dock layout was written by an incompatible version ({SceneId})", _sceneId);
                 return false;
             }
 
-            if (!layout.TryGetPropertyValue("DockLayout", out JsonNode? layoutNode)
-                || layoutNode is not JsonObject layoutObj)
+            if (
+                !layout.TryGetPropertyValue("DockLayout", out JsonNode? layoutNode)
+                || layoutNode is not JsonObject layoutObj
+            )
             {
                 _logger.LogWarning("Saved dock layout has no DockLayout node ({SceneId})", _sceneId);
                 return false;
@@ -586,7 +644,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     private bool HasOpenTabs()
     {
         return Factory.EnumerateTools().Any()
-               || BeutlDockFactory.Traverse(Layout.Value).OfType<NewToolTabDockable>().Any();
+            || BeutlDockFactory.Traverse(Layout.Value).OfType<NewToolTabDockable>().Any();
     }
 
     private void DisposeAll(IEnumerable<BeutlToolDockable> tools, string what)
@@ -607,9 +665,9 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     private static bool IsCurrentVersion(JsonObject json)
     {
         return json.TryGetPropertyValue("_dockVersion", out JsonNode? node)
-               && node is JsonValue value
-               && value.TryGetValue(out int version)
-               && version == DockVersion;
+            && node is JsonValue value
+            && value.TryGetValue(out int version)
+            && version == DockVersion;
     }
 
     private void ResetToDefaultLayout(string reason)
@@ -621,9 +679,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
             {
                 Factory.CloseDockable(tool);
             }
-            catch
-            {
-            }
+            catch { }
         }
 
         _layoutInitialized = false;
@@ -635,4 +691,10 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 // A tool released while its extension reloads. ExtensionType is the persisted name of its ToolTabExtension; Place is
 // the empty tab that holds its place, or null when it had none, and Dock the dock it was in.
 internal sealed record HeldToolTab(
-    string ExtensionType, string Name, string Id, JsonObject? State, NewToolTabDockable? Place, IToolDock? Dock);
+    string ExtensionType,
+    string Name,
+    string Id,
+    JsonObject? State,
+    NewToolTabDockable? Place,
+    IToolDock? Dock
+);

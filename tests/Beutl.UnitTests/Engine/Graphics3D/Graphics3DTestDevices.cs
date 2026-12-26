@@ -12,7 +12,8 @@ internal static class Graphics3DTestDevices
         var device = new Mock<IGraphicsContext>(MockBehavior.Loose) { DefaultValue = DefaultValue.Mock };
         // Moq cannot proxy IBuffer.Upload<T>(ReadOnlySpan<T>), which shadow initialization calls, so a buffer
         // has to be a real stub.
-        device.Setup(c => c.CreateBuffer(It.IsAny<ulong>(), It.IsAny<BufferUsage>(), It.IsAny<MemoryProperty>()))
+        device
+            .Setup(c => c.CreateBuffer(It.IsAny<ulong>(), It.IsAny<BufferUsage>(), It.IsAny<MemoryProperty>()))
             .Returns((ulong size, BufferUsage _, MemoryProperty _) => new StubBuffer(size));
         return device;
     }
@@ -31,17 +32,12 @@ internal sealed class StubBuffer(ulong size) : IBuffer
 {
     public ulong Size => size;
 
-    public void Upload<T>(ReadOnlySpan<T> data) where T : unmanaged
-    {
-    }
+    public void Upload<T>(ReadOnlySpan<T> data)
+        where T : unmanaged { }
 
     public IntPtr Map() => IntPtr.Zero;
 
-    public void Unmap()
-    {
-    }
+    public void Unmap() { }
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }

@@ -39,7 +39,9 @@ public sealed class VideoSourceTransferMenuTests
         var element = new Element();
         element.Objects.Add(video);
         using var history = new PropertyEditorTestHost.HistoryScope(element);
-        var (model, control) = PropertyEditorTestHost.CreateControl(PropertyAdapterFactory.CreateAdapter(video.Source, video));
+        var (model, control) = PropertyEditorTestHost.CreateControl(
+            PropertyAdapterFactory.CreateAdapter(video.Source, video)
+        );
         using var vm = (VideoSourceEditorViewModel)model;
         vm.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History, element));
         var window = CreateWindow(control);
@@ -57,9 +59,16 @@ public sealed class VideoSourceTransferMenuTests
             {
                 Assert.That(submenu.IsEffectivelyVisible, Is.True);
                 Assert.That(submenu.Text, Is.EqualTo(menuLabel));
-                Assert.That(options.Select(option => option.Text), Is.EqualTo(
-                    new[] { autoLabel, "QuickTime", "BT.1886", "sRGB", GraphicsStrings.VideoTransfer_Bt709Scene }));
-                Assert.That(options.Single(option => option.IsChecked).Tag, Is.EqualTo(VideoTransferInterpretation.Auto));
+                Assert.That(
+                    options.Select(option => option.Text),
+                    Is.EqualTo(
+                        new[] { autoLabel, "QuickTime", "BT.1886", "sRGB", GraphicsStrings.VideoTransfer_Bt709Scene }
+                    )
+                );
+                Assert.That(
+                    options.Single(option => option.IsChecked).Tag,
+                    Is.EqualTo(VideoTransferInterpretation.Auto)
+                );
                 Assert.That(video.GetDisplayProperties(), Does.Not.Contain(video.TransferInterpretation));
             });
 
@@ -74,11 +83,19 @@ public sealed class VideoSourceTransferMenuTests
             Assert.That(history.History.UndoCount, Is.EqualTo(1));
 
             var json = CoreSerializer.SerializeToJsonObject(video);
-            Assert.That(((SourceVideo)CoreSerializer.DeserializeFromJsonObject(json, typeof(SourceVideo)))
-                .TransferInterpretation.Value, Is.EqualTo(VideoTransferInterpretation.Bt1886));
+            Assert.That(
+                ((SourceVideo)CoreSerializer.DeserializeFromJsonObject(json, typeof(SourceVideo)))
+                    .TransferInterpretation
+                    .Value,
+                Is.EqualTo(VideoTransferInterpretation.Bt1886)
+            );
             Assert.That(json.Remove(nameof(SourceVideo.TransferInterpretation)), Is.True);
-            Assert.That(((SourceVideo)CoreSerializer.DeserializeFromJsonObject(json, typeof(SourceVideo)))
-                .TransferInterpretation.Value, Is.EqualTo(VideoTransferInterpretation.Auto));
+            Assert.That(
+                ((SourceVideo)CoreSerializer.DeserializeFromJsonObject(json, typeof(SourceVideo)))
+                    .TransferInterpretation
+                    .Value,
+                Is.EqualTo(VideoTransferInterpretation.Auto)
+            );
 
             history.History.Undo();
             OpenMenu(button);
@@ -124,16 +141,22 @@ public sealed class VideoSourceTransferMenuTests
         }
     }
 
-    private static Window CreateWindow(Control control) => new()
-    {
-        Content = new Border { Child = control, Padding = new Avalonia.Thickness(12) },
-        Width = 320,
-        Height = 360,
-    };
+    private static Window CreateWindow(Control control) =>
+        new()
+        {
+            Content = new Border { Child = control, Padding = new Avalonia.Thickness(12) },
+            Width = 320,
+            Height = 360,
+        };
 
-    private static Button MenuButton(Control editor)
-        => editor.GetVisualDescendants().OfType<PropertyEditorMenu>().Single()
-            .GetVisualDescendants().OfType<Button>().Single();
+    private static Button MenuButton(Control editor) =>
+        editor
+            .GetVisualDescendants()
+            .OfType<PropertyEditorMenu>()
+            .Single()
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .Single();
 
     private static FAMenuFlyout OpenMenu(Button button)
     {
@@ -143,8 +166,8 @@ public sealed class VideoSourceTransferMenuTests
         return menu;
     }
 
-    private static FAMenuFlyoutSubItem TransferSubmenu(FAMenuFlyout flyout)
-        => flyout.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == "transferInterpretationMenu");
+    private static FAMenuFlyoutSubItem TransferSubmenu(FAMenuFlyout flyout) =>
+        flyout.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == "transferInterpretationMenu");
 
     private static void Capture(TopLevel topLevel, string filename)
     {

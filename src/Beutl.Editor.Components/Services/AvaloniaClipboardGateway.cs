@@ -19,9 +19,7 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
     private readonly IClipboard? _clipboard;
     private readonly DataFormat<string>? _stringFormat;
 
-    public AvaloniaClipboardGateway()
-    {
-    }
+    public AvaloniaClipboardGateway() { }
 
     internal AvaloniaClipboardGateway(IClipboard clipboard, DataFormat<string>? stringFormat = null)
     {
@@ -30,25 +28,30 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
     }
 
     internal static IClipboardGateway? Resolve(
-        IServiceProvider services, IClipboard? clipboard = null, DataFormat<string>? stringFormat = null)
+        IServiceProvider services,
+        IClipboard? clipboard = null,
+        DataFormat<string>? stringFormat = null
+    )
     {
         var gateway = services.GetService<IClipboardGateway>();
-        if (gateway is not null and not AvaloniaClipboardGateway) return gateway;
+        if (gateway is not null and not AvaloniaClipboardGateway)
+            return gateway;
 
         // Bind to the command's window, or the editor's default clipboard, for the whole operation.
         clipboard ??= (gateway as AvaloniaClipboardGateway)?._clipboard ?? ClipboardHelper.GetClipboard();
         return clipboard is null ? null : new AvaloniaClipboardGateway(clipboard, stringFormat);
     }
 
-    internal static string GetStringFormatName(DataFormat<string> format)
-        => format == DataFormat.Text ? BeutlClipboardFormats.Text : format.Identifier;
+    internal static string GetStringFormatName(DataFormat<string> format) =>
+        format == DataFormat.Text ? BeutlClipboardFormats.Text : format.Identifier;
 
     private IClipboard? GetClipboard() => _clipboard ?? ClipboardHelper.GetClipboard();
 
     public async Task<IReadOnlyList<string>> GetFormatsAsync()
     {
         IClipboard? clipboard = GetClipboard();
-        if (clipboard is null) return [];
+        if (clipboard is null)
+            return [];
 
         IReadOnlyList<DataFormat> formats = await clipboard.GetDataFormatsAsync();
         var result = new List<string>(formats.Count);
@@ -63,7 +66,8 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
     public async Task<string?> TryGetStringAsync(string format)
     {
         IClipboard? clipboard = GetClipboard();
-        if (clipboard is null) return null;
+        if (clipboard is null)
+            return null;
 
         if (MapFromString(format) is { } stringFormat)
         {
@@ -76,10 +80,12 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
     public async Task<IReadOnlyList<string>?> TryGetFilePathsAsync()
     {
         IClipboard? clipboard = GetClipboard();
-        if (clipboard is null) return null;
+        if (clipboard is null)
+            return null;
 
         IReadOnlyList<IStorageItem>? files = await clipboard.TryGetFilesAsync();
-        if (files is null) return null;
+        if (files is null)
+            return null;
 
         return SceneFileDrop.GetLocalPaths(files);
     }
@@ -87,10 +93,12 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
     public async Task<ReadOnlyMemory<byte>?> TryGetBitmapPngAsync()
     {
         IClipboard? clipboard = GetClipboard();
-        if (clipboard is null) return null;
+        if (clipboard is null)
+            return null;
 
         var bitmap = await clipboard.TryGetBitmapAsync();
-        if (bitmap is null) return null;
+        if (bitmap is null)
+            return null;
 
         using var release = await ClipboardHelper.ToDisposeAfterReadingAsync(clipboard, bitmap);
         using var ms = new MemoryStream();
@@ -101,7 +109,8 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
     public async Task<bool> SetAsync(IReadOnlyList<ClipboardEntry> entries)
     {
         IClipboard? clipboard = GetClipboard();
-        if (clipboard is null) return false;
+        if (clipboard is null)
+            return false;
 
         // The clipboard takes ownership of the transfer.
         var data = new DataTransfer();
@@ -119,17 +128,23 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
 
     private string MapToString(DataFormat format)
     {
-        if (format == DataFormat.File) return BeutlClipboardFormats.Files;
-        if (format == DataFormat.Bitmap) return BeutlClipboardFormats.Bitmap;
-        if (format == DataFormat.Text) return BeutlClipboardFormats.Text;
-        if (MapFromString(format.Identifier) == format) return format.Identifier;
+        if (format == DataFormat.File)
+            return BeutlClipboardFormats.Files;
+        if (format == DataFormat.Bitmap)
+            return BeutlClipboardFormats.Bitmap;
+        if (format == DataFormat.Text)
+            return BeutlClipboardFormats.Text;
+        if (MapFromString(format.Identifier) == format)
+            return format.Identifier;
         return format.ToString() ?? string.Empty;
     }
 
     private DataFormat<string>? MapFromString(string format)
     {
-        if (format == BeutlClipboardFormats.Text) return DataFormat.Text;
-        if (_stringFormat is { } customFormat && GetStringFormatName(customFormat) == format) return customFormat;
+        if (format == BeutlClipboardFormats.Text)
+            return DataFormat.Text;
+        if (_stringFormat is { } customFormat && GetStringFormatName(customFormat) == format)
+            return customFormat;
         return format switch
         {
             BeutlClipboardFormats.Element => BeutlDataFormats.Element,

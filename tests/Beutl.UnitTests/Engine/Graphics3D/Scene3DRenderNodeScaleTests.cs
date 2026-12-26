@@ -24,9 +24,11 @@ public class Scene3DRenderNodeScaleTests
 
         Assert.That(
             () => Scene3DRenderNode.ThrowIfDeliveryAllocationFailure(RenderIntent.Preview, failure),
-            Throws.Nothing);
-        InvalidOperationException? thrown = Assert.Throws<InvalidOperationException>(
-            () => Scene3DRenderNode.ThrowIfDeliveryAllocationFailure(RenderIntent.Delivery, failure));
+            Throws.Nothing
+        );
+        InvalidOperationException? thrown = Assert.Throws<InvalidOperationException>(() =>
+            Scene3DRenderNode.ThrowIfDeliveryAllocationFailure(RenderIntent.Delivery, failure)
+        );
         Assert.That(thrown, Is.SameAs(failure));
     }
 
@@ -38,20 +40,22 @@ public class Scene3DRenderNodeScaleTests
         scene.RenderHeight.Value = 32;
         using var resource = (Scene3D.Resource)scene.ToResource(CompositionContext.Default);
         using var node = new Scene3DRenderNode(resource);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 2,
-            MaxWorkingScale = 0.5f,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            // Stated so the scale this pins does not depend on whether this process could build a backend.
-            Supports3DRendering = true,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 2,
+                MaxWorkingScale = 0.5f,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                // Stated so the scale this pins does not depend on whether this process could build a backend.
+                Supports3DRendering = true,
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
-        Assert.That(measurement.HasFragments, Is.True,
-            "Scene3DRenderNode emitted no fragment for a valid scene");
+        Assert.That(measurement.HasFragments, Is.True, "Scene3DRenderNode emitted no fragment for a valid scene");
         Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False);
         Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(0.5f).Within(1e-4));
     }
@@ -64,20 +68,22 @@ public class Scene3DRenderNodeScaleTests
         scene.RenderHeight.Value = 24;
         using var resource = (Scene3D.Resource)scene.ToResource(CompositionContext.Default);
         using var node = new Scene3DRenderNode(resource);
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain: new Rect(0, 0, 32, 24),
-            cachePolicy: RenderCacheOptions.Disabled));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain: new Rect(0, 0, 32, 24),
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
 
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
-        RenderFragmentReference reference = graph.Fragments
-            .Single(static fragment => fragment.Kind == RenderFragmentKind.OpaqueSource);
+        RenderFragmentReference reference = graph.Fragments.Single(static fragment =>
+            fragment.Kind == RenderFragmentKind.OpaqueSource
+        );
         var payload = (OpaqueRenderFragmentPayload)reference.Payload!;
 
-        Assert.That(
-            payload.Description.ValueCardinality,
-            Is.EqualTo(RenderValueCardinality.ZeroOrOne));
+        Assert.That(payload.Description.ValueCardinality, Is.EqualTo(RenderValueCardinality.ZeroOrOne));
     }
 
     [Test]
@@ -112,7 +118,8 @@ public class Scene3DRenderNodeScaleTests
             maxWorkingScale: 0.75f,
             cachePolicy: RenderCacheOptions.Disabled,
             fusionMode: FusionMode.Disabled,
-            owner: owner);
+            owner: owner
+        );
         using var request = new RenderRequest(options);
 
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
@@ -132,8 +139,11 @@ public class Scene3DRenderNodeScaleTests
             Assert.That(nested.Request.Options.FusionMode, Is.EqualTo(options.FusionMode));
             Assert.That(nested.Request.Options.Owner, Is.SameAs(owner));
             Assert.That(nested.Request.Options.TargetBinding, Is.Not.Null);
-            Assert.That(nested.Request.Options.TargetBinding!.IsReady, Is.False,
-                "CPU recording must not allocate, execute, or prepare the nested target.");
+            Assert.That(
+                nested.Request.Options.TargetBinding!.IsReady,
+                Is.False,
+                "CPU recording must not allocate, execute, or prepare the nested target."
+            );
             Assert.That(nested.Request.Options.TargetBinding!.DeviceBounds, Is.EqualTo(default(PixelRect)));
         });
     }
@@ -161,14 +171,17 @@ public class Scene3DRenderNodeScaleTests
         resource.Objects.Add((Object3D.Resource)cube.ToResource(CompositionContext.Default));
         using var node = new Scene3DRenderNode(resource);
         using var owner = new RenderRequestOwner();
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Delivery,
-            RenderRequestPurpose.Frame,
-            targetDomain: new Rect(0, 0, 32, 24),
-            outputScale: 4,
-            maxWorkingScale: 4,
-            cachePolicy: RenderCacheOptions.Disabled,
-            owner: owner));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Delivery,
+                RenderRequestPurpose.Frame,
+                targetDomain: new Rect(0, 0, 32, 24),
+                outputScale: 4,
+                maxWorkingScale: 4,
+                cachePolicy: RenderCacheOptions.Disabled,
+                owner: owner
+            )
+        );
 
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
         RecordedNestedRenderRequest nested = graph.NestedRequests.Single();
@@ -181,7 +194,8 @@ public class Scene3DRenderNodeScaleTests
             Assert.That(nested.Request.Options.MaxWorkingScale, Is.EqualTo(expectedDensity));
             Assert.That(
                 PixelRect.FromRect(nested.Request.Options.TargetDomain!.Value, expectedDensity).Width,
-                Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
         });
     }
 
@@ -210,15 +224,19 @@ public class Scene3DRenderNodeScaleTests
         {
             using var node = new Scene3DRenderNode(sceneResource);
             using var owner = new RenderRequestOwner();
-            using var request = new RenderRequest(new RenderRequestOptions(
-                RenderIntent.Preview,
-                RenderRequestPurpose.Frame,
-                targetDomain: new Rect(0, 0, 32, 24),
-                cachePolicy: RenderCacheOptions.Disabled,
-                owner: owner));
+            using var request = new RenderRequest(
+                new RenderRequestOptions(
+                    RenderIntent.Preview,
+                    RenderRequestPurpose.Frame,
+                    targetDomain: new Rect(0, 0, 32, 24),
+                    cachePolicy: RenderCacheOptions.Disabled,
+                    owner: owner
+                )
+            );
 
-            InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-                () => new RenderRequestRecorder(request).Record(node));
+            InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+                new RenderRequestRecorder(request).Record(node)
+            );
 
             Assert.Multiple(() =>
             {
@@ -269,20 +287,26 @@ public class Scene3DRenderNodeScaleTests
         {
             using var node = new Scene3DRenderNode(sceneResource);
             using var owner = new RenderRequestOwner();
-            using var request = new RenderRequest(new RenderRequestOptions(
-                RenderIntent.Preview,
-                RenderRequestPurpose.Frame,
-                targetDomain: new Rect(0, 0, 32, 24),
-                cachePolicy: RenderCacheOptions.Disabled,
-                owner: owner));
+            using var request = new RenderRequest(
+                new RenderRequestOptions(
+                    RenderIntent.Preview,
+                    RenderRequestPurpose.Frame,
+                    targetDomain: new Rect(0, 0, 32, 24),
+                    cachePolicy: RenderCacheOptions.Disabled,
+                    owner: owner
+                )
+            );
 
             RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
 
             Assert.Multiple(() =>
             {
                 Assert.That(graph.PublicationRoots, Has.Length.EqualTo(1));
-                Assert.That(graph.NestedRequests, Is.Empty,
-                    "A disabled 3D subtree must not record or allocate invisible drawable textures.");
+                Assert.That(
+                    graph.NestedRequests,
+                    Is.Empty,
+                    "A disabled 3D subtree must not record or allocate invisible drawable textures."
+                );
                 Assert.That(request.State, Is.EqualTo(RenderRequestState.Recorded));
                 Assert.That(owner.IsCleanedUp, Is.False);
             });

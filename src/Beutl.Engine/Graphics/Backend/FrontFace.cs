@@ -13,5 +13,5 @@ public enum FrontFace
     /// <summary>
     /// Triangles with clockwise winding are front-facing.
     /// </summary>
-    Clockwise = 1
+    Clockwise = 1,
 }

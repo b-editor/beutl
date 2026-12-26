@@ -12,5 +12,5 @@ public enum FontWeight
     Bold = 700,
     UltraBold = 800,
     Black = 900,
-    UltraBlack = 950
+    UltraBlack = 950,
 }

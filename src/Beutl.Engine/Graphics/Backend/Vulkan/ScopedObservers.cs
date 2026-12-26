@@ -31,10 +31,7 @@ internal sealed class ScopedObservers<T>
         }
     }
 
-    private sealed class Scope(
-        ScopedObservers<T> owner,
-        Action<T> observer,
-        Scope? parent) : IDisposable
+    private sealed class Scope(ScopedObservers<T> owner, Action<T> observer, Scope? parent) : IDisposable
     {
         private bool _disposed;
 

@@ -47,27 +47,28 @@ public sealed class AuthenticationTask : StartupTask
 
     public override Task Task { get; }
 
-    private void OfferSignIn(INotificationService notifications)
-        => notifications.ShowError(
+    private void OfferSignIn(INotificationService notifications) =>
+        notifications.ShowError(
             SettingsStrings.Account,
             MessageStrings.SigninInvalid,
-            actions:
-            [
-                new(SettingsStrings.SignIn,
-                    () => _ = _beutlApiApplication.SignInAsync(default))
-            ]);
+            actions: [new(SettingsStrings.SignIn, () => _ = _beutlApiApplication.SignInAsync(default))]
+        );
 
     internal static async ValueTask HandleAuthErrorAsync(
         Exception ex,
         bool isDisposed,
         INotificationService notifications,
         ILogger logger,
-        Activity? activity = null)
+        Activity? activity = null
+    )
     {
-        if (isDisposed
-            && ex is OperationCanceledException
-                or ObjectDisposedException
-                or ApiRequestException { InnerException: OperationCanceledException })
+        if (
+            isDisposed
+            && ex
+                is OperationCanceledException
+                    or ObjectDisposedException
+                    or ApiRequestException { InnerException: OperationCanceledException }
+        )
         {
             // Shutdown cancellation is a normal exit, not a failed authentication:
             // the lifetime token is canceled when the application is disposed, so

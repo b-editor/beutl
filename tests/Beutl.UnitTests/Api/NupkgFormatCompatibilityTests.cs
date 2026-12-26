@@ -46,7 +46,8 @@ public class NupkgFormatCompatibilityTests
             ZipArchiveEntry nuspec = zip.CreateEntry($"{id}.{version}.nuspec");
             using (StreamWriter writer = new(nuspec.Open(), new UTF8Encoding(false)))
             {
-                writer.Write($$"""
+                writer.Write(
+                    $$"""
                     <?xml version="1.0" encoding="utf-8"?>
                     <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
                       <metadata>
@@ -58,7 +59,8 @@ public class NupkgFormatCompatibilityTests
                         <tags>beutl-material</tags>
                       </metadata>
                     </package>
-                    """);
+                    """
+                );
             }
 
             ZipArchiveEntry logo = zip.CreateEntry("materials/logo.png");
@@ -80,14 +82,16 @@ public class NupkgFormatCompatibilityTests
             PackageSaveMode.Defaultv3,
             XmlDocFileSaveMode.None,
             clientPolicyContext: null,
-            NuGet.Common.NullLogger.Instance);
+            NuGet.Common.NullLogger.Instance
+        );
 
         await PackageExtractor.ExtractPackageAsync(
             "test",
             nupkg,
             Helper.PackagePathResolver,
             extractionContext,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         string installedPath = Helper.PackagePathResolver.GetInstalledPath(identity)
             ?? throw new InvalidOperationException("extraction did not produce an install directory");

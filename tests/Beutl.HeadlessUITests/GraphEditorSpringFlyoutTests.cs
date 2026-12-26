@@ -32,8 +32,10 @@ public class GraphEditorSpringFlyoutTests
         Assert.That(flyout.Popup.PlacementTarget, Is.SameAs(graph.View.FindControl<Button>("SpringButton")));
         var presenter = (DraggablePickerFlyoutPresenter)flyout.Popup.Child!;
         var numbers = presenter.GetVisualDescendants().OfType<NumericUpDown>().ToDictionary(x => x.Name!);
-        Assert.That(presenter.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text),
-            Does.Contain(Strings.GraphSpring));
+        Assert.That(
+            presenter.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text),
+            Does.Contain(Strings.GraphSpring)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(numbers, Has.Count.EqualTo(4));
@@ -66,22 +68,28 @@ public class GraphEditorSpringFlyoutTests
         {
             Assert.That(flyout.IsOpen, Is.False);
             Assert.That(graph.View.SpringFlyout, Is.Null);
-            Assert.That((spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity),
-                Is.EqualTo((2f, 250f, 5f, 1.5f)));
+            Assert.That(
+                (spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity),
+                Is.EqualTo((2f, 250f, 5f, 1.5f))
+            );
             Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
         });
 
         Assert.That(graph.Model.HistoryManager.Undo(), Is.True);
         Assert.Multiple(() =>
         {
-            Assert.That((spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity),
-                Is.EqualTo((1f, 100f, 10f, 0f)));
+            Assert.That(
+                (spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity),
+                Is.EqualTo((1f, 100f, 10f, 0f))
+            );
             Assert.That(graph.Second.Easing.Value, Is.SameAs(spring));
         });
 
         Assert.That(graph.Model.HistoryManager.Redo(), Is.True);
-        Assert.That((spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity),
-            Is.EqualTo((2f, 250f, 5f, 1.5f)));
+        Assert.That(
+            (spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity),
+            Is.EqualTo((2f, 250f, 5f, 1.5f))
+        );
     }
 
     [AvaloniaTest]
@@ -116,8 +124,10 @@ public class GraphEditorSpringFlyoutTests
         {
             Assert.That(flyout.IsOpen, Is.False);
             Assert.That(graph.View.SpringFlyout, Is.Null);
-            Assert.That((spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity),
-                Is.EqualTo((1f, 100f, 10f, 0f)));
+            Assert.That(
+                (spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity),
+                Is.EqualTo((1f, 100f, 10f, 0f))
+            );
             Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
             Assert.That(graph.Model.HistoryManager.IsEditing, Is.False);
             Assert.That(graph.Model.HistoryManager.HasPendingOperations, Is.False);
@@ -142,8 +152,11 @@ public class GraphEditorSpringFlyoutTests
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
-            Assert.That(graph.Model.CanEditSpringSelection.Value, Is.False,
-                "The first key's linear easing has no spring parameters to edit.");
+            Assert.That(
+                graph.Model.CanEditSpringSelection.Value,
+                Is.False,
+                "The first key's linear easing has no spring parameters to edit."
+            );
             Assert.That(button.IsEnabled, Is.False);
             Assert.That(MenuItemEnabled(graph), Is.False);
         });
@@ -166,7 +179,8 @@ public class GraphEditorSpringFlyoutTests
         graph.Second.Easing.Value = spring;
         graph.Model.RefreshVerticalRange();
         GraphEditorViewViewModel channel = graph.Model.SelectedView.Value!;
-        double min = 0, max = 0;
+        double min = 0,
+            max = 0;
         channel.GetVerticalRange(ref min, ref max);
         GraphEditorKeyFrameViewModel last = channel.KeyFrames.Single(x => x.Model == graph.Second);
         double maxEased = Enumerable.Range(0, 129).Max(i => spring.Ease(i / 128f));
@@ -192,9 +206,11 @@ public class GraphEditorSpringFlyoutTests
         Assert.That(spring.TryGetOutputRange(out float easeMin, out float easeMax), Is.True);
         GraphEditorViewViewModel channel = graph.Model.SelectedView.Value!;
 
-        double min = 0, max = 0;
+        double min = 0,
+            max = 0;
         channel.GetGraphRange(ref min, ref max);
-        double verticalMin = 0, verticalMax = 0;
+        double verticalMin = 0,
+            verticalMax = 0;
         channel.GetVerticalRange(ref verticalMin, ref verticalMax);
         Assert.Multiple(() =>
         {
@@ -207,9 +223,11 @@ public class GraphEditorSpringFlyoutTests
         graph.First.Value.Value = 1000;
         graph.Second.Value.Value = 0;
         HeadlessTestHelpers.Settle();
-        double decreasingMin = 0, decreasingMax = 0;
+        double decreasingMin = 0,
+            decreasingMax = 0;
         channel.GetGraphRange(ref decreasingMin, ref decreasingMax);
-        double verticalDecreasingMin = 0, verticalDecreasingMax = 0;
+        double verticalDecreasingMin = 0,
+            verticalDecreasingMax = 0;
         channel.GetVerticalRange(ref verticalDecreasingMin, ref verticalDecreasingMax);
         Assert.Multiple(() =>
         {
@@ -255,8 +273,7 @@ public class GraphEditorSpringFlyoutTests
         HeadlessTestHelpers.Render();
         try
         {
-            return graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>()
-                .Single(x => Equals(x.Tag, "Spring")).IsEnabled;
+            return graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>().Single(x => Equals(x.Tag, "Spring")).IsEnabled;
         }
         finally
         {
@@ -278,11 +295,14 @@ public class GraphEditorSpringFlyoutTests
         {
             graph.BackgroundMenu.ShowAt(graph.View.FindControl<Panel>("graphPanel")!);
             HeadlessTestHelpers.Render();
-            graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>().Single(x => Equals(x.Tag, "Spring"))
+            graph
+                .BackgroundMenu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(x => Equals(x.Tag, "Spring"))
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             graph.BackgroundMenu.Hide();
         }
-        else graph.View.FindControl<Button>("SpringButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        else
+            graph.View.FindControl<Button>("SpringButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);
         Assert.That(graph.View.SpringFlyout, Is.Not.Null);
         Assert.That(graph.View.SpringFlyout!.IsOpen, Is.True);
@@ -290,6 +310,6 @@ public class GraphEditorSpringFlyoutTests
         return graph.View.SpringFlyout;
     }
 
-    private static Button PickerButton(KeyFrameSpringFlyout flyout, string name) => flyout.Popup.Child!
-        .GetVisualDescendants().OfType<Button>().Single(x => x.Name == name);
+    private static Button PickerButton(KeyFrameSpringFlyout flyout, string name) =>
+        flyout.Popup.Child!.GetVisualDescendants().OfType<Button>().Single(x => x.Name == name);
 }

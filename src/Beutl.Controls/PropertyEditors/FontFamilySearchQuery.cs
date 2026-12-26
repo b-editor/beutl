@@ -9,10 +9,11 @@ internal sealed class FontFamilySearchKey
     {
         Names =
         [
-            .. names.Select(FontFamilySearchQuery.Normalize)
+            .. names
+                .Select(FontFamilySearchQuery.Normalize)
                 .Where(name => name.Length > 0)
                 .Distinct()
-                .Select(FontFamilySearchQuery.Term.Create)
+                .Select(FontFamilySearchQuery.Term.Create),
         ];
     }
 
@@ -63,8 +64,10 @@ internal sealed class FontFamilySearchQuery
         if (name.Text == _query.Text || (hasCompact && name.Compact == _query.Compact))
             return ExactScore;
 
-        if (name.Text.StartsWith(_query.Text, StringComparison.Ordinal)
-            || (hasCompact && name.Compact.StartsWith(_query.Compact, StringComparison.Ordinal)))
+        if (
+            name.Text.StartsWith(_query.Text, StringComparison.Ordinal)
+            || (hasCompact && name.Compact.StartsWith(_query.Compact, StringComparison.Ordinal))
+        )
             return PrefixScore;
 
         bool atWordStarts = true;
@@ -88,7 +91,8 @@ internal sealed class FontFamilySearchQuery
     {
         atWordStart = false;
         int index = text.IndexOf(word, StringComparison.Ordinal);
-        if (index < 0) return false;
+        if (index < 0)
+            return false;
 
         for (; index >= 0; index = text.IndexOf(word, index + 1, StringComparison.Ordinal))
         {

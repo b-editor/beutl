@@ -21,7 +21,8 @@ internal sealed unsafe class VulkanFramebuffer3D : IFramebuffer3D, IVulkanContex
         VulkanContext context,
         VulkanRenderPass3D renderPass,
         IReadOnlyList<VulkanTexture2D> colorTextures,
-        VulkanTexture2D? depthTexture)
+        VulkanTexture2D? depthTexture
+    )
     {
         ValidateAttachments(renderPass, colorTextures, depthTexture);
 
@@ -55,7 +56,7 @@ internal sealed unsafe class VulkanFramebuffer3D : IFramebuffer3D, IVulkanContex
             PAttachments = attachments,
             Width = (uint)_width,
             Height = (uint)_height,
-            Layers = 1
+            Layers = 1,
         };
 
         Framebuffer framebuffer;
@@ -105,12 +106,12 @@ internal sealed unsafe class VulkanFramebuffer3D : IFramebuffer3D, IVulkanContex
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         Framebuffer framebuffer = _framebuffer;
-        _context.DeferRelease(() =>
-            _context.Vk.DestroyFramebuffer(_context.Device, framebuffer, null));
+        _context.DeferRelease(() => _context.Vk.DestroyFramebuffer(_context.Device, framebuffer, null));
     }
 
     /// <summary>
@@ -120,7 +121,8 @@ internal sealed unsafe class VulkanFramebuffer3D : IFramebuffer3D, IVulkanContex
     private static void ValidateAttachments(
         VulkanRenderPass3D renderPass,
         IReadOnlyList<VulkanTexture2D> colorTextures,
-        VulkanTexture2D? depthTexture)
+        VulkanTexture2D? depthTexture
+    )
     {
         if (colorTextures.Count == 0 && depthTexture is null)
         {
@@ -131,14 +133,16 @@ internal sealed unsafe class VulkanFramebuffer3D : IFramebuffer3D, IVulkanContex
         {
             throw new ArgumentException(
                 "The framebuffer color attachment count must match the render pass.",
-                nameof(colorTextures));
+                nameof(colorTextures)
+            );
         }
 
         if (renderPass.HasDepthAttachment != (depthTexture is not null))
         {
             throw new ArgumentException(
                 "The framebuffer depth attachment must match the render pass.",
-                nameof(depthTexture));
+                nameof(depthTexture)
+            );
         }
 
         for (int i = 0; i < colorTextures.Count; i++)
@@ -147,14 +151,16 @@ internal sealed unsafe class VulkanFramebuffer3D : IFramebuffer3D, IVulkanContex
             {
                 throw new ArgumentException(
                     $"Color attachment {i} format must match the render pass.",
-                    nameof(colorTextures));
+                    nameof(colorTextures)
+                );
             }
 
             if (colorTextures[i].SampleCount != renderPass.SampleCount)
             {
                 throw new ArgumentException(
                     $"Color attachment {i} sample count must match the render pass.",
-                    nameof(colorTextures));
+                    nameof(colorTextures)
+                );
             }
         }
 
@@ -164,14 +170,16 @@ internal sealed unsafe class VulkanFramebuffer3D : IFramebuffer3D, IVulkanContex
             {
                 throw new ArgumentException(
                     "The depth attachment format must match the render pass.",
-                    nameof(depthTexture));
+                    nameof(depthTexture)
+                );
             }
 
             if (depthTexture.SampleCount != renderPass.SampleCount)
             {
                 throw new ArgumentException(
                     "The depth attachment sample count must match the render pass.",
-                    nameof(depthTexture));
+                    nameof(depthTexture)
+                );
             }
         }
 
@@ -193,9 +201,7 @@ internal sealed unsafe class VulkanFramebuffer3D : IFramebuffer3D, IVulkanContex
     {
         if (texture.Width != width || texture.Height != height)
         {
-            throw new ArgumentException(
-                "All framebuffer attachments must have identical dimensions.",
-                paramName);
+            throw new ArgumentException("All framebuffer attachments must have identical dimensions.", paramName);
         }
     }
 }

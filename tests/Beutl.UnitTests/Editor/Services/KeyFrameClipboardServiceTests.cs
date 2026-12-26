@@ -98,7 +98,10 @@ public class KeyFrameClipboardServiceTests
         _history.Subscribe(observer);
 
         var source = new KeyFrameAnimation<double>();
-        source.KeyFrames.Add(new KeyFrame<double> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0.5 } }, out _);
+        source.KeyFrames.Add(
+            new KeyFrame<double> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0.5 } },
+            out _
+        );
         string json = CoreSerializer.SerializeToJsonString(source);
         int before = _history.UndoCount;
 

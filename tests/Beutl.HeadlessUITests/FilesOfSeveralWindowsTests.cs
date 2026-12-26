@@ -16,7 +16,15 @@ public sealed class FilesOfSeveralWindowsTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    public enum Place { Shown, BehindAnotherScene, InABackgroundProject, InAProjectOnItsWay, InAProjectThatOpensAgain, WithoutAProject }
+    public enum Place
+    {
+        Shown,
+        BehindAnotherScene,
+        InABackgroundProject,
+        InAProjectOnItsWay,
+        InAProjectThatOpensAgain,
+        WithoutAProject,
+    }
 
     [AvaloniaTest]
     public async Task A_scene_that_another_window_has_is_shown_over_there([Values] Place place)
@@ -24,7 +32,8 @@ public sealed class FilesOfSeveralWindowsTests
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
         (MainViewModel holder, MainViewModel asking) = (windows[0], windows[1]);
         await TwoMainWindows.OpenProjectAsync(asking, TwoMainWindows.WriteProject("own"));
-        string project = TwoMainWindows.WriteProject("theirs"), scene = SceneOf(project);
+        string project = TwoMainWindows.WriteProject("theirs"),
+            scene = SceneOf(project);
         await using Arrival arrival = await HaveAsync(holder, project, scene, place);
         State before = State.Of(asking);
         windows.Use(asking);
@@ -32,13 +41,19 @@ public sealed class FilesOfSeveralWindowsTests
 
         asking.MenuBar.OpenRecentFile.Execute(scene);
 
-        Assert.That(windows.WindowOf(holder).WindowState, Is.EqualTo(WindowState.Normal), "It comes to the front at once.");
+        Assert.That(
+            windows.WindowOf(holder).WindowState,
+            Is.EqualTo(WindowState.Normal),
+            "It comes to the front at once."
+        );
         await arrival.CompleteAsync();
         await WaitUntilInFrontAsync(windows, holder, scene);
         Assert.Multiple(() =>
         {
-            Assert.That(holder.ProjectService.CurrentProject.Value?.Uri?.LocalPath,
-                place == Place.WithoutAProject ? Is.Null : Is.EqualTo(project));
+            Assert.That(
+                holder.ProjectService.CurrentProject.Value?.Uri?.LocalPath,
+                place == Place.WithoutAProject ? Is.Null : Is.EqualTo(project)
+            );
             Assert.That(CountModels(windows, scene), Is.EqualTo(1));
             AssertUnchanged(asking, before);
         });
@@ -47,7 +62,9 @@ public sealed class FilesOfSeveralWindowsTests
     // The question, the answer and the read of the file are one turn, so the window that is asked first gets it.
     [AvaloniaTest]
     public async Task Of_two_windows_asked_for_a_file_at_once_the_first_one_opens_it(
-        [Values] bool oldestFirst, [Values] bool haveProjects)
+        [Values] bool oldestFirst,
+        [Values] bool haveProjects
+    )
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
         (MainViewModel first, MainViewModel second) = oldestFirst ? (windows[0], windows[1]) : (windows[1], windows[0]);
@@ -67,8 +84,10 @@ public sealed class FilesOfSeveralWindowsTests
         await WaitUntilInFrontAsync(windows, first, scene);
         Assert.Multiple(() =>
         {
-            Assert.That(first.ProjectService.CurrentProject.Value?.Items.Count(item => IsAt(item, scene)),
-                haveProjects ? Is.EqualTo(1) : Is.Null);
+            Assert.That(
+                first.ProjectService.CurrentProject.Value?.Items.Count(item => IsAt(item, scene)),
+                haveProjects ? Is.EqualTo(1) : Is.Null
+            );
             Assert.That(CountModels(windows, scene), Is.EqualTo(1));
             AssertUnchanged(second, before);
         });
@@ -80,7 +99,8 @@ public sealed class FilesOfSeveralWindowsTests
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.WriteProject("other"));
-        string background = TwoMainWindows.WriteProject("background"), shown = TwoMainWindows.WriteProject("shown");
+        string background = TwoMainWindows.WriteProject("background"),
+            shown = TwoMainWindows.WriteProject("shown");
         await TwoMainWindows.OpenProjectAsync(windows.Second, background);
         ProjectSession active = await TwoMainWindows.OpenProjectAsync(windows.Second, shown);
         string free = SceneOf(TwoMainWindows.WriteProject("free"));
@@ -94,8 +114,11 @@ public sealed class FilesOfSeveralWindowsTests
         // One of a project in the background is shown in that project, as in a single window.
         windows.Second.MenuBar.OpenFileCore(SceneOf(background));
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => windows.Second.ProjectService.CurrentTransition is null && ShownFile(windows.Second) == SceneOf(background),
-            message: "The project of the scene was not shown.");
+            () =>
+                windows.Second.ProjectService.CurrentTransition is null
+                && ShownFile(windows.Second) == SceneOf(background),
+            message: "The project of the scene was not shown."
+        );
         Assert.That(active.Project.Items, Has.Count.EqualTo(2), "Nothing was added to the project shown before.");
 
         Assert.That(requests, Is.Empty);
@@ -117,7 +140,10 @@ public sealed class FilesOfSeveralWindowsTests
         await TwoMainWindows.OpenProjectAsync(windows.First, project);
         // In the folder of the project, which does not have it.
         string scene = Path.Combine(Path.GetDirectoryName(project)!, "beside", "beside.scene");
-        CoreSerializer.StoreToUri(new Scene(64, 64, "beside") { Uri = UriHelper.CreateFromPath(scene) }, UriHelper.CreateFromPath(scene));
+        CoreSerializer.StoreToUri(
+            new Scene(64, 64, "beside") { Uri = UriHelper.CreateFromPath(scene) },
+            UriHelper.CreateFromPath(scene)
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         using (IDisposable? mutation = windows.First.EditorService.ActiveWorkspace.Value.TryBeginWorktreeMutation())
@@ -188,21 +214,29 @@ public sealed class FilesOfSeveralWindowsTests
         return Path.Combine(Path.GetDirectoryName(project)!, name, $"{name}.scene");
     }
 
-    private static bool IsAt(CoreObject? item, string file) => item?.Uri is { IsFile: true } uri && uri.LocalPath == file;
+    private static bool IsAt(CoreObject? item, string file) =>
+        item?.Uri is { IsFile: true } uri && uri.LocalPath == file;
 
-    private static string? ShownFile(MainViewModel window)
-        => window.EditorService.SelectedTabItem.Value?.Context.Value?.Object.Uri?.LocalPath;
+    private static string? ShownFile(MainViewModel window) =>
+        window.EditorService.SelectedTabItem.Value?.Context.Value?.Object.Uri?.LocalPath;
 
-    private static Task WaitUntilInFrontAsync(ShownMainWindows windows, MainViewModel window, string scene)
-        => HeadlessTestHelpers.WaitUntilAsync(
-            () => ReferenceEquals(windows.Runtime.LastUsedWindow, window) && ShownFile(window) == scene, s_timeout,
-            $"The window does not show {scene} in front.");
+    private static Task WaitUntilInFrontAsync(ShownMainWindows windows, MainViewModel window, string scene) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => ReferenceEquals(windows.Runtime.LastUsedWindow, window) && ShownFile(window) == scene,
+            s_timeout,
+            $"The window does not show {scene} in front."
+        );
 
     // In the projects and in the tabs of all windows, also in those put aside.
-    private static int CountModels(ShownMainWindows windows, string scene)
-        => new[] { windows[0], windows[1] }
-            .SelectMany(window => window.ProjectService.Sessions.Sessions.SelectMany(session => session.Project.Items)
-                .Concat(window.EditorService.AllTabItems.Select(tab => tab.Context.Value?.Object).OfType<CoreObject>()))
+    private static int CountModels(ShownMainWindows windows, string scene) =>
+        new[] { windows[0], windows[1] }
+            .SelectMany(window =>
+                window
+                    .ProjectService.Sessions.Sessions.SelectMany(session => session.Project.Items)
+                    .Concat(
+                        window.EditorService.AllTabItems.Select(tab => tab.Context.Value?.Object).OfType<CoreObject>()
+                    )
+            )
             .Distinct(ReferenceEqualityComparer.Instance)
             .Count(item => IsAt((CoreObject?)item, scene));
 
@@ -226,7 +260,13 @@ public sealed class FilesOfSeveralWindowsTests
         public ValueTask DisposeAsync() => new(CompleteAsync());
     }
 
-    private sealed record State(ProjectSession[] Sessions, ProjectItem[] Items, EditorTabItem[] Tabs, EditorTabItem? Shown, byte[]? File)
+    private sealed record State(
+        ProjectSession[] Sessions,
+        ProjectItem[] Items,
+        EditorTabItem[] Tabs,
+        EditorTabItem? Shown,
+        byte[]? File
+    )
     {
         public static State Of(MainViewModel window)
         {
@@ -236,7 +276,8 @@ public sealed class FilesOfSeveralWindowsTests
                 project is null ? [] : [.. project.Items],
                 [.. window.EditorService.TabItems],
                 window.EditorService.SelectedTabItem.Value,
-                project is null ? null : System.IO.File.ReadAllBytes(project.Uri!.LocalPath));
+                project is null ? null : System.IO.File.ReadAllBytes(project.Uri!.LocalPath)
+            );
         }
     }
 }

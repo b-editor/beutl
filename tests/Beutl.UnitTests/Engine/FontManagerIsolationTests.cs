@@ -50,8 +50,8 @@ public class FontManagerIsolationTests
         using var resource = block.ToResource(context);
         resource.Measure(new Size(300, 200));
         TextElements elements = resource.GetTextElements();
-        FormattedText? vertical = mode == WritingMode.VerticalRl
-            ? resource.GetVerticalLayout().Columns[0].Runs[0].Text : null;
+        FormattedText? vertical =
+            mode == WritingMode.VerticalRl ? resource.GetVerticalLayout().Columns[0].Runs[0].Text : null;
         int version = resource.Version;
 
         Assert.That(second.Revision, Is.EqualTo(first.Revision));
@@ -67,8 +67,8 @@ public class FontManagerIsolationTests
             Assert.That(vertical?.IsDisposed ?? true, Is.True);
         });
         foreach (Span<FormattedText> line in resource.GetTextElements().Lines)
-            foreach (FormattedText text in line)
-                Assert.That(text.Fonts, Is.SameAs(second));
+        foreach (FormattedText text in line)
+            Assert.That(text.Fonts, Is.SameAs(second));
         if (mode == WritingMode.VerticalRl)
             Assert.That(resource.GetVerticalLayout().Columns[0].Runs[0].Text.Fonts, Is.SameAs(second));
     }
@@ -101,8 +101,11 @@ public class FontManagerIsolationTests
         try
         {
             string directory = Directory.CreateDirectory(Path.Combine(root, "resources", "fonts")).FullName;
-            using (Stream input = typeof(FontManagerIsolationTests).Assembly
-                       .GetManifestResourceStream("Beutl.UnitTests.Assets.Font.BeutlTestVariable.ttf")!)
+            using (
+                Stream input = typeof(FontManagerIsolationTests).Assembly.GetManifestResourceStream(
+                    "Beutl.UnitTests.Assets.Font.BeutlTestVariable.ttf"
+                )!
+            )
             using (Stream output = File.Create(Path.Combine(directory, "font.ttf")))
                 input.CopyTo(output);
             var project = new Project { Uri = new Uri(Path.Combine(root, "project.bep")) };

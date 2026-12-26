@@ -31,14 +31,19 @@ public class FileBrowserAutoSaveTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         bool wroteOnUi = false;
-        using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step != StorageWriteStep.Replace || path != uri.LocalPath) return;
-            wroteOnUi |= Dispatcher.UIThread.CheckAccess();
-            started.TrySetResult();
-            if (!wroteOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
-            if (fail) throw new IOException("Injected background write failure");
-        });
+        using var faults = StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step != StorageWriteStep.Replace || path != uri.LocalPath)
+                    return;
+                wroteOnUi |= Dispatcher.UIThread.CheckAccess();
+                started.TrySetResult();
+                if (!wroteOnUi && !release.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException();
+                if (fail)
+                    throw new IOException("Injected background write failure");
+            }
+        );
         element.Name.Value = "Snapshot";
         Action write = CoreSerializer.PrepareStoreToUri(element, new HashSet<string>());
         Task saving = Task.Run(write);
@@ -51,7 +56,11 @@ public class FileBrowserAutoSaveTests
             release.Set();
             if (fail)
             {
-                try { await saving; Assert.Fail("The injected failure must be reported."); }
+                try
+                {
+                    await saving;
+                    Assert.Fail("The injected failure must be reported.");
+                }
                 catch (IOException) { }
                 Assert.That(File.ReadAllText(uri.LocalPath), Is.EqualTo(before));
             }
@@ -66,7 +75,11 @@ public class FileBrowserAutoSaveTests
         finally
         {
             release.Set();
-            try { await saving; } catch (IOException) when (fail) { }
+            try
+            {
+                await saving;
+            }
+            catch (IOException) when (fail) { }
         }
     }
 
@@ -80,17 +93,24 @@ public class FileBrowserAutoSaveTests
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(assets, "keep.txt"), "keep");
         string image = Path.Combine(directory, "image.png");
-        File.WriteAllBytes(image, Convert.FromBase64String(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+iWZkAAAAASUVORK5CYII="));
+        File.WriteAllBytes(
+            image,
+            Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+iWZkAAAAASUVORK5CYII="
+            )
+        );
         var context = TestShell.CreateEditorContextMock();
-        context.Setup(x => x.GetService(typeof(Scene)))
+        context
+            .Setup(x => x.GetService(typeof(Scene)))
             .Returns(new Scene { Uri = new Uri(Path.Combine(root, "main.scene")) });
         var browser = new FileBrowserTabViewModel(context.Object);
         try
         {
             await HeadlessTestHelpers.WaitUntilAsync(() => browser.MediaFileItems.Any(item => item.FullPath == image));
             Directory.Move(directory, Path.Combine(scratch, "moved"));
-            await HeadlessTestHelpers.WaitUntilAsync(() => !browser.IsLoadingMediaFiles.Value && browser.MediaFileItems.Count == 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !browser.IsLoadingMediaFiles.Value && browser.MediaFileItems.Count == 0
+            );
         }
         finally
         {
@@ -118,9 +138,13 @@ public class FileBrowserAutoSaveTests
             await HeadlessTestHelpers.WaitUntilAsync(() => browser.Items.Count == 0);
 
             Directory.CreateDirectory(original);
-            await HeadlessTestHelpers.WaitUntilAsync(() => browser.Items.Any(x => x.FullPath == original && x.IsDirectory));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                browser.Items.Any(x => x.FullPath == original && x.IsDirectory)
+            );
             Directory.Move(original, renamed);
-            await HeadlessTestHelpers.WaitUntilAsync(() => browser.Items.Count == 1 && browser.Items[0].FullPath == renamed);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                browser.Items.Count == 1 && browser.Items[0].FullPath == renamed
+            );
             Directory.Delete(renamed);
             await HeadlessTestHelpers.WaitUntilAsync(() => browser.Items.Count == 0);
         }
@@ -145,7 +169,7 @@ public class FileBrowserAutoSaveTests
         {
             Content = new FileBrowserTabView { DataContext = browser },
             Width = 480,
-            Height = 400
+            Height = 400,
         };
         try
         {
@@ -194,7 +218,7 @@ public class FileBrowserAutoSaveTests
         {
             Content = new FileBrowserTabView { DataContext = browser },
             Width = 480,
-            Height = 400
+            Height = 400,
         };
         try
         {
@@ -233,22 +257,28 @@ public class FileBrowserAutoSaveTests
     [TestCase(FileBrowserViewMode.Tree, false)]
     [TestCase(FileBrowserViewMode.List, true)]
     public async Task Opening_or_refreshing_during_an_atomic_save_does_not_leave_temporary_items(
-        FileBrowserViewMode mode, bool home)
+        FileBrowserViewMode mode,
+        bool home
+    )
     {
         string root = Path.Combine(Path.GetTempPath(), $"beutl-browser-saving-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
         string[] documents = ["project.bep", "main.scene", "clip.belm"];
         string[] visibleNames =
         [
-            .. documents, "notes.tmp", "clip.belm.backup.tmp",
+            .. documents,
+            "notes.tmp",
+            "clip.belm.backup.tmp",
             "clip.belm. 0123456789abcdef0123456789abcdef.tmp",
-            "clip.belm.0123456789abcdef0123456789abcdef .tmp"
+            "clip.belm.0123456789abcdef0123456789abcdef .tmp",
         ];
         foreach (string name in visibleNames)
             File.WriteAllText(Path.Combine(root, name), "{}");
 
         // Pause each atomic save between writing its temporary file and replacing the document.
-        string[] temporaryPaths = documents.Select(name => Path.Combine(root, $"{name}.{Guid.NewGuid():N}.tmp")).ToArray();
+        string[] temporaryPaths = documents
+            .Select(name => Path.Combine(root, $"{name}.{Guid.NewGuid():N}.tmp"))
+            .ToArray();
         foreach (string path in temporaryPaths)
             File.WriteAllText(path, "{}");
 
@@ -260,14 +290,17 @@ public class FileBrowserAutoSaveTests
         {
             Content = new FileBrowserTabView { DataContext = browser },
             Width = 480,
-            Height = 600
+            Height = 600,
         };
         try
         {
             browser.ViewMode.Value = mode;
-            if (!home) browser.RootPath.Value = root;
-            var items = home ? browser.ProjectDirectoryItems
-                : mode == FileBrowserViewMode.Tree ? browser.TreeRootItems : browser.Items;
+            if (!home)
+                browser.RootPath.Value = root;
+            var items =
+                home ? browser.ProjectDirectoryItems
+                : mode == FileBrowserViewMode.Tree ? browser.TreeRootItems
+                : browser.Items;
             window.Show();
             HeadlessTestHelpers.Render();
             Assert.That(items.Select(x => x.Name.Value), Is.EquivalentTo(visibleNames));
@@ -304,7 +337,7 @@ public class FileBrowserAutoSaveTests
         {
             Uri = new Uri(Path.Combine(root, "clip.belm")),
             Name = { Value = "Clip" },
-            Length = { Value = MediaTime.FromSeconds(3) }
+            Length = { Value = MediaTime.FromSeconds(3) },
         };
         scene.Children.Add(element);
         using var autoSave = new AutoSaveService();
@@ -316,7 +349,12 @@ public class FileBrowserAutoSaveTests
         context.Setup(x => x.GetService(typeof(Scene))).Returns(scene);
         var browser = new FileBrowserTabViewModel(context.Object);
         var view = new FileBrowserTabView { DataContext = browser };
-        var window = new Window { Content = view, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 600,
+        };
         bool favoriteAdded = false;
         try
         {
@@ -329,7 +367,8 @@ public class FileBrowserAutoSaveTests
             int resets = 0;
             browser.Items.CollectionChanged += (_, e) =>
             {
-                if (e.Action == NotifyCollectionChangedAction.Reset) resets++;
+                if (e.Action == NotifyCollectionChangedAction.Reset)
+                    resets++;
             };
 
             for (int i = 0; i < 3; i++)
@@ -368,7 +407,8 @@ public class FileBrowserAutoSaveTests
         }
         finally
         {
-            if (favoriteAdded) browser.ToggleFavorite(element.Uri!.LocalPath);
+            if (favoriteAdded)
+                browser.ToggleFavorite(element.Uri!.LocalPath);
             window.Close();
             browser.Dispose();
             Directory.Delete(root, recursive: true);

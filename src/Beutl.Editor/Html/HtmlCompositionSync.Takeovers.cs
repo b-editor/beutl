@@ -33,7 +33,10 @@ internal sealed partial class HtmlCompositionSync
     /// The start tags before it and after it, by the id of the clip: the one of the clip, and those of the clips that got another z-index with it, so that the
     /// page goes on painting them in the order of the timeline.
     /// </param>
-    private sealed record Takeover(ClipPlace PlaceBefore, IReadOnlyDictionary<string, (string Before, string After)> Tags);
+    private sealed record Takeover(
+        ClipPlace PlaceBefore,
+        IReadOnlyDictionary<string, (string Before, string After)> Tags
+    );
 
     // An element of the composition has come into the scene or left it, so that a clip can have another one now. The next write looks at that.
     private void NoteChangedElements(string path, Element element, bool isGone)
@@ -71,11 +74,16 @@ internal sealed partial class HtmlCompositionSync
         Placement placement,
         HtmlCompositionPlan plan,
         List<HtmlCompositionElements.TiedElement> tied,
-        Dictionary<string, DirtyKinds> dirty)
+        Dictionary<string, DirtyKinds> dirty
+    )
     {
         var takeovers = new List<(string ClipId, Guid Element)>();
         // Elements that were put back to what the files of the scene hold are brought to the file of the composition.
-        if (!placement.HasChangedElements || placement.ReadAnyway || !_places.TryGetValue(placement.Path, out Dictionary<string, ClipPlace>? places))
+        if (
+            !placement.HasChangedElements
+            || placement.ReadAnyway
+            || !_places.TryGetValue(placement.Path, out Dictionary<string, ClipPlace>? places)
+        )
         {
             return takeovers;
         }
@@ -83,15 +91,19 @@ internal sealed partial class HtmlCompositionSync
         int pageLayer = FindPageLayer(placement, tied);
         foreach ((HtmlPlannedElement item, Element? element) in Match(plan, tied))
         {
-            if (item is not { Role: HtmlElementRole.Clip, Clip: { } clip }
+            if (
+                item is not { Role: HtmlElementRole.Clip, Clip: { } clip }
                 || element is null
                 || !places.TryGetValue(item.ClipId, out ClipPlace? last)
-                || last.Element == element.Id.Value)
+                || last.Element == element.Id.Value
+            )
             {
                 continue;
             }
 
-            DirtyKinds kinds = clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? DirtyKinds.Media : DirtyKinds.None;
+            DirtyKinds kinds = clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio
+                ? DirtyKinds.Media
+                : DirtyKinds.None;
             if (!SameTime(element.Start.Value, last.Start))
             {
                 kinds |= DirtyKinds.Start;
@@ -121,7 +133,10 @@ internal sealed partial class HtmlCompositionSync
     // clip over before, and what the file said before that is what undo goes back to.
     private void RememberTakeovers(Placement placement, WrittenEdits written)
     {
-        (string ClipId, Guid Element)[] first = [.. written.Takeovers.Where(takeover => !_followers.ContainsKey(takeover))];
+        (string ClipId, Guid Element)[] first =
+        [
+            .. written.Takeovers.Where(takeover => !_followers.ContainsKey(takeover)),
+        ];
         if (first.Length == 0)
         {
             return;
@@ -132,16 +147,25 @@ internal sealed partial class HtmlCompositionSync
         foreach ((string ClipId, Guid Element) takeover in first)
         {
             Dictionary<string, (string Before, string After)> tags = before
-                .Where(tag => tag.Key == takeover.ClipId || (tag.Value != after[tag.Key] && !written.Dirty.ContainsKey(tag.Key)))
+                .Where(tag =>
+                    tag.Key == takeover.ClipId || (tag.Value != after[tag.Key] && !written.Dirty.ContainsKey(tag.Key))
+                )
                 .ToDictionary(tag => tag.Key, tag => (tag.Value, after[tag.Key]), StringComparer.Ordinal);
-            _followers[takeover] = new Follower(_followers.Count, new Takeover(_places[placement.Path][takeover.ClipId], tags));
+            _followers[takeover] = new Follower(
+                _followers.Count,
+                new Takeover(_places[placement.Path][takeover.ClipId], tags)
+            );
         }
     }
 
     // Remembers where the clips are, once their file was read or written. unsettled are the clips whose elements have something that the file does not say yet.
     private void RememberPlaces(Placement placement, HtmlCompositionPlan plan, IReadOnlyCollection<string> unsettled)
     {
-        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path));
+        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(
+            placement,
+            plan,
+            HtmlCompositionElements.Find(_scene, placement.Path)
+        );
         int pageLayer = FindPageLayer(placement, tied);
         Dictionary<string, ClipPlace>? before = _places.GetValueOrDefault(placement.Path);
         var places = new Dictionary<string, ClipPlace>(StringComparer.Ordinal);
@@ -154,9 +178,13 @@ internal sealed partial class HtmlCompositionSync
                 (string ClipId, Guid Element) key = (item.ClipId, element!.Id.Value);
                 Follower follower = _followers.GetValueOrDefault(key) ?? new Follower(_followers.Count);
                 // The plan has the sound of a video right after its picture. One whose picture was deleted goes on being the sound of that one.
-                _followers[key] = item.Role == HtmlElementRole.Audio && clipElement is not null
-                    ? follower with { Picture = clipElement.Id.Value }
-                    : follower;
+                _followers[key] =
+                    item.Role == HtmlElementRole.Audio && clipElement is not null
+                        ? follower with
+                        {
+                            Picture = clipElement.Id.Value,
+                        }
+                        : follower;
             }
 
             if (item.Role != HtmlElementRole.Clip)
@@ -168,7 +196,12 @@ internal sealed partial class HtmlCompositionSync
             ClipPlace? last = before?.GetValueOrDefault(item.ClipId);
             if (agrees)
             {
-                places[item.ClipId] = new ClipPlace(element!.Id.Value, element.Start.Value, element.Length.Value, element.ZIndex.Value - pageLayer);
+                places[item.ClipId] = new ClipPlace(
+                    element!.Id.Value,
+                    element.Start.Value,
+                    element.Length.Value,
+                    element.ZIndex.Value - pageLayer
+                );
             }
             else if (element is null || last is null)
             {
@@ -195,7 +228,9 @@ internal sealed partial class HtmlCompositionSync
             return
             [
                 .. _followers
-                    .Where(follower => follower.Value.Takeover is not null && placement.Undone.Contains(follower.Key.Element))
+                    .Where(follower =>
+                        follower.Value.Takeover is not null && placement.Undone.Contains(follower.Key.Element)
+                    )
                     .OrderByDescending(follower => follower.Value.Order)
                     .Select(follower => (follower.Key.ClipId, follower.Value.Takeover!)),
             ];
@@ -218,16 +253,23 @@ internal sealed partial class HtmlCompositionSync
         }
 
         return HtmlCompositionWriter.TakeBack(
-            text, takeovers.SelectMany(t => t.Takeover.Tags).ToLookup(tag => tag.Key, tag => tag.Value, StringComparer.Ordinal));
+            text,
+            takeovers
+                .SelectMany(t => t.Takeover.Tags)
+                .ToLookup(tag => tag.Key, tag => tag.Value, StringComparer.Ordinal)
+        );
     }
 
     // Whether the element is where the file puts its clip. A length that is only a guess says nothing, and any length agrees with it.
-    private static bool IsAt(Element element, HtmlPlannedElement item)
-        => SameTime(element.Start.Value, item.Start) && (item.LengthIsGuess || SameTime(element.Length.Value, item.Length));
+    private static bool IsAt(Element element, HtmlPlannedElement item) =>
+        SameTime(element.Start.Value, item.Start)
+        && (item.LengthIsGuess || SameTime(element.Length.Value, item.Length));
 
     // What the file asks for, with the element that each clip has, or null where it has none.
     private static IEnumerable<(HtmlPlannedElement Item, Element? Element)> Match(
-        HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
+        HtmlCompositionPlan plan,
+        List<HtmlCompositionElements.TiedElement> tied
+    )
     {
         var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
         foreach (HtmlPlannedElement item in plan.Elements)

@@ -46,11 +46,14 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task The_list_shows_an_editor_for_each_input_and_editing_the_number_changes_the_follower_in_one_step()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-editors", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-editors",
+            duration: MediaTime.FromSeconds(6)
+        );
         var holder = new SceneInputListHolder();
-        Element element = (await TestShell.AddElementAsync(editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         element.Name.Value = "Box";
         SceneInput numberInput = SceneInputOperations.Create(scene, [holder.Number], MediaTime.Zero);
         numberInput.Name.Value = "My Number";
@@ -78,7 +81,8 @@ public sealed class SceneInputListTests
                 Assert.That(item.Name, Is.EqualTo(input.Name.Value));
                 Assert.That(item.Editor, Is.Not.Null);
             });
-            PropertyEditor[] editors = row.GetVisualDescendants().OfType<PropertyEditor>()
+            PropertyEditor[] editors = row.GetVisualDescendants()
+                .OfType<PropertyEditor>()
                 .Where(control => ReferenceEquals(control.DataContext, item.Editor))
                 .ToArray();
             Assert.That(editors, Is.Not.Empty, $"The editor of {input.Name.Value} was not made.");
@@ -89,8 +93,12 @@ public sealed class SceneInputListTests
         SceneInputItemView colorRow = await RowOfAsync(host, colorInput);
         SceneInputItemView sizeRow = await RowOfAsync(host, sizeInput);
         SceneInputItemView imageRow = await RowOfAsync(host, imageInput);
-        NumberEditor<float> numberEditor = numberRow.GetVisualDescendants().OfType<NumberEditor<float>>()
-            .Single(control => ReferenceEquals(control.DataContext, ((SceneInputItemViewModel)numberRow.DataContext!).Editor));
+        NumberEditor<float> numberEditor = numberRow
+            .GetVisualDescendants()
+            .OfType<NumberEditor<float>>()
+            .Single(control =>
+                ReferenceEquals(control.DataContext, ((SceneInputItemViewModel)numberRow.DataContext!).Editor)
+            );
         Assert.Multiple(() =>
         {
             Assert.That(colorRow.GetVisualDescendants().OfType<ColorEditor>(), Is.Not.Empty);
@@ -117,11 +125,14 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task Creating_an_input_from_a_row_menu_appends_a_row_and_undo_and_redo_remove_and_restore_it()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-create", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-create",
+            duration: MediaTime.FromSeconds(6)
+        );
         var shape = new RectShape();
-        Element element = (await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput existing = SceneInputOperations.Create(scene, [shape.Width], MediaTime.Zero);
         SceneInputOperations.Link(existing, [shape.Width]);
         editor.HistoryManager.Commit("test setup");
@@ -133,9 +144,11 @@ public sealed class SceneInputListTests
 
         Control displayed = await ScrollToEditorAsync(propertyTab.View, shape.Opacity);
         FAMenuFlyout flyout = OpenMenu(MenuOf(displayed));
-        FAMenuFlyoutSubItem submenu = flyout.Items.OfType<FAMenuFlyoutSubItem>()
+        FAMenuFlyoutSubItem submenu = flyout
+            .Items.OfType<FAMenuFlyoutSubItem>()
             .Single(item => item.Name == "linkToSceneInputMenu");
-        FAMenuFlyoutItem newItem = submenu.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem newItem = submenu
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "newSceneInputItem");
         newItem.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
@@ -157,8 +170,14 @@ public sealed class SceneInputListTests
         Assert.Multiple(() =>
         {
             Assert.That(scene.Inputs, Is.EqualTo(new[] { existing }));
-            Assert.That(host.View.GetVisualDescendants().OfType<SceneInputItemView>()
-                .Any(row => row.DataContext is SceneInputItemViewModel item && ReferenceEquals(item.Input, created)), Is.False);
+            Assert.That(
+                host.View.GetVisualDescendants()
+                    .OfType<SceneInputItemView>()
+                    .Any(row =>
+                        row.DataContext is SceneInputItemViewModel item && ReferenceEquals(item.Input, created)
+                    ),
+                Is.False
+            );
         });
         await RowOfAsync(host, existing);
 
@@ -172,11 +191,14 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task Renaming_through_the_menu_updates_the_header_and_the_checked_item_and_an_empty_name_changes_nothing()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-rename", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-rename",
+            duration: MediaTime.FromSeconds(6)
+        );
         var shape = new RectShape { Opacity = { Value = 50 } };
-        Element element = (await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         element.Name.Value = "Source";
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         input.Name.Value = "Opacity Input";
@@ -210,11 +232,14 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task Deleting_through_the_menu_keeps_the_picture_and_a_locked_element_warns_without_deleting()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-delete", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-delete",
+            duration: MediaTime.FromSeconds(6)
+        );
         var shape = new RectShape();
-        Element element = (await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         element.Name.Value = "Locked Element";
         shape.Opacity.SetKeyFrameAnimation(Animation(0, 10, 1, 90));
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
@@ -235,9 +260,13 @@ public sealed class SceneInputListTests
         await DeleteThroughMenuAsync(host, input);
         await HeadlessTestHelpers.WaitUntilAsync(
             () => notifications.All.Any(notification => notification.Message.Contains("Locked Element")),
-            message: "The locked element warning was not shown.");
+            message: "The locked element warning was not shown."
+        );
         string expected = string.Format(
-            CultureInfo.CurrentCulture, MessageStrings.SceneInput_LockedConnections, "Locked Element");
+            CultureInfo.CurrentCulture,
+            MessageStrings.SceneInput_LockedConnections,
+            "Locked Element"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(notifications.All.Any(notification => notification.Message == expected), Is.True);
@@ -252,7 +281,8 @@ public sealed class SceneInputListTests
         await DeleteThroughMenuAsync(host, input);
         await HeadlessTestHelpers.WaitUntilAsync(
             () => !scene.Inputs.Contains(input),
-            message: "The input was not deleted.");
+            message: "The input was not deleted."
+        );
         float[] afterValues = [.. new[] { 0.0, 0.5, 1.0 }.Select(second => Evaluate(shape.Opacity, second))];
         Assert.Multiple(() =>
         {
@@ -272,11 +302,14 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task Dragging_the_second_handle_above_the_first_reorders_the_inputs_in_one_undo_step()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-move", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-move",
+            duration: MediaTime.FromSeconds(6)
+        );
         var holder = new SceneInputListHolder();
-        Element element = (await TestShell.AddElementAsync(editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput first = SceneInputOperations.Create(scene, [holder.Number], MediaTime.Zero);
         first.Name.Value = "First";
         SceneInputOperations.Link(first, [holder.Number]);
@@ -296,10 +329,12 @@ public sealed class SceneInputListTests
 
         Border firstHandle = firstRow.FindControl<Border>("dragBorder")!;
         Border secondHandle = secondRow.FindControl<Border>("dragBorder")!;
-        Point start = secondHandle.TranslatePoint(
-            new Point(secondHandle.Bounds.Width / 2, secondHandle.Bounds.Height / 2), host.Window)!.Value;
-        Point firstCenter = firstHandle.TranslatePoint(
-            new Point(firstHandle.Bounds.Width / 2, firstHandle.Bounds.Height / 2), host.Window)!.Value;
+        Point start = secondHandle
+            .TranslatePoint(new Point(secondHandle.Bounds.Width / 2, secondHandle.Bounds.Height / 2), host.Window)!
+            .Value;
+        Point firstCenter = firstHandle
+            .TranslatePoint(new Point(firstHandle.Bounds.Width / 2, firstHandle.Bounds.Height / 2), host.Window)!
+            .Value;
         TimelineTestHost.WaitForHitTest(host.Window, secondHandle, start);
         Point end = firstCenter - new Vector(0, 6);
         host.Window.MouseMove(start);
@@ -330,23 +365,40 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task The_connections_popup_lists_texts_unlinks_one_entry_and_selects_an_element_on_click()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-popup", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-popup",
+            duration: MediaTime.FromSeconds(6)
+        );
         var titleShape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.White) } };
         var titleBrush = (SolidColorBrush)titleShape.Fill.Value!;
-        Element titleElement = (await TestShell.AddElementAsync(
-            editor, () => titleShape, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 0)).Elements.Single();
+        Element titleElement = (
+            await TestShell.AddElementAsync(
+                editor,
+                () => titleShape,
+                MediaTime.Zero,
+                MediaTime.FromSeconds(5),
+                layer: 0
+            )
+        ).Elements.Single();
         titleElement.Name.Value = "Title";
         var pen = new Pen { Brush = { Value = new SolidColorBrush(Colors.Yellow) } };
         var frameBrush = (SolidColorBrush)pen.Brush.Value!;
         var frameShape = new RectShape { Pen = { Value = pen } };
-        Element frameElement = (await TestShell.AddElementAsync(
-            editor, () => frameShape, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 1)).Elements.Single();
+        Element frameElement = (
+            await TestShell.AddElementAsync(
+                editor,
+                () => frameShape,
+                MediaTime.Zero,
+                MediaTime.FromSeconds(5),
+                layer: 1
+            )
+        ).Elements.Single();
         frameElement.Name.Value = "Frame";
         var boxShape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Blue) } };
         var boxBrush = (SolidColorBrush)boxShape.Fill.Value!;
-        Element boxElement = (await TestShell.AddElementAsync(
-            editor, () => boxShape, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 2)).Elements.Single();
+        Element boxElement = (
+            await TestShell.AddElementAsync(editor, () => boxShape, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 2)
+        ).Elements.Single();
         boxElement.Name.Value = "Box";
 
         SceneInput colorInput = SceneInputOperations.Create(scene, [titleBrush.Color], MediaTime.Zero);
@@ -359,28 +411,41 @@ public sealed class SceneInputListTests
         using TabHost host = await TabHost.AttachAsync(project, scene, editor, width: 560, height: 1000);
         await RevealHostTests.UntilSettled(host.View);
         Popup popup = await OpenConnectionsPopupAsync(host, colorInput);
-        SceneInputConnectionsView connectionsView = popup.Child!.GetVisualDescendants()
-            .OfType<SceneInputConnectionsView>().Single();
+        SceneInputConnectionsView connectionsView = popup
+            .Child!.GetVisualDescendants()
+            .OfType<SceneInputConnectionsView>()
+            .Single();
         var connections = (SceneInputConnectionsViewModel)connectionsView.DataContext!;
         HeadlessTestHelpers.Render(3);
         string colorName = Property.GetLocalizedName(titleBrush.Color);
         string fillPath = $"{Property.GetLocalizedName(titleShape.Fill)} › {colorName}";
-        string penPath = $"{Property.GetLocalizedName(frameShape.Pen)} › {Property.GetLocalizedName(pen.Brush)} › {colorName}";
+        string penPath =
+            $"{Property.GetLocalizedName(frameShape.Pen)} › {Property.GetLocalizedName(pen.Brush)} › {colorName}";
         Assert.Multiple(() =>
         {
             Assert.That(popup.IsOpen, Is.True);
             Assert.That(connections.Name, Is.EqualTo("Title Color"));
-            Assert.That(connections.Entries.Select(entry => entry.ElementLabel), Is.EqualTo(new[] { "Title", "Frame", "Box" }));
-            Assert.That(connections.Entries.Select(entry => entry.PropertyPath), Is.EqualTo(new[] { fillPath, penPath, fillPath }));
+            Assert.That(
+                connections.Entries.Select(entry => entry.ElementLabel),
+                Is.EqualTo(new[] { "Title", "Frame", "Box" })
+            );
+            Assert.That(
+                connections.Entries.Select(entry => entry.PropertyPath),
+                Is.EqualTo(new[] { fillPath, penPath, fillPath })
+            );
             Assert.That(connections.IsEmpty.Value, Is.False);
-            Assert.That(connectionsView.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
-                Has.Some.EqualTo("Frame").And.Some.EqualTo(penPath));
+            Assert.That(
+                connectionsView.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                Has.Some.EqualTo("Frame").And.Some.EqualTo(penPath)
+            );
             Assert.That(connectionsView.GetVisualDescendants().OfType<ScrollViewer>(), Is.Not.Empty);
             Assert.That(connectionsView.Bounds.Width, Is.LessThanOrEqualTo(320.01));
         });
 
         SceneInputConnectionViewModel frameEntry = connections.Entries.Single(entry => entry.ElementLabel == "Frame");
-        Button unlinkButton = connectionsView.GetVisualDescendants().OfType<Button>()
+        Button unlinkButton = connectionsView
+            .GetVisualDescendants()
+            .OfType<Button>()
             .Single(button => button.Name == "unlinkButton" && ReferenceEquals(button.DataContext, frameEntry));
         frameElement.IsLocked.Value = true;
         HeadlessTestHelpers.Render(2);
@@ -416,26 +481,36 @@ public sealed class SceneInputListTests
 
         await RevealHostTests.UntilSettled(connectionsView);
         SceneInputConnectionViewModel titleEntry = connections.Entries.Single(entry => entry.ElementLabel == "Title");
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return connectionsView.GetVisualDescendants().OfType<Button>()
-                .Any(button => button.Name == "entryButton" && ReferenceEquals(button.DataContext, titleEntry));
-        }, message: "The remaining connection entry did not appear.");
-        Button entryButton = connectionsView.GetVisualDescendants().OfType<Button>()
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return connectionsView
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Any(button => button.Name == "entryButton" && ReferenceEquals(button.DataContext, titleEntry));
+            },
+            message: "The remaining connection entry did not appear."
+        );
+        Button entryButton = connectionsView
+            .GetVisualDescendants()
+            .OfType<Button>()
             .Single(button => button.Name == "entryButton" && ReferenceEquals(button.DataContext, titleEntry));
         HeadlessTestHelpers.Click(entryButton);
         await HeadlessTestHelpers.WaitUntilAsync(
             () => ReferenceEquals(editor.GetRequiredService<IEditorSelection>().SelectedObject.Value, titleElement),
-            message: "The click on the entry did not select the element.");
+            message: "The click on the entry did not select the element."
+        );
         Assert.That(popup.IsOpen, Is.False, "The popup stayed in front of the property it showed.");
     }
 
     [AvaloniaTest]
     public async Task A_connection_names_an_item_of_a_list_by_its_own_name_or_its_type()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-path", duration: MediaTime.FromSeconds(6));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-path",
+            duration: MediaTime.FromSeconds(6)
+        );
         var plain = new TranslateTransform();
         var named = new TranslateTransform { Name = { Value = "Slide" } };
         var shape = new RectShape { Transform = { Value = new TransformGroup { Children = { plain, named } } } };
@@ -454,23 +529,35 @@ public sealed class SceneInputListTests
         string x = Property.GetLocalizedName(plain.X);
         Assert.Multiple(() =>
         {
-            Assert.That(connections.Entries.Select(entry => entry.PropertyPath), Is.EqualTo(new[]
-            {
-                $"{transform} › {TypeDisplayHelpers.GetLocalizedName(typeof(TranslateTransform))} › {x}",
-                $"{transform} › Slide › {x}",
-                x,
-            }));
-            Assert.That(connections.Entries[^1].ElementLabel, Is.EqualTo("Other Input"), "Another input can follow this one.");
+            Assert.That(
+                connections.Entries.Select(entry => entry.PropertyPath),
+                Is.EqualTo(
+                    new[]
+                    {
+                        $"{transform} › {TypeDisplayHelpers.GetLocalizedName(typeof(TranslateTransform))} › {x}",
+                        $"{transform} › Slide › {x}",
+                        x,
+                    }
+                )
+            );
+            Assert.That(
+                connections.Entries[^1].ElementLabel,
+                Is.EqualTo("Other Input"),
+                "Another input can follow this one."
+            );
         });
     }
 
     [AvaloniaTest]
     public async Task Revealing_a_property_of_a_transition_opens_the_transition()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-transition", duration: MediaTime.FromSeconds(6));
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-transition",
+            duration: MediaTime.FromSeconds(6)
+        );
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         var transition = new DipToColorTransition();
         element.ExitTransition.Value = transition;
         SceneInput input = SceneInputOperations.Create(scene, [transition.Color], MediaTime.Zero);
@@ -487,8 +574,10 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task A_separated_input_keeps_its_name_and_commands_above_the_rows_of_its_properties()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-separated", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-separated",
+            duration: MediaTime.FromSeconds(6)
+        );
         var shape = new RectShape();
         await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5));
         SceneInput input = SceneInputOperations.Create(scene, [shape.Width, shape.Height], MediaTime.Zero);
@@ -499,43 +588,73 @@ public sealed class SceneInputListTests
         await RevealHostTests.UntilSettled(host.View);
 
         FAMenuFlyout flyout = await OpenRowMenuAsync(host, input);
-        flyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "separateComponentsItem")
+        flyout
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Name == "separateComponentsItem")
             .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
         SceneInputItemView row = await RowOfAsync(host, input);
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return row.GetVisualDescendants().OfType<PropertyEditorMenu>().Count(menu => menu.IsEffectivelyVisible) == 3;
-        }, message: "The input did not separate into a header and two rows.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return row.GetVisualDescendants().OfType<PropertyEditorMenu>().Count(menu => menu.IsEffectivelyVisible)
+                    == 3;
+            },
+            message: "The input did not separate into a header and two rows."
+        );
         HeadlessCapture.SaveIfRequested(host.Window, nameof(SceneInputListTests), "separated");
 
-        PropertyEditorMenu[] menus = [.. row.GetVisualDescendants().OfType<PropertyEditorMenu>().Where(menu => menu.IsEffectivelyVisible)];
-        bool[] hasCommands = [.. menus.Select(menu =>
-        {
-            FAMenuFlyout menuFlyout = OpenMenu(menu);
-            bool shows = menuFlyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "deleteSceneInputItem").IsVisible;
-            bool links = menuFlyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "linkToAnotherPropertyItem").IsVisible;
-            menuFlyout.Hide();
-            Assert.That(links, Is.False, "The value of an input does not link elsewhere.");
-            return shows;
-        })];
+        PropertyEditorMenu[] menus =
+        [
+            .. row.GetVisualDescendants().OfType<PropertyEditorMenu>().Where(menu => menu.IsEffectivelyVisible),
+        ];
+        bool[] hasCommands =
+        [
+            .. menus.Select(menu =>
+            {
+                FAMenuFlyout menuFlyout = OpenMenu(menu);
+                bool shows = menuFlyout
+                    .Items.OfType<FAMenuFlyoutItem>()
+                    .Single(item => item.Name == "deleteSceneInputItem")
+                    .IsVisible;
+                bool links = menuFlyout
+                    .Items.OfType<FAMenuFlyoutItem>()
+                    .Single(item => item.Name == "linkToAnotherPropertyItem")
+                    .IsVisible;
+                menuFlyout.Hide();
+                Assert.That(links, Is.False, "The value of an input does not link elsewhere.");
+                return shows;
+            }),
+        ];
         Assert.Multiple(() =>
         {
-            Assert.That(row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text),
-                Has.Some.EqualTo("Card Size"));
-            Assert.That(hasCommands, Is.EqualTo(new[] { true, false, false }), "The commands are on the input's own row.");
+            Assert.That(
+                row.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Where(text => text.IsEffectivelyVisible)
+                    .Select(text => text.Text),
+                Has.Some.EqualTo("Card Size")
+            );
+            Assert.That(
+                hasCommands,
+                Is.EqualTo(new[] { true, false, false }),
+                "The commands are on the input's own row."
+            );
         });
     }
 
     [AvaloniaTest]
     public async Task The_row_menu_has_the_input_commands_and_not_the_link_or_marker_items()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-menu", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-menu",
+            duration: MediaTime.FromSeconds(6)
+        );
         var holder = new SceneInputListHolder();
-        Element element = (await TestShell.AddElementAsync(editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [holder.Number], MediaTime.Zero);
         SceneInputOperations.Link(input, [holder.Number]);
         editor.HistoryManager.Commit("test setup");
@@ -543,21 +662,29 @@ public sealed class SceneInputListTests
         await RevealHostTests.UntilSettled(host.View);
         FAMenuFlyout flyout = await OpenRowMenuAsync(host, input);
 
-        FAMenuFlyoutItem connected = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem connected = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "showConnectedPropertiesItem");
-        FAMenuFlyoutItem rename = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem rename = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "renameSceneInputItem");
-        FAMenuFlyoutItem delete = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem delete = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "deleteSceneInputItem");
-        FAMenuFlyoutItem link = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem link = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "linkToAnotherPropertyItem");
-        FAMenuFlyoutSubItem sceneInputs = flyout.Items.OfType<FAMenuFlyoutSubItem>()
+        FAMenuFlyoutSubItem sceneInputs = flyout
+            .Items.OfType<FAMenuFlyoutSubItem>()
             .Single(item => item.Name == "linkToSceneInputMenu");
-        FAMenuFlyoutItem unlink = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem unlink = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "unlinkSceneInputItem");
-        FAMenuFlyoutItem addMarker = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem addMarker = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "addMarkerItem");
-        FAMenuFlyoutItem removeExpression = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem removeExpression = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "removeExpressionItem");
         Assert.Multiple(() =>
         {
@@ -577,11 +704,14 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task A_missing_holder_type_has_a_row_with_rename_and_delete_and_the_tab_stays_usable()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-missing", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-missing",
+            duration: MediaTime.FromSeconds(6)
+        );
         var shape = new RectShape();
-        Element element = (await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         SceneInputOperations.Link(input, [shape.Opacity]);
         input.Holder.Value = new FallbackEngineObject
@@ -594,9 +724,11 @@ public sealed class SceneInputListTests
         await RevealHostTests.UntilSettled(host.View);
         SceneInputItemView row = await RowOfAsync(host, input);
         var item = (SceneInputItemViewModel)row.DataContext!;
-        TextBlock nameText = row.GetVisualDescendants().OfType<TextBlock>()
+        TextBlock nameText = row.GetVisualDescendants()
+            .OfType<TextBlock>()
             .Single(text => text.Name == "fallbackNameText");
-        TextBlock messageText = row.GetVisualDescendants().OfType<TextBlock>()
+        TextBlock messageText = row.GetVisualDescendants()
+            .OfType<TextBlock>()
             .Single(text => text.Name == "fallbackMessageText");
         Assert.Multiple(() =>
         {
@@ -610,24 +742,27 @@ public sealed class SceneInputListTests
         HeadlessTestHelpers.Click(menuButton);
         HeadlessTestHelpers.Render(2);
         Assert.That(flyout.IsOpen, Is.True);
-        Assert.That(flyout.Items.OfType<FAMenuFlyoutItem>().Select(entry => entry.Text),
-            Is.EqualTo(new[] { Strings.Rename, Strings.Delete }));
+        Assert.That(
+            flyout.Items.OfType<FAMenuFlyoutItem>().Select(entry => entry.Text),
+            Is.EqualTo(new[] { Strings.Rename, Strings.Delete })
+        );
 
-        FAMenuFlyoutItem rename = flyout.Items.OfType<FAMenuFlyoutItem>()
-            .Single(entry => entry.Text == Strings.Rename);
+        FAMenuFlyoutItem rename = flyout.Items.OfType<FAMenuFlyoutItem>().Single(entry => entry.Text == Strings.Rename);
         rename.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
         await ConfirmRenameAsync(host, "Missing Renamed");
         Assert.That(input.Name.Value, Is.EqualTo("Missing Renamed"));
-        await HeadlessTestHelpers.WaitUntilAsync(() => nameText.Text == "Missing Renamed",
-            message: "The fallback name did not follow the rename.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => nameText.Text == "Missing Renamed",
+            message: "The fallback name did not follow the rename."
+        );
 
         flyout.ShowAt(menuButton);
         HeadlessTestHelpers.Render(2);
-        FAMenuFlyoutItem delete = flyout.Items.OfType<FAMenuFlyoutItem>()
-            .Single(entry => entry.Text == Strings.Delete);
+        FAMenuFlyoutItem delete = flyout.Items.OfType<FAMenuFlyoutItem>().Single(entry => entry.Text == Strings.Delete);
         delete.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
-        if (flyout.IsOpen) flyout.Hide();
+        if (flyout.IsOpen)
+            flyout.Hide();
         HeadlessTestHelpers.Settle();
         await RevealHostTests.UntilSettled(host.View);
         Assert.Multiple(() =>
@@ -654,11 +789,14 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task The_fields_above_still_wait_for_apply_and_discard_leaves_the_inputs_alone()
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-apply", duration: MediaTime.FromSeconds(6));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-list-apply",
+            duration: MediaTime.FromSeconds(6)
+        );
         var shape = new RectShape { Opacity = { Value = 50 } };
-        Element element = (await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         SceneInputOperations.Link(input, [shape.Opacity]);
         editor.HistoryManager.Commit("test setup");
@@ -733,17 +871,27 @@ public sealed class SceneInputListTests
     [AvaloniaTest]
     public async Task Captures_show_the_tab_menu_popup_empty_state_and_narrow_long_names_in_light_and_dark()
     {
-        foreach ((ThemeVariant theme, string name) in new[]
-                 {
-                     (ThemeVariant.Light, "light"),
-                     (ThemeVariant.Dark, "dark"),
-                 })
+        foreach (
+            (ThemeVariant theme, string name) in new[] { (ThemeVariant.Light, "light"), (ThemeVariant.Dark, "dark") }
+        )
         {
-            (Project project, Scene scene, EditViewModel editor) =
-                await TestShell.OpenNewSceneAsync($"scene-input-list-capture-{name}", duration: MediaTime.FromSeconds(6));
-            (SceneInput textInput, SceneInput colorInput, _, _, _) =
-                await AddCaptureContentAsync(editor, scene, longNames: false);
-            using TabHost host = await TabHost.AttachAsync(project, scene, editor, width: 560, height: 920, theme: theme);
+            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                $"scene-input-list-capture-{name}",
+                duration: MediaTime.FromSeconds(6)
+            );
+            (SceneInput textInput, SceneInput colorInput, _, _, _) = await AddCaptureContentAsync(
+                editor,
+                scene,
+                longNames: false
+            );
+            using TabHost host = await TabHost.AttachAsync(
+                project,
+                scene,
+                editor,
+                width: 560,
+                height: 920,
+                theme: theme
+            );
             await RevealHostTests.UntilSettled(host.View);
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(host.Window, nameof(SceneInputListTests), $"{name}-inputs");
@@ -757,7 +905,11 @@ public sealed class SceneInputListTests
 
             Popup connectionsPopup = await OpenConnectionsPopupAsync(host, colorInput);
             HeadlessTestHelpers.Render(3);
-            HeadlessCapture.SaveIfRequested(connectionsPopup.Child!, nameof(SceneInputListTests), $"{name}-connections");
+            HeadlessCapture.SaveIfRequested(
+                connectionsPopup.Child!,
+                nameof(SceneInputListTests),
+                $"{name}-connections"
+            );
             connectionsPopup.Close();
             HeadlessTestHelpers.Render(2);
 
@@ -767,25 +919,47 @@ public sealed class SceneInputListTests
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(host.Window, nameof(SceneInputListTests), $"{name}-empty");
 
-            (Project narrowProject, Scene narrowScene, EditViewModel narrowEditor) =
-                await TestShell.OpenNewSceneAsync($"scene-input-list-capture-narrow-{name}", duration: MediaTime.FromSeconds(6));
-            (SceneInput narrowText, _, _, _, _) = await AddCaptureContentAsync(narrowEditor, narrowScene, longNames: true);
+            (Project narrowProject, Scene narrowScene, EditViewModel narrowEditor) = await TestShell.OpenNewSceneAsync(
+                $"scene-input-list-capture-narrow-{name}",
+                duration: MediaTime.FromSeconds(6)
+            );
+            (SceneInput narrowText, _, _, _, _) = await AddCaptureContentAsync(
+                narrowEditor,
+                narrowScene,
+                longNames: true
+            );
             using TabHost narrowHost = await TabHost.AttachAsync(
-                narrowProject, narrowScene, narrowEditor, width: 220, height: 1100, theme: theme);
+                narrowProject,
+                narrowScene,
+                narrowEditor,
+                width: 220,
+                height: 1100,
+                theme: theme
+            );
             await RevealHostTests.UntilSettled(narrowHost.View);
             await RowOfAsync(narrowHost, narrowText);
             HeadlessTestHelpers.Render(3);
-            HeadlessCapture.SaveIfRequested(narrowHost.Window, nameof(SceneInputListTests), $"{name}-narrow-long-names");
+            HeadlessCapture.SaveIfRequested(
+                narrowHost.Window,
+                nameof(SceneInputListTests),
+                $"{name}-narrow-long-names"
+            );
         }
     }
 
-    private static async Task<(SceneInput Text, SceneInput Color, SceneInput Size, SceneInput Number, SceneInputListHolder Holder)>
-        AddCaptureContentAsync(EditViewModel editor, Scene scene, bool longNames)
+    private static async Task<(
+        SceneInput Text,
+        SceneInput Color,
+        SceneInput Size,
+        SceneInput Number,
+        SceneInputListHolder Holder
+    )> AddCaptureContentAsync(EditViewModel editor, Scene scene, bool longNames)
     {
         var holder = new SceneInputListHolder();
         holder.Number.SetKeyFrameAnimation(Animation(0, 10, 1, 90));
-        Element titleElement = (await TestShell.AddElementAsync(
-            editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 0)).Elements.Single();
+        Element titleElement = (
+            await TestShell.AddElementAsync(editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 0)
+        ).Elements.Single();
         titleElement.Name.Value = "Title";
         var titleShape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.White) } };
         var titleBrush = (SolidColorBrush)titleShape.Fill.Value!;
@@ -794,17 +968,26 @@ public sealed class SceneInputListTests
         var pen = new Pen { Brush = { Value = new SolidColorBrush(Colors.Yellow) } };
         var frameBrush = (SolidColorBrush)pen.Brush.Value!;
         var frameShape = new RectShape { Pen = { Value = pen } };
-        Element frameElement = (await TestShell.AddElementAsync(
-            editor, () => frameShape, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 1)).Elements.Single();
+        Element frameElement = (
+            await TestShell.AddElementAsync(
+                editor,
+                () => frameShape,
+                MediaTime.Zero,
+                MediaTime.FromSeconds(5),
+                layer: 1
+            )
+        ).Elements.Single();
         frameElement.Name.Value = "Frame";
 
         var boxShape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Blue) } };
         var boxBrush = (SolidColorBrush)boxShape.Fill.Value!;
-        Element boxElement = (await TestShell.AddElementAsync(
-            editor, () => boxShape, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 2)).Elements.Single();
+        Element boxElement = (
+            await TestShell.AddElementAsync(editor, () => boxShape, MediaTime.Zero, MediaTime.FromSeconds(5), layer: 2)
+        ).Elements.Single();
         boxElement.Name.Value = "Box";
 
-        string Suffix(string name) => longNames ? $"{name} With A Very Long Input Name That Wraps In The Narrow Tab" : name;
+        string Suffix(string name) =>
+            longNames ? $"{name} With A Very Long Input Name That Wraps In The Narrow Tab" : name;
         SceneInput textInput = SceneInputOperations.Create(scene, [holder.Text], MediaTime.Zero);
         textInput.Name.Value = Suffix("Title Text");
         SceneInputOperations.Link(textInput, [holder.Text]);
@@ -825,10 +1008,13 @@ public sealed class SceneInputListTests
 
     private static void AssertEditorHeader(TabHost host, SceneInput input, string expected)
     {
-        SceneInputItemView row = host.View.GetVisualDescendants().OfType<SceneInputItemView>()
+        SceneInputItemView row = host
+            .View.GetVisualDescendants()
+            .OfType<SceneInputItemView>()
             .Single(view => view.DataContext is SceneInputItemViewModel item && ReferenceEquals(item.Input, input));
         var item = (SceneInputItemViewModel)row.DataContext!;
-        PropertyEditor[] editors = row.GetVisualDescendants().OfType<PropertyEditor>()
+        PropertyEditor[] editors = row.GetVisualDescendants()
+            .OfType<PropertyEditor>()
             .Where(control => ReferenceEquals(control.DataContext, item.Editor))
             .ToArray();
         Assert.That(editors, Is.Not.Empty);
@@ -837,19 +1023,34 @@ public sealed class SceneInputListTests
 
     private static async Task WaitUntilHeaderAsync(TabHost host, SceneInput input, string expected)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            SceneInputItemView? row = host.View.GetVisualDescendants().OfType<SceneInputItemView>()
-                .FirstOrDefault(view => view.DataContext is SceneInputItemViewModel item && ReferenceEquals(item.Input, input));
-            if (row?.DataContext is not SceneInputItemViewModel viewModel) return false;
-            return row.GetVisualDescendants().OfType<PropertyEditor>()
-                .Any(control => ReferenceEquals(control.DataContext, viewModel.Editor) && control.Header == expected);
-        }, message: $"The header did not become {expected}.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                SceneInputItemView? row = host
+                    .View.GetVisualDescendants()
+                    .OfType<SceneInputItemView>()
+                    .FirstOrDefault(view =>
+                        view.DataContext is SceneInputItemViewModel item && ReferenceEquals(item.Input, input)
+                    );
+                if (row?.DataContext is not SceneInputItemViewModel viewModel)
+                    return false;
+                return row.GetVisualDescendants()
+                    .OfType<PropertyEditor>()
+                    .Any(control =>
+                        ReferenceEquals(control.DataContext, viewModel.Editor) && control.Header == expected
+                    );
+            },
+            message: $"The header did not become {expected}."
+        );
     }
 
     private static async Task AssertCheckedLinkedItemAsync(
-        PropertyTabHost propertyTab, IProperty property, SceneInput input, string expectedName)
+        PropertyTabHost propertyTab,
+        IProperty property,
+        SceneInput input,
+        string expectedName
+    )
     {
         Control displayed = await ScrollToEditorAsync(propertyTab.View, property);
         PropertyEditorMenu menu = MenuOf(displayed);
@@ -857,9 +1058,11 @@ public sealed class SceneInputListTests
         var flyout = (FAMenuFlyout)button.ContextFlyout!;
         flyout.ShowAt(button);
         HeadlessTestHelpers.Render(2);
-        FAMenuFlyoutSubItem submenu = flyout.Items.OfType<FAMenuFlyoutSubItem>()
+        FAMenuFlyoutSubItem submenu = flyout
+            .Items.OfType<FAMenuFlyoutSubItem>()
             .Single(item => item.Name == "linkToSceneInputMenu");
-        FARadioMenuFlyoutItem item = submenu.Items.OfType<FARadioMenuFlyoutItem>()
+        FARadioMenuFlyoutItem item = submenu
+            .Items.OfType<FARadioMenuFlyoutItem>()
             .Single(candidate => ReferenceEquals(candidate.Tag, input));
         Assert.Multiple(() =>
         {
@@ -873,7 +1076,8 @@ public sealed class SceneInputListTests
     private static async Task RenameThroughMenuAsync(TabHost host, SceneInput input, string? text)
     {
         FAMenuFlyout flyout = await OpenRowMenuAsync(host, input);
-        FAMenuFlyoutItem rename = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem rename = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "renameSceneInputItem");
         rename.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
@@ -883,12 +1087,17 @@ public sealed class SceneInputListTests
     private static async Task ConfirmRenameAsync(TabHost host, string text)
     {
         Popup? popup = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            popup = host.Window.OpenedPopups.FirstOrDefault(open => open.IsOpen && open.Child is FAPickerFlyoutPresenter);
-            return popup is not null;
-        }, message: "The rename flyout did not open.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                popup = host.Window.OpenedPopups.FirstOrDefault(open =>
+                    open.IsOpen && open.Child is FAPickerFlyoutPresenter
+                );
+                return popup is not null;
+            },
+            message: "The rename flyout did not open."
+        );
         TextBox box = popup!.Child!.GetVisualDescendants().OfType<TextBox>().Single();
         box.Text = text;
         box.Focus();
@@ -897,17 +1106,20 @@ public sealed class SceneInputListTests
         topLevel.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         topLevel.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         HeadlessTestHelpers.Settle();
-        if (popup.IsOpen) popup.Close();
+        if (popup.IsOpen)
+            popup.Close();
         HeadlessTestHelpers.Render(2);
     }
 
     private static async Task DeleteThroughMenuAsync(TabHost host, SceneInput input)
     {
         FAMenuFlyout flyout = await OpenRowMenuAsync(host, input);
-        FAMenuFlyoutItem delete = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem delete = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "deleteSceneInputItem");
         delete.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
-        if (flyout.IsOpen) flyout.Hide();
+        if (flyout.IsOpen)
+            flyout.Hide();
         HeadlessTestHelpers.Settle();
     }
 
@@ -920,61 +1132,80 @@ public sealed class SceneInputListTests
     private static async Task<Popup> OpenConnectionsPopupAsync(TabHost host, SceneInput input)
     {
         FAMenuFlyout flyout = await OpenRowMenuAsync(host, input);
-        FAMenuFlyoutItem connected = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem connected = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "showConnectedPropertiesItem");
         connected.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
         Popup? popup = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            popup = host.Window.OpenedPopups.FirstOrDefault(open =>
-                open.IsOpen
-                && open.Child?.GetVisualDescendants().OfType<SceneInputConnectionsView>().Any() == true);
-            return popup is not null;
-        }, message: "The connections popup did not open.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                popup = host.Window.OpenedPopups.FirstOrDefault(open =>
+                    open.IsOpen && open.Child?.GetVisualDescendants().OfType<SceneInputConnectionsView>().Any() == true
+                );
+                return popup is not null;
+            },
+            message: "The connections popup did not open."
+        );
         return popup!;
     }
 
     private static async Task<SceneInputItemView> RowOfAsync(TabHost host, SceneInput input)
     {
         SceneInputItemView? row = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            row = host.View.GetVisualDescendants().OfType<SceneInputItemView>()
-                .FirstOrDefault(view => view.DataContext is SceneInputItemViewModel item
-                    && ReferenceEquals(item.Input, input)
-                    && view.IsEffectivelyVisible
-                    && view.Bounds.Width > 0);
-            return row is not null;
-        }, message: $"The row of {input.Name.Value} did not appear.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                row = host
+                    .View.GetVisualDescendants()
+                    .OfType<SceneInputItemView>()
+                    .FirstOrDefault(view =>
+                        view.DataContext is SceneInputItemViewModel item
+                        && ReferenceEquals(item.Input, input)
+                        && view.IsEffectivelyVisible
+                        && view.Bounds.Width > 0
+                    );
+                return row is not null;
+            },
+            message: $"The row of {input.Name.Value} did not appear."
+        );
         row!.BringIntoView();
         HeadlessTestHelpers.Render(3);
         return row;
     }
 
-    private static float Evaluate(IProperty property, double seconds)
-        => property is IExpressionProperty<float> typed
+    private static float Evaluate(IProperty property, double seconds) =>
+        property is IExpressionProperty<float> typed
             ? typed.Evaluate(new EvaluationContext(MediaTime.FromSeconds(seconds)))
             : (float)property.Value!;
 
     private static KeyFrameAnimation<float> Animation(
-        double firstSeconds, float first, double secondSeconds, float second)
+        double firstSeconds,
+        float first,
+        double secondSeconds,
+        float second
+    )
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(firstSeconds) },
-            Value = { Value = first },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(secondSeconds) },
-            Value = { Value = second },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(firstSeconds) },
+                Value = { Value = first },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(secondSeconds) },
+                Value = { Value = second },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         return animation;
     }
 
@@ -1003,8 +1234,13 @@ public sealed class SceneInputListTests
     private sealed class TabHost : IDisposable
     {
         private TabHost(
-            Project project, Scene scene, EditViewModel editor, Window window,
-            SceneSettingsTabViewModel tab, SceneSettingsTabView view)
+            Project project,
+            Scene scene,
+            EditViewModel editor,
+            Window window,
+            SceneSettingsTabViewModel tab,
+            SceneSettingsTabView view
+        )
         {
             Project = project;
             Scene = scene;
@@ -1022,8 +1258,13 @@ public sealed class SceneInputListTests
         public SceneSettingsTabView View { get; }
 
         public static async Task<TabHost> AttachAsync(
-            Project project, Scene scene, EditViewModel editor,
-            int width = 560, int height = 1000, ThemeVariant? theme = null)
+            Project project,
+            Scene scene,
+            EditViewModel editor,
+            int width = 560,
+            int height = 1000,
+            ThemeVariant? theme = null
+        )
         {
             var tab = new SceneSettingsTabViewModel(editor);
             var view = new SceneSettingsTabView { DataContext = tab };

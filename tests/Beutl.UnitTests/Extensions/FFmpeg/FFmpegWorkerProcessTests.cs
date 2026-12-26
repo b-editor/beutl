@@ -12,9 +12,14 @@ public class FFmpegWorkerProcessTests
     [TestCase(true)]
     public async Task FailedStartup_ReleasesProcessAndLogPumpWithoutApplyingGenericCooldown(bool canceled)
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Uses a POSIX worker fixture.");
-        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var cooldown = typeof(FFmpegLibraryState).GetField("s_missingSinceTicks", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Uses a POSIX worker fixture.");
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var cooldown = typeof(FFmpegLibraryState).GetField(
+            "s_missingSinceTicks",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic
+        )!;
         object? previousCooldown = cooldown.GetValue(null);
         using var cancellation = new CancellationTokenSource();
         using var worker = new FFmpegWorkerProcess(false, start =>
@@ -22,14 +27,17 @@ public class FFmpegWorkerProcessTests
             start.FileName = "/bin/sh";
             start.ArgumentList.Add("-c");
             start.ArgumentList.Add(canceled ? "exec sleep 30" : "exit 2");
-            if (canceled) cancellation.Cancel();
+            if (canceled)
+                cancellation.Cancel();
         });
         try
         {
             var method = typeof(FFmpegWorkerProcess).GetMethod("StartWorkerWithCooldownAsync", flags)!;
             Task start = (Task)method.Invoke(worker, new object[] { cancellation.Token })!;
-            if (canceled) await Assert.CatchAsync<OperationCanceledException>(async () => await start);
-            else await Assert.ThrowsAsync<FFmpegLibrariesNotFoundException>(async () => await start);
+            if (canceled)
+                await Assert.CatchAsync<OperationCanceledException>(async () => await start);
+            else
+                await Assert.ThrowsAsync<FFmpegLibrariesNotFoundException>(async () => await start);
             Assert.That(worker.WorkerPid, Is.Zero);
             Assert.That(typeof(FFmpegWorkerProcess).GetField("_logPump", flags)!.GetValue(worker), Is.Null);
             Assert.That(typeof(FFmpegWorkerProcess).GetField("_lastStartupFailure", flags)!.GetValue(worker), Is.Null);
@@ -45,14 +53,12 @@ public class FFmpegWorkerProcessTests
     private static string SubDirApphost(string baseDir, bool isWindows) =>
         Path.Combine(baseDir, "FFmpegWorker", "Beutl.FFmpegWorker") + (isWindows ? ".exe" : "");
 
-    private static string SubDirDll(string baseDir) =>
-        Path.Combine(baseDir, "FFmpegWorker", "Beutl.FFmpegWorker.dll");
+    private static string SubDirDll(string baseDir) => Path.Combine(baseDir, "FFmpegWorker", "Beutl.FFmpegWorker.dll");
 
     private static string FlatApphost(string baseDir, bool isWindows) =>
         Path.Combine(baseDir, "Beutl.FFmpegWorker") + (isWindows ? ".exe" : "");
 
-    private static string FlatDll(string baseDir) =>
-        Path.Combine(baseDir, "Beutl.FFmpegWorker.dll");
+    private static string FlatDll(string baseDir) => Path.Combine(baseDir, "Beutl.FFmpegWorker.dll");
 
     private static bool IsDeploymentFile(string path, string stem) =>
         path == stem + ".dll" || path == stem + ".runtimeconfig.json" || path == stem + ".deps.json";
@@ -64,7 +70,9 @@ public class FFmpegWorkerProcessTests
         const string baseDir = "/app";
         string subApphost = SubDirApphost(baseDir, isWindows);
         // Both layouts present; the subdir must win so the worker loads its own shared assemblies.
-        bool FileExists(string p) => p == subApphost || p == FlatApphost(baseDir, isWindows)
+        bool FileExists(string p) =>
+            p == subApphost
+            || p == FlatApphost(baseDir, isWindows)
             || IsDeploymentFile(p, Path.Combine(baseDir, "FFmpegWorker", "Beutl.FFmpegWorker"))
             || IsDeploymentFile(p, Path.Combine(baseDir, "Beutl.FFmpegWorker"));
 
@@ -80,8 +88,8 @@ public class FFmpegWorkerProcessTests
     {
         const string baseDir = "/app";
         string flatApphost = FlatApphost(baseDir, isWindows);
-        bool FileExists(string p) => p == flatApphost
-            || IsDeploymentFile(p, Path.Combine(baseDir, "Beutl.FFmpegWorker"));
+        bool FileExists(string p) =>
+            p == flatApphost || IsDeploymentFile(p, Path.Combine(baseDir, "Beutl.FFmpegWorker"));
 
         var command = FFmpegWorkerProcess.ResolveWorkerCommand(baseDir, isWindows, DotnetHost, FileExists);
 
@@ -122,7 +130,8 @@ public class FFmpegWorkerProcessTests
     {
         const string baseDir = "/app";
         // Subdir .dll vs flat apphost: the subdir still wins (isolation first), launched via dotnet host.
-        bool FileExists(string p) => p == FlatApphost(baseDir, isWindows)
+        bool FileExists(string p) =>
+            p == FlatApphost(baseDir, isWindows)
             || IsDeploymentFile(p, Path.Combine(baseDir, "FFmpegWorker", "Beutl.FFmpegWorker"))
             || IsDeploymentFile(p, Path.Combine(baseDir, "Beutl.FFmpegWorker"));
 
@@ -138,14 +147,22 @@ public class FFmpegWorkerProcessTests
     [TestCase(false, ".runtimeconfig.json")]
     [TestCase(true, ".deps.json")]
     [TestCase(false, ".deps.json")]
-    public void ResolveWorkerCommand_IncompleteSubdir_DoesNotHideCompleteFlatLayout(bool isWindows, string missingExtension)
+    public void ResolveWorkerCommand_IncompleteSubdir_DoesNotHideCompleteFlatLayout(
+        bool isWindows,
+        string missingExtension
+    )
     {
         const string baseDir = "/app";
         string subStem = Path.Combine(baseDir, "FFmpegWorker", "Beutl.FFmpegWorker");
         string flatStem = Path.Combine(baseDir, "Beutl.FFmpegWorker");
-        bool FileExists(string p) => p != subStem + missingExtension
-            && (p == SubDirApphost(baseDir, isWindows) || p == FlatApphost(baseDir, isWindows)
-                || IsDeploymentFile(p, subStem) || IsDeploymentFile(p, flatStem));
+        bool FileExists(string p) =>
+            p != subStem + missingExtension
+            && (
+                p == SubDirApphost(baseDir, isWindows)
+                || p == FlatApphost(baseDir, isWindows)
+                || IsDeploymentFile(p, subStem)
+                || IsDeploymentFile(p, flatStem)
+            );
 
         var command = FFmpegWorkerProcess.ResolveWorkerCommand(baseDir, isWindows, DotnetHost, FileExists);
 
@@ -163,11 +180,12 @@ public class FFmpegWorkerProcessTests
     {
         const string baseDir = "/app";
         string flatStem = Path.Combine(baseDir, "Beutl.FFmpegWorker");
-        bool FileExists(string p) => p != flatStem + missingExtension
-            && (p == FlatApphost(baseDir, isWindows) || IsDeploymentFile(p, flatStem));
+        bool FileExists(string p) =>
+            p != flatStem + missingExtension && (p == FlatApphost(baseDir, isWindows) || IsDeploymentFile(p, flatStem));
 
         FileNotFoundException? error = Assert.Throws<FileNotFoundException>(() =>
-            FFmpegWorkerProcess.ResolveWorkerCommand(baseDir, isWindows, DotnetHost, FileExists));
+            FFmpegWorkerProcess.ResolveWorkerCommand(baseDir, isWindows, DotnetHost, FileExists)
+        );
 
         Assert.That(error!.Message, Does.Contain("No complete FFmpeg worker deployment"));
         Assert.That(error.Message, Does.Contain("Beutl.FFmpegWorker" + missingExtension));
@@ -178,23 +196,30 @@ public class FFmpegWorkerProcessTests
     public void ResolveWorkerCommand_RejectsAbsentWorker(bool isWindows)
     {
         Assert.Throws<FileNotFoundException>(() =>
-            FFmpegWorkerProcess.ResolveWorkerCommand("/app", isWindows, DotnetHost, _ => false));
+            FFmpegWorkerProcess.ResolveWorkerCommand("/app", isWindows, DotnetHost, _ => false)
+        );
     }
 
     [Test]
     public async Task EarlyExit_IncludesStandardErrorInStartupException()
     {
-        var error = await GetStartupFailureAsync("printf 'The application to execute does not exist: Beutl.FFmpegWorker.dll\\n' >&2; exit 154");
+        var error = await GetStartupFailureAsync(
+            "printf 'The application to execute does not exist: Beutl.FFmpegWorker.dll\\n' >&2; exit 154"
+        );
 
         Assert.That(error.Message, Does.Contain("code 154 before establishing connection."));
-        Assert.That(error.Message, Does.Contain("Worker stderr: The application to execute does not exist: Beutl.FFmpegWorker.dll"));
+        Assert.That(
+            error.Message,
+            Does.Contain("Worker stderr: The application to execute does not exist: Beutl.FFmpegWorker.dll")
+        );
     }
 
     [Test]
     public async Task EarlyExit_StandardErrorTailIsBoundedAndKeepsLastDiagnostic()
     {
         var error = await GetStartupFailureAsync(
-            "printf 'discarded-first-line\\n' >&2; printf '%8192s' '' | tr ' ' x >&2; printf '\\nlast diagnostic\\n' >&2; exit 154");
+            "printf 'discarded-first-line\\n' >&2; printf '%8192s' '' | tr ' ' x >&2; printf '\\nlast diagnostic\\n' >&2; exit 154"
+        );
 
         Assert.That(error.Message, Does.Not.Contain("discarded-first-line"));
         Assert.That(error.Message, Does.EndWith("last diagnostic"));
@@ -206,14 +231,18 @@ public class FFmpegWorkerProcessTests
     {
         var error = await GetStartupFailureAsync("exit 154");
 
-        Assert.That(error.Message, Is.EqualTo("FFmpeg worker exited unexpectedly with code 154 before establishing connection."));
+        Assert.That(
+            error.Message,
+            Is.EqualTo("FFmpeg worker exited unexpectedly with code 154 before establishing connection.")
+        );
     }
 
     [TestCase(2, "found")]
     [TestCase(4, "loaded")]
     public async Task Libraries_that_cannot_be_used_count_as_missing_ones(int exitCode, string expected)
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Uses a POSIX worker fixture.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Uses a POSIX worker fixture.");
         FFmpegLibraryState.MarkInstalled();
         using var worker = new FFmpegWorkerProcess(false, start =>
         {
@@ -223,7 +252,9 @@ public class FFmpegWorkerProcessTests
         });
         try
         {
-            var error = await Assert.ThrowsAsync<FFmpegLibrariesNotFoundException>(async () => await worker.EnsureStartedAsync());
+            var error = await Assert.ThrowsAsync<FFmpegLibrariesNotFoundException>(async () =>
+                await worker.EnsureStartedAsync()
+            );
 
             Assert.That(error!.Message, Does.Contain($"could not be {expected}"));
         }
@@ -236,7 +267,8 @@ public class FFmpegWorkerProcessTests
     [Test]
     public async Task A_start_that_failed_can_be_tried_again_at_once_after_the_libraries_were_replaced()
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Uses a POSIX worker fixture.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Uses a POSIX worker fixture.");
         FFmpegLibraryState.MarkInstalled();
         int starts = 0;
         using var worker = new FFmpegWorkerProcess(false, start =>
@@ -258,7 +290,8 @@ public class FFmpegWorkerProcessTests
 
     private static async Task<InvalidOperationException> GetStartupFailureAsync(string script)
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Uses a POSIX worker fixture.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Uses a POSIX worker fixture.");
         using var worker = new FFmpegWorkerProcess(false, start =>
         {
             start.FileName = "/bin/sh";
@@ -266,8 +299,10 @@ public class FFmpegWorkerProcessTests
             start.ArgumentList.Add(script);
         });
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var method = typeof(FFmpegWorkerProcess).GetMethod("StartWorkerWithCooldownAsync",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var method = typeof(FFmpegWorkerProcess).GetMethod(
+            "StartWorkerWithCooldownAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        )!;
         var startup = (Task)method.Invoke(worker, new object[] { timeout.Token })!;
         return (await Assert.ThrowsAsync<InvalidOperationException>(async () => await startup))!;
     }

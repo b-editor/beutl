@@ -25,8 +25,8 @@ internal sealed class EditorServiceRegistry : IServiceProvider, IDisposable
         return this;
     }
 
-    public object? GetService(Type serviceType)
-        => _services.TryGetValue(serviceType, out Func<object?>? lookup) ? lookup() : null;
+    public object? GetService(Type serviceType) =>
+        _services.TryGetValue(serviceType, out Func<object?>? lookup) ? lookup() : null;
 
     public void Dispose()
     {

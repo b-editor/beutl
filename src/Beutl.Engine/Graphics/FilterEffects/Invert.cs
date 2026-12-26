@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
 using Beutl.Engine;
 using Beutl.Graphics.Shaders;
 using Beutl.Language;
@@ -9,8 +8,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.Invert), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class Invert : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform float amount;
         uniform int excludeAlpha;
 
@@ -30,8 +28,7 @@ public sealed partial class Invert : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
 
     public Invert()
     {
@@ -49,9 +46,7 @@ public sealed partial class Invert : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.Shader(ShaderDescription.CurrentPixel(
-                s_shaderSource,
-                bindings =>
+            context.Shader(ShaderDescription.CurrentPixel(s_shaderSource, bindings =>
                 {
                     bindings.Uniform("amount", Amount / 100f);
                     bindings.Uniform("excludeAlpha", ExcludeAlphaChannel ? 1 : 0);

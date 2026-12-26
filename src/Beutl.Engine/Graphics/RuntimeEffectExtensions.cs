@@ -13,7 +13,10 @@ namespace Beutl.Graphics;
 internal static class RuntimeEffectExtensions
 {
     public static unsafe SKShader MakeShader(
-        this SKRuntimeEffect effect, SKRuntimeEffectUniforms uniforms, SKRuntimeEffectChildren? children = null)
+        this SKRuntimeEffect effect,
+        SKRuntimeEffectUniforms uniforms,
+        SKRuntimeEffectChildren? children = null
+    )
     {
         // For an effect without uniforms this is the shared SKData.Empty, which ignores Dispose.
         using SKData data = uniforms.ToData();
@@ -29,7 +32,11 @@ internal static class RuntimeEffectExtensions
     // SkiaSharp keeps the overloads that take the data private.
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ToShader")]
     private static extern unsafe SKShader ToShader(
-        SKRuntimeEffect effect, SKData? uniforms, SKObject[]? children, SKMatrix* localMatrix);
+        SKRuntimeEffect effect,
+        SKData? uniforms,
+        SKObject[]? children,
+        SKMatrix* localMatrix
+    );
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ToColorFilter")]
     private static extern SKColorFilter ToColorFilter(SKRuntimeEffect effect, SKData? uniforms, SKObject[]? children);

@@ -24,10 +24,11 @@ public sealed class GetStartedSkillPointerTests
 
         Assert.That(
             response.RecommendedSkills.All(s =>
-                !string.IsNullOrWhiteSpace(s.WhenToUse)
-                && !string.IsNullOrWhiteSpace(s.HowToLoad)),
+                !string.IsNullOrWhiteSpace(s.WhenToUse) && !string.IsNullOrWhiteSpace(s.HowToLoad)
+            ),
             Is.True,
-            "every recommended skill needs a non-empty WhenToUse and HowToLoad");
+            "every recommended skill needs a non-empty WhenToUse and HowToLoad"
+        );
     }
 
     [Test]
@@ -45,23 +46,30 @@ public sealed class GetStartedSkillPointerTests
     public void Get_started_skill_names_match_the_bundled_skill_set()
     {
         var queryTools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager);
-        string[] recommended = queryTools.GetStarted().Value!
-            .RecommendedSkills.Select(s => s.Name).ToArray();
+        string[] recommended = queryTools.GetStarted().Value!.RecommendedSkills.Select(s => s.Name).ToArray();
 
         Assert.That(
             recommended,
             Is.EquivalentTo(BundledSkillNames(AgentToolkitOptionalGroups.None)),
-            "get_started's recommendedSkills must stay in sync with the bundled skill set; update GetStarted() when a skill is added, removed, or renamed in BundledAgentToolkitAssets");
+            "get_started's recommendedSkills must stay in sync with the bundled skill set; update GetStarted() when a skill is added, removed, or renamed in BundledAgentToolkitAssets"
+        );
     }
 
     // Every optional group the bundle has, turned on, adds its skills with a description of their own.
     [Test]
     public void Get_started_recommends_the_optional_skills_the_server_serves()
     {
-        IReadOnlySet<string> everyGroup = BundledAgentToolkitAssets.Load()
-            .Select(a => a.OptionalGroup).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        var queryTools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager,
-            servedSkills: new AgentToolkitServedSkills(everyGroup));
+        IReadOnlySet<string> everyGroup = BundledAgentToolkitAssets
+            .Load()
+            .Select(a => a.OptionalGroup)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        var queryTools = new QueryTools(
+            new AgentSessionManager(),
+            new SchemaGenerator(_library),
+            TestFonts.Manager,
+            servedSkills: new AgentToolkitServedSkills(everyGroup)
+        );
 
         IReadOnlyList<RecommendedSkill> recommended = queryTools.GetStarted().Value!.RecommendedSkills;
         RecommendedSkill filmCraft = recommended.Single(s => s.Name == "beutl-agent-film-craft");
@@ -69,15 +77,22 @@ public sealed class GetStartedSkillPointerTests
         Assert.Multiple(() =>
         {
             Assert.That(everyGroup, Does.Contain(AgentToolkitOptionalGroups.FilmCraft));
-            Assert.That(recommended.Select(s => s.Name), Is.EquivalentTo(BundledSkillNames(everyGroup)),
-                "get_started needs an entry for each optional skill too");
+            Assert.That(
+                recommended.Select(s => s.Name),
+                Is.EquivalentTo(BundledSkillNames(everyGroup)),
+                "get_started needs an entry for each optional skill too"
+            );
             Assert.That(filmCraft.WhenToUse, Does.Contain("HyperFrames"));
-            Assert.That(filmCraft.HowToLoad, Does.Contain("skill://beutl/beutl-agent-film-craft/SKILL.md").And.Contain("references/"));
+            Assert.That(
+                filmCraft.HowToLoad,
+                Does.Contain("skill://beutl/beutl-agent-film-craft/SKILL.md").And.Contain("references/")
+            );
         });
     }
 
-    private static string[] BundledSkillNames(IReadOnlySet<string> optionalGroups)
-        => BundledAgentToolkitAssets.Load()
+    private static string[] BundledSkillNames(IReadOnlySet<string> optionalGroups) =>
+        BundledAgentToolkitAssets
+            .Load()
             .Where(a => a.Kind == AgentToolkitAssetKind.Skill)
             .Offered(optionalGroups)
             .Select(a => a.RelativePath.Split('/')[0])

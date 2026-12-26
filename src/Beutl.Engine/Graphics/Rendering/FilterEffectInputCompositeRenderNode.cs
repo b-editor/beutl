@@ -6,7 +6,8 @@ internal sealed class FilterEffectInputCompositeRenderNode(bool clearsBeforeEffe
 
     public bool Update(bool value)
     {
-        if (value == _clearsBeforeEffects) return false;
+        if (value == _clearsBeforeEffects)
+            return false;
         _clearsBeforeEffects = value;
         MarkChanged();
         return true;

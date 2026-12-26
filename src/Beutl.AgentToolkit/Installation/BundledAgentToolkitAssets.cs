@@ -9,35 +9,43 @@ public static class BundledAgentToolkitAssets
         new(
             AgentToolkitAssetKind.Skill,
             "beutl-agent-timeline-from-shotlist/SKILL.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-timeline-from-shotlist.SKILL.md"),
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-timeline-from-shotlist.SKILL.md"
+        ),
         new(
             AgentToolkitAssetKind.Skill,
             "beutl-agent-look-effect-chain/SKILL.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-look-effect-chain.SKILL.md"),
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-look-effect-chain.SKILL.md"
+        ),
         new(
             AgentToolkitAssetKind.Skill,
             "beutl-agent-reanimate/SKILL.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-reanimate.SKILL.md"),
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-reanimate.SKILL.md"
+        ),
         new(
             AgentToolkitAssetKind.Skill,
             "beutl-agent-sound-design/SKILL.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-sound-design.SKILL.md"),
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-sound-design.SKILL.md"
+        ),
         new(
             AgentToolkitAssetKind.Skill,
             "beutl-agent-source-grounding/SKILL.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.SKILL.md"),
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.SKILL.md"
+        ),
         new(
             AgentToolkitAssetKind.Skill,
             "beutl-agent-source-grounding/agents/openai.yaml",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.agents.openai.yaml"),
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.agents.openai.yaml"
+        ),
         new(
             AgentToolkitAssetKind.Skill,
             "media-asset-sourcing/SKILL.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.SKILL.md"),
+            "Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.SKILL.md"
+        ),
         new(
             AgentToolkitAssetKind.Skill,
             "media-asset-sourcing/references/sources.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.references.sources.md"),
+            "Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.references.sources.md"
+        ),
         FilmCraft("SKILL.md"),
         FilmCraft("references/LICENSE"),
         FilmCraft("references/SOURCE.md"),
@@ -54,11 +62,13 @@ public static class BundledAgentToolkitAssets
         new(
             AgentToolkitAssetKind.Subagent,
             "beutl-agent-timeline-builder.md",
-            "Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-timeline-builder.md"),
+            "Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-timeline-builder.md"
+        ),
         new(
             AgentToolkitAssetKind.Subagent,
             "beutl-agent-look-applier.md",
-            "Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-look-applier.md"),
+            "Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-look-applier.md"
+        ),
     ];
 
     public static IReadOnlyList<AgentToolkitAsset> Load()
@@ -72,33 +82,35 @@ public static class BundledAgentToolkitAssets
             if (stream is null)
             {
                 throw new InvalidOperationException(
-                    $"Bundled agent toolkit asset was not found: {descriptor.ResourceName}");
+                    $"Bundled agent toolkit asset was not found: {descriptor.ResourceName}"
+                );
             }
 
             using var reader = new StreamReader(stream);
-            assets.Add(new AgentToolkitAsset(
-                descriptor.Kind,
-                descriptor.RelativePath,
-                reader.ReadToEnd())
-            {
-                OptionalGroup = descriptor.OptionalGroup,
-            });
+            assets.Add(
+                new AgentToolkitAsset(descriptor.Kind, descriptor.RelativePath, reader.ReadToEnd())
+                {
+                    OptionalGroup = descriptor.OptionalGroup,
+                }
+            );
         }
 
         return assets;
     }
 
     // A file of beutl-agent-film-craft, an optional skill.
-    private static AssetDescriptor FilmCraft(string path)
-        => new(
+    private static AssetDescriptor FilmCraft(string path) =>
+        new(
             AgentToolkitAssetKind.Skill,
             "beutl-agent-film-craft/" + path,
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-film-craft." + path.Replace('/', '.'),
-            AgentToolkitOptionalGroups.FilmCraft);
+            AgentToolkitOptionalGroups.FilmCraft
+        );
 
     private sealed record AssetDescriptor(
         AgentToolkitAssetKind Kind,
         string RelativePath,
         string ResourceName,
-        string? OptionalGroup = null);
+        string? OptionalGroup = null
+    );
 }

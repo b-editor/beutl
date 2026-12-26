@@ -63,6 +63,8 @@ public sealed class DecoderPriorityPageViewModel : BasePageViewModel
     {
         Items.Move(oldIndex, newIndex);
 
-        _extensionConfig.DecoderPriority.Replace(Items.Select(v => new TypeLazy(TypeFormat.ToString(v.Model.GetType()))).ToArray());
+        _extensionConfig.DecoderPriority.Replace(
+            Items.Select(v => new TypeLazy(TypeFormat.ToString(v.Model.GetType()))).ToArray()
+        );
     }
 }

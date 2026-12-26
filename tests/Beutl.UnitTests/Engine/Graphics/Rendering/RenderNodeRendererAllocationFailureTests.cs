@@ -20,23 +20,32 @@ public sealed class RenderNodeRendererAllocationFailureTests
         using var root = new SharedShaderRoots();
         var factory = new FailNthTargetFactory(failureAt);
         using var renderer = CreateRenderer(root, RenderIntent.Preview, factory);
-        Assert.DoesNotThrow(() => { using var result = renderer.Rasterize(); });
+        Assert.DoesNotThrow(() =>
+        {
+            using var result = renderer.Rasterize();
+        });
         Assert.That(factory.FailureConsumed, Is.True);
     }
 
     private sealed class SharedShaderRoots : RenderNode
     {
         private readonly RectangleRenderNode _source = new(new Rect(0, 0, 50, 50), Brushes.Resource.White, null);
+
         public override void Process(RenderNodeContext context)
         {
             context.DisableRenderCache();
             RenderFragmentHandle input = context.RecordSubtree(_source).Single();
-            RenderFragmentHandle output = context.Shader(input, ShaderDescription.WholeSource(
-                "uniform shader src; half4 main(float2 p) { return src.eval(p * 0.5); }",
-                RenderBoundsContract.CreateFullInput(static _ => new Rect(0, 0, 100, 100))));
+            RenderFragmentHandle output = context.Shader(
+                input,
+                ShaderDescription.WholeSource(
+                    "uniform shader src; half4 main(float2 p) { return src.eval(p * 0.5); }",
+                    RenderBoundsContract.CreateFullInput(static _ => new Rect(0, 0, 100, 100))
+                )
+            );
             context.Publish(output);
             context.Publish(output);
         }
+
         protected override void OnDispose(bool disposing) => _source.Dispose();
     }
 
@@ -78,8 +87,11 @@ public sealed class RenderNodeRendererAllocationFailureTests
             Assert.That(rasterization.Bounds, Is.EqualTo(s_domain));
             Assert.That(rasterization.OutputScale, Is.EqualTo(1));
             Assert.That(new PixelSize(bitmap.Width, bitmap.Height), Is.EqualTo(expectedDeviceSize));
-            Assert.That(bitmap.GetPixelSpan<ushort>().ToArray(), Is.All.Zero,
-                "a dropped preview contribution must leave the cleared destination transparent");
+            Assert.That(
+                bitmap.GetPixelSpan<ushort>().ToArray(),
+                Is.All.Zero,
+                "a dropped preview contribution must leave the cleared destination transparent"
+            );
             Assert.That(factory.FailureConsumed, Is.True);
             Assert.That(factory.CreateCalls, Is.EqualTo(2));
             Assert.That(factory.FailedDeviceSize, Is.EqualTo(new PixelSize(102, 102)));
@@ -101,9 +113,7 @@ public sealed class RenderNodeRendererAllocationFailureTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                exception!.Message,
-                Is.EqualTo("The render-target factory could not allocate 102x102 pixels."));
+            Assert.That(exception!.Message, Is.EqualTo("The render-target factory could not allocate 102x102 pixels."));
             Assert.That(factory.FailureConsumed, Is.True);
             Assert.That(factory.CreateCalls, Is.EqualTo(2));
             Assert.That(factory.FailedDeviceSize, Is.EqualTo(new PixelSize(102, 102)));
@@ -113,8 +123,7 @@ public sealed class RenderNodeRendererAllocationFailureTests
     [Test]
     public void PreviewGeometryCropAllocationFailure_DropsContributionAndRecordsDiagnostics()
     {
-        using FilterEffect.Resource resource = new ShrinkingGeometryEffect()
-            .ToResource(CompositionContext.Default);
+        using FilterEffect.Resource resource = new ShrinkingGeometryEffect().ToResource(CompositionContext.Default);
         using FilterEffectRenderNode node = CreateScene(resource);
         var factory = new FailSpecificSizeTargetFactory(new PixelSize(98, 98));
         using var renderer = CreateRenderer(node, RenderIntent.Preview, factory);
@@ -125,8 +134,11 @@ public sealed class RenderNodeRendererAllocationFailureTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(bitmap.GetPixelSpan<ushort>().ToArray(), Is.All.Zero,
-                "a dropped Geometry crop must leave the cleared destination transparent");
+            Assert.That(
+                bitmap.GetPixelSpan<ushort>().ToArray(),
+                Is.All.Zero,
+                "a dropped Geometry crop must leave the cleared destination transparent"
+            );
             Assert.That(factory.FailureConsumed, Is.True);
             Assert.That(factory.FailedDeviceSize, Is.EqualTo(new PixelSize(98, 98)));
         });
@@ -135,8 +147,7 @@ public sealed class RenderNodeRendererAllocationFailureTests
     [Test]
     public void DeliveryGeometryCropAllocationFailure_Throws()
     {
-        using FilterEffect.Resource resource = new ShrinkingGeometryEffect()
-            .ToResource(CompositionContext.Default);
+        using FilterEffect.Resource resource = new ShrinkingGeometryEffect().ToResource(CompositionContext.Default);
         using FilterEffectRenderNode node = CreateScene(resource);
         var factory = new FailSpecificSizeTargetFactory(new PixelSize(98, 98));
         using var renderer = CreateRenderer(node, RenderIntent.Delivery, factory);
@@ -148,9 +159,7 @@ public sealed class RenderNodeRendererAllocationFailureTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                exception!.Message,
-                Is.EqualTo("The render-target factory could not allocate 98x98 pixels."));
+            Assert.That(exception!.Message, Is.EqualTo("The render-target factory could not allocate 98x98 pixels."));
             Assert.That(factory.FailureConsumed, Is.True);
             Assert.That(factory.FailedDeviceSize, Is.EqualTo(new PixelSize(98, 98)));
         });
@@ -165,7 +174,8 @@ public sealed class RenderNodeRendererAllocationFailureTests
             node,
             RenderIntent.Preview,
             factory,
-            requestedRegion: new Rect(25, 25, 50, 50));
+            requestedRegion: new Rect(25, 25, 50, 50)
+        );
         using RenderTarget target = new CpuRenderTarget(100, 100);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, logicalSize: s_domain.Size);
         canvas.Clear(Colors.OrangeRed);
@@ -191,13 +201,15 @@ public sealed class RenderNodeRendererAllocationFailureTests
             node,
             RenderIntent.Delivery,
             factory,
-            requestedRegion: new Rect(25, 25, 50, 50));
+            requestedRegion: new Rect(25, 25, 50, 50)
+        );
         using RenderTarget target = new CpuRenderTarget(100, 100);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery, logicalSize: s_domain.Size);
         canvas.Clear(Colors.OrangeRed);
 
-        InvalidOperationException? exception = Assert.Throws<RenderTargetAllocationException>(
-            () => renderer.Render(canvas));
+        InvalidOperationException? exception = Assert.Throws<RenderTargetAllocationException>(() =>
+            renderer.Render(canvas)
+        );
 
         Assert.Multiple(() =>
         {
@@ -209,15 +221,8 @@ public sealed class RenderNodeRendererAllocationFailureTests
 
     private static FilterEffect.Resource CreateStrokeEffectResource()
     {
-        var pen = new Pen
-        {
-            Thickness = { Value = 9 },
-            Brush = { Value = Brushes.OrangeRed },
-        };
-        var effect = new StrokeEffect
-        {
-            Pen = { Value = pen },
-        };
+        var pen = new Pen { Thickness = { Value = 9 }, Brush = { Value = Brushes.OrangeRed } };
+        var effect = new StrokeEffect { Pen = { Value = pen } };
         return effect.ToResource(CompositionContext.Default);
     }
 
@@ -232,7 +237,8 @@ public sealed class RenderNodeRendererAllocationFailureTests
                 session.SetOutputBounds(session.OutputBounds.Inflate(new Thickness(-1)));
             },
             RenderBoundsContract.Identity,
-            RenderHitTestContract.AnyInput);
+            RenderHitTestContract.AnyInput
+        );
 
         public override Resource ToResource(CompositionContext context)
         {
@@ -244,12 +250,9 @@ public sealed class RenderNodeRendererAllocationFailureTests
 
         public new sealed class Resource : FilterEffect.Resource
         {
-            public Resource()
-            {
-            }
+            public Resource() { }
 
-            protected override void ApplyTo(FilterEffectContext context)
-                => context.Geometry(s_geometry);
+            protected override void ApplyTo(FilterEffectContext context) => context.Geometry(s_geometry);
         }
     }
 
@@ -264,19 +267,22 @@ public sealed class RenderNodeRendererAllocationFailureTests
         RenderNode node,
         RenderIntent intent,
         IRenderTargetFactory factory,
-        Rect? requestedRegion = null)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = intent,
-            TargetDomain = s_domain,
-            RequestedRegion = requestedRegion,
-            OutputScale = 1,
-            MaxWorkingScale = intent == RenderIntent.Delivery
-            ? float.PositiveInfinity
-            : 2,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, factory);
+        Rect? requestedRegion = null
+    ) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = intent,
+                TargetDomain = s_domain,
+                RequestedRegion = requestedRegion,
+                OutputScale = 1,
+                MaxWorkingScale = intent == RenderIntent.Delivery ? float.PositiveInfinity : 2,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            factory
+        );
 
     private sealed class FailSpecificSizeTargetFactory(PixelSize failureSize) : CpuTargetFactory
     {
@@ -316,29 +322,40 @@ public sealed class RenderNodeRendererAllocationFailureTests
 
         public override void Process(RenderNodeContext context)
         {
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-                session =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputPlacement.LogicalBounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(Colors.CornflowerBlue));
-                    session.Publish(output);
-                },
-                OpaqueRenderBoundsContract.Source(s_domain),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale)));
-            context.Publish(context.TargetCommand(
-                [],
-                TargetCommandDescription.CreateRequestLocal(
-                    session =>
-                    {
-                        CallbackCount++;
-                        session.UseSnapshot(static _ => { });
-                    },
-                    TargetRegion.Region(s_domain),
-                    Rect.Empty,
-                    RenderHitTestContract.None,
-                    TargetAccess.Readback)));
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.CreateRequestLocal(
+                        session =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(
+                                session.OutputPlacement.LogicalBounds
+                            );
+                            output.Canvas.Use(static canvas => canvas.Clear(Colors.CornflowerBlue));
+                            session.Publish(output);
+                        },
+                        OpaqueRenderBoundsContract.Source(s_domain),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.MaterializeAtWorkingScale
+                    )
+                )
+            );
+            context.Publish(
+                context.TargetCommand(
+                    [],
+                    TargetCommandDescription.CreateRequestLocal(
+                        session =>
+                        {
+                            CallbackCount++;
+                            session.UseSnapshot(static _ => { });
+                        },
+                        TargetRegion.Region(s_domain),
+                        Rect.Empty,
+                        RenderHitTestContract.None,
+                        TargetAccess.Readback
+                    )
+                )
+            );
         }
     }
 

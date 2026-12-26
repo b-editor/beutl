@@ -50,7 +50,8 @@ public partial class ProjectService
     // A close no user asked for, such as an idle unload. Where a close would prompt, it is aborted instead.
     internal sealed record UnattendedClose(
         // Called with what failed; answers whether to show it.
-        Func<string, bool> ReportFailure)
+        Func<string, bool> ReportFailure
+    )
     {
         // Decides, once the transition is held, whether the close still goes ahead.
         public Func<ProjectSession, bool>? CanClose { get; init; }
@@ -64,7 +65,8 @@ public partial class ProjectService
     internal sealed class ProjectCloseContext(
         ProjectSession session,
         ProjectCloseKind kind,
-        ProjectCloseIntent closeIntent)
+        ProjectCloseIntent closeIntent
+    )
     {
         private readonly object _gate = new();
         private readonly List<Func<bool, Task>> _completions = [];
@@ -94,8 +96,7 @@ public partial class ProjectService
             {
                 if (_completed)
                 {
-                    throw new InvalidOperationException(
-                        "The project-close transition has already completed.");
+                    throw new InvalidOperationException("The project-close transition has already completed.");
                 }
 
                 _completions.Add(completion);
@@ -147,14 +148,10 @@ public partial class ProjectService
     }
 
     // Owns the transition held by RunExclusiveOfTransitionsAsync, which opens and closes nothing.
-    internal sealed class ProjectFileChange
-    {
-    }
+    internal sealed class ProjectFileChange { }
 
     // Owns the transition that loads a project without showing it (LoadSessionInBackgroundAsync).
-    internal sealed class ProjectBackgroundLoad
-    {
-    }
+    internal sealed class ProjectBackgroundLoad { }
 
     // Owns an automatic background close (such as an idle unload) that yields before finalizing
     // when a foreground transition is requested.
@@ -172,9 +169,7 @@ public partial class ProjectService
             {
                 _yieldCancellation.Cancel();
             }
-            catch (ObjectDisposedException)
-            {
-            }
+            catch (ObjectDisposedException) { }
         }
 
         public void Dispose()
@@ -208,8 +203,7 @@ public partial class ProjectService
         {
             lock (_gate)
             {
-                if (_state != ProjectOpenAttemptState.Pending
-                    || _cancellation.IsCancellationRequested)
+                if (_state != ProjectOpenAttemptState.Pending || _cancellation.IsCancellationRequested)
                 {
                     return false;
                 }
@@ -288,13 +282,13 @@ public partial class ProjectService
         // as the transition opens the project again.
         internal Task CloseProjectAsync(CancellationToken cancellationToken = default)
         {
-            ProjectService owner = _owner
-                                   ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
+            ProjectService owner = _owner ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
             return owner.CloseToOpenAgainAsync(
                 owner.Sessions.ActiveSession.Value,
                 Context,
                 ProjectCloseIntent.SaveChanges,
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         // Closes the specified loaded session (active or background) inside this transition, which keeps its file as
@@ -302,15 +296,11 @@ public partial class ProjectService
         internal Task CloseSessionAsync(
             ProjectSession session,
             ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
-            ProjectService owner = _owner
-                                   ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
-            return owner.CloseToOpenAgainAsync(
-                session,
-                Context,
-                closeIntent,
-                cancellationToken);
+            ProjectService owner = _owner ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
+            return owner.CloseToOpenAgainAsync(session, Context, closeIntent, cancellationToken);
         }
 
         // Gives the project file to the window until this transition ends, whether or not it exists yet, and keeps the
@@ -318,8 +308,7 @@ public partial class ProjectService
         // there.
         internal bool TryKeepFile(string file)
         {
-            ProjectService owner = _owner
-                                   ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
+            ProjectService owner = _owner ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
             if (owner.Sessions.TryReserve(file) is not { } reservation)
                 return false;
 
@@ -332,15 +321,13 @@ public partial class ProjectService
         // for a window that waits for it.
         internal async Task HoldOpeningsAsync(CancellationToken cancellationToken = default)
         {
-            ProjectService owner = _owner
-                                   ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
+            ProjectService owner = _owner ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
             Context.HoldUntilEnd(await owner.Sessions.Ledger.HoldOpeningsAsync(owner.Sessions, cancellationToken));
         }
 
         internal Task OpenProjectAsync(string file)
         {
-            ProjectService owner = _owner
-                                   ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
+            ProjectService owner = _owner ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
             return owner.OpenProjectCoreAsync(file, Context);
         }
 
@@ -370,7 +357,8 @@ internal enum ProjectTransitionPurpose
 internal sealed record ProjectTransitionContext(
     ProjectTransitionPurpose Purpose,
     object Owner,
-    Project? ScopedProject = null)
+    Project? ScopedProject = null
+)
 {
     private readonly List<IDisposable> _held = [];
 
@@ -389,6 +377,5 @@ internal sealed record ProjectTransitionContext(
     }
 
     // True when this transition can affect project (either global or scoped to that project).
-    internal bool Affects(Project? project)
-        => ScopedProject is null || ReferenceEquals(ScopedProject, project);
+    internal bool Affects(Project? project) => ScopedProject is null || ReferenceEquals(ScopedProject, project);
 }

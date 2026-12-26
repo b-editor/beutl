@@ -37,7 +37,11 @@ public sealed class CloudStorageIncrementalTests
         Assert.That(vm.IsLoadingMore.Value, Is.True);
         scope.Handler.Requests[1].Complete(Response(page: 2, pageCount: 3));
         await append;
-        Assert.That(vm.Items, Has.Count.EqualTo(2), "Neither the folder nor overlapping files should be appended twice.");
+        Assert.That(
+            vm.Items,
+            Has.Count.EqualTo(2),
+            "Neither the folder nor overlapping files should be appended twice."
+        );
         Assert.That(vm.Items[1], Is.SameAs(first[1]));
         append = vm.LoadMoreAsync();
         await WaitFor(() => scope.Handler.Requests.Count == 3);
@@ -82,8 +86,16 @@ public sealed class CloudStorageIncrementalTests
         await WaitFor(() => scope.Handler.Requests.Count == 3);
         Assert.That(scope.Handler.Requests[1].Token.IsCancellationRequested, Is.True);
         Assert.That(vm.Items, Is.Empty);
-        Assert.That(vm.Breadcrumbs.Last().FolderId, Is.EqualTo(folder.Id), "Navigation should acknowledge the destination immediately.");
-        Assert.That(vm.HasUsage.Value, Is.True, "Usage belongs to the account and should remain visible while navigating.");
+        Assert.That(
+            vm.Breadcrumbs.Last().FolderId,
+            Is.EqualTo(folder.Id),
+            "Navigation should acknowledge the destination immediately."
+        );
+        Assert.That(
+            vm.HasUsage.Value,
+            Is.True,
+            "Usage belongs to the account and should remain visible while navigating."
+        );
         Assert.That(vm.IsLoadingMore.Value, Is.False);
         Assert.That(scope.Handler.Requests[2].Uri.Query, Does.Not.Contain("cursor="));
         scope.Handler.Requests[2].Complete(Response(folder: folder.Id, fileId: "current"));
@@ -180,24 +192,43 @@ public sealed class CloudStorageIncrementalTests
         vm.ViewMode.Value = mode;
         await scope.LoadFirstAsync(Response(pageCount: 3, fileCount: 24));
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 320 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 320,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Assert.That(scope.Handler.Requests, Has.Count.EqualTo(1), "Opening a filled viewport must not drain all pages.");
-            var scroll = view.FindControl<ListBox>("StorageItems")!.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            Assert.That(
+                scope.Handler.Requests,
+                Has.Count.EqualTo(1),
+                "Opening a filled viewport must not drain all pages."
+            );
+            var scroll = view.FindControl<ListBox>("StorageItems")!
+                .GetVisualDescendants()
+                .OfType<ScrollViewer>()
+                .Single();
             Assert.That(scroll.Extent.Height, Is.GreaterThan(scroll.Viewport.Height));
             scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height * 1.75);
             HeadlessTestHelpers.Render();
             await WaitFor(() => scope.Handler.Requests.Count == 2);
             double position = scroll.Offset.Y;
             Assert.That(vm.Items, Has.Count.EqualTo(25));
-            Assert.That(scroll.Extent.Height - scroll.Viewport.Height - position,
-                Is.GreaterThan(scroll.Viewport.Height * 0.5), "Fetch while there are still files ahead of the viewport.");
+            Assert.That(
+                scroll.Extent.Height - scroll.Viewport.Height - position,
+                Is.GreaterThan(scroll.Viewport.Height * 0.5),
+                "Fetch while there are still files ahead of the viewport."
+            );
             await WaitFor(() => vm.IsLoadingMoreVisible.Value);
             HeadlessTestHelpers.Render();
-            Assert.That(scroll.Offset.Y, Is.EqualTo(position).Within(1), "Loading feedback must not shift the viewport.");
+            Assert.That(
+                scroll.Offset.Y,
+                Is.EqualTo(position).Within(1),
+                "Loading feedback must not shift the viewport."
+            );
             scope.Handler.Requests[1].Complete(Response(page: 2, pageCount: 3, fileCount: 24));
             await WaitFor(() => !vm.IsLoadingMore.Value);
             HeadlessTestHelpers.Render();
@@ -217,7 +248,10 @@ public sealed class CloudStorageIncrementalTests
             Assert.That(view.FindControl<Button>("NextButton"), Is.Null);
             Assert.That(view.GetVisualDescendants().OfType<FileBrowserItemView>().Any(), Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -227,7 +261,12 @@ public sealed class CloudStorageIncrementalTests
         await scope.LoadFirstAsync(Response(fileCount: 1000));
         var vm = scope.ViewModel;
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 320 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 320,
+        };
         var list = view.FindControl<ListBox>("StorageItems")!;
         int prepared = 0;
         list.ContainerPrepared += (_, _) => prepared++;
@@ -270,8 +309,11 @@ public sealed class CloudStorageIncrementalTests
             HeadlessTestHelpers.Render();
             AssertVirtualized();
             Assert.That(list.SelectedIndex, Is.EqualTo(1));
-            Assert.That(list.GetLogicalChildren().OfType<ListBoxItem>()
-                .All(x => TopLevel.GetTopLevel(x) == window), Is.True, "Switching modes must release old tile containers.");
+            Assert.That(
+                list.GetLogicalChildren().OfType<ListBoxItem>().All(x => TopLevel.GetTopLevel(x) == window),
+                Is.True,
+                "Switching modes must release old tile containers."
+            );
             vm.ViewMode.Value = FileBrowserViewMode.Icon;
             HeadlessTestHelpers.Render();
             AssertVirtualized();
@@ -288,7 +330,10 @@ public sealed class CloudStorageIncrementalTests
                 Assert.That(list.GetVisualDescendants().OfType<FileBrowserItemView>().Count(), Is.InRange(1, 60));
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -301,7 +346,12 @@ public sealed class CloudStorageIncrementalTests
         vm.ViewMode.Value = mode;
         await scope.LoadFirstAsync(Response(fileCount: 24));
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 320 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 320,
+        };
         try
         {
             window.Show();
@@ -329,7 +379,10 @@ public sealed class CloudStorageIncrementalTests
             Assert.That(vm.Items.Select(x => x.Id), Is.EqualTo(new[] { "folder & 日本", "refreshed" }));
             Assert.That(vm.IsLoadingVisible.Value, Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -343,7 +396,12 @@ public sealed class CloudStorageIncrementalTests
         var refresh = vm.LoadAsync();
         await WaitFor(() => scope.Handler.Requests.Count == 2);
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -365,7 +423,10 @@ public sealed class CloudStorageIncrementalTests
             Assert.That(vm.IsEmpty.Value, Is.True);
             Assert.That(vm.Error.Value, Is.Null);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -401,7 +462,10 @@ public sealed class CloudStorageIncrementalTests
             Assert.That(skeleton.IsEffectivelyVisible, Is.False);
             Assert.That(view.FindControl<Beutl.Controls.EmptyState>("EmptyState")!.IsEffectivelyVisible, Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -432,7 +496,12 @@ public sealed class CloudStorageIncrementalTests
         var vm = scope.ViewModel;
         await scope.LoadFirstAsync(Response(pageCount: 2));
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -457,7 +526,10 @@ public sealed class CloudStorageIncrementalTests
             Assert.That(vm.Items, Has.Count.EqualTo(3));
             Assert.That(vm.HasMore.Value, Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     internal sealed class StorageScope : IAsyncDisposable
@@ -471,10 +543,20 @@ public sealed class CloudStorageIncrementalTests
         {
             Handler.UsagePlan = usagePlan;
             _http = new HttpClient(Handler);
-            Clients = new BeutlApiApplication(_http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+            Clients = new BeutlApiApplication(
+                _http,
+                new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+                new Beutl.Configuration.ViewConfig(),
+                new Beutl.Configuration.UpdateConfig()
+            );
             if (signInAs is not null)
                 SignIn(Clients, signInAs);
-            ViewModel = new(TestShell.Notifications, Clients, () => throw new InvalidOperationException("Not used by this test"), utcNow);
+            ViewModel = new(
+                TestShell.Notifications,
+                Clients,
+                () => throw new InvalidOperationException("Not used by this test"),
+                utcNow
+            );
         }
 
         public async Task LoadFirstAsync(string response)

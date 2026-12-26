@@ -33,12 +33,17 @@ public class PreviewRenderErrorTests
     private static async Task AddDrawableAsync(EditViewModel editor, Drawable drawable)
     {
         var adder = (IElementAdder)editor.GetRequiredService<IElementAdder>();
-        await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(2),
-            Layer: 0,
-            Source: new ElementSource.EngineObject(() => drawable))],
-            CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(2),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => drawable)
+                ),
+            ],
+            CancellationToken.None
+        );
     }
 
     [AvaloniaTest]
@@ -50,8 +55,8 @@ public class PreviewRenderErrorTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         var errorReported = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.PreviewRenderError
-            .Where(static message => !string.IsNullOrEmpty(message))
+        using IDisposable subscription = editor
+            .Player.PreviewRenderError.Where(static message => !string.IsNullOrEmpty(message))
             .Take(1)
             .Subscribe(message => errorReported.TrySetResult(message!));
 
@@ -65,8 +70,8 @@ public class PreviewRenderErrorTests
         Assert.That(notifications.All, Is.Empty);
 
         var errorCleared = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable recoverySubscription = editor.Player.PreviewRenderError
-            .Where(static current => string.IsNullOrEmpty(current))
+        using IDisposable recoverySubscription = editor
+            .Player.PreviewRenderError.Where(static current => string.IsNullOrEmpty(current))
             .Take(1)
             .Subscribe(_ => errorCleared.TrySetResult(true));
         var structure = editor.GetRequiredService<IElementStructureService>();
@@ -91,8 +96,7 @@ public class PreviewRenderErrorTests
         await AddDrawableAsync(editor, new PreviewFaultDrawable());
         editor.FrameCacheManager.Value.Clear();
         using var isPlaying = new ReactivePropertySlim<bool>(true);
-        using var player = new BufferedPlayer(
-            editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None);
+        using var player = new BufferedPlayer(editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None);
 
         player.Start(PlaybackRangeOf(editor));
         await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(5), pump: false);
@@ -113,8 +117,7 @@ public class PreviewRenderErrorTests
         await AddDrawableAsync(editor, new PreviewObjectDisposedFaultDrawable());
         editor.FrameCacheManager.Value.Clear();
         using var isPlaying = new ReactivePropertySlim<bool>(true);
-        using var player = new BufferedPlayer(
-            editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None);
+        using var player = new BufferedPlayer(editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None);
 
         player.Start(PlaybackRangeOf(editor));
         await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(5), pump: false);
@@ -132,11 +135,7 @@ public class PreviewRenderErrorTests
         using var isPlaying = new ReactivePropertySlim<bool>(true);
         using var playbackCts = new CancellationTokenSource();
         playbackCts.Cancel();
-        using var player = new BufferedPlayer(
-            editor,
-            isPlaying,
-            editor.Player.GetFrameRate(),
-            playbackCts.Token);
+        using var player = new BufferedPlayer(editor, isPlaying, editor.Player.GetFrameRate(), playbackCts.Token);
 
         player.Start(PlaybackRangeOf(editor));
         await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(5), pump: false);
@@ -169,7 +168,8 @@ public class PreviewRenderErrorTests
             editor,
             isPlaying,
             editor.Player.GetFrameRate(),
-            stop == "canceled" ? playbackCts.Token : CancellationToken.None);
+            stop == "canceled" ? playbackCts.Token : CancellationToken.None
+        );
 
         try
         {
@@ -184,7 +184,10 @@ public class PreviewRenderErrorTests
             drawable.ReleaseRender();
 
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => player.ProducerStopped, TimeSpan.FromSeconds(5), pump: false);
+                () => player.ProducerStopped,
+                TimeSpan.FromSeconds(5),
+                pump: false
+            );
             Assert.That(player.Failure, Is.Null);
         }
         finally
@@ -206,8 +209,8 @@ public class PreviewRenderErrorTests
             await AddDrawableAsync(editor, new PreviewFaultDrawable());
             editor.FrameCacheManager.Value.Clear();
             var errorReported = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = editor.Player.PreviewRenderError
-                .Where(static message => !string.IsNullOrEmpty(message))
+            using IDisposable subscription = editor
+                .Player.PreviewRenderError.Where(static message => !string.IsNullOrEmpty(message))
                 .Take(1)
                 .Subscribe(message => errorReported.TrySetResult(message!));
 
@@ -215,7 +218,10 @@ public class PreviewRenderErrorTests
 
             string message = await errorReported.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => !editor.Player.IsPlaying.Value, TimeSpan.FromSeconds(5), pump: false);
+                () => !editor.Player.IsPlaying.Value,
+                TimeSpan.FromSeconds(5),
+                pump: false
+            );
 
             Assert.Multiple(() =>
             {
@@ -224,7 +230,8 @@ public class PreviewRenderErrorTests
                 Assert.That(editor.FrameCacheManager.Value.CurrentFrame, Is.EqualTo(0));
                 Assert.That(
                     notifications.All.Select(static notification => notification.Message),
-                    Does.Not.Contain(Beutl.Language.MessageStrings.FrameDrawingException));
+                    Does.Not.Contain(Beutl.Language.MessageStrings.FrameDrawingException)
+                );
             });
         }
         finally
@@ -246,7 +253,8 @@ public class PreviewRenderErrorTests
         bool applied = editor.Player.ApplyPlaybackRenderFailure(
             new BufferedPlayer.RenderFailure(new InvalidOperationException(PreviewFaultDrawable.ErrorMessage), frame),
             new Rational(rate),
-            static () => true);
+            static () => true
+        );
         // Check the synchronous failure state before pumping queued work: updating the clock
         // schedules a preview, and a successful recovery render may clear the error again.
 
@@ -258,7 +266,8 @@ public class PreviewRenderErrorTests
             Assert.That(editor.FrameCacheManager.Value.CurrentFrame, Is.EqualTo(frame));
             Assert.That(
                 editor.Player.PreviewRenderError.Value,
-                Is.EqualTo(Beutl.Language.MessageStrings.FrameDrawingException));
+                Is.EqualTo(Beutl.Language.MessageStrings.FrameDrawingException)
+            );
         });
     }
 
@@ -279,8 +288,8 @@ public class PreviewRenderErrorTests
             await drawable.RenderEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             var rendered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = editor.Player.AfterRendered
-                .Take(1)
+            using IDisposable subscription = editor
+                .Player.AfterRendered.Take(1)
                 .Subscribe(_ => rendered.TrySetResult(true));
             editor.Player.QueuePreviewRender();
             drawable.ReleaseRender();
@@ -303,7 +312,12 @@ public class PreviewRenderErrorTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorForNewScene("preview-error-overlay");
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
 
         try
         {
@@ -316,17 +330,19 @@ public class PreviewRenderErrorTests
             Assert.That(framePanel, Is.Not.Null);
             Assert.That(overlay, Is.Not.Null);
             Assert.That(message, Is.Not.Null);
-            Assert.That(overlay.Parent, Is.SameAs(framePanel.Parent),
-                "The error overlay must remain a sibling of the transformed preview panel.");
             Assert.That(
-                AutomationProperties.GetLiveSetting(message),
-                Is.EqualTo(AutomationLiveSetting.Assertive));
+                overlay.Parent,
+                Is.SameAs(framePanel.Parent),
+                "The error overlay must remain a sibling of the transformed preview panel."
+            );
+            Assert.That(AutomationProperties.GetLiveSetting(message), Is.EqualTo(AutomationLiveSetting.Assertive));
             Assert.That(overlay.IsVisible, Is.False);
 
             editor.Player.ApplyPlaybackRenderFailure(
                 new BufferedPlayer.RenderFailure(new InvalidOperationException(PreviewFaultDrawable.ErrorMessage), 0),
                 editor.Player.GetFrameRate(),
-                static () => true);
+                static () => true
+            );
             HeadlessTestHelpers.Render();
 
             Assert.That(overlay.IsVisible, Is.True);
@@ -334,7 +350,8 @@ public class PreviewRenderErrorTests
             Assert.That(message.Text, Is.EqualTo(Beutl.Language.MessageStrings.FrameDrawingException));
             Assert.That(
                 AutomationProperties.GetName(message),
-                Is.EqualTo(Beutl.Language.MessageStrings.FrameDrawingException));
+                Is.EqualTo(Beutl.Language.MessageStrings.FrameDrawingException)
+            );
             HeadlessCapture.SaveIfRequested(overlay, nameof(PreviewRenderErrorTests), "player-error");
 
             // A preview render that succeeds clears the error.
@@ -358,10 +375,13 @@ public class PreviewRenderErrorTests
         EditViewModel editor = await OpenEditorForNewScene("preview-error-order");
         Rational rate = editor.Player.GetFrameRate();
 
-        bool applied = await Task.Run(() => editor.Player.ApplyPlaybackRenderFailure(
-            new BufferedPlayer.RenderFailure(new InvalidOperationException(PreviewFaultDrawable.ErrorMessage), 0),
-            rate,
-            static () => true));
+        bool applied = await Task.Run(() =>
+            editor.Player.ApplyPlaybackRenderFailure(
+                new BufferedPlayer.RenderFailure(new InvalidOperationException(PreviewFaultDrawable.ErrorMessage), 0),
+                rate,
+                static () => true
+            )
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -369,17 +389,19 @@ public class PreviewRenderErrorTests
             Assert.That(applied, Is.True);
             Assert.That(
                 editor.Player.PreviewRenderError.Value,
-                Is.EqualTo(Beutl.Language.MessageStrings.FrameDrawingException));
+                Is.EqualTo(Beutl.Language.MessageStrings.FrameDrawingException)
+            );
         });
     }
 
     // The range PlayerViewModel plays: from the playhead to the end of the scene.
-    private static PlaybackRange PlaybackRangeOf(EditViewModel editor)
-        => PlaybackRange.From(
+    private static PlaybackRange PlaybackRangeOf(EditViewModel editor) =>
+        PlaybackRange.From(
             editor.GetRequiredService<IEditorClock>().CurrentTime.Value,
             editor.Scene.Start.Value,
             editor.Scene.Duration.Value,
-            editor.Player.GetFrameRate());
+            editor.Player.GetFrameRate()
+        );
 }
 
 // Measures 16x16 and draws nothing; each fault drawable overrides RenderCore.
@@ -389,9 +411,7 @@ internal abstract partial class PreviewFaultDrawableBase : Drawable
     {
         protected override Size MeasureCore(Size availableSize) => new(16, 16);
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
@@ -401,18 +421,20 @@ internal sealed partial class PreviewFaultDrawable : PreviewFaultDrawableBase
 
     public new partial class Resource
     {
-        protected override void RenderCore(GraphicsContext2D context)
-            => throw new InvalidOperationException(ErrorMessage);
+        protected override void RenderCore(GraphicsContext2D context) =>
+            throw new InvalidOperationException(ErrorMessage);
     }
 }
 
 // The first render after Arm() blocks until ReleaseRender() and then throws. Other renders draw nothing.
 internal sealed partial class BlockingPreviewFaultDrawable : PreviewFaultDrawableBase
 {
-    private readonly TaskCompletionSource<bool> _renderEntered =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource<bool> _releaseRender =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<bool> _renderEntered = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
+    private readonly TaskCompletionSource<bool> _releaseRender = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
     private volatile bool _armed;
     private int _armedRenderCount;
 
@@ -446,7 +468,7 @@ internal sealed partial class PreviewObjectDisposedFaultDrawable : PreviewFaultD
 {
     public new partial class Resource
     {
-        protected override void RenderCore(GraphicsContext2D context)
-            => throw new ObjectDisposedException(nameof(PreviewObjectDisposedFaultDrawable));
+        protected override void RenderCore(GraphicsContext2D context) =>
+            throw new ObjectDisposedException(nameof(PreviewObjectDisposedFaultDrawable));
     }
 }

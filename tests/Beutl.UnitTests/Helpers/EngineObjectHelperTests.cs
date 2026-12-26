@@ -1,6 +1,5 @@
 ﻿using System.Reactive.Linq;
 using System.Reactive.Subjects;
-
 using Beutl.Composition;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Engine;
@@ -35,28 +34,35 @@ public class EngineObjectHelperTests
         Exception? reported = null;
         using var reportedSignal = new ManualResetEventSlim();
 
-        using (_probe
-                   .SubscribeEngineVersionedResource<ProbeObject, EngineObject.Resource>(
-                       _time,
-                       (_, _) => throw failure)
-                   .Subscribe(
-                       _ => { },
-                       ex =>
-                       {
-                           reported = ex;
-                           reportedSignal.Set();
-                       }))
+        using (
+            _probe
+                .SubscribeEngineVersionedResource<ProbeObject, EngineObject.Resource>(_time, (_, _) => throw failure)
+                .Subscribe(
+                    _ => { },
+                    ex =>
+                    {
+                        reported = ex;
+                        reportedSignal.Set();
+                    }
+                )
+        )
         {
-            Assert.That(reportedSignal.Wait(TimeSpan.FromSeconds(30)), Is.True,
-                "the failure never reached the observer");
+            Assert.That(
+                reportedSignal.Wait(TimeSpan.FromSeconds(30)),
+                Is.True,
+                "the failure never reached the observer"
+            );
         }
 
         Assert.That(reported, Is.SameAs(failure));
 
         using var stillAlive = new ManualResetEventSlim();
         RenderThread.Dispatcher.Dispatch(stillAlive.Set);
-        Assert.That(stillAlive.Wait(TimeSpan.FromSeconds(30)), Is.True,
-            "the render thread stopped taking work after the failed callback");
+        Assert.That(
+            stillAlive.Wait(TimeSpan.FromSeconds(30)),
+            Is.True,
+            "the render thread stopped taking work after the failed callback"
+        );
     }
 
     // Production subscribers install no error handler, and Rx's default one rethrows from inside OnError, inline on
@@ -81,7 +87,8 @@ public class EngineObjectHelperTests
                         attempted.Set();
                         throw new InvalidOperationException("the resource factory rejected the current state");
                     },
-                    dispatcher)
+                    dispatcher
+                )
                 .Subscribe(_ => { });
 
             Assert.That(attempted.Wait(TimeSpan.FromSeconds(30)), Is.True, "the resource was never built");
@@ -89,8 +96,10 @@ public class EngineObjectHelperTests
             using var stillAlive = new ManualResetEventSlim();
             dispatcher.Dispatch(stillAlive.Set);
             Assert.That(
-                stillAlive.Wait(TimeSpan.FromSeconds(30)), Is.True,
-                "the dispatcher stopped taking work after reporting the failure");
+                stillAlive.Wait(TimeSpan.FromSeconds(30)),
+                Is.True,
+                "the dispatcher stopped taking work after reporting the failure"
+            );
         }
         finally
         {
@@ -107,9 +116,9 @@ public class EngineObjectHelperTests
         using var published = new ManualResetEventSlim();
 
         IDisposable subscription = _probe
-            .SubscribeEngineVersionedResource<ProbeObject, EngineObject.Resource>(
-                _time,
-                (_, _) => new ThrowingResource())
+            .SubscribeEngineVersionedResource<ProbeObject, EngineObject.Resource>(_time, (_, _) =>
+                new ThrowingResource()
+            )
             .Subscribe(_ => published.Set());
         Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
 
@@ -117,8 +126,11 @@ public class EngineObjectHelperTests
 
         using var stillAlive = new ManualResetEventSlim();
         RenderThread.Dispatcher.Dispatch(stillAlive.Set);
-        Assert.That(stillAlive.Wait(TimeSpan.FromSeconds(30)), Is.True,
-            "the render thread stopped taking work after the failed teardown");
+        Assert.That(
+            stillAlive.Wait(TimeSpan.FromSeconds(30)),
+            Is.True,
+            "the render thread stopped taking work after the failed teardown"
+        );
     }
 
     // A failed update releases the resource; when that release fails too, the failure is logged and the
@@ -133,17 +145,20 @@ public class EngineObjectHelperTests
         using var published = new ManualResetEventSlim();
         using var reportedSignal = new ManualResetEventSlim();
 
-        using (_probe
-                   .SubscribeEngineVersionedResource<ProbeObject, EngineObject.Resource>(
-                       _time,
-                       (_, _) => new FailingUpdateResource())
-                   .Subscribe(
-                       _ => published.Set(),
-                       ex =>
-                       {
-                           reported = ex;
-                           reportedSignal.Set();
-                       }))
+        using (
+            _probe
+                .SubscribeEngineVersionedResource<ProbeObject, EngineObject.Resource>(_time, (_, _) =>
+                    new FailingUpdateResource()
+                )
+                .Subscribe(
+                    _ => published.Set(),
+                    ex =>
+                    {
+                        reported = ex;
+                        reportedSignal.Set();
+                    }
+                )
+        )
         {
             Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
             _time.OnNext(MediaTime.FromSeconds(1));
@@ -152,8 +167,10 @@ public class EngineObjectHelperTests
 
         Assert.That(reported?.Message, Is.EqualTo("the update failed"));
         Assert.That(reported!.Data, Is.Empty);
-        Assert.That(logs.Entries.Count(entry => entry is (LogLevel.Warning, { Message: FailingUpdateResource.ReleaseFailure })),
-            Is.EqualTo(1));
+        Assert.That(
+            logs.Entries.Count(entry => entry is (LogLevel.Warning, { Message: FailingUpdateResource.ReleaseFailure })),
+            Is.EqualTo(1)
+        );
     }
 
     // Rx's default error handler rethrows on the source thread, so the trigger's failure would never
@@ -165,11 +182,11 @@ public class EngineObjectHelperTests
         var failure = new InvalidOperationException("the clock faulted");
         Exception? reported = null;
 
-        using (_probe
-                   .SubscribeEngineVersionedResource<ProbeObject, EngineObject.Resource>(
-                       time,
-                       (o, c) => o.ToResource(c))
-                   .Subscribe(_ => { }, ex => reported = ex))
+        using (
+            _probe
+                .SubscribeEngineVersionedResource<ProbeObject, EngineObject.Resource>(time, (o, c) => o.ToResource(c))
+                .Subscribe(_ => { }, ex => reported = ex)
+        )
         {
             time.OnError(failure);
         }
@@ -190,18 +207,24 @@ public class EngineObjectHelperTests
         {
             subscription = _probe
                 .SubscribeEngineVersionedResource<ProbeObject, CountingResource>(
-                    _time, (_, _) => new CountingResource(), dispatcher)
+                    _time,
+                    (_, _) => new CountingResource(),
+                    dispatcher
+                )
                 .Subscribe(handle =>
                 {
                     handle.Read(resource => created = resource);
                     published.Set();
                 });
             Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True);
-            dispatcher.Dispatch(() =>
-            {
-                blockerEntered.Set();
-                releaseBlocker.Wait();
-            }, DispatchPriority.High);
+            dispatcher.Dispatch(
+                () =>
+                {
+                    blockerEntered.Set();
+                    releaseBlocker.Wait();
+                },
+                DispatchPriority.High
+            );
             Assert.That(blockerEntered.Wait(TimeSpan.FromSeconds(30)), Is.True);
 
             subscription.Dispose();
@@ -237,7 +260,8 @@ public class EngineObjectHelperTests
                 .SubscribeEngineVersionedResource<ProbeObject, RebuildingResource>(
                     _time,
                     (_, _) => resource = new RebuildingResource(),
-                    dispatcher)
+                    dispatcher
+                )
                 .Subscribe(CaptureFirst<RebuildingResource>(published, h => handle = h));
 
             Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
@@ -245,9 +269,7 @@ public class EngineObjectHelperTests
             // The resource now exists, so this tick takes the Reconcile path, where the rebuild parks with the
             // item list emptied and waits for the reader below.
             _time.OnNext(MediaTime.FromSeconds(1));
-            Assert.That(
-                resource!.RebuildEntered.Wait(TimeSpan.FromSeconds(30)), Is.True,
-                "the rebuild never started");
+            Assert.That(resource!.RebuildEntered.Wait(TimeSpan.FromSeconds(30)), Is.True, "the rebuild never started");
 
             int observedCount = -1;
             bool observedComplete = false;
@@ -262,11 +284,11 @@ public class EngineObjectHelperTests
             {
                 Assert.That(wasRead, Is.True, "the handle reported itself empty");
                 Assert.That(
-                    observedCount, Is.EqualTo(RebuildingResource.ItemCount),
-                    "the reader observed the item list midway through the rebuild");
-                Assert.That(
-                    observedComplete, Is.True,
-                    "the reader was let in before the rebuild finished");
+                    observedCount,
+                    Is.EqualTo(RebuildingResource.ItemCount),
+                    "the reader observed the item list midway through the rebuild"
+                );
+                Assert.That(observedComplete, Is.True, "the reader was let in before the rebuild finished");
             });
         }
         finally
@@ -293,7 +315,8 @@ public class EngineObjectHelperTests
                 .SubscribeEngineVersionedResource<ProbeObject, CountingResource>(
                     _time,
                     (_, _) => new CountingResource(),
-                    dispatcher)
+                    dispatcher
+                )
                 .Subscribe(h =>
                 {
                     handle = h;
@@ -334,7 +357,8 @@ public class EngineObjectHelperTests
                 .SubscribeEngineVersionedResource<ProbeObject, ReplacingParentResource>(
                     _time,
                     (_, _) => parent = new ReplacingParentResource(),
-                    dispatcher)
+                    dispatcher
+                )
                 .Subscribe(h =>
                 {
                     if (!projected.IsSet)
@@ -385,7 +409,8 @@ public class EngineObjectHelperTests
                 .SubscribeEngineVersionedResource<ProbeObject, RetainingParentResource>(
                     _time,
                     (_, _) => parent = new RetainingParentResource(),
-                    dispatcher)
+                    dispatcher
+                )
                 .Subscribe(h =>
                 {
                     if (!projected.IsSet)
@@ -432,12 +457,15 @@ public class EngineObjectHelperTests
 
         try
         {
-            using (source
-                       .SwitchToEngineVersionedResource<ProbeObject, CountingResource>(
-                           _time,
-                           (_, _) => new CountingResource(),
-                           dispatcher)
-                       .Subscribe(published.Add))
+            using (
+                source
+                    .SwitchToEngineVersionedResource<ProbeObject, CountingResource>(
+                        _time,
+                        (_, _) => new CountingResource(),
+                        dispatcher
+                    )
+                    .Subscribe(published.Add)
+            )
             {
                 Assert.That(published, Has.Count.EqualTo(1));
                 Assert.That(published[0], Is.Null);
@@ -462,17 +490,20 @@ public class EngineObjectHelperTests
 
         try
         {
-            using (source
-                       .SwitchToEngineVersionedResource<ProbeObject, CountingResource>(
-                           _time,
-                           (_, _) => created = new CountingResource(),
-                           dispatcher)
-                       .Subscribe(h =>
-                       {
-                           latest = h;
-                           if (h.HasValue)
-                               published.Set();
-                       }))
+            using (
+                source
+                    .SwitchToEngineVersionedResource<ProbeObject, CountingResource>(
+                        _time,
+                        (_, _) => created = new CountingResource(),
+                        dispatcher
+                    )
+                    .Subscribe(h =>
+                    {
+                        latest = h;
+                        if (h.HasValue)
+                            published.Set();
+                    })
+            )
             {
                 Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
 
@@ -480,8 +511,10 @@ public class EngineObjectHelperTests
 
                 Assert.That(latest, Is.Null, "the empty source kept publishing the previous object's handle");
                 Assert.That(
-                    () => created!.IsDisposed, Is.True.After(30_000, 50),
-                    "the resource outlived the object the source moved off");
+                    () => created!.IsDisposed,
+                    Is.True.After(30_000, 50),
+                    "the resource outlived the object the source moved off"
+                );
             }
         }
         finally
@@ -513,7 +546,8 @@ public class EngineObjectHelperTests
                 .SubscribeEngineVersionedResource<ProbeObject, CountingResource>(
                     _time,
                     (_, _) => created = new CountingResource(),
-                    dispatcher)
+                    dispatcher
+                )
                 .Subscribe(CaptureFirst<CountingResource>(published, h => handle = h));
 
             Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
@@ -539,14 +573,20 @@ public class EngineObjectHelperTests
                 Assert.That(wasRead, Is.True, "the handle reported itself empty");
                 Assert.That(disposedOnEntry, Is.False, "the resource was already gone when the read started");
                 Assert.That(
-                    disposedAcrossTheRelease, Is.False,
-                    "the release ran under the reader and disposed the resource it was still holding");
+                    disposedAcrossTheRelease,
+                    Is.False,
+                    "the release ran under the reader and disposed the resource it was still holding"
+                );
                 Assert.That(
-                    disposedOnceTheReadEnded, Is.True,
-                    "the reader left without running the release it had held off");
+                    disposedOnceTheReadEnded,
+                    Is.True,
+                    "the reader left without running the release it had held off"
+                );
                 Assert.That(
-                    created!.DisposeCalls, Is.EqualTo(1),
-                    "the deferred release ran on top of one that had already happened");
+                    created!.DisposeCalls,
+                    Is.EqualTo(1),
+                    "the deferred release ran on top of one that had already happened"
+                );
             });
         }
         finally
@@ -577,7 +617,8 @@ public class EngineObjectHelperTests
                 .SubscribeEngineVersionedResource<ProbeObject, CountingResource>(
                     _time,
                     (_, _) => created = new CountingResource(),
-                    dispatcher)
+                    dispatcher
+                )
                 .Subscribe(CaptureFirst<CountingResource>(published, h => handle = h));
 
             Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
@@ -604,13 +645,17 @@ public class EngineObjectHelperTests
                 Assert.That(wasRead, Is.True, "the handle reported itself empty");
                 Assert.That(disposeReturnedInTime, Is.True, "the off-thread dispose never returned");
                 Assert.That(
-                    disposedInsideTheRead, Is.False,
-                    "the queued release reached the resource while a reader was holding the gate");
+                    disposedInsideTheRead,
+                    Is.False,
+                    "the queued release reached the resource while a reader was holding the gate"
+                );
             });
 
             Assert.That(
-                () => created!.IsDisposed, Is.True.After(30_000, 50),
-                "the queued release never reached the resource");
+                () => created!.IsDisposed,
+                Is.True.After(30_000, 50),
+                "the queued release never reached the resource"
+            );
         }
         finally
         {
@@ -640,7 +685,8 @@ public class EngineObjectHelperTests
                 .SubscribeEngineVersionedResource<ProbeObject, ThrowingCountingResource>(
                     _time,
                     (_, _) => created = new ThrowingCountingResource(),
-                    dispatcher)
+                    dispatcher
+                )
                 .Subscribe(CaptureFirst<ThrowingCountingResource>(published, h => handle = h));
 
             Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
@@ -668,19 +714,21 @@ public class EngineObjectHelperTests
             {
                 Assert.That(escaped, Is.Null, "the deferred release threw into the reader");
                 Assert.That(wasRead, Is.True, "the handle reported itself empty");
+                Assert.That(created!.DisposeCalls, Is.EqualTo(1), "the deferred release never reached the resource");
                 Assert.That(
-                    created!.DisposeCalls, Is.EqualTo(1),
-                    "the deferred release never reached the resource");
-                Assert.That(
-                    created.IsDisposed, Is.False,
-                    "Resource.Dispose() sets IsDisposed only after Dispose(true) returns");
+                    created.IsDisposed,
+                    Is.False,
+                    "Resource.Dispose() sets IsDisposed only after Dispose(true) returns"
+                );
             });
 
             using var stillAlive = new ManualResetEventSlim();
             dispatcher.Dispatch(stillAlive.Set);
             Assert.That(
-                stillAlive.Wait(TimeSpan.FromSeconds(30)), Is.True,
-                "the dispatcher stopped taking work after the deferred release");
+                stillAlive.Wait(TimeSpan.FromSeconds(30)),
+                Is.True,
+                "the dispatcher stopped taking work after the deferred release"
+            );
         }
         finally
         {
@@ -699,9 +747,11 @@ public class EngineObjectHelperTests
     // Keeps only the first handle. Only the dispatcher thread publishes, so a later rebuild's publication cannot
     // race the test's reads of the captured handle.
     private static Action<EngineResourceHandle<T>> CaptureFirst<T>(
-        ManualResetEventSlim published, Action<EngineResourceHandle<T>> capture)
-        where T : EngineObject.Resource
-        => h =>
+        ManualResetEventSlim published,
+        Action<EngineResourceHandle<T>> capture
+    )
+        where T : EngineObject.Resource =>
+        h =>
         {
             if (published.IsSet)
                 return;
@@ -728,8 +778,8 @@ public class EngineObjectHelperTests
     {
         public const string ReleaseFailure = "the resource of a failed update refuses to be released";
 
-        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
-            => throw new InvalidOperationException("the update failed");
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped) =>
+            throw new InvalidOperationException("the update failed");
 
         // Only the explicit release may throw; the base finalizer also routes here.
         protected override void Dispose(bool disposing)

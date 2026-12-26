@@ -34,21 +34,22 @@ public partial class PlayerView
         vm.GizmoHudSteps.Subscribe(steps => (gizmoHudEditor.SmallChange, gizmoHudEditor.LargeChange) = steps)
             .DisposeWith(_disposables);
         vm.EditViewModel.HistoryManager.StateChanged.Subscribe(_ =>
-        {
-            void Refresh()
             {
-                if (!_editingGizmoHud && vm.IsCameraMode.Value && vm.HasSelected3DObject.Value)
+                void Refresh()
                 {
-                    vm.RefreshGizmoHud();
-                    SyncGizmoHudEditorForce(vm);
+                    if (!_editingGizmoHud && vm.IsCameraMode.Value && vm.HasSelected3DObject.Value)
+                    {
+                        vm.RefreshGizmoHud();
+                        SyncGizmoHudEditorForce(vm);
+                    }
                 }
-            }
 
-            if (Dispatcher.UIThread.CheckAccess())
-                Refresh();
-            else
-                Dispatcher.UIThread.Post(Refresh);
-        }).DisposeWith(_disposables);
+                if (Dispatcher.UIThread.CheckAccess())
+                    Refresh();
+                else
+                    Dispatcher.UIThread.Post(Refresh);
+            })
+            .DisposeWith(_disposables);
 
         vm.Viewport3DTranslateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
         vm.Viewport3DRotateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
@@ -138,9 +139,11 @@ public partial class PlayerView
 
     private void OnViewport3DPresetClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PlayerViewModel vm
+        if (
+            DataContext is PlayerViewModel vm
             && sender is MenuItem { Tag: string tag }
-            && Enum.TryParse(tag, out Viewport3DViewPreset preset))
+            && Enum.TryParse(tag, out Viewport3DViewPreset preset)
+        )
         {
             vm.SetOrthographicViewPreset(preset);
         }
@@ -148,8 +151,10 @@ public partial class PlayerView
 
     private void OnGizmoHudValueChanged(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (DataContext is not PlayerViewModel vm
-            || e is not PropertyEditorValueChangedEventArgs<(float, float, float)> args)
+        if (
+            DataContext is not PlayerViewModel vm
+            || e is not PropertyEditorValueChangedEventArgs<(float, float, float)> args
+        )
         {
             return;
         }
@@ -168,8 +173,10 @@ public partial class PlayerView
 
     private void OnGizmoHudValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (DataContext is not PlayerViewModel vm
-            || e is not PropertyEditorValueChangedEventArgs<(float, float, float)> args)
+        if (
+            DataContext is not PlayerViewModel vm
+            || e is not PropertyEditorValueChangedEventArgs<(float, float, float)> args
+        )
         {
             return;
         }

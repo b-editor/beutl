@@ -12,7 +12,11 @@ public sealed class AgentDiagnosticClassifierTests
     [TestCase("You have exceeded your usage limit.", AgentDiagnosticKind.RateLimited, null)]
     [TestCase("You've hit your 5-hour limit · resets 6:26am (Asia/Tokyo)", AgentDiagnosticKind.RateLimited, null)]
     [TestCase("The Beutl MCP launcher could not be found.", AgentDiagnosticKind.McpUnavailable, null)]
-    [TestCase("Could not find an executable for codex.", AgentDiagnosticKind.CliMissing, "npm install -g @openai/codex")]
+    [TestCase(
+        "Could not find an executable for codex.",
+        AgentDiagnosticKind.CliMissing,
+        "npm install -g @openai/codex"
+    )]
     [TestCase("Unsupported CLI version.", AgentDiagnosticKind.OutdatedCli, "npm install -g @openai/codex@latest")]
     [TestCase("No conversation found with session ID: 1234", AgentDiagnosticKind.SessionUnavailable, null)]
     [TestCase("no rollout found for thread id thr_123", AgentDiagnosticKind.SessionUnavailable, null)]
@@ -35,7 +39,13 @@ public sealed class AgentDiagnosticClassifierTests
     [Test]
     public void ProvidesTheDetectedAndMinimumVersionsForAnOutdatedProbe()
     {
-        var probe = new AgentProviderProbeResult(AgentProviderDescriptor.ClaudeCode, "claude", null, null, "2.1.355-beta.1");
+        var probe = new AgentProviderProbeResult(
+            AgentProviderDescriptor.ClaudeCode,
+            "claude",
+            null,
+            null,
+            "2.1.355-beta.1"
+        );
         var diagnostic = AgentDiagnosticClassifier.FromProbe(probe);
         Assert.That(diagnostic, Is.Not.Null);
         Assert.Multiple(() =>

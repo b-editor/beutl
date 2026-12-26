@@ -16,9 +16,7 @@ namespace Beutl.CefWorker.Hosting;
 internal sealed class PageFiles
 {
     public PageFiles(string rootDirectory, string entryFile)
-        : this(rootDirectory, entryFile, Guid.NewGuid().ToString("N"))
-    {
-    }
+        : this(rootDirectory, entryFile, Guid.NewGuid().ToString("N")) { }
 
     public PageFiles(string rootDirectory, string entryFile, string id)
     {
@@ -40,8 +38,8 @@ internal sealed class PageFiles
 
     public string EntryUrl => Origin + "/" + string.Join('/', EntryFile.Split('/').Select(Uri.EscapeDataString));
 
-    public bool IsPageUrl(string? url)
-        => url is not null && url.StartsWith(Origin + "/", StringComparison.OrdinalIgnoreCase);
+    public bool IsPageUrl(string? url) =>
+        url is not null && url.StartsWith(Origin + "/", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Where the picture that the host hands a render as what is behind the clips is served, while that render lasts. It is a name of no
@@ -51,10 +49,10 @@ internal sealed class PageFiles
 
     public string BackdropUrl => Origin + BackdropPath;
 
-    public bool IsBackdropUrl(string? url)
-        => url is not null
-           && url.StartsWith(BackdropUrl, StringComparison.OrdinalIgnoreCase)
-           && (url.Length == BackdropUrl.Length || url[BackdropUrl.Length] is '?' or '#');
+    public bool IsBackdropUrl(string? url) =>
+        url is not null
+        && url.StartsWith(BackdropUrl, StringComparison.OrdinalIgnoreCase)
+        && (url.Length == BackdropUrl.Length || url[BackdropUrl.Length] is '?' or '#');
 
     /// <summary>
     /// Maps a URL of the page's origin to a file inside the folder.
@@ -63,15 +61,19 @@ internal sealed class PageFiles
     public string? Resolve(string url)
     {
         // The origin, whole: the scheme, the host and the port.
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+        if (
+            !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
             || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(uri.Host, Host, StringComparison.OrdinalIgnoreCase)
-            || !uri.IsDefaultPort)
+            || !uri.IsDefaultPort
+        )
         {
             return null;
         }
 
-        string relative = WebUtility.UrlDecode(uri.AbsolutePath.Replace("+", "%2B", StringComparison.Ordinal)).TrimStart('/');
+        string relative = WebUtility
+            .UrlDecode(uri.AbsolutePath.Replace("+", "%2B", StringComparison.Ordinal))
+            .TrimStart('/');
         if (relative.Length == 0)
         {
             relative = EntryFile;
@@ -95,8 +97,11 @@ internal sealed class PageFiles
                 continue;
             }
 
-            if (part == ".." || part.Contains('\0')
-                || (OperatingSystem.IsWindows() && part.IndexOfAny(s_windowsForbidden) >= 0))
+            if (
+                part == ".."
+                || part.Contains('\0')
+                || (OperatingSystem.IsWindows() && part.IndexOfAny(s_windowsForbidden) >= 0)
+            )
             {
                 return null;
             }
@@ -158,7 +163,6 @@ internal sealed class PageFiles
             _ => "application/octet-stream",
         };
     }
-
 }
 
 /// <summary>Decides whether a path, links followed, stays inside a folder.</summary>
@@ -176,15 +180,22 @@ internal static class PathContainment
             // What is not even by its spelling below the folder is outside, and nothing is looked at to tell: resolving a path
             // goes to the file system, and for a name on another machine, to that machine.
             string prefix = Path.TrimEndingDirectorySeparator(rootFull) + Path.DirectorySeparatorChar;
-            if (!pathFull.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(Path.TrimEndingDirectorySeparator(pathFull), Path.TrimEndingDirectorySeparator(rootFull), StringComparison.OrdinalIgnoreCase))
+            if (
+                !pathFull.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(
+                    Path.TrimEndingDirectorySeparator(pathFull),
+                    Path.TrimEndingDirectorySeparator(rootFull),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 return false;
             }
 
             return FilePathComparison.IsSameOrDescendant(rootFull, pathFull);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -197,8 +208,8 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     // A page lays itself out and draws with scripts and styles of its own, so those stay allowed; what it may not do is
     // reach anything but its own files. Browsers that ignore a header still meet the request filter.
     private const string ContentSecurityPolicy =
-        "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' data: blob:; " +
-        "frame-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'";
+        "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' data: blob:; "
+        + "frame-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'";
 
     private readonly string? _path;
     private readonly PageBackdrop? _backdrop;
@@ -226,7 +237,12 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int Open(cef_resource_handler_t* self, cef_request_t* request, int* handleRequest, cef_callback_t* callback)
+    private static int Open(
+        cef_resource_handler_t* self,
+        cef_request_t* request,
+        int* handleRequest,
+        cef_callback_t* callback
+    )
     {
         FileResourceHandler handler = Of<FileResourceHandler>(self);
         *handleRequest = 1;
@@ -241,7 +257,12 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     {
         if (_backdrop is { } backdrop)
         {
-            _stream = new UnmanagedMemoryStream((byte*)backdrop.Pointer, backdrop.Length, backdrop.Length, FileAccess.Read);
+            _stream = new UnmanagedMemoryStream(
+                (byte*)backdrop.Pointer,
+                backdrop.Length,
+                backdrop.Length,
+                FileAccess.Read
+            );
             _length = backdrop.Length;
             return;
         }
@@ -254,9 +275,7 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
                 _length = _stream.Length;
                 return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
 
         _status = 404;
@@ -264,7 +283,12 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void GetResponseHeaders(cef_resource_handler_t* self, cef_response_t* response, long* responseLength, cef_string_t* redirectUrl)
+    private static void GetResponseHeaders(
+        cef_resource_handler_t* self,
+        cef_response_t* response,
+        long* responseLength,
+        cef_string_t* redirectUrl
+    )
     {
         FileResourceHandler handler = Of<FileResourceHandler>(self);
         response->set_status(response, handler._status);
@@ -273,9 +297,10 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
             response->set_status_text(response, statusText.Pointer);
         }
 
-        string mime = handler._backdrop is not null
-            ? "application/octet-stream"
-            : handler._path is null ? "text/plain" : PageFiles.GetMimeType(handler._path);
+        string mime =
+            handler._backdrop is not null ? "application/octet-stream"
+            : handler._path is null ? "text/plain"
+            : PageFiles.GetMimeType(handler._path);
         using (var mimeType = new ScopedCefString(mime))
         {
             response->set_mime_type(response, mimeType.Pointer);
@@ -296,7 +321,13 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int Read(cef_resource_handler_t* self, void* dataOut, int bytesToRead, int* bytesRead, cef_resource_read_callback_t* callback)
+    private static int Read(
+        cef_resource_handler_t* self,
+        void* dataOut,
+        int bytesToRead,
+        int* bytesRead,
+        cef_resource_read_callback_t* callback
+    )
     {
         try
         {

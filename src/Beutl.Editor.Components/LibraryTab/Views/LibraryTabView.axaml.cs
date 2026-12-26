@@ -7,14 +7,12 @@ using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
 using Beutl.Services;
 using Beutl.Utilities;
-
 using FluentAvalonia.UI.Controls;
 using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
@@ -28,8 +26,12 @@ public sealed partial class LibraryTabView : UserControl
         (Icon.Search, Strings.Search, "Search", () => new SearchView()),
         (Icon.BezierCurveSquare, Strings.Easings, "Easings", () => new EasingsView()),
         (Icon.Library, Strings.Library, "Library", () => new LibraryView()),
-        (Icon.Wand, GraphicsStrings.FilterEffect, "Effects", () => new LibraryGalleryView(KnownLibraryItemFormats.FilterEffect)),
-        (Icon.SlideTransition, GraphicsStrings.ClipTransition, "Transitions", () => new LibraryGalleryView(KnownLibraryItemFormats.ClipTransition)),
+        (Icon.Wand, GraphicsStrings.FilterEffect, "Effects", () =>
+            new LibraryGalleryView(KnownLibraryItemFormats.FilterEffect)
+        ),
+        (Icon.SlideTransition, GraphicsStrings.ClipTransition, "Transitions", () =>
+            new LibraryGalleryView(KnownLibraryItemFormats.ClipTransition)
+        ),
         (Icon.Flow, Strings.NodeGraph, "Nodes", () => new NodesView()),
     ];
 
@@ -37,27 +39,30 @@ public sealed partial class LibraryTabView : UserControl
     {
         InitializeComponent();
 
-        tabStrip.ItemsSource = s_tabItems
-            .Select(CreateTabItem)
-            .ToArray();
+        tabStrip.ItemsSource = s_tabItems.Select(CreateTabItem).ToArray();
 
-        moreButton.ContextFlyout = new FAMenuFlyout
-        {
-            ItemsSource = s_tabItems.Select(CreateMoreMenuItem)
-                .ToArray()
-        };
+        moreButton.ContextFlyout = new FAMenuFlyout { ItemsSource = s_tabItems.Select(CreateMoreMenuItem).ToArray() };
 
-        carousel.ItemsSource = s_tabItems.Select(item => item.Create())
-            .ToArray();
+        carousel.ItemsSource = s_tabItems.Select(item => item.Create()).ToArray();
 
-        tabStrip.GetObservable(SelectingItemsControl.SelectedIndexProperty).Skip(1).Subscribe(index =>
-        {
-            if (index >= 0 && index < s_tabItems.Length && (tabStrip.IsPointerOver || tabStrip.IsKeyboardFocusWithin))
-                Beutl.Editor.Services.UsageTelemetry.Current?.Record("tool.setting", "Library", "Section." + s_tabItems[index].Id);
-        });
+        tabStrip
+            .GetObservable(SelectingItemsControl.SelectedIndexProperty)
+            .Skip(1)
+            .Subscribe(index =>
+            {
+                if (
+                    index >= 0
+                    && index < s_tabItems.Length
+                    && (tabStrip.IsPointerOver || tabStrip.IsKeyboardFocusWithin)
+                )
+                    Beutl.Editor.Services.UsageTelemetry.Current?.Record(
+                        "tool.setting",
+                        "Library",
+                        "Section." + s_tabItems[index].Id
+                    );
+            });
 
-        scroll.GetObservable(ScrollViewer.OffsetProperty)
-            .Subscribe(_ => OnOffsetChanged());
+        scroll.GetObservable(ScrollViewer.OffsetProperty).Subscribe(_ => OnOffsetChanged());
         scroll.TemplateApplied += OnScrollViewerTemplateApplied;
 
         scroll.AddHandler(PointerWheelChangedEvent, OnScrollPointerWheelChanged, RoutingStrategies.Tunnel);
@@ -66,7 +71,8 @@ public sealed partial class LibraryTabView : UserControl
 
     private void OnLibraryKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!PickerListNavigation.IsSearchShortcut(e)) return;
+        if (!PickerListNavigation.IsSearchShortcut(e))
+            return;
 
         var search = carousel.Items.OfType<SearchView>().Single();
         carousel.SelectedItem = search;
@@ -89,14 +95,11 @@ public sealed partial class LibraryTabView : UserControl
             Children =
             {
                 new FluentIcon { Icon = item.Icon },
-                new TextBlock { Text = item.Text, [Grid.ColumnProperty] = 1 }
-            }
+                new TextBlock { Text = item.Text, [Grid.ColumnProperty] = 1 },
+            },
         };
         var switchMenu = CreateDisplayModeToggle(item.Id, Strings.AlwaysDisplay, binding);
-        tabItem.ContextFlyout = new FAMenuFlyout
-        {
-            ItemsSource = new[] { switchMenu }
-        };
+        tabItem.ContextFlyout = new FAMenuFlyout { ItemsSource = new[] { switchMenu } };
 
         return tabItem;
     }
@@ -111,7 +114,7 @@ public sealed partial class LibraryTabView : UserControl
         return new ReflectionBinding($"{nameof(LibraryTabViewModel.LibraryTabDisplayModes)}[{id}]")
         {
             Mode = BindingMode.OneWay,
-            Converter = new FuncValueConverter<LibraryTabDisplayMode, bool>(v => v == LibraryTabDisplayMode.Show)
+            Converter = new FuncValueConverter<LibraryTabDisplayMode, bool>(v => v == LibraryTabDisplayMode.Show),
         };
     }
 
@@ -120,14 +123,15 @@ public sealed partial class LibraryTabView : UserControl
         var switchMenu = new FAToggleMenuFlyoutItem
         {
             [!FAToggleMenuFlyoutItem.IsCheckedProperty] = binding,
-            Text = text
+            Text = text,
         };
         switchMenu.Click += (s, e) =>
         {
             if (DataContext is LibraryTabViewModel viewModel)
             {
                 viewModel.LibraryTabDisplayModes[id] = !switchMenu.IsChecked
-                    ? LibraryTabDisplayMode.Show : LibraryTabDisplayMode.Hide;
+                    ? LibraryTabDisplayMode.Show
+                    : LibraryTabDisplayMode.Hide;
             }
         };
         return switchMenu;
@@ -172,7 +176,10 @@ public sealed partial class LibraryTabView : UserControl
 
         if (right != null)
         {
-            right.IsVisible = !MathUtilities.LessThanOrClose(tabStackPanel.Bounds.Width, scroll.Viewport.Width + offset.X);
+            right.IsVisible = !MathUtilities.LessThanOrClose(
+                tabStackPanel.Bounds.Width,
+                scroll.Viewport.Width + offset.X
+            );
         }
     }
 

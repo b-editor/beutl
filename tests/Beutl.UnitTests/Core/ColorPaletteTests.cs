@@ -27,14 +27,17 @@ public class ColorPaletteTests
     {
         JsonObject palette = s_palettes[0].ToJson();
 
-        Assert.That(palette.ToJsonString(), Is.EqualTo(
-            """{"Name":"Brand","Colors":[{"Color":"#FF3366FF","Name":"Primary"},{"Color":"#80FF0000"}]}"""));
+        Assert.That(
+            palette.ToJsonString(),
+            Is.EqualTo("""{"Name":"Brand","Colors":[{"Color":"#FF3366FF","Name":"Primary"},{"Color":"#80FF0000"}]}""")
+        );
     }
 
     [Test]
     public void A_read_leaves_out_what_it_cannot_read_and_keeps_the_rest()
     {
-        JsonNode? json = JsonNode.Parse("""
+        JsonNode? json = JsonNode.Parse(
+            """
             [
               {"Name": "Kept", "Colors": [
                 {"Color": "#12345678", "Name": "Eight digits"},
@@ -48,20 +51,28 @@ public class ColorPaletteTests
               {"Colors": "not a list"},
               42
             ]
-            """);
+            """
+        );
 
         ImmutableArray<ColorPalette> read = ColorPalette.ReadList(json);
 
-        Assert.That(read, Is.EqualTo(new[]
-        {
-            new ColorPalette("Kept",
-            [
-                new PaletteColor(0x12345678, "Eight digits"),
-                new PaletteColor(0xFFABCDEF),
-                new PaletteColor(0xFF000000),
-            ]),
-            new ColorPalette(string.Empty, []),
-        }));
+        Assert.That(
+            read,
+            Is.EqualTo(
+                new[]
+                {
+                    new ColorPalette(
+                        "Kept",
+                        [
+                            new PaletteColor(0x12345678, "Eight digits"),
+                            new PaletteColor(0xFFABCDEF),
+                            new PaletteColor(0xFF000000),
+                        ]
+                    ),
+                    new ColorPalette(string.Empty, []),
+                }
+            )
+        );
     }
 
     [TestCase(null)]
@@ -103,10 +114,21 @@ public class ColorPaletteTests
             .SetColor(0, new PaletteColor(0xFF000000, "Black"))
             .WithName("Renamed");
 
-        Assert.That(edited, Is.EqualTo(new ColorPalette("Renamed",
-            [new PaletteColor(0xFF000000, "Black"), new PaletteColor(0xFF00FF00, "Green")])));
-        Assert.That(palette, Is.EqualTo(new ColorPalette("Brand",
-            [new PaletteColor(0xFF3366FF, "Primary"), new PaletteColor(0x80FF0000)])));
+        Assert.That(
+            edited,
+            Is.EqualTo(
+                new ColorPalette(
+                    "Renamed",
+                    [new PaletteColor(0xFF000000, "Black"), new PaletteColor(0xFF00FF00, "Green")]
+                )
+            )
+        );
+        Assert.That(
+            palette,
+            Is.EqualTo(
+                new ColorPalette("Brand", [new PaletteColor(0xFF3366FF, "Primary"), new PaletteColor(0x80FF0000)])
+            )
+        );
     }
 
     [Test]
@@ -171,8 +193,14 @@ public class ColorPaletteTests
             ProjectColorPaletteFile.CopyForSaveAs(source, copy);
             ProjectColorPaletteFile.Write(ProjectColorPaletteFile.GetPath(copy), [s_palettes[0]]);
 
-            Assert.That(ProjectColorPaletteFile.Read(ProjectColorPaletteFile.GetPath(source), out _), Is.EqualTo(s_palettes));
-            Assert.That(ProjectColorPaletteFile.Read(ProjectColorPaletteFile.GetPath(copy), out _), Is.EqualTo(new[] { s_palettes[0] }));
+            Assert.That(
+                ProjectColorPaletteFile.Read(ProjectColorPaletteFile.GetPath(source), out _),
+                Is.EqualTo(s_palettes)
+            );
+            Assert.That(
+                ProjectColorPaletteFile.Read(ProjectColorPaletteFile.GetPath(copy), out _),
+                Is.EqualTo(new[] { s_palettes[0] })
+            );
 
             string plain = Path.Combine(root, "Plain.bep");
             ProjectColorPaletteFile.CopyForSaveAs(plain, copy);

@@ -37,33 +37,39 @@ public sealed class RenderDescriptionAllocationTests
         Assert.That(
             statePassing,
             Is.LessThanOrEqualTo(requestLocal),
-            "a static callback plus a state binding must not cost more than the closure it replaced");
+            "a static callback plus a state binding must not cost more than the closure it replaced"
+        );
     }
 
     [Test]
     public void NestedTupleState_CostsNoMoreThanTheFlatTupleItValidatesAs()
     {
-        long flat = MeasureBytesPerCall(
-            static () => TargetCommandDescription.Create(
+        long flat = MeasureBytesPerCall(static () =>
+            TargetCommandDescription.Create(
                 (1, 2, 3, 4),
                 static (_, _) => { },
                 TargetRegion.Full,
                 Rect.Empty,
-                RenderHitTestContract.None));
-        long nested = MeasureBytesPerCall(
-            static () => TargetCommandDescription.Create(
+                RenderHitTestContract.None
+            )
+        );
+        long nested = MeasureBytesPerCall(static () =>
+            TargetCommandDescription.Create(
                 ((1, 2), (3, 4)),
                 static (_, _) => { },
                 TargetRegion.Full,
                 Rect.Empty,
-                RenderHitTestContract.None));
+                RenderHitTestContract.None
+            )
+        );
 
         TestContext.Out.WriteLine($"flat tuple state: {flat} bytes/call");
         TestContext.Out.WriteLine($"nested tuple state: {nested} bytes/call");
         Assert.That(
             nested,
             Is.LessThanOrEqualTo(flat),
-            "descending through tuple element types happens once per closed state type, not per call");
+            "descending through tuple element types happens once per closed state type, not per call"
+        );
     }
 
     [Test]
@@ -84,23 +90,23 @@ public sealed class RenderDescriptionAllocationTests
         Assert.That(
             bytesPerCall,
             Is.Zero,
-            "a capture whose declared type already settles the verdict must not be read to reach it");
+            "a capture whose declared type already settles the verdict must not be read to reach it"
+        );
     }
 
     [Test]
     public void SelectToArray_AllocatesLessThanTheQueryItReplaces()
     {
-        long projected = MeasureBytesPerCall(
-            static () => s_projectionSource.SelectToArray(static value => value * 2));
-        long queried = MeasureBytesPerCall(
-            static () => s_projectionSource.Select(static value => value * 2).ToArray());
+        long projected = MeasureBytesPerCall(static () => s_projectionSource.SelectToArray(static value => value * 2));
+        long queried = MeasureBytesPerCall(static () => s_projectionSource.Select(static value => value * 2).ToArray());
 
         TestContext.Out.WriteLine($"SelectToArray: {projected} bytes/call");
         TestContext.Out.WriteLine($"Select().ToArray(): {queried} bytes/call");
         Assert.That(
             projected,
             Is.LessThan(queried),
-            "projecting into an array must not also allocate the query object in front of it");
+            "projecting into an array must not also allocate the query object in front of it"
+        );
     }
 
     [Test]
@@ -108,15 +114,12 @@ public sealed class RenderDescriptionAllocationTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(
-                s_projectionSource.SelectToArray(2, static value => value * 2),
-                Is.EqualTo(new[] { 2, 4 }));
+            Assert.That(s_projectionSource.SelectToArray(2, static value => value * 2), Is.EqualTo(new[] { 2, 4 }));
             Assert.That(
                 s_projectionSource.SelectToArray(99, static value => value * 2),
-                Is.EqualTo(new[] { 2, 4, 6, 8 }));
-            Assert.That(
-                s_projectionSource.SelectToArray(0, static value => value * 2),
-                Is.Empty);
+                Is.EqualTo(new[] { 2, 4, 6, 8 })
+            );
+            Assert.That(s_projectionSource.SelectToArray(0, static value => value * 2), Is.Empty);
         });
     }
 
@@ -124,28 +127,28 @@ public sealed class RenderDescriptionAllocationTests
     [NonParallelizable]
     public void RepresentativeScene_AllocatesWithinItsPerFrameBudget_WithTheCacheDisabled()
     {
-        long bytesPerFrame = RenderThread.Dispatcher.Invoke(
-            static () => MeasureSceneBytesPerFrame(warmCache: false));
+        long bytesPerFrame = RenderThread.Dispatcher.Invoke(static () => MeasureSceneBytesPerFrame(warmCache: false));
 
         TestContext.Out.WriteLine($"representative scene, cache disabled: {bytesPerFrame} bytes/frame");
         Assert.That(
             bytesPerFrame,
             Is.LessThan(SceneBytesPerFrameCeiling),
-            "recording one frame of the representative scene must stay within its allocation budget");
+            "recording one frame of the representative scene must stay within its allocation budget"
+        );
     }
 
     [Test]
     [NonParallelizable]
     public void RepresentativeScene_AllocatesWithinItsPerFrameBudget_WithTheCacheActive()
     {
-        long bytesPerFrame = RenderThread.Dispatcher.Invoke(
-            static () => MeasureSceneBytesPerFrame(warmCache: true));
+        long bytesPerFrame = RenderThread.Dispatcher.Invoke(static () => MeasureSceneBytesPerFrame(warmCache: true));
 
         TestContext.Out.WriteLine($"representative scene, cache active: {bytesPerFrame} bytes/frame");
         Assert.That(
             bytesPerFrame,
             Is.LessThan(WarmCacheSceneBytesPerFrameCeiling),
-            "recording one frame with cache candidates recorded must stay within its allocation budget");
+            "recording one frame with cache candidates recorded must stay within its allocation budget"
+        );
     }
 
     private static long MeasureSceneBytesPerFrame(bool warmCache)
@@ -161,19 +164,20 @@ public sealed class RenderDescriptionAllocationTests
                     context.DrawDrawable(resource);
             }
 
-            using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(default, s_frameSize.ToSize(1)),
-                CacheOptions = warmCache
-                    ? RenderCacheOptions.Enabled
-                    : RenderCacheOptions.Disabled,
-                Purpose = RenderRequestPurpose.Frame,
-            }, new CpuRenderTargetFactory());
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(default, s_frameSize.ToSize(1)),
+                    CacheOptions = warmCache ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled,
+                    Purpose = RenderRequestPurpose.Frame,
+                },
+                new CpuRenderTargetFactory()
+            );
 
             for (int frame = 0; frame < SceneWarmupFrames; frame++)
                 renderer.Rasterize().Dispose();
-
 
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int frame = 0; frame < SceneFrames; frame++)
@@ -217,29 +221,28 @@ public sealed class RenderDescriptionAllocationTests
         };
 
         CompositionContext context = new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager };
-        return
-        [
-            background.ToResource(context),
-            accent.ToResource(context),
-            label.ToResource(context),
-        ];
+        return [background.ToResource(context), accent.ToResource(context), label.ToResource(context)];
     }
 
-    private static TargetCommandDescription CreateWithState(Rect bounds)
-        => TargetCommandDescription.Create(
+    private static TargetCommandDescription CreateWithState(Rect bounds) =>
+        TargetCommandDescription.Create(
             bounds,
             static (session, state) => session.Canvas.Use(canvas => canvas.ReplaceAffectedRegion(default)),
             TargetRegion.Region(bounds),
             Rect.Empty,
-            RenderHitTestContract.None);
+            RenderHitTestContract.None
+        );
 
-    private static TargetCommandDescription CreateRequestLocalCapturing(Rect bounds)
-        => TargetCommandDescription.CreateRequestLocal(
-            session => session.Canvas.Use(canvas => canvas.ReplaceAffectedRegion(
-                bounds.Width > 0 ? Colors.White : Colors.Black)),
+    private static TargetCommandDescription CreateRequestLocalCapturing(Rect bounds) =>
+        TargetCommandDescription.CreateRequestLocal(
+            session =>
+                session.Canvas.Use(canvas =>
+                    canvas.ReplaceAffectedRegion(bounds.Width > 0 ? Colors.White : Colors.Black)
+                ),
             TargetRegion.Region(bounds),
             Rect.Empty,
-            RenderHitTestContract.None);
+            RenderHitTestContract.None
+        );
 
     private static long MeasureBytesPerCall(Func<object> create)
     {

@@ -20,7 +20,9 @@ public class SceneInputMediaReferenceTests
     public void An_input_holds_media_with_no_element_and_keeps_it_between_queries()
     {
         var scene = new Scene();
-        scene.Children.Add(ElementWith(new SourceVideo { Source = { Value = Open<VideoSource>(MediaUri("clip.mp4")) } }));
+        scene.Children.Add(
+            ElementWith(new SourceVideo { Source = { Value = Open<VideoSource>(MediaUri("clip.mp4")) } })
+        );
         ImageSource inputImage = Open<ImageSource>(MediaUri("input.png"));
         SceneInput input = AddImageInput(scene, "Image", inputImage);
         var index = new MediaReferenceIndex(scene);
@@ -113,7 +115,8 @@ public class SceneInputMediaReferenceTests
 
     private static Uri MediaUri(string file) => new(Path.Combine(s_mediaDir, file));
 
-    private static T Open<T>(Uri uri) where T : IFileSource, new()
+    private static T Open<T>(Uri uri)
+        where T : IFileSource, new()
     {
         var source = new T();
         source.ReadFrom(uri);

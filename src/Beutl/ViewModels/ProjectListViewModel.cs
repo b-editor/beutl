@@ -30,28 +30,37 @@ public sealed class ProjectListViewModel : IDisposable
     private readonly MainViewModel? _owner;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
+
     // The loaded projects' files, as spelled and as resolved, so that marking the entries reads nothing from disk.
     private readonly HashSet<string> _loadedFiles = new(StringComparer.Ordinal);
     private readonly HashSet<string> _loadedCanonicalFiles = new(StringComparer.Ordinal);
     private readonly Dictionary<RecentProjectItem, IDisposable> _watchedItems = [];
     private bool _reconcileQueued;
     private bool _syncingSelection;
+
     // The newest selection made in the list, and whether its request is still under way. While it is, the list keeps
     // showing what was clicked instead of what is active, so a second click does not flicker back.
     private long _latestRequest;
     private bool _latestRequestPending;
+
     // The project the newest selection in the list asks for, while it is under way; it becomes active from the list.
     private string? _requestedFile;
+
     // The session whose pane state is current, and whether the state is being put back for it.
     private ProjectSession? _paneSession;
     private bool _restoringPane;
     private bool _disposed;
+
     // Set while the list of a window writes the setting. Used on the UI thread.
     private static bool s_keepsLastUsed;
 
     // owner is the window's view model, whose account lists the hosted repositories; null lists none.
     internal ProjectListViewModel(
-        ProjectService projectService, ViewConfig viewConfig, MenuBarViewModel menuBar, MainViewModel? owner = null)
+        ProjectService projectService,
+        ViewConfig viewConfig,
+        MenuBarViewModel menuBar,
+        MainViewModel? owner = null
+    )
     {
         _projectService = projectService;
         _viewConfig = viewConfig;
@@ -59,18 +68,21 @@ public sealed class ProjectListViewModel : IDisposable
         Items = new ReadOnlyObservableCollection<RecentProjectItem>(_items);
         _feed = new RecentProjectsFeed(_items, ThumbnailDecodeWidth, keepsPlaces: true);
         _owner = owner;
-        OpenHostedRepositoryAsync = (window, repositoryId) => owner is null
-            ? Task.CompletedTask
-            : owner.RepositoryClone.OpenAsync(window, new RepositoryOpenRequest(repositoryId, null));
+        OpenHostedRepositoryAsync = (window, repositoryId) =>
+            owner is null
+                ? Task.CompletedTask
+                : owner.RepositoryClone.OpenAsync(window, new RepositoryOpenRequest(repositoryId, null));
 
         // The pane of another window is no change for this one. One that no window made, as settings sync brings it, is.
-        IsExpanded = viewConfig.IsProjectListExpanded.GetObservable()
+        IsExpanded = viewConfig
+            .IsProjectListExpanded.GetObservable()
             .Where(static _ => !s_keepsLastUsed)
             .ToReactiveProperty()
             .AddTo(_subscriptions);
         // The setting follows the pane, so it is the state last used in any window. A change while a project is active is
         // that project's own, too.
-        IsExpanded.Skip(1)
+        IsExpanded
+            .Skip(1)
             .Subscribe(value =>
             {
                 KeepLastUsed(viewConfig, value);
@@ -81,9 +93,7 @@ public sealed class ProjectListViewModel : IDisposable
 
         // Before the start screen hears of the project, so the pane comes in as the project had it rather than as
         // the project before it had it.
-        projectService.Sessions.ActiveSession
-            .Subscribe(RestorePane)
-            .AddTo(_subscriptions);
+        projectService.Sessions.ActiveSession.Subscribe(RestorePane).AddTo(_subscriptions);
 
         // The start screen stands for "no project": it shows while none is loaded, and while none is active after
         // the active one was closed. A switch also leaves none active for a moment, between deactivating one session
@@ -93,14 +103,16 @@ public sealed class ProjectListViewModel : IDisposable
         projectService.ClosingPreparing += OnClosingPreparing;
         projectService.TransitionCommitted += OnTransitionCommitted;
         projectService.TransitionEnded += OnTransitionEnded;
-        _subscriptions.Add(Disposable.Create(() =>
-        {
-            projectService.ClosingPreparing -= OnClosingPreparing;
-            projectService.TransitionCommitted -= OnTransitionCommitted;
-            projectService.TransitionEnded -= OnTransitionEnded;
-        }));
-        ShowsStartScreen = projectService.Sessions.ActiveSession
-            .CombineLatest(awaitingActivation, (active, awaiting) => active is null && !awaiting)
+        _subscriptions.Add(
+            Disposable.Create(() =>
+            {
+                projectService.ClosingPreparing -= OnClosingPreparing;
+                projectService.TransitionCommitted -= OnTransitionCommitted;
+                projectService.TransitionEnded -= OnTransitionEnded;
+            })
+        );
+        ShowsStartScreen = projectService
+            .Sessions.ActiveSession.CombineLatest(awaitingActivation, (active, awaiting) => active is null && !awaiting)
             .ToReadOnlyReactivePropertySlim(projectService.Sessions.ActiveSession.Value is null)
             .AddTo(_subscriptions);
 
@@ -109,20 +121,23 @@ public sealed class ProjectListViewModel : IDisposable
         IsNarrow = new ReactivePropertySlim<bool>().AddTo(_subscriptions);
         IsOverlayOpen = new ReactivePropertySlim<bool>().AddTo(_subscriptions);
         IsNarrow.Subscribe(_ => IsOverlayOpen.Value = false).AddTo(_subscriptions);
-        ShowsStartScreen.Where(startScreen => startScreen)
+        ShowsStartScreen
+            .Where(startScreen => startScreen)
             .Subscribe(_ => IsOverlayOpen.Value = false)
             .AddTo(_subscriptions);
 
         WindowWidth = new ReactivePropertySlim<double>(double.PositiveInfinity).AddTo(_subscriptions);
-        PaneWidth = viewConfig.ProjectListWidth.GetObservable()
+        PaneWidth = viewConfig
+            .ProjectListWidth.GetObservable()
             .CombineLatest(WindowWidth, (width, _) => CoercePaneWidth(width))
             .ToReadOnlyReactivePropertySlim(CoercePaneWidth(viewConfig.ProjectListWidth.Value))
             .AddTo(_subscriptions);
 
         // The start screen lists the projects itself, so the pane steps aside while it shows, whatever was chosen.
         ShowsPane = IsExpanded
-            .CombineLatest(ShowsStartScreen, IsNarrow, IsOverlayOpen,
-                (expanded, startScreen, narrow, overlay) => !startScreen && (narrow ? overlay : expanded))
+            .CombineLatest(ShowsStartScreen, IsNarrow, IsOverlayOpen, (expanded, startScreen, narrow, overlay) =>
+                !startScreen && (narrow ? overlay : expanded)
+            )
             .ToReadOnlyReactivePropertySlim(IsExpanded.Value && !ShowsStartScreen.Value)
             .AddTo(_subscriptions);
 
@@ -155,11 +170,9 @@ public sealed class ProjectListViewModel : IDisposable
         }
 
         SelectedItem = new ReactivePropertySlim<RecentProjectItem?>().AddTo(_subscriptions);
-        SelectedItem.Skip(1)
-            .Subscribe(OnSelectedItemChanged)
-            .AddTo(_subscriptions);
-        projectService.Sessions.ActiveSession
-            .Subscribe(_ =>
+        SelectedItem.Skip(1).Subscribe(OnSelectedItemChanged).AddTo(_subscriptions);
+        projectService
+            .Sessions.ActiveSession.Subscribe(_ =>
             {
                 if (!_latestRequestPending)
                     SyncSelection();
@@ -167,16 +180,21 @@ public sealed class ProjectListViewModel : IDisposable
             .AddTo(_subscriptions);
 
         viewConfig.RecentProjects.CollectionChanged += OnRecentProjectsChanged;
-        _subscriptions.Add(Disposable.Create(() => viewConfig.RecentProjects.CollectionChanged -= OnRecentProjectsChanged));
+        _subscriptions.Add(
+            Disposable.Create(() => viewConfig.RecentProjects.CollectionChanged -= OnRecentProjectsChanged)
+        );
         // An entry shows whether its project is loaded, by path: loading, closing and unloading an idle project
         // change it.
         ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged += OnLoadedProjectsChanged;
         _items.CollectionChanged += OnItemsChanged;
-        _subscriptions.Add(Disposable.Create(() =>
-        {
-            ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged -= OnLoadedProjectsChanged;
-            _items.CollectionChanged -= OnItemsChanged;
-        }));
+        _subscriptions.Add(
+            Disposable.Create(() =>
+            {
+                ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged -=
+                    OnLoadedProjectsChanged;
+                _items.CollectionChanged -= OnItemsChanged;
+            })
+        );
         _feed.Bind(viewConfig, owner);
         SyncSelection();
         UpdateLoaded();
@@ -293,8 +311,8 @@ public sealed class ProjectListViewModel : IDisposable
     internal Task OpenProjectAsync() => _menuBar.OpenProject.ExecuteAsync();
 
     // Whether the project of the entry is loaded now; a hosted repository not cloned yet never is.
-    internal bool IsLoaded(RecentProjectItem item)
-        => !item.IsRemoteOnly && _projectService.Sessions.Find(item.FullName) is not null;
+    internal bool IsLoaded(RecentProjectItem item) =>
+        !item.IsRemoteOnly && _projectService.Sessions.Find(item.FullName) is not null;
 
     // Shows the project of the entry, as selecting it does.
     internal void Open(RecentProjectItem item)
@@ -327,14 +345,17 @@ public sealed class ProjectListViewModel : IDisposable
     }
 
     // The session is looked up again after the confirmation: the project may have been closed meanwhile.
-    private async Task<bool> CloseForDeletionAsync(RecentProjectItem item)
-        => _projectService.Sessions.Find(item.FullName) is null
-           || (await CloseAsync(item, ProjectService.ProjectCloseIntent.DiscardChanges)
-               && _projectService.Sessions.Find(item.FullName) is null);
+    private async Task<bool> CloseForDeletionAsync(RecentProjectItem item) =>
+        _projectService.Sessions.Find(item.FullName) is null
+        || (
+            await CloseAsync(item, ProjectService.ProjectCloseIntent.DiscardChanges)
+            && _projectService.Sessions.Find(item.FullName) is null
+        );
 
     // Unloads the project of the entry and keeps the entry. Returns false when the close is vetoed or fails, or the
     // project is not loaded.
-    internal Task<bool> CloseAsync(RecentProjectItem item) => CloseAsync(item, ProjectService.ProjectCloseIntent.SaveChanges);
+    internal Task<bool> CloseAsync(RecentProjectItem item) =>
+        CloseAsync(item, ProjectService.ProjectCloseIntent.SaveChanges);
 
     private async Task<bool> CloseAsync(RecentProjectItem item, ProjectService.ProjectCloseIntent closeIntent)
     {
@@ -356,7 +377,8 @@ public sealed class ProjectListViewModel : IDisposable
 
     // Whether the menu of the entry offers Open in New Window: not for a hosted repository that is not cloned yet, and not
     // where no window can open.
-    internal bool CanOpenInNewWindow(RecentProjectItem item) => !item.IsRemoteOnly && _owner is { CanOpenWindowBeside: true };
+    internal bool CanOpenInNewWindow(RecentProjectItem item) =>
+        !item.IsRemoteOnly && _owner is { CanOpenWindowBeside: true };
 
     // Shows the project of the entry in a new window beside this one, and returns that window. A project that this window has
     // is closed here first, saved as any close saves it; a close that is refused or fails keeps it here and opens nothing. One
@@ -381,8 +403,10 @@ public sealed class ProjectListViewModel : IDisposable
 
         // Looked up now, not when the menu opened: the project may have been loaded or unloaded since. Still loaded after the
         // close means the project was opened again meanwhile.
-        if (_projectService.Sessions.Find(file) is not null
-            && (!await CloseAsync(item) || _projectService.Sessions.Find(file) is not null))
+        if (
+            _projectService.Sessions.Find(file) is not null
+            && (!await CloseAsync(item) || _projectService.Sessions.Find(file) is not null)
+        )
         {
             return null;
         }
@@ -430,7 +454,10 @@ public sealed class ProjectListViewModel : IDisposable
             // Looked up now, not when the entry was drawn: the project may have been loaded or unloaded since.
             if (_projectService.Sessions.Find(file) is { } session)
             {
-                await _projectService.TryCloseProjectAsync(session.Project, ProjectService.ProjectCloseIntent.SaveChanges);
+                await _projectService.TryCloseProjectAsync(
+                    session.Project,
+                    ProjectService.ProjectCloseIntent.SaveChanges
+                );
                 // Still loaded means the close was vetoed or failed, or the project was opened again meanwhile.
                 if (_projectService.Sessions.Find(file) is not null)
                     return false;
@@ -570,7 +597,11 @@ public sealed class ProjectListViewModel : IDisposable
             return;
 
         bool reset = e.Action == NotifyCollectionChangedAction.Reset;
-        foreach (RecentProjectItem item in reset ? [.. _watchedItems.Keys] : e.OldItems?.Cast<RecentProjectItem>().ToArray() ?? [])
+        foreach (
+            RecentProjectItem item in reset
+                ? [.. _watchedItems.Keys]
+                : e.OldItems?.Cast<RecentProjectItem>().ToArray() ?? []
+        )
         {
             if (_watchedItems.Remove(item, out IDisposable? watched))
                 watched.Dispose();
@@ -579,19 +610,24 @@ public sealed class ProjectListViewModel : IDisposable
         foreach (RecentProjectItem item in reset ? _items : e.NewItems?.Cast<RecentProjectItem>() ?? [])
         {
             ShowLoaded(item);
-            _watchedItems[item] = item.CanonicalFile.Skip(1).Subscribe(_ =>
-            {
-                ShowLoaded(item);
-                if (!_latestRequestPending)
-                    SyncSelection();
-            });
+            _watchedItems[item] = item
+                .CanonicalFile.Skip(1)
+                .Subscribe(_ =>
+                {
+                    ShowLoaded(item);
+                    if (!_latestRequestPending)
+                        SyncSelection();
+                });
         }
     }
 
-    private void ShowLoaded(RecentProjectItem item)
-        => item.IsLoaded.Value = !item.IsRemoteOnly
-                                 && (_loadedFiles.Contains(item.FullName)
-                                     || item.CanonicalFile.Value is { } canonical && _loadedCanonicalFiles.Contains(canonical));
+    private void ShowLoaded(RecentProjectItem item) =>
+        item.IsLoaded.Value =
+            !item.IsRemoteOnly
+            && (
+                _loadedFiles.Contains(item.FullName)
+                || item.CanonicalFile.Value is { } canonical && _loadedCanonicalFiles.Contains(canonical)
+            );
 
     private void UpdateLoaded()
     {
@@ -620,7 +656,7 @@ public sealed class ProjectListViewModel : IDisposable
         RecentProjectItem? item = active is null
             ? null
             : _items.FirstOrDefault(i => !i.IsRemoteOnly && i.FullName == active.FilePath)
-              ?? _items.FirstOrDefault(i => !i.IsRemoteOnly && i.CanonicalFile.Value == active.CanonicalFile);
+                ?? _items.FirstOrDefault(i => !i.IsRemoteOnly && i.CanonicalFile.Value == active.CanonicalFile);
         if (ReferenceEquals(SelectedItem.Value, item))
             return;
 

@@ -18,7 +18,10 @@ internal sealed class CompleteTargetRenderNode : RenderNode
         _first = first;
         _roots = [first, .. remaining];
         if (_roots.Any(static root => root is null))
-            throw new ArgumentException("A complete-target root sequence cannot contain null nodes.", nameof(remaining));
+            throw new ArgumentException(
+                "A complete-target root sequence cannot contain null nodes.",
+                nameof(remaining)
+            );
     }
 
     public void UpdateRoots(IEnumerable<RenderNode> remaining)
@@ -26,7 +29,10 @@ internal sealed class CompleteTargetRenderNode : RenderNode
         ArgumentNullException.ThrowIfNull(remaining);
         RenderNode[] roots = [_first, .. remaining];
         if (roots.Any(static root => root is null))
-            throw new ArgumentException("A complete-target root sequence cannot contain null nodes.", nameof(remaining));
+            throw new ArgumentException(
+                "A complete-target root sequence cannot contain null nodes.",
+                nameof(remaining)
+            );
         if (HasSameRoots(roots))
             return;
 

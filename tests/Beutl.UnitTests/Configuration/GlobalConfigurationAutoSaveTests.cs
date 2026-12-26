@@ -18,8 +18,7 @@ public class GlobalConfigurationAutoSaveTests
     [TearDown]
     public void TearDown() => Directory.Delete(_directory, recursive: true);
 
-    private static GlobalConfiguration CreateConfiguration()
-        => new GlobalConfiguration();
+    private static GlobalConfiguration CreateConfiguration() => new GlobalConfiguration();
 
     // Set by the editor window as it closes, and written by the save on exit that follows.
     private static readonly HashSet<string> s_savedOnExit =
@@ -41,18 +40,24 @@ public class GlobalConfigurationAutoSaveTests
         config.ConfigurationChanged += (_, section) => changed.Add(section);
 
         var unsaved = new List<string>();
-        foreach (ConfigurationBase section in typeof(GlobalConfiguration).GetProperties()
-            .Where(p => typeof(ConfigurationBase).IsAssignableFrom(p.PropertyType))
-            .Select(p => (ConfigurationBase)p.GetValue(config)!))
+        foreach (
+            ConfigurationBase section in typeof(GlobalConfiguration)
+                .GetProperties()
+                .Where(p => typeof(ConfigurationBase).IsAssignableFrom(p.PropertyType))
+                .Select(p => (ConfigurationBase)p.GetValue(config)!)
+        )
         {
             foreach (IProperty property in section.Properties)
             {
                 string name = $"{section.GetType().Name}.{property.Name}";
                 // Lists save through their CollectionChanged handlers.
-                if (property.Name is nameof(CoreObject.Id) or nameof(CoreObject.Name)
+                if (
+                    property.Name is nameof(CoreObject.Id) or nameof(CoreObject.Name)
                     || s_savedOnExit.Contains(name)
                     || property is IListProperty
-                    || property.ValueType.IsGenericType && property.ValueType.GetGenericTypeDefinition() == typeof(CoreList<>))
+                    || property.ValueType.IsGenericType
+                        && property.ValueType.GetGenericTypeDefinition() == typeof(CoreList<>)
+                )
                 {
                     continue;
                 }
@@ -108,7 +113,8 @@ public class GlobalConfigurationAutoSaveTests
             _ when valueType == typeof(float) => (float)(current ?? 0f) + 0.5f,
             _ when valueType == typeof(double) => (double)(current ?? 0d) + 0.5,
             _ when valueType == typeof(CultureInfo) => CultureInfo.GetCultureInfo(
-                (current as CultureInfo)?.Name == "ja-JP" ? "en-US" : "ja-JP"),
+                (current as CultureInfo)?.Name == "ja-JP" ? "en-US" : "ja-JP"
+            ),
             { IsEnum: true } => Enum.GetValues(valueType).Cast<object>().First(value => !value.Equals(current)),
             _ => throw new NotSupportedException($"Pick a changed value for {type} to cover this setting."),
         };
@@ -123,7 +129,8 @@ public class GlobalConfigurationAutoSaveTests
         Assert.That(
             path,
             Is.EqualTo(Path.Combine(BeutlHomeIsolation.CurrentHome!, "settings.json")),
-            "AssemblySetUp must isolate BEUTL_HOME so a regression cannot touch the real settings.");
+            "AssemblySetUp must isolate BEUTL_HOME so a regression cannot touch the real settings."
+        );
         const string Sentinel = "{\"sentinel\":true}";
         File.WriteAllText(path, Sentinel);
         try
@@ -156,10 +163,10 @@ public class GlobalConfigurationAutoSaveTests
     public void Save_before_endpoint_start_keeps_the_legacy_token_for_the_next_launch()
     {
         string path = Path.Combine(_directory, "settings.json");
-        File.WriteAllText(path, new JsonObject
-        {
-            ["AiAgent"] = new JsonObject { ["LiveMcpToken"] = "pre-startup-token" }
-        }.ToJsonString());
+        File.WriteAllText(
+            path,
+            new JsonObject { ["AiAgent"] = new JsonObject { ["LiveMcpToken"] = "pre-startup-token" } }.ToJsonString()
+        );
         GlobalConfiguration first = CreateConfiguration();
         first.Restore(path);
         first.Save(path); // Startup failure recovery can save before the endpoint starts.

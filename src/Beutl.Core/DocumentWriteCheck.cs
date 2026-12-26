@@ -13,10 +13,12 @@ internal static class DocumentWriteCheck
     [Conditional("DEBUG")]
     internal static void Verify(object? target, string? member)
     {
-        if (IsOwnerThread is not { } isOwnerThread
+        if (
+            IsOwnerThread is not { } isOwnerThread
             || target is not IHierarchical { HierarchicalRoot: { } root }
             || !ReferenceEquals(root, BeutlApplication.Current)
-            || isOwnerThread())
+            || isOwnerThread()
+        )
         {
             return;
         }

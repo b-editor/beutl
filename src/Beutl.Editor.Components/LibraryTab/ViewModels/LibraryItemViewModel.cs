@@ -1,9 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Text.RegularExpressions;
-
 using Avalonia.Input;
-
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.NodeGraph;
@@ -21,11 +19,12 @@ public class LibraryItemViewModel
 
     public object? Data { get; init; }
 
-    public string? LibraryItemId => (Data as LibraryItem) switch
-    {
-        SingleTypeLibraryItem { Id: { } id } => id,
-        _ => null,
-    };
+    public string? LibraryItemId =>
+        (Data as LibraryItem) switch
+        {
+            SingleTypeLibraryItem { Id: { } id } => id,
+            _ => null,
+        };
 
     internal LibraryCategoryKey? NodeGroupKey { get; init; }
 
@@ -33,8 +32,10 @@ public class LibraryItemViewModel
 
     public CoreList<LibraryItemViewModel> Children { get; } = [];
 
-    public static LibraryItemViewModel CreateFromGraphNodeRegistryItem(GraphNodeRegistry.BaseRegistryItem registryItem,
-        string? parentFullName = null)
+    public static LibraryItemViewModel CreateFromGraphNodeRegistryItem(
+        GraphNodeRegistry.BaseRegistryItem registryItem,
+        string? parentFullName = null
+    )
     {
         string? description = null;
         object? data = null;
@@ -56,7 +57,7 @@ public class LibraryItemViewModel
             Data = data,
             NodeGroupKey = group == null ? null : LibraryCategoryKey.Create(group.Id, group.DisplayName),
             Type = Strings.NodeGraph,
-            FullDisplayName = ComposeFullName(parentFullName, registryItem.DisplayName)
+            FullDisplayName = ComposeFullName(parentFullName, registryItem.DisplayName),
         };
 
         if (group != null)
@@ -67,8 +68,7 @@ public class LibraryItemViewModel
         return obj;
     }
 
-    public static LibraryItemViewModel CreateFromLibraryItem(LibraryItem registryItem,
-        string? parentFullName = null)
+    public static LibraryItemViewModel CreateFromLibraryItem(LibraryItem registryItem, string? parentFullName = null)
     {
         var obj = new LibraryItemViewModel()
         {
@@ -76,7 +76,7 @@ public class LibraryItemViewModel
             Description = registryItem.Description,
             Data = registryItem,
             Type = CreateTypeString(registryItem),
-            FullDisplayName = ComposeFullName(parentFullName, registryItem.DisplayName)
+            FullDisplayName = ComposeFullName(parentFullName, registryItem.DisplayName),
         };
 
         if (registryItem is GroupLibraryItem group)
@@ -89,9 +89,7 @@ public class LibraryItemViewModel
 
     private static string ComposeFullName(string? parentFullName, string displayName)
     {
-        return parentFullName != null
-            ? $"{parentFullName} / {displayName}"
-            : displayName;
+        return parentFullName != null ? $"{parentFullName} / {displayName}" : displayName;
     }
 
     public IEnumerable<(DataFormat<string> Format, Type Type, string? LibraryItemId)> TryDragDrop()
@@ -99,7 +97,11 @@ public class LibraryItemViewModel
         if (Data is LibraryItem libitem)
         {
             if (libitem is SingleTypeLibraryItem single)
-                yield return (DataFormat.CreateStringApplicationFormat(single.Format), single.ImplementationType, single.Id);
+                yield return (
+                    DataFormat.CreateStringApplicationFormat(single.Format),
+                    single.ImplementationType,
+                    single.Id
+                );
 
             if (libitem is MultipleTypeLibraryItem multi)
             {
@@ -122,7 +124,7 @@ public class LibraryItemViewModel
             SingleTypeLibraryItem item => [item.ImplementationType.Name],
             MultipleTypeLibraryItem item => item.Types.Values.Select(type => type.Name),
             GraphNodeRegistry.RegistryItem item => [item.Type.Name],
-            _ => []
+            _ => [],
         };
         if (!RegexHelper.MatchesAll(regexes, [DisplayName, Description, Type, FullDisplayName, .. typeNames]))
             return 0;
@@ -210,10 +212,7 @@ public class LibraryItemViewModel
         }
         else if (item is MultipleTypeLibraryItem multi)
         {
-            string[] array = multi.Types.Keys
-                .Select(FormatToString)
-                .Where(v => !string.IsNullOrEmpty(v))
-                .ToArray();
+            string[] array = multi.Types.Keys.Select(FormatToString).Where(v => !string.IsNullOrEmpty(v)).ToArray();
             Array.Sort(array);
             return string.Join(" | ", array);
         }

@@ -37,9 +37,7 @@ public sealed class BlurFilterLayerBoundsTests
         {
             // Dirty the device memory the next render will draw into.
             using (Drawable.Resource warmup = CreatePlate().ToResource(CompositionContext.Default))
-            using (Bitmap _ = RenderScene(warmup))
-            {
-            }
+            using (Bitmap _ = RenderScene(warmup)) { }
 
             RectShape shape = CreateRectangle(240, 120, Brushes.White);
             shape.FilterEffect.Value = CreateShadow();
@@ -91,11 +89,13 @@ public sealed class BlurFilterLayerBoundsTests
             Assert.That(
                 ImageMetrics.FirstNonFinite((scenario, bitmap)),
                 Is.Null,
-                $"{scenario} produced a non-finite channel value; the filter sampled outside its input.");
+                $"{scenario} produced a non-finite channel value; the filter sampled outside its input."
+            );
             Assert.That(
                 ImageMetrics.HasFiniteVisibleContent(bitmap, alphaThreshold: 0.01f),
                 Is.True,
-                $"{scenario} rendered nothing, so the finiteness check proves nothing.");
+                $"{scenario} rendered nothing, so the finiteness check proves nothing."
+            );
         });
     }
 
@@ -111,7 +111,7 @@ public sealed class BlurFilterLayerBoundsTests
     private static Bitmap RenderScene(params Drawable.Resource[] resources)
     {
         using RenderTarget target = RenderTarget.Create(s_frame.Width, s_frame.Height)
-                                    ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+            ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 1f, logicalSize: s_frame.ToSize(1));
         canvas.Clear();
 
@@ -122,13 +122,16 @@ public sealed class BlurFilterLayerBoundsTests
                 context.DrawDrawable(resource);
         }
 
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            TargetDomain = new Rect(default, s_frame.ToSize(1)),
-            OutputScale = 1f,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                TargetDomain = new Rect(default, s_frame.ToSize(1)),
+                OutputScale = 1f,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         renderer.Render(canvas);
         return target.Snapshot();
     }

@@ -21,17 +21,25 @@ public class HtmlRenderingTests
     [OneTimeTearDown]
     public void StopWorker() => _process?.Dispose();
 
-    private Task<HtmlPage> Open(string page, int width = 640, int height = 360, float scale = 1f, string? variables = null)
-        => _client.OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = CefTestEnvironment.PageFolder(page),
-            Width = width,
-            Height = height,
-            DeviceScaleFactor = scale,
-            VariablesJson = variables,
-            ReadyTimeout = TimeSpan.FromSeconds(20),
-            FrameTimeout = TimeSpan.FromSeconds(20),
-        });
+    private Task<HtmlPage> Open(
+        string page,
+        int width = 640,
+        int height = 360,
+        float scale = 1f,
+        string? variables = null
+    ) =>
+        _client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder(page),
+                Width = width,
+                Height = height,
+                DeviceScaleFactor = scale,
+                VariablesJson = variables,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            }
+        );
 
     [Test]
     public async Task Frames_at_different_times_show_what_the_pages_seek_dictates_and_stay_transparent_elsewhere()
@@ -169,14 +177,16 @@ public class HtmlRenderingTests
     {
         // The contract is a seek and a duration above zero. A page that waited in vain for the second is told so, and is not
         // reported as one that has it.
-        await using HtmlPage page = await _client.OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = CefTestEnvironment.PageFolder("seek-without-duration"),
-            Width = 320,
-            Height = 180,
-            ReadyTimeout = TimeSpan.FromSeconds(2),
-            FrameTimeout = TimeSpan.FromSeconds(20),
-        });
+        await using HtmlPage page = await _client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder("seek-without-duration"),
+                Width = 320,
+                Height = 180,
+                ReadyTimeout = TimeSpan.FromSeconds(2),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            }
+        );
 
         Assert.That(page.HasFrameContract, Is.False);
         Assert.That(page.Warnings, Has.Some.Contain("duration"));
@@ -206,7 +216,9 @@ public class HtmlRenderingTests
         try
         {
             Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, "index.html"), """
+            File.WriteAllText(
+                Path.Combine(folder, "index.html"),
+                """
                 <!doctype html>
                 <html>
                 <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
@@ -221,15 +233,18 @@ public class HtmlRenderingTests
                 </script>
                 </body>
                 </html>
-                """);
-            await using HtmlPage page = await _client.OpenPageAsync(new HtmlPageOptions
-            {
-                RootDirectory = folder,
-                Width = 320,
-                Height = 180,
-                ReadyTimeout = TimeSpan.FromSeconds(20),
-                FrameTimeout = TimeSpan.FromSeconds(20),
-            });
+                """
+            );
+            await using HtmlPage page = await _client.OpenPageAsync(
+                new HtmlPageOptions
+                {
+                    RootDirectory = folder,
+                    Width = 320,
+                    Height = 180,
+                    ReadyTimeout = TimeSpan.FromSeconds(20),
+                    FrameTimeout = TimeSpan.FromSeconds(20),
+                }
+            );
             using HtmlPageFrame atStart = await page.RenderAsync(0);
             using HtmlPageFrame later = await page.RenderAsync(1);
 
@@ -330,7 +345,12 @@ public class HtmlRenderingTests
         }
 
         // Set when the page opens: what is set wins, what is not set stays at its default.
-        await using (HtmlPage overridden = await Open("variables-load", variables: "{\"color\":\"#ff0000\",\"size\":50,\"shape\":\"round\"}"))
+        await using (
+            HtmlPage overridden = await Open(
+                "variables-load",
+                variables: "{\"color\":\"#ff0000\",\"size\":50,\"shape\":\"round\"}"
+            )
+        )
         {
             using HtmlPageFrame frame = await overridden.RenderAsync(0);
             FrameAssert.AssertPixel(frame, 25, 25, 0, 0, 255, 255);
@@ -365,18 +385,26 @@ public class HtmlRenderingTests
         {
             CefTestEnvironment.CopyPage("variables-text", folder);
             string index = Path.Combine(folder, "index.html");
-            File.WriteAllText(index, File.ReadAllText(index).Replace("__EXPECTED__", System.Net.WebUtility.HtmlEncode(Hostile), StringComparison.Ordinal));
-            string variables = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = Hostile });
+            File.WriteAllText(
+                index,
+                File.ReadAllText(index)
+                    .Replace("__EXPECTED__", System.Net.WebUtility.HtmlEncode(Hostile), StringComparison.Ordinal)
+            );
+            string variables = System.Text.Json.JsonSerializer.Serialize(
+                new Dictionary<string, string> { ["text"] = Hostile }
+            );
 
-            await using HtmlPage page = await _client.OpenPageAsync(new HtmlPageOptions
-            {
-                RootDirectory = folder,
-                Width = 320,
-                Height = 180,
-                VariablesJson = variables,
-                ReadyTimeout = TimeSpan.FromSeconds(20),
-                FrameTimeout = TimeSpan.FromSeconds(20),
-            });
+            await using HtmlPage page = await _client.OpenPageAsync(
+                new HtmlPageOptions
+                {
+                    RootDirectory = folder,
+                    Width = 320,
+                    Height = 180,
+                    VariablesJson = variables,
+                    ReadyTimeout = TimeSpan.FromSeconds(20),
+                    FrameTimeout = TimeSpan.FromSeconds(20),
+                }
+            );
             using HtmlPageFrame frame = await page.RenderAsync(0);
 
             FrameAssert.AssertPixel(frame, 50, 50, 0, 255, 0, 255);
@@ -416,8 +444,16 @@ public class HtmlRenderingTests
     {
         string missing = Path.Combine(Path.GetTempPath(), "bt-missing-" + Guid.NewGuid().ToString("N")[..8]);
 
-        HtmlRenderException? error = await Assert.ThrowsAsync<HtmlRenderException>(
-            () => _client.OpenPageAsync(new HtmlPageOptions { RootDirectory = missing, Width = 64, Height = 64 }));
+        HtmlRenderException? error = await Assert.ThrowsAsync<HtmlRenderException>(() =>
+            _client.OpenPageAsync(
+                new HtmlPageOptions
+                {
+                    RootDirectory = missing,
+                    Width = 64,
+                    Height = 64,
+                }
+            )
+        );
 
         Assert.That(error!.Message, Does.Contain("does not exist"));
         await using HtmlPage page = await Open("seek-box");
@@ -445,7 +481,12 @@ public class HtmlRenderingTests
 
         Task<HtmlPageFrame>[] frames =
         [
-            small.RenderAsync(0), large.RenderAsync(1), small.RenderAsync(0.5), large.RenderAsync(0), small.RenderAsync(0), large.RenderAsync(1.5),
+            small.RenderAsync(0),
+            large.RenderAsync(1),
+            small.RenderAsync(0.5),
+            large.RenderAsync(0),
+            small.RenderAsync(0),
+            large.RenderAsync(1.5),
         ];
         HtmlPageFrame[] results = await Task.WhenAll(frames);
         try
@@ -486,5 +527,10 @@ public class HtmlRenderingTests
         return new HtmlWorkerInfoResponseLike(info.CefVersion, info.Platform, info.SandboxEnabled, info.SandboxNote);
     }
 
-    private sealed record HtmlWorkerInfoResponseLike(string CefVersion, string Platform, bool SandboxEnabled, string? SandboxNote);
+    private sealed record HtmlWorkerInfoResponseLike(
+        string CefVersion,
+        string Platform,
+        bool SandboxEnabled,
+        string? SandboxNote
+    );
 }

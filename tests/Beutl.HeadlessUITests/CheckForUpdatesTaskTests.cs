@@ -18,7 +18,8 @@ public sealed class CheckForUpdatesTaskTests
         // The update server sends mustLatest only together with isLatest = false (v1 and v3 responses).
         Assert.That(
             CheckForUpdatesTask.Classify(isLatest: false, mustLatest: true),
-            Is.EqualTo(CheckForUpdatesTask.UpdateCheckResult.UpgradeRequired));
+            Is.EqualTo(CheckForUpdatesTask.UpdateCheckResult.UpgradeRequired)
+        );
     }
 
     [Test]
@@ -26,7 +27,8 @@ public sealed class CheckForUpdatesTaskTests
     {
         Assert.That(
             CheckForUpdatesTask.Classify(isLatest: false, mustLatest: false),
-            Is.EqualTo(CheckForUpdatesTask.UpdateCheckResult.UpdateAvailable));
+            Is.EqualTo(CheckForUpdatesTask.UpdateCheckResult.UpdateAvailable)
+        );
     }
 
     [Test]
@@ -34,7 +36,8 @@ public sealed class CheckForUpdatesTaskTests
     {
         Assert.That(
             CheckForUpdatesTask.Classify(isLatest: true, mustLatest: false),
-            Is.EqualTo(CheckForUpdatesTask.UpdateCheckResult.UpToDate));
+            Is.EqualTo(CheckForUpdatesTask.UpdateCheckResult.UpToDate)
+        );
     }
 
     // Running instances share the update folders. While one holds them, no other can claim them and start an update
@@ -72,7 +75,8 @@ public sealed class CheckForUpdatesTaskTests
         CheckForUpdatesTask.HandleUpgradeRequiredAnswer(
             FAContentDialogResult.None,
             () => opened = true,
-            () => closed = true);
+            () => closed = true
+        );
 
         Assert.Multiple(() =>
         {
@@ -90,7 +94,8 @@ public sealed class CheckForUpdatesTaskTests
         CheckForUpdatesTask.HandleUpgradeRequiredAnswer(
             FAContentDialogResult.Primary,
             () => opened = true,
-            () => closed = true);
+            () => closed = true
+        );
 
         Assert.Multiple(() =>
         {
@@ -107,7 +112,8 @@ public sealed class CheckForUpdatesTaskTests
         CheckForUpdatesTask.HandleUpgradeRequiredAnswer(
             FAContentDialogResult.Primary,
             () => false,
-            () => closed = true);
+            () => closed = true
+        );
 
         Assert.That(closed, Is.False);
     }
@@ -124,32 +130,41 @@ public sealed class CheckForUpdatesTaskTests
             request,
             HttpMethod.Get,
             new RefitSettings(),
-            new HttpRequestException("Host unreachable"));
+            new HttpRequestException("Host unreachable")
+        );
         await networkError.HandleCore(notifications, logger);
 
         ApiRequestException timeoutError = new(
             request,
             HttpMethod.Get,
             new RefitSettings(),
-            new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException("Request timed out")));
+            new TaskCanceledException(
+                "The request was canceled due to the configured HttpClient.Timeout.",
+                new TimeoutException("Request timed out")
+            )
+        );
         await timeoutError.HandleCore(notifications, logger);
 
         ApiRequestException canceled = new(
             request,
             HttpMethod.Get,
             new RefitSettings(),
-            new OperationCanceledException());
+            new OperationCanceledException()
+        );
         await canceled.HandleCore(notifications, logger);
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 notifications.All.Select(n => (n.Type, n.Title, n.Message)),
-                Is.EqualTo(new[]
-                {
-                    (NotificationType.Error, Strings.APIError, "Host unreachable"),
-                    (NotificationType.Error, Strings.APIError, "Request timed out"),
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        (NotificationType.Error, Strings.APIError, "Host unreachable"),
+                        (NotificationType.Error, Strings.APIError, "Request timed out"),
+                    }
+                )
+            );
             Assert.That(entries.Count(e => e.Level == LogLevel.Warning), Is.EqualTo(2));
             Assert.That(entries.Count(e => e.Level >= LogLevel.Error), Is.EqualTo(0));
         });
@@ -166,12 +181,23 @@ public sealed class CheckForUpdatesTaskTests
             request,
             HttpMethod.Get,
             new RefitSettings(),
-            new HttpRequestException("Offline"));
+            new HttpRequestException("Offline")
+        );
 
         await CheckForUpdatesTask.HandleCheckErrorAsync(networkError, isDisposed: false, notifications, logger);
         await AuthenticationTask.HandleAuthErrorAsync(networkError, isDisposed: false, notifications, logger);
-        await AuthenticationTask.HandleAuthErrorAsync(new HttpRequestException("OAuth refresh offline"), isDisposed: false, notifications, logger);
-        await AuthenticationTask.HandleAuthErrorAsync(new TaskCanceledException("OAuth refresh timed out"), isDisposed: false, notifications, logger);
+        await AuthenticationTask.HandleAuthErrorAsync(
+            new HttpRequestException("OAuth refresh offline"),
+            isDisposed: false,
+            notifications,
+            logger
+        );
+        await AuthenticationTask.HandleAuthErrorAsync(
+            new TaskCanceledException("OAuth refresh timed out"),
+            isDisposed: false,
+            notifications,
+            logger
+        );
 
         Assert.Multiple(() =>
         {
@@ -192,7 +218,8 @@ public sealed class CheckForUpdatesTaskTests
             request,
             HttpMethod.Get,
             new RefitSettings(),
-            new OperationCanceledException());
+            new OperationCanceledException()
+        );
 
         await CheckForUpdatesTask.HandleCheckErrorAsync(shutdownCancel, isDisposed: true, notifications, logger);
         await AuthenticationTask.HandleAuthErrorAsync(shutdownCancel, isDisposed: true, notifications, logger);
@@ -206,7 +233,8 @@ public sealed class CheckForUpdatesTaskTests
 
     private sealed class CapturingLogger(List<(LogLevel Level, string Message)> entries) : ILogger
     {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
@@ -215,7 +243,8 @@ public sealed class CheckForUpdatesTaskTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             entries.Add((logLevel, formatter(state, exception)));
         }

@@ -10,6 +10,7 @@ namespace Beutl.Editor.Observers;
 public sealed class CollectionOperationObserver<T> : IOperationObserver
 {
     private readonly IList<T> _list;
+
     // The list's items as of the last notification. A Reset carries no items, and another notification may not
     // describe the change exactly, so this is the only reliable record of what the list held before it.
     private readonly List<T> _snapshot = [];
@@ -21,12 +22,14 @@ public sealed class CollectionOperationObserver<T> : IOperationObserver
     private readonly IDisposable _subscription;
     private readonly HashSet<string>? _propertyPathsToTrack;
 
-    public CollectionOperationObserver(IObserver<ChangeOperation> observer,
+    public CollectionOperationObserver(
+        IObserver<ChangeOperation> observer,
         IList<T> list,
         CoreObject owner,
         string propertyPath,
         OperationSequenceGenerator sequenceNumberGenerator,
-        HashSet<string>? propertyPathsToTrack = null)
+        HashSet<string>? propertyPathsToTrack = null
+    )
     {
         _list = list;
         _owner = owner;
@@ -63,7 +66,8 @@ public sealed class CollectionOperationObserver<T> : IOperationObserver
             obj,
             _sequenceNumberGenerator,
             _propertyPath,
-            _propertyPathsToTrack);
+            _propertyPathsToTrack
+        );
         _childPublishers.Add(obj, childPublisher);
     }
 
@@ -156,26 +160,22 @@ public sealed class CollectionOperationObserver<T> : IOperationObserver
         int newCount = e.NewItems?.Count ?? 0;
         return e.Action switch
         {
-            NotifyCollectionChangedAction.Add =>
-                e.NewItems != null
+            NotifyCollectionChangedAction.Add => e.NewItems != null
                 && IsInRange(e.NewStartingIndex, count)
                 && count + newCount == _list.Count,
-            NotifyCollectionChangedAction.Remove =>
-                e.OldItems != null
+            NotifyCollectionChangedAction.Remove => e.OldItems != null
                 && IsInRange(e.OldStartingIndex, count - oldCount)
                 && count - oldCount == _list.Count,
-            NotifyCollectionChangedAction.Replace =>
-                e.OldItems != null
+            NotifyCollectionChangedAction.Replace => e.OldItems != null
                 && e.NewItems != null
                 && IsInRange(e.OldStartingIndex, count - oldCount)
                 && IsInRange(e.NewStartingIndex, count - oldCount)
                 && count - oldCount + newCount == _list.Count,
-            NotifyCollectionChangedAction.Move =>
-                e.OldItems != null
+            NotifyCollectionChangedAction.Move => e.OldItems != null
                 && IsInRange(e.OldStartingIndex, count - oldCount)
                 && IsInRange(e.NewStartingIndex, count - oldCount)
                 && count == _list.Count,
-            _ => false
+            _ => false,
         };
 
         static bool IsInRange(int index, int max) => index >= 0 && index <= max;
@@ -258,7 +258,7 @@ public sealed class CollectionOperationObserver<T> : IOperationObserver
             OldIndex = e.OldStartingIndex,
             NewIndex = e.NewStartingIndex,
             Count = e.OldItems!.Count,
-            MovedItems = e.OldItems.Cast<T>().ToArray()
+            MovedItems = e.OldItems.Cast<T>().ToArray(),
         };
         _operations.OnNext(operation);
     }
@@ -301,7 +301,7 @@ public sealed class CollectionOperationObserver<T> : IOperationObserver
             Object = _owner,
             PropertyPath = _propertyPath,
             Items = items,
-            Index = index
+            Index = index,
         };
         _operations.OnNext(operation);
     }
@@ -314,7 +314,7 @@ public sealed class CollectionOperationObserver<T> : IOperationObserver
             Object = _owner,
             PropertyPath = _propertyPath,
             Index = index,
-            Items = items
+            Items = items,
         };
         _operations.OnNext(operation);
     }

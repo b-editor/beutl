@@ -2,11 +2,9 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-
 using Avalonia;
 using Avalonia.Styling;
 using Avalonia.Threading;
-
 using static Beutl.Controls.ObjCRuntime;
 
 namespace Beutl.Controls.NativeContextMenu;
@@ -15,7 +13,9 @@ namespace Beutl.Controls.NativeContextMenu;
 // running in it. Tracking starts from a run loop source of its own: inside a dispatcher job it would stall the
 // main-queue block or the observer the job runs in, and with it what Avalonia.Native wakes the dispatcher with.
 [SupportedOSPlatform("macos")]
-[ExcludeFromCodeCoverage(Justification = "AppKit interop is covered by macOS-only tests; CI collects coverage on Linux.")]
+[ExcludeFromCodeCoverage(
+    Justification = "AppKit interop is covered by macOS-only tests; CI collects coverage on Linux."
+)]
 internal sealed partial class MacOSContextMenu
 {
     private const string LibObjC = "/usr/lib/libobjc.A.dylib";
@@ -24,7 +24,10 @@ internal sealed partial class MacOSContextMenu
     private static readonly nint s_startTracking = Selector("beutlStartTracking:");
     private static readonly nint s_target = CreateTarget();
     private static readonly nint s_blankImage = InitWithSize(
-        Send(GetClass("NSImage"), Selector("alloc")), Selector("initWithSize:"), new NativeSize(ContextMenuIcons.Size, ContextMenuIcons.Size));
+        Send(GetClass("NSImage"), Selector("alloc")),
+        Selector("initWithSize:"),
+        new NativeSize(ContextMenuIcons.Size, ContextMenuIcons.Size)
+    );
     private static readonly Queue<MacOSContextMenu> s_waiting = [];
     private static MacOSContextMenu? s_current;
 
@@ -48,7 +51,11 @@ internal sealed partial class MacOSContextMenu
         {
             _menu = CreateMenu(entries);
             string appearance = IsDark(theme) ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua";
-            SendVoid(_menu, Selector("setAppearance:"), Send(GetClass("NSAppearance"), Selector("appearanceNamed:"), AutoreleasedString(appearance)));
+            SendVoid(
+                _menu,
+                Selector("setAppearance:"),
+                Send(GetClass("NSAppearance"), Selector("appearanceNamed:"), AutoreleasedString(appearance))
+            );
         }
         finally
         {
@@ -60,7 +67,8 @@ internal sealed partial class MacOSContextMenu
     {
         for (; theme is not null; theme = theme.InheritVariant)
         {
-            if (theme == ThemeVariant.Dark) return true;
+            if (theme == ThemeVariant.Dark)
+                return true;
         }
 
         return false;
@@ -97,18 +105,26 @@ internal sealed partial class MacOSContextMenu
     private static void StartNext()
     {
         if (s_current is null && s_waiting.TryDequeue(out s_current))
-            PerformOnMainThread(s_target, Selector("performSelectorOnMainThread:withObject:waitUntilDone:"), s_startTracking, 0, false);
+            PerformOnMainThread(
+                s_target,
+                Selector("performSelectorOnMainThread:withObject:waitUntilDone:"),
+                s_startTracking,
+                0,
+                false
+            );
     }
 
     public void Cancel()
     {
         _isCanceled = true;
-        if (_isTracking) SendVoid(_menu, Selector("cancelTracking"));
+        if (_isTracking)
+            SendVoid(_menu, Selector("cancelTracking"));
     }
 
     public void Refresh(ContextMenuEntry entry)
     {
-        if (!_items.TryGetValue(entry, out nint item)) return;
+        if (!_items.TryGetValue(entry, out nint item))
+            return;
 
         nint pool = Send(GetClass("NSAutoreleasePool"), Selector("new"));
         try
@@ -154,9 +170,14 @@ internal sealed partial class MacOSContextMenu
                 Selector("initWithTitle:action:keyEquivalent:"),
                 AutoreleasedString(entry.Title),
                 entry.Kind == ContextMenuEntryKind.Item ? s_itemInvoked : 0,
-                AutoreleasedString(key ?? string.Empty));
+                AutoreleasedString(key ?? string.Empty)
+            );
             if (key is not null)
-                SendVoid(item, Selector("setKeyEquivalentModifierMask:"), (nint)ContextMenuLayout.GetModifierMask(entry.Gesture!.KeyModifiers));
+                SendVoid(
+                    item,
+                    Selector("setKeyEquivalentModifierMask:"),
+                    (nint)ContextMenuLayout.GetModifierMask(entry.Gesture!.KeyModifiers)
+                );
 
             if (entry.Icon is { } icon && ContextMenuIcons.TryRender(icon) is { } png)
                 SetImage(item, png, ContextMenuIcons.IsTemplate(icon));
@@ -185,10 +206,15 @@ internal sealed partial class MacOSContextMenu
     private static void ApplyState(ContextMenuEntry entry, nint item)
     {
         SendBool(item, Selector("setHidden:"), !entry.IsVisible);
-        if (entry.Kind == ContextMenuEntryKind.Separator) return;
+        if (entry.Kind == ContextMenuEntryKind.Separator)
+            return;
 
         SendVoid(item, Selector("setTitle:"), AutoreleasedString(entry.Title));
-        SendBool(item, Selector("setEnabled:"), entry.IsEnabled && (entry.Kind == ContextMenuEntryKind.Item || entry.Children.Count > 0));
+        SendBool(
+            item,
+            Selector("setEnabled:"),
+            entry.IsEnabled && (entry.Kind == ContextMenuEntryKind.Item || entry.Children.Count > 0)
+        );
         SendVoid(item, Selector("setState:"), entry.IsChecked ? 1 : 0);
     }
 
@@ -201,7 +227,8 @@ internal sealed partial class MacOSContextMenu
         }
 
         nint image = Send(Send(GetClass("NSImage"), Selector("alloc")), Selector("initWithData:"), data);
-        if (image == 0) return;
+        if (image == 0)
+            return;
 
         SendSize(image, Selector("setSize:"), new NativeSize(ContextMenuIcons.Size, ContextMenuIcons.Size));
         SendBool(image, Selector("setTemplate:"), isTemplate);
@@ -217,7 +244,13 @@ internal sealed partial class MacOSContextMenu
             {
                 _isTracking = true;
                 if (_atPointer)
-                    PopUpContextMenu(GetClass("NSMenu"), Selector("popUpContextMenu:withEvent:forView:"), _menu, CreateContextEvent(), _view);
+                    PopUpContextMenu(
+                        GetClass("NSMenu"),
+                        Selector("popUpContextMenu:withEvent:forView:"),
+                        _menu,
+                        CreateContextEvent(),
+                        _view
+                    );
                 else
                     PopUp(_menu, Selector("popUpMenuPositioningItem:atLocation:inView:"), 0, _location, _view);
             }
@@ -236,7 +269,9 @@ internal sealed partial class MacOSContextMenu
         nint currentEvent = CurrentEvent();
         return MouseEvent(
             GetClass("NSEvent"),
-            Selector("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+            Selector(
+                "mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"
+            ),
             RightMouseDown,
             ConvertPoint(_view, Selector("convertPoint:toView:"), _location, 0),
             0,
@@ -245,7 +280,8 @@ internal sealed partial class MacOSContextMenu
             0,
             0,
             1,
-            1);
+            1
+        );
     }
 
     private void Finish()
@@ -263,8 +299,18 @@ internal sealed partial class MacOSContextMenu
     private static unsafe nint CreateTarget()
     {
         nint type = objc_allocateClassPair(GetClass("NSObject"), "BeutlContextMenuTarget", 0);
-        class_addMethod(type, s_itemInvoked, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnItemInvoked, "v@:@");
-        class_addMethod(type, s_startTracking, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnStartTracking, "v@:@");
+        class_addMethod(
+            type,
+            s_itemInvoked,
+            (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnItemInvoked,
+            "v@:@"
+        );
+        class_addMethod(
+            type,
+            s_startTracking,
+            (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnStartTracking,
+            "v@:@"
+        );
         objc_registerClassPair(type);
         return Send(type, Selector("new"));
     }
@@ -326,17 +372,38 @@ internal sealed partial class MacOSContextMenu
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
     private static partial nint MouseEvent(
-        nint receiver, nint selector, ulong type, NativePoint location, ulong flags, double timestamp, nint windowNumber,
-        nint context, nint eventNumber, nint clickCount, float pressure);
+        nint receiver,
+        nint selector,
+        ulong type,
+        NativePoint location,
+        ulong flags,
+        double timestamp,
+        nint windowNumber,
+        nint context,
+        nint eventNumber,
+        nint clickCount,
+        float pressure
+    );
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
     private static partial void PopUpContextMenu(nint receiver, nint selector, nint menu, nint contextEvent, nint view);
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
     private static partial void PerformOnMainThread(
-        nint receiver, nint selector, nint performed, nint argument, [MarshalAs(UnmanagedType.I1)] bool waitUntilDone);
+        nint receiver,
+        nint selector,
+        nint performed,
+        nint argument,
+        [MarshalAs(UnmanagedType.I1)] bool waitUntilDone
+    );
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
     [return: MarshalAs(UnmanagedType.I1)]
-    private static partial bool PopUp(nint receiver, nint selector, nint positioningItem, NativePoint location, nint view);
+    private static partial bool PopUp(
+        nint receiver,
+        nint selector,
+        nint positioningItem,
+        NativePoint location,
+        nint view
+    );
 }

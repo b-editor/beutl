@@ -13,7 +13,8 @@ public sealed class ElementDescriptionTests
     {
         Assert.That(
             () => new ElementDescription(MediaTime.Zero, MediaTime.Zero, 0, null!),
-            Throws.ArgumentNullException);
+            Throws.ArgumentNullException
+        );
     }
 
     [Test]
@@ -23,8 +24,8 @@ public sealed class ElementDescriptionTests
             MediaTime.Zero,
             MediaTime.FromSeconds(5),
             0,
-            new ElementSource.EngineObject(
-                () => new SourceBackdrop { Clear = { Value = true } }));
+            new ElementSource.EngineObject(() => new SourceBackdrop { Clear = { Value = true } })
+        );
 
         var source = (ElementSource.EngineObject)description.Source;
         EngineObject produced = source.Factory();
@@ -48,7 +49,8 @@ public sealed class ElementDescriptionTests
 
         Assert.That(
             description.ResolveName(typeof(SourceBackdrop)),
-            Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(SourceBackdrop))));
+            Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(SourceBackdrop)))
+        );
     }
 
     [Test]
@@ -65,5 +67,6 @@ public sealed class ElementDescriptionTests
             MediaTime.FromSeconds(1),
             0,
             new ElementSource.EngineObject(() => new SourceBackdrop()),
-            name);
+            name
+        );
 }

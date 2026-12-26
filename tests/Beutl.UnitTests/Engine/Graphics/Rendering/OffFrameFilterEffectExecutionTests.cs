@@ -24,8 +24,11 @@ public sealed class OffFrameFilterEffectExecutionTests
         byte[] rendered = Render(actual.Root);
         Assert.Multiple(() =>
         {
-            Assert.That(expected, Has.Some.Not.Zero,
-                "The visible control drawables must contribute pixels before off-frame parity is compared.");
+            Assert.That(
+                expected,
+                Has.Some.Not.Zero,
+                "The visible control drawables must contribute pixels before off-frame parity is compared."
+            );
             Assert.That(rendered, Is.EqualTo(expected));
         });
     }
@@ -43,28 +46,23 @@ public sealed class OffFrameFilterEffectExecutionTests
         // one sigma from the frame edge and contains no unblurred source coverage.
         float actualTail = MaximumAlphaInColumn(rendered, sampleX, yStart: 56, yEnd: 88);
         double sampleCenter = sampleX + 0.5;
-        double expectedTail = GaussianIntervalCoverage(
-            sourceStart: -78,
-            sourceEnd: 2,
-            sampleCenter,
-            sigma);
+        double expectedTail = GaussianIntervalCoverage(sourceStart: -78, sourceEnd: 2, sampleCenter, sigma);
         Assert.Multiple(() =>
         {
             Assert.That(
                 actualTail,
                 Is.GreaterThan(0.05f),
-                "The visible blur tail inside one sigma of the frame edge was dropped.");
+                "The visible blur tail inside one sigma of the frame edge was dropped."
+            );
             Assert.That(
                 actualTail,
                 Is.EqualTo(expectedTail).Within(0.04),
-                "The clipped on-frame tail must follow the Gaussian interval profile.");
+                "The clipped on-frame tail must follow the Gaussian interval profile."
+            );
         });
     }
 
-    private static SceneGraph CreateScene(
-        int visibleCount,
-        bool includeOffFrameEffect,
-        float offFrameX = -1_500)
+    private static SceneGraph CreateScene(int visibleCount, bool includeOffFrameEffect, float offFrameX = -1_500)
     {
         var drawables = new List<Drawable.Resource>();
         for (int index = 0; index < visibleCount; index++)
@@ -75,12 +73,7 @@ public sealed class OffFrameFilterEffectExecutionTests
             {
                 Width = { Value = 44 },
                 Height = { Value = 52 },
-                Fill =
-                {
-                    Value = index % 2 == 0
-                        ? Brushes.White
-                        : Brushes.OrangeRed,
-                },
+                Fill = { Value = index % 2 == 0 ? Brushes.White : Brushes.OrangeRed },
                 Transform = { Value = new TranslateTransform(x, y) },
             };
             drawables.Add(visible.ToResource(CompositionContext.Default));
@@ -96,13 +89,7 @@ public sealed class OffFrameFilterEffectExecutionTests
                 AlignmentX = { Value = AlignmentX.Left },
                 AlignmentY = { Value = AlignmentY.Top },
                 Transform = { Value = new TranslateTransform(offFrameX, 40) },
-                FilterEffect =
-                {
-                    Value = new Blur
-                    {
-                        Sigma = { Value = new Size(4, 4) },
-                    },
-                },
+                FilterEffect = { Value = new Blur { Sigma = { Value = new Size(4, 4) } } },
             };
             drawables.Add(offFrame.ToResource(CompositionContext.Default));
         }
@@ -124,15 +111,19 @@ public sealed class OffFrameFilterEffectExecutionTests
     {
         using var target = new CpuRenderTarget((int)s_frame.Width, (int)s_frame.Height);
         using var destination = new ImmediateCanvas(target, RenderIntent.Preview, logicalSize: s_frame.Size);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_frame,
-            RequestedRegion = s_frame,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_frame,
+                RequestedRegion = s_frame,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         renderer.Render(destination);
         using Bitmap result = target.Snapshot();
         return result.GetPixelSpan().ToArray();
@@ -153,13 +144,12 @@ public sealed class OffFrameFilterEffectExecutionTests
         double sourceStart,
         double sourceEnd,
         double sampleCenter,
-        double sigma)
+        double sigma
+    )
     {
-        static double NormalCdf(double value)
-            => 0.5 * (1 + ErrorFunction(value / Math.Sqrt(2)));
+        static double NormalCdf(double value) => 0.5 * (1 + ErrorFunction(value / Math.Sqrt(2)));
 
-        return NormalCdf((sourceEnd - sampleCenter) / sigma)
-               - NormalCdf((sourceStart - sampleCenter) / sigma);
+        return NormalCdf((sourceEnd - sampleCenter) / sigma) - NormalCdf((sourceStart - sampleCenter) / sigma);
     }
 
     private static double ErrorFunction(double value)
@@ -174,10 +164,7 @@ public sealed class OffFrameFilterEffectExecutionTests
         double sign = Math.Sign(value);
         double x = Math.Abs(value);
         double t = 1 / (1 + p * x);
-        double approximation = 1
-                               - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1)
-                               * t
-                               * Math.Exp(-x * x);
+        double approximation = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.Exp(-x * x);
         return sign * approximation;
     }
 
@@ -188,9 +175,7 @@ public sealed class OffFrameFilterEffectExecutionTests
         return (float)BitConverter.UInt16BitsToHalf(bits);
     }
 
-    private sealed class SceneGraph(
-        DrawableRenderNode root,
-        IReadOnlyList<Drawable.Resource> drawables) : IDisposable
+    private sealed class SceneGraph(DrawableRenderNode root, IReadOnlyList<Drawable.Resource> drawables) : IDisposable
     {
         public DrawableRenderNode Root { get; } = root;
 

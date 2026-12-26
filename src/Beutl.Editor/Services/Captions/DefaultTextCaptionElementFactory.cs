@@ -30,16 +30,16 @@ public sealed class DefaultTextCaptionElementFactory : ICaptionElementFactory
 
         return
         [
-            context.CreateDescription(
-                cue,
-                () => new TextBlock
+            context.CreateDescription(cue, () =>
+                new TextBlock
                 {
                     Text = { Value = CaptionTextUtilities.ToTextObjectText(cue.Text) },
                     Size = { Value = 48 },
                     FontFamily = { Value = FontFamily },
                     AlignmentX = { Value = AlignmentX.Center },
                     AlignmentY = { Value = AlignmentY.Center },
-                }),
+                }
+            ),
         ];
     }
 }
@@ -49,28 +49,29 @@ public static class CaptionTemplateDefaults
     /// <summary>
     /// Creates the built-in default template with a host-supplied element factory.
     /// </summary>
-    public static CaptionTemplate CreateDefaultText(
-        string name,
-        ICaptionElementFactory elementFactory)
+    public static CaptionTemplate CreateDefaultText(string name, ICaptionElementFactory elementFactory)
     {
         ArgumentNullException.ThrowIfNull(elementFactory);
         var descriptor = new CaptionTemplateDescriptor(
             CaptionTemplateIds.DefaultText,
             CaptionTemplateProviders.BuiltIn,
             name,
-            order: int.MinValue);
+            order: int.MinValue
+        );
         return new CaptionTemplate(descriptor, elementFactory, DefaultCaptionPlacementPolicy.Instance);
     }
 
     // Every kind of saved template shares one identifier scheme, and keeps the placement it was saved with.
     internal static CaptionTemplate CreateFromObjectTemplate(
         ObjectTemplateItem objectTemplate,
-        ICaptionElementFactory elementFactory)
+        ICaptionElementFactory elementFactory
+    )
     {
         var descriptor = new CaptionTemplateDescriptor(
             new CaptionTemplateId($"beutl.user.object-template.{objectTemplate.Id:N}"),
             CaptionTemplateProviders.User,
-            objectTemplate.Name.Value);
+            objectTemplate.Name.Value
+        );
         return new CaptionTemplate(descriptor, elementFactory, PreserveCaptionPlacementPolicy.Instance);
     }
 }

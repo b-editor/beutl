@@ -12,17 +12,13 @@ namespace Beutl.UnitTests.Api;
 [TestFixture]
 public sealed class PublicApiCancellationTests
 {
-    private static readonly string[] s_discoverOperations =
-        ["GetPackage", "GetFeatured", "Search"];
+    private static readonly string[] s_discoverOperations = ["GetPackage", "GetFeatured", "Search"];
 
-    private static readonly string[] s_libraryOperations =
-        ["GetPackage", "GetPackages", "Acquire", "RemovePackage"];
+    private static readonly string[] s_libraryOperations = ["GetPackage", "GetPackages", "Acquire", "RemovePackage"];
 
-    private static readonly string[] s_packageOperations =
-        ["RefreshAsync", "GetReleaseAsync", "GetReleasesAsync"];
+    private static readonly string[] s_packageOperations = ["RefreshAsync", "GetReleaseAsync", "GetReleasesAsync"];
 
-    private static readonly string[] s_releaseOperations =
-        ["RefreshAsync", "GetAssetAsync"];
+    private static readonly string[] s_releaseOperations = ["RefreshAsync", "GetAssetAsync"];
 
     [Test]
     public void HighLevelOperations_RequireCancellationTokens()
@@ -47,17 +43,20 @@ public sealed class PublicApiCancellationTests
 
         foreach (MethodInfo method in methods)
         {
-            ParameterInfo[] cancellationTokens = method.GetParameters()
+            ParameterInfo[] cancellationTokens = method
+                .GetParameters()
                 .Where(parameter => parameter.ParameterType == typeof(CancellationToken))
                 .ToArray();
             Assert.That(
                 cancellationTokens,
                 Has.Length.EqualTo(1),
-                $"PackageManager.{method.Name} must require a CancellationToken.");
+                $"PackageManager.{method.Name} must require a CancellationToken."
+            );
             Assert.That(
                 cancellationTokens[0].HasDefaultValue,
                 Is.False,
-                $"PackageManager.{method.Name} must not default its CancellationToken.");
+                $"PackageManager.{method.Name} must not default its CancellationToken."
+            );
         }
     }
 
@@ -65,13 +64,19 @@ public sealed class PublicApiCancellationTests
     public async Task PackageManagerCheckUpdateOperations_ObservePreCanceledTokens()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         using var cancellationTokenSource = new CancellationTokenSource();
         cancellationTokenSource.Cancel();
         PackageManager manager = app.GetResource<PackageManager>();
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await manager.CheckUpdate(cancellationTokenSource.Token));
+            await manager.CheckUpdate(cancellationTokenSource.Token)
+        );
     }
 
     [TestCaseSource(nameof(s_discoverOperations))]
@@ -79,7 +84,12 @@ public sealed class PublicApiCancellationTests
     {
         using var handler = new BlockingHandler();
         using var httpClient = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         using var cancellationTokenSource = new CancellationTokenSource();
         var service = new DiscoverService(app);
 
@@ -99,7 +109,12 @@ public sealed class PublicApiCancellationTests
     {
         using var handler = new BlockingHandler();
         using var httpClient = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         using var cancellationTokenSource = new CancellationTokenSource();
         var service = new LibraryService(app);
         Package package = CreatePackage(app);
@@ -121,7 +136,12 @@ public sealed class PublicApiCancellationTests
     {
         using var handler = new BlockingHandler();
         using var httpClient = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         using var cancellationTokenSource = new CancellationTokenSource();
         Package package = CreatePackage(app);
 
@@ -141,7 +161,12 @@ public sealed class PublicApiCancellationTests
     {
         using var handler = new BlockingHandler();
         using var httpClient = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         using var cancellationTokenSource = new CancellationTokenSource();
         Release release = CreateRelease(app);
 
@@ -160,7 +185,12 @@ public sealed class PublicApiCancellationTests
     {
         using var handler = new BlockingHandler();
         using var httpClient = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         Release release = CreateRelease(app);
 
         Task operation = operationName switch
@@ -184,9 +214,15 @@ public sealed class PublicApiCancellationTests
         using var handler = new BlockingHandler(request =>
             request.RequestUri?.AbsolutePath == "/api/v3/discover/featured"
                 ? TestHttp.Json(HttpStatusCode.OK, $"[{SimplePackageJson}]")
-                : null);
+                : null
+        );
         using var httpClient = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var service = new DiscoverService(app);
 
         Package[] packages = await service.GetFeatured(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
@@ -201,9 +237,15 @@ public sealed class PublicApiCancellationTests
         using var handler = new BlockingHandler(request =>
             request.RequestUri?.AbsolutePath == "/api/v3/account/library"
                 ? TestHttp.Json(HttpStatusCode.OK, $"[{{\"package\":{SimplePackageJson},\"latestRelease\":null}}]")
-                : null);
+                : null
+        );
         using var httpClient = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var service = new LibraryService(app);
 
         Package[] packages = await service.GetPackages(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
@@ -240,29 +282,35 @@ public sealed class PublicApiCancellationTests
     {
         foreach (string operationName in operationNames)
         {
-            MethodInfo[] methods = type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            MethodInfo[] methods = type.GetMethods(
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly
+                )
                 .Where(method => method.Name == operationName)
                 .ToArray();
             Assert.That(methods, Has.Length.EqualTo(1), $"{type.Name}.{operationName} must have one public signature.");
 
-            ParameterInfo[] cancellationTokens = methods[0].GetParameters()
+            ParameterInfo[] cancellationTokens = methods[0]
+                .GetParameters()
                 .Where(parameter => parameter.ParameterType == typeof(CancellationToken))
                 .ToArray();
             Assert.That(
                 cancellationTokens,
                 Has.Length.EqualTo(1),
-                $"{type.Name}.{operationName} must require a CancellationToken.");
+                $"{type.Name}.{operationName} must require a CancellationToken."
+            );
             Assert.That(
                 cancellationTokens[0].HasDefaultValue,
                 Is.False,
-                $"{type.Name}.{operationName} must not default its CancellationToken.");
+                $"{type.Name}.{operationName} must not default its CancellationToken."
+            );
         }
     }
 
     private static async Task AssertTransportCancellation(
         Task operation,
         BlockingHandler handler,
-        CancellationTokenSource cancellationTokenSource)
+        CancellationTokenSource cancellationTokenSource
+    )
     {
         await handler.BlockingRequestStarted.WaitAsync(TimeSpan.FromSeconds(5));
         cancellationTokenSource.Cancel();
@@ -306,25 +354,31 @@ public sealed class PublicApiCancellationTests
 
     private static Release CreateRelease(BeutlApiApplication app)
     {
-        return new Release(CreatePackage(app), new ReleaseResponse
-        {
-            Id = "release-id",
-            Version = "1.0.0",
-            Title = "Release",
-            Description = "Release description",
-            TargetVersion = null,
-            FileId = "asset-id",
-            FileUrl = "https://example.com/asset",
-        }, app);
+        return new Release(
+            CreatePackage(app),
+            new ReleaseResponse
+            {
+                Id = "release-id",
+                Version = "1.0.0",
+                Title = "Release",
+                Description = "Release description",
+                TargetVersion = null,
+                FileId = "asset-id",
+                FileUrl = "https://example.com/asset",
+            },
+            app
+        );
     }
 
-    private sealed class BlockingHandler(
-        Func<HttpRequestMessage, HttpResponseMessage?>? immediateResponse = null) : HttpMessageHandler
+    private sealed class BlockingHandler(Func<HttpRequestMessage, HttpResponseMessage?>? immediateResponse = null)
+        : HttpMessageHandler
     {
-        private readonly TaskCompletionSource _blockingRequestStarted =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _cancellationObserved =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _blockingRequestStarted = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _cancellationObserved = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public Task BlockingRequestStarted => _blockingRequestStarted.Task;
 
@@ -332,7 +386,8 @@ public sealed class PublicApiCancellationTests
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             if (immediateResponse?.Invoke(request) is { } response)
             {

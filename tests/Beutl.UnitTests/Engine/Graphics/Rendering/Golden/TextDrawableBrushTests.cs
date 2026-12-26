@@ -38,16 +38,27 @@ public sealed class TextDrawableBrushTests
             using Drawable.Resource referenceText = CreateText(reference, splitByCharacters);
             using Drawable.Resource drawableText = CreateText(brush, splitByCharacters);
             using Bitmap expected = GoldenImageHarness.RenderAtScale(
-                referenceText, Frame, scale, clearColor: Colors.Transparent);
+                referenceText,
+                Frame,
+                scale,
+                clearColor: Colors.Transparent
+            );
             using Bitmap actual = GoldenImageHarness.RenderAtScale(
-                drawableText, Frame, scale, clearColor: Colors.Transparent);
+                drawableText,
+                Frame,
+                scale,
+                clearColor: Colors.Transparent
+            );
 
             double error = ImageMetrics.MeanAbsoluteError(expected, actual);
             TestContext.WriteLine($"Text drawable fill at {scale}x, split={splitByCharacters}: MAE={error:F6}");
             Assert.That(ImageMetrics.HasFiniteVisibleContent(expected), Is.True);
             Assert.That(ImageMetrics.HasFiniteVisibleContent(actual), Is.True);
-            Assert.That(error, Is.LessThan(0.001),
-                "A non-tiling drawable fill must cover the glyphs above and below their baseline.");
+            Assert.That(
+                error,
+                Is.LessThan(0.001),
+                "A non-tiling drawable fill must cover the glyphs above and below their baseline."
+            );
         });
     }
 

@@ -32,7 +32,8 @@ public class Package
         Price = _response.Select(x => x.Price).ToReadOnlyReactivePropertySlim();
         Paid = _response.Select(x => x.Paid).ToReadOnlyReactivePropertySlim();
         Owned = _response.Select(x => x.Owned).ToReadOnlyReactivePropertySlim();
-        FormattedPrice = _response.Select(x => FormatPrice(x.Price, x.Currency))
+        FormattedPrice = _response
+            .Select(x => FormatPrice(x.Price, x.Currency))
             .ToReadOnlyReactivePropertySlim<string?>();
 
         // Every answer of the store about a package arrives here, also the one a refresh brings.
@@ -41,26 +42,28 @@ public class Package
 
     // A list entry has no description, website or screenshots until RefreshAsync loads the package.
     internal Package(Profile profile, SimplePackageResponse response, BeutlApiApplication clients)
-        : this(profile, new PackageResponse
-        {
-            Id = response.Id,
-            Owner = response.Owner,
-            Name = response.Name,
-            DisplayName = response.DisplayName,
-            Description = "",
-            ShortDescription = response.ShortDescription,
-            WebSite = "",
-            Tags = response.Tags,
-            LogoId = response.LogoId,
-            LogoUrl = response.LogoUrl,
-            Screenshots = [],
-            Currency = response.Currency,
-            Price = response.Price,
-            Paid = response.Paid,
-            Owned = response.Owned,
-        }, clients)
-    {
-    }
+        : this(
+            profile,
+            new PackageResponse
+            {
+                Id = response.Id,
+                Owner = response.Owner,
+                Name = response.Name,
+                DisplayName = response.DisplayName,
+                Description = "",
+                ShortDescription = response.ShortDescription,
+                WebSite = "",
+                Tags = response.Tags,
+                LogoId = response.LogoId,
+                LogoUrl = response.LogoUrl,
+                Screenshots = [],
+                Currency = response.Currency,
+                Price = response.Price,
+                Paid = response.Paid,
+                Owned = response.Owned,
+            },
+            clients
+        ) { }
 
     public IReadOnlyReactiveProperty<PackageResponse> Response => _response;
 
@@ -105,7 +108,7 @@ public class Package
         {
             "JPY" => $"\u00a5{price:N0}",
             "USD" => $"${price / 100.0:F2}",
-            _ => $"{price} {currency}"
+            _ => $"{price} {currency}",
         };
     }
 
@@ -132,10 +135,7 @@ public class Package
         return new Release(this, response, _clients);
     }
 
-    public async Task<Release[]> GetReleasesAsync(
-        CancellationToken cancellationToken,
-        int start = 0,
-        int count = 30)
+    public async Task<Release[]> GetReleasesAsync(CancellationToken cancellationToken, int start = 0, int count = 30)
     {
         using CancellationTokenSource lifetimeCts = _clients.CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
@@ -146,24 +146,31 @@ public class Package
 
         ReleaseResponse[] responses = await _clients.Releases.GetReleases(Name, token, start, count);
         token.ThrowIfCancellationRequested();
-        return responses
-            .Select(x => new Release(this, x, _clients))
-            .ToArray();
+        return responses.Select(x => new Release(this, x, _clients)).ToArray();
     }
 
-    internal async Task<Release?> GetLatestCompatibleReleaseAsync(CancellationToken cancellationToken,
-        NuGetVersion? newerThan = null, NuGetVersion? automaticUpdateHost = null)
+    internal async Task<Release?> GetLatestCompatibleReleaseAsync(
+        CancellationToken cancellationToken,
+        NuGetVersion? newerThan = null,
+        NuGetVersion? automaticUpdateHost = null
+    )
     {
         var pages = GetReleasePagesAsync((start, count) => GetReleasesAsync(cancellationToken, start, count));
         await foreach (Release[] page in pages.ConfigureAwait(false))
         {
-            Release? candidate = page.FirstOrDefault(release => release.CanInstall(newerThan, automaticUpdateHost)
-                && (automaticUpdateHost == null || release.AssetId.Value != null));
+            Release? candidate = page.FirstOrDefault(release =>
+                release.CanInstall(newerThan, automaticUpdateHost)
+                && (automaticUpdateHost == null || release.AssetId.Value != null)
+            );
             if (candidate != null)
                 return candidate;
 
             // The store orders releases by descending NuGet version.
-            if (newerThan != null && NuGetVersion.TryParse(page[^1].Version.Value, out NuGetVersion? oldest) && oldest <= newerThan)
+            if (
+                newerThan != null
+                && NuGetVersion.TryParse(page[^1].Version.Value, out NuGetVersion? oldest)
+                && oldest <= newerThan
+            )
                 break;
         }
         return null;

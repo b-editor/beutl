@@ -47,20 +47,28 @@ public class ElementSetTemplateTests
         {
             Assert.That(
                 copies.Select(e => (e.Start.Value, e.Length.Value, e.ZIndex.Value)),
-                Is.EqualTo(new[]
-                {
-                    (MediaTime.Zero, MediaTime.FromSeconds(4), 0),
-                    (MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 2),
-                    (MediaTime.FromSeconds(4), MediaTime.FromSeconds(1), 1),
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        (MediaTime.Zero, MediaTime.FromSeconds(4), 0),
+                        (MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 2),
+                        (MediaTime.FromSeconds(4), MediaTime.FromSeconds(1), 1),
+                    }
+                )
+            );
             Assert.That(
                 copies.Select(e => e.Id.Value).Intersect([title.Id.Value, backdrop.Id.Value, logo.Id.Value]),
-                Is.Empty);
+                Is.Empty
+            );
             Assert.That(copies.Select(e => e.Uri), Has.All.Null, "A copy must not be saved over its original's file.");
             Assert.That(set.Groups, Has.Count.EqualTo(1), "A group the copies reach only one element of is left out.");
             Assert.That(set.Groups[0], Is.EquivalentTo(new[] { copies[0].Id.Value, copies[1].Id.Value }));
             Assert.That(set.FrameSize.Value, Is.EqualTo(new PixelSize(100, 100)));
-            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "The originals are left as they were.");
+            Assert.That(
+                title.Start.Value,
+                Is.EqualTo(MediaTime.FromSeconds(2)),
+                "The originals are left as they were."
+            );
             Assert.That(scene.Children, Does.Contain(title));
         });
     }
@@ -87,7 +95,8 @@ public class ElementSetTemplateTests
             Assert.That(
                 set.Elements[2].MatteSourceZIndex.Value,
                 Is.EqualTo(set.Elements[0].ZIndex.Value - 2),
-                "A layer the set does not hold keeps its distance from the set.");
+                "A layer the set does not hold keeps its distance from the set."
+            );
         });
     }
 
@@ -99,18 +108,26 @@ public class ElementSetTemplateTests
         Element second = _harness.AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2), zIndex: 2);
         scene.Groups.Add([first.Id.Value, second.Id.Value]);
         ObjectTemplateItem saved = ObjectTemplateItem.CreateFromInstance(
-            ElementSetFactory.Create(scene, [first, second]), "Lower third");
+            ElementSetFactory.Create(scene, [first, second]),
+            "Lower third"
+        );
 
         ObjectTemplateItem loaded = ObjectTemplateItem.FromJson(
             ObjectTemplateItem.ToJson(saved),
             "Lower third",
             Path.Combine(_harness.BasePath, "Lower third.json"),
-            NullLogger.Instance)!;
+            NullLogger.Instance
+        )!;
         ElementSet[] sets =
         [
-            .. Enumerable.Range(0, 2).Select(_ =>
-                ((ElementSource.ElementSetTemplate)ElementTemplateResolver.CreateDescription(loaded, MediaTime.Zero, 0)
-                    .Source).Factory())
+            .. Enumerable
+                .Range(0, 2)
+                .Select(_ =>
+                    (
+                        (ElementSource.ElementSetTemplate)
+                            ElementTemplateResolver.CreateDescription(loaded, MediaTime.Zero, 0).Source
+                    ).Factory()
+                ),
         ];
 
         Assert.Multiple(() =>
@@ -121,7 +138,8 @@ public class ElementSetTemplateTests
             {
                 Assert.That(
                     set.Elements.Select(e => (e.Start.Value, e.ZIndex.Value)),
-                    Is.EqualTo(new[] { (MediaTime.Zero, 0), (MediaTime.FromSeconds(1), 1) }));
+                    Is.EqualTo(new[] { (MediaTime.Zero, 0), (MediaTime.FromSeconds(1), 1) })
+                );
                 Assert.That(set.Groups, Has.Count.EqualTo(1));
                 Assert.That(set.Groups[0], Is.EquivalentTo(set.Elements.Select(e => e.Id.Value)));
             }
@@ -129,7 +147,8 @@ public class ElementSetTemplateTests
             Assert.That(
                 sets[0].Elements.Select(e => e.Id.Value).Intersect(sets[1].Elements.Select(e => e.Id.Value)),
                 Is.Empty,
-                "Each use of the template has elements of its own.");
+                "Each use of the template has elements of its own."
+            );
         });
     }
 
@@ -152,13 +171,15 @@ public class ElementSetTemplateTests
     private Element AddSquare(MediaTime start, int zIndex, float x)
     {
         Element element = _harness.AddElement(start, MediaTime.FromSeconds(1), zIndex);
-        element.AddObject(new RectShape
-        {
-            Width = { Value = 100 },
-            Height = { Value = 100 },
-            Fill = { Value = new SolidColorBrush(Colors.Red) },
-            Transform = { Value = new TranslateTransform(x, 0) },
-        });
+        element.AddObject(
+            new RectShape
+            {
+                Width = { Value = 100 },
+                Height = { Value = 100 },
+                Fill = { Value = new SolidColorBrush(Colors.Red) },
+                Transform = { Value = new TranslateTransform(x, 0) },
+            }
+        );
         return element;
     }
 }

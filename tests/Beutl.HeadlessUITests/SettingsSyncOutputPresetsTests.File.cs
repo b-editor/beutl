@@ -11,10 +11,12 @@ public sealed partial class SettingsSyncOutputPresetsTests
     [Test]
     public async Task A_file_holds_the_users_presets_without_platform_presets_and_destination_files()
     {
-        PresetProcess process = Launch("PC-1",
+        PresetProcess process = Launch(
+            "PC-1",
             Entry("Web", "web", destinationFile: @"C:\Users\me\Videos\web.mp4"),
             Entry("Web", "web-again"),
-            Entry("Fancy", "fancy", extension: NotInstalled));
+            Entry("Fancy", "fancy", extension: NotInstalled)
+        );
 
         string text = Encoding.UTF8.GetString((await process.Service.ExportAsync()).Content);
         JsonObject presets = JsonNode.Parse(text)!["documents"]![OutputPresets]!["presets"]!.AsObject();
@@ -24,7 +26,10 @@ public sealed partial class SettingsSyncOutputPresetsTests
             Assert.That(presets.Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/Web", "preset/Fancy" }));
             Assert.That(presets["preset/Web"]!["Json"]!["Marker"]!.GetValue<string>(), Is.EqualTo("web"));
             Assert.That(text, Does.Not.Contain("DestinationFile").And.Not.Contain("Videos"));
-            Assert.That(text, Does.Not.Contain("PresetKey").And.Not.Contain(PlatformKey).And.Not.Contain("platform-PC-1"));
+            Assert.That(
+                text,
+                Does.Not.Contain("PresetKey").And.Not.Contain(PlatformKey).And.Not.Contain("platform-PC-1")
+            );
         });
     }
 
@@ -34,10 +39,12 @@ public sealed partial class SettingsSyncOutputPresetsTests
     {
         PresetProcess source = Launch("PC-1", Entry("Web", "web-from-the-file"), Entry("Archive", "archive"));
         byte[] file = (await source.Service.ExportAsync()).Content;
-        PresetProcess target = Launch("PC-2",
+        PresetProcess target = Launch(
+            "PC-2",
             Entry("Mobile", "mobile"),
             Entry("Web", "web-here", destinationFile: @"D:\out\web.mp4"),
-            Entry("Web", "web-second"));
+            Entry("Web", "web-second")
+        );
 
         SettingsSyncFileImportResult result = await ImportAsync(target, file);
 
@@ -49,13 +56,28 @@ public sealed partial class SettingsSyncOutputPresetsTests
             // synced one, and stays.
             Assert.That(
                 target.UserPresets,
-                Is.EqualTo(new[] { ("Mobile", "mobile"), ("Web", "web-from-the-file"), ("Web", "web-second"), ("Archive", "archive") }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        ("Mobile", "mobile"),
+                        ("Web", "web-from-the-file"),
+                        ("Web", "web-second"),
+                        ("Archive", "archive"),
+                    }
+                )
+            );
             // Saved, with the destination file the preset had here.
             Assert.That(target.UserEntries(), Is.EqualTo(target.UserPresets));
-            Assert.That(target.FileEntries()[2]!["Json"]!["DestinationFile"]!.GetValue<string>(), Is.EqualTo(@"D:\out\web.mp4"));
+            Assert.That(
+                target.FileEntries()[2]!["Json"]!["DestinationFile"]!.GetValue<string>(),
+                Is.EqualTo(@"D:\out\web.mp4")
+            );
             Assert.That(target.PlatformPresets, Is.EqualTo(new[] { "platform-PC-2" }));
             Assert.That(target.Outbox, Is.Empty);
-            Assert.That(_server.Requests.Count(request => request.StartsWith("PUT ", StringComparison.Ordinal)), Is.Zero);
+            Assert.That(
+                _server.Requests.Count(request => request.StartsWith("PUT ", StringComparison.Ordinal)),
+                Is.Zero
+            );
         });
     }
 
@@ -73,7 +95,8 @@ public sealed partial class SettingsSyncOutputPresetsTests
 
         Assert.That(
             first.Outbox.Select(entry => (entry.Document, entry.Key, entry.Removed)),
-            Is.EquivalentTo(new[] { (OutputPresets, "preset/Web", false), (OutputPresets, "preset/Archive", false) }));
+            Is.EquivalentTo(new[] { (OutputPresets, "preset/Web", false), (OutputPresets, "preset/Archive", false) })
+        );
 
         // The import asked for a cycle, as an edit does.
         first.Process.Time.Advance(SettingsSyncService.DebounceDelay);
@@ -83,8 +106,14 @@ public sealed partial class SettingsSyncOutputPresetsTests
         Assert.Multiple(() =>
         {
             Assert.That(first.Outbox, Is.Empty);
-            Assert.That(CloudPresets()["preset/Web"]!["Json"]!["Marker"]!.GetValue<string>(), Is.EqualTo("web-from-the-file"));
-            Assert.That(second.UserPresets, Is.EquivalentTo(new[] { ("Web", "web-from-the-file"), ("Archive", "archive") }));
+            Assert.That(
+                CloudPresets()["preset/Web"]!["Json"]!["Marker"]!.GetValue<string>(),
+                Is.EqualTo("web-from-the-file")
+            );
+            Assert.That(
+                second.UserPresets,
+                Is.EquivalentTo(new[] { ("Web", "web-from-the-file"), ("Archive", "archive") })
+            );
         });
 
         // The same file again changes nothing, and records nothing.
@@ -98,7 +127,8 @@ public sealed partial class SettingsSyncOutputPresetsTests
     {
         PresetProcess source = Launch("PC-0", Entry("Web", "web-from-the-file"));
         JsonObject file = JsonNode.Parse((await source.Service.ExportAsync()).Content)!.AsObject();
-        file["documents"]![OutputPresets]!["presets"]!["preset/Web"]!["Json"]!["DestinationFile"] = @"C:\elsewhere\web.mp4";
+        file["documents"]![OutputPresets]!["presets"]!["preset/Web"]!["Json"]!["DestinationFile"] =
+            @"C:\elsewhere\web.mp4";
         // And a preset in a form this build does not read, which is skipped.
         file["documents"]![OutputPresets]!["presets"]!["preset/Broken"] = "not a preset";
         PresetProcess target = Launch("PC-1");

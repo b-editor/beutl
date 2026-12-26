@@ -28,8 +28,12 @@ using Dispatcher = Avalonia.Threading.Dispatcher;
 namespace Beutl.ViewModels;
 
 public sealed partial class EditViewModel
-    : ISavableEditorContext, IUndoRedoEditorContext, ISupportAutoSaveEditorContext,
-        IPreviewRenderQuality, IFrameCacheInvalidator, IHistoryNavigator
+    : ISavableEditorContext,
+        IUndoRedoEditorContext,
+        ISupportAutoSaveEditorContext,
+        IPreviewRenderQuality,
+        IFrameCacheInvalidator,
+        IHistoryNavigator
 {
     private readonly ILogger _logger = Log.CreateLogger<EditViewModel>();
     private readonly AutoSaveService _autoSaveService = new();
@@ -47,7 +51,8 @@ public sealed partial class EditViewModel
     private readonly EditorSelectionImpl _editorSelection;
     private readonly ElementAdderImpl _elementAdder;
     private ElementNudgeService? _elementNudgeService;
-    private readonly IClipboardGateway _clipboardGateway = new Beutl.Editor.Components.Services.AvaloniaClipboardGateway();
+    private readonly IClipboardGateway _clipboardGateway =
+        new Beutl.Editor.Components.Services.AvaloniaClipboardGateway();
     private volatile bool _viewStateSaveSuppressed;
     private readonly HashSet<string> _pendingProxyInvalidations = new(StringComparer.Ordinal);
     private bool _proxyInvalidationScheduled;
@@ -56,7 +61,11 @@ public sealed partial class EditViewModel
 
     internal bool IsDisposingOrDisposed => _disposed;
 
-    public EditViewModel(Scene scene, Beutl.Api.Services.ExtensionProvider extensionProvider, EditorService editorService)
+    public EditViewModel(
+        Scene scene,
+        Beutl.Api.Services.ExtensionProvider extensionProvider,
+        EditorService editorService
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(extensionProvider);
@@ -74,56 +83,58 @@ public sealed partial class EditViewModel
         // A fork of the open project's fonts (or the host's, for a scene outside it), which the editor's services,
         // renders and font pickers resolve with.
         Beutl.Media.FontManager hostFonts = editorService.AppServices.GetRequiredService<Beutl.Media.FontManager>();
-        Beutl.Media.FontManager projectFonts = editorService.ProjectFonts?.Invoke(scene.FindHierarchicalParent<Project>()) ?? hostFonts;
+        Beutl.Media.FontManager projectFonts = editorService.ProjectFonts?.Invoke(
+            scene.FindHierarchicalParent<Project>()
+        )
+            ?? hostFonts;
         _fonts = projectFonts.Fork();
         // A repair loads the fonts it copies into the project's fork, which the project's other scenes share; without
         // one, into this editor's.
         _bundledFonts = ReferenceEquals(projectFonts, hostFonts) ? _fonts : projectFonts;
         _services = CreateServices();
-        _missingMediaDetector = new MissingMediaService(this.GetRequiredService<Beutl.Media.FontManager>(), this.GetRequiredService<DecoderRegistry>());
+        _missingMediaDetector = new MissingMediaService(
+            this.GetRequiredService<Beutl.Media.FontManager>(),
+            this.GetRequiredService<DecoderRegistry>()
+        );
 
-        _timelineOptionsProvider = new TimelineOptionsProviderImpl(scene)
-            .DisposeWith(_disposables);
-        _editorClock = new EditorClockImpl(scene)
-            .DisposeWith(_disposables);
-        _editorSelection = new EditorSelectionImpl()
-            .DisposeWith(_disposables);
+        _timelineOptionsProvider = new TimelineOptionsProviderImpl(scene).DisposeWith(_disposables);
+        _editorClock = new EditorClockImpl(scene).DisposeWith(_disposables);
+        _editorSelection = new EditorSelectionImpl().DisposeWith(_disposables);
 
-        PreviewScale = new ReactivePropertySlim<RenderScale>(RenderScale.Full)
-            .DisposeWith(_disposables);
+        PreviewScale = new ReactivePropertySlim<RenderScale>(RenderScale.Full).DisposeWith(_disposables);
 
         // On-screen previewer size (physical px), used by RenderScale.FitToPreviewer.
-        PreviewSurfaceSize = new ReactivePropertySlim<Beutl.Graphics.Size>(default)
-            .DisposeWith(_disposables);
+        PreviewSurfaceSize = new ReactivePropertySlim<Beutl.Graphics.Size>(default).DisposeWith(_disposables);
 
-        IObservable<(PixelSize FrameSize, float OutputScale)> frameSizeAndScale =
-            scene.FrameSize.GetObservable()
-                .CombineLatest(PreviewScale, PreviewSurfaceSize,
-                    (frameSize, scale, surface) => (FrameSize: frameSize, OutputScale: scale.ResolveOutputScale(frameSize, surface)))
-                .DistinctUntilChanged();
+        IObservable<(PixelSize FrameSize, float OutputScale)> frameSizeAndScale = scene
+            .FrameSize.GetObservable()
+            .CombineLatest(PreviewScale, PreviewSurfaceSize, (frameSize, scale, surface) =>
+                (FrameSize: frameSize, OutputScale: scale.ResolveOutputScale(frameSize, surface))
+            )
+            .DistinctUntilChanged();
 
         Renderer = frameSizeAndScale
             .Select(t => CreatePreviewRenderer(Scene, t.OutputScale))
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
-        var composerSettings = new ReactivePropertySlim<(PixelSize FrameSize, int SampleRate, AudioChannelLayout ChannelLayout)>(
-                (Scene.FrameSize.Value, Scene.GetSampleRate(), Scene.GetChannelLayout()))
-            .DisposeWith(_disposables);
+        var composerSettings = new ReactivePropertySlim<(
+            PixelSize FrameSize,
+            int SampleRate,
+            AudioChannelLayout ChannelLayout
+        )>((Scene.FrameSize.Value, Scene.GetSampleRate(), Scene.GetChannelLayout())).DisposeWith(_disposables);
         Composer = composerSettings
             .Select(t => new SceneComposer(Scene, this.GetRequiredService<SceneRenderServices>())
             {
                 SampleRate = t.SampleRate,
-                ChannelLayout = t.ChannelLayout
+                ChannelLayout = t.ChannelLayout,
             })
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
 
         EditorConfig config = this.GetRequiredService<GlobalConfiguration>().EditorConfig;
-        _isOnScreen = editorService.IsSelectedEditor(this)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables)!;
+        _isOnScreen = editorService.IsSelectedEditor(this).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables)!;
         FrameCacheBudget frameCacheBudget = editorService.FrameCacheBudget;
 
         // Derived from Renderer so the swap is ordered: cache subscribers see the new Renderer.
@@ -131,9 +142,13 @@ public sealed partial class EditViewModel
             .Select(r =>
             {
                 var cache = new FrameCacheManager(
-                    r.FrameSize, CreateFrameCacheOptions(), CreateFrameCacheMaxSize(), frameCacheBudget)
+                    r.FrameSize,
+                    CreateFrameCacheOptions(),
+                    CreateFrameCacheMaxSize(),
+                    frameCacheBudget
+                )
                 {
-                    IsEnabled = config.IsFrameCacheEnabled.Value
+                    IsEnabled = config.IsFrameCacheEnabled.Value,
                 };
                 frameCacheBudget.SetOnScreen(cache, _isOnScreen.Value);
                 return cache;
@@ -141,7 +156,8 @@ public sealed partial class EditViewModel
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
-        _isOnScreen.Skip(1)
+        _isOnScreen
+            .Skip(1)
             .Subscribe(onScreen =>
             {
                 if (_disposed || FrameCacheManager.Value is not { IsDisposed: false } cache)
@@ -151,43 +167,58 @@ public sealed partial class EditViewModel
             })
             .DisposeWith(_disposables);
         // Each renderer brings its own compositor. A replaced one is disposed and reports no more.
-        Renderer.Subscribe(renderer =>
-        {
-            renderer.Compositor.NestedSceneEdited += OnNestedSceneEdited;
-            renderer.Compositor.NestedFrameCacheInvalidated += OnNestedFrameCacheInvalidated;
-        }).DisposeWith(_disposables);
+        Renderer
+            .Subscribe(renderer =>
+            {
+                renderer.Compositor.NestedSceneEdited += OnNestedSceneEdited;
+                renderer.Compositor.NestedFrameCacheInvalidated += OnNestedFrameCacheInvalidated;
+            })
+            .DisposeWith(_disposables);
 
         Player = new PlayerViewModel(this);
-        Scene.FrameSize.GetObservable()
-            .CombineLatest(Scene.SampleRate.GetObservable(), Scene.ChannelLayout.GetObservable(),
-                (frameSize, _, _) => (frameSize, Scene.GetSampleRate(), Scene.GetChannelLayout()))
+        Scene
+            .FrameSize.GetObservable()
+            .CombineLatest(Scene.SampleRate.GetObservable(), Scene.ChannelLayout.GetObservable(), (frameSize, _, _) =>
+                (frameSize, Scene.GetSampleRate(), Scene.GetChannelLayout())
+            )
             .DistinctUntilChanged()
             .Skip(1)
-            .Select(settings => Observable.FromAsync(async () =>
-            {
-                // Retire the device queue before disposing the composer it is reading.
-                await Player.Pause();
-                return settings;
-            }))
+            .Select(settings =>
+                Observable.FromAsync(async () =>
+                {
+                    // Retire the device queue before disposing the composer it is reading.
+                    await Player.Pause();
+                    return settings;
+                })
+            )
             .Switch()
             .ObserveOnUIDispatcher()
-            .Subscribe(settings => composerSettings.Value = settings, ex => _logger.LogError(ex, "Could not replace the composer."))
+            .Subscribe(
+                settings => composerSettings.Value = settings,
+                ex => _logger.LogError(ex, "Could not replace the composer.")
+            )
             .DisposeWith(_disposables);
-        Scene.FrameRate.GetObservable()
+        Scene
+            .FrameRate.GetObservable()
             .Select(_ => Scene.GetFrameRate())
             .DistinctUntilChanged()
             .Skip(1)
             .Select(_ => Observable.FromAsync(async () => await Player.Pause()))
             .Switch()
             .ObserveOnUIDispatcher()
-            .Subscribe(_ =>
-            {
-                if (_disposed || FrameCacheManager.Value.IsDisposed) return;
-                FrameCacheManager.Value.Clear();
-                Player.QueuePreviewRender();
-            }, ex => _logger.LogError(ex, "Could not change frame rate."))
+            .Subscribe(
+                _ =>
+                {
+                    if (_disposed || FrameCacheManager.Value.IsDisposed)
+                        return;
+                    FrameCacheManager.Value.Clear();
+                    Player.QueuePreviewRender();
+                },
+                ex => _logger.LogError(ex, "Could not change frame rate.")
+            )
             .DisposeWith(_disposables);
-        this.GetRequiredService<GlobalConfiguration>().EditorConfig.PreviewSourceMode.GetObservable()
+        this.GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.PreviewSourceMode.GetObservable()
             .Skip(1)
             .Subscribe(_ =>
             {
@@ -197,7 +228,8 @@ public sealed partial class EditViewModel
                 Player.QueuePreviewRender();
             })
             .DisposeWith(_disposables);
-        this.GetRequiredService<GlobalConfiguration>().ProxyStoreConfig.DefaultPreset.GetObservable()
+        this.GetRequiredService<GlobalConfiguration>()
+            .ProxyStoreConfig.DefaultPreset.GetObservable()
             .Skip(1)
             .Subscribe(_ =>
             {
@@ -208,14 +240,22 @@ public sealed partial class EditViewModel
         // What was drawn without software that is installed by now, or with media that no decoder could open before, is drawn again.
         DecoderRegistry decoders = this.GetRequiredService<DecoderRegistry>();
         IObservable<System.Reactive.Unit> drawAgain = Observable
-            .FromEventPattern(handler => decoders.DecodersChanged += handler, handler => decoders.DecodersChanged -= handler)
+            .FromEventPattern(
+                handler => decoders.DecodersChanged += handler,
+                handler => decoders.DecodersChanged -= handler
+            )
             .Select(_ => System.Reactive.Unit.Default);
         if (this.GetService<RuntimeComponentManager>() is { } components)
         {
-            drawAgain = drawAgain.Merge(Observable
-                .FromEvent<RuntimeComponentInstaller>(handler => components.Installed += handler, handler => components.Installed -= handler)
-                .Where(installer => installer.Component.Refresh == RuntimeComponentRefresh.Frames)
-                .Select(_ => System.Reactive.Unit.Default));
+            drawAgain = drawAgain.Merge(
+                Observable
+                    .FromEvent<RuntimeComponentInstaller>(
+                        handler => components.Installed += handler,
+                        handler => components.Installed -= handler
+                    )
+                    .Where(installer => installer.Component.Refresh == RuntimeComponentRefresh.Frames)
+                    .Select(_ => System.Reactive.Unit.Default)
+            );
         }
 
         drawAgain
@@ -227,73 +267,69 @@ public sealed partial class EditViewModel
             })
             .DisposeWith(_disposables);
         _fonts.Changed += OnFontsChanged;
-        Disposable.Create(() => _fonts.Changed -= OnFontsChanged)
-            .DisposeWith(_disposables);
+        Disposable.Create(() => _fonts.Changed -= OnFontsChanged).DisposeWith(_disposables);
 
         // Subscribe through the swap-stable facade so a store-root change keeps delivering Changed events
         // (the facade forwards them to the rebuilt store) instead of leaving this bound to the old one.
         if (this.GetService<Beutl.Media.Proxy.IProxyStore>() is { } proxyStore)
         {
             proxyStore.Changed += OnProxyStoreChanged;
-            Disposable.Create(() => proxyStore.Changed -= OnProxyStoreChanged)
-                .DisposeWith(_disposables);
+            Disposable.Create(() => proxyStore.Changed -= OnProxyStoreChanged).DisposeWith(_disposables);
         }
 
         config.PropertyChanged += OnEditorConfigPropertyChanged;
 
         HookCommandStateNotifier();
         var sequenceGenerator = new OperationSequenceGenerator();
-        var observer = new CoreObjectOperationObserver(null, Scene, sequenceGenerator)
-            .DisposeWith(_disposables);
+        var observer = new CoreObjectOperationObserver(null, Scene, sequenceGenerator).DisposeWith(_disposables);
         _operations = observer.Operations;
         // Each operation as it happens, not at the commit: a query between commits must see it too.
         _mediaReferences = new MediaReferenceIndex(Scene);
-        observer.Operations.Subscribe(_mediaReferences.Invalidate)
-            .DisposeWith(_disposables);
+        observer.Operations.Subscribe(_mediaReferences.Invalidate).DisposeWith(_disposables);
         _propertyReferences = new PropertyReferenceIndex(Scene);
-        observer.Operations.Subscribe(_propertyReferences.Invalidate)
-            .DisposeWith(_disposables);
+        observer.Operations.Subscribe(_propertyReferences.Invalidate).DisposeWith(_disposables);
         _unsavedElements = new EditedElements(Scene);
-        observer.Operations.Subscribe(_unsavedElements.Add)
-            .DisposeWith(_disposables);
+        observer.Operations.Subscribe(_unsavedElements.Add).DisposeWith(_disposables);
         HistoryManager = new HistoryManager(sequenceGenerator);
-        HistoryManager.Subscribe(observer)
-            .DisposeWith(_disposables);
+        HistoryManager.Subscribe(observer).DisposeWith(_disposables);
         // The BPM grid's flyouts edit the timeline options; the tempo, subdivisions and offset they set belong to the
         // scene, as one undo step.
-        _timelineOptionsProvider.Options
-            .Subscribe(options => WriteBeatGrid(options.BpmGrid))
+        _timelineOptionsProvider
+            .Options.Subscribe(options => WriteBeatGrid(options.BpmGrid))
             .DisposeWith(_disposables);
-        HistoryManager.StateChanged.Subscribe(_ =>
-        {
-            if (Dispatcher.UIThread.CheckAccess())
-                Player?.DropDeleted3DSelection();
-            else
-                Dispatcher.UIThread.Post(() => Player?.DropDeleted3DSelection());
-        }).DisposeWith(_disposables);
+        HistoryManager
+            .StateChanged.Subscribe(_ =>
+            {
+                if (Dispatcher.UIThread.CheckAccess())
+                    Player?.DropDeleted3DSelection();
+                else
+                    Dispatcher.UIThread.Post(() => Player?.DropDeleted3DSelection());
+            })
+            .DisposeWith(_disposables);
         WarnAboutEditsPendingAfterInput();
         Usage = new EditorUsageTracker(Scene, HistoryManager).DisposeWith(_disposables);
 
         // Ahead of the batch that a step ends, which saves what follows from the step in the HTML compositions with it.
         HistoryManager.StateChanged.Subscribe(_ => FlushHtmlCompositionsBetweenSteps()).DisposeWith(_disposables);
         HistoryManager.BeforeReplay.Subscribe(_ => FlushHtmlCompositionsBetweenSteps()).DisposeWith(_disposables);
-        observer.Operations
-            .Buffer(HistoryManager.StateChanged.Select(static _ => System.Reactive.Unit.Default).Merge(_htmlCompositionsRead))
+        observer
+            .Operations.Buffer(
+                HistoryManager
+                    .StateChanged.Select(static _ => System.Reactive.Unit.Default)
+                    .Merge(_htmlCompositionsRead)
+            )
             .Subscribe(OnChangeOperations)
             .DisposeWith(_disposables);
 
-        BufferStatus = new BufferStatusViewModel(this)
-            .DisposeWith(_disposables);
+        BufferStatus = new BufferStatusViewModel(this).DisposeWith(_disposables);
 
         DockHost = new DockHostViewModel(this);
-        _editorSelection.SelectedObject
-            .Subscribe(OpenSelectionInPropertyTabs)
-            .DisposeWith(_disposables);
+        _editorSelection.SelectedObject.Subscribe(OpenSelectionInPropertyTabs).DisposeWith(_disposables);
 
         _elementAdder = new ElementAdderImpl(this);
 
-        _autoSaveService.SaveError
-            .Subscribe(_ =>
+        _autoSaveService
+            .SaveError.Subscribe(_ =>
             {
                 bool firstFailureInBatch = !_autoSaveFailed;
                 _autoSaveFailed = true;
@@ -320,8 +356,12 @@ public sealed partial class EditViewModel
     // the notice stays until it is closed or this editor closes.
     private void NotifyRecoveryProtectedElements()
     {
-        if (Beutl.Editor.Services.RecoveryProtectionNotice.Create(
-                Scene, _autoSaveCancellation.Token, () => _ = ActivateAndOpenUndisplayableDataAsync()) is { } notice)
+        if (
+            Beutl.Editor.Services.RecoveryProtectionNotice.Create(Scene, _autoSaveCancellation.Token, () =>
+                _ = ActivateAndOpenUndisplayableDataAsync()
+            ) is
+            { } notice
+        )
         {
             this.GetRequiredService<INotificationService>().Show(notice);
         }
@@ -334,30 +374,37 @@ public sealed partial class EditViewModel
             this.GetRequiredService<Beutl.Media.FontManager>(),
             this.GetRequiredService<DecoderRegistry>(),
             configuration.EditorConfig,
-            configuration.ProxyStoreConfig);
+            configuration.ProxyStoreConfig
+        );
     }
 
     // A renderer that draws as the preview does: the same fonts, working-scale ceiling and media, original or proxy.
     internal SceneRenderer CreatePreviewRenderer(Scene scene, float scale, bool disableResourceShare = false)
     {
         return new SceneRenderer(
-            scene, this.GetRequiredService<SceneRenderServices>(), RenderIntent.Preview, scale,
+            scene,
+            this.GetRequiredService<SceneRenderServices>(),
+            RenderIntent.Preview,
+            scale,
             disableResourceShare: disableResourceShare,
-            maxWorkingScale: WorkingScaleCeiling.Preview(scale));
+            maxWorkingScale: WorkingScaleCeiling.Preview(scale)
+        );
     }
 
     private IObservable<long> CreateFrameCacheMaxSize()
     {
-        return this.GetRequiredService<GlobalConfiguration>().EditorConfig
-            .FrameCacheMaxSize.GetObservable()
+        return this.GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.FrameCacheMaxSize.GetObservable()
             .Select(v => (long)(v * 1024 * 1024));
     }
 
     private FrameCacheOptions CreateFrameCacheOptions()
     {
         EditorConfig config = this.GetRequiredService<GlobalConfiguration>().EditorConfig;
-        return new FrameCacheOptions(Scale: (FrameCacheScale)config.FrameCacheScale.Value,
-            ColorType: (FrameCacheColorType)config.FrameCacheColorType.Value);
+        return new FrameCacheOptions(
+            Scale: (FrameCacheScale)config.FrameCacheScale.Value,
+            ColorType: (FrameCacheColorType)config.FrameCacheColorType.Value
+        );
     }
 
     // Telemetryで使う
@@ -421,21 +468,36 @@ public sealed partial class EditViewModel
         {
             if (Interlocked.CompareExchange(ref firstFailure, error, null) is not null)
             {
-                try { _logger.LogWarning(error, "An additional editor cleanup step failed ({SceneId}).", SceneId); }
+                try
+                {
+                    _logger.LogWarning(error, "An additional editor cleanup step failed ({SceneId}).", SceneId);
+                }
                 catch { } // Preserve the original disposal failure even if its diagnostic cannot be written.
             }
         }
 
         void Cleanup(Action action)
         {
-            try { action(); }
-            catch (Exception error) { RecordFailure(error); }
+            try
+            {
+                action();
+            }
+            catch (Exception error)
+            {
+                RecordFailure(error);
+            }
         }
 
         async ValueTask CleanupAsync(Func<ValueTask> action)
         {
-            try { await action(); }
-            catch (Exception error) { RecordFailure(error); }
+            try
+            {
+                await action();
+            }
+            catch (Exception error)
+            {
+                RecordFailure(error);
+            }
         }
 
         // Block any proxy-invalidation flush already posted to the UI thread from running after this
@@ -452,15 +514,12 @@ public sealed partial class EditViewModel
         {
             if (scene.Uri is not null && !Workspace.IsWorktreeMutationActive)
             {
-                using IDisposable fileWrite = await Workspace.BeginProjectFileWriteAsync(
-                    CancellationToken.None);
+                using IDisposable fileWrite = await Workspace.BeginProjectFileWriteAsync(CancellationToken.None);
                 SaveState();
             }
             else if (scene.Uri is not null)
             {
-                _logger.LogDebug(
-                    "Skipping the final view-state save during a worktree mutation ({SceneId}).",
-                    SceneId);
+                _logger.LogDebug("Skipping the final view-state save during a worktree mutation ({SceneId}).", SceneId);
             }
         }
         catch (Exception error)
@@ -527,7 +586,8 @@ public sealed partial class EditViewModel
 
     public ValueTask<bool> UndoAsync()
     {
-        if (_disposed || !IsEnabled.Value) return ValueTask.FromResult(false);
+        if (_disposed || !IsEnabled.Value)
+            return ValueTask.FromResult(false);
 
         // During a drag, Undo cancels only the drag, as Escape does.
         if (HistoryManager.TryCancelGesture())
@@ -539,7 +599,8 @@ public sealed partial class EditViewModel
             "Undo completed.",
             // Undo() takes back uncommitted edits before the stack, so it can change the scene when CanUndo is false.
             () => HistoryManager.CanUndo || HistoryManager.HasPendingOperations,
-            HistoryManager.Undo);
+            HistoryManager.Undo
+        );
     }
 
     public ValueTask<bool> RedoAsync()
@@ -550,7 +611,8 @@ public sealed partial class EditViewModel
             "Redo completed.",
             // Redo() takes back uncommitted edits as Undo() does, so it can change the scene when CanRedo is false.
             () => HistoryManager.CanRedo || HistoryManager.HasPendingOperations,
-            HistoryManager.Redo);
+            HistoryManager.Redo
+        );
     }
 
     internal ValueTask<bool> JumpToHistoryAsync(int index)
@@ -561,7 +623,8 @@ public sealed partial class EditViewModel
             null,
             // A blocked jump still drains pending edits, so pause before that commit.
             () => HistoryManager.HasPendingOperations || HistoryManager.WouldJumpToMove(index),
-            () => HistoryManager.JumpTo(index));
+            () => HistoryManager.JumpTo(index)
+        );
     }
 
     // Resolves the entry inside the guarded change: flushing pending edits first can shift or drop entries.
@@ -570,28 +633,34 @@ public sealed partial class EditViewModel
     // depend on the token, since a drain without the pause would race a live player.
     internal ValueTask<bool> JumpToHistoryAsync(HistoryEntry entry, CancellationToken cancellationToken)
     {
-        if (cancellationToken.IsCancellationRequested) return ValueTask.FromResult(false);
+        if (cancellationToken.IsCancellationRequested)
+            return ValueTask.FromResult(false);
 
         int IndexOf() => Array.IndexOf(HistoryManager.GetEntriesSnapshot(), entry);
         return ExecuteHistoryMutationAsync(
             "JumpTo",
             null,
             null,
-            () => HistoryManager.HasPendingOperations
-                  || IndexOf() is var index and >= 0 && HistoryManager.WouldJumpToMove(index),
-            () => !cancellationToken.IsCancellationRequested
-                  && IndexOf() is var index and >= 0 && HistoryManager.JumpTo(index));
+            () =>
+                HistoryManager.HasPendingOperations
+                || IndexOf() is var index and >= 0 && HistoryManager.WouldJumpToMove(index),
+            () =>
+                !cancellationToken.IsCancellationRequested
+                && IndexOf() is var index and >= 0
+                && HistoryManager.JumpTo(index)
+        );
     }
 
     ValueTask<bool> IHistoryNavigator.JumpToAsync(int index) => JumpToHistoryAsync(index);
 
-    ValueTask<bool> IHistoryNavigator.JumpToAsync(HistoryEntry entry, CancellationToken cancellationToken)
-        => JumpToHistoryAsync(entry, cancellationToken);
+    ValueTask<bool> IHistoryNavigator.JumpToAsync(HistoryEntry entry, CancellationToken cancellationToken) =>
+        JumpToHistoryAsync(entry, cancellationToken);
 
     internal ValueTask<TResult> ExecuteGuardedHistoryMutationAsync<TResult>(
         Func<bool> shouldPause,
         Func<TResult> mutate,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return _historyMutationPlaybackGuard.RunAsync(
             Player,
@@ -599,11 +668,13 @@ public sealed partial class EditViewModel
             {
                 // Closing or suspension can start while the playback guard waits.
                 ObjectDisposedException.ThrowIf(_disposed, this);
-                if (IsEnabled.Value) HistoryManager.FlushPendingMutations();
+                if (IsEnabled.Value)
+                    HistoryManager.FlushPendingMutations();
             },
             shouldPause,
             mutate,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private async ValueTask<bool> ExecuteHistoryMutationAsync(
@@ -611,9 +682,11 @@ public sealed partial class EditViewModel
         string? startMessage,
         string? completedMessage,
         Func<bool> shouldPause,
-        Func<bool> mutate)
+        Func<bool> mutate
+    )
     {
-        if (_disposed || !IsEnabled.Value) return false;
+        if (_disposed || !IsEnabled.Value)
+            return false;
 
         UsageTelemetry? usage = UsageTelemetry.Current;
         long epoch = 0;
@@ -628,10 +701,15 @@ public sealed partial class EditViewModel
 
             bool changed = await ExecuteGuardedHistoryMutationAsync(
                 () => IsEnabled.Value && shouldPause(),
-                () => IsEnabled.Value && mutate());
+                () => IsEnabled.Value && mutate()
+            );
             if (changed && collect)
-                usage!.Record("editor.history", tool,
-                    operationName is "Undo" or "Redo" ? operationName : "JumpTo", epoch: epoch);
+                usage!.Record(
+                    "editor.history",
+                    tool,
+                    operationName is "Undo" or "Redo" ? operationName : "JumpTo",
+                    epoch: epoch
+                );
             if (changed && completedMessage is not null)
             {
                 _logger.LogInformation("{Message}", completedMessage);
@@ -647,8 +725,13 @@ public sealed partial class EditViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "{OperationName} failed.", operationName);
-            this.GetRequiredService<INotificationService>().ShowError(Strings.History,
-                ex is HistoryReplayException ? Strings.History_RestrictedAfterFailure : Strings.History_OperationFailed);
+            this.GetRequiredService<INotificationService>()
+                .ShowError(
+                    Strings.History,
+                    ex is HistoryReplayException
+                        ? Strings.History_RestrictedAfterFailure
+                        : Strings.History_OperationFailed
+                );
             return false;
         }
     }
@@ -660,7 +743,8 @@ public sealed partial class EditViewModel
     private Element[] GetElementsToSave(Scene scene, UnsavedSceneStorage.SaveRelocation relocation)
     {
         Element[] children = [.. scene.Children];
-        if (_unsavedElements.All || relocation.MovesFiles || HasMediaRepairs.Value) return children;
+        if (_unsavedElements.All || relocation.MovesFiles || HasMediaRepairs.Value)
+            return children;
 
         var save = new bool[children.Length];
         Parallel.For(0, children.Length, index =>
@@ -694,7 +778,10 @@ public sealed partial class EditViewModel
         return Dispatcher.UIThread.Invoke(() =>
         {
             HashSet<Element> again = [.. unread];
-            Element[] retried = [.. scene.Children.Where(element => again.Contains(element) || _unsavedElements.Contains(element))];
+            Element[] retried =
+            [
+                .. scene.Children.Where(element => again.Contains(element) || _unsavedElements.Contains(element)),
+            ];
             // An element edited meanwhile was not among the files checked before the save began.
             if (!MaySaveOver(retried.Select(element => element.Uri?.LocalPath).OfType<string>()))
                 throw new IOException("Another writer changed the file of an element edited during the save.");
@@ -716,7 +803,8 @@ public sealed partial class EditViewModel
     // The caller holds either the project-file write lease or a worktree reservation.
     internal async ValueTask<bool> SaveInReservedWorkspaceAsync()
     {
-        if (_disposed) return false;
+        if (_disposed)
+            return false;
 
         // The files of the HTML compositions hold the times of their clips, which the scene reads back when it opens.
         FlushHtmlCompositions();
@@ -730,7 +818,11 @@ public sealed partial class EditViewModel
         // Moving files makes a save write every element, so what it writes is known before the move.
         Element[] elements = GetElementsToSave(scene, relocation);
         // Another writer's change to the files this save replaces is not written over until the user chooses to.
-        if (!MaySaveOver(elements.Select(element => element.Uri?.LocalPath).OfType<string>().Prepend(sceneUri.LocalPath)))
+        if (
+            !MaySaveOver(
+                elements.Select(element => element.Uri?.LocalPath).OfType<string>().Prepend(sceneUri.LocalPath)
+            )
+        )
             return false;
 
         bool savedAll;
@@ -770,7 +862,8 @@ public sealed partial class EditViewModel
         if (savedAll && scene.FindHierarchicalParent<Project>() is { } project)
             await Task.Run(() => DuplicateIds.Report(project, "save"));
 
-        if (_disposed) return true;
+        if (_disposed)
+            return true;
 
         SaveState(isExplicitUserSave: true);
         _logger.LogInformation("Scene ({SceneId}) saved successfully.", scene.Id.Value);

@@ -12,9 +12,7 @@ public abstract partial class ShaderImageProducerNode : GraphNode, IShaderPictur
 {
     private ShaderErrorReports? _errors;
 
-    private protected ShaderImageProducerNode()
-    {
-    }
+    private protected ShaderImageProducerNode() { }
 
     public NodeMonitor<string?> Error { get; private set; } = null!;
 
@@ -22,7 +20,8 @@ public abstract partial class ShaderImageProducerNode : GraphNode, IShaderPictur
 
     private protected void AddErrorMonitor() => Error = AddTextMonitor("Error", NodePortDisplays.Error);
 
-    void IShaderPictureOwner.ReportPictureFailure(object picture, string? message) => Errors.ReportPicture(picture, message);
+    void IShaderPictureOwner.ReportPictureFailure(object picture, string? message) =>
+        Errors.ReportPicture(picture, message);
 
     void IShaderPictureOwner.WithdrawPictureFailure(object picture) => Errors.WithdrawPicture(picture);
 }
@@ -59,20 +58,37 @@ public partial class ShaderImageNode : ShaderImageProducerNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            (ShaderGraphValue<ShaderImage>? like, Rect bounds, TextureFormat format, float padding, float scale)
-                = (Like, Bounds, Format, Padding, ResolutionScale);
+            (ShaderGraphValue<ShaderImage>? like, Rect bounds, TextureFormat format, float padding, float scale) = (
+                Like,
+                Bounds,
+                Format,
+                Padding,
+                ResolutionScale
+            );
             Output = new(recording =>
             {
-                ShaderImage image = like == null && bounds.Width > 0 && bounds.Height > 0
-                    ? recording.Builder.Image2D(recording.UniqueName("Image"), Padded(bounds, padding), format, scale)
-                    : ShaderImageContents.Declare(recording, "Image", recording.Evaluate(like ?? ShaderGraphRecordingContext.SourceImage),
-                        format, padding, scale);
+                ShaderImage image =
+                    like == null && bounds.Width > 0 && bounds.Height > 0
+                        ? recording.Builder.Image2D(
+                            recording.UniqueName("Image"),
+                            Padded(bounds, padding),
+                            format,
+                            scale
+                        )
+                        : ShaderImageContents.Declare(
+                            recording,
+                            "Image",
+                            recording.Evaluate(like ?? ShaderGraphRecordingContext.SourceImage),
+                            format,
+                            padding,
+                            scale
+                        );
                 return ShaderImageContents.Clear(recording, image);
             });
         }
 
-        private static Rect Padded(Rect bounds, float padding)
-            => padding >= 0 ? bounds.Inflate(padding) : throw new ArgumentOutOfRangeException(nameof(padding));
+        private static Rect Padded(Rect bounds, float padding) =>
+            padding >= 0 ? bounds.Inflate(padding) : throw new ArgumentOutOfRangeException(nameof(padding));
     }
 }
 
@@ -119,8 +135,12 @@ public partial class ShaderFixedImageNode : ShaderImageProducerNode
         public override void Update(GraphCompositionContext context)
         {
             var description = new ImageDescription(Kind, Width, Height, Format, Depth, ArrayLayers, MipLevels);
-            Output = new(recording => ShaderImageContents.Clear(recording,
-                recording.Builder.Image(recording.UniqueName("Image"), description)));
+            Output = new(recording =>
+                ShaderImageContents.Clear(
+                    recording,
+                    recording.Builder.Image(recording.UniqueName("Image"), description)
+                )
+            );
         }
     }
 }
@@ -160,10 +180,25 @@ public partial class ShaderImageViewNode : ShaderImageProducerNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            (ShaderGraphValue<ShaderImage>? image, ImageKind kind, int baseMip, int mipLevels, int baseLayer, int arrayLayers)
-                = (Image, Kind, BaseMip, MipLevels, BaseLayer, ArrayLayers);
-            Output = new(recording => recording.Builder.View(recording.UniqueName("View"),
-                recording.Require(image, NodeGraphStrings.ShaderPort_Image), kind, baseMip, mipLevels, baseLayer, arrayLayers));
+            (
+                ShaderGraphValue<ShaderImage>? image,
+                ImageKind kind,
+                int baseMip,
+                int mipLevels,
+                int baseLayer,
+                int arrayLayers
+            ) = (Image, Kind, BaseMip, MipLevels, BaseLayer, ArrayLayers);
+            Output = new(recording =>
+                recording.Builder.View(
+                    recording.UniqueName("View"),
+                    recording.Require(image, NodeGraphStrings.ShaderPort_Image),
+                    kind,
+                    baseMip,
+                    mipLevels,
+                    baseLayer,
+                    arrayLayers
+                )
+            );
         }
     }
 }
@@ -202,7 +237,13 @@ public partial class ShaderBufferNode : GraphNode
                 // The renderer would refuse this anyway, and only after the zeros below were allocated.
                 long bytes = (long)count * stride;
                 if (bytes > ShaderGraphExecutor.MaximumTransientBytes)
-                    throw new InvalidOperationException(string.Format(NodeGraphStrings.ShaderError_BufferTooLarge, bytes, ShaderGraphExecutor.MaximumTransientBytes));
+                    throw new InvalidOperationException(
+                        string.Format(
+                            NodeGraphStrings.ShaderError_BufferTooLarge,
+                            bytes,
+                            ShaderGraphExecutor.MaximumTransientBytes
+                        )
+                    );
                 // A clear fills whole words, so any other length starts from zeros uploaded with it.
                 if (count > 0 && stride > 0 && bytes % 4 != 0)
                     return recording.Builder.Buffer(name, new byte[bytes], stride);
@@ -218,10 +259,22 @@ public partial class ShaderBufferNode : GraphNode
 internal static class ShaderImageContents
 {
     /// <summary>Declares an image that takes after <paramref name="like"/>.</summary>
-    public static ShaderImage Declare(ShaderGraphRecordingContext recording, string name, ShaderImage like, TextureFormat format,
-        float padding, float resolutionScale)
+    public static ShaderImage Declare(
+        ShaderGraphRecordingContext recording,
+        string name,
+        ShaderImage like,
+        TextureFormat format,
+        float padding,
+        float resolutionScale
+    )
     {
-        ShaderImage image = recording.Builder.Image2D(recording.UniqueName(name), like, format, padding, resolutionScale);
+        ShaderImage image = recording.Builder.Image2D(
+            recording.UniqueName(name),
+            like,
+            format,
+            padding,
+            resolutionScale
+        );
         // At the same size the two map texels one to one, whatever density the first arrived at.
         if (padding == 0 && resolutionScale == 1 && like.ResolutionScale == 1)
             image.RasterSource = like;
@@ -229,12 +282,18 @@ internal static class ShaderImageContents
     }
 
     /// <summary>Starts an image declared by a node with known contents, so a read never shows old memory.</summary>
-    public static ShaderImage Clear(ShaderGraphRecordingContext recording, ShaderImage image)
-        => Clear(recording, image, recording.UniqueName($"{image.Name}.clear"), default, 1, 0);
+    public static ShaderImage Clear(ShaderGraphRecordingContext recording, ShaderImage image) =>
+        Clear(recording, image, recording.UniqueName($"{image.Name}.clear"), default, 1, 0);
 
     // A depth image takes the depth and stencil, any other the value in its own numeric type.
-    public static ShaderImage Clear(ShaderGraphRecordingContext recording, ShaderImage image, string name,
-        System.Numerics.Vector4 value, float depth, uint stencil)
+    public static ShaderImage Clear(
+        ShaderGraphRecordingContext recording,
+        ShaderImage image,
+        string name,
+        System.Numerics.Vector4 value,
+        float depth,
+        uint stencil
+    )
     {
         if (image.Format.IsDepthFormat())
             recording.Builder.ClearDepth(name, image, depth, stencil);
@@ -243,12 +302,13 @@ internal static class ShaderImageContents
         return image;
     }
 
-    public static ImageClearValue ValueOf(TextureFormat format, System.Numerics.Vector4 value) => format.GetNumericType() switch
-    {
-        NumericType.SInt => ImageClearValue.Int((int)value.X, (int)value.Y, (int)value.Z, (int)value.W),
-        NumericType.UInt => ImageClearValue.UInt((uint)value.X, (uint)value.Y, (uint)value.Z, (uint)value.W),
-        _ => ImageClearValue.Float(value)
-    };
+    public static ImageClearValue ValueOf(TextureFormat format, System.Numerics.Vector4 value) =>
+        format.GetNumericType() switch
+        {
+            NumericType.SInt => ImageClearValue.Int((int)value.X, (int)value.Y, (int)value.Z, (int)value.W),
+            NumericType.UInt => ImageClearValue.UInt((uint)value.X, (uint)value.Y, (uint)value.Z, (uint)value.W),
+            _ => ImageClearValue.Float(value),
+        };
 }
 
 internal static class ShaderPictureWires
@@ -256,11 +316,13 @@ internal static class ShaderPictureWires
     /// <summary>Takes a picture as an image the recording reads it into.</summary>
     public static void AcceptPicture(this ItemValue<ShaderGraphValue<ShaderImage>?> itemValue)
     {
-        itemValue.RegisterReceiver((source, out value) =>
-        {
-            object? boxed = source.GetBoxed();
-            value = boxed is RenderNode picture ? new ShaderPictureValue(picture) : null;
-            return boxed is null or RenderNode;
-        });
+        itemValue.RegisterReceiver(
+            (source, out value) =>
+            {
+                object? boxed = source.GetBoxed();
+                value = boxed is RenderNode picture ? new ShaderPictureValue(picture) : null;
+                return boxed is null or RenderNode;
+            }
+        );
     }
 }

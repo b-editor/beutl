@@ -18,16 +18,19 @@ public sealed partial class ElementView
     private void InitializeFolding()
     {
         this.GetObservable(DataContextProperty)
-            .Select(context => context is ElementViewModel viewModel
-                ? viewModel.ShownTail.CombineLatest(viewModel.Width, CreateTailClip)
-                : Observable.ReturnThenNever<Geometry?>(null))
+            .Select(context =>
+                context is ElementViewModel viewModel
+                    ? viewModel.ShownTail.CombineLatest(viewModel.Width, CreateTailClip)
+                    : Observable.ReturnThenNever<Geometry?>(null)
+            )
             .Switch()
             .Subscribe(clip => border.Clip = clip);
     }
 
     private static Geometry? CreateTailClip(FoldedTail? tail, double width)
     {
-        if (tail is null) return null;
+        if (tail is null)
+            return null;
 
         var geometry = new GeometryGroup();
         foreach ((double start, double end) in tail.Parts)
@@ -35,8 +38,10 @@ public sealed partial class ElementView
             double from = start * width;
             double to = end * width;
             // A short one grows into the bar, away from the time the element does not have.
-            if (to - from < MinTailWidth && start == 0) to = from + MinTailWidth;
-            else if (to - from < MinTailWidth) from = to - MinTailWidth;
+            if (to - from < MinTailWidth && start == 0)
+                to = from + MinTailWidth;
+            else if (to - from < MinTailWidth)
+                from = to - MinTailWidth;
             geometry.Children.Add(new RectangleGeometry(new Rect(from, 0, to - from, TailClipHeight)));
         }
 

@@ -34,21 +34,26 @@ public sealed class EncodingContainerOptionsTests
     public void Encoder_open_leaves_only_unconsumed_options_in_the_dictionary()
     {
         MediaCodec? codec = MediaCodec.FindEncoder("libx264");
-        if (codec == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
-        var options = new MediaDictionary(new[]
-        {
-            KeyValuePair.Create("g", "30"),
-            KeyValuePair.Create("no_such_option", "1"),
-        });
-        using (MediaEncoder encoder = MediaEncoder.Create(codec, context =>
-        {
-            context.Width = 64;
-            context.Height = 64;
-            context.TimeBase = new AVRational { num = 1, den = 30 };
-            context.Framerate = new AVRational { num = 30, den = 1 };
-            context.PixFmt = AVPixelFormat.AV_PIX_FMT_YUV420P;
-            context.BitRate = 1_000_000;
-        }, options))
+        if (codec == null)
+            Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        var options = new MediaDictionary(
+            new[] { KeyValuePair.Create("g", "30"), KeyValuePair.Create("no_such_option", "1") }
+        );
+        using (
+            MediaEncoder encoder = MediaEncoder.Create(
+                codec,
+                context =>
+                {
+                    context.Width = 64;
+                    context.Height = 64;
+                    context.TimeBase = new AVRational { num = 1, den = 30 };
+                    context.Framerate = new AVRational { num = 30, den = 1 };
+                    context.PixFmt = AVPixelFormat.AV_PIX_FMT_YUV420P;
+                    context.BitRate = 1_000_000;
+                },
+                options
+            )
+        )
         {
             Assert.Multiple(() =>
             {
@@ -64,7 +69,10 @@ public sealed class EncodingContainerOptionsTests
         string faststartPath = Path.Combine(_workDir, "faststart.mp4");
         RequireDefaultEncoders(faststartPath);
         var faststart = CreateMp4Controller(
-            faststartPath, rejectUnknownOptions: true, new() { ["movflags"] = "+faststart" });
+            faststartPath,
+            rejectUnknownOptions: true,
+            new() { ["movflags"] = "+faststart" }
+        );
         await EncodeAsync(faststart);
 
         string plainPath = Path.Combine(_workDir, "plain.mp4");
@@ -88,15 +96,26 @@ public sealed class EncodingContainerOptionsTests
     [TestCase("movflags", "+faststart", true)]
     [TestCase("avoid_negative_ts", "auto", false)]
     public async Task A_packet_over_the_file_protocol_write_limit_is_written_when_container_options_are_set(
-        string option, string value, bool moovFirst)
+        string option,
+        string value,
+        bool moovFirst
+    )
     {
-        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        if (MediaCodec.FindEncoder("libx264") == null)
+            Assert.Ignore("This FFmpeg build has no libx264 encoder.");
         string outputPath = Path.Combine(_workDir, "large-packets.mp4");
         RequireDefaultEncoders(outputPath);
-        const int width = 1280, height = 720, frameCount = 3;
+        const int width = 1280,
+            height = 720,
+            frameCount = 3;
         var frameRate = new Rational(30, 1);
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(width, height), frameRate, sampleRate: 44100, channels: 2);
+            outputPath,
+            new PixelSize(width, height),
+            frameRate,
+            sampleRate: 44100,
+            channels: 2
+        );
         controller.ContainerOptions = new() { [option] = value };
         controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
         controller.VideoSettings.Options.Value.Clear();
@@ -114,8 +133,10 @@ public sealed class EncodingContainerOptionsTests
         {
             Assert.That(packetCount, Is.EqualTo(frameCount));
             Assert.That(
-                largestPacket, Is.GreaterThan(FileProtocolMaxPacketSize),
-                $"The largest video packet is {largestPacket} bytes.");
+                largestPacket,
+                Is.GreaterThan(FileProtocolMaxPacketSize),
+                $"The largest video packet is {largestPacket} bytes."
+            );
             Assert.That(boxes, Does.Contain("moov").And.Contain("mdat"));
             Assert.That(Array.IndexOf(boxes, "moov") < Array.IndexOf(boxes, "mdat"), Is.EqualTo(moovFirst));
             Assert.That(controller.Warnings, Is.Empty);
@@ -127,9 +148,14 @@ public sealed class EncodingContainerOptionsTests
     {
         string outputPath = Path.Combine(_workDir, "missing-folder", "out.mp4");
         var controller = CreateMp4Controller(
-            outputPath, rejectUnknownOptions: true, new() { ["movflags"] = "+faststart" });
+            outputPath,
+            rejectUnknownOptions: true,
+            new() { ["movflags"] = "+faststart" }
+        );
 
-        FFmpegException? exception = await Assert.ThrowsAsync<FFmpegException>(async () => await EncodeAsync(controller));
+        FFmpegException? exception = await Assert.ThrowsAsync<FFmpegException>(async () =>
+            await EncodeAsync(controller)
+        );
 
         Assert.Multiple(() =>
         {
@@ -145,15 +171,17 @@ public sealed class EncodingContainerOptionsTests
     {
         string outputPath = Path.Combine(_workDir, "unknown-container.mp4");
         RequireDefaultEncoders(outputPath);
-        var controller = CreateMp4Controller(
-            outputPath, rejectUnknownOptions, new() { ["no_such_mux_option"] = "1" });
+        var controller = CreateMp4Controller(outputPath, rejectUnknownOptions, new() { ["no_such_mux_option"] = "1" });
 
         if (rejectUnknownOptions)
         {
-            InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
+            InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await EncodeAsync(controller)
+            );
             Assert.That(
                 exception!.Message,
-                Is.EqualTo("The mp4 muxer does not know the option(s): no_such_mux_option."));
+                Is.EqualTo("The mp4 muxer does not know the option(s): no_such_mux_option.")
+            );
         }
         else
         {
@@ -164,7 +192,8 @@ public sealed class EncodingContainerOptionsTests
                 Assert.That(File.Exists(outputPath), Is.True);
                 Assert.That(
                     controller.Warnings,
-                    Is.EqualTo(new[] { "The mp4 muxer ignored the option(s): no_such_mux_option." }));
+                    Is.EqualTo(new[] { "The mp4 muxer ignored the option(s): no_such_mux_option." })
+                );
             });
         }
     }
@@ -172,7 +201,8 @@ public sealed class EncodingContainerOptionsTests
     [Test]
     public async Task Unknown_video_option_fails_when_strict()
     {
-        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        if (MediaCodec.FindEncoder("libx264") == null)
+            Assert.Ignore("This FFmpeg build has no libx264 encoder.");
         string outputPath = Path.Combine(_workDir, "unknown-video.mp4");
         RequireDefaultEncoders(outputPath);
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
@@ -180,17 +210,18 @@ public sealed class EncodingContainerOptionsTests
         controller.VideoSettings.Options.Value.Add(new AdditionalOption("no_such_option", "1"));
         controller.ExplicitVideoOptions = ["no_such_option"];
 
-        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
+        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await EncodeAsync(controller)
+        );
 
-        Assert.That(
-            exception!.Message,
-            Is.EqualTo("The libx264 encoder does not know the option(s): no_such_option."));
+        Assert.That(exception!.Message, Is.EqualTo("The libx264 encoder does not know the option(s): no_such_option."));
     }
 
     [Test]
     public async Task Known_video_option_succeeds_when_strict()
     {
-        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        if (MediaCodec.FindEncoder("libx264") == null)
+            Assert.Ignore("This FFmpeg build has no libx264 encoder.");
         string outputPath = Path.Combine(_workDir, "known-video.mp4");
         RequireDefaultEncoders(outputPath);
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
@@ -209,7 +240,8 @@ public sealed class EncodingContainerOptionsTests
     [Test]
     public async Task Unparsable_video_option_fails_when_strict()
     {
-        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        if (MediaCodec.FindEncoder("libx264") == null)
+            Assert.Ignore("This FFmpeg build has no libx264 encoder.");
         string outputPath = Path.Combine(_workDir, "invalid-video.mp4");
         RequireDefaultEncoders(outputPath);
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
@@ -217,18 +249,19 @@ public sealed class EncodingContainerOptionsTests
         controller.VideoSettings.Options.Value.Add(new AdditionalOption("g", "abc"));
         controller.ExplicitVideoOptions = ["g"];
 
-        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
+        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await EncodeAsync(controller)
+        );
 
-        Assert.That(
-            exception!.Message,
-            Is.EqualTo("The libx264 encoder cannot use 'abc' for 'g'."));
+        Assert.That(exception!.Message, Is.EqualTo("The libx264 encoder cannot use 'abc' for 'g'."));
     }
 
     // The defaults suit libx264; an encoder without crf, such as prores_ks, leaves the default out instead of failing.
     [Test]
     public async Task Strict_check_leaves_out_defaults_the_chosen_encoder_lacks()
     {
-        if (MediaCodec.FindEncoder("prores_ks") == null) Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
+        if (MediaCodec.FindEncoder("prores_ks") == null)
+            Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
         string outputPath = Path.Combine(_workDir, "prores.mov");
         RequireDefaultEncoders(outputPath);
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
@@ -247,14 +280,17 @@ public sealed class EncodingContainerOptionsTests
     [Test]
     public async Task Strict_check_fails_on_an_option_the_caller_named_that_the_encoder_lacks()
     {
-        if (MediaCodec.FindEncoder("prores_ks") == null) Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
+        if (MediaCodec.FindEncoder("prores_ks") == null)
+            Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
         string outputPath = Path.Combine(_workDir, "prores-crf.mov");
         RequireDefaultEncoders(outputPath);
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
         controller.VideoSettings.Codec.Value = new CodecRecord("prores_ks", "ProRes");
         controller.ExplicitVideoOptions = ["crf"];
 
-        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
+        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await EncodeAsync(controller)
+        );
 
         Assert.That(exception!.Message, Is.EqualTo("The prores_ks encoder does not know the option(s): crf."));
     }
@@ -263,11 +299,17 @@ public sealed class EncodingContainerOptionsTests
     [Test]
     public async Task An_audio_encoder_picks_its_own_sample_format_when_none_is_set()
     {
-        if (MediaCodec.FindEncoder("libopus") == null) Assert.Ignore("This FFmpeg build has no libopus encoder.");
+        if (MediaCodec.FindEncoder("libopus") == null)
+            Assert.Ignore("This FFmpeg build has no libopus encoder.");
         string outputPath = Path.Combine(_workDir, "opus.mkv");
         RequireDefaultEncoders(outputPath);
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate: 48000, channels: 2);
+            outputPath,
+            new PixelSize(64, 64),
+            new Rational(30, 1),
+            sampleRate: 48000,
+            channels: 2
+        );
         controller.AudioSettings.Codec.Value = new CodecRecord("libopus", "Opus");
         controller.AudioSettings.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
 
@@ -342,7 +384,8 @@ public sealed class EncodingContainerOptionsTests
     [TestCase("no_such_pix_fmt", false)]
     public async Task Requested_pixel_format_name_is_resolved_and_unknown_names_fail(string name, bool succeeds)
     {
-        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        if (MediaCodec.FindEncoder("libx264") == null)
+            Assert.Ignore("This FFmpeg build has no libx264 encoder.");
         string outputPath = Path.Combine(_workDir, "pixfmt.mp4");
         RequireDefaultEncoders(outputPath);
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
@@ -357,18 +400,27 @@ public sealed class EncodingContainerOptionsTests
         }
         else
         {
-            InvalidOperationException? exception =
-                await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
+            InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await EncodeAsync(controller)
+            );
 
             Assert.That(exception!.Message, Is.EqualTo($"Unknown pixel format '{name}'."));
         }
     }
 
     private FFmpegEncodingController CreateMp4Controller(
-        string outputPath, bool rejectUnknownOptions, Dictionary<string, string>? containerOptions = null)
+        string outputPath,
+        bool rejectUnknownOptions,
+        Dictionary<string, string>? containerOptions = null
+    )
     {
         var controller = FFmpegTestHelpers.CreateController(
-            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate: 44100, channels: 2);
+            outputPath,
+            new PixelSize(64, 64),
+            new Rational(30, 1),
+            sampleRate: 44100,
+            channels: 2
+        );
         controller.RejectUnknownOptions = rejectUnknownOptions;
         if (containerOptions != null)
             controller.ContainerOptions = containerOptions;
@@ -402,10 +454,13 @@ public sealed class EncodingContainerOptionsTests
             long boxSize;
             if (size == 1)
             {
-                if (offset + 16 > bytes.Length) break;
-                boxSize = (long)Math.Min(
-                    BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan(offset + 8, 8)),
-                    (ulong)(bytes.Length - offset));
+                if (offset + 16 > bytes.Length)
+                    break;
+                boxSize = (long)
+                    Math.Min(
+                        BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan(offset + 8, 8)),
+                        (ulong)(bytes.Length - offset)
+                    );
             }
             else if (size == 0)
             {
@@ -416,7 +471,8 @@ public sealed class EncodingContainerOptionsTests
                 boxSize = size;
             }
 
-            if (boxSize < 8) break;
+            if (boxSize < 8)
+                break;
             offset += (int)boxSize;
         }
 
@@ -428,10 +484,12 @@ public sealed class EncodingContainerOptionsTests
         using var demuxer = MediaDemuxer.Open(path);
         MediaStream video = demuxer.Single(s => s.CodecparRef.codec_type == AVMediaType.AVMEDIA_TYPE_VIDEO);
         using var packet = new MediaPacket();
-        int count = 0, largest = 0;
+        int count = 0,
+            largest = 0;
         foreach (MediaPacket read in demuxer.ReadPackets(packet))
         {
-            if (read.StreamIndex != video.Index) continue;
+            if (read.StreamIndex != video.Index)
+                continue;
             count++;
             largest = Math.Max(largest, read.Size);
         }
@@ -467,8 +525,6 @@ public sealed class EncodingContainerOptionsTests
             return ValueTask.FromResult<Bitmap?>(bitmap);
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

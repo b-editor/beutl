@@ -4,7 +4,6 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics.Shaders;
 using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.FilterEffects;
@@ -45,7 +44,8 @@ public sealed class ShaderDescriptionOffsetMetadataTests
             Assert.That(
                 BoundOffset(declared),
                 Is.EqualTo(s_declared),
-                "the uniforms carry the offset the description was built around");
+                "the uniforms carry the offset the description was built around"
+            );
             Assert.That(BoundOffset(other), Is.EqualTo(s_other));
 
             Assert.That(declaredBounds, Is.EqualTo(s_bounds.Translate(s_declared)));
@@ -59,34 +59,38 @@ public sealed class ShaderDescriptionOffsetMetadataTests
                 other.StructuralIdentity,
                 Is.EqualTo(declared.StructuralIdentity),
                 "a contract is keyed by the callback it holds, so rebuilding around one parsed source "
-                + "costs the author no second plan");
+                    + "costs the author no second plan"
+            );
         }
     }
 
-    private static ShaderDescription CreateDescription(Vector offset)
-        => ShaderDescription.WholeSource(
+    private static ShaderDescription CreateDescription(Vector offset) =>
+        ShaderDescription.WholeSource(
             s_source,
             RenderBoundsContract.Create(
                 offset,
                 static (value, bounds) => bounds.Translate(value),
-                static (value, required) => required.Translate(-value)),
+                static (value, required) => required.Translate(-value)
+            ),
             bindings =>
             {
                 bindings.Uniform("dx", (float)offset.X);
                 bindings.Uniform("dy", (float)offset.Y);
             },
             SKShaderTileMode.Decal,
-            hitTest: RenderHitTestContract.Custom(
-                offset,
-                static (value, context, point) => context.Inputs[0].HitTest(point - value)));
+            hitTest: RenderHitTestContract.Custom(offset, static (value, context, point) =>
+                context.Inputs[0].HitTest(point - value)
+            )
+        );
 
-    private static Vector BoundOffset(ShaderDescription description)
-        => new(
+    private static Vector BoundOffset(ShaderDescription description) =>
+        new(
             FilterEffectTestHarness.BindUniform(description, "dx", s_bounds).Floats![0],
-            FilterEffectTestHarness.BindUniform(description, "dy", s_bounds).Floats![0]);
+            FilterEffectTestHarness.BindUniform(description, "dy", s_bounds).Floats![0]
+        );
 
-    private static OpaqueRenderDescription SourceDescription()
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription SourceDescription() =>
+        OpaqueRenderDescription.Create(
             s_fill,
             static (session, current) =>
             {
@@ -97,14 +101,14 @@ public sealed class ShaderDescriptionOffsetMetadataTests
             OpaqueRenderBoundsContract.Source(s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, CacheOptions = RenderCacheOptions.Disabled }
+        );
 
     private sealed class TranslateNode(ShaderDescription description) : RenderNode
     {

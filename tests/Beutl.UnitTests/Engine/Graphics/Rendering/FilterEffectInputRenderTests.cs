@@ -39,7 +39,8 @@ public class FilterEffectInputRenderTests
         {
             Drawable input = CreateInput(kind);
             var chain = new FilterEffectGroup();
-            if (input.FilterEffect.Value is { } preceding) chain.Children.Add(preceding);
+            if (input.FilterEffect.Value is { } preceding)
+                chain.Children.Add(preceding);
             chain.Children.Add(new SampleInputEffect());
             input.FilterEffect.Value = chain;
             Drawable referenceInput = CreateInput(kind);
@@ -50,25 +51,38 @@ public class FilterEffectInputRenderTests
             }
             Scene scene = FilterEffectInputTests.SceneWith(input);
             Scene referenceScene = FilterEffectInputTests.SceneWith(referenceInput);
-            using var renderer = new SceneRenderer(scene, new SceneRenderServices(TestFonts.Manager, _decoders), kind == "preview" ? RenderIntent.Preview : RenderIntent.Delivery, forceOriginalSource: true);
-            using var reference = new SceneRenderer(referenceScene, new SceneRenderServices(TestFonts.Manager, _decoders), RenderIntent.Delivery, forceOriginalSource: true);
+            using var renderer = new SceneRenderer(
+                scene,
+                new SceneRenderServices(TestFonts.Manager, _decoders),
+                kind == "preview" ? RenderIntent.Preview : RenderIntent.Delivery,
+                forceOriginalSource: true
+            );
+            using var reference = new SceneRenderer(
+                referenceScene,
+                new SceneRenderServices(TestFonts.Manager, _decoders),
+                RenderIntent.Delivery,
+                forceOriginalSource: true
+            );
             using Bitmap actual = Render(renderer, 1);
             var expected = new float[96 * 64 * 4];
             foreach (double time in new[] { 0.8125, 0.9375, 1.0625, 1.1875 })
             {
                 using Bitmap frame = Render(reference, time);
                 ReadOnlySpan<Half> pixels = frame.GetPixelSpan<Half>();
-                for (int i = 0; i < pixels.Length; i++) expected[i] += (float)pixels[i] / 4;
+                for (int i = 0; i < pixels.Length; i++)
+                    expected[i] += (float)pixels[i] / 4;
             }
             ReadOnlySpan<Half> output = actual.GetPixelSpan<Half>();
             double error = 0;
-            for (int i = 0; i < output.Length; i++) error += Math.Abs((float)output[i] - expected[i]);
+            for (int i = 0; i < output.Length; i++)
+                error += Math.Abs((float)output[i] - expected[i]);
             Assert.That(expected.Max(), Is.GreaterThan(0.1), "the reference must contain visible content");
             Assert.That(error / expected.Length, Is.LessThan(0.002), "premultiplied linear subframe average");
             foreach (double time in new[] { 1.5, 0.25, 1.0 })
             {
                 using Bitmap seek = Render(renderer, time);
-                if (time == 1) GoldenImageHarness.AssertByteIdentical(actual, seek, kind, requireVisibleContent: true);
+                if (time == 1)
+                    GoldenImageHarness.AssertByteIdentical(actual, seek, kind, requireVisibleContent: true);
             }
         });
     }
@@ -85,7 +99,11 @@ public class FilterEffectInputRenderTests
             second.Width.SetKeyFrameAnimation(null);
             var blur = new SampleInputEffect();
             var group = new DrawableGroup { FilterEffect = { Value = blur }, Opacity = { Value = 50 } };
-            using var renderer = new SceneRenderer(FilterEffectInputTests.SceneWith(first, second, group), new SceneRenderServices(TestFonts.Manager, _decoders), RenderIntent.Delivery);
+            using var renderer = new SceneRenderer(
+                FilterEffectInputTests.SceneWith(first, second, group),
+                new SceneRenderServices(TestFonts.Manager, _decoders),
+                RenderIntent.Delivery
+            );
             using Bitmap image = Render(renderer, 1);
             Rgba pixel = ImageMetrics.ReadPixel(image, 48, 32);
             Assert.Multiple(() =>
@@ -112,7 +130,11 @@ public class FilterEffectInputRenderTests
                 chain.Children.Add(blurFirst ? new SampleInputEffect() : threshold);
                 chain.Children.Add(blurFirst ? threshold : new SampleInputEffect());
                 shape.FilterEffect.Value = chain;
-                using var renderer = new SceneRenderer(FilterEffectInputTests.SceneWith(shape), new SceneRenderServices(TestFonts.Manager, _decoders), RenderIntent.Delivery);
+                using var renderer = new SceneRenderer(
+                    FilterEffectInputTests.SceneWith(shape),
+                    new SceneRenderServices(TestFonts.Manager, _decoders),
+                    RenderIntent.Delivery
+                );
                 using Bitmap image = Render(renderer, 1);
                 return ImageMetrics.ReadPixel(image, 48, 32).Alpha;
             }
@@ -131,14 +153,19 @@ public class FilterEffectInputRenderTests
         {
             using var source = new CancellationTokenSource();
             using var root = new CancelRenderNode(source);
-            using var shape = FilterEffectInputTests.Rectangle().ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+            using var shape = FilterEffectInputTests
+                .Rectangle()
+                .ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
             using (var graphics = new GraphicsContext2D(root, new Size(16, 16)))
             {
                 graphics.DrawDrawable(shape);
             }
             using var target = RenderTarget.Create(16, 16)!;
             using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery);
-            using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest { Intent = RenderIntent.Delivery });
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest { Intent = RenderIntent.Delivery }
+            );
             Assert.Throws<OperationCanceledException>(() => renderer.Render(canvas, null, source.Token));
             Assert.DoesNotThrow(() => renderer.Render(canvas));
         });
@@ -167,11 +194,20 @@ public class FilterEffectInputRenderTests
                     BlendMode = { Value = mode },
                     Fill = { Value = new SolidColorBrush(Colors.Red) },
                 };
-                if (sampled) shape.FilterEffect.Value = new SampleInputEffect();
+                if (sampled)
+                    shape.FilterEffect.Value = new SampleInputEffect();
                 return FilterEffectInputTests.SceneWith(background, shape);
             }
-            using var renderer = new SceneRenderer(MakeScene(true), new SceneRenderServices(TestFonts.Manager, _decoders), RenderIntent.Delivery);
-            using var reference = new SceneRenderer(MakeScene(false), new SceneRenderServices(TestFonts.Manager, _decoders), RenderIntent.Delivery);
+            using var renderer = new SceneRenderer(
+                MakeScene(true),
+                new SceneRenderServices(TestFonts.Manager, _decoders),
+                RenderIntent.Delivery
+            );
+            using var reference = new SceneRenderer(
+                MakeScene(false),
+                new SceneRenderServices(TestFonts.Manager, _decoders),
+                RenderIntent.Delivery
+            );
             using var actual = Render(renderer, 1);
             using var expected = Render(reference, 1);
             GoldenImageHarness.AssertByteIdentical(expected, actual, mode.ToString(), requireVisibleContent: true);
@@ -188,14 +224,25 @@ public class FilterEffectInputRenderTests
             int calls = 0;
             var shape = FilterEffectInputTests.Rectangle();
             var chain = new FilterEffectGroup();
-            chain.Children.Add(new EffectItemSuffixCallbackFilterEffect((context, _) =>
-                context.CustomEffect(0, (_, _) => { if (++calls == 2) cancellation.Cancel(); })));
+            chain.Children.Add(
+                new EffectItemSuffixCallbackFilterEffect((context, _) => context.CustomEffect(0, (_, _) =>
+                        {
+                            if (++calls == 2)
+                                cancellation.Cancel();
+                        }))
+            );
             chain.Children.Add(new SampleInputEffect());
             shape.FilterEffect.Value = chain;
-            using var source = shape.ToResource(new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = _decoders, FrameRate = new(2, 1) });
+            using var source = shape.ToResource(
+                new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = _decoders, FrameRate = new(2, 1) }
+            );
             using var root = new ContainerRenderNode();
-            using (var graphics = new GraphicsContext2D(root, new Size(96, 64))) graphics.DrawDrawable(source);
-            using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest { Intent = RenderIntent.Delivery });
+            using (var graphics = new GraphicsContext2D(root, new Size(96, 64)))
+                graphics.DrawDrawable(source);
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest { Intent = RenderIntent.Delivery }
+            );
             using var target = RenderTarget.Create(96, 64)!;
             using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery);
             Assert.Throws<OperationCanceledException>(() => renderer.Render(canvas, null, cancellation.Token));
@@ -236,12 +283,13 @@ public class FilterEffectInputRenderTests
         Assert.That(await provider.ReadNextFrame(), Is.Null);
     }
 
-    private static RectShape BrushOwner(Drawable input) => new()
-    {
-        Width = { Value = 96 },
-        Height = { Value = 64 },
-        Fill = { Value = new DrawableBrush(new FixedDomainDrawable { Content = { Value = input } }) },
-    };
+    private static RectShape BrushOwner(Drawable input) =>
+        new()
+        {
+            Width = { Value = 96 },
+            Height = { Value = 64 },
+            Fill = { Value = new DrawableBrush(new FixedDomainDrawable { Content = { Value = input } }) },
+        };
 
     private sealed class CancelRenderNode(CancellationTokenSource source) : ContainerRenderNode
     {
@@ -261,9 +309,13 @@ public class FilterEffectInputRenderTests
             return new SourceVideo { Source = { Value = source } };
         }
         if (kind == "scene")
-            return new SceneDrawable { ReferencedScene = { Value = FilterEffectInputTests.SceneWith(CreateInput("rotate")) } };
+            return new SceneDrawable
+            {
+                ReferencedScene = { Value = FilterEffectInputTests.SceneWith(CreateInput("rotate")) },
+            };
         RectShape shape = FilterEffectInputTests.Rectangle();
-        if (kind != "deform") shape.Width.SetKeyFrameAnimation(null);
+        if (kind != "deform")
+            shape.Width.SetKeyFrameAnimation(null);
         if (kind is "translate" or "brush" or "preview")
         {
             var transform = new TranslateTransform();
@@ -311,10 +363,12 @@ public sealed partial class FixedDomainDrawable : Drawable
     public new partial class Resource
     {
         protected override Size MeasureCore(Size availableSize) => new(96, 64);
+
         protected override void OnDraw(GraphicsContext2D context)
         {
             context.DrawRectangle(new Rect(0, 0, 96, 64), Brushes.Resource.Transparent, null);
-            if (Content is { } child) context.DrawDrawable(child);
+            if (Content is { } child)
+                context.DrawDrawable(child);
         }
     }
 }

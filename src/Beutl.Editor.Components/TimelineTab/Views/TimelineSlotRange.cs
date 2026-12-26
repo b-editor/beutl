@@ -14,7 +14,8 @@ internal static class TimelineSlotRange
         double contentWidth = double.NaN,
         double contentOffsetX = 0,
         bool allowOutOfRange = false,
-        double? layoutWidth = null)
+        double? layoutWidth = null
+    )
     {
         if (count <= 0)
             return (0, -1);

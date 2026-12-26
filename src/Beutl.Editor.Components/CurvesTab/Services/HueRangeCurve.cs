@@ -50,9 +50,11 @@ internal static class HueRangeCurve
         if (points is null || !SplitAt(points, leftX) || !SplitAt(points, rightX))
             return null;
 
-        points.RemoveAll(point => crossesEnds
-            ? point.Point.X > leftX + Tolerance || point.Point.X < rightX - Tolerance
-            : point.Point.X > leftX + Tolerance && point.Point.X < rightX - Tolerance);
+        points.RemoveAll(point =>
+            crossesEnds
+                ? point.Point.X > leftX + Tolerance || point.Point.X < rightX - Tolerance
+                : point.Point.X > leftX + Tolerance && point.Point.X < rightX - Tolerance
+        );
         int leftEdge = IndexAt(points, leftX);
         int rightEdge = IndexAt(points, rightX);
         float leftY = points[leftEdge].Point.Y;
@@ -65,26 +67,32 @@ internal static class HueRangeCurve
             new Point(left, leftY),
             new Point(left + third, leftY + leftSlope * third),
             new Point(center - third, value),
-            new Point(center, value));
+            new Point(center, value)
+        );
         var rightHalf = new Cubic(
             new Point(center, value),
             new Point(center + third, value),
             new Point(right - third, rightY - rightSlope * third),
-            new Point(right, rightY));
+            new Point(right, rightY)
+        );
 
         if (left < 0 && center > 0)
         {
             (Cubic beforeEnd, Cubic afterEnd) = leftHalf.Split(-left / half);
             points[leftEdge] = points[leftEdge].WithRightHandle(beforeEnd.P1 - beforeEnd.P0);
             AddEnds(points, beforeEnd, afterEnd);
-            points.Add(new CurveControlPoint(new Point(center, value), afterEnd.P2 - afterEnd.P3, rightHalf.P1 - rightHalf.P0));
+            points.Add(
+                new CurveControlPoint(new Point(center, value), afterEnd.P2 - afterEnd.P3, rightHalf.P1 - rightHalf.P0)
+            );
             points[rightEdge] = points[rightEdge].WithLeftHandle(rightHalf.P2 - rightHalf.P3);
         }
         else if (right > 1)
         {
             (Cubic beforeEnd, Cubic afterEnd) = rightHalf.Split((1 - center) / half);
             points[leftEdge] = points[leftEdge].WithRightHandle(leftHalf.P1 - leftHalf.P0);
-            points.Add(new CurveControlPoint(new Point(center, value), leftHalf.P2 - leftHalf.P3, beforeEnd.P1 - beforeEnd.P0));
+            points.Add(
+                new CurveControlPoint(new Point(center, value), leftHalf.P2 - leftHalf.P3, beforeEnd.P1 - beforeEnd.P0)
+            );
             AddEnds(points, beforeEnd, afterEnd);
             points[rightEdge] = points[rightEdge].WithLeftHandle(afterEnd.P2 - afterEnd.P3);
         }
@@ -98,7 +106,9 @@ internal static class HueRangeCurve
         else
         {
             points[leftEdge] = points[leftEdge].WithRightHandle(leftHalf.P1 - leftHalf.P0);
-            points.Add(new CurveControlPoint(new Point(center, value), leftHalf.P2 - leftHalf.P3, rightHalf.P1 - rightHalf.P0));
+            points.Add(
+                new CurveControlPoint(new Point(center, value), leftHalf.P2 - leftHalf.P3, rightHalf.P1 - rightHalf.P0)
+            );
             points[rightEdge] = points[rightEdge].WithLeftHandle(rightHalf.P2 - rightHalf.P3);
         }
 
@@ -116,8 +126,10 @@ internal static class HueRangeCurve
 
     private static float SnapToEnd(float x)
     {
-        if (MathF.Abs(x) < Tolerance) return 0;
-        if (MathF.Abs(x - 1) < Tolerance) return 1;
+        if (MathF.Abs(x) < Tolerance)
+            return 0;
+        if (MathF.Abs(x - 1) < Tolerance)
+            return 1;
         return x;
     }
 
@@ -189,8 +201,8 @@ internal static class HueRangeCurve
         return piece.IsMonotonicInX ? first.Y : null;
     }
 
-    private static int IndexAt(List<CurveControlPoint> points, float x)
-        => points.FindIndex(point => MathF.Abs(point.Point.X - x) <= Tolerance);
+    private static int IndexAt(List<CurveControlPoint> points, float x) =>
+        points.FindIndex(point => MathF.Abs(point.Point.X - x) <= Tolerance);
 
     // Puts a point at x without changing the curve's shape: a straight piece stays straight, and a curved one is cut in
     // two halves that trace it exactly. A point already at x stays as it is. A curved piece whose x goes back and forth,
@@ -218,7 +230,10 @@ internal static class HueRangeCurve
         (Cubic first, Cubic second) = piece.Split(piece.ParameterAtX(x));
         points[next - 1] = start.WithRightHandle(first.P1 - first.P0);
         points[next] = end.WithLeftHandle(second.P2 - second.P3);
-        points.Insert(next, new CurveControlPoint(new Point(x, first.P3.Y), first.P2 - first.P3, second.P1 - second.P0));
+        points.Insert(
+            next,
+            new CurveControlPoint(new Point(x, first.P3.Y), first.P2 - first.P3, second.P1 - second.P0)
+        );
         return true;
     }
 

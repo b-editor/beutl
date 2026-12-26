@@ -36,7 +36,10 @@ public sealed class Sha256ChainingStateTests
         Assert.Multiple(() =>
         {
             Assert.That(resumed.Length, Is.EqualTo(2048));
-            Assert.That(resumed.Finish(bytes.AsSpan(2048)), Is.EqualTo(Convert.ToHexStringLower(SHA256.HashData(bytes))));
+            Assert.That(
+                resumed.Finish(bytes.AsSpan(2048)),
+                Is.EqualTo(Convert.ToHexStringLower(SHA256.HashData(bytes)))
+            );
         });
     }
 

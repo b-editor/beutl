@@ -31,7 +31,8 @@ public partial class PlayerViewModel
     {
         get
         {
-            lock (_cleanPreviewLock) return _cleanPreviewConsumers;
+            lock (_cleanPreviewLock)
+                return _cleanPreviewConsumers;
         }
     }
 
@@ -64,21 +65,21 @@ public partial class PlayerViewModel
     }
 
     // A pixel copy, for a frame the onion skin is painted into next; other frames share their ref.
-    private Ref<Bitmap>? CopyCleanFrame(SceneRenderer renderer, Bitmap bitmap)
-        => _cleanPreviewEnabled
-            ? Ref<Bitmap>.Create(renderer.SnapshotWithoutGizmos() ?? bitmap.Clone())
-            : null;
+    private Ref<Bitmap>? CopyCleanFrame(SceneRenderer renderer, Bitmap bitmap) =>
+        _cleanPreviewEnabled ? Ref<Bitmap>.Create(renderer.SnapshotWithoutGizmos() ?? bitmap.Clone()) : null;
 
-    internal Ref<Bitmap>? CreatePlaybackCleanFrame(SceneRenderer renderer, Ref<Bitmap> bitmap, MediaTime? cachedTime = null)
+    internal Ref<Bitmap>? CreatePlaybackCleanFrame(
+        SceneRenderer renderer,
+        Ref<Bitmap> bitmap,
+        MediaTime? cachedTime = null
+    )
     {
         if (!_cleanPreviewEnabled)
             return null;
 
         if (cachedTime.HasValue)
             renderer.UpdateFrame(renderer.Compositor.EvaluateGraphics(cachedTime.Value));
-        return renderer.SnapshotWithoutGizmos() is { } clean
-            ? Ref<Bitmap>.Create(clean)
-            : bitmap.Clone();
+        return renderer.SnapshotWithoutGizmos() is { } clean ? Ref<Bitmap>.Create(clean) : bitmap.Clone();
     }
 
     internal void SetPresentationFrameSize(Size size)
@@ -95,9 +96,10 @@ public partial class PlayerViewModel
 
         var frame = Scene.FrameSize.Value;
         float Fit(Size size) => MathF.Min(size.Width / frame.Width, size.Height / frame.Height);
-        EditViewModel.PreviewSurfaceSize.Value = frame.Width > 0 && frame.Height > 0
-            && Fit(_presentationFrameSize) > Fit(_maxFrameSize)
-                ? _presentationFrameSize : _maxFrameSize;
+        EditViewModel.PreviewSurfaceSize.Value =
+            frame.Width > 0 && frame.Height > 0 && Fit(_presentationFrameSize) > Fit(_maxFrameSize)
+                ? _presentationFrameSize
+                : _maxFrameSize;
         ApplyMaxFrameSizeToCacheOptions(EditViewModel.FrameCacheManager.Value);
     }
 }

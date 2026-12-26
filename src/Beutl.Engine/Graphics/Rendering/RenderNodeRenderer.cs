@@ -44,10 +44,9 @@ public sealed class RenderNodeRenderer : IDisposable
     public RenderNodeRenderer(
         RenderNode root,
         RenderNodeRenderRequest defaultRequest,
-        IRenderTargetFactory? targetFactory = null)
-        : this(root, defaultRequest, targetFactory, programCaches: null)
-    {
-    }
+        IRenderTargetFactory? targetFactory = null
+    )
+        : this(root, defaultRequest, targetFactory, programCaches: null) { }
 
     // A caller supplying an isolated family transfers its ownership to this renderer.
     internal RenderNodeRenderer(
@@ -55,7 +54,8 @@ public sealed class RenderNodeRenderer : IDisposable
         RenderNodeRenderRequest defaultRequest,
         IRenderTargetFactory? targetFactory,
         RenderProgramCaches? programCaches,
-        RenderTargetPoolOptions? targetPoolOptions = null)
+        RenderTargetPoolOptions? targetPoolOptions = null
+    )
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(defaultRequest);
@@ -78,8 +78,7 @@ public sealed class RenderNodeRenderer : IDisposable
 
     internal RenderExecutionStatistics LastExecutionStatistics { get; private set; }
 
-    internal StructuralPlanCacheStatistics StructuralPlanCacheStatistics
-        => _structuralPlanCache.Statistics;
+    internal StructuralPlanCacheStatistics StructuralPlanCacheStatistics => _structuralPlanCache.Statistics;
 
     internal ProgramCacheStatistics ProgramCacheStatistics => _programCaches.Statistics;
 
@@ -115,21 +114,21 @@ public sealed class RenderNodeRenderer : IDisposable
     /// <exception cref="ArgumentOutOfRangeException">
     /// The request purpose is reserved for metadata-only measurement or hit testing.
     /// </exception>
-    public void Render(
-        ImmediateCanvas destination,
-        RenderNodeRenderRequest? requestOptions = null) => Render(destination, requestOptions, default);
+    public void Render(ImmediateCanvas destination, RenderNodeRenderRequest? requestOptions = null) =>
+        Render(destination, requestOptions, default);
 
     /// <summary>Renders a request, allowing cancellation between render fragments.</summary>
     public void Render(
         ImmediateCanvas destination,
         RenderNodeRenderRequest? requestOptions,
-        CancellationToken cancellationToken)
-        => RenderWithDiagnostics(destination, requestOptions, cancellationToken);
+        CancellationToken cancellationToken
+    ) => RenderWithDiagnostics(destination, requestOptions, cancellationToken);
 
     internal PreviewRenderDiagnostics RenderWithDiagnostics(
         ImmediateCanvas destination,
         RenderNodeRenderRequest? requestOptions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         RenderExecutionCallbackGuard.ThrowIfRendererLaunchForbidden();
@@ -142,22 +141,19 @@ public sealed class RenderNodeRenderer : IDisposable
         // never written by a request that would silently leave content out of it. The working-scale ceiling
         // below reconciles the pair the same way, by taking the lower of them rather than the request's
         // alone.
-        if (destination.Intent == RenderIntent.Delivery
-            && effectiveRequest.Intent != RenderIntent.Delivery)
+        if (destination.Intent == RenderIntent.Delivery && effectiveRequest.Intent != RenderIntent.Delivery)
         {
             effectiveRequest = effectiveRequest with { Intent = RenderIntent.Delivery };
         }
 
         ThrowIfInvalidExecutionPurpose(effectiveRequest.Purpose);
 
-        bool hasExplicitEmptySelection = effectiveRequest.RequestedRegion is { } requested
-                                         && (requested.Width == 0 || requested.Height == 0);
+        bool hasExplicitEmptySelection =
+            effectiveRequest.RequestedRegion is { } requested && (requested.Width == 0 || requested.Height == 0);
         float maxWorkingScale = MathF.Min(effectiveRequest.MaxWorkingScale, destination.MaxWorkingScale);
         bool hasInvertibleDestination = TryResolveDestinationTargetDomain(destination, out Rect resolvedTargetDomain);
         Rect? targetDomain = hasInvertibleDestination ? resolvedTargetDomain : null;
-        RenderTargetLeaseSession targets = _targetPool.BeginSession(
-            effectiveRequest.Intent,
-            destination._renderTarget);
+        RenderTargetLeaseSession targets = _targetPool.BeginSession(effectiveRequest.Intent, destination._renderTarget);
         targets.OutputDensity = destination.Density;
         CompiledRenderRequest? request = null;
         RenderRequestOwner? owner = null;
@@ -172,12 +168,10 @@ public sealed class RenderNodeRenderer : IDisposable
                 targetDomain,
                 targets,
                 effectiveRequest,
-                DeviceGridAlignment.ResolveLogicalOffset(destination));
+                DeviceGridAlignment.ResolveLogicalOffset(destination)
+            );
             owner = request.Request.Options.Owner;
-            var executor = new RenderRequestExecutor(
-                targets,
-                _programCaches,
-                cancellationToken: cancellationToken);
+            var executor = new RenderRequestExecutor(targets, _programCaches, cancellationToken: cancellationToken);
             if (!hasInvertibleDestination && !request.Measurement.HasTargetEffects)
             {
                 executor.CompleteNoOp(request);
@@ -195,15 +189,11 @@ public sealed class RenderNodeRenderer : IDisposable
                 if (destination.HasActiveSaveLayer)
                 {
                     throw new InvalidOperationException(
-                        "Expanded render execution cannot copy a destination while an ImmediateCanvas SaveLayer scope is active. Close the layer before rendering the expanded request.");
+                        "Expanded render execution cannot copy a destination while an ImmediateCanvas SaveLayer scope is active. Close the layer before rendering the expanded request."
+                    );
                 }
 
-                ExecuteWithExpandedTarget(
-                    request,
-                    destination,
-                    targets,
-                    executor,
-                    maxWorkingScale);
+                ExecuteWithExpandedTarget(request, destination, targets, executor, maxWorkingScale);
             }
             LastExecutionStatistics = executor.Statistics;
         }
@@ -231,7 +221,8 @@ public sealed class RenderNodeRenderer : IDisposable
         }
 
         cacheLifecycle?.CompleteSuccessfully(
-            effectiveRequest.Purpose is RenderRequestPurpose.Frame or RenderRequestPurpose.CacheWarmup);
+            effectiveRequest.Purpose is RenderRequestPurpose.Frame or RenderRequestPurpose.CacheWarmup
+        );
         return owner?.PreviewDiagnostics ?? default;
     }
 
@@ -240,7 +231,8 @@ public sealed class RenderNodeRenderer : IDisposable
         ImmediateCanvas destination,
         RenderTargetLeaseSession targets,
         RenderRequestExecutor executor,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
         RenderTargetLease? executionLease = null;
         ImmediateCanvas? executionCanvas = null;
@@ -266,14 +258,16 @@ public sealed class RenderNodeRenderer : IDisposable
             SKRectI destinationDeviceClip = destination.Canvas.DeviceClipBounds;
             var executionLogicalSize = new Size(
                 destination.DeviceSize.Width / destination.Density,
-                destination.DeviceSize.Height / destination.Density);
+                destination.DeviceSize.Height / destination.Density
+            );
             executionCanvas = ImmediateCanvas.CreateExecutorManaged(
                 executionLease.Target,
                 destination.Density,
                 maxWorkingScale,
                 executionLogicalSize,
                 request.Request.Options.Intent,
-                destination.DeviceOrigin);
+                destination.DeviceOrigin
+            );
             executionCanvas.Transform = destination.Transform;
             using (executionCanvas.PushDeviceSpace())
             using (SurfaceSnapshot.Lease priorTarget = SurfaceSnapshot.Take(destination._renderTarget.Value))
@@ -288,35 +282,34 @@ public sealed class RenderNodeRenderer : IDisposable
             executor.Execute(
                 request,
                 executionCanvas,
-                () => CommitExpandedTarget(
-                    executionCanvas,
-                    destination,
-                    request.SelectedOutputBounds),
+                () => CommitExpandedTarget(executionCanvas, destination, request.SelectedOutputBounds),
                 request.ExecutionTargetBounds,
-                FinalizeExternalResources);
+                FinalizeExternalResources
+            );
         }
         finally
         {
-            DisposeExecutionResources(
-                destinationClip,
-                executionCanvas,
-                executionLease);
+            DisposeExecutionResources(destinationClip, executionCanvas, executionLease);
         }
     }
 
     private static IDisposable PushExpandedDestinationClip(
         ImmediateCanvas executionCanvas,
-        SKRectI destinationDeviceClip)
+        SKRectI destinationDeviceClip
+    )
     {
         Matrix transform = executionCanvas.Transform;
         executionCanvas.Transform = Matrix.Identity;
         try
         {
-            return executionCanvas.PushClip(new Rect(
-                destinationDeviceClip.Left,
-                destinationDeviceClip.Top,
-                destinationDeviceClip.Width,
-                destinationDeviceClip.Height));
+            return executionCanvas.PushClip(
+                new Rect(
+                    destinationDeviceClip.Left,
+                    destinationDeviceClip.Top,
+                    destinationDeviceClip.Width,
+                    destinationDeviceClip.Height
+                )
+            );
         }
         finally
         {
@@ -327,7 +320,8 @@ public sealed class RenderNodeRenderer : IDisposable
     private static void CommitExpandedTarget(
         ImmediateCanvas executionCanvas,
         ImmediateCanvas destination,
-        Rect selectedOutputBounds)
+        Rect selectedOutputBounds
+    )
     {
         if (selectedOutputBounds.Width == 0 || selectedOutputBounds.Height == 0)
             return;
@@ -360,11 +354,13 @@ public sealed class RenderNodeRenderer : IDisposable
     /// <exception cref="ArgumentOutOfRangeException">
     /// The request purpose is reserved for metadata-only measurement or hit testing.
     /// </exception>
-    public RenderNodeRasterization Rasterize(RenderNodeRenderRequest? requestOptions = null)
-        => Rasterize(requestOptions, executionTargetBudget: null);
+    public RenderNodeRasterization Rasterize(RenderNodeRenderRequest? requestOptions = null) =>
+        Rasterize(requestOptions, executionTargetBudget: null);
 
     internal RenderNodeRasterization Rasterize(
-        RenderNodeRenderRequest? requestOptions, BufferDimensionBudget? executionTargetBudget)
+        RenderNodeRenderRequest? requestOptions,
+        BufferDimensionBudget? executionTargetBudget
+    )
     {
         RenderExecutionCallbackGuard.ThrowIfRendererLaunchForbidden();
         ThrowIfDisposed();
@@ -388,14 +384,16 @@ public sealed class RenderNodeRenderer : IDisposable
                 effectiveRequest.MaxWorkingScale,
                 effectiveRequest.TargetDomain,
                 targets,
-                effectiveRequest);
+                effectiveRequest
+            );
             owner = request.Request.Options.Owner;
             selectedBounds = request.SelectedOutputBounds;
             if (selectedBounds.Width != 0 && selectedBounds.Height != 0)
             {
                 PixelRect deviceBounds = PixelRect.FromRect(
                     request.ExecutionTargetBounds,
-                    effectiveRequest.OutputScale);
+                    effectiveRequest.OutputScale
+                );
                 if (executionTargetBudget is { } budget && !budget.Fits(deviceBounds.Size))
                     throw RenderTargetPool.CreateAllocationFailure(deviceBounds.Size, budget.MaxDimension);
 
@@ -409,10 +407,12 @@ public sealed class RenderNodeRenderer : IDisposable
                     effectiveRequest.MaxWorkingScale,
                     rasterBounds.Size,
                     effectiveRequest.Intent,
-                    deviceBounds.Position);
+                    deviceBounds.Position
+                );
 
                 IDisposable? transform = canvas.PushTransform(
-                    Matrix.CreateTranslation(-rasterBounds.X, -rasterBounds.Y));
+                    Matrix.CreateTranslation(-rasterBounds.X, -rasterBounds.Y)
+                );
 
                 IDisposable?[] TakeExternalResources()
                 {
@@ -425,8 +425,7 @@ public sealed class RenderNodeRenderer : IDisposable
                     return [transformToDispose, canvasToDispose, leaseToDispose];
                 }
 
-                void FinalizeExternalResources()
-                    => DisposeExecutionResources(TakeExternalResources());
+                void FinalizeExternalResources() => DisposeExecutionResources(TakeExternalResources());
 
                 try
                 {
@@ -443,12 +442,14 @@ public sealed class RenderNodeRenderer : IDisposable
                                 selectedDeviceBounds.X - deviceBounds.X,
                                 selectedDeviceBounds.Y - deviceBounds.Y,
                                 selectedDeviceBounds.Width,
-                                selectedDeviceBounds.Height);
+                                selectedDeviceBounds.Height
+                            );
                             Bitmap complete = rootLease.Target.Snapshot();
                             bitmap = TakeRasterizationBitmap(complete, selectedSubset);
                         },
                         request.ExecutionTargetBounds,
-                        FinalizeExternalResources);
+                        FinalizeExternalResources
+                    );
                     LastExecutionStatistics = executor.Statistics;
                 }
                 finally
@@ -483,7 +484,8 @@ public sealed class RenderNodeRenderer : IDisposable
             owner?.ThrowIfFailed();
             targets?.ThrowIfCleanupFailed();
             cacheLifecycle?.CompleteSuccessfully(
-                effectiveRequest.Purpose is RenderRequestPurpose.Frame or RenderRequestPurpose.CacheWarmup);
+                effectiveRequest.Purpose is RenderRequestPurpose.Frame or RenderRequestPurpose.CacheWarmup
+            );
 
             return new RenderNodeRasterization(selectedBounds, effectiveRequest.OutputScale, bitmap);
         }
@@ -541,7 +543,8 @@ public sealed class RenderNodeRenderer : IDisposable
             effectiveRequest.OutputScale,
             effectiveRequest.MaxWorkingScale,
             effectiveRequest.TargetDomain,
-            effectiveRequest);
+            effectiveRequest
+        );
         RenderRequestOwner owner = request.Options.Owner;
         RenderNodeMeasurement measurement = default;
         try
@@ -576,19 +579,19 @@ public sealed class RenderNodeRenderer : IDisposable
         // Both bound what the request can actually put on screen: a finite TargetDomain clips the resolved
         // output the same way it clips rasterization, so a point outside either one names content this
         // request cannot render.
-        bool pointIsRenderable = (effectiveRequest.RequestedRegion is not { } requested
-                                  || (requested.Width > 0
-                                      && requested.Height > 0
-                                      && requested.Contains(point)))
-                                 && (effectiveRequest.TargetDomain is not { } domain
-                                     || domain.Contains(point));
+        bool pointIsRenderable =
+            (
+                effectiveRequest.RequestedRegion is not { } requested
+                || (requested.Width > 0 && requested.Height > 0 && requested.Contains(point))
+            ) && (effectiveRequest.TargetDomain is not { } domain || domain.Contains(point));
 
         RenderRequest request = CreateRequest(
             RenderRequestPurpose.HitTest,
             effectiveRequest.OutputScale,
             effectiveRequest.MaxWorkingScale,
             effectiveRequest.TargetDomain,
-            effectiveRequest);
+            effectiveRequest
+        );
         RenderRequestOwner owner = request.Options.Owner;
         bool result = false;
         try
@@ -645,15 +648,11 @@ public sealed class RenderNodeRenderer : IDisposable
         Rect? targetDomain,
         RenderTargetLeaseSession targets,
         RenderNodeRenderRequest renderRequest,
-        Vector deviceGridOffset = default)
+        Vector deviceGridOffset = default
+    )
     {
         ArgumentNullException.ThrowIfNull(targets);
-        RenderRequest request = CreateRequest(
-            purpose,
-            outputScale,
-            maxWorkingScale,
-            targetDomain,
-            renderRequest);
+        RenderRequest request = CreateRequest(purpose, outputScale, maxWorkingScale, targetDomain, renderRequest);
         try
         {
             SynchronizeProgramCacheContext(targets);
@@ -661,23 +660,26 @@ public sealed class RenderNodeRenderer : IDisposable
             _programCaches.ShaderGraphImages?.BeginRequest();
             var recorder = new RenderRequestRecorder(request);
             RecordedRenderGraph graph = recorder.Record(Root);
-            bool allowPersistentLookup = renderRequest.CacheOptions.IsEnabled
-                                         && purpose is not (RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest);
-            bool allowCapturePublication = allowPersistentLookup
-                                           && purpose is RenderRequestPurpose.Frame or RenderRequestPurpose.CacheWarmup;
+            bool allowPersistentLookup =
+                renderRequest.CacheOptions.IsEnabled
+                && purpose is not (RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest);
+            bool allowCapturePublication =
+                allowPersistentLookup && purpose is RenderRequestPurpose.Frame or RenderRequestPurpose.CacheWarmup;
             var cacheContext = new RenderCacheResolutionContext(
                 RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
                 targets.CacheDeviceContextIdentity,
                 allowPersistentLookup,
                 allowCapturePublication,
-                deviceGridOffset);
+                deviceGridOffset
+            );
             SkslBackendBudget shaderBudget = SkslBackendBudgetResolver.Resolve(
-                targets.ExternalTarget?.RawValue.Context?.Backend);
+                targets.ExternalTarget?.RawValue.Context?.Backend
+            );
             return new RenderRequestCompiler(
-                    _structuralPlanCache,
-                    cacheContext,
-                    allowPersistentLookup ? RenderNodeCacheLookup.Instance : null)
-                .Compile(request, graph, shaderBudget);
+                _structuralPlanCache,
+                cacheContext,
+                allowPersistentLookup ? RenderNodeCacheLookup.Instance : null
+            ).Compile(request, graph, shaderBudget);
         }
         catch
         {
@@ -702,29 +704,31 @@ public sealed class RenderNodeRenderer : IDisposable
         float outputScale,
         float maxWorkingScale,
         Rect? targetDomain,
-        RenderNodeRenderRequest renderRequest)
-        => new(new RenderRequestOptions(
-            renderRequest.Intent,
-            purpose,
-            targetDomain,
-            renderRequest.RequestedRegion,
-            outputScale,
-            maxWorkingScale,
-            renderRequest.CacheOptions,
-            renderRequest.FusionMode,
-            supports3DRendering: renderRequest.Supports3DRendering
-                                 ?? GraphicsContextFactory.Predict3DRenderingSupport(),
-            device3DExtentBudget: renderRequest.Device3DExtentBudget
-                                  ?? GraphicsContextFactory.Predict3DExtentBudget(),
-            suppressGizmos: renderRequest.SuppressGizmos)
-        {
-            RequireVideoAlpha = renderRequest.RequireVideoAlpha,
-        });
+        RenderNodeRenderRequest renderRequest
+    ) =>
+        new(
+            new RenderRequestOptions(
+                renderRequest.Intent,
+                purpose,
+                targetDomain,
+                renderRequest.RequestedRegion,
+                outputScale,
+                maxWorkingScale,
+                renderRequest.CacheOptions,
+                renderRequest.FusionMode,
+                supports3DRendering: renderRequest.Supports3DRendering
+                    ?? GraphicsContextFactory.Predict3DRenderingSupport(),
+                device3DExtentBudget: renderRequest.Device3DExtentBudget
+                    ?? GraphicsContextFactory.Predict3DExtentBudget(),
+                suppressGizmos: renderRequest.SuppressGizmos
+            )
+            {
+                RequireVideoAlpha = renderRequest.RequireVideoAlpha,
+            }
+        );
 
-    private RenderNodeRenderRequest ResolveRequest(RenderNodeRenderRequest? request)
-        => request is null
-            ? DefaultRequest
-            : CopyAndSanitizeRequest(request);
+    private RenderNodeRenderRequest ResolveRequest(RenderNodeRenderRequest? request) =>
+        request is null ? DefaultRequest : CopyAndSanitizeRequest(request);
 
     private static RenderNodeRenderRequest CopyAndSanitizeRequest(RenderNodeRenderRequest request)
     {
@@ -732,17 +736,15 @@ public sealed class RenderNodeRenderer : IDisposable
         ArgumentNullException.ThrowIfNull(request.CacheOptions);
         if (!Enum.IsDefined(request.Intent))
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(request),
-                request.Intent,
-                "The render intent is not defined.");
+            throw new ArgumentOutOfRangeException(nameof(request), request.Intent, "The render intent is not defined.");
         }
         if (!Enum.IsDefined(request.Purpose))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(request),
                 request.Purpose,
-                "The render request purpose is not defined.");
+                "The render request purpose is not defined."
+            );
         }
 
         ValidateTargetDomain(request.TargetDomain);
@@ -756,37 +758,40 @@ public sealed class RenderNodeRenderer : IDisposable
 
     private static void ThrowIfInvalidExecutionPurpose(RenderRequestPurpose purpose)
     {
-        if (purpose is not (RenderRequestPurpose.Frame
-            or RenderRequestPurpose.CacheWarmup
-            or RenderRequestPurpose.Auxiliary))
+        if (
+            purpose
+            is not (RenderRequestPurpose.Frame or RenderRequestPurpose.CacheWarmup or RenderRequestPurpose.Auxiliary)
+        )
         {
             throw new ArgumentOutOfRangeException(
                 nameof(purpose),
                 purpose,
-                "Render and Rasterize require Frame, CacheWarmup, or Auxiliary purpose.");
+                "Render and Rasterize require Frame, CacheWarmup, or Auxiliary purpose."
+            );
         }
     }
 
     private static bool TryResolveDestinationTargetDomain(ImmediateCanvas destination, out Rect domain)
     {
         Matrix rootToViewport = destination.Transform.Append(
-            Matrix.CreateScale(1 / destination.Density, 1 / destination.Density));
+            Matrix.CreateScale(1 / destination.Density, 1 / destination.Density)
+        );
         if (!rootToViewport.TryInvert(out Matrix inverse))
         {
             domain = default;
             return false;
         }
 
-        Size viewportSize = destination.Density == 1f && destination.SurfaceDensity != 1f
-            ? destination.DeviceSize.ToSize(1)
-            : destination.LogicalSize;
+        Size viewportSize =
+            destination.Density == 1f && destination.SurfaceDensity != 1f
+                ? destination.DeviceSize.ToSize(1)
+                : destination.LogicalSize;
         domain = new Rect(default, viewportSize).TransformToAABB(inverse);
-        if (!RenderRectValidation.IsFiniteNonNegative(domain)
-            || domain.Width == 0
-            || domain.Height == 0)
+        if (!RenderRectValidation.IsFiniteNonNegative(domain) || domain.Width == 0 || domain.Height == 0)
         {
             throw new InvalidOperationException(
-                "The destination's active transform did not produce a finite non-empty root target domain.");
+                "The destination's active transform did not produce a finite non-empty root target domain."
+            );
         }
 
         return true;
@@ -803,13 +808,9 @@ public sealed class RenderNodeRenderer : IDisposable
         if (domain is not { } value)
             return;
 
-        if (!RenderRectValidation.IsFiniteNonNegative(value)
-            || value.Width == 0
-            || value.Height == 0)
+        if (!RenderRectValidation.IsFiniteNonNegative(value) || value.Width == 0 || value.Height == 0)
         {
-            throw new ArgumentException(
-                "A target domain must be finite and non-empty.",
-                nameof(domain));
+            throw new ArgumentException("A target domain must be finite and non-empty.", nameof(domain));
         }
     }
 
@@ -819,7 +820,8 @@ public sealed class RenderNodeRenderer : IDisposable
         {
             throw new ArgumentException(
                 "A requested region must be finite and have non-negative dimensions.",
-                nameof(region));
+                nameof(region)
+            );
         }
     }
 

@@ -19,7 +19,8 @@ internal sealed class EditedElements(Scene scene)
         // An operation that names no target cannot be placed, which Add takes as all of them.
         Add(target);
         // Elements that joined or left the scene. Any other item belongs to the collection's element.
-        foreach (Element element in items.OfType<Element>()) _elements.Add(element);
+        foreach (Element element in items.OfType<Element>())
+            _elements.Add(element);
     }
 
     public void AddAll() => All = true;
@@ -42,7 +43,8 @@ internal sealed class EditedElements(Scene scene)
                 return;
             }
 
-            if (ReferenceEquals(current, scene)) return;
+            if (ReferenceEquals(current, scene))
+                return;
         }
 
         All = true;

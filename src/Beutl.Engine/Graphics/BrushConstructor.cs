@@ -15,9 +15,14 @@ namespace Beutl.Graphics;
 /// because either one left implicit turns a failure into transparent missing pixels.
 /// </remarks>
 public readonly struct BrushConstructor(
-    Rect bounds, Brush.Resource? brush, BlendMode blendMode, RenderIntent intent,
-    DrawableBrushMaterializer? drawableBrushMaterializer, float scale = 1f,
-    float maxWorkingScale = float.PositiveInfinity)
+    Rect bounds,
+    Brush.Resource? brush,
+    BlendMode blendMode,
+    RenderIntent intent,
+    DrawableBrushMaterializer? drawableBrushMaterializer,
+    float scale = 1f,
+    float maxWorkingScale = float.PositiveInfinity
+)
 {
     private static readonly ILogger s_logger = Log.CreateLogger("BrushConstructor");
     private readonly DrawableBrushMaterializer? _drawableBrushMaterializer = drawableBrushMaterializer;
@@ -39,7 +44,8 @@ public readonly struct BrushConstructor(
         DrawableBrushMaterializer? drawableBrushMaterializer,
         RenderTargetLeaseSession? renderTargetLeaseSession,
         float? svgCanvasDensity = null,
-        SKMatrix? canvasTotalMatrix = null)
+        SKMatrix? canvasTotalMatrix = null
+    )
         : this(bounds, brush, blendMode, intent, drawableBrushMaterializer, scale, maxWorkingScale)
     {
         _renderTargetLeaseSession = renderTargetLeaseSession;
@@ -65,9 +71,10 @@ public readonly struct BrushConstructor(
     /// <summary>
     /// Preview or delivery classification of the render this brush paints into (see <see cref="RenderIntent"/>).
     /// </summary>
-    public RenderIntent Intent { get; } = Enum.IsDefined(intent)
-        ? intent
-        : throw new ArgumentOutOfRangeException(nameof(intent), intent, "Unknown render intent.");
+    public RenderIntent Intent { get; } =
+        Enum.IsDefined(intent)
+            ? intent
+            : throw new ArgumentOutOfRangeException(nameof(intent), intent, "Unknown render intent.");
 
     public void ConfigurePaint(SKPaint paint)
     {
@@ -104,12 +111,18 @@ public readonly struct BrushConstructor(
     {
         color = default;
         using var surface = SKSurface.Create(new SKImageInfo(1, 1, SKColorType.Bgra8888, SKAlphaType.Premul));
-        if (surface is null) return false;
+        if (surface is null)
+            return false;
 
         surface.Canvas.Translate(0.5f - point.X, 0.5f - point.Y);
         using var paint = new SKPaint();
-        new BrushConstructor(bounds, brush, BlendMode.SrcOver, RenderIntent.Preview, drawableBrushMaterializer: null)
-            .ConfigurePaint(paint);
+        new BrushConstructor(
+            bounds,
+            brush,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null
+        ).ConfigurePaint(paint);
         surface.Canvas.DrawPaint(paint);
 
         using SKPixmap pixels = surface.PeekPixels();
@@ -124,8 +137,9 @@ public readonly struct BrushConstructor(
         float opacity = (brush?.Opacity ?? 0) / 100f;
         if (brush is SolidColorBrush.Resource solid)
         {
-            return SKShader.CreateColor(new SKColor(solid.Color.R, solid.Color.G, solid.Color.B,
-                (byte)(solid.Color.A * opacity)));
+            return SKShader.CreateColor(
+                new SKColor(solid.Color.R, solid.Color.G, solid.Color.B, (byte)(solid.Color.A * opacity))
+            );
         }
         else if (brush is GradientBrush.Resource gradient)
         {
@@ -157,8 +171,8 @@ public readonly struct BrushConstructor(
         }
     }
 
-    private Brush.Resource? ResolvePresentedBrush()
-        => BrushPresenter.Resource.ResolveTarget(Brush, "A BrushPresenter target cycle was detected.");
+    private Brush.Resource? ResolvePresentedBrush() =>
+        BrushPresenter.Resource.ResolveTarget(Brush, "A BrushPresenter target cycle was detected.");
 
     private SKShader? CreateGradientShader(GradientBrush.Resource gradientBrush)
     {
@@ -167,7 +181,8 @@ public readonly struct BrushConstructor(
             gradientBrush.GradientStops.Select(s => s.Color.ToSKColor()).ToArray(),
             gradientBrush.GradientStops.Select(s => s.Offset).ToArray(),
             gradientBrush.InterpolationSpace,
-            gradientBrush.InterpolatePremultiplied);
+            gradientBrush.InterpolatePremultiplied
+        );
 
         switch (gradientBrush)
         {
@@ -186,7 +201,8 @@ public readonly struct BrushConstructor(
         LinearGradientBrush.Resource linearGradient,
         SKColor[] stopColors,
         float[] stopOffsets,
-        SKShaderTileMode tileMode)
+        SKShaderTileMode tileMode
+    )
     {
         var start = linearGradient.StartPoint.ToPixels(Bounds.Size).ToSKPoint();
         var end = linearGradient.EndPoint.ToPixels(Bounds.Size).ToSKPoint();
@@ -201,8 +217,7 @@ public readonly struct BrushConstructor(
         {
             Matrix transform = CreateBrushTransform(linearGradient.TransformOrigin, linearGradient.Transform);
 
-            return SKShader.CreateLinearGradient(
-                start, end, stopColors, stopOffsets, tileMode, transform.ToSKMatrix());
+            return SKShader.CreateLinearGradient(start, end, stopColors, stopOffsets, tileMode, transform.ToSKMatrix());
         }
     }
 
@@ -210,7 +225,8 @@ public readonly struct BrushConstructor(
         RadialGradientBrush.Resource radialGradient,
         SKColor[] stopColors,
         float[] stopOffsets,
-        SKShaderTileMode tileMode)
+        SKShaderTileMode tileMode
+    )
     {
         float radius = (radialGradient.Radius / 100) * Bounds.Width;
         var center = radialGradient.Center.ToPixels(Bounds.Size).ToSKPoint();
@@ -230,7 +246,13 @@ public readonly struct BrushConstructor(
                 Matrix transform = CreateBrushTransform(radialGradient.TransformOrigin, radialGradient.Transform);
 
                 return SKShader.CreateRadialGradient(
-                    center, radius, stopColors, stopOffsets, tileMode, transform.ToSKMatrix());
+                    center,
+                    radius,
+                    stopColors,
+                    stopOffsets,
+                    tileMode,
+                    transform.ToSKMatrix()
+                );
             }
         }
         else
@@ -244,7 +266,15 @@ public readonly struct BrushConstructor(
                 return SKShader.CreateCompose(
                     SKShader.CreateColor(reversedColors[0]),
                     SKShader.CreateTwoPointConicalGradient(
-                        center, radius, origin, 0, reversedColors, reversedStops, tileMode));
+                        center,
+                        radius,
+                        origin,
+                        0,
+                        reversedColors,
+                        reversedStops,
+                        tileMode
+                    )
+                );
             }
             else
             {
@@ -253,8 +283,16 @@ public readonly struct BrushConstructor(
                 return SKShader.CreateCompose(
                     SKShader.CreateColor(reversedColors[0]),
                     SKShader.CreateTwoPointConicalGradient(
-                        center, radius, origin, 0, reversedColors,
-                        reversedStops, tileMode, transform.ToSKMatrix()));
+                        center,
+                        radius,
+                        origin,
+                        0,
+                        reversedColors,
+                        reversedStops,
+                        tileMode,
+                        transform.ToSKMatrix()
+                    )
+                );
             }
         }
     }
@@ -267,7 +305,8 @@ public readonly struct BrushConstructor(
         SKColor[] stopColors,
         float[] stopOffsets,
         out SKColor[] reversedColors,
-        out float[] reversedStops)
+        out float[] reversedStops
+    )
     {
         // reverse the order of the stops to match D2D
         reversedColors = new SKColor[stopColors.Length];
@@ -285,7 +324,8 @@ public readonly struct BrushConstructor(
     private SKShader CreateConicGradientShader(
         ConicGradientBrush.Resource conicGradient,
         SKColor[] stopColors,
-        float[] stopOffsets)
+        float[] stopOffsets
+    )
     {
         var center = conicGradient.Center.ToPixels(Bounds.Size).ToSKPoint();
         center.Offset(Bounds.X, Bounds.Y);
@@ -328,27 +368,32 @@ public readonly struct BrushConstructor(
     private SKShader? CreateTileShader(TileBrush.Resource tileBrush)
     {
         float s = Scale;
-        if (!TryResolveTileSource(
+        if (
+            !TryResolveTileSource(
                 tileBrush,
                 s,
                 out SKImage? skImage,
                 out bool ownsImage,
                 out SKPicture? skPicture,
                 out Size contentSize,
-                out float contentDensity))
+                out float contentDensity
+            )
+        )
             return null;
 
         RenderTarget? intermediate = null;
         RenderTargetLease? intermediateLease = null;
         try
         {
-            if (skImage == null && skPicture == null) return null;
+            if (skImage == null && skPicture == null)
+                return null;
 
             var calc = new TileBrushCalculator(tileBrush, contentSize, Bounds.Size);
 
-            SKMatrix tileTransform = tileBrush.TileMode != TileMode.None
-                ? SKMatrix.CreateTranslation(-calc.DestinationRect.X, -calc.DestinationRect.Y)
-                : SKMatrix.CreateIdentity();
+            SKMatrix tileTransform =
+                tileBrush.TileMode != TileMode.None
+                    ? SKMatrix.CreateTranslation(-calc.DestinationRect.X, -calc.DestinationRect.Y)
+                    : SKMatrix.CreateIdentity();
 
             // The intermediate is zero-origin; place it in the painted geometry's local bounds
             // before applying a brush transform about those bounds.
@@ -367,10 +412,12 @@ public readonly struct BrushConstructor(
             // Fast path for immutable ImageBrush sources when no cropping/tiling-padding intermediate is needed:
             // build the SKShader directly over the cached SKImage, avoiding intermediate target allocation,
             // rasterization, and GPU->CPU ToRasterImage() readback.
-            if (skImage is not null
+            if (
+                skImage is not null
                 && !ownsImage
                 && _renderTargetLeaseSession is not { HasTargetFactory: true }
-                && CanUseDirectImageShader(tileBrush, in calc, contentSize))
+                && CanUseDirectImageShader(tileBrush, in calc, contentSize)
+            )
             {
                 SKMatrix directTransform = tileTransform
                     .PreConcat(calc.IntermediateTransform.ToSKMatrix())
@@ -396,7 +443,8 @@ public readonly struct BrushConstructor(
                         tileX,
                         tileY,
                         tileBrush.BitmapInterpolationMode.ToSKSamplingOptions(),
-                        directTransform);
+                        directTransform
+                    );
             }
 
             if (skPicture != null)
@@ -413,9 +461,11 @@ public readonly struct BrushConstructor(
             {
                 s_logger.LogWarning(
                     "Tile-brush intermediate allocation failed ({Width}x{Height} px, density {Scale}); preview fill degrades to transparent, delivery render fails fast.",
-                    iw, ih, s);
-                ThrowIfDeliveryContentLoss(
-                    $"Tile-brush intermediate allocation failed ({iw}x{ih} px, density {s}).");
+                    iw,
+                    ih,
+                    s
+                );
+                ThrowIfDeliveryContentLoss($"Tile-brush intermediate allocation failed ({iw}x{ih} px, density {s}).");
                 _renderTargetLeaseSession?.MarkContentDropped();
                 return null;
             }
@@ -446,17 +496,20 @@ public readonly struct BrushConstructor(
     private static bool CanUseDirectImageShader(
         TileBrush.Resource tileBrush,
         in TileBrushCalculator calc,
-        Size contentSize)
+        Size contentSize
+    )
     {
         if (tileBrush is not ImageBrush.Resource)
             return false;
 
         Rect source = tileBrush.SourceRect.ToPixels(contentSize);
         const float eps = 1e-3f;
-        if (MathF.Abs(source.X) > eps
+        if (
+            MathF.Abs(source.X) > eps
             || MathF.Abs(source.Y) > eps
             || MathF.Abs(source.Width - contentSize.Width) > eps
-            || MathF.Abs(source.Height - contentSize.Height) > eps)
+            || MathF.Abs(source.Height - contentSize.Height) > eps
+        )
         {
             return false;
         }
@@ -498,7 +551,8 @@ public readonly struct BrushConstructor(
         out bool ownsImage,
         out SKPicture? skPicture,
         out Size contentSize,
-        out float contentDensity)
+        out float contentDensity
+    )
     {
         skImage = null;
         ownsImage = false;
@@ -511,9 +565,11 @@ public readonly struct BrushConstructor(
             {
                 s_logger.LogWarning(
                     "DrawableBrush '{Brush}' cannot be materialized because no runtime materializer is available; preview fill degrades to transparent, delivery render fails fast.",
-                    drawableBrush);
+                    drawableBrush
+                );
                 ThrowIfDeliveryContentLoss(
-                    $"DrawableBrush '{drawableBrush}' cannot be materialized because the host supplied no runtime materializer.");
+                    $"DrawableBrush '{drawableBrush}' cannot be materialized because the host supplied no runtime materializer."
+                );
                 return false;
             }
 
@@ -521,7 +577,8 @@ public readonly struct BrushConstructor(
             {
                 s_logger.LogWarning(
                     "The drawable-brush materializer returned no image for '{Brush}'; the fill degrades to transparent.",
-                    drawableBrush);
+                    drawableBrush
+                );
                 return false;
             }
 
@@ -534,9 +591,11 @@ public readonly struct BrushConstructor(
 
         if (tileBrush is ImageBrush.Resource imageBrush)
         {
-            if (imageBrush.Source?.Picture is { } picture
+            if (
+                imageBrush.Source?.Picture is { } picture
                 && imageBrush.Source.FrameSize.Width > 0
-                && imageBrush.Source.FrameSize.Height > 0)
+                && imageBrush.Source.FrameSize.Height > 0
+            )
             {
                 skPicture = picture;
                 contentSize = imageBrush.Source.FrameSize.ToSize(1);
@@ -548,7 +607,8 @@ public readonly struct BrushConstructor(
             {
                 s_logger.LogWarning(
                     "Image brush '{Brush}' has no pixels to tile; the fill degrades to transparent.",
-                    imageBrush);
+                    imageBrush
+                );
                 ThrowIfDeliveryContentLoss($"Image brush '{imageBrush}' has no pixels to tile.");
                 return false;
             }
@@ -576,8 +636,12 @@ public readonly struct BrushConstructor(
         float desired = _svgCanvasDensity;
         if (tileBrush.Transform is not null && float.IsFinite(desired) && desired > 0f)
         {
-            desired = TransformRenderNode.RescaleDemand(
-                EffectiveScale.At(desired), CreateBrushTransform(tileBrush.TransformOrigin, tileBrush.Transform)).Value;
+            desired = TransformRenderNode
+                .RescaleDemand(
+                    EffectiveScale.At(desired),
+                    CreateBrushTransform(tileBrush.TransformOrigin, tileBrush.Transform)
+                )
+                .Value;
         }
 
         if (!float.IsFinite(desired))
@@ -587,7 +651,8 @@ public readonly struct BrushConstructor(
         if (desired <= baseScale)
             return baseScale;
 
-        float clamped = BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation)
+        float clamped = BufferDimensionBudget
+            .Resolve(BufferBudgetScope.Allocation)
             .ClampWorkingScale(new Rect(intermediateSize), desired);
         return MathF.Max(baseScale, clamped);
     }
@@ -617,7 +682,8 @@ public readonly struct BrushConstructor(
         SKPicture? skPicture,
         Size contentSize,
         float s,
-        float contentDensity)
+        float contentDensity
+    )
     {
         // Density 1: the SetMatrix below builds an absolute device matrix with Scale(s) folded in.
         // Use an executor-managed canvas so disposal does not force a synchronous Flush(true, true).
@@ -626,7 +692,8 @@ public readonly struct BrushConstructor(
             1f,
             MaxWorkingScale,
             new Size(intermediate.Width, intermediate.Height),
-            Intent);
+            Intent
+        );
         try
         {
             canvas.DrawableBrushMaterializer = _drawableBrushMaterializer;
@@ -634,10 +701,10 @@ public readonly struct BrushConstructor(
                 canvas.Canvas.Clear();
             canvas.Canvas.Save();
             Rect clip = calc.IntermediateClip;
-            canvas.Canvas.ClipRect(new SKRect(
-                (float)clip.Left * s, (float)clip.Top * s, (float)clip.Right * s, (float)clip.Bottom * s));
-            SKMatrix draw = SKMatrix.CreateScale(s, s)
-                .PreConcat(calc.IntermediateTransform.ToSKMatrix());
+            canvas.Canvas.ClipRect(
+                new SKRect((float)clip.Left * s, (float)clip.Top * s, (float)clip.Right * s, (float)clip.Bottom * s)
+            );
+            SKMatrix draw = SKMatrix.CreateScale(s, s).PreConcat(calc.IntermediateTransform.ToSKMatrix());
 
             if (skPicture is not null)
             {
@@ -650,8 +717,13 @@ public readonly struct BrushConstructor(
                 draw = draw.PreConcat(SKMatrix.CreateScale(1f / contentDensity, 1f / contentDensity));
                 canvas.Canvas.SetMatrix(draw);
                 using var paintTmp = new SKPaint();
-                canvas.Canvas.DrawImage(skImage!, 0, 0, tileBrush.BitmapInterpolationMode.ToSKSamplingOptions(),
-                    paintTmp);
+                canvas.Canvas.DrawImage(
+                    skImage!,
+                    0,
+                    0,
+                    tileBrush.BitmapInterpolationMode.ToSKSamplingOptions(),
+                    paintTmp
+                );
             }
 
             canvas.Canvas.Restore();
@@ -662,12 +734,10 @@ public readonly struct BrushConstructor(
         }
     }
 
-    private static SKShaderTileMode ToShaderTileMode(TileMode mode, TileMode flipAxis)
-        => mode == TileMode.None
-            ? SKShaderTileMode.Decal
-            : mode == flipAxis || mode == TileMode.FlipXY
-                ? SKShaderTileMode.Mirror
-                : SKShaderTileMode.Repeat;
+    private static SKShaderTileMode ToShaderTileMode(TileMode mode, TileMode flipAxis) =>
+        mode == TileMode.None ? SKShaderTileMode.Decal
+        : mode == flipAxis || mode == TileMode.FlipXY ? SKShaderTileMode.Mirror
+        : SKShaderTileMode.Repeat;
 
     /// <summary>Fails the render when <see cref="Intent"/> is <see cref="RenderIntent.Delivery"/>.</summary>
     private void ThrowIfDeliveryContentLoss(string message)
@@ -699,18 +769,22 @@ public readonly struct BrushConstructor(
                 perlinNoiseBrush.BaseFrequencyX / 100f,
                 perlinNoiseBrush.BaseFrequencyY / 100f,
                 perlinNoiseBrush.Octaves,
-                perlinNoiseBrush.Seed),
+                perlinNoiseBrush.Seed
+            ),
             PerlinNoiseType.Fractal => SKShader.CreatePerlinNoiseFractalNoise(
                 perlinNoiseBrush.BaseFrequencyX / 100f,
                 perlinNoiseBrush.BaseFrequencyY / 100f,
                 perlinNoiseBrush.Octaves,
-                perlinNoiseBrush.Seed),
-            _ => null
+                perlinNoiseBrush.Seed
+            ),
+            _ => null,
         };
 
-        if (shader == null) return null;
+        if (shader == null)
+            return null;
 
-        if (perlinNoiseBrush.Transform == null) return shader;
+        if (perlinNoiseBrush.Transform == null)
+            return shader;
 
         Matrix transform = CreateBrushTransform(perlinNoiseBrush.TransformOrigin, perlinNoiseBrush.Transform);
 
@@ -732,5 +806,4 @@ public readonly struct BrushConstructor(
             paint.Shader = shader;
         }
     }
-
 }

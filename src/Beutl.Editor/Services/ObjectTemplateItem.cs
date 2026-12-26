@@ -13,7 +13,8 @@ public sealed class ObjectTemplateItem(
     JsonObject json,
     string name,
     string categoryFormat,
-    string? filePath)
+    string? filePath
+)
 {
     public Guid Id { get; } = id;
 
@@ -56,12 +57,13 @@ public sealed class ObjectTemplateItem(
         {
             // A template may reference files (e.g. a material bundled in the same package)
             // with a URI relative to the template file; resolve them against it.
-            CoreSerializerOptions? options = FilePath != null
-                ? new CoreSerializerOptions { BaseUri = ToFileUri(FilePath) }
-                : null;
+            CoreSerializerOptions? options =
+                FilePath != null ? new CoreSerializerOptions { BaseUri = ToFileUri(FilePath) } : null;
 
-            if (CoreSerializer.DeserializeFromJsonObject((JsonObject)Json.DeepClone(), BaseType, options)
-                is not ICoreSerializable instance)
+            if (
+                CoreSerializer.DeserializeFromJsonObject((JsonObject)Json.DeepClone(), BaseType, options)
+                is not ICoreSerializable instance
+            )
             {
                 return null;
             }
@@ -94,7 +96,7 @@ public sealed class ObjectTemplateItem(
             [nameof(BaseType)] = TypeFormat.ToString(item.BaseType),
             [nameof(ActualType)] = TypeFormat.ToString(item.ActualType),
             [nameof(Json)] = item.Json.DeepClone(),
-            [nameof(CategoryFormat)] = item.CategoryFormat
+            [nameof(CategoryFormat)] = item.CategoryFormat,
         };
 
         if (item.Preview is { Length: > 0 } preview)
@@ -109,8 +111,7 @@ public sealed class ObjectTemplateItem(
     {
         try
         {
-            if (json[nameof(Id)]?.GetValue<string>() is not { } idStr
-                || !Guid.TryParse(idStr, out Guid id))
+            if (json[nameof(Id)]?.GetValue<string>() is not { } idStr || !Guid.TryParse(idStr, out Guid id))
             {
                 logger.LogError("Invalid or missing Id in template JSON.");
                 return null;
@@ -151,7 +152,7 @@ public sealed class ObjectTemplateItem(
             }
 
             string categoryFormat = json[nameof(CategoryFormat)]?.GetValue<string>()
-                                    ?? ObjectTemplateCategoryResolver.Resolve(actualType).Format;
+                ?? ObjectTemplateCategoryResolver.Resolve(actualType).Format;
 
             // Detached: a JsonNode holds a strong reference to its parent, so keeping the child
             // would pin the whole parsed document — including the base64 preview — for the
@@ -162,7 +163,7 @@ public sealed class ObjectTemplateItem(
 
             return new ObjectTemplateItem(id, baseType, actualType, payload, name, categoryFormat, filePath)
             {
-                Preview = ReadPreview(json, logger)
+                Preview = ReadPreview(json, logger),
             };
         }
         catch (Exception ex)
@@ -176,9 +177,11 @@ public sealed class ObjectTemplateItem(
     // anything is allocated for it. A rejected preview costs the thumbnail, never the template.
     private static byte[]? ReadPreview(JsonNode json, ILogger logger)
     {
-        if (json[nameof(Preview)] is not JsonValue value
+        if (
+            json[nameof(Preview)] is not JsonValue value
             || !value.TryGetValue(out string? base64)
-            || string.IsNullOrEmpty(base64))
+            || string.IsNullOrEmpty(base64)
+        )
         {
             return null;
         }
@@ -187,7 +190,9 @@ public sealed class ObjectTemplateItem(
         {
             logger.LogWarning(
                 "Template preview is {Length} characters, over the {Limit} limit; ignoring it.",
-                base64.Length, MaxEncodedPreviewLength);
+                base64.Length,
+                MaxEncodedPreviewLength
+            );
             return null;
         }
 
@@ -222,7 +227,10 @@ public sealed class ObjectTemplateItem(
         {
             logger.LogWarning(
                 "Template preview declares {Width}x{Height}, over the {Limit} pixel limit; ignoring it.",
-                width, height, MaxPreviewPixels);
+                width,
+                height,
+                MaxPreviewPixels
+            );
             return false;
         }
 

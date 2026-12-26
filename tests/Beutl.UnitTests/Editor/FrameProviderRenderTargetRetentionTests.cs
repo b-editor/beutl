@@ -44,10 +44,16 @@ public sealed class FrameProviderRenderTargetRetentionTests
             Assert.That(enabled.FrameCount, Is.EqualTo(disabled.FrameCount));
             Assert.That(disabled.PeakRetainedBytes, Is.GreaterThan(0));
             Assert.That(disabled.FinalRetainedBytes, Is.GreaterThan(0));
-            Assert.That(enabled.PeakRetainedBytes, Is.LessThan(disabled.PeakRetainedBytes / 2),
-                "Periodic export checkpoints must materially reduce peak retention under the same workload.");
-            Assert.That(enabled.FinalRetainedBytes, Is.Zero,
-                "The final periodic export checkpoint must release every idle intermediate target.");
+            Assert.That(
+                enabled.PeakRetainedBytes,
+                Is.LessThan(disabled.PeakRetainedBytes / 2),
+                "Periodic export checkpoints must materially reduce peak retention under the same workload."
+            );
+            Assert.That(
+                enabled.FinalRetainedBytes,
+                Is.Zero,
+                "The final periodic export checkpoint must release every idle intermediate target."
+            );
         });
     }
 
@@ -64,7 +70,8 @@ public sealed class FrameProviderRenderTargetRetentionTests
             for (int frame = 0; frame < renderedFrameCount; frame++)
             {
                 renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(frame / 30d)));
-                if ((frame + 1) % RetainedRenderTargetCheckpoint.DefaultReleaseInterval != 0) continue;
+                if ((frame + 1) % RetainedRenderTargetCheckpoint.DefaultReleaseInterval != 0)
+                    continue;
 
                 using Bitmap before = renderer.Snapshot();
                 long released = renderer.ReleaseRetainedRenderTargets();
@@ -93,7 +100,8 @@ public sealed class FrameProviderRenderTargetRetentionTests
             new Rational(frameRate, 1),
             renderer,
             progress,
-            releaseInterval);
+            releaseInterval
+        );
         long peakRetainedBytes = 0;
 
         for (long frame = 0; frame < provider.FrameCount; frame++)
@@ -102,7 +110,8 @@ public sealed class FrameProviderRenderTargetRetentionTests
             Assert.That(bitmap.GetPixelSpan().ToArray(), Has.Some.Not.Zero);
             peakRetainedBytes = Math.Max(
                 peakRetainedBytes,
-                RenderThread.Dispatcher.Invoke(() => renderer.RetainedRenderTargetBytes));
+                RenderThread.Dispatcher.Invoke(() => renderer.RetainedRenderTargetBytes)
+            );
         }
 
         long retainedBytes = RenderThread.Dispatcher.Invoke(() => renderer.RetainedRenderTargetBytes);
@@ -113,18 +122,22 @@ public sealed class FrameProviderRenderTargetRetentionTests
     {
         MediaTime duration = MediaTime.FromSeconds((double)frameCount / frameRate);
         var width = new KeyFrameAnimation<float>();
-        width.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 24 },
-            Easing = { Value = new LinearEasing() },
-        });
-        width.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = duration },
-            Value = { Value = 174 },
-            Easing = { Value = new LinearEasing() },
-        });
+        width.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 24 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        width.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = duration },
+                Value = { Value = 174 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
 
         var shape = new RectShape
         {
@@ -134,11 +147,7 @@ public sealed class FrameProviderRenderTargetRetentionTests
             {
                 // A built-in Skia filter fuses onto the destination as a save layer and owns no
                 // buffer, so the retention this measures needs an effect that opens its own target.
-                Value = new InnerShadow
-                {
-                    Sigma = { Value = new Size(4, 4) },
-                    Color = { Value = Colors.Black },
-                },
+                Value = new InnerShadow { Sigma = { Value = new Size(4, 4) }, Color = { Value = Colors.Black } },
             },
         };
         shape.Width.SetKeyFrameAnimation(width);
@@ -151,7 +160,8 @@ public sealed class FrameProviderRenderTargetRetentionTests
         element.AddObject(shape);
         string root = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
-            "frame-provider-retention-" + Guid.NewGuid().ToString("N"));
+            "frame-provider-retention-" + Guid.NewGuid().ToString("N")
+        );
         var scene = new Scene(240, 120, "Retention")
         {
             Duration = { Value = duration },
@@ -162,8 +172,5 @@ public sealed class FrameProviderRenderTargetRetentionTests
         return scene;
     }
 
-    private readonly record struct RetentionRun(
-        long FrameCount,
-        long PeakRetainedBytes,
-        long FinalRetainedBytes);
+    private readonly record struct RetentionRun(long FrameCount, long PeakRetainedBytes, long FinalRetainedBytes);
 }

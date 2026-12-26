@@ -1,7 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Serialization;
-
 using Beutl.Converters;
 using Beutl.Utilities;
 
@@ -17,7 +16,6 @@ public readonly struct CornerRadius : IEquatable<CornerRadius>, ITupleConvertibl
     public CornerRadius(float uniformRadius)
     {
         TopLeft = TopRight = BottomLeft = BottomRight = uniformRadius;
-
     }
 
     public CornerRadius(float top, float bottom)
@@ -56,10 +54,10 @@ public readonly struct CornerRadius : IEquatable<CornerRadius>, ITupleConvertibl
 
     public bool Equals(CornerRadius other)
     {
-        return TopLeft == other.TopLeft &&
-               TopRight == other.TopRight &&
-               BottomRight == other.BottomRight &&
-               BottomLeft == other.BottomLeft;
+        return TopLeft == other.TopLeft
+            && TopRight == other.TopRight
+            && BottomRight == other.BottomRight
+            && BottomLeft == other.BottomLeft;
     }
 
     public override bool Equals(object? obj)

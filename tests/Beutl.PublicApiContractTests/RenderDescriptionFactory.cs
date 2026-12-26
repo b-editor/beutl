@@ -18,7 +18,8 @@ internal static class RenderDescriptionFactory
         RenderValueCardinality valueCardinality,
         RenderScaleContract scale,
         IReadOnlyList<RenderResourceBinding>? resources = null,
-        RenderInputDemandContract inputDemand = default)
+        RenderInputDemandContract inputDemand = default
+    )
     {
         return OpaqueRenderDescription.Create(
             execute,
@@ -28,21 +29,24 @@ internal static class RenderDescriptionFactory
             valueCardinality,
             scale,
             resources: resources,
-            inputDemand: inputDemand);
+            inputDemand: inputDemand
+        );
     }
 
     public static GeometryDescription Geometry(
         Action<GeometrySession> render,
         RenderBoundsContract bounds,
         RenderHitTestContract hitTest,
-        bool requiresReadback = false)
+        bool requiresReadback = false
+    )
     {
         return GeometryDescription.Create(
             render,
             static (session, action) => action(session),
             bounds,
             hitTest,
-            requiresReadback);
+            requiresReadback
+        );
     }
 
     public static TargetScopeDescription TargetScope(
@@ -51,7 +55,8 @@ internal static class RenderDescriptionFactory
         RenderHitTestContract hitTest,
         RenderScaleContract scale,
         RenderDeviceGridSensitivity deviceGridSensitivity = RenderDeviceGridSensitivity.PhaseDependent,
-        RenderDeviceGridMapping deviceGridMapping = RenderDeviceGridMapping.Remapped)
+        RenderDeviceGridMapping deviceGridMapping = RenderDeviceGridMapping.Remapped
+    )
     {
         return TargetScopeDescription.Create(
             execute,
@@ -60,7 +65,8 @@ internal static class RenderDescriptionFactory
             hitTest,
             scale,
             deviceGridSensitivity,
-            deviceGridMapping);
+            deviceGridMapping
+        );
     }
 
     public static TargetCommandDescription TargetCommand(
@@ -68,7 +74,8 @@ internal static class RenderDescriptionFactory
         TargetRegion affectedRegion,
         Rect queryBounds,
         RenderHitTestContract hitTest,
-        TargetAccess access = TargetAccess.ReadWrite)
+        TargetAccess access = TargetAccess.ReadWrite
+    )
     {
         return TargetCommandDescription.Create(
             execute,
@@ -76,6 +83,7 @@ internal static class RenderDescriptionFactory
             affectedRegion,
             queryBounds,
             hitTest,
-            access);
+            access
+        );
     }
 }

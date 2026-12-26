@@ -33,8 +33,11 @@ public class YuvConversionSimdTests
             ScalarBgraToI420(srcPtr, srcStride, expectedPtr, width, height, bt709);
         }
 
-        Assert.That(actual, Is.EqualTo(expected),
-            $"SIMD BgraToI420 diverged from scalar reference at {width}x{height} (bt709={bt709}).");
+        Assert.That(
+            actual,
+            Is.EqualTo(expected),
+            $"SIMD BgraToI420 diverged from scalar reference at {width}x{height} (bt709={bt709})."
+        );
     }
 
     [TestCase(1, 1)]
@@ -63,8 +66,11 @@ public class YuvConversionSimdTests
             ScalarI420ToBgra(yuvPtr, expectedPtr, dstStride, width, height);
         }
 
-        Assert.That(actual, Is.EqualTo(expected),
-            $"SIMD I420ToBgra diverged from scalar reference at {width}x{height}.");
+        Assert.That(
+            actual,
+            Is.EqualTo(expected),
+            $"SIMD I420ToBgra diverged from scalar reference at {width}x{height}."
+        );
     }
 
     private static unsafe void ScalarBgraToI420(byte* src, int srcStride, byte* dst, int width, int height, bool bt709)

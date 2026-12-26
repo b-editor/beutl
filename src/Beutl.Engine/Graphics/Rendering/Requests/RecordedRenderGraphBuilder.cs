@@ -11,8 +11,7 @@ internal sealed class RecordedRenderGraphBuilder
 
     // Append validates one commit at a time and calls no user code, so a nested recording cannot re-enter it
     // on the same builder: RenderRequestRecorder gives every nested request a builder of its own.
-    private readonly HashSet<RenderFragmentReference> _appendScratchAvailable =
-        new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<RenderFragmentReference> _appendScratchAvailable = new(ReferenceEqualityComparer.Instance);
 
     private bool _built;
 
@@ -35,22 +34,14 @@ internal sealed class RecordedRenderGraphBuilder
         _publicationRoots.Add(fragmentId);
     }
 
-    public RenderCacheCandidateId AddCacheCandidate(
-        RenderFragmentId fragmentId,
-        object cacheKey,
-        RenderNodeCache cache)
+    public RenderCacheCandidateId AddCacheCandidate(RenderFragmentId fragmentId, object cacheKey, RenderNodeCache cache)
     {
         EnsureMutable();
         ValidateExistingFragment(fragmentId);
         ArgumentNullException.ThrowIfNull(cacheKey);
 
         RenderCacheCandidateId id = new(RequestId, _cacheCandidates.Count + 1L);
-        _cacheCandidates.Add(new RenderCacheCandidate(
-            id,
-            fragmentId,
-            cacheKey,
-            cache,
-            _cacheCandidates.Count));
+        _cacheCandidates.Add(new RenderCacheCandidate(id, fragmentId, cacheKey, cache, _cacheCandidates.Count));
         return id;
     }
 
@@ -88,7 +79,8 @@ internal sealed class RecordedRenderGraphBuilder
                         if (!available.Contains(input))
                         {
                             throw new InvalidOperationException(
-                                "A recorded fragment input must be committed earlier in the request graph.");
+                                "A recorded fragment input must be committed earlier in the request graph."
+                            );
                         }
                     }
                     else
@@ -123,7 +115,8 @@ internal sealed class RecordedRenderGraphBuilder
             [.. _fragments],
             [.. _publicationRoots],
             [.. _cacheCandidates],
-            [.. _nestedRequests]);
+            [.. _nestedRequests]
+        );
     }
 
     private RenderFragmentId CommitFragment(RenderFragmentReference reference)
@@ -142,14 +135,17 @@ internal sealed class RecordedRenderGraphBuilder
 
     private void ValidateCommittedReference(RenderFragmentReference reference)
     {
-        if (reference.Id is not { } id
+        if (
+            reference.Id is not { } id
             || id.RequestId != RequestId
             || id.Value <= 0
             || id.Value > _fragments.Count
-            || !ReferenceEquals(_fragments[checked((int)id.Value - 1)], reference))
+            || !ReferenceEquals(_fragments[checked((int)id.Value - 1)], reference)
+        )
         {
             throw new InvalidOperationException(
-                "A recorded fragment input must be committed earlier in the same request graph.");
+                "A recorded fragment input must be committed earlier in the same request graph."
+            );
         }
     }
 

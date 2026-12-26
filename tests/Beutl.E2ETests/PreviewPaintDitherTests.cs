@@ -1,5 +1,4 @@
 ﻿using Beutl.Controls;
-
 using SkiaSharp;
 
 namespace Beutl.E2ETests;
@@ -18,14 +17,24 @@ public class PreviewPaintDitherTests
     /// <summary>A gradient narrow enough in value that 8-bit quantization produces wide flat bands.</summary>
     private static SKBitmap CreateLinearGradient()
     {
-        var info = new SKImageInfo(Width, Height, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(
+            Width,
+            Height,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgbLinear()
+        );
         var bitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(bitmap))
-        using (var shader = SKShader.CreateLinearGradient(
-                   new SKPoint(0, 0), new SKPoint(Width, 0),
-                   [new SKColor(30, 40, 70, 255), new SKColor(52, 66, 104, 255)],
-                   [0f, 1f], SKShaderTileMode.Clamp))
+        using (
+            var shader = SKShader.CreateLinearGradient(
+                new SKPoint(0, 0),
+                new SKPoint(Width, 0),
+                [new SKColor(30, 40, 70, 255), new SKColor(52, 66, 104, 255)],
+                [0f, 1f],
+                SKShaderTileMode.Clamp
+            )
+        )
         using (var paint = new SKPaint { Shader = shader, IsAntialias = false })
         {
             canvas.Clear(SKColors.Transparent);
@@ -38,15 +47,25 @@ public class PreviewPaintDitherTests
     /// <summary>Draws onto an 8-bit sRGB surface the way the preview's draw operation does.</summary>
     private static SKBitmap DrawToScreenSurface(SKBitmap source, SKPaint paint)
     {
-        var screen = new SKImageInfo(Width, Height, SKColorType.Bgra8888, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgb());
+        var screen = new SKImageInfo(
+            Width,
+            Height,
+            SKColorType.Bgra8888,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgb()
+        );
         var surface = new SKBitmap(screen);
         using (var canvas = new SKCanvas(surface))
         using (var image = SKImage.FromBitmap(source))
         {
             canvas.Clear(SKColors.Black);
-            canvas.DrawImage(image, new SKRect(0, 0, Width, Height), new SKRect(0, 0, Width, Height),
-                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
+            canvas.DrawImage(
+                image,
+                new SKRect(0, 0, Width, Height),
+                new SKRect(0, 0, Width, Height),
+                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
+                paint
+            );
         }
 
         return surface;

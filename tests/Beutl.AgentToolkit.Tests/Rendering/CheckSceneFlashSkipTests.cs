@@ -28,7 +28,7 @@ public sealed class CheckSceneFlashSkipTests
     {
         Checks = [SceneCheckCategories.Flashes],
         MaxSamples = 1,
-        SampleIntervalSeconds = 2
+        SampleIntervalSeconds = 2,
     };
 
     private string _directory = null!;
@@ -65,8 +65,9 @@ public sealed class CheckSceneFlashSkipTests
     {
         Scene scene = CreateScene(6);
         RectShape shape = CreateRect(Colors.White);
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (1, 100, new LinearEasing()), (3, 0, new LinearEasing())));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (1, 100, new LinearEasing()), (3, 0, new LinearEasing()))
+        );
         CheckSceneTestHelpers.AddElement(scene, 0, 6).AddObject(shape);
 
         bool[] plan = Plan(scene, 6);
@@ -84,8 +85,9 @@ public sealed class CheckSceneFlashSkipTests
     {
         Scene scene = CreateScene(6);
         RectShape shape = CreateRect(Colors.White);
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (1, 100, new LinearEasing()), (3, 100, new LinearEasing())));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (1, 100, new LinearEasing()), (3, 100, new LinearEasing()))
+        );
         CheckSceneTestHelpers.AddElement(scene, 0, 6).AddObject(shape);
 
         AssertSkipped(Plan(scene, 6), 0.2, 5.9);
@@ -98,8 +100,9 @@ public sealed class CheckSceneFlashSkipTests
     {
         Scene scene = CreateScene(3);
         RectShape shape = CreateRect(Colors.White);
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (0, 100, new HoldEasing()), (1.0042, 0, new HoldEasing())));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new HoldEasing()), (1.0042, 0, new HoldEasing()))
+        );
         CheckSceneTestHelpers.AddElement(scene, 0, 3).AddObject(shape);
 
         bool[] plan = Plan(scene, 3);
@@ -118,19 +121,21 @@ public sealed class CheckSceneFlashSkipTests
     {
         Scene scene = CreateScene(8);
         var fillBrush = new SolidColorBrush(Colors.White);
-        fillBrush.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (0, 100, new LinearEasing()), (1, 0, new LinearEasing())));
+        fillBrush.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 0, new LinearEasing()))
+        );
         var brushed = new RectShape
         {
             Width = { Value = Width },
             Height = { Value = Height },
-            Fill = { Value = fillBrush }
+            Fill = { Value = fillBrush },
         };
         CheckSceneTestHelpers.AddElement(scene, 1, 2).AddObject(brushed);
 
         var opacity = new OpacityEffect();
-        opacity.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (0, 100, new LinearEasing()), (1, 0, new LinearEasing())));
+        opacity.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new LinearEasing()), (1, 0, new LinearEasing()))
+        );
         RectShape faded = CreateRect(Colors.White);
         faded.FilterEffect.Value = opacity;
         CheckSceneTestHelpers.AddElement(scene, 5, 3).AddObject(faded);
@@ -165,8 +170,7 @@ public sealed class CheckSceneFlashSkipTests
     }
 
     [TestCaseSource(nameof(ContentThatCanChangeWithoutKeyframes))]
-    public void Content_that_can_change_without_keyframes_is_rendered_on_every_frame(
-        string name, Action<Element> add)
+    public void Content_that_can_change_without_keyframes_is_rendered_on_every_frame(string name, Action<Element> add)
     {
         Scene scene = CreateScene(6);
         Element element = CheckSceneTestHelpers.AddElement(scene, 1, 4);
@@ -207,15 +211,21 @@ public sealed class CheckSceneFlashSkipTests
         Scene scene = CreateScene(6);
         var group = new DrawableGroup();
         RectShape child = CreateRect(Colors.White);
-        child.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (2, 100, new LinearEasing()), (2.2, 0, new LinearEasing())));
+        child.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (2, 100, new LinearEasing()), (2.2, 0, new LinearEasing()))
+        );
         group.Children.Add(child);
         // Objects.Add and not AddObject, which pairs the group with a portal that is rendered on every frame anyway.
         CheckSceneTestHelpers.AddElement(scene, 0, 6).Objects.Add(group);
         child.IsTimeAnchor.Value = true;
         child.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
 
-        AssertRendered(Plan(scene, 6, fastChangesOnly: fastChangesOnly), 0.1, 5.9, "the child is drawn past its own range");
+        AssertRendered(
+            Plan(scene, 6, fastChangesOnly: fastChangesOnly),
+            0.1,
+            5.9,
+            "the child is drawn past its own range"
+        );
     }
 
     [Test]
@@ -253,7 +263,14 @@ public sealed class CheckSceneFlashSkipTests
     [Test]
     public void Element_times_are_read_from_the_scene_start()
     {
-        Scene scene = CheckSceneTestHelpers.CreateScene(_directory, Width, Height, 6, startSeconds: 2, frameRate: FrameRate);
+        Scene scene = CheckSceneTestHelpers.CreateScene(
+            _directory,
+            Width,
+            Height,
+            6,
+            startSeconds: 2,
+            frameRate: FrameRate
+        );
         // The visible window is 2 to 8 s of the scene; the Element lies on 4 to 6 s, so on 2 to 4 s of the window.
         CheckSceneTestHelpers.AddElement(scene, 4, 2).AddObject(CreateRect(Colors.White));
 
@@ -306,10 +323,19 @@ public sealed class CheckSceneFlashSkipTests
         AddStill(scene, 0, 4, Colors.Black);
         RectShape shape = CreateRect(Colors.White);
         // The value alternates every 0.1 s, at times between frames, from 1 s on.
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            [(0, 0, new HoldEasing()), .. Enumerable.Range(0, 12).Select(index =>
-                (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing()))]));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                [
+                    (0, 0, new HoldEasing()),
+                    .. Enumerable
+                        .Range(0, 12)
+                        .Select(index =>
+                            (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing())
+                        ),
+                ]
+            )
+        );
         Element flicker = CheckSceneTestHelpers.AddElement(scene, 0, 4);
         flicker.ZIndex.Value = 1;
         flicker.AddObject(shape);
@@ -327,10 +353,19 @@ public sealed class CheckSceneFlashSkipTests
         Scene scene = CreateScene(3);
         AddStill(scene, 0, 3, Colors.Black);
         RectShape shape = CreateRect(Colors.White);
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            [(0, 0, new HoldEasing()), .. Enumerable.Range(0, 7).Select(index =>
-                (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing()))]));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                [
+                    (0, 0, new HoldEasing()),
+                    .. Enumerable
+                        .Range(0, 7)
+                        .Select(index =>
+                            (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing())
+                        ),
+                ]
+            )
+        );
         Element flicker = CheckSceneTestHelpers.AddElement(scene, 0, 3);
         flicker.ZIndex.Value = 1;
         flicker.AddObject(shape);
@@ -346,15 +381,24 @@ public sealed class CheckSceneFlashSkipTests
         Scene scene = CreateScene(4);
         AddStill(scene, 0, 4, Colors.Black);
         var brush = new SolidColorBrush(Colors.White);
-        brush.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            [(0, 0, new HoldEasing()), .. Enumerable.Range(0, 12).Select(index =>
-                (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing()))]));
+        brush.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                [
+                    (0, 0, new HoldEasing()),
+                    .. Enumerable
+                        .Range(0, 12)
+                        .Select(index =>
+                            (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing())
+                        ),
+                ]
+            )
+        );
         var shape = new RectShape
         {
             Width = { Value = Width },
             Height = { Value = Height },
-            Fill = { Value = brush }
+            Fill = { Value = brush },
         };
         shape.AlignmentX.Value = AlignmentX.Left;
         shape.AlignmentY.Value = AlignmentY.Top;
@@ -373,10 +417,19 @@ public sealed class CheckSceneFlashSkipTests
         Scene scene = CreateScene(4);
         AddStill(scene, 0, 4, Colors.Black);
         var effect = new OpacityEffect();
-        effect.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            [(0, 0, new HoldEasing()), .. Enumerable.Range(0, 12).Select(index =>
-                (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing()))]));
+        effect.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                [
+                    (0, 0, new HoldEasing()),
+                    .. Enumerable
+                        .Range(0, 12)
+                        .Select(index =>
+                            (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing())
+                        ),
+                ]
+            )
+        );
         RectShape shape = CreateRect(Colors.White);
         shape.FilterEffect.Value = effect;
         Element flicker = CheckSceneTestHelpers.AddElement(scene, 0, 4);
@@ -428,8 +481,9 @@ public sealed class CheckSceneFlashSkipTests
     {
         Scene scene = CreateScene(8);
         RectShape shape = CreateRect(Colors.White);
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (1, 100, new LinearEasing()), (5, 0, new LinearEasing())));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (1, 100, new LinearEasing()), (5, 0, new LinearEasing()))
+        );
         CheckSceneTestHelpers.AddElement(scene, 0, 8).AddObject(shape);
 
         bool[] named = Plan(scene, 8);
@@ -447,12 +501,14 @@ public sealed class CheckSceneFlashSkipTests
     {
         Scene scene = CreateScene(12);
         RectShape fast = CreateRect(Colors.White);
-        fast.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (1, 100, new LinearEasing()), (1.3, 0, new LinearEasing())));
+        fast.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (1, 100, new LinearEasing()), (1.3, 0, new LinearEasing()))
+        );
         CheckSceneTestHelpers.AddElement(scene, 0, 12).AddObject(fast);
         RectShape hold = CreateRect(Colors.White);
-        hold.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false, (0, 100, new HoldEasing()), (4.0042, 0, new HoldEasing())));
+        hold.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, 100, new HoldEasing()), (4.0042, 0, new HoldEasing()))
+        );
         Element held = CheckSceneTestHelpers.AddElement(scene, 0, 12);
         held.ZIndex.Value = 1;
         held.AddObject(hold);
@@ -480,7 +536,9 @@ public sealed class CheckSceneFlashSkipTests
 
     [TestCaseSource(nameof(ContentThatCanChangeWithoutKeyframes))]
     public void The_default_plan_leaves_out_content_that_changes_continuously_as_naming_flashes_renders_it(
-        string name, Action<Element> add)
+        string name,
+        Action<Element> add
+    )
     {
         Scene scene = CreateScene(6);
         Element element = CheckSceneTestHelpers.AddElement(scene, 1, 4);
@@ -514,7 +572,10 @@ public sealed class CheckSceneFlashSkipTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(byDefault.Findings.Select(finding => finding.Code), Does.Not.Contain(SceneCheckCodes.FlashRate));
+            Assert.That(
+                byDefault.Findings.Select(finding => finding.Code),
+                Does.Not.Contain(SceneCheckCodes.FlashRate)
+            );
             Assert.That(byDefault.Warnings, Has.Some.StartsWith("flashes measured only the frames around cuts"));
             Assert.That(named.Findings.Select(finding => finding.Code), Does.Contain(SceneCheckCodes.FlashRate));
             Assert.That(named.Warnings, Has.None.StartsWith("flashes measured only"));
@@ -527,10 +588,19 @@ public sealed class CheckSceneFlashSkipTests
         Scene scene = CreateScene(4);
         AddStill(scene, 0, 4, Colors.Black);
         RectShape shape = CreateRect(Colors.White);
-        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            [(0, 0, new HoldEasing()), .. Enumerable.Range(0, 12).Select(index =>
-                (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing()))]));
+        shape.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                [
+                    (0, 0, new HoldEasing()),
+                    .. Enumerable
+                        .Range(0, 12)
+                        .Select(index =>
+                            (1.0042 + (index * 0.1), index % 2 == 0 ? 100f : 0f, (Easing)new HoldEasing())
+                        ),
+                ]
+            )
+        );
         Element flicker = CheckSceneTestHelpers.AddElement(scene, 0, 4);
         flicker.ZIndex.Value = 1;
         flicker.AddObject(shape);
@@ -547,7 +617,8 @@ public sealed class CheckSceneFlashSkipTests
         Assert.That(named.Findings, Is.Not.Empty);
         Assert.That(
             byDefault.Findings.Where(finding => finding.Code == SceneCheckCodes.FlashRate),
-            Is.EqualTo(named.Findings));
+            Is.EqualTo(named.Findings)
+        );
     }
 
     [Test]
@@ -563,7 +634,12 @@ public sealed class CheckSceneFlashSkipTests
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(20));
         await Assert.CatchAsync<OperationCanceledException>(async () =>
             await new SceneCheckAnalyzer(_decoders).AnalyzeAsync(
-                scene, s_flashOnly, TestFonts.Manager, cancellation.Token));
+                scene,
+                s_flashOnly,
+                TestFonts.Manager,
+                cancellation.Token
+            )
+        );
 
         Scene next = CreateScene(2);
         for (int index = 0; index < 20; index++)
@@ -577,61 +653,85 @@ public sealed class CheckSceneFlashSkipTests
 
     private static IEnumerable<TestCaseData> ContentThatCanChangeWithoutKeyframes()
     {
-        yield return new TestCaseData("a video follows its own frames", new Action<Element>(
-            element => element.AddObject(new SourceVideo()))).SetName("Video");
-        yield return new TestCaseData("a portal draws the layers above it", new Action<Element>(
-            element => element.AddObject(new PortalObject()))).SetName("Portal");
-        yield return new TestCaseData("an effect that reads the time", new Action<Element>(element =>
-        {
-            RectShape shape = CreateRect(Colors.White);
-            shape.FilterEffect.Value = new ShakeEffect();
-            element.AddObject(shape);
-        })).SetName("ShakeEffect");
-        yield return new TestCaseData("an effect that renders earlier frames", new Action<Element>(element =>
-        {
-            RectShape shape = CreateRect(Colors.White);
-            shape.FilterEffect.Value = new Echo();
-            element.AddObject(shape);
-        })).SetName("Echo");
-        yield return new TestCaseData("a brush that draws a drawable", new Action<Element>(element =>
-        {
-            var shape = new RectShape { Width = { Value = Width }, Height = { Value = Height } };
-            shape.Fill.Value = new DrawableBrush();
-            element.AddObject(shape);
-        })).SetName("DrawableBrush");
-        yield return new TestCaseData("a transform that presents another object's", new Action<Element>(element =>
-        {
-            RectShape shape = CreateRect(Colors.White);
-            shape.Transform.Value = new TransformPresenter();
-            element.AddObject(shape);
-        })).SetName("TransformPresenter");
-        yield return new TestCaseData("an effect that presents another object's", new Action<Element>(element =>
-        {
-            RectShape shape = CreateRect(Colors.White);
-            shape.FilterEffect.Value = new FilterEffectPresenter();
-            element.AddObject(shape);
-        })).SetName("FilterEffectPresenter");
-        yield return new TestCaseData("a brush that presents another object's", new Action<Element>(element =>
-        {
-            var shape = new RectShape { Width = { Value = Width }, Height = { Value = Height } };
-            shape.Fill.Value = new BrushPresenter();
-            element.AddObject(shape);
-        })).SetName("BrushPresenter");
-        yield return new TestCaseData("a group holding such an effect", new Action<Element>(element =>
-        {
-            var group = new DrawableGroup();
-            RectShape shape = CreateRect(Colors.White);
-            shape.FilterEffect.Value = new FilmGrain();
-            group.Children.Add(shape);
-            element.AddObject(group);
-        })).SetName("EffectInGroup");
+        yield return new TestCaseData(
+            "a video follows its own frames",
+            new Action<Element>(element => element.AddObject(new SourceVideo()))
+        ).SetName("Video");
+        yield return new TestCaseData(
+            "a portal draws the layers above it",
+            new Action<Element>(element => element.AddObject(new PortalObject()))
+        ).SetName("Portal");
+        yield return new TestCaseData(
+            "an effect that reads the time",
+            new Action<Element>(element =>
+            {
+                RectShape shape = CreateRect(Colors.White);
+                shape.FilterEffect.Value = new ShakeEffect();
+                element.AddObject(shape);
+            })
+        ).SetName("ShakeEffect");
+        yield return new TestCaseData(
+            "an effect that renders earlier frames",
+            new Action<Element>(element =>
+            {
+                RectShape shape = CreateRect(Colors.White);
+                shape.FilterEffect.Value = new Echo();
+                element.AddObject(shape);
+            })
+        ).SetName("Echo");
+        yield return new TestCaseData(
+            "a brush that draws a drawable",
+            new Action<Element>(element =>
+            {
+                var shape = new RectShape { Width = { Value = Width }, Height = { Value = Height } };
+                shape.Fill.Value = new DrawableBrush();
+                element.AddObject(shape);
+            })
+        ).SetName("DrawableBrush");
+        yield return new TestCaseData(
+            "a transform that presents another object's",
+            new Action<Element>(element =>
+            {
+                RectShape shape = CreateRect(Colors.White);
+                shape.Transform.Value = new TransformPresenter();
+                element.AddObject(shape);
+            })
+        ).SetName("TransformPresenter");
+        yield return new TestCaseData(
+            "an effect that presents another object's",
+            new Action<Element>(element =>
+            {
+                RectShape shape = CreateRect(Colors.White);
+                shape.FilterEffect.Value = new FilterEffectPresenter();
+                element.AddObject(shape);
+            })
+        ).SetName("FilterEffectPresenter");
+        yield return new TestCaseData(
+            "a brush that presents another object's",
+            new Action<Element>(element =>
+            {
+                var shape = new RectShape { Width = { Value = Width }, Height = { Value = Height } };
+                shape.Fill.Value = new BrushPresenter();
+                element.AddObject(shape);
+            })
+        ).SetName("BrushPresenter");
+        yield return new TestCaseData(
+            "a group holding such an effect",
+            new Action<Element>(element =>
+            {
+                var group = new DrawableGroup();
+                RectShape shape = CreateRect(Colors.White);
+                shape.FilterEffect.Value = new FilmGrain();
+                group.Children.Add(shape);
+                element.AddObject(group);
+            })
+        ).SetName("EffectInGroup");
     }
 
-    private Scene CreateScene(double duration)
-        => CheckSceneTestHelpers.CreateScene(_directory, Width, Height, duration, frameRate: FrameRate);
+    private Scene CreateScene(double duration) =>
+        CheckSceneTestHelpers.CreateScene(_directory, Width, Height, duration, frameRate: FrameRate);
 
-    private static RectShape CreateRect(Color color)
-        => CheckSceneTestHelpers.CreateFullFrameRect(Width, Height, color);
+    private static RectShape CreateRect(Color color) => CheckSceneTestHelpers.CreateFullFrameRect(Width, Height, color);
 
     private static void AddStill(Scene scene, double start, double length, Color? color = null)
     {
@@ -639,8 +739,8 @@ public sealed class CheckSceneFlashSkipTests
         element.AddObject(CreateRect(color ?? Colors.White));
     }
 
-    private ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options)
-        => CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
+    private ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options) =>
+        CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
 
     private async Task<(CheckSceneResponse Skipped, CheckSceneResponse Full)> AnalyzeBothWaysAsync(Scene scene)
     {
@@ -676,7 +776,11 @@ public sealed class CheckSceneFlashSkipTests
     {
         for (int frame = (int)Math.Ceiling(from * FrameRate); frame <= (int)Math.Floor(to * FrameRate); frame++)
         {
-            Assert.That(plan[frame], Is.True, $"frame {frame} ({frame / (double)FrameRate:0.####} s) is rendered: {reason}");
+            Assert.That(
+                plan[frame],
+                Is.True,
+                $"frame {frame} ({frame / (double)FrameRate:0.####} s) is rendered: {reason}"
+            );
         }
     }
 

@@ -22,14 +22,21 @@ public sealed class FontFamilyEditorTests
         FontFamily target = TestShell.FontManager.DefaultTypeface.FontFamily;
         FontFamily initial = TestShell.FontManager.FontFamilies.First(family => family != target);
         var editor = new FontFamilyEditor { Header = "Font", Value = initial };
-        var window = new Window { Width = 600, Height = 500, Content = editor };
+        var window = new Window
+        {
+            Width = 600,
+            Height = 500,
+            Content = editor,
+        };
         var previewed = new List<FontFamily>();
         editor.ValueChanged += (_, e) => previewed.Add(((PropertyEditorValueChangedEventArgs<FontFamily>)e).NewValue);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            DropDownButton button = editor.GetVisualDescendants().OfType<DropDownButton>()
+            DropDownButton button = editor
+                .GetVisualDescendants()
+                .OfType<DropDownButton>()
                 .Single(control => control.Name == "PART_InnerButton");
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
@@ -60,18 +67,27 @@ public sealed class FontFamilyEditorTests
     public void A_picker_dismissed_after_a_preview_gives_back_that_no_font_was_set_and_else_edits_nothing(bool preview)
     {
         var editor = new FontFamilyEditor { Header = "Font", Value = null! };
-        var window = new Window { Width = 600, Height = 500, Content = editor };
+        var window = new Window
+        {
+            Width = 600,
+            Height = 500,
+            Content = editor,
+        };
         var confirmed = new List<FontFamily?>();
         editor.ValueConfirmed += (_, e) => confirmed.Add(((PropertyEditorValueChangedEventArgs<FontFamily>)e).NewValue);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            editor.GetVisualDescendants().OfType<DropDownButton>().Single(control => control.Name == "PART_InnerButton")
+            editor
+                .GetVisualDescendants()
+                .OfType<DropDownButton>()
+                .Single(control => control.Name == "PART_InnerButton")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
 
-            if (preview) window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            if (preview)
+                window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
             HeadlessTestHelpers.Render();
             Assert.That(editor.Value is not null, Is.EqualTo(preview), "The highlighted font is previewed.");
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);

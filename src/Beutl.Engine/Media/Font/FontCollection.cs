@@ -8,7 +8,11 @@ namespace Beutl.Media;
 
 // The faces after the first of a font collection. Skia's CoreText port opens only face 0, so macOS loads a
 // later face from a copy of its tables; the copies of one collection are capped so many faces cannot exhaust memory.
-internal sealed class FontCollection(string file, byte[]? bytes = null, long maxCopiedBytes = FontCollection.MaxCopiedBytes)
+internal sealed class FontCollection(
+    string file,
+    byte[]? bytes = null,
+    long maxCopiedBytes = FontCollection.MaxCopiedBytes
+)
 {
     internal const long MaxCopiedBytes = 256L * 1024 * 1024;
     private const uint NameTableTag = 0x6E616D65;
@@ -25,15 +29,21 @@ internal sealed class FontCollection(string file, byte[]? bytes = null, long max
     // Null once the copies of this collection would pass the cap, or when the face is malformed.
     public SKTypeface? LoadCopy(int index)
     {
-        if (_capped) return null;
+        if (_capped)
+            return null;
         // An installed file is mapped rather than read, so its pending faces do not hold a copy of it.
         _mapped ??= bytes is null ? SKData.Create(File) : null;
         ReadOnlySpan<byte> source = bytes ?? (_mapped is { } mapped ? mapped.AsSpan() : []);
-        if (CopyFace(source, index) is not { } face) return null;
+        if (CopyFace(source, index) is not { } face)
+            return null;
         if (_copiedBytes + face.Length > maxCopiedBytes)
         {
             _capped = true;
-            s_logger.LogWarning("Skipped the remaining faces of {File}: their copies would pass {Limit} bytes.", File, maxCopiedBytes);
+            s_logger.LogWarning(
+                "Skipped the remaining faces of {File}: their copies would pass {Limit} bytes.",
+                File,
+                maxCopiedBytes
+            );
             return null;
         }
 
@@ -60,10 +70,13 @@ internal sealed class FontCollection(string file, byte[]? bytes = null, long max
                 for (int table = 0; table < tables; table++)
                 {
                     ReadOnlySpan<byte> record = records.AsSpan(table * 16, 16);
-                    if (BinaryPrimitives.ReadUInt32BigEndian(record) != NameTableTag) continue;
+                    if (BinaryPrimitives.ReadUInt32BigEndian(record) != NameTableTag)
+                        continue;
                     collection.Position = BinaryPrimitives.ReadUInt32BigEndian(record[8..]);
                     // A name table is a few kilobytes; a larger one is malformed.
-                    byte[] name = reader.ReadBytes((int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(record[12..]), ushort.MaxValue * 2));
+                    byte[] name = reader.ReadBytes(
+                        (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(record[12..]), ushort.MaxValue * 2)
+                    );
                     if (ReadFamily(name) is { } family)
                         families.Add((index, family, ReadNames(name)));
                     break;
@@ -90,21 +103,29 @@ internal sealed class FontCollection(string file, byte[]? bytes = null, long max
                 ReadOnlySpan<byte> record = name.Slice(6 + i * 12, 12);
                 ushort platform = BinaryPrimitives.ReadUInt16BigEndian(record);
                 ushort language = BinaryPrimitives.ReadUInt16BigEndian(record[4..]);
-                bool macRoman = platform == 1 && BinaryPrimitives.ReadUInt16BigEndian(record[2..]) == 0 && language == 0;
-                if (BinaryPrimitives.ReadUInt16BigEndian(record[6..]) != id
-                    || !(platform == 0 || macRoman || (platform == 3 && language == 0x409)))
+                bool macRoman =
+                    platform == 1 && BinaryPrimitives.ReadUInt16BigEndian(record[2..]) == 0 && language == 0;
+                if (
+                    BinaryPrimitives.ReadUInt16BigEndian(record[6..]) != id
+                    || !(platform == 0 || macRoman || (platform == 3 && language == 0x409))
+                )
                 {
                     continue;
                 }
 
                 ReadOnlySpan<byte> value = name.Slice(
                     strings + BinaryPrimitives.ReadUInt16BigEndian(record[10..]),
-                    BinaryPrimitives.ReadUInt16BigEndian(record[8..]));
-                string text = (macRoman
+                    BinaryPrimitives.ReadUInt16BigEndian(record[8..])
+                );
+                string text = (
+                    macRoman
                         ? CodePagesEncodingProvider.Instance.GetEncoding(10000) ?? System.Text.Encoding.Latin1
-                        : System.Text.Encoding.BigEndianUnicode)
-                    .GetString(value).Replace("\0", string.Empty);
-                if (text.Length > 0) return text;
+                        : System.Text.Encoding.BigEndianUnicode
+                )
+                    .GetString(value)
+                    .Replace("\0", string.Empty);
+                if (text.Length > 0)
+                    return text;
             }
         }
 
@@ -139,7 +160,8 @@ internal sealed class FontCollection(string file, byte[]? bytes = null, long max
                 int offset = checked((int)BinaryPrimitives.ReadUInt32BigEndian(record[8..]));
                 int length = checked((int)BinaryPrimitives.ReadUInt32BigEndian(record[12..]));
                 // One face's tables cannot add up to more than the collection holds.
-                if (font.Length + length > directory.Length + collection.Length) return null;
+                if (font.Length + length > directory.Length + collection.Length)
+                    return null;
                 font.Position = (font.Length + 3) & ~3L;
                 BinaryPrimitives.WriteUInt32BigEndian(record[8..], (uint)font.Position);
                 font.Write(collection.Slice(offset, length));

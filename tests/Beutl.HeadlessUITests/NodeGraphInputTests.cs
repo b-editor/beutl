@@ -30,7 +30,10 @@ public class NodeGraphInputTests
     public async Task Node_deletion_uses_the_configured_key_from_the_node_header()
     {
         using GraphSession session = await GraphSession.CreateAsync();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore([], persist: false),
+            new NotificationService()
+        );
         manager.Register(NodeGraphTabExtension.Instance);
         var entry = manager.GetDefinitions<NodeGraphTabExtension>().Single();
         manager.ChangeKeyGesture(entry, new KeyGesture(Key.F8), ContextCommandManager.CurrentPlatform);
@@ -38,7 +41,8 @@ public class NodeGraphInputTests
         AppHelper.GetContextCommandManager = () => manager;
         try
         {
-            GraphNodeView node = session.Canvas.Children.OfType<GraphNodeView>()
+            GraphNodeView node = session
+                .Canvas.Children.OfType<GraphNodeView>()
                 .Single(view => view.DataContext is GraphNodeViewModel { GraphNode: ExpressionNode });
             Assert.That(node.FindControl<Border>("handle")!.Focus(), Is.True);
             session.PressKey(Key.Delete);
@@ -55,14 +59,25 @@ public class NodeGraphInputTests
     [AvaloniaTest]
     public void The_macOS_keymap_keeps_Delete_and_adds_Backspace()
     {
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore([], persist: false),
+            new NotificationService()
+        );
         manager.Register(NodeGraphTabExtension.Instance);
         ContextCommandEntry entry = manager.GetDefinitions<NodeGraphTabExtension>().Single();
 
-        Assert.That(entry.KeyGestures.Where(gesture => gesture.Platform == OSPlatform.OSX).Select(gesture => gesture.KeyGesture?.Key),
-            Is.EqualTo(new[] { Key.Delete, Key.Back }));
-        Assert.That(entry.KeyGestures.Where(gesture => gesture.Platform == OSPlatform.Windows).Select(gesture => gesture.KeyGesture?.Key),
-            Is.EqualTo(new[] { Key.Delete }));
+        Assert.That(
+            entry
+                .KeyGestures.Where(gesture => gesture.Platform == OSPlatform.OSX)
+                .Select(gesture => gesture.KeyGesture?.Key),
+            Is.EqualTo(new[] { Key.Delete, Key.Back })
+        );
+        Assert.That(
+            entry
+                .KeyGestures.Where(gesture => gesture.Platform == OSPlatform.Windows)
+                .Select(gesture => gesture.KeyGesture?.Key),
+            Is.EqualTo(new[] { Key.Delete })
+        );
     }
 
     [AvaloniaTest]
@@ -73,7 +88,8 @@ public class NodeGraphInputTests
         using GraphSession session = await GraphSession.CreateAsync(attachToScene: true);
         var history = ((EditViewModel)session.Model.EditorContext).HistoryManager;
         int before = history.UndoCount;
-        foreach (GraphNodeViewModel node in session.Model.Nodes) node.IsSelected.Value = true;
+        foreach (GraphNodeViewModel node in session.Model.Nodes)
+            node.IsSelected.Value = true;
 
         var previous = AppHelper.GetContextCommandManager;
         ContextCommandManager keymap = CreateDeleteKeymap();
@@ -100,7 +116,8 @@ public class NodeGraphInputTests
     public async Task Delete_and_backspace_edit_text_when_a_node_input_has_focus(Key key, string expectedText)
     {
         using GraphSession session = await GraphSession.CreateAsync();
-        foreach (GraphNodeViewModel node in session.Model.Nodes) node.IsSelected.Value = true;
+        foreach (GraphNodeViewModel node in session.Model.Nodes)
+            node.IsSelected.Value = true;
         TextBox input = session.View.GetVisualDescendants().OfType<TextBox>().Single();
         Assert.That(input.Focus(), Is.True);
         input.Text = "123";
@@ -126,13 +143,21 @@ public class NodeGraphInputTests
 
     private static ContextCommandManager CreateDeleteKeymap()
     {
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore([], persist: false),
+            new NotificationService()
+        );
         manager.Register(NodeGraphTabExtension.Instance);
         if (!OperatingSystem.IsMacOS())
         {
             // Exercise the macOS chord through the same input path on other test hosts.
             var entry = manager.GetDefinitions<NodeGraphTabExtension>().Single();
-            manager.ChangeKeyGesture(entry, new KeyGesture(Key.Back), ContextCommandManager.CurrentPlatform, gestureIndex: 1);
+            manager.ChangeKeyGesture(
+                entry,
+                new KeyGesture(Key.Back),
+                ContextCommandManager.CurrentPlatform,
+                gestureIndex: 1
+            );
         }
         return manager;
     }
@@ -143,7 +168,11 @@ public class NodeGraphInputTests
     [TestCase(Key.Add, RawInputModifiers.None, "+")]
     [TestCase(Key.OemMinus, RawInputModifiers.None, "-")]
     [TestCase(Key.Subtract, RawInputModifiers.None, "-")]
-    public async Task Typing_in_a_node_does_not_invoke_graph_shortcuts(Key key, RawInputModifiers modifiers, string text)
+    public async Task Typing_in_a_node_does_not_invoke_graph_shortcuts(
+        Key key,
+        RawInputModifiers modifiers,
+        string text
+    )
     {
         using GraphSession session = await GraphSession.CreateAsync();
         TextBox input = session.View.GetVisualDescendants().OfType<TextBox>().Single();
@@ -154,7 +183,11 @@ public class NodeGraphInputTests
         KeyEventArgs args = session.PressKey(key, modifiers, text);
         Assert.Multiple(() =>
         {
-            Assert.That(args.Handled, Is.False, "The native input method must still be allowed to deliver the character.");
+            Assert.That(
+                args.Handled,
+                Is.False,
+                "The native input method must still be allowed to deliver the character."
+            );
             Assert.That(session.Zoom.Matrix, Is.EqualTo(before));
         });
         session.Window.KeyTextInput(text);
@@ -175,7 +208,12 @@ public class NodeGraphInputTests
     public async Task Custom_text_input_descendants_do_not_invoke_graph_shortcuts()
     {
         using GraphSession session = await GraphSession.CreateAsync();
-        var input = new Border { Focusable = true, Width = 100, Height = 30 };
+        var input = new Border
+        {
+            Focusable = true,
+            Width = 100,
+            Height = 30,
+        };
         var editor = new Border { Child = input };
         ContextCommandInput.SetIsTextInput(editor, true);
         session.Canvas.Children.Add(editor);
@@ -192,7 +230,9 @@ public class NodeGraphInputTests
         using GraphSession session = await GraphSession.CreateAsync(_ => false);
         var expression = session.Model.Nodes.Select(node => node.GraphNode).OfType<ExpressionNode>().Single();
         expression.EditorSize.Value = new NodeEditorSize(CodeEditorHeight: 160);
-        expression.Expression.Property!.SetValue(string.Join('\n', Enumerable.Range(1, 30).Select(line => $"// Line {line:00}")) + "\n1");
+        expression.Expression.Property!.SetValue(
+            string.Join('\n', Enumerable.Range(1, 30).Select(line => $"// Line {line:00}")) + "\n1"
+        );
         HeadlessTestHelpers.Render(3);
 
         TextBox input = session.View.GetVisualDescendants().OfType<TextBox>().Single();
@@ -226,7 +266,9 @@ public class NodeGraphInputTests
         using GraphSession session = await GraphSession.CreateAsync(_ => true);
         var expression = session.Model.Nodes.Select(node => node.GraphNode).OfType<ExpressionNode>().Single();
         expression.EditorSize.Value = new NodeEditorSize(CodeEditorHeight: 160);
-        expression.Expression.Property!.SetValue(string.Join('\n', Enumerable.Range(1, 30).Select(line => $"// Line {line:00}")) + "\n1");
+        expression.Expression.Property!.SetValue(
+            string.Join('\n', Enumerable.Range(1, 30).Select(line => $"// Line {line:00}")) + "\n1"
+        );
         HeadlessTestHelpers.Render(3);
         TextBox input = session.View.GetVisualDescendants().OfType<TextBox>().Single();
         ScrollViewer scroll = input.GetVisualDescendants().OfType<ScrollViewer>().Single();
@@ -272,7 +314,15 @@ public class NodeGraphInputTests
         session.Zoom.SetMatrix(new Matrix(scale, 0, 0, scale, 45, 30), true);
         foreach (RawInputModifiers modifiers in new[] { RawInputModifiers.None, RawInputModifiers.Shift })
         {
-            foreach (Vector delta in new[] { new Vector(0, -1), new Vector(-1, 0), new Vector(-0.4, -0.7), new Vector(0.25, 0.5) })
+            foreach (
+                Vector delta in new[]
+                {
+                    new Vector(0, -1),
+                    new Vector(-1, 0),
+                    new Vector(-0.4, -0.7),
+                    new Vector(0.25, 0.5),
+                }
+            )
             {
                 session.Zoom.SetMatrix(new Matrix(scale, 0, 0, scale, 45, 30), true);
                 Point point = new(100, 80);
@@ -314,13 +364,16 @@ public class NodeGraphInputTests
     [AvaloniaTest]
     public async Task Command_scroll_keeps_zoom_anchored_to_pointer()
     {
-        using GraphSession session = await GraphSession.CreateAsync(
-            _ => throw new AssertionException("Command zoom must not depend on the input device."));
+        using GraphSession session = await GraphSession.CreateAsync(_ =>
+            throw new AssertionException("Command zoom must not depend on the input device.")
+        );
         session.Zoom.SetMatrix(new Matrix(1.5, 0, 0, 1.5, 45, 30), true);
         session.Zoom.EnableAnimations = true;
         Point anchor = session.Window.TranslatePoint(session.ScrollPosition, session.Canvas)!.Value;
-        RawInputModifiers modifier = KeyGestureHelper.GetCommandModifier() == KeyModifiers.Meta
-            ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        RawInputModifiers modifier =
+            KeyGestureHelper.GetCommandModifier() == KeyModifiers.Meta
+                ? RawInputModifiers.Meta
+                : RawInputModifiers.Control;
         session.Scroll(new Vector(0, 1), modifier);
         Assert.That(session.Zoom.ZoomX, Is.EqualTo(1.8).Within(0.0001));
         session.AssertRenderedPoint(anchor, session.ScrollPosition);
@@ -340,8 +393,17 @@ public class NodeGraphInputTests
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         foreach (double delta in new[] { 0.2, -0.1, 0.001 })
         {
-            var args = new PointerDeltaEventArgs(InputElement.PointerTouchPadGestureMagnifyEvent,
-                session.Canvas, pointer, session.Window, position, 1, default, KeyModifiers.None, new Vector(delta, delta));
+            var args = new PointerDeltaEventArgs(
+                InputElement.PointerTouchPadGestureMagnifyEvent,
+                session.Canvas,
+                pointer,
+                session.Window,
+                position,
+                1,
+                default,
+                KeyModifiers.None,
+                new Vector(delta, delta)
+            );
             session.Canvas.RaiseEvent(args);
             scale *= 1 + delta;
             Assert.Multiple(() =>
@@ -360,11 +422,14 @@ public class NodeGraphInputTests
     {
         int registrations = 0;
         int removals = 0;
-        var view = new NodeGraphView(_ => false, _ =>
-        {
-            registrations++;
-            return System.Reactive.Disposables.Disposable.Create(() => removals++);
-        });
+        var view = new NodeGraphView(
+            _ => false,
+            _ =>
+            {
+                registrations++;
+                return System.Reactive.Disposables.Disposable.Create(() => removals++);
+            }
+        );
         var first = new Window { Content = view };
         var second = new Window();
         try
@@ -394,7 +459,13 @@ public class NodeGraphInputTests
             Model = model;
             View = detector is null ? new NodeGraphView() : new NodeGraphView(detector);
             View.DataContext = model;
-            Window = new Window { Content = View, Width = 640, Height = 360, RequestedThemeVariant = ThemeVariant.Dark };
+            Window = new Window
+            {
+                Content = View,
+                Width = 640,
+                Height = 360,
+                RequestedThemeVariant = ThemeVariant.Dark,
+            };
             Window.Show();
             HeadlessTestHelpers.Render(3);
             Zoom = View.FindControl<ZoomBorder>("zoomBorder")!;
@@ -408,7 +479,10 @@ public class NodeGraphInputTests
         public Canvas Canvas { get; }
         public Point ScrollPosition => new(Window.ClientSize.Width - 30, Window.ClientSize.Height - 30);
 
-        public static async Task<GraphSession> CreateAsync(Func<PointerWheelEventArgs, bool>? detector = null, bool attachToScene = false)
+        public static async Task<GraphSession> CreateAsync(
+            Func<PointerWheelEventArgs, bool>? detector = null,
+            bool attachToScene = false
+        )
         {
             (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("node-input");
             var expression = new ExpressionNode { Position = { Value = (24, 24) } };
@@ -418,15 +492,23 @@ public class NodeGraphInputTests
             graph.Nodes.AddRange([expression, output]);
             graph.Connect(output.InputPort, expression.Output);
             if (attachToScene)
-                await TestShell.AddElementAsync(editor, () => new NodeGraphDrawable { Model = { Value = graph } },
-                    MediaTime.Zero, MediaTime.FromSeconds(2));
+                await TestShell.AddElementAsync(
+                    editor,
+                    () => new NodeGraphDrawable { Model = { Value = graph } },
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(2)
+                );
             return new GraphSession(new NodeGraphViewModel(graph, editor), detector);
         }
 
-        public void Scroll(Vector delta, RawInputModifiers modifiers = RawInputModifiers.None)
-            => Window.MouseWheel(ScrollPosition, delta, modifiers);
+        public void Scroll(Vector delta, RawInputModifiers modifiers = RawInputModifiers.None) =>
+            Window.MouseWheel(ScrollPosition, delta, modifiers);
 
-        public KeyEventArgs PressKey(Key key, RawInputModifiers modifiers = RawInputModifiers.None, string? symbol = null)
+        public KeyEventArgs PressKey(
+            Key key,
+            RawInputModifiers modifiers = RawInputModifiers.None,
+            string? symbol = null
+        )
         {
             KeyEventArgs? received = null;
             void Observe(object? sender, KeyEventArgs args) => received = args;

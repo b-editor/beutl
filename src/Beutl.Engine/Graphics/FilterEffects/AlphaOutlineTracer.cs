@@ -81,8 +81,22 @@ public static class AlphaOutlineTracer
     // 2 bottom-right and 1 bottom-left. Two entries means two pieces.
     private static readonly int[][] s_entries =
     [
-        [], [Left], [Bottom], [Left], [Right], [Left, Right], [Bottom], [Left],
-        [Top], [Top], [Top, Bottom], [Top], [Right], [Right], [Bottom], [],
+        [],
+        [Left],
+        [Bottom],
+        [Left],
+        [Right],
+        [Left, Right],
+        [Bottom],
+        [Left],
+        [Top],
+        [Top],
+        [Top, Bottom],
+        [Top],
+        [Right],
+        [Right],
+        [Bottom],
+        [],
     ];
 
     /// <summary>Traces the outlines of the content in a bitmap's alpha.</summary>
@@ -219,7 +233,13 @@ public static class AlphaOutlineTracer
     }
 
     private static byte EdgeLevel(
-        int alpha, int x, int width, ReadOnlySpan<byte> above, ReadOnlySpan<byte> row, ReadOnlySpan<byte> below)
+        int alpha,
+        int x,
+        int width,
+        ReadOnlySpan<byte> above,
+        ReadOnlySpan<byte> row,
+        ReadOnlySpan<byte> below
+    )
     {
         int min = 255;
         int max = 0;
@@ -245,8 +265,10 @@ public static class AlphaOutlineTracer
 
         static void Include(int value, ref int min, ref int max)
         {
-            if (value < min) min = value;
-            if (value > max) max = value;
+            if (value < min)
+                min = value;
+            if (value > max)
+                max = value;
         }
     }
 
@@ -305,7 +327,11 @@ public static class AlphaOutlineTracer
     // Douglas-Peucker on a closed contour, returning the indices it keeps in order. It runs between the anchors,
     // or else between the leftmost point and the point farthest from it, which any simplification keeps.
     private static PooledList<int> Simplify(
-        List<Vector2> points, float tolerance, scoped ReadOnlySpan<int> splits, ContourBuffers buffers)
+        List<Vector2> points,
+        float tolerance,
+        scoped ReadOnlySpan<int> splits,
+        ContourBuffers buffers
+    )
     {
         int count = points.Count;
         Span<int> endpoints = stackalloc int[2];
@@ -314,8 +340,7 @@ public static class AlphaOutlineTracer
             int first = 0;
             for (int k = 1; k < count; k++)
             {
-                if (points[k].X < points[first].X
-                    || (points[k].X == points[first].X && points[k].Y < points[first].Y))
+                if (points[k].X < points[first].X || (points[k].X == points[first].X && points[k].Y < points[first].Y))
                 {
                     first = k;
                 }
@@ -472,7 +497,12 @@ public static class AlphaOutlineTracer
 
     // The corner between two sides of the coarse outline, given as its segment indices, which may run past its end.
     private static (int First, Vector2 Point)? TryCorner(
-        List<Vector2> points, PooledList<int> coarse, int inSide, int outSide, Span<PointMark> marks)
+        List<Vector2> points,
+        PooledList<int> coarse,
+        int inSide,
+        int outSide,
+        Span<PointMark> marks
+    )
     {
         int count = points.Count;
         int sides = coarse.Count;
@@ -489,8 +519,10 @@ public static class AlphaOutlineTracer
         float sine = Cross(inDirection, outDirection);
         Vector2 corner = inPoint + Cross(outPoint - inPoint, outDirection) / sine * inDirection;
         // The sides must meet ahead of where the in-side ends and behind where the out-side starts.
-        if (Vector2.Dot(corner - points[inEnd], inDirection) < -CornerOvershoot
-            || Vector2.Dot(points[outStart] - corner, outDirection) < -CornerOvershoot)
+        if (
+            Vector2.Dot(corner - points[inEnd], inDirection) < -CornerOvershoot
+            || Vector2.Dot(points[outStart] - corner, outDirection) < -CornerOvershoot
+        )
         {
             return null;
         }
@@ -518,11 +550,16 @@ public static class AlphaOutlineTracer
         {
             int index = Wrap(inEnd + k);
             Vector2 offset = points[index] - corner;
-            bool fits = offset.Length() <= reach
-                        || (MathF.Abs(Cross(offset, inDirection)) <= CornerSideTolerance
-                            && Vector2.Dot(offset, inDirection) <= CornerOvershoot)
-                        || (MathF.Abs(Cross(offset, outDirection)) <= CornerSideTolerance
-                            && Vector2.Dot(offset, outDirection) >= -CornerOvershoot);
+            bool fits =
+                offset.Length() <= reach
+                || (
+                    MathF.Abs(Cross(offset, inDirection)) <= CornerSideTolerance
+                    && Vector2.Dot(offset, inDirection) <= CornerOvershoot
+                )
+                || (
+                    MathF.Abs(Cross(offset, outDirection)) <= CornerSideTolerance
+                    && Vector2.Dot(offset, outDirection) >= -CornerOvershoot
+                );
             if (marks[index] == PointMark.Remove || !fits)
                 return null;
         }
@@ -532,7 +569,8 @@ public static class AlphaOutlineTracer
         for (int k = first; k < last; k++)
         {
             float distance = MathF.Sqrt(
-                SegmentDistanceSquared(corner, points[Wrap(inEnd + k)], points[Wrap(inEnd + k + 1)]));
+                SegmentDistanceSquared(corner, points[Wrap(inEnd + k)], points[Wrap(inEnd + k + 1)])
+            );
             closest = MathF.Min(closest, distance);
         }
 
@@ -550,7 +588,12 @@ public static class AlphaOutlineTracer
     // side in two: then the side is fitted whole from a fifth of the way in from the corner, since a sharp corner's
     // position rests on its sides' directions, the more so the sharper it is. Returns a point on the line and its
     // direction from start to end.
-    private static (Vector2 Point, Vector2 Direction) FitSide(List<Vector2> points, int start, int end, bool cornerAtEnd)
+    private static (Vector2 Point, Vector2 Direction) FitSide(
+        List<Vector2> points,
+        int start,
+        int end,
+        bool cornerAtEnd
+    )
     {
         int count = points.Count;
         int length = ((end - start) % count + count) % count;
@@ -605,7 +648,11 @@ public static class AlphaOutlineTracer
     // cancel away.
     private struct LineFit
     {
-        private double _x, _y, _xx, _xy, _yy;
+        private double _x,
+            _y,
+            _xx,
+            _xy,
+            _yy;
 
         public int Count { get; private set; }
 
@@ -635,7 +682,12 @@ public static class AlphaOutlineTracer
 
     private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
 
-    private enum PointMark : byte { None, Keep, Remove }
+    private enum PointMark : byte
+    {
+        None,
+        Keep,
+        Remove,
+    }
 
     // The coarse and final simplifications and the corner pass run in sequence on each contour.
     private sealed class ContourBuffers : IDisposable
@@ -671,9 +723,9 @@ public static class AlphaOutlineTracer
         {
             int k = j * columns + i;
             return (levels[k] > Level ? 8 : 0)
-                   | (levels[k + 1] > Level ? 4 : 0)
-                   | (levels[k + columns + 1] > Level ? 2 : 0)
-                   | (levels[k + columns] > Level ? 1 : 0);
+                | (levels[k + 1] > Level ? 4 : 0)
+                | (levels[k + columns + 1] > Level ? 2 : 0)
+                | (levels[k + columns] > Level ? 1 : 0);
         }
 
         public int Edge(int i, int j, int side)

@@ -21,7 +21,8 @@ public class PackageUpdateAvailabilityTests
     public void IsAvailable_RequiresInstalledPackageAndNewerValidVersion(
         string? releaseVersion,
         string? installedVersion,
-        bool expected)
+        bool expected
+    )
     {
         Release? release = releaseVersion is null ? null : _store.CreateRelease(releaseVersion);
         NuGetVersion? installed = installedVersion is null ? null : NuGetVersion.Parse(installedVersion);

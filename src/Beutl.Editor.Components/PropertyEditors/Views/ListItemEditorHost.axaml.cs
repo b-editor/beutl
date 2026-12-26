@@ -8,8 +8,10 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 public partial class ListItemEditorHost : UserControl, IListItemEditor, IListItemEditorHeader
 {
-    public static readonly StyledProperty<object?> MenuContentProperty =
-        AvaloniaProperty.Register<ListItemEditorHost, object?>(nameof(MenuContent));
+    public static readonly StyledProperty<object?> MenuContentProperty = AvaloniaProperty.Register<
+        ListItemEditorHost,
+        object?
+    >(nameof(MenuContent));
 
     private bool _headerOverridden;
     private INotifyPropertyChanged? _observedHeaderContext;
@@ -90,8 +92,7 @@ public partial class ListItemEditorHost : UserControl, IListItemEditor, IListIte
 
     private void OnHeaderContextPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!_headerOverridden
-            && (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == "Header"))
+        if (!_headerOverridden && (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == "Header"))
         {
             headerText.Text = GetDataContextHeader();
         }

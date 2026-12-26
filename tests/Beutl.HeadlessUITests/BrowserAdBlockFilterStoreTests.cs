@@ -23,7 +23,8 @@ public class BrowserAdBlockFilterStoreTests
         {
             var store = new BrowserAdBlockFilterStore(path, client);
             await store.UpdateAsync([OriginalUrl], CancellationToken.None);
-            if (restart) store = new BrowserAdBlockFilterStore(path, client);
+            if (restart)
+                store = new BrowserAdBlockFilterStore(path, client);
             BrowserAdBlockRules selected = await store.GetAsync([SelectedUrl]);
             Assert.That(handler.Requests, Is.EqualTo(new[] { OriginalUrl, SelectedUrl }));
             AssertSelectedRules(selected);
@@ -32,7 +33,11 @@ public class BrowserAdBlockFilterStoreTests
             Assert.That(await store.GetAsync([SelectedUrl]), Is.SameAs(selected));
             Assert.That(handler.Requests, Has.Count.EqualTo(2));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [TestCase(false)]
@@ -49,15 +54,22 @@ public class BrowserAdBlockFilterStoreTests
             await store.UpdateAsync([OriginalUrl], CancellationToken.None);
             string originalCache = await File.ReadAllTextAsync(path);
             handler.FailSelected = true;
-            await Assert.ThrowsAsync<HttpRequestException>(() => store.UpdateAsync([SelectedUrl], CancellationToken.None));
+            await Assert.ThrowsAsync<HttpRequestException>(() =>
+                store.UpdateAsync([SelectedUrl], CancellationToken.None)
+            );
             Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo(originalCache));
-            if (restart) store = new BrowserAdBlockFilterStore(path, client);
+            if (restart)
+                store = new BrowserAdBlockFilterStore(path, client);
             handler.FailSelected = false;
             var rules = await store.GetAsync([SelectedUrl]);
             Assert.That(handler.Requests, Is.EqualTo(new[] { OriginalUrl, SelectedUrl, SelectedUrl }));
             AssertSelectedRules(rules);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [TestCase(false)]
@@ -66,9 +78,14 @@ public class BrowserAdBlockFilterStoreTests
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         string path = Path.Combine(root, "filters.json");
-        TimeSpan age = BrowserAdBlockFilterStore.AutoUpdateInterval + (stale ? TimeSpan.FromHours(1) : -TimeSpan.FromHours(1));
-        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl],
-            "[Adblock Plus 2.0]\n||original-ad.test^", DateTimeOffset.UtcNow - age);
+        TimeSpan age =
+            BrowserAdBlockFilterStore.AutoUpdateInterval + (stale ? TimeSpan.FromHours(1) : -TimeSpan.FromHours(1));
+        await BrowserAdBlockTestRules.SeedCacheAsync(
+            path,
+            [OriginalUrl],
+            "[Adblock Plus 2.0]\n||original-ad.test^",
+            DateTimeOffset.UtcNow - age
+        );
         using var handler = new ResponseHandler();
         using var client = new HttpClient(handler);
         try
@@ -77,10 +94,16 @@ public class BrowserAdBlockFilterStoreTests
             var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             int changes = 0;
             // The cold load publishes the cache once; a stale one is published again by its refresh.
-            store.Changed += () => { if (Interlocked.Increment(ref changes) == 2) refreshed.TrySetResult(); };
+            store.Changed += () =>
+            {
+                if (Interlocked.Increment(ref changes) == 2)
+                    refreshed.TrySetResult();
+            };
             BrowserAdBlockRules cached = await store.GetAsync([OriginalUrl]).WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.That(cached.ToWebKitJson(), Is.EqualTo(
-                BrowserAdBlockRules.Parse("[Adblock Plus 2.0]\n||original-ad.test^").ToWebKitJson()));
+            Assert.That(
+                cached.ToWebKitJson(),
+                Is.EqualTo(BrowserAdBlockRules.Parse("[Adblock Plus 2.0]\n||original-ad.test^").ToWebKitJson())
+            );
             if (stale)
             {
                 await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -95,7 +118,11 @@ public class BrowserAdBlockFilterStoreTests
                 Assert.That(store.Current, Is.SameAs(cached));
             }
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -104,8 +131,12 @@ public class BrowserAdBlockFilterStoreTests
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         string path = Path.Combine(root, "filters.json");
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
-        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl],
-            "[Adblock Plus 2.0]\n||original-ad.test^", time.GetUtcNow() - BrowserAdBlockFilterStore.AutoUpdateInterval + TimeSpan.FromHours(1));
+        await BrowserAdBlockTestRules.SeedCacheAsync(
+            path,
+            [OriginalUrl],
+            "[Adblock Plus 2.0]\n||original-ad.test^",
+            time.GetUtcNow() - BrowserAdBlockFilterStore.AutoUpdateInterval + TimeSpan.FromHours(1)
+        );
         using var handler = new ResponseHandler();
         using var client = new HttpClient(handler);
         try
@@ -117,8 +148,10 @@ public class BrowserAdBlockFilterStoreTests
             store.Changed += () =>
             {
                 int change = Interlocked.Increment(ref changes);
-                if (change == 2) second.TrySetResult();
-                if (change == 3) third.TrySetResult();
+                if (change == 2)
+                    second.TrySetResult();
+                if (change == 3)
+                    third.TrySetResult();
             };
             BrowserAdBlockRules cached = await store.GetAsync([OriginalUrl]).WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(handler.Requests, Is.Empty);
@@ -135,7 +168,11 @@ public class BrowserAdBlockFilterStoreTests
             await third.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(handler.Requests, Is.EqualTo(new[] { OriginalUrl, OriginalUrl }));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [Test]
@@ -145,8 +182,12 @@ public class BrowserAdBlockFilterStoreTests
         string path = Path.Combine(root, "filters.json");
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
         // A backward clock correction, or another instance's faster clock on a shared home.
-        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl],
-            "[Adblock Plus 2.0]\n||original-ad.test^", time.GetUtcNow() + TimeSpan.FromHours(1));
+        await BrowserAdBlockTestRules.SeedCacheAsync(
+            path,
+            [OriginalUrl],
+            "[Adblock Plus 2.0]\n||original-ad.test^",
+            time.GetUtcNow() + TimeSpan.FromHours(1)
+        );
         using var handler = new ResponseHandler();
         using var client = new HttpClient(handler);
         try
@@ -154,13 +195,21 @@ public class BrowserAdBlockFilterStoreTests
             var store = new BrowserAdBlockFilterStore(path, client, timeProvider: time);
             var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             int changes = 0;
-            store.Changed += () => { if (Interlocked.Increment(ref changes) == 2) refreshed.TrySetResult(); };
+            store.Changed += () =>
+            {
+                if (Interlocked.Increment(ref changes) == 2)
+                    refreshed.TrySetResult();
+            };
             await store.GetAsync([OriginalUrl]).WaitAsync(TimeSpan.FromSeconds(10));
             await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(handler.Requests, Is.EqualTo(new[] { OriginalUrl }));
             Assert.That(store.UpdatedAt, Is.EqualTo(time.GetUtcNow()));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     private static void AssertSelectedRules(BrowserAdBlockRules rules)
@@ -174,16 +223,23 @@ public class BrowserAdBlockFilterStoreTests
     {
         internal List<string> Requests { get; } = [];
         internal bool FailSelected;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             string url = request.RequestUri!.AbsoluteUri;
             Requests.Add(url);
-            if (FailSelected && url == SelectedUrl) throw new HttpRequestException("Subscription unavailable.");
+            if (FailSelected && url == SelectedUrl)
+                throw new HttpRequestException("Subscription unavailable.");
             string domain = url == SelectedUrl ? "selected-ad.test" : "original-ad.test";
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("[Adblock Plus 2.0]\n||" + domain + "^")
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[Adblock Plus 2.0]\n||" + domain + "^"),
+                }
+            );
         }
     }
 }

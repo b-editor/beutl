@@ -81,10 +81,13 @@ internal static class TypeFormat
         }
         // The tokenizer/parser index freely and throw on ill-formed names (e.g. "x" from a
         // hand-edited file); every caller already treats null as "unknown type".
-        catch (Exception ex) when (ex is IndexOutOfRangeException
-                                       or ArgumentOutOfRangeException
-                                       or ArgumentException
-                                       or InvalidOperationException)
+        catch (Exception ex)
+            when (ex
+                    is IndexOutOfRangeException
+                        or ArgumentOutOfRangeException
+                        or ArgumentException
+                        or InvalidOperationException
+            )
         {
             return null;
         }
@@ -121,8 +124,10 @@ internal static class TypeFormat
         var names = new List<FormerTypeName>(attributes.Length);
         foreach (FormerPersistedNameAttribute attribute in attributes.OfType<FormerPersistedNameAttribute>())
         {
-            if (!string.IsNullOrWhiteSpace(attribute.Name)
-                && TypeNameParser.ParseFormerName(attribute.Name, aritySuffix) is { } name)
+            if (
+                !string.IsNullOrWhiteSpace(attribute.Name)
+                && TypeNameParser.ParseFormerName(attribute.Name, aritySuffix) is { } name
+            )
             {
                 names.Add(name);
             }
@@ -131,7 +136,8 @@ internal static class TypeFormat
                 Logger.LogWarning(
                     "The former persisted name '{Name}' of {Type} is not written as [Assembly]Namespace:Type, so it is ignored.",
                     attribute.Name,
-                    type);
+                    type
+                );
             }
         }
 
@@ -255,8 +261,10 @@ internal static class TypeFormat
     private static void ScanAssembly(Assembly assembly, Assembly core, string? coreName)
     {
         // Only an assembly that references Beutl.Core can apply the attribute.
-        if (assembly.IsDynamic
-            || (assembly != core && !assembly.GetReferencedAssemblies().Any(name => name.Name == coreName)))
+        if (
+            assembly.IsDynamic
+            || (assembly != core && !assembly.GetReferencedAssemblies().Any(name => name.Name == coreName))
+        )
         {
             return;
         }
@@ -277,7 +285,8 @@ internal static class TypeFormat
                         "Ignoring the former persisted name {Name} of {Type}: {Other} gives it too.",
                         key,
                         type,
-                        s_aliases[key]);
+                        s_aliases[key]
+                    );
                 }
             }
         }

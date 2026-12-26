@@ -10,8 +10,8 @@ namespace Beutl.Pages.SettingsPages;
 // confirmation of an import in the section.
 public partial class SettingsSyncSection
 {
-    private static FilePickerFileType SettingsFileType
-        => new(SettingsStrings.SettingsSync_FileType)
+    private static FilePickerFileType SettingsFileType =>
+        new(SettingsStrings.SettingsSync_FileType)
         {
             Patterns = ["*.json"],
             MimeTypes = ["application/json"],
@@ -36,12 +36,14 @@ public partial class SettingsSyncSection
         if (ViewModel is not { } viewModel || TopLevel.GetTopLevel(this) is not { } topLevel)
             return;
 
-        using IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            SuggestedFileName = SettingsSyncSectionViewModel.ExportFileName(DateTimeOffset.Now),
-            DefaultExtension = "json",
-            FileTypeChoices = [SettingsFileType],
-        });
+        using IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(
+            new FilePickerSaveOptions
+            {
+                SuggestedFileName = SettingsSyncSectionViewModel.ExportFileName(DateTimeOffset.Now),
+                DefaultExtension = "json",
+                FileTypeChoices = [SettingsFileType],
+            }
+        );
         if (file is not null)
             await viewModel.ExportAsync(file.OpenWriteAsync, file.Name);
     }
@@ -51,11 +53,9 @@ public partial class SettingsSyncSection
         if (ViewModel is not { } viewModel || TopLevel.GetTopLevel(this) is not { } topLevel)
             return;
 
-        IReadOnlyList<IStorageFile> files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            AllowMultiple = false,
-            FileTypeFilter = [SettingsFileType],
-        });
+        IReadOnlyList<IStorageFile> files = await topLevel.StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [SettingsFileType] }
+        );
         try
         {
             // The file is only read here. Its values are taken after the confirmation in the section.

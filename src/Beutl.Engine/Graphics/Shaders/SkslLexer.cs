@@ -36,10 +36,7 @@ internal static class SkslLexer
             if (char.IsDigit(c) || c == '.' && i + 1 < source.Length && char.IsDigit(source[i + 1]))
             {
                 int start = i;
-                if (c == '0'
-                    && i + 2 < source.Length
-                    && source[i + 1] is 'x' or 'X'
-                    && Uri.IsHexDigit(source[i + 2]))
+                if (c == '0' && i + 2 < source.Length && source[i + 1] is 'x' or 'X' && Uri.IsHexDigit(source[i + 2]))
                 {
                     i += 2;
                     while (i + 1 < source.Length && Uri.IsHexDigit(source[i + 1]))
@@ -77,8 +74,9 @@ internal static class SkslLexer
                 if (i + 1 < source.Length && source[i + 1] is 'f' or 'F' or 'h' or 'H' or 'u' or 'U')
                     i++;
 
-                tokens.Add(new SkslToken(
-                    source[start..(i + 1)], false, braceDepth, parenthesisDepth, start, i + 1 - start));
+                tokens.Add(
+                    new SkslToken(source[start..(i + 1)], false, braceDepth, parenthesisDepth, start, i + 1 - start)
+                );
                 continue;
             }
 
@@ -87,8 +85,9 @@ internal static class SkslLexer
                 int start = i;
                 while (i + 1 < source.Length && (char.IsLetterOrDigit(source[i + 1]) || source[i + 1] == '_'))
                     i++;
-                tokens.Add(new SkslToken(
-                    source[start..(i + 1)], true, braceDepth, parenthesisDepth, start, i + 1 - start));
+                tokens.Add(
+                    new SkslToken(source[start..(i + 1)], true, braceDepth, parenthesisDepth, start, i + 1 - start)
+                );
                 continue;
             }
 

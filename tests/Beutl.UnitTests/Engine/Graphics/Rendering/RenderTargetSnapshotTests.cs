@@ -4,7 +4,6 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Media;
 using Beutl.UnitTests.Engine.Graphics.Backend;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering;
@@ -62,7 +61,11 @@ public class RenderTargetSnapshotTests
             }
 
             target.SnapshotInto(scratch);
-            Assert.That(IsWhite(scratch, 16, 16), Is.False, "reused snapshot should be overwritten with the new surface");
+            Assert.That(
+                IsWhite(scratch, 16, 16),
+                Is.False,
+                "reused snapshot should be overwritten with the new surface"
+            );
         });
     }
 
@@ -81,13 +84,29 @@ public class RenderTargetSnapshotTests
 
     // Each destination differs from the surface's RgbaF16, Premul, linear-sRGB format in one property only, so
     // each case isolates one branch of the validation.
-    [TestCase(BitmapColorType.RgbaF16, BitmapAlphaType.Premul, false, TestName = "SnapshotIntoDestination_ColorSpaceMismatch_Throws")]
-    [TestCase(BitmapColorType.RgbaF16, BitmapAlphaType.Unpremul, true, TestName = "SnapshotIntoDestination_AlphaTypeMismatch_Throws")]
-    [TestCase(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, true, TestName = "SnapshotIntoDestination_ColorTypeMismatch_Throws")]
+    [TestCase(
+        BitmapColorType.RgbaF16,
+        BitmapAlphaType.Premul,
+        false,
+        TestName = "SnapshotIntoDestination_ColorSpaceMismatch_Throws"
+    )]
+    [TestCase(
+        BitmapColorType.RgbaF16,
+        BitmapAlphaType.Unpremul,
+        true,
+        TestName = "SnapshotIntoDestination_AlphaTypeMismatch_Throws"
+    )]
+    [TestCase(
+        BitmapColorType.Bgra8888,
+        BitmapAlphaType.Premul,
+        true,
+        TestName = "SnapshotIntoDestination_ColorTypeMismatch_Throws"
+    )]
     public void SnapshotIntoDestination_FormatMismatch_Throws(
         BitmapColorType colorType,
         BitmapAlphaType alphaType,
-        bool linearColorSpace)
+        bool linearColorSpace
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -98,7 +117,8 @@ public class RenderTargetSnapshotTests
                 48,
                 colorType,
                 alphaType,
-                linearColorSpace ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb);
+                linearColorSpace ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb
+            );
 
             Assert.Throws<ArgumentException>(() => target.SnapshotInto(wrongFormat));
         });
@@ -191,7 +211,13 @@ public class RenderTargetSnapshotTests
     {
         using Bitmap content = NewScratch(40, 24);
         IRenderer renderer = new FakeSnapshotRenderer(content);
-        using var wrongFormat = new Bitmap(40, 24, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        using var wrongFormat = new Bitmap(
+            40,
+            24,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.Srgb
+        );
 
         Assert.Throws<ArgumentException>(() => renderer.SnapshotInto(wrongFormat));
     }
@@ -203,8 +229,11 @@ public class RenderTargetSnapshotTests
         Assert.That(actual.Height, Is.EqualTo(expected.Height));
         for (int y = 0; y < expected.Height; y++)
         {
-            Assert.That(actual.GetRow(y).SequenceEqual(expected.GetRow(y)), Is.True,
-                $"row {y} differs between {paths}");
+            Assert.That(
+                actual.GetRow(y).SequenceEqual(expected.GetRow(y)),
+                Is.True,
+                $"row {y} differs between {paths}"
+            );
         }
     }
 

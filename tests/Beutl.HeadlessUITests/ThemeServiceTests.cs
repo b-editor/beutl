@@ -53,7 +53,11 @@ public class ThemeServiceTests
         Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
 
         var broken = new ThemeDescriptor(
-            "test.brokenstartup", "Broken", ThemeVariant.Light, new Uri("avares://NoSuchAssembly/Missing.axaml"));
+            "test.brokenstartup",
+            "Broken",
+            ThemeVariant.Light,
+            new Uri("avares://NoSuchAssembly/Missing.axaml")
+        );
         ThemeRegistry.Register(broken);
         scope.Config.Theme.Value = "test.brokenstartup";
 
@@ -81,7 +85,12 @@ public class ThemeServiceTests
 
         ThemeRegistry.Register(
             new ThemeDescriptor(
-                "test.evicted", "Broken", ThemeVariant.Light, new Uri("avares://NoSuchAssembly/Missing.axaml")));
+                "test.evicted",
+                "Broken",
+                ThemeVariant.Light,
+                new Uri("avares://NoSuchAssembly/Missing.axaml")
+            )
+        );
         Dispatcher.UIThread.RunJobs();
 
         Assert.Multiple(() =>
@@ -99,7 +108,11 @@ public class ThemeServiceTests
         Dispatcher.UIThread.RunJobs();
 
         var broken = new ThemeDescriptor(
-            "test.broken2", "Broken", ThemeVariant.Light, new Uri("avares://NoSuchAssembly/Missing.axaml"));
+            "test.broken2",
+            "Broken",
+            ThemeVariant.Light,
+            new Uri("avares://NoSuchAssembly/Missing.axaml")
+        );
         ThemeRegistry.Register(broken);
 
         scope.Config.Theme.Value = "test.broken2";
@@ -152,10 +165,16 @@ public class ThemeServiceTests
         var second = new RecordingThemeExtension("test.reload", "Reload");
         Assert.Multiple(() =>
         {
-            Assert.That(second.GetThemeDescriptor(), Is.EqualTo(first.GetThemeDescriptor()),
-                "precondition: the descriptors are equal-valued");
-            Assert.That(second.GetThemeDescriptor(), Is.Not.SameAs(first.GetThemeDescriptor()),
-                "precondition: the descriptors are distinct instances");
+            Assert.That(
+                second.GetThemeDescriptor(),
+                Is.EqualTo(first.GetThemeDescriptor()),
+                "precondition: the descriptors are equal-valued"
+            );
+            Assert.That(
+                second.GetThemeDescriptor(),
+                Is.Not.SameAs(first.GetThemeDescriptor()),
+                "precondition: the descriptors are distinct instances"
+            );
         });
         second.Load(TestShell.ExtensionContext);
         Dispatcher.UIThread.RunJobs();
@@ -188,10 +207,16 @@ public class ThemeServiceTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Application.Current.RequestedThemeVariant, Is.EqualTo(ThemeVariant.Dark),
-                "a pending apply job must not switch the theme after Dispose");
-            Assert.That(scope.Theme.CustomAccentColor, Is.Not.EqualTo(custom),
-                "a pending apply job must not seed the accent after Dispose");
+            Assert.That(
+                Application.Current.RequestedThemeVariant,
+                Is.EqualTo(ThemeVariant.Dark),
+                "a pending apply job must not switch the theme after Dispose"
+            );
+            Assert.That(
+                scope.Theme.CustomAccentColor,
+                Is.Not.EqualTo(custom),
+                "a pending apply job must not seed the accent after Dispose"
+            );
             Assert.That(scope.Theme.CustomAccentColor, Is.EqualTo(accentBeforeTrigger));
         });
     }
@@ -236,7 +261,12 @@ public class ThemeServiceTests
     [AvaloniaTest]
     public void TextOnAccent_TurnsBlack_OnALightAccent_InTheLightTheme()
     {
-        AssertAccentForeground(Color.FromRgb(0xFF, 0xB9, 0x00), Colors.Black, BuiltinThemeIds.Light, ThemeVariant.Light);
+        AssertAccentForeground(
+            Color.FromRgb(0xFF, 0xB9, 0x00),
+            Colors.Black,
+            BuiltinThemeIds.Light,
+            ThemeVariant.Light
+        );
     }
 
     // High contrast inherits the light theme but keeps FluentAvalonia's own brushes for these aliases.
@@ -253,8 +283,14 @@ public class ThemeServiceTests
         ThemeVariant highContrast = FluentAvaloniaTheme.HighContrastTheme;
         Assert.Multiple(() =>
         {
-            Assert.That(scope.Theme.TryGetResource("AccentButtonForeground", highContrast, out object? fluent), Is.True);
-            Assert.That(Application.Current!.TryGetResource("AccentButtonForeground", highContrast, out object? resolved), Is.True);
+            Assert.That(
+                scope.Theme.TryGetResource("AccentButtonForeground", highContrast, out object? fluent),
+                Is.True
+            );
+            Assert.That(
+                Application.Current!.TryGetResource("AccentButtonForeground", highContrast, out object? resolved),
+                Is.True
+            );
             Assert.That(resolved, Is.SameAs(fluent));
         });
     }
@@ -279,7 +315,7 @@ public class ThemeServiceTests
             {
                 new Border { [Grid.ColumnProperty] = 0, Background = Brushes.Red },
                 new Border { [Grid.ColumnProperty] = 1, Background = Brushes.Blue },
-            }
+            },
         };
         var card = new Border
         {
@@ -287,13 +323,13 @@ public class ThemeServiceTests
             Width = 120,
             Height = 80,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         };
         var window = new Window
         {
             Width = 240,
             Height = 160,
-            Content = new Panel { Children = { backdrop, card } }
+            Content = new Panel { Children = { backdrop, card } },
         };
 
         try
@@ -335,20 +371,33 @@ public class ThemeServiceTests
         Dispatcher.UIThread.RunJobs();
 
         bool found = Application.Current!.TryGetResource(
-            "AccentButtonForeground", ThemeVariant.Dark, out object? foreground);
+            "AccentButtonForeground",
+            ThemeVariant.Dark,
+            out object? foreground
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(scope.Theme.CustomAccentColor, Is.EqualTo(Colors.White),
-                "the accent Beutl applies must be opaque");
+            Assert.That(
+                scope.Theme.CustomAccentColor,
+                Is.EqualTo(Colors.White),
+                "the accent Beutl applies must be opaque"
+            );
             Assert.That(found, Is.True);
-            Assert.That(((ISolidColorBrush)foreground!).Color, Is.EqualTo(Colors.Black),
-                "black is right against the opaque white that is actually painted");
+            Assert.That(
+                ((ISolidColorBrush)foreground!).Color,
+                Is.EqualTo(Colors.Black),
+                "black is right against the opaque white that is actually painted"
+            );
         });
     }
 
     private static void AssertAccentForeground(
-        Color accent, Color expected, string? theme = null, ThemeVariant? variant = null)
+        Color accent,
+        Color expected,
+        string? theme = null,
+        ThemeVariant? variant = null
+    )
     {
         using var scope = new ThemeScope();
         if (theme is not null)
@@ -366,7 +415,10 @@ public class ThemeServiceTests
         // AccentButtonForeground rather than the color token: that alias is what a control actually
         // reads, and it only follows the token if the theme's brush takes its color dynamically.
         bool found = Application.Current!.TryGetResource(
-            "AccentButtonForeground", variant ?? ThemeVariant.Dark, out object? foreground);
+            "AccentButtonForeground",
+            variant ?? ThemeVariant.Dark,
+            out object? foreground
+        );
 
         Assert.Multiple(() =>
         {
@@ -386,8 +438,11 @@ public class ThemeServiceTests
         scope.Config.UseCustomAccentColor.Value = true;
         scope.Config.CustomAccentColor.Value = Color.FromRgb(0xFF, 0xB9, 0x00).ToString();
         Dispatcher.UIThread.RunJobs();
-        Assert.That(Application.Current!.Resources.ContainsKey("TextOnAccentFillColorPrimary"), Is.True,
-            "precondition: the derived override is in place");
+        Assert.That(
+            Application.Current!.Resources.ContainsKey("TextOnAccentFillColorPrimary"),
+            Is.True,
+            "precondition: the derived override is in place"
+        );
 
         scope.Config.UseCustomAccentColor.Value = false;
         Dispatcher.UIThread.RunJobs();
@@ -408,14 +463,20 @@ public class ThemeServiceTests
         scope.Config.Theme.Value = "test.accent";
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(scope.Theme.CustomAccentColor, Is.EqualTo(accent),
-            "the applied theme's design accent should seed FluentAvalonia's accent");
+        Assert.That(
+            scope.Theme.CustomAccentColor,
+            Is.EqualTo(accent),
+            "the applied theme's design accent should seed FluentAvalonia's accent"
+        );
 
         scope.Config.Theme.Value = BuiltinThemeIds.Dark;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(scope.Theme.CustomAccentColor, Is.Null,
-            "built-ins carry no design accent, so the OS accent must come back");
+        Assert.That(
+            scope.Theme.CustomAccentColor,
+            Is.Null,
+            "built-ins carry no design accent, so the OS accent must come back"
+        );
     }
 
     [AvaloniaTest]
@@ -434,14 +495,20 @@ public class ThemeServiceTests
         scope.Config.CustomAccentColor.Value = custom.ToString();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(scope.Theme.CustomAccentColor, Is.EqualTo(custom),
-            "the user's custom accent must win over the theme's design accent");
+        Assert.That(
+            scope.Theme.CustomAccentColor,
+            Is.EqualTo(custom),
+            "the user's custom accent must win over the theme's design accent"
+        );
 
         scope.Config.UseCustomAccentColor.Value = false;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(scope.Theme.CustomAccentColor, Is.EqualTo(themeAccent),
-            "disabling the custom accent must fall back to the theme's design accent");
+        Assert.That(
+            scope.Theme.CustomAccentColor,
+            Is.EqualTo(themeAccent),
+            "disabling the custom accent must fall back to the theme's design accent"
+        );
     }
 
     // An accent-only config change never re-enters ApplyCore, so without a dedicated hook the active
@@ -463,8 +530,11 @@ public class ThemeServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(ext.AppliedCount, Is.EqualTo(1), "precondition: the extension's theme was applied");
-            Assert.That(ext.ContextAccentAtApplied, Is.EqualTo(themeAccent),
-                "OnApplied must already carry the accent, so applying is not an accent change");
+            Assert.That(
+                ext.ContextAccentAtApplied,
+                Is.EqualTo(themeAccent),
+                "OnApplied must already carry the accent, so applying is not an accent change"
+            );
             Assert.That(ext.AccentChangedCount, Is.Zero, "applying must not also report an accent change");
         });
 
@@ -510,8 +580,11 @@ public class ThemeServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(ext.AccentChangedCount, Is.EqualTo(1));
-            Assert.That(ext.AccentAtChanged, Is.Null,
-                "Beutl resolved no accent, so the value stays in SystemAccentColor for the owner to read");
+            Assert.That(
+                ext.AccentAtChanged,
+                Is.Null,
+                "Beutl resolved no accent, so the value stays in SystemAccentColor for the owner to read"
+            );
         });
     }
 

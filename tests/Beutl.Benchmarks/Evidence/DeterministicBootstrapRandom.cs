@@ -37,8 +37,7 @@ public sealed class DeterministicBootstrapRandom
     }
 
     /// <summary>Combines the SC-008 base seed with a case name so every case resamples independently.</summary>
-    public static uint DeriveSeed(int baseSeed, string caseName)
-        => unchecked((uint)baseSeed) ^ Fnv1a32(caseName);
+    public static uint DeriveSeed(int baseSeed, string caseName) => unchecked((uint)baseSeed) ^ Fnv1a32(caseName);
 
     /// <summary>A uniform integer in <c>[0, exclusiveUpperBound)</c>, using Lemire's debiased multiply-shift.</summary>
     public int NextIndex(int exclusiveUpperBound)

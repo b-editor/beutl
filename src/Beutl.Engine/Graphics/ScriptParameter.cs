@@ -11,7 +11,10 @@ public abstract partial class ScriptParameter : EngineObject
 {
     protected ScriptParameter()
     {
-        Name.SetAttributes(nameof(Name), [new DisplayAttribute { Name = nameof(Strings.Name), ResourceType = typeof(Strings) }]);
+        Name.SetAttributes(
+            nameof(Name),
+            [new DisplayAttribute { Name = nameof(Strings.Name), ResourceType = typeof(Strings) }]
+        );
         ReorderProperties(Name);
     }
 

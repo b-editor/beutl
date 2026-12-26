@@ -39,7 +39,9 @@ public partial class PropertyExpressionTests
         property.Expression = new StringExpression<float>("(float)Time * 10");
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(x => x.CurrentTime).Returns(new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(2)));
-        using var model = new FloatEditorViewModel((IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(property, shape));
+        using var model = new FloatEditorViewModel(
+            (IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(property, shape)
+        );
         model.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(IEditorClock), clock.Object)));
 
         float shown = float.NaN;
@@ -59,9 +61,15 @@ public partial class PropertyExpressionTests
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(x => x.CurrentTime).Returns(new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(2)));
         using var history = new PropertyEditorTestHost.HistoryScope(shape);
-        using var model = new FloatEditorViewModel((IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(property, shape));
-        model.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(IEditorClock), clock.Object), (typeof(Beutl.Editor.HistoryManager), history.History)));
+        using var model = new FloatEditorViewModel(
+            (IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(property, shape)
+        );
+        model.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(IEditorClock), clock.Object),
+                (typeof(Beutl.Editor.HistoryManager), history.History)
+            )
+        );
         float shown = float.NaN;
         using IDisposable subscription = model.EditValue.Subscribe(value => shown = value);
         Assert.That(shown, Is.EqualTo(95f));
@@ -71,7 +79,10 @@ public partial class PropertyExpressionTests
         Assert.Multiple(() =>
         {
             Assert.That(property.HasExpression, Is.True);
-            Assert.That(((KeyFrame<float>)property.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value, Is.EqualTo(75f));
+            Assert.That(
+                ((KeyFrame<float>)property.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value,
+                Is.EqualTo(75f)
+            );
             Assert.That(shown, Is.EqualTo(95f));
             Assert.That(property.Evaluate(new EvaluationContext(MediaTime.FromSeconds(2))), Is.EqualTo(95f));
         });
@@ -84,12 +95,17 @@ public partial class PropertyExpressionTests
         var property = (AnimatableProperty<float>)shape.Opacity;
         property.Value = 75;
         using var history = new PropertyEditorTestHost.HistoryScope(shape);
-        using var model = new FloatEditorViewModel((IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(property, shape));
+        using var model = new FloatEditorViewModel(
+            (IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(property, shape)
+        );
         model.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
 
         model.PrepareToEditAnimation();
 
-        Assert.That(((KeyFrame<float>)property.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value, Is.EqualTo(75f));
+        Assert.That(
+            ((KeyFrame<float>)property.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value,
+            Is.EqualTo(75f)
+        );
     }
 
     [AvaloniaTest]
@@ -108,7 +124,10 @@ public partial class PropertyExpressionTests
         if (runtimeFailure)
         {
             property.Expression = new StringExpression<float>("1 / (int)Time");
-            Assert.That(property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestShell.FontManager }), Is.EqualTo(50));
+            Assert.That(
+                property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestShell.FontManager }),
+                Is.EqualTo(50)
+            );
         }
 
         using var model = new NumberEditorViewModel<float>(new AnimatablePropertyAdapter<float>(property, shape));
@@ -118,7 +137,7 @@ public partial class PropertyExpressionTests
             Content = menu,
             Width = 640,
             Height = 480,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -129,7 +148,9 @@ public partial class PropertyExpressionTests
             HeadlessTestHelpers.Render();
             Assert.That(ExpressionEditors(window), Is.Empty);
             var contextMenu = (FAMenuFlyout)button.ContextFlyout!;
-            contextMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "editExpressionItem")
+            contextMenu
+                .Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Name == "editExpressionItem")
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             contextMenu.Hide();
             HeadlessTestHelpers.Render();
@@ -138,14 +159,22 @@ public partial class PropertyExpressionTests
             var presenter = (ExpressionEditorFlyoutPresenter)popup.Child!;
             if (!runtimeFailure)
             {
-                presenter.GetVisualDescendants().OfType<TextBox>().Single(text => text.Name == "ExpressionTextBox")
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<TextBox>()
+                    .Single(text => text.Name == "ExpressionTextBox")
                     .Text = "\"abc\"";
-                presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(button => button.Name == "AcceptButton")
                     .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 HeadlessTestHelpers.Render();
             }
 
-            var errorText = presenter.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
+            var errorText = presenter
+                .GetVisualDescendants()
+                .OfType<Avalonia.Controls.TextBlock>()
                 .Single(text => text.Name == "ErrorTextBlock");
             Assert.Multiple(() =>
             {
@@ -171,7 +200,10 @@ public partial class PropertyExpressionTests
                 Directory.CreateDirectory(directory);
                 using var image = TopLevel.GetTopLevel(presenter)!.CaptureRenderedFrame();
                 Assert.That(image, Is.Not.Null);
-                image!.Save(Path.Combine(directory, $"expression-{runtimeFailure}-{light}.png"), PngBitmapEncoderOptions.Default);
+                image!.Save(
+                    Path.Combine(directory, $"expression-{runtimeFailure}-{light}.png"),
+                    PngBitmapEncoderOptions.Default
+                );
             }
         }
         finally
@@ -191,7 +223,12 @@ public partial class PropertyExpressionTests
         property.Expression = new StringExpression<float>("50f");
         using var model = new NumberEditorViewModel<float>(new AnimatablePropertyAdapter<float>(property, shape));
         var menu = new PropertyEditorMenu { DataContext = model, VerticalAlignment = VerticalAlignment.Top };
-        var window = new Window { Content = menu, Width = 640, Height = 800 };
+        var window = new Window
+        {
+            Content = menu,
+            Width = 640,
+            Height = 800,
+        };
         try
         {
             window.Show();
@@ -210,7 +247,11 @@ public partial class PropertyExpressionTests
             Assert.Multiple(() =>
             {
                 Assert.That(ExpressionEditors(window), Is.Empty, "The second click closes the editor.");
-                Assert.That(property.Expression?.ExpressionString, Is.EqualTo("50f"), "Closing drops the edit, as × does.");
+                Assert.That(
+                    property.Expression?.ExpressionString,
+                    Is.EqualTo("50f"),
+                    "Closing drops the edit, as × does."
+                );
             });
 
             HeadlessTestHelpers.Click(button);
@@ -222,7 +263,9 @@ public partial class PropertyExpressionTests
             reopenedPresenter.ExpressionText = "75f";
             HeadlessTestHelpers.Click(button, button: MouseButton.Right);
             var contextMenu = (FAMenuFlyout)button.ContextFlyout!;
-            contextMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "editExpressionItem")
+            contextMenu
+                .Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Name == "editExpressionItem")
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             contextMenu.Hide();
             HeadlessTestHelpers.Render();
@@ -233,7 +276,10 @@ public partial class PropertyExpressionTests
             });
 
             // An editor closed by × leaves the fx button opening a new one.
-            reopenedPresenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "DismissButton")
+            reopenedPresenter
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(b => b.Name == "DismissButton")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render();
             Assert.That(ExpressionEditors(window), Is.Empty);
@@ -264,7 +310,12 @@ public partial class PropertyExpressionTests
         int before = history.History.UndoCount;
 
         var menu = new PropertyEditorMenu { DataContext = model, VerticalAlignment = VerticalAlignment.Top };
-        var window = new Window { Content = menu, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = menu,
+            Width = 640,
+            Height = 480,
+        };
         try
         {
             window.Show();
@@ -272,14 +323,20 @@ public partial class PropertyExpressionTests
             menu.EnsureMenuInitialized();
             Button button = menu.GetVisualDescendants().OfType<Button>().First();
             var contextMenu = (FAMenuFlyout)button.ContextFlyout!;
-            contextMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "editExpressionItem")
+            contextMenu
+                .Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Name == "editExpressionItem")
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             HeadlessTestHelpers.Render();
 
             var popup = ExpressionEditors(window).Single();
             var presenter = (ExpressionEditorFlyoutPresenter)popup.Child!;
-            presenter.GetVisualDescendants().OfType<TextBox>().Single(text => text.Name == "ExpressionTextBox").Text = "   ";
-            presenter.GetVisualDescendants().OfType<Button>().Single(accept => accept.Name == "AcceptButton")
+            presenter.GetVisualDescendants().OfType<TextBox>().Single(text => text.Name == "ExpressionTextBox").Text =
+                "   ";
+            presenter
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(accept => accept.Name == "AcceptButton")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render();
 
@@ -312,9 +369,11 @@ public partial class PropertyExpressionTests
         shape.Fill.Expression = new StringExpression<Beutl.Media.Brush?>("Value");
         using var history = new PropertyEditorTestHost.HistoryScope(shape);
         (PropertyEditorViewModel numberModel, _) = PropertyEditorTestHost.CreateControl(
-            PropertyAdapterFactory.CreateAdapter(shape.Opacity, shape));
+            PropertyAdapterFactory.CreateAdapter(shape.Opacity, shape)
+        );
         (PropertyEditorViewModel brushModel, _) = PropertyEditorTestHost.CreateControl(
-            PropertyAdapterFactory.CreateAdapter(shape.Fill, shape));
+            PropertyAdapterFactory.CreateAdapter(shape.Fill, shape)
+        );
         using (numberModel)
         using (brushModel)
         {
@@ -322,7 +381,12 @@ public partial class PropertyExpressionTests
             brushModel.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
             var numberMenu = new PropertyEditorMenu { DataContext = numberModel };
             var brushMenu = new PropertyEditorMenu { DataContext = brushModel };
-            var window = new Window { Content = new StackPanel { Children = { numberMenu, brushMenu } }, Width = 320, Height = 240 };
+            var window = new Window
+            {
+                Content = new StackPanel { Children = { numberMenu, brushMenu } },
+                Width = 320,
+                Height = 240,
+            };
             try
             {
                 window.Show();
@@ -331,14 +395,16 @@ public partial class PropertyExpressionTests
                 Button brushButton = brushMenu.GetVisualDescendants().OfType<Button>().First();
                 numberButton.ContextFlyout!.ShowAt(numberButton);
                 HeadlessTestHelpers.Render();
-                var numberReset = ((FAMenuFlyout)numberButton.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>()
+                var numberReset = ((FAMenuFlyout)numberButton.ContextFlyout!)
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Name == "resetItem");
                 bool numberResetEnabled = numberReset.IsEnabled;
                 numberButton.ContextFlyout.Hide();
 
                 brushButton.ContextFlyout!.ShowAt(brushButton);
                 HeadlessTestHelpers.Render();
-                var brushReset = ((FAMenuFlyout)brushButton.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>()
+                var brushReset = ((FAMenuFlyout)brushButton.ContextFlyout!)
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Name == "resetItem");
                 bool brushResetEnabled = brushReset.IsEnabled;
                 brushButton.ContextFlyout.Hide();
@@ -356,11 +422,12 @@ public partial class PropertyExpressionTests
         }
     }
 
-    private static IEnumerable<Popup> ExpressionEditors(TopLevel topLevel)
-        => topLevel.OpenedPopups.Where(popup => popup.Child is ExpressionEditorFlyoutPresenter);
+    private static IEnumerable<Popup> ExpressionEditors(TopLevel topLevel) =>
+        topLevel.OpenedPopups.Where(popup => popup.Child is ExpressionEditorFlyoutPresenter);
 
     // Derives from the typed base directly, as an extension's view model can, so its value is made when a control connects.
-    private sealed class FloatEditorViewModel(IPropertyAdapter<float> property) : PropertyEditorViewModel<float, float>(property)
+    private sealed class FloatEditorViewModel(IPropertyAdapter<float> property)
+        : PropertyEditorViewModel<float, float>(property)
     {
         protected override float ToEdit(float value) => value;
 

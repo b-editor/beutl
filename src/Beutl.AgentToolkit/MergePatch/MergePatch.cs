@@ -46,7 +46,9 @@ public static class MergePatch
                         result.TryGetPropertyValue(pair.Key, out JsonNode? current) ? current : null,
                         pair.Value,
                         $"{path}/{pair.Key}",
-                        mintedIds)?.DeepClone();
+                        mintedIds
+                    )
+                        ?.DeepClone();
                 }
             }
 
@@ -82,8 +84,8 @@ public static class MergePatch
         string? patchType = ReadType(patch);
 
         return targetType is not null
-               && patchType is not null
-               && !string.Equals(targetType, patchType, StringComparison.Ordinal);
+            && patchType is not null
+            && !string.Equals(targetType, patchType, StringComparison.Ordinal);
     }
 
     private static JsonArray ApplyIdentityArray(JsonArray target, JsonArray patch, string path, HashSet<Guid> mintedIds)
@@ -96,29 +98,37 @@ public static class MergePatch
             // (the applier-level checks never see it); reject like the applier's ApplyIdentityList.
             if (patch[patchIndex] is not JsonObject patchItem)
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Array member at '{path}[{patchIndex}]' is not an object.",
-                    $"{path}[{patchIndex}]",
-                    "Each identity-array member must be a JSON object; remove null/primitive entries."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Array member at '{path}[{patchIndex}]' is not an object.",
+                        $"{path}[{patchIndex}]",
+                        "Each identity-array member must be a JSON object; remove null/primitive entries."
+                    )
+                );
             }
 
             ValidateDirectives(patchItem);
 
-            bool delete = patchItem.TryGetPropertyValue("$delete", out JsonNode? deleteNode)
-                          && ReadBool(deleteNode, "$delete");
+            bool delete =
+                patchItem.TryGetPropertyValue("$delete", out JsonNode? deleteNode) && ReadBool(deleteNode, "$delete");
             bool hasId = CollectionReconciler.TryGetId(patchItem, out Guid id);
-            if (!hasId
+            if (
+                !hasId
                 && patchItem.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? idNode)
-                && idNode is not null)
+                && idNode is not null
+            )
             {
                 // Treating a malformed Id as an Id-less insert would silently duplicate the object
                 // the caller meant to update, minting a fresh Id over their typo.
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Array member at '{path}[{patchIndex}]' has an Id that is not a Guid string.",
-                    ReadableJsonEncoder.Write(idNode),
-                    "Pass the object's exact Id from read_document to update it, or omit Id entirely to insert a new object."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Array member at '{path}[{patchIndex}]' has an Id that is not a Guid string.",
+                        ReadableJsonEncoder.Write(idNode),
+                        "Pass the object's exact Id from read_document to update it, or omit Id entirely to insert a new object."
+                    )
+                );
             }
 
             int currentIndex = hasId ? IndexOf(result, id) : -1;
@@ -141,11 +151,14 @@ public static class MergePatch
 
             if (currentIndex < 0)
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.StaleHandle,
-                    $"No array member with Id '{id}' exists.",
-                    id.ToString(),
-                    CollectionReconciler.StaleHandleHint));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.StaleHandle,
+                        $"No array member with Id '{id}' exists.",
+                        id.ToString(),
+                        CollectionReconciler.StaleHandleHint
+                    )
+                );
             }
 
             JsonObject currentItem = (JsonObject)result[currentIndex]!;
@@ -160,7 +173,12 @@ public static class MergePatch
     }
 
     private static void InsertIdLessMember(
-        JsonArray result, JsonObject patchItem, string path, int patchIndex, HashSet<Guid> mintedIds)
+        JsonArray result,
+        JsonObject patchItem,
+        string path,
+        int patchIndex,
+        HashSet<Guid> mintedIds
+    )
     {
         Guid id = CollectionReconciler.CreateDeterministicId($"{path}[new:{patchIndex}]", patchItem);
         // Repeating an Id-less insertion must create another object. Keep planning
@@ -183,18 +201,21 @@ public static class MergePatch
     {
         static bool HasIdentitySyntax(JsonArray array)
         {
-            return array.OfType<JsonObject>().Any(item =>
-                item.ContainsKey(nameof(CoreObject.Id))
-                || item.ContainsKey("$delete")
-                || s_directives.Any(item.ContainsKey));
+            return array
+                .OfType<JsonObject>()
+                .Any(item =>
+                    item.ContainsKey(nameof(CoreObject.Id))
+                    || item.ContainsKey("$delete")
+                    || s_directives.Any(item.ContainsKey)
+                );
         }
 
         // Scene.Markers, Element.Markers and Scene.Inputs are always Id-keyed, even when the list is absent or empty,
         // so Id-less inserts still mint Ids deterministically.
         return path.EndsWith("/Markers", StringComparison.Ordinal)
-               || path.EndsWith("/Inputs", StringComparison.Ordinal)
-               || (target is not null && HasIdentitySyntax(target))
-               || HasIdentitySyntax(patch);
+            || path.EndsWith("/Inputs", StringComparison.Ordinal)
+            || (target is not null && HasIdentitySyntax(target))
+            || HasIdentitySyntax(patch);
     }
 
     private static bool TryTakeReplacement(JsonArray patch, string path, out JsonArray replacement)
@@ -209,38 +230,49 @@ public static class MergePatch
 
         if (patch.Count == 0 || patch[0] is not JsonObject sentinel || !sentinel.ContainsKey(ReplaceDirective))
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"$replace must be the first element of the array at '{path}'."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"$replace must be the first element of the array at '{path}'."
+                )
+            );
         }
 
-        bool sentinelTrue = sentinel[ReplaceDirective] is JsonValue value
-                            && value.TryGetValue(out bool flag)
-                            && flag;
+        bool sentinelTrue = sentinel[ReplaceDirective] is JsonValue value && value.TryGetValue(out bool flag) && flag;
         if (!sentinelTrue)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"The $replace sentinel at '{path}' must be true."));
+            throw new ReconcileException(
+                new ToolError(ErrorCode.ValidationRejected, $"The $replace sentinel at '{path}' must be true.")
+            );
         }
 
         if (sentinel.Count != 1)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"The $replace sentinel at '{path}' must not carry other keys; put the replacement members in the following array elements."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"The $replace sentinel at '{path}' must not carry other keys; put the replacement members in the following array elements."
+                )
+            );
         }
 
         for (int i = 1; i < patch.Count; i++)
         {
-            if (patch[i] is JsonObject item
-                && (item.ContainsKey(ReplaceDirective)
+            if (
+                patch[i] is JsonObject item
+                && (
+                    item.ContainsKey(ReplaceDirective)
                     || item.ContainsKey("$delete")
-                    || s_directives.Any(item.ContainsKey)))
+                    || s_directives.Any(item.ContainsKey)
+                )
+            )
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Elements after a $replace sentinel at '{path}' cannot carry $replace, $delete, or $index/$after/$before; the array is rebuilt from them in order."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Elements after a $replace sentinel at '{path}' cannot carry $replace, $delete, or $index/$after/$before; the array is rebuilt from them in order."
+                    )
+                );
             }
         }
 
@@ -260,9 +292,12 @@ public static class MergePatch
         int count = s_directives.Count(item.ContainsKey);
         if (count > 1)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "Only one of $index, $after, or $before may be supplied on an array member."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    "Only one of $index, $after, or $before may be supplied on an array member."
+                )
+            );
         }
     }
 
@@ -273,10 +308,13 @@ public static class MergePatch
 
         if (currentType is not null && patchType is not null && currentType != patchType)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Array member '{id}' cannot change type from '{currentType}' to '{patchType}'.",
-                id.ToString()));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Array member '{id}' cannot change type from '{currentType}' to '{patchType}'.",
+                    id.ToString()
+                )
+            );
         }
     }
 
@@ -315,11 +353,14 @@ public static class MergePatch
         int siblingIndex = IndexOf(array, sibling);
         if (siblingIndex < 0)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.StaleHandle,
-                $"Sibling '{sibling}' was not found.",
-                sibling.ToString(),
-                CollectionReconciler.StaleHandleHint));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.StaleHandle,
+                    $"Sibling '{sibling}' was not found.",
+                    sibling.ToString(),
+                    CollectionReconciler.StaleHandleHint
+                )
+            );
         }
 
         return siblingIndex;
@@ -340,16 +381,16 @@ public static class MergePatch
 
     private static string? ReadType(JsonObject obj)
     {
-        return obj.TryGetPropertyValue("$type", out JsonNode? typeNode)
-            ? typeNode?.GetValue<string>()
-            : null;
+        return obj.TryGetPropertyValue("$type", out JsonNode? typeNode) ? typeNode?.GetValue<string>() : null;
     }
 
     private static Guid ReadGuid(JsonNode? node, string name)
     {
         return node is JsonValue value && value.TryGetValue(out string? text) && Guid.TryParse(text, out Guid id)
             ? id
-            : throw new ReconcileException(new ToolError(ErrorCode.ValidationRejected, $"{name} must be a Guid string."));
+            : throw new ReconcileException(
+                new ToolError(ErrorCode.ValidationRejected, $"{name} must be a Guid string.")
+            );
     }
 
     private static bool ReadBool(JsonNode? node, string name)
@@ -387,11 +428,14 @@ public static class MergePatch
                 {
                     if (pair.Key is "$delete" or ReplaceDirective || s_directives.Contains(pair.Key))
                     {
-                        throw new ReconcileException(new ToolError(
-                            ErrorCode.ValidationRejected,
-                            $"'{path}' is a full desired object (an inserted or replacement member); '{pair.Key}' directives are not allowed inside it.",
-                            pair.Key,
-                            "Apply the member as a plain desired object first, then reorder or delete its nested members with a follow-up patch."));
+                        throw new ReconcileException(
+                            new ToolError(
+                                ErrorCode.ValidationRejected,
+                                $"'{path}' is a full desired object (an inserted or replacement member); '{pair.Key}' directives are not allowed inside it.",
+                                pair.Key,
+                                "Apply the member as a plain desired object first, then reorder or delete its nested members with a follow-up patch."
+                            )
+                        );
                     }
 
                     RejectNestedDirectives(pair.Value, $"{path}/{pair.Key}");

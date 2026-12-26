@@ -52,12 +52,14 @@ public sealed class LutEffectTextureTests
             writer.WriteLine($"LUT_{(dimension == CubeFileDimension.OneDimension ? "1D" : "3D")}_SIZE {size}");
             for (int index = 0; index < length; index++)
             {
-                Vector3 value = dimension == CubeFileDimension.OneDimension
-                    ? new Vector3(index / (float)(size - 1))
-                    : new Vector3(
-                        index % size / (float)(size - 1),
-                        index / size % size / (float)(size - 1),
-                        index / (size * size) / (float)(size - 1));
+                Vector3 value =
+                    dimension == CubeFileDimension.OneDimension
+                        ? new Vector3(index / (float)(size - 1))
+                        : new Vector3(
+                            index % size / (float)(size - 1),
+                            index / size % size / (float)(size - 1),
+                            index / (size * size) / (float)(size - 1)
+                        );
                 value = Vector3.One - value;
                 writer.WriteLine(FormattableString.Invariant($"{value.X} {value.Y} {value.Z}"));
             }
@@ -109,11 +111,11 @@ public sealed class LutEffectTextureTests
         });
     }
 
-    private static IEnumerable<TestCaseData> Tables()
-        => s_tables.Select(static table => new TestCaseData(table.Dimension, table.Size));
+    private static IEnumerable<TestCaseData> Tables() =>
+        s_tables.Select(static table => new TestCaseData(table.Dimension, table.Size));
 
-    private string TablePath(CubeFileDimension dimension, int size)
-        => Path.Combine(_directory, $"{dimension}-{size}.cube");
+    private string TablePath(CubeFileDimension dimension, int size) =>
+        Path.Combine(_directory, $"{dimension}-{size}.cube");
 
     private CubeSource CreateSource(CubeFileDimension dimension, int size)
     {
@@ -133,7 +135,8 @@ public sealed class LutEffectTextureTests
                     255,
                     (byte)(255 - s_colors[index].R),
                     (byte)(255 - s_colors[index].G),
-                    (byte)(255 - s_colors[index].B)).ToLinear();
+                    (byte)(255 - s_colors[index].B)
+                ).ToLinear();
                 Assert.That(pixels[index].Red, Is.EqualTo(expected.X * 255).Within(2), $"sample={index}, red");
                 Assert.That(pixels[index].Green, Is.EqualTo(expected.Y * 255).Within(2), $"sample={index}, green");
                 Assert.That(pixels[index].Blue, Is.EqualTo(expected.Z * 255).Within(2), $"sample={index}, blue");
@@ -148,24 +151,31 @@ public sealed class LutEffectTextureTests
     {
         var effect = new LutEffect { Source = { Value = source } };
         Brush.Resource[] fills = s_colors
-            .Select(color => new SolidColorBrush(color).ToResource(CompositionContext.Default)).ToArray();
+            .Select(color => new SolidColorBrush(color).ToResource(CompositionContext.Default))
+            .ToArray();
         try
         {
             using var root = new FilterEffectRenderNode(effect.ToResource(CompositionContext.Default));
             for (int index = 0; index < fills.Length; index++)
                 root.AddChild(new RectangleRenderNode(new Rect(index * 4, 0, 4, 4), fills[index], null));
 
-            using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-            {
-                Intent = intent,
-                TargetDomain = new Rect(0, 0, fills.Length * 4, 4),
-                CacheOptions = RenderCacheOptions.Disabled,
-            }, factory);
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = intent,
+                    TargetDomain = new Rect(0, 0, fills.Length * 4, 4),
+                    CacheOptions = RenderCacheOptions.Disabled,
+                },
+                factory
+            );
             using RenderNodeRasterization rasterization = renderer.Rasterize();
             Bitmap bitmap = rasterization.Bitmap!;
             Assert.That(bitmap, Is.Not.Null);
-            return Enumerable.Range(0, fills.Length)
-                .Select(index => bitmap.SKBitmap.GetPixel(index * 4 + 2, 2)).ToArray();
+            return Enumerable
+                .Range(0, fills.Length)
+                .Select(index => bitmap.SKBitmap.GetPixel(index * 4 + 2, 2))
+                .ToArray();
         }
         finally
         {

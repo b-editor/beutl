@@ -76,9 +76,7 @@ internal static unsafe class AVFoundationNative
         public uint Flags = 1; // kCMTimeFlags_Valid
         public long Epoch = 0;
 
-        public readonly double Seconds => (Flags & 0x1d) == 1 && Timescale > 0
-            ? (double)Value / Timescale
-            : 0;
+        public readonly double Seconds => (Flags & 0x1d) == 1 && Timescale > 0 ? (double)Value / Timescale : 0;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -105,29 +103,57 @@ internal static unsafe class AVFoundationNative
     }
 
     [DllImport(CoreMedia)]
-    internal static extern int CMAudioFormatDescriptionCreate(nint allocator,
-        in AudioStreamBasicDescription asbd, nuint layoutSize, in ChannelLayout layout,
-        nuint magicCookieSize, nint magicCookie, nint extensions, out nint description);
+    internal static extern int CMAudioFormatDescriptionCreate(
+        nint allocator,
+        in AudioStreamBasicDescription asbd,
+        nuint layoutSize,
+        in ChannelLayout layout,
+        nuint magicCookieSize,
+        nint magicCookie,
+        nint extensions,
+        out nint description
+    );
 
     [DllImport(CoreMedia)]
-    internal static extern AudioStreamBasicDescription* CMAudioFormatDescriptionGetStreamBasicDescription(nint description);
+    internal static extern AudioStreamBasicDescription* CMAudioFormatDescriptionGetStreamBasicDescription(
+        nint description
+    );
 
     [DllImport(CoreMedia)]
     internal static extern ChannelLayout* CMAudioFormatDescriptionGetChannelLayout(nint description, out nuint size);
 
     [DllImport(CoreMedia)]
-    internal static extern int CMBlockBufferCreateWithMemoryBlock(nint allocator, nint memoryBlock,
-        nuint blockLength, nint blockAllocator, nint customBlockSource, nuint offsetToData,
-        nuint dataLength, uint flags, out nint blockBuffer);
+    internal static extern int CMBlockBufferCreateWithMemoryBlock(
+        nint allocator,
+        nint memoryBlock,
+        nuint blockLength,
+        nint blockAllocator,
+        nint customBlockSource,
+        nuint offsetToData,
+        nuint dataLength,
+        uint flags,
+        out nint blockBuffer
+    );
 
     [DllImport(CoreMedia)]
-    internal static extern int CMBlockBufferGetDataPointer(nint blockBuffer, nuint offset,
-        out nuint lengthAtOffset, out nuint totalLength, out nint data);
+    internal static extern int CMBlockBufferGetDataPointer(
+        nint blockBuffer,
+        nuint offset,
+        out nuint lengthAtOffset,
+        out nuint totalLength,
+        out nint data
+    );
 
     [DllImport(CoreMedia)]
-    internal static extern int CMAudioSampleBufferCreateReadyWithPacketDescriptions(nint allocator,
-        nint dataBuffer, nint formatDescription, nint sampleCount, CMTime presentationTimeStamp,
-        nint packetDescriptions, out nint sampleBuffer);
+    internal static extern int CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+        nint allocator,
+        nint dataBuffer,
+        nint formatDescription,
+        nint sampleCount,
+        CMTime presentationTimeStamp,
+        nint packetDescriptions,
+        out nint sampleBuffer
+    );
 
     [DllImport(CoreMedia)]
     internal static extern nint CMSampleBufferGetNumSamples(nint sampleBuffer);

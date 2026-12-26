@@ -17,7 +17,8 @@ public sealed record HtmlVariableDeclaration(string Id, string Type, string? Lab
     private static readonly Regex s_attribute = new(
         "data-composition-variables\\s*=\\s*(?:\"(?<double>[^\"]*)\"|'(?<single>[^']*)')",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled,
-        TimeSpan.FromSeconds(2));
+        TimeSpan.FromSeconds(2)
+    );
 
     /// <summary>Reads the declarations out of the markup of a page, without running it.</summary>
     /// <remarks>
@@ -32,7 +33,9 @@ public sealed record HtmlVariableDeclaration(string Id, string Type, string? Lab
         {
             foreach (Match match in s_attribute.Matches(html))
             {
-                string value = match.Groups["double"].Success ? match.Groups["double"].Value : match.Groups["single"].Value;
+                string value = match.Groups["double"].Success
+                    ? match.Groups["double"].Value
+                    : match.Groups["single"].Value;
                 found.Add(WebUtility.HtmlDecode(value));
             }
         }
@@ -79,21 +82,25 @@ public sealed record HtmlVariableDeclaration(string Id, string Type, string? Lab
 
                 foreach (JsonElement entry in document.RootElement.EnumerateArray())
                 {
-                    if (entry.ValueKind != JsonValueKind.Object
+                    if (
+                        entry.ValueKind != JsonValueKind.Object
                         || !entry.TryGetProperty("id", out JsonElement id)
                         || id.ValueKind != JsonValueKind.String
                         || id.GetString() is not { Length: > 0 } name
-                        || !seen.Add(name))
+                        || !seen.Add(name)
+                    )
                     {
                         continue;
                     }
 
-                    string type = entry.TryGetProperty("type", out JsonElement t) && t.ValueKind == JsonValueKind.String
-                        ? t.GetString()!.Trim().ToLowerInvariant()
-                        : "string";
-                    string? label = entry.TryGetProperty("label", out JsonElement l) && l.ValueKind == JsonValueKind.String
-                        ? l.GetString()
-                        : null;
+                    string type =
+                        entry.TryGetProperty("type", out JsonElement t) && t.ValueKind == JsonValueKind.String
+                            ? t.GetString()!.Trim().ToLowerInvariant()
+                            : "string";
+                    string? label =
+                        entry.TryGetProperty("label", out JsonElement l) && l.ValueKind == JsonValueKind.String
+                            ? l.GetString()
+                            : null;
                     JsonElement? defaultValue = entry.TryGetProperty("default", out JsonElement d) ? d.Clone() : null;
                     result.Add(new HtmlVariableDeclaration(name, type, label, defaultValue));
                 }

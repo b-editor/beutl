@@ -13,16 +13,14 @@ public class PropertyEditorExtension : Extension
     public override string DisplayName => "";
 
     // Registers this extension's editors; called once, before the host first uses them.
-    protected internal virtual void RegisterEditors(PropertyEditorRegistry registry)
-    {
-    }
+    protected internal virtual void RegisterEditors(PropertyEditorRegistry registry) { }
 
     internal PropertyEditorRegistry Registry => LazyInitializer.EnsureInitialized(ref _registry, () =>
-    {
-        var registry = new PropertyEditorRegistry(this);
-        RegisterEditors(registry);
-        return registry;
-    });
+        {
+            var registry = new PropertyEditorRegistry(this);
+            RegisterEditors(registry);
+            return registry;
+        });
 }
 
 public interface IPropertyEditorContextVisitor

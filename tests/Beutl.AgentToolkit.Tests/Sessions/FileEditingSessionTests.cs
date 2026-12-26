@@ -20,8 +20,10 @@ public sealed class FileEditingSessionTests
     {
         string project = Path.Combine(TestWorkspace.CreateDirectory(), "reattach.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3))
+        );
         Scene scene = session.Scene;
         Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(1));
         session.History.Commit("Add clip");
@@ -46,10 +48,14 @@ public sealed class FileEditingSessionTests
     {
         string project = Path.Combine(TestWorkspace.CreateDirectory(), "inactive.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3)));
-        Scene second = ProjectOperations.AddScene(session.Project, new SceneCreateOptions(
-            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(3), Name: "Other"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3))
+        );
+        Scene second = ProjectOperations.AddScene(
+            session.Project,
+            new SceneCreateOptions(640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(3), Name: "Other")
+        );
         Element element = TestWorkspace.AddElement(second, MediaTime.Zero, MediaTime.FromSeconds(1));
         session.Save(true);
 
@@ -71,8 +77,10 @@ public sealed class FileEditingSessionTests
     {
         string project = Path.Combine(TestWorkspace.CreateDirectory(), "replay.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3))
+        );
         Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(1));
         element.Name.Value = "Before";
         session.Save(true);
@@ -85,8 +93,12 @@ public sealed class FileEditingSessionTests
         Assert.That(File.ReadAllText(path), Does.Contain("Before"));
 
         Assert.That(session.History.Redo(), Is.True);
-        session.SetActiveScene(ProjectOperations.AddScene(session.Project, new SceneCreateOptions(
-            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(3), Name: "Other")));
+        session.SetActiveScene(
+            ProjectOperations.AddScene(
+                session.Project,
+                new SceneCreateOptions(640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(3), Name: "Other")
+            )
+        );
         session.Save(true);
         Assert.That(File.ReadAllText(path), Does.Contain("After"));
     }
@@ -96,10 +108,17 @@ public sealed class FileEditingSessionTests
     {
         string project = Path.Combine(TestWorkspace.CreateDirectory(), "older.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3))
+        );
         var first = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(1), "first.belm");
-        var second = TestWorkspace.AddElement(session.Scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), "second.belm");
+        var second = TestWorkspace.AddElement(
+            session.Scene,
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(1),
+            "second.belm"
+        );
         session.Save(true);
         string path = second.Uri!.LocalPath;
         var older = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
@@ -111,7 +130,8 @@ public sealed class FileEditingSessionTests
         var manager = new AgentSessionManager();
         manager.UseSource(source);
         JsonObject desired = session.Documents.Read(session.Scene);
-        desired["Elements"]!.AsArray().Single(e => e!["Id"]!.ToString() == first.Id.Value.ToString())!["Name"] = "Changed";
+        desired["Elements"]!.AsArray().Single(e => e!["Id"]!.ToString() == first.Id.Value.ToString())!["Name"] =
+            "Changed";
         var result = new EditTools(manager).ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         session.Save(true);
@@ -125,7 +145,9 @@ public sealed class FileEditingSessionTests
     public sealed class WrappedKeyFrameHolder : EngineObject
     {
         public WrappedKeyFrameHolder() => ScanProperties<WrappedKeyFrameHolder>();
-        public IExpressionProperty<List<KeyFrameWrapper>> Frames { get; } = Property.CreateExpression<List<KeyFrameWrapper>>();
+
+        public IExpressionProperty<List<KeyFrameWrapper>> Frames { get; } =
+            Property.CreateExpression<List<KeyFrameWrapper>>();
     }
 
     [TestCase("\"[Missing.Plugin]Missing.Namespace:MissingEasing\"", false)]
@@ -134,13 +156,18 @@ public sealed class FileEditingSessionTests
     [TestCase("\"[Missing.Plugin]Missing.Namespace:MissingEasing\"", true)]
     [TestCase("null", true)]
     [TestCase("{\"X1\":\"invalid\"}", true)]
-    public void ApplyEdit_ExplicitLinearEasingRepairsRecoveredKeyframeAndUndoRestoresBytes(string easingJson, bool wrapped)
+    public void ApplyEdit_ExplicitLinearEasingRepairsRecoveredKeyframeAndUndoRestoresBytes(
+        string easingJson,
+        bool wrapped
+    )
     {
         string root = TestWorkspace.CreateDirectory();
         string projectPath = Path.Combine(root, "demo.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2))
+        );
         string elementPath = Path.Combine(Path.GetDirectoryName(session.Scene.Uri!.LocalPath)!, "clip.belm");
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 10 } });
@@ -153,9 +180,10 @@ public sealed class FileEditingSessionTests
         session.Scene.Children.Add(element);
         session.Save(skipConflictCheck: true);
         JsonObject json = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
-        JsonNode GetFrame(JsonNode elementJson) => wrapped
-            ? elementJson["Objects"]![0]!["Frames"]![0]!["Frame"]!
-            : elementJson["Objects"]![0]!["Animations"]!["Width"]!["KeyFrames"]![0]!;
+        JsonNode GetFrame(JsonNode elementJson) =>
+            wrapped
+                ? elementJson["Objects"]![0]!["Frames"]![0]!["Frame"]!
+                : elementJson["Objects"]![0]!["Animations"]!["Width"]!["KeyFrames"]![0]!;
         GetFrame(json)["Easing"] = JsonNode.Parse(easingJson);
         File.WriteAllText(elementPath, json.ToJsonString());
         byte[] originalBytes = File.ReadAllBytes(elementPath);
@@ -167,7 +195,11 @@ public sealed class FileEditingSessionTests
         desired["Elements"]![0]!["Name"] = "Unrelated edit";
         GetFrame(desired["Elements"]![0]!)["Value"] = 20;
         var unrelated = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
-        Assert.That(unrelated.IsSuccess, Is.False, "Saving would not write an edit that leaves the element unrepaired.");
+        Assert.That(
+            unrelated.IsSuccess,
+            Is.False,
+            "Saving would not write an edit that leaves the element unrepaired."
+        );
         recovered.Save(skipConflictCheck: true);
         Assert.That(File.ReadAllBytes(elementPath), Is.EqualTo(originalBytes));
 
@@ -192,17 +224,29 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
 
         // A second scene sharing the seed scene's name ("demo") is what Save As must not collapse onto
         // the same <name>/<name>.scene sidecar.
-        ProjectOperations.AddScene(session.Project, new SceneCreateOptions(
-            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(2), Name: "demo"));
+        ProjectOperations.AddScene(
+            session.Project,
+            new SceneCreateOptions(640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(2), Name: "demo")
+        );
 
         session.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true);
 
-        string[] sceneDirs = session.Project.Items.OfType<Scene>()
+        string[] sceneDirs = session
+            .Project.Items.OfType<Scene>()
             .Select(s => Path.GetDirectoryName(s.Uri!.LocalPath)!)
             .ToArray();
 
@@ -216,8 +260,17 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
         var palette = new ColorPalette("Brand", [new PaletteColor(0xFF3366FF)]);
         string sourcePalettes = ProjectColorPaletteFile.GetPath(Path.Combine(root, "demo.bep"));
         ProjectColorPaletteFile.Write(sourcePalettes, [palette]);
@@ -242,8 +295,17 @@ public sealed class FileEditingSessionTests
         string existingSidecar = Path.Combine(existingDir, "demo.scene");
         File.WriteAllText(existingSidecar, "existing sidecar");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
 
         session.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true);
 
@@ -262,8 +324,17 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
         Scene scene = session.Project.Items.OfType<Scene>().Single();
         var element = new Element
         {
@@ -284,7 +355,8 @@ public sealed class FileEditingSessionTests
             Assert.That(Path.GetFileName(element.Uri!.LocalPath), Is.EqualTo(originalFileName));
             Assert.That(
                 Path.GetDirectoryName(element.Uri.LocalPath),
-                Is.EqualTo(Path.GetDirectoryName(scene.Uri!.LocalPath)));
+                Is.EqualTo(Path.GetDirectoryName(scene.Uri!.LocalPath))
+            );
         });
     }
 
@@ -293,8 +365,17 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
         Scene scene = session.Project.Items.OfType<Scene>().Single();
         string relativePath = Path.Combine("sub", "clip.belm");
         var element = new Element
@@ -309,9 +390,7 @@ public sealed class FileEditingSessionTests
         session.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true);
 
         string newSceneDirectory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
-        Assert.That(
-            Path.GetRelativePath(newSceneDirectory, element.Uri!.LocalPath),
-            Is.EqualTo(relativePath));
+        Assert.That(Path.GetRelativePath(newSceneDirectory, element.Uri!.LocalPath), Is.EqualTo(relativePath));
     }
 
     [Test]
@@ -319,8 +398,17 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
         Scene scene = session.Project.Items.OfType<Scene>().Single();
         string relativePath = Path.Combine("..assets", "clip.belm");
         var element = new Element
@@ -335,9 +423,7 @@ public sealed class FileEditingSessionTests
         session.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true);
 
         string newSceneDirectory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
-        Assert.That(
-            Path.GetRelativePath(newSceneDirectory, element.Uri!.LocalPath),
-            Is.EqualTo(relativePath));
+        Assert.That(Path.GetRelativePath(newSceneDirectory, element.Uri!.LocalPath), Is.EqualTo(relativePath));
     }
 
     [Test]
@@ -346,29 +432,37 @@ public sealed class FileEditingSessionTests
         string root = TestWorkspace.CreateDirectory();
         string projectPath = Path.Combine(root, "demo.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo")
+        );
         Scene scene = session.Project.Items.OfType<Scene>().Single();
         string sceneDirectory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
         string firstPath = Path.Combine(sceneDirectory, "first", "clip.belm");
         string secondPath = Path.Combine(sceneDirectory, "second", "clip.belm");
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "First" },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(firstPath),
-        });
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "Second" },
-            Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(secondPath),
-        });
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "First" },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(firstPath),
+            }
+        );
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "Second" },
+                Start = { Value = MediaTime.FromSeconds(1) },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(secondPath),
+            }
+        );
         session.Save(skipConflictCheck: true);
 
-        byte[] firstBytes = "{\"$type\":\"[Missing]Example:First\",\"Id\":\"11111111-1111-1111-1111-111111111111\"}"u8.ToArray();
-        byte[] secondBytes = "{\"$type\":\"[Missing]Example:Second\",\"Id\":\"22222222-2222-2222-2222-222222222222\"}"u8.ToArray();
+        byte[] firstBytes =
+            "{\"$type\":\"[Missing]Example:First\",\"Id\":\"11111111-1111-1111-1111-111111111111\"}"u8.ToArray();
+        byte[] secondBytes =
+            "{\"$type\":\"[Missing]Example:Second\",\"Id\":\"22222222-2222-2222-2222-222222222222\"}"u8.ToArray();
         File.WriteAllBytes(firstPath, firstBytes);
         File.WriteAllBytes(secondPath, secondBytes);
 
@@ -388,7 +482,8 @@ public sealed class FileEditingSessionTests
             Assert.That(first.Uri!.LocalPath, Is.Not.EqualTo(second.Uri!.LocalPath));
             Assert.That(
                 new[] { Path.GetFileName(first.Uri.LocalPath), Path.GetFileName(second.Uri.LocalPath) },
-                Is.EquivalentTo(new[] { "clip.belm", "clip-2.belm" }));
+                Is.EquivalentTo(new[] { "clip.belm", "clip-2.belm" })
+            );
             Assert.That(File.Exists(first.Uri.LocalPath), Is.True);
             Assert.That(File.Exists(second.Uri.LocalPath), Is.True);
             Assert.That(File.ReadAllBytes(first.Uri.LocalPath), Is.EqualTo(firstBytes));
@@ -401,8 +496,16 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2)
+            )
+        );
         session.Save(skipConflictCheck: true);
         string projectPath = session.Project.Uri!.LocalPath;
         string[] originalSceneUris = session.Project.Items.OfType<Scene>().Select(s => s.Uri!.LocalPath).ToArray();
@@ -418,7 +521,8 @@ public sealed class FileEditingSessionTests
             Assert.That(session.Project.Uri!.LocalPath, Is.EqualTo(projectPath));
             Assert.That(
                 session.Project.Items.OfType<Scene>().Select(s => s.Uri!.LocalPath),
-                Is.EqualTo(originalSceneUris));
+                Is.EqualTo(originalSceneUris)
+            );
         });
     }
 
@@ -428,17 +532,21 @@ public sealed class FileEditingSessionTests
         string root = TestWorkspace.CreateDirectory();
         string projectPath = Path.Combine(root, "demo.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo")
+        );
         Scene scene = session.Project.Items.OfType<Scene>().Single();
         string elementPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "clip.belm");
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "clip" },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(elementPath),
-            Objects = { new RectShape() },
-        });
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "clip" },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(elementPath),
+                Objects = { new RectShape() },
+            }
+        );
         session.Save(skipConflictCheck: true);
 
         JsonObject elementJson = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
@@ -448,13 +556,11 @@ public sealed class FileEditingSessionTests
         FileEditingSession recovered = source.OpenProject(projectPath);
         Element recoveredElement = recovered.Scene.Children.Single();
         JsonObject desired = recovered.Documents.Read(recovered.Scene);
-        JsonObject repairedJson = CoreSerializer.SerializeToJsonObject(new RectShape
-        {
-            Name = { Value = "Repaired shape" },
-        });
+        JsonObject repairedJson = CoreSerializer.SerializeToJsonObject(
+            new RectShape { Name = { Value = "Repaired shape" } }
+        );
         repairedJson.Remove(nameof(CoreObject.Id));
-        desired["Elements"]!.AsArray()[0]!.AsObject()[nameof(Element.Objects)]
-            = new JsonArray(repairedJson);
+        desired["Elements"]!.AsArray()[0]!.AsObject()[nameof(Element.Objects)] = new JsonArray(repairedJson);
         new Reconciler(TestFonts.Manager).Apply(recovered, desired);
         CoreSerializer.StoreToUri(recovered.Scene, recovered.Scene.Uri!);
         byte[] repairedBytes = File.ReadAllBytes(elementPath);
@@ -479,13 +585,17 @@ public sealed class FileEditingSessionTests
 
     private static readonly TestCaseData[] s_disposedSessionOperations =
     [
-        new TestCaseData((Action<FileEditingSession, string>)((session, _) => session.Save(skipConflictCheck: true)))
-            .SetName("Save_on_a_disposed_session_throws_session_unavailable"),
-        new TestCaseData((Action<FileEditingSession, string>)((session, root) =>
-                session.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true)))
-            .SetName("SaveAs_on_a_disposed_session_throws_session_unavailable"),
-        new TestCaseData((Action<FileEditingSession, string>)((session, _) => session.Invoke(() => { })))
-            .SetName("Invoke_after_dispose_reports_an_unavailable_session_not_an_internal_error"),
+        new TestCaseData(
+            (Action<FileEditingSession, string>)((session, _) => session.Save(skipConflictCheck: true))
+        ).SetName("Save_on_a_disposed_session_throws_session_unavailable"),
+        new TestCaseData(
+            (Action<FileEditingSession, string>)(
+                (session, root) => session.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true)
+            )
+        ).SetName("SaveAs_on_a_disposed_session_throws_session_unavailable"),
+        new TestCaseData((Action<FileEditingSession, string>)((session, _) => session.Invoke(() => { }))).SetName(
+            "Invoke_after_dispose_reports_an_unavailable_session_not_an_internal_error"
+        ),
     ];
 
     [TestCaseSource(nameof(s_disposedSessionOperations))]
@@ -493,8 +603,16 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2)
+            )
+        );
 
         session.Dispose();
 
@@ -508,8 +626,18 @@ public sealed class FileEditingSessionTests
         string pathA = Path.Combine(root, "a.bep");
         string pathB = Path.Combine(root, "b.bep");
         using var source = new FileSessionSource(TestFonts.Manager);
-        TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(pathA, 640, 360, new Rational(30), TimeSpan.FromSeconds(2))).Save(skipConflictCheck: true);
-        TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(pathB, 640, 360, new Rational(30), TimeSpan.FromSeconds(2))).Save(skipConflictCheck: true);
+        TestWorkspace
+            .CreateFileSession(
+                source,
+                new ProjectCreateOptions(pathA, 640, 360, new Rational(30), TimeSpan.FromSeconds(2))
+            )
+            .Save(skipConflictCheck: true);
+        TestWorkspace
+            .CreateFileSession(
+                source,
+                new ProjectCreateOptions(pathB, 640, 360, new Rational(30), TimeSpan.FromSeconds(2))
+            )
+            .Save(skipConflictCheck: true);
 
         for (int i = 0; i < 20; i++)
         {
@@ -541,8 +669,17 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
 
         const int threadCount = 8;
         int concurrent = 0;
@@ -583,8 +720,17 @@ public sealed class FileEditingSessionTests
         string root = TestWorkspace.CreateDirectory();
         // Not disposed via `using`: the test disposes the session itself and RecordingPipeline.Dispose is not idempotent.
         var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
 
         Assert.That(OperationWaitsForInFlightInvoke(session, s => s.Dispose()), Is.True);
     }
@@ -594,8 +740,17 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
 
         Assert.That(OperationWaitsForInFlightInvoke(session, s => s.Save(skipConflictCheck: true)), Is.True);
     }
@@ -605,27 +760,46 @@ public sealed class FileEditingSessionTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(2),
+                Name: "demo"
+            )
+        );
 
-        Assert.That(OperationWaitsForInFlightInvoke(session, s => s.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true)), Is.True);
+        Assert.That(
+            OperationWaitsForInFlightInvoke(session, s =>
+                s.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true)
+            ),
+            Is.True
+        );
     }
 
     // The operation takes the dispatch lock, so it can only finish after the in-flight Invoke released it.
-    private static bool OperationWaitsForInFlightInvoke(FileEditingSession session, Action<FileEditingSession> operation)
+    private static bool OperationWaitsForInFlightInvoke(
+        FileEditingSession session,
+        Action<FileEditingSession> operation
+    )
     {
         using var inInvoke = new ManualResetEventSlim();
         using var releaseInvoke = new ManualResetEventSlim();
         bool invokeCompleted = false;
         bool operationSawCompletedInvoke = false;
 
-        var invokeThread = new Thread(() => session.Invoke(() =>
-        {
-            inInvoke.Set();
-            releaseInvoke.Wait();
-            Thread.Sleep(20);
-            Volatile.Write(ref invokeCompleted, true);
-        }));
+        var invokeThread = new Thread(() =>
+            session.Invoke(() =>
+            {
+                inInvoke.Set();
+                releaseInvoke.Wait();
+                Thread.Sleep(20);
+                Volatile.Write(ref invokeCompleted, true);
+            })
+        );
         invokeThread.Start();
         inInvoke.Wait();
 

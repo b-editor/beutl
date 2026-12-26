@@ -10,7 +10,7 @@ internal sealed class TransitionEditorService(IEditorContext editorContext) : IT
     public void Edit(Element element, ElementEdge edge)
     {
         TransitionTabViewModel tab = TransitionTabViewModel.FindReusable(editorContext, element, edge)
-                                     ?? new TransitionTabViewModel(editorContext);
+            ?? new TransitionTabViewModel(editorContext);
         tab.Show(element, edge);
         editorContext.OpenToolTab(tab);
     }

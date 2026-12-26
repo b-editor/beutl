@@ -46,7 +46,9 @@ internal sealed partial class WindowCommandHandlers
     // The tutorials run in the main window, and the window of a scene hands them to it.
     private async Task ShowTutorialsDialogAsync()
     {
-        var dialog = new TutorialListDialog(_main.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>());
+        var dialog = new TutorialListDialog(
+            _main.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>()
+        );
         if (_commands.KeepsToOneScene)
         {
             if (_main.EditorService.Window is { Content: Visual mainView } mainWindow)
@@ -72,7 +74,8 @@ internal sealed partial class WindowCommandHandlers
         return dialog.ShowAsync(topLevel!);
     }
 
-    private bool IsDialogOpen() => TopLevel.GetTopLevel(_view) is { } topLevel && FocusedEditCommand.IsDialogOpen(topLevel);
+    private bool IsDialogOpen() =>
+        TopLevel.GetTopLevel(_view) is { } topLevel && FocusedEditCommand.IsDialogOpen(topLevel);
 
     private void CloseTab()
     {
@@ -118,9 +121,8 @@ internal sealed partial class WindowCommandHandlers
     {
         if (TopLevel.GetTopLevel(view) is Window window && window.WindowState != WindowState.FullScreen)
         {
-            window.WindowState = window.WindowState == WindowState.Maximized
-                ? WindowState.Normal
-                : WindowState.Maximized;
+            window.WindowState =
+                window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         }
     }
 
@@ -128,9 +130,8 @@ internal sealed partial class WindowCommandHandlers
     {
         if (TopLevel.GetTopLevel(_view) is Window window)
         {
-            window.WindowState = window.WindowState == WindowState.FullScreen
-                ? WindowState.Normal
-                : WindowState.FullScreen;
+            window.WindowState =
+                window.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
         }
     }
 }

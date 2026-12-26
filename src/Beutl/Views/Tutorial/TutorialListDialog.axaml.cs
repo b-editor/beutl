@@ -1,9 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
-
 using Beutl.Services.Tutorials;
 using Beutl.ViewModels;
-
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Views.Tutorial;

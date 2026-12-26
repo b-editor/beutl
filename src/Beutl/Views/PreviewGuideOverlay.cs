@@ -82,7 +82,9 @@ internal sealed partial class PreviewGuideOverlay : Control
     {
         if (_config != null)
             _config.PropertyChanged -= OnConfigPropertyChanged;
-        _config = (DataContext as PlayerViewModel)?.EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        _config = (DataContext as PlayerViewModel)
+            ?.EditViewModel.GetRequiredService<GlobalConfiguration>()
+            .EditorConfig;
         if (_config != null)
             _config.PropertyChanged += OnConfigPropertyChanged;
         else
@@ -92,13 +94,16 @@ internal sealed partial class PreviewGuideOverlay : Control
 
     private void OnConfigPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(EditorConfig.IsPreviewGuideEnabled)
-            or nameof(EditorConfig.PreviewGuideKinds)
-            or nameof(EditorConfig.PreviewGuideColor)
-            or nameof(EditorConfig.PreviewGuideOpacity)
-            or nameof(EditorConfig.PreviewGuideGridColumns)
-            or nameof(EditorConfig.PreviewGuideGridRows)
-            or nameof(EditorConfig.PreviewGuideAspectRatios))
+        if (
+            e.PropertyName
+            is nameof(EditorConfig.IsPreviewGuideEnabled)
+                or nameof(EditorConfig.PreviewGuideKinds)
+                or nameof(EditorConfig.PreviewGuideColor)
+                or nameof(EditorConfig.PreviewGuideOpacity)
+                or nameof(EditorConfig.PreviewGuideGridColumns)
+                or nameof(EditorConfig.PreviewGuideGridRows)
+                or nameof(EditorConfig.PreviewGuideAspectRatios)
+        )
         {
             if (Dispatcher.UIThread.CheckAccess())
                 Refresh();
@@ -109,7 +114,8 @@ internal sealed partial class PreviewGuideOverlay : Control
 
     private void Refresh()
     {
-        if (_config is not { } config) return;
+        if (_config is not { } config)
+            return;
 
         _kinds = config.IsPreviewGuideEnabled.Value ? config.PreviewGuideKinds.Value : PreviewGuideKinds.None;
         _color = PreviewGuideSettingsViewModel.ParseColor(config.PreviewGuideColor.Value);
@@ -127,7 +133,8 @@ internal sealed partial class PreviewGuideOverlay : Control
     {
         base.Render(context);
         Size size = Bounds.Size;
-        if (_kinds == PreviewGuideKinds.None || !(size.Width > 0) || !(size.Height > 0)) return;
+        if (_kinds == PreviewGuideKinds.None || !(size.Width > 0) || !(size.Height > 0))
+            return;
 
         var layout = PreviewGuideLayout.Create(size, _kinds, _columns, _rows, _aspectRatios);
         double zoom = Zoom;
@@ -177,11 +184,18 @@ internal sealed partial class PreviewGuideOverlay : Control
                 }
 
                 var text = new FormattedText(
-                    ratio.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, s_labelTypeface,
-                    LabelSize * unit, brush);
+                    ratio.ToString(),
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    s_labelTypeface,
+                    LabelSize * unit,
+                    brush
+                );
                 // Pillarboxes share the top edge, so their labels step down to keep clear of each other.
                 double offset = pillarbox ? stacked++ * (text.Height + LabelPadding * unit) : 0;
-                labels.Add((new Point(frame.Left + LabelPadding * unit, frame.Top + LabelPadding * unit + offset), text));
+                labels.Add(
+                    (new Point(frame.Left + LabelPadding * unit, frame.Top + LabelPadding * unit + offset), text)
+                );
             }
         }
 
@@ -232,7 +246,12 @@ internal sealed class PreviewGuideLayout
     public List<(PreviewGuideAspectRatio Ratio, Rect Frame)> AspectFrames { get; } = [];
 
     public static PreviewGuideLayout Create(
-        Size size, PreviewGuideKinds kinds, int columns, int rows, IReadOnlyList<PreviewGuideAspectRatio> aspectRatios)
+        Size size,
+        PreviewGuideKinds kinds,
+        int columns,
+        int rows,
+        IReadOnlyList<PreviewGuideAspectRatio> aspectRatios
+    )
     {
         var layout = new PreviewGuideLayout();
         double width = size.Width;
@@ -269,11 +288,13 @@ internal sealed class PreviewGuideLayout
             foreach (PreviewGuideAspectRatio ratio in aspectRatios)
             {
                 double value = ratio.Value;
-                if (Math.Abs(value / frameAspect - 1) < SameAspectTolerance) continue;
+                if (Math.Abs(value / frameAspect - 1) < SameAspectTolerance)
+                    continue;
 
                 Size frame = value < frameAspect ? new Size(height * value, height) : new Size(width, width / value);
-                layout.AspectFrames.Add((ratio, new Rect(
-                    (width - frame.Width) / 2, (height - frame.Height) / 2, frame.Width, frame.Height)));
+                layout.AspectFrames.Add(
+                    (ratio, new Rect((width - frame.Width) / 2, (height - frame.Height) / 2, frame.Width, frame.Height))
+                );
             }
         }
 

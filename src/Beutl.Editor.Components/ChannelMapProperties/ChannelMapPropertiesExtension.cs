@@ -11,6 +11,8 @@ public sealed class ChannelMapPropertiesExtension : PropertyEditorExtension
     protected internal override void RegisterEditors(PropertyEditorRegistry registry)
     {
         registry.Register<AudioChannelMap, ChannelMapEditorViewModel>(
-            property => new ChannelMapEditorViewModel(property), _ => new ChannelMapEditor());
+            property => new ChannelMapEditorViewModel(property),
+            _ => new ChannelMapEditor()
+        );
     }
 }

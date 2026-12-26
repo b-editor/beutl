@@ -48,7 +48,12 @@ public class LibraryThumbnailTests
         var failed = new List<string>();
         foreach (Type type in LibraryTypes())
         {
-            using LibraryThumbnailSheet? still = await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, type, null, stillOnly: true);
+            using LibraryThumbnailSheet? still = await LibraryThumbnailRenderer.RenderAsync(
+                TestFonts.RenderServices,
+                type,
+                null,
+                stillOnly: true
+            );
             if (still == null)
                 failed.Add(type.Name);
             else
@@ -72,7 +77,8 @@ public class LibraryThumbnailTests
             {
                 calls++;
                 return new Blur { Sigma = { Value = new Size(16, 16) } };
-            });
+            }
+        );
         int configuredOnlyCalls = 0;
         using LibraryThumbnailSheet? configuredOnly = await LibraryThumbnailRenderer.RenderAsync(
             TestFonts.RenderServices,
@@ -83,22 +89,31 @@ public class LibraryThumbnailTests
             {
                 configuredOnlyCalls++;
                 return new ConfiguredOnlyThumbnailEffect(3);
-            });
+            }
+        );
         LibraryThumbnailSheet? failed = await LibraryThumbnailRenderer.RenderAsync(
             TestFonts.RenderServices,
             typeof(Blur),
             null,
             stillOnly: true,
-            createInstance: () => throw new InvalidOperationException("Broken configured item."));
+            createInstance: () => throw new InvalidOperationException("Broken configured item.")
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(still, Is.Not.Null);
             Assert.That(calls, Is.EqualTo(1));
-            Assert.That(configuredOnly, Is.Not.Null,
-                "A configured item can use a type without a public parameterless constructor.");
+            Assert.That(
+                configuredOnly,
+                Is.Not.Null,
+                "A configured item can use a type without a public parameterless constructor."
+            );
             Assert.That(configuredOnlyCalls, Is.EqualTo(1));
-            Assert.That(failed, Is.Null, "A factory that cannot create the instance leaves the item without a thumbnail.");
+            Assert.That(
+                failed,
+                Is.Null,
+                "A factory that cannot create the instance leaves the item without a thumbnail."
+            );
         });
     }
 
@@ -109,10 +124,15 @@ public class LibraryThumbnailTests
         {
             Assert.That(LibraryThumbnailRenderer.CanRender(typeof(Blur), hasInstanceFactory: true), Is.True);
             Assert.That(LibraryThumbnailRenderer.CanRender(typeof(ConfiguredOnlyThumbnailEffect)), Is.False);
-            Assert.That(LibraryThumbnailRenderer.CanRender(
-                typeof(ConfiguredOnlyThumbnailEffect), hasInstanceFactory: true), Is.True);
+            Assert.That(
+                LibraryThumbnailRenderer.CanRender(typeof(ConfiguredOnlyThumbnailEffect), hasInstanceFactory: true),
+                Is.True
+            );
             Assert.That(LibraryThumbnailRenderer.CanRender(typeof(FilterEffect), hasInstanceFactory: true), Is.False);
-            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(Beutl.Audio.Effects.DelayEffect), hasInstanceFactory: true), Is.False);
+            Assert.That(
+                LibraryThumbnailRenderer.CanRender(typeof(Beutl.Audio.Effects.DelayEffect), hasInstanceFactory: true),
+                Is.False
+            );
             Assert.That(LibraryThumbnailRenderer.CanRender(typeof(RectShape), hasInstanceFactory: true), Is.False);
         });
     }
@@ -123,8 +143,13 @@ public class LibraryThumbnailTests
     public void Every_sample_picture_opens()
     {
         var pictures = Enum.GetValues<LibraryThumbnailSample>()
-            .Select(sample => (Name: sample.ToString(), Source: LibraryThumbnailSamples.GetSource(sample),
-                IsCutOut: sample is LibraryThumbnailSample.Object or LibraryThumbnailSample.Text))
+            .Select(sample =>
+                (
+                    Name: sample.ToString(),
+                    Source: LibraryThumbnailSamples.GetSource(sample),
+                    IsCutOut: sample is LibraryThumbnailSample.Object or LibraryThumbnailSample.Text
+                )
+            )
             .Append(("Outgoing clip", LibraryThumbnailSamples.GetClipSource(incoming: false), false))
             .Append(("Incoming clip", LibraryThumbnailSamples.GetClipSource(incoming: true), false));
 
@@ -158,21 +183,43 @@ public class LibraryThumbnailTests
         LibraryThumbnailRecipes.Register<LibraryThumbnailTestEffect>(LibraryThumbnailSample.GreenScreen, (_, _) => { });
         try
         {
-            using LibraryThumbnailSheet plain = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices,
-                typeof(LibraryThumbnailTestEffect), null, stillOnly: true))!;
-            using LibraryThumbnailSheet keyed = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices,
-                typeof(ChromaKey), null, stillOnly: false))!;
+            using LibraryThumbnailSheet plain = (
+                await LibraryThumbnailRenderer.RenderAsync(
+                    TestFonts.RenderServices,
+                    typeof(LibraryThumbnailTestEffect),
+                    null,
+                    stillOnly: true
+                )
+            )!;
+            using LibraryThumbnailSheet keyed = (
+                await LibraryThumbnailRenderer.RenderAsync(
+                    TestFonts.RenderServices,
+                    typeof(ChromaKey),
+                    null,
+                    stillOnly: false
+                )
+            )!;
             using Bitmap first = keyed.Bitmap.ExtractSubset(keyed.Layout.GetFrameRect(0));
             using Bitmap still = keyed.Bitmap.ExtractSubset(keyed.Layout.GetFrameRect(keyed.Layout.StillIndex));
 
             Assert.Multiple(() =>
             {
-                Assert.That(CountScreenGreen(plain.Bitmap), Is.EqualTo(CornerSize * CornerSize),
-                    "The green screen shows in the corner.");
-                Assert.That(CountScreenGreen(first), Is.EqualTo(CornerSize * CornerSize), "The key removes none of it at first.");
+                Assert.That(
+                    CountScreenGreen(plain.Bitmap),
+                    Is.EqualTo(CornerSize * CornerSize),
+                    "The green screen shows in the corner."
+                );
+                Assert.That(
+                    CountScreenGreen(first),
+                    Is.EqualTo(CornerSize * CornerSize),
+                    "The key removes none of it at first."
+                );
                 Assert.That(CountScreenGreen(still), Is.Zero, "By the still the key has removed all of it.");
-                Assert.That(LibraryThumbnailRecipes.Find(typeof(Blur))!.Sample, Is.EqualTo(LibraryThumbnailSample.Landscape),
-                    "A recipe registered without a sample is shown on the landscape.");
+                Assert.That(
+                    LibraryThumbnailRecipes.Find(typeof(Blur))!.Sample,
+                    Is.EqualTo(LibraryThumbnailSample.Landscape),
+                    "A recipe registered without a sample is shown on the landscape."
+                );
             });
         }
         finally
@@ -186,11 +233,17 @@ public class LibraryThumbnailTests
     public async Task A_recipe_moves_the_effect_between_the_first_frame_and_the_still()
     {
         TestGpu.RequireAnyDevice();
-        using LibraryThumbnailSheet sheet = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(Invert)))!;
+        using LibraryThumbnailSheet sheet = (
+            await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(Invert))
+        )!;
         using Bitmap first = sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(0));
         using Bitmap still = sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(sheet.Layout.StillIndex));
 
-        Assert.That(Difference(first, still), Is.GreaterThan(40), "The still inverts what the first frame leaves alone.");
+        Assert.That(
+            Difference(first, still),
+            Is.GreaterThan(40),
+            "The still inverts what the first frame leaves alone."
+        );
     }
 
     // The library shows effects on the frame the preview has drawn, taken as it is rather than drawn again.
@@ -199,13 +252,26 @@ public class LibraryThumbnailTests
     {
         TestGpu.RequireAnyDevice();
         using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
-            Ref<Bitmap>.Create(CreateFrame(960, 540, Colors.Red)), new PixelSize(1920, 1080));
-        using LibraryThumbnailSheet still = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(Invert), subject, stillOnly: true))!;
+            Ref<Bitmap>.Create(CreateFrame(960, 540, Colors.Red)),
+            new PixelSize(1920, 1080)
+        );
+        using LibraryThumbnailSheet still = (
+            await LibraryThumbnailRenderer.RenderAsync(
+                TestFonts.RenderServices,
+                typeof(Invert),
+                subject,
+                stillOnly: true
+            )
+        )!;
         Bgra8888 center = Read(still.Bitmap, 160, 90);
 
         Assert.Multiple(() =>
         {
-            Assert.That(subject!.EffectPicture!.Size, Is.EqualTo(new Size(1920, 1080)), "The frame covers the project's frame.");
+            Assert.That(
+                subject!.EffectPicture!.Size,
+                Is.EqualTo(new Size(1920, 1080)),
+                "The frame covers the project's frame."
+            );
             Assert.That(subject.EffectArea, Is.EqualTo(new Size(1920, 1080)), "Nothing is left around it.");
             Assert.That(center.R, Is.LessThan(60), "The red frame is inverted to cyan.");
             Assert.That(center.G, Is.GreaterThan(200));
@@ -221,8 +287,12 @@ public class LibraryThumbnailTests
     {
         TestGpu.RequireAnyDevice();
         using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
-            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Blue)), new PixelSize(1920, 1080));
-        using LibraryThumbnailSheet still = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, effectType, subject, stillOnly: true))!;
+            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Blue)),
+            new PixelSize(1920, 1080)
+        );
+        using LibraryThumbnailSheet still = (
+            await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, effectType, subject, stillOnly: true)
+        )!;
         Bgra8888 center = Read(still.Bitmap, 160, 90);
 
         Assert.Multiple(() =>
@@ -239,8 +309,17 @@ public class LibraryThumbnailTests
     {
         TestGpu.RequireAnyDevice();
         using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
-            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)), new PixelSize(1920, 1080));
-        using LibraryThumbnailSheet sheet = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(FadeTransition), subject, stillOnly: false))!;
+            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)),
+            new PixelSize(1920, 1080)
+        );
+        using LibraryThumbnailSheet sheet = (
+            await LibraryThumbnailRenderer.RenderAsync(
+                TestFonts.RenderServices,
+                typeof(FadeTransition),
+                subject,
+                stillOnly: false
+            )
+        )!;
         int hold = (int)Math.Round(LibraryThumbnailRenderer.TransitionHold.ToSeconds() * 24);
         int length = (int)Math.Round(LibraryThumbnailRenderer.TransitionLength.ToSeconds() * 24);
 
@@ -265,8 +344,17 @@ public class LibraryThumbnailTests
     {
         TestGpu.RequireAnyDevice();
         using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
-            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)), new PixelSize(1920, 1080));
-        using LibraryThumbnailSheet sheet = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(SlideTransition), subject, stillOnly: false))!;
+            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)),
+            new PixelSize(1920, 1080)
+        );
+        using LibraryThumbnailSheet sheet = (
+            await LibraryThumbnailRenderer.RenderAsync(
+                TestFonts.RenderServices,
+                typeof(SlideTransition),
+                subject,
+                stillOnly: false
+            )
+        )!;
         int hold = (int)Math.Round(LibraryThumbnailRenderer.TransitionHold.ToSeconds() * 24);
         int length = (int)Math.Round(LibraryThumbnailRenderer.TransitionLength.ToSeconds() * 24);
 
@@ -286,7 +374,11 @@ public class LibraryThumbnailTests
         Assert.Multiple(() =>
         {
             Assert.That(Covered(0), Is.GreaterThan(Whole * 0.95), "The frame shows whole first.");
-            Assert.That(Covered(hold + (length / 2)), Is.InRange(Whole / 4, Whole * 3 / 4), "Half way out, half of it has left.");
+            Assert.That(
+                Covered(hold + (length / 2)),
+                Is.InRange(Whole / 4, Whole * 3 / 4),
+                "Half way out, half of it has left."
+            );
         });
     }
 
@@ -302,7 +394,11 @@ public class LibraryThumbnailTests
         AddElement(scene, CreateRect(width, height, Colors.Blue), 0, 4, 0);
         Element small = AddElement(scene, CreateRect(400, 200, Colors.Red), 0, 4, 1);
 
-        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(TestFonts.RenderServices, small, MediaTime.FromSeconds(1));
+        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(
+            TestFonts.RenderServices,
+            small,
+            MediaTime.FromSeconds(1)
+        );
         LibraryThumbnailSubject.Picture picture = subject!.EffectPicture!;
         Bitmap captured = picture.Image;
         Bgra8888 center = Read(captured, captured.Width / 2, captured.Height / 2);
@@ -313,7 +409,11 @@ public class LibraryThumbnailTests
         {
             Assert.That(picture.Size.Width, Is.EqualTo(400).Within(2));
             Assert.That(picture.Size.Height, Is.EqualTo(200).Within(2));
-            Assert.That(picture.Pixels.Width, Is.EqualTo(400).Within(2), "A small object is captured at the project's own density.");
+            Assert.That(
+                picture.Pixels.Width,
+                Is.EqualTo(400).Within(2),
+                "A small object is captured at the project's own density."
+            );
             Assert.That(subject.EffectArea.Width, Is.EqualTo(496).Within(3));
             Assert.That(subject.EffectArea.Height, Is.EqualTo(296).Within(3));
             Assert.That(center.R, Is.GreaterThan(200), "The element itself, without the layer beneath.");
@@ -347,7 +447,11 @@ public class LibraryThumbnailTests
             using RenderNodeRasterization raster = LibraryThumbnailSubject.RasterizeObject(frame, scale, targets);
             using Bitmap region = ToBgra(raster.Bitmap!);
             var bounds = new PixelRect(
-                (int)MathF.Round(raster.Bounds.X * scale), (int)MathF.Round(raster.Bounds.Y * scale), region.Width, region.Height);
+                (int)MathF.Round(raster.Bounds.X * scale),
+                (int)MathF.Round(raster.Bounds.Y * scale),
+                region.Width,
+                region.Height
+            );
             Assert.That(bounds.Right, Is.EqualTo(renderer.DeviceSize.Width));
             Assert.That(targets.Sizes, Does.Contain(bounds.Size));
             Assert.That(targets.Sizes, Has.All.Matches<PixelSize>(size => size.Width <= 512 && size.Height <= 512));
@@ -363,10 +467,12 @@ public class LibraryThumbnailTests
             for (int y = 0; y < reference.Height; y++)
             {
                 ReadOnlySpan<Bgra8888> row = reference.GetRow<Bgra8888>(y);
-                ReadOnlySpan<Bgra8888> cropped = y >= bounds.Y && y < bounds.Bottom ? region.GetRow<Bgra8888>(y - bounds.Y) : [];
+                ReadOnlySpan<Bgra8888> cropped =
+                    y >= bounds.Y && y < bounds.Bottom ? region.GetRow<Bgra8888>(y - bounds.Y) : [];
                 for (int x = 0; x < row.Length; x++)
                 {
-                    byte alpha = !cropped.IsEmpty && x >= bounds.X && x < bounds.Right ? cropped[x - bounds.X].A : (byte)0;
+                    byte alpha =
+                        !cropped.IsEmpty && x >= bounds.X && x < bounds.Right ? cropped[x - bounds.X].A : (byte)0;
                     largestAlphaDifference = Math.Max(largestAlphaDifference, Math.Abs(row[x].A - alpha));
                 }
             }
@@ -405,7 +511,10 @@ public class LibraryThumbnailTests
         });
 
         using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(
-            TestFonts.RenderServices, element, MediaTime.FromSeconds(1));
+            TestFonts.RenderServices,
+            element,
+            MediaTime.FromSeconds(1)
+        );
         LibraryThumbnailSubject.Picture picture = subject!.EffectPicture!;
         // The probe's sampling can cover a neighboring pixel at the edge of the patch.
         Assert.That(picture.Pixels.Width, Is.EqualTo(40).Within(2));
@@ -422,15 +531,28 @@ public class LibraryThumbnailTests
         TestGpu.RequireAnyDevice();
         Scene scene = CreateScene();
         Element small = AddElement(scene, CreateRect(400, 200, Colors.Red), 0, 4, 1);
-        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(TestFonts.RenderServices, small, MediaTime.FromSeconds(1));
-        LibraryThumbnailRecipes.Register<Clipping>((effect, _) =>
-        {
-            effect.Left.Value = 100;
-            effect.Right.Value = 100;
-        });
+        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(
+            TestFonts.RenderServices,
+            small,
+            MediaTime.FromSeconds(1)
+        );
+        LibraryThumbnailRecipes.Register<Clipping>(
+            (effect, _) =>
+            {
+                effect.Left.Value = 100;
+                effect.Right.Value = 100;
+            }
+        );
         try
         {
-            using LibraryThumbnailSheet still = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(Clipping), subject, stillOnly: true))!;
+            using LibraryThumbnailSheet still = (
+                await LibraryThumbnailRenderer.RenderAsync(
+                    TestFonts.RenderServices,
+                    typeof(Clipping),
+                    subject,
+                    stillOnly: true
+                )
+            )!;
             PixelSize frame = LibraryThumbnailRenderer.FrameAround(subject!.EffectArea);
             float unit = 320f / frame.Width;
 
@@ -448,9 +570,17 @@ public class LibraryThumbnailTests
     [TestCase(3840, 2160, 3840, 2160)]
     [TestCase(1080, 1920, 3424, 1926)]
     [TestCase(496, 296, 528, 297)]
-    public void Content_is_framed_in_16_by_9_around_its_own_size(float width, float height, int frameWidth, int frameHeight)
+    public void Content_is_framed_in_16_by_9_around_its_own_size(
+        float width,
+        float height,
+        int frameWidth,
+        int frameHeight
+    )
     {
-        Assert.That(LibraryThumbnailRenderer.FrameAround(new Size(width, height)), Is.EqualTo(new PixelSize(frameWidth, frameHeight)));
+        Assert.That(
+            LibraryThumbnailRenderer.FrameAround(new Size(width, height)),
+            Is.EqualTo(new PixelSize(frameWidth, frameHeight))
+        );
     }
 
     // A transition picker shows transitions between the two sides of the edge it sets, or one side and nothing.
@@ -462,9 +592,21 @@ public class LibraryThumbnailTests
         Element first = AddElement(scene, CreateRect(1920, 1080, Colors.Red), 0, 2, 0);
         Element second = AddElement(scene, CreateRect(1920, 1080, Colors.Blue), 2, 2, 0);
 
-        using LibraryThumbnailSubject? between = await LibraryThumbnailSubject.CaptureEdgeAsync(TestFonts.RenderServices, second, ElementEdge.Start);
-        using LibraryThumbnailSubject? before = await LibraryThumbnailSubject.CaptureEdgeAsync(TestFonts.RenderServices, first, ElementEdge.Start);
-        using LibraryThumbnailSubject? after = await LibraryThumbnailSubject.CaptureEdgeAsync(TestFonts.RenderServices, second, ElementEdge.End);
+        using LibraryThumbnailSubject? between = await LibraryThumbnailSubject.CaptureEdgeAsync(
+            TestFonts.RenderServices,
+            second,
+            ElementEdge.Start
+        );
+        using LibraryThumbnailSubject? before = await LibraryThumbnailSubject.CaptureEdgeAsync(
+            TestFonts.RenderServices,
+            first,
+            ElementEdge.Start
+        );
+        using LibraryThumbnailSubject? after = await LibraryThumbnailSubject.CaptureEdgeAsync(
+            TestFonts.RenderServices,
+            second,
+            ElementEdge.End
+        );
 
         Bitmap from = between!.TransitionFrom!.Image;
         Bitmap to = between.TransitionTo!.Image;
@@ -492,7 +634,11 @@ public class LibraryThumbnailTests
         first.ExitTransition.Value = new FadeTransition();
         second.EnterTransition.Value = new CrossDissolveTransition();
 
-        using LibraryThumbnailSubject? edge = await LibraryThumbnailSubject.CaptureEdgeAsync(TestFonts.RenderServices, second, ElementEdge.Start);
+        using LibraryThumbnailSubject? edge = await LibraryThumbnailSubject.CaptureEdgeAsync(
+            TestFonts.RenderServices,
+            second,
+            ElementEdge.Start
+        );
 
         Assert.Multiple(() =>
         {
@@ -518,10 +664,16 @@ public class LibraryThumbnailTests
         TestGpu.RequireAnyDevice();
         Scene scene = CreateScene();
         RectShape rect = CreateRect(100, 200, Colors.Red);
-        rect.Width.SetKeyFrameAnimation(TestAnimations.Linear(100f, 1100f, MediaTime.FromSeconds(10), useGlobalClock: true));
+        rect.Width.SetKeyFrameAnimation(
+            TestAnimations.Linear(100f, 1100f, MediaTime.FromSeconds(10), useGlobalClock: true)
+        );
         Element element = AddElement(scene, rect, 2, 2, 0);
 
-        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(TestFonts.RenderServices, element, MediaTime.FromSeconds(3));
+        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(
+            TestFonts.RenderServices,
+            element,
+            MediaTime.FromSeconds(3)
+        );
 
         // At 3 seconds on the scene's clock the rectangle is 400 units wide; 1 second from its start would make it 200.
         Assert.That(subject!.EffectPicture!.Size.Width, Is.EqualTo(400).Within(4));
@@ -532,8 +684,13 @@ public class LibraryThumbnailTests
     public async Task A_frame_with_nothing_drawn_leaves_the_samples()
     {
         using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
-            Ref<Bitmap>.Create(new Bitmap(64, 36)), new PixelSize(1920, 1080));
-        using LibraryThumbnailSubject? none = await LibraryThumbnailSubject.FromFrameAsync(null, new PixelSize(1920, 1080));
+            Ref<Bitmap>.Create(new Bitmap(64, 36)),
+            new PixelSize(1920, 1080)
+        );
+        using LibraryThumbnailSubject? none = await LibraryThumbnailSubject.FromFrameAsync(
+            null,
+            new PixelSize(1920, 1080)
+        );
 
         Assert.Multiple(() =>
         {
@@ -548,7 +705,9 @@ public class LibraryThumbnailTests
     public async Task A_capture_is_kept_in_memory()
     {
         using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
-            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)), new PixelSize(1920, 1080));
+            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)),
+            new PixelSize(1920, 1080)
+        );
 
         Assert.That(subject!.EffectPicture!.Source.Uri.Scheme, Is.EqualTo("data"));
     }
@@ -569,7 +728,10 @@ public class LibraryThumbnailTests
             Assert.Multiple(() =>
             {
                 Assert.That(LibraryThumbnailRecipes.Find(typeof(LibraryThumbnailTestEffect)), Is.Null);
-                Assert.That(changed, Is.EqualTo(new[] { typeof(LibraryThumbnailTestEffect), typeof(LibraryThumbnailTestEffect) }));
+                Assert.That(
+                    changed,
+                    Is.EqualTo(new[] { typeof(LibraryThumbnailTestEffect), typeof(LibraryThumbnailTestEffect) })
+                );
             });
         }
         finally
@@ -584,7 +746,8 @@ public class LibraryThumbnailTests
     public void Every_builtin_recipe_is_for_a_listed_effect()
     {
         IReadOnlySet<Type> effects = _library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect);
-        Type[] withRecipes = typeof(FilterEffect).Assembly.GetTypes()
+        Type[] withRecipes = typeof(FilterEffect)
+            .Assembly.GetTypes()
             .Where(type => LibraryThumbnailRecipes.Find(type) != null)
             .ToArray();
 
@@ -597,7 +760,8 @@ public class LibraryThumbnailTests
 
     private IEnumerable<Type> LibraryTypes()
     {
-        return _library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect)
+        return _library
+            .GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect)
             .Concat(_library.GetTypesFromFormat(KnownLibraryItemFormats.ClipTransition))
             .OrderBy(type => type.FullName);
     }
@@ -643,7 +807,11 @@ public class LibraryThumbnailTests
     // its backdrop alone.
     private static int CountScreenGreen(Bitmap bitmap)
     {
-        using Bitmap converted = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        using Bitmap converted = bitmap.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Unpremul,
+            BitmapColorSpace.Srgb
+        );
         int count = 0;
         for (int y = 0; y < CornerSize; y++)
         {
@@ -660,7 +828,11 @@ public class LibraryThumbnailTests
     // The red pixels on row `y`.
     private static int CountRed(Bitmap bitmap, int y)
     {
-        using Bitmap converted = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        using Bitmap converted = bitmap.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Unpremul,
+            BitmapColorSpace.Srgb
+        );
         int count = 0;
         foreach (Bgra8888 pixel in converted.GetRow<Bgra8888>(y))
         {
@@ -683,12 +855,16 @@ public class LibraryThumbnailTests
 
     private static Bgra8888 Read(Bitmap bitmap, int x, int y)
     {
-        using Bitmap converted = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        using Bitmap converted = bitmap.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Unpremul,
+            BitmapColorSpace.Srgb
+        );
         return converted.GetRow<Bgra8888>(y)[x];
     }
 
-    private static Bitmap ToBgra(Bitmap bitmap)
-        => bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+    private static Bitmap ToBgra(Bitmap bitmap) =>
+        bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
 
     private sealed class RecordingTargetFactory : IRenderTargetFactory
     {
@@ -732,9 +908,7 @@ public sealed partial class LibraryThumbnailTestEffect : FilterEffect
 
     public partial class Resource
     {
-        protected override void ApplyTo(FilterEffectContext context)
-        {
-        }
+        protected override void ApplyTo(FilterEffectContext context) { }
     }
 }
 
@@ -744,8 +918,6 @@ public sealed partial class ConfiguredOnlyThumbnailEffect(int value) : FilterEff
 
     public partial class Resource
     {
-        protected override void ApplyTo(FilterEffectContext context)
-        {
-        }
+        protected override void ApplyTo(FilterEffectContext context) { }
     }
 }

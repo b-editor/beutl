@@ -60,6 +60,7 @@ internal static class ElementAnimations
     private sealed class MenuBuilder
     {
         private readonly HashSet<object> _ancestors = new(ReferenceEqualityComparer.Instance);
+
         // A node's nested port and the object its parent port holds can lead to the same property.
         private readonly HashSet<object> _listed = new(ReferenceEqualityComparer.Instance);
 
@@ -68,16 +69,22 @@ internal static class ElementAnimations
         public void AppendValue(object? value, string parentPath)
         {
             value = ChildObjects.Unwrap(value);
-            if (value is null or string or IKeyFrameAnimation || !_ancestors.Add(value)) return;
+            if (value is null or string or IKeyFrameAnimation || !_ancestors.Add(value))
+                return;
 
             try
             {
                 switch (value)
                 {
                     case INodeMember { Property: { } adapter }:
-                        AppendProperty(AppendPath(parentPath, adapter.DisplayName),
-                            adapter is IAnimatablePropertyAdapter animated && HasKeys(animated.Animation) ? animated : null,
-                            adapter.GetEngineProperty(), adapter.GetValue());
+                        AppendProperty(
+                            AppendPath(parentPath, adapter.DisplayName),
+                            adapter is IAnimatablePropertyAdapter animated && HasKeys(animated.Animation)
+                                ? animated
+                                : null,
+                            adapter.GetEngineProperty(),
+                            adapter.GetValue()
+                        );
                         break;
                     case EngineObject obj:
                         string name = string.IsNullOrWhiteSpace(obj.Name.Value)
@@ -108,7 +115,10 @@ internal static class ElementAnimations
             foreach (IProperty property in obj.GetDisplayProperties())
             {
                 // The items of a group stand in its place.
-                if (property is IListProperty { Name: "Children" } list && typeof(EngineObject).IsAssignableFrom(list.ElementType))
+                if (
+                    property is IListProperty { Name: "Children" } list
+                    && typeof(EngineObject).IsAssignableFrom(list.ElementType)
+                )
                 {
                     AppendValue(list, path);
                     continue;
@@ -121,11 +131,14 @@ internal static class ElementAnimations
                     continue;
                 }
 
-                AppendProperty(AppendPath(path, Property.GetLocalizedName(property)),
+                AppendProperty(
+                    AppendPath(path, Property.GetLocalizedName(property)),
                     HasKeys(property.GetKeyFrameAnimation())
                         ? PropertyAdapterFactory.CreateAdapter(property, obj) as IAnimatablePropertyAdapter
                         : null,
-                    property, property.Value);
+                    property,
+                    property.Value
+                );
             }
 
             AppendCoreChildren(obj, path);
@@ -135,7 +148,8 @@ internal static class ElementAnimations
         {
             foreach (IProperty field in obj.Properties.Where(obj.IsBaseField))
             {
-                if (field.ValueType.IsValueType || field.ValueType == typeof(string)) continue;
+                if (field.ValueType.IsValueType || field.ValueType == typeof(string))
+                    continue;
                 AppendValue(field.Value, path);
             }
         }
@@ -148,8 +162,10 @@ internal static class ElementAnimations
             {
                 foreach (IProperty component in components.Components)
                 {
-                    if (HasKeys(component.GetKeyFrameAnimation())
-                        && PropertyAdapterFactory.CreateAdapter(component, holder) is IAnimatablePropertyAdapter adapter)
+                    if (
+                        HasKeys(component.GetKeyFrameAnimation())
+                        && PropertyAdapterFactory.CreateAdapter(component, holder) is IAnimatablePropertyAdapter adapter
+                    )
                     {
                         AddItem(AppendPath(path, adapter.DisplayName), adapter);
                     }
@@ -159,7 +175,8 @@ internal static class ElementAnimations
             }
 
             // A reference holds another object, whose keyframes are not this element's.
-            if (property is IExpressionProperty { IsReference: true }) return;
+            if (property is IExpressionProperty { IsReference: true })
+                return;
 
             value = ChildObjects.Unwrap(value);
             if (value is EngineObject nested and not INodeMember && _ancestors.Add(nested))
@@ -184,13 +201,15 @@ internal static class ElementAnimations
             string path = AppendPath(parentPath, pair.DisplayName);
             if (!pair.IsSeparated.Value)
             {
-                if (HasKeys(pair.Animation)) AddItem(path, pair);
+                if (HasKeys(pair.Animation))
+                    AddItem(path, pair);
                 return;
             }
 
             foreach (IAnimatablePropertyAdapter adapter in pair.Adapters)
             {
-                if (HasKeys(adapter.Animation)) AddItem(AppendPath(path, adapter.DisplayName), adapter);
+                if (HasKeys(adapter.Animation))
+                    AddItem(AppendPath(path, adapter.DisplayName), adapter);
             }
         }
 
@@ -217,7 +236,8 @@ internal static class ElementAnimations
 
         public void Visit(object obj)
         {
-            if (obj is IKeyFrameAnimation || (!obj.GetType().IsValueType && !_visited.Add(obj))) return;
+            if (obj is IKeyFrameAnimation || (!obj.GetType().IsValueType && !_visited.Add(obj)))
+                return;
 
             switch (obj)
             {
@@ -226,7 +246,8 @@ internal static class ElementAnimations
                         found(animation);
                     break;
                 // A node's port keeps its keyframes in its adapter rather than in a property.
-                case IAnimatablePropertyAdapter { Animation: { } adapterAnimation } when _animations.Add(adapterAnimation):
+                case IAnimatablePropertyAdapter { Animation: { } adapterAnimation }
+                    when _animations.Add(adapterAnimation):
                     found(adapterAnimation);
                     break;
             }

@@ -38,8 +38,10 @@ public sealed class PreviewToolShortcutsTests
             if (floating)
             {
                 BeutlDockFactory factory = editor.DockHost.Factory;
-                PlayerToolDockable player = BeutlDockFactory.Traverse(editor.DockHost.Layout.Value)
-                    .OfType<PlayerToolDockable>().Single();
+                PlayerToolDockable player = BeutlDockFactory
+                    .Traverse(editor.DockHost.Layout.Value)
+                    .OfType<PlayerToolDockable>()
+                    .Single();
                 factory.SplitToWindow((IDock)player.Owner!, player, 20, 20, 600, 460, null);
                 HeadlessTestHelpers.Render(3);
                 previewWindow = (Window)factory.FindRoot(player, _ => true)!.Window!.Host!;
@@ -76,7 +78,8 @@ public sealed class PreviewToolShortcutsTests
         }
         finally
         {
-            if (previewWindow != main) previewWindow.Close();
+            if (previewWindow != main)
+                previewWindow.Close();
             await CloseEditorWindow(main);
         }
     }
@@ -96,10 +99,12 @@ public sealed class PreviewToolShortcutsTests
                 SceneEditorExtension.SelectPreviewMoveToolCommandId,
                 SceneEditorExtension.SelectPreviewHandToolCommandId,
                 SceneEditorExtension.SelectPreviewCropToolCommandId,
-                SceneEditorExtension.SelectPreviewCameraToolCommandId
+                SceneEditorExtension.SelectPreviewCameraToolCommandId,
             ];
-            var toolItems = keymap.Group.SelectMany(group => group.Items)
-                .Where(item => toolIds.Contains(item.Command.Definition.Id)).ToArray();
+            var toolItems = keymap
+                .Group.SelectMany(group => group.Items)
+                .Where(item => toolIds.Contains(item.Command.Definition.Id))
+                .ToArray();
             Assert.That(toolItems.Select(item => item.Command.Definition.Id), Is.EquivalentTo(toolIds));
 
             Assert.That(window.GetVisualDescendants().OfType<TimelineTabView>().Single().Focus(), Is.True);
@@ -108,13 +113,21 @@ public sealed class PreviewToolShortcutsTests
             HeadlessTestHelpers.Settle();
             var paletteTools = palette.FilteredCommands.Where(item => toolIds.Contains(item.Command.Id)).ToArray();
             Assert.That(paletteTools.Select(item => item.Command.Id), Is.EquivalentTo(toolIds));
-            palette.SelectedCommand.Value = paletteTools.Single(item => item.Command.Id == SceneEditorExtension.SelectPreviewCameraToolCommandId);
+            palette.SelectedCommand.Value = paletteTools.Single(item =>
+                item.Command.Id == SceneEditorExtension.SelectPreviewCameraToolCommandId
+            );
             await palette.ExecuteSelectedAsync();
             AssertTool(preview, PreviewTool.Camera3D);
 
             var cameraKey = new KeyGesture(Key.V, KeyModifiers.Shift);
-            AssertToolTip(preview.cameraToolButton, $"{Strings.Camera3DControl} ({cameraKey.ToString("p", null)})", capture: true);
-            var hand = toolItems.Single(item => item.Command.Definition.Id == SceneEditorExtension.SelectPreviewHandToolCommandId);
+            AssertToolTip(
+                preview.cameraToolButton,
+                $"{Strings.Camera3DControl} ({cameraKey.ToString("p", null)})",
+                capture: true
+            );
+            var hand = toolItems.Single(item =>
+                item.Command.Definition.Id == SceneEditorExtension.SelectPreviewHandToolCommandId
+            );
             KeyGesture? original = hand.KeyGesture.Value;
             try
             {
@@ -153,7 +166,8 @@ public sealed class PreviewToolShortcutsTests
         _ = TestShell.MainViewModel;
         IAgentWorkspaceHost? host = TestShell.Editor.AgentWorkspaceHost;
         await using AgentEditorTestWorkspace? workspace = hasAgent ? new AgentEditorTestWorkspace("note-tool") : null;
-        if (!hasAgent) TestShell.Editor.AgentWorkspaceHost = null;
+        if (!hasAgent)
+            TestShell.Editor.AgentWorkspaceHost = null;
         (Window window, EditViewModel editor) = await OpenEditorWindow();
         try
         {
@@ -179,7 +193,8 @@ public sealed class PreviewToolShortcutsTests
         finally
         {
             await CloseEditorWindow(window);
-            if (!hasAgent) TestShell.Editor.AgentWorkspaceHost = host;
+            if (!hasAgent)
+                TestShell.Editor.AgentWorkspaceHost = host;
         }
     }
 
@@ -237,7 +252,8 @@ public sealed class PreviewToolShortcutsTests
             window.MouseDown(center, MouseButton.Middle);
             try
             {
-                var camera = (ISelectionItemProvider)ControlAutomationPeer.CreatePeerForElement(preview.cameraToolButton)!;
+                var camera = (ISelectionItemProvider)
+                    ControlAutomationPeer.CreatePeerForElement(preview.cameraToolButton)!;
                 camera.Select();
                 AssertTool(preview, PreviewTool.Hand);
             }
@@ -292,7 +308,13 @@ public sealed class PreviewToolShortcutsTests
     {
         EditViewModel editor = (await TestShell.OpenNewSceneAsync("preview-tool-keys")).Editor;
         var view = new MainView { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, DataContext = TestShell.MainViewModel, Width = 1080, Height = 750 };
+        var window = new Window
+        {
+            Content = view,
+            DataContext = TestShell.MainViewModel,
+            Width = 1080,
+            Height = 750,
+        };
         AppHelper.OverrideTopLevel = window;
         window.Show();
         HeadlessTestHelpers.Render(3);
@@ -332,12 +354,15 @@ public sealed class PreviewToolShortcutsTests
             (PreviewTool.Hand, player.IsHandMode.Value, view.handToolButton.IsChecked),
             (PreviewTool.Crop, player.IsCropMode.Value, view.cropToolButton.IsChecked),
             (PreviewTool.Camera3D, player.IsCameraMode.Value, view.cameraToolButton.IsChecked),
-            (PreviewTool.Note, player.IsNoteMode.Value, view.noteToolButton.IsChecked)
+            (PreviewTool.Note, player.IsNoteMode.Value, view.noteToolButton.IsChecked),
         ];
         Assert.Multiple(() =>
         {
             Assert.That(tools.Where(item => item.Active).Select(item => item.Tool), Is.EqualTo(new[] { tool }));
-            Assert.That(tools.Where(item => item.Checked == true).Select(item => item.Tool), Is.EqualTo(new[] { tool }));
+            Assert.That(
+                tools.Where(item => item.Checked == true).Select(item => item.Tool),
+                Is.EqualTo(new[] { tool })
+            );
         });
     }
 
@@ -352,7 +377,8 @@ public sealed class PreviewToolShortcutsTests
             HeadlessTestHelpers.Render(3);
             Assert.That(ToolTip.GetIsOpen(button), Is.True);
             Assert.That(ToolTip.GetTip(button), Is.EqualTo(text));
-            if (capture) HeadlessCapture.SaveIfRequested(window, nameof(PreviewToolShortcutsTests), "camera-tool-tooltip");
+            if (capture)
+                HeadlessCapture.SaveIfRequested(window, nameof(PreviewToolShortcutsTests), "camera-tool-tooltip");
         }
         finally
         {

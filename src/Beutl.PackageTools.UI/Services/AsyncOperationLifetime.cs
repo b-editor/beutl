@@ -21,26 +21,25 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
     public AsyncOperationLifetime(
         Action cancelPendingRequests,
         Func<ValueTask> disposeResources,
-        TimeSpan? shutdownDeadline = null)
+        TimeSpan? shutdownDeadline = null
+    )
     {
         _cancelPendingRequests = cancelPendingRequests
             ?? throw new ArgumentNullException(nameof(cancelPendingRequests));
-        _disposeResources = disposeResources
-            ?? throw new ArgumentNullException(nameof(disposeResources));
+        _disposeResources = disposeResources ?? throw new ArgumentNullException(nameof(disposeResources));
         _shutdownDeadline = shutdownDeadline ?? TimeSpan.FromSeconds(30);
         if (_shutdownDeadline <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(shutdownDeadline));
     }
 
-    public Task RunAsync(
-        Func<CancellationToken, Task> operation,
-        CancellationToken cancellationToken = default)
-        => RunAsync(operation, completion: null, cancellationToken);
+    public Task RunAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default) =>
+        RunAsync(operation, completion: null, cancellationToken);
 
     public Task RunAsync(
         Func<CancellationToken, Task> operation,
         Action? completion,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(operation);
 
@@ -52,7 +51,8 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
             _operations.RemoveWhere(task => task.IsCompleted);
             linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                 _lifetimeCancellation.Token,
-                cancellationToken);
+                cancellationToken
+            );
             task = RunCoreAsync(operation, completion, linkedCancellation);
             _operations.Add(task);
         }
@@ -95,7 +95,8 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         {
             s_logger.LogWarning(
                 "Package-tools shutdown exceeded {Deadline}; cleanup will continue after callbacks and operations drain.",
-                _shutdownDeadline);
+                _shutdownDeadline
+            );
             proxy.TrySetResult();
             _ = ObserveDeferredTeardownAsync(teardown);
         }
@@ -108,7 +109,8 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
     private async Task RunCoreAsync(
         Func<CancellationToken, Task> operation,
         Action? completion,
-        CancellationTokenSource linkedCancellation)
+        CancellationTokenSource linkedCancellation
+    )
     {
         // Ensure the task is registered before a synchronously completing operation can remove it.
         await Task.Yield();

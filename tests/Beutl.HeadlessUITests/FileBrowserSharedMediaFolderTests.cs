@@ -37,7 +37,12 @@ public sealed class FileBrowserSharedMediaFolderTests
             context.Setup(service => service.GetService(typeof(ISharedMediaFolderHost))).Returns(host);
             using var viewModel = new FileBrowserTabViewModel(context.Object);
             var view = new FileBrowserTabView { DataContext = viewModel };
-            var window = new Window { Content = view, Width = 500, Height = 420 };
+            var window = new Window
+            {
+                Content = view,
+                Width = 500,
+                Height = 420,
+            };
             using var notifications = new NotificationCapture(TestShell.Notifications);
             try
             {
@@ -50,7 +55,8 @@ public sealed class FileBrowserSharedMediaFolderTests
                 Border folderBorder = BorderOf(view, folderItem);
                 OpenMenu(window, folderBorder);
                 var menu = (FAMenuFlyout)folderBorder.ContextFlyout!;
-                FAToggleMenuFlyoutItem folderAction = menu.Items.OfType<FAToggleMenuFlyoutItem>()
+                FAToggleMenuFlyoutItem folderAction = menu
+                    .Items.OfType<FAToggleMenuFlyoutItem>()
                     .Single(item => Equals(item.Tag, "SharedMediaFolder"));
                 Assert.Multiple(() =>
                 {
@@ -64,17 +70,24 @@ public sealed class FileBrowserSharedMediaFolderTests
                 HeadlessTestHelpers.Settle();
                 Assert.Multiple(() =>
                 {
-                    Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(footage)));
+                    Assert.That(
+                        config.SharedMediaFolders["footage"],
+                        Is.EqualTo(Path.TrimEndingDirectorySeparator(footage))
+                    );
                     Notification notification = notifications.All.Single();
                     Assert.That(notification.Type, Is.EqualTo(NotificationType.Information));
-                    Assert.That(notification.Message, Is.EqualTo(string.Format(Strings.SharedMediaFolderAdded, "footage")));
+                    Assert.That(
+                        notification.Message,
+                        Is.EqualTo(string.Format(Strings.SharedMediaFolderAdded, "footage"))
+                    );
                 });
 
                 menu.Hide();
                 HeadlessTestHelpers.Render(3);
                 OpenMenu(window, folderBorder);
                 menu = (FAMenuFlyout)folderBorder.ContextFlyout!;
-                folderAction = menu.Items.OfType<FAToggleMenuFlyoutItem>()
+                folderAction = menu
+                    .Items.OfType<FAToggleMenuFlyoutItem>()
                     .Single(item => Equals(item.Tag, "SharedMediaFolder"));
                 Assert.Multiple(() =>
                 {
@@ -89,7 +102,8 @@ public sealed class FileBrowserSharedMediaFolderTests
                 Border fileBorder = BorderOf(view, fileItem);
                 OpenMenu(window, fileBorder);
                 menu = (FAMenuFlyout)fileBorder.ContextFlyout!;
-                FAMenuFlyoutItem fileAction = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem fileAction = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => Equals(item.Tag, "SharedMediaFolder"));
                 Assert.That(fileAction.IsVisible, Is.False);
                 Assert.That(viewModel.UseAsSharedMediaFolder(fileItem), Is.False);
@@ -108,8 +122,9 @@ public sealed class FileBrowserSharedMediaFolderTests
         }
     }
 
-    private static Border BorderOf(FileBrowserTabView view, FileSystemItemViewModel item)
-        => view.GetVisualDescendants().OfType<Border>()
+    private static Border BorderOf(FileBrowserTabView view, FileSystemItemViewModel item) =>
+        view.GetVisualDescendants()
+            .OfType<Border>()
             .Single(border => border.Classes.Contains("file-item") && ReferenceEquals(border.DataContext, item));
 
     private static void OpenMenu(Window window, Border border)

@@ -16,13 +16,19 @@ public sealed class TimeMappedSourceContractTests
 {
     private static readonly Assembly[] s_assemblies = [typeof(EngineObject).Assembly, typeof(Element).Assembly];
 
-    private static IEnumerable<TestCaseData> TypesShowingAnOffsetPosition()
-        => s_assemblies.SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters
+    private static IEnumerable<TestCaseData> TypesShowingAnOffsetPosition() =>
+        s_assemblies
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type =>
+                type.IsClass
+                && !type.IsAbstract
+                && !type.ContainsGenericParameters
                 && typeof(EngineObject).IsAssignableFrom(type)
-                && !typeof(IPresenter).IsAssignableFrom(type) && !typeof(IFallback).IsAssignableFrom(type)
+                && !typeof(IPresenter).IsAssignableFrom(type)
+                && !typeof(IFallback).IsAssignableFrom(type)
                 && type.GetProperty("OffsetPosition", BindingFlags.Public | BindingFlags.Instance) != null
-                && type.GetConstructor(Type.EmptyTypes) != null)
+                && type.GetConstructor(Type.EmptyTypes) != null
+            )
             .Where(type => Shown((EngineObject)Activator.CreateInstance(type)!, "OffsetPosition") != null)
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .Select(type => new TestCaseData(type).SetArgDisplayNames(type.Name));
@@ -32,10 +38,10 @@ public sealed class TimeMappedSourceContractTests
     {
         Type[] found = [.. TypesShowingAnOffsetPosition().Select(data => (Type)data.Arguments[0]!)];
 
-        Assert.That(found, Is.SupersetOf(new[]
-        {
-            typeof(SourceVideo), typeof(SourceSound), typeof(SceneSound), typeof(SceneDrawable)
-        }));
+        Assert.That(
+            found,
+            Is.SupersetOf(new[] { typeof(SourceVideo), typeof(SourceSound), typeof(SceneSound), typeof(SceneDrawable) })
+        );
     }
 
     [TestCaseSource(nameof(TypesShowingAnOffsetPosition))]
@@ -52,6 +58,6 @@ public sealed class TimeMappedSourceContractTests
         });
     }
 
-    private static IProperty? Shown(EngineObject obj, string name)
-        => obj.GetDisplayProperties().SingleOrDefault(property => property.Name == name);
+    private static IProperty? Shown(EngineObject obj, string name) =>
+        obj.GetDisplayProperties().SingleOrDefault(property => property.Name == name);
 }

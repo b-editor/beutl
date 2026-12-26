@@ -40,9 +40,7 @@ internal sealed class MaterialDrawBindingPool : IDisposable
     /// Runs an action once the command buffers recorded so far have completed, or <see langword="null"/> when the
     /// backend has no such queue, in which case retired bindings are disposed instead of reused.
     /// </param>
-    public MaterialDrawBindingPool(
-        Func<MaterialDrawBindings> create,
-        Action<Action>? deferUntilRecordedWorkCompletes)
+    public MaterialDrawBindingPool(Func<MaterialDrawBindings> create, Action<Action>? deferUntilRecordedWorkCompletes)
     {
         _create = create;
         _deferUntilRecordedWorkCompletes = deferUntilRecordedWorkCompletes;
@@ -51,7 +49,11 @@ internal sealed class MaterialDrawBindingPool : IDisposable
     /// <summary>Gets the number of bindings this pool has created. Test seam: only the reuse tests read this.</summary>
     public int CreatedCount { get; private set; }
 
-    public static MaterialDrawBindingPool Create<TUbo>(IGraphicsContext context, IPipeline3D pipeline, uint textureCount)
+    public static MaterialDrawBindingPool Create<TUbo>(
+        IGraphicsContext context,
+        IPipeline3D pipeline,
+        uint textureCount
+    )
         where TUbo : struct
     {
         Action<Action>? deferRelease = context switch
@@ -63,7 +65,8 @@ internal sealed class MaterialDrawBindingPool : IDisposable
 
         return new MaterialDrawBindingPool(
             () => MaterialGpuResources.CreateDrawBindings<TUbo>(context, pipeline, textureCount),
-            deferRelease);
+            deferRelease
+        );
     }
 
     /// <summary>
@@ -96,7 +99,9 @@ internal sealed class MaterialDrawBindingPool : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!ReferenceEquals(bindings, _acquired))
-            throw new InvalidOperationException("Only the bindings returned by the latest Acquire can be marked bound.");
+            throw new InvalidOperationException(
+                "Only the bindings returned by the latest Acquire can be marked bound."
+            );
 
         _acquired = null;
         MaterialDrawBindings? replaced = _bound;
@@ -113,7 +118,8 @@ internal sealed class MaterialDrawBindingPool : IDisposable
         MaterialDrawBindings bindings,
         in TUbo ubo,
         IRenderPass3D renderPass,
-        IPipeline3D pipeline)
+        IPipeline3D pipeline
+    )
         where TUbo : unmanaged
     {
         bindings.Buffer.Upload(new ReadOnlySpan<TUbo>(in ubo));

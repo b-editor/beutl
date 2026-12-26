@@ -36,8 +36,7 @@ public sealed partial class HeterogeneousWrappedOutputTailSound : Sound
 
     private sealed class RecordingWrapperNode : AudioNode
     {
-        public override AudioBuffer Process(AudioProcessContext context)
-            => Inputs[0].Process(context);
+        public override AudioBuffer Process(AudioProcessContext context) => Inputs[0].Process(context);
 
         public override AudioBuffer Flush(AudioProcessContext context)
         {

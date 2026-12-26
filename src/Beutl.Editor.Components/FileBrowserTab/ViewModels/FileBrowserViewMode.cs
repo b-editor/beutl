@@ -6,7 +6,7 @@ public enum FileBrowserViewMode
 {
     List,
     Tree,
-    Icon
+    Icon,
 }
 
 public static class FileBrowserViewModeConverters
@@ -21,11 +21,13 @@ public static class FileBrowserViewModeConverters
         new(mode => mode == FileBrowserViewMode.Icon);
 
     public static FuncValueConverter<FileBrowserViewMode, string> ToDisplayName { get; } =
-        new(mode => mode switch
-        {
-            FileBrowserViewMode.List => Strings.ListView,
-            FileBrowserViewMode.Tree => Strings.TreeView,
-            FileBrowserViewMode.Icon => Strings.IconView,
-            _ => string.Empty
-        });
+        new(mode =>
+            mode switch
+            {
+                FileBrowserViewMode.List => Strings.ListView,
+                FileBrowserViewMode.Tree => Strings.TreeView,
+                FileBrowserViewMode.Icon => Strings.IconView,
+                _ => string.Empty,
+            }
+        );
 }

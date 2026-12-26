@@ -28,8 +28,10 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(workspace);
         RegisterCutsDecoder(server);
 
-        CallToolResult call = await server.Client.CallToolAsync("detect_cuts",
-            new Dictionary<string, object?> { ["path"] = path });
+        CallToolResult call = await server.Client.CallToolAsync(
+            "detect_cuts",
+            new Dictionary<string, object?> { ["path"] = path }
+        );
         ToolResult<DetectCutsResponse> result = ToolResultReader.Read<DetectCutsResponse>(call);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
@@ -71,8 +73,12 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(workspace);
         RegisterCutsDecoder(server);
 
-        ToolResult<DetectCutsResponse> result = await DetectAsync(server.Client,
-            ("path", path), ("startSeconds", 0.5), ("durationSeconds", 1.0));
+        ToolResult<DetectCutsResponse> result = await DetectAsync(
+            server.Client,
+            ("path", path),
+            ("startSeconds", 0.5),
+            ("durationSeconds", 1.0)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -132,8 +138,12 @@ public sealed partial class TimelineEditToolsTests
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
         });
 
-        ToolResult<TimelineEditResponse> split = await CallAsync(server.Client, "split_elements",
-            ("elementIds", new[] { Id(element) }), ("timeSeconds", response.Cuts[0].TimeSeconds));
+        ToolResult<TimelineEditResponse> split = await CallAsync(
+            server.Client,
+            "split_elements",
+            ("elementIds", new[] { Id(element) }),
+            ("timeSeconds", response.Cuts[0].TimeSeconds)
+        );
 
         Assert.That(split.IsSuccess, Is.True, split.Error?.Message);
         Assert.Multiple(() =>
@@ -184,8 +194,9 @@ public sealed partial class TimelineEditToolsTests
             arguments["elementId"] = Guid.NewGuid().ToString();
         }
 
-        ToolResult<DetectCutsResponse> result =
-            ToolResultReader.Read<DetectCutsResponse>(await server.Client.CallToolAsync("detect_cuts", arguments));
+        ToolResult<DetectCutsResponse> result = ToolResultReader.Read<DetectCutsResponse>(
+            await server.Client.CallToolAsync("detect_cuts", arguments)
+        );
 
         Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
     }
@@ -193,7 +204,9 @@ public sealed partial class TimelineEditToolsTests
     [Test]
     public async Task Detect_cuts_rejects_a_relative_path_without_a_session()
     {
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
 
         ToolResult<DetectCutsResponse> result = await DetectAsync(server.Client, ("path", "relative.mp4"));
 
@@ -224,7 +237,11 @@ public sealed partial class TimelineEditToolsTests
     [TestCase(0.3, 0.5, -1.0, null)]
     [TestCase(0.3, 0.5, null, 0.0)]
     public async Task Detect_cuts_rejects_out_of_range_parameters_without_a_session(
-        double threshold, double minIntervalSeconds, double? startSeconds, double? durationSeconds)
+        double threshold,
+        double minIntervalSeconds,
+        double? startSeconds,
+        double? durationSeconds
+    )
     {
         string workspace = TestWorkspace.CreateDirectory();
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(workspace);
@@ -234,11 +251,14 @@ public sealed partial class TimelineEditToolsTests
             ["threshold"] = threshold,
             ["minIntervalSeconds"] = minIntervalSeconds,
         };
-        if (startSeconds is { } start) arguments["startSeconds"] = start;
-        if (durationSeconds is { } duration) arguments["durationSeconds"] = duration;
+        if (startSeconds is { } start)
+            arguments["startSeconds"] = start;
+        if (durationSeconds is { } duration)
+            arguments["durationSeconds"] = duration;
 
-        ToolResult<DetectCutsResponse> result =
-            ToolResultReader.Read<DetectCutsResponse>(await server.Client.CallToolAsync("detect_cuts", arguments));
+        ToolResult<DetectCutsResponse> result = ToolResultReader.Read<DetectCutsResponse>(
+            await server.Client.CallToolAsync("detect_cuts", arguments)
+        );
 
         Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
     }
@@ -255,8 +275,11 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
         RegisterCutsDecoder(server);
 
-        ToolResult<DetectCutsResponse> result = await DetectAsync(server.Client,
-            ("elementId", Id(element)), ("startSeconds", 4.0));
+        ToolResult<DetectCutsResponse> result = await DetectAsync(
+            server.Client,
+            ("elementId", Id(element)),
+            ("startSeconds", 4.0)
+        );
 
         Assert.Multiple(() =>
         {
@@ -275,8 +298,11 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
         ToolResult<DetectCutsResponse> detect = await DetectAsync(server.Client, ("elementId", Id(element)));
-        ToolResult<TimelineEditResponse> split = await CallAsync(server.Client, "split_on_cuts",
-            ("elementIds", new[] { Id(element) }));
+        ToolResult<TimelineEditResponse> split = await CallAsync(
+            server.Client,
+            "split_on_cuts",
+            ("elementIds", new[] { Id(element) })
+        );
 
         Assert.Multiple(() =>
         {
@@ -316,11 +342,20 @@ public sealed partial class TimelineEditToolsTests
             Assert.That(result.Value!.Changed, Is.True);
             Assert.That(result.Value.CreatedElementIds, Has.Count.EqualTo(4));
             Assert.That(result.Value.CreatedElementIds, Is.EquivalentTo(created.Select(Id)));
-            Assert.That(pieces.Select(element => element.Start.Value), Is.EqualTo(new[]
-            {
-                MediaTime.FromSeconds(0), MediaTime.FromSeconds(1), MediaTime.FromSeconds(2),
-                MediaTime.FromSeconds(4), MediaTime.FromSeconds(5), MediaTime.FromSeconds(6),
-            }));
+            Assert.That(
+                pieces.Select(element => element.Start.Value),
+                Is.EqualTo(
+                    new[]
+                    {
+                        MediaTime.FromSeconds(0),
+                        MediaTime.FromSeconds(1),
+                        MediaTime.FromSeconds(2),
+                        MediaTime.FromSeconds(4),
+                        MediaTime.FromSeconds(5),
+                        MediaTime.FromSeconds(6),
+                    }
+                )
+            );
             Assert.That(pieces.Select(element => element.Length.Value), Is.All.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(session.History.UndoCount, Is.EqualTo(1));
         });
@@ -350,8 +385,12 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
         RegisterCutsDecoder(server);
 
-        ToolResult<TimelineEditResponse> result = await CallAsync(server.Client, "split_on_cuts",
-            ("elementIds", new[] { Id(first) }), ("includeLinked", includeLinked));
+        ToolResult<TimelineEditResponse> result = await CallAsync(
+            server.Client,
+            "split_on_cuts",
+            ("elementIds", new[] { Id(first) }),
+            ("includeLinked", includeLinked)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -366,7 +405,10 @@ public sealed partial class TimelineEditToolsTests
             }
             else
             {
-                Assert.That(scene.Children.Where(element => element.ZIndex.Value == 1), Is.EquivalentTo(new[] { linked }));
+                Assert.That(
+                    scene.Children.Where(element => element.ZIndex.Value == 1),
+                    Is.EquivalentTo(new[] { linked })
+                );
                 Assert.That(linked.Range, Is.EqualTo(TimeRange.FromSeconds(0, 3)));
             }
         });
@@ -389,8 +431,11 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
         RegisterCutsDecoder(server);
 
-        ToolResult<TimelineEditResponse> result = await CallAsync(server.Client, "split_on_cuts",
-            ("elementIds", new[] { Id(clip) }));
+        ToolResult<TimelineEditResponse> result = await CallAsync(
+            server.Client,
+            "split_on_cuts",
+            ("elementIds", new[] { Id(clip) })
+        );
 
         Assert.Multiple(() =>
         {
@@ -418,8 +463,11 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
         RegisterCutsDecoder(server);
 
-        ToolResult<TimelineEditResponse> result = await CallAsync(server.Client, "split_on_cuts",
-            ("elementIds", new[] { Id(first) }));
+        ToolResult<TimelineEditResponse> result = await CallAsync(
+            server.Client,
+            "split_on_cuts",
+            ("elementIds", new[] { Id(first) })
+        );
 
         Assert.Multiple(() =>
         {
@@ -448,8 +496,11 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
         RegisterCutsDecoder(server, decoder);
 
-        ToolResult<TimelineEditResponse> result = await CallAsync(server.Client, "split_on_cuts",
-            ("elementIds", new[] { Id(element) }));
+        ToolResult<TimelineEditResponse> result = await CallAsync(
+            server.Client,
+            "split_on_cuts",
+            ("elementIds", new[] { Id(element) })
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -474,10 +525,15 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
         RegisterCutsDecoder(server);
-        using IDisposable pendingEdit = session.History.BeforeMutation.Subscribe(_ => element.Start.Value = MediaTime.FromSeconds(3));
+        using IDisposable pendingEdit = session.History.BeforeMutation.Subscribe(_ =>
+            element.Start.Value = MediaTime.FromSeconds(3)
+        );
 
-        ToolResult<TimelineEditResponse> result = await CallAsync(server.Client, "split_on_cuts",
-            ("elementIds", new[] { Id(element) }));
+        ToolResult<TimelineEditResponse> result = await CallAsync(
+            server.Client,
+            "split_on_cuts",
+            ("elementIds", new[] { Id(element) })
+        );
 
         Assert.Multiple(() =>
         {
@@ -502,8 +558,11 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
         RegisterCutsDecoder(server, decoder);
 
-        ToolResult<TimelineEditResponse> split = await CallAsync(server.Client, "split_on_cuts",
-            ("elementIds", new[] { Id(element) }));
+        ToolResult<TimelineEditResponse> split = await CallAsync(
+            server.Client,
+            "split_on_cuts",
+            ("elementIds", new[] { Id(element) })
+        );
         ToolResult<DetectCutsResponse> detect = await DetectAsync(server.Client, ("elementId", Id(element)));
 
         Assert.Multiple(() =>
@@ -530,15 +589,20 @@ public sealed partial class TimelineEditToolsTests
     {
         var source = new VideoSource();
         source.ReadFrom(new Uri(path));
-        element.Objects.Add(new SourceVideo
-        {
-            Source = { Value = source },
-            OffsetPosition = { Value = MediaTime.FromSeconds(offsetSeconds) },
-            Speed = { Value = speed },
-        });
+        element.Objects.Add(
+            new SourceVideo
+            {
+                Source = { Value = source },
+                OffsetPosition = { Value = MediaTime.FromSeconds(offsetSeconds) },
+                Speed = { Value = speed },
+            }
+        );
     }
 
-    private static CutsDecoderInfo RegisterCutsDecoder(InProcessAgentToolkitServer server, CutsDecoderInfo? decoder = null)
+    private static CutsDecoderInfo RegisterCutsDecoder(
+        InProcessAgentToolkitServer server,
+        CutsDecoderInfo? decoder = null
+    )
     {
         decoder ??= new CutsDecoderInfo();
         server.Services.GetRequiredService<DecoderRegistry>().Register(decoder);
@@ -546,9 +610,15 @@ public sealed partial class TimelineEditToolsTests
     }
 
     private static async Task<ToolResult<DetectCutsResponse>> DetectAsync(
-        McpClient client, params (string Key, object Value)[] arguments)
-        => ToolResultReader.Read<DetectCutsResponse>(await client.CallToolAsync("detect_cuts",
-            arguments.ToDictionary(argument => argument.Key, argument => (object?)argument.Value)));
+        McpClient client,
+        params (string Key, object Value)[] arguments
+    ) =>
+        ToolResultReader.Read<DetectCutsResponse>(
+            await client.CallToolAsync(
+                "detect_cuts",
+                arguments.ToDictionary(argument => argument.Key, argument => (object?)argument.Value)
+            )
+        );
 
     private sealed class CutsDecoderInfo : IDecoderInfo
     {
@@ -557,7 +627,8 @@ public sealed partial class TimelineEditToolsTests
 
         public MediaReader? Open(string file, MediaOptions options)
         {
-            if (!Path.GetExtension(file).Equals(".testcuts", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!Path.GetExtension(file).Equals(".testcuts", StringComparison.OrdinalIgnoreCase))
+                return null;
             return ReaderFactory?.Invoke() ?? new CutsTestReader();
         }
 

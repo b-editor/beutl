@@ -30,12 +30,14 @@ internal static class Scene3DPlaceholder
         {
             canvas.ClipRect(rect, SKClipOperation.Intersect, antialias: false);
 
-            using (var fill = new SKPaint
-            {
-                Style = SKPaintStyle.Fill,
-                IsAntialias = false,
-                Color = new SKColor(0x80, 0x80, 0x80, 64),
-            })
+            using (
+                var fill = new SKPaint
+                {
+                    Style = SKPaintStyle.Fill,
+                    IsAntialias = false,
+                    Color = new SKColor(0x80, 0x80, 0x80, 64),
+                }
+            )
             {
                 canvas.DrawRect(rect, fill);
             }
@@ -71,7 +73,8 @@ internal static class Scene3DPlaceholder
                 rect.Left + halfLine,
                 rect.Top + halfLine,
                 rect.Right - halfLine,
-                rect.Bottom - halfLine);
+                rect.Bottom - halfLine
+            );
             if (borderRect.Width > 0f && borderRect.Height > 0f)
             {
                 using var borderBuilder = new SKPathBuilder();

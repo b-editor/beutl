@@ -12,69 +12,77 @@ namespace Beutl.Services;
 
 // Asks in the window that shows the editors of host. Once that one has closed, the answer is no.
 internal sealed class VersionControlConfirmationPresenter(
-    Dispatcher dispatcher, INotificationService notifications, IEditorWindowHost host)
+    Dispatcher dispatcher,
+    INotificationService notifications,
+    IEditorWindowHost host
+)
 {
-    internal Task<bool> ShowRestoreConfirmationAsync(
-        CancellationToken cancellationToken)
+    internal Task<bool> ShowRestoreConfirmationAsync(CancellationToken cancellationToken)
     {
         return ShowConfirmationAsync(
             Strings.VersionControl_Restore,
             Strings.VersionControl_RestoreConfirmation,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     // Names the project, which with several loaded need not be the one on screen.
-    internal Task<bool> ShowCloseWithoutSnapshotConfirmationAsync(string projectFile, CancellationToken cancellationToken)
+    internal Task<bool> ShowCloseWithoutSnapshotConfirmationAsync(
+        string projectFile,
+        CancellationToken cancellationToken
+    )
     {
         return ShowConfirmationAsync(
             Strings.VersionControl_CloseWithoutSnapshot,
             $"{Strings.VersionControl_CloseWithoutSnapshotConfirmation}\n\n{projectFile}",
-            cancellationToken);
+            cancellationToken
+        );
     }
 
-    internal Task<bool> ShowPullConfirmationAsync(
-        CancellationToken cancellationToken)
+    internal Task<bool> ShowPullConfirmationAsync(CancellationToken cancellationToken)
     {
         return ShowConfirmationAsync(
             Strings.VersionControl_Pull,
             Strings.VersionControl_PullConfirmation,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     internal Task<bool> ShowEnclosingRepositoryConfirmationAsync(
         RepositoryInfo repository,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return ShowConfirmationAsync(
             Strings.VersionControl,
             $"{Strings.VersionControl_EnclosingRepositoryFound}\n\n{repository.RepoRoot}",
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     internal Task<bool> ShowUntrackReservedPathsConfirmationAsync(
         IReadOnlyList<string> reservedPaths,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return ShowConfirmationAsync(
             Strings.VersionControl,
             $"{Strings.VersionControl_UntrackReservedPathsConfirmation}\n\n{string.Join('\n', reservedPaths)}",
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     internal async Task ShowConflictMarkerWarningAsync(string markerFile)
     {
-        await dispatcher.InvokeAsync(
-            () => notifications.ShowWarning(
+        await dispatcher.InvokeAsync(() =>
+            notifications.ShowWarning(
                 Strings.VersionControl_ConflictMarkerWarningTitle,
-                string.Format(
-                    Strings.VersionControl_ConflictMarkerWarning,
-                    markerFile)));
+                string.Format(Strings.VersionControl_ConflictMarkerWarning, markerFile)
+            )
+        );
     }
 
-    internal async Task<bool> ShowConfirmationAsync(
-        string title,
-        string message,
-        CancellationToken cancellationToken)
+    internal async Task<bool> ShowConfirmationAsync(string title, string message, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         VersionControlPickerFlyout? flyout = null;
@@ -95,8 +103,9 @@ internal sealed class VersionControlConfirmationPresenter(
             return false;
         }
 
-        using CancellationTokenRegistration registration = cancellationToken.Register(
-            () => dispatcher.Post(flyout.Hide));
+        using CancellationTokenRegistration registration = cancellationToken.Register(() =>
+            dispatcher.Post(flyout.Hide)
+        );
         return await confirmation.WaitAsync(cancellationToken);
     }
 
@@ -105,9 +114,10 @@ internal sealed class VersionControlConfirmationPresenter(
         if (host.FindWindow() is not { } window)
             return null;
 
-        return window.FocusManager?.GetFocusedElement() is Control focused
-               && focused.IsAttachedToVisualTree()
-               && !CommandWindowView.IsInAnotherWindow(focused, (window.DataContext as ICommandWindow)?.Commands)
+        return
+            window.FocusManager?.GetFocusedElement() is Control focused
+            && focused.IsAttachedToVisualTree()
+            && !CommandWindowView.IsInAnotherWindow(focused, (window.DataContext as ICommandWindow)?.Commands)
             ? focused
             : window;
     }
@@ -119,31 +129,25 @@ internal sealed class VersionControlConfirmationPresenter(
         return paths.Count > MaxListedPaths ? listed + ", …" : listed;
     }
 
-    internal async Task ShowPolicyNoticeAsync(
-        VersionControlPolicyNotice notice,
-        CancellationToken cancellationToken)
+    internal async Task ShowPolicyNoticeAsync(VersionControlPolicyNotice notice, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string message = notice switch
         {
-            VersionControlPolicyNotice.LfsRemoteQuota
-                => Strings.VersionControl_LfsQuotaNotice,
-            VersionControlPolicyNotice.LfsInstallFailed
-                => Strings.VersionControl_LfsInstallFailedNotice,
-            VersionControlPolicyNotice.LargeMediaWithoutLfs largeMedia
-                => string.Format(
-                    Strings.VersionControl_LargeMediaWarningFormat,
-                    largeMedia.Path),
-            VersionControlPolicyNotice.MissingIdentity
-                => Strings.VersionControl_MissingIdentityNotice,
-            VersionControlPolicyNotice.IgnoredProjectFiles ignored
-                => string.Format(
-                    Strings.VersionControl_IgnoredProjectFilesNoticeFormat,
-                    FormatPathList(ignored.Paths)),
+            VersionControlPolicyNotice.LfsRemoteQuota => Strings.VersionControl_LfsQuotaNotice,
+            VersionControlPolicyNotice.LfsInstallFailed => Strings.VersionControl_LfsInstallFailedNotice,
+            VersionControlPolicyNotice.LargeMediaWithoutLfs largeMedia => string.Format(
+                Strings.VersionControl_LargeMediaWarningFormat,
+                largeMedia.Path
+            ),
+            VersionControlPolicyNotice.MissingIdentity => Strings.VersionControl_MissingIdentityNotice,
+            VersionControlPolicyNotice.IgnoredProjectFiles ignored => string.Format(
+                Strings.VersionControl_IgnoredProjectFilesNoticeFormat,
+                FormatPathList(ignored.Paths)
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(notice)),
         };
 
-        await dispatcher.InvokeAsync(() =>
-            notifications.ShowWarning(Strings.VersionControl, message));
+        await dispatcher.InvokeAsync(() => notifications.ShowWarning(Strings.VersionControl, message));
     }
 }

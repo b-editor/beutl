@@ -18,6 +18,7 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
 {
     private IDisposable? _timeAnchorSubscription;
     private List<IProperty>? _displayProperties;
+
     // The entries of Animations and Expressions that Deserialize does not read, usually for properties this type
     // does not have, kept as unknown members are (see CoreObject.UnknownMembers), so the animation or expression a
     // newer version gave a property survives an older version too.
@@ -30,9 +31,8 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
     // When set, only these properties are saved: an object that only holds the value of a scene's input uses no other.
     internal IReadOnlyCollection<string>? SavedPropertyNames { get; set; }
 
-    internal override bool SavesProperty(IProperty property)
-        => (SavedPropertyNames is null || SavedPropertyNames.Contains(property.Name))
-           && base.SavesProperty(property);
+    internal override bool SavesProperty(IProperty property) =>
+        (SavedPropertyNames is null || SavedPropertyNames.Contains(property.Name)) && base.SavesProperty(property);
 
     public event EventHandler? Edited;
 
@@ -78,7 +78,8 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
     protected override void OnAttachedToHierarchy(in HierarchyAttachmentEventArgs args)
     {
         base.OnAttachedToHierarchy(in args);
-        if (IsTimeAnchor.Value) return;
+        if (IsTimeAnchor.Value)
+            return;
 
         SubscribeTimeAnchor();
     }
@@ -100,13 +101,12 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
         _timeAnchorSubscription?.Dispose();
 
         var parent = this.FindHierarchicalParent<EngineObject>();
-        if (parent == null) return;
+        if (parent == null)
+            return;
 
-        var d1 = parent.TimeRange.GetObservable()
-            .Subscribe(t => TimeRange.Value = t);
+        var d1 = parent.TimeRange.GetObservable().Subscribe(t => TimeRange.Value = t);
 
-        var d2 = parent.ZIndex.GetObservable()
-            .Subscribe(z => ZIndex.Value = z);
+        var d2 = parent.ZIndex.GetObservable().Subscribe(z => ZIndex.Value = z);
 
         _timeAnchorSubscription = Disposable.Create((d1, d2), t => t.DisposeAll());
     }
@@ -122,8 +122,16 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
         {
             if (start.HasValue && duration.HasValue)
             {
-                TimeRange.Value = new TimeRange(start.Value, MediaTimeJsonConverter.LengthRead(
-                    context, nameof(Media.TimeRange.Start), nameof(Media.TimeRange.Duration), start.Value, duration.Value));
+                TimeRange.Value = new TimeRange(
+                    start.Value,
+                    MediaTimeJsonConverter.LengthRead(
+                        context,
+                        nameof(Media.TimeRange.Start),
+                        nameof(Media.TimeRange.Duration),
+                        start.Value,
+                        duration.Value
+                    )
+                );
             }
 
             if (zIndex.HasValue)
@@ -131,11 +139,11 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
             IsTimeAnchor.Value = start.HasValue && duration.HasValue && zIndex.HasValue;
         }
 
-        Dictionary<string, IPropertyAnimation>? animations
-            = context.GetValue<Dictionary<string, IPropertyAnimation>>("Animations");
+        Dictionary<string, IPropertyAnimation>? animations = context.GetValue<Dictionary<string, IPropertyAnimation>>(
+            "Animations"
+        );
 
-        Dictionary<string, JsonNode>? expressions
-            = context.GetValue<Dictionary<string, JsonNode>>("Expressions");
+        Dictionary<string, JsonNode>? expressions = context.GetValue<Dictionary<string, JsonNode>>("Expressions");
 
         foreach (IProperty property in RegisteredProperties)
         {
@@ -145,8 +153,15 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
                 continue;
 
             Attribute[]? attributes = property.GetAttributes();
-            if (expressionProperty.IsAnimatable
-                && FormerPersistedNames.TryGetMember(animations, property.Name, attributes, out IPropertyAnimation? animation))
+            if (
+                expressionProperty.IsAnimatable
+                && FormerPersistedNames.TryGetMember(
+                    animations,
+                    property.Name,
+                    attributes,
+                    out IPropertyAnimation? animation
+                )
+            )
             {
                 property.SetPropertyAnimation(animation);
             }
@@ -161,8 +176,17 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
         if (context is JsonSerializationContext jsonContext && (this is IFallback || jsonContext.KeepsUnknownMembers))
         {
             KeepUnknownEntries(
-                jsonContext, "Animations", static property => property is IExpressionProperty { IsAnimatable: true }, ref _unknownAnimations);
-            KeepUnknownEntries(jsonContext, "Expressions", static property => property is IExpressionProperty, ref _unknownExpressions);
+                jsonContext,
+                "Animations",
+                static property => property is IExpressionProperty { IsAnimatable: true },
+                ref _unknownAnimations
+            );
+            KeepUnknownEntries(
+                jsonContext,
+                "Expressions",
+                static property => property is IExpressionProperty,
+                ref _unknownExpressions
+            );
         }
     }
 
@@ -172,16 +196,24 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
     // a former name, which would be written back next to the current one. Like unknown members, entries read again
     // replace the ones kept before, and a populate without the member keeps them.
     private void KeepUnknownEntries(
-        JsonSerializationContext context, string name, Func<IProperty, bool> takes, ref JsonObject? kept)
+        JsonSerializationContext context,
+        string name,
+        Func<IProperty, bool> takes,
+        ref JsonObject? kept
+    )
     {
-        if (context.GetNode(name) is not JsonObject entries) return;
+        if (context.GetNode(name) is not JsonObject entries)
+            return;
 
         foreach ((string key, JsonNode? node) in entries)
         {
-            if (RegisteredProperties.Any(property => IsAutoSerialized(property)
-                                               && takes(property)
-                                               && FormerPersistedNames.IsMemberKey(
-                                                   key, property.Name, property.GetAttributes())))
+            if (
+                RegisteredProperties.Any(property =>
+                    IsAutoSerialized(property)
+                    && takes(property)
+                    && FormerPersistedNames.IsMemberKey(key, property.Name, property.GetAttributes())
+                )
+            )
             {
                 continue;
             }
@@ -194,9 +226,11 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
     // Writes the entries KeepUnknownEntries kept back into the name member, after this object's own entries.
     private static void WriteUnknownEntries(ICoreSerializationContext context, string name, JsonObject? kept)
     {
-        if (kept is null
+        if (
+            kept is null
             || context is not JsonSerializationContext { KeepsUnknownMembers: true } jsonContext
-            || jsonContext.GetNode(name) is not JsonObject entries)
+            || jsonContext.GetNode(name) is not JsonObject entries
+        )
         {
             return;
         }
@@ -215,7 +249,10 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
         if (IsTimeAnchor.Value)
         {
             context.SetValue(nameof(Media.TimeRange.Start), TimeRange.Value.Start);
-            context.SetValue(nameof(Media.TimeRange.Duration), MediaTimeJsonConverter.LengthToWrite(TimeRange.Value.Start, TimeRange.Value.Duration));
+            context.SetValue(
+                nameof(Media.TimeRange.Duration),
+                MediaTimeJsonConverter.LengthToWrite(TimeRange.Value.Start, TimeRange.Value.Duration)
+            );
             context.SetValue(nameof(ZIndex), ZIndex.Value);
         }
 
@@ -238,8 +275,8 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
     }
 
     // An engine object's base fields are the value-only properties and lists it hides from its panels.
-    internal override bool IsBaseField(IProperty property)
-        => property is not IExpressionProperty && _displayProperties?.Contains(property) == false;
+    internal override bool IsBaseField(IProperty property) =>
+        property is not IExpressionProperty && _displayProperties?.Contains(property) == false;
 
     protected override void RegisterProperty(IProperty property, int index)
     {
@@ -277,11 +314,11 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
         _displayProperties.Insert(Math.Min(index, _displayProperties.Count), property);
     }
 
-    protected void MovePropertyBefore(IProperty property, IProperty target)
-        => MovePropertyNextTo(property, target, offset: 0);
+    protected void MovePropertyBefore(IProperty property, IProperty target) =>
+        MovePropertyNextTo(property, target, offset: 0);
 
-    protected void MovePropertyAfter(IProperty property, IProperty target)
-        => MovePropertyNextTo(property, target, offset: 1);
+    protected void MovePropertyAfter(IProperty property, IProperty target) =>
+        MovePropertyNextTo(property, target, offset: 1);
 
     // A target that is not displayed sends the property to the end.
     private void MovePropertyNextTo(IProperty property, IProperty target, int offset)
@@ -385,9 +422,11 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
         /// </exception>
         public EngineObject RequireOriginal()
         {
-            return _original ?? throw new InvalidOperationException(
-                $"{GetType()} was constructed directly rather than through {nameof(EngineObject)}.{nameof(ToResource)}, "
-                + "so it has no backing engine object to dispatch to.");
+            return _original
+                ?? throw new InvalidOperationException(
+                    $"{GetType()} was constructed directly rather than through {nameof(EngineObject)}.{nameof(ToResource)}, "
+                        + "so it has no backing engine object to dispatch to."
+                );
         }
 
         /// <summary>
@@ -423,16 +462,18 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
 
         // Lets a resource evaluate a child property its own way while an input sample evaluates a drawable.
         // Returning false reconciles the child as usual.
-        internal virtual bool TryReconcileSampledChild(IProperty property, CompositionContext context, ref Resource? field)
-            => false;
+        internal virtual bool TryReconcileSampledChild(
+            IProperty property,
+            CompositionContext context,
+            ref Resource? field
+        ) => false;
 
-        protected virtual void Dispose(bool disposing)
-        {
-        }
+        protected virtual void Dispose(bool disposing) { }
 
         public void Dispose()
         {
-            if (IsDisposed) return;
+            if (IsDisposed)
+                return;
 
             Dispose(true);
             CapturedFlow = null;
@@ -440,5 +481,4 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
             GC.SuppressFinalize(this);
         }
     }
-
 }

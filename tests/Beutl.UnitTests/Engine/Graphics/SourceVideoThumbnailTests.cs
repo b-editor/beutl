@@ -57,7 +57,10 @@ public class SourceVideoThumbnailTests
             Assert.That(initial.Select(frame => frame.Index), Is.EqualTo(new[] { 1, 3 }));
             Assert.That(initial.Select(frame => frame.Count), Is.EqualTo(new[] { 6, 6 }));
             Assert.That(decoder.ReadFrames, Is.EqualTo(new[] { 30, 90 }));
-            Assert.That(decoder.Opens, Has.All.Matches<MediaOptions>(options => options is { IsBackground: true, VideoThumbnailHeight: 32 }));
+            Assert.That(
+                decoder.Opens,
+                Has.All.Matches<MediaOptions>(options => options is { IsBackground: true, VideoThumbnailHeight: 32 })
+            );
 
             // A split/left-trim takes frame 30 to slot zero. A slip then moves that slot to frame 90.
             SourceVideo shortened = Clip(1, 2);
@@ -92,20 +95,35 @@ public class SourceVideoThumbnailTests
                 frame.Thumbnail.Dispose();
         }
 
-        SourceVideo Clip(double offset, double duration) => new()
-        {
-            Source = { Value = VideoSource.Open(decoder.Path) },
-            OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(12), MediaTime.FromSeconds(duration)) },
-        };
+        SourceVideo Clip(double offset, double duration) =>
+            new()
+            {
+                Source = { Value = VideoSource.Open(decoder.Path) },
+                OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
+                TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(12), MediaTime.FromSeconds(duration)) },
+            };
 
         async Task<List<(int Index, int Count, Ref<Bitmap> Thumbnail)>> Read(
-            SourceVideo clip, int height, int width, int[] indices)
+            SourceVideo clip,
+            int height,
+            int width,
+            int[] indices
+        )
         {
             var frames = new List<(int, int, Ref<Bitmap>)>();
-            await foreach (var (index, count, image) in clip.GetVisibleThumbnailLeasesAsync(
-                               TestFonts.Manager, width, height, cache, CancellationToken.None, false,
-                               ProxyPreset.Quarter, decoder.Decoders, _ => ValueTask.FromResult<IReadOnlyList<int>>(indices)))
+            await foreach (
+                var (index, count, image) in clip.GetVisibleThumbnailLeasesAsync(
+                    TestFonts.Manager,
+                    width,
+                    height,
+                    cache,
+                    CancellationToken.None,
+                    false,
+                    ProxyPreset.Quarter,
+                    decoder.Decoders,
+                    _ => ValueTask.FromResult<IReadOnlyList<int>>(indices)
+                )
+            )
             {
                 Assert.That(image, Is.Not.Null);
                 frames.Add((index, count, image!));
@@ -134,8 +152,16 @@ public class SourceVideoThumbnailTests
         async Task<byte> Read(VideoTransferInterpretation interpretation)
         {
             video.TransferInterpretation.Value = interpretation;
-            await foreach (var (_, _, thumbnail) in video.GetThumbnailStripAsync(
-                               TestFonts.Manager, decoder.Decoders, 128, 30, cache, endIndex: 0))
+            await foreach (
+                var (_, _, thumbnail) in video.GetThumbnailStripAsync(
+                    TestFonts.Manager,
+                    decoder.Decoders,
+                    128,
+                    30,
+                    cache,
+                    endIndex: 0
+                )
+            )
             {
                 using (thumbnail)
                     return thumbnail.GetRow<Bgra8888>(0)[0].G;
@@ -188,7 +214,9 @@ public class SourceVideoThumbnailTests
         public string Name => "Video thumbnail test decoder";
 
         public IEnumerable<string> AudioExtensions() => [];
+
         public IEnumerable<string> VideoExtensions() => [".tmp"];
+
         public bool IsSupported(string file) => file == Path;
 
         public MediaReader Open(string file, MediaOptions options)
@@ -214,8 +242,8 @@ public class SourceVideoThumbnailTests
                 return _reader.ReadVideo(frame, out image);
             }
 
-            public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
-                => _reader.ReadAudio(start, length, out sound);
+            public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) =>
+                _reader.ReadAudio(start, length, out sound);
 
             protected override void Dispose(bool disposing)
             {

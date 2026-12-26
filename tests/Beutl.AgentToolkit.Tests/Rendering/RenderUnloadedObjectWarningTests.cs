@@ -17,13 +17,16 @@ namespace Beutl.AgentToolkit.Tests.Rendering;
 [TestFixture]
 public sealed class RenderUnloadedObjectWarningTests
 {
-    private const string PsdType =
-        "[Beutl.Extensions.PsdTachie]Beutl.Extensions.PsdTachie.Graphics:PsdTachieDrawable";
+    private const string PsdType = "[Beutl.Extensions.PsdTachie]Beutl.Extensions.PsdTachie.Graphics:PsdTachieDrawable";
 
     private const string MissingType = "[Missing.Assembly]Missing.Namespace:MissingShape";
 
     private static readonly InstalledExtensionPackage s_psd = new(
-        "Beutl.Extensions.PsdTachie", "0.1.15", ["Beutl.Extensions.PsdTachie"], "it uses APIs this Beutl lacks");
+        "Beutl.Extensions.PsdTachie",
+        "0.1.15",
+        ["Beutl.Extensions.PsdTachie"],
+        "it uses APIs this Beutl lacks"
+    );
 
     [Test]
     public async Task Render_still_reports_an_installed_package_whose_type_could_not_load()
@@ -33,10 +36,12 @@ public sealed class RenderUnloadedObjectWarningTests
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = TestRenderTools.Create(
             session.CreateManager(),
-            extensionPackages: new FixedPackages(s_psd));
+            extensionPackages: new FixedPackages(s_psd)
+        );
 
         ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+            await tools.RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5)
+        );
 
         Assert.That(still.IsSuccess, Is.True, still.Error?.Message);
         string[] warnings = [.. still.Value!.Warnings.Where(w => w.StartsWith("The render left out"))];
@@ -46,7 +51,8 @@ public sealed class RenderUnloadedObjectWarningTests
             Assert.That(warnings[0], Does.StartWith("The render left out 1 object(s) Beutl could not load:"));
             Assert.That(
                 warnings[0],
-                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)"));
+                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)")
+            );
             Assert.That(warnings[0], Does.Not.Contain("not installed"));
         });
     }
@@ -60,7 +66,8 @@ public sealed class RenderUnloadedObjectWarningTests
         RenderTools tools = TestRenderTools.Create(session.CreateManager());
 
         ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+            await tools.RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5)
+        );
 
         Assert.That(still.IsSuccess, Is.True, still.Error?.Message);
         string[] warnings = [.. still.Value!.Warnings.Where(w => w.StartsWith("The render left out"))];
@@ -70,7 +77,10 @@ public sealed class RenderUnloadedObjectWarningTests
             Assert.That(warnings[0], Does.StartWith("The render left out 1 object(s) Beutl could not load:"));
             Assert.That(
                 warnings[0],
-                Does.Contain("1 object(s) with type not found (TypeNotFound: a newer version of Beutl or an extension that is not installed)"));
+                Does.Contain(
+                    "1 object(s) with type not found (TypeNotFound: a newer version of Beutl or an extension that is not installed)"
+                )
+            );
         });
     }
 
@@ -82,16 +92,20 @@ public sealed class RenderUnloadedObjectWarningTests
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = TestRenderTools.Create(
             session.CreateManager(),
-            extensionPackages: new FixedPackages(s_psd));
+            extensionPackages: new FixedPackages(s_psd)
+        );
         Element element = scene.Children.Single();
 
         ToolResult<RenderStillResponse> outside = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "outside.png"), timeSeconds: 1.0));
+            await tools.RenderStill(Path.Combine(dir, "outside.png"), timeSeconds: 1.0)
+        );
         ToolResult<RenderStillResponse> atEnd = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "at-end.png"), timeSeconds: 0.5));
+            await tools.RenderStill(Path.Combine(dir, "at-end.png"), timeSeconds: 0.5)
+        );
         element.IsEnabled.Value = false;
         ToolResult<RenderStillResponse> disabled = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "disabled.png"), timeSeconds: 0.0));
+            await tools.RenderStill(Path.Combine(dir, "disabled.png"), timeSeconds: 0.0)
+        );
 
         Assert.Multiple(() =>
         {
@@ -115,18 +129,24 @@ public sealed class RenderUnloadedObjectWarningTests
         RenderTools tools = TestRenderTools.Create(
             session.CreateManager(),
             renderJobs: jobs,
-            extensionPackages: new FixedPackages(s_psd));
+            extensionPackages: new FixedPackages(s_psd)
+        );
 
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(
             await tools.RenderStoryboard(
                 Path.Combine(dir, "board"),
                 timeSeconds: [0, 0.4, 0.8],
                 basename: "unloaded",
-                background: background));
+                background: background
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         RenderStoryboardResponse response = await ReadResultAsync<RenderStoryboardResponse>(
-            tools, result.Value!, background);
+            tools,
+            result.Value!,
+            background
+        );
         string[] warnings = [.. response.Warnings.Where(w => w.StartsWith("The render left out"))];
         Assert.Multiple(() =>
         {
@@ -135,7 +155,8 @@ public sealed class RenderUnloadedObjectWarningTests
             Assert.That(warnings[0], Does.StartWith("The render left out 1 object(s) Beutl could not load:"));
             Assert.That(
                 warnings[0],
-                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)"));
+                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)")
+            );
         });
     }
 
@@ -148,24 +169,26 @@ public sealed class RenderUnloadedObjectWarningTests
         scene.Duration.Value = MediaTime.FromSeconds(1);
         using var session = new AgentToolkitTestSession(scene);
         using var jobs = new RenderJobManager();
-        var encoder = new DelegateEncoder(".unloaded-warnings", async (controller, frames, _, token) =>
-        {
-            for (long frame = 0; frame < frames.FrameCount; frame++)
+        var encoder = new DelegateEncoder(
+            ".unloaded-warnings",
+            async (controller, frames, _, token) =>
             {
-                using Bitmap? bitmap = await frames.ReadNextFrame();
-            }
+                for (long frame = 0; frame < frames.FrameCount; frame++)
+                {
+                    using Bitmap? bitmap = await frames.ReadNextFrame();
+                }
 
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
-        }, audioEnabled: false);
-        RenderTools tools = TestRenderTools.Create(
-            session.CreateManager(),
-            new EncoderRegistration(encoder),
-            jobs);
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+            },
+            audioEnabled: false
+        );
+        RenderTools tools = TestRenderTools.Create(session.CreateManager(), new EncoderRegistration(encoder), jobs);
 
         ToolResult<ExportVideoResult> result = await tools.ExportVideo(
             Path.Combine(dir, "output.unloaded-warnings"),
             frameRateNumerator: 4,
-            background: background);
+            background: background
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ExportVideoResponse response = await ReadResultAsync<ExportVideoResponse>(tools, result.Value!, background);
@@ -177,7 +200,10 @@ public sealed class RenderUnloadedObjectWarningTests
             Assert.That(warnings[0], Does.StartWith("The render left out 1 object(s) Beutl could not load:"));
             Assert.That(
                 warnings[0],
-                Does.Contain("1 object(s) with type not found (TypeNotFound: a newer version of Beutl or an extension that is not installed)"));
+                Does.Contain(
+                    "1 object(s) with type not found (TypeNotFound: a newer version of Beutl or an extension that is not installed)"
+                )
+            );
         });
     }
 
@@ -191,21 +217,22 @@ public sealed class RenderUnloadedObjectWarningTests
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = TestRenderTools.Create(
             session.CreateManager(),
-            extensionPackages: new FixedPackages(s_psd));
+            extensionPackages: new FixedPackages(s_psd)
+        );
 
         ToolResult<RenderStillResponse> mutedStill = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "muted.png"), timeSeconds: 0.5));
+            await tools.RenderStill(Path.Combine(dir, "muted.png"), timeSeconds: 0.5)
+        );
         ToolResult<RenderStoryboardResult> mutedBoard = ToolResultReader.Read<RenderStoryboardResult>(
-            await tools.RenderStoryboard(
-                Path.Combine(dir, "muted-board"),
-                timeSeconds: [0.5],
-                basename: "muted"));
+            await tools.RenderStoryboard(Path.Combine(dir, "muted-board"), timeSeconds: [0.5], basename: "muted")
+        );
 
         scene.Layers[0].IsVideoMuted.Value = false;
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsSolo = { Value = true } });
 
         ToolResult<RenderStillResponse> soloExcludedStill = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "solo-excluded.png"), timeSeconds: 0.5));
+            await tools.RenderStill(Path.Combine(dir, "solo-excluded.png"), timeSeconds: 0.5)
+        );
 
         Assert.Multiple(() =>
         {
@@ -242,11 +269,13 @@ public sealed class RenderUnloadedObjectWarningTests
             Length = { Value = MediaTime.FromSeconds(1) },
             Uri = new Uri(Path.Combine(dir, "inner.belm")),
         };
-        innerElement.AddObject(new FallbackDrawable
-        {
-            Json = new System.Text.Json.Nodes.JsonObject { ["$type"] = PsdType },
-            Reason = FallbackReason.TypeNotFound,
-        });
+        innerElement.AddObject(
+            new FallbackDrawable
+            {
+                Json = new System.Text.Json.Nodes.JsonObject { ["$type"] = PsdType },
+                Reason = FallbackReason.TypeNotFound,
+            }
+        );
         inner.Children.Add(innerElement);
 
         var outerElement = new Element
@@ -255,24 +284,29 @@ public sealed class RenderUnloadedObjectWarningTests
             Length = { Value = MediaTime.FromSeconds(2) },
             Uri = new Uri(Path.Combine(dir, "outer.belm")),
         };
-        outerElement.AddObject(new SceneDrawable
-        {
-            ReferencedScene = { Expression = new ReferenceExpression<Scene?>(inner.Id.Value) },
-            OffsetPosition = { Value = MediaTime.FromSeconds(1.0) },
-        });
+        outerElement.AddObject(
+            new SceneDrawable
+            {
+                ReferencedScene = { Expression = new ReferenceExpression<Scene?>(inner.Id.Value) },
+                OffsetPosition = { Value = MediaTime.FromSeconds(1.0) },
+            }
+        );
         outer.Children.Add(outerElement);
 
         using var session = new AgentToolkitTestSession(outer);
         RenderTools tools = TestRenderTools.Create(
             session.CreateManager(),
-            extensionPackages: new FixedPackages(s_psd));
+            extensionPackages: new FixedPackages(s_psd)
+        );
 
         // outer t=1.8 -> local 1.3 + offset 1.0 = 2.3 (hits innerElement [2, 3))
         ToolResult<RenderStillResponse> hit = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "hit.png"), timeSeconds: 1.8));
+            await tools.RenderStill(Path.Combine(dir, "hit.png"), timeSeconds: 1.8)
+        );
         // outer t=1.0 -> local 0.5 + offset 1.0 = 1.5 (misses innerElement [2, 3))
         ToolResult<RenderStillResponse> miss = ToolResultReader.Read<RenderStillResponse>(
-            await tools.RenderStill(Path.Combine(dir, "miss.png"), timeSeconds: 1.0));
+            await tools.RenderStill(Path.Combine(dir, "miss.png"), timeSeconds: 1.0)
+        );
 
         Assert.Multiple(() =>
         {
@@ -280,15 +314,15 @@ public sealed class RenderUnloadedObjectWarningTests
             Assert.That(miss.IsSuccess, Is.True, miss.Error?.Message);
             string[] hitWarnings = [.. hit.Value!.Warnings.Where(w => w.StartsWith("The render left out"))];
             Assert.That(hitWarnings, Has.Length.EqualTo(1));
-            Assert.That(hitWarnings[0], Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)"));
+            Assert.That(
+                hitWarnings[0],
+                Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)")
+            );
             Assert.That(miss.Value!.Warnings.Where(w => w.StartsWith("The render left out")), Is.Empty);
         });
     }
 
-    private static async Task<T> ReadResultAsync<T>(
-        RenderTools tools,
-        RenderStoryboardResult result,
-        bool background)
+    private static async Task<T> ReadResultAsync<T>(RenderTools tools, RenderStoryboardResult result, bool background)
     {
         if (!background)
         {
@@ -301,10 +335,7 @@ public sealed class RenderUnloadedObjectWarningTests
         return job.Result!.Deserialize<T>(JsonSerializerOptions.Web)!;
     }
 
-    private static async Task<T> ReadResultAsync<T>(
-        RenderTools tools,
-        ExportVideoResult result,
-        bool background)
+    private static async Task<T> ReadResultAsync<T>(RenderTools tools, ExportVideoResult result, bool background)
     {
         if (!background)
         {
@@ -335,11 +366,7 @@ public sealed class RenderUnloadedObjectWarningTests
         throw new InvalidOperationException("unreachable");
     }
 
-    private static Scene CreateScene(
-        string dir,
-        string fallbackType,
-        double startSeconds = 0,
-        double lengthSeconds = 1)
+    private static Scene CreateScene(string dir, string fallbackType, double startSeconds = 0, double lengthSeconds = 1)
     {
         var scene = new Scene(160, 90, "unloaded-warnings")
         {
@@ -352,11 +379,13 @@ public sealed class RenderUnloadedObjectWarningTests
             Length = { Value = MediaTime.FromSeconds(lengthSeconds) },
             Uri = new Uri(Path.Combine(dir, "element.belm")),
         };
-        element.AddObject(new FallbackDrawable
-        {
-            Json = new System.Text.Json.Nodes.JsonObject { ["$type"] = fallbackType },
-            Reason = FallbackReason.TypeNotFound,
-        });
+        element.AddObject(
+            new FallbackDrawable
+            {
+                Json = new System.Text.Json.Nodes.JsonObject { ["$type"] = fallbackType },
+                Reason = FallbackReason.TypeNotFound,
+            }
+        );
         scene.Children.Add(element);
         return scene;
     }

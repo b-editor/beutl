@@ -21,9 +21,7 @@ internal sealed class FavoritesManager : IDisposable
     private bool _disposed;
 
     public FavoritesManager(FileThumbnailService thumbnails)
-        : this(thumbnails, FileBrowserFavoritesStore.Instance)
-    {
-    }
+        : this(thumbnails, FileBrowserFavoritesStore.Instance) { }
 
     internal FavoritesManager(FileThumbnailService thumbnails, FileBrowserFavoritesStore store)
     {
@@ -53,11 +51,16 @@ internal sealed class FavoritesManager : IDisposable
         var fixedFolders = new[]
         {
             (Path: _thumbnails.Templates.DirectoryPath, Name: Strings.Templates),
-            (Path: BeutlEnvironment.GetMaterialsDirectoryPath(), Name: Strings.Materials)
-        }.Where(folder => EnsureFixedFolder(folder.Path)).ToArray();
+            (Path: BeutlEnvironment.GetMaterialsDirectoryPath(), Name: Strings.Materials),
+        }
+            .Where(folder => EnsureFixedFolder(folder.Path))
+            .ToArray();
 
-        FileSystemEnumerator.RefreshCollection(_thumbnails, FavoriteItems,
-            fixedFolders.Select(folder => (folder.Path, true)).Concat(EnumerateFavorites()));
+        FileSystemEnumerator.RefreshCollection(
+            _thumbnails,
+            FavoriteItems,
+            fixedFolders.Select(folder => (folder.Path, true)).Concat(EnumerateFavorites())
+        );
 
         for (int i = 0; i < fixedFolders.Length; i++)
             FavoriteItems[i].Name.Value = fixedFolders[i].Name;

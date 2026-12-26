@@ -29,7 +29,9 @@ public sealed class ComponentsSettingsPageTests
     public void SetUp()
     {
         _home = Directory.CreateTempSubdirectory("beutl-components-").FullName;
-        _components = new RuntimeComponentManager(_home, () => new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
+        _components = new RuntimeComponentManager(_home, () =>
+            new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded."))
+        );
     }
 
     [TearDown]
@@ -46,41 +48,117 @@ public sealed class ComponentsSettingsPageTests
         using ComponentsSettingsPageViewModel page = CreatePage();
         ComponentRowViewModel row = await SingleRowAsync(page);
 
-        await AssertRowAsync(new("8.1.4", component.Directory), null,
-            ComponentRowState.Installed, "Reads media · 8.1.4 · 215 MB", ComponentStrings.Installed, null, "reinstall open uninstall");
-        await AssertRowAsync(new("8.1.3", component.Directory), new("8.1.4", null, IsUpdate: true),
-            ComponentRowState.Outdated, "Reads media · 8.1.3 · 215 MB", ComponentStrings.UpdateAvailable, ExtensionsStrings.Update, "reinstall open uninstall");
+        await AssertRowAsync(
+            new("8.1.4", component.Directory),
+            null,
+            ComponentRowState.Installed,
+            "Reads media · 8.1.4 · 215 MB",
+            ComponentStrings.Installed,
+            null,
+            "reinstall open uninstall"
+        );
+        await AssertRowAsync(
+            new("8.1.3", component.Directory),
+            new("8.1.4", null, IsUpdate: true),
+            ComponentRowState.Outdated,
+            "Reads media · 8.1.3 · 215 MB",
+            ComponentStrings.UpdateAvailable,
+            ExtensionsStrings.Update,
+            "reinstall open uninstall"
+        );
         // Other programs can use it too, so Beutl does not remove it.
-        await AssertRowAsync(new("8.1.3", "/opt/tool", RuntimeComponentOrigin.PackageManager) { Provider = "Homebrew" }, null,
-            ComponentRowState.Installed, "Reads media · 8.1.3 · Homebrew", ComponentStrings.Installed, null, "reinstall open");
-        await AssertRowAsync(new("8.1.2", "/usr/lib", RuntimeComponentOrigin.External), null,
-            ComponentRowState.External, "Reads media · 8.1.2 · /usr/lib", ComponentStrings.FromSystem, null, "reinstall open");
-        await AssertRowAsync(new(null, null, RuntimeComponentOrigin.Bundled), null,
-            ComponentRowState.Installed, "Reads media", ComponentStrings.Installed, null, "");
+        await AssertRowAsync(
+            new("8.1.3", "/opt/tool", RuntimeComponentOrigin.PackageManager) { Provider = "Homebrew" },
+            null,
+            ComponentRowState.Installed,
+            "Reads media · 8.1.3 · Homebrew",
+            ComponentStrings.Installed,
+            null,
+            "reinstall open"
+        );
+        await AssertRowAsync(
+            new("8.1.2", "/usr/lib", RuntimeComponentOrigin.External),
+            null,
+            ComponentRowState.External,
+            "Reads media · 8.1.2 · /usr/lib",
+            ComponentStrings.FromSystem,
+            null,
+            "reinstall open"
+        );
+        await AssertRowAsync(
+            new(null, null, RuntimeComponentOrigin.Bundled),
+            null,
+            ComponentRowState.Installed,
+            "Reads media",
+            ComponentStrings.Installed,
+            null,
+            ""
+        );
         // Another Beutl can take the files away while they are counted.
-        await AssertRowAsync(new("8.1.4", Path.Combine(_home, "gone")), null,
-            ComponentRowState.Installed, "Reads media · 8.1.4", ComponentStrings.Installed, null, "reinstall open uninstall");
+        await AssertRowAsync(
+            new("8.1.4", Path.Combine(_home, "gone")),
+            null,
+            ComponentRowState.Installed,
+            "Reads media · 8.1.4",
+            ComponentStrings.Installed,
+            null,
+            "reinstall open uninstall"
+        );
 
         component.Found = null;
         Directory.Delete(component.Directory, recursive: true);
-        await AssertRowAsync(null, new("8.1.4", 87 * Megabyte),
-            ComponentRowState.Missing, $"Reads media · {string.Format(ComponentStrings.DownloadSize, "87 MB")}", null, ExtensionsStrings.Install, "");
+        await AssertRowAsync(
+            null,
+            new("8.1.4", 87 * Megabyte),
+            ComponentRowState.Missing,
+            $"Reads media · {string.Format(ComponentStrings.DownloadSize, "87 MB")}",
+            null,
+            ExtensionsStrings.Install,
+            ""
+        );
         // Beutl cannot use it either, and without a button there would be no way out.
         component.Looking = Task.FromException(new InvalidOperationException("It crashes."));
-        await AssertRowAsync(new("8.1.4", component.Directory), null, ComponentRowState.Missing, "Reads media", null, ExtensionsStrings.Install, "");
+        await AssertRowAsync(
+            new("8.1.4", component.Directory),
+            null,
+            ComponentRowState.Missing,
+            "Reads media",
+            null,
+            ExtensionsStrings.Install,
+            ""
+        );
 
         async Task AssertRowAsync(
-            RuntimeComponentInfo? found, RuntimeComponentRelease? release,
-            ComponentRowState state, string detail, string? label, string? action, string menu)
+            RuntimeComponentInfo? found,
+            RuntimeComponentRelease? release,
+            ComponentRowState state,
+            string detail,
+            string? label,
+            string? action,
+            string menu
+        )
         {
             component.Found = found;
             component.Release = release;
             row.Refresh();
             await row.Refreshing;
             ComponentRowDisplay display = row.Display.Value;
-            string[] offered = [display.CanReinstall ? "reinstall" : "", display.CanOpenFolder ? "open" : "", display.CanUninstall ? "uninstall" : ""];
-            Assert.That((display.State, display.Detail, display.Label, display.Action, string.Join(' ', offered.Where(item => item != ""))),
-                Is.EqualTo((state, detail, label, action, menu)));
+            string[] offered =
+            [
+                display.CanReinstall ? "reinstall" : "",
+                display.CanOpenFolder ? "open" : "",
+                display.CanUninstall ? "uninstall" : "",
+            ];
+            Assert.That(
+                (
+                    display.State,
+                    display.Detail,
+                    display.Label,
+                    display.Action,
+                    string.Join(' ', offered.Where(item => item != ""))
+                ),
+                Is.EqualTo((state, detail, label, action, menu))
+            );
         }
     }
 
@@ -91,18 +169,25 @@ public sealed class ComponentsSettingsPageTests
         component.Installing = (_, _) => throw new RuntimeComponentException("No luck.");
         using ComponentsSettingsPageViewModel page = CreatePage();
         ComponentRowViewModel row = await SingleRowAsync(page);
-        Assert.That((row.Display.Value.State, row.Display.Value.IsAccent), Is.EqualTo((ComponentRowState.Missing, true)));
+        Assert.That(
+            (row.Display.Value.State, row.Display.Value.IsAccent),
+            Is.EqualTo((ComponentRowState.Missing, true))
+        );
 
         row.Act();
         await HeadlessTestHelpers.WaitUntilAsync(() => row.Display.Value.IsFailed);
-        Assert.That((row.Display.Value.Message, row.Display.Value.Action), Is.EqualTo(("No luck.", ComponentStrings.Retry)));
+        Assert.That(
+            (row.Display.Value.Message, row.Display.Value.Action),
+            Is.EqualTo(("No luck.", ComponentStrings.Retry))
+        );
 
         component.Installing = null;
         row.Act();
         await HeadlessTestHelpers.WaitUntilAsync(() => row.Display.Value.State == ComponentRowState.Installed);
         Assert.That(row.Display.Value.HasMessage, Is.False);
 
-        component.Uninstalling = () => throw new RuntimeComponentException("In use.") { Kind = RuntimeComponentFailureKind.InUse };
+        component.Uninstalling = () =>
+            throw new RuntimeComponentException("In use.") { Kind = RuntimeComponentFailureKind.InUse };
         await row.Uninstall();
         await HeadlessTestHelpers.WaitUntilAsync(() => row.Display.Value.State == ComponentRowState.Installed);
         Assert.That(row.Display.Value.Message, Is.EqualTo(ComponentStrings.FailureInUse));
@@ -116,11 +201,19 @@ public sealed class ComponentsSettingsPageTests
     [AvaloniaTest]
     public async Task One_button_installs_all_that_is_missing()
     {
-        FakeComponent[] components = [Add("Node.js"), Add("CEF"), Add("FFmpeg", when: RuntimeComponentAutoInstall.AtStartup)];
+        FakeComponent[] components =
+        [
+            Add("Node.js"),
+            Add("CEF"),
+            Add("FFmpeg", when: RuntimeComponentAutoInstall.AtStartup),
+        ];
         using ComponentsSettingsPageViewModel page = CreatePage();
         ComponentSectionViewModel section = page.Sections.Value.Single();
         await RefreshedAsync(page);
-        Assert.That(section.Rows.Select(row => row.Installation.Name), Is.EqualTo(new[] { "FFmpeg", "CEF", "Node.js" }));
+        Assert.That(
+            section.Rows.Select(row => row.Installation.Name),
+            Is.EqualTo(new[] { "FFmpeg", "CEF", "Node.js" })
+        );
         Assert.That(section.AllAction.Value, Is.EqualTo(ComponentStrings.InstallAll));
 
         section.ActOnAll();
@@ -138,7 +231,12 @@ public sealed class ComponentsSettingsPageTests
         using var notifications = new NotificationCapture();
         using var notifier = new RuntimeComponentNotifier(_components, notifications);
         using ComponentsSettingsPageViewModel model = CreatePage(notifier);
-        var window = new Window { Content = new ComponentsSettingsPage { DataContext = model }, Width = 760, Height = 620 };
+        var window = new Window
+        {
+            Content = new ComponentsSettingsPage { DataContext = model },
+            Width = 760,
+            Height = 620,
+        };
         using var host = new ControlHost(window);
         HeadlessTestHelpers.Render(3);
 
@@ -164,15 +262,24 @@ public sealed class ComponentsSettingsPageTests
         bool isPackageInstalled = true;
         using var page = new ComponentsSettingsPageViewModel(_components, _ => isPackageInstalled);
         Assert.That(page.Sections.Value.Single().Title, Is.EqualTo(ComponentStrings.Extensions));
-        Assert.That((await SingleRowAsync(page)).Display.Value.Detail, Does.StartWith("A tool · 1.0"), "The extension that uses it is named.");
+        Assert.That(
+            (await SingleRowAsync(page)).Display.Value.Detail,
+            Does.StartWith("A tool · 1.0"),
+            "The extension that uses it is named."
+        );
 
         extension.Unload(context);
-        await HeadlessTestHelpers.WaitUntilAsync(() => page.Sections.Value.Length == 0, message: "One that is only turned off needs it again.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => page.Sections.Value.Length == 0,
+            message: "One that is only turned off needs it again."
+        );
         isPackageInstalled = false;
         using var next = new ComponentsSettingsPageViewModel(_components, _ => isPackageInstalled);
         ComponentRowViewModel row = await SingleRowAsync(next);
-        Assert.That((row.Installation.Name, row.Display.Value.State, row.Display.Value.Action, row.Display.Value.HasMenu),
-            Is.EqualTo(("Tool", ComponentRowState.Unused, Strings.Delete, false)));
+        Assert.That(
+            (row.Installation.Name, row.Display.Value.State, row.Display.Value.Action, row.Display.Value.HasMenu),
+            Is.EqualTo(("Tool", ComponentRowState.Unused, Strings.Delete, false))
+        );
 
         row.Act();
         await HeadlessTestHelpers.WaitUntilAsync(() => next.Sections.Value.Length == 0);
@@ -217,7 +324,13 @@ public sealed class ComponentsSettingsPageTests
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
         var hold = new TaskCompletionSource();
-        FakeComponent ffmpeg = Add("FFmpeg", ComponentStrings.FFmpeg_Purpose, 215 * Megabyte, "VideoClip", RuntimeComponentAutoInstall.AtStartup);
+        FakeComponent ffmpeg = Add(
+            "FFmpeg",
+            ComponentStrings.FFmpeg_Purpose,
+            215 * Megabyte,
+            "VideoClip",
+            RuntimeComponentAutoInstall.AtStartup
+        );
         FakeComponent cef = Add(ComponentStrings.Cef, ComponentStrings.Cef_Purpose, 336 * Megabyte, "Code");
         FakeComponent node = Add("Node.js", ComponentStrings.Node_Purpose, 129 * Megabyte, "Bot");
         FakeComponent tool = Add("yt-dlp", null, 124 * Megabyte, owner: new NamedExtension("yt-dlp Downloader"));
@@ -240,18 +353,33 @@ public sealed class ComponentsSettingsPageTests
         node.Release = new(null, 41 * Megabyte);
         await CaptureAsync("2-missing");
 
-        ffmpeg.Installing = (context, token) => HoldAsync(context, new(RuntimeComponentInstallStage.Downloading, 48 * Megabyte, 87 * Megabyte), token);
+        ffmpeg.Installing = (context, token) =>
+            HoldAsync(context, new(RuntimeComponentInstallStage.Downloading, 48 * Megabyte, 87 * Megabyte), token);
         cef.Installing = (context, token) => HoldAsync(context, new(RuntimeComponentInstallStage.Extracting), token);
-        voice.Installing = (context, token) => HoldAsync(context, new(RuntimeComponentInstallStage.Downloading, 614 * Megabyte, 1740 * Megabyte), token);
-        node.Installing = (_, _) => throw new RuntimeComponentException("No luck.") { Kind = RuntimeComponentFailureKind.Offline, Host = "api.nuget.org" };
+        voice.Installing = (context, token) =>
+            HoldAsync(context, new(RuntimeComponentInstallStage.Downloading, 614 * Megabyte, 1740 * Megabyte), token);
+        node.Installing = (_, _) =>
+            throw new RuntimeComponentException("No luck.")
+            {
+                Kind = RuntimeComponentFailureKind.Offline,
+                Host = "api.nuget.org",
+            };
         foreach (FakeComponent component in new[] { ffmpeg, cef, node, voice })
             _ = _components.Find(component.Id)!.InstallAsync(reinstall: false, CancellationToken.None);
-        await HeadlessTestHelpers.WaitUntilAsync(() => _components.Installers.All(installer =>
-            installer.Component == tool || installer.Status is { Progress.Stage: not RuntimeComponentInstallStage.Preparing } or { Failure: not null }));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            _components.Installers.All(installer =>
+                installer.Component == tool
+                || installer.Status
+                    is { Progress.Stage: not RuntimeComponentInstallStage.Preparing }
+                        or { Failure: not null }
+            )
+        );
         await CaptureAsync("3-busy");
         foreach (RuntimeComponentInstaller installer in _components.Installers)
             installer.Cancel();
-        await HeadlessTestHelpers.WaitUntilAsync(() => _components.Installers.All(installer => !installer.Status.IsBusy));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            _components.Installers.All(installer => !installer.Status.IsBusy)
+        );
 
         Find(ffmpeg, "8.1.3");
         ffmpeg.Release = new("8.1.4", 87 * Megabyte, IsUpdate: true);
@@ -262,7 +390,11 @@ public sealed class ComponentsSettingsPageTests
         voice.Release = new("0.16.3", null, IsUpdate: true);
         await CaptureAsync("4-outdated");
 
-        async Task HoldAsync(RuntimeComponentInstallContext context, RuntimeComponentProgress progress, CancellationToken token)
+        async Task HoldAsync(
+            RuntimeComponentInstallContext context,
+            RuntimeComponentProgress progress,
+            CancellationToken token
+        )
         {
             context.Report(progress);
             await hold.Task.WaitAsync(token);
@@ -270,7 +402,17 @@ public sealed class ComponentsSettingsPageTests
 
         void Find(FakeComponent component, string version)
         {
-            WriteFile(component, component switch { _ when component == ffmpeg => 215, _ when component == cef => 336, _ when component == node => 129, _ when component == tool => 124, _ => 1740 });
+            WriteFile(
+                component,
+                component switch
+                {
+                    _ when component == ffmpeg => 215,
+                    _ when component == cef => 336,
+                    _ when component == node => 129,
+                    _ when component == tool => 124,
+                    _ => 1740,
+                }
+            );
             component.Found = new(version, component.Directory);
             component.Release = null;
         }
@@ -280,25 +422,50 @@ public sealed class ComponentsSettingsPageTests
             using ComponentsSettingsPageViewModel model = CreatePage();
             await RefreshedAsync(model);
             var page = new ComponentsSettingsPage { DataContext = model };
-            var window = new Window { Content = page, Width = 760, Height = 620 };
+            var window = new Window
+            {
+                Content = page,
+                Width = 760,
+                Height = 620,
+            };
             using var host = new ControlHost(window);
             HeadlessTestHelpers.Render(6);
             HeadlessCapture.SaveIfRequested(window, "ComponentsSettingsPage", name);
-            foreach (Control control in page.GetVisualDescendants().OfType<Control>()
-                         .Where(control => control is Button or TextBlock or ProgressBar && control.IsEffectivelyVisible))
+            foreach (
+                Control control in page.GetVisualDescendants()
+                    .OfType<Control>()
+                    .Where(control => control is Button or TextBlock or ProgressBar && control.IsEffectivelyVisible)
+            )
             {
                 Rect bounds = new(control.TranslatePoint(default, page)!.Value, control.Bounds.Size);
-                Assert.That(bounds.Right, Is.LessThanOrEqualTo(page.Bounds.Width), $"{name}: {control} sticks out of the page.");
+                Assert.That(
+                    bounds.Right,
+                    Is.LessThanOrEqualTo(page.Bounds.Width),
+                    $"{name}: {control} sticks out of the page."
+                );
             }
         }
     }
 
-    private ComponentsSettingsPageViewModel CreatePage(RuntimeComponentNotifier? notifier = null) => new(_components, _ => false, notifier);
+    private ComponentsSettingsPageViewModel CreatePage(RuntimeComponentNotifier? notifier = null) =>
+        new(_components, _ => false, notifier);
 
-    private FakeComponent Add(string name, string? purpose = null, long size = 0, string icon = "PuzzlePiece",
-        RuntimeComponentAutoInstall when = RuntimeComponentAutoInstall.WhenNeeded, Extension? owner = null)
+    private FakeComponent Add(
+        string name,
+        string? purpose = null,
+        long size = 0,
+        string icon = "PuzzlePiece",
+        RuntimeComponentAutoInstall when = RuntimeComponentAutoInstall.WhenNeeded,
+        Extension? owner = null
+    )
     {
-        var component = new FakeComponent(Path.Combine(_home, name), name) { Name = name, For = purpose, Icon = icon, When = when };
+        var component = new FakeComponent(Path.Combine(_home, name), name)
+        {
+            Name = name,
+            For = purpose,
+            Icon = icon,
+            When = when,
+        };
         if (size > 0)
             WriteFile(component, size / Megabyte);
         _components.Register(component, owner);
@@ -319,8 +486,8 @@ public sealed class ComponentsSettingsPageTests
         return page.Sections.Value.Single().Rows.Single();
     }
 
-    private static Task RefreshedAsync(ComponentsSettingsPageViewModel page)
-        => Task.WhenAll(page.Sections.Value.SelectMany(section => section.Rows).Select(row => row.Refreshing));
+    private static Task RefreshedAsync(ComponentsSettingsPageViewModel page) =>
+        Task.WhenAll(page.Sections.Value.SelectMany(section => section.Rows).Select(row => row.Refreshing));
 
     private sealed class ToolExtension(string directory) : RuntimeComponentExtension
     {

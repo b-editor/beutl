@@ -38,7 +38,8 @@ internal sealed unsafe class VulkanInstance : IDisposable
                 if (!_vk.TryGetInstanceExtension(_instance, out _debugUtils))
                 {
                     throw new InvalidOperationException(
-                        $"Vulkan validation was requested, but {ExtDebugUtils.ExtensionName} could not be loaded.");
+                        $"Vulkan validation was requested, but {ExtDebugUtils.ExtensionName} could not be loaded."
+                    );
                 }
 
                 _debugMessenger = CreateDebugMessenger();
@@ -113,15 +114,16 @@ internal sealed unsafe class VulkanInstance : IDisposable
                 s_logger.LogDebug(
                     "Leaving out GPU {DeviceName} ({DriverId}): on macOS only a MoltenVK device can back Skia.",
                     gpu.Name,
-                    gpu.DriverId);
+                    gpu.DriverId
+                );
             }
         }
 
         return Array.FindAll(gpus, static gpu => gpu.IsMoltenVK);
     }
 
-    public VulkanPhysicalDeviceInfo SelectBestPhysicalDevice()
-        => SelectBest(GetAvailableGpus()) ?? throw new InvalidOperationException("No Vulkan-capable GPU found");
+    public VulkanPhysicalDeviceInfo SelectBestPhysicalDevice() =>
+        SelectBest(GetAvailableGpus()) ?? throw new InvalidOperationException("No Vulkan-capable GPU found");
 
     /// <summary>Selects the device to render on from <paramref name="gpus"/>, or <see langword="null"/> when there is none.</summary>
     /// <remarks>
@@ -152,8 +154,8 @@ internal sealed unsafe class VulkanInstance : IDisposable
         return selected;
 
         // A discrete GPU, then an integrated one, then the rest, such as SwiftShader; ties keep enumeration order.
-        static int Preference(PhysicalDeviceType type)
-            => type switch
+        static int Preference(PhysicalDeviceType type) =>
+            type switch
             {
                 PhysicalDeviceType.DiscreteGpu => 0,
                 PhysicalDeviceType.IntegratedGpu => 1,
@@ -186,7 +188,13 @@ internal sealed unsafe class VulkanInstance : IDisposable
         var memoryInfo = new VulkanMemoryInfo(deviceLocalMemory);
 
         return new VulkanPhysicalDeviceInfo(
-            device, deviceName, deviceType, properties.ApiVersion, memoryInfo, GetDriverId(device, properties.ApiVersion));
+            device,
+            deviceName,
+            deviceType,
+            properties.ApiVersion,
+            memoryInfo,
+            GetDriverId(device, properties.ApiVersion)
+        );
     }
 
     /// <summary>Reads which driver implements <paramref name="device"/>, or <see langword="default"/> when it cannot say.</summary>
@@ -194,9 +202,15 @@ internal sealed unsafe class VulkanInstance : IDisposable
     {
         // The driver properties are core from Vulkan 1.2 and come from VK_KHR_driver_properties on a 1.1 device.
         // A device with neither does not know the structure, and chaining it anyway is not valid usage.
-        if (apiVersion < Vk.Version12
-            && (apiVersion < Vk.Version11
-                || !VulkanPhysicalDeviceQueries.GetDeviceExtensionNames(_vk, device).Contains("VK_KHR_driver_properties")))
+        if (
+            apiVersion < Vk.Version12
+            && (
+                apiVersion < Vk.Version11
+                || !VulkanPhysicalDeviceQueries
+                    .GetDeviceExtensionNames(_vk, device)
+                    .Contains("VK_KHR_driver_properties")
+            )
+        )
         {
             return default;
         }
@@ -258,7 +272,8 @@ internal sealed unsafe class VulkanInstance : IDisposable
             if (!CheckValidationLayerSupport(validationLayers))
             {
                 throw new InvalidOperationException(
-                    "Vulkan validation was requested, but VK_LAYER_KHRONOS_validation is not available.");
+                    "Vulkan validation was requested, but VK_LAYER_KHRONOS_validation is not available."
+                );
             }
         }
 
@@ -266,7 +281,8 @@ internal sealed unsafe class VulkanInstance : IDisposable
         if (_enableValidation && !availableExtensions.Contains(ExtDebugUtils.ExtensionName))
         {
             throw new InvalidOperationException(
-                $"Vulkan validation was requested, but {ExtDebugUtils.ExtensionName} is not available.");
+                $"Vulkan validation was requested, but {ExtDebugUtils.ExtensionName} is not available."
+            );
         }
         var filteredExtensions = extensions.Where(e => availableExtensions.Contains(e)).ToArray();
 
@@ -284,13 +300,13 @@ internal sealed unsafe class VulkanInstance : IDisposable
                 ApplicationVersion = new Version32(1, 0, 0),
                 PEngineName = (byte*)engineNamePtr,
                 EngineVersion = new Version32(1, 0, 0),
-                ApiVersion = InstanceApiVersion
+                ApiVersion = InstanceApiVersion,
             };
 
             var createInfo = new InstanceCreateInfo
             {
                 SType = StructureType.InstanceCreateInfo,
-                PApplicationInfo = &appInfo
+                PApplicationInfo = &appInfo,
             };
             // Exporting the Metal device behind a Vulkan device has to be declared when the instance is created.
             var metalDeviceExport = new ExportMetalObjectCreateInfoEXT
@@ -380,12 +396,13 @@ internal sealed unsafe class VulkanInstance : IDisposable
         var createInfo = new DebugUtilsMessengerCreateInfoEXT
         {
             SType = StructureType.DebugUtilsMessengerCreateInfoExt,
-            MessageSeverity = DebugUtilsMessageSeverityFlagsEXT.WarningBitExt |
-                              DebugUtilsMessageSeverityFlagsEXT.ErrorBitExt,
-            MessageType = DebugUtilsMessageTypeFlagsEXT.GeneralBitExt |
-                          DebugUtilsMessageTypeFlagsEXT.ValidationBitExt |
-                          DebugUtilsMessageTypeFlagsEXT.PerformanceBitExt,
-            PfnUserCallback = (PfnDebugUtilsMessengerCallbackEXT)DebugCallback
+            MessageSeverity =
+                DebugUtilsMessageSeverityFlagsEXT.WarningBitExt | DebugUtilsMessageSeverityFlagsEXT.ErrorBitExt,
+            MessageType =
+                DebugUtilsMessageTypeFlagsEXT.GeneralBitExt
+                | DebugUtilsMessageTypeFlagsEXT.ValidationBitExt
+                | DebugUtilsMessageTypeFlagsEXT.PerformanceBitExt,
+            PfnUserCallback = (PfnDebugUtilsMessengerCallbackEXT)DebugCallback,
         };
 
         DebugUtilsMessengerEXT messenger;
@@ -402,11 +419,14 @@ internal sealed unsafe class VulkanInstance : IDisposable
         DebugUtilsMessageSeverityFlagsEXT severity,
         DebugUtilsMessageTypeFlagsEXT type,
         DebugUtilsMessengerCallbackDataEXT* callbackData,
-        void* userData)
+        void* userData
+    )
     {
         var message = Marshal.PtrToStringAnsi((IntPtr)callbackData->PMessage);
-        if ((severity & DebugUtilsMessageSeverityFlagsEXT.ErrorBitExt) != 0
-            && (type & DebugUtilsMessageTypeFlagsEXT.ValidationBitExt) != 0)
+        if (
+            (severity & DebugUtilsMessageSeverityFlagsEXT.ErrorBitExt) != 0
+            && (type & DebugUtilsMessageTypeFlagsEXT.ValidationBitExt) != 0
+        )
         {
             try
             {

@@ -1,5 +1,4 @@
 ﻿using System.Collections.Immutable;
-
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -10,11 +9,10 @@ public readonly record struct FallbackClassInfo(
     INamedTypeSymbol Symbol,
     bool IsPartial,
     ImmutableArray<AbstractMethodInfo> AbstractMethods,
-    ImmutableArray<AbstractMethodInfo> ResourceAbstractMethods);
+    ImmutableArray<AbstractMethodInfo> ResourceAbstractMethods
+);
 
-public readonly record struct AbstractMethodInfo(
-    IMethodSymbol Method,
-    Accessibility DeclaredAccessibility);
+public readonly record struct AbstractMethodInfo(IMethodSymbol Method, Accessibility DeclaredAccessibility);
 
 public static class FallbackClassAnalyzer
 {
@@ -30,16 +28,18 @@ public static class FallbackClassAnalyzer
             return null;
         }
 
-        INamedTypeSymbol? iFallbackSymbol = context.SemanticModel.Compilation
-            .GetTypeByMetadataName("Beutl.Serialization.IFallback");
+        INamedTypeSymbol? iFallbackSymbol = context.SemanticModel.Compilation.GetTypeByMetadataName(
+            "Beutl.Serialization.IFallback"
+        );
 
         if (iFallbackSymbol is null)
         {
             return null;
         }
 
-        bool implementsIFallback = symbol.AllInterfaces
-            .Any(iface => SymbolEqualityComparer.Default.Equals(iface, iFallbackSymbol));
+        bool implementsIFallback = symbol.AllInterfaces.Any(iface =>
+            SymbolEqualityComparer.Default.Equals(iface, iFallbackSymbol)
+        );
 
         if (!implementsIFallback)
         {
@@ -62,9 +62,9 @@ public static class FallbackClassAnalyzer
         var abstractMethods = new Dictionary<string, IMethodSymbol>();
         for (INamedTypeSymbol? current = symbol.BaseType; current is not null; current = current.BaseType)
         {
-            foreach (IMethodSymbol method in current.GetMembers()
-                .OfType<IMethodSymbol>()
-                .Where(IsAbstractOrdinaryInstance))
+            foreach (
+                IMethodSymbol method in current.GetMembers().OfType<IMethodSymbol>().Where(IsAbstractOrdinaryInstance)
+            )
             {
                 string key = GetMethodSignatureKey(method);
                 if (!abstractMethods.ContainsKey(key))
@@ -74,10 +74,13 @@ public static class FallbackClassAnalyzer
             }
         }
 
-        foreach (string key in symbol.GetMembers()
-            .OfType<IMethodSymbol>()
-            .Where(IsOrdinaryOverride)
-            .Select(GetMethodSignatureKey))
+        foreach (
+            string key in symbol
+                .GetMembers()
+                .OfType<IMethodSymbol>()
+                .Where(IsOrdinaryOverride)
+                .Select(GetMethodSignatureKey)
+        )
         {
             abstractMethods.Remove(key);
         }
@@ -98,9 +101,12 @@ public static class FallbackClassAnalyzer
         {
             foreach (INamedTypeSymbol nestedType in current.GetTypeMembers("Resource"))
             {
-                foreach (IMethodSymbol method in nestedType.GetMembers()
-                    .OfType<IMethodSymbol>()
-                    .Where(IsAbstractOrdinaryInstance))
+                foreach (
+                    IMethodSymbol method in nestedType
+                        .GetMembers()
+                        .OfType<IMethodSymbol>()
+                        .Where(IsAbstractOrdinaryInstance)
+                )
                 {
                     result.Add(new AbstractMethodInfo(method, method.DeclaredAccessibility));
                 }
@@ -109,10 +115,13 @@ public static class FallbackClassAnalyzer
 
         foreach (INamedTypeSymbol nestedType in symbol.GetTypeMembers("Resource"))
         {
-            foreach (string key in nestedType.GetMembers()
-                .OfType<IMethodSymbol>()
-                .Where(IsOrdinaryOverride)
-                .Select(GetMethodSignatureKey))
+            foreach (
+                string key in nestedType
+                    .GetMembers()
+                    .OfType<IMethodSymbol>()
+                    .Where(IsOrdinaryOverride)
+                    .Select(GetMethodSignatureKey)
+            )
             {
                 result.RemoveAll(info => GetMethodSignatureKey(info.Method) == key);
             }
@@ -121,11 +130,11 @@ public static class FallbackClassAnalyzer
         return result.ToImmutable();
     }
 
-    private static bool IsAbstractOrdinaryInstance(IMethodSymbol method)
-        => method is { IsAbstract: true, MethodKind: MethodKind.Ordinary, IsStatic: false };
+    private static bool IsAbstractOrdinaryInstance(IMethodSymbol method) =>
+        method is { IsAbstract: true, MethodKind: MethodKind.Ordinary, IsStatic: false };
 
-    private static bool IsOrdinaryOverride(IMethodSymbol method)
-        => method is { IsOverride: true, MethodKind: MethodKind.Ordinary };
+    private static bool IsOrdinaryOverride(IMethodSymbol method) =>
+        method is { IsOverride: true, MethodKind: MethodKind.Ordinary };
 
     private static string GetMethodSignatureKey(IMethodSymbol method)
     {

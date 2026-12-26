@@ -50,8 +50,10 @@ public class WebSearchSuggestionsTests
     [Test]
     public void Parser_IgnoresMalformedEntriesAndDuplicates()
     {
-        Assert.That(WebSearchSuggestions.ParseResponse("[\"q\",[\"one\",null,42,\"\",\"one\",\"two\"]]"),
-            Is.EqualTo(new[] { "one", "two" }));
+        Assert.That(
+            WebSearchSuggestions.ParseResponse("[\"q\",[\"one\",null,42,\"\",\"one\",\"two\"]]"),
+            Is.EqualTo(new[] { "one", "two" })
+        );
         Assert.That(WebSearchSuggestions.ParseResponse("{}"), Is.Empty);
     }
 
@@ -66,7 +68,9 @@ public class WebSearchSuggestionsTests
     [TestCase("[topic]", "https://www.google.com/search?q=%5Btopic%5D")]
     public void Enter_SearchesWordsAndNavigatesAddresses(string text, string expected)
     {
-        using var vm = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object);
+        using var vm = new WebBrowserTabViewModel(
+            Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object
+        );
         vm.Address.Value = text;
         Assert.That(vm.TryCreateNavigationUri(out Uri uri), Is.True);
         Assert.That(uri.AbsoluteUri, Is.EqualTo(expected));
@@ -82,13 +86,21 @@ public class WebSearchSuggestionsTests
         try
         {
             Assert.That(profile.UpdateSettings((BrowserSearchEngine)engineIndex, true, true), Is.True);
-            using var vm = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object, WebBrowserTabViewModel.BlankPage, profile);
+            using var vm = new WebBrowserTabViewModel(
+                Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object,
+                WebBrowserTabViewModel.BlankPage,
+                profile
+            );
             vm.Address.Value = text;
             Assert.That(vm.TryCreateNavigationUri(out Uri uri), Is.True);
             Assert.That(uri.Host, Is.EqualTo(expectedHost));
             Assert.That(Uri.UnescapeDataString(uri.Query[3..]), Is.EqualTo(text));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
     }
 
     [Test]
@@ -104,7 +116,9 @@ public class WebSearchSuggestionsTests
     [Test]
     public void VeryLongQuestionsRemainSearches()
     {
-        using var vm = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object);
+        using var vm = new WebBrowserTabViewModel(
+            Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object
+        );
         vm.Address.Value = new string('x', 100000) + " question";
         Assert.That(vm.TryCreateNavigationUri(out Uri uri), Is.True);
         Assert.That(uri.Host, Is.EqualTo("www.google.com"));
@@ -120,13 +134,21 @@ public class WebSearchSuggestionsTests
         try
         {
             profile.UpdateSettings((BrowserSearchEngine)engineIndex, true, true);
-            using var vm = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object, WebBrowserTabViewModel.BlankPage, profile);
+            using var vm = new WebBrowserTabViewModel(
+                Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object,
+                WebBrowserTabViewModel.BlankPage,
+                profile
+            );
             vm.Address.Value = text;
             Assert.That(vm.TryCreateNavigationUri(out Uri uri), Is.True);
             Assert.That(uri.Host, Is.EqualTo(expectedHost));
             Assert.That(Uri.UnescapeDataString(uri.Query[3..]), Is.EqualTo(text));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
     }
 
     [TestCase("https://user:password@example.com/")]
@@ -139,7 +161,9 @@ public class WebSearchSuggestionsTests
     [TestCase("C:\\private folder\\file.txt")]
     public void ExplicitUrisAndCredentialsAreNotConvertedToSearches(string text)
     {
-        using var vm = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object);
+        using var vm = new WebBrowserTabViewModel(
+            Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object
+        );
         vm.Address.Value = text;
         Assert.That(vm.TryCreateNavigationUri(out _), Is.False);
     }
@@ -151,7 +175,9 @@ public class WebSearchSuggestionsTests
     [TestCase("System.InvalidOperationException: operation failed")]
     public void ColonBearingQueriesUseTheSelectedSearchEngine(string text)
     {
-        using var vm = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object);
+        using var vm = new WebBrowserTabViewModel(
+            Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object
+        );
         vm.Address.Value = text;
         Assert.That(vm.TryCreateNavigationUri(out Uri uri), Is.True);
         Assert.That(uri.Host, Is.EqualTo("www.google.com"));
@@ -162,13 +188,21 @@ public class WebSearchSuggestionsTests
     {
         internal Uri? RequestUri { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             RequestUri = request.RequestUri;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("[\"動画 編集\",[\"動画 編集 ソフト\",\"動画 編集 方法\"],[]]", Encoding.UTF8)
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "[\"動画 編集\",[\"動画 編集 ソフト\",\"動画 編集 方法\"],[]]",
+                        Encoding.UTF8
+                    ),
+                }
+            );
         }
     }
 }

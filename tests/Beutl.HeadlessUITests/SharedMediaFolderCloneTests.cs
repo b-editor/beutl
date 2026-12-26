@@ -19,16 +19,16 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class SharedMediaFolderCloneTests
 {
-    private static async Task<Notification> WaitForAsync(
-        Func<Notification?> find, string message, double seconds = 30)
+    private static async Task<Notification> WaitForAsync(Func<Notification?> find, string message, double seconds = 30)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => find() is not null, TimeSpan.FromSeconds(seconds), message);
+        await HeadlessTestHelpers.WaitUntilAsync(() => find() is not null, TimeSpan.FromSeconds(seconds), message);
         return find()!;
     }
 
     private static async Task<Notification> ShowFolderNoticeAsync(
-        SharedMediaFolderCloneFixture fixture, NotificationCapture notifications)
+        SharedMediaFolderCloneFixture fixture,
+        NotificationCapture notifications
+    )
     {
         fixture.Editor.NotifyMissingMedia();
         await fixture.Editor.WaitForMissingMediaAsync();
@@ -37,10 +37,12 @@ public sealed class SharedMediaFolderCloneTests
             MissingMediaStrings.SharedMediaFolderMissingWithRemote,
             "footage",
             listedRemote,
-            fixture.Footage);
+            fixture.Footage
+        );
         return await WaitForAsync(
             () => notifications.All.FirstOrDefault(notification => notification.Message == folderMessage),
-            "The absent folder notice was not shown.");
+            "The absent folder notice was not shown."
+        );
     }
 
     private static void StartNoticeDownload(Notification notice, string destination)
@@ -48,8 +50,9 @@ public sealed class SharedMediaFolderCloneTests
         NotificationAction action = notice.Actions![0];
         Assert.That(action.MenuItems, Is.Not.Null, "The Download action has no destination menu.");
         // A label is the shortened path, or the whole one where two short forms would read the same.
-        NotificationAction item = action.MenuItems!.Single(
-            item => item.Text == SharedMediaDownloadMenu.FormatDestination(destination) || item.Text == destination);
+        NotificationAction item = action.MenuItems!.Single(item =>
+            item.Text == SharedMediaDownloadMenu.FormatDestination(destination) || item.Text == destination
+        );
         Assert.That(item.DismissOnInvoke, Is.False);
         item.Callback();
     }
@@ -60,7 +63,8 @@ public sealed class SharedMediaFolderCloneTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-clone-notice-").FullName;
         var arrived = new List<SharedMediaFolderArrivedEventArgs>();
         void OnArrived(object? sender, SharedMediaFolderArrivedEventArgs e)
@@ -83,7 +87,8 @@ public sealed class SharedMediaFolderCloneTests
                         AddImageElement(scene, Path.Combine(footage, "logo.png"));
                 },
                 gitOrigin: origin,
-                listedRemote: origin);
+                listedRemote: origin
+            );
             using var notifications = new NotificationCapture(TestShell.Notifications);
             Service.FolderArrived += OnArrived;
             try
@@ -101,20 +106,27 @@ public sealed class SharedMediaFolderCloneTests
 
                 StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => Directory.Exists(fixture.Footage)
+                    () =>
+                        Directory.Exists(fixture.Footage)
                         && File.Exists(Path.Combine(fixture.Footage, "logo.png"))
                         && folderNotice.CancellationToken.IsCancellationRequested,
                     TimeSpan.FromSeconds(30),
-                    "The cloned folder did not arrive and close the notice.");
+                    "The cloned folder did not arrive and close the notice."
+                );
 
-                string clonedOrigin = (await RunGitAsync(git.GitPath, fixture.Footage, "remote", "get-url", "origin")).Trim();
+                string clonedOrigin = (
+                    await RunGitAsync(git.GitPath, fixture.Footage, "remote", "get-url", "origin")
+                ).Trim();
                 string noticeMessage = string.Format(MissingMediaStrings.CloningFolder, "footage");
-                Notification cloningNotice = notifications.All.Single(notification => notification.Message == noticeMessage);
+                Notification cloningNotice = notifications.All.Single(notification =>
+                    notification.Message == noticeMessage
+                );
                 fixture.Editor.NotifyMissingMedia();
                 await fixture.Editor.WaitForMissingMediaAsync();
                 HeadlessTestHelpers.Settle();
-                IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor)
-                    .FindMissingMediaAsync(CancellationToken.None);
+                IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor).FindMissingMediaAsync(
+                    CancellationToken.None
+                );
                 SharedMediaFolderArrivedEventArgs[] arrival;
                 lock (arrived)
                     arrival = arrived.ToArray();
@@ -129,7 +141,10 @@ public sealed class SharedMediaFolderCloneTests
                     Assert.That(arrival[0].Name, Is.EqualTo("footage"));
                     Assert.That(arrival[0].Location, Is.EqualTo(Path.TrimEndingDirectorySeparator(fixture.Footage)));
                     Assert.That(missing, Is.Empty);
-                    Assert.That(notifications.All.Any(notification => notification.Title == MissingMediaStrings.Title), Is.False);
+                    Assert.That(
+                        notifications.All.Any(notification => notification.Title == MissingMediaStrings.Title),
+                        Is.False
+                    );
                     Assert.That(cloningNotice.Type, Is.EqualTo(NotificationType.Information));
                     Assert.That(cloningNotice.CancellationToken.IsCancellationRequested, Is.True);
                     Assert.That(Service.Current.GetRemote("footage"), Is.EqualTo(origin));
@@ -152,7 +167,8 @@ public sealed class SharedMediaFolderCloneTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-clone-close-").FullName;
         var arrived = new List<SharedMediaFolderArrivedEventArgs>();
         void OnArrived(object? sender, SharedMediaFolderArrivedEventArgs e)
@@ -175,7 +191,8 @@ public sealed class SharedMediaFolderCloneTests
                         AddImageElement(scene, Path.Combine(footage, "logo.png"));
                 },
                 gitOrigin: origin,
-                listedRemote: origin);
+                listedRemote: origin
+            );
             using var notifications = new NotificationCapture(TestShell.Notifications);
             Service.FolderArrived += OnArrived;
             try
@@ -192,12 +209,16 @@ public sealed class SharedMediaFolderCloneTests
                             return arrived.Count == 1;
                     },
                     TimeSpan.FromSeconds(30),
-                    "The clone stopped when its notice closed.");
+                    "The clone stopped when its notice closed."
+                );
 
                 Assert.Multiple(() =>
                 {
                     Assert.That(File.ReadAllBytes(Path.Combine(fixture.Footage, "logo.png")), Is.EqualTo(Png));
-                    Assert.That(notifications.All.Any(notification => notification.Type == NotificationType.Error), Is.False);
+                    Assert.That(
+                        notifications.All.Any(notification => notification.Type == NotificationType.Error),
+                        Is.False
+                    );
                 });
             }
             finally
@@ -217,7 +238,8 @@ public sealed class SharedMediaFolderCloneTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-clone-chosen-").FullName;
         var arrived = new List<SharedMediaFolderArrivedEventArgs>();
         void OnArrived(object? sender, SharedMediaFolderArrivedEventArgs e)
@@ -240,14 +262,20 @@ public sealed class SharedMediaFolderCloneTests
                         AddImageElement(scene, Path.Combine(footage, "logo.png"));
                 },
                 gitOrigin: origin,
-                listedRemote: origin);
+                listedRemote: origin
+            );
             string destination = Path.Combine(work, "chosen", "footage");
             SourceImage image = (SourceImage)fixture.Scene.Children.Single().Objects.Single();
             Service.FolderArrived += OnArrived;
             try
             {
                 SharedMediaCloneResult result = await Service.CloneAsync(
-                    "footage", origin, destination, TestShell.Editor.ApiApplication, CancellationToken.None);
+                    "footage",
+                    origin,
+                    destination,
+                    TestShell.Editor.ApiApplication,
+                    CancellationToken.None
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () =>
                     {
@@ -256,12 +284,14 @@ public sealed class SharedMediaFolderCloneTests
                                 && image.Source.Value?.Uri.LocalPath == Path.Combine(destination, "logo.png");
                     },
                     TimeSpan.FromSeconds(30),
-                    "The open project did not load the media from the chosen destination.");
+                    "The open project did not load the media from the chosen destination."
+                );
                 fixture.Editor.NotifyMissingMedia();
                 await fixture.Editor.WaitForMissingMediaAsync();
                 HeadlessTestHelpers.Settle();
-                IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor)
-                    .FindMissingMediaAsync(CancellationToken.None);
+                IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor).FindMissingMediaAsync(
+                    CancellationToken.None
+                );
                 SharedMediaFolderArrivedEventArgs[] arrival;
                 lock (arrived)
                     arrival = arrived.ToArray();
@@ -271,8 +301,10 @@ public sealed class SharedMediaFolderCloneTests
                     Assert.That(result, Is.EqualTo(new SharedMediaCloneResult.Cloned(destination)));
                     Assert.That(File.ReadAllBytes(Path.Combine(destination, "logo.png")), Is.EqualTo(Png));
                     Assert.That(Service.Current.GetRemote("footage"), Is.EqualTo(origin));
-                    Assert.That(TestShell.Configuration.EditorConfig.SharedMediaFolders["footage"],
-                        Is.EqualTo(destination));
+                    Assert.That(
+                        TestShell.Configuration.EditorConfig.SharedMediaFolders["footage"],
+                        Is.EqualTo(destination)
+                    );
                     Assert.That(arrival, Has.Length.EqualTo(1));
                     Assert.That(arrival[0].Name, Is.EqualTo("footage"));
                     Assert.That(arrival[0].Location, Is.EqualTo(destination));
@@ -297,7 +329,8 @@ public sealed class SharedMediaFolderCloneTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-clone-reload-").FullName;
         try
         {
@@ -313,7 +346,8 @@ public sealed class SharedMediaFolderCloneTests
                         AddModelElement(scene, Path.Combine(footage, "model.obj"));
                 },
                 gitOrigin: origin,
-                listedRemote: origin);
+                listedRemote: origin
+            );
             using var notifications = new NotificationCapture(TestShell.Notifications);
             Element element = fixture.Scene.Children.Single();
             var model = (Model3D)element.Objects.Single();
@@ -331,12 +365,14 @@ public sealed class SharedMediaFolderCloneTests
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => source.MeshCount == 1 && folderNotice.CancellationToken.IsCancellationRequested,
                 TimeSpan.FromSeconds(30),
-                "The loaded model was not reloaded from the cloned folder.");
+                "The loaded model was not reloaded from the cloned folder."
+            );
             fixture.Editor.NotifyMissingMedia();
             await fixture.Editor.WaitForMissingMediaAsync();
             HeadlessTestHelpers.Settle();
-            IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor)
-                .FindMissingMediaAsync(CancellationToken.None);
+            IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor).FindMissingMediaAsync(
+                CancellationToken.None
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(source.MeshCount, Is.EqualTo(1));
@@ -357,7 +393,8 @@ public sealed class SharedMediaFolderCloneTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-clone-signin-").FullName;
         try
         {
@@ -373,7 +410,8 @@ public sealed class SharedMediaFolderCloneTests
                         AddImageElement(scene, Path.Combine(footage, "logo.png"));
                 },
                 gitOrigin: null,
-                listedRemote: hosted);
+                listedRemote: hosted
+            );
             using var notifications = new NotificationCapture(TestShell.Notifications);
             Assert.That(TestShell.Editor.ApiApplication?.AuthenticatedUser.Value, Is.Null);
 
@@ -382,7 +420,8 @@ public sealed class SharedMediaFolderCloneTests
             string expected = string.Format(MissingMediaStrings.CloneSignInRequired, "footage");
             Notification error = await WaitForAsync(
                 () => notifications.All.FirstOrDefault(notification => notification.Message == expected),
-                "The sign-in error was not shown.");
+                "The sign-in error was not shown."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(error.Title, Is.EqualTo(Strings.SharedMediaFolder));
@@ -403,7 +442,8 @@ public sealed class SharedMediaFolderCloneTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-clone-failure-").FullName;
         try
         {
@@ -419,18 +459,22 @@ public sealed class SharedMediaFolderCloneTests
                         AddImageElement(scene, Path.Combine(footage, "logo.png"));
                 },
                 gitOrigin: null,
-                listedRemote: unreachable);
+                listedRemote: unreachable
+            );
             using var notifications = new NotificationCapture(TestShell.Notifications);
 
             Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
             StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
             string prefix = string.Format(MissingMediaStrings.CloneFailed, "footage", string.Empty);
             Notification error = await WaitForAsync(
-                () => notifications.All.FirstOrDefault(notification =>
-                    notification.Type == NotificationType.Error
-                    && notification.Message.StartsWith(prefix, StringComparison.Ordinal)
-                    && notification.Message.Length > prefix.Length),
-                "The clone failure was not shown.");
+                () =>
+                    notifications.All.FirstOrDefault(notification =>
+                        notification.Type == NotificationType.Error
+                        && notification.Message.StartsWith(prefix, StringComparison.Ordinal)
+                        && notification.Message.Length > prefix.Length
+                    ),
+                "The clone failure was not shown."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(error.Title, Is.EqualTo(Strings.SharedMediaFolder));
@@ -451,7 +495,8 @@ public sealed class SharedMediaFolderCloneTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-remote-mismatch-").FullName;
         try
         {
@@ -470,14 +515,16 @@ public sealed class SharedMediaFolderCloneTests
                 },
                 gitOrigin: null,
                 listedRemote: listed,
-                keepFolder: true);
+                keepFolder: true
+            );
             await RunGitAsync(git.GitPath, fixture.Footage, "init", "-b", "main");
             await RunGitAsync(git.GitPath, fixture.Footage, "remote", "add", "origin", remote);
             await Service.RefreshRemotesAsync(CancellationToken.None);
             string expected = string.Format(MissingMediaStrings.RemoteMismatch, "footage", remote, listed);
             Notification warning = await WaitForAsync(
                 () => notifications.All.FirstOrDefault(notification => notification.Message == expected),
-                "The remote mismatch warning was not shown.");
+                "The remote mismatch warning was not shown."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(warning.Title, Is.EqualTo(Strings.SharedMediaFolder));
@@ -494,16 +541,20 @@ public sealed class SharedMediaFolderCloneTests
             Assert.Multiple(() =>
             {
                 Assert.That(notifications.All.Count(notification => notification.Message == expected), Is.EqualTo(1));
-                Assert.That(notifications.All.Count(notification => notification.Title == Strings.SharedMediaFolder),
-                    Is.EqualTo(1));
+                Assert.That(
+                    notifications.All.Count(notification => notification.Title == Strings.SharedMediaFolder),
+                    Is.EqualTo(1)
+                );
             });
 
             const string otherRemote = "https://c.example/media.git";
             await RunGitAsync(git.GitPath, fixture.Footage, "remote", "set-url", "origin", otherRemote);
             await Service.RefreshRemotesAsync(CancellationToken.None);
             HeadlessTestHelpers.Settle();
-            Assert.That(notifications.All.Count(notification => notification.Title == Strings.SharedMediaFolder),
-                Is.EqualTo(1));
+            Assert.That(
+                notifications.All.Count(notification => notification.Title == Strings.SharedMediaFolder),
+                Is.EqualTo(1)
+            );
 
             await TestShell.Project.CloseProjectAsync();
             HeadlessTestHelpers.Settle();
@@ -513,9 +564,12 @@ public sealed class SharedMediaFolderCloneTests
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => notifications.All.Count(notification => notification.Message == expectedAgain) == 1,
                 TimeSpan.FromSeconds(10),
-                "The warning did not appear again when the project opened again.");
-            Assert.That(notifications.All.Count(notification => notification.Title == Strings.SharedMediaFolder),
-                Is.EqualTo(2));
+                "The warning did not appear again when the project opened again."
+            );
+            Assert.That(
+                notifications.All.Count(notification => notification.Title == Strings.SharedMediaFolder),
+                Is.EqualTo(2)
+            );
         }
         finally
         {
@@ -529,7 +583,8 @@ public sealed class SharedMediaFolderCloneTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         string work = Directory.CreateTempSubdirectory("beutl-shared-remote-equal-").FullName;
         try
         {
@@ -547,7 +602,8 @@ public sealed class SharedMediaFolderCloneTests
                 },
                 gitOrigin: null,
                 listedRemote: url,
-                keepFolder: true);
+                keepFolder: true
+            );
             await RunGitAsync(git.GitPath, fixture.Footage, "init", "-b", "main");
             await RunGitAsync(git.GitPath, fixture.Footage, "remote", "add", "origin", url);
             await Service.RefreshRemotesAsync(CancellationToken.None);
@@ -557,13 +613,19 @@ public sealed class SharedMediaFolderCloneTests
             fixture.Editor.NotifyMissingMedia();
             await fixture.Editor.WaitForMissingMediaAsync();
             HeadlessTestHelpers.Settle();
-            Assert.That(notifications.All.Any(notification => notification.Title == Strings.SharedMediaFolder), Is.False);
+            Assert.That(
+                notifications.All.Any(notification => notification.Title == Strings.SharedMediaFolder),
+                Is.False
+            );
 
             await TestShell.Project.CloseProjectAsync();
             HeadlessTestHelpers.Settle();
             await TestShell.Project.OpenProject(fixture.ProjectPath);
             HeadlessTestHelpers.Settle();
-            Assert.That(notifications.All.Any(notification => notification.Title == Strings.SharedMediaFolder), Is.False);
+            Assert.That(
+                notifications.All.Any(notification => notification.Title == Strings.SharedMediaFolder),
+                Is.False
+            );
         }
         finally
         {

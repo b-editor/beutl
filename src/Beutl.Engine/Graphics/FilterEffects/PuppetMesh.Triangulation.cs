@@ -9,20 +9,28 @@ internal sealed partial class PuppetMesh
     private const int InteriorCellBudget = 2500;
     private const float CellSpacing = 24;
 
-    public static PuppetMesh? Create(IReadOnlyList<Point[]> outlines, Size size, PixelSize maskSize,
-        Point[] anchors, out bool exceedsVertexBudget)
+    public static PuppetMesh? Create(
+        IReadOnlyList<Point[]> outlines,
+        Size size,
+        PixelSize maskSize,
+        Point[] anchors,
+        out bool exceedsVertexBudget
+    )
     {
         exceedsVertexBudget = false;
-        if (outlines.Count == 0) return null;
+        if (outlines.Count == 0)
+            return null;
 
         List<Edge> edges = GetEdges(outlines, size, maskSize);
-        if (edges.Count == 0) return null;
+        if (edges.Count == 0)
+            return null;
 
         float left = edges.Min(edge => edge.MinX);
         float right = edges.Max(edge => edge.MaxX);
         float top = edges.Min(edge => edge.Top.Y);
         float bottom = edges.Max(edge => edge.Bottom.Y);
-        if (left >= right || top >= bottom) return null;
+        if (left >= right || top >= bottom)
+            return null;
 
         double spacing = Math.Max(CellSpacing, Math.Sqrt((double)size.Width * size.Height / InteriorCellBudget));
         int rows = Math.Clamp((int)Math.Ceiling((bottom - (double)top) / spacing), 1, InteriorCellBudget);
@@ -39,7 +47,10 @@ internal sealed partial class PuppetMesh
 
         Edge[] scanEdges = edges.Where(edge => edge.Top.Y < edge.Bottom.Y).OrderBy(edge => edge.Top.Y).ToArray();
         var strips = new Strip[columns];
-        SortedSet<float>[] seams = Enumerable.Range(0, gridX.Length).Select(static _ => new SortedSet<float>()).ToArray();
+        SortedSet<float>[] seams = Enumerable
+            .Range(0, gridX.Length)
+            .Select(static _ => new SortedSet<float>())
+            .ToArray();
         for (int i = 0; i < columns; i++)
             strips[i] = BuildStrip(gridX[i], gridX[i + 1], gridY, edges, scanEdges, pins, seams[i], seams[i + 1]);
 
@@ -58,8 +69,8 @@ internal sealed partial class PuppetMesh
                 upper.AddRange(strip.Rows[band.Top].GetViewBetween(band.TopLeft, band.TopRight));
                 lower.AddRange(strip.Rows[band.Bottom].GetViewBetween(band.BottomLeft, band.BottomRight));
                 SortedSet<float>? leftCuts = band.TopLeft == gridX[i] && band.BottomLeft == gridX[i] ? seams[i] : null;
-                SortedSet<float>? rightCuts = band.TopRight == gridX[i + 1] && band.BottomRight == gridX[i + 1]
-                    ? seams[i + 1] : null;
+                SortedSet<float>? rightCuts =
+                    band.TopRight == gridX[i + 1] && band.BottomRight == gridX[i + 1] ? seams[i + 1] : null;
                 TriangulateBand(band, leftCuts, rightCuts);
 
                 if (vertices.Count > ushort.MaxValue + 1)
@@ -70,7 +81,8 @@ internal sealed partial class PuppetMesh
             }
         }
 
-        if (indices.Count == 0) return null;
+        if (indices.Count == 0)
+            return null;
 
         var pinVertices = new int[pins.Length];
         for (int i = 0; i < pins.Length; i++)
@@ -88,8 +100,9 @@ internal sealed partial class PuppetMesh
                 Vector2 topLeft = new(upper[u], band.Top);
                 Vector2 bottomLeft = new(lower[l], band.Bottom);
                 bool first = u == 0 && l == 0;
-                bool stepTop = l + 1 == lower.Count || (u + 1 < upper.Count
-                    && Math.Abs(upper[u + 1] - lower[l]) <= Math.Abs(upper[u] - lower[l + 1]));
+                bool stepTop =
+                    l + 1 == lower.Count
+                    || (u + 1 < upper.Count && Math.Abs(upper[u + 1] - lower[l]) <= Math.Abs(upper[u] - lower[l + 1]));
                 Vector2 next = stepTop ? new Vector2(upper[++u], band.Top) : new Vector2(lower[++l], band.Bottom);
                 bool last = u + 1 == upper.Count && l + 1 == lower.Count;
                 if (first && leftCuts is not null)
@@ -114,7 +127,8 @@ internal sealed partial class PuppetMesh
             Vector2 previous = new(x, top);
             foreach (float y in cuts.GetViewBetween(top, bottom))
             {
-                if (y <= top) continue;
+                if (y <= top)
+                    continue;
 
                 var point = new Vector2(x, y);
                 AddTriangle(tip, isLeft ? point : previous, isLeft ? previous : point);
@@ -124,7 +138,8 @@ internal sealed partial class PuppetMesh
 
         void AddTriangle(Vector2 a, Vector2 b, Vector2 c)
         {
-            if (Cross(b - a, c - a) <= 0) return;
+            if (Cross(b - a, c - a) <= 0)
+                return;
 
             indices.Add((ushort)AddVertex(a));
             indices.Add((ushort)AddVertex(b));
@@ -133,7 +148,8 @@ internal sealed partial class PuppetMesh
 
         int AddVertex(Vector2 point)
         {
-            if (vertexIndices.TryGetValue(point, out int index)) return index;
+            if (vertexIndices.TryGetValue(point, out int index))
+                return index;
 
             index = vertices.Count;
             vertices.Add(point);
@@ -152,8 +168,12 @@ internal sealed partial class PuppetMesh
         Vector2 best = point;
         foreach (Edge edge in edges)
         {
-            if (point.X < edge.MinX - toleranceX || point.X > edge.MaxX + toleranceX
-                || point.Y < edge.Top.Y - toleranceY || point.Y > edge.Bottom.Y + toleranceY)
+            if (
+                point.X < edge.MinX - toleranceX
+                || point.X > edge.MaxX + toleranceX
+                || point.Y < edge.Top.Y - toleranceY
+                || point.Y > edge.Bottom.Y + toleranceY
+            )
                 continue;
 
             double dx = edge.Bottom.X - (double)edge.Top.X;
@@ -180,7 +200,8 @@ internal sealed partial class PuppetMesh
             double sx = (x - (double)point.X) / size.Width;
             double sy = (y - (double)point.Y) / size.Height;
             double distance = sx * sx + sy * sy;
-            if (distance > bestDistance) continue;
+            if (distance > bestDistance)
+                continue;
 
             best = new Vector2(x, y);
             bestDistance = distance;
@@ -189,8 +210,16 @@ internal sealed partial class PuppetMesh
         return best;
     }
 
-    private static Strip BuildStrip(float left, float right, float[] gridY, List<Edge> edges, Edge[] scanEdges,
-        Vector2?[] pins, SortedSet<float> leftSeam, SortedSet<float> rightSeam)
+    private static Strip BuildStrip(
+        float left,
+        float right,
+        float[] gridY,
+        List<Edge> edges,
+        Edge[] scanEdges,
+        Vector2?[] pins,
+        SortedSet<float> leftSeam,
+        SortedSet<float> rightSeam
+    )
     {
         // Only contour events within this strip cut its bands. The regular grid keeps the interior deformable
         // without propagating every pixel-sized boundary change across the full width of the image.
@@ -244,7 +273,8 @@ internal sealed partial class PuppetMesh
             {
                 (double from, int leftEdge) = hits[k - 1];
                 (double to, int rightEdge) = hits[k];
-                if (Math.Max(left, from) >= Math.Min(right, to)) continue;
+                if (Math.Max(left, from) >= Math.Min(right, to))
+                    continue;
 
                 Edge a = scanEdges[leftEdge];
                 Edge b = scanEdges[rightEdge];
@@ -254,7 +284,8 @@ internal sealed partial class PuppetMesh
                 float bottomLeft = from <= left ? left : a.ClipX(bottom, left, right);
                 float topRight = to >= right ? right : Math.Max(topLeft, b.ClipX(top, left, right));
                 float bottomRight = to >= right ? right : Math.Max(bottomLeft, b.ClipX(bottom, left, right));
-                if (topLeft == topRight && bottomLeft == bottomRight) continue;
+                if (topLeft == topRight && bottomLeft == bottomRight)
+                    continue;
 
                 strip.Bands.Add(new Band(top, bottom, topLeft, topRight, bottomLeft, bottomRight));
                 Record(top, topLeft, topRight);
@@ -275,8 +306,10 @@ internal sealed partial class PuppetMesh
             SortedSet<float> cuts = Row(y);
             cuts.Add(start);
             cuts.Add(end);
-            if (start == left || end == left) leftSeam.Add(y);
-            if (start == right || end == right) rightSeam.Add(y);
+            if (start == left || end == left)
+                leftSeam.Add(y);
+            if (start == right || end == right)
+                rightSeam.Add(y);
         }
     }
 
@@ -316,9 +349,8 @@ internal sealed partial class PuppetMesh
         }
         return edges;
 
-        Vector2 ToPoint(SKPoint point) => new(
-            Math.Clamp(point.X * sx, 0, size.Width),
-            Math.Clamp(point.Y * sy, 0, size.Height));
+        Vector2 ToPoint(SKPoint point) =>
+            new(Math.Clamp(point.X * sx, 0, size.Width), Math.Clamp(point.Y * sy, 0, size.Height));
     }
 
     private static float[] Divide(float start, float end, int count)
@@ -336,8 +368,14 @@ internal sealed partial class PuppetMesh
         public Dictionary<float, SortedSet<float>> Rows { get; } = [];
     }
 
-    private readonly record struct Band(float Top, float Bottom, float TopLeft, float TopRight,
-        float BottomLeft, float BottomRight);
+    private readonly record struct Band(
+        float Top,
+        float Bottom,
+        float TopLeft,
+        float TopRight,
+        float BottomLeft,
+        float BottomRight
+    );
 
     private readonly record struct Edge(Vector2 Top, Vector2 Bottom)
     {
@@ -346,7 +384,8 @@ internal sealed partial class PuppetMesh
 
         public double XAt(double y) => Top.X + (y - Top.Y) * (Bottom.X - (double)Top.X) / (Bottom.Y - (double)Top.Y);
 
-        private float YAt(float x) => (float)(Top.Y + (x - (double)Top.X) * (Bottom.Y - (double)Top.Y) / (Bottom.X - (double)Top.X));
+        private float YAt(float x) =>
+            (float)(Top.Y + (x - (double)Top.X) * (Bottom.Y - (double)Top.Y) / (Bottom.X - (double)Top.X));
 
         private bool Crosses(float x) => MinX < x && x < MaxX;
 
@@ -354,17 +393,23 @@ internal sealed partial class PuppetMesh
         {
             // Use the exact seam coordinate at a recorded crossing. Interpolating X from rounded Y could
             // otherwise put the two neighboring strips a fraction of a pixel apart at the same crossing.
-            if (Crosses(left) && YAt(left) == y) return left;
-            if (Crosses(right) && YAt(right) == y) return right;
+            if (Crosses(left) && YAt(left) == y)
+                return left;
+            if (Crosses(right) && YAt(right) == y)
+                return right;
             return (float)Math.Clamp(XAt(y), left, right);
         }
 
         public void AddEvents(float left, float right, SortedSet<float> events)
         {
-            if (Top.X >= left && Top.X <= right) events.Add(Top.Y);
-            if (Bottom.X >= left && Bottom.X <= right) events.Add(Bottom.Y);
-            if (Crosses(left)) events.Add(YAt(left));
-            if (Crosses(right)) events.Add(YAt(right));
+            if (Top.X >= left && Top.X <= right)
+                events.Add(Top.Y);
+            if (Bottom.X >= left && Bottom.X <= right)
+                events.Add(Bottom.Y);
+            if (Crosses(left))
+                events.Add(YAt(left));
+            if (Crosses(right))
+                events.Add(YAt(right));
         }
     }
 }

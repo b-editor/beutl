@@ -9,16 +9,21 @@ internal sealed class BrowserAdBlockFilterStore
 {
     internal const string EasyListUrl = "https://easylist.to/easylist/easylist.txt";
     internal const int MaximumDownloadBytes = 16 * 1024 * 1024;
+
     // A cache older than this is served at once and refreshed in the background, so the lists keep up
     // with their sources without waiting for a manual update.
     internal static readonly TimeSpan AutoUpdateInterval = TimeSpan.FromDays(1);
-    private static readonly HttpClient Client = new(new HttpClientHandler
+    private static readonly HttpClient Client = new(
+        new HttpClientHandler
+        {
+            UseCookies = false,
+            AutomaticDecompression = DecompressionMethods.All,
+            AllowAutoRedirect = false,
+        }
+    )
     {
-        UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.All,
-        AllowAutoRedirect = false
-    })
-    { Timeout = TimeSpan.FromSeconds(45) };
+        Timeout = TimeSpan.FromSeconds(45),
+    };
     private readonly string _cachePath;
     private readonly HttpClient _client;
     private readonly Func<string, CancellationToken, Task<BrowserAdBlockRules>> _parseRules;
@@ -27,12 +32,30 @@ internal sealed class BrowserAdBlockFilterStore
     private LoadRequest? _request;
     private LoadRequest? _refreshing;
     private PublishedFilters? _current;
-    internal BrowserAdBlockRules? Current { get { lock (_stateLock) return _current?.Rules; } }
-    internal DateTimeOffset? UpdatedAt { get { lock (_stateLock) return _current?.UpdatedAt; } }
+    internal BrowserAdBlockRules? Current
+    {
+        get
+        {
+            lock (_stateLock)
+                return _current?.Rules;
+        }
+    }
+    internal DateTimeOffset? UpdatedAt
+    {
+        get
+        {
+            lock (_stateLock)
+                return _current?.UpdatedAt;
+        }
+    }
     internal event Action? Changed;
 
-    internal BrowserAdBlockFilterStore(string cachePath, HttpClient? client = null,
-        Func<string, CancellationToken, Task<BrowserAdBlockRules>>? parseRules = null, TimeProvider? timeProvider = null)
+    internal BrowserAdBlockFilterStore(
+        string cachePath,
+        HttpClient? client = null,
+        Func<string, CancellationToken, Task<BrowserAdBlockRules>>? parseRules = null,
+        TimeProvider? timeProvider = null
+    )
     {
         _cachePath = cachePath;
         _client = client ?? Client;
@@ -43,11 +66,17 @@ internal sealed class BrowserAdBlockFilterStore
     internal static string[] ParseUrls(string text)
     {
         string[] urls = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.Ordinal).ToArray();
-        if (urls.Length is 0 or > 8) throw new InvalidDataException(Strings.BrowserAdBlockInvalidUrls);
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (urls.Length is 0 or > 8)
+            throw new InvalidDataException(Strings.BrowserAdBlockInvalidUrls);
         foreach (string url in urls)
-            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || uri.Scheme != Uri.UriSchemeHttps
-                || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0)
+            if (
+                !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+                || uri.Scheme != Uri.UriSchemeHttps
+                || uri.UserInfo.Length != 0
+                || uri.Fragment.Length != 0
+            )
                 throw new InvalidDataException(Strings.BrowserAdBlockInvalidUrls);
         return urls;
     }
@@ -59,20 +88,27 @@ internal sealed class BrowserAdBlockFilterStore
 
     internal bool IsSuperseded(Task<BrowserAdBlockRules> task)
     {
-        lock (_stateLock) return !ReferenceEquals(_request?.Completion.Task, task);
+        lock (_stateLock)
+            return !ReferenceEquals(_request?.Completion.Task, task);
     }
 
     private Task<BrowserAdBlockRules> StartRequest(string[] urls, bool update, CancellationToken cancellationToken)
     {
         urls = ParseUrls(string.Join('\n', urls));
-        if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<BrowserAdBlockRules>(cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled<BrowserAdBlockRules>(cancellationToken);
         LoadRequest request;
         LoadRequest? refresh = null;
         bool startWork = false;
         lock (_stateLock)
         {
-            if (!update && _request is { } pending && SourcesMatch(pending.Urls, urls)
-                && !pending.Completion.Task.IsFaulted && !pending.Completion.Task.IsCanceled)
+            if (
+                !update
+                && _request is { } pending
+                && SourcesMatch(pending.Urls, urls)
+                && !pending.Completion.Task.IsFaulted
+                && !pending.Completion.Task.IsCanceled
+            )
             {
                 // Join the serving generation as it is. A completed generation outlives its cache's
                 // freshness, so recheck the age and refresh in the background when stale; the refresh
@@ -80,8 +116,13 @@ internal sealed class BrowserAdBlockFilterStore
                 // is preparing would be superseded by every retry. Publication of new rules, a source
                 // change and a forced update are the only paths that replace the generation.
                 request = pending;
-                if (pending.Completion.Task.IsCompleted && _refreshing == null
-                    && _current is { } aged && SourcesMatch(aged.Urls, urls) && IsStale(aged.UpdatedAt))
+                if (
+                    pending.Completion.Task.IsCompleted
+                    && _refreshing == null
+                    && _current is { } aged
+                    && SourcesMatch(aged.Urls, urls)
+                    && IsStale(aged.UpdatedAt)
+                )
                     refresh = pending;
             }
             else
@@ -93,13 +134,17 @@ internal sealed class BrowserAdBlockFilterStore
                 if (!update && _current is { } current && SourcesMatch(current.Urls, urls))
                 {
                     request.Completion.SetResult(current.Rules);
-                    if (IsStale(current.UpdatedAt)) refresh = request;
+                    if (IsStale(current.UpdatedAt))
+                        refresh = request;
                 }
-                else startWork = true;
+                else
+                    startWork = true;
             }
         }
-        if (startWork) _ = RunRequestAsync(request, update, cancellationToken);
-        else if (refresh != null) _ = AutoUpdateAsync(refresh, cancellationToken);
+        if (startWork)
+            _ = RunRequestAsync(request, update, cancellationToken);
+        else if (refresh != null)
+            _ = AutoUpdateAsync(refresh, cancellationToken);
         return request.Completion.Task;
     }
 
@@ -111,7 +156,8 @@ internal sealed class BrowserAdBlockFilterStore
         if (_request is { } previous && !ReferenceEquals(previous, request))
         {
             previous.RefreshCancellation.Cancel();
-            if (ReferenceEquals(_refreshing, previous)) _refreshing = null;
+            if (ReferenceEquals(_refreshing, previous))
+                _refreshing = null;
         }
         _request = request;
     }
@@ -124,8 +170,11 @@ internal sealed class BrowserAdBlockFilterStore
         try
         {
             EnsureCurrent(request, cancellationToken);
-            PublishedFilters? cached = update ? null : await ReadCacheAsync(request, cancellationToken).ConfigureAwait(false);
-            if (cached != null) Publish(request, cached, null, cancellationToken);
+            PublishedFilters? cached = update
+                ? null
+                : await ReadCacheAsync(request, cancellationToken).ConfigureAwait(false);
+            if (cached != null)
+                Publish(request, cached, null, cancellationToken);
             PublishedFilters filters = cached ?? await DownloadAsync(request, cancellationToken).ConfigureAwait(false);
 
             EnsureCurrent(request, CancellationToken.None);
@@ -136,15 +185,19 @@ internal sealed class BrowserAdBlockFilterStore
                 EnsureCurrent(request, CancellationToken.None);
                 request.Completion.TrySetResult(filters.Rules);
             }
-            if (cached != null && IsStale(cached.UpdatedAt)) _ = AutoUpdateAsync(request, cancellationToken);
+            if (cached != null && IsStale(cached.UpdatedAt))
+                _ = AutoUpdateAsync(request, cancellationToken);
         }
         catch (Exception ex)
         {
             lock (_stateLock)
             {
-                if (!ReferenceEquals(_request, request)) request.Completion.TrySetCanceled();
-                else if (ex is OperationCanceledException canceled) request.Completion.TrySetCanceled(canceled.CancellationToken);
-                else request.Completion.TrySetException(ex);
+                if (!ReferenceEquals(_request, request))
+                    request.Completion.TrySetCanceled();
+                else if (ex is OperationCanceledException canceled)
+                    request.Completion.TrySetCanceled(canceled.CancellationToken);
+                else
+                    request.Completion.TrySetException(ex);
             }
         }
     }
@@ -159,16 +212,24 @@ internal sealed class BrowserAdBlockFilterStore
         // refresh another load already started, must not write or clear that ownership.
         lock (_stateLock)
         {
-            if (_refreshing != null || !ReferenceEquals(_request, request)) return;
+            if (_refreshing != null || !ReferenceEquals(_request, request))
+                return;
             _refreshing = request;
         }
         try
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, request.RefreshCancellation.Token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                request.RefreshCancellation.Token
+            );
             await DownloadAsync(request, linked.Token, replaceGeneration: true).ConfigureAwait(false);
             // Settle the refresh state before notifying: a load made from a Changed subscriber must
             // not see this refresh as still in flight (and skip starting a new one) after it published.
-            lock (_stateLock) { if (ReferenceEquals(_refreshing, request)) _refreshing = null; }
+            lock (_stateLock)
+            {
+                if (ReferenceEquals(_refreshing, request))
+                    _refreshing = null;
+            }
             Changed?.Invoke();
         }
         catch (Exception)
@@ -177,7 +238,11 @@ internal sealed class BrowserAdBlockFilterStore
         }
         finally
         {
-            lock (_stateLock) { if (ReferenceEquals(_refreshing, request)) _refreshing = null; }
+            lock (_stateLock)
+            {
+                if (ReferenceEquals(_refreshing, request))
+                    _refreshing = null;
+            }
         }
     }
 
@@ -189,15 +254,24 @@ internal sealed class BrowserAdBlockFilterStore
         return age >= AutoUpdateInterval || age < TimeSpan.Zero;
     }
 
-    private async Task<PublishedFilters?> ReadCacheAsync(LoadRequest request, CancellationToken cancellationToken, bool freshOnly = false)
+    private async Task<PublishedFilters?> ReadCacheAsync(
+        LoadRequest request,
+        CancellationToken cancellationToken,
+        bool freshOnly = false
+    )
     {
         try
         {
             if (File.Exists(_cachePath) && new FileInfo(_cachePath).Length <= MaximumDownloadBytes * 2L)
             {
-                Cache? cache = JsonSerializer.Deserialize<Cache>(await File.ReadAllTextAsync(_cachePath, cancellationToken).ConfigureAwait(false));
-                if (cache is { Version: 1, Text: { Length: > 0 and <= MaximumDownloadBytes } }
-                    && SourcesMatch(cache.Urls, request.Urls) && (!freshOnly || !IsStale(cache.UpdatedAt)))
+                Cache? cache = JsonSerializer.Deserialize<Cache>(
+                    await File.ReadAllTextAsync(_cachePath, cancellationToken).ConfigureAwait(false)
+                );
+                if (
+                    cache is { Version: 1, Text: { Length: > 0 and <= MaximumDownloadBytes } }
+                    && SourcesMatch(cache.Urls, request.Urls)
+                    && (!freshOnly || !IsStale(cache.UpdatedAt))
+                )
                 {
                     EnsureCurrent(request, cancellationToken);
                     BrowserAdBlockRules rules = await _parseRules(cache.Text, cancellationToken).ConfigureAwait(false);
@@ -210,7 +284,11 @@ internal sealed class BrowserAdBlockFilterStore
         return null;
     }
 
-    private async Task<PublishedFilters> DownloadAsync(LoadRequest request, CancellationToken cancellationToken, bool replaceGeneration = false)
+    private async Task<PublishedFilters> DownloadAsync(
+        LoadRequest request,
+        CancellationToken cancellationToken,
+        bool replaceGeneration = false
+    )
     {
         // A superseded request must not start a download.
         EnsureCurrent(request, cancellationToken);
@@ -223,9 +301,14 @@ internal sealed class BrowserAdBlockFilterStore
             Directory.CreateDirectory(Path.GetDirectoryName(_cachePath)!);
             // Serialize downloads through publication across all instances sharing this home. Another
             // instance may already have refreshed the stale rules while we waited.
-            using var held = await ConfigurationFileLock.AcquireAsync(_cachePath, cancellationToken).ConfigureAwait(false);
+            using var held = await ConfigurationFileLock
+                .AcquireAsync(_cachePath, cancellationToken)
+                .ConfigureAwait(false);
             EnsureCurrent(request, cancellationToken);
-            if (replaceGeneration && await ReadCacheAsync(request, cancellationToken, freshOnly: true).ConfigureAwait(false) is { } fresh)
+            if (
+                replaceGeneration
+                && await ReadCacheAsync(request, cancellationToken, freshOnly: true).ConfigureAwait(false) is { } fresh
+            )
             {
                 Publish(request, fresh, null, cancellationToken, replaceGeneration: true);
                 return fresh;
@@ -237,12 +320,15 @@ internal sealed class BrowserAdBlockFilterStore
             {
                 EnsureCurrent(request, cancellationToken);
                 Uri uri = new(url);
-                using HttpResponseMessage response = await GetResponseAsync(uri, cancellationToken).ConfigureAwait(false);
+                using HttpResponseMessage response = await GetResponseAsync(uri, cancellationToken)
+                    .ConfigureAwait(false);
                 EnsureCurrent(request, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 if (response.Content.Headers.ContentLength > MaximumDownloadBytes - bytesRead)
                     throw new InvalidDataException(Strings.BrowserAdBlockListTooLarge);
-                await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                await using Stream stream = await response
+                    .Content.ReadAsStreamAsync(cancellationToken)
+                    .ConfigureAwait(false);
                 using var buffer = new MemoryStream();
                 byte[] chunk = new byte[16384];
                 int read;
@@ -250,7 +336,8 @@ internal sealed class BrowserAdBlockFilterStore
                 {
                     EnsureCurrent(request, cancellationToken);
                     bytesRead += read;
-                    if (bytesRead > MaximumDownloadBytes) throw new InvalidDataException(Strings.BrowserAdBlockListTooLarge);
+                    if (bytesRead > MaximumDownloadBytes)
+                        throw new InvalidDataException(Strings.BrowserAdBlockListTooLarge);
                     buffer.Write(chunk, 0, read);
                 }
                 string list = Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('\uFEFF');
@@ -262,17 +349,24 @@ internal sealed class BrowserAdBlockFilterStore
             string combined = text.ToString();
             EnsureCurrent(request, cancellationToken);
             BrowserAdBlockRules rules = await _parseRules(combined, cancellationToken).ConfigureAwait(false);
-            if (rules.SupportedCount == 0) throw new InvalidDataException(Strings.BrowserAdBlockInvalidList);
+            if (rules.SupportedCount == 0)
+                throw new InvalidDataException(Strings.BrowserAdBlockInvalidList);
             EnsureCurrent(request, cancellationToken);
             DateTimeOffset now = _time.GetUtcNow();
-            await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(new Cache(1, request.Urls, now, combined)), cancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(
+                    temporary,
+                    JsonSerializer.Serialize(new Cache(1, request.Urls, now, combined)),
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             var filters = new PublishedFilters(request.Urls, rules, now);
             Publish(request, filters, temporary, cancellationToken, replaceGeneration);
             return filters;
         }
         finally
         {
-            if (File.Exists(temporary)) File.Delete(temporary);
+            if (File.Exists(temporary))
+                File.Delete(temporary);
         }
     }
 
@@ -281,18 +375,26 @@ internal sealed class BrowserAdBlockFilterStore
         cancellationToken.ThrowIfCancellationRequested();
         lock (_stateLock)
         {
-            if (!ReferenceEquals(_request, request)) throw new OperationCanceledException("The filter request was superseded.");
+            if (!ReferenceEquals(_request, request))
+                throw new OperationCanceledException("The filter request was superseded.");
         }
     }
 
-    private void Publish(LoadRequest request, PublishedFilters filters, string? temporary, CancellationToken cancellationToken, bool replaceGeneration = false)
+    private void Publish(
+        LoadRequest request,
+        PublishedFilters filters,
+        string? temporary,
+        CancellationToken cancellationToken,
+        bool replaceGeneration = false
+    )
     {
         lock (_stateLock)
         {
             EnsureCurrent(request, cancellationToken);
             // The generation check and disk replacement must be indivisible with respect
             // to selecting another subscription. Memory and source metadata move together.
-            if (temporary != null) File.Move(temporary, _cachePath, overwrite: true);
+            if (temporary != null)
+                File.Move(temporary, _cachePath, overwrite: true);
             _current = filters;
             if (replaceGeneration)
             {
@@ -309,22 +411,30 @@ internal sealed class BrowserAdBlockFilterStore
     {
         for (int redirects = 0; ; redirects++)
         {
-            var response = await _client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-            if (!BrowserMediaDownload.IsRedirectStatus(response.StatusCode)) return response;
+            var response = await _client
+                .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token)
+                .ConfigureAwait(false);
+            if (!BrowserMediaDownload.IsRedirectStatus(response.StatusCode))
+                return response;
             Uri? location = response.Headers.Location;
             response.Dispose();
-            if (redirects >= 4 || location == null) throw new HttpRequestException("Too many filter list redirects.");
+            if (redirects >= 4 || location == null)
+                throw new HttpRequestException("Too many filter list redirects.");
             uri = new Uri(uri, location);
             ParseUrls(uri.AbsoluteUri);
         }
     }
 
     private sealed record Cache(int Version, string[] Urls, DateTimeOffset UpdatedAt, string Text);
+
     private sealed record PublishedFilters(string[] Urls, BrowserAdBlockRules Rules, DateTimeOffset UpdatedAt);
+
     private sealed class LoadRequest(string[] urls)
     {
         internal string[] Urls { get; } = urls;
-        internal TaskCompletionSource<BrowserAdBlockRules> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<BrowserAdBlockRules> Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         // Cancels only this generation's background refresh when a newer subscription supersedes it.
         internal CancellationTokenSource RefreshCancellation { get; } = new();
     }

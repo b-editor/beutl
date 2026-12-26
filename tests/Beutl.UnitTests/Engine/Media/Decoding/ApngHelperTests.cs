@@ -10,8 +10,14 @@ public class ApngHelperTests
     {
         byte[] data =
         [
-            (byte)(width >> 24), (byte)(width >> 16), (byte)(width >> 8), (byte)width,
-            (byte)(height >> 24), (byte)(height >> 16), (byte)(height >> 8), (byte)height,
+            (byte)(width >> 24),
+            (byte)(width >> 16),
+            (byte)(width >> 8),
+            (byte)width,
+            (byte)(height >> 24),
+            (byte)(height >> 16),
+            (byte)(height >> 8),
+            (byte)height,
             8, // bit depth
             6, // colour type: truecolour with alpha
             0, // compression method
@@ -24,10 +30,16 @@ public class ApngHelperTests
 
         return
         [
-            0, 0, 0, (byte)data.Length,
+            0,
+            0,
+            0,
+            (byte)data.Length,
             .. type,
             .. data,
-            (byte)(crc >> 24), (byte)(crc >> 16), (byte)(crc >> 8), (byte)crc,
+            (byte)(crc >> 24),
+            (byte)(crc >> 16),
+            (byte)(crc >> 8),
+            (byte)crc,
         ];
     }
 

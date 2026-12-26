@@ -52,7 +52,8 @@ public class OnionSkinTests
             prevCount: 0,
             nextCount: 0,
             prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0.5f);
+            nextBaseOpacity: 0.5f
+        );
 
         Assert.That(result, Is.Empty);
     }
@@ -68,7 +69,8 @@ public class OnionSkinTests
             prevCount: 2,
             nextCount: 2,
             prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0.5f);
+            nextBaseOpacity: 0.5f
+        );
 
         Assert.That(result, Is.Empty);
     }
@@ -84,7 +86,8 @@ public class OnionSkinTests
             prevCount: -2,
             nextCount: -1,
             prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0.5f);
+            nextBaseOpacity: 0.5f
+        );
 
         Assert.That(result, Is.Empty);
     }
@@ -103,7 +106,8 @@ public class OnionSkinTests
             prevCount: 2,
             nextCount: 1,
             prevBaseOpacity: 0.4f,
-            nextBaseOpacity: 0.4f);
+            nextBaseOpacity: 0.4f
+        );
 
         // 2 prev (oldest, closest) + 1 next (closest) = 3 samples
         Assert.That(samples, Has.Count.EqualTo(3));
@@ -134,7 +138,8 @@ public class OnionSkinTests
             prevCount: 1,
             nextCount: 0,
             prevBaseOpacity: 0.7f,
-            nextBaseOpacity: 0f);
+            nextBaseOpacity: 0f
+        );
 
         Assert.That(samples, Has.Count.EqualTo(1));
         Assert.That(samples[0].Alpha, Is.EqualTo(0.7f).Within(0.0001f));
@@ -153,7 +158,8 @@ public class OnionSkinTests
             prevCount: 2,
             nextCount: 0,
             prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0.5f);
+            nextBaseOpacity: 0.5f
+        );
 
         // Only the i=1 prev sample (frame 0, at sceneStart) survives the clamp.
         Assert.That(samples, Has.Count.EqualTo(1));
@@ -177,7 +183,8 @@ public class OnionSkinTests
             prevCount: 3,
             nextCount: 0,
             prevBaseOpacity: 0.8f,
-            nextBaseOpacity: 0f);
+            nextBaseOpacity: 0f
+        );
 
         Assert.That(samples, Has.Count.EqualTo(2));
         // Closest (last) sample should land on full baseOpacity, not (3-1+1)/3 = 0.667.
@@ -199,7 +206,8 @@ public class OnionSkinTests
             prevCount: 2,
             nextCount: 1,
             prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0.5f);
+            nextBaseOpacity: 0.5f
+        );
 
         // No prev (would underflow), one next at frame 1.
         Assert.That(samples, Has.Count.EqualTo(1));
@@ -221,7 +229,8 @@ public class OnionSkinTests
             prevCount: 1,
             nextCount: 1,
             prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0.5f);
+            nextBaseOpacity: 0.5f
+        );
 
         // prev (frame -3) and the single next (frame -1) both remain outside [0, 1s), so empty.
         Assert.That(samples, Is.Empty);
@@ -243,7 +252,8 @@ public class OnionSkinTests
             prevCount: 0,
             nextCount: 3,
             prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0.5f);
+            nextBaseOpacity: 0.5f
+        );
 
         Assert.That(samples, Has.Count.EqualTo(1));
         Assert.That(samples[0].IsPrev, Is.False);
@@ -261,7 +271,8 @@ public class OnionSkinTests
             prevCount: 4,
             nextCount: 0,
             prevBaseOpacity: 0.8f,
-            nextBaseOpacity: 0f);
+            nextBaseOpacity: 0f
+        );
 
         // Returned order is oldest→closest, so alpha should be non-decreasing.
         for (int i = 1; i < samples.Count; i++)
@@ -288,7 +299,8 @@ public class OnionSkinTests
             prevCount: 0,
             nextCount: 2,
             prevBaseOpacity: 0f,
-            nextBaseOpacity: 0.4f);
+            nextBaseOpacity: 0.4f
+        );
 
         // 2 next samples, ordered closest → farthest.
         Assert.That(samples, Has.Count.EqualTo(2));
@@ -322,7 +334,8 @@ public class OnionSkinTests
             prevCount: 0,
             nextCount: 3,
             prevBaseOpacity: 0f,
-            nextBaseOpacity: 0.8f);
+            nextBaseOpacity: 0.8f
+        );
 
         Assert.That(samples, Has.Count.EqualTo(2));
         // Closest survivor lands on the full base opacity, not (3-0)/3 of a phantom 3rd sample.
@@ -350,7 +363,8 @@ public class OnionSkinTests
             prevCount: 3,
             nextCount: 3,
             prevBaseOpacity: 0.6f,
-            nextBaseOpacity: 0.6f);
+            nextBaseOpacity: 0.6f
+        );
 
         Assert.That(samples, Has.Count.EqualTo(6));
 
@@ -379,7 +393,8 @@ public class OnionSkinTests
             prevCount: 1,
             nextCount: 0,
             prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0f);
+            nextBaseOpacity: 0f
+        );
 
         Assert.That(samples, Has.Count.EqualTo(1));
         Assert.That(samples[0].IsPrev, Is.True);
@@ -403,11 +418,7 @@ public class OnionSkinTests
     [Test]
     public void EditorConfig_ClampsOnionSkinOpacity_ViaRangeAttribute()
     {
-        var config = new EditorConfig
-        {
-            OnionSkinPrevOpacity = { Value = 5f },
-            OnionSkinNextOpacity = { Value = -1f },
-        };
+        var config = new EditorConfig { OnionSkinPrevOpacity = { Value = 5f }, OnionSkinNextOpacity = { Value = -1f } };
 
         Assert.That(config.OnionSkinPrevOpacity.Value, Is.EqualTo(1f).Within(0.0001f));
         Assert.That(config.OnionSkinNextOpacity.Value, Is.EqualTo(0f).Within(0.0001f));
@@ -416,11 +427,7 @@ public class OnionSkinTests
     [Test]
     public void EditorConfig_ClampsNodeCachePixels_ViaRangeAttribute()
     {
-        var config = new EditorConfig
-        {
-            NodeCacheMaxPixels = { Value = 0 },
-            NodeCacheMinPixels = { Value = -10 },
-        };
+        var config = new EditorConfig { NodeCacheMaxPixels = { Value = 0 }, NodeCacheMinPixels = { Value = -10 } };
 
         Assert.That(config.NodeCacheMaxPixels.Value, Is.EqualTo(1));
         Assert.That(config.NodeCacheMinPixels.Value, Is.EqualTo(1));
@@ -433,15 +440,21 @@ public class OnionSkinTests
     [Test]
     public void IsEditAffectingPreview_EditOnPlayhead_ReturnsTrue_EvenWhenOnionDisabled()
     {
-        int rate = 30, playhead = 100;
+        int rate = 30,
+            playhead = 100;
 
         bool result = OnionSkinHelper.IsEditAffectingPreview(
             [RangeAtFrame(playhead, rate)],
             currentTime: FrameTime(playhead, rate),
             onionSkinEnabled: false,
-            prevCount: 0, prevOpacity: 0f,
-            nextCount: 0, nextOpacity: 0f,
-            frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
+            prevCount: 0,
+            prevOpacity: 0f,
+            nextCount: 0,
+            nextOpacity: 0f,
+            frameRate: new Rational(rate),
+            sceneStart: MediaTime.Zero,
+            sceneDuration: MediaTime.FromSeconds(60)
+        );
 
         Assert.That(result, Is.True);
     }
@@ -449,15 +462,21 @@ public class OnionSkinTests
     [Test]
     public void IsEditAffectingPreview_EditAwayFromPlayhead_OnionDisabled_ReturnsFalse()
     {
-        int rate = 30, playhead = 100;
+        int rate = 30,
+            playhead = 100;
 
         bool result = OnionSkinHelper.IsEditAffectingPreview(
             [RangeAtFrame(playhead - 5, rate)],
             currentTime: FrameTime(playhead, rate),
             onionSkinEnabled: false,
-            prevCount: 3, prevOpacity: 0.5f,
-            nextCount: 3, nextOpacity: 0.5f,
-            frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
+            prevCount: 3,
+            prevOpacity: 0.5f,
+            nextCount: 3,
+            nextOpacity: 0.5f,
+            frameRate: new Rational(rate),
+            sceneStart: MediaTime.Zero,
+            sceneDuration: MediaTime.FromSeconds(60)
+        );
 
         Assert.That(result, Is.False);
     }
@@ -465,15 +484,21 @@ public class OnionSkinTests
     [Test]
     public void IsEditAffectingPreview_EditOnPrevNeighbor_OnionEnabled_ReturnsTrue()
     {
-        int rate = 30, playhead = 100;
+        int rate = 30,
+            playhead = 100;
 
         bool result = OnionSkinHelper.IsEditAffectingPreview(
             [RangeAtFrame(playhead - 1, rate)],
             currentTime: FrameTime(playhead, rate),
             onionSkinEnabled: true,
-            prevCount: 2, prevOpacity: 0.5f,
-            nextCount: 0, nextOpacity: 0f,
-            frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
+            prevCount: 2,
+            prevOpacity: 0.5f,
+            nextCount: 0,
+            nextOpacity: 0f,
+            frameRate: new Rational(rate),
+            sceneStart: MediaTime.Zero,
+            sceneDuration: MediaTime.FromSeconds(60)
+        );
 
         Assert.That(result, Is.True);
     }
@@ -481,15 +506,21 @@ public class OnionSkinTests
     [Test]
     public void IsEditAffectingPreview_EditOnNextNeighbor_OnionEnabled_ReturnsTrue()
     {
-        int rate = 30, playhead = 100;
+        int rate = 30,
+            playhead = 100;
 
         bool result = OnionSkinHelper.IsEditAffectingPreview(
             [RangeAtFrame(playhead + 1, rate)],
             currentTime: FrameTime(playhead, rate),
             onionSkinEnabled: true,
-            prevCount: 0, prevOpacity: 0f,
-            nextCount: 2, nextOpacity: 0.5f,
-            frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
+            prevCount: 0,
+            prevOpacity: 0f,
+            nextCount: 2,
+            nextOpacity: 0.5f,
+            frameRate: new Rational(rate),
+            sceneStart: MediaTime.Zero,
+            sceneDuration: MediaTime.FromSeconds(60)
+        );
 
         Assert.That(result, Is.True);
     }
@@ -497,16 +528,22 @@ public class OnionSkinTests
     [Test]
     public void IsEditAffectingPreview_EditOnNeighbor_ButSideOpacityZero_ReturnsFalse()
     {
-        int rate = 30, playhead = 100;
+        int rate = 30,
+            playhead = 100;
 
         // prevOpacity == 0 folds prevCount to 0, so the prev neighbor is not visible.
         bool result = OnionSkinHelper.IsEditAffectingPreview(
             [RangeAtFrame(playhead - 1, rate)],
             currentTime: FrameTime(playhead, rate),
             onionSkinEnabled: true,
-            prevCount: 2, prevOpacity: 0f,
-            nextCount: 2, nextOpacity: 0.5f,
-            frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
+            prevCount: 2,
+            prevOpacity: 0f,
+            nextCount: 2,
+            nextOpacity: 0.5f,
+            frameRate: new Rational(rate),
+            sceneStart: MediaTime.Zero,
+            sceneDuration: MediaTime.FromSeconds(60)
+        );
 
         Assert.That(result, Is.False);
     }
@@ -514,16 +551,22 @@ public class OnionSkinTests
     [Test]
     public void IsEditAffectingPreview_EditBetweenVisibleFrames_ReturnsFalse()
     {
-        int rate = 30, playhead = 100;
+        int rate = 30,
+            playhead = 100;
 
         // The edit sits on frame playhead-3, outside both the playhead and the +/-1 neighbors.
         bool result = OnionSkinHelper.IsEditAffectingPreview(
             [RangeAtFrame(playhead - 3, rate)],
             currentTime: FrameTime(playhead, rate),
             onionSkinEnabled: true,
-            prevCount: 1, prevOpacity: 0.5f,
-            nextCount: 1, nextOpacity: 0.5f,
-            frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
+            prevCount: 1,
+            prevOpacity: 0.5f,
+            nextCount: 1,
+            nextOpacity: 0.5f,
+            frameRate: new Rational(rate),
+            sceneStart: MediaTime.Zero,
+            sceneDuration: MediaTime.FromSeconds(60)
+        );
 
         Assert.That(result, Is.False);
     }

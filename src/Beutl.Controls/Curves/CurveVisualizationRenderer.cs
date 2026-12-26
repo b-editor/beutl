@@ -20,7 +20,7 @@ public enum HistogramCategory
     Rgb = 1,
     Hue = 2,
     Luminance = 4,
-    Saturation = 8
+    Saturation = 8,
 }
 
 public sealed class CurveVisualizationRenderer
@@ -41,23 +41,17 @@ public sealed class CurveVisualizationRenderer
     private int _lumaHistMax;
     private int _satHistMax;
 
-    private static readonly ImmutableSolidColorBrush s_blackOverlayBrush =
-        new(Colors.Black, 0.55);
+    private static readonly ImmutableSolidColorBrush s_blackOverlayBrush = new(Colors.Black, 0.55);
 
-    private static readonly ImmutableSolidColorBrush s_whiteBarBrush =
-        new(Color.FromArgb(100, 255, 255, 255));
+    private static readonly ImmutableSolidColorBrush s_whiteBarBrush = new(Color.FromArgb(100, 255, 255, 255));
 
-    private static readonly ImmutableSolidColorBrush s_masterBarBrush =
-        new(Color.FromArgb(140, 255, 255, 255));
+    private static readonly ImmutableSolidColorBrush s_masterBarBrush = new(Color.FromArgb(140, 255, 255, 255));
 
-    private static readonly ImmutableSolidColorBrush s_redBarBrush =
-        new(Color.FromArgb(140, 255, 0, 0));
+    private static readonly ImmutableSolidColorBrush s_redBarBrush = new(Color.FromArgb(140, 255, 0, 0));
 
-    private static readonly ImmutableSolidColorBrush s_greenBarBrush =
-        new(Color.FromArgb(140, 0, 255, 0));
+    private static readonly ImmutableSolidColorBrush s_greenBarBrush = new(Color.FromArgb(140, 0, 255, 0));
 
-    private static readonly ImmutableSolidColorBrush s_blueBarBrush =
-        new(Color.FromArgb(140, 30, 144, 255));
+    private static readonly ImmutableSolidColorBrush s_blueBarBrush = new(Color.FromArgb(140, 30, 144, 255));
 
     private static readonly IBrush s_hueGradientBrush;
     private static readonly IBrush s_luminanceGradientBrush;
@@ -78,7 +72,7 @@ public sealed class CurveVisualizationRenderer
                 new GradientStop(Colors.Cyan, 3.0 / 6),
                 new GradientStop(Colors.Blue, 4.0 / 6),
                 new GradientStop(Colors.Magenta, 5.0 / 6),
-                new GradientStop(Colors.Red, 1.0)
+                new GradientStop(Colors.Red, 1.0),
             ],
             StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
             EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
@@ -86,11 +80,7 @@ public sealed class CurveVisualizationRenderer
 
         s_luminanceGradientBrush = new LinearGradientBrush
         {
-            GradientStops =
-            [
-                new GradientStop(Colors.Black, 0.0),
-                new GradientStop(Colors.White, 1.0)
-            ],
+            GradientStops = [new GradientStop(Colors.Black, 0.0), new GradientStop(Colors.White, 1.0)],
             StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
             EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
         }.ToImmutable();
@@ -108,7 +98,7 @@ public sealed class CurveVisualizationRenderer
             GradientStops =
             [
                 new GradientStop(Color.FromArgb(40, r, g, b), 0),
-                new GradientStop(Color.FromArgb(20, r, g, b), 1)
+                new GradientStop(Color.FromArgb(20, r, g, b), 1),
             ],
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
@@ -136,17 +126,19 @@ public sealed class CurveVisualizationRenderer
             CountPendingFrames();
     }
 
-    internal IReadOnlyList<int> GetHistogram(CurveVisualization visualization) => visualization switch
-    {
-        CurveVisualization.Master => _combinedHist,
-        CurveVisualization.Red => _rHist,
-        CurveVisualization.Green => _gHist,
-        CurveVisualization.Blue => _bHist,
-        CurveVisualization.HueVsHue or CurveVisualization.HueVsSaturation or CurveVisualization.HueVsLuminance => _hueHist,
-        CurveVisualization.LuminanceVsSaturation => _lumaHist,
-        CurveVisualization.SaturationVsSaturation => _satHist,
-        _ => []
-    };
+    internal IReadOnlyList<int> GetHistogram(CurveVisualization visualization) =>
+        visualization switch
+        {
+            CurveVisualization.Master => _combinedHist,
+            CurveVisualization.Red => _rHist,
+            CurveVisualization.Green => _gHist,
+            CurveVisualization.Blue => _bHist,
+            CurveVisualization.HueVsHue or CurveVisualization.HueVsSaturation or CurveVisualization.HueVsLuminance =>
+                _hueHist,
+            CurveVisualization.LuminanceVsSaturation => _lumaHist,
+            CurveVisualization.SaturationVsSaturation => _satHist,
+            _ => [],
+        };
 
     private async void CountPendingFrames()
     {
@@ -157,8 +149,10 @@ public sealed class CurveVisualizationRenderer
             {
                 _pending = null;
                 // Yielding even when the count is already done, so Updated never fires inside the caller's own call.
-                HistogramCounts counts = await Task.Run(() => Count(bitmap, categories)).ConfigureAwait(
-                    ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
+                HistogramCounts counts = await Task.Run(() => Count(bitmap, categories))
+                    .ConfigureAwait(
+                        ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding
+                    );
                 // The await resumed on the thread that owns the histograms.
                 Apply(counts);
                 Updated?.Invoke(this, EventArgs.Empty);
@@ -184,7 +178,9 @@ public sealed class CurveVisualizationRenderer
         {
             Bitmap bitmap = source.Value;
             bool isGamma = bitmap.ColorType == BitmapColorType.Bgra8888 && bitmap.ColorSpace == BitmapColorSpace.Srgb;
-            Bitmap rgbaGamma = isGamma ? bitmap : bitmap.Convert(BitmapColorType.Bgra8888, colorSpace: BitmapColorSpace.Srgb);
+            Bitmap rgbaGamma = isGamma
+                ? bitmap
+                : bitmap.Convert(BitmapColorType.Bgra8888, colorSpace: BitmapColorSpace.Srgb);
             try
             {
                 Parallel.For(
@@ -203,11 +199,13 @@ public sealed class CurveVisualizationRenderer
                     {
                         lock (total)
                             total.Merge(counts);
-                    });
+                    }
+                );
             }
             finally
             {
-                if (!isGamma) rgbaGamma.Dispose();
+                if (!isGamma)
+                    rgbaGamma.Dispose();
             }
         }
 
@@ -222,7 +220,10 @@ public sealed class CurveVisualizationRenderer
             _gHist = counts.Green;
             _bHist = counts.Blue;
             _combinedHist = counts.Combined;
-            _histMax = Math.Max(1, Math.Max(_combinedHist.Max(), Math.Max(_rHist.Max(), Math.Max(_gHist.Max(), _bHist.Max()))));
+            _histMax = Math.Max(
+                1,
+                Math.Max(_combinedHist.Max(), Math.Max(_rHist.Max(), Math.Max(_gHist.Max(), _bHist.Max())))
+            );
         }
 
         if (counts.Categories.HasFlag(HistogramCategory.Hue))
@@ -280,7 +281,8 @@ public sealed class CurveVisualizationRenderer
                 h = 60f * (((rf - gf) / delta) + 4f);
             }
         }
-        if (h < 0) h += 360f;
+        if (h < 0)
+            h += 360f;
         hue = (int)Math.Clamp(Math.Round(h), 0, 359);
     }
 
@@ -341,7 +343,12 @@ public sealed class CurveVisualizationRenderer
 
     // The hue histogram has 360 bins, the luminance and saturation ones 256.
     private static void DrawGradientHistogram(
-        DrawingContext context, Rect bounds, IBrush gradientBrush, int[] histogram, int histogramMax)
+        DrawingContext context,
+        Rect bounds,
+        IBrush gradientBrush,
+        int[] histogram,
+        int histogramMax
+    )
     {
         context.DrawRectangle(gradientBrush, null, bounds);
         context.DrawRectangle(s_blackOverlayBrush, null, bounds);

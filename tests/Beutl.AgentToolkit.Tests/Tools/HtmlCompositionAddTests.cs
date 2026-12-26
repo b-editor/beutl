@@ -61,8 +61,16 @@ public sealed class HtmlCompositionAddTests
         _file = Path.Combine(_root, "film.html");
         File.WriteAllText(_file, Composition);
         _source = new FileSessionSource(TestFonts.Manager);
-        _session = TestWorkspace.CreateFileSession(_source, new ProjectCreateOptions(
-            Path.Combine(_root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(10)));
+        _session = TestWorkspace.CreateFileSession(
+            _source,
+            new ProjectCreateOptions(
+                Path.Combine(_root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(10)
+            )
+        );
         _manager = new AgentSessionManager();
         _manager.UseSource(_source);
     }
@@ -72,12 +80,19 @@ public sealed class HtmlCompositionAddTests
 
     private Element Named(string name) => _session.Scene.Children.Single(e => e.Name.Value == name);
 
-    private static HtmlClip PageOf(Element element) => element.Objects.OfType<HtmlClip>().Single(c => c.IsEnabled.Value);
+    private static HtmlClip PageOf(Element element) =>
+        element.Objects.OfType<HtmlClip>().Single(c => c.IsEnabled.Value);
 
     private string[] Names => [.. _session.Scene.Children.Select(e => e.Name.Value)];
 
     // What an agent writes to place a page: no Id, no ClipId.
-    private static JsonObject PageElement(string file, string name = "film", int layer = PageLayer, double length = 10, JsonArray? variables = null)
+    private static JsonObject PageElement(
+        string file,
+        string name = "film",
+        int layer = PageLayer,
+        double length = 10,
+        JsonArray? variables = null
+    )
     {
         var clip = new JsonObject
         {
@@ -101,11 +116,12 @@ public sealed class HtmlCompositionAddTests
         };
     }
 
-    private ToolResult<ApplyEditResponse> Add(JsonObject? element = null, bool? quiet = null)
-        => new EditTools(_manager).ApplyEdit(
+    private ToolResult<ApplyEditResponse> Add(JsonObject? element = null, bool? quiet = null) =>
+        new EditTools(_manager).ApplyEdit(
             patch: new JsonObject { ["Elements"] = new JsonArray(element ?? PageElement(_file)) },
             schemaVersion: SchemaVersion.Current,
-            quiet: quiet);
+            quiet: quiet
+        );
 
     [Test]
     public void Adding_a_page_with_timed_clips_gives_the_elements_of_its_clips_before_the_call_returns()
@@ -140,7 +156,11 @@ public sealed class HtmlCompositionAddTests
             }
 
             Assert.That(PageOf(Named("intro")).Source.Value!.Uri.LocalPath, Is.EqualTo(_file));
-            Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition), "nothing was written to the page, and nothing was saved or reloaded");
+            Assert.That(
+                File.ReadAllText(_file),
+                Is.EqualTo(Composition),
+                "nothing was written to the page, and nothing was saved or reloaded"
+            );
         }
     }
 
@@ -150,7 +170,10 @@ public sealed class HtmlCompositionAddTests
         JsonObject desired = _session.Documents.Read(_session.Scene);
         ((JsonArray)desired["Elements"]!).Add(PageElement(_file));
 
-        ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(
+            desired: desired,
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(Names, Is.EquivalentTo(s_all));
@@ -164,23 +187,36 @@ public sealed class HtmlCompositionAddTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ApplyEditResponse response = result.Value!;
-        AppliedEntityId[] elements = [.. response.CreatedIds.Where(created => created.Path == $"$/Elements[Id={created.Id}]")];
+        AppliedEntityId[] elements =
+        [
+            .. response.CreatedIds.Where(created => created.Path == $"$/Elements[Id={created.Id}]"),
+        ];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(elements.Select(created => created.Name), Is.EquivalentTo(s_all));
             foreach (AppliedEntityId created in elements)
             {
-                Assert.That(_session.Scene.Children.Select(e => e.Id.Value.ToString()), Does.Contain(created.Id), created.Name);
+                Assert.That(
+                    _session.Scene.Children.Select(e => e.Id.Value.ToString()),
+                    Does.Contain(created.Id),
+                    created.Name
+                );
             }
 
             Assert.That(response.Operations["insert-child"], Is.EqualTo(5), "the page and one for each clip");
 
             // The Element the agent inserted is told as the page of the composition, which is what the scene holds: no clip id of its
             // own is told beside it.
-            ChangeSetEntry page = response.Changes!.Single(c => c.Operation == "insert-child" && c.TargetId == Named("film").Id.Value.ToString());
+            ChangeSetEntry page = response.Changes!.Single(c =>
+                c.Operation == "insert-child" && c.TargetId == Named("film").Id.Value.ToString()
+            );
             JsonObject pageClip = ((JsonArray)page.NewValue!["Objects"]!).OfType<JsonObject>().Single();
             Assert.That(pageClip[nameof(HtmlClip.ClipId)]!.GetValue<string>(), Is.Empty, "the page without its clips");
-            Assert.That(pageClip[nameof(HtmlClip.Width)]!.ToJsonString(), Is.EqualTo("640"), "and the size that the composition gives it");
+            Assert.That(
+                pageClip[nameof(HtmlClip.Width)]!.ToJsonString(),
+                Is.EqualTo("640"),
+                "and the size that the composition gives it"
+            );
             Assert.That(response.Changes!.Select(c => c.Path), Has.None.EndsWith("/ClipId"));
             Assert.That(response.Valid, Is.True);
         }
@@ -193,17 +229,30 @@ public sealed class HtmlCompositionAddTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(
-            result.Value!.CreatedIds.Where(created => created.Path == $"$/Elements[Id={created.Id}]").Select(created => created.Name),
-            Is.EquivalentTo(s_all));
+            result
+                .Value!.CreatedIds.Where(created => created.Path == $"$/Elements[Id={created.Id}]")
+                .Select(created => created.Name),
+            Is.EquivalentTo(s_all)
+        );
     }
 
     [Test]
     public void A_composition_of_many_clips_gets_the_summary_of_a_large_edit_which_names_every_element_it_made()
     {
         string[] ids = [.. Enumerable.Range(1, 12).Select(index => $"scene-{index}")];
-        File.WriteAllText(_file, Composition.Replace(
-            """<section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>""",
-            string.Join('\n', ids.Select((id, index) => $"""<section id="{id}" class="clip" data-start="{index * 0.5}" data-duration="1" data-track-index="{index % 4}">{id}</section>"""))));
+        File.WriteAllText(
+            _file,
+            Composition.Replace(
+                """<section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>""",
+                string.Join(
+                    '\n',
+                    ids.Select(
+                        (id, index) =>
+                            $"""<section id="{id}" class="clip" data-start="{index * 0.5}" data-duration="1" data-track-index="{index % 4}">{id}</section>"""
+                    )
+                )
+            )
+        );
 
         string[] expected = ["film", .. ids, "title", "logo", "caption"];
 
@@ -216,9 +265,12 @@ public sealed class HtmlCompositionAddTests
             Assert.That(response.Hint, Is.Not.Null, "the answer is the summary of a large edit");
             Assert.That(response.Changes, Is.Null);
             Assert.That(
-                response.CreatedIds.Where(created => created.Path == $"$/Elements[Id={created.Id}]").Select(created => created.Name),
+                response
+                    .CreatedIds.Where(created => created.Path == $"$/Elements[Id={created.Id}]")
+                    .Select(created => created.Name),
                 Is.EquivalentTo(expected),
-                "the Elements the call made are named, as the one it was given is");
+                "the Elements the call made are named, as the one it was given is"
+            );
             Assert.That(response.Operations["insert-child"], Is.EqualTo(1 + ids.Length + 3));
         }
     }
@@ -259,14 +311,23 @@ public sealed class HtmlCompositionAddTests
         ToolResult<ApplyEditResponse> moved = new EditTools(_manager).ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject { ["Id"] = Named("title").Id.Value.ToString(), [nameof(Element.Start)] = 2 }),
+                ["Elements"] = new JsonArray(
+                    new JsonObject { ["Id"] = Named("title").Id.Value.ToString(), [nameof(Element.Start)] = 2 }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(moved.IsSuccess, Is.True, moved.Error?.Message);
-        Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition.Replace(
-            """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">""",
-            """<section id="title" class="clip" data-start="2" data-duration="4" data-track-index="2">""")));
+        Assert.That(
+            File.ReadAllText(_file),
+            Is.EqualTo(
+                Composition.Replace(
+                    """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">""",
+                    """<section id="title" class="clip" data-start="2" data-duration="4" data-track-index="2">"""
+                )
+            )
+        );
     }
 
     [Test]
@@ -281,11 +342,16 @@ public sealed class HtmlCompositionAddTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Names, Is.EqualTo(new[] { "card" }));
-            Assert.That(PageOf(Named("card")).ClipId.Value, Is.Null, "a page is drawn whole, from the start of its Element");
+            Assert.That(
+                PageOf(Named("card")).ClipId.Value,
+                Is.Null,
+                "a page is drawn whole, from the start of its Element"
+            );
             Assert.That(
                 result.Value!.CreatedIds.Count(created => created.Path == $"$/Elements[Id={created.Id}]"),
                 Is.EqualTo(1),
-                "the call made the Element that was added, and no other");
+                "the call made the Element that was added, and no other"
+            );
         }
     }
 
@@ -318,7 +384,11 @@ public sealed class HtmlCompositionAddTests
         // Looked at before anything reads the files again: reading them puts the scene back to what they hold, whatever opening made.
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(opened.Scene.Children.Select(e => e.Name.Value), Is.EqualTo(new[] { "film" }), "it is not split when the project opens");
+            Assert.That(
+                opened.Scene.Children.Select(e => e.Name.Value),
+                Is.EqualTo(new[] { "film" }),
+                "it is not split when the project opens"
+            );
             Assert.That(opened.Scene.Children.Single().Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.Null);
         }
 
@@ -360,23 +430,33 @@ public sealed class HtmlCompositionAddTests
     public void Two_pages_with_timed_clips_in_one_call_are_both_split()
     {
         string second = Path.Combine(_root, "credits.html");
-        File.WriteAllText(second, Composition
-            .Replace("id=\"intro\"", "id=\"credits-a\"").Replace("id=\"title\"", "id=\"credits-b\"")
-            .Replace("id=\"logo\"", "id=\"credits-c\"").Replace("id=\"caption\"", "id=\"credits-d\""));
+        File.WriteAllText(
+            second,
+            Composition
+                .Replace("id=\"intro\"", "id=\"credits-a\"")
+                .Replace("id=\"title\"", "id=\"credits-b\"")
+                .Replace("id=\"logo\"", "id=\"credits-c\"")
+                .Replace("id=\"caption\"", "id=\"credits-d\"")
+        );
 
         ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(
             patch: new JsonObject
             {
                 ["Elements"] = new JsonArray(PageElement(_file), PageElement(second, "credits", layer: 20)),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
         {
             string[] expected = [.. s_all, "credits", "credits-a", "credits-b", "credits-c", "credits-d"];
             Assert.That(Names, Is.EquivalentTo(expected));
-            Assert.That(Named("credits-a").ZIndex.Value, Is.EqualTo(22), "each page's clips count up from its own layer");
+            Assert.That(
+                Named("credits-a").ZIndex.Value,
+                Is.EqualTo(22),
+                "each page's clips count up from its own layer"
+            );
             Assert.That(PageOf(Named("credits-c")).Source.Value!.Uri.LocalPath, Is.EqualTo(second));
         }
     }
@@ -393,17 +473,25 @@ public sealed class HtmlCompositionAddTests
         Assert.That(summary.IsSuccess, Is.True, summary.Error?.Message);
         Assert.That(
             summary.Value!.Elements.Select(e => (e.Name, e.Id, e.ZIndex)),
-            Is.EquivalentTo(_session.Scene.Children.Select(e => (e.Name.Value, e.Id.Value.ToString(), e.ZIndex.Value))));
+            Is.EquivalentTo(_session.Scene.Children.Select(e => (e.Name.Value, e.Id.Value.ToString(), e.ZIndex.Value)))
+        );
     }
 
     [Test]
     public void An_element_that_the_model_adds_by_itself_is_not_split()
     {
         // As a duplicate, a paste or a reload adds one: the scene is given the Element, and no agent's edit inserted it.
-        var element = new Element { Name = { Value = "copy" }, Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var element = new Element
+        {
+            Name = { Value = "copy" },
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         element.AddObject(new HtmlClip { Source = { Value = HtmlSource.Open(_file) } });
 
-        _session.Invoke(() => _session.Scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: false));
+        _session.Invoke(() =>
+            _session.Scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: false)
+        );
 
         Assert.That(Names, Is.EqualTo(new[] { "copy" }), "only what an agent's edit inserts is split");
         Assert.That(PageOf(element).ClipId.Value, Is.Null);
@@ -414,9 +502,18 @@ public sealed class HtmlCompositionAddTests
     {
         Add();
         _session.Save(skipConflictCheck: false);
-        File.WriteAllText(_file, Composition
-            .Replace("""<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""", string.Empty)
-            .Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="2">Outro</section></div>"""));
+        File.WriteAllText(
+            _file,
+            Composition
+                .Replace(
+                    """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""",
+                    string.Empty
+                )
+                .Replace(
+                    "</div>",
+                    """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="2">Outro</section></div>"""
+                )
+        );
 
         ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
 
@@ -426,7 +523,11 @@ public sealed class HtmlCompositionAddTests
         {
             Assert.That(composition.Added, Is.EqualTo(new[] { "outro" }));
             Assert.That(composition.Removed, Is.EqualTo(new[] { "title" }));
-            Assert.That(Names, Is.EquivalentTo(new[] { "film", "intro", "logo", "caption", "outro" }), "nothing is made twice");
+            Assert.That(
+                Names,
+                Is.EquivalentTo(new[] { "film", "intro", "logo", "caption", "outro" }),
+                "nothing is made twice"
+            );
             Assert.That(Named("outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
         }
     }
@@ -459,7 +560,10 @@ public sealed class HtmlCompositionAddTests
         {
             Assert.That(Names, Is.EquivalentTo([.. s_all, "again"]));
             Assert.That(PageOf(Named("again")).ClipId.Value, Is.Null, "a scene holds one placement of a file");
-            Assert.That(again.Value!.Validation!.Select(v => v.Message).OfType<string>(), Has.Some.Contain("placed in the scene already"));
+            Assert.That(
+                again.Value!.Validation!.Select(v => v.Message).OfType<string>(),
+                Has.Some.Contain("placed in the scene already")
+            );
         }
     }
 
@@ -486,7 +590,11 @@ public sealed class HtmlCompositionAddTests
                 Assert.That(variable.Value.Value, Is.EqualTo("Brand teaser"), name);
             }
 
-            Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition), "the file is not written for a value that was given at the add");
+            Assert.That(
+                File.ReadAllText(_file),
+                Is.EqualTo(Composition),
+                "the file is not written for a value that was given at the add"
+            );
         }
     }
 
@@ -509,11 +617,19 @@ public sealed class HtmlCompositionAddTests
     public void An_image_clip_stays_drawn_by_the_page_and_the_call_says_so()
     {
         Directory.CreateDirectory(Path.Combine(_root, "media"));
-        File.WriteAllBytes(Path.Combine(_root, "media", "logo.png"), Convert.FromBase64String(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="));
-        File.WriteAllText(_file, Composition.Replace(
-            """<section id="logo" class="clip" data-start="2" data-duration="5" data-track-index="3">Logo</section>""",
-            """<img id="logo" src="media/logo.png" data-start="2" data-duration="5" data-track-index="3">"""));
+        File.WriteAllBytes(
+            Path.Combine(_root, "media", "logo.png"),
+            Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+            )
+        );
+        File.WriteAllText(
+            _file,
+            Composition.Replace(
+                """<section id="logo" class="clip" data-start="2" data-duration="5" data-track-index="3">Logo</section>""",
+                """<img id="logo" src="media/logo.png" data-start="2" data-duration="5" data-track-index="3">"""
+            )
+        );
 
         ToolResult<ApplyEditResponse> result = Add(quiet: false);
 
@@ -521,26 +637,46 @@ public sealed class HtmlCompositionAddTests
         Element logo = Named("logo");
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(logo.Objects.OfType<SourceImage>(), Is.Empty, "Beutl's own image would be drawn without the layout the page gives it");
+            Assert.That(
+                logo.Objects.OfType<SourceImage>(),
+                Is.Empty,
+                "Beutl's own image would be drawn without the layout the page gives it"
+            );
             Assert.That(PageOf(logo).ClipId.Value, Is.EqualTo("logo"));
             Assert.That(
-                result.Value!.Validation!.Any(v => v.Message is { } message && message.Contains("'logo'") && message.Contains("drawn by the page")),
-                Is.True);
+                result.Value!.Validation!.Any(v =>
+                    v.Message is { } message && message.Contains("'logo'") && message.Contains("drawn by the page")
+                ),
+                Is.True
+            );
         }
     }
 
     [Test]
     public void A_composition_that_runs_past_the_scene_makes_the_scene_longer_and_the_call_says_so()
     {
-        File.WriteAllText(_file, Composition.Replace("""data-start="3" data-duration="6" data-track-index="4">Caption""", """data-start="3" data-duration="9" data-track-index="4">Caption"""));
+        File.WriteAllText(
+            _file,
+            Composition.Replace(
+                """data-start="3" data-duration="6" data-track-index="4">Caption""",
+                """data-start="3" data-duration="9" data-track-index="4">Caption"""
+            )
+        );
 
         ToolResult<ApplyEditResponse> result = Add(PageElement(_file, length: 12), quiet: false);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_session.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(12)), "as when a person adds the file");
-            Assert.That(result.Value!.Changes!.Where(c => c.Path == "$/Duration").Select(c => c.NewValue!.ToString()), Is.EqualTo(new[] { "00:00:12" }));
+            Assert.That(
+                _session.Scene.Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(12)),
+                "as when a person adds the file"
+            );
+            Assert.That(
+                result.Value!.Changes!.Where(c => c.Path == "$/Duration").Select(c => c.NewValue!.ToString()),
+                Is.EqualTo(new[] { "00:00:12" })
+            );
         }
     }
 
@@ -550,25 +686,39 @@ public sealed class HtmlCompositionAddTests
     public void The_composition_example_adds_the_elements_its_description_promises()
     {
         using Beutl.Services.LibraryService library = TypeRegistration.CreateLibraryService();
-        DeclarativeExample example = new SchemaGenerator(library).GenerateExamples(nameFilter: "insert-html-composition").Single();
+        DeclarativeExample example = new SchemaGenerator(library)
+            .GenerateExamples(nameFilter: "insert-html-composition")
+            .Single();
         string html = HtmlPageVariablesTests.SamplePage(example);
         File.WriteAllText(_file, html);
         var patch = (JsonObject)example.Patch.DeepClone();
         patch["Elements"]![0]!["Objects"]![0]![nameof(HtmlClip.Source)] = _file;
         int pageLayer = patch["Elements"]![0]![nameof(Element.ZIndex)]!.GetValue<int>();
 
-        ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(
+            patch: patch,
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         // What the file says of each clip, and the row its track asks for, counted up from the page.
         (string Id, double Start, double Length, int Row)[] clips =
         [
-            .. Regex.Matches(html, @"id=""(?<id>\w+)""[^>]*data-start=""(?<start>[\d.]+)"" data-duration=""(?<length>[\d.]+)"" data-track-index=""(?<track>\d+)""")
-                .Select(match => (
-                    match.Groups["id"].Value,
-                    double.Parse(match.Groups["start"].Value, System.Globalization.CultureInfo.InvariantCulture),
-                    double.Parse(match.Groups["length"].Value, System.Globalization.CultureInfo.InvariantCulture),
-                    pageLayer + int.Parse(match.Groups["track"].Value, System.Globalization.CultureInfo.InvariantCulture) + 1)),
+            .. Regex
+                .Matches(
+                    html,
+                    @"id=""(?<id>\w+)""[^>]*data-start=""(?<start>[\d.]+)"" data-duration=""(?<length>[\d.]+)"" data-track-index=""(?<track>\d+)"""
+                )
+                .Select(match =>
+                    (
+                        match.Groups["id"].Value,
+                        double.Parse(match.Groups["start"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                        double.Parse(match.Groups["length"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                        pageLayer
+                            + int.Parse(match.Groups["track"].Value, System.Globalization.CultureInfo.InvariantCulture)
+                            + 1
+                    )
+                ),
         ];
         string[] expectedNames = ["film", .. clips.Select(clip => clip.Id)];
         using (Assert.EnterMultipleScope())
@@ -583,7 +733,11 @@ public sealed class HtmlCompositionAddTests
                 Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(clipStart)), id);
                 Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(length)), id);
                 Assert.That(element.ZIndex.Value, Is.EqualTo(row), id);
-                Assert.That(example.Description, Does.Contain($"{id} on row {row}"), $"the description says where {id} goes");
+                Assert.That(
+                    example.Description,
+                    Does.Contain($"{id} on row {row}"),
+                    $"the description says where {id} goes"
+                );
             }
 
             Assert.That(example.Description, Does.Contain($"on row {pageLayer} "), "and where the page stays");
@@ -592,16 +746,19 @@ public sealed class HtmlCompositionAddTests
             {
                 Assert.That(
                     PageOf(Named(name)).Variables.Select(variable => (variable.Name.Value, variable.GetType().Name)),
-                    Is.EqualTo(new[]
-                    {
-                        ("title", nameof(HtmlTextVariable)),
-                        ("titleSize", nameof(HtmlNumberVariable)),
-                        ("caption", nameof(HtmlTextVariable)),
-                        ("background", nameof(HtmlColorVariable)),
-                        ("logoColor", nameof(HtmlColorVariable)),
-                        ("showLogo", nameof(HtmlBooleanVariable)),
-                    }),
-                    name);
+                    Is.EqualTo(
+                        new[]
+                        {
+                            ("title", nameof(HtmlTextVariable)),
+                            ("titleSize", nameof(HtmlNumberVariable)),
+                            ("caption", nameof(HtmlTextVariable)),
+                            ("background", nameof(HtmlColorVariable)),
+                            ("logoColor", nameof(HtmlColorVariable)),
+                            ("showLogo", nameof(HtmlBooleanVariable)),
+                        }
+                    ),
+                    name
+                );
             }
         }
     }
@@ -611,8 +768,10 @@ public sealed class HtmlCompositionAddTests
     // The layer that the clip "title" takes (track 2, counted up from the page).
     private const int TitleLayer = PageLayer + 3;
 
-    private void LockLayer(int zIndex)
-        => _session.Invoke(() => _session.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = zIndex }, IsLocked = { Value = true } }));
+    private void LockLayer(int zIndex) =>
+        _session.Invoke(() =>
+            _session.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = zIndex }, IsLocked = { Value = true } })
+        );
 
     // An Element that the scene holds already, as the person made it.
     private Element Place(string name, int layer, double start, double length, bool locked = false)
@@ -656,7 +815,8 @@ public sealed class HtmlCompositionAddTests
         Assert.That(
             result.Error!.Message,
             Does.Contain($"Layer {TitleLayer} is locked").And.Contain("'title'").And.Contain("film.html"),
-            "the answer says which layer, and which clip of the file wanted it");
+            "the answer says which layer, and which clip of the file wanted it"
+        );
         Assert.That(result.Error.Hint, Does.Contain("ZIndex"), "and what to change");
     }
 
@@ -672,7 +832,8 @@ public sealed class HtmlCompositionAddTests
         AssertNothingWasChanged(result, steps, ["locked"]);
         Assert.That(
             result.Error!.Message,
-            Does.Contain("would overlap locked element").And.Contain("'locked'").And.Contain("'title'"));
+            Does.Contain("would overlap locked element").And.Contain("'locked'").And.Contain("'title'")
+        );
     }
 
     [Test]
@@ -754,7 +915,10 @@ public sealed class HtmlCompositionAddTests
         }
 
         elements.Add(newPage);
-        return new EditTools(_manager).ApplyEdit(patch: new JsonObject { ["Elements"] = elements }, schemaVersion: SchemaVersion.Current);
+        return new EditTools(_manager).ApplyEdit(
+            patch: new JsonObject { ["Elements"] = elements },
+            schemaVersion: SchemaVersion.Current
+        );
     }
 
     [Test]
@@ -767,7 +931,11 @@ public sealed class HtmlCompositionAddTests
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Names, Is.EquivalentTo(new[] { "replaced", "intro", "title", "logo", "caption" }), "the old page and its clips are gone");
+            Assert.That(
+                Names,
+                Is.EquivalentTo(new[] { "replaced", "intro", "title", "logo", "caption" }),
+                "the old page and its clips are gone"
+            );
             Assert.That(PageOf(Named("replaced")).ClipId.Value, Is.Empty);
             Assert.That(Named("title").ZIndex.Value, Is.EqualTo(23), "counted up from the layer of the new page");
         }
@@ -795,8 +963,15 @@ public sealed class HtmlCompositionAddTests
         LockLayer(43);
 
         ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(
-            patch: new JsonObject { ["Elements"] = new JsonArray(PageElement(_file, "first", layer: 20), PageElement(_file, "second", layer: 40)) },
-            schemaVersion: SchemaVersion.Current);
+            patch: new JsonObject
+            {
+                ["Elements"] = new JsonArray(
+                    PageElement(_file, "first", layer: 20),
+                    PageElement(_file, "second", layer: 40)
+                ),
+            },
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
@@ -810,9 +985,11 @@ public sealed class HtmlCompositionAddTests
 
     // --- What the clips are drawn with, and what the call tells of it ---
 
-    private static string WithNumberVariables => Composition.Replace(
-        """[{"id":"title","type":"string","default":"Hello"}]""",
-        """[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":10},{"id":"scale","type":"number","default":1}]""");
+    private static string WithNumberVariables =>
+        Composition.Replace(
+            """[{"id":"title","type":"string","default":"Hello"}]""",
+            """[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":10},{"id":"scale","type":"number","default":1}]"""
+        );
 
     [Test]
     public void A_variable_that_the_agent_animated_or_drove_by_an_expression_is_given_to_each_clip_whole_and_as_a_copy()
@@ -842,7 +1019,8 @@ public sealed class HtmlCompositionAddTests
         ToolResult<ApplyEditResponse> result = Add(PageElement(_file, variables: variables));
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        HtmlNumberVariable Variable(string element, string name) => (HtmlNumberVariable)PageOf(Named(element)).Variables.Single(v => v.Name.Value == name);
+        HtmlNumberVariable Variable(string element, string name) =>
+            (HtmlNumberVariable)PageOf(Named(element)).Variables.Single(v => v.Name.Value == name);
         HtmlNumberVariable pageSize = Variable("film", "size");
         HtmlNumberVariable pageScale = Variable("film", "scale");
         using (Assert.EnterMultipleScope())
@@ -853,14 +1031,26 @@ public sealed class HtmlCompositionAddTests
                 HtmlNumberVariable scale = Variable(name, "scale");
                 // Each clip shows at each scene time what the page showed (see the tests of the clock below).
                 MediaTime start = Named(name).Start.Value;
-                Assert.That(size.Value.Expression, Is.InstanceOf<IPropertyAnimation<float>>(), $"{name}: the animation");
+                Assert.That(
+                    size.Value.Expression,
+                    Is.InstanceOf<IPropertyAnimation<float>>(),
+                    $"{name}: the animation"
+                );
                 foreach (double offset in new[] { 0.0, 1.0, 2.0 })
                 {
                     var at = new EvaluationContext(start + MediaTime.FromSeconds(offset));
-                    Assert.That(size.Value.Evaluate(at), Is.EqualTo(pageSize.Value.Evaluate(at)).Within(1e-4f), $"{name} at +{offset} s");
+                    Assert.That(
+                        size.Value.Evaluate(at),
+                        Is.EqualTo(pageSize.Value.Evaluate(at)).Within(1e-4f),
+                        $"{name} at +{offset} s"
+                    );
                 }
 
-                Assert.That(scale.Value.Expression, Is.InstanceOf<StringExpression<float>>(), $"{name}: the expression");
+                Assert.That(
+                    scale.Value.Expression,
+                    Is.InstanceOf<StringExpression<float>>(),
+                    $"{name}: the expression"
+                );
                 Assert.That(scale.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(2.5f), name);
                 if (name == "film")
                 {
@@ -869,16 +1059,33 @@ public sealed class HtmlCompositionAddTests
 
                 Assert.That(size, Is.Not.SameAs(pageSize), $"{name}: a variable is not shared by two Elements");
                 Assert.That(size.Id.Value, Is.Not.EqualTo(pageSize.Id.Value), name);
-                Assert.That(size.Value.Expression, Is.Not.SameAs(pageSize.Value.Expression), $"{name}: nor is its animation");
+                Assert.That(
+                    size.Value.Expression,
+                    Is.Not.SameAs(pageSize.Value.Expression),
+                    $"{name}: nor is its animation"
+                );
                 Assert.That(scale, Is.Not.SameAs(pageScale), name);
-                Assert.That(scale.Value.Expression, Is.Not.SameAs(pageScale.Value.Expression), $"{name}: nor is its expression");
+                Assert.That(
+                    scale.Value.Expression,
+                    Is.Not.SameAs(pageScale.Value.Expression),
+                    $"{name}: nor is its expression"
+                );
             }
 
-            Assert.That(File.ReadAllText(_file), Is.EqualTo(WithNumberVariables), "the file is not written for what was given at the add");
+            Assert.That(
+                File.ReadAllText(_file),
+                Is.EqualTo(WithNumberVariables),
+                "the file is not written for what was given at the add"
+            );
         }
     }
 
-    private static JsonObject NumberVariable(string name, double value, JsonObject? animations = null, JsonObject? expressions = null)
+    private static JsonObject NumberVariable(
+        string name,
+        double value,
+        JsonObject? animations = null,
+        JsonObject? expressions = null
+    )
     {
         var variable = new JsonObject
         {
@@ -911,18 +1118,22 @@ public sealed class HtmlCompositionAddTests
         return new JsonObject { ["Value"] = value };
     }
 
-    private HtmlNumberVariable NumberVariableOf(string element, string name)
-        => (HtmlNumberVariable)PageOf(Named(element)).Variables.Single(v => v.Name.Value == name);
+    private HtmlNumberVariable NumberVariableOf(string element, string name) =>
+        (HtmlNumberVariable)PageOf(Named(element)).Variables.Single(v => v.Name.Value == name);
 
     // What the variable of an Element is, at a time of the scene.
-    private float ShownAt(string element, string name, double seconds)
-        => NumberVariableOf(element, name).Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(seconds)));
+    private float ShownAt(string element, string name, double seconds) =>
+        NumberVariableOf(element, name).Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(seconds)));
 
-    private double[] KeyTimesOf(string element, string name)
-        => [.. ((IKeyFrameAnimation)NumberVariableOf(element, name).Value.Expression!).KeyFrames.Select(k => k.KeyTime.Value.ToSeconds())];
+    private double[] KeyTimesOf(string element, string name) =>
+        [
+            .. ((IKeyFrameAnimation)NumberVariableOf(element, name).Value.Expression!).KeyFrames.Select(k =>
+                k.KeyTime.Value.ToSeconds()
+            ),
+        ];
 
-    private static bool Says(ToolResult<ApplyEditResponse> result, params string[] parts)
-        => result.Value!.Validation!.Any(v => v.Message is { } message && parts.All(message.Contains));
+    private static bool Says(ToolResult<ApplyEditResponse> result, params string[] parts) =>
+        result.Value!.Validation!.Any(v => v.Message is { } message && parts.All(message.Contains));
 
     [Test]
     public void A_keyframed_variable_shows_in_each_clip_at_each_scene_time_what_the_page_showed()
@@ -946,7 +1157,8 @@ public sealed class HtmlCompositionAddTests
                     Assert.That(
                         ShownAt(name, "size", start + offset),
                         Is.EqualTo(ShownAt("film", "size", start + offset)).Within(1e-4f),
-                        $"{name} at {start + offset} s");
+                        $"{name} at {start + offset} s"
+                    );
                 }
             }
 
@@ -978,7 +1190,11 @@ public sealed class HtmlCompositionAddTests
         {
             foreach (string name in s_all)
             {
-                Assert.That(KeyTimesOf(name, "size"), Is.EqualTo(new[] { 0d, 4d }), $"{name}: the global clock counts from the start of the scene");
+                Assert.That(
+                    KeyTimesOf(name, "size"),
+                    Is.EqualTo(new[] { 0d, 4d }),
+                    $"{name}: the global clock counts from the start of the scene"
+                );
                 Assert.That(ShownAt(name, "size", 2), Is.EqualTo(0.5f).Within(1e-4f), name);
                 Assert.That(NumberVariableOf(name, "scale").Value.Value, Is.EqualTo(3f), $"{name}: a plain value");
             }
@@ -1013,10 +1229,22 @@ public sealed class HtmlCompositionAddTests
     public void A_variable_needs_no_note_when_every_clip_starts_with_the_page()
     {
         // One clip, which starts where the page does: nothing is moved, and no expression is shown at another time than the page's.
-        File.WriteAllText(_file, WithNumberVariables
-            .Replace("""<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""", string.Empty)
-            .Replace("""<section id="logo" class="clip" data-start="2" data-duration="5" data-track-index="3">Logo</section>""", string.Empty)
-            .Replace("""<section id="caption" class="clip" data-start="3" data-duration="6" data-track-index="4">Caption</section>""", string.Empty));
+        File.WriteAllText(
+            _file,
+            WithNumberVariables
+                .Replace(
+                    """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""",
+                    string.Empty
+                )
+                .Replace(
+                    """<section id="logo" class="clip" data-start="2" data-duration="5" data-track-index="3">Logo</section>""",
+                    string.Empty
+                )
+                .Replace(
+                    """<section id="caption" class="clip" data-start="3" data-duration="6" data-track-index="4">Caption</section>""",
+                    string.Empty
+                )
+        );
         JsonArray variables =
         [
             NumberVariable("size", 0, animations: ZeroToOneOverFourSeconds()),
@@ -1053,19 +1281,30 @@ public sealed class HtmlCompositionAddTests
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(PageOf(Named("film")).Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "title" }), "what the file declares");
             Assert.That(
-                result.Value!.Validation!.Any(v => v.Message is { } message && message.Contains("'ghost'") && message.Contains("taken off")),
-                Is.True);
+                PageOf(Named("film")).Variables.Select(v => v.Name.Value),
+                Is.EqualTo(new[] { "title" }),
+                "what the file declares"
+            );
+            Assert.That(
+                result.Value!.Validation!.Any(v =>
+                    v.Message is { } message && message.Contains("'ghost'") && message.Contains("taken off")
+                ),
+                Is.True
+            );
         }
     }
 
     [Test]
     public void The_picture_of_a_video_and_its_sound_are_grouped_and_the_call_tells_the_group()
     {
-        File.WriteAllText(_file, Composition.Replace(
-            """<section id="logo" class="clip" data-start="2" data-duration="5" data-track-index="3">Logo</section>""",
-            """<video id="demo" src="media/demo.mp4" data-start="2" data-duration="2" data-track-index="3" data-has-audio="true"></video>"""));
+        File.WriteAllText(
+            _file,
+            Composition.Replace(
+                """<section id="logo" class="clip" data-start="2" data-duration="5" data-track-index="3">Logo</section>""",
+                """<video id="demo" src="media/demo.mp4" data-start="2" data-duration="2" data-track-index="3" data-has-audio="true"></video>"""
+            )
+        );
 
         ToolResult<ApplyEditResponse> result = Add(quiet: false);
 

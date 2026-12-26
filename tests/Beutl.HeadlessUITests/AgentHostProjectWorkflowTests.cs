@@ -28,7 +28,11 @@ public sealed class AgentHostProjectWorkflowTests
     [AvaloniaTest]
     public async Task Project_assets_route_to_the_current_project_or_a_closed_scene_without_opening_its_tab()
     {
-        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("AgentAssets", width: 64, height: 64);
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "AgentAssets",
+            width: 64,
+            height: 64
+        );
         bool autoSaveSuppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
         EditViewModel.IsAutoSaveSuppressedForTesting = true;
         try
@@ -49,8 +53,10 @@ public sealed class AgentHostProjectWorkflowTests
             Scene closed;
             using (TestShell.Editor.SuppressProjectItemActivation())
             {
-                closed = ProjectOperations.AddScene(project,
-                    new SceneCreateOptions(64, 64, TimeSpan.Zero, TimeSpan.FromSeconds(3), "Closed"));
+                closed = ProjectOperations.AddScene(
+                    project,
+                    new SceneCreateOptions(64, 64, TimeSpan.Zero, TimeSpan.FromSeconds(3), "Closed")
+                );
             }
             Element visibleElement = AddImage(scene, external);
             Element closedElement = AddImage(closed, external);
@@ -58,7 +64,10 @@ public sealed class AgentHostProjectWorkflowTests
                 ProjectOperations.Save(project);
             object? selectedTab = TestShell.Editor.SelectedTabItem.Value;
             Assert.That(TestShell.Editor.TryGetTabItem(closed, out _), Is.False);
-            ProjectAssetPreview preview = await TestShell.Editor.ProjectAssets!.PreviewAsync(project, CancellationToken.None);
+            ProjectAssetPreview preview = await TestShell.Editor.ProjectAssets!.PreviewAsync(
+                project,
+                CancellationToken.None
+            );
 
             await using AgentHostEndpoint host = CreateHost();
             await host.StartAsync();
@@ -68,28 +77,42 @@ public sealed class AgentHostProjectWorkflowTests
             Assert.Multiple(() =>
             {
                 Assert.That(JsonNode.DeepEquals(current, targeted), Is.True);
-                Assert.That(current["external"]!.AsArray().Select(row => row!["path"]!.GetValue<string>()),
-                    Is.EqualTo(preview.External.Select(item => item.Path)));
-                Assert.That(current["unused"]!.AsArray().Select(row => row!["path"]!.GetValue<string>()),
-                    Is.EqualTo(preview.Unused.Select(item => item.Path)));
+                Assert.That(
+                    current["external"]!.AsArray().Select(row => row!["path"]!.GetValue<string>()),
+                    Is.EqualTo(preview.External.Select(item => item.Path))
+                );
+                Assert.That(
+                    current["unused"]!.AsArray().Select(row => row!["path"]!.GetValue<string>()),
+                    Is.EqualTo(preview.Unused.Select(item => item.Path))
+                );
                 Assert.That(current["quarantined"]!.AsArray(), Is.Empty);
-                Assert.That(current["external"]!.AsArray().Single()!["elementIds"]!.AsArray()
-                    .Select(id => id!.GetValue<string>()),
-                    Is.EquivalentTo(new[] { visibleElement.Id.Value.ToString(), closedElement.Id.Value.ToString() }));
+                Assert.That(
+                    current["external"]!.AsArray().Single()!["elementIds"]!
+                        .AsArray()
+                        .Select(id => id!.GetValue<string>()),
+                    Is.EquivalentTo(new[] { visibleElement.Id.Value.ToString(), closedElement.Id.Value.ToString() })
+                );
             });
 
             var collect = new Dictionary<string, object?>
             {
                 ["action"] = "collect",
                 ["paths"] = new[] { external },
-                ["sceneId"] = Guid.NewGuid().ToString()
+                ["sceneId"] = Guid.NewGuid().ToString(),
             };
             AssertError(await client.CallToolAsync("organize_project_assets", collect), ErrorCode.StaleHandle);
-            Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()).Single().LocalPath, Is.EqualTo(external));
+            Assert.That(
+                MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()).Single().LocalPath,
+                Is.EqualTo(external)
+            );
             collect["sceneId"] = closed.Id.Value.ToString();
             JsonObject collected = Success(await client.CallToolAsync("organize_project_assets", collect));
             string destination = collected["files"]!.AsArray().Single()!["destination"]!.GetValue<string>();
-            var quarantine = new Dictionary<string, object?> { ["action"] = "quarantine", ["paths"] = new[] { unused } };
+            var quarantine = new Dictionary<string, object?>
+            {
+                ["action"] = "quarantine",
+                ["paths"] = new[] { unused },
+            };
             JsonObject moved = Success(await client.CallToolAsync("organize_project_assets", quarantine));
             string holdingPath = moved["files"]!.AsArray().Single()!["destination"]!.GetValue<string>();
             Project saved = CoreSerializer.RestoreFromUri<Project>(project.Uri!);
@@ -98,9 +121,19 @@ public sealed class AgentHostProjectWorkflowTests
             {
                 Assert.That(destination, Is.EqualTo(Path.Combine(paths.Resources, "external.png")));
                 Assert.That(File.Exists(destination), Is.True);
-                Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()).Single().LocalPath, Is.EqualTo(destination));
-                Assert.That(saved.Items.OfType<Scene>().SelectMany(item => MissingMediaService.GetFileUris(new MediaReferenceIndex(item).GetReferences()))
-                    .Select(uri => uri.LocalPath), Is.EqualTo(new[] { destination, destination }));
+                Assert.That(
+                    MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()).Single().LocalPath,
+                    Is.EqualTo(destination)
+                );
+                Assert.That(
+                    saved
+                        .Items.OfType<Scene>()
+                        .SelectMany(item =>
+                            MissingMediaService.GetFileUris(new MediaReferenceIndex(item).GetReferences())
+                        )
+                        .Select(uri => uri.LocalPath),
+                    Is.EqualTo(new[] { destination, destination })
+                );
                 Assert.That(holdingPath, Does.StartWith(paths.Trash + Path.DirectorySeparatorChar));
                 Assert.That(File.Exists(holdingPath), Is.True);
                 Assert.That(File.Exists(unused), Is.False);
@@ -131,7 +164,7 @@ public sealed class AgentHostProjectWorkflowTests
         {
             Name = { Value = "Selected source" },
             Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "source.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "source.belm")),
         };
         editor.HistoryManager.ExecuteInTransaction(() => scene.Children.Add(element), "Add source");
         editor.GetRequiredService<IEditorSelection>().Select(element);
@@ -144,8 +177,12 @@ public sealed class AgentHostProjectWorkflowTests
         save["name"] = "Selected template";
         JsonObject saved = Success(await client.CallToolAsync("save_element_template", save));
         string templateId = saved["templateId"]!.GetValue<string>();
-        Assert.That(Success(await client.CallToolAsync("list_element_templates"))["templates"]!.AsArray()
-            .Any(item => item!["templateId"]!.GetValue<string>() == templateId), Is.True);
+        Assert.That(
+            Success(await client.CallToolAsync("list_element_templates"))["templates"]!
+                .AsArray()
+                .Any(item => item!["templateId"]!.GetValue<string>() == templateId),
+            Is.True
+        );
         Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(historyBefore));
 
         var add = Target(scene);
@@ -156,7 +193,10 @@ public sealed class AgentHostProjectWorkflowTests
         Element copy = scene.Children.Single(item => item != element);
         Assert.Multiple(() =>
         {
-            Assert.That(added["createdElementIds"]!.AsArray().Single()!.GetValue<string>(), Is.EqualTo(copy.Id.Value.ToString()));
+            Assert.That(
+                added["createdElementIds"]!.AsArray().Single()!.GetValue<string>(),
+                Is.EqualTo(copy.Id.Value.ToString())
+            );
             Assert.That(copy.Name.Value, Is.EqualTo(element.Name.Value));
             Assert.That(copy.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
             Assert.That(copy.ZIndex.Value, Is.EqualTo(1));
@@ -175,8 +215,10 @@ public sealed class AgentHostProjectWorkflowTests
         await using McpClient client = await ConnectAsync(host);
         AssertError(await client.CallToolAsync("remove_scene", Target(first)), ErrorCode.ValidationRejected);
 
-        Scene second = ProjectOperations.AddScene(project,
-            new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second"));
+        Scene second = ProjectOperations.AddScene(
+            project,
+            new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second")
+        );
         ProjectOperations.Save(project);
         bool autoSaveSuppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
         try
@@ -210,7 +252,10 @@ public sealed class AgentHostProjectWorkflowTests
     public async Task Live_commit_saves_the_editor_and_returns_the_snapshot_from_the_version_control_service()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
-            autoCommitOnSave: false, autoCommitOnClose: false, useLfsWhenAvailable: false);
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false
+        );
         Project project = await git.CreateProjectAsync("agent-live-vcs", "Workflow");
         Scene scene = project.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(scene);
@@ -232,7 +277,8 @@ public sealed class AgentHostProjectWorkflowTests
             var history = Target(scene);
             history["take"] = 1;
             JsonNode newest = Success(await client.CallToolAsync("read_version_control_history", history))["commits"]!
-                .AsArray().Single()!;
+                .AsArray()
+                .Single()!;
             Assert.Multiple(() =>
             {
                 Assert.That(created["committed"]!.GetValue<bool>(), Is.True);
@@ -252,7 +298,10 @@ public sealed class AgentHostProjectWorkflowTests
     public async Task Live_commit_refuses_an_external_merge_before_saving_the_editor()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
-            autoCommitOnSave: false, autoCommitOnClose: false, useLfsWhenAvailable: false);
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false
+        );
         Project project = await git.CreateProjectAsync("agent-live-vcs-merge", "Workflow");
         Scene scene = project.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(scene);
@@ -283,9 +332,14 @@ public sealed class AgentHostProjectWorkflowTests
 
             var refused = await client.CallToolAsync("commit_project", arguments);
             AssertError(refused, ErrorCode.ValidationRejected);
-            Assert.That(Payload(refused)["error"]!["message"]!.GetValue<string>(), Is.EqualTo(Strings.VersionControl_ConflictGuidance));
-            await Assert.ThatAsync(() => TestShell.VersionControl.CommitManualAsync("Manual commit"),
-                Throws.TypeOf<VersionControlConflictedException>());
+            Assert.That(
+                Payload(refused)["error"]!["message"]!.GetValue<string>(),
+                Is.EqualTo(Strings.VersionControl_ConflictGuidance)
+            );
+            await Assert.ThatAsync(
+                () => TestShell.VersionControl.CommitManualAsync("Manual commit"),
+                Throws.TypeOf<VersionControlConflictedException>()
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(File.ReadAllBytes(project.Uri.LocalPath), Is.EqualTo(projectBefore));
@@ -306,7 +360,10 @@ public sealed class AgentHostProjectWorkflowTests
     public async Task Live_commit_reaches_a_project_loaded_in_the_background()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
-            autoCommitOnSave: false, autoCommitOnClose: false, useLfsWhenAvailable: false);
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false
+        );
         Project tracked = await git.CreateProjectAsync("agent-background-vcs", "Background");
         string file = tracked.Uri!.LocalPath;
         string sceneId = tracked.Items.OfType<Scene>().Single().Id.Value.ToString();
@@ -322,27 +379,48 @@ public sealed class AgentHostProjectWorkflowTests
             Success(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = file }));
             Project background = TestShell.Project.Sessions.Find(file)!.Project;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => TestShell.Editor.WorkspaceFor(background).VersionControl is VersionControlCoordinator { IsTracked.Value: true },
+                () =>
+                    TestShell.Editor.WorkspaceFor(background).VersionControl
+                        is VersionControlCoordinator { IsTracked.Value: true },
                 TimeSpan.FromSeconds(10),
-                "The project loaded in the background was never tracked.");
+                "The project loaded in the background was never tracked."
+            );
             Scene scene = background.Items.OfType<Scene>().Single();
-            Assert.That(TestShell.Editor.TryGetInactiveTabs(background, out EditorService.InactiveTabSet? aside), Is.True);
+            Assert.That(
+                TestShell.Editor.TryGetInactiveTabs(background, out EditorService.InactiveTabSet? aside),
+                Is.True
+            );
             EditViewModel editor = aside!.Items.Select(item => item.Context.Value).OfType<EditViewModel>().Single();
-            editor.HistoryManager.ExecuteInTransaction(() => scene.Name.Value = "Committed in the background", "Rename");
+            editor.HistoryManager.ExecuteInTransaction(
+                () => scene.Name.Value = "Committed in the background",
+                "Rename"
+            );
 
             var target = new Dictionary<string, object?> { ["sceneId"] = sceneId };
             JsonObject status = Success(await client.CallToolAsync("read_version_control_status", target));
-            JsonObject created = Success(await client.CallToolAsync(
-                "commit_project", new Dictionary<string, object?>(target) { ["message"] = "Background agent snapshot" }));
-            JsonNode newest = Success(await client.CallToolAsync(
-                    "read_version_control_history", new Dictionary<string, object?>(target) { ["take"] = 1 }))["commits"]!
-                .AsArray().Single()!;
+            JsonObject created = Success(
+                await client.CallToolAsync(
+                    "commit_project",
+                    new Dictionary<string, object?>(target) { ["message"] = "Background agent snapshot" }
+                )
+            );
+            JsonNode newest = Success(
+                await client.CallToolAsync(
+                    "read_version_control_history",
+                    new Dictionary<string, object?>(target) { ["take"] = 1 }
+                )
+            )["commits"]!
+                .AsArray()
+                .Single()!;
             Assert.Multiple(() =>
             {
                 Assert.That(status["hasRepository"]!.GetValue<bool>(), Is.True);
                 Assert.That(created["committed"]!.GetValue<bool>(), Is.True);
                 Assert.That(newest["subject"]!.GetValue<string>(), Is.EqualTo("Background agent snapshot"));
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Name.Value, Is.EqualTo("Committed in the background"));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Name.Value,
+                    Is.EqualTo("Committed in the background")
+                );
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(shown));
             });
         }
@@ -352,9 +430,7 @@ public sealed class AgentHostProjectWorkflowTests
         }
     }
 
-    private static AgentHostEndpoint CreateHost()
-        => new(TestShell.Project, TestShell.Editor, new AiAgentConfig());
+    private static AgentHostEndpoint CreateHost() => new(TestShell.Project, TestShell.Editor, new AiAgentConfig());
 
-    private static Dictionary<string, object?> Target(Scene scene)
-        => new() { ["sceneId"] = scene.Id.Value.ToString() };
+    private static Dictionary<string, object?> Target(Scene scene) => new() { ["sceneId"] = scene.Id.Value.ToString() };
 }

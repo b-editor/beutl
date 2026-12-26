@@ -8,25 +8,21 @@ namespace Beutl.AgentToolkit.NodeGraphs;
 public sealed record NodeView(
     string Id,
     string Type,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name,
     double[] Position,
     IReadOnlyList<MemberView> Members,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? InnerNodeCount = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? InnerNodeCount = null
+);
 
 public sealed record MemberView(
     string Name,
     string Kind,
     string ValueType,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    JsonNode? Value = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<string>? From = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<string>? To = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    bool? CodeOmitted = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonNode? Value = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? From = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? To = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? CodeOmitted = null
+);
 
 public sealed record ConnectionView(string From, string To, string Status);
 
@@ -37,22 +33,26 @@ internal static class NodeGraphView
 {
     public static IReadOnlyList<NodeView> DescribeNodes(GraphModel graph, bool includeCode)
     {
-        return graph.Nodes.Select(node => new NodeView(
+        return graph
+            .Nodes.Select(node => new NodeView(
                 node.Id.Value.ToString(),
                 NodeGraphMembers.FormatType(node.GetType()),
                 string.IsNullOrEmpty(node.Name.Value) ? null : node.Name.Value,
                 [node.Position.Value.X, node.Position.Value.Y],
                 node.EnumerateMembers().Select(member => DescribeMember(graph, node, member, includeCode)).ToArray(),
-                node is GroupNode group ? group.Group.Value.Nodes.Count : null))
+                node is GroupNode group ? group.Group.Value.Nodes.Count : null
+            ))
             .ToArray();
     }
 
     public static IReadOnlyList<ConnectionView> DescribeConnections(GraphModel graph)
     {
-        return graph.AllConnections.Select(connection => new ConnectionView(
+        return graph
+            .AllConnections.Select(connection => new ConnectionView(
                 End(connection.Output.Value.Value as INodeMember),
                 End(connection.Input.Value.Value as INodeMember),
-                StatusName(connection.Status.Value)))
+                StatusName(connection.Status.Value)
+            ))
             .ToArray();
     }
 
@@ -63,7 +63,8 @@ internal static class NodeGraphView
             .Select(member => new PortSummary(
                 NodeGraphMembers.NameOf(node, member),
                 NodeGraphMembers.KindOf(member),
-                NodeGraphMembers.FormatType(NodeGraphMembers.ValueTypeOf(member))))
+                NodeGraphMembers.FormatType(NodeGraphMembers.ValueTypeOf(member))
+            ))
             .ToArray();
     }
 
@@ -88,7 +89,8 @@ internal static class NodeGraphView
             omitCode ? null : NodeGraphMembers.ReadValue(member),
             Sources(graph, member),
             Targets(graph, member),
-            omitCode ? true : null);
+            omitCode ? true : null
+        );
     }
 
     private static IReadOnlyList<string>? Sources(GraphModel graph, INodeMember member)
@@ -99,8 +101,9 @@ internal static class NodeGraphView
             IInputPort { Connection.Value: { IsNull: false } connection } => [connection.Id],
             _ => [],
         };
-        string[] sources = ids
-            .Select(id => graph.AllConnections.FirstOrDefault(connection => connection.Id.Value == id))
+        string[] sources = ids.Select(id =>
+                graph.AllConnections.FirstOrDefault(connection => connection.Id.Value == id)
+            )
             .Where(connection => connection is not null)
             .Select(connection => End(connection!.Output.Value.Value as INodeMember))
             .ToArray();
@@ -114,19 +117,22 @@ internal static class NodeGraphView
             return null;
         }
 
-        return output.Connections
-            .Select(reference => graph.AllConnections.FirstOrDefault(connection => connection.Id.Value == reference.Id))
+        return output
+            .Connections.Select(reference =>
+                graph.AllConnections.FirstOrDefault(connection => connection.Id.Value == reference.Id)
+            )
             .Where(connection => connection is not null)
             .Select(connection => End(connection!.Input.Value.Value as INodeMember))
             .ToArray();
     }
 
-    private static string StatusName(ConnectionStatus status) => status switch
-    {
-        ConnectionStatus.Success => "ok",
-        ConnectionStatus.Convert => "converted",
-        ConnectionStatus.Error => "error",
-        ConnectionStatus.Disconnected => "disconnected",
-        _ => "connected",
-    };
+    private static string StatusName(ConnectionStatus status) =>
+        status switch
+        {
+            ConnectionStatus.Success => "ok",
+            ConnectionStatus.Convert => "converted",
+            ConnectionStatus.Error => "error",
+            ConnectionStatus.Disconnected => "disconnected",
+            _ => "connected",
+        };
 }

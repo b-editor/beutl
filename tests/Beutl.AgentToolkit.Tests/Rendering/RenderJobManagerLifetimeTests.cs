@@ -21,11 +21,15 @@ public sealed class RenderJobManagerLifetimeTests
         try
         {
             SynchronizationContext.SetSynchronizationContext(context);
-            jobId = manager.Enqueue("test", (_, _) =>
-            {
-                workStarted = true;
-                return Task.FromResult<JsonNode>(new JsonObject());
-            }, lease);
+            jobId = manager.Enqueue(
+                "test",
+                (_, _) =>
+                {
+                    workStarted = true;
+                    return Task.FromResult<JsonNode>(new JsonObject());
+                },
+                lease
+            );
         }
         finally
         {
@@ -73,11 +77,15 @@ public sealed class RenderJobManagerLifetimeTests
                         var lease = new CountingLease();
                         try
                         {
-                            string id = manager.Enqueue("race", (_, _) =>
-                            {
-                                Interlocked.Increment(ref workStarted);
-                                return Task.FromResult<JsonNode>(new JsonObject());
-                            }, lease);
+                            string id = manager.Enqueue(
+                                "race",
+                                (_, _) =>
+                                {
+                                    Interlocked.Increment(ref workStarted);
+                                    return Task.FromResult<JsonNode>(new JsonObject());
+                                },
+                                lease
+                            );
                             accepted.Add((id, lease));
                         }
                         catch (ObjectDisposedException)
@@ -128,12 +136,16 @@ public sealed class RenderJobManagerLifetimeTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lease = new CountingLease();
-        string jobId = manager.Enqueue("test", async (_, _) =>
-        {
-            started.TrySetResult();
-            await release.Task.ConfigureAwait(false);
-            throw new ObjectDisposedException("work-resource");
-        }, lease);
+        string jobId = manager.Enqueue(
+            "test",
+            async (_, _) =>
+            {
+                started.TrySetResult();
+                await release.Task.ConfigureAwait(false);
+                throw new ObjectDisposedException("work-resource");
+            },
+            lease
+        );
 
         try
         {

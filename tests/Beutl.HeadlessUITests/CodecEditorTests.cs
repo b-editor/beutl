@@ -21,7 +21,13 @@ public sealed class CodecEditorTests
 
     private static readonly CodecRecord s_libx264 = new("libx264", "libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10");
     private static readonly CodecRecord s_prores = new("prores_ks", "Apple ProRes (iCodec Pro)");
-    private static readonly CodecRecord[] s_codecs = [CodecRecord.Default, new("mpeg4", "MPEG-4 part 2"), s_libx264, s_prores];
+    private static readonly CodecRecord[] s_codecs =
+    [
+        CodecRecord.Default,
+        new("mpeg4", "MPEG-4 part 2"),
+        s_libx264,
+        s_prores,
+    ];
 
     private string? _pinnedItems;
 
@@ -142,10 +148,16 @@ public sealed class CodecEditorTests
                 new EnginePropertyAdapter<CodecRecord>(settings.Codec, settings),
                 new FFmpegEncoderSpecializedPropertyExtension(),
                 s_codecs,
-                PinnedItemsKey);
+                PinnedItemsKey
+            );
             Editor = new DropDownPickerEditor();
             _model.Accept(Editor);
-            Window = new Window { Width = 600, Height = 500, Content = Editor };
+            Window = new Window
+            {
+                Width = 600,
+                Height = 500,
+                Content = Editor,
+            };
         }
 
         public FFmpegVideoEncoderSettings Settings { get; }
@@ -154,10 +166,9 @@ public sealed class CodecEditorTests
 
         public Window Window { get; }
 
-        public CodecRecord? Highlighted => Window.GetVisualDescendants()
-            .OfType<LibraryItemPickerFlyoutPresenter>()
-            .Single()
-            .SelectedItem?.UserData as CodecRecord;
+        public CodecRecord? Highlighted =>
+            Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single().SelectedItem?.UserData
+            as CodecRecord;
 
         public static EditorHost Create(CodecRecord codec)
         {
@@ -169,7 +180,9 @@ public sealed class CodecEditorTests
 
         public void OpenPicker()
         {
-            Editor.GetVisualDescendants().OfType<DropDownButton>()
+            Editor
+                .GetVisualDescendants()
+                .OfType<DropDownButton>()
                 .Single(control => control.Name == "PART_InnerButton")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);

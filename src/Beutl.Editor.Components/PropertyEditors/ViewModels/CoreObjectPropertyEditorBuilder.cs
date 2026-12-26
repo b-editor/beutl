@@ -16,15 +16,17 @@ internal static class CoreObjectPropertyEditorBuilder
     {
         return
         [
-            .. obj.Properties
-                .Where(p => !obj.IsOwnField(p)
-                            && p.GetAttributes()?.OfType<BrowsableAttribute>().FirstOrDefault()?.Browsable != false)
+            .. obj
+                .Properties.Where(p =>
+                    !obj.IsOwnField(p)
+                    && p.GetAttributes()?.OfType<BrowsableAttribute>().FirstOrDefault()?.Browsable != false
+                )
                 .Select(p => CreateAdapter(p, obj)),
         ];
     }
 
-    public static IPropertyAdapter CreateAdapter(IProperty property, CoreObject obj)
-        => PropertyAdapterFactory.CreateEngineAdapter(property, obj);
+    public static IPropertyAdapter CreateAdapter(IProperty property, CoreObject obj) =>
+        PropertyAdapterFactory.CreateEngineAdapter(property, obj);
 
     // Hands add the editor's context for each group of adapters an editor takes, and removes the adapters taken.
     public static void CreateContexts(
@@ -32,7 +34,8 @@ internal static class CoreObjectPropertyEditorBuilder
         ExtensionProvider extensionProvider,
         Action<IPropertyEditorContext> add,
         PropertyEditorSurface surface = PropertyEditorSurface.Panel,
-        Func<IPropertyEditorContext, bool>? accept = null)
+        Func<IPropertyEditorContext, bool>? accept = null
+    )
     {
         ArgumentNullException.ThrowIfNull(extensionProvider);
 
@@ -42,7 +45,10 @@ internal static class CoreObjectPropertyEditorBuilder
             adapters,
             extensionProvider.GetExtensions<PropertyEditorExtension>(),
             surface,
-            add, extensionProvider.Notifications, accept);
+            add,
+            extensionProvider.Notifications,
+            accept
+        );
     }
 
     // The one editor that takes all of these properties of owner, or null when none does.
@@ -50,18 +56,28 @@ internal static class CoreObjectPropertyEditorBuilder
         IEnumerable<IProperty> properties,
         CoreObject owner,
         ExtensionProvider? extensionProvider,
-        PropertyEditorSurface surface = PropertyEditorSurface.Panel)
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel
+    )
     {
-        List<IPropertyAdapter> adapters = [.. properties.Select(property => PropertyAdapterFactory.CreateAdapter(property, owner))];
+        List<IPropertyAdapter> adapters =
+        [
+            .. properties.Select(property => PropertyAdapterFactory.CreateAdapter(property, owner)),
+        ];
         var contexts = new List<IPropertyEditorContext>();
         static bool acceptRow(IPropertyEditorContext context) => context is PropertyEditorViewModel;
         if (extensionProvider is not null)
             CreateContexts(adapters, extensionProvider, contexts.Add, surface, acceptRow);
         else
             PropertyEditorResolver.CreateContexts(
-                adapters, [PropertyEditorExtension.Instance], surface, contexts.Add, accept: acceptRow);
+                adapters,
+                [PropertyEditorExtension.Instance],
+                surface,
+                contexts.Add,
+                accept: acceptRow
+            );
 
-        if (contexts is [PropertyEditorViewModel row]) return row;
+        if (contexts is [PropertyEditorViewModel row])
+            return row;
 
         foreach (IPropertyEditorContext context in contexts)
             context.Dispose();
@@ -71,10 +87,12 @@ internal static class CoreObjectPropertyEditorBuilder
     // Replaces the members of each named display group with one group context at the first member's place.
     public static void GroupByDisplayGroupName(List<IPropertyEditorContext?> items)
     {
-        foreach ((string? Key, IPropertyEditorContext?[] Value) group in items
-                     .GroupBy(x => GetDisplayAttribute(x)?.GetGroupName())
-                     .Select(x => (x.Key, x.ToArray()))
-                     .ToArray())
+        foreach (
+            (string? Key, IPropertyEditorContext?[] Value) group in items
+                .GroupBy(x => GetDisplayAttribute(x)?.GetGroupName())
+                .Select(x => (x.Key, x.ToArray()))
+                .ToArray()
+        )
         {
             if (group.Key != null)
             {

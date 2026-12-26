@@ -35,26 +35,33 @@ public sealed class ToneMappingTests
                 {
                     foreach (float straight in new[] { 0f, 0.18f, 1f, 4f, 16f })
                     {
-                        var effect = new ToneMapping
-                        {
-                            Operator = { Value = op },
-                            Exposure = { Value = exposure },
-                        };
-                        var source = new Vector4(
-                            straight * alpha, straight * alpha, straight * alpha, alpha);
+                        var effect = new ToneMapping { Operator = { Value = op }, Exposure = { Value = exposure } };
+                        var source = new Vector4(straight * alpha, straight * alpha, straight * alpha, alpha);
                         Vector4 actual = Run(effect, source);
                         float mapped = Curve(op, straight * MathF.Pow(2f, exposure)) * alpha;
                         float tolerance = Tolerance(mapped);
                         Assert.Multiple(() =>
                         {
-                            Assert.That(actual.X, Is.EqualTo(mapped).Within(tolerance),
-                                $"Operator={op}, exposure={exposure}, alpha={alpha}, straight={straight}, R");
-                            Assert.That(actual.Y, Is.EqualTo(mapped).Within(tolerance),
-                                $"Operator={op}, exposure={exposure}, alpha={alpha}, straight={straight}, G");
-                            Assert.That(actual.Z, Is.EqualTo(mapped).Within(tolerance),
-                                $"Operator={op}, exposure={exposure}, alpha={alpha}, straight={straight}, B");
-                            Assert.That(actual.W, Is.EqualTo(alpha).Within(tolerance),
-                                $"Operator={op}, exposure={exposure}, alpha={alpha}, straight={straight}, A");
+                            Assert.That(
+                                actual.X,
+                                Is.EqualTo(mapped).Within(tolerance),
+                                $"Operator={op}, exposure={exposure}, alpha={alpha}, straight={straight}, R"
+                            );
+                            Assert.That(
+                                actual.Y,
+                                Is.EqualTo(mapped).Within(tolerance),
+                                $"Operator={op}, exposure={exposure}, alpha={alpha}, straight={straight}, G"
+                            );
+                            Assert.That(
+                                actual.Z,
+                                Is.EqualTo(mapped).Within(tolerance),
+                                $"Operator={op}, exposure={exposure}, alpha={alpha}, straight={straight}, B"
+                            );
+                            Assert.That(
+                                actual.W,
+                                Is.EqualTo(alpha).Within(tolerance),
+                                $"Operator={op}, exposure={exposure}, alpha={alpha}, straight={straight}, A"
+                            );
                         });
                     }
                 }
@@ -75,8 +82,7 @@ public sealed class ToneMappingTests
         {
             var effect = new ToneMapping { Operator = { Value = op } };
             var straight = new Vector4(4f, 1f, 0.25f, 1f);
-            var source = new Vector4(
-                straight.X * alpha, straight.Y * alpha, straight.Z * alpha, alpha);
+            var source = new Vector4(straight.X * alpha, straight.Y * alpha, straight.Z * alpha, alpha);
             Vector4 actual = Run(effect, source);
             float[] expected =
             [
@@ -87,14 +93,26 @@ public sealed class ToneMappingTests
             ];
             Assert.Multiple(() =>
             {
-                Assert.That(actual.X, Is.EqualTo(expected[0]).Within(Tolerance(expected[0])),
-                    $"Operator={op}, alpha={alpha}, R");
-                Assert.That(actual.Y, Is.EqualTo(expected[1]).Within(Tolerance(expected[1])),
-                    $"Operator={op}, alpha={alpha}, G");
-                Assert.That(actual.Z, Is.EqualTo(expected[2]).Within(Tolerance(expected[2])),
-                    $"Operator={op}, alpha={alpha}, B");
-                Assert.That(actual.W, Is.EqualTo(expected[3]).Within(Tolerance(expected[3])),
-                    $"Operator={op}, alpha={alpha}, A");
+                Assert.That(
+                    actual.X,
+                    Is.EqualTo(expected[0]).Within(Tolerance(expected[0])),
+                    $"Operator={op}, alpha={alpha}, R"
+                );
+                Assert.That(
+                    actual.Y,
+                    Is.EqualTo(expected[1]).Within(Tolerance(expected[1])),
+                    $"Operator={op}, alpha={alpha}, G"
+                );
+                Assert.That(
+                    actual.Z,
+                    Is.EqualTo(expected[2]).Within(Tolerance(expected[2])),
+                    $"Operator={op}, alpha={alpha}, B"
+                );
+                Assert.That(
+                    actual.W,
+                    Is.EqualTo(expected[3]).Within(Tolerance(expected[3])),
+                    $"Operator={op}, alpha={alpha}, A"
+                );
             });
         });
     }
@@ -135,8 +153,7 @@ public sealed class ToneMappingTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(maxRaw, Is.GreaterThan(2f),
-                    "The raw 3D output must hold values clearly above 1.0.");
+                Assert.That(maxRaw, Is.GreaterThan(2f), "The raw 3D output must hold values clearly above 1.0.");
                 Assert.That(brightCount, Is.GreaterThan(16), "Expected a bright area above 2.0.");
             });
 
@@ -173,23 +190,30 @@ public sealed class ToneMappingTests
             Assert.Multiple(() =>
             {
                 Assert.That(differing, Is.EqualTo(brightCount), "Every raw highlight must be tone mapped.");
-                Assert.That(maxBright, Is.GreaterThan(0.67f),
-                    "A highlight above 2.0 must map above 0.67, not clip to 0.5 at 1.0.");
+                Assert.That(
+                    maxBright,
+                    Is.GreaterThan(0.67f),
+                    "A highlight above 2.0 must map above 0.67, not clip to 0.5 at 1.0."
+                );
                 Assert.That(maxBright, Is.LessThan(1f), "Reinhard output stays below 1.0.");
-                Assert.That(maxBright - minBright, Is.GreaterThan(0.01f),
-                    "The bright area must keep shading instead of becoming flat.");
+                Assert.That(
+                    maxBright - minBright,
+                    Is.GreaterThan(0.01f),
+                    "The bright area must keep shading instead of becoming flat."
+                );
             });
         });
     }
 
-    private static RenderNodeRenderRequest SceneRequest => new()
-    {
-        Intent = RenderIntent.Preview,
-        TargetDomain = new Rect(0, 0, SceneSize, SceneSize),
-        OutputScale = 1,
-        MaxWorkingScale = 1,
-        CacheOptions = RenderCacheOptions.Disabled,
-    };
+    private static RenderNodeRenderRequest SceneRequest =>
+        new()
+        {
+            Intent = RenderIntent.Preview,
+            TargetDomain = new Rect(0, 0, SceneSize, SceneSize),
+            OutputScale = 1,
+            MaxWorkingScale = 1,
+            CacheOptions = RenderCacheOptions.Disabled,
+        };
 
     private static Scene3D CreateLitScene()
     {
@@ -209,17 +233,21 @@ public sealed class ToneMappingTests
             NearPlane = { Value = 0.1f },
             FarPlane = { Value = 100f },
         };
-        scene.Objects.Add(new Sphere3D
-        {
-            Radius = { Value = 1f },
-            Material = { Value = new PBRMaterial { Albedo = { Value = Colors.White } } },
-        });
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = new Vector3(0.25f, 0.35f, 1f) },
-            Color = { Value = Colors.White },
-            Intensity = { Value = 6f },
-        });
+        scene.Objects.Add(
+            new Sphere3D
+            {
+                Radius = { Value = 1f },
+                Material = { Value = new PBRMaterial { Albedo = { Value = Colors.White } } },
+            }
+        );
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = new Vector3(0.25f, 0.35f, 1f) },
+                Color = { Value = Colors.White },
+                Intensity = { Value = 6f },
+            }
+        );
         return scene;
     }
 
@@ -232,14 +260,17 @@ public sealed class ToneMappingTests
 
         using var sourceNode = new RectangleRenderNode(s_bounds, Brushes.Resource.White, null);
         using var root = new ConstantShaderNode(sourceNode, description, source);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
         using RenderNodeRasterization raster = renderer.Rasterize();
         Bitmap bitmap = raster.Bitmap ?? throw new AssertionException("Expected a rasterized bitmap.");
         ReadOnlySpan<ushort> pixels = bitmap.GetPixelSpan<ushort>();
@@ -247,7 +278,8 @@ public sealed class ToneMappingTests
             (float)BitConverter.UInt16BitsToHalf(pixels[0]),
             (float)BitConverter.UInt16BitsToHalf(pixels[1]),
             (float)BitConverter.UInt16BitsToHalf(pixels[2]),
-            (float)BitConverter.UInt16BitsToHalf(pixels[3]));
+            (float)BitConverter.UInt16BitsToHalf(pixels[3])
+        );
     }
 
     private static float Tolerance(float value) => MathF.Max(0.001f, value / 512f);
@@ -259,7 +291,10 @@ public sealed class ToneMappingTests
         {
             ToneMappingOperator.Reinhard => c / (1f + c),
             ToneMappingOperator.Aces => Math.Clamp(
-                (c * (2.51f * c + 0.03f)) / (c * (2.43f * c + 0.59f) + 0.14f), 0f, 1f),
+                (c * (2.51f * c + 0.03f)) / (c * (2.43f * c + 0.59f) + 0.14f),
+                0f,
+                1f
+            ),
             ToneMappingOperator.Hable => HablePartial(c) / HablePartial(11.2f),
             _ => throw new ArgumentOutOfRangeException(nameof(op), op, null),
         };
@@ -267,14 +302,17 @@ public sealed class ToneMappingTests
 
     private static float HablePartial(float x)
     {
-        const float A = 0.15f, B = 0.50f, C = 0.10f, D = 0.20f, E = 0.02f, F = 0.30f;
+        const float A = 0.15f,
+            B = 0.50f,
+            C = 0.10f,
+            D = 0.20f,
+            E = 0.02f,
+            F = 0.30f;
         return ((x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F)) - E / F;
     }
 
-    private sealed class ConstantShaderNode(
-        RenderNode source,
-        ShaderDescription description,
-        Vector4 color) : RenderNode
+    private sealed class ConstantShaderNode(RenderNode source, ShaderDescription description, Vector4 color)
+        : RenderNode
     {
         private readonly RenderNode[] _children = [source];
 

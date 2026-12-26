@@ -32,9 +32,16 @@ public sealed class ElementSplitSpeedTests
     [SetUp]
     public void SetUp()
     {
-        _harness = new SceneHistoryHarness("beutl_split_speed", start: MediaTime.Zero,
-            duration: MediaTime.FromSeconds(60));
-        _service = new ElementStructureService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders);
+        _harness = new SceneHistoryHarness(
+            "beutl_split_speed",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(60)
+        );
+        _service = new ElementStructureService(
+            _harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            decoders: _decoders
+        );
     }
 
     [TearDown]
@@ -48,8 +55,8 @@ public sealed class ElementSplitSpeedTests
         return element;
     }
 
-    private static T BackObject<T>(Element back) where T : class
-        => back.Objects.OfType<T>().Single();
+    private static T BackObject<T>(Element back)
+        where T : class => back.Objects.OfType<T>().Single();
 
     [TestCase(200f, 2.0)]
     [TestCase(50f, 0.5)]
@@ -66,8 +73,10 @@ public sealed class ElementSplitSpeedTests
         Assert.Multiple(() =>
         {
             Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
-            Assert.That(BackObject<SourceSound>(back).OffsetPosition.Value,
-                Is.EqualTo(MediaTime.FromSeconds(expected)));
+            Assert.That(
+                BackObject<SourceSound>(back).OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(expected))
+            );
         });
     }
 
@@ -82,8 +91,7 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(BackObject<SourceVideo>(back).OffsetPosition.Value,
-            Is.EqualTo(MediaTime.FromSeconds(expected)));
+        Assert.That(BackObject<SourceVideo>(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(expected)));
     }
 
     [Test]
@@ -95,25 +103,19 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(2));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(BackObject<SourceSound>(back).OffsetPosition.Value,
-            Is.EqualTo(MediaTime.FromSeconds(2)));
+        Assert.That(BackObject<SourceSound>(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
     }
 
     [Test]
     public void Split_AddsTheIntegralToAnExistingOffset()
     {
-        var sound = new SourceSound
-        {
-            Speed = { Value = 200f },
-            OffsetPosition = { Value = MediaTime.FromSeconds(3) },
-        };
+        var sound = new SourceSound { Speed = { Value = 200f }, OffsetPosition = { Value = MediaTime.FromSeconds(3) } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), sound);
 
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(BackObject<SourceSound>(back).OffsetPosition.Value,
-            Is.EqualTo(MediaTime.FromSeconds(5)));
+        Assert.That(BackObject<SourceSound>(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
     }
 
     [TestCase(nameof(SourceVideo), false, 1.05d)]
@@ -121,7 +123,10 @@ public sealed class ElementSplitSpeedTests
     [TestCase(nameof(SourceSound), false, 1.05d)]
     [TestCase(nameof(SourceSound), true, 1.55d)]
     public void Split_AnimatedSpeed_IntegratesFromTheOriginalElementStart(
-        string mediaType, bool useGlobalClock, double expected)
+        string mediaType,
+        bool useGlobalClock,
+        double expected
+    )
     {
         EngineObject media = mediaType == nameof(SourceVideo) ? new SourceVideo() : new SourceSound();
         IProperty<float> speed = media switch
@@ -136,9 +141,10 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        MediaTime offset = mediaType == nameof(SourceVideo)
-            ? BackObject<SourceVideo>(back).OffsetPosition.Value
-            : BackObject<SourceSound>(back).OffsetPosition.Value;
+        MediaTime offset =
+            mediaType == nameof(SourceVideo)
+                ? BackObject<SourceVideo>(back).OffsetPosition.Value
+                : BackObject<SourceSound>(back).OffsetPosition.Value;
         Assert.That(offset.ToSeconds(), Is.EqualTo(expected).Within(0.005));
     }
 
@@ -152,8 +158,7 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(BackObject<SourceVideo>(back).OffsetPosition.Value,
-            Is.EqualTo(MediaTime.FromSeconds(2)));
+        Assert.That(BackObject<SourceVideo>(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
     }
 
     [TestCase(100f, 0.0)]
@@ -162,24 +167,27 @@ public sealed class ElementSplitSpeedTests
     {
         var video = new SourceVideo();
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = speed },
-            Reverse = { Value = true },
-        });
+        element.Objects.Add(new DrawableTimeController { Speed = { Value = speed }, Reverse = { Value = true } });
 
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
         SourceVideo backVideo = BackObject<SourceVideo>(back);
-        using var resource = (SourceVideo.Resource)backVideo.ToResource(
-            new CompositionContext(back.Range.Start + MediaTime.FromSeconds(3)) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var resource = (SourceVideo.Resource)
+            backVideo.ToResource(
+                new CompositionContext(back.Range.Start + MediaTime.FromSeconds(3))
+                {
+                    Decoders = _decoders,
+                    Fonts = TestFonts.Manager,
+                }
+            );
         Assert.Multiple(() =>
         {
-            Assert.That(backVideo.OffsetPosition.Value.ToSeconds(),
-                Is.EqualTo(expectedOffset).Within(0.005));
-            Assert.That((resource.RequestedPosition + resource.OffsetPosition).ToSeconds(),
-                Is.EqualTo(3 + expectedOffset).Within(0.005));
+            Assert.That(backVideo.OffsetPosition.Value.ToSeconds(), Is.EqualTo(expectedOffset).Within(0.005));
+            Assert.That(
+                (resource.RequestedPosition + resource.OffsetPosition).ToSeconds(),
+                Is.EqualTo(3 + expectedOffset).Within(0.005)
+            );
         });
     }
 
@@ -196,8 +204,17 @@ public sealed class ElementSplitSpeedTests
         element.Objects.Add(new DrawableTimeController { Speed = { Value = 200f } });
 
         if (batch)
-            new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(_harness.Scene, element,
-                [new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1))], SilenceSplitMode.DeleteSilence, false);
+            new SilenceSplitService(
+                _harness.History,
+                new Beutl.Configuration.EditorConfig(),
+                decoders: _decoders
+            ).Apply(
+                _harness.Scene,
+                element,
+                [new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1))],
+                SilenceSplitMode.DeleteSilence,
+                false
+            );
         else
             _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(2));
 
@@ -214,15 +231,27 @@ public sealed class ElementSplitSpeedTests
     [TestCase(false, 50f, 0.5)]
     [TestCase(true, 200f, 2.0)]
     public void Split_SceneSoundReferencingAScene_AdvancesTheBackOffsetByTheSourceIntegral(
-        bool batch, float speed, double expected)
+        bool batch,
+        float speed,
+        double expected
+    )
     {
         var sound = new SceneSound { Speed = { Value = speed } };
         sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, new Scene());
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), sound);
 
         if (batch)
-            new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(_harness.Scene, element,
-                [new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5))], SilenceSplitMode.DeleteSilence, false);
+            new SilenceSplitService(
+                _harness.History,
+                new Beutl.Configuration.EditorConfig(),
+                decoders: _decoders
+            ).Apply(
+                _harness.Scene,
+                element,
+                [new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5))],
+                SilenceSplitMode.DeleteSilence,
+                false
+            );
         else
             _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
@@ -230,8 +259,7 @@ public sealed class ElementSplitSpeedTests
         Assert.Multiple(() =>
         {
             Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
-            Assert.That(BackObject<SceneSound>(back).OffsetPosition.Value,
-                Is.EqualTo(MediaTime.FromSeconds(expected)));
+            Assert.That(BackObject<SceneSound>(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(expected)));
         });
     }
 
@@ -245,8 +273,7 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(BackObject<ContractOnlySound>(back).OffsetPosition.Value,
-            Is.EqualTo(MediaTime.FromSeconds(2)));
+        Assert.That(BackObject<ContractOnlySound>(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
     }
 
     [Test]
@@ -264,13 +291,14 @@ public sealed class ElementSplitSpeedTests
 
         Element back = _harness.Scene.Children.Single(child => child != element);
         SourceVideo backVideo = BackObject<SourceVideo>(back);
-        using var resource = (SourceVideo.Resource)backVideo.ToResource(
-            new CompositionContext(back.Range.Start) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var resource = (SourceVideo.Resource)
+            backVideo.ToResource(
+                new CompositionContext(back.Range.Start) { Decoders = _decoders, Fonts = TestFonts.Manager }
+            );
         Assert.Multiple(() =>
         {
             Assert.That(backVideo.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
-            Assert.That(resource.RequestedPosition + resource.OffsetPosition,
-                Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(resource.RequestedPosition + resource.OffsetPosition, Is.EqualTo(MediaTime.FromSeconds(1)));
         });
     }
 
@@ -291,13 +319,14 @@ public sealed class ElementSplitSpeedTests
 
         Element back = _harness.Scene.Children.Single(child => child != element);
         SourceVideo backVideo = BackObject<SourceVideo>(back);
-        using var resource = (SourceVideo.Resource)backVideo.ToResource(
-            new CompositionContext(back.Range.Start) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var resource = (SourceVideo.Resource)
+            backVideo.ToResource(
+                new CompositionContext(back.Range.Start) { Decoders = _decoders, Fonts = TestFonts.Manager }
+            );
         Assert.Multiple(() =>
         {
             Assert.That(backVideo.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
-            Assert.That(resource.RequestedPosition + resource.OffsetPosition,
-                Is.EqualTo(MediaTime.FromSeconds(0.5)));
+            Assert.That(resource.RequestedPosition + resource.OffsetPosition, Is.EqualTo(MediaTime.FromSeconds(0.5)));
         });
     }
 
@@ -306,40 +335,57 @@ public sealed class ElementSplitSpeedTests
     {
         var video = new SourceVideo();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 100 },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(4) },
-            Value = { Value = 140 },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(4) },
+                Value = { Value = 140 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         video.Speed.SetKeyFrameAnimation(animation);
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
         element.Objects.Add(new DrawableTimeController { Speed = { Value = 200f } });
 
-        using var original = (SourceVideo.Resource)video.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(3)) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var original = (SourceVideo.Resource)
+            video.ToResource(
+                new CompositionContext(MediaTime.FromSeconds(3)) { Decoders = _decoders, Fonts = TestFonts.Manager }
+            );
         MediaTime before = original.RequestedPosition + original.OffsetPosition;
 
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
         SourceVideo backVideo = BackObject<SourceVideo>(back);
-        using var after = (SourceVideo.Resource)backVideo.ToResource(
-            new CompositionContext(back.Range.Start + MediaTime.FromSeconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager });
+        using var after = (SourceVideo.Resource)
+            backVideo.ToResource(
+                new CompositionContext(back.Range.Start + MediaTime.FromSeconds(1))
+                {
+                    Decoders = _decoders,
+                    Fonts = TestFonts.Manager,
+                }
+            );
 
-        Assert.That((after.RequestedPosition + after.OffsetPosition).ToSeconds(),
-            Is.EqualTo(before.ToSeconds()).Within(0.01));
+        Assert.That(
+            (after.RequestedPosition + after.OffsetPosition).ToSeconds(),
+            Is.EqualTo(before.ToSeconds()).Within(0.01)
+        );
     }
 
     private static MediaTime PlaybackPosition(SourceVideo video, MediaTime time)
     {
-        using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(time) { Decoders = TestMediaHelper.CreateRegistry(), Fonts = TestFonts.Manager });
+        using var resource = (SourceVideo.Resource)
+            video.ToResource(
+                new CompositionContext(time) { Decoders = TestMediaHelper.CreateRegistry(), Fonts = TestFonts.Manager }
+            );
         return resource.RequestedPosition + resource.OffsetPosition;
     }
 
@@ -355,8 +401,10 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(PlaybackPosition(BackObject<SourceVideo>(back), back.Range.Start + MediaTime.FromSeconds(2)).ToSeconds(),
-            Is.EqualTo(before.ToSeconds()).Within(0.01));
+        Assert.That(
+            PlaybackPosition(BackObject<SourceVideo>(back), back.Range.Start + MediaTime.FromSeconds(2)).ToSeconds(),
+            Is.EqualTo(before.ToSeconds()).Within(0.01)
+        );
     }
 
     // The back piece plays what the uncut clip played after the cut. The test decoder's 440 Hz sine looks the same a
@@ -366,27 +414,35 @@ public sealed class ElementSplitSpeedTests
     {
         const int rate = 44100;
         const int frames = rate * 4;
-        AudioTestWaves.WithTemporaryWave(rate, frames, i => ((float)i / frames, 0f), source =>
-        {
-            var sound = new SourceSound { Source = { Value = source } };
-            sound.Speed.Expression = Expression.Create<float>("200");
-            Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), sound);
-            var afterTheCut = new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1));
-            float[] uncut = Play(afterTheCut);
-
-            _service.Split(_harness.Scene, [element], afterTheCut.Start);
-
-            Assert.Multiple(() =>
+        AudioTestWaves.WithTemporaryWave(
+            rate,
+            frames,
+            i => ((float)i / frames, 0f),
+            source =>
             {
-                // Half a second into the window, 1.5 s at 200% is three seconds up the four-second ramp.
-                Assert.That(uncut[rate / 2], Is.EqualTo(0.75f).Within(0.001f));
-                Assert.That(Play(afterTheCut), Is.EqualTo(uncut).Within(1e-6f));
-            });
-        });
+                var sound = new SourceSound { Source = { Value = source } };
+                sound.Speed.Expression = Expression.Create<float>("200");
+                Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), sound);
+                var afterTheCut = new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1));
+                float[] uncut = Play(afterTheCut);
+
+                _service.Split(_harness.Scene, [element], afterTheCut.Start);
+
+                Assert.Multiple(() =>
+                {
+                    // Half a second into the window, 1.5 s at 200% is three seconds up the four-second ramp.
+                    Assert.That(uncut[rate / 2], Is.EqualTo(0.75f).Within(0.001f));
+                    Assert.That(Play(afterTheCut), Is.EqualTo(uncut).Within(1e-6f));
+                });
+            }
+        );
 
         float[] Play(TimeRange range)
         {
-            using var compositor = new SceneCompositor(_harness.Scene, new SceneRenderServices(TestFonts.Manager, _decoders));
+            using var compositor = new SceneCompositor(
+                _harness.Scene,
+                new SceneRenderServices(TestFonts.Manager, _decoders)
+            );
             using var composer = new Composer { SampleRate = rate };
             using AudioBuffer? buffer = composer.Compose(range, compositor.EvaluateAudio(range));
             return buffer!.GetChannelData(0).ToArray();
@@ -406,7 +462,10 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(BackObject<SourceVideo>(back).OffsetPosition.Value.ToSeconds(), Is.EqualTo(atTheCut.ToSeconds()).Within(0.01));
+        Assert.That(
+            BackObject<SourceVideo>(back).OffsetPosition.Value.ToSeconds(),
+            Is.EqualTo(atTheCut.ToSeconds()).Within(0.01)
+        );
     }
 
     // A controller's offset starts the back piece partway into its own clock, where its expression gives another value
@@ -423,8 +482,10 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(PlaybackPosition(BackObject<SourceVideo>(back), MediaTime.FromSeconds(2)).ToSeconds(),
-            Is.EqualTo(atTheCut.ToSeconds()).Within(0.01));
+        Assert.That(
+            PlaybackPosition(BackObject<SourceVideo>(back), MediaTime.FromSeconds(2)).ToSeconds(),
+            Is.EqualTo(atTheCut.ToSeconds()).Within(0.01)
+        );
     }
 
     // That read happens while the back piece is new, and a speed that reads another clip finds nothing outside the scene.
@@ -440,12 +501,19 @@ public sealed class ElementSplitSpeedTests
         // Half a second after the last cut, at 3 s, which the controller's offset moves on by a second.
         MediaTime uncut = PlaybackPosition(video, MediaTime.FromSeconds(4.5));
 
-        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(_harness.Scene, element,
-            [new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))], SilenceSplitMode.DeleteSilence, false);
+        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(
+            _harness.Scene,
+            element,
+            [new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))],
+            SilenceSplitMode.DeleteSilence,
+            false
+        );
 
         Element back = _harness.Scene.Children.Single(child => child != element && child != providerElement);
-        Assert.That(PlaybackPosition(BackObject<SourceVideo>(back), MediaTime.FromSeconds(4.5)).ToSeconds(),
-            Is.EqualTo(uncut.ToSeconds()).Within(0.01));
+        Assert.That(
+            PlaybackPosition(BackObject<SourceVideo>(back), MediaTime.FromSeconds(4.5)).ToSeconds(),
+            Is.EqualTo(uncut.ToSeconds()).Within(0.01)
+        );
     }
 
     private static SourceVideo.Resource AsVideo(EngineObject.Resource resource)
@@ -480,7 +548,11 @@ public sealed class ElementSplitSpeedTests
     }
 
     private Element AddVideoUnderASpeedExpression(
-        IExpression<float> speed, double offset = 0, SourceVideo? video = null, bool reverse = false)
+        IExpression<float> speed,
+        double offset = 0,
+        SourceVideo? video = null,
+        bool reverse = false
+    )
     {
         video ??= new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
@@ -616,20 +688,30 @@ public sealed class ElementSplitSpeedTests
         var provider = new SourceSound { Speed = { Value = 200f } };
         AddElement(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1), provider);
         Element element = AddVideoUnderASpeedExpression(
-            new ReferenceExpression<float>(provider.Id.Value, nameof(Sound.Speed)), offset: 1);
+            new ReferenceExpression<float>(provider.Id.Value, nameof(Sound.Speed)),
+            offset: 1
+        );
         MediaTime later = MediaTime.FromSeconds(3.5);
         MediaTime uncut = ComposedPosition(later);
 
-        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(_harness.Scene, element,
-            [new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))], SilenceSplitMode.DeleteSilence, false);
+        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(
+            _harness.Scene,
+            element,
+            [new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))],
+            SilenceSplitMode.DeleteSilence,
+            false
+        );
 
         Assert.That(ComposedPosition(later).ToSeconds(), Is.EqualTo(uncut.ToSeconds()).Within(0.01));
     }
 
     private Element AddVideoUnder(params DrawableTimeController[] controllers)
     {
-        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4),
-            new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } });
+        Element element = AddElement(
+            MediaTime.Zero,
+            MediaTime.FromSeconds(4),
+            new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } }
+        );
         foreach (DrawableTimeController controller in controllers)
             element.Objects.Add(controller);
         return element;
@@ -639,13 +721,27 @@ public sealed class ElementSplitSpeedTests
     {
         switch (property)
         {
-            case "OffsetPosition": controller.OffsetPosition.Expression = Expression.Create<MediaTime>(expression); break;
-            case "AdjustTimeRange": controller.AdjustTimeRange.Expression = Expression.Create<bool>(expression); break;
-            case "Reverse": controller.Reverse.Expression = Expression.Create<bool>(expression); break;
-            case "Loop": controller.Loop.Expression = Expression.Create<bool>(expression); break;
-            case "HoldFirstFrame": controller.HoldFirstFrame.Expression = Expression.Create<bool>(expression); break;
-            case "HoldLastFrame": controller.HoldLastFrame.Expression = Expression.Create<bool>(expression); break;
-            case "FrameRate": controller.FrameRate.Expression = Expression.Create<float>(expression); break;
+            case "OffsetPosition":
+                controller.OffsetPosition.Expression = Expression.Create<MediaTime>(expression);
+                break;
+            case "AdjustTimeRange":
+                controller.AdjustTimeRange.Expression = Expression.Create<bool>(expression);
+                break;
+            case "Reverse":
+                controller.Reverse.Expression = Expression.Create<bool>(expression);
+                break;
+            case "Loop":
+                controller.Loop.Expression = Expression.Create<bool>(expression);
+                break;
+            case "HoldFirstFrame":
+                controller.HoldFirstFrame.Expression = Expression.Create<bool>(expression);
+                break;
+            case "HoldLastFrame":
+                controller.HoldLastFrame.Expression = Expression.Create<bool>(expression);
+                break;
+            case "FrameRate":
+                controller.FrameRate.Expression = Expression.Create<float>(expression);
+                break;
         }
     }
 
@@ -662,7 +758,13 @@ public sealed class ElementSplitSpeedTests
     [TestCase("HoldFirstFrame", "true", 1, 0, -2)]
     [TestCase("HoldLastFrame", "true", 3, 4)]
     [TestCase("FrameRate", "0.75", 1, 1.333)]
-    public void Split_ControllerExpression_ContinuesFromTheCut(string property, string expression, double cutAt, double position, double offset = 0)
+    public void Split_ControllerExpression_ContinuesFromTheCut(
+        string property,
+        string expression,
+        double cutAt,
+        double position,
+        double offset = 0
+    )
     {
         var controller = new DrawableTimeController
         {
@@ -707,11 +809,29 @@ public sealed class ElementSplitSpeedTests
         if (keyframed)
         {
             var animation = new KeyFrameAnimation<float>();
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 12f }, Easing = { Value = new LinearEasing() } });
-            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(3) }, Value = { Value = 5f }, Easing = { Value = new LinearEasing() } });
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.Zero },
+                    Value = { Value = 12f },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(3) },
+                    Value = { Value = 5f },
+                    Easing = { Value = new LinearEasing() },
+                }
+            );
             effect.FrameRate.SetKeyFrameAnimation(animation);
         }
-        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new RectShape { FilterEffect = { Value = effect } });
+        Element element = AddElement(
+            MediaTime.Zero,
+            MediaTime.FromSeconds(4),
+            new RectShape { FilterEffect = { Value = effect } }
+        );
         var rate = new Rational(30);
         MediaTime[] times = [.. Enumerable.Range(31, 89).Select(frame => MediaTime.FromFrames(frame, rate))];
         (MediaTime, bool)[] uncut = SteppedMotionSamples(times);
@@ -739,7 +859,10 @@ public sealed class ElementSplitSpeedTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(uncut, Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5) }));
+            Assert.That(
+                uncut,
+                Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5) })
+            );
             Assert.That(HeldVideoPositions(times), Is.EqualTo(uncut));
         });
     }
@@ -757,7 +880,10 @@ public sealed class ElementSplitSpeedTests
         AddElement(MediaTime.Zero, MediaTime.FromSeconds(10), video, controller);
 
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        var controlled = compositor.EvaluateGraphics(MediaTime.FromSeconds(1.1)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var controlled = compositor
+            .EvaluateGraphics(MediaTime.FromSeconds(1.1))
+            .Objects.OfType<DrawableTimeController.Resource>()
+            .Single();
         var target = (SourceVideo.Resource)controlled.Target!;
         FilterEffectInputSample sample = ((SteppedMotion.Resource)target.FilterEffect!).Sample!;
         var held = (SourceVideo.Resource)sample.Resource!;
@@ -776,7 +902,15 @@ public sealed class ElementSplitSpeedTests
         var follower = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
         var anchored = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
         var decorated = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
-        var group = new DrawableGroup { Children = { follower, anchored, new DrawableDecorator { Children = { decorated } } } };
+        var group = new DrawableGroup
+        {
+            Children =
+            {
+                follower,
+                anchored,
+                new DrawableDecorator { Children = { decorated } },
+            },
+        };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
         anchored.IsTimeAnchor.Value = true;
         anchored.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4));
@@ -789,34 +923,44 @@ public sealed class ElementSplitSpeedTests
             Assert.That(GridOffset(back.Children[0]), Is.EqualTo(MediaTime.FromSeconds(1.1)));
             Assert.That(back.Children[1].Start, Is.EqualTo(MediaTime.Zero));
             Assert.That(GridOffset(back.Children[1]), Is.EqualTo(MediaTime.Zero));
-            Assert.That(GridOffset(((DrawableDecorator)back.Children[2]).Children[0]), Is.EqualTo(MediaTime.FromSeconds(1.1)));
+            Assert.That(
+                GridOffset(((DrawableDecorator)back.Children[2]).Children[0]),
+                Is.EqualTo(MediaTime.FromSeconds(1.1))
+            );
         });
 
-        static MediaTime GridOffset(Drawable drawable) => ((SteppedMotion)drawable.FilterEffect.Value!).GridOffset.Value;
+        static MediaTime GridOffset(Drawable drawable) =>
+            ((SteppedMotion)drawable.FilterEffect.Value!).GridOffset.Value;
     }
 
     // The source time of the video sample that Stepped Motion holds at each of the times.
     private MediaTime[] HeldVideoPositions(MediaTime[] times)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            var video = (Drawable.Resource)compositor.EvaluateGraphics(time).Objects.Single();
-            var held = (SourceVideo.Resource)((SteppedMotion.Resource)video.FilterEffect!).Sample!.Resource!;
-            return held.RequestedPosition + held.OffsetPosition;
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                var video = (Drawable.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+                var held = (SourceVideo.Resource)((SteppedMotion.Resource)video.FilterEffect!).Sample!.Resource!;
+                return held.RequestedPosition + held.OffsetPosition;
+            }),
+        ];
     }
 
     // The time the Stepped Motion of the clip playing at each of the times holds, and whether it shows its content.
     private (MediaTime Time, bool Visible)[] SteppedMotionSamples(MediaTime[] times)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            var shape = (Drawable.Resource)compositor.EvaluateGraphics(time).Objects.Single();
-            FilterEffectInputSample sample = ((SteppedMotion.Resource)shape.FilterEffect!).Sample!;
-            return (sample.Time, sample.IsVisible);
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                var shape = (Drawable.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+                FilterEffectInputSample sample = ((SteppedMotion.Resource)shape.FilterEffect!).Sample!;
+                return (sample.Time, sample.IsVisible);
+            }),
+        ];
     }
 
     // The back piece's controller counts frames where the uncut clip's did, stored or expression rate, forward or reversed (#3894).
@@ -825,16 +969,26 @@ public sealed class ElementSplitSpeedTests
     [TestCase(false, "10", 31, false)]
     [TestCase(true, "10", 31, false)]
     [TestCase(false, "10", 31, true)]
-    public void Split_ControllerFrameRate_ShowsTheFramesTheUncutClipShowed(bool expression, string frameRate, int cutFrame, bool reverse)
+    public void Split_ControllerFrameRate_ShowsTheFramesTheUncutClipShowed(
+        bool expression,
+        string frameRate,
+        int cutFrame,
+        bool reverse
+    )
     {
         var controller = new DrawableTimeController { Speed = { Value = 200f }, Reverse = { Value = reverse } };
-        if (expression) controller.FrameRate.Expression = Expression.Create<float>(frameRate);
-        else controller.FrameRate.Value = float.Parse(frameRate, System.Globalization.CultureInfo.InvariantCulture);
+        if (expression)
+            controller.FrameRate.Expression = Expression.Create<float>(frameRate);
+        else
+            controller.FrameRate.Value = float.Parse(frameRate, System.Globalization.CultureInfo.InvariantCulture);
         Element element = AddVideoUnder(controller);
         var rate = new Rational(30);
         // Played in reverse at 200%, the 4 s clip reaches the video's start at 2 s, past which the uncut clip reads the end.
         int end = reverse ? 60 : 120;
-        MediaTime[] times = [.. Enumerable.Range(cutFrame, end - cutFrame).Select(frame => MediaTime.FromFrames(frame, rate))];
+        MediaTime[] times =
+        [
+            .. Enumerable.Range(cutFrame, end - cutFrame).Select(frame => MediaTime.FromFrames(frame, rate)),
+        ];
         double[] uncut = ComposedPositions(times);
 
         _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
@@ -846,46 +1000,63 @@ public sealed class ElementSplitSpeedTests
     [Test]
     public void ControllerFrameRate_OnAnUnsplitClipShiftedBack_KeepsTodaysFrames()
     {
-        AddVideoUnder(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-2) }, FrameRate = { Value = 2f } });
+        AddVideoUnder(
+            new DrawableTimeController
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(-2) },
+                FrameRate = { Value = 2f },
+            }
+        );
 
-        Assert.That(ComposedPositions([MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(2.6)]), Is.EqualTo(new[] { 59, 0.5 }).Within(1e-6));
+        Assert.That(
+            ComposedPositions([MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(2.6)]),
+            Is.EqualTo(new[] { 59, 0.5 }).Within(1e-6)
+        );
     }
 
     // The source position, in seconds, that the clip playing at each of the times shows.
     private double[] ComposedPositions(MediaTime[] times)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            var video = AsVideo(compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single());
-            return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                var video = AsVideo(compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single());
+                return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
+            }),
+        ];
     }
 
     // The source position that the video of the active element shows at each of the times.
     private double[] VideoPositions(MediaTime[] times, Func<SourceVideo, bool>? select = null)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            var root = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single();
-            SourceVideo.Resource video = select is null
-                ? SingleResource<SourceVideo.Resource>(root)
-                : Descendants(root).OfType<SourceVideo.Resource>()
-                    .Single(item => select(item.GetOriginal()!));
-            return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single();
+                SourceVideo.Resource video = select is null
+                    ? SingleResource<SourceVideo.Resource>(root)
+                    : Descendants(root).OfType<SourceVideo.Resource>().Single(item => select(item.GetOriginal()!));
+                return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
+            }),
+        ];
     }
 
     // The width the shape beside the video has at each of the times.
     private float[] ShapeWidths(MediaTime[] times)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            var root = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single();
-            return SingleResource<RectShape.Resource>(root).Width;
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single();
+                return SingleResource<RectShape.Resource>(root).Width;
+            }),
+        ];
     }
 
     // The outer controller plays second 1 at 200%, and so the inner one reads its expression at second 2, not at second 1.
@@ -910,13 +1081,21 @@ public sealed class ElementSplitSpeedTests
         var provider = new SourceSound { OffsetPosition = { Value = MediaTime.FromSeconds(1) } };
         AddElement(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1), provider);
         var controller = new DrawableTimeController { Speed = { Value = 200f } };
-        controller.OffsetPosition.Expression = new ReferenceExpression<MediaTime>(provider.Id.Value, nameof(SourceSound.OffsetPosition));
+        controller.OffsetPosition.Expression = new ReferenceExpression<MediaTime>(
+            provider.Id.Value,
+            nameof(SourceSound.OffsetPosition)
+        );
         Element element = AddVideoUnder(controller);
         MediaTime later = MediaTime.FromSeconds(3.5);
         MediaTime uncut = ComposedPosition(later);
 
-        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(_harness.Scene, element,
-            [new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))], SilenceSplitMode.DeleteSilence, false);
+        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(
+            _harness.Scene,
+            element,
+            [new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))],
+            SilenceSplitMode.DeleteSilence,
+            false
+        );
 
         Assert.That(ComposedPosition(later).ToSeconds(), Is.EqualTo(uncut.ToSeconds()).Within(0.01));
     }
@@ -935,14 +1114,21 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.That(PlaybackPosition(BackObject<SourceVideo>(back), back.Range.Start).ToSeconds(), Is.EqualTo(0.5).Within(0.01));
+        Assert.That(
+            PlaybackPosition(BackObject<SourceVideo>(back), back.Range.Start).ToSeconds(),
+            Is.EqualTo(0.5).Within(0.01)
+        );
     }
 
     // A child anchored in time keeps its own clock through the cut, so nothing moves it, at any speed.
     [Test]
     public void Split_AnchoredChildWithASpeedExpression_KeepsItsOffset()
     {
-        var child = new SourceSound { IsTimeAnchor = { Value = true }, TimeRange = { Value = TimeRange.FromSeconds(2, 4) } };
+        var child = new SourceSound
+        {
+            IsTimeAnchor = { Value = true },
+            TimeRange = { Value = TimeRange.FromSeconds(2, 4) },
+        };
         child.Speed.Expression = Expression.Create<float>("200");
         var group = new SoundGroup();
         group.Children.Add(child);
@@ -959,16 +1145,10 @@ public sealed class ElementSplitSpeedTests
     {
         var video = new SourceVideo();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 100 },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(0.25) },
-            Value = { Value = 200 },
-        });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.25) }, Value = { Value = 200 } }
+        );
         video.Speed.SetKeyFrameAnimation(animation);
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
         element.Objects.Add(new DrawableTimeController { Speed = { Value = 50f } });
@@ -977,8 +1157,10 @@ public sealed class ElementSplitSpeedTests
 
         Element back = _harness.Scene.Children.Single(child => child != element);
         IList<IKeyFrame> keys = BackObject<SourceVideo>(back).Speed.GetKeyFrameAnimation()!.KeyFrames;
-        Assert.That(keys.Select(key => key.KeyTime.Value),
-            Is.EqualTo(new[] { MediaTime.FromSeconds(-0.5), MediaTime.FromSeconds(-0.25) }));
+        Assert.That(
+            keys.Select(key => key.KeyTime.Value),
+            Is.EqualTo(new[] { MediaTime.FromSeconds(-0.5), MediaTime.FromSeconds(-0.25) })
+        );
     }
 
     [Test]
@@ -993,23 +1175,21 @@ public sealed class ElementSplitSpeedTests
         Element back = _harness.Scene.Children.Single(child => child != element);
         Assert.Multiple(() =>
         {
-            Assert.That(BackObject<SourceSound>(back).OffsetPosition.Value,
-                Is.EqualTo(MediaTime.FromSeconds(2)));
-            Assert.That(BackObject<SourceVideo>(back).OffsetPosition.Value,
-                Is.EqualTo(MediaTime.FromSeconds(0.5)));
+            Assert.That(BackObject<SourceSound>(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(BackObject<SourceVideo>(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
         });
     }
 
-    private static SourceVideo CreateGroupedVideo(float speed = 100f, double offset = 0)
-        => new()
+    private static SourceVideo CreateGroupedVideo(float speed = 100f, double offset = 0) =>
+        new()
         {
             Source = { Value = TrimTestMedia.CreateVideoSource(60) },
             Speed = { Value = speed },
             OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
         };
 
-    private static ParticleEmitter CreateEmitter(MediaTime prewarm)
-        => new()
+    private static ParticleEmitter CreateEmitter(MediaTime prewarm) =>
+        new()
         {
             Seed = { Value = 2112 },
             EmissionRate = { Value = 60f },
@@ -1017,20 +1197,27 @@ public sealed class ElementSplitSpeedTests
             PrewarmDuration = { Value = prewarm },
         };
 
-    private static MediaTime[] FramesFrom(MediaTime start, int firstFrame, int endFrame, Rational rate)
-        => [.. Enumerable.Range(firstFrame, endFrame - firstFrame)
-            .Select(frame => start + MediaTime.FromFrames(frame, rate))];
+    private static MediaTime[] FramesFrom(MediaTime start, int firstFrame, int endFrame, Rational rate) =>
+        [
+            .. Enumerable
+                .Range(firstFrame, endFrame - firstFrame)
+                .Select(frame => start + MediaTime.FromFrames(frame, rate)),
+        ];
 
     private int[] ParticleCounts(MediaTime[] times)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            CompositionFrame frame = compositor.EvaluateGraphics(time);
-            ParticleEmitter.Resource emitter = SingleResource<ParticleEmitter.Resource>(
-                frame.Objects.OfType<Drawable.Resource>().Single());
-            return emitter.GetAliveParticles().Length;
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                CompositionFrame frame = compositor.EvaluateGraphics(time);
+                ParticleEmitter.Resource emitter = SingleResource<ParticleEmitter.Resource>(
+                    frame.Objects.OfType<Drawable.Resource>().Single()
+                );
+                return emitter.GetAliveParticles().Length;
+            }),
+        ];
     }
 
     private int SampledParticleCount(MediaTime time)
@@ -1072,39 +1259,50 @@ public sealed class ElementSplitSpeedTests
 
     private static SceneDrawable.Resource BrushScene(CompositionFrame frame)
     {
-        DrawableBrush.Resource brush = SingleResource<DrawableBrush.Resource>(frame.Objects.OfType<Drawable.Resource>().Single());
+        DrawableBrush.Resource brush = SingleResource<DrawableBrush.Resource>(
+            frame.Objects.OfType<Drawable.Resource>().Single()
+        );
         return (SceneDrawable.Resource)brush.Drawable!;
     }
 
     private double[] SceneFrameStarts(MediaTime[] times, bool inBrush)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            CompositionFrame frame = compositor.EvaluateGraphics(time);
-            SceneDrawable.Resource scene = inBrush
-                ? BrushScene(frame)
-                : SingleResource<SceneDrawable.Resource>(frame.Objects.OfType<Drawable.Resource>().Single());
-            return scene.Frame!.Value.Time.Start.ToSeconds();
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                CompositionFrame frame = compositor.EvaluateGraphics(time);
+                SceneDrawable.Resource scene = inBrush
+                    ? BrushScene(frame)
+                    : SingleResource<SceneDrawable.Resource>(frame.Objects.OfType<Drawable.Resource>().Single());
+                return scene.Frame!.Value.Time.Start.ToSeconds();
+            }),
+        ];
     }
 
     private (double Time, bool HasObjects)[] SceneFrames(MediaTime[] times)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            CompositionFrame frame = compositor.EvaluateGraphics(time);
-            SceneDrawable.Resource scene = SingleResource<SceneDrawable.Resource>(
-                frame.Objects.OfType<Drawable.Resource>().Single());
-            CompositionFrame? shown = scene.Frame;
-            return (shown is { } present ? present.Time.Start.ToSeconds() : double.NaN,
-                shown is { } inner && inner.Objects.Length > 0);
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                CompositionFrame frame = compositor.EvaluateGraphics(time);
+                SceneDrawable.Resource scene = SingleResource<SceneDrawable.Resource>(
+                    frame.Objects.OfType<Drawable.Resource>().Single()
+                );
+                CompositionFrame? shown = scene.Frame;
+                return (
+                    shown is { } present ? present.Time.Start.ToSeconds() : double.NaN,
+                    shown is { } inner && inner.Objects.Length > 0
+                );
+            }),
+        ];
     }
 
-    private static T SingleResource<T>(EngineObject.Resource resource) where T : EngineObject.Resource
-        => Descendants(resource).OfType<T>().Single();
+    private static T SingleResource<T>(EngineObject.Resource resource)
+        where T : EngineObject.Resource => Descendants(resource).OfType<T>().Single();
 
     private static IEnumerable<EngineObject.Resource> Descendants(EngineObject.Resource resource)
     {
@@ -1117,13 +1315,13 @@ public sealed class ElementSplitSpeedTests
                 break;
             case DrawableGroup.Resource group:
                 foreach (Drawable.Resource item in group.Children)
-                    foreach (EngineObject.Resource child in Descendants(item))
-                        yield return child;
+                foreach (EngineObject.Resource child in Descendants(item))
+                    yield return child;
                 break;
             case DrawableDecorator.Resource decorator:
                 foreach (Drawable.Resource item in decorator.Children)
-                    foreach (EngineObject.Resource child in Descendants(item))
-                        yield return child;
+                foreach (EngineObject.Resource child in Descendants(item))
+                    yield return child;
                 break;
             case Shape.Resource shape when shape.Fill is { } fill:
                 foreach (EngineObject.Resource child in Descendants(fill))
@@ -1140,12 +1338,13 @@ public sealed class ElementSplitSpeedTests
         }
     }
 
-    private static SourceVideo ChildVideo(Drawable container) => container switch
-    {
-        DrawableGroup group => (SourceVideo)group.Children.Single(),
-        DrawableDecorator decorator => (SourceVideo)decorator.Children.Single(),
-        _ => throw new InvalidOperationException($"Unexpected container {container.GetType().Name}."),
-    };
+    private static SourceVideo ChildVideo(Drawable container) =>
+        container switch
+        {
+            DrawableGroup group => (SourceVideo)group.Children.Single(),
+            DrawableDecorator decorator => (SourceVideo)decorator.Children.Single(),
+            _ => throw new InvalidOperationException($"Unexpected container {container.GetType().Name}."),
+        };
 
     private void PutSceneInAProject()
     {
@@ -1157,8 +1356,8 @@ public sealed class ElementSplitSpeedTests
     private static SourceVideo BackVideo(Element back)
     {
         Drawable container = back.Objects.OfType<DrawableGroup>().SingleOrDefault()
-                             ?? (Drawable?)back.Objects.OfType<DrawableDecorator>().SingleOrDefault()
-                             ?? throw new InvalidOperationException("No grouped drawable.");
+            ?? (Drawable?)back.Objects.OfType<DrawableDecorator>().SingleOrDefault()
+            ?? throw new InvalidOperationException("No grouped drawable.");
         return ChildVideo(container);
     }
 
@@ -1172,16 +1371,16 @@ public sealed class ElementSplitSpeedTests
             ? new DrawableDecorator { Children = { video } }
             : new DrawableGroup { Children = { video } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), container);
-        MediaTime[] times = [.. new[] { 31, 45, 60, 90, 119 }
-            .Select(frame => MediaTime.FromFrames(frame, new Rational(30)))];
+        MediaTime[] times =
+        [
+            .. new[] { 31, 45, 60, 90, 119 }.Select(frame => MediaTime.FromFrames(frame, new Rational(30))),
+        ];
         double[] uncut = ComposedPositions(times);
 
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Element back = _harness.Scene.Children.Single(child => child != element);
-        Drawable backContainer = decorator
-            ? BackObject<DrawableDecorator>(back)
-            : BackObject<DrawableGroup>(back);
+        Drawable backContainer = decorator ? BackObject<DrawableDecorator>(back) : BackObject<DrawableGroup>(back);
         Assert.Multiple(() =>
         {
             Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
@@ -1298,14 +1497,12 @@ public sealed class ElementSplitSpeedTests
         var video = CreateGroupedVideo();
         var group = new DrawableGroup { Children = { video } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
-        element.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 200f },
-            FrameRate = { Value = 10f },
-        });
+        element.Objects.Add(new DrawableTimeController { Speed = { Value = 200f }, FrameRate = { Value = 10f } });
         var rate = new Rational(30);
-        MediaTime[] times = [.. new[] { 31, 32, 35, 40, 45, 60, 90, 119 }
-            .Select(frame => MediaTime.FromFrames(frame, rate))];
+        MediaTime[] times =
+        [
+            .. new[] { 31, 32, 35, 40, 45, 60, 90, 119 }.Select(frame => MediaTime.FromFrames(frame, rate)),
+        ];
         double[] uncut = ComposedPositions(times);
 
         _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
@@ -1359,14 +1556,20 @@ public sealed class ElementSplitSpeedTests
         var backEmitter = (ParticleEmitter)backGroup.Children.Single();
         int[] after = ParticleCounts(times);
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        var controller = (DrawableTimeController.Resource)compositor.EvaluateGraphics(MediaTime.FromFrames(31, rate))
-            .Objects.OfType<Drawable.Resource>().Single();
+        var controller = (DrawableTimeController.Resource)
+            compositor.EvaluateGraphics(MediaTime.FromFrames(31, rate)).Objects.OfType<Drawable.Resource>().Single();
         var target = (DrawableGroup.Resource)controller.Target!;
         Assert.Multiple(() =>
         {
             Assert.That(BackObject<DrawableTimeController>(back).GridOffset.Value, Is.GreaterThan(MediaTime.Zero));
-            Assert.That(target.Children.OfType<SourceVideo.Resource>().Single().RequireOriginal(), Is.SameAs(backVideo));
-            Assert.That(target.Children.OfType<ParticleEmitter.Resource>().Single().RequireOriginal(), Is.SameAs(backEmitter));
+            Assert.That(
+                target.Children.OfType<SourceVideo.Resource>().Single().RequireOriginal(),
+                Is.SameAs(backVideo)
+            );
+            Assert.That(
+                target.Children.OfType<ParticleEmitter.Resource>().Single().RequireOriginal(),
+                Is.SameAs(backEmitter)
+            );
             Assert.That(steady, Is.GreaterThan(0));
             Assert.That(after, Is.All.GreaterThanOrEqualTo(steady));
         });
@@ -1478,11 +1681,13 @@ public sealed class ElementSplitSpeedTests
         var emitter = CreateEmitter(MediaTime.FromSeconds(3));
         var group = new DrawableGroup { Children = { CreateGroupedVideo(), emitter } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
-        element.Objects.Add(new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(-2) },
-            FrameRate = { Value = 4f },
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(-2) },
+                FrameRate = { Value = 4f },
+            }
+        );
         var rate = new Rational(30);
         MediaTime[] times = FramesFrom(MediaTime.Zero, 0, 120, rate);
 
@@ -1658,8 +1863,11 @@ public sealed class ElementSplitSpeedTests
             foreach (MediaTime time in times)
             {
                 SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
-                Assert.That(scene.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(atStart).Within(1e-4),
-                    $"At {time.ToSeconds()}s.");
+                Assert.That(
+                    scene.Frame!.Value.Time.Start.ToSeconds(),
+                    Is.EqualTo(atStart).Within(1e-4),
+                    $"At {time.ToSeconds()}s."
+                );
             }
         });
     }
@@ -1685,8 +1893,11 @@ public sealed class ElementSplitSpeedTests
             foreach (MediaTime time in times)
             {
                 SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
-                Assert.That(scene.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(offset.ToSeconds()).Within(1e-4),
-                    $"At {time.ToSeconds()}s.");
+                Assert.That(
+                    scene.Frame!.Value.Time.Start.ToSeconds(),
+                    Is.EqualTo(offset.ToSeconds()).Within(1e-4),
+                    $"At {time.ToSeconds()}s."
+                );
                 Assert.That(scene.Frame!.Value.Objects, Is.Not.Empty, $"At {time.ToSeconds()}s.");
             }
         });
@@ -1695,7 +1906,9 @@ public sealed class ElementSplitSpeedTests
     // An expression gives an offset that already counts from the cut, or one that depends on the time it is read at.
     [TestCase("TimeSpan.FromSeconds(Start)")]
     [TestCase("TimeSpan.FromSeconds(Time + 2 * Start)")]
-    public void Split_BrushSceneWithAnExpressionThatCountsFromTheCut_ShowsTheFramesTheUncutElementShowed(string expression)
+    public void Split_BrushSceneWithAnExpressionThatCountsFromTheCut_ShowsTheFramesTheUncutElementShowed(
+        string expression
+    )
     {
         Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
         RectShape shape = CreateBrushShape(inner);
@@ -1789,8 +2002,8 @@ public sealed class ElementSplitSpeedTests
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
         element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
         MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
-        static SceneDrawable.Resource PresentedScene(CompositionFrame frame)
-            => SingleResource<SceneDrawable.Resource>(frame.Objects.OfType<DrawableTimeController.Resource>().Single());
+        static SceneDrawable.Resource PresentedScene(CompositionFrame frame) =>
+            SingleResource<SceneDrawable.Resource>(frame.Objects.OfType<DrawableTimeController.Resource>().Single());
         var uncut = ReadSceneFrames(times, PresentedScene);
 
         _service.Split(_harness.Scene, [element], cut);
@@ -1812,7 +2025,10 @@ public sealed class ElementSplitSpeedTests
         MediaTime cut = MediaTime.FromFrames(31, rate);
         var emitter = CreateEmitter(MediaTime.FromSeconds(3));
         _harness.AddElement(cut, MediaTime.FromSeconds(3), zIndex: 1).AddObject(emitter);
-        var presenter = new DrawablePresenter { FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } } };
+        var presenter = new DrawablePresenter
+        {
+            FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } },
+        };
         presenter.Target.Expression = Expression.CreateReference<Drawable>(emitter.Id.Value);
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), presenter);
         // Held at second 1, before the other element starts.
@@ -1820,7 +2036,10 @@ public sealed class ElementSplitSpeedTests
         int SampledCount()
         {
             using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-            var drawable = compositor.EvaluateGraphics(sampleTime).Objects.OfType<DrawablePresenter.Resource>().Single();
+            var drawable = compositor
+                .EvaluateGraphics(sampleTime)
+                .Objects.OfType<DrawablePresenter.Resource>()
+                .Single();
             var stepped = (SteppedMotion.Resource)drawable.FilterEffect!;
             return SingleResource<ParticleEmitter.Resource>(stepped.Sample!.Resource!).GetAliveParticles().Length;
         }
@@ -1859,7 +2078,8 @@ public sealed class ElementSplitSpeedTests
             var controller = frame.Objects.OfType<DrawableTimeController.Resource>().Single();
             var resources = Descendants(controller).ToArray();
             return inA3DContainer
-                ? (SceneDrawable.Resource)((DrawableObject3D.Resource)resources.OfType<Scene3D.Resource>().Single().Objects[0]).Children[0]
+                ? (SceneDrawable.Resource)
+                    ((DrawableObject3D.Resource)resources.OfType<Scene3D.Resource>().Single().Objects[0]).Children[0]
                 : (SceneDrawable.Resource)resources.OfType<ParticleEmitter.Resource>().Single().ParticleDrawable!;
         });
         Assert.That(shown.Drawn, Is.All.True);
@@ -1885,32 +2105,42 @@ public sealed class ElementSplitSpeedTests
     }
 
     private (double[] Starts, bool[] Drawn) ReadSceneFrames(
-        MediaTime[] times, Func<CompositionFrame, SceneDrawable.Resource> find)
+        MediaTime[] times,
+        Func<CompositionFrame, SceneDrawable.Resource> find
+    )
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
         CompositionFrame?[] frames = [.. times.Select(time => find(compositor.EvaluateGraphics(time)).Frame)];
-        return ([.. frames.Select(frame => frame?.Time.Start.ToSeconds() ?? double.NaN)],
-            [.. frames.Select(frame => frame is { Objects.Length: > 0 })]);
+        return (
+            [.. frames.Select(frame => frame?.Time.Start.ToSeconds() ?? double.NaN)],
+            [.. frames.Select(frame => frame is { Objects.Length: > 0 })]
+        );
     }
 
     // The counts of the emitter that the split element's controller shows, not of the other element's own.
     private int[] ShownParticleCounts(MediaTime[] times)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time =>
-        {
-            CompositionFrame frame = compositor.EvaluateGraphics(time);
-            ParticleEmitter.Resource emitter = SingleResource<ParticleEmitter.Resource>(
-                frame.Objects.OfType<DrawableTimeController.Resource>().Single());
-            return emitter.GetAliveParticles().Length;
-        })];
+        return
+        [
+            .. times.Select(time =>
+            {
+                CompositionFrame frame = compositor.EvaluateGraphics(time);
+                ParticleEmitter.Resource emitter = SingleResource<ParticleEmitter.Resource>(
+                    frame.Objects.OfType<DrawableTimeController.Resource>().Single()
+                );
+                return emitter.GetAliveParticles().Length;
+            }),
+        ];
     }
 
     // An inner controller that counts from its target's start shows another element's content on that element's clock,
     // which the cut did not move. One that counts from its own start counts from the back piece's.
     [TestCase(true)]
     [TestCase(false)]
-    public void Split_NestedControllerOfAnotherElementsEmitter_ShowsTheParticlesTheUncutElementShowed(bool adjustTimeRange)
+    public void Split_NestedControllerOfAnotherElementsEmitter_ShowsTheParticlesTheUncutElementShowed(
+        bool adjustTimeRange
+    )
     {
         PutSceneInAProject();
         var rate = new Rational(30);
@@ -1981,8 +2211,11 @@ public sealed class ElementSplitSpeedTests
             foreach (MediaTime time in times)
             {
                 SceneDrawable.Resource resource = BrushScene(compositor.EvaluateGraphics(time));
-                Assert.That(resource.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(sampled).Within(1e-4),
-                    $"At {time.ToSeconds()}s.");
+                Assert.That(
+                    resource.Frame!.Value.Time.Start.ToSeconds(),
+                    Is.EqualTo(sampled).Within(1e-4),
+                    $"At {time.ToSeconds()}s."
+                );
                 Assert.That(resource.Frame!.Value.Objects, Is.Empty, $"At {time.ToSeconds()}s.");
             }
         });
@@ -2019,7 +2252,11 @@ public sealed class ElementSplitSpeedTests
         var rate = new Rational(30);
         AssertSplitKeepsSceneFrames(
             static scene => new DrawableGroup { Children = { scene } },
-            MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+            MediaTime.FromFrames(-31, rate),
+            4f,
+            31,
+            rate
+        );
     }
 
     [Test]
@@ -2028,7 +2265,11 @@ public sealed class ElementSplitSpeedTests
         var rate = new Rational(30);
         AssertSplitKeepsSceneFrames(
             static scene => new DrawableGroup { Children = { new DrawableDecorator { Children = { scene } } } },
-            MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+            MediaTime.FromFrames(-31, rate),
+            4f,
+            31,
+            rate
+        );
     }
 
     [Test]
@@ -2039,7 +2280,12 @@ public sealed class ElementSplitSpeedTests
     }
 
     private void AssertSplitKeepsSceneFrames(
-        Func<SceneDrawable, EngineObject> arrange, MediaTime offset, float frameRate, int cutFrame, Rational rate)
+        Func<SceneDrawable, EngineObject> arrange,
+        MediaTime offset,
+        float frameRate,
+        int cutFrame,
+        Rational rate
+    )
     {
         Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
         var scene = new SceneDrawable { OffsetPosition = { Value = offset } };
@@ -2061,11 +2307,13 @@ public sealed class ElementSplitSpeedTests
         RectShape shape = CreateBrushShape(inner);
         var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
-        element.Objects.Add(new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(-2) },
-            FrameRate = { Value = 4f },
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(-2) },
+                FrameRate = { Value = 4f },
+            }
+        );
         var rate = new Rational(30);
         MediaTime[] times = FramesFrom(MediaTime.Zero, 0, 120, rate);
 
@@ -2097,8 +2345,14 @@ public sealed class ElementSplitSpeedTests
         var backChildren = (DrawableGroup)back.Objects.OfType<DrawableGroup>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That(((SourceVideo)backChildren.Children[0]).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
-            Assert.That(((SourceVideo)backChildren.Children[1]).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
+            Assert.That(
+                ((SourceVideo)backChildren.Children[0]).OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(2))
+            );
+            Assert.That(
+                ((SourceVideo)backChildren.Children[1]).OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(0.5))
+            );
         });
     }
 
@@ -2119,12 +2373,22 @@ public sealed class ElementSplitSpeedTests
         var backChildren = (DrawableGroup)back.Objects.OfType<DrawableGroup>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That(((SourceVideo)backChildren.Children[0]).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
-            Assert.That(((SourceVideo)backChildren.Children[0]).TimeRange.Value,
-                Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4))));
-            Assert.That(((SourceVideo)backChildren.Children[1]).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
-            Assert.That(((SourceVideo)backChildren.Children[1]).TimeRange.Value,
-                Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3))));
+            Assert.That(
+                ((SourceVideo)backChildren.Children[0]).OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(1))
+            );
+            Assert.That(
+                ((SourceVideo)backChildren.Children[0]).TimeRange.Value,
+                Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4)))
+            );
+            Assert.That(
+                ((SourceVideo)backChildren.Children[1]).OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(1))
+            );
+            Assert.That(
+                ((SourceVideo)backChildren.Children[1]).TimeRange.Value,
+                Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3)))
+            );
         });
     }
 
@@ -2190,8 +2454,10 @@ public sealed class ElementSplitSpeedTests
         Assert.Multiple(() =>
         {
             Assert.That(BackVideo(second).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
-            Assert.That(ComposedPositions([MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(3.5)]),
-                Is.EqualTo(new[] { 5.0, 7.0 }).Within(1e-6));
+            Assert.That(
+                ComposedPositions([MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(3.5)]),
+                Is.EqualTo(new[] { 5.0, 7.0 }).Within(1e-6)
+            );
         });
     }
 
@@ -2205,8 +2471,10 @@ public sealed class ElementSplitSpeedTests
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
         element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
         var rate = new Rational(30);
-        MediaTime[] times = [.. Enumerable.Range(cutFrame, 120 - cutFrame)
-            .Select(frame => MediaTime.FromFrames(frame, rate))];
+        MediaTime[] times =
+        [
+            .. Enumerable.Range(cutFrame, 120 - cutFrame).Select(frame => MediaTime.FromFrames(frame, rate)),
+        ];
         double[] uncut = ComposedPositions(times);
 
         _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
@@ -2227,11 +2495,13 @@ public sealed class ElementSplitSpeedTests
     {
         var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
-            Speed = { Value = speed },
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+                Speed = { Value = speed },
+            }
+        );
         var rate = new Rational(30);
         MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
         double[] uncut = VideoPositions(times);
@@ -2246,7 +2516,11 @@ public sealed class ElementSplitSpeedTests
         {
             Assert.That(after, Is.EqualTo(uncut).Within(1e-6));
             if (cutFrame == 15)
-                Assert.That(after[startIndex], Is.EqualTo(0).Within(1e-6), "The first frame shows the start, not the end of the file.");
+                Assert.That(
+                    after[startIndex],
+                    Is.EqualTo(0).Within(1e-6),
+                    "The first frame shows the start, not the end of the file."
+                );
         });
     }
 
@@ -2273,7 +2547,10 @@ public sealed class ElementSplitSpeedTests
     [TestCase(50f, 1.0, 15)]
     [TestCase(50f, -1.0, 15)]
     public void Split_GroupedVideoWithOwnSpeedAndOffsetUnderANegativeOffsetController_ContinuesFromTheCut(
-        float speed, double offset, int cutFrame)
+        float speed,
+        double offset,
+        int cutFrame
+    )
     {
         PutSceneInAProject();
         var group = new DrawableGroup { Children = { CreateGroupedVideo(speed, offset) } };
@@ -2314,11 +2591,13 @@ public sealed class ElementSplitSpeedTests
     {
         var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
-            FrameRate = { Value = 4f },
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+                FrameRate = { Value = 4f },
+            }
+        );
         var rate = new Rational(30);
         MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
         double[] uncut = VideoPositions(times);
@@ -2384,7 +2663,9 @@ public sealed class ElementSplitSpeedTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public void Split_NestedControllersWithDifferentNegativeOffsetsAndFrameRate_ContinueFromTheCut(bool frameRateOnOuter)
+    public void Split_NestedControllersWithDifferentNegativeOffsetsAndFrameRate_ContinueFromTheCut(
+        bool frameRateOnOuter
+    )
     {
         var inner = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-0.5) } };
         var outer = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
@@ -2402,7 +2683,9 @@ public sealed class ElementSplitSpeedTests
     [TestCase(15, 45)]
     [TestCase(45, 75)]
     public void Split_NestedControllersBothWithNegativeOffsets_BackPieceAgainContinuesFromTheCut(
-        int firstCutFrame, int secondCutFrame)
+        int firstCutFrame,
+        int secondCutFrame
+    )
     {
         var inner = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
         var outer = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
@@ -2447,8 +2730,12 @@ public sealed class ElementSplitSpeedTests
         double[] uncut = VideoPositions(times);
 
         new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(
-            _harness.Scene, element, [new TimeRange(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(1))],
-            SilenceSplitMode.DeleteSilence, false);
+            _harness.Scene,
+            element,
+            [new TimeRange(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(1))],
+            SilenceSplitMode.DeleteSilence,
+            false
+        );
 
         Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
     }
@@ -2541,18 +2828,22 @@ public sealed class ElementSplitSpeedTests
         var video = CreateGroupedVideo();
         var shape = new RectShape();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 10f },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(4) },
-            Value = { Value = 410f },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 10f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(4) },
+                Value = { Value = 410f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         var group = new DrawableGroup { Children = { video, shape } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
@@ -2644,14 +2935,15 @@ public sealed class ElementSplitSpeedTests
     {
         var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
-            HoldFirstFrame = { Value = true },
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+                HoldFirstFrame = { Value = true },
+            }
+        );
         var rate = new Rational(30);
-        MediaTime[] times = [.. FramesFrom(MediaTime.Zero, 45, 120, rate)
-            .Where((time, index) => index % 15 == 0)];
+        MediaTime[] times = [.. FramesFrom(MediaTime.Zero, 45, 120, rate).Where((time, index) => index % 15 == 0)];
         double[] expected = [0.5, 0.5, 0.5, 1.0, 1.5];
 
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.5));
@@ -2669,11 +2961,13 @@ public sealed class ElementSplitSpeedTests
     {
         var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
-            Loop = { Value = true },
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+                Loop = { Value = true },
+            }
+        );
         var rate = new Rational(30);
         int[] frames = [45, 60, 72, 75, 78, 90, 117];
         MediaTime[] times = [.. frames.Select(frame => MediaTime.FromFrames(frame, rate))];
@@ -2758,7 +3052,8 @@ public sealed partial class ContractOnlySound : Sound, ITimeMappedSource
 {
     public ContractOnlySound() => ScanProperties<ContractOnlySound>();
 
-    MediaTime? ITimeMappedSource.GetSourceDuration(Beutl.Media.Decoding.DecoderRegistry? decoders) => MediaTime.FromSeconds(10);
+    MediaTime? ITimeMappedSource.GetSourceDuration(Beutl.Media.Decoding.DecoderRegistry? decoders) =>
+        MediaTime.FromSeconds(10);
 
     public partial class Resource
     {

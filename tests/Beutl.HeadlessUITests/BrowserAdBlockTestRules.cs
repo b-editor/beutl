@@ -16,7 +16,18 @@ internal static class BrowserAdBlockTestRules
     internal static async Task SeedCacheAsync(string path, string[] urls, string text, DateTimeOffset updatedAt)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { Version = 1, Urls = urls, UpdatedAt = updatedAt, Text = text }));
+        await File.WriteAllTextAsync(
+            path,
+            JsonSerializer.Serialize(
+                new
+                {
+                    Version = 1,
+                    Urls = urls,
+                    UpdatedAt = updatedAt,
+                    Text = text,
+                }
+            )
+        );
     }
 
     internal sealed class FrozenTimeProvider : TimeProvider
@@ -29,7 +40,11 @@ internal static class BrowserAdBlockTestRules
     {
         internal string Response = "[Adblock Plus 2.0]\n||ads.example.test^";
         internal int Requests;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Requests++;
             string text = respond?.Invoke(request.RequestUri!) ?? Response;

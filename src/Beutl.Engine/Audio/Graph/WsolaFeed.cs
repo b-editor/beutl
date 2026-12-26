@@ -35,8 +35,7 @@ internal sealed class WsolaFeed(int sampleRate, int channels, Func<MediaTime, Me
     // that has already released its last window cannot take more.
     public bool InvalidatesReadAhead(long? inputEnd)
     {
-        bool endShrank = inputEnd is { } end
-            && (InputEnd is { } previous ? end < previous : Stream.Position > end);
+        bool endShrank = inputEnd is { } end && (InputEnd is { } previous ? end < previous : Stream.Position > end);
         bool reopened = IsFlushed && InputEnd is { } old && (inputEnd is null || inputEnd > old);
         return IsDraining || endShrank || reopened;
     }

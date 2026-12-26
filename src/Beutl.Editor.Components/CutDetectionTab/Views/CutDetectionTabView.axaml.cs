@@ -11,9 +11,11 @@ namespace Beutl.Editor.Components.CutDetectionTab.Views;
 
 public partial class CutDetectionTabView : AnalysisTabView
 {
-    public CutDetectionTabView() : this(NativeScrollInput.UsesGestureAxes) { }
+    public CutDetectionTabView()
+        : this(NativeScrollInput.UsesGestureAxes) { }
 
-    internal CutDetectionTabView(Func<PointerWheelEventArgs, bool> usesGestureAxes) : base(usesGestureAxes)
+    internal CutDetectionTabView(Func<PointerWheelEventArgs, bool> usesGestureAxes)
+        : base(usesGestureAxes)
     {
         InitializeComponent();
         InitializeCommon();
@@ -29,14 +31,25 @@ public partial class CutDetectionTabView : AnalysisTabView
             return;
         }
 
-        Preview.SetData(model.Frames, model.ClipRange, model.PreviewRange, model.Candidates,
-            (double)(model.Threshold.Value ?? 0.3m));
+        Preview.SetData(
+            model.Frames,
+            model.ClipRange,
+            model.PreviewRange,
+            model.Candidates,
+            (double)(model.Threshold.Value ?? 0.3m)
+        );
     }
 
-    private void OnPreviewScrollChanged(object? sender, RangeBaseValueChangedEventArgs e) => OnPreviewScrollChangedCore(e);
+    private void OnPreviewScrollChanged(object? sender, RangeBaseValueChangedEventArgs e) =>
+        OnPreviewScrollChangedCore(e);
+
     private void OnZoomInClick(object? sender, RoutedEventArgs e) => ZoomIn();
+
     private void OnZoomOutClick(object? sender, RoutedEventArgs e) => ZoomOut();
+
     private void OnResetZoomClick(object? sender, RoutedEventArgs e) => ResetZoom();
+
     private void OnRefreshClick(object? sender, RoutedEventArgs e) => RefreshAnalysis();
+
     private async void OnApplyClick(object? sender, RoutedEventArgs e) => await ApplyChangesAsync();
 }

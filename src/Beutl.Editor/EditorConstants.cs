@@ -27,12 +27,13 @@ public static class EditorConstants
 
     // A file kept for a project in folder under .beutl beside it, named after the project file with its extension, as a
     // folder can hold several projects, and the scenes there keep view states of their own.
-    internal static string GetProjectSidecarPath(string projectFile, string folder, string extension)
-        => Path.Combine(
+    internal static string GetProjectSidecarPath(string projectFile, string folder, string extension) =>
+        Path.Combine(
             Path.GetDirectoryName(projectFile) ?? string.Empty,
             BeutlFolder,
             folder,
-            Path.GetFileName(projectFile) + extension);
+            Path.GetFileName(projectFile) + extension
+        );
 
     // Returns the view-state folder path next to the file at uri without touching the filesystem.
     internal static string GetViewStateDirectoryPath(Uri uri)

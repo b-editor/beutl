@@ -8,22 +8,41 @@ public class DelegatingProxyStore(IProxyStore inner) : IProxyStore
 {
     public virtual string StoreRootPath => inner.StoreRootPath;
 
-    public virtual ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => inner.TryGet(source, preset, deinterlace);
+    public virtual ProxyEntry? TryGet(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace = default
+    ) => inner.TryGet(source, preset, deinterlace);
 
     public virtual IReadOnlyList<ProxyEntry> Enumerate() => inner.Enumerate();
 
     public virtual void Register(ProxyEntry entry) => inner.Register(entry);
 
-    public virtual bool TryTransition(ProxyFingerprint source, ProxyPreset preset, ProxyState newState, string? failureReason = null, VideoDeinterlaceOptions deinterlace = default)
-        => inner.TryTransition(source, preset, newState, failureReason, deinterlace);
+    public virtual bool TryTransition(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        ProxyState newState,
+        string? failureReason = null,
+        VideoDeinterlaceOptions deinterlace = default
+    ) => inner.TryTransition(source, preset, newState, failureReason, deinterlace);
 
-    public virtual bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => inner.Delete(source, preset, deinterlace);
+    public virtual bool Delete(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace = default
+    ) => inner.Delete(source, preset, deinterlace);
 
-    public virtual void Touch(ProxyFingerprint source, ProxyPreset preset, DateTime nowUtc, VideoDeinterlaceOptions deinterlace = default) => inner.Touch(source, preset, nowUtc, deinterlace);
+    public virtual void Touch(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        DateTime nowUtc,
+        VideoDeinterlaceOptions deinterlace = default
+    ) => inner.Touch(source, preset, nowUtc, deinterlace);
 
     public virtual long GetTotalBytes() => inner.GetTotalBytes();
 
-    public virtual long GetTotalBytes(IReadOnlySet<string> sourceAbsolutePaths) => inner.GetTotalBytes(sourceAbsolutePaths);
+    public virtual long GetTotalBytes(IReadOnlySet<string> sourceAbsolutePaths) =>
+        inner.GetTotalBytes(sourceAbsolutePaths);
 
     public virtual Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
 
@@ -41,22 +60,36 @@ public class StubProxyStore(string storeRootPath) : IProxyStore
 {
     public virtual string StoreRootPath => storeRootPath;
 
-    public virtual ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => null;
+    public virtual ProxyEntry? TryGet(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace = default
+    ) => null;
 
     public virtual IReadOnlyList<ProxyEntry> Enumerate() => [];
 
-    public virtual void Register(ProxyEntry entry)
-    {
-    }
+    public virtual void Register(ProxyEntry entry) { }
 
-    public virtual bool TryTransition(ProxyFingerprint source, ProxyPreset preset, ProxyState newState, string? failureReason = null, VideoDeinterlaceOptions deinterlace = default)
-        => false;
+    public virtual bool TryTransition(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        ProxyState newState,
+        string? failureReason = null,
+        VideoDeinterlaceOptions deinterlace = default
+    ) => false;
 
-    public virtual bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default) => false;
+    public virtual bool Delete(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace = default
+    ) => false;
 
-    public virtual void Touch(ProxyFingerprint source, ProxyPreset preset, DateTime nowUtc, VideoDeinterlaceOptions deinterlace = default)
-    {
-    }
+    public virtual void Touch(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        DateTime nowUtc,
+        VideoDeinterlaceOptions deinterlace = default
+    ) { }
 
     public virtual long GetTotalBytes() => 0;
 
@@ -86,8 +119,17 @@ public sealed class CountingStore(string root, int failuresBeforeSuccess) : Stub
 
     public void Seed(ProxyEntry entry) => LastRegistered = entry;
 
-    public override ProxyEntry? TryGet(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default)
-        => LastRegistered is { } entry && entry.Source == source && entry.Preset == preset && entry.Deinterlace == deinterlace.Normalize() ? entry : null;
+    public override ProxyEntry? TryGet(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace = default
+    ) =>
+        LastRegistered is { } entry
+        && entry.Source == source
+        && entry.Preset == preset
+        && entry.Deinterlace == deinterlace.Normalize()
+            ? entry
+            : null;
 
     public override void Register(ProxyEntry entry)
     {
@@ -103,7 +145,11 @@ public sealed class CountingStore(string root, int failuresBeforeSuccess) : Stub
         LastRegistered = entry;
     }
 
-    public override bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default)
+    public override bool Delete(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         if (TryGet(source, preset, deinterlace) is null)
             return false;
@@ -118,7 +164,11 @@ public sealed class CountingStore(string root, int failuresBeforeSuccess) : Stub
 // violation where the index entry is removed yet File.Delete could not remove the file.
 public sealed class RestoreFileOnDeleteStore(IProxyStore inner) : DelegatingProxyStore(inner)
 {
-    public override bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default)
+    public override bool Delete(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         ProxyEntry? entry = TryGet(source, preset, deinterlace);
         string? path = entry is null

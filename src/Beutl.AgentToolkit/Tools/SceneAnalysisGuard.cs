@@ -32,18 +32,24 @@ internal sealed class SceneAnalysisGuard : IDisposable
 
     public void Observe(Scene scene)
     {
-        if (_observed.Add(scene)) scene.Edited += OnEdited;
+        if (_observed.Add(scene))
+            scene.Edited += OnEdited;
     }
 
     public void ThrowIfEdited()
     {
-        if (Volatile.Read(ref _edited) != 0) throw Stale();
+        if (Volatile.Read(ref _edited) != 0)
+            throw Stale();
     }
 
     public void Check(Scene scene)
     {
-        if (!ReferenceEquals(scene, _scene) || !ReferenceEquals(_session.Root, scene)
-            || !ReferenceEquals(_session.History, _history) || _history.ChangeVersion != _version)
+        if (
+            !ReferenceEquals(scene, _scene)
+            || !ReferenceEquals(_session.Root, scene)
+            || !ReferenceEquals(_session.History, _history)
+            || _history.ChangeVersion != _version
+        )
         {
             throw Stale();
         }
@@ -55,12 +61,18 @@ internal sealed class SceneAnalysisGuard : IDisposable
 
     public void Dispose()
     {
-        foreach (Scene scene in _observed) scene.Edited -= OnEdited;
+        foreach (Scene scene in _observed)
+            scene.Edited -= OnEdited;
     }
 
     private void OnEdited(object? sender, EventArgs args) => Volatile.Write(ref _edited, 1);
 
-    private ReconcileException Stale()
-        => new(new ToolError(ErrorCode.StaleHandle, $"The scene changed during {_analysis}.",
-            Hint: $"Retry {_tool} on the current scene."));
+    private ReconcileException Stale() =>
+        new(
+            new ToolError(
+                ErrorCode.StaleHandle,
+                $"The scene changed during {_analysis}.",
+                Hint: $"Retry {_tool} on the current scene."
+            )
+        );
 }

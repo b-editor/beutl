@@ -75,17 +75,26 @@ public partial class PropertyConversionGoldenTests
         scene.Children.Add(first);
         scene.Children.Add(second);
         scene.Groups.Add([first.Id.Value, second.Id.Value]);
-        scene.Layers.Add(new TimelineLayer
-        {
-            ZIndex = { Value = 2 },
-            Color = { Value = Colors.Blue },
-            IsLocked = { Value = true },
-            IsAudioMuted = { Value = true },
-            IsVideoMuted = { Value = true },
-            IsSolo = { Value = true },
-            Name = { Value = "layer" },
-        });
-        scene.Markers.Add(new SceneMarker { Time = { Value = MediaTime.FromSeconds(3) }, Color = { Value = Colors.Green }, Note = { Value = "note" } });
+        scene.Layers.Add(
+            new TimelineLayer
+            {
+                ZIndex = { Value = 2 },
+                Color = { Value = Colors.Blue },
+                IsLocked = { Value = true },
+                IsAudioMuted = { Value = true },
+                IsVideoMuted = { Value = true },
+                IsSolo = { Value = true },
+                Name = { Value = "layer" },
+            }
+        );
+        scene.Markers.Add(
+            new SceneMarker
+            {
+                Time = { Value = MediaTime.FromSeconds(3) },
+                Color = { Value = Colors.Green },
+                Note = { Value = "note" },
+            }
+        );
         var holder = new TextBlock { Text = { Value = "Golden input" } };
         var input = new SceneInput { Name = { Value = "Title" } };
         input.PropertyNames.Add(nameof(TextBlock.Text));
@@ -94,8 +103,12 @@ public partial class PropertyConversionGoldenTests
 
         AssertGolden(CoreSerializer.SerializeToJsonObject(scene), "scene");
         AssertGolden(
-            CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }),
-            "scene-embedded");
+            CoreSerializer.SerializeToJsonObject(
+                scene,
+                new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+            ),
+            "scene-embedded"
+        );
     }
 
     [Test]
@@ -114,7 +127,11 @@ public partial class PropertyConversionGoldenTests
     {
         Element element = CreateElement();
         var lines = new List<string>();
-        foreach ((CoreObject obj, SerializedGraphPath path) in SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(element))
+        foreach (
+            (CoreObject obj, SerializedGraphPath path) in SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(
+                element
+            )
+        )
             lines.Add($"{obj.GetType().Name} {path.Stable} {path.Positional}");
         lines.Add("");
         SerializedGraphTraversal.Visit(element, "$", (value, path) =>
@@ -142,7 +159,11 @@ public partial class PropertyConversionGoldenTests
         element.AddObject(drawable);
 
         var lines = new List<string>();
-        foreach ((CoreObject obj, SerializedGraphPath path) in SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(element))
+        foreach (
+            (CoreObject obj, SerializedGraphPath path) in SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(
+                element
+            )
+        )
             lines.Add($"{obj.GetType().Name} {path.Stable} {path.Positional}");
         lines.Add("");
         SerializedGraphTraversal.Visit(element, "$", (value, path) =>
@@ -171,12 +192,35 @@ public partial class PropertyConversionGoldenTests
         };
         var shape = new RectShape();
         var width = new KeyFrameAnimation<float>();
-        width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 10 }, Easing = { Value = new LinearEasing() } });
-        width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 20 }, Easing = { Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f) } });
-        width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 30 }, Easing = { Value = new SineEaseIn() } });
+        width.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 10 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        width.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 20 },
+                Easing = { Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f) },
+            }
+        );
+        width.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = 30 },
+                Easing = { Value = new SineEaseIn() },
+            }
+        );
         shape.Width.SetKeyFrameAnimation(width);
         var height = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
-        height.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 40 } });
+        height.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 40 } }
+        );
         shape.Height.SetKeyFrameAnimation(height);
         element.AddObject(shape);
         element.Markers.Add(new ElementMarker(MediaTime.FromSeconds(1), "clip", Colors.Blue, "note"));
@@ -218,8 +262,8 @@ public partial class PropertyConversionGoldenTests
         return graph;
     }
 
-    private static void AssertGolden(JsonObject json, string name, [CallerFilePath] string source = "")
-        => AssertGolden(json.ToJsonString(JsonHelper.SerializerOptions), name, "json", source);
+    private static void AssertGolden(JsonObject json, string name, [CallerFilePath] string source = "") =>
+        AssertGolden(json.ToJsonString(JsonHelper.SerializerOptions), name, "json", source);
 
     private static void AssertGolden(string text, string name, string extension, [CallerFilePath] string source = "")
     {
@@ -239,12 +283,13 @@ public partial class PropertyConversionGoldenTests
     private static string NumberIds(string text)
     {
         var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        return GuidPattern().Replace(text, match =>
-        {
-            if (!ids.TryGetValue(match.Value, out string? id))
-                ids[match.Value] = id = $"00000000-0000-0000-0000-{ids.Count + 1:D12}";
-            return id;
-        });
+        return GuidPattern()
+            .Replace(text, match =>
+            {
+                if (!ids.TryGetValue(match.Value, out string? id))
+                    ids[match.Value] = id = $"00000000-0000-0000-0000-{ids.Count + 1:D12}";
+                return id;
+            });
     }
 
     [GeneratedRegex(@"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|\b[0-9a-fA-F]{32}\b")]

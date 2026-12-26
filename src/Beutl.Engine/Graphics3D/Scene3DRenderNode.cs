@@ -54,17 +54,14 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             return;
 
         Scene3D.Resource scene = sceneSnapshot.Resource;
-        bool usePreviewOverride = context.Intent == RenderIntent.Preview
+        bool usePreviewOverride =
+            context.Intent == RenderIntent.Preview
             && !context.SuppressGizmos
             && scene.PreviewCameraOverride is not null;
         Camera3D.Resource? camera = usePreviewOverride ? scene.PreviewCameraOverride : scene.Camera;
         float width = scene.RenderWidth;
         float height = scene.RenderHeight;
-        if (camera is null
-            || !float.IsFinite(width)
-            || !float.IsFinite(height)
-            || width <= 0
-            || height <= 0)
+        if (camera is null || !float.IsFinite(width) || !float.IsFinite(height) || width <= 0 || height <= 0)
         {
             return;
         }
@@ -79,11 +76,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             return;
         }
 
-        float workingScale = RenderScaleContract.MaterializeAtWorkingScale.Resolve(
-            [],
-            bounds,
-            context.OutputScale,
-            context.MaxWorkingScale).Value;
+        float workingScale = RenderScaleContract
+            .MaterializeAtWorkingScale.Resolve([], bounds, context.OutputScale, context.MaxWorkingScale)
+            .Value;
         // Drop the 3D value before recording a hit test when the preview exceeds the device limit.
         // The 2D intermediate can be 1 px wider, as covered by ASceneExactlyAtTheDeviceLimit_IsAKnownGap.
         if (context.Intent == RenderIntent.Preview)
@@ -98,7 +93,10 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             if (deviceWidth <= 0 || deviceHeight <= 0)
                 return;
 
-            if (Renderer3D.FindExceededExtentLimit(context.Device3DExtentBudget, deviceWidth, deviceHeight) is { } exceeded)
+            if (
+                Renderer3D.FindExceededExtentLimit(context.Device3DExtentBudget, deviceWidth, deviceHeight) is
+                { } exceeded
+            )
             {
                 RecordUnavailableScene(context, bounds, FormatExtentLimitMessage(exceeded));
                 return;
@@ -160,22 +158,21 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
         GizmoMode gizmoMode = gizmoTarget is null && gizmoLight is null ? GizmoMode.None : scene.GizmoMode;
         GizmoSpace gizmoSpace = scene.GizmoSpace;
-        Skybox3D.Resource? skybox = scene.Skybox is { IsEnabled: true, Opacity: > 0 } activeSkybox
+        Skybox3D.Resource? skybox =
+            scene.Skybox is { IsEnabled: true, Opacity: > 0 } activeSkybox
             && activeSkybox.HasContent
             && (activeSkybox.ShowBackground || activeSkybox.LightsScene)
-            ? activeSkybox
-            : null;
-        SceneTextureBinding[] textureBindings = RecordDrawableTextures(
-            context,
-            objects,
-            skybox,
-            workingScale);
-        bool applyCameraDof = camera is PerspectiveCamera.Resource { DepthOfField: true } dofCamera
-            && float.IsFinite(dofCamera.BlurRadius) && dofCamera.BlurRadius > 0f
-            && float.IsFinite(dofCamera.BokehRotation) && float.IsFinite(dofCamera.BokehHighlight);
+                ? activeSkybox
+                : null;
+        SceneTextureBinding[] textureBindings = RecordDrawableTextures(context, objects, skybox, workingScale);
+        bool applyCameraDof =
+            camera is PerspectiveCamera.Resource { DepthOfField: true } dofCamera
+            && float.IsFinite(dofCamera.BlurRadius)
+            && dofCamera.BlurRadius > 0f
+            && float.IsFinite(dofCamera.BokehRotation)
+            && float.IsFinite(dofCamera.BokehHighlight);
         bool hasGizmo = (gizmoTarget is not null || gizmoLight is not null) && gizmoMode != GizmoMode.None;
-        bool separateGizmo = applyCameraDof
-            && (hasGizmo || (showLightMarkers && lights.Length > 0));
+        bool separateGizmo = applyCameraDof && (hasGizmo || (showLightMarkers && lights.Length > 0));
         if (separateGizmo)
             context.DisableRenderCache();
 
@@ -205,50 +202,56 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             gizmoLightId,
             textureBindings,
             depthMetadata,
-            separateGizmo);
+            separateGizmo
+        );
         RenderResource<SceneExecutionSnapshot> sceneToken = context.Borrow(execution);
 
-        RenderResource[] resources =
-        [
-            sceneToken,
-            .. textureBindings.Select(static item => item.Binding),
-        ];
+        RenderResource[] resources = [sceneToken, .. textureBindings.Select(static item => item.Binding)];
         OpaqueRenderDescription description = OpaqueRenderDescription.CreateBackendBoundary(
             RenderBackendBoundary.Graphics3D,
             state: sceneToken,
-            execute: static (session, token) => session.UseResource(
-                token,
-                current => Render(session, current)),
+            execute: static (session, token) => session.UseResource(token, current => Render(session, current)),
             bounds: OpaqueRenderBoundsContract.Source(bounds),
             hitTest: RenderHitTestContract.Custom(
-                new SceneHitTest(camera, objects, bounds, workingScale,
-                    scene.ShowsPlaceholder || scene.BackgroundColor.A > 0 || (skybox is not null && skybox.ShowBackground)),
-                static (state, context, point) => state.HitTest(context, point)),
+                new SceneHitTest(
+                    camera,
+                    objects,
+                    bounds,
+                    workingScale,
+                    scene.ShowsPlaceholder
+                        || scene.BackgroundColor.A > 0
+                        || (skybox is not null && skybox.ShowBackground)
+                ),
+                static (state, context, point) => state.HitTest(context, point)
+            ),
             valueCardinality: RenderValueCardinality.ZeroOrOne,
             scale: RenderScaleContract.MaterializeAtWorkingScale,
             deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
             resources: resources,
-            depthMetadata: depthMetadata);
+            depthMetadata: depthMetadata
+        );
         RenderFragmentHandle outputFragment = context.OpaqueSource(description);
         if (applyCameraDof)
         {
             var perspective = (PerspectiveCamera.Resource)camera;
-            float focusRange = float.IsFinite(perspective.FocusRange) && perspective.FocusRange > 0f
-                ? perspective.FocusRange
-                : 0f;
-            ShaderGraphDescription dofGraph = DepthOfFieldGraph.Build(new DepthOfFieldParameters(
-                perspective.BlurRadius,
-                perspective.ResolveFocusDistance(),
-                focusRange,
-                IsOrthographic: false,
-                perspective.BokehShape,
-                perspective.BokehSides,
-                perspective.BokehRotation,
-                perspective.BokehHighlight / 100f,
-                perspective.BokehQuality,
-                workingScale,
-                ClampToBounds: true,
-                PreserveDepth: true));
+            float focusRange =
+                float.IsFinite(perspective.FocusRange) && perspective.FocusRange > 0f ? perspective.FocusRange : 0f;
+            ShaderGraphDescription dofGraph = DepthOfFieldGraph.Build(
+                new DepthOfFieldParameters(
+                    perspective.BlurRadius,
+                    perspective.ResolveFocusDistance(),
+                    focusRange,
+                    IsOrthographic: false,
+                    perspective.BokehShape,
+                    perspective.BokehSides,
+                    perspective.BokehRotation,
+                    perspective.BokehHighlight / 100f,
+                    perspective.BokehQuality,
+                    workingScale,
+                    ClampToBounds: true,
+                    PreserveDepth: true
+                )
+            );
             outputFragment = context.ShaderGraph(outputFragment, dofGraph);
 
             if (separateGizmo)
@@ -256,15 +259,15 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                 OpaqueRenderDescription gizmoDescription = OpaqueRenderDescription.CreateBackendBoundary(
                     RenderBackendBoundary.Graphics3D,
                     state: sceneToken,
-                    execute: static (session, token) => session.UseResource(
-                        token,
-                        current => RenderGizmoOverlay(session, current)),
+                    execute: static (session, token) =>
+                        session.UseResource(token, current => RenderGizmoOverlay(session, current)),
                     bounds: OpaqueRenderBoundsContract.Source(bounds),
                     hitTest: RenderHitTestContract.None,
                     valueCardinality: RenderValueCardinality.ZeroOrOne,
                     scale: RenderScaleContract.MaterializeAtWorkingScale,
                     deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
-                    resources: [sceneToken]);
+                    resources: [sceneToken]
+                );
                 RenderFragmentHandle gizmoFragment = context.OpaqueSource(gizmoDescription);
                 outputFragment = context.Layer([outputFragment, gizmoFragment], bounds);
             }
@@ -285,20 +288,15 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             : (targetDistance > 0f ? targetDistance : Camera3D.DefaultDistance);
         float fov = camera is PerspectiveCamera.Resource perspective ? perspective.FieldOfView : 0f;
         bool isOrtho = camera is OrthographicCamera.Resource;
-        return new SceneDepthMetadata(
-            camera.NearPlane,
-            camera.FarPlane,
-            referenceDepth,
-            focusDistance,
-            fov,
-            isOrtho);
+        return new SceneDepthMetadata(camera.NearPlane, camera.FarPlane, referenceDepth, focusDistance, fov, isOrtho);
     }
 
     private static SceneTextureBinding[] RecordDrawableTextures(
         RenderNodeContext context,
         IEnumerable<Object3D.Resource> objects,
         Skybox3D.Resource? skybox,
-        float outputScale)
+        float outputScale
+    )
     {
         var seen = new HashSet<IRecordedTextureSource>(ReferenceEqualityComparer.Instance);
         var result = new List<SceneTextureBinding>();
@@ -332,14 +330,14 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                 RecordedNestedRenderTarget nested = context.RecordNestedTargetAtScale(
                     root,
                     source.TextureDomain,
-                    textureDensity);
+                    textureDensity
+                );
                 result.Add(new SceneTextureBinding(source, nested.Binding));
             }
         }
     }
 
-    private static IEnumerable<Object3D.Resource> EnumerateObjects(
-        IEnumerable<Object3D.Resource> objects)
+    private static IEnumerable<Object3D.Resource> EnumerateObjects(IEnumerable<Object3D.Resource> objects)
     {
         foreach (Object3D.Resource obj in objects)
         {
@@ -399,7 +397,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         Guid? GizmoLightId,
         SceneTextureBinding[] TextureBindings,
         SceneDepthMetadata DepthMetadata,
-        bool SeparateGizmoOverlay);
+        bool SeparateGizmoOverlay
+    );
 
     // A transparent background shows what lies beneath the scene, so there only the scene's objects answer;
     // an opaque one covers its whole rectangle.
@@ -408,7 +407,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         Object3D.Resource[] Objects,
         Rect Bounds,
         float WorkingScale,
-        bool HasBackground)
+        bool HasBackground
+    )
     {
         public bool HitTest(RenderHitTestContext context, Point point)
         {
@@ -427,13 +427,16 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                 height,
                 Camera,
                 Objects,
-                WorkingScale) is not null;
+                WorkingScale
+            )
+                is not null;
         }
     }
 
     private sealed record SceneTextureBinding(
         IRecordedTextureSource Source,
-        RenderResource<NestedRenderTargetBinding> Binding);
+        RenderResource<NestedRenderTargetBinding> Binding
+    );
 
     private static void Render(OpaqueRenderSession session, SceneExecutionSnapshot snapshot)
     {
@@ -444,7 +447,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         OpaqueRenderSession session,
         SceneExecutionSnapshot snapshot,
         int index,
-        Action render)
+        Action render
+    )
     {
         if (index == snapshot.TextureBindings.Length)
         {
@@ -453,12 +457,11 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         }
 
         SceneTextureBinding current = snapshot.TextureBindings[index];
-        session.UseResource(
-            current.Binding,
-            binding => NestedRenderTargetBindingScope.Use(
-                current.Source,
-                binding,
-                () => UseTextureBindings(session, snapshot, index + 1, render)));
+        session.UseResource(current.Binding, binding =>
+            NestedRenderTargetBindingScope.Use(current.Source, binding, () =>
+                UseTextureBindings(session, snapshot, index + 1, render)
+            )
+        );
     }
 
     private static void RenderCore(OpaqueRenderSession session, SceneExecutionSnapshot snapshot)
@@ -484,17 +487,29 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         };
         Renderer3D renderer = snapshot.Scene.Renderer ??= new Renderer3D(graphicsContext);
 
-        bool needsResize = renderer.Width != deviceWidth || renderer.Height != deviceHeight || renderer.RequestedSampleCount != requestedSamples;
+        bool needsResize =
+            renderer.Width != deviceWidth
+            || renderer.Height != deviceHeight
+            || renderer.RequestedSampleCount != requestedSamples;
         bool needsSkyboxTarget = snapshot.Skybox is not null && (needsResize || !renderer.HasSkyboxTarget);
-        bool needsAmbientOcclusionTarget = Renderer3D.IsAmbientOcclusionEnabled(
-            snapshot.AmbientOcclusion, snapshot.AmbientOcclusionRadius)
+        bool needsAmbientOcclusionTarget =
+            Renderer3D.IsAmbientOcclusionEnabled(snapshot.AmbientOcclusion, snapshot.AmbientOcclusionRadius)
             && (needsResize || !renderer.HasAmbientOcclusionTarget);
-        bool needsEnvironmentTarget = snapshot.Skybox is { LightsScene: true } && (needsResize || !renderer.HasEnvironmentTarget);
+        bool needsEnvironmentTarget =
+            snapshot.Skybox is { LightsScene: true } && (needsResize || !renderer.HasEnvironmentTarget);
         if (needsResize || needsSkyboxTarget || needsEnvironmentTarget || needsAmbientOcclusionTarget)
         {
-            if (needsResize && deviceWidth > 0 && deviceHeight > 0
-                && Renderer3D.FindExceededExtentLimit(Device3DExtentBudget.FromContext(graphicsContext), deviceWidth, deviceHeight)
-                    is { } exceeded)
+            if (
+                needsResize
+                && deviceWidth > 0
+                && deviceHeight > 0
+                && Renderer3D.FindExceededExtentLimit(
+                    Device3DExtentBudget.FromContext(graphicsContext),
+                    deviceWidth,
+                    deviceHeight
+                )
+                    is { } exceeded
+            )
             {
                 ReportFailure(session, snapshot, FormatExtentLimitMessage(exceeded));
                 return;
@@ -526,7 +541,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                         "3D render surface allocation failed ({Width}x{Height} px, density {Scale}); delivery cannot omit the 3D value.",
                         deviceWidth,
                         deviceHeight,
-                        density);
+                        density
+                    );
                 }
                 else
                 {
@@ -535,7 +551,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                         "3D render surface allocation failed ({Width}x{Height} px, density {Scale}); dropping the 3D value for this preview frame.",
                         deviceWidth,
                         deviceHeight,
-                        density);
+                        density
+                    );
                 }
 
                 snapshot.Scene.Renderer?.Dispose();
@@ -547,14 +564,21 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
             if (needsResize && renderer.LastSampleAllocationFailure is { } failure)
             {
-                s_logger.LogWarning(failure,
+                s_logger.LogWarning(
+                    failure,
                     "3D multisample allocation failed ({Width}x{Height} px, requested {Requested}x). Rendering at {Samples}x.",
-                    deviceWidth, deviceHeight, requestedSamples, renderer.SampleCount);
+                    deviceWidth,
+                    deviceHeight,
+                    requestedSamples,
+                    renderer.SampleCount
+                );
             }
         }
 
         if (session.Intent == RenderIntent.Preview && renderer.LastSampleAllocationFailure is not null)
-            session.ReportPreviewWarning(string.Format(MessageStrings.Scene3DAntiAliasingReduced, renderer.SampleCount));
+            session.ReportPreviewWarning(
+                string.Format(MessageStrings.Scene3DAntiAliasingReduced, renderer.SampleCount)
+            );
 
         renderer.EnsureShadowResolution(snapshot.ShadowResolution, snapshot.Lights);
         bool exportDepth = session.RequiresDepth;
@@ -581,7 +605,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             gizmoSpace: snapshot.GizmoSpace,
             gizmoTargets: snapshot.GizmoTargets,
             showLightMarkers: snapshot.ShowLightMarkers,
-            selectedLightId: snapshot.GizmoLightId);
+            selectedLightId: snapshot.GizmoLightId
+        );
 
         using SKSurface? surface = renderer.CreateSkiaSurface();
         if (surface is null)
@@ -632,14 +657,13 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
     private static void RecordUnavailableScene(RenderNodeContext context, Rect bounds, string message)
     {
         bool isPreview = context.Intent == RenderIntent.Preview;
-        bool isDeliveryFailure = !isPreview
-                                 && context.Purpose is not (RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest);
-        bool isPreviewFrame = isPreview
-                              && !context.SuppressGizmos
-                              && context.Purpose == RenderRequestPurpose.Frame;
-        bool isPreviewMetadata = isPreview
-                                 && !context.SuppressGizmos
-                                 && context.Purpose is RenderRequestPurpose.HitTest or RenderRequestPurpose.Bounds;
+        bool isDeliveryFailure =
+            !isPreview && context.Purpose is not (RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest);
+        bool isPreviewFrame = isPreview && !context.SuppressGizmos && context.Purpose == RenderRequestPurpose.Frame;
+        bool isPreviewMetadata =
+            isPreview
+            && !context.SuppressGizmos
+            && context.Purpose is RenderRequestPurpose.HitTest or RenderRequestPurpose.Bounds;
         if (!isDeliveryFailure && !isPreviewFrame && !isPreviewMetadata)
             return;
 
@@ -653,12 +677,13 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             hitTest: isPreview ? RenderHitTestContract.OutputBounds : RenderHitTestContract.None,
             valueCardinality: RenderValueCardinality.ZeroOrOne,
             scale: RenderScaleContract.MaterializeAtWorkingScale,
-            deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive);
+            deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive
+        );
         context.Publish(context.OpaqueSource(unavailable));
     }
 
-    private static void ExecuteUnavailableScene(OpaqueRenderSession session, UnavailableSceneState state)
-        => ReportFailure(session, state.Bounds, state.Message);
+    private static void ExecuteUnavailableScene(OpaqueRenderSession session, UnavailableSceneState state) =>
+        ReportFailure(session, state.Bounds, state.Message);
 
     private static void ReportFailure(OpaqueRenderSession session, SceneExecutionSnapshot snapshot, string message)
     {
@@ -680,8 +705,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
     private readonly record struct UnavailableSceneState(Rect Bounds, string Message);
 
-    private static string FormatExtentLimitMessage((int Width, int Height, int Limit) exceeded)
-        => string.Format(MessageStrings.Scene3DExtentLimitExceeded, exceeded.Width, exceeded.Height, exceeded.Limit);
+    private static string FormatExtentLimitMessage((int Width, int Height, int Limit) exceeded) =>
+        string.Format(MessageStrings.Scene3DExtentLimitExceeded, exceeded.Width, exceeded.Height, exceeded.Limit);
 
     /// <summary>The device extents a scene of <paramref name="bounds"/> asks for at <paramref name="density"/>.</summary>
     /// <remarks>
@@ -689,8 +714,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
     /// <see cref="RenderCore"/> allocates it. Two spellings of the same rounding would let a recording pass a
     /// footprint the allocation then refuses, which is exactly the disagreement this answers for.
     /// </remarks>
-    internal static (int Width, int Height) ResolveDeviceFootprint(Rect bounds, float density)
-        => (ToDeviceExtent(bounds.Width, density), ToDeviceExtent(bounds.Height, density));
+    internal static (int Width, int Height) ResolveDeviceFootprint(Rect bounds, float density) =>
+        (ToDeviceExtent(bounds.Width, density), ToDeviceExtent(bounds.Height, density));
 
     // The working-scale clamp hands back an unclamped density when no candidate footprint fits, so an axis
     // can still arrive past int range. Saturating keeps that an extent the device refuses rather than a
@@ -699,7 +724,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
     private static int ToDeviceExtent(double logicalExtent, float density)
     {
         double pixels = Math.Ceiling(logicalExtent * density);
-        if (pixels >= int.MaxValue) return int.MaxValue;
+        if (pixels >= int.MaxValue)
+            return int.MaxValue;
         return pixels <= 0 ? 0 : (int)pixels;
     }
 
@@ -709,5 +735,4 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         if (intent == RenderIntent.Delivery)
             ExceptionDispatchInfo.Capture(exception).Throw();
     }
-
 }

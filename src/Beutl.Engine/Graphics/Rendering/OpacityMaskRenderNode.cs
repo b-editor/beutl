@@ -50,20 +50,17 @@ public sealed class OpacityMaskRenderNode(Brush.Resource mask, Rect maskBounds, 
         Rect maskBounds = MaskBounds;
         bool invert = Invert;
         RenderResource<Brush.Resource> maskResource = context.Borrow(mask.Resource);
-        context.PublishMappedInputs(
-            (maskResource, maskBounds, invert),
-            static (context, input, state) => context.OpacityMask(
-                input,
-                state.maskResource,
-                state.maskBounds,
-                state.invert));
+        context.PublishMappedInputs((maskResource, maskBounds, invert), static (context, input, state) =>
+            context.OpacityMask(input, state.maskResource, state.maskBounds, state.invert)
+        );
     }
 
     // Whether the mask leaves less than half the opacity at a point, so that along a transition's soft edge the
     // side mostly shown answers. Brushes that cannot provide a color sample leave the point eligible.
     internal bool HidesPoint(Point point)
     {
-        if (Mask is not { } mask || !mask.Resource.TrySampleColor(MaskBounds, point, out Color color)) return false;
+        if (Mask is not { } mask || !mask.Resource.TrySampleColor(MaskBounds, point, out Color color))
+            return false;
 
         float opacity = color.A / 255f;
         return (Invert ? 1 - opacity : opacity) < 0.5f;

@@ -11,11 +11,15 @@ internal static class TestRegisteredTypes
         using var library = TypeRegistration.CreateLibraryService();
         return
         [
-            .. TypeRegistration.Types.Select(entry => entry.Type)
-                .Concat(typeof(KnownLibraryItemFormats).GetFields()
-                    .SelectMany(field => library.GetTypesFromFormat((string)field.GetValue(null)!)))
+            .. TypeRegistration
+                .Types.Select(entry => entry.Type)
+                .Concat(
+                    typeof(KnownLibraryItemFormats)
+                        .GetFields()
+                        .SelectMany(field => library.GetTypesFromFormat((string)field.GetValue(null)!))
+                )
                 .Where(type => type.Assembly != typeof(TestRegisteredTypes).Assembly)
-                .Distinct()
+                .Distinct(),
         ];
     }
 }

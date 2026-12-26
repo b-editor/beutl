@@ -47,8 +47,7 @@ public class PixelRectTests
     [Test]
     public void Intersect()
     {
-        var rect = new PixelRect(0, 0, 100, 100)
-            .Intersect(new PixelRect(50, 50, 100, 100));
+        var rect = new PixelRect(0, 0, 100, 100).Intersect(new PixelRect(50, 50, 100, 100));
 
         Assert.That(rect, Is.EqualTo(new PixelRect(50, 50, 50, 50)));
     }
@@ -75,8 +74,7 @@ public class PixelRectTests
     [Test]
     public void Union()
     {
-        var rect = new PixelRect(0, 0, 100, 100)
-            .Union(new PixelRect(50, 50, 100, 100));
+        var rect = new PixelRect(0, 0, 100, 100).Union(new PixelRect(50, 50, 100, 100));
 
         Assert.That(rect, Is.EqualTo(new PixelRect(0, 0, 150, 150)));
     }
@@ -183,10 +181,8 @@ public class PixelRectTests
     public void FromRect_WithScale_CeilsBottomRight()
     {
         var r = new Rect(0, 0, 1.5f, 2.5f);
-        Assert.That(PixelRect.FromRect(r, 1f),
-            Is.EqualTo(new PixelRect(0, 0, 2, 3)));
-        Assert.That(PixelRect.FromRect(r, new Vector(2, 4)),
-            Is.EqualTo(new PixelRect(0, 0, 3, 10)));
+        Assert.That(PixelRect.FromRect(r, 1f), Is.EqualTo(new PixelRect(0, 0, 2, 3)));
+        Assert.That(PixelRect.FromRect(r, new Vector(2, 4)), Is.EqualTo(new PixelRect(0, 0, 3, 10)));
     }
 
     [Test]
@@ -205,12 +201,12 @@ public class PixelRectTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(PixelRect.FromRect(new Rect(-0.25f, -0.25f, 4, 4)),
-                Is.EqualTo(new PixelRect(-1, -1, 5, 5)));
-            Assert.That(PixelRect.FromRect(new Rect(-1.5f, -1.5f, 3, 3)),
-                Is.EqualTo(new PixelRect(-2, -2, 4, 4)));
-            Assert.That(PixelRect.FromRect(new Rect(-0.25f, -0.25f, 4, 4), 2f),
-                Is.EqualTo(new PixelRect(-1, -1, 9, 9)));
+            Assert.That(PixelRect.FromRect(new Rect(-0.25f, -0.25f, 4, 4)), Is.EqualTo(new PixelRect(-1, -1, 5, 5)));
+            Assert.That(PixelRect.FromRect(new Rect(-1.5f, -1.5f, 3, 3)), Is.EqualTo(new PixelRect(-2, -2, 4, 4)));
+            Assert.That(
+                PixelRect.FromRect(new Rect(-0.25f, -0.25f, 4, 4), 2f),
+                Is.EqualTo(new PixelRect(-1, -1, 9, 9))
+            );
         });
     }
 
@@ -228,7 +224,8 @@ public class PixelRectTests
         Assert.That(
             supersetCover.Contains(subsetCover),
             Is.True,
-            $"The cover of {superset} ({supersetCover}) did not contain the cover of {subset} ({subsetCover}).");
+            $"The cover of {superset} ({supersetCover}) did not contain the cover of {subset} ({subsetCover})."
+        );
     }
 
     [Test]
@@ -268,11 +265,16 @@ public class PixelRectTests
             Assert.That(
                 outerCover.Contains(innerCover),
                 Is.True,
-                $"Scale {scale}: cover of {outer} ({outerCover}) did not contain cover of {inner} ({innerCover}).");
+                $"Scale {scale}: cover of {outer} ({outerCover}) did not contain cover of {inner} ({innerCover})."
+            );
             verified++;
         }
 
-        Assert.That(verified, Is.EqualTo(5_000), "The seeded sweep did not generate enough valid contained rectangles.");
+        Assert.That(
+            verified,
+            Is.EqualTo(5_000),
+            "The seeded sweep did not generate enough valid contained rectangles."
+        );
     }
 
     private static float RandomCoordinate(Random random)
@@ -289,9 +291,9 @@ public class PixelRectTests
     private static bool ContainsInDouble(Rect outer, Rect inner)
     {
         return (double)inner.X >= outer.X
-               && (double)inner.Y >= outer.Y
-               && (double)inner.X + inner.Width <= (double)outer.X + outer.Width
-               && (double)inner.Y + inner.Height <= (double)outer.Y + outer.Height;
+            && (double)inner.Y >= outer.Y
+            && (double)inner.X + inner.Width <= (double)outer.X + outer.Width
+            && (double)inner.Y + inner.Height <= (double)outer.Y + outer.Height;
     }
 
     private static void AssertCovers(PixelRect actual, Rect logical, Vector scale)
@@ -300,7 +302,8 @@ public class PixelRectTests
             logical.X * scale.X,
             logical.Y * scale.Y,
             logical.Width * scale.X,
-            logical.Height * scale.Y);
+            logical.Height * scale.Y
+        );
 
         Assert.That(actual.X, Is.LessThanOrEqualTo(device.X), $"{actual} misses the left of {device}");
         Assert.That(actual.Y, Is.LessThanOrEqualTo(device.Y), $"{actual} misses the top of {device}");

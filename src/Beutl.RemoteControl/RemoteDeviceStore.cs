@@ -8,7 +8,8 @@ public sealed record RemoteTrustedDevice(
     [property: JsonPropertyName("key")] string Key,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("platform")] string Platform,
-    [property: JsonPropertyName("approvedAt")] DateTimeOffset ApprovedAt);
+    [property: JsonPropertyName("approvedAt")] DateTimeOffset ApprovedAt
+);
 
 // What remote control keeps on this desktop, in one folder of the Beutl home: the desktop's key pair (identity.key,
 // PKCS#8) and state.json (whether control from a phone is allowed, and the approved phones). Nothing here is synced
@@ -31,13 +32,28 @@ public sealed class RemoteDeviceStore
 
     public event EventHandler? Changed;
 
-    public bool AllowControl { get { lock (_gate) return _state.AllowControl; } }
+    public bool AllowControl
+    {
+        get
+        {
+            lock (_gate)
+                return _state.AllowControl;
+        }
+    }
 
-    public IReadOnlyList<RemoteTrustedDevice> Devices { get { lock (_gate) return _state.Devices; } }
+    public IReadOnlyList<RemoteTrustedDevice> Devices
+    {
+        get
+        {
+            lock (_gate)
+                return _state.Devices;
+        }
+    }
 
     public bool IsTrusted(RemotePublicKey key)
     {
-        lock (_gate) return _state.Devices.Any(device => device.Key == key.Value);
+        lock (_gate)
+            return _state.Devices.Any(device => device.Key == key.Value);
     }
 
     // Approved phones belong to the signed-in account. Signing in to another account forgets them, so a later
@@ -46,31 +62,47 @@ public sealed class RemoteDeviceStore
     public void SetAccount(string? account)
     {
         account = string.IsNullOrWhiteSpace(account) ? null : account;
-        if (account is null) return;
+        if (account is null)
+            return;
         bool devicesChanged = false;
         Exception? failure = null;
         lock (_gate)
         {
             // Checked before reloading too: after a failed write the in-memory account is already the new one, and a
             // Changed handler (the service updating on account changes) must not re-enter this and fail forever.
-            if (string.Equals(_state.Account, account, StringComparison.Ordinal)) return;
+            if (string.Equals(_state.Account, account, StringComparison.Ordinal))
+                return;
             Reload();
-            if (string.Equals(_state.Account, account, StringComparison.Ordinal)) return;
+            if (string.Equals(_state.Account, account, StringComparison.Ordinal))
+                return;
             State next = _state.Account is null
-                ? _state with { Account = account }
-                : new State { AllowControl = _state.AllowControl, Account = account, Devices = [] };
+                ? _state with
+                {
+                    Account = account,
+                }
+                : new State
+                {
+                    AllowControl = _state.AllowControl,
+                    Account = account,
+                    Devices = [],
+                };
             devicesChanged = next.Devices.Count != _state.Devices.Count;
             _state = next;
             try
             {
-                WriteFile(Path.Combine(_directory, StateFile), JsonSerializer.SerializeToUtf8Bytes(next, s_options), secret: false);
+                WriteFile(
+                    Path.Combine(_directory, StateFile),
+                    JsonSerializer.SerializeToUtf8Bytes(next, s_options),
+                    secret: false
+                );
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
                 failure = ex;
             }
         }
-        if (devicesChanged) Changed?.Invoke(this, EventArgs.Empty);
+        if (devicesChanged)
+            Changed?.Invoke(this, EventArgs.Empty);
         if (failure is not null)
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
@@ -83,7 +115,10 @@ public sealed class RemoteDeviceStore
             string path = Path.Combine(_directory, IdentityFile);
             if (File.Exists(path))
             {
-                try { return RemoteIdentity.ImportPkcs8(File.ReadAllBytes(path)); }
+                try
+                {
+                    return RemoteIdentity.ImportPkcs8(File.ReadAllBytes(path));
+                }
                 catch (System.Security.Cryptography.CryptographicException)
                 {
                     // A damaged key cannot be repaired. A new one makes every phone approve this desktop again,
@@ -101,7 +136,8 @@ public sealed class RemoteDeviceStore
         lock (_gate)
         {
             Reload();
-            if (_state.AllowControl == value) return;
+            if (_state.AllowControl == value)
+                return;
             Save(_state with { AllowControl = value });
         }
         Changed?.Invoke(this, EventArgs.Empty);
@@ -122,7 +158,8 @@ public sealed class RemoteDeviceStore
         lock (_gate)
         {
             Reload();
-            if (_state.Devices.All(device => device.Key != key)) return false;
+            if (_state.Devices.All(device => device.Key != key))
+                return false;
             Save(_state with { Devices = [.. _state.Devices.Where(device => device.Key != key)] });
         }
         Changed?.Invoke(this, EventArgs.Empty);
@@ -149,7 +186,11 @@ public sealed class RemoteDeviceStore
 
     private void Save(State state)
     {
-        WriteFile(Path.Combine(_directory, StateFile), JsonSerializer.SerializeToUtf8Bytes(state, s_options), secret: false);
+        WriteFile(
+            Path.Combine(_directory, StateFile),
+            JsonSerializer.SerializeToUtf8Bytes(state, s_options),
+            secret: false
+        );
         _state = state;
     }
 

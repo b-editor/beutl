@@ -16,9 +16,19 @@ public sealed class UiExceptionBoundaryTests
     {
         using var notifications = new NotificationCapture(TestShell.Notifications);
         using IDisposable boundary = UiExceptionBoundary.Install(Dispatcher.UIThread, TestShell.Notifications);
-        var button = new Button { Content = "Throw", Width = 120, Height = 32 };
+        var button = new Button
+        {
+            Content = "Throw",
+            Width = 120,
+            Height = 32,
+        };
         button.Click += ThrowAfterAwait;
-        var window = new Window { Content = button, Width = 240, Height = 120 };
+        var window = new Window
+        {
+            Content = button,
+            Width = 240,
+            Height = 120,
+        };
         window.Show();
         try
         {

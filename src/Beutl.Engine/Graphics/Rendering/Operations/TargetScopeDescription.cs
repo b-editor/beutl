@@ -17,7 +17,8 @@ public sealed class TargetScopeDescription
         RenderScopeTransformSpace transformSpace,
         bool builtInBackdropCapturesBackingTarget,
         RenderScopeAmbientTransform? ambientTransform,
-        Matrix? resolvedTransform = null)
+        Matrix? resolvedTransform = null
+    )
     {
         _execution = execution;
         Bounds = bounds;
@@ -96,14 +97,11 @@ public sealed class TargetScopeDescription
         RenderDeviceGridSensitivity deviceGridSensitivity = RenderDeviceGridSensitivity.PhaseDependent,
         RenderDeviceGridMapping deviceGridMapping = RenderDeviceGridMapping.Remapped,
         RenderScopeTransformSpace transformSpace = RenderScopeTransformSpace.AmbientTarget,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        where TState : notnull
-        => CreateCore(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                execute,
-                nameof(state),
-                nameof(execute)),
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    )
+        where TState : notnull =>
+        CreateCore(
+            RenderDescriptionValidation.CreateStateChannel(state, execute, nameof(state), nameof(execute)),
             bounds,
             hitTest,
             scale,
@@ -113,7 +111,8 @@ public sealed class TargetScopeDescription
             resources,
             isValueReplayMap: false,
             transformSpace,
-            builtInBackdropCapturesBackingTarget: false);
+            builtInBackdropCapturesBackingTarget: false
+        );
 
     /// <summary>
     /// Creates a scope whose output can never satisfy a later request's cache lookup.
@@ -132,8 +131,9 @@ public sealed class TargetScopeDescription
         RenderDeviceGridSensitivity deviceGridSensitivity = RenderDeviceGridSensitivity.PhaseDependent,
         RenderDeviceGridMapping deviceGridMapping = RenderDeviceGridMapping.Remapped,
         RenderScopeTransformSpace transformSpace = RenderScopeTransformSpace.AmbientTarget,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        => CreateCore(
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    ) =>
+        CreateCore(
             RenderDescriptionValidation.CreateRequestLocalChannel(execute, nameof(execute)),
             bounds,
             hitTest,
@@ -144,7 +144,8 @@ public sealed class TargetScopeDescription
             resources,
             isValueReplayMap: false,
             transformSpace,
-            builtInBackdropCapturesBackingTarget: false);
+            builtInBackdropCapturesBackingTarget: false
+        );
 
     /// <summary>
     /// Creates a scope the renderer lowers into the value graph instead of materializing its input.
@@ -165,21 +166,17 @@ public sealed class TargetScopeDescription
         bool builtInBackdropCapturesBackingTarget = false,
         IReadOnlyList<RenderResourceBinding>? resources = null,
         RenderScopeAmbientTransform? ambientTransform = null,
-        Matrix? resolvedTransform = null)
-        where TState : notnull
-        => CreateCore(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                execute,
-                nameof(state),
-                nameof(execute)),
+        Matrix? resolvedTransform = null
+    )
+        where TState : notnull =>
+        CreateCore(
+            RenderDescriptionValidation.CreateStateChannel(state, execute, nameof(state), nameof(execute)),
             bounds,
             hitTest,
             scale,
             deviceGridSensitivity,
             deviceGridMapping,
-            new EngineValueReplayMapDefinition(
-                RenderDescriptionValidation.StructuralIdentityOfExecution(execute)),
+            new EngineValueReplayMapDefinition(RenderDescriptionValidation.StructuralIdentityOfExecution(execute)),
             resources,
             isValueReplayMap: true,
             // A value replay map is lowered into the value graph, which only holds together when the
@@ -187,7 +184,8 @@ public sealed class TargetScopeDescription
             RenderScopeTransformSpace.InputLogical,
             builtInBackdropCapturesBackingTarget,
             ambientTransform,
-            resolvedTransform);
+            resolvedTransform
+        );
 
     internal static TargetScopeDescription CreateCore(
         RenderExecutionChannel<TargetScopeSession> execution,
@@ -202,7 +200,8 @@ public sealed class TargetScopeDescription
         RenderScopeTransformSpace transformSpace,
         bool builtInBackdropCapturesBackingTarget = false,
         RenderScopeAmbientTransform? ambientTransform = null,
-        Matrix? resolvedTransform = null)
+        Matrix? resolvedTransform = null
+    )
     {
         bounds.ThrowIfUninitialized(nameof(bounds));
         hitTest.ThrowIfUninitialized(nameof(hitTest));
@@ -228,7 +227,8 @@ public sealed class TargetScopeDescription
             transformSpace,
             builtInBackdropCapturesBackingTarget,
             ambientTransform,
-            resolvedTransform);
+            resolvedTransform
+        );
     }
 }
 

@@ -33,21 +33,33 @@ public class AudioChannelMatrixTests
     [TestCase(true, true)]
     public void SurroundSubstitution_UsesUnityUnlessBothPairsContribute(bool backToSide, bool bothPairs)
     {
-        var side51 = new AudioChannelLayout(6, FrontLeft | FrontRight | FrontCenter | LowFrequency | SideLeft | SideRight);
-        var input = bothPairs ? AudioChannelLayout.Surround71 : backToSide ? AudioChannelLayout.Surround51 : side51;
+        var side51 = new AudioChannelLayout(
+            6,
+            FrontLeft | FrontRight | FrontCenter | LowFrequency | SideLeft | SideRight
+        );
+        var input =
+            bothPairs ? AudioChannelLayout.Surround71
+            : backToSide ? AudioChannelLayout.Surround51
+            : side51;
         var output = backToSide ? side51 : AudioChannelLayout.Surround51;
         var matrix = AudioChannelMatrix.Create(input, output);
         var from = backToSide ? BackLeft : SideLeft;
         var to = backToSide ? SideLeft : BackLeft;
         Assert.That(matrix.GetCoefficient(output.IndexOf(to), input.IndexOf(from)), Is.EqualTo(bothPairs ? Gain : 1));
-        Assert.That(matrix.GetCoefficient(output.IndexOf(backToSide ? SideRight : BackRight), input.IndexOf(backToSide ? BackRight : SideRight)),
-            Is.EqualTo(bothPairs ? Gain : 1));
+        Assert.That(
+            matrix.GetCoefficient(
+                output.IndexOf(backToSide ? SideRight : BackRight),
+                input.IndexOf(backToSide ? BackRight : SideRight)
+            ),
+            Is.EqualTo(bothPairs ? Gain : 1)
+        );
         if (bothPairs)
             Assert.That(matrix.GetCoefficient(output.IndexOf(to), input.IndexOf(to)), Is.EqualTo(1));
         using var buffer = AudioTestBuffers.CreateBuffer(input.ChannelCount, 1, (ch, _) => ch + 1);
         using var result = matrix.Apply(buffer);
         float expected = (input.IndexOf(from) + 1) * (bothPairs ? Gain : 1);
-        if (bothPairs) expected += input.IndexOf(to) + 1;
+        if (bothPairs)
+            expected += input.IndexOf(to) + 1;
         Assert.That(result.GetChannelData(output.IndexOf(to))[0], Is.EqualTo(expected));
     }
 
@@ -72,7 +84,9 @@ public class AudioChannelMatrixTests
     private static void CheckCopy(AudioChannelLayout inputLayout, AudioChannelLayout outputLayout, int count)
     {
         int[] bits = [unchecked((int)0x80000000), 0x7FC12345, 0x7F800000, unchecked((int)0xFF800000), 0x3E800000];
-        using var input = AudioTestBuffers.CreateBuffer(count, bits.Length, (_, i) => BitConverter.Int32BitsToSingle(bits[i]));
+        using var input = AudioTestBuffers.CreateBuffer(count, bits.Length, (_, i) =>
+            BitConverter.Int32BitsToSingle(bits[i])
+        );
         var matrix = AudioChannelMatrix.Create(inputLayout, outputLayout);
         Assert.That(matrix.IsIdentity, Is.EqualTo(inputLayout == outputLayout));
         using var output = matrix.Apply(input);
@@ -114,8 +128,14 @@ public class AudioChannelMatrixTests
         Assert.That(matrix.IsIdentity, Is.False);
         for (int ch = 0; ch < count; ch++)
         {
-            float left = ch == 0 ? 1 : count == 6 && (ch == 2 || ch == 4) ? Gain : 0;
-            float right = ch == 1 ? 1 : count == 6 && (ch == 2 || ch == 5) ? Gain : 0;
+            float left =
+                ch == 0 ? 1
+                : count == 6 && (ch == 2 || ch == 4) ? Gain
+                : 0;
+            float right =
+                ch == 1 ? 1
+                : count == 6 && (ch == 2 || ch == 5) ? Gain
+                : 0;
             Assert.That(matrix.GetCoefficient(0, ch), Is.EqualTo(left));
             Assert.That(matrix.GetCoefficient(1, ch), Is.EqualTo(right));
         }
@@ -130,7 +150,10 @@ public class AudioChannelMatrixTests
         using var output = AudioTestBuffers.CreateConstantBuffer(99, 2, count);
         matrix.Apply(input, output);
         for (int ch = 0; ch < count; ch++)
-            Assert.That(output.GetChannelData(ch).ToArray(), Is.EqualTo(ch < 2 ? input.GetChannelData(ch).ToArray() : new float[2]));
+            Assert.That(
+                output.GetChannelData(ch).ToArray(),
+                Is.EqualTo(ch < 2 ? input.GetChannelData(ch).ToArray() : new float[2])
+            );
     }
 
     [TestCase(FrontCenter, FrontLeft | FrontRight, Gain, Gain)]
@@ -159,7 +182,12 @@ public class AudioChannelMatrixTests
     [TestCase(TopBackCenter, BackLeft | BackRight, 0.5f, 0.5f)]
     [TestCase(TopBackCenter, SideLeft | SideRight, 0.5f, 0.5f)]
     [TestCase(TopBackCenter, FrontLeft | FrontRight, 0.5f, 0.5f)]
-    public void MissingSpeaker_FoldsToItsHorizontalDestination(AudioSpeakers speaker, AudioSpeakers outputMask, float first, float second)
+    public void MissingSpeaker_FoldsToItsHorizontalDestination(
+        AudioSpeakers speaker,
+        AudioSpeakers outputMask,
+        float first,
+        float second
+    )
     {
         // LFE keeps the input multichannel without contributing to this output.
         var input = new AudioChannelLayout(2, speaker | LowFrequency);
@@ -190,8 +218,10 @@ public class AudioChannelMatrixTests
     [Test]
     public void Apply_InPlace_DoesNotOverwriteInputsNeededByOtherRows()
     {
-        var matrix = AudioChannelMatrix.Create(new AudioChannelLayout(3, FrontCenter | FrontLeftOfCenter | FrontRightOfCenter),
-            new AudioChannelLayout(3, FrontLeft | FrontRight | LowFrequency));
+        var matrix = AudioChannelMatrix.Create(
+            new AudioChannelLayout(3, FrontCenter | FrontLeftOfCenter | FrontRightOfCenter),
+            new AudioChannelLayout(3, FrontLeft | FrontRight | LowFrequency)
+        );
         using var input = AudioTestBuffers.CreateBuffer(3, 1, (ch, _) => ch + 1);
         matrix.Apply(input, input);
         Assert.That(input.GetChannelData(0)[0], Is.EqualTo(2 + Gain));

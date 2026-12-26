@@ -14,30 +14,19 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
     [Test]
     public async Task InitializeAsync_awaits_large_media_notice_before_initial_add_and_commit()
     {
-        var config = new VersionControlConfig
-        {
-            LargeMediaWarningThresholdMb = { Value = 1 },
-        };
+        var config = new VersionControlConfig { LargeMediaWarningThresholdMb = { Value = 1 } };
         var notices = new List<VersionControlPolicyNotice>();
         string mediaPath = Path.Combine(Root, "resources", "large.mp4");
         Directory.CreateDirectory(Path.GetDirectoryName(mediaPath)!);
         await File.WriteAllBytesAsync(mediaPath, new byte[(1024 * 1024) + 1]);
-        using var service = CreateService(
-            config,
-            lfsInstalled: false,
-            async notice =>
-            {
-                GitCommandResult staged = await RunGitAsync(
-                    "diff",
-                    "--cached",
-                    "--name-only");
-                Assert.That(staged.Stdout, Is.Empty);
-                notices.Add(notice);
-            });
+        using var service = CreateService(config, lfsInstalled: false, async notice =>
+        {
+            GitCommandResult staged = await RunGitAsync("diff", "--cached", "--name-only");
+            Assert.That(staged.Stdout, Is.Empty);
+            notices.Add(notice);
+        });
 
-        await service.InitializeAsync(
-            new InitOptions(Repository, UseLfsWhenAvailable: false),
-            CancellationToken.None);
+        await service.InitializeAsync(new InitOptions(Repository, UseLfsWhenAvailable: false), CancellationToken.None);
 
         GitCommandResult count = await RunGitAsync("rev-list", "--count", "HEAD");
         Assert.Multiple(() =>
@@ -47,7 +36,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Assert.That(notices[0], Is.TypeOf<VersionControlPolicyNotice.LargeMediaWithoutLfs>());
             Assert.That(
                 ((VersionControlPolicyNotice.LargeMediaWithoutLfs)notices[0]).Path,
-                Is.EqualTo("resources/large.mp4"));
+                Is.EqualTo("resources/large.mp4")
+            );
         });
     }
 
@@ -55,10 +45,7 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
     public async Task Large_media_without_lfs_warns_once_and_does_not_block_commits()
     {
         await CommitFileAsync("project.bep", "initial\n", "initial");
-        var config = new VersionControlConfig
-        {
-            LargeMediaWarningThresholdMb = { Value = 1 },
-        };
+        var config = new VersionControlConfig { LargeMediaWarningThresholdMb = { Value = 1 } };
         var notices = new List<VersionControlPolicyNotice>();
         var recordingRunner = new RecordingGitCliRunner(Runner);
         using var service = CreateService(
@@ -69,20 +56,19 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 notices.Add(notice);
                 return Task.CompletedTask;
             },
-            runner: recordingRunner);
+            runner: recordingRunner
+        );
         string mediaPath = Path.Combine(Root, "resources", "large.mp4");
         Directory.CreateDirectory(Path.GetDirectoryName(mediaPath)!);
         await File.WriteAllBytesAsync(mediaPath, new byte[(1024 * 1024) + 1]);
 
-        CommitResult first = await service.CommitAllAsync(
-            "large media",
-            SnapshotKind.Manual,
-            CancellationToken.None);
+        CommitResult first = await service.CommitAllAsync("large media", SnapshotKind.Manual, CancellationToken.None);
         await File.AppendAllTextAsync(mediaPath, "more");
         CommitResult second = await service.CommitAllAsync(
             "large media update",
             SnapshotKind.Manual,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -95,42 +81,31 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Assert.That(notice.SizeBytes, Is.GreaterThan(1024 * 1024));
             Assert.That(
                 recordingRunner.Commands,
-                Has.None.Matches<RecordedCommand>(static command =>
-                    command?.Arguments.FirstOrDefault() == "check-attr"));
+                Has.None.Matches<RecordedCommand>(static command => command?.Arguments.FirstOrDefault() == "check-attr")
+            );
         });
     }
 
     [Test]
     public async Task Ignored_project_files_are_reported_once_and_left_out_of_snapshots()
     {
-        await File.WriteAllTextAsync(
-            Path.Combine(Root, ".gitignore"),
-            "**/.beutl/\n*.[tT][mM][pP]\nfootage/\n*.wav\n");
+        await File.WriteAllTextAsync(Path.Combine(Root, ".gitignore"), "**/.beutl/\n*.[tT][mM][pP]\nfootage/\n*.wav\n");
         await CommitFileAsync("project.bep", "initial\n", "initial");
         await WriteProjectFileAsync("footage/clip.mp4", "clip\n");
         await WriteProjectFileAsync("audio/voice.wav", "voice\n");
         await WriteProjectFileAsync(".beutl/view-state.json", "{}\n");
         await WriteProjectFileAsync("render-cache.tmp", "scratch\n");
         var notices = new List<VersionControlPolicyNotice>();
-        using var service = CreateService(
-            new VersionControlConfig(),
-            lfsInstalled: false,
-            notice =>
-            {
-                notices.Add(notice);
-                return Task.CompletedTask;
-            });
+        using var service = CreateService(new VersionControlConfig(), lfsInstalled: false, notice =>
+        {
+            notices.Add(notice);
+            return Task.CompletedTask;
+        });
 
         await WriteProjectFileAsync("project.bep", "first\n");
-        CommitResult first = await service.CommitAllAsync(
-            "first",
-            SnapshotKind.Save,
-            CancellationToken.None);
+        CommitResult first = await service.CommitAllAsync("first", SnapshotKind.Save, CancellationToken.None);
         await WriteProjectFileAsync("project.bep", "second\n");
-        CommitResult second = await service.CommitAllAsync(
-            "second",
-            SnapshotKind.Save,
-            CancellationToken.None);
+        CommitResult second = await service.CommitAllAsync("second", SnapshotKind.Save, CancellationToken.None);
 
         GitCommandResult trackedFiles = await RunGitAsync("ls-tree", "-r", "--name-only", "HEAD");
         Assert.Multiple(() =>
@@ -143,7 +118,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Assert.That(notices, Has.Count.EqualTo(1));
             Assert.That(
                 notices.OfType<VersionControlPolicyNotice.IgnoredProjectFiles>().Single().Paths,
-                Is.EquivalentTo(new[] { "audio/voice.wav", "footage/" }));
+                Is.EquivalentTo(new[] { "audio/voice.wav", "footage/" })
+            );
         });
     }
 
@@ -160,11 +136,14 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             return Task.CompletedTask;
         }
 
-        using (GitCliVersionControlService service = CreateService(
-                   new VersionControlConfig(),
-                   lfsInstalled: false,
-                   Present,
-                   runner: runner))
+        using (
+            GitCliVersionControlService service = CreateService(
+                new VersionControlConfig(),
+                lfsInstalled: false,
+                Present,
+                runner: runner
+            )
+        )
         {
             await WriteProjectFileAsync("project.bep", "first\n");
             await service.CommitAllAsync("first", SnapshotKind.Save, CancellationToken.None);
@@ -175,12 +154,14 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         }
 
         int listingsInFirstOpen = runner.Commands.Count(static command =>
-            GetGitSubcommand(command.Arguments) == "ls-files" && command.Arguments.Contains("--ignored"));
+            GetGitSubcommand(command.Arguments) == "ls-files" && command.Arguments.Contains("--ignored")
+        );
         using GitCliVersionControlService reopened = CreateService(
             new VersionControlConfig(),
             lfsInstalled: false,
             Present,
-            runner: runner);
+            runner: runner
+        );
         await WriteProjectFileAsync("project.bep", "third\n");
         await reopened.CommitAllAsync("third", SnapshotKind.Save, CancellationToken.None);
 
@@ -189,7 +170,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Assert.That(listingsInFirstOpen, Is.EqualTo(1));
             Assert.That(
                 notices.OfType<VersionControlPolicyNotice.IgnoredProjectFiles>().Single().Paths,
-                Is.EqualTo(new[] { "audio/voice.wav" }));
+                Is.EqualTo(new[] { "audio/voice.wav" })
+            );
         });
     }
 
@@ -212,20 +194,19 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 notices.Add(notice);
                 return Task.CompletedTask;
             },
-            repository: repository);
+            repository: repository
+        );
 
         // Nothing in an ignored folder ever shows as changed, so only the notice can tell.
-        CommitResult result = await service.CommitAllAsync(
-            "snapshot",
-            SnapshotKind.Save,
-            CancellationToken.None);
+        CommitResult result = await service.CommitAllAsync("snapshot", SnapshotKind.Save, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.TypeOf<CommitResult.NoChanges>());
             Assert.That(
                 notices.OfType<VersionControlPolicyNotice.IgnoredProjectFiles>().Single().Paths,
-                Is.EqualTo(new[] { "projects/" }));
+                Is.EqualTo(new[] { "projects/" })
+            );
         });
     }
 
@@ -244,12 +225,10 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 notices.Add(notice);
                 return Task.CompletedTask;
             },
-            runner: runner);
+            runner: runner
+        );
 
-        CommitResult result = await service.CommitAllAsync(
-            "large media",
-            SnapshotKind.Manual,
-            CancellationToken.None);
+        CommitResult result = await service.CommitAllAsync("large media", SnapshotKind.Manual, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -265,22 +244,17 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await CommitFileAsync("project.bep", "initial\n", "initial");
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "assets/*.psd filter=lfs diff=lfs merge=lfs -text\n");
+            "assets/*.psd filter=lfs diff=lfs merge=lfs -text\n"
+        );
         await WriteLargeMediaAsync(Root, "resources/large.mp4");
         var notices = new List<VersionControlPolicyNotice>();
-        using var service = CreateService(
-            CreateLargeMediaConfig(),
-            lfsInstalled: true,
-            notice =>
-            {
-                notices.Add(notice);
-                return Task.CompletedTask;
-            });
+        using var service = CreateService(CreateLargeMediaConfig(), lfsInstalled: true, notice =>
+        {
+            notices.Add(notice);
+            return Task.CompletedTask;
+        });
 
-        CommitResult result = await service.CommitAllAsync(
-            "large media",
-            SnapshotKind.Manual,
-            CancellationToken.None);
+        CommitResult result = await service.CommitAllAsync("large media", SnapshotKind.Manual, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -288,9 +262,10 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Assert.That(notices, Has.Count.EqualTo(1));
             Assert.That(
                 notices.Single(),
-                Is.EqualTo(new VersionControlPolicyNotice.LargeMediaWithoutLfs(
-                    "resources/large.mp4",
-                    (1024 * 1024) + 1)));
+                Is.EqualTo(
+                    new VersionControlPolicyNotice.LargeMediaWithoutLfs("resources/large.mp4", (1024 * 1024) + 1)
+                )
+            );
         });
     }
 
@@ -300,22 +275,17 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await CommitFileAsync("project.bep", "initial\n", "initial");
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "resources/*.mp4 filter=lfs diff=lfs merge=lfs -text\n");
+            "resources/*.mp4 filter=lfs diff=lfs merge=lfs -text\n"
+        );
         await WriteLargeMediaAsync(Root, "resources/large.mp4");
         var notices = new List<VersionControlPolicyNotice>();
-        using var service = CreateService(
-            CreateLargeMediaConfig(),
-            lfsInstalled: true,
-            notice =>
-            {
-                notices.Add(notice);
-                return Task.CompletedTask;
-            });
+        using var service = CreateService(CreateLargeMediaConfig(), lfsInstalled: true, notice =>
+        {
+            notices.Add(notice);
+            return Task.CompletedTask;
+        });
 
-        CommitResult result = await service.CommitAllAsync(
-            "large media",
-            SnapshotKind.Manual,
-            CancellationToken.None);
+        CommitResult result = await service.CommitAllAsync("large media", SnapshotKind.Manual, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -330,7 +300,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await CommitFileAsync("project.bep", "initial\n", "initial");
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "resources/*.mp4 filter=lfs diff=lfs merge=lfs -text\n");
+            "resources/*.mp4 filter=lfs diff=lfs merge=lfs -text\n"
+        );
         await WriteLargeMediaAsync(Root, "resources/01-covered.mp4");
         await WriteLargeMediaAsync(Root, "resources/02-uncovered.wav");
         var notices = new List<VersionControlPolicyNotice>();
@@ -343,12 +314,10 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 notices.Add(notice);
                 return Task.CompletedTask;
             },
-            runner: recordingRunner);
+            runner: recordingRunner
+        );
 
-        CommitResult result = await service.CommitAllAsync(
-            "mixed media",
-            SnapshotKind.Manual,
-            CancellationToken.None);
+        CommitResult result = await service.CommitAllAsync("mixed media", SnapshotKind.Manual, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -356,32 +325,33 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Assert.That(notices, Has.Count.EqualTo(1));
             Assert.That(
                 notices.Single(),
-                Is.EqualTo(new VersionControlPolicyNotice.LargeMediaWithoutLfs(
-                    "resources/02-uncovered.wav",
-                    (1024 * 1024) + 1)));
-            RecordedCommand[] attributeQueries = recordingRunner.Commands
-                .Where(static command => command.Arguments.FirstOrDefault() == "check-attr")
+                Is.EqualTo(
+                    new VersionControlPolicyNotice.LargeMediaWithoutLfs("resources/02-uncovered.wav", (1024 * 1024) + 1)
+                )
+            );
+            RecordedCommand[] attributeQueries = recordingRunner
+                .Commands.Where(static command => command.Arguments.FirstOrDefault() == "check-attr")
                 .ToArray();
             Assert.That(attributeQueries, Has.Length.EqualTo(1));
             Assert.That(
                 attributeQueries.Single().Options.StandardInput,
-                Is.EqualTo("resources/01-covered.mp4\0resources/02-uncovered.wav\0"));
+                Is.EqualTo("resources/01-covered.mp4\0resources/02-uncovered.wav\0")
+            );
         });
     }
 
     [Test]
     public async Task Effective_lfs_query_chunks_all_covered_paths_below_the_capture_limit()
     {
-        string[] paths = Enumerable.Range(0, 20_000)
-            .Select(static index => $"resources/{index:D5}.mp4")
-            .ToArray();
+        string[] paths = Enumerable.Range(0, 20_000).Select(static index => $"resources/{index:D5}.mp4").ToArray();
         var runner = new LfsAttributeEchoRunner();
 
         HashSet<string> covered = await GitCliVersionControlService.GetEffectiveLfsPathsAsync(
             Repository,
             runner,
             paths,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -390,20 +360,23 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Assert.That(
                 runner.Commands,
                 Has.All.Matches<RecordedCommand>(command =>
-                    command is not null && command.Options.MaxStdoutBytes == 256 * 1024
-                    && command.Options.StandardInput!
-                        .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                    command is not null
+                    && command.Options.MaxStdoutBytes == 256 * 1024
+                    && command
+                        .Options.StandardInput!.Split('\0', StringSplitOptions.RemoveEmptyEntries)
                         .Sum(static path => System.Text.Encoding.UTF8.GetByteCount(path) + 12)
-                    <= command.Options.MaxStdoutBytes));
+                        <= command.Options.MaxStdoutBytes
+                )
+            );
         });
     }
 
     [Test]
     public async Task Truncated_custom_filter_preserves_the_valid_covered_prefix()
     {
-        string[] paths = Enumerable.Range(0, 100)
-            .Select(static index =>
-                $"resources/{index:D3}-{new string('a', 2_480)}.mp4")
+        string[] paths = Enumerable
+            .Range(0, 100)
+            .Select(static index => $"resources/{index:D3}-{new string('a', 2_480)}.mp4")
             .ToArray();
         var runner = new TruncatingCustomAttributeRunner();
 
@@ -411,7 +384,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Repository,
             runner,
             paths,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -429,13 +403,11 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             : ":nested project\n[literal]";
         const string mediaRelativePath = "resources/movie [draft] #1.mp4";
         string nestedRoot = Path.Combine(Root, projectDirectory);
-        await CommitFileAsync(
-            $"{projectDirectory}/project.bep",
-            "initial\n",
-            "initial");
+        await CommitFileAsync($"{projectDirectory}/project.bep", "initial\n", "initial");
         await File.WriteAllTextAsync(
             Path.Combine(nestedRoot, ".gitattributes"),
-            "resources/*.mp4 filter=lfs diff=lfs merge=lfs -text\n");
+            "resources/*.mp4 filter=lfs diff=lfs merge=lfs -text\n"
+        );
         await WriteLargeMediaAsync(nestedRoot, mediaRelativePath);
         var repository = new RepositoryInfo(Root, nestedRoot);
         var notices = new List<VersionControlPolicyNotice>();
@@ -449,26 +421,25 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 return Task.CompletedTask;
             },
             repository,
-            recordingRunner);
+            recordingRunner
+        );
 
         CommitResult result = await service.CommitAllAsync(
             "literal media",
             SnapshotKind.Manual,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         RecordedCommand query = recordingRunner.Commands.Single(static command =>
-            command.Arguments.FirstOrDefault() == "check-attr");
+            command.Arguments.FirstOrDefault() == "check-attr"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.TypeOf<CommitResult.Committed>());
             Assert.That(notices, Is.Empty);
             Assert.That(query.Repository, Is.EqualTo(repository));
-            Assert.That(
-                query.Arguments,
-                Is.EqualTo(new[] { "check-attr", "--stdin", "-z", "filter" }));
-            Assert.That(
-                query.Options.StandardInput,
-                Is.EqualTo($"{projectDirectory}/{mediaRelativePath}\0"));
+            Assert.That(query.Arguments, Is.EqualTo(new[] { "check-attr", "--stdin", "-z", "filter" }));
+            Assert.That(query.Options.StandardInput, Is.EqualTo($"{projectDirectory}/{mediaRelativePath}\0"));
             if (!OperatingSystem.IsWindows())
             {
                 Assert.That(query.Options.StandardInput, Does.StartWith(":").And.Contain("\n"));
@@ -487,13 +458,13 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
     [TestCase(CheckAttributeFault.CommandFailure)]
     [TestCase(CheckAttributeFault.Timeout)]
     [TestCase(CheckAttributeFault.IoFailure)]
-    public async Task Non_exact_lfs_attribute_result_does_not_suppress_large_media_notice(
-        CheckAttributeFault fault)
+    public async Task Non_exact_lfs_attribute_result_does_not_suppress_large_media_notice(CheckAttributeFault fault)
     {
         await CommitFileAsync("project.bep", "initial\n", "initial");
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "resources/*.mp4 filter=lfs diff=lfs merge=lfs -text\n");
+            "resources/*.mp4 filter=lfs diff=lfs merge=lfs -text\n"
+        );
         await WriteLargeMediaAsync(Root, "resources/large.mp4");
         var notices = new List<VersionControlPolicyNotice>();
         var faultRunner = new CheckAttributeFaultRunner(Runner, fault);
@@ -505,12 +476,10 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 notices.Add(notice);
                 return Task.CompletedTask;
             },
-            runner: faultRunner);
+            runner: faultRunner
+        );
 
-        CommitResult result = await service.CommitAllAsync(
-            "large media",
-            SnapshotKind.Manual,
-            CancellationToken.None);
+        CommitResult result = await service.CommitAllAsync("large media", SnapshotKind.Manual, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -518,9 +487,10 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             Assert.That(notices, Has.Count.EqualTo(1));
             Assert.That(
                 notices.Single(),
-                Is.EqualTo(new VersionControlPolicyNotice.LargeMediaWithoutLfs(
-                    "resources/large.mp4",
-                    (1024 * 1024) + 1)));
+                Is.EqualTo(
+                    new VersionControlPolicyNotice.LargeMediaWithoutLfs("resources/large.mp4", (1024 * 1024) + 1)
+                )
+            );
         });
     }
 
@@ -531,7 +501,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await File.WriteAllTextAsync(Path.Combine(Root, "project.bep"), "changed\n");
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "assets/*.psd filter=lfs diff=lfs merge=lfs -text\n");
+            "assets/*.psd filter=lfs diff=lfs merge=lfs -text\n"
+        );
         const string mediaRelativePath = "resources/large.mp4";
         await WriteLargeMediaAsync(Root, mediaRelativePath);
         string mediaPath = Path.Combine(Root, mediaRelativePath);
@@ -545,12 +516,14 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 notices.Add(notice);
                 return Task.CompletedTask;
             },
-            runner: deletingRunner);
+            runner: deletingRunner
+        );
 
         CommitResult result = await service.CommitAllAsync(
             "media removed",
             SnapshotKind.Manual,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -566,32 +539,21 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await CommitFileAsync("project.bep", "initial\n", "initial");
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "resources/**/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text\n");
+            "resources/**/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text\n"
+        );
         var config = new VersionControlConfig { UseLfsWhenAvailable = { Value = true } };
         var notices = new List<VersionControlPolicyNotice>();
-        using var service = CreateService(
-            config,
-            lfsInstalled: true,
-            notice =>
-            {
-                notices.Add(notice);
-                return Task.CompletedTask;
-            });
+        using var service = CreateService(config, lfsInstalled: true, notice =>
+        {
+            notices.Add(notice);
+            return Task.CompletedTask;
+        });
 
-        await service.SetRemoteAsync(
-            Path.Combine(Root, "remote-one.git"),
-            CancellationToken.None);
+        await service.SetRemoteAsync(Path.Combine(Root, "remote-one.git"), CancellationToken.None);
         await RunGitAsync("remote", "remove", "origin");
-        await service.SetRemoteAsync(
-            Path.Combine(Root, "remote-two.git"),
-            CancellationToken.None);
+        await service.SetRemoteAsync(Path.Combine(Root, "remote-two.git"), CancellationToken.None);
 
-        Assert.That(
-            notices,
-            Is.EqualTo(new[]
-            {
-                new VersionControlPolicyNotice.LfsRemoteQuota(),
-            }));
+        Assert.That(notices, Is.EqualTo(new[] { new VersionControlPolicyNotice.LfsRemoteQuota() }));
     }
 
     [Test]
@@ -601,10 +563,9 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         Directory.CreateDirectory(projectRoot);
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "nested-project/resources/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text\n");
-        await File.WriteAllTextAsync(
-            Path.Combine(projectRoot, ".gitattributes"),
-            "*.bep text eol=lf\n");
+            "nested-project/resources/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text\n"
+        );
+        await File.WriteAllTextAsync(Path.Combine(projectRoot, ".gitattributes"), "*.bep text eol=lf\n");
         await File.WriteAllTextAsync(Path.Combine(projectRoot, "project.bep"), "{}\n");
         await RunGitAsync("add", "--", ".gitattributes", "nested-project");
         await RunGitAsync("commit", "-m", "nested project");
@@ -618,15 +579,12 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 notices.Add(notice);
                 return Task.CompletedTask;
             },
-            repository);
+            repository
+        );
 
-        await service.SetRemoteAsync(
-            Path.Combine(Root, "nested-remote.git"),
-            CancellationToken.None);
+        await service.SetRemoteAsync(Path.Combine(Root, "nested-remote.git"), CancellationToken.None);
 
-        Assert.That(
-            notices,
-            Is.EqualTo(new[] { new VersionControlPolicyNotice.LfsRemoteQuota() }));
+        Assert.That(notices, Is.EqualTo(new[] { new VersionControlPolicyNotice.LfsRemoteQuota() }));
     }
 
     [Test]
@@ -635,7 +593,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await CommitFileAsync("project.bep", "initial\n", "initial");
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "resources/**/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text\n");
+            "resources/**/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text\n"
+        );
         await RunGitAsync("remote", "add", "origin", Path.Combine(Root, "old.git"));
         var notices = new List<VersionControlPolicyNotice>();
         using var service = CreateService(
@@ -645,15 +604,12 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             {
                 notices.Add(notice);
                 return Task.CompletedTask;
-            });
+            }
+        );
 
-        await service.SetRemoteAsync(
-            Path.Combine(Root, "replacement.git"),
-            CancellationToken.None);
+        await service.SetRemoteAsync(Path.Combine(Root, "replacement.git"), CancellationToken.None);
 
-        Assert.That(
-            notices,
-            Is.EqualTo(new[] { new VersionControlPolicyNotice.LfsRemoteQuota() }));
+        Assert.That(notices, Is.EqualTo(new[] { new VersionControlPolicyNotice.LfsRemoteQuota() }));
     }
 
     [Test]
@@ -662,7 +618,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await CommitFileAsync("project.bep", "initial\n", "initial");
         await File.WriteAllTextAsync(
             Path.Combine(Root, ".gitattributes"),
-            "resources/**/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text\n");
+            "resources/**/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text\n"
+        );
         await RunGitAsync("remote", "add", "origin", Path.Combine(Root, "existing.git"));
         var notices = new List<VersionControlPolicyNotice>();
         using var service = CreateService(
@@ -672,37 +629,27 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             {
                 notices.Add(notice);
                 return Task.CompletedTask;
-            });
+            }
+        );
 
-        await service.InitializeAsync(
-            new InitOptions(Repository, UseLfsWhenAvailable: false),
-            CancellationToken.None);
+        await service.InitializeAsync(new InitOptions(Repository, UseLfsWhenAvailable: false), CancellationToken.None);
 
-        Assert.That(
-            notices,
-            Is.EqualTo(new[] { new VersionControlPolicyNotice.LfsRemoteQuota() }));
+        Assert.That(notices, Is.EqualTo(new[] { new VersionControlPolicyNotice.LfsRemoteQuota() }));
     }
 
     [Test]
     public async Task Warning_presentation_failure_never_blocks_the_commit()
     {
         await CommitFileAsync("project.bep", "initial\n", "initial");
-        var config = new VersionControlConfig
-        {
-            LargeMediaWarningThresholdMb = { Value = 1 },
-        };
-        using var service = CreateService(
-            config,
-            lfsInstalled: false,
-            _ => throw new InvalidOperationException("Notification surface unavailable."));
+        var config = new VersionControlConfig { LargeMediaWarningThresholdMb = { Value = 1 } };
+        using var service = CreateService(config, lfsInstalled: false, _ =>
+            throw new InvalidOperationException("Notification surface unavailable.")
+        );
         string mediaPath = Path.Combine(Root, "resources", "large.mp4");
         Directory.CreateDirectory(Path.GetDirectoryName(mediaPath)!);
         await File.WriteAllBytesAsync(mediaPath, new byte[(1024 * 1024) + 1]);
 
-        CommitResult result = await service.CommitAllAsync(
-            "large media",
-            SnapshotKind.Manual,
-            CancellationToken.None);
+        CommitResult result = await service.CommitAllAsync("large media", SnapshotKind.Manual, CancellationToken.None);
 
         Assert.That(result, Is.TypeOf<CommitResult.Committed>());
     }
@@ -715,36 +662,38 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await RunGitAsync("config", "--local", "user.email", "");
         await File.WriteAllTextAsync(Path.Combine(Root, "project.bep"), "changed\n");
         var notices = new List<VersionControlPolicyNotice>();
-        using var service = CreateService(
-            new VersionControlConfig(),
-            lfsInstalled: false,
-            notice =>
-            {
-                notices.Add(notice);
-                return Task.CompletedTask;
-            });
+        using var service = CreateService(new VersionControlConfig(), lfsInstalled: false, notice =>
+        {
+            notices.Add(notice);
+            return Task.CompletedTask;
+        });
 
-        foreach (SnapshotKind kind in new[]
-                 {
-                     SnapshotKind.Save,
-                     SnapshotKind.Close,
-                     SnapshotKind.Safety,
-                     SnapshotKind.Restore,
-                     SnapshotKind.Recovery,
-                 })
+        foreach (
+            SnapshotKind kind in new[]
+            {
+                SnapshotKind.Save,
+                SnapshotKind.Close,
+                SnapshotKind.Safety,
+                SnapshotKind.Restore,
+                SnapshotKind.Recovery,
+            }
+        )
         {
             Assert.That(
                 await service.CommitAllAsync("automatic snapshot", kind, CancellationToken.None),
-                Is.TypeOf<CommitResult.SkippedNoIdentity>());
+                Is.TypeOf<CommitResult.SkippedNoIdentity>()
+            );
         }
 
         await service.SetLocalIdentityAsync(
             new GitIdentity("Local User", "local@example.invalid"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
         CommitResult committed = await service.CommitAllAsync(
             "automatic snapshot",
             SnapshotKind.Save,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -774,22 +723,21 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             requestIdentity: () =>
             {
                 requests++;
-                return Task.FromResult<GitIdentity?>(
-                    new GitIdentity("Prompted User", "prompted@example.invalid"));
-            });
+                return Task.FromResult<GitIdentity?>(new GitIdentity("Prompted User", "prompted@example.invalid"));
+            }
+        );
 
         CommitResult result = await service.CommitAllAsync(
             "beutl: snapshot on save",
             SnapshotKind.Save,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         GitCommandResult author = await RunGitAsync("log", "-1", "--format=%an <%ae>");
 
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.TypeOf<CommitResult.Committed>());
-            Assert.That(
-                author.Stdout.Trim(),
-                Is.EqualTo("Prompted User <prompted@example.invalid>"));
+            Assert.That(author.Stdout.Trim(), Is.EqualTo("Prompted User <prompted@example.invalid>"));
             Assert.That(requests, Is.EqualTo(1));
             Assert.That(notices, Is.Empty);
         });
@@ -816,13 +764,15 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             {
                 requests++;
                 return Task.FromResult<GitIdentity?>(null);
-            });
+            }
+        );
 
         foreach (SnapshotKind kind in new[] { SnapshotKind.Save, SnapshotKind.Safety })
         {
             Assert.That(
                 await service.CommitAllAsync("automatic snapshot", kind, CancellationToken.None),
-                Is.TypeOf<CommitResult.SkippedNoIdentity>());
+                Is.TypeOf<CommitResult.SkippedNoIdentity>()
+            );
         }
 
         Assert.Multiple(() =>
@@ -848,38 +798,45 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             secondRepository,
             ["init", "-b", "main"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await secondRunner.RunAsync(
             secondRepository,
             ["config", "--local", "user.name", "Second User"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await secondRunner.RunAsync(
             secondRepository,
             ["config", "--local", "user.email", "second@example.invalid"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await File.WriteAllTextAsync(Path.Combine(secondRoot, "project.bep"), "initial\n");
         await secondRunner.RunAsync(
             secondRepository,
             ["add", "--", "project.bep"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await secondRunner.RunAsync(
             secondRepository,
             ["commit", "-m", "initial"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await secondRunner.RunAsync(
             secondRepository,
             ["config", "--local", "user.name", ""],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await secondRunner.RunAsync(
             secondRepository,
             ["config", "--local", "user.email", ""],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await File.WriteAllTextAsync(Path.Combine(secondRoot, "project.bep"), "changed\n");
 
         var notices = new List<VersionControlPolicyNotice>();
@@ -889,26 +846,27 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             return Task.CompletedTask;
         }
 
-        using var first = CreateService(
-            new VersionControlConfig(),
-            lfsInstalled: false,
-            PresentNotice);
+        using var first = CreateService(new VersionControlConfig(), lfsInstalled: false, PresentNotice);
         using var second = CreateService(
             new VersionControlConfig(),
             lfsInstalled: false,
             PresentNotice,
-            secondRepository);
+            secondRepository
+        );
 
         await first.CommitAllAsync("automatic snapshot", SnapshotKind.Save, CancellationToken.None);
         await second.CommitAllAsync("automatic snapshot", SnapshotKind.Save, CancellationToken.None);
 
         Assert.That(
             notices.Select(static notice => notice.GetType()),
-            Is.EqualTo(new[]
-            {
-                typeof(VersionControlPolicyNotice.MissingIdentity),
-                typeof(VersionControlPolicyNotice.MissingIdentity),
-            }));
+            Is.EqualTo(
+                new[]
+                {
+                    typeof(VersionControlPolicyNotice.MissingIdentity),
+                    typeof(VersionControlPolicyNotice.MissingIdentity),
+                }
+            )
+        );
     }
 
     [Test]
@@ -918,24 +876,24 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         string original = (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
         await CommitFileAsync("project.bep", "current\n", "current");
         var notices = new List<VersionControlPolicyNotice>();
-        using var service = CreateService(
-            new VersionControlConfig(),
-            lfsInstalled: false,
-            notice =>
-            {
-                notices.Add(notice);
-                return Task.CompletedTask;
-            });
+        using var service = CreateService(new VersionControlConfig(), lfsInstalled: false, notice =>
+        {
+            notices.Add(notice);
+            return Task.CompletedTask;
+        });
         await RunGitAsync("config", "--local", "user.name", "");
         await RunGitAsync("config", "--local", "user.email", "");
 
         CommitResult result = await service.ExecuteExclusiveAsync(
-            transaction => transaction.RestoreProjectTreeAsync(
-                original,
-                "restore snapshot",
-                SnapshotKind.Restore,
-                CancellationToken.None),
-            CancellationToken.None);
+            transaction =>
+                transaction.RestoreProjectTreeAsync(
+                    original,
+                    "restore snapshot",
+                    SnapshotKind.Restore,
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -951,7 +909,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         Func<VersionControlPolicyNotice, Task> presentNotice,
         RepositoryInfo? repository = null,
         IGitCliRunner? runner = null,
-        Func<Task<GitIdentity?>>? requestIdentity = null)
+        Func<Task<GitIdentity?>>? requestIdentity = null
+    )
     {
         return new GitCliVersionControlService(
             CreateInstalledLocator(lfsInstalled, config),
@@ -959,7 +918,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             watcher: null,
             _ => runner ?? CreateRunner(),
             policyNoticeSink: (notice, _) => presentNotice(notice),
-            identityRequest: requestIdentity is null ? null : _ => requestIdentity());
+            identityRequest: requestIdentity is null ? null : _ => requestIdentity()
+        );
     }
 
     private async Task WriteProjectFileAsync(string relativePath, string contents)
@@ -969,8 +929,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await File.WriteAllTextAsync(path, contents);
     }
 
-    private static VersionControlConfig CreateLargeMediaConfig()
-        => new() { LargeMediaWarningThresholdMb = { Value = 1 } };
+    private static VersionControlConfig CreateLargeMediaConfig() =>
+        new() { LargeMediaWarningThresholdMb = { Value = 1 } };
 
     private static async Task WriteLargeMediaAsync(string root, string relativePath)
     {
@@ -979,8 +939,7 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         await File.WriteAllBytesAsync(path, new byte[(1024 * 1024) + 1]);
     }
 
-    private sealed class LargeMediaAcknowledgementFailingRunner(IGitCliRunner inner)
-        : DelegatingGitCliRunner(inner)
+    private sealed class LargeMediaAcknowledgementFailingRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
     {
         public int AcknowledgementWriteAttempts { get; private set; }
 
@@ -989,27 +948,22 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
-            if (arguments.Count >= 4
+            if (
+                arguments.Count >= 4
                 && arguments[0] == "config"
                 && arguments[1] == "--local"
-                && arguments[2].StartsWith(
-                    "beutl.largeMediaNoticeShown-",
-                    StringComparison.Ordinal)
-                && arguments[3] == "true")
+                && arguments[2].StartsWith("beutl.largeMediaNoticeShown-", StringComparison.Ordinal)
+                && arguments[3] == "true"
+            )
             {
                 AcknowledgementWriteAttempts++;
-                return Task.FromException<GitCommandResult>(
-                    new IOException("simulated acknowledgement write failure"));
+                return Task.FromException<GitCommandResult>(new IOException("simulated acknowledgement write failure"));
             }
 
-            return base.RunAsync(
-                repository,
-                arguments,
-                options,
-                cancellationToken,
-                stderrProgress);
+            return base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
         }
     }
 
@@ -1022,19 +976,17 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             Commands.Add(new RecordedCommand(repository, [.. arguments], options));
-            string[] paths = options.StandardInput!
-                .Split('\0', StringSplitOptions.RemoveEmptyEntries);
-            string stdout = string.Concat(
-                paths.Select(static path => $"{path}\0filter\0lfs\0"));
+            string[] paths = options.StandardInput!.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            string stdout = string.Concat(paths.Select(static path => $"{path}\0filter\0lfs\0"));
             return Task.FromResult(new GitCommandResult(0, stdout, string.Empty));
         }
 
-        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository)
-            => null;
+        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository) => null;
     }
 
     private sealed class TruncatingCustomAttributeRunner : IGitCliRunner
@@ -1046,25 +998,26 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             Commands.Add(new RecordedCommand(repository, [.. arguments], options));
-            string[] paths = options.StandardInput!
-                .Split('\0', StringSplitOptions.RemoveEmptyEntries);
-            string stdout = string.Concat(paths.Select((path, index) =>
-                $"{path}\0filter\0{(index == paths.Length - 1 ? new string('x', 20_000) : "lfs")}\0"));
+            string[] paths = options.StandardInput!.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            string stdout = string.Concat(
+                paths.Select(
+                    (path, index) =>
+                        $"{path}\0filter\0{(index == paths.Length - 1 ? new string('x', 20_000) : "lfs")}\0"
+                )
+            );
             int captureLimit = options.MaxStdoutBytes!.Value;
             Assert.That(stdout.Length, Is.GreaterThan(captureLimit));
-            return Task.FromResult(new GitCommandResult(
-                0,
-                stdout[..captureLimit],
-                string.Empty,
-                StdoutTruncated: true));
+            return Task.FromResult(
+                new GitCommandResult(0, stdout[..captureLimit], string.Empty, StdoutTruncated: true)
+            );
         }
 
-        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository)
-            => null;
+        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository) => null;
     }
 
     public enum CheckAttributeFault
@@ -1080,56 +1033,48 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
         IoFailure,
     }
 
-    private sealed class DeleteDuringAttributeQueryRunner(
-        IGitCliRunner inner,
-        string path) : DelegatingGitCliRunner(inner)
+    private sealed class DeleteDuringAttributeQueryRunner(IGitCliRunner inner, string path)
+        : DelegatingGitCliRunner(inner)
     {
         public override Task<GitCommandResult> RunAsync(
             RepositoryInfo repository,
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
             if (arguments.FirstOrDefault() == "check-attr")
             {
                 File.Delete(path);
             }
 
-            return base.RunAsync(
-                repository,
-                arguments,
-                options,
-                cancellationToken,
-                stderrProgress);
+            return base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
         }
     }
 
-    private sealed class CheckAttributeFaultRunner(
-        IGitCliRunner inner,
-        CheckAttributeFault fault) : DelegatingGitCliRunner(inner)
+    private sealed class CheckAttributeFaultRunner(IGitCliRunner inner, CheckAttributeFault fault)
+        : DelegatingGitCliRunner(inner)
     {
         public override async Task<GitCommandResult> RunAsync(
             RepositoryInfo repository,
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
-            if (arguments.FirstOrDefault() == "check-attr"
-                && fault == CheckAttributeFault.CommandFailure)
+            if (arguments.FirstOrDefault() == "check-attr" && fault == CheckAttributeFault.CommandFailure)
             {
                 throw new GitOperationException(128, "attribute query failed");
             }
 
-            if (arguments.FirstOrDefault() == "check-attr"
-                && fault == CheckAttributeFault.Timeout)
+            if (arguments.FirstOrDefault() == "check-attr" && fault == CheckAttributeFault.Timeout)
             {
                 throw new TimeoutException("attribute query timed out");
             }
 
-            if (arguments.FirstOrDefault() == "check-attr"
-                && fault == CheckAttributeFault.IoFailure)
+            if (arguments.FirstOrDefault() == "check-attr" && fault == CheckAttributeFault.IoFailure)
             {
                 throw new IOException("attribute query failed during I/O");
             }
@@ -1139,7 +1084,8 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
                 arguments,
                 options,
                 cancellationToken,
-                stderrProgress);
+                stderrProgress
+            );
             if (arguments.FirstOrDefault() != "check-attr")
             {
                 return result;
@@ -1148,24 +1094,12 @@ public sealed class VersionControlPolicyTests : RealGitTestRepository
             string path = options.StandardInput![..^1];
             return fault switch
             {
-                CheckAttributeFault.Malformed => result with
-                {
-                    Stdout = $"{path}\0filter\0lfs",
-                },
+                CheckAttributeFault.Malformed => result with { Stdout = $"{path}\0filter\0lfs" },
                 CheckAttributeFault.Truncated => result with { StdoutTruncated = true },
                 CheckAttributeFault.StandardError => result with { Stderr = "attribute warning\n" },
-                CheckAttributeFault.Unset => result with
-                {
-                    Stdout = $"{path}\0filter\0unset\0",
-                },
-                CheckAttributeFault.Unspecified => result with
-                {
-                    Stdout = $"{path}\0filter\0unspecified\0",
-                },
-                CheckAttributeFault.PathMismatch => result with
-                {
-                    Stdout = $"other/{path}\0filter\0lfs\0",
-                },
+                CheckAttributeFault.Unset => result with { Stdout = $"{path}\0filter\0unset\0" },
+                CheckAttributeFault.Unspecified => result with { Stdout = $"{path}\0filter\0unspecified\0" },
+                CheckAttributeFault.PathMismatch => result with { Stdout = $"other/{path}\0filter\0lfs\0" },
                 _ => throw new ArgumentOutOfRangeException(nameof(fault)),
             };
         }

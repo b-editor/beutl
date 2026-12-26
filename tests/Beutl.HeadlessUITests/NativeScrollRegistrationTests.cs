@@ -16,7 +16,9 @@ public class NativeScrollRegistrationTests
         var later = new Window();
         var afterRelease = new Window();
         var native = new RecordingNativeInput();
-        var manager = new NativeScrollInput.Windows.RegistrationManager(native.Register, native.AttachHook, () => [existing, first]);
+        var manager = new NativeScrollInput.Windows.RegistrationManager(native.Register, native.AttachHook, () =>
+            [existing, first]
+        );
         IDisposable? firstOwner = null;
         IDisposable? duplicateOwner = null;
         IDisposable? secondOwner = null;
@@ -28,11 +30,17 @@ public class NativeScrollRegistrationTests
             {
                 Assert.That(native.RegistrationCount, Is.EqualTo(1));
                 Assert.That(native.HookedRoots, Is.EquivalentTo(new[] { first, existing }));
-                Assert.That(native.HooksAtRegistration, Is.EqualTo(2), "Protect existing windows before enabling pointer delivery.");
+                Assert.That(
+                    native.HooksAtRegistration,
+                    Is.EqualTo(2),
+                    "Protect existing windows before enabling pointer delivery."
+                );
             });
 
-            duplicateOwner = manager.Attach(first) ?? throw new AssertionException("The shared registration was not reused.");
-            secondOwner = manager.Attach(second) ?? throw new AssertionException("The second timeline could not attach.");
+            duplicateOwner = manager.Attach(first)
+                ?? throw new AssertionException("The shared registration was not reused.");
+            secondOwner = manager.Attach(second)
+                ?? throw new AssertionException("The second timeline could not attach.");
             first.Show();
             second.Show();
             later.Show();
@@ -57,11 +65,19 @@ public class NativeScrollRegistrationTests
                 Assert.That(native.HookedRoots, Is.Empty);
             });
             afterRelease.Show();
-            Assert.That(native.HookedRoots, Is.Empty, "The visibility subscription must be removed with the final owner.");
+            Assert.That(
+                native.HookedRoots,
+                Is.Empty,
+                "The visibility subscription must be removed with the final owner."
+            );
 
             using (manager.Attach(second))
             {
-                Assert.That(native.RegistrationCount, Is.EqualTo(1), "A later attachment must create a new registration.");
+                Assert.That(
+                    native.RegistrationCount,
+                    Is.EqualTo(1),
+                    "A later attachment must create a new registration."
+                );
             }
             Assert.That(native.RegistrationCount, Is.Zero);
         }
@@ -70,7 +86,8 @@ public class NativeScrollRegistrationTests
             firstOwner?.Dispose();
             duplicateOwner?.Dispose();
             secondOwner?.Dispose();
-            foreach (Window window in new[] { first, second, existing, later, afterRelease }) window.Close();
+            foreach (Window window in new[] { first, second, existing, later, afterRelease })
+                window.Close();
         }
     }
 
@@ -110,7 +127,9 @@ public class NativeScrollRegistrationTests
         var first = new Window();
         var unsupported = new Window { Tag = "unsupported" };
         var native = new RecordingNativeInput();
-        var manager = new NativeScrollInput.Windows.RegistrationManager(native.Register, native.AttachHook, () => [unsupported]);
+        var manager = new NativeScrollInput.Windows.RegistrationManager(native.Register, native.AttachHook, () =>
+            [unsupported]
+        );
         try
         {
             using (manager.Attach(first))
@@ -120,7 +139,11 @@ public class NativeScrollRegistrationTests
                 Assert.That(native.HookedRoots, Is.EquivalentTo(new[] { first }));
                 first.Close();
                 Assert.That(native.HookedRoots, Is.Empty);
-                Assert.That(native.RegistrationCount, Is.EqualTo(1), "A hook closing does not dispose another timeline's lease.");
+                Assert.That(
+                    native.RegistrationCount,
+                    Is.EqualTo(1),
+                    "A hook closing does not dispose another timeline's lease."
+                );
             }
             Assert.That(native.RegistrationCount, Is.Zero);
         }
@@ -135,10 +158,19 @@ public class NativeScrollRegistrationTests
     public void Missing_native_api_does_not_install_any_hooks()
     {
         var window = new Window();
-        var manager = new NativeScrollInput.Windows.RegistrationManager(null,
-            _ => throw new AssertionException("Unsupported platforms must not install hooks."), () => []);
-        try { Assert.That(manager.Attach(window), Is.Null); }
-        finally { window.Close(); }
+        var manager = new NativeScrollInput.Windows.RegistrationManager(
+            null,
+            _ => throw new AssertionException("Unsupported platforms must not install hooks."),
+            () => []
+        );
+        try
+        {
+            Assert.That(manager.Attach(window), Is.Null);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private sealed class RecordingNativeInput
@@ -153,7 +185,8 @@ public class NativeScrollRegistrationTests
         {
             if (enable)
             {
-                if (!RegistrationSucceeds) return false;
+                if (!RegistrationSucceeds)
+                    return false;
                 HooksAtRegistration = HookedRoots.Count;
                 RegistrationCount++;
             }
@@ -168,10 +201,12 @@ public class NativeScrollRegistrationTests
 
         public IDisposable? AttachHook(TopLevel root)
         {
-            if (Equals(root.Tag, "unsupported")) return null;
+            if (Equals(root.Tag, "unsupported"))
+                return null;
             Assert.That(HookedRoots.Add(root), Is.True, "A window must not be hooked twice.");
             return System.Reactive.Disposables.Disposable.Create(() =>
-                Assert.That(HookedRoots.Remove(root), Is.True, "Every installed hook must be removed exactly once."));
+                Assert.That(HookedRoots.Remove(root), Is.True, "Every installed hook must be removed exactly once.")
+            );
         }
     }
 }

@@ -10,7 +10,12 @@ namespace Beutl.Editor.Services;
 /// it was found.
 /// </summary>
 internal readonly record struct GroupPlacement(
-    TimeRange Range, int MinZIndex, IReadOnlySet<int> RowOffsets, MediaTime Start, int ZIndex)
+    TimeRange Range,
+    int MinZIndex,
+    IReadOnlySet<int> RowOffsets,
+    MediaTime Start,
+    int ZIndex
+)
 {
     public MediaTime StartDelta => Start - Range.Start;
 
@@ -42,7 +47,8 @@ internal static class ElementPlacementHelper
         IReadOnlySet<int> rowOffsets,
         IReadOnlySet<int> lockedRows,
         MediaTime clickedFrame,
-        int clickedLayer)
+        int clickedLayer
+    )
     {
         MediaTime step = SceneTimeRangeService.GetFrameDuration(scene);
         MediaTime length = range.Duration;
@@ -70,8 +76,10 @@ internal static class ElementPlacementHelper
             newStart += new MediaTime(step.Flicks * dx[dir]);
             newZIndex += dz[dir];
 
-            if (newStart < MediaTime.Zero) newStart = MediaTime.Zero;
-            if (newZIndex < 0) newZIndex = 0;
+            if (newStart < MediaTime.Zero)
+                newStart = MediaTime.Zero;
+            if (newZIndex < 0)
+                newZIndex = 0;
 
             if (IsPlacementFree(scene, new TimeRange(newStart, length), newZIndex, rowOffsets, lockedRows))
             {
@@ -82,7 +90,8 @@ internal static class ElementPlacementHelper
             {
                 s_logger.LogWarning(
                     "FindFreeAnchor gave up after {Steps} steps without finding a free slot.",
-                    searchSteps);
+                    searchSteps
+                );
                 return null;
             }
 
@@ -104,7 +113,11 @@ internal static class ElementPlacementHelper
     /// Returns <see langword="null"/> when no free slot was found within the limit.
     /// </summary>
     internal static GroupPlacement? FindFreePlacement(
-        Scene scene, IReadOnlyList<Element> elements, MediaTime? start = null, int? layer = null)
+        Scene scene,
+        IReadOnlyList<Element> elements,
+        MediaTime? start = null,
+        int? layer = null
+    )
     {
         (TimeRange range, int minZIndex, _) = DuplicateHelper.ComputePlacementRange(elements);
         // Only rows an element actually lands on matter: a sparse selection (layers 0 and 2) must not be blocked by
@@ -112,8 +125,10 @@ internal static class ElementPlacementHelper
         HashSet<int> rowOffsets = elements.Select(element => element.ZIndex.Value - minZIndex).ToHashSet();
         // Snapshot once: the bounded spiral search probes these per candidate.
         HashSet<int> lockedRows = GetLockedRows(scene);
-        if (FindFreeAnchor(scene, range, rowOffsets, lockedRows, start ?? range.Start, layer ?? minZIndex)
-            is not { } anchor)
+        if (
+            FindFreeAnchor(scene, range, rowOffsets, lockedRows, start ?? range.Start, layer ?? minZIndex)
+            is not { } anchor
+        )
         {
             return null;
         }
@@ -130,18 +145,26 @@ internal static class ElementPlacementHelper
             minZIndex,
             elements.Select(element => element.ZIndex.Value - minZIndex).ToHashSet(),
             start,
-            layer);
+            layer
+        );
     }
 
-    internal static void StackAboveScene(Scene scene, int firstFreeLayer, IReadOnlyList<Element> elements, bool keepsArrangement)
+    internal static void StackAboveScene(
+        Scene scene,
+        int firstFreeLayer,
+        IReadOnlyList<Element> elements,
+        bool keepsArrangement
+    )
     {
         foreach (Element element in elements)
         {
             element.ZIndex.Value = scene.CountUnlockedLayers(firstFreeLayer, element.ZIndex.Value);
             // A matte in a set names a layer of the set, which has just moved.
-            if (keepsArrangement
+            if (
+                keepsArrangement
                 && element.MatteSourceKind.Value == MatteSourceKind.Layer
-                && element.MatteSourceZIndex.Value is { } source)
+                && element.MatteSourceZIndex.Value is { } source
+            )
             {
                 element.MatteSourceZIndex.Value = scene.CountUnlockedLayers(firstFreeLayer, source);
             }
@@ -156,8 +179,8 @@ internal static class ElementPlacementHelper
         MoveTogether(elements, placement.StartDelta, placement.LayerDelta);
     }
 
-    internal static HashSet<int> GetLockedRows(Scene scene)
-        => scene.Layers.Where(layer => layer.IsLocked.Value).Select(layer => layer.ZIndex.Value).ToHashSet();
+    internal static HashSet<int> GetLockedRows(Scene scene) =>
+        scene.Layers.Where(layer => layer.IsLocked.Value).Select(layer => layer.ZIndex.Value).ToHashSet();
 
     /// <summary>
     /// Moves every element by the deltas. A matte that names its source layer moves with the elements, so it keeps
@@ -169,8 +192,7 @@ internal static class ElementPlacementHelper
         {
             element.Start.Value += startDelta;
             element.ZIndex.Value += layerDelta;
-            if (element.MatteSourceKind.Value == MatteSourceKind.Layer
-                && element.MatteSourceZIndex.Value is { } source)
+            if (element.MatteSourceKind.Value == MatteSourceKind.Layer && element.MatteSourceZIndex.Value is { } source)
             {
                 element.MatteSourceZIndex.Value = source + layerDelta;
             }
@@ -178,29 +200,38 @@ internal static class ElementPlacementHelper
     }
 
     internal static bool AnyDestinationRowLocked(
-        int anchorZIndex, IReadOnlySet<int> rowOffsets, IReadOnlySet<int> lockedRows)
+        int anchorZIndex,
+        IReadOnlySet<int> rowOffsets,
+        IReadOnlySet<int> lockedRows
+    )
     {
         foreach (int offset in rowOffsets)
         {
-            if (lockedRows.Contains(anchorZIndex + offset)) return true;
+            if (lockedRows.Contains(anchorZIndex + offset))
+                return true;
         }
 
         return false;
     }
 
     private static bool IsPlacementFree(
-        Scene scene, TimeRange range, int anchorZIndex, IReadOnlySet<int> rowOffsets, IReadOnlySet<int> lockedRows)
-        => !IsOverlapping(scene, range, anchorZIndex, rowOffsets)
-           && !AnyDestinationRowLocked(anchorZIndex, rowOffsets, lockedRows)
-           && !rowOffsets.Any(offset => scene.IsInLockedGroup(anchorZIndex + offset, range));
+        Scene scene,
+        TimeRange range,
+        int anchorZIndex,
+        IReadOnlySet<int> rowOffsets,
+        IReadOnlySet<int> lockedRows
+    ) =>
+        !IsOverlapping(scene, range, anchorZIndex, rowOffsets)
+        && !AnyDestinationRowLocked(anchorZIndex, rowOffsets, lockedRows)
+        && !rowOffsets.Any(offset => scene.IsInLockedGroup(anchorZIndex + offset, range));
 
-    private static bool IsOverlapping(
-        Scene scene, TimeRange range, int anchorZIndex, IReadOnlySet<int> rowOffsets)
+    private static bool IsOverlapping(Scene scene, TimeRange range, int anchorZIndex, IReadOnlySet<int> rowOffsets)
     {
         SceneElementIndex index = scene.ElementIndex;
         foreach (int offset in rowOffsets)
         {
-            if (index.Overlaps(anchorZIndex + offset, range)) return true;
+            if (index.Overlaps(anchorZIndex + offset, range))
+                return true;
         }
 
         return false;

@@ -15,9 +15,11 @@ public sealed partial class ProxiesTabView : UserControl
 
     private void OnProxyItemTapped(object? sender, TappedEventArgs e)
     {
-        if (e.Source is not Visual source
+        if (
+            e.Source is not Visual source
             || IsInteractiveControl(source)
-            || sender is not Control { DataContext: ProxyClipViewModel clip })
+            || sender is not Control { DataContext: ProxyClipViewModel clip }
+        )
             return;
 
         clip.ToggleSelection();

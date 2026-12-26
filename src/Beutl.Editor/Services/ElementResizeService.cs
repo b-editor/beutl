@@ -76,8 +76,10 @@ internal sealed partial class ElementResizeService : IElementResizeService
 
     private ElementResizeRequest? CreateOriginalDurationRequest(Scene scene, Element element, bool ripple)
     {
-        if (scene.IsElementLocked(element)
-            || SlippableMedia.GetOriginalDuration(element, _decoders) is not { } originalDuration)
+        if (
+            scene.IsElementLocked(element)
+            || SlippableMedia.GetOriginalDuration(element, _decoders) is not { } originalDuration
+        )
         {
             return null;
         }
@@ -92,13 +94,17 @@ internal sealed partial class ElementResizeService : IElementResizeService
             }
         }
 
-        return new ElementResizeRequest(element, element.Start.Value, duration, element.ZIndex.Value) { ClampToSource = true };
+        return new ElementResizeRequest(element, element.Start.Value, duration, element.ZIndex.Value)
+        {
+            ClampToSource = true,
+        };
     }
 
     private bool ApplyResize(Scene scene, IReadOnlyList<ElementResizeRequest> requests, bool ripple)
     {
         var (prepared, rippleRanges) = PrepareResize(scene, requests, ripple);
-        if (prepared.Length == 0) return false;
+        if (prepared.Length == 0)
+            return false;
 
         GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, prepared.Select(request => request.Element));
         if (rippleRanges != null)
@@ -109,7 +115,13 @@ internal sealed partial class ElementResizeService : IElementResizeService
         {
             foreach (ElementResizeRequest req in prepared)
             {
-                scene.MoveChild(req.ZIndex, req.NewStart, req.NewLength, req.Element, _configuration.AutoAdjustSceneDuration.Value);
+                scene.MoveChild(
+                    req.ZIndex,
+                    req.NewStart,
+                    req.NewLength,
+                    req.Element,
+                    _configuration.AutoAdjustSceneDuration.Value
+                );
             }
         }
 
@@ -117,8 +129,13 @@ internal sealed partial class ElementResizeService : IElementResizeService
         return true;
     }
 
-    internal (TimeRange Range, int Layer) PreviewResize(Scene scene, IReadOnlyList<ElementResizeRequest> requests,
-        bool ripple, Element element, IReadOnlyDictionary<Element, SlippableMedia.ResizeConstraints>? cachedConstraints = null)
+    internal (TimeRange Range, int Layer) PreviewResize(
+        Scene scene,
+        IReadOnlyList<ElementResizeRequest> requests,
+        bool ripple,
+        Element element,
+        IReadOnlyDictionary<Element, SlippableMedia.ResizeConstraints>? cachedConstraints = null
+    )
     {
         var (prepared, rippleRanges) = PrepareResize(scene, requests, ripple, cachedConstraints);
         var result = (element.Range, element.ZIndex.Value);
@@ -133,27 +150,37 @@ internal sealed partial class ElementResizeService : IElementResizeService
         Dictionary<Element, (TimeRange Range, int Layer)>? priorPlacements = prepared.Length > 1 ? [] : null;
         foreach (ElementResizeRequest req in prepared)
         {
-            if (Scene.ResolveChildMoveStart(req.ZIndex, req.NewStart, req.NewLength, req.Element, priorPlacements) is not { } start)
+            if (
+                Scene.ResolveChildMoveStart(req.ZIndex, req.NewStart, req.NewLength, req.Element, priorPlacements)
+                is not { } start
+            )
                 continue;
 
             var placement = (new TimeRange(start, req.NewLength), req.ZIndex);
-            if (priorPlacements != null) priorPlacements[req.Element] = placement;
-            if (req.Element == element) result = placement;
+            if (priorPlacements != null)
+                priorPlacements[req.Element] = placement;
+            if (req.Element == element)
+                result = placement;
         }
 
         return result;
     }
 
     private (ElementResizeRequest[] Requests, Dictionary<Element, TimeRange>? RippleRanges) PrepareResize(
-        Scene scene, IReadOnlyList<ElementResizeRequest> requests, bool ripple,
-        IReadOnlyDictionary<Element, SlippableMedia.ResizeConstraints>? cachedConstraints = null)
+        Scene scene,
+        IReadOnlyList<ElementResizeRequest> requests,
+        bool ripple,
+        IReadOnlyDictionary<Element, SlippableMedia.ResizeConstraints>? cachedConstraints = null
+    )
     {
-        if (requests.Count == 0) return ([], null);
+        if (requests.Count == 0)
+            return ([], null);
 
         // Drop locked targets here, at the single mutation boundary the UI submits to: a clip or its
         // layer may have been locked mid-drag, after the press-time guard already staged the request.
         requests = requests.Where(r => !scene.IsElementLocked(r.Element)).ToArray();
-        if (requests.Count == 0) return ([], null);
+        if (requests.Count == 0)
+            return ([], null);
 
         // Sub-frame original durations and pixel rounding can submit zero length from async UI handlers.
         MediaTime minLength = GetMinimumLength(scene);
@@ -162,7 +189,10 @@ internal sealed partial class ElementResizeService : IElementResizeService
         var mediaConstraints = new Dictionary<Element, SlippableMedia.ResizeConstraints>();
         requests = ClampToMedia(requests, peerGroups, mediaConstraints, minLength, cachedConstraints);
         ElementResizeRequest[] prepared = ClampSharedResizeEdges(requests, peerGroups, mediaConstraints);
-        return (prepared, ripple ? ResolveRippleRanges(scene, prepared, peerGroups, mediaConstraints, minLength) : null);
+        return (
+            prepared,
+            ripple ? ResolveRippleRanges(scene, prepared, peerGroups, mediaConstraints, minLength) : null
+        );
     }
 
     // One frame, but never empty: at a rate of more than a frame a flick, a frame rounds to zero.
@@ -172,34 +202,51 @@ internal sealed partial class ElementResizeService : IElementResizeService
         return frame > MediaTime.Zero ? frame : new MediaTime(1);
     }
 
-    private static ResizePeerGroup[] CreatePeerGroups(IReadOnlyList<ElementResizeRequest> requests)
-        => requests.Select(req => (Request: req, Edge: GetResizeEdge(req)))
+    private static ResizePeerGroup[] CreatePeerGroups(IReadOnlyList<ElementResizeRequest> requests) =>
+        requests
+            .Select(req => (Request: req, Edge: GetResizeEdge(req)))
             .Where(entry => entry.Edge.HasValue)
             .GroupBy(entry => entry.Edge!.Value)
-            .Select(group => new ResizePeerGroup(group.Key.LeftEdge, group.Select(entry => entry.Request.Element).ToHashSet()))
+            .Select(group => new ResizePeerGroup(
+                group.Key.LeftEdge,
+                group.Select(entry => entry.Request.Element).ToHashSet()
+            ))
             .ToArray();
 
-    private ElementResizeRequest[] ClampToMedia(IReadOnlyList<ElementResizeRequest> requests,
-        ResizePeerGroup[] peerGroups, Dictionary<Element, SlippableMedia.ResizeConstraints> mediaConstraints,
-        MediaTime minLength, IReadOnlyDictionary<Element, SlippableMedia.ResizeConstraints>? cachedConstraints)
-        => requests.Select(req =>
-        {
-            if (req.ClampToSource || req.NewLength != req.Element.Length.Value
-                && _configuration.ClampResizeToOriginalLength.Value)
+    private ElementResizeRequest[] ClampToMedia(
+        IReadOnlyList<ElementResizeRequest> requests,
+        ResizePeerGroup[] peerGroups,
+        Dictionary<Element, SlippableMedia.ResizeConstraints> mediaConstraints,
+        MediaTime minLength,
+        IReadOnlyDictionary<Element, SlippableMedia.ResizeConstraints>? cachedConstraints
+    ) =>
+        requests
+            .Select(req =>
             {
-                var peers = peerGroups.FirstOrDefault(group => group.Elements.Contains(req.Element))?.Elements;
-                var constraints = cachedConstraints != null && peers?.SetEquals(cachedConstraints.Keys) == true
-                    ? cachedConstraints[req.Element]
-                    : SlippableMedia.CreateResizeConstraints(req.Element, _decoders, peers);
-                mediaConstraints[req.Element] = constraints;
-                return ClampMedia(req, constraints, minLength);
-            }
-            return req;
-        }).ToArray();
+                if (
+                    req.ClampToSource
+                    || req.NewLength != req.Element.Length.Value && _configuration.ClampResizeToOriginalLength.Value
+                )
+                {
+                    var peers = peerGroups.FirstOrDefault(group => group.Elements.Contains(req.Element))?.Elements;
+                    var constraints =
+                        cachedConstraints != null && peers?.SetEquals(cachedConstraints.Keys) == true
+                            ? cachedConstraints[req.Element]
+                            : SlippableMedia.CreateResizeConstraints(req.Element, _decoders, peers);
+                    mediaConstraints[req.Element] = constraints;
+                    return ClampMedia(req, constraints, minLength);
+                }
+                return req;
+            })
+            .ToArray();
 
-    private static Dictionary<Element, TimeRange> ResolveRippleRanges(Scene scene, IReadOnlyList<ElementResizeRequest> requests,
-        ResizePeerGroup[] peerGroups, Dictionary<Element, SlippableMedia.ResizeConstraints> mediaConstraints,
-        MediaTime minLength)
+    private static Dictionary<Element, TimeRange> ResolveRippleRanges(
+        Scene scene,
+        IReadOnlyList<ElementResizeRequest> requests,
+        ResizePeerGroup[] peerGroups,
+        Dictionary<Element, SlippableMedia.ResizeConstraints> mediaConstraints,
+        MediaTime minLength
+    )
     {
         var clamped = new Dictionary<Element, TimeRange>(requests.Count);
         var resizedSet = new HashSet<Element>(requests.Select(r => r.Element));
@@ -213,25 +260,40 @@ internal sealed partial class ElementResizeService : IElementResizeService
                 // Barrier clamping can select an unsafe intermediate loop period.
                 // Recheck the final geometry, moving towards the original edge so
                 // source clamping cannot cross the locked barrier again.
-                ElementResizeRequest final = ClampMedia(req with { NewStart = start, NewLength = length }, constraints, minLength);
+                ElementResizeRequest final = ClampMedia(
+                    req with
+                    {
+                        NewStart = start,
+                        NewLength = length,
+                    },
+                    constraints,
+                    minLength
+                );
                 start = final.NewStart;
                 length = final.NewLength;
             }
             clamped[req.Element] = new TimeRange(start, length);
         }
-        var finalRequests = requests.Select(req => req with
-        {
-            NewStart = clamped[req.Element].Start,
-            NewLength = clamped[req.Element].Duration
-        }).ToArray();
+        var finalRequests = requests
+            .Select(req =>
+                req with
+                {
+                    NewStart = clamped[req.Element].Start,
+                    NewLength = clamped[req.Element].Duration,
+                }
+            )
+            .ToArray();
         foreach (ElementResizeRequest req in ClampSharedResizeEdges(finalRequests, peerGroups, mediaConstraints))
             clamped[req.Element] = new TimeRange(req.NewStart, req.NewLength);
 
         return clamped;
     }
 
-    private void ResizeWithRipple(Scene scene, IReadOnlyList<ElementResizeRequest> requests,
-        Dictionary<Element, TimeRange> clamped)
+    private void ResizeWithRipple(
+        Scene scene,
+        IReadOnlyList<ElementResizeRequest> requests,
+        Dictionary<Element, TimeRange> clamped
+    )
     {
         bool autoAdjustSceneDuration = _configuration.AutoAdjustSceneDuration.Value;
         var oldBounds = new Dictionary<Element, (int ZIndex, MediaTime Start, MediaTime End)>(requests.Count);
@@ -255,19 +317,27 @@ internal sealed partial class ElementResizeService : IElementResizeService
         foreach (ElementResizeRequest req in requests)
         {
             (int oldZ, MediaTime oldStart, MediaTime oldEnd) = oldBounds[req.Element];
-            if (req.Element.ZIndex.Value != oldZ) continue;
+            if (req.Element.ZIndex.Value != oldZ)
+                continue;
 
             TimeRange range = req.Element.Range;
             foreach (int layer in RippleHelper.GetLayers(scene, req.Element))
             {
                 // What is in the part cut off a group stays, so nothing closes up over it on its layer.
-                bool endIsFree = layer == oldZ || range.End >= oldEnd
-                                 || !scene.ElementIndex.Intersects(layer, TimeRange.FromRange(range.End, oldEnd));
-                bool startIsFree = layer == oldZ || range.Start <= oldStart
-                                   || !scene.ElementIndex.Intersects(layer, TimeRange.FromRange(oldStart, range.Start));
+                bool endIsFree =
+                    layer == oldZ
+                    || range.End >= oldEnd
+                    || !scene.ElementIndex.Intersects(layer, TimeRange.FromRange(range.End, oldEnd));
+                bool startIsFree =
+                    layer == oldZ
+                    || range.Start <= oldStart
+                    || !scene.ElementIndex.Intersects(layer, TimeRange.FromRange(oldStart, range.Start));
                 if (endIsFree && (!rippleEnds.TryGetValue((layer, oldEnd), out MediaTime end) || range.End > end))
                     rippleEnds[(layer, oldEnd)] = range.End;
-                if (startIsFree && (!rippleStarts.TryGetValue((layer, oldStart), out MediaTime start) || range.Start < start))
+                if (
+                    startIsFree
+                    && (!rippleStarts.TryGetValue((layer, oldStart), out MediaTime start) || range.Start < start)
+                )
                     rippleStarts[(layer, oldStart)] = range.Start;
             }
         }
@@ -276,14 +346,23 @@ internal sealed partial class ElementResizeService : IElementResizeService
         foreach (ElementResizeRequest req in requests)
         {
             (int oldZ, MediaTime oldStart, MediaTime oldEnd) = oldBounds[req.Element];
-            if (req.Element.ZIndex.Value != oldZ) continue;
+            if (req.Element.ZIndex.Value != oldZ)
+                continue;
 
             // Consume each shared edge once while keeping the request order for distinct edges.
             int[] layers = [.. RippleHelper.GetLayers(scene, req.Element)];
             // A group's edge is on all of its layers, which shift together.
-            foreach (var step in layers.GroupBy(layer => rippleEnds.Remove((layer, oldEnd), out MediaTime end) ? end : oldEnd))
+            foreach (
+                var step in layers.GroupBy(layer =>
+                    rippleEnds.Remove((layer, oldEnd), out MediaTime end) ? end : oldEnd
+                )
+            )
                 RippleHelper.ShiftAfter(scene, step, oldEnd, step.Key - oldEnd, resized);
-            foreach (var step in layers.GroupBy(layer => rippleStarts.Remove((layer, oldStart), out MediaTime start) ? start : oldStart))
+            foreach (
+                var step in layers.GroupBy(layer =>
+                    rippleStarts.Remove((layer, oldStart), out MediaTime start) ? start : oldStart
+                )
+            )
                 RippleHelper.ShiftBefore(scene, step, oldStart, step.Key - oldStart, resized);
         }
 
@@ -295,8 +374,9 @@ internal sealed partial class ElementResizeService : IElementResizeService
 
     private sealed record ResizePeerGroup(bool LeftEdge, HashSet<Element> Elements);
 
-    private static bool IsLeftEdgeResize(ElementResizeRequest request)
-        => request.NewStart != request.Element.Start.Value && request.NewStart + request.NewLength == request.Element.Range.End;
+    private static bool IsLeftEdgeResize(ElementResizeRequest request) =>
+        request.NewStart != request.Element.Start.Value
+        && request.NewStart + request.NewLength == request.Element.Range.End;
 
     private static (bool LeftEdge, MediaTime Before, MediaTime After)? GetResizeEdge(ElementResizeRequest request)
     {
@@ -308,27 +388,46 @@ internal sealed partial class ElementResizeService : IElementResizeService
         return null;
     }
 
-    private static ElementResizeRequest[] ClampSharedResizeEdges(IReadOnlyList<ElementResizeRequest> requests,
-        IReadOnlyList<ResizePeerGroup> groups, Dictionary<Element, SlippableMedia.ResizeConstraints> constraints)
+    private static ElementResizeRequest[] ClampSharedResizeEdges(
+        IReadOnlyList<ElementResizeRequest> requests,
+        IReadOnlyList<ResizePeerGroup> groups,
+        Dictionary<Element, SlippableMedia.ResizeConstraints> constraints
+    )
     {
         ElementResizeRequest[] result = requests.ToArray();
         foreach (ResizePeerGroup group in groups)
         {
-            var limits = group.Elements.Select(element => constraints.GetValueOrDefault(element))
-                .OfType<SlippableMedia.ResizeConstraints>().ToArray();
-            if (!limits.Any(limit => limit.HasSharedClock)) continue;
-            int[] indices = Enumerable.Range(0, result.Length).Where(i => group.Elements.Contains(result[i].Element)).ToArray();
-            MediaTime delta = indices.Select(i => group.LeftEdge
-                    ? result[i].NewStart - result[i].Element.Start.Value
-                    : result[i].NewLength - result[i].Element.Length.Value)
+            var limits = group
+                .Elements.Select(element => constraints.GetValueOrDefault(element))
+                .OfType<SlippableMedia.ResizeConstraints>()
+                .ToArray();
+            if (!limits.Any(limit => limit.HasSharedClock))
+                continue;
+            int[] indices = Enumerable
+                .Range(0, result.Length)
+                .Where(i => group.Elements.Contains(result[i].Element))
+                .ToArray();
+            MediaTime delta = indices
+                .Select(i =>
+                    group.LeftEdge
+                        ? result[i].NewStart - result[i].Element.Start.Value
+                        : result[i].NewLength - result[i].Element.Length.Value
+                )
                 .MinBy(value => Math.Abs(value.Flicks));
             delta = SlippableMedia.ClampSharedResizeDelta(limits, delta, group.LeftEdge);
             foreach (int i in indices)
             {
                 Element element = result[i].Element;
                 result[i] = group.LeftEdge
-                    ? result[i] with { NewStart = element.Start.Value + delta, NewLength = element.Length.Value - delta }
-                    : result[i] with { NewLength = element.Length.Value + delta };
+                    ? result[i] with
+                    {
+                        NewStart = element.Start.Value + delta,
+                        NewLength = element.Length.Value - delta,
+                    }
+                    : result[i] with
+                    {
+                        NewLength = element.Length.Value + delta,
+                    };
             }
         }
         return result;
@@ -348,8 +447,11 @@ internal sealed partial class ElementResizeService : IElementResizeService
         scene.Duration.Value = sceneEnd - scene.Start.Value;
     }
 
-    private static ElementResizeRequest ClampMedia(ElementResizeRequest req,
-        SlippableMedia.ResizeConstraints constraints, MediaTime minLength)
+    private static ElementResizeRequest ClampMedia(
+        ElementResizeRequest req,
+        SlippableMedia.ResizeConstraints constraints,
+        MediaTime minLength
+    )
     {
         if (IsLeftEdgeResize(req))
         {
@@ -360,7 +462,11 @@ internal sealed partial class ElementResizeService : IElementResizeService
         return req with { NewLength = length < minLength ? minLength : length };
     }
 
-    private static ElementResizeRequest[] NormalizeRequests(IReadOnlyList<ElementResizeRequest> requests, bool ripple, MediaTime minLength)
+    private static ElementResizeRequest[] NormalizeRequests(
+        IReadOnlyList<ElementResizeRequest> requests,
+        bool ripple,
+        MediaTime minLength
+    )
     {
         var normalized = new ElementResizeRequest[requests.Count];
         for (int i = 0; i < requests.Count; i++)
@@ -378,8 +484,11 @@ internal sealed partial class ElementResizeService : IElementResizeService
             {
                 // A changed start with the original end identifies a fixed-right-edge resize.
                 MediaTime end = req.Element.Range.End;
-                if (req.NewStart >= MediaTime.Zero && req.NewStart != req.Element.Start.Value
-                    && req.NewLength == end - req.NewStart)
+                if (
+                    req.NewStart >= MediaTime.Zero
+                    && req.NewStart != req.Element.Start.Value
+                    && req.NewLength == end - req.NewStart
+                )
                 {
                     start = end > minLength ? end - minLength : MediaTime.Zero;
                 }
@@ -397,20 +506,28 @@ internal sealed partial class ElementResizeService : IElementResizeService
     // callers run on an async-void pointer path, and frame rounding at submission can dip below the
     // preview floor.
     private static (MediaTime Start, MediaTime Length) ClampRippleStart(
-        Scene scene, ElementResizeRequest req, IReadOnlyCollection<Element> resized, MediaTime minLength)
+        Scene scene,
+        ElementResizeRequest req,
+        IReadOnlyCollection<Element> resized,
+        MediaTime minLength
+    )
     {
-        if (req.ZIndex != req.Element.ZIndex.Value) return (req.NewStart, req.NewLength);
+        if (req.ZIndex != req.Element.ZIndex.Value)
+            return (req.NewStart, req.NewLength);
 
         MediaTime startDelta = req.NewStart - req.Element.Start.Value;
-        if (startDelta >= MediaTime.Zero) return (req.NewStart, req.NewLength);
+        if (startDelta >= MediaTime.Zero)
+            return (req.NewStart, req.NewLength);
 
         // Collect the locked-element ends of each layer that shifts once and sort them; a locked element is an
         // immovable barrier the upstream shift cannot cross, so each element's floor is one binary search.
-        Dictionary<int, List<MediaTime>> lockedEnds =
-            RippleHelper.GetLayers(scene, req.Element).ToDictionary(layer => layer, _ => new List<MediaTime>());
+        Dictionary<int, List<MediaTime>> lockedEnds = RippleHelper
+            .GetLayers(scene, req.Element)
+            .ToDictionary(layer => layer, _ => new List<MediaTime>());
         foreach (Element e in scene.Children)
         {
-            if (lockedEnds.TryGetValue(e.ZIndex.Value, out List<MediaTime>? ends) && scene.IsElementLocked(e)) ends.Add(e.Range.End);
+            if (lockedEnds.TryGetValue(e.ZIndex.Value, out List<MediaTime>? ends) && scene.IsElementLocked(e))
+                ends.Add(e.Range.End);
         }
 
         foreach (List<MediaTime> ends in lockedEnds.Values)
@@ -420,18 +537,24 @@ internal sealed partial class ElementResizeService : IElementResizeService
         // room: each clip can move left only to the timeline start or the end of the nearest locked
         // clip in front of it (locked clips are immovable and must not be overlapped). Seed the bound
         // with the resized clip's own room so its left edge is clamped even with no free upstream clip.
-        MediaTime maxGrow = req.Element.Start.Value
-                            - NearestLockedEndAtOrBefore(lockedEnds[req.Element.ZIndex.Value], req.Element.Start.Value);
+        MediaTime maxGrow =
+            req.Element.Start.Value
+            - NearestLockedEndAtOrBefore(lockedEnds[req.Element.ZIndex.Value], req.Element.Start.Value);
         foreach (Element e in scene.Children)
         {
-            if (!lockedEnds.TryGetValue(e.ZIndex.Value, out List<MediaTime>? ends) || resized.Contains(e)
-                || scene.IsElementLocked(e) || e.Range.End > req.Element.Start.Value)
+            if (
+                !lockedEnds.TryGetValue(e.ZIndex.Value, out List<MediaTime>? ends)
+                || resized.Contains(e)
+                || scene.IsElementLocked(e)
+                || e.Range.End > req.Element.Start.Value
+            )
             {
                 continue;
             }
 
             MediaTime room = e.Start.Value - NearestLockedEndAtOrBefore(ends, e.Start.Value);
-            if (room < maxGrow) maxGrow = room;
+            if (room < maxGrow)
+                maxGrow = room;
         }
 
         if (startDelta >= -maxGrow)
@@ -442,7 +565,8 @@ internal sealed partial class ElementResizeService : IElementResizeService
         MediaTime clampedStart = req.Element.Start.Value - maxGrow;
         MediaTime clampedLength = req.NewStart + req.NewLength - clampedStart;
         // If the requested end is too close to or before the barrier, keep a positive minimum.
-        if (clampedLength < minLength) clampedLength = minLength;
+        if (clampedLength < minLength)
+            clampedLength = minLength;
 
         return (clampedStart, clampedLength);
     }
@@ -451,7 +575,8 @@ internal sealed partial class ElementResizeService : IElementResizeService
     // none qualifies.
     private static MediaTime NearestLockedEndAtOrBefore(List<MediaTime> sortedEnds, MediaTime start)
     {
-        int lo = 0, hi = sortedEnds.Count - 1;
+        int lo = 0,
+            hi = sortedEnds.Count - 1;
         MediaTime floor = MediaTime.Zero;
         while (lo <= hi)
         {
@@ -475,31 +600,45 @@ internal sealed partial class ElementResizeService : IElementResizeService
     // hits it first, so the growing run may only advance until that element touches the lock. On its
     // own layer the element itself can touch it too; on the layers a group holds, only followers can.
     private static MediaTime ClampRippleEnd(
-        Scene scene, ElementResizeRequest req, MediaTime start, MediaTime length, IReadOnlyCollection<Element> resized)
+        Scene scene,
+        ElementResizeRequest req,
+        MediaTime start,
+        MediaTime length,
+        IReadOnlyCollection<Element> resized
+    )
     {
-        if (req.ZIndex != req.Element.ZIndex.Value) return length;
+        if (req.ZIndex != req.Element.ZIndex.Value)
+            return length;
 
         MediaTime oldEnd = req.Element.Range.End;
         MediaTime newEnd = start + length;
-        if (newEnd <= oldEnd) return length;
+        if (newEnd <= oldEnd)
+            return length;
 
         HashSet<int> layers = [.. RippleHelper.GetLayers(scene, req.Element)];
         var lockStarts = new Dictionary<int, MediaTime>();
         foreach (Element e in scene.Children)
         {
-            if (!layers.Contains(e.ZIndex.Value) || e.Start.Value < oldEnd || !scene.IsElementLocked(e)) continue;
+            if (!layers.Contains(e.ZIndex.Value) || e.Start.Value < oldEnd || !scene.IsElementLocked(e))
+                continue;
             if (!lockStarts.TryGetValue(e.ZIndex.Value, out MediaTime cur) || e.Start.Value < cur)
                 lockStarts[e.ZIndex.Value] = e.Start.Value;
         }
 
-        if (lockStarts.Count == 0) return length;
+        if (lockStarts.Count == 0)
+            return length;
 
         var blockingEnds = new Dictionary<int, MediaTime> { [req.Element.ZIndex.Value] = oldEnd };
         foreach (Element e in scene.Children)
         {
-            if (lockStarts.TryGetValue(e.ZIndex.Value, out MediaTime lockStart) && !scene.IsElementLocked(e) && !resized.Contains(e)
-                && e.Start.Value >= oldEnd && e.Start.Value < lockStart
-                && (!blockingEnds.TryGetValue(e.ZIndex.Value, out MediaTime blockingEnd) || e.Range.End > blockingEnd))
+            if (
+                lockStarts.TryGetValue(e.ZIndex.Value, out MediaTime lockStart)
+                && !scene.IsElementLocked(e)
+                && !resized.Contains(e)
+                && e.Start.Value >= oldEnd
+                && e.Start.Value < lockStart
+                && (!blockingEnds.TryGetValue(e.ZIndex.Value, out MediaTime blockingEnd) || e.Range.End > blockingEnd)
+            )
             {
                 blockingEnds[e.ZIndex.Value] = e.Range.End;
             }
@@ -508,11 +647,16 @@ internal sealed partial class ElementResizeService : IElementResizeService
         MediaTime maxEnd = newEnd;
         foreach ((int layer, MediaTime lockStart) in lockStarts)
         {
-            if (blockingEnds.TryGetValue(layer, out MediaTime blockingEnd) && oldEnd + (lockStart - blockingEnd) is var end && end < maxEnd)
+            if (
+                blockingEnds.TryGetValue(layer, out MediaTime blockingEnd)
+                && oldEnd + (lockStart - blockingEnd) is var end
+                && end < maxEnd
+            )
                 maxEnd = end;
         }
 
-        if (newEnd <= maxEnd) return length;
+        if (newEnd <= maxEnd)
+            return length;
 
         MediaTime clampedEnd = maxEnd > oldEnd ? maxEnd : oldEnd;
         // A start past the clamp point (e.g. the element also moved right onto the lock) would make

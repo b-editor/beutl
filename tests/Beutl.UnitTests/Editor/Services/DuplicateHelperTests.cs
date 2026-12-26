@@ -8,7 +8,13 @@ namespace Beutl.UnitTests.Editor.Services;
 [TestFixture]
 public class DuplicateHelperTests
 {
-    private static Element CreateElement(MediaTime start, MediaTime length, int zIndex = 0, Guid? id = null, string? basePath = null)
+    private static Element CreateElement(
+        MediaTime start,
+        MediaTime length,
+        int zIndex = 0,
+        Guid? id = null,
+        string? basePath = null
+    )
     {
         var element = new Element
         {
@@ -20,7 +26,8 @@ public class DuplicateHelperTests
         {
             element.Uri = new Uri(Path.Combine(basePath, $"{Guid.NewGuid():N}.belm"));
         }
-        if (id.HasValue) element.Id.Value = id.Value;
+        if (id.HasValue)
+            element.Id.Value = id.Value;
         return element;
     }
 
@@ -52,7 +59,8 @@ public class DuplicateHelperTests
 
         HashSet<Guid> expanded = DuplicateHelper.ExpandWithGroupSiblings(
             seedIds: [a],
-            groups: [group, ImmutableHashSet.Create(unrelated)]);
+            groups: [group, ImmutableHashSet.Create(unrelated)]
+        );
 
         Assert.That(expanded.Count, Is.EqualTo(3));
         Assert.That(expanded.Contains(a), Is.True);
@@ -68,9 +76,7 @@ public class DuplicateHelperTests
         Guid b = Guid.NewGuid();
         var otherGroup = ImmutableHashSet.Create(Guid.NewGuid(), Guid.NewGuid());
 
-        HashSet<Guid> expanded = DuplicateHelper.ExpandWithGroupSiblings(
-            seedIds: [a, b],
-            groups: [otherGroup]);
+        HashSet<Guid> expanded = DuplicateHelper.ExpandWithGroupSiblings(seedIds: [a, b], groups: [otherGroup]);
 
         Assert.That(expanded.Count, Is.EqualTo(2));
         Assert.That(expanded.Contains(a), Is.True);
@@ -85,9 +91,27 @@ public class DuplicateHelperTests
         Guid sourceA = Guid.NewGuid();
         Guid sourceB = Guid.NewGuid();
         Guid sourceC = Guid.NewGuid();
-        Element a = CreateElement(MediaTime.FromSeconds(0), MediaTime.FromSeconds(1), zIndex: 0, id: sourceA, basePath: harness.BasePath);
-        Element b = CreateElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), zIndex: 0, id: sourceB, basePath: harness.BasePath);
-        Element c = CreateElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), zIndex: 0, id: sourceC, basePath: harness.BasePath);
+        Element a = CreateElement(
+            MediaTime.FromSeconds(0),
+            MediaTime.FromSeconds(1),
+            zIndex: 0,
+            id: sourceA,
+            basePath: harness.BasePath
+        );
+        Element b = CreateElement(
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(1),
+            zIndex: 0,
+            id: sourceB,
+            basePath: harness.BasePath
+        );
+        Element c = CreateElement(
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(1),
+            zIndex: 0,
+            id: sourceC,
+            basePath: harness.BasePath
+        );
         scene.Children.Add(a);
         scene.Children.Add(b);
         scene.Children.Add(c);
@@ -103,7 +127,8 @@ public class DuplicateHelperTests
             newElements: [newA, newB, newC],
             sourceElements: [a, b, c],
             anchorStart: MediaTime.FromSeconds(10),
-            anchorZIndex: 1);
+            anchorZIndex: 1
+        );
 
         Assert.That(scene.Children.Count, Is.EqualTo(6));
         Assert.That(scene.Groups.Count, Is.EqualTo(2));
@@ -138,10 +163,30 @@ public class DuplicateHelperTests
         Guid sourceY = Guid.NewGuid();
         Guid sourceZ = Guid.NewGuid();
         Guid sourceW = Guid.NewGuid();
-        Element x = CreateElement(MediaTime.FromSeconds(0), MediaTime.FromSeconds(1), id: sourceX, basePath: harness.BasePath);
-        Element y = CreateElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), id: sourceY, basePath: harness.BasePath);
-        Element z = CreateElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), id: sourceZ, basePath: harness.BasePath);
-        Element w = CreateElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(1), id: sourceW, basePath: harness.BasePath);
+        Element x = CreateElement(
+            MediaTime.FromSeconds(0),
+            MediaTime.FromSeconds(1),
+            id: sourceX,
+            basePath: harness.BasePath
+        );
+        Element y = CreateElement(
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(1),
+            id: sourceY,
+            basePath: harness.BasePath
+        );
+        Element z = CreateElement(
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(1),
+            id: sourceZ,
+            basePath: harness.BasePath
+        );
+        Element w = CreateElement(
+            MediaTime.FromSeconds(3),
+            MediaTime.FromSeconds(1),
+            id: sourceW,
+            basePath: harness.BasePath
+        );
         scene.Children.Add(x);
         scene.Children.Add(y);
         scene.Children.Add(z);
@@ -159,7 +204,8 @@ public class DuplicateHelperTests
             newElements: [newX, newY, newZ, newW],
             sourceElements: [x, y, z, w],
             anchorStart: MediaTime.FromSeconds(20),
-            anchorZIndex: 0);
+            anchorZIndex: 0
+        );
 
         Assert.That(scene.Groups.Count, Is.EqualTo(4));
         Assert.That(scene.Groups[2].SetEquals([newX.Id.Value, newY.Id.Value]), Is.True);
@@ -229,8 +275,7 @@ public class DuplicateHelperTests
     [Test]
     public void WouldOverlapSources_ReturnsFalse_OnEmptyInput()
     {
-        Assert.That(
-            DuplicateHelper.WouldOverlapSources([], MediaTime.Zero, anchorZIndex: 0), Is.False);
+        Assert.That(DuplicateHelper.WouldOverlapSources([], MediaTime.Zero, anchorZIndex: 0), Is.False);
     }
 
     [Test]
@@ -242,13 +287,15 @@ public class DuplicateHelperTests
         Element source = CreateElement(MediaTime.Zero, MediaTime.FromSeconds(1));
         Element newOne = CreateElement(MediaTime.Zero, MediaTime.FromSeconds(1));
 
-        Assert.Throws<InvalidOperationException>(
-            () => DuplicateHelper.PlaceDuplicates(
+        Assert.Throws<InvalidOperationException>(() =>
+            DuplicateHelper.PlaceDuplicates(
                 scene,
                 newElements: [newOne],
                 sourceElements: [source],
                 anchorStart: MediaTime.Zero,
-                anchorZIndex: 0));
+                anchorZIndex: 0
+            )
+        );
     }
 
     [Test]
@@ -260,12 +307,14 @@ public class DuplicateHelperTests
         Element newA = CreateElement(MediaTime.Zero, MediaTime.FromSeconds(1));
         Element newB = CreateElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1));
 
-        Assert.Throws<ArgumentException>(
-            () => DuplicateHelper.PlaceDuplicates(
+        Assert.Throws<ArgumentException>(() =>
+            DuplicateHelper.PlaceDuplicates(
                 scene,
                 newElements: [newA, newB],
                 sourceElements: [source],
                 anchorStart: MediaTime.Zero,
-                anchorZIndex: 0));
+                anchorZIndex: 0
+            )
+        );
     }
 }

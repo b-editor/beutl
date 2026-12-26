@@ -25,8 +25,10 @@ public class IpcProviderContractTests
     // bytes of the shared buffer so the test can read back which frame the provider actually returned.
     private const int FrameDataLength = 8;
     private const int Bgra8888BytesPerPixel = 4;
+
     // RgbaF16 stride: 4 channels * 2 bytes. Distinct from FrameDataLength, a whole 1x1 frame.
     private const int RgbaF16BytesPerPixel = 8;
+
     // Interleaved stereo float: 2 channels * 4 bytes.
     private const int Stereo32BitFloatBytesPerSample = 8;
     private const long BufferCapacity = 4096;
@@ -63,17 +65,20 @@ public class IpcProviderContractTests
         {
             (_server, NamedPipeClientStream client) = ConnectPair(PipePrefix);
             Buffers = CreateBuffers();
-            _task = Task.Run(async () =>
-            {
-                while (!_cts.IsCancellationRequested)
+            _task = Task.Run(
+                async () =>
                 {
-                    var req = await MessageSerializer.ReadMessageAsync(_server, _cts.Token);
-                    if (req == null)
-                        return;
+                    while (!_cts.IsCancellationRequested)
+                    {
+                        var req = await MessageSerializer.ReadMessageAsync(_server, _cts.Token);
+                        if (req == null)
+                            return;
 
-                    await MessageSerializer.WriteMessageAsync(_server, respond(req, Buffers), _cts.Token);
-                }
-            }, _cts.Token);
+                        await MessageSerializer.WriteMessageAsync(_server, respond(req, Buffers), _cts.Token);
+                    }
+                },
+                _cts.Token
+            );
             Connection = new IpcConnection(client);
         }
 
@@ -85,7 +90,10 @@ public class IpcProviderContractTests
         {
             _cts.Cancel();
             _server.Dispose();
-            try { await _task; }
+            try
+            {
+                await _task;
+            }
             catch (OperationCanceledException) { }
             catch (IOException) { }
             catch (ObjectDisposedException) { }
@@ -97,16 +105,25 @@ public class IpcProviderContractTests
     }
 
     private static IpcMessage ProvideFrame(
-        IpcMessage request, int width, int height, int dataLength, int colorType = (int)BitmapColorType.RgbaF16)
+        IpcMessage request,
+        int width,
+        int height,
+        int dataLength,
+        int colorType = (int)BitmapColorType.RgbaF16
+    )
     {
-        return IpcMessage.Create(request.Id, MessageType.ProvideFrame, new ProvideFrameMessage
-        {
-            Width = width,
-            Height = height,
-            DataLength = dataLength,
-            Premul = false,
-            ColorType = colorType,
-        });
+        return IpcMessage.Create(
+            request.Id,
+            MessageType.ProvideFrame,
+            new ProvideFrameMessage
+            {
+                Width = width,
+                Height = height,
+                DataLength = dataLength,
+                Premul = false,
+                ColorType = colorType,
+            }
+        );
     }
 
     // Serves the requested frame by writing its index, as the frame's signature, into the requested buffer slot.
@@ -131,7 +148,11 @@ public class IpcProviderContractTests
     // Replies to every request with one fixed ProvideFrame, so a test can drive the
     // provider's frame-validation guards with specific Width/Height/DataLength values.
     private static HostResponse MalformedFrameHost(
-        int width, int height, int dataLength, int colorType = (int)BitmapColorType.RgbaF16)
+        int width,
+        int height,
+        int dataLength,
+        int colorType = (int)BitmapColorType.RgbaF16
+    )
     {
         return (request, _) => ProvideFrame(request, width, height, dataLength, colorType);
     }
@@ -187,7 +208,14 @@ public class IpcProviderContractTests
         var received = new List<long>();
         var gate = new object();
         await using var host = new FakeHost(FrameServingHost(received, gate));
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 3, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 3,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
         var signatures = new List<long>();
         while (await provider.ReadNextFrame() is { } frame)
@@ -202,17 +230,33 @@ public class IpcProviderContractTests
         Assert.Multiple(() =>
         {
             Assert.That(signatures, Is.EqualTo(new[] { 0L, 1L, 2L }));
-            Assert.That(requests, Is.EqualTo(new[] { 0L, 1L, 2L }), "each frame is requested once, and none past the last");
+            Assert.That(
+                requests,
+                Is.EqualTo(new[] { 0L, 1L, 2L }),
+                "each frame is requested once, and none past the last"
+            );
         });
     }
 
     [Test]
     public async Task ReadNextFrame_WhenWorkerReportsBgra8888Frame_ReturnsBgra8888Bitmap()
     {
-        await using var host = new FakeHost(MalformedFrameHost(
-            width: 1, height: 1, dataLength: Bgra8888BytesPerPixel,
-            colorType: (int)BitmapColorType.Bgra8888));
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        await using var host = new FakeHost(
+            MalformedFrameHost(
+                width: 1,
+                height: 1,
+                dataLength: Bgra8888BytesPerPixel,
+                colorType: (int)BitmapColorType.Bgra8888
+            )
+        );
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
         using Bitmap bitmap = (await provider.ReadNextFrame())!;
 
@@ -230,10 +274,22 @@ public class IpcProviderContractTests
     [Test]
     public async Task ReadNextFrame_WhenWorkerReportsRgba16161616_KeepsTheIntegerFormat()
     {
-        await using var host = new FakeHost(MalformedFrameHost(
-            width: 1, height: 1, dataLength: RgbaF16BytesPerPixel,
-            colorType: (int)BitmapColorType.Rgba16161616));
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        await using var host = new FakeHost(
+            MalformedFrameHost(
+                width: 1,
+                height: 1,
+                dataLength: RgbaF16BytesPerPixel,
+                colorType: (int)BitmapColorType.Rgba16161616
+            )
+        );
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
         using Bitmap bitmap = (await provider.ReadNextFrame())!;
 
@@ -253,19 +309,29 @@ public class IpcProviderContractTests
     [TestCase(BitmapColorType.R16Unorm, 2, false)]
     [TestCase(BitmapColorType.Bgra10101010XR, 8, false)]
     public async Task ReadNextFrame_WhenWorkerReportsExplicitColorType_ReadsFloatFramesAsLinear(
-        BitmapColorType colorType, int bytesPerPixel, bool linear)
+        BitmapColorType colorType,
+        int bytesPerPixel,
+        bool linear
+    )
     {
-        await using var host = new FakeHost(MalformedFrameHost(
-            width: 1, height: 1, dataLength: bytesPerPixel, colorType: (int)colorType));
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        await using var host = new FakeHost(
+            MalformedFrameHost(width: 1, height: 1, dataLength: bytesPerPixel, colorType: (int)colorType)
+        );
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
         using Bitmap bitmap = (await provider.ReadNextFrame())!;
 
         Assert.Multiple(() =>
         {
             Assert.That(bitmap.ColorType, Is.EqualTo(colorType));
-            Assert.That(bitmap.ColorSpace,
-                Is.EqualTo(linear ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb));
+            Assert.That(bitmap.ColorSpace, Is.EqualTo(linear ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb));
         });
     }
 
@@ -274,23 +340,39 @@ public class IpcProviderContractTests
     [TestCase(BitmapColorType.Bgra8888, 4, false)]
     [TestCase(BitmapColorType.Rgba16161616, 8, true)]
     public async Task ReadNextFrame_ReadsTheFrameInTheColorSpaceItsMessageNames(
-        BitmapColorType colorType, int bytesPerPixel, bool hdr)
+        BitmapColorType colorType,
+        int bytesPerPixel,
+        bool hdr
+    )
     {
         BitmapColorSpace colorSpace = hdr
             ? BitmapColorSpaceMapping.BuildHdrColorSpace(BitmapColorTransfer.Pq, BitmapColorPrimaries.Rec2020)
             : BitmapColorSpaceMapping.BuildTargetColorSpace(BitmapColorTransfer.Bt709, BitmapColorPrimaries.Bt709);
         (float[] transferFn, float[] toXyzD50) = IpcColorSpace.ToArrays(colorSpace);
-        await using var host = new FakeHost((request, _) => IpcMessage.Create(request.Id, MessageType.ProvideFrame,
-            new ProvideFrameMessage
-            {
-                Width = 1,
-                Height = 1,
-                DataLength = bytesPerPixel,
-                ColorType = (int)colorType,
-                TransferFn = transferFn,
-                ToXyzD50 = toXyzD50,
-            }));
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        await using var host = new FakeHost(
+            (request, _) =>
+                IpcMessage.Create(
+                    request.Id,
+                    MessageType.ProvideFrame,
+                    new ProvideFrameMessage
+                    {
+                        Width = 1,
+                        Height = 1,
+                        DataLength = bytesPerPixel,
+                        ColorType = (int)colorType,
+                        TransferFn = transferFn,
+                        ToXyzD50 = toXyzD50,
+                    }
+                )
+        );
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
         using Bitmap bitmap = (await provider.ReadNextFrame())!;
 
@@ -307,14 +389,28 @@ public class IpcProviderContractTests
     [Test]
     public async Task ReadNextFrame_DataLengthNarrowerThanTheColorType_Throws()
     {
-        await using var host = new FakeHost(MalformedFrameHost(
-            width: 1, height: 1, dataLength: Bgra8888BytesPerPixel,
-            colorType: (int)BitmapColorType.Rgba16161616));
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        await using var host = new FakeHost(
+            MalformedFrameHost(
+                width: 1,
+                height: 1,
+                dataLength: Bgra8888BytesPerPixel,
+                colorType: (int)BitmapColorType.Rgba16161616
+            )
+        );
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
-        Assert.That(async () => await provider.ReadNextFrame(),
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
             Throws.TypeOf<InvalidOperationException>(),
-            "the color type's real 8 bytes/pixel must be used, so a 4-byte DataLength is a mismatch");
+            "the color type's real 8 bytes/pixel must be used, so a 4-byte DataLength is a mismatch"
+        );
     }
 
     [TestCase(FrameDataLength * 2)]
@@ -324,11 +420,20 @@ public class IpcProviderContractTests
     {
         await using var host = new FakeHost(MalformedFrameHost(width: 1, height: 1, dataLength: dataLength));
         // frameCount 1 makes frame 0 the last frame, so no prefetch is armed and nothing dangles.
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
-        Assert.That(async () => await provider.ReadNextFrame(),
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
             Throws.TypeOf<InvalidOperationException>(),
-            "a DataLength that does not match the bitmap allocation must be rejected, not copied");
+            "a DataLength that does not match the bitmap allocation must be rejected, not copied"
+        );
     }
 
     // The color type is no longer inferred from the byte width, so a frame without a valid one is refused.
@@ -336,13 +441,22 @@ public class IpcProviderContractTests
     [TestCase(999)]
     public async Task ReadNextFrame_WhenFrameHasNoValidColorType_Throws(int colorType)
     {
-        await using var host = new FakeHost(MalformedFrameHost(
-            width: 1, height: 1, dataLength: Bgra8888BytesPerPixel, colorType: colorType));
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        await using var host = new FakeHost(
+            MalformedFrameHost(width: 1, height: 1, dataLength: Bgra8888BytesPerPixel, colorType: colorType)
+        );
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
-        Assert.That(async () => await provider.ReadNextFrame(),
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.Contains("no valid color type"));
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
+            Throws.TypeOf<InvalidOperationException>().With.Message.Contains("no valid color type")
+        );
     }
 
     [TestCase(0, 1)]
@@ -352,11 +466,20 @@ public class IpcProviderContractTests
         // DataLength 0 matches a zero-area frame's expected size, so only an explicit dimension guard
         // rejects it — without one the provider would hand back an empty bitmap instead of throwing.
         await using var host = new FakeHost(MalformedFrameHost(width, height, dataLength: 0));
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
-        Assert.That(async () => await provider.ReadNextFrame(),
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
             Throws.TypeOf<InvalidOperationException>(),
-            "a frame with a non-positive dimension must be rejected, not turned into an empty bitmap");
+            "a frame with a non-positive dimension must be rejected, not turned into an empty bitmap"
+        );
     }
 
     [Test]
@@ -371,31 +494,55 @@ public class IpcProviderContractTests
         // Negotiated source is 32x32 so the frame passes the dimension guard and the capacity guard is
         // what rejects it (the 32x32 RgbaF16 frame exceeds the 4096-byte buffer).
         var provider = new IpcFrameProvider(
-            host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 32, sourceHeight: 32);
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 32,
+            sourceHeight: 32
+        );
 
-        Assert.That(async () => await provider.ReadNextFrame(),
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
             Throws.TypeOf<InvalidOperationException>(),
-            "a frame larger than the shared buffer must be rejected by the pre-allocation capacity guard");
+            "a frame larger than the shared buffer must be rejected by the pre-allocation capacity guard"
+        );
 
         // The rejected render must not count as a completed frame (FramesRendered++ runs only
         // after BuildBitmap succeeds).
-        Assert.That(provider.FramesRendered, Is.EqualTo(0),
-            "a render rejected before allocation must not count as a completed frame");
+        Assert.That(
+            provider.FramesRendered,
+            Is.EqualTo(0),
+            "a render rejected before allocation must not count as a completed frame"
+        );
     }
 
     [Test]
     public async Task ReadNextFrame_WhenFrameDimensionsExceedNegotiatedSource_Throws()
     {
         // A 2x1 BGRA frame clears the DataLength and capacity guards but would overrun the encoder's 1x1 MediaFrame.
-        await using var host = new FakeHost(MalformedFrameHost(
-            width: 2, height: 1, dataLength: 2 * 1 * Bgra8888BytesPerPixel,
-            colorType: (int)BitmapColorType.Bgra8888));
+        await using var host = new FakeHost(
+            MalformedFrameHost(
+                width: 2,
+                height: 1,
+                dataLength: 2 * 1 * Bgra8888BytesPerPixel,
+                colorType: (int)BitmapColorType.Bgra8888
+            )
+        );
         var provider = new IpcFrameProvider(
-            host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
-        Assert.That(async () => await provider.ReadNextFrame(),
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
             Throws.TypeOf<InvalidOperationException>(),
-            "a frame with more pixels than the negotiated source must be rejected, not copied into the fixed frame");
+            "a frame with more pixels than the negotiated source must be rejected, not copied into the fixed frame"
+        );
         Assert.That(provider.FramesRendered, Is.EqualTo(0));
     }
 
@@ -407,11 +554,20 @@ public class IpcProviderContractTests
         var gate = new object();
         await using var host = new FakeHost(Frame0BadDataLengthOnceHost(received, gate));
         // frameCount 2: frame 0 is not the last frame, so a misplaced guard *would* arm a prefetch of 1.
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 2, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 2,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
-        Assert.That(async () => await provider.ReadNextFrame(),
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
             Throws.TypeOf<InvalidOperationException>(),
-            "frame 0's mismatched DataLength is rejected");
+            "frame 0's mismatched DataLength is rejected"
+        );
 
         using Bitmap frame0 = (await provider.ReadNextFrame())!;
         using Bitmap frame1 = (await provider.ReadNextFrame())!;
@@ -420,8 +576,11 @@ public class IpcProviderContractTests
         long[] requests;
         lock (gate)
             requests = received.ToArray();
-        Assert.That(requests, Is.EqualTo(new[] { 0L, 0L, 1L }),
-            "a rejected frame must not have armed a prefetch (no request 1 before the retry)");
+        Assert.That(
+            requests,
+            Is.EqualTo(new[] { 0L, 0L, 1L }),
+            "a rejected frame must not have armed a prefetch (no request 1 before the retry)"
+        );
     }
 
     [Test]
@@ -430,18 +589,30 @@ public class IpcProviderContractTests
         // A faulted prefetch must not pin the provider: the read of frame 1 throws, and a retry requests it afresh.
         await using var host = new FakeHost(PrefetchFaultsOnceHost());
         // frameCount 2: frame 0 arms the prefetch of 1; the recovered frame 1 is last, so nothing dangles.
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 2, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 2,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
         using Bitmap frame0 = (await provider.ReadNextFrame())!;
         Assert.That(ReadFrameSignature(frame0), Is.EqualTo(0L), "frame 0 renders before the prefetch faults");
 
-        Assert.That(async () => await provider.ReadNextFrame(),
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
             Throws.TypeOf<FFmpegWorkerException>(),
-            "the faulted prefetch surfaces on the read of frame 1");
+            "the faulted prefetch surfaces on the read of frame 1"
+        );
 
         using Bitmap frame1 = (await provider.ReadNextFrame())!;
-        Assert.That(ReadFrameSignature(frame1), Is.EqualTo(1L),
-            "the retry recovers because the faulted prefetch was not pinned to the provider");
+        Assert.That(
+            ReadFrameSignature(frame1),
+            Is.EqualTo(1L),
+            "the retry recovers because the faulted prefetch was not pinned to the provider"
+        );
     }
 
     // Captures every UnobservedTaskException raised on the finalizer thread while subscribed, so a test
@@ -492,21 +663,34 @@ public class IpcProviderContractTests
         using var watcher = new UnobservedTaskExceptionWatcher();
         await using var host = new FakeHost(PrefetchFaultsOnceHost());
         // frameCount 3: frame 0 arms a prefetch of frame 1, which the host faults. Frame 1 is never consumed.
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 3, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 3,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
         using (Bitmap frame0 = (await provider.ReadNextFrame())!)
             Assert.That(ReadFrameSignature(frame0), Is.EqualTo(0L), "frame 0 renders and arms the prefetch of frame 1");
 
         // Let the prefetch actually fault before we drop it, so we exercise the faulted-task path.
-        await WaitUntil(() => provider.IsPrefetchFaultedForTest(),
-            TimeSpan.FromSeconds(5), "the in-flight frame prefetch faults");
+        await WaitUntil(
+            () => provider.IsPrefetchFaultedForTest(),
+            TimeSpan.FromSeconds(5),
+            "the in-flight frame prefetch faults"
+        );
 
         provider.Dispose();
         provider.Dispose(); // idempotent: a second Dispose must be a no-op.
 
         Exception[] unobserved = watcher.Drain();
-        Assert.That(unobserved, Is.Empty,
-            "Dispose must observe the dropped faulted prefetch so no UnobservedTaskException is raised");
+        Assert.That(
+            unobserved,
+            Is.Empty,
+            "Dispose must observe the dropped faulted prefetch so no UnobservedTaskException is raised"
+        );
     }
 
     [Test]
@@ -525,15 +709,21 @@ public class IpcProviderContractTests
         using (AudioBuffer chunk0 = (await provider.ReadNextSamples((int)sampleRate))!)
             Assert.That(ReadSampleSignature(chunk0), Is.EqualTo(0L), "chunk 0 loads and arms the prefetch of chunk 1");
 
-        await WaitUntil(() => provider.IsPrefetchFaultedForTest(),
-            TimeSpan.FromSeconds(5), "the in-flight sample prefetch faults");
+        await WaitUntil(
+            () => provider.IsPrefetchFaultedForTest(),
+            TimeSpan.FromSeconds(5),
+            "the in-flight sample prefetch faults"
+        );
 
         provider.Dispose();
         provider.Dispose(); // idempotent: a second Dispose must be a no-op.
 
         Exception[] unobserved = watcher.Drain();
-        Assert.That(unobserved, Is.Empty,
-            "Dispose must observe the dropped faulted sample prefetch so no UnobservedTaskException is raised");
+        Assert.That(
+            unobserved,
+            Is.Empty,
+            "Dispose must observe the dropped faulted sample prefetch so no UnobservedTaskException is raised"
+        );
     }
 
     [Test]
@@ -544,8 +734,11 @@ public class IpcProviderContractTests
             FieldInfo field = providerType.GetField("_disposed", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?? throw new AssertionException($"{providerType.Name}._disposed was not found");
 
-            Assert.That(field.GetRequiredCustomModifiers(), Does.Contain(typeof(IsVolatile)),
-                $"{providerType.Name}._disposed must remain volatile");
+            Assert.That(
+                field.GetRequiredCustomModifiers(),
+                Does.Contain(typeof(IsVolatile)),
+                $"{providerType.Name}._disposed must remain volatile"
+            );
         }
     }
 
@@ -553,7 +746,14 @@ public class IpcProviderContractTests
     public async Task ReadNextFrame_AfterDispose_ThrowsObjectDisposedException()
     {
         await using var host = new FakeHost(ServeFrame);
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 1, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 1,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
         provider.Dispose();
         Assert.That(async () => await provider.ReadNextFrame(), Throws.TypeOf<ObjectDisposedException>());
@@ -575,11 +775,20 @@ public class IpcProviderContractTests
         // Regression test: a CancelEncode with a fresh id must be a cancel, not an ID mismatch, so that
         // HandleStartAsync reports "Cancelled".
         await using var host = new FakeHost(FreshIdCancelingHost());
-        var provider = new IpcFrameProvider(host.Connection, host.Buffers, frameCount: 100, frameRate: new Rational(30, 1), sourceWidth: 1, sourceHeight: 1);
+        var provider = new IpcFrameProvider(
+            host.Connection,
+            host.Buffers,
+            frameCount: 100,
+            frameRate: new Rational(30, 1),
+            sourceWidth: 1,
+            sourceHeight: 1
+        );
 
-        Assert.That(async () => await provider.ReadNextFrame(),
+        Assert.That(
+            async () => await provider.ReadNextFrame(),
             Throws.TypeOf<OperationCanceledException>(),
-            "a CancelEncode with a fresh id must surface as a clean cancel, not 'Response ID mismatch'");
+            "a CancelEncode with a fresh id must surface as a clean cancel, not 'Response ID mismatch'"
+        );
     }
 
     [Test]
@@ -590,9 +799,11 @@ public class IpcProviderContractTests
         await using var host = new FakeHost(FreshIdCancelingHost());
         var provider = new IpcSampleProvider(host.Connection, host.Buffers, sampleCount: 48000, sampleRate: 48000);
 
-        Assert.That(async () => await provider.ReadNextSamples(1024),
+        Assert.That(
+            async () => await provider.ReadNextSamples(1024),
             Throws.TypeOf<OperationCanceledException>(),
-            "a CancelEncode with a fresh id must surface as a clean cancel, not 'Response ID mismatch'");
+            "a CancelEncode with a fresh id must surface as a clean cancel, not 'Response ID mismatch'"
+        );
     }
 
     // ---- Sample-side host harness ----
@@ -615,22 +826,27 @@ public class IpcProviderContractTests
         // Signature occupies the first 8 bytes (one interleaved stereo sample); requires numSamples >= 1.
         buffers[payload.BufferIndex].Write(BitConverter.GetBytes(payload.Offset));
 
-        return IpcMessage.Create(request.Id, MessageType.ProvideSample, new ProvideSampleMessage
-        {
-            NumSamples = numSamples,
-            DataLength = numSamples * Stereo32BitFloatBytesPerSample,
-        });
+        return IpcMessage.Create(
+            request.Id,
+            MessageType.ProvideSample,
+            new ProvideSampleMessage
+            {
+                NumSamples = numSamples,
+                DataLength = numSamples * Stereo32BitFloatBytesPerSample,
+            }
+        );
     }
 
     // Replies to every request with one fixed ProvideSample, so a test can drive the
     // provider's NumSamples/DataLength validation with specific values.
     private static HostResponse MalformedSampleHost(int numSamples, int dataLength)
     {
-        return (request, _) => IpcMessage.Create(request.Id, MessageType.ProvideSample, new ProvideSampleMessage
-        {
-            NumSamples = numSamples,
-            DataLength = dataLength,
-        });
+        return (request, _) =>
+            IpcMessage.Create(
+                request.Id,
+                MessageType.ProvideSample,
+                new ProvideSampleMessage { NumSamples = numSamples, DataLength = dataLength }
+            );
     }
 
     // Answers every request with one fixed error response, so a test can prove an injected
@@ -665,20 +881,26 @@ public class IpcProviderContractTests
     public async Task ReadNextSamples_MovesEveryChannelAcrossChunksAndPadsTheTail(int channels)
     {
         var layout = AudioChannelLayout.GetDefault(channels);
-        await using var host = new FakeHost((request, buffers) =>
-        {
-            var payload = request.GetPayload<RequestSampleMessage>()!;
-            var values = new float[payload.Length * channels];
-            for (int i = 0; i < payload.Length; i++)
+        await using var host = new FakeHost(
+            (request, buffers) =>
+            {
+                var payload = request.GetPayload<RequestSampleMessage>()!;
+                var values = new float[payload.Length * channels];
+                for (int i = 0; i < payload.Length; i++)
                 for (int ch = 0; ch < channels; ch++)
                     values[i * channels + ch] = (payload.Offset + i) * 100 + ch + 1;
-            buffers[payload.BufferIndex].Write(MemoryMarshal.AsBytes(values.AsSpan()));
-            return IpcMessage.Create(request.Id, MessageType.ProvideSample, new ProvideSampleMessage
-            {
-                NumSamples = (int)payload.Length,
-                DataLength = values.Length * sizeof(float),
-            });
-        });
+                buffers[payload.BufferIndex].Write(MemoryMarshal.AsBytes(values.AsSpan()));
+                return IpcMessage.Create(
+                    request.Id,
+                    MessageType.ProvideSample,
+                    new ProvideSampleMessage
+                    {
+                        NumSamples = (int)payload.Length,
+                        DataLength = values.Length * sizeof(float),
+                    }
+                );
+            }
+        );
         using var provider = new IpcSampleProvider(host.Connection, host.Buffers, 10, 4, layout);
         Assert.That(provider.ChannelLayout, Is.EqualTo(layout));
         for (int offset = 0; offset < 10; offset += 3)
@@ -686,8 +908,10 @@ public class IpcProviderContractTests
             using var audio = await provider.ReadNextSamples(3);
             Assert.That(audio!.ChannelCount, Is.EqualTo(channels));
             for (int ch = 0; ch < channels; ch++)
-                Assert.That(audio.GetChannelData(ch).ToArray(), Is.EqualTo(Enumerable.Range(offset, 3)
-                    .Select(i => i < 10 ? i * 100f + ch + 1 : 0)));
+                Assert.That(
+                    audio.GetChannelData(ch).ToArray(),
+                    Is.EqualTo(Enumerable.Range(offset, 3).Select(i => i < 10 ? i * 100f + ch + 1 : 0))
+                );
         }
         Assert.That(await provider.ReadNextSamples(3), Is.Null);
     }
@@ -697,12 +921,18 @@ public class IpcProviderContractTests
     public async Task ReadNextSamples_RejectsStereoByteCountForMultichannelData(int channels)
     {
         await using var host = new FakeHost(MalformedSampleHost(numSamples: 4, dataLength: 4 * 2 * sizeof(float)));
-        using var provider = new IpcSampleProvider(host.Connection, host.Buffers, 4, 4, AudioChannelLayout.GetDefault(channels));
+        using var provider = new IpcSampleProvider(
+            host.Connection,
+            host.Buffers,
+            4,
+            4,
+            AudioChannelLayout.GetDefault(channels)
+        );
         Assert.That(async () => await provider.ReadNextSamples(4), Throws.TypeOf<InvalidOperationException>());
     }
 
-    [TestCase(8 * Stereo32BitFloatBytesPerSample)]   // oversized: would overrun the chunk
-    [TestCase(2 * Stereo32BitFloatBytesPerSample)]   // undersized vs NumSamples
+    [TestCase(8 * Stereo32BitFloatBytesPerSample)] // oversized: would overrun the chunk
+    [TestCase(2 * Stereo32BitFloatBytesPerSample)] // undersized vs NumSamples
     public async Task ReadNextSamples_WhenWorkerReportsMismatchedDataLength_Throws(int dataLength)
     {
         // The chunk holds NumSamples * 8 bytes. A DataLength that disagrees with NumSamples must be rejected
@@ -710,9 +940,11 @@ public class IpcProviderContractTests
         await using var host = new FakeHost(MalformedSampleHost(numSamples: 4, dataLength));
         var provider = new IpcSampleProvider(host.Connection, host.Buffers, sampleCount: 4, sampleRate: 4);
 
-        Assert.That(async () => await provider.ReadNextSamples(4),
+        Assert.That(
+            async () => await provider.ReadNextSamples(4),
             Throws.TypeOf<InvalidOperationException>(),
-            "a DataLength that does not match NumSamples * 8 must be rejected, not used as the copy length");
+            "a DataLength that does not match NumSamples * 8 must be rejected, not used as the copy length"
+        );
     }
 
     [Test]
@@ -723,9 +955,11 @@ public class IpcProviderContractTests
         await using var host = new FakeHost(ErroringSampleHost());
         var provider = new IpcSampleProvider(host.Connection, host.Buffers, sampleCount: 4, sampleRate: 4);
 
-        Assert.That(async () => await provider.ReadNextSamples(4),
+        Assert.That(
+            async () => await provider.ReadNextSamples(4),
             Throws.TypeOf<FFmpegWorkerException>(),
-            "an injected worker error must surface as FFmpegWorkerException, not InvalidOperationException");
+            "an injected worker error must surface as FFmpegWorkerException, not InvalidOperationException"
+        );
     }
 
     [Test]
@@ -740,13 +974,18 @@ public class IpcProviderContractTests
         using (AudioBuffer chunk0 = (await provider.ReadNextSamples((int)sampleRate))!)
             Assert.That(ReadSampleSignature(chunk0), Is.EqualTo(0L), "chunk 0 loads and arms the prefetch of chunk 1");
 
-        Assert.That(async () => await provider.ReadNextSamples((int)sampleRate),
+        Assert.That(
+            async () => await provider.ReadNextSamples((int)sampleRate),
             Throws.TypeOf<FFmpegWorkerException>(),
-            "the faulted prefetch surfaces on the read that consumes chunk 1");
+            "the faulted prefetch surfaces on the read that consumes chunk 1"
+        );
 
         using AudioBuffer chunk1 = (await provider.ReadNextSamples((int)sampleRate))!;
-        Assert.That(ReadSampleSignature(chunk1), Is.EqualTo(sampleRate),
-            "the retry recovers because the faulted prefetch was not pinned to the provider");
+        Assert.That(
+            ReadSampleSignature(chunk1),
+            Is.EqualTo(sampleRate),
+            "the retry recovers because the faulted prefetch was not pinned to the provider"
+        );
     }
 
     [Test]
@@ -759,26 +998,36 @@ public class IpcProviderContractTests
         var provider = new IpcSampleProvider(host.Connection, host.Buffers, sampleCount: 8, sampleRate: sampleRate);
 
         // offset 4 (chunk-aligned), length 6 -> only 4 samples remain (4..8); the last 2 must be silent.
-        using (await provider.ReadNextSamples(4))
-        {
-        }
+        using (await provider.ReadNextSamples(4)) { }
 
         AudioBuffer result = null!;
-        Assert.That(async () => result = (await provider.ReadNextSamples(6))!, Throws.Nothing,
-            "a request straddling EOF must zero-pad, not throw ArgumentOutOfRangeException");
+        Assert.That(
+            async () => result = (await provider.ReadNextSamples(6))!,
+            Throws.Nothing,
+            "a request straddling EOF must zero-pad, not throw ArgumentOutOfRangeException"
+        );
         Assert.That(await provider.ReadNextSamples(4), Is.Null, "every sample was read");
 
         using (result)
         {
-            Assert.That(result.SampleCount, Is.EqualTo(6),
-                "ReadNextSamples must return the requested length (zero-padded), not a clamped buffer");
-            Assert.That(ReadSampleSignature(result), Is.EqualTo(4),
-                "the real prefix is preserved (chunk-4 signature lands at sample 0)");
+            Assert.That(
+                result.SampleCount,
+                Is.EqualTo(6),
+                "ReadNextSamples must return the requested length (zero-padded), not a clamped buffer"
+            );
+            Assert.That(
+                ReadSampleSignature(result),
+                Is.EqualTo(4),
+                "the real prefix is preserved (chunk-4 signature lands at sample 0)"
+            );
 
             // The 2 samples past SampleCount (indices 4,5) must be zero-filled silence, not stale data.
             float[] tail = [.. result.GetChannelData(0)[4..].ToArray(), .. result.GetChannelData(1)[4..].ToArray()];
-            Assert.That(tail, Has.All.EqualTo(0f),
-                "samples past the timeline end must be silence, not stale frame data");
+            Assert.That(
+                tail,
+                Has.All.EqualTo(0f),
+                "samples past the timeline end must be silence, not stale frame data"
+            );
         }
     }
 
@@ -796,18 +1045,24 @@ public class IpcProviderContractTests
 
         try
         {
-            using (await provider.ReadNextSamples(2))
-            {
-            }
+            using (await provider.ReadNextSamples(2)) { }
 
-            Assert.That(async () => await provider.ReadNextSamples(4),
+            Assert.That(
+                async () => await provider.ReadNextSamples(4),
                 Throws.TypeOf<FFmpegWorkerException>(),
-                "the second chunk load faults mid-split, surfacing the worker error");
+                "the second chunk load faults mid-split, surfacing the worker error"
+            );
 
-            Assert.That(splitBuffer, Is.Not.Null,
-                "the cross-chunk split path allocated result2 before the faulting second load");
-            Assert.That(() => splitBuffer!.Clear(), Throws.TypeOf<ObjectDisposedException>(),
-                "result2 must be disposed on a mid-split fault so its native buffer is not leaked");
+            Assert.That(
+                splitBuffer,
+                Is.Not.Null,
+                "the cross-chunk split path allocated result2 before the faulting second load"
+            );
+            Assert.That(
+                () => splitBuffer!.Clear(),
+                Throws.TypeOf<ObjectDisposedException>(),
+                "result2 must be disposed on a mid-split fault so its native buffer is not leaked"
+            );
         }
         finally
         {

@@ -20,7 +20,8 @@ internal sealed class VersionChangeListViewModel : IDisposable
 
     public VersionChangeListViewModel(
         Action<VersionChangeTarget, SceneLocateOptions> locate,
-        Func<ProjectRevision, string, CancellationToken, Task<string>> loadDiff)
+        Func<ProjectRevision, string, CancellationToken, Task<string>> loadDiff
+    )
     {
         _locate = locate;
         _loadDiff = loadDiff;
@@ -44,11 +45,13 @@ internal sealed class VersionChangeListViewModel : IDisposable
     {
         // Notifications follow every save, and most leave the changes as they were: the rows then stay, so an open
         // diff, the selection and the scroll position do not move.
-        if (!reformat
+        if (
+            !reformat
             && Content is { } shown
             && ReferenceEquals(shown.Changes, content.Changes)
             && shown.OmittedFileCount == content.OmittedFileCount
-            && shown.IsFileListOnly == content.IsFileListOnly)
+            && shown.IsFileListOnly == content.IsFileListOnly
+        )
         {
             Content = content;
             ReloadOpenDiffs(Rows, content.Revision);
@@ -63,7 +66,8 @@ internal sealed class VersionChangeListViewModel : IDisposable
             key => !_collapsedElements.Contains(key),
             key => _expandedDiffs.Contains(key),
             OnExpandedChanged,
-            OnDiffExpandedChanged);
+            OnDiffExpandedChanged
+        );
         _topRows = Reconcile(built, _topRows);
         var rows = new List<VersionChangeRowViewModel>(_topRows.Count);
         foreach (VersionChangeRowViewModel row in _topRows)
@@ -109,7 +113,10 @@ internal sealed class VersionChangeListViewModel : IDisposable
                 continue;
             }
 
-            if (kept is VersionChangeElementRowViewModel keptElement && row is VersionChangeElementRowViewModel builtElement)
+            if (
+                kept is VersionChangeElementRowViewModel keptElement
+                && row is VersionChangeElementRowViewModel builtElement
+            )
             {
                 keptElement.SetChildren(Reconcile(builtElement.Children, keptElement.Children));
             }
@@ -275,7 +282,9 @@ internal sealed class VersionChangeListViewModel : IDisposable
         {
             string diff = await _loadDiff(revision, file.Path, cancellationToken);
             IReadOnlyList<VersionControlDiffLineViewModel> lines = await Task.Run(
-                () => VersionControlDiffLineViewModel.Parse(diff, cancellationToken), cancellationToken);
+                () => VersionControlDiffLineViewModel.Parse(diff, cancellationToken),
+                cancellationToken
+            );
             if (cancellationToken.IsCancellationRequested || file.DiffLines.SequenceEqual(lines))
             {
                 return;
@@ -284,9 +293,7 @@ internal sealed class VersionChangeListViewModel : IDisposable
             file.DiffLines.Clear();
             file.DiffLines.AddRange(lines);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to read the line diff of {Path}.", file.Path);

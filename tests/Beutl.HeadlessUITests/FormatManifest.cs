@@ -69,14 +69,11 @@ internal static partial class FormatManifest
             + "by RemoteProtocolSchemaTests; it writes no type names",
         ["Beutl.FFmpegWorker"] =
             "the GPL worker process, which MIT test projects must not reference; it declares no serializable types",
-        ["Beutl.CefWorker"] =
-            "the worker process that draws HTML pages with CEF; it declares no serializable types",
-        ["Beutl.Html"] =
-            "the host's side of the CEF worker and the CEF download; it declares no serializable types",
+        ["Beutl.CefWorker"] = "the worker process that draws HTML pages with CEF; it declares no serializable types",
+        ["Beutl.Html"] = "the host's side of the CEF worker and the CEF download; it declares no serializable types",
     };
 
-    private const string Header =
-        """
+    private const string Header = """
         # Beutl format manifest
         #
         # The names that first-party code writes into project files and the app's stores, and resolves by exact
@@ -99,8 +96,8 @@ internal static partial class FormatManifest
         CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
         try
         {
-            Assembly[] assemblies = ScannedProjects.Values
-                .Order(StringComparer.Ordinal)
+            Assembly[] assemblies = ScannedProjects
+                .Values.Order(StringComparer.Ordinal)
                 .Select(Assembly.Load)
                 .ToArray();
             Type[] types = assemblies.SelectMany(assembly => assembly.GetTypes()).ToArray();
@@ -110,12 +107,14 @@ internal static partial class FormatManifest
             text.Section(
                 "Format floor",
                 "FileFormat.Floor, the oldest Beutl that reads what this build writes. A pull request that raises it shows",
-                "here beside the names it changes.");
+                "here beside the names it changes."
+            );
             text.Line(FileFormat.Floor);
             text.Section(
                 "Assemblies",
                 "The assemblies built from src/ that this manifest reads. FormatManifest.SkippedProjects says why the",
-                "other projects under src/ are left out.");
+                "other projects under src/ are left out."
+            );
             foreach (Assembly assembly in assemblies)
             {
                 text.Line(assembly.GetName().Name!);
@@ -146,7 +145,8 @@ internal static partial class FormatManifest
             "  sealed    A member declared as this type is written without $type and read back as this type.",
             "  unsealed  A member declared as this type is written with $type.",
             "  abstract  The same as unsealed. There is no default instance.",
-            "  keys      The top-level keys of a default instance saved as the root of a file.");
+            "  keys      The top-level keys of a default instance saved as the root of a file."
+        );
 
         // A file location that is never created. A type saved as a file of its own, such as a scene, cannot be saved
         // without one, but nothing is written to it.
@@ -162,13 +162,17 @@ internal static partial class FormatManifest
                 if (existing.Type != type)
                 {
                     throw new InvalidOperationException(
-                        $"{existing.Type} and {type} are both written as {discriminator}.");
+                        $"{existing.Type} and {type} are both written as {discriminator}."
+                    );
                 }
 
                 continue;
             }
 
-            string kind = type.IsAbstract ? "abstract" : type.IsSealed ? "sealed" : "unsealed";
+            string kind =
+                type.IsAbstract ? "abstract"
+                : type.IsSealed ? "sealed"
+                : "unsealed";
             string? keys = DescribeDefaultInstance(type, missingDirectory, out Type[] written, values);
             entries.Add(discriminator, (type, kind, keys));
             foreach (Type closed in written)
@@ -195,14 +199,18 @@ internal static partial class FormatManifest
     private static bool IsSerializableClass(Type type)
     {
         return type.IsClass
-               && typeof(ICoreSerializable).IsAssignableFrom(type)
-               && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
+            && typeof(ICoreSerializable).IsAssignableFrom(type)
+            && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
     }
 
     // The top-level keys of a default instance saved as the root of a file, or why there is no default instance, and
     // the closed generic types the instance writes. Null for an abstract type or a generic definition.
     private static string? DescribeDefaultInstance(
-        Type type, string missingDirectory, out Type[] written, List<Type> values)
+        Type type,
+        string missingDirectory,
+        out Type[] written,
+        List<Type> values
+    )
     {
         written = [];
         if (type.IsAbstract || type.ContainsGenericParameters)
@@ -239,8 +247,7 @@ internal static partial class FormatManifest
 
             written = [.. AnimationTypes(instance), .. NestedGenericTypes(json, root: true)];
             values.AddRange(WrittenValueTypes((ICoreSerializable)instance));
-            string[] keys = json
-                .Select(property => property.Key)
+            string[] keys = json.Select(property => property.Key)
                 .Where(key => key != "$type")
                 .Order(StringComparer.Ordinal)
                 .ToArray();
@@ -261,8 +268,10 @@ internal static partial class FormatManifest
 
         foreach (IProperty property in engineObject.Properties)
         {
-            if (property is not IExpressionProperty { IsAnimatable: true }
-                || property.GetAttributes()?.Any(attribute => attribute is NotAutoSerializedAttribute) == true)
+            if (
+                property is not IExpressionProperty { IsAnimatable: true }
+                || property.GetAttributes()?.Any(attribute => attribute is NotAutoSerializedAttribute) == true
+            )
             {
                 continue;
             }
@@ -278,10 +287,12 @@ internal static partial class FormatManifest
         switch (node)
         {
             case JsonObject obj:
-                if (!root
+                if (
+                    !root
                     && obj.TryGetDiscriminator(out Type? type)
                     && type.IsConstructedGenericType
-                    && typeof(ICoreSerializable).IsAssignableFrom(type))
+                    && typeof(ICoreSerializable).IsAssignableFrom(type)
+                )
                 {
                     yield return type;
                 }
@@ -333,14 +344,17 @@ internal static partial class FormatManifest
             "KeyFrame<T> and of a node's port) and the keys of the value types below.",
             "  numbers  A member is written as its number. Inserting or reordering members changes what files mean.",
             "  names    A member is written as its name. Renaming a member stops saved files from loading it.",
-            "A pull request that changes this section says whether it needs a migration or a raised format floor.");
+            "A pull request that changes this section says whether it needs a migration or a raised format floor."
+        );
         foreach ((string name, Type type) in enums)
         {
             string[] members = Enum.GetNames(type);
             string[] written = members
-                .Select(member => JsonSerializer
-                    .SerializeToNode(Enum.Parse(type, member), type, JsonHelper.SerializerOptions)!
-                    .ToJsonString())
+                .Select(member =>
+                    JsonSerializer
+                        .SerializeToNode(Enum.Parse(type, member), type, JsonHelper.SerializerOptions)!
+                        .ToJsonString()
+                )
                 .ToArray();
             text.Line(name);
             text.Line(written.Any(value => value.StartsWith('"')) ? "  names" : "  numbers");
@@ -353,7 +367,8 @@ internal static partial class FormatManifest
         text.Section(
             "Value types",
             "Every struct among those values that System.Text.Json writes as an object rather than with a converter of",
-            "its own, with the keys it writes: the names of its public properties. Renaming one renames its key.");
+            "its own, with the keys it writes: the names of its public properties. Renaming one renames its key."
+        );
         foreach ((string name, JsonTypeInfo info) in objects)
         {
             string[] keys = info.Properties.Select(property => property.Name).Order(StringComparer.Ordinal).ToArray();
@@ -367,7 +382,8 @@ internal static partial class FormatManifest
         Type type,
         SortedDictionary<string, Type> enums,
         SortedDictionary<string, JsonTypeInfo> objects,
-        HashSet<Type> visited)
+        HashSet<Type> visited
+    )
     {
         if (type.ContainsGenericParameters || !visited.Add(type))
             return;
@@ -384,20 +400,21 @@ internal static partial class FormatManifest
         {
             enums.Add(Discriminator(type), type);
         }
-        else if (type == typeof(string)
-                 || type == typeof(Unit)
-                 || typeof(ICoreSerializable).IsAssignableFrom(type)
-                 || typeof(IReference).IsAssignableFrom(type)
-                 || typeof(JsonNode).IsAssignableFrom(type)
-                 || JsonSerializationContext.HasOwnJsonConverter(type))
-        {
-        }
+        else if (
+            type == typeof(string)
+            || type == typeof(Unit)
+            || typeof(ICoreSerializable).IsAssignableFrom(type)
+            || typeof(IReference).IsAssignableFrom(type)
+            || typeof(JsonNode).IsAssignableFrom(type)
+            || JsonSerializationContext.HasOwnJsonConverter(type)
+        ) { }
         else if (ItemType(type) is { } itemType)
         {
             AddValueType(itemType, enums, objects, visited);
         }
-        else if (type.IsValueType
-                 && JsonHelper.SerializerOptions.GetTypeInfo(type) is { Kind: JsonTypeInfoKind.Object } info)
+        else if (
+            type.IsValueType && JsonHelper.SerializerOptions.GetTypeInfo(type) is { Kind: JsonTypeInfoKind.Object } info
+        )
         {
             objects.Add(Discriminator(type), info);
             foreach (JsonPropertyInfo property in info.Properties)
@@ -418,7 +435,8 @@ internal static partial class FormatManifest
             face.IsGenericType
             && face.GetGenericTypeDefinition() is var definition
             && (definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>))
-            && face.GenericTypeArguments[0] == typeof(string));
+            && face.GenericTypeArguments[0] == typeof(string)
+        );
         if (dictionary is not null)
             return dictionary.GenericTypeArguments[1];
 
@@ -441,7 +459,8 @@ internal static partial class FormatManifest
             "Every ToolTabExtension, by the $type a dock layout writes for it (tools[].extension in the view state of",
             "a scene and in dock-layout-presets.json), which is also the key that pins it (View.PinnedToolTabs in",
             "settings.json). The id is the tools[].id that BeutlToolDockable.CreateId gives it, with <guid> in place",
-            "of a GUID it generates.");
+            "of a GUID it generates."
+        );
         var toolTabs = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach ((Type type, Extension? extension) in extensions)
         {
@@ -467,43 +486,44 @@ internal static partial class FormatManifest
             text.Line($"  id: {id}");
         }
 
-        text.Section(
-            "Keymap",
-            "keymap.json: the id of every context command of every ViewExtension.");
-        var keymap = extensions.Values.SelectMany(extension => extension switch
-        {
-            ViewExtension view => view.ContextCommands,
-            ToolWindowExtension toolWindow => toolWindow.ContextCommands,
-            _ => [],
-        }).Select(definition => definition.Id);
+        text.Section("Keymap", "keymap.json: the id of every context command of every ViewExtension.");
+        var keymap = extensions
+            .Values.SelectMany(extension =>
+                extension switch
+                {
+                    ViewExtension view => view.ContextCommands,
+                    ToolWindowExtension toolWindow => toolWindow.ContextCommands,
+                    _ => [],
+                }
+            )
+            .Select(definition => definition.Id);
 
         WriteLines(text, keymap);
 
-        text.Section(
-            "Decoders",
-            "Extension.DecoderPriority in settings.json: the $type of every IDecoderInfo.");
+        text.Section("Decoders", "Extension.DecoderPriority in settings.json: the $type of every IDecoderInfo.");
         WriteLines(text, classes.Where(typeof(IDecoderInfo).IsAssignableFrom).Select(Discriminator));
 
-        text.Section(
-            "Editors",
-            "Extension.EditorExtensions in settings.json: the $type of every EditorExtension.");
+        text.Section("Editors", "Extension.EditorExtensions in settings.json: the $type of every EditorExtension.");
         WriteLines(text, classes.Where(typeof(EditorExtension).IsAssignableFrom).Select(Discriminator));
 
         text.Section(
             "Outputs",
-            "Extension in output-profile.json and output-presets.json: the $type of every OutputExtension.");
+            "Extension in output-profile.json and output-presets.json: the $type of every OutputExtension."
+        );
         WriteLines(text, classes.Where(typeof(OutputExtension).IsAssignableFrom).Select(Discriminator));
 
         text.Section(
             "Encoders",
             "SelectedEncoder in output-profile.json and output-presets.json: the $type of every",
-            "ControllableEncodingExtension.");
+            "ControllableEncodingExtension."
+        );
         WriteLines(text, classes.Where(typeof(ControllableEncodingExtension).IsAssignableFrom).Select(Discriminator));
 
         text.Section(
             "Extension settings",
             "extensionsSettings.json: the full name of every extension that has settings, which keys them, and the",
-            "$type of the settings.");
+            "$type of the settings."
+        );
         var settings = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach ((Type type, Extension? extension) in extensions)
         {
@@ -522,14 +542,15 @@ internal static partial class FormatManifest
         text.Section(
             "Extensions without an instance",
             "Extensions with neither a static Instance nor a public parameterless constructor. Their context commands",
-            "and settings are not listed above.");
+            "and settings are not listed above."
+        );
         WriteLines(text, extensions.Where(pair => pair.Value is null).Select(pair => pair.Key.FullName!));
     }
 
     // The id BeutlToolDockable gives a new tool, which a dock layout saves as tools[].id. A tool that can be open more
     // than once gets a new GUID each time, so the GUID is replaced, and nothing else.
-    private static string DockId(ToolTabExtension extension)
-        => GeneratedGuid().Replace(BeutlToolDockable.CreateId(extension), "<guid>");
+    private static string DockId(ToolTabExtension extension) =>
+        GeneratedGuid().Replace(BeutlToolDockable.CreateId(extension), "<guid>");
 
     [GeneratedRegex("[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}")]
     private static partial Regex GeneratedGuid();
@@ -540,7 +561,7 @@ internal static partial class FormatManifest
     {
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly;
         object? instance = type.GetField("Instance", flags)?.GetValue(null)
-                           ?? type.GetProperty("Instance", flags)?.GetValue(null);
+            ?? type.GetProperty("Instance", flags)?.GetValue(null);
         if (instance is Extension extension && extension.GetType() == type)
             return extension;
 
@@ -570,7 +591,8 @@ internal static partial class FormatManifest
         {
             throw new InvalidOperationException(
                 $"FormatManifest.FormatName no longer follows TypeNameFormatter for {type}: "
-                + $"'{FormatName(type)}' instead of '{discriminator}'.");
+                    + $"'{FormatName(type)}' instead of '{discriminator}'."
+            );
         }
 
         return discriminator;
@@ -588,9 +610,11 @@ internal static partial class FormatManifest
         string? ns = type.Namespace;
         var builder = new StringBuilder();
         builder.Append('[').Append(assembly).Append(']');
-        builder.Append(ns is null
-            ? "global:"
-            : ns.StartsWith(assembly, StringComparison.Ordinal) ? ns[assembly.Length..] : ns);
+        builder.Append(
+            ns is null ? "global:"
+            : ns.StartsWith(assembly, StringComparison.Ordinal) ? ns[assembly.Length..]
+            : ns
+        );
         AppendTypeName(builder, type);
         return builder.ToString();
     }
@@ -616,7 +640,8 @@ internal static partial class FormatManifest
     {
         public HashSet<Type> Types { get; } = [];
 
-        void ICoreSerializationContext.SetValue<T>(string name, T? value) where T : default
+        void ICoreSerializationContext.SetValue<T>(string name, T? value)
+            where T : default
         {
             Types.Add(typeof(T));
             if (value is not null)

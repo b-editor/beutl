@@ -29,7 +29,11 @@ public sealed class RenderWarningSetTests
         Assert.Multiple(() =>
         {
             Assert.That(kept, Has.Count.EqualTo(RenderWarningSet.MaxCount + 1));
-            Assert.That(kept.Take(RenderWarningSet.MaxCount), Is.EqualTo(all.Take(RenderWarningSet.MaxCount)), "the first ones are the ones kept");
+            Assert.That(
+                kept.Take(RenderWarningSet.MaxCount),
+                Is.EqualTo(all.Take(RenderWarningSet.MaxCount)),
+                "the first ones are the ones kept"
+            );
             Assert.That(kept[^1], Is.EqualTo("7 more warnings were left out."));
         });
     }

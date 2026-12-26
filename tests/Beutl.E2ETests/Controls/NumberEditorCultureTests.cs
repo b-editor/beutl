@@ -1,8 +1,6 @@
 ﻿using System.Globalization;
-
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
-
 using Beutl.Controls.PropertyEditors;
 
 namespace Beutl.E2ETests.Controls;

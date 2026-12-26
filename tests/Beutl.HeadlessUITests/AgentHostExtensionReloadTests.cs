@@ -22,15 +22,20 @@ public sealed class AgentHostExtensionReloadTests
     [TearDown]
     public void TearDown()
     {
-        foreach (string folder in new[] { _directory, Path.Combine(DevelopmentExtensions.Root, DevelopmentExtensionReloadTests.Name) })
+        foreach (
+            string folder in new[]
+            {
+                _directory,
+                Path.Combine(DevelopmentExtensions.Root, DevelopmentExtensionReloadTests.Name),
+            }
+        )
         {
             try
             {
-                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+                if (Directory.Exists(folder))
+                    Directory.Delete(folder, recursive: true);
             }
-            catch (IOException)
-            {
-            }
+            catch (IOException) { }
         }
     }
 
@@ -51,17 +56,23 @@ public sealed class AgentHostExtensionReloadTests
             var relative = await tools.ReloadExtension("bin/Debug");
             var escaping = await tools.ReloadExtension(build1, assemblyName: "../../outside");
             // The loads go through MCP, as an agent's do.
-            JsonObject first = Success(await client.CallToolAsync("reload_extension",
-                new Dictionary<string, object?> { ["path"] = build1 }));
-            JsonObject second = Success(await client.CallToolAsync("reload_extension",
-                new Dictionary<string, object?> { ["path"] = build2 }));
+            JsonObject first = Success(
+                await client.CallToolAsync("reload_extension", new Dictionary<string, object?> { ["path"] = build1 })
+            );
+            JsonObject second = Success(
+                await client.CallToolAsync("reload_extension", new Dictionary<string, object?> { ["path"] = build2 })
+            );
             var installed = await tools.ListInstalledExtensions();
 
             Assert.Multiple(() =>
             {
                 Assert.That(listedTools.Select(tool => tool.Name), Does.Contain("reload_extension"));
                 Assert.That(relative.Error?.Target, Is.EqualTo("path"));
-                Assert.That(escaping.Error?.Code, Is.EqualTo("build_not_found"), "A name must stay inside the copies' folder.");
+                Assert.That(
+                    escaping.Error?.Code,
+                    Is.EqualTo("build_not_found"),
+                    "A name must stay inside the copies' folder."
+                );
                 Assert.That(first["status"]!.GetValue<string>(), Is.EqualTo("loaded"));
                 Assert.That(first["name"]!.GetValue<string>(), Is.EqualTo(DevelopmentExtensionReloadTests.Name));
                 Assert.That(first["beutlVersion"]!.GetValue<string>(), Is.EqualTo(BeutlApplication.Version));
@@ -82,9 +93,17 @@ public sealed class AgentHostExtensionReloadTests
     private static BeutlApiApplication CreateApplication(out EditorService editor)
     {
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var app = new BeutlApiApplication(new HttpClient(), provider,
-            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient());
-        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions) { ApiApplication = app };
+        var app = new BeutlApiApplication(
+            new HttpClient(),
+            provider,
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig,
+            () => new HttpClient()
+        );
+        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+        {
+            ApiApplication = app,
+        };
         return app;
     }
 }

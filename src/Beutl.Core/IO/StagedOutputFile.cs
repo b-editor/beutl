@@ -24,7 +24,10 @@ internal sealed class StagedOutputFile : IDisposable
         if (OperatingSystem.IsWindows())
             Directory.CreateDirectory(_directory);
         else
-            Directory.CreateDirectory(_directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.CreateDirectory(
+                _directory,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            );
 
         // Preserve the filename/extension: encoders use them to select the container format.
         TemporaryPath = Path.Combine(_directory, Path.GetFileName(requestedPath));
@@ -51,8 +54,11 @@ internal sealed class StagedOutputFile : IDisposable
 
             File.Move(TemporaryPath, DestinationPath, overwrite: true);
         }
-        catch (Exception ex) when (KeepsUnpublishedOutput && ex is (IOException or UnauthorizedAccessException)
-                                   && File.Exists(TemporaryPath))
+        catch (Exception ex)
+            when (KeepsUnpublishedOutput
+                && ex is (IOException or UnauthorizedAccessException)
+                && File.Exists(TemporaryPath)
+            )
         {
             throw KeepOutput(ex, TemporaryPath);
         }
@@ -111,9 +117,12 @@ internal sealed class StagedOutputFile : IDisposable
         }
         catch (Exception ex)
         {
-            string[] stuck = [.. started
-                .Where(item => !TryRestore(item.Source, item.Destination, item.Backup))
-                .Select(item => item.Destination)];
+            string[] stuck =
+            [
+                .. started
+                    .Where(item => !TryRestore(item.Source, item.Destination, item.Backup))
+                    .Select(item => item.Destination),
+            ];
             if (stuck.Length == 0)
             {
                 if (!KeepsUnpublishedOutput || ex is not (IOException or UnauthorizedAccessException))
@@ -127,7 +136,8 @@ internal sealed class StagedOutputFile : IDisposable
             _keepDirectory = true;
             throw new IOException(
                 $"The output could not be published, and these files could not be put back: {string.Join(", ", stuck)}. Any earlier versions are in '{backups}'.",
-                ex);
+                ex
+            );
         }
 
         // Here and not in Dispose, which runs on the UI thread: a long sequence replaces many files.
@@ -139,27 +149,33 @@ internal sealed class StagedOutputFile : IDisposable
     {
         string source = Path.GetFullPath(file);
         if (Path.GetDirectoryName(source) != _directory)
-            throw new InvalidOperationException($"'{file}' is not in the output's staging directory, so it cannot be published.");
+            throw new InvalidOperationException(
+                $"'{file}' is not in the output's staging directory, so it cannot be published."
+            );
         if (!File.Exists(source))
             throw new FileNotFoundException("An output file was not written.", source);
 
         // Only the path the user chose follows a link. The others are names an encoder made up, so one that
         // happens to be a link is replaced rather than written through to wherever it points.
-        return (source, source == TemporaryPath
-            ? DestinationPath
-            : Path.Combine(Path.GetDirectoryName(DestinationPath)!, Path.GetFileName(source)));
+        return (
+            source,
+            source == TemporaryPath
+                ? DestinationPath
+                : Path.Combine(Path.GetDirectoryName(DestinationPath)!, Path.GetFileName(source))
+        );
     }
 
     // Another program holding a published file open is what makes this fail in practice, which a test cannot arrange.
-    internal Action<string, string, string?> RestoreFile { private get; init; } = static (source, destination, backup) =>
-    {
-        var published = new FileInfo(destination);
-        if (published.Exists || published.LinkTarget != null)
-            File.Move(destination, source);
+    internal Action<string, string, string?> RestoreFile { private get; init; } =
+        static (source, destination, backup) =>
+        {
+            var published = new FileInfo(destination);
+            if (published.Exists || published.LinkTarget != null)
+                File.Move(destination, source);
 
-        if (backup != null)
-            File.Move(backup, destination, overwrite: true);
-    };
+            if (backup != null)
+                File.Move(backup, destination, overwrite: true);
+        };
 
     private bool TryRestore(string source, string destination, string? backup)
     {

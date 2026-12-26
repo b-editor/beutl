@@ -1,10 +1,8 @@
 ﻿using Avalonia.Controls.Primitives;
-
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Media;
-
 using BtlPoint = Beutl.Graphics.Point;
 using BtlVector = Beutl.Graphics.Vector;
 
@@ -17,7 +15,8 @@ public sealed class PathPointDragState
         PathSegment target,
         KeyFrame<BtlPoint>? previous,
         KeyFrame<BtlPoint>? next,
-        MediaTime time = default)
+        MediaTime time = default
+    )
     {
         _time = time;
         _startValue = property.Evaluate(new EvaluationContext(time));
@@ -69,8 +68,10 @@ public sealed class PathPointDragState
             Property.Value = PathEditorHelper.Round(OldValue + delta);
         else
         {
-            if (Previous != null) Previous.Value.Value = OldPreviousValue + delta;
-            if (Next != null) Next.Value.Value = OldNextValue + delta;
+            if (Previous != null)
+                Previous.Value.Value = OldPreviousValue + delta;
+            if (Next != null)
+                Next.Value.Value = OldNextValue + delta;
         }
     }
 
@@ -89,9 +90,11 @@ public sealed class PathPointDragState
         }
         else
         {
-            if (Previous != null) Previous.Value.Value += delta;
+            if (Previous != null)
+                Previous.Value.Value += delta;
 
-            if (Next != null) Next.Value.Value += delta;
+            if (Next != null)
+                Next.Value.Value += delta;
         }
     }
 }

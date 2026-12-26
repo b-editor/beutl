@@ -12,9 +12,7 @@ namespace Beutl.Editor.Components.ColorGradingProperties.Views;
 public sealed partial class ColorGradingPropertiesEditor : UserControl
 {
     public ColorGradingPropertiesEditor()
-        : this(PropertyEditorSurface.Panel)
-    {
-    }
+        : this(PropertyEditorSurface.Panel) { }
 
     internal ColorGradingPropertiesEditor(PropertyEditorSurface surface)
     {
@@ -43,21 +41,22 @@ public sealed partial class ColorGradingPropertiesEditor : UserControl
 
     private void OpenTabClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ColorGradingPropertiesViewModel context &&
-            context.GetService<IEditorContext>() is { } editorContext &&
-            context.TryGetColorGrading() is { } colorGrading)
+        if (
+            DataContext is ColorGradingPropertiesViewModel context
+            && context.GetService<IEditorContext>() is { } editorContext
+            && context.TryGetColorGrading() is { } colorGrading
+        )
         {
             var toolTab = ToolTabReuse.Find<ColorGradingTabViewModel>(
-                              editorContext,
-                              t => t.Effect.Value == colorGrading,
-                              t => t.Effect.Value is null,
-                              retargetAnyOpen: true)
-                          ?? new ColorGradingTabViewModel(editorContext);
+                editorContext,
+                t => t.Effect.Value == colorGrading,
+                t => t.Effect.Value is null,
+                retargetAnyOpen: true
+            ) ?? new ColorGradingTabViewModel(editorContext);
 
             toolTab.Effect.Value = colorGrading;
 
             editorContext.OpenToolTab(toolTab);
         }
     }
-
 }

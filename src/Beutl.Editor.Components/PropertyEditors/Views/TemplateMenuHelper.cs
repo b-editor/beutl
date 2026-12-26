@@ -22,22 +22,35 @@ public static class TemplateMenuHelper
         {
             if (applySubMenu is null)
             {
-                var dataContext = control.GetObservable(StyledElement.DataContextProperty)
+                var dataContext = control
+                    .GetObservable(StyledElement.DataContextProperty)
                     .Select(obj => obj as IObjectEditorCommands);
 
                 var saveMenu = new FAMenuFlyoutItem { Text = Strings.SaveAsTemplateMenu };
                 saveMenu.Bind(
                     InputElement.IsEnabledProperty,
-                    dataContext.Select(d => d?.CanSaveAsTemplate ?? Observable.ReturnThenNever(false)).Switch());
+                    dataContext.Select(d => d?.CanSaveAsTemplate ?? Observable.ReturnThenNever(false)).Switch()
+                );
                 saveMenu.Click += (_, _) =>
                 {
-                    if (control.DataContext is not IObjectEditorCommands { IsDisposed: false } vm || vm.GetTemplateTarget() is not { } target) return;
+                    if (
+                        control.DataContext is not IObjectEditorCommands { IsDisposed: false } vm
+                        || vm.GetTemplateTarget() is not { } target
+                    )
+                        return;
 
                     var templates = ((IServiceProvider)vm).GetRequiredService<ObjectTemplateService>();
                     var notifications = ((IServiceProvider)vm).GetRequiredService<INotificationService>();
-                    TemplateSaving.ShowSaveFlyout(notifications,
-                        templates, ((IServiceProvider)vm).GetService<Media.FontManager>(), control, target, templates.GetUniqueName(vm.GetTemplateDefaultName()), showAtPointer: true,
-                        () => notifications.ShowInformation(Strings.Templates, Strings.TemplateSaved));
+                    TemplateSaving.ShowSaveFlyout(
+                        notifications,
+                        templates,
+                        ((IServiceProvider)vm).GetService<Media.FontManager>(),
+                        control,
+                        target,
+                        templates.GetUniqueName(vm.GetTemplateDefaultName()),
+                        showAtPointer: true,
+                        () => notifications.ShowInformation(Strings.Templates, Strings.TemplateSaved)
+                    );
                 };
 
                 applySubMenu = new FAMenuFlyoutSubItem { Text = Strings.ApplyTemplate };
@@ -46,9 +59,8 @@ public static class TemplateMenuHelper
                 var separator = new FAMenuFlyoutSeparator();
                 separator.Bind(
                     Visual.IsVisibleProperty,
-                    dataContext
-                        .Select(d => d?.CanSaveAsTemplate ?? Observable.ReturnThenNever(false))
-                        .Switch());
+                    dataContext.Select(d => d?.CanSaveAsTemplate ?? Observable.ReturnThenNever(false)).Switch()
+                );
                 menuFlyout.Items.Add(separator);
                 menuFlyout.Items.Add(saveMenu);
                 menuFlyout.Items.Add(applySubMenu);
@@ -60,7 +72,10 @@ public static class TemplateMenuHelper
     }
 
     private static void RebuildTemplateSubMenus(
-        Control control, FAMenuFlyoutSubItem applySubMenu, FAMenuFlyoutSubItem addSubMenu)
+        Control control,
+        FAMenuFlyoutSubItem applySubMenu,
+        FAMenuFlyoutSubItem addSubMenu
+    )
     {
         applySubMenu.Items.Clear();
         addSubMenu.Items.Clear();

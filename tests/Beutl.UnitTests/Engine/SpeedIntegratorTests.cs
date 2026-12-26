@@ -16,11 +16,18 @@ public class SpeedIntegratorTests
         int samples = 0;
         using var integrator = new SpeedIntegrator()
         {
-            SpeedTransform = value => { samples++; return value; }
+            SpeedTransform = value =>
+            {
+                samples++;
+                return value;
+            },
         };
         integrator.EnsureCache(animation);
 
-        Assert.That(integrator.Integrate(MediaTime.FromSeconds(3600), animation), Is.EqualTo(MediaTime.FromSeconds(3600)));
+        Assert.That(
+            integrator.Integrate(MediaTime.FromSeconds(3600), animation),
+            Is.EqualTo(MediaTime.FromSeconds(3600))
+        );
         Assert.That(samples, Is.LessThan(10));
     }
 
@@ -34,7 +41,14 @@ public class SpeedIntegratorTests
         const int Total = Rate * 3;
         KeyFrameAnimation<float> animation = TestAnimations.Linear(100f, 200f, MediaTime.FromSeconds(10));
         int samples = 0;
-        using var integrator = new SpeedIntegrator() { SpeedTransform = value => { samples++; return value; } };
+        using var integrator = new SpeedIntegrator()
+        {
+            SpeedTransform = value =>
+            {
+                samples++;
+                return value;
+            },
+        };
         integrator.EnsureCache(animation);
 
         for (int sample = 0; sample <= Total; sample += chunk)
@@ -53,7 +67,14 @@ public class SpeedIntegratorTests
         const int Chunk = 256;
         KeyFrameAnimation<float> animation = TestAnimations.Linear(100f, 200f, MediaTime.FromSeconds(10));
         int samples = 0;
-        using var integrator = new SpeedIntegrator() { SpeedTransform = value => { samples++; return value; } };
+        using var integrator = new SpeedIntegrator()
+        {
+            SpeedTransform = value =>
+            {
+                samples++;
+                return value;
+            },
+        };
         integrator.EnsureCache(animation);
         MediaTime origin = MediaTime.FromSeconds(1.5);
         integrator.Integrate(origin, animation);
@@ -88,7 +109,11 @@ public class SpeedIntegratorTests
             fresh.EnsureCache(animation);
             MediaTime time = MediaTime.FromSeconds(seconds);
 
-            Assert.That(integrator.Integrate(time, animation), Is.EqualTo(fresh.Integrate(time, animation)), $"{seconds} s");
+            Assert.That(
+                integrator.Integrate(time, animation),
+                Is.EqualTo(fresh.Integrate(time, animation)),
+                $"{seconds} s"
+            );
         }
     }
 
@@ -99,12 +124,18 @@ public class SpeedIntegratorTests
         KeyFrameAnimation<float> animation = TestAnimations.Linear(100f, 100f, MediaTime.FromSeconds(10));
         using var integrator = new SpeedIntegrator();
         integrator.EnsureCache(animation);
-        Assert.That(integrator.Integrate(MediaTime.FromSeconds(0.5), animation).ToSeconds(), Is.EqualTo(0.5).Within(1e-6));
+        Assert.That(
+            integrator.Integrate(MediaTime.FromSeconds(0.5), animation).ToSeconds(),
+            Is.EqualTo(0.5).Within(1e-6)
+        );
 
         ((KeyFrame<float>)animation.KeyFrames[0]).Value.Value = 200f;
         ((KeyFrame<float>)animation.KeyFrames[1]).Value.Value = 200f;
 
-        Assert.That(integrator.Integrate(MediaTime.FromSeconds(0.75), animation).ToSeconds(), Is.EqualTo(1.5).Within(1e-6));
+        Assert.That(
+            integrator.Integrate(MediaTime.FromSeconds(0.75), animation).ToSeconds(),
+            Is.EqualTo(1.5).Within(1e-6)
+        );
     }
 
     [TestCase("insert")]
@@ -121,10 +152,11 @@ public class SpeedIntegratorTests
         {
             KeyTime = { Value = MediaTime.FromSeconds(2) },
             Value = { Value = 500f },
-            Easing = { Value = spline }
+            Easing = { Value = spline },
         };
         var animation = TestAnimations.Linear(100f, 300f, MediaTime.FromSeconds(6));
-        if (change != "insert") animation.KeyFrames.Insert(1, middle);
+        if (change != "insert")
+            animation.KeyFrames.Insert(1, middle);
 
         int invalidations = 0;
         using var integrator = new SpeedIntegrator(() => invalidations++);
@@ -136,13 +168,27 @@ public class SpeedIntegratorTests
 
         switch (change)
         {
-            case "insert": animation.KeyFrames.Insert(1, middle); break;
-            case "remove": animation.KeyFrames.Remove(middle); break;
-            case "move": middle.KeyTime.Value = MediaTime.FromSeconds(2.5); break;
-            case "value": middle.Value.Value = 700f; break;
-            case "replace easing": middle.Easing.Value = new HoldEasing(); break;
-            case "edit spline": spline.Y1 = 1f; break;
-            case "global clock": animation.UseGlobalClock.Value = true; break;
+            case "insert":
+                animation.KeyFrames.Insert(1, middle);
+                break;
+            case "remove":
+                animation.KeyFrames.Remove(middle);
+                break;
+            case "move":
+                middle.KeyTime.Value = MediaTime.FromSeconds(2.5);
+                break;
+            case "value":
+                middle.Value.Value = 700f;
+                break;
+            case "replace easing":
+                middle.Easing.Value = new HoldEasing();
+                break;
+            case "edit spline":
+                spline.Y1 = 1f;
+                break;
+            case "global clock":
+                animation.UseGlobalClock.Value = true;
+                break;
         }
 
         integrator.EnsureCache(animation);
@@ -156,30 +202,36 @@ public class SpeedIntegratorTests
         });
     }
 
-    private static KeyFrameAnimation<float> ConstantSpeed(float value)
-        => TestAnimations.Linear(value, value, MediaTime.FromSeconds(10));
+    private static KeyFrameAnimation<float> ConstantSpeed(float value) =>
+        TestAnimations.Linear(value, value, MediaTime.FromSeconds(10));
 
     private static KeyFrameAnimation<float> RampedSpeedForLongTimeline()
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 100f },
-            Easing = { Value = new LinearEasing() }
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(25200) },
-            Value = { Value = 200f },
-            Easing = { Value = new LinearEasing() }
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(28800) },
-            Value = { Value = 200f },
-            Easing = { Value = new LinearEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 100f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(25200) },
+                Value = { Value = 200f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(28800) },
+                Value = { Value = 200f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         return animation;
     }
 
@@ -227,8 +279,14 @@ public class SpeedIntegratorTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(integrator.Integrate(MediaTime.FromSeconds(1), animation).ToSeconds(), Is.EqualTo(19).Within(1e-8));
-            Assert.That(integrator.Integrate(MediaTime.FromSeconds(2), animation).ToSeconds(), Is.EqualTo(28).Within(1e-8));
+            Assert.That(
+                integrator.Integrate(MediaTime.FromSeconds(1), animation).ToSeconds(),
+                Is.EqualTo(19).Within(1e-8)
+            );
+            Assert.That(
+                integrator.Integrate(MediaTime.FromSeconds(2), animation).ToSeconds(),
+                Is.EqualTo(28).Within(1e-8)
+            );
         });
     }
 
@@ -246,8 +304,10 @@ public class SpeedIntegratorTests
 
         using var integrator = new SpeedIntegrator();
 
-        Assert.That(integrator.Integrate(MediaTime.FromSeconds(Seconds), animation).ToSeconds(),
-            Is.EqualTo(expected).Within(5e-6));
+        Assert.That(
+            integrator.Integrate(MediaTime.FromSeconds(Seconds), animation).ToSeconds(),
+            Is.EqualTo(expected).Within(5e-6)
+        );
     }
 
     [Test]
@@ -257,7 +317,10 @@ public class SpeedIntegratorTests
         using var integrator = new SpeedIntegrator() { SpeedTransform = value => Math.Min(value, 1200f) };
 
         // 1.2 seconds at 12x, then 0.8 seconds at an average of 8x.
-        Assert.That(integrator.Integrate(MediaTime.FromSeconds(2), animation).ToSeconds(), Is.EqualTo(20.8).Within(1e-6));
+        Assert.That(
+            integrator.Integrate(MediaTime.FromSeconds(2), animation).ToSeconds(),
+            Is.EqualTo(20.8).Within(1e-6)
+        );
     }
 
     [Test]

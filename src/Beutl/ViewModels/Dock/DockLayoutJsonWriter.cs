@@ -25,11 +25,7 @@ internal static class DockLayoutJsonWriter
 
     private static JsonObject SaveRootDock(IRootDock root, bool includeToolState)
     {
-        var obj = new JsonObject
-        {
-            ["$type"] = "root",
-            ["id"] = root.Id
-        };
+        var obj = new JsonObject { ["$type"] = "root", ["id"] = root.Id };
 
         SaveDockableList(obj, "children", root.VisibleDockables, includeToolState);
         SaveDockableList(obj, "hidden", root.HiddenDockables, includeToolState);
@@ -43,7 +39,8 @@ internal static class DockLayoutJsonWriter
             var windowsArray = new JsonArray();
             foreach (var w in windows)
             {
-                if (w.Layout is null) continue;
+                if (w.Layout is null)
+                    continue;
                 var wObj = new JsonObject
                 {
                     ["layout"] = SaveNode(w.Layout, includeToolState),
@@ -66,7 +63,8 @@ internal static class DockLayoutJsonWriter
 
     private static void SaveDockableList(JsonObject parent, string key, IList<IDockable>? list, bool includeToolState)
     {
-        if (list is not { Count: > 0 }) return;
+        if (list is not { Count: > 0 })
+            return;
         var array = new JsonArray();
         foreach (var item in list)
             array.Add(SaveNode(item, includeToolState));
@@ -126,9 +124,10 @@ internal static class DockLayoutJsonWriter
     // again; a saved 0 would leave it no room.
     private static void WriteProportion(JsonObject obj, IDockable dock)
     {
-        double proportion = double.IsFinite(dock.CollapsedProportion) && dock.CollapsedProportion > 0
-            ? dock.CollapsedProportion
-            : dock.Proportion;
+        double proportion =
+            double.IsFinite(dock.CollapsedProportion) && dock.CollapsedProportion > 0
+                ? dock.CollapsedProportion
+                : dock.Proportion;
         if (!double.IsNaN(proportion))
             obj["proportion"] = proportion;
     }
@@ -136,11 +135,7 @@ internal static class DockLayoutJsonWriter
     private static JsonObject SaveBeutlTool(BeutlToolDockable dockable, bool includeToolState)
     {
         var ctx = dockable.ToolContext;
-        var obj = new JsonObject
-        {
-            ["$type"] = "tool",
-            ["id"] = dockable.Id
-        };
+        var obj = new JsonObject { ["$type"] = "tool", ["id"] = dockable.Id };
         var extObj = new JsonObject();
         extObj.WriteDiscriminator(ctx.Extension.GetType());
         obj["extension"] = extObj;

@@ -76,7 +76,8 @@ internal sealed class FFmpegOptionsCache<T>
 
             Task<OptionsQueryResult<T>> task = RunAsync(key, factory);
             // A query that finished inline has already run its cleanup, so it must not be registered.
-            if (!task.IsCompleted) _inflight[key] = task;
+            if (!task.IsCompleted)
+                _inflight[key] = task;
             return task;
         }
     }

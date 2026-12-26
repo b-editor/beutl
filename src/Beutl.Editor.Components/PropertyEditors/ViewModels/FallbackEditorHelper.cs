@@ -10,19 +10,22 @@ internal static class FallbackEditorHelper
     public static (
         IReadOnlyReactiveProperty<bool> IsFallback,
         IReadOnlyReactiveProperty<string> ActualTypeName,
-        IReadOnlyReactiveProperty<string> FallbackMessage) ObserveFallbackInfo<T>(
-        IObservable<T> value, CompositeDisposable disposables)
+        IReadOnlyReactiveProperty<string> FallbackMessage
+    ) ObserveFallbackInfo<T>(IObservable<T> value, CompositeDisposable disposables)
         where T : class?
     {
-        IReadOnlyReactiveProperty<bool> isFallback = value.Select(v => v is IFallback)
+        IReadOnlyReactiveProperty<bool> isFallback = value
+            .Select(v => v is IFallback)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
 
-        IReadOnlyReactiveProperty<string> actualTypeName = value.Select(FallbackHelper.GetTypeName)
+        IReadOnlyReactiveProperty<string> actualTypeName = value
+            .Select(FallbackHelper.GetTypeName)
             .ToReadOnlyReactivePropertySlim(Strings.Unknown)
             .DisposeWith(disposables);
 
-        IReadOnlyReactiveProperty<string> fallbackMessage = value.Select(FallbackHelper.GetFallbackMessage)
+        IReadOnlyReactiveProperty<string> fallbackMessage = value
+            .Select(FallbackHelper.GetFallbackMessage)
             .ToReadOnlyReactivePropertySlim(MessageStrings.RestoreFailedTypeNotFound)
             .DisposeWith(disposables);
 

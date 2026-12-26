@@ -35,11 +35,16 @@ public sealed class FrameCacheInvalidatorTests
     public void A_property_editor_invalidates_the_range_of_its_element()
     {
         var shape = new RectShape();
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(1) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         element.AddObject(shape);
         var invalidator = new RecordingInvalidator();
         using var editor = new NumberEditorViewModel<float>(
-            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape));
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape)
+        );
         editor.Accept(new Services(element, invalidator));
 
         editor.InvalidateFrameCache();
@@ -63,7 +68,8 @@ public sealed class FrameCacheInvalidatorTests
             Add(cache, fiveSeconds);
             Add(cache, tenSeconds);
 
-            editor.GetRequiredService<IFrameCacheInvalidator>()
+            editor
+                .GetRequiredService<IFrameCacheInvalidator>()
                 .Invalidate(new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1)));
 
             Assert.That(Contains(cache, fiveSeconds), Is.False);
@@ -165,10 +171,17 @@ public sealed class FrameCacheInvalidatorTests
     [AvaloniaTest]
     public async Task A_running_edit_shows_in_a_transition_past_the_elements_range()
     {
-        (EditViewModel editor, Element outgoing, RectShape shape) = await OpenTransitionSceneAsync("frame-cache-transition");
+        (EditViewModel editor, Element outgoing, RectShape shape) = await OpenTransitionSceneAsync(
+            "frame-cache-transition"
+        );
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2.5));
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         FrameCacheManager cache = editor.FrameCacheManager.Value;
         bool enabled = cache.IsEnabled;
         try
@@ -214,7 +227,12 @@ public sealed class FrameCacheInvalidatorTests
         editor.GetRequiredService<IEditorSelection>().Select(outgoing);
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(0.5));
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         FrameCacheManager cache = editor.FrameCacheManager.Value;
         bool enabled = cache.IsEnabled;
         Point point = default;
@@ -222,8 +240,9 @@ public sealed class FrameCacheInvalidatorTests
         {
             window.Show();
             await PreviewPixelsAsync(editor);
-            point = view.image.TranslatePoint(
-                new Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!.Value;
+            point = view
+                .image.TranslatePoint(new Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!
+                .Value;
             cache.IsEnabled = true;
             cache.Clear();
             int afterCut = FrameAt(editor, 2.5);
@@ -245,27 +264,38 @@ public sealed class FrameCacheInvalidatorTests
     }
 
     // Two clips meeting at 2 s, with a cross dissolve that plays from 1 s to 3 s.
-    private static async Task<(EditViewModel Editor, Element Outgoing, RectShape Shape)> OpenTransitionSceneAsync(string name)
+    private static async Task<(EditViewModel Editor, Element Outgoing, RectShape Shape)> OpenTransitionSceneAsync(
+        string name
+    )
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
         var shape = new RectShape { Width = { Value = 400 }, Height = { Value = 200 } };
-        Element outgoing = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2))).Elements.Single();
-        Element incoming = (await TestShell.AddElementAsync(
-            editor, () => new RectShape { Width = { Value = 100 }, Height = { Value = 600 } },
-            MediaTime.FromSeconds(2), MediaTime.FromSeconds(2))).Elements.Single();
+        Element outgoing = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2))
+        ).Elements.Single();
+        Element incoming = (
+            await TestShell.AddElementAsync(
+                editor,
+                () => new RectShape { Width = { Value = 100 }, Height = { Value = 600 } },
+                MediaTime.FromSeconds(2),
+                MediaTime.FromSeconds(2)
+            )
+        ).Elements.Single();
         outgoing.ExitTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
-        incoming.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+        incoming.EnterTransition.Value = new CrossDissolveTransition
+        {
+            Duration = { Value = MediaTime.FromSeconds(1) },
+        };
         editor.HistoryManager.Commit("test setup");
         return (editor, outgoing, shape);
     }
 
-    private static bool SamePicture(byte[] left, byte[] right)
-        => left.Length == right.Length && !left.Where((value, i) => Math.Abs(value - right[i]) > 4).Any();
+    private static bool SamePicture(byte[] left, byte[] right) =>
+        left.Length == right.Length && !left.Where((value, i) => Math.Abs(value - right[i]) > 4).Any();
 
-    private static int FrameAt(EditViewModel editor, double seconds)
-        => (int)MediaTime.FromSeconds(seconds).ToFrame(editor.Player.GetFrameRate(), MidpointRounding.AwayFromZero);
+    private static int FrameAt(EditViewModel editor, double seconds) =>
+        (int)MediaTime.FromSeconds(seconds).ToFrame(editor.Player.GetFrameRate(), MidpointRounding.AwayFromZero);
 
     // A cached frame is held in 8 bits and sRGB, so it is compared to a fresh render with a tolerance.
     private static async Task<byte[]> PreviewPixelsAsync(EditViewModel editor)
@@ -279,7 +309,10 @@ public sealed class FrameCacheInvalidatorTests
         HeadlessTestHelpers.Render();
         using Ref<Bitmap> image = editor.Player.PreviewImage.Value!.Clone();
         using Bitmap pixels = image.Value.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.Srgb
+        );
         return pixels.GetPixelSpan<byte>().ToArray();
     }
 
@@ -308,15 +341,17 @@ public sealed class FrameCacheInvalidatorTests
     }
 
     private sealed class Services(Element element, IFrameCacheInvalidator invalidator)
-        : IPropertyEditorContextVisitor, IServiceProvider
+        : IPropertyEditorContextVisitor,
+            IServiceProvider
     {
-        public void Visit(IPropertyEditorContext context)
-        {
-        }
+        public void Visit(IPropertyEditorContext context) { }
 
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Element) ? element
-                : serviceType == typeof(IFrameCacheInvalidator) ? invalidator
-                : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Element) ? element
+            : serviceType == typeof(IFrameCacheInvalidator) ? invalidator
+            : null;
     }
 }

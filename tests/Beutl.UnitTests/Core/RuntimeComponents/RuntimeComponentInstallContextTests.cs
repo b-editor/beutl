@@ -45,7 +45,10 @@ public sealed class RuntimeComponentInstallContextTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(File.ReadAllBytes(Target), Is.EqualTo(s_content));
-            Assert.That(_reports[0], Is.EqualTo(new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, 0, s_content.Length)));
+            Assert.That(
+                _reports[0],
+                Is.EqualTo(new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, 0, s_content.Length))
+            );
             Assert.That(_reports[^2].Fraction, Is.EqualTo(1));
             Assert.That(_reports[^1].Stage, Is.EqualTo(RuntimeComponentInstallStage.Verifying));
             Assert.That(context.DownloadedBytes, Is.EqualTo(s_content.Length));
@@ -102,7 +105,10 @@ public sealed class RuntimeComponentInstallContextTests
             return response;
         });
 
-        RuntimeComponentException failure = await FailAsync(context, new RuntimeComponentDownload(Url) { Size = s_content.Length + 1 });
+        RuntimeComponentException failure = await FailAsync(
+            context,
+            new RuntimeComponentDownload(Url) { Size = s_content.Length + 1 }
+        );
 
         Assert.That(failure.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
     }
@@ -114,15 +120,20 @@ public sealed class RuntimeComponentInstallContextTests
 
         RuntimeComponentException failure = await FailAsync(context, Download());
 
-        Assert.That((failure.Kind, failure.Host, failure.StatusCode),
-            Is.EqualTo((RuntimeComponentFailureKind.ServerError, "example.com", HttpStatusCode.NotFound)));
+        Assert.That(
+            (failure.Kind, failure.Host, failure.StatusCode),
+            Is.EqualTo((RuntimeComponentFailureKind.ServerError, "example.com", HttpStatusCode.NotFound))
+        );
     }
 
     [TestCase(HttpRequestError.NameResolutionError, RuntimeComponentFailureKind.Offline)]
     [TestCase(HttpRequestError.ConnectionError, RuntimeComponentFailureKind.Offline)]
     [TestCase(HttpRequestError.SecureConnectionError, RuntimeComponentFailureKind.Offline)]
     [TestCase(HttpRequestError.Unknown, RuntimeComponentFailureKind.Other)]
-    public async Task A_failure_tells_whether_there_was_a_connection(HttpRequestError error, RuntimeComponentFailureKind kind)
+    public async Task A_failure_tells_whether_there_was_a_connection(
+        HttpRequestError error,
+        RuntimeComponentFailureKind kind
+    )
     {
         using RuntimeComponentInstallContext context = Context(_ => throw new HttpRequestException(error, "No luck."));
 
@@ -133,7 +144,9 @@ public sealed class RuntimeComponentInstallContextTests
     public async Task A_server_that_stops_sending_ends_the_download()
     {
         using RuntimeComponentInstallContext context = Context(
-            _ => FakeServer.Ok(new HeldStream(s_content, new TaskCompletionSource().Task)), TimeSpan.FromMilliseconds(200));
+            _ => FakeServer.Ok(new HeldStream(s_content, new TaskCompletionSource().Task)),
+            TimeSpan.FromMilliseconds(200)
+        );
 
         Assert.That((await FailAsync(context, Download())).Kind, Is.EqualTo(RuntimeComponentFailureKind.Stalled));
     }
@@ -148,9 +161,15 @@ public sealed class RuntimeComponentInstallContextTests
         ];
         foreach (Exception exception in breaks)
         {
-            using RuntimeComponentInstallContext context = Context(_ => FakeServer.Ok(new HeldStream(s_content, Task.FromException(exception))));
+            using RuntimeComponentInstallContext context = Context(_ =>
+                FakeServer.Ok(new HeldStream(s_content, Task.FromException(exception)))
+            );
 
-            Assert.That((await FailAsync(context, Download())).Kind, Is.EqualTo(RuntimeComponentFailureKind.Stalled), exception.GetType().Name);
+            Assert.That(
+                (await FailAsync(context, Download())).Kind,
+                Is.EqualTo(RuntimeComponentFailureKind.Stalled),
+                exception.GetType().Name
+            );
         }
     }
 
@@ -163,13 +182,21 @@ public sealed class RuntimeComponentInstallContextTests
         {
             accept = request.Headers.Accept.ToString();
             return request.RequestUri!.AbsoluteUri == Url
-                ? FakeServer.Ok(new HeldStream(s_content, Task.FromException(new HttpIOException(HttpRequestError.ResponseEnded))))
+                ? FakeServer.Ok(
+                    new HeldStream(s_content, Task.FromException(new HttpIOException(HttpRequestError.ResponseEnded)))
+                )
                 : FakeServer.Ok(s_content);
         });
         using RuntimeComponentInstallContext context = Context(server);
 
         await context.DownloadAsync(
-            Download() with { Fallback = Download() with { Url = other, Accept = "application/octet-stream" } }, Target, _timeout.Token);
+            Download() with
+            {
+                Fallback = Download() with { Url = other, Accept = "application/octet-stream" },
+            },
+            Target,
+            _timeout.Token
+        );
 
         Assert.That(File.ReadAllBytes(Target), Is.EqualTo(s_content), "The part that the first one sent is replaced.");
         Assert.That(server.Requests, Is.EqualTo(new[] { Url, other }));
@@ -216,7 +243,9 @@ public sealed class RuntimeComponentInstallContextTests
         WriteArchive(archive, ("../outside.txt", "x"));
         using RuntimeComponentInstallContext context = Context();
 
-        await Assert.CatchAsync<Exception>(() => context.ExtractAsync(archive, Path.Combine(_home, "unpacked"), _timeout.Token));
+        await Assert.CatchAsync<Exception>(() =>
+            context.ExtractAsync(archive, Path.Combine(_home, "unpacked"), _timeout.Token)
+        );
 
         Assert.That(File.Exists(Path.Combine(_home, "outside.txt")), Is.False);
     }
@@ -228,8 +257,9 @@ public sealed class RuntimeComponentInstallContextTests
         File.WriteAllText(archive, "An error page.");
         using RuntimeComponentInstallContext context = Context();
 
-        var failure = await Assert.ThrowsAsync<RuntimeComponentException>(
-            () => context.ExtractAsync(archive, Path.Combine(_home, "unpacked"), _timeout.Token));
+        var failure = await Assert.ThrowsAsync<RuntimeComponentException>(() =>
+            context.ExtractAsync(archive, Path.Combine(_home, "unpacked"), _timeout.Token)
+        );
 
         Assert.That(failure!.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
     }
@@ -247,7 +277,11 @@ public sealed class RuntimeComponentInstallContextTests
         }
 
         Assert.That(ReadFolder(destination), Is.EqualTo("new"));
-        Assert.That(Directory.GetDirectories(parent), Is.EqualTo(new[] { destination }), "Neither the old one nor the folder to work in stays.");
+        Assert.That(
+            Directory.GetDirectories(parent),
+            Is.EqualTo(new[] { destination }),
+            "Neither the old one nor the folder to work in stays."
+        );
     }
 
     [Test]
@@ -262,11 +296,18 @@ public sealed class RuntimeComponentInstallContextTests
         {
             string source = CreateFolder(Path.Combine(context.CreateWorkDirectory(parent), "tool"), "new");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => context.MoveIntoPlaceAsync(source, destination, () =>
-            {
-                tried = ReadFolder(destination);
-                throw new InvalidOperationException("It does not start.");
-            }, _timeout.Token));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                context.MoveIntoPlaceAsync(
+                    source,
+                    destination,
+                    () =>
+                    {
+                        tried = ReadFolder(destination);
+                        throw new InvalidOperationException("It does not start.");
+                    },
+                    _timeout.Token
+                )
+            );
         }
 
         Assert.That(tried, Is.EqualTo("new"));
@@ -285,11 +326,18 @@ public sealed class RuntimeComponentInstallContextTests
         using RuntimeComponentInstallContext context = Context();
         string source = CreateFolder(Path.Combine(context.CreateWorkDirectory(parent), "tool"), "new");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => context.MoveIntoPlaceAsync(source, destination, () =>
-        {
-            RuntimeComponentFiles.DeleteLeftovers(parent, NullLogger.Instance);
-            throw new InvalidOperationException("It does not start.");
-        }, _timeout.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            context.MoveIntoPlaceAsync(
+                source,
+                destination,
+                () =>
+                {
+                    RuntimeComponentFiles.DeleteLeftovers(parent, NullLogger.Instance);
+                    throw new InvalidOperationException("It does not start.");
+                },
+                _timeout.Token
+            )
+        );
 
         Assert.That(ReadFolder(destination), Is.EqualTo("old"));
     }
@@ -305,17 +353,28 @@ public sealed class RuntimeComponentInstallContextTests
         File.Copy(Path.Combine(Environment.SystemDirectory, "version.dll"), Path.Combine(source, "library.dll"));
         IntPtr library = 0;
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => context.MoveIntoPlaceAsync(source, destination, () =>
-        {
-            library = NativeLibrary.Load(Path.Combine(destination, "library.dll"));
-            throw new InvalidOperationException("It does not work.");
-        }, _timeout.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            context.MoveIntoPlaceAsync(
+                source,
+                destination,
+                () =>
+                {
+                    library = NativeLibrary.Load(Path.Combine(destination, "library.dll"));
+                    throw new InvalidOperationException("It does not work.");
+                },
+                _timeout.Token
+            )
+        );
         string before = ReadFolder(destination);
         NativeLibrary.Free(library);
         RuntimeComponentFiles.DeleteLeftovers(parent, NullLogger.Instance);
 
         Assert.That(before, Is.EqualTo("old"));
-        Assert.That(Directory.GetDirectories(parent, ".removed-*"), Is.Empty, "The rest goes once it is not loaded any more.");
+        Assert.That(
+            Directory.GetDirectories(parent, ".removed-*"),
+            Is.Empty,
+            "The rest goes once it is not loaded any more."
+        );
     }
 
     [Test]
@@ -324,12 +383,27 @@ public sealed class RuntimeComponentInstallContextTests
         string parent = Path.Combine(_home, "software");
         string destination = Path.Combine(parent, "tool");
 
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Task.Run(async () =>
-        {
-            using RuntimeComponentInstallContext context = Context();
-            string source = CreateFolder(Path.Combine(context.CreateWorkDirectory(parent), "tool"), i.ToString());
-            await context.MoveIntoPlaceAsync(source, destination, () => Directory.Exists(destination), null, _timeout.Token);
-        })));
+        await Task.WhenAll(
+            Enumerable
+                .Range(0, 8)
+                .Select(i =>
+                    Task.Run(async () =>
+                    {
+                        using RuntimeComponentInstallContext context = Context();
+                        string source = CreateFolder(
+                            Path.Combine(context.CreateWorkDirectory(parent), "tool"),
+                            i.ToString()
+                        );
+                        await context.MoveIntoPlaceAsync(
+                            source,
+                            destination,
+                            () => Directory.Exists(destination),
+                            null,
+                            _timeout.Token
+                        );
+                    })
+                )
+        );
 
         Assert.That(ReadFolder(destination), Is.Not.Empty);
         Assert.That(Directory.GetDirectories(parent), Is.EqualTo(new[] { destination }));
@@ -337,28 +411,49 @@ public sealed class RuntimeComponentInstallContextTests
 
     private string Target => Path.Combine(_home, "file.zip");
 
-    private static RuntimeComponentDownload Download()
-        => new(Url)
+    private static RuntimeComponentDownload Download() =>
+        new(Url)
         {
             Size = s_content.Length,
-            Checksum = RuntimeComponentChecksum.FromHex(HashAlgorithmName.SHA256, Convert.ToHexString(SHA256.HashData(s_content))),
+            Checksum = RuntimeComponentChecksum.FromHex(
+                HashAlgorithmName.SHA256,
+                Convert.ToHexString(SHA256.HashData(s_content))
+            ),
         };
 
-    private RuntimeComponentInstallContext Context(Func<HttpRequestMessage, HttpResponseMessage>? respond = null, TimeSpan? stallTimeout = null)
-        => Context(new FakeServer(respond ?? (_ => throw new AssertionException("Nothing is to be downloaded."))), stallTimeout);
+    private RuntimeComponentInstallContext Context(
+        Func<HttpRequestMessage, HttpResponseMessage>? respond = null,
+        TimeSpan? stallTimeout = null
+    ) =>
+        Context(
+            new FakeServer(respond ?? (_ => throw new AssertionException("Nothing is to be downloaded."))),
+            stallTimeout
+        );
 
-    private RuntimeComponentInstallContext Context(FakeServer server, TimeSpan? stallTimeout = null)
-        => new(server, report =>
-        {
-            lock (_reports)
-                _reports.Add(report);
-        }, isReinstall: false, NullLogger.Instance)
+    private RuntimeComponentInstallContext Context(FakeServer server, TimeSpan? stallTimeout = null) =>
+        new(
+            server,
+            report =>
+            {
+                lock (_reports)
+                    _reports.Add(report);
+            },
+            isReinstall: false,
+            NullLogger.Instance
+        )
         {
             StallTimeout = stallTimeout ?? TimeSpan.FromSeconds(20),
         };
 
-    private async Task<RuntimeComponentException> FailAsync(RuntimeComponentInstallContext context, RuntimeComponentDownload download)
-        => (await Assert.ThrowsAsync<RuntimeComponentException>(() => context.DownloadAsync(download, Target, _timeout.Token)))!;
+    private async Task<RuntimeComponentException> FailAsync(
+        RuntimeComponentInstallContext context,
+        RuntimeComponentDownload download
+    ) =>
+        (
+            await Assert.ThrowsAsync<RuntimeComponentException>(() =>
+                context.DownloadAsync(download, Target, _timeout.Token)
+            )
+        )!;
 
     private static string CreateFolder(string path, string content)
     {
@@ -386,7 +481,12 @@ public sealed class RuntimeComponentInstallContextTests
             using var gzip = new GZipStream(file, CompressionMode.Compress);
             using var tar = new TarWriter(gzip);
             foreach ((string name, string content) in entries)
-                tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content)) });
+                tar.WriteEntry(
+                    new PaxTarEntry(TarEntryType.RegularFile, name)
+                    {
+                        DataStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content)),
+                    }
+                );
         }
     }
 }

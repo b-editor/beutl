@@ -125,14 +125,12 @@ internal sealed class HtmlFrameService
     internal bool ReuseFrames { get; set; } = Environment.GetEnvironmentVariable("BEUTL_HTML_REUSE") != "0";
 
     // BEUTL_HTML_LANES=n sets how many tabs a page may be drawn in; BEUTL_HTML_PARALLEL=0 is one, and no renders started together.
-    private static int DefaultMaxLanes
-        => Environment.GetEnvironmentVariable("BEUTL_HTML_PARALLEL") == "0"
-            ? 1
-            : int.TryParse(Environment.GetEnvironmentVariable("BEUTL_HTML_LANES"), out int lanes) && lanes >= 1
-                ? Math.Min(lanes, 8)
-                : Environment.ProcessorCount >= 12
-                    ? 3
-                    : Math.Clamp(Environment.ProcessorCount / 2, 1, 2);
+    private static int DefaultMaxLanes =>
+        Environment.GetEnvironmentVariable("BEUTL_HTML_PARALLEL") == "0" ? 1
+        : int.TryParse(Environment.GetEnvironmentVariable("BEUTL_HTML_LANES"), out int lanes) && lanes >= 1
+            ? Math.Min(lanes, 8)
+        : Environment.ProcessorCount >= 12 ? 3
+        : Math.Clamp(Environment.ProcessorCount / 2, 1, 2);
 
     /// <summary>
     /// The most orders of a page's clips that are kept, one for each time a page was asked at; the one used longest ago is let go when
@@ -187,8 +185,13 @@ internal sealed class HtmlFrameService
     /// <returns>The frame, with a reference that the caller releases.</returns>
     /// <exception cref="HtmlPageException">The page could not be opened or drawn.</exception>
     public Counter<HtmlFrame> GetFrame(
-        HtmlPageRequest request, long revision, double seconds, double frameRate, string variablesJson, CancellationToken cancellationToken)
-        => GetFrame(request, revision, seconds, frameRate, variablesJson, clipId: null, cancellationToken);
+        HtmlPageRequest request,
+        long revision,
+        double seconds,
+        double frameRate,
+        string variablesJson,
+        CancellationToken cancellationToken
+    ) => GetFrame(request, revision, seconds, frameRate, variablesJson, clipId: null, cancellationToken);
 
     /// <summary>
     /// Gives one clip of the page of <paramref name="request"/> at <paramref name="seconds"/>, as the frame above does the page.
@@ -204,8 +207,17 @@ internal sealed class HtmlFrameService
         double frameRate,
         string variablesJson,
         string? clipId,
-        CancellationToken cancellationToken)
-        => GetFrame(request, revision, seconds, frameRate, variablesJson, HtmlClipSet.FromClipId(clipId), cancellationToken);
+        CancellationToken cancellationToken
+    ) =>
+        GetFrame(
+            request,
+            revision,
+            seconds,
+            frameRate,
+            variablesJson,
+            HtmlClipSet.FromClipId(clipId),
+            cancellationToken
+        );
 
     /// <summary>
     /// Gives some parts of the page of <paramref name="request"/> at <paramref name="seconds"/>, drawn in one render, as the frame above
@@ -222,9 +234,17 @@ internal sealed class HtmlFrameService
         double frameRate,
         string variablesJson,
         HtmlClipSet? clips,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
+        var page = new PageKey(
+            request.Folder,
+            request.EntryFile,
+            request.Width,
+            request.Height,
+            request.DeviceScaleFactor,
+            revision
+        );
         double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
         FrameKey key = MakeKey(page, KnownSeconds(page, variablesJson, seconds), fps, variablesJson, clips);
         if (TryGetCached(key, out Counter<HtmlFrame>? cached))
@@ -246,7 +266,9 @@ internal sealed class HtmlFrameService
     {
         lock (_lock)
         {
-            return _durations.TryGetValue(new DurationKey(page, variablesJson), out double? known) ? Clamp(seconds, known) : seconds;
+            return _durations.TryGetValue(new DurationKey(page, variablesJson), out double? known)
+                ? Clamp(seconds, known)
+                : seconds;
         }
     }
 
@@ -264,7 +286,14 @@ internal sealed class HtmlFrameService
 
     /// <summary>One frame that a scene is about to ask for: where it is drawn, and what of it.</summary>
     internal readonly record struct FrameJob(
-        HtmlPageRequest Request, long Revision, double Seconds, double FrameRate, string VariablesJson, HtmlClipSet? Clips, CancellationToken CancellationToken);
+        HtmlPageRequest Request,
+        long Revision,
+        double Seconds,
+        double FrameRate,
+        string VariablesJson,
+        HtmlClipSet? Clips,
+        CancellationToken CancellationToken
+    );
 
     /// <summary>
     /// Starts the renders of the frames that a scene is about to ask for, so that they run together, and returns at once: a clip that asks
@@ -287,9 +316,22 @@ internal sealed class HtmlFrameService
         foreach (FrameJob job in jobs)
         {
             HtmlPageRequest request = job.Request;
-            var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, job.Revision);
+            var page = new PageKey(
+                request.Folder,
+                request.EntryFile,
+                request.Width,
+                request.Height,
+                request.DeviceScaleFactor,
+                job.Revision
+            );
             double fps = job.FrameRate > 0 && double.IsFinite(job.FrameRate) ? job.FrameRate : 30;
-            FrameKey key = MakeKey(page, KnownSeconds(page, job.VariablesJson, job.Seconds), fps, job.VariablesJson, job.Clips);
+            FrameKey key = MakeKey(
+                page,
+                KnownSeconds(page, job.VariablesJson, job.Seconds),
+                fps,
+                job.VariablesJson,
+                job.Clips
+            );
             lock (_lock)
             {
                 if (_frames.ContainsKey(key) || _drawing.ContainsKey(key))
@@ -306,7 +348,8 @@ internal sealed class HtmlFrameService
             return;
         }
 
-        bool allowWin32Textures = OperatingSystem.IsWindows() && HtmlFrame.CanOpenSharedTextures(HtmlSharedTextureKind.Win32Handle);
+        bool allowWin32Textures =
+            OperatingSystem.IsWindows() && HtmlFrame.CanOpenSharedTextures(HtmlSharedTextureKind.Win32Handle);
         var lanes = new Dictionary<PageKey, int>();
         foreach ((FrameJob job, PageKey page, FrameKey key, double fps) in wanted)
         {
@@ -330,7 +373,8 @@ internal sealed class HtmlFrameService
                 () => DrawInBackground(page, job, key, fps, lane, drawing, allowWin32Textures),
                 CancellationToken.None,
                 TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
         }
     }
 
@@ -347,17 +391,27 @@ internal sealed class HtmlFrameService
         }
 
         HtmlPageRequest request = current.Request;
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, current.Revision);
+        var page = new PageKey(
+            request.Folder,
+            request.EntryFile,
+            request.Width,
+            request.Height,
+            request.DeviceScaleFactor,
+            current.Revision
+        );
         double fps = current.FrameRate > 0 && double.IsFinite(current.FrameRate) ? current.FrameRate : 30;
         double? knownDuration = KnownDuration(page, current.VariablesJson);
         double currentSeconds = Clamp(current.Seconds, knownDuration);
         FrameKey currentKey = MakeKey(page, currentSeconds, fps, current.VariablesJson, current.Clips);
 
-        long estimatedBytes = (long)Math.Max(1, Math.Round(request.Width * request.DeviceScaleFactor))
-            * (long)Math.Max(1, Math.Round(request.Height * request.DeviceScaleFactor)) * 4L;
-        int budgetLanes = estimatedBytes > 0
-            ? Math.Min(maxLanes, Math.Max(1, (int)(FrameBudgetBytes / estimatedBytes) - 1))
-            : maxLanes;
+        long estimatedBytes =
+            (long)Math.Max(1, Math.Round(request.Width * request.DeviceScaleFactor))
+            * (long)Math.Max(1, Math.Round(request.Height * request.DeviceScaleFactor))
+            * 4L;
+        int budgetLanes =
+            estimatedBytes > 0
+                ? Math.Min(maxLanes, Math.Max(1, (int)(FrameBudgetBytes / estimatedBytes) - 1))
+                : maxLanes;
         if (budgetLanes < 2)
         {
             return;
@@ -369,9 +423,11 @@ internal sealed class HtmlFrameService
         int freshDraws;
         lock (_lock)
         {
-            if (!_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first)
+            if (
+                !_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first)
                 || !first.IsOpen
-                || !first.Page.HasFrameContract)
+                || !first.Page.HasFrameContract
+            )
             {
                 return;
             }
@@ -426,8 +482,8 @@ internal sealed class HtmlFrameService
                 }
             }
 
-            currentNeedsLane0 = pageHasLane0Queued
-                || (!_frames.ContainsKey(currentKey) && !_drawing.ContainsKey(currentKey));
+            currentNeedsLane0 =
+                pageHasLane0Queued || (!_frames.ContainsKey(currentKey) && !_drawing.ContainsKey(currentKey));
         }
 
         // Open extra lanes asynchronously and stagger them (one new tab every 2 fresh frames) so tab startup
@@ -439,7 +495,8 @@ internal sealed class HtmlFrameService
             _ = TryGetLane(page, lane, openRequest);
         }
 
-        bool allowWin32Textures = OperatingSystem.IsWindows() && HtmlFrame.CanOpenSharedTextures(HtmlSharedTextureKind.Win32Handle);
+        bool allowWin32Textures =
+            OperatingSystem.IsWindows() && HtmlFrame.CanOpenSharedTextures(HtmlSharedTextureKind.Win32Handle);
         foreach ((FrameJob job, FrameKey key) in pending)
         {
             if (job.CancellationToken.IsCancellationRequested)
@@ -459,9 +516,11 @@ internal sealed class HtmlFrameService
                 int startLane = currentNeedsLane0 ? 1 : 0;
                 for (int lane = startLane; lane < budgetLanes; lane++)
                 {
-                    if (_pages.TryGetValue(new InstanceKey(page, lane), out PageEntry? candidate)
+                    if (
+                        _pages.TryGetValue(new InstanceKey(page, lane), out PageEntry? candidate)
                         && candidate.IsOpen
-                        && Volatile.Read(ref candidate.ActiveDraws) == 0)
+                        && Volatile.Read(ref candidate.ActiveDraws) == 0
+                    )
                     {
                         target = candidate;
                         target.LastUsed = ++_clock;
@@ -485,19 +544,29 @@ internal sealed class HtmlFrameService
                 () => DrawLookaheadInBackground(claimed, page, job, key, fps, claimedDrawing, allowWin32Textures),
                 CancellationToken.None,
                 TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
         }
     }
 
-    private void DrawInBackground(PageKey page, FrameJob job, FrameKey key, double fps, int lane, TaskCompletionSource drawing, bool allowWin32Textures)
+    private void DrawInBackground(
+        PageKey page,
+        FrameJob job,
+        FrameKey key,
+        double fps,
+        int lane,
+        TaskCompletionSource drawing,
+        bool allowWin32Textures
+    )
     {
         try
         {
             if (!job.CancellationToken.IsCancellationRequested)
             {
-                using IDisposable? scope = allowWin32Textures && OperatingSystem.IsWindows()
-                    ? global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.AllowBackgroundOpenScope()
-                    : null;
+                using IDisposable? scope =
+                    allowWin32Textures && OperatingSystem.IsWindows()
+                        ? global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.AllowBackgroundOpenScope()
+                        : null;
                 // The frame is kept; the clip that asks for it takes it from there, and nobody holds it meanwhile.
                 Draw(page, job.Request, key, fps, job.VariablesJson, job.Clips, lane, job.CancellationToken).Release();
             }
@@ -518,20 +587,29 @@ internal sealed class HtmlFrameService
     }
 
     private void DrawLookaheadInBackground(
-        PageEntry entry, PageKey page, FrameJob job, FrameKey key, double fps, TaskCompletionSource drawing, bool allowWin32Textures)
+        PageEntry entry,
+        PageKey page,
+        FrameJob job,
+        FrameKey key,
+        double fps,
+        TaskCompletionSource drawing,
+        bool allowWin32Textures
+    )
     {
         try
         {
             if (!job.CancellationToken.IsCancellationRequested)
             {
-                using IDisposable? scope = allowWin32Textures && OperatingSystem.IsWindows()
-                    ? global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.AllowBackgroundOpenScope()
-                    : null;
+                using IDisposable? scope =
+                    allowWin32Textures && OperatingSystem.IsWindows()
+                        ? global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.AllowBackgroundOpenScope()
+                        : null;
                 lock (entry.Gate)
                 {
                     if (!entry.IsClosed)
                     {
-                        DrawOnEntry(entry, page, key, fps, job.VariablesJson, job.Clips, job.CancellationToken).Release();
+                        DrawOnEntry(entry, page, key, fps, job.VariablesJson, job.Clips, job.CancellationToken)
+                            .Release();
                     }
                 }
             }
@@ -570,8 +648,15 @@ internal sealed class HtmlFrameService
 
     // Draws the frame of the key on the lane's tab of the page, unless that is kept by the time the tab is free.
     private Counter<HtmlFrame> Draw(
-        PageKey page, HtmlPageRequest request, FrameKey key, double fps, string variablesJson, HtmlClipSet? clips, int lane,
-        CancellationToken cancellationToken)
+        PageKey page,
+        HtmlPageRequest request,
+        FrameKey key,
+        double fps,
+        string variablesJson,
+        HtmlClipSet? clips,
+        int lane,
+        CancellationToken cancellationToken
+    )
     {
         while (true)
         {
@@ -599,8 +684,14 @@ internal sealed class HtmlFrameService
 
     // Under entry.Gate with !entry.IsClosed.
     private Counter<HtmlFrame> DrawOnEntry(
-        PageEntry entry, PageKey page, FrameKey key, double fps, string variablesJson, HtmlClipSet? clips,
-        CancellationToken cancellationToken)
+        PageEntry entry,
+        PageKey page,
+        FrameKey key,
+        double fps,
+        string variablesJson,
+        HtmlClipSet? clips,
+        CancellationToken cancellationToken
+    )
     {
         // The duration may be known now, if a page said it for these variables while this frame waited for the tab, and a frame
         // past the page's end is the frame at its end. A page can give its length from a variable, and that of other variables
@@ -620,12 +711,20 @@ internal sealed class HtmlFrameService
             // The frame that this tab drew of these parts with these variables last, if it is kept and the page had nothing to
             // report when it drew it, is the one that the page is asked to compare itself with.
             var parts = new DrawnKey(clips, variablesJson);
-            if (ReuseFrames
+            if (
+                ReuseFrames
                 && entry.Page.SupportsReuse
                 && entry.Drawn.TryGetValue(parts, out FrameKey drawn)
-                && TryGetCachedWithoutWarnings(drawn, out previous))
+                && TryGetCachedWithoutWarnings(drawn, out previous)
+            )
             {
-                frame = entry.Page.RenderFrameIfChanged(key.Seconds, variablesJson, clips, previous.Value, cancellationToken);
+                frame = entry.Page.RenderFrameIfChanged(
+                    key.Seconds,
+                    variablesJson,
+                    clips,
+                    previous.Value,
+                    cancellationToken
+                );
                 length = RecordDuration(entry, variablesJson);
                 if (frame is null)
                 {
@@ -725,11 +824,19 @@ internal sealed class HtmlFrameService
         string variablesJson,
         HtmlClipSet clips,
         Bitmap backdrop,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(clips);
         ArgumentNullException.ThrowIfNull(backdrop);
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
+        var page = new PageKey(
+            request.Folder,
+            request.EntryFile,
+            request.Width,
+            request.Height,
+            request.DeviceScaleFactor,
+            revision
+        );
         double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
 
         lock (_lock)
@@ -753,7 +860,10 @@ internal sealed class HtmlFrameService
                 // The page is fine; it only cannot do this, so it stays open for the frames that go on without.
                 if (!entry.Page.SupportsBackdrop)
                 {
-                    throw new HtmlPageException("This page cannot draw clips over what is behind them.", HtmlPageFailure.Failed);
+                    throw new HtmlPageException(
+                        "This page cannot draw clips over what is behind them.",
+                        HtmlPageFailure.Failed
+                    );
                 }
 
                 seconds = Clamp(seconds, KnownDuration(page, variablesJson));
@@ -771,7 +881,11 @@ internal sealed class HtmlFrameService
                 catch (Exception ex) when (ex is not HtmlPageException)
                 {
                     Drop(entry);
-                    throw new HtmlPageException($"The page could not be drawn: {ex.Message}", HtmlPageFailure.Failed, ex);
+                    throw new HtmlPageException(
+                        $"The page could not be drawn: {ex.Message}",
+                        HtmlPageFailure.Failed,
+                        ex
+                    );
                 }
                 catch (HtmlPageException)
                 {
@@ -811,9 +925,17 @@ internal sealed class HtmlFrameService
         double frameRate,
         string variablesJson,
         bool includeStyles,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
+        var page = new PageKey(
+            request.Folder,
+            request.EntryFile,
+            request.Width,
+            request.Height,
+            request.DeviceScaleFactor,
+            revision
+        );
         var ofPage = new OrderPage(request.Folder, request.EntryFile, request.Width, request.Height, revision);
         double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
         double at = Math.Round(seconds * fps) / fps;
@@ -834,7 +956,13 @@ internal sealed class HtmlFrameService
                 return null;
             }
 
-            if (TryGetClips(new OrderKey(ofPage, variablesJson, at), includeStyles, out IReadOnlyDictionary<string, HtmlClipPaintInfo>? known))
+            if (
+                TryGetClips(
+                    new OrderKey(ofPage, variablesJson, at),
+                    includeStyles,
+                    out IReadOnlyDictionary<string, HtmlClipPaintInfo>? known
+                )
+            )
             {
                 return known;
             }
@@ -888,7 +1016,11 @@ internal sealed class HtmlFrameService
                 catch (Exception ex) when (ex is not HtmlPageException)
                 {
                     Drop(entry);
-                    throw new HtmlPageException($"The page could not be asked for its clips: {ex.Message}", HtmlPageFailure.Failed, ex);
+                    throw new HtmlPageException(
+                        $"The page could not be asked for its clips: {ex.Message}",
+                        HtmlPageFailure.Failed,
+                        ex
+                    );
                 }
                 catch (HtmlPageException)
                 {
@@ -914,7 +1046,14 @@ internal sealed class HtmlFrameService
     /// <exception cref="HtmlPageException">The page could not be opened.</exception>
     public double? GetDuration(HtmlPageRequest request, long revision, CancellationToken cancellationToken)
     {
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
+        var page = new PageKey(
+            request.Folder,
+            request.EntryFile,
+            request.Width,
+            request.Height,
+            request.DeviceScaleFactor,
+            revision
+        );
         GetOrOpenPage(page, request, cancellationToken);
         return KnownDuration(page, request.VariablesJson ?? NoVariables);
     }
@@ -953,10 +1092,12 @@ internal sealed class HtmlFrameService
             double? length = null;
             foreach ((DurationKey key, double? known) in _durations)
             {
-                if (key.Page.Revision >= newest
+                if (
+                    key.Page.Revision >= newest
                     && string.Equals(key.Variables, variablesJson, StringComparison.Ordinal)
                     && string.Equals(key.Page.EntryFile, entryFile, StringComparison.Ordinal)
-                    && string.Equals(key.Page.Folder, folder, StringComparison.Ordinal))
+                    && string.Equals(key.Page.Folder, folder, StringComparison.Ordinal)
+                )
                 {
                     newest = key.Page.Revision;
                     length = known;
@@ -1007,8 +1148,13 @@ internal sealed class HtmlFrameService
 
     // The time a frame is drawn at is what makes its pixels, so it is what the frame is kept by: frame 15 of 30 fps and frame 30 of
     // 60 fps are the same frame, and frame 15 of 60 fps is not.
-    private static FrameKey MakeKey(PageKey page, double seconds, double fps, string variablesJson, HtmlClipSet? clips)
-        => new(page, Math.Round(seconds * fps) / fps, variablesJson, clips);
+    private static FrameKey MakeKey(
+        PageKey page,
+        double seconds,
+        double fps,
+        string variablesJson,
+        HtmlClipSet? clips
+    ) => new(page, Math.Round(seconds * fps) / fps, variablesJson, clips);
 
     // The tab that draws a frame in the lane. A lane besides the first is a tab that is opened when a frame asks for two renders of the page
     // at once, and it is opened for the frames after it: a frame does not wait for a browser to start, so until the lane is open the frame
@@ -1038,10 +1184,13 @@ internal sealed class HtmlFrameService
             }
 
             // A lane is a copy of the page that is open, and only of a page that is.
-            if (!_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first)
+            if (
+                !_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first)
                 || !first.IsOpen
-                || _openFailures.TryGetValue(key, out OpenFailure failure) && Environment.TickCount64 - failure.At < OpenRetryDelay.TotalMilliseconds
-                || _pages.Keys.Count(static k => k.Lane > 0) >= MaxExtraLanes)
+                || _openFailures.TryGetValue(key, out OpenFailure failure)
+                    && Environment.TickCount64 - failure.At < OpenRetryDelay.TotalMilliseconds
+                || _pages.Keys.Count(static k => k.Lane > 0) >= MaxExtraLanes
+            )
             {
                 return null;
             }
@@ -1055,7 +1204,8 @@ internal sealed class HtmlFrameService
             () => OpenExtra(entry, request),
             CancellationToken.None,
             TaskCreationOptions.LongRunning,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
         return null;
     }
 
@@ -1077,7 +1227,10 @@ internal sealed class HtmlFrameService
             }
             catch (Exception ex)
             {
-                Logger.LogDebug(ex, "A second tab of an HTML page could not be opened; the frames are drawn by the first");
+                Logger.LogDebug(
+                    ex,
+                    "A second tab of an HTML page could not be opened; the frames are drawn by the first"
+                );
                 return;
             }
         }
@@ -1145,7 +1298,12 @@ internal sealed class HtmlFrameService
             return;
         }
 
-        _idleTimer ??= new Timer(static state => ((HtmlFrameService)state!).CloseIdleLanes(), this, Timeout.Infinite, Timeout.Infinite);
+        _idleTimer ??= new Timer(
+            static state => ((HtmlFrameService)state!).CloseIdleLanes(),
+            this,
+            Timeout.Infinite,
+            Timeout.Infinite
+        );
         _idleTimer.Change(Math.Max(1, due - Environment.TickCount64), Timeout.Infinite);
     }
 
@@ -1180,7 +1338,10 @@ internal sealed class HtmlFrameService
                     if (_pages.Count(static p => p.Key.Lane == 0) >= MaxOpenPages)
                     {
                         // The page used longest ago goes, and its lanes with it: a lane is a copy of a page that is no longer open.
-                        InstanceKey oldest = _pages.Where(static p => p.Key.Lane == 0).MinBy(static p => p.Value.LastUsed).Key;
+                        InstanceKey oldest = _pages
+                            .Where(static p => p.Key.Lane == 0)
+                            .MinBy(static p => p.Value.LastUsed)
+                            .Key;
                         evicted = [];
                         foreach (InstanceKey other in _pages.Keys.Where(k => k.Page == oldest.Page).ToArray())
                         {
@@ -1248,7 +1409,11 @@ internal sealed class HtmlFrameService
             HtmlPageException? failure = ex as HtmlPageException;
             if (ex is not OperationCanceledException)
             {
-                failure ??= new HtmlPageException($"The page could not be opened: {ex.Message}", HtmlPageFailure.Failed, ex);
+                failure ??= new HtmlPageException(
+                    $"The page could not be opened: {ex.Message}",
+                    HtmlPageFailure.Failed,
+                    ex
+                );
             }
 
             lock (_lock)
@@ -1332,7 +1497,10 @@ internal sealed class HtmlFrameService
         entry.Close();
     }
 
-    private bool TryGetCached(FrameKey key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Counter<HtmlFrame>? counter)
+    private bool TryGetCached(
+        FrameKey key,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Counter<HtmlFrame>? counter
+    )
     {
         lock (_lock)
         {
@@ -1355,7 +1523,10 @@ internal sealed class HtmlFrameService
     // A frame that stands for the frame of another time says there what the page reported at its own: the clip that shows it reports it, and
     // the page may not have reported it at that other time. A frame with something to say is therefore not one that a page is asked to
     // stand in for a later time; the page is drawn there, and what it reports then is what that frame says.
-    private bool TryGetCachedWithoutWarnings(FrameKey key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Counter<HtmlFrame>? counter)
+    private bool TryGetCachedWithoutWarnings(
+        FrameKey key,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Counter<HtmlFrame>? counter
+    )
     {
         if (TryGetCached(key, out counter))
         {
@@ -1372,7 +1543,11 @@ internal sealed class HtmlFrameService
     }
 
     // Under _lock. An answer kept without the styles does not serve a question that wants them.
-    private bool TryGetClips(OrderKey key, bool includeStyles, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips)
+    private bool TryGetClips(
+        OrderKey key,
+        bool includeStyles,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips
+    )
     {
         if (_paintOrders.TryGetValue(key, out ClipsEntry? entry) && (entry.HasStyles || !includeStyles))
         {
@@ -1508,7 +1683,14 @@ internal sealed class HtmlFrameService
 
     private readonly record struct DrawingEntry(TaskCompletionSource Done, int Lane, bool CanFallbackToLane0);
 
-    private readonly record struct PageKey(string Folder, string EntryFile, int Width, int Height, float Scale, long Revision);
+    private readonly record struct PageKey(
+        string Folder,
+        string EntryFile,
+        int Width,
+        int Height,
+        float Scale,
+        long Revision
+    );
 
     // A page is open in one tab for each lane it is drawn in; the lane is not part of what a frame is, so frames are kept by PageKey.
     private readonly record struct InstanceKey(PageKey Page, int Lane);
@@ -1537,7 +1719,11 @@ internal sealed class HtmlFrameService
     }
 
     /// <summary>What a page said of its clips at a time, whether that has the styles, and its place in the list of those used lately.</summary>
-    private sealed record ClipsEntry(IReadOnlyDictionary<string, HtmlClipPaintInfo> Clips, bool HasStyles, LinkedListNode<OrderKey> Node);
+    private sealed record ClipsEntry(
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> Clips,
+        bool HasStyles,
+        LinkedListNode<OrderKey> Node
+    );
 
     private sealed class PageEntry(InstanceKey key)
     {

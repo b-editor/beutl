@@ -11,7 +11,10 @@ internal sealed class UpdateDownloadCache : IDisposable
 {
     private const string InstancePrefix = ".instance-";
     private static readonly ILogger s_logger = Log.CreateLogger<UpdateDownloadCache>();
-    private static readonly EnumerationOptions s_regularEntries = new() { AttributesToSkip = FileAttributes.ReparsePoint };
+    private static readonly EnumerationOptions s_regularEntries = new()
+    {
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
     private readonly string _root;
     private readonly FileStream _claim;
 
@@ -34,16 +37,24 @@ internal sealed class UpdateDownloadCache : IDisposable
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new InvalidDataException(MessageStrings.DownloadFailed);
 
-            if (TryClaim(directory) is { } claim) return new UpdateDownloadCache(root, claim);
+            if (TryClaim(directory) is { } claim)
+                return new UpdateDownloadCache(root, claim);
         }
     }
 
     private static FileStream? TryClaim(string directory)
     {
         string path = Path.Combine(directory, ".lock");
-        if (new FileInfo(path).LinkTarget != null) return null;
-        try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-        catch (IOException) when (File.Exists(path)) { return null; }
+        if (new FileInfo(path).LinkTarget != null)
+            return null;
+        try
+        {
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException) when (File.Exists(path))
+        {
+            return null;
+        }
     }
 
     // The response may have supplied the name in Content-Disposition, so the URL need not identify the file.
@@ -54,22 +65,33 @@ internal sealed class UpdateDownloadCache : IDisposable
             ct.ThrowIfCancellationRequested();
             try
             {
-                if (file.Length == 0 || file.Length > maximumBytes) continue;
-                using FileStream stream = new(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
-                    bufferSize: 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                if (!await MatchesAsync(stream, expectedHash, maximumBytes, ct)) continue;
-                if (file.DirectoryName == DirectoryPath) return file.FullName;
+                if (file.Length == 0 || file.Length > maximumBytes)
+                    continue;
+                using FileStream stream = new(
+                    file.FullName,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read | FileShare.Delete,
+                    bufferSize: 81920,
+                    FileOptions.Asynchronous | FileOptions.SequentialScan
+                );
+                if (!await MatchesAsync(stream, expectedHash, maximumBytes, ct))
+                    continue;
+                if (file.DirectoryName == DirectoryPath)
+                    return file.FullName;
 
                 // Keep our own copy when another Beutl owns (or might reclaim) the source folder.
                 string target = Path.Combine(DirectoryPath, file.Name);
-                if (new FileInfo(target).LinkTarget != null) continue;
+                if (new FileInfo(target).LinkTarget != null)
+                    continue;
                 using var copy = new StagedOutputFile(target);
                 stream.Position = 0;
                 await using (FileStream output = File.Create(copy.TemporaryPath))
                 {
                     await stream.CopyToAsync(output, ct);
                     output.Position = 0;
-                    if (!await MatchesAsync(output, expectedHash, maximumBytes, ct)) continue;
+                    if (!await MatchesAsync(output, expectedHash, maximumBytes, ct))
+                        continue;
                 }
                 copy.Commit(ct);
                 return target;
@@ -83,9 +105,15 @@ internal sealed class UpdateDownloadCache : IDisposable
         return null;
     }
 
-    private static async Task<bool> MatchesAsync(FileStream stream, string expectedHash, long maximumBytes, CancellationToken ct)
+    private static async Task<bool> MatchesAsync(
+        FileStream stream,
+        string expectedHash,
+        long maximumBytes,
+        CancellationToken ct
+    )
     {
-        if (stream.Length == 0 || stream.Length > maximumBytes) return false;
+        if (stream.Length == 0 || stream.Length > maximumBytes)
+            return false;
         string hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct));
         return string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase);
     }
@@ -98,7 +126,8 @@ internal sealed class UpdateDownloadCache : IDisposable
             foreach (string directory in OtherDirectories())
             {
                 using FileStream? claim = TryClaim(directory);
-                if (claim != null) RemoveOldFiles(directory, null);
+                if (claim != null)
+                    RemoveOldFiles(directory, null);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -124,14 +153,21 @@ internal sealed class UpdateDownloadCache : IDisposable
     }
 
     // Only the ordinary files the downloader can publish. Lock files, partial transfers and links are never candidates.
-    private static IEnumerable<FileInfo> CompletedFiles(string directory)
-        => new DirectoryInfo(directory).EnumerateFiles("*", s_regularEntries)
+    private static IEnumerable<FileInfo> CompletedFiles(string directory) =>
+        new DirectoryInfo(directory)
+            .EnumerateFiles("*", s_regularEntries)
             .Where(file => file.Name == NormalizeFileName(file.Name));
 
     private IEnumerable<string> OtherDirectories()
     {
-        if (_root != DirectoryPath) yield return _root;
-        foreach (DirectoryInfo directory in new DirectoryInfo(_root).EnumerateDirectories(InstancePrefix + "*", s_regularEntries))
+        if (_root != DirectoryPath)
+            yield return _root;
+        foreach (
+            DirectoryInfo directory in new DirectoryInfo(_root).EnumerateDirectories(
+                InstancePrefix + "*",
+                s_regularEntries
+            )
+        )
         {
             if (directory.FullName != DirectoryPath && File.Exists(Path.Combine(directory.FullName, ".lock")))
                 yield return directory.FullName;
@@ -146,8 +182,7 @@ internal sealed class UpdateDownloadCache : IDisposable
 
         string name = value.Trim().Trim('"').Replace('\\', '/');
         name = name[(name.LastIndexOf('/') + 1)..];
-        name = string.Concat(name.Select(c =>
-                char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_'))
+        name = string.Concat(name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_'))
             .Trim(' ', '.');
         return name.Length == 0 ? null : name;
     }

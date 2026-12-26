@@ -10,12 +10,12 @@ namespace Beutl;
 [JsonConverter(typeof(MediaTimeJsonConverter))]
 public readonly struct MediaTime(long flicks)
     : IEquatable<MediaTime>,
-      IComparable<MediaTime>,
-      IComparable,
-      IComparisonOperators<MediaTime, MediaTime, bool>,
-      IAdditionOperators<MediaTime, MediaTime, MediaTime>,
-      ISubtractionOperators<MediaTime, MediaTime, MediaTime>,
-      IUnaryNegationOperators<MediaTime, MediaTime>
+        IComparable<MediaTime>,
+        IComparable,
+        IComparisonOperators<MediaTime, MediaTime, bool>,
+        IAdditionOperators<MediaTime, MediaTime, MediaTime>,
+        ISubtractionOperators<MediaTime, MediaTime, MediaTime>,
+        IUnaryNegationOperators<MediaTime, MediaTime>
 {
     public const long FlicksPerSecond = 705_600_000;
 
@@ -45,7 +45,8 @@ public readonly struct MediaTime(long flicks)
     }
 
     // The time of the frame that ToFrame picks.
-    public MediaTime RoundToFrame(Rational rate, MidpointRounding rounding) => FromFrames(ToFrame(rate, rounding), rate);
+    public MediaTime RoundToFrame(Rational rate, MidpointRounding rounding) =>
+        FromFrames(ToFrame(rate, rounding), rate);
 
     public static MediaTime FromSamples(long sample, int sampleRate)
     {
@@ -62,14 +63,20 @@ public readonly struct MediaTime(long flicks)
     public static MediaTime FromTimeSpan(TimeSpan value)
     {
         Int128 flicks = RoundDivide(
-            (Int128)value.Ticks * FlicksPerTickNumerator, FlicksPerTickDenominator, MidpointRounding.AwayFromZero);
+            (Int128)value.Ticks * FlicksPerTickNumerator,
+            FlicksPerTickDenominator,
+            MidpointRounding.AwayFromZero
+        );
         return new MediaTime(checked((long)flicks));
     }
 
     public TimeSpan ToTimeSpan()
     {
         Int128 ticks = RoundDivide(
-            (Int128)Flicks * FlicksPerTickDenominator, FlicksPerTickNumerator, MidpointRounding.AwayFromZero);
+            (Int128)Flicks * FlicksPerTickDenominator,
+            FlicksPerTickNumerator,
+            MidpointRounding.AwayFromZero
+        );
         return TimeSpan.FromTicks((long)ticks);
     }
 
@@ -81,8 +88,8 @@ public readonly struct MediaTime(long flicks)
         return new MediaTime((long)Int128.Clamp(flicks, long.MinValue, long.MaxValue));
     }
 
-    internal long ToTicks(MidpointRounding rounding)
-        => (long)RoundDivide((Int128)Flicks * FlicksPerTickDenominator, FlicksPerTickNumerator, rounding);
+    internal long ToTicks(MidpointRounding rounding) =>
+        (long)RoundDivide((Int128)Flicks * FlicksPerTickDenominator, FlicksPerTickNumerator, rounding);
 
     public static MediaTime FromSeconds(double seconds)
     {
@@ -125,12 +132,13 @@ public readonly struct MediaTime(long flicks)
 
     public int CompareTo(MediaTime other) => Flicks.CompareTo(other.Flicks);
 
-    public int CompareTo(object? obj) => obj switch
-    {
-        null => 1,
-        MediaTime other => CompareTo(other),
-        _ => throw new ArgumentException($"The object is not a {nameof(MediaTime)}.", nameof(obj)),
-    };
+    public int CompareTo(object? obj) =>
+        obj switch
+        {
+            null => 1,
+            MediaTime other => CompareTo(other),
+            _ => throw new ArgumentException($"The object is not a {nameof(MediaTime)}.", nameof(obj)),
+        };
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Flicks} flicks");
 
@@ -151,8 +159,8 @@ public readonly struct MediaTime(long flicks)
     }
 
     // A unit is a frame or a sample, and numerator / denominator of them make a second.
-    private static Int128 UnitsToFlicks(Int128 units, Int128 numerator, Int128 denominator)
-        => RoundDivide(checked(units * denominator * FlicksPerSecond), numerator, MidpointRounding.AwayFromZero);
+    private static Int128 UnitsToFlicks(Int128 units, Int128 numerator, Int128 denominator) =>
+        RoundDivide(checked(units * denominator * FlicksPerSecond), numerator, MidpointRounding.AwayFromZero);
 
     private long ToUnits(Int128 numerator, Int128 denominator, MidpointRounding rounding)
     {

@@ -10,8 +10,7 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering.Cache;
 [TestFixture]
 public sealed class ShaderRequestScaleIdentityTests
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform float tint;
 
         half4 apply(half4 color) {
@@ -27,27 +26,26 @@ public sealed class ShaderRequestScaleIdentityTests
     // this compilation cannot see, so a callback naming it is not shown to answer the same way twice.
     private static readonly Color s_fill = Colors.White;
 
-    private static readonly ShaderDescription s_binderShader =
-        ShaderDescription.CurrentPixel(
-            ShaderSource,
-            static bindings => bindings.Uniform(
-                "tint",
-                0.5f,
-                static (writer, _, context) => writer.Set(context.OutputScale >= 2f ? 1f : 0.25f)));
+    private static readonly ShaderDescription s_binderShader = ShaderDescription.CurrentPixel(
+        ShaderSource,
+        static bindings =>
+            bindings.Uniform("tint", 0.5f, static (writer, _, context) =>
+                writer.Set(context.OutputScale >= 2f ? 1f : 0.25f)
+            )
+    );
 
-    private static readonly ShaderDescription s_maxWorkingScaleShader =
-        ShaderDescription.CurrentPixel(
-            ShaderSource,
-            static bindings => bindings.Uniform(
-                "tint",
-                0.5f,
-                static (writer, _, context) => writer.Set(
-                    float.IsFinite(context.MaxWorkingScale) ? 1f : 0.25f)));
+    private static readonly ShaderDescription s_maxWorkingScaleShader = ShaderDescription.CurrentPixel(
+        ShaderSource,
+        static bindings =>
+            bindings.Uniform("tint", 0.5f, static (writer, _, context) =>
+                writer.Set(float.IsFinite(context.MaxWorkingScale) ? 1f : 0.25f)
+            )
+    );
 
-    private static readonly ShaderDescription s_directShader =
-        ShaderDescription.CurrentPixel(
-            ShaderSource,
-            static bindings => bindings.Uniform("tint", 0.5f));
+    private static readonly ShaderDescription s_directShader = ShaderDescription.CurrentPixel(
+        ShaderSource,
+        static bindings => bindings.Uniform("tint", 0.5f)
+    );
 
     [Test]
     public void OutputScaleReadByAnExecutionTimeBinder_SeparatesTheCacheIdentity()
@@ -61,10 +59,16 @@ public sealed class ShaderRequestScaleIdentityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.Probe.Count, Is.EqualTo(2),
-                "a binder that reads the request's output scale must not be served the other scale's pixels");
-            Assert.That(atScale2, Is.Not.EqualTo(atScale1),
-                "the second request must show the colour its own output scale binds");
+            Assert.That(
+                node.Probe.Count,
+                Is.EqualTo(2),
+                "a binder that reads the request's output scale must not be served the other scale's pixels"
+            );
+            Assert.That(
+                atScale2,
+                Is.Not.EqualTo(atScale1),
+                "the second request must show the colour its own output scale binds"
+            );
         });
     }
 
@@ -80,9 +84,12 @@ public sealed class ShaderRequestScaleIdentityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.Probe.Count, Is.EqualTo(2),
+            Assert.That(
+                node.Probe.Count,
+                Is.EqualTo(2),
                 "both ceilings leave the stage at the same density, so only the identity can keep the "
-                + "binder's two answers apart");
+                    + "binder's two answers apart"
+            );
             Assert.That(bounded, Is.Not.EqualTo(unbounded));
         });
     }
@@ -99,9 +106,12 @@ public sealed class ShaderRequestScaleIdentityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.Probe.Count, Is.EqualTo(1),
+            Assert.That(
+                node.Probe.Count,
+                Is.EqualTo(1),
                 "a shader whose uniforms are fixed at recording time reads no request scale, so both "
-                + "requests must share one cache entry");
+                    + "requests must share one cache entry"
+            );
             Assert.That(second, Is.EqualTo(first));
         });
     }
@@ -109,37 +119,41 @@ public sealed class ShaderRequestScaleIdentityTests
     private static ulong RenderTopLeft(
         RenderNodeRenderer renderer,
         float outputScale,
-        float maxWorkingScale = float.PositiveInfinity)
+        float maxWorkingScale = float.PositiveInfinity
+    )
     {
-        using RenderNodeRasterization rasterization = renderer.Rasterize(new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = RenderCacheOptions.Enabled,
-            Purpose = RenderRequestPurpose.Frame,
-            OutputScale = outputScale,
-            MaxWorkingScale = maxWorkingScale,
-        });
+        using RenderNodeRasterization rasterization = renderer.Rasterize(
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = RenderCacheOptions.Enabled,
+                Purpose = RenderRequestPurpose.Frame,
+                OutputScale = outputScale,
+                MaxWorkingScale = maxWorkingScale,
+            }
+        );
         Assert.That(rasterization.IsEmpty, Is.False);
         return ReadFirstPixel(rasterization.Bitmap!);
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = RenderCacheOptions.Enabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = RenderCacheOptions.Enabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static ulong ReadFirstPixel(Bitmap bitmap)
     {
         ReadOnlySpan<ushort> pixels = bitmap.GetPixelSpan<ushort>();
-        return ((ulong)pixels[0] << 48)
-               | ((ulong)pixels[1] << 32)
-               | ((ulong)pixels[2] << 16)
-               | pixels[3];
+        return ((ulong)pixels[0] << 48) | ((ulong)pixels[1] << 32) | ((ulong)pixels[2] << 16) | pixels[3];
     }
 
     /// <summary>
@@ -156,17 +170,18 @@ public sealed class ShaderRequestScaleIdentityTests
             OpaqueRenderDescription source = OpaqueRenderDescription.Create(
                 s_bounds,
                 static (session, bounds) => session.UseResource(s_probeSlot, probe =>
-                {
-                    probe.Record();
-                    using OpaqueRenderOutput output = session.CreateOutput(bounds);
-                    output.Canvas.Use(canvas => canvas.Clear(s_fill));
-                    session.Publish(output);
-                }),
+                    {
+                        probe.Record();
+                        using OpaqueRenderOutput output = session.CreateOutput(bounds);
+                        output.Canvas.Use(canvas => canvas.Clear(s_fill));
+                        session.Publish(output);
+                    }),
                 OpaqueRenderBoundsContract.Source(s_bounds),
                 RenderHitTestContract.None,
                 RenderValueCardinality.Single,
                 RenderScaleContract.Custom(static _ => 2f),
-                resources: [s_probeSlot.Bind(probeToken)]);
+                resources: [s_probeSlot.Bind(probeToken)]
+            );
 
             RenderFragmentHandle input = context.OpaqueSource(source);
             context.Publish(context.ContributeValues(context.Shader(input, description)));

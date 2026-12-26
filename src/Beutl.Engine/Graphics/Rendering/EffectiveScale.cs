@@ -41,11 +41,14 @@ public readonly record struct EffectiveScale
     /// Use <see cref="AtOrUnbounded"/> when a density derived from animatable geometry may be
     /// non-finite or non-positive.
     /// </remarks>
-    public static EffectiveScale At(float scale)
-        => float.IsFinite(scale) && scale > 0f
+    public static EffectiveScale At(float scale) =>
+        float.IsFinite(scale) && scale > 0f
             ? new(scale, bounded: true)
             : throw new ArgumentOutOfRangeException(
-                nameof(scale), scale, "EffectiveScale.At requires a positive finite density.");
+                nameof(scale),
+                scale,
+                "EffectiveScale.At requires a positive finite density."
+            );
 
     /// <summary>
     /// Creates a concrete density when possible, or returns <see cref="Unbounded"/> for an invalid density.
@@ -55,8 +58,8 @@ public readonly record struct EffectiveScale
     /// A concrete effective scale when <paramref name="scale"/> is positive and finite;
     /// otherwise <see cref="Unbounded"/>.
     /// </returns>
-    public static EffectiveScale AtOrUnbounded(float scale)
-        => float.IsFinite(scale) && scale > 0f ? new(scale, bounded: true) : Unbounded;
+    public static EffectiveScale AtOrUnbounded(float scale) =>
+        float.IsFinite(scale) && scale > 0f ? new(scale, bounded: true) : Unbounded;
 
     /// <summary>Gets whether this value is the <see cref="Unbounded"/> sentinel.</summary>
     public bool IsUnbounded => !_bounded;

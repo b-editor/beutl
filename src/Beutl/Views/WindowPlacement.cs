@@ -44,8 +44,10 @@ internal static class WindowPlacement
     // each other.
     public static void PlaceBeside(Window window, Window opener, IEnumerable<Window>? others = null)
     {
-        if (opener.WindowState == WindowState.Minimized
-            || (opener.Screens.ScreenFromWindow(opener) ?? opener.Screens.Primary) is not { } screen)
+        if (
+            opener.WindowState == WindowState.Minimized
+            || (opener.Screens.ScreenFromWindow(opener) ?? opener.Screens.Primary) is not { } screen
+        )
         {
             return;
         }
@@ -59,10 +61,20 @@ internal static class WindowPlacement
             // A maximized one is not where its position says.
             PixelPoint[] taken =
             [
-                .. (others ?? []).Where(other => other.WindowState == WindowState.Normal).Select(other => other.Position),
+                .. (others ?? [])
+                    .Where(other => other.WindowState == WindowState.Normal)
+                    .Select(other => other.Position),
             ];
-            SetBounds(window, GetRectBeside(
-                new PixelRect(opener.Position, PixelSize.FromSize(opener.ClientSize, scaling)), area, scaling, taken), scaling);
+            SetBounds(
+                window,
+                GetRectBeside(
+                    new PixelRect(opener.Position, PixelSize.FromSize(opener.ClientSize, scaling)),
+                    area,
+                    scaling,
+                    taken
+                ),
+                scaling
+            );
         }
         else
         {
@@ -73,8 +85,8 @@ internal static class WindowPlacement
     }
 
     // The bounds that a window maximized on the screen of workingArea goes back to.
-    private static PixelRect GetRestoreBounds(PixelRect workingArea)
-        => workingArea.CenterRect(new PixelRect(0, 0, workingArea.Width * 3 / 4, workingArea.Height * 3 / 4));
+    private static PixelRect GetRestoreBounds(PixelRect workingArea) =>
+        workingArea.CenterRect(new PixelRect(0, 0, workingArea.Width * 3 / 4, workingArea.Height * 3 / 4));
 
     // In screen pixels. Beside opener, or from the top left of the area when that would leave it.
     internal static PixelRect GetRectBeside(PixelRect opener, PixelRect workingArea, double scaling)
@@ -84,14 +96,20 @@ internal static class WindowPlacement
             opener.X + offset,
             opener.Y + offset,
             Math.Min(opener.Width, workingArea.Width),
-            Math.Min(opener.Height, workingArea.Height));
+            Math.Min(opener.Height, workingArea.Height)
+        );
         return workingArea.Contains(rect) ? rect : new PixelRect(workingArea.Position, rect.Size);
     }
 
     // The same, a step further for as long as the place has its top left where a window of taken already is. The steps
     // come round to the top left of the area, so they end after one for each of those windows: a window as large as the
     // area, say, has no other place, and goes over them.
-    internal static PixelRect GetRectBeside(PixelRect opener, PixelRect workingArea, double scaling, IReadOnlyCollection<PixelPoint> taken)
+    internal static PixelRect GetRectBeside(
+        PixelRect opener,
+        PixelRect workingArea,
+        double scaling,
+        IReadOnlyCollection<PixelPoint> taken
+    )
     {
         PixelRect rect = GetRectBeside(opener, workingArea, scaling);
         for (int step = 0; step < taken.Count && taken.Contains(rect.Position); step++)
@@ -102,8 +120,7 @@ internal static class WindowPlacement
 
     public static void FitToWorkingArea(Window window)
     {
-        if (window.WindowState == WindowState.Maximized
-            || FindScreen(window, out bool offScreen) is not { } screen)
+        if (window.WindowState == WindowState.Maximized || FindScreen(window, out bool offScreen) is not { } screen)
         {
             return;
         }
@@ -134,7 +151,8 @@ internal static class WindowPlacement
         int height = Math.Min(frame.Height, area.Height);
         var position = new PixelPoint(
             Math.Clamp(window.Position.X, area.X, area.Right - width),
-            Math.Clamp(window.Position.Y, area.Y, area.Bottom - height));
+            Math.Clamp(window.Position.Y, area.Y, area.Bottom - height)
+        );
         if (position == window.Position && width == frame.Width && height == frame.Height)
             return;
 
@@ -162,14 +180,24 @@ internal static class WindowPlacement
             return null;
 
         return new SavedWindowBounds(
-            window.Position.X, window.Position.Y, (int)window.ClientSize.Width, (int)window.ClientSize.Height, window.WindowState);
+            window.Position.X,
+            window.Position.Y,
+            (int)window.ClientSize.Width,
+            (int)window.ClientSize.Height,
+            window.WindowState
+        );
     }
 
     // Places a window that has not been shown yet where it was, as Read found it. One that was maximized or in full screen
     // goes to the screen it was on, with the bounds it goes back to as PlaceBeside gives them; its state is set by
     // ApplySavedState once it is shown. Without bounds, or with a size that cannot be right, it goes beside opener. A place
     // that no screen shows any more is brought onto one when the window opens (FitToWorkingArea).
-    public static void PlaceSaved(Window window, SavedWindowBounds? bounds, Window opener, IEnumerable<Window>? others = null)
+    public static void PlaceSaved(
+        Window window,
+        SavedWindowBounds? bounds,
+        Window opener,
+        IEnumerable<Window>? others = null
+    )
     {
         if (bounds is not { } saved)
         {
@@ -181,9 +209,14 @@ internal static class WindowPlacement
         if (saved.State is WindowState.Maximized or WindowState.FullScreen)
         {
             var center = new PixelPoint(saved.X + (saved.Width / 2), saved.Y + (saved.Height / 2));
-            if ((opener.Screens.ScreenFromPoint(center)
-                 ?? opener.Screens.ScreenFromWindow(opener)
-                 ?? opener.Screens.Primary) is not { } screen)
+            if (
+                (
+                    opener.Screens.ScreenFromPoint(center)
+                    ?? opener.Screens.ScreenFromWindow(opener)
+                    ?? opener.Screens.Primary
+                )
+                is not { } screen
+            )
             {
                 return;
             }

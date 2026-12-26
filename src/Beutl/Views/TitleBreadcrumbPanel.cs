@@ -74,7 +74,10 @@ public sealed class TitleBreadcrumbPanel : Panel
         _projectWidth = project;
         _sceneWidth = scene;
 
-        double height = Math.Max(Scene.DesiredSize.Height, _showsProject ? Math.Max(Project.DesiredSize.Height, Separator.DesiredSize.Height) : 0);
+        double height = Math.Max(
+            Scene.DesiredSize.Height,
+            _showsProject ? Math.Max(Project.DesiredSize.Height, Separator.DesiredSize.Height) : 0
+        );
         return new Size(project + gap + scene, height);
     }
 

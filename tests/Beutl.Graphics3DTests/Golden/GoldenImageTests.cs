@@ -95,15 +95,13 @@ public sealed class GoldenImageTests
         string directory = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
             "golden-image-tests",
-            Guid.NewGuid().ToString("N"));
+            Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "roundtrip.png");
         try
         {
-            float[] samples =
-            [
-                0f, 0.002f, 0.01f, 0.04f, 0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 0.95f, 0.999f, 1f,
-            ];
+            float[] samples = [0f, 0.002f, 0.01f, 0.04f, 0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 0.95f, 0.999f, 1f];
             const int width = 4;
             const int height = 3;
             var pixels = new float[width * height * 4];
@@ -132,7 +130,8 @@ public sealed class GoldenImageTests
                     Assert.That(
                         MathF.Abs(afterSrgb - beforeSrgb),
                         Is.LessThanOrEqualTo((1f / 255f) + 1e-5f),
-                        $"pixel {i} channel {channel}: {before} -> {after}");
+                        $"pixel {i} channel {channel}: {before} -> {after}"
+                    );
                 }
 
                 Assert.That(loaded.Pixels[i * 4 + 3], Is.EqualTo(1f));

@@ -1,7 +1,5 @@
 ﻿using System.Diagnostics;
-
 using Avalonia.Headless.NUnit;
-
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Primitives;
@@ -9,7 +7,6 @@ using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
-
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
@@ -29,16 +26,21 @@ public class BufferedPlayerReadAheadTests
         EditViewModel editor = await OpenEditor();
         long frameBytes = ReadAheadBudget.SnapshotBytes(editor.Renderer.Value.DeviceSize);
         using var isPlaying = new ReactivePropertySlim<bool>(true);
-        using var player = new BufferedPlayer(
-            editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None)
+        using var player = new BufferedPlayer(editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None)
         {
             ReadAheadBytes = frameBytes * BudgetFrames,
         };
 
         try
         {
-            player.Start(PlaybackRange.From(
-                MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, editor.Player.GetFrameRate()));
+            player.Start(
+                PlaybackRange.From(
+                    MediaTime.Zero,
+                    editor.Scene.Start.Value,
+                    editor.Scene.Duration.Value,
+                    editor.Player.GetFrameRate()
+                )
+            );
             await WaitUntilAsync(() => player.QueuedFrames >= BudgetFrames, TimeSpan.FromSeconds(20));
 
             // Nothing consumes the queue, so a producer that ignored the budget would keep rendering.
@@ -77,11 +79,7 @@ public class BufferedPlayerReadAheadTests
     {
         TestGpu.RequireAnyDevice();
         EditViewModel editor = await OpenEditor();
-        var scene3D = new Scene3D
-        {
-            RenderWidth = { Value = 320 },
-            RenderHeight = { Value = 240 },
-        };
+        var scene3D = new Scene3D { RenderWidth = { Value = 320 }, RenderHeight = { Value = 240 } };
         scene3D.Objects.Add(new Cube3D());
         await TestShell.AddElementAsync(editor, () => scene3D, MediaTime.Zero, MediaTime.FromSeconds(10));
         using IDisposable cleanPreview = editor.Player.AcquireCleanPreview();
@@ -94,16 +92,21 @@ public class BufferedPlayerReadAheadTests
     {
         long frameBytes = ReadAheadBudget.SnapshotBytes(editor.Renderer.Value.DeviceSize);
         using var isPlaying = new ReactivePropertySlim<bool>(true);
-        using var player = new BufferedPlayer(
-            editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None)
+        using var player = new BufferedPlayer(editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None)
         {
             ReadAheadBytes = frameBytes * BudgetFrames,
         };
 
         try
         {
-            player.Start(PlaybackRange.From(
-                MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, editor.Player.GetFrameRate()));
+            player.Start(
+                PlaybackRange.From(
+                    MediaTime.Zero,
+                    editor.Scene.Start.Value,
+                    editor.Scene.Duration.Value,
+                    editor.Player.GetFrameRate()
+                )
+            );
             await WaitUntilAsync(() => player.QueuedFrames >= expected, TimeSpan.FromSeconds(20));
 
             await Task.Delay(TimeSpan.FromMilliseconds(500));

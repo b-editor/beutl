@@ -24,7 +24,10 @@ internal sealed class AppIconService : IDisposable
     private bool _disposed;
 
     public AppIconService(
-        Application application, ViewConfig viewConfig, IReadOnlyList<IAppIconPlatformIntegration> integrations)
+        Application application,
+        ViewConfig viewConfig,
+        IReadOnlyList<IAppIconPlatformIntegration> integrations
+    )
     {
         _application = application;
         _viewConfig = viewConfig;
@@ -47,12 +50,13 @@ internal sealed class AppIconService : IDisposable
 
     // Light, or Follow theme with a light variant, gives the light icon. Anything else gives the dark one, a value
     // that a newer build wrote included.
-    internal static AppIconVariant Resolve(AppIconMode mode, ThemeVariant? actualVariant) => mode switch
-    {
-        AppIconMode.Light => AppIconVariant.Light,
-        AppIconMode.FollowTheme when IsLight(actualVariant) => AppIconVariant.Light,
-        _ => AppIconVariant.Dark,
-    };
+    internal static AppIconVariant Resolve(AppIconMode mode, ThemeVariant? actualVariant) =>
+        mode switch
+        {
+            AppIconMode.Light => AppIconVariant.Light,
+            AppIconMode.FollowTheme when IsLight(actualVariant) => AppIconVariant.Light,
+            _ => AppIconVariant.Dark,
+        };
 
     // Light, or a variant made from it. FluentAvalonia's high contrast variant is one, so it gives the light icon.
     private static bool IsLight(ThemeVariant? variant)
@@ -106,7 +110,8 @@ internal sealed class AppIconService : IDisposable
                     _ => ApplySafely(integration, icon),
                     CancellationToken.None,
                     TaskContinuationOptions.None,
-                    TaskScheduler.Default);
+                    TaskScheduler.Default
+                );
             }
         }
     }
@@ -119,7 +124,12 @@ internal sealed class AppIconService : IDisposable
         }
         catch (Exception ex)
         {
-            s_logger.LogWarning(ex, "{Integration} could not show the {Icon} app icon.", integration.GetType().Name, icon);
+            s_logger.LogWarning(
+                ex,
+                "{Integration} could not show the {Icon} app icon.",
+                integration.GetType().Name,
+                icon
+            );
         }
     }
 

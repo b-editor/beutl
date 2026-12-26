@@ -58,17 +58,21 @@ internal static class ObjectRegeneration
     private static void Write(ICoreSerializable obj, PooledArrayBufferWriter<byte> output)
     {
         // The copy holds its file-backed objects itself, so their Ids are in the JSON; a scene stays a reference.
-        JsonObject jsonObject = CoreSerializer.SerializeToJsonObject(obj, new CoreSerializerOptions
-        {
-            Mode = CoreSerializationMode.EmbedReferencedObjects,
-            EmbedsCopy = true
-        });
+        JsonObject jsonObject = CoreSerializer.SerializeToJsonObject(
+            obj,
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects, EmbedsCopy = true }
+        );
 
         var referenceMembers = new Dictionary<Guid, HashSet<string>>();
         foreach (CoreObject owner in ChildObjects.Walk(obj, IsReferencedProjectItem).OfType<CoreObject>())
         {
-            HashSet<string> names = [.. owner.RegisteredProperties
-                .OfType<IExpressionProperty>().Where(p => p.IsReference).Select(p => p.Name)];
+            HashSet<string> names =
+            [
+                .. owner
+                    .RegisteredProperties.OfType<IExpressionProperty>()
+                    .Where(p => p.IsReference)
+                    .Select(p => p.Name),
+            ];
             if (names.Count > 0)
                 referenceMembers[owner.Id.Value] = names;
         }
@@ -83,7 +87,7 @@ internal static class ObjectRegeneration
         {
             Encoder = options.Encoder,
             Indented = options.WriteIndented,
-            MaxDepth = options.MaxDepth
+            MaxDepth = options.MaxDepth,
         };
 
         using (var writer = new Utf8JsonWriter(output, writerOptions))
@@ -101,9 +105,15 @@ internal static class ObjectRegeneration
         while (i <= json.Length - GuidLength)
         {
             Span<byte> token = json.Slice(i, GuidLength);
-            if (token[8] == '-' && token[13] == '-' && token[18] == '-' && token[23] == '-'
-                && Utf8Parser.TryParse(token, out Guid id, out int consumed, 'D') && consumed == GuidLength
-                && newIds.TryGetValue(id, out Guid newId))
+            if (
+                token[8] == '-'
+                && token[13] == '-'
+                && token[18] == '-'
+                && token[23] == '-'
+                && Utf8Parser.TryParse(token, out Guid id, out int consumed, 'D')
+                && consumed == GuidLength
+                && newIds.TryGetValue(id, out Guid newId)
+            )
             {
                 newId.TryFormat(token, out _);
                 i += GuidLength;
@@ -126,15 +136,20 @@ internal static class ObjectRegeneration
     private static bool IsReferencedProjectItem(object obj) => obj is ProjectItem { Uri: not null };
 
     // The Ids of every object serialized in node, found under the "Id" key that CoreObject writes them to.
-    private static IEnumerable<Guid> CollectSerializedIds(JsonNode? node, Dictionary<Guid, HashSet<string>> referenceMembers)
+    private static IEnumerable<Guid> CollectSerializedIds(
+        JsonNode? node,
+        Dictionary<Guid, HashSet<string>> referenceMembers
+    )
     {
         switch (node)
         {
             case JsonObject obj:
                 HashSet<string>? references = null;
-                if (obj[nameof(ICoreObject.Id)] is JsonValue ownerValue
+                if (
+                    obj[nameof(ICoreObject.Id)] is JsonValue ownerValue
                     && ownerValue.TryGetValue(out string? ownerText)
-                    && Guid.TryParse(ownerText, out Guid ownerId))
+                    && Guid.TryParse(ownerText, out Guid ownerId)
+                )
                 {
                     referenceMembers.TryGetValue(ownerId, out references);
                 }
@@ -144,11 +159,13 @@ internal static class ObjectRegeneration
                     if (references?.Contains(key) == true)
                         continue;
 
-                    if (key == nameof(ICoreObject.Id)
+                    if (
+                        key == nameof(ICoreObject.Id)
                         && child is JsonValue value
                         && value.TryGetValue(out string? text)
                         && Guid.TryParse(text, out Guid id)
-                        && id != Guid.Empty)
+                        && id != Guid.Empty
+                    )
                     {
                         yield return id;
                     }
@@ -171,6 +188,6 @@ internal static class ObjectRegeneration
         }
     }
 
-    private static Span<byte> GetWrittenSpan(PooledArrayBufferWriter<byte> output)
-        => PooledArrayBufferWriter<byte>.GetArray(output).AsSpan().Slice(0, output.WrittenCount);
+    private static Span<byte> GetWrittenSpan(PooledArrayBufferWriter<byte> output) =>
+        PooledArrayBufferWriter<byte>.GetArray(output).AsSpan().Slice(0, output.WrittenCount);
 }

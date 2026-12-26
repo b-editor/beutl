@@ -30,7 +30,11 @@ internal sealed partial class VectorLetters : Control
 
     static VectorLetters()
     {
-        AffectsRender<VectorLetters>(ForegroundProperty, TextElement.FontFamilyProperty, VectorFieldPanel.TableRowProperty);
+        AffectsRender<VectorLetters>(
+            ForegroundProperty,
+            TextElement.FontFamilyProperty,
+            VectorFieldPanel.TableRowProperty
+        );
         AffectsMeasure<VectorLetters>(VectorFieldPanel.TableRowProperty);
     }
 
@@ -44,7 +48,8 @@ internal sealed partial class VectorLetters : Control
         get;
         set
         {
-            if (field is not null && value is not null && field.AsSpan().SequenceEqual(value)) return;
+            if (field is not null && value is not null && field.AsSpan().SequenceEqual(value))
+                return;
 
             field = value;
             InvalidateVisual();
@@ -58,23 +63,29 @@ internal sealed partial class VectorLetters : Control
     internal static double CenterInLine(double height) => (LineHeight - 2 - height) / 2;
 
     // How wide the letters of an editor are.
-    internal static double[] Measure(VectorEditorBase editor)
-        => [.. editor.Letters.Select((_, i) =>
-        {
-            using TextLayout? text = editor.MarksCorners ? null : Layout(editor, i, null);
-            return text is null ? MarkSize : Math.Ceiling(text.Width);
-        })];
+    internal static double[] Measure(VectorEditorBase editor) =>
+        [
+            .. editor.Letters.Select(
+                (_, i) =>
+                {
+                    using TextLayout? text = editor.MarksCorners ? null : Layout(editor, i, null);
+                    return text is null ? MarkSize : Math.Ceiling(text.Width);
+                }
+            ),
+        ];
 
     protected override Size MeasureOverride(Size availableSize) => new(0, HasLine ? LineHeight : 0);
 
     public override void Render(DrawingContext context)
     {
-        if (Foreground is not { } foreground || this.FindAncestorOfType<VectorEditorBase>() is not { } editor) return;
+        if (Foreground is not { } foreground || this.FindAncestorOfType<VectorEditorBase>() is not { } editor)
+            return;
 
         double[]? ends = null;
         if (Starts is null)
         {
-            if (!HasLine || editor.FieldRow is not { IsNarrow: false } row) return;
+            if (!HasLine || editor.FieldRow is not { IsNarrow: false } row)
+                return;
 
             ends = VectorFieldPanel.Ends(Bounds.Width, editor.Letters.Length, row);
         }
@@ -83,13 +94,18 @@ internal sealed partial class VectorLetters : Control
         for (int i = 0; i < widths.Length; i++)
         {
             double x = ends is null ? Starts![i] : ends[i] - widths[i];
-            if (double.IsNaN(x)) continue;
+            if (double.IsNaN(x))
+                continue;
 
             double Top(double height) => ends is null ? (Bounds.Height - height) / 2 : CenterInLine(height);
             if (editor.MarksCorners)
             {
                 using (context.PushTransform(Matrix.CreateTranslation(x, Top(MarkSize))))
-                    context.DrawGeometry(null, new ImmutablePen(foreground.ToImmutable(), MarkThickness, lineCap: PenLineCap.Round), s_corners[i]);
+                    context.DrawGeometry(
+                        null,
+                        new ImmutablePen(foreground.ToImmutable(), MarkThickness, lineCap: PenLineCap.Round),
+                        s_corners[i]
+                    );
                 continue;
             }
 
@@ -98,6 +114,11 @@ internal sealed partial class VectorLetters : Control
         }
     }
 
-    private static TextLayout Layout(VectorEditorBase editor, int index, IBrush? foreground)
-        => new(editor.Letters[index] ?? string.Empty, new Typeface(TextElement.GetFontFamily(editor)), FontSize, foreground);
+    private static TextLayout Layout(VectorEditorBase editor, int index, IBrush? foreground) =>
+        new(
+            editor.Letters[index] ?? string.Empty,
+            new Typeface(TextElement.GetFontFamily(editor)),
+            FontSize,
+            foreground
+        );
 }

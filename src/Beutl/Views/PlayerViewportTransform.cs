@@ -32,9 +32,14 @@ internal sealed class PlayerViewportTransform
 
     public static PlayerViewportTransform? Create(Size previewSize, PixelSize frameSize)
     {
-        if (!(previewSize.Width > 0) || !(previewSize.Height > 0)
-            || !double.IsFinite(previewSize.Width) || !double.IsFinite(previewSize.Height)
-            || frameSize.Width <= 0 || frameSize.Height <= 0)
+        if (
+            !(previewSize.Width > 0)
+            || !(previewSize.Height > 0)
+            || !double.IsFinite(previewSize.Width)
+            || !double.IsFinite(previewSize.Height)
+            || frameSize.Width <= 0
+            || frameSize.Height <= 0
+        )
             return null;
 
         double scale = previewSize.Width / frameSize.Width;

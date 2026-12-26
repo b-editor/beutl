@@ -21,13 +21,14 @@ public sealed partial class SceneCheckAnalyzer
         SceneCheckOptions options,
         FontManager fonts,
         IReadOnlySet<Guid> ignoreIds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        double toleranceMilliseconds = double.IsFinite(options.BeatToleranceMilliseconds)
-                                       && options.BeatToleranceMilliseconds is > 0 and <= 1000
-            ? options.BeatToleranceMilliseconds
-            : 50;
+        double toleranceMilliseconds =
+            double.IsFinite(options.BeatToleranceMilliseconds) && options.BeatToleranceMilliseconds is > 0 and <= 1000
+                ? options.BeatToleranceMilliseconds
+                : 50;
         double toleranceSeconds = toleranceMilliseconds / 1000.0;
         var warnings = new List<string>();
 
@@ -66,7 +67,8 @@ public sealed partial class SceneCheckAnalyzer
         if (stretchEnd > analyzedEnd + 1e-9)
         {
             warnings.Add(
-                $"rhythm_alignment analyzed only the first {N(RhythmMaxAnalysisSeconds)} s of the source stretch; cuts after it were left out.");
+                $"rhythm_alignment analyzed only the first {N(RhythmMaxAnalysisSeconds)} s of the source stretch; cuts after it were left out."
+            );
         }
 
         List<(double Start, double End)> sectionBounds = [];
@@ -122,15 +124,19 @@ public sealed partial class SceneCheckAnalyzer
 
                     TimeRange absoluteRange = TimeRange.FromRange(
                         scene.FromWindowTime(MediaTime.FromSeconds(analysisStart)),
-                        scene.FromWindowTime(MediaTime.FromSeconds(analysisEnd)));
-                    float[] samples = await ElementAudioSampler.ReadMonoAsync(
-                        scene,
-                        rhythmElement,
-                        absoluteRange,
-                        sampleRate,
-                        fonts,
-                        decoders,
-                        cancellationToken).ConfigureAwait(false);
+                        scene.FromWindowTime(MediaTime.FromSeconds(analysisEnd))
+                    );
+                    float[] samples = await ElementAudioSampler
+                        .ReadMonoAsync(
+                            scene,
+                            rhythmElement,
+                            absoluteRange,
+                            sampleRate,
+                            fonts,
+                            decoders,
+                            cancellationToken
+                        )
+                        .ConfigureAwait(false);
                     analysis = analyzer.AnalyzePcm(samples, sampleRate, cancellationToken);
                     offset = analysisStart;
                 }
@@ -139,21 +145,20 @@ public sealed partial class SceneCheckAnalyzer
                     double analysisStart = Math.Max(0, paddedStart);
                     double analysisEnd = Math.Min(sourceAvailableEnd, paddedEnd);
                     double analysisDuration = Math.Max(0, analysisEnd - analysisStart);
-                    analysis = await analyzer.AnalyzeFileAsync(
-                        audioPath!,
-                        analysisStart,
-                        analysisDuration,
-                        null,
-                        null,
-                        cancellationToken).ConfigureAwait(false);
+                    analysis = await analyzer
+                        .AnalyzeFileAsync(audioPath!, analysisStart, analysisDuration, null, null, cancellationToken)
+                        .ConfigureAwait(false);
                     offset = 0;
                 }
 
-                sections.Add(new SceneCheckRhythmSection(
-                    Round(sectionStart),
-                    Round(sectionEnd),
-                    analysis.EstimatedBpm,
-                    analysis.Confidence));
+                sections.Add(
+                    new SceneCheckRhythmSection(
+                        Round(sectionStart),
+                        Round(sectionEnd),
+                        analysis.EstimatedBpm,
+                        analysis.Confidence
+                    )
+                );
                 foreach (double beat in analysis.BeatTimesSeconds)
                 {
                     double time = beat + offset;
@@ -185,7 +190,8 @@ public sealed partial class SceneCheckAnalyzer
         if (beats.Count == 0 && onsets.Count == 0)
         {
             warnings.Add(
-                "rhythm_alignment found no beats or onsets in the source within the checked window; no cuts were compared.");
+                "rhythm_alignment found no beats or onsets in the source within the checked window; no cuts were compared."
+            );
             var emptySummary = new SceneCheckRhythmAlignment(sections, 0, 0, 0, 0);
             return new RhythmCheckResult([], warnings, emptySummary, true);
         }
@@ -195,10 +201,12 @@ public sealed partial class SceneCheckAnalyzer
         void AddMoment(Element element, MediaTime moment, bool transitionStart)
         {
             double seconds = scene.ToWindowTime(moment).ToSeconds();
-            if (seconds < windowStart - 1e-9
+            if (
+                seconds < windowStart - 1e-9
                 || seconds >= windowEnd - 1e-9
                 || seconds < stretchStart - 1e-9
-                || seconds >= analyzedEnd - 1e-9)
+                || seconds >= analyzedEnd - 1e-9
+            )
             {
                 return;
             }
@@ -219,11 +227,11 @@ public sealed partial class SceneCheckAnalyzer
             candidates.Add(new RhythmMomentCandidate(element, seconds, transitionStart));
         }
 
-        bool HasMoments(Element element)
-            => element.IsEnabled.Value
-               && element.IsVisibleInOutput.Value
-               && !ignoreIds.Contains(element.Id.Value)
-               && HasVisualObject(element);
+        bool HasMoments(Element element) =>
+            element.IsEnabled.Value
+            && element.IsVisibleInOutput.Value
+            && !ignoreIds.Contains(element.Id.Value)
+            && HasVisualObject(element);
 
         foreach (Element element in scene.Children)
         {
@@ -242,8 +250,10 @@ public sealed partial class SceneCheckAnalyzer
             }
 
             // The element after it, when there is one, adds the transition they share.
-            if (ElementTransitions.GetBoundaryAtEnd(element) is { } endTransition
-                && (endTransition.Incoming is not { } incoming || !HasMoments(incoming)))
+            if (
+                ElementTransitions.GetBoundaryAtEnd(element) is { } endTransition
+                && (endTransition.Incoming is not { } incoming || !HasMoments(incoming))
+            )
             {
                 AddMoment(element, endTransition.Region.Start, true);
             }
@@ -263,31 +273,29 @@ public sealed partial class SceneCheckAnalyzer
             int elementCount = candidates.Select(candidate => candidate.Element.Id.Value).Distinct().Count();
             bool hasCut = candidates.Any(candidate => !candidate.IsTransitionStart);
             bool hasTransition = candidates.Any(candidate => candidate.IsTransitionStart);
-            string kind = hasCut && hasTransition
-                ? "cut and transition start"
-                : hasTransition
-                    ? "transition start"
-                    : "cut";
-            string detail = elementCount > 1
-                ? $"{kind}, {elementCount} elements start there"
-                : kind;
+            string kind =
+                hasCut && hasTransition ? "cut and transition start"
+                : hasTransition ? "transition start"
+                : "cut";
+            string detail = elementCount > 1 ? $"{kind}, {elementCount} elements start there" : kind;
 
             momentCount++;
             (double? beatTime, double beatDelta) = FindNearestRhythm(beats, representative.MomentSeconds);
             (double? onsetTime, double onsetDelta) = FindNearestRhythm(onsets, representative.MomentSeconds);
-            bool aligned = (beatTime.HasValue && Math.Abs(beatDelta) <= toleranceSeconds + 1e-9)
-                           || (onsetTime.HasValue && Math.Abs(onsetDelta) <= toleranceSeconds + 1e-9);
+            bool aligned =
+                (beatTime.HasValue && Math.Abs(beatDelta) <= toleranceSeconds + 1e-9)
+                || (onsetTime.HasValue && Math.Abs(onsetDelta) <= toleranceSeconds + 1e-9);
             if (aligned)
             {
                 alignedMomentCount++;
                 continue;
             }
 
-            double closerDelta = beatTime.HasValue && onsetTime.HasValue
-                ? (Math.Abs(beatDelta) <= Math.Abs(onsetDelta) ? beatDelta : onsetDelta)
-                : beatTime.HasValue
-                    ? beatDelta
-                    : onsetDelta;
+            double closerDelta =
+                beatTime.HasValue && onsetTime.HasValue
+                    ? (Math.Abs(beatDelta) <= Math.Abs(onsetDelta) ? beatDelta : onsetDelta)
+                : beatTime.HasValue ? beatDelta
+                : onsetDelta;
             var measuredParts = new List<string>(2);
             if (beatTime is { } nearestBeat)
             {
@@ -296,27 +304,30 @@ public sealed partial class SceneCheckAnalyzer
 
             if (onsetTime is { } nearestOnset)
             {
-                measuredParts.Add(DescribeRhythmDelta(representative.MomentSeconds - nearestOnset, nearestOnset, "onset"));
+                measuredParts.Add(
+                    DescribeRhythmDelta(representative.MomentSeconds - nearestOnset, nearestOnset, "onset")
+                );
             }
 
-            offBeatFindings.Add(new SceneCheckFinding(
-                SceneCheckCodes.CutOffBeat,
-                representative.Element.Id.Value.ToString(),
-                null,
-                null,
-                null,
-                new SceneCheckTimeRange(
-                    Round(representative.MomentSeconds),
-                    Round(representative.MomentSeconds)),
-                string.Join(", ", measuredParts),
-                $"within {N(toleranceMilliseconds)} ms of a beat or an onset",
-                null,
-                null,
-                false,
-                detail)
-            {
-                DeltaMilliseconds = Math.Round(closerDelta * 1000.0, 3, MidpointRounding.AwayFromZero)
-            });
+            offBeatFindings.Add(
+                new SceneCheckFinding(
+                    SceneCheckCodes.CutOffBeat,
+                    representative.Element.Id.Value.ToString(),
+                    null,
+                    null,
+                    null,
+                    new SceneCheckTimeRange(Round(representative.MomentSeconds), Round(representative.MomentSeconds)),
+                    string.Join(", ", measuredParts),
+                    $"within {N(toleranceMilliseconds)} ms of a beat or an onset",
+                    null,
+                    null,
+                    false,
+                    detail
+                )
+                {
+                    DeltaMilliseconds = Math.Round(closerDelta * 1000.0, 3, MidpointRounding.AwayFromZero),
+                }
+            );
         }
 
         AddFindingsWithLimit(offBeatFindings, warnings, SceneCheckCodes.CutOffBeat);
@@ -325,12 +336,15 @@ public sealed partial class SceneCheckAnalyzer
             CountInStretch(beats),
             CountInStretch(onsets),
             momentCount,
-            alignedMomentCount);
+            alignedMomentCount
+        );
         return new RhythmCheckResult(offBeatFindings, warnings, summary, true);
 
-        int CountInStretch(List<double> times)
-            => times.Count(time => time >= stretchStart - RhythmDuplicateToleranceSeconds
-                                   && time <= analyzedEnd + RhythmDuplicateToleranceSeconds);
+        int CountInStretch(List<double> times) =>
+            times.Count(time =>
+                time >= stretchStart - RhythmDuplicateToleranceSeconds
+                && time <= analyzedEnd + RhythmDuplicateToleranceSeconds
+            );
     }
 
     // Two sections can place one beat a few milliseconds apart. At their boundary each could then leave it to the
@@ -356,7 +370,8 @@ public sealed partial class SceneCheckAnalyzer
 
     private static (double? Time, double DeltaSeconds) FindNearestRhythm(
         IReadOnlyList<double> sortedTimes,
-        double momentSeconds)
+        double momentSeconds
+    )
     {
         if (sortedTimes.Count == 0)
         {
@@ -425,17 +440,14 @@ public sealed partial class SceneCheckAnalyzer
         return $"{N(milliseconds)} ms {direction} the nearest {referenceKind} ({N(referenceSeconds)} s)";
     }
 
-    private static RhythmCheckResult Skipped(string warning)
-        => new([], [warning], null, false);
+    private static RhythmCheckResult Skipped(string warning) => new([], [warning], null, false);
 
     private sealed record RhythmCheckResult(
         IReadOnlyList<SceneCheckFinding> Findings,
         IReadOnlyList<string> Warnings,
         SceneCheckRhythmAlignment? Summary,
-        bool Ran);
+        bool Ran
+    );
 
-    private sealed record RhythmMomentCandidate(
-        Element Element,
-        double MomentSeconds,
-        bool IsTransitionStart);
+    private sealed record RhythmMomentCandidate(Element Element, double MomentSeconds, bool IsTransitionStart);
 }

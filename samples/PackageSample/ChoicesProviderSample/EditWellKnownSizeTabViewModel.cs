@@ -16,20 +16,14 @@ public sealed class EditWellKnownSizeTabViewModel(ToolTabExtension extension) : 
 
     public RemoveWellKnownSizeScreenViewModel RemoveScreen { get; } = new RemoveWellKnownSizeScreenViewModel();
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 
     public object? GetService(Type serviceType)
     {
         return null;
     }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 }

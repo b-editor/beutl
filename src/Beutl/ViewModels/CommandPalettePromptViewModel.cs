@@ -10,20 +10,24 @@ public sealed class CommandPalettePromptViewModel : IDisposable
 {
     private readonly Func<string, string?>? _validate;
     private readonly IReadOnlyList<CommandPaletteChoiceViewModel> _choices;
-    private readonly TaskCompletionSource<object?> _completion =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<object?> _completion = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
     private readonly IDisposable _selectionSubscription;
 
     internal CommandPalettePromptViewModel(
-        string title, string? message, string? placeholder, bool isInput,
+        string title,
+        string? message,
+        string? placeholder,
+        bool isInput,
         Func<string, string?>? validate = null,
-        IReadOnlyList<CommandPaletteChoiceViewModel>? choices = null)
+        IReadOnlyList<CommandPaletteChoiceViewModel>? choices = null
+    )
     {
         Title = title;
         Message = message;
-        Placeholder = placeholder ?? (isInput
-            ? Strings.CommandPalette_InputPlaceholder
-            : Strings.CommandPalette_ChoicePlaceholder);
+        Placeholder = placeholder
+            ?? (isInput ? Strings.CommandPalette_InputPlaceholder : Strings.CommandPalette_ChoicePlaceholder);
         IsInput = isInput;
         _validate = validate;
         _choices = choices ?? [];
@@ -56,7 +60,8 @@ public sealed class CommandPalettePromptViewModel : IDisposable
 
     internal void Update(string value)
     {
-        if (IsCompleted) return;
+        if (IsCompleted)
+            return;
 
         if (IsInput)
         {
@@ -75,9 +80,10 @@ public sealed class CommandPalettePromptViewModel : IDisposable
                 }
             }
 
-            SelectedChoice.Value = previous is not null && FilteredChoices.Contains(previous)
-                ? previous
-                : FilteredChoices.FirstOrDefault();
+            SelectedChoice.Value =
+                previous is not null && FilteredChoices.Contains(previous)
+                    ? previous
+                    : FilteredChoices.FirstOrDefault();
             HasNoResults.Value = FilteredChoices.Count == 0;
         }
 
@@ -86,16 +92,19 @@ public sealed class CommandPalettePromptViewModel : IDisposable
 
     internal void MoveSelection(int delta)
     {
-        if (FilteredChoices.Count == 0) return;
+        if (FilteredChoices.Count == 0)
+            return;
         int index = SelectedChoice.Value is { } selected ? FilteredChoices.IndexOf(selected) : -1;
         SelectedChoice.Value = FilteredChoices[Math.Clamp(index + delta, 0, FilteredChoices.Count - 1)];
     }
 
     internal void Submit(string value)
     {
-        if (IsCompleted) return;
+        if (IsCompleted)
+            return;
         Update(value);
-        if (!CanConfirm.Value) return;
+        if (!CanConfirm.Value)
+            return;
 
         CanConfirm.Value = false;
         _completion.TrySetResult(IsInput ? value : SelectedChoice.Value!.Item);
@@ -105,9 +114,8 @@ public sealed class CommandPalettePromptViewModel : IDisposable
 
     private void UpdateCanConfirm()
     {
-        CanConfirm.Value = !IsCompleted && (IsInput
-            ? string.IsNullOrEmpty(ValidationError.Value)
-            : SelectedChoice.Value is not null);
+        CanConfirm.Value =
+            !IsCompleted && (IsInput ? string.IsNullOrEmpty(ValidationError.Value) : SelectedChoice.Value is not null);
     }
 
     public void Dispose()

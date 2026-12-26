@@ -14,10 +14,12 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
     private readonly Func<Func<Task>?> _getClearCookies;
     private bool _canClearCookies;
     private readonly CancellationTokenSource _lifetime = new();
+
     // The profile's filter lists as the box last took them.
     private string[] _shownListUrls;
 
-    public BrowserSettingsPageViewModel() : this(BrowserProfile.Default, BrowserWebViewRegistry.CreateCookieClearAction) { }
+    public BrowserSettingsPageViewModel()
+        : this(BrowserProfile.Default, BrowserWebViewRegistry.CreateCookieClearAction) { }
 
     internal BrowserSettingsPageViewModel(BrowserProfile profile, Func<Func<Task>?> getClearCookies)
     {
@@ -43,7 +45,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         RefreshFilterStatus();
         BrowserWebViewRegistry.Changed += RefreshCookieAvailability;
         RefreshCookieAvailability();
-        if (profile.BlockAds) _ = LoadFiltersAsync();
+        if (profile.BlockAds)
+            _ = LoadFiltersAsync();
     }
 
     public string[] Engines { get; } = ["Google", "Bing"];
@@ -64,24 +67,33 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
 
     private void RefreshCookieAvailability()
     {
-        if (!_disposed) UpdateCookieAvailability(_getClearCookies() != null);
+        if (!_disposed)
+            UpdateCookieAvailability(_getClearCookies() != null);
     }
 
     private void UpdateCookieAvailability(bool available)
     {
-        if (_canClearCookies == available) return;
+        if (_canClearCookies == available)
+            return;
         _canClearCookies = available;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanClearCookies)));
     }
 
     private void Save()
     {
-        if (_updating || SelectedEngineIndex.Value is < 0 or > 1) return;
-        bool saved = _profile.UpdateSettings((BrowserSearchEngine)SelectedEngineIndex.Value,
-            SuggestionsEnabled.Value, RecordDownloads.Value, BlockAds.Value);
-        if (!saved) Reload();
+        if (_updating || SelectedEngineIndex.Value is < 0 or > 1)
+            return;
+        bool saved = _profile.UpdateSettings(
+            (BrowserSearchEngine)SelectedEngineIndex.Value,
+            SuggestionsEnabled.Value,
+            RecordDownloads.Value,
+            BlockAds.Value
+        );
+        if (!saved)
+            Reload();
         Feedback.Value = saved ? null : string.Format(Strings.BrowserStorageError, _profile.Error);
-        if (saved && BlockAds.Value) _ = LoadFiltersAsync();
+        if (saved && BlockAds.Value)
+            _ = LoadFiltersAsync();
     }
 
     private void Reload()
@@ -101,23 +113,33 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
                 FilterListUrls.Value = string.Join(Environment.NewLine, _shownListUrls);
             }
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
     }
 
     private void OnFiltersChanged() => Dispatcher.UIThread.Post(RefreshFilterStatus);
 
     private void RefreshFilterStatus()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         var store = _profile.AdBlockFilters;
         FilterStatus.Value = store.Current is { } rules
-            ? string.Format(Strings.BrowserAdBlockFilterStatus, rules.SupportedCount, rules.UnsupportedCount, store.UpdatedAt?.ToLocalTime().ToString("g"))
+            ? string.Format(
+                Strings.BrowserAdBlockFilterStatus,
+                rules.SupportedCount,
+                rules.UnsupportedCount,
+                store.UpdatedAt?.ToLocalTime().ToString("g")
+            )
             : Strings.BrowserAdBlockNotDownloaded;
     }
 
     public async Task UpdateFiltersAsync()
     {
-        if (_disposed || IsUpdatingFilters.Value) return;
+        if (_disposed || IsUpdatingFilters.Value)
+            return;
         IsUpdatingFilters.Value = true;
         FilterFeedback.Value = Strings.BrowserAdBlockLoading;
         Task<BrowserAdBlockRules>? request = null;
@@ -137,7 +159,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
                 RefreshFilterStatus();
                 FilterFeedback.Value = Strings.BrowserAdBlockUpdated;
             }
-            else ClearSupersededFilterFeedback();
+            else
+                ClearSupersededFilterFeedback();
         }
         catch (OperationCanceledException) when (IsAbandonedRequest(request))
         {
@@ -145,9 +168,14 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         }
         catch (Exception ex)
         {
-            if (!_disposed) FilterFeedback.Value = string.Format(Strings.BrowserAdBlockUpdateFailed, ex.Message);
+            if (!_disposed)
+                FilterFeedback.Value = string.Format(Strings.BrowserAdBlockUpdateFailed, ex.Message);
         }
-        finally { if (!_disposed) IsUpdatingFilters.Value = false; }
+        finally
+        {
+            if (!_disposed)
+                IsUpdatingFilters.Value = false;
+        }
     }
 
     // Cancelled because the page went away or a newer filter request replaced this one.
@@ -158,7 +186,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
 
     private async Task LoadFiltersAsync()
     {
-        if (_disposed || IsUpdatingFilters.Value) return;
+        if (_disposed || IsUpdatingFilters.Value)
+            return;
         IsUpdatingFilters.Value = true;
         FilterStatus.Value = Strings.BrowserAdBlockLoading;
         Task<BrowserAdBlockRules>? request = null;
@@ -166,7 +195,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         {
             request = _profile.AdBlockFilters.GetAsync(_profile.AdBlockListUrls);
             await request;
-            if (!_disposed) RefreshFilterStatus();
+            if (!_disposed)
+                RefreshFilterStatus();
         }
         catch (OperationCanceledException) when (IsAbandonedRequest(request))
         {
@@ -180,12 +210,17 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
                 FilterFeedback.Value = string.Format(Strings.BrowserAdBlockUpdateFailed, ex.Message);
             }
         }
-        finally { if (!_disposed) IsUpdatingFilters.Value = false; }
+        finally
+        {
+            if (!_disposed)
+                IsUpdatingFilters.Value = false;
+        }
     }
 
     private void ClearSupersededFilterFeedback()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         RefreshFilterStatus();
         FilterFeedback.Value = null;
     }
@@ -193,26 +228,39 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
     // On for what is allowed until Beutl closes as well, so that the switch can take that back.
     private void ReloadAgentsAllowed()
     {
-        if (_updating) return;
+        if (_updating)
+            return;
         _updating = true;
-        try { AgentsAllowed.Value = _profile.AgentsAllowed || BrowserAgentPermissions.IsAllowedOnce; }
-        finally { _updating = false; }
+        try
+        {
+            AgentsAllowed.Value = _profile.AgentsAllowed || BrowserAgentPermissions.IsAllowedOnce;
+        }
+        finally
+        {
+            _updating = false;
+        }
     }
 
     private void SaveAgentsAllowed(bool allowed)
     {
-        if (_updating) return;
+        if (_updating)
+            return;
         bool saved;
         _updating = true;
         try
         {
             saved = _profile.SetAgentsAllowed(allowed);
             // The switch is the user's latest word: what was allowed once, and that an agent was stopped, end with it.
-            if (saved) BrowserAgentPermissions.Reset();
+            if (saved)
+                BrowserAgentPermissions.Reset();
             // Off holds until Beutl closes even when it cannot be saved.
-            else if (!allowed) BrowserAgentPermissions.Suspend();
+            else if (!allowed)
+                BrowserAgentPermissions.Suspend();
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
 
         ReloadAgentsAllowed();
         Feedback.Value = saved ? null : string.Format(Strings.BrowserStorageError, _profile.Error);
@@ -220,32 +268,52 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
 
     public void ClearHistory()
     {
-        Feedback.Value = _profile.ClearHistory() ? Strings.BrowserHistoryCleared
+        Feedback.Value = _profile.ClearHistory()
+            ? Strings.BrowserHistoryCleared
             : string.Format(Strings.BrowserStorageError, _profile.Error);
     }
 
     public async Task ClearCookiesAsync()
     {
-        if (_disposed || IsClearingCookies.Value) return;
+        if (_disposed || IsClearingCookies.Value)
+            return;
         Func<Task>? clearCookies = _getClearCookies();
         UpdateCookieAvailability(clearCookies != null);
-        if (clearCookies == null) { Feedback.Value = Strings.BrowserCookiesUnsupported; return; }
-        if (!CookieDeletionConfirmed.Value) { Feedback.Value = Strings.BrowserCookieWarning; return; }
+        if (clearCookies == null)
+        {
+            Feedback.Value = Strings.BrowserCookiesUnsupported;
+            return;
+        }
+        if (!CookieDeletionConfirmed.Value)
+        {
+            Feedback.Value = Strings.BrowserCookieWarning;
+            return;
+        }
         IsClearingCookies.Value = true;
         try
         {
             await clearCookies();
-            if (_disposed) return;
+            if (_disposed)
+                return;
             Feedback.Value = Strings.BrowserCookiesCleared;
             CookieDeletionConfirmed.Value = false;
         }
-        catch (Exception ex) { if (!_disposed) Feedback.Value = ex.Message; }
-        finally { if (!_disposed) IsClearingCookies.Value = false; }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                Feedback.Value = ex.Message;
+        }
+        finally
+        {
+            if (!_disposed)
+                IsClearingCookies.Value = false;
+        }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _lifetime.Cancel();
         _lifetime.Dispose();

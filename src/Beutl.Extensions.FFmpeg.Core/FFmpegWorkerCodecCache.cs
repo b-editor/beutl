@@ -15,6 +15,7 @@ internal static class FFmpegWorkerCodecCache
 {
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(FFmpegWorkerCodecCache));
     private static readonly object s_lock = new();
+
     // Accessed through Volatile.Read/Write.
     private static IReadOnlyList<object>? _videoCodecs;
     private static IReadOnlyList<object>? _audioCodecs;
@@ -27,22 +28,23 @@ internal static class FFmpegWorkerCodecCache
     private static IReadOnlyList<object> GetCodecs(ref IReadOnlyList<object>? cache, string mediaType)
     {
         var cached = Volatile.Read(ref cache);
-        if (cached != null) return cached;
+        if (cached != null)
+            return cached;
 
         (IReadOnlyList<object> Codecs, FFmpegLibrariesNotFoundException? MissingException) query;
         Action? dispatchMissingNotification = null;
         lock (s_lock)
         {
             cached = Volatile.Read(ref cache);
-            if (cached != null) return cached;
+            if (cached != null)
+                return cached;
             if (s_missingQueryInFlight)
                 return [CodecRecord.Default];
 
             query = RefreshCodecs(ref cache, mediaType);
             if (query.MissingException is not null)
             {
-                FFmpegLibraryState.RecordMissingObservedDeferred(
-                    out dispatchMissingNotification);
+                FFmpegLibraryState.RecordMissingObservedDeferred(out dispatchMissingNotification);
                 s_missingQueryInFlight = true;
             }
         }
@@ -66,17 +68,25 @@ internal static class FFmpegWorkerCodecCache
         }
     }
 
-    private static (IReadOnlyList<object> Codecs, FFmpegLibrariesNotFoundException? MissingException)
-        RefreshCodecs(ref IReadOnlyList<object>? cache, string mediaType)
+    private static (IReadOnlyList<object> Codecs, FFmpegLibrariesNotFoundException? MissingException) RefreshCodecs(
+        ref IReadOnlyList<object>? cache,
+        string mediaType
+    )
     {
         try
         {
             var connection = FFmpegWorkerProcess.DecodingInstance.EnsureStartedAsync().GetAwaiter().GetResult();
-            var response = connection.RequestAsync<QueryCodecsRequest, QueryCodecsResponse>(
-                MessageType.QueryCodecs, MessageType.QueryCodecsResult,
-                new QueryCodecsRequest { MediaType = mediaType }).AsTask().GetAwaiter().GetResult();
-            var result = response.Codecs
-                .Select(c => (object)new CodecRecord(c.Name, c.LongName))
+            var response = connection
+                .RequestAsync<QueryCodecsRequest, QueryCodecsResponse>(
+                    MessageType.QueryCodecs,
+                    MessageType.QueryCodecsResult,
+                    new QueryCodecsRequest { MediaType = mediaType }
+                )
+                .AsTask()
+                .GetAwaiter()
+                .GetResult();
+            var result = response
+                .Codecs.Select(c => (object)new CodecRecord(c.Name, c.LongName))
                 .Prepend(CodecRecord.Default)
                 .ToArray();
             Volatile.Write(ref cache, result);

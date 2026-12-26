@@ -14,6 +14,7 @@ public sealed partial class EditViewModel
 {
     // Set while Overwrite saves: the files are replaced though another writer changed them.
     private bool _overwritesChangesOnDisk;
+
     // The change is on screen; it is not reported again until the user answers or closes the notice.
     private bool _reportsChangeOnDisk;
 
@@ -33,8 +34,11 @@ public sealed partial class EditViewModel
 
         if (changes > 0)
         {
-            this.GetRequiredService<INotificationService>().ShowInformation(
-                Strings.ChangedOnDisk, string.Format(Strings.SceneReadAgainFromDiskFormat, Scene.Name.Value));
+            this.GetRequiredService<INotificationService>()
+                .ShowInformation(
+                    Strings.ChangedOnDisk,
+                    string.Format(Strings.SceneReadAgainFromDiskFormat, Scene.Name.Value)
+                );
         }
     }
 
@@ -54,22 +58,20 @@ public sealed partial class EditViewModel
             return;
 
         _reportsChangeOnDisk = true;
-        this.GetRequiredService<INotificationService>().ShowWarning(
-            Strings.ChangedOnDisk,
-            string.Format(Strings.SceneChangedOnDiskFormat, Scene.Name.Value),
-            onClose: () => _reportsChangeOnDisk = false,
-            actions:
-            [
-                new NotificationAction(Strings.ReadAgainFromDisk, () =>
-                {
-                    if (TryReadAgainFromDisk(byUser: true) is null)
+        this.GetRequiredService<INotificationService>()
+            .ShowWarning(
+                Strings.ChangedOnDisk,
+                string.Format(Strings.SceneChangedOnDiskFormat, Scene.Name.Value),
+                onClose: () => _reportsChangeOnDisk = false,
+                actions: [new NotificationAction(Strings.ReadAgainFromDisk, () =>
                     {
-                        this.GetRequiredService<INotificationService>().ShowError(
-                            Strings.ChangedOnDisk, MessageStrings.OperationFailed);
-                    }
-                }),
-                new NotificationAction(Strings.OverwriteOnDisk, () => _ = OverwriteOnDiskAsync()),
-            ]);
+                        if (TryReadAgainFromDisk(byUser: true) is null)
+                        {
+                            this.GetRequiredService<INotificationService>()
+                                .ShowError(Strings.ChangedOnDisk, MessageStrings.OperationFailed);
+                        }
+                    }), new NotificationAction(Strings.OverwriteOnDisk, () => _ = OverwriteOnDiskAsync())]
+            );
     }
 
     // Reads the scene's files into this copy as one edit, which undo takes back with any unsaved edits it replaced, as
@@ -82,7 +84,9 @@ public sealed partial class EditViewModel
             return 0;
 
         IEditingSession session = LiveEditingSession.Create(
-            new EditViewModelLiveBinding(this), this.GetRequiredService<Media.FontManager>());
+            new EditViewModelLiveBinding(this),
+            this.GetRequiredService<Media.FontManager>()
+        );
         return SceneReload.FromDisk(session, file, honorLocks: !byUser).Plan.ChangeCount;
     }
 
@@ -112,8 +116,13 @@ public sealed partial class EditViewModel
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Could not save scene ({SceneId}) over the files another writer changed.", Scene.Id.Value);
-            this.GetRequiredService<INotificationService>().ShowError(Scene.Name.Value, MessageStrings.FileSaveException);
+            _logger.LogError(
+                ex,
+                "Could not save scene ({SceneId}) over the files another writer changed.",
+                Scene.Id.Value
+            );
+            this.GetRequiredService<INotificationService>()
+                .ShowError(Scene.Name.Value, MessageStrings.FileSaveException);
         }
         finally
         {

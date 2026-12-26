@@ -24,7 +24,8 @@ public abstract partial class ConfigureNode : GraphNode
 
             UpdateCore(context);
             var output = OutputPort;
-            if (output == null) return;
+            if (output == null)
+                return;
 
             bool hasChanges = false;
             if (output.Children.Any(static child => child is not ReferencesChildRenderNode))
@@ -36,7 +37,8 @@ public abstract partial class ConfigureNode : GraphNode
             int childIndex = 0;
             foreach (RenderNode? input in inputs)
             {
-                if (input is null) continue;
+                if (input is null)
+                    continue;
 
                 ReferencesChildRenderNode reference;
                 if (childIndex < output.Children.Count)
@@ -83,8 +85,6 @@ public abstract partial class ConfigureNode : GraphNode
             }
         }
 
-        protected virtual void UpdateCore(GraphCompositionContext context)
-        {
-        }
+        protected virtual void UpdateCore(GraphCompositionContext context) { }
     }
 }

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Controls.Primitives;
 
@@ -16,17 +15,14 @@ internal static class TaskDialogButtons
         return new FATaskDialogButtonsPanel
         {
             [KeyboardNavigation.TabNavigationProperty] = KeyboardNavigationMode.Continue,
-            Spacing = 8
+            Spacing = 8,
         };
     }
 
     public static Control CreatePanel(string content, EventHandler<RoutedEventArgs> click)
     {
         FATaskDialogButtonsPanel panel = CreatePanel();
-        var button = new FATaskDialogButtonHost()
-        {
-            Content = content
-        };
+        var button = new FATaskDialogButtonHost() { Content = content };
         button.Click += click;
         panel.Children.Add(button);
 

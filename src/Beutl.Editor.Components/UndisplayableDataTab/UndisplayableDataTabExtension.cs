@@ -24,6 +24,7 @@ public sealed class UndisplayableDataTabExtension : ToolTabExtension
     public override string DisplayName => UndisplayableDataStrings.Title;
     public override bool CanMultiple => false;
     public override DockAnchor DefaultAnchor => DockAnchor.Right;
+
     public override FAIconSource? GetIcon() => new FluentIconSource { Icon = Icon.DocumentError };
 
     public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
@@ -34,10 +35,11 @@ public sealed class UndisplayableDataTabExtension : ToolTabExtension
 
     public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
     {
-        context = editorContext.Object is Scene scene
+        context =
+            editorContext.Object is Scene scene
             && editorContext.GetService<IUndisplayableDataNavigator>() is { } navigator
-            ? new UndisplayableDataViewModel(editorContext, scene, navigator)
-            : null;
+                ? new UndisplayableDataViewModel(editorContext, scene, navigator)
+                : null;
         return context is not null;
     }
 }

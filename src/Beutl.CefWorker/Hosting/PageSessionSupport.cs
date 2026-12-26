@@ -65,9 +65,11 @@ internal static class PageSessionSupport
             int length = attributes.GetArrayLength();
             for (int a = 0; a + 1 < length; a += 2)
             {
-                if (strings[attributes[a].GetInt32()].GetString() == "id"
+                if (
+                    strings[attributes[a].GetInt32()].GetString() == "id"
                     && strings[attributes[a + 1].GetInt32()].GetString() is { } value
-                    && wanted.Contains(value))
+                    && wanted.Contains(value)
+                )
                 {
                     nodeOfId.TryAdd(value, node);
                 }
@@ -86,8 +88,10 @@ internal static class PageSessionSupport
 
         // The elements whose box is a stacking context: the snapshot lists them as indexes of its boxes.
         HashSet<int>? stacking = null;
-        if (layout.TryGetProperty("stackingContexts", out JsonElement contexts)
-            && contexts.TryGetProperty("index", out JsonElement contextBoxes))
+        if (
+            layout.TryGetProperty("stackingContexts", out JsonElement contexts)
+            && contexts.TryGetProperty("index", out JsonElement contextBoxes)
+        )
         {
             stacking = [];
             foreach (JsonElement box in contextBoxes.EnumerateArray())
@@ -157,8 +161,12 @@ internal static class PageSessionSupport
 
     /// <summary>The script that gives a page its variables; <paramref name="variablesJson"/> must be a JSON object, or empty.</summary>
     /// <exception cref="ArgumentException">The variables are not a JSON object.</exception>
-    internal static string BuildBootstrap(string? variablesJson)
-        => BootstrapTemplate.Replace("__VARIABLES__", JsonSerializer.Serialize(NormalizeVariables(variablesJson)), StringComparison.Ordinal);
+    internal static string BuildBootstrap(string? variablesJson) =>
+        BootstrapTemplate.Replace(
+            "__VARIABLES__",
+            JsonSerializer.Serialize(NormalizeVariables(variablesJson)),
+            StringComparison.Ordinal
+        );
 
     private static string NormalizeVariables(string? variablesJson)
     {

@@ -35,8 +35,10 @@ internal static class HostProjectFileWriteAdmission
             s_hosts.RemoveAll(static reference => !reference.TryGetTarget(out _));
             foreach (WeakReference<IProjectFileWriteAdmissionHost> reference in s_hosts)
             {
-                if (reference.TryGetTarget(out IProjectFileWriteAdmissionHost? existing)
-                    && ReferenceEquals(existing, host))
+                if (
+                    reference.TryGetTarget(out IProjectFileWriteAdmissionHost? existing)
+                    && ReferenceEquals(existing, host)
+                )
                 {
                     return;
                 }

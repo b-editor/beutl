@@ -15,7 +15,8 @@ public sealed class ProjectStateDivergedException : Exception
         : base(
             "The project could not be saved and the in-memory change could not be rolled back; "
                 + "in-memory and on-disk state have diverged.",
-            persistException)
+            persistException
+        )
     {
         ArgumentNullException.ThrowIfNull(rollbackException);
         RollbackException = rollbackException;

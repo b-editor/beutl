@@ -14,7 +14,9 @@ internal static class TestWorkerProgram
                 SharedMemoryBackingTests.RunOwnerWorker(name, long.Parse(capacity), readyPath);
                 return 0;
             default:
-                Console.Error.WriteLine("Run tests with dotnet test. Direct execution requires a supported worker argument.");
+                Console.Error.WriteLine(
+                    "Run tests with dotnet test. Direct execution requires a supported worker argument."
+                );
                 return 2;
         }
     }

@@ -41,14 +41,18 @@ public class SceneSettingsServiceTests
         int previousSampleRate = _scene.SampleRate.Value;
         int before = _history.UndoCount;
 
-        bool applied = _service.Apply(_scene, new SceneSettings(
-            new PixelSize(800, 600),
-            _scene.Start.Value,
-            _scene.Duration.Value,
-            new Rational(60),
-            48000,
-            SpeakerLayout.Surround51,
-            75f));
+        bool applied = _service.Apply(
+            _scene,
+            new SceneSettings(
+                new PixelSize(800, 600),
+                _scene.Start.Value,
+                _scene.Duration.Value,
+                new Rational(60),
+                48000,
+                SpeakerLayout.Surround51,
+                75f
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -81,14 +85,21 @@ public class SceneSettingsServiceTests
             Assert.That(_scene.MasterVolume.Value, Is.EqualTo(75f));
         });
 
-        Assert.That(_service.Apply(_scene, new SceneSettings(
-            _scene.FrameSize.Value,
-            _scene.Start.Value,
-            _scene.Duration.Value,
-            new Rational(60),
-            48000,
-            SpeakerLayout.Surround51,
-            75f)), Is.False);
+        Assert.That(
+            _service.Apply(
+                _scene,
+                new SceneSettings(
+                    _scene.FrameSize.Value,
+                    _scene.Start.Value,
+                    _scene.Duration.Value,
+                    new Rational(60),
+                    48000,
+                    SpeakerLayout.Surround51,
+                    75f
+                )
+            ),
+            Is.False
+        );
     }
 
     [Test]
@@ -97,7 +108,13 @@ public class SceneSettingsServiceTests
         int before = _history.UndoCount;
 
         bool applied = _service.Apply(
-            _scene, SceneSettings.From(_scene) with { ChannelLayout = SpeakerLayout.Stereo, MasterVolume = 50f });
+            _scene,
+            SceneSettings.From(_scene) with
+            {
+                ChannelLayout = SpeakerLayout.Stereo,
+                MasterVolume = 50f,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -117,7 +134,13 @@ public class SceneSettingsServiceTests
         int before = _history.UndoCount;
 
         bool applied = _service.Apply(
-            _scene, SceneSettings.From(_scene) with { ChannelLayout = SpeakerLayout.Stereo, MasterVolume = 100f });
+            _scene,
+            SceneSettings.From(_scene) with
+            {
+                ChannelLayout = SpeakerLayout.Stereo,
+                MasterVolume = 100f,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -154,7 +177,15 @@ public class SceneSettingsServiceTests
         MediaTime keepDuration = _scene.Duration.Value;
         var newSize = new PixelSize(1920, 1080);
 
-        bool changed = _service.Apply(_scene, SceneSettings.From(_scene) with { FrameSize = newSize, Start = keepStart, Duration = keepDuration });
+        bool changed = _service.Apply(
+            _scene,
+            SceneSettings.From(_scene) with
+            {
+                FrameSize = newSize,
+                Start = keepStart,
+                Duration = keepDuration,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -174,7 +205,15 @@ public class SceneSettingsServiceTests
         var newStart = MediaTime.FromSeconds(3);
         var newDuration = MediaTime.FromSeconds(10);
 
-        bool changed = _service.Apply(_scene, SceneSettings.From(_scene) with { FrameSize = newSize, Start = newStart, Duration = newDuration });
+        bool changed = _service.Apply(
+            _scene,
+            SceneSettings.From(_scene) with
+            {
+                FrameSize = newSize,
+                Start = newStart,
+                Duration = newDuration,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -194,12 +233,15 @@ public class SceneSettingsServiceTests
         MediaTime originalStart = _scene.Start.Value;
         MediaTime originalDuration = _scene.Duration.Value;
 
-        _service.Apply(_scene, SceneSettings.From(_scene) with
-        {
-            FrameSize = new PixelSize(1280, 720),
-            Start = MediaTime.FromSeconds(3),
-            Duration = MediaTime.FromSeconds(10),
-        });
+        _service.Apply(
+            _scene,
+            SceneSettings.From(_scene) with
+            {
+                FrameSize = new PixelSize(1280, 720),
+                Start = MediaTime.FromSeconds(3),
+                Duration = MediaTime.FromSeconds(10),
+            }
+        );
         _history.Undo();
 
         Assert.Multiple(() =>

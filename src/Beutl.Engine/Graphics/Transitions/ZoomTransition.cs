@@ -18,10 +18,12 @@ public sealed partial class ZoomTransition : ClipTransition
     }
 
     [Display(Name = nameof(GraphicsStrings.Direction), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<ZoomTransitionDirection> Direction { get; } = Property.CreateExpression(ZoomTransitionDirection.In);
+    public IExpressionProperty<ZoomTransitionDirection> Direction { get; } =
+        Property.CreateExpression(ZoomTransitionDirection.In);
 
     [Display(Name = nameof(GraphicsStrings.TileBrush_TileMode), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<GradientSpreadMethod> TileMode { get; } = Property.CreateExpression(GradientSpreadMethod.Decal);
+    public IExpressionProperty<GradientSpreadMethod> TileMode { get; } =
+        Property.CreateExpression(GradientSpreadMethod.Decal);
 
     public new partial class Resource
     {

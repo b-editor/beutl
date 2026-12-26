@@ -45,7 +45,12 @@ public sealed class DetachedElementFilesTests
         public async Task CreateAsync(string projectPath, int durationSeconds = 120)
         {
             ToolResult<CreateProjectResponse> created = await Session.CreateProject(
-                projectPath, 640, 360, 30, TimeSpan.FromSeconds(durationSeconds).ToString("c"));
+                projectPath,
+                640,
+                360,
+                30,
+                TimeSpan.FromSeconds(durationSeconds).ToString("c")
+            );
             Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
         }
 
@@ -63,7 +68,10 @@ public sealed class DetachedElementFilesTests
 
         public void ApplyDesired(JsonObject desired)
         {
-            ToolResult<ApplyEditResponse> applied = Edit.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+            ToolResult<ApplyEditResponse> applied = Edit.ApplyEdit(
+                desired: desired,
+                schemaVersion: SchemaVersion.Current
+            );
             Assert.That(applied.IsSuccess, Is.True, applied.Error?.Message);
         }
 
@@ -76,36 +84,47 @@ public sealed class DetachedElementFilesTests
         public void Dispose() => _source.Dispose();
     }
 
-    private static JsonObject NewElement(string name, int startSeconds) => new()
-    {
-        ["$type"] = ElementType,
-        [nameof(CoreObject.Name)] = name,
-        [nameof(Element.Start)] = TimeSpan.FromSeconds(startSeconds).ToString("c"),
-        [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
-    };
+    private static JsonObject NewElement(string name, int startSeconds) =>
+        new()
+        {
+            ["$type"] = ElementType,
+            [nameof(CoreObject.Name)] = name,
+            [nameof(Element.Start)] = TimeSpan.FromSeconds(startSeconds).ToString("c"),
+            [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
+        };
 
-    private static JsonObject Insert(params JsonObject[] elements) => new() { ["Elements"] = new JsonArray([.. elements]) };
+    private static JsonObject Insert(params JsonObject[] elements) =>
+        new() { ["Elements"] = new JsonArray([.. elements]) };
 
-    private static JsonObject Delete(Element element) => new()
-    {
-        ["Elements"] = new JsonArray(new JsonObject { [nameof(CoreObject.Id)] = element.Id.Value.ToString(), ["$delete"] = true }),
-    };
+    private static JsonObject Delete(Element element) =>
+        new()
+        {
+            ["Elements"] = new JsonArray(
+                new JsonObject { [nameof(CoreObject.Id)] = element.Id.Value.ToString(), ["$delete"] = true }
+            ),
+        };
 
-    private static string[] ElementFileNames(string sceneDirectory)
-        => [.. Directory.GetFiles(sceneDirectory, "*.belm", SearchOption.AllDirectories).Select(Path.GetFileName).Order()!];
+    private static string[] ElementFileNames(string sceneDirectory) =>
+        [
+            .. Directory
+                .GetFiles(sceneDirectory, "*.belm", SearchOption.AllDirectories)
+                .Select(Path.GetFileName)
+                .Order()!,
+        ];
 
-    private static string[] FileNamesOf(IEnumerable<Element> elements)
-        => [.. elements.Select(element => Path.GetFileName(element.Uri!.LocalPath)).Order()];
+    private static string[] FileNamesOf(IEnumerable<Element> elements) =>
+        [.. elements.Select(element => Path.GetFileName(element.Uri!.LocalPath)).Order()];
 
-    private static JsonObject ReadSceneElements(Scene scene)
-        => JsonNode.Parse(File.ReadAllText(scene.Uri!.LocalPath))!["Elements"]!.AsObject();
+    private static JsonObject ReadSceneElements(Scene scene) =>
+        JsonNode.Parse(File.ReadAllText(scene.Uri!.LocalPath))!["Elements"]!.AsObject();
 
-    private static string[] ReadExclusions(Scene scene) => ReadSceneElements(scene)["Exclude"] switch
-    {
-        JsonArray array => [.. array.Select(item => item!.GetValue<string>())],
-        JsonNode node => [node.GetValue<string>()],
-        _ => [],
-    };
+    private static string[] ReadExclusions(Scene scene) =>
+        ReadSceneElements(scene)["Exclude"] switch
+        {
+            JsonArray array => [.. array.Select(item => item!.GetValue<string>())],
+            JsonNode node => [node.GetValue<string>()],
+            _ => [],
+        };
 
     private static bool HasExclusions(Scene scene) => ReadExclusions(scene).Length > 0;
 
@@ -124,9 +143,18 @@ public sealed class DetachedElementFilesTests
         return element;
     }
 
-    private static FileEditingSession CreateSession(FileSessionSource source, string root)
-        => TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(120), Name: "demo"));
+    private static FileEditingSession CreateSession(FileSessionSource source, string root) =>
+        TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(120),
+                Name: "demo"
+            )
+        );
 
     [Test]
     public async Task Save_project_deletes_the_file_of_an_element_a_patch_deleted()
@@ -145,7 +173,11 @@ public sealed class DetachedElementFilesTests
         Assert.Multiple(() =>
         {
             Assert.That(ElementFileNames(host.SceneDirectory), Is.EqualTo(FileNamesOf([first])));
-            Assert.That(HasExclusions(host.Scene), Is.False, "The scene no longer excludes the deleted element's file.");
+            Assert.That(
+                HasExclusions(host.Scene),
+                Is.False,
+                "The scene no longer excludes the deleted element's file."
+            );
         });
 
         await host.OpenAsync(host.ProjectPath);
@@ -188,8 +220,11 @@ public sealed class DetachedElementFilesTests
         for (int rebuild = 1; rebuild <= 2; rebuild++)
         {
             JsonObject desired = host.Current.Documents.Read(host.Scene);
-            desired["Elements"] = new JsonArray([.. Enumerable.Range(0, Count)
-                .Select(index => (JsonNode)NewElement($"rebuild {rebuild} element {index}", index))]);
+            desired["Elements"] = new JsonArray([
+                .. Enumerable
+                    .Range(0, Count)
+                    .Select(index => (JsonNode)NewElement($"rebuild {rebuild} element {index}", index)),
+            ]);
             host.ApplyDesired(desired);
             host.Save();
         }
@@ -216,8 +251,9 @@ public sealed class DetachedElementFilesTests
         for (int rebuild = 1; rebuild <= 3; rebuild++)
         {
             JsonObject desired = host.Current.Documents.Read(host.Scene);
-            desired["Elements"] = new JsonArray([.. Enumerable.Range(0, Count)
-                .Select(index => (JsonNode)NewElement($"element {index}", index))]);
+            desired["Elements"] = new JsonArray([
+                .. Enumerable.Range(0, Count).Select(index => (JsonNode)NewElement($"element {index}", index)),
+            ]);
             host.ApplyDesired(desired);
             host.Save();
             saved.Add(ElementFileNames(host.SceneDirectory));
@@ -235,8 +271,10 @@ public sealed class DetachedElementFilesTests
 
         // The scene reads its elements from the files in the order of their names, which are their Ids.
         await host.OpenAsync(host.ProjectPath);
-        Assert.That(host.Scene.Children.Select(element => element.Name.Value),
-            Is.EquivalentTo(Enumerable.Range(0, Count).Select(index => $"element {index}")));
+        Assert.That(
+            host.Scene.Children.Select(element => element.Name.Value),
+            Is.EquivalentTo(Enumerable.Range(0, Count).Select(index => $"element {index}"))
+        );
     }
 
     [Test]
@@ -355,7 +393,11 @@ public sealed class DetachedElementFilesTests
         {
             Assert.That(host.Scene.Children, Has.Count.EqualTo(2));
             Assert.That(ElementFileNames(host.SceneDirectory), Is.EquivalentTo(FileNamesOf([first, second])));
-            Assert.That(File.GetLastWriteTimeUtc(second.Uri.LocalPath), Is.EqualTo(untouched), "The file was neither deleted nor written again.");
+            Assert.That(
+                File.GetLastWriteTimeUtc(second.Uri.LocalPath),
+                Is.EqualTo(untouched),
+                "The file was neither deleted nor written again."
+            );
             Assert.That(HasExclusions(host.Scene), Is.False);
         });
     }
@@ -384,7 +426,10 @@ public sealed class DetachedElementFilesTests
         });
 
         await host.OpenAsync(host.ProjectPath);
-        Assert.That(host.Scene.Children.Select(element => element.Name.Value), Is.EquivalentTo(new[] { "first", "second" }));
+        Assert.That(
+            host.Scene.Children.Select(element => element.Name.Value),
+            Is.EquivalentTo(new[] { "first", "second" })
+        );
     }
 
     // Reading the scene from its files brings back an element that an unsaved edit removed, as another element with the
@@ -411,9 +456,16 @@ public sealed class DetachedElementFilesTests
         Element[] children = [.. host.Scene.Children];
         Assert.Multiple(() =>
         {
-            Assert.That(children.Select(element => element.Id.Value), Is.EquivalentTo(new[] { first.Id.Value, second.Id.Value }));
+            Assert.That(
+                children.Select(element => element.Id.Value),
+                Is.EquivalentTo(new[] { first.Id.Value, second.Id.Value })
+            );
             Assert.That(ElementFileNames(host.SceneDirectory), Is.EqualTo(FileNamesOf(children)));
-            Assert.That(File.GetLastWriteTimeUtc(secondPath), Is.EqualTo(untouched), "The file was neither deleted nor written again.");
+            Assert.That(
+                File.GetLastWriteTimeUtc(secondPath),
+                Is.EqualTo(untouched),
+                "The file was neither deleted nor written again."
+            );
             Assert.That(HasExclusions(host.Scene), Is.False);
         });
     }
@@ -424,8 +476,10 @@ public sealed class DetachedElementFilesTests
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = CreateSession(source, root);
-        Scene added = ProjectOperations.AddScene(session.Project, new SceneCreateOptions(
-            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(10), Name: "second scene"));
+        Scene added = ProjectOperations.AddScene(
+            session.Project,
+            new SceneCreateOptions(640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(10), Name: "second scene")
+        );
         Element kept = AddElement(added, "kept", 0);
         Element removed = AddElement(added, "removed", 1);
         session.Save(skipConflictCheck: true);
@@ -464,7 +518,11 @@ public sealed class DetachedElementFilesTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.Exists(sourceFile), Is.True, "The source project keeps the file of an element removed before the copy.");
+            Assert.That(
+                File.Exists(sourceFile),
+                Is.True,
+                "The source project keeps the file of an element removed before the copy."
+            );
             Assert.That(File.Exists(copiedFile), Is.False, "The copy is saved like any project.");
         });
     }
@@ -529,13 +587,17 @@ public sealed class DetachedElementFilesTests
         // A save leaves a file whose bytes did not change alone, so the scene changes too, for its file to be written.
         session.Scene.Duration.Value = MediaTime.FromSeconds(60);
 
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path.EndsWith(".scene", StringComparison.Ordinal))
-                   {
-                       throw new IOException("The scene file cannot be written.");
-                   }
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path.EndsWith(".scene", StringComparison.Ordinal))
+                    {
+                        throw new IOException("The scene file cannot be written.");
+                    }
+                }
+            )
+        )
         {
             Assert.That(() => session.Save(skipConflictCheck: true), Throws.Exception);
         }

@@ -19,8 +19,9 @@ public sealed class EditorHostView : ContentControl
 
         EditorExtension extension = viewModel.Extension;
         var notifications = ExtensionGuard.FindNotifications(viewModel) ?? ControlNotifications.GetNotifications(this);
-        Control? control = ExtensionGuard.Call(extension, notifications,
-            () => extension.TryCreateEditor(viewModel.Object, out Control? editor) ? editor : null);
+        Control? control = ExtensionGuard.Call(extension, notifications, () =>
+            extension.TryCreateEditor(viewModel.Object, out Control? editor) ? editor : null
+        );
         if (control is not null)
         {
             var cm = AppHelper.GetContextCommandManager?.Invoke();
@@ -32,12 +33,16 @@ public sealed class EditorHostView : ContentControl
         control ??= new TextBlock()
         {
             Text = $"""
-                       Error:
-                           {string.Format(MessageStrings.FailedToOpenFileWithExtension, ExtensionGuard.DisplayName(viewModel.Extension), viewModel.Object.Uri)}
+                   Error:
+                       {string.Format(
+                    MessageStrings.FailedToOpenFileWithExtension,
+                    ExtensionGuard.DisplayName(viewModel.Extension),
+                    viewModel.Object.Uri
+                )}
 
-                       Message:
-                           {MessageStrings.EditorContextAlreadyCreated}
-                    """
+                   Message:
+                       {MessageStrings.EditorContextAlreadyCreated}
+                """,
         };
 
         Content = control;

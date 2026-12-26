@@ -8,12 +8,16 @@ namespace Beutl.UnitTests.Engine.Html;
 [TestFixture]
 public sealed class HtmlFrameServiceTests
 {
-    private static HtmlPageRequest Request(int width = 8, int height = 8, float scale = 1f)
-        => new("folder", "index.html", width, height, scale);
+    private static HtmlPageRequest Request(int width = 8, int height = 8, float scale = 1f) =>
+        new("folder", "index.html", width, height, scale);
 
     private static Counter<HtmlFrame> Frame(
-        HtmlFrameService service, double seconds, string variables = "{}", HtmlPageRequest? request = null, long revision = 1)
-        => service.GetFrame(request ?? Request(), revision, seconds, 30, variables, CancellationToken.None);
+        HtmlFrameService service,
+        double seconds,
+        string variables = "{}",
+        HtmlPageRequest? request = null,
+        long revision = 1
+    ) => service.GetFrame(request ?? Request(), revision, seconds, 30, variables, CancellationToken.None);
 
     [Test]
     public void A_frame_is_drawn_once_and_then_served_from_the_cache()
@@ -49,17 +53,36 @@ public sealed class HtmlFrameServiceTests
         HtmlClipSet both = HtmlClipSet.Create(false, ["a", "b"]);
 
         Counter<HtmlFrame> whole = service.GetFrame(Request(), 1, 1, 30, "{}", clips: null, CancellationToken.None);
-        Counter<HtmlFrame> a = service.GetFrame(Request(), 1, 1, 30, "{}", HtmlClipSet.ForClip("a"), CancellationToken.None);
+        Counter<HtmlFrame> a = service.GetFrame(
+            Request(),
+            1,
+            1,
+            30,
+            "{}",
+            HtmlClipSet.ForClip("a"),
+            CancellationToken.None
+        );
         Counter<HtmlFrame> together = service.GetFrame(Request(), 1, 1, 30, "{}", both, CancellationToken.None);
         // The same parts, made another way, are the same frame.
-        Counter<HtmlFrame> togetherAgain = service.GetFrame(Request(), 1, 1, 30, "{}", HtmlClipSet.Create(false, ["b", "a"]), CancellationToken.None);
+        Counter<HtmlFrame> togetherAgain = service.GetFrame(
+            Request(),
+            1,
+            1,
+            30,
+            "{}",
+            HtmlClipSet.Create(false, ["b", "a"]),
+            CancellationToken.None
+        );
         // A clip id of one part is a set of one part.
         Counter<HtmlFrame> byIdentifier = service.GetFrame(Request(), 1, 1, 30, "{}", "a", CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(provider.Opened, Has.Count.EqualTo(1));
-            Assert.That(provider.RenderedParts.Select(r => r.Parts?.ToString()), Is.EqualTo(new[] { null, "a", "a+b" }));
+            Assert.That(
+                provider.RenderedParts.Select(r => r.Parts?.ToString()),
+                Is.EqualTo(new[] { null, "a", "a+b" })
+            );
             Assert.That(togetherAgain.Value, Is.SameAs(together.Value));
             Assert.That(byIdentifier.Value, Is.SameAs(a.Value));
             Assert.That(together.Value, Is.Not.SameAs(whole.Value));
@@ -95,13 +118,20 @@ public sealed class HtmlFrameServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(first!.ToDictionary(p => p.Key, p => p.Value.PaintOrder), Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }));
+            Assert.That(
+                first!.ToDictionary(p => p.Key, p => p.Value.PaintOrder),
+                Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 })
+            );
             Assert.That(sameTime, Is.SameAs(first));
             Assert.That(again, Is.SameAs(first));
             Assert.That(later, Is.Not.Null);
             Assert.That(other, Is.Not.Null);
             Assert.That(provider.PaintOrderTimes, Is.EqualTo(new[] { 0.5, 3, 3 }));
-            Assert.That(provider.Opened, Has.Count.EqualTo(1), "a page of the file was open already, whatever its scale");
+            Assert.That(
+                provider.Opened,
+                Has.Count.EqualTo(1),
+                "a page of the file was open already, whatever its scale"
+            );
         }
     }
 
@@ -109,8 +139,17 @@ public sealed class HtmlFrameServiceTests
     public void The_styles_of_the_clips_are_asked_for_only_by_a_question_that_wants_them_and_kept_for_the_ones_that_do_not()
     {
         var style = new HtmlClipStyle(
-            "multiply", "", 1, new Rect(0, 0, 10, 10), [], StackingContext: false, BackdropRoot: false, ShapedBox: false, DescendantBlend: false,
-            DescendantBackdrop: false);
+            "multiply",
+            "",
+            1,
+            new Rect(0, 0, 10, 10),
+            [],
+            StackingContext: false,
+            BackdropRoot: false,
+            ShapedBox: false,
+            DescendantBlend: false,
+            DescendantBackdrop: false
+        );
         var provider = new FakeHtmlPageProvider
         {
             Duration = 10,
@@ -121,9 +160,23 @@ public sealed class HtmlFrameServiceTests
 
         IReadOnlyDictionary<string, HtmlClipPaintInfo>? plain = Clips(service, Request(), 1, 1, "{}");
         // What was kept has no styles, so a question that wants them is asked again, and what answers it serves the ones that do not.
-        IReadOnlyDictionary<string, HtmlClipPaintInfo>? styled = Clips(service, Request(), 1, 1, "{}", includeStyles: true);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? styled = Clips(
+            service,
+            Request(),
+            1,
+            1,
+            "{}",
+            includeStyles: true
+        );
         IReadOnlyDictionary<string, HtmlClipPaintInfo>? plainAfter = Clips(service, Request(), 1, 1, "{}");
-        IReadOnlyDictionary<string, HtmlClipPaintInfo>? styledAgain = Clips(service, Request(), 1, 1, "{}", includeStyles: true);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? styledAgain = Clips(
+            service,
+            Request(),
+            1,
+            1,
+            "{}",
+            includeStyles: true
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -144,9 +197,10 @@ public sealed class HtmlFrameServiceTests
         {
             Duration = 10,
             SupportsClipSets = true,
-            PaintOrderAt = seconds => seconds < 2
-                ? new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }
-                : new Dictionary<string, int> { ["a"] = 2, ["b"] = 1 },
+            PaintOrderAt = seconds =>
+                seconds < 2
+                    ? new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }
+                    : new Dictionary<string, int> { ["a"] = 2, ["b"] = 1 },
         };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
@@ -156,11 +210,15 @@ public sealed class HtmlFrameServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(early!.ToDictionary(p => p.Key, p => p.Value.PaintOrder), Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }));
+            Assert.That(
+                early!.ToDictionary(p => p.Key, p => p.Value.PaintOrder),
+                Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 })
+            );
             Assert.That(
                 late!.ToDictionary(p => p.Key, p => p.Value.PaintOrder),
                 Is.EqualTo(new Dictionary<string, int> { ["a"] = 2, ["b"] = 1 }),
-                "the order at 3 s is not the one the page had at 1 s");
+                "the order at 3 s is not the one the page had at 1 s"
+            );
             Assert.That(earlyAgain, Is.SameAs(early));
             Assert.That(provider.PaintOrderTimes, Is.EqualTo(new[] { 1.0, 3.0 }));
         }
@@ -169,7 +227,12 @@ public sealed class HtmlFrameServiceTests
     [Test]
     public void A_time_past_the_end_of_the_page_is_the_end_of_it_and_one_answer()
     {
-        var provider = new FakeHtmlPageProvider { Duration = 2, SupportsClipSets = true, PaintOrder = new Dictionary<string, int> { ["a"] = 1 } };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 2,
+            SupportsClipSets = true,
+            PaintOrder = new Dictionary<string, int> { ["a"] = 1 },
+        };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         PaintOrder(service, Request(), 1, 2, 30, "{}", CancellationToken.None);
@@ -182,7 +245,12 @@ public sealed class HtmlFrameServiceTests
     [Test]
     public void The_orders_that_are_kept_are_few_and_the_one_used_longest_ago_is_asked_again()
     {
-        var provider = new FakeHtmlPageProvider { Duration = 100, SupportsClipSets = true, PaintOrder = new Dictionary<string, int> { ["a"] = 1 } };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 100,
+            SupportsClipSets = true,
+            PaintOrder = new Dictionary<string, int> { ["a"] = 1 },
+        };
         HtmlFrameService service = HtmlFrameService.For(provider);
         service.MaxPaintOrders = 3;
 
@@ -212,26 +280,64 @@ public sealed class HtmlFrameServiceTests
     [Test]
     public void A_page_that_cannot_say_how_it_paints_is_not_asked_again()
     {
-        var provider = new FakeHtmlPageProvider { Duration = 10, SupportsClipSets = true, PaintOrder = null };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 10,
+            SupportsClipSets = true,
+            PaintOrder = null,
+        };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        IReadOnlyDictionary<string, int>? first = PaintOrder(service, Request(), 1, 1, 30, "{}", CancellationToken.None);
-        IReadOnlyDictionary<string, int>? second = PaintOrder(service, Request(), 1, 2, 30, "{}", CancellationToken.None);
-        IReadOnlyDictionary<string, int>? otherVariables = PaintOrder(service, Request(), 1, 3, 30, "{\"n\":2}", CancellationToken.None);
+        IReadOnlyDictionary<string, int>? first = PaintOrder(
+            service,
+            Request(),
+            1,
+            1,
+            30,
+            "{}",
+            CancellationToken.None
+        );
+        IReadOnlyDictionary<string, int>? second = PaintOrder(
+            service,
+            Request(),
+            1,
+            2,
+            30,
+            "{}",
+            CancellationToken.None
+        );
+        IReadOnlyDictionary<string, int>? otherVariables = PaintOrder(
+            service,
+            Request(),
+            1,
+            3,
+            30,
+            "{\"n\":2}",
+            CancellationToken.None
+        );
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(first, Is.Null);
             Assert.That(second, Is.Null);
             Assert.That(otherVariables, Is.Null);
-            Assert.That(provider.PaintOrderQueries, Is.EqualTo(1), "it is the page that cannot say, at any time and with any variables");
+            Assert.That(
+                provider.PaintOrderQueries,
+                Is.EqualTo(1),
+                "it is the page that cannot say, at any time and with any variables"
+            );
         }
     }
 
     [Test]
     public void The_order_of_another_state_of_the_file_is_asked_again()
     {
-        var provider = new FakeHtmlPageProvider { Duration = 10, SupportsClipSets = true, PaintOrder = new Dictionary<string, int> { ["a"] = 1 } };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 10,
+            SupportsClipSets = true,
+            PaintOrder = new Dictionary<string, int> { ["a"] = 1 },
+        };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         PaintOrder(service, Request(), 1, 1, 30, "{}", CancellationToken.None);
@@ -329,7 +435,13 @@ public sealed class HtmlFrameServiceTests
     private const string Three = "{\"seconds\":3}";
     private const string Eight = "{\"seconds\":8}";
 
-    private static double? LengthOf(string? variables) => variables switch { Three => 3, Eight => 8, _ => 20 };
+    private static double? LengthOf(string? variables) =>
+        variables switch
+        {
+            Three => 3,
+            Eight => 8,
+            _ => 20,
+        };
 
     [Test]
     public void A_page_that_takes_its_length_from_a_variable_says_it_again_when_new_values_load_it()
@@ -349,7 +461,11 @@ public sealed class HtmlFrameServiceTests
         {
             Assert.That(threeKnown, Is.True);
             Assert.That(three, Is.EqualTo(3));
-            Assert.That(eightBefore, Is.False, "The length for other values is not known until the page has been drawn with them.");
+            Assert.That(
+                eightBefore,
+                Is.False,
+                "The length for other values is not known until the page has been drawn with them."
+            );
             Assert.That(eightKnown, Is.True);
             Assert.That(eight, Is.EqualTo(8));
             Assert.That(threeStill, Is.True);
@@ -454,7 +570,11 @@ public sealed class HtmlFrameServiceTests
         {
             Assert.That(provider.ClipQueries.Select(q => q.Seconds), Is.EqualTo(new[] { 3.0 }).Within(1e-9));
             Assert.That(provider.Renders.Select(r => r.Seconds).Last(), Is.EqualTo(3.0).Within(1e-9));
-            Assert.That(provider.Opened, Has.Count.EqualTo(2), "The question opened no page; the frame at the other density did.");
+            Assert.That(
+                provider.Opened,
+                Has.Count.EqualTo(2),
+                "The question opened no page; the frame at the other density did."
+            );
         }
     }
 
@@ -481,7 +601,11 @@ public sealed class HtmlFrameServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(provider.Opened, Has.Count.EqualTo(opened), "The page that was closed was not opened for an answer that is kept.");
+            Assert.That(
+                provider.Opened,
+                Has.Count.EqualTo(opened),
+                "The page that was closed was not opened for an answer that is kept."
+            );
             Assert.That(provider.ClipQueries.Select(q => q.Seconds), Is.EqualTo(new[] { 3.0 }).Within(1e-9));
         }
     }
@@ -517,14 +641,23 @@ public sealed class HtmlFrameServiceTests
     [Test]
     public void A_frame_over_a_backdrop_with_new_values_learns_the_length_for_them()
     {
-        var provider = new FakeHtmlPageProvider { DurationOf = LengthOf, SupportsClipSets = true, SupportsBackdrop = true };
+        var provider = new FakeHtmlPageProvider
+        {
+            DurationOf = LengthOf,
+            SupportsClipSets = true,
+            SupportsBackdrop = true,
+        };
         HtmlFrameService service = HtmlFrameService.For(provider);
         Frame(service, 0, Three).Release();
         using var backdrop = new Bitmap(8, 8, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
 
-        service.GetFrameOver(Request(), 1, 0, 30, Eight, HtmlClipSet.ForClip("a"), backdrop, CancellationToken.None).Release();
+        service
+            .GetFrameOver(Request(), 1, 0, 30, Eight, HtmlClipSet.ForClip("a"), backdrop, CancellationToken.None)
+            .Release();
         bool known = service.TryGetKnownDuration("folder", "index.html", Eight, out double seconds);
-        service.GetFrameOver(Request(), 1, 20, 30, Eight, HtmlClipSet.ForClip("a"), backdrop, CancellationToken.None).Release();
+        service
+            .GetFrameOver(Request(), 1, 20, 30, Eight, HtmlClipSet.ForClip("a"), backdrop, CancellationToken.None)
+            .Release();
 
         using (Assert.EnterMultipleScope())
         {
@@ -572,7 +705,12 @@ public sealed class HtmlFrameServiceTests
         }
 
         // The first three filled it, the fourth let them go, and the last two are kept.
-        bool[] known = [.. Enumerable.Range(1, 5).Select(n => service.TryGetKnownDuration("folder", "index.html", "{\"n\":" + n + "}", out _))];
+        bool[] known =
+        [
+            .. Enumerable
+                .Range(1, 5)
+                .Select(n => service.TryGetKnownDuration("folder", "index.html", "{\"n\":" + n + "}", out _)),
+        ];
 
         Assert.That(known, Is.EqualTo(new[] { false, false, false, true, true }));
     }
@@ -706,14 +844,17 @@ public sealed class HtmlFrameServiceTests
         opened.Release();
     }
 
-    [TestCase(HtmlPageFailure.RendererMissing, TestName = "A_browser_that_is_not_installed_is_asked_again_by_the_next_frame")]
-    [TestCase(HtmlPageFailure.RendererInstalling, TestName = "A_browser_that_is_being_downloaded_is_asked_again_by_the_next_frame")]
+    [TestCase(
+        HtmlPageFailure.RendererMissing,
+        TestName = "A_browser_that_is_not_installed_is_asked_again_by_the_next_frame"
+    )]
+    [TestCase(
+        HtmlPageFailure.RendererInstalling,
+        TestName = "A_browser_that_is_being_downloaded_is_asked_again_by_the_next_frame"
+    )]
     public void A_browser_that_is_not_there_yet_is_asked_again_by_the_next_frame(HtmlPageFailure kind)
     {
-        var provider = new FakeHtmlPageProvider
-        {
-            OpenFailure = _ => new HtmlPageException("No browser.", kind),
-        };
+        var provider = new FakeHtmlPageProvider { OpenFailure = _ => new HtmlPageException("No browser.", kind) };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         HtmlPageException? first = Assert.Throws<HtmlPageException>(() => Frame(service, 0));
@@ -802,7 +943,13 @@ public sealed class HtmlFrameServiceTests
             Draw = (request, seconds, _) =>
             {
                 Thread.Sleep(2);
-                return new Bitmap(request.Width, request.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                return new Bitmap(
+                    request.Width,
+                    request.Height,
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Premul,
+                    BitmapColorSpace.Srgb
+                );
             },
         };
         HtmlFrameService service = HtmlFrameService.For(provider);
@@ -818,7 +965,9 @@ public sealed class HtmlFrameServiceTests
 
         try
         {
-            Parallel.For(0, 120, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => Frame(service, 1 + (i % 40)).Release());
+            Parallel.For(0, 120, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+                Frame(service, 1 + (i % 40)).Release()
+            );
         }
         finally
         {
@@ -850,8 +999,13 @@ public sealed class HtmlFrameServiceTests
     }
 
     private static IReadOnlyDictionary<string, HtmlClipPaintInfo>? Clips(
-        HtmlFrameService service, HtmlPageRequest request, long revision, double seconds, string variablesJson, bool includeStyles = false)
-        => service.GetClips(request, revision, seconds, 30, variablesJson, includeStyles, CancellationToken.None);
+        HtmlFrameService service,
+        HtmlPageRequest request,
+        long revision,
+        double seconds,
+        string variablesJson,
+        bool includeStyles = false
+    ) => service.GetClips(request, revision, seconds, 30, variablesJson, includeStyles, CancellationToken.None);
 
     // The ranks of the clips, as the planner reads them, from what the page says of them.
     private static IReadOnlyDictionary<string, int>? PaintOrder(
@@ -861,10 +1015,22 @@ public sealed class HtmlFrameServiceTests
         double seconds,
         double frameRate,
         string variablesJson,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips = service.GetClips(
-            request, revision, seconds, frameRate, variablesJson, includeStyles: false, cancellationToken);
-        return clips?.ToDictionary(static pair => pair.Key, static pair => pair.Value.PaintOrder, StringComparer.Ordinal);
+            request,
+            revision,
+            seconds,
+            frameRate,
+            variablesJson,
+            includeStyles: false,
+            cancellationToken
+        );
+        return clips?.ToDictionary(
+            static pair => pair.Key,
+            static pair => pair.Value.PaintOrder,
+            StringComparer.Ordinal
+        );
     }
 }

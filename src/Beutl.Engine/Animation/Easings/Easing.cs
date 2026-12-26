@@ -28,8 +28,7 @@ public abstract class Easing
     /// <summary>
     /// Whether <paramref name="other"/> is an easing of the same type with the same parameters.
     /// </summary>
-    public virtual bool ValuesEqual(Easing? other)
-        => other is not null && other.GetType() == GetType();
+    public virtual bool ValuesEqual(Easing? other) => other is not null && other.GetType() == GetType();
 
     /// <summary>The names of the easing's editable float parameters, in editor order.</summary>
     [JsonIgnore]
@@ -73,14 +72,17 @@ public abstract class Easing
         var values = new List<(string Name, float Value)>();
         foreach (string name in ParameterNames)
         {
-            if (!source.TryGetPropertyValue(name, out JsonNode? node)) continue;
-            if (!TryReadNumber(node, out float value) || !float.IsFinite(value)) return false;
+            if (!source.TryGetPropertyValue(name, out JsonNode? node))
+                continue;
+            if (!TryReadNumber(node, out float value) || !float.IsFinite(value))
+                return false;
             values.Add((name, value));
         }
 
         foreach ((string name, float value) in values)
         {
-            if (!TrySetParameter(name, value)) return false;
+            if (!TrySetParameter(name, value))
+                return false;
         }
 
         return true;
@@ -90,12 +92,33 @@ public abstract class Easing
     internal static bool TryReadNumber(JsonNode? node, out float result)
     {
         result = default;
-        if (node is not System.Text.Json.Nodes.JsonValue value) return false;
-        if (value.TryGetValue(out float asFloat)) { result = asFloat; return true; }
-        if (value.TryGetValue(out double asDouble)) { result = (float)asDouble; return true; }
-        if (value.TryGetValue(out decimal asDecimal)) { result = (float)asDecimal; return true; }
-        if (value.TryGetValue(out int asInt)) { result = asInt; return true; }
-        if (value.TryGetValue(out long asLong)) { result = asLong; return true; }
+        if (node is not System.Text.Json.Nodes.JsonValue value)
+            return false;
+        if (value.TryGetValue(out float asFloat))
+        {
+            result = asFloat;
+            return true;
+        }
+        if (value.TryGetValue(out double asDouble))
+        {
+            result = (float)asDouble;
+            return true;
+        }
+        if (value.TryGetValue(out decimal asDecimal))
+        {
+            result = (float)asDecimal;
+            return true;
+        }
+        if (value.TryGetValue(out int asInt))
+        {
+            result = asInt;
+            return true;
+        }
+        if (value.TryGetValue(out long asLong))
+        {
+            result = asLong;
+            return true;
+        }
         return false;
     }
 

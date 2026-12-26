@@ -28,16 +28,17 @@ public sealed class CrossNodeShaderFusionTests
         Assert.Multiple(() =>
         {
             Assert.That(compiled.ExecutionPlan.Islands, Has.Length.EqualTo(1));
-            Assert.That(run.StageFragmentIndices.Select(index => compiled.Graph.Fragments[index].Kind), Is.EqualTo(new[]
-            {
-                RenderFragmentKind.Shader,
-                RenderFragmentKind.Opacity,
-                RenderFragmentKind.Shader,
-            }));
+            Assert.That(
+                run.StageFragmentIndices.Select(index => compiled.Graph.Fragments[index].Kind),
+                Is.EqualTo(new[] { RenderFragmentKind.Shader, RenderFragmentKind.Opacity, RenderFragmentKind.Shader })
+            );
             Assert.That(run.Program.StageCount, Is.EqualTo(3));
             Assert.That(run.IsFused, Is.True);
-            Assert.That(run.GetOutput(compiled.Graph).CanBeUsedAsValueInput, Is.True,
-                "The typed opacity descriptor must preserve value-input eligibility.");
+            Assert.That(
+                run.GetOutput(compiled.Graph).CanBeUsedAsValueInput,
+                Is.True,
+                "The typed opacity descriptor must preserve value-input eligibility."
+            );
             Assert.That(run.GetInput(compiled.Graph).Kind, Is.EqualTo(RenderFragmentKind.MaterializedInput));
         });
 
@@ -56,33 +57,48 @@ public sealed class CrossNodeShaderFusionTests
         using CompiledRenderRequest enabled = CompilePrimaryChain(FusionMode.Enabled);
         using CompiledRenderRequest disabled = CompilePrimaryChain(FusionMode.Disabled);
 
-        RenderFragmentReference[] enabledStages = enabled.ExecutionPlan.ShaderRuns
-            .SelectMany(run => run.StageFragmentIndices.Select(index => enabled.Graph.Fragments[index]))
+        RenderFragmentReference[] enabledStages = enabled
+            .ExecutionPlan.ShaderRuns.SelectMany(run =>
+                run.StageFragmentIndices.Select(index => enabled.Graph.Fragments[index])
+            )
             .ToArray();
-        RenderFragmentReference[] disabledStages = disabled.ExecutionPlan.ShaderRuns
-            .SelectMany(run => run.StageFragmentIndices.Select(index => disabled.Graph.Fragments[index]))
+        RenderFragmentReference[] disabledStages = disabled
+            .ExecutionPlan.ShaderRuns.SelectMany(run =>
+                run.StageFragmentIndices.Select(index => disabled.Graph.Fragments[index])
+            )
             .ToArray();
-        ShaderDescription[] enabledDescriptions = enabled.ExecutionPlan.ShaderRuns
-            .SelectMany(run => Enumerable.Range(0, run.StageFragmentIndices.Length)
-                .Select(index => run.GetDescription(enabled.Graph, index)))
+        ShaderDescription[] enabledDescriptions = enabled
+            .ExecutionPlan.ShaderRuns.SelectMany(run =>
+                Enumerable
+                    .Range(0, run.StageFragmentIndices.Length)
+                    .Select(index => run.GetDescription(enabled.Graph, index))
+            )
             .ToArray();
-        ShaderDescription[] disabledDescriptions = disabled.ExecutionPlan.ShaderRuns
-            .SelectMany(run => Enumerable.Range(0, run.StageFragmentIndices.Length)
-                .Select(index => run.GetDescription(disabled.Graph, index)))
+        ShaderDescription[] disabledDescriptions = disabled
+            .ExecutionPlan.ShaderRuns.SelectMany(run =>
+                Enumerable
+                    .Range(0, run.StageFragmentIndices.Length)
+                    .Select(index => run.GetDescription(disabled.Graph, index))
+            )
             .ToArray();
 
         Assert.Multiple(() =>
         {
-            Assert.That(enabled.Request.Options.PlanIdentity,
-                Is.Not.EqualTo(disabled.Request.Options.PlanIdentity));
+            Assert.That(enabled.Request.Options.PlanIdentity, Is.Not.EqualTo(disabled.Request.Options.PlanIdentity));
             Assert.That(enabled.ExecutionPlan.ShaderRuns.Count(), Is.EqualTo(1));
             Assert.That(disabled.ExecutionPlan.ShaderRuns.Count(), Is.EqualTo(3));
-            Assert.That(disabled.ExecutionPlan.ShaderRuns.Select(static run => run.StageFragmentIndices.Length),
-                Is.EqualTo(new[] { 1, 1, 1 }));
-            Assert.That(disabledStages.Select(static stage => stage.Kind),
-                Is.EqualTo(enabledStages.Select(static stage => stage.Kind)));
-            Assert.That(disabledDescriptions.Select(static stage => stage.Source.Text),
-                Is.EqualTo(enabledDescriptions.Select(static stage => stage.Source.Text)));
+            Assert.That(
+                disabled.ExecutionPlan.ShaderRuns.Select(static run => run.StageFragmentIndices.Length),
+                Is.EqualTo(new[] { 1, 1, 1 })
+            );
+            Assert.That(
+                disabledStages.Select(static stage => stage.Kind),
+                Is.EqualTo(enabledStages.Select(static stage => stage.Kind))
+            );
+            Assert.That(
+                disabledDescriptions.Select(static stage => stage.Source.Text),
+                Is.EqualTo(enabledDescriptions.Select(static stage => stage.Source.Text))
+            );
         });
     }
 
@@ -90,7 +106,8 @@ public sealed class CrossNodeShaderFusionTests
     [TestCase(2f, 1f)]
     public void FiniteOutOfRangeOpacity_NormalizesBeforePlanningAndMatchesUnfusedExecution(
         float authoredOpacity,
-        float expectedOpacity)
+        float expectedOpacity
+    )
     {
         var targetFactory = new CpuRenderTargetFactory();
         using var source = new CpuRenderTarget((int)s_bounds.Width, (int)s_bounds.Height);
@@ -111,22 +128,33 @@ public sealed class CrossNodeShaderFusionTests
         Assert.That(expectedRaster.Bitmap, Is.Not.Null);
         RgbaMaximumError fusionParity = ImageMetrics.MaximumAbsoluteErrorPerChannel(
             disabledRaster.Bitmap!,
-            enabledRaster.Bitmap!);
+            enabledRaster.Bitmap!
+        );
         RgbaMaximumError normalizedParity = ImageMetrics.MaximumAbsoluteErrorPerChannel(
             expectedRaster.Bitmap!,
-            enabledRaster.Bitmap!);
+            enabledRaster.Bitmap!
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(enabled.LastExecutionStatistics.ShaderStageExecutions, Is.EqualTo(3));
-            Assert.That(enabled.LastExecutionStatistics.FusedShaderRunExecutions, Is.EqualTo(1),
-                "The normalized opacity must remain eligible for its adjacent shader run.");
+            Assert.That(
+                enabled.LastExecutionStatistics.FusedShaderRunExecutions,
+                Is.EqualTo(1),
+                "The normalized opacity must remain eligible for its adjacent shader run."
+            );
             Assert.That(disabled.LastExecutionStatistics.ShaderStageExecutions, Is.EqualTo(3));
             Assert.That(disabled.LastExecutionStatistics.FusedShaderRunExecutions, Is.Zero);
-            Assert.That(normalizedParity.Maximum, Is.Zero,
-                "Recording must make an out-of-range opacity identical to its clamped value.");
-            Assert.That(fusionParity.Maximum, Is.LessThanOrEqualTo(0.003),
-                "FusionMode must not change finite out-of-range opacity semantics.");
+            Assert.That(
+                normalizedParity.Maximum,
+                Is.Zero,
+                "Recording must make an out-of-range opacity identical to its clamped value."
+            );
+            Assert.That(
+                fusionParity.Maximum,
+                Is.LessThanOrEqualTo(0.003),
+                "FusionMode must not change finite out-of-range opacity semantics."
+            );
         });
     }
 
@@ -135,13 +163,17 @@ public sealed class CrossNodeShaderFusionTests
     {
         int stageCount = SkslBackendBudgetResolver.Portable.MaxStages + 1;
         using var node = new LongShaderChainNode(stageCount, bindLastStage: true);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = FusionMode.Enabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = FusionMode.Enabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
         using var destination = new CpuRenderTarget(24, 16);
         using var canvas = new ImmediateCanvas(destination, RenderIntent.Preview, logicalSize: new Size(24, 16));
 
@@ -165,25 +197,34 @@ public sealed class CrossNodeShaderFusionTests
         {
             int stageCount = SkslBackendBudgetResolver.Portable.MaxStages + 1;
             using var node = new LongShaderChainNode(stageCount);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-                FusionMode = FusionMode.Enabled,
-                Purpose = RenderRequestPurpose.Frame,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                    FusionMode = FusionMode.Enabled,
+                    Purpose = RenderRequestPurpose.Frame,
+                }
+            );
             using var cpuDestination = new CpuRenderTarget(24, 16);
-            using var cpuCanvas = new ImmediateCanvas(cpuDestination, RenderIntent.Preview, logicalSize: new Size(24, 16));
+            using var cpuCanvas = new ImmediateCanvas(
+                cpuDestination,
+                RenderIntent.Preview,
+                logicalSize: new Size(24, 16)
+            );
             using RenderTarget gpuDestination = RenderTarget.Create(24, 16)
                 ?? throw new InvalidOperationException("Could not create the GPU fusion-test surface.");
-            using var gpuCanvas = new ImmediateCanvas(gpuDestination, RenderIntent.Preview, logicalSize: new Size(24, 16));
+            using var gpuCanvas = new ImmediateCanvas(
+                gpuDestination,
+                RenderIntent.Preview,
+                logicalSize: new Size(24, 16)
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(cpuDestination.Value.Context, Is.Null);
-                Assert.That(
-                    gpuDestination.Value.Context?.Backend,
-                    Is.AnyOf(GRBackend.Vulkan, GRBackend.Metal));
+                Assert.That(gpuDestination.Value.Context?.Backend, Is.AnyOf(GRBackend.Vulkan, GRBackend.Metal));
             });
 
             renderer.Render(cpuCanvas);
@@ -219,11 +260,13 @@ public sealed class CrossNodeShaderFusionTests
             using var firstCanvas = new ImmediateCanvas(
                 firstDestination,
                 RenderIntent.Preview,
-                logicalSize: new Size(24, 16));
+                logicalSize: new Size(24, 16)
+            );
             using var secondCanvas = new ImmediateCanvas(
                 secondDestination,
                 RenderIntent.Preview,
-                logicalSize: new Size(24, 16));
+                logicalSize: new Size(24, 16)
+            );
             using var source = new CpuRenderTarget((int)s_bounds.Width, (int)s_bounds.Height);
             source.Value.Canvas.Clear(new SKColor(48, 112, 216, 176));
             using var node = new PrimaryChainNode(source, s_bounds);
@@ -240,10 +283,14 @@ public sealed class CrossNodeShaderFusionTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(firstDestination.Value.Context?.Backend,
-                    Is.EqualTo(secondDestination.Value.Context?.Backend));
-                Assert.That(firstDestination.Value.Context?.Handle,
-                    Is.Not.EqualTo(secondDestination.Value.Context?.Handle));
+                Assert.That(
+                    firstDestination.Value.Context?.Backend,
+                    Is.EqualTo(secondDestination.Value.Context?.Backend)
+                );
+                Assert.That(
+                    firstDestination.Value.Context?.Handle,
+                    Is.Not.EqualTo(secondDestination.Value.Context?.Handle)
+                );
                 Assert.That(firstCold.Creations, Is.EqualTo(1));
                 Assert.That(firstCold.Hits, Is.Zero);
                 Assert.That(firstCold.RetainedPrograms, Is.EqualTo(1));
@@ -253,8 +300,11 @@ public sealed class CrossNodeShaderFusionTests
                 Assert.That(secondCold.Creations, Is.EqualTo(2));
                 Assert.That(secondCold.Hits, Is.EqualTo(1));
                 Assert.That(secondCold.Evictions, Is.EqualTo(1));
-                Assert.That(secondCold.RetainedPrograms, Is.EqualTo(1),
-                    "switching contexts must eagerly discharge the old context's program");
+                Assert.That(
+                    secondCold.RetainedPrograms,
+                    Is.EqualTo(1),
+                    "switching contexts must eagerly discharge the old context's program"
+                );
                 Assert.That(secondWarm.Creations, Is.EqualTo(2));
                 Assert.That(secondWarm.Hits, Is.EqualTo(2));
                 Assert.That(secondWarm.Evictions, Is.EqualTo(1));
@@ -281,7 +331,7 @@ public sealed class CrossNodeShaderFusionTests
                 Intent = RenderIntent.Delivery,
                 TargetDomain = new Rect(0, 0, 24, 16),
                 CacheOptions = RenderCacheOptions.Disabled,
-                FusionMode = FusionMode.Enabled
+                FusionMode = FusionMode.Enabled,
             };
             using var peer = new RenderNodeRenderer(node, request);
             using var empty = new ContainerRenderNode();
@@ -301,18 +351,20 @@ public sealed class CrossNodeShaderFusionTests
     [Test]
     public void PublishedIntermediateFanOut_IsAnExplicitDeterministicBoundary()
     {
-        using CompiledRenderRequest compiled = CompilePrimaryChain(
-            FusionMode.Enabled,
-            publishFirstShader: true);
+        using CompiledRenderRequest compiled = CompilePrimaryChain(FusionMode.Enabled, publishFirstShader: true);
 
         CompiledShaderRun[] runs = compiled.ExecutionPlan.ShaderRuns.ToArray();
         Assert.Multiple(() =>
         {
             Assert.That(runs, Has.Length.EqualTo(2));
-            Assert.That(runs[0].StageFragmentIndices.Select(index => compiled.Graph.Fragments[index].Kind),
-                Is.EqualTo(new[] { RenderFragmentKind.Shader }));
-            Assert.That(runs[1].StageFragmentIndices.Select(index => compiled.Graph.Fragments[index].Kind),
-                Is.EqualTo(new[] { RenderFragmentKind.Opacity, RenderFragmentKind.Shader }));
+            Assert.That(
+                runs[0].StageFragmentIndices.Select(index => compiled.Graph.Fragments[index].Kind),
+                Is.EqualTo(new[] { RenderFragmentKind.Shader })
+            );
+            Assert.That(
+                runs[1].StageFragmentIndices.Select(index => compiled.Graph.Fragments[index].Kind),
+                Is.EqualTo(new[] { RenderFragmentKind.Opacity, RenderFragmentKind.Shader })
+            );
             Assert.That(runs[1].GetInput(compiled.Graph), Is.SameAs(runs[0].GetOutput(compiled.Graph)));
         });
     }
@@ -325,15 +377,16 @@ public sealed class CrossNodeShaderFusionTests
             RenderFragmentKind.MaterializedInput,
             s_bounds,
             EffectiveScale.At(1),
-            payload: null);
-        ShaderDescription description = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return color; }");
+            payload: null
+        );
+        ShaderDescription description = ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }");
         RenderFragmentReference unpublished = Fragment(
             RenderFragmentKind.Shader,
             s_bounds,
             EffectiveScale.At(1),
             new ShaderRenderFragmentPayload(description),
-            source);
+            source
+        );
         RecordedRenderGraph graph = BuildGraph(requestId, [source, unpublished], [source]);
 
         ExecutionIslandPlan plan = new ExecutionIslandPlanner().Plan(
@@ -341,7 +394,8 @@ public sealed class CrossNodeShaderFusionTests
             RenderRequestCompiler.ResolveRoots(graph),
             new RenderCacheResolution([]),
             FusionMode.Enabled,
-            SkslBackendBudget.Unlimited);
+            SkslBackendBudget.Unlimited
+        );
 
         Assert.Multiple(() =>
         {
@@ -370,10 +424,12 @@ public sealed class CrossNodeShaderFusionTests
             Assert.That(warmedRaster.Bitmap, Is.Not.Null);
             RgbaMaximumError parity = ImageMetrics.MaximumAbsoluteErrorPerChannel(
                 disabledRaster.Bitmap!,
-                enabledRaster.Bitmap!);
+                enabledRaster.Bitmap!
+            );
             RgbaMaximumError warmedParity = ImageMetrics.MaximumAbsoluteErrorPerChannel(
                 enabledRaster.Bitmap!,
-                warmedRaster.Bitmap!);
+                warmedRaster.Bitmap!
+            );
             double ssim = ImageMetrics.Ssim(disabledRaster.Bitmap!, enabledRaster.Bitmap!);
             double energy = FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(enabledRaster.Bitmap!);
 
@@ -405,7 +461,11 @@ public sealed class CrossNodeShaderFusionTests
                 Assert.That(disabled.StructuralPlanCacheStatistics.Compilations, Is.EqualTo(1));
                 Assert.That(disabled.StructuralPlanCacheStatistics.Misses, Is.EqualTo(1));
                 Assert.That(disabled.StructuralPlanCacheStatistics.Hits, Is.Zero);
-                Assert.That(node.ProcessCounts, Is.EqualTo(new[] { 3, 3, 3 }), "Every stage records for every request.");
+                Assert.That(
+                    node.ProcessCounts,
+                    Is.EqualTo(new[] { 3, 3, 3 }),
+                    "Every stage records for every request."
+                );
             });
         });
     }
@@ -417,17 +477,12 @@ public sealed class CrossNodeShaderFusionTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using var directNode = new VectorTerminalShaderNode(publishTwice: false);
-            using var direct = CreateRenderer(
-                directNode,
-                FusionMode.Enabled);
+            using var direct = CreateRenderer(directNode, FusionMode.Enabled);
             using RenderNodeRasterization directRaster = direct.Rasterize();
 
             using var cachedNode = new VectorTerminalShaderNode(publishTwice: false);
             cachedNode.Cache.RecordStableRequests();
-            using var cached = CreateRenderer(
-                cachedNode,
-                FusionMode.Enabled,
-                useRenderCache: true);
+            using var cached = CreateRenderer(cachedNode, FusionMode.Enabled, useRenderCache: true);
             using RenderNodeRasterization missRaster = cached.Rasterize();
             RenderExecutionStatistics missStatistics = cached.LastExecutionStatistics;
             using RenderNodeRasterization hitRaster = cached.Rasterize();
@@ -437,20 +492,28 @@ public sealed class CrossNodeShaderFusionTests
             Assert.That(hitRaster.Bitmap, Is.Not.Null);
             RgbaMaximumError missParity = ImageMetrics.MaximumAbsoluteErrorPerChannel(
                 directRaster.Bitmap!,
-                missRaster.Bitmap!);
+                missRaster.Bitmap!
+            );
             RgbaMaximumError hitParity = ImageMetrics.MaximumAbsoluteErrorPerChannel(
                 directRaster.Bitmap!,
-                hitRaster.Bitmap!);
+                hitRaster.Bitmap!
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(directNode.OutputScale.IsUnbounded, Is.True);
                 Assert.That(direct.LastExecutionStatistics.ShaderRunExecutions, Is.EqualTo(1));
-                Assert.That(direct.LastExecutionStatistics.IntermediateTargetAcquisitions, Is.EqualTo(1),
-                    "Only the vector coverage input should materialize; the terminal Shader writes the root target.");
+                Assert.That(
+                    direct.LastExecutionStatistics.IntermediateTargetAcquisitions,
+                    Is.EqualTo(1),
+                    "Only the vector coverage input should materialize; the terminal Shader writes the root target."
+                );
                 Assert.That(cachedNode.Cache.IsCached, Is.True);
-                Assert.That(missStatistics.IntermediateTargetAcquisitions, Is.GreaterThan(1),
-                    "A selected cache capture must force a materialized terminal Shader value.");
+                Assert.That(
+                    missStatistics.IntermediateTargetAcquisitions,
+                    Is.GreaterThan(1),
+                    "A selected cache capture must force a materialized terminal Shader value."
+                );
                 Assert.That(missParity.Maximum, Is.LessThanOrEqualTo(0.02));
                 Assert.That(hitParity.Maximum, Is.LessThanOrEqualTo(0.02));
             });
@@ -473,8 +536,11 @@ public sealed class CrossNodeShaderFusionTests
                 Assert.That(result.Bitmap, Is.Not.Null);
                 Assert.That(node.OutputScale.IsUnbounded, Is.True);
                 Assert.That(renderer.LastExecutionStatistics.ShaderRunExecutions, Is.EqualTo(1));
-                Assert.That(renderer.LastExecutionStatistics.IntermediateTargetAcquisitions, Is.EqualTo(2),
-                    "Fan-out must materialize both the vector input and terminal Shader output exactly once.");
+                Assert.That(
+                    renderer.LastExecutionStatistics.IntermediateTargetAcquisitions,
+                    Is.EqualTo(2),
+                    "Fan-out must materialize both the vector input and terminal Shader output exactly once."
+                );
             });
         });
     }
@@ -495,25 +561,25 @@ public sealed class CrossNodeShaderFusionTests
             using Bitmap directBitmap = RenderWithDestinationTranslation(direct, 2, 1);
             using Bitmap cachedBitmap = RenderWithDestinationTranslation(cached, 2, 1);
             using Bitmap background = CreateActiveDestinationBackground();
-            RgbaMaximumError parity = ImageMetrics.MaximumAbsoluteErrorPerChannel(
-                directBitmap,
-                cachedBitmap);
-            RgbaMaximumError directChange = ImageMetrics.MaximumAbsoluteErrorPerChannel(
-                directBitmap,
-                background);
-            RgbaMaximumError cachedChange = ImageMetrics.MaximumAbsoluteErrorPerChannel(
-                cachedBitmap,
-                background);
+            RgbaMaximumError parity = ImageMetrics.MaximumAbsoluteErrorPerChannel(directBitmap, cachedBitmap);
+            RgbaMaximumError directChange = ImageMetrics.MaximumAbsoluteErrorPerChannel(directBitmap, background);
+            RgbaMaximumError cachedChange = ImageMetrics.MaximumAbsoluteErrorPerChannel(cachedBitmap, background);
 
             Assert.Multiple(() =>
             {
                 Assert.That(direct.LastExecutionStatistics.IntermediateTargetAcquisitions, Is.Zero);
                 Assert.That(cached.LastExecutionStatistics.IntermediateTargetAcquisitions, Is.GreaterThan(0));
                 Assert.That(cachedNode.Cache.IsCached, Is.True);
-                Assert.That(directChange.Maximum, Is.GreaterThan(0.02),
-                    "The terminal direct draw must modify the cleared destination.");
-                Assert.That(cachedChange.Maximum, Is.GreaterThan(0.02),
-                    "The cache-materialized terminal draw must modify the cleared destination.");
+                Assert.That(
+                    directChange.Maximum,
+                    Is.GreaterThan(0.02),
+                    "The terminal direct draw must modify the cleared destination."
+                );
+                Assert.That(
+                    cachedChange.Maximum,
+                    Is.GreaterThan(0.02),
+                    "The cache-materialized terminal draw must modify the cleared destination."
+                );
                 Assert.That(parity.Maximum, Is.LessThanOrEqualTo(0.02));
             });
         });
@@ -534,14 +600,15 @@ public sealed class CrossNodeShaderFusionTests
 
             using Bitmap directBitmap = RenderWithDestinationTranslation(direct, 2.25f, 1.5f);
             using Bitmap cachedBitmap = RenderWithDestinationTranslation(cached, 2.25f, 1.5f);
-            RgbaMaximumError parity = ImageMetrics.MaximumAbsoluteErrorPerChannel(
-                directBitmap,
-                cachedBitmap);
+            RgbaMaximumError parity = ImageMetrics.MaximumAbsoluteErrorPerChannel(directBitmap, cachedBitmap);
 
             Assert.Multiple(() =>
             {
-                Assert.That(direct.LastExecutionStatistics.IntermediateTargetAcquisitions, Is.GreaterThan(0),
-                    "A fractional device origin must disable the terminal direct draw.");
+                Assert.That(
+                    direct.LastExecutionStatistics.IntermediateTargetAcquisitions,
+                    Is.GreaterThan(0),
+                    "A fractional device origin must disable the terminal direct draw."
+                );
                 Assert.That(cached.LastExecutionStatistics.IntermediateTargetAcquisitions, Is.GreaterThan(0));
                 Assert.That(parity.Maximum, Is.LessThanOrEqualTo(0.02));
             });
@@ -551,32 +618,47 @@ public sealed class CrossNodeShaderFusionTests
     private static RenderNodeRenderer CreateRenderer(
         RenderNode node,
         FusionMode fusionMode,
-        bool useRenderCache = false)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = new Beutl.Graphics.Rendering.Cache.RenderCacheOptions(useRenderCache, Beutl.Graphics.Rendering.Cache.RenderCacheRules.Default),
-            FusionMode = fusionMode,
-            Purpose = RenderRequestPurpose.Frame,
-        }, targetFactory: null, programCaches: RenderProgramCaches.Create());
+        bool useRenderCache = false
+    ) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = new Beutl.Graphics.Rendering.Cache.RenderCacheOptions(
+                    useRenderCache,
+                    Beutl.Graphics.Rendering.Cache.RenderCacheRules.Default
+                ),
+                FusionMode = fusionMode,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            targetFactory: null,
+            programCaches: RenderProgramCaches.Create()
+        );
 
     private static RenderNodeRenderer CreateCpuRenderer(
         RenderNode node,
         FusionMode fusionMode,
-        IRenderTargetFactory targetFactory)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = fusionMode,
-            Purpose = RenderRequestPurpose.Frame,
-        }, targetFactory, RenderProgramCaches.Create());
+        IRenderTargetFactory targetFactory
+    ) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = fusionMode,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            targetFactory,
+            RenderProgramCaches.Create()
+        );
 
     private static Bitmap CreateActiveDestinationBackground()
     {
@@ -586,10 +668,7 @@ public sealed class CrossNodeShaderFusionTests
         return target.Snapshot();
     }
 
-    private static Bitmap RenderWithDestinationTranslation(
-        RenderNodeRenderer renderer,
-        float x,
-        float y)
+    private static Bitmap RenderWithDestinationTranslation(RenderNodeRenderer renderer, float x, float y)
     {
         using RenderTarget target = RenderTarget.Create(32, 24)
             ?? throw new InvalidOperationException("Could not allocate the active-state destination.");
@@ -610,25 +689,15 @@ public sealed class CrossNodeShaderFusionTests
     {
         RenderTarget target = RenderTarget.Create((int)s_bounds.Width, (int)s_bounds.Height)
             ?? throw new InvalidOperationException("Could not allocate the deterministic fusion source.");
-        using var paint = new SKPaint
-        {
-            Color = new SKColor(48, 112, 216, 176),
-            IsAntialias = false,
-        };
+        using var paint = new SKPaint { Color = new SKColor(48, 112, 216, 176), IsAntialias = false };
         target.Value.Canvas.Clear(new SKColor(12, 24, 40, 96));
         target.Value.Canvas.DrawRect(SKRect.Create(2, 1, 8, 6), paint);
         return target;
     }
 
-    private static RenderTarget CreateContextTarget(
-        IGraphicsContext context,
-        int width,
-        int height)
+    private static RenderTarget CreateContextTarget(IGraphicsContext context, int width, int height)
     {
-        ITexture2D texture = context.CreateTexture2D(
-            width,
-            height,
-            TextureFormat.RGBA16Float);
+        ITexture2D texture = context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
         try
         {
             return new TextureRenderTarget(texture);
@@ -643,10 +712,12 @@ public sealed class CrossNodeShaderFusionTests
     private sealed class PrimaryChainNode : RenderNode
     {
         private static readonly ShaderDescription s_gamma = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return half4(sqrt(max(color.rgb, half3(0))), color.a); }");
+            "half4 apply(half4 color) { return half4(sqrt(max(color.rgb, half3(0))), color.a); }"
+        );
 
         private static readonly ShaderDescription s_invert = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return half4(color.a - color.rgb, color.a); }");
+            "half4 apply(half4 color) { return half4(color.a - color.rgb, color.a); }"
+        );
 
         private readonly MaterializedSourceNode _source;
         private readonly ShaderStageNode _gamma = new(s_gamma);
@@ -659,12 +730,7 @@ public sealed class CrossNodeShaderFusionTests
             _opacity = new OpacityRenderNode(opacity);
         }
 
-        public int[] ProcessCounts =>
-        [
-            _source.ProcessCalls,
-            _gamma.ProcessCalls,
-            _invert.ProcessCalls,
-        ];
+        public int[] ProcessCounts => [_source.ProcessCalls, _gamma.ProcessCalls, _invert.ProcessCalls];
 
         public override void Process(RenderNodeContext context)
         {
@@ -712,37 +778,33 @@ public sealed class CrossNodeShaderFusionTests
     {
         private static readonly ShaderDescription s_shader = ShaderDescription.CurrentPixel(
             "uniform float gain; half4 apply(half4 color) { return color * gain; }",
-            static bindings => bindings.Uniform("gain", 1f));
+            static bindings => bindings.Uniform("gain", 1f)
+        );
 
-        private readonly RectangleRenderNode _source = new(
-            new Rect(3, 5, 12, 8),
-            Brushes.Resource.White,
-            pen: null);
+        private readonly RectangleRenderNode _source = new(new Rect(3, 5, 12, 8), Brushes.Resource.White, pen: null);
         private readonly ShaderStageNode[] _stages;
 
         public LongShaderChainNode(int stageCount, bool bindLastStage = false)
         {
-            _stages = Enumerable.Range(0, stageCount)
+            _stages = Enumerable
+                .Range(0, stageCount)
                 .Select(index => new ShaderStageNode(
-                    bindLastStage && index == stageCount - 1
-                        ? CreateCallbackShader()
-                        : s_shader))
+                    bindLastStage && index == stageCount - 1 ? CreateCallbackShader() : s_shader
+                ))
                 .ToArray();
         }
 
         public int BindingCalls { get; private set; }
 
-        private ShaderDescription CreateCallbackShader()
-            => ShaderDescription.CurrentPixel(
+        private ShaderDescription CreateCallbackShader() =>
+            ShaderDescription.CurrentPixel(
                 "uniform float gain; half4 apply(half4 color) { return color * gain; }",
-                bindings => bindings.Uniform(
-                    "gain",
-                    1f,
-                    (writer, value, _) =>
+                bindings => bindings.Uniform("gain", 1f, (writer, value, _) =>
                     {
                         BindingCalls++;
                         writer.Set(value);
-                    }));
+                    })
+            );
 
         public override void Process(RenderNodeContext context)
         {
@@ -788,12 +850,14 @@ public sealed class CrossNodeShaderFusionTests
     private sealed class VectorTerminalShaderNode(bool publishTwice) : RenderNode
     {
         private static readonly ShaderDescription s_shader = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return half4(color.bgr, color.a); }");
+            "half4 apply(half4 color) { return half4(color.bgr, color.a); }"
+        );
 
         private readonly EllipseRenderNode _source = new(
             new Rect(4.25f, 6.5f, 9.5f, 5.75f),
             Brushes.Resource.White,
-            pen: null);
+            pen: null
+        );
         private readonly ShaderStageNode _shader = new(s_shader);
 
         public EffectiveScale OutputScale { get; private set; }
@@ -818,49 +882,50 @@ public sealed class CrossNodeShaderFusionTests
         }
     }
 
-    private static CompiledRenderRequest CompilePrimaryChain(
-        FusionMode fusionMode,
-        bool publishFirstShader = false)
-        => CompileGraph(
-            new RenderRequestOptions(
-                RenderIntent.Preview,
-                RenderRequestPurpose.Frame,
-                fusionMode: fusionMode),
+    private static CompiledRenderRequest CompilePrimaryChain(FusionMode fusionMode, bool publishFirstShader = false) =>
+        CompileGraph(
+            new RenderRequestOptions(RenderIntent.Preview, RenderRequestPurpose.Frame, fusionMode: fusionMode),
             requestId =>
             {
                 RenderFragmentReference source = Fragment(
                     RenderFragmentKind.MaterializedInput,
                     s_bounds,
                     EffectiveScale.At(1),
-                    payload: null);
+                    payload: null
+                );
                 ShaderDescription gamma = ShaderDescription.CurrentPixel(
-                    "half4 apply(half4 color) { return half4(sqrt(color.rgb), color.a); }");
+                    "half4 apply(half4 color) { return half4(sqrt(color.rgb), color.a); }"
+                );
                 RenderFragmentReference firstShader = Fragment(
                     RenderFragmentKind.Shader,
                     s_bounds,
                     EffectiveScale.At(1),
                     new ShaderRenderFragmentPayload(gamma),
-                    source);
+                    source
+                );
                 RenderFragmentReference opacity = Fragment(
                     RenderFragmentKind.Opacity,
                     s_bounds,
                     EffectiveScale.At(1),
-                    new OpacityRenderFragmentPayload(
-                        0.625f,
-                        OpacityRenderNode.CreateFusionDescription(0.625f)),
-                    firstShader);
+                    new OpacityRenderFragmentPayload(0.625f, OpacityRenderNode.CreateFusionDescription(0.625f)),
+                    firstShader
+                );
                 ShaderDescription invert = ShaderDescription.CurrentPixel(
-                    "half4 apply(half4 color) { return half4(color.a - color.rgb, color.a); }");
+                    "half4 apply(half4 color) { return half4(color.a - color.rgb, color.a); }"
+                );
                 RenderFragmentReference secondShader = Fragment(
                     RenderFragmentKind.Shader,
                     s_bounds,
                     EffectiveScale.At(1),
                     new ShaderRenderFragmentPayload(invert),
-                    opacity);
+                    opacity
+                );
 
                 return BuildGraph(
                     requestId,
                     [source, firstShader, opacity, secondShader],
-                    publishFirstShader ? [firstShader, secondShader] : [secondShader]);
-            });
+                    publishFirstShader ? [firstShader, secondShader] : [secondShader]
+                );
+            }
+        );
 }

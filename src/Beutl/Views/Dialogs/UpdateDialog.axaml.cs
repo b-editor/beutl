@@ -18,7 +18,8 @@ public partial class UpdateDialog : FAContentDialog
     protected override void OnPrimaryButtonClick(FAContentDialogButtonClickEventArgs args)
     {
         base.OnPrimaryButtonClick(args);
-        if (args.Cancel || DataContext is not UpdateDialogViewModel vm) return;
+        if (args.Cancel || DataContext is not UpdateDialogViewModel vm)
+            return;
 
         args.Cancel = true;
         _ = vm.HandlePrimaryButtonClick();
@@ -37,8 +38,11 @@ public partial class UpdateDialog : FAContentDialog
     protected override void OnClosing(FAContentDialogClosingEventArgs args)
     {
         base.OnClosing(args);
-        if (!args.Cancel && args.Result != FAContentDialogResult.Secondary
-            && DataContext is UpdateDialogViewModel { IsInstallScheduledOnQuit: false } vm)
+        if (
+            !args.Cancel
+            && args.Result != FAContentDialogResult.Secondary
+            && DataContext is UpdateDialogViewModel { IsInstallScheduledOnQuit: false } vm
+        )
         {
             vm.Cancel();
         }

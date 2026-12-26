@@ -28,9 +28,9 @@ public class ColorEditorTests
     public void Settings_style_shows_the_color_and_disables_the_picker_when_read_only()
     {
         AssertSettingsStyle(new ColorEditor { Value = Avalonia.Media.Colors.Red }, editor => editor.PreviewBrush);
-        AssertSettingsStyle(
-            new GradingColorEditor { Value = new GradingColor(0.2f, 0.6f, 0.9f) },
-            editor => editor.PreviewBrush);
+        AssertSettingsStyle(new GradingColorEditor { Value = new GradingColor(0.2f, 0.6f, 0.9f) }, editor =>
+            editor.PreviewBrush
+        );
     }
 
     private static void AssertSettingsStyle<TEditor>(TEditor editor, Func<TEditor, Avalonia.Media.IBrush> previewBrush)
@@ -58,7 +58,12 @@ public class ColorEditorTests
     {
         var start = new GradingColor(0.1f, 0.2f, 0.3f);
         var end = new GradingColor(0.4f, 0.5f, 0.6f);
-        var editor = new GradingColorEditor { Header = "Lift", Value = start, IsLivePreviewEnabled = false };
+        var editor = new GradingColorEditor
+        {
+            Header = "Lift",
+            Value = start,
+            IsLivePreviewEnabled = false,
+        };
         using var host = new EditorTestHost<GradingColorEditor>(editor);
         var confirmed = new List<object>();
         editor.ValueConfirmed += (_, e) => confirmed.Add(e);
@@ -66,7 +71,8 @@ public class ColorEditorTests
         host.Require<Button>("PART_ColorPickerButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var flyout = FindFlyout<GradingColorPickerFlyout>(editor);
         flyout.Color = end;
-        typeof(FAPickerFlyoutBase).GetMethod("OnConfirmed", BindingFlags.Instance | BindingFlags.NonPublic)!
+        typeof(FAPickerFlyoutBase)
+            .GetMethod("OnConfirmed", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(flyout, null);
 
         var args = confirmed.Single() as PropertyEditorValueChangedEventArgs<GradingColor>;

@@ -52,8 +52,11 @@ public sealed class UnknownDataApplyTests
             Assert.That(JsonNode.DeepEquals(saved["FutureClip"], written["FutureClip"]), Is.True);
             Assert.That(savedObjects[0]!["FutureShape"]!.GetValue<int>(), Is.EqualTo(3));
             Assert.That(savedObjects[0]![nameof(Shape.Fill)]!["FutureBrush"]!.GetValue<int>(), Is.EqualTo(4));
-            Assert.That(JsonNode.DeepEquals(savedObjects[1], unavailable), Is.True,
-                "The rest of the object whose type is missing is saved as it was read.");
+            Assert.That(
+                JsonNode.DeepEquals(savedObjects[1], unavailable),
+                Is.True,
+                "The rest of the object whose type is missing is saved as it was read."
+            );
         });
     }
 
@@ -66,14 +69,22 @@ public sealed class UnknownDataApplyTests
         JsonObject document = session.Documents.Read(scene);
         document["Elements"]![0]![nameof(Element.Objects)]![1]!["PluginValue"] = 7;
 
-        var exception = Assert.Throws<ReconcileException>(() => new Reconciler(TestFonts.Manager).Apply(session, document));
+        var exception = Assert.Throws<ReconcileException>(() =>
+            new Reconciler(TestFonts.Manager).Apply(session, document)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(exception!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(exception.Error.Message, Does.Not.Contain("Missing"),
-                "The type name comes from the file, so the message leaves it out.");
-            Assert.That(((IFallback)scene.Children.Single().Objects[1]).Json!["PluginValue"]!.GetValue<int>(), Is.EqualTo(1));
+            Assert.That(
+                exception.Error.Message,
+                Does.Not.Contain("Missing"),
+                "The type name comes from the file, so the message leaves it out."
+            );
+            Assert.That(
+                ((IFallback)scene.Children.Single().Objects[1]).Json!["PluginValue"]!.GetValue<int>(),
+                Is.EqualTo(1)
+            );
         });
     }
 
@@ -164,7 +175,8 @@ public sealed class UnknownDataApplyTests
         brush.Opacity.SetKeyFrameAnimation(animation);
         using var session = new AgentToolkitTestSession(scene);
         JsonObject document = session.Documents.Read(scene);
-        document["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(Shape.Fill)]!["Animations"]!.AsObject()
+        document["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(Shape.Fill)]!["Animations"]!
+            .AsObject()
             .Remove(nameof(Brush.Opacity));
 
         new Reconciler(TestFonts.Manager).Apply(session, document);
@@ -191,7 +203,9 @@ public sealed class UnknownDataApplyTests
         Brush brush = shape.Fill.Value!;
         using var session = new AgentToolkitTestSession(scene);
         JsonObject document = session.Documents.Read(scene);
-        Brush replacement = otherType ? new LinearGradientBrush { Id = { Value = brush.Id.Value } } : new SolidColorBrush(Colors.Red);
+        Brush replacement = otherType
+            ? new LinearGradientBrush { Id = { Value = brush.Id.Value } }
+            : new SolidColorBrush(Colors.Red);
         document["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(Shape.Fill)] =
             CoreSerializer.SerializeToJsonObject(replacement);
 
@@ -251,7 +265,10 @@ public sealed class UnknownDataApplyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(saved[nameof(Element.Objects)]![0]![nameof(RectShape.Width)]!.GetValue<float>(), Is.EqualTo(50));
+            Assert.That(
+                saved[nameof(Element.Objects)]![0]![nameof(RectShape.Width)]!.GetValue<float>(),
+                Is.EqualTo(50)
+            );
             Assert.That(scene.Children.Single().Objects[1], Is.InstanceOf<IFallback>());
             Assert.That(JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(sidecarPath)), sidecar), Is.True);
         });
@@ -266,7 +283,9 @@ public sealed class UnknownDataApplyTests
         JsonObject document = session.Documents.Read(scene);
         document["Elements"]![0]![nameof(Element.Objects)]![1]!["Uri"] = "elsewhere.json";
 
-        var exception = Assert.Throws<ReconcileException>(() => new Reconciler(TestFonts.Manager).Apply(session, document));
+        var exception = Assert.Throws<ReconcileException>(() =>
+            new Reconciler(TestFonts.Manager).Apply(session, document)
+        );
 
         Assert.Multiple(() =>
         {
@@ -292,10 +311,12 @@ public sealed class UnknownDataApplyTests
         };
         element.AddObject(new RectShape { Width = { Value = 10 } });
         var plugin = new RectShape();
-        plugin.Width.SetKeyFrameAnimation(new Beutl.Animation.KeyFrameAnimation<float>
-        {
-            KeyFrames = { new Beutl.Animation.KeyFrame<float> { Value = { Value = 5 } } },
-        });
+        plugin.Width.SetKeyFrameAnimation(
+            new Beutl.Animation.KeyFrameAnimation<float>
+            {
+                KeyFrames = { new Beutl.Animation.KeyFrame<float> { Value = { Value = 5 } } },
+            }
+        );
         element.AddObject(plugin);
         scene.Children.Add(element);
         CoreSerializer.StoreToUri(scene, sceneUri);
@@ -351,6 +372,6 @@ public sealed class UnknownDataApplyTests
     }
 
     // The rectangle's brush as the element file holds it.
-    private static JsonObject ReadSavedFill(string elementPath)
-        => JsonNode.Parse(File.ReadAllText(elementPath))![nameof(Element.Objects)]![0]![nameof(Shape.Fill)]!.AsObject();
+    private static JsonObject ReadSavedFill(string elementPath) =>
+        JsonNode.Parse(File.ReadAllText(elementPath))![nameof(Element.Objects)]![0]![nameof(Shape.Fill)]!.AsObject();
 }

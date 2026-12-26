@@ -12,37 +12,57 @@ public partial class BeutlApiApplication
     public async Task<WebSocket> ConnectRemoteRelayAsync(RemoteRelayDevice device, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(device);
-        var result = await SendAuthenticatedAsync(async (authorization, token) =>
-        {
-            (string Name, string Value)[] parameters =
-            [
-                ("role", device.Role), ("key", device.Key), ("name", Label(device.Name)),
-                ("platform", Label(device.Platform)), ("version", Label(device.Version)),
-            ];
-            string query = string.Join('&', parameters.Select(p => $"{p.Name}={Uri.EscapeDataString(p.Value)}"));
-            // The proof names the https form of the URL, which is what the Worker sees for the upgrade request.
-            var https = new Uri(new Uri(BaseUrl), $"/api/v3/remote/relay?{query}");
-            var socketUri = new UriBuilder(https) { Scheme = https.Scheme == Uri.UriSchemeHttps ? "wss" : "ws" }.Uri;
-            var socket = new ClientWebSocket();
-            try
-            {
-                socket.Options.SetRequestHeader("Authorization", authorization);
-                if (NativeProofHandler.CurrentAuthentication is { DpopPrivateKey: { } privateKey } authentication)
+        var result = await SendAuthenticatedAsync(
+                async (authorization, token) =>
                 {
-                    socket.Options.SetRequestHeader("DPoP",
-                        await NativeProofKey.SignAsync(privateKey, HttpMethod.Get, https, authentication.Token, token).ConfigureAwait(false));
-                }
-                socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-                socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(15);
-                await socket.ConnectAsync(socketUri, token).ConfigureAwait(false);
-                return (WebSocket)socket;
-            }
-            catch
-            {
-                socket.Dispose();
-                throw;
-            }
-        }, cancellationToken).ConfigureAwait(false);
+                    (string Name, string Value)[] parameters =
+                    [
+                        ("role", device.Role),
+                        ("key", device.Key),
+                        ("name", Label(device.Name)),
+                        ("platform", Label(device.Platform)),
+                        ("version", Label(device.Version)),
+                    ];
+                    string query = string.Join(
+                        '&',
+                        parameters.Select(p => $"{p.Name}={Uri.EscapeDataString(p.Value)}")
+                    );
+                    // The proof names the https form of the URL, which is what the Worker sees for the upgrade request.
+                    var https = new Uri(new Uri(BaseUrl), $"/api/v3/remote/relay?{query}");
+                    var socketUri = new UriBuilder(https)
+                    {
+                        Scheme = https.Scheme == Uri.UriSchemeHttps ? "wss" : "ws",
+                    }.Uri;
+                    var socket = new ClientWebSocket();
+                    try
+                    {
+                        socket.Options.SetRequestHeader("Authorization", authorization);
+                        if (
+                            NativeProofHandler.CurrentAuthentication is
+                            { DpopPrivateKey: { } privateKey } authentication
+                        )
+                        {
+                            socket.Options.SetRequestHeader(
+                                "DPoP",
+                                await NativeProofKey
+                                    .SignAsync(privateKey, HttpMethod.Get, https, authentication.Token, token)
+                                    .ConfigureAwait(false)
+                            );
+                        }
+                        socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+                        socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(15);
+                        await socket.ConnectAsync(socketUri, token).ConfigureAwait(false);
+                        return (WebSocket)socket;
+                    }
+                    catch
+                    {
+                        socket.Dispose();
+                        throw;
+                    }
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return result.Value;
     }
 

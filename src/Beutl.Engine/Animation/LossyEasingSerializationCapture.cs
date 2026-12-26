@@ -21,7 +21,8 @@ internal sealed class LossyEasingSerializationCapture : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         if (!ReferenceEquals(t_current, this))
             throw new InvalidOperationException("Lossy easing captures must be disposed in stack order.");
         t_current = _parent;

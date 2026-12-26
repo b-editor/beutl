@@ -23,7 +23,9 @@ public sealed class UpdateDownloadTests
     [SetUp]
     public void SetUp()
     {
-        Directory.CreateDirectory(_root = Path.Combine(Path.GetTempPath(), "beutl-update-" + Guid.NewGuid().ToString("N")));
+        Directory.CreateDirectory(
+            _root = Path.Combine(Path.GetTempPath(), "beutl-update-" + Guid.NewGuid().ToString("N"))
+        );
         _previousHome = Environment.GetEnvironmentVariable(BeutlEnvironment.HomeVariable);
         Environment.SetEnvironmentVariable(BeutlEnvironment.HomeVariable, _root);
     }
@@ -35,29 +37,42 @@ public sealed class UpdateDownloadTests
         Directory.Delete(_root, true);
     }
 
-    private static UpdateDialogViewModel ViewModel(string url, string? sha256 = null, HttpClient? client = null,
-        string type = "installer") => new(new AppUpdateResponse
-        {
-            LatestVersion = "2.0.0",
-            Url = null,
-            DownloadUrl = url,
-            Sha256 = sha256,
-            IsLatest = false,
-            MustLatest = false,
-        }, new Beutl.Configuration.UpdateConfig(), false, httpClient: client, loadMetadata: () => Task.FromResult<AssetMetadataJson?>(new AssetMetadataJson
-        {
-            Id = "test",
-            OS = type == "app" ? "osx" : "linux",
-            Arch = "x64",
-            Version = "2.0.0",
-            Standalone = "false",
-            Type = type,
-        }), claimUpdateFolders: () => true);
+    private static UpdateDialogViewModel ViewModel(
+        string url,
+        string? sha256 = null,
+        HttpClient? client = null,
+        string type = "installer"
+    ) =>
+        new(
+            new AppUpdateResponse
+            {
+                LatestVersion = "2.0.0",
+                Url = null,
+                DownloadUrl = url,
+                Sha256 = sha256,
+                IsLatest = false,
+                MustLatest = false,
+            },
+            new Beutl.Configuration.UpdateConfig(),
+            false,
+            httpClient: client,
+            loadMetadata: () =>
+                Task.FromResult<AssetMetadataJson?>(
+                    new AssetMetadataJson
+                    {
+                        Id = "test",
+                        OS = type == "app" ? "osx" : "linux",
+                        Arch = "x64",
+                        Version = "2.0.0",
+                        Standalone = "false",
+                        Type = type,
+                    }
+                ),
+            claimUpdateFolders: () => true
+        );
 
-    private static HttpResponseMessage Response(params byte[] content) => new(HttpStatusCode.OK)
-    {
-        Content = new ByteArrayContent(content),
-    };
+    private static HttpResponseMessage Response(params byte[] content) =>
+        new(HttpStatusCode.OK) { Content = new ByteArrayContent(content) };
 
     [Test]
     public async Task HttpDownloadUrlIsRejected()
@@ -102,16 +117,17 @@ public sealed class UpdateDownloadTests
         string escaped = $"evil-{Guid.NewGuid():N}.exe";
         string fileName = windowsSeparators ? $@"..\..\{escaped}" : $"../../{escaped}";
         using var response = Response(1, 2, 3, 4);
-        response.Content.Headers.ContentDisposition =
-            new ContentDispositionHeaderValue("attachment") { FileName = fileName };
+        response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileName = fileName,
+        };
         using var client = new HttpClient(new Handler(response));
         var viewModel = ViewModel(Url, client: client);
         using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
         string? result = await viewModel.DownloadFile(cache);
 
-        string expected = Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", escaped);
+        string expected = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", escaped);
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.EqualTo(expected));
@@ -124,50 +140,61 @@ public sealed class UpdateDownloadTests
     public async Task ContentDispositionNameWithDirectoriesKeepsOnlyTheFileName()
     {
         using var response = Response(1, 2, 3, 4);
-        response.Content.Headers.ContentDisposition =
-            new ContentDispositionHeaderValue("attachment") { FileName = "nested/dir/update.zip" };
+        response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileName = "nested/dir/update.zip",
+        };
         using var client = new HttpClient(new Handler(response));
         var viewModel = ViewModel(Url, client: client);
         using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
         string? result = await viewModel.DownloadFile(cache);
 
-        Assert.That(result, Is.EqualTo(Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "update.zip")));
+        Assert.That(
+            result,
+            Is.EqualTo(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "update.zip"))
+        );
     }
 
     [Test]
     public async Task DownloadCannotOverwriteTheUpdateScript()
     {
         using var response = Response(1, 2, 3, 4);
-        response.Content.Headers.ContentDisposition =
-            new ContentDispositionHeaderValue("attachment") { FileName = "update.sh" };
+        response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileName = "update.sh",
+        };
         using var client = new HttpClient(new Handler(response));
         var viewModel = ViewModel(Url, client: client);
         using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
         string? result = await viewModel.DownloadFile(cache);
 
-        Assert.That(result, Is.EqualTo(Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "update.sh")));
-        Assert.That(result, Is.Not.EqualTo(Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "update.sh")));
+        Assert.That(
+            result,
+            Is.EqualTo(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "update.sh"))
+        );
+        Assert.That(result, Is.Not.EqualTo(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "update.sh")));
     }
 
     [Test]
     public async Task ContentDispositionNameCannotCarryShellSyntax()
     {
         using var response = Response(1, 2, 3, 4);
-        response.Content.Headers.ContentDisposition =
-            new ContentDispositionHeaderValue("attachment") { FileName = "$(touch pwned).deb" };
+        response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileName = "$(touch pwned).deb",
+        };
         using var client = new HttpClient(new Handler(response));
         var viewModel = ViewModel(Url, client: client);
         using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
         string? result = await viewModel.DownloadFile(cache);
 
-        Assert.That(result, Is.EqualTo(Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "__touch_pwned_.deb")));
+        Assert.That(
+            result,
+            Is.EqualTo(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "__touch_pwned_.deb"))
+        );
     }
 
     [Test]
@@ -180,8 +207,10 @@ public sealed class UpdateDownloadTests
 
         string? result = await viewModel.DownloadFile(cache);
 
-        Assert.That(result, Is.EqualTo(Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "Beutl-2.0.zip")));
+        Assert.That(
+            result,
+            Is.EqualTo(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "Beutl-2.0.zip"))
+        );
         Assert.That(File.Exists(result), Is.True);
     }
 
@@ -200,7 +229,10 @@ public sealed class UpdateDownloadTests
         {
             Assert.That(result, Is.Null);
             Assert.That(File.Exists(path), Is.False);
-            Assert.That(Directory.GetFiles(cache.DirectoryPath).Select(Path.GetFileName), Is.EqualTo(new[] { ".lock" }));
+            Assert.That(
+                Directory.GetFiles(cache.DirectoryPath).Select(Path.GetFileName),
+                Is.EqualTo(new[] { ".lock" })
+            );
         });
     }
 
@@ -254,7 +286,8 @@ public sealed class UpdateDownloadTests
         first.Cancel();
 
         string path = Path.Combine(_root, "tmp", "download", handler.Name);
-        if (state == "damaged") File.WriteAllBytes(path, [4, 3, 2, 1]);
+        if (state == "damaged")
+            File.WriteAllBytes(path, [4, 3, 2, 1]);
         var next = ViewModel(Url, hash, client, type);
         try
         {
@@ -264,7 +297,10 @@ public sealed class UpdateDownloadTests
             Assert.That(handler.Requests, Is.EqualTo(requests));
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(bytes));
         }
-        finally { next.Cancel(); }
+        finally
+        {
+            next.Cancel();
+        }
     }
 
     [Test]
@@ -318,13 +354,16 @@ public sealed class UpdateDownloadTests
     [TestCase(true, 1)]
     public async Task DebianInstallerKeepsThePackageUntilAptFinishes(bool manual, int installExitCode)
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Uses the Debian installer's Bash command.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Uses the Debian installer's Bash command.");
         string cacheRoot = Path.Combine(_root, "user's downloads");
         using var cache = UpdateDownloadCache.Open(cacheRoot);
         string original = Path.Combine(cache.DirectoryPath, "release.deb");
         File.WriteAllText(original, "verified package");
         string bashEnv = Path.Combine(_root, "mock-apt.sh");
-        File.WriteAllText(bashEnv, """
+        File.WriteAllText(
+            bashEnv,
+            """
             sudo() {
               case "$1 $2" in
                 "apt update") echo updating; read -r gate; return 0 ;;
@@ -332,12 +371,14 @@ public sealed class UpdateDownloadTests
                 *) return 99 ;;
               esac
             }
-            """);
+            """
+        );
 
         ProcessStartInfo Shell(IReadOnlyList<string> args)
         {
             var info = new ProcessStartInfo(args[0]) { RedirectStandardInput = true, RedirectStandardOutput = true };
-            foreach (string arg in args.Skip(1)) info.ArgumentList.Add(arg);
+            foreach (string arg in args.Skip(1))
+                info.ArgumentList.Add(arg);
             info.Environment["BASH_ENV"] = bashEnv;
             info.Environment["APT_EXIT"] = installExitCode.ToString();
             return info;
@@ -347,7 +388,9 @@ public sealed class UpdateDownloadTests
         if (manual)
             child = Process.Start(Shell(["bash", "-c", DebianPackageInstaller.GetManualCommand(original)]));
         else
-            DebianPackageInstaller.Start(original, Shell(DebianPackageInstaller.Command), info => child = Process.Start(info));
+            DebianPackageInstaller.Start(original, Shell(DebianPackageInstaller.Command), info =>
+                child = Process.Start(info)
+            );
         using var apt = child!;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         try
@@ -394,7 +437,8 @@ public sealed class UpdateDownloadTests
     [Test]
     public async Task CacheLookupAndPruningLeaveLinkedFilesAlone()
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Creating file links requires privileges on Windows.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Creating file links requires privileges on Windows.");
         using var cache = UpdateDownloadCache.Open(Path.Combine(_root, "download"));
         byte[] bytes = [1, 2, 3, 4];
         string outside = Path.Combine(_root, "outside");
@@ -414,7 +458,8 @@ public sealed class UpdateDownloadTests
     [Test]
     public async Task NextLaunchRestagesTheAppFromTheVerifiedArchive()
     {
-        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS()) Assert.Ignore("Uses the desktop archive updater.");
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+            Assert.Ignore("Uses the desktop archive updater.");
         bool mac = OperatingSystem.IsMacOS();
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -424,7 +469,11 @@ public sealed class UpdateDownloadTests
                 using var writer = new StreamWriter(zip.CreateEntry("Beutl.app/Contents/Info.plist").Open());
                 writer.Write("<plist><dict/></plist>");
             }
-            UpdateExtractionTests.AddApplicationPayload(zip, standalone: false, prefix: mac ? "Beutl.app/Contents/MacOS/" : "");
+            UpdateExtractionTests.AddApplicationPayload(
+                zip,
+                standalone: false,
+                prefix: mac ? "Beutl.app/Contents/MacOS/" : ""
+            );
         }
 
         byte[] bytes = buffer.ToArray();
@@ -432,7 +481,8 @@ public sealed class UpdateDownloadTests
         using var handler = new AssetHandler("release.zip", bytes);
         using var client = new HttpClient(handler);
         string staging = Path.Combine(_root, "tmp", "update");
-        string app = mac ? Path.Combine(staging, "Beutl.app", "Contents", "MacOS")
+        string app = mac
+            ? Path.Combine(staging, "Beutl.app", "Contents", "MacOS")
             : UpdateFolders.GetZipStagingDirectory(AppContext.BaseDirectory, staging);
         string dll = Path.Combine(app, "Beutl.dll");
         string stale = Path.Combine(app, "stale.txt");
@@ -476,14 +526,17 @@ public sealed class UpdateDownloadTests
         {
             Requests++;
             var response = Response(bytes);
-            response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileName = name };
+            response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+            {
+                FileName = name,
+            };
             return Task.FromResult(response);
         }
     }
 
     private sealed class Handler(HttpResponseMessage response) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
-            => Task.FromResult(response);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+            Task.FromResult(response);
     }
 }

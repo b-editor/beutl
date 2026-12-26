@@ -15,7 +15,12 @@ internal static class TestPackages
     // An extracted package under the install path. A data package holds materials and templates whose
     // item.txt holds its version; a loadable one declares the framework so that its assembly folder loads.
     public static LocalPackage CreateExtracted(
-        PackageIdentity identity, bool data, bool loadable = false, ICollection<string>? cleanup = null, string title = "")
+        PackageIdentity identity,
+        bool data,
+        bool loadable = false,
+        ICollection<string>? cleanup = null,
+        string title = ""
+    )
     {
         string version = identity.Version.ToString();
         string directory = Path.Combine(Helper.InstallPath, $"{identity.Id}.{version}");
@@ -25,9 +30,12 @@ internal static class TestPackages
         File.WriteAllText(Path.Combine(directory, $"{identity.Id}.{version}.nupkg"), "");
         string titleElement = title.Length > 0 ? $"<title>{title}</title>" : "";
         string dependencies = loadable ? "<dependencies><group targetFramework=\"net11.0\" /></dependencies>" : "";
-        if (loadable) Directory.CreateDirectory(Path.Combine(directory, "lib", Helper.GetFrameworkName().ToString()));
-        File.WriteAllText(Path.Combine(directory, identity.Id + ".nuspec"),
-            $"<package><metadata><id>{identity.Id}</id><version>{version}</version>{titleElement}<authors>test</authors><description>test</description><tags>{string.Join(' ', tags)}</tags>{dependencies}</metadata></package>");
+        if (loadable)
+            Directory.CreateDirectory(Path.Combine(directory, "lib", Helper.GetFrameworkName().ToString()));
+        File.WriteAllText(
+            Path.Combine(directory, identity.Id + ".nuspec"),
+            $"<package><metadata><id>{identity.Id}</id><version>{version}</version>{titleElement}<authors>test</authors><description>test</description><tags>{string.Join(' ', tags)}</tags>{dependencies}</metadata></package>"
+        );
         if (data)
         {
             foreach (string kind in new[] { "materials", "templates" })
@@ -36,22 +44,38 @@ internal static class TestPackages
                 File.WriteAllText(Path.Combine(directory, kind, "item.txt"), version);
             }
         }
-        return new LocalPackage { Name = identity.Id, DisplayName = title, Version = version, Tags = [.. tags], InstalledPath = directory };
+        return new LocalPackage
+        {
+            Name = identity.Id,
+            DisplayName = title,
+            Version = version,
+            Tags = [.. tags],
+            InstalledPath = directory,
+        };
     }
 
     // A .nupkg in the local package source whose content/payload.txt holds "local payload". The cleanup gets
     // the file and the folder that installing it creates.
-    public static PackageIdentity CreateNupkg(string idPrefix, string version, ICollection<string> cleanup, string? targetVersion = null)
+    public static PackageIdentity CreateNupkg(
+        string idPrefix,
+        string version,
+        ICollection<string> cleanup,
+        string? targetVersion = null
+    )
     {
         var identity = new PackageIdentity($"{idPrefix}.{Guid.NewGuid():N}", NuGetVersion.Parse(version));
         string sourcePath = Helper.GetNupkgFilePath(identity.Id, version);
         cleanup.Add(sourcePath);
         cleanup.Add(Helper.PackagePathResolver.GetInstallPath(identity));
         using var archive = ZipFile.Open(sourcePath, ZipArchiveMode.Create);
-        string dependencies = targetVersion == null ? "" : $"<dependencies><dependency id=\"beutl.sdk\" version=\"{targetVersion}\" /></dependencies>";
+        string dependencies =
+            targetVersion == null
+                ? ""
+                : $"<dependencies><dependency id=\"beutl.sdk\" version=\"{targetVersion}\" /></dependencies>";
         using (StreamWriter writer = new(archive.CreateEntry($"{identity.Id}.nuspec").Open(), new UTF8Encoding(false)))
         {
-            writer.Write($$"""
+            writer.Write(
+                $$"""
                 <?xml version="1.0" encoding="utf-8"?>
                 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
                   <metadata>
@@ -63,7 +87,8 @@ internal static class TestPackages
                     {{dependencies}}
                   </metadata>
                 </package>
-                """);
+                """
+            );
         }
         using (StreamWriter writer = new(archive.CreateEntry("content/payload.txt").Open(), new UTF8Encoding(false)))
         {
@@ -80,22 +105,37 @@ internal static class TestPackages
         cleanup.Add(root);
         cleanup.Add(Helper.GetNupkgFilePath(identity.Id, identity.Version.ToString()));
         cleanup.Add(Helper.PackagePathResolver.GetInstallPath(identity));
-        string extensibility = Compile(root, "Beutl.Extensibility", "namespace Beutl.Extensibility; public class NotInHost { }");
-        string assembly = Compile(Path.Combine(root, "plugin"), "Incompatible",
-            "public class Uses { public System.Type Type = typeof(Beutl.Extensibility.NotInHost); }", extensibility);
+        string extensibility = Compile(
+            root,
+            "Beutl.Extensibility",
+            "namespace Beutl.Extensibility; public class NotInHost { }"
+        );
+        string assembly = Compile(
+            Path.Combine(root, "plugin"),
+            "Incompatible",
+            "public class Uses { public System.Type Type = typeof(Beutl.Extensibility.NotInHost); }",
+            extensibility
+        );
         return CreateExtensionNupkg(identity, assembly);
     }
 
-    public static byte[] CreateExtensionNupkg(PackageIdentity identity, string? assembly = null, PackageIdentity? dependency = null,
-        bool requireLicenseAcceptance = false)
+    public static byte[] CreateExtensionNupkg(
+        PackageIdentity identity,
+        string? assembly = null,
+        PackageIdentity? dependency = null,
+        bool requireLicenseAcceptance = false
+    )
     {
         string framework = Helper.GetFrameworkName().GetShortFolderName();
         using var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
-            using (StreamWriter writer = new(archive.CreateEntry($"{identity.Id}.nuspec").Open(), new UTF8Encoding(false)))
+            using (
+                StreamWriter writer = new(archive.CreateEntry($"{identity.Id}.nuspec").Open(), new UTF8Encoding(false))
+            )
             {
-                writer.Write($$"""
+                writer.Write(
+                    $$"""
                     <?xml version="1.0" encoding="utf-8"?>
                     <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
                       <metadata>
@@ -108,7 +148,8 @@ internal static class TestPackages
                             $"<dependency id=\"{dependency.Id}\" version=\"[{dependency.Version}]\" />")}}</group></dependencies>
                       </metadata>
                     </package>
-                    """);
+                    """
+                );
             }
             if (assembly != null)
                 archive.CreateEntryFromFile(assembly, $"lib/{framework}/{Path.GetFileName(assembly)}");
@@ -121,11 +162,16 @@ internal static class TestPackages
     public static string Compile(string directory, string name, string source, params string[] references)
     {
         string path = Path.Combine(Directory.CreateDirectory(directory).FullName, $"{name}.dll");
-        EmitResult result = CSharpCompilation.Create(
+        EmitResult result = CSharpCompilation
+            .Create(
                 name,
                 [CSharpSyntaxTree.ParseText(source)],
-                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location), .. references.Select(reference => MetadataReference.CreateFromFile(reference))],
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
+                [
+                    MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                    .. references.Select(reference => MetadataReference.CreateFromFile(reference)),
+                ],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+            )
             .Emit(path);
         Assert.That(result.Success, Is.True, () => string.Join(Environment.NewLine, result.Diagnostics));
         return path;

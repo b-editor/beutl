@@ -38,7 +38,8 @@ public sealed class FilterEffectOrderTests
 
         Assert.That(
             FilterEffectOrder.After(target),
-            Is.EquivalentTo(new EngineObject[] { nestedAfter, after, laterGroup, laterChild, groupEffects, groupChild }));
+            Is.EquivalentTo(new EngineObject[] { nestedAfter, after, laterGroup, laterChild, groupEffects, groupChild })
+        );
     }
 
     [Test]

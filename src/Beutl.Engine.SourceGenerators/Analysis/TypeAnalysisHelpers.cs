@@ -32,7 +32,10 @@ public static class TypeAnalysisHelpers
         return false;
     }
 
-    public static bool HasSuppressResourceClassGenerationAttribute(INamedTypeSymbol symbol, INamedTypeSymbol suppressAttribute)
+    public static bool HasSuppressResourceClassGenerationAttribute(
+        INamedTypeSymbol symbol,
+        INamedTypeSymbol suppressAttribute
+    )
     {
         if (HasAttribute(symbol, suppressAttribute))
         {
@@ -50,6 +53,6 @@ public static class TypeAnalysisHelpers
         return false;
     }
 
-    internal static bool HasAttribute(ISymbol symbol, INamedTypeSymbol attribute)
-        => symbol.GetAttributes().Any(attr => SymbolEqualityComparer.Default.Equals(attr.AttributeClass, attribute));
+    internal static bool HasAttribute(ISymbol symbol, INamedTypeSymbol attribute) =>
+        symbol.GetAttributes().Any(attr => SymbolEqualityComparer.Default.Equals(attr.AttributeClass, attribute));
 }

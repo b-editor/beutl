@@ -1,5 +1,4 @@
 ﻿using Beutl.Audio.Effects;
-
 using static Beutl.Audio.Effects.CompressorParameters;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -39,7 +38,11 @@ public class CompressorCurveTests
     [TestCase(0f, 20f, -60f, 0f)]
     [TestCase(24f, 1f, 0f, 0f)]
     public void ComputeOutputDb_MatchesTheNodesFormerFormula(
-        float kneeDb, float ratio, float thresholdDb, float makeupDb)
+        float kneeDb,
+        float ratio,
+        float thresholdDb,
+        float makeupDb
+    )
     {
         // Sample the whole input range at 1 dB, including both knee edges and the threshold.
         for (int i = -60; i <= 0; i++)
@@ -48,8 +51,11 @@ public class CompressorCurveTests
             float expected = inputDb - OldGainReductionDb(inputDb, thresholdDb, ratio, kneeDb) + makeupDb;
             float actual = ComputeOutputDb(inputDb, thresholdDb, ratio, kneeDb, makeupDb);
 
-            Assert.That(actual, Is.EqualTo(expected),
-                $"knee={kneeDb}, ratio={ratio}, threshold={thresholdDb}, makeup={makeupDb}, input={inputDb}");
+            Assert.That(
+                actual,
+                Is.EqualTo(expected),
+                $"knee={kneeDb}, ratio={ratio}, threshold={thresholdDb}, makeup={makeupDb}, input={inputDb}"
+            );
         }
     }
 

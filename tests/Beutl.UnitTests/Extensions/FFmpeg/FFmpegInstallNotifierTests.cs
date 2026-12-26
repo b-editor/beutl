@@ -40,7 +40,9 @@ public class FFmpegInstallNotifierTests
         _notifier?.Dispose();
         _components?.Dispose();
         var component = new FakeComponent(Path.Combine(_home, "ffmpeg")) { When = when };
-        _components = new RuntimeComponentManager(_home, () => new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
+        _components = new RuntimeComponentManager(_home, () =>
+            new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded."))
+        );
         _notifier = new FFmpegInstallNotifier(_components, _components.Register(component), _notifications);
         return component;
     }
@@ -54,7 +56,10 @@ public class FFmpegInstallNotifierTests
         FFmpegLibraryState.NotifyMissing();
 
         Notification notification = _notifications.All.Single();
-        Assert.That((notification.Title, notification.Type), Is.EqualTo((FFmpegStrings.FFmpegMissing, NotificationType.Warning)));
+        Assert.That(
+            (notification.Title, notification.Type),
+            Is.EqualTo((FFmpegStrings.FFmpegMissing, NotificationType.Warning))
+        );
         notification.Actions!.Single().Callback();
         await WaitUntilAsync(() => component.IsInstalled);
     }
@@ -191,14 +196,18 @@ public class FFmpegInstallNotifierTests
         try
         {
             Task blocker = Task.Run(FFmpegLibraryState.MarkInstalled);
-            Assert.That(firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the first availability notification did not start");
+            Assert.That(
+                firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the first availability notification did not start"
+            );
 
             Task missing = Task.Run(FFmpegLibraryState.MarkMissing);
-            Assert.That(SpinWait.SpinUntil(
-                () => FFmpegLibraryState.IsLibrariesMissing,
-                TimeSpan.FromSeconds(5)), Is.True,
-                "the missing transition did not update state");
+            Assert.That(
+                SpinWait.SpinUntil(() => FFmpegLibraryState.IsLibrariesMissing, TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the missing transition did not update state"
+            );
 
             FFmpegLibraryState.MarkVerificationStarted();
             Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
@@ -209,8 +218,11 @@ public class FFmpegInstallNotifierTests
             blocker.GetAwaiter().GetResult();
             missing.GetAwaiter().GetResult();
 
-            Assert.That(observedStates.ToArray(), Is.EqualTo(new[] { false }),
-                "verification must invalidate a queued missing snapshot");
+            Assert.That(
+                observedStates.ToArray(),
+                Is.EqualTo(new[] { false }),
+                "verification must invalidate a queued missing snapshot"
+            );
         }
         finally
         {
@@ -248,8 +260,11 @@ public class FFmpegInstallNotifierTests
 
         for (long t = since; t < since + 25_000; t += 1_000)
         {
-            Assert.That(FFmpegLibraryState.ShouldSkipStartProbe(t), Is.True,
-                $"expected a short-circuit at t={t - since}ms into the cooldown");
+            Assert.That(
+                FFmpegLibraryState.ShouldSkipStartProbe(t),
+                Is.True,
+                $"expected a short-circuit at t={t - since}ms into the cooldown"
+            );
         }
     }
 
@@ -260,11 +275,17 @@ public class FFmpegInstallNotifierTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(FFmpegLibraryState.RecordMissingObserved(), Is.False,
-                "the first observation is a genuine discovery, so callers must log it as an error");
+            Assert.That(
+                FFmpegLibraryState.RecordMissingObserved(),
+                Is.False,
+                "the first observation is a genuine discovery, so callers must log it as an error"
+            );
             Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.True);
-            Assert.That(FFmpegLibraryState.MissingSinceTicks, Is.EqualTo(0),
-                "an observe-only decode failure must not arm the re-probe cooldown");
+            Assert.That(
+                FFmpegLibraryState.MissingSinceTicks,
+                Is.EqualTo(0),
+                "an observe-only decode failure must not arm the re-probe cooldown"
+            );
         });
     }
 
@@ -274,8 +295,11 @@ public class FFmpegInstallNotifierTests
         FFmpegLibraryState.MarkInstalled();
         FFmpegLibraryState.RecordMissingObserved();
 
-        Assert.That(FFmpegLibraryState.RecordMissingObserved(), Is.True,
-            "a later observation is an expected short-circuit, so callers must fail quietly");
+        Assert.That(
+            FFmpegLibraryState.RecordMissingObserved(),
+            Is.True,
+            "a later observation is an expected short-circuit, so callers must fail quietly"
+        );
     }
 
     [Test]
@@ -286,8 +310,11 @@ public class FFmpegInstallNotifierTests
 
         FFmpegLibraryState.RecordMissingObserved();
 
-        Assert.That(FFmpegLibraryState.MissingSinceTicks, Is.EqualTo(since),
-            "a short-circuited decode must not re-arm and push the cooldown window forward");
+        Assert.That(
+            FFmpegLibraryState.MissingSinceTicks,
+            Is.EqualTo(since),
+            "a short-circuited decode must not re-arm and push the cooldown window forward"
+        );
     }
 
     [Test]
@@ -298,8 +325,11 @@ public class FFmpegInstallNotifierTests
 
         FFmpegLibraryState.NotifyMissing();
 
-        Assert.That(FFmpegLibraryState.MissingSinceTicks, Is.EqualTo(since),
-            "a short-circuited encoding retry must not re-arm the cooldown");
+        Assert.That(
+            FFmpegLibraryState.MissingSinceTicks,
+            Is.EqualTo(since),
+            "a short-circuited encoding retry must not re-arm the cooldown"
+        );
     }
 
     [Test]
@@ -307,17 +337,22 @@ public class FFmpegInstallNotifierTests
     {
         FFmpegLibraryState.MarkMissing();
         long since = FFmpegLibraryState.MissingSinceTicks;
-        RunConcurrentIterations(32, 1,
+        RunConcurrentIterations(
+            32,
+            1,
             beforeIteration: () => { },
             action: () => FFmpegLibraryState.NotifyMissing(),
-            afterIteration: () => Assert.That(FFmpegLibraryState.MissingSinceTicks, Is.EqualTo(since)));
+            afterIteration: () => Assert.That(FFmpegLibraryState.MissingSinceTicks, Is.EqualTo(since))
+        );
     }
 
     [Test]
     public void RecordMissingObserved_UnderConcurrency_OnlyOneFirstObservation()
     {
         int firstObservations = 0;
-        RunConcurrentIterations(64, 25,
+        RunConcurrentIterations(
+            64,
+            25,
             beforeIteration: () =>
             {
                 FFmpegLibraryState.MarkInstalled();
@@ -328,7 +363,8 @@ public class FFmpegInstallNotifierTests
                 if (!FFmpegLibraryState.RecordMissingObserved())
                     Interlocked.Increment(ref firstObservations);
             },
-            afterIteration: () => Assert.That(firstObservations, Is.EqualTo(1)));
+            afterIteration: () => Assert.That(firstObservations, Is.EqualTo(1))
+        );
     }
 
     [Test]
@@ -353,18 +389,30 @@ public class FFmpegInstallNotifierTests
         try
         {
             Task first = Task.Run(FFmpegLibraryState.MarkMissing);
-            Assert.That(firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the first availability notification did not start");
+            Assert.That(
+                firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the first availability notification did not start"
+            );
 
-            Assert.That(first.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the state transition must complete while its subscriber is dispatching another transition");
+            Assert.That(
+                first.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the state transition must complete while its subscriber is dispatching another transition"
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
-                Assert.That(Volatile.Read(ref callbackCount), Is.EqualTo(2),
-                    "both transitions must raise AvailabilityChanged");
-                Assert.That(observedStates, Is.EqualTo(new[] { true, false }),
-                    "reentrant transitions must be delivered in callback order");
+                Assert.That(
+                    Volatile.Read(ref callbackCount),
+                    Is.EqualTo(2),
+                    "both transitions must raise AvailabilityChanged"
+                );
+                Assert.That(
+                    observedStates,
+                    Is.EqualTo(new[] { true, false }),
+                    "reentrant transitions must be delivered in callback order"
+                );
             });
         }
         finally
@@ -385,7 +433,9 @@ public class FFmpegInstallNotifierTests
             {
                 Task descendant = Task.Run(FFmpegLibraryState.MarkInstalled);
                 if (!descendant.Wait(TimeSpan.FromSeconds(1)))
-                    throw new TimeoutException("a callback-dispatched transition must not wait for the active dispatcher");
+                    throw new TimeoutException(
+                        "a callback-dispatched transition must not wait for the active dispatcher"
+                    );
             }
         }
 
@@ -394,8 +444,11 @@ public class FFmpegInstallNotifierTests
         {
             Task transition = Task.Run(FFmpegLibraryState.MarkMissing);
 
-            Assert.That(transition.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the callback and its cross-thread transition must both complete");
+            Assert.That(
+                transition.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the callback and its cross-thread transition must both complete"
+            );
             transition.GetAwaiter().GetResult();
             Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
         }
@@ -429,8 +482,11 @@ public class FFmpegInstallNotifierTests
         {
             Task transition = Task.Run(FFmpegLibraryState.MarkMissing);
 
-            Assert.That(transition.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the callback and its suppressed-flow transition must both complete");
+            Assert.That(
+                transition.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the callback and its suppressed-flow transition must both complete"
+            );
             transition.GetAwaiter().GetResult();
             Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
         }
@@ -468,8 +524,11 @@ public class FFmpegInstallNotifierTests
         try
         {
             Task first = Task.Run(FFmpegLibraryState.MarkMissing);
-            Assert.That(firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the first availability notification did not start");
+            Assert.That(
+                firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the first availability notification did not start"
+            );
 
             using var installedStarted = new ManualResetEventSlim();
             Task installed = Task.Run(() =>
@@ -477,10 +536,16 @@ public class FFmpegInstallNotifierTests
                 installedStarted.Set();
                 FFmpegLibraryState.MarkInstalled();
             });
-            Assert.That(installedStarted.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the installed transition did not start");
-            Assert.That(installed.Wait(TimeSpan.FromSeconds(1)), Is.True,
-                "a transition racing an active callback must enqueue without waiting");
+            Assert.That(
+                installedStarted.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the installed transition did not start"
+            );
+            Assert.That(
+                installed.Wait(TimeSpan.FromSeconds(1)),
+                Is.True,
+                "a transition racing an active callback must enqueue without waiting"
+            );
 
             allowReentrantTransition.Set();
             Assert.That(first.Wait(TimeSpan.FromSeconds(5)), Is.True);
@@ -488,8 +553,11 @@ public class FFmpegInstallNotifierTests
             first.GetAwaiter().GetResult();
             installed.GetAwaiter().GetResult();
 
-            Assert.That(observedStates.ToArray(), Is.EqualTo(new[] { true, false, true }),
-                "reentrant notifications must remain behind already queued transitions");
+            Assert.That(
+                observedStates.ToArray(),
+                Is.EqualTo(new[] { true, false, true }),
+                "reentrant notifications must remain behind already queued transitions"
+            );
         }
         finally
         {
@@ -523,8 +591,11 @@ public class FFmpegInstallNotifierTests
         {
             Task transition = Task.Run(FFmpegLibraryState.MarkMissing);
 
-            Assert.That(transition.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the owning transition must not receive a nested transition's exception");
+            Assert.That(
+                transition.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the owning transition must not receive a nested transition's exception"
+            );
             transition.GetAwaiter().GetResult();
             Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
         }
@@ -562,26 +633,41 @@ public class FFmpegInstallNotifierTests
         try
         {
             Task first = Task.Run(FFmpegLibraryState.MarkMissing);
-            Assert.That(firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the first availability notification did not start");
+            Assert.That(
+                firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the first availability notification did not start"
+            );
 
             Task second = Task.Run(() =>
             {
                 secondTransitionStarted.Set();
                 FFmpegLibraryState.MarkInstalled();
             });
-            Assert.That(secondTransitionStarted.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the second transition did not start");
-            Assert.That(second.Wait(TimeSpan.FromSeconds(1)), Is.True,
-                "a transition racing an active callback must not wait for its notification");
+            Assert.That(
+                secondTransitionStarted.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the second transition did not start"
+            );
+            Assert.That(
+                second.Wait(TimeSpan.FromSeconds(1)),
+                Is.True,
+                "a transition racing an active callback must not wait for its notification"
+            );
 
             releaseFirstNotification.Set();
-            Assert.That(first.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the dispatcher must not receive another caller's subscriber exception");
+            Assert.That(
+                first.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the dispatcher must not receive another caller's subscriber exception"
+            );
             first.GetAwaiter().GetResult();
             second.GetAwaiter().GetResult();
-            Assert.That(second.IsFaulted, Is.False,
-                "a foreign subscriber exception must remain isolated from a non-blocking transition");
+            Assert.That(
+                second.IsFaulted,
+                Is.False,
+                "a foreign subscriber exception must remain isolated from a non-blocking transition"
+            );
         }
         finally
         {
@@ -603,7 +689,8 @@ public class FFmpegInstallNotifierTests
         try
         {
             InvalidOperationException? actual = Assert.Throws<InvalidOperationException>(
-                FFmpegLibraryState.MarkMissing);
+                FFmpegLibraryState.MarkMissing
+            );
             Assert.That(actual, Is.SameAs(expected));
         }
         finally
@@ -636,21 +723,36 @@ public class FFmpegInstallNotifierTests
         try
         {
             Task first = Task.Run(FFmpegLibraryState.MarkMissing);
-            Assert.That(firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the first availability notification did not start");
+            Assert.That(
+                firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the first availability notification did not start"
+            );
 
             Task second = Task.Run(FFmpegLibraryState.MarkInstalled);
-            Assert.That(second.Wait(TimeSpan.FromSeconds(1)), Is.True,
-                "an unrelated transition must enqueue without waiting for the active callback");
+            Assert.That(
+                second.Wait(TimeSpan.FromSeconds(1)),
+                Is.True,
+                "an unrelated transition must enqueue without waiting for the active callback"
+            );
 
             releaseFirstNotification.Set();
-            Assert.That(first.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the first transition did not complete after its callback was released");
-            Assert.That(second.Wait(TimeSpan.FromSeconds(5)), Is.True,
-                "the queued transition did not complete after the first callback was released");
+            Assert.That(
+                first.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the first transition did not complete after its callback was released"
+            );
+            Assert.That(
+                second.Wait(TimeSpan.FromSeconds(5)),
+                Is.True,
+                "the queued transition did not complete after the first callback was released"
+            );
             second.GetAwaiter().GetResult();
-            Assert.That(observedStates.ToArray(), Is.EqualTo(new[] { true, false }),
-                "each callback must receive the state snapshot for its queued transition");
+            Assert.That(
+                observedStates.ToArray(),
+                Is.EqualTo(new[] { true, false }),
+                "each callback must receive the state snapshot for its queued transition"
+            );
         }
         finally
         {
@@ -692,7 +794,9 @@ public class FFmpegInstallNotifierTests
     {
         long now = 1_000_000L;
         int winners = 0;
-        RunConcurrentIterations(64, 25,
+        RunConcurrentIterations(
+            64,
+            25,
             beforeIteration: () =>
             {
                 now += 10_000;
@@ -703,11 +807,17 @@ public class FFmpegInstallNotifierTests
                 if (_notifier.TryAcquireNotifySlot(now))
                     Interlocked.Increment(ref winners);
             },
-            afterIteration: () => Assert.That(winners, Is.EqualTo(1)));
+            afterIteration: () => Assert.That(winners, Is.EqualTo(1))
+        );
     }
 
-    private static void RunConcurrentIterations(int participants, int iterations,
-        Action beforeIteration, Action action, Action afterIteration)
+    private static void RunConcurrentIterations(
+        int participants,
+        int iterations,
+        Action beforeIteration,
+        Action action,
+        Action afterIteration
+    )
     {
         // Dedicated workers avoid ThreadPool starvation at the barrier. Reuse them
         // across rounds instead of creating thousands of OS threads per test.
@@ -721,17 +831,22 @@ public class FFmpegInstallNotifierTests
         var tasks = new Task[participants];
         for (int i = 0; i < participants; i++)
         {
-            tasks[i] = Task.Factory.StartNew(() =>
-            {
-                for (int round = 0; round < iterations; round++)
+            tasks[i] = Task.Factory.StartNew(
+                () =>
                 {
-                    if (!barrier.SignalAndWait(TimeSpan.FromSeconds(30)))
-                        throw new TimeoutException("Concurrent test workers did not reach the start barrier.");
-                    action();
-                    if (!barrier.SignalAndWait(TimeSpan.FromSeconds(30)))
-                        throw new TimeoutException("Concurrent test workers did not reach the end barrier.");
-                }
-            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                    for (int round = 0; round < iterations; round++)
+                    {
+                        if (!barrier.SignalAndWait(TimeSpan.FromSeconds(30)))
+                            throw new TimeoutException("Concurrent test workers did not reach the start barrier.");
+                        action();
+                        if (!barrier.SignalAndWait(TimeSpan.FromSeconds(30)))
+                            throw new TimeoutException("Concurrent test workers did not reach the end barrier.");
+                    }
+                },
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default
+            );
         }
 
         Task.WaitAll(tasks);

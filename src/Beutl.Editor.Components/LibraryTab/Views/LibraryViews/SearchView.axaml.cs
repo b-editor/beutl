@@ -2,7 +2,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 
 namespace Beutl.Editor.Components.LibraryTab.Views.LibraryViews;

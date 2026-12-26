@@ -65,9 +65,7 @@ public class PackageInstallerDownloadExtractionTests
     {
         // This is how a plugin-backed source returns a package it has available.
         PackageIdentity identity = CreateIdentity();
-        using var result = new DownloadResourceResult(
-            new PackageArchiveReader(CreateNupkg(identity)),
-            SourceName);
+        using var result = new DownloadResourceResult(new PackageArchiveReader(CreateNupkg(identity)), SourceName);
         Assert.That(result.Status, Is.EqualTo(DownloadResourceResultStatus.AvailableWithoutStream));
 
         await ExtractAsync(result, identity);
@@ -78,13 +76,15 @@ public class PackageInstallerDownloadExtractionTests
     [TestCase(DownloadResourceResultStatus.NotFound)]
     [TestCase(DownloadResourceResultStatus.Cancelled)]
     public async Task ExtractDownloadedPackage_ReportsThePackageAndStatus_WhenNothingWasDownloaded(
-        DownloadResourceResultStatus status)
+        DownloadResourceResultStatus status
+    )
     {
         PackageIdentity identity = CreateIdentity();
         using var result = new DownloadResourceResult(status);
 
-        InvalidOperationException? thrown = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => ExtractAsync(result, identity));
+        InvalidOperationException? thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            ExtractAsync(result, identity)
+        );
 
         Assert.Multiple(() =>
         {
@@ -103,15 +103,15 @@ public class PackageInstallerDownloadExtractionTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await Assert.ThrowsAsync<OperationCanceledException>(
-            () => ExtractAsync(result, identity, cancellation.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ExtractAsync(result, identity, cancellation.Token));
     }
 
     private PackageIdentity CreateIdentity()
     {
         var identity = new PackageIdentity(
             $"Beutl.DownloadExtractionTest.{Guid.NewGuid():N}",
-            NuGetVersion.Parse("1.0.0"));
+            NuGetVersion.Parse("1.0.0")
+        );
         _createdDirectories.Add(Helper.PackagePathResolver.GetInstallPath(identity));
         return identity;
     }
@@ -119,20 +119,23 @@ public class PackageInstallerDownloadExtractionTests
     private static Task ExtractAsync(
         DownloadResourceResult result,
         PackageIdentity identity,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var extractionContext = new PackageExtractionContext(
             PackageSaveMode.Defaultv3,
             XmlDocFileSaveMode.None,
             clientPolicyContext: null,
-            NuGet.Common.NullLogger.Instance);
+            NuGet.Common.NullLogger.Instance
+        );
 
         return PackageInstaller.ExtractDownloadedPackageAsync(
             result,
             identity,
             SourceName,
             extractionContext,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private static void AssertInstalled(PackageIdentity identity)
@@ -151,7 +154,8 @@ public class PackageInstallerDownloadExtractionTests
             ZipArchiveEntry nuspec = zip.CreateEntry($"{identity.Id}.nuspec");
             using (StreamWriter writer = new(nuspec.Open(), new UTF8Encoding(false)))
             {
-                writer.Write($$"""
+                writer.Write(
+                    $$"""
                     <?xml version="1.0" encoding="utf-8"?>
                     <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
                       <metadata>
@@ -161,7 +165,8 @@ public class PackageInstallerDownloadExtractionTests
                         <description>Download extraction test package</description>
                       </metadata>
                     </package>
-                    """);
+                    """
+                );
             }
 
             ZipArchiveEntry payload = zip.CreateEntry(PayloadPath);

@@ -15,8 +15,9 @@ public class ImmediateCanvasDensityTests
     [Test]
     public void Constructor_NullRenderTarget_ThrowsArgumentNullException()
     {
-        ArgumentNullException? exception = Assert.Throws<ArgumentNullException>(
-            () => _ = new ImmediateCanvas(null!, RenderIntent.Preview));
+        ArgumentNullException? exception = Assert.Throws<ArgumentNullException>(() =>
+            _ = new ImmediateCanvas(null!, RenderIntent.Preview)
+        );
 
         Assert.That(exception!.ParamName, Is.EqualTo("renderTarget"));
     }
@@ -63,7 +64,12 @@ public class ImmediateCanvasDensityTests
         {
             using var target = RenderTarget.Create(401, 201)!;
             // Fractional logical viewport must survive verbatim, not truncated through device px.
-            using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 2f, logicalSize: new Size(200.5f, 100.25f));
+            using var canvas = new ImmediateCanvas(
+                target,
+                RenderIntent.Preview,
+                2f,
+                logicalSize: new Size(200.5f, 100.25f)
+            );
 
             Assert.That(canvas.LogicalSize, Is.EqualTo(new Size(200.5f, 100.25f)));
             Assert.That(canvas.DeviceSize, Is.EqualTo(new PixelSize(401, 201)));
@@ -131,7 +137,10 @@ public class ImmediateCanvasDensityTests
                 }
 
                 // Restores the ambient (base * translate), not the bare base.
-                Assert.That(canvas.Transform, Is.EqualTo(Matrix.CreateScale(2f, 2f).Prepend(Matrix.CreateTranslation(17, 23))));
+                Assert.That(
+                    canvas.Transform,
+                    Is.EqualTo(Matrix.CreateScale(2f, 2f).Prepend(Matrix.CreateTranslation(17, 23)))
+                );
             }
         });
     }
@@ -197,9 +206,7 @@ public class ImmediateCanvasDensityTests
             {
                 // Appending translates by 7 logical units, not by 7 device pixels: the base density stays
                 // outside the composition, exactly as Set leaves it outside.
-                Assert.That(
-                    canvas.Transform,
-                    Is.EqualTo(Matrix.CreateScale(2f, 2f).Prepend(scene.Append(appended))));
+                Assert.That(canvas.Transform, Is.EqualTo(Matrix.CreateScale(2f, 2f).Prepend(scene.Append(appended))));
             }
 
             Assert.That(canvas.Transform, Is.EqualTo(Matrix.CreateScale(2f, 2f)));
@@ -220,8 +227,11 @@ public class ImmediateCanvasDensityTests
                 // Pop re-syncs from the SKCanvas matrix, which still carries the pinned base.
             }
 
-            Assert.That(canvas.Transform, Is.EqualTo(Matrix.CreateScale(2f, 2f)),
-                "the pinned base CTM must survive a Push/Pop cycle");
+            Assert.That(
+                canvas.Transform,
+                Is.EqualTo(Matrix.CreateScale(2f, 2f)),
+                "the pinned base CTM must survive a Push/Pop cycle"
+            );
         });
     }
 
@@ -242,8 +252,11 @@ public class ImmediateCanvasDensityTests
             // Re-open the SAME target at density 1: it must NOT inherit the previous base matrix / save depth.
             using (var canvas2 = new ImmediateCanvas(target, RenderIntent.Preview, 1f))
             {
-                Assert.That(canvas2.Transform, Is.EqualTo(Matrix.Identity),
-                    "a reused RenderTarget must not carry the prior canvas's base CTM");
+                Assert.That(
+                    canvas2.Transform,
+                    Is.EqualTo(Matrix.Identity),
+                    "a reused RenderTarget must not carry the prior canvas's base CTM"
+                );
             }
         });
     }
@@ -293,10 +306,16 @@ public class ImmediateCanvasDensityTests
 
             using Bitmap snap = target.Snapshot();
             // logical centre (25,25) -> device (50,50); the 10-logical shape occupies device (40,40)-(60,60).
-            Assert.That(IsWhite(snap, 50, 50), Is.True,
-                "the shape should centre against the LOGICAL 50x50 viewport (device centre)");
-            Assert.That(IsWhite(snap, 95, 95), Is.False,
-                "if DrawDrawable used the device size as the viewport, the shape would drift toward the corner");
+            Assert.That(
+                IsWhite(snap, 50, 50),
+                Is.True,
+                "the shape should centre against the LOGICAL 50x50 viewport (device centre)"
+            );
+            Assert.That(
+                IsWhite(snap, 95, 95),
+                Is.False,
+                "if DrawDrawable used the device size as the viewport, the shape would drift toward the corner"
+            );
         });
     }
 
@@ -315,11 +334,16 @@ public class ImmediateCanvasDensityTests
             target.Dispose();
             Assert.That(target.IsDisposed, Is.True);
 
-            Assert.That(canvas.Canvas.Handle, Is.EqualTo(IntPtr.Zero),
-                "precondition: disposing the backing surface must zero the cached SKCanvas wrapper's Handle");
+            Assert.That(
+                canvas.Canvas.Handle,
+                Is.EqualTo(IntPtr.Zero),
+                "precondition: disposing the backing surface must zero the cached SKCanvas wrapper's Handle"
+            );
 
-            Assert.DoesNotThrow(() => canvas.Dispose(),
-                "DisposeCore must skip the base RestoreToCount once the cached SKCanvas wrapper is disposed");
+            Assert.DoesNotThrow(
+                () => canvas.Dispose(),
+                "DisposeCore must skip the base RestoreToCount once the cached SKCanvas wrapper is disposed"
+            );
             Assert.That(canvas.IsDisposed, Is.True);
         });
     }

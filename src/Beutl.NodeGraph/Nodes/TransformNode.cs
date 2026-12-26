@@ -25,9 +25,7 @@ public partial class TransformNode : ConfigureNode
         protected override void UpdateCore(GraphCompositionContext context)
         {
             var node = RequireOriginal();
-            var matrix = context.HasConnection(node.Matrix)
-                ? Matrix
-                : Graphics.Matrix.Identity;
+            var matrix = context.HasConnection(node.Matrix) ? Matrix : Graphics.Matrix.Identity;
 
             var output = OutputPort;
             if (output == null)

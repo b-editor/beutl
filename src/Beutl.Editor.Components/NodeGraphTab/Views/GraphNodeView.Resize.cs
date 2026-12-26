@@ -23,9 +23,13 @@ public partial class GraphNodeView
         Classes.Set("custom-code-height", size.CodeEditorHeight.HasValue);
     }
 
-    private IEnumerable<TextBox> VisibleCodeFields() => this.GetVisualDescendants().OfType<TextBox>()
-        .Where(box => box is { IsEffectivelyVisible: true, Name: "PART_InnerTextBox", TemplatedParent: StringEditor editor }
-                      && editor.Classes.Contains("code"));
+    private IEnumerable<TextBox> VisibleCodeFields() =>
+        this.GetVisualDescendants()
+            .OfType<TextBox>()
+            .Where(box =>
+                box is { IsEffectivelyVisible: true, Name: "PART_InnerTextBox", TemplatedParent: StringEditor editor }
+                && editor.Classes.Contains("code")
+            );
 
     private (bool Width, bool Height) ResizeEdges(PointerEventArgs e)
     {
@@ -35,30 +39,41 @@ public partial class GraphNodeView
 
         Point point = e.GetPosition(this);
         const double grip = 7;
-        return (point.X >= Bounds.Width - grip,
-            point.Y >= Bounds.Height - grip && model.IsExpanded.Value && VisibleCodeFields().Any());
+        return (
+            point.X >= Bounds.Width - grip,
+            point.Y >= Bounds.Height - grip && model.IsExpanded.Value && VisibleCodeFields().Any()
+        );
     }
 
     private void OnResizeHover(object? sender, PointerEventArgs e)
     {
-        if (_resize != null || e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (_resize != null || e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
         Cursor? cursor = ResizeEdges(e) switch
         {
             (true, true) => s_resizeCorner,
             (true, false) => Cursors.SizeWestEast,
             (false, true) => Cursors.SizeNorthSouth,
-            _ => null
+            _ => null,
         };
-        if (cursor == null) ClearValue(CursorProperty);
-        else Cursor = cursor;
+        if (cursor == null)
+            ClearValue(CursorProperty);
+        else
+            Cursor = cursor;
     }
 
     private void OnResizePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_resize != null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
-            || DataContext is not GraphNodeViewModel model || Parent is not Canvas canvas) return;
+        if (
+            _resize != null
+            || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            || DataContext is not GraphNodeViewModel model
+            || Parent is not Canvas canvas
+        )
+            return;
         var (horizontal, vertical) = ResizeEdges(e);
-        if (!horizontal && !vertical) return;
+        if (!horizontal && !vertical)
+            return;
 
         Point start = e.GetPosition(canvas);
         double width = Bounds.Width;
@@ -69,10 +84,16 @@ public partial class GraphNodeView
         NodeEditorSize preview = original;
         IPointer pointer = e.Pointer;
         handle.Focus();
-        _resize = DragSession.Begin(model.EditorContext, this, CommandNames.ResizeNode,
-            () => Finish(keep: true), () => Finish(keep: false));
+        _resize = DragSession.Begin(
+            model.EditorContext,
+            this,
+            CommandNames.ResizeNode,
+            () => Finish(keep: true),
+            () => Finish(keep: false)
+        );
         e.Handled = true;
-        if (_resize == null) return;
+        if (_resize == null)
+            return;
 
         OnPressed();
         PointerMoved += Move;
@@ -84,20 +105,23 @@ public partial class GraphNodeView
             Vector delta = args.GetPosition(canvas) - start;
             preview = new NodeEditorSize(
                 horizontal && delta.X != 0 ? width + delta.X : original.Width,
-                vertical && delta.Y != 0 ? fieldHeight + delta.Y / fields.Length : original.CodeEditorHeight).Constrain();
+                vertical && delta.Y != 0 ? fieldHeight + delta.Y / fields.Length : original.CodeEditorHeight
+            ).Constrain();
             ApplySize(model, preview);
         }
 
         void Move(object? source, PointerEventArgs args)
         {
-            if (args.Pointer != pointer) return;
+            if (args.Pointer != pointer)
+                return;
             Preview(args);
             args.Handled = true;
         }
 
         void Release(object? source, PointerReleasedEventArgs args)
         {
-            if (args.Pointer != pointer || args.InitialPressMouseButton != MouseButton.Left) return;
+            if (args.Pointer != pointer || args.InitialPressMouseButton != MouseButton.Left)
+                return;
             Preview(args);
             _resize?.Confirm();
             args.Handled = true;
@@ -114,7 +138,8 @@ public partial class GraphNodeView
             }
             ApplySize(model, model.GraphNode.EditorSize.Value);
             _resize = null;
-            if (pointer.Captured == this) pointer.Capture(null);
+            if (pointer.Captured == this)
+                pointer.Capture(null);
             ClearValue(CursorProperty);
             OnReleased();
         }

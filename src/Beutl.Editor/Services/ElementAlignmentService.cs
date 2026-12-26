@@ -37,13 +37,24 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
         }
     }
 
-    public bool Align(Scene scene, IReadOnlyCollection<Element> elements, ElementAlignment alignment, MediaTime playhead)
+    public bool Align(
+        Scene scene,
+        IReadOnlyCollection<Element> elements,
+        ElementAlignment alignment,
+        MediaTime playhead
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(elements);
         bool isSequence = alignment == ElementAlignment.Sequence;
-        Block[] blocks = [.. CreateBlocks(scene, elements, joinsRows: !isSequence).OrderBy(block => block.Start).ThenBy(block => block.Layer)];
-        if (blocks.Length == 0) return false;
+        Block[] blocks =
+        [
+            .. CreateBlocks(scene, elements, joinsRows: !isSequence)
+                .OrderBy(block => block.Start)
+                .ThenBy(block => block.Layer),
+        ];
+        if (blocks.Length == 0)
+            return false;
 
         HashSet<Element> all = [.. blocks.SelectMany(block => block.Moving)];
         MediaTime start = blocks[0].Start;
@@ -64,24 +75,30 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
             MediaTime delta = FindRoom(scene, block.Moving, target - block.Start, all, placed, goesOn: isSequence);
             next = block.End + delta;
             placed.AddRange(block.Moving.Select(element => (element.ZIndex.Value, element.Range.AddStart(delta))));
-            if (delta != MediaTime.Zero) moves.Add((block, delta));
+            if (delta != MediaTime.Zero)
+                moves.Add((block, delta));
         }
 
-        if (moves.Count == 0) return false;
+        if (moves.Count == 0)
+            return false;
 
-        _historyManager.ExecuteInTransaction(() =>
-        {
-            GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, moves.SelectMany(move => move.Block.Moving));
-            foreach ((Block block, MediaTime delta) in moves)
+        _historyManager.ExecuteInTransaction(
+            () =>
             {
-                foreach (Element element in block.Moving) element.Start.Value += delta;
-            }
+                GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, moves.SelectMany(move => move.Block.Moving));
+                foreach ((Block block, MediaTime delta) in moves)
+                {
+                    foreach (Element element in block.Moving)
+                        element.Start.Value += delta;
+                }
 
-            MediaTime last = moves.SelectMany(move => move.Block.Moving).Max(element => element.Range.End);
-            if (_configuration.AutoAdjustSceneDuration.Value && last > scene.Start.Value + scene.Duration.Value)
-                scene.Duration.Value = last - scene.Start.Value;
-            boxes?.Apply();
-        }, CommandNames.AlignElements);
+                MediaTime last = moves.SelectMany(move => move.Block.Moving).Max(element => element.Range.End);
+                if (_configuration.AutoAdjustSceneDuration.Value && last > scene.Start.Value + scene.Duration.Value)
+                    scene.Duration.Value = last - scene.Start.Value;
+                boxes?.Apply();
+            },
+            CommandNames.AlignElements
+        );
         return true;
     }
 
@@ -92,13 +109,17 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
         var blocks = new List<Block>();
         foreach (Element element in elements)
         {
-            if (scene.IsElementLocked(element) || Array.Exists(groups, group => group.Holds(element))) continue;
+            if (scene.IsElementLocked(element) || Array.Exists(groups, group => group.Holds(element)))
+                continue;
 
-            var block = new Block([element],
-                DuplicateHelper.FindTargets(scene, [element.Id.Value]).Where(target => !scene.IsElementLocked(target)));
+            var block = new Block(
+                [element],
+                DuplicateHelper.FindTargets(scene, [element.Id.Value]).Where(target => !scene.IsElementLocked(target))
+            );
             for (int i = blocks.Count - 1; i >= 0; i--)
             {
-                if (!Belongs(block, blocks[i])) continue;
+                if (!Belongs(block, blocks[i]))
+                    continue;
 
                 block.Add(blocks[i]);
                 blocks.RemoveAt(i);
@@ -109,17 +130,27 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
 
         return blocks;
 
-        bool Belongs(Block block, Block other)
-            => block.Moving.Overlaps(other.Moving)
-               || (joinsRows && block.Moving.Select(element => element.ZIndex.Value)
-                   .Intersect(other.Moving.Select(element => element.ZIndex.Value)).Any());
+        bool Belongs(Block block, Block other) =>
+            block.Moving.Overlaps(other.Moving)
+            || (
+                joinsRows
+                && block
+                    .Moving.Select(element => element.ZIndex.Value)
+                    .Intersect(other.Moving.Select(element => element.ZIndex.Value))
+                    .Any()
+            );
     }
 
     // The move closest to delta that puts none of the elements on one that stays, or on one that has its place already.
     // It comes back toward where they are, or goes on past what is in the way.
     private static MediaTime FindRoom(
-        Scene scene, IReadOnlyCollection<Element> elements, MediaTime delta, IReadOnlySet<Element> moving,
-        IReadOnlyCollection<(int Layer, TimeRange Range)> placed, bool goesOn)
+        Scene scene,
+        IReadOnlyCollection<Element> elements,
+        MediaTime delta,
+        IReadOnlySet<Element> moving,
+        IReadOnlyCollection<(int Layer, TimeRange Range)> placed,
+        bool goesOn
+    )
     {
         bool later = goesOn || delta < MediaTime.Zero;
         using var found = new PooledList<Element>();
@@ -129,11 +160,14 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
             foreach (Element element in elements)
             {
                 TimeRange range = element.Range.AddStart(delta);
-                if (range.Start < MediaTime.Zero) Take(-element.Start.Value);
+                if (range.Start < MediaTime.Zero)
+                    Take(-element.Start.Value);
 
                 found.Clear();
                 scene.ElementIndex.Query(range.Start, range.End, found, element.ZIndex.Value);
-                IEnumerable<TimeRange> taken = found.Where(other => !moving.Contains(other)).Select(other => other.Range)
+                IEnumerable<TimeRange> taken = found
+                    .Where(other => !moving.Contains(other))
+                    .Select(other => other.Range)
                     .Concat(placed.Where(other => other.Layer == element.ZIndex.Value).Select(other => other.Range));
                 foreach (TimeRange other in taken)
                 {
@@ -144,22 +178,33 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
                 // Nothing goes into a locked group.
                 foreach (GroupElement group in scene.GroupElements)
                 {
-                    if (!moving.Contains(group.Element) && !group.Holds(element) && scene.IsElementLocked(group.Element)
-                        && group.Span.Holds(element, element.ZIndex.Value, range))
+                    if (
+                        !moving.Contains(group.Element)
+                        && !group.Holds(element)
+                        && scene.IsElementLocked(group.Element)
+                        && group.Span.Holds(element, element.ZIndex.Value, range)
+                    )
                     {
-                        Take(later ? group.Element.Range.End - element.Start.Value : group.Element.Start.Value - element.Range.End);
+                        Take(
+                            later
+                                ? group.Element.Range.End - element.Start.Value
+                                : group.Element.Start.Value - element.Range.End
+                        );
                     }
                 }
             }
 
-            if (free is not { } next) return delta;
+            if (free is not { } next)
+                return delta;
             // Back where they are now is always free.
-            if (!goesOn && (later ? next >= MediaTime.Zero : next <= MediaTime.Zero)) return MediaTime.Zero;
+            if (!goesOn && (later ? next >= MediaTime.Zero : next <= MediaTime.Zero))
+                return MediaTime.Zero;
             delta = next;
 
             void Take(MediaTime candidate)
             {
-                if (free is not { } current || (later ? candidate > current : candidate < current)) free = candidate;
+                if (free is not { } current || (later ? candidate > current : candidate < current))
+                    free = candidate;
             }
         }
 

@@ -29,16 +29,29 @@ public class Scene3DContentsTests
         Assert.Multiple(() =>
         {
             Assert.That(content.Element, Is.SameAs(receiver));
-            Assert.That(content.Lights.Select(item => item.Object), Is.EqualTo(new EngineObject[]
-            {
-                firstLight.Objects.Single(), secondLight.Objects.Single()
-            }));
-            Assert.That(content.Lights.Select(item => item.Element), Is.EqualTo(new Element[] { firstLight, secondLight }));
-            Assert.That(content.Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[]
-            {
-                firstObject.Objects.Single(), secondObject.Objects.Single(), thirdObject.Objects.Single()
-            }));
-            Assert.That(content.Objects.Select(item => item.Element), Is.EqualTo(new[] { firstObject, secondObject, thirdObject }));
+            Assert.That(
+                content.Lights.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { firstLight.Objects.Single(), secondLight.Objects.Single() })
+            );
+            Assert.That(
+                content.Lights.Select(item => item.Element),
+                Is.EqualTo(new Element[] { firstLight, secondLight })
+            );
+            Assert.That(
+                content.Objects.Select(item => item.Object),
+                Is.EqualTo(
+                    new EngineObject[]
+                    {
+                        firstObject.Objects.Single(),
+                        secondObject.Objects.Single(),
+                        thirdObject.Objects.Single(),
+                    }
+                )
+            );
+            Assert.That(
+                content.Objects.Select(item => item.Element),
+                Is.EqualTo(new[] { firstObject, secondObject, thirdObject })
+            );
         });
     }
 
@@ -55,8 +68,14 @@ public class Scene3DContentsTests
         Scene3DContent content = AssertMatchesComposer(scene, MediaTime.Zero);
         Assert.Multiple(() =>
         {
-            Assert.That(content.Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[] { cubeElement.Objects.Single() }));
-            Assert.That(content.Lights.Select(item => item.Object), Is.EqualTo(new EngineObject[] { lightElement.Objects.Single() }));
+            Assert.That(
+                content.Objects.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { cubeElement.Objects.Single() })
+            );
+            Assert.That(
+                content.Lights.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { lightElement.Objects.Single() })
+            );
         });
     }
 
@@ -76,8 +95,14 @@ public class Scene3DContentsTests
         Assert.Multiple(() =>
         {
             Assert.That(content.Objects.Select(item => item.Object), Does.Contain(extrusion));
-            Assert.That(content.Objects.Single(item => ReferenceEquals(item.Object, extrusion)).Element, Is.SameAs(extrusionElement));
-            Assert.That(content.Objects.Single(item => ReferenceEquals(item.Object, textElement.Objects[1])).Element, Is.SameAs(textElement));
+            Assert.That(
+                content.Objects.Single(item => ReferenceEquals(item.Object, extrusion)).Element,
+                Is.SameAs(extrusionElement)
+            );
+            Assert.That(
+                content.Objects.Single(item => ReferenceEquals(item.Object, textElement.Objects[1])).Element,
+                Is.SameAs(textElement)
+            );
             Assert.That(content.Objects, Has.Count.EqualTo(2));
             Assert.That(content.Objects.Count(item => ReferenceEquals(item.Object, textElement.Objects[0])), Is.Zero);
         });
@@ -96,7 +121,10 @@ public class Scene3DContentsTests
         Assert.Multiple(() =>
         {
             Assert.That(content.Objects, Is.Empty);
-            Assert.That(content.Lights.Select(item => item.Object), Is.EqualTo(new EngineObject[] { lightElement.Objects.Single() }));
+            Assert.That(
+                content.Lights.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { lightElement.Objects.Single() })
+            );
         });
     }
 
@@ -127,7 +155,10 @@ public class Scene3DContentsTests
         Element active = AddElement(scene, layer: 2, new Sphere3D(), start: 0, duration: 1);
 
         Scene3DContent early = AssertMatchesComposer(scene, MediaTime.Zero);
-        Assert.That(early.Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[] { active.Objects.Single() }));
+        Assert.That(
+            early.Objects.Select(item => item.Object),
+            Is.EqualTo(new EngineObject[] { active.Objects.Single() })
+        );
         Assert.That(Scene3DContents.Resolve(scene, MediaTime.FromSeconds(10.5)), Is.Empty);
         AssertMatchesComposer(scene, MediaTime.FromSeconds(0.5));
     }
@@ -148,14 +179,14 @@ public class Scene3DContentsTests
         Scene3DContent content = AssertMatchesComposer(scene, MediaTime.Zero);
         Assert.Multiple(() =>
         {
-            Assert.That(content.Lights.Select(item => item.Object), Is.EqualTo(new EngineObject[]
-            {
-                flowObject.Objects[1], nestedLight
-            }));
-            Assert.That(content.Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[]
-            {
-                flowObject.Objects[0], nestedObject
-            }));
+            Assert.That(
+                content.Lights.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { flowObject.Objects[1], nestedLight })
+            );
+            Assert.That(
+                content.Objects.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { flowObject.Objects[0], nestedObject })
+            );
             Assert.That(content.Lights.Last().Element, Is.Null);
             Assert.That(content.Objects.Last().Element, Is.Null);
         });
@@ -185,11 +216,20 @@ public class Scene3DContentsTests
             Assert.That(resources, Has.Length.EqualTo(2));
             Assert.That(contents[0].Scene, Is.SameAs(first));
             Assert.That(contents[0].Element, Is.SameAs(firstElement));
-            Assert.That(contents[0].Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[] { firstInput.Objects.Single() }));
+            Assert.That(
+                contents[0].Objects.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { firstInput.Objects.Single() })
+            );
             Assert.That(contents[1].Scene, Is.SameAs(second));
             Assert.That(contents[1].Element, Is.SameAs(secondElement));
-            Assert.That(contents[1].Lights.Select(item => item.Object), Is.EqualTo(new EngineObject[] { secondInput.Objects.Single() }));
-            Assert.That(resources.Select(resource => resource.GetOriginal()), Is.EqualTo(new Scene3D[] { first, second }));
+            Assert.That(
+                contents[1].Lights.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { secondInput.Objects.Single() })
+            );
+            Assert.That(
+                resources.Select(resource => resource.GetOriginal()),
+                Is.EqualTo(new Scene3D[] { first, second })
+            );
         });
     }
 
@@ -214,12 +254,15 @@ public class Scene3DContentsTests
         Assert.Multiple(() =>
         {
             Assert.That(composed, Is.EqualTo(new EngineObject[] { first.Objects.Single(), last.Objects.Single() }));
-            Assert.That(content.Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[]
-            {
-                first.Objects.Single(), hidden, last.Objects.Single()
-            }));
+            Assert.That(
+                content.Objects.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { first.Objects.Single(), hidden, last.Objects.Single() })
+            );
             Assert.That(content.Objects.Select(item => item.IsHidden), Is.EqualTo(new[] { false, true, false }));
-            Assert.That(content.Objects.Select(item => item.Element), Is.EqualTo(new Element[] { first, middle, last }));
+            Assert.That(
+                content.Objects.Select(item => item.Element),
+                Is.EqualTo(new Element[] { first, middle, last })
+            );
         });
     }
 
@@ -237,12 +280,18 @@ public class Scene3DContentsTests
         Scene3DContent content = Scene3DContents.Resolve(scene, MediaTime.Zero).Single();
         Assert.Multiple(() =>
         {
-            Assert.That(content.Lights.Select(item => item.Object), Is.EqualTo(new EngineObject[] { hiddenLight, nestedLight }));
+            Assert.That(
+                content.Lights.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { hiddenLight, nestedLight })
+            );
             Assert.That(content.Lights.Select(item => item.IsHidden), Is.EqualTo(new[] { true, true }));
         });
 
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
-        Scene3D.Resource resource = compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single();
+        Scene3D.Resource resource = compositor
+            .EvaluateGraphics(MediaTime.Zero)
+            .Objects.OfType<Scene3D.Resource>()
+            .Single();
         Assert.That(resource.Lights.Where(item => item.IsEnabled), Is.Empty);
     }
 
@@ -271,14 +320,18 @@ public class Scene3DContentsTests
         AddElement(scene, layer: 2, inner);
 
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
-        Scene3D.Resource resource = compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>()
+        Scene3D.Resource resource = compositor
+            .EvaluateGraphics(MediaTime.Zero)
+            .Objects.OfType<Scene3D.Resource>()
             .Single(item => ReferenceEquals(item.GetOriginal(), outer));
         IReadOnlyList<Scene3DContent> contents = Scene3DContents.Resolve(scene, MediaTime.Zero);
         Assert.Multiple(() =>
         {
             Assert.That(Originals(resource.Objects), Is.EqualTo(new EngineObject[] { cube }));
-            Assert.That(contents.Single(item => item.Scene == outer).Objects.Select(item => item.Object),
-                Is.EqualTo(new EngineObject[] { cube }));
+            Assert.That(
+                contents.Single(item => item.Scene == outer).Objects.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { cube })
+            );
             Assert.That(contents.Single(item => item.Scene == inner).Objects, Is.Empty);
         });
     }
@@ -296,7 +349,10 @@ public class Scene3DContentsTests
         AddElement(scene, layer: 1, cube);
 
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
-        Scene3D.Resource resource = compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single();
+        Scene3D.Resource resource = compositor
+            .EvaluateGraphics(MediaTime.Zero)
+            .Objects.OfType<Scene3D.Resource>()
+            .Single();
         IReadOnlyList<Scene3DContent> contents = Scene3DContents.Resolve(scene, MediaTime.Zero);
         Assert.Multiple(() =>
         {
@@ -339,30 +395,40 @@ public class Scene3DContentsTests
             Assert.Multiple(() =>
             {
                 Assert.That(content.Scene, Is.SameAs(resource.GetOriginal() as Scene3D));
-                Assert.That(Visible(content.Lights), Is.EqualTo(Originals(resource.Lights)),
-                    "The visible lights differ from the composed lights.");
-                Assert.That(Visible(content.Objects), Is.EqualTo(Originals(resource.Objects)),
-                    "The visible objects differ from the composed objects.");
+                Assert.That(
+                    Visible(content.Lights),
+                    Is.EqualTo(Originals(resource.Lights)),
+                    "The visible lights differ from the composed lights."
+                );
+                Assert.That(
+                    Visible(content.Objects),
+                    Is.EqualTo(Originals(resource.Objects)),
+                    "The visible objects differ from the composed objects."
+                );
             });
         }
 
         return contents.Single();
     }
 
-    private static EngineObject[] Visible(IReadOnlyList<Scene3DContentItem> items)
-        => items.Where(item => !item.IsHidden).Select(item => item.Object).ToArray();
+    private static EngineObject[] Visible(IReadOnlyList<Scene3DContentItem> items) =>
+        items.Where(item => !item.IsHidden).Select(item => item.Object).ToArray();
 
-    private static EngineObject[] Originals(IEnumerable<EngineObject.Resource> resources)
-        => resources.Where(resource => resource.IsEnabled).Select(resource => resource.GetOriginal()).OfType<EngineObject>().ToArray();
+    private static EngineObject[] Originals(IEnumerable<EngineObject.Resource> resources) =>
+        resources
+            .Where(resource => resource.IsEnabled)
+            .Select(resource => resource.GetOriginal())
+            .OfType<EngineObject>()
+            .ToArray();
 
-    private static Element AddReceiver(Scene scene, int layer, Scene3D scene3D, int portalCount)
-        => AddElement(scene, layer, new PortalObject { Count = { Value = portalCount } }, scene3D);
+    private static Element AddReceiver(Scene scene, int layer, Scene3D scene3D, int portalCount) =>
+        AddElement(scene, layer, new PortalObject { Count = { Value = portalCount } }, scene3D);
 
-    private static Element AddElement(Scene scene, int layer, params EngineObject[] objects)
-        => AddElement(scene, layer, objects, start: 0, duration: 10);
+    private static Element AddElement(Scene scene, int layer, params EngineObject[] objects) =>
+        AddElement(scene, layer, objects, start: 0, duration: 10);
 
-    private static Element AddElement(Scene scene, int layer, EngineObject obj, double start, double duration)
-        => AddElement(scene, layer, [obj], start, duration);
+    private static Element AddElement(Scene scene, int layer, EngineObject obj, double start, double duration) =>
+        AddElement(scene, layer, [obj], start, duration);
 
     private static Element AddElement(Scene scene, int layer, EngineObject[] objects, double start, double duration)
     {
@@ -370,7 +436,7 @@ public class Scene3DContentsTests
         {
             ZIndex = { Value = layer },
             Start = { Value = MediaTime.FromSeconds(start) },
-            Length = { Value = MediaTime.FromSeconds(duration) }
+            Length = { Value = MediaTime.FromSeconds(duration) },
         };
         foreach (EngineObject obj in objects)
             element.Objects.Add(obj);

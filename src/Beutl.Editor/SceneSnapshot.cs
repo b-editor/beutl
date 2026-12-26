@@ -17,14 +17,22 @@ internal static partial class SceneSnapshot
     // Reads what the copy is made from, on the thread that owns the scene.
     internal static SceneCapture Capture(Scene scene)
     {
-        JsonObject json = CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions
-        {
-            BaseUri = scene.Uri,
-            Mode = CoreSerializationMode.EmbedReferencedObjects,
-            KeepUnknownMembers = false
-        });
+        JsonObject json = CoreSerializer.SerializeToJsonObject(
+            scene,
+            new CoreSerializerOptions
+            {
+                BaseUri = scene.Uri,
+                Mode = CoreSerializationMode.EmbedReferencedObjects,
+                KeepUnknownMembers = false,
+            }
+        );
 
-        return new SceneCapture(json, scene.Uri, CaptureReferencedObjects(scene), CreateProject(scene.FindHierarchicalParent<Project>()));
+        return new SceneCapture(
+            json,
+            scene.Uri,
+            CaptureReferencedObjects(scene),
+            CreateProject(scene.FindHierarchicalParent<Project>())
+        );
     }
 
     // Builds the copy on any thread. It takes over the capture, so a capture is materialized once.
@@ -51,13 +59,18 @@ internal static partial class SceneSnapshot
             json["Uri"] = uri.ToString();
         }
 
-        var clone = (CoreObject)CoreSerializer.DeserializeFromJsonObject(json, type, new CoreSerializerOptions
-        {
-            BaseUri = uri,
-            Mode = CoreSerializationMode.Read | CoreSerializationMode.EmbedReferencedObjects,
-            PreserveUnchangedValues = true,
-            KeepUnknownMembers = false
-        });
+        var clone = (CoreObject)
+            CoreSerializer.DeserializeFromJsonObject(
+                json,
+                type,
+                new CoreSerializerOptions
+                {
+                    BaseUri = uri,
+                    Mode = CoreSerializationMode.Read | CoreSerializationMode.EmbedReferencedObjects,
+                    PreserveUnchangedValues = true,
+                    KeepUnknownMembers = false,
+                }
+            );
         clone.Uri ??= uri;
         return clone;
     }
@@ -76,11 +89,14 @@ internal static partial class SceneSnapshot
                 if (!scanned.Add(target.Id.Value))
                     continue;
 
-                JsonObject json = CoreSerializer.SerializeToJsonObject(target, new CoreSerializerOptions
-                {
-                    BaseUri = target.Uri,
-                    Mode = CoreSerializationMode.Write | CoreSerializationMode.EmbedReferencedObjects,
-                });
+                JsonObject json = CoreSerializer.SerializeToJsonObject(
+                    target,
+                    new CoreSerializerOptions
+                    {
+                        BaseUri = target.Uri,
+                        Mode = CoreSerializationMode.Write | CoreSerializationMode.EmbedReferencedObjects,
+                    }
+                );
                 captured.Add(new CapturedObject(json, target.GetType(), target.Uri));
                 if (target is IHierarchical hierarchical)
                     queue.Enqueue(hierarchical);
@@ -113,9 +129,11 @@ internal static partial class SceneSnapshot
 
                     foreach (Match match in GuidPattern().Matches(expression.ExpressionString))
                     {
-                        if (Guid.TryParse(match.ValueSpan, out Guid id)
+                        if (
+                            Guid.TryParse(match.ValueSpan, out Guid id)
                             && ReferenceScope.Find(engineObject, id, lookupRoot) is IHierarchical target
-                            && target.FindHierarchicalParent<ProjectItem>(includeSelf: true) is { } item)
+                            && target.FindHierarchicalParent<ProjectItem>(includeSelf: true) is { } item
+                        )
                         {
                             yield return item;
                         }
@@ -154,7 +172,8 @@ internal static partial class SceneSnapshot
         JsonObject Scene,
         Uri? Uri,
         IReadOnlyList<CapturedObject> References,
-        Project Project);
+        Project Project
+    );
 
     internal sealed record CapturedObject(JsonObject Json, Type Type, Uri? Uri);
 
@@ -164,15 +183,27 @@ internal static partial class SceneSnapshot
     {
         private readonly byte[] _scene = Pack(capture.Scene);
         private readonly (byte[] Json, Type Type, Uri? Uri)[] _references =
-            [.. capture.References.Select(reference => (Pack(reference.Json), reference.Type, reference.Uri))];
+        [
+            .. capture.References.Select(reference => (Pack(reference.Json), reference.Type, reference.Uri)),
+        ];
         private readonly Uri? _uri = capture.Uri;
         private readonly Project _project = CreateProject(capture.Project);
 
         public int Size => _scene.Length + _references.Sum(reference => reference.Json.Length);
 
-        public SceneCapture Unpack() => new(Unpack(_scene), _uri,
-            [.. _references.Select(reference => new CapturedObject(Unpack(reference.Json), reference.Type, reference.Uri))],
-            CreateProject(_project));
+        public SceneCapture Unpack() =>
+            new(
+                Unpack(_scene),
+                _uri,
+                [
+                    .. _references.Select(reference => new CapturedObject(
+                        Unpack(reference.Json),
+                        reference.Type,
+                        reference.Uri
+                    )),
+                ],
+                CreateProject(_project)
+            );
 
         private static byte[] Pack(JsonObject json)
         {

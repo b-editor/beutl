@@ -16,7 +16,11 @@ public sealed class ProjectRateTests
     [TestCase("30000/0", 48000, "30", 48000)]
     [TestCase("-30000/1001", 48000, "30", 48000)]
     public void Reads_positive_scene_rates_or_uses_defaults(
-        string frameRate, int sampleRate, string expectedFrameRate, int expectedSampleRate)
+        string frameRate,
+        int sampleRate,
+        string expectedFrameRate,
+        int expectedSampleRate
+    )
     {
         var scene = new Scene
         {
@@ -26,7 +30,10 @@ public sealed class ProjectRateTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(scene.GetFrameRate(), Is.EqualTo(Rational.Parse(expectedFrameRate, CultureInfo.InvariantCulture)));
+            Assert.That(
+                scene.GetFrameRate(),
+                Is.EqualTo(Rational.Parse(expectedFrameRate, CultureInfo.InvariantCulture))
+            );
             Assert.That(scene.GetSampleRate(), Is.EqualTo(expectedSampleRate));
         });
     }
@@ -63,21 +70,38 @@ public sealed class ProjectRateTests
     [TestCase("invalid", "invalid", "30", 44100)]
     [TestCase("2147483648", "2147483648", "2147483648", 44100)]
     public void A_project_of_an_earlier_version_moves_its_rate_variables_to_its_scenes(
-        string frameRate, string sampleRate, string expectedFrameRate, int expectedSampleRate)
+        string frameRate,
+        string sampleRate,
+        string expectedFrameRate,
+        int expectedSampleRate
+    )
     {
-        Project project = ReadProjectWithScene(new JsonObject
-        {
-            ["variables"] = new JsonObject { ["framerate"] = frameRate, ["samplerate"] = sampleRate, ["author"] = "beutl" },
-        });
+        Project project = ReadProjectWithScene(
+            new JsonObject
+            {
+                ["variables"] = new JsonObject
+                {
+                    ["framerate"] = frameRate,
+                    ["samplerate"] = sampleRate,
+                    ["author"] = "beutl",
+                },
+            }
+        );
         Scene scene = (Scene)project.Items.Single();
         JsonObject savedProject = SerializeEmbedded(project);
         JsonObject savedScene = SerializeEmbedded(scene);
 
         Assert.Multiple(() =>
         {
-            Assert.That(scene.FrameRate.Value, Is.EqualTo(Rational.Parse(expectedFrameRate, CultureInfo.InvariantCulture)));
+            Assert.That(
+                scene.FrameRate.Value,
+                Is.EqualTo(Rational.Parse(expectedFrameRate, CultureInfo.InvariantCulture))
+            );
             Assert.That(scene.SampleRate.Value, Is.EqualTo(expectedSampleRate));
-            Assert.That(project.Variables.Value, Is.EquivalentTo(new Dictionary<string, string> { ["author"] = "beutl" }));
+            Assert.That(
+                project.Variables.Value,
+                Is.EquivalentTo(new Dictionary<string, string> { ["author"] = "beutl" })
+            );
             Assert.That(savedProject.ContainsKey("FrameRate"), Is.False);
             Assert.That(savedProject.ContainsKey("SampleRate"), Is.False);
             Assert.That(savedProject.ContainsKey("ChannelLayout"), Is.False);
@@ -91,13 +115,15 @@ public sealed class ProjectRateTests
     [Test]
     public void A_project_of_preview_15_moves_its_rates_and_layout_to_its_scenes()
     {
-        Project project = ReadProjectWithScene(new JsonObject
-        {
-            ["FrameRate"] = "30000/1001",
-            ["SampleRate"] = 48000,
-            ["ChannelLayout"] = (int)SpeakerLayout.Surround51,
-            ["variables"] = new JsonObject { ["framerate"] = "60", ["samplerate"] = "22050" },
-        });
+        Project project = ReadProjectWithScene(
+            new JsonObject
+            {
+                ["FrameRate"] = "30000/1001",
+                ["SampleRate"] = 48000,
+                ["ChannelLayout"] = (int)SpeakerLayout.Surround51,
+                ["variables"] = new JsonObject { ["framerate"] = "60", ["samplerate"] = "22050" },
+            }
+        );
         Scene scene = (Scene)project.Items.Single();
         JsonObject savedProject = SerializeEmbedded(project);
 
@@ -125,12 +151,15 @@ public sealed class ProjectRateTests
             ["Width"] = 1920,
             ["Height"] = 1080,
         };
-        Project project = ReadProjectWithScene(new JsonObject
-        {
-            ["FrameRate"] = "24",
-            ["SampleRate"] = 48000,
-            ["ChannelLayout"] = (int)SpeakerLayout.Mono,
-        }, sceneJson);
+        Project project = ReadProjectWithScene(
+            new JsonObject
+            {
+                ["FrameRate"] = "24",
+                ["SampleRate"] = 48000,
+                ["ChannelLayout"] = (int)SpeakerLayout.Mono,
+            },
+            sceneJson
+        );
         Scene scene = (Scene)project.Items.Single();
 
         Assert.Multiple(() =>
@@ -296,7 +325,8 @@ public sealed class ProjectRateTests
                 // Even before rollback, a concurrent project-only snapshot must retain legacy keys until commit.
                 JsonObject midTransaction = CoreSerializer.SerializeToJsonObject(
                     opened,
-                    new CoreSerializerOptions { BaseUri = projectUri, Mode = CoreSerializationMode.Write });
+                    new CoreSerializerOptions { BaseUri = projectUri, Mode = CoreSerializationMode.Write }
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(midTransaction.ContainsKey("FrameRate"), Is.True);
@@ -343,7 +373,8 @@ public sealed class ProjectRateTests
     {
         return CoreSerializer.SerializeToJsonObject(
             obj,
-            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects });
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
     }
 
     private static Scene ReadScene(JsonObject json)
@@ -355,12 +386,13 @@ public sealed class ProjectRateTests
     {
         json["items"] = new JsonArray
         {
-            sceneJson ?? new JsonObject
-            {
-                ["$type"] = "[Beutl.ProjectSystem]:Scene",
-                ["Width"] = 1920,
-                ["Height"] = 1080,
-            }
+            sceneJson
+                ?? new JsonObject
+                {
+                    ["$type"] = "[Beutl.ProjectSystem]:Scene",
+                    ["Width"] = 1920,
+                    ["Height"] = 1080,
+                },
         };
         return (Project)CoreSerializer.DeserializeFromJsonObject(json, typeof(Project));
     }

@@ -7,9 +7,7 @@ namespace Beutl.Editor.Components.EqualizerProperties.Views;
 public sealed partial class EqualizerPropertiesEditor : UserControl
 {
     public EqualizerPropertiesEditor()
-        : this(PropertyEditorSurface.Panel)
-    {
-    }
+        : this(PropertyEditorSurface.Panel) { }
 
     internal EqualizerPropertiesEditor(PropertyEditorSurface surface)
     {
@@ -18,7 +16,8 @@ public sealed partial class EqualizerPropertiesEditor : UserControl
             ? PropertyEditorContextToViewConverter.Field
             : PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
-        if (!isField) return;
+        if (!isField)
+            return;
 
         contentPanel.Spacing = bandRows.Spacing = PropertyFieldsPanel.Gap;
         curveEditor.Margin = default;

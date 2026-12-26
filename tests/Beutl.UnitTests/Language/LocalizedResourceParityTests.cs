@@ -15,8 +15,11 @@ public partial class LocalizedResourceParityTests
     {
         const string Prefix = "Beutl.Language.";
         const string Suffix = ".resources";
-        return typeof(Strings).Assembly.GetManifestResourceNames()
-            .Where(name => name.StartsWith(Prefix, StringComparison.Ordinal) && name.EndsWith(Suffix, StringComparison.Ordinal))
+        return typeof(Strings)
+            .Assembly.GetManifestResourceNames()
+            .Where(name =>
+                name.StartsWith(Prefix, StringComparison.Ordinal) && name.EndsWith(Suffix, StringComparison.Ordinal)
+            )
             .Select(name => name[Prefix.Length..^Suffix.Length])
             .Order(StringComparer.Ordinal);
     }
@@ -64,7 +67,11 @@ public partial class LocalizedResourceParityTests
                     if (expectedItems.Length > 0 || actualItems.Length > 0)
                     {
                         Assert.That(() => CompositeFormat.Parse(value), Throws.Nothing, $"{context}: neutral format");
-                        Assert.That(() => CompositeFormat.Parse(translation), Throws.Nothing, $"{context}: localized format");
+                        Assert.That(
+                            () => CompositeFormat.Parse(translation),
+                            Throws.Nothing,
+                            $"{context}: localized format"
+                        );
                     }
                 }
             });
@@ -101,20 +108,23 @@ public partial class LocalizedResourceParityTests
 
     private static Dictionary<string, string> ReadStrings(ResourceSet resources)
     {
-        return resources.Cast<DictionaryEntry>()
+        return resources
+            .Cast<DictionaryEntry>()
             .ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!);
     }
 
     private static FormatItem[] GetPlaceholderSignature(string value)
     {
-        return PlaceholderRegex().Matches(value)
+        return PlaceholderRegex()
+            .Matches(value)
             .Where(match => match.Groups["index"].Success)
             .Select(match => new FormatItem(
                 int.Parse(match.Groups["index"].Value, CultureInfo.InvariantCulture),
                 match.Groups["alignment"].Success
                     ? int.Parse(match.Groups["alignment"].Value, CultureInfo.InvariantCulture)
                     : 0,
-                match.Groups["format"].Success ? match.Groups["format"].Value : null))
+                match.Groups["format"].Success ? match.Groups["format"].Value : null
+            ))
             .ToArray();
     }
 

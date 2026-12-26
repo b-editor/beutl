@@ -14,21 +14,17 @@ public readonly struct CaptionDiagnosticKind : IEquatable<CaptionDiagnosticKind>
 
     public string Value => _value ?? string.Empty;
 
-    public bool Equals(CaptionDiagnosticKind other)
-        => StringComparer.Ordinal.Equals(Value, other.Value);
+    public bool Equals(CaptionDiagnosticKind other) => StringComparer.Ordinal.Equals(Value, other.Value);
 
-    public override bool Equals(object? obj)
-        => obj is CaptionDiagnosticKind other && Equals(other);
+    public override bool Equals(object? obj) => obj is CaptionDiagnosticKind other && Equals(other);
 
     public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Value);
 
     public override string ToString() => Value;
 
-    public static bool operator ==(CaptionDiagnosticKind left, CaptionDiagnosticKind right)
-        => left.Equals(right);
+    public static bool operator ==(CaptionDiagnosticKind left, CaptionDiagnosticKind right) => left.Equals(right);
 
-    public static bool operator !=(CaptionDiagnosticKind left, CaptionDiagnosticKind right)
-        => !left.Equals(right);
+    public static bool operator !=(CaptionDiagnosticKind left, CaptionDiagnosticKind right) => !left.Equals(right);
 }
 
 public static class CaptionDiagnosticKinds
@@ -41,19 +37,14 @@ public static class CaptionDiagnosticKinds
 
     public static CaptionDiagnosticKind InvalidTiming { get; } = new("caption.invalid-timing");
 
-    public static CaptionDiagnosticKind UnsupportedMarkup { get; } =
-        new("caption.unsupported-markup");
+    public static CaptionDiagnosticKind UnsupportedMarkup { get; } = new("caption.unsupported-markup");
 }
 
-public sealed record CaptionDiagnostic(
-    CaptionDiagnosticKind Kind,
-    string Message);
+public sealed record CaptionDiagnostic(CaptionDiagnosticKind Kind, string Message);
 
 public sealed class CaptionImportResult
 {
-    private CaptionImportResult(
-        CaptionDocument? document,
-        ReadOnlyCollection<CaptionDiagnostic> diagnostics)
+    private CaptionImportResult(CaptionDocument? document, ReadOnlyCollection<CaptionDiagnostic> diagnostics)
     {
         Document = document;
         Diagnostics = diagnostics;
@@ -71,7 +62,8 @@ public sealed class CaptionImportResult
 
     public static CaptionImportResult Imported(
         CaptionDocument document,
-        IEnumerable<CaptionDiagnostic>? diagnostics = null)
+        IEnumerable<CaptionDiagnostic>? diagnostics = null
+    )
     {
         ArgumentNullException.ThrowIfNull(document);
         CaptionDiagnostic[] diagnosticList = ValidateDiagnostics(diagnostics ?? []);
@@ -89,8 +81,7 @@ public sealed class CaptionImportResult
         return new CaptionImportResult(null, Array.AsReadOnly(diagnosticList));
     }
 
-    private static CaptionDiagnostic[] ValidateDiagnostics(
-        IEnumerable<CaptionDiagnostic> diagnostics)
+    private static CaptionDiagnostic[] ValidateDiagnostics(IEnumerable<CaptionDiagnostic> diagnostics)
     {
         CaptionDiagnostic[] result = diagnostics.ToArray();
         if (result.Any(diagnostic => diagnostic is null))

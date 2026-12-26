@@ -27,11 +27,7 @@ public sealed class SceneInputFrameCacheTests
         int lastFrame = (int)(pastEnd + MediaTime.FromSeconds(1)).ToFrame(rate, MidpointRounding.AwayFromZero);
         var holder = new RectShape { Width = { Value = 10 } };
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 10 },
-        });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 10 } });
         holder.Width.SetKeyFrameAnimation(animation);
         var input = new SceneInput { Name = { Value = "Width" } };
         input.PropertyNames.Add(nameof(RectShape.Width));

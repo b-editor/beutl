@@ -9,7 +9,8 @@ public sealed record MediaFileInfo(
     string? AudioCodec,
     int? SampleRate,
     int? NumChannels,
-    long FileSize)
+    long FileSize
+)
 {
     public string ToDisplayString()
     {
@@ -41,19 +42,23 @@ public sealed record MediaFileInfo(
 
         if (NumChannels.HasValue)
         {
-            parts.Add(NumChannels.Value switch
-            {
-                1 => "Mono",
-                2 => "Stereo",
-                _ => $"{NumChannels.Value}ch"
-            });
+            parts.Add(
+                NumChannels.Value switch
+                {
+                    1 => "Mono",
+                    2 => "Stereo",
+                    _ => $"{NumChannels.Value}ch",
+                }
+            );
         }
 
         if (Duration.HasValue)
         {
-            parts.Add(Duration.Value.TotalHours >= 1
-                ? Duration.Value.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
-                : Duration.Value.ToString(@"m\:ss", CultureInfo.InvariantCulture));
+            parts.Add(
+                Duration.Value.TotalHours >= 1
+                    ? Duration.Value.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+                    : Duration.Value.ToString(@"m\:ss", CultureInfo.InvariantCulture)
+            );
         }
 
         parts.Add(FormatFileSize(FileSize));

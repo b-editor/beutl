@@ -8,8 +8,12 @@ namespace Beutl.Graphics.Shaders;
 [Flags]
 public enum ImageUsage
 {
-    Sampled = 1, Storage = 2, ColorAttachment = 4, DepthStencilAttachment = 8,
-    TransferSource = 16, TransferDestination = 32,
+    Sampled = 1,
+    Storage = 2,
+    ColorAttachment = 4,
+    DepthStencilAttachment = 8,
+    TransferSource = 16,
+    TransferDestination = 32,
 }
 
 /// <summary>The features and limits enabled on the rendering device.</summary>
@@ -29,9 +33,11 @@ public sealed class ShaderCapabilities
     }
 
     /// <summary>Queries the supplied rendering context; call on its owning render thread.</summary>
-    public static ShaderCapabilities Query(IGraphicsContext context)
-        => new(GLSLFilterPipeline.TryResolveVulkan(context)
-            ?? throw new NotSupportedException("Shader graphs require a Vulkan rendering context."));
+    public static ShaderCapabilities Query(IGraphicsContext context) =>
+        new(
+            GLSLFilterPipeline.TryResolveVulkan(context)
+                ?? throw new NotSupportedException("Shader graphs require a Vulkan rendering context.")
+        );
 
     public bool GeometryShaders => _features.GeometryShader;
     public bool TessellationShaders => _features.TessellationShader;
@@ -65,35 +71,77 @@ public sealed class ShaderCapabilities
     public uint MaxComputeSharedMemoryBytes => _limits.MaxComputeSharedMemorySize;
     public unsafe (uint X, uint Y, uint Z) MaxComputeGroupCount
     {
-        get { var limits = _limits; return (limits.MaxComputeWorkGroupCount[0], limits.MaxComputeWorkGroupCount[1], limits.MaxComputeWorkGroupCount[2]); }
+        get
+        {
+            var limits = _limits;
+            return (
+                limits.MaxComputeWorkGroupCount[0],
+                limits.MaxComputeWorkGroupCount[1],
+                limits.MaxComputeWorkGroupCount[2]
+            );
+        }
     }
     public unsafe (uint X, uint Y, uint Z) MaxComputeGroupSize
     {
-        get { var limits = _limits; return (limits.MaxComputeWorkGroupSize[0], limits.MaxComputeWorkGroupSize[1], limits.MaxComputeWorkGroupSize[2]); }
+        get
+        {
+            var limits = _limits;
+            return (
+                limits.MaxComputeWorkGroupSize[0],
+                limits.MaxComputeWorkGroupSize[1],
+                limits.MaxComputeWorkGroupSize[2]
+            );
+        }
     }
 
     /// <summary>Checks the exact image shape, format and combination of uses before graph recording.</summary>
     public bool SupportsImage(ImageDescription description, ImageUsage usage)
     {
         description.Validate();
-        if (description.Kind == ImageKind.CubeArray && !CubeArrays) return false;
+        if (description.Kind == ImageKind.CubeArray && !CubeArrays)
+            return false;
         ImageUsageFlags flags = ToNative(usage);
-        try { ShaderGraphImage.Validate(_context, description, flags); return true; }
-        catch (NotSupportedException) { return false; }
+        try
+        {
+            ShaderGraphImage.Validate(_context, description, flags);
+            return true;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
     }
 
     internal static ImageUsageFlags ToNative(ImageUsage usage)
     {
-        if (usage == 0 || (usage & ~(ImageUsage.Sampled | ImageUsage.Storage | ImageUsage.ColorAttachment
-                | ImageUsage.DepthStencilAttachment | ImageUsage.TransferSource | ImageUsage.TransferDestination)) != 0)
+        if (
+            usage == 0
+            || (
+                usage
+                & ~(
+                    ImageUsage.Sampled
+                    | ImageUsage.Storage
+                    | ImageUsage.ColorAttachment
+                    | ImageUsage.DepthStencilAttachment
+                    | ImageUsage.TransferSource
+                    | ImageUsage.TransferDestination
+                )
+            ) != 0
+        )
             throw new ArgumentOutOfRangeException(nameof(usage));
         ImageUsageFlags flags = 0;
-        if ((usage & ImageUsage.Sampled) != 0) flags |= ImageUsageFlags.SampledBit;
-        if ((usage & ImageUsage.Storage) != 0) flags |= ImageUsageFlags.StorageBit;
-        if ((usage & ImageUsage.ColorAttachment) != 0) flags |= ImageUsageFlags.ColorAttachmentBit;
-        if ((usage & ImageUsage.DepthStencilAttachment) != 0) flags |= ImageUsageFlags.DepthStencilAttachmentBit;
-        if ((usage & ImageUsage.TransferSource) != 0) flags |= ImageUsageFlags.TransferSrcBit;
-        if ((usage & ImageUsage.TransferDestination) != 0) flags |= ImageUsageFlags.TransferDstBit;
+        if ((usage & ImageUsage.Sampled) != 0)
+            flags |= ImageUsageFlags.SampledBit;
+        if ((usage & ImageUsage.Storage) != 0)
+            flags |= ImageUsageFlags.StorageBit;
+        if ((usage & ImageUsage.ColorAttachment) != 0)
+            flags |= ImageUsageFlags.ColorAttachmentBit;
+        if ((usage & ImageUsage.DepthStencilAttachment) != 0)
+            flags |= ImageUsageFlags.DepthStencilAttachmentBit;
+        if ((usage & ImageUsage.TransferSource) != 0)
+            flags |= ImageUsageFlags.TransferSrcBit;
+        if ((usage & ImageUsage.TransferDestination) != 0)
+            flags |= ImageUsageFlags.TransferDstBit;
         return flags;
     }
 }

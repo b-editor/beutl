@@ -4,13 +4,11 @@ internal sealed partial class GitCliVersionControlService
 {
     private IReadOnlyList<string> CreateSnapshotExcludePathspecs(RepositoryInfo repository)
     {
-        string prefix = repository.Pathspec == "."
-            ? string.Empty
-            : EscapeGitGlobPath(repository.Pathspec) + "/";
+        string prefix = repository.Pathspec == "." ? string.Empty : EscapeGitGlobPath(repository.Pathspec) + "/";
         // Broad staging always excludes Beutl's per-user state and `.tmp` scratch files, the same
         // paths the generated ignore rules name.
-        return ProjectPathRules.ExcludedPathspecSuffixes
-            .Select(suffix => $":(top,exclude,glob){prefix}{suffix}")
+        return ProjectPathRules
+            .ExcludedPathspecSuffixes.Select(suffix => $":(top,exclude,glob){prefix}{suffix}")
             .ToArray();
     }
 
@@ -31,47 +29,54 @@ internal sealed partial class GitCliVersionControlService
 
     private static string CreateSnapshotBasePathspec(RepositoryInfo repository)
     {
-        return repository.Pathspec == "."
-            ? "."
-            : $":(top,literal){repository.Pathspec}";
+        return repository.Pathspec == "." ? "." : $":(top,literal){repository.Pathspec}";
     }
 
     public Task CheckManualCommitBeforeSaveAsync(bool interactive, CancellationToken cancellationToken)
     {
-        return RunSerializedAsync(async () =>
-        {
-            RepositoryInfo repository = GetRepository();
-            await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
-            IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-            await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
-            if (!interactive
-                && await GetSnapshotIdentityAsync(repository, runner, allowSigning: false, cancellationToken)
-                    .ConfigureAwait(false) is null)
+        return RunSerializedAsync(
+            async () =>
             {
-                throw new GitIdentityRequiredException();
-            }
+                RepositoryInfo repository = GetRepository();
+                await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
+                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+                await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+                if (
+                    !interactive
+                    && await GetSnapshotIdentityAsync(repository, runner, allowSigning: false, cancellationToken)
+                        .ConfigureAwait(false)
+                        is null
+                )
+                {
+                    throw new GitIdentityRequiredException();
+                }
 
-            await EnsureSnapshotCanBeStagedAsync(repository, runner, cancellationToken).ConfigureAwait(false);
-        }, cancellationToken);
+                await EnsureSnapshotCanBeStagedAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken
+        );
     }
 
     internal Task<CommitResult> CommitFilesAsync(
         IReadOnlyList<string> repositoryRelativePaths,
         string message,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(repositoryRelativePaths);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         return RunSerializedAsync(
             () => CommitFilesCoreAsync(repositoryRelativePaths, message, cancellationToken),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private async Task<CommitResult> CommitFilesCoreAsync(
         IReadOnlyList<string> repositoryRelativePaths,
         string message,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (repositoryRelativePaths.Count == 0)
         {
@@ -87,22 +92,25 @@ internal sealed partial class GitCliVersionControlService
             throw new GitIdentityRequiredException();
         }
 
-        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken)
-            .ConfigureAwait(false);
+        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
 
         var pathspecOptions = new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs);
-        await runner.RunAsync(
+        await runner
+            .RunAsync(
                 repository,
                 ["-c", "advice.addIgnoredFile=false", "add", "-A", "--", .. repositoryRelativePaths],
                 pathspecOptions,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         var stagedOptions = new GitCommandOptions(GitCommandExecutionKind.Local);
-        GitCommandResult selectedStaged = await runner.RunAsync(
+        GitCommandResult selectedStaged = await runner
+            .RunAsync(
                 repository,
                 ["diff", "--cached", "--name-only", "--no-renames", "-z", "--", .. repositoryRelativePaths],
                 stagedOptions,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         int selectedStagedCount = GitCliRunner.SplitNullSeparated(selectedStaged.Stdout).Count;
         if (selectedStagedCount == 0)
@@ -110,11 +118,13 @@ internal sealed partial class GitCliVersionControlService
             return new CommitResult.NoChanges();
         }
 
-        GitCommandResult allStaged = await runner.RunAsync(
+        GitCommandResult allStaged = await runner
+            .RunAsync(
                 repository,
                 ["diff", "--cached", "--name-only", "--no-renames", "-z"],
                 stagedOptions,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         bool stagedOutsideSelected = GitCliRunner.SplitNullSeparated(allStaged.Stdout).Count != selectedStagedCount;
 
@@ -135,7 +145,8 @@ internal sealed partial class GitCliVersionControlService
             arguments.AddRange(repositoryRelativePaths);
         }
 
-        await runner.RunAsync(
+        await runner
+            .RunAsync(
                 repository,
                 arguments,
                 pathspecOptions with
@@ -143,13 +154,11 @@ internal sealed partial class GitCliVersionControlService
                     ExecutionKind = GitCommandExecutionKind.LocalUnbounded,
                     EnvironmentOverrides = new Dictionary<string, string?> { ["GIT_EDITOR"] = ":" },
                 },
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
-        GitCommandResult head = await runner.RunAsync(
-                repository,
-                ["rev-parse", "--verify", "HEAD"],
-                GitCommandOptions.Local,
-                CancellationToken.None)
+        GitCommandResult head = await runner
+            .RunAsync(repository, ["rev-parse", "--verify", "HEAD"], GitCommandOptions.Local, CancellationToken.None)
             .ConfigureAwait(false);
         string commit = head.Stdout.Trim();
         GitRevisionValidator.ValidateCommitId(commit, nameof(commit));
@@ -161,7 +170,8 @@ internal sealed partial class GitCliVersionControlService
         SnapshotKind kind,
         CancellationToken cancellationToken,
         bool presentMissingIdentityNotice = true,
-        bool allowSigning = true)
+        bool allowSigning = true
+    )
     {
         RepositoryInfo repository = GetRepository();
         await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -171,15 +181,11 @@ internal sealed partial class GitCliVersionControlService
         }
 
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-        await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken)
-            .ConfigureAwait(false);
+        await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         WorkspaceStatus status = await GetSnapshotStatusCoreAsync(cancellationToken).ConfigureAwait(false);
         ThrowIfConflicted(status);
         // Before the no-changes check: a project folder that is ignored as a whole never changes.
-        await RaiseIgnoredProjectFilesNoticeIfNeededAsync(
-            repository,
-            runner,
-            cancellationToken).ConfigureAwait(false);
+        await RaiseIgnoredProjectFilesNoticeIfNeededAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         if (status.IsClean)
         {
             return new CommitResult.NoChanges();
@@ -194,19 +200,16 @@ internal sealed partial class GitCliVersionControlService
                 throw new GitIdentityRequiredException();
             }
 
-            if (!presentMissingIdentityNotice
-                || !await TryRequestMissingIdentityAsync(repository, runner, cancellationToken)
-                    .ConfigureAwait(false))
+            if (
+                !presentMissingIdentityNotice
+                || !await TryRequestMissingIdentityAsync(repository, runner, cancellationToken).ConfigureAwait(false)
+            )
             {
                 return new CommitResult.SkippedNoIdentity();
             }
         }
 
-        await RaiseLargeMediaNoticeIfNeededAsync(
-            repository,
-            runner,
-            status,
-            cancellationToken).ConfigureAwait(false);
+        await RaiseLargeMediaNoticeIfNeededAsync(repository, runner, status, cancellationToken).ConfigureAwait(false);
 
         string? revision = await CommitProjectSnapshotAsync(
                 repository,
@@ -214,7 +217,8 @@ internal sealed partial class GitCliVersionControlService
                 message,
                 kind,
                 cancellationToken,
-                allowSigning)
+                allowSigning
+            )
             .ConfigureAwait(false);
         if (revision is null)
         {
@@ -226,11 +230,17 @@ internal sealed partial class GitCliVersionControlService
     }
 
     private static async Task<GitIdentity?> GetSnapshotIdentityAsync(
-        RepositoryInfo repository, IGitCliRunner runner, bool allowSigning, CancellationToken cancellationToken)
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        bool allowSigning,
+        CancellationToken cancellationToken
+    )
     {
-        if (!allowSigning
+        if (
+            !allowSigning
             && await TryGetConfigValueAsync(repository, runner, "commit.gpgSign", cancellationToken, asBoolean: true)
-                .ConfigureAwait(false) == "true")
+                .ConfigureAwait(false) == "true"
+        )
         {
             throw new GitInteractiveSigningException();
         }
@@ -239,7 +249,10 @@ internal sealed partial class GitCliVersionControlService
     }
 
     private static async Task EnsureSnapshotCanBeStagedAsync(
-        RepositoryInfo repository, IGitCliRunner runner, CancellationToken cancellationToken)
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken
+    )
     {
         await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         await EnsureNoNestedRepositoryWouldBeStagedAsync(repository, runner, cancellationToken).ConfigureAwait(false);
@@ -254,7 +267,8 @@ internal sealed partial class GitCliVersionControlService
         string message,
         SnapshotKind kind,
         CancellationToken cancellationToken,
-        bool allowSigning = true)
+        bool allowSigning = true
+    )
     {
         await EnsureSnapshotCanBeStagedAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<string> pathspecs = CreateSnapshotPathspecs(repository);
@@ -262,18 +276,17 @@ internal sealed partial class GitCliVersionControlService
         {
             UseLiteralPathspecs = false,
         };
-        await runner.RunAsync(
-                repository,
-                CreateSnapshotIndexCommand(repository),
-                pathspecOptions,
-                cancellationToken)
+        await runner
+            .RunAsync(repository, CreateSnapshotIndexCommand(repository), pathspecOptions, cancellationToken)
             .ConfigureAwait(false);
         GitCommandOptions stagedOptions = pathspecOptions with { ExecutionKind = GitCommandExecutionKind.Local };
-        GitCommandResult projectStaged = await runner.RunAsync(
+        GitCommandResult projectStaged = await runner
+            .RunAsync(
                 repository,
                 ["diff", "--cached", "--name-only", "--no-renames", "-z", "--", .. pathspecs],
                 stagedOptions,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         int projectStagedCount = GitCliRunner.SplitNullSeparated(projectStaged.Stdout).Count;
         if (projectStagedCount == 0)
@@ -281,11 +294,13 @@ internal sealed partial class GitCliVersionControlService
             return null;
         }
 
-        GitCommandResult allStaged = await runner.RunAsync(
+        GitCommandResult allStaged = await runner
+            .RunAsync(
                 repository,
                 ["diff", "--cached", "--name-only", "--no-renames", "-z"],
                 stagedOptions,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         // git commit --only reads the project's changed files from the worktree again, through their
         // clean filters, which for Git LFS media means reading whole files once more. It is needed only
@@ -317,7 +332,8 @@ internal sealed partial class GitCliVersionControlService
 
         // Hooks and a signer are the user's own programs and can wait on the user, so only
         // cancellation stops them.
-        await runner.RunAsync(
+        await runner
+            .RunAsync(
                 repository,
                 arguments,
                 pathspecOptions with
@@ -325,13 +341,11 @@ internal sealed partial class GitCliVersionControlService
                     ExecutionKind = GitCommandExecutionKind.LocalUnbounded,
                     EnvironmentOverrides = new Dictionary<string, string?> { ["GIT_EDITOR"] = ":" },
                 },
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
-        GitCommandResult head = await runner.RunAsync(
-                repository,
-                ["rev-parse", "--verify", "HEAD"],
-                GitCommandOptions.Local,
-                CancellationToken.None)
+        GitCommandResult head = await runner
+            .RunAsync(repository, ["rev-parse", "--verify", "HEAD"], GitCommandOptions.Local, CancellationToken.None)
             .ConfigureAwait(false);
         string commit = head.Stdout.Trim();
         GitRevisionValidator.ValidateCommitId(commit, nameof(commit));
@@ -346,23 +360,23 @@ internal sealed partial class GitCliVersionControlService
         string sourceCommit,
         string message,
         SnapshotKind kind,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         GitRevisionValidator.ValidateCommitId(sourceCommit, nameof(sourceCommit));
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-        await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken)
-            .ConfigureAwait(false);
-        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken)
-            .ConfigureAwait(false);
+        await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         EnsureWorktreeMutationAllowed();
         string source = await TryResolveCommitAsync(repository, runner, sourceCommit, cancellationToken)
-                            .ConfigureAwait(false)
-                        ?? throw new ArgumentException(
-                            "The restore source must identify a commit in the repository.",
-                            nameof(sourceCommit));
+            .ConfigureAwait(false)
+            ?? throw new ArgumentException(
+                "The restore source must identify a commit in the repository.",
+                nameof(sourceCommit)
+            );
 
         // Checked before any file changes: without an identity the restore could not be recorded.
         if (await GetIdentityCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false) is null)
@@ -372,22 +386,15 @@ internal sealed partial class GitCliVersionControlService
                 throw new GitIdentityRequiredException();
             }
 
-            await RaiseMissingIdentityNoticeIfNeededAsync(repository, runner, cancellationToken)
-                .ConfigureAwait(false);
+            await RaiseMissingIdentityNoticeIfNeededAsync(repository, runner, cancellationToken).ConfigureAwait(false);
             return new CommitResult.SkippedNoIdentity();
         }
 
         string? revision;
         try
         {
-            await RestoreProjectScopeAsync(repository, runner, source, cancellationToken)
-                .ConfigureAwait(false);
-            revision = await CommitProjectSnapshotAsync(
-                    repository,
-                    runner,
-                    message,
-                    kind,
-                    cancellationToken)
+            await RestoreProjectScopeAsync(repository, runner, source, cancellationToken).ConfigureAwait(false);
+            revision = await CommitProjectSnapshotAsync(repository, runner, message, kind, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception restoreFailure)
@@ -402,23 +409,23 @@ internal sealed partial class GitCliVersionControlService
                 throw new AggregateException(
                     "The project could not be restored, and its files could not be put back to the checked-out version.",
                     restoreFailure,
-                    rollbackFailure);
+                    rollbackFailure
+                );
             }
 
             throw;
         }
 
         await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
-        return revision is null
-            ? new CommitResult.NoChanges()
-            : new CommitResult.Committed(revision);
+        return revision is null ? new CommitResult.NoChanges() : new CommitResult.Committed(revision);
     }
 
     private Task<GitCommandResult> RestoreProjectScopeAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
         string source,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return runner.RunAsync(
             repository,
@@ -432,7 +439,8 @@ internal sealed partial class GitCliVersionControlService
                 .. CreateSnapshotPathspecs(repository),
             ],
             new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs) { UseLiteralPathspecs = false },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private IReadOnlyList<string> CreateSnapshotPathspecs(RepositoryInfo repository)

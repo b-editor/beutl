@@ -4,7 +4,6 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Requests;
 using Beutl.Media;
 using Beutl.UnitTests.TestInfrastructure;
-
 using Moq;
 
 namespace Beutl.UnitTests.Engine.Graphics.Backend;
@@ -49,12 +48,14 @@ public sealed class GraphicsContextShutdownTests
             Assert.That(
                 GpuResourceReclaimQueue.TryDefer(deferred, approximateBytes: 0),
                 Is.True,
-                "the fixture must give the queue something to flush, or the flush never runs");
+                "the fixture must give the queue something to flush, or the flush never runs"
+            );
 
             Assert.That(
                 GraphicsContextFactory.Shutdown,
                 Throws.Exception.SameAs(deviceLoss),
-                "swallowing the flush failure would hide the device loss that caused it");
+                "swallowing the flush failure would hide the device loss that caused it"
+            );
 
             Assert.Multiple(() =>
             {
@@ -62,15 +63,18 @@ public sealed class GraphicsContextShutdownTests
                     order,
                     Is.EqualTo(new[] { "queued", "context" }),
                     "a queued resource destroys itself through the context that owns it, so releasing "
-                    + "it after that context is destroyed reaches a device that no longer exists");
+                        + "it after that context is destroyed reaches a device that no longer exists"
+                );
                 Assert.That(
                     GpuResourceReclaimQueue.PendingCount,
                     Is.Zero,
-                    "what the teardown leaves queued has no context left to be destroyed through");
+                    "what the teardown leaves queued has no context left to be destroyed through"
+                );
                 Assert.That(
                     GraphicsContextFactory.GetOrCreateShared(),
                     Is.Not.SameAs(abandoned.Object),
-                    "a context that survives its own shutdown is handed straight back to the next caller");
+                    "a context that survives its own shutdown is handed straight back to the next caller"
+                );
             });
         });
     }
@@ -85,9 +89,7 @@ public sealed class GraphicsContextShutdownTests
         RenderThread.Dispatcher.Invoke(() =>
         {
             using var scope = InstalledGraphicsScope.StandIn(context.Object);
-            Assert.That(
-                GraphicsContextFactory.Shutdown,
-                Throws.Exception.SameAs(releaseFailure));
+            Assert.That(GraphicsContextFactory.Shutdown, Throws.Exception.SameAs(releaseFailure));
             Assert.That(GraphicsContextFactory.SharedContext, Is.Null);
         });
     }
@@ -108,8 +110,7 @@ public sealed class GraphicsContextShutdownTests
                 order.Add("pooled-target");
                 contextWhenTargetWasReleased = GraphicsContextFactory.SharedContext;
                 var probe = new TrackedDisposable();
-                queueWouldStillHaveTakenTheRelease =
-                    GpuResourceReclaimQueue.TryDefer(probe, approximateBytes: 0);
+                queueWouldStillHaveTakenTheRelease = GpuResourceReclaimQueue.TryDefer(probe, approximateBytes: 0);
                 // Hand the probe straight back, so the flush this shutdown still owes stays a no-op
                 // against a stand-in context that has no Skia context to flush.
                 GpuResourceReclaimQueue.DrainAfterContextSync();
@@ -127,7 +128,8 @@ public sealed class GraphicsContextShutdownTests
             Assert.That(
                 pool.Statistics.AvailableTargets,
                 Is.EqualTo(1),
-                "the fixture must leave the pool holding a target, or the shutdown has nothing to retire");
+                "the fixture must leave the pool holding a target, or the shutdown has nothing to retire"
+            );
 
             using var scope = InstalledGraphicsScope.StandIn(installed.Object, drainOnDispose: true);
             Assert.That(GraphicsContextFactory.Shutdown, Throws.Nothing);
@@ -138,20 +140,23 @@ public sealed class GraphicsContextShutdownTests
                     order,
                     Is.EqualTo(new[] { "pooled-target", "context" }),
                     "a target released after its context is destroyed names a device vkDestroyDevice "
-                    + "has taken, and the backend drops the destroy rather than issue it");
+                        + "has taken, and the backend drops the destroy rather than issue it"
+                );
                 Assert.That(
                     contextWhenTargetWasReleased,
                     Is.SameAs(installed.Object),
-                    "the device the target's Vulkan objects belong to has to still be installed");
+                    "the device the target's Vulkan objects belong to has to still be installed"
+                );
                 Assert.That(
                     queueWouldStillHaveTakenTheRelease,
                     Is.True,
-                    "a release the reclaim queue declines is the one that runs inline against a "
-                    + "destroyed device");
+                    "a release the reclaim queue declines is the one that runs inline against a " + "destroyed device"
+                );
                 Assert.That(
                     pool.Statistics.AvailableTargets,
                     Is.Zero,
-                    "a target the pool still holds outlives the only device that can destroy it");
+                    "a target the pool still holds outlives the only device that can destroy it"
+                );
             });
         });
     }
@@ -163,12 +168,14 @@ public sealed class GraphicsContextShutdownTests
         var retirementFailure = new InvalidOperationException("The pooled target could not be destroyed.");
         bool disposed = false;
         var context = new Mock<IGraphicsContext>(MockBehavior.Strict);
-        context.Setup(value => value.Dispose()).Callback(() =>
-        {
-            disposed = true;
-            if (releaseFails)
-                throw new InvalidOperationException("The graphics context could not be released.");
-        });
+        context
+            .Setup(value => value.Dispose())
+            .Callback(() =>
+            {
+                disposed = true;
+                if (releaseFails)
+                    throw new InvalidOperationException("The graphics context could not be released.");
+            });
 
         RenderThread.Dispatcher.Invoke(() =>
         {
@@ -183,18 +190,21 @@ public sealed class GraphicsContextShutdownTests
             Assert.That(
                 GraphicsContextFactory.Shutdown,
                 Throws.Exception.SameAs(retirementFailure),
-                "a retirement speaks for the same suspect device the flush does");
+                "a retirement speaks for the same suspect device the flush does"
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     disposed,
                     Is.True,
-                    "the retirement added ahead of the release must not become a third way to strand it");
+                    "the retirement added ahead of the release must not become a third way to strand it"
+                );
                 Assert.That(
                     GraphicsContextFactory.SharedContext,
                     Is.Null,
-                    "a context that survives its own shutdown is handed straight back to the next caller");
+                    "a context that survives its own shutdown is handed straight back to the next caller"
+                );
             });
         });
     }
@@ -215,8 +225,9 @@ public sealed class GraphicsContextShutdownTests
             // Nothing records or submits through the stand-in, so its command pool runs a release the
             // moment it accepts one and drops it once the device is gone - the same two branches a pooled
             // texture's vkDestroyImageView / vkDestroyImage / vkFreeMemory take.
-            var factory = new RetirementObservingTargetFactory(
-                () => vulkan.DeferRelease(() => releaseRanWhenTheTargetWasRetired = true));
+            var factory = new RetirementObservingTargetFactory(() =>
+                vulkan.DeferRelease(() => releaseRanWhenTheTargetWasRetired = true)
+            );
 
             using var pool = new RenderTargetPool(factory);
             using (RenderTargetLeaseSession request = pool.BeginSession(RenderIntent.Preview))
@@ -235,12 +246,14 @@ public sealed class GraphicsContextShutdownTests
                 releaseRanWhenTheTargetWasRetired,
                 Is.True,
                 "the pooled texture's destroys have to reach a device that still exists, or the backend "
-                + "drops them and the images outlive every handle that could free them");
+                    + "drops them and the images outlive every handle that could free them"
+            );
             Assert.That(
                 releaseRanOnceTheContextWasDestroyed,
                 Is.False,
                 "the same release issued after this shutdown is dropped, which is what a pool retired "
-                + "any later than this would have got");
+                    + "any later than this would have got"
+            );
         });
     }
 
@@ -263,13 +276,11 @@ public sealed class GraphicsContextShutdownTests
     /// </remarks>
     private sealed class RetirementObservingTargetFactory(Action onRelease) : IRenderTargetFactory
     {
-        public RenderTarget? Create(RenderTargetAllocationDescriptor allocation)
-            => new ObservedRenderTarget(allocation.DeviceSize, onRelease);
+        public RenderTarget? Create(RenderTargetAllocationDescriptor allocation) =>
+            new ObservedRenderTarget(allocation.DeviceSize, onRelease);
 
-        private sealed class ObservedRenderTarget(PixelSize size, Action onRelease) : RenderTarget(
-            CpuRenderTargets.CreateSurface(size.Width, size.Height),
-            size.Width,
-            size.Height)
+        private sealed class ObservedRenderTarget(PixelSize size, Action onRelease)
+            : RenderTarget(CpuRenderTargets.CreateSurface(size.Width, size.Height), size.Width, size.Height)
         {
             protected override void Dispose(bool disposing)
             {

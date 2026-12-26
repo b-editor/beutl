@@ -54,10 +54,7 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
         DocumentWriteCheck.Verify(_owner, _name);
         var validatedValue = ValidateAndCoerce(value);
         ValueAssigned?.Invoke(this, EventArgs.Empty);
-        bool hasReplacement = ValueReplacement.RequiresReplacement(
-            _currentValue,
-            validatedValue,
-            replaceEquivalent);
+        bool hasReplacement = ValueReplacement.RequiresReplacement(_currentValue, validatedValue, replaceEquivalent);
         if (hasReplacement)
         {
             var oldValue = _currentValue;
@@ -75,8 +72,7 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
         }
     }
 
-    public void SetValueEvenIfEqual(T value)
-        => SetCurrentValue(value, replaceEquivalent: true);
+    public void SetValueEvenIfEqual(T value) => SetCurrentValue(value, replaceEquivalent: true);
 
     public bool IsValueSet { get; private set; }
 
@@ -87,9 +83,12 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
     public IExpression<T>? Expression
     {
         get => Volatile.Read(ref _expressionState)?.Expression;
-        set => SetExpressionChain(value is null || ExpressionChain.FindKeyFrames(value) == null
-            ? ExpressionChain.WithKeyFrames(value, _keyFrames)
-            : value);
+        set =>
+            SetExpressionChain(
+                value is null || ExpressionChain.FindKeyFrames(value) == null
+                    ? ExpressionChain.WithKeyFrames(value, _keyFrames)
+                    : value
+            );
     }
 
     public event EventHandler<PropertyValueChangedEventArgs<T>>? ValueChanged;
@@ -100,25 +99,32 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
 
     void IExpressionChainHost.SetExpressionChain(IExpression? chain) => SetExpressionChain((IExpression<T>?)chain);
 
-    IEnumerable<object?> IChildObjectSource.GetChildObjects()
-        => ChildObjects.MayHoldObjects(typeof(T)) ? [_currentValue, _keyFrames] : [_keyFrames];
+    IEnumerable<object?> IChildObjectSource.GetChildObjects() =>
+        ChildObjects.MayHoldObjects(typeof(T)) ? [_currentValue, _keyFrames] : [_keyFrames];
 
     void IExpressionChainHost.SetKeyFrames(IExpression? keyFrames)
     {
         if (keyFrames is not null and not IPropertyAnimation<T>)
-            throw new ArgumentException($"Property '{_name}' takes an animation of {typeof(T).Name}.", nameof(keyFrames));
+            throw new ArgumentException(
+                $"Property '{_name}' takes an animation of {typeof(T).Name}.",
+                nameof(keyFrames)
+            );
 
-        if (ReferenceEquals(keyFrames, _keyFrames)) return;
+        if (ReferenceEquals(keyFrames, _keyFrames))
+            return;
         IExpression<T>? chain = ExpressionChain.WithKeyFrames(Expression, (IPropertyAnimation<T>?)keyFrames);
         if (ExpressionChain.FindKeyFrames(chain) != keyFrames)
-            throw new InvalidOperationException($"The expression on property '{_name}' cannot hold keyframes below it.");
+            throw new InvalidOperationException(
+                $"The expression on property '{_name}' cannot hold keyframes below it."
+            );
 
         SetExpressionChain(chain);
     }
 
     private void SetExpressionChain(IExpression<T>? chain)
     {
-        if (Expression == chain) return;
+        if (Expression == chain)
+            return;
 
         Volatile.Write(ref _expressionState, chain == null ? null : new ExpressionEvaluationState<T>(chain));
         var keyFrames = ExpressionChain.FindKeyFrames(chain) as IPropertyAnimation<T>;
@@ -157,18 +163,29 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
         T value;
 
         // Keyframes on top are evaluated without an ExpressionContext.
-        if (Volatile.Read(ref _expressionState) is { Expression: not KeyFrameAnimation<T> } expressionState
-            && expressionState.TryEvaluate(this, context, _owner, _name, ref _propertyLookup,
-                static (property, result) => property.ValidateAndCoerce(result), out value))
+        if (
+            Volatile.Read(ref _expressionState) is { Expression: not KeyFrameAnimation<T> } expressionState
+            && expressionState.TryEvaluate(
+                this,
+                context,
+                _owner,
+                _name,
+                ref _propertyLookup,
+                static (property, result) => property.ValidateAndCoerce(result),
+                out value
+            )
+        )
         {
             return value;
         }
 
         if (_keyFrames is { } keyFrames)
         {
-            value = (keyFrames is KeyFrameAnimation<T> animation
-                ? animation.EvaluateAt(context)
-                : keyFrames.EvaluateAt(context.Time)) ?? _currentValue;
+            value = (
+                keyFrames is KeyFrameAnimation<T> animation
+                    ? animation.EvaluateAt(context)
+                    : keyFrames.EvaluateAt(context.Time)
+            ) ?? _currentValue;
             value = ValidateAndCoerce(value);
         }
         else
@@ -204,7 +221,8 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
 
     public void SetOwnerObject(CoreObject? owner)
     {
-        if (_owner == owner) return;
+        if (_owner == owner)
+            return;
         _propertyLookup = null;
 
         if (owner is IModifiableHierarchical ownerHierarchical)
@@ -261,8 +279,10 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
 
     public void DeserializeValue(ICoreSerializationContext context)
     {
-        if (context is JsonSerializationContext jsonContext
-            && jsonContext.TryGetPreservedValue(Name, typeof(T), out _, allowCollections: true))
+        if (
+            context is JsonSerializationContext jsonContext
+            && jsonContext.TryGetPreservedValue(Name, typeof(T), out _, allowCollections: true)
+        )
         {
             return;
         }

@@ -38,15 +38,14 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
     private bool _disposed;
 
     public VulkanContext(VulkanInstance vulkanInstance, VulkanPhysicalDeviceInfo physicalDevice)
-        : this(vulkanInstance, physicalDevice, GRContext.CreateVulkan)
-    {
-    }
+        : this(vulkanInstance, physicalDevice, GRContext.CreateVulkan) { }
 
     // Tests pass their own createSkiaContext to stand in for GRContext.CreateVulkan.
     internal VulkanContext(
         VulkanInstance vulkanInstance,
         VulkanPhysicalDeviceInfo physicalDevice,
-        Func<GRVkBackendContext, GRContext?> createSkiaContext)
+        Func<GRVkBackendContext, GRContext?> createSkiaContext
+    )
     {
         // Ganesh requires Vulkan 1.1 and aborts the process, rather than returning null, on an older device. Refusing
         // the device before anything is created on it lets GraphicsContextFactory fall back to CPU rendering instead
@@ -54,7 +53,8 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
         if (!physicalDevice.IsMoltenVK && physicalDevice.ApiVersionInt < Vk.Version11)
         {
             throw new NotSupportedException(
-                $"{physicalDevice.Name} supports Vulkan {physicalDevice.ApiVersion}, and Skia requires 1.1.");
+                $"{physicalDevice.Name} supports Vulkan {physicalDevice.ApiVersion}, and Skia requires 1.1."
+            );
         }
 
         // Check before allocating device resources. A stock native library cannot synchronize the
@@ -77,11 +77,14 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
         // every Skia caller to happen to overwrite the complete allocation.
         _createImageProxy = Marshal.GetFunctionPointerForDelegate(_createImageProxyDelegate = CreateSkiaImage);
         _destroyImageProxy = Marshal.GetFunctionPointerForDelegate(_destroyImageProxyDelegate = DestroySkiaImage);
-        _bindImageMemoryProxy = Marshal.GetFunctionPointerForDelegate(_bindImageMemoryProxyDelegate = BindSkiaImageMemory);
+        _bindImageMemoryProxy = Marshal.GetFunctionPointerForDelegate(
+            _bindImageMemoryProxyDelegate = BindSkiaImageMemory
+        );
         if (_bindImageMemory2 is not null)
         {
             _bindImageMemory2Proxy = Marshal.GetFunctionPointerForDelegate(
-                _bindImageMemory2ProxyDelegate = BindSkiaImageMemory2);
+                _bindImageMemory2ProxyDelegate = BindSkiaImageMemory2
+            );
         }
 
         if (!physicalDevice.IsMoltenVK)
@@ -103,7 +106,8 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
 
     private void InitializeSkiaVulkanContext(
         VulkanPhysicalDeviceInfo physicalDevice,
-        Func<GRVkBackendContext, GRContext?> createSkiaContext)
+        Func<GRVkBackendContext, GRContext?> createSkiaContext
+    )
     {
         _skiaBackendContext = new GRVkBackendContext
         {
@@ -114,7 +118,7 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
             GraphicsQueueIndex = _vulkanDevice.GraphicsQueueFamilyIndex,
             // Left at 0, Skia assumes the loader's version, which can exceed what the instance was created for.
             MaxAPIVersion = VulkanInstance.InstanceApiVersion,
-            GetProcedureAddress = GetVulkanProcAddress
+            GetProcedureAddress = GetVulkanProcAddress,
         };
 
         // Skia answers null for a device it cannot drive; refusing the device lets the factory render on the CPU.
@@ -124,8 +128,11 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
 
     public GraphicsBackend Backend => GraphicsBackend.Vulkan;
 
-    public GRContext SkiaContext => _skiaContext ?? throw new InvalidOperationException(
-        "SkiaSharp Vulkan context is not initialized. Make sure the Vulkan context was created successfully.");
+    public GRContext SkiaContext =>
+        _skiaContext
+        ?? throw new InvalidOperationException(
+            "SkiaSharp Vulkan context is not initialized. Make sure the Vulkan context was created successfully."
+        );
 
     // Null on MoltenVK, where Skia draws through Metal, and once disposed.
     internal GRContext? SkiaContextOrNull => _skiaContext;
@@ -187,17 +194,21 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
     /// Refuses an extent this device cannot make of an image created with attachment usage, which every
     /// texture here is; see <see cref="DeviceExtentLimits.ThrowIfCannotMakeAttachableImage"/>.
     /// </summary>
-    internal void ThrowIfCannotMakeAttachableImage(int maxImageDimension, int width, int height)
-        => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(
-            maxImageDimension, MaxFramebufferWidth, MaxFramebufferHeight, width, height);
+    internal void ThrowIfCannotMakeAttachableImage(int maxImageDimension, int width, int height) =>
+        DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(
+            maxImageDimension,
+            MaxFramebufferWidth,
+            MaxFramebufferHeight,
+            width,
+            height
+        );
 
     public int MaxCubeFaceDimension => _vulkanDevice.MaxCubeFaceDimension;
 
-    internal static IDisposable ObserveTextureAllocations(Action<TextureFormat> observer)
-        => s_textureAllocationObservers.Observe(observer);
+    internal static IDisposable ObserveTextureAllocations(Action<TextureFormat> observer) =>
+        s_textureAllocationObservers.Observe(observer);
 
-    internal static void RecordTextureAllocation(TextureFormat format)
-        => s_textureAllocationObservers.Record(format);
+    internal static void RecordTextureAllocation(TextureFormat format) => s_textureAllocationObservers.Record(format);
 
     public void WaitIdle()
     {
@@ -215,7 +226,12 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
         _vulkanCommandPool.SubmitIsolatedCommands(record);
     }
 
-    public void TransitionImageLayout(Image image, ImageLayout oldLayout, ImageLayout newLayout, ImageAspectFlags aspectMask)
+    public void TransitionImageLayout(
+        Image image,
+        ImageLayout oldLayout,
+        ImageLayout newLayout,
+        ImageAspectFlags aspectMask
+    )
     {
         TransitionImageLayout(image, oldLayout, newLayout, aspectMask, baseArrayLayer: 0, layerCount: 1);
     }
@@ -226,7 +242,8 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
         ImageLayout newLayout,
         ImageAspectFlags aspectMask,
         uint baseArrayLayer,
-        uint layerCount)
+        uint layerCount
+    )
     {
         _vulkanCommandPool.TransitionImageLayout(image, oldLayout, newLayout, aspectMask, baseArrayLayer, layerCount);
     }

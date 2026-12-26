@@ -16,6 +16,7 @@ internal sealed class PuppetMeshCache
     private Point[]? _anchors;
     private (PuppetMesh Mesh, PuppetDeformer Deformer)? _prepared;
     private (PuppetDeformer Deformer, Size Size, Point[] Targets, Vector2[] Result)? _lastSolve;
+
     // What the source held when the mesh was made, as the renderer identifies it, or null when it could not tell.
     private object? _identity;
 
@@ -25,8 +26,12 @@ internal sealed class PuppetMeshCache
     // A solve depends only on the mesh, the size and the destinations, and never starts from an earlier frame.
     public Vector2[] Deform(PuppetDeformer deformer, Size size, Point[] targets)
     {
-        if (_lastSolve is { } last && ReferenceEquals(last.Deformer, deformer) && last.Size == size
-            && targets.AsSpan().SequenceEqual(last.Targets))
+        if (
+            _lastSolve is { } last
+            && ReferenceEquals(last.Deformer, deformer)
+            && last.Size == size
+            && targets.AsSpan().SequenceEqual(last.Targets)
+        )
             return last.Result;
 
         Vector2[] result = deformer.Deform(size, targets);
@@ -43,7 +48,11 @@ internal sealed class PuppetMeshCache
     /// frame.
     /// </param>
     public (PuppetMesh Mesh, PuppetDeformer Deformer)? GetOrCreate(
-        EffectTarget source, Point[] anchors, object? identity = null, Rect? contentBounds = null)
+        EffectTarget source,
+        Point[] anchors,
+        object? identity = null,
+        Rect? contentBounds = null
+    )
     {
         Rect bounds = contentBounds ?? source.Bounds;
         Size size = bounds.Size;
@@ -54,8 +63,13 @@ internal sealed class PuppetMeshCache
         PixelSize maskSize = CalculateMaskSize(size, scale, AnalysisLongestSide);
         using Bitmap mask = SampleMask(source, bounds, maskSize);
         MaskSamples++;
-        if (_size == size && _maskSize == maskSize && anchors.AsSpan().SequenceEqual(_anchors)
-            && _coverage is { } cachedCoverage && HasCoverage(mask, cachedCoverage))
+        if (
+            _size == size
+            && _maskSize == maskSize
+            && anchors.AsSpan().SequenceEqual(_anchors)
+            && _coverage is { } cachedCoverage
+            && HasCoverage(mask, cachedCoverage)
+        )
         {
             _identity = identity;
             return _prepared;
@@ -86,7 +100,8 @@ internal sealed class PuppetMeshCache
                 }
             }
 
-            if (longestSide == 1) return null;
+            if (longestSide == 1)
+                return null;
 
             longestSide /= 2;
             // Every retry is a reduction of the same coverage used as the cache key.
@@ -112,8 +127,10 @@ internal sealed class PuppetMeshCache
         RenderTarget input = source.RenderTarget!;
         RenderPlacement placement = source.Placement;
         float scale = placement.Scale.Value;
-        var origin = new SKPoint((bounds.X - placement.RasterBounds.X) * scale,
-            (bounds.Y - placement.RasterBounds.Y) * scale);
+        var origin = new SKPoint(
+            (bounds.X - placement.RasterBounds.X) * scale,
+            (bounds.Y - placement.RasterBounds.Y) * scale
+        );
         var footprint = new SKSize(bounds.Width * scale / size.Width, bounds.Height * scale / size.Height);
         var mask = CreateMask(size);
         try
@@ -148,17 +165,24 @@ internal sealed class PuppetMeshCache
     {
         // Keep the extra edge precision of a supersampled input when it fits in the analysis grid.
         double density = Math.Min(Math.Max(1, scale), longestSide / (double)Math.Max(size.Width, size.Height));
-        return new PixelSize(Math.Max(1, (int)Math.Ceiling(size.Width * density)),
-            Math.Max(1, (int)Math.Ceiling(size.Height * density)));
+        return new PixelSize(
+            Math.Max(1, (int)Math.Ceiling(size.Width * density)),
+            Math.Max(1, (int)Math.Ceiling(size.Height * density))
+        );
     }
 
-    private static Bitmap CreateMask(PixelSize size)
-        => new(size.Width, size.Height, BitmapColorType.Alpha8, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+    private static Bitmap CreateMask(PixelSize size) =>
+        new(size.Width, size.Height, BitmapColorType.Alpha8, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
 
     private static Bitmap ReduceMask(Bitmap mask, PixelSize size)
     {
         var reduced = CreateMask(size);
-        CopyCoverage(mask, reduced, default, new SKSize(mask.Width / (float)size.Width, mask.Height / (float)size.Height));
+        CopyCoverage(
+            mask,
+            reduced,
+            default,
+            new SKSize(mask.Width / (float)size.Width, mask.Height / (float)size.Height)
+        );
         return reduced;
     }
 
@@ -169,14 +193,16 @@ internal sealed class PuppetMeshCache
         for (int y = 0; y < source.Height; y++)
         {
             var (top, bottom) = MaskCells(y, y + 1, origin.Y, footprint.Height, source.Height, mask.Height);
-            if (top == bottom) continue;
+            if (top == bottom)
+                continue;
 
             Span<byte> pixels = source.GetRow(y);
             int x = 0;
             while (x < pixels.Length)
             {
                 int offset = pixels[x..].IndexOfAnyExceptInRange((byte)0, backgroundMax);
-                if (offset < 0) break;
+                if (offset < 0)
+                    break;
 
                 int start = x + offset;
                 int length = pixels[start..].IndexOfAnyInRange((byte)0, backgroundMax);
@@ -189,10 +215,20 @@ internal sealed class PuppetMeshCache
         }
 
         // Project each covered run onto the overlapping mask cells. The edge pixels clamp as on the GPU.
-        static (int First, int End) MaskCells(int start, int end, float origin, float footprint, int sourceLength, int maskLength)
+        static (int First, int End) MaskCells(
+            int start,
+            int end,
+            float origin,
+            float footprint,
+            int sourceLength,
+            int maskLength
+        )
         {
             int first = start == 0 ? 0 : Math.Clamp((int)MathF.Floor((start - origin) / footprint), 0, maskLength);
-            int last = end == sourceLength ? maskLength : Math.Clamp((int)MathF.Ceiling((end - origin) / footprint), 0, maskLength);
+            int last =
+                end == sourceLength
+                    ? maskLength
+                    : Math.Clamp((int)MathF.Ceiling((end - origin) / footprint), 0, maskLength);
             return (first, last);
         }
     }
@@ -200,8 +236,11 @@ internal sealed class PuppetMeshCache
     private static void DrawCoverage(SKCanvas canvas, SKImage image, SKPoint origin, SKSize footprint)
     {
         SKRuntimeEffect effect = s_coverageEffect.Value;
-        using SKShader source = image.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
-            new SKSamplingOptions(SKFilterMode.Nearest));
+        using SKShader source = image.ToShader(
+            SKShaderTileMode.Clamp,
+            SKShaderTileMode.Clamp,
+            new SKSamplingOptions(SKFilterMode.Nearest)
+        );
         using var uniforms = new SKRuntimeEffectUniforms(effect);
         using var children = new SKRuntimeEffectChildren(effect);
         children["src"] = source;
@@ -223,8 +262,9 @@ internal sealed class PuppetMeshCache
         }
     }
 
-    private static SKRuntimeEffect CreateCoverageEffect()
-        => SKRuntimeEffect.CreateShader($$"""
+    private static SKRuntimeEffect CreateCoverageEffect() =>
+        SKRuntimeEffect.CreateShader(
+            $$"""
             uniform shader src;
             uniform float2 origin;
             uniform float2 footprint;
@@ -254,6 +294,7 @@ internal sealed class PuppetMeshCache
                 }
                 return half4(0);
             }
-            """, out string? error)
-            ?? throw new InvalidOperationException($"Could not compile the Puppet alpha coverage shader: {error}");
+            """,
+            out string? error
+        ) ?? throw new InvalidOperationException($"Could not compile the Puppet alpha coverage shader: {error}");
 }

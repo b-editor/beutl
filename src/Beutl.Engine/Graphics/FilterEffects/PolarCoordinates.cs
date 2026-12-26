@@ -15,8 +15,7 @@ public sealed partial class PolarCoordinates : FilterEffect
     // after a warp, so the shaders filter bilinearly in the source's own texel grid (see MosaicEffect).
     // Samples are clamped to texel centers inside the logical bounds: a partial request can rasterize
     // padding, and the source raster can extend past fractional logical bounds.
-    private const string SharedSource =
-        """
+    private const string SharedSource = """
         uniform shader src;
         uniform float2 inputOrigin;
         uniform float2 inputSize;
@@ -78,231 +77,233 @@ public sealed partial class PolarCoordinates : FilterEffect
         """;
 
     private static readonly SkslSource s_rectangularToPolar = SkslSource.WholeSource(
-        SharedSource +
-        """
-        half4 evalPolarTap(
-            float2 coord,
-            float baseRawTurns,
-            float jitter,
-            float vMapped,
-            float innerR,
-            bool isFullCircle,
-            bool degenerateRadius,
-            bool invertRadius,
-            float sweepTurns,
-            float repeatCount,
-            bool mirrorMode,
-            float edgeMode) {
-            float t = fract(baseRawTurns + jitter);
+        SharedSource
+            + """
+            half4 evalPolarTap(
+                float2 coord,
+                float baseRawTurns,
+                float jitter,
+                float vMapped,
+                float innerR,
+                bool isFullCircle,
+                bool degenerateRadius,
+                bool invertRadius,
+                float sweepTurns,
+                float repeatCount,
+                bool mirrorMode,
+                float edgeMode) {
+                float t = fract(baseRawTurns + jitter);
 
-            float uArc;
-            if (isFullCircle) {
-                uArc = t;
-            } else if (sweepTurns < 1e-6) {
-                uArc = edgeMode < 0.5 ? 2.0 : 0.0;
-            } else {
-                float mid = sweepTurns * 0.5;
-                float tRel = fract(t - mid + 0.5) - 0.5 + mid;
-                uArc = tRel / sweepTurns;
-            }
-
-            float uMapped;
-            if (edgeMode < 0.5) {
-                uMapped = applyRepeat(clamp(uArc, 0.0, 1.0), repeatCount, mirrorMode);
-            } else {
-                float uBounded = isFullCircle ? uArc : applyEdge(uArc, edgeMode);
-                uMapped = applyRepeat(uBounded, repeatCount, mirrorMode);
-            }
-
-            float2 sample = mix(coord, inputOrigin + inputSize * float2(uMapped, vMapped), amount);
-
-            float coverage = 1.0;
-            if (edgeMode < 0.5) {
-                float covX = 1.0;
-                if (!isFullCircle) {
-                    float arcSampleX = mix(coord.x, inputOrigin.x + inputSize.x * uArc, amount);
-                    float covMinX = clamp((arcSampleX - inputOrigin.x) * sourceRatio.x + 0.5, 0.0, 1.0);
-                    float covMaxX = clamp((inputOrigin.x + inputSize.x - arcSampleX) * sourceRatio.x + 0.5, 0.0, 1.0);
-                    covX = min(covX, min(covMinX, covMaxX));
+                float uArc;
+                if (isFullCircle) {
+                    uArc = t;
+                } else if (sweepTurns < 1e-6) {
+                    uArc = edgeMode < 0.5 ? 2.0 : 0.0;
+                } else {
+                    float mid = sweepTurns * 0.5;
+                    float tRel = fract(t - mid + 0.5) - 0.5 + mid;
+                    uArc = tRel / sweepTurns;
                 }
-                if (amount < 1.0) {
-                    // When outputBounds extends past inputBounds and amount < 1, sample.x can leave inputBounds.
-                    // Offset by +1.0 so seams at sample.x == inputOrigin.x / inputOrigin.x + inputSize.x stay opaque.
-                    float covMinX = clamp((sample.x - inputOrigin.x) * sourceRatio.x + 1.0, 0.0, 1.0);
-                    float covMaxX = clamp((inputOrigin.x + inputSize.x - sample.x) * sourceRatio.x + 1.0, 0.0, 1.0);
-                    covX = min(covX, min(covMinX, covMaxX));
+
+                float uMapped;
+                if (edgeMode < 0.5) {
+                    uMapped = applyRepeat(clamp(uArc, 0.0, 1.0), repeatCount, mirrorMode);
+                } else {
+                    float uBounded = isFullCircle ? uArc : applyEdge(uArc, edgeMode);
+                    uMapped = applyRepeat(uBounded, repeatCount, mirrorMode);
                 }
-                coverage *= covX;
 
-                // Keep the collapsed pole opaque when innerR == 0 maps onto a source edge,
-                // while still fading samples that fall outside the source when amount < 1.
-                bool minAtOrigin = !degenerateRadius && invertRadius && innerR <= 0.0;
-                bool maxAtOrigin = !degenerateRadius && !invertRadius && innerR <= 0.0;
-                float minYOffset = minAtOrigin ? 1.0 : 0.5;
-                float maxYOffset = maxAtOrigin ? 1.0 : 0.5;
-                coverage *= clamp((sample.y - inputOrigin.y) * sourceRatio.y + minYOffset, 0.0, 1.0);
-                coverage *= clamp((inputOrigin.y + inputSize.y - sample.y) * sourceRatio.y + maxYOffset, 0.0, 1.0);
+                float2 sample = mix(coord, inputOrigin + inputSize * float2(uMapped, vMapped), amount);
 
-                if (amount < 1.0) {
-                    // Constrain intermediate blends to the union of the input rect and polar shape so
-                    // out-of-range polar radii cannot cancel with out-of-input coordinates to create
-                    // unbounded ghost regions clipped harshly by outputBounds.
-                    float covInputX = min(
-                        clamp((coord.x - inputOrigin.x) * sourceRatio.x + 0.5, 0.0, 1.0),
-                        clamp((inputOrigin.x + inputSize.x - coord.x) * sourceRatio.x + 0.5, 0.0, 1.0));
-                    float covInputY = min(
-                        clamp((coord.y - inputOrigin.y) * sourceRatio.y + 0.5, 0.0, 1.0),
-                        clamp((inputOrigin.y + inputSize.y - coord.y) * sourceRatio.y + 0.5, 0.0, 1.0));
-                    float covInput = covInputX * covInputY;
-
-                    float covPolar = clamp((vMapped * inputSize.y) * sourceRatio.y + minYOffset, 0.0, 1.0)
-                        * clamp(((1.0 - vMapped) * inputSize.y) * sourceRatio.y + maxYOffset, 0.0, 1.0);
+                float coverage = 1.0;
+                if (edgeMode < 0.5) {
+                    float covX = 1.0;
                     if (!isFullCircle) {
-                        float polarCovMinX = clamp((uArc * inputSize.x) * sourceRatio.x + 0.5, 0.0, 1.0);
-                        float polarCovMaxX = clamp(((1.0 - uArc) * inputSize.x) * sourceRatio.x + 0.5, 0.0, 1.0);
-                        covPolar *= min(polarCovMinX, polarCovMaxX);
+                        float arcSampleX = mix(coord.x, inputOrigin.x + inputSize.x * uArc, amount);
+                        float covMinX = clamp((arcSampleX - inputOrigin.x) * sourceRatio.x + 0.5, 0.0, 1.0);
+                        float covMaxX = clamp((inputOrigin.x + inputSize.x - arcSampleX) * sourceRatio.x + 0.5, 0.0, 1.0);
+                        covX = min(covX, min(covMinX, covMaxX));
                     }
-                    coverage = min(coverage, max(covInput, covPolar));
+                    if (amount < 1.0) {
+                        // When outputBounds extends past inputBounds and amount < 1, sample.x can leave inputBounds.
+                        // Offset by +1.0 so seams at sample.x == inputOrigin.x / inputOrigin.x + inputSize.x stay opaque.
+                        float covMinX = clamp((sample.x - inputOrigin.x) * sourceRatio.x + 1.0, 0.0, 1.0);
+                        float covMaxX = clamp((inputOrigin.x + inputSize.x - sample.x) * sourceRatio.x + 1.0, 0.0, 1.0);
+                        covX = min(covX, min(covMinX, covMaxX));
+                    }
+                    coverage *= covX;
+
+                    // Keep the collapsed pole opaque when innerR == 0 maps onto a source edge,
+                    // while still fading samples that fall outside the source when amount < 1.
+                    bool minAtOrigin = !degenerateRadius && invertRadius && innerR <= 0.0;
+                    bool maxAtOrigin = !degenerateRadius && !invertRadius && innerR <= 0.0;
+                    float minYOffset = minAtOrigin ? 1.0 : 0.5;
+                    float maxYOffset = maxAtOrigin ? 1.0 : 0.5;
+                    coverage *= clamp((sample.y - inputOrigin.y) * sourceRatio.y + minYOffset, 0.0, 1.0);
+                    coverage *= clamp((inputOrigin.y + inputSize.y - sample.y) * sourceRatio.y + maxYOffset, 0.0, 1.0);
+
+                    if (amount < 1.0) {
+                        // Constrain intermediate blends to the union of the input rect and polar shape so
+                        // out-of-range polar radii cannot cancel with out-of-input coordinates to create
+                        // unbounded ghost regions clipped harshly by outputBounds.
+                        float covInputX = min(
+                            clamp((coord.x - inputOrigin.x) * sourceRatio.x + 0.5, 0.0, 1.0),
+                            clamp((inputOrigin.x + inputSize.x - coord.x) * sourceRatio.x + 0.5, 0.0, 1.0));
+                        float covInputY = min(
+                            clamp((coord.y - inputOrigin.y) * sourceRatio.y + 0.5, 0.0, 1.0),
+                            clamp((inputOrigin.y + inputSize.y - coord.y) * sourceRatio.y + 0.5, 0.0, 1.0));
+                        float covInput = covInputX * covInputY;
+
+                        float covPolar = clamp((vMapped * inputSize.y) * sourceRatio.y + minYOffset, 0.0, 1.0)
+                            * clamp(((1.0 - vMapped) * inputSize.y) * sourceRatio.y + maxYOffset, 0.0, 1.0);
+                        if (!isFullCircle) {
+                            float polarCovMinX = clamp((uArc * inputSize.x) * sourceRatio.x + 0.5, 0.0, 1.0);
+                            float polarCovMaxX = clamp(((1.0 - uArc) * inputSize.x) * sourceRatio.x + 0.5, 0.0, 1.0);
+                            covPolar *= min(polarCovMinX, polarCovMaxX);
+                        }
+                        coverage = min(coverage, max(covInput, covPolar));
+                    }
+                } else if (amount < 1.0) {
+                    float2 norm = (sample - inputOrigin) / inputSize;
+                    sample = inputOrigin + inputSize * float2(applyEdge(norm.x, edgeMode), applyEdge(norm.y, edgeMode));
                 }
-            } else if (amount < 1.0) {
-                float2 norm = (sample - inputOrigin) / inputSize;
-                sample = inputOrigin + inputSize * float2(applyEdge(norm.x, edgeMode), applyEdge(norm.y, edgeMode));
+
+                return sampleLinear(sample) * half(coverage);
             }
 
-            return sampleLinear(sample) * half(coverage);
-        }
+            half4 main(float2 coord) {
+                float2 outLocal = coord - outputOrigin;
+                if (any(lessThan(outLocal, float2(0.0))) || any(greaterThanEqual(outLocal, outputSize))) {
+                    return half4(0.0);
+                }
 
-        half4 main(float2 coord) {
-            float2 outLocal = coord - outputOrigin;
-            if (any(lessThan(outLocal, float2(0.0))) || any(greaterThanEqual(outLocal, outputSize))) {
-                return half4(0.0);
-            }
+                float innerR = radii.x;
+                float outerR = radii.y;
+                float angleTurns = angular.x;
+                float swirlTurns = angular.y;
+                float sweepTurns = angular.z;
+                float repeatCount = angular.w;
+                bool invertRadius = options.x > 0.5;
+                bool reverseAngle = options.y > 0.5;
+                bool mirrorMode = options.z > 0.5;
+                float edgeMode = options.w;
 
-            float innerR = radii.x;
-            float outerR = radii.y;
-            float angleTurns = angular.x;
-            float swirlTurns = angular.y;
-            float sweepTurns = angular.z;
-            float repeatCount = angular.w;
-            bool invertRadius = options.x > 0.5;
-            bool reverseAngle = options.y > 0.5;
-            bool mirrorMode = options.z > 0.5;
-            float edgeMode = options.w;
+                float2 q = coord - center;
+                float radius = length(q);
+                float angle = radius == 0.0 ? 0.0 : atan(q.x, -q.y);
 
-            float2 q = coord - center;
-            float radius = length(q);
-            float angle = radius == 0.0 ? 0.0 : atan(q.x, -q.y);
+                float band = outerR - innerR;
+                bool degenerateRadius = abs(band) < 1e-6;
+                float vLinear;
+                if (degenerateRadius) {
+                    vLinear = edgeMode < 0.5 ? 2.0 : (radius < innerR ? 0.0 : 1.0);
+                } else {
+                    vLinear = (radius - innerR) / band;
+                }
 
-            float band = outerR - innerR;
-            bool degenerateRadius = abs(band) < 1e-6;
-            float vLinear;
-            if (degenerateRadius) {
-                vLinear = edgeMode < 0.5 ? 2.0 : (radius < innerR ? 0.0 : 1.0);
-            } else {
-                vLinear = (radius - innerR) / band;
-            }
+                // Default (invertRadius == false) places the top edge (v = 0) on the outside and bottom (v = 1) on the inside.
+                float v = (degenerateRadius && edgeMode < 0.5)
+                    ? 2.0
+                    : (invertRadius ? vLinear : 1.0 - vLinear);
 
-            // Default (invertRadius == false) places the top edge (v = 0) on the outside and bottom (v = 1) on the inside.
-            float v = (degenerateRadius && edgeMode < 0.5)
-                ? 2.0
-                : (invertRadius ? vLinear : 1.0 - vLinear);
+                float swirlOffset = degenerateRadius ? 0.0 : swirlTurns * (vLinear - 1.0);
+                float baseRawTurns = angle / 6.28318530718 - angleTurns - swirlOffset;
+                if (reverseAngle) {
+                    baseRawTurns = -baseRawTurns;
+                }
 
-            float swirlOffset = degenerateRadius ? 0.0 : swirlTurns * (vLinear - 1.0);
-            float baseRawTurns = angle / 6.28318530718 - angleTurns - swirlOffset;
-            if (reverseAngle) {
-                baseRawTurns = -baseRawTurns;
-            }
+                bool isFullCircle = sweepTurns >= 1.0 - 1e-6;
+                float vMapped = edgeMode < 0.5 ? v : applyEdge(v, edgeMode);
 
-            bool isFullCircle = sweepTurns >= 1.0 - 1e-6;
-            float vMapped = edgeMode < 0.5 ? v : applyEdge(v, edgeMode);
+                // Estimate how many source texels span one output pixel along the arc so compressed
+                // inner regions and thin text stay smooth instead of aliasing.
+                // Smoothly fade in angular multisampling over the upper Amount range so animating
+                // Amount through 100% converges continuously without snapping at the endpoint.
+                float texelCircumference = 6.28318530718 * max(radius, 1.0);
+                float effectiveSweep = max(sweepTurns, 1e-4);
+                float footprintTurns = 1.0 / texelCircumference;
+                float footprintTexels = footprintTurns * (inputSize.x * sourceRatio.x) * (repeatCount / effectiveSweep);
+                float filterWeight = smoothstep(0.75, 1.0, amount);
+                int tapCount = (filterWeight > 0.0 && footprintTexels > 1.25 && !degenerateRadius)
+                    ? int(clamp(ceil(footprintTexels), 2.0, 5.0))
+                    : 1;
 
-            // Estimate how many source texels span one output pixel along the arc so compressed
-            // inner regions and thin text stay smooth instead of aliasing.
-            // Smoothly fade in angular multisampling over the upper Amount range so animating
-            // Amount through 100% converges continuously without snapping at the endpoint.
-            float texelCircumference = 6.28318530718 * max(radius, 1.0);
-            float effectiveSweep = max(sweepTurns, 1e-4);
-            float footprintTurns = 1.0 / texelCircumference;
-            float footprintTexels = footprintTurns * (inputSize.x * sourceRatio.x) * (repeatCount / effectiveSweep);
-            float filterWeight = smoothstep(0.75, 1.0, amount);
-            int tapCount = (filterWeight > 0.0 && footprintTexels > 1.25 && !degenerateRadius)
-                ? int(clamp(ceil(footprintTexels), 2.0, 5.0))
-                : 1;
+                if (tapCount == 1) {
+                    return evalPolarTap(
+                        coord, baseRawTurns, 0.0, vMapped, innerR,
+                        isFullCircle, degenerateRadius, invertRadius,
+                        sweepTurns, repeatCount, mirrorMode, edgeMode);
+                }
 
-            if (tapCount == 1) {
-                return evalPolarTap(
+                half4 accum = half4(0.0);
+                for (int i = 0; i < 5; i++) {
+                    if (i >= tapCount) {
+                        break;
+                    }
+                    float jitter = (((float(i) + 0.5) / float(tapCount)) - 0.5) * footprintTurns;
+                    accum += evalPolarTap(
+                        coord, baseRawTurns, jitter, vMapped, innerR,
+                        isFullCircle, degenerateRadius, invertRadius,
+                        sweepTurns, repeatCount, mirrorMode, edgeMode);
+                }
+
+                half4 filtered = accum / half(tapCount);
+                if (filterWeight >= 1.0) {
+                    return filtered;
+                }
+
+                half4 single = evalPolarTap(
                     coord, baseRawTurns, 0.0, vMapped, innerR,
                     isFullCircle, degenerateRadius, invertRadius,
                     sweepTurns, repeatCount, mirrorMode, edgeMode);
+                return mix(single, filtered, half(filterWeight));
             }
-
-            half4 accum = half4(0.0);
-            for (int i = 0; i < 5; i++) {
-                if (i >= tapCount) {
-                    break;
-                }
-                float jitter = (((float(i) + 0.5) / float(tapCount)) - 0.5) * footprintTurns;
-                accum += evalPolarTap(
-                    coord, baseRawTurns, jitter, vMapped, innerR,
-                    isFullCircle, degenerateRadius, invertRadius,
-                    sweepTurns, repeatCount, mirrorMode, edgeMode);
-            }
-
-            half4 filtered = accum / half(tapCount);
-            if (filterWeight >= 1.0) {
-                return filtered;
-            }
-
-            half4 single = evalPolarTap(
-                coord, baseRawTurns, 0.0, vMapped, innerR,
-                isFullCircle, degenerateRadius, invertRadius,
-                sweepTurns, repeatCount, mirrorMode, edgeMode);
-            return mix(single, filtered, half(filterWeight));
-        }
-        """);
+            """
+    );
 
     private static readonly SkslSource s_polarToRectangular = SkslSource.WholeSource(
-        SharedSource +
-        """
-        half4 main(float2 coord) {
-            float2 outLocal = coord - outputOrigin;
-            if (any(lessThan(outLocal, float2(0.0))) || any(greaterThanEqual(outLocal, outputSize))) {
-                return half4(0.0);
+        SharedSource
+            + """
+            half4 main(float2 coord) {
+                float2 outLocal = coord - outputOrigin;
+                if (any(lessThan(outLocal, float2(0.0))) || any(greaterThanEqual(outLocal, outputSize))) {
+                    return half4(0.0);
+                }
+
+                float innerR = radii.x;
+                float outerR = radii.y;
+                float angleTurns = angular.x;
+                float swirlTurns = angular.y;
+                float sweepTurns = angular.z;
+                float repeatCount = angular.w;
+                bool invertRadius = options.x > 0.5;
+                bool reverseAngle = options.y > 0.5;
+                bool mirrorMode = options.z > 0.5;
+                float edgeMode = options.w;
+
+                float2 uv = outLocal / outputSize;
+                float u = applyRepeat(uv.x, repeatCount, mirrorMode);
+                float vLinear = invertRadius ? uv.y : 1.0 - uv.y;
+                float r = mix(innerR, outerR, vLinear);
+                float arcTurns = u * sweepTurns;
+                float angle = (angleTurns + swirlTurns * (vLinear - 1.0) + (reverseAngle ? -arcTurns : arcTurns)) * 6.28318530718;
+                float2 mapped = center + r * float2(sin(angle), -cos(angle));
+                float2 sample = mix(coord, mapped, amount);
+
+                if (edgeMode < 0.5) {
+                    // Fade each edge over one source texel when the mapped sample falls past the source bounds.
+                    float2 covMin = clamp((sample - inputOrigin) * sourceRatio + 0.5, 0.0, 1.0);
+                    float2 covMax = clamp((inputOrigin + inputSize - sample) * sourceRatio + 0.5, 0.0, 1.0);
+                    float2 cov = min(covMin, covMax);
+                    return sampleLinear(sample) * half(cov.x * cov.y);
+                }
+
+                float2 norm = (sample - inputOrigin) / inputSize;
+                float2 wrapped = float2(applyEdge(norm.x, edgeMode), applyEdge(norm.y, edgeMode));
+                return sampleLinear(inputOrigin + inputSize * wrapped);
             }
-
-            float innerR = radii.x;
-            float outerR = radii.y;
-            float angleTurns = angular.x;
-            float swirlTurns = angular.y;
-            float sweepTurns = angular.z;
-            float repeatCount = angular.w;
-            bool invertRadius = options.x > 0.5;
-            bool reverseAngle = options.y > 0.5;
-            bool mirrorMode = options.z > 0.5;
-            float edgeMode = options.w;
-
-            float2 uv = outLocal / outputSize;
-            float u = applyRepeat(uv.x, repeatCount, mirrorMode);
-            float vLinear = invertRadius ? uv.y : 1.0 - uv.y;
-            float r = mix(innerR, outerR, vLinear);
-            float arcTurns = u * sweepTurns;
-            float angle = (angleTurns + swirlTurns * (vLinear - 1.0) + (reverseAngle ? -arcTurns : arcTurns)) * 6.28318530718;
-            float2 mapped = center + r * float2(sin(angle), -cos(angle));
-            float2 sample = mix(coord, mapped, amount);
-
-            if (edgeMode < 0.5) {
-                // Fade each edge over one source texel when the mapped sample falls past the source bounds.
-                float2 covMin = clamp((sample - inputOrigin) * sourceRatio + 0.5, 0.0, 1.0);
-                float2 covMax = clamp((inputOrigin + inputSize - sample) * sourceRatio + 0.5, 0.0, 1.0);
-                float2 cov = min(covMin, covMax);
-                return sampleLinear(sample) * half(cov.x * cov.y);
-            }
-
-            float2 norm = (sample - inputOrigin) / inputSize;
-            float2 wrapped = float2(applyEdge(norm.x, edgeMode), applyEdge(norm.y, edgeMode));
-            return sampleLinear(inputOrigin + inputSize * wrapped);
-        }
-        """);
+            """
+    );
 
     public PolarCoordinates() => ScanProperties<PolarCoordinates>();
 
@@ -370,7 +371,11 @@ public sealed partial class PolarCoordinates : FilterEffect
     }
 
     private static Vector2 ResolveRadii(
-        PolarCoordinatesDirection direction, Size inputSize, float innerRadiusPx, float scale)
+        PolarCoordinatesDirection direction,
+        Size inputSize,
+        float innerRadiusPx,
+        float scale
+    )
     {
         if (direction == PolarCoordinatesDirection.PolarToRectangular)
         {
@@ -406,13 +411,14 @@ public sealed partial class PolarCoordinates : FilterEffect
         return p <= 1f ? p : 2f - p;
     }
 
-    private static float ApplyEdge(float x, PolarCoordinatesEdgeMode mode) => mode switch
-    {
-        PolarCoordinatesEdgeMode.Clamp => Math.Clamp(x, 0f, 1f),
-        PolarCoordinatesEdgeMode.Repeat => Fract(x),
-        PolarCoordinatesEdgeMode.Mirror => PingPong(x),
-        _ => x,
-    };
+    private static float ApplyEdge(float x, PolarCoordinatesEdgeMode mode) =>
+        mode switch
+        {
+            PolarCoordinatesEdgeMode.Clamp => Math.Clamp(x, 0f, 1f),
+            PolarCoordinatesEdgeMode.Repeat => Fract(x),
+            PolarCoordinatesEdgeMode.Mirror => PingPong(x),
+            _ => x,
+        };
 
     private static float ApplyRepeat(float u, float repeatCount, bool mirrorMode)
     {
@@ -443,14 +449,12 @@ public sealed partial class PolarCoordinates : FilterEffect
         float Repeat,
         bool Mirror,
         PolarCoordinatesEdgeMode EdgeMode,
-        bool ClipToBounds)
+        bool ClipToBounds
+    )
     {
         public Rect TransformBounds(Rect inputBounds)
         {
-            if (ClipToBounds
-                || inputBounds.IsInvalid
-                || inputBounds.Width <= 0f
-                || inputBounds.Height <= 0f)
+            if (ClipToBounds || inputBounds.IsInvalid || inputBounds.Width <= 0f || inputBounds.Height <= 0f)
             {
                 return inputBounds;
             }
@@ -465,8 +469,7 @@ public sealed partial class PolarCoordinates : FilterEffect
                 float midRadius = (innerR + outerR) * 0.5f;
                 float outWidth = MathF.Tau * midRadius * SweepTurns;
                 float outHeight = band;
-                if (!float.IsFinite(outWidth) || !float.IsFinite(outHeight)
-                    || outWidth <= 1e-4f || outHeight <= 1e-4f)
+                if (!float.IsFinite(outWidth) || !float.IsFinite(outHeight) || outWidth <= 1e-4f || outHeight <= 1e-4f)
                 {
                     return inputBounds;
                 }
@@ -517,8 +520,13 @@ public sealed partial class PolarCoordinates : FilterEffect
             for (int i = 1; i < context.Inputs.Count; i++)
                 inputBounds = inputBounds.Union(context.Inputs[i].Bounds);
 
-            if (inputBounds.IsInvalid || inputBounds.Width <= 0f || inputBounds.Height <= 0f ||
-                inputBounds.Right <= inputBounds.X || inputBounds.Bottom <= inputBounds.Y)
+            if (
+                inputBounds.IsInvalid
+                || inputBounds.Width <= 0f
+                || inputBounds.Height <= 0f
+                || inputBounds.Right <= inputBounds.X
+                || inputBounds.Bottom <= inputBounds.Y
+            )
                 return false;
 
             var inLocal = new Vector2(point.X - inputBounds.X, point.Y - inputBounds.Y);
@@ -540,7 +548,8 @@ public sealed partial class PolarCoordinates : FilterEffect
                 float vLinear = InvertRadius ? uv.Y : 1f - uv.Y;
                 float r = float.Lerp(innerR, outerR, vLinear);
                 float arcTurns = u * SweepTurns;
-                float angle = (AngleTurns + SwirlTurns * (vLinear - 1f) + (ReverseAngle ? -arcTurns : arcTurns)) * MathF.Tau;
+                float angle =
+                    (AngleTurns + SwirlTurns * (vLinear - 1f) + (ReverseAngle ? -arcTurns : arcTurns)) * MathF.Tau;
                 (float sin, float cos) = MathF.SinCos(angle);
                 Vector2 mapped = center + r * new Vector2(sin, -cos);
                 sample = Vector2.Lerp(inLocal, mapped, Amount);
@@ -567,9 +576,10 @@ public sealed partial class PolarCoordinates : FilterEffect
                 float vLinear = degenerateRadius
                     ? (EdgeMode == PolarCoordinatesEdgeMode.Transparent ? 2f : (radius < innerR ? 0f : 1f))
                     : (radius - innerR) / band;
-                float v = (degenerateRadius && EdgeMode == PolarCoordinatesEdgeMode.Transparent)
-                    ? 2f
-                    : (InvertRadius ? vLinear : 1f - vLinear);
+                float v =
+                    (degenerateRadius && EdgeMode == PolarCoordinatesEdgeMode.Transparent)
+                        ? 2f
+                        : (InvertRadius ? vLinear : 1f - vLinear);
 
                 float swirlOffset = degenerateRadius ? 0f : SwirlTurns * (vLinear - 1f);
                 float rawTurns = angle / MathF.Tau - AngleTurns - swirlOffset;
@@ -627,9 +637,10 @@ public sealed partial class PolarCoordinates : FilterEffect
                         return false;
                     if (Amount < 1f)
                     {
-                        bool inInput = inLocal.X >= 0f && inLocal.X < inSize.X
-                            && inLocal.Y >= 0f && inLocal.Y < inSize.Y;
-                        bool inPolar = !degenerateRadius
+                        bool inInput =
+                            inLocal.X >= 0f && inLocal.X < inSize.X && inLocal.Y >= 0f && inLocal.Y < inSize.Y;
+                        bool inPolar =
+                            !degenerateRadius
                             && (isFullCircle || (uArc >= 0f && uArc < 1f))
                             && v >= 0f
                             && (maxAtOrigin ? v <= 1f : v < 1f);
@@ -644,15 +655,15 @@ public sealed partial class PolarCoordinates : FilterEffect
                 }
             }
 
-            Point hitPoint = ClampInsideExclusive(
-                inputBounds.Position + new Vector(sample.X, sample.Y),
-                inputBounds);
+            Point hitPoint = ClampInsideExclusive(inputBounds.Position + new Vector(sample.X, sample.Y), inputBounds);
             return RenderHitTestContract.AnyInputAccepts(context.Inputs, hitPoint);
         }
 
-        private static Point ClampInsideExclusive(Point point, Rect bounds) => new(
-            Math.Clamp(point.X, bounds.X, MathF.BitDecrement(bounds.Right)),
-            Math.Clamp(point.Y, bounds.Y, MathF.BitDecrement(bounds.Bottom)));
+        private static Point ClampInsideExclusive(Point point, Rect bounds) =>
+            new(
+                Math.Clamp(point.X, bounds.X, MathF.BitDecrement(bounds.Right)),
+                Math.Clamp(point.Y, bounds.Y, MathF.BitDecrement(bounds.Bottom))
+            );
     }
 
     public new partial class Resource
@@ -687,62 +698,77 @@ public sealed partial class PolarCoordinates : FilterEffect
                 repeat,
                 Mirror,
                 edgeMode,
-                ClipToBounds);
+                ClipToBounds
+            );
             var angularUniform = new Vector4(angleTurns, swirlTurns, sweepTurns, repeat);
             var optionsUniform = new Vector4(
                 InvertRadius ? 1f : 0f,
                 ReverseAngle ? 1f : 0f,
                 Mirror ? 1f : 0f,
-                (float)edgeMode);
-            SkslSource source = Direction == PolarCoordinatesDirection.PolarToRectangular
-                ? s_polarToRectangular
-                : s_rectangularToPolar;
+                (float)edgeMode
+            );
+            SkslSource source =
+                Direction == PolarCoordinatesDirection.PolarToRectangular ? s_polarToRectangular : s_rectangularToPolar;
             RenderBoundsContract boundsContract = RenderBoundsContract.CreateFullInput(
                 parameters,
-                static (state, bounds) => state.TransformBounds(bounds));
-            context.Shader(ShaderDescription.WholeSource(
-                source,
-                boundsContract,
-                bindings =>
-                {
-                    bindings.Uniform("angular", angularUniform);
-                    bindings.Uniform("options", optionsUniform);
-                    bindings.Uniform("amount", amount);
-                    bindings.Uniform("sourceRatio", Vector2.One, RasterShaderMapping.BindSourceRatio);
-                    bindings.Uniform("sourceOffset", Vector2.Zero, RasterShaderMapping.BindSourceOffset);
-                    // Anchor the warp to the logical input and output bounds at the current working density.
-                    bindings.Uniform("inputOrigin", 0, static (writer, _, execution) =>
-                        writer.Set(RasterShaderMapping.ToStagePixels(execution, execution.InputBounds.Position)));
-                    bindings.Uniform("inputSize", 0, static (writer, _, execution) =>
+                static (state, bounds) => state.TransformBounds(bounds)
+            );
+            context.Shader(
+                ShaderDescription.WholeSource(
+                    source,
+                    boundsContract,
+                    bindings =>
                     {
-                        Size size = execution.InputBounds.Size;
-                        writer.Set(new Vector2(size.Width, size.Height) * execution.OutputPlacement.Scale.Value);
-                    });
-                    bindings.Uniform("outputOrigin", 0, static (writer, _, execution) =>
-                        writer.Set(RasterShaderMapping.ToStagePixels(execution, execution.OutputBounds.Position)));
-                    bindings.Uniform("outputSize", 0, static (writer, _, execution) =>
-                    {
-                        Size size = execution.OutputBounds.Size;
-                        writer.Set(new Vector2(size.Width, size.Height) * execution.OutputPlacement.Scale.Value);
-                    });
-                    bindings.Uniform("center", Center, static (writer, center, execution) =>
-                    {
-                        Rect bounds = execution.InputBounds;
-                        Vector2 localCenter = ResolveLocalCenter(center, bounds.Size);
-                        writer.Set(RasterShaderMapping.ToStagePixels(
-                            execution,
-                            new Point(bounds.X + localCenter.X, bounds.Y + localCenter.Y)));
-                    });
-                    bindings.Uniform("radii", (Direction, innerRadius, scale), static (writer, state, execution) =>
-                    {
-                        Vector2 logicalRadii = ResolveRadii(state.Direction, execution.InputBounds.Size, state.innerRadius, state.scale);
-                        writer.Set(logicalRadii * execution.OutputPlacement.Scale.Value);
-                    });
-                },
-                SKShaderTileMode.Decal,
-                hitTest: RenderHitTestContract.Custom(
-                    parameters,
-                    static (state, hitTest, point) => state.HitTest(hitTest, point))));
+                        bindings.Uniform("angular", angularUniform);
+                        bindings.Uniform("options", optionsUniform);
+                        bindings.Uniform("amount", amount);
+                        bindings.Uniform("sourceRatio", Vector2.One, RasterShaderMapping.BindSourceRatio);
+                        bindings.Uniform("sourceOffset", Vector2.Zero, RasterShaderMapping.BindSourceOffset);
+                        // Anchor the warp to the logical input and output bounds at the current working density.
+                        bindings.Uniform("inputOrigin", 0, static (writer, _, execution) =>
+                            writer.Set(RasterShaderMapping.ToStagePixels(execution, execution.InputBounds.Position))
+                        );
+                        bindings.Uniform("inputSize", 0, static (writer, _, execution) =>
+                        {
+                            Size size = execution.InputBounds.Size;
+                            writer.Set(new Vector2(size.Width, size.Height) * execution.OutputPlacement.Scale.Value);
+                        });
+                        bindings.Uniform("outputOrigin", 0, static (writer, _, execution) =>
+                            writer.Set(RasterShaderMapping.ToStagePixels(execution, execution.OutputBounds.Position))
+                        );
+                        bindings.Uniform("outputSize", 0, static (writer, _, execution) =>
+                        {
+                            Size size = execution.OutputBounds.Size;
+                            writer.Set(new Vector2(size.Width, size.Height) * execution.OutputPlacement.Scale.Value);
+                        });
+                        bindings.Uniform("center", Center, static (writer, center, execution) =>
+                        {
+                            Rect bounds = execution.InputBounds;
+                            Vector2 localCenter = ResolveLocalCenter(center, bounds.Size);
+                            writer.Set(
+                                RasterShaderMapping.ToStagePixels(
+                                    execution,
+                                    new Point(bounds.X + localCenter.X, bounds.Y + localCenter.Y)
+                                )
+                            );
+                        });
+                        bindings.Uniform("radii", (Direction, innerRadius, scale), static (writer, state, execution) =>
+                        {
+                            Vector2 logicalRadii = ResolveRadii(
+                                state.Direction,
+                                execution.InputBounds.Size,
+                                state.innerRadius,
+                                state.scale
+                            );
+                            writer.Set(logicalRadii * execution.OutputPlacement.Scale.Value);
+                        });
+                    },
+                    SKShaderTileMode.Decal,
+                    hitTest: RenderHitTestContract.Custom(parameters, static (state, hitTest, point) =>
+                        state.HitTest(hitTest, point)
+                    )
+                )
+            );
         }
     }
 }

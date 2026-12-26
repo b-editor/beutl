@@ -19,13 +19,13 @@ internal static class CodecOptionQuery
     /// Snapshots the codec and output file. The Default codec maps to a null name so the worker
     /// enumerates every option rather than filtering to a specific codec.
     /// </summary>
-    public static CodecQueryParams Create(CodecRecord codec, string? outputFile)
-        => new(codec.Equals(CodecRecord.Default) ? null : codec.Name, outputFile);
+    public static CodecQueryParams Create(CodecRecord codec, string? outputFile) =>
+        new(codec.Equals(CodecRecord.Default) ? null : codec.Name, outputFile);
 
     /// <summary>
     /// Builds the option-cache key. NUL cannot appear in a codec name or path, so keys never collide; null
     /// maps to a placeholder distinct from empty string so the two never alias.
     /// </summary>
-    public static string BuildCacheKey(CodecQueryParams query)
-        => $"{query.CodecName ?? "<default>"}\0{query.OutputFile ?? "<null>"}";
+    public static string BuildCacheKey(CodecQueryParams query) =>
+        $"{query.CodecName ?? "<default>"}\0{query.OutputFile ?? "<null>"}";
 }

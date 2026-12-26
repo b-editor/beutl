@@ -22,10 +22,17 @@ public sealed partial class DrawableTextureSource : TextureSource
 
     [Display(Name = nameof(GraphicsStrings.DrawableTextureSource_TextureWidth), ResourceType = typeof(GraphicsStrings))]
     [Range(1, 8192)]
-    [CombinedEditor(nameof(TextureHeight), Name = nameof(GraphicsStrings.DrawableTextureSource_TextureSize), ResourceType = typeof(GraphicsStrings))]
+    [CombinedEditor(
+        nameof(TextureHeight),
+        Name = nameof(GraphicsStrings.DrawableTextureSource_TextureSize),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<int> TextureWidth { get; } = Property.CreateAnimatable(256);
 
-    [Display(Name = nameof(GraphicsStrings.DrawableTextureSource_TextureHeight), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.DrawableTextureSource_TextureHeight),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(1, 8192)]
     public IExpressionProperty<int> TextureHeight { get; } = Property.CreateAnimatable(256);
 
@@ -35,8 +42,7 @@ public sealed partial class DrawableTextureSource : TextureSource
 
         internal override bool HasContent => Drawable is { IsEnabled: true } && TextureWidth > 0 && TextureHeight > 0;
 
-        internal Rect TextureDomain
-            => new(0, 0, TextureWidth, TextureHeight);
+        internal Rect TextureDomain => new(0, 0, TextureWidth, TextureHeight);
 
         internal float ResolveDensity(float density)
         {
@@ -60,7 +66,8 @@ public sealed partial class DrawableTextureSource : TextureSource
             using var context = new GraphicsContext2D(
                 _drawableNode,
                 new Size(TextureWidth, TextureHeight),
-                sanitizedDensity);
+                sanitizedDensity
+            );
             Drawable.Render(context);
             return _drawableNode;
         }
@@ -78,7 +85,8 @@ public sealed partial class DrawableTextureSource : TextureSource
             if (RenderExecutionCallbackGuard.IsActive)
             {
                 throw new InvalidOperationException(
-                    "A drawable texture used by a deferred render callback has no prepared nested target.");
+                    "A drawable texture used by a deferred render callback has no prepared nested target."
+                );
             }
 
             return null;

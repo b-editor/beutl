@@ -52,8 +52,8 @@ public static class HitTester3D
         int width,
         int height,
         Camera3D.Resource camera,
-        IReadOnlyList<Object3D.Resource> objects)
-        => HitTest(screenPoint, width, height, camera, objects, surfaceDensity: null);
+        IReadOnlyList<Object3D.Resource> objects
+    ) => HitTest(screenPoint, width, height, camera, objects, surfaceDensity: null);
 
     internal static Object3D.Resource? HitTest(
         Point screenPoint,
@@ -61,7 +61,8 @@ public static class HitTester3D
         int height,
         Camera3D.Resource camera,
         IReadOnlyList<Object3D.Resource> objects,
-        float? surfaceDensity)
+        float? surfaceDensity
+    )
     {
         if (objects.Count == 0)
             return null;
@@ -89,7 +90,8 @@ public static class HitTester3D
         float maxDistance,
         Object3D.Resource obj,
         Matrix4x4 parentMatrix,
-        float? surfaceDensity)
+        float? surfaceDensity
+    )
     {
         if (!obj.IsEnabled)
             return ObjectHit.None;
@@ -106,8 +108,10 @@ public static class HitTester3D
                 closest = hit;
         }
 
-        if (TryHitObject(ray, maxDistance, obj, worldMatrix, surfaceDensity, out ObjectHit own)
-            && own.Distance < closest.Distance)
+        if (
+            TryHitObject(ray, maxDistance, obj, worldMatrix, surfaceDensity, out ObjectHit own)
+            && own.Distance < closest.Distance
+        )
         {
             closest = own;
         }
@@ -129,8 +133,8 @@ public static class HitTester3D
         int width,
         int height,
         Camera3D.Resource camera,
-        IReadOnlyList<Object3D.Resource> objects)
-        => HitTestWithPath(screenPoint, width, height, camera, objects, surfaceDensity: null);
+        IReadOnlyList<Object3D.Resource> objects
+    ) => HitTestWithPath(screenPoint, width, height, camera, objects, surfaceDensity: null);
 
     internal static IReadOnlyList<Object3D.Resource> HitTestWithPath(
         Point screenPoint,
@@ -138,7 +142,8 @@ public static class HitTester3D
         int height,
         Camera3D.Resource camera,
         IReadOnlyList<Object3D.Resource> objects,
-        float? surfaceDensity)
+        float? surfaceDensity
+    )
     {
         if (HitTest(screenPoint, width, height, camera, objects, surfaceDensity) is not { } hit)
             return [];
@@ -151,7 +156,8 @@ public static class HitTester3D
     private static bool TryFindPath(
         IReadOnlyList<Object3D.Resource> objects,
         Object3D.Resource target,
-        List<Object3D.Resource> path)
+        List<Object3D.Resource> path
+    )
     {
         foreach (Object3D.Resource obj in objects)
         {
@@ -182,7 +188,8 @@ public static class HitTester3D
         int width,
         int height,
         Camera3D.Resource camera,
-        out Ray3D ray)
+        out Ray3D ray
+    )
     {
         return TryCreateSegmentFromScreen(screenPoint, width, height, camera, out ray, out _);
     }
@@ -194,7 +201,8 @@ public static class HitTester3D
         int height,
         Camera3D.Resource camera,
         out Ray3D ray,
-        out float length)
+        out float length
+    )
     {
         ray = default;
         length = 0;
@@ -268,7 +276,8 @@ public static class HitTester3D
         Object3D.Resource obj,
         Matrix4x4 worldMatrix,
         float? surfaceDensity,
-        out ObjectHit hit)
+        out ObjectHit hit
+    )
     {
         hit = ObjectHit.None;
         if (!Matrix4x4.Invert(worldMatrix, out Matrix4x4 invWorld))
@@ -281,7 +290,8 @@ public static class HitTester3D
         {
             Mesh.Resource? mesh = obj.GetPartMesh(part);
             Material3D.Resource? material = obj.GetPartMaterial(part);
-            if (mesh == null
+            if (
+                mesh == null
                 || material?.IsInvisible == true
                 || !RayIntersectsBoundingBox(localRay, mesh.GetBoundingBox(), out _)
                 || !RayIntersectsMesh(
@@ -291,7 +301,9 @@ public static class HitTester3D
                     mirrored,
                     obj.GetPartCutout(part),
                     out float localDistance,
-                    surfaceDensity))
+                    surfaceDensity
+                )
+            )
             {
                 continue;
             }
@@ -333,9 +345,11 @@ public static class HitTester3D
         float tMin = float.NegativeInfinity;
         float tMax = float.PositiveInfinity;
 
-        if (!IntersectSlab(ray.Origin.X, ray.Direction.X, bbox.Min.X, bbox.Max.X, ref tMin, ref tMax)
+        if (
+            !IntersectSlab(ray.Origin.X, ray.Direction.X, bbox.Min.X, bbox.Max.X, ref tMin, ref tMax)
             || !IntersectSlab(ray.Origin.Y, ray.Direction.Y, bbox.Min.Y, bbox.Max.Y, ref tMin, ref tMax)
-            || !IntersectSlab(ray.Origin.Z, ray.Direction.Z, bbox.Min.Z, bbox.Max.Z, ref tMin, ref tMax))
+            || !IntersectSlab(ray.Origin.Z, ray.Direction.Z, bbox.Min.Z, bbox.Max.Z, ref tMin, ref tMax)
+        )
         {
             return false;
         }
@@ -346,13 +360,21 @@ public static class HitTester3D
 
     // One axis of the slab test: narrows [tMin, tMax] to where the ray lies between the box's two planes on this
     // axis, and reports a miss once the interval is empty or a ray parallel to the planes starts outside them.
-    private static bool IntersectSlab(float origin, float direction, float min, float max, ref float tMin, ref float tMax)
+    private static bool IntersectSlab(
+        float origin,
+        float direction,
+        float min,
+        float max,
+        ref float tMin,
+        ref float tMax
+    )
     {
         if (Math.Abs(direction) > float.Epsilon)
         {
             float t1 = (min - origin) / direction;
             float t2 = (max - origin) / direction;
-            if (t1 > t2) (t1, t2) = (t2, t1);
+            if (t1 > t2)
+                (t1, t2) = (t2, t1);
             tMin = Math.Max(tMin, t1);
             tMax = Math.Min(tMax, t2);
             return !(tMin > tMax);
@@ -377,7 +399,8 @@ public static class HitTester3D
         bool mirrored,
         AlphaCutout? cutout,
         out float distance,
-        float? surfaceDensity = null)
+        float? surfaceDensity = null
+    )
     {
         distance = float.MaxValue;
         bool hit = false;
@@ -394,8 +417,7 @@ public static class HitTester3D
             // Rendering decides the front face by winding, not by normals: in Beutl's meshes the front
             // face's winding normal points into the mesh, so a ray reaches a front face along it. A mirroring
             // transform reverses the winding and so culls the other side.
-            if (cullBackFaces
-                && (Vector3.Dot(ray.Direction, Vector3.Cross(v1 - v0, v2 - v0)) <= 0) != mirrored)
+            if (cullBackFaces && (Vector3.Dot(ray.Direction, Vector3.Cross(v1 - v0, v2 - v0)) <= 0) != mirrored)
             {
                 continue;
             }
@@ -406,7 +428,8 @@ public static class HitTester3D
                 {
                     if (cutout is { } holes)
                     {
-                        Vector2 texCoord = vertices[(int)indices[i]].TexCoord * (1 - u - v)
+                        Vector2 texCoord =
+                            vertices[(int)indices[i]].TexCoord * (1 - u - v)
                             + vertices[(int)indices[i + 1]].TexCoord * u
                             + vertices[(int)indices[i + 2]].TexCoord * v;
                         if (holes.IsCutOutAt(texCoord, surfaceDensity))
@@ -424,7 +447,14 @@ public static class HitTester3D
 
     // The Möller–Trumbore test; u and v are the weights of v1 and v2 at the intersection.
     private static bool RayIntersectsTriangle(
-        Ray3D ray, Vector3 v0, Vector3 v1, Vector3 v2, out float t, out float u, out float v)
+        Ray3D ray,
+        Vector3 v0,
+        Vector3 v1,
+        Vector3 v2,
+        out float t,
+        out float u,
+        out float v
+    )
     {
         const float epsilon = 1e-8f;
         t = 0;

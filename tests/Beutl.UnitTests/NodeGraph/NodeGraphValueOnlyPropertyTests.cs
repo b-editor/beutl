@@ -21,7 +21,10 @@ public class NodeGraphValueOnlyPropertyTests
         var source = new GraphModel();
         var factory = new FactoryNode<Pen>();
         source.Nodes.Add(factory);
-        source.Connect(factory.Items.OfType<IInputPort>().First(port => port.Name.Value == "Thickness"), Source(source, 1f, "Thickness"));
+        source.Connect(
+            factory.Items.OfType<IInputPort>().First(port => port.Name.Value == "Thickness"),
+            Source(source, 1f, "Thickness")
+        );
         JsonObject json = CoreSerializer.SerializeToJsonObject(source);
 
         var graph = new GraphModel();
@@ -59,8 +62,10 @@ public class NodeGraphValueOnlyPropertyTests
             Assert.That(graph.AllConnections.Value, Is.SameAs(connections));
             Assert.That(graph.Nodes, Is.EqualTo(new GraphNode[] { factory, output }));
             Assert.That(factory.HierarchicalParent, Is.SameAs(graph));
-            Assert.That(json["Nodes"]!.AsArray().Select(node => Guid.Parse(node!["Id"]!.GetValue<string>())),
-                Is.EqualTo(new[] { factory.Id.Value, output.Id.Value }));
+            Assert.That(
+                json["Nodes"]!.AsArray().Select(node => Guid.Parse(node!["Id"]!.GetValue<string>())),
+                Is.EqualTo(new[] { factory.Id.Value, output.Id.Value })
+            );
         }
     }
 
@@ -121,14 +126,16 @@ public class NodeGraphValueOnlyPropertyTests
         graph.Nodes.AddRange([
             new ShaderFullscreenPassNode { EditorSize = { Value = new(490.5, 128) } },
             new ShaderFullscreenPassNode(),
-            new OutputNode { EditorSize = { Value = new(175) } }
+            new OutputNode { EditorSize = { Value = new(175) } },
         ]);
         JsonObject json = CoreSerializer.SerializeToJsonObject(graph);
         json["Nodes"]![1]!.AsObject().Remove(nameof(GraphNode.EditorSize));
         var restored = (GraphModel)CoreSerializer.DeserializeFromJsonObject(json, typeof(GraphModel));
 
-        Assert.That(restored.Nodes.Select(n => n.EditorSize.Value), Is.EqualTo(new NodeEditorSize[]
-            { new(490.5, 128), default, new(175) }));
+        Assert.That(
+            restored.Nodes.Select(n => n.EditorSize.Value),
+            Is.EqualTo(new NodeEditorSize[] { new(490.5, 128), default, new(175) })
+        );
         Assert.That(restored.Nodes[1].EditorWidth, Is.EqualTo(380));
     }
 

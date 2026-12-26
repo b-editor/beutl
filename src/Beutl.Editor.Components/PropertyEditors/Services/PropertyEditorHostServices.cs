@@ -5,7 +5,11 @@ using Beutl.Editor.Services;
 namespace Beutl.Editor.Components.PropertyEditors.Services;
 
 // The services a standalone property-editor host (not an EditViewModel) offers to the editors it creates.
-internal sealed class PropertyEditorHostServices(HistoryManager history, ExtensionProvider extensionProvider, IServiceProvider? parent = null)
+internal sealed class PropertyEditorHostServices(
+    HistoryManager history,
+    ExtensionProvider extensionProvider,
+    IServiceProvider? parent = null
+)
 {
     private PropertyEditorFactoryAdapter? _propertyEditorFactory;
     private PropertiesEditorFactoryImpl? _propertiesEditorFactory;

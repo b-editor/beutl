@@ -42,7 +42,8 @@ public partial class GeometryEditor : UserControl, IFieldView
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         if (EditorDragDropHelper.TryApplyDroppedTemplate(e, viewModel))
         {
@@ -57,7 +58,8 @@ public partial class GeometryEditor : UserControl, IFieldView
 
     private void Tag_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         if (viewModel.IsGroup.Value)
         {
@@ -79,19 +81,21 @@ public partial class GeometryEditor : UserControl, IFieldView
 
     private async void ImportFromSvgPathClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         var dialog = new FAContentDialog()
         {
             Title = Strings.ImportSvgPath,
             PrimaryButtonText = Strings.Import,
-            CloseButtonText = Strings.Cancel
+            CloseButtonText = Strings.Cancel,
         };
         var stack = new StackPanel() { Spacing = 8 };
         var description = new TextBlock() { Text = Strings.ImportSvgPath_Description };
         var textBox = new TextBox();
 
-        dialog[!FAContentDialog.IsPrimaryButtonEnabledProperty] = textBox.GetObservable(TextBox.TextProperty)
+        dialog[!FAContentDialog.IsPrimaryButtonEnabledProperty] = textBox
+            .GetObservable(TextBox.TextProperty)
             .Select(s => !string.IsNullOrWhiteSpace(s))
             .ToBinding();
 
@@ -112,23 +116,23 @@ public partial class GeometryEditor : UserControl, IFieldView
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An exception occurred while parsing the SVG path.");
-                Notifications.ShowError(
-                    MessageStrings.SvgPathParsingException,
-                    ex.Message);
+                Notifications.ShowError(MessageStrings.SvgPathParsingException, ex.Message);
             }
         }
     }
 
     private void SetNullClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         viewModel.SetNull();
     }
 
     private void InitializeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not GeometryEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         viewModel.ChangeGeometryType(typeof(PathGeometry));
     }

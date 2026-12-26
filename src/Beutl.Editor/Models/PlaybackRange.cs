@@ -12,11 +12,17 @@ namespace Beutl.Models;
 /// </remarks>
 internal readonly record struct PlaybackRange(int StartFrame, int EndFrame)
 {
-    public static PlaybackRange From(MediaTime currentTime, MediaTime sceneStart, MediaTime sceneDuration, Rational rate)
+    public static PlaybackRange From(
+        MediaTime currentTime,
+        MediaTime sceneStart,
+        MediaTime sceneDuration,
+        Rational rate
+    )
     {
         // The frames from zero to a time, rounded to the nearest frame, number the frame at that time.
         return new PlaybackRange(
             (int)FrameProviderImpl.ToFrameCount(currentTime, rate),
-            (int)FrameProviderImpl.ToFrameCount(sceneStart + sceneDuration, rate));
+            (int)FrameProviderImpl.ToFrameCount(sceneStart + sceneDuration, rate)
+        );
     }
 }

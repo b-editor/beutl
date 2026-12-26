@@ -38,24 +38,27 @@ internal sealed class VulkanDescriptorBindingTable
         {
             throw new ArgumentException(
                 $"Binding {binding} is not declared by the pipeline layout this descriptor set was allocated "
-                + $"from. It declares {DescribeDeclarations()}.",
-                parameterName);
+                    + $"from. It declares {DescribeDeclarations()}.",
+                parameterName
+            );
         }
 
         if (entry.Type != descriptorType)
         {
             throw new ArgumentException(
                 $"Binding {binding} is declared as {entry.Type} by the pipeline layout, but the write is a "
-                + $"{descriptorType}.",
-                parameterName);
+                    + $"{descriptorType}.",
+                parameterName
+            );
         }
 
         if (entry.Count == 0)
         {
             throw new ArgumentException(
                 $"Binding {binding} declares {entry.Count} descriptor(s), so writing 1 at "
-                + "array element 0 runs past the declared array.",
-                parameterName);
+                    + "array element 0 runs past the declared array.",
+                parameterName
+            );
         }
     }
 
@@ -75,9 +78,7 @@ internal sealed class VulkanDescriptorBindingTable
         if (_declarations.Length == 0)
             return "no bindings";
 
-        return string.Join(
-            ", ",
-            _declarations.Select(d => $"binding {d.Binding} as {d.Count}x {d.Type}"));
+        return string.Join(", ", _declarations.Select(d => $"binding {d.Binding} as {d.Count}x {d.Type}"));
     }
 
     private readonly record struct Declaration(uint Binding, VkDescriptorType Type, uint Count);

@@ -30,7 +30,7 @@ public class ShellViewTests
             Content = view,
             Width = width,
             Height = 600,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
 
         try
@@ -55,8 +55,11 @@ public class ShellViewTests
                 {
                     Assert.That(window.ClientSize.Width, Is.EqualTo(expectedWidth));
                     Assert.That(origin.X, Is.EqualTo(2), "left dock inset");
-                    Assert.That(window.ClientSize.Width - origin.X - dock.Bounds.Width,
-                        Is.EqualTo(2), "right dock inset");
+                    Assert.That(
+                        window.ClientSize.Width - origin.X - dock.Bounds.Width,
+                        Is.EqualTo(2),
+                        "right dock inset"
+                    );
                 });
             }
         }

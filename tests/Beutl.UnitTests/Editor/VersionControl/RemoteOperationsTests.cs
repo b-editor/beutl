@@ -28,15 +28,24 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await AssertPushDestinationMismatchAsync();
 
         await service.SetRemoteAsync("https://example.invalid/custom.git", CancellationToken.None);
-        Assert.That((await RunGitAsync("remote", "get-url", "--push", "--all", "origin")).Stdout.Split(
-            ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[] { selected, original }));
+        Assert.That(
+            (await RunGitAsync("remote", "get-url", "--push", "--all", "origin")).Stdout.Split(
+                ['\r', '\n'],
+                StringSplitOptions.RemoveEmptyEntries
+            ),
+            Is.EqualTo(new[] { selected, original })
+        );
 
         async Task AssertPushDestinationMismatchAsync()
         {
             var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                service.SetRemoteAsync(remote, original, CancellationToken.None));
+                service.SetRemoteAsync(remote, original, CancellationToken.None)
+            );
             Assert.That(failure!.Message, Is.EqualTo(Strings.HostedGit_PushDestinationMismatch));
-            Assert.That((await RunGitAsync("config", "--get", "remote.origin.url")).Stdout.Trim(), Is.EqualTo(original));
+            Assert.That(
+                (await RunGitAsync("config", "--get", "remote.origin.url")).Stdout.Trim(),
+                Is.EqualTo(original)
+            );
         }
     }
 
@@ -59,11 +68,11 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         using var service = CreateService();
         GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
 
-        await Assert.ThrowsAsync<GitCredentialStorageException>(
-            () => service.SetRemoteAsync(remote, original, CancellationToken.None));
+        await Assert.ThrowsAsync<GitCredentialStorageException>(() =>
+            service.SetRemoteAsync(remote, original, CancellationToken.None)
+        );
 
-        Assert.That((await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim(),
-            Is.EqualTo(original));
+        Assert.That((await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim(), Is.EqualTo(original));
     }
 
     [Test]
@@ -79,8 +88,9 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
         string expectedOrigin = (await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim();
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.SetRemoteAsync(remote, expectedOrigin, CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SetRemoteAsync(remote, expectedOrigin, CancellationToken.None)
+        );
         string originAfter = (await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim();
 
         Assert.Multiple(() =>
@@ -104,8 +114,9 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
         string expectedOrigin = (await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim();
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.SetRemoteAsync(remote, expectedOrigin, CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SetRemoteAsync(remote, expectedOrigin, CancellationToken.None)
+        );
         string originAfter = (await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim();
 
         Assert.Multiple(() =>
@@ -123,8 +134,9 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         using var service = CreateService();
         GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
 
-        await Assert.ThrowsAsync<GitCredentialStorageException>(
-            () => service.SetRemoteAsync(remote, null, CancellationToken.None));
+        await Assert.ThrowsAsync<GitCredentialStorageException>(() =>
+            service.SetRemoteAsync(remote, null, CancellationToken.None)
+        );
 
         Assert.That((await RunGitAsync("remote")).Stdout.Trim(), Is.Empty);
     }
@@ -144,15 +156,27 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         using var cancellation = new CancellationTokenSource();
         GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(url), token);
         using var service = CreateService(runner: new CancelHostedReconnectRunner(Runner, remote, token, cancellation));
-        await Assert.CatchAsync<OperationCanceledException>(() => service.SetRemoteAsync(remote, url, cancellation.Token));
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            service.SetRemoteAsync(remote, url, cancellation.Token)
+        );
 
-        Assert.That((await RunGitAsync("config", "--local", "--get", prefix + "username")).Stdout.Trim(), Is.EqualTo("previous-user"));
-        Assert.That((await RunGitAsync("config", "--local", "--null", "--get-all", prefix + "helper")).Stdout,
-            Is.EqualTo("cache --timeout=700\0\0osxkeychain\0"));
-        await Assert.ThrowsAsync<GitOperationException>(() => RunGitAsync("config", "--local", "--get", prefix + "useHttpPath"));
+        Assert.That(
+            (await RunGitAsync("config", "--local", "--get", prefix + "username")).Stdout.Trim(),
+            Is.EqualTo("previous-user")
+        );
+        Assert.That(
+            (await RunGitAsync("config", "--local", "--null", "--get-all", prefix + "helper")).Stdout,
+            Is.EqualTo("cache --timeout=700\0\0osxkeychain\0")
+        );
+        await Assert.ThrowsAsync<GitOperationException>(() =>
+            RunGitAsync("config", "--local", "--get", prefix + "useHttpPath")
+        );
 
         await service.SetRemoteAsync(remote, url, CancellationToken.None);
-        Assert.That((await RunGitAsync("config", "--local", "--get", prefix + "username")).Stdout.Trim(), Is.EqualTo(remote.Username));
+        Assert.That(
+            (await RunGitAsync("config", "--local", "--get", prefix + "username")).Stdout.Trim(),
+            Is.EqualTo(remote.Username)
+        );
     }
 
     [Test]
@@ -160,12 +184,25 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     {
         const string original = "https://example.invalid/push.git";
         await RunGitAsync("config", "remote.origin.pushurl", original);
-        using var service = new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ => Runner);
+        using var service = new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ =>
+            Runner
+        );
 
-        Assert.That(await service.GetRemotesAsync(CancellationToken.None), Is.EqualTo(new[] { new RemoteInfo("origin", original) }));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SetRemoteAsync(
-            GitRemoteUrl.Parse("https://example.invalid/other.git"), expectedOrigin: null, CancellationToken.None));
-        Assert.That((await RunGitAsync("config", "--get", "remote.origin.pushurl")).Stdout.Trim(), Is.EqualTo(original));
+        Assert.That(
+            await service.GetRemotesAsync(CancellationToken.None),
+            Is.EqualTo(new[] { new RemoteInfo("origin", original) })
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SetRemoteAsync(
+                GitRemoteUrl.Parse("https://example.invalid/other.git"),
+                expectedOrigin: null,
+                CancellationToken.None
+            )
+        );
+        Assert.That(
+            (await RunGitAsync("config", "--get", "remote.origin.pushurl")).Stdout.Trim(),
+            Is.EqualTo(original)
+        );
         await Assert.ThrowsAsync<GitOperationException>(() => RunGitAsync("config", "--get", "remote.origin.url"));
     }
 
@@ -180,8 +217,9 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await service.SetRemoteAsync(remoteRoot, CancellationToken.None);
         RemoteOpResult result = await service.PushAsync(progress, CancellationToken.None);
         IReadOnlyList<RemoteInfo> remotes = await service.GetRemotesAsync(CancellationToken.None);
-        string upstream = (await RunGitAsync("for-each-ref", "--format=%(upstream:short)", "refs/heads/main"))
-            .Stdout.Trim();
+        string upstream = (
+            await RunGitAsync("for-each-ref", "--format=%(upstream:short)", "refs/heads/main")
+        ).Stdout.Trim();
         string localHead = (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
         string remoteHead = await ReadRemoteHeadAsync(remoteRoot);
 
@@ -203,10 +241,14 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
         await RunGitAsync("remote", "add", "origin", hostedUrl);
         await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
-        var runner = new FirstPushRejectedRunner(CreateRunner(), """
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
+            """
             error transferring "563b57327630e2e6bf7f4e3e40447406c5fafb39d5c98ab50e61127e42c41747": [2] Hosted Git did not accept an LFS part (connection reset)
             error: failed to push some refs to 'https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git'
-            """, reportedPushUrl: hostedUrl);
+            """,
+            reportedPushUrl: hostedUrl
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -230,9 +272,11 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
         await RunGitAsync("remote", "add", "origin", hostedUrl);
         await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
-        var runner = new FirstPushRejectedRunner(CreateRunner(),
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
             """error transferring "563b": [2] Hosted Git rejected the LFS upload: HTTP 503 ServiceUnavailable""",
-            reportedPushUrl: hostedUrl);
+            reportedPushUrl: hostedUrl
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -250,8 +294,10 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await CommitFileAsync("project.bep", "initial\n", "initial");
         string remoteRoot = await CreateBareRemoteAsync();
         await RunGitAsync("remote", "add", "origin", remoteRoot);
-        var runner = new FirstPushRejectedRunner(CreateRunner(),
-            """error transferring "563b": [2] Hosted Git did not accept an LFS part""");
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part"""
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -271,9 +317,11 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
         await RunGitAsync("remote", "add", "origin", hostedUrl);
         await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
-        var runner = new FirstPushRejectedRunner(CreateRunner(),
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
             """error transferring "563b": [2] Hosted Git rejected the LFS upload: HTTP 422 LFS SHA-256 mismatch""",
-            reportedPushUrl: hostedUrl);
+            reportedPushUrl: hostedUrl
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -295,8 +343,11 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await RunGitAsync("remote", "add", "origin", advertised);
         await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
         // An empty push URL listing makes the service fall back to the advertised fetch origin.
-        var runner = new FirstPushRejectedRunner(CreateRunner(),
-            """error transferring "563b": [2] Hosted Git did not accept an LFS part""", reportedPushUrl: "");
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part""",
+            reportedPushUrl: ""
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -317,8 +368,10 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await RunGitAsync("remote", "add", "origin", hostedUrl);
         await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
         // The real push URL is the local bare path; the hosted fetch URL must not enable the retry.
-        var runner = new FirstPushRejectedRunner(CreateRunner(),
-            """error transferring "563b": [2] Hosted Git did not accept an LFS part""");
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part"""
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -338,9 +391,11 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await RunGitAsync("remote", "add", "origin", remoteRoot);
         await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
         const string hostedPushUrl = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
-        var runner = new FirstPushRejectedRunner(CreateRunner(),
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
             """error transferring "563b": [2] Hosted Git did not accept an LFS part""",
-            reportedPushUrl: hostedPushUrl);
+            reportedPushUrl: hostedPushUrl
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -360,10 +415,14 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
         await RunGitAsync("remote", "add", "origin", hostedUrl);
         await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
-        var runner = new FirstPushRejectedRunner(CreateRunner(), """
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
+            """
             error transferring "a": [2] Hosted Git rejected the LFS upload: HTTP 422 LFS SHA-256 mismatch
             error transferring "b": [2] Hosted Git did not accept an LFS part
-            """, reportedPushUrl: hostedUrl);
+            """,
+            reportedPushUrl: hostedUrl
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -383,10 +442,14 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
         await RunGitAsync("remote", "add", "origin", hostedUrl);
         await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
-        var runner = new FirstPushRejectedRunner(CreateRunner(), """
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
+            """
             error transferring "a": [2] Hosted Git did not accept an LFS part (HTTP 429)
             error: batch response: Account storage quota exceeded
-            """, reportedPushUrl: hostedUrl);
+            """,
+            reportedPushUrl: hostedUrl
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -440,10 +503,12 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await service.SetRemoteAsync(remoteRoot, CancellationToken.None);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
-        GitOperationException? remote = await Assert.ThrowsAsync<GitOperationException>(
-            () => RunGitAsync("config", "--local", "--get", "branch.main.remote"));
-        GitOperationException? merge = await Assert.ThrowsAsync<GitOperationException>(
-            () => RunGitAsync("config", "--local", "--get", "branch.main.merge"));
+        GitOperationException? remote = await Assert.ThrowsAsync<GitOperationException>(() =>
+            RunGitAsync("config", "--local", "--get", "branch.main.remote")
+        );
+        GitOperationException? merge = await Assert.ThrowsAsync<GitOperationException>(() =>
+            RunGitAsync("config", "--local", "--get", "branch.main.merge")
+        );
 
         Assert.Multiple(() =>
         {
@@ -461,9 +526,11 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         const string hostedUrl = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
         await RunGitAsync("remote", "add", "origin", remoteRoot);
         await RunGitAsync("config", "--local", $"url.{hostedUrl}.pushInsteadOf", remoteRoot);
-        var runner = new FirstPushRejectedRunner(CreateRunner(),
+        var runner = new FirstPushRejectedRunner(
+            CreateRunner(),
             """error transferring "563b": [2] Hosted Git did not accept an LFS part""",
-            succeedAfterFirst: true);
+            succeedAfterFirst: true
+        );
         using var service = CreateService(runner: runner);
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
@@ -480,10 +547,18 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     {
         Assert.Multiple(() =>
         {
-            Assert.That(GitCliVersionControlService.IsHostedRemote(
-                "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git"), Is.True);
-            Assert.That(GitCliVersionControlService.IsHostedRemote(
-                "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git"), Is.True);
+            Assert.That(
+                GitCliVersionControlService.IsHostedRemote(
+                    "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git"
+                ),
+                Is.True
+            );
+            Assert.That(
+                GitCliVersionControlService.IsHostedRemote(
+                    "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git"
+                ),
+                Is.True
+            );
             Assert.That(GitCliVersionControlService.IsHostedRemote("https://example.invalid/other.git"), Is.False);
             Assert.That(GitCliVersionControlService.IsHostedRemote(null), Is.False);
         });
@@ -500,9 +575,11 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
 
         RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
         IReadOnlyList<string> expected = HostedGitLfsTransferAgent.GitConfigArguments(
-            Environment.ProcessPath, Assembly.GetEntryAssembly()?.Location);
-        IReadOnlyList<string> push = runner.Commands
-            .Select(static command => command.Arguments)
+            Environment.ProcessPath,
+            Assembly.GetEntryAssembly()?.Location
+        );
+        IReadOnlyList<string> push = runner
+            .Commands.Select(static command => command.Arguments)
             .Single(static arguments => GetGitSubcommand(arguments) == "push");
         Assert.Multiple(() =>
         {
@@ -543,27 +620,29 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         IReadOnlyList<BranchInfo> branches = await service.GetBranchesAsync(CancellationToken.None);
         bool canCreateSameName = await service.ExecuteExclusiveAsync(
             transaction => transaction.CanCreateBranchAsync("feature", CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         await Assert.MultipleAsync(async () =>
         {
             // origin/HEAD only names the default branch, and origin/main already has a local branch.
             Assert.That(
                 branches,
-                Is.EqualTo(new[]
-                {
-                    new BranchInfo("main", true),
-                    new BranchInfo("feature", false, IsRemote: true),
-                }));
+                Is.EqualTo(new[] { new BranchInfo("main", true), new BranchInfo("feature", false, IsRemote: true) })
+            );
             Assert.That(canCreateSameName, Is.True);
-            await Assert.ThrowsAsync<ArgumentException>(
-                async () => await service.ExecuteExclusiveAsync(
+            await Assert.ThrowsAsync<ArgumentException>(async () =>
+                await service.ExecuteExclusiveAsync(
                     transaction => transaction.SwitchBranchAsync("origin/feature", CancellationToken.None),
-                    CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentException>(
-                async () => await service.ExecuteExclusiveAsync(
+                    CancellationToken.None
+                )
+            );
+            await Assert.ThrowsAsync<ArgumentException>(async () =>
+                await service.ExecuteExclusiveAsync(
                     transaction => transaction.SwitchBranchAsync("Feature", CancellationToken.None),
-                    CancellationToken.None));
+                    CancellationToken.None
+                )
+            );
         });
     }
 
@@ -575,8 +654,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         using var service = CreateService();
         await PublishAsync(service, remoteRoot);
         await PublishOriginOnlyBranchAsync("feature", "feature\n");
-        string originTip = (await RunGitAsync("rev-parse", "refs/remotes/origin/feature"))
-            .Stdout.Trim();
+        string originTip = (await RunGitAsync("rev-parse", "refs/remotes/origin/feature")).Stdout.Trim();
 
         // A branch switch prefetches the LFS content of the target before it checks it out.
         await service.ExecuteExclusiveAsync(
@@ -585,23 +663,20 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
                 await transaction.PrefetchBranchLfsObjectsAsync("feature", CancellationToken.None);
                 await transaction.SwitchBranchAsync("feature", CancellationToken.None);
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         string currentBranch = (await RunGitAsync("branch", "--show-current")).Stdout.Trim();
         string localTip = (await RunGitAsync("rev-parse", "refs/heads/feature")).Stdout.Trim();
-        string upstream = (await RunGitAsync(
-                "for-each-ref",
-                "--format=%(upstream:short)",
-                "refs/heads/feature"))
-            .Stdout.Trim();
+        string upstream = (
+            await RunGitAsync("for-each-ref", "--format=%(upstream:short)", "refs/heads/feature")
+        ).Stdout.Trim();
         Assert.Multiple(() =>
         {
             Assert.That(currentBranch, Is.EqualTo("feature"));
             Assert.That(localTip, Is.EqualTo(originTip));
             Assert.That(upstream, Is.EqualTo("origin/feature"));
-            Assert.That(
-                File.ReadAllText(Path.Combine(Root, "project.bep")),
-                Is.EqualTo("feature\n"));
+            Assert.That(File.ReadAllText(Path.Combine(Root, "project.bep")), Is.EqualTo("feature\n"));
         });
     }
 
@@ -614,26 +689,22 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             CreateRunner(),
             static (_, arguments, _) => GetGitSubcommand(arguments) == "push",
             async (_, _, _) => await RunGitAsync("switch", "main"),
-            interceptOnMatch: 2);
+            interceptOnMatch: 2
+        );
         using var service = CreateService(runner: interceptingRunner);
         await PublishAsync(service, originRoot);
         await RunGitAsync("switch", "-c", "release");
         await RunGitAsync("branch", "--set-upstream-to=origin/main", "release");
         await RunGitAsync("update-ref", "-d", "refs/remotes/origin/main");
         await CommitFileAsync("project.bep", "release\n", "release update");
-        string releaseTip = (await RunGitAsync("rev-parse", "refs/heads/release"))
-            .Stdout.Trim();
+        string releaseTip = (await RunGitAsync("rev-parse", "refs/heads/release")).Stdout.Trim();
 
-        RemoteOpResult result = await service.PushAsync(
-            progress: null,
-            CancellationToken.None);
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
         string originMain = await ReadRemoteRefAsync(originRoot, "refs/heads/main");
         string originRelease = await ListRemoteRefAsync(originRoot, "refs/heads/release");
-        string upstream = (await RunGitAsync(
-                "for-each-ref",
-                "--format=%(upstream:short)",
-                "refs/heads/release"))
-            .Stdout.Trim();
+        string upstream = (
+            await RunGitAsync("for-each-ref", "--format=%(upstream:short)", "refs/heads/release")
+        ).Stdout.Trim();
         string currentBranch = (await RunGitAsync("branch", "--show-current")).Stdout.Trim();
 
         Assert.Multiple(() =>
@@ -661,26 +732,17 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await RunGitAsync("push", "upstream", "refs/heads/release:refs/heads/integration");
         await RunGitAsync("branch", "--set-upstream-to=upstream/integration", "release");
         await RunGitAsync("update-ref", "-d", "refs/remotes/upstream/integration");
-        string upstreamIntegrationBefore = await ReadRemoteRefAsync(
-            upstreamRoot,
-            "refs/heads/integration");
+        string upstreamIntegrationBefore = await ReadRemoteRefAsync(upstreamRoot, "refs/heads/integration");
         await CommitFileAsync("project.bep", "release\n", "release update");
-        string releaseTip = (await RunGitAsync("rev-parse", "refs/heads/release"))
-            .Stdout.Trim();
+        string releaseTip = (await RunGitAsync("rev-parse", "refs/heads/release")).Stdout.Trim();
 
-        RemoteOpResult result = await service.PushAsync(
-            progress: null,
-            CancellationToken.None);
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
         string originMainAfter = await ReadRemoteRefAsync(originRoot, "refs/heads/main");
         string originRelease = await ReadRemoteRefAsync(originRoot, "refs/heads/release");
-        string upstreamIntegrationAfter = await ReadRemoteRefAsync(
-            upstreamRoot,
-            "refs/heads/integration");
-        string upstream = (await RunGitAsync(
-                "for-each-ref",
-                "--format=%(upstream:short)",
-                "refs/heads/release"))
-            .Stdout.Trim();
+        string upstreamIntegrationAfter = await ReadRemoteRefAsync(upstreamRoot, "refs/heads/integration");
+        string upstream = (
+            await RunGitAsync("for-each-ref", "--format=%(upstream:short)", "refs/heads/release")
+        ).Stdout.Trim();
 
         Assert.Multiple(() =>
         {
@@ -703,29 +765,15 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         string replacementRemote = await CreateBareRemoteAsync();
         using var service = CreateService();
         await service.SetRemoteAsync(originalRemote, CancellationToken.None);
-        await RunGitAsync(
-            "remote",
-            "set-url",
-            "--push",
-            "origin",
-            pushRemote);
-        await RunGitAsync(
-            "remote",
-            "set-url",
-            "--add",
-            "--push",
-            "origin",
-            secondPushRemote);
+        await RunGitAsync("remote", "set-url", "--push", "origin", pushRemote);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", secondPushRemote);
 
         await service.SetRemoteAsync(replacementRemote, CancellationToken.None);
         string fetchUrl = (await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim();
-        string[] pushUrls = (await RunGitAsync(
-                "remote",
-                "get-url",
-                "--push",
-                "--all",
-                "origin"))
-            .Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string[] pushUrls = (await RunGitAsync("remote", "get-url", "--push", "--all", "origin")).Stdout.Split(
+            '\n',
+            StringSplitOptions.RemoveEmptyEntries
+        );
 
         Assert.Multiple(() =>
         {
@@ -751,9 +799,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         {
             Assert.That(pull, Is.TypeOf<RemoteOpResult.Success>());
             Assert.That(progress.Messages, Has.Some.Contains("Counting objects:"));
-            Assert.That(
-                File.ReadAllText(Path.Combine(Root, "project.bep")),
-                Is.EqualTo("from peer\n"));
+            Assert.That(File.ReadAllText(Path.Combine(Root, "project.bep")), Is.EqualTo("from peer\n"));
         });
     }
 
@@ -785,16 +831,27 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         Assert.That(uploadProgress.Messages, Has.Some.StartsWith("Uploading LFS objects:"));
 
         using var peerService = new GitCliVersionControlService(
-            CreateInstalledLocator(lfsInstalled: true), peer, watcher: null, _ => CreateRunner());
+            CreateInstalledLocator(lfsInstalled: true),
+            peer,
+            watcher: null,
+            _ => CreateRunner()
+        );
         var downloadProgress = new RecordingProgress();
-        await peerService.ExecuteExclusiveAsync(async transaction =>
-        {
-            CheckedOutBranchTip tip = await transaction.GetCheckedOutBranchTipAsync(CancellationToken.None);
-            PullPreflightResult preflight = await transaction.PreflightPullAsync(tip, CancellationToken.None);
-            Assert.That(preflight.UpstreamCommit, Is.Not.Null);
-            await transaction.PrefetchCommitLfsObjectsAsync(
-                preflight.UpstreamCommit!, LfsPrefetchScope.RepositoryWide, CancellationToken.None, downloadProgress);
-        }, CancellationToken.None);
+        await peerService.ExecuteExclusiveAsync(
+            async transaction =>
+            {
+                CheckedOutBranchTip tip = await transaction.GetCheckedOutBranchTipAsync(CancellationToken.None);
+                PullPreflightResult preflight = await transaction.PreflightPullAsync(tip, CancellationToken.None);
+                Assert.That(preflight.UpstreamCommit, Is.Not.Null);
+                await transaction.PrefetchCommitLfsObjectsAsync(
+                    preflight.UpstreamCommit!,
+                    LfsPrefetchScope.RepositoryWide,
+                    CancellationToken.None,
+                    downloadProgress
+                );
+            },
+            CancellationToken.None
+        );
 
         Assert.That(downloadProgress.Messages, Has.Some.StartsWith("Downloading LFS objects:"));
     }
@@ -816,16 +873,17 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await CommitInRepositoryAsync(originPeer, "project.bep", "from origin\n", "origin update");
         CheckedOutBranchTip expected = await service.ExecuteExclusiveAsync(
             transaction => transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // origin/main is not the history this branch follows, so fast-forwarding to it would be a guess.
         PullPreflightResult preflight = await service.ExecuteExclusiveAsync(
             transaction => transaction.PreflightPullAsync(expected, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
         RemoteOpResult pull = await PullAsync(service);
 
-        var refusal = new RemoteOpResult.Failed(
-            Beutl.Language.Strings.VersionControl_PullUpstreamOnAnotherRemote);
+        var refusal = new RemoteOpResult.Failed(Beutl.Language.Strings.VersionControl_PullUpstreamOnAnotherRemote);
         Assert.Multiple(() =>
         {
             Assert.That(preflight.Result, Is.EqualTo(refusal));
@@ -847,17 +905,18 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await CommitInRepositoryAsync(upstreamPeer, "project.bep", "from upstream\n", "upstream update");
         CheckedOutBranchTip expected = await service.ExecuteExclusiveAsync(
             transaction => transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Without origin there is still no remote Beutl pulls from, so the branch's upstream on
         // another remote is refused rather than fetched.
         PullPreflightResult preflight = await service.ExecuteExclusiveAsync(
             transaction => transaction.PreflightPullAsync(expected, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
         RemoteOpResult pull = await PullAsync(service);
 
-        var refusal = new RemoteOpResult.Failed(
-            Beutl.Language.Strings.VersionControl_PullUpstreamOnAnotherRemote);
+        var refusal = new RemoteOpResult.Failed(Beutl.Language.Strings.VersionControl_PullUpstreamOnAnotherRemote);
         Assert.Multiple(() =>
         {
             Assert.That(preflight.Result, Is.EqualTo(refusal));
@@ -903,22 +962,21 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
 
         RepositoryInfo originPeer = await CloneRemoteAsync(originRoot);
         await CommitInRepositoryAsync(originPeer, "project.bep", "from origin\n", "origin update");
-        string peerHead = (await CreateRunner().RunAsync(
-                originPeer,
-                ["rev-parse", "HEAD"],
-                GitCommandOptions.Local,
-                CancellationToken.None))
-            .Stdout.Trim();
+        string peerHead = (
+            await CreateRunner()
+                .RunAsync(originPeer, ["rev-parse", "HEAD"], GitCommandOptions.Local, CancellationToken.None)
+        ).Stdout.Trim();
         CheckedOutBranchTip expected = await service.ExecuteExclusiveAsync(
             transaction => transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         PullPreflightResult preflight = await service.ExecuteExclusiveAsync(
             transaction => transaction.PreflightPullAsync(expected, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
         RemoteOpResult pull = await PullAsync(service);
-        string originHead = (await RunGitAsync("rev-parse", "refs/remotes/origin/main"))
-            .Stdout.Trim();
+        string originHead = (await RunGitAsync("rev-parse", "refs/remotes/origin/main")).Stdout.Trim();
 
         Assert.Multiple(() =>
         {
@@ -946,11 +1004,13 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await File.WriteAllTextAsync(Path.Combine(Root, "notes.txt"), "scratch outside the project\n");
         CheckedOutBranchTip expected = await service.ExecuteExclusiveAsync(
             transaction => transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         PullPreflightResult preflight = await service.ExecuteExclusiveAsync(
             transaction => transaction.PreflightPullAsync(expected, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -997,23 +1057,23 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             "config",
             "--replace-all",
             "remote.origin.fetch",
-            "+refs/heads/other:refs/remotes/origin/other");
+            "+refs/heads/other:refs/remotes/origin/other"
+        );
         RepositoryInfo peer = await CloneRemoteAsync(remoteRoot);
         await CommitInRepositoryAsync(peer, "project.bep", "from peer\n", "peer update");
-        string peerHead = (await CreateRunner().RunAsync(
-            peer,
-            ["rev-parse", "HEAD"],
-            GitCommandOptions.Local,
-            CancellationToken.None)).Stdout.Trim();
+        string peerHead = (
+            await CreateRunner().RunAsync(peer, ["rev-parse", "HEAD"], GitCommandOptions.Local, CancellationToken.None)
+        ).Stdout.Trim();
         CheckedOutBranchTip expected = await service.ExecuteExclusiveAsync(
             transaction => transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         PullPreflightResult preflight = await service.ExecuteExclusiveAsync(
             transaction => transaction.PreflightPullAsync(expected, CancellationToken.None),
-            CancellationToken.None);
-        string originHead = (await RunGitAsync("rev-parse", "refs/remotes/origin/main"))
-            .Stdout.Trim();
+            CancellationToken.None
+        );
+        string originHead = (await RunGitAsync("rev-parse", "refs/remotes/origin/main")).Stdout.Trim();
 
         Assert.Multiple(() =>
         {
@@ -1040,33 +1100,32 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             peer,
             ["add", "-f", "--", "ignored.txt"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await runner.RunAsync(
             peer,
             ["commit", "-m", "track ignored path"],
             GitCommandOptions.Local,
-            CancellationToken.None);
-        await runner.RunAsync(
-            peer,
-            ["push"],
-            GitCommandOptions.Network,
-            CancellationToken.None);
+            CancellationToken.None
+        );
+        await runner.RunAsync(peer, ["push"], GitCommandOptions.Network, CancellationToken.None);
         await File.WriteAllTextAsync(Path.Combine(Root, "ignored.txt"), "local secret\n");
         CheckedOutBranchTip expected = await service.ExecuteExclusiveAsync(
             transaction => transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         RemoteOpResult pull = await PullAsync(service);
         CheckedOutBranchTip actual = await service.ExecuteExclusiveAsync(
             transaction => transaction.GetCheckedOutBranchTipAsync(CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(pull, Is.TypeOf<RemoteOpResult.Failed>());
             Assert.That(actual, Is.EqualTo(expected));
-            Assert.That(File.ReadAllText(Path.Combine(Root, "ignored.txt")),
-                Is.EqualTo("local secret\n"));
+            Assert.That(File.ReadAllText(Path.Combine(Root, "ignored.txt")), Is.EqualTo("local secret\n"));
         });
     }
 
@@ -1089,8 +1148,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         Assert.Multiple(() =>
         {
             Assert.That(pull, Is.TypeOf<RemoteOpResult.Success>());
-            Assert.That(File.ReadAllText(Path.Combine(Root, "tracked.txt")),
-                Is.EqualTo("from peer\n"));
+            Assert.That(File.ReadAllText(Path.Combine(Root, "tracked.txt")), Is.EqualTo("from peer\n"));
         });
     }
 
@@ -1111,25 +1169,22 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             peer,
             ["add", "-f", "--", "ignored.txt"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await runner.RunAsync(
             peer,
             ["commit", "-m", "track absent ignored path"],
             GitCommandOptions.Local,
-            CancellationToken.None);
-        await runner.RunAsync(
-            peer,
-            ["push"],
-            GitCommandOptions.Network,
-            CancellationToken.None);
+            CancellationToken.None
+        );
+        await runner.RunAsync(peer, ["push"], GitCommandOptions.Network, CancellationToken.None);
 
         RemoteOpResult pull = await PullAsync(service);
 
         Assert.Multiple(() =>
         {
             Assert.That(pull, Is.TypeOf<RemoteOpResult.Success>());
-            Assert.That(File.ReadAllText(Path.Combine(Root, "ignored.txt")),
-                Is.EqualTo("from peer\n"));
+            Assert.That(File.ReadAllText(Path.Combine(Root, "ignored.txt")), Is.EqualTo("from peer\n"));
         });
     }
 
@@ -1156,9 +1211,9 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             Assert.That((push as RemoteOpResult.Diverged)?.Stderr, Does.Contain("[rejected]"));
             Assert.That(
                 (RunGitAsync("rev-parse", "HEAD").GetAwaiter().GetResult()).Stdout.Trim(),
-                Is.EqualTo(localHeadBefore));
-            Assert.That(ReadRemoteHeadAsync(remoteRoot).GetAwaiter().GetResult(),
-                Is.EqualTo(remoteHeadBefore));
+                Is.EqualTo(localHeadBefore)
+            );
+            Assert.That(ReadRemoteHeadAsync(remoteRoot).GetAwaiter().GetResult(), Is.EqualTo(remoteHeadBefore));
             Assert.That(File.ReadAllText(Path.Combine(Root, "project.bep")), Is.EqualTo("local\n"));
         });
     }
@@ -1173,16 +1228,10 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await PublishAsync(service, remoteRoot);
         RepositoryInfo peer = await CloneRemoteAsync(remoteRoot);
         await CommitInRepositoryAsync(peer, "project.bep", "from peer\n", "peer update");
-        await CommitInRepositoryAsync(
-            peer,
-            "scene.belm",
-            "ONE\ntwo\nthree\nfour\nfive\nsix\n",
-            "peer scene update");
+        await CommitInRepositoryAsync(peer, "scene.belm", "ONE\ntwo\nthree\nfour\nfive\nsix\n", "peer scene update");
         // The pull and the local edit touch the same file, which git merge --ff-only refuses
         // while the edit is in the worktree; set aside in a stash it merges back cleanly.
-        await File.WriteAllTextAsync(
-            Path.Combine(Root, "scene.belm"),
-            "one\ntwo\nthree\nfour\nfive\nSIX\n");
+        await File.WriteAllTextAsync(Path.Combine(Root, "scene.belm"), "one\ntwo\nthree\nfour\nfive\nSIX\n");
         await File.WriteAllTextAsync(Path.Combine(Root, "added.belm"), "new local file\n");
         Directory.CreateDirectory(Path.Combine(Root, ".beutl"));
         await File.WriteAllTextAsync(Path.Combine(Root, ".beutl", "view-state.json"), "{}\n");
@@ -1203,18 +1252,15 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             Assert.That(File.ReadAllText(Path.Combine(Root, "project.bep")), Is.EqualTo("from peer\n"));
             Assert.That(
                 File.ReadAllText(Path.Combine(Root, "scene.belm")),
-                Is.EqualTo("ONE\ntwo\nthree\nfour\nfive\nSIX\n"));
-            Assert.That(
-                File.ReadAllText(Path.Combine(Root, "added.belm")),
-                Is.EqualTo("new local file\n"));
+                Is.EqualTo("ONE\ntwo\nthree\nfour\nfive\nSIX\n")
+            );
+            Assert.That(File.ReadAllText(Path.Combine(Root, "added.belm")), Is.EqualTo("new local file\n"));
             Assert.That(status.Stdout, Does.Contain(" M scene.belm"));
             Assert.That(status.Stdout, Does.Contain("?? added.belm"));
             Assert.That(stashes.Stdout, Is.Empty);
             // Beutl's own state and scratch files stay out of the stash, as they stay out of
             // every snapshot.
-            Assert.That(
-                File.ReadAllText(Path.Combine(Root, ".beutl", "view-state.json")),
-                Is.EqualTo("{}\n"));
+            Assert.That(File.ReadAllText(Path.Combine(Root, ".beutl", "view-state.json")), Is.EqualTo("{}\n"));
             Assert.That(File.ReadAllText(Path.Combine(Root, "render.tmp")), Is.EqualTo("scratch\n"));
         });
     }
@@ -1237,7 +1283,8 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         // The branches diverged after the preflight, so git merge --ff-only refuses.
         RemoteOpResult pull = await service.ExecuteExclusiveAsync(
             transaction => transaction.PullFastForwardAsync(upstreamCommit, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         string head = (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
         GitCommandResult stashes = await RunGitAsync("stash", "list");
@@ -1245,9 +1292,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         {
             Assert.That(pull, Is.TypeOf<RemoteOpResult.Diverged>());
             Assert.That(head, Is.EqualTo(localHead));
-            Assert.That(
-                File.ReadAllText(Path.Combine(Root, "project.bep")),
-                Is.EqualTo("unsaved local edit\n"));
+            Assert.That(File.ReadAllText(Path.Combine(Root, "project.bep")), Is.EqualTo("unsaved local edit\n"));
             Assert.That(stashes.Stdout, Is.Empty);
         });
     }
@@ -1272,7 +1317,8 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         string keptInStash = string.Format(
             System.Globalization.CultureInfo.CurrentCulture,
             Beutl.Language.Strings.VersionControl_PullChangesKeptInStashFormat,
-            "beutl: local changes before pull");
+            "beutl: local changes before pull"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(pull, Is.TypeOf<RemoteOpResult.Failed>());
@@ -1283,7 +1329,8 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             Assert.That(status.HasConflicts, Is.True);
             Assert.That(
                 File.ReadAllText(Path.Combine(Root, "project.bep")),
-                Does.Contain("<<<<<<<").And.Contain("local edit").And.Contain("from peer"));
+                Does.Contain("<<<<<<<").And.Contain("local edit").And.Contain("from peer")
+            );
         });
     }
 
@@ -1291,8 +1338,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     [TestCase("git@example.invalid: Permission denied (publickey).")]
     public void Authentication_failures_are_classified_with_actionable_guidance(string stderr)
     {
-        RemoteOpResult result = GitCliVersionControlService.MapRemoteFailure(
-            new GitOperationException(128, stderr));
+        RemoteOpResult result = GitCliVersionControlService.MapRemoteFailure(new GitOperationException(128, stderr));
 
         Assert.That(result, Is.TypeOf<RemoteOpResult.AuthFailed>());
         Assert.That(((RemoteOpResult.AuthFailed)result).Guidance, Is.Not.Empty);
@@ -1303,8 +1349,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     [TestCase("ssh: connect to host example.invalid port 22: Network is unreachable")]
     public void Network_failures_are_classified_as_offline(string stderr)
     {
-        RemoteOpResult result = GitCliVersionControlService.MapRemoteFailure(
-            new GitOperationException(128, stderr));
+        RemoteOpResult result = GitCliVersionControlService.MapRemoteFailure(new GitOperationException(128, stderr));
 
         Assert.That(result, Is.EqualTo(new RemoteOpResult.Offline(stderr)));
     }
@@ -1314,8 +1359,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     [TestCase("ERROR: Repository not found.\nfatal: Could not read from remote repository.\n")]
     public void Ssh_failures_after_reaching_the_host_are_not_offline(string stderr)
     {
-        RemoteOpResult result = GitCliVersionControlService.MapRemoteFailure(
-            new GitOperationException(128, stderr));
+        RemoteOpResult result = GitCliVersionControlService.MapRemoteFailure(new GitOperationException(128, stderr));
 
         Assert.That(result, Is.EqualTo(new RemoteOpResult.Failed(stderr)));
     }
@@ -1325,26 +1369,50 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     {
         const string stderr = "fatal: the remote rejected an unsupported option\r\n";
 
-        RemoteOpResult result = GitCliVersionControlService.MapRemoteFailure(
-            new GitOperationException(128, stderr));
+        RemoteOpResult result = GitCliVersionControlService.MapRemoteFailure(new GitOperationException(128, stderr));
 
-        Assert.That(
-            result,
-            Is.EqualTo(new RemoteOpResult.Failed(stderr)));
+        Assert.That(result, Is.EqualTo(new RemoteOpResult.Failed(stderr)));
     }
 
     private sealed class CancelHostedReconnectRunner(
-        IGitCliRunner inner, GitRemoteUrl remote, string token, CancellationTokenSource cancellation) : DelegatingGitCliRunner(inner)
+        IGitCliRunner inner,
+        GitRemoteUrl remote,
+        string token,
+        CancellationTokenSource cancellation
+    ) : DelegatingGitCliRunner(inner)
     {
-        public override async Task<GitCommandResult> RunAsync(RepositoryInfo repository, IReadOnlyList<string> arguments,
-            GitCommandOptions options, CancellationToken cancellationToken, IProgress<string>? stderrProgress = null)
+        public override async Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null
+        )
         {
             if (GetGitSubcommand(arguments) == "credential")
-                return new GitCommandResult(0, arguments[^1] == "fill" ? $"username={remote.Username}\npassword={token}\n" : "", "");
+                return new GitCommandResult(
+                    0,
+                    arguments[^1] == "fill" ? $"username={remote.Username}\npassword={token}\n" : "",
+                    ""
+                );
 
-            GitCommandResult result = await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
-            if (cancellationToken == cancellation.Token
-                && arguments.SequenceEqual(["config", "--local", "--add", $"credential.{remote.Url}.helper", "osxkeychain"]))
+            GitCommandResult result = await base.RunAsync(
+                repository,
+                arguments,
+                options,
+                cancellationToken,
+                stderrProgress
+            );
+            if (
+                cancellationToken == cancellation.Token
+                && arguments.SequenceEqual([
+                    "config",
+                    "--local",
+                    "--add",
+                    $"credential.{remote.Url}.helper",
+                    "osxkeychain",
+                ])
+            )
             {
                 cancellation.Cancel();
             }
@@ -1352,15 +1420,11 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         }
     }
 
-    private GitCliVersionControlService CreateService(
-        RepositoryInfo? repository = null,
-        IGitCliRunner? runner = null)
+    private GitCliVersionControlService CreateService(RepositoryInfo? repository = null, IGitCliRunner? runner = null)
     {
-        return new GitCliVersionControlService(
-            CreateInstalledLocator(),
-            repository ?? Repository,
-            watcher: null,
-            _ => runner ?? CreateRunner());
+        return new GitCliVersionControlService(CreateInstalledLocator(), repository ?? Repository, watcher: null, _ =>
+            runner ?? CreateRunner()
+        );
     }
 
     private static async Task PublishAsync(GitCliVersionControlService service, string remoteRoot)
@@ -1368,27 +1432,32 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         await service.SetRemoteAsync(remoteRoot, CancellationToken.None);
         Assert.That(
             await service.PushAsync(progress: null, CancellationToken.None),
-            Is.TypeOf<RemoteOpResult.Success>());
+            Is.TypeOf<RemoteOpResult.Success>()
+        );
     }
 
     // Pulls the way the coordinator does: the preflight fetches and checks for a fast-forward, and
     // the pull then merges the commit the preflight fetched.
-    private static Task<RemoteOpResult> PullAsync(GitCliVersionControlService service, IProgress<string>? progress = null)
+    private static Task<RemoteOpResult> PullAsync(
+        GitCliVersionControlService service,
+        IProgress<string>? progress = null
+    )
     {
         return service.ExecuteExclusiveAsync(
             async transaction =>
             {
-                CheckedOutBranchTip tip = await transaction.GetCheckedOutBranchTipAsync(
-                    CancellationToken.None);
+                CheckedOutBranchTip tip = await transaction.GetCheckedOutBranchTipAsync(CancellationToken.None);
                 PullPreflightResult preflight = await transaction.PreflightPullAsync(
                     tip,
                     CancellationToken.None,
-                    progress);
+                    progress
+                );
                 return preflight.UpstreamCommit is { } upstreamCommit
                     ? await transaction.PullFastForwardAsync(upstreamCommit, CancellationToken.None)
                     : preflight.Result;
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
     }
 
     // Leaves the branch only on origin, as a teammate's push that this clone has fetched would.
@@ -1405,39 +1474,41 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     {
         string remoteRoot = CreateTemporaryDirectory();
         var remote = new RepositoryInfo(remoteRoot, remoteRoot);
-        await CreateRunner().RunAsync(
-            remote,
-            ["init", "--bare", "-b", "main"],
-            GitCommandOptions.Local,
-            CancellationToken.None);
+        await CreateRunner()
+            .RunAsync(remote, ["init", "--bare", "-b", "main"], GitCommandOptions.Local, CancellationToken.None);
         return remoteRoot;
     }
 
     private async Task<RepositoryInfo> CloneRemoteAsync(string remoteRoot)
     {
         string peerRoot = CreateTemporaryDirectory();
-        await CreateRunner().RunAsync(
-            Repository,
-            ["clone", "--branch", "main", remoteRoot, peerRoot],
-            GitCommandOptions.Local,
-            CancellationToken.None);
+        await CreateRunner()
+            .RunAsync(
+                Repository,
+                ["clone", "--branch", "main", remoteRoot, peerRoot],
+                GitCommandOptions.Local,
+                CancellationToken.None
+            );
         var peer = new RepositoryInfo(peerRoot, peerRoot);
         GitCliRunner runner = CreateRunner();
         await runner.RunAsync(
             peer,
             ["config", "user.name", "Peer Test"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await runner.RunAsync(
             peer,
             ["config", "user.email", "peer@example.invalid"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await runner.RunAsync(
             peer,
             ["config", "commit.gpgsign", "false"],
             GitCommandOptions.Local,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         return peer;
     }
 
@@ -1445,26 +1516,15 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         RepositoryInfo repository,
         string relativePath,
         string contents,
-        string message)
+        string message
+    )
     {
         string path = Path.Combine(repository.RepoRoot, relativePath);
         await File.WriteAllTextAsync(path, contents);
         GitCliRunner runner = CreateRunner();
-        await runner.RunAsync(
-            repository,
-            ["add", "--", relativePath],
-            GitCommandOptions.Local,
-            CancellationToken.None);
-        await runner.RunAsync(
-            repository,
-            ["commit", "-m", message],
-            GitCommandOptions.Local,
-            CancellationToken.None);
-        await runner.RunAsync(
-            repository,
-            ["push"],
-            GitCommandOptions.Local,
-            CancellationToken.None);
+        await runner.RunAsync(repository, ["add", "--", relativePath], GitCommandOptions.Local, CancellationToken.None);
+        await runner.RunAsync(repository, ["commit", "-m", message], GitCommandOptions.Local, CancellationToken.None);
+        await runner.RunAsync(repository, ["push"], GitCommandOptions.Local, CancellationToken.None);
     }
 
     private async Task<string> ReadRemoteHeadAsync(string remoteRoot)
@@ -1475,28 +1535,30 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     private async Task<string> ReadRemoteRefAsync(string remoteRoot, string refName)
     {
         var remote = new RepositoryInfo(remoteRoot, remoteRoot);
-        GitCommandResult result = await CreateRunner().RunAsync(
-            remote,
-            ["rev-parse", refName],
-            GitCommandOptions.Local,
-            CancellationToken.None);
+        GitCommandResult result = await CreateRunner()
+            .RunAsync(remote, ["rev-parse", refName], GitCommandOptions.Local, CancellationToken.None);
         return result.Stdout.Trim();
     }
 
     private async Task<string> ListRemoteRefAsync(string remoteRoot, string refName)
     {
         var remote = new RepositoryInfo(remoteRoot, remoteRoot);
-        GitCommandResult result = await CreateRunner().RunAsync(
-            remote,
-            ["for-each-ref", "--format=%(refname)", refName],
-            GitCommandOptions.Local,
-            CancellationToken.None);
+        GitCommandResult result = await CreateRunner()
+            .RunAsync(
+                remote,
+                ["for-each-ref", "--format=%(refname)", refName],
+                GitCommandOptions.Local,
+                CancellationToken.None
+            );
         return result.Stdout.Trim();
     }
 
     private sealed class FirstPushRejectedRunner(
-        IGitCliRunner inner, string stderr, string? reportedPushUrl = null, bool succeedAfterFirst = false)
-        : DelegatingGitCliRunner(inner)
+        IGitCliRunner inner,
+        string stderr,
+        string? reportedPushUrl = null,
+        bool succeedAfterFirst = false
+    ) : DelegatingGitCliRunner(inner)
     {
         private int _pushCount;
 
@@ -1507,10 +1569,13 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
-            if (reportedPushUrl is not null
-                && arguments.SequenceEqual(["remote", "get-url", "--push", "--all", "origin"]))
+            if (
+                reportedPushUrl is not null
+                && arguments.SequenceEqual(["remote", "get-url", "--push", "--all", "origin"])
+            )
             {
                 return new GitCommandResult(0, reportedPushUrl.Length == 0 ? "" : reportedPushUrl + "\n", "");
             }
@@ -1545,13 +1610,16 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
-            if (arguments.Count >= 5
+            if (
+                arguments.Count >= 5
                 && arguments[0] == "config"
                 && arguments[1] == "--local"
                 && arguments[2] == "--replace-all"
-                && arguments[3].EndsWith(".merge", StringComparison.Ordinal))
+                && arguments[3].EndsWith(".merge", StringComparison.Ordinal)
+            )
             {
                 throw new GitOperationException(1, "config lock");
             }
@@ -1564,8 +1632,8 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         IGitCliRunner inner,
         Func<RepositoryInfo, IReadOnlyList<string>, GitCommandOptions, bool> predicate,
         Func<RepositoryInfo, IReadOnlyList<string>, GitCommandOptions, Task>? before,
-        int interceptOnMatch = 1)
-        : DelegatingGitCliRunner(inner)
+        int interceptOnMatch = 1
+    ) : DelegatingGitCliRunner(inner)
     {
         private int _interceptionCount;
         private int _matchingCount;
@@ -1577,10 +1645,12 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             IReadOnlyList<string> arguments,
             GitCommandOptions options,
             CancellationToken cancellationToken,
-            IProgress<string>? stderrProgress = null)
+            IProgress<string>? stderrProgress = null
+        )
         {
-            bool intercept = predicate(repository, arguments, options)
-                             && Interlocked.Increment(ref _matchingCount) == interceptOnMatch;
+            bool intercept =
+                predicate(repository, arguments, options)
+                && Interlocked.Increment(ref _matchingCount) == interceptOnMatch;
             if (intercept)
             {
                 Interlocked.Increment(ref _interceptionCount);
@@ -1590,12 +1660,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
                 await before(repository, arguments, options);
             }
 
-            return await base.RunAsync(
-                repository,
-                arguments,
-                options,
-                cancellationToken,
-                stderrProgress);
+            return await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
         }
     }
 }

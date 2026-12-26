@@ -49,19 +49,21 @@ public sealed class ImageSourceRenderNode(ImageSource.Resource source, Brush.Res
         // An SVG is painted again at any density, and its shapes can overlap each other.
         bool isDrawing = source.Picture != null;
 
-        context.Publish(context.PaintedSource(
-            state: source,
-            draw: static (canvas, fill, pen, state) =>
-                canvas.DrawImageSource(state, fill, pen),
-            fill: fill,
-            pen: pen,
-            outputBounds: bounds,
-            hitTest: RenderHitTestContract.Custom(HitTest),
-            scale: isDrawing ? RenderScaleContract.Vector : RenderScaleContract.Custom(static _ => 1f),
-            directReplayAtExactIntegerReduction: !isDrawing,
-            supportsDirectDstOut: !isDrawing,
-            resources: [sourceResource],
-            supportsDirectOpacity: !isDrawing));
+        context.Publish(
+            context.PaintedSource(
+                state: source,
+                draw: static (canvas, fill, pen, state) => canvas.DrawImageSource(state, fill, pen),
+                fill: fill,
+                pen: pen,
+                outputBounds: bounds,
+                hitTest: RenderHitTestContract.Custom(HitTest),
+                scale: isDrawing ? RenderScaleContract.Vector : RenderScaleContract.Custom(static _ => 1f),
+                directReplayAtExactIntegerReduction: !isDrawing,
+                supportsDirectDstOut: !isDrawing,
+                resources: [sourceResource],
+                supportsDirectOpacity: !isDrawing
+            )
+        );
     }
 
     private bool HitTest(RenderHitTestContext _, Point point)

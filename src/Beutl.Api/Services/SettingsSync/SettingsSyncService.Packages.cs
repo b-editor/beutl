@@ -9,11 +9,14 @@ namespace Beutl.Api.Services.SettingsSync;
 internal sealed partial class SettingsSyncService
 {
     private readonly ISettingsSyncPackageSource? _packages;
+
     // The account's library did not have these when this process asked, so it is not asked for them again. Kept in
     // memory only: a package that joins the library later is suggested after a restart. Guarded by _gate.
     private readonly HashSet<string> _outsideLibrary = new(StringComparer.OrdinalIgnoreCase);
+
     // The account _outsideLibrary is about. Guarded by _gate.
     private string? _outsideLibraryAccountId;
+
     // Whether "environments" was read since the last look: only then can the other environments' packages, or the ones
     // installed here, have changed. Guarded by _gate.
     private bool _suggestionsDue;
@@ -63,9 +66,11 @@ internal sealed partial class SettingsSyncService
 
         try
         {
-            JsonObject? environments = _store.Locked(() => CanSync(_store.ReadState(), account)
-                ? _store.ReadDocument(SettingsSyncEnvironmentsDocument.DocumentName)?.Content
-                : null);
+            JsonObject? environments = _store.Locked(() =>
+                CanSync(_store.ReadState(), account)
+                    ? _store.ReadDocument(SettingsSyncEnvironmentsDocument.DocumentName)?.Content
+                    : null
+            );
             if (environments is null || InstalledPackages() is not { } installed)
                 return;
 
@@ -73,13 +78,14 @@ internal sealed partial class SettingsSyncService
             // A package is told by its name: another version of one installed here is not a suggestion.
             string[] elsewhere =
             [
-                .. SettingsSyncEnvironmentsDocument.Read(environments, _environment.Id)
+                .. SettingsSyncEnvironmentsDocument
+                    .Read(environments, _environment.Id)
                     .Where(environment => !environment.IsThisEnvironment)
                     .SelectMany(environment => environment.Packages)
                     .Select(package => package.Name)
                     .Where(name => !here.Contains(name))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Order(StringComparer.OrdinalIgnoreCase)
+                    .Order(StringComparer.OrdinalIgnoreCase),
             ];
 
             string[] candidates = _store.Locked(() =>
@@ -102,7 +108,8 @@ internal sealed partial class SettingsSyncService
 
             HashSet<string> library = new(
                 await source.GetLibraryAsync(account.Id, cancellationToken).ConfigureAwait(false),
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.OrdinalIgnoreCase
+            );
             // The answer may arrive after the app quit, when nobody would see the suggestion. It is the library of the
             // account that asked, which may have signed out since.
             cancellationToken.ThrowIfCancellationRequested();
@@ -140,9 +147,7 @@ internal sealed partial class SettingsSyncService
             if (suggested.Length > 0)
                 PackagesSuggested?.Invoke(this, suggested);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not look for packages that other environments use.");
@@ -157,7 +162,11 @@ internal sealed partial class SettingsSyncService
     }
 
     // Adds the names the file does not have for the account, and returns them.
-    private static string[] Remember(SettingsSyncSuggestedPackagesFile file, string accountId, IEnumerable<string> names)
+    private static string[] Remember(
+        SettingsSyncSuggestedPackagesFile file,
+        string accountId,
+        IEnumerable<string> names
+    )
     {
         string[] added = [.. Unknown(file, accountId, names).Order(StringComparer.OrdinalIgnoreCase)];
         if (added.Length == 0)

@@ -7,13 +7,22 @@ public readonly record struct RenderPlacement
 {
     /// <summary>Rounds the logical bounds outwards on the given device grid.</summary>
     public RenderPlacement(Rect logicalBounds, EffectiveScale scale, Vector deviceGridOffset = default)
-        : this(logicalBounds, scale, PixelRect.FromRect(logicalBounds.Translate(deviceGridOffset), scale.Value), deviceGridOffset)
-    {
-    }
+        : this(
+            logicalBounds,
+            scale,
+            PixelRect.FromRect(logicalBounds.Translate(deviceGridOffset), scale.Value),
+            deviceGridOffset
+        ) { }
 
     /// <summary>Describes an explicit device footprint, which may include padding around the content.</summary>
     public RenderPlacement(Rect logicalBounds, EffectiveScale scale, PixelRect deviceBounds, Vector deviceGridOffset)
-        : this(logicalBounds, scale, deviceBounds, deviceGridOffset, deviceBounds.Position.ToPoint(scale.Value) - deviceGridOffset)
+        : this(
+            logicalBounds,
+            scale,
+            deviceBounds,
+            deviceGridOffset,
+            deviceBounds.Position.ToPoint(scale.Value) - deviceGridOffset
+        )
     {
         if (scale.IsUnbounded)
             throw new ArgumentException("A raster placement requires a concrete density.", nameof(scale));
@@ -23,7 +32,13 @@ public readonly record struct RenderPlacement
             throw new ArgumentException("The device-grid offset must be finite.", nameof(deviceGridOffset));
     }
 
-    private RenderPlacement(Rect logicalBounds, EffectiveScale scale, PixelRect deviceBounds, Vector deviceGridOffset, Point logicalOrigin)
+    private RenderPlacement(
+        Rect logicalBounds,
+        EffectiveScale scale,
+        PixelRect deviceBounds,
+        Vector deviceGridOffset,
+        Point logicalOrigin
+    )
     {
         LogicalBounds = logicalBounds;
         Scale = scale;
@@ -45,18 +60,24 @@ public readonly record struct RenderPlacement
     public Rect RasterBounds => new(LogicalOrigin, DeviceSize.ToSize(Scale.Value));
 
     /// <summary>Converts an absolute composition-device point to local logical coordinates.</summary>
-    public Point ToLogical(PixelPoint devicePoint)
-        => new((float)(LogicalOrigin.X + ((double)devicePoint.X - DeviceBounds.X) / Scale.Value),
-            (float)(LogicalOrigin.Y + ((double)devicePoint.Y - DeviceBounds.Y) / Scale.Value));
+    public Point ToLogical(PixelPoint devicePoint) =>
+        new(
+            (float)(LogicalOrigin.X + ((double)devicePoint.X - DeviceBounds.X) / Scale.Value),
+            (float)(LogicalOrigin.Y + ((double)devicePoint.Y - DeviceBounds.Y) / Scale.Value)
+        );
 
     /// <summary>Returns the smallest composition-device rectangle covering a local logical rectangle.</summary>
     public PixelRect ToDevice(Rect logical) => PixelRect.FromRect(logical.Translate(DeviceGridOffset), Scale.Value);
 
-    internal static RenderPlacement FromRasterOrigin(Rect bounds, EffectiveScale scale, PixelRect deviceBounds, Point origin)
-        => new(bounds, scale, deviceBounds, deviceBounds.Position.ToPoint(scale.Value) - origin, origin);
+    internal static RenderPlacement FromRasterOrigin(
+        Rect bounds,
+        EffectiveScale scale,
+        PixelRect deviceBounds,
+        Point origin
+    ) => new(bounds, scale, deviceBounds, deviceBounds.Position.ToPoint(scale.Value) - origin, origin);
 
-    internal RenderPlacement WithLogicalBounds(Rect bounds)
-        => new(bounds, Scale, DeviceBounds, DeviceGridOffset, LogicalOrigin);
+    internal RenderPlacement WithLogicalBounds(Rect bounds) =>
+        new(bounds, Scale, DeviceBounds, DeviceGridOffset, LogicalOrigin);
 
     internal RenderPlacement MoveContent(Rect bounds)
     {

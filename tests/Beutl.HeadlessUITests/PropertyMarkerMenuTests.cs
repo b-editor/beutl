@@ -37,14 +37,30 @@ public class PropertyMarkerMenuTests
 
         var adapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
         IPropertyEditorContext context = PropertyEditorResolver.CreateContext(
-            adapter, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel)!;
-        context.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(Element), element), (typeof(Scene), scene), (typeof(IEditorClock), clock),
-            (typeof(HistoryManager), history)));
-        Assert.That(PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Panel, out Control? control), Is.True);
+            adapter,
+            [PropertyEditorExtension.Instance],
+            PropertyEditorSurface.Panel
+        )!;
+        context.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(Element), element),
+                (typeof(Scene), scene),
+                (typeof(IEditorClock), clock),
+                (typeof(HistoryManager), history)
+            )
+        );
+        Assert.That(
+            PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Panel, out Control? control),
+            Is.True
+        );
         control!.DataContext = context;
         control.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-        var window = new Window { Content = control, Width = 420, Height = 420 };
+        var window = new Window
+        {
+            Content = control,
+            Width = 420,
+            Height = 420,
+        };
         window.Show();
         try
         {
@@ -87,7 +103,10 @@ public class PropertyMarkerMenuTests
 
             menu.ShowAt(button);
             HeadlessTestHelpers.Render(2);
-            Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text), Does.Contain(marker.Name.Value));
+            Assert.That(
+                menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+                Does.Contain(marker.Name.Value)
+            );
             HeadlessCapture.SaveIfRequested(window, nameof(PropertyMarkerMenuTests), "property-menu");
             menu.Hide();
             HeadlessTestHelpers.Render(2);
@@ -98,7 +117,8 @@ public class PropertyMarkerMenuTests
         }
         finally
         {
-            foreach (Popup open in window.OpenedPopups.ToArray()) open.Close();
+            foreach (Popup open in window.OpenedPopups.ToArray())
+                open.Close();
             window.Close();
             (context as IDisposable)?.Dispose();
         }

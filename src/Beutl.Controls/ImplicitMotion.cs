@@ -24,31 +24,45 @@ public static partial class ImplicitMotion
 {
     private const string OffsetKey = "Offset";
 
-    private static readonly AttachedProperty<Tracker?> TrackerProperty =
-        AvaloniaProperty.RegisterAttached<Visual, Tracker?>("Tracker", typeof(ImplicitMotion));
+    private static readonly AttachedProperty<Tracker?> TrackerProperty = AvaloniaProperty.RegisterAttached<
+        Visual,
+        Tracker?
+    >("Tracker", typeof(ImplicitMotion));
 
-    private static readonly AttachedProperty<ClampTracker?> ClampTrackerProperty =
-        AvaloniaProperty.RegisterAttached<ScrollViewer, ClampTracker?>("ClampTracker", typeof(ImplicitMotion));
+    private static readonly AttachedProperty<ClampTracker?> ClampTrackerProperty = AvaloniaProperty.RegisterAttached<
+        ScrollViewer,
+        ClampTracker?
+    >("ClampTracker", typeof(ImplicitMotion));
 
     // One collection per compositor and duration, shared by every visual that moves with it.
-    private static readonly ConditionalWeakTable<Compositor, Dictionary<TimeSpan, ImplicitAnimationCollection>> s_collections = new();
+    private static readonly ConditionalWeakTable<
+        Compositor,
+        Dictionary<TimeSpan, ImplicitAnimationCollection>
+    > s_collections = new();
 
     // The latest one-off move of each composition visual that the compositor has not taken yet.
     private static readonly ConditionalWeakTable<CompositionVisual, object> s_onceMoves = new();
 
     static ImplicitMotion()
     {
-        AnimatesOffsetProperty.Changed.AddClassHandler<Visual>((visual, e) =>
-        {
-            visual.GetValue(TrackerProperty)?.Dispose();
-            visual.SetValue(TrackerProperty, e.GetNewValue<bool>() ? new Tracker(visual) : null);
-        });
+        AnimatesOffsetProperty.Changed.AddClassHandler<Visual>(
+            (visual, e) =>
+            {
+                visual.GetValue(TrackerProperty)?.Dispose();
+                visual.SetValue(TrackerProperty, e.GetNewValue<bool>() ? new Tracker(visual) : null);
+            }
+        );
         DurationProperty.Changed.AddClassHandler<Visual>((visual, _) => visual.GetValue(TrackerProperty)?.Refresh());
-        AnimatesClampsProperty.Changed.AddClassHandler<ScrollViewer>((scrollViewer, e) =>
-        {
-            scrollViewer.GetValue(ClampTrackerProperty)?.Dispose();
-            scrollViewer.SetValue(ClampTrackerProperty, e.GetNewValue<bool>() ? new ClampTracker(scrollViewer) : null);
-        });
+        AnimatesClampsProperty.Changed.AddClassHandler<ScrollViewer>(
+            (scrollViewer, e) =>
+            {
+                scrollViewer.GetValue(ClampTrackerProperty)?.Dispose();
+                scrollViewer.SetValue(
+                    ClampTrackerProperty,
+                    e.GetNewValue<bool>() ? new ClampTracker(scrollViewer) : null
+                );
+            }
+        );
     }
 
     // Whether the visual moves to a new layout position rather than jumping there. A move that comes with a new width
@@ -106,8 +120,10 @@ public static partial class ImplicitMotion
     // moves follow at once. Only a move the compositor takes within the duration is animated.
     private static void MoveOnce(Visual visual, TimeSpan duration)
     {
-        if (TopLevel.GetTopLevel(visual) is not { } topLevel
-            || ElementComposition.GetElementVisual(visual) is not { } composition)
+        if (
+            TopLevel.GetTopLevel(visual) is not { } topLevel
+            || ElementComposition.GetElementVisual(visual) is not { } composition
+        )
             return;
 
         Vector3D from = composition.Offset;
@@ -121,7 +137,8 @@ public static partial class ImplicitMotion
 
         void Check(TimeSpan now)
         {
-            if (!s_onceMoves.TryGetValue(composition, out object? current) || current != move) return;
+            if (!s_onceMoves.TryGetValue(composition, out object? current) || current != move)
+                return;
 
             start ??= now;
             if (composition.Offset == from && now - start.Value < duration)
@@ -139,7 +156,10 @@ public static partial class ImplicitMotion
     // Drops a one-off move that the compositor has not taken yet, so that the next move follows at once.
     private static void CancelMoveOnce(Visual visual)
     {
-        if (ElementComposition.GetElementVisual(visual) is { } composition && s_onceMoves.TryGetValue(composition, out _))
+        if (
+            ElementComposition.GetElementVisual(visual) is { } composition
+            && s_onceMoves.TryGetValue(composition, out _)
+        )
         {
             s_onceMoves.Remove(composition);
             composition.ImplicitAnimations = null;
@@ -167,14 +187,18 @@ public static partial class ImplicitMotion
     private sealed class Tracker : IDisposable
     {
         private readonly Visual _owner;
+
         // The composition visual that has the animation, while it has it.
         private CompositionVisual? _active;
         private int _suspensions;
+
         // Whether the visual was moving when the first suspension began, and has stayed in its window since.
         private bool _resumeAtOnce;
         private bool _scheduled;
+
         // Whether the next check is at the start of the frame that lays out what armed it, and so has to wait one more.
         private bool _awaitingLayout;
+
         // The scroll viewer it is laid out in, and its viewport's width before a layout pass that gave it a new width.
         private (ScrollContentPresenter Presenter, double Width)? _viewport;
         private bool _disposed;
@@ -211,7 +235,8 @@ public static partial class ImplicitMotion
 
         public void SkipNextMove()
         {
-            if (_suspensions == 0) Arm();
+            if (_suspensions == 0)
+                Arm();
         }
 
         public IDisposable Suspend()
@@ -225,12 +250,17 @@ public static partial class ImplicitMotion
             bool resumed = false;
             return Disposable.Create(() =>
             {
-                if (resumed || _disposed) return;
+                if (resumed || _disposed)
+                    return;
                 resumed = true;
-                if (--_suspensions > 0) return;
+                if (--_suspensions > 0)
+                    return;
 
-                if (_resumeAtOnce && !UiMotion.IsReduced(_owner)
-                    && ElementComposition.GetElementVisual(_owner) is { } visual)
+                if (
+                    _resumeAtOnce
+                    && !UiMotion.IsReduced(_owner)
+                    && ElementComposition.GetElementVisual(_owner) is { } visual
+                )
                 {
                     Activate(visual);
                 }
@@ -255,7 +285,8 @@ public static partial class ImplicitMotion
             if (e.Property == Visual.IsVisibleProperty)
             {
                 // A visual shown again is drawn where it is now, not where it was when it was hidden.
-                if (e.GetNewValue<bool>()) Arm();
+                if (e.GetNewValue<bool>())
+                    Arm();
             }
             else if (e.Property == StyledElement.DataContextProperty)
             {
@@ -359,7 +390,10 @@ public static partial class ImplicitMotion
                 return;
 
             // Not arranged yet, or not in the compositor yet: this frame's layout and commit see to both.
-            if (_owner is Layoutable { IsArrangeValid: false } || ElementComposition.GetElementVisual(_owner) is not { } visual)
+            if (
+                _owner is Layoutable { IsArrangeValid: false }
+                || ElementComposition.GetElementVisual(_owner) is not { } visual
+            )
             {
                 Schedule();
                 return;
@@ -393,12 +427,16 @@ public static partial class ImplicitMotion
             while (visual is not null and not ScrollContentPresenter)
                 visual = visual.GetVisualParent();
 
-            if (visual is not ScrollContentPresenter { TemplatedParent: ScrollViewer scrollViewer } || !GetUnclipsMoves(scrollViewer))
+            if (
+                visual is not ScrollContentPresenter { TemplatedParent: ScrollViewer scrollViewer }
+                || !GetUnclipsMoves(scrollViewer)
+            )
                 return;
 
             for (Visual? ancestor = parent; ancestor != visual; ancestor = ancestor.GetVisualParent())
             {
-                if (ancestor!.ClipToBounds) ancestor.ClipToBounds = false;
+                if (ancestor!.ClipToBounds)
+                    ancestor.ClipToBounds = false;
             }
         }
 
@@ -416,6 +454,7 @@ public static partial class ImplicitMotion
     private sealed class ClampTracker : IDisposable
     {
         private readonly ScrollViewer _owner;
+
         // The viewport as of the last layout pass: a clamp in a pass that changes it comes from a resize.
         private Size _viewport;
 
@@ -437,17 +476,20 @@ public static partial class ImplicitMotion
 
         private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != ScrollViewer.OffsetProperty || _owner.Presenter?.Child is not { } content) return;
+            if (e.Property != ScrollViewer.OffsetProperty || _owner.Presenter?.Child is not { } content)
+                return;
 
             // A clamp brings the offset down to the new end from a place past it, which scrolling never starts from.
             // Content that was replaced has no rows moving yet, and goes straight to its place like its rows.
             double end = Math.Max(_owner.Extent.Height - _owner.Viewport.Height, 0);
-            if (e.GetNewValue<Vector>().Y == end
+            if (
+                e.GetNewValue<Vector>().Y == end
                 && e.GetOldValue<Vector>().Y > end
                 && _owner.Viewport == _viewport
                 && !UiMotion.IsReduced(_owner)
                 && content.GetValue(TrackerProperty) is null
-                && content.GetVisualDescendants().Any(v => v.GetValue(TrackerProperty)?.IsMoving == true))
+                && content.GetVisualDescendants().Any(v => v.GetValue(TrackerProperty)?.IsMoving == true)
+            )
             {
                 MoveOnce(content, DurationOf(_owner));
             }

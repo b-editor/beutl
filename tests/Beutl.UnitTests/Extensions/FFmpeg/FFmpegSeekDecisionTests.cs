@@ -54,7 +54,12 @@ public class FFmpegSeekDecisionTests
     [TestCase(10, 3, 100L, 14)] // skip the cached run, target below EOF
     [TestCase(0, 0, 5L, 1)]
     [TestCase(10, 0, 12L, 11)] // boundary: nextFrame (11) < totalFrames (12)
-    public void HasPrefetchTarget_True_WhenTargetBelowEof(int baseFrame, int cachedAhead, long totalFrames, int expectedNext)
+    public void HasPrefetchTarget_True_WhenTargetBelowEof(
+        int baseFrame,
+        int cachedAhead,
+        long totalFrames,
+        int expectedNext
+    )
     {
         bool result = FFmpegSeekDecision.HasPrefetchTarget(baseFrame, cachedAhead, totalFrames, out int nextFrame);
 

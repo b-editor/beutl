@@ -22,13 +22,19 @@ public sealed class ShaderGraphSourceCropTests
     [Test]
     public void A_partial_source_is_not_copied_for_rounding_alone()
     {
-        Assert.That(RenderRequestExecutor.RequiresSourceCrop(true, s_target, s_footprint, s_bounds, s_bounds), Is.False);
+        Assert.That(
+            RenderRequestExecutor.RequiresSourceCrop(true, s_target, s_footprint, s_bounds, s_bounds),
+            Is.False
+        );
     }
 
     [Test]
     public void A_partial_source_on_its_footprint_is_used_as_it_is()
     {
-        Assert.That(RenderRequestExecutor.RequiresSourceCrop(true, s_footprint, s_footprint, s_bounds, s_bounds), Is.False);
+        Assert.That(
+            RenderRequestExecutor.RequiresSourceCrop(true, s_footprint, s_footprint, s_bounds, s_bounds),
+            Is.False
+        );
     }
 
     [Test]
@@ -42,7 +48,10 @@ public sealed class ShaderGraphSourceCropTests
     [Test]
     public void A_complete_source_still_has_to_match_its_footprint()
     {
-        Assert.That(RenderRequestExecutor.RequiresSourceCrop(false, s_target, s_footprint, s_bounds, s_bounds), Is.True);
+        Assert.That(
+            RenderRequestExecutor.RequiresSourceCrop(false, s_target, s_footprint, s_bounds, s_bounds),
+            Is.True
+        );
     }
 
     [Test]
@@ -68,14 +77,18 @@ public sealed class ShaderGraphSourceCropTests
             using (var fill = new ImmediateCanvas(source, RenderIntent.Delivery))
                 fill.Clear(Colors.White);
             var bounds = new Rect(0.5f, 0, limit + fraction, 4);
-            var effect = new EffectItemSuffixCallbackFilterEffect((context, _) => context.CustomEffect(
-                (Source: source, Bounds: bounds),
-                static (state, execution) =>
-                {
-                    execution.Targets.Clear();
-                    execution.Targets.Add(new EffectTarget(state.Source, state.Bounds, EffectiveScale.At(1)));
-                },
-                static (state, _) => state.Bounds));
+            var effect = new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                    context.CustomEffect(
+                        (Source: source, Bounds: bounds),
+                        static (state, execution) =>
+                        {
+                            execution.Targets.Clear();
+                            execution.Targets.Add(new EffectTarget(state.Source, state.Bounds, EffectiveScale.At(1)));
+                        },
+                        static (state, _) => state.Bounds
+                    )
+            );
             using FilterEffect.Resource layer = effect.ToResource(CompositionContext.Default);
             using FilterEffect.Resource shader = new GLSLScriptEffect().ToResource(CompositionContext.Default);
             var imperative = new FilterEffectRenderNode(layer);
@@ -85,19 +98,26 @@ public sealed class ShaderGraphSourceCropTests
             using RenderTarget target = RenderTarget.Create(64, 8)!;
             using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery);
             canvas.Clear(Colors.Black);
-            using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Delivery,
-                TargetDomain = new Rect(0, 0, 64, 8),
-                OutputScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled
-            });
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    TargetDomain = new Rect(0, 0, 64, 8),
+                    OutputScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
 
             renderer.Render(canvas);
 
             using Bitmap bitmap = target.Snapshot();
             float red = (float)bitmap.GetPixelSpan<Half>()[(2 * 64 + 8) * 4];
-            Assert.That(red, Is.GreaterThan(0.95f), "The whole-source graph must draw the source, including at a fractional origin.");
+            Assert.That(
+                red,
+                Is.GreaterThan(0.95f),
+                "The whole-source graph must draw the source, including at a fractional origin."
+            );
             if (Environment.GetEnvironmentVariable("BEUTL_HEADLESS_CAPTURE_DIR") is { Length: > 0 } directory)
             {
                 Directory.CreateDirectory(directory);
@@ -117,16 +137,24 @@ public sealed class ShaderGraphSourceCropTests
             {
                 ShaderImage picture = builder.ExternalImage("picture");
                 ShaderImage output = builder.Image2D("output", builder.Source);
-                builder.Fullscreen("read", ShaderProgram.Fullscreen(new ShaderSource("""
-                    #version 450
-                    layout(binding = 0) uniform sampler2D picture;
-                    layout(location = 0) out vec4 color;
-                    void main() { color = texelFetch(picture, ivec2(gl_FragCoord.xy), 0); }
-                    """)), pass =>
-                {
-                    pass.SampledImage(0, picture);
-                    pass.ColorAttachment(0, output);
-                });
+                builder.Fullscreen(
+                    "read",
+                    ShaderProgram.Fullscreen(
+                        new ShaderSource(
+                            """
+                            #version 450
+                            layout(binding = 0) uniform sampler2D picture;
+                            layout(location = 0) out vec4 color;
+                            void main() { color = texelFetch(picture, ivec2(gl_FragCoord.xy), 0); }
+                            """
+                        )
+                    ),
+                    pass =>
+                    {
+                        pass.SampledImage(0, picture);
+                        pass.ColorAttachment(0, output);
+                    }
+                );
                 return builder.Output(output);
             });
             using var root = new TwoPicturesRenderNode(graph);
@@ -135,20 +163,31 @@ public sealed class ShaderGraphSourceCropTests
             using RenderTarget target = RenderTarget.Create(64, 24)!;
             using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery);
             canvas.Clear();
-            using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Delivery,
-                TargetDomain = new Rect(0, 0, 64, 24),
-                OutputScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled
-            });
+            using var renderer = new RenderNodeRenderer(
+                root,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    TargetDomain = new Rect(0, 0, 64, 24),
+                    OutputScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
 
             renderer.Render(canvas);
 
             using Bitmap bitmap = target.Snapshot();
-            float[] alphas = [.. new[] { 9, 10, 11, 30, 31, 32 }
-                .Select(x => (float)bitmap.GetPixelSpan<Half>()[(8 * 64 + x) * 4 + 3])];
-            Assert.That(alphas, Is.EqualTo(new[] { 0f, 1f, 1f, 1f, 1f, 0f }).Within(0.01f), "alpha at x = 9, 10, 11, 30, 31, 32");
+            float[] alphas =
+            [
+                .. new[] { 9, 10, 11, 30, 31, 32 }.Select(x =>
+                    (float)bitmap.GetPixelSpan<Half>()[(8 * 64 + x) * 4 + 3]
+                ),
+            ];
+            Assert.That(
+                alphas,
+                Is.EqualTo(new[] { 0f, 1f, 1f, 1f, 1f, 0f }).Within(0.01f),
+                "alpha at x = 9, 10, 11, 30, 31, 32"
+            );
         });
     }
 
@@ -158,8 +197,10 @@ public sealed class ShaderGraphSourceCropTests
         public override void Process(RenderNodeContext context)
         {
             Rect domain = context.TargetDomain!.Value;
-            RenderFragmentHandle[] pictures = [.. context.Inputs
-                .Select(input => input.CanBeUsedAsValueInput ? input : context.Layer([input], domain))];
+            RenderFragmentHandle[] pictures =
+            [
+                .. context.Inputs.Select(input => input.CanBeUsedAsValueInput ? input : context.Layer([input], domain)),
+            ];
             context.Publish(context.ShaderGraph(pictures[0], graph, new[] { pictures[1] }));
         }
     }

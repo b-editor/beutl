@@ -1,5 +1,4 @@
 ﻿using System.Text.Json.Serialization;
-
 using Beutl.Media;
 using Beutl.Media.Decoding;
 
@@ -15,9 +14,14 @@ public sealed record ProxyEntry(
     PixelSize ProxyDecodedFrameSize,
     DateTime GeneratedAtUtc,
     DateTime LastUsedUtc,
-    string? FailureReason)
+    string? FailureReason
+)
 {
-    public VideoDeinterlaceOptions Deinterlace { get; init => field = value.Normalize(); }
+    public VideoDeinterlaceOptions Deinterlace
+    {
+        get;
+        init => field = value.Normalize();
+    }
 
     public VideoFieldOrder DetectedFieldOrder { get; init; }
 
@@ -29,7 +33,6 @@ public sealed record ProxyEntry(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(ProxyColorSpaceJsonConverter))]
     internal BitmapColorSpace? OriginalColorSpace { get; init; }
-
 
     public Rational? OriginalDuration { get; init; }
 }

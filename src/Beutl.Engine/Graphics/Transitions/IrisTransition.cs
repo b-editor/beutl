@@ -18,7 +18,8 @@ public sealed partial class IrisTransition : ClipTransition
     }
 
     [Display(Name = nameof(GraphicsStrings.Direction), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<IrisTransitionDirection> Direction { get; } = Property.CreateExpression(IrisTransitionDirection.In);
+    public IExpressionProperty<IrisTransitionDirection> Direction { get; } =
+        Property.CreateExpression(IrisTransitionDirection.In);
 
     public new partial class Resource
     {

@@ -16,10 +16,18 @@ public abstract partial class Shape : Drawable
         Fill.Value = new SolidColorBrush(Colors.White);
     }
 
-    [Display(Name = nameof(GraphicsStrings.Stroke), GroupName = nameof(GraphicsStrings.Stroke), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Stroke),
+        GroupName = nameof(GraphicsStrings.Stroke),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<Pen?> Pen { get; } = Property.CreateExpression<Pen?>();
 
-    [Display(Name = nameof(GraphicsStrings.Fill), ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Fill))]
+    [Display(
+        Name = nameof(GraphicsStrings.Fill),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Fill)
+    )]
     public IExpressionProperty<Brush?> Fill { get; } = Property.CreateExpression<Brush?>();
 
     private static float ActualThickness(Pen.Resource pen)
@@ -85,7 +93,8 @@ public abstract partial class Shape : Drawable
                 context: context,
                 value: geometry,
                 field: ref _geometryResource,
-                changed: ref changed);
+                changed: ref changed
+            );
             if (changed)
                 Version++;
         }

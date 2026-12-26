@@ -16,32 +16,24 @@ public abstract partial class DisplacementMapTransform
         DrawableMapTransformKind kind,
         Vector2 vector,
         float angle,
-        Vector2 center)
+        Vector2 center
+    )
     {
         if (ResolveDrawableBrush(displacementMap) is null)
             return false;
 
         context.CustomEffect(
-            new DrawableMapData(
-                displacementMap,
-                spreadMethod,
-                channel,
-                signed,
-                kind,
-                vector,
-                angle,
-                center),
+            new DrawableMapData(displacementMap, spreadMethod, channel, signed, kind, vector, angle, center),
             ApplyDrawableMap,
-            static (_, bounds) => bounds);
+            static (_, bounds) => bounds
+        );
         return true;
     }
 
-    private static DrawableBrush.Resource? ResolveDrawableBrush(Brush.Resource? brush)
-        => ResolvePresentedBrush(brush) as DrawableBrush.Resource;
+    private static DrawableBrush.Resource? ResolveDrawableBrush(Brush.Resource? brush) =>
+        ResolvePresentedBrush(brush) as DrawableBrush.Resource;
 
-    private static void ApplyDrawableMap(
-        DrawableMapData data,
-        CustomFilterEffectContext context)
+    private static void ApplyDrawableMap(DrawableMapData data, CustomFilterEffectContext context)
     {
         for (int i = 0; i < context.Targets.Count; i++)
         {
@@ -57,17 +49,19 @@ public abstract partial class DisplacementMapTransform
 
                 float density = output.Placement.Scale.Value;
                 using SKShader displacementMapShaderRaw = DisplacementMapShaderFactory.CreateOrTransparent(
-                        context,
-                        data.Map,
-                        new Rect(effectTarget.Bounds.Size),
-                        density);
+                    context,
+                    data.Map,
+                    new Rect(effectTarget.Bounds.Size),
+                    density
+                );
 
                 Vector semanticOrigin = effectTarget.Bounds.Position - effectTarget.Placement.RasterBounds.Position;
                 SKMatrix mapMatrix = SKMatrix.CreateScaleTranslation(
                     density,
                     density,
                     (float)semanticOrigin.X * density,
-                    (float)semanticOrigin.Y * density);
+                    (float)semanticOrigin.Y * density
+                );
                 using SKShader? mappedDisplacementMap = mapMatrix.IsIdentity
                     ? null
                     : displacementMapShaderRaw.WithLocalMatrix(mapMatrix);
@@ -76,13 +70,15 @@ public abstract partial class DisplacementMapTransform
                 using SKSLShaderBuilder builder = s_drawableMapShader.Value.CreateBuilder();
                 builder.Children["uDisplacementMap"] = displacementMapShader;
                 builder.Uniforms["uMode"] = (int)data.Kind;
-                builder.Uniforms["uVector"] = data.Kind == DrawableMapTransformKind.Translate
-                    ? new SKPoint(data.Vector.X * density, data.Vector.Y * density)
-                    : new SKPoint(data.Vector.X, data.Vector.Y);
+                builder.Uniforms["uVector"] =
+                    data.Kind == DrawableMapTransformKind.Translate
+                        ? new SKPoint(data.Vector.X * density, data.Vector.Y * density)
+                        : new SKPoint(data.Vector.X, data.Vector.Y);
                 builder.Uniforms["uAngle"] = data.Angle;
                 builder.Uniforms["uPivot"] = new SKPoint(
                     (float)(semanticOrigin.X + effectTarget.Bounds.Width / 2 + data.Center.X) * density,
-                    (float)(semanticOrigin.Y + effectTarget.Bounds.Height / 2 + data.Center.Y) * density);
+                    (float)(semanticOrigin.Y + effectTarget.Bounds.Height / 2 + data.Center.Y) * density
+                );
                 builder.Uniforms["uChannel"] = (int)data.Channel;
                 builder.Uniforms["uSigned"] = data.Signed ? 1 : 0;
 
@@ -97,7 +93,8 @@ public abstract partial class DisplacementMapTransform
                         state.Shader.RenderToTarget(state.Context, state.Builder, state.Output);
                     },
                     tileMode,
-                    tileMode);
+                    tileMode
+                );
                 if (!rendered)
                 {
                     output.Dispose();
@@ -122,5 +119,6 @@ public abstract partial class DisplacementMapTransform
         DrawableMapTransformKind Kind,
         Vector2 Vector,
         float Angle,
-        Vector2 Center);
+        Vector2 Center
+    );
 }

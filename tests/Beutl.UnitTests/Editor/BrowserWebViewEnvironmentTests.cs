@@ -21,7 +21,8 @@ public class BrowserWebViewEnvironmentTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     // Avalonia creates these event args internally; the tests only exercise their settings.
@@ -37,7 +38,10 @@ public class BrowserWebViewEnvironmentTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(environment.ApplicationNameForUserAgent, Does.Match(@"^Version/\d+(\.\d+)+ Safari/605\.1\.15$"));
+            Assert.That(
+                environment.ApplicationNameForUserAgent,
+                Does.Match(@"^Version/\d+(\.\d+)+ Safari/605\.1\.15$")
+            );
             Assert.That(environment.NonPersistentDataStore, Is.True);
         });
     }
@@ -46,15 +50,21 @@ public class BrowserWebViewEnvironmentTests
     [TestCase("18.1.1", 15, 1, ExpectedResult = "Version/18.1.1 Safari/605.1.15")]
     // A Safari update on an earlier macOS replaces the system WebKit too.
     [TestCase("26.1", 15, 7, ExpectedResult = "Version/26.1 Safari/605.1.15")]
-    public string GetSafariApplicationName_StatesTheInstalledSafariVersion(string safariVersion, int osMajor, int osMinor)
-        => BrowserWebViewEnvironment.GetSafariApplicationName(safariVersion, new Version(osMajor, osMinor));
+    public string GetSafariApplicationName_StatesTheInstalledSafariVersion(
+        string safariVersion,
+        int osMajor,
+        int osMinor
+    ) => BrowserWebViewEnvironment.GetSafariApplicationName(safariVersion, new Version(osMajor, osMinor));
 
     [TestCase(null, 26, 1, ExpectedResult = "Version/26.1 Safari/605.1.15")]
     [TestCase(null, 15, 6, ExpectedResult = "Version/18.6 Safari/605.1.15")]
     [TestCase("", 14, 4, ExpectedResult = "Version/17.4 Safari/605.1.15")]
     [TestCase("27.2 beta", 27, 2, ExpectedResult = "Version/27.2 Safari/605.1.15")]
-    public string GetSafariApplicationName_WithoutAReadableVersion_FollowsMacOS(string? safariVersion, int osMajor, int osMinor)
-        => BrowserWebViewEnvironment.GetSafariApplicationName(safariVersion, new Version(osMajor, osMinor));
+    public string GetSafariApplicationName_WithoutAReadableVersion_FollowsMacOS(
+        string? safariVersion,
+        int osMajor,
+        int osMinor
+    ) => BrowserWebViewEnvironment.GetSafariApplicationName(safariVersion, new Version(osMajor, osMinor));
 
     [Test]
     [Platform("MacOsX")]
@@ -62,7 +72,9 @@ public class BrowserWebViewEnvironmentTests
     {
         string bundle = Path.Combine(_root, "Safari.app");
         Directory.CreateDirectory(Path.Combine(bundle, "Contents"));
-        File.WriteAllText(Path.Combine(bundle, "Contents", "Info.plist"), """
+        File.WriteAllText(
+            Path.Combine(bundle, "Contents", "Info.plist"),
+            """
             <?xml version="1.0" encoding="UTF-8"?>
             <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
             <plist version="1.0">
@@ -71,7 +83,8 @@ public class BrowserWebViewEnvironmentTests
                 <string>26.1</string>
             </dict>
             </plist>
-            """);
+            """
+        );
 
         Assert.Multiple(() =>
         {
@@ -91,8 +104,10 @@ public class BrowserWebViewEnvironmentTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(tab.UserDataFolder,
-                Is.EqualTo(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "WebView2")));
+            Assert.That(
+                tab.UserDataFolder,
+                Is.EqualTo(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "WebView2"))
+            );
             Assert.That(settingsPage.UserDataFolder, Is.EqualTo(tab.UserDataFolder));
         });
     }
@@ -146,8 +161,12 @@ public class BrowserWebViewEnvironmentTests
         File.WriteAllText(Path.Combine(legacyFolder, "Local State"), "legacy");
         string folder = Path.Combine(_root, "home", "browser", "WebView2");
 
-        string result = BrowserWebViewEnvironment.PrepareWebView2UserDataFolder(folder, FallbackFolder, processPath,
-            (_, _) => throw new IOException("The profile is in use."));
+        string result = BrowserWebViewEnvironment.PrepareWebView2UserDataFolder(
+            folder,
+            FallbackFolder,
+            processPath,
+            (_, _) => throw new IOException("The profile is in use.")
+        );
 
         Assert.Multiple(() =>
         {

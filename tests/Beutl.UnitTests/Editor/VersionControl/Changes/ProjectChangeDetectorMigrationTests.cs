@@ -64,7 +64,8 @@ public class ProjectChangeDetectorMigrationTests
         Assert.That(
             strings[nameof(Element.Start)]!.Deserialize<MediaTime>(JsonHelper.SerializerOptions),
             Is.Not.EqualTo(element.Start.Value),
-            "The string must read back off the frame, or the test proves nothing.");
+            "The string must read back off the frame, or the test proves nothing."
+        );
 
         ProjectChangeSet changes = DetectElement(strings, flicks);
 
@@ -80,7 +81,11 @@ public class ProjectChangeDetectorMigrationTests
         // As a file holds it, without escaping the angle brackets.
         string current = ToJson(element).ToJsonString(JsonHelper.SerializerOptions);
         Assert.That(current, Does.Contain($"<{MediaTimeName}>"));
-        string older = current.Replace(MediaTimeName, "[System.Private.CoreLib]System:TimeSpan", StringComparison.Ordinal);
+        string older = current.Replace(
+            MediaTimeName,
+            "[System.Private.CoreLib]System:TimeSpan",
+            StringComparison.Ordinal
+        );
 
         ProjectChangeSet changes = DetectElement(Encoding.UTF8.GetBytes(older), Encoding.UTF8.GetBytes(current));
 
@@ -128,7 +133,8 @@ public class ProjectChangeDetectorMigrationTests
     {
         (Element element, _, MigrationProbe probe) = CreateTimedElement();
         JsonObject strings = ToStringTimes(element);
-        var keyFrame = (KeyFrame<MediaTime>)((KeyFrameAnimation<MediaTime>)probe.Delay.GetPropertyAnimation()!).KeyFrames[0];
+        var keyFrame =
+            (KeyFrame<MediaTime>)((KeyFrameAnimation<MediaTime>)probe.Delay.GetPropertyAnimation()!).KeyFrames[0];
         keyFrame.Value.Value = Frames(8);
 
         IReadOnlyList<ProjectChange> items = DetectItems(strings, ToJson(element));
@@ -161,8 +167,12 @@ public class ProjectChangeDetectorMigrationTests
 
         ProjectChangeSet changes = Detect(
             new Dictionary<string, byte[]?> { [MainScene.ScenePath] = ToBytes(strings) },
-            new Dictionary<string, byte[]?> { [MainScene.ScenePath] = ToBytes(CoreSerializer.SerializeToJsonObject(scene)) },
-            MainScene);
+            new Dictionary<string, byte[]?>
+            {
+                [MainScene.ScenePath] = ToBytes(CoreSerializer.SerializeToJsonObject(scene)),
+            },
+            MainScene
+        );
 
         Assert.That(changes.IsEmpty, Is.True);
     }
@@ -201,7 +211,10 @@ public class ProjectChangeDetectorMigrationTests
             Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.PropertyChanged));
             Assert.That(items[0].ObjectPath, Is.EqualTo(new[] { probe.Id.Value }));
             Assert.That(items[0].PropertyName, Is.EqualTo(nameof(MigrationProbe.Width)));
-            Assert.That(items[0].NewValue?.Text, Is.EqualTo(5f.ToString(System.Globalization.CultureInfo.CurrentCulture)));
+            Assert.That(
+                items[0].NewValue?.Text,
+                Is.EqualTo(5f.ToString(System.Globalization.CultureInfo.CurrentCulture))
+            );
         });
     }
 
@@ -219,7 +232,11 @@ public class ProjectChangeDetectorMigrationTests
         element.AddObject(probe);
         JsonObject before = ToJson(element);
         RenameKey(ProbeOf(before)["Animations"]!.AsObject(), nameof(MigrationProbe.Width), MigrationProbe.FormerWidth);
-        RenameKey(ProbeOf(before)["Expressions"]!.AsObject(), nameof(MigrationProbe.Height), MigrationProbe.FormerHeight);
+        RenameKey(
+            ProbeOf(before)["Expressions"]!.AsObject(),
+            nameof(MigrationProbe.Height),
+            MigrationProbe.FormerHeight
+        );
 
         ProjectChangeSet unchanged = DetectElement(before, ToJson(element));
         keyFrame.Value.Value = 15;
@@ -229,18 +246,25 @@ public class ProjectChangeDetectorMigrationTests
         Assert.That(unchanged.IsEmpty, Is.True);
         Assert.That(
             items.Select(item => (item.Kind, item.PropertyName)),
-            Is.EquivalentTo(new[]
-            {
-                (ProjectChangeKind.KeyFrameValueChanged, nameof(MigrationProbe.Width)),
-                (ProjectChangeKind.ExpressionChanged, nameof(MigrationProbe.Height)),
-            }));
+            Is.EquivalentTo(
+                new[]
+                {
+                    (ProjectChangeKind.KeyFrameValueChanged, nameof(MigrationProbe.Width)),
+                    (ProjectChangeKind.ExpressionChanged, nameof(MigrationProbe.Height)),
+                }
+            )
+        );
     }
 
     private static JsonObject ProbeOf(JsonObject element) => (JsonObject)element["Objects"]![1]!;
 
     private static void RenameKey(JsonObject json, string name, string newName)
     {
-        Assert.That(json.Remove(name, out JsonNode? value), Is.True, $"{name} must have been written, or the test proves nothing.");
+        Assert.That(
+            json.Remove(name, out JsonNode? value),
+            Is.True,
+            $"{name} must have been written, or the test proves nothing."
+        );
         json[newName] = value;
     }
 

@@ -11,8 +11,10 @@ namespace Beutl.Controls.PropertyEditors;
 /// </summary>
 public partial class DropDownPickerEditor : PropertyEditor
 {
-    public static readonly RoutedEvent<RoutedEventArgs> DropDownClickEvent =
-        RoutedEvent.Register<DropDownPickerEditor, RoutedEventArgs>(nameof(DropDownClick), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<RoutedEventArgs> DropDownClickEvent = RoutedEvent.Register<
+        DropDownPickerEditor,
+        RoutedEventArgs
+    >(nameof(DropDownClick), RoutingStrategies.Bubble);
 
     private IDisposable? _disposable;
 

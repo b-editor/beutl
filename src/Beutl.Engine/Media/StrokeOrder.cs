@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
 using Beutl.Language;
 
 namespace Beutl.Media;
@@ -11,5 +10,5 @@ public enum StrokeOrder
     AboveFill = 0,
 
     [Display(Name = nameof(GraphicsStrings.StrokeOrder_BelowFill), ResourceType = typeof(GraphicsStrings))]
-    BelowFill = 1
+    BelowFill = 1,
 }

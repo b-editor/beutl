@@ -44,8 +44,8 @@ public class ElementSlipServiceTests
         _harness.Dispose();
     }
 
-    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
-        => _harness.AddElement(start, length, zIndex);
+    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0) =>
+        _harness.AddElement(start, length, zIndex);
 
     [TestCase(5)]
     [TestCase(100)]
@@ -77,11 +77,7 @@ public class ElementSlipServiceTests
     {
         var rate = new Rational(30);
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(8));
-        element.Objects.Add(new SourceVideo
-        {
-            Source = { Value = CreateVideoSource(60) },
-            Speed = { Value = 66.7f },
-        });
+        element.Objects.Add(new SourceVideo { Source = { Value = CreateVideoSource(60) }, Speed = { Value = 66.7f } });
         element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
         _split.Split(_scene, [element], MediaTime.FromFrames(28, rate));
         Element back = _scene.Children.Single(child => child != element);
@@ -170,7 +166,11 @@ public class ElementSlipServiceTests
     [Test]
     public void Slip_ElementNotInScene_NoCommit()
     {
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(1) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         element.Objects.Add(new SourceVideo());
         int before = _history.UndoCount;
 
@@ -264,7 +264,7 @@ public class ElementSlipServiceTests
         var video = new SourceVideo
         {
             Source = { Value = source },
-            OffsetPosition = { Value = MediaTime.FromSeconds(offset) }
+            OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
         };
         element.Objects.Add(video);
         int before = _history.UndoCount;
@@ -275,8 +275,10 @@ public class ElementSlipServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(applied, Is.EqualTo(expectedApplied));
-            Assert.That(video.OffsetPosition.Value,
-                Is.EqualTo(MediaTime.FromSeconds(expectedApplied ? offset + delta : offset)));
+            Assert.That(
+                video.OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(expectedApplied ? offset + delta : offset))
+            );
             Assert.That(_history.UndoCount, Is.EqualTo(before + (expectedApplied ? 1 : 0)));
         });
     }
@@ -465,11 +467,13 @@ public class ElementSlipServiceTests
                 holder = group;
                 break;
             case nameof(DrawablePresenter):
-                AddElement(element.Start.Value, element.Length.Value).Objects.Add(new DrawableGroup { Children = { video } });
+                AddElement(element.Start.Value, element.Length.Value)
+                    .Objects.Add(new DrawableGroup { Children = { video } });
                 holder = new DrawablePresenter { Target = { Value = video } };
                 break;
             default:
-                AddElement(element.Start.Value, element.Length.Value).Objects.Add(new DrawableGroup { Children = { video } });
+                AddElement(element.Start.Value, element.Length.Value)
+                    .Objects.Add(new DrawableGroup { Children = { video } });
                 holder = new DrawableTimeController { Target = { Value = video } };
                 break;
         }
@@ -497,14 +501,20 @@ public class ElementSlipServiceTests
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         SourceVideo video = CreateVideo(durationSeconds: 5);
         var card = new DrawableObject3D();
-        if (outermost != nameof(Extrusion3D)) card.Children.Add(video);
-        element.Objects.Add(outermost switch
-        {
-            nameof(DrawableObject3D) => card,
-            nameof(Scene3D) => new Scene3D { Objects = { card } },
-            nameof(Extrusion3D) => new Scene3D { Objects = { new Extrusion3D { Children = { new DrawableGroup { Children = { video } } } } } },
-            _ => new Scene3D { Objects = { new Group3D { Children = { card } } } },
-        });
+        if (outermost != nameof(Extrusion3D))
+            card.Children.Add(video);
+        element.Objects.Add(
+            outermost switch
+            {
+                nameof(DrawableObject3D) => card,
+                nameof(Scene3D) => new Scene3D { Objects = { card } },
+                nameof(Extrusion3D) => new Scene3D
+                {
+                    Objects = { new Extrusion3D { Children = { new DrawableGroup { Children = { video } } } } },
+                },
+                _ => new Scene3D { Objects = { new Group3D { Children = { card } } } },
+            }
+        );
         _history.Commit();
         int before = _history.UndoCount;
         MediaTime? longest = SlippableMedia.GetOriginalDuration(element, _decoders);
@@ -527,7 +537,12 @@ public class ElementSlipServiceTests
     [TestCase(true, 100f, 5, 1)]
     [TestCase(false, 50f, 20, 3)]
     [TestCase(true, 50f, 20, 3)]
-    public void Slip_NestedVideo_ClampsToRenderedParentWindow(bool presenter, float speed, double delta, double expectedOffset)
+    public void Slip_NestedVideo_ClampsToRenderedParentWindow(
+        bool presenter,
+        float speed,
+        double delta,
+        double expectedOffset
+    )
     {
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
         var source = CreateVideoSource(5);
@@ -536,12 +551,13 @@ public class ElementSlipServiceTests
             Source = { Value = source },
             Speed = { Value = speed },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2) },
         };
         Drawable container;
         if (presenter)
         {
-            AddElement(element.Start.Value, element.Length.Value).Objects.Add(new DrawableGroup { Children = { video } });
+            AddElement(element.Start.Value, element.Length.Value)
+                .Objects.Add(new DrawableGroup { Children = { video } });
             container = new DrawablePresenter { Target = { Value = video } };
         }
         else
@@ -555,12 +571,14 @@ public class ElementSlipServiceTests
         int before = _history.UndoCount;
 
         bool applied = _service.Slip(_scene, [element], MediaTime.FromSeconds(delta));
-        using var resource = container.ToResource(new CompositionContext(MediaTime.FromSeconds(3.9)) { Decoders = _decoders });
+        using var resource = container.ToResource(
+            new CompositionContext(MediaTime.FromSeconds(3.9)) { Decoders = _decoders }
+        );
         var sampled = resource switch
         {
             DrawableGroup.Resource group => (SourceVideo.Resource)group.Children.Single(),
             DrawablePresenter.Resource wrapper => (SourceVideo.Resource)wrapper.Target!,
-            _ => throw new InvalidOperationException()
+            _ => throw new InvalidOperationException(),
         };
 
         Assert.Multiple(() =>
@@ -593,7 +611,7 @@ public class ElementSlipServiceTests
             Source = { Value = source },
             Speed = { Value = speed },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2, 2) },
         };
         var group = new SoundGroup();
         group.Children.Add(sound);
@@ -621,7 +639,7 @@ public class ElementSlipServiceTests
             ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(5) } } },
             Speed = { Value = speed },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2, 2) },
         };
         var group = new SoundGroup();
         group.Children.Add(sound);
@@ -648,7 +666,12 @@ public class ElementSlipServiceTests
     [TestCase("sound", 2, 3, 10, 4)]
     [TestCase("scene", 2, 3, 10, 4)]
     public void Slip_PartiallyVisibleNestedMedia_ClampsToVisibleSourceEnd(
-        string kind, int elementStart, int sourceStart, int sourceLength, int expectedOffset)
+        string kind,
+        int elementStart,
+        int sourceStart,
+        int sourceLength,
+        int expectedOffset
+    )
     {
         Element element = AddElement(MediaTime.FromSeconds(elementStart), MediaTime.FromSeconds(2));
         EngineObject media;
@@ -676,7 +699,7 @@ public class ElementSlipServiceTests
             {
                 sound = new SceneSound
                 {
-                    ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(5) } } }
+                    ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(5) } } },
                 };
             }
 
@@ -694,14 +717,21 @@ public class ElementSlipServiceTests
         Assert.That(offset.Value, Is.EqualTo(MediaTime.FromSeconds(expectedOffset)));
         if (media is SourceVideo sampledVideo)
         {
-            using var lastFrame = (SourceVideo.Resource)sampledVideo.ToResource(
-                new CompositionContext(element.Range.End - MediaTime.FromSeconds(0.1)) { Decoders = _decoders });
+            using var lastFrame = (SourceVideo.Resource)
+                sampledVideo.ToResource(
+                    new CompositionContext(element.Range.End - MediaTime.FromSeconds(0.1)) { Decoders = _decoders }
+                );
             Assert.That(lastFrame.RequestedPosition + lastFrame.OffsetPosition, Is.LessThan(MediaTime.FromSeconds(5)));
             if (element.Range.Start < media.Start && media.Start < element.Range.End)
             {
-                using var beforeStart = (SourceVideo.Resource)sampledVideo.ToResource(
-                    new CompositionContext(media.Start - MediaTime.FromSeconds(0.1)) { Decoders = _decoders });
-                Assert.That(beforeStart.RequestedPosition + beforeStart.OffsetPosition, Is.LessThan(MediaTime.FromSeconds(5)));
+                using var beforeStart = (SourceVideo.Resource)
+                    sampledVideo.ToResource(
+                        new CompositionContext(media.Start - MediaTime.FromSeconds(0.1)) { Decoders = _decoders }
+                    );
+                Assert.That(
+                    beforeStart.RequestedPosition + beforeStart.OffsetPosition,
+                    Is.LessThan(MediaTime.FromSeconds(5))
+                );
             }
         }
     }
@@ -712,17 +742,15 @@ public class ElementSlipServiceTests
     {
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(10));
         // The unsupported controller rejects the whole edit when video takes part, so this case is audio only.
-        element.Objects.Add(new DrawableTimeController
-        {
-            Target = { Value = new DrawableGroup() },
-            Speed = { Value = 50f }
-        });
+        element.Objects.Add(
+            new DrawableTimeController { Target = { Value = new DrawableGroup() }, Speed = { Value = 50f } }
+        );
         Sound sound;
         if (sceneAudio)
         {
             sound = new SceneSound
             {
-                ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(5) } } }
+                ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(5) } } },
             };
         }
         else
@@ -756,27 +784,25 @@ public class ElementSlipServiceTests
         {
             Source = { Value = source },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2, 2) },
         };
         var plain = new DrawablePresenter { Target = { Value = video } };
-        var controlledVideo = sharedTarget ? video : new SourceVideo
-        {
-            Source = { Value = source },
-            IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2) }
-        };
-        var controller = new DrawableTimeController
-        {
-            Target = { Value = controlledVideo },
-            Speed = { Value = 100f }
-        };
+        var controlledVideo = sharedTarget
+            ? video
+            : new SourceVideo
+            {
+                Source = { Value = source },
+                IsTimeAnchor = { Value = true },
+                TimeRange = { Value = TimeRange.FromSeconds(2) },
+            };
+        var controller = new DrawableTimeController { Target = { Value = controlledVideo }, Speed = { Value = 100f } };
         element.Objects.Add(controllerFirst ? controller : plain);
         element.Objects.Add(controllerFirst ? plain : controller);
         int before = _history.UndoCount;
 
         bool applied = _service.Slip(_scene, [element], MediaTime.FromSeconds(1));
-        using var resource = (DrawablePresenter.Resource)plain.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(1.9)) { Decoders = _decoders });
+        using var resource = (DrawablePresenter.Resource)
+            plain.ToResource(new CompositionContext(MediaTime.FromSeconds(1.9)) { Decoders = _decoders });
         var sampled = (SourceVideo.Resource)resource.Target!;
 
         Assert.Multiple(() =>
@@ -799,25 +825,23 @@ public class ElementSlipServiceTests
         {
             Source = { Value = source },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2, 2) },
         };
-        Drawable target = nestedPresenter ? new DrawablePresenter
-        {
-            Target = { Value = video },
-            IsTimeAnchor = { Value = true },
-            TimeRange = { Value = video.TimeRange.Value }
-        } : video;
-        var controller = new DrawableTimeController
-        {
-            Target = { Value = target },
-            Speed = { Value = 100f }
-        };
+        Drawable target = nestedPresenter
+            ? new DrawablePresenter
+            {
+                Target = { Value = video },
+                IsTimeAnchor = { Value = true },
+                TimeRange = { Value = video.TimeRange.Value },
+            }
+            : video;
+        var controller = new DrawableTimeController { Target = { Value = target }, Speed = { Value = 100f } };
         element.Objects.Add(controller);
         int before = _history.UndoCount;
 
         bool applied = _service.Slip(_scene, [element], MediaTime.FromSeconds(1));
-        using var resource = (DrawableTimeController.Resource)controller.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(3.9)) { Decoders = _decoders });
+        using var resource = (DrawableTimeController.Resource)
+            controller.ToResource(new CompositionContext(MediaTime.FromSeconds(3.9)) { Decoders = _decoders });
         var sampled = resource.Target is DrawablePresenter.Resource wrapper
             ? (SourceVideo.Resource)wrapper.Target!
             : (SourceVideo.Resource)resource.Target!;
@@ -842,7 +866,12 @@ public class ElementSlipServiceTests
     [TestCase(10, 2, 8, "group", 3)]
     [TestCase(10, 2, 9, "controller", 2)]
     public void Slip_AnchoredIdentityController_UsesItsEvaluationWindow(
-        int start, int length, int controllerStart, string targetKind, int expectedOffset)
+        int start,
+        int length,
+        int controllerStart,
+        string targetKind,
+        int expectedOffset
+    )
     {
         Element element = AddElement(MediaTime.FromSeconds(start), MediaTime.FromSeconds(length));
         var source = CreateVideoSource(5);
@@ -850,14 +879,14 @@ public class ElementSlipServiceTests
         {
             Source = { Value = source },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(10, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(10, 2) },
         };
         Drawable target = targetKind switch
         {
             "presenter" => new DrawablePresenter { Target = { Value = video } },
             "group" => new DrawableGroup { Children = { video } },
             "controller" => new DrawableTimeController { Target = { Value = video } },
-            _ => video
+            _ => video,
         };
         if (target != video)
         {
@@ -868,7 +897,7 @@ public class ElementSlipServiceTests
         {
             Target = { Value = target },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(controllerStart, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(controllerStart, 2) },
         };
         var group = new DrawableGroup();
         group.Children.Add(controller);
@@ -882,14 +911,17 @@ public class ElementSlipServiceTests
             Assert.That(applied, Is.EqualTo(expectedOffset > 0));
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(expectedOffset)));
             Assert.That(_history.UndoCount, Is.EqualTo(before + (expectedOffset > 0 ? 1 : 0)));
-            foreach (MediaTime time in new[]
-                     {
-                         element.Start.Value,
-                         element.Range.End - MediaTime.FromSeconds(0.1),
-                         controller.Start - MediaTime.FromSeconds(0.1)
-                     }.Where(element.Range.Contains))
+            foreach (
+                MediaTime time in new[]
+                {
+                    element.Start.Value,
+                    element.Range.End - MediaTime.FromSeconds(0.1),
+                    controller.Start - MediaTime.FromSeconds(0.1),
+                }.Where(element.Range.Contains)
+            )
             {
-                using var resource = (DrawableGroup.Resource)group.ToResource(new CompositionContext(time) { Decoders = _decoders });
+                using var resource = (DrawableGroup.Resource)
+                    group.ToResource(new CompositionContext(time) { Decoders = _decoders });
                 Drawable.Resource current = resource.Children.Single();
                 while (current is not SourceVideo.Resource)
                 {
@@ -898,11 +930,14 @@ public class ElementSlipServiceTests
                         DrawableTimeController.Resource controlled => controlled.Target!,
                         DrawablePresenter.Resource presented => presented.Target!,
                         DrawableGroup.Resource container => container.Children.Single(),
-                        _ => throw new InvalidOperationException()
+                        _ => throw new InvalidOperationException(),
                     };
                 }
                 var sampled = (SourceVideo.Resource)current;
-                Assert.That(sampled.RequestedPosition + sampled.OffsetPosition, Is.GreaterThanOrEqualTo(MediaTime.Zero));
+                Assert.That(
+                    sampled.RequestedPosition + sampled.OffsetPosition,
+                    Is.GreaterThanOrEqualTo(MediaTime.Zero)
+                );
                 Assert.That(sampled.RequestedPosition + sampled.OffsetPosition, Is.LessThan(MediaTime.FromSeconds(5)));
             }
         });
@@ -917,23 +952,19 @@ public class ElementSlipServiceTests
         {
             Source = { Value = source },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2) },
         };
         // Reach the same source through a plain presenter first, so traversal order cannot
         // hide the enclosing time mapping when collection deduplicates the media object.
         var presenter = new DrawablePresenter { Target = { Value = video } };
         element.Objects.Add(presenter);
-        var controller = new DrawableTimeController
-        {
-            Target = { Value = video },
-            Speed = { Value = 50f }
-        };
+        var controller = new DrawableTimeController { Target = { Value = video }, Speed = { Value = 50f } };
         element.Objects.Add(controller);
         int before = _history.UndoCount;
 
         bool applied = _service.Slip(_scene, [element], MediaTime.FromSeconds(3));
-        using var resource = (DrawableTimeController.Resource)controller.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(9.9)) { Decoders = _decoders });
+        using var resource = (DrawableTimeController.Resource)
+            controller.ToResource(new CompositionContext(MediaTime.FromSeconds(9.9)) { Decoders = _decoders });
         var sampled = (SourceVideo.Resource)resource.Target!;
 
         Assert.Multiple(() =>
@@ -956,7 +987,12 @@ public class ElementSlipServiceTests
     [TestCase(0, 1, 10, 100f)]
     [TestCase(0, 1, 10, 50f)]
     [TestCase(0, 1, 2.5, 200f)]
-    public void Slip_LoopingVideo_IsNotLimitedByTheSourceEnd(double start, double length, double videoStart, float speed)
+    public void Slip_LoopingVideo_IsNotLimitedByTheSourceEnd(
+        double start,
+        double length,
+        double videoStart,
+        float speed
+    )
     {
         Element element = AddElement(MediaTime.FromSeconds(start), MediaTime.FromSeconds(length));
         var source = CreateVideoSource(5);
@@ -966,7 +1002,7 @@ public class ElementSlipServiceTests
             Speed = { Value = speed },
             IsLoop = { Value = true },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(videoStart, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(videoStart, 2) },
         };
         var group = new DrawableGroup();
         group.Children.Add(video);
@@ -980,18 +1016,23 @@ public class ElementSlipServiceTests
             Assert.That(applied, Is.True);
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(20 * speed / 100)));
             Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
-            foreach (MediaTime time in new[]
-                     {
-                         element.Start.Value,
-                         element.Start.Value + MediaTime.FromSeconds(0.1),
-                         element.Range.End - MediaTime.FromSeconds(0.1),
-                         video.Start - MediaTime.FromSeconds(0.1)
-                     }.Where(element.Range.Contains))
+            foreach (
+                MediaTime time in new[]
+                {
+                    element.Start.Value,
+                    element.Start.Value + MediaTime.FromSeconds(0.1),
+                    element.Range.End - MediaTime.FromSeconds(0.1),
+                    video.Start - MediaTime.FromSeconds(0.1),
+                }.Where(element.Range.Contains)
+            )
             {
-                using var resource = (DrawableGroup.Resource)group.ToResource(new CompositionContext(time) { Decoders = _decoders });
+                using var resource = (DrawableGroup.Resource)
+                    group.ToResource(new CompositionContext(time) { Decoders = _decoders });
                 var sampled = (SourceVideo.Resource)resource.Children.Single();
-                Assert.That(sampled.RequestedPosition + sampled.OffsetPosition,
-                    Is.GreaterThanOrEqualTo(MediaTime.Zero).And.LessThan(MediaTime.FromSeconds(5)));
+                Assert.That(
+                    sampled.RequestedPosition + sampled.OffsetPosition,
+                    Is.GreaterThanOrEqualTo(MediaTime.Zero).And.LessThan(MediaTime.FromSeconds(5))
+                );
             }
         });
     }
@@ -1003,22 +1044,30 @@ public class ElementSlipServiceTests
     [TestCase(false, false, true, 0)]
     [TestCase(false, true, false, 0)]
     public void Slip_AnimatedLoopFlag_UsesConstantValueOrBothVaryingMappings(
-        bool storedLoop, bool? first, bool? last, int expectedOffset)
+        bool storedLoop,
+        bool? first,
+        bool? last,
+        int expectedOffset
+    )
     {
         Element element = AddElement(MediaTime.FromSeconds(6), MediaTime.FromSeconds(2));
         var source = CreateVideoSource(5);
         var animation = new KeyFrameAnimation<bool>();
         if (first.HasValue && last.HasValue)
         {
-            animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first.Value } });
-            animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(7) }, Value = { Value = last.Value } });
+            animation.KeyFrames.Add(
+                new KeyFrame<bool> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first.Value } }
+            );
+            animation.KeyFrames.Add(
+                new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(7) }, Value = { Value = last.Value } }
+            );
         }
         var video = new SourceVideo
         {
             Source = { Value = source },
             IsLoop = { Value = storedLoop },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2) },
         };
         video.IsLoop.SetKeyFrameAnimation(animation);
         var group = new DrawableGroup();
@@ -1028,7 +1077,8 @@ public class ElementSlipServiceTests
 
         bool applied = _service.Slip(_scene, [element], MediaTime.FromSeconds(20));
 
-        using var resource = (DrawableGroup.Resource)group.ToResource(new CompositionContext(MediaTime.FromSeconds(7.9)) { Decoders = _decoders });
+        using var resource = (DrawableGroup.Resource)
+            group.ToResource(new CompositionContext(MediaTime.FromSeconds(7.9)) { Decoders = _decoders });
         var sampled = (SourceVideo.Resource)resource.Children.Single();
         Assert.Multiple(() =>
         {
@@ -1036,8 +1086,10 @@ public class ElementSlipServiceTests
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(expectedOffset)));
             Assert.That(_history.UndoCount, Is.EqualTo(before + (expectedOffset > 0 ? 1 : 0)));
             Assert.That(sampled.IsLoop, Is.EqualTo(last ?? false));
-            Assert.That(sampled.RequestedPosition + sampled.OffsetPosition,
-                Is.EqualTo(MediaTime.FromSeconds(last == true ? 2.9 : 7.9)));
+            Assert.That(
+                sampled.RequestedPosition + sampled.OffsetPosition,
+                Is.EqualTo(MediaTime.FromSeconds(last == true ? 2.9 : 7.9))
+            );
         });
     }
 
@@ -1058,19 +1110,21 @@ public class ElementSlipServiceTests
             Source = { Value = source },
             IsLoop = { Value = loop },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(10, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(10, 2) },
         };
-        Drawable target = nestedPresenter ? new DrawablePresenter
-        {
-            Target = { Value = video },
-            IsTimeAnchor = { Value = true },
-            TimeRange = { Value = video.TimeRange.Value }
-        } : video;
+        Drawable target = nestedPresenter
+            ? new DrawablePresenter
+            {
+                Target = { Value = video },
+                IsTimeAnchor = { Value = true },
+                TimeRange = { Value = video.TimeRange.Value },
+            }
+            : video;
         var controller = new DrawableTimeController
         {
             IsEnabled = { Value = false },
             Speed = { Value = speed },
-            Target = { Value = target }
+            Target = { Value = target },
         };
         element.Objects.Add(controller);
         var linked = new SourceSound();
@@ -1081,18 +1135,24 @@ public class ElementSlipServiceTests
 
         int after = _history.UndoCount;
         controller.IsEnabled.Value = true;
-        using var resource = (DrawableTimeController.Resource)controller.ToResource(
-            new CompositionContext(MediaTime.FromSeconds(1.9)) { Decoders = _decoders });
+        using var resource = (DrawableTimeController.Resource)
+            controller.ToResource(new CompositionContext(MediaTime.FromSeconds(1.9)) { Decoders = _decoders });
         var sampled = resource.Target is DrawablePresenter.Resource wrapper
             ? (SourceVideo.Resource)wrapper.Target!
             : (SourceVideo.Resource)resource.Target!;
         // A loop stays in the source at any offset, so only plain playback stops at the source end.
-        double expectedVideoOffset = loop ? 5 * speed / 100 : speed == 100 ? 3 : 1;
+        double expectedVideoOffset =
+            loop ? 5 * speed / 100
+            : speed == 100 ? 3
+            : 1;
         Assert.Multiple(() =>
         {
             Assert.That(applied, Is.True);
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(expectedVideoOffset)));
-            Assert.That(linked.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(expectedVideoOffset * 100 / speed)));
+            Assert.That(
+                linked.OffsetPosition.Value,
+                Is.EqualTo(MediaTime.FromSeconds(expectedVideoOffset * 100 / speed))
+            );
             Assert.That(after, Is.EqualTo(before + 1));
             Assert.That(sampled.RequestedPosition + sampled.OffsetPosition, Is.LessThan(MediaTime.FromSeconds(5)));
         });
@@ -1114,7 +1174,7 @@ public class ElementSlipServiceTests
                 Source = { Value = source },
                 Speed = { Value = 200f },
                 IsTimeAnchor = { Value = true },
-                TimeRange = { Value = TimeRange.FromSeconds(2) }
+                TimeRange = { Value = TimeRange.FromSeconds(2) },
             };
             var group = new SoundGroup();
             offset = sound.OffsetPosition;
@@ -1130,7 +1190,7 @@ public class ElementSlipServiceTests
                 Speed = { Value = loop ? 100f : 50f },
                 IsLoop = { Value = loop },
                 IsTimeAnchor = { Value = true },
-                TimeRange = { Value = TimeRange.FromSeconds(2) }
+                TimeRange = { Value = TimeRange.FromSeconds(2) },
             };
             var group = new DrawableGroup();
             offset = video.OffsetPosition;
@@ -1139,7 +1199,16 @@ public class ElementSlipServiceTests
         }
 
         Assert.That(_service.Slip(_scene, [element], MediaTime.FromSeconds(3)), Is.EqualTo(audio || loop));
-        Assert.That(offset.Value, Is.EqualTo(MediaTime.FromSeconds(audio ? 1 : loop ? 3 : 0)));
+        Assert.That(
+            offset.Value,
+            Is.EqualTo(
+                MediaTime.FromSeconds(
+                    audio ? 1
+                    : loop ? 3
+                    : 0
+                )
+            )
+        );
     }
 
     [Test]
@@ -1152,10 +1221,14 @@ public class ElementSlipServiceTests
         var video = new SourceVideo
         {
             Source = { Value = videoSource },
-            OffsetPosition = { Value = MediaTime.FromSeconds(1) }
+            OffsetPosition = { Value = MediaTime.FromSeconds(1) },
         };
         // Inherit the independent range from an inner group rather than anchoring the source itself.
-        var inner = new DrawableGroup { IsTimeAnchor = { Value = true }, TimeRange = { Value = TimeRange.FromSeconds(2) } };
+        var inner = new DrawableGroup
+        {
+            IsTimeAnchor = { Value = true },
+            TimeRange = { Value = TimeRange.FromSeconds(2) },
+        };
         inner.Children.Add(video);
         var outer = new DrawableGroup();
         outer.Children.Add(inner);
@@ -1166,7 +1239,7 @@ public class ElementSlipServiceTests
         {
             Source = { Value = soundSource },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(4) }
+            TimeRange = { Value = TimeRange.FromSeconds(4) },
         };
         var soundGroup = new SoundGroup();
         soundGroup.Children.Add(sound);
@@ -1213,11 +1286,7 @@ public class ElementSlipServiceTests
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         var video = new SourceVideo { Speed = { Value = 200 } };
-        var controller = new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            Target = { Value = video }
-        };
+        var controller = new DrawableTimeController { Speed = { Value = 50 }, Target = { Value = video } };
         if (directFirst)
             element.Objects.Add(video);
         element.Objects.Add(controller);
@@ -1262,7 +1331,8 @@ public class ElementSlipServiceTests
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
         var video = new SourceVideo { Speed = { Expression = Expression.Create<float>("200") } };
         element.Objects.Add(video);
-        using var playback = (SourceVideo.Resource)video.ToResource(new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = _decoders });
+        using var playback = (SourceVideo.Resource)
+            video.ToResource(new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = _decoders });
         Assert.That(playback.Speed, Is.EqualTo(200));
         Assert.That(playback.RequestedPosition, Is.EqualTo(MediaTime.FromSeconds(2)));
         _history.Commit();
@@ -1323,14 +1393,30 @@ public class ElementSlipServiceTests
         var controller = new DrawableTimeController { Target = { Value = video } };
         switch (property)
         {
-            case "Speed": controller.Speed.Expression = Expression.Create<float>("200"); break;
-            case "OffsetPosition": controller.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(1)"); break;
-            case "AdjustTimeRange": controller.AdjustTimeRange.Expression = Expression.Create<bool>("true"); break;
-            case "Reverse": controller.Reverse.Expression = Expression.Create<bool>("true"); break;
-            case "Loop": controller.Loop.Expression = Expression.Create<bool>("true"); break;
-            case "HoldFirstFrame": controller.HoldFirstFrame.Expression = Expression.Create<bool>("true"); break;
-            case "HoldLastFrame": controller.HoldLastFrame.Expression = Expression.Create<bool>("true"); break;
-            case "FrameRate": controller.FrameRate.Expression = Expression.Create<float>("30"); break;
+            case "Speed":
+                controller.Speed.Expression = Expression.Create<float>("200");
+                break;
+            case "OffsetPosition":
+                controller.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(1)");
+                break;
+            case "AdjustTimeRange":
+                controller.AdjustTimeRange.Expression = Expression.Create<bool>("true");
+                break;
+            case "Reverse":
+                controller.Reverse.Expression = Expression.Create<bool>("true");
+                break;
+            case "Loop":
+                controller.Loop.Expression = Expression.Create<bool>("true");
+                break;
+            case "HoldFirstFrame":
+                controller.HoldFirstFrame.Expression = Expression.Create<bool>("true");
+                break;
+            case "HoldLastFrame":
+                controller.HoldLastFrame.Expression = Expression.Create<bool>("true");
+                break;
+            case "FrameRate":
+                controller.FrameRate.Expression = Expression.Create<float>("30");
+                break;
         }
         element.Objects.Add(controller);
         _history.Commit();
@@ -1358,12 +1444,17 @@ public class ElementSlipServiceTests
         children.Add(videoFirst ? controller : video);
         element.Objects.Add(container);
 
-        using var resource = container.ToResource(new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = _decoders, Flow = [] });
+        using var resource = container.ToResource(
+            new CompositionContext(MediaTime.FromSeconds(1)) { Decoders = _decoders, Flow = [] }
+        );
         var childResources = resource is DrawableDecorator.Resource dr
-            ? dr.Children : ((DrawableGroup.Resource)resource).Children;
+            ? dr.Children
+            : ((DrawableGroup.Resource)resource).Children;
         Assert.That(childResources.OfType<DrawableTimeController.Resource>().Single().Target, Is.Null);
-        Assert.That(childResources.OfType<SourceVideo.Resource>().Single().RequestedPosition,
-            Is.EqualTo(MediaTime.FromSeconds(2)));
+        Assert.That(
+            childResources.OfType<SourceVideo.Resource>().Single().RequestedPosition,
+            Is.EqualTo(MediaTime.FromSeconds(2))
+        );
 
         bool applied = _service.Slip(_scene, [element], MediaTime.FromSeconds(1));
 
@@ -1379,14 +1470,14 @@ public class ElementSlipServiceTests
         var video = new SourceVideo
         {
             TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(2)) },
-            Speed = { Value = 200 }
+            Speed = { Value = 200 },
         };
         var controller = new DrawableTimeController
         {
             TimeRange = { Value = video.TimeRange.Value },
             IsEnabled = { Value = false },
             Speed = { Value = 50 },
-            Target = { Value = video }
+            Target = { Value = video },
         };
         var presenter = new DrawablePresenter { Target = { Value = controller } };
         element.Objects.Add(video);

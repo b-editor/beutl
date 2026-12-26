@@ -5,9 +5,7 @@ namespace Beutl.AgentToolkit.Reconciliation;
 
 internal static class KeyFrameValueChangeDetector
 {
-    public static HashSet<Guid>? CollectChangedValueIds(
-        JsonObject? currentAnimation,
-        JsonObject desiredAnimation)
+    public static HashSet<Guid>? CollectChangedValueIds(JsonObject? currentAnimation, JsonObject desiredAnimation)
     {
         if (desiredAnimation[nameof(IKeyFrameAnimation.KeyFrames)] is not JsonArray desiredKeyFrames)
         {
@@ -36,8 +34,10 @@ internal static class KeyFrameValueChangeDetector
                 return null;
             }
 
-            if (!currentById.TryGetValue(id, out JsonObject? currentKeyFrame)
-                || ValueChanged(currentKeyFrame, desiredKeyFrame))
+            if (
+                !currentById.TryGetValue(id, out JsonObject? currentKeyFrame)
+                || ValueChanged(currentKeyFrame, desiredKeyFrame)
+            )
             {
                 changed.Add(id);
             }
@@ -48,13 +48,8 @@ internal static class KeyFrameValueChangeDetector
 
     private static bool ValueChanged(JsonObject currentKeyFrame, JsonObject desiredKeyFrame)
     {
-        bool currentHasValue = currentKeyFrame.TryGetPropertyValue(
-            nameof(IKeyFrame.Value),
-            out JsonNode? currentValue);
-        bool desiredHasValue = desiredKeyFrame.TryGetPropertyValue(
-            nameof(IKeyFrame.Value),
-            out JsonNode? desiredValue);
-        return currentHasValue != desiredHasValue
-               || !JsonNode.DeepEquals(currentValue, desiredValue);
+        bool currentHasValue = currentKeyFrame.TryGetPropertyValue(nameof(IKeyFrame.Value), out JsonNode? currentValue);
+        bool desiredHasValue = desiredKeyFrame.TryGetPropertyValue(nameof(IKeyFrame.Value), out JsonNode? desiredValue);
+        return currentHasValue != desiredHasValue || !JsonNode.DeepEquals(currentValue, desiredValue);
     }
 }

@@ -18,31 +18,50 @@ internal sealed partial class RenderRequestExecutor
         PixelRect deviceBounds,
         PixelRect footprint,
         Rect bounds,
-        Rect sourceBounds)
-        => acceptsPartialSource
-            ? !footprint.Contains(deviceBounds)
-            : deviceBounds != footprint || bounds != sourceBounds;
+        Rect sourceBounds
+    ) => acceptsPartialSource ? !footprint.Contains(deviceBounds) : deviceBounds != footprint || bounds != sourceBounds;
 
     private sealed partial class RenderRequestExecutionState
     {
-        private ProgramCacheLease<ShaderGraphPipeline> AcquireShaderGraphProgram(VulkanContext context, ShaderPassDescription pass,
-            ShaderProgramIdentity identity)
-            => ShaderGraphPipeline.Acquire(_programCaches.ShaderGraph,
-                SpirvShaderProgramCache.CreateContextKey(_programCacheContext), context, pass, identity);
+        private ProgramCacheLease<ShaderGraphPipeline> AcquireShaderGraphProgram(
+            VulkanContext context,
+            ShaderPassDescription pass,
+            ShaderProgramIdentity identity
+        ) =>
+            ShaderGraphPipeline.Acquire(
+                _programCaches.ShaderGraph,
+                SpirvShaderProgramCache.CreateContextKey(_programCacheContext),
+                context,
+                pass,
+                identity
+            );
 
-        private IReadOnlyList<MaterializedRenderValue> ExecuteShaderGraph(RenderFragmentReference fragment,
-            ImmediateCanvas currentTarget, EffectiveScale? requestedScale)
-            => ExecuteOnDeviceGrid(currentTarget, () => ExecuteShaderGraphCore(fragment, currentTarget, requestedScale));
+        private IReadOnlyList<MaterializedRenderValue> ExecuteShaderGraph(
+            RenderFragmentReference fragment,
+            ImmediateCanvas currentTarget,
+            EffectiveScale? requestedScale
+        ) => ExecuteOnDeviceGrid(currentTarget, () => ExecuteShaderGraphCore(fragment, currentTarget, requestedScale));
 
-        private IReadOnlyList<MaterializedRenderValue> ExecuteShaderGraphCore(RenderFragmentReference fragment,
-            ImmediateCanvas currentTarget, EffectiveScale? requestedScale)
+        private IReadOnlyList<MaterializedRenderValue> ExecuteShaderGraphCore(
+            RenderFragmentReference fragment,
+            ImmediateCanvas currentTarget,
+            EffectiveScale? requestedScale
+        )
         {
             var payload = (ShaderGraphRenderFragmentPayload)fragment.Payload!;
             ShaderGraphDescription graph = payload.Description;
-            EffectiveScale scale = EffectiveScale.At(payload.ClampDensity(fragment.Inputs[0],
-                (requestedScale ?? fragment.EffectiveScale).Value, ResolveFragmentRequirement(fragment, fragment.Bounds)));
-            IReadOnlyList<MaterializedRenderValue> inputs = Materialize(fragment.Inputs[0], currentTarget,
-                fragment.Inputs[0].EffectiveScale.IsUnbounded ? scale : null);
+            EffectiveScale scale = EffectiveScale.At(
+                payload.ClampDensity(
+                    fragment.Inputs[0],
+                    (requestedScale ?? fragment.EffectiveScale).Value,
+                    ResolveFragmentRequirement(fragment, fragment.Bounds)
+                )
+            );
+            IReadOnlyList<MaterializedRenderValue> inputs = Materialize(
+                fragment.Inputs[0],
+                currentTarget,
+                fragment.Inputs[0].EffectiveScale.IsUnbounded ? scale : null
+            );
             Rect referenceBounds = inputs.Aggregate(Rect.Empty, (bounds, input) => bounds.Union(input.CompleteBounds));
             var results = EffectRenderValues.MapFrom(inputs);
             var externals = new IReadOnlyList<MaterializedRenderValue>[fragment.Inputs.Length - 1];
@@ -52,7 +71,11 @@ internal sealed partial class RenderRequestExecutor
                 for (int index = 0; index < externals.Length; index++)
                 {
                     RenderFragmentReference external = fragment.Inputs[index + 1];
-                    externals[index] = Materialize(external, currentTarget, external.EffectiveScale.IsUnbounded ? scale : null);
+                    externals[index] = Materialize(
+                        external,
+                        currentTarget,
+                        external.EffectiveScale.IsUnbounded ? scale : null
+                    );
                 }
 
                 for (int i = 0; i < inputs.Count; i++)
@@ -72,13 +95,30 @@ internal sealed partial class RenderRequestExecutor
                         // cover its complete input footprint, not that implementation-specific apron,
                         // and only passes that find the source through its metadata can read a part of it.
                         Rect sourceBounds = graph.AcceptsPartialSource ? input.Bounds : input.CompleteBounds;
-                        PixelRect footprint = PixelRect.FromRect(sourceBounds.Translate(input.DeviceGridOffset),
-                            input.EffectiveScale.Value);
-                        if (RequiresSourceCrop(graph.AcceptsPartialSource, input.DeviceBounds, footprint, input.Bounds, sourceBounds))
+                        PixelRect footprint = PixelRect.FromRect(
+                            sourceBounds.Translate(input.DeviceGridOffset),
+                            input.EffectiveScale.Value
+                        );
+                        if (
+                            RequiresSourceCrop(
+                                graph.AcceptsPartialSource,
+                                input.DeviceBounds,
+                                footprint,
+                                input.Bounds,
+                                sourceBounds
+                            )
+                        )
                             sourceValue = CropValue(input, sourceBounds, allowPreviewDrop: true);
                         ITexture2D source = RequireTexture(sourceValue);
-                        float density = graph.ClampWorkingScale(input.CompleteBounds, scale.Value, _activeDeviceGridOffset,
-                            referenceBounds, sourceValue.DeviceBounds.Size, ((VulkanTexture2D)source).Usage, required);
+                        float density = graph.ClampWorkingScale(
+                            input.CompleteBounds,
+                            scale.Value,
+                            _activeDeviceGridOffset,
+                            referenceBounds,
+                            sourceValue.DeviceBounds.Size,
+                            ((VulkanTexture2D)source).Usage,
+                            required
+                        );
                         output = CreateOwnedValue(required, EffectiveScale.At(density), bounds, allowPreviewDrop: true);
                         output.TextPart = input.TextPart;
                         ITexture2D destination = output.Target.Texture
@@ -90,8 +130,16 @@ internal sealed partial class RenderRequestExecutor
                             MaterializedRenderValue aligned = AlignExternalImage(externals[index], sourceValue);
                             externalValues.Add(aligned);
                             aligned.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
-                            externalImages[index] = (RequireTexture(aligned),
-                                new(aligned.CompleteBounds, aligned.RasterBounds, aligned.DeviceBounds.Size, aligned.EffectiveScale.Value, referenceBounds));
+                            externalImages[index] = (
+                                RequireTexture(aligned),
+                                new(
+                                    aligned.CompleteBounds,
+                                    aligned.RasterBounds,
+                                    aligned.DeviceBounds.Size,
+                                    aligned.EffectiveScale.Value,
+                                    referenceBounds
+                                )
+                            );
                         }
 
                         (ITexture2D Texture, ShaderImageFrame Frame)? sceneDepth = null;
@@ -108,8 +156,15 @@ internal sealed partial class RenderRequestExecutor
                                 if (gfx is not null)
                                 {
                                     ITexture2D zeroDepth = DepthTransformPasses.GetFallbackZeroDepth(gfx);
-                                    sceneDepth = (zeroDepth, new ShaderImageFrame(
-                                        sourceValue.CompleteBounds, sourceValue.RasterBounds, new PixelSize(1, 1), 1f));
+                                    sceneDepth = (
+                                        zeroDepth,
+                                        new ShaderImageFrame(
+                                            sourceValue.CompleteBounds,
+                                            sourceValue.RasterBounds,
+                                            new PixelSize(1, 1),
+                                            1f
+                                        )
+                                    );
                                 }
                             }
                         }
@@ -117,10 +172,25 @@ internal sealed partial class RenderRequestExecutor
                         ShaderGraphExecutionStatistics execution;
                         try
                         {
-                            execution = ShaderGraphExecutor.Execute(graph, source,
-                                new(sourceValue.CompleteBounds, sourceValue.RasterBounds, sourceValue.DeviceBounds.Size, sourceValue.EffectiveScale.Value, referenceBounds),
-                                destination, density, _activeDeviceGridOffset, AcquireShaderGraphProgram, required,
-                                _programCaches.ShaderGraphImages, externalImages, sceneDepth);
+                            execution = ShaderGraphExecutor.Execute(
+                                graph,
+                                source,
+                                new(
+                                    sourceValue.CompleteBounds,
+                                    sourceValue.RasterBounds,
+                                    sourceValue.DeviceBounds.Size,
+                                    sourceValue.EffectiveScale.Value,
+                                    referenceBounds
+                                ),
+                                destination,
+                                density,
+                                _activeDeviceGridOffset,
+                                AcquireShaderGraphProgram,
+                                required,
+                                _programCaches.ShaderGraphImages,
+                                externalImages,
+                                sceneDepth
+                            );
                             graph.ExecutionObserver?.Invoke(null);
                         }
                         catch (Exception ex) when (graph.ExecutionObserver is { } observer)
@@ -129,7 +199,11 @@ internal sealed partial class RenderRequestExecutor
                             continue;
                         }
 
-                        if (_depthRequiredFragments.Contains(fragment) && graph.PreservesDepth && input.Depth is not null)
+                        if (
+                            _depthRequiredFragments.Contains(fragment)
+                            && graph.PreservesDepth
+                            && input.Depth is not null
+                        )
                             output.AttachDepthCopy(input.Depth);
 
                         _programCacheHits += execution.ProgramCacheHits;
@@ -167,10 +241,20 @@ internal sealed partial class RenderRequestExecutor
         }
 
         // A graph reads every picture through the same coordinates, so each one is laid out the way the source is.
-        private MaterializedRenderValue AlignExternalImage(IReadOnlyList<MaterializedRenderValue> values, MaterializedRenderValue source)
+        private MaterializedRenderValue AlignExternalImage(
+            IReadOnlyList<MaterializedRenderValue> values,
+            MaterializedRenderValue source
+        )
         {
-            MaterializedRenderValue aligned = CreateOwnedValue(source.CompleteBounds, source.EffectiveScale, source.CompleteBounds,
-                source.DeviceBounds, source.DeviceGridOffset, physicalDeviceBoundsAreAligned: true, allowPreviewDrop: true);
+            MaterializedRenderValue aligned = CreateOwnedValue(
+                source.CompleteBounds,
+                source.EffectiveScale,
+                source.CompleteBounds,
+                source.DeviceBounds,
+                source.DeviceGridOffset,
+                physicalDeviceBoundsAreAligned: true,
+                allowPreviewDrop: true
+            );
             bool succeeded = false;
             try
             {
@@ -192,8 +276,10 @@ internal sealed partial class RenderRequestExecutor
             }
         }
 
-        private static ITexture2D RequireTexture(MaterializedRenderValue value)
-            => value.Target.Texture
-                ?? throw new NotSupportedException("Shader graphs require backend textures; CPU rendering is not a compatible fallback.");
+        private static ITexture2D RequireTexture(MaterializedRenderValue value) =>
+            value.Target.Texture
+            ?? throw new NotSupportedException(
+                "Shader graphs require backend textures; CPU rendering is not a compatible fallback."
+            );
     }
 }

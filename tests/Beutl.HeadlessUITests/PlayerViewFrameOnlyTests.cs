@@ -64,15 +64,17 @@ public sealed class PlayerViewFrameOnlyTests
         return (view, window);
     }
 
-    private static T Part<T>(Player player, string name) where T : Control
-        => player.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    private static T Part<T>(Player player, string name)
+        where T : Control => player.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
-    private static AvaPoint FrameCenter(PlayerView view, Window window)
-        => HeadlessTestHelpers.Center(view.framePanel, window);
+    private static AvaPoint FrameCenter(PlayerView view, Window window) =>
+        HeadlessTestHelpers.Center(view.framePanel, window);
 
-    private static Task Toggle(EditViewModel editor)
-        => SceneEditorExtension.Instance.RunAsync(
-            editor, new ContextCommandExecution(SceneEditorExtension.TogglePreviewFrameOnlyCommandId));
+    private static Task Toggle(EditViewModel editor) =>
+        SceneEditorExtension.Instance.RunAsync(
+            editor,
+            new ContextCommandExecution(SceneEditorExtension.TogglePreviewFrameOnlyCommandId)
+        );
 
     [AvaloniaTest]
     public async Task The_frame_takes_the_whole_tab_and_the_editor_gets_its_zoom_back()
@@ -92,7 +94,11 @@ public sealed class PlayerViewFrameOnlyTests
             Assert.Multiple(() =>
             {
                 Assert.That(editor.Player.IsFrameOnlyView.Value, Is.True);
-                Assert.That(before.Width, Is.LessThan(ViewWidth), "The rails' room comes out of the frame in the editor.");
+                Assert.That(
+                    before.Width,
+                    Is.LessThan(ViewWidth),
+                    "The rails' room comes out of the frame in the editor."
+                );
                 Assert.That(before.Height, Is.LessThan(ViewHeight - 40), "So do the seek bar and the footer.");
                 Assert.That(inside.Width, Is.EqualTo(ViewWidth).Within(0.5));
                 Assert.That(inside.Height, Is.EqualTo(ViewHeight).Within(0.5));
@@ -101,8 +107,15 @@ public sealed class PlayerViewFrameOnlyTests
                 Assert.That(Part<ContentPresenter>(player, "InnerRightPresenter").IsVisible, Is.False);
                 Assert.That(view.editingOverlays.IsVisible, Is.False);
                 Assert.That(view.frameOnlyButton.IsEffectivelyVisible, Is.True, "The bar's button leaves the view.");
-                Assert.That(AutomationProperties.GetName(view.frameOnlyButton), Is.EqualTo(Strings.ExitPreviewFrameOnly));
-                Assert.That(view.CanUsePreviewToolShortcut(view.framePanel), Is.False, "The view has no tools to choose.");
+                Assert.That(
+                    AutomationProperties.GetName(view.frameOnlyButton),
+                    Is.EqualTo(Strings.ExitPreviewFrameOnly)
+                );
+                Assert.That(
+                    view.CanUsePreviewToolShortcut(view.framePanel),
+                    Is.False,
+                    "The view has no tools to choose."
+                );
             });
 
             await Toggle(editor);
@@ -135,7 +148,8 @@ public sealed class PlayerViewFrameOnlyTests
         // The bar hides on a real-time timer, which a loaded runner can reach before a check reads it, so the reveals are
         // recorded as they happen.
         bool shown = false;
-        player.PropertyChanged += (_, e) => shown |= e.Property == Player.IsFooterRevealedProperty && e.NewValue is true;
+        player.PropertyChanged += (_, e) =>
+            shown |= e.Property == Player.IsFooterRevealedProperty && e.NewValue is true;
         try
         {
             editor.Player.SetFrameOnlyView(true);
@@ -143,8 +157,11 @@ public sealed class PlayerViewFrameOnlyTests
             Panel bar = Part<Panel>(player, "PART_FooterHost");
             Assert.That(shown, Is.True, "Entering shows the bar a moment, to say where it went.");
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TimeSpan.FromSeconds(5),
-                "The bar should hide once the pointer is still.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !player.IsFooterRevealed,
+                TimeSpan.FromSeconds(5),
+                "The bar should hide once the pointer is still."
+            );
             Assert.That(bar.IsHitTestVisible, Is.False, "A hidden bar takes no clicks.");
 
             AvaPoint center = FrameCenter(view, window);
@@ -158,11 +175,14 @@ public sealed class PlayerViewFrameOnlyTests
             var play = Part<ToggleButton>(player, "PART_PlayButton");
             AvaPoint onPlay = HeadlessTestHelpers.Center(play, window);
             int moves = 0;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                window.MouseMove(onPlay + new AvaPoint(moves++ % 2, 0));
-                return bar.IsPointerOver;
-            }, message: "The pointer never got over the bar.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    window.MouseMove(onPlay + new AvaPoint(moves++ % 2, 0));
+                    return bar.IsPointerOver;
+                },
+                message: "The pointer never got over the bar."
+            );
             await Task.Delay(800);
             HeadlessTestHelpers.Settle();
             Assert.That(player.IsFooterRevealed, Is.True, "The bar should stay while the pointer is over it.");
@@ -217,8 +237,11 @@ public sealed class PlayerViewFrameOnlyTests
             view.framePanel.Focus();
             loop.Focus(NavigationMethod.Pointer);
             Assert.That(loop.IsFocused, Is.True);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TimeSpan.FromSeconds(5),
-                "The bar should hide when a click gave the focus.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !player.IsFooterRevealed,
+                TimeSpan.FromSeconds(5),
+                "The bar should hide when a click gave the focus."
+            );
         }
         finally
         {
@@ -271,7 +294,11 @@ public sealed class PlayerViewFrameOnlyTests
             BtlMatrix panned = player.FrameMatrix.Value;
 
             Size frame = view.framePanel.Bounds.Size;
-            HeadlessTestHelpers.Click(view.framePanel, new AvaPoint(frame.Width / 2 - 60, frame.Height / 2 + 40), ticks: 0);
+            HeadlessTestHelpers.Click(
+                view.framePanel,
+                new AvaPoint(frame.Width / 2 - 60, frame.Height / 2 + 40),
+                ticks: 0
+            );
 
             Assert.Multiple(() =>
             {
@@ -335,8 +362,11 @@ public sealed class PlayerViewFrameOnlyTests
             {
                 Assert.That(editor.Player.IsFrameOnlyView.Value, Is.True);
                 Assert.That(view.Player.IsFooterRevealed, Is.True, "The pointer is over the bar.");
-                Assert.That(view.framePanel.IsFocused, Is.True,
-                    "The button's focus should go to the frame, or Space would press the button again.");
+                Assert.That(
+                    view.framePanel.IsFocused,
+                    Is.True,
+                    "The button's focus should go to the frame, or Space would press the button again."
+                );
             });
 
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -379,43 +409,59 @@ public sealed class PlayerViewFrameOnlyTests
         var image = (BitmapView)view.image;
         try
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return image.Source is not null && ReferenceEquals(image.Source, player.EditorPreviewImage.Value);
-            }, message: "The editor's frame never came.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return image.Source is not null && ReferenceEquals(image.Source, player.EditorPreviewImage.Value);
+                },
+                message: "The editor's frame never came."
+            );
             HeadlessCapture.SaveIfRequested(view, nameof(PlayerViewFrameOnlyTests), $"editor-{theme}");
 
             player.SetFrameOnlyView(true);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return player.CleanPreviewImage.Value is { } clean && ReferenceEquals(image.Source, clean);
-            }, message: "The clean frame never came.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return player.CleanPreviewImage.Value is { } clean && ReferenceEquals(image.Source, clean);
+                },
+                message: "The clean frame never came."
+            );
             // The bar fades in real time.
             Panel bar = Part<Panel>(view.Player, "PART_FooterHost");
             window.MouseMove(FrameCenter(view, window));
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return bar.Opacity == 1;
-            }, message: "The bar never showed.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return bar.Opacity == 1;
+                },
+                message: "The bar never showed."
+            );
             HeadlessCapture.SaveIfRequested(view, nameof(PlayerViewFrameOnlyTests), $"frame-only-revealed-{theme}");
 
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return !view.Player.IsFooterRevealed && bar.Opacity == 0;
-            }, TimeSpan.FromSeconds(5), "The bar never hid.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return !view.Player.IsFooterRevealed && bar.Opacity == 0;
+                },
+                TimeSpan.FromSeconds(5),
+                "The bar never hid."
+            );
             HeadlessCapture.SaveIfRequested(view, nameof(PlayerViewFrameOnlyTests), $"frame-only-{theme}");
             Assert.That(view.editingOverlays.IsEffectivelyVisible, Is.False);
 
             player.SetFrameOnlyView(false);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return ReferenceEquals(image.Source, player.EditorPreviewImage.Value);
-            }, message: "The editor's frame never came back.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return ReferenceEquals(image.Source, player.EditorPreviewImage.Value);
+                },
+                message: "The editor's frame never came back."
+            );
             Assert.That(player.CleanPreviewConsumerCount, Is.Zero, "Leaving should stop the clean frame's copies.");
         }
         finally

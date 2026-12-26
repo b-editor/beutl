@@ -13,12 +13,14 @@ public class SceneElementIndexTests
         var scene = new Scene();
         for (int i = 0; i < 2000; i++)
         {
-            scene.Children.Add(new Element
-            {
-                Start = { Value = MediaTime.FromSeconds(random.Next(1000)) },
-                Length = { Value = MediaTime.FromSeconds(random.Next(250)) },
-                ZIndex = { Value = random.Next(20) },
-            });
+            scene.Children.Add(
+                new Element
+                {
+                    Start = { Value = MediaTime.FromSeconds(random.Next(1000)) },
+                    Length = { Value = MediaTime.FromSeconds(random.Next(250)) },
+                    ZIndex = { Value = random.Next(20) },
+                }
+            );
         }
 
         SceneElementIndex index = scene.ElementIndex;
@@ -34,15 +36,23 @@ public class SceneElementIndexTests
             found.Clear();
             index.Query(range.Start, range.End, found, layer);
             index.Sort(found);
-            Element[] expected = scene.Children.Select((element, order) => (element, order))
-                .Where(x => (!layer.HasValue || x.element.ZIndex.Value == layer)
-                    && x.element.Start.Value <= range.End && x.element.Range.End >= range.Start)
-                .OrderBy(x => x.element.ZIndex.Value).ThenByDescending(x => x.order)
-                .Select(x => x.element).ToArray();
+            Element[] expected = scene
+                .Children.Select((element, order) => (element, order))
+                .Where(x =>
+                    (!layer.HasValue || x.element.ZIndex.Value == layer)
+                    && x.element.Start.Value <= range.End
+                    && x.element.Range.End >= range.Start
+                )
+                .OrderBy(x => x.element.ZIndex.Value)
+                .ThenByDescending(x => x.order)
+                .Select(x => x.element)
+                .ToArray();
             Assert.That(found.ToArray(), Is.EqualTo(expected));
             if (layer.HasValue)
-                Assert.That(index.Intersects(layer.Value, range),
-                    Is.EqualTo(expected.Any(element => element.Range.Intersects(range))));
+                Assert.That(
+                    index.Intersects(layer.Value, range),
+                    Is.EqualTo(expected.Any(element => element.Range.Intersects(range)))
+                );
         }
     }
 
@@ -179,52 +189,75 @@ public class SceneElementIndexTests
         using var found = new PooledList<Element>();
         index.Query(range.Start, range.End, found, layer);
         index.Sort(found);
-        Element[] expected = [.. children.Select((element, order) => (element, order))
-            .Where(x => x.element.ZIndex.Value == layer && x.element.Start.Value <= range.End && x.element.Range.End >= range.Start)
-            .OrderByDescending(x => x.order)
-            .Select(x => x.element)];
+        Element[] expected =
+        [
+            .. children
+                .Select((element, order) => (element, order))
+                .Where(x =>
+                    x.element.ZIndex.Value == layer
+                    && x.element.Start.Value <= range.End
+                    && x.element.Range.End >= range.Start
+                )
+                .OrderByDescending(x => x.order)
+                .Select(x => x.element),
+        ];
         Assert.That(found.ToArray(), Is.EqualTo(expected));
 
         Element[] onLayer = [.. children.Where(element => element.ZIndex.Value == layer)];
-        Assert.That(index.Intersects(layer, range), Is.EqualTo(onLayer.Any(element => element.Range.Intersects(range))));
-        Assert.That(index.Overlaps(layer, range), Is.EqualTo(onLayer.Any(element =>
-        {
-            TimeRange other = element.Range;
-            return other == range || other.Intersects(range) || other.Contains(range) || range.Contains(other);
-        })));
+        Assert.That(
+            index.Intersects(layer, range),
+            Is.EqualTo(onLayer.Any(element => element.Range.Intersects(range)))
+        );
+        Assert.That(
+            index.Overlaps(layer, range),
+            Is.EqualTo(
+                onLayer.Any(element =>
+                {
+                    TimeRange other = element.Range;
+                    return other == range || other.Intersects(range) || other.Contains(range) || range.Contains(other);
+                })
+            )
+        );
 
         if (children.Length > 1)
         {
             int left = random.Next(children.Length);
             int right = random.Next(children.Length);
-            Assert.That(Math.Sign(index.CompareSceneOrder(children[left], children[right])), Is.EqualTo(Math.Sign(left - right)));
+            Assert.That(
+                Math.Sign(index.CompareSceneOrder(children[left], children[right])),
+                Is.EqualTo(Math.Sign(left - right))
+            );
         }
     }
 
-    private static Element Clip(double start, int layer) => new()
-    {
-        Start = { Value = MediaTime.FromSeconds(start) },
-        Length = { Value = MediaTime.FromSeconds(1) },
-        ZIndex = { Value = layer },
-    };
+    private static Element Clip(double start, int layer) =>
+        new()
+        {
+            Start = { Value = MediaTime.FromSeconds(start) },
+            Length = { Value = MediaTime.FromSeconds(1) },
+            ZIndex = { Value = layer },
+        };
 
-    private static Element RandomClip(Random random) => new()
-    {
-        Start = { Value = MediaTime.FromSeconds(random.Next(100)) },
-        Length = { Value = MediaTime.FromSeconds(random.Next(25)) },
-        ZIndex = { Value = random.Next(4) },
-    };
+    private static Element RandomClip(Random random) =>
+        new()
+        {
+            Start = { Value = MediaTime.FromSeconds(random.Next(100)) },
+            Length = { Value = MediaTime.FromSeconds(random.Next(25)) },
+            ZIndex = { Value = random.Next(4) },
+        };
 
     [Test]
     public void NeighborsUseNearestStartAndEndAndLastSceneOrderForTies()
     {
         var scene = new Scene();
         foreach ((int start, int length) in new[] { (1, 3), (1, 2), (4, 5), (7, 2), (0, 20) })
-            scene.Children.Add(new Element
-            {
-                Start = { Value = MediaTime.FromSeconds(start) },
-                Length = { Value = MediaTime.FromSeconds(length) },
-            });
+            scene.Children.Add(
+                new Element
+                {
+                    Start = { Value = MediaTime.FromSeconds(start) },
+                    Length = { Value = MediaTime.FromSeconds(length) },
+                }
+            );
         var (before, after) = scene.ElementIndex.Neighbors(0, TimeRange.FromSeconds(3, 3));
         Assert.That(before, Is.SameAs(scene.Children[1]));
         Assert.That(after, Is.SameAs(scene.Children[3]));
@@ -257,7 +290,12 @@ public class SceneElementIndexTests
             : null;
 
         MediaTime? start = Scene.ResolveChildMoveStart(
-            0, MediaTime.FromSeconds(1), MediaTime.FromSeconds(7), moved, priorPlacements);
+            0,
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(7),
+            moved,
+            priorPlacements
+        );
 
         Assert.That(start, Is.EqualTo(MediaTime.FromSeconds(3)));
     }

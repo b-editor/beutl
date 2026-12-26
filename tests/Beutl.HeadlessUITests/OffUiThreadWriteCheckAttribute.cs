@@ -47,7 +47,8 @@ public sealed class OffUiThreadWriteCheckAttribute : Attribute, ITestAction
 
         Thread thread = Thread.CurrentThread;
         s_reports.Enqueue(
-            $"{message} Thread: {thread.Name ?? thread.ManagedThreadId.ToString()}{Environment.NewLine}{Environment.StackTrace}");
+            $"{message} Thread: {thread.Name ?? thread.ManagedThreadId.ToString()}{Environment.NewLine}{Environment.StackTrace}"
+        );
     }
 
     private sealed class Allowance : IDisposable

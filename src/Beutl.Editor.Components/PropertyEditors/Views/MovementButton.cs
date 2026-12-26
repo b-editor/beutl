@@ -16,7 +16,12 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 internal sealed class MovementButton : Button
 {
     private readonly PropertyEditorViewModel _viewModel;
-    private readonly EasingGraph _graph = new() { Width = 13, Height = 13, StrokeThickness = 1.5 };
+    private readonly EasingGraph _graph = new()
+    {
+        Width = 13,
+        Height = 13,
+        StrokeThickness = 1.5,
+    };
     private IDisposable? _subscription;
     private Flyout? _window;
 
@@ -43,17 +48,22 @@ internal sealed class MovementButton : Button
     {
         base.OnAttachedToVisualTree(e);
         // The copy that stands for several elements has a keyframe of each, which only its own element's window can show.
-        if (_viewModel.IsDisposed || _viewModel.EditsSeveralElements) return;
+        if (_viewModel.IsDisposed || _viewModel.EditsSeveralElements)
+            return;
 
-        _subscription = MovementPart.Observe(_viewModel).Subscribe(part =>
-        {
-            IsVisible = part is not null;
-            if (part is not { } shown) return;
+        _subscription = MovementPart
+            .Observe(_viewModel)
+            .Subscribe(part =>
+            {
+                IsVisible = part is not null;
+                if (part is not { } shown)
+                    return;
 
-            _graph.Easing = shown.End.Easing.Value;
-            _graph[!BorderBrushProperty] = new DynamicResourceExtension(
-                shown.HoldsPlayhead ? "SystemFillColorCautionBrush" : "TextFillColorTertiaryBrush");
-        });
+                _graph.Easing = shown.End.Easing.Value;
+                _graph[!BorderBrushProperty] = new DynamicResourceExtension(
+                    shown.HoldsPlayhead ? "SystemFillColorCautionBrush" : "TextFillColorTertiaryBrush"
+                );
+            });
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -67,7 +77,8 @@ internal sealed class MovementButton : Button
     // Raises no click of its own, which a field that is a button itself, as that of a color, would take for one on it.
     protected override void OnClick()
     {
-        if (_viewModel.IsDisposed || _window is not null) return;
+        if (_viewModel.IsDisposed || _window is not null)
+            return;
 
         var viewModel = new MovementViewModel(_viewModel);
         _window = new Flyout

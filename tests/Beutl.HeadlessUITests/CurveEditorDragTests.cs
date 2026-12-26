@@ -28,23 +28,32 @@ public sealed class CurveEditorDragTests
     {
         var points = new List<CurveControlPoint> { new(0, 0), new(0.3f, 0.3f), new(0.6f, 0.6f), new(1, 1) };
         var editor = new CurveEditor { Points = points };
-        var window = new Window { Content = editor, Width = 200, Height = 200 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 200,
+            Height = 200,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            AvaPoint At(float x, float y)
-                => editor.TranslatePoint(new AvaPoint(x * editor.Bounds.Width, (1 - y) * editor.Bounds.Height), window)!.Value;
+            AvaPoint At(float x, float y) =>
+                editor
+                    .TranslatePoint(new AvaPoint(x * editor.Bounds.Width, (1 - y) * editor.Bounds.Height), window)!
+                    .Value;
 
             window.MouseDown(At(0.3f, 0.3f), MouseButton.Left);
             window.MouseMove(At(0.8f, 0.3f));
             window.MouseMove(At(0.9f, 0.5f));
             window.MouseUp(At(0.9f, 0.5f), MouseButton.Left);
 
-            Assert.That(points.Select(p => p.Point), Is.EqualTo(new[]
-            {
-                new BtlPoint(0, 0), new BtlPoint(0.6f, 0.6f), new BtlPoint(0.9f, 0.5f), new BtlPoint(1, 1)
-            }));
+            Assert.That(
+                points.Select(p => p.Point),
+                Is.EqualTo(
+                    new[] { new BtlPoint(0, 0), new BtlPoint(0.6f, 0.6f), new BtlPoint(0.9f, 0.5f), new BtlPoint(1, 1) }
+                )
+            );
         }
         finally
         {
@@ -106,7 +115,12 @@ public sealed class CurveEditorDragTests
             Model = new CurvesTabViewModel(editor);
             Model.Effect.Value = curves;
             _view = new CurvesTabView { DataContext = Model };
-            _window = new Window { Content = _view, Width = 400, Height = 400 };
+            _window = new Window
+            {
+                Content = _view,
+                Width = 400,
+                Height = 400,
+            };
             _window.Show();
             HeadlessTestHelpers.Render(3);
         }
@@ -121,11 +135,10 @@ public sealed class CurveEditorDragTests
         {
             (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(name);
             var curves = new Curves();
-            curves.MasterCurve.Value = new CurveMap(
-            [
+            curves.MasterCurve.Value = new CurveMap([
                 new(0, 0),
                 new(new BtlPoint(0.3f, 0.2f), new BtlPoint(-0.1f, -0.1f), new BtlPoint(0.1f, 0.1f)),
-                new(1, 1)
+                new(1, 1),
             ]);
             var shape = new RectShape();
             shape.FilterEffect.Value = curves;
@@ -161,11 +174,19 @@ public sealed class CurveEditorDragTests
         private AvaPoint At(double x, double y)
         {
             CurveEditor curve = _view.GetVisualDescendants().OfType<CurveEditor>().Single(c => c.IsEffectivelyVisible);
-            return curve.TranslatePoint(new AvaPoint(x * curve.Bounds.Width, (1 - y) * curve.Bounds.Height), _window)!.Value;
+            return curve
+                .TranslatePoint(new AvaPoint(x * curve.Bounds.Width, (1 - y) * curve.Bounds.Height), _window)!
+                .Value;
         }
     }
 
-    public enum DragEnd { CaptureLoss, Playback, Escape, Undo }
+    public enum DragEnd
+    {
+        CaptureLoss,
+        Playback,
+        Escape,
+        Undo,
+    }
 
     [AvaloniaTest]
     [TestCase(DragEnd.CaptureLoss)]
@@ -185,17 +206,28 @@ public sealed class CurveEditorDragTests
         using var model = new CurvesTabViewModel(editor);
         model.Effect.Value = curves;
         var view = new CurvesTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 400, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 400,
+            Height = 400,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             CurveEditor curve = view.GetVisualDescendants().OfType<CurveEditor>().Single(c => c.IsEffectivelyVisible);
             IPointer? pointer = null;
-            curve.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                RoutingStrategies.Bubble, handledEventsToo: true);
-            AvaPoint At(double x, double y)
-                => curve.TranslatePoint(new AvaPoint(x * curve.Bounds.Width, (1 - y) * curve.Bounds.Height), window)!.Value;
+            curve.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            AvaPoint At(double x, double y) =>
+                curve
+                    .TranslatePoint(new AvaPoint(x * curve.Bounds.Width, (1 - y) * curve.Bounds.Height), window)!
+                    .Value;
 
             // A press off the curve adds a point there, and the drag moves it.
             window.MouseMove(At(0.5, 0.25));
@@ -242,7 +274,11 @@ public sealed class CurveEditorDragTests
                     Assert.That(points[1].Point.Y, Is.EqualTo(0.5f).Within(0.01f));
                 }
                 Assert.That(model.MasterCurve.Value!.Points, Has.Count.EqualTo(points.Length));
-                Assert.That(element.Name.Value, Is.EqualTo("earlier"), "Undo during the drag leaves earlier history alone.");
+                Assert.That(
+                    element.Name.Value,
+                    Is.EqualTo("earlier"),
+                    "Undo during the drag leaves earlier history alone."
+                );
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + (kept ? 1 : 0)));
                 Assert.That(editor.HistoryManager.IsEditing, Is.False);
             });

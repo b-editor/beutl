@@ -23,21 +23,27 @@ public sealed class CurvesAndLutEffectShaderTests
     [TestCase(CubeFileDimension.ThreeDimension, 5)]
     public void IdentityLut_PreservesIntermediateValuesAndEndpointsInLinearTarget(CubeFileDimension dimension, int size)
     {
-        var cube = new StringBuilder($"LUT_{(dimension == CubeFileDimension.OneDimension ? "1D" : "3D")}_SIZE {size}\n");
+        var cube = new StringBuilder(
+            $"LUT_{(dimension == CubeFileDimension.OneDimension ? "1D" : "3D")}_SIZE {size}\n"
+        );
         int length = dimension == CubeFileDimension.OneDimension ? size : size * size * size;
         for (int index = 0; index < length; index++)
         {
-            Vector3 value = dimension == CubeFileDimension.OneDimension
-                ? new Vector3(index / (float)(size - 1))
-                : new Vector3(
-                    index % size / (float)(size - 1),
-                    index / size % size / (float)(size - 1),
-                    index / (size * size) / (float)(size - 1));
+            Vector3 value =
+                dimension == CubeFileDimension.OneDimension
+                    ? new Vector3(index / (float)(size - 1))
+                    : new Vector3(
+                        index % size / (float)(size - 1),
+                        index / size % size / (float)(size - 1),
+                        index / (size * size) / (float)(size - 1)
+                    );
             cube.AppendLine(FormattableString.Invariant($"{value.X} {value.Y} {value.Z}"));
         }
 
         var source = new CubeSource();
-        source.ReadFrom(new Uri("data:text/plain;base64," + Convert.ToBase64String(Encoding.ASCII.GetBytes(cube.ToString()))));
+        source.ReadFrom(
+            new Uri("data:text/plain;base64," + Convert.ToBase64String(Encoding.ASCII.GetBytes(cube.ToString())))
+        );
         var effect = new LutEffect { Source = { Value = source } };
         Color[] colors =
         [
@@ -85,22 +91,23 @@ public sealed class CurvesAndLutEffectShaderTests
             FEItem_Shader item = AssertTypedShader(context);
             ShaderDescription description = item.Description;
             tokens = description.Resources.Select(static binding => binding.Resource).ToArray();
-            SkslMergedProgram portableProgram = SkslSnippetMerger.MergeAndSplit(
-                [description],
-                SkslBackendBudgetResolver.Portable).Single();
-            SkslMergedProgram vulkanProgram = SkslSnippetMerger.MergeAndSplit(
-                [description],
-                SkslBackendBudgetResolver.Resolve(GRBackend.Vulkan)).Single();
-            SkslMergedProgram metalProgram = SkslSnippetMerger.MergeAndSplit(
-                [description],
-                SkslBackendBudgetResolver.Resolve(GRBackend.Metal)).Single();
+            SkslMergedProgram portableProgram = SkslSnippetMerger
+                .MergeAndSplit([description], SkslBackendBudgetResolver.Portable)
+                .Single();
+            SkslMergedProgram vulkanProgram = SkslSnippetMerger
+                .MergeAndSplit([description], SkslBackendBudgetResolver.Resolve(GRBackend.Vulkan))
+                .Single();
+            SkslMergedProgram metalProgram = SkslSnippetMerger
+                .MergeAndSplit([description], SkslBackendBudgetResolver.Resolve(GRBackend.Metal))
+                .Single();
 
             Assert.Multiple(() =>
             {
                 Assert.That(description.Resources, Has.Count.EqualTo(9));
                 Assert.That(
                     description.Resources.Select(static binding => binding.CoordinateSpace),
-                    Is.All.EqualTo(ShaderResourceCoordinateSpace.Value));
+                    Is.All.EqualTo(ShaderResourceCoordinateSpace.Value)
+                );
                 Assert.That(portableProgram.StageCount, Is.EqualTo(1));
                 Assert.That(portableProgram.SamplerCount, Is.EqualTo(10));
                 Assert.That(portableProgram.RequiresStandaloneExecution, Is.False);
@@ -116,7 +123,8 @@ public sealed class CurvesAndLutEffectShaderTests
 
         Assert.That(
             tokens.Select(static token => token.RegistrationState),
-            Is.All.EqualTo(RenderResourceRegistrationState.Released));
+            Is.All.EqualTo(RenderResourceRegistrationState.Released)
+        );
         using SKShader rebound = masterCurve.ToShader();
         Assert.That(rebound.Handle, Is.Not.EqualTo(IntPtr.Zero));
     }
@@ -137,14 +145,10 @@ public sealed class CurvesAndLutEffectShaderTests
 
     [TestCase(CubeFileDimension.OneDimension)]
     [TestCase(CubeFileDimension.ThreeDimension)]
-    public void LutEffect_RecordsTypedResourceAndPreservesBorrowedLifetime(
-        CubeFileDimension dimension)
+    public void LutEffect_RecordsTypedResourceAndPreservesBorrowedLifetime(CubeFileDimension dimension)
     {
         CubeSource source = CreateRedToCyanLutSource(dimension);
-        var effect = new LutEffect
-        {
-            Source = { Value = source },
-        };
+        var effect = new LutEffect { Source = { Value = source } };
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         var lutResource = (LutEffect.Resource)resource;
         CubeSource.Resource capturedSource = lutResource.Source!;
@@ -163,8 +167,10 @@ public sealed class CurvesAndLutEffectShaderTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(description.Uniforms.Select(static uniform => uniform.Name),
-                    Is.EqualTo(new[] { "lutSize", "lutWidth", "domainMin", "domainMax", "strength" }));
+                Assert.That(
+                    description.Uniforms.Select(static uniform => uniform.Name),
+                    Is.EqualTo(new[] { "lutSize", "lutWidth", "domainMin", "domainMax", "strength" })
+                );
                 Assert.That(binding.Name, Is.EqualTo("lut"));
                 Assert.That(binding.CoordinateSpace, Is.EqualTo(ShaderResourceCoordinateSpace.Value));
                 Assert.That(lutResource.Strength, Is.EqualTo(100f));
@@ -203,11 +209,7 @@ public sealed class CurvesAndLutEffectShaderTests
     {
         var effect = new Curves
         {
-            MasterCurve =
-            {
-                Value = new CurveMap(
-                    [new CurveControlPoint(0, 1), new CurveControlPoint(1, 0)]),
-            },
+            MasterCurve = { Value = new CurveMap([new CurveControlPoint(0, 1), new CurveControlPoint(1, 0)]) },
         };
 
         SKColor color = Render(effect, expectedShaderStages: 1);
@@ -219,10 +221,7 @@ public sealed class CurvesAndLutEffectShaderTests
     [TestCase(CubeFileDimension.ThreeDimension)]
     public void LutEffect_CurrentPixelExecutionPreservesOutput(CubeFileDimension dimension)
     {
-        var effect = new LutEffect
-        {
-            Source = { Value = CreateRedToCyanLutSource(dimension) },
-        };
+        var effect = new LutEffect { Source = { Value = CreateRedToCyanLutSource(dimension) } };
 
         SKColor color = Render(effect, expectedShaderStages: 1);
 
@@ -233,10 +232,7 @@ public sealed class CurvesAndLutEffectShaderTests
     [TestCase(CubeFileDimension.ThreeDimension)]
     public void LutEffect_KeepsTheSnapshotItTookOfACubeFile(CubeFileDimension dimension)
     {
-        var effect = new LutEffect
-        {
-            Source = { Value = CreateRedToCyanLutSource(dimension) },
-        };
+        var effect = new LutEffect { Source = { Value = CreateRedToCyanLutSource(dimension) } };
         using var effectResource = (LutEffect.Resource)effect.ToResource(CompositionContext.Default);
         CubeFile cube = effectResource.Source!.Cube!;
         using var firstContext = new FilterEffectContext(s_bounds);
@@ -260,7 +256,8 @@ public sealed class CurvesAndLutEffectShaderTests
 
     [TestCaseSource(nameof(ResourceBackedEffects))]
     public void ResourceBackedCurrentPixelEffects_DirectCompatibilityExecution_CommitsAndReleasesResources(
-        Func<FilterEffect> factory)
+        Func<FilterEffect> factory
+    )
     {
         FilterEffect effect = factory();
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
@@ -269,11 +266,7 @@ public sealed class CurvesAndLutEffectShaderTests
         backing.Value.Canvas.Flush();
         using var targets = new EffectTargets
         {
-            new EffectTarget(
-                backing,
-                new Rect(0, 0, 1, 1),
-                EffectiveScale.At(1),
-                new PixelRect(0, 0, 1, 1)),
+            new EffectTarget(backing, new Rect(0, 0, 1, 1), EffectiveScale.At(1), new PixelRect(0, 0, 1, 1)),
         };
         var context = new FilterEffectContext(new Rect(0, 0, 1, 1));
         RenderResource[] tokens = [];
@@ -281,10 +274,12 @@ public sealed class CurvesAndLutEffectShaderTests
         {
             context.ApplyTransactional(resource);
             tokens = ((FEItem_Shader)context.GetOrderedItems().Single())
-                .Description.Resources.Select(static binding => binding.Resource).ToArray();
+                .Description.Resources.Select(static binding => binding.Resource)
+                .ToArray();
             Assert.That(
                 tokens.Select(static token => token.RegistrationState),
-                Is.All.EqualTo(RenderResourceRegistrationState.Pending));
+                Is.All.EqualTo(RenderResourceRegistrationState.Pending)
+            );
 
             using var builder = new SKImageFilterBuilder();
             using var executor = new FilterEffectExecutor(
@@ -295,11 +290,13 @@ public sealed class CurvesAndLutEffectShaderTests
                 drawableBrushMaterializer: null,
                 outputScale: 1,
                 workingScale: 1,
-                maxWorkingScale: 1);
+                maxWorkingScale: 1
+            );
             executor.Apply(context);
             Assert.That(
                 tokens.Select(static token => token.RegistrationState),
-                Is.All.EqualTo(RenderResourceRegistrationState.Committed));
+                Is.All.EqualTo(RenderResourceRegistrationState.Committed)
+            );
             executor.Flush(false);
 
             using Bitmap bitmap = targets.Single().RenderTarget!.Snapshot();
@@ -312,39 +309,34 @@ public sealed class CurvesAndLutEffectShaderTests
 
         Assert.That(
             tokens.Select(static token => token.RegistrationState),
-            Is.All.EqualTo(RenderResourceRegistrationState.Released));
+            Is.All.EqualTo(RenderResourceRegistrationState.Released)
+        );
     }
 
     private static IEnumerable<TestCaseData> ResourceBackedEffects()
     {
         yield return new TestCaseData(
-                (Func<FilterEffect>)(() => new Curves
-                {
-                    MasterCurve =
+            (Func<FilterEffect>)(
+                () =>
+                    new Curves
                     {
-                        Value = new CurveMap(
-                            [new CurveControlPoint(0, 1), new CurveControlPoint(1, 0)]),
-                    },
-                }))
-            .SetName("Curves_DirectCompatibilityResourceLifecycle");
+                        MasterCurve =
+                        {
+                            Value = new CurveMap([new CurveControlPoint(0, 1), new CurveControlPoint(1, 0)]),
+                        },
+                    }
+            )
+        ).SetName("Curves_DirectCompatibilityResourceLifecycle");
         yield return new TestCaseData(
-                (Func<FilterEffect>)(() => new LutEffect
-                {
-                    Source =
-                    {
-                        Value = CreateRedToCyanLutSource(CubeFileDimension.OneDimension),
-                    },
-                }))
-            .SetName("LutEffect1D_DirectCompatibilityResourceLifecycle");
+            (Func<FilterEffect>)(
+                () => new LutEffect { Source = { Value = CreateRedToCyanLutSource(CubeFileDimension.OneDimension) } }
+            )
+        ).SetName("LutEffect1D_DirectCompatibilityResourceLifecycle");
         yield return new TestCaseData(
-                (Func<FilterEffect>)(() => new LutEffect
-                {
-                    Source =
-                    {
-                        Value = CreateRedToCyanLutSource(CubeFileDimension.ThreeDimension),
-                    },
-                }))
-            .SetName("LutEffect3D_DirectCompatibilityResourceLifecycle");
+            (Func<FilterEffect>)(
+                () => new LutEffect { Source = { Value = CreateRedToCyanLutSource(CubeFileDimension.ThreeDimension) } }
+            )
+        ).SetName("LutEffect3D_DirectCompatibilityResourceLifecycle");
     }
 
     private static FEItem_Shader AssertTypedShader(FilterEffectContext context)
@@ -358,10 +350,7 @@ public sealed class CurvesAndLutEffectShaderTests
 
     private static SkslSource RecordLutSource(CubeFileDimension dimension)
     {
-        var effect = new LutEffect
-        {
-            Source = { Value = CreateRedToCyanLutSource(dimension) },
-        };
+        var effect = new LutEffect { Source = { Value = CreateRedToCyanLutSource(dimension) } };
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(s_bounds);
 
@@ -377,11 +366,7 @@ public sealed class CurvesAndLutEffectShaderTests
         backing.Value.Canvas.Flush();
         using var targets = new EffectTargets
         {
-            new EffectTarget(
-                backing,
-                s_bounds,
-                EffectiveScale.At(1),
-                PixelRect.FromRect(s_bounds, 1)),
+            new EffectTarget(backing, s_bounds, EffectiveScale.At(1), PixelRect.FromRect(s_bounds, 1)),
         };
         using var builder = new SKImageFilterBuilder();
         using var executor = new FilterEffectExecutor(
@@ -392,7 +377,8 @@ public sealed class CurvesAndLutEffectShaderTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
 
         executor.Apply(context);
         executor.Flush(false);
@@ -403,18 +389,18 @@ public sealed class CurvesAndLutEffectShaderTests
 
     private static SKColor Render(FilterEffect effect, int? expectedShaderStages = null, Brush.Resource? fill = null)
     {
-        using var root = new FilterEffectRenderNode(
-            effect.ToResource(CompositionContext.Default));
-        root.AddChild(new RectangleRenderNode(
-            s_bounds,
-            fill ?? Brushes.Resource.Red,
-            null));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var root = new FilterEffectRenderNode(effect.ToResource(CompositionContext.Default));
+        root.AddChild(new RectangleRenderNode(s_bounds, fill ?? Brushes.Resource.Red, null));
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         if (expectedShaderStages is int expected)
         {
@@ -445,8 +431,7 @@ public sealed class CurvesAndLutEffectShaderTests
     {
         string cubeText = dimension switch
         {
-            CubeFileDimension.OneDimension =>
-                """
+            CubeFileDimension.OneDimension => """
                 TITLE "invert-1d"
                 LUT_1D_SIZE 2
                 DOMAIN_MIN 0 0 0
@@ -454,8 +439,7 @@ public sealed class CurvesAndLutEffectShaderTests
                 1 1 1
                 0 0 0
                 """,
-            CubeFileDimension.ThreeDimension =>
-                """
+            CubeFileDimension.ThreeDimension => """
                 TITLE "invert-3d"
                 LUT_3D_SIZE 2
                 DOMAIN_MIN 0 0 0
@@ -472,9 +456,9 @@ public sealed class CurvesAndLutEffectShaderTests
             _ => throw new ArgumentOutOfRangeException(nameof(dimension)),
         };
         var source = new CubeSource();
-        source.ReadFrom(new Uri(
-            "data:text/plain;base64,"
-            + Convert.ToBase64String(Encoding.ASCII.GetBytes(cubeText + "\n"))));
+        source.ReadFrom(
+            new Uri("data:text/plain;base64," + Convert.ToBase64String(Encoding.ASCII.GetBytes(cubeText + "\n")))
+        );
         return source;
     }
 }

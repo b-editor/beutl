@@ -40,9 +40,10 @@ public sealed class LayerRequiredRegionTests
             // A scaled group isolates its content in a target layer scope that spans all of that content.
             var transform = new TransformRenderNode(
                 Matrix.CreateTranslation(-100, -60)
-                * Matrix.CreateScale(1.015f, 1.015f)
-                * Matrix.CreateTranslation(100, 60),
-                TransformOperator.Prepend);
+                    * Matrix.CreateScale(1.015f, 1.015f)
+                    * Matrix.CreateTranslation(100, 60),
+                TransformOperator.Prepend
+            );
             var isolation = new ContentIsolationRenderNode(isolatesContent: true);
             AddContent(isolation, far);
             transform.AddChild(isolation);
@@ -116,10 +117,15 @@ public sealed class LayerRequiredRegionTests
         Assert.Multiple(() =>
         {
             Assert.That(part.GetPixelSpan().ToArray(), Is.EqualTo(whole.GetPixelSpan().ToArray()));
-            Assert.That(wholeSizes.Max(static size => Math.Max(size.Width, size.Height)), Is.GreaterThan(512),
-                "a custom effect that does not say where it reads must be given the whole layer");
-            Assert.That(partSizes.Select(static size => Math.Max(size.Width, size.Height)),
-                Is.All.LessThanOrEqualTo(512));
+            Assert.That(
+                wholeSizes.Max(static size => Math.Max(size.Width, size.Height)),
+                Is.GreaterThan(512),
+                "a custom effect that does not say where it reads must be given the whole layer"
+            );
+            Assert.That(
+                partSizes.Select(static size => Math.Max(size.Width, size.Height)),
+                Is.All.LessThanOrEqualTo(512)
+            );
         });
 
         static RenderNode Create(bool declaresWhereItReads, bool blurAfter)
@@ -143,7 +149,8 @@ public sealed class LayerRequiredRegionTests
                     DeclaresWhereItReads = declaresWhereItReads,
                     // A filter in the same effect after the move widens the extent the script shades by.
                     BlurAfter = blurAfter ? new Size(2, 2) : null,
-                }.ToResource(CompositionContext.Default));
+                }.ToResource(CompositionContext.Default)
+            );
             var layer = new LayerRenderNode(new Rect(-40, -40, FarOffset + 400, 200));
             AddContent(layer, far: true);
             move.AddChild(layer);
@@ -165,10 +172,15 @@ public sealed class LayerRequiredRegionTests
         Assert.Multiple(() =>
         {
             Assert.That(part.GetPixelSpan().ToArray(), Is.EqualTo(whole.GetPixelSpan().ToArray()));
-            Assert.That(wholeSizes.Max(static size => Math.Max(size.Width, size.Height)), Is.GreaterThan(512),
-                "a custom effect that does not say where it reads must be given every value whole");
-            Assert.That(partSizes.Select(static size => Math.Max(size.Width, size.Height)),
-                Is.All.LessThanOrEqualTo(512));
+            Assert.That(
+                wholeSizes.Max(static size => Math.Max(size.Width, size.Height)),
+                Is.GreaterThan(512),
+                "a custom effect that does not say where it reads must be given every value whole"
+            );
+            Assert.That(
+                partSizes.Select(static size => Math.Max(size.Width, size.Height)),
+                Is.All.LessThanOrEqualTo(512)
+            );
         });
 
         static RenderNode Create(bool declaresWhereItReads)
@@ -179,7 +191,8 @@ public sealed class LayerRequiredRegionTests
                     Offset = new Vector(7.25f, -5.5f),
                     MovesEachFurther = true,
                     DeclaresWhereItReads = declaresWhereItReads,
-                }.ToResource(CompositionContext.Default));
+                }.ToResource(CompositionContext.Default)
+            );
             move.AddChild(new RectangleRenderNode(new Rect(FarOffset, 30, 2000, 50), Brushes.Resource.White, null));
             move.AddChild(new RectangleRenderNode(new Rect(20, 20, 60, 40), Brushes.Resource.White, null));
             move.AddChild(new RectangleRenderNode(new Rect(100, 60, 40, 30), Brushes.Resource.White, null));
@@ -197,11 +210,16 @@ public sealed class LayerRequiredRegionTests
         Assert.Multiple(() =>
         {
             Assert.That(farSizes, Is.Not.Empty, "the fixture must materialize the layer");
-            Assert.That(far.GetPixelSpan().ToArray(), Is.EqualTo(near.GetPixelSpan().ToArray()),
-                "content outside the frame must not change what the frame shows");
-            Assert.That(farSizes.Select(static size => Math.Max(size.Width, size.Height)),
+            Assert.That(
+                far.GetPixelSpan().ToArray(),
+                Is.EqualTo(near.GetPixelSpan().ToArray()),
+                "content outside the frame must not change what the frame shows"
+            );
+            Assert.That(
+                farSizes.Select(static size => Math.Max(size.Width, size.Height)),
                 Is.All.LessThanOrEqualTo(512),
-                "no intermediate may reach the far content's extent");
+                "no intermediate may reach the far content's extent"
+            );
         });
     }
 
@@ -211,8 +229,10 @@ public sealed class LayerRequiredRegionTests
         // Content just past the frame keeps the layer's own edge out of sight in both renders, so the frame compares
         // what the far content adds rather than how a buffer's edge is sampled.
         layer.AddChild(new RectangleRenderNode(new Rect(230, 90, 20, 20), Brushes.Resource.White, null));
-        var rotated = new TransformRenderNode(Matrix.CreateRotation(MathF.PI / 7) * Matrix.CreateTranslation(130, 30),
-            TransformOperator.Prepend);
+        var rotated = new TransformRenderNode(
+            Matrix.CreateRotation(MathF.PI / 7) * Matrix.CreateTranslation(130, 30),
+            TransformOperator.Prepend
+        );
         rotated.AddChild(new RectangleRenderNode(new Rect(0, 0, 50, 30), Brushes.Resource.White, null));
         layer.AddChild(rotated);
         if (far)
@@ -224,15 +244,19 @@ public sealed class LayerRequiredRegionTests
         using RenderNode ownedRoot = root;
         using var destination = new CpuRenderTarget(s_frame);
         using var canvas = new ImmediateCanvas(destination, RenderIntent.Delivery, logicalSize: s_frame.ToSize(1));
-        using var renderer = new RenderNodeRenderer(ownedRoot, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            TargetDomain = new Rect(default, s_frame.ToSize(1)),
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new RecordingCpuTargetFactory(requestedSizes));
+        using var renderer = new RenderNodeRenderer(
+            ownedRoot,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                TargetDomain = new Rect(default, s_frame.ToSize(1)),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new RecordingCpuTargetFactory(requestedSizes)
+        );
 
         renderer.Render(canvas);
         return destination.Snapshot();
@@ -250,16 +274,20 @@ public sealed class LayerRequiredRegionTests
     {
         public PixelSize? ReadbackSize { get; private set; }
 
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.TargetCommand(
-                [],
-                TargetCommandDescription.CreateRequestLocal(
-                    session => session.UseSnapshot(
-                        bitmap => ReadbackSize = new PixelSize(bitmap.Width, bitmap.Height)),
-                    TargetRegion.Region(region),
-                    Rect.Empty,
-                    RenderHitTestContract.None,
-                    TargetAccess.Readback)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.TargetCommand(
+                    [],
+                    TargetCommandDescription.CreateRequestLocal(
+                        session =>
+                            session.UseSnapshot(bitmap => ReadbackSize = new PixelSize(bitmap.Width, bitmap.Height)),
+                        TargetRegion.Region(region),
+                        Rect.Empty,
+                        RenderHitTestContract.None,
+                        TargetAccess.Readback
+                    )
+                )
+            );
     }
 
     private sealed class RecordingCpuTargetFactory(List<PixelSize> requestedSizes) : IRenderTargetFactory
@@ -299,8 +327,10 @@ internal sealed class FixedOffsetEffect : FilterEffect
         {
             var effect = (FixedOffsetEffect)RequireOriginal();
             Action<(Vector Offset, bool Further), CustomFilterEffectContext> move = static (data, effectContext) =>
-                effectContext.ForEach((index, target) =>
-                    target.Bounds = target.Bounds.Translate(data.Offset * (data.Further ? index + 1 : 1)));
+                effectContext.ForEach(
+                    (index, target) =>
+                        target.Bounds = target.Bounds.Translate(data.Offset * (data.Further ? index + 1 : 1))
+                );
             if (effect.DeclaresWhereItReads)
             {
                 context.CustomEffectWithSamplingBounds(
@@ -311,7 +341,8 @@ internal sealed class FixedOffsetEffect : FilterEffect
                         // From the nearest move to the furthest of three targets'.
                         Vector reach = data.Offset * (data.Further ? 3 : 1);
                         return output.Translate(-data.Offset).Union(output.Translate(-reach));
-                    });
+                    }
+                );
             }
             else
             {

@@ -28,9 +28,13 @@ public sealed class BeutlAgentWorkspaceHostTests
     {
         string home = BeutlHomeIsolation.CurrentHome!;
         var config = new AiAgentConfig();
-        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            AgentHostTestHelpers.AvailablePort(), "runtime-settings-token",
-            registryDirectory: Path.Combine(home, "runtime-settings-endpoint"));
+        await using var endpoint = new AgentHostEndpoint(
+            TestShell.Project,
+            TestShell.Editor,
+            AgentHostTestHelpers.AvailablePort(),
+            "runtime-settings-token",
+            registryDirectory: Path.Combine(home, "runtime-settings-endpoint")
+        );
         await using var runtime = new AgentRuntimeManager(new AgentTabTestBridge(), new AgentThreadStore(home));
         var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
         var changes = new List<string?>();
@@ -46,7 +50,17 @@ public sealed class BeutlAgentWorkspaceHostTests
         workspace.RuntimeSettingsChanged -= record;
         config.EnableNotificationSound.Value = false;
 
-        Assert.That(changes, Is.EqualTo(new string?[] { nameof(AiAgentConfig.EnableNotifications), nameof(AiAgentConfig.SuggestNextMessage), null }));
+        Assert.That(
+            changes,
+            Is.EqualTo(
+                new string?[]
+                {
+                    nameof(AiAgentConfig.EnableNotifications),
+                    nameof(AiAgentConfig.SuggestNextMessage),
+                    null,
+                }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -60,18 +74,30 @@ public sealed class BeutlAgentWorkspaceHostTests
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("agent-lone-scene");
             string scene = editor.Scene.Uri!.LocalPath;
             string project = TestShell.Project.CurrentProject.Value!.Uri!.LocalPath;
-            await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-                AgentHostTestHelpers.AvailablePort(), "lone-scene-token",
-                registryDirectory: Path.Combine(home, "lone-scene-endpoint"));
+            await using var endpoint = new AgentHostEndpoint(
+                TestShell.Project,
+                TestShell.Editor,
+                AgentHostTestHelpers.AvailablePort(),
+                "lone-scene-token",
+                registryDirectory: Path.Combine(home, "lone-scene-endpoint")
+            );
             await using var runtime = new AgentRuntimeManager(new AgentTabTestBridge(), new AgentThreadStore(home));
             var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
             // What a tab of the scene opened with no project keeps it under.
-            var thread = await runtime.CreateThreadAsync(scene, workspace.GetProviders()[1], "Alone", AgentPermissionMode.Auto);
+            var thread = await runtime.CreateThreadAsync(
+                scene,
+                workspace.GetProviders()[1],
+                "Alone",
+                AgentPermissionMode.Auto
+            );
             Assert.That(await runtime.ListThreadsAsync(project), Is.Empty);
 
             using var tab = workspace.CreateWorkspace(editor)!;
 
-            Assert.That((await runtime.ListThreadsAsync(project)).Select(item => item.Id), Is.EqualTo(new[] { thread.Id }));
+            Assert.That(
+                (await runtime.ListThreadsAsync(project)).Select(item => item.Id),
+                Is.EqualTo(new[] { thread.Id })
+            );
         }
         finally
         {
@@ -82,8 +108,13 @@ public sealed class BeutlAgentWorkspaceHostTests
     [AvaloniaTest]
     public async Task OpenTabsRefreshProvidersAndApplyDefaultsToNewThreads()
     {
-        var (project, _, editor) = await TestShell.OpenNewSceneAsync("Agent Settings", 720, 480, 24,
-            duration: MediaTime.FromSeconds(6));
+        var (project, _, editor) = await TestShell.OpenNewSceneAsync(
+            "Agent Settings",
+            720,
+            480,
+            24,
+            duration: MediaTime.FromSeconds(6)
+        );
         string home = BeutlHomeIsolation.CurrentHome!;
         string missingCommand = Path.Combine(home, "missing-agent-executable");
         var config = new AiAgentConfig
@@ -91,11 +122,15 @@ public sealed class BeutlAgentWorkspaceHostTests
             ClaudeCodeExecutablePath = { Value = missingCommand },
             CodexExecutablePath = { Value = missingCommand },
             DefaultRuntimeProviderId = { Value = "codex" },
-            StdioCommand = { Value = "test-mcp" }
+            StdioCommand = { Value = "test-mcp" },
         };
-        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            AgentHostTestHelpers.AvailablePort(), "stage3-test-token",
-            registryDirectory: Path.Combine(home, "stage3-endpoint"));
+        await using var endpoint = new AgentHostEndpoint(
+            TestShell.Project,
+            TestShell.Editor,
+            AgentHostTestHelpers.AvailablePort(),
+            "stage3-test-token",
+            registryDirectory: Path.Combine(home, "stage3-endpoint")
+        );
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
         var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
@@ -106,20 +141,31 @@ public sealed class BeutlAgentWorkspaceHostTests
         Assert.That(left.SelectedProvider?.IsAvailable == true, Is.False);
 
         settings.RuntimeSettings.CodexExecutablePath.Value = Environment.ProcessPath!;
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => left.SelectedProvider?.IsAvailable == true && right.SelectedProvider?.IsAvailable == true);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            left.SelectedProvider?.IsAvailable == true && right.SelectedProvider?.IsAvailable == true
+        );
 
-        var lockedThread = await runtime.CreateThreadAsync(project.Uri!.LocalPath, workspace.GetProviders()[1],
-            "Existing conversation", AgentPermissionMode.Supervised, "previous-model");
+        var lockedThread = await runtime.CreateThreadAsync(
+            project.Uri!.LocalPath,
+            workspace.GetProviders()[1],
+            "Existing conversation",
+            AgentPermissionMode.Supervised,
+            "previous-model"
+        );
         await left.SelectThreadAsync(lockedThread);
         settings.RuntimeSettings.NewProvider.Name.Value = "Local ACP";
         settings.RuntimeSettings.NewProvider.Command.Value = Environment.ProcessPath!;
         settings.RuntimeSettings.AddProvider.Execute();
         config.DefaultRuntimeProviderId.Value = "local-acp";
-        settings.RuntimeSettings.DefaultPermission.Value = settings.RuntimeSettings.PermissionChoices.Single(p => p.Mode == AgentPermissionMode.AutoAcceptEdits);
+        settings.RuntimeSettings.DefaultPermission.Value = settings.RuntimeSettings.PermissionChoices.Single(p =>
+            p.Mode == AgentPermissionMode.AutoAcceptEdits
+        );
         config.DefaultModel.Value = "new-model";
-        await HeadlessTestHelpers.WaitUntilAsync(() => left.Providers.Any(p => p.Descriptor.Id == "local-acp" && p.IsAvailable)
-            && right.SelectedProvider?.Descriptor.Id == "local-acp" && right.SelectedPermissionMode.Mode == AgentPermissionMode.AutoAcceptEdits);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            left.Providers.Any(p => p.Descriptor.Id == "local-acp" && p.IsAvailable)
+            && right.SelectedProvider?.Descriptor.Id == "local-acp"
+            && right.SelectedPermissionMode.Mode == AgentPermissionMode.AutoAcceptEdits
+        );
 
         Assert.Multiple(() =>
         {
@@ -138,15 +184,23 @@ public sealed class BeutlAgentWorkspaceHostTests
         right.Prompt = prompt;
         await right.SendAsync();
         Assert.That(bridge.OpenedSession!.Model, Is.EqualTo("new-model"));
-        Assert.That(workspace.BundledSkills.Any(skill => skill.Name == "beutl-agent-look-effect-chain"
-            && skill.Kind == AgentComposerSuggestionKind.Skill && !string.IsNullOrWhiteSpace(skill.Description)), Is.True);
+        Assert.That(
+            workspace.BundledSkills.Any(skill =>
+                skill.Name == "beutl-agent-look-effect-chain"
+                && skill.Kind == AgentComposerSuggestionKind.Skill
+                && !string.IsNullOrWhiteSpace(skill.Description)
+            ),
+            Is.True
+        );
         Assert.That(sent!.Text, Is.EqualTo(prompt));
         Assert.That(sent.BundledSkills!.Single().Name, Is.EqualTo("beutl-agent-look-effect-chain"));
         Assert.That(sent.BundledSkills!.Single().Instructions, Does.Contain("# Beutl"));
 
         settings.RuntimeSettings.RemoveProvider("local-acp");
-        await HeadlessTestHelpers.WaitUntilAsync(() => left.Providers.All(p => p.Descriptor.Id != "local-acp")
-            && right.SelectedProvider is { IsAvailable: false, Descriptor.Id: "local-acp" });
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            left.Providers.All(p => p.Descriptor.Id != "local-acp")
+            && right.SelectedProvider is { IsAvailable: false, Descriptor.Id: "local-acp" }
+        );
         Assert.That(right.SelectedThread!.ProviderId, Is.EqualTo("local-acp"));
     }
 
@@ -155,25 +209,42 @@ public sealed class BeutlAgentWorkspaceHostTests
     [AvaloniaTest]
     public async Task OffersAndServesTheFilmCraftSkillOnlyWhileItsSettingIsOn()
     {
-        var (project, _, editor) = await TestShell.OpenNewSceneAsync("Film Craft", 720, 480, 24,
-            duration: MediaTime.FromSeconds(6));
+        var (project, _, editor) = await TestShell.OpenNewSceneAsync(
+            "Film Craft",
+            720,
+            480,
+            24,
+            duration: MediaTime.FromSeconds(6)
+        );
         string home = BeutlHomeIsolation.CurrentHome!;
         var config = new AiAgentConfig
         {
             StdioCommand = { Value = "custom-mcp" },
             CodexExecutablePath = { Value = Environment.ProcessPath! },
         };
-        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            AgentHostTestHelpers.AvailablePort(), "film-craft-token",
-            registryDirectory: Path.Combine(home, "film-craft-endpoint"));
+        await using var endpoint = new AgentHostEndpoint(
+            TestShell.Project,
+            TestShell.Editor,
+            AgentHostTestHelpers.AvailablePort(),
+            "film-craft-token",
+            registryDirectory: Path.Combine(home, "film-craft-endpoint")
+        );
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
         var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
         AgentProviderDescriptor provider = workspace.GetProviders().Single(provider => provider.Id == "codex");
         string projectPath = project.Uri!.LocalPath;
-        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Film craft", workspace.DefaultPermissionMode);
-        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var thread = await runtime.CreateThreadAsync(
+            projectPath,
+            provider,
+            "Film craft",
+            workspace.DefaultPermissionMode
+        );
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+        );
         AgentTurnRequest? sent = null;
         bridge.Script = (request, _) =>
         {
@@ -181,12 +252,23 @@ public sealed class BeutlAgentWorkspaceHostTests
             return Task.CompletedTask;
         };
 
-        async Task<(IReadOnlyList<AgentSkillInstruction> Skills, IReadOnlyDictionary<string, string> Environment)> SendAsync()
+        async Task<(
+            IReadOnlyList<AgentSkillInstruction> Skills,
+            IReadOnlyDictionary<string, string> Environment
+        )> SendAsync()
         {
-            await workspace.RunTurnAsync(editor, projectPath, provider,
-                new AgentTurnRequest(thread.Id, Guid.NewGuid(),
-                    "$beutl-agent-film-craft $beutl-agent-timeline-from-shotlist Make a launch film"),
-                callbacks, CancellationToken.None);
+            await workspace.RunTurnAsync(
+                editor,
+                projectPath,
+                provider,
+                new AgentTurnRequest(
+                    thread.Id,
+                    Guid.NewGuid(),
+                    "$beutl-agent-film-craft $beutl-agent-timeline-from-shotlist Make a launch film"
+                ),
+                callbacks,
+                CancellationToken.None
+            );
             var server = (StdioMcpServerSpec)bridge.OpenedSession!.McpServers.Single();
             return (sent!.BundledSkills!, server.Env!);
         }
@@ -194,34 +276,57 @@ public sealed class BeutlAgentWorkspaceHostTests
         string[] offeredByDefault = [.. workspace.BundledSkills.Select(skill => skill.Name)];
         var byDefault = await SendAsync();
         config.EnableFilmCraftSkill.Value = true;
-        AgentComposerSuggestion? offered = workspace.BundledSkills.SingleOrDefault(skill => skill.Name == "beutl-agent-film-craft");
+        AgentComposerSuggestion? offered = workspace.BundledSkills.SingleOrDefault(skill =>
+            skill.Name == "beutl-agent-film-craft"
+        );
         var turnedOn = await SendAsync();
 
         Assert.Multiple(() =>
         {
-            Assert.That(offeredByDefault, Does.Contain("beutl-agent-timeline-from-shotlist").And.Not.Contain("beutl-agent-film-craft"));
-            Assert.That(byDefault.Skills.Select(skill => skill.Name), Is.EqualTo(new[] { "beutl-agent-timeline-from-shotlist" }));
+            Assert.That(
+                offeredByDefault,
+                Does.Contain("beutl-agent-timeline-from-shotlist").And.Not.Contain("beutl-agent-film-craft")
+            );
+            Assert.That(
+                byDefault.Skills.Select(skill => skill.Name),
+                Is.EqualTo(new[] { "beutl-agent-timeline-from-shotlist" })
+            );
             Assert.That(byDefault.Environment.ContainsKey(AgentToolkitOptionalGroups.EnvironmentVariable), Is.False);
 
             Assert.That(offered?.Kind, Is.EqualTo(AgentComposerSuggestionKind.Skill));
             Assert.That(offered?.Description, Does.Contain("HyperFrames"));
-            Assert.That(turnedOn.Skills.Select(skill => skill.Name),
-                Is.EquivalentTo(new[] { "beutl-agent-film-craft", "beutl-agent-timeline-from-shotlist" }));
+            Assert.That(
+                turnedOn.Skills.Select(skill => skill.Name),
+                Is.EquivalentTo(new[] { "beutl-agent-film-craft", "beutl-agent-timeline-from-shotlist" })
+            );
             // The instructions name the references, which the server the tab starts serves as skill:// resources.
-            Assert.That(turnedOn.Skills.Single(skill => skill.Name == "beutl-agent-film-craft").Instructions,
-                Does.Contain("references/story.md").And.Contain("skill://beutl/beutl-agent-film-craft/"));
-            Assert.That(turnedOn.Environment[AgentToolkitOptionalGroups.EnvironmentVariable],
-                Is.EqualTo(AgentToolkitOptionalGroups.FilmCraft));
+            Assert.That(
+                turnedOn.Skills.Single(skill => skill.Name == "beutl-agent-film-craft").Instructions,
+                Does.Contain("references/story.md").And.Contain("skill://beutl/beutl-agent-film-craft/")
+            );
+            Assert.That(
+                turnedOn.Environment[AgentToolkitOptionalGroups.EnvironmentVariable],
+                Is.EqualTo(AgentToolkitOptionalGroups.FilmCraft)
+            );
         });
     }
 
     [AvaloniaTest]
     public async Task InjectsEditorContextAndRecordsOnlyTheAttributedLiveMcpEdit()
     {
-        var (project, scene, editor) = await TestShell.OpenNewSceneAsync("Agent Context", 720, 480, 24,
-            duration: MediaTime.FromSeconds(6));
+        var (project, scene, editor) = await TestShell.OpenNewSceneAsync(
+            "Agent Context",
+            720,
+            480,
+            24,
+            duration: MediaTime.FromSeconds(6)
+        );
         string originalSceneName = scene.Name.Value;
-        var element = new Element { Name = { Value = "Selected title" }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var element = new Element
+        {
+            Name = { Value = "Selected title" },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         scene.Children.Add(element);
         editor.HistoryManager.Commit("Set up the scene");
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(1.5));
@@ -233,11 +338,18 @@ public sealed class BeutlAgentWorkspaceHostTests
             StdioCommand = { Value = "custom-mcp" },
             StdioArguments = { Value = "--option\r\nvalue with spaces" },
             CodexExecutablePath = { Value = Environment.ProcessPath! },
-            CustomRuntimeProvidersJson = { Value = """[{"id":"custom","displayName":"Custom","command":"acp","arguments":["serve"]}]""" }
+            CustomRuntimeProvidersJson =
+            {
+                Value = """[{"id":"custom","displayName":"Custom","command":"acp","arguments":["serve"]}]""",
+            },
         };
-        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            AgentHostTestHelpers.AvailablePort(), "stage2-test-token",
-            registryDirectory: Path.Combine(home, "stage2-endpoint"));
+        await using var endpoint = new AgentHostEndpoint(
+            TestShell.Project,
+            TestShell.Editor,
+            AgentHostTestHelpers.AvailablePort(),
+            "stage2-test-token",
+            registryDirectory: Path.Combine(home, "stage2-endpoint")
+        );
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
         var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
@@ -245,12 +357,20 @@ public sealed class BeutlAgentWorkspaceHostTests
         Assert.That(providers.Select(provider => provider.Id), Is.EqualTo(new[] { "claude", "codex", "custom" }));
         var provider = providers[1];
         string projectPath = project.Uri!.LocalPath;
-        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Live test", workspace.DefaultPermissionMode);
+        var thread = await runtime.CreateThreadAsync(
+            projectPath,
+            provider,
+            "Live test",
+            workspace.DefaultPermissionMode
+        );
         string framePath = Path.Combine(home, "frame.png");
         var attachments = new[] { new AgentAttachedFile(framePath, "image/png", "frame.png") };
         AgentUserAttachment[] userAttachments = [new(framePath, "frame.png", "image/png", null, true)];
-        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+        );
         AgentContextSnapshot? observedContext = null;
 
         bridge.Script = async (request, ct) =>
@@ -258,29 +378,40 @@ public sealed class BeutlAgentWorkspaceHostTests
             observedContext = request.Context;
             var mcp = (StdioMcpServerSpec)bridge.OpenedSession!.McpServers.Single();
             await endpoint.StartAsync(ct);
-            await using var client = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
-            {
-                Endpoint = endpoint.EndpointUri!,
-                TransportMode = HttpTransportMode.StreamableHttp,
-                AdditionalHeaders = new Dictionary<string, string>
+            await using var client = await McpClient.CreateAsync(
+                new HttpClientTransport(
+                    new HttpClientTransportOptions
+                    {
+                        Endpoint = endpoint.EndpointUri!,
+                        TransportMode = HttpTransportMode.StreamableHttp,
+                        AdditionalHeaders = new Dictionary<string, string>
+                        {
+                            ["Authorization"] = "Bearer " + endpoint.Token,
+                            [AgentHostPeerClient.AgentThreadHeader] = mcp.Env![
+                                AgentHostPeerClient.AgentThreadEnvironmentVariable
+                            ],
+                        },
+                    }
+                ),
+                cancellationToken: ct
+            );
+            var result = await client.CallToolAsync(
+                "apply_edit",
+                new Dictionary<string, object?>
                 {
-                    ["Authorization"] = "Bearer " + endpoint.Token,
-                    [AgentHostPeerClient.AgentThreadHeader] = mcp.Env![AgentHostPeerClient.AgentThreadEnvironmentVariable]
-                }
-            }), cancellationToken: ct);
-            var result = await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-            {
-                ["sceneId"] = scene.Id.Value.ToString("D"),
-                ["schemaVersion"] = "1",
-                ["patch"] = new JsonObject { ["Name"] = "Edited live" }
-            }, cancellationToken: ct);
+                    ["sceneId"] = scene.Id.Value.ToString("D"),
+                    ["schemaVersion"] = "1",
+                    ["patch"] = new JsonObject { ["Name"] = "Edited live" },
+                },
+                cancellationToken: ct
+            );
             AgentHostTestHelpers.Success(result);
         };
 
         var turn = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Rename the scene")
         {
             Attachments = userAttachments,
-            IncludeSceneContext = true
+            IncludeSceneContext = true,
         };
         await workspace.RunTurnAsync(editor, projectPath, provider, turn, callbacks, CancellationToken.None);
         var server = (StdioMcpServerSpec)bridge.OpenedSession!.McpServers.Single();
@@ -310,7 +441,10 @@ public sealed class BeutlAgentWorkspaceHostTests
         var entries = await runtime.LoadTimelineAsync(projectPath, thread.Id);
         Assert.That(entries.OfType<AgentTurnHistoryRecorded>().Single().TransactionCount, Is.EqualTo(1));
         Assert.That(workspace.CanRevertTurn(editor, turn.TurnId), Is.True);
-        Assert.That((await workspace.RevertTurnAsync(editor, turn.TurnId, CancellationToken.None)).Result, Is.EqualTo(AgentTurnRevertResult.Reverted));
+        Assert.That(
+            (await workspace.RevertTurnAsync(editor, turn.TurnId, CancellationToken.None)).Result,
+            Is.EqualTo(AgentTurnRevertResult.Reverted)
+        );
         Assert.That(scene.Name.Value, Is.EqualTo(originalSceneName));
 
         bridge.Script = (request, _) =>
@@ -320,8 +454,18 @@ public sealed class BeutlAgentWorkspaceHostTests
         };
         Assert.That(runtime.PredictsNextMessages, Is.False);
         config.SuggestNextMessage.Value = true;
-        await workspace.RunTurnAsync(editor, projectPath, provider, turn with { TurnId = Guid.NewGuid(), IncludeSceneContext = false },
-            callbacks, CancellationToken.None);
+        await workspace.RunTurnAsync(
+            editor,
+            projectPath,
+            provider,
+            turn with
+            {
+                TurnId = Guid.NewGuid(),
+                IncludeSceneContext = false,
+            },
+            callbacks,
+            CancellationToken.None
+        );
         Assert.Multiple(() =>
         {
             Assert.That(runtime.PredictsNextMessages, Is.True);
@@ -339,37 +483,67 @@ public sealed class BeutlAgentWorkspaceHostTests
         string home = BeutlHomeIsolation.CurrentHome!;
         string directory = Path.Combine(home, "turn-scenes-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        Project project = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Opening", directory))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Opening", directory)
+        )!;
         Scene opening = project.Items.OfType<Scene>().Single();
         opening.Name.Value = "Opening";
-        Scene endCard = ProjectOperations.AddScene(project, new SceneCreateOptions(
-            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "End card"));
+        Scene endCard = ProjectOperations.AddScene(
+            project,
+            new SceneCreateOptions(640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "End card")
+        );
         ProjectOperations.Save(project);
         TestShell.Editor.ActivateTabItem(opening);
         HeadlessTestHelpers.Settle();
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
-        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            AgentHostTestHelpers.AvailablePort(), "turn-scenes-token",
-            registryDirectory: Path.Combine(home, "turn-scenes-endpoint"));
+        await using var endpoint = new AgentHostEndpoint(
+            TestShell.Project,
+            TestShell.Editor,
+            AgentHostTestHelpers.AvailablePort(),
+            "turn-scenes-token",
+            registryDirectory: Path.Combine(home, "turn-scenes-endpoint")
+        );
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
-        var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint,
-            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } }, home);
+        var workspace = new BeutlAgentWorkspaceHost(
+            runtime,
+            endpoint,
+            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } },
+            home
+        );
         var provider = workspace.GetProviders().Single(item => item.Id == "codex");
         string projectPath = project.Uri!.LocalPath;
-        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Two scenes", workspace.DefaultPermissionMode);
-        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
-        bridge.Script = (_, ct) => RenameAsync(endpoint, bridge, ct,
-            (opening, opening.Name.Value + " (agent)"), (endCard, endCard.Name.Value + " (agent)"));
+        var thread = await runtime.CreateThreadAsync(
+            projectPath,
+            provider,
+            "Two scenes",
+            workspace.DefaultPermissionMode
+        );
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+        );
+        bridge.Script = (_, ct) =>
+            RenameAsync(
+                endpoint,
+                bridge,
+                ct,
+                (opening, opening.Name.Value + " (agent)"),
+                (endCard, endCard.Name.Value + " (agent)")
+            );
 
         var first = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Rename both scenes");
         await workspace.RunTurnAsync(editor, projectPath, provider, first, callbacks, CancellationToken.None);
-        var recorded = (await runtime.LoadTimelineAsync(projectPath, thread.Id)).OfType<AgentTurnHistoryRecorded>().Single();
+        var recorded = (await runtime.LoadTimelineAsync(projectPath, thread.Id))
+            .OfType<AgentTurnHistoryRecorded>()
+            .Single();
         Assert.That(recorded.TransactionCount, Is.EqualTo(2));
-        Assert.That(recorded.Scenes!.Select(edits => (edits.Scene, edits.TransactionCount)),
-            Is.EqualTo(new[] { ("Opening", 1), ("End card", 1) }));
+        Assert.That(
+            recorded.Scenes!.Select(edits => (edits.Scene, edits.TransactionCount)),
+            Is.EqualTo(new[] { ("Opening", 1), ("End card", 1) })
+        );
         Assert.That(workspace.CanRevertTurn(editor, first.TurnId), Is.True);
         var reverted = await workspace.RevertTurnAsync(editor, first.TurnId, CancellationToken.None);
         Assert.That(reverted.Result, Is.EqualTo(AgentTurnRevertResult.Reverted));
@@ -412,27 +586,43 @@ public sealed class BeutlAgentWorkspaceHostTests
         string home = BeutlHomeIsolation.CurrentHome!;
         string directory = Path.Combine(home, "go-back-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        Project project = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Opening", directory))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Opening", directory)
+        )!;
         Scene opening = project.Items.OfType<Scene>().Single();
         opening.Name.Value = "Opening";
-        Scene endCard = ProjectOperations.AddScene(project, new SceneCreateOptions(
-            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "End card"));
+        Scene endCard = ProjectOperations.AddScene(
+            project,
+            new SceneCreateOptions(640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "End card")
+        );
         ProjectOperations.Save(project);
         TestShell.Editor.ActivateTabItem(opening);
         HeadlessTestHelpers.Settle();
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
-        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            AgentHostTestHelpers.AvailablePort(), "go-back-token", registryDirectory: Path.Combine(home, "go-back-endpoint"));
+        await using var endpoint = new AgentHostEndpoint(
+            TestShell.Project,
+            TestShell.Editor,
+            AgentHostTestHelpers.AvailablePort(),
+            "go-back-token",
+            registryDirectory: Path.Combine(home, "go-back-endpoint")
+        );
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
-        var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint,
-            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } }, home);
+        var workspace = new BeutlAgentWorkspaceHost(
+            runtime,
+            endpoint,
+            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } },
+            home
+        );
         var provider = workspace.GetProviders().Single(item => item.Id == "codex");
         string projectPath = project.Uri!.LocalPath;
         var thread = await runtime.CreateThreadAsync(projectPath, provider, "Names", workspace.DefaultPermissionMode);
-        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+        );
         AgentContextSnapshot? context = null;
         async Task RunAsync(params (Scene, string)[] names)
         {
@@ -441,20 +631,32 @@ public sealed class BeutlAgentWorkspaceHostTests
                 context = request.Context;
                 return names.Length > 0 ? RenameAsync(endpoint, bridge, ct, names) : Task.CompletedTask;
             };
-            await workspace.RunTurnAsync(editor, projectPath, provider,
-                new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Rename") { IncludeSceneContext = true }, callbacks, CancellationToken.None);
+            await workspace.RunTurnAsync(
+                editor,
+                projectPath,
+                provider,
+                new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Rename") { IncludeSceneContext = true },
+                callbacks,
+                CancellationToken.None
+            );
         }
         await RunAsync((opening, "Opening 1"));
         await RunAsync((opening, "Opening 2"), (endCard, "End card 2"));
         await RunAsync((opening, "Opening 3"));
-        var turns = (await runtime.LoadTimelineAsync(projectPath, thread.Id)).OfType<AgentTurnHistoryRecorded>().Skip(1).ToArray();
+        var turns = (await runtime.LoadTimelineAsync(projectPath, thread.Id))
+            .OfType<AgentTurnHistoryRecorded>()
+            .Skip(1)
+            .ToArray();
         var ids = turns.Select(turn => turn.TurnId!.Value).ToHashSet();
 
         var edits = workspace.FindTurnEdits(editor, turns)!;
         Assert.Multiple(() =>
         {
             Assert.That((edits.TurnCount, edits.TransactionCount, edits.Obstacle), Is.EqualTo((2, 3, (string?)null)));
-            Assert.That(edits.Changes, Has.Count.EqualTo(3).And.Some.Contains("End card 2").And.Some.Contains("Opening 3"));
+            Assert.That(
+                edits.Changes,
+                Has.Count.EqualTo(3).And.Some.Contains("End card 2").And.Some.Contains("Opening 3")
+            );
         });
 
         TestShell.Editor.TryGetTabItem(endCard, out var endCardTab);
@@ -462,7 +664,10 @@ public sealed class BeutlAgentWorkspaceHostTests
         endCard.Name.Value = "End card (user)";
         endCardHistory.Commit("Rename the end card");
         Assert.That(workspace.FindTurnEdits(editor, turns)!.Obstacle, Is.EqualTo(AgentStrings.SceneEditedSinceTurn));
-        Assert.That((await workspace.RevertTurnsAsync(editor, ids, CancellationToken.None)).Result, Is.EqualTo(AgentTurnRevertResult.HistoryChanged));
+        Assert.That(
+            (await workspace.RevertTurnsAsync(editor, ids, CancellationToken.None)).Result,
+            Is.EqualTo(AgentTurnRevertResult.HistoryChanged)
+        );
         Assert.That(opening.Name.Value, Is.EqualTo("Opening 3"), "The other scene stays as it is then.");
         endCardHistory.Undo();
 
@@ -487,53 +692,93 @@ public sealed class BeutlAgentWorkspaceHostTests
         await RunAsync();
         Assert.That(context!.UndoneSelfEditsCount, Is.Null);
 
-        var earlier = new AgentTurnHistoryRecorded(thread.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, 3, ["Move title", "Agent edit", "Agent edit"],
-            [new("Opening", 3)]);
+        var earlier = new AgentTurnHistoryRecorded(
+            thread.Id,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            3,
+            ["Move title", "Agent edit", "Agent edit"],
+            [new("Opening", 3)]
+        );
         edits = workspace.FindTurnEdits(editor, [earlier])!;
         Assert.Multiple(() =>
         {
-            Assert.That((edits.TransactionCount, edits.Obstacle), Is.EqualTo((3, AgentStrings.TurnEditsNotInHistory)), "Beutl has restarted since.");
+            Assert.That(
+                (edits.TransactionCount, edits.Obstacle),
+                Is.EqualTo((3, AgentStrings.TurnEditsNotInHistory)),
+                "Beutl has restarted since."
+            );
             Assert.That(edits.Changes, Is.EqualTo(new[] { "3 edits of 'Opening': Move title, Agent edit" }));
         });
 
         // One of the two scenes of the turn has closed, so its record stands for both.
         await RunAsync((opening, "Opening 4"), (endCard, "End card 4"));
         var last = (await runtime.LoadTimelineAsync(projectPath, thread.Id)).OfType<AgentTurnHistoryRecorded>().Last();
-        Assert.That(workspace.FindTurnEdits(editor, [last]), Has.Property("TransactionCount").EqualTo(2).And.Property("Obstacle").Null);
+        Assert.That(
+            workspace.FindTurnEdits(editor, [last]),
+            Has.Property("TransactionCount").EqualTo(2).And.Property("Obstacle").Null
+        );
         await TestShell.Editor.CloseTabItem(endCard);
         HeadlessTestHelpers.Settle();
         edits = workspace.FindTurnEdits(editor, [last])!;
-        Assert.That((edits.TurnCount, edits.TransactionCount, edits.Changes.Count, edits.Obstacle),
-            Is.EqualTo((1, 2, 1, AgentStrings.TurnEditsNotInHistory)));
-        Assert.That((await workspace.RevertTurnsAsync(editor, new HashSet<Guid> { last.TurnId!.Value }, CancellationToken.None)).Result,
-            Is.EqualTo(AgentTurnRevertResult.Unavailable));
+        Assert.That(
+            (edits.TurnCount, edits.TransactionCount, edits.Changes.Count, edits.Obstacle),
+            Is.EqualTo((1, 2, 1, AgentStrings.TurnEditsNotInHistory))
+        );
+        Assert.That(
+            (
+                await workspace.RevertTurnsAsync(
+                    editor,
+                    new HashSet<Guid> { last.TurnId!.Value },
+                    CancellationToken.None
+                )
+            ).Result,
+            Is.EqualTo(AgentTurnRevertResult.Unavailable)
+        );
         Assert.That(opening.Name.Value, Is.EqualTo("Opening 4"));
     }
 
     // Renames scenes as an agent does, through the live MCP server.
     private static async Task RenameAsync(
-        AgentHostEndpoint endpoint, AgentTabTestBridge bridge, CancellationToken cancellationToken, params (Scene Scene, string Name)[] names)
+        AgentHostEndpoint endpoint,
+        AgentTabTestBridge bridge,
+        CancellationToken cancellationToken,
+        params (Scene Scene, string Name)[] names
+    )
     {
         var mcp = (StdioMcpServerSpec)bridge.OpenedSession!.McpServers.Single();
         await endpoint.StartAsync(cancellationToken);
-        await using var client = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
-        {
-            Endpoint = endpoint.EndpointUri!,
-            TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = new Dictionary<string, string>
-            {
-                ["Authorization"] = "Bearer " + endpoint.Token,
-                [AgentHostPeerClient.AgentThreadHeader] = mcp.Env![AgentHostPeerClient.AgentThreadEnvironmentVariable]
-            }
-        }), cancellationToken: cancellationToken);
+        await using var client = await McpClient.CreateAsync(
+            new HttpClientTransport(
+                new HttpClientTransportOptions
+                {
+                    Endpoint = endpoint.EndpointUri!,
+                    TransportMode = HttpTransportMode.StreamableHttp,
+                    AdditionalHeaders = new Dictionary<string, string>
+                    {
+                        ["Authorization"] = "Bearer " + endpoint.Token,
+                        [AgentHostPeerClient.AgentThreadHeader] = mcp.Env![
+                            AgentHostPeerClient.AgentThreadEnvironmentVariable
+                        ],
+                    },
+                }
+            ),
+            cancellationToken: cancellationToken
+        );
         foreach (var (scene, name) in names)
         {
-            AgentHostTestHelpers.Success(await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-            {
-                ["sceneId"] = scene.Id.Value.ToString("D"),
-                ["schemaVersion"] = "1",
-                ["patch"] = new JsonObject { ["Name"] = name }
-            }, cancellationToken: cancellationToken));
+            AgentHostTestHelpers.Success(
+                await client.CallToolAsync(
+                    "apply_edit",
+                    new Dictionary<string, object?>
+                    {
+                        ["sceneId"] = scene.Id.Value.ToString("D"),
+                        ["schemaVersion"] = "1",
+                        ["patch"] = new JsonObject { ["Name"] = name },
+                    },
+                    cancellationToken: cancellationToken
+                )
+            );
         }
     }
 }

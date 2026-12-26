@@ -91,7 +91,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         DockLayoutTabExtension.Instance,
         TerminalTabExtension.Instance,
         WebBrowserTabExtension.Instance,
-        DarkBorderThemeExtension.Instance
+        DarkBorderThemeExtension.Instance,
     ];
 
     internal LoadPrimitiveExtensionTask(PackageManager manager, ITutorialService tutorials)
@@ -122,18 +122,21 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
                         "encoder",
                         "encoding",
                         "video",
-                        "audio");
+                        "audio"
+                    );
                     try
                     {
                         var component = new Extensions.FFmpeg.FFmpegComponentExtension();
                         var decoding = new Extensions.FFmpeg.Decoding.FFmpegDecodingExtension();
                         var encoding = new Extensions.FFmpeg.Encoding.FFmpegControlledEncodingExtension();
-                        var propertyEditor = new Extensions.FFmpeg.PropertyEditors.FFmpegEncoderSpecializedPropertyExtension();
+                        var propertyEditor =
+                            new Extensions.FFmpeg.PropertyEditors.FFmpegEncoderSpecializedPropertyExtension();
                         var proxy = new Extensions.FFmpeg.Proxy.FFmpegProxyExtension();
                         _manager.LoadBuiltInExtensions(
                             pkg.LocalId,
                             [component, decoding, encoding, propertyEditor, proxy],
-                            [decoding, encoding, propertyEditor]);
+                            [decoding, encoding, propertyEditor]
+                        );
                     }
                     catch (Exception ex)
                     {
@@ -161,7 +164,8 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
                         "encoder",
                         "encoding",
                         "video",
-                        "audio");
+                        "audio"
+                    );
                     try
                     {
                         var decoding = new Embedding.MediaFoundation.Decoding.MFDecodingExtension();
@@ -171,7 +175,11 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
                     catch (Exception ex)
                     {
                         Failures.Add((pkg, ex));
-                        _logger.LogError(ex, "Failed to load MediaFoundation extensions for package {Package}", pkg.Name);
+                        _logger.LogError(
+                            ex,
+                            "Failed to load MediaFoundation extensions for package {Package}",
+                            pkg.Name
+                        );
                     }
 
                     activity?.AddEvent(new("Loaded_MediaFoundation"));
@@ -194,7 +202,8 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
                         "encoder",
                         "encoding",
                         "video",
-                        "audio");
+                        "audio"
+                    );
                     try
                     {
                         var decoding = new Extensions.AVFoundation.Decoding.AVFDecodingExtension();

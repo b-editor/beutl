@@ -1,11 +1,9 @@
 ﻿using System.Net.Http;
 using System.Reactive.Concurrency;
 using System.Reactive.Subjects;
-
 using Beutl.Api.Objects;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.ExtensionsPages.DiscoverPages;
-
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
 
@@ -31,20 +29,24 @@ public class PackageReleaseResolverTests
         var latestObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var streamCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        using IDisposable subscription = PackageReleaseResolver.ObserveLatest(
+        using IDisposable subscription = PackageReleaseResolver
+            .ObserveLatest(
                 requests,
                 ImmediateScheduler.Instance,
                 () => null,
                 () => [],
                 version => version == "1.0.0" ? first.Task : second.Task,
-                ex => Assert.Fail(ex.ToString()))
-            .Subscribe(release =>
-            {
-                observed.Add(release);
-                latestObserved.TrySetResult();
-            },
-            ex => Assert.Fail(ex.ToString()),
-            () => streamCompleted.TrySetResult());
+                ex => Assert.Fail(ex.ToString())
+            )
+            .Subscribe(
+                release =>
+                {
+                    observed.Add(release);
+                    latestObserved.TrySetResult();
+                },
+                ex => Assert.Fail(ex.ToString()),
+                () => streamCompleted.TrySetResult()
+            );
 
         requests.OnNext(CreateIdentity("1.0.0"));
         requests.OnNext(CreateIdentity("2.0.0"));
@@ -67,15 +69,18 @@ public class PackageReleaseResolverTests
         var errors = new List<Exception>();
         var twoResults = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        using IDisposable subscription = PackageReleaseResolver.ObserveLatest(
+        using IDisposable subscription = PackageReleaseResolver
+            .ObserveLatest(
                 requests,
                 ImmediateScheduler.Instance,
                 () => null,
                 () => [],
-                version => version == "1.0.0"
-                    ? Task.FromException<Release>(new InvalidOperationException("lookup failed"))
-                    : Task.FromResult(recovered),
-                errors.Add)
+                version =>
+                    version == "1.0.0"
+                        ? Task.FromException<Release>(new InvalidOperationException("lookup failed"))
+                        : Task.FromResult(recovered),
+                errors.Add
+            )
             .Subscribe(release =>
             {
                 observed.Add(release);
@@ -105,7 +110,8 @@ public class PackageReleaseResolverTests
         var observed = new TaskCompletionSource<Release?>(TaskCreationOptions.RunContinuationsAsynchronously);
         int requestCount = 0;
 
-        using IDisposable subscription = PackageReleaseResolver.ObserveLatest(
+        using IDisposable subscription = PackageReleaseResolver
+            .ObserveLatest(
                 requests,
                 ImmediateScheduler.Instance,
                 () => null,
@@ -115,7 +121,8 @@ public class PackageReleaseResolverTests
                     requestCount++;
                     return Task.FromResult(cached);
                 },
-                ex => Assert.Fail(ex.ToString()))
+                ex => Assert.Fail(ex.ToString())
+            )
             .Subscribe(release => observed.TrySetResult(release));
 
         requests.OnNext(CreateIdentity(requested));
@@ -134,10 +141,8 @@ public class PackageReleaseResolverTests
         PackageIdentity installed = CreateIdentity("1.0.0");
         var observed = new List<PackageIdentity?>();
 
-        using IDisposable subscription = PackageReleaseResolver.ObserveWhenReleasesReady(
-                installedPackages,
-                releasesReady,
-                ImmediateScheduler.Instance)
+        using IDisposable subscription = PackageReleaseResolver
+            .ObserveWhenReleasesReady(installedPackages, releasesReady, ImmediateScheduler.Instance)
             .Subscribe(observed.Add);
 
         if (readyFirst)
@@ -169,7 +174,8 @@ public class PackageReleaseResolverTests
 
         scheduler.Schedule(() => schedulerThread.TrySetResult(Environment.CurrentManagedThreadId));
 
-        using IDisposable subscription = PackageReleaseResolver.ObserveLatest(
+        using IDisposable subscription = PackageReleaseResolver
+            .ObserveLatest(
                 requests,
                 scheduler,
                 () =>
@@ -183,7 +189,8 @@ public class PackageReleaseResolverTests
                     return [cached];
                 },
                 _ => Task.FromResult(cached),
-                ex => Assert.Fail(ex.ToString()))
+                ex => Assert.Fail(ex.ToString())
+            )
             .Subscribe(release =>
             {
                 observerThread = Environment.CurrentManagedThreadId;
@@ -213,15 +220,15 @@ public class PackageReleaseResolverTests
         var twoResults = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int captureCount = 0;
 
-        using IDisposable subscription = PackageReleaseResolver.ObserveLatest(
+        using IDisposable subscription = PackageReleaseResolver
+            .ObserveLatest(
                 requests,
                 ImmediateScheduler.Instance,
                 () => null,
-                () => ++captureCount == 1
-                    ? throw new InvalidOperationException("collection changed")
-                    : [recovered],
+                () => ++captureCount == 1 ? throw new InvalidOperationException("collection changed") : [recovered],
                 _ => Task.FromResult(recovered),
-                errors.Add)
+                errors.Add
+            )
             .Subscribe(release =>
             {
                 observed.Add(release);

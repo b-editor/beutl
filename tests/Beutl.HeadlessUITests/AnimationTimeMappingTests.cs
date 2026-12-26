@@ -48,8 +48,13 @@ public class AnimationTimeMappingTests
         var adapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
         using var property = new NumberEditorViewModel<float>(adapter);
-        property.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(Element), element), (typeof(Scene), editor.Scene), (typeof(IEditorClock), clock)));
+        property.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(Element), element),
+                (typeof(Scene), editor.Scene),
+                (typeof(IEditorClock), clock)
+            )
+        );
         var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
         timeline.AttachInline(adapter, element);
         InlineAnimationLayerViewModel inline = timeline.Inlines.Single(x => ReferenceEquals(x.Property, adapter));
@@ -61,7 +66,10 @@ public class AnimationTimeMappingTests
             Assert.That(property.IsAtKeyFrame.Value, Is.True);
             Assert.That(property.KeyFrameIndex.Value, Is.Zero);
             Assert.That(graph.Model.ConvertKeyTime(clock.CurrentTime.Value), Is.EqualTo(graph.First.KeyTime.Value));
-            Assert.That(inline.ConvertKeyTime(clock.CurrentTime.Value, graph.Animation), Is.EqualTo(graph.First.KeyTime.Value));
+            Assert.That(
+                inline.ConvertKeyTime(clock.CurrentTime.Value, graph.Animation),
+                Is.EqualTo(graph.First.KeyTime.Value)
+            );
             Assert.That(graph.Model.Margin.Value.Left, Is.EqualTo(origin * 150));
             Assert.That(inline.LeftMargin.Value.Left, Is.EqualTo(origin * 150));
 
@@ -95,9 +103,14 @@ public class AnimationTimeMappingTests
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
         clock.Seek(element.Start.Value);
         using var property = new NumberEditorViewModel<float>(adapter);
-        property.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(Element), element), (typeof(Scene), editor.Scene), (typeof(IEditorClock), clock),
-            (typeof(HistoryManager), editor.HistoryManager)));
+        property.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(Element), element),
+                (typeof(Scene), editor.Scene),
+                (typeof(IEditorClock), clock),
+                (typeof(HistoryManager), editor.HistoryManager)
+            )
+        );
 
         property.PrepareToEditAnimation();
 
@@ -122,8 +135,13 @@ public class AnimationTimeMappingTests
         var adapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
         using var property = new NumberEditorViewModel<float>(adapter);
-        property.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(Element), element), (typeof(Scene), editor.Scene), (typeof(IEditorClock), clock)));
+        property.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(Element), element),
+                (typeof(Scene), editor.Scene),
+                (typeof(IEditorClock), clock)
+            )
+        );
         clock.Seek(MediaTime.FromSeconds(0.5));
         Assert.That(property.IsAtKeyFrame.Value, Is.True);
 
@@ -143,8 +161,13 @@ public class AnimationTimeMappingTests
         var adapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
         using var property = new NumberEditorViewModel<float>(adapter);
-        property.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(Element), element), (typeof(Scene), editor.Scene), (typeof(IEditorClock), clock)));
+        property.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(Element), element),
+                (typeof(Scene), editor.Scene),
+                (typeof(IEditorClock), clock)
+            )
+        );
         clock.Seek(MediaTime.FromSeconds(5.5));
         Assert.That(property.IsAtKeyFrame.Value, Is.True);
 
@@ -208,7 +231,12 @@ public class AnimationTimeMappingTests
     {
         await TestReset.ResetShellAsync();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("node-member-panel-time");
-        await TestShell.AddElementAsync(editor, () => new NodeGraphDrawable(), MediaTime.FromSeconds(5), MediaTime.FromSeconds(10));
+        await TestShell.AddElementAsync(
+            editor,
+            () => new NodeGraphDrawable(),
+            MediaTime.FromSeconds(5),
+            MediaTime.FromSeconds(10)
+        );
         Element element = scene.Children.Single();
         var drawable = (NodeGraphDrawable)element.Objects.Single();
         var port = new LayerInputNode.LayerInputPort<float>();
@@ -216,15 +244,19 @@ public class AnimationTimeMappingTests
         var adapter = (NodePropertyAdapter<float>)port.Property!;
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 200 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 200 } }
+        );
         adapter.Animation = animation;
         var node = new LayerInputNode();
         node.Items.Add(port);
         drawable.Model.Value!.Nodes.Add(node);
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
-        var graph = PropertyEditorTestHost.Flatten(tab.Items.Single(item => item.Model == drawable).Properties, includeGroups: false)
-            .OfType<GraphModelEditorViewModel>().Single();
+        var graph = PropertyEditorTestHost
+            .Flatten(tab.Items.Single(item => item.Model == drawable).Properties, includeGroups: false)
+            .OfType<GraphModelEditorViewModel>()
+            .Single();
         var property = graph.NodeMembers.Single().Properties.OfType<NumberEditorViewModel<float>>().Single();
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
 
@@ -245,14 +277,21 @@ public class AnimationTimeMappingTests
     {
         await TestReset.ResetShellAsync();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("node-animation-time");
-        await TestShell.AddElementAsync(editor, () => new NodeGraphDrawable(), MediaTime.FromSeconds(5), MediaTime.FromSeconds(3));
+        await TestShell.AddElementAsync(
+            editor,
+            () => new NodeGraphDrawable(),
+            MediaTime.FromSeconds(5),
+            MediaTime.FromSeconds(3)
+        );
         Element element = scene.Children.Single();
         GraphModel graph = ((NodeGraphDrawable)element.Objects.Single()).Model.Value!;
         var node = new AnimationTimeMappingProbeNode();
         var adapter = new NodePropertyAdapter<float>("Animated");
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = global } };
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 500 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 500 } }
+        );
         adapter.Animation = animation;
         if (member)
         {
@@ -268,8 +307,11 @@ public class AnimationTimeMappingTests
         }
         graph.Nodes.Add(node);
         using var viewModel = new NodeGraphViewModel(graph, editor);
-        var property = viewModel.Nodes.Single().Items.Select(item => item.PropertyEditorContext)
-            .OfType<NumberEditorViewModel<float>>().Single(p => ReferenceEquals(p.PropertyAdapter, adapter));
+        var property = viewModel
+            .Nodes.Single()
+            .Items.Select(item => item.PropertyEditorContext)
+            .OfType<NumberEditorViewModel<float>>()
+            .Single(p => ReferenceEquals(p.PropertyAdapter, adapter));
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
         using var graphTab = new GraphEditorTabViewModel(editor) { Element = { Value = element } };
         graphTab.Select(animation);
@@ -277,7 +319,12 @@ public class AnimationTimeMappingTests
         var treeItem = graphTab.SelectedTreeItem.Value!;
         graphEditor.Options.Value = graphEditor.Options.Value with { Scale = 1, Offset = System.Numerics.Vector2.Zero };
         var view = new GraphEditorView { DataContext = graphEditor };
-        var window = new Window { Content = view, Width = 1200, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 420,
+        };
         using var snapshot = new GraphSnapshot();
         snapshot.Build(graph, CompositionContext.Default);
         try
@@ -288,7 +335,11 @@ public class AnimationTimeMappingTests
             Assert.That(clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(global ? 1 : 6)));
             Assert.That(property.IsAtKeyFrame.Value, Is.True);
             AssertGraphClock(global ? 0 : 5);
-            HeadlessCapture.SaveIfRequested(window, nameof(AnimationTimeMappingTests), $"node-member-{member}-global-{global}");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(AnimationTimeMappingTests),
+                $"node-member-{member}-global-{global}"
+            );
 
             clock.Seek(MediaTime.FromSeconds(global ? 0.5 : 5.5));
             Assert.That(treeItem.HasKeyFrame.Value, Is.False);
@@ -331,12 +382,19 @@ public class AnimationTimeMappingTests
         {
             HeadlessTestHelpers.Render(3);
             var panel = view.FindControl<Panel>("graphPanel")!;
-            var key = view.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
-                .Single(path => path.Name == "KeyTimeIcon"
-                    && path.DataContext is GraphEditorKeyFrameViewModel model && model.Model == animation.KeyFrames[1]);
+            var key = view.GetVisualDescendants()
+                .OfType<Avalonia.Controls.Shapes.Path>()
+                .Single(path =>
+                    path.Name == "KeyTimeIcon"
+                    && path.DataContext is GraphEditorKeyFrameViewModel model
+                    && model.Model == animation.KeyFrames[1]
+                );
             Assert.That(graphEditor.Margin.Value.Left, Is.EqualTo(origin * 150));
             Assert.That(key.TranslatePoint(default, panel)!.Value.X, Is.EqualTo((origin + 1) * 150).Within(0.001));
-            Assert.That(graphEditor.ConvertKeyTime(MediaTime.FromSeconds(origin + 1)), Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(
+                graphEditor.ConvertKeyTime(MediaTime.FromSeconds(origin + 1)),
+                Is.EqualTo(MediaTime.FromSeconds(1))
+            );
             clock.Seek(MediaTime.FromSeconds(origin + 0.5));
             view.Focus();
             window.KeyPress(Key.J, RawInputModifiers.None, PhysicalKey.None, null);
@@ -365,17 +423,23 @@ public class AnimationTimeMappingTests
         await TestReset.ResetShellAsync();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("inline-drag-time");
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = global } };
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 500 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 500 } }
+        );
         var shape = new RectShape();
         var group = new DrawableGroup();
         EngineObject directObject = owner == "shape" ? shape : group;
         EngineObject animationOwner = owner == "group" ? group : shape;
         IExpressionProperty<float> property = owner == "group" ? group.Opacity : shape.Width;
         property.SetKeyFrameAnimation(animation);
-        if (owner != "shape") group.Children.Add(shape);
+        if (owner != "shape")
+            group.Children.Add(shape);
         await TestShell.AddElementAsync(editor, () => directObject, MediaTime.FromSeconds(2), MediaTime.FromSeconds(3));
-        if (owner == "independent") shape.IsTimeAnchor.Value = true;
+        if (owner == "independent")
+            shape.IsTimeAnchor.Value = true;
         Element element = scene.Children.Single();
         Assert.That(directObject.IsTimeAnchor.Value, Is.True);
         Assert.That(shape.Start, Is.EqualTo(element.Start.Value));
@@ -385,20 +449,33 @@ public class AnimationTimeMappingTests
         timeline.AttachInline(adapter, element);
         InlineAnimationLayerViewModel inline = timeline.Inlines.Single(x => ReferenceEquals(x.Property, adapter));
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 1200, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 420,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
             Border clip = view.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
             InlineAnimationLayer layer = view.GetVisualDescendants().OfType<InlineAnimationLayer>().Single();
-            var key = layer.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
-                .Single(path => path.DataContext is InlineKeyFrameViewModel { Model: var model } && model == animation.KeyFrames[0]);
+            var key = layer
+                .GetVisualDescendants()
+                .OfType<Avalonia.Controls.Shapes.Path>()
+                .Single(path =>
+                    path.DataContext is InlineKeyFrameViewModel { Model: var model } && model == animation.KeyFrames[0]
+                );
             var easing = layer.GetVisualDescendants().OfType<InlineEasingGraphControl>().Single();
             double keyX = HeadlessTestHelpers.Center(key, window).X;
             double easingX = HeadlessTestHelpers.Center(easing, window).X;
             double left = inline.LeftMargin.Value.Left;
-            HeadlessCapture.SaveIfRequested(window, nameof(AnimationTimeMappingTests), $"inline-{owner}-global-{global}-before");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(AnimationTimeMappingTests),
+                $"inline-{owner}-global-{global}-before"
+            );
             Point press = HeadlessTestHelpers.Center(clip, window);
             Point moved = press + new Vector(75, 0);
             window.MouseMove(press);
@@ -418,25 +495,40 @@ public class AnimationTimeMappingTests
             });
             using var frame = window.CaptureRenderedFrame();
             Assert.That(frame, Is.Not.Null);
-            HeadlessCapture.SaveIfRequested(window, nameof(AnimationTimeMappingTests), $"inline-{owner}-global-{global}-preview");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(AnimationTimeMappingTests),
+                $"inline-{owner}-global-{global}-preview"
+            );
 
             window.MouseUp(moved, MouseButton.Left);
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
                 return !editor.HistoryManager.IsEditing
-                    && Math.Abs(inline.LeftMargin.Value.Left - animation.ToScene(MediaTime.Zero).ToSeconds() * 150) < 0.001;
+                    && Math.Abs(inline.LeftMargin.Value.Left - animation.ToScene(MediaTime.Zero).ToSeconds() * 150)
+                        < 0.001;
             });
             Assert.Multiple(() =>
             {
                 Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
-                Assert.That(animationOwner.Start, Is.EqualTo(owner == "independent" ? MediaTime.FromSeconds(2) : element.Start.Value));
+                Assert.That(
+                    animationOwner.Start,
+                    Is.EqualTo(owner == "independent" ? MediaTime.FromSeconds(2) : element.Start.Value)
+                );
                 Assert.That(inline.LeftMargin.Value.Left - left, Is.EqualTo(expected).Within(0.001));
-                Assert.That(inline.LeftMargin.Value.Left, Is.EqualTo(animation.ToScene(MediaTime.Zero).ToSeconds() * 150).Within(0.001));
+                Assert.That(
+                    inline.LeftMargin.Value.Left,
+                    Is.EqualTo(animation.ToScene(MediaTime.Zero).ToSeconds() * 150).Within(0.001)
+                );
                 Assert.That(HeadlessTestHelpers.Center(key, window).X - keyX, Is.EqualTo(expected).Within(0.001));
                 Assert.That(HeadlessTestHelpers.Center(easing, window).X - easingX, Is.EqualTo(expected).Within(0.001));
             });
-            HeadlessCapture.SaveIfRequested(window, nameof(AnimationTimeMappingTests), $"inline-{owner}-global-{global}-committed");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(AnimationTimeMappingTests),
+                $"inline-{owner}-global-{global}-committed"
+            );
         }
         finally
         {

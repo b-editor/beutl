@@ -28,7 +28,7 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
         PreviewScaleOptions = quality?.PreviewScaleOptions;
         // The render quality and the node cache are disabled during playback, which holds the render thread.
         IsPlaying = editorContext.GetService<IPreviewPlayer>()?.IsPlaying
-                    ?? new ReactivePropertySlim<bool>(false).DisposeWith(_disposables);
+            ?? new ReactivePropertySlim<bool>(false).DisposeWith(_disposables);
 
         // Editors target global EditorConfig, not the scene, so commit into a dedicated
         // HistoryManager (same as the Output / encoder-settings editors).
@@ -37,31 +37,41 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
         // Each group's "enabled" ToggleSwitch (bound two-way below) gates its dependent rows,
         // which reuse the standard property editors. EditorConfig stays the single source of truth.
         IsOnionSkinEnabled = SettingBinding.Bind(config.IsOnionSkinEnabled, _disposables);
-        AddEditors(factory, OnionSkinProperties,
+        AddEditors(
+            factory,
+            OnionSkinProperties,
             new EnginePropertyAdapter<int>(config.OnionSkinPrevCount, config),
             new EnginePropertyAdapter<int>(config.OnionSkinNextCount, config),
             new EnginePropertyAdapter<float>(config.OnionSkinPrevOpacity, config),
-            new EnginePropertyAdapter<float>(config.OnionSkinNextOpacity, config));
+            new EnginePropertyAdapter<float>(config.OnionSkinNextOpacity, config)
+        );
 
         Guides = new PreviewGuideSettingsViewModel(config).DisposeWith(_disposables);
 
         IsFrameCacheEnabled = SettingBinding.Bind(config.IsFrameCacheEnabled, _disposables);
-        AddEditors(factory, FrameCacheProperties,
+        AddEditors(
+            factory,
+            FrameCacheProperties,
             new EnginePropertyAdapter<double>(config.FrameCacheMaxSize, config),
             new EnginePropertyAdapter<FrameCacheConfigScale>(config.FrameCacheScale, config),
-            new EnginePropertyAdapter<FrameCacheConfigColorType>(config.FrameCacheColorType, config));
+            new EnginePropertyAdapter<FrameCacheConfigColorType>(config.FrameCacheColorType, config)
+        );
 
         IsNodeCacheEnabled = SettingBinding.Bind(config.IsNodeCacheEnabled, _disposables);
-        AddEditors(factory, NodeCacheProperties,
+        AddEditors(
+            factory,
+            NodeCacheProperties,
             new EnginePropertyAdapter<int>(config.NodeCacheMaxPixels, config),
-            new EnginePropertyAdapter<int>(config.NodeCacheMinPixels, config));
+            new EnginePropertyAdapter<int>(config.NodeCacheMinPixels, config)
+        );
 
         // int-backed so ComboBox.SelectedIndex (an int) round-trips: binding SelectedIndex directly to an
         // enum-typed ReactiveProperty writes the index back untranslated and the setting never updates.
         PreviewSourceMode = SettingBinding.Bind(
             config.PreviewSourceMode.GetObservable().Select(v => (int)v),
             config.SetPreviewSourceModeFromIndex,
-            _disposables);
+            _disposables
+        );
     }
 
     public bool IsRenderQualityAvailable { get; }
@@ -92,11 +102,14 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
 
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
 
-    public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>(Strings.PreviewSettings);
+    public IReadOnlyReactiveProperty<string> Header { get; } =
+        new ReactivePropertySlim<string>(Strings.PreviewSettings);
 
     private void AddEditors(
-        IPropertyEditorFactory factory, CoreList<IPropertyEditorContext?> destination,
-        params IPropertyAdapter[] adapters)
+        IPropertyEditorFactory factory,
+        CoreList<IPropertyEditorContext?> destination,
+        params IPropertyAdapter[] adapters
+    )
     {
         foreach (IPropertyAdapter adapter in adapters)
         {
@@ -107,15 +120,15 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
         }
     }
 
-    public void Visit(IPropertyEditorContext context)
-    {
-    }
+    public void Visit(IPropertyEditorContext context) { }
 
     public void Dispose()
     {
-        foreach (IPropertyEditorContext? context in OnionSkinProperties
-                     .Concat(FrameCacheProperties)
-                     .Concat(NodeCacheProperties))
+        foreach (
+            IPropertyEditorContext? context in OnionSkinProperties
+                .Concat(FrameCacheProperties)
+                .Concat(NodeCacheProperties)
+        )
         {
             context?.Dispose();
         }
@@ -128,13 +141,9 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
         _editorContext = null!;
     }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
     public object? GetService(Type serviceType)
     {

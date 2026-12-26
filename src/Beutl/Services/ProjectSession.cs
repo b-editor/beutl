@@ -41,9 +41,9 @@ internal sealed class ProjectSession : IDisposable
     // close then goes on without asking once more. Never for a close that no user asked for.
     internal bool MayCloseWithoutSaving { get; set; }
 
-    public bool IsAt(string file)
-        => string.Equals(FilePath, file, StringComparison.Ordinal)
-           || string.Equals(CanonicalFile, Canonicalize(file), StringComparison.Ordinal);
+    public bool IsAt(string file) =>
+        string.Equals(FilePath, file, StringComparison.Ordinal)
+        || string.Equals(CanonicalFile, Canonicalize(file), StringComparison.Ordinal);
 
     // A path that cannot be resolved, such as one under a folder that may not be listed, keeps its spelling.
     internal static string Canonicalize(string file)
@@ -52,7 +52,8 @@ internal sealed class ProjectSession : IDisposable
         {
             return FilePathComparison.ResolveCanonicalPath(file);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return Path.GetFullPath(file);
         }

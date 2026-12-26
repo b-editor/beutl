@@ -12,8 +12,12 @@ public class StrokeEffectMiterBoundsTests
 {
     private static readonly Rect Source = new(0, 0, 100, 60);
 
-    private static Rect Bounds(StrokeJoin join, float miterLimit = 10, float penOffset = 0,
-        StrokeAlignment alignment = StrokeAlignment.Center)
+    private static Rect Bounds(
+        StrokeJoin join,
+        float miterLimit = 10,
+        float penOffset = 0,
+        StrokeAlignment alignment = StrokeAlignment.Center
+    )
     {
         var pen = new Pen();
         pen.Thickness.Value = 14;

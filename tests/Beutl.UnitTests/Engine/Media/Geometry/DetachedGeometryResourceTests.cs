@@ -13,11 +13,9 @@ public sealed class DetachedGeometryResourceTests
     [Test]
     public void EveryPublicEntryPointOfADetachedEllipse_Answers()
     {
-        using var pen = new Pen
-        {
-            Brush = { Value = Brushes.Black },
-            Thickness = { Value = 4 },
-        }.ToResource(CompositionContext.Default);
+        using var pen = new Pen { Brush = { Value = Brushes.Black }, Thickness = { Value = 4 } }.ToResource(
+            CompositionContext.Default
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -59,18 +57,21 @@ public sealed class DetachedGeometryResourceTests
     public void AnAttachedPathGeometryHoldingADetachedFigure_BuildsThatFigure()
     {
         var geometry = new PathGeometry();
-        geometry.Figures.Add(new PathFigure
-        {
-            StartPoint = { Value = new Point(0, 0) },
-            Segments = { new LineSegment(new Point(10, 0)) },
-        });
-        using PathGeometry.Resource resource =
-            (PathGeometry.Resource)geometry.ToResource(CompositionContext.Default);
-        resource.Figures.Add(new PathFigure.Resource
-        {
-            StartPoint = new Point(0, 0),
-            Segments = { new LineSegment.Resource { Point = new Point(80, 40) } },
-        });
+        geometry.Figures.Add(
+            new PathFigure
+            {
+                StartPoint = { Value = new Point(0, 0) },
+                Segments = { new LineSegment(new Point(10, 0)) },
+            }
+        );
+        using PathGeometry.Resource resource = (PathGeometry.Resource)geometry.ToResource(CompositionContext.Default);
+        resource.Figures.Add(
+            new PathFigure.Resource
+            {
+                StartPoint = new Point(0, 0),
+                Segments = { new LineSegment.Resource { Point = new Point(80, 40) } },
+            }
+        );
         resource.InvalidateCachedPaths();
 
         Assert.That(resource.Bounds, Is.EqualTo(new Rect(0, 0, 80, 40)));
@@ -88,8 +89,11 @@ public sealed class DetachedGeometryResourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(detached.Width, Is.EqualTo(200), "the setters still store what they were given");
-            Assert.That(detached.Bounds, Is.EqualTo(beforeMutation),
-                "they moved no version, so the path built before the assignments still stands");
+            Assert.That(
+                detached.Bounds,
+                Is.EqualTo(beforeMutation),
+                "they moved no version, so the path built before the assignments still stands"
+            );
         }
 
         detached.Version++;
@@ -114,13 +118,19 @@ public sealed class DetachedGeometryResourceTests
 
         figure.Segments[0] = new LineSegment.Resource { Point = new Point(80, 40) };
 
-        Assert.That(detached.Bounds, Is.EqualTo(beforeReplacement),
-            "reaching into the list moves no version, so the path built before the edit still stands");
+        Assert.That(
+            detached.Bounds,
+            Is.EqualTo(beforeReplacement),
+            "reaching into the list moves no version, so the path built before the edit still stands"
+        );
 
         detached.Version++;
 
-        Assert.That(detached.Bounds, Is.EqualTo(new Rect(0, 0, 80, 40)),
-            "bumping the version is what invalidates the path, and the rebuild reads the segment in place");
+        Assert.That(
+            detached.Bounds,
+            Is.EqualTo(new Rect(0, 0, 80, 40)),
+            "bumping the version is what invalidates the path, and the rebuild reads the segment in place"
+        );
     }
 
     [Test]
@@ -130,21 +140,23 @@ public sealed class DetachedGeometryResourceTests
         using var node = new GeometryRenderNode(detached, Brushes.Resource.White, null);
 
         using var owner = new RenderRequestOwner();
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            targetDomain: new Rect(0, 0, 64, 64),
-            cachePolicy: RenderCacheOptions.Disabled,
-            owner: owner));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                outputScale: 1,
+                maxWorkingScale: 1,
+                targetDomain: new Rect(0, 0, 64, 64),
+                cachePolicy: RenderCacheOptions.Disabled,
+                owner: owner
+            )
+        );
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
 
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = RenderCacheOptions.Disabled
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, CacheOptions = RenderCacheOptions.Disabled }
+        );
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap
             ?? throw new AssertionException("Detached geometry rasterization returned no bitmap.");
@@ -172,11 +184,10 @@ public sealed class DetachedGeometryResourceTests
         using var detached = new RectGeometry.Resource { Width = 30, Height = 40 };
         using var node = new GeometryClipRenderNode(detached, ClipOperation.Intersect);
         node.AddChild(new RectangleRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null));
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = RenderCacheOptions.Disabled
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, CacheOptions = RenderCacheOptions.Disabled }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 

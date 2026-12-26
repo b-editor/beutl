@@ -22,7 +22,10 @@ public sealed class ComponentsSettingsPageViewModel : PageContext, IDisposable
 
     // isPackageInstalled tells whether the package of an extension is installed, by its ID.
     internal ComponentsSettingsPageViewModel(
-        RuntimeComponentManager components, Func<string, bool> isPackageInstalled, RuntimeComponentNotifier? notifier = null)
+        RuntimeComponentManager components,
+        Func<string, bool> isPackageInstalled,
+        RuntimeComponentNotifier? notifier = null
+    )
     {
         _components = components;
         _isPackageInstalled = isPackageInstalled;
@@ -52,53 +55,77 @@ public sealed class ComponentsSettingsPageViewModel : PageContext, IDisposable
     // For as long as the page is shown, as its rows say what a notification would.
     internal IDisposable? PauseNotifications() => _notifier?.Pause();
 
-    private void OnInstallersChanged() => Dispatcher.UIThread.Post(() =>
-    {
-        if (_disposed)
-            return;
-        ComponentSectionViewModel[] previous = _sections.Value;
-        _sections.Value = CreateSections();
-        ShowTotal();
-        DisposeSections(previous);
-    });
+    private void OnInstallersChanged() =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed)
+                return;
+            ComponentSectionViewModel[] previous = _sections.Value;
+            _sections.Value = CreateSections();
+            ShowTotal();
+            DisposeSections(previous);
+        });
 
     private ComponentSectionViewModel[] CreateSections()
     {
         ComponentSectionViewModel[] sections =
         [
-            new(ComponentStrings.Own, ComponentStrings.Own_Description,
-                CreateRows(_components.Installers.Where(installer => installer.Owner is null))),
-            new(ComponentStrings.Extensions, null,
-                [.. CreateRows(_components.Installers.Where(installer => installer.Owner is not null)), .. CreateRows(FindLeftovers())]),
+            new(
+                ComponentStrings.Own,
+                ComponentStrings.Own_Description,
+                CreateRows(_components.Installers.Where(installer => installer.Owner is null))
+            ),
+            new(
+                ComponentStrings.Extensions,
+                null,
+                [
+                    .. CreateRows(_components.Installers.Where(installer => installer.Owner is not null)),
+                    .. CreateRows(FindLeftovers()),
+                ]
+            ),
         ];
         return [.. sections.Where(section => section.Rows.Count > 0)];
     }
 
     // What does not come by itself when it is needed first, as it is what is used the most, and the rest by name.
-    private ComponentRowViewModel[] CreateRows(IEnumerable<RuntimeComponentInstaller> installers)
-        => [.. installers
-            .OrderBy(installer => installer.Component.AutoInstall == RuntimeComponentAutoInstall.WhenNeeded)
-            .ThenBy(installer => installer.Component.DisplayName, StringComparer.CurrentCulture)
-            .Select(installer => new ComponentRowViewModel(installer, _httpClient))];
+    private ComponentRowViewModel[] CreateRows(IEnumerable<RuntimeComponentInstaller> installers) =>
+        [
+            .. installers
+                .OrderBy(installer => installer.Component.AutoInstall == RuntimeComponentAutoInstall.WhenNeeded)
+                .ThenBy(installer => installer.Component.DisplayName, StringComparer.CurrentCulture)
+                .Select(installer => new ComponentRowViewModel(installer, _httpClient)),
+        ];
 
     // What extensions that are uninstalled by now have installed. One that is only turned off needs its software again.
-    private IEnumerable<RuntimeComponentInstaller> FindLeftovers()
-        => _components.Records.GetInstalled()
-            .Where(record => _components.Find(record.Id) is null && !_isPackageInstalled(record.PackageId) && Directory.Exists(record.Directory))
+    private IEnumerable<RuntimeComponentInstaller> FindLeftovers() =>
+        _components
+            .Records.GetInstalled()
+            .Where(record =>
+                _components.Find(record.Id) is null
+                && !_isPackageInstalled(record.PackageId)
+                && Directory.Exists(record.Directory)
+            )
             .Select(record => new RuntimeComponentInstaller(_components, new LeftoverComponent(record, () =>
-            {
-                _components.Records.Forget(record.Id);
-                OnInstallersChanged();
-            }), owner: null));
+                {
+                    _components.Records.Forget(record.Id);
+                    OnInstallersChanged();
+                }), owner: null));
 
-    private void ShowTotal()
-        => _totalSubscription.Disposable = _sections.Value
-            .SelectMany(section => section.Rows)
+    private void ShowTotal() =>
+        _totalSubscription.Disposable = _sections
+            .Value.SelectMany(section => section.Rows)
             .Select(row => row.Display)
             .CombineLatest(displays => displays.Sum(display => display.Size))
-            .Subscribe(size => Total.Value = size > 0
-                ? string.Format(CultureInfo.CurrentCulture, ComponentStrings.Total, RuntimeComponentText.FormatSize(size))
-                : null);
+            .Subscribe(size =>
+                Total.Value =
+                    size > 0
+                        ? string.Format(
+                            CultureInfo.CurrentCulture,
+                            ComponentStrings.Total,
+                            RuntimeComponentText.FormatSize(size)
+                        )
+                        : null
+            );
 
     private static void DisposeSections(ComponentSectionViewModel[] sections)
     {
@@ -117,18 +144,23 @@ internal sealed class ComponentSectionViewModel : IDisposable
         Title = title;
         Description = description;
         Rows = rows;
-        AllState = rows
-            .Select(row => row.Installation.IsBusy.CombineLatest(row.Display, (busy, display) => busy ? ComponentRowState.Unknown : display.State))
+        AllState = rows.Select(row =>
+                row.Installation.IsBusy.CombineLatest(row.Display, (busy, display) =>
+                    busy ? ComponentRowState.Unknown : display.State
+                )
+            )
             .CombineLatest(states => FindStateOfSeveral(states))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         AllAction = AllState
-            .Select(state => state switch
-            {
-                ComponentRowState.Missing => ComponentStrings.InstallAll,
-                ComponentRowState.Outdated => ComponentStrings.UpdateAll,
-                _ => null,
-            })
+            .Select(state =>
+                state switch
+                {
+                    ComponentRowState.Missing => ComponentStrings.InstallAll,
+                    ComponentRowState.Outdated => ComponentStrings.UpdateAll,
+                    _ => null,
+                }
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
     }
@@ -148,7 +180,11 @@ internal sealed class ComponentSectionViewModel : IDisposable
         ComponentRowState state = AllState.Value;
         foreach (ComponentRowViewModel row in Rows)
         {
-            if (state != ComponentRowState.Unknown && row.Display.Value.State == state && !row.Installation.IsBusy.Value)
+            if (
+                state != ComponentRowState.Unknown
+                && row.Display.Value.State == state
+                && !row.Installation.IsBusy.Value
+            )
                 row.Act();
         }
     }
@@ -160,7 +196,8 @@ internal sealed class ComponentSectionViewModel : IDisposable
             row.Dispose();
     }
 
-    private static ComponentRowState FindStateOfSeveral(IList<ComponentRowState> states)
-        => new[] { ComponentRowState.Missing, ComponentRowState.Outdated }
-            .FirstOrDefault(state => states.Count(other => other == state) > 1);
+    private static ComponentRowState FindStateOfSeveral(IList<ComponentRowState> states) =>
+        new[] { ComponentRowState.Missing, ComponentRowState.Outdated }.FirstOrDefault(state =>
+            states.Count(other => other == state) > 1
+        );
 }

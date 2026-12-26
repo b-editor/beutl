@@ -40,10 +40,15 @@ public sealed class AgentRowsTests
         int frame = 0;
         // Space between rows comes and goes at once with the first row of a list.
         double spacing = seed % 2 * 6;
-        ObservableCollection<object>[] lists = [[], []];
+        ObservableCollection<object>[] lists =
+        [
+            [],
+            [],
+        ];
         foreach (ObservableCollection<object> list in lists)
         {
-            for (int i = 0; i < 4; i++) list.Add(NewItem());
+            for (int i = 0; i < 4; i++)
+                list.Add(NewItem());
         }
 
         AgentRows[] rows = [.. lists.Select(list => new AgentRows { ItemsSource = list, Spacing = spacing })];
@@ -52,7 +57,12 @@ public sealed class AgentRowsTests
         // A row that goes over is found through the timeline.
         var timeline = new AgentTimelineView { Content = stack };
         timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
-        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        var window = new Window
+        {
+            Content = timeline,
+            Width = 200,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -67,14 +77,18 @@ public sealed class AgentRowsTests
                     Draw();
             }
 
-            for (int i = 0; i < 40; i++) Draw();
+            for (int i = 0; i < 40; i++)
+                Draw();
             Assert.Multiple(() =>
             {
                 for (int i = 0; i < 2; i++)
                 {
                     AgentRow[] children = [.. rows[i].Children.Cast<AgentRow>()];
                     Assert.That(children.Select(row => row.DataContext), Is.EqualTo(lists[i]), $"list {i}");
-                    Assert.That(children.Select(row => (row.Opacity, row.IsHitTestVisible)), Is.All.EqualTo((1d, true)));
+                    Assert.That(
+                        children.Select(row => (row.Opacity, row.IsHitTestVisible)),
+                        Is.All.EqualTo((1d, true))
+                    );
                     Assert.That(children.Select(row => row.Clip), Is.All.Null);
                     double top = 0;
                     foreach (AgentRow row in children)
@@ -83,7 +97,11 @@ public sealed class AgentRowsTests
                         top += row.Bounds.Height + spacing;
                     }
 
-                    Assert.That(rows[i].Bounds.Height, Is.EqualTo(Math.Max(top - spacing, 0)).Within(0.01), $"list {i}");
+                    Assert.That(
+                        rows[i].Bounds.Height,
+                        Is.EqualTo(Math.Max(top - spacing, 0)).Within(0.01),
+                        $"list {i}"
+                    );
                 }
             });
 
@@ -92,7 +110,8 @@ public sealed class AgentRowsTests
                 clock.NextFrame();
                 frame++;
                 changes.RemoveAll(change => frame - change.Frame > 25);
-                if (spacing > 0) return;
+                if (spacing > 0)
+                    return;
 
                 double height = lists.SelectMany(list => list).Cast<Item>().Sum(item => item.Height);
                 // A row that joins others on their way, or goes over while it is on its own, sets off up to two frames sooner or
@@ -102,10 +121,15 @@ public sealed class AgentRowsTests
                 {
                     double left = Left(frame - at);
                     height -= change * left;
-                    tolerance += (Math.Abs(change) * Math.Max(left - Left(frame - at + 2), Left(frame - at - 2) - left)) + 1;
+                    tolerance +=
+                        (Math.Abs(change) * Math.Max(left - Left(frame - at + 2), Left(frame - at - 2) - left)) + 1;
                 }
 
-                Assert.That(rows.Sum(list => list.Bounds.Height), Is.EqualTo(height).Within(tolerance), $"frame {frame}");
+                Assert.That(
+                    rows.Sum(list => list.Bounds.Height),
+                    Is.EqualTo(height).Within(tolerance),
+                    $"frame {frame}"
+                );
             }
         }
         finally
@@ -173,7 +197,12 @@ public sealed class AgentRowsTests
         stack.Children.Add(rows);
         var timeline = new AgentTimelineView { Content = stack };
         timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
-        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        var window = new Window
+        {
+            Content = timeline,
+            Width = 200,
+            Height = 600,
+        };
         ControlConfiguration.SetConfiguration(window, configuration);
         try
         {
@@ -218,13 +247,22 @@ public sealed class AgentRowsTests
         var configuration = new GlobalConfiguration();
         configuration.ViewConfig.ReduceMotion.Value = true;
         var reply = new Item(20, 0);
-        ObservableCollection<object>[] lists = [[reply], []];
+        ObservableCollection<object>[] lists =
+        [
+            [reply],
+            [],
+        ];
         AgentRows[] rows = [.. lists.Select(list => new AgentRows { ItemsSource = list })];
         var stack = new StackPanel();
         stack.Children.AddRange(rows);
         var timeline = new AgentTimelineView { Content = stack };
         timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
-        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        var window = new Window
+        {
+            Content = timeline,
+            Width = 200,
+            Height = 600,
+        };
         ControlConfiguration.SetConfiguration(window, configuration);
         try
         {
@@ -261,13 +299,22 @@ public sealed class AgentRowsTests
         var configuration = new GlobalConfiguration();
         configuration.ViewConfig.ReduceMotion.Value = true;
         var reply = new Item(20, 0);
-        ObservableCollection<object>[] lists = [[], []];
+        ObservableCollection<object>[] lists =
+        [
+            [],
+            [],
+        ];
         AgentRows[] rows = [.. lists.Select(list => new AgentRows { ItemsSource = list })];
         var stack = new StackPanel();
         stack.Children.AddRange(rows);
         var timeline = new AgentTimelineView { Content = stack };
         timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
-        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        var window = new Window
+        {
+            Content = timeline,
+            Width = 200,
+            Height = 600,
+        };
         ControlConfiguration.SetConfiguration(window, configuration);
         try
         {
@@ -289,7 +336,11 @@ public sealed class AgentRowsTests
             Assert.Multiple(() =>
             {
                 Assert.That(handed.Opacity, Is.LessThan(1d), "The handed-over row did not jump to full opacity.");
-                Assert.That(handed.Opacity, Is.GreaterThanOrEqualTo(before - 0.01), "Its fade went on from where it was.");
+                Assert.That(
+                    handed.Opacity,
+                    Is.GreaterThanOrEqualTo(before - 0.01),
+                    "Its fade went on from where it was."
+                );
             });
 
             clock.Advance(TimeSpan.FromMilliseconds(250));
@@ -312,7 +363,12 @@ public sealed class AgentRowsTests
         var kept = new Item(20, 0);
         ObservableCollection<object> items = [gone, kept];
         var rows = new AgentRows { ItemsSource = items };
-        var window = new Window { Content = rows, Width = 200, Height = 600 };
+        var window = new Window
+        {
+            Content = rows,
+            Width = 200,
+            Height = 600,
+        };
         window.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
         ControlConfiguration.SetConfiguration(window, configuration);
         try

@@ -26,17 +26,27 @@ public sealed class HomebrewTests
     public void TearDown() => Directory.Delete(_prefix, recursive: true);
 
     [TestCase(null, "install tool")]
-    [TestCase("8.1.3", "install tool", Description = "An update, for which 'reinstall' would not look for a new version.")]
-    [TestCase("8.1.4", "install tool, reinstall tool", Description = "One that is damaged, which 'install' leaves as it is.")]
+    [TestCase(
+        "8.1.3",
+        "install tool",
+        Description = "An update, for which 'reinstall' would not look for a new version."
+    )]
+    [TestCase(
+        "8.1.4",
+        "install tool, reinstall tool",
+        Description = "One that is damaged, which 'install' leaves as it is."
+    )]
     public async Task It_installs_the_latest_version_and_reinstalls_only_that(string? installed, string expected)
     {
         if (installed is not null)
             Directory.CreateSymbolicLink(Link, $"../Cellar/tool/{installed}");
-        WriteBrew("""
+        WriteBrew(
+            """
             echo "$@" >> log
             [ "$1" = install ] && rm -f opt/tool && ln -s ../Cellar/tool/8.1.4 opt/tool
             exit 0
-            """);
+            """
+        );
 
         await Homebrew.InstallFormulaAsync(Brew, "tool", "/usr/bin/false", CancellationToken.None);
 
@@ -48,11 +58,13 @@ public sealed class HomebrewTests
     [Test]
     public async Task It_puts_its_files_in_order_when_it_is_canceled()
     {
-        WriteBrew("""
+        WriteBrew(
+            """
             trap 'echo "in order" > log; exit 130' INT
             touch started
             while true; do sleep 0.05; done
-            """);
+            """
+        );
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var cancellation = new CancellationTokenSource();
         Task installing = Homebrew.InstallFormulaAsync(Brew, "tool", "/usr/bin/false", cancellation.Token);
@@ -68,14 +80,17 @@ public sealed class HomebrewTests
     [Test]
     public async Task What_it_says_at_the_end_is_why_it_failed()
     {
-        WriteBrew("""
+        WriteBrew(
+            """
             echo "Warning: Something else." >&2
             echo "Error: No bottle available." >&2
             exit 1
-            """);
+            """
+        );
 
-        RuntimeComponentException? error = await Assert.ThrowsAsync<RuntimeComponentException>(
-            () => Homebrew.InstallFormulaAsync(Brew, "tool", "/usr/bin/false", CancellationToken.None));
+        RuntimeComponentException? error = await Assert.ThrowsAsync<RuntimeComponentException>(() =>
+            Homebrew.InstallFormulaAsync(Brew, "tool", "/usr/bin/false", CancellationToken.None)
+        );
 
         Assert.That(error!.Message, Is.EqualTo("Warning: Something else. Error: No bottle available."));
     }

@@ -4,5 +4,5 @@ public enum FontStyle
 {
     Normal,
     Italic,
-    Oblique
+    Oblique,
 }

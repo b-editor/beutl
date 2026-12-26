@@ -28,19 +28,25 @@ internal sealed partial class SettingsSyncService
 
     // The value another environment uses of each synced setting it has one for, as this home last synced them with the
     // edits not pushed yet over them. Null when sync is off for settings or this home does not list the environment.
-    internal Dictionary<string, JsonNode?>? ReadEnvironmentValues(string environmentId)
-        => _store.Locked(() =>
+    internal Dictionary<string, JsonNode?>? ReadEnvironmentValues(string environmentId) =>
+        _store.Locked(() =>
         {
             SettingsSyncStateFile state = _store.ReadState();
             if (!IsRecording(state, SettingsSyncSettingsDocument.DocumentName) || !IsListed(environmentId))
                 return null;
 
             SettingsSyncOutboxFile outbox = _store.ReadOutbox();
-            IEnumerable<SettingsSyncOutboxEntry> pending =
-                PendingOf(outbox, state.AccountId, SettingsSyncSettingsDocument.DocumentName);
+            IEnumerable<SettingsSyncOutboxEntry> pending = PendingOf(
+                outbox,
+                state.AccountId,
+                SettingsSyncSettingsDocument.DocumentName
+            );
             return SettingsSyncSettingsDocument.ReadEnvironment(
-                _store.ReadDocument(SettingsSyncSettingsDocument.DocumentName)?.Content, pending, _environment.Id,
-                environmentId);
+                _store.ReadDocument(SettingsSyncSettingsDocument.DocumentName)?.Content,
+                pending,
+                _environment.Id,
+                environmentId
+            );
         });
 
     // Records writes to another environment's own values. A setting that can only be set on its own PC is never
@@ -57,9 +63,11 @@ internal sealed partial class SettingsSyncService
                 ?
                 [
                     .. writes
-                        .Where(write => write.Slot == SettingsSyncSlot.Environment
-                                        && !SettingsSyncScopes.IsOwnEnvironmentOnly(write.Key))
-                        .Select(write => write with { EnvironmentId = environmentId })
+                        .Where(write =>
+                            write.Slot == SettingsSyncSlot.Environment
+                            && !SettingsSyncScopes.IsOwnEnvironmentOnly(write.Key)
+                        )
+                        .Select(write => write with { EnvironmentId = environmentId }),
                 ]
                 : [];
         });
@@ -92,17 +100,20 @@ internal sealed partial class SettingsSyncService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Could not bring another environment's settings up to date in the Settings dialog.");
+                _logger.LogError(
+                    ex,
+                    "Could not bring another environment's settings up to date in the Settings dialog."
+                );
             }
         }
     }
 
     // The environments as this home last synced them, which a cycle has just done when it asks.
-    private IReadOnlySet<string> ListedEnvironmentIds()
-        => GetEnvironments().Select(environment => environment.Id).ToHashSet(StringComparer.Ordinal);
+    private IReadOnlySet<string> ListedEnvironmentIds() =>
+        GetEnvironments().Select(environment => environment.Id).ToHashSet(StringComparer.Ordinal);
 
     // The caller holds the state lock.
-    private bool IsListed(string environmentId)
-        => _store.ReadDocument(SettingsSyncEnvironmentsDocument.DocumentName)?.Content is { } content
-           && SettingsSyncEnvironmentsDocument.Contains(content, environmentId);
+    private bool IsListed(string environmentId) =>
+        _store.ReadDocument(SettingsSyncEnvironmentsDocument.DocumentName)?.Content is { } content
+        && SettingsSyncEnvironmentsDocument.Contains(content, environmentId);
 }

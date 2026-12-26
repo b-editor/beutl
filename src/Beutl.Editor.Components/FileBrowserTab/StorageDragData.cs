@@ -6,11 +6,19 @@ namespace Beutl.Editor.Components.FileBrowserTab;
 public sealed record StorageDragEntry(string Id, string Name, bool IsFolder);
 
 // In-process only: native applications receive ordinary local file URLs, never account data.
-public sealed record StorageDragData(string ProviderId, object AccountIdentity,
-    IReadOnlyList<StorageDragEntry> Entries, IReadOnlyList<string> LocalPaths,
-    Func<bool> IsCurrent, Func<string?, Task<bool>> MoveAsync, IFileBrowserStorageBrowser? SourceBrowser = null)
+public sealed record StorageDragData(
+    string ProviderId,
+    object AccountIdentity,
+    IReadOnlyList<StorageDragEntry> Entries,
+    IReadOnlyList<string> LocalPaths,
+    Func<bool> IsCurrent,
+    Func<string?, Task<bool>> MoveAsync,
+    IFileBrowserStorageBrowser? SourceBrowser = null
+)
 {
-    public static readonly DataFormat<StorageDragData> Format = DataFormat.CreateInProcessFormat<StorageDragData>("Beutl.StorageDrag");
+    public static readonly DataFormat<StorageDragData> Format = DataFormat.CreateInProcessFormat<StorageDragData>(
+        "Beutl.StorageDrag"
+    );
 
     public Task<IReadOnlyList<string>>? PendingLocalPaths { get; init; }
     public Func<string?, bool>? CanMoveTo { get; init; }
@@ -18,11 +26,20 @@ public sealed record StorageDragData(string ProviderId, object AccountIdentity,
 
     public async Task<StorageSceneImport> ImportToSceneAsync(Scene scene, CancellationToken cancellationToken = default)
     {
-        if (!IsCurrent()) return new StorageSceneImport(null, [], new Dictionary<string, string>());
-        string directory = Path.Combine(scene.Uri?.LocalPath is { } scenePath ? Path.GetDirectoryName(scenePath)! : Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "unsaved", scene.Id.Value.ToString("N")), "resources", "storage", Guid.NewGuid().ToString("N"));
+        if (!IsCurrent())
+            return new StorageSceneImport(null, [], new Dictionary<string, string>());
+        string directory = Path.Combine(
+            scene.Uri?.LocalPath is { } scenePath
+                ? Path.GetDirectoryName(scenePath)!
+                : Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "unsaved", scene.Id.Value.ToString("N")),
+            "resources",
+            "storage",
+            Guid.NewGuid().ToString("N")
+        );
         var localPaths = PendingLocalPaths != null ? await PendingLocalPaths.WaitAsync(cancellationToken) : LocalPaths;
         cancellationToken.ThrowIfCancellationRequested();
-        if (!IsCurrent()) throw new OperationCanceledException();
+        if (!IsCurrent())
+            throw new OperationCanceledException();
         Directory.CreateDirectory(directory);
         var imported = new List<string>();
         var groups = new Dictionary<string, string>();
@@ -32,15 +49,31 @@ public sealed record StorageDragData(string ProviderId, object AccountIdentity,
             {
                 bool isFolder = Directory.Exists(root);
                 string group = Path.Combine(directory, Path.GetFileName(root));
-                foreach (string source in isFolder ? Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories) : new[] { root })
+                foreach (
+                    string source in isFolder
+                        ? Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                        : new[] { root }
+                )
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (!IsCurrent()) throw new OperationCanceledException();
-                    string relative = isFolder ? Path.Combine(Path.GetFileName(root), Path.GetRelativePath(root, source)) : Path.GetFileName(source);
+                    if (!IsCurrent())
+                        throw new OperationCanceledException();
+                    string relative = isFolder
+                        ? Path.Combine(Path.GetFileName(root), Path.GetRelativePath(root, source))
+                        : Path.GetFileName(source);
                     string destination = Path.Combine(directory, relative);
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     await using (var input = File.OpenRead(source))
-                    await using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+                    await using (
+                        var output = new FileStream(
+                            destination,
+                            FileMode.CreateNew,
+                            FileAccess.Write,
+                            FileShare.None,
+                            81920,
+                            true
+                        )
+                    )
                         await input.CopyToAsync(output, cancellationToken);
                     imported.Add(destination);
                     groups.Add(destination, group);
@@ -87,7 +120,11 @@ public sealed class StorageSceneImport : IDisposable
     private readonly HashSet<string> _retained = [];
     private bool _disposed;
 
-    internal StorageSceneImport(string? directory, IReadOnlyList<string> paths, IReadOnlyDictionary<string, string> groups)
+    internal StorageSceneImport(
+        string? directory,
+        IReadOnlyList<string> paths,
+        IReadOnlyDictionary<string, string> groups
+    )
     {
         _directory = directory;
         Paths = paths;
@@ -110,13 +147,17 @@ public sealed class StorageSceneImport : IDisposable
 
     public void Dispose()
     {
-        if (_disposed || _directory == null) return;
+        if (_disposed || _directory == null)
+            return;
         _disposed = true;
         foreach (string group in _groups.Values.Distinct())
         {
-            if (_retained.Contains(group)) continue;
-            if (Directory.Exists(group)) Directory.Delete(group, true);
-            else File.Delete(group);
+            if (_retained.Contains(group))
+                continue;
+            if (Directory.Exists(group))
+                Directory.Delete(group, true);
+            else
+                File.Delete(group);
         }
         if (Directory.Exists(_directory) && !Directory.EnumerateFileSystemEntries(_directory).Any())
             Directory.Delete(_directory);

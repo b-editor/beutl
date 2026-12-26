@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Composition;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Meshes;
@@ -15,9 +14,7 @@ public class CoordinateSystem3DTests
     {
         Matrix4x4 viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(width / height);
         Vector4 clip = Vector4.Transform(new Vector4(world, 1), viewProjection);
-        return new Vector2(
-            (clip.X / clip.W + 1) / 2 * width,
-            (1 - clip.Y / clip.W) / 2 * height);
+        return new Vector2((clip.X / clip.W + 1) / 2 * width, (1 - clip.Y / clip.W) / 2 * height);
     }
 
     [TestCase(0f, 0f)]
@@ -57,8 +54,6 @@ public class CoordinateSystem3DTests
     {
         CubeMesh.GenerateCube(2, 4, 6, out Vertex3D[] vertices, out _);
 
-        Assert.That(
-            vertices.Where(v => v.Normal == -Vector3.UnitY).Select(v => v.Position.Y),
-            Is.All.EqualTo(-2f));
+        Assert.That(vertices.Where(v => v.Normal == -Vector3.UnitY).Select(v => v.Position.Y), Is.All.EqualTo(-2f));
     }
 }

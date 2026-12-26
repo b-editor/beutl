@@ -15,18 +15,23 @@ public sealed class StoryboardRendererTests
             string output = WriteFrame(directory, "existing.png", 8, 8, SKColors.Red);
             byte[] previous = File.ReadAllBytes(output);
             var frame = new RenderStoryboardShot("frame", 0, output, VisibilityAnalysis: null);
-            var renderer = new StoryboardRenderer((path, bytes) =>
-            {
-                File.WriteAllBytes(path, bytes[..16]);
-                throw new IOException("Disk full after a partial write.");
-            });
+            var renderer = new StoryboardRenderer(
+                (path, bytes) =>
+                {
+                    File.WriteAllBytes(path, bytes[..16]);
+                    throw new IOException("Disk full after a partial write.");
+                }
+            );
 
             Assert.Throws<IOException>(() => renderer.RenderContactSheet([frame], output));
 
             Assert.That(File.ReadAllBytes(output), Is.EqualTo(previous));
             Assert.That(Directory.GetDirectories(directory), Is.Empty);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Test]
@@ -48,7 +53,10 @@ public sealed class StoryboardRendererTests
                 Assert.That(File.GetUnixFileMode(output), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
             Assert.That(Directory.GetDirectories(directory), Is.Empty);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Test]
@@ -57,7 +65,8 @@ public sealed class StoryboardRendererTests
         StoryboardContactSheetLayout layout = StoryboardRenderer.CalculateLayout(
             frameCount: 5,
             sourceWidth: 200,
-            sourceHeight: 100);
+            sourceHeight: 100
+        );
 
         Assert.Multiple(() =>
         {
@@ -74,19 +83,24 @@ public sealed class StoryboardRendererTests
     public void Render_contact_sheet_png_downscales_to_requested_long_edge()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        RenderStoryboardShot[] frames = Enumerable.Range(0, 5)
+        RenderStoryboardShot[] frames = Enumerable
+            .Range(0, 5)
             .Select(index => new RenderStoryboardShot(
                 $"shot-{index}",
                 index + 0.25,
                 WriteFrame(workspace, $"shot-{index}.png", 1920, 1080, new SKColor((byte)(30 + index * 20), 90, 180)),
-                VisibilityAnalysis: null))
+                VisibilityAnalysis: null
+            ))
             .ToArray();
 
-        byte[] result = new StoryboardRenderer()
-            .RenderContactSheetPng(frames, ImagePreviewEncoder.DefaultMaxLongEdge);
+        byte[] result = new StoryboardRenderer().RenderContactSheetPng(frames, ImagePreviewEncoder.DefaultMaxLongEdge);
         using SKBitmap bitmap = Decode(result);
         StoryboardContactSheetLayout layout = StoryboardRenderer.CalculateLayout(
-            frames.Length, 1920, 1080, ImagePreviewEncoder.DefaultMaxLongEdge);
+            frames.Length,
+            1920,
+            1080,
+            ImagePreviewEncoder.DefaultMaxLongEdge
+        );
 
         Assert.Multiple(() =>
         {
@@ -97,12 +111,29 @@ public sealed class StoryboardRendererTests
         });
     }
 
-    [TestCase("intro", 1.25, "shot", 0, "00:00:01.250  intro",
-        TestName = "Render_contact_sheet_png_burns_timecode_label")]
-    [TestCase("between:intro~detail@L2:1/4", 0.75, "inbetween", 2, "00:00:00.750  inbetween L2  between:intro~detail@L2:1/4",
-        TestName = "Render_contact_sheet_png_labels_inbetween_frames_with_subdivision_marker")]
+    [TestCase(
+        "intro",
+        1.25,
+        "shot",
+        0,
+        "00:00:01.250  intro",
+        TestName = "Render_contact_sheet_png_burns_timecode_label"
+    )]
+    [TestCase(
+        "between:intro~detail@L2:1/4",
+        0.75,
+        "inbetween",
+        2,
+        "00:00:00.750  inbetween L2  between:intro~detail@L2:1/4",
+        TestName = "Render_contact_sheet_png_labels_inbetween_frames_with_subdivision_marker"
+    )]
     public void Render_contact_sheet_png_burns_the_frame_label(
-        string name, double timeSeconds, string kind, int subdivisionLevel, string expectedLabel)
+        string name,
+        double timeSeconds,
+        string kind,
+        int subdivisionLevel,
+        string expectedLabel
+    )
     {
         string workspace = TestWorkspace.CreateDirectory();
         var frame = new RenderStoryboardShot(
@@ -111,7 +142,8 @@ public sealed class StoryboardRendererTests
             WriteFrame(workspace, "frame.png", 200, 100, SKColors.CornflowerBlue),
             VisibilityAnalysis: null,
             kind,
-            subdivisionLevel);
+            subdivisionLevel
+        );
 
         byte[] result = new StoryboardRenderer().RenderContactSheetPng([frame]);
         using SKBitmap bitmap = Decode(result);
@@ -130,8 +162,18 @@ public sealed class StoryboardRendererTests
         string workspace = TestWorkspace.CreateDirectory();
         RenderStoryboardShot[] frames =
         [
-            new("first", 0.5, WriteFrame(workspace, "first.png", 240, 135, SKColors.OrangeRed), VisibilityAnalysis: null),
-            new("second", 1.5, WriteFrame(workspace, "second.png", 240, 135, SKColors.MediumSeaGreen), VisibilityAnalysis: null)
+            new(
+                "first",
+                0.5,
+                WriteFrame(workspace, "first.png", 240, 135, SKColors.OrangeRed),
+                VisibilityAnalysis: null
+            ),
+            new(
+                "second",
+                1.5,
+                WriteFrame(workspace, "second.png", 240, 135, SKColors.MediumSeaGreen),
+                VisibilityAnalysis: null
+            ),
         ];
         var renderer = new StoryboardRenderer();
 
@@ -151,7 +193,11 @@ public sealed class StoryboardRendererTests
     [TestCase(320, 180, 320, 180)]
     [TestCase(1, 1, 1, 1)]
     public void Create_cell_fits_a_still_into_the_cell_size_limit_and_never_scales_up(
-        int width, int height, int expectedWidth, int expectedHeight)
+        int width,
+        int height,
+        int expectedWidth,
+        int expectedHeight
+    )
     {
         using var still = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
 
@@ -213,7 +259,11 @@ public sealed class StoryboardRendererTests
         var renderer = new StoryboardRenderer();
 
         renderer.RenderContactSheet(cells, StoryboardRenderer.MaxColumns, path);
-        byte[] preview = renderer.RenderContactSheetPng(cells, StoryboardRenderer.MaxColumns, ImagePreviewEncoder.DefaultMaxLongEdge);
+        byte[] preview = renderer.RenderContactSheetPng(
+            cells,
+            StoryboardRenderer.MaxColumns,
+            ImagePreviewEncoder.DefaultMaxLongEdge
+        );
 
         using SKBitmap decoded = SKBitmap.Decode(path);
         Assert.Multiple(() =>
@@ -221,7 +271,10 @@ public sealed class StoryboardRendererTests
             Assert.That(PngInspector.ZlibLevelFlag(path), Is.EqualTo(PngInspector.FastestZlibLevelFlag));
             Assert.That(PngInspector.ZlibLevelFlag(preview), Is.EqualTo(PngInspector.DefaultZlibLevelFlag));
             Assert.That(decoded.Width, Is.EqualTo(StoryboardRenderer.CalculateLayout(1, 64, 36).Width));
-            Assert.That(decoded.GetPixel(StoryboardRenderer.Padding + 32, StoryboardRenderer.Padding + 18), Is.EqualTo(SKColors.CornflowerBlue));
+            Assert.That(
+                decoded.GetPixel(StoryboardRenderer.Padding + 32, StoryboardRenderer.Padding + 18),
+                Is.EqualTo(SKColors.CornflowerBlue)
+            );
         });
     }
 
@@ -236,8 +289,10 @@ public sealed class StoryboardRendererTests
 
         Assert.That(preview.Height, Is.EqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
         Assert.That(preview.Width, Is.InRange(230, 768));
-        Assert.That(preview.Pixels.Count(pixel => pixel == SKColors.Red),
-            Is.GreaterThan(preview.Width * preview.Height * 0.7));
+        Assert.That(
+            preview.Pixels.Count(pixel => pixel == SKColors.Red),
+            Is.GreaterThan(preview.Width * preview.Height * 0.7)
+        );
     }
 
     private static string WriteFrame(string directory, string fileName, int width, int height, SKColor color)
@@ -252,8 +307,7 @@ public sealed class StoryboardRendererTests
 
     private static SKBitmap Decode(byte[] png)
     {
-        return SKBitmap.Decode(png)
-               ?? throw new InvalidOperationException("Contact sheet PNG could not be decoded.");
+        return SKBitmap.Decode(png) ?? throw new InvalidOperationException("Contact sheet PNG could not be decoded.");
     }
 
     private static bool ContainsDarkPixel(SKBitmap bitmap, int topInclusive, int bottomExclusive)

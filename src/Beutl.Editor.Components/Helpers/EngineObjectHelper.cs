@@ -19,36 +19,44 @@ public static class EngineObjectHelper
 
     public static IObservable<IExpression<T>?> SubscribeExpressionChange<T>(this IExpressionProperty<T> property)
     {
-        return Observable.FromEvent<IExpression<T>?>(
-                h => property.ExpressionChanged += h,
-                h => property.ExpressionChanged -= h)
-            .Publish(property.Expression).RefCount();
+        return Observable
+            .FromEvent<IExpression<T>?>(h => property.ExpressionChanged += h, h => property.ExpressionChanged -= h)
+            .Publish(property.Expression)
+            .RefCount();
     }
 
     public static IObservable<T> SubscribeCurrentValueChange<T>(this IProperty<T> property)
     {
-        return Observable.FromEventPattern<PropertyValueChangedEventArgs<T>>(
+        return Observable
+            .FromEventPattern<PropertyValueChangedEventArgs<T>>(
                 h => property.ValueChanged += h,
-                h => property.ValueChanged -= h)
+                h => property.ValueChanged -= h
+            )
             .Select(s => s.EventArgs.NewValue)
-            .Publish(property.Value).RefCount();
+            .Publish(property.Value)
+            .RefCount();
     }
 
     public static IObservable<T> SubscribeEngineProperty<T>(
-        this IProperty<T> property, EngineObject obj, IObservable<MediaTime> time)
+        this IProperty<T> property,
+        EngineObject obj,
+        IObservable<MediaTime> time
+    )
     {
-        return ObserveEdits(obj, time)
-            .Select(t => new CompositionContext(t.Second).Get(property));
+        return ObserveEdits(obj, time).Select(t => new CompositionContext(t.Second).Get(property));
     }
 
     // Publishes on subscription and on every edit, each time with the latest time.
-    private static IObservable<(Unit First, MediaTime Second)> ObserveEdits(EngineObject obj, IObservable<MediaTime> time)
+    private static IObservable<(Unit First, MediaTime Second)> ObserveEdits(
+        EngineObject obj,
+        IObservable<MediaTime> time
+    )
     {
-        return Observable.FromEventPattern(
-                h => obj.Edited += h,
-                h => obj.Edited -= h)
+        return Observable
+            .FromEventPattern(h => obj.Edited += h, h => obj.Edited -= h)
             .Select(_ => Unit.Default)
-            .Publish(Unit.Default).RefCount()
+            .Publish(Unit.Default)
+            .RefCount()
             .CombineLatest(time);
     }
 
@@ -57,7 +65,12 @@ public static class EngineObjectHelper
     /// Disposing the subscription cancels work that has not started.
     /// </summary>
     public static IObservable<EngineResourceHandle<TResource>> SubscribeEngineVersionedResource<T, TResource>(
-        this T obj, IObservable<MediaTime> time, Func<T, CompositionContext, TResource> createResource, Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null)
+        this T obj,
+        IObservable<MediaTime> time,
+        Func<T, CompositionContext, TResource> createResource,
+        Beutl.Media.FontManager? fonts = null,
+        DecoderRegistry? decoders = null
+    )
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
@@ -72,11 +85,15 @@ public static class EngineObjectHelper
         this T obj,
         IObservable<MediaTime> time,
         Func<T, CompositionContext, TResource> createResource,
-        Dispatcher renderDispatcher, Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null)
+        Dispatcher renderDispatcher,
+        Beutl.Media.FontManager? fonts = null,
+        DecoderRegistry? decoders = null
+    )
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
-        return Observable.Create<EngineResourceHandle<TResource>>(observer =>
+        return Observable
+            .Create<EngineResourceHandle<TResource>>(observer =>
             {
                 var renderContext = new CompositionContext(MediaTime.Zero) { Fonts = fonts, Decoders = decoders };
                 var cts = new CancellationTokenSource();
@@ -90,20 +107,22 @@ public static class EngineObjectHelper
                 bool releaseRequested = false;
 
                 IDisposable trigger = ObserveEdits(obj, time)
-                    .Subscribe(onNext: t =>
-                    {
-                        if (token.IsCancellationRequested)
-                            return;
+                    .Subscribe(
+                        onNext: t =>
+                        {
+                            if (token.IsCancellationRequested)
+                                return;
 
-                        renderDispatcher.Dispatch(() => UpdateAndPublish(t.Second), DispatchPriority.Low);
-                    },
-                    // Without an explicit handler Rx throws the trigger's failure on the source thread,
-                    // leaving this subscription uninformed and still holding its resource.
-                    onError: ex =>
-                    {
-                        RequestRelease();
-                        observer.OnError(ex);
-                    });
+                            renderDispatcher.Dispatch(() => UpdateAndPublish(t.Second), DispatchPriority.Low);
+                        },
+                        // Without an explicit handler Rx throws the trigger's failure on the source thread,
+                        // leaving this subscription uninformed and still holding its resource.
+                        onError: ex =>
+                        {
+                            RequestRelease();
+                            observer.OnError(ex);
+                        }
+                    );
 
                 return Disposable.Create(() =>
                 {
@@ -142,8 +161,7 @@ public static class EngineObjectHelper
                                 resource.Reconcile(obj, renderContext, ref versionBumped);
                             }
 
-                            handle = new EngineResourceHandle<TResource>(
-                                resourceGate, resource, resource.Version);
+                            handle = new EngineResourceHandle<TResource>(resourceGate, resource, resource.Version);
                         }
 
                         // The subscriber chain runs inline from here, and a reader reached through
@@ -178,7 +196,8 @@ public static class EngineObjectHelper
                         s_logger.LogWarning(
                             disposeFailure,
                             "Releasing the versioned resource for '{Object}' failed.",
-                            obj);
+                            obj
+                        );
                     }
 
                     try
@@ -193,7 +212,8 @@ public static class EngineObjectHelper
                         s_logger.LogError(
                             reportFailure,
                             "Nothing handled the versioned-resource failure for '{Object}'.",
-                            obj);
+                            obj
+                        );
                     }
                 }
 
@@ -251,7 +271,8 @@ public static class EngineObjectHelper
                         s_logger.LogWarning(
                             disposeFailure,
                             "Releasing the versioned resource for '{Object}' failed.",
-                            obj);
+                            obj
+                        );
                     }
 
                     cts.Dispose();
@@ -281,7 +302,10 @@ public static class EngineObjectHelper
     public static IObservable<EngineResourceHandle<TResource>?> SwitchToEngineVersionedResource<T, TResource>(
         this IObservable<T?> source,
         IObservable<MediaTime> time,
-        Func<T, CompositionContext, TResource> createResource, Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null)
+        Func<T, CompositionContext, TResource> createResource,
+        Beutl.Media.FontManager? fonts = null,
+        DecoderRegistry? decoders = null
+    )
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
@@ -294,7 +318,10 @@ public static class EngineObjectHelper
         this IObservable<T?> source,
         IObservable<MediaTime> time,
         Func<T, CompositionContext, TResource> createResource,
-        Dispatcher renderDispatcher, Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null)
+        Dispatcher renderDispatcher,
+        Beutl.Media.FontManager? fonts = null,
+        DecoderRegistry? decoders = null
+    )
         where T : EngineObject
         where TResource : EngineObject.Resource
     {

@@ -11,20 +11,26 @@ internal static class CommandPaletteTestHost
 {
     // A palette whose only command runs execute.
     public static (CommandPaletteViewModel Palette, EditorService Editor) CreatePalette(
-        Func<ContextCommandExecution, Task> execute)
+        Func<ContextCommandExecution, Task> execute
+    )
     {
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
         var editor = new EditorService(provider, TestShell.CreateEditorServices(), TestShell.Sessions);
         var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(new PromptExtension());
         var service = new CommandPaletteService(
-            manager, new FixedHandlerProvider(new Handler(execute)), () => null, editor, provider);
+            manager,
+            new FixedHandlerProvider(new Handler(execute)),
+            () => null,
+            editor,
+            provider
+        );
         return (new CommandPaletteViewModel(service, editor), editor);
     }
 
     // Renders before every check, so the palette view keeps up with its view model.
-    public static Task UntilAsync(Func<bool> condition)
-        => HeadlessTestHelpers.WaitUntilAsync(() =>
+    public static Task UntilAsync(Func<bool> condition) =>
+        HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
             return condition();
@@ -33,17 +39,18 @@ internal static class CommandPaletteTestHost
     private sealed class PromptExtension : ViewExtension
     {
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            HandlerCommand("test.prompt", "Prompt command")
-        ];
+            [HandlerCommand("test.prompt", "Prompt command")];
     }
 
     // A command that runs on a Handler context.
     public static ContextCommandDefinition<Handler> HandlerCommand(
-        string id, string displayName, ContextCommandKeyGesture[]? keyGestures = null)
-        => new(id, displayName, null, keyGestures)
+        string id,
+        string displayName,
+        ContextCommandKeyGesture[]? keyGestures = null
+    ) =>
+        new(id, displayName, null, keyGestures)
         {
-            ExecuteOnAsync = (handler, execution) => handler.ExecuteAsync(execution)
+            ExecuteOnAsync = (handler, execution) => handler.ExecuteAsync(execution),
         };
 
     public sealed class Handler(Func<ContextCommandExecution, Task> execute)

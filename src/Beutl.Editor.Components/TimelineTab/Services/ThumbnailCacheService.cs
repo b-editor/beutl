@@ -17,7 +17,8 @@ public sealed class ThumbnailCacheService : IThumbnailCacheService
 
     public static ThumbnailCacheService Instance { get; } = new();
 
-    public ThumbnailCacheService() : this(VideoBudgetBytes, WaveformEntryBudget) { }
+    public ThumbnailCacheService()
+        : this(VideoBudgetBytes, WaveformEntryBudget) { }
 
     internal ThumbnailCacheService(long videoBudgetBytes, int waveformEntryBudget)
     {
@@ -25,21 +26,27 @@ public sealed class ThumbnailCacheService : IThumbnailCacheService
         _waveforms = new(waveformEntryBudget, static value => value, static _ => { });
     }
 
-    public Ref<Bitmap>? AcquireVideo(string cacheKey, MediaTime time)
-        => _video.TryGet(cacheKey, time.Flicks, 0, out var bitmap) ? bitmap : null;
+    public Ref<Bitmap>? AcquireVideo(string cacheKey, MediaTime time) =>
+        _video.TryGet(cacheKey, time.Flicks, 0, out var bitmap) ? bitmap : null;
 
-    public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap)
-        => _video.Save(cacheKey, time.Flicks, bitmap, bitmap.Value.ByteCount);
+    public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap) =>
+        _video.Save(cacheKey, time.Flicks, bitmap, bitmap.Value.ByteCount);
 
-    public bool TryGetWaveform(string cacheKey, MediaTime time, MediaTime threshold, out float minValue, out float maxValue)
+    public bool TryGetWaveform(
+        string cacheKey,
+        MediaTime time,
+        MediaTime threshold,
+        out float minValue,
+        out float maxValue
+    )
     {
         bool found = _waveforms.TryGet(cacheKey, time.Flicks, threshold.Flicks, out var peaks);
         (minValue, maxValue) = peaks;
         return found;
     }
 
-    public void SaveWaveform(string cacheKey, MediaTime time, float minValue, float maxValue)
-        => _waveforms.Save(cacheKey, time.Flicks, (minValue, maxValue), 1);
+    public void SaveWaveform(string cacheKey, MediaTime time, float minValue, float maxValue) =>
+        _waveforms.Save(cacheKey, time.Flicks, (minValue, maxValue), 1);
 
     public void Invalidate(string cacheKey)
     {
@@ -124,9 +131,13 @@ public sealed class ThumbnailCacheService : IThumbnailCacheService
         }
 
         private static LinkedListNode<Entry>? FindNearest(
-            SortedList<long, LinkedListNode<Entry>> index, long time, long threshold)
+            SortedList<long, LinkedListNode<Entry>> index,
+            long time,
+            long threshold
+        )
         {
-            int low = 0, high = index.Count;
+            int low = 0,
+                high = index.Count;
             while (low < high)
             {
                 int middle = low + (high - low) / 2;

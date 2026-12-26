@@ -11,34 +11,38 @@ public sealed partial class RadialBlur : FilterEffect
 {
     private const int MaxSamples = 128;
 
-    private static readonly ShaderProgram s_program = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(location = 0) out vec4 outColor;
-        layout(binding = 0) uniform sampler2D srcTexture;
-        layout(binding = 1) uniform SourceFrame { vec4 bounds; vec4 raster; vec4 pixels; } source;
-        layout(binding = 2) uniform OutputFrame { vec4 bounds; vec4 raster; vec4 pixels; } outputFrame;
-        layout(std430, binding = 3) readonly buffer Samples { vec2 values[]; } samples;
-        layout(push_constant) uniform Parameters { vec2 center; } pc;
+    private static readonly ShaderProgram s_program = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(location = 0) out vec4 outColor;
+            layout(binding = 0) uniform sampler2D srcTexture;
+            layout(binding = 1) uniform SourceFrame { vec4 bounds; vec4 raster; vec4 pixels; } source;
+            layout(binding = 2) uniform OutputFrame { vec4 bounds; vec4 raster; vec4 pixels; } outputFrame;
+            layout(std430, binding = 3) readonly buffer Samples { vec2 values[]; } samples;
+            layout(push_constant) uniform Parameters { vec2 center; } pc;
 
-        void main() {
-            vec2 position = outputFrame.raster.xy + gl_FragCoord.xy / outputFrame.pixels.z;
-            vec2 offset = position - pc.center;
-            ivec2 lower = max(ivec2(0), ivec2(floor((source.bounds.xy - source.raster.xy) * source.pixels.z)));
-            ivec2 upper = min(textureSize(srcTexture, 0),
-                ivec2(ceil((source.bounds.xy + source.bounds.zw - source.raster.xy) * source.pixels.z)));
-            vec4 color = vec4(0.0);
-            for (int i = 0; i < samples.values.length(); i++) {
-                vec2 t = samples.values[i];
-                vec2 sampleOffset = vec2(
-                    t.x * offset.x - t.y * offset.y,
-                    t.y * offset.x + t.x * offset.y);
-                ivec2 p = ivec2(floor((pc.center + sampleOffset - source.raster.xy) * source.pixels.z));
-                if (all(greaterThanEqual(p, lower)) && all(lessThan(p, upper)))
-                    color += texelFetch(srcTexture, p, 0);
+            void main() {
+                vec2 position = outputFrame.raster.xy + gl_FragCoord.xy / outputFrame.pixels.z;
+                vec2 offset = position - pc.center;
+                ivec2 lower = max(ivec2(0), ivec2(floor((source.bounds.xy - source.raster.xy) * source.pixels.z)));
+                ivec2 upper = min(textureSize(srcTexture, 0),
+                    ivec2(ceil((source.bounds.xy + source.bounds.zw - source.raster.xy) * source.pixels.z)));
+                vec4 color = vec4(0.0);
+                for (int i = 0; i < samples.values.length(); i++) {
+                    vec2 t = samples.values[i];
+                    vec2 sampleOffset = vec2(
+                        t.x * offset.x - t.y * offset.y,
+                        t.y * offset.x + t.x * offset.y);
+                    ivec2 p = ivec2(floor((pc.center + sampleOffset - source.raster.xy) * source.pixels.z));
+                    if (all(greaterThanEqual(p, lower)) && all(lessThan(p, upper)))
+                        color += texelFetch(srcTexture, p, 0);
+                }
+                outColor = color / float(samples.values.length());
             }
-            outColor = color / float(samples.values.length());
-        }
-        """));
+            """
+        )
+    );
 
     public RadialBlur()
     {
@@ -51,8 +55,11 @@ public sealed partial class RadialBlur : FilterEffect
     [Display(Name = nameof(GraphicsStrings.RadialBlur_Center), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<RelativePoint> Center { get; } = Property.CreateAnimatable(RelativePoint.Center);
 
-    [Display(Name = nameof(GraphicsStrings.RadialBlur_Amount),
-        Description = nameof(GraphicsStrings.RadialBlur_Amount_Description), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.RadialBlur_Amount),
+        Description = nameof(GraphicsStrings.RadialBlur_Amount_Description),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     [Range(0, 100)]
     public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(10f);
 
@@ -79,9 +86,13 @@ public sealed partial class RadialBlur : FilterEffect
         protected override void ApplyTo(FilterEffectContext context)
         {
             // Interpolation and detached resources can bypass the editor's ranges.
-            if (!float.IsFinite(Amount) || Amount <= 0
-                || !float.IsFinite(Center.Point.X) || !float.IsFinite(Center.Point.Y)
-                || Mode is not (RadialBlurMode.Zoom or RadialBlurMode.Spin))
+            if (
+                !float.IsFinite(Amount)
+                || Amount <= 0
+                || !float.IsFinite(Center.Point.X)
+                || !float.IsFinite(Center.Point.Y)
+                || Mode is not (RadialBlurMode.Zoom or RadialBlurMode.Spin)
+            )
                 return;
 
             var data = new EffectData(Mode, Center, MathF.Min(Amount, 100), Math.Clamp(Samples, 2, MaxSamples));

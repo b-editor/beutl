@@ -52,13 +52,14 @@ public class Extrusion3DTests
         return rect;
     }
 
-    private static TextBlock CreateText(string text, float x = 0, float y = 0) => new()
-    {
-        Text = { Value = text },
-        FontFamily = { Value = new FontFamily("Noto Sans JP") },
-        Size = { Value = 160 },
-        Transform = { Value = new TranslateTransform(x, y) },
-    };
+    private static TextBlock CreateText(string text, float x = 0, float y = 0) =>
+        new()
+        {
+            Text = { Value = text },
+            FontFamily = { Value = new FontFamily("Noto Sans JP") },
+            Size = { Value = 160 },
+            Transform = { Value = new TranslateTransform(x, y) },
+        };
 
     private static Extrusion3D.Resource LayOut(Extrusion3D extrusion, Size canvas)
     {
@@ -92,7 +93,7 @@ public class Extrusion3DTests
             var element = new Element
             {
                 Length = { Value = MediaTime.FromSeconds(1) },
-                Uri = new Uri(Path.Combine(basePath, "element.layer"))
+                Uri = new Uri(Path.Combine(basePath, "element.layer")),
             };
             var rect = CreateRect(0, 0);
             var extrusion = new Extrusion3D();
@@ -108,7 +109,8 @@ public class Extrusion3DTests
             // Element.AddObject puts a portal in front of each flow operator; it draws nothing.
             Assert.That(
                 frame.Objects.Select(o => o.GetOriginal()).Where(o => o is not PortalObject),
-                Is.EqualTo(new EngineObject?[] { scene3D }));
+                Is.EqualTo(new EngineObject?[] { scene3D })
+            );
             var sceneResource = frame.Objects.OfType<Scene3D.Resource>().Single();
             Object3D.Resource objectResource = sceneResource.Objects.Single();
             Assert.That(objectResource, Is.InstanceOf<Extrusion3D.Resource>());
@@ -179,8 +181,18 @@ public class Extrusion3DTests
         {
             Assert.That(expectedArea, Is.GreaterThan(10000), "The text must fill something to compare.");
             Assert.That(area, Is.EqualTo(expectedArea).Within(0.2).Percent);
-            AssertVector(min, new Vector3(painted.Left - 960, painted.Top - 540, 0), "the front face's least corner", 0.25f);
-            AssertVector(max, new Vector3(painted.Right - 960, painted.Bottom - 540, 0), "the front face's greatest corner", 0.25f);
+            AssertVector(
+                min,
+                new Vector3(painted.Left - 960, painted.Top - 540, 0),
+                "the front face's least corner",
+                0.25f
+            );
+            AssertVector(
+                max,
+                new Vector3(painted.Right - 960, painted.Bottom - 540, 0),
+                "the front face's greatest corner",
+                0.25f
+            );
         }
     }
 
@@ -248,7 +260,8 @@ public class Extrusion3DTests
         ExtrusionOutline[] alone = [first.Outline!, second.Outline!];
         ExtrusionOutline together = both.Outline!;
         TestContext.Out.WriteLine(
-            $"alone: {string.Join(" and ", alone.Select(Describe))}; together: {Describe(together)}");
+            $"alone: {string.Join(" and ", alone.Select(Describe))}; together: {Describe(together)}"
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(alone.Select(CountHoles), Is.All.Positive, "Each glyph must have a hole to keep.");
@@ -257,8 +270,8 @@ public class Extrusion3DTests
             Assert.That(OutlineArea(together), Is.EqualTo(alone.Sum(OutlineArea)).Within(0.01).Percent);
         }
 
-        static string Describe(ExtrusionOutline outline)
-            => $"{outline.Rings.Length} rings, {CountHoles(outline)} holes, area {OutlineArea(outline):F1}";
+        static string Describe(ExtrusionOutline outline) =>
+            $"{outline.Rings.Length} rings, {CountHoles(outline)} holes, area {OutlineArea(outline):F1}";
     }
 
     // Drawables that each paint one path, in arrangements that tell the ways to unite paths apart.
@@ -266,7 +279,8 @@ public class Extrusion3DTests
     {
         // Paths with holes whose bounds are apart.
         yield return Case("TwoLinesOfGlyphs", () =>
-            [CreateLine("永遠の春夏秋冬風景画"), CreateLine("東京特許許可局鳥歌朝", 100)]);
+            [CreateLine("永遠の春夏秋冬風景画"), CreateLine("東京特許許可局鳥歌朝", 100)]
+        );
 
         // The copy's contours run the other way, so appended to the text under the winding rule they would cancel
         // it where the two overlap.
@@ -318,37 +332,60 @@ public class Extrusion3DTests
             });
         }
 
-        yield return Case("TheSameTextThreeTimes", () => [CreateLine("夏可B8"), CreateLine("夏可B8"), CreateLine("夏可B8")]);
+        yield return Case("TheSameTextThreeTimes", () =>
+            [CreateLine("夏可B8"), CreateLine("夏可B8"), CreateLine("夏可B8")]
+        );
 
         // Edge to edge, where the edges are whole numbers and where they are not.
         yield return Case("RectsEdgeToEdge", () =>
-            [.. Enumerable.Range(0, 30).Select(i => (Drawable)new RectShape
-            {
-                Width = { Value = 33.3f },
-                Height = { Value = 20 },
-                Fill = { Value = Brushes.White },
-                Transform = { Value = new TranslateTransform((i % 6) * 33.3f, (i / 6) * 20) },
-            })]);
+            [
+                .. Enumerable
+                    .Range(0, 30)
+                    .Select(i =>
+                        (Drawable)
+                            new RectShape
+                            {
+                                Width = { Value = 33.3f },
+                                Height = { Value = 20 },
+                                Fill = { Value = Brushes.White },
+                                Transform = { Value = new TranslateTransform((i % 6) * 33.3f, (i / 6) * 20) },
+                            }
+                    ),
+            ]
+        );
 
         yield return Case("EllipsesInARowThatOverlapTheirNeighbours", () =>
-            [.. Enumerable.Range(0, 48).Select(i => (Drawable)new EllipseShape
-            {
-                Width = { Value = 50 },
-                Height = { Value = 44 },
-                Fill = { Value = Brushes.White },
-                Transform = { Value = new TranslateTransform((i - 23.5f) * 34, (i % 3) * 12) },
-            })]);
+            [
+                .. Enumerable
+                    .Range(0, 48)
+                    .Select(i =>
+                        (Drawable)
+                            new EllipseShape
+                            {
+                                Width = { Value = 50 },
+                                Height = { Value = 44 },
+                                Fill = { Value = Brushes.White },
+                                Transform = { Value = new TranslateTransform((i - 23.5f) * 34, (i % 3) * 12) },
+                            }
+                    ),
+            ]
+        );
 
         yield return Case("GlyphsInARowThatOverlapTheirNeighbours", () =>
-            [.. "永遠の春夏秋冬風景画東京特許許可局鳥歌朝".Select((glyph, i) =>
-            {
-                TextBlock text = CreateLine(glyph.ToString());
-                text.Transform.Value = new TranslateTransform((i - 9.5f) * 50, (i % 2) * 20);
-                return (Drawable)text;
-            })]);
+            [
+                .. "永遠の春夏秋冬風景画東京特許許可局鳥歌朝".Select(
+                    (glyph, i) =>
+                    {
+                        TextBlock text = CreateLine(glyph.ToString());
+                        text.Transform.Value = new TranslateTransform((i - 9.5f) * 50, (i % 2) * 20);
+                        return (Drawable)text;
+                    }
+                ),
+            ]
+        );
 
-        static TestCaseData Case(string name, Func<Drawable[]> create)
-            => new TestCaseData(create).SetArgDisplayNames(name);
+        static TestCaseData Case(string name, Func<Drawable[]> create) =>
+            new TestCaseData(create).SetArgDisplayNames(name);
     }
 
     private static Pen CreateTextPen() => new() { Thickness = { Value = 2 }, Brush = { Value = Brushes.White } };
@@ -371,7 +408,9 @@ public class Extrusion3DTests
             Assert.That(outline, Is.Not.Null);
             using SKPath united = CreatePath(outline!);
             (int different, int covered) = ComparePainted(paths, united);
-            TestContext.Out.WriteLine($"{paths.Length} paths, {covered} pixels painted, {different} painted differently");
+            TestContext.Out.WriteLine(
+                $"{paths.Length} paths, {covered} pixels painted, {different} painted differently"
+            );
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(covered, Is.GreaterThan(10_000), "The paths must paint something to compare.");
@@ -401,7 +440,8 @@ public class Extrusion3DTests
         ExtrusionOutline both = stroked.Outline!;
         TestContext.Out.WriteLine(
             $"fill: {CountHoles(fill)} holes of {HoleArea(fill):F1}, area {OutlineArea(fill):F1}; "
-            + $"with the pen: {CountHoles(both)} holes of {HoleArea(both):F1}, area {OutlineArea(both):F1}");
+                + $"with the pen: {CountHoles(both)} holes of {HoleArea(both):F1}, area {OutlineArea(both):F1}"
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(CountHoles(fill), Is.Positive, "The glyphs must have holes to keep.");
@@ -434,7 +474,8 @@ public class Extrusion3DTests
     public void TextWithAPenAlongTheLettersEdge_CoversItsFillAndItsStroke(
         [Values(StrokeAlignment.Outside, StrokeAlignment.Inside)] StrokeAlignment alignment,
         [Values] StrokeOrder order,
-        [Values] bool split)
+        [Values] bool split
+    )
     {
         CompositionContext context = CreateContext();
         // The pen outside the letters paints, together with the fill, what a centered one of twice its thickness does.
@@ -460,7 +501,8 @@ public class Extrusion3DTests
     [Test]
     public void TextWithAPenAlongTheLettersEdge_GivesTheFillAndTheBandAlongIt(
         [Values(StrokeAlignment.Outside, StrokeAlignment.Inside)] StrokeAlignment alignment,
-        [Values] StrokeOrder order)
+        [Values] StrokeOrder order
+    )
     {
         CompositionContext context = CreateContext();
         TextBlock band = CreateTextWithPen(StrokeAlignment.Center, StrokeOrder.AboveFill, split: false);
@@ -475,12 +517,14 @@ public class Extrusion3DTests
         SKPath fillPath = PaintedPath(fillResource);
         SKPath bandPath = PaintedPath(bandResource);
         // The pass below the fill comes first.
-        using var expected = new PaintedPaths((alignment, order) switch
-        {
-            (StrokeAlignment.Inside, _) => [fillPath],
-            (_, StrokeOrder.BelowFill) => [bandPath, fillPath],
-            _ => [fillPath, bandPath],
-        });
+        using var expected = new PaintedPaths(
+            (alignment, order) switch
+            {
+                (StrokeAlignment.Inside, _) => [fillPath],
+                (_, StrokeOrder.BelowFill) => [bandPath, fillPath],
+                _ => [fillPath, bandPath],
+            }
+        );
         Assert.That(painted.Matches(expected), Is.True);
     }
 
@@ -546,8 +590,10 @@ public class Extrusion3DTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(withEffect.GetPartMesh(0)!.GetVertices().ToArray(),
-                Is.EqualTo(plain.GetPartMesh(0)!.GetVertices().ToArray()));
+            Assert.That(
+                withEffect.GetPartMesh(0)!.GetVertices().ToArray(),
+                Is.EqualTo(plain.GetPartMesh(0)!.GetVertices().ToArray())
+            );
             Assert.That(withEffect.ContentOffset, Is.EqualTo(plain.ContentOffset));
         }
     }
@@ -585,7 +631,9 @@ public class Extrusion3DTests
 
     private static ImageSource WriteDiscImage(string path)
     {
-        using var bitmap = new SKBitmap(new SKImageInfo(DiscImageSize, DiscImageSize, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var bitmap = new SKBitmap(
+            new SKImageInfo(DiscImageSize, DiscImageSize, SKColorType.Rgba8888, SKAlphaType.Premul)
+        );
         using (var canvas = new SKCanvas(bitmap))
         using (var paint = new SKPaint { IsAntialias = true, Color = SKColors.OrangeRed })
         {
@@ -601,7 +649,8 @@ public class Extrusion3DTests
         return source;
     }
 
-    private static string CreateImagePath() => Path.Combine(Path.GetTempPath(), $"beutl_extrusion3d_{Guid.NewGuid():N}.png");
+    private static string CreateImagePath() =>
+        Path.Combine(Path.GetTempPath(), $"beutl_extrusion3d_{Guid.NewGuid():N}.png");
 
     private static Extrusion3D CreateTracing(params Drawable[] children)
     {
@@ -749,8 +798,16 @@ public class Extrusion3DTests
     public void TracingThePixels_FollowsAnEffectAnimatedOverTime()
     {
         var position = new KeyFrameAnimation<Point> { UseGlobalClock = { Value = true } };
-        position.KeyFrames.Add(new KeyFrame<Point> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = new Point(0, 0) } });
-        position.KeyFrames.Add(new KeyFrame<Point> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = new Point(300, 300) } });
+        position.KeyFrames.Add(
+            new KeyFrame<Point> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = new Point(0, 0) } }
+        );
+        position.KeyFrames.Add(
+            new KeyFrame<Point>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = new Point(300, 300) },
+            }
+        );
         var shadow = new DropShadow();
         shadow.Position.SetKeyFrameAnimation(position);
         RectShape shadowed = CreateRect(100, 50);
@@ -760,7 +817,11 @@ public class Extrusion3DTests
         using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
         ExtrusionOutline atFirst = resource.Outline!;
         bool versionBumped = false;
-        resource.Reconcile(extrusion, new CompositionContext(MediaTime.FromSeconds(1)) { Fonts = TestFonts.Manager }, ref versionBumped);
+        resource.Reconcile(
+            extrusion,
+            new CompositionContext(MediaTime.FromSeconds(1)) { Fonts = TestFonts.Manager },
+            ref versionBumped
+        );
         resource.UpdateLayout(s_canvas, density: 1);
         ExtrusionOutline later = resource.Outline!;
 
@@ -967,7 +1028,11 @@ public class Extrusion3DTests
         {
             faces.AssertUnchanged(resource, 0);
             walls.AssertUnchanged(resource, 1);
-            AssertVector(resource.ContentOffset, new Vector3(200 - 320, 125 - 180, 20), "the offset on the smaller canvas");
+            AssertVector(
+                resource.ContentOffset,
+                new Vector3(200 - 320, 125 - 180, 20),
+                "the offset on the smaller canvas"
+            );
         }
     }
 
@@ -1106,13 +1171,15 @@ public class Extrusion3DTests
         Assert.That(FrontArea(resource.GetPartMesh(0)!), Is.EqualTo(400 * 250).Within(1));
 
         extrusion.Children.Clear();
-        extrusion.Children.Add(new EllipseShape
-        {
-            Width = { Value = 400 },
-            Height = { Value = 250 },
-            Fill = { Value = Brushes.Red },
-            Transform = { Value = new TranslateTransform(100, 50) },
-        });
+        extrusion.Children.Add(
+            new EllipseShape
+            {
+                Width = { Value = 400 },
+                Height = { Value = 250 },
+                Fill = { Value = Brushes.Red },
+                Transform = { Value = new TranslateTransform(100, 50) },
+            }
+        );
         Reconcile(extrusion, resource);
         resource.UpdateLayout(s_canvas, density: 1);
 
@@ -1175,7 +1242,7 @@ public class Extrusion3DTests
             var element = new Element
             {
                 Length = { Value = MediaTime.FromSeconds(2) },
-                Uri = new Uri(Path.Combine(basePath, "element.layer"))
+                Uri = new Uri(Path.Combine(basePath, "element.layer")),
             };
             TextBlock text = CreateText("Beutl");
             element.AddObject(text);
@@ -1214,7 +1281,8 @@ public class Extrusion3DTests
             Extrusion3D.Resource Evaluate(MediaTime time)
             {
                 CompositionFrame frame = compositor.EvaluateGraphics(time);
-                var extrusion = (Extrusion3D.Resource)frame.Objects.OfType<Scene3D.Resource>().Single().Objects.Single();
+                var extrusion = (Extrusion3D.Resource)
+                    frame.Objects.OfType<Scene3D.Resource>().Single().Objects.Single();
                 extrusion.UpdateLayout(s_canvas, density: 1);
                 return extrusion;
             }
@@ -1289,11 +1357,14 @@ public class Extrusion3DTests
         resource.Objects.Add(extrusionResource);
         Assert.That(extrusionResource.GetMesh(), Is.Null, "Nothing is laid out before the scene records.");
         using var node = new Scene3DRenderNode(resource);
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain: new Rect(0, 0, 640, 360),
-            cachePolicy: RenderCacheOptions.Disabled));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain: new Rect(0, 0, 640, 360),
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
 
         _ = new RenderRequestRecorder(request).Record(node);
 
@@ -1359,23 +1430,31 @@ public class Extrusion3DTests
     {
         CompositionContext context = CreateContext();
         using Drawable.Resource content = CreateRect(0, 0).ToResource(context);
-        using Drawable.Resource matte = new EllipseShape { Width = { Value = 1600 }, Height = { Value = 900 } }.ToResource(context);
+        using Drawable.Resource matte = new EllipseShape
+        {
+            Width = { Value = 1600 },
+            Height = { Value = 900 },
+        }.ToResource(context);
         var matteContent = new TrackMatteContent();
         matteContent.Update([matte]);
         using var root = new ContainerRenderNode();
         var domain = new Rect(s_canvas);
         using (var graphics = new GraphicsContext2D(root, s_canvas))
         {
-            using (graphics.PushNode(
-                       domain,
-                       static d => new TrackMatteRenderNode(MatteMode.Alpha, d),
-                       static (node, d) => node.Update(MatteMode.Alpha, d)))
+            using (
+                graphics.PushNode(
+                    domain,
+                    static d => new TrackMatteRenderNode(MatteMode.Alpha, d),
+                    static (node, d) => node.Update(MatteMode.Alpha, d)
+                )
+            )
             {
                 graphics.DrawDrawable(content);
                 graphics.DrawNode(
                     matteContent,
                     static matte => new TrackMatteSourceRenderNode(matte, s_canvas, 1),
-                    static (node, matte) => node.Update(matte, s_canvas, 1));
+                    static (node, matte) => node.Update(matte, s_canvas, 1)
+                );
             }
         }
 
@@ -1430,7 +1509,11 @@ public class Extrusion3DTests
             var pixels = new SKBitmap(image.Info);
             Assert.That(image.ReadPixels(pixels.Info, pixels.GetPixels(), pixels.RowBytes, 0, 0), Is.True);
             using var bitmap = new Bitmap(pixels);
-            using Bitmap converted = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+            using Bitmap converted = bitmap.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.LinearSrgb
+            );
             return (painted, converted.GetPixelSpan().ToArray());
         });
 
@@ -1495,7 +1578,10 @@ public class Extrusion3DTests
             Width = { Value = 420 },
             Height = { Value = 300 },
             Fill = { Value = gradient },
-            Pen = { Value = new Pen { Brush = { Value = new SolidColorBrush(Colors.Blue) }, Thickness = { Value = 24 } } },
+            Pen =
+            {
+                Value = new Pen { Brush = { Value = new SolidColorBrush(Colors.Blue) }, Thickness = { Value = 24 } },
+            },
             Transform = { Value = new TranslateTransform(20.4f, -150.3f) },
         };
         TextBlock text = CreateText("Beu", 20.4f, -150.3f);
@@ -1521,14 +1607,19 @@ public class Extrusion3DTests
             using var scene = (Scene3D.Resource)CreateScene(s_paintCanvas, extrusion).ToResource(context);
             return (
                 RenderScene(scene, density),
-                RenderDrawables(CreatePaintedDrawables(), s_paintCanvas, context, density));
+                RenderDrawables(CreatePaintedDrawables(), s_paintCanvas, context, density)
+            );
         });
 
         FrameDifference difference = CompareInside(frame, twoDimensional, s_paintCanvas, density);
         TestContext.Out.WriteLine(difference);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(difference.Compared, Is.GreaterThan(enough), "The drawables must cover enough of the frame to compare.");
+            Assert.That(
+                difference.Compared,
+                Is.GreaterThan(enough),
+                "The drawables must cover enough of the frame to compare."
+            );
             Assert.That(difference.Largest, Is.LessThanOrEqualTo(2), difference.ToString());
         }
     }
@@ -1552,7 +1643,11 @@ public class Extrusion3DTests
             // U runs the other way on the back face, so a material's texture reads unmirrored from behind.
             for (int i = 0; i < count; i++)
             {
-                Assert.That(faces[count + i].TexCoord.X, Is.EqualTo(1 - faces[i].TexCoord.X).Within(1e-5f), $"vertex {i}: U");
+                Assert.That(
+                    faces[count + i].TexCoord.X,
+                    Is.EqualTo(1 - faces[i].TexCoord.X).Within(1e-5f),
+                    $"vertex {i}: U"
+                );
                 Assert.That(faces[count + i].TexCoord.Y, Is.EqualTo(faces[i].TexCoord.Y), $"vertex {i}: V");
             }
         }
@@ -1587,7 +1682,11 @@ public class Extrusion3DTests
             off.AssertRebuilt(resource, 0);
             Assert.That(on.Vertices, Is.EqualTo(forThePaint));
             Assert.That(on.Indices, Is.EqualTo(off.Indices));
-            Assert.That(MeshState.Of(resource, 1).Vertices, Is.EqualTo(walls), "The walls do not depend on the option.");
+            Assert.That(
+                MeshState.Of(resource, 1).Vertices,
+                Is.EqualTo(walls),
+                "The walls do not depend on the option."
+            );
             Assert.That(resource.GetPartColorMap(0), Is.Not.Null);
             Assert.That(resource.GetPartColorMap(1), Is.Null);
         }
@@ -1659,7 +1758,11 @@ public class Extrusion3DTests
             Assert.That(on.Vertices, Is.EqualTo(forThePaint));
             Assert.That(on.Vertices, Is.Not.EqualTo(off.Vertices));
             Assert.That(on.Indices, Is.EqualTo(off.Indices));
-            Assert.That(MeshState.Of(resource, 0).Vertices, Is.EqualTo(faces), "The faces do not depend on the option.");
+            Assert.That(
+                MeshState.Of(resource, 0).Vertices,
+                Is.EqualTo(faces),
+                "The faces do not depend on the option."
+            );
             Assert.That(resource.GetPartColorMap(0) != null, Is.EqualTo(onFaces));
             Assert.That(resource.GetPartColorMap(1), Is.Not.Null);
         }
@@ -1759,8 +1862,8 @@ public class Extrusion3DTests
     [TestCase(nameof(Extrusion3D.ShowPaintOnSides))]
     public void ThePaintOptions_AreSavedAndLoaded_AndAreOffInAFileWithoutThem(string name)
     {
-        IExpressionProperty<bool> Option(Extrusion3D owner)
-            => name == nameof(Extrusion3D.ShowPaintOnFaces) ? owner.ShowPaintOnFaces : owner.ShowPaintOnSides;
+        IExpressionProperty<bool> Option(Extrusion3D owner) =>
+            name == nameof(Extrusion3D.ShowPaintOnFaces) ? owner.ShowPaintOnFaces : owner.ShowPaintOnSides;
 
         var extrusion = new Extrusion3D();
         Option(extrusion).Value = true;
@@ -1775,7 +1878,11 @@ public class Extrusion3DTests
         {
             Assert.That(saved[name]?.GetValue<bool>(), Is.True);
             Assert.That(Option(loaded).Value, Is.True);
-            Assert.That(loaded.ShowPaintOnFaces.Value && loaded.ShowPaintOnSides.Value, Is.False, "Only one of the two is on.");
+            Assert.That(
+                loaded.ShowPaintOnFaces.Value && loaded.ShowPaintOnSides.Value,
+                Is.False,
+                "Only one of the two is on."
+            );
             Assert.That(removed, Is.True);
             Assert.That(Option(fromOlder).Value, Is.False);
         }
@@ -1792,7 +1899,8 @@ public class Extrusion3DTests
         Extrusion3D extrusion = CreatePaintedExtrusion(
             new UnlitMaterial(),
             CreateRect(-100, 0, 200, 300, Colors.Red),
-            CreateRect(100, 0, 200, 150, Colors.Blue));
+            CreateRect(100, 0, 200, 150, Colors.Blue)
+        );
         if (turned)
             extrusion.Rotation.Value = new Vector3(0, 180, 0);
 
@@ -1850,7 +1958,12 @@ public class Extrusion3DTests
             StartPoint = { Value = RelativePoint.TopLeft },
             EndPoint = { Value = new RelativePoint(0, 1, RelativeUnit.Relative) },
         };
-        halves.GradientStops.AddRange([new(Colors.Red, 0), new(Colors.Red, 0.5f), new(Colors.Lime, 0.5f), new(Colors.Lime, 1)]);
+        halves.GradientStops.AddRange([
+            new(Colors.Red, 0),
+            new(Colors.Red, 0.5f),
+            new(Colors.Lime, 0.5f),
+            new(Colors.Lime, 1),
+        ]);
         RectShape rect = CreateRect(-210, 0, 120, 250, Colors.White);
         rect.Fill.Value = halves;
         if (stroke > 0)
@@ -1887,7 +2000,11 @@ public class Extrusion3DTests
                 foreach (float y in new[] { -100f, -20f, 20f, 100f })
                 {
                     Vector2 wall = ProjectToCanvas(new Vector3(170 + stroke - 320, y, z), s_paintCanvas);
-                    Assert.That(PixelAt(frame, wall), Is.EqualTo(y < 0 ? upper : lower), $"the right wall at y = {y}, z = {z}");
+                    Assert.That(
+                        PixelAt(frame, wall),
+                        Is.EqualTo(y < 0 ? upper : lower),
+                        $"the right wall at y = {y}, z = {z}"
+                    );
                 }
             }
         }
@@ -1991,9 +2108,10 @@ public class Extrusion3DTests
     {
         Object3DPartTests.RequireRenderer();
         Color color = magenta ? Colors.Magenta : Colors.White;
-        Material3D material = kind == "PBR"
-            ? new PBRMaterial { Albedo = { Value = color } }
-            : new BasicMaterial { DiffuseColor = { Value = color } };
+        Material3D material =
+            kind == "PBR"
+                ? new PBRMaterial { Albedo = { Value = color } }
+                : new BasicMaterial { DiffuseColor = { Value = color } };
 
         byte[] frame = RenderAtHalfDensity(CreatePaintedExtrusion(material, CreateRect(0, 0, 400, 250, Colors.Yellow)));
 
@@ -2008,8 +2126,9 @@ public class Extrusion3DTests
         Drawable[] CreateDrawables() => [CreateRect(0, 0, 400, 250, new Color(128, 255, 0, 0))];
 
         byte[] frame = RenderAtHalfDensity(CreatePaintedExtrusion(new UnlitMaterial(), CreateDrawables()));
-        byte[] twoDimensional = VulkanTestEnvironment.InvokeOnRenderThread(
-            () => RenderDrawables(CreateDrawables(), s_paintCanvas, CreateContext(), HalfDensity));
+        byte[] twoDimensional = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+            RenderDrawables(CreateDrawables(), s_paintCanvas, CreateContext(), HalfDensity)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -2043,7 +2162,11 @@ public class Extrusion3DTests
             resource.Reconcile(scene, context, ref versionBumped);
             byte[] blue = RenderScene(resource, HalfDensity);
 
-            Assert.That(resource.Objects.Single(), Is.SameAs(solid), "The frames must share the resource for the meshes to carry over.");
+            Assert.That(
+                resource.Objects.Single(),
+                Is.SameAs(solid),
+                "The frames must share the resource for the meshes to carry over."
+            );
             faces.AssertUnchanged(solid, 0);
             walls.AssertUnchanged(solid, 1);
             return (red, blue);
@@ -2058,17 +2181,18 @@ public class Extrusion3DTests
 
     private static Extrusion3D CreateBevelled(float size, float bevelDepth, params Drawable[] children)
     {
-        var extrusion = new Extrusion3D
-        {
-            BevelSize = { Value = size },
-            BevelDepth = { Value = bevelDepth },
-        };
+        var extrusion = new Extrusion3D { BevelSize = { Value = size }, BevelDepth = { Value = bevelDepth } };
         foreach (Drawable child in children)
             extrusion.Children.Add(child);
         return extrusion;
     }
 
-    private static void AssertMeshes(Extrusion3D.Resource resource, ExtrusionMeshPart faces, ExtrusionMeshPart walls, string what)
+    private static void AssertMeshes(
+        Extrusion3D.Resource resource,
+        ExtrusionMeshPart faces,
+        ExtrusionMeshPart walls,
+        string what
+    )
     {
         Assert.That(MeshState.Of(resource, 0).Vertices, Is.EqualTo(faces.Vertices), $"{what}: the faces' vertices");
         Assert.That(MeshState.Of(resource, 0).Indices, Is.EqualTo(faces.Indices), $"{what}: the faces' indices");
@@ -2091,7 +2215,12 @@ public class Extrusion3DTests
             Assert.That(extrusion.BevelDepth.Value, Is.EqualTo(4));
             Assert.That(extrusion.BevelProfile.Value, Is.EqualTo(ExtrusionBevelProfile.Chamfer));
             Assert.That(resource.BevelOutlines, Is.Null);
-            AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline), ExtrusionMeshBuilder.BuildWalls(outline), "By default");
+            AssertMeshes(
+                resource,
+                ExtrusionMeshBuilder.BuildFaces(outline),
+                ExtrusionMeshBuilder.BuildWalls(outline),
+                "By default"
+            );
         }
     }
 
@@ -2111,9 +2240,12 @@ public class Extrusion3DTests
         {
             Assert.That(bevel.Size, Is.EqualTo(6));
             Assert.That(bevel.Inner, Is.Not.Null, "The text must keep a flat face for its bevel to slope.");
-            AssertMeshes(resource,
+            AssertMeshes(
+                resource,
                 ExtrusionMeshBuilder.BuildFaces(outline, bevel, 4f / 40, paintBounds),
-                ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40), "A bevel 4 deep on a solid 40 deep");
+                ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40),
+                "A bevel 4 deep on a solid 40 deep"
+            );
         }
 
         foreach ((float depth, float bevelDepth) in new[] { (100f, 4f), (100f, 10f) })
@@ -2132,9 +2264,12 @@ public class Extrusion3DTests
                 walls.AssertRebuilt(resource, 1);
                 Assert.That(resource.Outline, Is.SameAs(outline), $"{what}: the outline");
                 Assert.That(resource.BevelOutlines, Is.SameAs(bevel), $"{what}: the bevel's outlines");
-                AssertMeshes(resource,
+                AssertMeshes(
+                    resource,
                     ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth / depth, paintBounds),
-                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth), what);
+                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth),
+                    what
+                );
             }
         }
     }
@@ -2151,11 +2286,22 @@ public class Extrusion3DTests
         ExtrusionOutline band = bevel.Band;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(bevel.BandHeights, Is.Not.Null, "The strokes must be narrower than twice the size for their bevels to meet.");
-            Assert.That(band.Points, Has.Length.GreaterThan(bevel.BandCorners.RingPoints), "The band has points where they meet.");
-            AssertMeshes(resource,
+            Assert.That(
+                bevel.BandHeights,
+                Is.Not.Null,
+                "The strokes must be narrower than twice the size for their bevels to meet."
+            );
+            Assert.That(
+                band.Points,
+                Has.Length.GreaterThan(bevel.BandCorners.RingPoints),
+                "The band has points where they meet."
+            );
+            AssertMeshes(
+                resource,
                 ExtrusionMeshBuilder.BuildFaces(outline, bevel, 4f / 40),
-                ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40), "A bevel 4 deep on a solid 40 deep");
+                ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40),
+                "A bevel 4 deep on a solid 40 deep"
+            );
         }
 
         foreach ((float depth, float bevelDepth) in new[] { (100f, 4f), (100f, 10f) })
@@ -2175,9 +2321,12 @@ public class Extrusion3DTests
                 Assert.That(resource.Outline, Is.SameAs(outline), $"{what}: the outline");
                 Assert.That(resource.BevelOutlines, Is.SameAs(bevel), $"{what}: the bevel's outlines");
                 Assert.That(bevel.Band, Is.SameAs(band), $"{what}: the band and its points");
-                AssertMeshes(resource,
+                AssertMeshes(
+                    resource,
                     ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth / depth),
-                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth), what);
+                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth),
+                    what
+                );
             }
         }
     }
@@ -2206,9 +2355,17 @@ public class Extrusion3DTests
                 Assert.That(resource.Outline, Is.SameAs(outline), $"{what}: the outline");
                 Assert.That(resource.BevelOutlines, Is.SameAs(bevel), $"{what}: the bevel's outlines");
                 Assert.That(bevel.BandSteps, Is.SameAs(steps), $"{what}: the steps");
-                AssertMeshes(resource,
-                    ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth / depth, profile: ExtrusionBevelProfile.Round),
-                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth), what);
+                AssertMeshes(
+                    resource,
+                    ExtrusionMeshBuilder.BuildFaces(
+                        outline,
+                        bevel,
+                        bevelDepth / depth,
+                        profile: ExtrusionBevelProfile.Round
+                    ),
+                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth),
+                    what
+                );
             }
         }
     }
@@ -2233,9 +2390,12 @@ public class Extrusion3DTests
                 faces.AssertRebuilt(resource, 0);
                 Assert.That(resource.Outline, Is.SameAs(outline), $"{profile}: the outline");
                 Assert.That(resource.BevelOutlines, Is.SameAs(bevel), $"{profile}: the bevel's outlines");
-                AssertMeshes(resource,
+                AssertMeshes(
+                    resource,
                     ExtrusionMeshBuilder.BuildFaces(outline, bevel, 4f / 40, profile: profile),
-                    ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40), $"{profile}");
+                    ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40),
+                    $"{profile}"
+                );
             }
         }
     }
@@ -2313,8 +2473,12 @@ public class Extrusion3DTests
             Assert.That(larger?.Size, Is.EqualTo(8));
             faces.AssertRebuilt(resource, 0);
             walls.AssertRebuilt(resource, 1);
-            AssertMeshes(resource,
-                ExtrusionMeshBuilder.BuildFaces(outline, larger, 4f / 40), ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40), "A size of 8");
+            AssertMeshes(
+                resource,
+                ExtrusionMeshBuilder.BuildFaces(outline, larger, 4f / 40),
+                ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40),
+                "A size of 8"
+            );
         }
 
         extrusion.BevelSize.Value = 0;
@@ -2325,7 +2489,12 @@ public class Extrusion3DTests
         {
             Assert.That(resource.Outline, Is.SameAs(outline));
             Assert.That(resource.BevelOutlines, Is.Null);
-            AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline), ExtrusionMeshBuilder.BuildWalls(outline), "A size of 0");
+            AssertMeshes(
+                resource,
+                ExtrusionMeshBuilder.BuildFaces(outline),
+                ExtrusionMeshBuilder.BuildWalls(outline),
+                "A size of 0"
+            );
         }
     }
 
@@ -2355,7 +2524,12 @@ public class Extrusion3DTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(resource.BevelOutlines, Is.Null);
-            AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline), ExtrusionMeshBuilder.BuildWalls(outline), "Without a bevel");
+            AssertMeshes(
+                resource,
+                ExtrusionMeshBuilder.BuildFaces(outline),
+                ExtrusionMeshBuilder.BuildWalls(outline),
+                "Without a bevel"
+            );
         }
 
         resource.Depth = 100;
@@ -2384,7 +2558,12 @@ public class Extrusion3DTests
         (Vector3 backMin, Vector3 backMax) = WorldBounds(resource, ExtrusionMeshBuilder.BackZ);
         using (Assert.EnterMultipleScope())
         {
-            AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline, bevel, 0.5f), ExtrusionMeshPart.Empty, "At half the depth");
+            AssertMeshes(
+                resource,
+                ExtrusionMeshBuilder.BuildFaces(outline, bevel, 0.5f),
+                ExtrusionMeshPart.Empty,
+                "At half the depth"
+            );
             Assert.That(resource.GetPartMesh(1)!.VertexCount, Is.Zero);
             AssertVector(edgeMin, new Vector3(200, 25, 20), "the outline's least corner");
             AssertVector(edgeMax, new Vector3(600, 275, 20), "the outline's greatest corner");
@@ -2416,7 +2595,8 @@ public class Extrusion3DTests
 
         byte[] frame = VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using var scene = (Scene3D.Resource)CreateScene(s_paintCanvas, CreateExtrusion()).ToResource(CreateContext());
+            using var scene = (Scene3D.Resource)
+                CreateScene(s_paintCanvas, CreateExtrusion()).ToResource(CreateContext());
             byte[] rendered = RenderScene(scene);
             Assert.That(scene.Objects.Single().GetPartMesh(1)!.VertexCount, Is.Zero, "The solid must have no walls.");
             return rendered;
@@ -2428,8 +2608,14 @@ public class Extrusion3DTests
         Vector2 onTheBevel = ProjectToCanvas(new Vector3(-190, 0, 10), s_paintCanvas);
         using Extrusion3D.Resource resource = LayOut(CreateExtrusion(), s_paintCanvas);
         using Camera3D.Resource camera = Object3DPartTests.CreateDefaultCamera();
-        Object3D.Resource? Hit(Vector2 point) => HitTester3D.HitTest(
-            new Point(point.X, point.Y), (int)s_paintCanvas.Width, (int)s_paintCanvas.Height, camera, [resource]);
+        Object3D.Resource? Hit(Vector2 point) =>
+            HitTester3D.HitTest(
+                new Point(point.X, point.Y),
+                (int)s_paintCanvas.Width,
+                (int)s_paintCanvas.Height,
+                camera,
+                [resource]
+            );
 
         using (Assert.EnterMultipleScope())
         {
@@ -2464,8 +2650,10 @@ public class Extrusion3DTests
             Assert.That(bevelled.BevelOutlines, Is.Not.Null);
             Assert.That(bevelled.ContentOffset, Is.EqualTo(plain.ContentOffset));
             Assert.That(bevelled.ContentMatrix, Is.EqualTo(plain.ContentMatrix));
-            Assert.That(((DrawableContentTexture)bevelled.GetPartColorMap(0)!).TextureDomain,
-                Is.EqualTo(((DrawableContentTexture)plain.GetPartColorMap(0)!).TextureDomain));
+            Assert.That(
+                ((DrawableContentTexture)bevelled.GetPartColorMap(0)!).TextureDomain,
+                Is.EqualTo(((DrawableContentTexture)plain.GetPartColorMap(0)!).TextureDomain)
+            );
             Assert.That(bevelled.GetPartColorMap(1), Is.Null);
             Assert.That(faces.Min(v => v.Position.X), Is.EqualTo(plainFaces.Min(v => v.Position.X)));
             Assert.That(faces.Max(v => v.Position.X), Is.EqualTo(plainFaces.Max(v => v.Position.X)));
@@ -2487,7 +2675,9 @@ public class Extrusion3DTests
         JsonObject saved = CoreSerializer.SerializeToJsonObject(extrusion);
         var loaded = (Extrusion3D)CoreSerializer.DeserializeFromJsonObject(saved, typeof(Extrusion3D));
         JsonObject older = CoreSerializer.SerializeToJsonObject(extrusion);
-        bool removed = older.Remove(nameof(Extrusion3D.BevelSize)) & older.Remove(nameof(Extrusion3D.BevelDepth))
+        bool removed =
+            older.Remove(nameof(Extrusion3D.BevelSize))
+            & older.Remove(nameof(Extrusion3D.BevelDepth))
             & older.Remove(nameof(Extrusion3D.BevelProfile));
         var fromOlder = (Extrusion3D)CoreSerializer.DeserializeFromJsonObject(older, typeof(Extrusion3D));
 
@@ -2538,7 +2728,10 @@ public class Extrusion3DTests
             {
                 float lacks = 1 - share;
                 float behind = profile == ExtrusionBevelProfile.Round ? 1 - MathF.Sqrt(1 - (lacks * lacks)) : lacks;
-                return PixelAt(frame, ProjectToCanvas(new Vector3(-200 + (60 * share), 0, 60 * behind), s_paintCanvas)).G;
+                return PixelAt(
+                    frame,
+                    ProjectToCanvas(new Vector3(-200 + (60 * share), 0, 60 * behind), s_paintCanvas)
+                ).G;
             }),
         ];
         int face = PixelAt(frame, new Vector2(320, 540)).G;
@@ -2592,7 +2785,11 @@ public class Extrusion3DTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(new[] { left.A, face.A, right.A }, Has.All.EqualTo(255), "The three pixels lie on the solid.");
-            Assert.That(left.G, Is.GreaterThan(face.G + 16), "The bevel that faces the light is brighter than the flat face");
+            Assert.That(
+                left.G,
+                Is.GreaterThan(face.G + 16),
+                "The bevel that faces the light is brighter than the flat face"
+            );
             Assert.That(face.G, Is.GreaterThan(right.G + 16), "and the bevel that faces away from it darker.");
         }
     }
@@ -2616,7 +2813,14 @@ public class Extrusion3DTests
                     Width = { Value = 420 },
                     Height = { Value = 300 },
                     Fill = { Value = gradient },
-                    Pen = { Value = new Pen { Brush = { Value = new SolidColorBrush(Colors.Blue) }, Thickness = { Value = 24 } } },
+                    Pen =
+                    {
+                        Value = new Pen
+                        {
+                            Brush = { Value = new SolidColorBrush(Colors.Blue) },
+                            Thickness = { Value = 24 },
+                        },
+                    },
                     Transform = { Value = new TranslateTransform(20.4f, -150.3f) },
                 },
             ];
@@ -2637,16 +2841,27 @@ public class Extrusion3DTests
 
         // Halfway across the left bevel: half the size inside the outline and half the bevel's depth behind the face.
         var onTheBevel = new Vector3(
-            outline.Left + (size / 2) - (s_paintCanvas.Width / 2), outline.Center.Y - (s_paintCanvas.Height / 2), size / 2);
+            outline.Left + (size / 2) - (s_paintCanvas.Width / 2),
+            outline.Center.Y - (s_paintCanvas.Height / 2),
+            size / 2
+        );
         (int R, int G, int B, int A) bevel = PixelAt(frame, ProjectToCanvas(onTheBevel, s_paintCanvas));
         FrameDifference difference = CompareInside(
-            frame, twoDimensional, s_paintCanvas, margin: (int)MathF.Ceiling(size + 1.5f));
+            frame,
+            twoDimensional,
+            s_paintCanvas,
+            margin: (int)MathF.Ceiling(size + 1.5f)
+        );
         TestContext.Out.WriteLine($"bevel {bevel}; {difference}");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outline.Width, Is.EqualTo(444).Within(0.01), "The outline is the stroke's outer edge.");
             Assert.That(bevel, Is.EqualTo((0, 0, 255, 255)), "The bevel shows the stroke painted there.");
-            Assert.That(difference.Compared, Is.GreaterThan(100_000), "The flat face must cover enough of the frame to compare.");
+            Assert.That(
+                difference.Compared,
+                Is.GreaterThan(100_000),
+                "The flat face must cover enough of the frame to compare."
+            );
             Assert.That(difference.Largest, Is.LessThanOrEqualTo(2), difference.ToString());
         }
     }
@@ -2662,7 +2877,8 @@ public class Extrusion3DTests
         Extrusion3D extrusion = CreatePaintedExtrusion(
             new UnlitMaterial(),
             CreateRect(-100, 0, 200, 300, Colors.Red),
-            CreateRect(100, 0, 200, 150, Colors.Blue));
+            CreateRect(100, 0, 200, 150, Colors.Blue)
+        );
         extrusion.BevelSize.Value = 20;
         extrusion.BevelDepth.Value = 20;
         if (turned)
@@ -2692,22 +2908,19 @@ public class Extrusion3DTests
 
     private const float HalfDensity = 0.5f;
 
-    private static RectShape CreateRect(float x, float y, float width, float height, Color fill) => new()
-    {
-        Width = { Value = width },
-        Height = { Value = height },
-        Fill = { Value = new SolidColorBrush(fill) },
-        Transform = { Value = new TranslateTransform(x, y) },
-    };
+    private static RectShape CreateRect(float x, float y, float width, float height, Color fill) =>
+        new()
+        {
+            Width = { Value = width },
+            Height = { Value = height },
+            Fill = { Value = new SolidColorBrush(fill) },
+            Transform = { Value = new TranslateTransform(x, y) },
+        };
 
     // An extrusion that shows the paint of its own children.
     private static Extrusion3D CreatePaintedExtrusion(Material3D material, params Drawable[] children)
     {
-        var extrusion = new Extrusion3D
-        {
-            Material = { Value = material },
-            ShowPaintOnFaces = { Value = true },
-        };
+        var extrusion = new Extrusion3D { Material = { Value = material }, ShowPaintOnFaces = { Value = true } };
         foreach (Drawable child in children)
             extrusion.Children.Add(child);
         return extrusion;
@@ -2743,8 +2956,13 @@ public class Extrusion3DTests
         (int R, int G, int B, int A) actual = (frame[i + 2], frame[i + 1], frame[i], frame[i + 3]);
         int difference = Math.Max(
             Math.Max(Math.Abs(actual.R - expected.R), Math.Abs(actual.G - expected.G)),
-            Math.Max(Math.Abs(actual.B - expected.B), Math.Abs(actual.A - expected.A)));
-        Assert.That(difference, Is.LessThanOrEqualTo(8), $"{what} at ({x}, {y}) is (R, G, B, A) {actual}, not {expected}.");
+            Math.Max(Math.Abs(actual.B - expected.B), Math.Abs(actual.A - expected.A))
+        );
+        Assert.That(
+            difference,
+            Is.LessThanOrEqualTo(8),
+            $"{what} at ({x}, {y}) is (R, G, B, A) {actual}, not {expected}."
+        );
     }
 
     // The outline a layout on the canvas builds the resource's solid from.
@@ -2777,7 +2995,12 @@ public class Extrusion3DTests
     }
 
     // What a 2D scene of the canvas size draws of the drawables.
-    private static byte[] RenderDrawables(Drawable[] drawables, Size canvas, CompositionContext context, float density = 1)
+    private static byte[] RenderDrawables(
+        Drawable[] drawables,
+        Size canvas,
+        CompositionContext context,
+        float density = 1
+    )
     {
         Drawable.Resource[] resources = [.. drawables.Select(drawable => drawable.ToResource(context))];
         try
@@ -2803,20 +3026,27 @@ public class Extrusion3DTests
     {
         (int width, int height) = FrameSize(canvas, density);
         var frame = new byte[width * height * 4];
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(canvas),
-            OutputScale = density,
-            MaxWorkingScale = density,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(canvas),
+                OutputScale = density,
+                MaxWorkingScale = density,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
         using RenderNodeRasterization raster = renderer.Rasterize();
         if (raster.Bitmap is null)
             return frame;
 
         // The rasterization covers what was drawn, which need not start at the canvas's corner.
-        using Bitmap bitmap = raster.Bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using Bitmap bitmap = raster.Bitmap.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         int left = (int)MathF.Round(raster.Bounds.X * density);
         int top = (int)MathF.Round(raster.Bounds.Y * density);
         for (int y = Math.Max(0, -top); y < bitmap.Height && top + y < height; y++)
@@ -2831,23 +3061,32 @@ public class Extrusion3DTests
         return frame;
     }
 
-    private static (int Width, int Height) FrameSize(Size canvas, float density)
-        => ((int)MathF.Ceiling(canvas.Width * density), (int)MathF.Ceiling(canvas.Height * density));
+    private static (int Width, int Height) FrameSize(Size canvas, float density) =>
+        ((int)MathF.Ceiling(canvas.Width * density), (int)MathF.Ceiling(canvas.Height * density));
 
     private readonly record struct FrameDifference(int Largest, int X, int Y, int Channel, int Compared, string Pixels)
     {
-        public override string ToString()
-            => $"The largest difference is {Largest} at pixel ({X}, {Y}), channel {Channel}, {Pixels}, over {Compared} pixels.";
+        public override string ToString() =>
+            $"The largest difference is {Largest} at pixel ({X}, {Y}), channel {Channel}, {Pixels}, over {Compared} pixels.";
     }
 
     // Compares the pixels that lie farther than 1.5 px inside what 2D covers: those the 2D render covers fully
     // together with all eight around them. Nearer the outline the face's edge is the mesh's, not the paint's. A
     // larger margin takes the pixels that many around a pixel in place of the eight.
     private static FrameDifference CompareInside(
-        byte[] frame, byte[] twoDimensional, Size canvas, float density = 1, int margin = 1)
+        byte[] frame,
+        byte[] twoDimensional,
+        Size canvas,
+        float density = 1,
+        int margin = 1
+    )
     {
         (int width, int height) = FrameSize(canvas, density);
-        int largest = 0, atX = 0, atY = 0, atChannel = 0, compared = 0;
+        int largest = 0,
+            atX = 0,
+            atY = 0,
+            atChannel = 0,
+            compared = 0;
         for (int y = margin; y < height - margin; y++)
         {
             for (int x = margin; x < width - margin; x++)
@@ -2868,8 +3107,13 @@ public class Extrusion3DTests
 
         int at = ((atY * width) + atX) * 4;
         return new FrameDifference(
-            largest, atX, atY, atChannel, compared,
-            $"(B, G, R, A) ({string.Join(", ", frame[at..(at + 4)])}) against ({string.Join(", ", twoDimensional[at..(at + 4)])})");
+            largest,
+            atX,
+            atY,
+            atChannel,
+            compared,
+            $"(B, G, R, A) ({string.Join(", ", frame[at..(at + 4)])}) against ({string.Join(", ", twoDimensional[at..(at + 4)])})"
+        );
 
         bool IsCoveredWithItsNeighbours(int x, int y)
         {
@@ -2904,14 +3148,21 @@ public class Extrusion3DTests
         using (var graphics = new GraphicsContext2D(root, canvas))
             graphics.DrawDrawable(resource);
 
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(canvas),
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(canvas),
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
         using RenderNodeRasterization raster = renderer.Rasterize();
-        using Bitmap bitmap = raster.Bitmap!.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        using Bitmap bitmap = raster.Bitmap!.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Unpremul,
+            BitmapColorSpace.Srgb
+        );
         int left = (int)MathF.Round(raster.Bounds.X);
         int top = (int)MathF.Round(raster.Bounds.Y);
         for (int y = 0; y < bitmap.Height; y++)
@@ -2936,11 +3187,10 @@ public class Extrusion3DTests
         using (var graphics = new GraphicsContext2D(root, canvas))
             graphics.DrawDrawable(drawable);
 
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(canvas),
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, TargetDomain = new Rect(canvas) }
+        );
         return renderer.Measure().OutputBounds;
     }
 
@@ -2996,14 +3246,15 @@ public class Extrusion3DTests
             area += TriangleArea(
                 outline.Points[outline.Triangles[i]],
                 outline.Points[outline.Triangles[i + 1]],
-                outline.Points[outline.Triangles[i + 2]]);
+                outline.Points[outline.Triangles[i + 2]]
+            );
         }
 
         return area;
     }
 
-    private static double TriangleArea(Vector2 a, Vector2 b, Vector2 c)
-        => Math.Abs((((double)b.X - a.X) * ((double)c.Y - a.Y)) - (((double)b.Y - a.Y) * ((double)c.X - a.X))) / 2;
+    private static double TriangleArea(Vector2 a, Vector2 b, Vector2 c) =>
+        Math.Abs((((double)b.X - a.X) * ((double)c.Y - a.Y)) - (((double)b.Y - a.Y) * ((double)c.X - a.X))) / 2;
 
     private static int CountHoles(ExtrusionOutline outline) => outline.Rings.Count(ring => ring.IsHole);
 
@@ -3140,7 +3391,8 @@ public class Extrusion3DTests
                 mesh,
                 mesh.Version,
                 ImmutableCollectionsMarshal.AsArray(mesh.Vertices)!,
-                ImmutableCollectionsMarshal.AsArray(mesh.Indices)!);
+                ImmutableCollectionsMarshal.AsArray(mesh.Indices)!
+            );
         }
 
         public void AssertUnchanged(Object3D.Resource resource, int part)

@@ -29,10 +29,12 @@ public sealed partial class ProxyJobQueue
         {
             lock (_lock)
             {
-                if (_disposed
+                if (
+                    _disposed
                     || _terminalTransitionClaimed
                     || _cancellationRequested
-                    || Cancellation.IsCancellationRequested)
+                    || Cancellation.IsCancellationRequested
+                )
                     return false;
 
                 _started = true;
@@ -44,11 +46,13 @@ public sealed partial class ProxyJobQueue
         {
             lock (_lock)
             {
-                if (_disposed
+                if (
+                    _disposed
                     || _terminalTransitionClaimed
                     || _cancellationRequested
                     || Cancellation.IsCancellationRequested
-                    || IsTerminal(Job.Status))
+                    || IsTerminal(Job.Status)
+                )
                     return false;
 
                 _started = false;
@@ -61,10 +65,7 @@ public sealed partial class ProxyJobQueue
         {
             lock (_lock)
             {
-                if (_disposed
-                    || _terminalTransitionClaimed
-                    || !_cancellationWindowClosed
-                    || IsTerminal(Job.Status))
+                if (_disposed || _terminalTransitionClaimed || !_cancellationWindowClosed || IsTerminal(Job.Status))
                 {
                     return false;
                 }
@@ -79,12 +80,12 @@ public sealed partial class ProxyJobQueue
         {
             lock (_lock)
             {
-                if (_disposed
+                if (
+                    _disposed
                     || _terminalTransitionClaimed
                     || IsTerminal(Job.Status)
-                    || (cancellationWins
-                        && (_cancellationRequested
-                            || Cancellation.IsCancellationRequested)))
+                    || (cancellationWins && (_cancellationRequested || Cancellation.IsCancellationRequested))
+                )
                 {
                     return false;
                 }
@@ -98,12 +99,14 @@ public sealed partial class ProxyJobQueue
         {
             lock (_lock)
             {
-                if (_disposed
+                if (
+                    _disposed
                     || _terminalTransitionClaimed
                     || _cancellationWindowClosed
                     || _cancellationRequested
                     || Cancellation.IsCancellationRequested
-                    || IsTerminal(Job.Status))
+                    || IsTerminal(Job.Status)
+                )
                 {
                     return false;
                 }
@@ -117,12 +120,13 @@ public sealed partial class ProxyJobQueue
         {
             lock (_lock)
             {
-                if (_disposed
+                if (
+                    _disposed
                     || _terminalTransitionClaimed
                     || _cancellationWindowClosed
-                    || !_cancellationRequested
-                    && !Cancellation.IsCancellationRequested
-                    || IsTerminal(Job.Status))
+                    || !_cancellationRequested && !Cancellation.IsCancellationRequested
+                    || IsTerminal(Job.Status)
+                )
                 {
                     return false;
                 }
@@ -138,17 +142,20 @@ public sealed partial class ProxyJobQueue
             bool wasQueued;
             lock (_lock)
             {
-                if (_disposed
+                if (
+                    _disposed
                     || _terminalTransitionClaimed
                     || _cancellationRequested
                     || _cancellationWindowClosed
-                    || IsTerminal(Job.Status))
+                    || IsTerminal(Job.Status)
+                )
                     return false;
 
                 wasQueued = !_started;
                 _cancellationRequested = true;
                 cancellationCompleted = _cancellationCallbacksCompleted = new TaskCompletionSource(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
+                    TaskCreationOptions.RunContinuationsAsynchronously
+                );
             }
 
             CancelSource(cancellationCompleted);
@@ -170,9 +177,7 @@ public sealed partial class ProxyJobQueue
             {
                 Cancellation.Cancel();
             }
-            catch (ObjectDisposedException)
-            {
-            }
+            catch (ObjectDisposedException) { }
             finally
             {
                 cancellationCompleted.TrySetResult();

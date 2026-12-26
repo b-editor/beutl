@@ -37,14 +37,9 @@ public sealed class GeometryClipRenderNodeTests
         });
     }
 
-
     private static Geometry.Resource CreateClip(float width, float height)
     {
-        var geometry = new RectGeometry
-        {
-            Width = { Value = width },
-            Height = { Value = height },
-        };
+        var geometry = new RectGeometry { Width = { Value = width }, Height = { Value = height } };
         return geometry.ToResource(CompositionContext.Default);
     }
 
@@ -53,15 +48,15 @@ public sealed class GeometryClipRenderNodeTests
     {
         Geometry.Resource resource = CreateClip(30, 40);
         using var node = new GeometryClipRenderNode(resource, ClipOperation.Intersect);
-        node.AddChild(new RectangleRenderNode(
-            new Rect(0, 0, 100, 100),
-            Brushes.Resource.White,
-            null));
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        node.AddChild(new RectangleRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null));
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
@@ -79,15 +74,11 @@ public sealed class GeometryClipRenderNodeTests
     {
         Geometry.Resource resource = CreateClip(30, 40);
         using var node = new GeometryClipRenderNode(resource, ClipOperation.Intersect);
-        node.AddChild(new RectangleRenderNode(
-            new Rect(0, 0, 100, 100),
-            Brushes.Resource.White,
-            null));
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+        node.AddChild(new RectangleRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null));
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview, CacheOptions = RenderCacheOptions.Disabled }
+        );
 
         renderer.Rasterize().Dispose();
         long compilations = renderer.StructuralPlanCacheStatistics.Compilations;

@@ -17,10 +17,13 @@ internal sealed class SceneElementIndex
 
     public SceneElementIndex(IEnumerable<Element> elements)
     {
-        Entry[] entries = elements.Select((element, order) =>
-            new Entry(element, element.Range, element.ZIndex.Value, order)).ToArray();
-        foreach (Entry entry in entries) _entries.Add(entry.Element, entry);
-        _layers = entries.GroupBy(entry => entry.Layer)
+        Entry[] entries = elements
+            .Select((element, order) => new Entry(element, element.Range, element.ZIndex.Value, order))
+            .ToArray();
+        foreach (Entry entry in entries)
+            _entries.Add(entry.Element, entry);
+        _layers = entries
+            .GroupBy(entry => entry.Layer)
             .ToDictionary(group => group.Key, group => new Tree(group.ToArray()));
         _all = new Tree(entries);
         _nextOrder = entries.Length;
@@ -30,9 +33,11 @@ internal sealed class SceneElementIndex
     {
         lock (_sync)
         {
-            if (!_entries.TryGetValue(element, out Entry old)) return;
+            if (!_entries.TryGetValue(element, out Entry old))
+                return;
             var entry = new Entry(element, element.Range, element.ZIndex.Value, old.Order);
-            if (entry == old) return;
+            if (entry == old)
+                return;
             RemoveEntry(old);
             AddEntry(entry);
             _transitionParticipants = null;
@@ -44,7 +49,8 @@ internal sealed class SceneElementIndex
     {
         lock (_sync)
         {
-            if (_entries.ContainsKey(element)) return;
+            if (_entries.ContainsKey(element))
+                return;
             AddEntry(new Entry(element, element.Range, element.ZIndex.Value, _nextOrder++));
             _transitionParticipants = null;
         }
@@ -64,12 +70,14 @@ internal sealed class SceneElementIndex
         _all.Remove(entry);
         Tree layer = _layers[entry.Layer];
         layer.Remove(entry);
-        if (layer.IsEmpty) _layers.Remove(entry.Layer);
+        if (layer.IsEmpty)
+            _layers.Remove(entry.Layer);
     }
 
     public void InvalidateTransitions()
     {
-        lock (_sync) _transitionParticipants = null;
+        lock (_sync)
+            _transitionParticipants = null;
     }
 
     public HashSet<Element> GetTransitionParticipants()
@@ -82,14 +90,17 @@ internal sealed class SceneElementIndex
     {
         lock (_sync)
         {
-            if (layer is null) _all.Query(start, end, result);
-            else if (_layers.TryGetValue(layer.Value, out Tree? tree)) tree.Query(start, end, result);
+            if (layer is null)
+                _all.Query(start, end, result);
+            else if (_layers.TryGetValue(layer.Value, out Tree? tree))
+                tree.Query(start, end, result);
         }
     }
 
     public bool HasLayer(int layer)
     {
-        lock (_sync) return _layers.ContainsKey(layer);
+        lock (_sync)
+            return _layers.ContainsKey(layer);
     }
 
     public bool Intersects(int layer, TimeRange range, IReadOnlySet<Element>? excluded = null)
@@ -106,7 +117,11 @@ internal sealed class SceneElementIndex
             return _layers.TryGetValue(layer, out Tree? tree) && tree.Overlaps(range);
     }
 
-    public (Element? Before, Element? After) Neighbors(int layer, TimeRange range, IReadOnlySet<Element>? excluded = null)
+    public (Element? Before, Element? After) Neighbors(
+        int layer,
+        TimeRange range,
+        IReadOnlySet<Element>? excluded = null
+    )
     {
         lock (_sync)
             return _layers.TryGetValue(layer, out Tree? tree) ? tree.Neighbors(range, excluded) : (null, null);
@@ -114,7 +129,8 @@ internal sealed class SceneElementIndex
 
     public int CompareSceneOrder(Element left, Element right)
     {
-        lock (_sync) return _entries[left].Order.CompareTo(_entries[right].Order);
+        lock (_sync)
+            return _entries[left].Order.CompareTo(_entries[right].Order);
     }
 
     public void Sort(PooledList<Element> elements)
@@ -122,12 +138,15 @@ internal sealed class SceneElementIndex
         lock (_sync)
         {
             // OrderedAdd inserted before equal keys: equal-layer clips run in reverse scene order.
-            elements.Span.Sort((left, right) =>
-            {
-                Entry a = _entries[left], b = _entries[right];
-                int layer = a.Layer.CompareTo(b.Layer);
-                return layer != 0 ? layer : b.Order.CompareTo(a.Order);
-            });
+            elements.Span.Sort(
+                (left, right) =>
+                {
+                    Entry a = _entries[left],
+                        b = _entries[right];
+                    int layer = a.Layer.CompareTo(b.Layer);
+                    return layer != 0 ? layer : b.Order.CompareTo(a.Order);
+                }
+            );
         }
     }
 
@@ -164,14 +183,17 @@ internal sealed class SceneElementIndex
             {
                 Height = 1 + Math.Max(Left?.Height ?? 0, Right?.Height ?? 0);
                 MaxEnd = Entry.Range.End;
-                if (Left is { } left && left.MaxEnd > MaxEnd) MaxEnd = left.MaxEnd;
-                if (Right is { } right && right.MaxEnd > MaxEnd) MaxEnd = right.MaxEnd;
+                if (Left is { } left && left.MaxEnd > MaxEnd)
+                    MaxEnd = left.MaxEnd;
+                if (Right is { } right && right.MaxEnd > MaxEnd)
+                    MaxEnd = right.MaxEnd;
             }
         }
 
         private static Node? Build(Entry[] entries, int first, int end)
         {
-            if (first >= end) return null;
+            if (first >= end)
+                return null;
             int middle = first + (end - first) / 2;
             var node = new Node(entries[middle])
             {
@@ -190,9 +212,12 @@ internal sealed class SceneElementIndex
 
         private static Node Insert(Node? node, Entry entry)
         {
-            if (node is null) return new Node(entry);
-            if (Compare(entry, node.Entry) < 0) node.Left = Insert(node.Left, entry);
-            else node.Right = Insert(node.Right, entry);
+            if (node is null)
+                return new Node(entry);
+            if (Compare(entry, node.Entry) < 0)
+                node.Left = Insert(node.Left, entry);
+            else
+                node.Right = Insert(node.Right, entry);
             return Balance(node);
         }
 
@@ -204,16 +229,22 @@ internal sealed class SceneElementIndex
 
         private static Node? Remove(Node? node, Entry entry)
         {
-            if (node is null) return null;
+            if (node is null)
+                return null;
             int order = Compare(entry, node.Entry);
-            if (order < 0) node.Left = Remove(node.Left, entry);
-            else if (order > 0) node.Right = Remove(node.Right, entry);
+            if (order < 0)
+                node.Left = Remove(node.Left, entry);
+            else if (order > 0)
+                node.Right = Remove(node.Right, entry);
             else
             {
-                if (node.Left is null) return node.Right;
-                if (node.Right is null) return node.Left;
+                if (node.Left is null)
+                    return node.Right;
+                if (node.Right is null)
+                    return node.Left;
                 Node next = node.Right;
-                while (next.Left is not null) next = next.Left;
+                while (next.Left is not null)
+                    next = next.Left;
                 node.Entry = next.Entry;
                 node.Right = Remove(node.Right, next.Entry);
             }
@@ -261,34 +292,50 @@ internal sealed class SceneElementIndex
 
         // Inclusive candidates cover zero-length probes and transition adjacency tolerances.
         // Callers retain their exact Contains/Intersects/CoversGraphicsTime rules.
-        public void Query(MediaTime start, MediaTime end, PooledList<Element> result) => Query(_root, start, end, result);
+        public void Query(MediaTime start, MediaTime end, PooledList<Element> result) =>
+            Query(_root, start, end, result);
 
         private static void Query(Node? node, MediaTime start, MediaTime end, PooledList<Element> result)
         {
-            if (node is null || node.MaxEnd < start) return;
+            if (node is null || node.MaxEnd < start)
+                return;
             Query(node.Left, start, end, result);
-            if (node.Entry.Range.Start > end) return;
-            if (node.Entry.Range.End >= start) result.Add(node.Entry.Element);
+            if (node.Entry.Range.Start > end)
+                return;
+            if (node.Entry.Range.End >= start)
+                result.Add(node.Entry.Element);
             Query(node.Right, start, end, result);
         }
 
         public bool Intersects(TimeRange range, IReadOnlySet<Element>? excluded) => Intersects(_root, range, excluded);
 
-        private static bool Intersects(Node? node, TimeRange range, IReadOnlySet<Element>? excluded)
-            => node is not null && node.MaxEnd > range.Start
-               && (Intersects(node.Left, range, excluded) || node.Entry.Range.Start < range.End
-                   && ((excluded?.Contains(node.Entry.Element) != true && node.Entry.Range.Intersects(range))
-                       || Intersects(node.Right, range, excluded)));
+        private static bool Intersects(Node? node, TimeRange range, IReadOnlySet<Element>? excluded) =>
+            node is not null
+            && node.MaxEnd > range.Start
+            && (
+                Intersects(node.Left, range, excluded)
+                || node.Entry.Range.Start < range.End
+                    && (
+                        (excluded?.Contains(node.Entry.Element) != true && node.Entry.Range.Intersects(range))
+                        || Intersects(node.Right, range, excluded)
+                    )
+            );
 
         public bool Overlaps(TimeRange range) => Overlaps(_root, range);
 
         private static bool Overlaps(Node? node, TimeRange range)
         {
-            if (node is null || node.MaxEnd < range.Start) return false;
-            if (Overlaps(node.Left, range)) return true;
-            if (node.Entry.Range.Start > range.End) return false;
+            if (node is null || node.MaxEnd < range.Start)
+                return false;
+            if (Overlaps(node.Left, range))
+                return true;
+            if (node.Entry.Range.Start > range.End)
+                return false;
             TimeRange other = node.Entry.Range;
-            return other == range || other.Intersects(range) || other.Contains(range) || range.Contains(other)
+            return other == range
+                || other.Intersects(range)
+                || other.Contains(range)
+                || range.Contains(other)
                 || Overlaps(node.Right, range);
         }
 
@@ -296,14 +343,19 @@ internal sealed class SceneElementIndex
         {
             // Equal boundaries choose the last element in scene order.
             Element? before = FindBefore(_root, range.Start, excluded);
-            Entry[] ends = _ends ??= Enumerate(_root).OrderBy(entry => entry.Range.End)
-                .ThenByDescending(entry => entry.Order).ToArray();
-            int low = 0, high = ends.Length;
+            Entry[] ends = _ends ??= Enumerate(_root)
+                .OrderBy(entry => entry.Range.End)
+                .ThenByDescending(entry => entry.Order)
+                .ToArray();
+            int low = 0,
+                high = ends.Length;
             while (low < high)
             {
                 int middle = low + (high - low) / 2;
-                if (ends[middle].Range.End <= range.End) low = middle + 1;
-                else high = middle;
+                if (ends[middle].Range.End <= range.End)
+                    low = middle + 1;
+                else
+                    high = middle;
             }
             while (low < ends.Length && excluded?.Contains(ends[low].Element) == true)
                 low++;
@@ -312,19 +364,28 @@ internal sealed class SceneElementIndex
 
         private static Element? FindBefore(Node? node, MediaTime start, IReadOnlySet<Element>? excluded)
         {
-            if (node is null) return null;
-            if (node.Entry.Range.Start >= start) return FindBefore(node.Left, start, excluded);
+            if (node is null)
+                return null;
+            if (node.Entry.Range.Start >= start)
+                return FindBefore(node.Left, start, excluded);
 
             return FindBefore(node.Right, start, excluded)
-                ?? (excluded?.Contains(node.Entry.Element) == true ? FindBefore(node.Left, start, excluded) : node.Entry.Element);
+                ?? (
+                    excluded?.Contains(node.Entry.Element) == true
+                        ? FindBefore(node.Left, start, excluded)
+                        : node.Entry.Element
+                );
         }
 
         private static IEnumerable<Entry> Enumerate(Node? node)
         {
-            if (node is null) yield break;
-            foreach (Entry entry in Enumerate(node.Left)) yield return entry;
+            if (node is null)
+                yield break;
+            foreach (Entry entry in Enumerate(node.Left))
+                yield return entry;
             yield return node.Entry;
-            foreach (Entry entry in Enumerate(node.Right)) yield return entry;
+            foreach (Entry entry in Enumerate(node.Right))
+                yield return entry;
         }
     }
 }

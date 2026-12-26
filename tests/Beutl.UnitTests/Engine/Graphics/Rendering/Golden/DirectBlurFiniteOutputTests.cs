@@ -31,7 +31,8 @@ public sealed class DirectBlurFiniteOutputTests
             Assert.That(
                 renderer.LastExecutionStatistics.IntermediateTargetAcquisitions,
                 Is.Zero,
-                "The fixture must exercise Blur's direct destination replay path.");
+                "The fixture must exercise Blur's direct destination replay path."
+            );
         });
     }
 
@@ -49,7 +50,8 @@ public sealed class DirectBlurFiniteOutputTests
             Assert.That(
                 renderer.LastExecutionStatistics.IntermediateTargetAcquisitions,
                 Is.GreaterThan(0),
-                "A working scale different from the destination must exercise Blur's materialization path.");
+                "A working scale different from the destination must exercise Blur's materialization path."
+            );
         });
     }
 
@@ -65,17 +67,20 @@ public sealed class DirectBlurFiniteOutputTests
         return node;
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            Purpose = RenderRequestPurpose.Frame,
-            TargetDomain = s_frame,
-            RequestedRegion = s_frame,
-            OutputScale = 1f,
-            MaxWorkingScale = 2f,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                Purpose = RenderRequestPurpose.Frame,
+                TargetDomain = s_frame,
+                RequestedRegion = s_frame,
+                OutputScale = 1f,
+                MaxWorkingScale = 2f,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 
     private static void AssertFiniteVisibleResult(RenderNodeRasterization result, string label)
     {
@@ -86,17 +91,15 @@ public sealed class DirectBlurFiniteOutputTests
             Assert.That(
                 ImageMetrics.FirstNonFinite((label, bitmap)),
                 Is.Null,
-                "Blur must not sample pixels outside the source's declared content bounds.");
+                "Blur must not sample pixels outside the source's declared content bounds."
+            );
             float peakAlpha = PeakAlpha(bitmap);
-            Assert.That(
-                peakAlpha,
-                Is.GreaterThan(0.01f),
-                "The offscreen source must still blur into the frame.");
+            Assert.That(peakAlpha, Is.GreaterThan(0.01f), "The offscreen source must still blur into the frame.");
             Assert.That(
                 peakAlpha,
                 Is.LessThanOrEqualTo(1.01f),
-                $"Alpha of {peakAlpha} is a garbage read, not coverage: the blur reached a sample "
-                + "nobody wrote.");
+                $"Alpha of {peakAlpha} is a garbage read, not coverage: the blur reached a sample " + "nobody wrote."
+            );
         });
     }
 
@@ -127,55 +130,55 @@ public sealed class DirectBlurFiniteOutputTests
     {
         public override void Process(RenderNodeContext context)
         {
-            context.Publish(context.PaintedSource(
-                s_sourceBounds,
-                static (canvas, _, _, bounds) =>
-                {
-                    using SKSLShader poison = SKSLShader.Create(
-                        "uniform float zero; half4 main(float2 p) { float n = zero / zero; return half4(n); }");
-                    using SKSLShaderBuilder builder = poison.CreateBuilder();
-                    builder.Uniforms["zero"] = 0f;
-                    using SKShader poisonShader = builder.Build();
-                    using var poisonPaint = new SKPaint
+            context.Publish(
+                context.PaintedSource(
+                    s_sourceBounds,
+                    static (canvas, _, _, bounds) =>
                     {
-                        Shader = poisonShader,
-                        BlendMode = SKBlendMode.Src,
-                    };
-                    canvas.Canvas.DrawPaint(poisonPaint);
+                        using SKSLShader poison = SKSLShader.Create(
+                            "uniform float zero; half4 main(float2 p) { float n = zero / zero; return half4(n); }"
+                        );
+                        using SKSLShaderBuilder builder = poison.CreateBuilder();
+                        builder.Uniforms["zero"] = 0f;
+                        using SKShader poisonShader = builder.Build();
+                        using var poisonPaint = new SKPaint { Shader = poisonShader, BlendMode = SKBlendMode.Src };
+                        canvas.Canvas.DrawPaint(poisonPaint);
 
-                    // A source may leave the filter layer's one-device-pixel apron alone, and a
-                    // well-behaved one does: it is where the rasterizer puts the antialiased spill of
-                    // in-bounds content, so it holds transparent here. Poisoning it would only assert
-                    // that the apron is unreachable, which is not what the layer promises.
-                    using var apronPaint = new SKPaint
-                    {
-                        ColorF = new SKColorF(0f, 0f, 0f, 0f),
-                        BlendMode = SKBlendMode.Src,
-                        IsAntialias = false,
-                    };
-                    canvas.Canvas.DrawRect(
-                        ImmediateCanvas.InflateByOneDevicePixel(bounds, canvas.Transform).ToSKRect(),
-                        apronPaint);
+                        // A source may leave the filter layer's one-device-pixel apron alone, and a
+                        // well-behaved one does: it is where the rasterizer puts the antialiased spill of
+                        // in-bounds content, so it holds transparent here. Poisoning it would only assert
+                        // that the apron is unreachable, which is not what the layer promises.
+                        using var apronPaint = new SKPaint
+                        {
+                            ColorF = new SKColorF(0f, 0f, 0f, 0f),
+                            BlendMode = SKBlendMode.Src,
+                            IsAntialias = false,
+                        };
+                        canvas.Canvas.DrawRect(
+                            ImmediateCanvas.InflateByOneDevicePixel(bounds, canvas.Transform).ToSKRect(),
+                            apronPaint
+                        );
 
-                    using var paint = new SKPaint
-                    {
-                        ColorF = new SKColorF(1f, 0f, 0f, 1f),
-                        BlendMode = SKBlendMode.Src,
-                        IsAntialias = false,
-                    };
-                    canvas.Canvas.DrawRect(bounds.ToSKRect(), paint);
-                },
-                fill: null,
-                pen: null,
-                outputBounds: s_sourceBounds,
-                hitTest: RenderHitTestContract.OutputBounds,
-                scale: RenderScaleContract.Vector));
+                        using var paint = new SKPaint
+                        {
+                            ColorF = new SKColorF(1f, 0f, 0f, 1f),
+                            BlendMode = SKBlendMode.Src,
+                            IsAntialias = false,
+                        };
+                        canvas.Canvas.DrawRect(bounds.ToSKRect(), paint);
+                    },
+                    fill: null,
+                    pen: null,
+                    outputBounds: s_sourceBounds,
+                    hitTest: RenderHitTestContract.OutputBounds,
+                    scale: RenderScaleContract.Vector
+                )
+            );
         }
     }
 
-    private sealed class FixedWorkingScaleFilterRenderNode(
-        FilterEffect.Resource effect,
-        float workingScale) : FilterEffectRenderNode(effect)
+    private sealed class FixedWorkingScaleFilterRenderNode(FilterEffect.Resource effect, float workingScale)
+        : FilterEffectRenderNode(effect)
     {
         private readonly RenderScaleContract _scale = RenderScaleContract.Custom(_ => workingScale);
 

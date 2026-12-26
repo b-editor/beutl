@@ -33,7 +33,11 @@ public sealed class DropHighlightTests
             Assert.That(appearing.Select(frame => frame.Opacity), Is.Ordered.Ascending);
             Assert.That(appearing.Select(frame => frame.Opacity).Distinct().Count(), Is.GreaterThan(3));
             Assert.That(appearing[^1].Opacity, Is.EqualTo(1));
-            Assert.That(appearing.Select(frame => frame.Place).Distinct(), Is.EqualTo(new[] { new Rect(pane.Size) }), "It appears in place.");
+            Assert.That(
+                appearing.Select(frame => frame.Place).Distinct(),
+                Is.EqualTo(new[] { new Rect(pane.Size) }),
+                "It appears in place."
+            );
         });
 
         MoveTo(scene, DockOperation.Right);
@@ -44,7 +48,10 @@ public sealed class DropHighlightTests
             Assert.That(gliding.Select(frame => frame.Opacity), Is.All.EqualTo(1));
             Assert.That(gliding.Select(frame => frame.Place.X), Is.Ordered.Ascending);
             Assert.That(gliding.Select(frame => frame.Place.Right), Is.All.EqualTo(pane.Width));
-            Assert.That(gliding.Select(frame => frame.Place.X).Distinct().Count(), reduceMotion ? Is.EqualTo(1) : Is.GreaterThan(6));
+            Assert.That(
+                gliding.Select(frame => frame.Place.X).Distinct().Count(),
+                reduceMotion ? Is.EqualTo(1) : Is.GreaterThan(6)
+            );
             Assert.That(gliding[^1].Place, Is.EqualTo(half));
         });
     }
@@ -176,25 +183,41 @@ public sealed class DropHighlightTests
         IToolDock owner = (IToolDock)tool.Owner!;
         Assert.Multiple(() =>
         {
-            Assert.That(shown, Is.EqualTo(operation switch
-            {
-                DockOperation.Left => new Rect(0, 0, pane.Width / 2, pane.Height),
-                DockOperation.Right => new Rect(pane.Width / 2, 0, pane.Width / 2, pane.Height),
-                DockOperation.Top => new Rect(0, 0, pane.Width, pane.Height / 2),
-                DockOperation.Bottom => new Rect(0, pane.Height / 2, pane.Width, pane.Height / 2),
-                _ => new Rect(pane.Size),
-            }).Using<Rect>((a, b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y) + Math.Abs(a.Right - b.Right) + Math.Abs(a.Bottom - b.Bottom) < 2.01));
+            Assert.That(
+                shown,
+                Is.EqualTo(
+                        operation switch
+                        {
+                            DockOperation.Left => new Rect(0, 0, pane.Width / 2, pane.Height),
+                            DockOperation.Right => new Rect(pane.Width / 2, 0, pane.Width / 2, pane.Height),
+                            DockOperation.Top => new Rect(0, 0, pane.Width, pane.Height / 2),
+                            DockOperation.Bottom => new Rect(0, pane.Height / 2, pane.Width, pane.Height / 2),
+                            _ => new Rect(pane.Size),
+                        }
+                    )
+                    .Using<Rect>(
+                        (a, b) =>
+                            Math.Abs(a.X - b.X)
+                                + Math.Abs(a.Y - b.Y)
+                                + Math.Abs(a.Right - b.Right)
+                                + Math.Abs(a.Bottom - b.Bottom)
+                            < 2.01
+                    )
+            );
             Assert.That(ReferenceEquals(owner, scene.Center), Is.EqualTo(operation == DockOperation.Fill));
             Rect placed = scene.PlaceOf(owner);
             Rect other = scene.PlaceOf(scene.Center);
-            Assert.That(operation switch
-            {
-                DockOperation.Left => placed.Right <= other.Left,
-                DockOperation.Right => placed.Left >= other.Right,
-                DockOperation.Top => placed.Bottom <= other.Top,
-                DockOperation.Bottom => placed.Top >= other.Bottom,
-                _ => placed == other,
-            }, Is.True);
+            Assert.That(
+                operation switch
+                {
+                    DockOperation.Left => placed.Right <= other.Left,
+                    DockOperation.Right => placed.Left >= other.Right,
+                    DockOperation.Top => placed.Bottom <= other.Top,
+                    DockOperation.Bottom => placed.Top >= other.Bottom,
+                    _ => placed == other,
+                },
+                Is.True
+            );
         });
     }
 
@@ -221,7 +244,13 @@ public sealed class DropHighlightTests
 
         Assert.Multiple(() =>
         {
-            DropHighlight[] shown = [.. scene.Window.GetVisualDescendants().OfType<DropHighlight>().Where(highlight => highlight.Opacity > 0)];
+            DropHighlight[] shown =
+            [
+                .. scene
+                    .Window.GetVisualDescendants()
+                    .OfType<DropHighlight>()
+                    .Where(highlight => highlight.Opacity > 0),
+            ];
             Assert.That(shown, Has.Length.EqualTo(1));
             Assert.That(shown[0].TemplatedParent, Is.InstanceOf<GlobalDockTarget>());
         });
@@ -239,7 +268,9 @@ public sealed class DropHighlightTests
     {
         using var scene = new DockMotionScene();
         List<DragPreviewWindow> opened = [];
-        using IDisposable watch = Window.WindowOpenedEvent.AddClassHandler<DragPreviewWindow>((window, _) => opened.Add(window));
+        using IDisposable watch = Window.WindowOpenedEvent.AddClassHandler<DragPreviewWindow>(
+            (window, _) => opened.Add(window)
+        );
         Drag(scene, scene.Left.VisibleDockables![1], scene.Center);
         HeadlessTestHelpers.Settle();
         var carried = (DragPreviewControl)opened.Single().Content!;
@@ -249,7 +280,10 @@ public sealed class DropHighlightTests
         double docked = surface.Bounds.Width;
         Assert.That((carried.Status, says.Opacity, key.Opacity), Is.EqualTo(("Dock", 0d, 1d)));
 
-        scene.Window.MouseMove(HeadlessTestHelpers.Center(scene.PaneOf(scene.Left), scene.Window), RawInputModifiers.LeftMouseButton);
+        scene.Window.MouseMove(
+            HeadlessTestHelpers.Center(scene.PaneOf(scene.Left), scene.Window),
+            RawInputModifiers.LeftMouseButton
+        );
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
@@ -258,7 +292,8 @@ public sealed class DropHighlightTests
             Assert.That(TopLevel.GetTopLevel(carried)!.ClientSize.Width, Is.GreaterThanOrEqualTo(surface.Bounds.Width));
         });
 
-        Control Part(string name) => carried.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
+        Control Part(string name) =>
+            carried.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
     }
 
     [AvaloniaTest]
@@ -277,7 +312,8 @@ public sealed class DropHighlightTests
         for (TimeSpan at = TimeSpan.Zero; at < Settled; at += FrameClock.Frame)
         {
             scene.Clock.NextFrame();
-            if (layer.Children.Count > before) opacities.Add(layer.Children[^1].Opacity);
+            if (layer.Children.Count > before)
+                opacities.Add(layer.Children[^1].Opacity);
             Assert.That(scene.FindFault(), Is.Null);
         }
 
@@ -298,7 +334,10 @@ public sealed class DropHighlightTests
         scene.Window.MouseDown(at, MouseButton.Left);
         scene.Window.MouseMove(at + new Vector(12, 12), RawInputModifiers.LeftMouseButton);
         scene.Window.MouseMove(at + new Vector(20, 80), RawInputModifiers.LeftMouseButton);
-        scene.Window.MouseMove(HeadlessTestHelpers.Center(scene.PaneOf(target), scene.Window), RawInputModifiers.LeftMouseButton);
+        scene.Window.MouseMove(
+            HeadlessTestHelpers.Center(scene.PaneOf(target), scene.Window),
+            RawInputModifiers.LeftMouseButton
+        );
         scene.Clock.NextFrame();
     }
 
@@ -310,8 +349,11 @@ public sealed class DropHighlightTests
     }
 
     // Joining the tabs is what the pane does where none of its sides is.
-    private static Point CenterOf(DockMotionScene scene, DockOperation operation)
-        => HeadlessTestHelpers.Center(operation == DockOperation.Fill ? Target(scene) : Target(scene).GetSelector(operation)!, scene.Window);
+    private static Point CenterOf(DockMotionScene scene, DockOperation operation) =>
+        HeadlessTestHelpers.Center(
+            operation == DockOperation.Fill ? Target(scene) : Target(scene).GetSelector(operation)!,
+            scene.Window
+        );
 
     private static List<(Rect Place, double Opacity)> EachFrame(DockMotionScene scene, TimeSpan? time = null)
     {
@@ -326,6 +368,6 @@ public sealed class DropHighlightTests
         return frames;
     }
 
-    private static DockTarget Target(DockMotionScene scene)
-        => scene.Window.GetVisualDescendants().OfType<DockTarget>().Single(target => target.IsEffectivelyVisible);
+    private static DockTarget Target(DockMotionScene scene) =>
+        scene.Window.GetVisualDescendants().OfType<DockTarget>().Single(target => target.IsEffectivelyVisible);
 }

@@ -21,8 +21,13 @@ public class EncodingCancellationTests
     [TearDown]
     public void TearDown()
     {
-        try { Directory.Delete(_workDir, recursive: true); }
-        catch { /* best-effort cleanup */ }
+        try
+        {
+            Directory.Delete(_workDir, recursive: true);
+        }
+        catch
+        { /* best-effort cleanup */
+        }
     }
 
     [Test]
@@ -48,11 +53,17 @@ public class EncodingCancellationTests
         using var cts = new CancellationTokenSource();
         // Cancel mid-clip (after one frame) so the controller exits its loop on cancellation.
         var frameProvider = new CancelAfterFirstFrameProvider(
-            cts, frameCount, new Rational(frameRateNum, frameRateDen), width, height);
+            cts,
+            frameCount,
+            new Rational(frameRateNum, frameRateDen),
+            width,
+            height
+        );
         var sampleProvider = new SineSampleProvider(sampleRate, sampleRate);
 
         Assert.That(
             async () => await controller.Encode(frameProvider, sampleProvider, cts.Token),
-            Throws.InstanceOf<OperationCanceledException>());
+            Throws.InstanceOf<OperationCanceledException>()
+        );
     }
 }

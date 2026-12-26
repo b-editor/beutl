@@ -41,13 +41,23 @@ public sealed class StrokeOutlineTests
     [TestCase("ー*n5ナI道ナ489", 133f, 15.7f, StrokeAlignment.Inside)]
     [TestCase("&IN3?9b&りJ", 67f, 6.9f, StrokeAlignment.Outside)]
     public void The_stroke_around_a_traced_line_of_text_is_the_band_within_or_outside_it(
-        string chars, float size, float thickness, StrokeAlignment alignment)
+        string chars,
+        float size,
+        float thickness,
+        StrokeAlignment alignment
+    )
     {
         _ = TypefaceProvider.Typeface();
-        using var text = new FormattedText(TestFonts.Manager) { Text = chars, Font = new FontFamily("Noto Sans JP"), Size = size };
+        using var text = new FormattedText(TestFonts.Manager)
+        {
+            Text = chars,
+            Font = new FontFamily("Noto Sans JP"),
+            Size = size,
+        };
         SKRect letters = text.GetFillPath().TightBounds;
-        var skBitmap = new SKBitmap(new SKImageInfo(
-            (int)letters.Width + 8, (int)letters.Height + 8, SKColorType.Alpha8, SKAlphaType.Premul));
+        var skBitmap = new SKBitmap(
+            new SKImageInfo((int)letters.Width + 8, (int)letters.Height + 8, SKColorType.Alpha8, SKAlphaType.Premul)
+        );
         using (var canvas = new SKCanvas(skBitmap))
         using (var paint = new SKPaint { Color = SKColors.White, IsAntialias = true })
         {
@@ -72,7 +82,12 @@ public sealed class StrokeOutlineTests
     private static int PixelsOffTheBand(SKPath band, SKPath outline, SKPath stroke, StrokeAlignment alignment)
     {
         SKRect bounds = band.Bounds;
-        var info = new SKImageInfo((int)bounds.Width + 8, (int)bounds.Height + 8, SKColorType.Alpha8, SKAlphaType.Premul);
+        var info = new SKImageInfo(
+            (int)bounds.Width + 8,
+            (int)bounds.Height + 8,
+            SKColorType.Alpha8,
+            SKAlphaType.Premul
+        );
         using var expected = new SKBitmap(info);
         using var actual = new SKBitmap(info);
         using (var canvas = new SKCanvas(expected))
@@ -98,7 +113,8 @@ public sealed class StrokeOutlineTests
             canvas.DrawPath(stroke, paint);
         }
 
-        ReadOnlySpan<byte> e = expected.GetPixelSpan(), a = actual.GetPixelSpan();
+        ReadOnlySpan<byte> e = expected.GetPixelSpan(),
+            a = actual.GetPixelSpan();
         int off = 0;
         for (int i = 0; i < e.Length; i++)
         {
@@ -124,8 +140,11 @@ public sealed class StrokeOutlineTests
             Assert.That(second, Is.SameAs(first));
             Assert.That(outline.Strokes, Is.EqualTo(1));
             Assert.That(outline.Bounds.Width, Is.EqualTo(40).Within(1));
-            Assert.That(first.TightBounds.Width, Is.EqualTo(outline.Bounds.Width + 8).Within(0.5),
-                "the stroke lies outside the outline");
+            Assert.That(
+                first.TightBounds.Width,
+                Is.EqualTo(outline.Bounds.Width + 8).Within(0.5),
+                "the stroke lies outside the outline"
+            );
         });
     }
 

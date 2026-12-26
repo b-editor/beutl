@@ -34,11 +34,13 @@ public class EditorHostFallbackTests
 
     private static TabStrip LayoutTabs(EditorHostFallback view) => view.FindControl<TabStrip>("layoutTabs")!;
 
-    private static string[] Shown(EditorHostFallback view)
-        => [.. RecentList(view).Items.Cast<RecentProjectItem>().Select(x => x.FullName)];
+    private static string[] Shown(EditorHostFallback view) =>
+        [.. RecentList(view).Items.Cast<RecentProjectItem>().Select(x => x.FullName)];
 
-    private static ListBoxItem Row(ListBox list, string path) => list.GetRealizedContainers().OfType<ListBoxItem>()
-        .Single(item => ((RecentProjectItem)item.DataContext!).FullName == path);
+    private static ListBoxItem Row(ListBox list, string path) =>
+        list.GetRealizedContainers()
+            .OfType<ListBoxItem>()
+            .Single(item => ((RecentProjectItem)item.DataContext!).FullName == path);
 
     // Replaces the recent projects and the layout for the test, and puts them back when disposed.
     private sealed class RecentProjectsScope : IDisposable
@@ -65,7 +67,8 @@ public class EditorHostFallbackTests
     private static string[] CreateProjectFiles(string name, int count)
     {
         string directory = TestShell.NewWorkspace(name + "-" + Guid.NewGuid().ToString("N"));
-        return Enumerable.Range(0, count)
+        return Enumerable
+            .Range(0, count)
             .Select(i =>
             {
                 string folder = Path.Combine(directory, $"project{i}");
@@ -79,8 +82,9 @@ public class EditorHostFallbackTests
 
     private static async Task WaitForItemsAsync(EditorHostFallback view)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => RecentList(view).Items.Cast<RecentProjectItem>().All(item => item.Status.Value is not null));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            RecentList(view).Items.Cast<RecentProjectItem>().All(item => item.Status.Value is not null)
+        );
         HeadlessTestHelpers.Render();
     }
 
@@ -92,7 +96,12 @@ public class EditorHostFallbackTests
         string[] files = CreateProjectFiles("recent-motion", 5);
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, files);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
         try
         {
             window.Show();
@@ -108,7 +117,11 @@ public class EditorHostFallbackTests
             Assert.Multiple(() =>
             {
                 Assert.That(after.Select(tile => tile.Bounds.Position), Is.Not.EqualTo(before));
-                Assert.That(after.Where(ImplicitMotion.IsActive), Is.EquivalentTo(after), "A tile jumped to close the gap.");
+                Assert.That(
+                    after.Where(ImplicitMotion.IsActive),
+                    Is.EquivalentTo(after),
+                    "A tile jumped to close the gap."
+                );
             });
 
             await UntilMoving(after);
@@ -127,11 +140,15 @@ public class EditorHostFallbackTests
             HeadlessTestHelpers.Settle();
         }
 
-        static Task UntilMoving(ListBoxItem[] tiles) => HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return tiles.All(ImplicitMotion.IsActive);
-        }, message: "The tiles did not start moving with their layout.");
+        static Task UntilMoving(ListBoxItem[] tiles) =>
+            HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return tiles.All(ImplicitMotion.IsActive);
+                },
+                message: "The tiles did not start moving with their layout."
+            );
     }
 
     [AvaloniaTest]
@@ -139,7 +156,12 @@ public class EditorHostFallbackTests
     {
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -169,7 +191,12 @@ public class EditorHostFallbackTests
     {
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = width, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 600,
+        };
 
         try
         {
@@ -185,8 +212,14 @@ public class EditorHostFallbackTests
                 Assert.That(list.Bounds.Width, Is.EqualTo(width));
                 Assert.That(list.TranslatePoint(default, view)!.Value.Y, Is.GreaterThanOrEqualTo(rail.Bounds.Bottom));
                 Assert.That(list.Bounds.Height, Is.GreaterThan(0), "The sheet must keep room to scroll.");
-                Assert.That(createNew.TranslatePoint(new Point(createNew.Bounds.Width, 0), view)!.Value.X, Is.LessThanOrEqualTo(width));
-                Assert.That(LayoutTabs(view).TranslatePoint(new Point(LayoutTabs(view).Bounds.Width, 0), view)!.Value.X, Is.LessThanOrEqualTo(width));
+                Assert.That(
+                    createNew.TranslatePoint(new Point(createNew.Bounds.Width, 0), view)!.Value.X,
+                    Is.LessThanOrEqualTo(width)
+                );
+                Assert.That(
+                    LayoutTabs(view).TranslatePoint(new Point(LayoutTabs(view).Bounds.Width, 0), view)!.Value.X,
+                    Is.LessThanOrEqualTo(width)
+                );
             });
         }
         finally
@@ -206,7 +239,12 @@ public class EditorHostFallbackTests
         string[] files = CreateProjectFiles("grid", 6);
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, files);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = width, Height = 900 };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 900,
+        };
 
         try
         {
@@ -243,7 +281,12 @@ public class EditorHostFallbackTests
         string b = Path.Combine(directory, "b.bep");
         string c = Path.Combine(directory, "c.bep");
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -284,7 +327,12 @@ public class EditorHostFallbackTests
         string[] files = CreateProjectFiles("order", 3);
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, files);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -308,11 +356,20 @@ public class EditorHostFallbackTests
     public void Only_the_most_recent_projects_are_shown()
     {
         string directory = Path.Combine(Path.GetTempPath(), "beutl-recent-many");
-        string[] files = [.. Enumerable.Range(0, RecentProjectsFeed.MaxShownProjects + 5)
-            .Select(i => Path.Combine(directory, $"p{i}.bep"))];
+        string[] files =
+        [
+            .. Enumerable
+                .Range(0, RecentProjectsFeed.MaxShownProjects + 5)
+                .Select(i => Path.Combine(directory, $"p{i}.bep")),
+        ];
         using var recent = new RecentProjectsScope(RecentProjectsLayout.List, files);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -336,7 +393,12 @@ public class EditorHostFallbackTests
         string project = CreateProjectFiles("only-projects", 1)[0];
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, project);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -367,7 +429,12 @@ public class EditorHostFallbackTests
 
         using var recent = new RecentProjectsScope(layout, files);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -399,7 +466,12 @@ public class EditorHostFallbackTests
         string[] files = CreateProjectFiles("layout", 2);
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, files);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -450,7 +522,12 @@ public class EditorHostFallbackTests
 
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, file);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -486,7 +563,12 @@ public class EditorHostFallbackTests
         File.Delete(file);
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, file);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
 
         try
         {
@@ -545,7 +627,12 @@ public class EditorHostFallbackTests
         string file = CreateProjectFiles("menu", 1)[0];
         using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, file);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
 
         try
         {
@@ -560,12 +647,25 @@ public class EditorHostFallbackTests
             {
                 Assert.That(menu.IsOpen, Is.True);
                 FAMenuFlyoutItem[] items = [.. menu.Items.OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible)];
-                Assert.That(items.Select(item => item.Text), Is.EqualTo(new[]
-                {
-                    Strings.Open, Strings.RenameMenu, EditorHostFallback.FileManagerMenuHeader, Strings.Remove, Strings.DeleteFromDiskMenu,
-                }));
+                Assert.That(
+                    items.Select(item => item.Text),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            Strings.Open,
+                            Strings.RenameMenu,
+                            EditorHostFallback.FileManagerMenuHeader,
+                            Strings.Remove,
+                            Strings.DeleteFromDiskMenu,
+                        }
+                    )
+                );
                 Assert.That(items.Select(item => item.Bounds.Height), Is.All.GreaterThan(0));
-                Assert.That(items.Select(item => item.DataContext), Is.All.SameAs(row.DataContext), "The handlers read the entry from it.");
+                Assert.That(
+                    items.Select(item => item.DataContext),
+                    Is.All.SameAs(row.DataContext),
+                    "The handlers read the entry from it."
+                );
             }
             finally
             {
@@ -590,7 +690,12 @@ public class EditorHostFallbackTests
         var second = new GlobalConfiguration();
         second.ViewConfig.RecentProjects.Add(files[1]);
         var view = new EditorHostFallback();
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
         ControlConfiguration.SetConfiguration(window, first);
         Assert.That(LayoutTabs(view).SelectedIndex, Is.EqualTo(1));
         Assert.That(Shown(view), Is.Empty);
@@ -631,7 +736,12 @@ public class EditorHostFallbackTests
                 return Task.FromResult(true);
             },
         };
-        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 800,
+        };
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
@@ -649,7 +759,8 @@ public class EditorHostFallbackTests
                 var menu = (FAMenuFlyout)row.ContextFlyout!;
                 menu.ShowAt(row);
                 HeadlessTestHelpers.Render();
-                FAMenuFlyoutItem item = menu.Items.OfType<FAMenuFlyoutItem>()
+                FAMenuFlyoutItem item = menu
+                    .Items.OfType<FAMenuFlyoutItem>()
                     .Single(x => x.Text == EditorHostFallback.FileManagerMenuHeader);
                 item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                 menu.Hide();
@@ -658,8 +769,10 @@ public class EditorHostFallbackTests
 
             await ShowInFileManager(files[0]);
             ProcessStartInfo expected = FileManagerLauncher.CreateStartInfo(files[0], isDirectory: false);
-            Assert.That(launched.Select(x => (x.FileName, x.Arguments, Args: string.Join("|", x.ArgumentList))),
-                Is.EqualTo(new[] { (expected.FileName, expected.Arguments, string.Join("|", expected.ArgumentList)) }));
+            Assert.That(
+                launched.Select(x => (x.FileName, x.Arguments, Args: string.Join("|", x.ArgumentList))),
+                Is.EqualTo(new[] { (expected.FileName, expected.Arguments, string.Join("|", expected.ArgumentList)) })
+            );
 
             launched.Clear();
             await ShowInFileManager(files[1]);
@@ -684,7 +797,10 @@ public class EditorHostFallbackTests
     [TestCase(1200, false, RecentProjectsLayout.Grid)]
     [TestCase(480, true, RecentProjectsLayout.Grid)]
     public async Task A_click_shows_progress_only_on_the_opening_entry_until_completion(
-        int width, bool fail, RecentProjectsLayout layout)
+        int width,
+        bool fail,
+        RecentProjectsLayout layout
+    )
     {
         await TestReset.ResetShellAsync();
         string directory = Path.Combine(Path.GetTempPath(), "beutl-recent-opening-" + Guid.NewGuid().ToString("N"));
@@ -717,8 +833,8 @@ public class EditorHostFallbackTests
             HeadlessTestHelpers.Render();
             ListBox list = RecentList(view);
 
-            FAProgressRing Ring(string path) => Row(list, path).GetVisualDescendants()
-                .OfType<FAProgressRing>().Single();
+            FAProgressRing Ring(string path) =>
+                Row(list, path).GetVisualDescendants().OfType<FAProgressRing>().Single();
 
             void Click(string path)
             {
@@ -755,11 +871,18 @@ public class EditorHostFallbackTests
                     // In the middle of the frame, on a veil that keeps the picture from competing with it.
                     Assert.That(ringLeft + (ring.Bounds.Width / 2), Is.EqualTo(openingRow.Bounds.Width / 2).Within(1));
                     WideFramePanel frame = openingRow.GetVisualDescendants().OfType<WideFramePanel>().Single();
-                    Assert.That(frame.GetVisualDescendants().OfType<Border>()
-                        .Any(border => border.IsEffectivelyVisible
-                            && border.Background is not null
-                            && border.Bounds.Width >= frame.Bounds.Width - 1
-                            && ReferenceEquals(border.GetVisualParent(), ring.GetVisualParent())), Is.True);
+                    Assert.That(
+                        frame
+                            .GetVisualDescendants()
+                            .OfType<Border>()
+                            .Any(border =>
+                                border.IsEffectivelyVisible
+                                && border.Background is not null
+                                && border.Bounds.Width >= frame.Bounds.Width - 1
+                                && ReferenceEquals(border.GetVisualParent(), ring.GetVisualParent())
+                            ),
+                        Is.True
+                    );
                 }
             });
 
@@ -783,8 +906,12 @@ public class EditorHostFallbackTests
                 release.TrySetResult();
             await WaitForOpeningToEndAsync(view);
             HeadlessTestHelpers.Render();
-            Assert.That(list.GetVisualDescendants().OfType<FAProgressRing>()
-                .All(control => !control.IsVisible && !control.IsIndeterminate), Is.True);
+            Assert.That(
+                list.GetVisualDescendants()
+                    .OfType<FAProgressRing>()
+                    .All(control => !control.IsVisible && !control.IsIndeterminate),
+                Is.True
+            );
         }
         finally
         {
@@ -973,22 +1100,41 @@ public class EditorHostFallbackTests
         try
         {
             EditViewModel.IsAutoSaveSuppressedForTesting = true;
-            Project background = (await TestShell.Project.CreateProject(
-                320, 180, new Rational(30), 44100, "start-background", TestShell.NewWorkspace("start-background")))!;
+            Project background = (
+                await TestShell.Project.CreateProject(
+                    320,
+                    180,
+                    new Rational(30),
+                    44100,
+                    "start-background",
+                    TestShell.NewWorkspace("start-background")
+                )
+            )!;
             string backgroundFile = background.Uri!.LocalPath;
             Beutl.ProjectSystem.Scene scene = background.Items.OfType<Beutl.ProjectSystem.Scene>().Single();
             var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             scene.Duration.Value += MediaTime.FromSeconds(1);
             editor.HistoryManager.Commit();
             await TestShell.Project.CreateProject(
-                320, 180, new Rational(30), 44100, "start-active", TestShell.NewWorkspace("start-active"));
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "start-active",
+                TestShell.NewWorkspace("start-active")
+            );
             await TestShell.Project.CloseProjectAsync();
             HeadlessTestHelpers.Settle();
             Assert.That(TestShell.Project.Sessions.Find(backgroundFile), Is.Not.Null);
             deletion.ConfirmAsync = _ => Task.FromResult(FAContentDialogResult.Primary);
 
             view = new MainView { DataContext = TestShell.MainViewModel };
-            window = new Window { Content = view, Width = 1200, Height = 800 };
+            window = new Window
+            {
+                Content = view,
+                Width = 1200,
+                Height = 800,
+            };
             window.Show();
             HeadlessTestHelpers.Render();
             EditorHostFallback start = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
@@ -997,21 +1143,28 @@ public class EditorHostFallbackTests
             var menu = (FAMenuFlyout)row.ContextFlyout!;
             menu.ShowAt(row);
             HeadlessTestHelpers.Render();
-            FAMenuFlyoutItem item = menu.Items.OfType<FAMenuFlyoutItem>()
+            FAMenuFlyoutItem item = menu
+                .Items.OfType<FAMenuFlyoutItem>()
                 .Single(x => x.Text == (deleteFromDisk ? Strings.DeleteFromDiskMenu : Strings.Remove));
             // For a deletion the unsaved edit cannot be saved, so only a close that discards it lets it go ahead.
-            using (Beutl.Serialization.StorageWriteTransaction.InjectFaultsForTesting((_, path) =>
-                   {
-                       if (deleteFromDisk && path == scene.Uri!.LocalPath)
-                           throw new IOException("Injected save failure.");
-                   }))
+            using (
+                Beutl.Serialization.StorageWriteTransaction.InjectFaultsForTesting(
+                    (_, path) =>
+                    {
+                        if (deleteFromDisk && path == scene.Uri!.LocalPath)
+                            throw new IOException("Injected save failure.");
+                    }
+                )
+            )
             {
                 item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                 menu.Hide();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => TestShell.Project.Sessions.Find(backgroundFile) is null
-                          && !TestShell.Configuration.ViewConfig.RecentProjects.Contains(backgroundFile),
-                    message: "The project stayed loaded or listed.");
+                    () =>
+                        TestShell.Project.Sessions.Find(backgroundFile) is null
+                        && !TestShell.Configuration.ViewConfig.RecentProjects.Contains(backgroundFile),
+                    message: "The project stayed loaded or listed."
+                );
             }
 
             Assert.That(File.Exists(backgroundFile), Is.EqualTo(!deleteFromDisk));

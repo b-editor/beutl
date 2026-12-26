@@ -13,7 +13,12 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class SimpleColorPickerFlyoutTests
 {
-    public enum End { Accept, Enter, Cancel }
+    public enum End
+    {
+        Accept,
+        Enter,
+        Cancel,
+    }
 
     [AvaloniaTest]
     [TestCase(true, End.Accept, true)]
@@ -24,7 +29,12 @@ public sealed class SimpleColorPickerFlyoutTests
     {
         var palettes = new ColorPaletteService(new ColorPaletteServiceTests.TestPreferences());
         var anchor = new Button { Content = "Color" };
-        var window = new Window { Content = anchor, Width = 400, Height = 700 };
+        var window = new Window
+        {
+            Content = anchor,
+            Width = 400,
+            Height = 700,
+        };
         ColorPaletteService.SetService(window, palettes);
         var flyout = new SimpleColorPickerFlyout();
         try
@@ -35,8 +45,10 @@ public sealed class SimpleColorPickerFlyoutTests
             flyout.ShowHideButtons(buttons);
             flyout.ShowAt(anchor);
             HeadlessTestHelpers.Render(3);
-            SimpleColorPickerFlyoutPresenter presenter = window.OpenedPopups
-                .Select(popup => popup.Child).OfType<SimpleColorPickerFlyoutPresenter>().Single();
+            SimpleColorPickerFlyoutPresenter presenter = window
+                .OpenedPopups.Select(popup => popup.Child)
+                .OfType<SimpleColorPickerFlyoutPresenter>()
+                .Single();
 
             flyout.ColorPicker.Color = Colors.Teal;
             switch (end)
@@ -61,8 +73,10 @@ public sealed class SimpleColorPickerFlyoutTests
                 Assert.That(palettes.RecentColors, Is.EqualTo(recorded ? new[] { Colors.Teal } : []));
             });
 
-            void Click(string name)
-                => HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name));
+            void Click(string name) =>
+                HeadlessTestHelpers.Click(
+                    presenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name)
+                );
         }
         finally
         {

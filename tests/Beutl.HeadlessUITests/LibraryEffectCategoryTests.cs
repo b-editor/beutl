@@ -30,29 +30,50 @@ public sealed class LibraryEffectCategoryTests
     {
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
+        using var viewModel = new LibraryTabViewModel(
+            TestShell.FontManager,
+            library,
+            TestShell.Configuration.EditorConfig
+        );
         var gallery = new LibraryGalleryView { DataContext = viewModel };
-        var window = new Window { Content = gallery, Width = 480, Height = 640 };
+        var window = new Window
+        {
+            Content = gallery,
+            Width = 480,
+            Height = 640,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
 
-            string?[] headings = gallery.GetVisualDescendants().OfType<TextBlock>()
+            string?[] headings = gallery
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Where(text => text.IsVisible && text.Classes.Contains("effectCategoryHeading"))
                 .Select(text => text.Text)
                 .ToArray();
             Assert.Multiple(() =>
             {
                 Assert.That(headings, Is.EqualTo(viewModel.EffectSections.Select(section => section.Title)));
-                Assert.That(viewModel.EffectSections.First().Key.Id, Is.EqualTo(KnownLibraryGroupIds.FilterEffectBlurAndSharpen));
-                Assert.That(headings.Take(2), Is.EqualTo(new[]
-                {
-                    GraphicsStrings.FilterEffectCategory_BlurAndSharpen,
-                    GraphicsStrings.FilterEffectCategory_ColorCorrection,
-                }));
-                Assert.That(viewModel.EffectSections.SelectMany(section => section.Items).Select(tile => tile.Type),
-                    Is.EquivalentTo(library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect)));
+                Assert.That(
+                    viewModel.EffectSections.First().Key.Id,
+                    Is.EqualTo(KnownLibraryGroupIds.FilterEffectBlurAndSharpen)
+                );
+                Assert.That(
+                    headings.Take(2),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            GraphicsStrings.FilterEffectCategory_BlurAndSharpen,
+                            GraphicsStrings.FilterEffectCategory_ColorCorrection,
+                        }
+                    )
+                );
+                Assert.That(
+                    viewModel.EffectSections.SelectMany(section => section.Items).Select(tile => tile.Type),
+                    Is.EquivalentTo(library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect))
+                );
             });
 
             library.Register<FilterEffectGroup>(KnownLibraryItemFormats.FilterEffect, "Extension effect");
@@ -62,8 +83,13 @@ public sealed class LibraryEffectCategoryTests
             {
                 Assert.That(others.Title, Is.EqualTo(Strings.Others));
                 Assert.That(others.Items.Single().Type, Is.EqualTo(typeof(FilterEffectGroup)));
-                Assert.That(gallery.GetVisualDescendants().OfType<TextBlock>().Any(text =>
-                    text.Classes.Contains("effectCategoryHeading") && text.Text == Strings.Others), Is.True);
+                Assert.That(
+                    gallery
+                        .GetVisualDescendants()
+                        .OfType<TextBlock>()
+                        .Any(text => text.Classes.Contains("effectCategoryHeading") && text.Text == Strings.Others),
+                    Is.True
+                );
             });
         }
         finally
@@ -89,9 +115,14 @@ public sealed class LibraryEffectCategoryTests
             CultureInfo.CurrentUICulture = previousCulture;
         }
 
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
+        using var viewModel = new LibraryTabViewModel(
+            TestShell.FontManager,
+            library,
+            TestShell.Configuration.EditorConfig
+        );
         LibraryGallerySection section = viewModel.EffectSections.Single(section =>
-            section.Key.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen);
+            section.Key.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen
+        );
         Assert.Multiple(() =>
         {
             Assert.That(registeredTitle, Is.Not.EqualTo(GraphicsStrings.FilterEffectCategory_BlurAndSharpen));
@@ -107,31 +138,49 @@ public sealed class LibraryEffectCategoryTests
     {
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
+        using var viewModel = new LibraryTabViewModel(
+            TestShell.FontManager,
+            library,
+            TestShell.Configuration.EditorConfig
+        );
         int initialSectionCount = viewModel.EffectSections.Count;
 
         if (useIds)
         {
-            library.RegisterGroup("Extension's effect heading", null, KnownLibraryGroupIds.FilterEffect, root => root
-                .AddGroup("Extension's blur heading", null, KnownLibraryGroupIds.FilterEffectBlurAndSharpen, group => group
-                    .Add<FilterEffectGroup>(KnownLibraryItemFormats.FilterEffect, "Extension effect")));
+            library.RegisterGroup("Extension's effect heading", null, KnownLibraryGroupIds.FilterEffect, root =>
+                root.AddGroup(
+                    "Extension's blur heading",
+                    null,
+                    KnownLibraryGroupIds.FilterEffectBlurAndSharpen,
+                    group => group.Add<FilterEffectGroup>(KnownLibraryItemFormats.FilterEffect, "Extension effect")
+                )
+            );
         }
         else
         {
-            library.RegisterGroup(GraphicsStrings.FilterEffect, root => root
-                .AddGroup(GraphicsStrings.FilterEffectCategory_BlurAndSharpen, group => group
-                    .Add<FilterEffectGroup>(KnownLibraryItemFormats.FilterEffect, "Extension effect")));
+            library.RegisterGroup(GraphicsStrings.FilterEffect, root =>
+                root.AddGroup(GraphicsStrings.FilterEffectCategory_BlurAndSharpen, group =>
+                    group.Add<FilterEffectGroup>(KnownLibraryItemFormats.FilterEffect, "Extension effect")
+                )
+            );
         }
 
         Dispatcher.UIThread.RunJobs();
-        var root = library.Items.OfType<GroupLibraryItem>().Single(group => group.Id == KnownLibraryGroupIds.FilterEffect);
-        var category = root.Items.OfType<GroupLibraryItem>().Single(group => group.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen);
+        var root = library
+            .Items.OfType<GroupLibraryItem>()
+            .Single(group => group.Id == KnownLibraryGroupIds.FilterEffect);
+        var category = root
+            .Items.OfType<GroupLibraryItem>()
+            .Single(group => group.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen);
         LibraryGallerySection section = viewModel.EffectSections.Single(section =>
-            section.Key.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen);
+            section.Key.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(category.Items.OfType<SingleTypeLibraryItem>().Select(item => item.ImplementationType),
-                Does.Contain(typeof(FilterEffectGroup)));
+            Assert.That(
+                category.Items.OfType<SingleTypeLibraryItem>().Select(item => item.ImplementationType),
+                Does.Contain(typeof(FilterEffectGroup))
+            );
             Assert.That(viewModel.EffectSections, Has.Count.EqualTo(initialSectionCount));
             Assert.That(section.Title, Is.EqualTo(GraphicsStrings.FilterEffectCategory_BlurAndSharpen));
             Assert.That(section.Items.Select(item => item.Type), Does.Contain(typeof(FilterEffectGroup)));
@@ -143,9 +192,17 @@ public sealed class LibraryEffectCategoryTests
     {
         using var library = new LibraryService();
         const string title = "Adjustments";
-        library.RegisterGroup(title, null, "Test.Blur", group => group.Add<Blur>(KnownLibraryItemFormats.FilterEffect, "Blur"));
-        library.RegisterGroup(title, null, "Test.Sharpen", group => group.Add<Sharpen>(KnownLibraryItemFormats.FilterEffect, "Sharpen"));
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
+        library.RegisterGroup(title, null, "Test.Blur", group =>
+            group.Add<Blur>(KnownLibraryItemFormats.FilterEffect, "Blur")
+        );
+        library.RegisterGroup(title, null, "Test.Sharpen", group =>
+            group.Add<Sharpen>(KnownLibraryItemFormats.FilterEffect, "Sharpen")
+        );
+        using var viewModel = new LibraryTabViewModel(
+            TestShell.FontManager,
+            library,
+            TestShell.Configuration.EditorConfig
+        );
         LibraryGallerySection[] sections = [.. viewModel.EffectSections];
         library.Register<FilterEffectGroup>(KnownLibraryItemFormats.FilterEffect, "Extension effect");
         Dispatcher.UIThread.RunJobs();
@@ -159,15 +216,25 @@ public sealed class LibraryEffectCategoryTests
             Assert.That(sections[1].Items.Single().Type, Is.EqualTo(typeof(Sharpen)));
         });
 
-        var picker = new SelectLibraryItemDialogViewModel(TestShell.FontManager, library,
-            KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+        var picker = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            library,
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(FilterEffect)
+        );
         try
         {
             await picker.SearchTask;
-            Assert.That(picker.Categories, Is.EqualTo(new[] { Strings.AllEffectCategories, title, title, Strings.Others }));
+            Assert.That(
+                picker.Categories,
+                Is.EqualTo(new[] { Strings.AllEffectCategories, title, title, Strings.Others })
+            );
             picker.SelectedCategoryIndex.Value = 2;
             await picker.SearchTask;
-            Assert.That(((SingleTypeLibraryItem)picker.Items.Single().UserData).ImplementationType, Is.EqualTo(typeof(Sharpen)));
+            Assert.That(
+                ((SingleTypeLibraryItem)picker.Items.Single().UserData).ImplementationType,
+                Is.EqualTo(typeof(Sharpen))
+            );
         }
         finally
         {
@@ -182,34 +249,59 @@ public sealed class LibraryEffectCategoryTests
     {
         const string description = "Soften details, add motion blur, or sharpen edges.";
         using var library = new LibraryService();
-        library.RegisterGroup(GraphicsStrings.FilterEffect, root => root
-            .AddGroup(GraphicsStrings.FilterEffectCategory_BlurAndSharpen, description, group => group
-                .Add<Blur>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Blur)
-                .Add<Sharpen>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Sharpen)
-                .Add<MotionBlur>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.MotionBlur))
-            .AddGroup(GraphicsStrings.FilterEffectCategory_ColorCorrection, missingDescription, group => group
-                .Add<Brightness>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Brightness)
-                .Add<Curves>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Curves)
-                .Add<Saturate>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Saturate)));
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
+        library.RegisterGroup(GraphicsStrings.FilterEffect, root =>
+            root.AddGroup(GraphicsStrings.FilterEffectCategory_BlurAndSharpen, description, group =>
+                    group
+                        .Add<Blur>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Blur)
+                        .Add<Sharpen>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Sharpen)
+                        .Add<MotionBlur>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.MotionBlur)
+                )
+                .AddGroup(GraphicsStrings.FilterEffectCategory_ColorCorrection, missingDescription, group =>
+                    group
+                        .Add<Brightness>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Brightness)
+                        .Add<Curves>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Curves)
+                        .Add<Saturate>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Saturate)
+                )
+        );
+        using var viewModel = new LibraryTabViewModel(
+            TestShell.FontManager,
+            library,
+            TestShell.Configuration.EditorConfig
+        );
         var gallery = new LibraryGalleryView { DataContext = viewModel, Margin = new Avalonia.Thickness(12) };
-        var window = new Window { Content = gallery, Width = 490, Height = 350 };
+        var window = new Window
+        {
+            Content = gallery,
+            Width = 490,
+            Height = 350,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
 
-            TextBlock[] headings = gallery.GetVisualDescendants().OfType<TextBlock>()
+            TextBlock[] headings = gallery
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Where(text => text.IsVisible && text.Classes.Contains("effectCategoryHeading"))
                 .ToArray();
-            TextBlock described = headings.Single(text => text.Text == GraphicsStrings.FilterEffectCategory_BlurAndSharpen);
-            TextBlock undescribed = headings.Single(text => text.Text == GraphicsStrings.FilterEffectCategory_ColorCorrection);
+            TextBlock described = headings.Single(text =>
+                text.Text == GraphicsStrings.FilterEffectCategory_BlurAndSharpen
+            );
+            TextBlock undescribed = headings.Single(text =>
+                text.Text == GraphicsStrings.FilterEffectCategory_ColorCorrection
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(ToolTip.GetTip(described), Is.EqualTo(description));
                 Assert.That(ToolTip.GetTip(undescribed), Is.Null);
-                Assert.That(gallery.GetVisualDescendants().OfType<TextBlock>()
-                    .Any(text => text.IsVisible && text.Text == description), Is.False);
+                Assert.That(
+                    gallery
+                        .GetVisualDescendants()
+                        .OfType<TextBlock>()
+                        .Any(text => text.IsVisible && text.Text == description),
+                    Is.False
+                );
             });
 
             bool capture = HeadlessCapture.IsRequested && missingDescription == null;
@@ -218,14 +310,22 @@ public sealed class LibraryEffectCategoryTests
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
                 {
                     HeadlessTestHelpers.Render();
-                    AnimatedThumbnail[] shown = gallery.GetVisualDescendants().OfType<AnimatedThumbnail>()
-                        .Where(thumbnail => thumbnail.IsOnScreen && thumbnail.Source != null).ToArray();
-                    return shown.Length > 0 && shown.All(thumbnail =>
-                        thumbnail.Source!.Still != null || thumbnail.Source is LibraryThumbnailSource { Failed: true });
+                    AnimatedThumbnail[] shown = gallery
+                        .GetVisualDescendants()
+                        .OfType<AnimatedThumbnail>()
+                        .Where(thumbnail => thumbnail.IsOnScreen && thumbnail.Source != null)
+                        .ToArray();
+                    return shown.Length > 0
+                        && shown.All(thumbnail =>
+                            thumbnail.Source!.Still != null
+                            || thumbnail.Source is LibraryThumbnailSource { Failed: true }
+                        );
                 });
             }
 
-            var hoverPoint = described.TranslatePoint(new Avalonia.Point(12, described.Bounds.Height / 2), window)!.Value;
+            var hoverPoint = described
+                .TranslatePoint(new Avalonia.Point(12, described.Bounds.Height / 2), window)!
+                .Value;
             window.MouseMove(hoverPoint, RawInputModifiers.None);
             await HeadlessTestHelpers.WaitUntilAsync(() => ToolTip.GetIsOpen(described));
             HeadlessTestHelpers.Render();
@@ -253,19 +353,35 @@ public sealed class LibraryEffectCategoryTests
     {
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, library,
-            KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            library,
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(FilterEffect)
+        );
         viewModel.InitializeReferences([new TargetObjectInfo("Existing blur", new Blur())]);
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 540, Height = 640 };
+        var window = new Window
+        {
+            Content = host,
+            Width = 540,
+            Height = 640,
+        };
         try
         {
             window.Show();
-            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(host, viewModel, KnownLibraryItemFormats.FilterEffect);
+            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(
+                host,
+                viewModel,
+                KnownLibraryItemFormats.FilterEffect
+            );
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(3);
             var presenter = window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
-            var category = presenter.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "CategoryPicker");
+            var category = presenter
+                .GetVisualDescendants()
+                .OfType<ComboBox>()
+                .Single(control => control.Name == "CategoryPicker");
 
             Assert.That(category.SelectedItem, Is.EqualTo(Strings.AllEffectCategories));
             Press(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
@@ -281,8 +397,12 @@ public sealed class LibraryEffectCategoryTests
             Assert.Multiple(() =>
             {
                 Assert.That(category.SelectedItem, Is.EqualTo(GraphicsStrings.FilterEffectCategory_BlurAndSharpen));
-                Assert.That(viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
-                    Is.EquivalentTo(new[] { typeof(Blur), typeof(Sharpen), typeof(RadialBlur), typeof(MotionBlur), typeof(Bokeh) }));
+                Assert.That(
+                    viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
+                    Is.EquivalentTo(
+                        new[] { typeof(Blur), typeof(Sharpen), typeof(RadialBlur), typeof(MotionBlur), typeof(Bokeh) }
+                    )
+                );
             });
             HeadlessCapture.SaveIfRequested(window, nameof(LibraryEffectCategoryTests), "filtered-effect-picker");
 
@@ -312,9 +432,19 @@ public sealed class LibraryEffectCategoryTests
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
         const string format = KnownLibraryItemFormats.FilterEffect;
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, library, format, typeof(FilterEffect));
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            library,
+            format,
+            typeof(FilterEffect)
+        );
         var host = new Button { Content = "Pick" };
-        var window = new Window { Content = host, Width = 540, Height = 640 };
+        var window = new Window
+        {
+            Content = host,
+            Width = 540,
+            Height = 640,
+        };
         var flyout = new LibraryItemPickerFlyout(viewModel);
         try
         {
@@ -323,7 +453,10 @@ public sealed class LibraryEffectCategoryTests
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(3);
             var presenter = (LibraryItemPickerFlyoutPresenter)flyout.Popup.Child!;
-            var picker = presenter.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "CategoryPicker");
+            var picker = presenter
+                .GetVisualDescendants()
+                .OfType<ComboBox>()
+                .Single(control => control.Name == "CategoryPicker");
             Assert.That(picker.Items, Does.Not.Contain(Strings.Others));
 
             picker.SetCurrentValue(ComboBox.SelectedIndexProperty, 1);
@@ -337,7 +470,9 @@ public sealed class LibraryEffectCategoryTests
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render();
             IReadOnlySet<Type> registered = library.GetTypesFromFormat(format);
-            Type[] otherTypes = viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType).ToArray();
+            Type[] otherTypes = viewModel
+                .Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType)
+                .ToArray();
             Assert.That(otherTypes, Does.Contain(typeof(FilterEffectGroup)));
             Assert.That(otherTypes.Any(registered.Contains), Is.False);
             HeadlessCapture.SaveIfRequested(window, nameof(LibraryEffectCategoryTests), "expanded-effect-picker-other");
@@ -347,7 +482,10 @@ public sealed class LibraryEffectCategoryTests
             HeadlessTestHelpers.Render();
             Assert.That(picker.Items, Does.Not.Contain(Strings.Others));
             Assert.That(picker.SelectedItem, Is.EqualTo(Strings.AllEffectCategories));
-            Assert.That(viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType), Is.EquivalentTo(registered));
+            Assert.That(
+                viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
+                Is.EquivalentTo(registered)
+            );
         }
         finally
         {
@@ -362,8 +500,12 @@ public sealed class LibraryEffectCategoryTests
     {
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
-        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, library,
-            KnownLibraryItemFormats.AudioEffect, typeof(AudioEffect));
+        var viewModel = new SelectLibraryItemDialogViewModel(
+            TestShell.FontManager,
+            library,
+            KnownLibraryItemFormats.AudioEffect,
+            typeof(AudioEffect)
+        );
         await viewModel.SearchTask;
 
         int dynamics = viewModel.Categories.ToList().IndexOf(AudioStrings.AudioEffectCategory_Dynamics);
@@ -371,7 +513,18 @@ public sealed class LibraryEffectCategoryTests
         viewModel.SelectedCategoryIndex.Value = dynamics;
         await viewModel.SearchTask;
 
-        Assert.That(viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
-            Is.EquivalentTo(new[] { typeof(CompressorEffect), typeof(DuckingEffect), typeof(LimiterEffect), typeof(GateEffect), typeof(FadeEffect) }));
+        Assert.That(
+            viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
+            Is.EquivalentTo(
+                new[]
+                {
+                    typeof(CompressorEffect),
+                    typeof(DuckingEffect),
+                    typeof(LimiterEffect),
+                    typeof(GateEffect),
+                    typeof(FadeEffect),
+                }
+            )
+        );
     }
 }

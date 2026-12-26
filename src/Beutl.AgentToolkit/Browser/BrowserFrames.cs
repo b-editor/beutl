@@ -31,17 +31,34 @@ internal static partial class BrowserFrames
 
     // site is the one the call is for, when it was settled earlier. A frame that has gone to another by now gets nothing.
     internal static async ValueTask<BrowserScriptAnswer> CallAsync(
-        IBrowserPage page, string operation, JsonObject arguments, CancellationToken cancellationToken, string? site = null)
+        IBrowserPage page,
+        string operation,
+        JsonObject arguments,
+        CancellationToken cancellationToken,
+        string? site = null
+    )
     {
         Frame? frame = null;
         string? elementRef = arguments["ref"]?.GetValue<string>();
         if (elementRef is not null && FrameRef().Match(elementRef) is { Success: true } match)
         {
-            int id = int.TryParse(match.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) ? parsed : 0;
+            int id = int.TryParse(
+                match.Groups[1].ValueSpan,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out int parsed
+            )
+                ? parsed
+                : 0;
             frame = await FindAsync(page, known => known.Id == id, _ => true, cancellationToken).ConfigureAwait(false)
-                ?? throw new ReconcileException(new ToolError(
-                    ErrorCode.StaleHandle, $"Element {elementRef} is no longer on the page.", "ref",
-                    "Its frame is gone. Call browser_read_page to see what the page shows now."));
+                ?? throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.StaleHandle,
+                        $"Element {elementRef} is no longer on the page.",
+                        "ref",
+                        "Its frame is gone. Call browser_read_page to see what the page shows now."
+                    )
+                );
         }
 
         for (int depth = 0; ; depth++)
@@ -49,8 +66,14 @@ internal static partial class BrowserFrames
             // The script checks this too. Here, what it carries is not even sent.
             if (site is not null && site != (frame?.Host ?? page.Host))
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.BrowserPageChanged, $"The frame no longer shows {site}.", "ref", "Call browser_read_page to see what it shows now."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.BrowserPageChanged,
+                        $"The frame no longer shows {site}.",
+                        "ref",
+                        "Call browser_read_page to see what it shows now."
+                    )
+                );
             }
 
             if (frame is not null)
@@ -58,29 +81,60 @@ internal static partial class BrowserFrames
                 arguments["frameId"] = frame.Target.Id;
                 // An answer chosen for a dialog is for the next action, which is this one, though it is not given here.
                 if (operation is "click" or "hover" or "type" or "pressKey" or "uploadEnd")
-                    await page.RunScriptAsync(BrowserPageScript.Call("forgetAnswer", [], page.Host), cancellationToken).ConfigureAwait(false);
+                    await page.RunScriptAsync(BrowserPageScript.Call("forgetAnswer", [], page.Host), cancellationToken)
+                        .ConfigureAwait(false);
             }
 
             IBrowserScriptTarget target = frame is null ? page : frame.Target;
-            JsonElement result = BrowserPageScript.Parse(await target
-                .RunScriptAsync(BrowserPageScript.Call(operation, arguments, site ?? frame?.Host ?? page.Host), cancellationToken).ConfigureAwait(false));
+            JsonElement result = BrowserPageScript.Parse(
+                await target
+                    .RunScriptAsync(
+                        BrowserPageScript.Call(operation, arguments, site ?? frame?.Host ?? page.Host),
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false)
+            );
             if (!result.TryGetProperty("frame", out JsonElement place) || place.ValueKind != JsonValueKind.Object)
                 return new BrowserScriptAnswer(result, frame?.Url, frame?.Host ?? page.Host);
             // A page could answer this for anything. What is done to one of its elements must not end up in another site, and
             // it can only hand on to a frame inside itself.
             bool byPoint = arguments.ContainsKey("x");
-            string path = string.Join(',', place.GetProperty("path").EnumerateArray().Select(index => index.GetInt32()));
-            if (depth == MaxDepth
-                || (arguments.ContainsKey("ref") && operation is "click" or "hover" or "type" or "fill" or "pressKey" or "uploadTarget" or "uploadPart" or "uploadEnd")
-                || (frame is not null && !path.StartsWith(frame.Path + ",", StringComparison.Ordinal)))
+            string path = string.Join(
+                ',',
+                place.GetProperty("path").EnumerateArray().Select(index => index.GetInt32())
+            );
+            if (
+                depth == MaxDepth
+                || (
+                    arguments.ContainsKey("ref")
+                    && operation
+                        is "click"
+                            or "hover"
+                            or "type"
+                            or "fill"
+                            or "pressKey"
+                            or "uploadTarget"
+                            or "uploadPart"
+                            or "uploadEnd"
+                )
+                || (frame is not null && !path.StartsWith(frame.Path + ",", StringComparison.Ordinal))
+            )
             {
-                throw new ReconcileException(new ToolError(ErrorCode.BrowserScriptFailed, "The page gave no usable answer."));
+                throw new ReconcileException(
+                    new ToolError(ErrorCode.BrowserScriptFailed, "The page gave no usable answer.")
+                );
             }
 
-            frame = await FindAsync(page, _ => true, probe => probe.Path == path, cancellationToken).ConfigureAwait(false)
-                ?? throw new ReconcileException(new ToolError(
-                    ErrorCode.BrowserUnavailable, "The frame cannot be reached. It may still be loading.", "ref",
-                    "Try again in a moment, or navigate to the src of the frame and work there."));
+            frame = await FindAsync(page, _ => true, probe => probe.Path == path, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.BrowserUnavailable,
+                        "The frame cannot be reached. It may still be loading.",
+                        "ref",
+                        "Try again in a moment, or navigate to the src of the frame and work there."
+                    )
+                );
             arguments = (JsonObject)arguments.DeepClone();
             arguments.Remove("ref");
             arguments.Remove("x");
@@ -94,7 +148,11 @@ internal static partial class BrowserFrames
     }
 
     private static async ValueTask<Frame?> FindAsync(
-        IBrowserPage page, Func<IBrowserFrame, bool> isCandidate, Func<Frame, bool> isWanted, CancellationToken cancellationToken)
+        IBrowserPage page,
+        Func<IBrowserFrame, bool> isCandidate,
+        Func<Frame, bool> isWanted,
+        CancellationToken cancellationToken
+    )
     {
         IReadOnlyList<IBrowserFrame> frames = await page.ListFramesAsync(cancellationToken).ConfigureAwait(false);
         using var probing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -107,8 +165,12 @@ internal static partial class BrowserFrames
         {
             try
             {
-                string? raw = await target.RunScriptAsync(BrowserPageScript.FrameProbe, probing.Token).ConfigureAwait(false);
-                return BrowserPageScript.ReadFrameProbe(raw) is { } probe ? new Frame(target, probe.Path, probe.Host, probe.Url) : null;
+                string? raw = await target
+                    .RunScriptAsync(BrowserPageScript.FrameProbe, probing.Token)
+                    .ConfigureAwait(false);
+                return BrowserPageScript.ReadFrameProbe(raw) is { } probe
+                    ? new Frame(target, probe.Path, probe.Host, probe.Url)
+                    : null;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {

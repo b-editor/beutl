@@ -14,8 +14,10 @@ using MFVIDEOFORMAT = Windows.Win32.Media.MediaFoundation.MFVIDEOFORMAT;
 
 #if MF_BUILD_IN
 namespace Beutl.Embedding.MediaFoundation.Decoding;
+
 #else
 namespace Beutl.Extensions.MediaFoundation.Decoding;
+
 #endif
 
 #pragma warning disable CA1416 // プラットフォームの互換性を検証
@@ -29,10 +31,13 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
     private readonly IMFSourceReader? _videoSourceReader;
     private readonly IMFAttributes? _attributes;
     private MFMediaInfo _mediaInfo;
+
     // Subtract this from sample timestamps to place them on the container timeline.
     private long _originTimeStamp = 0;
+
     // MF accounts for the composition trim when seeking.
     private long _omittedEmptyEditDelay;
+
     // Frames before the first video frame show it.
     private int _firstFrame = 0;
     private long _currentVideoTimeStamp = 0;
@@ -121,7 +126,8 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
                 sample,
                 buf,
                 _mediaInfo.Yuy2BufferSize,
-                _mediaInfo.StorageSize.Width * MFFrameBufferSize.Yuy2BytesPerPixel);
+                _mediaInfo.StorageSize.Width * MFFrameBufferSize.Yuy2BytesPerPixel
+            );
         }
 
         frame = Math.Max(frame, _firstFrame);
@@ -140,8 +146,10 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
 
         if (frame < currentFrame || (currentFrame + _thresholdFrameCount) < frame)
         {
-            long destTimePosition = Math.Max(0,
-                TimestampUtilities.ConvertTimeStampFromFrame(frame, _mediaInfo.Fps) - _omittedEmptyEditDelay);
+            long destTimePosition = Math.Max(
+                0,
+                TimestampUtilities.ConvertTimeStampFromFrame(frame, _mediaInfo.Fps) - _omittedEmptyEditDelay
+            );
             try
             {
                 SeekVideo(destTimePosition);
@@ -154,7 +162,11 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
 
             _logger.LogDebug(
                 "ReadFrame Seek currentFrame: {currentFrame}, destFrame: {destFrame} - destTimePos: {destTimePos} relativeFrame: {relativeFrame}",
-                currentFrame, frame, TimestampUtilities.ConvertSecFrom100ns(destTimePosition), frame - currentFrame);
+                currentFrame,
+                frame,
+                TimestampUtilities.ConvertSecFrom100ns(destTimePosition),
+                frame - currentFrame
+            );
         }
 
         sample = ReadSample(_mediaInfo.VideoStreamIndex);
@@ -170,7 +182,11 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
                     {
                         _logger.LogWarning(
                             "wrong frame currentFrame: {currentFrame} targetFrame: {frame} readSampleFrame: {readSampleFrame} distance: {distance}",
-                            currentFrame, frame, readSampleFrame, readSampleFrame - frame);
+                            currentFrame,
+                            frame,
+                            readSampleFrame,
+                            readSampleFrame - frame
+                        );
                     }
 
                     return funcCopyBuffer(sample);
@@ -198,7 +214,8 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
             SourceReaderControlFlag.None,
             out int actualStreamIndex,
             out SourceReaderFlag flags,
-            out long timestamp);
+            out long timestamp
+        );
 
         if (flags.HasFlag(SourceReaderFlag.EndOfStream))
         {
@@ -236,8 +253,10 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
             catch (Exception ex)
             {
                 sample?.Dispose();
-                _logger.LogError(ex,
-                    "MFDecoder.ReadSample MF_SOURCE_READERF_NATIVEMEDIATYPECHANGED ConfigureDecoder failed");
+                _logger.LogError(
+                    ex,
+                    "MFDecoder.ReadSample MF_SOURCE_READERF_NATIVEMEDIATYPECHANGED ConfigureDecoder failed"
+                );
                 return null;
             }
         }
@@ -300,8 +319,14 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
         }
 
         // 再生時間取得
-        _mediaInfo.HnsDuration = (long)(ulong)sourceReader.GetPresentationAttribute(SourceReaderIndex.MediaSource,
-            PresentationDescriptionAttributeKeys.Duration).Value;
+        _mediaInfo.HnsDuration = (long)
+            (ulong)
+                sourceReader
+                    .GetPresentationAttribute(
+                        SourceReaderIndex.MediaSource,
+                        PresentationDescriptionAttributeKeys.Duration
+                    )
+                    .Value;
 
         using IMFMediaType mediaType = sourceReader.GetCurrentMediaType(_mediaInfo.VideoStreamIndex);
 
@@ -320,7 +345,8 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
             RECT destRect = AspectRatioUtilities.CorrectAspectRatio(
                 rcSrc,
                 ppMFVF->videoInfo.PixelAspectRatio,
-                new MFRatio { Denominator = 1, Numerator = 1 });
+                new MFRatio { Denominator = 1, Numerator = 1 }
+            );
             _mediaInfo.DisplaySize = new(destRect.right, destRect.bottom);
             // Validate the BGRA display allocation separately from the packed YUY2 sample.
             _ = MFFrameBufferSize.Calculate(destRect.right, destRect.bottom, 4);
@@ -333,20 +359,25 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
         }
 
         Guid subType = mediaType.GetGUID(MediaTypeAttributeKeys.Subtype);
-        _mediaInfo.TotalFrameCount =
-            TimestampUtilities.ConvertFrameFromTimeStamp(_mediaInfo.HnsDuration, _mediaInfo.Fps);
+        _mediaInfo.TotalFrameCount = TimestampUtilities.ConvertFrameFromTimeStamp(
+            _mediaInfo.HnsDuration,
+            _mediaInfo.Fps
+        );
         _mediaInfo.VideoFormatName = VideoFormatName.GetName(subType) ?? subType.ToString();
 
         // The source reports the container/bitstream tags on the native type.
         using (IMFMediaType nativeType = sourceReader.GetNativeMediaType(_mediaInfo.VideoStreamIndex, 0))
         {
             _mediaInfo.Color = MFColorTags.Read(nativeType);
-            var interlaceMode = (VideoInterlaceMode)MediaFactory.MFGetAttributeUInt32(nativeType, MediaTypeAttributeKeys.InterlaceMode, 0);
+            var interlaceMode = (VideoInterlaceMode)
+                MediaFactory.MFGetAttributeUInt32(nativeType, MediaTypeAttributeKeys.InterlaceMode, 0);
             _mediaInfo.DetectedFieldOrder = interlaceMode switch
             {
                 VideoInterlaceMode.Progressive => VideoFieldOrder.Progressive,
-                VideoInterlaceMode.FieldInterleavedUpperFirst or VideoInterlaceMode.FieldSingleUpper => VideoFieldOrder.TopFieldFirst,
-                VideoInterlaceMode.FieldInterleavedLowerFirst or VideoInterlaceMode.FieldSingleLower => VideoFieldOrder.BottomFieldFirst,
+                VideoInterlaceMode.FieldInterleavedUpperFirst or VideoInterlaceMode.FieldSingleUpper =>
+                    VideoFieldOrder.TopFieldFirst,
+                VideoInterlaceMode.FieldInterleavedLowerFirst or VideoInterlaceMode.FieldSingleLower =>
+                    VideoFieldOrder.BottomFieldFirst,
                 VideoInterlaceMode.MixedInterlaceOrProgressive => VideoFieldOrder.Mixed,
                 _ => VideoFieldOrder.Unknown,
             };
@@ -360,12 +391,18 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
         _ = ReadSample(_mediaInfo.VideoStreamIndex) ?? throw new Exception("TestFirstReadSample() failed");
         _logger.LogInformation(
             "TestFirstReadSample firstVideoTimeStamp: {currentVideoTimeStamp} ({seconds})",
-            _currentVideoTimeStamp, TimestampUtilities.ConvertSecFrom100ns(_currentVideoTimeStamp));
+            _currentVideoTimeStamp,
+            TimestampUtilities.ConvertSecFrom100ns(_currentVideoTimeStamp)
+        );
         long firstVideoTimeStamp = _currentVideoTimeStamp;
         SeekVideo(0);
         _currentVideoTimeStamp = 0;
 
-        long firstVideoTime = MFVideoTimeOrigin.GetFirstVideoTime(file, firstVideoTimeStamp, out _omittedEmptyEditDelay);
+        long firstVideoTime = MFVideoTimeOrigin.GetFirstVideoTime(
+            file,
+            firstVideoTimeStamp,
+            out _omittedEmptyEditDelay
+        );
         _originTimeStamp = firstVideoTimeStamp - firstVideoTime;
         _firstFrame = TimestampUtilities.ConvertFrameFromTimeStamp(firstVideoTime, _mediaInfo.Fps);
         _logger.LogInformation("TestFirstReadSample - originTimeStamp: {originTimeStamp}", _originTimeStamp);

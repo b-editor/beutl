@@ -125,14 +125,20 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(_server.Read(Account, Settings), Is.Not.Null);
             Assert.That(_server.Read(Account, Keymap), Is.Not.Null);
             Assert.That(CloudEnvironments().ContainsKey(environment.Id), Is.True);
-            Assert.That(section.Categories.Select(category => (category.Name, category.IsOn.Value)),
-                Is.EqualTo(new[] { (Settings, true), (Keymap, true) }));
-            Assert.That(section.Categories.Select(category => category.DisplayName),
-                Is.EqualTo(new[] { Strings.Settings, SettingsStrings.Keymap }));
+            Assert.That(
+                section.Categories.Select(category => (category.Name, category.IsOn.Value)),
+                Is.EqualTo(new[] { (Settings, true), (Keymap, true) })
+            );
+            Assert.That(
+                section.Categories.Select(category => category.DisplayName),
+                Is.EqualTo(new[] { Strings.Settings, SettingsStrings.Keymap })
+            );
             Assert.That(section.StatusText.Value, Is.EqualTo(LastSynced(_time.GetUtcNow())));
             Assert.That(section.IsStatusCaution.Value, Is.False);
-            Assert.That(section.Environments.Select(row => (row.Id, row.IsThisEnvironment, row.Name.Value)),
-                Is.EqualTo(new[] { (environment.Id, true, environment.Service.EnvironmentName) }));
+            Assert.That(
+                section.Environments.Select(row => (row.Id, row.IsThisEnvironment, row.Name.Value)),
+                Is.EqualTo(new[] { (environment.Id, true, environment.Service.EnvironmentName) })
+            );
         }
     }
 
@@ -142,7 +148,9 @@ public sealed partial class SettingsSyncSectionTests
     [TestCase(false)]
     public async Task With_data_in_the_cloud_turning_on_waits_for_the_choice_and_follows_it(bool useCloud)
     {
-        SettingsSyncEnableChoice choice = useCloud ? SettingsSyncEnableChoice.UseCloud : SettingsSyncEnableChoice.ReplaceCloud;
+        SettingsSyncEnableChoice choice = useCloud
+            ? SettingsSyncEnableChoice.UseCloud
+            : SettingsSyncEnableChoice.ReplaceCloud;
         SettingsSyncTestEnvironment first = Launch("PC-1");
         first.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large;
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
@@ -158,16 +166,18 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(asks, Is.True);
             Assert.That(section.State.Value, Is.EqualTo(State.Off));
             Assert.That(_server.PutCount, Is.EqualTo(puts), "Nothing may be written before the choice.");
-            Assert.That(second.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(TimelineLayerSize.Medium));
+            Assert.That(
+                second.Configuration.EditorConfig.TimelineLayerSize.Value,
+                Is.EqualTo(TimelineLayerSize.Medium)
+            );
         }
 
         await section.TurnOnAsync(choice);
         await WaitUntilAsync(() => section.State.Value == State.On);
         await first.Service.SyncNowAsync();
 
-        TimelineLayerSize expected = choice == SettingsSyncEnableChoice.UseCloud
-            ? TimelineLayerSize.Large
-            : TimelineLayerSize.Medium;
+        TimelineLayerSize expected =
+            choice == SettingsSyncEnableChoice.UseCloud ? TimelineLayerSize.Large : TimelineLayerSize.Medium;
         using (Assert.EnterMultipleScope())
         {
             Assert.That(second.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(expected));
@@ -216,10 +226,16 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(environment.Status.EnabledDocuments, Is.EquivalentTo(new[] { Settings, Keymap }));
-            Assert.That(environment.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.SeekOnTimelineClick" }),
-                "The pending edit of the other category must stay.");
-            Assert.That(_server.Requests.Skip(requests), Has.None.EndsWith($" {Settings}"),
-                "The other category's document must not be read or written.");
+            Assert.That(
+                environment.Outbox.Select(entry => entry.Key),
+                Is.EqualTo(new[] { "Editor.SeekOnTimelineClick" }),
+                "The pending edit of the other category must stay."
+            );
+            Assert.That(
+                _server.Requests.Skip(requests),
+                Has.None.EndsWith($" {Settings}"),
+                "The other category's document must not be read or written."
+            );
         }
     }
 
@@ -241,7 +257,8 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(environment.Outbox, Is.Empty);
             Assert.That(
                 _server.Read(Account, Settings)!["values"]!["Editor.SeekOnTimelineClick"]!["default"]!.GetValue<bool>(),
-                Is.False);
+                Is.False
+            );
             Assert.That(section.IsBusy.Value, Is.False);
         }
     }
@@ -301,11 +318,15 @@ public sealed partial class SettingsSyncSectionTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(section.StatusText.Value,
-                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Status_TooLarge, Strings.Settings)));
+            Assert.That(
+                section.StatusText.Value,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Status_TooLarge, Strings.Settings))
+            );
             Assert.That(section.State.Value, Is.EqualTo(State.On));
-            Assert.That(section.Categories.Select(category => (category.Name, category.IsOn.Value)),
-                Is.EqualTo(new[] { (Settings, false), (Keymap, true) }));
+            Assert.That(
+                section.Categories.Select(category => (category.Name, category.IsOn.Value)),
+                Is.EqualTo(new[] { (Settings, false), (Keymap, true) })
+            );
         }
     }
 
@@ -390,12 +411,19 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(section.Environments, Has.Count.EqualTo(2));
-            Assert.That((own.Id, own.IsThisEnvironment, own.ShowRename.Value, own.ShowRemove.Value),
-                Is.EqualTo((second.Id, true, true, false)));
-            Assert.That((other.Id, other.IsThisEnvironment, other.ShowRename.Value, other.ShowRemove.Value),
-                Is.EqualTo((first.Id, false, false, true)));
+            Assert.That(
+                (own.Id, own.IsThisEnvironment, own.ShowRename.Value, own.ShowRemove.Value),
+                Is.EqualTo((second.Id, true, true, false))
+            );
+            Assert.That(
+                (other.Id, other.IsThisEnvironment, other.ShowRename.Value, other.ShowRemove.Value),
+                Is.EqualTo((first.Id, false, false, true))
+            );
             Assert.That(own.Details.Value, Is.EqualTo($"macOS · {LastSynced(_time.GetUtcNow())}"));
-            Assert.That(other.Details.Value, Is.EqualTo($"Windows · {LastSynced(_time.GetUtcNow() - TimeSpan.FromHours(2))}"));
+            Assert.That(
+                other.Details.Value,
+                Is.EqualTo($"Windows · {LastSynced(_time.GetUtcNow() - TimeSpan.FromHours(2))}")
+            );
         }
 
         // Only this environment can be renamed, and a name the service would refuse is answered in the row.
@@ -437,9 +465,12 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(CloudEnvironments().ContainsKey(first.Id), Is.False);
             Assert.That(
-                _server.Read(Account, Settings)!["values"]!["Editor.FrameCacheMaxSize"]!["environments"]!.AsObject()
+                _server.Read(Account, Settings)!["values"]!["Editor.FrameCacheMaxSize"]!["environments"]!
+                    .AsObject()
                     .ContainsKey(first.Id),
-                Is.False, "The removed environment's own values go with it.");
+                Is.False,
+                "The removed environment's own values go with it."
+            );
             Assert.That(section.Environments.Select(row => row.Id), Is.EqualTo(new[] { second.Id }));
         }
 
@@ -495,15 +526,27 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(SettingsSyncSectionViewModel.CategoryName("settings"), Is.EqualTo(Strings.Settings));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("keymap"), Is.EqualTo(SettingsStrings.Keymap));
-            Assert.That(SettingsSyncSectionViewModel.CategoryName("color-palettes"), Is.EqualTo(SettingsStrings.ColorPalette));
-            Assert.That(SettingsSyncSectionViewModel.CategoryName("picker-pins"), Is.EqualTo(SettingsStrings.SettingsSync_PinnedItems));
+            Assert.That(
+                SettingsSyncSectionViewModel.CategoryName("color-palettes"),
+                Is.EqualTo(SettingsStrings.ColorPalette)
+            );
+            Assert.That(
+                SettingsSyncSectionViewModel.CategoryName("picker-pins"),
+                Is.EqualTo(SettingsStrings.SettingsSync_PinnedItems)
+            );
             Assert.That(SettingsSyncSectionViewModel.CategoryName("browser"), Is.EqualTo(Strings.WebBrowser));
-            Assert.That(SettingsSyncSectionViewModel.CategoryName(SettingsSyncDockLayoutsDocument.DocumentName),
-                Is.EqualTo(SettingsStrings.SettingsSync_Category_DockLayouts));
-            Assert.That(SettingsSyncSectionViewModel.CategoryName(SettingsSyncOutputPresetsDocument.DocumentName),
-                Is.EqualTo(SettingsStrings.SettingsSync_Category_OutputPresets));
-            Assert.That(SettingsSyncSectionViewModel.CategoryName("extension-settings"),
-                Is.EqualTo(SettingsStrings.SettingsSync_ExtensionSettings));
+            Assert.That(
+                SettingsSyncSectionViewModel.CategoryName(SettingsSyncDockLayoutsDocument.DocumentName),
+                Is.EqualTo(SettingsStrings.SettingsSync_Category_DockLayouts)
+            );
+            Assert.That(
+                SettingsSyncSectionViewModel.CategoryName(SettingsSyncOutputPresetsDocument.DocumentName),
+                Is.EqualTo(SettingsStrings.SettingsSync_Category_OutputPresets)
+            );
+            Assert.That(
+                SettingsSyncSectionViewModel.CategoryName("extension-settings"),
+                Is.EqualTo(SettingsStrings.SettingsSync_ExtensionSettings)
+            );
             Assert.That(SettingsSyncSectionViewModel.CategoryName("something-new"), Is.EqualTo("something-new"));
         }
     }
@@ -514,7 +557,11 @@ public sealed partial class SettingsSyncSectionTests
     [TestCase("es", "Elementos fijados", "Navegador")]
     [TestCase("ko-KR", "고정한 항목", "브라우저")]
     [TestCase("zh-CN", "已固定的项目", "浏览器")]
-    public void The_pinned_items_and_the_browser_are_named_in_every_language(string culture, string pinnedItems, string browser)
+    public void The_pinned_items_and_the_browser_are_named_in_every_language(
+        string culture,
+        string pinnedItems,
+        string browser
+    )
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;
         try
@@ -539,30 +586,66 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Describe(new(SettingsSyncStatusKind.Idle, synced)), Is.EqualTo((LastSynced(synced), false)));
-            Assert.That(Describe(new(SettingsSyncStatusKind.Idle)), Is.EqualTo((SettingsStrings.SettingsSync_NeverSynced, false)));
-            Assert.That(Describe(new(SettingsSyncStatusKind.Syncing, synced)),
-                Is.EqualTo((SettingsStrings.SettingsSync_Status_Syncing, false)));
-            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.Offline)),
-                Is.EqualTo((SettingsStrings.SettingsSync_Status_Offline, true)));
-            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.TooLarge, "color-palettes")),
-                Is.EqualTo((string.Format(SettingsStrings.SettingsSync_Status_TooLarge, SettingsStrings.ColorPalette), true)));
             Assert.That(
-                Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.DocumentLimitReached, "color-palettes")),
-                Is.EqualTo((
-                    string.Format(SettingsStrings.SettingsSync_Status_DocumentLimit, SettingsStrings.ColorPalette),
-                    true)));
-            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.UnsupportedSchema, "settings")),
-                Is.EqualTo((SettingsStrings.SettingsSync_Status_UnsupportedSchema, true)));
-            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.Conflict, "settings")),
-                Is.EqualTo((SettingsStrings.SettingsSync_Status_Failed, true)));
-            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.ServerError)),
-                Is.EqualTo((SettingsStrings.SettingsSync_Status_Failed, true)));
+                Describe(new(SettingsSyncStatusKind.Idle)),
+                Is.EqualTo((SettingsStrings.SettingsSync_NeverSynced, false))
+            );
             Assert.That(
-                Describe(new(SettingsSyncStatusKind.Stopped, synced, StopReason: SettingsSyncStopReason.CloudDataDeleted)),
-                Is.EqualTo((SettingsStrings.SettingsSync_Status_CloudDataDeleted, true)));
+                Describe(new(SettingsSyncStatusKind.Syncing, synced)),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_Syncing, false))
+            );
             Assert.That(
-                Describe(new(SettingsSyncStatusKind.Stopped, synced, StopReason: SettingsSyncStopReason.EnvironmentRemoved)),
-                Is.EqualTo((SettingsStrings.SettingsSync_Status_EnvironmentRemoved, true)));
+                Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.Offline)),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_Offline, true))
+            );
+            Assert.That(
+                Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.TooLarge, "color-palettes")),
+                Is.EqualTo(
+                    (string.Format(SettingsStrings.SettingsSync_Status_TooLarge, SettingsStrings.ColorPalette), true)
+                )
+            );
+            Assert.That(
+                Describe(
+                    new(
+                        SettingsSyncStatusKind.Error,
+                        synced,
+                        SettingsSyncErrorKind.DocumentLimitReached,
+                        "color-palettes"
+                    )
+                ),
+                Is.EqualTo(
+                    (
+                        string.Format(SettingsStrings.SettingsSync_Status_DocumentLimit, SettingsStrings.ColorPalette),
+                        true
+                    )
+                )
+            );
+            Assert.That(
+                Describe(
+                    new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.UnsupportedSchema, "settings")
+                ),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_UnsupportedSchema, true))
+            );
+            Assert.That(
+                Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.Conflict, "settings")),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_Failed, true))
+            );
+            Assert.That(
+                Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.ServerError)),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_Failed, true))
+            );
+            Assert.That(
+                Describe(
+                    new(SettingsSyncStatusKind.Stopped, synced, StopReason: SettingsSyncStopReason.CloudDataDeleted)
+                ),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_CloudDataDeleted, true))
+            );
+            Assert.That(
+                Describe(
+                    new(SettingsSyncStatusKind.Stopped, synced, StopReason: SettingsSyncStopReason.EnvironmentRemoved)
+                ),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_EnvironmentRemoved, true))
+            );
         }
 
         static (string, bool) Describe(SettingsSyncStatus status) => SettingsSyncSectionViewModel.Describe(status);
@@ -591,14 +674,17 @@ public sealed partial class SettingsSyncSectionTests
         await CaptureAsync(host, "signed-out-sync-paused");
 
         // The texts on screen that the section could show while signed out.
-        string?[] SyncTexts()
-            =>
+        string?[] SyncTexts() =>
             [
-                .. host.Page.GetVisualDescendants().OfType<TextBlock>()
+                .. host
+                    .Page.GetVisualDescendants()
+                    .OfType<TextBlock>()
                     .Where(text => text.IsEffectivelyVisible)
                     .Select(text => text.Text)
-                    .Where(text => text == SettingsStrings.SettingsSync_SignInRequired
-                                   || text == SettingsStrings.SettingsSync_Status_SignedOut)
+                    .Where(text =>
+                        text == SettingsStrings.SettingsSync_SignInRequired
+                        || text == SettingsStrings.SettingsSync_Status_SignedOut
+                    ),
             ];
     }
 
@@ -667,12 +753,17 @@ public sealed partial class SettingsSyncSectionTests
         FAMenuFlyoutItem[] items = MenuItems(host);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(items.Select(item => item.Text), Is.EqualTo(new[]
-            {
-                SettingsStrings.SettingsSync_UseCloud,
-                SettingsStrings.SettingsSync_ReplaceCloud,
-                SettingsStrings.SettingsSync_ChoiceNote,
-            }));
+            Assert.That(
+                items.Select(item => item.Text),
+                Is.EqualTo(
+                    new[]
+                    {
+                        SettingsStrings.SettingsSync_UseCloud,
+                        SettingsStrings.SettingsSync_ReplaceCloud,
+                        SettingsStrings.SettingsSync_ChoiceNote,
+                    }
+                )
+            );
             Assert.That(items.Select(item => item.IsEnabled), Is.EqualTo(new[] { true, true, false }));
             Assert.That(host.Sync.State.Value, Is.EqualTo(State.Off));
         }
@@ -708,8 +799,10 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(host.StatusLine.Text, Is.EqualTo(LastSynced(_time.GetUtcNow())));
             AssertStatusColor(host, "TextFillColorSecondaryBrush");
             Assert.That(host.Item.IsExpanded, Is.True);
-            Assert.That(boxes.Select(box => (box.Content, box.IsChecked)),
-                Is.EqualTo(new (object?, bool?)[] { (Strings.Settings, true), (SettingsStrings.Keymap, true) }));
+            Assert.That(
+                boxes.Select(box => (box.Content, box.IsChecked)),
+                Is.EqualTo(new (object?, bool?)[] { (Strings.Settings, true), (SettingsStrings.Keymap, true) })
+            );
             Assert.That(host.Sync.Environments.Select(row => row.Name.Value), Is.EqualTo(new[] { "MacBook", "PC-1" }));
         }
 
@@ -761,14 +854,17 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(
                 host.Section.GetVisualDescendants().OfType<CheckBox>().Select(box => (box.Content, box.IsChecked)),
-                Is.EqualTo(new (object?, bool?)[]
-                {
-                    (Strings.Settings, true),
-                    (SettingsStrings.Keymap, true),
-                    (SettingsStrings.ColorPalette, true),
-                    (SettingsStrings.SettingsSync_PinnedItems, true),
-                    (Strings.WebBrowser, true),
-                }));
+                Is.EqualTo(
+                    new (object?, bool?)[]
+                    {
+                        (Strings.Settings, true),
+                        (SettingsStrings.Keymap, true),
+                        (SettingsStrings.ColorPalette, true),
+                        (SettingsStrings.SettingsSync_PinnedItems, true),
+                        (Strings.WebBrowser, true),
+                    }
+                )
+            );
             Assert.That(_server.Read(Account, PickerPins), Is.Not.Null);
             Assert.That(_server.Read(Account, Browser), Is.Not.Null);
         }
@@ -784,8 +880,10 @@ public sealed partial class SettingsSyncSectionTests
         SettingsSyncTestEnvironment environment = LaunchWithTheAppsDocuments("PC-1");
         string[] older = [Settings, Keymap, SettingsSyncColorPalettesDocument.DocumentName];
         await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud, older);
-        Assert.That(environment.Store.Locked(environment.Store.ReadState).Documents.Keys,
-            Has.None.EqualTo(PickerPins).And.None.EqualTo(Browser));
+        Assert.That(
+            environment.Store.Locked(environment.Store.ReadState).Documents.Keys,
+            Has.None.EqualTo(PickerPins).And.None.EqualTo(Browser)
+        );
         await using PageHost host = await ShowPageAsync(environment);
 
         CheckBox[] boxes = host.Section.GetVisualDescendants().OfType<CheckBox>().ToArray();
@@ -793,8 +891,10 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(boxes.Select(box => box.IsChecked), Is.EqualTo(new bool?[] { true, true, true, false, false }));
-            Assert.That((pinnedItems.Content, boxes[4].Content),
-                Is.EqualTo(((object?)SettingsStrings.SettingsSync_PinnedItems, (object?)Strings.WebBrowser)));
+            Assert.That(
+                (pinnedItems.Content, boxes[4].Content),
+                Is.EqualTo(((object?)SettingsStrings.SettingsSync_PinnedItems, (object?)Strings.WebBrowser))
+            );
             Assert.That(host.Sync.State.Value, Is.EqualTo(State.On));
             Assert.That(_server.Read(Account, PickerPins), Is.Null);
         }
@@ -823,22 +923,30 @@ public sealed partial class SettingsSyncSectionTests
     [AvaloniaTest]
     public async Task Page_shows_the_dock_layouts_and_the_output_presets_as_categories()
     {
-        SettingsSyncTestEnvironment environment = Launch("PC-1", additionalDocuments:
-        [
-            new SettingsSyncDockLayoutsDocument(DockLayoutPresetTests.NewService()),
-            new SettingsSyncOutputPresetsDocument(SettingsSyncOutputPresetsTests.NewFileStore()),
-        ]);
+        SettingsSyncTestEnvironment environment = Launch(
+            "PC-1",
+            additionalDocuments:
+            [
+                new SettingsSyncDockLayoutsDocument(DockLayoutPresetTests.NewService()),
+                new SettingsSyncOutputPresetsDocument(SettingsSyncOutputPresetsTests.NewFileStore()),
+            ]
+        );
         await environment.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud, [Settings, Keymap]);
         await using PageHost host = await ShowPageAsync(environment);
 
         CheckBox[] boxes = host.Section.GetVisualDescendants().OfType<CheckBox>().ToArray();
-        Assert.That(boxes.Select(box => (box.Content, box.IsChecked)), Is.EqualTo(new (object?, bool?)[]
-        {
-            (Strings.Settings, true),
-            (SettingsStrings.Keymap, true),
-            (SettingsStrings.SettingsSync_Category_DockLayouts, false),
-            (SettingsStrings.SettingsSync_Category_OutputPresets, false),
-        }));
+        Assert.That(
+            boxes.Select(box => (box.Content, box.IsChecked)),
+            Is.EqualTo(
+                new (object?, bool?)[]
+                {
+                    (Strings.Settings, true),
+                    (SettingsStrings.Keymap, true),
+                    (SettingsStrings.SettingsSync_Category_DockLayouts, false),
+                    (SettingsStrings.SettingsSync_Category_OutputPresets, false),
+                }
+            )
+        );
         await CaptureAsync(host, "on-layout-and-preset-categories-off");
 
         Click(host, boxes[2]);
@@ -849,10 +957,18 @@ public sealed partial class SettingsSyncSectionTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(environment.Status.EnabledDocuments, Is.EqualTo(new[]
-            {
-                Settings, Keymap, SettingsSyncDockLayoutsDocument.DocumentName, SettingsSyncOutputPresetsDocument.DocumentName,
-            }));
+            Assert.That(
+                environment.Status.EnabledDocuments,
+                Is.EqualTo(
+                    new[]
+                    {
+                        Settings,
+                        Keymap,
+                        SettingsSyncDockLayoutsDocument.DocumentName,
+                        SettingsSyncOutputPresetsDocument.DocumentName,
+                    }
+                )
+            );
             Assert.That(_server.Read(Account, SettingsSyncDockLayoutsDocument.DocumentName), Is.Not.Null);
             Assert.That(_server.Read(Account, SettingsSyncOutputPresetsDocument.DocumentName), Is.Not.Null);
         }
@@ -884,7 +1000,10 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(second.Service.EnvironmentName, Is.EqualTo("Studio"));
-            Assert.That(host.Section.GetVisualDescendants().OfType<TextBox>().Where(text => text.IsEffectivelyVisible), Is.Empty);
+            Assert.That(
+                host.Section.GetVisualDescendants().OfType<TextBox>().Where(text => text.IsEffectivelyVisible),
+                Is.Empty
+            );
         }
 
         // The row is laid out for the new name, as a page opened now lays it out: the mark follows the name, and does
@@ -901,9 +1020,12 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(host.Sync.Environments[1].IsConfirmingRemoval.Value, Is.True);
             Assert.That(
-                host.Section.GetVisualDescendants().OfType<TextBlock>()
-                    .Where(text => text.IsEffectivelyVisible).Select(text => text.Text),
-                Does.Contain(SettingsStrings.SettingsSync_RemoveEnvironment_Confirm));
+                host.Section.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Where(text => text.IsEffectivelyVisible)
+                    .Select(text => text.Text),
+                Does.Contain(SettingsStrings.SettingsSync_RemoveEnvironment_Confirm)
+            );
             Assert.That(CloudEnvironments().ContainsKey(first.Id), Is.True);
         }
 
@@ -927,7 +1049,8 @@ public sealed partial class SettingsSyncSectionTests
         FAMenuFlyoutItem[] items = MenuItems(host);
         Assert.That(
             items.Select(item => item.Text).Take(2),
-            Is.EqualTo(new[] { SettingsStrings.SettingsSync_TurnOff, SettingsStrings.SettingsSync_DeleteCloudData }));
+            Is.EqualTo(new[] { SettingsStrings.SettingsSync_TurnOff, SettingsStrings.SettingsSync_DeleteCloudData })
+        );
         await CaptureAsync(host, "on-more-menu");
 
         Click(host, items[1]);
@@ -986,8 +1109,10 @@ public sealed partial class SettingsSyncSectionTests
         string tooLarge = string.Format(SettingsStrings.SettingsSync_Status_TooLarge, Strings.Settings);
         await WaitUntilAsync(() => host.StatusLine.Text == tooLarge);
         HeadlessTestHelpers.Render(3);
-        Assert.That(host.Section.GetVisualDescendants().OfType<CheckBox>().Select(box => box.IsChecked),
-            Is.EqualTo(new bool?[] { false, true }));
+        Assert.That(
+            host.Section.GetVisualDescendants().OfType<CheckBox>().Select(box => box.IsChecked),
+            Is.EqualTo(new bool?[] { false, true })
+        );
         await CaptureAsync(host, "on-error-too-large");
     }
 
@@ -1013,7 +1138,8 @@ public sealed partial class SettingsSyncSectionTests
 
         Click(host, syncNow);
         await WaitUntilAsync(() =>
-            arrived.Task.IsCompleted && host.StatusLine.Text == SettingsStrings.SettingsSync_Status_Syncing);
+            arrived.Task.IsCompleted && host.StatusLine.Text == SettingsStrings.SettingsSync_Status_Syncing
+        );
         HeadlessTestHelpers.Render(3);
         host.Window.MouseDown(onButton, MouseButton.Left);
         host.Window.MouseUp(onButton, MouseButton.Left);
@@ -1023,7 +1149,10 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(host.Sync.IsBusy.Value, Is.True);
             Assert.That(syncNow.IsEffectivelyEnabled, Is.False);
-            Assert.That(host.Section.GetVisualDescendants().OfType<CheckBox>().Select(box => box.IsEffectivelyEnabled), Is.All.False);
+            Assert.That(
+                host.Section.GetVisualDescendants().OfType<CheckBox>().Select(box => box.IsEffectivelyEnabled),
+                Is.All.False
+            );
             Assert.That(host.Item.IsExpanded, Is.True, "A press on a waiting button folded the details.");
         }
 
@@ -1045,8 +1174,9 @@ public sealed partial class SettingsSyncSectionTests
         Click(host, host.Named("SyncNowButton"));
         await WaitUntilAsync(() => host.Sync.State.Value == State.Stopped);
         // The folded details fade out before they hide.
-        await WaitUntilAsync(()
-            => !host.Section.GetVisualDescendants().OfType<CheckBox>().Any(box => box.IsEffectivelyVisible));
+        await WaitUntilAsync(() =>
+            !host.Section.GetVisualDescendants().OfType<CheckBox>().Any(box => box.IsEffectivelyVisible)
+        );
         HeadlessTestHelpers.Render(3);
 
         using (Assert.EnterMultipleScope())
@@ -1056,7 +1186,10 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(host.Named("TurnOnButton").IsEffectivelyVisible, Is.True);
             Assert.That(host.Named("SyncNowButton").IsEffectivelyVisible, Is.False);
             Assert.That(host.Named("MoreButton").IsEffectivelyVisible, Is.True);
-            Assert.That(host.Section.GetVisualDescendants().OfType<CheckBox>().Where(box => box.IsEffectivelyVisible), Is.Empty);
+            Assert.That(
+                host.Section.GetVisualDescendants().OfType<CheckBox>().Where(box => box.IsEffectivelyVisible),
+                Is.Empty
+            );
         }
 
         await CaptureAsync(host, "stopped");
@@ -1088,17 +1221,32 @@ public sealed partial class SettingsSyncSectionTests
 
     // Templates the server does not take stay in this environment while sync itself works (#5193). The status line
     // then counts them under the time of the last sync, as a caution.
-    [TestCase("",
+    [TestCase(
+        "",
         "Templates too large to sync, kept only in this environment: 2",
-        "Templates the cloud has no room for, kept only in this environment: 3")]
-    [TestCase("ja", "大きすぎて同期できず、この環境だけにあるテンプレート: 2 件", "クラウドに空きがなく、この環境だけにあるテンプレート: 3 件")]
-    [TestCase("es",
+        "Templates the cloud has no room for, kept only in this environment: 3"
+    )]
+    [TestCase(
+        "ja",
+        "大きすぎて同期できず、この環境だけにあるテンプレート: 2 件",
+        "クラウドに空きがなく、この環境だけにあるテンプレート: 3 件"
+    )]
+    [TestCase(
+        "es",
         "Plantillas demasiado grandes para sincronizarse, solo en este entorno: 2",
-        "Plantillas sin sitio en la nube, solo en este entorno: 3")]
-    [TestCase("ko-KR", "너무 커서 동기화되지 않고 이 환경에만 있는 템플릿: 2개", "클라우드에 자리가 없어 이 환경에만 있는 템플릿: 3개")]
+        "Plantillas sin sitio en la nube, solo en este entorno: 3"
+    )]
+    [TestCase(
+        "ko-KR",
+        "너무 커서 동기화되지 않고 이 환경에만 있는 템플릿: 2개",
+        "클라우드에 자리가 없어 이 환경에만 있는 템플릿: 3개"
+    )]
     [TestCase("zh-CN", "因过大无法同步、仅保留在此环境中的模板：2 个", "因云端没有空间、仅保留在此环境中的模板：3 个")]
     public void The_status_line_counts_the_templates_that_stayed_here_in_every_language(
-        string culture, string tooLarge, string overLimit)
+        string culture,
+        string tooLarge,
+        string overLimit
+    )
     {
         var synced = new DateTimeOffset(2026, 12, 1, 3, 4, 0, TimeSpan.Zero);
         CultureInfo previous = CultureInfo.CurrentUICulture;
@@ -1107,12 +1255,18 @@ public sealed partial class SettingsSyncSectionTests
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(Describe(new SettingsSyncPartsLeftLocal("templates", 2, 3)),
-                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), tooLarge, overLimit), true)));
-                Assert.That(Describe(new SettingsSyncPartsLeftLocal("templates", 2, 0)),
-                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), tooLarge), true)));
-                Assert.That(Describe(new SettingsSyncPartsLeftLocal("templates", 0, 3)),
-                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), overLimit), true)));
+                Assert.That(
+                    Describe(new SettingsSyncPartsLeftLocal("templates", 2, 3)),
+                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), tooLarge, overLimit), true))
+                );
+                Assert.That(
+                    Describe(new SettingsSyncPartsLeftLocal("templates", 2, 0)),
+                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), tooLarge), true))
+                );
+                Assert.That(
+                    Describe(new SettingsSyncPartsLeftLocal("templates", 0, 3)),
+                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), overLimit), true))
+                );
                 Assert.That(Describe(null), Is.EqualTo((LastSynced(synced), false)));
             }
         }
@@ -1121,8 +1275,10 @@ public sealed partial class SettingsSyncSectionTests
             CultureInfo.CurrentUICulture = previous;
         }
 
-        (string, bool) Describe(SettingsSyncPartsLeftLocal? left)
-            => SettingsSyncSectionViewModel.Describe(new SettingsSyncStatus(SettingsSyncStatusKind.Idle, synced) { PartsLeftLocal = left });
+        (string, bool) Describe(SettingsSyncPartsLeftLocal? left) =>
+            SettingsSyncSectionViewModel.Describe(
+                new SettingsSyncStatus(SettingsSyncStatusKind.Idle, synced) { PartsLeftLocal = left }
+            );
     }
 
     // The templates (#5193) on a home where sync was already on: the category is listed last and off. One click turns it
@@ -1136,10 +1292,15 @@ public sealed partial class SettingsSyncSectionTests
         Directory.CreateDirectory(objects);
         File.WriteAllText(Path.Combine(objects, "Title.json"), ObjectTemplate("a"));
         File.WriteAllText(Path.Combine(objects, "Huge.json"), ObjectTemplate(new string('n', 300 * 1024)));
-        var environment = new SettingsSyncTestEnvironment(_server, _time, "PC-1", additionalDocuments:
-        [
-            new SettingsSyncTemplatesDocument(objects, Path.Combine(files, "nodeTemplates"), watch: false),
-        ]);
+        var environment = new SettingsSyncTestEnvironment(
+            _server,
+            _time,
+            "PC-1",
+            additionalDocuments:
+            [
+                new SettingsSyncTemplatesDocument(objects, Path.Combine(files, "nodeTemplates"), watch: false),
+            ]
+        );
         _disposables.Add(environment);
         await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud, [Settings, Keymap]);
         await using PageHost host = await ShowPageAsync(environment);
@@ -1148,10 +1309,17 @@ public sealed partial class SettingsSyncSectionTests
         CheckBox templates = boxes[^1];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(boxes.Select(box => (box.Content, box.IsChecked)), Is.EqualTo(new (object?, bool?)[]
-            {
-                (Strings.Settings, true), (SettingsStrings.Keymap, true), (Strings.Templates, false),
-            }));
+            Assert.That(
+                boxes.Select(box => (box.Content, box.IsChecked)),
+                Is.EqualTo(
+                    new (object?, bool?)[]
+                    {
+                        (Strings.Settings, true),
+                        (SettingsStrings.Keymap, true),
+                        (Strings.Templates, false),
+                    }
+                )
+            );
             Assert.That(host.StatusLine.Text, Is.EqualTo(LastSynced(_time.GetUtcNow())));
             Assert.That(_server.Read(Account, SettingsSyncTemplatesDocument.DocumentName), Is.Null);
         }
@@ -1162,38 +1330,47 @@ public sealed partial class SettingsSyncSectionTests
         string status = string.Join(
             Environment.NewLine,
             LastSynced(_time.GetUtcNow()),
-            string.Format(SettingsStrings.SettingsSync_Status_PartsTooLarge, Strings.Templates, 1));
+            string.Format(SettingsStrings.SettingsSync_Status_PartsTooLarge, Strings.Templates, 1)
+        );
         await WaitUntilAsync(() => templates.IsChecked == true && host.StatusLine.Text == status);
         HeadlessTestHelpers.Render(3);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Menus(host), Is.Empty);
-            Assert.That(environment.Status.EnabledDocuments,
-                Is.EqualTo(new[] { Settings, Keymap, SettingsSyncTemplatesDocument.DocumentName }));
             Assert.That(
-                _server.Read(Account, SettingsSyncTemplatesDocument.DocumentName)![SettingsSyncTemplatesDocument.EntriesProperty]!
-                    .AsObject().Select(entry => entry.Value!["name"]!.GetValue<string>()),
-                Is.EqualTo(new[] { "Title" }));
+                environment.Status.EnabledDocuments,
+                Is.EqualTo(new[] { Settings, Keymap, SettingsSyncTemplatesDocument.DocumentName })
+            );
+            Assert.That(
+                _server.Read(Account, SettingsSyncTemplatesDocument.DocumentName)![
+                    SettingsSyncTemplatesDocument.EntriesProperty
+                ]!
+                    .AsObject()
+                    .Select(entry => entry.Value!["name"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "Title" })
+            );
             AssertStatusColor(host, "SystemFillColorCautionBrush");
         }
 
         await CaptureAsync(host, "on-templates-left-here");
 
-        static string ObjectTemplate(string note)
-            => $$"""
-                {
-                  "Id": "{{Guid.NewGuid()}}",
-                  "BaseType": "[Beutl.Engine]Beutl.Graphics.Effects:FilterEffect",
-                  "ActualType": "[Beutl.Engine]Beutl.Graphics.Effects:Blur",
-                  "Json": { "Sigma": 1.0, "Note": "{{note}}" },
-                  "CategoryFormat": "Effect"
-                }
-                """;
+        static string ObjectTemplate(string note) => $$"""
+            {
+              "Id": "{{Guid.NewGuid()}}",
+              "BaseType": "[Beutl.Engine]Beutl.Graphics.Effects:FilterEffect",
+              "ActualType": "[Beutl.Engine]Beutl.Graphics.Effects:Blur",
+              "Json": { "Sigma": 1.0, "Note": "{{note}}" },
+              "CategoryFormat": "Effect"
+            }
+            """;
     }
 
     private SettingsSyncTestEnvironment Launch(
-        string machineName, OSPlatform? platform = null, IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
+        string machineName,
+        OSPlatform? platform = null,
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null
+    )
     {
         var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, platform, additionalDocuments);
         _disposables.Add(environment);
@@ -1205,12 +1382,17 @@ public sealed partial class SettingsSyncSectionTests
     {
         string files = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-documents-{Guid.NewGuid():N}");
         var preferences = new DefaultPreferences(Path.Combine(files, "preferences.json"));
-        var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, additionalDocuments:
-        [
-            new SettingsSyncColorPalettesDocument(new ColorPaletteService(preferences)),
-            new SettingsSyncPickerPinsDocument(preferences),
-            new SettingsSyncBrowserDocument(new BrowserProfile(Path.Combine(files, "browser", "profile.json"))),
-        ]);
+        var environment = new SettingsSyncTestEnvironment(
+            _server,
+            _time,
+            machineName,
+            additionalDocuments:
+            [
+                new SettingsSyncColorPalettesDocument(new ColorPaletteService(preferences)),
+                new SettingsSyncPickerPinsDocument(preferences),
+                new SettingsSyncBrowserDocument(new BrowserProfile(Path.Combine(files, "browser", "profile.json"))),
+            ]
+        );
         _disposables.Add(environment);
         return environment;
     }
@@ -1224,17 +1406,17 @@ public sealed partial class SettingsSyncSectionTests
 
     private JsonObject CloudEnvironments() => _server.Read(Account, Environments)!["environments"]!.AsObject();
 
-    private static string LastSynced(DateTimeOffset time)
-        => string.Format(SettingsStrings.SettingsSync_LastSynced, SettingsSyncSectionViewModel.FormatTime(time));
+    private static string LastSynced(DateTimeOffset time) =>
+        string.Format(SettingsStrings.SettingsSync_LastSynced, SettingsSyncSectionViewModel.FormatTime(time));
 
-    private static Task WaitUntilAsync(Func<bool> condition)
-        => HeadlessTestHelpers.WaitUntilAsync(condition, TimeSpan.FromSeconds(10));
+    private static Task WaitUntilAsync(Func<bool> condition) =>
+        HeadlessTestHelpers.WaitUntilAsync(condition, TimeSpan.FromSeconds(10));
 
-    private static FAMenuFlyoutPresenter[] Menus(PageHost host)
-        => [.. host.Window.GetVisualDescendants().OfType<FAMenuFlyoutPresenter>()];
+    private static FAMenuFlyoutPresenter[] Menus(PageHost host) =>
+        [.. host.Window.GetVisualDescendants().OfType<FAMenuFlyoutPresenter>()];
 
-    private static FAMenuFlyoutItem[] MenuItems(PageHost host)
-        => [.. Menus(host).Single().GetVisualDescendants().OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible)];
+    private static FAMenuFlyoutItem[] MenuItems(PageHost host) =>
+        [.. Menus(host).Single().GetVisualDescendants().OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible)];
 
     // A real click, once the window answers hit tests there. Repeated clicks on one control move a little: two presses
     // at one point in quick succession count as a double click.
@@ -1247,17 +1429,28 @@ public sealed partial class SettingsSyncSectionTests
     }
 
     // Where the "This environment" mark of the first row starts, in the window.
-    private static double MarkLeft(PageHost host)
-        => host.Section.GetVisualDescendants().OfType<TextBlock>()
+    private static double MarkLeft(PageHost host) =>
+        host
+            .Section.GetVisualDescendants()
+            .OfType<TextBlock>()
             .Single(text => text.IsEffectivelyVisible && text.Text == SettingsStrings.SettingsSync_ThisEnvironment)
-            .TranslatePoint(default, host.Window)!.Value.X;
+            .TranslatePoint(default, host.Window)!
+            .Value.X;
 
     // The status line is small and gray, or in the caution color. It is a TextBlock subclass, which a selector on
     // TextBlock alone does not reach.
     private static void AssertStatusColor(PageHost host, string resource)
     {
-        Assert.That(host.Window.TryFindResource(resource, host.Window.ActualThemeVariant, out object? brush), Is.True, resource);
-        Assert.That((host.StatusLine.Foreground as ISolidColorBrush)?.Color, Is.EqualTo(((ISolidColorBrush)brush!).Color), resource);
+        Assert.That(
+            host.Window.TryFindResource(resource, host.Window.ActualThemeVariant, out object? brush),
+            Is.True,
+            resource
+        );
+        Assert.That(
+            (host.StatusLine.Foreground as ISolidColorBrush)?.Color,
+            Is.EqualTo(((ISolidColorBrush)brush!).Color),
+            resource
+        );
         Assert.That(host.StatusLine.FontSize, Is.EqualTo(12));
     }
 
@@ -1274,7 +1467,10 @@ public sealed partial class SettingsSyncSectionTests
 
     // The Account settings page over stubbed API clients, signed in unless told otherwise, with the environment's service.
     private static async Task<PageHost> ShowPageAsync(
-        SettingsSyncTestEnvironment? environment, bool signedIn = true, int height = 900)
+        SettingsSyncTestEnvironment? environment,
+        bool signedIn = true,
+        int height = 900
+    )
     {
         var api = new AccountTestSupport.ApiScope(signedIn);
         var viewModel = new AccountSettingsPageViewModel(TestShell.Notifications, api.Clients, environment?.Service);
@@ -1293,8 +1489,11 @@ public sealed partial class SettingsSyncSectionTests
     }
 
     private sealed class PageHost(
-        AccountTestSupport.ApiScope api, AccountSettingsPageViewModel viewModel, AccountSettingsPage page, Window window)
-        : IAsyncDisposable
+        AccountTestSupport.ApiScope api,
+        AccountSettingsPageViewModel viewModel,
+        AccountSettingsPage page,
+        Window window
+    ) : IAsyncDisposable
     {
         public AccountSettingsPage Page { get; } = page;
 
@@ -1312,8 +1511,11 @@ public sealed partial class SettingsSyncSectionTests
         public Button Named(string name) => Section.FindControl<Button>(name)!;
 
         // A button of an environment's row, which is in a template: the one showing.
-        public Button RowButton(string name)
-            => Section.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name && button.IsEffectivelyVisible);
+        public Button RowButton(string name) =>
+            Section
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Name == name && button.IsEffectivelyVisible);
 
         public async ValueTask DisposeAsync()
         {

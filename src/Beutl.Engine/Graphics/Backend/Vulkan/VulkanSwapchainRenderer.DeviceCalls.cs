@@ -48,7 +48,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             Result result = owner._swapchain!.AcquireNextImage(
                 owner._frameSlots[owner._currentFrame].ImageAvailableSemaphore,
                 fence,
-                out imageIndex);
+                out imageIndex
+            );
 
             if (result is Result.Success or Result.SuboptimalKhr)
                 owner._presentHistory.Acquired(fence.Handle, imageIndex);
@@ -59,8 +60,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             return result;
         }
 
-        public void RecordCommands(uint imageIndex, RenderParams renderParams)
-            => owner.RecordRenderCommands(imageIndex, renderParams);
+        public void RecordCommands(uint imageIndex, RenderParams renderParams) =>
+            owner.RecordRenderCommands(imageIndex, renderParams);
 
         public Result QueueSubmit() => owner.SubmitRenderCommands();
 

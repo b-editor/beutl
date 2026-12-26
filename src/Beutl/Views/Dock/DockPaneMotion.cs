@@ -42,26 +42,31 @@ internal sealed class DockPaneMotion
 
     // Whether the panes take their time to where the layout has them now: a pane has come, gone or changed places since the
     // last layout pass, or some are still on their way. Otherwise all of them go along with the layout at once.
-    public bool Glides
-        => CanMove && (_glides |= _splits.Exists(split => split.IsRearranged) || _places.Values.Any(place => place.IsMoving));
+    public bool Glides =>
+        CanMove
+        && (_glides |= _splits.Exists(split => split.IsRearranged) || _places.Values.Any(place => place.IsMoving));
 
     // The places of panes that have gone.
     public IEnumerable<PanePlace> Closing => _places.Values.Where(place => place.Closes);
 
-    public static DockPaneMotion? For(Visual visual)
-        => visual.FindAncestorOfType<DockControl>() is { } dock ? s_motions.GetValue(dock, static dock => new(dock)) : null;
+    public static DockPaneMotion? For(Visual visual) =>
+        visual.FindAncestorOfType<DockControl>() is { } dock
+            ? s_motions.GetValue(dock, static dock => new(dock))
+            : null;
 
     public void Attach(DockPanesControl split) => _splits.Add(split);
 
     public void Detach(DockPanesControl split)
     {
         _splits.Remove(split);
-        if (split == _pictureHost) HidePictures();
+        if (split == _pictureHost)
+            HidePictures();
     }
 
     public PanePlace? Find(IDockable model) => _places.GetValueOrDefault(model);
 
-    public bool HasOthers(PanePlace place) => _places.Values.Any(other => other != place && other.Pane is { IsSplitter: false });
+    public bool HasOthers(PanePlace place) =>
+        _places.Values.Any(other => other != place && other.Pane is { IsSplitter: false });
 
     // The dock goes along with its window at once, with all that is on its way in it.
     public void Resize(Size size)
@@ -87,7 +92,11 @@ internal sealed class DockPaneMotion
         if (!_places.TryGetValue(model, out PanePlace? place))
         {
             PaneEdges? edge = Glides ? _neighbors.FindStart(pane, goal) : null;
-            place = new PanePlace(model) { Edges = edge ?? PaneEdges.At(goal), Opens = edge is not null && !pane.IsSplitter };
+            place = new PanePlace(model)
+            {
+                Edges = edge ?? PaneEdges.At(goal),
+                Opens = edge is not null && !pane.IsSplitter,
+            };
             _places.Add(model, place);
         }
         else if (place.Closes)
@@ -116,7 +125,8 @@ internal sealed class DockPaneMotion
 
     public void Leave(PanePlace place, DockPane pane)
     {
-        if (place.Pane != pane) return;
+        if (place.Pane != pane)
+            return;
 
         place.Pane = null;
         ExpectPass();
@@ -125,7 +135,8 @@ internal sealed class DockPaneMotion
     // Something changes, or is being laid out: takes stock when the layout pass has ended.
     public void ExpectPass()
     {
-        if (_expectsPass) return;
+        if (_expectsPass)
+            return;
 
         _expectsPass = true;
         _dock.LayoutUpdated += OnLayoutUpdated;
@@ -137,13 +148,16 @@ internal sealed class DockPaneMotion
         _expectsPass = false;
         _neighbors.Update();
         // Where motion is reduced, a pane that comes in beside others only fades in.
-        bool fades = UiMotion.IsReduced(_dock) && UiMotion.CanFade(_dock)
+        bool fades =
+            UiMotion.IsReduced(_dock)
+            && UiMotion.CanFade(_dock)
             && _places.Values.Any(place => place is { IsSettled: true, Pane: not null });
         foreach (PanePlace place in _places.Values.ToArray())
         {
             if (place.Pane is { } pane)
             {
-                if (fades && !place.IsSettled && !pane.IsSplitter) UiMotion.FadeIn(pane, UiMotion.Normal);
+                if (fades && !place.IsSettled && !pane.IsSplitter)
+                    UiMotion.FadeIn(pane, UiMotion.Normal);
 
                 // It got another tab after its last one had gone.
                 place.Keep(null);
@@ -172,7 +186,8 @@ internal sealed class DockPaneMotion
             bool isThere = place.Step(elapsed);
             place.Pane?.InvalidateMeasure();
             // One whose control has only just gone waits for the layout pass.
-            if (isThere && place.Closes) Remove(place);
+            if (isThere && place.Closes)
+                Remove(place);
         }
 
         _pictures.InvalidateVisual();

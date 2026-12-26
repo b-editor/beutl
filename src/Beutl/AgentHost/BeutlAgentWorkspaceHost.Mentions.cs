@@ -9,11 +9,16 @@ internal sealed partial class BeutlAgentWorkspaceHost
 {
     private static readonly HashSet<string> s_ignoredAssetDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
-        "bin", "obj", "node_modules"
+        "bin",
+        "obj",
+        "node_modules",
     };
 
     public async Task<IReadOnlyList<AgentMentionCandidate>> GetMentionCandidatesAsync(
-        IEditorContext editor, string projectPath, CancellationToken cancellationToken)
+        IEditorContext editor,
+        string projectPath,
+        CancellationToken cancellationToken
+    )
     {
         var edit = (EditViewModel)editor;
         EnsureEditorAvailable(edit);
@@ -30,20 +35,35 @@ internal sealed partial class BeutlAgentWorkspaceHost
             var size = scene.FrameSize.Value;
             double fps = scene.FrameRate.Value.ToDouble();
             double duration = scene.Duration.Value.ToSeconds();
-            string contextDetail = FormattableString.Invariant($"{size.Width} × {size.Height} · {fps:R} fps · {duration:R} s");
-            string displayDetail = string.Format(AgentStrings.MentionSceneDetail, size.Width, size.Height, fps, duration);
+            string contextDetail = FormattableString.Invariant(
+                $"{size.Width} × {size.Height} · {fps:R} fps · {duration:R} s"
+            );
+            string displayDetail = string.Format(
+                AgentStrings.MentionSceneDetail,
+                size.Width,
+                size.Height,
+                fps,
+                duration
+            );
             candidates.Add(new(new(AgentContextMentionKind.Scene, name, id, path, contextDetail), displayDetail));
         }
 
         foreach (var element in activeScene.Children)
         {
             var range = element.Range;
-            string displayDetail = string.Format(AgentStrings.MentionElementDetail,
-                range.Start.ToSeconds(), range.End.ToSeconds(), element.ZIndex.Value);
+            string displayDetail = string.Format(
+                AgentStrings.MentionElementDetail,
+                range.Start.ToSeconds(),
+                range.End.ToSeconds(),
+                element.ZIndex.Value
+            );
             candidates.Add(new(AgentComposerLauncher.CreateElementMention(element), displayDetail));
         }
 
-        var files = await Task.Run(() => DiscoverAssetMentions(Path.GetDirectoryName(projectPath), cancellationToken), cancellationToken);
+        var files = await Task.Run(
+            () => DiscoverAssetMentions(Path.GetDirectoryName(projectPath), cancellationToken),
+            cancellationToken
+        );
         candidates.AddRange(files);
         return candidates;
     }
@@ -59,7 +79,7 @@ internal sealed partial class BeutlAgentWorkspaceHost
         var options = new EnumerationOptions
         {
             AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
-            IgnoreInaccessible = true
+            IgnoreInaccessible = true,
         };
         var directories = new Queue<DirectoryInfo>();
         directories.Enqueue(new DirectoryInfo(root));
@@ -87,9 +107,14 @@ internal sealed partial class BeutlAgentWorkspaceHost
                         continue;
                     }
 
-                    string relativePath = Path.GetRelativePath(root, entry.FullName).Replace(Path.DirectorySeparatorChar, '/');
-                    candidates.Add(new(new(AgentContextMentionKind.File, entry.Name, Path: entry.FullName,
-                        Detail: relativePath), relativePath));
+                    string relativePath = Path.GetRelativePath(root, entry.FullName)
+                        .Replace(Path.DirectorySeparatorChar, '/');
+                    candidates.Add(
+                        new(
+                            new(AgentContextMentionKind.File, entry.Name, Path: entry.FullName, Detail: relativePath),
+                            relativePath
+                        )
+                    );
                     if (candidates.Count == maxFiles)
                         return candidates;
                 }

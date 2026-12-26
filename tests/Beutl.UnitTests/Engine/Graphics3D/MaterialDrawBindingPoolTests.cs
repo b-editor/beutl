@@ -17,7 +17,11 @@ public sealed class MaterialDrawBindingPoolTests
         MaterialDrawBindings second = Draw(pool);
         MaterialDrawBindings third = Draw(pool);
 
-        Assert.That(new[] { first, second, third }, Is.Unique, "each draw still pending on the device needs its own bindings");
+        Assert.That(
+            new[] { first, second, third },
+            Is.Unique,
+            "each draw still pending on the device needs its own bindings"
+        );
 
         queue.CompleteAll();
         MaterialDrawBindings reused = Draw(pool);
@@ -158,9 +162,11 @@ public sealed class MaterialDrawBindingPoolTests
     public void Create_OnAContextWithoutADeferredReleaseQueue_DisposesRetiredBindingsInsteadOfReusingThem()
     {
         var context = new Mock<IGraphicsContext>();
-        context.Setup(static c => c.CreateBuffer(It.IsAny<ulong>(), It.IsAny<BufferUsage>(), It.IsAny<MemoryProperty>()))
+        context
+            .Setup(static c => c.CreateBuffer(It.IsAny<ulong>(), It.IsAny<BufferUsage>(), It.IsAny<MemoryProperty>()))
             .Returns(static () => Mock.Of<IBuffer>());
-        context.Setup(static c => c.CreateDescriptorSet(It.IsAny<IPipeline3D>(), It.IsAny<DescriptorPoolSize[]>()))
+        context
+            .Setup(static c => c.CreateDescriptorSet(It.IsAny<IPipeline3D>(), It.IsAny<DescriptorPoolSize[]>()))
             .Returns(static () => Mock.Of<IDescriptorSet>());
         using var pool = MaterialDrawBindingPool.Create<TestUniforms>(context.Object, Mock.Of<IPipeline3D>(), 1);
 
@@ -173,18 +179,22 @@ public sealed class MaterialDrawBindingPoolTests
             AssertDisposed(first, Times.Once());
             Mock.Get(first.Descriptors).Verify(descriptors => descriptors.UpdateBuffer(0, first.Buffer), Times.Once());
             context.Verify(
-                static c => c.CreateBuffer(
-                    (ulong)System.Runtime.InteropServices.Marshal.SizeOf<TestUniforms>(),
-                    BufferUsage.UniformBuffer,
-                    It.IsAny<MemoryProperty>()),
-                Times.Exactly(2));
+                static c =>
+                    c.CreateBuffer(
+                        (ulong)System.Runtime.InteropServices.Marshal.SizeOf<TestUniforms>(),
+                        BufferUsage.UniformBuffer,
+                        It.IsAny<MemoryProperty>()
+                    ),
+                Times.Exactly(2)
+            );
         }
     }
 
-    private static MaterialDrawBindingPool CreatePool(DeferredWorkQueue? queue)
-        => new(
+    private static MaterialDrawBindingPool CreatePool(DeferredWorkQueue? queue) =>
+        new(
             static () => new MaterialDrawBindings(Mock.Of<IBuffer>(), Mock.Of<IDescriptorSet>()),
-            queue is null ? null : queue.Defer);
+            queue is null ? null : queue.Defer
+        );
 
     private static MaterialDrawBindings Draw(MaterialDrawBindingPool pool)
     {

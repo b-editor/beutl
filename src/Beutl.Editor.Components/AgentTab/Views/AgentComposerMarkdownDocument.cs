@@ -27,8 +27,10 @@ internal enum AgentComposerStyle : ushort
     InlineCode = 1 << 3,
     Link = 1 << 4,
     CodeBlock = 1 << 5,
+
     // Text that the renderer does not show, such as link reference definitions and table pipes.
     Muted = 1 << 6,
+
     // Raw table source, shown in a fixed-pitch font while the table is being edited.
     TableSource = 1 << 7,
 }
@@ -37,26 +39,36 @@ internal enum AgentComposerMarkerKind : byte
 {
     // Emphasis, link and autolink delimiters, link destinations and escapes: hidden without width.
     Inline,
+
     // Backticks around inline code: hidden as a thin gap that pads the code background.
     CodeDelimiter,
+
     // ATX heading prefixes, closing sequences and setext underlines: hidden without width.
     Heading,
+
     // An unordered list marker with the indentation before it, drawn as a bullet in a list column, or as
     // nothing when a task box takes the bullet's place.
     Bullet,
+
     // An ordered list marker with the indentation before it, drawn as the number the renderer shows.
     Number,
+
     // A task list box, drawn as a check box in the space the box takes, or in its bullet's column when it
     // opens an unordered list item.
     Task,
+
     // A block quote marker, kept as a gap that the decoration layer draws the quote bar in.
     Quote,
+
     // The opening fence of a code block, drawn as the block's language label.
     FenceOpen,
+
     // The closing fence of a code block: hidden without width.
     FenceClose,
+
     // A thematic break: hidden without width while the decoration layer draws the rule.
     ThematicBreak,
+
     // A whole pipe table, drawn as a grid.
     Table,
 }
@@ -137,7 +149,8 @@ internal sealed record AgentComposerTableRow(bool IsHeader, IReadOnlyList<AgentC
 
 internal sealed record AgentComposerTable(
     IReadOnlyList<AgentComposerTableRow> Rows,
-    IReadOnlyList<AgentComposerColumnAlignment> Columns);
+    IReadOnlyList<AgentComposerColumnAlignment> Columns
+);
 
 // The lines of a fenced code block, for syntax highlighting. Each line is a start and a length.
 internal sealed record AgentComposerCodeSection(string Language, IReadOnlyList<(int Start, int Length)> Lines);
@@ -158,7 +171,8 @@ internal sealed class AgentComposerMarkdownDocument
         IReadOnlyList<AgentComposerMarker> markers,
         IReadOnlyList<AgentComposerBlock> blocks,
         IReadOnlyList<AgentComposerCodeSection> codeSections,
-        IReadOnlyDictionary<int, int> hangingContentStarts)
+        IReadOnlyDictionary<int, int> hangingContentStarts
+    )
     {
         Text = text;
         Styles = styles;
@@ -202,8 +216,13 @@ internal sealed class AgentComposerMarkdownDocument
         int probes = 0;
         foreach (MarkerOnlyLine line in FindMarkerOnlyLines(text))
         {
-            if (document.Markers.Any(marker => marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
-                && marker.Start >= line.Start && marker.Start <= line.Bullet))
+            if (
+                document.Markers.Any(marker =>
+                    marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
+                    && marker.Start >= line.Start
+                    && marker.Start <= line.Bullet
+                )
+            )
             {
                 continue;
             }
@@ -213,8 +232,14 @@ internal sealed class AgentComposerMarkdownDocument
 
             bool typed = line.MarkerEnd < line.End;
             AgentComposerMarkdownDocument filled = Build(text.Insert(line.End, typed ? "x" : " x"), null, []);
-            if (filled.Markers.FirstOrDefault(marker => marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
-                && marker.Start >= line.Start && marker.Start <= line.Bullet) is not { } item)
+            if (
+                filled.Markers.FirstOrDefault(marker =>
+                    marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
+                    && marker.Start >= line.Start
+                    && marker.Start <= line.Bullet
+                )
+                is not { } item
+            )
             {
                 continue;
             }
@@ -222,13 +247,15 @@ internal sealed class AgentComposerMarkdownDocument
             source = Blank(source ?? text, line.Bullet, line.End);
             if (typed)
             {
-                (pending ??= []).Add(new AgentComposerMarker(item.Kind, item.Start, line.End, item.Start, line.End - 1)
-                {
-                    Level = item.Level,
-                    Columns = item.Columns,
-                    Group = item.Group,
-                    Label = item.Label,
-                });
+                (pending ??= []).Add(
+                    new AgentComposerMarker(item.Kind, item.Start, line.End, item.Start, line.End - 1)
+                    {
+                        Level = item.Level,
+                        Columns = item.Columns,
+                        Group = item.Group,
+                        Label = item.Label,
+                    }
+                );
             }
         }
 
@@ -238,7 +265,11 @@ internal sealed class AgentComposerMarkdownDocument
     private const int MaxPendingItems = 8;
 
     // Builds the document of text from source, which is text with some lines blanked; null parses text.
-    private static AgentComposerMarkdownDocument Build(string text, string? source, IReadOnlyList<AgentComposerMarker> extra)
+    private static AgentComposerMarkdownDocument Build(
+        string text,
+        string? source,
+        IReadOnlyList<AgentComposerMarker> extra
+    )
     {
         var builder = new Builder(text);
         builder.Visit(ParseWithoutRunawayFences(source ?? text));
@@ -252,7 +283,7 @@ internal sealed class AgentComposerMarkdownDocument
 
     private static IEnumerable<MarkerOnlyLine> FindMarkerOnlyLines(string text)
     {
-        for (int start = 0; start <= text.Length;)
+        for (int start = 0; start <= text.Length; )
         {
             int end = AgentComposerListText.LineEnd(text, start);
             int bullet = AgentComposerListText.SkipSpaces(text, AgentComposerListText.QuoteEnd(text, start, end), end);
@@ -266,7 +297,8 @@ internal sealed class AgentComposerMarkdownDocument
             {
                 while (markerEnd < end && markerEnd - bullet < 9 && char.IsAsciiDigit(text[markerEnd]))
                     markerEnd++;
-                markerEnd = markerEnd > bullet && markerEnd < end && text[markerEnd] is '.' or ')' ? markerEnd + 1 : bullet;
+                markerEnd =
+                    markerEnd > bullet && markerEnd < end && text[markerEnd] is '.' or ')' ? markerEnd + 1 : bullet;
             }
 
             if (markerEnd > bullet && AgentComposerListText.IsSpaces(text, markerEnd, end))
@@ -288,12 +320,12 @@ internal sealed class AgentComposerMarkdownDocument
     // Whether a task box takes the place of its item's bullet: it opens the first paragraph of an item in
     // an unordered list. The composer and the timeline renderer both draw such a box in the bullet's
     // column and draw no bullet; an ordered item keeps its number and its box stays in the text.
-    internal static bool IsTaskBullet(TaskList task)
-        => task.Parent is { ParentBlock: ParagraphBlock paragraph } container
-            && container.FirstChild == task
-            && paragraph.Parent is ListItemBlock { Count: > 0 } item
-            && item[0] == paragraph
-            && item.Parent is ListBlock { IsOrdered: false };
+    internal static bool IsTaskBullet(TaskList task) =>
+        task.Parent is { ParentBlock: ParagraphBlock paragraph } container
+        && container.FirstChild == task
+        && paragraph.Parent is ListItemBlock { Count: > 0 } item
+        && item[0] == paragraph
+        && item.Parent is ListBlock { IsOrdered: false };
 
     // An unclosed fence turns the rest of the prompt into code. While a fence is being typed that would
     // reformat everything below it, so a fence that runs to the end of the prompt is parsed as a blank
@@ -352,23 +384,35 @@ internal sealed class AgentComposerMarkdownDocument
         private readonly List<AgentComposerBlock> _blocks = [];
         private readonly List<AgentComposerCodeSection> _codeSections = [];
         private readonly Dictionary<int, int> _hanging = [];
+
         // How far each line's quote markers have been consumed, so a nested quote finds its own '>'.
         private readonly Dictionary<int, int> _quoteCursors = [];
+
         // How far each line's list markers have been consumed, for a list that starts on its parent's line.
         private readonly Dictionary<int, int> _listCursors = [];
+
         // The start of each task box that takes its bullet's place, mapped to that bullet's reveal start.
         private readonly Dictionary<int, int> _taskBullets = [];
 
         public AgentComposerMarkdownDocument Build()
         {
-            _markers.Sort(static (left, right) =>
-            {
-                int start = left.Start.CompareTo(right.Start);
-                return start != 0 ? start : right.End.CompareTo(left.End);
-            });
+            _markers.Sort(
+                static (left, right) =>
+                {
+                    int start = left.Start.CompareTo(right.Start);
+                    return start != 0 ? start : right.End.CompareTo(left.End);
+                }
+            );
             _blocks.Sort(static (left, right) => left.Start.CompareTo(right.Start));
             return new AgentComposerMarkdownDocument(
-                text, _styles, _headings, _markers, _blocks, _codeSections, _hanging);
+                text,
+                _styles,
+                _headings,
+                _markers,
+                _blocks,
+                _codeSections,
+                _hanging
+            );
         }
 
         public void Visit(MarkdownDocument document)
@@ -430,7 +474,11 @@ internal sealed class AgentComposerMarkdownDocument
                 int prefixEnd = contentStart >= 0 ? contentStart : lineEnd;
                 AddMarker(AgentComposerMarkerKind.Heading, prefixStart, prefixEnd, lineStart, lineEnd);
 
-                if (contentStart >= 0 && contentEnd < lineEnd && text.AsSpan(contentEnd, lineEnd - contentEnd).Contains('#'))
+                if (
+                    contentStart >= 0
+                    && contentEnd < lineEnd
+                    && text.AsSpan(contentEnd, lineEnd - contentEnd).Contains('#')
+                )
                     AddMarker(AgentComposerMarkerKind.Heading, contentEnd, lineEnd, lineStart, lineEnd);
 
                 MarkHeading(prefixStart, lineEnd, level);
@@ -447,11 +495,17 @@ internal sealed class AgentComposerMarkdownDocument
                         int underlineEnd = LineEnd(underlineLine);
                         int underlineStart = SkipSpaces(
                             _quoteCursors.TryGetValue(underlineLine, out int quoteCursor) ? quoteCursor : underlineLine,
-                            underlineEnd);
+                            underlineEnd
+                        );
                         if (underlineStart < underlineEnd)
                         {
-                            AddMarker(AgentComposerMarkerKind.Heading, underlineStart, underlineEnd,
-                                underlineLine, underlineEnd);
+                            AddMarker(
+                                AgentComposerMarkerKind.Heading,
+                                underlineStart,
+                                underlineEnd,
+                                underlineLine,
+                                underlineEnd
+                            );
                         }
                     }
                 }
@@ -480,10 +534,18 @@ internal sealed class AgentComposerMarkdownDocument
             }
 
             int revealStart = LineStart(openStart);
-            Add(new AgentComposerMarker(AgentComposerMarkerKind.FenceOpen, openStart, openLineEnd, revealStart, blockEnd)
-            {
-                Label = string.IsNullOrWhiteSpace(fenced.Info) ? null : fenced.Info.Trim(),
-            });
+            Add(
+                new AgentComposerMarker(
+                    AgentComposerMarkerKind.FenceOpen,
+                    openStart,
+                    openLineEnd,
+                    revealStart,
+                    blockEnd
+                )
+                {
+                    Label = string.IsNullOrWhiteSpace(fenced.Info) ? null : fenced.Info.Trim(),
+                }
+            );
             if (closeStart >= 0 && closeStart > openLineEnd)
                 AddMarker(AgentComposerMarkerKind.FenceClose, closeStart, blockEnd, revealStart, blockEnd);
 
@@ -579,14 +641,16 @@ internal sealed class AgentComposerMarkdownDocument
             if (rows.Count == 0)
                 return;
 
-            var columns = table.ColumnDefinitions
-                .Select(column => column.Alignment switch
-                {
-                    TableColumnAlign.Left => AgentComposerColumnAlignment.Left,
-                    TableColumnAlign.Center => AgentComposerColumnAlignment.Center,
-                    TableColumnAlign.Right => AgentComposerColumnAlignment.Right,
-                    _ => AgentComposerColumnAlignment.Default,
-                })
+            var columns = table
+                .ColumnDefinitions.Select(column =>
+                    column.Alignment switch
+                    {
+                        TableColumnAlign.Left => AgentComposerColumnAlignment.Left,
+                        TableColumnAlign.Center => AgentComposerColumnAlignment.Center,
+                        TableColumnAlign.Right => AgentComposerColumnAlignment.Right,
+                        _ => AgentComposerColumnAlignment.Default,
+                    }
+                )
                 .ToArray();
 
             Mark(start, end, AgentComposerStyle.TableSource);
@@ -601,10 +665,12 @@ internal sealed class AgentComposerMarkdownDocument
                     _styles[i] |= AgentComposerStyle.Muted;
             }
 
-            Add(new AgentComposerMarker(AgentComposerMarkerKind.Table, start, end, start, TableRevealEnd(end))
-            {
-                Table = new AgentComposerTable(rows, columns),
-            });
+            Add(
+                new AgentComposerMarker(AgentComposerMarkerKind.Table, start, end, start, TableRevealEnd(end))
+                {
+                    Table = new AgentComposerTable(rows, columns),
+                }
+            );
         }
 
         // While a table is typed, the caret is often just past what Markdig counts as the table: after
@@ -632,9 +698,10 @@ internal sealed class AgentComposerMarkdownDocument
             while (line <= end && line < text.Length)
             {
                 int lineEnd = LineEnd(line);
-                int position = line == LineStart(start)
-                    ? start
-                    : SkipSpaces(_quoteCursors.TryGetValue(line, out int cursor) ? cursor : line, lineEnd);
+                int position =
+                    line == LineStart(start)
+                        ? start
+                        : SkipSpaces(_quoteCursors.TryGetValue(line, out int cursor) ? cursor : line, lineEnd);
                 if (position < lineEnd && text[position] == '>')
                 {
                     int markerEnd = position + 1;
@@ -645,9 +712,12 @@ internal sealed class AgentComposerMarkdownDocument
                     // once a space follows, "> " draws as soon as it is typed, as a list marker does.
                     bool revealsLine = RevealsLine(position + 1, lineEnd);
                     var marker = new AgentComposerMarker(
-                        AgentComposerMarkerKind.Quote, position, markerEnd,
+                        AgentComposerMarkerKind.Quote,
+                        position,
+                        markerEnd,
                         revealsLine ? line : position,
-                        revealsLine ? lineEnd : markerEnd - 1)
+                        revealsLine ? lineEnd : markerEnd - 1
+                    )
                     {
                         Level = depth,
                     };
@@ -720,9 +790,10 @@ internal sealed class AgentComposerMarkdownDocument
                 }
                 else
                 {
-                    markerStart = _quoteCursors.TryGetValue(lineStart, out int quoteCursor) && quoteCursor <= bulletStart
-                        ? quoteCursor
-                        : lineStart;
+                    markerStart =
+                        _quoteCursors.TryGetValue(lineStart, out int quoteCursor) && quoteCursor <= bulletStart
+                            ? quoteCursor
+                            : lineStart;
                     columns = listDepth + 1;
                 }
 
@@ -745,21 +816,27 @@ internal sealed class AgentComposerMarkdownDocument
                 }
 
                 _listCursors[lineStart] = contentStart;
-                Add(new AgentComposerMarker(
-                    list.IsOrdered ? AgentComposerMarkerKind.Number : AgentComposerMarkerKind.Bullet,
-                    markerStart, contentStart, revealStart, revealEnd)
-                {
-                    Level = shape,
-                    Columns = columns,
-                    Group = list.Span.Start,
-                    // The renderer numbers every list from 1, whatever its source says.
-                    Label = list.IsOrdered ? ordinal.ToString(CultureInfo.InvariantCulture) + "." : null,
-                    IsTaskBullet = taskEnd >= 0,
-                });
+                Add(
+                    new AgentComposerMarker(
+                        list.IsOrdered ? AgentComposerMarkerKind.Number : AgentComposerMarkerKind.Bullet,
+                        markerStart,
+                        contentStart,
+                        revealStart,
+                        revealEnd
+                    )
+                    {
+                        Level = shape,
+                        Columns = columns,
+                        Group = list.Span.Start,
+                        // The renderer numbers every list from 1, whatever its source says.
+                        Label = list.IsOrdered ? ordinal.ToString(CultureInfo.InvariantCulture) + "." : null,
+                        IsTaskBullet = taskEnd >= 0,
+                    }
+                );
 
                 int itemEnd = LineEnd(Math.Min(item.Span.End, Math.Max(0, text.Length - 1)));
                 AddHanging(lineStart, taskEnd >= 0 ? taskEnd : contentStart);
-                for (int line = NextLineStart(lineEnd); line <= itemEnd && line < text.Length;)
+                for (int line = NextLineStart(lineEnd); line <= itemEnd && line < text.Length; )
                 {
                     int end = LineEnd(line);
                     AddHanging(line, SkipSpaces(_quoteCursors.TryGetValue(line, out int cursor) ? cursor : line, end));
@@ -778,7 +855,11 @@ internal sealed class AgentComposerMarkdownDocument
         // item's text on the bullet's line, where the bullet would be drawn.
         private int TaskBulletEnd(ListItemBlock item, int contentStart)
         {
-            if (item.Count == 0 || item[0] is not ParagraphBlock { Inline.FirstChild: TaskList task } || !IsTaskBullet(task))
+            if (
+                item.Count == 0
+                || item[0] is not ParagraphBlock { Inline.FirstChild: TaskList task }
+                || !IsTaskBullet(task)
+            )
                 return -1;
 
             int end = Math.Min(task.Span.End + 1, text.Length);
@@ -814,12 +895,22 @@ internal sealed class AgentComposerMarkdownDocument
                     VisitTask(task);
                     return;
                 case LiteralInline { IsFirstCharacterEscaped: true } literal when IsAt(literal.Span.Start, '\\'):
-                    AddMarker(AgentComposerMarkerKind.Inline, literal.Span.Start, literal.Span.Start + 1,
-                        literal.Span.Start, Math.Min(literal.Span.Start + 2, text.Length));
+                    AddMarker(
+                        AgentComposerMarkerKind.Inline,
+                        literal.Span.Start,
+                        literal.Span.Start + 1,
+                        literal.Span.Start,
+                        Math.Min(literal.Span.Start + 2, text.Length)
+                    );
                     return;
                 case LineBreakInline { IsBackslash: true } lineBreak when IsAt(lineBreak.Span.Start, '\\'):
-                    AddMarker(AgentComposerMarkerKind.Inline, lineBreak.Span.Start, lineBreak.Span.Start + 1,
-                        lineBreak.Span.Start, lineBreak.Span.Start + 1);
+                    AddMarker(
+                        AgentComposerMarkerKind.Inline,
+                        lineBreak.Span.Start,
+                        lineBreak.Span.Start + 1,
+                        lineBreak.Span.Start,
+                        lineBreak.Span.Start + 1
+                    );
                     return;
                 case ContainerInline container:
                     VisitInlines(container);
@@ -911,17 +1002,23 @@ internal sealed class AgentComposerMarkdownDocument
 
             int lineEnd = LineEnd(start);
             bool isTaskBullet = _taskBullets.TryGetValue(start, out int bulletRevealStart);
-            Add(new AgentComposerMarker(
-                AgentComposerMarkerKind.Task, start, end, isTaskBullet ? bulletRevealStart : start,
-                RevealsLine(end, lineEnd) ? lineEnd : end - 1)
-            {
-                IsChecked = task.Checked,
-                IsTaskBullet = isTaskBullet,
-            });
+            Add(
+                new AgentComposerMarker(
+                    AgentComposerMarkerKind.Task,
+                    start,
+                    end,
+                    isTaskBullet ? bulletRevealStart : start,
+                    RevealsLine(end, lineEnd) ? lineEnd : end - 1
+                )
+                {
+                    IsChecked = task.Checked,
+                    IsTaskBullet = isTaskBullet,
+                }
+            );
         }
 
-        private void AddMarker(AgentComposerMarkerKind kind, int start, int end, int revealStart, int revealEnd)
-            => Add(new AgentComposerMarker(kind, start, Math.Min(end, text.Length), revealStart, revealEnd));
+        private void AddMarker(AgentComposerMarkerKind kind, int start, int end, int revealStart, int revealEnd) =>
+            Add(new AgentComposerMarker(kind, start, Math.Min(end, text.Length), revealStart, revealEnd));
 
         // A marker found outside the parse, such as an item whose marker is still being typed.
         public void AddMarker(AgentComposerMarker marker) => Add(marker);

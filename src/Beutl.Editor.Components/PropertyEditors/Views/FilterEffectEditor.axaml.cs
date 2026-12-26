@@ -24,7 +24,8 @@ public partial class FilterEffectEditor : UserControl
             content,
             () => DataContext is not FilterEffectEditorViewModel { IsPresenter.Value: true },
             BuildContent,
-            BuildReferenceEditor);
+            BuildReferenceEditor
+        );
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
@@ -32,10 +33,9 @@ public partial class FilterEffectEditor : UserControl
 
         FallbackObjectViewHelper.Attach(this, view => content.Children.Add(view));
 
-        EditorMenuHelper.AttachRepairMenus(
-            this,
-            (FAMenuFlyout)expandToggle.ContextFlyout!,
-            () => DataContext is FilterEffectEditorViewModel { NeedsRepair: true });
+        EditorMenuHelper.AttachRepairMenus(this, (FAMenuFlyout)expandToggle.ContextFlyout!, () =>
+            DataContext is FilterEffectEditorViewModel { NeedsRepair: true }
+        );
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -53,7 +53,12 @@ public partial class FilterEffectEditor : UserControl
     {
         if (((IDataTemplate)Resources["ReferenceEditorTemplate"]!).Build(null) is Panel panel)
         {
-            if (panel.Children.OfType<ReferenceEditor>().FirstOrDefault()?.MenuContent is Button { Flyout: FAMenuFlyout refFlyout })
+            if (
+                panel.Children.OfType<ReferenceEditor>().FirstOrDefault()?.MenuContent is Button
+                {
+                    Flyout: FAMenuFlyout refFlyout
+                }
+            )
             {
                 EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, refFlyout);
             }
@@ -63,7 +68,8 @@ public partial class FilterEffectEditor : UserControl
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         EditorDragDropHelper.HandleEditorDrop(e, viewModel);
     }
@@ -81,7 +87,8 @@ public partial class FilterEffectEditor : UserControl
 
     private async void ChangeFilterTypeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         object? result = await ObjectListPicker.PickAsync(this, null, viewModel);
 
@@ -109,7 +116,8 @@ public partial class FilterEffectEditor : UserControl
 
     private void SetNullClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         viewModel.SetNull();
     }
@@ -121,7 +129,8 @@ public partial class FilterEffectEditor : UserControl
 
     private async void SelectTarget_Requested(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } vm) return;
+        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } vm)
+            return;
 
         await TargetSelectionHelper.PickTargetAsync(this, sender as Control, vm);
     }

@@ -35,10 +35,16 @@ public sealed class AgentEasingCardTests
     [Test]
     public void Presets_are_the_easings_Beutl_ships()
     {
-        string[] shipped = typeof(Easing).Assembly.GetTypes()
-            .Where(type => type.Namespace == typeof(Easing).Namespace && type.IsPublic && !type.IsAbstract
-                           && type.IsAssignableTo(typeof(Easing)) && type != typeof(SplineEasing)
-                           && type.GetConstructor(Type.EmptyTypes) is not null)
+        string[] shipped = typeof(Easing)
+            .Assembly.GetTypes()
+            .Where(type =>
+                type.Namespace == typeof(Easing).Namespace
+                && type.IsPublic
+                && !type.IsAbstract
+                && type.IsAssignableTo(typeof(Easing))
+                && type != typeof(SplineEasing)
+                && type.GetConstructor(Type.EmptyTypes) is not null
+            )
             .Select(type => type.Name)
             .ToArray();
 
@@ -47,7 +53,10 @@ public sealed class AgentEasingCardTests
             Assert.That(AgentUiEasingPresets.Names, Is.EquivalentTo(shipped));
             Assert.That(AgentUiEasingPresets.Names.Select(AgentEasingCard.FindPresetType), Has.None.Null);
             Assert.That(AgentEasingCard.FindPresetType("SplineEasing"), Is.Null);
-            Assert.That(AgentEasingCard.CreateSnapshot(new AgentUiEasingNode("BounceEaseOut")), Is.TypeOf<BounceEaseOut>());
+            Assert.That(
+                AgentEasingCard.CreateSnapshot(new AgentUiEasingNode("BounceEaseOut")),
+                Is.TypeOf<BounceEaseOut>()
+            );
         });
     }
 
@@ -56,12 +65,24 @@ public sealed class AgentEasingCardTests
     {
         var spline = new AgentUiEasingNode(Spline: [0.22, 1, 0.36, 1], Label: "Snappy ease-out");
         var preset = new AgentUiEasingNode("BackEaseOut");
-        var services = new AgentUiSurfaceServices(new AgentUiSurfaceChoices(), null, _ => Task.FromResult(false),
-            (_, _, _) => Task.FromResult(false), () => new Rational(30, 1), null);
+        var services = new AgentUiSurfaceServices(
+            new AgentUiSurfaceChoices(),
+            null,
+            _ => Task.FromResult(false),
+            (_, _, _) => Task.FromResult(false),
+            () => new Rational(30, 1),
+            null
+        );
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(AgentUiNodeRenderer.Render(spline, (_, _) => { }, services));
         panel.Children.Add(AgentUiNodeRenderer.Render(preset, (_, _) => { }, services));
-        var window = new Window { Width = 420, Height = 600, RequestedThemeVariant = ThemeVariant.Dark, Content = panel };
+        var window = new Window
+        {
+            Width = 420,
+            Height = 600,
+            RequestedThemeVariant = ThemeVariant.Dark,
+            Content = panel,
+        };
         try
         {
             window.Show();
@@ -81,7 +102,10 @@ public sealed class AgentEasingCardTests
 
                 var curve = (SplineEasing)Snapshot(cards[0]).Easing!;
                 Assert.That(Snapshot(cards[0]).IsReadOnly, Is.True);
-                Assert.That(new[] { curve.X1, curve.Y1, curve.X2, curve.Y2 }, Is.EqualTo(new[] { 0.22f, 1f, 0.36f, 1f }));
+                Assert.That(
+                    new[] { curve.X1, curve.Y1, curve.X2, curve.Y2 },
+                    Is.EqualTo(new[] { 0.22f, 1f, 0.36f, 1f })
+                );
                 Assert.That(Snapshot(cards[1]).Easing, Is.TypeOf<BackEaseOut>());
                 Assert.That(Snapshot(cards[0]).Bounds.Width, Is.GreaterThan(300), "The curve fills the card's width.");
                 Assert.That(AutomationProperties.GetName(cards[0]), Is.EqualTo("Snappy ease-out"));
@@ -96,7 +120,12 @@ public sealed class AgentEasingCardTests
     [AvaloniaTest]
     public async Task Card_edits_the_keyframe_easing_live_with_undo_and_falls_back_when_it_is_gone()
     {
-        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Easing card", 640, 360, duration: MediaTime.FromSeconds(10));
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync(
+            "Easing card",
+            640,
+            360,
+            duration: MediaTime.FromSeconds(10)
+        );
         await using var workspace = new AgentEditorTestWorkspace("agent-easing-card");
         var (clip, shape, animation) = AddAnimatedClip(scene);
         editor.HistoryManager.Commit("test setup");
@@ -108,38 +137,72 @@ public sealed class AgentEasingCardTests
         var surface = new AgentUiSurface(
             "title-motion",
             "Title motion",
-            new AgentUiStackNode(
-            [
-                new AgentUiEasingNode("CubicEaseOut",
-                    Target: new AgentUiEasingTarget(shapeId, "Width", clip.Id.Value.ToString("D"), KeyFrameIndex: 1), Label: "Slide in"),
+            new AgentUiStackNode([
+                new AgentUiEasingNode(
+                    "CubicEaseOut",
+                    Target: new AgentUiEasingTarget(shapeId, "Width", clip.Id.Value.ToString("D"), KeyFrameIndex: 1),
+                    Label: "Slide in"
+                ),
                 // Found by key time, as the keyframe shorthand writes it.
-                new AgentUiEasingNode(Spline: [0.25, 0.1, 0.25, 1],
-                    Target: new AgentUiEasingTarget(shapeId, "Width", KeyTimeSeconds: 2.5), Label: "Settle"),
-                new AgentUiEasingNode("BounceEaseOut",
-                    Target: new AgentUiEasingTarget(Guid.NewGuid().ToString("D"), "Opacity", KeyFrameIndex: 0), Label: "Removed bounce")
-            ]));
-        string envelope = JsonSerializer.Serialize(new
-        {
-            isSuccess = true,
-            value = new { uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
-        });
+                new AgentUiEasingNode(
+                    Spline: [0.25, 0.1, 0.25, 1],
+                    Target: new AgentUiEasingTarget(shapeId, "Width", KeyTimeSeconds: 2.5),
+                    Label: "Settle"
+                ),
+                new AgentUiEasingNode(
+                    "BounceEaseOut",
+                    Target: new AgentUiEasingTarget(Guid.NewGuid().ToString("D"), "Opacity", KeyFrameIndex: 0),
+                    Label: "Removed bounce"
+                ),
+            ])
+        );
+        string envelope = JsonSerializer.Serialize(
+            new
+            {
+                isSuccess = true,
+                value = new
+                {
+                    uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion,
+                    surface = AgentUiSurfaceCodec.ToJsonElement(surface),
+                },
+            }
+        );
 
         using var model = workspace.Host.CreateWorkspace(editor)!;
         await model.InitializeAsync();
         workspace.Bridge.Script = (request, _) =>
         {
             var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "ui", "mcp__beutl__present_ui", "beutl"));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "ui", AgentToolStatus.Completed,
-                [new AgentToolOutput("text", envelope)]));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Tune the motion here."));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "ui", "mcp__beutl__present_ui", "beutl")
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    request.ThreadId,
+                    request.TurnId,
+                    now,
+                    "ui",
+                    AgentToolStatus.Completed,
+                    [new AgentToolOutput("text", envelope)]
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Tune the motion here.")
+            );
             return Task.CompletedTask;
         };
         model.Prompt = "Make the title slide in snappier.";
         await model.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning && model.DisplayTimeline.OfType<AgentSurfaceItem>().Any());
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            !model.IsRunning && model.DisplayTimeline.OfType<AgentSurfaceItem>().Any()
+        );
 
-        var editorWindow = new Window { Width = 1280, Height = 800, Content = new EditView { DataContext = editor } };
+        var editorWindow = new Window
+        {
+            Width = 1280,
+            Height = 800,
+            Content = new EditView { DataContext = editor },
+        };
         editorWindow.Show();
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
         var view = new AgentTabView { DataContext = model };
@@ -150,22 +213,37 @@ public sealed class AgentEasingCardTests
             window.Show();
             AgentEasingCard[] cards = await WaitForCardsAsync(view, live: 2);
             // Each section names its keyframe, so the embedded editors do not repeat their own "Easing" header.
-            Assert.That(cards.SelectMany(card => card.GetVisualDescendants().OfType<TextBlock>())
-                .Where(text => text.Name == "PART_HeaderTextBlock")
-                .Select(text => text.IsEffectivelyVisible), Is.Not.Empty.And.All.False);
+            Assert.That(
+                cards
+                    .SelectMany(card => card.GetVisualDescendants().OfType<TextBlock>())
+                    .Where(text => text.Name == "PART_HeaderTextBlock")
+                    .Select(text => text.IsEffectivelyVisible),
+                Is.Not.Empty.And.All.False
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(cards.Select(card => card.Live?.KeyFrame), Is.EqualTo(new KeyFrame?[] { slideIn, settle, null }));
+                Assert.That(
+                    cards.Select(card => card.Live?.KeyFrame),
+                    Is.EqualTo(new KeyFrame?[] { slideIn, settle, null })
+                );
                 Assert.That(cards[0].Live!.Animation, Is.SameAs(animation));
                 Assert.That(cards[0].Live!.Property, Is.SameAs(shape.Width));
                 Assert.That(Named<TextBlock>(cards[2], "EasingNotLiveNote"), Is.Not.Null);
                 Assert.That(Named<TextBlock>(cards[0], "EasingNotLiveNote"), Is.Null);
                 Assert.That(Snapshot(cards[2]).Easing, Is.TypeOf<BounceEaseOut>());
                 // Fitted to the narrow dock: nothing spills past the card.
-                Assert.That(cards.SelectMany(card => card.GetVisualDescendants().OfType<Control>()
-                        .Where(control => control is Button or EasingCurveEditor or ComboBox)
-                        .Select(control => control.TranslatePoint(new Point(control.Bounds.Width, 0), card)!.Value.X - card.Bounds.Width)),
-                    Has.All.LessThanOrEqualTo(0.5));
+                Assert.That(
+                    cards.SelectMany(card =>
+                        card.GetVisualDescendants()
+                            .OfType<Control>()
+                            .Where(control => control is Button or EasingCurveEditor or ComboBox)
+                            .Select(control =>
+                                control.TranslatePoint(new Point(control.Bounds.Width, 0), card)!.Value.X
+                                - card.Bounds.Width
+                            )
+                    ),
+                    Has.All.LessThanOrEqualTo(0.5)
+                );
             });
             slideInEditor = (EasingEditorViewModel<Easing>)cards[0].Live!.Editor.Editors.Single();
             HeadlessCapture.SaveIfRequested(view, string.Empty, "easing-card-live-420");
@@ -212,8 +290,10 @@ public sealed class AgentEasingCardTests
             Button jump = Named<Button>(cards[0], "EasingJumpButton")!;
             jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             IEditorClock clock = editor.GetRequiredService<IEditorClock>();
-            await HeadlessTestHelpers.WaitUntilAsync(() => clock.CurrentTime.Value == MediaTime.FromSeconds(1),
-                message: "The jump did not move the playhead to the keyframe.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => clock.CurrentTime.Value == MediaTime.FromSeconds(1),
+                message: "The jump did not move the playhead to the keyframe."
+            );
             Assert.That(editor.GetRequiredService<IEditorSelection>().SelectedObject.Value, Is.SameAs(clip));
 
             Button graph = Named<Button>(cards[0], "EasingGraphEditorButton")!;
@@ -236,7 +316,11 @@ public sealed class AgentEasingCardTests
                 Assert.That(cards[0].Live, Is.Null);
                 Assert.That(Named<TextBlock>(cards[0], "EasingNotLiveNote"), Is.Not.Null);
                 Assert.That(Snapshot(cards[0]).Easing, Is.TypeOf<CubicEaseOut>());
-                Assert.That(slideInEditor.PropertyAdapter, Is.Null, "The editor of a removed keyframe was not disposed.");
+                Assert.That(
+                    slideInEditor.PropertyAdapter,
+                    Is.Null,
+                    "The editor of a removed keyframe was not disposed."
+                );
             });
             Assert.That(editor.HistoryManager.Undo(), Is.True);
             cards = await WaitForCardsAsync(view, live: 2);
@@ -253,7 +337,8 @@ public sealed class AgentEasingCardTests
                 Assert.That(cards.Select(card => Snapshot(card).IsReadOnly), Has.All.True);
             });
             HeadlessCapture.SaveIfRequested(view, string.Empty, "easing-card-readonly-420");
-            slideInEditor = (EasingEditorViewModel<Easing>)(await UndoAndWaitAsync(editor, view))[0].Live!.Editor.Editors.Single();
+            slideInEditor =
+                (EasingEditorViewModel<Easing>)(await UndoAndWaitAsync(editor, view))[0].Live!.Editor.Editors.Single();
         }
         finally
         {
@@ -301,7 +386,10 @@ public sealed class AgentEasingCardTests
         }
     }
 
-    private static async Task<AgentEasingCard[]> UndoAndWaitAsync(Beutl.ViewModels.EditViewModel editor, AgentTabView view)
+    private static async Task<AgentEasingCard[]> UndoAndWaitAsync(
+        Beutl.ViewModels.EditViewModel editor,
+        AgentTabView view
+    )
     {
         Assert.That(editor.HistoryManager.Undo(), Is.True);
         return await WaitForCardsAsync(view, live: 2);
@@ -310,22 +398,29 @@ public sealed class AgentEasingCardTests
     private static async Task<AgentEasingCard[]> WaitForCardsAsync(AgentTabView view, int live)
     {
         AgentEasingCard[] found = [];
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render(1);
-            found = view.GetVisualDescendants().OfType<AgentEasingCard>().Where(card => card.IsEffectivelyVisible).ToArray();
-            return found.Length == 3 && found.Count(card => card.Live is not null) == live
-                && found.Count(card => card.Classes.Contains("agent-easing-live")) == live;
-        }, message: $"The easing cards did not show {live} live keyframes.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render(1);
+                found = view.GetVisualDescendants()
+                    .OfType<AgentEasingCard>()
+                    .Where(card => card.IsEffectivelyVisible)
+                    .ToArray();
+                return found.Length == 3
+                    && found.Count(card => card.Live is not null) == live
+                    && found.Count(card => card.Classes.Contains("agent-easing-live")) == live;
+            },
+            message: $"The easing cards did not show {live} live keyframes."
+        );
         HeadlessTestHelpers.Render(3);
         return found;
     }
 
-    private static EasingCurveEditor Snapshot(AgentEasingCard card)
-        => card.GetVisualDescendants().OfType<EasingCurveEditor>().Single(curve => curve.Name == "EasingSnapshot");
+    private static EasingCurveEditor Snapshot(AgentEasingCard card) =>
+        card.GetVisualDescendants().OfType<EasingCurveEditor>().Single(curve => curve.Name == "EasingSnapshot");
 
-    private static T? Named<T>(Control root, string name) where T : Control
-        => root.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name);
+    private static T? Named<T>(Control root, string name)
+        where T : Control => root.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name);
 
     private static Point ToWindow(Window window, EasingCurveEditor curve, double x, double y)
     {
@@ -341,29 +436,33 @@ public sealed class AgentEasingCardTests
             Name = { Value = "Opening title" },
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm")),
         };
         var shape = new RectShape
         {
             Name = { Value = "Title plate" },
             Width = { Value = 410 },
             Height = { Value = 198 },
-            Fill = { Value = new SolidColorBrush(Color.Parse("#536DF2")) }
+            Fill = { Value = new SolidColorBrush(Color.Parse("#536DF2")) },
         };
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 40 } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 410 },
-            Easing = { Value = new CubicEaseOut() }
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2.5) },
-            Value = { Value = 380 },
-            Easing = { Value = new SplineEasing(0.25f, 0.1f, 0.25f, 1f) }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 410 },
+                Easing = { Value = new CubicEaseOut() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2.5) },
+                Value = { Value = 380 },
+                Easing = { Value = new SplineEasing(0.25f, 0.1f, 0.25f, 1f) },
+            }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         element.AddObject(shape);
         scene.Children.Add(element);

@@ -80,13 +80,15 @@ public class SplitTransformEffectCombinationTests
             {
                 Assert.That(
                     ImageMetrics.FirstNonFinite(("split-first", splitFirst), ("transform-first", transformFirst)),
-                    Is.Null);
+                    Is.Null
+                );
                 GoldenImageHarness.AssertByteIdentical(splitFirst, splitFirstAgain);
                 Assert.That(ImageMetrics.CoveredPixelRatio(splitFirst), Is.GreaterThan(MinimumCoverageRatio));
                 Assert.That(
                     divergence,
                     Is.GreaterThan(MinimumOrderDivergence),
-                    "the two effect orders must not collapse onto one image.");
+                    "the two effect orders must not collapse onto one image."
+                );
             });
         });
     }
@@ -105,11 +107,13 @@ public class SplitTransformEffectCombinationTests
             Assert.That(
                 ImageMetrics.CoveredPixelRatio(actual),
                 Is.GreaterThan(MinimumCoverageRatio),
-                $"{label} must produce substantial coverage.");
+                $"{label} must produce substantial coverage."
+            );
             Assert.That(
                 ssim,
                 Is.GreaterThan(MinimumOracleSsim),
-                $"{label} diverged from its independently rendered oracle");
+                $"{label} diverged from its independently rendered oracle"
+            );
         });
     }
 

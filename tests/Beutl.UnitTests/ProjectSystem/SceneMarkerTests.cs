@@ -23,11 +23,7 @@ public class SceneMarkerTests
     [Test]
     public void ParameterizedConstructor_AssignsValues()
     {
-        var marker = new SceneMarker(
-            MediaTime.FromSeconds(2),
-            name: "intro",
-            color: Colors.Red,
-            note: "first marker");
+        var marker = new SceneMarker(MediaTime.FromSeconds(2), name: "intro", color: Colors.Red, note: "first marker");
 
         Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
         Assert.That(marker.Name.Value, Is.EqualTo("intro"));
@@ -102,10 +98,13 @@ public class SceneMarkerTests
         var pinned = new SceneMarker(MediaTime.FromSeconds(2), "pin") { Position = { Value = new Point(120.5f, 64f) } };
         var timeOnly = new SceneMarker(MediaTime.FromSeconds(3), "time");
 
-        var readPinned = (SceneMarker)CoreSerializer.DeserializeFromJsonObject(
-            CoreSerializer.SerializeToJsonObject(pinned), typeof(SceneMarker));
-        var readTimeOnly = (SceneMarker)CoreSerializer.DeserializeFromJsonObject(
-            CoreSerializer.SerializeToJsonObject(timeOnly), typeof(SceneMarker));
+        var readPinned = (SceneMarker)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(pinned), typeof(SceneMarker));
+        var readTimeOnly = (SceneMarker)
+            CoreSerializer.DeserializeFromJsonObject(
+                CoreSerializer.SerializeToJsonObject(timeOnly),
+                typeof(SceneMarker)
+            );
 
         Assert.Multiple(() =>
         {

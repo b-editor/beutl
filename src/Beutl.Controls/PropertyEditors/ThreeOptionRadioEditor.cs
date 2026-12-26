@@ -1,10 +1,8 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-
 using Beutl.Reactive;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -38,12 +36,9 @@ public abstract class ThreeOptionRadioEditor<T> : PropertyEditor
         _buttonB = e.NameScope.Get<RadioButton>(ButtonBName);
         _buttonC = e.NameScope.Get<RadioButton>(ButtonCName);
 
-        _buttonA.AddDisposableHandler(Button.ClickEvent, OnButtonClick)
-            .DisposeWith(_disposables);
-        _buttonB.AddDisposableHandler(Button.ClickEvent, OnButtonClick)
-            .DisposeWith(_disposables);
-        _buttonC.AddDisposableHandler(Button.ClickEvent, OnButtonClick)
-            .DisposeWith(_disposables);
+        _buttonA.AddDisposableHandler(Button.ClickEvent, OnButtonClick).DisposeWith(_disposables);
+        _buttonB.AddDisposableHandler(Button.ClickEvent, OnButtonClick).DisposeWith(_disposables);
+        _buttonC.AddDisposableHandler(Button.ClickEvent, OnButtonClick).DisposeWith(_disposables);
 
         UpdateCheckState();
     }
@@ -87,10 +82,10 @@ public abstract class ThreeOptionRadioEditor<T> : PropertyEditor
             return;
 
         T? value =
-            button.Name == ButtonAName ? ButtonAValue :
-            button.Name == ButtonBName ? ButtonBValue :
-            button.Name == ButtonCName ? ButtonCValue :
-            null;
+            button.Name == ButtonAName ? ButtonAValue
+            : button.Name == ButtonBName ? ButtonBValue
+            : button.Name == ButtonCName ? ButtonCValue
+            : null;
 
         if (!value.HasValue)
             return;

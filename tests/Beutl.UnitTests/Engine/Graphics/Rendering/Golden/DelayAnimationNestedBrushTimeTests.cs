@@ -29,7 +29,11 @@ public class DelayAnimationNestedBrushTimeTests
         {
             using Drawable.Resource resource = MakeSplitDelayedBrush();
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-                resource, Frame, 1f, clearColor: Colors.Transparent);
+                resource,
+                Frame,
+                1f,
+                clearColor: Colors.Transparent
+            );
 
             AssertIsCompositionTimeContent(MedianColour(rendered, 0), "the undelayed tile");
             AssertIsDelayedContent(MedianColour(rendered, 1), "the delayed tile");
@@ -46,16 +50,24 @@ public class DelayAnimationNestedBrushTimeTests
         {
             using Drawable.Resource control = MakeSplitGrid(delayedBrightness: false);
             using Bitmap withoutBrightness = GoldenImageHarness.RenderAtScale(
-                control, Frame, 1f, clearColor: Colors.Transparent);
+                control,
+                Frame,
+                1f,
+                clearColor: Colors.Transparent
+            );
             using Drawable.Resource delayed = MakeSplitGrid(delayedBrightness: true);
             using Bitmap withBrightness = GoldenImageHarness.RenderAtScale(
-                delayed, Frame, 1f, clearColor: Colors.Transparent);
+                delayed,
+                Frame,
+                1f,
+                clearColor: Colors.Transparent
+            );
 
             double[] factors = new double[4];
             for (int quadrant = 0; quadrant < 4; quadrant++)
             {
-                factors[quadrant] = MedianColour(withBrightness, quadrant).R
-                    / MedianColour(withoutBrightness, quadrant).R;
+                factors[quadrant] =
+                    MedianColour(withBrightness, quadrant).R / MedianColour(withoutBrightness, quadrant).R;
             }
 
             Array.Sort(factors);
@@ -67,8 +79,11 @@ public class DelayAnimationNestedBrushTimeTests
             {
                 for (int i = 0; i < expected.Length; i++)
                 {
-                    Assert.That(factors[i], Is.EqualTo(expected[i]).Within(0.02),
-                        $"tile factor {i} must be the delayed amount applied once");
+                    Assert.That(
+                        factors[i],
+                        Is.EqualTo(expected[i]).Within(0.02),
+                        $"tile factor {i} must be the delayed amount applied once"
+                    );
                 }
             });
         });
@@ -78,10 +93,12 @@ public class DelayAnimationNestedBrushTimeTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(colour.B, Is.GreaterThan(0.8),
-                $"{label} did not paint the brush content at the parent's composition time");
-            Assert.That(colour.R, Is.LessThan(0.05),
-                $"{label} painted delayed brush content where it has no delay");
+            Assert.That(
+                colour.B,
+                Is.GreaterThan(0.8),
+                $"{label} did not paint the brush content at the parent's composition time"
+            );
+            Assert.That(colour.R, Is.LessThan(0.05), $"{label} painted delayed brush content where it has no delay");
         });
     }
 
@@ -89,10 +106,16 @@ public class DelayAnimationNestedBrushTimeTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(colour.R, Is.GreaterThan(0.8),
-                $"{label} did not paint the brush content at its own delayed time");
-            Assert.That(colour.B, Is.LessThan(0.05),
-                $"{label} painted the parent's composition-time snapshot instead of the delayed one");
+            Assert.That(
+                colour.R,
+                Is.GreaterThan(0.8),
+                $"{label} did not paint the brush content at its own delayed time"
+            );
+            Assert.That(
+                colour.B,
+                Is.LessThan(0.05),
+                $"{label} painted the parent's composition-time snapshot instead of the delayed one"
+            );
         });
     }
 
@@ -131,8 +154,12 @@ public class DelayAnimationNestedBrushTimeTests
     {
         var fill = new SolidColorBrush();
         var animation = new KeyFrameAnimation<Color>();
-        animation.KeyFrames.Add(new KeyFrame<Color> { Value = { Value = Colors.Red }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<Color> { Value = { Value = Colors.Blue }, KeyTime = { Value = CompositionTime } });
+        animation.KeyFrames.Add(
+            new KeyFrame<Color> { Value = { Value = Colors.Red }, KeyTime = { Value = MediaTime.Zero } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<Color> { Value = { Value = Colors.Blue }, KeyTime = { Value = CompositionTime } }
+        );
         fill.Color.SetKeyFrameAnimation(animation);
 
         var content = new RectShape();
@@ -164,8 +191,12 @@ public class DelayAnimationNestedBrushTimeTests
         {
             var brightness = new Brightness();
             var animation = new KeyFrameAnimation<float>();
-            animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 40f }, KeyTime = { Value = MediaTime.Zero } });
-            animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 220f }, KeyTime = { Value = MediaTime.FromSeconds(2) } });
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { Value = { Value = 40f }, KeyTime = { Value = MediaTime.Zero } }
+            );
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { Value = { Value = 220f }, KeyTime = { Value = MediaTime.FromSeconds(2) } }
+            );
             brightness.Amount.SetKeyFrameAnimation(animation);
 
             var delay = new DelayAnimationEffect();
@@ -201,11 +232,15 @@ public class DelayAnimationNestedBrushTimeTests
             {
                 int i = ((y * bitmap.Width) + x) * 4;
                 double alpha = (double)BitConverter.UInt16BitsToHalf(pixels[i + 3]);
-                if (alpha < 0.999) continue;
-                samples.Add((
-                    (double)BitConverter.UInt16BitsToHalf(pixels[i]) / alpha,
-                    (double)BitConverter.UInt16BitsToHalf(pixels[i + 1]) / alpha,
-                    (double)BitConverter.UInt16BitsToHalf(pixels[i + 2]) / alpha));
+                if (alpha < 0.999)
+                    continue;
+                samples.Add(
+                    (
+                        (double)BitConverter.UInt16BitsToHalf(pixels[i]) / alpha,
+                        (double)BitConverter.UInt16BitsToHalf(pixels[i + 1]) / alpha,
+                        (double)BitConverter.UInt16BitsToHalf(pixels[i + 2]) / alpha
+                    )
+                );
             }
         }
 
@@ -213,5 +248,4 @@ public class DelayAnimationNestedBrushTimeTests
         samples.Sort((a, b) => a.R.CompareTo(b.R));
         return samples[samples.Count / 2];
     }
-
 }

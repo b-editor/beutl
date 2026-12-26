@@ -14,8 +14,7 @@ public sealed class RenderTargetSharedSurfaceTests
         var context = new Mock<IGraphicsContext>();
         context.Setup(x => x.CreateTexture2D(4, 4, TextureFormat.RGBA16Float)).Returns(texture);
 
-        Assert.Throws<InvalidOperationException>(
-            () => RenderTarget.CreateSharedSurface(context.Object, 4, 4, out _));
+        Assert.Throws<InvalidOperationException>(() => RenderTarget.CreateSharedSurface(context.Object, 4, 4, out _));
 
         Assert.That(texture.DisposeCount, Is.EqualTo(1));
         Assert.That(texture.CreatedSurface!.Handle, Is.EqualTo(IntPtr.Zero));
@@ -28,8 +27,7 @@ public sealed class RenderTargetSharedSurfaceTests
         var context = new Mock<IGraphicsContext>();
         context.Setup(x => x.CreateTexture2D(4, 4, TextureFormat.RGBA16Float)).Returns(texture);
 
-        Assert.Throws<InvalidOperationException>(
-            () => RenderTarget.CreateSharedSurface(context.Object, 4, 4, out _));
+        Assert.Throws<InvalidOperationException>(() => RenderTarget.CreateSharedSurface(context.Object, 4, 4, out _));
 
         Assert.That(texture.DisposeCount, Is.EqualTo(1));
     }
@@ -72,12 +70,11 @@ public sealed class RenderTargetSharedSurfaceTests
 
         public override SKSurface CreateSkiaSurface() => null!;
 
-        public override void ClearToTransparent()
-            => throw new InvalidOperationException("A declined wrap must not reach the clear.");
+        public override void ClearToTransparent() =>
+            throw new InvalidOperationException("A declined wrap must not reach the clear.");
     }
 
-    private abstract class RasterBackedTexture(int width, int height)
-        : ITexture2D, ITransparentClearableTexture
+    private abstract class RasterBackedTexture(int width, int height) : ITexture2D, ITransparentClearableTexture
     {
         public int Width { get; } = width;
 
@@ -119,9 +116,7 @@ public sealed class RenderTargetSharedSurfaceTests
 
         public abstract void ClearToTransparent();
 
-        public void MarkContentsTransparent()
-        {
-        }
+        public void MarkContentsTransparent() { }
 
         public void Dispose() => DisposeCount++;
     }
@@ -131,13 +126,12 @@ public sealed class RenderTargetSharedSurfaceTests
     {
         public override bool HasTransparentContents => false;
 
-        public override SKSurface CreateSkiaSurface()
-            => failOnSurfaceCreation
+        public override SKSurface CreateSkiaSurface() =>
+            failOnSurfaceCreation
                 ? throw new InvalidOperationException("surface creation failed")
                 : CreateRasterSurface();
 
-        public override void ClearToTransparent()
-            => throw new InvalidOperationException("clear failed");
+        public override void ClearToTransparent() => throw new InvalidOperationException("clear failed");
     }
 
     private sealed class ClearableRasterTexture(int width, int height) : RasterBackedTexture(width, height)

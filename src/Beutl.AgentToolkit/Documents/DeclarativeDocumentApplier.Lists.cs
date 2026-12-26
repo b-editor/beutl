@@ -14,7 +14,11 @@ internal sealed partial class DeclarativeDocumentApplier
 {
     private void ApplyListProperties(EngineObject target, JsonObject desired, bool isNew, string? skipProperty = null)
     {
-        foreach (IListProperty listProperty in target.Properties.OfType<IListProperty>().Where(list => !target.IsBaseField(list)))
+        foreach (
+            IListProperty listProperty in target
+                .Properties.OfType<IListProperty>()
+                .Where(list => !target.IsBaseField(list))
+        )
         {
             if (skipProperty is not null && string.Equals(listProperty.Name, skipProperty, StringComparison.Ordinal))
             {
@@ -23,7 +27,13 @@ internal sealed partial class DeclarativeDocumentApplier
 
             if (desired.TryGetPropertyValue(listProperty.Name, out JsonNode? node))
             {
-                ApplyIdentityList(listProperty, listProperty.ElementType, listProperty.Name, RequireArrayMember(node, listProperty.Name), target);
+                ApplyIdentityList(
+                    listProperty,
+                    listProperty.ElementType,
+                    listProperty.Name,
+                    RequireArrayMember(node, listProperty.Name),
+                    target
+                );
             }
             else if (!isNew)
             {
@@ -32,7 +42,13 @@ internal sealed partial class DeclarativeDocumentApplier
         }
     }
 
-    private void ApplyIdentityList(IList list, Type elementBaseType, string fieldName, JsonArray desired, CoreObject? owner)
+    private void ApplyIdentityList(
+        IList list,
+        Type elementBaseType,
+        string fieldName,
+        JsonArray desired,
+        CoreObject? owner
+    )
     {
         if (!CollectionReconciler.IsIdentityArray(desired))
         {
@@ -49,14 +65,18 @@ internal sealed partial class DeclarativeDocumentApplier
             if (desired[index] is not JsonObject itemJson)
             {
                 string entryPath = CreateIdentityListItemPath(fieldName, index);
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Identity array entry at '{entryPath}' is not an object.",
-                    entryPath,
-                    "Each identity-array member must be a JSON object with an optional Id; remove null/primitive entries."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Identity array entry at '{entryPath}' is not an object.",
+                        entryPath,
+                        "Each identity-array member must be a JSON object with an optional Id; remove null/primitive entries."
+                    )
+                );
             }
 
-            if (CollectionReconciler.TryGetId(itemJson, out Guid id)) retained.Add(id);
+            if (CollectionReconciler.TryGetId(itemJson, out Guid id))
+                retained.Add(id);
         }
 
         var itemsById = new Dictionary<Guid, CoreObject>();
@@ -76,7 +96,8 @@ internal sealed partial class DeclarativeDocumentApplier
                 itemJson,
                 CreateIdentityListItemPath(fieldName, desiredIndex),
                 owner,
-                itemsById);
+                itemsById
+            );
             applied.Add((item, desiredIndex));
         }
 
@@ -101,13 +122,16 @@ internal sealed partial class DeclarativeDocumentApplier
         JsonObject itemJson,
         string itemPath,
         CoreObject? owner,
-        Dictionary<Guid, CoreObject> itemsById)
+        Dictionary<Guid, CoreObject> itemsById
+    )
     {
         CoreObject item;
         try
         {
-            if (CollectionReconciler.TryGetId(itemJson, out Guid id)
-                && itemsById.TryGetValue(id, out CoreObject? existing))
+            if (
+                CollectionReconciler.TryGetId(itemJson, out Guid id)
+                && itemsById.TryGetValue(id, out CoreObject? existing)
+            )
             {
                 item = existing;
                 ApplyCoreObject(item, itemJson);
@@ -131,11 +155,15 @@ internal sealed partial class DeclarativeDocumentApplier
                     Uri? incomingBaseUri = ResolveIncomingBaseUri(scene.Uri, itemJson);
                     ApplyNewObject(element, elementJson, incomingBaseUri);
                     // Flow operators have a leading PortalObject; use the actual content type for its color.
-                    if (!elementJson.ContainsKey(nameof(Element.AccentColor))
-                        && element.Objects.FirstOrDefault(obj => obj is not PortalObject) is { } content)
+                    if (
+                        !elementJson.ContainsKey(nameof(Element.AccentColor))
+                        && element.Objects.FirstOrDefault(obj => obj is not PortalObject) is { } content
+                    )
                     {
                         Type contentType = content.GetType();
-                        element.AccentColor.Value = ElementAccentColorGenerator.GenerateColor(contentType.FullName ?? contentType.Name);
+                        element.AccentColor.Value = ElementAccentColorGenerator.GenerateColor(
+                            contentType.FullName ?? contentType.Name
+                        );
                     }
 
                     if (!KeepsIncomingElementFiles || !TryKeepIncomingElementUri(scene, element, incomingBaseUri))
@@ -151,11 +179,14 @@ internal sealed partial class DeclarativeDocumentApplier
         }
         catch (Exception ex) when (ex is not ReconcileException)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Desired document produced a fallback object or invalid serialized object at '{itemPath}': {ex.Message}",
-                itemPath,
-                "Call get_schema for the concrete type, then retry apply_edit with serialized property shapes returned by the schema. Objects require concrete EngineObject discriminators from get_schema; typed property values such as Pen, Brush, Transform, Effect, and Animation also require concrete schema-returned object shapes."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Desired document produced a fallback object or invalid serialized object at '{itemPath}': {ex.Message}",
+                    itemPath,
+                    "Call get_schema for the concrete type, then retry apply_edit with serialized property shapes returned by the schema. Objects require concrete EngineObject discriminators from get_schema; typed property values such as Pen, Brush, Transform, Effect, and Animation also require concrete schema-returned object shapes."
+                )
+            );
         }
 
         return item;
@@ -185,15 +216,17 @@ internal sealed partial class DeclarativeDocumentApplier
 
         for (int i = 0; i < list.Count; i++)
         {
-            if (list[i] is IFlowOperator
-                && (i == 0 || list[i - 1] is not PortalObject))
+            if (list[i] is IFlowOperator && (i == 0 || list[i - 1] is not PortalObject))
             {
                 CoreObject flowOperator = (CoreObject)list[i]!;
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Flow operator '{flowOperator.GetType().Name}' in Objects is not preceded by a PortalObject.",
-                    flowOperator.Id.Value.ToString(),
-                    "Keep a PortalObject entry immediately before each flow operator in Objects (Element.AddObject pairs them); do not reorder or delete the portal out of the pair."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Flow operator '{flowOperator.GetType().Name}' in Objects is not preceded by a PortalObject.",
+                        flowOperator.Id.Value.ToString(),
+                        "Keep a PortalObject entry immediately before each flow operator in Objects (Element.AddObject pairs them); do not reorder or delete the portal out of the pair."
+                    )
+                );
             }
         }
     }
@@ -213,11 +246,14 @@ internal sealed partial class DeclarativeDocumentApplier
                 // A wholesale replacement of an object list must not insert a null or primitive member:
                 // the collection accepts it, then rendering/audio paths dereference the null element.
                 string entryPath = CreateIdentityListItemPath(fieldName, index);
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"List entry at '{entryPath}' is not an object.",
-                    entryPath,
-                    "Each member of this object list must be a JSON object; remove null/primitive entries."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"List entry at '{entryPath}' is not an object.",
+                        entryPath,
+                        "Each member of this object list must be a JSON object; remove null/primitive entries."
+                    )
+                );
             }
 
             if (node is null)
@@ -226,9 +262,11 @@ internal sealed partial class DeclarativeDocumentApplier
                 continue;
             }
 
-            items.Add(node is JsonObject obj && typedObjectList
-                ? DeserializeListItem(obj, elementBaseType, ResolveBaseUri(owner) ?? _documentBaseUri)
-                : EnumJsonValueNormalizer.Deserialize(node, elementBaseType, CreateOptions(owner)));
+            items.Add(
+                node is JsonObject obj && typedObjectList
+                    ? DeserializeListItem(obj, elementBaseType, ResolveBaseUri(owner) ?? _documentBaseUri)
+                    : EnumJsonValueNormalizer.Deserialize(node, elementBaseType, CreateOptions(owner))
+            );
         }
 
         list.Clear();
@@ -238,8 +276,7 @@ internal sealed partial class DeclarativeDocumentApplier
         }
     }
 
-    private static string CreateIdentityListItemPath(string fieldName, int index)
-        => $"{fieldName}[{index}]";
+    private static string CreateIdentityListItemPath(string fieldName, int index) => $"{fieldName}[{index}]";
 
     // A present but non-array child-list value is a malformed document, not an intentional omission:
     // treating it as "clear" (the absent-property branch) would silently erase the whole list on a typo.
@@ -250,11 +287,14 @@ internal sealed partial class DeclarativeDocumentApplier
             return array;
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
-            $"'{fieldName}' must be a JSON array.",
-            fieldName,
-            $"Provide '{fieldName}' as an array of members, or omit it entirely to clear the list."));
+        throw new ReconcileException(
+            new ToolError(
+                ErrorCode.ValidationRejected,
+                $"'{fieldName}' must be a JSON array.",
+                fieldName,
+                $"Provide '{fieldName}' as an array of members, or omit it entirely to clear the list."
+            )
+        );
     }
 
     // A present but non-object map value is a malformed document, not an intentional omission: treating
@@ -266,11 +306,14 @@ internal sealed partial class DeclarativeDocumentApplier
             return obj;
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
-            $"'{fieldName}' must be a JSON object.",
-            fieldName,
-            $"Provide '{fieldName}' as an object keyed by property name, or omit it entirely to clear it."));
+        throw new ReconcileException(
+            new ToolError(
+                ErrorCode.ValidationRejected,
+                $"'{fieldName}' must be a JSON object.",
+                fieldName,
+                $"Provide '{fieldName}' as an object keyed by property name, or omit it entirely to clear it."
+            )
+        );
     }
 
     private CoreObject CreateIdentityListItem(JsonObject itemJson, Type elementBaseType, CoreObject? owner)
@@ -279,10 +322,12 @@ internal sealed partial class DeclarativeDocumentApplier
         CopyIfPresent(itemJson, shell, "$type");
         CopyIfPresent(itemJson, shell, nameof(CoreObject.Id));
 
-        return (CoreObject)CoreSerializer.DeserializeFromJsonObject(
-            NormalizeCoreSerializableJson(shell, elementBaseType),
-            elementBaseType,
-            CreateOptions(owner));
+        return (CoreObject)
+            CoreSerializer.DeserializeFromJsonObject(
+                NormalizeCoreSerializableJson(shell, elementBaseType),
+                elementBaseType,
+                CreateOptions(owner)
+            );
     }
 
     private static void CopyIfPresent(JsonObject source, JsonObject destination, string propertyName)

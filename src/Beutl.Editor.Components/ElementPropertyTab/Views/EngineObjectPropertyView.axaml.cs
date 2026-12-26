@@ -21,11 +21,16 @@ namespace Beutl.Editor.Components.ElementPropertyTab.Views;
 
 public sealed partial class EngineObjectPropertyView : UserControl
 {
-    private bool TryGetAgentTarget([NotNullWhen(true)] out IEditorContext? editor, [NotNullWhen(true)] out EngineObject? obj)
+    private bool TryGetAgentTarget(
+        [NotNullWhen(true)] out IEditorContext? editor,
+        [NotNullWhen(true)] out EngineObject? obj
+    )
     {
-        if (DataContext is EngineObjectPropertyViewModel { Model: { } model } viewModel
+        if (
+            DataContext is EngineObjectPropertyViewModel { Model: { } model } viewModel
             && model.FindHierarchicalParent<Scene>() is not null
-            && viewModel.GetService<IEditorContext>() is { } context)
+            && viewModel.GetService<IEditorContext>() is { } context
+        )
         {
             editor = context;
             obj = model;
@@ -39,8 +44,7 @@ public sealed partial class EngineObjectPropertyView : UserControl
 
     private void ObjectMenu_Opening(object? sender, EventArgs e)
     {
-        sendToAgent.IsEnabled = TryGetAgentTarget(out var editor, out _)
-            && AgentComposerLauncher.IsAvailable(editor);
+        sendToAgent.IsEnabled = TryGetAgentTarget(out var editor, out _) && AgentComposerLauncher.IsAvailable(editor);
     }
 
     private async void SendToAgent_Click(object? sender, RoutedEventArgs e)
@@ -59,22 +63,27 @@ public sealed partial class EngineObjectPropertyView : UserControl
             if (DataContext is EngineObjectPropertyViewModel viewModel)
                 ShowRow(e.Container, viewModel.FindRows(viewModel.SearchText.Value));
         };
-        Interaction.SetBehaviors(this,
-        [
-            new _DragBehavior() { DragControl = dragBorder },
-        ]);
+        Interaction.SetBehaviors(this, [new _DragBehavior() { DragControl = dragBorder }]);
         AddHandler(DragDrop.DragOverEvent, DragOver);
         AddHandler(DragDrop.DropEvent, Drop);
     }
 
     private void SaveAsTemplate_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not EngineObjectPropertyViewModel viewModel) return;
+        if (DataContext is not EngineObjectPropertyViewModel viewModel)
+            return;
 
         string defaultName = TypeDisplayHelpers.GetLocalizedName(viewModel.Model.GetType());
         var templates = viewModel.GetRequiredService<ObjectTemplateService>();
-        TemplateSaving.ShowSaveFlyout(viewModel.GetRequiredService<INotificationService>(),
-            templates, viewModel.GetService<Media.FontManager>(), this, viewModel.Model, templates.GetUniqueName(defaultName), showAtPointer: false);
+        TemplateSaving.ShowSaveFlyout(
+            viewModel.GetRequiredService<INotificationService>(),
+            templates,
+            viewModel.GetService<Media.FontManager>(),
+            this,
+            viewModel.Model,
+            templates.GetUniqueName(defaultName),
+            showAtPointer: false
+        );
     }
 
     public void Remove_Click(object? sender, RoutedEventArgs e)
@@ -90,9 +99,11 @@ public sealed partial class EngineObjectPropertyView : UserControl
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
+        if (
+            e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
             && TypeFormat.ToType(typeName) is { } item2
-            && DataContext is EngineObjectPropertyViewModel { CanEdit.Value: true } viewModel2)
+            && DataContext is EngineObjectPropertyViewModel { CanEdit.Value: true } viewModel2
+        )
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             EngineObject obj = viewModel2.Model;
@@ -103,9 +114,14 @@ public sealed partial class EngineObjectPropertyView : UserControl
             int index = element.Objects.IndexOf(obj);
 
             int insertIndex = half < position.Y ? index + 1 : index;
-            viewModel2.GetRequiredService<IElementObjectService>()
-                .InsertAt(element, insertIndex, (EngineObject)LibraryItemFactory.CreateInstance(
-                    viewModel2.GetService<LibraryService>(), libraryItemId, item2));
+            viewModel2
+                .GetRequiredService<IElementObjectService>()
+                .InsertAt(
+                    element,
+                    insertIndex,
+                    (EngineObject)
+                        LibraryItemFactory.CreateInstance(viewModel2.GetService<LibraryService>(), libraryItemId, item2)
+                );
 
             e.Handled = true;
         }
@@ -113,8 +129,10 @@ public sealed partial class EngineObjectPropertyView : UserControl
 
     private void DragOver(object? sender, DragEventArgs e)
     {
-        if (DataContext is EngineObjectPropertyViewModel { CanEdit.Value: true }
-            && e.DataTransfer.Contains(BeutlDataFormats.EngineObject))
+        if (
+            DataContext is EngineObjectPropertyViewModel { CanEdit.Value: true }
+            && e.DataTransfer.Contains(BeutlDataFormats.EngineObject)
+        )
         {
             e.DragEffects = DragDropEffects.Copy | DragDropEffects.Link;
         }
@@ -124,14 +142,15 @@ public sealed partial class EngineObjectPropertyView : UserControl
     private void Search(EngineObjectPropertyViewModel viewModel, string text)
     {
         IReadOnlyCollection<IPropertyEditorContext?> rows = viewModel.FindRows(text);
-        if (rows.Count > 0 && text.Length > 0) viewModel.IsExpanded.Value = true;
+        if (rows.Count > 0 && text.Length > 0)
+            viewModel.IsExpanded.Value = true;
         ((Control)Content!).IsVisible = rows.Count > 0 || text.Length == 0;
         foreach (Control row in propertiesList.GetRealizedContainers())
             ShowRow(row, rows);
     }
 
-    private void ShowRow(Control row, IReadOnlyCollection<IPropertyEditorContext?> rows)
-        => row.IsVisible = rows.Contains(propertiesList.ItemFromContainer(row) as IPropertyEditorContext);
+    private void ShowRow(Control row, IReadOnlyCollection<IPropertyEditorContext?> rows) =>
+        row.IsVisible = rows.Contains(propertiesList.ItemFromContainer(row) as IPropertyEditorContext);
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -169,16 +188,16 @@ public sealed partial class EngineObjectPropertyView : UserControl
     {
         protected override void OnMoveDraggedItem(ItemsControl? itemsControl, int oldIndex, int newIndex)
         {
-            if (itemsControl?.DataContext is ElementPropertyTabViewModel
+            if (
+                itemsControl?.DataContext is ElementPropertyTabViewModel
                 {
                     CanEdit.Value: true,
                     DisplayedElement.Value: { } element
-                } viewModel)
+                } viewModel
+            )
             {
-                viewModel.GetRequiredService<IElementObjectService>()
-                    .Move(element, oldIndex, newIndex);
+                viewModel.GetRequiredService<IElementObjectService>().Move(element, oldIndex, newIndex);
             }
         }
     }
-
 }

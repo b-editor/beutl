@@ -30,7 +30,8 @@ internal sealed class ElementStructureService : IElementStructureService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(elements);
         Element[] editable = RemovableElements(scene, elements);
-        if (editable.Length == 0) return;
+        if (editable.Length == 0)
+            return;
 
         _historyManager.CommitPendingUnlessJoined();
         GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, editable);
@@ -46,18 +47,29 @@ internal sealed class ElementStructureService : IElementStructureService
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(targets);
-        if (targets.Count == 0 || scene.Uri is null) return;
+        if (targets.Count == 0 || scene.Uri is null)
+            return;
 
         if (!targets.Any(target => !scene.IsElementLocked(target) && LeavesAFrameOnEachSide(scene, target, at)))
             return;
-        _historyManager.ExecuteInTransaction(() =>
-        {
-            GroupElement[] fitting =
-                [.. scene.GroupElements.Where(group => group.CanResize && group.Fits(group.GetMembers(scene)))];
-            IReadOnlyList<Element> added = SplitCore(
-                scene, targets, at, _decoders, autoAdjustDuration: _configuration.AutoAdjustSceneDuration.Value);
-            FitSplitGroups(scene, fitting, added);
-        }, CommandNames.SplitElement);
+        _historyManager.ExecuteInTransaction(
+            () =>
+            {
+                GroupElement[] fitting =
+                [
+                    .. scene.GroupElements.Where(group => group.CanResize && group.Fits(group.GetMembers(scene))),
+                ];
+                IReadOnlyList<Element> added = SplitCore(
+                    scene,
+                    targets,
+                    at,
+                    _decoders,
+                    autoAdjustDuration: _configuration.AutoAdjustSceneDuration.Value
+                );
+                FitSplitGroups(scene, fitting, added);
+            },
+            CommandNames.SplitElement
+        );
     }
 
     // A group that ended with its content still does, and so do both halves of one that is split.
@@ -65,23 +77,35 @@ internal sealed class ElementStructureService : IElementStructureService
     {
         foreach (GroupElement group in scene.GroupElements.OrderByDescending(group => group.Layer))
         {
-            bool isHalf = fitting.Contains(group)
-                          || (added.Contains(group.Element)
-                              && fitting.Any(front => front.Layer == group.Layer && front.Element.Range.End == group.Element.Start.Value));
+            bool isHalf =
+                fitting.Contains(group)
+                || (
+                    added.Contains(group.Element)
+                    && fitting.Any(front =>
+                        front.Layer == group.Layer && front.Element.Range.End == group.Element.Start.Value
+                    )
+                );
             if (isHalf && group.GetMembers(scene) is var members && !group.Fits(members))
                 group.Portal.Count.Value = (int)(group.GetContentEnd(members) - group.Layer);
         }
     }
 
     // Shared by single-cut Razor and batch edits; the caller owns the history transaction.
-    internal static IReadOnlyList<Element> SplitCore(Scene scene, IReadOnlyList<Element> targets, MediaTime at,
-        DecoderRegistry decoders, SplitBatch? batch = null, bool autoAdjustDuration = true)
+    internal static IReadOnlyList<Element> SplitCore(
+        Scene scene,
+        IReadOnlyList<Element> targets,
+        MediaTime at,
+        DecoderRegistry decoders,
+        SplitBatch? batch = null,
+        bool autoAdjustDuration = true
+    )
     {
         var groupUpdates = new Dictionary<ImmutableHashSet<Guid>, List<Guid>>(ReferenceEqualityComparer.Instance);
         var added = new List<Element>();
         foreach (Element target in targets)
         {
-            if (scene.IsElementLocked(target) || !LeavesAFrameOnEachSide(scene, target, at)) continue;
+            if (scene.IsElementLocked(target) || !LeavesAFrameOnEachSide(scene, target, at))
+                continue;
 
             Element backward = SplitElement(scene, target, at, decoders, batch, autoAdjustDuration);
             added.Add(backward);
@@ -98,14 +122,23 @@ internal sealed class ElementStructureService : IElementStructureService
             }
         }
 
-        if (batch == null) InsertSplitGroups(scene, groupUpdates);
+        if (batch == null)
+            InsertSplitGroups(scene, groupUpdates);
         else
             foreach (List<Guid> ids in groupUpdates.Values)
-                if (ids.Count >= 2) batch.PendingGroups.Add([.. ids]);
+                if (ids.Count >= 2)
+                    batch.PendingGroups.Add([.. ids]);
         return added;
     }
 
-    private static Element SplitElement(Scene scene, Element target, MediaTime at, DecoderRegistry decoders, SplitBatch? batch, bool autoAdjustDuration)
+    private static Element SplitElement(
+        Scene scene,
+        Element target,
+        MediaTime at,
+        DecoderRegistry decoders,
+        SplitBatch? batch,
+        bool autoAdjustDuration
+    )
     {
         MediaTime forwardDuration = at - target.Start.Value;
         MediaTime backwardDuration = target.Length.Value - forwardDuration;
@@ -119,7 +152,9 @@ internal sealed class ElementStructureService : IElementStructureService
         backward.EnterTransition.Value = null;
         // Detached group children (sound or drawable) subscribe to inherited timing only when published.
         // Establish that timing before calculating the new fragment's source positions.
-        foreach (EngineObject group in backward.Objects.Where(o => o is SoundGroup or DrawableGroup or DrawableDecorator))
+        foreach (
+            EngineObject group in backward.Objects.Where(o => o is SoundGroup or DrawableGroup or DrawableDecorator)
+        )
             RestoreGroupTiming(group);
 
         ShiftLocalKeyFrames(backward, -forwardDuration);
@@ -148,7 +183,7 @@ internal sealed class ElementStructureService : IElementStructureService
     {
         MediaTime frame = SceneTimeRangeService.GetFrameDuration(scene);
         return at - SceneTimeRangeService.SnapToFrame(scene, target.Start.Value) >= frame
-               && SceneTimeRangeService.SnapToFrame(scene, target.Range.End) - at >= frame;
+            && SceneTimeRangeService.SnapToFrame(scene, target.Range.End) - at >= frame;
     }
 
     // Each group of new pieces goes right after the group its clips came from. One pass finds where those groups
@@ -179,7 +214,8 @@ internal sealed class ElementStructureService : IElementStructureService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(ids);
         ids = FilterStrandingIds(scene, FilterUnlockedIds(scene, ids));
-        if (ids.Count == 0 || (ids.Count < 2 && !IsAnyGrouped(scene, ids))) return;
+        if (ids.Count == 0 || (ids.Count < 2 && !IsAnyGrouped(scene, ids)))
+            return;
 
         _historyManager.CommitPendingUnlessJoined();
         // Remove ids from existing groups first — with a single id this acts as
@@ -202,15 +238,16 @@ internal sealed class ElementStructureService : IElementStructureService
         ArgumentNullException.ThrowIfNull(ids);
         ids = FilterStrandingIds(scene, FilterUnlockedIds(scene, ids));
         // A call with nothing to do leaves what is pending alone.
-        if (!IsAnyGrouped(scene, ids)) return;
+        if (!IsAnyGrouped(scene, ids))
+            return;
 
         _historyManager.CommitPendingUnlessJoined();
         scene.RemoveElementsFromGroups(ids);
         _historyManager.CommitUnlessJoined(CommandNames.UnlinkElements);
     }
 
-    private static bool IsAnyGrouped(Scene scene, IReadOnlyCollection<Guid> ids)
-        => ids.Any(id => scene.FindGroup(id) is not null);
+    private static bool IsAnyGrouped(Scene scene, IReadOnlyCollection<Guid> ids) =>
+        ids.Any(id => scene.FindGroup(id) is not null);
 
     // Refuses to pull an editable member out of a group when that would leave the group with only a
     // locked survivor: disbanding it would silently change the locked member's grouping. Such ids are
@@ -218,10 +255,12 @@ internal sealed class ElementStructureService : IElementStructureService
     // use this — removal ops (Delete/Cut) must always prune a removed element's id.
     private static IReadOnlyCollection<Guid> FilterStrandingIds(Scene scene, IReadOnlyCollection<Guid> ids)
     {
-        if (ids.Count == 0) return ids;
+        if (ids.Count == 0)
+            return ids;
 
         HashSet<Guid>? lockedIds = CollectLockedIds(scene);
-        if (lockedIds is null) return ids;
+        if (lockedIds is null)
+            return ids;
 
         var idSet = new HashSet<Guid>(ids);
         HashSet<Guid>? refused = null;
@@ -231,7 +270,8 @@ internal sealed class ElementStructureService : IElementStructureService
             bool lockedSurvivor = false;
             foreach (Guid member in group)
             {
-                if (idSet.Contains(member)) continue;
+                if (idSet.Contains(member))
+                    continue;
                 survivors++;
                 lockedSurvivor |= lockedIds.Contains(member);
             }
@@ -240,27 +280,31 @@ internal sealed class ElementStructureService : IElementStructureService
             {
                 foreach (Guid member in group)
                 {
-                    if (idSet.Contains(member)) (refused ??= []).Add(member);
+                    if (idSet.Contains(member))
+                        (refused ??= []).Add(member);
                 }
             }
         }
 
-        if (refused is null) return ids;
+        if (refused is null)
+            return ids;
         return ids.Where(id => !refused.Contains(id)).ToArray();
     }
 
     // Only the user's locks stop a removal. Recovery protection does not: removing a protected element
     // leaves its retained file alone, so deleting it is how the user gets rid of content they cannot repair.
-    private static Element[] RemovableElements(Scene scene, IReadOnlyList<Element> elements)
-        => elements.Where(e => !scene.IsElementLockedByUser(e)).ToArray();
+    private static Element[] RemovableElements(Scene scene, IReadOnlyList<Element> elements) =>
+        elements.Where(e => !scene.IsElementLockedByUser(e)).ToArray();
 
     // Ids with no matching element cannot be locked and pass through unchanged.
     private static IReadOnlyCollection<Guid> FilterUnlockedIds(Scene scene, IReadOnlyCollection<Guid> ids)
     {
-        if (ids.Count == 0) return ids;
+        if (ids.Count == 0)
+            return ids;
 
         HashSet<Guid>? locked = CollectLockedIds(scene);
-        if (locked is null) return ids;
+        if (locked is null)
+            return ids;
         return ids.Where(id => !locked.Contains(id)).ToArray();
     }
 
@@ -270,7 +314,8 @@ internal sealed class ElementStructureService : IElementStructureService
         HashSet<Guid>? lockedIds = null;
         foreach (Element child in scene.Children)
         {
-            if (scene.IsElementLocked(child)) (lockedIds ??= []).Add(child.Id.Value);
+            if (scene.IsElementLocked(child))
+                (lockedIds ??= []).Add(child.Id.Value);
         }
 
         return lockedIds;
@@ -300,9 +345,12 @@ internal sealed class ElementStructureService : IElementStructureService
     internal static bool ShiftLocalKeyFrames(object root, MediaTime delta)
     {
         bool shifted = false;
-        foreach (IKeyFrameAnimation anim in ChildObjects.Walk(root, static obj => obj is ProjectItem)
-                     .OfType<IKeyFrameAnimation>()
-                     .Where(anim => !anim.UseGlobalClock.Value))
+        foreach (
+            IKeyFrameAnimation anim in ChildObjects
+                .Walk(root, static obj => obj is ProjectItem)
+                .OfType<IKeyFrameAnimation>()
+                .Where(anim => !anim.UseGlobalClock.Value)
+        )
         {
             foreach (IKeyFrame keyframe in anim.KeyFrames.ToArray())
             {
@@ -329,16 +377,18 @@ internal sealed class ElementStructureService : IElementStructureService
                 child.TimeRange.Value = group.TimeRange.Value;
                 child.ZIndex.Value = group.ZIndex.Value;
             }
-            if (child is SoundGroup or DrawableGroup or DrawableDecorator) RestoreGroupTiming(child);
+            if (child is SoundGroup or DrawableGroup or DrawableDecorator)
+                RestoreGroupTiming(child);
         }
     }
 
-    private static IEnumerable<Drawable> DrawableChildren(Drawable drawable) => drawable switch
-    {
-        DrawableGroup group => group.Children,
-        DrawableDecorator decorator => decorator.Children,
-        _ => [],
-    };
+    private static IEnumerable<Drawable> DrawableChildren(Drawable drawable) =>
+        drawable switch
+        {
+            DrawableGroup group => group.Children,
+            DrawableDecorator decorator => decorator.Children,
+            _ => [],
+        };
 
     // Group children share their clip's clock, but each source needs its own speed-aware
     // offset. Stop at scene references: their contents belong to the referenced scene.
@@ -346,14 +396,17 @@ internal sealed class ElementStructureService : IElementStructureService
     {
         var result = new List<ISplittable>();
         var effects = new HashSet<FilterEffect>(ReferenceEqualityComparer.Instance);
-        foreach (EngineObject obj in element.Objects) Add(obj);
+        foreach (EngineObject obj in element.Objects)
+            Add(obj);
         return result;
 
         void Add(EngineObject obj)
         {
-            if (obj is ISplittable splittable) result.Add(splittable);
+            if (obj is ISplittable splittable)
+                result.Add(splittable);
             if (obj is SoundGroup group)
-                foreach (Sound child in group.Children) Add(child);
+                foreach (Sound child in group.Children)
+                    Add(child);
             if (obj is Drawable drawable)
                 AddDrawable(drawable);
         }
@@ -364,59 +417,85 @@ internal sealed class ElementStructureService : IElementStructureService
             AddEffect(drawable.FilterEffect.Value);
             foreach (Drawable child in DrawableChildren(drawable))
             {
-                if (!child.IsTimeAnchor.Value) Add(child);
+                if (!child.IsTimeAnchor.Value)
+                    Add(child);
             }
         }
 
         void AddEffect(FilterEffect? effect)
         {
-            if (effect is null || !effects.Add(effect)) return;
-            if (effect is ISplittable splittable) result.Add(splittable);
-            foreach (FilterEffect nested in effect.GetNestedEffects()) AddEffect(nested);
+            if (effect is null || !effects.Add(effect))
+                return;
+            if (effect is ISplittable splittable)
+                result.Add(splittable);
+            foreach (FilterEffect nested in effect.GetNestedEffects())
+                AddEffect(nested);
         }
     }
 
     private readonly record struct SplitSource(
-        ISplittable Source, MediaTime PositionAtCut, MediaTime ContextAtCut, bool Supported, SlippableMedia.Target? AtCut = null);
+        ISplittable Source,
+        MediaTime PositionAtCut,
+        MediaTime ContextAtCut,
+        bool Supported,
+        SlippableMedia.Target? AtCut = null
+    );
 
-    private static List<SplitSource> CaptureSplitSources(Element element, MediaTime forwardDuration, SplitBatch? batch, DecoderRegistry decoders)
+    private static List<SplitSource> CaptureSplitSources(
+        Element element,
+        MediaTime forwardDuration,
+        SplitBatch? batch,
+        DecoderRegistry decoders
+    )
     {
         List<ISplittable> splittables = OwnedSplittables(element);
         var sources = new List<SplitSource>(splittables.Count);
-        if (splittables.Count == 0) return sources;
+        if (splittables.Count == 0)
+            return sources;
 
-        Dictionary<ISplittable, SlippableMedia.Target> targets = CollectSplitTargets(element, splittables, batch, decoders);
+        Dictionary<ISplittable, SlippableMedia.Target> targets = CollectSplitTargets(
+            element,
+            splittables,
+            batch,
+            decoders
+        );
         foreach (ISplittable splittable in splittables)
         {
-            if (!targets.TryGetValue(splittable, out SlippableMedia.Target? target) || !target.IsMappingSupported
-                || target.AtMoment(forwardDuration) is not { } atCut)
+            if (
+                !targets.TryGetValue(splittable, out SlippableMedia.Target? target)
+                || !target.IsMappingSupported
+                || target.AtMoment(forwardDuration) is not { } atCut
+            )
             {
                 sources.Add(new(splittable, MediaTime.Zero, MediaTime.Zero, false));
                 continue;
             }
 
-            sources.Add(new(
-                splittable,
-                atCut.SourcePosition(forwardDuration),
-                atCut.ContextTime(forwardDuration),
-                true,
-                atCut));
+            sources.Add(
+                new(splittable, atCut.SourcePosition(forwardDuration), atCut.ContextTime(forwardDuration), true, atCut)
+            );
         }
 
         return sources;
     }
 
     private static Dictionary<ISplittable, SlippableMedia.Target> CollectSplitTargets(
-        Element element, IReadOnlyList<ISplittable> splittables, SplitBatch? batch, DecoderRegistry decoders)
+        Element element,
+        IReadOnlyList<ISplittable> splittables,
+        SplitBatch? batch,
+        DecoderRegistry decoders
+    )
     {
         var targets = new Dictionary<ISplittable, SlippableMedia.Target>(ReferenceEqualityComparer.Instance);
-        if (splittables.Count == 0) return targets;
+        if (splittables.Count == 0)
+            return targets;
 
         var owned = new HashSet<ISplittable>(splittables, ReferenceEqualityComparer.Instance);
         var conflicts = new HashSet<ISplittable>(ReferenceEqualityComparer.Instance);
         foreach (SlippableMedia.Target target in SlippableMedia.Collect(element, decoders, batch: batch))
         {
-            if (target.Offset.GetOwnerObject() is not ISplittable owner || !owned.Contains(owner)) continue;
+            if (target.Offset.GetOwnerObject() is not ISplittable owner || !owned.Contains(owner))
+                continue;
             if (!targets.TryAdd(owner, target))
                 conflicts.Add(owner);
         }
@@ -427,11 +506,18 @@ internal sealed class ElementStructureService : IElementStructureService
     }
 
     private static void ApplySplitSourceDeltas(
-        Element backward, IReadOnlyList<SplitSource> sources, MediaTime forwardDuration, SplitBatch? batch, DecoderRegistry decoders)
+        Element backward,
+        IReadOnlyList<SplitSource> sources,
+        MediaTime forwardDuration,
+        SplitBatch? batch,
+        DecoderRegistry decoders
+    )
     {
         List<ISplittable> copies = OwnedSplittables(backward);
-        if (copies.Count != sources.Count
-            || !copies.Zip(sources).All(pair => pair.First.GetType() == pair.Second.Source.GetType()))
+        if (
+            copies.Count != sources.Count
+            || !copies.Zip(sources).All(pair => pair.First.GetType() == pair.Second.Source.GetType())
+        )
         {
             foreach (ISplittable copy in copies)
                 copy.NotifySplitted(true, forwardDuration, -forwardDuration);
@@ -443,13 +529,21 @@ internal sealed class ElementStructureService : IElementStructureService
         {
             for (int i = 0; i < copies.Count; i++)
             {
-                if (copies[i] is ITimeMappedSource copy && sources[i].Source is ITimeMappedSource original
-                    && batch.SourceDurations.TryGetValue(original, out MediaTime? duration))
+                if (
+                    copies[i] is ITimeMappedSource copy
+                    && sources[i].Source is ITimeMappedSource original
+                    && batch.SourceDurations.TryGetValue(original, out MediaTime? duration)
+                )
                     batch.SourceDurations.TryAdd(copy, duration);
             }
         }
 
-        Dictionary<ISplittable, SlippableMedia.Target> backTargets = CollectSplitTargets(backward, copies, batch, decoders);
+        Dictionary<ISplittable, SlippableMedia.Target> backTargets = CollectSplitTargets(
+            backward,
+            copies,
+            batch,
+            decoders
+        );
         if (ContinueControllerFrames(copies, sources, backTargets, forwardDuration))
             backTargets = CollectSplitTargets(backward, copies, batch, decoders);
         var supported = new bool[copies.Count];
@@ -457,8 +551,11 @@ internal sealed class ElementStructureService : IElementStructureService
         for (int i = 0; i < copies.Count; i++)
         {
             SplitSource source = sources[i];
-            if (!source.Supported || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
-                || backTarget.AtMoment(MediaTime.Zero) is not { } atStart)
+            if (
+                !source.Supported
+                || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
+                || backTarget.AtMoment(MediaTime.Zero) is not { } atStart
+            )
                 continue;
 
             MediaTime additional = atStart.ContextTime(MediaTime.Zero) - source.ContextAtCut + forwardDuration;
@@ -472,8 +569,11 @@ internal sealed class ElementStructureService : IElementStructureService
 
         for (int i = 0; i < copies.Count; i++)
         {
-            if (!supported[i] || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
-                || backTarget.AtMoment(MediaTime.Zero) is not { } atStart)
+            if (
+                !supported[i]
+                || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
+                || backTarget.AtMoment(MediaTime.Zero) is not { } atStart
+            )
             {
                 copies[i].NotifySplitted(true, forwardDuration, -forwardDuration);
                 continue;
@@ -486,16 +586,22 @@ internal sealed class ElementStructureService : IElementStructureService
 
     // The back piece's controller keeps the uncut clip's place: frame-counting controllers keep counting its frames,
     // and one whose back piece begins before its target keeps whether the uncut clip had begun (#3894, #6296).
-    private static bool ContinueControllerFrames(IReadOnlyList<ISplittable> copies, IReadOnlyList<SplitSource> sources,
-        Dictionary<ISplittable, SlippableMedia.Target> backTargets, MediaTime forwardDuration)
+    private static bool ContinueControllerFrames(
+        IReadOnlyList<ISplittable> copies,
+        IReadOnlyList<SplitSource> sources,
+        Dictionary<ISplittable, SlippableMedia.Target> backTargets,
+        MediaTime forwardDuration
+    )
     {
         var written = new HashSet<DrawableTimeController>(ReferenceEqualityComparer.Instance);
         for (int i = 0; i < copies.Count; i++)
         {
-            if (sources[i] is not { Supported: true, AtCut: { } atCut }
+            if (
+                sources[i] is not { Supported: true, AtCut: { } atCut }
                 || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
                 || backTarget.AtMoment(MediaTime.Zero) is not { } atStart
-                || atCut.Mapping.ContinuedGridOffsets(forwardDuration, atStart.Mapping) is not { } offsets)
+                || atCut.Mapping.ContinuedGridOffsets(forwardDuration, atStart.Mapping) is not { } offsets
+            )
                 continue;
 
             foreach ((DrawableTimeController controller, MediaTime offset) in offsets)

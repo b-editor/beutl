@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
-
 using Beutl.Api.Objects;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -50,7 +49,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
 
     internal Action? AfterSuccessfulInstallFallbackDisarmed { get; set; }
 
-    private const string DefaultNuGetConfigContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
+    private const string DefaultNuGetConfigContent =
+        @"<?xml version=""1.0"" encoding=""utf-8""?>
 <configuration>
   <packageSources>
     <clear />
@@ -64,7 +64,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         HttpClient httpClient,
         bool ownsHttpClient,
         InstalledPackageRepository installedPackageRepository,
-        BeutlApiApplication apiApplication)
+        BeutlApiApplication apiApplication
+    )
     {
         _httpClient = httpClient;
         _ownsHttpClient = ownsHttpClient;
@@ -79,11 +80,11 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         _settings = new Settings(Helper.AppRoot, ConfigFileName);
         _packageSourceProvider = new PackageSourceProvider(_settings);
 
-        _sourceRepositoryProvider = new SourceRepositoryProvider(_packageSourceProvider, Repository.Provider.GetCoreV3());
-        _cacheContext = new SourceCacheContext()
-        {
-            DirectDownload = true
-        };
+        _sourceRepositoryProvider = new SourceRepositoryProvider(
+            _packageSourceProvider,
+            Repository.Provider.GetCoreV3()
+        );
+        _cacheContext = new SourceCacheContext() { DirectDownload = true };
 
         _resolver = new PackageResolver();
     }
@@ -112,7 +113,12 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         string temporaryPath = configPath + $".{Guid.NewGuid():N}.tmp";
         try
         {
-            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+            };
             if (!OperatingSystem.IsWindows())
                 options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             using (var stream = new FileStream(temporaryPath, options))
@@ -130,8 +136,10 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
 
     private SourceRepository GetRepositoryForCurrentHome(SourceRepository repository)
     {
-        if (repository.PackageSource.Name != "Beutl Local Packages"
-            || repository.PackageSource.Source == Helper.LocalSourcePath)
+        if (
+            repository.PackageSource.Name != "Beutl Local Packages"
+            || repository.PackageSource.Source == Helper.LocalSourcePath
+        )
             return repository;
 
         // Downloads always go to the current home. Override a stale configured path in memory
@@ -141,19 +149,19 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         return _sourceRepositoryProvider.CreateRepository(source);
     }
 
-    private static void CreateLocalSourceDirectory()
-        => Directory.CreateDirectory(Helper.LocalSourcePath);
+    private static void CreateLocalSourceDirectory() => Directory.CreateDirectory(Helper.LocalSourcePath);
 
     public Task<PackageInstallContext> PrepareForInstall(
         Release release,
         bool force = false,
-        CancellationToken cancellationToken = default)
-        => TrackAsync(() => PrepareForInstallCoreAsync(release, force, cancellationToken));
+        CancellationToken cancellationToken = default
+    ) => TrackAsync(() => PrepareForInstallCoreAsync(release, force, cancellationToken));
 
     private async Task<PackageInstallContext> PrepareForInstallCoreAsync(
         Release release,
         bool force,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -169,10 +177,7 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
 
         var asset = await release.GetAssetAsync(cancellationToken).ConfigureAwait(false);
 
-        context = new PackageInstallContext(name, version, asset.DownloadUrl)
-        {
-            Asset = asset
-        };
+        context = new PackageInstallContext(name, version, asset.DownloadUrl) { Asset = asset };
         return _installingContexts.GetOrAdd(packageId, context);
     }
 
@@ -180,7 +185,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         string name,
         string version,
         bool force = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return TrackSyncOperation(() => PrepareForInstallCore(name, version, force, cancellationToken));
     }
@@ -189,7 +195,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         string name,
         string version,
         bool force,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var packageId = new PackageIdentity(name, new NuGetVersion(version));
@@ -200,10 +207,7 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
             return context;
         }
 
-        context = new PackageInstallContext(name, version, string.Empty)
-        {
-            Phase = PackageInstallPhase.Downloaded
-        };
+        context = new PackageInstallContext(name, version, string.Empty) { Phase = PackageInstallPhase.Downloaded };
         return _installingContexts.GetOrAdd(packageId, context);
     }
 
@@ -212,7 +216,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         PackageIdentity packageId,
         string name,
         string version,
-        bool force)
+        bool force
+    )
     {
         if (!force && _installedPackageRepository.ExistsPackage(name, version))
         {
@@ -225,13 +230,14 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
     public Task DownloadPackageFile(
         PackageInstallContext context,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
-        => TrackAsync(() => DownloadPackageFileCoreAsync(context, progress, cancellationToken));
+        CancellationToken cancellationToken = default
+    ) => TrackAsync(() => DownloadPackageFileCoreAsync(context, progress, cancellationToken));
 
     private async Task DownloadPackageFileCoreAsync(
         PackageInstallContext context,
         IProgress<double>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if ((int)context.Phase <= (int)PackageInstallPhase.Downloading)
@@ -265,21 +271,21 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
     public Task VerifyPackageFile(
         PackageInstallContext context,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
-        => TrackAsync(() => VerifyPackageFileCoreAsync(context, progress, cancellationToken));
+        CancellationToken cancellationToken = default
+    ) => TrackAsync(() => VerifyPackageFileCoreAsync(context, progress, cancellationToken));
 
     private async Task VerifyPackageFileCoreAsync(
         PackageInstallContext context,
         IProgress<double>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if ((int)context.Phase > (int)PackageInstallPhase.Verifying)
             return;
 
         context.Phase = PackageInstallPhase.Verifying;
-        if (context.Asset is not { } asset
-            || context.NuGetPackageFile == null)
+        if (context.Asset is not { } asset || context.NuGetPackageFile == null)
             return;
 
         using FileStream stream = File.OpenRead(context.NuGetPackageFile);
@@ -300,7 +306,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         Stream stream,
         string hashValue,
         IProgress<double>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         long length = stream.Length;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -320,7 +327,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
     private InvalidDataException RejectDownloadedPackage(
         PackageInstallContext context,
         string packageFile,
-        FileStream stream)
+        FileStream stream
+    )
     {
         context.HashVerified = false;
         // Do not leave a rejected download where the local-package path
@@ -335,25 +343,25 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
     public Task ReResolveDependencies(
         PackageIdentity package,
         ILogger? logger,
-        CancellationToken cancellationToken = default)
-        => TrackAsync(() => ReResolveDependenciesCoreAsync(package, logger, cancellationToken));
+        CancellationToken cancellationToken = default
+    ) => TrackAsync(() => ReResolveDependenciesCoreAsync(package, logger, cancellationToken));
 
     private async Task ReResolveDependenciesCoreAsync(
         PackageIdentity package,
         ILogger? logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Call the core directly; the outer operation is already admitted.
-        var context = PrepareForInstallCore(
-            package.Id, package.Version.ToString(), force: true, cancellationToken);
+        var context = PrepareForInstallCore(package.Id, package.Version.ToString(), force: true, cancellationToken);
         await ResolveDependenciesCoreAsync(context, useSavedSelection: true, logger, cancellationToken);
     }
 
     public Task ResolveDependencies(
         PackageInstallContext context,
         ILogger? logger,
-        CancellationToken cancellationToken = default)
-        => TrackAsync(() => ResolveDependenciesCoreAsync(context, useSavedSelection: false, logger, cancellationToken));
+        CancellationToken cancellationToken = default
+    ) => TrackAsync(() => ResolveDependenciesCoreAsync(context, useSavedSelection: false, logger, cancellationToken));
 
     private async Task<bool> ResolveDependenciesCoreAsync(
         PackageInstallContext context,
@@ -361,7 +369,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         ILogger? logger,
         CancellationToken cancellationToken,
         SourceRepository? stagedSource = null,
-        ExtensionInstallArchive? selectedArchive = null)
+        ExtensionInstallArchive? selectedArchive = null
+    )
     {
         PackageIdentity? package = null;
         try
@@ -379,29 +388,56 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
                 logger ??= new LoggerAdapter(_logger);
 
                 Dictionary<string, PackageIdentity>? selectedPackages =
-                    useSavedSelection && ResolvedPackageDependencies.TryLoadSelection(package, nuGetFramework, out IReadOnlyList<PackageIdentity>? selection)
+                    useSavedSelection
+                    && ResolvedPackageDependencies.TryLoadSelection(
+                        package,
+                        nuGetFramework,
+                        out IReadOnlyList<PackageIdentity>? selection
+                    )
                         ? selection.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase)
                         : null;
-                SourceRepository? selectedSource = selectedArchive is null ? null : _sourceRepositoryProvider.CreateRepository(
-                    new PackageSource(Path.GetDirectoryName(selectedArchive.Path)!));
-                SourceRepository[] sources = selectedSource is not null ? [selectedSource, .. GetInstallSources()]
-                    : stagedSource is not null ? [stagedSource, CreateInstalledPackagesRepository()] : GetInstallSources();
+                SourceRepository? selectedSource = selectedArchive is null
+                    ? null
+                    : _sourceRepositoryProvider.CreateRepository(
+                        new PackageSource(Path.GetDirectoryName(selectedArchive.Path)!)
+                    );
+                SourceRepository[] sources =
+                    selectedSource is not null ? [selectedSource, .. GetInstallSources()]
+                    : stagedSource is not null ? [stagedSource, CreateInstalledPackagesRepository()]
+                    : GetInstallSources();
                 SourcePackageDependencyInfo[] packagesToInstall = await ResolvePackageGraphAsync(
-                    package, nuGetFramework, sources, selectedPackages, logger, cancellationToken).ConfigureAwait(false);
-                if (selectedSource is not null && packagesToInstall.FirstOrDefault(package.Equals)?.Source?.PackageSource.Source
-                    != selectedSource.PackageSource.Source)
+                        package,
+                        nuGetFramework,
+                        sources,
+                        selectedPackages,
+                        logger,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
+                if (
+                    selectedSource is not null
+                    && packagesToInstall.FirstOrDefault(package.Equals)?.Source?.PackageSource.Source
+                        != selectedSource.PackageSource.Source
+                )
                     throw new InvalidDataException($"The supplied archive for '{package}' could not be resolved.");
 
                 // Staged and installed sources both resolve to local archives. Check the selected graph
                 // before extraction so a manual install can still collect every required license.
-                if (stagedSource != null && !AreExtensionLicensesAccepted(packagesToInstall.Select(p => p.DownloadUri!.LocalPath), cancellationToken))
+                if (
+                    stagedSource != null
+                    && !AreExtensionLicensesAccepted(
+                        packagesToInstall.Select(p => p.DownloadUri!.LocalPath),
+                        cancellationToken
+                    )
+                )
                     return false;
 
                 var packageExtractionContext = new PackageExtractionContext(
                     PackageSaveMode.Defaultv3,
                     XmlDocFileSaveMode.None,
                     ClientPolicyContext.GetClientPolicy(_settings, logger),
-                    logger);
+                    logger
+                );
 
                 foreach (SourcePackageDependencyInfo packageToInstall in packagesToInstall)
                 {
@@ -423,7 +459,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
                                 context,
                                 packageExtractionContext,
                                 logger,
-                                cancellationToken)
+                                cancellationToken
+                            )
                             .ConfigureAwait(false);
                     }
 
@@ -435,8 +472,11 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                ResolvedPackageDependencies.Save(Helper.ResolveInstalledDirectory(package), nuGetFramework,
-                    packagesToInstall.Where(item => !CoreLibraries.IncludedInPackageDependencies(item.Id, item.Version)));
+                ResolvedPackageDependencies.Save(
+                    Helper.ResolveInstalledDirectory(package),
+                    nuGetFramework,
+                    packagesToInstall.Where(item => !CoreLibraries.IncludedInPackageDependencies(item.Id, item.Version))
+                );
                 context.Phase = PackageInstallPhase.ResolvedDependencies;
             }
             return true;
@@ -450,19 +490,52 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         }
     }
 
-    private SourceRepository[] GetInstallSources()
-        => [CreateInstalledPackagesRepository(), .. _sourceRepositoryProvider.GetRepositories().Select(GetRepositoryForCurrentHome)];
+    private SourceRepository[] GetInstallSources() =>
+        [
+            CreateInstalledPackagesRepository(),
+            .. _sourceRepositoryProvider.GetRepositories().Select(GetRepositoryForCurrentHome),
+        ];
 
-    private async Task<SourcePackageDependencyInfo[]> ResolvePackageGraphAsync(PackageIdentity root, NuGetFramework framework,
-        SourceRepository[] sources, IReadOnlyDictionary<string, PackageIdentity>? selection, ILogger logger, CancellationToken token,
-        bool useCurrentHostLibraries = true)
+    private async Task<SourcePackageDependencyInfo[]> ResolvePackageGraphAsync(
+        PackageIdentity root,
+        NuGetFramework framework,
+        SourceRepository[] sources,
+        IReadOnlyDictionary<string, PackageIdentity>? selection,
+        ILogger logger,
+        CancellationToken token,
+        bool useCurrentHostLibraries = true
+    )
     {
         var available = new HashSet<SourcePackageDependencyInfo>(PackageIdentityComparer.Default);
-        await Helper.GetPackageDependencies(root, framework, _cacheContext, logger, sources, available, selection, token,
-            useCurrentHostLibraries).ConfigureAwait(false);
-        var context = new PackageResolverContext(DependencyBehavior.Lowest, [root.Id], [], [], CoreLibraries.GetPreferredVersions(),
-            available, sources.Select(s => s.PackageSource), logger);
-        return [.. _resolver.Resolve(context, token).Select(p => available.Single(x => PackageIdentityComparer.Default.Equals(x, p)))];
+        await Helper
+            .GetPackageDependencies(
+                root,
+                framework,
+                _cacheContext,
+                logger,
+                sources,
+                available,
+                selection,
+                token,
+                useCurrentHostLibraries
+            )
+            .ConfigureAwait(false);
+        var context = new PackageResolverContext(
+            DependencyBehavior.Lowest,
+            [root.Id],
+            [],
+            [],
+            CoreLibraries.GetPreferredVersions(),
+            available,
+            sources.Select(s => s.PackageSource),
+            logger
+        );
+        return
+        [
+            .. _resolver
+                .Resolve(context, token)
+                .Select(p => available.Single(x => PackageIdentityComparer.Default.Equals(x, p))),
+        ];
     }
 
     // Each installed package folder keeps its own copy of the nupkg, so installed packages
@@ -471,7 +544,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
     {
         return _sourceRepositoryProvider.CreateRepository(
             new PackageSource(Helper.InstallPath, Helper.InstalledPackagesSourceName),
-            NuGet.Protocol.FeedType.FileSystemPackagesConfig);
+            NuGet.Protocol.FeedType.FileSystemPackagesConfig
+        );
     }
 
     // Downloads and extracts a resolved package that is not installed yet.
@@ -480,21 +554,26 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         PackageInstallContext context,
         PackageExtractionContext packageExtractionContext,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Helper.GetPackageDependencies only collects packages resolved from a repository.
         SourceRepository source = packageToInstall.Source
             ?? throw new InvalidOperationException(
-                $"'{packageToInstall.Id} {packageToInstall.Version}' has no package source.");
-        DownloadResource downloadResource
-            = await source.GetResourceAsync<DownloadResource>(cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException(
-                $"'{source.PackageSource.Source}' cannot download packages.");
-        using DownloadResourceResult downloadResult = await downloadResource.GetDownloadResourceResultAsync(
-            packageToInstall,
-            new PackageDownloadContext(_cacheContext),
-            SettingsUtility.GetGlobalPackagesFolder(_settings),
-            logger, cancellationToken)
+                $"'{packageToInstall.Id} {packageToInstall.Version}' has no package source."
+            );
+        DownloadResource downloadResource = await source
+            .GetResourceAsync<DownloadResource>(cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"'{source.PackageSource.Source}' cannot download packages.");
+        using DownloadResourceResult downloadResult = await downloadResource
+            .GetDownloadResourceResultAsync(
+                packageToInstall,
+                new PackageDownloadContext(_cacheContext),
+                SettingsUtility.GetGlobalPackagesFolder(_settings),
+                logger,
+                cancellationToken
+            )
             .ConfigureAwait(false);
 
         using (await LockPackageExtractionAsync(cancellationToken).ConfigureAwait(false))
@@ -502,7 +581,12 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
             if (Helper.PackagePathResolver.GetInstalledPath(packageToInstall) is null)
             {
                 await ExtractDownloadedPackageAsync(
-                    downloadResult, packageToInstall, source.PackageSource.Source, packageExtractionContext, cancellationToken)
+                        downloadResult,
+                        packageToInstall,
+                        source.PackageSource.Source,
+                        packageExtractionContext,
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
             }
         }
@@ -513,16 +597,15 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
             using var reader = new PackageFolderReader(installedPath);
             NuspecReader nuspec = reader.NuspecReader;
 
-            if (nuspec.GetRequireLicenseAcceptance()
-                && nuspec.GetLicenseMetadata() is { } license)
+            if (nuspec.GetRequireLicenseAcceptance() && nuspec.GetLicenseMetadata() is { } license)
             {
                 context.LicensesRequiringApproval.Add((packageToInstall, license));
             }
         }
     }
 
-    private static Task<FileStream> LockPackageExtractionAsync(CancellationToken cancellationToken)
-        => PackageFileLock.AcquireAsync(Path.Combine(Helper.AppRoot, ".package-extraction.lock"), cancellationToken);
+    private static Task<FileStream> LockPackageExtractionAsync(CancellationToken cancellationToken) =>
+        PackageFileLock.AcquireAsync(Path.Combine(Helper.AppRoot, ".package-extraction.lock"), cancellationToken);
 
     // NuGet reports a package it could not find, or a cancelled download, as a result with neither a
     // stream nor a reader instead of throwing. A plugin-backed source hands over an available package
@@ -532,36 +615,42 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         PackageIdentity package,
         string sourceName,
         PackageExtractionContext extractionContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // A package already in the global packages folder comes back without a source, which NuGet
         // treats the same as an empty one.
         string packageSource = downloadResult.PackageSource ?? string.Empty;
         if (downloadResult.PackageStream is { } packageStream)
         {
-            await PackageExtractor.ExtractPackageAsync(
-                packageSource,
-                packageStream,
-                Helper.PackagePathResolver,
-                extractionContext,
-                cancellationToken)
+            await PackageExtractor
+                .ExtractPackageAsync(
+                    packageSource,
+                    packageStream,
+                    Helper.PackagePathResolver,
+                    extractionContext,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
         else if (downloadResult.PackageReader is { } packageReader)
         {
-            await PackageExtractor.ExtractPackageAsync(
-                packageSource,
-                packageReader,
-                Helper.PackagePathResolver,
-                extractionContext,
-                cancellationToken)
+            await PackageExtractor
+                .ExtractPackageAsync(
+                    packageSource,
+                    packageReader,
+                    Helper.PackagePathResolver,
+                    extractionContext,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
         else
         {
             cancellationToken.ThrowIfCancellationRequested();
             throw new InvalidOperationException(
-                $"'{package.Id} {package.Version}' could not be downloaded from '{sourceName}' ({downloadResult.Status}).");
+                $"'{package.Id} {package.Version}' could not be downloaded from '{sourceName}' ({downloadResult.Status})."
+            );
         }
     }
 
@@ -572,7 +661,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         Stream destination,
         IProgress<double>? progress,
         CancellationToken cancellationToken,
-        bool authorizeApiOrigin = true)
+        bool authorizeApiOrigin = true
+    )
     {
         var apiOrigin = new Uri(BeutlApiApplication.BaseUrl);
         Uri downloadUri = new(apiOrigin, url);
@@ -580,10 +670,12 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
             if (authorizeApiOrigin)
-                await AuthorizeIfApiOriginAsync(request, apiOrigin, downloadUri, cancellationToken).ConfigureAwait(false);
+                await AuthorizeIfApiOriginAsync(request, apiOrigin, downloadUri, cancellationToken)
+                    .ConfigureAwait(false);
 
             using HttpResponseMessage response = await _httpClient
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
             if (IsRedirect(response.StatusCode))
             {
                 // The package-installer client does not follow redirects, so every hop can be checked.
@@ -596,7 +688,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
                 if (downloadUri.Scheme == Uri.UriSchemeHttps && nextUri.Scheme != Uri.UriSchemeHttps)
                 {
                     throw new HttpRequestException(
-                        $"The package download was redirected from HTTPS to '{nextUri.Scheme}'.");
+                        $"The package download was redirected from HTTPS to '{nextUri.Scheme}'."
+                    );
                 }
 
                 downloadUri = nextUri;
@@ -613,24 +706,28 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         }
     }
 
-    private static bool IsRedirect(HttpStatusCode statusCode)
-        => statusCode is HttpStatusCode.MovedPermanently
-            or HttpStatusCode.Redirect
-            or HttpStatusCode.RedirectMethod
-            or HttpStatusCode.TemporaryRedirect
-            or HttpStatusCode.PermanentRedirect;
+    private static bool IsRedirect(HttpStatusCode statusCode) =>
+        statusCode
+            is HttpStatusCode.MovedPermanently
+                or HttpStatusCode.Redirect
+                or HttpStatusCode.RedirectMethod
+                or HttpStatusCode.TemporaryRedirect
+                or HttpStatusCode.PermanentRedirect;
 
     // Credentials only go to the API origin; a download hosted elsewhere is fetched anonymously.
     private async Task AuthorizeIfApiOriginAsync(
         HttpRequestMessage request,
         Uri apiOrigin,
         Uri downloadUri,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (downloadUri.Scheme == apiOrigin.Scheme
+        if (
+            downloadUri.Scheme == apiOrigin.Scheme
             && downloadUri.IdnHost == apiOrigin.IdnHost
             && downloadUri.Port == apiOrigin.Port
-            && _apiApplication.AuthenticatedUser.Value is { } user)
+            && _apiApplication.AuthenticatedUser.Value is { } user
+        )
         {
             try
             {
@@ -638,9 +735,14 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
                 var authentication = user.GetAuthenticationState().Response;
                 // This can fail, and the request then goes without the token, which the server refuses without a proof.
                 string? proof = authentication.DpopPrivateKey is { } privateKey
-                    ? await NativeProofKey.SignAsync(privateKey, request.Method, downloadUri, authentication.Token, cancellationToken).ConfigureAwait(false)
+                    ? await NativeProofKey
+                        .SignAsync(privateKey, request.Method, downloadUri, authentication.Token, cancellationToken)
+                        .ConfigureAwait(false)
                     : null;
-                request.Headers.Authorization = new AuthenticationHeaderValue(authentication.AuthorizationScheme, authentication.Token);
+                request.Headers.Authorization = new AuthenticationHeaderValue(
+                    authentication.AuthorizationScheme,
+                    authentication.Token
+                );
                 if (proof is not null)
                     request.Headers.TryAddWithoutValidation("DPoP", proof);
             }
@@ -660,7 +762,8 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         Stream destination,
         long? contentLength,
         IProgress<double>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!contentLength.HasValue)
         {
@@ -681,5 +784,4 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
             }
         }
     }
-
 }

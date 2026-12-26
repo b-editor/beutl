@@ -2,7 +2,8 @@
 
 public static class ResourceExtension
 {
-    extension<T>(T? resource) where T : EngineObject.Resource
+    extension<T>(T? resource)
+        where T : EngineObject.Resource
     {
         /// <summary>
         /// Takes the snapshot <see cref="Compare"/> tests a later state against.
@@ -21,8 +22,7 @@ public static class ResourceExtension
         /// <remarks>See <see cref="EngineObject.Resource.Version"/> for what invalidates it.</remarks>
         public bool Compare((T Resource, int Version)? captured)
         {
-            return ReferenceEquals(captured?.Resource, resource)
-                   && captured?.Version == resource?.Version;
+            return ReferenceEquals(captured?.Resource, resource) && captured?.Version == resource?.Version;
         }
     }
 }

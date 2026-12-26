@@ -27,4 +27,5 @@ internal readonly record struct RenderParams(
     float DisplayPeakLuminance = 0f,
     Rect? Destination = null,
     bool SampleNearest = false,
-    Size? Checkerboard = null);
+    Size? Checkerboard = null
+);

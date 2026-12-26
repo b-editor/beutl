@@ -16,10 +16,7 @@ public sealed class ParticleFixedStepTests
     [TestCase(30_000L, 1_001L, 17_983, TestName = "TickTruncatedNtsc30FpsTimestamps_FollowTheExactSixtyHertzFloor")]
     [TestCase(60_000L, 1_001L, 35_965, TestName = "TickTruncatedNtsc60FpsTimestamps_FollowTheExactSixtyHertzFloor")]
     [TestCase(60_001L, 1_000L, 240, TestName = "OffSixtyRationalRate_KeepsGenuineNearBoundaryTimestampsUnsnapped")]
-    public void TickTruncatedFrameTimestamps_FollowTheExactSixtyHertzFloor(
-        long numerator,
-        long denominator,
-        int frames)
+    public void TickTruncatedFrameTimestamps_FollowTheExactSixtyHertzFloor(long numerator, long denominator, int frames)
     {
         for (int frame = 0; frame <= frames; frame++)
         {
@@ -31,7 +28,8 @@ public sealed class ParticleFixedStepTests
                 actual,
                 Is.EqualTo(expected),
                 $"tick-truncated frame {frame} at {numerator}/{denominator} fps "
-                + "must resolve against the canonical 60 Hz timeline");
+                    + "must resolve against the canonical 60 Hz timeline"
+            );
         }
     }
 }

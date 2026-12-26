@@ -32,7 +32,9 @@ public sealed class SourceBackdropOpacityTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using Drawable.Resource expected = CreateScene(new BackdropSetup(100f, Clear: false, GroupOpacity: opacity));
+            using Drawable.Resource expected = CreateScene(
+                new BackdropSetup(100f, Clear: false, GroupOpacity: opacity)
+            );
             using Drawable.Resource actual = CreateScene(new BackdropSetup(opacity, Clear: false, GroupOpacity: null));
             using Bitmap expectedBitmap = GoldenImageHarness.RenderAtScale(expected, s_frame, scale);
             using Bitmap actualBitmap = GoldenImageHarness.RenderAtScale(actual, s_frame, scale);
@@ -41,7 +43,8 @@ public sealed class SourceBackdropOpacityTests
             Assert.That(
                 error.Maximum,
                 Is.LessThanOrEqualTo(Tolerance),
-                $"A bare SourceBackdrop at opacity {opacity} must match a group at that opacity around an opaque backdrop at scale {scale}: {error}.");
+                $"A bare SourceBackdrop at opacity {opacity} must match a group at that opacity around an opaque backdrop at scale {scale}: {error}."
+            );
         });
     }
 
@@ -62,7 +65,8 @@ public sealed class SourceBackdropOpacityTests
             Assert.That(
                 ImageMetrics.MaximumAbsoluteErrorPerChannel(sceneBitmap, visibleBitmap).Maximum,
                 Is.GreaterThan(0.5),
-                "The fixture's backdrop must visibly invert the scene.");
+                "The fixture's backdrop must visibly invert the scene."
+            );
             GoldenImageHarness.AssertByteIdentical(sceneBitmap, invisibleBitmap);
         });
     }
@@ -85,11 +89,13 @@ public sealed class SourceBackdropOpacityTests
             Assert.That(
                 ImageMetrics.MaximumAbsoluteErrorPerChannel(noneBitmap, fullBitmap).Maximum,
                 Is.GreaterThan(0.5),
-                "The fixture's cleared backdrop must differ from the cleared canvas.");
+                "The fixture's cleared backdrop must differ from the cleared canvas."
+            );
             Assert.That(
                 MaximumLerpError(noneBitmap, fullBitmap, halfBitmap, 0.5f),
                 Is.LessThanOrEqualTo(Tolerance),
-                "Opacity 50 on a clearing backdrop must be the midpoint of opacity 0 and opacity 100.");
+                "Opacity 50 on a clearing backdrop must be the midpoint of opacity 0 and opacity 100."
+            );
         });
     }
 
@@ -106,7 +112,8 @@ public sealed class SourceBackdropOpacityTests
             float expected = float.Lerp(
                 (float)BitConverter.UInt16BitsToHalf(fromPixels[i]),
                 (float)BitConverter.UInt16BitsToHalf(toPixels[i]),
-                t);
+                t
+            );
             float observed = (float)BitConverter.UInt16BitsToHalf(actualPixels[i]);
             maximum = Math.Max(maximum, Math.Abs(observed - expected));
         }

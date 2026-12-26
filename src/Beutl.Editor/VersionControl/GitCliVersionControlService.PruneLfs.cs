@@ -23,30 +23,47 @@ internal sealed partial class GitCliVersionControlService
                 return new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsNoOrigin);
             if (!await IsLfsInstalledForRepositoryAsync(repository, runner, cancellationToken).ConfigureAwait(false))
                 return new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsLfsUnavailable);
-            if (await HasSharedLfsStorageAsync(repository, runner).ConfigureAwait(false)
-                || await UsesLinkedLfsStoreAsync(repository, runner, cancellationToken).ConfigureAwait(false))
+            if (
+                await HasSharedLfsStorageAsync(repository, runner).ConfigureAwait(false)
+                || await UsesLinkedLfsStoreAsync(repository, runner, cancellationToken).ConfigureAwait(false)
+            )
             {
                 return new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsShared);
             }
 
-            GitCommandResult version = await runner.RunAsync(repository,
-                ["lfs", "version"], GitCommandOptions.Local, cancellationToken).ConfigureAwait(false);
+            GitCommandResult version = await runner
+                .RunAsync(repository, ["lfs", "version"], GitCommandOptions.Local, cancellationToken)
+                .ConfigureAwait(false);
             if (!SupportsVerifiedLfsPrune(version.Stdout))
                 return new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsUpgrade);
 
-            string[] config = [.. s_lfsPathFilterOverrides, "-c", "lfs.pruneremotetocheck=origin",
-                "-c", "lfs.basictransfersonly=true", "-c", "lfs.standalonetransferagent="];
-            GitCommandResult environment = await runner.RunAsync(repository,
-                [.. config, "lfs", "env"], GitCommandOptions.Local, cancellationToken).ConfigureAwait(false);
+            string[] config =
+            [
+                .. s_lfsPathFilterOverrides,
+                "-c",
+                "lfs.pruneremotetocheck=origin",
+                "-c",
+                "lfs.basictransfersonly=true",
+                "-c",
+                "lfs.standalonetransferagent=",
+            ];
+            GitCommandResult environment = await runner
+                .RunAsync(repository, [.. config, "lfs", "env"], GitCommandOptions.Local, cancellationToken)
+                .ConfigureAwait(false);
             if (!IsHttpLfsEndpoint(environment.Stdout))
                 return new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsUnsupportedEndpoint);
 
             // The ordinary prune policy preserves current/recent and unpushed objects. Verify even
             // unreachable candidates: they can belong to an orphaned commit or material staged and then dropped.
             // Refuse to delete anything if the remote cannot confirm every candidate. Never touch refs or reflogs.
-            await runner.RunAsync(repository,
-                [.. config, "lfs", "prune", "--verify-remote", "--verify-unreachable", "--when-unverified=halt"],
-                GitCommandOptions.Network, cancellationToken).ConfigureAwait(false);
+            await runner
+                .RunAsync(
+                    repository,
+                    [.. config, "lfs", "prune", "--verify-remote", "--verify-unreachable", "--when-unverified=halt"],
+                    GitCommandOptions.Network,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             return new RemoteOpResult.Success();
         }
         catch (GitOperationException ex)
@@ -86,11 +103,19 @@ internal sealed partial class GitCliVersionControlService
     }
 
     private static async Task<bool> UsesLinkedLfsStoreAsync(
-        RepositoryInfo repository, IGitCliRunner runner, CancellationToken cancellationToken)
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken
+    )
     {
-        GitCommandResult directory = await runner.RunAsync(repository,
-            ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-            GitCommandOptions.Local, cancellationToken).ConfigureAwait(false);
+        GitCommandResult directory = await runner
+            .RunAsync(
+                repository,
+                ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+                GitCommandOptions.Local,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         string commonDir = directory.Stdout.TrimEnd('\r', '\n');
         if (!Path.IsPathFullyQualified(commonDir))
             return true;

@@ -42,7 +42,8 @@ internal sealed class ProjectThumbnailService
     public ProjectThumbnailService(
         ProjectService projectService,
         EditorService editorService,
-        VersionControlCoordinators? versionControlCoordinator = null)
+        VersionControlCoordinators? versionControlCoordinator = null
+    )
     {
         _projectService = projectService;
         _editorService = editorService;
@@ -57,15 +58,16 @@ internal sealed class ProjectThumbnailService
     // Test seam: lets tests await the background thumbnail upload triggered by a push.
     internal Task PendingSync => Volatile.Read(ref _pendingSync);
 
-    internal static string GetPath(string projectFile)
-        => EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ThumbnailFolder, ".png");
+    internal static string GetPath(string projectFile) =>
+        EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ThumbnailFolder, ".png");
 
     internal static void Save(Bitmap frame, string projectFile)
     {
         float scale = MathF.Min(1f, MathF.Min((float)MaxWidth / frame.Width, (float)MaxHeight / frame.Height));
         SKImageInfo info = frame.SKBitmap.Info.WithSize(
             Math.Max(1, (int)(frame.Width * scale)),
-            Math.Max(1, (int)(frame.Height * scale)));
+            Math.Max(1, (int)(frame.Height * scale))
+        );
         SKBitmap scaled = frame.SKBitmap.Resize(info, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
             ?? throw new InvalidOperationException("The frame could not be scaled.");
         using var thumbnail = Bitmap.FromFixedLayout(scaled);
@@ -78,15 +80,18 @@ internal sealed class ProjectThumbnailService
 
     private async Task OnProjectClosingAsync(
         ProjectService.ProjectCloseContext closeContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // A deactivated session is pictured as a closed one is. One the editor does not show has no editor to
         // picture it with, and kept the picture taken when it was deactivated.
-        if (closeContext.CloseIntent != ProjectService.ProjectCloseIntent.SaveChanges
+        if (
+            closeContext.CloseIntent != ProjectService.ProjectCloseIntent.SaveChanges
             || closeContext.Session.Project is not { Uri: { IsFile: true } projectUri } project
             || _editorService.WorkspaceFor(project).IsWorktreeMutationActive
             || !ReferenceEquals(_projectService.CurrentProject.Value, project)
-            || FindSceneEditor(project) is not { } editor)
+            || FindSceneEditor(project) is not { } editor
+        )
         {
             return;
         }
@@ -97,9 +102,11 @@ internal sealed class ProjectThumbnailService
     private void OnPushSucceeded(object? sender, VersionControlCoordinator.PushSucceededEventArgs args)
     {
         // The project the push came from, which may have gone to the background since.
-        if (args.PushUrls.Count == 0
+        if (
+            args.PushUrls.Count == 0
             || (sender as VersionControlCoordinator)?.TrackedProject is not { Uri: { IsFile: true } projectUri } project
-            || _editorService.ApiApplication is not { AuthenticatedUser.Value: { } owner } api)
+            || _editorService.ApiApplication is not { AuthenticatedUser.Value: { } owner } api
+        )
         {
             return;
         }
@@ -113,7 +120,8 @@ internal sealed class ProjectThumbnailService
         string projectFile,
         BeutlApiApplication api,
         AuthenticatedUser owner,
-        IReadOnlyList<string>? pushUrls)
+        IReadOnlyList<string>? pushUrls
+    )
     {
         if (pushUrls is not { Count: > 0 })
             return;
@@ -124,7 +132,8 @@ internal sealed class ProjectThumbnailService
             var repositoryIds = new HashSet<Guid>();
             foreach (string url in pushUrls)
             {
-                (HostedGitRemoteUrl? remote, _) = await HostedGitRemoteUrl.ResolveAsync(url, api, resolveTimeout.Token)
+                (HostedGitRemoteUrl? remote, _) = await HostedGitRemoteUrl
+                    .ResolveAsync(url, api, resolveTimeout.Token)
                     .ConfigureAwait(false);
                 if (remote is not null && Guid.TryParseExact(remote.RepositoryId, "D", out Guid repositoryId))
                 {
@@ -160,7 +169,8 @@ internal sealed class ProjectThumbnailService
         Guid repositoryId,
         byte[] pngBytes,
         AuthenticatedUser owner,
-        string projectFile)
+        string projectFile
+    )
     {
         RepositorySyncSlot slot = _repositorySyncSlots.GetOrAdd(repositoryId, static _ => new RepositorySyncSlot());
         var timeout = new CancellationTokenSource(s_uploadLimit);
@@ -169,9 +179,7 @@ internal sealed class ProjectThumbnailService
         {
             previous?.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
 
         CancellationToken token = timeout.Token;
         bool entered = false;
@@ -181,16 +189,15 @@ internal sealed class ProjectThumbnailService
             entered = true;
             await hosted.UploadThumbnailAsync(repositoryId, pngBytes, owner, token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             s_logger.LogDebug(
                 ex,
                 "Failed to upload the hosted repository thumbnail for {Project} to {RepositoryId}.",
                 projectFile,
-                repositoryId);
+                repositoryId
+            );
         }
         finally
         {
@@ -201,7 +208,11 @@ internal sealed class ProjectThumbnailService
         }
     }
 
-    private async Task TryCaptureOpenProjectAsync(Project project, string projectFile, CancellationToken cancellationToken)
+    private async Task TryCaptureOpenProjectAsync(
+        Project project,
+        string projectFile,
+        CancellationToken cancellationToken
+    )
     {
         // Skip fresh capture during active playback so a background push never pauses preview playback.
         EditViewModel? editor = await Dispatcher.UIThread.InvokeAsync(() =>
@@ -209,7 +220,8 @@ internal sealed class ProjectThumbnailService
             && ReferenceEquals(_projectService.CurrentProject.Value, project)
             && FindSceneEditor(project) is { Player.IsPlaybackActive: false } found
                 ? found
-                : null);
+                : null
+        );
         if (editor is not null)
         {
             await CaptureAndSaveAsync(editor, projectFile, _projectService.Sessions.Ledger, cancellationToken);
@@ -221,7 +233,8 @@ internal sealed class ProjectThumbnailService
         EditViewModel editor,
         string projectFile,
         LoadedProjects ledger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         Task<Bitmap?> drawing = editor.Player.DrawThumbnailFrame();
         try
@@ -229,12 +242,15 @@ internal sealed class ProjectThumbnailService
             using Bitmap? frame = await drawing.WaitAsync(s_drawLimit, cancellationToken);
             if (frame is not null)
             {
-                await Task.Run(() =>
-                {
-                    Save(frame, projectFile);
-                    // The lists that show the picture read it again.
-                    ledger.PublishThumbnailSaved(projectFile);
-                }, cancellationToken);
+                await Task.Run(
+                    () =>
+                    {
+                        Save(frame, projectFile);
+                        // The lists that show the picture read it again.
+                        ledger.PublishThumbnailSaved(projectFile);
+                    },
+                    cancellationToken
+                );
             }
         }
         catch (Exception ex)
@@ -252,7 +268,11 @@ internal sealed class ProjectThumbnailService
         {
             string path = GetPath(projectFile);
             var info = new FileInfo(path);
-            if (!info.Exists || info.Length < s_pngSignature.Length || info.Length > HostedGitRepositoryService.MaxThumbnailBytes)
+            if (
+                !info.Exists
+                || info.Length < s_pngSignature.Length
+                || info.Length > HostedGitRepositoryService.MaxThumbnailBytes
+            )
                 return null;
 
             byte[] bytes = File.ReadAllBytes(path);
@@ -285,8 +305,6 @@ internal sealed class ProjectThumbnailService
         if (_editorService.SelectedTabItem.Value?.Context.Value is EditViewModel selected && Shows(selected))
             return selected;
 
-        return _editorService.TabItems.Select(item => item.Context.Value)
-            .OfType<EditViewModel>()
-            .FirstOrDefault(Shows);
+        return _editorService.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>().FirstOrDefault(Shows);
     }
 }

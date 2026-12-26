@@ -19,7 +19,12 @@ public sealed class PropertyFieldTests
     [AvaloniaTest]
     public void A_name_without_the_room_is_cut_before_the_value_and_starts_the_tooltip()
     {
-        var editor = new NumberEditor<float> { Header = "A long name of a number", Description = "What it is.", Value = 1234.5f };
+        var editor = new NumberEditor<float>
+        {
+            Header = "A long name of a number",
+            Description = "What it is.",
+            Value = 1234.5f,
+        };
         using var host = new FieldHost(editor, 130);
         TextPresenter value = editor.GetVisualDescendants().OfType<TextPresenter>().Single();
         Assert.Multiple(() =>
@@ -41,9 +46,18 @@ public sealed class PropertyFieldTests
     [AvaloniaTest]
     public void A_name_before_several_numbers_is_cut_and_starts_the_tooltip_too()
     {
-        var editor = new Vector2Editor<float> { Header = "A long name of two numbers", Description = "What it is.", FirstValue = 123, SecondValue = 456 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "A long name of two numbers",
+            Description = "What it is.",
+            FirstValue = 123,
+            SecondValue = 456,
+        };
         using var host = new FieldHost(editor, 150);
-        Assert.That((editor.IsNameCut, editor.HeaderTooltip), Is.EqualTo((true, "A long name of two numbers\nWhat it is.")));
+        Assert.That(
+            (editor.IsNameCut, editor.HeaderTooltip),
+            Is.EqualTo((true, "A long name of two numbers\nWhat it is."))
+        );
 
         host.Window.Width = 400;
         HeadlessTestHelpers.Render(3);
@@ -81,8 +95,10 @@ public sealed class PropertyFieldTests
         (bool HasLine, int Inside) ShownLetters()
         {
             VectorLetters[] letters = [.. editor.GetVisualDescendants().OfType<VectorLetters>()];
-            return (letters.Any(part => part.Name == "PART_Letters" && part.Bounds.Height > 0),
-                letters.Count(part => part.Name != "PART_Letters" && part.IsVisible));
+            return (
+                letters.Any(part => part.Name == "PART_Letters" && part.Bounds.Height > 0),
+                letters.Count(part => part.Name != "PART_Letters" && part.IsVisible)
+            );
         }
     }
 
@@ -99,7 +115,8 @@ public sealed class PropertyFieldTests
         HeadlessTestHelpers.Render(2);
         Assert.That((box.Opacity, IsMixedShown()), Is.EqualTo((1d, false)));
 
-        bool IsMixedShown() => editor.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Mixed" && text.IsVisible);
+        bool IsMixedShown() =>
+            editor.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Mixed" && text.IsVisible);
     }
 
     [AvaloniaTest]
@@ -107,7 +124,12 @@ public sealed class PropertyFieldTests
     public void A_number_has_two_decimals_until_it_is_edited()
     {
         var number = new NumberEditor<float> { Header = "Angle", Value = 12.3456f };
-        var point = new Vector2Editor<float> { Header = "Place", FirstValue = 12.3456f, SecondValue = 7 };
+        var point = new Vector2Editor<float>
+        {
+            Header = "Place",
+            FirstValue = 12.3456f,
+            SecondValue = 7,
+        };
         using var host = new FieldHost(new StackPanel { Children = { number, point } }, 400);
         TextBox[] boxes = [.. Boxes(number), .. Boxes(point)];
         Assert.That(boxes.Select(box => box.Text), Is.EqualTo(new[] { "12.35", "12.35", "7" }));
@@ -116,7 +138,11 @@ public sealed class PropertyFieldTests
         Assert.That(boxes[0].Text, Is.EqualTo("12.3456"));
         boxes[1].Focus();
         Assert.That(boxes.Select(box => box.Text), Is.EqualTo(new[] { "12.35", "12.3456", "7" }));
-        Assert.That((number.Value, point.FirstValue), Is.EqualTo((12.3456f, 12.3456f)), "Showing fewer digits edits nothing.");
+        Assert.That(
+            (number.Value, point.FirstValue),
+            Is.EqualTo((12.3456f, 12.3456f)),
+            "Showing fewer digits edits nothing."
+        );
     }
 
     // A shorter text leaves the number beside it the room for its decimals, which change then.
@@ -124,7 +150,12 @@ public sealed class PropertyFieldTests
     [SetCulture("en-US")]
     public void What_is_typed_stays_while_the_number_beside_it_gets_more_room()
     {
-        var editor = new Vector2Editor<float> { Header = "Place", FirstValue = 853.3333f, SecondValue = 853.3333f };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "Place",
+            FirstValue = 853.3333f,
+            SecondValue = 853.3333f,
+        };
         using var host = new FieldHost(editor, 240);
         TextBox[] boxes = Boxes(editor);
         // The widest field without the room for the decimals of both.
@@ -151,25 +182,42 @@ public sealed class PropertyFieldTests
     public void Enter_ends_the_edit_of_a_field_and_is_left_to_the_dialog_elsewhere()
     {
         var number = new NumberEditor<float> { Header = "Angle", Value = 1 };
-        var point = new Vector2Editor<float> { Header = "Place", FirstValue = 1, SecondValue = 2 };
+        var point = new Vector2Editor<float>
+        {
+            Header = "Place",
+            FirstValue = 1,
+            SecondValue = 2,
+        };
         var text = new TextBox();
         using var host = new FieldHost(new StackPanel { Children = { number, point, text } }, 400);
         var unhandled = new List<bool>();
         host.Window.AddHandler(InputElement.KeyDownEvent, (_, e) => unhandled.Add(!e.Handled), handledEventsToo: true);
-        TextBox?[] stillEdited = [.. new[] { Boxes(number)[0], Boxes(point)[0], text }.Select(box =>
-        {
-            box.Focus();
-            host.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            return host.Window.FocusManager!.GetFocusedElement() as TextBox;
-        })];
+        TextBox?[] stillEdited =
+        [
+            .. new[] { Boxes(number)[0], Boxes(point)[0], text }.Select(box =>
+            {
+                box.Focus();
+                host.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                return host.Window.FocusManager!.GetFocusedElement() as TextBox;
+            }),
+        ];
         Assert.That(stillEdited, Is.EqualTo(new[] { null, null, text }));
-        Assert.That(unhandled, Is.EqualTo(new[] { false, false, true }), "A dialog presses its button with an Enter that nothing has taken.");
+        Assert.That(
+            unhandled,
+            Is.EqualTo(new[] { false, false, true }),
+            "A dialog presses its button with an Enter that nothing has taken."
+        );
     }
 
     [AvaloniaTest]
     public void The_menu_of_a_text_keeps_what_is_selected()
     {
-        var editor = new Vector2Editor<float> { Header = "Place", FirstValue = 12, SecondValue = 7 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "Place",
+            FirstValue = 12,
+            SecondValue = 7,
+        };
         using var host = new FieldHost(editor, 300);
         TextBox box = Boxes(editor)[0];
         Assert.That(box.ContextFlyout, Is.Null, "Over a number at rest the menu of the field opens.");
@@ -190,10 +238,20 @@ public sealed class PropertyFieldTests
     [AvaloniaTest]
     [TestCase(true, 120, -10)]
     [TestCase(false, 120, 20)]
-    public void The_name_of_a_point_drags_it_in_two_dimensions_and_any_other_name_all_numbers_alike(bool isPoint, float first, float second)
+    public void The_name_of_a_point_drags_it_in_two_dimensions_and_any_other_name_all_numbers_alike(
+        bool isPoint,
+        float first,
+        float second
+    )
     {
         using PointerLockScope pointer = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
-        var editor = new Vector2Editor<float> { Header = "Place", FirstValue = 100, SecondValue = 0, IsPoint = isPoint };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "Place",
+            FirstValue = 100,
+            SecondValue = 0,
+            IsPoint = isPoint,
+        };
         using var host = new FieldHost(editor, 300);
         var press = new Point(20, 16);
         host.Window.MouseMove(press);
@@ -225,7 +283,12 @@ public sealed class PropertyFieldTests
     public void A_number_that_gets_longer_in_a_drag_changes_no_faster()
     {
         using PointerLockScope pointer = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
-        var editor = new Vector2Editor<float> { Header = "Place", FirstValue = 0, SecondValue = 99995 };
+        var editor = new Vector2Editor<float>
+        {
+            Header = "Place",
+            FirstValue = 0,
+            SecondValue = 99995,
+        };
         using var host = new FieldHost(editor, 300);
         TextBox box = Boxes(editor)[1];
         Point press = box.TranslatePoint(new Point(box.Bounds.Width - 4, box.Bounds.Height / 2), host.Window)!.Value;
@@ -245,14 +308,24 @@ public sealed class PropertyFieldTests
     public void A_file_that_is_gone_is_marked_in_its_field()
     {
         var gone = new FileInfo(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.png"));
-        var editor = new StorageFileEditor { Header = "File", Description = "What it is.", Value = gone };
+        var editor = new StorageFileEditor
+        {
+            Header = "File",
+            Description = "What it is.",
+            Value = gone,
+        };
         using var host = new FieldHost(editor, 300);
-        Assert.That((DataValidationErrors.GetHasErrors(editor), editor.HeaderTooltip),
-            Is.EqualTo((true, $"What it is.\n{MessageStrings.FileDoesNotExist}\n{gone.FullName}")));
+        Assert.That(
+            (DataValidationErrors.GetHasErrors(editor), editor.HeaderTooltip),
+            Is.EqualTo((true, $"What it is.\n{MessageStrings.FileDoesNotExist}\n{gone.FullName}"))
+        );
 
         editor.Value = new FileInfo(typeof(PropertyFieldTests).Assembly.Location);
         HeadlessTestHelpers.Render(2);
-        Assert.That((DataValidationErrors.GetHasErrors(editor), editor.HeaderTooltip), Is.EqualTo((false, $"What it is.\n{editor.Value.FullName}")));
+        Assert.That(
+            (DataValidationErrors.GetHasErrors(editor), editor.HeaderTooltip),
+            Is.EqualTo((false, $"What it is.\n{editor.Value.FullName}"))
+        );
     }
 
     private static TextBox[] Boxes(Control field) => [.. field.GetVisualDescendants().OfType<TextBox>()];
@@ -262,10 +335,18 @@ public sealed class PropertyFieldTests
     {
         public FieldHost(Control content, double width)
         {
-            foreach (PropertyEditor editor in (content as Panel)?.Children.OfType<PropertyEditor>() ?? [(PropertyEditor)content])
+            foreach (
+                PropertyEditor editor in (content as Panel)?.Children.OfType<PropertyEditor>()
+                    ?? [(PropertyEditor)content]
+            )
                 editor.EditorStyle = PropertyEditorStyle.Field;
             content.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-            Window = new Window { Content = content, Width = width, Height = 200 };
+            Window = new Window
+            {
+                Content = content,
+                Width = width,
+                Height = 200,
+            };
             Beutl.Controls.ControlConfiguration.SetConfiguration(Window, TestShell.Configuration);
             Window.Show();
             HeadlessTestHelpers.Render(3);

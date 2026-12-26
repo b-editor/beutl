@@ -5,9 +5,7 @@ namespace Beutl.UnitTests.Core;
 [TestFixture]
 public class HierarchicalListTests
 {
-    private sealed class TestNode : Hierarchical
-    {
-    }
+    private sealed class TestNode : Hierarchical { }
 
     [Test]
     public void DefaultConstructor_HasNoParentAndRemovesOnReset()
@@ -111,7 +109,8 @@ public class HierarchicalListTests
             Assert.That(((IHierarchical)addedChild).HierarchicalParent, Is.SameAs(parent));
             Assert.That(
                 ((IHierarchical)parent).HierarchicalChildren,
-                Is.EquivalentTo(new IHierarchical[] { keptChild, addedChild }));
+                Is.EquivalentTo(new IHierarchical[] { keptChild, addedChild })
+            );
         });
     }
 

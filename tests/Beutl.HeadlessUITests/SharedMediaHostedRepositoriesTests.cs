@@ -30,31 +30,46 @@ public sealed class SharedMediaHostedRepositoriesTests
             GitRepositorySummary repository = Summary(id, null, remote);
 
             HashSet<Guid> found = await SharedMediaHostedRepositories.FindLocalAsync(
-                Folders(folder, remote), [repository], CancellationToken.None);
+                Folders(folder, remote),
+                [repository],
+                CancellationToken.None
+            );
             Assert.That(found, Is.EquivalentTo(new[] { id }));
 
             string sub = Directory.CreateDirectory(Path.Combine(folder, "Sub")).FullName;
             string projectFile = Path.Combine(sub, "Project.bep");
             await File.WriteAllTextAsync(projectFile, "{}");
             found = await SharedMediaHostedRepositories.FindLocalAsync(
-                Folders(folder, remote), [repository], CancellationToken.None);
+                Folders(folder, remote),
+                [repository],
+                CancellationToken.None
+            );
             Assert.That(found, Is.Empty, "A folder that holds a project stays listed.");
             File.Delete(projectFile);
 
             string otherHost = $"https://example.invalid/api/v3/git/{id:D}.git";
             await GitTestSupport.RunGitAsync(gitPath, folder, "remote", "set-url", "origin", otherHost);
             found = await SharedMediaHostedRepositories.FindLocalAsync(
-                Folders(folder, otherHost), [repository], CancellationToken.None);
+                Folders(folder, otherHost),
+                [repository],
+                CancellationToken.None
+            );
             Assert.That(found, Is.Empty, "An origin on another host is not the repository the server advertises.");
             await GitTestSupport.RunGitAsync(gitPath, folder, "remote", "set-url", "origin", remote);
 
             Guid otherId = Guid.NewGuid();
             found = await SharedMediaHostedRepositories.FindLocalAsync(
-                Folders(folder, remote), [Summary(otherId, null)], CancellationToken.None);
+                Folders(folder, remote),
+                [Summary(otherId, null)],
+                CancellationToken.None
+            );
             Assert.That(found, Is.Empty, "An id that is not listed is not matched.");
 
             found = await SharedMediaHostedRepositories.FindLocalAsync(
-                Folders(folder, remote), [Summary(id, GitRepositoryKinds.Media, remote)], CancellationToken.None);
+                Folders(folder, remote),
+                [Summary(id, GitRepositoryKinds.Media, remote)],
+                CancellationToken.None
+            );
             Assert.That(found, Is.Empty, "A repository already marked as media is hidden by its kind.");
         }
         finally
@@ -98,14 +113,16 @@ public sealed class SharedMediaHostedRepositoriesTests
         var runtime = new AgentRuntimeManager(
             new AgentTabTestBridge(),
             new AgentThreadStore(Path.Combine(directory, "agents")),
-            new AgentBinaryLocator(probeVersions: false));
+            new AgentBinaryLocator(probeVersions: false)
+        );
         try
         {
             await using var api = new BeutlApiApplication(
                 http,
                 new ExtensionProvider(new ExtensionConfig()),
                 new ViewConfig(),
-                new UpdateConfig());
+                new UpdateConfig()
+            );
             AccountTestSupport.SetAuthenticatedUser(api, "owner");
             using var sources = new AppRemoteProjectSources(
                 BeutlApplication.Current,
@@ -115,7 +132,8 @@ public sealed class SharedMediaHostedRepositoriesTests
                 TestShell.CreateRenderServices(),
                 TestShell.Configuration.EditorConfig,
                 api,
-                TestShell.Configuration);
+                TestShell.Configuration
+            );
 
             var listed = await sources.ListHostedRepositoriesAsync(CancellationToken.None);
 
@@ -161,7 +179,8 @@ public sealed class SharedMediaHostedRepositoriesTests
         var runtime = new AgentRuntimeManager(
             new AgentTabTestBridge(),
             new AgentThreadStore(Path.Combine(directory, "agents")),
-            new AgentBinaryLocator(probeVersions: false));
+            new AgentBinaryLocator(probeVersions: false)
+        );
         try
         {
             setting.Value = Path.Combine(file, "projects");
@@ -169,7 +188,8 @@ public sealed class SharedMediaHostedRepositoriesTests
                 http,
                 new ExtensionProvider(new ExtensionConfig()),
                 new ViewConfig(),
-                new UpdateConfig());
+                new UpdateConfig()
+            );
             AccountTestSupport.SetAuthenticatedUser(api, "owner");
             using var sources = new AppRemoteProjectSources(
                 BeutlApplication.Current,
@@ -179,13 +199,19 @@ public sealed class SharedMediaHostedRepositoriesTests
                 TestShell.CreateRenderServices(),
                 TestShell.Configuration.EditorConfig,
                 api,
-                TestShell.Configuration);
+                TestShell.Configuration
+            );
 
-            var error = await Assert.ThrowsAsync<RemoteRpcException>(
-                () => sources.CloneHostedRepositoryAsync(id.ToString("D"), CancellationToken.None));
+            var error = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+                sources.CloneHostedRepositoryAsync(id.ToString("D"), CancellationToken.None)
+            );
 
-            Assert.That(error!.Message, Is.EqualTo(
-                "The default project location is not available. Change it in Beutl's settings on the desktop."));
+            Assert.That(
+                error!.Message,
+                Is.EqualTo(
+                    "The default project location is not available. Change it in Beutl's settings on the desktop."
+                )
+            );
         }
         finally
         {
@@ -197,28 +223,29 @@ public sealed class SharedMediaHostedRepositoriesTests
         }
     }
 
-    private static GitRepositorySummary Summary(Guid id, string? kind, string? url = null)
-        => new(
+    private static GitRepositorySummary Summary(Guid id, string? kind, string? url = null) =>
+        new(
             id.ToString("D"),
             "Footage",
             url ?? $"{BeutlApiApplication.BaseUrl}/api/v3/git/{id:D}.git",
             DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow)
+            DateTimeOffset.UtcNow
+        )
         {
             Kind = kind,
         };
 
-    private static SharedMediaFolders Folders(string folder, string remote)
-        => new SharedMediaFolders(
-                new Dictionary<string, string> { ["footage"] = folder },
-                Path.Combine(Path.GetTempPath(), "beutl-shared-media-default"))
-            .WithRemotes(new Dictionary<string, string> { ["footage"] = remote });
+    private static SharedMediaFolders Folders(string folder, string remote) =>
+        new SharedMediaFolders(
+            new Dictionary<string, string> { ["footage"] = folder },
+            Path.Combine(Path.GetTempPath(), "beutl-shared-media-default")
+        ).WithRemotes(new Dictionary<string, string> { ["footage"] = remote });
 
     private sealed class StaticJsonHandler(string json) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
-            => Task.FromResult(AccountTestSupport.JsonResponse(HttpStatusCode.OK, json));
+            CancellationToken cancellationToken
+        ) => Task.FromResult(AccountTestSupport.JsonResponse(HttpStatusCode.OK, json));
     }
 }

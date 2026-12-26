@@ -39,21 +39,30 @@ public sealed class GroupTestTimeline : IDisposable
         Element element = _harness.AddElement(start, Seconds(parts[3]) - start, int.Parse(rows[0]));
         element.Name.Value = parts[0];
         element.AddObject(content ?? (rows.Length > 1 ? new DrawableGroup() : new RectShape()));
-        if (rows.Length > 1) element.Objects.OfType<PortalObject>().Single().Count.Value = int.Parse(rows[1]);
+        if (rows.Length > 1)
+            element.Objects.OfType<PortalObject>().Single().Count.Value = int.Parse(rows[1]);
         return element;
     }
 
-    public override string ToString() => string.Join(", ", Scene.Children
-        .OrderBy(element => element.ZIndex.Value)
-        .ThenBy(element => element.Start.Value)
-        .Select(element => $"{element.Name.Value}@{element.ZIndex.Value}{Rows(element)} "
-                           + FormattableString.Invariant($"{element.Start.Value.ToSeconds():0.##}-{element.Range.End.ToSeconds():0.##}")));
+    public override string ToString() =>
+        string.Join(
+            ", ",
+            Scene
+                .Children.OrderBy(element => element.ZIndex.Value)
+                .ThenBy(element => element.Start.Value)
+                .Select(element =>
+                    $"{element.Name.Value}@{element.ZIndex.Value}{Rows(element)} "
+                    + FormattableString.Invariant(
+                        $"{element.Start.Value.ToSeconds():0.##}-{element.Range.End.ToSeconds():0.##}"
+                    )
+                )
+        );
 
-    private static string Rows(Element element)
-        => element.Objects.OfType<PortalObject>().FirstOrDefault() is { } portal ? $"+{portal.Count.Value}" : "";
+    private static string Rows(Element element) =>
+        element.Objects.OfType<PortalObject>().FirstOrDefault() is { } portal ? $"+{portal.Count.Value}" : "";
 
-    private static MediaTime Seconds(string text)
-        => MediaTime.FromSeconds(double.Parse(text, System.Globalization.CultureInfo.InvariantCulture));
+    private static MediaTime Seconds(string text) =>
+        MediaTime.FromSeconds(double.Parse(text, System.Globalization.CultureInfo.InvariantCulture));
 
     public void Dispose() => _harness.Dispose();
 }

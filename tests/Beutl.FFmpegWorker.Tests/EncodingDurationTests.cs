@@ -46,9 +46,13 @@ public sealed class EncodingDurationTests
                 Assert.That(video.NbFrames, Is.EqualTo(frameCount));
                 Assert.That(video.Duration * ffmpeg.av_q2d(video.TimeBase), Is.EqualTo(duration).Within(0.001));
                 Assert.That(audio.Duration * ffmpeg.av_q2d(audio.TimeBase), Is.EqualTo(duration).Within(0.001));
-                Assert.That(MediaTime.FromSeconds(demuxer.Duration / (double)ffmpeg.AV_TIME_BASE)
-                    .ToFrame(rate, MidpointRounding.AwayFromZero), Is.EqualTo(frameCount),
-                    "Reimporting the export must not add empty frames after its last picture.");
+                Assert.That(
+                    MediaTime
+                        .FromSeconds(demuxer.Duration / (double)ffmpeg.AV_TIME_BASE)
+                        .ToFrame(rate, MidpointRounding.AwayFromZero),
+                    Is.EqualTo(frameCount),
+                    "Reimporting the export must not add empty frames after its last picture."
+                );
             });
 
             using var reader = new FFmpegReader(path, new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());

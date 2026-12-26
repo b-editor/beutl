@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Linq;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -50,16 +49,24 @@ public sealed class PlayerViewEffectComparisonTests
     public void SavePreviewSettings()
     {
         var config = TestShell.Configuration.EditorConfig;
-        _previewSettings = (config.UseHdrPreview.Value, config.IsPreviewGuideEnabled.Value,
-            config.IsOnionSkinEnabled.Value, config.IsPreviewCheckerboardEnabled.Value);
+        _previewSettings = (
+            config.UseHdrPreview.Value,
+            config.IsPreviewGuideEnabled.Value,
+            config.IsOnionSkinEnabled.Value,
+            config.IsPreviewCheckerboardEnabled.Value
+        );
     }
 
     [TearDown]
     public void RestorePreviewSettings()
     {
         var config = TestShell.Configuration.EditorConfig;
-        (config.UseHdrPreview.Value, config.IsPreviewGuideEnabled.Value, config.IsOnionSkinEnabled.Value,
-            config.IsPreviewCheckerboardEnabled.Value) = _previewSettings;
+        (
+            config.UseHdrPreview.Value,
+            config.IsPreviewGuideEnabled.Value,
+            config.IsOnionSkinEnabled.Value,
+            config.IsPreviewCheckerboardEnabled.Value
+        ) = _previewSettings;
     }
 
     [AvaloniaTest]
@@ -84,7 +91,10 @@ public sealed class PlayerViewEffectComparisonTests
         {
             Assert.That(player.ComparisonTarget?.Effect, Is.SameAs(blur));
             Assert.That(RevealMotion.GetIsShown(view.effectComparisonPrompt), Is.False);
-            Assert.That(view.beforeEffectComparisonText.Text, Is.EqualTo(string.Format(Strings.EffectComparisonBefore, GraphicsStrings.Blur)));
+            Assert.That(
+                view.beforeEffectComparisonText.Text,
+                Is.EqualTo(string.Format(Strings.EffectComparisonBefore, GraphicsStrings.Blur))
+            );
             Assert.That(view.afterEffectComparisonLabel.Content, Is.EqualTo(Strings.EffectComparisonAfter));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
             Assert.That(blur.IsEnabled.Value, Is.True);
@@ -94,13 +104,22 @@ public sealed class PlayerViewEffectComparisonTests
         Bitmap split = player.EffectComparisonImage.Value!.Value;
         byte[] initialPixels = split.GetPixelSpan().ToArray();
         IPointer? pressedPointer = null;
-        view.effectComparisonDivider.AddHandler(InputElement.PointerPressedEvent,
-            (_, e) => { pressedPointer = e.Pointer; }, handledEventsToo: true);
+        view.effectComparisonDivider.AddHandler(
+            InputElement.PointerPressedEvent,
+            (_, e) =>
+            {
+                pressedPointer = e.Pointer;
+            },
+            handledEventsToo: true
+        );
         Point from = await WaitForDividerReadyAsync(view, player, window);
         Point to = from + new Avalonia.Vector(view.image.Bounds.Width * 0.22, 0);
         window.MouseDown(from, MouseButton.Left);
-        Assert.That(pressedPointer?.Captured, Is.SameAs(view.effectComparisonDivider),
-            "The press on the divider did not start a drag.");
+        Assert.That(
+            pressedPointer?.Captured,
+            Is.SameAs(view.effectComparisonDivider),
+            "The press on the divider did not start a drag."
+        );
         window.MouseMove(to, RawInputModifiers.LeftMouseButton);
         window.MouseUp(to, MouseButton.Left);
         HeadlessTestHelpers.Render(3);
@@ -197,18 +216,27 @@ public sealed class PlayerViewEffectComparisonTests
             BackgroundColor = { Value = Colors.DarkCyan },
             Objects = { cube },
         };
-        await TestShell.AddElementAsync(editor, () => scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), layer: 1);
+        await TestShell.AddElementAsync(
+            editor,
+            () => scene,
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(4),
+            layer: 1
+        );
 
         ChooseBlur(player, blur);
         await WaitForComparison(view);
         using var initial = player.EffectComparisonImage.Value!.Clone();
         byte[] corner = CornerPixel(initial.Value).ToArray();
         player.ApplyTimecodeSeek(MediaTime.FromSeconds(2));
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            using var split = player.EffectComparisonImage.Value?.TryClone();
-            return split is not null && !CornerPixel(split.Value).SequenceEqual(corner);
-        }, message: "The comparison did not show the 3D scene.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                using var split = player.EffectComparisonImage.Value?.TryClone();
+                return split is not null && !CornerPixel(split.Value).SequenceEqual(corner);
+            },
+            message: "The comparison did not show the 3D scene."
+        );
 
         // Switch tools after the 3D frame has already been drawn. Click the cube just to the right of the divider.
         player.SelectPreviewTool(PreviewTool.Camera3D);
@@ -222,8 +250,8 @@ public sealed class PlayerViewEffectComparisonTests
         HeadlessTestHelpers.Render();
         Capture(window, "05-camera-pick");
 
-        static Span<byte> CornerPixel(Bitmap bitmap)
-            => bitmap.GetRow(bitmap.Height / 10).Slice(bitmap.Width / 10 * bitmap.BytesPerPixel, bitmap.BytesPerPixel);
+        static Span<byte> CornerPixel(Bitmap bitmap) =>
+            bitmap.GetRow(bitmap.Height / 10).Slice(bitmap.Width / 10 * bitmap.BytesPerPixel, bitmap.BytesPerPixel);
     }
 
     [AvaloniaTest]
@@ -250,7 +278,10 @@ public sealed class PlayerViewEffectComparisonTests
             using BufferedPlayer.Frame split = await TakeAsync(buffer);
             Assert.That(split.Time, Is.EqualTo(normal.Time + 1));
             Assert.That(split.Comparison?.Target.Effect, Is.SameAs(blur));
-            Assert.That(split.Comparison!.Before.Value.GetPixelSpan().SequenceEqual(split.Bitmap.Value.GetPixelSpan()), Is.False);
+            Assert.That(
+                split.Comparison!.Before.Value.GetPixelSpan().SequenceEqual(split.Bitmap.Value.GetPixelSpan()),
+                Is.False
+            );
 
             blur.Sigma.Value = BtlSize.Empty;
             HeadlessTestHelpers.Settle();
@@ -261,7 +292,9 @@ public sealed class PlayerViewEffectComparisonTests
             {
                 using BufferedPlayer.Frame edited = await TakeAsync(buffer);
                 Assert.That(edited.Time, Is.EqualTo(++lastFrame));
-                editShown = edited.Comparison!.Before.Value.GetPixelSpan().SequenceEqual(edited.Bitmap.Value.GetPixelSpan());
+                editShown = edited
+                    .Comparison!.Before.Value.GetPixelSpan()
+                    .SequenceEqual(edited.Bitmap.Value.GetPixelSpan());
             }
 
             Assert.That(editShown, Is.True);
@@ -413,9 +446,17 @@ public sealed class PlayerViewEffectComparisonTests
                 AssertRevision(before, after, revision);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(Sample(before, 0.75, 0.5).A, Is.EqualTo(byte.MaxValue), $"Bypassed opacity of edit {revision}.");
+                    Assert.That(
+                        Sample(before, 0.75, 0.5).A,
+                        Is.EqualTo(byte.MaxValue),
+                        $"Bypassed opacity of edit {revision}."
+                    );
                     double expectedAlpha = byte.MaxValue * (revision * opacityStep / 100.0);
-                    Assert.That(Sample(after, 0.75, 0.5).A, Is.EqualTo(expectedAlpha).Within(1), $"Applied opacity of edit {revision}.");
+                    Assert.That(
+                        Sample(after, 0.75, 0.5).A,
+                        Is.EqualTo(expectedAlpha).Within(1),
+                        $"Applied opacity of edit {revision}."
+                    );
                 });
             }
         }
@@ -456,15 +497,22 @@ public sealed class PlayerViewEffectComparisonTests
         var ends = new List<(int Frame, bool HasSplit, Color Left, Color Right)>();
         using IDisposable subscription = clock.CurrentTime.Subscribe(time =>
         {
-            if (!player.IsPlaying.Value) return;
+            if (!player.IsPlaying.Value)
+                return;
             int frame = (int)time.ToFrame(rate, MidpointRounding.AwayFromZero);
             shown.Add(frame);
-            if (frame is not (first or last)) return;
+            if (frame is not (first or last))
+                return;
 
             using var split = player.EffectComparisonImage.Value?.TryClone();
-            ends.Add((frame, ComparisonMatchesNormal(player, expected: false),
-                split is null ? default : Sample(split.Value, 0.25, 1.0 / 24),
-                split is null ? default : Sample(split.Value, 0.75, 1.0 / 24)));
+            ends.Add(
+                (
+                    frame,
+                    ComparisonMatchesNormal(player, expected: false),
+                    split is null ? default : Sample(split.Value, 0.25, 1.0 / 24),
+                    split is null ? default : Sample(split.Value, 0.75, 1.0 / 24)
+                )
+            );
         });
 
         try
@@ -472,7 +520,10 @@ public sealed class PlayerViewEffectComparisonTests
             player.Play();
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => shown.Zip(shown.Skip(1)).Any(pair => pair is (last, first)),
-                TimeSpan.FromSeconds(60), message: "Comparison playback did not wrap the selected range.", pump: false);
+                TimeSpan.FromSeconds(60),
+                message: "Comparison playback did not wrap the selected range.",
+                pump: false
+            );
 
             Assert.That(shown[0], Is.EqualTo(first));
             Assert.That(shown, Has.All.InRange(first, last));
@@ -502,15 +553,22 @@ public sealed class PlayerViewEffectComparisonTests
 
         void AddFrameMarker(int frame, Color color)
         {
-            var element = new Element { Start = { Value = Time(frame) }, Length = { Value = Time(1) }, ZIndex = { Value = 1 } };
-            element.AddObject(new RectShape
+            var element = new Element
             {
-                Width = { Value = 640 },
-                Height = { Value = 32 },
-                AlignmentX = { Value = AlignmentX.Left },
-                AlignmentY = { Value = AlignmentY.Top },
-                Fill = { Value = new SolidColorBrush(color) },
-            });
+                Start = { Value = Time(frame) },
+                Length = { Value = Time(1) },
+                ZIndex = { Value = 1 },
+            };
+            element.AddObject(
+                new RectShape
+                {
+                    Width = { Value = 640 },
+                    Height = { Value = 32 },
+                    AlignmentX = { Value = AlignmentX.Left },
+                    AlignmentY = { Value = AlignmentY.Top },
+                    Fill = { Value = new SolidColorBrush(color) },
+                }
+            );
             editor.Scene.Children.Add(element);
         }
     }
@@ -521,8 +579,12 @@ public sealed class PlayerViewEffectComparisonTests
         using var host = await ComparisonHost.OpenAsync();
         var (_, editor, player, view, blur, _, _) = host;
         var config = TestShell.Configuration.EditorConfig;
-        var saved = (config.OnionSkinPrevCount.Value, config.OnionSkinNextCount.Value,
-            config.OnionSkinPrevOpacity.Value, config.OnionSkinNextOpacity.Value);
+        var saved = (
+            config.OnionSkinPrevCount.Value,
+            config.OnionSkinNextCount.Value,
+            config.OnionSkinPrevOpacity.Value,
+            config.OnionSkinNextOpacity.Value
+        );
         try
         {
             // A marker on frame 0 only. Onion skin at frame 1 would draw it over both halves of the split.
@@ -533,15 +595,17 @@ public sealed class PlayerViewEffectComparisonTests
                 Length = { Value = MediaTime.FromFrames(1, rate) },
                 ZIndex = { Value = 10 },
             };
-            marker.AddObject(new RectShape
-            {
-                Width = { Value = 60 },
-                Height = { Value = 40 },
-                AlignmentX = { Value = AlignmentX.Left },
-                AlignmentY = { Value = AlignmentY.Top },
-                Transform = { Value = new TranslateTransform(20, 300) },
-                Fill = { Value = new SolidColorBrush(Colors.Red) },
-            });
+            marker.AddObject(
+                new RectShape
+                {
+                    Width = { Value = 60 },
+                    Height = { Value = 40 },
+                    AlignmentX = { Value = AlignmentX.Left },
+                    AlignmentY = { Value = AlignmentY.Top },
+                    Transform = { Value = new TranslateTransform(20, 300) },
+                    Fill = { Value = new SolidColorBrush(Colors.Red) },
+                }
+            );
             editor.Scene.Children.Add(marker);
 
             player.ApplyTimecodeSeek(MediaTime.FromFrames(1, rate));
@@ -561,34 +625,53 @@ public sealed class PlayerViewEffectComparisonTests
             using var withOnion = player.EffectComparisonImage.Value!.Clone();
             Assert.Multiple(() =>
             {
-                Assert.That(withOnion.Value.GetPixelSpan().SequenceEqual(expected), Is.True,
-                    "Enabling onion skin during a comparison changed the split preview.");
-                Assert.That(Sample(withOnion.Value, 0.078, 0.89), Is.Not.EqualTo(Colors.Red),
-                    "The before side shows the previous frame's onion ghost.");
+                Assert.That(
+                    withOnion.Value.GetPixelSpan().SequenceEqual(expected),
+                    Is.True,
+                    "Enabling onion skin during a comparison changed the split preview."
+                );
+                Assert.That(
+                    Sample(withOnion.Value, 0.078, 0.89),
+                    Is.Not.EqualTo(Colors.Red),
+                    "The before side shows the previous frame's onion ghost."
+                );
             });
         }
         finally
         {
-            (config.OnionSkinPrevCount.Value, config.OnionSkinNextCount.Value,
-                config.OnionSkinPrevOpacity.Value, config.OnionSkinNextOpacity.Value) = saved;
+            (
+                config.OnionSkinPrevCount.Value,
+                config.OnionSkinNextCount.Value,
+                config.OnionSkinPrevOpacity.Value,
+                config.OnionSkinNextOpacity.Value
+            ) = saved;
         }
     }
 
-    private static readonly Color[] s_editColors = [Colors.Red, Colors.Lime, Colors.Blue, Colors.Yellow, Colors.Magenta];
+    private static readonly Color[] s_editColors =
+    [
+        Colors.Red,
+        Colors.Lime,
+        Colors.Blue,
+        Colors.Yellow,
+        Colors.Magenta,
+    ];
 
     private static (SolidColorBrush Fill, ComparisonRenderProbe Probe) AddComparisonProbe(EditViewModel editor)
     {
         var fill = new SolidColorBrush(Colors.White);
         var probe = new ComparisonRenderProbe();
         var element = new Element { Length = { Value = MediaTime.FromSeconds(15) }, ZIndex = { Value = 1 } };
-        element.AddObject(new RectShape
-        {
-            Width = { Value = 640 },
-            Height = { Value = 32 },
-            AlignmentX = { Value = AlignmentX.Left },
-            AlignmentY = { Value = AlignmentY.Top },
-            Fill = { Value = fill },
-        });
+        element.AddObject(
+            new RectShape
+            {
+                Width = { Value = 640 },
+                Height = { Value = 32 },
+                AlignmentX = { Value = AlignmentX.Left },
+                AlignmentY = { Value = AlignmentY.Top },
+                Fill = { Value = fill },
+            }
+        );
         element.AddObject(probe);
         editor.Scene.Children.Add(element);
         return (fill, probe);
@@ -610,8 +693,16 @@ public sealed class PlayerViewEffectComparisonTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(Sample(before, 0.25, 1.0 / 24), Is.EqualTo(s_editColors[revision]), $"Bypassed side of edit {revision}.");
-            Assert.That(Sample(after, 0.75, 1.0 / 24), Is.EqualTo(s_editColors[revision]), $"Normal side of edit {revision}.");
+            Assert.That(
+                Sample(before, 0.25, 1.0 / 24),
+                Is.EqualTo(s_editColors[revision]),
+                $"Bypassed side of edit {revision}."
+            );
+            Assert.That(
+                Sample(after, 0.75, 1.0 / 24),
+                Is.EqualTo(s_editColors[revision]),
+                $"Normal side of edit {revision}."
+            );
         });
     }
 
@@ -625,25 +716,33 @@ public sealed class PlayerViewEffectComparisonTests
 
     private static async Task<BufferedPlayer.Frame> TakeAsync(BufferedPlayer buffer)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(() => buffer.QueuedFrames > 0 || buffer.ProducerStopped, pump: false,
-            message: "Playback did not queue a frame.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => buffer.QueuedFrames > 0 || buffer.ProducerStopped,
+            pump: false,
+            message: "Playback did not queue a frame."
+        );
         Assert.That(buffer.Failure, Is.Null);
         Assert.That(buffer.TryDequeue(out BufferedPlayer.Frame frame), Is.True);
         return frame;
     }
 
-    private static ObjectRow FindRow(Window window, FilterEffect effect)
-        => window.GetVisualDescendants().OfType<ObjectRow>()
-            .Single(row => row.DataContext is FilterEffectEditorViewModel vm && ReferenceEquals(vm.Value.Value, effect));
+    private static ObjectRow FindRow(Window window, FilterEffect effect) =>
+        window
+            .GetVisualDescendants()
+            .OfType<ObjectRow>()
+            .Single(row =>
+                row.DataContext is FilterEffectEditorViewModel vm && ReferenceEquals(vm.Value.Value, effect)
+            );
 
-    private static Button FindHeader(Window window, FilterEffect effect)
-        => FindRow(window, effect).FindControl<Button>("comparisonHeader")!;
+    private static Button FindHeader(Window window, FilterEffect effect) =>
+        FindRow(window, effect).FindControl<Button>("comparisonHeader")!;
 
     private static bool ComparisonMatchesNormal(PlayerViewModel player, bool expected)
     {
         using var comparison = player.EffectComparisonImage.Value?.TryClone();
         using var normal = player.PreviewImage.Value?.TryClone();
-        return comparison is not null && normal is not null
+        return comparison is not null
+            && normal is not null
             && comparison.Value.GetPixelSpan().SequenceEqual(normal.Value.GetPixelSpan()) == expected;
     }
 
@@ -655,8 +754,8 @@ public sealed class PlayerViewEffectComparisonTests
         await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
-    private static Task WaitForComparison(PlayerView view)
-        => HeadlessTestHelpers.WaitUntilAsync(() => view.effectComparisonOverlay.IsEffectivelyVisible);
+    private static Task WaitForComparison(PlayerView view) =>
+        HeadlessTestHelpers.WaitUntilAsync(() => view.effectComparisonOverlay.IsEffectivelyVisible);
 
     // The overlay turns visible before its divider has been laid out, and a press before that render lands
     // outside the divider. Wait until the divider covers the frame, sits at the compared fraction and is the
@@ -665,17 +764,20 @@ public sealed class PlayerViewEffectComparisonTests
     {
         Panel divider = view.effectComparisonDivider;
         Point point = default;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            point = HeadlessTestHelpers.Center(divider, window);
-            return view.image.Bounds.Width > 0
-                && divider.IsEffectivelyVisible
-                && divider.Bounds.Height > 0
-                && Math.Abs(point.X - DividerX(view, window, player.EffectComparisonDivider)) <= 1
-                && window.InputHitTest(point) is Visual hit
-                && (hit == divider || divider.IsVisualAncestorOf(hit));
-        }, message: "The comparison divider was not ready to be dragged.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                point = HeadlessTestHelpers.Center(divider, window);
+                return view.image.Bounds.Width > 0
+                    && divider.IsEffectivelyVisible
+                    && divider.Bounds.Height > 0
+                    && Math.Abs(point.X - DividerX(view, window, player.EffectComparisonDivider)) <= 1
+                    && window.InputHitTest(point) is Visual hit
+                    && (hit == divider || divider.IsVisualAncestorOf(hit));
+            },
+            message: "The comparison divider was not ready to be dragged."
+        );
         HeadlessTestHelpers.Render();
         return HeadlessTestHelpers.Center(divider, window);
     }
@@ -692,12 +794,15 @@ public sealed class PlayerViewEffectComparisonTests
         await HeadlessTestHelpers.WaitUntilAsync(() => control.IsEffectivelyVisible && control.Bounds.Width > 0);
         control.BringIntoView();
         Point point = default;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            point = HeadlessTestHelpers.Center(control, window);
-            return window.InputHitTest(point) is Visual hit && (hit == control || control.IsVisualAncestorOf(hit));
-        }, message: $"Could not reach {control.Name}.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                point = HeadlessTestHelpers.Center(control, window);
+                return window.InputHitTest(point) is Visual hit && (hit == control || control.IsVisualAncestorOf(hit));
+            },
+            message: $"Could not reach {control.Name}."
+        );
         window.MouseMove(point);
         HeadlessTestHelpers.Click(control);
     }
@@ -733,13 +838,19 @@ public sealed class PlayerViewEffectComparisonTests
         PlayerView View,
         Blur Blur,
         FilterEffectGroup Nested,
-        HueRotate Hue) : IDisposable
+        HueRotate Hue
+    ) : IDisposable
     {
         public static async Task<ComparisonHost> OpenAsync(bool capture = false, int frameRate = 30)
         {
             TestGpu.RequireAnyDevice();
             (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-                "effect-comparison", 640, 360, frameRate: frameRate, duration: MediaTime.FromSeconds(20));
+                "effect-comparison",
+                640,
+                360,
+                frameRate: frameRate,
+                duration: MediaTime.FromSeconds(20)
+            );
             var config = TestShell.Configuration.EditorConfig;
             config.UseHdrPreview.Value = false;
             config.IsOnionSkinEnabled.Value = false;
@@ -764,7 +875,13 @@ public sealed class PlayerViewEffectComparisonTests
             editor.GetRequiredService<IEditorSelection>().Select(scene.Children.Single());
             var edit = new EditView { DataContext = editor };
             TestShell.MainViewModel.ContextCommandManager.Attach(edit, SceneEditorExtension.Instance);
-            var window = new Window { Content = edit, Width = 1300, Height = 780, RequestedThemeVariant = ThemeVariant.Light };
+            var window = new Window
+            {
+                Content = edit,
+                Width = 1300,
+                Height = 780,
+                RequestedThemeVariant = ThemeVariant.Light,
+            };
             try
             {
                 window.Show();
@@ -774,10 +891,20 @@ public sealed class PlayerViewEffectComparisonTests
                 var view = window.GetVisualDescendants().OfType<PlayerView>().Single();
                 ((FilterEffectEditorViewModel)FindRow(window, nested).DataContext!).IsExpanded.Value = true;
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
-                    view.image.Bounds.Width > 0 && window.GetVisualDescendants().OfType<ObjectRow>()
-                        .Any(row => row.IsEffectivelyVisible && row.DataContext is FilterEffectEditorViewModel vm
-                            && ReferenceEquals(vm.Value.Value, blur)));
-                var scroll = window.GetVisualDescendants().OfType<ElementPropertyTabView>().Single()
+                    view.image.Bounds.Width > 0
+                    && window
+                        .GetVisualDescendants()
+                        .OfType<ObjectRow>()
+                        .Any(row =>
+                            row.IsEffectivelyVisible
+                            && row.DataContext is FilterEffectEditorViewModel vm
+                            && ReferenceEquals(vm.Value.Value, blur)
+                        )
+                );
+                var scroll = window
+                    .GetVisualDescendants()
+                    .OfType<ElementPropertyTabView>()
+                    .Single()
                     .FindControl<ScrollViewer>("fieldsScrollViewer")!;
                 double blurY = FindRow(window, blur).TranslatePoint(default, scroll)!.Value.Y;
                 scroll.Offset = new Avalonia.Vector(0, scroll.Offset.Y + blurY - (scroll.Bounds.Height * 0.65));
@@ -793,8 +920,8 @@ public sealed class PlayerViewEffectComparisonTests
 
         public void Dispose() => Window.Close();
 
-        private static RectShape Rectangle(int width, int height, int x, int y, Color color)
-            => new()
+        private static RectShape Rectangle(int width, int height, int x, int y, Color color) =>
+            new()
             {
                 Width = { Value = width },
                 Height = { Value = height },
@@ -844,15 +971,17 @@ internal sealed partial class ComparisonRenderProbe : Drawable
     {
         partial void PostReconcile(ComparisonRenderProbe obj, CompositionContext context)
         {
-            if (context.Conditions.BypassedFilterEffect is not null && Volatile.Read(ref s_gate) is { } gate
-                && gate.ProbeId == obj.Id.Value && ReferenceEquals(Interlocked.CompareExchange(ref s_gate, null, gate), gate))
+            if (
+                context.Conditions.BypassedFilterEffect is not null
+                && Volatile.Read(ref s_gate) is { } gate
+                && gate.ProbeId == obj.Id.Value
+                && ReferenceEquals(Interlocked.CompareExchange(ref s_gate, null, gate), gate)
+            )
                 gate.WaitForEdit();
         }
 
         protected override BtlSize MeasureCore(BtlSize availableSize) => BtlSize.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }

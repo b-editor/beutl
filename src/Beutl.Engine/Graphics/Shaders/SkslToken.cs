@@ -6,7 +6,8 @@ internal readonly record struct SkslToken(
     int BraceDepth,
     int ParenthesisDepth,
     int Start,
-    int Length)
+    int Length
+)
 {
     public int Depth => BraceDepth + ParenthesisDepth;
 }

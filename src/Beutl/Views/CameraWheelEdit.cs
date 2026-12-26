@@ -20,7 +20,8 @@ internal sealed class CameraWheelEdit
         if (_session is not { IsOpen: true } || !ReferenceEquals(_history, history))
         {
             Complete();
-            if (history.IsEditing) return null;
+            if (history.IsEditing)
+                return null;
 
             _history = history;
             _session = history.BeginYieldingEdit(CommandNames.TransformElement);

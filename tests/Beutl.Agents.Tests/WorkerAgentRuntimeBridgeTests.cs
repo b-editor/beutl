@@ -78,7 +78,7 @@ public sealed class WorkerAgentRuntimeBridgeTests
         };
         var session = Session(AgentProviderKind.Acp, "acp") with
         {
-            PermissionModes = new Dictionary<AgentPermissionMode, string> { [AgentPermissionMode.Supervised] = "ask" }
+            PermissionModes = new Dictionary<AgentPermissionMode, string> { [AgentPermissionMode.Supervised] = "ask" },
         };
         var opened = await bridge.OpenSessionAsync(session, _timeout.Token);
         Assert.That(opened.ExternalSessionId, Is.EqualTo("acp-saved-session"));
@@ -87,14 +87,26 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed));
-            Assert.That(timeline.OfType<AgentAssistantTextDelta>().Select(item => item.Text), Is.EqualTo(new[] { "hello ", "from ACP" }));
+            Assert.That(
+                timeline.OfType<AgentAssistantTextDelta>().Select(item => item.Text),
+                Is.EqualTo(new[] { "hello ", "from ACP" })
+            );
             Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Single().Text, Is.EqualTo("hello from ACP"));
             Assert.That(timeline.OfType<AgentReasoningDelta>().Single().Text, Is.EqualTo("thinking"));
-            Assert.That(timeline.OfType<AgentPlanUpdated>().Single().Steps.Single().Status, Is.EqualTo(AgentPlanStepStatus.InProgress));
+            Assert.That(
+                timeline.OfType<AgentPlanUpdated>().Single().Steps.Single().Status,
+                Is.EqualTo(AgentPlanStepStatus.InProgress)
+            );
             Assert.That(timeline.OfType<AgentToolCallStarted>().Single().McpServerName, Is.EqualTo("beutl"));
-            Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().MimeType, Is.EqualTo("image/png"));
+            Assert.That(
+                timeline.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().MimeType,
+                Is.EqualTo("image/png")
+            );
             Assert.That(requests.Single().McpServerName, Is.EqualTo("beutl"));
-            Assert.That(timeline.OfType<AgentPermissionResolved>().Single().Decision, Is.EqualTo(AgentPermissionDecision.AllowOnce));
+            Assert.That(
+                timeline.OfType<AgentPermissionResolved>().Single().Decision,
+                Is.EqualTo(AgentPermissionDecision.AllowOnce)
+            );
         });
 
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(_timeout.Token);
@@ -111,7 +123,13 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That(timeline.OfType<AgentAssistantTextDelta>().Any(item => item.Text == "replayed history"), Is.False);
         await bridge.CloseSessionAsync(session.ThreadId, _timeout.Token);
         await bridge.DisposeAsync();
-        Assert.That(ReadMockLog(), Does.Contain("session/new").And.Contain("session/set_mode").And.Contain("session/cancel").And.Contain("session/load"));
+        Assert.That(
+            ReadMockLog(),
+            Does.Contain("session/new")
+                .And.Contain("session/set_mode")
+                .And.Contain("session/cancel")
+                .And.Contain("session/load")
+        );
         Assert.That(diagnostics.Lines, Does.Contain("Agent worker: mock ACP initialized"));
     }
 
@@ -122,12 +140,15 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var bridge = new WorkerAgentRuntimeBridge();
         await using var runtime = new AgentRuntimeManager(bridge, store);
         var session = Session(AgentProviderKind.Acp, "acp");
-        var environment = new Dictionary<string, string>(session.Environment!)
-        {
-            ["BEUTL_MOCK_ACP_NO_LOAD"] = "1"
-        };
-        var provider = new AgentProviderDescriptor("acp-no-load", AgentProviderKind.Acp, "Mock ACP",
-            session.ExecutablePath, session.Arguments, environment);
+        var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_ACP_NO_LOAD"] = "1" };
+        var provider = new AgentProviderDescriptor(
+            "acp-no-load",
+            AgentProviderKind.Acp,
+            "Mock ACP",
+            session.ExecutablePath,
+            session.Arguments,
+            environment
+        );
         string project = Path.Combine(_directory.FullName, "project.beutl");
         var ct = _timeout.Token;
 
@@ -146,7 +167,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(prompts, Has.Length.EqualTo(4));
             Assert.That(prompts[0], Does.Not.Contain("acp handoff reply"));
             Assert.That(prompts[1], Does.Not.Contain("acp handoff turn 1"));
-            Assert.That(prompts[2], Does.Contain("acp handoff turn 1").And.Contain("acp handoff turn 2").And.Contain("acp handoff reply"));
+            Assert.That(
+                prompts[2],
+                Does.Contain("acp handoff turn 1").And.Contain("acp handoff turn 2").And.Contain("acp handoff reply")
+            );
             Assert.That(prompts[3], Does.Not.Contain("acp handoff turn 1"));
             Assert.That(ReadMockLog(), Does.Not.Contain("session/load"));
         });
@@ -190,10 +214,16 @@ public sealed class WorkerAgentRuntimeBridgeTests
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         var timeline = Capture(bridge);
-        bridge.PermissionHandler = (request, _) => Task.FromResult(request.Description == "sample"
-            ? AgentPermissionDecision.AllowAlways : AgentPermissionDecision.RejectOnce);
-        bridge.QuestionHandler = (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(
-            new Dictionary<string, string[]> { ["choice"] = ["A"], ["secret"] = ["mock-code"] });
+        bridge.PermissionHandler = (request, _) =>
+            Task.FromResult(
+                request.Description == "sample"
+                    ? AgentPermissionDecision.AllowAlways
+                    : AgentPermissionDecision.RejectOnce
+            );
+        bridge.QuestionHandler = (_, _) =>
+            Task.FromResult<IReadOnlyDictionary<string, string[]>>(
+                new Dictionary<string, string[]> { ["choice"] = ["A"], ["secret"] = ["mock-code"] }
+            );
 
         var session = Session(AgentProviderKind.Codex, "codex") with { PermissionMode = mode, ReasoningEffort = "max" };
         var info = await bridge.OpenSessionAsync(session, _timeout.Token);
@@ -204,12 +234,18 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed));
             Assert.That(timeline.OfType<AgentAssistantTextDelta>().Single().Text, Is.EqualTo("hello from Codex"));
             Assert.That(timeline.OfType<AgentToolCallUpdated>().Single().Message, Is.EqualTo("out"));
-            Assert.That(timeline.OfType<AgentPermissionResolved>().Single().Decision, Is.EqualTo(AgentPermissionDecision.AllowAlways));
+            Assert.That(
+                timeline.OfType<AgentPermissionResolved>().Single().Decision,
+                Is.EqualTo(AgentPermissionDecision.AllowAlways)
+            );
             var questions = timeline.OfType<AgentUserQuestionRequested>().Single().Request.Questions;
             Assert.That(questions[0].Text, Is.EqualTo("Choose a value"));
             Assert.That(questions[0].Header, Is.EqualTo("Value"));
             Assert.That(questions[0].IsOther, Is.False);
-            Assert.That(questions[0].Options, Is.EqualTo(new AgentQuestionOption[] { new("A", "First"), new("B", "Second") }));
+            Assert.That(
+                questions[0].Options,
+                Is.EqualTo(new AgentQuestionOption[] { new("A", "First"), new("B", "Second") })
+            );
             Assert.That(questions[1].Header, Is.EqualTo("Access"));
             Assert.That(questions[1].IsSecret, Is.True);
             Assert.That(questions[1].IsOther, Is.True);
@@ -225,8 +261,14 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
         await bridge.OpenSessionAsync(session with { ExternalSessionId = info.ExternalSessionId }, _timeout.Token);
         await bridge.CloseSessionAsync(session.ThreadId, _timeout.Token);
-        Assert.That(ReadMockLog(), Does.Contain("codex initialize").And.Contain("thread/start").And.Contain("turn/interrupt")
-            .And.Contain("thread/resume").And.Contain("codex effort=max"));
+        Assert.That(
+            ReadMockLog(),
+            Does.Contain("codex initialize")
+                .And.Contain("thread/start")
+                .And.Contain("turn/interrupt")
+                .And.Contain("thread/resume")
+                .And.Contain("codex effort=max")
+        );
     }
 
     [TestCase("chatgpt", null, "auto")]
@@ -235,12 +277,19 @@ public sealed class WorkerAgentRuntimeBridgeTests
     // It may be refused a summary, which would end every turn.
     [TestCase("apiKey", null, null)]
     [TestCase("unsupported", null, null)]
-    public async Task CodexIsAskedWhatItThinksAboutAndTellsItPartByPart(string account, string? configured, string? asked)
+    public async Task CodexIsAskedWhatItThinksAboutAndTellsItPartByPart(
+        string account,
+        string? configured,
+        string? asked
+    )
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         var timeline = Capture(bridge);
         var session = Session(AgentProviderKind.Codex, "codex");
-        var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_CODEX_ACCOUNT"] = account };
+        var environment = new Dictionary<string, string>(session.Environment!)
+        {
+            ["BEUTL_MOCK_CODEX_ACCOUNT"] = account,
+        };
         if (configured is not null)
             environment["BEUTL_MOCK_CODEX_SUMMARY"] = configured;
         session = session with { Environment = environment };
@@ -250,8 +299,12 @@ public sealed class WorkerAgentRuntimeBridgeTests
         {
             Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
             Assert.That(ReadMockLog(), Does.Contain("codex summary=" + (asked ?? "not asked for")));
-            Assert.That(string.Concat(timeline.OfType<AgentReasoningDelta>().Select(delta => delta.Text)), Is.EqualTo(
-                "**Looking at the scene**\n\n**Choosing fonts**\n\n**Planning the edit**\n\n**Checking a frame**\n\n**Writing the reply**\n\n"));
+            Assert.That(
+                string.Concat(timeline.OfType<AgentReasoningDelta>().Select(delta => delta.Text)),
+                Is.EqualTo(
+                    "**Looking at the scene**\n\n**Choosing fonts**\n\n**Planning the edit**\n\n**Checking a frame**\n\n**Writing the reply**\n\n"
+                )
+            );
         });
     }
 
@@ -265,14 +318,22 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Environment = new Dictionary<string, string>(session.Environment!)
             {
                 ["BEUTL_MOCK_CODEX_ACCOUNT"] = "chatgpt",
-                ["BEUTL_MOCK_CODEX_REFUSES_SUMMARY"] = "1"
-            }
+                ["BEUTL_MOCK_CODEX_REFUSES_SUMMARY"] = "1",
+            },
         };
         await bridge.OpenSessionAsync(session, _timeout.Token);
-        Assert.That((await bridge.RunTurnAsync(Turn(session, "think aloud"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Failed));
-        Assert.That((await bridge.RunTurnAsync(Turn(session, "think aloud"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
-        Assert.That(ReadMockLog().Where(line => line.StartsWith("codex summary", StringComparison.Ordinal)),
-            Is.EqualTo(new[] { "codex summary=auto", "codex summary=none" }));
+        Assert.That(
+            (await bridge.RunTurnAsync(Turn(session, "think aloud"), _timeout.Token)).Status,
+            Is.EqualTo(AgentTurnStatus.Failed)
+        );
+        Assert.That(
+            (await bridge.RunTurnAsync(Turn(session, "think aloud"), _timeout.Token)).Status,
+            Is.EqualTo(AgentTurnStatus.Completed)
+        );
+        Assert.That(
+            ReadMockLog().Where(line => line.StartsWith("codex summary", StringComparison.Ordinal)),
+            Is.EqualTo(new[] { "codex summary=auto", "codex summary=none" })
+        );
     }
 
     [Test]
@@ -285,11 +346,21 @@ public sealed class WorkerAgentRuntimeBridgeTests
         {
             Command = session.ExecutablePath,
             Arguments = session.Arguments,
-            Environment = session.Environment
+            Environment = session.Environment,
         };
         string project = Path.Combine(_directory.FullName, "project.beutl");
-        var first = await runtime.CreateThreadAsync(project, provider, "First thread", cancellationToken: _timeout.Token);
-        var second = await runtime.CreateThreadAsync(project, provider, "Second thread", cancellationToken: _timeout.Token);
+        var first = await runtime.CreateThreadAsync(
+            project,
+            provider,
+            "First thread",
+            cancellationToken: _timeout.Token
+        );
+        var second = await runtime.CreateThreadAsync(
+            project,
+            provider,
+            "Second thread",
+            cancellationToken: _timeout.Token
+        );
         var firstTurn = new AgentTurnRequest(first.Id, Guid.NewGuid(), "wait");
         var secondTurn = new AgentTurnRequest(second.Id, Guid.NewGuid(), "wait");
         var started = new ConcurrentDictionary<Guid, byte>();
@@ -298,19 +369,46 @@ public sealed class WorkerAgentRuntimeBridgeTests
         {
             Timeline = entry =>
             {
-                if (entry is AgentAssistantTextDelta { Text: "waiting" } && started.TryAdd(entry.ThreadId, 0) && started.Count == 2)
+                if (
+                    entry is AgentAssistantTextDelta { Text: "waiting" }
+                    && started.TryAdd(entry.ThreadId, 0)
+                    && started.Count == 2
+                )
                     bothStarted.TrySetResult();
-            }
+            },
         };
 
-        var firstRun = runtime.RunTurnAsync(project, provider, firstTurn, session.McpServers, callbacks, _timeout.Token);
-        var secondRun = runtime.RunTurnAsync(project, provider, secondTurn, session.McpServers, callbacks, _timeout.Token);
+        var firstRun = runtime.RunTurnAsync(
+            project,
+            provider,
+            firstTurn,
+            session.McpServers,
+            callbacks,
+            _timeout.Token
+        );
+        var secondRun = runtime.RunTurnAsync(
+            project,
+            provider,
+            secondTurn,
+            session.McpServers,
+            callbacks,
+            _timeout.Token
+        );
         await bothStarted.Task.WaitAsync(_timeout.Token);
-        Assert.That(await runtime.SteerTurnAsync(firstTurn with { TurnId = secondTurn.TurnId }, _timeout.Token), Is.False);
-        Assert.That(await runtime.SteerTurnAsync(firstTurn with { Text = "Focus on the opening" }, _timeout.Token), Is.True);
+        Assert.That(
+            await runtime.SteerTurnAsync(firstTurn with { TurnId = secondTurn.TurnId }, _timeout.Token),
+            Is.False
+        );
+        Assert.That(
+            await runtime.SteerTurnAsync(firstTurn with { Text = "Focus on the opening" }, _timeout.Token),
+            Is.True
+        );
         Assert.That((await firstRun).Status, Is.EqualTo(AgentTurnStatus.Completed));
         Assert.That(secondRun.IsCompleted, Is.False);
-        Assert.That(await runtime.SteerTurnAsync(secondTurn with { Text = "Focus on the opening" }, _timeout.Token), Is.True);
+        Assert.That(
+            await runtime.SteerTurnAsync(secondTurn with { Text = "Focus on the opening" }, _timeout.Token),
+            Is.True
+        );
         Assert.That((await secondRun).Status, Is.EqualTo(AgentTurnStatus.Completed));
 
         foreach (var turn in new[] { firstTurn, secondTurn })
@@ -331,7 +429,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var timeline = Capture(bridge);
         var session = Session(AgentProviderKind.ClaudeCode, "claude");
         await bridge.OpenSessionAsync(session, _timeout.Token);
-        AgentUserAttachment[] attachments = [new(Path.Combine(_directory.FullName, "ref.png"), "Reference", "image/png", "PNG", true)];
+        AgentUserAttachment[] attachments =
+        [
+            new(Path.Combine(_directory.FullName, "ref.png"), "Reference", "image/png", "PNG", true),
+        ];
         var request = Turn(session, "phase3 metrics") with { Attachments = attachments, IncludeSceneContext = false };
         var result = await bridge.RunTurnAsync(request, _timeout.Token);
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
@@ -341,8 +442,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         {
             Assert.That(user.Attachments, Is.EqualTo(attachments));
             Assert.That(user.IncludeSceneContext, Is.False);
-            Assert.That(timeline.OfType<AgentTurnPhaseChanged>().Select(entry => entry.Phase),
-                Is.EqualTo(new[] { AgentTurnPhase.Compacting, AgentTurnPhase.Thinking, AgentTurnPhase.Retrying }));
+            Assert.That(
+                timeline.OfType<AgentTurnPhaseChanged>().Select(entry => entry.Phase),
+                Is.EqualTo(new[] { AgentTurnPhase.Compacting, AgentTurnPhase.Thinking, AgentTurnPhase.Retrying })
+            );
             Assert.That(timeline.OfType<AgentTurnUsageUpdated>().Last().InputTokens, Is.EqualTo(1060));
             Assert.That(timeline.OfType<AgentContextCompacted>(), Has.Exactly(1).Items);
             Assert.That(completed.DurationMs, Is.EqualTo(3420));
@@ -369,8 +472,12 @@ public sealed class WorkerAgentRuntimeBridgeTests
             var completed = entries.OfType<AgentTurnCompleted>().Single();
             Assert.Multiple(() =>
             {
-                Assert.That(entries.OfType<AgentTurnPhaseChanged>().Select(entry => entry.Phase),
-                    Does.Contain(AgentTurnPhase.Compacting).And.Contain(AgentTurnPhase.Thinking).And.Contain(AgentTurnPhase.Retrying));
+                Assert.That(
+                    entries.OfType<AgentTurnPhaseChanged>().Select(entry => entry.Phase),
+                    Does.Contain(AgentTurnPhase.Compacting)
+                        .And.Contain(AgentTurnPhase.Thinking)
+                        .And.Contain(AgentTurnPhase.Retrying)
+                );
                 Assert.That(entries.OfType<AgentErrorNotice>(), Is.Empty);
                 Assert.That(entries.OfType<AgentContextCompacted>(), Has.Exactly(1).Items);
                 Assert.That(completed.DurationMs, Is.EqualTo(2470));
@@ -379,7 +486,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
                 Assert.That(completed.CachedInputTokens, Is.EqualTo(170));
                 Assert.That(completed.Model, Is.EqualTo("gpt-6.2-sol"));
                 Assert.That(completed.ContextUsage, Is.EqualTo(new AgentContextUsage(160, 250_000, 100, 60, 50)));
-                Assert.That(entries.OfType<AgentContextUsageUpdated>().Select(entry => entry.Usage.UsedTokens), Does.Contain(240L));
+                Assert.That(
+                    entries.OfType<AgentContextUsageUpdated>().Select(entry => entry.Usage.UsedTokens),
+                    Does.Contain(240L)
+                );
             });
         }
     }
@@ -397,17 +507,27 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var completed = entries.OfType<AgentTurnCompleted>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That(entries.OfType<AgentContextUsageUpdated>().First().Usage.ContextWindowTokens, Is.EqualTo(200_000));
-            Assert.That(completed.ContextUsage, Is.EqualTo(new AgentContextUsage(118_000, window, 113_000, 5_000, 20_000)));
+            Assert.That(
+                entries.OfType<AgentContextUsageUpdated>().First().Usage.ContextWindowTokens,
+                Is.EqualTo(200_000)
+            );
+            Assert.That(
+                completed.ContextUsage,
+                Is.EqualTo(new AgentContextUsage(118_000, window, 113_000, 5_000, 20_000))
+            );
             Assert.That(completed.InputTokens, Is.EqualTo(237_000));
         });
 
         Guid compactId = Guid.NewGuid();
-        Assert.That((await bridge.CompactContextAsync(session.ThreadId, compactId, _timeout.Token)).Status,
-            Is.EqualTo(AgentCompactionStatus.Completed));
+        Assert.That(
+            (await bridge.CompactContextAsync(session.ThreadId, compactId, _timeout.Token)).Status,
+            Is.EqualTo(AgentCompactionStatus.Completed)
+        );
         Assert.That(entries.OfType<AgentUserMessage>().Count(), Is.EqualTo(1));
-        Assert.That(entries.OfType<AgentContextUsageUpdated>().Last().Usage,
-            Is.EqualTo(new AgentContextUsage(20_000, 150_000, 18_000, 2_000, 3_000)));
+        Assert.That(
+            entries.OfType<AgentContextUsageUpdated>().Last().Usage,
+            Is.EqualTo(new AgentContextUsage(20_000, 150_000, 18_000, 2_000, 3_000))
+        );
         Assert.That(ReadMockLog(), Does.Contain("claude /compact").And.Contain("claude get_context_usage"));
     }
 
@@ -420,9 +540,14 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await bridge.OpenSessionAsync(session, _timeout.Token);
         var result = await bridge.RunTurnAsync(Turn(session, "phase4 usage"), _timeout.Token);
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
-        Assert.That(entries.OfType<AgentContextUsageUpdated>().First().Usage, Is.EqualTo(new AgentContextUsage(80_000, 100_000)));
-        Assert.That(entries.OfType<AgentTurnCompleted>().Single().ContextUsage,
-            Is.EqualTo(new AgentContextUsage(80_000, 100_000, 75_000, 5_000, 28_000)));
+        Assert.That(
+            entries.OfType<AgentContextUsageUpdated>().First().Usage,
+            Is.EqualTo(new AgentContextUsage(80_000, 100_000))
+        );
+        Assert.That(
+            entries.OfType<AgentTurnCompleted>().Single().ContextUsage,
+            Is.EqualTo(new AgentContextUsage(80_000, 100_000, 75_000, 5_000, 28_000))
+        );
     }
 
     [TestCase(false)]
@@ -439,14 +564,21 @@ public sealed class WorkerAgentRuntimeBridgeTests
         {
             Command = session.ExecutablePath,
             Arguments = session.Arguments,
-            Environment = environment
+            Environment = environment,
         };
         string project = Path.Combine(_directory.FullName, "project.beutl");
         var ct = _timeout.Token;
         var thread = await runtime.CreateThreadAsync(project, provider, "Cut", cancellationToken: ct);
         var first = await RunTurnAsync(runtime, project, thread.Id, provider, "phase3 metrics", session.McpServers, ct);
         Assert.That(first.Status, Is.EqualTo(AgentTurnStatus.Completed));
-        var compacted = await runtime.CompactContextAsync(project, thread.Id, provider, session.McpServers, s_callbacks, ct);
+        var compacted = await runtime.CompactContextAsync(
+            project,
+            thread.Id,
+            provider,
+            session.McpServers,
+            s_callbacks,
+            ct
+        );
         var entries = await new AgentThreadStore(_directory.FullName).ReadTimelineAsync(project, thread.Id, ct);
         var marker = entries.OfType<AgentCompactionCompleted>().Single();
         Assert.Multiple(() =>
@@ -462,17 +594,36 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
         if (unsupported)
         {
-            await RunTurnAsync(runtime, project, thread.Id, provider, "phase4 handoff before clearing", session.McpServers, ct);
+            await RunTurnAsync(
+                runtime,
+                project,
+                thread.Id,
+                provider,
+                "phase4 handoff before clearing",
+                session.McpServers,
+                ct
+            );
             Assert.That(ReadMockLog().Single(line => line.StartsWith("handoff=")), Does.Contain("phase3 metrics"));
         }
         var (cleared, divider) = await runtime.ClearContextAsync(project, thread.Id, ct);
         Assert.That(cleared.ExternalSessionId, Is.Null);
         Assert.That(cleared.RestorePreviousMessages, Is.False);
         Assert.That((await store.ReadTimelineAsync(project, thread.Id, ct)).Last(), Is.EqualTo(divider));
-        await RunTurnAsync(runtime, project, thread.Id, provider, "phase4 handoff after clearing", session.McpServers, ct);
+        await RunTurnAsync(
+            runtime,
+            project,
+            thread.Id,
+            provider,
+            "phase4 handoff after clearing",
+            session.McpServers,
+            ct
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(ReadMockLog().Last(line => line.StartsWith("handoff=")), Is.EqualTo("handoff=\"phase4 handoff after clearing\""));
+            Assert.That(
+                ReadMockLog().Last(line => line.StartsWith("handoff=")),
+                Is.EqualTo("handoff=\"phase4 handoff after clearing\"")
+            );
             Assert.That(ReadMockLog().Count(line => line == "thread/start"), Is.EqualTo(unsupported ? 3 : 2));
             Assert.That(ReadMockLog(), Does.Not.Contain("thread/resume"));
         });
@@ -480,31 +631,54 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
     [TestCase(AgentProviderKind.Codex, "codex")]
     [TestCase(AgentProviderKind.ClaudeCode, "claude")]
-    public async Task ARewoundThreadGoesOnInItsSessionWhereTheLastTurnThatStaysEnded(AgentProviderKind kind, string mockMode)
+    public async Task ARewoundThreadGoesOnInItsSessionWhereTheLastTurnThatStaysEnded(
+        AgentProviderKind kind,
+        string mockMode
+    )
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(_directory.FullName));
         var session = Session(kind, mockMode);
-        var provider = (kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
+        var provider = (
+            kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode
+        ) with
         {
             Command = session.ExecutablePath,
             Arguments = session.Arguments,
-            Environment = session.Environment
+            Environment = session.Environment,
         };
         string project = Path.Combine(_directory.FullName, "project.beutl");
         var ct = _timeout.Token;
-        var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.Supervised, cancellationToken: ct);
-        Task<AgentTurnSummary> Send(string text) => RunTurnAsync(runtime, project, thread.Id, provider, text, session.McpServers, ct);
+        var thread = await runtime.CreateThreadAsync(
+            project,
+            provider,
+            "Cut",
+            AgentPermissionMode.Supervised,
+            cancellationToken: ct
+        );
+        Task<AgentTurnSummary> Send(string text) =>
+            RunTurnAsync(runtime, project, thread.Id, provider, text, session.McpServers, ct);
         await Send("phase4 handoff one");
         var second = await Send("phase4 handoff two");
-        var ends = (await runtime.LoadTimelineAsync(project, thread.Id, ct)).OfType<AgentSessionStateChanged>()
-            .Where(entry => entry.LastEntryId is not null).ToArray();
+        var ends = (await runtime.LoadTimelineAsync(project, thread.Id, ct))
+            .OfType<AgentSessionStateChanged>()
+            .Where(entry => entry.LastEntryId is not null)
+            .ToArray();
         Assert.That(ends.Select(entry => entry.TurnId), Is.Unique.And.Exactly(2).Items);
         Assert.That(ends[0].ExternalSessionId, Is.EqualTo(ends[1].ExternalSessionId));
 
         // The scene keeps what the second turn edited, so the agent is told of it. It has the first turn in its session.
-        var (rewound, _) = await runtime.RewindTurnAsync(project, thread.Id, second.TurnId, ct, ["Element 'Title': added"]);
-        Assert.That(rewound.ForkFrom, Is.EqualTo(new AgentSessionPoint(ends[0].ExternalSessionId!, ends[0].LastEntryId!)));
+        var (rewound, _) = await runtime.RewindTurnAsync(
+            project,
+            thread.Id,
+            second.TurnId,
+            ct,
+            ["Element 'Title': added"]
+        );
+        Assert.That(
+            rewound.ForkFrom,
+            Is.EqualTo(new AgentSessionPoint(ends[0].ExternalSessionId!, ends[0].LastEntryId!))
+        );
         await Send("phase4 handoff again");
         string prompt = ReadMockLog().Last(line => line.StartsWith("handoff=", StringComparison.Ordinal));
         var after = (await runtime.ListThreadsAsync(project, ct)).Single();
@@ -520,14 +694,24 @@ public sealed class WorkerAgentRuntimeBridgeTests
         // From then on, the thread resumes the session that branched off.
         await runtime.CloseSessionAsync(project, thread.Id, ct);
         await Send("phase4 handoff more");
-        Assert.That(ReadMockLog().Last(line => line.StartsWith("handoff=", StringComparison.Ordinal)), Is.EqualTo("handoff=\"phase4 handoff more\""));
+        Assert.That(
+            ReadMockLog().Last(line => line.StartsWith("handoff=", StringComparison.Ordinal)),
+            Is.EqualTo("handoff=\"phase4 handoff more\"")
+        );
         Assert.That(ReadMockLog().Count(line => line.StartsWith("fork ", StringComparison.Ordinal)), Is.EqualTo(1));
-        Assert.That((await runtime.ListThreadsAsync(project, ct)).Single().ExternalSessionId, Is.EqualTo(after.ExternalSessionId));
+        Assert.That(
+            (await runtime.ListThreadsAsync(project, ct)).Single().ExternalSessionId,
+            Is.EqualTo(after.ExternalSessionId)
+        );
     }
 
     [TestCase(AgentProviderKind.Codex, "codex", "Spark")]
     [TestCase(AgentProviderKind.ClaudeCode, "claude", "Fable")]
-    public async Task APlanTellsItsLimitsBeforeAMessageAndAfterEachTurn(AgentProviderKind kind, string mockMode, string model)
+    public async Task APlanTellsItsLimitsBeforeAMessageAndAfterEachTurn(
+        AgentProviderKind kind,
+        string mockMode,
+        string model
+    )
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(_directory.FullName));
@@ -537,11 +721,13 @@ public sealed class WorkerAgentRuntimeBridgeTests
             var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_PLAN"] = plan };
             if (startsNoSession)
                 environment["BEUTL_MOCK_MODEL_DISCOVERY"] = "1";
-            return (kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
+            return (
+                kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode
+            ) with
             {
                 Command = session.ExecutablePath,
                 Arguments = session.Arguments,
-                Environment = environment
+                Environment = environment,
             };
         }
         string project = Path.Combine(_directory.FullName, "project.beutl");
@@ -549,8 +735,17 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var reset = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
         var provider = Provider("62");
         AgentUsageLimit[] Limits(double used, bool isReached = false) =>
-            [new(used, 300, reset, IsReached: isReached), new(31, 10_080, reset.AddDays(1)), new(4, 10_080, reset.AddDays(1), model)];
-        AgentUsageLimit[]? Reported() => runtime.GetUsageLimits(provider.Id)?.Limits.OrderBy(limit => limit.Model).ThenBy(limit => limit.WindowMinutes).ToArray();
+            [
+                new(used, 300, reset, IsReached: isReached),
+                new(31, 10_080, reset.AddDays(1)),
+                new(4, 10_080, reset.AddDays(1), model),
+            ];
+        AgentUsageLimit[]? Reported() =>
+            runtime
+                .GetUsageLimits(provider.Id)
+                ?.Limits.OrderBy(limit => limit.Model)
+                .ThenBy(limit => limit.WindowMinutes)
+                .ToArray();
         int Asked() => ReadMockLog().Count(line => line is "claude get_usage" or "account/rateLimits/read");
 
         await runtime.RequestUsageLimitsAsync(Provider("62", startsNoSession: true), cancellationToken: ct);
@@ -559,25 +754,43 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
         var changed = new SemaphoreSlim(0);
         runtime.UsageLimitsChanged += id => changed.Release(id == provider.Id ? 1 : 0);
-        var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.Supervised, cancellationToken: ct);
+        var thread = await runtime.CreateThreadAsync(
+            project,
+            provider,
+            "Cut",
+            AgentPermissionMode.Supervised,
+            cancellationToken: ct
+        );
         await RunTurnAsync(runtime, project, thread.Id, provider, "phase4 handoff", session.McpServers, ct);
         await changed.WaitAsync(ct);
         Assert.That((Reported(), Asked()), Is.EqualTo((Limits(62), 2)));
 
         // The failure says that a limit stands behind it, and the limits are there by then.
         AgentUsageLimit[]? known = null;
-        using var observation = await runtime.ObserveThreadAsync(project, thread.Id, entry =>
-        {
-            if (entry is AgentTurnFailed)
-                known = Reported();
-        }, ct);
+        using var observation = await runtime.ObserveThreadAsync(
+            project,
+            thread.Id,
+            entry =>
+            {
+                if (entry is AgentTurnFailed)
+                    known = Reported();
+            },
+            ct
+        );
         var turn = await RunTurnAsync(runtime, project, thread.Id, provider, "limit reached", session.McpServers, ct);
-        var stopped = (await runtime.LoadTimelineAsync(project, thread.Id, ct)).Where(entry => entry.TurnId == turn.TurnId).ToArray();
+        var stopped = (await runtime.LoadTimelineAsync(project, thread.Id, ct))
+            .Where(entry => entry.TurnId == turn.TurnId)
+            .ToArray();
         Assert.Multiple(() =>
         {
             Assert.That(turn.Status, Is.EqualTo(AgentTurnStatus.Failed));
-            Assert.That(stopped.OfType<AgentTurnFailed>().Single(), Has.Property("DiagnosticKind").EqualTo(AgentDiagnosticKind.RateLimited)
-                .And.Property("Error").StartsWith("You've hit your"));
+            Assert.That(
+                stopped.OfType<AgentTurnFailed>().Single(),
+                Has.Property("DiagnosticKind")
+                    .EqualTo(AgentDiagnosticKind.RateLimited)
+                    .And.Property("Error")
+                    .StartsWith("You've hit your")
+            );
             Assert.That(stopped.OfType<AgentAssistantMessageCompleted>(), Is.Empty, "The agent said nothing.");
             Assert.That(known, Is.EqualTo(Limits(100, isReached: true)));
         });
@@ -587,10 +800,25 @@ public sealed class WorkerAgentRuntimeBridgeTests
         // The failed turn has ended the CLI. It is not started again in the project for that, but where the request says.
         string home = Directory.CreateDirectory(Path.Combine(_directory.FullName, "home")).FullName;
         int asked = Asked();
-        await bridge.ReadUsageLimitsAsync(new AgentUsageLimitRequest(
-            kind, session.ExecutablePath, home, session.Arguments, Provider("62", startsNoSession: true).Environment, thread.Id), ct);
+        await bridge.ReadUsageLimitsAsync(
+            new AgentUsageLimitRequest(
+                kind,
+                session.ExecutablePath,
+                home,
+                session.Arguments,
+                Provider("62", startsNoSession: true).Environment,
+                thread.Id
+            ),
+            ct
+        );
         // The stand-in writes its log where it runs.
-        Assert.That((Asked(), File.ReadAllLines(Path.Combine(home, "mock-agent.log")).Count(line => line == "claude get_usage")), Is.EqualTo((asked, 1)));
+        Assert.That(
+            (
+                Asked(),
+                File.ReadAllLines(Path.Combine(home, "mock-agent.log")).Count(line => line == "claude get_usage")
+            ),
+            Is.EqualTo((asked, 1))
+        );
     }
 
     [TestCase(AgentProviderKind.Acp, "acp")]
@@ -605,7 +833,9 @@ public sealed class WorkerAgentRuntimeBridgeTests
         try
         {
             await using var bridge = new WorkerAgentRuntimeBridge();
-            var named = new TaskCompletionSource<AgentSessionTitleChanged>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var named = new TaskCompletionSource<AgentSessionTitleChanged>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
             var timeline = Capture(bridge);
             bridge.TimelineEventReceived += entry =>
             {
@@ -630,7 +860,9 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await using var bridge = new WorkerAgentRuntimeBridge();
         var session = Session(AgentProviderKind.ClaudeCode, "claude") with { PredictsNextMessage = isAsked };
         var timeline = Capture(bridge);
-        var predicted = new TaskCompletionSource<AgentNextMessagePredicted>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var predicted = new TaskCompletionSource<AgentNextMessagePredicted>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         bridge.TimelineEventReceived += entry =>
         {
             if (entry is AgentNextMessagePredicted prediction)
@@ -642,33 +874,59 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var entry = await predicted.Task.WaitAsync(_timeout.Token);
         Assert.Multiple(() =>
         {
-            Assert.That((entry.ThreadId, entry.TurnId, entry.Text), Is.EqualTo((session.ThreadId, turn.TurnId, "Now add the credits")));
+            Assert.That(
+                (entry.ThreadId, entry.TurnId, entry.Text),
+                Is.EqualTo((session.ThreadId, turn.TurnId, "Now add the credits"))
+            );
             Assert.That(ReadMockLog().Contains("claude suggests prompts"), Is.EqualTo(isAsked));
-            Assert.That(timeline.OfType<AgentBackgroundWorkChanged>(), Is.Empty, "It is not something the agent does by itself.");
+            Assert.That(
+                timeline.OfType<AgentBackgroundWorkChanged>(),
+                Is.Empty,
+                "It is not something the agent does by itself."
+            );
         });
     }
 
     [Test]
     public async Task AQuestionOutsideOfThreadsHasNoToolsAndLeavesNothing(
         [Values(AgentProviderKind.Acp, AgentProviderKind.Codex, AgentProviderKind.ClaudeCode)] AgentProviderKind kind,
-        [Values] bool isSignedIn)
+        [Values] bool isSignedIn
+    )
     {
-        var session = Session(kind, kind switch
+        var session = Session(
+            kind,
+            kind switch
+            {
+                AgentProviderKind.Acp => "acp",
+                AgentProviderKind.Codex => "codex",
+                _ => "claude",
+            }
+        );
+        var environment = new Dictionary<string, string>(session.Environment!)
         {
-            AgentProviderKind.Acp => "acp",
-            AgentProviderKind.Codex => "codex",
-            _ => "claude"
-        });
-        var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_ANSWER"] = "Kissa Mori opener" };
+            ["BEUTL_MOCK_ANSWER"] = "Kissa Mori opener",
+        };
         if (isSignedIn)
             environment["BEUTL_MOCK_CODEX_ACCOUNT"] = "chatgpt";
         await using var bridge = new WorkerAgentRuntimeBridge();
-        string answer = await bridge.GenerateTextAsync(new AgentTextRequest(kind, session.ExecutablePath, session.WorkingDirectory,
-            "Name it.", "user: Make an opener", session.Arguments, environment, Model: "cinema"), _timeout.Token);
+        string answer = await bridge.GenerateTextAsync(
+            new AgentTextRequest(
+                kind,
+                session.ExecutablePath,
+                session.WorkingDirectory,
+                "Name it.",
+                "user: Make an opener",
+                session.Arguments,
+                environment,
+                Model: "cinema"
+            ),
+            _timeout.Token
+        );
         Assert.That(answer, Is.EqualTo("Kissa Mori opener"));
 
         string[] log = ReadMockLog();
-        string Logged(string prefix) => log.Single(line => line.StartsWith(prefix, StringComparison.Ordinal))[prefix.Length..];
+        string Logged(string prefix) =>
+            log.Single(line => line.StartsWith(prefix, StringComparison.Ordinal))[prefix.Length..];
         JsonElement Json(string prefix) => JsonSerializer.Deserialize<JsonElement>(Logged(prefix));
         switch (kind)
         {
@@ -683,27 +941,45 @@ public sealed class WorkerAgentRuntimeBridgeTests
                 var turn = Json("asked=");
                 Assert.Multiple(() =>
                 {
-                    Assert.That(turn.GetProperty("input")[0].GetProperty("text").GetString(), Is.EqualTo("user: Make an opener"));
+                    Assert.That(
+                        turn.GetProperty("input")[0].GetProperty("text").GetString(),
+                        Is.EqualTo("user: Make an opener")
+                    );
                     Assert.That(thread.GetProperty("developerInstructions").GetString(), Is.EqualTo("Name it."));
                     foreach (string name in new[] { "ephemeral", "isolatedDynamicTools" })
                         Assert.That(thread.GetProperty(name).GetBoolean(), Is.True, name);
                     Assert.That(thread.GetProperty("sandbox").GetString(), Is.EqualTo("read-only"));
                     Assert.That(thread.GetProperty("approvalPolicy").GetString(), Is.EqualTo("never"));
                     // An API key may not reach the small one.
-                    Assert.That(thread.GetProperty("model").GetString(), Is.EqualTo(isSignedIn ? "gpt-6-luna" : "cinema"));
-                    Assert.That(turn.TryGetProperty("effort", out var effort) ? effort.GetString() : null, Is.EqualTo(isSignedIn ? "low" : null));
+                    Assert.That(
+                        thread.GetProperty("model").GetString(),
+                        Is.EqualTo(isSignedIn ? "gpt-6-luna" : "cinema")
+                    );
+                    Assert.That(
+                        turn.TryGetProperty("effort", out var effort) ? effort.GetString() : null,
+                        Is.EqualTo(isSignedIn ? "low" : null)
+                    );
                 });
                 break;
             default:
                 var options = Json("asked in ");
-                string arguments = string.Join(' ', options.GetProperty("args").EnumerateArray().Select(value => value.GetString()));
+                string arguments = string.Join(
+                    ' ',
+                    options.GetProperty("args").EnumerateArray().Select(value => value.GetString())
+                );
                 Assert.Multiple(() =>
                 {
                     Assert.That(Json("asked=").GetRawText(), Does.Contain("user: Make an opener"));
                     Assert.That(options.GetProperty("instructions").GetRawText(), Does.Contain("Name it."));
                     Assert.That(options.GetProperty("settings").GetRawText(), Does.Contain("\"disableAllHooks\":true"));
-                    Assert.That(arguments, Does.Match("--model[ =]haiku").And.Match("--max-turns[ =]1").And.Match("--setting-sources[ =]user( |$)")
-                        .And.Contain("--no-session-persistence").And.Contain("--tools"));
+                    Assert.That(
+                        arguments,
+                        Does.Match("--model[ =]haiku")
+                            .And.Match("--max-turns[ =]1")
+                            .And.Match("--setting-sources[ =]user( |$)")
+                            .And.Contain("--no-session-persistence")
+                            .And.Contain("--tools")
+                    );
                 });
                 break;
         }
@@ -711,7 +987,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
     [TestCase(AgentProviderKind.Codex, "codex")]
     [TestCase(AgentProviderKind.ClaudeCode, "claude")]
-    public async Task ALimitStopsNothingWithPaidUsageAndAnAccountWithoutAPlanHasNone(AgentProviderKind kind, string mockMode)
+    public async Task ALimitStopsNothingWithPaidUsageAndAnAccountWithoutAPlanHasNone(
+        AgentProviderKind kind,
+        string mockMode
+    )
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         var request = DiscoveryRequest(kind, mockMode);
@@ -720,15 +999,26 @@ public sealed class WorkerAgentRuntimeBridgeTests
             var environment = new Dictionary<string, string>(request.Environment!);
             if (plan is not null)
                 environment["BEUTL_MOCK_PLAN"] = plan;
-            return bridge.ReadUsageLimitsAsync(new AgentUsageLimitRequest(
-                kind, request.ExecutablePath, request.WorkingDirectory, request.Arguments, environment), _timeout.Token);
+            return bridge.ReadUsageLimitsAsync(
+                new AgentUsageLimitRequest(
+                    kind,
+                    request.ExecutablePath,
+                    request.WorkingDirectory,
+                    request.Arguments,
+                    environment
+                ),
+                _timeout.Token
+            );
         }
         var used = await Read("100");
         var paid = await Read("100+credits");
         var none = await Read(null);
         Assert.Multiple(() =>
         {
-            Assert.That(used.Where(limit => limit.IsReached).Select(limit => limit.WindowMinutes), Is.EqualTo(new[] { 300 }));
+            Assert.That(
+                used.Where(limit => limit.IsReached).Select(limit => limit.WindowMinutes),
+                Is.EqualTo(new[] { 300 })
+            );
             Assert.That(paid.Select(limit => limit.IsReached), Is.All.False);
             Assert.That(paid.Max(limit => limit.UsedPercent), Is.EqualTo(100));
             Assert.That(none, Is.Empty);
@@ -738,26 +1028,43 @@ public sealed class WorkerAgentRuntimeBridgeTests
     [TestCase(AgentProviderKind.Codex, "codex")]
     [TestCase(AgentProviderKind.ClaudeCode, "claude")]
     [TestCase(AgentProviderKind.Codex, "codex", "0.142.3")]
-    public async Task AThreadWhoseEarlierSessionIsGoneGoesOnWithAnExcerpt(AgentProviderKind kind, string mockMode, string? tooOld = null)
+    public async Task AThreadWhoseEarlierSessionIsGoneGoesOnWithAnExcerpt(
+        AgentProviderKind kind,
+        string mockMode,
+        string? tooOld = null
+    )
     {
         var store = new AgentThreadStore(_directory.FullName);
         await using var runtime = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(), store);
         var session = Session(kind, mockMode);
-        var provider = (kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
+        var provider = (
+            kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode
+        ) with
         {
             Command = session.ExecutablePath,
             Arguments = session.Arguments,
-            Environment = tooOld is null ? session.Environment
-                : new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_CODEX_VERSION"] = tooOld }
+            Environment = tooOld is null
+                ? session.Environment
+                : new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_CODEX_VERSION"] = tooOld },
         };
         string project = Path.Combine(_directory.FullName, "project.beutl");
         var ct = _timeout.Token;
-        var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.Supervised, cancellationToken: ct);
+        var thread = await runtime.CreateThreadAsync(
+            project,
+            provider,
+            "Cut",
+            AgentPermissionMode.Supervised,
+            cancellationToken: ct
+        );
         Guid first = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         await store.AppendAsync(project, new AgentTurnStarted(thread.Id, first, now), ct);
         await store.AppendAsync(project, new AgentUserMessage(thread.Id, first, now, "Name the clips"), ct);
-        await store.AppendAsync(project, new AgentSessionStateChanged(thread.Id, first, now, AgentSessionState.Open, "gone", "lost-entry"), ct);
+        await store.AppendAsync(
+            project,
+            new AgentSessionStateChanged(thread.Id, first, now, AgentSessionState.Open, "gone", "lost-entry"),
+            ct
+        );
         await store.AppendAsync(project, new AgentTurnCompleted(thread.Id, first, now), ct);
         var fork = await runtime.ForkThreadAsync(project, thread.Id, null, "Fork", cancellationToken: ct);
         Assert.That(fork.ForkFrom, Is.EqualTo(new AgentSessionPoint("gone", "lost-entry")));
@@ -767,10 +1074,20 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
-            Assert.That(ReadMockLog().Contains("fork gone lost-entry"), Is.EqualTo(tooOld is null), "An older Codex would keep every turn.");
-            Assert.That(ReadMockLog().Single(line => line.StartsWith("handoff=", StringComparison.Ordinal)),
-                Does.Contain("[Earlier conversation]").And.Contain("Name the clips"));
-            Assert.That(timeline.OfType<AgentErrorNotice>().Count(), Is.EqualTo(1), "The user reads that the session was lost.");
+            Assert.That(
+                ReadMockLog().Contains("fork gone lost-entry"),
+                Is.EqualTo(tooOld is null),
+                "An older Codex would keep every turn."
+            );
+            Assert.That(
+                ReadMockLog().Single(line => line.StartsWith("handoff=", StringComparison.Ordinal)),
+                Does.Contain("[Earlier conversation]").And.Contain("Name the clips")
+            );
+            Assert.That(
+                timeline.OfType<AgentErrorNotice>().Count(),
+                Is.EqualTo(1),
+                "The user reads that the session was lost."
+            );
             Assert.That(timeline.OfType<AgentTurnFailed>(), Is.Empty);
             Assert.That(timeline.OfType<AgentUserMessage>().Count(), Is.EqualTo(2));
         });
@@ -792,11 +1109,15 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var request = Turn(session, "stop background task");
         var run = bridge.RunTurnAsync(request, _timeout.Token);
         await started.Task.WaitAsync(_timeout.Token);
-        Assert.That(await bridge.StopBackgroundTaskAsync(session.ThreadId, request.TurnId, "visible-tool-id", _timeout.Token),
-            Is.EqualTo(AgentBackgroundStopResult.Requested));
+        Assert.That(
+            await bridge.StopBackgroundTaskAsync(session.ThreadId, request.TurnId, "visible-tool-id", _timeout.Token),
+            Is.EqualTo(AgentBackgroundStopResult.Requested)
+        );
         Assert.That((await run).Status, Is.EqualTo(AgentTurnStatus.Completed));
-        Assert.That(timeline.OfType<AgentToolCallCompleted>().Single(entry => entry.ToolCallId == "visible-tool-id").Status,
-            Is.EqualTo(AgentToolStatus.Cancelled));
+        Assert.That(
+            timeline.OfType<AgentToolCallCompleted>().Single(entry => entry.ToolCallId == "visible-tool-id").Status,
+            Is.EqualTo(AgentToolStatus.Cancelled)
+        );
         Assert.That(ReadMockLog(), Does.Contain("claude stop_task actual-task-id"));
     }
 
@@ -835,10 +1156,20 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var ended = timeline.OfType<AgentToolCallCompleted>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That((ended.TurnId, ended.ToolCallId, ended.Status), Is.EqualTo((first.TurnId, "render-call", AgentToolStatus.Completed)));
-            Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Select(work => work.HasWork), Is.All.True,
-                "The session is not idle between the end of the command and what the agent does then.");
-            Assert.That(ReadMockLog(), Has.None.StartsWith("claude went on"), "Its tools wait for the turn that records what they edit.");
+            Assert.That(
+                (ended.TurnId, ended.ToolCallId, ended.Status),
+                Is.EqualTo((first.TurnId, "render-call", AgentToolStatus.Completed))
+            );
+            Assert.That(
+                timeline.OfType<AgentBackgroundWorkChanged>().Select(work => work.HasWork),
+                Is.All.True,
+                "The session is not idle between the end of the command and what the agent does then."
+            );
+            Assert.That(
+                ReadMockLog(),
+                Has.None.StartsWith("claude went on"),
+                "Its tools wait for the turn that records what they edit."
+            );
         });
 
         File.WriteAllText(Path.Combine(_directory.FullName, "claude-thought"), "");
@@ -850,14 +1181,29 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var entries = timeline.Where(entry => entry.TurnId == next.TurnId).ToArray();
         Assert.Multiple(() =>
         {
-            Assert.That(entries.First(), Is.TypeOf<AgentTurnStarted>().With.Property(nameof(AgentTurnStarted.IsContinuation)).True);
+            Assert.That(
+                entries.First(),
+                Is.TypeOf<AgentTurnStarted>().With.Property(nameof(AgentTurnStarted.IsContinuation)).True
+            );
             Assert.That(entries.OfType<AgentUserMessage>(), Is.Empty);
-            Assert.That(entries.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().Text, Is.EqualTo("Placed the render"));
-            Assert.That(entries.OfType<AgentAssistantMessageCompleted>().Single().Text, Is.EqualTo("The render is in the scene."));
+            Assert.That(
+                entries.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().Text,
+                Is.EqualTo("Placed the render")
+            );
+            Assert.That(
+                entries.OfType<AgentAssistantMessageCompleted>().Single().Text,
+                Is.EqualTo("The render is in the scene.")
+            );
             Assert.That(requests.Single().TurnId, Is.EqualTo(next.TurnId));
-            Assert.That(entries.OfType<AgentTurnCompleted>().Single().ContextUsage?.UsedTokens, Is.EqualTo(39),
-                "The totals by model are those of the whole session.");
-            Assert.That(ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")), Is.EqualTo(1));
+            Assert.That(
+                entries.OfType<AgentTurnCompleted>().Single().ContextUsage?.UsedTokens,
+                Is.EqualTo(39),
+                "The totals by model are those of the whole session."
+            );
+            Assert.That(
+                ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")),
+                Is.EqualTo(1)
+            );
         });
     }
 
@@ -881,9 +1227,17 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await stopped.Task.WaitAsync(_timeout.Token);
         Assert.That(await bridge.SteerTurnAsync(turn with { Text = "answer after a while" }, _timeout.Token), Is.True);
         Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
-        Assert.That(timeline.Where(entry => entry is AgentAssistantMessageCompleted or AgentTurnCompleted).TakeLast(2).Select(entry => entry.GetType()),
-            Is.EqualTo(new[] { typeof(AgentAssistantMessageCompleted), typeof(AgentTurnCompleted) }));
-        Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Last().Text, Is.EqualTo("Single reply after thinking"));
+        Assert.That(
+            timeline
+                .Where(entry => entry is AgentAssistantMessageCompleted or AgentTurnCompleted)
+                .TakeLast(2)
+                .Select(entry => entry.GetType()),
+            Is.EqualTo(new[] { typeof(AgentAssistantMessageCompleted), typeof(AgentTurnCompleted) })
+        );
+        Assert.That(
+            timeline.OfType<AgentAssistantMessageCompleted>().Last().Text,
+            Is.EqualTo("Single reply after thinking")
+        );
     }
 
     [Test]
@@ -904,8 +1258,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var entries = timeline.Where(entry => entry.TurnId == message.TurnId).ToArray();
         Assert.Multiple(() =>
         {
-            Assert.That(entries.OfType<AgentAssistantMessageCompleted>().Select(entry => entry.Text),
-                Does.Contain("The render is in the scene.").And.Contain("Hello again"));
+            Assert.That(
+                entries.OfType<AgentAssistantMessageCompleted>().Select(entry => entry.Text),
+                Does.Contain("The render is in the scene.").And.Contain("Hello again")
+            );
             Assert.That(entries.OfType<AgentTurnCompleted>().Count(), Is.EqualTo(1));
             Assert.That(entries.Last(), Is.TypeOf<AgentTurnCompleted>());
         });
@@ -926,36 +1282,70 @@ public sealed class WorkerAgentRuntimeBridgeTests
         {
             var turn = Turn(session, text);
             await bridge.RunTurnAsync(turn, _timeout.Token);
-            return [.. timeline.OfType<AgentPlanUpdated>().Where(plan => plan.TurnId == turn.TurnId)
-                .Select(plan => string.Join(", ", plan.Steps.Select(step => $"{step.Text}: {step.Status}")))];
+            return
+            [
+                .. timeline
+                    .OfType<AgentPlanUpdated>()
+                    .Where(plan => plan.TurnId == turn.TurnId)
+                    .Select(plan => string.Join(", ", plan.Steps.Select(step => $"{step.Text}: {step.Status}"))),
+            ];
         }
 
-        Assert.That(await RunAsync("plan the teaser"), Is.EqualTo(new[]
-        {
-            "Cut the clips: Pending",
-            "Cut the clips: Pending, Add the title: Pending",
-            "Cut the clips: InProgress, Add the title: Pending",
-            "Cut the clips: Completed, Add the title: Pending",
-            "Cut the clips: Completed, Add the title and the date: Pending"
-        }));
+        Assert.That(
+            await RunAsync("plan the teaser"),
+            Is.EqualTo(
+                new[]
+                {
+                    "Cut the clips: Pending",
+                    "Cut the clips: Pending, Add the title: Pending",
+                    "Cut the clips: InProgress, Add the title: Pending",
+                    "Cut the clips: Completed, Add the title: Pending",
+                    "Cut the clips: Completed, Add the title and the date: Pending",
+                }
+            )
+        );
         // The CLI starts anew after a failure, and the plan goes on.
         Assert.That(await RunAsync("limit reached"), Is.Empty);
-        Assert.That(await RunAsync("go on with the teaser"), Is.EqualTo(new[] { "Cut the clips: Completed, Add the title and the date: Completed" }));
-        Assert.That(ReadMockLog().Count(line => line.StartsWith("claude resume", StringComparison.Ordinal)), Is.EqualTo(1));
-        Assert.That(await RunAsync("change the title of the teaser"), Is.EqualTo(new[]
-        {
-            "Add the title and the date: InProgress", "Add the title and the date: Completed"
-        }));
+        Assert.That(
+            await RunAsync("go on with the teaser"),
+            Is.EqualTo(new[] { "Cut the clips: Completed, Add the title and the date: Completed" })
+        );
+        Assert.That(
+            ReadMockLog().Count(line => line.StartsWith("claude resume", StringComparison.Ordinal)),
+            Is.EqualTo(1)
+        );
+        Assert.That(
+            await RunAsync("change the title of the teaser"),
+            Is.EqualTo(new[] { "Add the title and the date: InProgress", "Add the title and the date: Completed" })
+        );
         // What is done by then is not a part of the next plan.
-        Assert.That(await RunAsync("plan the trailer"), Is.EqualTo(new[]
-        {
-            "Pick the music: Pending", "Pick the music: Pending, Watch the clips: InProgress", "Pick the music: Pending", ""
-        }));
-        Assert.That(await RunAsync("plan the credits"), Is.EqualTo(new[] { "List the names: Completed, Let them roll: InProgress" }));
+        Assert.That(
+            await RunAsync("plan the trailer"),
+            Is.EqualTo(
+                new[]
+                {
+                    "Pick the music: Pending",
+                    "Pick the music: Pending, Watch the clips: InProgress",
+                    "Pick the music: Pending",
+                    "",
+                }
+            )
+        );
+        Assert.That(
+            await RunAsync("plan the credits"),
+            Is.EqualTo(new[] { "List the names: Completed, Let them roll: InProgress" })
+        );
 
-        Assert.That(timeline.Where(entry => entry is AgentToolCallStarted or AgentToolCallCompleted), Is.Empty, "The plan shows what the calls do.");
-        Assert.That(ReadMockLog().Where(line => line.StartsWith("claude todo", StringComparison.Ordinal)),
-            Is.EqualTo(Enumerable.Repeat("claude todo, hook=none", 5)), "They need no permission in the supervised mode.");
+        Assert.That(
+            timeline.Where(entry => entry is AgentToolCallStarted or AgentToolCallCompleted),
+            Is.Empty,
+            "The plan shows what the calls do."
+        );
+        Assert.That(
+            ReadMockLog().Where(line => line.StartsWith("claude todo", StringComparison.Ordinal)),
+            Is.EqualTo(Enumerable.Repeat("claude todo, hook=none", 5)),
+            "They need no permission in the supervised mode."
+        );
     }
 
     [Test]
@@ -981,8 +1371,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var completed = timeline.OfType<AgentTurnCompleted>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Select(entry => entry.Text),
-                Is.EqualTo(new[] { "The reviewer is at work.", "The second shot is too long", "The review is done." }));
+            Assert.That(
+                timeline.OfType<AgentAssistantMessageCompleted>().Select(entry => entry.Text),
+                Is.EqualTo(new[] { "The reviewer is at work.", "The second shot is too long", "The review is done." })
+            );
             Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().TurnId, Is.EqualTo(turn.TurnId));
             Assert.That((completed.InputTokens, completed.OutputTokens), Is.EqualTo((30, 12)));
             Assert.That(completed.DurationMs, Is.Null, "The CLI measures only its last turn.");
@@ -1012,16 +1404,24 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That((await run).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
 
         await bridge.OpenSessionAsync(session, _timeout.Token);
-        Assert.That((await bridge.RunTurnAsync(Turn(session, "say hello"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(
+            (await bridge.RunTurnAsync(Turn(session, "say hello"), _timeout.Token)).Status,
+            Is.EqualTo(AgentTurnStatus.Completed)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(timeline.OfType<AgentToolCallCompleted>(), Is.Empty, "The command goes on.");
             Assert.That(timeline.OfType<AgentTurnCancelled>().Single().TurnId, Is.EqualTo(stopped.TurnId));
-            Assert.That(ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")), Is.EqualTo(1));
+            Assert.That(
+                ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")),
+                Is.EqualTo(1)
+            );
         });
 
-        Assert.That(await bridge.StopBackgroundTaskAsync(session.ThreadId, first.TurnId, "render-call", _timeout.Token),
-            Is.EqualTo(AgentBackgroundStopResult.Requested));
+        Assert.That(
+            await bridge.StopBackgroundTaskAsync(session.ThreadId, first.TurnId, "render-call", _timeout.Token),
+            Is.EqualTo(AgentBackgroundStopResult.Requested)
+        );
         Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().Status, Is.EqualTo(AgentToolStatus.Cancelled));
         Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().Running, Is.Empty);
     }
@@ -1036,14 +1436,24 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var first = Turn(session, "leave a command running");
         await bridge.RunTurnAsync(first, _timeout.Token);
 
-        var changed = session with { Model = "sonnet", ReasoningEffort = null, PermissionMode = AgentPermissionMode.AutoAcceptEdits };
+        var changed = session with
+        {
+            Model = "sonnet",
+            ReasoningEffort = null,
+            PermissionMode = AgentPermissionMode.AutoAcceptEdits,
+        };
         Assert.That((await bridge.OpenSessionAsync(changed, _timeout.Token)).IsNewSession, Is.False);
         // Full access is only for a CLI that was started with it. This one asks, and Beutl allows everything.
         await bridge.SetPermissionModeAsync(session.ThreadId, AgentPermissionMode.FullAccess, _timeout.Token);
         Assert.Multiple(() =>
         {
-            Assert.That(ReadMockLog(), Does.Contain("claude set_model sonnet").And.Contain("claude set_permission_mode acceptEdits")
-                .And.Contain("claude apply_flag_settings {\"effortLevel\":null}").And.Contain("claude set_permission_mode default"));
+            Assert.That(
+                ReadMockLog(),
+                Does.Contain("claude set_model sonnet")
+                    .And.Contain("claude set_permission_mode acceptEdits")
+                    .And.Contain("claude apply_flag_settings {\"effortLevel\":null}")
+                    .And.Contain("claude set_permission_mode default")
+            );
             Assert.That(timeline.OfType<AgentToolCallCompleted>(), Is.Empty);
         });
 
@@ -1051,7 +1461,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var ended = timeline.OfType<AgentToolCallCompleted>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That((ended.TurnId, ended.ToolCallId, ended.Status), Is.EqualTo((first.TurnId, "render-call", AgentToolStatus.Cancelled)));
+            Assert.That(
+                (ended.TurnId, ended.ToolCallId, ended.Status),
+                Is.EqualTo((first.TurnId, "render-call", AgentToolStatus.Cancelled))
+            );
             Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().HasWork, Is.False);
             Assert.That(timeline.Last(), Is.TypeOf<AgentSessionStateChanged>());
         });
@@ -1064,11 +1477,17 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await using var bridge = new WorkerAgentRuntimeBridge();
         bridge.PermissionHandler = (_, _) => Task.FromResult(AgentPermissionDecision.AllowAlways);
         var waits = WaitForWork(bridge, work => work.WaitsForTurn);
-        var session = Session(AgentProviderKind.ClaudeCode, "claude") with { PermissionMode = AgentPermissionMode.Auto };
+        var session = Session(AgentProviderKind.ClaudeCode, "claude") with
+        {
+            PermissionMode = AgentPermissionMode.Auto,
+        };
         await bridge.OpenSessionAsync(session, _timeout.Token);
         if (hasCommand)
             await bridge.RunTurnAsync(Turn(session, "leave a command running"), _timeout.Token);
-        Assert.That((await bridge.RunTurnAsync(Turn(session, "exercise"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(
+            (await bridge.RunTurnAsync(Turn(session, "exercise"), _timeout.Token)).Status,
+            Is.EqualTo(AgentTurnStatus.Completed)
+        );
 
         await bridge.SetPermissionModeAsync(session.ThreadId, AgentPermissionMode.AutoAcceptEdits, _timeout.Token);
         if (hasCommand)
@@ -1076,11 +1495,21 @@ public sealed class WorkerAgentRuntimeBridgeTests
             File.WriteAllText(Path.Combine(_directory.FullName, "render-done"), "");
             await waits.WaitAsync(_timeout.Token);
             await bridge.RunTurnAsync(Turn(session, "") with { IsContinuation = true }, _timeout.Token);
-            Assert.That(ReadMockLog(), Does.Contain("claude went on, hook=ask"), "It asks for each call, as the command keeps it from starting anew.");
+            Assert.That(
+                ReadMockLog(),
+                Does.Contain("claude went on, hook=ask"),
+                "It asks for each call, as the command keeps it from starting anew."
+            );
         }
-        Assert.That((await bridge.RunTurnAsync(Turn(session, "say hello"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
-        Assert.That(ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")), Is.EqualTo(2),
-            "Only a new process forgets it.");
+        Assert.That(
+            (await bridge.RunTurnAsync(Turn(session, "say hello"), _timeout.Token)).Status,
+            Is.EqualTo(AgentTurnStatus.Completed)
+        );
+        Assert.That(
+            ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")),
+            Is.EqualTo(2),
+            "Only a new process forgets it."
+        );
     }
 
     [Test]
@@ -1101,14 +1530,28 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await bridge.OpenSessionAsync(session, _timeout.Token);
         var result = await bridge.RunTurnAsync(Turn(session, "unknown task status"), _timeout.Token);
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
-        Assert.That(await bridge.SteerTurnAsync(otherTurn with { Text = "Focus on the opening" }, _timeout.Token), Is.True);
+        Assert.That(
+            await bridge.SteerTurnAsync(otherTurn with { Text = "Focus on the opening" }, _timeout.Token),
+            Is.True
+        );
         Assert.That((await otherRun).Status, Is.EqualTo(AgentTurnStatus.Completed));
         Assert.Multiple(() =>
         {
-            Assert.That(timeline.OfType<AgentToolCallStarted>().Single(entry => entry.ToolCallId == "future-tool").IsBackground, Is.True);
-            Assert.That(timeline.OfType<AgentToolCallCompleted>().Where(entry => entry.ToolCallId == "future-tool"), Is.Empty);
-            Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Single(entry => entry.ThreadId == session.ThreadId).Text,
-                Is.EqualTo("Single reply after thinking"));
+            Assert.That(
+                timeline.OfType<AgentToolCallStarted>().Single(entry => entry.ToolCallId == "future-tool").IsBackground,
+                Is.True
+            );
+            Assert.That(
+                timeline.OfType<AgentToolCallCompleted>().Where(entry => entry.ToolCallId == "future-tool"),
+                Is.Empty
+            );
+            Assert.That(
+                timeline
+                    .OfType<AgentAssistantMessageCompleted>()
+                    .Single(entry => entry.ThreadId == session.ThreadId)
+                    .Text,
+                Is.EqualTo("Single reply after thinking")
+            );
             Assert.That(diagnostics.Lines, Has.Some.Contains("toolCallCompleted"));
         });
         Assert.That((await bridge.PingAsync(_timeout.Token)).ProcessId, Is.EqualTo(health.ProcessId));
@@ -1151,7 +1594,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var turn = Turn(session, "wait to steer");
         var running = bridge.RunTurnAsync(turn, _timeout.Token);
         await waiting.Task.WaitAsync(_timeout.Token);
-        var models = await bridge.ListModelsAsync(DiscoveryRequest(AgentProviderKind.ClaudeCode, "claude"), _timeout.Token);
+        var models = await bridge.ListModelsAsync(
+            DiscoveryRequest(AgentProviderKind.ClaudeCode, "claude"),
+            _timeout.Token
+        );
         Assert.That(models.Single().ResolvedModelId, Is.EqualTo("claude-opus-test"));
         Assert.That(await bridge.SteerTurnAsync(turn with { Text = "Keep only the title" }, _timeout.Token), Is.True);
         var result = await running;
@@ -1160,7 +1606,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var completed = entries.OfType<AgentAssistantMessageCompleted>().Single();
         Assert.That(completed.Text, Is.EqualTo("Single reply after thinking"));
         Assert.That(completed.MessageId, Is.EqualTo(delta.MessageId));
-        Assert.That(entries.OfType<AgentUserMessage>().Select(entry => entry.Text), Is.EqualTo(new[] { "wait to steer", "Keep only the title" }));
+        Assert.That(
+            entries.OfType<AgentUserMessage>().Select(entry => entry.Text),
+            Is.EqualTo(new[] { "wait to steer", "Keep only the title" })
+        );
         Assert.That(entries.OfType<AgentTurnCompleted>().Count(), Is.EqualTo(1));
         Assert.That(ReadMockLog(), Does.Contain("claude steer"));
         await bridge.CloseSessionAsync(session.ThreadId, _timeout.Token);
@@ -1180,9 +1629,17 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
         var health = await bridge.PingAsync(_timeout.Token);
         var session = Session(AgentProviderKind.ClaudeCode, "claude") with { ReasoningEffort = "high" };
-        await Assert.ThatAsync(async () =>
-            await bridge.OpenSessionAsync(session with { ExecutablePath = health.NodeExecutablePath }, _timeout.Token),
-            Throws.TypeOf<AgentRpcException>());
+        await Assert.ThatAsync(
+            async () =>
+                await bridge.OpenSessionAsync(
+                    session with
+                    {
+                        ExecutablePath = health.NodeExecutablePath,
+                    },
+                    _timeout.Token
+                ),
+            Throws.TypeOf<AgentRpcException>()
+        );
         await bridge.OpenSessionAsync(session, _timeout.Token);
         var result = await bridge.RunTurnAsync(Turn(session, "exercise"), _timeout.Token);
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
@@ -1190,12 +1647,24 @@ public sealed class WorkerAgentRuntimeBridgeTests
         {
             var streamed = timeline.OfType<AgentAssistantTextDelta>().ToArray();
             var completed = timeline.OfType<AgentAssistantMessageCompleted>().ToArray();
-            Assert.That(streamed.Select(message => message.Text), Is.EqualTo(new[] { "hello from Claude", "more from Claude" }));
+            Assert.That(
+                streamed.Select(message => message.Text),
+                Is.EqualTo(new[] { "hello from Claude", "more from Claude" })
+            );
             Assert.That(streamed.Select(message => message.MessageId), Is.Unique);
-            Assert.That(completed.Select(message => message.MessageId), Is.EqualTo(streamed.Select(message => message.MessageId)));
-            Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().Text, Is.EqualTo("created"));
+            Assert.That(
+                completed.Select(message => message.MessageId),
+                Is.EqualTo(streamed.Select(message => message.MessageId))
+            );
+            Assert.That(
+                timeline.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().Text,
+                Is.EqualTo("created")
+            );
             Assert.That(hostRequests.Single().McpServerName, Is.EqualTo("beutl"));
-            Assert.That(timeline.OfType<AgentPermissionResolved>().Single().Decision, Is.EqualTo(AgentPermissionDecision.AllowOnce));
+            Assert.That(
+                timeline.OfType<AgentPermissionResolved>().Single().Decision,
+                Is.EqualTo(AgentPermissionDecision.AllowOnce)
+            );
         });
         string? saved = timeline.OfType<AgentSessionStateChanged>().Last().ExternalSessionId;
         Assert.That(saved, Is.Not.Null);
@@ -1220,8 +1689,14 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var resumed = await bridge.RunTurnAsync(Turn(session, "reject"), _timeout.Token);
         Assert.That(resumed.Status, Is.EqualTo(AgentTurnStatus.Completed), resumed.Error);
         Assert.That(timeline.OfType<AgentToolCallCompleted>().Last().Status, Is.EqualTo(AgentToolStatus.Failed));
-        Assert.That(timeline.OfType<AgentPermissionResolved>().Last().Decision, Is.EqualTo(AgentPermissionDecision.RejectAlways));
-        Assert.That(ReadMockLog(), Does.Contain("claude initialize").And.Contain($"claude resume={saved}").And.Contain("claude effort=high"));
+        Assert.That(
+            timeline.OfType<AgentPermissionResolved>().Last().Decision,
+            Is.EqualTo(AgentPermissionDecision.RejectAlways)
+        );
+        Assert.That(
+            ReadMockLog(),
+            Does.Contain("claude initialize").And.Contain($"claude resume={saved}").And.Contain("claude effort=high")
+        );
     }
 
     [TestCase(AgentPermissionMode.Auto)]
@@ -1230,8 +1705,14 @@ public sealed class WorkerAgentRuntimeBridgeTests
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         var timeline = Capture(bridge);
-        bridge.QuestionHandler = (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(
-            new Dictionary<string, string[]> { ["0"] = ["Intro", "Credits", "Interview"], ["1"] = ["City at night"] });
+        bridge.QuestionHandler = (_, _) =>
+            Task.FromResult<IReadOnlyDictionary<string, string[]>>(
+                new Dictionary<string, string[]>
+                {
+                    ["0"] = ["Intro", "Credits", "Interview"],
+                    ["1"] = ["City at night"],
+                }
+            );
         var session = Session(AgentProviderKind.ClaudeCode, "claude") with { PermissionMode = mode };
         await bridge.OpenSessionAsync(session, _timeout.Token);
         var result = await bridge.RunTurnAsync(Turn(session, "rich interaction"), _timeout.Token);
@@ -1246,21 +1727,63 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(questions[0].Options![0], Is.EqualTo(new AgentQuestionOption("Intro", "Open with a title")));
             Assert.That(questions[1].MultiSelect, Is.False);
             Assert.That(timeline.OfType<AgentUserQuestionResolved>().Single().Answered, Is.True);
-            Assert.That(timeline.OfType<AgentComposerSuggestionsChanged>().Single().Suggestions,
-                Does.Contain(new AgentComposerSuggestion("look-chain", null, AgentComposerSuggestionKind.Skill, Source: "claude")));
-            Assert.That(timeline.OfType<AgentToolCallStarted>().Single(item => item.ToolCallId == "claude-agent").Subagent,
-                Is.EqualTo(new AgentSubagent("scene-reviewer", "Review shots")));
+            Assert.That(
+                timeline.OfType<AgentComposerSuggestionsChanged>().Single().Suggestions,
+                Does.Contain(
+                    new AgentComposerSuggestion("look-chain", null, AgentComposerSuggestionKind.Skill, Source: "claude")
+                )
+            );
+            Assert.That(
+                timeline.OfType<AgentToolCallStarted>().Single(item => item.ToolCallId == "claude-agent").Subagent,
+                Is.EqualTo(new AgentSubagent("scene-reviewer", "Review shots"))
+            );
             Assert.That(timeline.OfType<AgentReasoningDelta>().Single().ParentToolCallId, Is.EqualTo("claude-agent"));
-            Assert.That(timeline.OfType<AgentAssistantTextDelta>().Single().ParentToolCallId, Is.EqualTo("claude-agent"));
-            Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Single().ParentToolCallId, Is.EqualTo("claude-agent"));
-            Assert.That(timeline.OfType<AgentToolCallStarted>().Single(item => item.ToolCallId == "claude-read").ParentToolCallId, Is.EqualTo("claude-agent"));
-            Assert.That(timeline.OfType<AgentToolCallUpdated>().Single(item => item.ToolCallId == "claude-read").ParentToolCallId, Is.EqualTo("claude-agent"));
-            Assert.That(timeline.OfType<AgentToolCallCompleted>().Single(item => item.ToolCallId == "claude-read").ParentToolCallId, Is.EqualTo("claude-agent"));
+            Assert.That(
+                timeline.OfType<AgentAssistantTextDelta>().Single().ParentToolCallId,
+                Is.EqualTo("claude-agent")
+            );
+            Assert.That(
+                timeline.OfType<AgentAssistantMessageCompleted>().Single().ParentToolCallId,
+                Is.EqualTo("claude-agent")
+            );
+            Assert.That(
+                timeline
+                    .OfType<AgentToolCallStarted>()
+                    .Single(item => item.ToolCallId == "claude-read")
+                    .ParentToolCallId,
+                Is.EqualTo("claude-agent")
+            );
+            Assert.That(
+                timeline
+                    .OfType<AgentToolCallUpdated>()
+                    .Single(item => item.ToolCallId == "claude-read")
+                    .ParentToolCallId,
+                Is.EqualTo("claude-agent")
+            );
+            Assert.That(
+                timeline
+                    .OfType<AgentToolCallCompleted>()
+                    .Single(item => item.ToolCallId == "claude-read")
+                    .ParentToolCallId,
+                Is.EqualTo("claude-agent")
+            );
             var background = timeline.OfType<AgentToolCallStarted>().Single(item => item.IsBackground);
             Assert.That(background.BackgroundTitle, Is.EqualTo("render-preview"));
-            Assert.That(timeline.OfType<AgentToolCallUpdated>().Single(item => item.ToolCallId == background.ToolCallId).Message, Is.EqualTo("Rendering frames"));
-            Assert.That(timeline.OfType<AgentToolCallCompleted>().Single(item => item.ToolCallId == background.ToolCallId).Outputs!.Single().Text,
-                Is.EqualTo("Rendered 12 frames"));
+            Assert.That(
+                timeline
+                    .OfType<AgentToolCallUpdated>()
+                    .Single(item => item.ToolCallId == background.ToolCallId)
+                    .Message,
+                Is.EqualTo("Rendering frames")
+            );
+            Assert.That(
+                timeline
+                    .OfType<AgentToolCallCompleted>()
+                    .Single(item => item.ToolCallId == background.ToolCallId)
+                    .Outputs!.Single()
+                    .Text,
+                Is.EqualTo("Rendered 12 frames")
+            );
         });
     }
 
@@ -1272,11 +1795,23 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var timeline = Capture(bridge);
         var session = Session(AgentProviderKind.Codex, "codex") with
         {
-            Environment = new Dictionary<string, string> { ["BEUTL_MOCK_UNSUPPORTED_SKILLS"] = unsupportedSkills ? "1" : "0" }
+            Environment = new Dictionary<string, string>
+            {
+                ["BEUTL_MOCK_UNSUPPORTED_SKILLS"] = unsupportedSkills ? "1" : "0",
+            },
         };
         await bridge.OpenSessionAsync(session, _timeout.Token);
-        var suggestions = await bridge.ListComposerSuggestionsAsync(new(session.Provider, session.ExecutablePath, session.WorkingDirectory,
-            session.Arguments, session.Environment, session.ThreadId), _timeout.Token);
+        var suggestions = await bridge.ListComposerSuggestionsAsync(
+            new(
+                session.Provider,
+                session.ExecutablePath,
+                session.WorkingDirectory,
+                session.Arguments,
+                session.Environment,
+                session.ThreadId
+            ),
+            _timeout.Token
+        );
         Assert.That(suggestions, Has.Count.EqualTo(unsupportedSkills ? 0 : 1));
         if (!unsupportedSkills)
             Assert.That(suggestions.Single().Name, Is.EqualTo("editing-notes"));
@@ -1284,16 +1819,41 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
         Assert.Multiple(() =>
         {
-            Assert.That(timeline.OfType<AgentToolCallStarted>().First(item => item.ToolCallId == "collab-spawn").Subagent,
-                Is.EqualTo(new AgentSubagent("reviewer", "Review the video")));
-            Assert.That(timeline.OfType<AgentToolCallStarted>().First(item => item.IsBackground).ParentToolCallId, Is.EqualTo("collab-spawn"));
-            Assert.That(timeline.OfType<AgentToolCallUpdated>().Single(item => item.ToolCallId == "child-command").ParentToolCallId, Is.EqualTo("collab-spawn"));
+            Assert.That(
+                timeline.OfType<AgentToolCallStarted>().First(item => item.ToolCallId == "collab-spawn").Subagent,
+                Is.EqualTo(new AgentSubagent("reviewer", "Review the video"))
+            );
+            Assert.That(
+                timeline.OfType<AgentToolCallStarted>().First(item => item.IsBackground).ParentToolCallId,
+                Is.EqualTo("collab-spawn")
+            );
+            Assert.That(
+                timeline
+                    .OfType<AgentToolCallUpdated>()
+                    .Single(item => item.ToolCallId == "child-command")
+                    .ParentToolCallId,
+                Is.EqualTo("collab-spawn")
+            );
             Assert.That(timeline.OfType<AgentReasoningDelta>().Single().ParentToolCallId, Is.EqualTo("collab-spawn"));
-            Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Select(item => (item.Text, item.ParentToolCallId)),
-                Is.EqualTo(new[] { ("Subagent output", "collab-spawn"), ("Main output", (string?)null) }));
-            Assert.That(timeline.OfType<AgentToolCallCompleted>().Single(item => item.ToolCallId == "collab-wait").ParentToolCallId, Is.EqualTo("collab-spawn"));
-            Assert.That(timeline.OfType<AgentToolCallCompleted>().Single(item => item.ToolCallId == "collab-spawn").Outputs!.Single().Text,
-                Is.EqualTo("Review finished"));
+            Assert.That(
+                timeline.OfType<AgentAssistantMessageCompleted>().Select(item => (item.Text, item.ParentToolCallId)),
+                Is.EqualTo(new[] { ("Subagent output", "collab-spawn"), ("Main output", (string?)null) })
+            );
+            Assert.That(
+                timeline
+                    .OfType<AgentToolCallCompleted>()
+                    .Single(item => item.ToolCallId == "collab-wait")
+                    .ParentToolCallId,
+                Is.EqualTo("collab-spawn")
+            );
+            Assert.That(
+                timeline
+                    .OfType<AgentToolCallCompleted>()
+                    .Single(item => item.ToolCallId == "collab-spawn")
+                    .Outputs!.Single()
+                    .Text,
+                Is.EqualTo("Review finished")
+            );
         });
     }
 
@@ -1301,21 +1861,69 @@ public sealed class WorkerAgentRuntimeBridgeTests
     public async Task ProvidersDiscoverCommandsAndSkillsWithoutSendingAPrompt()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
-        var claude = await bridge.ListComposerSuggestionsAsync(SuggestionRequest(AgentProviderKind.ClaudeCode, "claude"), _timeout.Token);
-        var codex = await bridge.ListComposerSuggestionsAsync(SuggestionRequest(AgentProviderKind.Codex, "codex"), _timeout.Token);
-        var acp = await bridge.ListComposerSuggestionsAsync(SuggestionRequest(AgentProviderKind.Acp, "acp"), _timeout.Token);
+        var claude = await bridge.ListComposerSuggestionsAsync(
+            SuggestionRequest(AgentProviderKind.ClaudeCode, "claude"),
+            _timeout.Token
+        );
+        var codex = await bridge.ListComposerSuggestionsAsync(
+            SuggestionRequest(AgentProviderKind.Codex, "codex"),
+            _timeout.Token
+        );
+        var acp = await bridge.ListComposerSuggestionsAsync(
+            SuggestionRequest(AgentProviderKind.Acp, "acp"),
+            _timeout.Token
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(claude, Is.EquivalentTo(new AgentComposerSuggestion[]
-            {
-                new("compact", "Summarize the conversation", AgentComposerSuggestionKind.Command, "<focus>", "claude"),
-                new("shot-review", "Review the timeline shots", AgentComposerSuggestionKind.Skill, "<scene>", "claude")
-            }));
-            Assert.That(codex.Single(), Is.EqualTo(new AgentComposerSuggestion("editing-notes", "Follow the scene editing guide",
-                AgentComposerSuggestionKind.Skill, Source: "repo")));
-            Assert.That(acp.Single(), Is.EqualTo(new AgentComposerSuggestion("build-plan", "Draft an edit plan",
-                AgentComposerSuggestionKind.Command, "<scene>", "acp")));
-            Assert.That(ReadMockLog(), Does.Contain("skills/list").And.Not.Contain("thread/start").And.Not.Contain("claude prompt"));
+            Assert.That(
+                claude,
+                Is.EquivalentTo(
+                    new AgentComposerSuggestion[]
+                    {
+                        new(
+                            "compact",
+                            "Summarize the conversation",
+                            AgentComposerSuggestionKind.Command,
+                            "<focus>",
+                            "claude"
+                        ),
+                        new(
+                            "shot-review",
+                            "Review the timeline shots",
+                            AgentComposerSuggestionKind.Skill,
+                            "<scene>",
+                            "claude"
+                        ),
+                    }
+                )
+            );
+            Assert.That(
+                codex.Single(),
+                Is.EqualTo(
+                    new AgentComposerSuggestion(
+                        "editing-notes",
+                        "Follow the scene editing guide",
+                        AgentComposerSuggestionKind.Skill,
+                        Source: "repo"
+                    )
+                )
+            );
+            Assert.That(
+                acp.Single(),
+                Is.EqualTo(
+                    new AgentComposerSuggestion(
+                        "build-plan",
+                        "Draft an edit plan",
+                        AgentComposerSuggestionKind.Command,
+                        "<scene>",
+                        "acp"
+                    )
+                )
+            );
+            Assert.That(
+                ReadMockLog(),
+                Does.Contain("skills/list").And.Not.Contain("thread/start").And.Not.Contain("claude prompt")
+            );
         });
     }
 
@@ -1334,8 +1942,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(command.BackgroundTitle, Is.EqualTo("render-preview"));
             Assert.That(command.ParentToolCallId, Is.EqualTo("coordinator"));
             Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().ParentToolCallId, Is.EqualTo("coordinator"));
-            Assert.That(timeline.OfType<AgentComposerSuggestionsChanged>().Select(item => item.Suggestions.Single().Name),
-                Is.EqualTo(new[] { "build-plan", "render" }));
+            Assert.That(
+                timeline.OfType<AgentComposerSuggestionsChanged>().Select(item => item.Suggestions.Single().Name),
+                Is.EqualTo(new[] { "build-plan", "render" })
+            );
         });
     }
 
@@ -1344,7 +1954,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         var codex = await bridge.ListModelsAsync(DiscoveryRequest(AgentProviderKind.Codex, "codex"), _timeout.Token);
-        var claude = await bridge.ListModelsAsync(DiscoveryRequest(AgentProviderKind.ClaudeCode, "claude"), _timeout.Token);
+        var claude = await bridge.ListModelsAsync(
+            DiscoveryRequest(AgentProviderKind.ClaudeCode, "claude"),
+            _timeout.Token
+        );
 
         Assert.That(codex.Select(model => model.Id), Is.EqualTo(new[] { "gpt-6.2-sol", "gpt-6.2-astra" }));
         Assert.That(codex[0].ShortName, Is.EqualTo("6.2 Sol"));
@@ -1368,7 +1981,14 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
         var session = Session(AgentProviderKind.Acp, "acp") with { Model = "cinema", ReasoningEffort = "deep" };
         var opened = await bridge.OpenSessionAsync(session, _timeout.Token);
-        await bridge.OpenSessionAsync(session with { ExternalSessionId = opened.ExternalSessionId, ReasoningEffort = "fast" }, _timeout.Token);
+        await bridge.OpenSessionAsync(
+            session with
+            {
+                ExternalSessionId = opened.ExternalSessionId,
+                ReasoningEffort = "fast",
+            },
+            _timeout.Token
+        );
         var log = ReadMockLog();
         Assert.That(log, Does.Contain("model-id=cinema").And.Contain("effort-id=deep").And.Contain("effort-id=fast"));
         Assert.That(log.Count(line => line == "session/new"), Is.EqualTo(2));
@@ -1411,15 +2031,49 @@ public sealed class WorkerAgentRuntimeBridgeTests
         string objectId = Guid.NewGuid().ToString("D");
         var mentions = new AgentContextMention[]
         {
-            new(AgentContextMentionKind.Scene, "Opening", sceneId, Detail: "1920 × 1080 · 24 fps · 6 s", Token: "@Opening"),
-            new(AgentContextMentionKind.Element, "Title", elementId,
-                Detail: "0.5–2.25 s · Layer 2", Token: "@Title", SceneId: sceneId, StartSeconds: 0.5, EndSeconds: 2.25),
+            new(
+                AgentContextMentionKind.Scene,
+                "Opening",
+                sceneId,
+                Detail: "1920 × 1080 · 24 fps · 6 s",
+                Token: "@Opening"
+            ),
+            new(
+                AgentContextMentionKind.Element,
+                "Title",
+                elementId,
+                Detail: "0.5–2.25 s · Layer 2",
+                Token: "@Title",
+                SceneId: sceneId,
+                StartSeconds: 0.5,
+                EndSeconds: 2.25
+            ),
             new(AgentContextMentionKind.File, "clip.mp4", Path: clip, Detail: "media/clip.mp4", Token: "@clip.mp4"),
-            new(AgentContextMentionKind.Object, "Title text", objectId, Token: "@Title-text", SceneId: sceneId,
-                ElementId: elementId, TypeName: "Beutl.Graphics.Shapes.TextBlock")
+            new(
+                AgentContextMentionKind.Object,
+                "Title text",
+                objectId,
+                Token: "@Title-text",
+                SceneId: sceneId,
+                ElementId: elementId,
+                TypeName: "Beutl.Graphics.Shapes.TextBlock"
+            ),
         };
-        var context = new AgentContextSnapshot("instance", project, "Demo", null, null, null, null, null, null, null,
-            [], [new(pastedText, "text/plain")], mentions);
+        var context = new AgentContextSnapshot(
+            "instance",
+            project,
+            "Demo",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [],
+            [new(pastedText, "text/plain")],
+            mentions
+        );
         var request = Turn(session, "Review @Opening @Title @clip.mp4 @Title-text") with { Context = context };
         var result = await bridge.RunTurnAsync(request, _timeout.Token);
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
@@ -1430,16 +2084,32 @@ public sealed class WorkerAgentRuntimeBridgeTests
         using var payload = JsonDocument.Parse(prompt[(prompt.LastIndexOf('\n') + 1)..]);
         Assert.Multiple(() =>
         {
-            Assert.That(prompt, Does.Contain("[Beutl project context]").And.Contain("Resolve @tokens using mentions")
-                .And.Contain("Read the text/plain files in attachedFiles").And.Contain("For kind: \"object\"")
-                .And.Contain("targetId is the object ID, elementId is its owning element")
-                .And.Contain("beutl://time/<seconds>").And.Contain("beutl://element/<elementId>")
-                .And.Contain("beutl://object/<objectId>").And.Contain("beutl://scene/<sceneId>")
-                .And.Contain("project-relative Markdown links"));
+            Assert.That(
+                prompt,
+                Does.Contain("[Beutl project context]")
+                    .And.Contain("Resolve @tokens using mentions")
+                    .And.Contain("Read the text/plain files in attachedFiles")
+                    .And.Contain("For kind: \"object\"")
+                    .And.Contain("targetId is the object ID, elementId is its owning element")
+                    .And.Contain("beutl://time/<seconds>")
+                    .And.Contain("beutl://element/<elementId>")
+                    .And.Contain("beutl://object/<objectId>")
+                    .And.Contain("beutl://scene/<sceneId>")
+                    .And.Contain("project-relative Markdown links")
+            );
             Assert.That(AgentJson.Read<AgentContextSnapshot>(payload.RootElement).Mentions, Is.EqualTo(mentions));
-            Assert.That(payload.RootElement.GetProperty("mentions")[1].GetProperty("kind").GetString(), Is.EqualTo("element"));
-            Assert.That(payload.RootElement.GetProperty("mentions")[3].GetProperty("kind").GetString(), Is.EqualTo("object"));
-            Assert.That(payload.RootElement.GetProperty("attachedFiles")[0].GetProperty("path").GetString(), Is.EqualTo(pastedText));
+            Assert.That(
+                payload.RootElement.GetProperty("mentions")[1].GetProperty("kind").GetString(),
+                Is.EqualTo("element")
+            );
+            Assert.That(
+                payload.RootElement.GetProperty("mentions")[3].GetProperty("kind").GetString(),
+                Is.EqualTo("object")
+            );
+            Assert.That(
+                payload.RootElement.GetProperty("attachedFiles")[0].GetProperty("path").GetString(),
+                Is.EqualTo(pastedText)
+            );
         });
     }
 
@@ -1453,23 +2123,46 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await bridge.OpenSessionAsync(session, _timeout.Token);
         AgentReviewNote[] notes =
         [
-            new(Guid.NewGuid(), 2.4, "Too close to the edge", SceneId: "scene", SceneName: "Opening",
-                Region: new(20, 30, 260, 40, [20, 30, 280, 70]), Elements: [new("title", "Title"), new("backdrop", "Backdrop", IsBehind: true)], ImagePath: "/frame.jpg"),
-            new(Guid.NewGuid(), 4, EndSeconds: 6.5, SceneId: "scene", SceneName: "Opening")
+            new(
+                Guid.NewGuid(),
+                2.4,
+                "Too close to the edge",
+                SceneId: "scene",
+                SceneName: "Opening",
+                Region: new(20, 30, 260, 40, [20, 30, 280, 70]),
+                Elements: [new("title", "Title"), new("backdrop", "Backdrop", IsBehind: true)],
+                ImagePath: "/frame.jpg"
+            ),
+            new(Guid.NewGuid(), 4, EndSeconds: 6.5, SceneId: "scene", SceneName: "Opening"),
         ];
-        var result = await bridge.RunTurnAsync(Turn(session, "phase4 handoff notes") with { Notes = notes }, _timeout.Token);
+        var result = await bridge.RunTurnAsync(
+            Turn(session, "phase4 handoff notes") with
+            {
+                Notes = notes,
+            },
+            _timeout.Token
+        );
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
 
         const string prefix = "handoff=";
         string prompt = JsonSerializer.Deserialize<string>(
-            ReadMockLog().Single(line => line.StartsWith(prefix, StringComparison.Ordinal))[prefix.Length..])!;
+            ReadMockLog().Single(line => line.StartsWith(prefix, StringComparison.Ordinal))[prefix.Length..]
+        )!;
         Assert.Multiple(() =>
         {
             Assert.That(prompt, Does.StartWith("phase4 handoff notes\n\n[Review notes]\n"));
-            Assert.That(prompt[(prompt.LastIndexOf('\n') + 1)..], Is.EqualTo("""
-                [{"number":1,"note":"Too close to the edge","time":2.4,"sceneId":"scene","scene":"Opening","region":{"x":20,"y":30,"width":260,"height":40},"elements":[{"id":"title","name":"Title"},{"id":"backdrop","name":"Backdrop","isBehind":true}],"image":"/frame.jpg"},{"number":2,"from":4,"to":6.5,"sceneId":"scene","scene":"Opening"}]
-                """));
-            Assert.That(AgentJson.ToElement(timeline.OfType<AgentUserMessage>().Single().Notes).GetRawText(), Is.EqualTo(AgentJson.ToElement(notes).GetRawText()));
+            Assert.That(
+                prompt[(prompt.LastIndexOf('\n') + 1)..],
+                Is.EqualTo(
+                    """
+                    [{"number":1,"note":"Too close to the edge","time":2.4,"sceneId":"scene","scene":"Opening","region":{"x":20,"y":30,"width":260,"height":40},"elements":[{"id":"title","name":"Title"},{"id":"backdrop","name":"Backdrop","isBehind":true}],"image":"/frame.jpg"},{"number":2,"from":4,"to":6.5,"sceneId":"scene","scene":"Opening"}]
+                    """
+                )
+            );
+            Assert.That(
+                AgentJson.ToElement(timeline.OfType<AgentUserMessage>().Single().Notes).GetRawText(),
+                Is.EqualTo(AgentJson.ToElement(notes).GetRawText())
+            );
         });
     }
 
@@ -1486,16 +2179,22 @@ public sealed class WorkerAgentRuntimeBridgeTests
         };
         var session = Session(kind, mockMode);
         await bridge.OpenSessionAsync(session, _timeout.Token);
-        var result = await bridge.RunTurnAsync(Turn(session, "open /note.jpg /reference.png /secret.txt") with
-        {
-            Attachments = [new("/reference.png", "Reference", "image/png", null, true)],
-            Notes = [new(Guid.NewGuid(), 1, ImagePath: "/note.jpg"), new(Guid.NewGuid(), 2)]
-        }, _timeout.Token);
+        var result = await bridge.RunTurnAsync(
+            Turn(session, "open /note.jpg /reference.png /secret.txt") with
+            {
+                Attachments = [new("/reference.png", "Reference", "image/png", null, true)],
+                Notes = [new(Guid.NewGuid(), 1, ImagePath: "/note.jpg"), new(Guid.NewGuid(), 2)],
+            },
+            _timeout.Token
+        );
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
         string[] reads = [.. ReadMockLog().Where(line => line.StartsWith("read ", StringComparison.Ordinal))];
         Assert.Multiple(() =>
         {
-            Assert.That(reads, Is.EqualTo(new[] { "read /note.jpg=allow", "read /reference.png=allow", "read /secret.txt=deny" }));
+            Assert.That(
+                reads,
+                Is.EqualTo(new[] { "read /note.jpg=allow", "read /reference.png=allow", "read /secret.txt=deny" })
+            );
             Assert.That(asked, Is.EqualTo(new[] { "Read" }));
         });
     }
@@ -1506,34 +2205,78 @@ public sealed class WorkerAgentRuntimeBridgeTests
             ?? throw new InvalidOperationException("The mock agent requires Node.js on PATH.");
         string fixture = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "MockAgent.mjs");
         return new AgentSessionOpenRequest(
-            Guid.NewGuid(), provider, node, _directory.FullName, AgentPermissionMode.Supervised,
-            [new StdioMcpServerSpec("beutl", "tool-host", ["--stdio"], new Dictionary<string, string> { ["PROFILE"] = "test" })],
-            [fixture, mockMode], new Dictionary<string, string> { ["CLAUDE_CONFIG_DIR"] = Path.Combine(_directory.FullName, "claude-config") });
+            Guid.NewGuid(),
+            provider,
+            node,
+            _directory.FullName,
+            AgentPermissionMode.Supervised,
+            [
+                new StdioMcpServerSpec(
+                    "beutl",
+                    "tool-host",
+                    ["--stdio"],
+                    new Dictionary<string, string> { ["PROFILE"] = "test" }
+                ),
+            ],
+            [fixture, mockMode],
+            new Dictionary<string, string>
+            {
+                ["CLAUDE_CONFIG_DIR"] = Path.Combine(_directory.FullName, "claude-config"),
+            }
+        );
     }
 
-    private static AgentTurnRequest Turn(AgentSessionOpenRequest session, string text) => new(session.ThreadId, Guid.NewGuid(), text);
+    private static AgentTurnRequest Turn(AgentSessionOpenRequest session, string text) =>
+        new(session.ThreadId, Guid.NewGuid(), text);
 
     private AgentModelListRequest DiscoveryRequest(AgentProviderKind kind, string mockMode)
     {
         var session = Session(kind, mockMode);
-        return new AgentModelListRequest(mockMode, kind, session.ExecutablePath, session.WorkingDirectory, session.Arguments,
-            new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_MODEL_DISCOVERY"] = "1" });
+        return new AgentModelListRequest(
+            mockMode,
+            kind,
+            session.ExecutablePath,
+            session.WorkingDirectory,
+            session.Arguments,
+            new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_MODEL_DISCOVERY"] = "1" }
+        );
     }
 
     private AgentComposerSuggestionRequest SuggestionRequest(AgentProviderKind kind, string mockMode)
     {
         var request = DiscoveryRequest(kind, mockMode);
-        return new AgentComposerSuggestionRequest(kind, request.ExecutablePath, request.WorkingDirectory, request.Arguments, request.Environment);
+        return new AgentComposerSuggestionRequest(
+            kind,
+            request.ExecutablePath,
+            request.WorkingDirectory,
+            request.Arguments,
+            request.Environment
+        );
     }
 
-    private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
+    private static readonly AgentTurnCallbacks s_callbacks = new(
+        _ => { },
         (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-        (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+    );
 
-    private static Task<AgentTurnSummary> RunTurnAsync(AgentRuntimeManager runtime, string project, Guid threadId,
-        AgentProviderDescriptor provider, string text, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
-        => runtime.RunTurnAsync(project, provider, new AgentTurnRequest(threadId, Guid.NewGuid(), text), mcpServers, s_callbacks,
-            cancellationToken);
+    private static Task<AgentTurnSummary> RunTurnAsync(
+        AgentRuntimeManager runtime,
+        string project,
+        Guid threadId,
+        AgentProviderDescriptor provider,
+        string text,
+        IReadOnlyList<McpServerSpec> mcpServers,
+        CancellationToken cancellationToken
+    ) =>
+        runtime.RunTurnAsync(
+            project,
+            provider,
+            new AgentTurnRequest(threadId, Guid.NewGuid(), text),
+            mcpServers,
+            s_callbacks,
+            cancellationToken
+        );
 
     private static ConcurrentQueue<AgentTimelineEvent> Capture(IAgentRuntimeBridge bridge)
     {
@@ -1580,9 +2323,18 @@ public sealed class WorkerAgentRuntimeBridgeTests
     private sealed class WorkerDiagnostics : ILogger
     {
         public ConcurrentQueue<string> Lines { get; } = new();
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
         public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => Lines.Enqueue(formatter(state, exception));
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Lines.Enqueue(formatter(state, exception));
     }
 }

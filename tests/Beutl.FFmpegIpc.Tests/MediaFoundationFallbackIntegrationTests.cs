@@ -102,8 +102,10 @@ public sealed class MediaFoundationFallbackIntegrationTests
         MediaReader? unexpectedReader = null;
         try
         {
-            Assert.That(() => unexpectedReader = MediaReader.Open(file, new MediaOptions(MediaMode.Video), _decoders),
-                Throws.TypeOf<UnsupportedMediaException>());
+            Assert.That(
+                () => unexpectedReader = MediaReader.Open(file, new MediaOptions(MediaMode.Video), _decoders),
+                Throws.TypeOf<UnsupportedMediaException>()
+            );
         }
         finally
         {

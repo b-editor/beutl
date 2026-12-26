@@ -31,34 +31,45 @@ public class MixerLatencyAlignmentTests
         const int boundaryImpulse = blockSize - 1;
         const int terminalImpulse = frames - 1;
 
-        AudioTestWaves.WithTemporaryWave(sampleRate, frames, i => ImpulseAt(i, boundaryImpulse, terminalImpulse), source =>
-        {
-            SoundGroup group = CreateGroup(sampleRate, frames,
-                CreateSound(source, sampleRate, frames),
-                CreateSound(source, sampleRate, frames, CreateLimiter(LookaheadMs)));
-            using var resource = CreateResource(group);
-            using var composer = new Composer { SampleRate = sampleRate };
-            var eligible = new CompositionEligibility([group]);
-
-            for (int start = 0; start < frames; start += blockSize)
+        AudioTestWaves.WithTemporaryWave(
+            sampleRate,
+            frames,
+            i => ImpulseAt(i, boundaryImpulse, terminalImpulse),
+            source =>
             {
-                int length = start + blockSize == frames ? blockSize + inlinePadding : blockSize;
-                using var block = ComposeWindow(composer, eligible, start, length, resource);
-                AssertImpulses(block, start, (boundaryImpulse + delaySamples, 2));
+                SoundGroup group = CreateGroup(
+                    sampleRate,
+                    frames,
+                    CreateSound(source, sampleRate, frames),
+                    CreateSound(source, sampleRate, frames, CreateLimiter(LookaheadMs))
+                );
+                using var resource = CreateResource(group);
+                using var composer = new Composer { SampleRate = sampleRate };
+                var eligible = new CompositionEligibility([group]);
+
+                for (int start = 0; start < frames; start += blockSize)
+                {
+                    int length = start + blockSize == frames ? blockSize + inlinePadding : blockSize;
+                    using var block = ComposeWindow(composer, eligible, start, length, resource);
+                    AssertImpulses(block, start, (boundaryImpulse + delaySamples, 2));
+                }
+
+                Assert.That(composer.GetDrainLatencySamples(sampleRate), Is.EqualTo(delaySamples - inlinePadding));
+
+                int nextStart = frames + inlinePadding;
+                using var partial = composer.Flush(Range(sampleRate, nextStart, firstDrain), eligible)!;
+                AssertImpulses(partial, nextStart);
+                Assert.That(
+                    composer.GetDrainLatencySamples(sampleRate),
+                    Is.EqualTo(delaySamples - inlinePadding - firstDrain)
+                );
+
+                nextStart += firstDrain;
+                using var tail = composer.Flush(Range(sampleRate, nextStart, delaySamples), eligible)!;
+                AssertImpulses(tail, nextStart, (terminalImpulse + delaySamples, 2));
+                Assert.That(composer.GetDrainLatencySamples(sampleRate), Is.Zero);
             }
-
-            Assert.That(composer.GetDrainLatencySamples(sampleRate), Is.EqualTo(delaySamples - inlinePadding));
-
-            int nextStart = frames + inlinePadding;
-            using var partial = composer.Flush(Range(sampleRate, nextStart, firstDrain), eligible)!;
-            AssertImpulses(partial, nextStart);
-            Assert.That(composer.GetDrainLatencySamples(sampleRate), Is.EqualTo(delaySamples - inlinePadding - firstDrain));
-
-            nextStart += firstDrain;
-            using var tail = composer.Flush(Range(sampleRate, nextStart, delaySamples), eligible)!;
-            AssertImpulses(tail, nextStart, (terminalImpulse + delaySamples, 2));
-            Assert.That(composer.GetDrainLatencySamples(sampleRate), Is.Zero);
-        });
+        );
     }
 
     [Test]
@@ -69,25 +80,33 @@ public class MixerLatencyAlignmentTests
         const int sharedImpulse = wetFrames - 1;
         const int dryImpulse = dryFrames - 1;
 
-        AudioTestWaves.WithTemporaryWave(SampleRate, dryFrames, i => ImpulseAt(i, sharedImpulse, dryImpulse), source =>
-        {
-            SoundGroup group = CreateGroup(SampleRate, dryFrames,
-                CreateSound(source, SampleRate, dryFrames),
-                CreateSound(source, SampleRate, wetFrames, CreateLimiter(LookaheadMs)));
-            using var resource = CreateResource(group);
-            using var composer = new Composer { SampleRate = SampleRate };
-            var eligible = new CompositionEligibility([group]);
+        AudioTestWaves.WithTemporaryWave(
+            SampleRate,
+            dryFrames,
+            i => ImpulseAt(i, sharedImpulse, dryImpulse),
+            source =>
+            {
+                SoundGroup group = CreateGroup(
+                    SampleRate,
+                    dryFrames,
+                    CreateSound(source, SampleRate, dryFrames),
+                    CreateSound(source, SampleRate, wetFrames, CreateLimiter(LookaheadMs))
+                );
+                using var resource = CreateResource(group);
+                using var composer = new Composer { SampleRate = SampleRate };
+                var eligible = new CompositionEligibility([group]);
 
-            using var first = ComposeWindow(composer, eligible, 0, wetFrames, resource);
-            AssertImpulses(first, 0);
-            using var rest = ComposeWindow(composer, eligible, wetFrames, dryFrames - wetFrames, resource);
-            AssertImpulses(rest, wetFrames, (sharedImpulse + DelaySamples, 2));
-            Assert.That(composer.GetDrainLatencySamples(SampleRate), Is.EqualTo(DelaySamples));
+                using var first = ComposeWindow(composer, eligible, 0, wetFrames, resource);
+                AssertImpulses(first, 0);
+                using var rest = ComposeWindow(composer, eligible, wetFrames, dryFrames - wetFrames, resource);
+                AssertImpulses(rest, wetFrames, (sharedImpulse + DelaySamples, 2));
+                Assert.That(composer.GetDrainLatencySamples(SampleRate), Is.EqualTo(DelaySamples));
 
-            using var tail = composer.Flush(Range(SampleRate, dryFrames, DelaySamples), eligible)!;
-            AssertImpulses(tail, dryFrames, (dryImpulse + DelaySamples, 1));
-            Assert.That(composer.GetDrainLatencySamples(SampleRate), Is.Zero);
-        });
+                using var tail = composer.Flush(Range(SampleRate, dryFrames, DelaySamples), eligible)!;
+                AssertImpulses(tail, dryFrames, (dryImpulse + DelaySamples, 1));
+                Assert.That(composer.GetDrainLatencySamples(SampleRate), Is.Zero);
+            }
+        );
     }
 
     [Test]
@@ -99,22 +118,30 @@ public class MixerLatencyAlignmentTests
         const int sharedImpulse = dryFrames - 1;
         const int wetImpulse = end - 1;
 
-        AudioTestWaves.WithTemporaryWave(SampleRate, wetFrames, i => ImpulseAt(i, sharedImpulse, wetImpulse), source =>
-        {
-            SoundGroup group = CreateGroup(SampleRate, wetFrames,
-                CreateSound(source, SampleRate, dryFrames),
-                CreateSound(source, SampleRate, wetFrames, CreateLimiter(LookaheadMs)));
-            using var resource = CreateResource(group);
-            using var composer = new Composer { SampleRate = SampleRate };
-            var eligible = new CompositionEligibility([group]);
+        AudioTestWaves.WithTemporaryWave(
+            SampleRate,
+            wetFrames,
+            i => ImpulseAt(i, sharedImpulse, wetImpulse),
+            source =>
+            {
+                SoundGroup group = CreateGroup(
+                    SampleRate,
+                    wetFrames,
+                    CreateSound(source, SampleRate, dryFrames),
+                    CreateSound(source, SampleRate, wetFrames, CreateLimiter(LookaheadMs))
+                );
+                using var resource = CreateResource(group);
+                using var composer = new Composer { SampleRate = SampleRate };
+                var eligible = new CompositionEligibility([group]);
 
-            using var block = ComposeWindow(composer, eligible, 0, end, resource);
-            AssertImpulses(block, 0);
-            Assert.That(composer.GetDrainLatencySamples(SampleRate), Is.EqualTo(DelaySamples));
+                using var block = ComposeWindow(composer, eligible, 0, end, resource);
+                AssertImpulses(block, 0);
+                Assert.That(composer.GetDrainLatencySamples(SampleRate), Is.EqualTo(DelaySamples));
 
-            using var tail = composer.Flush(Range(SampleRate, end, DelaySamples), eligible)!;
-            AssertImpulses(tail, end, (sharedImpulse + DelaySamples, 2), (wetImpulse + DelaySamples, 1));
-        });
+                using var tail = composer.Flush(Range(SampleRate, end, DelaySamples), eligible)!;
+                AssertImpulses(tail, end, (sharedImpulse + DelaySamples, 2), (wetImpulse + DelaySamples, 1));
+            }
+        );
     }
 
     [Test]
@@ -126,22 +153,30 @@ public class MixerLatencyAlignmentTests
         const int newImpulse = seek + 5;
         const int frames = 1024;
 
-        AudioTestWaves.WithTemporaryWave(SampleRate, frames, i => ImpulseAt(i, oldImpulse, newImpulse), source =>
-        {
-            SoundGroup group = CreateGroup(SampleRate, frames,
-                CreateSound(source, SampleRate, frames),
-                CreateSound(source, SampleRate, frames, CreateLimiter(LookaheadMs)));
-            using var resource = CreateResource(group);
-            using var composer = new Composer { SampleRate = SampleRate };
-            var eligible = new CompositionEligibility([group]);
+        AudioTestWaves.WithTemporaryWave(
+            SampleRate,
+            frames,
+            i => ImpulseAt(i, oldImpulse, newImpulse),
+            source =>
+            {
+                SoundGroup group = CreateGroup(
+                    SampleRate,
+                    frames,
+                    CreateSound(source, SampleRate, frames),
+                    CreateSound(source, SampleRate, frames, CreateLimiter(LookaheadMs))
+                );
+                using var resource = CreateResource(group);
+                using var composer = new Composer { SampleRate = SampleRate };
+                var eligible = new CompositionEligibility([group]);
 
-            using var before = ComposeWindow(composer, eligible, 0, blockSize, resource);
-            AssertImpulses(before, 0);
-            using var after = ComposeWindow(composer, eligible, seek, blockSize, resource);
-            AssertImpulses(after, seek);
-            using var next = ComposeWindow(composer, eligible, seek + blockSize, 2 * blockSize, resource);
-            AssertImpulses(next, seek + blockSize, (newImpulse + DelaySamples, 2));
-        });
+                using var before = ComposeWindow(composer, eligible, 0, blockSize, resource);
+                AssertImpulses(before, 0);
+                using var after = ComposeWindow(composer, eligible, seek, blockSize, resource);
+                AssertImpulses(after, seek);
+                using var next = ComposeWindow(composer, eligible, seek + blockSize, 2 * blockSize, resource);
+                AssertImpulses(next, seek + blockSize, (newImpulse + DelaySamples, 2));
+            }
+        );
     }
 
     [Test]
@@ -151,25 +186,37 @@ public class MixerLatencyAlignmentTests
         const int inlinePadding = 37;
         const int terminalImpulse = frames - 1;
 
-        AudioTestWaves.WithTemporaryWave(SampleRate, frames, i => ImpulseAt(i, terminalImpulse), source =>
-        {
-            SoundGroup child = CreateGroup(SampleRate, frames,
-                CreateSound(source, SampleRate, frames),
-                CreateSound(source, SampleRate, frames, CreateLimiter(LookaheadMs)));
-            SoundGroup parent = CreateGroup(SampleRate, frames, child,
-                CreateSound(source, SampleRate, frames, CreateLimiter(2 * LookaheadMs)));
-            using var resource = CreateResource(parent);
-            using var composer = new Composer { SampleRate = SampleRate };
-            var eligible = new CompositionEligibility([parent]);
+        AudioTestWaves.WithTemporaryWave(
+            SampleRate,
+            frames,
+            i => ImpulseAt(i, terminalImpulse),
+            source =>
+            {
+                SoundGroup child = CreateGroup(
+                    SampleRate,
+                    frames,
+                    CreateSound(source, SampleRate, frames),
+                    CreateSound(source, SampleRate, frames, CreateLimiter(LookaheadMs))
+                );
+                SoundGroup parent = CreateGroup(
+                    SampleRate,
+                    frames,
+                    child,
+                    CreateSound(source, SampleRate, frames, CreateLimiter(2 * LookaheadMs))
+                );
+                using var resource = CreateResource(parent);
+                using var composer = new Composer { SampleRate = SampleRate };
+                var eligible = new CompositionEligibility([parent]);
 
-            using var block = ComposeWindow(composer, eligible, 0, frames + inlinePadding, resource);
-            AssertImpulses(block, 0);
-            Assert.That(composer.GetDrainLatencySamples(SampleRate), Is.EqualTo(2 * DelaySamples - inlinePadding));
+                using var block = ComposeWindow(composer, eligible, 0, frames + inlinePadding, resource);
+                AssertImpulses(block, 0);
+                Assert.That(composer.GetDrainLatencySamples(SampleRate), Is.EqualTo(2 * DelaySamples - inlinePadding));
 
-            int tailStart = frames + inlinePadding;
-            using var tail = composer.Flush(Range(SampleRate, tailStart, 2 * DelaySamples), eligible)!;
-            AssertImpulses(tail, tailStart, (terminalImpulse + 2 * DelaySamples, 3));
-        });
+                int tailStart = frames + inlinePadding;
+                using var tail = composer.Flush(Range(SampleRate, tailStart, 2 * DelaySamples), eligible)!;
+                AssertImpulses(tail, tailStart, (terminalImpulse + 2 * DelaySamples, 3));
+            }
+        );
     }
 
     [TestCase(false)]
@@ -178,30 +225,53 @@ public class MixerLatencyAlignmentTests
     {
         const int frames = 1536;
         const int impulse = 61;
-        AudioTestWaves.WithTemporaryWave(SampleRate, frames, i => ImpulseAt(i, impulse), source =>
-        {
-            LimiterEffect animated = CreateLimiter(2 * LookaheadMs);
-            animated.Lookahead.SetKeyFrameAnimation(new KeyFrameAnimation<float>
+        AudioTestWaves.WithTemporaryWave(
+            SampleRate,
+            frames,
+            i => ImpulseAt(i, impulse),
+            source =>
             {
-                KeyFrames =
-                {
-                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 2 * LookaheadMs } },
-                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSamples(768, SampleRate) }, Value = { Value = 2 * LookaheadMs } },
-                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSamples(frames, SampleRate) }, Value = { Value = 0f } },
-                },
-            });
-            SoundGroup group = CreateGroup(SampleRate, frames,
-                CreateSound(source, SampleRate, frames), CreateSound(source, SampleRate, frames, animated));
-            if (includeFixedLimiter)
-                group.Children.Add(CreateSound(source, SampleRate, frames, CreateLimiter(LookaheadMs)));
+                LimiterEffect animated = CreateLimiter(2 * LookaheadMs);
+                animated.Lookahead.SetKeyFrameAnimation(
+                    new KeyFrameAnimation<float>
+                    {
+                        KeyFrames =
+                        {
+                            new KeyFrame<float>
+                            {
+                                KeyTime = { Value = MediaTime.Zero },
+                                Value = { Value = 2 * LookaheadMs },
+                            },
+                            new KeyFrame<float>
+                            {
+                                KeyTime = { Value = MediaTime.FromSamples(768, SampleRate) },
+                                Value = { Value = 2 * LookaheadMs },
+                            },
+                            new KeyFrame<float>
+                            {
+                                KeyTime = { Value = MediaTime.FromSamples(frames, SampleRate) },
+                                Value = { Value = 0f },
+                            },
+                        },
+                    }
+                );
+                SoundGroup group = CreateGroup(
+                    SampleRate,
+                    frames,
+                    CreateSound(source, SampleRate, frames),
+                    CreateSound(source, SampleRate, frames, animated)
+                );
+                if (includeFixedLimiter)
+                    group.Children.Add(CreateSound(source, SampleRate, frames, CreateLimiter(LookaheadMs)));
 
-            using var resource = CreateResource(group);
-            using var composer = new Composer { SampleRate = SampleRate };
-            using var block = ComposeWindow(composer, new CompositionEligibility([group]), 0, 768, resource);
+                using var resource = CreateResource(group);
+                using var composer = new Composer { SampleRate = SampleRate };
+                using var block = ComposeWindow(composer, new CompositionEligibility([group]), 0, 768, resource);
 
-            (int, int) fixedPeak = includeFixedLimiter ? (impulse + DelaySamples, 2) : (impulse, 1);
-            AssertImpulses(block, 0, fixedPeak, (impulse + 2 * DelaySamples, 1));
-        });
+                (int, int) fixedPeak = includeFixedLimiter ? (impulse + DelaySamples, 2) : (impulse, 1);
+                AssertImpulses(block, 0, fixedPeak, (impulse + 2 * DelaySamples, 1));
+            }
+        );
     }
 
     [Test]
@@ -231,26 +301,39 @@ public class MixerLatencyAlignmentTests
                     expected[i] = BitConverter.SingleToInt32Bits(0f + sample * 0.25f + sample * 0.5f + sample);
                 }
 
-                Assert.That(block.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits), Is.EqualTo(expected));
+                Assert.That(
+                    block.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits),
+                    Is.EqualTo(expected)
+                );
             }
         });
     }
 
-    private SoundGroup.Resource CreateResource(SoundGroup group)
-        => group.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+    private SoundGroup.Resource CreateResource(SoundGroup group) =>
+        group.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
-    private static AudioBuffer ComposeWindow(Composer composer, CompositionEligibility eligibility,
-        int start, int length, SoundGroup.Resource resource)
+    private static AudioBuffer ComposeWindow(
+        Composer composer,
+        CompositionEligibility eligibility,
+        int start,
+        int length,
+        SoundGroup.Resource resource
+    )
     {
         var range = Range(composer.SampleRate, start, length);
-        var frame = new CompositionFrame(ImmutableArray.Create<EngineObject.Resource>(resource), range, default, eligibility);
+        var frame = new CompositionFrame(
+            ImmutableArray.Create<EngineObject.Resource>(resource),
+            range,
+            default,
+            eligibility
+        );
         AudioBuffer result = composer.Compose(range, frame)!;
         Assert.That(result.SampleCount, Is.EqualTo(length));
         return result;
     }
 
-    private static TimeRange Range(int sampleRate, int start, int length)
-        => new(MediaTime.FromSamples(start, sampleRate), AudioTestContexts.ExactDuration(length, sampleRate));
+    private static TimeRange Range(int sampleRate, int start, int length) =>
+        new(MediaTime.FromSamples(start, sampleRate), AudioTestContexts.ExactDuration(length, sampleRate));
 
     private static SoundGroup CreateGroup(int sampleRate, int frames, params Sound[] sounds)
     {
@@ -260,19 +343,24 @@ public class MixerLatencyAlignmentTests
         return group;
     }
 
-    private static SourceSound CreateSound(SoundSource source, int sampleRate, int frames, AudioEffect? effect = null)
-        => new()
+    private static SourceSound CreateSound(
+        SoundSource source,
+        int sampleRate,
+        int frames,
+        AudioEffect? effect = null
+    ) =>
+        new()
         {
             Source = { Value = source },
             TimeRange = { Value = Range(sampleRate, 0, frames) },
             Effect = { Value = effect },
         };
 
-    private static LimiterEffect CreateLimiter(float lookaheadMs)
-        => new() { Lookahead = { Value = lookaheadMs }, Threshold = { Value = 0f } };
+    private static LimiterEffect CreateLimiter(float lookaheadMs) =>
+        new() { Lookahead = { Value = lookaheadMs }, Threshold = { Value = 0f } };
 
-    private static (float Left, float Right) ImpulseAt(int index, int first, int second = -1)
-        => index == first || index == second ? (0.125f, -0.0625f) : (0f, 0f);
+    private static (float Left, float Right) ImpulseAt(int index, int first, int second = -1) =>
+        index == first || index == second ? (0.125f, -0.0625f) : (0f, 0f);
 
     private static void AssertImpulses(AudioBuffer buffer, int start, params (int Index, int Impulses)[] peaks)
     {
@@ -287,7 +375,11 @@ public class MixerLatencyAlignmentTests
                     expected[offset] = (ch == 0 ? 0.125f : -0.0625f) * impulses;
             }
 
-            Assert.That(buffer.GetChannelData(ch).ToArray(), Is.EqualTo(expected), $"Channel {ch}, start sample {start}.");
+            Assert.That(
+                buffer.GetChannelData(ch).ToArray(),
+                Is.EqualTo(expected),
+                $"Channel {ch}, start sample {start}."
+            );
         }
     }
 }

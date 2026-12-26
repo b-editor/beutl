@@ -43,8 +43,11 @@ public sealed class PathFigurePreviewLifetimeTests
         Assert.Multiple(() =>
         {
             Assert.That(editor.PreviewPath.Value, Is.Null);
-            Assert.That(expression.EvaluationCount, Is.EqualTo(evaluationsAtDisposal),
-                "An editor that has been closed must release the final geometry resource subscription.");
+            Assert.That(
+                expression.EvaluationCount,
+                Is.EqualTo(evaluationsAtDisposal),
+                "An editor that has been closed must release the final geometry resource subscription."
+            );
         });
     }
 
@@ -88,7 +91,8 @@ public sealed class PathFigurePreviewLifetimeTests
         return property.Object;
     }
 
-    private static void DrainPreviewUpdates() => RenderThreadDrain.Drain(TimeSpan.FromSeconds(60), DispatchPriority.Low);
+    private static void DrainPreviewUpdates() =>
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60), DispatchPriority.Low);
 
     private sealed class CountingPointExpression : IExpression<Point>
     {

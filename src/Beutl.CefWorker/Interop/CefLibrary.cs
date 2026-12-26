@@ -20,7 +20,14 @@ internal static unsafe class CefLibrary
     public static delegate* unmanaged[Cdecl]<void*, cef_app_t*, void*, int> cef_execute_process;
     public static delegate* unmanaged[Cdecl]<void> cef_shutdown;
     public static delegate* unmanaged[Cdecl]<void> cef_do_message_loop_work;
-    public static delegate* unmanaged[Cdecl]<void*, cef_client_t*, cef_string_t*, cef_browser_settings_t*, void*, void*, cef_browser_t*> cef_browser_host_create_browser_sync;
+    public static delegate* unmanaged[Cdecl]<
+        void*,
+        cef_client_t*,
+        cef_string_t*,
+        cef_browser_settings_t*,
+        void*,
+        void*,
+        cef_browser_t*> cef_browser_host_create_browser_sync;
     public static delegate* unmanaged[Cdecl]<char*, nuint, cef_string_t*, int, int> cef_string_utf16_set;
     public static delegate* unmanaged[Cdecl]<cef_string_t*, void> cef_string_utf16_clear;
     public static delegate* unmanaged[Cdecl]<cef_string_t*, void> cef_string_userfree_utf16_free;
@@ -57,22 +64,31 @@ internal static unsafe class CefLibrary
             {
                 Environment.SetEnvironmentVariable(
                     "LD_LIBRARY_PATH",
-                    directory + (Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") is { Length: > 0 } old ? ":" + old : ""));
+                    directory
+                        + (
+                            Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") is { Length: > 0 } old
+                                ? ":" + old
+                                : ""
+                        )
+                );
             }
         }
 
         nint handle = NativeLibrary.Load(path);
         try
         {
-            cef_api_hash = (delegate* unmanaged[Cdecl]<int, int, byte*>)NativeLibrary.GetExport(handle, nameof(cef_api_hash));
-            cef_version_info = (delegate* unmanaged[Cdecl]<int, int>)NativeLibrary.GetExport(handle, nameof(cef_version_info));
+            cef_api_hash = (delegate* unmanaged[Cdecl]<int, int, byte*>)
+                NativeLibrary.GetExport(handle, nameof(cef_api_hash));
+            cef_version_info = (delegate* unmanaged[Cdecl]<int, int>)
+                NativeLibrary.GetExport(handle, nameof(cef_version_info));
 
             // The first call selects the API version the library serves; it has to come before any other CEF call.
             string actual = Marshal.PtrToStringUTF8((nint)cef_api_hash(CefPin.ApiVersion, 0)) ?? "";
             if (!string.Equals(actual, CefPin.ApiHash, StringComparison.Ordinal))
             {
                 throw new CefVersionMismatchException(
-                    $"CEF API hash {actual} does not match {CefPin.ApiHash} of {CefPin.Version}.");
+                    $"CEF API hash {actual} does not match {CefPin.ApiHash} of {CefPin.Version}."
+                );
             }
 
             cef_initialize = (delegate* unmanaged[Cdecl]<void*, cef_settings_t*, cef_app_t*, void*, int>)
@@ -82,8 +98,14 @@ internal static unsafe class CefLibrary
             cef_shutdown = (delegate* unmanaged[Cdecl]<void>)NativeLibrary.GetExport(handle, nameof(cef_shutdown));
             cef_do_message_loop_work = (delegate* unmanaged[Cdecl]<void>)
                 NativeLibrary.GetExport(handle, nameof(cef_do_message_loop_work));
-            cef_browser_host_create_browser_sync =
-                (delegate* unmanaged[Cdecl]<void*, cef_client_t*, cef_string_t*, cef_browser_settings_t*, void*, void*, cef_browser_t*>)
+            cef_browser_host_create_browser_sync = (delegate* unmanaged[Cdecl]<
+                void*,
+                cef_client_t*,
+                cef_string_t*,
+                cef_browser_settings_t*,
+                void*,
+                void*,
+                cef_browser_t*>)
                 NativeLibrary.GetExport(handle, nameof(cef_browser_host_create_browser_sync));
             cef_string_utf16_set = (delegate* unmanaged[Cdecl]<char*, nuint, cef_string_t*, int, int>)
                 NativeLibrary.GetExport(handle, nameof(cef_string_utf16_set));

@@ -34,20 +34,25 @@ internal sealed partial class TimelineSelectionBar : UserControl
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (e.WidthChanged) Fit();
+        if (e.WidthChanged)
+            Fit();
     }
 
-    private static string? GetGesture(string commandId)
-        => GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), commandId)?.ToString("p", null);
+    private static string? GetGesture(string commandId) =>
+        GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), commandId)?.ToString("p", null);
 
-    private static void SetTip(Control button, string text, string? commandId)
-        => ToolTip.SetTip(button, commandId is not null && GetGesture(commandId) is { } gesture ? $"{text} ({gesture})" : text);
+    private static void SetTip(Control button, string text, string? commandId) =>
+        ToolTip.SetTip(
+            button,
+            commandId is not null && GetGesture(commandId) is { } gesture ? $"{text} ({gesture})" : text
+        );
 
     // Leaves the texts out when the timeline is too narrow for them.
     private void Fit()
     {
         double width = Bounds.Width;
-        if (width <= 0) return;
+        if (width <= 0)
+            return;
 
         card.Classes.Set("compact", false);
         // A control whose content has changed tells its parents of it only in the next layout.
@@ -61,10 +66,12 @@ internal sealed partial class TimelineSelectionBar : UserControl
 
     private void DuplicateClick(object? sender, RoutedEventArgs e) => ViewModel?.Duplicate.Execute();
 
-    private void DeleteClick(object? sender, RoutedEventArgs e) => ViewModel?.SelectedElements.FirstOrDefault()?.Delete.Execute();
+    private void DeleteClick(object? sender, RoutedEventArgs e) =>
+        ViewModel?.SelectedElements.FirstOrDefault()?.Delete.Execute();
 
     private void AlignClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { Tag: ElementAlignment alignment }) ViewModel?.AlignSelection(alignment);
+        if (sender is Control { Tag: ElementAlignment alignment })
+            ViewModel?.AlignSelection(alignment);
     }
 }

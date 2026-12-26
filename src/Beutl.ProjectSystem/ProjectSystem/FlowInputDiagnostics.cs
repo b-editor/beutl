@@ -13,17 +13,21 @@ internal static class FlowInputDiagnostics
 {
     public static IReadOnlyList<EngineObject> FindMissingInputs(Scene scene, Element element)
     {
-        if (!element.IsEnabled.Value || element.Range.IsEmpty) return [];
+        if (!element.IsEnabled.Value || element.Range.IsEmpty)
+            return [];
 
         List<EngineObject>? missing = null;
         foreach (EngineObject obj in element.Objects)
         {
-            if (obj is IFlowInputOperator { HasNestedInput: false, RequiredInput: not FlowInputKind.None }
-                && obj.IsEnabled.Value)
+            if (
+                obj is IFlowInputOperator { HasNestedInput: false, RequiredInput: not FlowInputKind.None }
+                && obj.IsEnabled.Value
+            )
                 (missing ??= []).Add(obj);
         }
 
-        if (missing is null) return [];
+        if (missing is null)
+            return [];
 
         Analyze(scene, element, missing, CompositionTarget.Graphics);
         Analyze(scene, element, missing, CompositionTarget.Audio);
@@ -32,7 +36,8 @@ internal static class FlowInputDiagnostics
 
     private static void Analyze(Scene scene, Element element, List<EngineObject> missing, CompositionTarget target)
     {
-        if (!missing.Exists(obj => MatchesTarget(obj, target))) return;
+        if (!missing.Exists(obj => MatchesTarget(obj, target)))
+            return;
 
         TimeRange range = element.Range;
         Rational frameRate = scene.GetFrameRate();
@@ -46,11 +51,13 @@ internal static class FlowInputDiagnostics
         HashSet<Element>? participants = graphics ? ElementTransitions.GetParticipants(scene) : null;
         var pass = new InputPass(scene, element, missing, target, participants);
         pass.InspectLocalInputs();
-        if (!missing.Exists(obj => MatchesTarget(obj, target))) return;
+        if (!missing.Exists(obj => MatchesTarget(obj, target)))
+            return;
 
         int layer = element.ZIndex.Value;
         int lastInputLayer = GetLastInputLayer(element);
-        if (lastInputLayer <= layer) return;
+        if (lastInputLayer <= layer)
+            return;
 
         MediaTime tolerance = graphics ? ElementTransitions.AdjacencyTolerance : MediaTime.Zero;
         SceneElementIndex index = scene.ElementIndex;
@@ -63,28 +70,38 @@ internal static class FlowInputDiagnostics
         foreach (Element candidate in found.Span)
         {
             int candidateLayer = candidate.ZIndex.Value;
-            if (candidateLayer > lastInputLayer) break;
-            if (candidateLayer <= layer || !candidate.IsEnabled.Value) continue;
+            if (candidateLayer > lastInputLayer)
+                break;
+            if (candidateLayer <= layer || !candidate.IsEnabled.Value)
+                continue;
             hasCandidate = true;
             lastInputLayer = Math.Max(lastInputLayer, GetLastInputLayer(candidate));
         }
-        if (!hasCandidate) return;
+        if (!hasCandidate)
+            return;
 
         // Sample the compositor's clip selection where the set of available inputs can change.
         var boundaries = new List<MediaTime> { range.Start, range.End };
         foreach (Element candidate in found)
         {
-            if (!candidate.IsEnabled.Value || candidate.ZIndex.Value > lastInputLayer && !(graphics && candidate.HasTrackMatte)) continue;
+            if (
+                !candidate.IsEnabled.Value
+                || candidate.ZIndex.Value > lastInputLayer && !(graphics && candidate.HasTrackMatte)
+            )
+                continue;
 
             AddBoundary(candidate.Range.Start);
             AddBoundary(candidate.Range.End);
-            if (participants?.Contains(candidate) != true) continue;
+            if (participants?.Contains(candidate) != true)
+                continue;
 
             AddBoundary(candidate.Range.Start - tolerance);
             AddBoundary(candidate.Range.End + tolerance);
             AddBoundary(ElementTransitions.GetLastFrameTime(candidate));
-            if (ElementTransitions.GetBoundaryAtStart(candidate) is { } enter) AddTransition(enter);
-            if (ElementTransitions.GetBoundaryAtEnd(candidate) is { } exit) AddTransition(exit);
+            if (ElementTransitions.GetBoundaryAtStart(candidate) is { } enter)
+                AddTransition(enter);
+            if (ElementTransitions.GetBoundaryAtEnd(candidate) is { } exit)
+                AddTransition(exit);
         }
 
         boundaries.Sort();
@@ -92,17 +109,21 @@ internal static class FlowInputDiagnostics
         {
             MediaTime start = boundaries[i - 1];
             MediaTime end = boundaries[i];
-            if (start == end) continue;
+            if (start == end)
+                continue;
             MediaTime time = graphics ? start.RoundToFrame(frameRate, MidpointRounding.ToPositiveInfinity) : start;
-            if (time >= end) continue;
+            if (time >= end)
+                continue;
 
             pass.InspectInterval(time);
-            if (!missing.Exists(obj => MatchesTarget(obj, target))) return;
+            if (!missing.Exists(obj => MatchesTarget(obj, target)))
+                return;
         }
 
         void AddBoundary(MediaTime time)
         {
-            if (range.Contains(time)) boundaries.Add(time);
+            if (range.Contains(time))
+                boundaries.Add(time);
         }
 
         void AddTransition(TransitionBoundary boundary)
@@ -118,8 +139,8 @@ internal static class FlowInputDiagnostics
         return actual == target || actual == CompositionTarget.Unknown;
     }
 
-    private static (int First, int Last) InputLayers(PortalObject portal)
-        => portal.Count.HasExpression
+    private static (int First, int Last) InputLayers(PortalObject portal) =>
+        portal.Count.HasExpression
             ? (portal.ZIndex.Value + 1, int.MaxValue)
             : portal.GetInputLayerSpan(portal.Count.Value);
 
@@ -141,7 +162,8 @@ internal static class FlowInputDiagnostics
         FlowInputKind kinds = FlowInputKind.None;
         foreach (EngineObject obj in element.Objects)
         {
-            if (obj is IFlowInputOperator input) kinds &= ~input.ConsumedInputs;
+            if (obj is IFlowInputOperator input)
+                kinds &= ~input.ConsumedInputs;
             kinds |= OutputKind(obj);
         }
 
@@ -150,12 +172,12 @@ internal static class FlowInputDiagnostics
 
     private static FlowInputKind OutputKind(EngineObject obj) => GetOutputKind(obj.GetType());
 
-    internal static FlowInputKind GetOutputKind(Type type)
-        => type.IsAssignableTo(typeof(Drawable)) ? FlowInputKind.Drawable
-            : type.IsAssignableTo(typeof(Object3D)) ? FlowInputKind.Object3D
-            : type.IsAssignableTo(typeof(Light3D)) ? FlowInputKind.Light3D
-            : type.IsAssignableTo(typeof(Sound)) ? FlowInputKind.Sound
-            : FlowInputKind.None;
+    internal static FlowInputKind GetOutputKind(Type type) =>
+        type.IsAssignableTo(typeof(Drawable)) ? FlowInputKind.Drawable
+        : type.IsAssignableTo(typeof(Object3D)) ? FlowInputKind.Object3D
+        : type.IsAssignableTo(typeof(Light3D)) ? FlowInputKind.Light3D
+        : type.IsAssignableTo(typeof(Sound)) ? FlowInputKind.Sound
+        : FlowInputKind.None;
 
     // Whether the property can hold in the object itself what the object takes in from other elements too. For a 3D scene
     // that is its lights as well as its objects.
@@ -165,20 +187,34 @@ internal static class FlowInputDiagnostics
         return (GetOutputKind(type) & (input.RequiredInput | input.ConsumedInputs)) != 0;
     }
 
-    private readonly record struct InputScope(PooledList<Element> Elements, MediaTime Time, bool IsMatteSource,
-        MediaTime? FrameTime = null, MediaTime? SideTime = null);
+    private readonly record struct InputScope(
+        PooledList<Element> Elements,
+        MediaTime Time,
+        bool IsMatteSource,
+        MediaTime? FrameTime = null,
+        MediaTime? SideTime = null
+    );
 
     private readonly record struct TransitionRead(Element[] Offered, Element[] Blocked, Element[] Remaining);
 
-    private sealed class InputPass(Scene scene, Element owner, List<EngineObject> missing,
-        CompositionTarget target, HashSet<Element>? participants)
+    private sealed class InputPass(
+        Scene scene,
+        Element owner,
+        List<EngineObject> missing,
+        CompositionTarget target,
+        HashSet<Element>? participants
+    )
     {
         private readonly HashSet<int> _matteLayers = [];
         private readonly HashSet<Element> _evaluating = new(ReferenceEqualityComparer.Instance);
-        private readonly Dictionary<(PortalObject Portal, MediaTime Time, MediaTime? FrameTime, MediaTime? SideTime),
-            (Element[] Elements, FlowInputKind Output)> _variablePortalOutputs = [];
-        private readonly Dictionary<(TransitionBoundary Boundary, MediaTime Time, bool IsMatteSource),
-            List<TransitionRead>> _transitionReads = [];
+        private readonly Dictionary<
+            (PortalObject Portal, MediaTime Time, MediaTime? FrameTime, MediaTime? SideTime),
+            (Element[] Elements, FlowInputKind Output)
+        > _variablePortalOutputs = [];
+        private readonly Dictionary<
+            (TransitionBoundary Boundary, MediaTime Time, bool IsMatteSource),
+            List<TransitionRead>
+        > _transitionReads = [];
         private MediaTime _frameTime;
 
         public void InspectLocalInputs()
@@ -203,32 +239,42 @@ internal static class FlowInputDiagnostics
             for (int i = 0; i < scope.Elements.Count; i++)
             {
                 Element element = scope.Elements[i];
-                if (layer.HasValue && element.ZIndex.Value != layer.Value) continue;
+                if (layer.HasValue && element.ZIndex.Value != layer.Value)
+                    continue;
 
-                if (ReferenceEquals(element, owner) || SceneCompositor.HasPortal(element)
-                    || (participants != null && (element.HasTrackMatte || participants.Contains(element))))
+                if (
+                    ReferenceEquals(element, owner)
+                    || SceneCompositor.HasPortal(element)
+                    || (participants != null && (element.HasTrackMatte || participants.Contains(element)))
+                )
                 {
                     Read(element, scope);
-                    if (!missing.Exists(obj => MatchesTarget(obj, target))) return;
+                    if (!missing.Exists(obj => MatchesTarget(obj, target)))
+                        return;
                 }
             }
         }
 
-        private FlowInputKind Read(Element element, InputScope scope)
-            => participants?.Contains(element) == true && ElementTransitions.TryGetActive(element, scope.Time, out var boundary)
+        private FlowInputKind Read(Element element, InputScope scope) =>
+            participants?.Contains(element) == true
+            && ElementTransitions.TryGetActive(element, scope.Time, out var boundary)
                 ? ReadTransition(boundary, scope)
                 : ReadElement(element, scope);
 
         private FlowInputKind ReadElement(Element element, InputScope scope)
         {
-            if (participants != null && !scope.IsMatteSource && !element.IsVisibleInOutput.Value) return FlowInputKind.None;
-            if (!_evaluating.Add(element)) return FlowInputKind.None;
+            if (participants != null && !scope.IsMatteSource && !element.IsVisibleInOutput.Value)
+                return FlowInputKind.None;
+            if (!_evaluating.Add(element))
+                return FlowInputKind.None;
             try
             {
                 FlowInputKind output = ReadObjects(element, scope);
-                if (participants == null || !element.HasTrackMatte) return output;
+                if (participants == null || !element.HasTrackMatte)
+                    return output;
 
-                if (element.GetMatteSourceZIndex(scene, _frameTime) is { } layer) InspectMatte(layer);
+                if (element.GetMatteSourceZIndex(scene, _frameTime) is { } layer)
+                    InspectMatte(layer);
                 return FlowInputKind.Drawable;
             }
             finally
@@ -239,7 +285,8 @@ internal static class FlowInputDiagnostics
 
         private void InspectMatte(int layer)
         {
-            if (!_matteLayers.Add(layer)) return;
+            if (!_matteLayers.Add(layer))
+                return;
 
             using var elements = new PooledList<Element>();
             SceneCompositor.CollectFrameElements(scene, _frameTime, elements, target, participants);
@@ -256,12 +303,14 @@ internal static class FlowInputDiagnostics
             {
                 if (obj is PortalObject portal)
                 {
-                    if (portal.Clear.Value && !portal.Clear.HasExpression) flow = FlowInputKind.None;
+                    if (portal.Clear.Value && !portal.Clear.HasExpression)
+                        flow = FlowInputKind.None;
                     flow |= ReadPortal(portal, scope);
                 }
                 else if (obj is IFlowInputOperator input)
                 {
-                    if (isOwner && (flow & input.RequiredInput) != 0) missing.Remove(obj);
+                    if (isOwner && (flow & input.RequiredInput) != 0)
+                        missing.Remove(obj);
 
                     // These operators consume all matching inputs, except the time controller, whose
                     // replacement drawable preserves the presence of that kind either way.
@@ -281,26 +330,34 @@ internal static class FlowInputDiagnostics
         private FlowInputKind ReadPortal(PortalObject portal, InputScope scope)
         {
             var span = InputLayers(portal);
-            if (!portal.Count.HasExpression) return TakePortalInputs(span, scope);
+            if (!portal.Count.HasExpression)
+                return TakePortalInputs(span, scope);
 
             // Count can let this Portal reach any prefix of the remaining lower layers, or none of
             // them. Inspect the longest prefix on a copy, leaving the caller's confirmed claims intact.
             ReadOnlySpan<Element> available = scope.Elements.Span;
             int first = 0;
-            while (first < available.Length && available[first].ZIndex.Value < span.First) first++;
+            while (first < available.Length && available[first].ZIndex.Value < span.First)
+                first++;
             available = available[first..];
-            if (available.IsEmpty) return FlowInputKind.None;
+            if (available.IsEmpty)
+                return FlowInputKind.None;
 
             // A nested Portal can be reached repeatedly with the same remaining input order. Matte
             // reads also depend on the clips being evaluated by the caller, so they use a separate read.
             var key = (portal, scope.Time, scope.FrameTime, scope.SideTime);
-            if (!scope.IsMatteSource && _variablePortalOutputs.TryGetValue(key, out var previous)
-                && available.SequenceEqual(previous.Elements)) return previous.Output;
+            if (
+                !scope.IsMatteSource
+                && _variablePortalOutputs.TryGetValue(key, out var previous)
+                && available.SequenceEqual(previous.Elements)
+            )
+                return previous.Output;
 
             using var possible = new PooledList<Element>(available.Length);
             possible.AddRange(available);
             FlowInputKind output = TakePortalInputs(span, scope with { Elements = possible });
-            if (!scope.IsMatteSource) _variablePortalOutputs[key] = (available.ToArray(), output);
+            if (!scope.IsMatteSource)
+                _variablePortalOutputs[key] = (available.ToArray(), output);
             return output;
         }
 
@@ -310,7 +367,12 @@ internal static class FlowInputDiagnostics
             int index = 0;
             while (PortalObject.TakeNextInput(scope.Elements, span, ref index) is { } element)
             {
-                MediaTime time = SceneCompositor.GetPortalInputTime(element, scope.Time, scope.FrameTime, scope.SideTime);
+                MediaTime time = SceneCompositor.GetPortalInputTime(
+                    element,
+                    scope.Time,
+                    scope.FrameTime,
+                    scope.SideTime
+                );
                 flow |= Read(element, scope with { Time = time });
             }
 
@@ -319,7 +381,8 @@ internal static class FlowInputDiagnostics
 
         private FlowInputKind ReadTransition(TransitionBoundary boundary, InputScope scope)
         {
-            if (!scope.IsMatteSource && !boundary.HasVisibleSide) return FlowInputKind.None;
+            if (!scope.IsMatteSource && !boundary.HasVisibleSide)
+                return FlowInputKind.None;
 
             var key = (boundary, scope.Time, scope.IsMatteSource);
             // Matte reads can revisit a layer that is already being evaluated. Portal traversal within
@@ -334,7 +397,8 @@ internal static class FlowInputDiagnostics
 
             foreach (TransitionRead read in reads)
             {
-                if (!scope.Elements.Span.SequenceEqual(read.Offered) || !blocked.AsSpan().SequenceEqual(read.Blocked)) continue;
+                if (!scope.Elements.Span.SequenceEqual(read.Offered) || !blocked.AsSpan().SequenceEqual(read.Blocked))
+                    continue;
                 if (read.Remaining.Length != scope.Elements.Count)
                 {
                     scope.Elements.Clear();
@@ -356,7 +420,8 @@ internal static class FlowInputDiagnostics
 
         private void ReadSide(Element side, MediaTime time, Element[] inputs, InputScope scope)
         {
-            if (!scope.IsMatteSource && !side.IsVisibleInOutput.Value) return;
+            if (!scope.IsMatteSource && !side.IsVisibleInOutput.Value)
+                return;
 
             using var sideInputs = new PooledList<Element>(inputs.Length);
             bool usesFrameInputs = time == scope.Time || !SceneCompositor.HasPortal(side);
@@ -365,10 +430,21 @@ internal static class FlowInputDiagnostics
             {
                 foreach (EngineObject obj in side.Objects)
                 {
-                    if (obj is not PortalObject { IsEnabled.Value: true } portal
-                        || !SceneCompositor.ReachesSharedFlowOperator(InputLayers(portal), inputs, time, scope.Time, participants!)) continue;
-                    if (portal.Count.HasExpression) mayUseFrameInputs = true;
-                    else usesFrameInputs = true;
+                    if (
+                        obj is not PortalObject { IsEnabled.Value: true } portal
+                        || !SceneCompositor.ReachesSharedFlowOperator(
+                            InputLayers(portal),
+                            inputs,
+                            time,
+                            scope.Time,
+                            participants!
+                        )
+                    )
+                        continue;
+                    if (portal.Count.HasExpression)
+                        mayUseFrameInputs = true;
+                    else
+                        usesFrameInputs = true;
                 }
             }
 
@@ -380,11 +456,24 @@ internal static class FlowInputDiagnostics
             {
                 using var atSideTime = new PooledList<Element>();
                 SceneCompositor.CollectFrameElements(scene, time, atSideTime, target, participants);
-                SceneCompositor.CollectHeldSideInputs(scene.ElementIndex, time, scope.Time, inputs,
-                    atSideTime, participants!, sideInputs);
+                SceneCompositor.CollectHeldSideInputs(
+                    scene.ElementIndex,
+                    time,
+                    scope.Time,
+                    inputs,
+                    atSideTime,
+                    participants!,
+                    sideInputs
+                );
             }
 
-            var sideScope = new InputScope(sideInputs, time, scope.IsMatteSource, FrameTime: scope.Time, SideTime: time);
+            var sideScope = new InputScope(
+                sideInputs,
+                time,
+                scope.IsMatteSource,
+                FrameTime: scope.Time,
+                SideTime: time
+            );
             using var offered = new PooledList<Element>(sideInputs.Count);
             offered.AddRange(sideInputs.Span);
             ReadElement(side, sideScope);
@@ -398,7 +487,8 @@ internal static class FlowInputDiagnostics
                 ReadElement(side, sideScope with { Elements = frameInputs });
                 foreach (Element input in frameInputs.Span)
                 {
-                    if (offered.Contains(input) && !sideInputs.Contains(input)) sideInputs.Add(input);
+                    if (offered.Contains(input) && !sideInputs.Contains(input))
+                        sideInputs.Add(input);
                 }
             }
 

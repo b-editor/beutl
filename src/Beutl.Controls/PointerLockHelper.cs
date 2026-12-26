@@ -13,8 +13,8 @@ internal class PointerLockHelper
     private static uint s_macDisplay;
     private static PixelPoint s_savedScreenPosition;
 
-    internal static bool IsEnabled(Visual visual)
-        => ControlConfiguration.GetConfiguration(visual)?.EditorConfig.EnablePointerLockInProperty.Value ?? true;
+    internal static bool IsEnabled(Visual visual) =>
+        ControlConfiguration.GetConfiguration(visual)?.EditorConfig.EnablePointerLockInProperty.Value ?? true;
 
     public static bool Pressed(Visual visual, Point dragStart)
     {
@@ -49,11 +49,9 @@ internal class PointerLockHelper
         else if (OperatingSystem.IsMacOS())
         {
             CoreGraphics.CGAssociateMouseAndMouseCursorPosition(true);
-            CoreGraphics.CGWarpMouseCursorPosition(new CoreGraphics.CGPoint
-            {
-                X = s_savedScreenPosition.X,
-                Y = s_savedScreenPosition.Y
-            });
+            CoreGraphics.CGWarpMouseCursorPosition(
+                new CoreGraphics.CGPoint { X = s_savedScreenPosition.X, Y = s_savedScreenPosition.Y }
+            );
             CoreGraphics.CGDisplayShowCursor(s_macDisplay);
         }
     }

@@ -10,7 +10,8 @@ internal static class CodexMcpConfigWriter
         string path,
         AgentToolkitInstallOptions options,
         CancellationToken cancellationToken,
-        Func<Stream, string, CancellationToken, Task>? writeContents = null)
+        Func<Stream, string, CancellationToken, Task>? writeContents = null
+    )
     {
         // Replace the resolved target, preserving an existing config symlink.
         path = FilePathComparison.ResolveCanonicalPath(Path.GetFullPath(path));
@@ -19,16 +20,20 @@ internal static class CodexMcpConfigWriter
             : "";
         // Parse before writing so a malformed user config is never overwritten.
         TomlTable root = TomlSerializer.Deserialize<TomlTable>(text)
-                         ?? throw new InvalidDataException($"Invalid Codex MCP config: {path}");
-        if (root.TryGetValue(options.McpServersPropertyName, out object? existing)
-            && existing is not TomlTable)
+            ?? throw new InvalidDataException($"Invalid Codex MCP config: {path}");
+        if (root.TryGetValue(options.McpServersPropertyName, out object? existing) && existing is not TomlTable)
         {
             throw new InvalidDataException("Codex MCP servers must be a TOML table.");
         }
 
         TomlTable servers = CreateServers(options);
         string updated = CodexMcpConfigEditor.Update(
-            text, root, options.McpServersPropertyName, servers, AgentToolkitInstaller.ObsoleteServerNames());
+            text,
+            root,
+            options.McpServersPropertyName,
+            servers,
+            AgentToolkitInstaller.ObsoleteServerNames()
+        );
         cancellationToken.ThrowIfCancellationRequested();
         if (updated == text)
             return;
@@ -39,7 +44,7 @@ internal static class CodexMcpConfigWriter
     public static string Remove(string text, string serversProperty, string[] names)
     {
         TomlTable root = TomlSerializer.Deserialize<TomlTable>(text)
-                         ?? throw new InvalidDataException("Invalid Codex MCP config.");
+            ?? throw new InvalidDataException("Invalid Codex MCP config.");
         if (!root.TryGetValue(serversProperty, out object? existing))
             return text;
         if (existing is not TomlTable servers)

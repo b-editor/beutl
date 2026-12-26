@@ -15,9 +15,11 @@ internal sealed class RuntimeInstallationViewModel : IDisposable
     public RuntimeInstallationViewModel(RuntimeComponentInstaller installer)
     {
         Installer = installer;
-        Status = Observable.FromEvent<RuntimeComponentStatus>(
+        Status = Observable
+            .FromEvent<RuntimeComponentStatus>(
                 handler => installer.StatusChanged += handler,
-                handler => installer.StatusChanged -= handler)
+                handler => installer.StatusChanged -= handler
+            )
             .Merge(Observable.Return(installer.Status))
             .ObserveOnUIDispatcher()
             // The latest by now. What was reported while this was subscribed is then not shown over what came after it.
@@ -26,15 +28,23 @@ internal sealed class RuntimeInstallationViewModel : IDisposable
             .DisposeWith(_disposables);
 
         IsBusy = Status.Select(status => status.IsBusy).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        IsFailed = Status.Select(status => status.Failure is not null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        IsFailed = Status
+            .Select(status => status.Failure is not null)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         Text = Status.Select(Describe).ToReadOnlyReactivePropertySlim("").DisposeWith(_disposables);
-        Ratio = Status.Select(status => status.Progress.Fraction ?? 0).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        Ratio = Status
+            .Select(status => status.Progress.Fraction ?? 0)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         IsIndeterminate = Status
             .Select(status => status.IsBusy && status.Progress.Fraction is null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         CanCancel = Status
-            .CombineLatest(_isStopping, (status, stopping) => status.State == RuntimeComponentState.Installing && !stopping)
+            .CombineLatest(_isStopping, (status, stopping) =>
+                status.State == RuntimeComponentState.Installing && !stopping
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         IsBusy.Where(busy => !busy).Subscribe(_ => _isStopping.Value = false).DisposeWith(_disposables);
@@ -73,11 +83,12 @@ internal sealed class RuntimeInstallationViewModel : IDisposable
 
     public void Dispose() => _disposables.Dispose();
 
-    public static string Describe(RuntimeComponentStatus status) => status switch
-    {
-        { State: RuntimeComponentState.Installing } => RuntimeComponentText.DescribeProgress(status.Progress),
-        { State: RuntimeComponentState.Uninstalling } => ComponentStrings.Uninstalling,
-        { Failure: { } failure } => RuntimeComponentText.DescribeFailure(failure),
-        _ => "",
-    };
+    public static string Describe(RuntimeComponentStatus status) =>
+        status switch
+        {
+            { State: RuntimeComponentState.Installing } => RuntimeComponentText.DescribeProgress(status.Progress),
+            { State: RuntimeComponentState.Uninstalling } => ComponentStrings.Uninstalling,
+            { Failure: { } failure } => RuntimeComponentText.DescribeFailure(failure),
+            _ => "",
+        };
 }

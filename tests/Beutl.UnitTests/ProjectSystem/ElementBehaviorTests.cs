@@ -15,7 +15,7 @@ public class ElementBehaviorTests
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(2) }
+            Length = { Value = MediaTime.FromSeconds(2) },
         };
 
         Assert.That(element.Range.Start, Is.EqualTo(MediaTime.FromSeconds(1)));
@@ -67,7 +67,11 @@ public class ElementBehaviorTests
     [Test]
     public void ReadingOlderJsonIntoAnObject_KeepsTheRangeAndLayerOfItsElement()
     {
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(1) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         var obj = new TestObject();
         element.AddObject(obj);
         JsonObject json = CoreSerializer.SerializeToJsonObject(obj);
@@ -179,10 +183,7 @@ public class ElementBehaviorTests
     public void AddChild_AutoPlacement_SkipsLockedLayer()
     {
         string basePath = Path.Combine(Path.GetTempPath(), $"beutl_addchild_{Guid.NewGuid():N}");
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(basePath, "test.scene"))
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(basePath, "test.scene")) };
         var occupying = new Element
         {
             Start = { Value = MediaTime.Zero },
@@ -302,8 +303,14 @@ public class ElementBehaviorTests
         var element = new Element();
         element.AddObject(new TestObject());
 
-        Assert.That(SlippableMedia.HasOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())), Is.False);
-        Assert.That(SlippableMedia.GetOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())), Is.Null);
+        Assert.That(
+            SlippableMedia.HasOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())),
+            Is.False
+        );
+        Assert.That(
+            SlippableMedia.GetOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())),
+            Is.Null
+        );
     }
 
     [Test]
@@ -312,8 +319,14 @@ public class ElementBehaviorTests
         var element = new Element();
         element.AddObject(new TestDurationObject(MediaTime.FromSeconds(8)));
 
-        Assert.That(SlippableMedia.HasOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())), Is.True);
-        Assert.That(SlippableMedia.GetOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())), Is.EqualTo(MediaTime.FromSeconds(8)));
+        Assert.That(
+            SlippableMedia.HasOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())),
+            Is.True
+        );
+        Assert.That(
+            SlippableMedia.GetOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())),
+            Is.EqualTo(MediaTime.FromSeconds(8))
+        );
     }
 
     [Test]
@@ -337,9 +350,7 @@ public class ElementBehaviorTests
     }
 
     [SuppressResourceClassGeneration]
-    private class TestFlowOperator : EngineObject, IFlowOperator
-    {
-    }
+    private class TestFlowOperator : EngineObject, IFlowOperator { }
 
     [SuppressResourceClassGeneration]
     private class TestDurationObject : EngineObject, IOriginalDurationProvider

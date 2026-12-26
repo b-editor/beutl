@@ -22,12 +22,22 @@ public sealed class SessionSecurityTests
         SessionTools sessionTools = TestSessions.CreateSessionTools(source, manager);
 
         ToolResult<CreateProjectResponse> created = await sessionTools.CreateProject(
-            Path.Combine(root, "traversal.bep"), width: 320, height: 180, frameRate: 30, duration: "00:00:02");
+            Path.Combine(root, "traversal.bep"),
+            width: 320,
+            height: 180,
+            frameRate: 30,
+            duration: "00:00:02"
+        );
         Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
 
         ToolResult<AddSceneResponse> added = await sessionTools.AddScene(
-            created.Value!.Session, width: 320, height: 180, start: "00:00:00", duration: "00:00:01",
-            name: Path.Combine("..", "escape"));
+            created.Value!.Session,
+            width: 320,
+            height: 180,
+            start: "00:00:00",
+            duration: "00:00:01",
+            name: Path.Combine("..", "escape")
+        );
 
         Assert.Multiple(() =>
         {
@@ -58,8 +68,9 @@ public sealed class SessionSecurityTests
     {
         string escaping = Path.Combine("..", "escape-project");
 
-        ToolError error = Assert.Throws<ReconcileException>(() =>
-            SessionTools.NormalizeProjectPath(escaping, "path"))!.Error;
+        ToolError error = Assert
+            .Throws<ReconcileException>(() => SessionTools.NormalizeProjectPath(escaping, "path"))!
+            .Error;
 
         Assert.Multiple(() =>
         {
@@ -77,11 +88,18 @@ public sealed class SessionSecurityTests
         SessionTools sessionTools = TestSessions.CreateSessionTools(source, manager);
 
         ToolResult<CreateProjectResponse> created = await sessionTools.CreateProject(
-            Path.Combine(root, "original.bep"), width: 320, height: 180, frameRate: 30, duration: "00:00:02");
+            Path.Combine(root, "original.bep"),
+            width: 320,
+            height: 180,
+            frameRate: 30,
+            duration: "00:00:02"
+        );
         Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
 
         ToolResult<SaveProjectResponse> savedAs = sessionTools.SaveProject(
-            created.Value!.Session, Path.Combine(root, "copy.bep"));
+            created.Value!.Session,
+            Path.Combine(root, "copy.bep")
+        );
 
         Assert.Multiple(() =>
         {
@@ -102,14 +120,19 @@ public sealed class SessionSecurityTests
             new FileProjectSessionGateway(source, manager),
             manager,
             new DestructiveGuard(),
-            renderJobs);
+            renderJobs
+        );
 
         var gate = new TaskCompletionSource();
-        string jobId = renderJobs.Enqueue("test", async (_, _) =>
-        {
-            await gate.Task;
-            return (JsonNode)JsonValue.Create(true);
-        }, StandaloneOutputOperationLeaseProvider.Instance.TryBeginOutputOperation()!);
+        string jobId = renderJobs.Enqueue(
+            "test",
+            async (_, _) =>
+            {
+                await gate.Task;
+                return (JsonNode)JsonValue.Create(true);
+            },
+            StandaloneOutputOperationLeaseProvider.Instance.TryBeginOutputOperation()!
+        );
 
         try
         {
@@ -138,11 +161,19 @@ public sealed class SessionSecurityTests
         SessionTools sessionTools = TestSessions.CreateSessionTools(source, manager);
 
         ToolResult<CreateProjectResponse> created = await sessionTools.CreateProject(
-            Path.Combine(root, "original.bep"), width: 320, height: 180, frameRate: 30, duration: "00:00:02");
+            Path.Combine(root, "original.bep"),
+            width: 320,
+            height: 180,
+            frameRate: 30,
+            duration: "00:00:02"
+        );
         Assert.That(created.IsSuccess, Is.True, created.Error?.Message);
         string originalSceneDir = Path.GetDirectoryName(((Scene)manager.RequireSession().Root).Uri!.LocalPath)!;
 
-        ToolResult<SaveProjectResponse> savedAs = sessionTools.SaveProject(created.Value!.Session, Path.Combine(root, "copy.bep"));
+        ToolResult<SaveProjectResponse> savedAs = sessionTools.SaveProject(
+            created.Value!.Session,
+            Path.Combine(root, "copy.bep")
+        );
         Assert.That(savedAs.IsSuccess, Is.True, savedAs.Error?.Message);
 
         var scene = (Scene)manager.RequireSession().Root;

@@ -8,11 +8,14 @@ public partial class JsonSerializationContext(
     Type ownerType,
     ICoreSerializationContext? parent = null,
     JsonObject? json = null,
-    CoreSerializerOptions? options = null)
-    : IJsonSerializationContext
+    CoreSerializerOptions? options = null
+) : IJsonSerializationContext
 {
     private readonly record struct PendingReference(
-        Guid Id, Action<ICoreSerializable> Callback, Func<bool>? CanWaitForAttachment);
+        Guid Id,
+        Action<ICoreSerializable> Callback,
+        Func<bool>? CanWaitForAttachment
+    );
 
     private List<PendingReference>? _rootResolvers;
     private List<PendingReference>? _resolvers;
@@ -36,11 +39,13 @@ public partial class JsonSerializationContext(
     {
         foreach ((string name, CapturedValue captured) in values)
         {
-            if (captured.Value is not null
+            if (
+                captured.Value is not null
                 && _json.TryGetPropertyValue(name, out JsonNode? desired)
                 && desired is JsonObject or JsonArray
                 && current.TryGetPropertyValue(name, out JsonNode? existing)
-                && JsonNode.DeepEquals(existing, desired))
+                && JsonNode.DeepEquals(existing, desired)
+            )
             {
                 (_preservedValues ??= [])[name] = captured;
             }
@@ -52,8 +57,11 @@ public partial class JsonSerializationContext(
         MarkRead(name);
         // Property readers can skip assigning an unchanged collection. Ordinary GetValue calls
         // must not return it: custom readers may clear and refill their destination collection.
-        if (_preservedValues is not null && _preservedValues.TryGetValue(name, out CapturedValue? captured)
-            && (allowCollections || captured.Value is not IEnumerable))
+        if (
+            _preservedValues is not null
+            && _preservedValues.TryGetValue(name, out CapturedValue? captured)
+            && (allowCollections || captured.Value is not IEnumerable)
+        )
         {
             value = captured.Value;
             if (type.IsInstanceOfType(value))
@@ -63,8 +71,11 @@ public partial class JsonSerializationContext(
             }
 
             // Some property readers write T but read Optional<T> to distinguish omission from null.
-            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Optional<>)
-                && type.GenericTypeArguments[0].IsInstanceOfType(value))
+            if (
+                type.IsGenericType
+                && type.GetGenericTypeDefinition() == typeof(Optional<>)
+                && type.GenericTypeArguments[0].IsInstanceOfType(value)
+            )
             {
                 value = Activator.CreateInstance(type, [value]);
                 RegisterPreservedObjects(captured);
@@ -100,12 +111,13 @@ public partial class JsonSerializationContext(
     public Uri? BaseUri => options?.BaseUri ?? Parent?.BaseUri;
 
     // Nested members share their document's origin. In-memory snapshots can have the same BaseUri as the file.
-    internal bool IsReadingFromStorage { get; init; } = parent is JsonSerializationContext { IsReadingFromStorage: true };
+    internal bool IsReadingFromStorage { get; init; } =
+        parent is JsonSerializationContext { IsReadingFromStorage: true };
 
     internal bool EmbedsCopy => options?.EmbedsCopy ?? (Parent as JsonSerializationContext)?.EmbedsCopy ?? false;
 
-    internal IReadOnlySet<string>? PendingFileChanges
-        => options?.PendingFileChanges ?? (Parent as JsonSerializationContext)?.PendingFileChanges;
+    internal IReadOnlySet<string>? PendingFileChanges =>
+        options?.PendingFileChanges ?? (Parent as JsonSerializationContext)?.PendingFileChanges;
 
     public Type OwnerType { get; } = ownerType;
 
@@ -146,10 +158,7 @@ public partial class JsonSerializationContext(
         MarkRead(name);
         if (_json[name] is JsonObject jobj)
         {
-            var context = new JsonSerializationContext(
-                ownerType: obj.GetType(),
-                parent: this,
-                json: jobj);
+            var context = new JsonSerializationContext(ownerType: obj.GetType(), parent: this, json: jobj);
 
             using (ThreadLocalSerializationContext.Enter(context))
             {
@@ -200,11 +209,13 @@ public partial class JsonSerializationContext(
                 else if (coreObject is IHierarchical hierarchical)
                 {
                     var resolver = new ReferenceResolver(hierarchical, id);
-                    resolver.Resolve().ContinueWith(t =>
-                    {
-                        callback(t.Result);
-                        _rootResolvers?.Remove(item);
-                    });
+                    resolver
+                        .Resolve()
+                        .ContinueWith(t =>
+                        {
+                            callback(t.Result);
+                            _rootResolvers?.Remove(item);
+                        });
                 }
             }
         }
@@ -223,8 +234,8 @@ public partial class JsonSerializationContext(
         }
     }
 
-    public void Resolve(Guid id, Action<ICoreSerializable> callback)
-        => Resolve(id, callback, canWaitForAttachment: null);
+    public void Resolve(Guid id, Action<ICoreSerializable> callback) =>
+        Resolve(id, callback, canWaitForAttachment: null);
 
     internal void Resolve(Guid id, Action<ICoreSerializable> callback, Func<bool>? canWaitForAttachment)
     {

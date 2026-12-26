@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Avalonia.Media;
 
 namespace Beutl.Editor.Components.Helpers;
@@ -12,7 +11,8 @@ public static class ColorGenerator
     {
         float grayscale = Vector3.Dot(
             new(0.2126f, 0.7152f, 0.0722f),
-            new Vector3(color.R / 255f, color.G / 255f, color.B / 255f));
+            new Vector3(color.R / 255f, color.G / 255f, color.B / 255f)
+        );
         return (byte)(grayscale * 255) < 128 ? Colors.White : Colors.Black;
     }
 }

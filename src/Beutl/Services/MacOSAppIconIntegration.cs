@@ -22,7 +22,10 @@ internal sealed class MacOSAppIconIntegration : IAppIconPlatformIntegration
             nint image = icon == AppIconVariant.Light ? CreateLightImage() : 0;
             try
             {
-                nint app = ObjCRuntime.Send(ObjCRuntime.GetClass("NSApplication"), ObjCRuntime.Selector("sharedApplication"));
+                nint app = ObjCRuntime.Send(
+                    ObjCRuntime.GetClass("NSApplication"),
+                    ObjCRuntime.Selector("sharedApplication")
+                );
                 // The application retains the image.
                 ObjCRuntime.SendVoid(app, ObjCRuntime.Selector("setApplicationIconImage:"), image);
             }
@@ -47,12 +50,19 @@ internal sealed class MacOSAppIconIntegration : IAppIconPlatformIntegration
         {
             // dataWithBytes:length: copies the bytes.
             nint data = ObjCRuntime.Send(
-                ObjCRuntime.GetClass("NSData"), ObjCRuntime.Selector("dataWithBytes:length:"),
-                pinned.AddrOfPinnedObject(), bytes.Length);
+                ObjCRuntime.GetClass("NSData"),
+                ObjCRuntime.Selector("dataWithBytes:length:"),
+                pinned.AddrOfPinnedObject(),
+                bytes.Length
+            );
             nint image = ObjCRuntime.Send(
                 ObjCRuntime.Send(ObjCRuntime.GetClass("NSImage"), ObjCRuntime.Selector("alloc")),
-                ObjCRuntime.Selector("initWithData:"), data);
-            return image != 0 ? image : throw new InvalidOperationException("AppKit could not read the light app icon.");
+                ObjCRuntime.Selector("initWithData:"),
+                data
+            );
+            return image != 0
+                ? image
+                : throw new InvalidOperationException("AppKit could not read the light app icon.");
         }
         finally
         {

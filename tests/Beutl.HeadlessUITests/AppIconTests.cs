@@ -137,7 +137,12 @@ public sealed class AppIconTests
         Start(config);
         SceneWindow sceneWindow = HeadlessAppWindow.Create(static () => new SceneWindow());
         var page = new InformationPage();
-        var pageWindow = new Window { Content = page, Width = 900, Height = 700 };
+        var pageWindow = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+        };
         try
         {
             Image titleBarIcon = sceneWindow.View.FindControl<Image>("WindowIcon")!;

@@ -14,7 +14,8 @@ public sealed record CaptionCue
         string text,
         string? speaker = null,
         string? language = null,
-        CaptionMetadata? metadata = null)
+        CaptionMetadata? metadata = null
+    )
     {
         Start = start;
         End = end;

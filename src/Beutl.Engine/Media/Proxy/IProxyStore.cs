@@ -12,11 +12,22 @@ public interface IProxyStore
 
     void Register(ProxyEntry entry);
 
-    bool TryTransition(ProxyFingerprint source, ProxyPreset preset, ProxyState newState, string? failureReason = null, VideoDeinterlaceOptions deinterlace = default);
+    bool TryTransition(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        ProxyState newState,
+        string? failureReason = null,
+        VideoDeinterlaceOptions deinterlace = default
+    );
 
     bool Delete(ProxyFingerprint source, ProxyPreset preset, VideoDeinterlaceOptions deinterlace = default);
 
-    void Touch(ProxyFingerprint source, ProxyPreset preset, DateTime nowUtc, VideoDeinterlaceOptions deinterlace = default);
+    void Touch(
+        ProxyFingerprint source,
+        ProxyPreset preset,
+        DateTime nowUtc,
+        VideoDeinterlaceOptions deinterlace = default
+    );
 
     long GetTotalBytes();
 

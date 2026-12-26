@@ -13,11 +13,9 @@ public class EncodeCompleteMessageTests
     [Test]
     public async Task EncodeComplete_CarriesTheWorkersWarningsToTheProxy()
     {
-        FFmpegEncodingControllerProxy proxy = await CompleteAsync(new EncodeCompleteMessage
-        {
-            Success = true,
-            Warnings = ["The H.264 level was raised from 4.0 to 4.2."],
-        });
+        FFmpegEncodingControllerProxy proxy = await CompleteAsync(
+            new EncodeCompleteMessage { Success = true, Warnings = ["The H.264 level was raised from 4.0 to 4.2."] }
+        );
 
         Assert.That(proxy.Warnings, Is.EqualTo(new[] { "The H.264 level was raised from 4.0 to 4.2." }));
     }
@@ -25,7 +23,9 @@ public class EncodeCompleteMessageTests
     [Test]
     public async Task EncodeComplete_WithoutWarningsLeavesTheProxyWithNone()
     {
-        FFmpegEncodingControllerProxy proxy = await CompleteAsync(new EncodeCompleteMessage { Success = true, Warnings = null! });
+        FFmpegEncodingControllerProxy proxy = await CompleteAsync(
+            new EncodeCompleteMessage { Success = true, Warnings = null! }
+        );
 
         Assert.That(proxy.Warnings, Is.Empty);
     }
@@ -33,19 +33,21 @@ public class EncodeCompleteMessageTests
     [Test]
     public async Task EncodeComplete_CarriesTheResolvedEncoderSettingsToTheProxy()
     {
-        FFmpegEncodingControllerProxy proxy = await CompleteAsync(new EncodeCompleteMessage
-        {
-            Success = true,
-            VideoCodecName = "libx264",
-            PixelFormatName = "yuv420p",
-            AudioCodecName = "aac",
-            AudioBitrate = 192000,
-            VideoOptions = new Dictionary<string, string> { ["preset"] = "medium", ["level"] = "4.2" },
-            ColorPrimaries = "bt709",
-            ColorTransfer = "bt709",
-            ColorMatrix = "bt709",
-            ColorRange = "tv",
-        });
+        FFmpegEncodingControllerProxy proxy = await CompleteAsync(
+            new EncodeCompleteMessage
+            {
+                Success = true,
+                VideoCodecName = "libx264",
+                PixelFormatName = "yuv420p",
+                AudioCodecName = "aac",
+                AudioBitrate = 192000,
+                VideoOptions = new Dictionary<string, string> { ["preset"] = "medium", ["level"] = "4.2" },
+                ColorPrimaries = "bt709",
+                ColorTransfer = "bt709",
+                ColorMatrix = "bt709",
+                ColorRange = "tv",
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -53,10 +55,19 @@ public class EncodeCompleteMessageTests
             Assert.That(proxy.PixelFormatName, Is.EqualTo("yuv420p"));
             Assert.That(proxy.AudioCodecName, Is.EqualTo("aac"));
             Assert.That(proxy.AudioBitrate, Is.EqualTo(192000));
-            Assert.That(proxy.WrittenVideoOptions, Is.EquivalentTo(new Dictionary<string, string> { ["preset"] = "medium", ["level"] = "4.2" }));
             Assert.That(
-                (proxy.WrittenColorPrimaries, proxy.WrittenColorTransfer, proxy.WrittenColorMatrix, proxy.WrittenColorRange),
-                Is.EqualTo(("bt709", "bt709", "bt709", "tv")));
+                proxy.WrittenVideoOptions,
+                Is.EquivalentTo(new Dictionary<string, string> { ["preset"] = "medium", ["level"] = "4.2" })
+            );
+            Assert.That(
+                (
+                    proxy.WrittenColorPrimaries,
+                    proxy.WrittenColorTransfer,
+                    proxy.WrittenColorMatrix,
+                    proxy.WrittenColorRange
+                ),
+                Is.EqualTo(("bt709", "bt709", "bt709", "tv"))
+            );
         });
     }
 

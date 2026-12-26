@@ -14,5 +14,6 @@ public interface IPropertyEditorFactory
 
     IReadOnlyList<IPropertyEditorContext?> CreatePropertyEditorContexts(
         IReadOnlyList<IPropertyAdapter> properties,
-        IPropertyEditorContextVisitor? visitor = null);
+        IPropertyEditorContextVisitor? visitor = null
+    );
 }

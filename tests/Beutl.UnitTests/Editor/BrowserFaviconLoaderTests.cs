@@ -1,7 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http;
-
 using Beutl.Editor.Components.WebBrowserTab;
 
 namespace Beutl.UnitTests.Editor;
@@ -15,33 +14,46 @@ public class BrowserFaviconLoaderTests
         using var handler = new IconHandler(_ => Image([1, 2, 3]));
         using var client = new HttpClient(handler);
         var loader = new BrowserFaviconLoader(client);
-        Assert.That(await loader.GetAsync("https://example.com:8443/private?token=secret", default), Is.EqualTo(new byte[] { 1, 2, 3 }));
-        Assert.That(await loader.GetAsync("https://example.com:8443/other", default), Is.EqualTo(new byte[] { 1, 2, 3 }));
+        Assert.That(
+            await loader.GetAsync("https://example.com:8443/private?token=secret", default),
+            Is.EqualTo(new byte[] { 1, 2, 3 })
+        );
+        Assert.That(
+            await loader.GetAsync("https://example.com:8443/other", default),
+            Is.EqualTo(new byte[] { 1, 2, 3 })
+        );
         Assert.That(handler.Requests, Is.EqualTo(new[] { new Uri("https://example.com:8443/favicon.ico") }));
     }
 
     [Test]
     public async Task MissingRootIconUsesDeclaredIconRelativeToRedirectedHomePage()
     {
-        using var handler = new IconHandler(uri => uri.AbsolutePath switch
-        {
-            "/" => new HttpResponseMessage(HttpStatusCode.OK)
+        using var handler = new IconHandler(uri =>
+            uri.AbsolutePath switch
             {
-                RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://example.com/app/"),
-                Content = new StringContent("<link rel='icon' href='images/site.png'>")
-            },
-            "/app/images/site.png" => Image([4, 5]),
-            _ => new HttpResponseMessage(HttpStatusCode.NotFound)
-        });
+                "/" => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://example.com/app/"),
+                    Content = new StringContent("<link rel='icon' href='images/site.png'>"),
+                },
+                "/app/images/site.png" => Image([4, 5]),
+                _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+            }
+        );
         using var client = new HttpClient(handler);
-        Assert.That(await new BrowserFaviconLoader(client).GetAsync("https://example.com/saved", default), Is.EqualTo(new byte[] { 4, 5 }));
+        Assert.That(
+            await new BrowserFaviconLoader(client).GetAsync("https://example.com/saved", default),
+            Is.EqualTo(new byte[] { 4, 5 })
+        );
         Assert.That(handler.Requests.Last().AbsolutePath, Is.EqualTo("/app/images/site.png"));
     }
 
     [Test]
     public async Task CancelingOneWaiterDoesNotCancelTheSharedDownload()
     {
-        var response = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var response = new TaskCompletionSource<HttpResponseMessage>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         using var handler = new IconHandler(_ => response.Task);
         using var client = new HttpClient(handler);
         var loader = new BrowserFaviconLoader(client);
@@ -81,14 +93,16 @@ public class BrowserFaviconLoaderTests
     [TestCase(true)]
     public async Task OversizedImagesAreRejectedWithOrWithoutContentLength(bool streaming)
     {
-        using var handler = new IconHandler(uri => uri.AbsolutePath == "/favicon.ico"
-            ? new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = streaming
-                    ? new StreamContent(new NonSeekableStream(new byte[BrowserFaviconLoader.MaximumBytes + 1]))
-                    : new ByteArrayContent(new byte[BrowserFaviconLoader.MaximumBytes + 1])
-            }
-            : new HttpResponseMessage(HttpStatusCode.NotFound));
+        using var handler = new IconHandler(uri =>
+            uri.AbsolutePath == "/favicon.ico"
+                ? new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = streaming
+                        ? new StreamContent(new NonSeekableStream(new byte[BrowserFaviconLoader.MaximumBytes + 1]))
+                        : new ByteArrayContent(new byte[BrowserFaviconLoader.MaximumBytes + 1]),
+                }
+                : new HttpResponseMessage(HttpStatusCode.NotFound)
+        );
         using var client = new HttpClient(handler);
         Assert.That(await new BrowserFaviconLoader(client).GetAsync("https://example.com/", default), Is.Null);
     }
@@ -107,21 +121,32 @@ public class BrowserFaviconLoaderTests
             <link rel=icon href="file:///etc/passwd">
             <link rel=icon href="https://user:secret@example.com/icon.png">
             """;
-        Assert.That(BrowserFaviconLoader.FindIcons(html, new Uri("https://example.com/page")), Is.EqualTo(new[]
-        {
-            new Uri("https://example.com/assets/brand.png?x=1&y=2"),
-            new Uri("https://cdn.example.com/apple.png")
-        }));
+        Assert.That(
+            BrowserFaviconLoader.FindIcons(html, new Uri("https://example.com/page")),
+            Is.EqualTo(
+                new[]
+                {
+                    new Uri("https://example.com/assets/brand.png?x=1&y=2"),
+                    new Uri("https://cdn.example.com/apple.png"),
+                }
+            )
+        );
     }
 
-    private static HttpResponseMessage Image(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+    private static HttpResponseMessage Image(byte[] bytes) =>
+        new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
 
     private sealed class IconHandler(Func<Uri, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
-        public IconHandler(Func<Uri, HttpResponseMessage> respond) : this(uri => Task.FromResult(respond(uri))) { }
+        public IconHandler(Func<Uri, HttpResponseMessage> respond)
+            : this(uri => Task.FromResult(respond(uri))) { }
+
         internal ConcurrentQueue<Uri> Requests { get; } = new();
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Requests.Enqueue(request.RequestUri!);
             return respond(request.RequestUri!);

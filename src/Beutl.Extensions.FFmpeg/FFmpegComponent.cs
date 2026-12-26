@@ -18,16 +18,16 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
     private static readonly ILogger s_logger = Log.CreateLogger<FFmpegComponent>();
 
     private readonly string _homeDirectory;
+
     // Extensions look for the program and the libraries in it too, so its files stay where they are.
     private readonly string _directory;
+
     // What the builds for this machine are named. Null on macOS, where Homebrew has them.
     private readonly Regex? _builds;
     private readonly LoadLibraries _load;
 
     public FFmpegComponent()
-        : this(BeutlEnvironment.GetHomeDirectoryPath(), FFmpegBuilds.CurrentPattern, LoadInWorkerAsync)
-    {
-    }
+        : this(BeutlEnvironment.GetHomeDirectoryPath(), FFmpegBuilds.CurrentPattern, LoadInWorkerAsync) { }
 
     internal FFmpegComponent(string homeDirectory, Regex? builds, LoadLibraries load)
     {
@@ -39,7 +39,10 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
 
     // Has the shared worker or one of its own load the libraries, and gives their version as FFmpeg writes it and the folder they are in.
     // Fails with an FFmpegLibrariesNotFoundException when there are none.
-    internal delegate Task<(string? Version, string? Directory)> LoadLibraries(bool isShared, CancellationToken cancellationToken);
+    internal delegate Task<(string? Version, string? Directory)> LoadLibraries(
+        bool isShared,
+        CancellationToken cancellationToken
+    );
 
     public override string Id => ComponentId;
 
@@ -50,18 +53,20 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
     internal override string IconName => "VideoClip";
 
     // Homebrew installs it without a question. To install Homebrew takes the password of an administrator, so that waits for the user.
-    public override RuntimeComponentAutoInstall AutoInstall
-        => _builds is not null || Homebrew.FindExecutable() is not null
+    public override RuntimeComponentAutoInstall AutoInstall =>
+        _builds is not null || Homebrew.FindExecutable() is not null
             ? RuntimeComponentAutoInstall.AtStartup
             : RuntimeComponentAutoInstall.Never;
 
     public override RuntimeComponentRefresh Refresh => RuntimeComponentRefresh.Media;
 
-    public override RuntimeComponentFailure? FindObstacle()
-        => _builds is not null || OperatingSystem.IsMacOS()
+    public override RuntimeComponentFailure? FindObstacle() =>
+        _builds is not null || OperatingSystem.IsMacOS()
             ? null
             : new RuntimeComponentFailure(
-                RuntimeComponentFailureKind.Unsupported, "FFmpeg is not offered for this operating system and processor.");
+                RuntimeComponentFailureKind.Unsupported,
+                "FFmpeg is not offered for this operating system and processor."
+            );
 
     public override async Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
     {
@@ -79,27 +84,45 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
 
     internal RuntimeComponentInfo Describe(string? version, string? directory)
     {
-        string? number = version is not null && LeadingVersion().Match(version) is { Success: true } match ? match.Groups[1].Value : null;
+        string? number =
+            version is not null && LeadingVersion().Match(version) is { Success: true } match
+                ? match.Groups[1].Value
+                : null;
         return directory switch
         {
             null => new RuntimeComponentInfo(number, null, RuntimeComponentOrigin.External),
             _ when IsIn(directory, _directory) => new RuntimeComponentInfo(number, _directory),
-            _ when IsIn(directory, AppContext.BaseDirectory) => new RuntimeComponentInfo(number, null, RuntimeComponentOrigin.Bundled),
-            _ when OperatingSystem.IsMacOS() && Homebrew.Owns(directory)
-                => new RuntimeComponentInfo(number, directory, RuntimeComponentOrigin.PackageManager) { Provider = "Homebrew" },
+            _ when IsIn(directory, AppContext.BaseDirectory) => new RuntimeComponentInfo(
+                number,
+                null,
+                RuntimeComponentOrigin.Bundled
+            ),
+            _ when OperatingSystem.IsMacOS() && Homebrew.Owns(directory) => new RuntimeComponentInfo(
+                number,
+                directory,
+                RuntimeComponentOrigin.PackageManager
+            )
+            {
+                Provider = "Homebrew",
+            },
             _ => new RuntimeComponentInfo(number, directory, RuntimeComponentOrigin.External),
         };
     }
 
     public override async Task<RuntimeComponentRelease?> FindReleaseAsync(
-        RuntimeComponentInfo? installed, HttpClient httpClient, CancellationToken cancellationToken)
+        RuntimeComponentInfo? installed,
+        HttpClient httpClient,
+        CancellationToken cancellationToken
+    )
     {
         // Who installed the others updates them.
         if (installed is { Origin: not (RuntimeComponentOrigin.Beutl or RuntimeComponentOrigin.PackageManager) })
             return null;
         if (_builds is null)
         {
-            string? version = await Homebrew.FindVersionAsync(httpClient, HomebrewFormula, cancellationToken).ConfigureAwait(false);
+            string? version = await Homebrew
+                .FindVersionAsync(httpClient, HomebrewFormula, cancellationToken)
+                .ConfigureAwait(false);
             return new RuntimeComponentRelease(version, null, IsNewer(version, installed));
         }
 
@@ -108,8 +131,10 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
     }
 
     // The builds are made anew every day from the same version, so only another version is an update.
-    internal static bool IsNewer(string? version, RuntimeComponentInfo? installed)
-        => Version.TryParse(version, out Version? offered) && Version.TryParse(installed?.Version, out Version? current) && offered > current;
+    internal static bool IsNewer(string? version, RuntimeComponentInfo? installed) =>
+        Version.TryParse(version, out Version? offered)
+        && Version.TryParse(installed?.Version, out Version? current)
+        && offered > current;
 
     public override async Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
     {
@@ -119,13 +144,19 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
             {
                 await Homebrew.InstallAsync(context, HomebrewFormula, cancellationToken).ConfigureAwait(false);
                 context.Report(RuntimeComponentInstallStage.Finishing);
-                await FFmpegWorkerProcess.WhileDecodingStoppedAsync(() => VerifyAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+                await FFmpegWorkerProcess
+                    .WhileDecodingStoppedAsync(() => VerifyAsync(cancellationToken), cancellationToken)
+                    .ConfigureAwait(false);
             }
             else
             {
                 string prepared = await PrepareBuildAsync(context, _builds, cancellationToken).ConfigureAwait(false);
-                await FFmpegWorkerProcess.WhileDecodingStoppedAsync(
-                    () => MoveIntoPlaceAsync(context, prepared, cancellationToken), cancellationToken).ConfigureAwait(false);
+                await FFmpegWorkerProcess
+                    .WhileDecodingStoppedAsync(
+                        () => MoveIntoPlaceAsync(context, prepared, cancellationToken),
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
             }
         }
         catch
@@ -141,8 +172,12 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
 
     public override async Task UninstallAsync(CancellationToken cancellationToken)
     {
-        await FFmpegWorkerProcess.WhileDecodingStoppedAsync(
-            () => RuntimeComponentFiles.DeleteDirectoryAsync(_directory, cancellationToken), cancellationToken).ConfigureAwait(false);
+        await FFmpegWorkerProcess
+            .WhileDecodingStoppedAsync(
+                () => RuntimeComponentFiles.DeleteDirectoryAsync(_directory, cancellationToken),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         FFmpegWorkerCodecCache.Invalidate();
         await LookAgainAsync().ConfigureAwait(false);
     }
@@ -160,9 +195,15 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
         return Task.CompletedTask;
     }
 
-    private async Task<string> PrepareBuildAsync(RuntimeComponentInstallContext context, Regex builds, CancellationToken cancellationToken)
+    private async Task<string> PrepareBuildAsync(
+        RuntimeComponentInstallContext context,
+        Regex builds,
+        CancellationToken cancellationToken
+    )
     {
-        FFmpegBuild build = await FFmpegBuilds.FindAsync(context.HttpClient, builds, cancellationToken).ConfigureAwait(false);
+        FFmpegBuild build = await FFmpegBuilds
+            .FindAsync(context.HttpClient, builds, cancellationToken)
+            .ConfigureAwait(false);
         s_logger.LogInformation("Downloading {Build}", build.Name);
         string work = context.CreateWorkDirectory(_homeDirectory);
         string archive = Path.Combine(work, build.Name);
@@ -176,7 +217,11 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
         return prepared;
     }
 
-    private async Task MoveIntoPlaceAsync(RuntimeComponentInstallContext context, string prepared, CancellationToken cancellationToken)
+    private async Task MoveIntoPlaceAsync(
+        RuntimeComponentInstallContext context,
+        string prepared,
+        CancellationToken cancellationToken
+    )
     {
         // Another Beutl can have installed it meanwhile, and be using it by now.
         if (!context.IsReinstall && Directory.Exists(_directory))
@@ -192,7 +237,9 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
             }
         }
 
-        await context.MoveIntoPlaceAsync(prepared, _directory, () => VerifyAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        await context
+            .MoveIntoPlaceAsync(prepared, _directory, () => VerifyAsync(cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // Loads the libraries that are there now, while the shared workers are stopped.
@@ -210,7 +257,10 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
         }
     }
 
-    private static async Task<(string? Version, string? Directory)> LoadInWorkerAsync(bool isShared, CancellationToken cancellationToken)
+    private static async Task<(string? Version, string? Directory)> LoadInWorkerAsync(
+        bool isShared,
+        CancellationToken cancellationToken
+    )
     {
         if (isShared)
         {
@@ -243,7 +293,9 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
     {
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parent));
-        StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        StringComparison comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
         return path.Equals(root, comparison) || path.StartsWith(root + Path.DirectorySeparatorChar, comparison);
     }
 

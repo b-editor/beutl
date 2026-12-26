@@ -26,13 +26,14 @@ public class StringConverterTests
             new RelativeRectConverter(),
             "0%,0%,100%,100%",
             RelativeRect.Parse("0%,0%,100%,100%"),
-            typeof(double));
+            typeof(double)
+        );
         yield return new(new FontFamilyConverter(), "Arial", new FontFamily("Arial"), typeof(int));
     }
 
     // Any string is a font family name, so FontFamilyConverter has no invalid input.
-    public static IEnumerable<ConverterCase> ParsingConverters()
-        => Converters().Where(static c => c.Converter is not FontFamilyConverter);
+    public static IEnumerable<ConverterCase> ParsingConverters() =>
+        Converters().Where(static c => c.Converter is not FontFamilyConverter);
 
     [TestCaseSource(nameof(Converters))]
     public void CanConvertFrom_String_ReturnsTrue(ConverterCase c)

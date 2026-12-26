@@ -29,7 +29,9 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
     private bool _isField;
 
     public static readonly DirectProperty<PuppetPinItemEditor, Control?> ReorderHandleProperty =
-        AvaloniaProperty.RegisterDirect<PuppetPinItemEditor, Control?>(nameof(ReorderHandle), editor => editor.ReorderHandle);
+        AvaloniaProperty.RegisterDirect<PuppetPinItemEditor, Control?>(nameof(ReorderHandle), editor =>
+            editor.ReorderHandle
+        );
 
     public Control? ReorderHandle
     {
@@ -54,7 +56,8 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (this.IsAttachedToVisualTree()) Connect();
+        if (this.IsAttachedToVisualTree())
+            Connect();
     }
 
     private void Connect()
@@ -79,20 +82,24 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
         _presentedSubscriptions.Clear();
         ReorderHandle = null;
         Content = null;
-        if (position?.PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is not PuppetPin pin
+        if (
+            position?.PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is not PuppetPin pin
             || !PropertyEditorHost.TryCreateControl(position, PropertyEditorSurface.ListItem, out Control? control)
-            || control is not PropertyEditor editor)
+            || control is not PropertyEditor editor
+        )
             return;
 
         editor.DataContext = position;
         _isField = PropertiesEditorViewModel.SurfaceOf(model) == PropertyEditorSurface.Field;
-        if (!_isField) editor.MenuContent = new PropertyEditorMenu { DataContext = position, EditComponentsInFlyout = true };
+        if (!_isField)
+            editor.MenuContent = new PropertyEditorMenu { DataContext = position, EditComponentsInFlyout = true };
 
         var row = new PropertyLinkRow(
             editor,
             position,
             position.GetService<IPropertyLinkSelection>(),
-            PropertyEditorSurface.ListItem);
+            PropertyEditorSurface.ListItem
+        );
         EventHandler presentedChanged = (_, _) => AttachPresented(row.PresentedControl, model, pin);
         row.PresentedControlChanged += presentedChanged;
         Disposable.Create(() => row.PresentedControlChanged -= presentedChanged).DisposeWith(_rowSubscriptions);
@@ -111,9 +118,12 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
 
         if (presented is PropertyEditor editor)
         {
-            if (_isField) ShowAsField(editor);
-            editor.GetObservable(PropertyEditor.ReorderHandleProperty)
-                .Subscribe(handle => ReorderHandle = handle).DisposeWith(_presentedSubscriptions);
+            if (_isField)
+                ShowAsField(editor);
+            editor
+                .GetObservable(PropertyEditor.ReorderHandleProperty)
+                .Subscribe(handle => ReorderHandle = handle)
+                .DisposeWith(_presentedSubscriptions);
         }
         else
         {
@@ -136,7 +146,9 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
 
         var item = model.PropertyAdapter as IListItemAccessor;
         Puppet? effect = pin.FindHierarchicalParent<Puppet>();
-        IPreviewPuppetPinEditor? preview = model.EditsSeveralElements ? null : model.GetService<IPreviewPuppetPinEditor>();
+        IPreviewPuppetPinEditor? preview = model.EditsSeveralElements
+            ? null
+            : model.GetService<IPreviewPuppetPinEditor>();
         presented.Classes.Set("numbered-list-item", true);
         UpdateNumber();
 
@@ -148,28 +160,40 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
         }
         if (preview is not null && effect is not null)
         {
-            preview.SelectedPin.Subscribe(selected => presented.Classes.Set("selected", ReferenceEquals(pin, selected)))
+            preview
+                .SelectedPin.Subscribe(selected => presented.Classes.Set("selected", ReferenceEquals(pin, selected)))
                 .DisposeWith(_presentedSubscriptions);
             presented.AddHandler(PointerPressedEvent, SelectOnPress, RoutingStrategies.Tunnel);
-            Disposable.Create(() => presented.RemoveHandler(PointerPressedEvent, SelectOnPress)).DisposeWith(_presentedSubscriptions);
-            presented.GetObservable(IsKeyboardFocusWithinProperty).Skip(1).Where(focused => focused)
-                .Subscribe(_ => preview.SelectPin(effect, pin)).DisposeWith(_presentedSubscriptions);
+            Disposable
+                .Create(() => presented.RemoveHandler(PointerPressedEvent, SelectOnPress))
+                .DisposeWith(_presentedSubscriptions);
+            presented
+                .GetObservable(IsKeyboardFocusWithinProperty)
+                .Skip(1)
+                .Where(focused => focused)
+                .Subscribe(_ => preview.SelectPin(effect, pin))
+                .DisposeWith(_presentedSubscriptions);
         }
-        Disposable.Create(() =>
-        {
-            presented.Classes.Set("numbered-list-item", false);
-            presented.Classes.Set("selected", false);
-            if (presented is IListItemEditorHeader headerOwner)
+        Disposable
+            .Create(() =>
             {
-                headerOwner.Header = null;
-            }
-        }).DisposeWith(_presentedSubscriptions);
+                presented.Classes.Set("numbered-list-item", false);
+                presented.Classes.Set("selected", false);
+                if (presented is IListItemEditorHeader headerOwner)
+                {
+                    headerOwner.Header = null;
+                }
+            })
+            .DisposeWith(_presentedSubscriptions);
 
         void UpdateNumber()
         {
             int index = item?.Index ?? -1;
             string header = index < 0 ? GraphicsStrings.Puppet_Pin : (index + 1).ToString(CultureInfo.CurrentCulture);
-            AutomationProperties.SetName(presented, index < 0 ? GraphicsStrings.Puppet_Pin : $"{GraphicsStrings.Puppet_Pin} {index + 1}");
+            AutomationProperties.SetName(
+                presented,
+                index < 0 ? GraphicsStrings.Puppet_Pin : $"{GraphicsStrings.Puppet_Pin} {index + 1}"
+            );
             if (presented is PropertyEditor shownEditor)
             {
                 shownEditor.Header = header;
@@ -190,12 +214,20 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
     // Also the editor of the property that the pin's position is linked to, which takes the place of its own.
     private static void ShowAsField(PropertyEditor editor)
     {
-        if (editor.EditorStyle == PropertyEditorStyle.Field) return;
+        if (editor.EditorStyle == PropertyEditorStyle.Field)
+            return;
 
         editor.EditorStyle = PropertyEditorStyle.Field;
-        if (editor.DataContext is not PropertyEditorViewModel viewModel) return;
+        if (editor.DataContext is not PropertyEditorViewModel viewModel)
+            return;
 
-        var menu = new PropertyEditorMenu { DataContext = viewModel, EditComponentsInFlyout = true, IsField = true, ShowsAtRest = true };
+        var menu = new PropertyEditorMenu
+        {
+            DataContext = viewModel,
+            EditComponentsInFlyout = true,
+            IsField = true,
+            ShowsAtRest = true,
+        };
         editor.MenuContent = menu;
         menu.OpenFrom(editor);
         PropertyEditorControls.ShowMovement(editor, viewModel);

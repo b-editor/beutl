@@ -112,7 +112,8 @@ public sealed partial class Model3D : Group3D
 
     internal void SynchronizeSourceGeometry()
     {
-        if (Source.Value is not { } source) return;
+        if (Source.Value is not { } source)
+            return;
         var groups = new List<Group3D>();
         var meshEntries = new List<(MeshObject3D Child, Group3D Owner)>();
         CollectDescendants(this, groups, meshEntries);
@@ -154,10 +155,16 @@ public sealed partial class Model3D : Group3D
     // Older versions laid FBX and 3DS files with Z as the up axis down. Their parts stay so, because the user may have
     // turned the model back up.
     private static ImmutableArray<Vertex3D> KeepLaidDown(
-        ModelSource source, ImmutableArray<Vertex3D> saved, ImmutableArray<Vertex3D> vertices)
+        ModelSource source,
+        ImmutableArray<Vertex3D> saved,
+        ImmutableArray<Vertex3D> vertices
+    )
     {
-        if (saved.Length != vertices.Length || !source.HasUri
-            || Path.GetExtension(source.Uri.LocalPath).ToLowerInvariant() is not (".fbx" or ".3ds"))
+        if (
+            saved.Length != vertices.Length
+            || !source.HasUri
+            || Path.GetExtension(source.Uri.LocalPath).ToLowerInvariant() is not (".fbx" or ".3ds")
+        )
             return vertices;
 
         ImmutableArray<Vertex3D> laidDown =
@@ -166,10 +173,15 @@ public sealed partial class Model3D : Group3D
                 LayDown(vertex.Position),
                 LayDown(vertex.Normal),
                 vertex.TexCoord,
-                new Vector4(LayDown(vertex.Tangent.AsVector3()), vertex.Tangent.W))),
+                new Vector4(LayDown(vertex.Tangent.AsVector3()), vertex.Tangent.W)
+            )),
         ];
-        return saved.Zip(laidDown).All(pair => Vector3.Distance(pair.First.Position, pair.Second.Position)
-                <= 1e-4f * MathF.Max(1f, pair.Second.Position.Length()))
+        return saved
+            .Zip(laidDown)
+            .All(pair =>
+                Vector3.Distance(pair.First.Position, pair.Second.Position)
+                <= 1e-4f * MathF.Max(1f, pair.Second.Position.Length())
+            )
             ? laidDown
             : vertices;
 
@@ -177,8 +189,8 @@ public sealed partial class Model3D : Group3D
     }
 
     // The index of the file's mesh that the child shows, or -1 when it was not imported.
-    private static int Origin(MeshObject3D child)
-        => child.Mesh.Value is ModelMesh mesh && mesh.SourceChildId == child.Id.Value ? mesh.SourceMeshIndex : -1;
+    private static int Origin(MeshObject3D child) =>
+        child.Mesh.Value is ModelMesh mesh && mesh.SourceChildId == child.Id.Value ? mesh.SourceMeshIndex : -1;
 
     // The child for each mesh of the file, or null where there is none.
     private MeshObject3D?[] MatchMeshes(ModelSource source, MeshObject3D[] imported)
@@ -213,8 +225,13 @@ public sealed partial class Model3D : Group3D
             {
                 // A node with another name is the same one when it kept its shape. Another shape would not fit into
                 // the place of this child.
-                index = Enumerable.Range(0, matches.Length).Prepend(index)
-                    .FirstOrDefault(i => i < matches.Length && matches[i] == null && HasShape(child, source, i), matches.Length);
+                index = Enumerable
+                    .Range(0, matches.Length)
+                    .Prepend(index)
+                    .FirstOrDefault(
+                        i => i < matches.Length && matches[i] == null && HasShape(child, source, i),
+                        matches.Length
+                    );
             }
 
             if (index < matches.Length)
@@ -229,9 +246,12 @@ public sealed partial class Model3D : Group3D
         {
             var mesh = (ModelMesh)child.Mesh.Value!;
             MeshData data = source.GetLocalMeshData(index);
-            if (data.Vertices.Length != mesh.Vertices.Value.Length) return false;
-            if (!mesh.IsLocal) data = source.GetMeshData(index);
-            return data.Vertices.Select(vertex => vertex.Position)
+            if (data.Vertices.Length != mesh.Vertices.Value.Length)
+                return false;
+            if (!mesh.IsLocal)
+                data = source.GetMeshData(index);
+            return data
+                .Vertices.Select(vertex => vertex.Position)
                 .SequenceEqual(mesh.Vertices.Value.Select(vertex => vertex.Position));
         }
     }
@@ -242,20 +262,28 @@ public sealed partial class Model3D : Group3D
         var meshEntries = new List<(MeshObject3D Child, Group3D Owner)>();
         CollectDescendants(this, groups, meshEntries);
         var groupStates = groups.Select(group => (Group: group, Children: group.Children.ToArray())).ToArray();
-        var meshes = meshEntries.Select(entry => entry.Child).Select(child =>
-            (Child: child, Mesh: child.Mesh.Value,
-                Vertices: (child.Mesh.Value as ModelMesh)?.Vertices.Value,
-                Indices: (child.Mesh.Value as ModelMesh)?.Indices.Value,
-                Origin: (child.Mesh.Value as ModelMesh)?.SourceChildId,
-                Index: (child.Mesh.Value as ModelMesh)?.SourceMeshIndex,
-                Node: (child.Mesh.Value as ModelMesh)?.SourceNode,
-                Local: (child.Mesh.Value as ModelMesh)?.IsLocal ?? false)).ToArray();
+        var meshes = meshEntries
+            .Select(entry => entry.Child)
+            .Select(child =>
+                (
+                    Child: child,
+                    Mesh: child.Mesh.Value,
+                    Vertices: (child.Mesh.Value as ModelMesh)?.Vertices.Value,
+                    Indices: (child.Mesh.Value as ModelMesh)?.Indices.Value,
+                    Origin: (child.Mesh.Value as ModelMesh)?.SourceChildId,
+                    Index: (child.Mesh.Value as ModelMesh)?.SourceMeshIndex,
+                    Node: (child.Mesh.Value as ModelMesh)?.SourceNode,
+                    Local: (child.Mesh.Value as ModelMesh)?.IsLocal ?? false
+                )
+            )
+            .ToArray();
         return () =>
         {
             foreach (var (group, children) in groupStates)
             {
                 group.Children.Clear();
-                foreach (var child in children) group.Children.Add(child);
+                foreach (var child in children)
+                    group.Children.Add(child);
             }
             foreach (var state in meshes)
             {
@@ -274,7 +302,10 @@ public sealed partial class Model3D : Group3D
     }
 
     private static void CollectDescendants(
-        Group3D group, List<Group3D> groups, List<(MeshObject3D Child, Group3D Owner)> meshes)
+        Group3D group,
+        List<Group3D> groups,
+        List<(MeshObject3D Child, Group3D Owner)> meshes
+    )
     {
         groups.Add(group);
         foreach (Object3D child in group.Children)
@@ -363,19 +394,15 @@ public sealed partial class Model3D : Group3D
         return group;
     }
 
-    private static string? GroupName(ModelSource source, ModelNode node)
-        => node.Name ?? (node.MeshIndices.Length == 1 ? MeshName(source, node.MeshIndices[0]) : null);
+    private static string? GroupName(ModelSource source, ModelNode node) =>
+        node.Name ?? (node.MeshIndices.Length == 1 ? MeshName(source, node.MeshIndices[0]) : null);
 
-    private static bool HasNoEffect(ModelNode node)
-        => node.Name == null && IsIdentity(node) && !IsAnimated(node);
+    private static bool HasNoEffect(ModelNode node) => node.Name == null && IsIdentity(node) && !IsAnimated(node);
 
-    private static bool IsAnimated(ModelNode node)
-        => node.Animations.Any(animation => animation != null);
+    private static bool IsAnimated(ModelNode node) => node.Animations.Any(animation => animation != null);
 
-    private static bool IsIdentity(ModelNode node)
-        => node.Position == Vector3.Zero
-            && node.Rotation == Vector3.Zero
-            && node.Scale == Vector3.One;
+    private static bool IsIdentity(ModelNode node) =>
+        node.Position == Vector3.Zero && node.Rotation == Vector3.Zero && node.Scale == Vector3.One;
 
     private static MeshObject3D CreateMeshObject(ModelSource source, int meshIndex)
     {
@@ -408,14 +435,11 @@ public sealed partial class Model3D : Group3D
             obj.Name.Value = name;
     }
 
-    private static string? MeshName(ModelSource source, int meshIndex)
-        => ModelSource.CleanMeshName(
-            source.GetLocalMeshData(meshIndex).Name, source.HasUri ? source.Uri.LocalPath : null);
+    private static string? MeshName(ModelSource source, int meshIndex) =>
+        ModelSource.CleanMeshName(source.GetLocalMeshData(meshIndex).Name, source.HasUri ? source.Uri.LocalPath : null);
 
-    private static bool IsIdentity(Object3D obj)
-        => obj.Position.Value == Vector3.Zero
-            && obj.Rotation.Value == Vector3.Zero
-            && obj.Scale.Value == Vector3.One;
+    private static bool IsIdentity(Object3D obj) =>
+        obj.Position.Value == Vector3.Zero && obj.Rotation.Value == Vector3.Zero && obj.Scale.Value == Vector3.One;
 
     private static Material3D CreateMaterial(MaterialData materialData)
     {

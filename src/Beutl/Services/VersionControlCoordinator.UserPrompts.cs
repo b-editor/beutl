@@ -21,28 +21,24 @@ internal partial class VersionControlCoordinator
         }
     }
 
-    private Task<bool> ShowSwitchBranchConfirmationAsync(
-        string branchName,
-        CancellationToken cancellationToken)
+    private Task<bool> ShowSwitchBranchConfirmationAsync(string branchName, CancellationToken cancellationToken)
     {
         return _prompts.ShowConfirmationAsync(
             Strings.VersionControl_SwitchBranch,
-            CreateSwitchBranchConfirmation(
-                branchName,
-                CurrentService?.Repository?.IsNestedInForeignRepo == true),
-            cancellationToken);
+            CreateSwitchBranchConfirmation(branchName, CurrentService?.Repository?.IsNestedInForeignRepo == true),
+            cancellationToken
+        );
     }
 
     // A branch switch is repository-wide by design, so a project sharing someone else's repository
     // has to be told that the decision reaches past its own directory before it is taken.
-    internal static string CreateSwitchBranchConfirmation(
-        string branchName,
-        bool isNestedInForeignRepo)
+    internal static string CreateSwitchBranchConfirmation(string branchName, bool isNestedInForeignRepo)
     {
         string confirmation = string.Format(
             CultureInfo.CurrentCulture,
             Strings.VersionControl_SwitchBranchConfirmation,
-            branchName);
+            branchName
+        );
         return isNestedInForeignRepo
             ? $"{confirmation}\n\n{Strings.VersionControl_SwitchBranchEnclosingRepositoryNotice}"
             : confirmation;
@@ -50,35 +46,43 @@ internal partial class VersionControlCoordinator
 
     private async Task<bool> ShowAdoptExistingRepositoryConfirmationAsync(
         RepositoryInfo repository,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken, _lifetimeCancellation.Token);
+            cancellationToken,
+            _lifetimeCancellation.Token
+        );
         CancellationToken token = cancellation.Token;
         var request = new RepositoryAdoptionRequest(repository);
         using CancellationTokenRegistration registration = token.Register(() => request.Cancel(token));
         VersionControlTabViewModel? presentedTab = null;
         // A selection change is still being applied when it notifies, so the tab is shown once it has.
-        using IDisposable selection = _editorService.SelectedTabItem.Subscribe(
-            _ => _dispatcher.Post(ShowConfirmationTab, DispatcherPriority.Normal));
+        using IDisposable selection = _editorService.SelectedTabItem.Subscribe(_ =>
+            _dispatcher.Post(ShowConfirmationTab, DispatcherPriority.Normal)
+        );
         try
         {
             // Asked from a later dispatcher job, so the editors of a project that is just opening exist.
-            await _dispatcher.InvokeAsync(() =>
-            {
-                token.ThrowIfCancellationRequested();
-                if (_close is not null)
+            await _dispatcher.InvokeAsync(
+                () =>
                 {
-                    request.Respond(false);
-                    return;
-                }
+                    token.ThrowIfCancellationRequested();
+                    if (_close is not null)
+                    {
+                        request.Respond(false);
+                        return;
+                    }
 
-                RepositoryAdoptionRequest? previous = _pendingRepositoryAdoption;
-                _pendingRepositoryAdoption = request;
-                previous?.Respond(false);
-                RepositoryAdoptionChanged?.Invoke(this, EventArgs.Empty);
-                ShowConfirmationTab();
-            }, DispatcherPriority.Normal, token);
+                    RepositoryAdoptionRequest? previous = _pendingRepositoryAdoption;
+                    _pendingRepositoryAdoption = request;
+                    previous?.Respond(false);
+                    RepositoryAdoptionChanged?.Invoke(this, EventArgs.Empty);
+                    ShowConfirmationTab();
+                },
+                DispatcherPriority.Normal,
+                token
+            );
             return await request.Completion;
         }
         finally
@@ -95,26 +99,35 @@ internal partial class VersionControlCoordinator
 
         void ShowConfirmationTab()
         {
-            if (request.Completion.IsCompleted || token.IsCancellationRequested
-                || !ReferenceEquals(PendingRepositoryAdoption, request))
+            if (
+                request.Completion.IsCompleted
+                || token.IsCancellationRequested
+                || !ReferenceEquals(PendingRepositoryAdoption, request)
+            )
             {
                 return;
             }
 
             // The question waits while the project is in the background, or its tabs are being put aside for a switch,
             // and is shown once restoring them selects a tab again.
-            if (TrackedProject is { } tracked
-                && (!ReferenceEquals(_projectService.CurrentProject.Value, tracked)
-                    || _editorService.HasInactiveTabs(tracked)))
+            if (
+                TrackedProject is { } tracked
+                && (
+                    !ReferenceEquals(_projectService.CurrentProject.Value, tracked)
+                    || _editorService.HasInactiveTabs(tracked)
+                )
+            )
             {
                 return;
             }
 
-            if (TrackedProject is not { } project
+            if (
+                TrackedProject is not { } project
                 || _editorService.SelectedTabItem.Value is not { } selected
                 || !_editorService.TabItems.Contains(selected)
                 || selected.Context.Value is not EditViewModel editor
-                || !project.Items.Contains(editor.Scene))
+                || !project.Items.Contains(editor.Scene)
+            )
             {
                 request.Respond(false);
                 return;
@@ -148,8 +161,6 @@ internal partial class VersionControlCoordinator
     {
         return _dispatcher.CheckAccess()
             ? RequestIdentityAsync(cancellationToken)
-            : _dispatcher.InvokeAsync(
-                () => RequestIdentityAsync(cancellationToken),
-                DispatcherPriority.Normal);
+            : _dispatcher.InvokeAsync(() => RequestIdentityAsync(cancellationToken), DispatcherPriority.Normal);
     }
 }

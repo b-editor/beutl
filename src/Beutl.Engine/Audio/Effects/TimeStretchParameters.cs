@@ -9,8 +9,8 @@ internal static class TimeStretchParameters
     public const float MaxSpeed = 400f;
     public const float DefaultSpeed = 100f;
 
-    public static float Normalize(float speed)
-        => float.IsNaN(speed) ? DefaultSpeed : Math.Clamp(speed, MinSpeed, MaxSpeed);
+    public static float Normalize(float speed) =>
+        float.IsNaN(speed) ? DefaultSpeed : Math.Clamp(speed, MinSpeed, MaxSpeed);
 
     public static double GetMinimumSpeedFactor(IProperty<float> speed)
     {
@@ -21,8 +21,12 @@ internal static class TimeStretchParameters
         if (speed.GetKeyFrameAnimation() is not { } animation)
             return Normalize(speed.Value) / 100d;
 
-        if (animation.TryGetOutputRange(out float minimum, out float maximum)
-            && float.IsFinite(minimum) && float.IsFinite(maximum) && minimum <= maximum)
+        if (
+            animation.TryGetOutputRange(out float minimum, out float maximum)
+            && float.IsFinite(minimum)
+            && float.IsFinite(maximum)
+            && minimum <= maximum
+        )
         {
             return Normalize(minimum) / 100d;
         }

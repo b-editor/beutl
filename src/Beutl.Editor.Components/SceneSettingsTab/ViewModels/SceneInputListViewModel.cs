@@ -31,7 +31,10 @@ internal sealed class SceneInputListViewModel : IDisposable
     // Starts making inputs of the properties clicked, or ends it while it is on.
     public void TogglePicking()
     {
-        if (_editorContext.GetService<IPropertyLinkSelection>() is { Picker: SceneInputPicker { CreatesInputs: true } } selection)
+        if (
+            _editorContext.GetService<IPropertyLinkSelection>() is
+            { Picker: SceneInputPicker { CreatesInputs: true } } selection
+        )
             selection.FinishLinkSelection();
         else
             SceneInputPicker.Start(_editorContext, _scene, input: null);
@@ -41,7 +44,8 @@ internal sealed class SceneInputListViewModel : IDisposable
 
     public void Move(int oldIndex, int newIndex)
     {
-        if (oldIndex == newIndex) return;
+        if (oldIndex == newIndex)
+            return;
 
         _scene.Inputs.Move(oldIndex, newIndex);
         _editorContext.GetService<HistoryManager>()?.Commit(CommandNames.MoveSceneInput);
@@ -55,7 +59,8 @@ internal sealed class SceneInputListViewModel : IDisposable
         for (int i = Items.Count - 1; i >= 0; i--)
         {
             SceneInputItemViewModel item = Items[i];
-            if (_scene.Inputs.Contains(item.Input)) continue;
+            if (_scene.Inputs.Contains(item.Input))
+                continue;
 
             Items.RemoveAt(i);
             item.Dispose();

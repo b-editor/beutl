@@ -6,7 +6,14 @@ namespace Beutl.Editor.Components.CurvesTab.Services;
 
 // A color read from a frame in the terms the Curves effect reads it: the linear working color encoded as sRGB, and the
 // hue, saturation and value its shader computes from that. Red, Green and Blue are the encoded values.
-internal readonly record struct CurveColorSample(float Red, float Green, float Blue, float Hue, float Saturation, float Value)
+internal readonly record struct CurveColorSample(
+    float Red,
+    float Green,
+    float Blue,
+    float Hue,
+    float Saturation,
+    float Value
+)
 {
     // Less coverage than this is no color to pick: the effect leaves such pixels as they are.
     private const float MinAlpha = 1f / 255;
@@ -15,15 +22,24 @@ internal readonly record struct CurveColorSample(float Red, float Green, float B
     // as the renderer blends, premultiplied in linear light, so a pixel counts by its coverage.
     public static CurveColorSample? Read(Bitmap frame, int x, int y, int radius = 1)
     {
-        if (frame.ColorType != BitmapColorType.RgbaF16
+        if (
+            frame.ColorType != BitmapColorType.RgbaF16
             || frame.AlphaType != BitmapAlphaType.Premul
-            || frame.ColorSpace != BitmapColorSpace.LinearSrgb)
+            || frame.ColorSpace != BitmapColorSpace.LinearSrgb
+        )
         {
-            using Bitmap converted = frame.Convert(BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+            using Bitmap converted = frame.Convert(
+                BitmapColorType.RgbaF16,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.LinearSrgb
+            );
             return Read(converted, x, y, radius);
         }
 
-        float red = 0, green = 0, blue = 0, alpha = 0;
+        float red = 0,
+            green = 0,
+            blue = 0,
+            alpha = 0;
         int count = 0;
         for (int row = Math.Max(0, y - radius); row <= Math.Min(frame.Height - 1, y + radius); row++)
         {
@@ -71,11 +87,9 @@ internal readonly record struct CurveColorSample(float Red, float Green, float B
         return hue - MathF.Floor(hue);
     }
 
-    public Color ToColor()
-        => Color.FromArgb(255, ToByte(Red), ToByte(Green), ToByte(Blue));
+    public Color ToColor() => Color.FromArgb(255, ToByte(Red), ToByte(Green), ToByte(Blue));
 
     private static byte ToByte(float value) => (byte)Math.Clamp(MathF.Round(value * 255), 0, 255);
 
-    private static float Encode(float c)
-        => c >= 0.0031308f ? 1.055f * MathF.Pow(c, 1 / 2.4f) - 0.055f : c * 12.92f;
+    private static float Encode(float c) => c >= 0.0031308f ? 1.055f * MathF.Pow(c, 1 / 2.4f) - 0.055f : c * 12.92f;
 }

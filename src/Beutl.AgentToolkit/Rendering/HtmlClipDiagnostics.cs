@@ -13,10 +13,8 @@ internal static partial class HtmlClipDiagnostics
     internal const int MaxPageTextLength = 600;
 
     // That CEF was downloaded while this render waited for it (by the page it drew in the headless host, or before it drew in the editor), said once; null when it was not.
-    public static string? TakeInstallNote(DecoderRegistry? decoders)
-        => decoders?.HtmlPages is CefHtmlPageProvider { InstallPolicy: { } policy }
-            ? policy.TakeInstallSummary()
-            : null;
+    public static string? TakeInstallNote(DecoderRegistry? decoders) =>
+        decoders?.HtmlPages is CefHtmlPageProvider { InstallPolicy: { } policy } ? policy.TakeInstallSummary() : null;
 
     // Forgets what the HTML clips of a scene reported before, which a render does before its first frame. A clip that is drawn says
     // why it could not draw its page, or what its page reported, but a clip that is not drawn (it is disabled, or the render is outside
@@ -109,8 +107,10 @@ internal static partial class HtmlClipDiagnostics
 
     // The file the clip draws, which is what tells pages apart for whoever has the scene: the same file is one page, whatever size or
     // clips of it are drawn.
-    private static string DescribePage(HtmlClip clip)
-        => clip.Source.Value is { HasUri: true } source
-            ? source.Uri.IsFile ? source.Uri.LocalPath : source.Uri.ToString()
+    private static string DescribePage(HtmlClip clip) =>
+        clip.Source.Value is { HasUri: true } source
+            ? source.Uri.IsFile
+                ? source.Uri.LocalPath
+                : source.Uri.ToString()
             : "(no file)";
 }

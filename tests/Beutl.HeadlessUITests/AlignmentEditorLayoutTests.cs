@@ -34,20 +34,27 @@ public class AlignmentEditorLayoutTests
         vm.Accept(ServiceVisitor.For(history.History));
         Assert.That(control, Is.TypeOf<TextAlignmentEditor>());
         var editor = (TextAlignmentEditor)control;
-        var window = new Window { Content = control, Width = 400, Height = 180 };
+        var window = new Window
+        {
+            Content = control,
+            Width = 400,
+            Height = 180,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             RadioButton[] buttons = editor.GetVisualDescendants().OfType<RadioButton>().ToArray();
             Assert.That(buttons, Has.Length.EqualTo(3));
-            Assert.That(buttons.Select(button => ((FluentIcon)button.Content!).Icon), Is.EqualTo(new[]
-            {
-                Icon.TextAlignLeft, Icon.TextAlignCenter, Icon.TextAlignRight,
-            }));
+            Assert.That(
+                buttons.Select(button => ((FluentIcon)button.Content!).Icon),
+                Is.EqualTo(new[] { Icon.TextAlignLeft, Icon.TextAlignCenter, Icon.TextAlignRight })
+            );
             string[] labels =
             {
-                GraphicsStrings.TextAlignment_Left, GraphicsStrings.TextAlignment_Center, GraphicsStrings.TextAlignment_Right,
+                GraphicsStrings.TextAlignment_Left,
+                GraphicsStrings.TextAlignment_Center,
+                GraphicsStrings.TextAlignment_Right,
             };
             Assert.That(buttons.Select(ToolTip.GetTip), Is.EqualTo(labels));
             Assert.That(buttons.Select(AutomationProperties.GetName), Is.EqualTo(labels));
@@ -56,7 +63,9 @@ public class AlignmentEditorLayoutTests
             foreach (int index in new[] { 1, 2, 0 })
             {
                 RadioButton button = buttons[index];
-                Point point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+                Point point = button
+                    .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!
+                    .Value;
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
                 HeadlessTestHelpers.Render();
@@ -72,7 +81,10 @@ public class AlignmentEditorLayoutTests
             Assert.That(editor.Value, Is.EqualTo(TextAlignment.End));
             Assert.That(buttons[2].IsChecked, Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -84,7 +96,10 @@ public class AlignmentEditorLayoutTests
     [TestCase(400, 3)]
     [TestCase(760, 0)]
     [TestCase(760, 3)]
-    public void Alignment_buttons_keep_compact_and_right_aligned_layouts_and_share_the_wide_input_edge(int width, int keyFrames)
+    public void Alignment_buttons_keep_compact_and_right_aligned_layouts_and_share_the_wide_input_edge(
+        int width,
+        int keyFrames
+    )
     {
         var number = new NumberEditor<float> { Header = "Opacity", Value = 75 };
         var x = new AlignmentXEditor { Header = "Alignment X", Value = AlignmentX.Center };
@@ -97,22 +112,38 @@ public class AlignmentEditorLayoutTests
             editor.KeyFrameCount = keyFrames;
             editor.MenuContent = new Border { Width = 24, Height = 24 };
         }
-        var window = new Window { Content = scope, Width = width, Height = 400 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = width,
+            Height = 400,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            double inputX = number.GetVisualDescendants().OfType<TextBox>().Single().TranslatePoint(default, scope)!.Value.X;
+            double inputX = number
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .Single()
+                .TranslatePoint(default, scope)!
+                .Value.X;
             foreach (PropertyEditor editor in new PropertyEditor[] { x, y, text })
             {
                 RadioButton[] buttons = editor.GetVisualDescendants().OfType<RadioButton>().ToArray();
                 Assert.That(buttons, Has.Length.EqualTo(3));
-                var header = editor.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Name == "PART_HeaderTextBlock");
+                var header = editor
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Single(c => c.Name == "PART_HeaderTextBlock");
                 double firstX = buttons[0].TranslatePoint(default, scope)!.Value.X;
                 double firstY = buttons[0].TranslatePoint(default, scope)!.Value.Y;
                 if (width <= 224)
                 {
-                    Assert.That(firstY, Is.GreaterThanOrEqualTo(header.TranslatePoint(default, scope)!.Value.Y + header.Bounds.Height));
+                    Assert.That(
+                        firstY,
+                        Is.GreaterThanOrEqualTo(header.TranslatePoint(default, scope)!.Value.Y + header.Bounds.Height)
+                    );
                 }
                 else if (width >= 640)
                 {
@@ -120,11 +151,18 @@ public class AlignmentEditorLayoutTests
                 }
                 else
                 {
-                    var panel = editor.GetVisualDescendants().OfType<StackPanel>().Single(c => c.Name == "PART_AlignmentButtons");
+                    var panel = editor
+                        .GetVisualDescendants()
+                        .OfType<StackPanel>()
+                        .Single(c => c.Name == "PART_AlignmentButtons");
                     Assert.That(panel.HorizontalAlignment, Is.EqualTo(Avalonia.Layout.HorizontalAlignment.Right));
-                    Control next = keyFrames > 0
-                        ? editor.GetVisualDescendants().OfType<Button>().Single(c => c.Name == "PART_LeftButton")
-                        : editor.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "PART_MenuContentPresenter");
+                    Control next =
+                        keyFrames > 0
+                            ? editor.GetVisualDescendants().OfType<Button>().Single(c => c.Name == "PART_LeftButton")
+                            : editor
+                                .GetVisualDescendants()
+                                .OfType<Control>()
+                                .Single(c => c.Name == "PART_MenuContentPresenter");
                     double lastRight = buttons[^1].TranslatePoint(default, scope)!.Value.X + buttons[^1].Bounds.Width;
                     Assert.That(lastRight, Is.EqualTo(next.TranslatePoint(default, scope)!.Value.X - 4).Within(1));
                 }
@@ -136,8 +174,12 @@ public class AlignmentEditorLayoutTests
                     Assert.That(button.Bounds.Width, Is.GreaterThanOrEqualTo(26));
                     previousRight = left + button.Bounds.Width;
                 }
-                foreach (Button arrow in editor.GetVisualDescendants().OfType<Button>()
-                             .Where(b => b.IsEffectivelyVisible && b.Name is "PART_LeftButton" or "PART_RightButton"))
+                foreach (
+                    Button arrow in editor
+                        .GetVisualDescendants()
+                        .OfType<Button>()
+                        .Where(b => b.IsEffectivelyVisible && b.Name is "PART_LeftButton" or "PART_RightButton")
+                )
                 {
                     Point position = arrow.TranslatePoint(default, scope)!.Value;
                     if (width <= 224)
@@ -147,7 +189,10 @@ public class AlignmentEditorLayoutTests
                 }
 
                 RadioButton last = buttons[2];
-                Point point = last.TranslatePoint(new Point(last.Bounds.Width / 2, last.Bounds.Height / 2), window)!.Value;
+                Point point = last.TranslatePoint(
+                    new Point(last.Bounds.Width / 2, last.Bounds.Height / 2),
+                    window
+                )!.Value;
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
                 HeadlessTestHelpers.Render();
@@ -158,6 +203,9 @@ public class AlignmentEditorLayoutTests
             Assert.That(y.Value, Is.EqualTo(AlignmentY.Bottom));
             Assert.That(text.Value, Is.EqualTo(TextAlignment.End));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 }

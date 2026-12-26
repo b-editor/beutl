@@ -38,8 +38,5 @@ internal static class NestedRenderTargetBindingScope
         return false;
     }
 
-    private sealed record Scope(
-        object Identity,
-        NestedRenderTargetBinding Binding,
-        Scope? Parent);
+    private sealed record Scope(object Identity, NestedRenderTargetBinding Binding, Scope? Parent);
 }

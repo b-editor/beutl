@@ -17,8 +17,10 @@ public sealed class RecentProjectItem : IDisposable
     private const int MaxThumbnailDimension = 1024;
     private const long MaxThumbnailPixels = 1024L * 1024L;
     private readonly CancellationTokenSource _disposal = new();
+
     // The width the picture is decoded to, or null to keep its own size.
     private readonly int? _thumbnailDecodeWidth;
+
     // Counts the reads, so a read that a newer one overtook does not show what it found.
     private int _loadVersion;
 
@@ -42,7 +44,8 @@ public sealed class RecentProjectItem : IDisposable
         string name,
         DateTimeOffset updatedAt,
         DateTimeOffset? thumbnailUpdatedAt = null,
-        int? thumbnailDecodeWidth = null)
+        int? thumbnailDecodeWidth = null
+    )
     {
         _thumbnailDecodeWidth = thumbnailDecodeWidth;
         FullName = string.Empty;
@@ -98,8 +101,9 @@ public sealed class RecentProjectItem : IDisposable
     {
         CancellationToken token = _disposal.Token;
         int version = ++_loadVersion;
-        ((Bitmap? Thumbnail, DateTime? LastEdited) read, string canonical) = await Task.Run(
-            () => (Read(FullName, _thumbnailDecodeWidth), ProjectSession.Canonicalize(FullName)));
+        ((Bitmap? Thumbnail, DateTime? LastEdited) read, string canonical) = await Task.Run(() =>
+            (Read(FullName, _thumbnailDecodeWidth), ProjectSession.Canonicalize(FullName))
+        );
 
         if (token.IsCancellationRequested || version != _loadVersion)
         {
@@ -122,7 +126,8 @@ public sealed class RecentProjectItem : IDisposable
     internal async Task LoadRemoteThumbnailAsync(
         HostedGitRepositoryService service,
         AuthenticatedUser owner,
-        SemaphoreSlim? concurrencyGate = null)
+        SemaphoreSlim? concurrencyGate = null
+    )
     {
         if (UnclonedRepositoryId is not { } repositoryId || !ThumbnailUpdatedAt.HasValue)
             return;
@@ -139,7 +144,10 @@ public sealed class RecentProjectItem : IDisposable
 
             byte[]? bytes = await service.DownloadThumbnailAsync(repositoryId, owner, token);
             Bitmap? bitmap = bytes is { Length: > 0 }
-                ? await Task.Run(() => ReadBitmap(() => new MemoryStream(bytes, writable: false), _thumbnailDecodeWidth), token)
+                ? await Task.Run(
+                    () => ReadBitmap(() => new MemoryStream(bytes, writable: false), _thumbnailDecodeWidth),
+                    token
+                )
                 : null;
 
             if (token.IsCancellationRequested)
@@ -151,9 +159,7 @@ public sealed class RecentProjectItem : IDisposable
             Thumbnail.Value = bitmap;
             ShowRemotePlaceholder.Value = bitmap is null;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception)
         {
             if (!token.IsCancellationRequested)
@@ -190,12 +196,12 @@ public sealed class RecentProjectItem : IDisposable
                 return (null, info.LastWriteTimeUtc);
 
             // Saving a scene leaves the project file alone, while closing the project renews the picture.
-            DateTime lastEdited = info.LastWriteTimeUtc > thumbnail.LastWriteTimeUtc
-                ? info.LastWriteTimeUtc
-                : thumbnail.LastWriteTimeUtc;
+            DateTime lastEdited =
+                info.LastWriteTimeUtc > thumbnail.LastWriteTimeUtc ? info.LastWriteTimeUtc : thumbnail.LastWriteTimeUtc;
             return (ReadBitmap(() => File.OpenRead(thumbnail.FullName), decodeWidth), lastEdited);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return (null, null);
         }
@@ -229,9 +235,13 @@ public sealed class RecentProjectItem : IDisposable
             return null;
 
         SKImageInfo info = codec.Info;
-        if (info.Width <= 0 || info.Height <= 0
-            || info.Width > MaxThumbnailDimension || info.Height > MaxThumbnailDimension
-            || (long)info.Width * info.Height > MaxThumbnailPixels)
+        if (
+            info.Width <= 0
+            || info.Height <= 0
+            || info.Width > MaxThumbnailDimension
+            || info.Height > MaxThumbnailDimension
+            || (long)info.Width * info.Height > MaxThumbnailPixels
+        )
         {
             return null;
         }

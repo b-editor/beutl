@@ -21,14 +21,25 @@ internal static class ProfileSharedMediaFolders
         var found = new List<(string Name, string Path)>();
         try
         {
-            if (!File.Exists(file)) return;
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (JsonNode.Parse(stream)?["Editor"]?["SharedMediaFolders"] is not JsonObject folders) return;
+            if (!File.Exists(file))
+                return;
+            using var stream = new FileStream(
+                file,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete
+            );
+            if (JsonNode.Parse(stream)?["Editor"]?["SharedMediaFolders"] is not JsonObject folders)
+                return;
             // The same entries EditorConfig keeps when the editor reads the file.
             foreach ((string name, JsonNode? value) in folders)
             {
-                if (value is JsonValue location && location.TryGetValue(out string? path)
-                    && SharedMediaFolders.IsValidName(name) && Path.IsPathFullyQualified(path))
+                if (
+                    value is JsonValue location
+                    && location.TryGetValue(out string? path)
+                    && SharedMediaFolders.IsValidName(name)
+                    && Path.IsPathFullyQualified(path)
+                )
                 {
                     found.Add((name, path));
                 }
@@ -36,8 +47,14 @@ internal static class ProfileSharedMediaFolders
         }
         // A JsonObject reads its properties on first use, which throws ArgumentException for a repeated key, as
         // GlobalConfiguration.TryParse expects.
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
-                                       or InvalidOperationException or ArgumentException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or InvalidOperationException
+                        or ArgumentException
+            )
         {
             return;
         }

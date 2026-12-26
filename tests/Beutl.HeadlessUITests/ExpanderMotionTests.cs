@@ -24,11 +24,14 @@ public sealed class ExpanderMotionTests
     // Every frame of a reveal changes the opacity, so headless frames keep coming while the test waits.
     private static Task WaitUntil(Func<bool> condition, string message)
     {
-        return HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return condition();
-        }, message: message);
+        return HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return condition();
+            },
+            message: message
+        );
     }
 
     // The object headers of the property tabs open like the editors inside them: the content fades in as it moves down
@@ -38,9 +41,25 @@ public sealed class ExpanderMotionTests
     public async Task A_tool_tab_expander_reveals_its_content_like_the_editors_inside_it()
     {
         var theme = (ControlTheme)Application.Current!.FindResource("ToolTabExpanderTheme")!;
-        var opened = new Expander { Theme = theme, Header = "Opened", IsExpanded = true, Content = Box() };
-        var closed = new Expander { Theme = theme, Header = "Closed", Content = Box() };
-        var window = new Window { Content = new StackPanel { Children = { opened, closed } }, Width = 300, Height = 300 };
+        var opened = new Expander
+        {
+            Theme = theme,
+            Header = "Opened",
+            IsExpanded = true,
+            Content = Box(),
+        };
+        var closed = new Expander
+        {
+            Theme = theme,
+            Header = "Closed",
+            Content = Box(),
+        };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { opened, closed } },
+            Width = 300,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -62,10 +81,21 @@ public sealed class ExpanderMotionTests
             {
                 Assert.That(content.IsVisible, Is.True);
                 Assert.That(content.Opacity, Is.EqualTo(0), "The content did not fade in.");
-                Assert.That(content.RenderTransform, Is.TypeOf<TranslateTransform>(), "The content did not move into place.");
+                Assert.That(
+                    content.RenderTransform,
+                    Is.TypeOf<TranslateTransform>(),
+                    "The content did not move into place."
+                );
             });
-            await WaitUntil(() => content.Opacity == 1 && content.RenderTransform is null, "The content did not settle open.");
-            Assert.That(elapsed.Elapsed, Is.GreaterThanOrEqualTo(s_atLeastSlow), "The content opened faster than the editors.");
+            await WaitUntil(
+                () => content.Opacity == 1 && content.RenderTransform is null,
+                "The content did not settle open."
+            );
+            Assert.That(
+                elapsed.Elapsed,
+                Is.GreaterThanOrEqualTo(s_atLeastSlow),
+                "The content opened faster than the editors."
+            );
 
             closed.IsExpanded = false;
             Assert.That(content.IsVisible, Is.True, "The content hid before it faded out.");
@@ -83,10 +113,26 @@ public sealed class ExpanderMotionTests
     [AvaloniaTest]
     public async Task A_settings_card_reveals_its_content_like_the_property_editors()
     {
-        var opened = new OptionsDisplayItem { Header = "Opened", Expands = true, IsExpanded = true, Content = Box() };
+        var opened = new OptionsDisplayItem
+        {
+            Header = "Opened",
+            Expands = true,
+            IsExpanded = true,
+            Content = Box(),
+        };
         Border inner = Box();
-        var closed = new OptionsDisplayItem { Header = "Closed", Expands = true, Content = inner };
-        var window = new Window { Content = new StackPanel { Children = { opened, closed } }, Width = 300, Height = 300 };
+        var closed = new OptionsDisplayItem
+        {
+            Header = "Closed",
+            Expands = true,
+            Content = inner,
+        };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { opened, closed } },
+            Width = 300,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -107,10 +153,21 @@ public sealed class ExpanderMotionTests
             {
                 Assert.That(content.IsVisible, Is.True);
                 Assert.That(content.Opacity, Is.EqualTo(0), "The content did not fade in.");
-                Assert.That(content.RenderTransform, Is.TypeOf<TranslateTransform>(), "The content did not move into place.");
+                Assert.That(
+                    content.RenderTransform,
+                    Is.TypeOf<TranslateTransform>(),
+                    "The content did not move into place."
+                );
             });
-            await WaitUntil(() => content.Opacity == 1 && content.RenderTransform is null, "The content did not settle open.");
-            Assert.That(elapsed.Elapsed, Is.GreaterThanOrEqualTo(s_atLeastSlow), "The content opened faster than the editors.");
+            await WaitUntil(
+                () => content.Opacity == 1 && content.RenderTransform is null,
+                "The content did not settle open."
+            );
+            Assert.That(
+                elapsed.Elapsed,
+                Is.GreaterThanOrEqualTo(s_atLeastSlow),
+                "The content opened faster than the editors."
+            );
 
             closed.IsExpanded = false;
             Assert.That(content.IsVisible, Is.True, "The content hid before it faded out.");
@@ -135,15 +192,27 @@ public sealed class ExpanderMotionTests
     {
         var model = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object);
         var view = new FileBrowserTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 400, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 400,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             var toggle = view.FindControl<ToggleButton>("favoritesToggle")!;
             var content = view.FindControl<Panel>("favoritesContent")!;
-            Grid[] below = [view.FindControl<Grid>("projectDirectorySection")!, view.FindControl<Grid>("mediaFilesSection")!];
-            await WaitUntil(() => below.All(ImplicitMotion.IsActive), "The sections below did not start moving with their layout.");
+            Grid[] below =
+            [
+                view.FindControl<Grid>("projectDirectorySection")!,
+                view.FindControl<Grid>("mediaFilesSection")!,
+            ];
+            await WaitUntil(
+                () => below.All(ImplicitMotion.IsActive),
+                "The sections below did not start moving with their layout."
+            );
             Assert.That(ImplicitMotion.GetAnimatesClamps(content.FindAncestorOfType<ScrollViewer>()!), Is.True);
             Assert.That(content.IsVisible, Is.True);
 
@@ -156,10 +225,21 @@ public sealed class ExpanderMotionTests
             {
                 Assert.That(content.IsVisible, Is.True);
                 Assert.That(content.Opacity, Is.EqualTo(0), "The section did not fade in.");
-                Assert.That(content.RenderTransform, Is.TypeOf<TranslateTransform>(), "The section did not move into place.");
+                Assert.That(
+                    content.RenderTransform,
+                    Is.TypeOf<TranslateTransform>(),
+                    "The section did not move into place."
+                );
             });
-            await WaitUntil(() => content.Opacity == 1 && content.RenderTransform is null, "The section did not settle open.");
-            Assert.That(below.All(ImplicitMotion.IsActive), Is.True, "The sections below stopped moving with their layout.");
+            await WaitUntil(
+                () => content.Opacity == 1 && content.RenderTransform is null,
+                "The section did not settle open."
+            );
+            Assert.That(
+                below.All(ImplicitMotion.IsActive),
+                Is.True,
+                "The sections below stopped moving with their layout."
+            );
         }
         finally
         {

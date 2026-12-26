@@ -15,7 +15,11 @@ public class SwapchainPresentHistoryTests
     {
         _device = new FakeDevice();
         _history = new SwapchainPresentHistory(
-            _device.IsSignaled, _device.Reset, _device.DestroyFence, _device.DestroySemaphore);
+            _device.IsSignaled,
+            _device.Reset,
+            _device.DestroyFence,
+            _device.DestroySemaphore
+        );
     }
 
     // Rapid resizing can recreate the swapchain twice before the new one presents. Nothing proves the presents to the
@@ -42,7 +46,8 @@ public class SwapchainPresentHistoryTests
             Assert.That(
                 _device.DestroyedSemaphores,
                 Is.EquivalentTo(new[] { first[2], second[0], second[1], second[2] }),
-                "waited on by none");
+                "waited on by none"
+            );
         }
     }
 

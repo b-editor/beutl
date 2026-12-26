@@ -5,7 +5,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
-
 using Beutl.Editor.Components.WebBrowserTab.Views;
 
 namespace Beutl.HeadlessUITests;
@@ -21,7 +20,7 @@ public class WebBrowserAddressBoxTests
         var address = new WebBrowserAddressBox
         {
             SuggestionDelay = TimeSpan.Zero,
-            SuggestionProvider = (query, _) => query == "old" ? first.Task : second.Task
+            SuggestionProvider = (query, _) => query == "old" ? first.Task : second.Task,
         };
         IReadOnlyList<string> shown = [];
         address.SearchSuggestionsChanged += suggestions => shown = suggestions;
@@ -59,8 +58,10 @@ public class WebBrowserAddressBoxTests
         const string url = "https://example.com:8443/path?q=value#section";
         var source = new TextBox { Text = url };
         var address = new WebBrowserAddressBox();
-        address.Bind(WebBrowserAddressBox.AddressProperty,
-            new Binding(nameof(TextBox.Text)) { Source = source, Mode = BindingMode.TwoWay });
+        address.Bind(
+            WebBrowserAddressBox.AddressProperty,
+            new Binding(nameof(TextBox.Text)) { Source = source, Mode = BindingMode.TwoWay }
+        );
         var other = new Button { Content = "Other" };
         var window = new Window { Content = new StackPanel { Children = { other, address } } };
         try
@@ -100,10 +101,7 @@ public class WebBrowserAddressBoxTests
     [AvaloniaTest]
     public void Typing_CompletesHistory_AndFurtherTypingReplacesSelectedSuffix()
     {
-        var address = new WebBrowserAddressBox
-        {
-            Suggestions = new[] { "http://example.com/path" }
-        };
+        var address = new WebBrowserAddressBox { Suggestions = new[] { "http://example.com/path" } };
         var window = new Window { Content = address };
         try
         {
@@ -136,7 +134,9 @@ public class WebBrowserAddressBoxTests
     [TestCase("", null)]
     public void Completion_PreservesSchemeAndPathCase(string prefix, string? expected)
     {
-        Assert.That(WebBrowserAddressBox.FindCompletion(prefix, new[] { "http://example.com/path" }),
-            Is.EqualTo(expected));
+        Assert.That(
+            WebBrowserAddressBox.FindCompletion(prefix, new[] { "http://example.com/path" }),
+            Is.EqualTo(expected)
+        );
     }
 }

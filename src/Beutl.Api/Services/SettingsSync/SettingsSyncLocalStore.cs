@@ -52,8 +52,8 @@ internal sealed class SettingsSyncLocalStore
         return action();
     }
 
-    public void Locked(Action action)
-        => Locked(() =>
+    public void Locked(Action action) =>
+        Locked(() =>
         {
             action();
             return true;
@@ -74,18 +74,20 @@ internal sealed class SettingsSyncLocalStore
     public void WriteEnvironment(SettingsSyncEnvironmentFile environment) => Write(EnvironmentFileName, environment);
 
     // Beside state.json and not in it, so that turning sync off, which starts the state over, keeps it.
-    public SettingsSyncSuggestedPackagesFile ReadSuggestedPackages()
-        => Read<SettingsSyncSuggestedPackagesFile>(SuggestedPackagesFileName) ?? new();
+    public SettingsSyncSuggestedPackagesFile ReadSuggestedPackages() =>
+        Read<SettingsSyncSuggestedPackagesFile>(SuggestedPackagesFileName) ?? new();
 
-    public void WriteSuggestedPackages(SettingsSyncSuggestedPackagesFile packages)
-        => Write(SuggestedPackagesFileName, packages);
+    public void WriteSuggestedPackages(SettingsSyncSuggestedPackagesFile packages) =>
+        Write(SuggestedPackagesFileName, packages);
 
-    public SettingsSyncCachedDocument? ReadDocument(string name)
-        => Read<SettingsSyncCachedDocument>(Path.Combine(DocumentsFolderName, name + ".json"));
+    public SettingsSyncCachedDocument? ReadDocument(string name) =>
+        Read<SettingsSyncCachedDocument>(Path.Combine(DocumentsFolderName, name + ".json"));
 
-    public void WriteDocument(string name, long revision, JsonObject content)
-        => Write(Path.Combine(DocumentsFolderName, name + ".json"),
-            new SettingsSyncCachedDocument { Revision = revision, Content = content });
+    public void WriteDocument(string name, long revision, JsonObject content) =>
+        Write(
+            Path.Combine(DocumentsFolderName, name + ".json"),
+            new SettingsSyncCachedDocument { Revision = revision, Content = content }
+        );
 
     public void DeleteDocuments()
     {

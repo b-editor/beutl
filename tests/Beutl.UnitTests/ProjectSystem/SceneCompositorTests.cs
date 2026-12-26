@@ -21,8 +21,12 @@ public class SceneCompositorTests
 {
     private GlobalConfiguration _testConfiguration = new();
 
-    private SceneRenderServices RenderServices
-        => new(TestFonts.Manager, EditorConfig: _testConfiguration.EditorConfig, ProxyConfig: _testConfiguration.ProxyStoreConfig);
+    private SceneRenderServices RenderServices =>
+        new(
+            TestFonts.Manager,
+            EditorConfig: _testConfiguration.EditorConfig,
+            ProxyConfig: _testConfiguration.ProxyStoreConfig
+        );
 
     [TestCase(2)]
     [TestCase(200)]
@@ -65,10 +69,16 @@ public class SceneCompositorTests
             Assert.That(audio.Eligibility!.Value.Count, Is.EqualTo(20000));
         }
         if (layers < 20000)
-            Assert.That(sounds[^1].TargetQueries, Is.EqualTo(initialCalls), "Inactive objects must not be visited every audio block.");
+            Assert.That(
+                sounds[^1].TargetQueries,
+                Is.EqualTo(initialCalls),
+                "Inactive objects must not be visited every audio block."
+            );
         Assert.That(initial.Eligibility!.Value.Count, Is.EqualTo(20000));
-        TestContext.Out.WriteLine($"{layers} layers: first graphics+audio {cold:F1} ms; "
-            + $"graphics median {graphicsTimes.Order().ElementAt(6):F2} ms, audio median {audioTimes.Order().ElementAt(6):F2} ms");
+        TestContext.Out.WriteLine(
+            $"{layers} layers: first graphics+audio {cold:F1} ms; "
+                + $"graphics median {graphicsTimes.Order().ElementAt(6):F2} ms, audio median {audioTimes.Order().ElementAt(6):F2} ms"
+        );
     }
 
     [Test]
@@ -116,6 +126,7 @@ public class SceneCompositorTests
     private sealed class EligibilityCountingObject : EngineObject
     {
         public int TargetQueries { get; private set; }
+
         public override CompositionTarget GetCompositionTarget()
         {
             TargetQueries++;
@@ -136,15 +147,13 @@ public class SceneCompositorTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_basePath)) Directory.Delete(_basePath, recursive: true);
+        if (Directory.Exists(_basePath))
+            Directory.Delete(_basePath, recursive: true);
     }
 
     private static Scene CreateScene(string basePath)
     {
-        var scene = new Scene(100, 100, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(basePath, "test.scene"))
-        };
+        var scene = new Scene(100, 100, string.Empty) { Uri = new Uri(Path.Combine(basePath, "test.scene")) };
         return scene;
     }
 
@@ -155,13 +164,18 @@ public class SceneCompositorTests
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(1) },
             IsEnabled = { Value = isEnabled },
-            Uri = new Uri(Path.Combine(basePath, $"{Guid.NewGuid():N}.layer"))
+            Uri = new Uri(Path.Combine(basePath, $"{Guid.NewGuid():N}.layer")),
         };
         element.AddObject(obj);
         return element;
     }
 
-    private static TimelineLayer CreateLayer(int zIndex, bool solo = false, bool audioMuted = false, bool videoMuted = false)
+    private static TimelineLayer CreateLayer(
+        int zIndex,
+        bool solo = false,
+        bool audioMuted = false,
+        bool videoMuted = false
+    )
     {
         return new TimelineLayer
         {
@@ -201,8 +215,11 @@ public class SceneCompositorTests
 
         // The UI can remove this object after the render thread obtains its native path.
         element.Objects.Clear();
-        Assert.That(path.Handle, Is.Not.EqualTo(IntPtr.Zero),
-            "Detaching must not release a path that the current frame is about to draw.");
+        Assert.That(
+            path.Handle,
+            Is.Not.EqualTo(IntPtr.Zero),
+            "Detaching must not release a path that the current frame is about to draw."
+        );
         Assert.That(resource.IsDisposed, Is.False);
         using (var bitmap = new SKBitmap(100, 100))
         using (var canvas = new SKCanvas(bitmap))
@@ -281,8 +298,11 @@ public class SceneCompositorTests
             compositor.Dispose();
             await detach.WaitAsync(TimeSpan.FromSeconds(10));
 
-            Assert.That(frame.Objects.All(resource => resource.IsDisposed), Is.True,
-                $"Detachment left an undisposed resource at iteration {iteration}.");
+            Assert.That(
+                frame.Objects.All(resource => resource.IsDisposed),
+                Is.True,
+                $"Detachment left an undisposed resource at iteration {iteration}."
+            );
         }
     }
 
@@ -293,8 +313,11 @@ public class SceneCompositorTests
         var application = new BeutlApplication { Projects = { new Project() } };
         application.Projects[0].Items.Add(scene);
         Element element = CreateElement(_basePath, isEnabled: true, new TestGraphicsObject());
-        element.Objects.Add(new DisposalCallbackObject(() =>
-            Task.Run(() => element.Objects.Clear()).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult()));
+        element.Objects.Add(
+            new DisposalCallbackObject(() =>
+                Task.Run(() => element.Objects.Clear()).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult()
+            )
+        );
         scene.Children.Add(element);
         using var compositor = new SceneCompositor(scene, RenderServices);
         CompositionFrame frame = compositor.EvaluateGraphics(MediaTime.Zero);
@@ -331,8 +354,7 @@ public class SceneCompositorTests
         scene.Children.Add(disabled);
         using var compositor = new SceneCompositor(scene, RenderServices);
 
-        CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
         CompositionEligibility eligibility = frame.Eligibility
             ?? throw new AssertionException("Audio evaluation must capture eligibility.");
 
@@ -351,13 +373,17 @@ public class SceneCompositorTests
         using var compositor = new SceneCompositor(scene, RenderServices);
 
         CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1)));
+            new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))
+        );
         CompositionEligibility eligibility = frame.Eligibility
             ?? throw new AssertionException("Audio evaluation must capture eligibility.");
 
         Assert.That(frame.Objects, Is.Empty);
-        Assert.That(eligibility.Contains(element.Objects[0]), Is.True,
-            "Eligibility ignores time intersection so Composer can identify a natural clip end.");
+        Assert.That(
+            eligibility.Contains(element.Objects[0]),
+            Is.True,
+            "Eligibility ignores time intersection so Composer can identify a natural clip end."
+        );
     }
 
     [Test]
@@ -379,14 +405,16 @@ public class SceneCompositorTests
         scene.Children.Add(childElement);
         using var compositor = new SceneCompositor(scene, RenderServices);
 
-        CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
         CompositionEligibility eligibility = frame.Eligibility
             ?? throw new AssertionException("Audio evaluation must capture eligibility.");
 
         Assert.That(eligibility.Contains(group), Is.True);
-        Assert.That(eligibility.Contains(child), Is.False,
-            "A Sound consumed by SoundGroup flow must not remain eligible as a standalone tail entry.");
+        Assert.That(
+            eligibility.Contains(child),
+            Is.False,
+            "A Sound consumed by SoundGroup flow must not remain eligible as a standalone tail entry."
+        );
     }
 
     [Test]
@@ -418,13 +446,15 @@ public class SceneCompositorTests
         scene.Children.Add(childElement);
         using var compositor = new SceneCompositor(scene, RenderServices);
 
-        CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
         CompositionEligibility eligibility = frame.Eligibility
             ?? throw new AssertionException("Audio evaluation must capture eligibility.");
 
-        Assert.That(eligibility.Contains(child), Is.False,
-            "Reference-equal flow removal must still consume a value-equal standalone sound.");
+        Assert.That(
+            eligibility.Contains(child),
+            Is.False,
+            "Reference-equal flow removal must still consume a value-equal standalone sound."
+        );
     }
 
     [Test]
@@ -440,18 +470,22 @@ public class SceneCompositorTests
         scene.Children.Add(element);
         using var compositor = new SceneCompositor(scene, RenderServices);
 
-        CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
         CompositionEligibility eligibility = frame.Eligibility
             ?? throw new AssertionException("Audio evaluation must capture eligibility.");
 
         Assert.Multiple(() =>
         {
-            Assert.That(frame.Objects.Select(resource => resource.GetOriginal()),
+            Assert.That(
+                frame.Objects.Select(resource => resource.GetOriginal()),
                 Does.Not.Contain(sound),
-                "A standalone clear portal removes the preceding sound from the evaluated flow.");
-            Assert.That(eligibility.Contains(sound), Is.False,
-                "Eligibility must mirror the portal's flow mutation so a cleared sound cannot flush a stale tail.");
+                "A standalone clear portal removes the preceding sound from the evaluated flow."
+            );
+            Assert.That(
+                eligibility.Contains(sound),
+                Is.False,
+                "Eligibility must mirror the portal's flow mutation so a cleared sound cannot flush a stale tail."
+            );
         });
     }
 
@@ -476,12 +510,16 @@ public class SceneCompositorTests
         using var compositor = new SceneCompositor(scene, RenderServices);
 
         CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)));
+            new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1))
+        );
         CompositionEligibility eligibility = frame.Eligibility
             ?? throw new AssertionException("Audio evaluation must capture eligibility.");
 
-        Assert.That(eligibility.Contains(child), Is.True,
-            "An inactive flow operator must not consume an ended standalone Sound during eligibility evaluation.");
+        Assert.That(
+            eligibility.Contains(child),
+            Is.True,
+            "An inactive flow operator must not consume an ended standalone Sound during eligibility evaluation."
+        );
     }
 
     [Test]
@@ -521,11 +559,17 @@ public class SceneCompositorTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(eligibility.Contains(child), Is.True,
-                "An active portal must not consume an ended sound that is outside the evaluated range.");
+            Assert.That(
+                eligibility.Contains(child),
+                Is.True,
+                "An active portal must not consume an ended sound that is outside the evaluated range."
+            );
             Assert.That(tail, Is.Not.Null);
-            Assert.That(tail!.GetChannelData(0)[..lookaheadSamples].ToArray(), Has.Some.Not.EqualTo(0f),
-                "Keeping the ended sound eligible must preserve its retained tail for the following range.");
+            Assert.That(
+                tail!.GetChannelData(0)[..lookaheadSamples].ToArray(),
+                Has.Some.Not.EqualTo(0f),
+                "Keeping the ended sound eligible must preserve its retained tail for the following range."
+            );
         });
     }
 
@@ -542,8 +586,11 @@ public class SceneCompositorTests
 
         _ = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
 
-        Assert.That(inactive.UpdateCount, Is.EqualTo(0),
-            "Eligibility collection must not materialize an out-of-range audio resource.");
+        Assert.That(
+            inactive.UpdateCount,
+            Is.EqualTo(0),
+            "Eligibility collection must not materialize an out-of-range audio resource."
+        );
     }
 
     [Test]
@@ -554,12 +601,14 @@ public class SceneCompositorTests
         scene.Children.Add(CreateElement(_basePath, isEnabled: true, counting));
         using var compositor = new SceneCompositor(scene, RenderServices);
 
-        CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
 
         Assert.That(frame.Objects.Select(resource => resource.GetOriginal()), Has.Member(counting));
-        Assert.That(counting.UpdateCount, Is.EqualTo(1),
-            "An active flow object must be updated once while producing both the frame and its eligibility.");
+        Assert.That(
+            counting.UpdateCount,
+            Is.EqualTo(1),
+            "An active flow object must be updated once while producing both the frame and its eligibility."
+        );
     }
 
     [Test]
@@ -635,12 +684,13 @@ public class SceneCompositorTests
         scene.Layers.Add(CreateLayer(2, solo: true));
         using var compositor = new SceneCompositor(scene, RenderServices);
 
-        CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
 
         Assert.That(frame.Objects.Length, Is.EqualTo(2));
-        Assert.That(frame.Objects.Select(o => o.GetOriginal()),
-            Is.EquivalentTo(new[] { z0.Objects[0], z2.Objects[0] }));
+        Assert.That(
+            frame.Objects.Select(o => o.GetOriginal()),
+            Is.EquivalentTo(new[] { z0.Objects[0], z2.Objects[0] })
+        );
     }
 
     [Test]
@@ -692,8 +742,7 @@ public class SceneCompositorTests
         scene.Layers.Add(CreateLayer(0, videoMuted: true));
         using var compositor = new SceneCompositor(scene, RenderServices);
 
-        CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
 
         Assert.That(frame.Objects.Length, Is.EqualTo(1));
         Assert.That(frame.Objects[0].GetOriginal(), Is.SameAs(z0.Objects[0]));
@@ -713,8 +762,7 @@ public class SceneCompositorTests
         scene.Layers.Add(CreateLayer(1));
         using var compositor = new SceneCompositor(scene, RenderServices);
 
-        CompositionFrame frame = compositor.EvaluateAudio(
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
         CompositionEligibility eligibility = frame.Eligibility
             ?? throw new AssertionException("Audio evaluation must capture eligibility.");
 
@@ -749,8 +797,11 @@ public class SceneCompositorTests
 
         Assert.That(frame.Objects.Length, Is.EqualTo(1));
         Assert.That(frame.Objects[0].GetOriginal(), Is.SameAs(z0.Objects[0]));
-        Assert.That(frame.Eligibility, Is.Null,
-            "Graphics frames do not consume eligibility and must not allocate a scene-wide snapshot.");
+        Assert.That(
+            frame.Eligibility,
+            Is.Null,
+            "Graphics frames do not consume eligibility and must not allocate a scene-wide snapshot."
+        );
     }
 
     [Test]
@@ -862,7 +913,9 @@ public class SceneCompositorTests
     [TestCase(PreviewSourceMode.PreferProxy, true)]
     [TestCase(PreviewSourceMode.ForceOriginal, false)]
     public void EvaluateGraphics_CompositorForceOriginalFalse_SeedsPreferProxyFromGlobalConfig(
-        PreviewSourceMode mode, bool expectedPreferProxy)
+        PreviewSourceMode mode,
+        bool expectedPreferProxy
+    )
     {
         PreviewSourceMode original = _testConfiguration.EditorConfig.PreviewSourceMode.Value;
         try
@@ -886,7 +939,6 @@ public class SceneCompositorTests
             _testConfiguration.EditorConfig.PreviewSourceMode.Value = original;
         }
     }
-
 
     // The dangerous export configuration: the compositor forces original decode while the global
     // preview mode prefers proxies. Without SceneDrawable's propagation the nested compositor
@@ -935,8 +987,7 @@ public class SceneCompositorTests
             parentScene.Children.Add(CreateElement(_basePath, isEnabled: true, sceneSound));
             using var compositor = new SceneCompositor(parentScene, RenderServices) { ForceOriginalSource = true };
 
-            CompositionFrame frame = compositor.EvaluateAudio(
-                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+            CompositionFrame frame = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
 
             var resource = (SceneSound.Resource)frame.Objects[0];
             Assert.Multiple(() =>
@@ -964,10 +1015,7 @@ public class SceneCompositorTests
         var sound = new SceneSound();
         sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(parent, child);
         parent.Children.Add(CreateElement(_basePath, isEnabled: true, sound));
-        using var compositor = new SceneCompositor(parent, RenderServices)
-        {
-            ForceOriginalSource = forceOriginal
-        };
+        using var compositor = new SceneCompositor(parent, RenderServices) { ForceOriginalSource = forceOriginal };
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
         var resource = (SceneSound.Resource)compositor.EvaluateAudio(range).Objects.Single();
         resource._compositor!.EvaluateAudio(range);
@@ -990,7 +1038,8 @@ public class SceneCompositorTests
         parentScene.Children.Add(CreateElement(_basePath, isEnabled: true, sceneSound));
         sceneSound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(parentScene, childScene);
         sceneSound.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
-        using var resource = (SceneSound.Resource)sceneSound.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using var resource = (SceneSound.Resource)
+            sceneSound.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
         using var context = new AudioContext(48000, 2);
 
         sceneSound.Compose(context, resource);
@@ -1031,9 +1080,7 @@ public class SceneCompositorTests
         var firstRange = new TimeRange(MediaTime.Zero, duration);
         using AudioBuffer? first = composer.Compose(firstRange, compositor.EvaluateAudio(firstRange));
 
-        var tailRange = new TimeRange(
-            duration,
-            MediaTime.FromSeconds((double)lookaheadSamples / sampleRate));
+        var tailRange = new TimeRange(duration, MediaTime.FromSeconds((double)lookaheadSamples / sampleRate));
         using AudioBuffer? tail = composer.Compose(tailRange, compositor.EvaluateAudio(tailRange));
 
         Assert.That(first, Is.Not.Null);
@@ -1041,7 +1088,8 @@ public class SceneCompositorTests
         Assert.That(
             tail!.GetChannelData(0)[..lookaheadSamples].ToArray(),
             Has.Some.Not.EqualTo(0f),
-            "A referenced scene must propagate its nested limiter tail through SceneNode.Flush.");
+            "A referenced scene must propagate its nested limiter tail through SceneNode.Flush."
+        );
     }
 
     [Test]
@@ -1073,9 +1121,7 @@ public class SceneCompositorTests
         using AudioBuffer? first = composer.Compose(firstRange, compositor.EvaluateAudio(firstRange));
 
         childLayer.IsAudioMuted.Value = true;
-        var tailRange = new TimeRange(
-            duration,
-            MediaTime.FromSeconds((double)lookaheadSamples / sampleRate));
+        var tailRange = new TimeRange(duration, MediaTime.FromSeconds((double)lookaheadSamples / sampleRate));
         using AudioBuffer? tail = composer.Compose(tailRange, compositor.EvaluateAudio(tailRange));
 
         Assert.That(first, Is.Not.Null);
@@ -1083,7 +1129,8 @@ public class SceneCompositorTests
         Assert.That(
             tail!.GetChannelData(0)[..lookaheadSamples].ToArray(),
             Has.All.EqualTo(0f),
-            "A referenced scene muted before the terminal drain must not emit its retained limiter tail.");
+            "A referenced scene muted before the terminal drain must not emit its retained limiter tail."
+        );
     }
 
     [Test]
@@ -1095,11 +1142,7 @@ public class SceneCompositorTests
         var childDuration = AudioProcessContext.GetDurationForSampleCount(childSamples, sampleRate);
         var parentDuration = AudioProcessContext.GetDurationForSampleCount(parentSamples, sampleRate);
         Scene childScene = CreateScene(_basePath);
-        var childSound = new LimiterDelayTailSound
-        {
-            LookaheadMs = 20f,
-            LookaheadRampEnd = MediaTime.FromSeconds(0.5),
-        };
+        var childSound = new LimiterDelayTailSound { LookaheadMs = 20f, LookaheadRampEnd = MediaTime.FromSeconds(0.5) };
         Element childElement = CreateElement(_basePath, isEnabled: true, childSound);
         childElement.Length.Value = childDuration;
         childScene.Children.Add(childElement);
@@ -1122,8 +1165,11 @@ public class SceneCompositorTests
 
         Assert.That(first, Is.Not.Null);
         Assert.That(tail, Is.Not.Null);
-        Assert.That(tail!.GetChannelData(0).ToArray(), Has.All.EqualTo(0f),
-            "A trimmed referenced scene whose limiter is at terminal zero latency must not flush excess zero-fed stateful delay blocks.");
+        Assert.That(
+            tail!.GetChannelData(0).ToArray(),
+            Has.All.EqualTo(0f),
+            "A trimmed referenced scene whose limiter is at terminal zero latency must not flush excess zero-fed stateful delay blocks."
+        );
     }
 
     [Beutl.Engine.SuppressResourceClassGeneration]
@@ -1147,7 +1193,8 @@ public class SceneCompositorTests
         {
             protected override void Dispose(bool disposing)
             {
-                if (disposing) callback();
+                if (disposing)
+                    callback();
                 base.Dispose(disposing);
             }
         }
@@ -1198,9 +1245,7 @@ internal sealed partial class SceneCompositorContextCaptureDrawable : Drawable
     {
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
         partial void PostReconcile(SceneCompositorContextCaptureDrawable obj, CompositionContext context)
         {

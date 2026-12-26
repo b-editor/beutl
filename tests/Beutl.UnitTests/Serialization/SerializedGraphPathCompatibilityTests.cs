@@ -19,12 +19,17 @@ public class SerializedGraphPathCompatibilityTests
         var element = new Element();
         element.AddObject(holder);
 
-        SerializedGraphPath path = SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(element)
-            .Single(item => ReferenceEquals(item.Object, transform)).Path;
+        SerializedGraphPath path = SerializedGraphPaths
+            .EnumerateSerializedGraphDescendantPaths(element)
+            .Single(item => ReferenceEquals(item.Object, transform))
+            .Path;
 
         Assert.Multiple(() =>
         {
-            Assert.That(path.Stable, Is.EqualTo($"$/property:Objects/id:{holder.Id.Value:D}#0/property:Content/{suffix}"));
+            Assert.That(
+                path.Stable,
+                Is.EqualTo($"$/property:Objects/id:{holder.Id.Value:D}#0/property:Content/{suffix}")
+            );
             Assert.That(path.Positional, Is.EqualTo($"$/property:Objects/index:0/property:Content/{suffix}"));
         });
     }

@@ -62,7 +62,8 @@ public class VersionControlChangeListTests
             Assert.That(view.IsNarrowLayout, Is.EqualTo(width < 600));
 
             VersionControlHistoryView history = view.FindControl<VersionControlHistoryView>(
-                view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView")!;
+                view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView"
+            )!;
             ListBox pinned = history.FindControl<ListBox>("WorkingChangesList")!;
             var pinnedRow = (ListBoxItem)pinned.ContainerFromIndex(0)!;
             TextBlock pinnedSummary = Find<TextBlock>(pinnedRow, "WorkingChangesSummaryText");
@@ -74,24 +75,34 @@ public class VersionControlChangeListTests
             });
             if (view.IsNarrowLayout)
             {
-                HeadlessCapture.SaveIfRequested(window, nameof(VersionControlChangeListTests), $"{width}-{theme}-history");
+                HeadlessCapture.SaveIfRequested(
+                    window,
+                    nameof(VersionControlChangeListTests),
+                    $"{width}-{theme}-history"
+                );
             }
 
             HeadlessTestHelpers.Click(pinnedRow, ticks: 3);
             Assert.That(model.IsWorkingChangesSelected.Value, Is.True);
             VersionChangeListView list = view.FindControl<VersionChangeListView>(
-                view.IsNarrowLayout ? "NarrowWorkingChangesView" : "WideWorkingChangesView")!;
+                view.IsNarrowLayout ? "NarrowWorkingChangesView" : "WideWorkingChangesView"
+            )!;
             Assert.That(list.IsEffectivelyVisible, Is.True);
             if (view.IsNarrowLayout)
             {
                 await DrillDownPanelTests.UntilSettled(view.FindControl<DrillDownPanel>("NarrowLayoutRoot")!);
                 Assert.That(model.ShowingDetail.Value, Is.True);
-                VersionControlDetailHeaderView header = view.FindControl<VersionControlDetailHeaderView>("NarrowDetailHeader")!;
-                Assert.That(header.FindControl<TextBlock>("CommitMessageText")!.Text,
-                    Is.EqualTo(Beutl.Language.Strings.VersionChange_SinceLastVersion));
+                VersionControlDetailHeaderView header = view.FindControl<VersionControlDetailHeaderView>(
+                    "NarrowDetailHeader"
+                )!;
+                Assert.That(
+                    header.FindControl<TextBlock>("CommitMessageText")!.Text,
+                    Is.EqualTo(Beutl.Language.Strings.VersionChange_SinceLastVersion)
+                );
             }
 
-            VersionChangeFileRowViewModel project = model.WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+            VersionChangeFileRowViewModel project = model
+                .WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>()
                 .Single(row => row.Path == "project.bep");
             project.IsDiffExpanded.Value = true;
             await project.DiffLoad;
@@ -101,7 +112,11 @@ public class VersionControlChangeListTests
             Assert.That(changeList.GetRealizedContainers().Count(), Is.GreaterThanOrEqualTo(8));
             for (int i = 0; i < 8; i++)
             {
-                Assert.That(changeList.ContainerFromIndex(i), Is.Not.Null.And.Property(nameof(Visual.IsEffectivelyVisible)).True, $"row {i}");
+                Assert.That(
+                    changeList.ContainerFromIndex(i),
+                    Is.Not.Null.And.Property(nameof(Visual.IsEffectivelyVisible)).True,
+                    $"row {i}"
+                );
             }
 
             AssertValuesFit(changeList, model, ProjectChangeKind.PropertyChanged);
@@ -120,8 +135,10 @@ public class VersionControlChangeListTests
             }
 
             var projectRow = (ListBoxItem)changeList.ContainerFromItem(project)!;
-            Assert.That(projectRow.TranslatePoint(new Point(0, projectRow.Bounds.Height), changeList)!.Value.Y,
-                Is.LessThanOrEqualTo(changeList.Bounds.Height + 0.5));
+            Assert.That(
+                projectRow.TranslatePoint(new Point(0, projectRow.Bounds.Height), changeList)!.Value.Y,
+                Is.LessThanOrEqualTo(changeList.Bounds.Height + 0.5)
+            );
             ItemsControl diff = Find<ItemsControl>(projectRow, "DiffLineList");
             Assert.That(diff.GetRealizedContainers().Count(), Is.EqualTo(fixture.Diff.Split('\n').Length));
             HeadlessCapture.SaveIfRequested(window, nameof(VersionControlChangeListTests), $"{width}-{theme}-files");
@@ -143,7 +160,13 @@ public class VersionControlChangeListTests
         using ChangeListFixture fixture = await ChangeListFixture.CreateAsync(root);
         VersionControlTabViewModel model = fixture.ViewModel;
         var view = new VersionControlTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 370, Height = 760, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 370,
+            Height = 760,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -172,7 +195,8 @@ public class VersionControlChangeListTests
             HeadlessTestHelpers.Render(3);
             Assert.That(fixture.Locator.Calls, Is.EqualTo(new[] { SceneLocateOptions.None }));
 
-            VersionChangeFileRowViewModel project = model.WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+            VersionChangeFileRowViewModel project = model
+                .WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>()
                 .Single(row => row.Path == "project.bep");
             project.IsDiffExpanded.Value = true;
             await project.DiffLoad;
@@ -202,7 +226,10 @@ public class VersionControlChangeListTests
             Assert.Multiple(() =>
             {
                 Assert.That(model.WorkingChanges.Rows.Count, Is.EqualTo(rows.Length));
-                Assert.That(model.WorkingChanges.Rows.Zip(rows).All(pair => ReferenceEquals(pair.First, pair.Second)), Is.True);
+                Assert.That(
+                    model.WorkingChanges.Rows.Zip(rows).All(pair => ReferenceEquals(pair.First, pair.Second)),
+                    Is.True
+                );
                 Assert.That(diffResets, Is.Zero);
                 Assert.That(scroller.Offset, Is.EqualTo(offset));
             });
@@ -216,7 +243,10 @@ public class VersionControlChangeListTests
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
-                Assert.That(model.WorkingChanges.Rows.Zip(rows).All(pair => ReferenceEquals(pair.First, pair.Second)), Is.True);
+                Assert.That(
+                    model.WorkingChanges.Rows.Zip(rows).All(pair => ReferenceEquals(pair.First, pair.Second)),
+                    Is.True
+                );
                 Assert.That(color.NewText, Is.EqualTo("#0000FF"));
                 Assert.That(model.WorkingChanges.SelectedRow.Value, Is.SameAs(color));
                 Assert.That(diffResets, Is.Zero);
@@ -242,8 +272,8 @@ public class VersionControlChangeListTests
         }
     }
 
-    private static VersionChangeItemRowViewModel FindItem(VersionControlTabViewModel model, ProjectChangeKind kind)
-        => model.WorkingChanges.Rows.OfType<VersionChangeItemRowViewModel>().First(item => item.Change.Kind == kind);
+    private static VersionChangeItemRowViewModel FindItem(VersionControlTabViewModel model, ProjectChangeKind kind) =>
+        model.WorkingChanges.Rows.OfType<VersionChangeItemRowViewModel>().First(item => item.Change.Kind == kind);
 
     private static double Top(ListBox list, VersionControlTabViewModel model, string key)
     {
@@ -262,7 +292,8 @@ public class VersionControlChangeListTests
     // A color keeps its swatches and its whole value; a long value gives way inside the row, never past its buttons.
     private static void AssertValuesFit(ListBox changeList, VersionControlTabViewModel model, ProjectChangeKind kind)
     {
-        VersionChangeItemRowViewModel row = model.WorkingChanges.Rows.OfType<VersionChangeItemRowViewModel>()
+        VersionChangeItemRowViewModel row = model
+            .WorkingChanges.Rows.OfType<VersionChangeItemRowViewModel>()
             .First(item => item.Change.Kind == kind);
         changeList.ScrollIntoView(row);
         HeadlessTestHelpers.Render(3);
@@ -279,8 +310,11 @@ public class VersionControlChangeListTests
                 Assert.That(value.IsEffectivelyVisible, Is.True, value.Name);
                 Assert.That(value.Bounds.Width, Is.GreaterThan(0), value.Name);
                 Assert.That(origin.X + value.Bounds.Width, Is.LessThanOrEqualTo(right + 0.5), value.Name);
-                Assert.That(value.TranslatePoint(new Point(value.Bounds.Width, 0), changeList)!.Value.X,
-                    Is.LessThanOrEqualTo(changeList.Bounds.Width), value.Name);
+                Assert.That(
+                    value.TranslatePoint(new Point(value.Bounds.Width, 0), changeList)!.Value.X,
+                    Is.LessThanOrEqualTo(changeList.Bounds.Width),
+                    value.Name
+                );
             }
 
             if (row.HasOldSwatch)
@@ -294,8 +328,8 @@ public class VersionControlChangeListTests
 
     private static bool IsTrimmed(TextBlock text) => text.TextLayout.TextLines.Any(line => line.HasCollapsed);
 
-    private static T Find<T>(Visual root, string name) where T : Control
-        => root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
+    private static T Find<T>(Visual root, string name)
+        where T : Control => root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
 
     private sealed class ChangeListFixture : IDisposable
     {
@@ -311,7 +345,8 @@ public class VersionControlChangeListTests
             IReadOnlyList<FileChange> changes,
             string root,
             Element card,
-            string diff)
+            string diff
+        )
         {
             ViewModel = viewModel;
             _source = source;
@@ -336,14 +371,17 @@ public class VersionControlChangeListTests
         public string Diff { get; }
 
         // A worktree notification, as the watcher raises after a save.
-        public void RaiseStatus()
-            => Service.Raise(x => x.StatusChanged += null, Service.Object,
+        public void RaiseStatus() =>
+            Service.Raise(
+                x => x.StatusChanged += null,
+                Service.Object,
                 new WorkspaceStatus("main", 0, 0, _changes, false)
                 {
                     HeadCommit = HeadSha,
                     NotificationSequence = ++_sequence,
                     ChangeKind = RepositoryChangeKind.Worktree,
-                });
+                }
+            );
 
         public void WriteCard(DateTime lastWriteTimeUtc)
         {
@@ -369,12 +407,16 @@ public class VersionControlChangeListTests
             card.AddObject(cardShape);
             var width = new KeyFrameAnimation<float>();
             width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 320 } });
-            width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 480 } });
+            width.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 480 } }
+            );
             cardShape.Width.SetKeyFrameAnimation(width);
             scene.Children.Add(card);
             oldFiles["scene/intro-card.belm"] = ToBytes(card);
             ((SolidColorBrush)cardShape.Fill.Value!).Color.Value = Color.FromRgb(0xFF, 0x57, 0x33);
-            width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 640 } });
+            width.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 640 } }
+            );
             ((KeyFrame<float>)width.KeyFrames[1]).Value.Value = 520;
             Write(root, "scene/intro-card.belm", card, changes, FileChangeStatus.Modified);
 
@@ -403,7 +445,8 @@ public class VersionControlChangeListTests
             await File.WriteAllTextAsync(Path.Combine(root, "project.bep"), "{ }");
             changes.Add(new FileChange("project.bep", FileChangeStatus.Modified));
             changes.Add(new FileChange("assets/background.png", FileChangeStatus.Added));
-            string diff = string.Join('\n',
+            string diff = string.Join(
+                '\n',
                 "diff --git a/project.bep b/project.bep",
                 "index 3f2a1c0..9b8e7d4 100644",
                 "--- a/project.bep",
@@ -412,29 +455,69 @@ public class VersionControlChangeListTests
                 "   \"appVersion\": \"2.0.0\",",
                 "-  \"framerate\": 30,",
                 "+  \"framerate\": 60,",
-                "   \"samplerate\": 48000,");
+                "   \"samplerate\": 48000,"
+            );
 
             var service = new Mock<IProjectVersionControlService>();
             Mock<IProjectRevisionReader> reader = service.As<IProjectRevisionReader>();
             service.SetupGet(x => x.Repository).Returns(new RepositoryInfo(root, root));
-            service.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
+            service
+                .Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50), false));
-            service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
+            service
+                .Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new WorkspaceStatus("main", 0, 0, changes, false) { HeadCommit = HeadSha });
             service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-            service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            service
+                .Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync([
-                    new CommitInfo(HeadSha, HeadSha[..7], "Adjust the intro timing", "Editor", DateTimeOffset.UtcNow.AddMinutes(-5), SnapshotKind.Save),
-                    new CommitInfo("1234567890abcdef1234567890abcdef12345678", "1234567", "Add the lower third", "Editor", DateTimeOffset.UtcNow.AddHours(-2), SnapshotKind.Manual),
+                    new CommitInfo(
+                        HeadSha,
+                        HeadSha[..7],
+                        "Adjust the intro timing",
+                        "Editor",
+                        DateTimeOffset.UtcNow.AddMinutes(-5),
+                        SnapshotKind.Save
+                    ),
+                    new CommitInfo(
+                        "1234567890abcdef1234567890abcdef12345678",
+                        "1234567",
+                        "Add the lower third",
+                        "Editor",
+                        DateTimeOffset.UtcNow.AddHours(-2),
+                        SnapshotKind.Manual
+                    ),
                 ]);
-            reader.Setup(x => x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            reader
+                .Setup(x =>
+                    x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>())
+                )
                 .ReturnsAsync(changes);
-            reader.Setup(x => x.ReadFilesAsync(
-                    It.IsAny<ProjectRevision>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((ProjectRevision _, IReadOnlyCollection<string> paths, CancellationToken _) =>
-                    (IReadOnlyDictionary<string, byte[]?>)paths.ToDictionary(
-                        path => path, path => oldFiles.GetValueOrDefault(path), StringComparer.Ordinal));
-            reader.Setup(x => x.GetDiffAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), "project.bep", It.IsAny<CancellationToken>()))
+            reader
+                .Setup(x =>
+                    x.ReadFilesAsync(
+                        It.IsAny<ProjectRevision>(),
+                        It.IsAny<IReadOnlyCollection<string>>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .ReturnsAsync(
+                    (ProjectRevision _, IReadOnlyCollection<string> paths, CancellationToken _) =>
+                        (IReadOnlyDictionary<string, byte[]?>)
+                            paths.ToDictionary(
+                                path => path,
+                                path => oldFiles.GetValueOrDefault(path),
+                                StringComparer.Ordinal
+                            )
+                );
+            reader
+                .Setup(x =>
+                    x.GetDiffAgainstWorkingTreeAsync(
+                        It.IsAny<ProjectRevision>(),
+                        "project.bep",
+                        It.IsAny<CancellationToken>()
+                    )
+                )
                 .ReturnsAsync(diff);
 
             var locator = new RecordingSceneLocator();
@@ -443,13 +526,18 @@ public class VersionControlChangeListTests
             context.Setup(x => x.GetService(typeof(ISceneLocator))).Returns(locator);
             var source = new ReactivePropertySlim<IProjectVersionControlService?>(service.Object);
             var viewModel = new VersionControlTabViewModel(
-                Mock.Of<ToolTabExtension>(), context.Object, source, Mock.Of<IProjectVersionControlCoordinator>(), action => action());
+                Mock.Of<ToolTabExtension>(),
+                context.Object,
+                source,
+                Mock.Of<IProjectVersionControlCoordinator>(),
+                action => action()
+            );
             await viewModel.Initialization;
             return new ChangeListFixture(viewModel, source, service, locator, changes, root, card, diff);
         }
 
-        private static Element CreateElement(string name, int layer, double start, double length, Color accent)
-            => new()
+        private static Element CreateElement(string name, int layer, double start, double length, Color accent) =>
+            new()
             {
                 Name = { Value = name },
                 ZIndex = { Value = layer },
@@ -458,10 +546,16 @@ public class VersionControlChangeListTests
                 AccentColor = { Value = accent },
             };
 
-        private static byte[] ToBytes(Element element)
-            => Encoding.UTF8.GetBytes(CoreSerializer.SerializeToJsonObject(element).ToJsonString());
+        private static byte[] ToBytes(Element element) =>
+            Encoding.UTF8.GetBytes(CoreSerializer.SerializeToJsonObject(element).ToJsonString());
 
-        private static void Write(string root, string path, Element element, List<FileChange> changes, FileChangeStatus status)
+        private static void Write(
+            string root,
+            string path,
+            Element element,
+            List<FileChange> changes,
+            FileChangeStatus status
+        )
         {
             File.WriteAllBytes(Path.Combine(root, path), ToBytes(element));
             changes.Add(new FileChange(path, status));

@@ -18,8 +18,7 @@ public readonly record struct Device3DExtentBudget(int MaxAttachmentDimension, i
 
     /// <summary>Whether this device can attach a <paramref name="width"/> by <paramref name="height"/> extent.</summary>
     /// <exception cref="ArgumentOutOfRangeException">A dimension is zero or negative.</exception>
-    public bool CanAttach(int width, int height)
-        => DeviceExtentLimits.CanAttach(MaxAttachmentDimension, width, height);
+    public bool CanAttach(int width, int height) => DeviceExtentLimits.CanAttach(MaxAttachmentDimension, width, height);
 
     /// <summary>
     /// The largest cube face this device can both build as a cube image and render through per-face 2D
@@ -29,15 +28,17 @@ public readonly record struct Device3DExtentBudget(int MaxAttachmentDimension, i
     {
         int cube = MaxCubeFaceDimension;
         int attachment = MaxAttachmentDimension;
-        if (cube <= 0) return attachment > 0 ? attachment : 0;
-        if (attachment <= 0) return cube;
+        if (cube <= 0)
+            return attachment > 0 ? attachment : 0;
+        if (attachment <= 0)
+            return cube;
         return Math.Min(cube, attachment);
     }
 
     /// <summary>Whether this device can both build and render into a cube of <paramref name="faceSize"/>.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The face size is zero or negative.</exception>
-    public bool CanAttachCubeFaces(int faceSize)
-        => DeviceExtentLimits.CanAttach(ResolveCubeFaceAttachmentBudget(), faceSize, faceSize);
+    public bool CanAttachCubeFaces(int faceSize) =>
+        DeviceExtentLimits.CanAttach(ResolveCubeFaceAttachmentBudget(), faceSize, faceSize);
 
     /// <summary>Reads the limits <paramref name="context"/> reports.</summary>
     public static Device3DExtentBudget FromContext(IGraphicsContext context)

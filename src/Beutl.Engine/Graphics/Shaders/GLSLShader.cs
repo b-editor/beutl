@@ -28,16 +28,15 @@ public sealed class GLSLShader : IDisposable
     }
 
     /// <summary>Gets the shared graphics context, or <see langword="null"/> when it cannot run a pipeline.</summary>
-    private static IGraphicsContext? TryGetGraphicsContext()
-        => GraphicsContextFactory.SharedContext is { Supports3DRendering: true } context ? context : null;
+    private static IGraphicsContext? TryGetGraphicsContext() =>
+        GraphicsContextFactory.SharedContext is { Supports3DRendering: true } context ? context : null;
 
     /// <inheritdoc cref="TryGetGraphicsContext"/>
     /// <exception cref="InvalidOperationException">The platform cannot run a 3D pipeline.</exception>
-    private static IGraphicsContext RequireGraphicsContext()
-        => TryGetGraphicsContext() ?? throw new InvalidOperationException(No3DRenderingMessage);
+    private static IGraphicsContext RequireGraphicsContext() =>
+        TryGetGraphicsContext() ?? throw new InvalidOperationException(No3DRenderingMessage);
 
-    public static GLSLShader Create(string fragmentShaderSource)
-        => Create(fragmentShaderSource, 1);
+    public static GLSLShader Create(string fragmentShaderSource) => Create(fragmentShaderSource, 1);
 
     /// <summary>Creates a GLSL fragment program with consecutive sampler2D bindings in set 0.</summary>
     /// <param name="fragmentShaderSource">GLSL source whose output is linear, premultiplied RGBA.</param>
@@ -52,7 +51,8 @@ public sealed class GLSLShader : IDisposable
             context,
             fragmentShaderSource,
             ShaderOutputCoverage.MayLeavePixelsUnwritten,
-            inputCount: inputCount);
+            inputCount: inputCount
+        );
         if (pipeline == null)
         {
             throw new InvalidOperationException("Failed to compile GLSL shader.");
@@ -81,8 +81,9 @@ public sealed class GLSLShader : IDisposable
         CustomFilterEffectContext context,
         IReadOnlyList<EffectTarget> inputs,
         Rect outputBounds,
-        T pushConstants) where T : unmanaged
-        => Render<T, T>(context, inputs, outputBounds, pushConstants, static (_, value) => value);
+        T pushConstants
+    )
+        where T : unmanaged => Render<T, T>(context, inputs, outputBounds, pushConstants, static (_, value) => value);
 
     /// <summary>Renders a pass with constants derived from the actual destination size and clamped density.</summary>
     /// <inheritdoc cref="Render{T}(CustomFilterEffectContext, IReadOnlyList{EffectTarget}, Rect, T)" path="/remarks"/>
@@ -90,11 +91,18 @@ public sealed class GLSLShader : IDisposable
         CustomFilterEffectContext context,
         IReadOnlyList<EffectTarget> inputs,
         Rect outputBounds,
-        Func<EffectTarget, T> createPushConstants) where T : unmanaged
+        Func<EffectTarget, T> createPushConstants
+    )
+        where T : unmanaged
     {
         ArgumentNullException.ThrowIfNull(createPushConstants);
         return Render<T, Func<EffectTarget, T>>(
-            context, inputs, outputBounds, createPushConstants, static (output, factory) => factory(output));
+            context,
+            inputs,
+            outputBounds,
+            createPushConstants,
+            static (output, factory) => factory(output)
+        );
     }
 
     private EffectTarget Render<T, TState>(
@@ -102,7 +110,9 @@ public sealed class GLSLShader : IDisposable
         IReadOnlyList<EffectTarget> inputs,
         Rect outputBounds,
         TState state,
-        Func<EffectTarget, TState, T> createPushConstants) where T : unmanaged
+        Func<EffectTarget, TState, T> createPushConstants
+    )
+        where T : unmanaged
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(context);
@@ -114,7 +124,10 @@ public sealed class GLSLShader : IDisposable
             throw new ArgumentException("Output dimensions must be positive.", nameof(outputBounds));
         int constantSize = Unsafe.SizeOf<T>();
         if (constantSize > 128 || constantSize % 4 != 0)
-            throw new ArgumentException("Push constants must occupy a multiple of 4 bytes, up to 128 bytes.", nameof(createPushConstants));
+            throw new ArgumentException(
+                "Push constants must occupy a multiple of 4 bytes, up to 128 bytes.",
+                nameof(createPushConstants)
+            );
 
         if (inputs.Count == 1)
         {
@@ -128,7 +141,13 @@ public sealed class GLSLShader : IDisposable
             for (int i = 0; i < inputs.Count; i++)
                 textures[i] = GetInputTexture(inputs, i);
             return RenderWithTextures(
-                context, inputs, textures.AsSpan(0, inputs.Count), outputBounds, state, createPushConstants);
+                context,
+                inputs,
+                textures.AsSpan(0, inputs.Count),
+                outputBounds,
+                state,
+                createPushConstants
+            );
         }
         finally
         {
@@ -136,9 +155,9 @@ public sealed class GLSLShader : IDisposable
         }
     }
 
-    private static ITexture2D GetInputTexture(IReadOnlyList<EffectTarget> inputs, int index)
-        => inputs[index]?.RenderTarget?.Texture
-           ?? throw new ArgumentException($"Input {index} must have a materialized GPU texture.", nameof(inputs));
+    private static ITexture2D GetInputTexture(IReadOnlyList<EffectTarget> inputs, int index) =>
+        inputs[index]?.RenderTarget?.Texture
+        ?? throw new ArgumentException($"Input {index} must have a materialized GPU texture.", nameof(inputs));
 
     private EffectTarget RenderWithTextures<T, TState>(
         CustomFilterEffectContext context,
@@ -146,11 +165,14 @@ public sealed class GLSLShader : IDisposable
         ReadOnlySpan<ITexture2D> textures,
         Rect outputBounds,
         TState state,
-        Func<EffectTarget, TState, T> createPushConstants) where T : unmanaged
+        Func<EffectTarget, TState, T> createPushConstants
+    )
+        where T : unmanaged
     {
-        EffectTarget output = outputBounds == inputs[0].Bounds
-            ? context.CreateNativeTargetLike(inputs[0])
-            : context.CreateNativeTarget(outputBounds);
+        EffectTarget output =
+            outputBounds == inputs[0].Bounds
+                ? context.CreateNativeTargetLike(inputs[0])
+                : context.CreateNativeTarget(outputBounds);
         if (output.IsEmpty)
             return output;
         try
@@ -180,7 +202,8 @@ public sealed class GLSLShader : IDisposable
             context,
             fragmentShaderSource,
             ShaderOutputCoverage.MayLeavePixelsUnwritten,
-            inputCount: 2);
+            inputCount: 2
+        );
         if (pipeline == null)
         {
             throw new InvalidOperationException("Failed to compile GLSL dual-texture shader.");
@@ -211,7 +234,8 @@ public sealed class GLSLShader : IDisposable
             GLSLFilterPipeline? pipeline = GLSLFilterPipeline.Create(
                 context,
                 fragmentShaderSource,
-                ShaderOutputCoverage.MayLeavePixelsUnwritten);
+                ShaderOutputCoverage.MayLeavePixelsUnwritten
+            );
             if (pipeline == null)
             {
                 errorText = "Failed to compile GLSL shader.";
@@ -241,7 +265,8 @@ public sealed class GLSLShader : IDisposable
     {
         if (_pipeline.InputCount != 1)
             throw new InvalidOperationException(
-                $"This shader requires {_pipeline.InputCount} inputs. Use Render with all input targets instead of single-input Apply methods.");
+                $"This shader requires {_pipeline.InputCount} inputs. Use Render with all input targets instead of single-input Apply methods."
+            );
     }
 
     /// <summary>
@@ -276,7 +301,9 @@ public sealed class GLSLShader : IDisposable
         EffectTarget target,
         ITexture2D source,
         TState state,
-        Func<EffectTarget, TState, T> createPushConstants) where T : unmanaged
+        Func<EffectTarget, TState, T> createPushConstants
+    )
+        where T : unmanaged
     {
         EffectTarget newTarget = context.CreateNativeTargetLike(target);
         RenderTarget? newRenderTarget = newTarget.RenderTarget;
@@ -304,7 +331,8 @@ public sealed class GLSLShader : IDisposable
         }
     }
 
-    public void Apply<T>(CustomFilterEffectContext context, T pushConstants) where T : unmanaged
+    public void Apply<T>(CustomFilterEffectContext context, T pushConstants)
+        where T : unmanaged
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureSingleInput();
@@ -326,7 +354,9 @@ public sealed class GLSLShader : IDisposable
     public void ApplyMultiPass<T>(
         CustomFilterEffectContext context,
         int passCount,
-        Func<int, EffectTarget, T> createPushConstants) where T : unmanaged
+        Func<int, EffectTarget, T> createPushConstants
+    )
+        where T : unmanaged
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureSingleInput();
@@ -355,21 +385,24 @@ public sealed class GLSLShader : IDisposable
                     target,
                     sourceTexture,
                     (Factory: createPushConstants, Pass: 0),
-                    static (input, state) => state.Factory(state.Pass, input));
+                    static (input, state) => state.Factory(state.Pass, input)
+                );
                 continue;
             }
 
             using NativeFilterTextureLease? pingLease = context.TryAcquireNativeScratchTexture(
                 graphicsContext,
                 width,
-                height);
+                height
+            );
             if (pingLease is null)
                 continue;
 
             using NativeFilterTextureLease? pongLease = context.TryAcquireNativeScratchTexture(
                 graphicsContext,
                 width,
-                height);
+                height
+            );
             if (pongLease is null)
                 continue;
 
@@ -395,13 +428,13 @@ public sealed class GLSLShader : IDisposable
                 target,
                 current,
                 (Factory: createPushConstants, Pass: passCount - 1),
-                static (input, state) => state.Factory(state.Pass, input));
+                static (input, state) => state.Factory(state.Pass, input)
+            );
         }
     }
 
-    public void Apply<T>(
-        CustomFilterEffectContext context,
-        Func<EffectTarget, T> createPushConstants) where T : unmanaged
+    public void Apply<T>(CustomFilterEffectContext context, Func<EffectTarget, T> createPushConstants)
+        where T : unmanaged
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureSingleInput();
@@ -415,19 +448,16 @@ public sealed class GLSLShader : IDisposable
             if (!TryPrepareSourceTexture(target, out ITexture2D? sourceTexture))
                 continue;
 
-            RunPassIntoReplacement(
-                context,
-                i,
-                target,
-                sourceTexture,
-                createPushConstants,
-                static (input, factory) => factory(input));
+            RunPassIntoReplacement(context, i, target, sourceTexture, createPushConstants, static (input, factory) =>
+                factory(input)
+            );
         }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _pipelineLifetime.Dispose();
     }

@@ -30,9 +30,8 @@ public partial class ShaderRenderPassNode : ShaderGraphicsPassNode
         }
         """;
 
-    public ShaderRenderPassNode() : this(deferFixedPorts: false)
-    {
-    }
+    public ShaderRenderPassNode()
+        : this(deferFixedPorts: false) { }
 
     private protected ShaderRenderPassNode(bool deferFixedPorts)
     {
@@ -66,21 +65,30 @@ public partial class ShaderRenderPassNode : ShaderGraphicsPassNode
 
     private protected override bool ReadsAcrossItsOutput => false;
 
-    private protected override IReadOnlyList<(ShaderStage Stage, string Code)> GetStages()
-        => [(ShaderStage.Vertex, Vertex.Value), (ShaderStage.Fragment, Fragment.Value)];
+    private protected override IReadOnlyList<(ShaderStage Stage, string Code)> GetStages() =>
+        [(ShaderStage.Vertex, Vertex.Value), (ShaderStage.Fragment, Fragment.Value)];
 
     private protected override ShaderProgram CreateProgram(IReadOnlyList<(ShaderStage Stage, string Code)> stages)
     {
-        ShaderSource? Stage(ShaderStage stage) => stages.FirstOrDefault(s => s.Stage == stage) is { Code: { } code } ? new(code) : null;
-        return ShaderProgram.Graphics(Stage(ShaderStage.Vertex)!, Stage(ShaderStage.Fragment)!, Stage(ShaderStage.Geometry),
-            Stage(ShaderStage.TessellationControl), Stage(ShaderStage.TessellationEvaluation));
+        ShaderSource? Stage(ShaderStage stage) =>
+            stages.FirstOrDefault(s => s.Stage == stage) is { Code: { } code } ? new(code) : null;
+        return ShaderProgram.Graphics(
+            Stage(ShaderStage.Vertex)!,
+            Stage(ShaderStage.Fragment)!,
+            Stage(ShaderStage.Geometry),
+            Stage(ShaderStage.TessellationControl),
+            Stage(ShaderStage.TessellationEvaluation)
+        );
     }
 
-    private protected override void RecordPass(ShaderGraphBuilder builder, string name, ShaderProgram program, Action<ShaderPassBuilder> record)
-        => builder.Render(name, program, record);
+    private protected override void RecordPass(
+        ShaderGraphBuilder builder,
+        string name,
+        ShaderProgram program,
+        Action<ShaderPassBuilder> record
+    ) => builder.Render(name, program, record);
 
-    private protected override void RecordDefaultWork(ShaderPassBuilder pass, ShaderImage workImage)
-        => pass.Draw(3);
+    private protected override void RecordDefaultWork(ShaderPassBuilder pass, ShaderImage workImage) => pass.Draw(3);
 
     public partial class Resource
     {
@@ -88,8 +96,10 @@ public partial class ShaderRenderPassNode : ShaderGraphicsPassNode
         {
             base.Update(context);
             ShaderGraphValue<ShaderPassResult> pass = Result!;
-            DepthOutput = new(recording => recording.Evaluate(pass).Depth
-                ?? throw new InvalidOperationException(NodeGraphStrings.ShaderError_NoDepthAttachment));
+            DepthOutput = new(recording =>
+                recording.Evaluate(pass).Depth
+                ?? throw new InvalidOperationException(NodeGraphStrings.ShaderError_NoDepthAttachment)
+            );
         }
     }
 }
@@ -98,18 +108,25 @@ public partial class ShaderRenderPassNode : ShaderGraphicsPassNode
 public partial class ShaderExtendedRenderPassNode : ShaderRenderPassNode
 {
     [DataType(CustomDataTypes.Code)]
-    [Display(Name = nameof(NodeGraphStrings.ShaderPort_TessellationControlCode), ResourceType = typeof(NodeGraphStrings))]
+    [Display(
+        Name = nameof(NodeGraphStrings.ShaderPort_TessellationControlCode),
+        ResourceType = typeof(NodeGraphStrings)
+    )]
     public IProperty<string> TessellationControl { get; } = new ValueOnlyProperty<string>("");
 
     [DataType(CustomDataTypes.Code)]
-    [Display(Name = nameof(NodeGraphStrings.ShaderPort_TessellationEvaluationCode), ResourceType = typeof(NodeGraphStrings))]
+    [Display(
+        Name = nameof(NodeGraphStrings.ShaderPort_TessellationEvaluationCode),
+        ResourceType = typeof(NodeGraphStrings)
+    )]
     public IProperty<string> TessellationEvaluation { get; } = new ValueOnlyProperty<string>("");
 
     [DataType(CustomDataTypes.Code)]
     [Display(Name = nameof(NodeGraphStrings.ShaderPort_GeometryCode), ResourceType = typeof(NodeGraphStrings))]
     public IProperty<string> Geometry { get; } = new ValueOnlyProperty<string>("");
 
-    public ShaderExtendedRenderPassNode() : base(deferFixedPorts: true)
+    public ShaderExtendedRenderPassNode()
+        : base(deferFixedPorts: true)
     {
         ScanProperties<ShaderExtendedRenderPassNode>();
         AddCodeInput(TessellationControl);

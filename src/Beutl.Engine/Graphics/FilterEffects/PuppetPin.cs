@@ -19,8 +19,11 @@ public sealed partial class PuppetPin : EngineObject
     public IProperty<Point> RestPosition { get; } = Property.CreateValue<Point>();
 
     /// <summary>The pin's destination, normalized to the effect's input bounds.</summary>
-    [Display(Name = nameof(GraphicsStrings.Position), ResourceType = typeof(GraphicsStrings),
-        Description = nameof(GraphicsStrings.Puppet_PositionDescription))]
+    [Display(
+        Name = nameof(GraphicsStrings.Position),
+        ResourceType = typeof(GraphicsStrings),
+        Description = nameof(GraphicsStrings.Puppet_PositionDescription)
+    )]
     [DisplayFormat(DataFormatString = "0.####")]
     [NumberStep(0.01, 0.001)]
     public IExpressionProperty<Point> Position { get; } = Property.CreateAnimatable<Point>();

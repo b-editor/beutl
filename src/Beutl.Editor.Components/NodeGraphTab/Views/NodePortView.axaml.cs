@@ -40,19 +40,22 @@ public partial class NodePortView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _nodeView = this.FindAncestorOfType<GraphNodeView>();
-        if (ProvidedEditor != null && portPt != null) _nodeView?.AttachNestedPort(portPt);
+        if (ProvidedEditor != null && portPt != null)
+            _nodeView?.AttachNestedPort(portPt);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (ProvidedEditor != null && portPt != null) _nodeView?.DetachNestedPort(portPt);
+        if (ProvidedEditor != null && portPt != null)
+            _nodeView?.DetachNestedPort(portPt);
         _nodeView = null;
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnDataContextDetached(NodeMemberViewModel obj)
     {
-        if (ProvidedEditor != null && portPt != null) _nodeView?.DetachNestedPort(portPt);
+        if (ProvidedEditor != null && portPt != null)
+            _nodeView?.DetachNestedPort(portPt);
         _disposables.Clear();
         grid.Children.Clear();
 
@@ -64,16 +67,17 @@ public partial class NodePortView : UserControl
 
     internal void UpdateNodePortPosition()
     {
-        if (_nodeView is { DataContext: GraphNodeViewModel nodeViewModel }
+        if (
+            _nodeView is { DataContext: GraphNodeViewModel nodeViewModel }
             && DataContext is NodePortViewModel viewModel
-            && nodeViewModel.IsExpanded.Value)
+            && nodeViewModel.IsExpanded.Value
+        )
         {
             if (_listNodePortPanel != null)
             {
                 for (int i = 0; i < _listNodePortPanel.Children.Count - 1; i++) // skip placeholder
                 {
-                    if (_listNodePortPanel.Children[i] is NodePortPoint sp
-                        && sp.Tag is ConnectionViewModel connVM)
+                    if (_listNodePortPanel.Children[i] is NodePortPoint sp && sp.Tag is ConnectionViewModel connVM)
                     {
                         Point? pos = sp.TranslatePoint(new(5, 5), _nodeView);
                         if (pos.HasValue)
@@ -120,20 +124,23 @@ public partial class NodePortView : UserControl
 
     // The point a wire dropped on this row lands on, after a list port's slots: none when the row shows no point
     // or its point is disabled.
-    internal NodePortPoint? DropTarget
-        => (portPt ?? _listNodePortPanel?.Children[^1] as NodePortPoint) is { IsEffectivelyEnabled: true } point ? point : null;
+    internal NodePortPoint? DropTarget =>
+        (portPt ?? _listNodePortPanel?.Children[^1] as NodePortPoint) is { IsEffectivelyEnabled: true } point
+            ? point
+            : null;
 
     // An expanded editor's content holds other rows, so a wire drops only on its header.
-    internal double DropHeight
-        => _editor != null
-           && NameScope.GetNameScope(_editor)?.Find<Control>("expandToggle") is { IsEffectivelyVisible: true } header
-           && header.TranslatePoint(new Point(0, header.Bounds.Height + header.Margin.Bottom), this) is { } bottom
+    internal double DropHeight =>
+        _editor != null
+        && NameScope.GetNameScope(_editor)?.Find<Control>("expandToggle") is { IsEffectivelyVisible: true } header
+        && header.TranslatePoint(new Point(0, header.Bounds.Height + header.Margin.Bottom), this) is { } bottom
             ? bottom.Y
             : Bounds.Height;
 
     internal Point? GetPortPosition()
     {
-        if (_nodeView == null) return null;
+        if (_nodeView == null)
+            return null;
         double edge = DataContext is InputPortViewModel ? 0 : _nodeView.Bounds.Width;
         if (IsEffectivelyVisible && portPt != null)
         {
@@ -142,10 +149,12 @@ public partial class NodePortView : UserControl
             return portPt.TranslatePoint(new(5, 5), _nodeView);
         }
         // Object editors hide their content panel, leaving the header above it visible.
-        Control? visibleParent = this.GetVisualAncestors().OfType<Control>()
+        Control? visibleParent = this.GetVisualAncestors()
+            .OfType<Control>()
             .FirstOrDefault(control => control.IsEffectivelyVisible);
         return visibleParent?.TranslatePoint(new Point(0, 12), _nodeView) is { } header
-            ? new Point(edge, header.Y) : null;
+            ? new Point(edge, header.Y)
+            : null;
     }
 
     private void InitNodePortPoint(NodePortViewModel obj)
@@ -168,7 +177,7 @@ public partial class NodePortView : UserControl
         {
             Brush = obj.Color,
             [!NodePortPoint.IsConnectedProperty] = obj.IsConnected.ToBinding(),
-            VerticalAlignment = VerticalAlignment.Top
+            VerticalAlignment = VerticalAlignment.Top,
         };
         portPt.ConnectRequested += OnNodePortPointConnectRequested;
 
@@ -176,9 +185,17 @@ public partial class NodePortView : UserControl
         {
             Grid.SetColumn(portPt, 0);
             portPt.Margin = new Thickness(ProvidedEditor == null ? -6 : 0, 4, 0, 0);
-            portPt.Bind(IsEnabledProperty, input.CanConnect
-                .CombineLatest(input.IsConnected, obj.GraphNodeViewModel.CanEdit,
-                    (canConnect, connected, editable) => editable && (canConnect || connected)).ToBinding())
+            portPt
+                .Bind(
+                    IsEnabledProperty,
+                    input
+                        .CanConnect.CombineLatest(
+                            input.IsConnected,
+                            obj.GraphNodeViewModel.CanEdit,
+                            (canConnect, connected, editable) => editable && (canConnect || connected)
+                        )
+                        .ToBinding()
+                )
                 .DisposeWith(_disposables);
         }
         else
@@ -204,11 +221,7 @@ public partial class NodePortView : UserControl
 
     private void InitListNodePortPoints(NodePortViewModel obj)
     {
-        _listNodePortPanel = new StackPanel
-        {
-            Orientation = Orientation.Vertical,
-            Spacing = 2
-        };
+        _listNodePortPanel = new StackPanel { Orientation = Orientation.Vertical, Spacing = 2 };
 
         if (obj is InputPortViewModel)
         {
@@ -221,53 +234,50 @@ public partial class NodePortView : UserControl
             _listNodePortPanel.Margin = new Thickness(6, 4, 0, 0);
         }
 
-        var placeholder = new NodePortPoint
-        {
-            Brush = obj.Color,
-            IsConnected = false,
-        };
+        var placeholder = new NodePortPoint { Brush = obj.Color, IsConnected = false };
         placeholder.ConnectRequested += OnNodePortPointConnectRequested;
         BindCanEdit(placeholder, obj);
         AddContextFlyout(obj, placeholder);
         _listNodePortPanel.Children.Add(placeholder);
 
         obj.Connections.ForEachItem(
-            (index, connVM) =>
-            {
-                var portPt = new NodePortPoint
+                (index, connVM) =>
                 {
-                    Brush = obj.Color,
-                    IsConnected = true,
-                    Tag = connVM,
-                };
-                Interaction.GetBehaviors(portPt).Add(new ListPortDragBehavior());
-                BindCanEdit(portPt, obj);
-                _listNodePortPanel.Children.Insert(index, portPt);
-                Dispatcher.UIThread.Post(UpdateNodePortPosition, DispatcherPriority.Background);
-            },
-            (index, connVM) =>
-            {
-                if (index < _listNodePortPanel.Children.Count - 1)
+                    var portPt = new NodePortPoint
+                    {
+                        Brush = obj.Color,
+                        IsConnected = true,
+                        Tag = connVM,
+                    };
+                    Interaction.GetBehaviors(portPt).Add(new ListPortDragBehavior());
+                    BindCanEdit(portPt, obj);
+                    _listNodePortPanel.Children.Insert(index, portPt);
+                    Dispatcher.UIThread.Post(UpdateNodePortPosition, DispatcherPriority.Background);
+                },
+                (index, connVM) =>
                 {
-                    _listNodePortPanel.Children.RemoveAt(index);
+                    if (index < _listNodePortPanel.Children.Count - 1)
+                    {
+                        _listNodePortPanel.Children.RemoveAt(index);
+                    }
+                    Dispatcher.UIThread.Post(UpdateNodePortPosition, DispatcherPriority.Background);
+                },
+                () =>
+                {
+                    while (_listNodePortPanel.Children.Count > 1)
+                    {
+                        _listNodePortPanel.Children.RemoveAt(0);
+                    }
                 }
-                Dispatcher.UIThread.Post(UpdateNodePortPosition, DispatcherPriority.Background);
-            },
-            () =>
-            {
-                while (_listNodePortPanel.Children.Count > 1)
-                {
-                    _listNodePortPanel.Children.RemoveAt(0);
-                }
-            })
-        .DisposeWith(_disposables);
+            )
+            .DisposeWith(_disposables);
 
         grid.Children.Add(_listNodePortPanel);
     }
 
     // A disabled port point takes no drag, double click or menu, each of which edits the graph.
-    private void BindCanEdit(NodePortPoint portPt, NodePortViewModel obj)
-        => portPt.Bind(IsEnabledProperty, obj.GraphNodeViewModel.CanEdit.ToBinding()).DisposeWith(_disposables);
+    private void BindCanEdit(NodePortPoint portPt, NodePortViewModel obj) =>
+        portPt.Bind(IsEnabledProperty, obj.GraphNodeViewModel.CanEdit.ToBinding()).DisposeWith(_disposables);
 
     private void AddContextFlyout(NodePortViewModel obj, NodePortPoint portPt)
     {
@@ -276,33 +286,33 @@ public partial class NodePortView : UserControl
             new FAMenuFlyoutItem()
             {
                 Text = Strings.Disconnect,
-                Command = new ReactiveCommand()
-                    .WithSubscribe(obj.DisconnectAll)
-            }
+                Command = new ReactiveCommand().WithSubscribe(obj.DisconnectAll),
+            },
         };
 
         if (obj.Model is IDynamicPort)
         {
-            list.Add(new FAMenuFlyoutItem()
-            {
-                Text = Strings.Remove,
-                Command = new ReactiveCommand()
-                    .WithSubscribe(obj.Remove)
-            });
-
-            list.Add(new FAMenuFlyoutItem()
-            {
-                Text = Strings.RenameMenu,
-                Command = new ReactiveCommand().WithSubscribe(RenameClick),
-                IconSource = new FluentIconSource
+            list.Add(
+                new FAMenuFlyoutItem()
                 {
-                    Icon = Icon.Rename
+                    Text = Strings.Remove,
+                    Command = new ReactiveCommand().WithSubscribe(obj.Remove),
                 }
-            });
+            );
+
+            list.Add(
+                new FAMenuFlyoutItem()
+                {
+                    Text = Strings.RenameMenu,
+                    Command = new ReactiveCommand().WithSubscribe(RenameClick),
+                    IconSource = new FluentIconSource { Icon = Icon.Rename },
+                }
+            );
         }
 
         var flyout = new FAMenuFlyout();
-        foreach (var item in list) flyout.Items.Add(item);
+        foreach (var item in list)
+            flyout.Items.Add(item);
         portPt.ContextFlyout = flyout;
     }
 
@@ -310,10 +320,7 @@ public partial class NodePortView : UserControl
     {
         if (DataContext is NodePortViewModel viewModel)
         {
-            var flyout = new RenameFlyout()
-            {
-                Text = viewModel.Model?.Name.Value
-            };
+            var flyout = new RenameFlyout() { Text = viewModel.Model?.Name.Value };
 
             flyout.Confirmed += OnNameConfirmed;
 
@@ -323,8 +330,7 @@ public partial class NodePortView : UserControl
 
     private void OnNameConfirmed(object? sender, string? e)
     {
-        if (sender is RenameFlyout flyout
-            && DataContext is NodePortViewModel viewModel)
+        if (sender is RenameFlyout flyout && DataContext is NodePortViewModel viewModel)
         {
             flyout.Confirmed -= OnNameConfirmed;
             viewModel.UpdateName(e);
@@ -333,7 +339,9 @@ public partial class NodePortView : UserControl
 
     private void InitEditor(NodeMemberViewModel obj)
     {
-        var headers = obj.Name.Select(name => obj.PropertyEditorContext is PropertyEditorViewModel model ? model.FormatHeader(name) : name);
+        var headers = obj.Name.Select(name =>
+            obj.PropertyEditorContext is PropertyEditorViewModel model ? model.FormatHeader(name) : name
+        );
         if (ProvidedEditor is { } provided)
         {
             Classes.Add("nested");
@@ -372,9 +380,7 @@ public partial class NodePortView : UserControl
                 Classes = { "node-label" },
                 // Match the standard embedded editor header (outer margin + template inset).
                 Margin = ProvidedEditor != null ? new Thickness(8, 0, 0, 0) : default,
-                HorizontalAlignment = obj is OutputPortViewModel
-                    ? HorizontalAlignment.Right
-                    : HorizontalAlignment.Left
+                HorizontalAlignment = obj is OutputPortViewModel ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             };
             TextBlock label = _label;
             label.Bind(TextBlock.TextProperty, headers.ToBinding()).DisposeWith(_disposables);
@@ -384,17 +390,22 @@ public partial class NodePortView : UserControl
                 INodeMember member = obj.Model;
                 IPropertyAdapter? property = member.Property;
                 string? description = member.Display.Value?.GetDescription();
-                if (string.IsNullOrWhiteSpace(description)) description = property?.Description;
-                ToolTip.SetTip(label, PropertyHoverInfoFormatter.Format(
-                    member.AssociatedType ?? property?.PropertyType, description, property?.GetAttributes()));
+                if (string.IsNullOrWhiteSpace(description))
+                    description = property?.Description;
+                ToolTip.SetTip(
+                    label,
+                    PropertyHoverInfoFormatter.Format(
+                        member.AssociatedType ?? property?.PropertyType,
+                        description,
+                        property?.GetAttributes()
+                    )
+                );
             }
 
             UpdateHoverInfo();
             if (obj.Model is NodeMember nodeMember)
             {
-                nodeMember.Display.GetObservable().Skip(1)
-                    .Subscribe(_ => UpdateHoverInfo())
-                    .DisposeWith(_disposables);
+                nodeMember.Display.GetObservable().Skip(1).Subscribe(_ => UpdateHoverInfo()).DisposeWith(_disposables);
             }
 
             Grid.SetColumn(_label, 1);
@@ -415,10 +426,7 @@ public partial class NodePortView : UserControl
         {
             InitNodePortPoint(portObj);
 
-            portObj.IsConnected
-                .ObserveOnUIDispatcher()
-                .Subscribe(OnIsConnectedChanged)
-                .DisposeWith(_disposables);
+            portObj.IsConnected.ObserveOnUIDispatcher().Subscribe(OnIsConnectedChanged).DisposeWith(_disposables);
         }
         else if (_label != null)
         {
@@ -431,19 +439,19 @@ public partial class NodePortView : UserControl
         switch (monitorObj.Model?.ContentKind)
         {
             case NodeMonitorContentKind.Text:
-                {
-                    SelectableTextBlock textBlock = CreateMonitorText(monitorObj);
-                    Grid.SetColumn(textBlock, 1);
-                    grid.Children.Add(textBlock);
-                    break;
-                }
+            {
+                SelectableTextBlock textBlock = CreateMonitorText(monitorObj);
+                Grid.SetColumn(textBlock, 1);
+                grid.Children.Add(textBlock);
+                break;
+            }
             case NodeMonitorContentKind.Image:
-                {
-                    BitmapView bitmapView = CreateMonitorImage(monitorObj);
-                    Grid.SetColumn(bitmapView, 1);
-                    grid.Children.Add(bitmapView);
-                    break;
-                }
+            {
+                BitmapView bitmapView = CreateMonitorImage(monitorObj);
+                Grid.SetColumn(bitmapView, 1);
+                grid.Children.Add(bitmapView);
+                break;
+            }
         }
     }
 
@@ -452,10 +460,9 @@ public partial class NodePortView : UserControl
         var textBlock = new SelectableTextBlock
         {
             FontFamily = new Avalonia.Media.FontFamily("Cascadia Mono, Consolas, monospace"),
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
         };
-        textBlock.Bind(TextBlock.TextProperty, monitorObj.DisplayText.ToBinding())
-            .DisposeWith(_disposables);
+        textBlock.Bind(TextBlock.TextProperty, monitorObj.DisplayText.ToBinding()).DisposeWith(_disposables);
         return textBlock;
     }
 
@@ -466,7 +473,7 @@ public partial class NodePortView : UserControl
             MaxHeight = 200,
             MaxWidth = 200,
             Stretch = Avalonia.Media.Stretch.Uniform,
-            Source = monitorObj.DisplayBitmap
+            Source = monitorObj.DisplayBitmap,
         };
 
         void OnImageInvalidated(object? sender, EventArgs e)
@@ -476,7 +483,8 @@ public partial class NodePortView : UserControl
         }
 
         monitorObj.ImageInvalidated += OnImageInvalidated;
-        Disposable.Create(() =>
+        Disposable
+            .Create(() =>
             {
                 monitorObj.ImageInvalidated -= OnImageInvalidated;
                 bitmapView.Source = null;

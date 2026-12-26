@@ -50,8 +50,10 @@ public sealed class MediaTimeAgentTimesTests
     {
         using (MediaTimeJsonConverter.ReadNumbersAsSeconds())
         {
-            Assert.That(JsonSerializer.Deserialize<MediaTime>(JsonSerializer.Serialize(text)),
-                Is.EqualTo(MediaTime.FromSeconds(seconds)));
+            Assert.That(
+                JsonSerializer.Deserialize<MediaTime>(JsonSerializer.Serialize(text)),
+                Is.EqualTo(MediaTime.FromSeconds(seconds))
+            );
         }
     }
 
@@ -106,7 +108,10 @@ public sealed class MediaTimeAgentTimesTests
             {
                 Assert.Multiple(() =>
                 {
-                    Assert.That(JsonSerializer.Deserialize<MediaTime>("\"0.5\""), Is.EqualTo(MediaTime.FromSeconds(0.5)));
+                    Assert.That(
+                        JsonSerializer.Deserialize<MediaTime>("\"0.5\""),
+                        Is.EqualTo(MediaTime.FromSeconds(0.5))
+                    );
                     Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<MediaTime>("\"0,5\""));
                 });
             }
@@ -140,7 +145,9 @@ public sealed class MediaTimeAgentTimesTests
         var rate = new Rational(30000, 1001);
         MediaTime frame = MediaTime.FromFrames(37, rate);
         double seconds = frame.ToSeconds();
-        string timeSpan = JsonSerializer.Serialize(TimeSpan.FromTicks(frame.ToTicks(MidpointRounding.ToNegativeInfinity)));
+        string timeSpan = JsonSerializer.Serialize(
+            TimeSpan.FromTicks(frame.ToTicks(MidpointRounding.ToNegativeInfinity))
+        );
 
         using (MediaTimeJsonConverter.ReadOnFrameGrid(rate))
         using (MediaTimeJsonConverter.ReadNumbersAsSeconds())
@@ -149,11 +156,18 @@ public sealed class MediaTimeAgentTimesTests
             Assert.Multiple(() =>
             {
                 Assert.That(fromTimeSpan, Is.EqualTo(frame));
-                Assert.That(JsonSerializer.Deserialize<MediaTime>(JsonSerializer.Serialize(seconds, JsonHelper.SerializerOptions)),
-                    Is.EqualTo(frame));
-                Assert.That(JsonSerializer.Deserialize<MediaTime>(
-                        JsonSerializer.Serialize(seconds.ToString("R", CultureInfo.InvariantCulture))),
-                    Is.EqualTo(frame));
+                Assert.That(
+                    JsonSerializer.Deserialize<MediaTime>(
+                        JsonSerializer.Serialize(seconds, JsonHelper.SerializerOptions)
+                    ),
+                    Is.EqualTo(frame)
+                );
+                Assert.That(
+                    JsonSerializer.Deserialize<MediaTime>(
+                        JsonSerializer.Serialize(seconds.ToString("R", CultureInfo.InvariantCulture))
+                    ),
+                    Is.EqualTo(frame)
+                );
             });
         }
     }
@@ -169,7 +183,7 @@ public sealed class MediaTimeAgentTimesTests
         {
             ["$type"] = "[Beutl.ProjectSystem]:Element",
             [nameof(Element.Start)] = start,
-            [nameof(Element.Length)] = length
+            [nameof(Element.Length)] = length,
         };
 
         Element element;
@@ -191,14 +205,19 @@ public sealed class MediaTimeAgentTimesTests
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(false, true)]
-    public void An_Element_ends_on_the_same_frame_whether_its_times_are_numbers_or_texts(bool startIsNumber, bool lengthIsNumber)
+    public void An_Element_ends_on_the_same_frame_whether_its_times_are_numbers_or_texts(
+        bool startIsNumber,
+        bool lengthIsNumber
+    )
     {
         const double halfFrame = 0.0166667;
         var json = new JsonObject
         {
             ["$type"] = "[Beutl.ProjectSystem]:Element",
             [nameof(Element.Start)] = startIsNumber ? halfFrame : halfFrame.ToString("R", CultureInfo.InvariantCulture),
-            [nameof(Element.Length)] = lengthIsNumber ? halfFrame : halfFrame.ToString("R", CultureInfo.InvariantCulture)
+            [nameof(Element.Length)] = lengthIsNumber
+                ? halfFrame
+                : halfFrame.ToString("R", CultureInfo.InvariantCulture),
         };
 
         var rate = new Rational(30, 1);
@@ -254,7 +273,8 @@ public sealed class MediaTimeAgentTimesTests
             Assert.That(restored.Length.Value, Is.EqualTo(source.Length.Value));
             Assert.That(
                 ((RectShape)restored.Objects.Single()).Width.GetKeyFrameAnimation()!.KeyFrames.Single().KeyTime.Value,
-                Is.EqualTo(KeyTimeOf(source)));
+                Is.EqualTo(KeyTimeOf(source))
+            );
         });
     }
 
@@ -289,14 +309,15 @@ public sealed class MediaTimeAgentTimesTests
         {
             ["$type"] = "[Beutl.ProjectSystem]:Element",
             [nameof(Element.Start)] = 2,
-            [nameof(Element.Length)] = 1
+            [nameof(Element.Length)] = 1,
         };
 
         var asFile = (Element)CoreSerializer.DeserializeFromJsonObject((JsonObject)json.DeepClone(), typeof(Element));
         Element asDocument;
         using (MediaTimeJsonConverter.ReadNumbersAsSeconds())
         {
-            asDocument = (Element)CoreSerializer.DeserializeFromJsonObject((JsonObject)json.DeepClone(), typeof(Element));
+            asDocument = (Element)
+                CoreSerializer.DeserializeFromJsonObject((JsonObject)json.DeepClone(), typeof(Element));
         }
 
         Assert.Multiple(() =>
@@ -330,14 +351,16 @@ public sealed class MediaTimeAgentTimesTests
         return scene;
     }
 
-    private static MediaTime KeyTimeOf(Element element)
-        => ((RectShape)element.Objects.Single()).Width.GetKeyFrameAnimation()!.KeyFrames.Single().KeyTime.Value;
+    private static MediaTime KeyTimeOf(Element element) =>
+        ((RectShape)element.Objects.Single()).Width.GetKeyFrameAnimation()!.KeyFrames.Single().KeyTime.Value;
 
-    private static string[] Describe(Scene scene)
-        =>
+    private static string[] Describe(Scene scene) =>
         [
             $"scene {scene.Start.Value.Flicks} + {scene.Duration.Value.Flicks}, marker {scene.Markers.Single().Time.Value.Flicks}",
-            .. scene.Children.OrderBy(element => element.ZIndex.Value).Select(element =>
-                $"{element.Start.Value.Flicks} + {element.Length.Value.Flicks}, key {KeyTimeOf(element).Flicks}"),
+            .. scene
+                .Children.OrderBy(element => element.ZIndex.Value)
+                .Select(element =>
+                    $"{element.Start.Value.Flicks} + {element.Length.Value.Flicks}, key {KeyTimeOf(element).Flicks}"
+                ),
         ];
 }

@@ -9,7 +9,8 @@ public sealed class CompositionPlanStore
 {
     internal object SyncRoot { get; } = new();
 
-    internal string HostSeed { get; } = $"host:{Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant()}";
+    internal string HostSeed { get; } =
+        $"host:{Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant()}";
 
     internal Dictionary<string, CompositionPlanState> Plans { get; } = new(StringComparer.Ordinal);
 }
@@ -21,13 +22,13 @@ public sealed class AgentSessionManager(CompositionPlanStore? plans = null)
     private Func<IEditingSession>? _requestTarget;
     private IEditingSession? _requestSession;
 
-    public IEditingSession? CurrentSession => _requestTarget is { } resolve
-        ? _requestSession ??= resolve()
-        : _currentSource?.CurrentSession;
+    public IEditingSession? CurrentSession =>
+        _requestTarget is { } resolve ? _requestSession ??= resolve() : _currentSource?.CurrentSession;
 
     // The session already bound to this call, without resolving a live request target, which can fail before
     // the call names its scene.
-    internal IEditingSession? PeekSession() => _requestTarget is null ? _currentSource?.CurrentSession : _requestSession;
+    internal IEditingSession? PeekSession() =>
+        _requestTarget is null ? _currentSource?.CurrentSession : _requestSession;
 
     // Live MCP registers this manager per request. Resolve lazily, after the MCP argument filter,
     // and capture one binding so later UI navigation cannot retarget this call.
@@ -51,7 +52,8 @@ public sealed class AgentSessionManager(CompositionPlanStore? plans = null)
     private static string BuildSessionKey(IEditingSession session)
     {
         return session.ReadOnSession(() =>
-            $"{session.Source}:{session.Root.Uri?.ToString() ?? session.Root.Id.Value.ToString()}");
+            $"{session.Source}:{session.Root.Uri?.ToString() ?? session.Root.Id.Value.ToString()}"
+        );
     }
 
     public void UseSource(ISessionSource source)
@@ -62,8 +64,7 @@ public sealed class AgentSessionManager(CompositionPlanStore? plans = null)
 
     public IEditingSession RequireSession()
     {
-        return CurrentSession
-               ?? throw new SessionUnavailableException();
+        return CurrentSession ?? throw new SessionUnavailableException();
     }
 
     public string ResolveCompositionSeed(string? seed)
@@ -92,7 +93,8 @@ public sealed class AgentSessionManager(CompositionPlanStore? plans = null)
         JsonObject inputProps,
         JsonObject desiredDocument,
         JsonArray expectedChangeSet,
-        IReadOnlySet<Guid> knownNewIds)
+        IReadOnlySet<Guid> knownNewIds
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionKey);
         string id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
@@ -105,7 +107,8 @@ public sealed class AgentSessionManager(CompositionPlanStore? plans = null)
             (JsonObject)desiredDocument.DeepClone(),
             (JsonArray)expectedChangeSet.DeepClone(),
             knownNewIds.ToArray(),
-            DateTimeOffset.UtcNow);
+            DateTimeOffset.UtcNow
+        );
         lock (_plans.SyncRoot)
         {
             // Plans are only removed on a successful apply; abandoned ones (never applied, failed
@@ -139,20 +142,26 @@ public sealed class AgentSessionManager(CompositionPlanStore? plans = null)
 
         if (state is null)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.StaleHandle,
-                $"Composition plan '{planId}' was not found.",
-                planId,
-                "Run plan_composition again and pass the returned planId to apply_composition."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.StaleHandle,
+                    $"Composition plan '{planId}' was not found.",
+                    planId,
+                    "Run plan_composition again and pass the returned planId to apply_composition."
+                )
+            );
         }
 
         if (!StringComparer.Ordinal.Equals(state.SessionKey, currentKey))
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.StaleHandle,
-                $"Composition plan '{planId}' belongs to a different editing session.",
-                planId,
-                "Run plan_composition again in the active session."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.StaleHandle,
+                    $"Composition plan '{planId}' belongs to a different editing session.",
+                    planId,
+                    "Run plan_composition again in the active session."
+                )
+            );
         }
 
         return state;
@@ -176,26 +185,22 @@ public sealed record CompositionPlanState(
     JsonObject DesiredDocument,
     JsonArray ExpectedChangeSet,
     IReadOnlyList<Guid> KnownNewIds,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt
+);
 
 // An edit waited longer than its deadline for the user's gesture in the live editor to end.
 public sealed class UserEditingException : Exception
 {
     public UserEditingException()
-        : base("The user is editing in Beutl.")
-    {
-    }
+        : base("The user is editing in Beutl.") { }
 
-    public ToolError ToError()
-        => new(ErrorCode.UserEditing, Message, null, "Retry after the user's edit ends.");
+    public ToolError ToError() => new(ErrorCode.UserEditing, Message, null, "Retry after the user's edit ends.");
 }
 
 public sealed class SessionUnavailableException : Exception
 {
     public SessionUnavailableException()
-        : base("No active editing session is available.")
-    {
-    }
+        : base("No active editing session is available.") { }
 
     public ToolError ToError()
     {
@@ -203,6 +208,7 @@ public sealed class SessionUnavailableException : Exception
             ErrorCode.NoActiveEditorSession,
             Message,
             null,
-            "If the editor is exporting or switching projects, wait until it is enabled and retry. In live MCP, call list_scenes and pass sceneId on each scene tool call. In stdio MCP, call create_project/open_project to start a file-backed session.");
+            "If the editor is exporting or switching projects, wait until it is enabled and retry. In live MCP, call list_scenes and pass sceneId on each scene tool call. In stdio MCP, call create_project/open_project to start a file-backed session."
+        );
     }
 }

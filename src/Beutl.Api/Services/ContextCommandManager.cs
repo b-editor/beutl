@@ -15,13 +15,15 @@ namespace Beutl.Api.Services;
 public record ContextCommandEntry(
     Type ExtensionType,
     ContextCommandDefinition Definition,
-    CoreList<ContextCommandParsedKeyGesture> KeyGestures);
+    CoreList<ContextCommandParsedKeyGesture> KeyGestures
+);
 
 public record ContextCommandParsedKeyGesture(KeyGesture? KeyGesture, OSPlatform Platform);
 
 public class ContextCommandManager : IBeutlApiResource
 {
     private readonly ILogger _logger = Log.CreateLogger<ContextCommandManager>();
+
     // Replaced whole on each registration and never changed, so a reader on another thread keeps what it started with.
     // A copy of a Dictionary, unlike an ImmutableDictionary, lists the extensions in the order they registered.
     private volatile Dictionary<Type, ContextCommandEntry[]> _entries = new();
@@ -49,11 +51,8 @@ public class ContextCommandManager : IBeutlApiResource
 
     private void Register(Type extensionType, IEnumerable<ContextCommandDefinition> commands)
     {
-        var definitions = commands.Select(def
-                => new ContextCommandEntry(
-                    extensionType,
-                    def,
-                    new(DefaultGestures(def))))
+        var definitions = commands
+            .Select(def => new ContextCommandEntry(extensionType, def, new(DefaultGestures(def))))
             .ToArray();
 
         Restore(definitions);
@@ -67,8 +66,8 @@ public class ContextCommandManager : IBeutlApiResource
     }
 
     // The gestures the definition declares, before the saved ones apply.
-    private IEnumerable<ContextCommandParsedKeyGesture> DefaultGestures(ContextCommandDefinition definition)
-        => definition.KeyGestures?.Select(ParseKeyGesture).Where(i => i != null!) ?? [];
+    private IEnumerable<ContextCommandParsedKeyGesture> DefaultGestures(ContextCommandDefinition definition) =>
+        definition.KeyGestures?.Select(ParseKeyGesture).Where(i => i != null!) ?? [];
 
     // A gesture without a platform yields null, which DefaultGestures filters out.
     private ContextCommandParsedKeyGesture ParseKeyGesture(ContextCommandKeyGesture g)
@@ -82,7 +81,9 @@ public class ContextCommandManager : IBeutlApiResource
         try
         {
             return new ContextCommandParsedKeyGesture(
-                g.KeyGesture == null ? null : KeyGesture.Parse(g.KeyGesture), g.Platform.Value);
+                g.KeyGesture == null ? null : KeyGesture.Parse(g.KeyGesture),
+                g.Platform.Value
+            );
         }
         catch (Exception ex)
         {
@@ -125,14 +126,20 @@ public class ContextCommandManager : IBeutlApiResource
     /// N-th gesture of <paramref name="platform"/> (a command may bind several, e.g. V and
     /// Escape); only that slot changes, so remapping one binding cannot destroy the others.
     /// </summary>
-    public void ChangeKeyGesture(ContextCommandEntry entry, KeyGesture? keyGesture, OSPlatform platform, int gestureIndex = 0)
+    public void ChangeKeyGesture(
+        ContextCommandEntry entry,
+        KeyGesture? keyGesture,
+        OSPlatform platform,
+        int gestureIndex = 0
+    )
     {
         int seen = 0;
         bool changed = false;
         for (int i = 0; i < entry.KeyGestures.Count; i++)
         {
             var gesture = entry.KeyGestures[i];
-            if (gesture.Platform != platform) continue;
+            if (gesture.Platform != platform)
+                continue;
 
             if (seen == gestureIndex)
             {
@@ -152,8 +159,10 @@ public class ContextCommandManager : IBeutlApiResource
             if (gestureIndex != seen)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(gestureIndex), gestureIndex,
-                    $"The platform '{platform}' has {seen} gesture slot(s); only an existing slot or the next free slot can be assigned.");
+                    nameof(gestureIndex),
+                    gestureIndex,
+                    $"The platform '{platform}' has {seen} gesture slot(s); only an existing slot or the next free slot can be assigned."
+                );
             }
 
             entry.KeyGestures.Add(new ContextCommandParsedKeyGesture(keyGesture, platform));
@@ -164,16 +173,18 @@ public class ContextCommandManager : IBeutlApiResource
         _settingsStore.Save(
             entry.Definition.Id,
             entry.KeyGestures.Where(g => g.Platform == platform).Select(g => g.KeyGesture).ToArray(),
-            platform);
+            platform
+        );
         GesturesChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    internal bool HasCustomKeyGestures(ContextCommandEntry entry, OSPlatform platform)
-        => _settingsStore.Contains(entry.Definition.Id, platform);
+    internal bool HasCustomKeyGestures(ContextCommandEntry entry, OSPlatform platform) =>
+        _settingsStore.Contains(entry.Definition.Id, platform);
 
     internal void ResetKeyGestures(ContextCommandEntry entry, OSPlatform platform)
     {
-        if (!_settingsStore.Clear(entry.Definition.Id, platform)) return;
+        if (!_settingsStore.Clear(entry.Definition.Id, platform))
+            return;
 
         entry.KeyGestures.RemoveAll(entry.KeyGestures.Where(gesture => gesture.Platform == platform).ToArray());
         if (entry.Definition.KeyGestures is { } defaults)
@@ -225,7 +236,8 @@ public class ContextCommandManager : IBeutlApiResource
             int seen = 0;
             for (int index = 0; index < slots.Count && seen < gestures.Count; index++)
             {
-                if (slots[index].Platform != platform) continue;
+                if (slots[index].Platform != platform)
+                    continue;
 
                 slots[index] = new ContextCommandParsedKeyGesture(gestures[seen], platform);
                 seen++;
@@ -274,37 +286,41 @@ public class ContextCommandManager : IBeutlApiResource
     }
 
     private static Task HandleKeyDownAsync(
-        Extension extension, object context, KeyEventArgs args, ContextCommandEntry[] entries, ILogger logger,
-        INotificationService hostNotifications)
+        Extension extension,
+        object context,
+        KeyEventArgs args,
+        ContextCommandEntry[] entries,
+        ILogger logger,
+        INotificationService hostNotifications
+    )
     {
         var notifications = ExtensionGuard.FindNotifications(context) ?? hostNotifications;
         return ExecuteSafelyAsync(
             () => ExtensionGuard.CallAsync(extension, notifications, () => DispatchAsync(context, args, entries)),
-            logger, notifications);
+            logger,
+            notifications
+        );
     }
 
-    internal static async Task ExecuteSafelyAsync(Func<Task> execute, ILogger logger, INotificationService notifications)
+    internal static async Task ExecuteSafelyAsync(
+        Func<Task> execute,
+        ILogger logger,
+        INotificationService notifications
+    )
     {
         try
         {
             await execute();
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             logger.LogError(ex, "A context command failed at the input event boundary.");
-            notifications.ShowError(
-                MessageStrings.UnexpectedError,
-                MessageStrings.OperationFailed);
+            notifications.ShowError(MessageStrings.UnexpectedError, MessageStrings.OperationFailed);
         }
     }
 
-    private static async Task DispatchAsync(
-        object context,
-        KeyEventArgs args,
-        ContextCommandEntry[] entries)
+    private static async Task DispatchAsync(object context, KeyEventArgs args, ContextCommandEntry[] entries)
     {
         foreach (ContextCommandEntry entry in entries)
         {
@@ -331,12 +347,12 @@ public class ContextCommandManager : IBeutlApiResource
         : OSPlatform.Linux;
 
     // The entry's gestures on this platform, in their order.
-    internal static IEnumerable<KeyGesture?> CurrentGestures(ContextCommandEntry entry)
-        => entry.KeyGestures.Where(gesture => gesture.Platform == CurrentPlatform).Select(gesture => gesture.KeyGesture);
+    internal static IEnumerable<KeyGesture?> CurrentGestures(ContextCommandEntry entry) =>
+        entry.KeyGestures.Where(gesture => gesture.Platform == CurrentPlatform).Select(gesture => gesture.KeyGesture);
 
     // Whether the key is one of the entry's gestures on this platform, as dispatch decides it.
-    internal static bool Matches(ContextCommandEntry entry, KeyEventArgs args)
-        => CurrentGestures(entry).Any(gesture => gesture?.Matches(args) == true);
+    internal static bool Matches(ContextCommandEntry entry, KeyEventArgs args) =>
+        CurrentGestures(entry).Any(gesture => gesture?.Matches(args) == true);
 }
 
 internal sealed class ContextCommandSettingsStore : IBeutlApiResource
@@ -347,17 +363,17 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     internal static readonly OSPlatform[] SyncedPlatforms = [OSPlatform.Windows, OSPlatform.Linux, OSPlatform.OSX];
 
     private readonly ILogger _logger = Log.CreateLogger<ContextCommandSettingsStore>();
+
     // Null when nothing is written to disk.
     private readonly string? _filePath;
+
     // Whether _json was read from the file. A save then changes the file as it is by then (#5235), and otherwise
     // replaces it with _json.
     private readonly bool _readFromFile;
     private JsonObject _json = [];
 
     public ContextCommandSettingsStore()
-        : this(Path.Combine(Helper.AppRoot, KeymapFileName))
-    {
-    }
+        : this(Path.Combine(Helper.AppRoot, KeymapFileName)) { }
 
     // Reads and writes the keymap.json at filePath, such as one in a test's home.
     internal ContextCommandSettingsStore(string filePath)
@@ -425,8 +441,7 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     private static void SetGestures(JsonObject json, string name, IReadOnlyList<KeyGesture?> gestures, OSPlatform os)
     {
         string platform = os.ToString();
-        if (!json.TryGetPropertyValue(platform, out var node)
-            || node is not JsonObject obj)
+        if (!json.TryGetPropertyValue(platform, out var node) || node is not JsonObject obj)
         {
             obj = new JsonObject();
             json[platform] = obj;
@@ -445,9 +460,12 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     public bool Clear(string name, OSPlatform os)
     {
         // Older files may spell a platform differently from OSPlatform.ToString().
-        var saved = PlatformSections(_json, os).Where(section => section.ContainsKey(name))
-            .Select(section => (Section: section, Gestures: section[name])).ToArray();
-        if (saved.Length == 0) return false;
+        var saved = PlatformSections(_json, os)
+            .Where(section => section.ContainsKey(name))
+            .Select(section => (Section: section, Gestures: section[name]))
+            .ToArray();
+        if (saved.Length == 0)
+            return false;
 
         foreach (var (section, _) in saved)
             section.Remove(name);
@@ -556,8 +574,7 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     internal static string SyncKey(OSPlatform platform, string command) => $"{platform}/{command}";
 
     // The platform part is read in any case, like the sections of older files; a command id may itself hold a slash.
-    internal static bool TryParseSyncKey(
-        string key, out OSPlatform platform, [NotNullWhen(true)] out string? command)
+    internal static bool TryParseSyncKey(string key, out OSPlatform platform, [NotNullWhen(true)] out string? command)
     {
         int slash = key.IndexOf('/');
         if (slash > 0 && slash < key.Length - 1 && ToSyncedPlatform(key[..slash]) is { } parsed)
@@ -583,12 +600,13 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
         return null;
     }
 
-    internal bool Contains(string name, OSPlatform os)
-        => PlatformSections(_json, os).Any(section => section.ContainsKey(name));
+    internal bool Contains(string name, OSPlatform os) =>
+        PlatformSections(_json, os).Any(section => section.ContainsKey(name));
 
-    private static IEnumerable<JsonObject> PlatformSections(JsonObject json, OSPlatform os)
-        => json.Where(pair => string.Equals(pair.Key, os.ToString(), StringComparison.OrdinalIgnoreCase))
-            .Select(pair => pair.Value).OfType<JsonObject>();
+    private static IEnumerable<JsonObject> PlatformSections(JsonObject json, OSPlatform os) =>
+        json.Where(pair => string.Equals(pair.Key, os.ToString(), StringComparison.OrdinalIgnoreCase))
+            .Select(pair => pair.Value)
+            .OfType<JsonObject>();
 
     /// <summary>
     /// The persisted per-platform gesture lists for a command, slot order preserved. A null
@@ -600,8 +618,10 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     {
         foreach (var (key, node) in _json)
         {
-            if (ToSyncedPlatform(key) is null) continue;
-            if (node is not JsonObject obj || !obj.TryGetPropertyValue(name, out JsonNode? value)) continue;
+            if (ToSyncedPlatform(key) is null)
+                continue;
+            if (node is not JsonObject obj || !obj.TryGetPropertyValue(name, out JsonNode? value))
+                continue;
 
             List<KeyGesture?> gestures = value is JsonArray array
                 ? array.Select(ParseGesture).ToList()
@@ -615,9 +635,7 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     // slots after it keep their positions.
     private KeyGesture? ParseGesture(JsonNode? node)
     {
-        if (node is not JsonValue value
-            || !value.TryGetValue(out string? text)
-            || string.IsNullOrEmpty(text))
+        if (node is not JsonValue value || !value.TryGetValue(out string? text) || string.IsNullOrEmpty(text))
         {
             return null;
         }
@@ -636,7 +654,8 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     // Writes the keymap after an edit of _json. The edit is made again here, to the content the file has by then.
     private void SaveAll(Func<JsonObject, JsonObject> edit)
     {
-        if (_filePath is not { } fileName) return;
+        if (_filePath is not { } fileName)
+            return;
 
         if (_readFromFile)
         {

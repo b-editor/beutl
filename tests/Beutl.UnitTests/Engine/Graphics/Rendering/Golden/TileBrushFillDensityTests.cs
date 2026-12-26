@@ -34,7 +34,8 @@ public class TileBrushFillDensityTests
         TileMode tileMode,
         RelativeRect dest,
         Stretch stretch,
-        Drawable? content = null)
+        Drawable? content = null
+    )
     {
         var brush = new DrawableBrush();
         brush.Drawable.Value = content ?? MakeEllipse();
@@ -61,13 +62,15 @@ public class TileBrushFillDensityTests
             using Drawable.Resource directResource = MakeDirectEllipse();
             using Bitmap direct = GoldenImageHarness.RenderAtScale(directResource, Frame, 2f);
             using Drawable.Resource brushResource = MakeBrushFilled(TileMode.None, RelativeRect.Fill, Stretch.Fill);
-            using Bitmap brush = GoldenImageHarness.RenderAtScale(
-                brushResource, Frame, 2f);
+            using Bitmap brush = GoldenImageHarness.RenderAtScale(brushResource, Frame, 2f);
             double ssim = ImageMetrics.Ssim(direct, brush);
             double mae = ImageMetrics.MeanAbsoluteError(direct, brush);
             TestContext.WriteLine($"[DrawableBrush fill None @2x] vs direct SSIM={ssim:F4} MAE={mae:F4}");
-            Assert.That(ssim, Is.GreaterThan(GoldenThresholds.ExactSsimMin),
-                $"DrawableBrush fill is not device-dense at SSAA: SSIM={ssim:F4}");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(GoldenThresholds.ExactSsimMin),
+                $"DrawableBrush fill is not device-dense at SSAA: SSIM={ssim:F4}"
+            );
         });
     }
 
@@ -82,18 +85,20 @@ public class TileBrushFillDensityTests
         {
             var dest = new RelativeRect(destX, destY, 0.5f, 0.5f, RelativeUnit.Relative);
             using Drawable.Resource fullResource = MakeBrushFilled(TileMode.Tile, dest, Stretch.Uniform);
-            using Bitmap full = GoldenImageHarness.RenderAtScale(
-                fullResource, Frame, 1f);
+            using Bitmap full = GoldenImageHarness.RenderAtScale(fullResource, Frame, 1f);
             using Drawable.Resource ssResource = MakeBrushFilled(TileMode.Tile, dest, Stretch.Uniform);
-            using Bitmap ss = GoldenImageHarness.RenderAtScale(
-                ssResource, Frame, 2f);
+            using Bitmap ss = GoldenImageHarness.RenderAtScale(ssResource, Frame, 2f);
             using Bitmap down = GoldenImageHarness.MitchellResampleTo(ss, new PixelSize(full.Width, full.Height));
             double ssim = ImageMetrics.Ssim(full, down);
             double mae = ImageMetrics.MeanAbsoluteError(full, down);
             TestContext.WriteLine(
-                $"[DrawableBrush Tile at ({destX}, {destY})] 1.0 vs 2.0-down SSIM={ssim:F4} MAE={mae:F4}");
-            Assert.That(ssim, Is.GreaterThan(GoldenThresholds.ExactSsimMin),
-                $"DrawableBrush tiling at ({destX}, {destY}) diverged across render scale (mistiled): SSIM={ssim:F4}");
+                $"[DrawableBrush Tile at ({destX}, {destY})] 1.0 vs 2.0-down SSIM={ssim:F4} MAE={mae:F4}"
+            );
+            Assert.That(
+                ssim,
+                Is.GreaterThan(GoldenThresholds.ExactSsimMin),
+                $"DrawableBrush tiling at ({destX}, {destY}) diverged across render scale (mistiled): SSIM={ssim:F4}"
+            );
         });
     }
 
@@ -120,15 +125,17 @@ public class TileBrushFillDensityTests
             host.Fill.Value = brush;
 
             using Drawable.Resource filledResource = host.ToResource(CompositionContext.Default);
-            using Bitmap filled = GoldenImageHarness.RenderAtScale(
-                filledResource, Frame, 1f);
+            using Bitmap filled = GoldenImageHarness.RenderAtScale(filledResource, Frame, 1f);
 
             int litWidth = LitWidthOnCentreRow(filled);
             TestContext.WriteLine($"[DrawableBrush 40->160 fill] lit width on the centre row = {litWidth}px");
-            Assert.That(litWidth, Is.GreaterThan(150),
+            Assert.That(
+                litWidth,
+                Is.GreaterThan(150),
                 "a Stretch.Fill drawable brush must scale its content to the destination; "
-                + "a lit width near the drawable's own 40px means the tile calculator was handed "
-                + "the destination box as the source size");
+                    + "a lit width near the drawable's own 40px means the tile calculator was handed "
+                    + "the destination box as the source size"
+            );
         });
     }
 
@@ -179,11 +186,17 @@ public class TileBrushFillDensityTests
             TestContext.WriteLine($"[DrawableBrush split 66x46 -> 180x120] painted = {painted}");
             Assert.Multiple(() =>
             {
-                Assert.That(painted.Width, Is.EqualTo(172).Within(3),
+                Assert.That(
+                    painted.Width,
+                    Is.EqualTo(172).Within(3),
                     "the split source must stretch to the destination; a width near the source's own 66px "
-                    + "means the brush was handed the host box as its content bounds");
-                Assert.That(painted.Height, Is.EqualTo(120).Within(3),
-                    "Stretch.Uniform must cover the constraining axis of the destination");
+                        + "means the brush was handed the host box as its content bounds"
+                );
+                Assert.That(
+                    painted.Height,
+                    Is.EqualTo(120).Within(3),
+                    "Stretch.Uniform must cover the constraining axis of the destination"
+                );
             });
         });
     }
@@ -196,16 +209,21 @@ public class TileBrushFillDensityTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using Drawable.Resource filledResource = MakeEffectedBrushHost(new LayerEffect());
-            using Bitmap filled = GoldenImageHarness.RenderAtScale(
-                filledResource, Frame, 1f);
+            using Bitmap filled = GoldenImageHarness.RenderAtScale(filledResource, Frame, 1f);
             PixelRect painted = PaintedBounds(filled);
             TestContext.WriteLine($"[DrawableBrush layer 60x40 -> 180x120] painted = {painted}");
             Assert.Multiple(() =>
             {
-                Assert.That(painted.Width, Is.EqualTo(180).Within(3),
-                    "a bounds-preserving effect must leave the brush stretching against the 60x40 source");
-                Assert.That(painted.Height, Is.EqualTo(120).Within(3),
-                    "a bounds-preserving effect must leave the brush stretching against the 60x40 source");
+                Assert.That(
+                    painted.Width,
+                    Is.EqualTo(180).Within(3),
+                    "a bounds-preserving effect must leave the brush stretching against the 60x40 source"
+                );
+                Assert.That(
+                    painted.Height,
+                    Is.EqualTo(120).Within(3),
+                    "a bounds-preserving effect must leave the brush stretching against the 60x40 source"
+                );
             });
         });
     }
@@ -222,7 +240,8 @@ public class TileBrushFillDensityTests
             ReadOnlySpan<ushort> row = bitmap.GetRow<ushort>(y);
             for (int x = 0; x < bitmap.Width; x++)
             {
-                if ((float)BitConverter.UInt16BitsToHalf(row[x * 4]) <= 0.01f) continue;
+                if ((float)BitConverter.UInt16BitsToHalf(row[x * 4]) <= 0.01f)
+                    continue;
                 left = Math.Min(left, x);
                 top = Math.Min(top, y);
                 right = Math.Max(right, x);
@@ -242,8 +261,10 @@ public class TileBrushFillDensityTests
         for (int x = 0; x < bitmap.Width; x++)
         {
             float luma = (float)BitConverter.UInt16BitsToHalf(row[x * 4]);
-            if (luma <= 0.01f) continue;
-            if (first < 0) first = x;
+            if (luma <= 0.01f)
+                continue;
+            if (first < 0)
+                first = x;
             last = x;
         }
 
@@ -279,18 +300,24 @@ public class TileBrushFillDensityTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using Drawable.Resource directResource = MakeStripes().ToResource(CompositionContext.Default);
-            using Bitmap direct = GoldenImageHarness.RenderAtScale(
-                directResource, Frame, 2f);
+            using Bitmap direct = GoldenImageHarness.RenderAtScale(directResource, Frame, 2f);
 
-            using Drawable.Resource filledResource = MakeBrushFilled(TileMode.None, RelativeRect.Fill, Stretch.Fill, MakeStripes());
-            using Bitmap filled = GoldenImageHarness.RenderAtScale(
-                filledResource, Frame, 2f);
+            using Drawable.Resource filledResource = MakeBrushFilled(
+                TileMode.None,
+                RelativeRect.Fill,
+                Stretch.Fill,
+                MakeStripes()
+            );
+            using Bitmap filled = GoldenImageHarness.RenderAtScale(filledResource, Frame, 2f);
 
             double ssim = ImageMetrics.Ssim(direct, filled);
             double mae = ImageMetrics.MeanAbsoluteError(direct, filled);
             TestContext.WriteLine($"[DrawableBrush fill stripes @2x] vs direct SSIM={ssim:F4} MAE={mae:F4}");
-            Assert.That(ssim, Is.GreaterThan(GoldenThresholds.ExactSsimMin),
-                $"high-frequency DrawableBrush fill is not device-dense at SSAA: SSIM={ssim:F4}");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(GoldenThresholds.ExactSsimMin),
+                $"high-frequency DrawableBrush fill is not device-dense at SSAA: SSIM={ssim:F4}"
+            );
         });
     }
 
@@ -302,11 +329,9 @@ public class TileBrushFillDensityTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using Drawable.Resource aResource = MakeBrushFilled(TileMode.None, RelativeRect.Fill, Stretch.Fill);
-            using Bitmap a = GoldenImageHarness.RenderAtScale(
-                aResource, Frame, 1f);
+            using Bitmap a = GoldenImageHarness.RenderAtScale(aResource, Frame, 1f);
             using Drawable.Resource bResource = MakeBrushFilled(TileMode.None, RelativeRect.Fill, Stretch.Fill);
-            using Bitmap b = GoldenImageHarness.RenderAtScale(
-                bResource, Frame, 1f);
+            using Bitmap b = GoldenImageHarness.RenderAtScale(bResource, Frame, 1f);
             GoldenImageHarness.AssertByteIdentical(a, b);
         });
     }
@@ -373,8 +398,11 @@ public class TileBrushFillDensityTests
             double ssim = ImageMetrics.Ssim(full, down);
             double mae = ImageMetrics.MeanAbsoluteError(full, down);
             TestContext.WriteLine($"[ImageBrush fill @2x] 1.0 vs 2.0-down SSIM={ssim:F4} MAE={mae:F4}");
-            Assert.That(ssim, Is.GreaterThan(GoldenThresholds.ExactSsimMin),
-                $"ImageBrush fill is not density-consistent across render scale: SSIM={ssim:F4}");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(GoldenThresholds.ExactSsimMin),
+                $"ImageBrush fill is not density-consistent across render scale: SSIM={ssim:F4}"
+            );
         });
     }
 
@@ -422,8 +450,11 @@ public class TileBrushFillDensityTests
                 }
             }
 
-            Assert.That(blendedPixels, Is.GreaterThan(0),
-                "High-density ImageBrush must apply BitmapInterpolationMode even when the local brush transform is identity.");
+            Assert.That(
+                blendedPixels,
+                Is.GreaterThan(0),
+                "High-density ImageBrush must apply BitmapInterpolationMode even when the local brush transform is identity."
+            );
         });
     }
 }

@@ -12,7 +12,9 @@ internal sealed class VerticalTextLayout : IDisposable
     {
         public bool Sideways => Text.Orientation == TextRunOrientation.Sideways;
     }
+
     internal sealed record Column(List<Run> Runs, float Width, float Height);
+
     public List<Column> Columns { get; } = [];
     public Size Size { get; private set; }
 
@@ -43,7 +45,8 @@ internal sealed class VerticalTextLayout : IDisposable
                     {
                         string cluster = enumerator.GetTextElement();
                         int orientation = VerticalOrientation.Get(cluster);
-                        bool sideways = orientation == 0
+                        bool sideways =
+                            orientation == 0
                             || (orientation == 2 && !HasVerticalAlternate(source, font, cluster, alternates, shapers));
                         if (previousSideways is { } previous && previous != sideways)
                         {
@@ -80,8 +83,11 @@ internal sealed class VerticalTextLayout : IDisposable
                 }
             }
             // The shared line enumerator omits the final empty line after a trailing newline.
-            if (lastSource is not null && elements[^1] is { IgnoreLineBreaks: false } lastElement
-                && (lastElement.Text.EndsWith('\n') || lastElement.Text.EndsWith('\r')))
+            if (
+                lastSource is not null
+                && elements[^1] is { IgnoreLineBreaks: false } lastElement
+                && (lastElement.Text.EndsWith('\n') || lastElement.Text.EndsWith('\r'))
+            )
             {
                 float width = MeasureEmptyColumn(lastSource);
                 Columns.Add(new Column([], width, 0));
@@ -100,8 +106,8 @@ internal sealed class VerticalTextLayout : IDisposable
         }
     }
 
-    private static float MeasureColumnWidth(float size, FontMetrics metrics)
-        => MathF.Max(size, metrics.Descent - metrics.Ascent + metrics.Leading);
+    private static float MeasureColumnWidth(float size, FontMetrics metrics) =>
+        MathF.Max(size, metrics.Descent - metrics.Ascent + metrics.Leading);
 
     private static float MeasureEmptyColumn(FormattedText source)
     {
@@ -119,10 +125,23 @@ internal sealed class VerticalTextLayout : IDisposable
             * Matrix.CreateTranslation(center + (metrics.Ascent + metrics.Descent) / 2, top + run.Offset);
     }
 
-    private static bool HasVerticalAlternate(FormattedText source, SKFont font, string cluster,
-        Dictionary<(SKTypeface Typeface, string Cluster), bool> alternates, Dictionary<SKTypeface, TextShaper> shapers)
+    private static bool HasVerticalAlternate(
+        FormattedText source,
+        SKFont font,
+        string cluster,
+        Dictionary<(SKTypeface Typeface, string Cluster), bool> alternates,
+        Dictionary<SKTypeface, TextShaper> shapers
+    )
     {
-        foreach (TextFontFallback.Run run in TextFontFallback.GetRuns(source.Fonts, cluster.AsSpan(), font, source.Style, source.Weight))
+        foreach (
+            TextFontFallback.Run run in TextFontFallback.GetRuns(
+                source.Fonts,
+                cluster.AsSpan(),
+                font,
+                source.Style,
+                source.Weight
+            )
+        )
         {
             var key = (run.Typeface, cluster);
             if (alternates.TryGetValue(key, out bool hasAlternate))
@@ -157,8 +176,8 @@ internal sealed class VerticalTextLayout : IDisposable
     public void Dispose()
     {
         foreach (Column column in Columns)
-            foreach (Run run in column.Runs)
-                run.Text.Dispose();
+        foreach (Run run in column.Runs)
+            run.Text.Dispose();
         Columns.Clear();
     }
 }

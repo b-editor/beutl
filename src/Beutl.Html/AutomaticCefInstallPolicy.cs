@@ -17,11 +17,14 @@ public sealed class AutomaticCefInstallPolicy(RuntimeComponentInstaller installe
     {
         // The installer is asked from a pool thread, so a context the caller runs in cannot be waited on.
         var result = CefInstallResult.From(
-            Task.Run(() => installer.EnsureInstalledAsync(cancellationToken), cancellationToken).GetAwaiter().GetResult());
+            Task.Run(() => installer.EnsureInstalledAsync(cancellationToken), cancellationToken)
+                .GetAwaiter()
+                .GetResult()
+        );
         failure = result.Failure;
         return result.Installed;
     }
 
-    public async Task WaitForInstallAsync(CancellationToken cancellationToken)
-        => _ = await installer.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
+    public async Task WaitForInstallAsync(CancellationToken cancellationToken) =>
+        _ = await installer.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
 }

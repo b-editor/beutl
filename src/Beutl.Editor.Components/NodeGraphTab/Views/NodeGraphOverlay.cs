@@ -7,9 +7,12 @@ namespace Beutl.Editor.Components.NodeGraphTab.Views;
 
 public sealed class NodeGraphOverlay : ZoomBorderBoundControl
 {
-    public static readonly DirectProperty<NodeGraphOverlay, Rect> SelectionRangeProperty
-        = AvaloniaProperty.RegisterDirect<NodeGraphOverlay, Rect>(
-            nameof(SelectionRange), o => o.SelectionRange, (o, v) => o.SelectionRange = v);
+    public static readonly DirectProperty<NodeGraphOverlay, Rect> SelectionRangeProperty =
+        AvaloniaProperty.RegisterDirect<NodeGraphOverlay, Rect>(
+            nameof(SelectionRange),
+            o => o.SelectionRange,
+            (o, v) => o.SelectionRange = v
+        );
 
     private readonly Pen _pen = new();
     private readonly IBrush _selectionFillBrush = new ImmutableSolidColorBrush(Colors.CornflowerBlue, 0.3);

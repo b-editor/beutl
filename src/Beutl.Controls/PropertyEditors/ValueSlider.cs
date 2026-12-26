@@ -15,8 +15,16 @@ public partial class ValueSlider : Control
     static ValueSlider()
     {
         AffectsRender<ValueSlider>(
-            MinimumProperty, MaximumProperty, ValueProperty, OriginProperty,
-            BackgroundProperty, ForegroundProperty, ThumbBrushProperty, ThumbBorderBrushProperty, TickBrushProperty);
+            MinimumProperty,
+            MaximumProperty,
+            ValueProperty,
+            OriginProperty,
+            BackgroundProperty,
+            ForegroundProperty,
+            ThumbBrushProperty,
+            ThumbBorderBrushProperty,
+            TickBrushProperty
+        );
         FocusableProperty.OverrideDefaultValue<ValueSlider>(false);
     }
 

@@ -1,5 +1,4 @@
 ﻿using System.Runtime.InteropServices;
-
 using Silk.NET.Vulkan;
 using SkiaSharp;
 
@@ -20,7 +19,9 @@ internal static class SkiaVulkanInterop
         catch (EntryPointNotFoundException ex)
         {
             throw new NotSupportedException(
-                "Vulkan rendering requires Beutl's libSkiaSharp built by native/SkiaSharp/build.py.", ex);
+                "Vulkan rendering requires Beutl's libSkiaSharp built by native/SkiaSharp/build.py.",
+                ex
+            );
         }
     }
 
@@ -39,12 +40,18 @@ internal static class SkiaVulkanInterop
         GC.KeepAlive(texture);
     }
 
-    [DllImport("libSkiaSharp", CallingConvention = CallingConvention.Cdecl,
-        EntryPoint = "gr_beutl_backendtexture_get_vk_image_layout")]
+    [DllImport(
+        "libSkiaSharp",
+        CallingConvention = CallingConvention.Cdecl,
+        EntryPoint = "gr_beutl_backendtexture_get_vk_image_layout"
+    )]
     [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool GetImageLayout(nint texture, out uint layout);
 
-    [DllImport("libSkiaSharp", CallingConvention = CallingConvention.Cdecl,
-        EntryPoint = "gr_beutl_backendtexture_set_vk_image_layout")]
+    [DllImport(
+        "libSkiaSharp",
+        CallingConvention = CallingConvention.Cdecl,
+        EntryPoint = "gr_beutl_backendtexture_set_vk_image_layout"
+    )]
     private static extern void SetImageLayout(nint texture, uint layout);
 }

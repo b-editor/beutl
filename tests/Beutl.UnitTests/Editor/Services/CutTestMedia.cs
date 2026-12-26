@@ -16,7 +16,8 @@ internal sealed class CutTestDecoderInfo : IDecoderInfo
 
     public MediaReader? Open(string file, MediaOptions options)
     {
-        if (!Path.GetExtension(file).Equals(".testcuts", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!Path.GetExtension(file).Equals(".testcuts", StringComparison.OrdinalIgnoreCase))
+            return null;
         OpenCount++;
         LastFile = file;
         return ReaderFactory?.Invoke() ?? new CutTestReader();
@@ -48,9 +49,15 @@ internal sealed class CutTestReader : MediaReader
     private readonly AudioStreamInfo _audioInfo = new("cut-test", Rational.Zero, 44100, 2);
     private bool _firstFrame = true;
 
-    public CutTestReader(CancellationTokenSource? cancelAfterFirstFrame = null, int? failAtFrame = null,
-        int frameCount = 90, int[]? shotStarts = null, Action<int>? onFrameRead = null, int? readableFrames = null,
-        Func<int, double>? whiteShare = null)
+    public CutTestReader(
+        CancellationTokenSource? cancelAfterFirstFrame = null,
+        int? failAtFrame = null,
+        int frameCount = 90,
+        int[]? shotStarts = null,
+        Action<int>? onFrameRead = null,
+        int? readableFrames = null,
+        Func<int, double>? whiteShare = null
+    )
     {
         _whiteShare = whiteShare;
         _readableFrames = readableFrames ?? frameCount;

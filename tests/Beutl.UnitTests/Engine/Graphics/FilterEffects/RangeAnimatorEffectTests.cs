@@ -76,12 +76,26 @@ public sealed class RangeAnimatorEffectTests
         {
             Assert.That(selected.Bounds.Center.X, Is.EqualTo(center.X).Within(0.001f), "horizontal position");
             Assert.That(selected.Bounds.Center.Y, Is.EqualTo(center.Y).Within(0.001f), "vertical position");
-            Assert.That(selected.Bounds.Width, Is.EqualTo(transformed.Width + 2 * blurMargin).Within(0.001f), "scaled, rotated and blurred width");
-            Assert.That(selected.Bounds.Height, Is.EqualTo(transformed.Height + 2 * blurMargin).Within(0.001f), "scaled, rotated and blurred height");
-            Assert.That(ReadPixel(selected, bitmap, redSide), Is.EqualTo(expectedRed).Within(0.008f),
-                "the rotated red side mixes in linear RGB and keeps its alpha before fading");
-            Assert.That(ReadPixel(selected, bitmap, justOutside)[3], Is.InRange(0.02f, alpha * 0.8f),
-                "the Gaussian blur extends past the transformed edge");
+            Assert.That(
+                selected.Bounds.Width,
+                Is.EqualTo(transformed.Width + 2 * blurMargin).Within(0.001f),
+                "scaled, rotated and blurred width"
+            );
+            Assert.That(
+                selected.Bounds.Height,
+                Is.EqualTo(transformed.Height + 2 * blurMargin).Within(0.001f),
+                "scaled, rotated and blurred height"
+            );
+            Assert.That(
+                ReadPixel(selected, bitmap, redSide),
+                Is.EqualTo(expectedRed).Within(0.008f),
+                "the rotated red side mixes in linear RGB and keeps its alpha before fading"
+            );
+            Assert.That(
+                ReadPixel(selected, bitmap, justOutside)[3],
+                Is.InRange(0.02f, alpha * 0.8f),
+                "the Gaussian blur extends past the transformed edge"
+            );
             for (int i = 0; i < unselected.Length; i++)
             {
                 EffectTarget target = targets[i + 1];
@@ -119,7 +133,11 @@ public sealed class RangeAnimatorEffectTests
         if (x < 0 || x >= bitmap.Width || y < 0 || y >= bitmap.Height)
             return [0, 0, 0, 0];
 
-        return bitmap.GetRow<ushort>(y).Slice(x * 4, 4).ToArray()
-            .Select(bits => (float)BitConverter.UInt16BitsToHalf(bits)).ToArray();
+        return bitmap
+            .GetRow<ushort>(y)
+            .Slice(x * 4, 4)
+            .ToArray()
+            .Select(bits => (float)BitConverter.UInt16BitsToHalf(bits))
+            .ToArray();
     }
 }

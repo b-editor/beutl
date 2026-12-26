@@ -23,8 +23,9 @@ namespace Beutl.UnitTests.Extensions.FFmpeg;
 public sealed class FFmpegMissingLibrariesTests
 {
     private const BindingFlags InstanceFlags = BindingFlags.Instance | BindingFlags.NonPublic;
-    private readonly CapturingLoggerProvider _logs =
-        new(category => category.StartsWith("Beutl.Extensions.FFmpeg", StringComparison.Ordinal));
+    private readonly CapturingLoggerProvider _logs = new(category =>
+        category.StartsWith("Beutl.Extensions.FFmpeg", StringComparison.Ordinal)
+    );
     private HeadlessUnitTestSession _session = null!;
 
     [OneTimeSetUp]
@@ -70,42 +71,65 @@ public sealed class FFmpegMissingLibrariesTests
             ? new FFmpegLibrariesNotFoundException("FFmpeg is not installed.")
             : new InvalidOperationException("Worker query failed.");
 
-        await _session.Dispatch(async () =>
-        {
-            switch (editorKind)
+        await _session.Dispatch(
+            async () =>
             {
-                case "audio":
-                    var audioProperty = CreateProperty(AudioFormat.Fltp);
-                    using (var editor = new AudioFormatEditorViewModel(audioProperty.Object, PropertyEditorExtension.Instance))
-                    {
-                        await FailRefreshAsync(editor, FFmpegOptionsCaches.AudioFormats, failure);
-                        Assert.That(GetField<AudioFormat[]>(editor, "_currentFormats"),
-                            Is.EqualTo(new[] { AudioFormat.Default }.Concat(AudioFormatOptions.All())));
-                        audioProperty.Verify(property => property.SetValue(It.IsAny<AudioFormat>()), Times.Never);
-                    }
-                    break;
-                case "pixel":
-                    var pixelProperty = CreateProperty(FFPixelFormat.YUV420P);
-                    using (var editor = new PixelFormatEditorViewModel(pixelProperty.Object, PropertyEditorExtension.Instance))
-                    {
-                        await FailRefreshAsync(editor, FFmpegOptionsCaches.PixelFormats, failure);
-                        Assert.That(GetField<int[]>(editor, "_currentFormats"), Is.EqualTo(new[] { FFPixelFormat.None }));
-                        pixelProperty.Verify(property => property.SetValue(It.IsAny<int>()), Times.Never);
-                    }
-                    break;
-                default:
-                    var rateProperty = CreateProperty(48000);
-                    using (var editor = new SampleRateEditorViewModel(rateProperty.Object, PropertyEditorExtension.Instance))
-                    {
-                        await FailRefreshAsync(editor, FFmpegOptionsCaches.SampleRates, failure);
-                        Assert.That(GetField<string[]>(editor, "_currentSuggestions"), Is.Empty);
-                        rateProperty.Verify(property => property.SetValue(It.IsAny<int>()), Times.Never);
-                    }
-                    break;
-            }
+                switch (editorKind)
+                {
+                    case "audio":
+                        var audioProperty = CreateProperty(AudioFormat.Fltp);
+                        using (
+                            var editor = new AudioFormatEditorViewModel(
+                                audioProperty.Object,
+                                PropertyEditorExtension.Instance
+                            )
+                        )
+                        {
+                            await FailRefreshAsync(editor, FFmpegOptionsCaches.AudioFormats, failure);
+                            Assert.That(
+                                GetField<AudioFormat[]>(editor, "_currentFormats"),
+                                Is.EqualTo(new[] { AudioFormat.Default }.Concat(AudioFormatOptions.All()))
+                            );
+                            audioProperty.Verify(property => property.SetValue(It.IsAny<AudioFormat>()), Times.Never);
+                        }
+                        break;
+                    case "pixel":
+                        var pixelProperty = CreateProperty(FFPixelFormat.YUV420P);
+                        using (
+                            var editor = new PixelFormatEditorViewModel(
+                                pixelProperty.Object,
+                                PropertyEditorExtension.Instance
+                            )
+                        )
+                        {
+                            await FailRefreshAsync(editor, FFmpegOptionsCaches.PixelFormats, failure);
+                            Assert.That(
+                                GetField<int[]>(editor, "_currentFormats"),
+                                Is.EqualTo(new[] { FFPixelFormat.None })
+                            );
+                            pixelProperty.Verify(property => property.SetValue(It.IsAny<int>()), Times.Never);
+                        }
+                        break;
+                    default:
+                        var rateProperty = CreateProperty(48000);
+                        using (
+                            var editor = new SampleRateEditorViewModel(
+                                rateProperty.Object,
+                                PropertyEditorExtension.Instance
+                            )
+                        )
+                        {
+                            await FailRefreshAsync(editor, FFmpegOptionsCaches.SampleRates, failure);
+                            Assert.That(GetField<string[]>(editor, "_currentSuggestions"), Is.Empty);
+                            rateProperty.Verify(property => property.SetValue(It.IsAny<int>()), Times.Never);
+                        }
+                        break;
+                }
 
-            return 0;
-        }, CancellationToken.None);
+                return 0;
+            },
+            CancellationToken.None
+        );
 
         if (missing)
             Assert.That(_logs.Entries, Is.Empty, "An expected installation state must not be logged.");
@@ -136,16 +160,27 @@ public sealed class FFmpegMissingLibrariesTests
     {
         string home = Directory.CreateTempSubdirectory("beutl-ffmpeg-extension-").FullName;
         using var notifications = new NotificationCapture();
-        using var components = new RuntimeComponentManager(home, () => throw new AssertionException("Nothing is to be downloaded."));
-        using var services = new EditorServiceRegistry().Add<INotificationService>(() => notifications).Add(() => components);
+        using var components = new RuntimeComponentManager(home, () =>
+            throw new AssertionException("Nothing is to be downloaded.")
+        );
+        using var services = new EditorServiceRegistry()
+            .Add<INotificationService>(() => notifications)
+            .Add(() => components);
         var context = new ExtensionContext(services);
         var extension = new FFmpegComponentExtension();
         try
         {
             extension.Load(context);
-            Assert.That(components.Find(FFmpegComponent.ComponentId)?.Owner, Is.Null, "It is Beutl itself that needs it.");
+            Assert.That(
+                components.Find(FFmpegComponent.ComponentId)?.Owner,
+                Is.Null,
+                "It is Beutl itself that needs it."
+            );
             FFmpegLibraryState.NotifyMissing();
-            Assert.That(notifications.All.Single().Title, Is.EqualTo(Beutl.Extensions.FFmpeg.Properties.Strings.FFmpegMissing));
+            Assert.That(
+                notifications.All.Single().Title,
+                Is.EqualTo(Beutl.Extensions.FFmpeg.Properties.Strings.FFmpegMissing)
+            );
 
             extension.Unload(context);
             FFmpegLibraryState.MarkInstalled();
@@ -168,19 +203,28 @@ public sealed class FFmpegMissingLibrariesTests
         return property;
     }
 
-    private static T GetField<T>(object instance, string name)
-        => (T)instance.GetType().GetField(name, InstanceFlags)!.GetValue(instance)!;
+    private static T GetField<T>(object instance, string name) =>
+        (T)instance.GetType().GetField(name, InstanceFlags)!.GetValue(instance)!;
 
-    private static async Task FailRefreshAsync<T>(IPropertyEditorContext editor, FFmpegOptionsCache<T> cache, Exception failure)
+    private static async Task FailRefreshAsync<T>(
+        IPropertyEditorContext editor,
+        FFmpegOptionsCache<T> cache,
+        Exception failure
+    )
     {
         var query = new CodecQueryParams("test-codec", "output.mp4");
         string key = CodecOptionQuery.BuildCacheKey(query);
-        var completion = new TaskCompletionSource<OptionsQueryResult<T>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<OptionsQueryResult<T>>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         // Share an in-flight query with the editor so failures are deterministic without starting a worker.
         Task<OptionsQueryResult<T>> pending = cache.GetOrQueryAsync(key, () => completion.Task);
         // UpdateAsync is private to the shared CodecOptionEditorViewModel base.
-        var refresh = (Task)editor.GetType().BaseType!.GetMethod("UpdateAsync", InstanceFlags)!
-            .Invoke(editor, [query, key, CancellationToken.None])!;
+        var refresh = (Task)
+            editor
+                .GetType()
+                .BaseType!.GetMethod("UpdateAsync", InstanceFlags)!
+                .Invoke(editor, [query, key, CancellationToken.None])!;
         completion.SetException(failure);
         await refresh.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.That(await Assert.CatchAsync<Exception>(async () => await pending), Is.SameAs(failure));

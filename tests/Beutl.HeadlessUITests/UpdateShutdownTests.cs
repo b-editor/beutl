@@ -29,11 +29,15 @@ public class UpdateShutdownTests
         try
         {
             scene.Duration.Value = MediaTime.FromSeconds(73);
-            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                   {
-                       if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
-                           throw new IOException("save failed");
-                   }))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (step, path) =>
+                    {
+                        if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                            throw new IOException("save failed");
+                    }
+                )
+            )
             {
                 Assert.That(await main.TryDisposeForUpdateAsync(() => launched = true), Is.False);
             }
@@ -44,10 +48,16 @@ public class UpdateShutdownTests
                 Assert.That(main.ProjectService.CurrentProject.Value is not null, Is.EqualTo(openProject));
                 Assert.That(main.EditorService.TabItems, Does.Contain(tab));
                 Assert.That(((EditViewModel)tab.Context.Value).IsDisposingOrDisposed, Is.False);
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(30)));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(30))
+                );
             });
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [AvaloniaTest]
@@ -60,20 +70,37 @@ public class UpdateShutdownTests
         MediaTime savedAtLaunch = default;
         try
         {
-            Assert.That(await main.TryDisposeForUpdateAsync(() =>
-            {
-                launches++;
-                savedAtLaunch = CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value;
-                Task<bool> reentrant = main.TryDisposeForUpdateAsync(() => { launches++; return true; });
-                Assert.That(reentrant.IsCompletedSuccessfully && !reentrant.Result, Is.True);
-                return true;
-            }), Is.True);
+            Assert.That(
+                await main.TryDisposeForUpdateAsync(() =>
+                {
+                    launches++;
+                    savedAtLaunch = CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value;
+                    Task<bool> reentrant = main.TryDisposeForUpdateAsync(() =>
+                    {
+                        launches++;
+                        return true;
+                    });
+                    Assert.That(reentrant.IsCompletedSuccessfully && !reentrant.Result, Is.True);
+                    return true;
+                }),
+                Is.True
+            );
             await main.WaitForDisposalAsync();
-            Assert.That(await main.TryDisposeForUpdateAsync(() => { launches++; return true; }), Is.False);
+            Assert.That(
+                await main.TryDisposeForUpdateAsync(() =>
+                {
+                    launches++;
+                    return true;
+                }),
+                Is.False
+            );
             Assert.That(launches, Is.EqualTo(1));
             Assert.That(savedAtLaunch, Is.EqualTo(MediaTime.FromSeconds(73)));
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [AvaloniaTest]
@@ -98,7 +125,10 @@ public class UpdateShutdownTests
             Assert.That(launches, Is.EqualTo(1));
             Assert.That(savedAtLaunch, Is.EqualTo(MediaTime.FromSeconds(73)));
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [AvaloniaTest]
@@ -110,11 +140,15 @@ public class UpdateShutdownTests
         try
         {
             main.SetUpdateOnQuit(() => launches++);
-            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                   {
-                       if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
-                           throw new IOException("save failed");
-                   }))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (step, path) =>
+                    {
+                        if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                            throw new IOException("save failed");
+                    }
+                )
+            )
             {
                 Assert.That(await main.TryDisposeForWindowCloseAsync(), Is.False);
             }
@@ -123,7 +157,10 @@ public class UpdateShutdownTests
             Assert.That(await main.TryDisposeForWindowCloseAsync(), Is.True);
             Assert.That(launches, Is.EqualTo(1));
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [AvaloniaTest]
@@ -136,7 +173,10 @@ public class UpdateShutdownTests
 
             Assert.That(await main.TryDisposeForWindowCloseAsync(), Is.True);
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [AvaloniaTest]
@@ -152,7 +192,10 @@ public class UpdateShutdownTests
             Assert.That(await main.TryDisposeForWindowCloseAsync(), Is.True);
             Assert.That(launched, Is.False);
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [AvaloniaTest]
@@ -168,15 +211,22 @@ public class UpdateShutdownTests
             try
             {
                 accepted = await main.TryDisposeForUpdateAsync(() =>
-                    throws ? throw new IOException("could not start installer") : false);
+                    throws ? throw new IOException("could not start installer") : false
+                );
             }
-            catch (IOException ex) { failure = ex; }
+            catch (IOException ex)
+            {
+                failure = ex;
+            }
 
             Assert.That(accepted, Is.False);
             Assert.That(failure is not null, Is.EqualTo(throws));
             Assert.DoesNotThrow(() => main._beutlClients.GetResource<PackageChangesQueue>());
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [AvaloniaTest]
@@ -214,23 +264,42 @@ public class UpdateShutdownTests
             if (throws)
             {
                 Exception? failure = null;
-                try { await main.TryDisposeForUpdateAsync(() => throw new IOException("launch failed")).WaitAsync(TimeSpan.FromSeconds(20)); }
-                catch (IOException exception) { failure = exception; }
+                try
+                {
+                    await main.TryDisposeForUpdateAsync(() => throw new IOException("launch failed"))
+                        .WaitAsync(TimeSpan.FromSeconds(20));
+                }
+                catch (IOException exception)
+                {
+                    failure = exception;
+                }
                 Assert.That(failure, Is.TypeOf<IOException>());
             }
             else
-                Assert.That(await main.TryDisposeForUpdateAsync(() => false).WaitAsync(TimeSpan.FromSeconds(20)), Is.False);
+                Assert.That(
+                    await main.TryDisposeForUpdateAsync(() => false).WaitAsync(TimeSpan.FromSeconds(20)),
+                    Is.False
+                );
 
             Assert.That(main.ProjectService.CurrentProject.Value, Is.SameAs(opened));
             Assert.That(main.EditorService.SelectedTabItem.Value?.Context.Value.Object, Is.SameAs(activeScene));
-            Assert.That(((EditViewModel)main.EditorService.SelectedTabItem.Value!.Context.Value).IsDisposingOrDisposed, Is.False);
+            Assert.That(
+                ((EditViewModel)main.EditorService.SelectedTabItem.Value!.Context.Value).IsDisposingOrDisposed,
+                Is.False
+            );
             Assert.That(activeScene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(activeScene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(activeScene.Uri!).Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(73))
+            );
             Assert.That(await main.TryDisposeForUpdateAsync(() => true).WaitAsync(TimeSpan.FromSeconds(20)), Is.True);
             await main.WaitForDisposalAsync().WaitAsync(TimeSpan.FromSeconds(20));
             Assert.That(main.ProjectService.CurrentProject.Value, Is.Null);
         }
-        finally { await DisposeShellAsync(main).WaitAsync(TimeSpan.FromSeconds(20)); }
+        finally
+        {
+            await DisposeShellAsync(main).WaitAsync(TimeSpan.FromSeconds(20));
+        }
     }
 
     [AvaloniaTest]
@@ -248,10 +317,16 @@ public class UpdateShutdownTests
             {
                 Assert.That(main.WaitForDisposalAsync().IsCompleted, Is.True);
                 Assert.That(restartAtHandoff, Is.True);
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(73))
+                );
             });
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [AvaloniaTest]
@@ -263,11 +338,15 @@ public class UpdateShutdownTests
         scene.Duration.Value = MediaTime.FromSeconds(73);
         try
         {
-            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                   {
-                       if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
-                           throw new IOException("save failed");
-                   }))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (step, path) =>
+                    {
+                        if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                            throw new IOException("save failed");
+                    }
+                )
+            )
             {
                 Assert.That(await main.RestartAsync(), Is.False);
             }
@@ -283,7 +362,10 @@ public class UpdateShutdownTests
             await main.WaitForDisposalAsync();
             Assert.That(restartAtHandoff, Is.False);
         }
-        finally { await DisposeShellAsync(main); }
+        finally
+        {
+            await DisposeShellAsync(main);
+        }
     }
 
     [Test]
@@ -319,7 +401,8 @@ public class UpdateShutdownTests
     public void A_restart_with_nothing_to_apply_still_goes_through_the_package_tools()
     {
         var queue = new PackageChangesQueue(
-            Path.Combine(Path.GetTempPath(), "beutl-handoff-" + Guid.NewGuid().ToString("N"), "packageChanges.json"));
+            Path.Combine(Path.GetTempPath(), "beutl-handoff-" + Guid.NewGuid().ToString("N"), "packageChanges.json")
+        );
 
         ProcessStartInfo? restarting = MainViewModel.CreateHandoffStartInfo(queue, restart: true, "session");
         Assert.Multiple(() =>
@@ -334,10 +417,13 @@ public class UpdateShutdownTests
     // The program a start info runs: its executable, or the assembly it hands to dotnet.
     private static string StartedProgram(ProcessStartInfo startInfo)
     {
-        string path = startInfo.ArgumentList.FirstOrDefault(argument => argument.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-            ?? startInfo.FileName;
+        string path = startInfo.ArgumentList.FirstOrDefault(argument =>
+            argument.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+        ) ?? startInfo.FileName;
         string name = Path.GetFileName(path);
-        return name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        return
+            name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             ? name[..^4]
             : name;
     }
@@ -347,10 +433,15 @@ public class UpdateShutdownTests
     {
         await TestReset.ResetShellAsync();
         MainViewModel? shell = null;
-        var main = new MainViewModel(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, _ => handoff?.Invoke(shell!));
+        var main = new MainViewModel(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, _ =>
+            handoff?.Invoke(shell!)
+        );
         shell = main;
         main.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
-        string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "update-shutdown-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            "update-shutdown-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
         var scene = new Scene
         {
@@ -366,7 +457,10 @@ public class UpdateShutdownTests
     // Saves a project holding the scene beside it, opens it, and returns the opened scene.
     private static async Task<Scene> OpenProjectAroundAsync(MainViewModel main, Scene scene)
     {
-        var project = new Project { Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "project.bep")) };
+        var project = new Project
+        {
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "project.bep")),
+        };
         project.Items.Add(scene);
         CoreSerializer.StoreToUri(project, project.Uri);
         await main.ProjectService.OpenProject(project.Uri.LocalPath).WaitAsync(TimeSpan.FromSeconds(20));

@@ -60,8 +60,7 @@ public partial class RenderTarget
                             // running an operation, so disposing here could free a surface in use.
                             // Past Finished, dispatching would queue onto a loop that no longer
                             // drains and the native resource would outlive the process instead.
-                            if (_dispatcher is { HasShutdownFinished: false } dispatcher
-                                && !dispatcher.CheckAccess())
+                            if (_dispatcher is { HasShutdownFinished: false } dispatcher && !dispatcher.CheckAccess())
                             {
                                 dispatcher.Dispatch(() => ReleaseValue(value));
                             }

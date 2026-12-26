@@ -58,9 +58,13 @@ public class GraphEditorTangentTests
         channel.SetSelection([graph.Second, kf3]);
         HeadlessTestHelpers.Render(3);
         var easing = (SplineEasing)graph.Second.Easing.Value;
-        float x1 = easing.X1, y1 = easing.Y1, x2 = easing.X2, y2 = easing.Y2;
+        float x1 = easing.X1,
+            y1 = easing.Y1,
+            x2 = easing.X2,
+            y2 = easing.Y2;
         Point originalCp2 = Incoming(graph, graph.Second);
-        Point kf2Position = graph.Position(graph.Second), kf3Position = graph.Position(kf3);
+        Point kf2Position = graph.Position(graph.Second),
+            kf3Position = graph.Position(kf3);
         Point rightEdge = new(kf3Position.X, (kf2Position.Y + kf3Position.Y) / 2);
         int undo = graph.Model.HistoryManager.UndoCount;
         graph.HitTest(rightEdge);
@@ -102,14 +106,19 @@ public class GraphEditorTangentTests
     {
         using var graph = await CreateChain(speed);
         var channel = graph.Model.SelectedView.Value!;
-        IKeyFrame middle = graph.Second, next = graph.Animation.KeyFrames[2], last = graph.Animation.KeyFrames[3];
+        IKeyFrame middle = graph.Second,
+            next = graph.Animation.KeyFrames[2],
+            last = graph.Animation.KeyFrames[3];
         SetMode(graph, mode);
         channel.SetSelection([middle, next]);
         HeadlessTestHelpers.Render();
-        Point firstFar = Outgoing(graph, graph.First), lastFar = Incoming(graph, last);
-        Point leftOutside = Incoming(graph, middle), rightOutside = Outgoing(graph, next);
+        Point firstFar = Outgoing(graph, graph.First),
+            lastFar = Incoming(graph, last);
+        Point leftOutside = Incoming(graph, middle),
+            rightOutside = Outgoing(graph, next);
         int undo = graph.Model.HistoryManager.UndoCount;
-        Point a = graph.Position(middle), b = graph.Position(next);
+        Point a = graph.Position(middle),
+            b = graph.Position(next);
         Point from = new(b.X, (a.Y + b.Y) / 2);
         graph.Drag(from, from + new Vector(30, 0));
 
@@ -144,10 +153,19 @@ public class GraphEditorTangentTests
         Point opposite = Outgoing(graph, graph.Second);
         var item = channel.KeyFrames.Single(x => x.Model == graph.Second);
         Point from = speed
-            ? graph.View.FindControl<Panel>("graphPanel")!.TranslatePoint(GraphEditorView.GetSpeedHandlePoint(item, true), graph.Window)!.Value
+            ? graph
+                .View.FindControl<Panel>("graphPanel")!
+                .TranslatePoint(GraphEditorView.GetSpeedHandlePoint(item, true), graph.Window)!
+                .Value
             : graph.Handle("ControlPoint2").TranslatePoint(default, graph.Window)!.Value;
         graph.Drag(from, from + new Vector(-8, -5), alt ? RawInputModifiers.Alt : RawInputModifiers.None);
-        AssertCoupling(alt ? "Separately" : mode, speed, Incoming(graph, graph.Second), opposite, Outgoing(graph, graph.Second));
+        AssertCoupling(
+            alt ? "Separately" : mode,
+            speed,
+            Incoming(graph, graph.Second),
+            opposite,
+            Outgoing(graph, graph.Second)
+        );
     }
 
     [AvaloniaTest]
@@ -165,7 +183,12 @@ public class GraphEditorTangentTests
     [TestCase("Separately", true, false, false)]
     [TestCase("Symmetry", false, true, true)]
     [TestCase("Symmetry", true, true, true)]
-    public async Task Handle_drag_crosses_its_key_and_returns_without_releasing(string mode, bool speed, bool incoming, bool alt)
+    public async Task Handle_drag_crosses_its_key_and_returns_without_releasing(
+        string mode,
+        bool speed,
+        bool incoming,
+        bool alt
+    )
     {
         using var graph = await CreateChain(speed);
         SetMode(graph, mode);
@@ -192,14 +215,16 @@ public class GraphEditorTangentTests
         var before = SplineCoordinates(graph);
         int undo = graph.Model.HistoryManager.UndoCount;
         Point originalOpposite = incoming ? Outgoing(graph, graph.Second) : Incoming(graph, graph.Second);
-        Point farLeft = Outgoing(graph, graph.First), farRight = Incoming(graph, right.Model);
+        Point farLeft = Outgoing(graph, graph.First),
+            farRight = Incoming(graph, right.Model);
         Point from = default;
         IInputElement? hit = null;
         for (int attempt = 0; attempt < 20; attempt++)
         {
             from = HandlePosition(graph, incoming ? left : right, incoming, speed);
             hit = graph.HitTest(from);
-            if (speed ? hit is GraphEditorSpeedGraph : hit is AvaloniaPath) break;
+            if (speed ? hit is GraphEditorSpeedGraph : hit is AvaloniaPath)
+                break;
             HeadlessTestHelpers.Render();
         }
         double initialVelocity = GraphEditorCurveMath.KeyVelocity(left, !incoming);
@@ -207,8 +232,11 @@ public class GraphEditorTangentTests
         double keyX = graph.Position(graph.Second).X;
         int direction = incoming ? 1 : -1;
         var modifiers = alt ? RawInputModifiers.Alt : RawInputModifiers.None;
-        Assert.That(hit, speed ? Is.TypeOf<GraphEditorSpeedGraph>() : Is.TypeOf<AvaloniaPath>(),
-            "The starting handle must be visible and receive the press.");
+        Assert.That(
+            hit,
+            speed ? Is.TypeOf<GraphEditorSpeedGraph>() : Is.TypeOf<AvaloniaPath>(),
+            "The starting handle must be visible and receive the press."
+        );
         graph.Window.MouseMove(from, modifiers);
         graph.Window.MouseDown(from, MouseButton.Left, modifiers);
         Point? frozen = null;
@@ -222,8 +250,13 @@ public class GraphEditorTangentTests
             Point driver = incoming ? Outgoing(graph, graph.Second) : Incoming(graph, graph.Second);
             Point opposite = incoming ? Incoming(graph, graph.Second) : Outgoing(graph, graph.Second);
             frozen ??= opposite;
-            AssertCoupling(alt ? "Separately" : mode, speed, driver,
-                mode == "Separately" || alt ? frozen.Value : originalOpposite, opposite);
+            AssertCoupling(
+                alt ? "Separately" : mode,
+                speed,
+                driver,
+                mode == "Separately" || alt ? frozen.Value : originalOpposite,
+                opposite
+            );
         }
 
         to = new Point(keyX - direction * 18, from.Y - 5);
@@ -252,9 +285,11 @@ public class GraphEditorTangentTests
             // A changing speed range can round the ScrollViewer offset to a physical pixel.
             Assert.That(actual.Y, Is.EqualTo(pointer.Y).Within(speed ? 1 : 0.003), message);
             if (speed)
-                Assert.That(GraphEditorCurveMath.KeyVelocity(left, !activeIncoming),
+                Assert.That(
+                    GraphEditorCurveMath.KeyVelocity(left, !activeIncoming),
                     Is.EqualTo(initialVelocity + (from.Y - pointer.Y) / initialScaleY).Within(0.001),
-                    "Switching sides must preserve the velocity under the pointer.");
+                    "Switching sides must preserve the velocity under the pointer."
+                );
         }
     }
 
@@ -274,7 +309,10 @@ public class GraphEditorTangentTests
         graph.HitTest(from);
         graph.Window.MouseMove(from);
         graph.Window.MouseDown(from, MouseButton.Left);
-        graph.Window.MouseMove(new Point(graph.Position(graph.Second).X + 20, from.Y - 5), RawInputModifiers.LeftMouseButton);
+        graph.Window.MouseMove(
+            new Point(graph.Position(graph.Second).X + 20, from.Y - 5),
+            RawInputModifiers.LeftMouseButton
+        );
         HeadlessTestHelpers.Render(3);
         Assert.That(SplineCoordinates(graph), Is.Not.EqualTo(before));
         graph.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
@@ -315,8 +353,10 @@ public class GraphEditorTangentTests
         Point key = graph.Position(incoming ? graph.Second : graph.First);
         graph.Drag(from, new Point(key.X + (incoming ? 20 : -20), from.Y));
         var spline = (SplineEasing)graph.Second.Easing.Value;
-        Assert.That(incoming ? spline.X2 : spline.X1,
-            Is.EqualTo(incoming ? (speed ? 0.999 : 1) : (speed ? 0.001 : 0)).Within(0.00001));
+        Assert.That(
+            incoming ? spline.X2 : spline.X1,
+            Is.EqualTo(incoming ? (speed ? 0.999 : 1) : (speed ? 0.001 : 0)).Within(0.00001)
+        );
         Assert.That(graph.First.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
         Assert.That(graph.Second.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)));
     }
@@ -324,15 +364,24 @@ public class GraphEditorTangentTests
     private static Point HandlePosition(GraphScope graph, GraphEditorKeyFrameViewModel item, bool incoming, bool speed)
     {
         if (speed)
-            return graph.View.FindControl<Panel>("graphPanel")!
-                .TranslatePoint(GraphEditorView.GetSpeedHandlePoint(item, incoming), graph.Window)!.Value;
-        return graph.View.GetVisualDescendants().OfType<AvaloniaPath>()
+            return graph
+                .View.FindControl<Panel>("graphPanel")!
+                .TranslatePoint(GraphEditorView.GetSpeedHandlePoint(item, incoming), graph.Window)!
+                .Value;
+        return graph
+            .View.GetVisualDescendants()
+            .OfType<AvaloniaPath>()
             .Single(x => x.DataContext == item && Equals(x.Tag, incoming ? "ControlPoint2" : "ControlPoint1"))
-            .TranslatePoint(default, graph.Window)!.Value;
+            .TranslatePoint(default, graph.Window)!
+            .Value;
     }
 
-    private static (float, float, float, float)[] SplineCoordinates(GraphScope graph) => graph.Animation.KeyFrames
-        .Select(x => x.Easing.Value).OfType<SplineEasing>().Select(x => (x.X1, x.Y1, x.X2, x.Y2)).ToArray();
+    private static (float, float, float, float)[] SplineCoordinates(GraphScope graph) =>
+        graph
+            .Animation.KeyFrames.Select(x => x.Easing.Value)
+            .OfType<SplineEasing>()
+            .Select(x => (x.X1, x.Y1, x.X2, x.Y2))
+            .ToArray();
 
     [AvaloniaTest]
     public async Task Transform_box_keeps_the_opposite_corner_fixed_across_layout_updates()
@@ -340,7 +389,8 @@ public class GraphEditorTangentTests
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         SetMode(graph, "Separately");
         HeadlessTestHelpers.Render();
-        Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
+        Point first = graph.Position(graph.First),
+            second = graph.Position(graph.Second);
         Point from = new((first.X + second.X) / 2, second.Y);
         graph.HitTest(from);
         graph.Window.MouseDown(from, MouseButton.Left);
@@ -375,8 +425,10 @@ public class GraphEditorTangentTests
             double expectedEnd = mode is "Ease" or "EaseIn" ? 0 : 1;
             Assert.That(start, Is.EqualTo(expectedStart).Within(0.001), mode);
             Assert.That(end, Is.EqualTo(expectedEnd).Within(0.001), mode);
-            if (mode == "EaseIn") Assert.That(graph.Second.Easing.Value.Ease(0.25f), Is.GreaterThan(0.25f));
-            if (mode == "EaseOut") Assert.That(graph.Second.Easing.Value.Ease(0.25f), Is.LessThan(0.25f));
+            if (mode == "EaseIn")
+                Assert.That(graph.Second.Easing.Value.Ease(0.25f), Is.GreaterThan(0.25f));
+            if (mode == "EaseOut")
+                Assert.That(graph.Second.Easing.Value.Ease(0.25f), Is.LessThan(0.25f));
             Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
             graph.Model.HistoryManager.Undo();
             Assert.That(graph.Second.Easing.Value.Ease(0.25f), Is.EqualTo(before).Within(0.0001));
@@ -414,14 +466,19 @@ public class GraphEditorTangentTests
         if (keyboard && mode != "Linear")
         {
             graph.View.Focus();
-            var modifiers = mode == "EaseIn" ? RawInputModifiers.Shift : mode == "EaseOut" ? GraphScope.CommandModifier : RawInputModifiers.None;
+            var modifiers =
+                mode == "EaseIn" ? RawInputModifiers.Shift
+                : mode == "EaseOut" ? GraphScope.CommandModifier
+                : RawInputModifiers.None;
             graph.Window.KeyPress(Key.F9, modifiers, PhysicalKey.None, null);
             graph.Window.KeyRelease(Key.F9, modifiers, PhysicalKey.None, null);
         }
         else
         {
             var button = graph.View.GetVisualDescendants().OfType<Button>().Single(x => Equals(x.Tag, mode));
-            var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), graph.Window)!.Value;
+            var point = button
+                .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), graph.Window)!
+                .Value;
             graph.HitTest(point);
             graph.Window.MouseMove(point);
             graph.Window.MouseDown(point, MouseButton.Left);
@@ -434,24 +491,29 @@ public class GraphEditorTangentTests
     {
         var graph = await GraphScope.CreateAsync(separateHandles: true, selectAll: false);
         graph.Second.Value.Value = 300;
-        graph.Animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2.5) },
-            Value = { Value = 450 },
-            Easing = { Value = new SplineEasing(0.2f, 0.1f, 0.7f, 0.8f) }
-        });
-        graph.Animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(4.5) },
-            Value = { Value = 750 },
-            Easing = { Value = new SplineEasing(0.2f, 0.2f, 0.8f, 0.9f) }
-        });
+        graph.Animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2.5) },
+                Value = { Value = 450 },
+                Easing = { Value = new SplineEasing(0.2f, 0.1f, 0.7f, 0.8f) },
+            }
+        );
+        graph.Animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(4.5) },
+                Value = { Value = 750 },
+                Easing = { Value = new SplineEasing(0.2f, 0.2f, 0.8f, 0.9f) },
+            }
+        );
         graph.Model.Options.Value = graph.Model.Options.Value with { Scale = 0.6f };
         graph.Model.ScaleY.Value = 0.3;
         graph.Model.IsSpeedGraph.Value = speed;
         graph.Model.HistoryManager.Commit();
         HeadlessTestHelpers.Render(3);
-        if (!speed) graph.Model.ScrollOffset.Value = default;
+        if (!speed)
+            graph.Model.ScrollOffset.Value = default;
         HeadlessTestHelpers.Render();
         return graph;
     }
@@ -485,9 +547,13 @@ public class GraphEditorTangentTests
         {
             "Symmetry" => driver * -1,
             "Asymmetry" => driver * (-Length(originalOpposite) / Length(driver)),
-            _ => originalOpposite
+            _ => originalOpposite,
         };
-        AssertPoint(actual, expected, $"{mode} must control the opposite handle in the {(speed ? "speed" : "value")} graph.");
+        AssertPoint(
+            actual,
+            expected,
+            $"{mode} must control the opposite handle in the {(speed ? "speed" : "value")} graph."
+        );
     }
 
     private static void AssertPoint(Point actual, Point expected, string message)

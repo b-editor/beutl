@@ -25,7 +25,7 @@ public sealed class FullDocumentApplyTests
         {
             Start = { Value = MediaTime.FromSeconds(1) },
             Length = { Value = MediaTime.FromSeconds(2) },
-            ZIndex = { Value = 3 }
+            ZIndex = { Value = 3 },
         };
         element.AddObject(new TextBlock { Text = { Value = "Title" } });
 
@@ -60,7 +60,11 @@ public sealed class FullDocumentApplyTests
     {
         string dir = TestWorkspace.CreateDirectory();
         var scene = new Scene(1920, 1080, "Scene") { Uri = new Uri(Path.Combine(dir, "Scene.scene")) };
-        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(dir, "first.belm")) };
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "first.belm")),
+        };
         element.AddObject(new TextBlock { Text = { Value = "Title" } });
         scene.Children.Add(element);
         using var session = new AgentToolkitTestSession(scene);
@@ -86,11 +90,9 @@ public sealed class FullDocumentApplyTests
         var reconciler = new Reconciler(TestFonts.Manager);
         JsonObject desired = session.Documents.Read(scene);
 
-        JsonObject elementJson = CoreSerializer.SerializeToJsonObject(new Element
-        {
-            Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(2) }
-        });
+        JsonObject elementJson = CoreSerializer.SerializeToJsonObject(
+            new Element { Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) } }
+        );
         elementJson.Remove(nameof(CoreObject.Id));
         elementJson.Remove("Objects");
         ((JsonArray)desired["Elements"]!).Add(elementJson);
@@ -101,7 +103,10 @@ public sealed class FullDocumentApplyTests
         {
             Assert.That(scene.Children, Has.Count.EqualTo(1));
             Assert.That(scene.Children[0].Objects, Is.Empty);
-            Assert.That(result.Plan.Changes.Select(change => change.Operation), Does.Contain(ChangeOperations.InsertChild));
+            Assert.That(
+                result.Plan.Changes.Select(change => change.Operation),
+                Does.Contain(ChangeOperations.InsertChild)
+            );
         });
     }
 
@@ -110,11 +115,21 @@ public sealed class FullDocumentApplyTests
     {
         string dir = TestWorkspace.CreateDirectory();
         var scene = new Scene(1920, 1080, "Scene") { Uri = new Uri(Path.Combine(dir, "Scene.scene")) };
-        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(dir, "first.belm")) };
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "first.belm")),
+        };
         var text = new TextBlock { Text = { Value = "Title" } };
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } }, out _);
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } }, out _);
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } },
+            out _
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } },
+            out _
+        );
         text.Opacity.SetKeyFrameAnimation(animation);
         element.AddObject(text);
         scene.Children.Add(element);
@@ -135,11 +150,21 @@ public sealed class FullDocumentApplyTests
     {
         string dir = TestWorkspace.CreateDirectory();
         var scene = new Scene(1920, 1080, "Scene") { Uri = new Uri(Path.Combine(dir, "Scene.scene")) };
-        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(dir, "first.belm")) };
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "first.belm")),
+        };
         var text = new TextBlock { Text = { Value = "Title" } };
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } }, out _);
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } }, out _);
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } },
+            out _
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } },
+            out _
+        );
         text.Opacity.SetKeyFrameAnimation(animation);
         element.AddObject(text);
         scene.Children.Add(element);
@@ -158,7 +183,10 @@ public sealed class FullDocumentApplyTests
         {
             Assert.That(rejection.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
             Assert.That(rejection.Error.Target, Is.EqualTo("KeyFrames[0]"));
-            Assert.That(((KeyFrameAnimation<float>)text.Opacity.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(2));
+            Assert.That(
+                ((KeyFrameAnimation<float>)text.Opacity.GetKeyFrameAnimation()!).KeyFrames,
+                Has.Count.EqualTo(2)
+            );
         });
     }
 
@@ -167,8 +195,16 @@ public sealed class FullDocumentApplyTests
     {
         string dir = TestWorkspace.CreateDirectory();
         var scene = new Scene(1920, 1080, "Scene") { Uri = new Uri(Path.Combine(dir, "Scene.scene")) };
-        var first = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(dir, "first.belm")) };
-        var second = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(dir, "second.belm")) };
+        var first = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "first.belm")),
+        };
+        var second = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "second.belm")),
+        };
         scene.Children.Add(first);
         scene.Children.Add(second);
         scene.Groups.Add(ImmutableHashSet.Create(first.Id.Value, second.Id.Value));
@@ -232,11 +268,13 @@ public sealed class FullDocumentApplyTests
         var scene = new Scene(1920, 1080, "Scene") { Uri = new Uri(Path.Combine(dir, "Scene.scene")) };
         elements =
         [
-            .. Enumerable.Range(0, 3).Select(i => new Element
-            {
-                Length = { Value = MediaTime.FromSeconds(1) },
-                Uri = new Uri(Path.Combine(dir, $"element{i}.belm"))
-            })
+            .. Enumerable
+                .Range(0, 3)
+                .Select(i => new Element
+                {
+                    Length = { Value = MediaTime.FromSeconds(1) },
+                    Uri = new Uri(Path.Combine(dir, $"element{i}.belm")),
+                }),
         ];
         foreach (Element element in elements)
         {
@@ -255,15 +293,19 @@ public sealed class FullDocumentApplyTests
         using var session = new AgentToolkitTestSession(scene);
         var reconciler = new Reconciler(TestFonts.Manager);
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!).Add(new JsonObject
-        {
-            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-            [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
-            [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-            [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c")
-        });
+        ((JsonArray)desired["Elements"]!).Add(
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
+                [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
+            }
+        );
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => reconciler.PlanFromCurrent(session, _ => (desired, null)))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            reconciler.PlanFromCurrent(session, _ => (desired, null))
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -281,18 +323,19 @@ public sealed class FullDocumentApplyTests
         using var session = new AgentToolkitTestSession(scene);
         var reconciler = new Reconciler(TestFonts.Manager);
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!).Add(new JsonObject
-        {
-            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-            [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-            [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
-            [nameof(Element.Objects)] = new JsonArray(new JsonObject
+        ((JsonArray)desired["Elements"]!).Add(
+            new JsonObject
             {
-                [nameof(TextBlock.Text)] = "Title"
-            })
-        });
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
+                [nameof(Element.Objects)] = new JsonArray(new JsonObject { [nameof(TextBlock.Text)] = "Title" }),
+            }
+        );
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => reconciler.PlanFromCurrent(session, _ => (desired, null)))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            reconciler.PlanFromCurrent(session, _ => (desired, null))
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -309,14 +352,18 @@ public sealed class FullDocumentApplyTests
         using var session = new AgentToolkitTestSession(scene);
         var reconciler = new Reconciler(TestFonts.Manager);
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!).Add(new JsonObject
-        {
-            [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-            [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
-            [nameof(Element.Objects)] = new JsonArray()
-        });
+        ((JsonArray)desired["Elements"]!).Add(
+            new JsonObject
+            {
+                [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
+                [nameof(Element.Objects)] = new JsonArray(),
+            }
+        );
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => reconciler.PlanFromCurrent(session, _ => (desired, null)))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            reconciler.PlanFromCurrent(session, _ => (desired, null))
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -335,20 +382,26 @@ public sealed class FullDocumentApplyTests
         using var session = new AgentToolkitTestSession(scene);
         var reconciler = new Reconciler(TestFonts.Manager);
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!).Add(new JsonObject
-        {
-            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-            [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-            [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
-            [nameof(Element.Objects)] = new JsonArray(new JsonObject
+        ((JsonArray)desired["Elements"]!).Add(
+            new JsonObject
             {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
-                [nameof(TextBlock.Text)] = "Title",
-                ["FontSize"] = 72
-            })
-        });
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
+                [nameof(Element.Objects)] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
+                        [nameof(TextBlock.Text)] = "Title",
+                        ["FontSize"] = 72,
+                    }
+                ),
+            }
+        );
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => reconciler.PlanFromCurrent(session, _ => (desired, null)))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            reconciler.PlanFromCurrent(session, _ => (desired, null))
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -368,7 +421,9 @@ public sealed class FullDocumentApplyTests
         JsonObject desired = session.Documents.Read(scene);
         desired["Width"] = 0;
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => reconciler.PlanFromCurrent(session, _ => (desired, null)))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            reconciler.PlanFromCurrent(session, _ => (desired, null))
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -385,15 +440,19 @@ public sealed class FullDocumentApplyTests
         using var session = new AgentToolkitTestSession(scene);
         var reconciler = new Reconciler(TestFonts.Manager);
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!).Add(new JsonObject
-        {
-            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-            [nameof(CoreObject.Name)] = "Intro",
-            [nameof(Element.Start)] = TimeSpan.FromSeconds(-1).ToString("c"),
-            [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c")
-        });
+        ((JsonArray)desired["Elements"]!).Add(
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                [nameof(CoreObject.Name)] = "Intro",
+                [nameof(Element.Start)] = TimeSpan.FromSeconds(-1).ToString("c"),
+                [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
+            }
+        );
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => reconciler.PlanFromCurrent(session, _ => (desired, null)))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            reconciler.PlanFromCurrent(session, _ => (desired, null))
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -412,7 +471,9 @@ public sealed class FullDocumentApplyTests
         JsonObject desired = session.Documents.Read(scene);
         desired[nameof(Scene.Duration)] = TimeSpan.Zero.ToString("c");
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => reconciler.PlanFromCurrent(session, _ => (desired, null)))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            reconciler.PlanFromCurrent(session, _ => (desired, null))
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -431,16 +492,20 @@ public sealed class FullDocumentApplyTests
             Name = { Value = "Intro" },
             Start = { Value = MediaTime.FromSeconds(1) },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "first.belm"))
+            Uri = new Uri(Path.Combine(dir, "first.belm")),
         };
         scene.Children.Add(element);
         using var session = new AgentToolkitTestSession(scene);
         var reconciler = new Reconciler(TestFonts.Manager);
 
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!)[0]!.AsObject()[nameof(Element.Start)] = TimeSpan.FromSeconds(-1).ToString("c");
+        ((JsonArray)desired["Elements"]!)[0]!.AsObject()[nameof(Element.Start)] = TimeSpan
+            .FromSeconds(-1)
+            .ToString("c");
 
-        ReconcileException ex = Assert.Throws<ReconcileException>(() => reconciler.PlanFromCurrent(session, _ => (desired, null)))!;
+        ReconcileException ex = Assert.Throws<ReconcileException>(() =>
+            reconciler.PlanFromCurrent(session, _ => (desired, null))
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -462,12 +527,14 @@ public sealed class FullDocumentApplyTests
         var reconciler = new Reconciler(TestFonts.Manager);
 
         JsonObject desired = session.Documents.Read(scene);
-        ((JsonArray)desired["Elements"]!).Add(new JsonObject
-        {
-            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-            [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-            [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c")
-        });
+        ((JsonArray)desired["Elements"]!).Add(
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                [nameof(Element.Length)] = TimeSpan.FromSeconds(1).ToString("c"),
+            }
+        );
 
         reconciler.PlanFromCurrent(session, _ => (desired, null));
 

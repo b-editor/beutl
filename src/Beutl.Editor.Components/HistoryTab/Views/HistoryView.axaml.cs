@@ -11,6 +11,7 @@ public partial class HistoryView : UserControl
 {
     private CompositeDisposable? _viewModelSubscriptions;
     private HistoryViewModel? _currentViewModel;
+
     // Guards re-entrant JumpTo calls when SelectedIndex is updated programmatically
     // in response to ViewModel-driven state changes.
     private bool _suppressSelectionChanged;
@@ -46,18 +47,20 @@ public partial class HistoryView : UserControl
 
     private void TryAttach()
     {
-        if (_currentViewModel is not null) return;
-        if (DataContext is not HistoryViewModel viewModel) return;
+        if (_currentViewModel is not null)
+            return;
+        if (DataContext is not HistoryViewModel viewModel)
+            return;
 
         _currentViewModel = viewModel;
-        _viewModelSubscriptions = new CompositeDisposable
-        {
-            viewModel.CurrentIndex.Subscribe(_ => SyncSelection()),
-        };
+        _viewModelSubscriptions = new CompositeDisposable { viewModel.CurrentIndex.Subscribe(_ => SyncSelection()) };
 
         ((INotifyCollectionChanged)viewModel.Entries).CollectionChanged += OnEntriesChanged;
-        _viewModelSubscriptions.Add(Disposable.Create(viewModel,
-            vm => ((INotifyCollectionChanged)vm.Entries).CollectionChanged -= OnEntriesChanged));
+        _viewModelSubscriptions.Add(
+            Disposable.Create(viewModel, vm =>
+                ((INotifyCollectionChanged)vm.Entries).CollectionChanged -= OnEntriesChanged
+            )
+        );
 
         SyncSelection();
     }
@@ -76,7 +79,8 @@ public partial class HistoryView : UserControl
 
     private void SyncSelection()
     {
-        if (_currentViewModel is null) return;
+        if (_currentViewModel is null)
+            return;
 
         int target = _currentViewModel.CurrentIndex.Value;
         if (target < 0 || target >= _currentViewModel.Entries.Count)
@@ -99,12 +103,14 @@ public partial class HistoryView : UserControl
 
     private void UpdateItemAppearance()
     {
-        if (_currentViewModel is null) return;
+        if (_currentViewModel is null)
+            return;
 
         int current = _currentViewModel.CurrentIndex.Value;
         for (int i = 0; i < _currentViewModel.Entries.Count; i++)
         {
-            if (HistoryList.ContainerFromIndex(i) is not ListBoxItem item) continue;
+            if (HistoryList.ContainerFromIndex(i) is not ListBoxItem item)
+                continue;
 
             ApplyItemClasses(item, i, current);
         }
@@ -115,7 +121,8 @@ public partial class HistoryView : UserControl
     // containers get their current/future classes set.
     private void OnContainerPrepared(object? sender, ContainerPreparedEventArgs e)
     {
-        if (_currentViewModel is null || e.Container is not ListBoxItem item) return;
+        if (_currentViewModel is null || e.Container is not ListBoxItem item)
+            return;
 
         ApplyItemClasses(item, e.Index, _currentViewModel.CurrentIndex.Value);
     }
@@ -124,7 +131,8 @@ public partial class HistoryView : UserControl
     // re-appear at a new index carrying stale styling.
     private void OnContainerClearing(object? sender, ContainerClearingEventArgs e)
     {
-        if (e.Container is not ListBoxItem item) return;
+        if (e.Container is not ListBoxItem item)
+            return;
 
         item.Classes.Set("current", false);
         item.Classes.Set("future", false);
@@ -138,15 +146,19 @@ public partial class HistoryView : UserControl
 
     private async void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_suppressSelectionChanged) return;
-        if (_currentViewModel is null) return;
+        if (_suppressSelectionChanged)
+            return;
+        if (_currentViewModel is null)
+            return;
 
         HistoryViewModel viewModel = _currentViewModel;
         int index = HistoryList.SelectedIndex;
-        if (index < 0) return;
+        if (index < 0)
+            return;
 
         await viewModel.JumpTo(index);
-        if (_currentViewModel != viewModel) return;
+        if (_currentViewModel != viewModel)
+            return;
 
         // Re-sync when JumpTo did not move, so the clicked row does not stay selected and a second
         // click on it jumps again.

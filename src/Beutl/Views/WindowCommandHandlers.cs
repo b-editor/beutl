@@ -42,7 +42,11 @@ internal sealed partial class WindowCommandHandlers : IDisposable
     // as the view can get its commands before it is shown. toolWindowLauncher is shared by the windows that are to show a
     // single-instance tool window only once between them.
     public WindowCommandHandlers(
-        Control view, WindowCommands commands, INotificationService notifications, ToolWindowLauncher toolWindowLauncher)
+        Control view,
+        WindowCommands commands,
+        INotificationService notifications,
+        ToolWindowLauncher toolWindowLauncher
+    )
     {
         _view = view;
         _commands = commands;
@@ -58,31 +62,37 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
     private void InitializeCommands(MenuBarViewModel menuBar)
     {
-        menuBar.CreateNewProject.Subscribe(async () =>
-        {
-            var dialog = new CreateNewProject();
-            dialog.DataContext = new CreateNewProjectViewModel(
-                _main.ProjectService,
-                _main.VersionControl, _main.Configuration,
-                templateLibrary: ProjectTemplateLibrary.CreateDefault(),
-                windowWidth: _main.EditorService.Window?.ClientSize.Width ?? 0);
-            await ShowDialogAsync(dialog);
-        }).AddTo(_disposables);
+        menuBar
+            .CreateNewProject.Subscribe(async () =>
+            {
+                var dialog = new CreateNewProject();
+                dialog.DataContext = new CreateNewProjectViewModel(
+                    _main.ProjectService,
+                    _main.VersionControl,
+                    _main.Configuration,
+                    templateLibrary: ProjectTemplateLibrary.CreateDefault(),
+                    windowWidth: _main.EditorService.Window?.ClientSize.Width ?? 0
+                );
+                await ShowDialogAsync(dialog);
+            })
+            .AddTo(_disposables);
 
         menuBar.OpenProject.Subscribe(OnOpenProject).AddTo(_disposables);
-        menuBar.CloneRepository.Subscribe(async () =>
-        {
-            if (TopLevel.GetTopLevel(_view) is not Window owner)
-                return;
-            try
+        menuBar
+            .CloneRepository.Subscribe(async () =>
             {
-                await _main.RepositoryClone.OpenAsync(owner);
-            }
-            catch (Exception ex)
-            {
-                await ex.Handle(Notifications);
-            }
-        }).AddTo(_disposables);
+                if (TopLevel.GetTopLevel(_view) is not Window owner)
+                    return;
+                try
+                {
+                    await _main.RepositoryClone.OpenAsync(owner);
+                }
+                catch (Exception ex)
+                {
+                    await ex.Handle(Notifications);
+                }
+            })
+            .AddTo(_disposables);
         menuBar.OpenFile.Subscribe(OnOpenFile).AddTo(_disposables);
         menuBar.ImportMedia.Subscribe(OnImportMedia).AddTo(_disposables);
         menuBar.ExportSubtitles.Subscribe(OnExportSubtitles).AddTo(_disposables);
@@ -91,24 +101,30 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
         menuBar.RemoveFromProject.Subscribe(OnRemoveFromProject).AddTo(_disposables);
 
-        menuBar.NewScene.Subscribe(async () =>
-        {
-            var dialog = new CreateNewScene();
-            dialog.DataContext = new CreateNewSceneViewModel(_main.ProjectService, _main.EditorService);
-            await ShowDialogAsync(dialog);
-        }).AddTo(_disposables);
-
-        menuBar.Exit.Subscribe(() =>
-        {
-            // The lifetime that the windows of this one's runtime belong to, which is the application's in the app.
-            if ((_main.DesktopLifetime ?? Application.Current?.ApplicationLifetime)
-                is IClassicDesktopStyleApplicationLifetime applicationLifetime)
+        menuBar
+            .NewScene.Subscribe(async () =>
             {
-                // A forced Shutdown() raises Exit before the asynchronous project close
-                // can finish; the request form lets AppRuntime drain it first.
-                _main.RequestExit(applicationLifetime);
-            }
-        }).AddTo(_disposables);
+                var dialog = new CreateNewScene();
+                dialog.DataContext = new CreateNewSceneViewModel(_main.ProjectService, _main.EditorService);
+                await ShowDialogAsync(dialog);
+            })
+            .AddTo(_disposables);
+
+        menuBar
+            .Exit.Subscribe(() =>
+            {
+                // The lifetime that the windows of this one's runtime belong to, which is the application's in the app.
+                if (
+                    (_main.DesktopLifetime ?? Application.Current?.ApplicationLifetime)
+                    is IClassicDesktopStyleApplicationLifetime applicationLifetime
+                )
+                {
+                    // A forced Shutdown() raises Exit before the asynchronous project close
+                    // can finish; the request form lets AppRuntime drain it first.
+                    _main.RequestExit(applicationLifetime);
+                }
+            })
+            .AddTo(_disposables);
         menuBar.NewWindow.Subscribe(OpenNewWindow).AddTo(_disposables);
         menuBar.CloseWindow.Subscribe(CloseWindow).AddTo(_disposables);
 
@@ -136,7 +152,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
             }
 
             Project project = _main.ProjectService.CurrentProject.Value
-                              ?? throw new InvalidOperationException("No project is open.");
+                ?? throw new InvalidOperationException("No project is open.");
             await _main.VersionControl.InitializeCurrentProjectAsync(project);
         }
         catch (Exception ex)
@@ -148,8 +164,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
     private async Task CommitVersionAsync()
     {
         Project? expectedProject = _main.ProjectService.CurrentProject.Value;
-        IProjectVersionControlService? expectedService =
-            _main.VersionControl.CurrentService;
+        IProjectVersionControlService? expectedService = _main.VersionControl.CurrentService;
         if (expectedProject is null || expectedService is null)
         {
             return;
@@ -160,7 +175,8 @@ internal sealed partial class WindowCommandHandlers : IDisposable
             GetVersionControlFlyoutAnchor(),
             Strings.VersionControl_Commit,
             Strings.VersionControl_CommitMessage,
-            initialText: null);
+            initialText: null
+        );
         if (string.IsNullOrWhiteSpace(message))
         {
             return;
@@ -179,11 +195,8 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
     internal static Control GetVersionControlFlyoutAnchor(Control view)
     {
-        Control? focused =
-            TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() as Control;
-        return focused is not MenuItem && focused?.IsAttachedToVisualTree() == true
-            ? focused
-            : view;
+        Control? focused = TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() as Control;
+        return focused is not MenuItem && focused?.IsAttachedToVisualTree() == true ? focused : view;
     }
 
     private async void OnRemoveFromProject(EditorTabItem? item)
@@ -203,7 +216,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
                 CloseButtonText = Strings.Cancel,
                 PrimaryButtonText = Strings.OK,
                 DefaultButton = FAContentDialogButton.Primary,
-                Content = MessageStrings.ConfirmExcludeItem + "\n" + filePath
+                Content = MessageStrings.ConfirmExcludeItem + "\n" + filePath,
             };
 
             if (await ShowDialogAsync(dialog) == FAContentDialogResult.Primary)
@@ -213,12 +226,19 @@ internal sealed partial class WindowCommandHandlers : IDisposable
                     if (projItem is Scene scene)
                     {
                         SceneRemovalResult result = await _main.EditorService.RemoveSceneFromProjectAsync(
-                            _main.ProjectService, project, scene, CancellationToken.None);
+                            _main.ProjectService,
+                            project,
+                            scene,
+                            CancellationToken.None
+                        );
                         if (result is SceneRemovalResult.LastScene or SceneRemovalResult.UnsavedChanges)
                         {
-                            Notifications.ShowWarning(Strings.RemoveFromProjectMenu, result == SceneRemovalResult.LastScene
-                                ? MessageStrings.CannotRemoveLastScene
-                                : MessageStrings.SaveSceneBeforeRemoving);
+                            Notifications.ShowWarning(
+                                Strings.RemoveFromProjectMenu,
+                                result == SceneRemovalResult.LastScene
+                                    ? MessageStrings.CannotRemoveLastScene
+                                    : MessageStrings.SaveSceneBeforeRemoving
+                            );
                         }
                     }
                     else
@@ -246,8 +266,10 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         var options = new FilePickerOpenOptions
         {
             AllowMultiple = true,
-            FileTypeFilter = [.. _main.ExtensionProvider.GetExtensions<EditorExtension>()
-                .Select(e => e.GetFilePickerFileType())]
+            FileTypeFilter =
+            [
+                .. _main.ExtensionProvider.GetExtensions<EditorExtension>().Select(e => e.GetFilePickerFileType()),
+            ],
         };
 
         IReadOnlyList<IStorageFile> files = await window.StorageProvider.OpenFilePickerAsync(options);
@@ -262,8 +284,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
     private async Task OnImportMedia()
     {
-        if (TopLevel.GetTopLevel(_view) is not Window window
-            || _commands.EnabledSceneEditor is not { } editor) // Suspended editors take no edits, as with drag and drop.
+        if (TopLevel.GetTopLevel(_view) is not Window window || _commands.EnabledSceneEditor is not { } editor) // Suspended editors take no edits, as with drag and drop.
         {
             return;
         }
@@ -271,20 +292,32 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         try
         {
             IReadOnlyList<IStorageFile> files = await window.StorageProvider.OpenFilePickerAsync(
-                new FilePickerOpenOptions { AllowMultiple = true });
+                new FilePickerOpenOptions { AllowMultiple = true }
+            );
             using IDisposable fileOwnership = SharedFilePickerOptions.OwnStorageFiles(files);
             // A scene can be closed or switched, or its editor suspended by a pull, while the picker is open.
-            if (_disposables.IsDisposed || TopLevel.GetTopLevel(_view) != window
+            if (
+                _disposables.IsDisposed
+                || TopLevel.GetTopLevel(_view) != window
                 || _commands.EnabledSceneEditor != editor
-                || SceneFileDrop.GetLocalPaths(files) is not { Length: > 0 } paths)
+                || SceneFileDrop.GetLocalPaths(files) is not { Length: > 0 } paths
+            )
             {
                 return;
             }
 
             Scene scene = editor.Scene;
             (MediaTime start, int layer) = PlayheadPlacement.Find(editor, scene);
-            await SceneFileDrop.AddAsync(editor, scene, paths, start, layer, _view, _captionTemplateChooser,
-                editor.FindToolTab<TimelineTabViewModel>());
+            await SceneFileDrop.AddAsync(
+                editor,
+                scene,
+                paths,
+                start,
+                layer,
+                _view,
+                _captionTemplateChooser,
+                editor.FindToolTab<TimelineTabViewModel>()
+            );
         }
         catch (Exception ex)
         {
@@ -302,16 +335,16 @@ internal sealed partial class WindowCommandHandlers : IDisposable
                 [
                     new FilePickerFileType(Strings.ProjectFile)
                     {
-                        Patterns = [$"*.{EditorConstants.ProjectFileExtension}"]
-                    }
-                ]
+                        Patterns = [$"*.{EditorConstants.ProjectFileExtension}"],
+                    },
+                ],
             };
 
             IReadOnlyList<IStorageFile> result = await window.StorageProvider.OpenFilePickerAsync(options);
-            if (result.Count > 0
-                && result[0].TryGetLocalPath() is string localPath)
+            if (result.Count > 0 && result[0].TryGetLocalPath() is string localPath)
             {
-                if (!_disposables.IsDisposed) await _main.ProjectService.OpenProject(localPath);
+                if (!_disposables.IsDisposed)
+                    await _main.ProjectService.OpenProject(localPath);
             }
         }
     }
@@ -334,10 +367,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         {
             SuggestedFileName = defaultFileName,
             DefaultExtension = EditorConstants.ProjectPackageExtension,
-            FileTypeChoices =
-            [
-                ProjectPackageFileType()
-            ]
+            FileTypeChoices = [ProjectPackageFileType()],
         };
 
         IStorageFile? file = await window.StorageProvider.SaveFilePickerAsync(options);
@@ -385,11 +415,15 @@ internal sealed partial class WindowCommandHandlers : IDisposable
             {
                 Notifications.ShowWarning(
                     Strings.SaveAsTemplate,
-                    string.Format(MessageStrings.ExportProjectPartialFailure, result.FailedResources.Count));
+                    string.Format(MessageStrings.ExportProjectPartialFailure, result.FailedResources.Count)
+                );
             }
             else
             {
-                Notifications.ShowSuccess(Strings.SaveAsTemplate, string.Format(MessageStrings.ProjectTemplateSaved, name));
+                Notifications.ShowSuccess(
+                    Strings.SaveAsTemplate,
+                    string.Format(MessageStrings.ProjectTemplateSaved, name)
+                );
             }
         }
         catch (OperationCanceledException)
@@ -398,7 +432,11 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unhandled exception while saving the project as a template to {OutputPath}", outputPath);
+            _logger.LogError(
+                ex,
+                "Unhandled exception while saving the project as a template to {OutputPath}",
+                outputPath
+            );
             _ = ex.Handle(Notifications);
             Notifications.ShowError(Strings.SaveAsTemplate, MessageStrings.OperationFailed);
         }
@@ -410,17 +448,20 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         {
             _logger.LogWarning(
                 "Project export failed; partial failures collected before abort: [{Resources}]",
-                string.Join(", ", result.FailedResources));
+                string.Join(", ", result.FailedResources)
+            );
             Notifications.ShowError(Strings.ExportProject, MessageStrings.OperationFailed);
         }
         else if (result.FailedResources.Count > 0)
         {
             _logger.LogWarning(
                 "Project exported with partial failures: [{Resources}]",
-                string.Join(", ", result.FailedResources));
+                string.Join(", ", result.FailedResources)
+            );
             Notifications.ShowWarning(
                 Strings.ExportProject,
-                string.Format(MessageStrings.ExportProjectPartialFailure, result.FailedResources.Count));
+                string.Format(MessageStrings.ExportProjectPartialFailure, result.FailedResources.Count)
+            );
         }
         else
         {
@@ -432,7 +473,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
     {
         return new FilePickerFileType(Strings.ProjectPackage)
         {
-            Patterns = [$"*.{EditorConstants.ProjectPackageExtension}"]
+            Patterns = [$"*.{EditorConstants.ProjectPackageExtension}"],
         };
     }
 
@@ -443,13 +484,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
             return;
         }
 
-        var openOptions = new FilePickerOpenOptions
-        {
-            FileTypeFilter =
-            [
-                ProjectPackageFileType()
-            ]
-        };
+        var openOptions = new FilePickerOpenOptions { FileTypeFilter = [ProjectPackageFileType()] };
 
         IReadOnlyList<IStorageFile> files = await window.StorageProvider.OpenFilePickerAsync(openOptions);
         if (files.Count == 0 || files[0].TryGetLocalPath() is not string packagePath)
@@ -457,10 +492,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
             return;
         }
 
-        var folderOptions = new FolderPickerOpenOptions
-        {
-            Title = Strings.SelectDestinationFolder
-        };
+        var folderOptions = new FolderPickerOpenOptions { Title = Strings.SelectDestinationFolder };
 
         IReadOnlyList<IStorageFolder> folders = await window.StorageProvider.OpenFolderPickerAsync(folderOptions);
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not string destinationDir)
@@ -474,7 +506,8 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
             if (project?.Uri != null)
             {
-                if (!_disposables.IsDisposed) await _main.ProjectService.OpenProject(project.Uri.LocalPath);
+                if (!_disposables.IsDisposed)
+                    await _main.ProjectService.OpenProject(project.Uri.LocalPath);
                 Notifications.ShowSuccess(Strings.ImportProject, MessageStrings.OperationCompletedSuccessfully);
             }
             else
@@ -490,7 +523,8 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         {
             Notifications.ShowError(
                 Strings.ImportProject,
-                string.Format(MessageStrings.ProjectVersionMismatch_Content, ex.RequiredVersion));
+                string.Format(MessageStrings.ProjectVersionMismatch_Content, ex.RequiredVersion)
+            );
         }
         catch (Exception ex)
         {

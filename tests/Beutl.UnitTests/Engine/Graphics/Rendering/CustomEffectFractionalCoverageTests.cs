@@ -20,19 +20,31 @@ public sealed class CustomEffectFractionalCoverageTests
     {
         bool callbackRan = false;
         using Bitmap expected = Render(effect: null);
-        using Bitmap actual = Render(new EffectItemSuffixCallbackFilterEffect(
-            (context, _) => context.CustomEffect(0, (_, _) => callbackRan = true)));
+        using Bitmap actual = Render(
+            new EffectItemSuffixCallbackFilterEffect(
+                (context, _) => context.CustomEffect(0, (_, _) => callbackRan = true)
+            )
+        );
 
         // The 15.4 x 11.7 shape starts on a whole pixel and leaves a partly covered right column and bottom row at 1x.
         Assert.Multiple(() =>
         {
             Assert.That(callbackRan, Is.True, "the custom effect must run for the comparison to mean anything");
-            Assert.That(AlphaAtRightEdge(expected), Is.GreaterThan(0.25f),
-                "the fixture must leave a partly covered right column");
-            Assert.That(AlphaAtBottomEdge(expected), Is.GreaterThan(0.5f),
-                "the fixture must leave a partly covered bottom row");
-            Assert.That(MaximumAlphaDifference(expected, actual), Is.LessThanOrEqualTo(1f / 255f),
-                "a pass-through custom effect must keep the partly covered right column and bottom row");
+            Assert.That(
+                AlphaAtRightEdge(expected),
+                Is.GreaterThan(0.25f),
+                "the fixture must leave a partly covered right column"
+            );
+            Assert.That(
+                AlphaAtBottomEdge(expected),
+                Is.GreaterThan(0.5f),
+                "the fixture must leave a partly covered bottom row"
+            );
+            Assert.That(
+                MaximumAlphaDifference(expected, actual),
+                Is.LessThanOrEqualTo(1f / 255f),
+                "a pass-through custom effect must keep the partly covered right column and bottom row"
+            );
         });
     }
 
@@ -55,7 +67,8 @@ public sealed class CustomEffectFractionalCoverageTests
                 RenderIntent.Preview,
                 renderScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(Size, Size));
+                surface: new CpuRenderTarget(Size, Size)
+            );
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(Size, Size), [shape]));
             return renderer.Snapshot();
         });

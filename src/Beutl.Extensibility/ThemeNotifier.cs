@@ -1,7 +1,5 @@
 ﻿using Avalonia.Media;
-
 using Beutl.Logging;
-
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Extensibility;
@@ -18,20 +16,21 @@ public static class ThemeNotifier
 
     public static void NotifyApplied(ThemeDescriptor descriptor, ThemeExtension? extension, Color? accent = null)
     {
-        Notify(descriptor, extension, "ThemeExtension.OnApplied for '{Id}' threw; continuing.",
-            e => e.OnApplied(new ThemeApplyContext { Descriptor = descriptor, Accent = accent }));
+        Notify(descriptor, extension, "ThemeExtension.OnApplied for '{Id}' threw; continuing.", e =>
+            e.OnApplied(new ThemeApplyContext { Descriptor = descriptor, Accent = accent })
+        );
     }
 
     public static void NotifyAccentChanged(ThemeDescriptor descriptor, ThemeExtension? extension, Color? accent)
     {
-        Notify(descriptor, extension, "ThemeExtension.OnAccentChanged for '{Id}' threw; continuing.",
-            e => e.OnAccentChanged(new ThemeApplyContext { Descriptor = descriptor, Accent = accent }));
+        Notify(descriptor, extension, "ThemeExtension.OnAccentChanged for '{Id}' threw; continuing.", e =>
+            e.OnAccentChanged(new ThemeApplyContext { Descriptor = descriptor, Accent = accent })
+        );
     }
 
     public static void NotifyReverted(ThemeDescriptor descriptor, ThemeExtension? extension)
     {
-        Notify(descriptor, extension, "ThemeExtension.OnReverted for '{Id}' threw; continuing.",
-            e => e.OnReverted());
+        Notify(descriptor, extension, "ThemeExtension.OnReverted for '{Id}' threw; continuing.", e => e.OnReverted());
     }
 
     // Each caller passes its own message template, keeping one constant template per callback.
@@ -39,7 +38,8 @@ public static class ThemeNotifier
         ThemeDescriptor descriptor,
         ThemeExtension? extension,
         string messageTemplate,
-        Action<ThemeExtension> invoke)
+        Action<ThemeExtension> invoke
+    )
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         if (extension == null)

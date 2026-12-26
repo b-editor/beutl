@@ -32,11 +32,19 @@ public class PackageToolsRestartTests
     public void Every_assembly_the_tools_need_is_beside_Beutl()
     {
         string directory = AppContext.BaseDirectory;
-        JsonNode dependencies = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "Beutl.PackageTools.UI.deps.json")))!;
+        JsonNode dependencies = JsonNode.Parse(
+            File.ReadAllText(Path.Combine(directory, "Beutl.PackageTools.UI.deps.json"))
+        )!;
         string target = dependencies["runtimeTarget"]!["name"]!.GetValue<string>();
 
-        string[] assemblies = [.. dependencies["targets"]![target]!.AsObject()
-            .SelectMany(library => library.Value!["runtime"]?.AsObject().Select(asset => Path.GetFileName(asset.Key)) ?? [])];
+        string[] assemblies =
+        [
+            .. dependencies["targets"]![target]!
+                .AsObject()
+                .SelectMany(library =>
+                    library.Value!["runtime"]?.AsObject().Select(asset => Path.GetFileName(asset.Key)) ?? []
+                ),
+        ];
 
         Assert.That(assemblies, Is.Not.Empty);
         Assert.That(assemblies.Where(assembly => !File.Exists(Path.Combine(directory, assembly))), Is.Empty);
@@ -49,15 +57,30 @@ public class PackageToolsRestartTests
     {
         var initialized = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var http = new HttpClient();
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
-        PackageToolsMainViewModel viewModel = CreateViewModel(http, app, _ => initialized.Task, restarting, static () => { });
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
+        PackageToolsMainViewModel viewModel = CreateViewModel(
+            http,
+            app,
+            _ => initialized.Task,
+            restarting,
+            static () => { }
+        );
         (Window window, FAFrame frame, _) = Show(viewModel);
 
         try
         {
             frame.NavigateFromObject(viewModel);
             HeadlessTestHelpers.Render(3);
-            Assert.That(frame.Content, Is.TypeOf<DisplayPackagesPage>(), "Nothing starts before the changes are known.");
+            Assert.That(
+                frame.Content,
+                Is.TypeOf<DisplayPackagesPage>(),
+                "Nothing starts before the changes are known."
+            );
 
             initialized.SetResult();
             await GetInitializationTask(viewModel).WaitAsync(TimeSpan.FromSeconds(5));
@@ -66,12 +89,17 @@ public class PackageToolsRestartTests
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => frame.Content is not DisplayPackagesPage,
                     TimeSpan.FromSeconds(5),
-                    "A restart must press Start once the changes are known.");
+                    "A restart must press Start once the changes are known."
+                );
             }
             else
             {
                 HeadlessTestHelpers.Render(3);
-                Assert.That(frame.Content, Is.TypeOf<DisplayPackagesPage>(), "Without a restart the changes wait for Start.");
+                Assert.That(
+                    frame.Content,
+                    Is.TypeOf<DisplayPackagesPage>(),
+                    "Without a restart the changes wait for Start."
+                );
             }
         }
         finally
@@ -87,13 +115,19 @@ public class PackageToolsRestartTests
     public async Task The_first_page_stays_when_reading_the_changes_throws()
     {
         using var http = new HttpClient();
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         PackageToolsMainViewModel viewModel = CreateViewModel(
             http,
             app,
             static _ => Task.FromException(new IOException("The changes could not be read.")),
             true,
-            static () => { });
+            static () => { }
+        );
         (Window window, FAFrame frame, _) = Show(viewModel);
 
         try
@@ -101,10 +135,15 @@ public class PackageToolsRestartTests
             frame.NavigateFromObject(viewModel);
             HeadlessTestHelpers.Render(3);
             await Assert.ThrowsAsync<IOException>(async () =>
-                await GetInitializationTask(viewModel).WaitAsync(TimeSpan.FromSeconds(5)));
+                await GetInitializationTask(viewModel).WaitAsync(TimeSpan.FromSeconds(5))
+            );
             HeadlessTestHelpers.Render(3);
 
-            Assert.That(frame.Content, Is.TypeOf<DisplayPackagesPage>(), "A restart must not press Start for changes it could not read.");
+            Assert.That(
+                frame.Content,
+                Is.TypeOf<DisplayPackagesPage>(),
+                "A restart must not press Start for changes it could not read."
+            );
         }
         finally
         {
@@ -120,16 +159,31 @@ public class PackageToolsRestartTests
     public async Task The_clean_page_runs_by_itself_only_when_Beutl_restarts(bool restarting)
     {
         using var http = new HttpClient();
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var clean = new CleanViewModel(app);
-        Assume.That(clean.RegistryUnavailable, Is.False, "The clean page offers Start only with a readable package registry.");
+        Assume.That(
+            clean.RegistryUnavailable,
+            Is.False,
+            "The clean page offers Start only with a readable package registry."
+        );
         // Other tests share this home, so nothing they left behind is deleted here.
         foreach (CleanPackage item in clean.Items)
         {
             item.Condition.Value = false;
         }
 
-        PackageToolsMainViewModel viewModel = CreateViewModel(http, app, static _ => Task.CompletedTask, restarting, static () => { });
+        PackageToolsMainViewModel viewModel = CreateViewModel(
+            http,
+            app,
+            static _ => Task.CompletedTask,
+            restarting,
+            static () => { }
+        );
         (Window window, FAFrame frame, _) = Show(viewModel);
 
         try
@@ -141,7 +195,8 @@ public class PackageToolsRestartTests
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => frame.Content is ResultPage,
                     TimeSpan.FromSeconds(10),
-                    "A restart must press the clean page's Start.");
+                    "A restart must press the clean page's Start."
+                );
                 Assert.That(clean.Succeeded.Value, Is.True);
             }
             else
@@ -169,8 +224,19 @@ public class PackageToolsRestartTests
     {
         int starts = 0;
         using var http = new HttpClient();
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
-        PackageToolsMainViewModel viewModel = CreateViewModel(http, app, static _ => Task.CompletedTask, false, () => starts++);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
+        PackageToolsMainViewModel viewModel = CreateViewModel(
+            http,
+            app,
+            static _ => Task.CompletedTask,
+            false,
+            () => starts++
+        );
         (Window window, FAFrame frame, Border buttons) = Show(viewModel);
         bool closed = false;
         window.Closed += (_, _) => closed = true;
@@ -215,7 +281,8 @@ public class PackageToolsRestartTests
     {
         ThemeCaptureTests.UseCaptureTheme(
             theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
-            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null);
+            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null
+        );
         var window = new MainWindow();
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         window.Closed += (_, _) => closed.TrySetResult();
@@ -267,30 +334,32 @@ public class PackageToolsRestartTests
         Func<CancellationToken, Task> initialize,
         bool restarting,
         Action startBeutl,
-        ChangesModel? changes = null)
+        ChangesModel? changes = null
+    )
     {
         ConstructorInfo constructor = typeof(PackageToolsMainViewModel)
             .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
             .Single(c => c.GetParameters().Length == 10);
-        return (PackageToolsMainViewModel)constructor.Invoke(
-        [
-            http,
-            app,
-            changes ?? new ChangesModel(),
-            Array.Empty<Process>(),
-            Array.Empty<Process>(),
-            initialize,
-            (Action)(static () => { }),
-            (Func<ValueTask>)(static () => ValueTask.CompletedTask),
-            restarting,
-            startBeutl,
-        ]);
+        return (PackageToolsMainViewModel)
+            constructor.Invoke([
+                http,
+                app,
+                changes ?? new ChangesModel(),
+                Array.Empty<Process>(),
+                Array.Empty<Process>(),
+                initialize,
+                (Action)(static () => { }),
+                (Func<ValueTask>)(static () => ValueTask.CompletedTask),
+                restarting,
+                startBeutl,
+            ]);
     }
 
     private static Task GetInitializationTask(PackageToolsMainViewModel viewModel)
     {
-        return (Task)typeof(PackageToolsMainViewModel)
-            .GetProperty("InitializationTask", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(viewModel)!;
+        return (Task)
+            typeof(PackageToolsMainViewModel)
+                .GetProperty("InitializationTask", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(viewModel)!;
     }
 }

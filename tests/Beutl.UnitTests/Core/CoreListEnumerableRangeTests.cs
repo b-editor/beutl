@@ -96,7 +96,9 @@ public class CoreListEnumerableRangeTests
     [TestCase(true, false)]
     [TestCase(true, true)]
     public void EnumerableRange_WhenHandlersThrow_NotifiesEveryObserverAndPreservesFirstFailure(
-        bool implementsList, bool enumerationFails)
+        bool implementsList,
+        bool enumerationFails
+    )
     {
         var list = new CoreList<int>([1, 4]);
         var enumerationFailure = new InvalidOperationException("Enumeration failed.");

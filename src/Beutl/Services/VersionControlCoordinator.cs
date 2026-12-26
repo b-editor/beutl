@@ -18,20 +18,19 @@ namespace Beutl.Services;
 // All of the coordinator's state belongs to the UI thread. Entry points called from another thread move
 // there once, and every continuation after that stays there; only the Git commands themselves run
 // elsewhere, inside the backend.
-internal sealed partial class VersionControlCoordinator :
-    IProjectVersionControlCoordinator,
-    IRepositoryAdoptionConfirmationSource,
-    IProjectVersionControlInitializer,
-    IProjectVersionControlSession,
-    IDisposable,
-    IAsyncDisposable
+internal sealed partial class VersionControlCoordinator
+    : IProjectVersionControlCoordinator,
+        IRepositoryAdoptionConfirmationSource,
+        IProjectVersionControlInitializer,
+        IProjectVersionControlSession,
+        IDisposable,
+        IAsyncDisposable
 {
     private const string SaveSnapshotMessage = "beutl: snapshot on save";
     private const string CloseSnapshotMessage = "beutl: snapshot on close";
     private const string RestoreSafetySnapshotMessage = "beutl: safety snapshot before restore";
     private const string SwitchSafetySnapshotMessage = "beutl: safety snapshot before switch";
-    private const string RestoreRecoveryMessage =
-        "beutl: recover original project state after failed restore";
+    private const string RestoreRecoveryMessage = "beutl: recover original project state after failed restore";
 
     private readonly ProjectService _projectService;
     private readonly EditorService _editorService;
@@ -43,24 +42,27 @@ internal sealed partial class VersionControlCoordinator :
     private readonly VersionControlConfirmationPresenter _prompts;
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly ILogger _logger = Log.CreateLogger<VersionControlCoordinator>();
+
     // Held by every operation that changes the repository, the open project or how it is tracked: commits
     // and snapshots, push, remote changes, initialization, restore, branch changes, pull, the stale-lock
     // removal, a configuration change and a project close.
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly ReactivePropertySlim<bool> _isGitAvailable = new();
     private readonly ReactivePropertySlim<bool> _isTracked = new();
-    private readonly TaskCompletionSource _disposalCompletion = new(
-        TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _disposalCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CoordinatorState _state = CoordinatorState.Empty;
     private EditorWorkspace? _workspace;
     private ActivationContext? _activation;
     private PreparedClose? _close;
+
     // Canceled when a project close begins, which stops the operation then running and any waiting for the
     // operation gate.
     private CancellationTokenSource _operationEpochCancellation = new();
+
     // Canceled whenever the open project, its branch or the Git executable changes, which stops a pull that
     // is still checking the remote or waiting for confirmation.
     private CancellationTokenSource _projectServiceEpochCancellation = new();
+
     // A project created with tracking gets its repository before it opens. The initialized backend
     // waits here until the activation of that same creation adopts it.
     private PreparedNewProject? _preparedNewProject;
@@ -68,31 +70,31 @@ internal sealed partial class VersionControlCoordinator :
     private object? _latestAvailabilityProbe;
     private TaskCompletionSource? _workDrained;
     private int _runningWork;
+
     // Keeps the session of _workActivityWorkspace busy while running work lasts.
     private IDisposable? _workActivity;
     private EditorWorkspace? _workActivityWorkspace;
     private string? _observedGitExecutablePath;
     private bool _observedUseLfsWhenAvailable;
     private bool _configurationActivationRunning;
+
     // A changed Git executable waits to rediscover the repository of the untracked project.
     private bool _rediscoveryRequested;
+
     // A save snapshot is waiting for the operation that held the gate when the project was saved.
     private bool _saveSnapshotDeferred;
     private bool _repositoryHygieneConfigurationDirty;
     private bool _propertiesDisposed;
     private bool _disposed;
 
-    public VersionControlCoordinator(
-        ProjectService projectService,
-        EditorService editorService)
+    public VersionControlCoordinator(ProjectService projectService, EditorService editorService)
         : this(
             projectService,
             editorService,
             editorService.AppServices.GetRequiredService<GlobalConfiguration>().VersionControlConfig,
             installationLocator: null,
-            serviceFactory: null)
-    {
-    }
+            serviceFactory: null
+        ) { }
 
     // Constructed on the UI thread.
     internal VersionControlCoordinator(
@@ -100,7 +102,8 @@ internal sealed partial class VersionControlCoordinator :
         EditorService editorService,
         VersionControlConfig config,
         GitInstallationLocator? installationLocator,
-        Func<RepositoryInfo?, IProjectVersionControlBackend>? serviceFactory = null)
+        Func<RepositoryInfo?, IProjectVersionControlBackend>? serviceFactory = null
+    )
     {
         _projectService = projectService ?? throw new ArgumentNullException(nameof(projectService));
         _editorService = editorService ?? throw new ArgumentNullException(nameof(editorService));
@@ -131,11 +134,7 @@ internal sealed partial class VersionControlCoordinator :
         // editor service tracks it.
         if (_projectService.Sessions.ActiveSession.Value is { } active && TryClaim(active))
         {
-            ActivateProject(
-                TrackedProject,
-                newProject: false,
-                preparedNewProject: null,
-                CancellationToken.None);
+            ActivateProject(TrackedProject, newProject: false, preparedNewProject: null, CancellationToken.None);
         }
 
         StartAvailabilityRefresh();
@@ -172,8 +171,8 @@ internal sealed partial class VersionControlCoordinator :
     // and its work concerns no loaded project.
     private EditorWorkspace Workspace => _workspace ?? _editorService.ShellWorkspace;
 
-    private bool TracksSession(ProjectSession session)
-        => _workspace is not null && ReferenceEquals(_editorService.WorkspaceFor(session), _workspace);
+    private bool TracksSession(ProjectSession session) =>
+        _workspace is not null && ReferenceEquals(_editorService.WorkspaceFor(session), _workspace);
 
     // Starts tracking the project of session, unless another coordinator tracks it or it has no project file.
     private bool TryClaim(ProjectSession session)
@@ -225,17 +224,11 @@ internal sealed partial class VersionControlCoordinator :
 
     internal Func<CancellationToken, Task<bool>> ConfirmPullAsync { get; set; }
 
-    internal Func<RepositoryInfo, CancellationToken, Task<bool>>
-        ConfirmUseEnclosingRepositoryAsync
-    { get; set; }
+    internal Func<RepositoryInfo, CancellationToken, Task<bool>> ConfirmUseEnclosingRepositoryAsync { get; set; }
 
-    internal Func<RepositoryInfo, CancellationToken, Task<bool>>
-        ConfirmAdoptExistingRepositoryAsync
-    { get; set; }
+    internal Func<RepositoryInfo, CancellationToken, Task<bool>> ConfirmAdoptExistingRepositoryAsync { get; set; }
 
-    internal Func<IReadOnlyList<string>, CancellationToken, Task<bool>>
-        ConfirmUntrackReservedPathsAsync
-    { get; set; }
+    internal Func<IReadOnlyList<string>, CancellationToken, Task<bool>> ConfirmUntrackReservedPathsAsync { get; set; }
 
     internal Func<string, Task> WarnConflictMarkersAsync { get; set; }
 
@@ -244,14 +237,9 @@ internal sealed partial class VersionControlCoordinator :
 
     internal Func<CancellationToken, Task<GitIdentity?>> RequestIdentityAsync { get; set; }
 
-    internal Func<VersionControlPolicyNotice, CancellationToken, Task> PresentPolicyNoticeAsync
-    {
-        get;
-        set;
-    }
+    internal Func<VersionControlPolicyNotice, CancellationToken, Task> PresentPolicyNoticeAsync { get; set; }
 
-    public Task<GitAvailability> GetAvailabilityAsync(
-        CancellationToken cancellationToken = default)
+    public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken = default)
     {
         return RunOnUiThreadAsync(() =>
         {
@@ -265,12 +253,14 @@ internal sealed partial class VersionControlCoordinator :
         ObjectDisposedException.ThrowIf(_disposed, this);
         return new NewProjectSetup(
             this,
-            _editorService.BeginLifecycleActivity(ProjectLifecycleActivity.CreatingProject));
+            _editorService.BeginLifecycleActivity(ProjectLifecycleActivity.CreatingProject)
+        );
     }
 
     public Task NotifySavedAsync(
         IProjectFileWriteLease? completedWrite = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return RunOnUiThreadAsync(async () =>
         {
@@ -293,60 +283,55 @@ internal sealed partial class VersionControlCoordinator :
         });
     }
 
-    public Task<bool> RestoreAsync(
-        string sha,
-        CancellationToken cancellationToken = default)
+    public Task<bool> RestoreAsync(string sha, CancellationToken cancellationToken = default)
     {
         GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
-        return RunOnUiThreadAsync(
-            () => RunRestoreCycleAsync(sha, branchName: null, cancellationToken));
+        return RunOnUiThreadAsync(() => RunRestoreCycleAsync(sha, branchName: null, cancellationToken));
     }
 
     public Task<bool> RestoreToNewBranchAsync(
         string sha,
         string branchName,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
         ArgumentException.ThrowIfNullOrWhiteSpace(branchName);
-        return RunOnUiThreadAsync(
-            () => RunRestoreCycleAsync(sha, branchName, cancellationToken));
+        return RunOnUiThreadAsync(() => RunRestoreCycleAsync(sha, branchName, cancellationToken));
     }
 
-    public Task<bool> CreateBranchAsync(
-        string branchName,
-        CancellationToken cancellationToken = default)
+    public Task<bool> CreateBranchAsync(string branchName, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(branchName);
-        return RunOnUiThreadAsync(
-            () => RunBranchCycleAsync(branchName.Trim(), create: true, cancellationToken));
+        return RunOnUiThreadAsync(() => RunBranchCycleAsync(branchName.Trim(), create: true, cancellationToken));
     }
 
-    public Task<bool> SwitchBranchAsync(
-        string branchName,
-        CancellationToken cancellationToken = default)
+    public Task<bool> SwitchBranchAsync(string branchName, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(branchName);
-        return RunOnUiThreadAsync(
-            () => RunBranchCycleAsync(branchName.Trim(), create: false, cancellationToken));
+        return RunOnUiThreadAsync(() => RunBranchCycleAsync(branchName.Trim(), create: false, cancellationToken));
     }
 
-    public Task SetRemoteAsync(
-        GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
-        => RunOnUiThreadAsync(async () =>
+    public Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken) =>
+        RunOnUiThreadAsync(async () =>
         {
             using OperationLease operation = await BeginOperationAsync(cancellationToken);
             await GetTrackedBackend().SetRemoteAsync(remote, expectedOrigin, operation.CancellationToken);
         });
 
-    public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken)
-        => RunOnUiThreadAsync(async () =>
+    public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken) =>
+        RunOnUiThreadAsync(async () =>
         {
             using OperationLease operation = await BeginOperationAsync(cancellationToken);
             CancellationToken token = operation.CancellationToken;
             IProjectVersionControlBackend backend = GetTrackedBackend();
-            if (!await _prompts.ShowConfirmationAsync(
-                    Strings.VersionControl_PruneLocalLfs, Strings.VersionControl_PruneLocalLfsConfirm, token))
+            if (
+                !await _prompts.ShowConfirmationAsync(
+                    Strings.VersionControl_PruneLocalLfs,
+                    Strings.VersionControl_PruneLocalLfsConfirm,
+                    token
+                )
+            )
             {
                 return new RemoteOpResult.Failed(string.Empty);
             }
@@ -357,16 +342,12 @@ internal sealed partial class VersionControlCoordinator :
                 : new RemoteOpResult.Failed(string.Empty);
         });
 
-    public Task<RemoteOpResult> PushAsync(
-        IProgress<string>? progress,
-        CancellationToken cancellationToken = default)
+    public Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken = default)
     {
         return RunOnUiThreadAsync(() => RunPushCycleAsync(progress, cancellationToken));
     }
 
-    public Task<RemoteOpResult> PullAsync(
-        IProgress<string>? progress,
-        CancellationToken cancellationToken)
+    public Task<RemoteOpResult> PullAsync(IProgress<string>? progress, CancellationToken cancellationToken)
     {
         return RunOnUiThreadAsync(() => RunPullCycleAsync(progress, cancellationToken));
     }
@@ -387,9 +368,7 @@ internal sealed partial class VersionControlCoordinator :
     {
         if (!_dispatcher.CheckAccess())
         {
-            return new ValueTask(_dispatcher.InvokeAsync(
-                () => DisposeAsync().AsTask(),
-                DispatcherPriority.Normal));
+            return new ValueTask(_dispatcher.InvokeAsync(() => DisposeAsync().AsTask(), DispatcherPriority.Normal));
         }
 
         BeginDisposal();
@@ -400,9 +379,7 @@ internal sealed partial class VersionControlCoordinator :
     // it finishes. When concerns answers false there, the operation does not run and counts as no work.
     private Task RunOnUiThreadAsync(Func<Task> operation, Func<bool>? concerns = null)
     {
-        return _dispatcher.CheckAccess()
-            ? RunAsync()
-            : _dispatcher.InvokeAsync(RunAsync, DispatcherPriority.Normal);
+        return _dispatcher.CheckAccess() ? RunAsync() : _dispatcher.InvokeAsync(RunAsync, DispatcherPriority.Normal);
 
         async Task RunAsync()
         {
@@ -417,9 +394,7 @@ internal sealed partial class VersionControlCoordinator :
 
     private Task<TResult> RunOnUiThreadAsync<TResult>(Func<Task<TResult>> operation)
     {
-        return _dispatcher.CheckAccess()
-            ? RunAsync()
-            : _dispatcher.InvokeAsync(RunAsync, DispatcherPriority.Normal);
+        return _dispatcher.CheckAccess() ? RunAsync() : _dispatcher.InvokeAsync(RunAsync, DispatcherPriority.Normal);
 
         async Task<TResult> RunAsync()
         {

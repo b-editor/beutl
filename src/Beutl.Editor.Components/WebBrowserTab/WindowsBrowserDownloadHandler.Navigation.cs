@@ -1,15 +1,18 @@
 ﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
-
 using static Beutl.Editor.Components.WebBrowserTab.WebView2Vtable;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
 
 internal sealed partial class WindowsBrowserDownloadHandler
 {
-    private long _navigationStartingToken, _navigationCompletedToken, _historyChangedToken;
-    private bool _observingNavigationStarting, _observingNavigationCompleted, _observingHistory;
+    private long _navigationStartingToken,
+        _navigationCompletedToken,
+        _historyChangedToken;
+    private bool _observingNavigationStarting,
+        _observingNavigationCompleted,
+        _observingHistory;
     private readonly HashSet<ulong> _canceledNavigationIds = [];
     private (ulong Id, Uri? Uri)? _activeNavigation;
     private bool _awaitingHistoryLoad;
@@ -19,9 +22,27 @@ internal sealed partial class WindowsBrowserDownloadHandler
     {
         try
         {
-            _observingNavigationStarting = Subscribe<INavigationStartingHandler>(_webView, 7, new NavigationStartingHandler(this), out _navigationStartingToken) >= 0;
-            _observingNavigationCompleted = Subscribe<INavigationCompletedHandler>(_webView, 15, new NavigationCompletedHandler(this, onNavigationCompleted), out _navigationCompletedToken) >= 0;
-            _observingHistory = Subscribe<IHistoryChangedHandler>(_webView, 13, new HistoryChangedHandler(this, onHistoryChanged), out _historyChangedToken) >= 0;
+            _observingNavigationStarting =
+                Subscribe<INavigationStartingHandler>(
+                    _webView,
+                    7,
+                    new NavigationStartingHandler(this),
+                    out _navigationStartingToken
+                ) >= 0;
+            _observingNavigationCompleted =
+                Subscribe<INavigationCompletedHandler>(
+                    _webView,
+                    15,
+                    new NavigationCompletedHandler(this, onNavigationCompleted),
+                    out _navigationCompletedToken
+                ) >= 0;
+            _observingHistory =
+                Subscribe<IHistoryChangedHandler>(
+                    _webView,
+                    13,
+                    new HistoryChangedHandler(this, onHistoryChanged),
+                    out _historyChangedToken
+                ) >= 0;
             HandlesNavigation = _observingNavigationStarting && _observingNavigationCompleted && _observingHistory;
         }
         catch (Exception ex)
@@ -29,14 +50,18 @@ internal sealed partial class WindowsBrowserDownloadHandler
             Trace.TraceError("WebView2 navigation handlers could not be installed: {0}", ex);
         }
         // Without all three events, keep Avalonia's completion and history behavior.
-        if (!HandlesNavigation) DetachNavigationHandlers();
+        if (!HandlesNavigation)
+            DetachNavigationHandlers();
     }
 
     private void DetachNavigationHandlers()
     {
-        if (_observingNavigationStarting) Unsubscribe(_webView, 8, _navigationStartingToken);
-        if (_observingNavigationCompleted) Unsubscribe(_webView, 16, _navigationCompletedToken);
-        if (_observingHistory) Unsubscribe(_webView, 14, _historyChangedToken);
+        if (_observingNavigationStarting)
+            Unsubscribe(_webView, 8, _navigationStartingToken);
+        if (_observingNavigationCompleted)
+            Unsubscribe(_webView, 16, _navigationCompletedToken);
+        if (_observingHistory)
+            Unsubscribe(_webView, 14, _historyChangedToken);
         _observingNavigationStarting = _observingNavigationCompleted = _observingHistory = HandlesNavigation = false;
         _activeNavigation = null;
         _canceledNavigationIds.Clear();
@@ -52,7 +77,8 @@ internal sealed partial class WindowsBrowserDownloadHandler
         if (canceled != 0)
         {
             // A refused redirect must complete the active load to unblock page downloads.
-            if (_activeNavigation?.Id != id) _canceledNavigationIds.Add(id);
+            if (_activeNavigation?.Id != id)
+                _canceledNavigationIds.Add(id);
             return;
         }
         Uri.TryCreate(GetString(args, 3), UriKind.Absolute, out Uri? uri);
@@ -64,19 +90,23 @@ internal sealed partial class WindowsBrowserDownloadHandler
     {
         ulong id = GetValue<ulong>(args, 5);
         var active = _activeNavigation;
-        if (active?.Id == id) _activeNavigation = null;
+        if (active?.Id == id)
+            _activeNavigation = null;
         // A committed document can complete successfully after the next navigation has started.
-        if (_canceledNavigationIds.Remove(id) || active is { } navigation && navigation.Id != id) return;
+        if (_canceledNavigationIds.Remove(id) || active is { } navigation && navigation.Id != id)
+            return;
 
         int success = GetValue<int>(args, 3);
         // Avalonia also reports Source, including on failures and downloads. A start may predate attachment.
-        if ((GetDocument() ?? active?.Uri) is { } request) completed(request, success != 0);
+        if ((GetDocument() ?? active?.Uri) is { } request)
+            completed(request, success != 0);
     }
 
     internal bool NavigateHistory(Func<bool> navigate)
     {
         _awaitingHistoryLoad = true;
-        if (navigate()) return true;
+        if (navigate())
+            return true;
         _awaitingHistoryLoad = false;
         return false;
     }
@@ -94,19 +124,24 @@ internal sealed partial class WindowsBrowserDownloadHandler
     }
 
     [GeneratedComClass]
-    private sealed partial class NavigationStartingHandler(WindowsBrowserDownloadHandler owner) : INavigationStartingHandler
+    private sealed partial class NavigationStartingHandler(WindowsBrowserDownloadHandler owner)
+        : INavigationStartingHandler
     {
         public void Invoke(nint sender, nint args) => owner.OnNavigationStarting(args);
     }
 
     [GeneratedComClass]
-    private sealed partial class NavigationCompletedHandler(WindowsBrowserDownloadHandler owner, Action<Uri, bool> completed) : INavigationCompletedHandler
+    private sealed partial class NavigationCompletedHandler(
+        WindowsBrowserDownloadHandler owner,
+        Action<Uri, bool> completed
+    ) : INavigationCompletedHandler
     {
         public void Invoke(nint sender, nint args) => owner.OnNavigationCompleted(args, completed);
     }
 
     [GeneratedComClass]
-    private sealed partial class HistoryChangedHandler(WindowsBrowserDownloadHandler owner, Action<Uri?> changed) : IHistoryChangedHandler
+    private sealed partial class HistoryChangedHandler(WindowsBrowserDownloadHandler owner, Action<Uri?> changed)
+        : IHistoryChangedHandler
     {
         public void Invoke(nint sender, nint args) => owner.OnHistoryChanged(changed);
     }

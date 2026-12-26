@@ -11,8 +11,10 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // It sits behind the presenter in the composer's template, so the selection and the text draw over it.
 internal sealed class AgentComposerDecorationLayer : Control
 {
-    public static readonly StyledProperty<AgentComposerTextPresenter?> PresenterProperty =
-        AvaloniaProperty.Register<AgentComposerDecorationLayer, AgentComposerTextPresenter?>(nameof(Presenter));
+    public static readonly StyledProperty<AgentComposerTextPresenter?> PresenterProperty = AvaloniaProperty.Register<
+        AgentComposerDecorationLayer,
+        AgentComposerTextPresenter?
+    >(nameof(Presenter));
 
     // How far a code card reaches past its text on the left and right, into the prompt's padding.
     private const double CodeCardBleed = 6;
@@ -33,7 +35,10 @@ internal sealed class AgentComposerDecorationLayer : Control
 
     public override void Render(DrawingContext context)
     {
-        if (Presenter is not { Display: { } display } presenter || presenter.TranslatePoint(default, this) is not { } origin)
+        if (
+            Presenter is not { Display: { } display } presenter
+            || presenter.TranslatePoint(default, this) is not { } origin
+        )
             return;
 
         TextLayout layout = presenter.TextLayout;
@@ -110,8 +115,16 @@ internal sealed class AgentComposerDecorationLayer : Control
     }
 
     private static void DrawCodeCard(
-        DrawingContext context, AgentComposerDisplay display, TextLayout layout, double[] tops, Point origin,
-        double right, AgentComposerBlock block, IBrush fill, IPen divider)
+        DrawingContext context,
+        AgentComposerDisplay display,
+        TextLayout layout,
+        double[] tops,
+        Point origin,
+        double right,
+        AgentComposerBlock block,
+        IBrush fill,
+        IPen divider
+    )
     {
         int first = LineIndex(layout, block.Start);
         int last = LineIndex(layout, Math.Max(block.Start, block.End - 1));
@@ -124,7 +137,8 @@ internal sealed class AgentComposerDecorationLayer : Control
         // While the opening fence is hidden, its line holds the language and closes like the
         // timeline's code header.
         bool headerHidden = display.Hidden.Any(hidden =>
-            hidden.Marker.Kind == AgentComposerMarkerKind.FenceOpen && hidden.Start == block.Start);
+            hidden.Marker.Kind == AgentComposerMarkerKind.FenceOpen && hidden.Start == block.Start
+        );
         if (headerHidden && last > first)
         {
             double y = Math.Round(origin.Y + tops[first + 1]) + 0.5;
@@ -135,8 +149,15 @@ internal sealed class AgentComposerDecorationLayer : Control
     // Each quoted line gets the quote's tint and a bar where its '>' is. Lazy continuation lines have
     // no '>' and are left plain, as is a line while its '>' shows.
     private static void DrawQuotes(
-        DrawingContext context, AgentComposerDisplay display, TextLayout layout, double[] tops, Point origin,
-        double right, IBrush fill, IBrush bar)
+        DrawingContext context,
+        AgentComposerDisplay display,
+        TextLayout layout,
+        double[] tops,
+        Point origin,
+        double right,
+        IBrush fill,
+        IBrush bar
+    )
     {
         var levels = new SortedDictionary<int, List<Rect>>();
         foreach (AgentComposerHiddenSyntax hidden in display.Hidden)
@@ -181,8 +202,8 @@ internal sealed class AgentComposerDecorationLayer : Control
         return Math.Clamp(line, 0, layout.TextLines.Count - 1);
     }
 
-    private IBrush ResolveBrush(string key, Color fallback)
-        => this.TryFindResource(key, ActualThemeVariant, out object? value) && value is IBrush brush
+    private IBrush ResolveBrush(string key, Color fallback) =>
+        this.TryFindResource(key, ActualThemeVariant, out object? value) && value is IBrush brush
             ? brush
             : new ImmutableSolidColorBrush(fallback);
 

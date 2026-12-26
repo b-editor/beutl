@@ -126,14 +126,11 @@ public sealed class UnsavedSceneStorageTests
             // The auto-save writes the new element's sidecar off the UI thread.
             await TestShell.WaitForProjectWritesAsync();
 
-            Assert.That(
-                result.IsSuccess,
-                Is.True,
-                $"{result.Failure?.Message} {result.Failure?.Exception}");
+            Assert.That(result.IsSuccess, Is.True, $"{result.Failure?.Message} {result.Failure?.Exception}");
             Element element = result.Elements.Single();
             Uri unsavedSidecar = element.Uri!;
-            string resourcePath = element.Objects
-                .OfType<Beutl.Graphics.SourceImage>()
+            string resourcePath = element
+                .Objects.OfType<Beutl.Graphics.SourceImage>()
                 .Single()
                 .Source.Value!.Uri.LocalPath;
             using (Assert.EnterMultipleScope())
@@ -141,8 +138,10 @@ public sealed class UnsavedSceneStorageTests
                 Assert.That(
                     FilePathComparison.IsSameOrDescendant(
                         UnsavedSceneStorage.GetDirectory(scene.Id.Value),
-                        unsavedSidecar.LocalPath),
-                    Is.True);
+                        unsavedSidecar.LocalPath
+                    ),
+                    Is.True
+                );
                 Assert.That(File.Exists(unsavedSidecar.LocalPath), Is.True);
                 Assert.That(File.Exists(resourcePath), Is.True);
             }
@@ -156,10 +155,12 @@ public sealed class UnsavedSceneStorageTests
                 Assert.That(await editor.SaveInReservedWorkspaceAsync(), Is.True);
                 using (Assert.EnterMultipleScope())
                 {
-                    Assert.That(File.Exists(unsavedSidecar.LocalPath), Is.True,
-                        "The redo stack still owns the unsaved element sidecar.");
-                    Assert.That(File.Exists(resourcePath), Is.True,
-                        "The redo stack still owns the imported resource.");
+                    Assert.That(
+                        File.Exists(unsavedSidecar.LocalPath),
+                        Is.True,
+                        "The redo stack still owns the unsaved element sidecar."
+                    );
+                    Assert.That(File.Exists(resourcePath), Is.True, "The redo stack still owns the imported resource.");
                 }
             }
 
@@ -168,8 +169,8 @@ public sealed class UnsavedSceneStorageTests
             Assert.That(await editor.SaveAsync(), Is.True);
 
             Uri savedSidecar = element.Uri!;
-            string savedResourcePath = element.Objects
-                .OfType<Beutl.Graphics.SourceImage>()
+            string savedResourcePath = element
+                .Objects.OfType<Beutl.Graphics.SourceImage>()
                 .Single()
                 .Source.Value!.Uri.LocalPath;
             using (Assert.EnterMultipleScope())
@@ -177,25 +178,31 @@ public sealed class UnsavedSceneStorageTests
                 Assert.That(savedSidecar, Is.Not.EqualTo(unsavedSidecar));
                 Assert.That(
                     Path.GetDirectoryName(savedSidecar.LocalPath),
-                    Is.EqualTo(Path.GetDirectoryName(savedSceneUri.LocalPath)));
+                    Is.EqualTo(Path.GetDirectoryName(savedSceneUri.LocalPath))
+                );
                 Assert.That(File.Exists(savedSidecar.LocalPath), Is.True);
                 Assert.That(File.Exists(unsavedSidecar.LocalPath), Is.False);
                 Assert.That(savedResourcePath, Is.Not.EqualTo(resourcePath));
-                Assert.That(savedResourcePath, Does.StartWith(Path.Combine(
-                    Path.GetDirectoryName(savedSceneUri.LocalPath)!,
-                    "resources",
-                    "storage")));
+                Assert.That(
+                    savedResourcePath,
+                    Does.StartWith(
+                        Path.Combine(Path.GetDirectoryName(savedSceneUri.LocalPath)!, "resources", "storage")
+                    )
+                );
                 Assert.That(File.Exists(savedResourcePath), Is.True);
-                Assert.That(File.Exists(resourcePath), Is.True,
-                    "Distinct sources retained by undo history may still use the original URI.");
+                Assert.That(
+                    File.Exists(resourcePath),
+                    Is.True,
+                    "Distinct sources retained by undo history may still use the original URI."
+                );
                 Assert.That(Directory.Exists(ownedDirectory), Is.True);
             }
 
             await TestShell.Editor.CloseTabItem(tab);
             Scene restored = CoreSerializer.RestoreFromUri<Scene>(savedSceneUri);
             Element restoredElement = restored.Children.Single();
-            string restoredResource = restoredElement.Objects
-                .OfType<Beutl.Graphics.SourceImage>()
+            string restoredResource = restoredElement
+                .Objects.OfType<Beutl.Graphics.SourceImage>()
                 .Single()
                 .Source.Value!.Uri.LocalPath;
             using (Assert.EnterMultipleScope())
@@ -222,9 +229,7 @@ public sealed class UnsavedSceneStorageTests
         Uri eventualSceneUri = scene.Uri!;
         scene.Uri = null;
         string ownedDirectory = UnsavedSceneStorage.GetDirectory(scene.Id.Value);
-        string failureRoot = Path.Combine(
-            BeutlHomeIsolation.CurrentHome!,
-            $"blocked-save-{Guid.NewGuid():N}");
+        string failureRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"blocked-save-{Guid.NewGuid():N}");
         string directoryAtScenePath = Path.Combine(failureRoot, "Scene.scene");
         Directory.CreateDirectory(directoryAtScenePath);
 
@@ -234,10 +239,7 @@ public sealed class UnsavedSceneStorageTests
             Assert.That(result.IsSuccess, Is.True, result.Failure?.Message);
             Element element = result.Elements.Single();
             Uri originalSidecar = element.Uri!;
-            var source = element.Objects
-                .OfType<Beutl.Graphics.SourceImage>()
-                .Single()
-                .Source.Value!;
+            var source = element.Objects.OfType<Beutl.Graphics.SourceImage>().Single().Source.Value!;
             Uri originalResource = source.Uri;
             scene.Uri = new Uri(Path.GetFullPath(directoryAtScenePath));
 
@@ -253,7 +255,8 @@ public sealed class UnsavedSceneStorageTests
                     Directory.Exists(Path.Combine(failureRoot, "resources", "storage"))
                         ? Directory.GetFiles(Path.Combine(failureRoot, "resources", "storage"))
                         : [],
-                    Is.Empty);
+                    Is.Empty
+                );
             }
 
             scene.Uri = eventualSceneUri;
@@ -275,7 +278,8 @@ public sealed class UnsavedSceneStorageTests
     {
         // Each case needs its own workspace: the retry below leaves a saved sidecar and resource behind.
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            failSceneWrite ? "unsaved-save-scene-failure" : "unsaved-save-sidecar-failure");
+            failSceneWrite ? "unsaved-save-scene-failure" : "unsaved-save-sidecar-failure"
+        );
         Scene scene = editor.Scene;
         Uri sceneUri = scene.Uri!;
         string sceneFile = Path.GetFullPath(sceneUri.LocalPath);
@@ -291,10 +295,7 @@ public sealed class UnsavedSceneStorageTests
             Assert.That(result.IsSuccess, Is.True, result.Failure?.Message);
             Element element = result.Elements.Single();
             Uri originalSidecar = element.Uri!;
-            var source = element.Objects
-                .OfType<Beutl.Graphics.SourceImage>()
-                .Single()
-                .Source.Value!;
+            var source = element.Objects.OfType<Beutl.Graphics.SourceImage>().Single().Source.Value!;
             Uri originalResource = source.Uri;
             scene.Uri = sceneUri;
             bool resourceCopiedBeforeFailure = false;
@@ -308,18 +309,21 @@ public sealed class UnsavedSceneStorageTests
             {
                 // Fails either the relocated sidecar, written right after the resource copy, or the scene,
                 // written after every sidecar.
-                using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                       {
-                           bool failing = failSceneWrite
-                               ? path == sceneFile
-                               : Path.GetDirectoryName(path) == sceneDirectory
-                                 && Path.GetExtension(path) == ".belm";
-                           if (step == StorageWriteStep.Replace && failing)
-                           {
-                               resourceCopiedBeforeFailure = Directory.GetFiles(resourceDirectory).Length > 0;
-                               throw new IOException("Injected save failure.");
-                           }
-                       }))
+                using (
+                    StorageWriteTransaction.InjectFaultsForTesting(
+                        (step, path) =>
+                        {
+                            bool failing = failSceneWrite
+                                ? path == sceneFile
+                                : Path.GetDirectoryName(path) == sceneDirectory && Path.GetExtension(path) == ".belm";
+                            if (step == StorageWriteStep.Replace && failing)
+                            {
+                                resourceCopiedBeforeFailure = Directory.GetFiles(resourceDirectory).Length > 0;
+                                throw new IOException("Injected save failure.");
+                            }
+                        }
+                    )
+                )
                 {
                     await Assert.CatchAsync<Exception>(async () => await editor.SaveInReservedWorkspaceAsync());
                 }
@@ -350,7 +354,11 @@ public sealed class UnsavedSceneStorageTests
     private static string WriteUnsavedResource(Scene scene)
     {
         string directory = Path.Combine(
-            UnsavedSceneStorage.GetDirectory(scene.Id.Value), "resources", "storage", Guid.NewGuid().ToString("N"));
+            UnsavedSceneStorage.GetDirectory(scene.Id.Value),
+            "resources",
+            "storage",
+            Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "picture.png");
         using var bitmap = new Bitmap(2, 2);
@@ -359,8 +367,19 @@ public sealed class UnsavedSceneStorageTests
         return path;
     }
 
-    private static ValueTask<ElementAddResult> AddPictureAsync(EditViewModel editor, string path, string name)
-        => editor.GetRequiredService<IElementAdder>().AddAsync(
-            [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 0, new ElementSource.File(path), name)],
-            CancellationToken.None);
+    private static ValueTask<ElementAddResult> AddPictureAsync(EditViewModel editor, string path, string name) =>
+        editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(2),
+                        0,
+                        new ElementSource.File(path),
+                        name
+                    ),
+                ],
+                CancellationToken.None
+            );
 }

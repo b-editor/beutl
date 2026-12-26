@@ -13,7 +13,8 @@ internal sealed record HtmlCompositionServices(
     Func<string, HtmlClipKind, (double Width, double Height)?>? MediaSize = null,
     IHtmlPageProvider? Pages = null,
     (int Width, int Height)? FallbackPageSize = null,
-    Func<string, bool>? IsAnimated = null);
+    Func<string, bool>? IsAnimated = null
+);
 
 /// <summary>
 /// Lets an image or a video of a composition look the same as an element of Beutl's own as it does in the page: it asks the browser
@@ -45,7 +46,8 @@ internal static class HtmlMediaLayouts
         HtmlCompositionPlan plan,
         HtmlCompositionServices services,
         CancellationToken cancellationToken = default,
-        Func<HtmlPlannedElement, bool>? include = null)
+        Func<HtmlPlannedElement, bool>? include = null
+    )
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(services);
@@ -75,18 +77,25 @@ internal static class HtmlMediaLayouts
         var layoutNotes = new List<string>();
         if (width <= 0 || height <= 0)
         {
-            layoutNotes.Add("The size of the page is not known, so the images stay drawn by the page and the videos are drawn without the layout the page gives them.");
+            layoutNotes.Add(
+                "The size of the page is not known, so the images stay drawn by the page and the videos are drawn without the layout the page gives them."
+            );
             return plan with { Notes = [.. notes, .. layoutNotes], LayoutNotes = layoutNotes };
         }
 
         IHtmlPage page;
         try
         {
-            page = pages.Open(new HtmlPageRequest(folder, Path.GetFileName(plan.Path), width, height), cancellationToken);
+            page = pages.Open(
+                new HtmlPageRequest(folder, Path.GetFileName(plan.Path), width, height),
+                cancellationToken
+            );
         }
         catch (HtmlPageException ex)
         {
-            layoutNotes.Add($"The page could not be opened to see where it puts its images and videos, so the images stay drawn by the page and the videos are drawn without that layout: {ex.Message}");
+            layoutNotes.Add(
+                $"The page could not be opened to see where it puts its images and videos, so the images stay drawn by the page and the videos are drawn without that layout: {ex.Message}"
+            );
             return plan with { Notes = [.. notes, .. layoutNotes], LayoutNotes = layoutNotes };
         }
 
@@ -103,7 +112,9 @@ internal static class HtmlMediaLayouts
                 }
                 catch (HtmlPageException ex)
                 {
-                    layoutNotes.Add($"The page could not say where it puts '{item.ClipId}', so from that clip on the images stay drawn by the page and the videos are drawn without that layout: {ex.Message}");
+                    layoutNotes.Add(
+                        $"The page could not say where it puts '{item.ClipId}', so from that clip on the images stay drawn by the page and the videos are drawn without that layout: {ex.Message}"
+                    );
                     break;
                 }
 
@@ -113,7 +124,12 @@ internal static class HtmlMediaLayouts
 
         return plan with
         {
-            Elements = [.. plan.Elements.Select(item => replaced.TryGetValue(item, out HtmlPlannedElement? changed) ? changed : item)],
+            Elements =
+            [
+                .. plan.Elements.Select(item =>
+                    replaced.TryGetValue(item, out HtmlPlannedElement? changed) ? changed : item
+                ),
+            ],
             Notes = [.. notes, .. layoutNotes],
             LayoutNotes = layoutNotes,
         };
@@ -135,9 +151,13 @@ internal static class HtmlMediaLayouts
     }
 
     // Whether Beutl can draw the item with an element of its own: an image or a video clip of a file in the composition's folder.
-    private static bool IsLocalMedia(HtmlPlannedElement item, string folder)
-        => item is { Role: HtmlElementRole.Clip, Clip: { Kind: HtmlClipKind.Image or HtmlClipKind.Video, Source: { } source } }
-           && HtmlCompositionPlanner.ResolveLocalPath(folder, source) is not null;
+    private static bool IsLocalMedia(HtmlPlannedElement item, string folder) =>
+        item
+            is {
+                Role: HtmlElementRole.Clip,
+                Clip: { Kind: HtmlClipKind.Image or HtmlClipKind.Video, Source: { } source }
+            }
+        && HtmlCompositionPlanner.ResolveLocalPath(folder, source) is not null;
 
     private static HtmlPlannedElement Decide(
         IHtmlPage page,
@@ -147,7 +167,8 @@ internal static class HtmlMediaLayouts
         int pageHeight,
         HtmlCompositionServices services,
         List<string> notes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         HtmlClipInfo clip = item.Clip!;
         bool isImage = clip.Kind == HtmlClipKind.Image;
@@ -155,7 +176,12 @@ internal static class HtmlMediaLayouts
         double length = Math.Max(item.Length.ToSeconds(), 1d / 30);
 
         double edge = Math.Min(EdgeSeconds, length / 4);
-        double[] times = [start + edge, .. s_samples.Select(fraction => start + (length * fraction)), start + length - edge];
+        double[] times =
+        [
+            start + edge,
+            .. s_samples.Select(fraction => start + (length * fraction)),
+            start + length - edge,
+        ];
         var samples = new List<HtmlClipMeasure>(times.Length);
         foreach (double time in times)
         {
@@ -204,7 +230,11 @@ internal static class HtmlMediaLayouts
             dropped.Add("Beutl cannot open its picture");
             cannotOpen = true;
         }
-        else if (natural is null && shown.Count > 0 && shown[shown.Count / 2] is { NaturalWidth: > 0, NaturalHeight: > 0 } seen)
+        else if (
+            natural is null
+            && shown.Count > 0
+            && shown[shown.Count / 2] is { NaturalWidth: > 0, NaturalHeight: > 0 } seen
+        )
         {
             natural = (seen.NaturalWidth, seen.NaturalHeight);
         }
@@ -217,7 +247,14 @@ internal static class HtmlMediaLayouts
                 var layouts = new List<HtmlMediaLayout>(shown.Count);
                 foreach (HtmlClipMeasure sample in shown)
                 {
-                    HtmlMediaLayout? one = HtmlMediaLayout.Compute(sample, size.Width, size.Height, pageWidth, pageHeight, out string? why);
+                    HtmlMediaLayout? one = HtmlMediaLayout.Compute(
+                        sample,
+                        size.Width,
+                        size.Height,
+                        pageWidth,
+                        pageHeight,
+                        out string? why
+                    );
                     if (one is null)
                     {
                         dropped.Add(why ?? "it cannot be laid out");
@@ -253,14 +290,22 @@ internal static class HtmlMediaLayouts
                 return item;
             }
 
-            return item with { Layout = layout };
+            return item with
+            {
+                Layout = layout,
+            };
         }
 
         if (dropped.Count > 0)
         {
-            notes.Add($"The video '{item.ClipId}' is drawn by Beutl without what the page does to it: {string.Join(", ", dropped)}.");
+            notes.Add(
+                $"The video '{item.ClipId}' is drawn by Beutl without what the page does to it: {string.Join(", ", dropped)}."
+            );
         }
 
-        return item with { Layout = layout };
+        return item with
+        {
+            Layout = layout,
+        };
     }
 }

@@ -17,9 +17,7 @@ internal sealed class PackageApiCheckCache(string path)
     private Dictionary<string, string>? _passes;
 
     public PackageApiCheckCache()
-        : this(Path.Combine(Helper.AppRoot, "packageApiChecks.json"))
-    {
-    }
+        : this(Path.Combine(Helper.AppRoot, "packageApiChecks.json")) { }
 
     public bool HasPassed(string packageId, string key)
     {
@@ -57,9 +55,12 @@ internal sealed class PackageApiCheckCache(string path)
         string packageVersion,
         IEnumerable<string> packageAssemblies,
         IReadOnlyDictionary<string, string?> hostAssemblies,
-        string hostVersion)
+        string hostVersion
+    )
     {
-        var text = new StringBuilder($"{packageVersion}\n{hostVersion}\n{typeof(PackageApiCheckCache).Module.ModuleVersionId}\n");
+        var text = new StringBuilder(
+            $"{packageVersion}\n{hostVersion}\n{typeof(PackageApiCheckCache).Module.ModuleVersionId}\n"
+        );
         var referenced = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string file in packageAssemblies.Order(StringComparer.Ordinal))
         {

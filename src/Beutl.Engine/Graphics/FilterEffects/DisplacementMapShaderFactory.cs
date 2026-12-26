@@ -1,5 +1,4 @@
 ﻿using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics.Effects;
@@ -10,7 +9,8 @@ internal static class DisplacementMapShaderFactory
         CustomFilterEffectContext context,
         Brush.Resource? brush,
         Rect bounds,
-        float density)
-        => context.CreateBrushConstructor(bounds, brush, BlendMode.SrcOver, density).CreateShader()
-            ?? SKShader.CreateColor(SKColors.Transparent);
+        float density
+    ) =>
+        context.CreateBrushConstructor(bounds, brush, BlendMode.SrcOver, density).CreateShader()
+        ?? SKShader.CreateColor(SKColors.Transparent);
 }

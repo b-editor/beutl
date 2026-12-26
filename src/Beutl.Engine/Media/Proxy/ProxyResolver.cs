@@ -15,12 +15,11 @@ public sealed class ProxyResolver : IProxyResolver
     private readonly ConcurrentDictionary<string, int> _pins = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, long> _sourceVersions = new(StringComparer.Ordinal);
     private long _storeVersion;
-    private readonly ConcurrentDictionary<string, (DateTime Time, ProxyFingerprint Fingerprint)> _stalenessLastChecked = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (DateTime Time, ProxyFingerprint Fingerprint)> _stalenessLastChecked =
+        new(StringComparer.Ordinal);
 
     public ProxyResolver(IProxyStore store)
-        : this(store, versionBaseOffset: 0)
-    {
-    }
+        : this(store, versionBaseOffset: 0) { }
 
     // versionBaseOffset is added to every reported source version. On a store-root swap the replacement
     // resolver takes a strictly larger offset than the old one issued, so a reader that cached the old
@@ -37,16 +36,15 @@ public sealed class ProxyResolver : IProxyResolver
 
     public long GetSourceVersion(string absolutePath)
     {
-        long version = !string.IsNullOrEmpty(absolutePath) && _sourceVersions.TryGetValue(absolutePath, out long v)
-            ? v
-            : 0;
+        long version =
+            !string.IsNullOrEmpty(absolutePath) && _sourceVersions.TryGetValue(absolutePath, out long v) ? v : 0;
         return _versionBaseOffset + version;
     }
 
     public long StoreVersion => _versionBaseOffset + Interlocked.Read(ref _storeVersion);
 
-    public ProxyResolution? Resolve(Uri sourceUri, ProxyPreset preferredPreset)
-        => Resolve(sourceUri, preferredPreset, VideoDeinterlaceOptions.Default);
+    public ProxyResolution? Resolve(Uri sourceUri, ProxyPreset preferredPreset) =>
+        Resolve(sourceUri, preferredPreset, VideoDeinterlaceOptions.Default);
 
     public ProxyResolution? Resolve(Uri sourceUri, ProxyPreset preferredPreset, VideoDeinterlaceOptions deinterlace)
     {
@@ -58,7 +56,11 @@ public sealed class ProxyResolver : IProxyResolver
         if (!ProxyFingerprint.TryFromFile(sourceUri.LocalPath, out ProxyFingerprint fingerprint))
         {
             // Offline originals can use a Ready proxy indexed by the same normalized path.
-            return ResolveByPath(ProxyFingerprint.ResolveComparableKey(sourceUri.LocalPath), preferredPreset, deinterlace);
+            return ResolveByPath(
+                ProxyFingerprint.ResolveComparableKey(sourceUri.LocalPath),
+                preferredPreset,
+                deinterlace
+            );
         }
 
         // A mid-session source edit leaves a same-path, different-(size,mtime) entry Ready in the
@@ -75,7 +77,11 @@ public sealed class ProxyResolver : IProxyResolver
         return SelectBest(candidates, preferredPreset);
     }
 
-    private ProxyResolution? ResolveByPath(string absolutePath, ProxyPreset preferredPreset, VideoDeinterlaceOptions deinterlace)
+    private ProxyResolution? ResolveByPath(
+        string absolutePath,
+        ProxyPreset preferredPreset,
+        VideoDeinterlaceOptions deinterlace
+    )
     {
         if (string.IsNullOrEmpty(absolutePath))
             return null;
@@ -88,7 +94,8 @@ public sealed class ProxyResolver : IProxyResolver
             if (!string.Equals(entry.Source.AbsolutePath, absolutePath, StringComparison.Ordinal))
                 continue;
 
-            ProxyResolution? resolution = entry.State == ProxyState.Ready && entry.Deinterlace == deinterlace ? EvaluateEntry(entry) : null;
+            ProxyResolution? resolution =
+                entry.State == ProxyState.Ready && entry.Deinterlace == deinterlace ? EvaluateEntry(entry) : null;
             matches.Add((entry, resolution));
         }
 
@@ -113,7 +120,8 @@ public sealed class ProxyResolver : IProxyResolver
         return entries
             .OrderByDescending(e => newestBySource[e.Source])
             .ThenByDescending(e => e.Source.MtimeUtc)
-            .First().Source;
+            .First()
+            .Source;
     }
 
     private ProxyResolution? SelectBest(IReadOnlyList<ProxyResolution> candidates, ProxyPreset preferredPreset)
@@ -129,7 +137,11 @@ public sealed class ProxyResolver : IProxyResolver
 
     // preferredPreset caps the actual decoded density: prefer the densest proxy within it, else the densest overall,
     // which is still cheaper than the original.
-    internal static T? SelectDensest<T>(IEnumerable<T> candidates, ProxyPreset preferredPreset, Func<T, float> supplyDensity)
+    internal static T? SelectDensest<T>(
+        IEnumerable<T> candidates,
+        ProxyPreset preferredPreset,
+        Func<T, float> supplyDensity
+    )
         where T : class
     {
         float cap = ScaleOf(preferredPreset);
@@ -190,7 +202,11 @@ public sealed class ProxyResolver : IProxyResolver
         return _pins.TryGetValue(Path.GetFullPath(absoluteProxyFilePath), out int count) && count > 0;
     }
 
-    private ProxyResolution? Evaluate(ProxyFingerprint fingerprint, ProxyPreset preset, VideoDeinterlaceOptions deinterlace)
+    private ProxyResolution? Evaluate(
+        ProxyFingerprint fingerprint,
+        ProxyPreset preset,
+        VideoDeinterlaceOptions deinterlace
+    )
     {
         ProxyEntry? entry = _store.TryGet(fingerprint, preset, deinterlace);
         if (entry is not { State: ProxyState.Ready })
@@ -201,8 +217,10 @@ public sealed class ProxyResolver : IProxyResolver
 
     private ProxyResolution? EvaluateEntry(ProxyEntry entry)
     {
-        if (!TryGetAbsolutePath(entry, out string absolutePath)
-            || !ProxyEntryChecks.IsValidReadyFile(entry, absolutePath))
+        if (
+            !TryGetAbsolutePath(entry, out string absolutePath)
+            || !ProxyEntryChecks.IsValidReadyFile(entry, absolutePath)
+        )
         {
             return null;
         }
@@ -212,7 +230,8 @@ public sealed class ProxyResolver : IProxyResolver
             entry.Source,
             entry.Preset,
             entry.OriginalLogicalFrameSize,
-            entry.ProxyDecodedFrameSize)
+            entry.ProxyDecodedFrameSize
+        )
         {
             OriginalColorTags = entry.OriginalColorTags,
             OriginalColorSpace = entry.OriginalColorSpace,
@@ -234,9 +253,11 @@ public sealed class ProxyResolver : IProxyResolver
         // source replaced within the interval yields a new fingerprint, and skipping the scan would leave
         // its now-outdated Ready proxy marked Ready until the interval elapses (and never, if the source
         // then goes offline), letting offline ResolveByPath serve stale content.
-        if (_stalenessLastChecked.TryGetValue(path, out (DateTime Time, ProxyFingerprint Fingerprint) last)
+        if (
+            _stalenessLastChecked.TryGetValue(path, out (DateTime Time, ProxyFingerprint Fingerprint) last)
             && nowUtc - last.Time < s_stalenessCheckInterval
-            && last.Fingerprint == current)
+            && last.Fingerprint == current
+        )
         {
             return;
         }
@@ -263,14 +284,21 @@ public sealed class ProxyResolver : IProxyResolver
 
     private bool TryGetAbsolutePath(ProxyEntry entry, out string absolutePath)
     {
-        return ProxyPathUtilities.TryResolveRelativePath(_store.StoreRootPath, entry.ProxyFileRelative, out absolutePath);
+        return ProxyPathUtilities.TryResolveRelativePath(
+            _store.StoreRootPath,
+            entry.ProxyFileRelative,
+            out absolutePath
+        );
     }
 
     private void OnStoreChanged(object? sender, ProxyStoreChangedEventArgs e)
     {
-        if (e.Kind is ProxyStoreChangeKind.Registered
-            or ProxyStoreChangeKind.StateChanged
-            or ProxyStoreChangeKind.Deleted)
+        if (
+            e.Kind
+            is ProxyStoreChangeKind.Registered
+                or ProxyStoreChangeKind.StateChanged
+                or ProxyStoreChangeKind.Deleted
+        )
         {
             // Bump only the changed source's version (e.Source is already normalized)
             // so unrelated proxied sources are not invalidated.

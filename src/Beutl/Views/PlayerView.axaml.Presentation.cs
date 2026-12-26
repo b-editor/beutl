@@ -37,7 +37,7 @@ public partial class PlayerView
                 string name = screen.DisplayName ?? string.Format(Strings.PresentationDisplay, number);
                 var item = new FAMenuFlyoutItem
                 {
-                    Text = $"{Strings.PresentationFullScreen}: {name} ({screen.Bounds.Width} × {screen.Bounds.Height})"
+                    Text = $"{Strings.PresentationFullScreen}: {name} ({screen.Bounds.Width} × {screen.Bounds.Height})",
                 };
                 item.Click += (_, _) => OpenPresentation(screen, true);
                 menu.Items.Add(item);
@@ -52,14 +52,16 @@ public partial class PlayerView
 
     internal void OpenMobilePreview()
     {
-        if (DataContext is not PlayerViewModel player) return;
+        if (DataContext is not PlayerViewModel player)
+            return;
         var editor = player.EditViewModel;
         if (editor.FindToolTab<MobilePreviewTabViewModel>() is { } existing)
             editor.OpenToolTab(existing);
         else
         {
             var tab = new MobilePreviewTabViewModel(editor);
-            if (!editor.OpenToolTab(tab)) tab.Dispose();
+            if (!editor.OpenToolTab(tab))
+                tab.Dispose();
         }
     }
 

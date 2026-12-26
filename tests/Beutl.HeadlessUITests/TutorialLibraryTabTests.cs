@@ -1,7 +1,5 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia.Headless.NUnit;
-
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Services.Tutorials;
 using Beutl.Testing.Headless;

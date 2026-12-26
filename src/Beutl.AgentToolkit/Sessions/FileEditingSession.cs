@@ -15,19 +15,29 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(FileEditingSession));
     private readonly OperationSequenceGenerator _sequence = new();
+
     // Attach-driven engine invariants (TimeRange/ZIndex mirroring, animation parent
     // capture) require an IHierarchicalRoot, which headless sessions otherwise lack.
     private readonly BeutlApplication _hierarchyRoot = new();
     private readonly object _dispatchLock = new();
     private readonly HashSet<Scene> _dirtyScenes = new(ReferenceEqualityComparer.Instance);
+
     // The elements that left a scene since the last save, whose files the next one deletes as the editor's auto-save does.
     private readonly DetachedElementFiles _detachedElements;
-    private readonly Dictionary<Scene, (CoreObjectOperationObserver Observer, EditedElements Edits)> _watched = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Scene, (CoreObjectOperationObserver Observer, EditedElements Edits)> _watched = new(
+        ReferenceEqualityComparer.Instance
+    );
     private DateTime _projectLastWriteUtc;
     private HtmlCompositionSync? _htmlCompositions;
     private bool _disposed;
 
-    internal FileEditingSession(Media.FontManager fonts, string sessionId, Project project, Scene scene, DateTime projectLastWriteUtc)
+    internal FileEditingSession(
+        Media.FontManager fonts,
+        string sessionId,
+        Project project,
+        Scene scene,
+        DateTime projectLastWriteUtc
+    )
     {
         // A fork of the host's fonts with the project's bundled fonts, so they never reach the host's, which other
         // sessions share.
@@ -54,19 +64,22 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
     private void WatchScene(ProjectItem item)
     {
-        if (item is not Scene scene || _watched.ContainsKey(scene)) return;
+        if (item is not Scene scene || _watched.ContainsKey(scene))
+            return;
 
         // A newly attached scene may already contain elements that need their first write.
         var edits = new EditedElements(scene);
         var observer = new CoreObjectOperationObserver(null, scene, _sequence);
         observer.Operations.Subscribe(edits.Add);
         _watched.Add(scene, (observer, edits));
-        if (ReferenceEquals(scene, Scene)) History.Subscribe(observer);
+        if (ReferenceEquals(scene, Scene))
+            History.Subscribe(observer);
     }
 
     private void UnwatchScene(ProjectItem item)
     {
-        if (item is not Scene scene || !_watched.Remove(scene, out var watch)) return;
+        if (item is not Scene scene || !_watched.Remove(scene, out var watch))
+            return;
         watch.Observer.Dispose();
         _dirtyScenes.Remove(scene);
     }
@@ -144,8 +157,17 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         }
 
         // Copies and skipped locked edits are for an agent to be told of when it asks, once.
-        sync.Keep(opened.Where(changes => changes.Copies.Count > 0 || changes.Notes.Count > 0)
-            .Select(changes => HtmlCompositionChanges.None(changes.Path) with { Copies = changes.Copies, Notes = changes.Notes }));
+        sync.Keep(
+            opened
+                .Where(changes => changes.Copies.Count > 0 || changes.Notes.Count > 0)
+                .Select(changes =>
+                    HtmlCompositionChanges.None(changes.Path) with
+                    {
+                        Copies = changes.Copies,
+                        Notes = changes.Notes,
+                    }
+                )
+        );
 
         _htmlCompositions = sync;
         // An undo of several steps is one call, and each step finds what followed from the one before.
@@ -175,23 +197,23 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
         public void Edit(Action action, string name) => session.History.ExecuteInTransaction(action, name);
 
-        public Uri? GetElementUri(Element element)
-            => session.Scene.Uri is { IsFile: true } uri ? ElementFileNaming.GetUri(uri, element.Id.Value) : null;
+        public Uri? GetElementUri(Element element) =>
+            session.Scene.Uri is { IsFile: true } uri ? ElementFileNaming.GetUri(uri, element.Id.Value) : null;
 
         // A file session has no decoders of its own, so the length of the media of a clip is not known here. A clip that gives none lasts
         // the default when its element is made, and says so; an element that has a length keeps it, as the length that the plan gives
         // it is a guess (HtmlPlannedElement.LengthIsGuess) that does not take its place.
         public double? GetMediaLength(string path) => null;
 
-        public void Report(HtmlCompositionReport report)
-            => s_logger.LogWarning("HTML composition {Path}: {Kind} {Message}", report.Path, report.Kind, report.Message);
+        public void Report(HtmlCompositionReport report) =>
+            s_logger.LogWarning("HTML composition {Path}: {Kind} {Message}", report.Path, report.Kind, report.Message);
     }
 
     public void Save(bool skipConflictCheck) => Save(skipConflictCheck, saveAs: false);
 
     // An in-place change outside history belongs to this write only. A failed repair rolls its sources back.
-    internal void SaveWithAdditionalElements(IEnumerable<Element> elements)
-        => Save(skipConflictCheck: false, saveAs: false, elements.ToHashSet<Element>(ReferenceEqualityComparer.Instance));
+    internal void SaveWithAdditionalElements(IEnumerable<Element> elements) =>
+        Save(skipConflictCheck: false, saveAs: false, elements.ToHashSet<Element>(ReferenceEqualityComparer.Instance));
 
     private void Save(bool skipConflictCheck, bool saveAs, IReadOnlySet<Element>? additionalElements = null)
     {
@@ -222,15 +244,18 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
                 if (!saveAs)
                 {
                     var locations = new Dictionary<Element, Uri?>(ReferenceEqualityComparer.Instance);
-                    foreach (var (element, uri) in original.Uris.Elements) locations[element] = uri;
+                    foreach (var (element, uri) in original.Uris.Elements)
+                        locations[element] = uri;
                     foreach (Scene scene in Project.Items.OfType<Scene>())
                     {
                         EditedElements edits = _watched[scene].Edits;
-                        scene.ShouldSaveElement = element => edits.Contains(element)
+                        scene.ShouldSaveElement = element =>
+                            edits.Contains(element)
                             || additionalElements?.Contains(element) == true
                             || element.SuppressedStorageSource != null
                             || element.Uri != locations.GetValueOrDefault(element)
-                            || element.Uri is not { IsFile: true } file || !File.Exists(file.LocalPath);
+                            || element.Uri is not { IsFile: true } file
+                            || !File.Exists(file.LocalPath);
                     }
                 }
 
@@ -245,16 +270,20 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             }
             finally
             {
-                foreach (Scene scene in Project.Items.OfType<Scene>()) scene.ShouldSaveElement = null;
+                foreach (Scene scene in Project.Items.OfType<Scene>())
+                    scene.ShouldSaveElement = null;
             }
 
             void AcceptEdits()
             {
-                foreach (Scene scene in Project.Items.OfType<Scene>()) _watched[scene].Edits.Clear();
+                foreach (Scene scene in Project.Items.OfType<Scene>())
+                    _watched[scene].Edits.Clear();
             }
 
-            if (StorageWriteTransaction.Current is { } pending) pending.OnCommit(AcceptEdits);
-            else AcceptEdits();
+            if (StorageWriteTransaction.Current is { } pending)
+                pending.OnCommit(AcceptEdits);
+            else
+                AcceptEdits();
 
             _projectLastWriteUtc = File.GetLastWriteTimeUtc(projectPath);
             IsDirty = false;
@@ -277,9 +306,12 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         try
         {
             DateTime stamp = ReadProjectStamp(projectPath);
-            if (stamp != DateTime.MinValue && stamp != _projectLastWriteUtc
+            if (
+                stamp != DateTime.MinValue
+                && stamp != _projectLastWriteUtc
                 && previousContents.AsSpan().SequenceEqual(File.ReadAllBytes(projectPath))
-                && stamp == ReadProjectStamp(projectPath))
+                && stamp == ReadProjectStamp(projectPath)
+            )
             {
                 _projectLastWriteUtc = stamp;
             }
@@ -297,8 +329,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         _projectLastWriteUtc = Project.Uri is { } uri ? ReadProjectStamp(uri.LocalPath) : DateTime.MinValue;
     }
 
-    private static DateTime ReadProjectStamp(string path)
-        => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+    private static DateTime ReadProjectStamp(string path) =>
+        File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
 
     private void SetProjectPathCore(string projectPath)
     {
@@ -317,19 +349,21 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             // A project loaded from disk can carry a scene name that was never validated (e.g.
             // "../../outside"); fall back to a safe segment so the rehomed sidecar stays under the
             // new project directory.
-            string sceneName = ProjectOperations.IsValidSceneName(scene.Name.Value) ? scene.Name.Value : $"Scene{index}";
+            string sceneName = ProjectOperations.IsValidSceneName(scene.Name.Value)
+                ? scene.Name.Value
+                : $"Scene{index}";
 
             string scenePath = ProjectOperations.ReserveUniqueScenePath(
                 Path.Combine(projectDirectory, projectName),
                 sceneName,
-                usedDirs);
+                usedDirs
+            );
             string? previousSceneDirectory = scene.Uri is { IsFile: true } previousSceneUri
                 ? Path.GetDirectoryName(previousSceneUri.LocalPath)
                 : null;
             scene.Uri = UriHelper.CreateFromPath(scenePath);
             string sceneDirectory = Path.GetDirectoryName(scenePath)!;
-            var assignedElementPaths = new HashSet<string>(
-                StringComparer.FromComparison(PathBoundary.Comparison));
+            var assignedElementPaths = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison));
             foreach (Element element in scene.Children)
             {
                 // Keep each sidecar's relative path across Save As: a recovered element's stable
@@ -337,8 +371,15 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
                 // path would change the element's Id when the copy is reopened.
                 if (element.Uri is { IsFile: true } previousUri)
                 {
-                    element.Uri = UriHelper.CreateFromPath(ProjectOperations.ReserveRehomedElementPath(
-                        previousUri, previousSceneDirectory, sceneDirectory, assignedElementPaths, checkDisk: false));
+                    element.Uri = UriHelper.CreateFromPath(
+                        ProjectOperations.ReserveRehomedElementPath(
+                            previousUri,
+                            previousSceneDirectory,
+                            sceneDirectory,
+                            assignedElementPaths,
+                            checkDisk: false
+                        )
+                    );
                 }
                 else
                 {
@@ -389,7 +430,11 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    s_logger.LogWarning(e, "The project's color palettes were not copied to {Path}.", Project.Uri!.LocalPath);
+                    s_logger.LogWarning(
+                        e,
+                        "The project's color palettes were not copied to {Path}.",
+                        Project.Uri!.LocalPath
+                    );
                 }
 
                 CopyFontsForSaveAs(sourceProjectPath, overwrite: skipConflictCheck);
@@ -432,18 +477,19 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
     private UriState CaptureUriState()
     {
-        var suppressions = Project.Items.OfType<Scene>()
+        var suppressions = Project
+            .Items.OfType<Scene>()
             .SelectMany(static scene => scene.Children)
             .Where(static element => element.SuppressedStorageSource is not null)
-            .Select(static element => (
-                Element: element,
-                Source: element.SuppressedStorageSource!,
-                element.SuppressedStorageSource!.WasReinstated))
+            .Select(static element =>
+                (
+                    Element: element,
+                    Source: element.SuppressedStorageSource!,
+                    element.SuppressedStorageSource!.WasReinstated
+                )
+            )
             .ToArray();
-        return new UriState(
-            ProjectOperations.CaptureUriState(Project),
-            suppressions,
-            _projectLastWriteUtc);
+        return new UriState(ProjectOperations.CaptureUriState(Project), suppressions, _projectLastWriteUtc);
     }
 
     private void RestoreUriState(UriState state)
@@ -463,7 +509,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
     private sealed record UriState(
         ProjectUriState Uris,
         IReadOnlyList<(Element Element, SuppressedStorageSource Source, bool WasReinstated)> Suppressions,
-        DateTime Stamp);
+        DateTime Stamp
+    );
 
     public void MarkDirty()
     {
@@ -477,8 +524,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         IsDirty = true;
     }
 
-    internal bool HasUnsavedChanges(Scene scene)
-        => _dirtyScenes.Contains(scene) || (ReferenceEquals(Scene, scene) && History.HasPendingOperations);
+    internal bool HasUnsavedChanges(Scene scene) =>
+        _dirtyScenes.Contains(scene) || (ReferenceEquals(Scene, scene) && History.HasPendingOperations);
 
     public void Invoke(Action action)
     {
@@ -500,10 +547,13 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             HistoryOrigin? ambient = HistoryOriginScope.Current;
             HistoryOrigin origin = ambient switch
             {
-                { Kind: HistoryOriginKind.ExternalMcp } external =>
-                    HistoryOrigin.ForFileSession(SessionId, external.ClientId, external.ClientName),
+                { Kind: HistoryOriginKind.ExternalMcp } external => HistoryOrigin.ForFileSession(
+                    SessionId,
+                    external.ClientId,
+                    external.ClientName
+                ),
                 { Kind: HistoryOriginKind.FileSession } session when session.SessionId == SessionId => session,
-                _ => HistoryOrigin.ForFileSession(SessionId)
+                _ => HistoryOrigin.ForFileSession(SessionId),
             };
 
             using (HistoryOriginScope.Enter(origin))
@@ -530,7 +580,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             Project.Items.Attached -= WatchScene;
             Project.Items.Detached -= UnwatchScene;
             History.Dispose();
-            foreach (var (observer, _) in _watched.Values) observer.Dispose();
+            foreach (var (observer, _) in _watched.Values)
+                observer.Dispose();
             _watched.Clear();
             _detachedElements.Dispose();
             _hierarchyRoot.Projects.Remove(Project);

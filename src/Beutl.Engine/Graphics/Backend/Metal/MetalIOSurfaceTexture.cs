@@ -53,16 +53,23 @@ internal sealed unsafe class MetalIOSurfaceTexture : HtmlTexture
 
         int width = (int)IOSurfaceInterop.IOSurfaceGetWidth(surface);
         int height = (int)IOSurfaceInterop.IOSurfaceGetHeight(surface);
-        if (width != texture.Width
+        if (
+            width != texture.Width
             || height != texture.Height
-            || IOSurfaceInterop.IOSurfaceGetPixelFormat(surface) != IOSurfaceInterop.BgraPixelFormat)
+            || IOSurfaceInterop.IOSurfaceGetPixelFormat(surface) != IOSurfaceInterop.BgraPixelFormat
+        )
         {
             s_logger.LogDebug("IOSurface {Id} is not the frame that was announced", texture.Handle);
             IOSurfaceInterop.CFRelease(surface);
             return null;
         }
 
-        return new MetalIOSurfaceTexture(surface, width, height, (int)IOSurfaceInterop.IOSurfaceGetBytesPerRow(surface));
+        return new MetalIOSurfaceTexture(
+            surface,
+            width,
+            height,
+            (int)IOSurfaceInterop.IOSurfaceGetBytesPerRow(surface)
+        );
     }
 
     public override int Width => _width;
@@ -75,10 +82,12 @@ internal sealed unsafe class MetalIOSurfaceTexture : HtmlTexture
     {
         ObjectDisposedException.ThrowIf(_surface == IntPtr.Zero, this);
         cleanup = null;
-        if (context is GRContext { Backend: GRBackend.Metal } gpu
+        if (
+            context is GRContext { Backend: GRBackend.Metal } gpu
             && GraphicsContextFactory.SharedContext is Composite.CompositeContext composite
             && ReferenceEquals(composite.Metal.SkiaContext, gpu)
-            && CreateGpuImage(gpu, composite.Metal) is { } image)
+            && CreateGpuImage(gpu, composite.Metal) is { } image
+        )
         {
             return image;
         }
@@ -116,7 +125,8 @@ internal sealed unsafe class MetalIOSurfaceTexture : HtmlTexture
             SKAlphaType.Premul,
             BitmapColorSpace.Srgb.SKColorSpace,
             static state => IOSurfaceInterop.ReleaseObject((IntPtr)state),
-            texture);
+            texture
+        );
     }
 
     private SKImage? CreateMappedImage(out IDisposable? cleanup)
@@ -128,7 +138,13 @@ internal sealed unsafe class MetalIOSurfaceTexture : HtmlTexture
             return null;
         }
 
-        var info = new SKImageInfo(_width, _height, SKColorType.Bgra8888, SKAlphaType.Premul, BitmapColorSpace.Srgb.SKColorSpace);
+        var info = new SKImageInfo(
+            _width,
+            _height,
+            SKColorType.Bgra8888,
+            SKAlphaType.Premul,
+            BitmapColorSpace.Srgb.SKColorSpace
+        );
         using var pixmap = new SKPixmap(info, (IntPtr)IOSurfaceInterop.IOSurfaceGetBaseAddress(_surface), _rowBytes);
         SKImage? image = SKImage.FromPixels(pixmap);
         if (image is null)

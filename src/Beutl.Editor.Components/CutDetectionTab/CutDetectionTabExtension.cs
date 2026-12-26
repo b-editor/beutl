@@ -13,5 +13,7 @@ public sealed class CutDetectionTabExtension : AnalysisTabExtension
     public override string DisplayName => Strings.DetectCuts;
 
     protected override Control CreateView() => new CutDetectionTabView();
-    protected override IToolContext CreateContext(IEditorContext editorContext) => new CutDetectionTabViewModel(editorContext);
+
+    protected override IToolContext CreateContext(IEditorContext editorContext) =>
+        new CutDetectionTabViewModel(editorContext);
 }

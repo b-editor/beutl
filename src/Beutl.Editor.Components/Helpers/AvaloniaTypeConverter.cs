@@ -21,8 +21,14 @@ public static partial class AvaloniaTypeConverter
         return new Media.GradientStop(obj.Color.ToBtlColor(), (float)obj.Offset);
     }
 
-    private static IDisposable AdaptEngineObject<T, TResource>(T obj, IObservable<MediaTime> time,
-        Func<T, CompositionContext, TResource> createResource, Action<TResource> onUpdated, FontManager? fonts = null, DecoderRegistry? decoders = null)
+    private static IDisposable AdaptEngineObject<T, TResource>(
+        T obj,
+        IObservable<MediaTime> time,
+        Func<T, CompositionContext, TResource> createResource,
+        Action<TResource> onUpdated,
+        FontManager? fonts = null,
+        DecoderRegistry? decoders = null
+    )
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
@@ -34,27 +40,34 @@ public static partial class AvaloniaTypeConverter
     }
 
     public static (Avalonia.Media.GradientStop, IDisposable) ToAvaGradientStopSync(
-        this Media.GradientStop obj, IObservable<MediaTime> time)
+        this Media.GradientStop obj,
+        IObservable<MediaTime> time
+    )
     {
         var s = new Avalonia.Media.GradientStop();
         var d = AdaptEngineObject(
-            obj, time,
+            obj,
+            time,
             (o, rc) => o.ToResource(rc),
             r =>
             {
                 s.Color = r.Color.ToAvaColor();
                 s.Offset = r.Offset;
-            });
+            }
+        );
 
         return (s, d);
     }
 
     public static (IObservable<Avalonia.Media.Geometry>, IDisposable) ToAvaGeometrySync(
-        this PathFigure obj, IObservable<MediaTime> time)
+        this PathFigure obj,
+        IObservable<MediaTime> time
+    )
     {
         var reactiveProperty = new ReactivePropertySlim<Avalonia.Media.Geometry>();
         var d = AdaptEngineObject(
-            obj, time,
+            obj,
+            time,
             (o, rc) => o.ToResource(rc),
             r =>
             {
@@ -63,14 +76,16 @@ public static partial class AvaloniaTypeConverter
 
                 string svgPath = context.NativeObject.ToSvgPathData();
                 reactiveProperty.Value = Avalonia.Media.Geometry.Parse(svgPath);
-            });
+            }
+        );
 
         return (reactiveProperty, d);
     }
 
     public static (Avalonia.Media.GradientStops, IDisposable) ToAvaGradientStopsSync(
         this ICoreList<Media.GradientStop> obj,
-        IObservable<MediaTime> time)
+        IObservable<MediaTime> time
+    )
     {
         var d = new CompositeDisposable();
         var stops = new Avalonia.Media.GradientStops();
@@ -85,18 +100,18 @@ public static partial class AvaloniaTypeConverter
         }
 
         var sync = new GradientStopsSync(obj, time, stops, subscription);
-        obj.CollectionChangedAsObservable()
-            .Subscribe(sync.OnCollectionChanged)
-            .DisposeWith(d);
-        Disposable.Create(subscription, s =>
-        {
-            foreach (var item in s)
+        obj.CollectionChangedAsObservable().Subscribe(sync.OnCollectionChanged).DisposeWith(d);
+        Disposable
+            .Create(subscription, s =>
             {
-                item.Dispose();
-            }
+                foreach (var item in s)
+                {
+                    item.Dispose();
+                }
 
-            s.Clear();
-        }).DisposeWith(d);
+                s.Clear();
+            })
+            .DisposeWith(d);
 
         return (stops, d);
     }
@@ -107,7 +122,8 @@ public static partial class AvaloniaTypeConverter
         ICoreList<Media.GradientStop> source,
         IObservable<MediaTime> time,
         Avalonia.Media.GradientStops stops,
-        List<IDisposable> subscription)
+        List<IDisposable> subscription
+    )
     {
         public void OnCollectionChanged(NotifyCollectionChangedEventArgs e)
         {
@@ -174,12 +190,14 @@ public static partial class AvaloniaTypeConverter
 
         private void OnMoved(NotifyCollectionChangedEventArgs e)
         {
-            if (e.OldStartingIndex >= 0
+            if (
+                e.OldStartingIndex >= 0
                 && e.OldStartingIndex < stops.Count
                 && e.NewStartingIndex >= 0
                 && e.NewStartingIndex < stops.Count
                 && e.OldStartingIndex != e.NewStartingIndex
-                && e.OldItems is { Count: > 0 } movedItems)
+                && e.OldItems is { Count: > 0 } movedItems
+            )
             {
                 var movedSubscriptions = subscription.GetRange(e.OldStartingIndex, movedItems.Count);
                 subscription.RemoveRange(e.OldStartingIndex, movedItems.Count);
@@ -218,12 +236,17 @@ public static partial class AvaloniaTypeConverter
     // Reports the stops that show a gradient as it renders. Avalonia mixes in sRGB whichever space the brush mixes in, so
     // these stand close enough together that what it mixes between them is not seen.
     internal static IDisposable ObserveDisplayStops(
-        this Media.GradientBrush brush, IObservable<MediaTime> time, Action<Avalonia.Media.GradientStops> onUpdated)
+        this Media.GradientBrush brush,
+        IObservable<MediaTime> time,
+        Action<Avalonia.Media.GradientStops> onUpdated
+    )
     {
         return AdaptEngineObject(
-            brush, time,
+            brush,
+            time,
             (o, rc) => (Media.GradientBrush.Resource)o.ToResource(rc),
-            r => onUpdated(ToDisplayStops(r)));
+            r => onUpdated(ToDisplayStops(r))
+        );
     }
 
     private static Avalonia.Media.GradientStops ToDisplayStops(Media.GradientBrush.Resource brush)
@@ -232,32 +255,38 @@ public static partial class AvaloniaTypeConverter
             [.. brush.GradientStops.Select(s => s.Color.ToSKColor())],
             [.. brush.GradientStops.Select(s => s.Offset)],
             brush.InterpolationSpace,
-            brush.InterpolatePremultiplied);
+            brush.InterpolatePremultiplied
+        );
         var stops = new Avalonia.Media.GradientStops();
         for (int i = 0; i < colors.Length; i++)
         {
             SkiaSharp.SKColor color = colors[i];
-            stops.Add(new Avalonia.Media.GradientStop(
-                Avalonia.Media.Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue), offsets[i]));
+            stops.Add(
+                new Avalonia.Media.GradientStop(
+                    Avalonia.Media.Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue),
+                    offsets[i]
+                )
+            );
         }
 
         return stops;
     }
 
-    public static (Avalonia.Media.Brush?, IDisposable, Action?) ToAvaBrushSync(this Media.Brush? brush,
-        IObservable<MediaTime> time, FontManager? fonts, DecoderRegistry? decoders = null)
+    public static (Avalonia.Media.Brush?, IDisposable, Action?) ToAvaBrushSync(
+        this Media.Brush? brush,
+        IObservable<MediaTime> time,
+        FontManager? fonts,
+        DecoderRegistry? decoders = null
+    )
     {
         switch (brush)
         {
             case Media.SolidColorBrush s:
-                {
-                    var ss = new Avalonia.Media.SolidColorBrush();
-                    var d = AdaptEngineObject(
-                        s, time,
-                        (o, rc) => o.ToResource(rc),
-                        r => ss.Color = r.Color.ToAvaColor());
-                    return (ss, d, null);
-                }
+            {
+                var ss = new Avalonia.Media.SolidColorBrush();
+                var d = AdaptEngineObject(s, time, (o, rc) => o.ToResource(rc), r => ss.Color = r.Color.ToAvaColor());
+                return (ss, d, null);
+            }
 
             case Media.GradientBrush g:
                 {
@@ -266,39 +295,44 @@ public static partial class AvaloniaTypeConverter
                     switch (g)
                     {
                         case Media.LinearGradientBrush:
-                            return (new Avalonia.Media.LinearGradientBrush { GradientStops = stops, }, d, null);
+                            return (new Avalonia.Media.LinearGradientBrush { GradientStops = stops }, d, null);
 
                         case Media.ConicGradientBrush:
-                            return (new Avalonia.Media.ConicGradientBrush { GradientStops = stops, }, d, null);
+                            return (new Avalonia.Media.ConicGradientBrush { GradientStops = stops }, d, null);
 
                         case Media.RadialGradientBrush:
-                            return (new Avalonia.Media.RadialGradientBrush { GradientStops = stops, }, d, null);
+                            return (new Avalonia.Media.RadialGradientBrush { GradientStops = stops }, d, null);
                     }
                 }
                 break;
 
             case Media.DrawableBrush db when fonts is not null:
-                {
-                    var imageBrush = new ImageBrush();
-                    DrawableImageBrushHandler? handler = null;
-                    var d = AdaptEngineObject(
-                        db, time,
-                        (o, rc) => o.ToResource(rc),
-                        r =>
-                        {
-                            handler ??= new DrawableImageBrushHandler(r, imageBrush, RenderThread.Dispatcher);
-                            handler.Update();
-                        }, fonts, decoders);
+            {
+                var imageBrush = new ImageBrush();
+                DrawableImageBrushHandler? handler = null;
+                var d = AdaptEngineObject(
+                    db,
+                    time,
+                    (o, rc) => o.ToResource(rc),
+                    r =>
+                    {
+                        handler ??= new DrawableImageBrushHandler(r, imageBrush, RenderThread.Dispatcher);
+                        handler.Update();
+                    },
+                    fonts,
+                    decoders
+                );
 
-                    return (
-                        imageBrush,
-                        System.Reactive.Disposables.Disposable.Create(() =>
-                        {
-                            d.Dispose();
-                            handler?.Dispose();
-                        }),
-                        null);
-                }
+                return (
+                    imageBrush,
+                    System.Reactive.Disposables.Disposable.Create(() =>
+                    {
+                        d.Dispose();
+                        handler?.Dispose();
+                    }),
+                    null
+                );
+            }
         }
 
         return default;

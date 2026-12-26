@@ -23,9 +23,7 @@ internal sealed class AudioFormatEditorViewModel
     private IReadOnlyList<EnumItem> _currentItems = [];
     private WeakReference<EnumEditor>? _editorRef;
 
-    public AudioFormatEditorViewModel(
-        IPropertyAdapter<AudioFormat> property,
-        PropertyEditorExtension extension)
+    public AudioFormatEditorViewModel(IPropertyAdapter<AudioFormat> property, PropertyEditorExtension extension)
         : base(property, extension, FFmpegOptionsCaches.AudioFormats, s_logger, "audio formats")
     {
         _selectedIndex = new ReactivePropertySlim<int>(-1).DisposeWith(Disposables);
@@ -41,35 +39,35 @@ internal sealed class AudioFormatEditorViewModel
             editor.Header = Property.DisplayName;
             editor.Items = _currentItems;
 
-            editor.Bind(EnumEditor.SelectedIndexProperty, _selectedIndex.ToBinding())
-                .DisposeWith(Disposables);
+            editor.Bind(EnumEditor.SelectedIndexProperty, _selectedIndex.ToBinding()).DisposeWith(Disposables);
 
-            editor.AddDisposableHandler(PropertyEditor.ValueConfirmedEvent, OnValueConfirmed)
-                .DisposeWith(Disposables);
+            editor.AddDisposableHandler(PropertyEditor.ValueConfirmedEvent, OnValueConfirmed).DisposeWith(Disposables);
 
             _editorRef = new WeakReference<EnumEditor>(editor);
         }
     }
 
-    protected override CodecQueryParams CreateQuery(FFmpegAudioEncoderSettings settings)
-        => CodecOptionQuery.Create(settings.Codec.Value, settings.OutputFile);
+    protected override CodecQueryParams CreateQuery(FFmpegAudioEncoderSettings settings) =>
+        CodecOptionQuery.Create(settings.Codec.Value, settings.OutputFile);
 
     protected override async Task<OptionsQueryResult<AudioFormat>> QueryAsync(CodecQueryParams query)
     {
         var connection = await FFmpegWorkerProcess.DecodingInstance.EnsureStartedAsync().ConfigureAwait(false);
-        var response = await connection.RequestAsync<QueryAudioFormatsRequest, QueryAudioFormatsResponse>(
-            MessageType.QueryAudioFormats, MessageType.QueryAudioFormatsResult,
-            new QueryAudioFormatsRequest
-            {
-                CodecName = query.CodecName,
-                OutputFile = query.OutputFile
-            }).ConfigureAwait(false);
+        var response = await connection
+            .RequestAsync<QueryAudioFormatsRequest, QueryAudioFormatsResponse>(
+                MessageType.QueryAudioFormats,
+                MessageType.QueryAudioFormatsResult,
+                new QueryAudioFormatsRequest { CodecName = query.CodecName, OutputFile = query.OutputFile }
+            )
+            .ConfigureAwait(false);
         return new OptionsQueryResult<AudioFormat>(
-            response.Formats.Select(f => (AudioFormat)f).ToArray(), response.Degraded);
+            response.Formats.Select(f => (AudioFormat)f).ToArray(),
+            response.Degraded
+        );
     }
 
-    protected override void ApplyResult(OptionsQueryResult<AudioFormat> result)
-        => ApplyFormats(AudioFormatOptions.ResolveSupported(result));
+    protected override void ApplyResult(OptionsQueryResult<AudioFormat> result) =>
+        ApplyFormats(AudioFormatOptions.ResolveSupported(result));
 
     protected override void ApplyFallback() => ApplyFormats(AudioFormatOptions.All());
 
@@ -86,10 +84,7 @@ internal sealed class AudioFormatEditorViewModel
         // Prepend Default ("Auto") to the list.
         _currentFormats = [AudioFormat.Default, .. supportedFmts];
         _currentItems = _currentFormats
-            .Select(f => new EnumItem(
-                f == AudioFormat.Default ? "Auto" : f.ToString(),
-                null,
-                f))
+            .Select(f => new EnumItem(f == AudioFormat.Default ? "Auto" : f.ToString(), null, f))
             .ToArray();
 
         // Update the editor's items.
@@ -98,8 +93,11 @@ internal sealed class AudioFormatEditorViewModel
             editor.Items = _currentItems;
         }
 
-        FormatSelectionResult selection =
-            CodecFormatSelection.Resolve(_currentFormats, Property.GetValue(), AudioFormat.Default);
+        FormatSelectionResult selection = CodecFormatSelection.Resolve(
+            _currentFormats,
+            Property.GetValue(),
+            AudioFormat.Default
+        );
         _selectedIndex.Value = -1; // Force a transition so the binding re-fires even if the index is unchanged.
         if (selection.ResetToSentinel)
         {

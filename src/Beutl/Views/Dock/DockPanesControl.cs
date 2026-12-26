@@ -76,17 +76,20 @@ internal sealed class DockPanesControl : ItemsControl
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (Pane is null) Motion?.Resize(availableSize);
+        if (Pane is null)
+            Motion?.Resize(availableSize);
         return base.MeasureOverride(availableSize);
     }
 
-    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) => new DockPane(this);
+    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
+        new DockPane(this);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         Pane = this.FindAncestorOfType<DockPane>();
-        if (Pane is not null) Pane.Inner = this;
+        if (Pane is not null)
+            Pane.Inner = this;
         // The panes in it are shown outside of it on the way, and only the dock cuts them off.
         ClipToBounds = Pane is null;
         Motion = DockPaneMotion.For(this);
@@ -96,7 +99,8 @@ internal sealed class DockPanesControl : ItemsControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (Pane?.Inner == this) Pane.Inner = null;
+        if (Pane?.Inner == this)
+            Pane.Inner = null;
         Motion?.Detach(this);
         _settled = [];
     }

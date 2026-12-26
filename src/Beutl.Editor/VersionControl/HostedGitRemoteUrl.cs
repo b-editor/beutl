@@ -19,14 +19,16 @@ internal sealed class HostedGitRemoteUrl
 
     public string RepositoryId { get; }
 
-    public static bool TryParse(string? remoteUrl, [NotNullWhen(true)] out HostedGitRemoteUrl? hosted)
-        => TryParse(remoteUrl, BeutlApiApplication.BaseUrl, out hosted);
+    public static bool TryParse(string? remoteUrl, [NotNullWhen(true)] out HostedGitRemoteUrl? hosted) =>
+        TryParse(remoteUrl, BeutlApiApplication.BaseUrl, out hosted);
 
     public static bool TryParse(string? remoteUrl, string baseUrl, [NotNullWhen(true)] out HostedGitRemoteUrl? hosted)
     {
         hosted = null;
-        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? origin)
-            || !TryMatchOrigin(remoteUrl, origin, out Guid id))
+        if (
+            !Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? origin)
+            || !TryMatchOrigin(remoteUrl, origin, out Guid id)
+        )
         {
             return false;
         }
@@ -35,14 +37,19 @@ internal sealed class HostedGitRemoteUrl
         return true;
     }
 
-    internal static bool TryParseAdvertised(string? remoteUrl, GitRepositorySummary? repository,
-        [NotNullWhen(true)] out HostedGitRemoteUrl? hosted)
+    internal static bool TryParseAdvertised(
+        string? remoteUrl,
+        GitRepositorySummary? repository,
+        [NotNullWhen(true)] out HostedGitRemoteUrl? hosted
+    )
     {
         hosted = null;
-        if (repository is null
+        if (
+            repository is null
             || !TryGetAdvertisedUrl(repository, out Uri? advertised, out Guid advertisedId)
             || !TryMatchOrigin(remoteUrl, advertised, out Guid id)
-            || id != advertisedId)
+            || id != advertisedId
+        )
         {
             return false;
         }
@@ -52,7 +59,10 @@ internal sealed class HostedGitRemoteUrl
     }
 
     internal static async Task<(HostedGitRemoteUrl? Remote, bool RetryOnRefresh)> ResolveAsync(
-        string? remoteUrl, BeutlApiApplication? api, CancellationToken cancellationToken)
+        string? remoteUrl,
+        BeutlApiApplication? api,
+        CancellationToken cancellationToken
+    )
     {
         if (TryParse(remoteUrl, out HostedGitRemoteUrl? hosted))
             return (hosted, false);
@@ -64,7 +74,10 @@ internal sealed class HostedGitRemoteUrl
     }
 
     internal static async Task<(GitRepositorySummary? Repository, bool RetryOnRefresh)> GetAdvertisedRepositoryAsync(
-        BeutlApiApplication? api, Guid id, CancellationToken cancellationToken)
+        BeutlApiApplication? api,
+        Guid id,
+        CancellationToken cancellationToken
+    )
     {
         if (api?.AuthenticatedUser.Value is not { } owner)
             return default;
@@ -72,12 +85,14 @@ internal sealed class HostedGitRemoteUrl
         try
         {
             GitRepositorySummary repository = await api.GetResource<HostedGitRepositoryService>()
-                .GetAsync(id, cancellationToken, owner).ConfigureAwait(false);
+                .GetAsync(id, cancellationToken, owner)
+                .ConfigureAwait(false);
             return (ReferenceEquals(api.AuthenticatedUser.Value, owner) ? repository : null, false);
         }
         catch (HostedGitApiException ex)
         {
-            bool retry = ex.Error == HostedGitError.Unavailable
+            bool retry =
+                ex.Error == HostedGitError.Unavailable
                 || ex.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
                 || (int?)ex.StatusCode >= 500;
             return (null, retry);
@@ -102,9 +117,13 @@ internal sealed class HostedGitRemoteUrl
     internal static bool TryGetRepositoryId(Uri uri, out Guid id)
     {
         id = default;
-        if (uri.Scheme is not ("http" or "https") || !uri.IsWellFormedOriginalString()
+        if (
+            uri.Scheme is not ("http" or "https")
+            || !uri.IsWellFormedOriginalString()
             || uri.GetLeftPart(UriPartial.Authority).Contains('@')
-            || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+            || uri.Query.Length != 0
+            || uri.Fragment.Length != 0
+        )
             return false;
 
         string path = uri.AbsolutePath.TrimEnd('/');
@@ -122,7 +141,11 @@ internal sealed class HostedGitRemoteUrl
     }
 
     // The Git URL that a repository summary advertises, when that URL names the same repository.
-    internal static bool TryGetAdvertisedUrl(GitRepositorySummary repository, [NotNullWhen(true)] out Uri? url, out Guid id)
+    internal static bool TryGetAdvertisedUrl(
+        GitRepositorySummary repository,
+        [NotNullWhen(true)] out Uri? url,
+        out Guid id
+    )
     {
         id = default;
         return Uri.TryCreate(repository.Url, UriKind.Absolute, out url)
@@ -130,6 +153,6 @@ internal sealed class HostedGitRemoteUrl
             && string.Equals(id.ToString("D"), repository.Id, StringComparison.Ordinal);
     }
 
-    public Uri GetRepositoryUri(string? refName)
-        => new(string.IsNullOrEmpty(refName) ? _dashboard : $"{_dashboard}?ref={Uri.EscapeDataString(refName)}");
+    public Uri GetRepositoryUri(string? refName) =>
+        new(string.IsNullOrEmpty(refName) ? _dashboard : $"{_dashboard}?ref={Uri.EscapeDataString(refName)}");
 }

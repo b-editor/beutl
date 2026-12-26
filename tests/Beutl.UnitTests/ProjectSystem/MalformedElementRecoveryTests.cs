@@ -30,30 +30,37 @@ public sealed class MalformedElementRecoveryTests
     public sealed class ContentConstructorFailureTransform : Transform
     {
         public ContentConstructorFailureTransform() => throw new InvalidOperationException("Invalid plugin content.");
+
         public override Matrix CreateMatrix(CompositionContext context) => Matrix.Identity;
     }
 
     [SuppressResourceClassGeneration]
     public sealed class ContentDeserializeFailureTransform : Transform
     {
-        public override void Deserialize(ICoreSerializationContext context)
-            => throw new InvalidOperationException("Invalid plugin payload.");
+        public override void Deserialize(ICoreSerializationContext context) =>
+            throw new InvalidOperationException("Invalid plugin payload.");
+
         public override Matrix CreateMatrix(CompositionContext context) => Matrix.Identity;
     }
 
     public sealed record StorageWrapper(ICoreSerializable Value);
 
     [SuppressResourceClassGeneration]
-    public sealed class NestedFatalConstructorTransform<T> : Transform where T : Exception, new()
+    public sealed class NestedFatalConstructorTransform<T> : Transform
+        where T : Exception, new()
     {
         public NestedFatalConstructorTransform() => throw new TargetInvocationException(new T());
+
         public override Matrix CreateMatrix(CompositionContext context) => Matrix.Identity;
     }
 
     [SuppressResourceClassGeneration]
-    public sealed class NestedFatalDeserializeTransform<T> : Transform where T : Exception, new()
+    public sealed class NestedFatalDeserializeTransform<T> : Transform
+        where T : Exception, new()
     {
-        public override void Deserialize(ICoreSerializationContext context) => throw new TargetInvocationException(new T());
+        public override void Deserialize(ICoreSerializationContext context) =>
+            throw new TargetInvocationException(new T());
+
         public override Matrix CreateMatrix(CompositionContext context) => Matrix.Identity;
     }
 
@@ -103,8 +110,10 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(recovered.SuppressedStorageSource, Is.Null);
             Assert.That(reopened.Name.Value, Is.EqualTo("Unrelated edit"));
             Assert.That(JsonNode.DeepEquals(savedSidecar["Children"]![0], json["Children"]![0]), Is.True);
-            Assert.That(reopened.Objects.OfType<WrappedStorageHolder>().Single().Wrapped.Value!.Single().Value,
-                Is.InstanceOf<TransformGroup>());
+            Assert.That(
+                reopened.Objects.OfType<WrappedStorageHolder>().Single().Wrapped.Value!.Single().Value,
+                Is.InstanceOf<TransformGroup>()
+            );
         });
     }
 
@@ -112,7 +121,9 @@ public sealed class MalformedElementRecoveryTests
     public sealed class WrappedStorageHolder : EngineObject
     {
         public WrappedStorageHolder() => ScanProperties<WrappedStorageHolder>();
-        public IExpressionProperty<List<StorageWrapper>> Wrapped { get; } = Property.CreateExpression<List<StorageWrapper>>();
+
+        public IExpressionProperty<List<StorageWrapper>> Wrapped { get; } =
+            Property.CreateExpression<List<StorageWrapper>>();
     }
 
     [TestCase(typeof(ContentConstructorFailureTransform))]
@@ -157,10 +168,15 @@ public sealed class MalformedElementRecoveryTests
         AddUnreadableEasing(elementPath);
         byte[] retainedBytes = File.ReadAllBytes(referencedPath);
         Element recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single();
-        Assert.That(recovered.Objects.OfType<WrappedStorageHolder>(), Has.Exactly(1).Items,
-            string.Join("; ", recovered.Objects.OfType<IFallback>().Select(x => x.ErrorMessage)));
-        Assert.That(recovered.Objects.OfType<WrappedStorageHolder>().Single().Wrapped.Value?.Single().Value,
-            Is.InstanceOf<RotationTransform>());
+        Assert.That(
+            recovered.Objects.OfType<WrappedStorageHolder>(),
+            Has.Exactly(1).Items,
+            string.Join("; ", recovered.Objects.OfType<IFallback>().Select(x => x.ErrorMessage))
+        );
+        Assert.That(
+            recovered.Objects.OfType<WrappedStorageHolder>().Single().Wrapped.Value?.Single().Value,
+            Is.InstanceOf<RotationTransform>()
+        );
         var copyUri = new Uri(Path.Combine(_root, "copy", Path.GetFileName(elementPath)));
 
         CoreSerializer.StoreToUri(recovered, copyUri);
@@ -175,17 +191,21 @@ public sealed class MalformedElementRecoveryTests
     [TestCase(true, false)]
     [TestCase(false, true)]
     [TestCase(true, true)]
-    public void TryResumeElementPersistence_WrappedLossyEasingStaysBlockedUntilRepair(bool removeWrapper, bool referenced)
+    public void TryResumeElementPersistence_WrappedLossyEasingStaysBlockedUntilRepair(
+        bool removeWrapper,
+        bool referenced
+    )
     {
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
         Element source = CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath));
         var holder = new WrappedStorageHolder();
         string framePath = Path.Combine(_root, "frame.json");
-        holder.Wrapped.Value = [new StorageWrapper(new KeyFrame<float>
-        {
-            Value = { Value = 10 },
-            Uri = referenced ? new Uri(framePath) : null,
-        })];
+        holder.Wrapped.Value =
+        [
+            new StorageWrapper(
+                new KeyFrame<float> { Value = { Value = 10 }, Uri = referenced ? new Uri(framePath) : null }
+            ),
+        ];
         source.AddObject(holder);
         CoreSerializer.StoreToUri(source, source.Uri!);
         string malformedPath = referenced ? framePath : elementPath;
@@ -248,7 +268,11 @@ public sealed class MalformedElementRecoveryTests
     [TestCase(true, true)]
     [TestCase(false, true, true)]
     [TestCase(true, true, true)]
-    public void ReassignDuplicateRecoveredIds_RetainsSceneRegisteredPropertyGraph(bool collideWithElement, bool wrapped, bool inLayer = false)
+    public void ReassignDuplicateRecoveredIds_RetainsSceneRegisteredPropertyGraph(
+        bool collideWithElement,
+        bool wrapped,
+        bool inLayer = false
+    )
     {
         var claimant = new RotationTransform();
         var reference = new TransformReferenceHolder();
@@ -269,7 +293,8 @@ public sealed class MalformedElementRecoveryTests
             Owned = { Value = wrapped ? null : claimant },
             WrappedOwned = { Value = wrapped && !inLayer ? new StorageWrapper(claimant) : null },
         };
-        if (inLayer) scene.Layers.Add(new PluginLayer { WrappedOwned = { Value = new StorageWrapper(claimant) } });
+        if (inLayer)
+            scene.Layers.Add(new PluginLayer { WrappedOwned = { Value = new StorageWrapper(claimant) } });
         scene.Children.Add(healthy);
         scene.Children.Add(recovered);
 
@@ -315,7 +340,8 @@ public sealed class MalformedElementRecoveryTests
             ScanProperties<ElementReferenceHolder>();
         }
 
-        public IExpressionProperty<Reference<Element>> Target { get; } = Property.CreateExpression<Reference<Element>>();
+        public IExpressionProperty<Reference<Element>> Target { get; } =
+            Property.CreateExpression<Reference<Element>>();
 
         public IExpressionProperty<Element?> ExpressionTarget { get; } = Property.CreateExpression<Element?>();
     }
@@ -339,8 +365,8 @@ public sealed class MalformedElementRecoveryTests
             ScanProperties<OptionalReferenceHolder>();
         }
 
-        public IExpressionProperty<Optional<Reference<Element>>> Target { get; }
-            = Property.CreateExpression<Optional<Reference<Element>>>();
+        public IExpressionProperty<Optional<Reference<Element>>> Target { get; } =
+            Property.CreateExpression<Optional<Reference<Element>>>();
     }
 
     [SuppressResourceClassGeneration]
@@ -351,14 +377,14 @@ public sealed class MalformedElementRecoveryTests
             ScanProperties<NestedReferenceHolder>();
         }
 
-        public IExpressionProperty<List<Reference<Element>>> ListTargets { get; }
-            = Property.CreateExpression<List<Reference<Element>>>();
+        public IExpressionProperty<List<Reference<Element>>> ListTargets { get; } =
+            Property.CreateExpression<List<Reference<Element>>>();
 
-        public IExpressionProperty<Dictionary<string, Reference<Element>>> DictionaryTargets { get; }
-            = Property.CreateExpression<Dictionary<string, Reference<Element>>>();
+        public IExpressionProperty<Dictionary<string, Reference<Element>>> DictionaryTargets { get; } =
+            Property.CreateExpression<Dictionary<string, Reference<Element>>>();
 
-        public IExpressionProperty<Reference<Element>> AnimatedTarget { get; }
-            = Property.CreateAnimatable<Reference<Element>>();
+        public IExpressionProperty<Reference<Element>> AnimatedTarget { get; } =
+            Property.CreateAnimatable<Reference<Element>>();
     }
 
     [SuppressResourceClassGeneration]
@@ -369,8 +395,8 @@ public sealed class MalformedElementRecoveryTests
             ScanProperties<DictionaryTransformHolder>();
         }
 
-        public IExpressionProperty<Dictionary<string, Transform>> Transforms { get; }
-            = Property.CreateExpression<Dictionary<string, Transform>>();
+        public IExpressionProperty<Dictionary<string, Transform>> Transforms { get; } =
+            Property.CreateExpression<Dictionary<string, Transform>>();
     }
 
     [SuppressResourceClassGeneration]
@@ -399,7 +425,8 @@ public sealed class MalformedElementRecoveryTests
             ScanProperties<TransformReferenceHolder>();
         }
 
-        public IExpressionProperty<Reference<Transform>> Target { get; } = Property.CreateExpression<Reference<Transform>>();
+        public IExpressionProperty<Reference<Transform>> Target { get; } =
+            Property.CreateExpression<Reference<Transform>>();
     }
 
     [SuppressResourceClassGeneration]
@@ -410,7 +437,8 @@ public sealed class MalformedElementRecoveryTests
             ScanProperties<DrawableReferenceHolder>();
         }
 
-        public IExpressionProperty<Reference<Drawable>> Target { get; } = Property.CreateExpression<Reference<Drawable>>();
+        public IExpressionProperty<Reference<Drawable>> Target { get; } =
+            Property.CreateExpression<Reference<Drawable>>();
     }
 
     public sealed class RegisteredRecoveryElement : Element
@@ -432,7 +460,8 @@ public sealed class MalformedElementRecoveryTests
             ScanProperties<RegisteredOptionalRecoveryElement>();
         }
 
-        public IProperty<Optional<Transform>> PluginTransform { get; } = new ValueOnlyProperty<Optional<Transform>>(default);
+        public IProperty<Optional<Transform>> PluginTransform { get; } =
+            new ValueOnlyProperty<Optional<Transform>>(default);
     }
 
     public sealed class RegisteredRecoveryScene : Scene
@@ -482,7 +511,8 @@ public sealed class MalformedElementRecoveryTests
     {
         _root = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
-            "malformed-element-recovery-" + Guid.NewGuid().ToString("N"));
+            "malformed-element-recovery-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_root);
     }
 
@@ -565,11 +595,7 @@ public sealed class MalformedElementRecoveryTests
         Element element = CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath));
         var shape = (RectShape)element.Objects.Single();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 32 },
-        });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 32 } });
         shape.Width.SetKeyFrameAnimation(animation);
         CoreSerializer.StoreToUri(element, element.Uri!);
 
@@ -598,11 +624,7 @@ public sealed class MalformedElementRecoveryTests
         Element element = CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath));
         var shape = (RectShape)element.Objects.Single();
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 32 },
-        });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 32 } });
         shape.Width.SetKeyFrameAnimation(animation);
         element.AddObject(new RectShape());
         CoreSerializer.StoreToUri(element, element.Uri!);
@@ -610,8 +632,8 @@ public sealed class MalformedElementRecoveryTests
         JsonObject json = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
         JsonObject keyFrameJson = FindObjectWithProperty(json, nameof(KeyFrame.Easing))!;
         keyFrameJson[nameof(KeyFrame.Easing)] = "[Missing.Assembly]Missing.Namespace:MissingEasing";
-        json[nameof(Element.Objects)]!.AsArray()[1]!.AsObject()["$type"]
-            = "[Beutl.Engine]Beutl.Graphics.Shapes:MissingShape";
+        json[nameof(Element.Objects)]!.AsArray()[1]!.AsObject()["$type"] =
+            "[Beutl.Engine]Beutl.Graphics.Shapes:MissingShape";
         File.WriteAllText(elementPath, json.ToJsonString());
         byte[] originalBytes = File.ReadAllBytes(elementPath);
 
@@ -644,9 +666,7 @@ public sealed class MalformedElementRecoveryTests
     {
         const string MissingType = "[Missing.Assembly]Missing.Namespace:MissingElement";
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
-        File.WriteAllText(
-            elementPath,
-            $$"""{"{{discriminatorKey}}":"{{MissingType}}","Id":"{{Guid.NewGuid()}}"}""");
+        File.WriteAllText(elementPath, $$"""{"{{discriminatorKey}}":"{{MissingType}}","Id":"{{Guid.NewGuid()}}"}""");
 
         Element recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single();
         var fallback = (IFallback)recovered.Objects.Single();
@@ -679,9 +699,18 @@ public sealed class MalformedElementRecoveryTests
         });
     }
 
-    [TestCase("""{"\u0049d":"\u0061aaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","$type":"[Missing.Assembly]Missing.Namespace:Element"}""", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
-    [TestCase("""{"\u0049d":"\u0061aaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","Objects":[""", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
-    [TestCase("""{"Objects":[{"Id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}],"Id":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","Broken":[""", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")]
+    [TestCase(
+        """{"\u0049d":"\u0061aaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","$type":"[Missing.Assembly]Missing.Namespace:Element"}""",
+        "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    )]
+    [TestCase(
+        """{"\u0049d":"\u0061aaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","Objects":[""",
+        "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    )]
+    [TestCase(
+        """{"Objects":[{"Id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}],"Id":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","Broken":[""",
+        "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    )]
     public void Restore_UnreadableElementAdoptsItsTopLevelId(string content, string expectedId)
     {
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
@@ -696,9 +725,7 @@ public sealed class MalformedElementRecoveryTests
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public void Restore_MalformedBomEncodedElementAdoptsTopLevelIdAndPreservesBytes(
-        bool utf32,
-        bool bigEndian)
+    public void Restore_MalformedBomEncodedElementAdoptsTopLevelIdAndPreservesBytes(bool utf32, bool bigEndian)
     {
         Guid expectedId = Guid.NewGuid();
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
@@ -724,9 +751,7 @@ public sealed class MalformedElementRecoveryTests
     {
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
         var nestedId = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        File.WriteAllText(
-            elementPath,
-            $$"""{"Objects":[{"Id":"{{nestedId}}"}],"Broken":[""");
+        File.WriteAllText(elementPath, $$"""{"Objects":[{"Id":"{{nestedId}}"}],"Broken":[""");
 
         Guid recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single().Id.Value;
 
@@ -757,10 +782,16 @@ public sealed class MalformedElementRecoveryTests
         });
     }
 
-    [TestCase("""{"$type":"[Beutl.Engine]Beutl.Graphics.Shapes:RectShape","Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0"}""")]
+    [TestCase(
+        """{"$type":"[Beutl.Engine]Beutl.Graphics.Shapes:RectShape","Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0"}"""
+    )]
     [TestCase("""{"$type":"x","Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0"}""")]
-    [TestCase("""{"$type":"[NoSuchAssembly]Ns:Foo<[System.Private.CoreLib]System:Int32>","Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0"}""")]
-    [TestCase("""{"$type":"[Beutl.ProjectSystem]:Scene","Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0","Elements":{"Include":["element.belm"]}}""")]
+    [TestCase(
+        """{"$type":"[NoSuchAssembly]Ns:Foo<[System.Private.CoreLib]System:Int32>","Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0"}"""
+    )]
+    [TestCase(
+        """{"$type":"[Beutl.ProjectSystem]:Scene","Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0","Elements":{"Include":["element.belm"]}}"""
+    )]
     public void Restore_UnreadableElementDiscriminator_RecoversInsteadOfFailing(string content)
     {
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
@@ -822,15 +853,14 @@ public sealed class MalformedElementRecoveryTests
     {
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
         JsonObject elementJson = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
-        elementJson[nameof(Element.Objects)] = new JsonArray(new JsonObject
-        {
-            ["$type"] = "[Beutl.ProjectSystem]:Scene",
-            [nameof(CoreObject.Uri)] = "element.belm",
-            ["Elements"] = new JsonObject
+        elementJson[nameof(Element.Objects)] = new JsonArray(
+            new JsonObject
             {
-                ["Include"] = new JsonArray("element.belm"),
-            },
-        });
+                ["$type"] = "[Beutl.ProjectSystem]:Scene",
+                [nameof(CoreObject.Uri)] = "element.belm",
+                ["Elements"] = new JsonObject { ["Include"] = new JsonArray("element.belm") },
+            }
+        );
         File.WriteAllText(elementPath, elementJson.ToJsonString());
 
         Scene recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
@@ -856,10 +886,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void DeserializeFromJsonObject_UnassignableDiscriminatorUsesFallback()
     {
-        var json = new JsonObject
-        {
-            ["$type"] = "[Beutl.ProjectSystem]:Scene",
-        };
+        var json = new JsonObject { ["$type"] = "[Beutl.ProjectSystem]:Scene" };
 
         object restored = CoreSerializer.DeserializeFromJsonObject(json, typeof(EngineObject));
 
@@ -872,9 +899,13 @@ public sealed class MalformedElementRecoveryTests
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
         byte[] corruptBytes =
         [
-            0xEF, 0xBB, 0xBF,
+            0xEF,
+            0xBB,
+            0xBF,
             .. "{\"Id\":\"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0\",\"Objects\":["u8,
-            0xFF, 0xFE, 0x00,
+            0xFF,
+            0xFE,
+            0x00,
         ];
         File.WriteAllBytes(elementPath, corruptBytes);
 
@@ -888,10 +919,9 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(File.ReadAllBytes(rehomedPath), Is.EqualTo(corruptBytes));
             Assert.That(File.ReadAllBytes(elementPath), Is.EqualTo(corruptBytes));
             Assert.That(
-                Directory.GetFiles(
-                    Path.GetDirectoryName(rehomedPath)!,
-                    $"{Path.GetFileName(rehomedPath)}.*.tmp"),
-                Is.Empty);
+                Directory.GetFiles(Path.GetDirectoryName(rehomedPath)!, $"{Path.GetFileName(rehomedPath)}.*.tmp"),
+                Is.Empty
+            );
         });
     }
 
@@ -942,10 +972,12 @@ public sealed class MalformedElementRecoveryTests
         Element recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single();
         var destination = new Uri("https://example.com/element.belm");
 
-        JsonException normalException = Assert.Throws<JsonException>(
-            () => CoreSerializer.StoreToUri(new Element(), destination))!;
-        JsonException recoveredException = Assert.Throws<JsonException>(
-            () => CoreSerializer.StoreToUri(recovered, destination))!;
+        JsonException normalException = Assert.Throws<JsonException>(() =>
+            CoreSerializer.StoreToUri(new Element(), destination)
+        )!;
+        JsonException recoveredException = Assert.Throws<JsonException>(() =>
+            CoreSerializer.StoreToUri(recovered, destination)
+        )!;
 
         Assert.That(recoveredException.GetType(), Is.EqualTo(normalException.GetType()));
     }
@@ -954,9 +986,7 @@ public sealed class MalformedElementRecoveryTests
     public void Restore_NonStringDiscriminator_RecoversInsteadOfLoadingLegacyDefault()
     {
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
-        File.WriteAllText(
-            elementPath,
-            """{"$type":123,"Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0"}""");
+        File.WriteAllText(elementPath, """{"$type":123,"Id":"85f4d478-e16d-4cb1-ab71-ee1a90a03fe0"}""");
         byte[] originalBytes = File.ReadAllBytes(elementPath);
 
         Scene recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
@@ -967,7 +997,8 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(recovered.Children.Single().IsEnabled.Value, Is.False);
             Assert.That(
                 recovered.Children.Single().Id.Value,
-                Is.EqualTo(new Guid("85f4d478-e16d-4cb1-ab71-ee1a90a03fe0")));
+                Is.EqualTo(new Guid("85f4d478-e16d-4cb1-ab71-ee1a90a03fe0"))
+            );
             Assert.That(File.ReadAllBytes(elementPath), Is.EqualTo(originalBytes));
         });
     }
@@ -1016,8 +1047,10 @@ public sealed class MalformedElementRecoveryTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(fallback.Json![nameof(CoreObject.Id)]!.GetValue<string>(),
-                Is.EqualTo(fallbackObject.Id.Value.ToString()));
+            Assert.That(
+                fallback.Json![nameof(CoreObject.Id)]!.GetValue<string>(),
+                Is.EqualTo(fallbackObject.Id.Value.ToString())
+            );
             Assert.That(File.ReadAllBytes(elementPath), Is.EqualTo(originalBytes));
         });
     }
@@ -1029,19 +1062,23 @@ public sealed class MalformedElementRecoveryTests
         string element1Path = Path.Combine(_root, "element1.belm");
         string element2Path = Path.Combine(_root, "element2.belm");
         var scene = new Scene(64, 64, "Scene") { Uri = sceneUri };
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "One" },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(element1Path),
-        });
-        scene.Children.Add(new Element
-        {
-            Name = { Value = "Two" },
-            Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(element2Path),
-        });
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "One" },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(element1Path),
+            }
+        );
+        scene.Children.Add(
+            new Element
+            {
+                Name = { Value = "Two" },
+                Start = { Value = MediaTime.FromSeconds(1) },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(element2Path),
+            }
+        );
         Guid healthyId = scene.Children[0].Id.Value;
         CoreSerializer.StoreToUri(scene, sceneUri);
         File.WriteAllText(element2Path, $$"""{"Id":"{{healthyId}}","Objects":[""");
@@ -1064,8 +1101,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RecoveredElementIdWinsOwnDescendantAndPreservesGroup()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("recovered.belm", "healthy.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("recovered.belm", "healthy.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element recoveredSource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Element healthySource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
@@ -1098,11 +1134,15 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(firstDescendantId, Is.Not.EqualTo(contestedId));
             Assert.That(secondDescendantId, Is.EqualTo(firstDescendantId));
             Assert.That(firstLoad.Groups, Has.Count.EqualTo(1));
-            Assert.That(firstLoad.Groups.Single(),
-                Is.EqualTo(ImmutableHashSet.Create(contestedId, healthySource.Id.Value)));
+            Assert.That(
+                firstLoad.Groups.Single(),
+                Is.EqualTo(ImmutableHashSet.Create(contestedId, healthySource.Id.Value))
+            );
             Assert.That(secondLoad.Groups, Has.Count.EqualTo(1));
-            Assert.That(secondLoad.Groups.Single(),
-                Is.EqualTo(ImmutableHashSet.Create(contestedId, healthySource.Id.Value)));
+            Assert.That(
+                secondLoad.Groups.Single(),
+                Is.EqualTo(ImmutableHashSet.Create(contestedId, healthySource.Id.Value))
+            );
         });
     }
 
@@ -1151,23 +1191,21 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_TopLevelIdMatchingHealthyDescendantId_IsReassignedStably()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
         Scene original = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Guid descendantId = original.Children
-            .Single(child => child.Uri!.LocalPath == elementPaths[0])
-            .Objects
-            .Single()
+        Guid descendantId = original
+            .Children.Single(child => child.Uri!.LocalPath == elementPaths[0])
+            .Objects.Single()
             .Id.Value;
-        File.WriteAllText(
-            elementPaths[1],
-            $$"""{"Id":"{{descendantId}}","Objects":[""");
+        File.WriteAllText(elementPaths[1], $$"""{"Id":"{{descendantId}}","Objects":[""");
 
-        Guid first = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children
-            .Single(child => child.Uri!.LocalPath == elementPaths[1])
+        Guid first = CoreSerializer
+            .RestoreFromUri<Scene>(sceneUri)
+            .Children.Single(child => child.Uri!.LocalPath == elementPaths[1])
             .Id.Value;
-        Guid second = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children
-            .Single(child => child.Uri!.LocalPath == elementPaths[1])
+        Guid second = CoreSerializer
+            .RestoreFromUri<Scene>(sceneUri)
+            .Children.Single(child => child.Uri!.LocalPath == elementPaths[1])
             .Id.Value;
 
         Assert.Multiple(() =>
@@ -1181,18 +1219,15 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RecoveredElementsSharingTopLevelId_AreAssignedStableUniqueIdsByPath()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("a.belm", "b.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("a.belm", "b.belm");
         var contestedId = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         foreach (string elementPath in elementPaths)
         {
             File.WriteAllText(elementPath, $$"""{"Id":"{{contestedId}}","Objects":[""");
         }
 
-        Dictionary<string, Guid> first = GetIdsBySidecarName(
-            CoreSerializer.RestoreFromUri<Scene>(sceneUri));
-        Dictionary<string, Guid> second = GetIdsBySidecarName(
-            CoreSerializer.RestoreFromUri<Scene>(sceneUri));
+        Dictionary<string, Guid> first = GetIdsBySidecarName(CoreSerializer.RestoreFromUri<Scene>(sceneUri));
+        Dictionary<string, Guid> second = GetIdsBySidecarName(CoreSerializer.RestoreFromUri<Scene>(sceneUri));
 
         Assert.Multiple(() =>
         {
@@ -1208,20 +1243,16 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RecoveredReplacementIdCollision_DerivesStableUniqueCandidate()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("a.belm", "b.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("a.belm", "b.belm");
         string aPath = elementPaths[0];
         string bPath = elementPaths[1];
         File.WriteAllText(bPath, "{ this is not valid JSON");
 
-        Guid bPathId = GetIdsBySidecarName(
-            CoreSerializer.RestoreFromUri<Scene>(sceneUri))["b.belm"];
+        Guid bPathId = GetIdsBySidecarName(CoreSerializer.RestoreFromUri<Scene>(sceneUri))["b.belm"];
         File.WriteAllText(aPath, $$"""{"Id":"{{bPathId}}","Objects":[""");
 
-        Dictionary<string, Guid> first = GetIdsBySidecarName(
-            CoreSerializer.RestoreFromUri<Scene>(sceneUri));
-        Dictionary<string, Guid> second = GetIdsBySidecarName(
-            CoreSerializer.RestoreFromUri<Scene>(sceneUri));
+        Dictionary<string, Guid> first = GetIdsBySidecarName(CoreSerializer.RestoreFromUri<Scene>(sceneUri));
+        Dictionary<string, Guid> second = GetIdsBySidecarName(CoreSerializer.RestoreFromUri<Scene>(sceneUri));
 
         Assert.Multiple(() =>
         {
@@ -1237,8 +1268,9 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_MalformedSubdirectoryElementIdUsesForwardSlashRelativePath()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements(Path.Combine("subdirectory", "clip.belm"));
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements(
+            Path.Combine("subdirectory", "clip.belm")
+        );
         File.WriteAllText(elementPaths[0], "{ this is not valid JSON");
 
         Guid first = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single().Id.Value;
@@ -1255,13 +1287,10 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_PersistedRecoveredRemapSurvivesClaimantRemoval()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
         Scene original = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element healthy = original.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
-        File.WriteAllText(
-            elementPaths[1],
-            $$"""{"Id":"{{healthy.Id.Value}}","Objects":[""");
+        File.WriteAllText(elementPaths[1], $$"""{"Id":"{{healthy.Id.Value}}","Objects":[""");
 
         Scene recoveredScene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element recovered = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
@@ -1270,8 +1299,7 @@ public sealed class MalformedElementRecoveryTests
 
         JsonObject persistedScene = JsonNode.Parse(File.ReadAllText(sceneUri.LocalPath))!.AsObject();
         JsonObject persistedIds = persistedScene["RecoveredElementIds"]!.AsObject();
-        recoveredScene.RemoveChild(
-            recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]));
+        recoveredScene.RemoveChild(recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]));
         CoreSerializer.StoreToUri(recoveredScene, sceneUri);
 
         Scene reloaded = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
@@ -1279,9 +1307,7 @@ public sealed class MalformedElementRecoveryTests
         Assert.Multiple(() =>
         {
             Assert.That(remappedId, Is.Not.EqualTo(healthy.Id.Value));
-            Assert.That(
-                persistedIds["recovered.belm"]!.GetValue<string>(),
-                Is.EqualTo(remappedId.ToString()));
+            Assert.That(persistedIds["recovered.belm"]!.GetValue<string>(), Is.EqualTo(remappedId.ToString()));
             Assert.That(reloaded.Children, Has.Count.EqualTo(1));
             Assert.That(reloaded.Children.Single().Id.Value, Is.EqualTo(remappedId));
         });
@@ -1290,21 +1316,19 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RepairedElementIdMigratesPersistedGroup()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("recovered.belm", "healthy.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("recovered.belm", "healthy.belm");
         File.WriteAllText(elementPaths[0], "{ this is not valid JSON");
 
         Scene recoveredScene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element placeholder = recoveredScene.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
-        Element healthy = recoveredScene.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[1]);
+        Element placeholder = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
+        Element healthy = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
         recoveredScene.Groups.Add(ImmutableHashSet.Create(placeholder.Id.Value, healthy.Id.Value));
         var referenceHolder = new ElementReferenceHolder();
         referenceHolder.Target.Value = new Reference<Element>(placeholder.Id.Value);
         var optionalReferenceHolder = new OptionalReferenceHolder();
         optionalReferenceHolder.Target.Value = new Optional<Reference<Element>>(
-            new Reference<Element>(placeholder.Id.Value));
+            new Reference<Element>(placeholder.Id.Value)
+        );
         referenceHolder.ExpressionTarget.Expression = new ReferenceExpression<Element?>(placeholder.Id.Value);
         healthy.AddObject(referenceHolder);
         healthy.AddObject(optionalReferenceHolder);
@@ -1329,16 +1353,12 @@ public sealed class MalformedElementRecoveryTests
         var project = new Project();
         application.Projects.Add(project);
         project.Items.Add(reloaded);
-        Element reloadedRepaired = reloaded.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
-        Element reloadedHealthy = reloaded.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[1]);
-        ElementReferenceHolder reloadedHolder = reloadedHealthy.Objects
-            .OfType<ElementReferenceHolder>()
-            .Single();
+        Element reloadedRepaired = reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
+        Element reloadedHealthy = reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
+        ElementReferenceHolder reloadedHolder = reloadedHealthy.Objects.OfType<ElementReferenceHolder>().Single();
         Reference<Element> migratedReference = reloadedHolder.Target.Value;
-        Reference<Element> migratedOptionalReference = reloadedHealthy.Objects
-            .OfType<OptionalReferenceHolder>()
+        Reference<Element> migratedOptionalReference = reloadedHealthy
+            .Objects.OfType<OptionalReferenceHolder>()
             .Single()
             .Target.Value.Value;
         var migratedExpression = (IReferenceExpression)reloadedHolder.ExpressionTarget.Expression!;
@@ -1347,8 +1367,7 @@ public sealed class MalformedElementRecoveryTests
         {
             Assert.That(reloadedRepaired.Id.Value, Is.EqualTo(repairedId));
             Assert.That(reloaded.Groups, Has.Count.EqualTo(1));
-            Assert.That(reloaded.Groups.Single(),
-                Is.EqualTo(ImmutableHashSet.Create(repairedId, healthy.Id.Value)));
+            Assert.That(reloaded.Groups.Single(), Is.EqualTo(ImmutableHashSet.Create(repairedId, healthy.Id.Value)));
             Assert.That(migratedReference.Id, Is.EqualTo(repairedId));
             Assert.That(migratedReference.Value, Is.SameAs(reloadedRepaired));
             Assert.That(migratedOptionalReference.Id, Is.EqualTo(repairedId));
@@ -1356,24 +1375,22 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(migratedExpression.ObjectId, Is.EqualTo(repairedId));
             Assert.That(
                 reloadedHolder.ExpressionTarget.Evaluate(CompositionContext.Default),
-                Is.SameAs(reloadedRepaired));
+                Is.SameAs(reloadedRepaired)
+            );
         });
     }
 
     [Test]
     public void Restore_RepairedElementIdCollisionPreservesPlaceholderIdentity()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("claimant.belm", "repaired.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("claimant.belm", "repaired.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element claimant = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         File.WriteAllText(elementPaths[1], "{ this is not valid JSON");
 
         Scene recoveredScene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element placeholder = recoveredScene.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[1]);
-        Element recoveredClaimant = recoveredScene.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
+        Element placeholder = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
+        Element recoveredClaimant = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Guid placeholderId = placeholder.Id.Value;
         recoveredScene.Groups.Add(ImmutableHashSet.Create(claimant.Id.Value, placeholderId));
         var referenceHolder = new ElementReferenceHolder();
@@ -1392,12 +1409,10 @@ public sealed class MalformedElementRecoveryTests
         CoreSerializer.StoreToUri(repaired, repaired.Uri!);
 
         Scene reloaded = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element reloadedClaimant = reloaded.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
-        Element reloadedRepaired = reloaded.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[1]);
-        Reference<Element> reloadedReference = reloadedClaimant.Objects
-            .OfType<ElementReferenceHolder>()
+        Element reloadedClaimant = reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
+        Element reloadedRepaired = reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
+        Reference<Element> reloadedReference = reloadedClaimant
+            .Objects.OfType<ElementReferenceHolder>()
             .Single()
             .Target.Value;
 
@@ -1406,8 +1421,10 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(reloaded.Children.Select(static child => child.Id.Value), Is.Unique);
             Assert.That(reloadedClaimant.Id.Value, Is.EqualTo(claimant.Id.Value));
             Assert.That(reloadedRepaired.Id.Value, Is.EqualTo(placeholderId));
-            Assert.That(reloaded.Groups.Single(),
-                Is.EqualTo(ImmutableHashSet.Create(claimant.Id.Value, placeholderId)));
+            Assert.That(
+                reloaded.Groups.Single(),
+                Is.EqualTo(ImmutableHashSet.Create(claimant.Id.Value, placeholderId))
+            );
             Assert.That(reloadedReference.Id, Is.EqualTo(placeholderId));
             Assert.That(reloadedReference.Value, Is.SameAs(reloadedRepaired));
         });
@@ -1416,8 +1433,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RepairedDescendantIdCollisionPreservesPlaceholderIdentity()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("claimant.belm", "repaired.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("claimant.belm", "repaired.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element claimant = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Element repairedSource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
@@ -1435,8 +1451,7 @@ public sealed class MalformedElementRecoveryTests
         File.WriteAllText(elementPaths[1], json.ToJsonString());
 
         Scene recoveredScene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element recoveredClaimant = recoveredScene.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
+        Element recoveredClaimant = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Guid placeholderId = ((CoreObject)GetTransformFallback(recoveredScene, elementPaths[1])).Id.Value;
         var referenceHolder = new TransformReferenceHolder();
         referenceHolder.Target.Value = new Reference<Transform>(placeholderId);
@@ -1456,18 +1471,16 @@ public sealed class MalformedElementRecoveryTests
         CoreSerializer.StoreToUri(repaired, repaired.Uri!);
 
         Scene reloaded = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element reloadedClaimant = reloaded.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
-        Element reloadedRepaired = reloaded.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[1]);
-        Transform reloadedClaimantTransform = ((RectShape)reloadedClaimant.Objects
-            .OfType<RectShape>()
-            .Single()).Transform.Value!;
-        Transform reloadedRepairedTransform = ((RectShape)reloadedRepaired.Objects
-            .OfType<RectShape>()
-            .Single()).Transform.Value!;
-        Reference<Transform> reloadedReference = reloadedClaimant.Objects
-            .OfType<TransformReferenceHolder>()
+        Element reloadedClaimant = reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
+        Element reloadedRepaired = reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
+        Transform reloadedClaimantTransform = ((RectShape)reloadedClaimant.Objects.OfType<RectShape>().Single())
+            .Transform
+            .Value!;
+        Transform reloadedRepairedTransform = ((RectShape)reloadedRepaired.Objects.OfType<RectShape>().Single())
+            .Transform
+            .Value!;
+        Reference<Transform> reloadedReference = reloadedClaimant
+            .Objects.OfType<TransformReferenceHolder>()
             .Single()
             .Target.Value;
 
@@ -1484,8 +1497,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RepairedDescendantWithNewIdMigratesPlaceholderReference()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("repaired.belm", "holder.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("repaired.belm", "holder.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element repairedSource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         var repairedShape = (RectShape)repairedSource.Objects.Single();
@@ -1520,14 +1532,11 @@ public sealed class MalformedElementRecoveryTests
         CoreSerializer.StoreToUri(repaired, repaired.Uri!);
 
         Scene reloaded = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element reloadedRepaired = reloaded.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
-        Element reloadedHolder = reloaded.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[1]);
-        Transform reloadedTransform = ((RectShape)reloadedRepaired.Objects.Single())
-            .Transform.Value!;
-        Reference<Transform> migratedReference = reloadedHolder.Objects
-            .OfType<TransformReferenceHolder>()
+        Element reloadedRepaired = reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
+        Element reloadedHolder = reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
+        Transform reloadedTransform = ((RectShape)reloadedRepaired.Objects.Single()).Transform.Value!;
+        Reference<Transform> migratedReference = reloadedHolder
+            .Objects.OfType<TransformReferenceHolder>()
             .Single()
             .Target.Value;
 
@@ -1542,8 +1551,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RepairedDescendantPathSurvivesEarlierObjectRemoval()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("repaired.belm", "holder.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("repaired.belm", "holder.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element repairedSource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         var firstShape = (RectShape)repairedSource.Objects.Single();
@@ -1564,10 +1572,9 @@ public sealed class MalformedElementRecoveryTests
         File.WriteAllText(elementPaths[0], json.ToJsonString());
 
         Scene recoveredScene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element recoveredElement = recoveredScene.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
-        Guid[] placeholderIds = recoveredElement.Objects
-            .OfType<RectShape>()
+        Element recoveredElement = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
+        Guid[] placeholderIds = recoveredElement
+            .Objects.OfType<RectShape>()
             .Select(shape => ((CoreObject)shape.Transform.Value!).Id.Value)
             .ToArray();
         Element holder = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
@@ -1590,12 +1597,14 @@ public sealed class MalformedElementRecoveryTests
         CoreSerializer.StoreToUri(repaired, repaired.Uri!);
 
         Scene reloaded = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Transform reloadedTransform = ((RectShape)reloaded.Children.Single(
-                child => child.Uri!.LocalPath == elementPaths[0]).Objects.Single())
-            .Transform.Value!;
-        Reference<Transform> migratedReference = reloaded.Children.Single(
-                child => child.Uri!.LocalPath == elementPaths[1]).Objects
-            .OfType<TransformReferenceHolder>()
+        Transform reloadedTransform = (
+            (RectShape)reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]).Objects.Single()
+        )
+            .Transform
+            .Value!;
+        Reference<Transform> migratedReference = reloaded
+            .Children.Single(child => child.Uri!.LocalPath == elementPaths[1])
+            .Objects.OfType<TransformReferenceHolder>()
             .Single()
             .Target.Value;
 
@@ -1611,8 +1620,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_UniqueDirectFallbackSurvivesEarlierObjectRemovalAndNewId()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("repaired.belm", "holder.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("repaired.belm", "holder.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element repairedSource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         repairedSource.AddObject(new RectShape());
@@ -1625,8 +1633,7 @@ public sealed class MalformedElementRecoveryTests
         File.WriteAllText(elementPaths[0], json.ToJsonString());
 
         Scene recoveredScene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element recoveredElement = recoveredScene.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
+        Element recoveredElement = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Guid placeholderId = ((CoreObject)recoveredElement.Objects[1]).Id.Value;
         Element holder = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
         var referenceHolder = new DrawableReferenceHolder();
@@ -1646,11 +1653,11 @@ public sealed class MalformedElementRecoveryTests
         CoreSerializer.StoreToUri(repaired, repaired.Uri!);
 
         Scene reloaded = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        var reloadedShape = (RectShape)reloaded.Children.Single(
-                child => child.Uri!.LocalPath == elementPaths[0]).Objects.Single();
-        Reference<Drawable> migratedReference = reloaded.Children.Single(
-                child => child.Uri!.LocalPath == elementPaths[1]).Objects
-            .OfType<DrawableReferenceHolder>()
+        var reloadedShape = (RectShape)
+            reloaded.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]).Objects.Single();
+        Reference<Drawable> migratedReference = reloaded
+            .Children.Single(child => child.Uri!.LocalPath == elementPaths[1])
+            .Objects.OfType<DrawableReferenceHolder>()
             .Single()
             .Target.Value;
 
@@ -1665,8 +1672,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_AmbiguousRepairedDescendantAfterEarlierRemovalDoesNotMigratePlaceholders()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("repaired.belm", "holder.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("repaired.belm", "holder.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element repairedSource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         var firstShape = (RectShape)repairedSource.Objects.Single();
@@ -1686,10 +1692,9 @@ public sealed class MalformedElementRecoveryTests
         File.WriteAllText(elementPaths[0], json.ToJsonString());
 
         Scene recoveredScene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Element recoveredElement = recoveredScene.Children.Single(
-            child => child.Uri!.LocalPath == elementPaths[0]);
-        Guid[] placeholderIds = recoveredElement.Objects
-            .OfType<RectShape>()
+        Element recoveredElement = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
+        Guid[] placeholderIds = recoveredElement
+            .Objects.OfType<RectShape>()
             .Select(shape => ((CoreObject)shape.Transform.Value!).Id.Value)
             .ToArray();
         Element holder = recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
@@ -1716,9 +1721,9 @@ public sealed class MalformedElementRecoveryTests
         CoreSerializer.StoreToUri(repaired, repaired.Uri!);
 
         Scene reloaded = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        Reference<Transform>[] references = reloaded.Children.Single(
-                child => child.Uri!.LocalPath == elementPaths[1]).Objects
-            .OfType<TransformReferenceHolder>()
+        Reference<Transform>[] references = reloaded
+            .Children.Single(child => child.Uri!.LocalPath == elementPaths[1])
+            .Objects.OfType<TransformReferenceHolder>()
             .Select(static item => item.Target.Value)
             .ToArray();
 
@@ -1737,20 +1742,20 @@ public sealed class MalformedElementRecoveryTests
         Guid identityId = Guid.NewGuid();
         var scene = new Scene { Uri = new Uri(Path.Combine(_root, "scene.scene")) };
         JsonObject json = CoreSerializer.SerializeToJsonObject(scene);
-        json["RecoveredDescendantIdentities"] = new JsonObject
-        {
-            [IdentityKey] = identityId.ToString(),
-        };
+        json["RecoveredDescendantIdentities"] = new JsonObject { [IdentityKey] = identityId.ToString() };
         var restored = new Scene { Uri = scene.Uri };
 
         CoreSerializer.PopulateFromJsonObject(
             restored,
             typeof(Scene),
             json,
-            new CoreSerializerOptions { BaseUri = scene.Uri, Mode = CoreSerializationMode.Read });
+            new CoreSerializerOptions { BaseUri = scene.Uri, Mode = CoreSerializationMode.Read }
+        );
 
-        Dictionary<string, Guid> identities =
-            SceneRecoveryTestAccess.GetRecoveryMap<string>(restored, "_recoveredDescendantIdentities");
+        Dictionary<string, Guid> identities = SceneRecoveryTestAccess.GetRecoveryMap<string>(
+            restored,
+            "_recoveredDescendantIdentities"
+        );
         Assert.That(identities, Contains.Key(IdentityKey).WithValue(identityId));
     }
 
@@ -1760,11 +1765,7 @@ public sealed class MalformedElementRecoveryTests
         Guid originalId = Guid.NewGuid();
         Guid migratedId = Guid.NewGuid();
         var scene = new Scene { Uri = new Uri(Path.Combine(_root, "scene.scene")) };
-        var migrated = new Element
-        {
-            Id = { Value = migratedId },
-            Uri = new Uri(Path.Combine(_root, "target.belm")),
-        };
+        var migrated = new Element { Id = { Value = migratedId }, Uri = new Uri(Path.Combine(_root, "target.belm")) };
         scene.Children.Add(migrated);
         var reference = new ConstructorlessReference(originalId, typeof(RectShape), "custom");
         var holder = new CustomReferenceHolder();
@@ -1794,11 +1795,13 @@ public sealed class MalformedElementRecoveryTests
             ["migrated"] = new Reference<Element>(originalId),
         };
         var animation = new KeyFrameAnimation<Reference<Element>>();
-        animation.KeyFrames.Add(new KeyFrame<Reference<Element>>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = new Reference<Element>(originalId) },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<Reference<Element>>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = new Reference<Element>(originalId) },
+            }
+        );
         holder.AnimatedTarget.SetKeyFrameAnimation(animation);
         var owner = new Element { Uri = new Uri(Path.Combine(_root, "owner.belm")) };
         owner.AddObject(holder);
@@ -1808,11 +1811,9 @@ public sealed class MalformedElementRecoveryTests
 
         SceneRecoveryTestAccess.MigrateReferences(scene, originalId, migrated.Id.Value);
 
-        Reference<Element> migratedReference
-            = ((KeyFrame<Reference<Element>>)animation.KeyFrames.Single()).Value.Value;
+        Reference<Element> migratedReference = ((KeyFrame<Reference<Element>>)animation.KeyFrames.Single()).Value.Value;
         Reference<Element> migratedListReference = holder.ListTargets.Value!.Single();
-        Reference<Element> migratedDictionaryReference
-            = holder.DictionaryTargets.Value!["migrated"];
+        Reference<Element> migratedDictionaryReference = holder.DictionaryTargets.Value!["migrated"];
         Assert.Multiple(() =>
         {
             Assert.That(migratedListReference.Id, Is.EqualTo(migrated.Id.Value));
@@ -1997,11 +1998,7 @@ public sealed class MalformedElementRecoveryTests
         string healthyPath = Path.Combine(_root, "healthy.belm");
         string recoveredPath = Path.Combine(_root, "registered.belm");
         Guid claimantId = Guid.NewGuid();
-        var healthy = new Element
-        {
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(healthyPath),
-        };
+        var healthy = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(healthyPath) };
         healthy.AddObject(new RectShape { Id = { Value = claimantId } });
         var recovered = new RegisteredRecoveryElement
         {
@@ -2021,13 +2018,13 @@ public sealed class MalformedElementRecoveryTests
         File.WriteAllText(recoveredPath, json.ToJsonString());
 
         Scene first = CoreSerializer.RestoreFromUri<Scene>(scene.Uri);
-        var firstRecovered = (RegisteredRecoveryElement)first.Children.Single(
-            element => element.Uri!.LocalPath == recoveredPath);
+        var firstRecovered = (RegisteredRecoveryElement)
+            first.Children.Single(element => element.Uri!.LocalPath == recoveredPath);
         Guid reassignedId = firstRecovered.PluginTransform.Value!.Id.Value;
         CoreSerializer.StoreToUri(first, scene.Uri);
         Scene second = CoreSerializer.RestoreFromUri<Scene>(scene.Uri);
-        var secondRecovered = (RegisteredRecoveryElement)second.Children.Single(
-            element => element.Uri!.LocalPath == recoveredPath);
+        var secondRecovered = (RegisteredRecoveryElement)
+            second.Children.Single(element => element.Uri!.LocalPath == recoveredPath);
 
         Assert.Multiple(() =>
         {
@@ -2047,8 +2044,10 @@ public sealed class MalformedElementRecoveryTests
         {
             Length = { Value = MediaTime.FromSeconds(1) },
             Uri = new Uri(recoveredPath),
-            PluginTransform = { Value = new Optional<Transform>(
-                new RotationTransform { Id = { Value = originalId } }) },
+            PluginTransform =
+            {
+                Value = new Optional<Transform>(new RotationTransform { Id = { Value = originalId } }),
+            },
         };
         var referenceHolder = new TransformReferenceHolder();
         referenceHolder.Target.Value = new Reference<Transform>(originalId);
@@ -2082,11 +2081,11 @@ public sealed class MalformedElementRecoveryTests
         File.WriteAllText(recoveredPath, json.ToJsonString());
 
         Scene second = CoreSerializer.RestoreFromUri<Scene>(scene.Uri);
-        var repairedElement = (RegisteredOptionalRecoveryElement)second.Children.Single(
-            element => element.Uri!.LocalPath == recoveredPath);
+        var repairedElement = (RegisteredOptionalRecoveryElement)
+            second.Children.Single(element => element.Uri!.LocalPath == recoveredPath);
         Transform repairedTransform = repairedElement.PluginTransform.Value.Value;
-        Reference<Transform> migratedReference = second.Children.Single(
-                element => element.Uri!.LocalPath == holderPath)
+        Reference<Transform> migratedReference = second
+            .Children.Single(element => element.Uri!.LocalPath == holderPath)
             .Objects.OfType<TransformReferenceHolder>()
             .Single()
             .Target.Value;
@@ -2106,10 +2105,7 @@ public sealed class MalformedElementRecoveryTests
         string transformPath = Path.Combine(_root, "external-transform.json");
         Element source = CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath));
         var sourceShape = (RectShape)source.Objects.Single();
-        sourceShape.Transform.Value = new RotationTransform
-        {
-            Uri = new Uri(transformPath),
-        };
+        sourceShape.Transform.Value = new RotationTransform { Uri = new Uri(transformPath) };
         CoreSerializer.StoreToUri(source, source.Uri!);
 
         JsonObject transformJson = JsonNode.Parse(File.ReadAllText(transformPath))!.AsObject();
@@ -2143,10 +2139,7 @@ public sealed class MalformedElementRecoveryTests
         string transformPath = Path.Combine(_root, "external-transform.json");
         Element source = CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath));
         var sourceShape = (RectShape)source.Objects.Single();
-        sourceShape.Transform.Value = new RotationTransform
-        {
-            Uri = new Uri(transformPath),
-        };
+        sourceShape.Transform.Value = new RotationTransform { Uri = new Uri(transformPath) };
         CoreSerializer.StoreToUri(source, source.Uri!);
         var incompatible = new Scene(64, 64, "Incompatible") { Uri = new Uri(transformPath) };
         CoreSerializer.StoreToUri(incompatible, incompatible.Uri);
@@ -2167,8 +2160,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_PersistedRecoveredDescendantRemapSurvivesClaimantRemoval()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element healthySource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Guid claimantId = healthySource.Objects.Single().Id.Value;
@@ -2186,8 +2178,7 @@ public sealed class MalformedElementRecoveryTests
         Scene recoveredScene = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Guid remappedId = ((CoreObject)GetTransformFallback(recoveredScene, elementPaths[1])).Id.Value;
         CoreSerializer.StoreToUri(recoveredScene, sceneUri);
-        recoveredScene.RemoveChild(
-            recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]));
+        recoveredScene.RemoveChild(recoveredScene.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]));
         CoreSerializer.StoreToUri(recoveredScene, sceneUri);
 
         JsonObject persistedScene = JsonNode.Parse(File.ReadAllText(sceneUri.LocalPath))!.AsObject();
@@ -2200,7 +2191,8 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(remappedId, Is.Not.EqualTo(claimantId));
             Assert.That(
                 persistedIds[$"recovered.belm!{claimantId:D}#0"]!.GetValue<string>(),
-                Is.EqualTo(remappedId.ToString()));
+                Is.EqualTo(remappedId.ToString())
+            );
             Assert.That(reloaded.Children, Has.Count.EqualTo(1));
             Assert.That(reloadedId, Is.EqualTo(remappedId));
         });
@@ -2209,8 +2201,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RecoveredDescendantsSharingSerializedIdKeepOccurrenceStableRemaps()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element healthySource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Guid claimantId = healthySource.Objects.Single().Id.Value;
@@ -2254,14 +2245,19 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(firstAssignedIds, Has.Length.EqualTo(2));
             Assert.That(firstAssignedIds, Does.Not.Contain(claimantId));
             Assert.That(secondAssignedIds, Is.EqualTo(firstAssignedIds));
-            Assert.That(secondRecovered.Objects.ToDictionary(obj => obj.Name.Value!, obj => obj.Id.Value), Is.EquivalentTo(firstIdentities));
+            Assert.That(
+                secondRecovered.Objects.ToDictionary(obj => obj.Name.Value!, obj => obj.Id.Value),
+                Is.EquivalentTo(firstIdentities)
+            );
             Assert.That(File.ReadAllBytes(elementPaths[1]), Is.EqualTo(retainedBytes));
             Assert.That(
                 persistedIds[$"recovered.belm!{claimantId:D}#0"]!.GetValue<string>(),
-                Is.EqualTo(firstAssignedIds[0].ToString()));
+                Is.EqualTo(firstAssignedIds[0].ToString())
+            );
             Assert.That(
                 persistedIds[$"recovered.belm!{claimantId:D}#1"]!.GetValue<string>(),
-                Is.EqualTo(firstAssignedIds[1].ToString()));
+                Is.EqualTo(firstAssignedIds[1].ToString())
+            );
         });
     }
 
@@ -2287,9 +2283,7 @@ public sealed class MalformedElementRecoveryTests
         Assert.Multiple(() =>
         {
             Assert.That(persistedIds, Has.Count.EqualTo(1));
-            Assert.That(
-                persistedIds["renamed.belm"]!.GetValue<string>(),
-                Is.EqualTo(recoveredId.ToString()));
+            Assert.That(persistedIds["renamed.belm"]!.GetValue<string>(), Is.EqualTo(recoveredId.ToString()));
             Assert.That(reloaded.Children.Single().Id.Value, Is.EqualTo(recoveredId));
         });
     }
@@ -2300,11 +2294,9 @@ public sealed class MalformedElementRecoveryTests
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
         const string OriginalType = "[Beutl.Engine]Beutl.Graphics.Effects:NoSuchEffect";
         JsonObject json = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
-        json[nameof(Element.Objects)] = new JsonArray(new JsonObject
-        {
-            ["$type"] = OriginalType,
-            [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
-        });
+        json[nameof(Element.Objects)] = new JsonArray(
+            new JsonObject { ["$type"] = OriginalType, [nameof(CoreObject.Id)] = Guid.NewGuid().ToString() }
+        );
         File.WriteAllText(elementPath, json.ToJsonString());
 
         Scene recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
@@ -2316,8 +2308,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_RecoveredNestedFallbackDuplicateId_IsReassignedStably()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element healthySource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Element recoveredSource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[1]);
@@ -2357,12 +2348,11 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(reassignedId, Is.Not.EqualTo(healthyId));
             Assert.That(healthyAgain.Id.Value, Is.EqualTo(healthyId));
             Assert.That(fallbackObjectAgain.Id.Value, Is.EqualTo(reassignedId));
-            Assert.That(
-                fallback.Json![nameof(CoreObject.Id)]!.GetValue<string>(),
-                Is.EqualTo(reassignedId.ToString()));
+            Assert.That(fallback.Json![nameof(CoreObject.Id)]!.GetValue<string>(), Is.EqualTo(reassignedId.ToString()));
             Assert.That(
                 fallbackAgain.Json![nameof(CoreObject.Id)]!.GetValue<string>(),
-                Is.EqualTo(reassignedId.ToString()));
+                Is.EqualTo(reassignedId.ToString())
+            );
             Assert.That(File.ReadAllBytes(elementPaths[1]), Is.EqualTo(originalBytes));
         });
     }
@@ -2473,7 +2463,8 @@ public sealed class MalformedElementRecoveryTests
 
         CoreSerializer.StoreToUri(recovered, sceneUri);
         JsonObject saved = JsonNode.Parse(File.ReadAllText(sceneUri.LocalPath))!.AsObject();
-        var identities = saved["RecoveredDescendantIdentities"]!.AsObject()
+        var identities = saved["RecoveredDescendantIdentities"]!
+            .AsObject()
             .ToDictionary(pair => pair.Key, pair => Guid.Parse(pair.Value!.GetValue<string>()));
         Scene reopened = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
 
@@ -2482,7 +2473,10 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(element.IsRecoveryProtected, Is.True);
             Assert.That(identities, Is.EquivalentTo(expected));
             Assert.That(reopened.Children.Single().EnterTransition.Value!.Id.Value, Is.EqualTo(transitionId));
-            Assert.That(((RectShape)reopened.Children.Single().Objects.Single()).Transform.Value!.Id.Value, Is.EqualTo(transformId));
+            Assert.That(
+                ((RectShape)reopened.Children.Single().Objects.Single()).Transform.Value!.Id.Value,
+                Is.EqualTo(transformId)
+            );
         });
     }
 
@@ -2493,19 +2487,26 @@ public sealed class MalformedElementRecoveryTests
         File.WriteAllText(elementPath, "{ malformed element");
         Scene recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         var sentinelId = Guid.NewGuid();
-        Dictionary<string, Guid> elementIds =
-            SceneRecoveryTestAccess.GetRecoveryMap<string>(recovered, "_recoveredElementIds");
-        Dictionary<string, Guid> descendantIds =
-            SceneRecoveryTestAccess.GetRecoveryMap<string>(recovered, "_recoveredDescendantIds");
-        Dictionary<string, Guid> descendantIdentities =
-            SceneRecoveryTestAccess.GetRecoveryMap<string>(recovered, "_recoveredDescendantIdentities");
+        Dictionary<string, Guid> elementIds = SceneRecoveryTestAccess.GetRecoveryMap<string>(
+            recovered,
+            "_recoveredElementIds"
+        );
+        Dictionary<string, Guid> descendantIds = SceneRecoveryTestAccess.GetRecoveryMap<string>(
+            recovered,
+            "_recoveredDescendantIds"
+        );
+        Dictionary<string, Guid> descendantIdentities = SceneRecoveryTestAccess.GetRecoveryMap<string>(
+            recovered,
+            "_recoveredDescendantIdentities"
+        );
         elementIds["sentinel-element"] = sentinelId;
         descendantIds["sentinel-descendant"] = sentinelId;
         descendantIdentities["sentinel-identity"] = sentinelId;
 
         CoreSerializer.SerializeToJsonObject(
             recovered,
-            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects });
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
 
         Assert.Multiple(() =>
         {
@@ -2534,8 +2535,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_IdlessRecoveredDescendant_IsAssignedStableOccurrenceId()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("recovered.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("recovered.belm");
         Element source = CoreSerializer.RestoreFromUri<Scene>(sceneUri).Children.Single();
         var sourceShape = (RectShape)source.Objects.Single();
         sourceShape.Transform.Value = new RotationTransform();
@@ -2590,10 +2590,7 @@ public sealed class MalformedElementRecoveryTests
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
         Element element = CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath));
         var holder = new DictionaryTransformHolder();
-        holder.Transforms.Value = new Dictionary<string, Transform>
-        {
-            ["rotation"] = new FallbackTransform(),
-        };
+        holder.Transforms.Value = new Dictionary<string, Transform> { ["rotation"] = new FallbackTransform() };
         element.AddObject(holder);
         byte[] originalBytes = "{ preserved fallback bytes"u8.ToArray();
         File.WriteAllBytes(elementPath, originalBytes);
@@ -2611,10 +2608,7 @@ public sealed class MalformedElementRecoveryTests
     {
         (Uri sceneUri, string elementPath) = CreatePersistedScene();
         Element source = CoreSerializer.RestoreFromUri<Element>(new Uri(elementPath));
-        var holder = new ManuallySerializedTransformHolder
-        {
-            HiddenTransform = new RotationTransform(),
-        };
+        var holder = new ManuallySerializedTransformHolder { HiddenTransform = new RotationTransform() };
         source.AddObject(holder);
         CoreSerializer.StoreToUri(source, source.Uri!);
 
@@ -2640,8 +2634,7 @@ public sealed class MalformedElementRecoveryTests
     [Test]
     public void Restore_CollisionRemappedRecoveredDescendant_KeepsReferenceOnSurvivingClaimant()
     {
-        (Uri sceneUri, string[] elementPaths) =
-            CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
+        (Uri sceneUri, string[] elementPaths) = CreatePersistedSceneWithElements("healthy.belm", "recovered.belm");
         Scene source = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element healthySource = source.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         var healthyShapeSource = (RectShape)healthySource.Objects.Single();
@@ -2665,10 +2658,8 @@ public sealed class MalformedElementRecoveryTests
         Scene recovered = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
         Element recoveredHealthy = recovered.Children.Single(child => child.Uri!.LocalPath == elementPaths[0]);
         Guid remappedId = ((CoreObject)GetTransformFallback(recovered, elementPaths[1])).Id.Value;
-        var reference = (Reference<Transform>)recoveredHealthy.Objects
-            .OfType<TransformReferenceHolder>()
-            .Single()
-            .Target.Value;
+        var reference =
+            (Reference<Transform>)recoveredHealthy.Objects.OfType<TransformReferenceHolder>().Single().Target.Value;
 
         Assert.Multiple(() =>
         {
@@ -2678,7 +2669,8 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(reference.Id, Is.EqualTo(claimantId));
             Assert.That(
                 recoveredHealthy.Objects.OfType<RectShape>().Single().Transform.Value!.Id.Value,
-                Is.EqualTo(claimantId));
+                Is.EqualTo(claimantId)
+            );
         });
     }
 
@@ -2756,8 +2748,7 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(File.ReadAllBytes(rehomedPath), Is.EqualTo(elementBytes));
             Assert.That(File.ReadAllBytes(rehomedReferencedPath), Is.EqualTo(referencedBytes));
             Assert.That(reopenedShape.Transform.Value, Is.InstanceOf<FallbackTransform>());
-            Assert.That(reopenedShape.Transform.Value?.Uri,
-                Is.EqualTo(new Uri(rehomedReferencedPath)));
+            Assert.That(reopenedShape.Transform.Value?.Uri, Is.EqualTo(new Uri(rehomedReferencedPath)));
         });
     }
 
@@ -2801,10 +2792,21 @@ public sealed class MalformedElementRecoveryTests
         Assert.Multiple(() =>
         {
             Assert.That(File.ReadAllBytes(copyUri.LocalPath), Is.EqualTo(elementBytes));
-            Assert.That(File.ReadAllBytes(Path.Combine(copyRoot, "actual", "transform.json")), Is.EqualTo(retainedBytes));
-            Assert.That(File.ReadAllBytes(Path.Combine(copyRoot, "alias", "transform.json")), Is.EqualTo(retainedBytes));
-            Assert.That(CoreSerializer.RestoreFromUri<Element>(copyUri).Objects.OfType<RectShape>()
-                .Select(shape => shape.Transform.Value), Has.All.InstanceOf<FallbackTransform>());
+            Assert.That(
+                File.ReadAllBytes(Path.Combine(copyRoot, "actual", "transform.json")),
+                Is.EqualTo(retainedBytes)
+            );
+            Assert.That(
+                File.ReadAllBytes(Path.Combine(copyRoot, "alias", "transform.json")),
+                Is.EqualTo(retainedBytes)
+            );
+            Assert.That(
+                CoreSerializer
+                    .RestoreFromUri<Element>(copyUri)
+                    .Objects.OfType<RectShape>()
+                    .Select(shape => shape.Transform.Value),
+                Has.All.InstanceOf<FallbackTransform>()
+            );
         });
     }
 
@@ -2845,8 +2847,13 @@ public sealed class MalformedElementRecoveryTests
             Assert.That(File.ReadAllBytes(copyUri.LocalPath), Is.EqualTo(elementBytes));
             Assert.That(File.ReadAllBytes(Path.Combine(copyRoot, "Transform.json")), Is.EqualTo(retainedBytes));
             Assert.That(File.ReadAllBytes(Path.Combine(copyRoot, "transform.json")), Is.EqualTo(aliasBytes));
-            Assert.That(CoreSerializer.RestoreFromUri<Element>(copyUri).Objects.OfType<RectShape>()
-                .Select(shape => shape.Transform.Value), Has.All.InstanceOf<FallbackTransform>());
+            Assert.That(
+                CoreSerializer
+                    .RestoreFromUri<Element>(copyUri)
+                    .Objects.OfType<RectShape>()
+                    .Select(shape => shape.Transform.Value),
+                Has.All.InstanceOf<FallbackTransform>()
+            );
         });
     }
 
@@ -2899,18 +2906,10 @@ public sealed class MalformedElementRecoveryTests
         string scenePath = Path.Combine(sourceDirectory, "scene.scene");
         string elementPath = Path.Combine(sourceDirectory, "element.belm");
         string outsideTransformPath = Path.Combine(outsideDirectory, "transform.json");
-        var element = new Element
-        {
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(elementPath),
-        };
-        element.AddObject(new RectShape
-        {
-            Transform =
-            {
-                Value = new RotationTransform { Uri = new Uri(outsideTransformPath) },
-            },
-        });
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(elementPath) };
+        element.AddObject(
+            new RectShape { Transform = { Value = new RotationTransform { Uri = new Uri(outsideTransformPath) } } }
+        );
         var scene = new Scene(64, 64, "Scene") { Uri = new Uri(scenePath) };
         scene.Children.Add(element);
         CoreSerializer.StoreToUri(scene, scene.Uri);
@@ -2960,8 +2959,7 @@ public sealed class MalformedElementRecoveryTests
         string rehomedPath = Path.Combine(destinationRoot, Path.GetFileName(elementPath));
         string escapedDestination = Path.Combine(outsideRoot, "transform.json");
 
-        Assert.Throws<JsonException>(() =>
-            CoreSerializer.StoreToUri(recovered, new Uri(rehomedPath)));
+        Assert.Throws<JsonException>(() => CoreSerializer.StoreToUri(recovered, new Uri(rehomedPath)));
 
         Assert.Multiple(() =>
         {
@@ -3056,13 +3054,13 @@ public sealed class MalformedElementRecoveryTests
         return bytes;
     }
 
-    private static JsonObject? FindObjectByDiscriminator(JsonNode node, string containsToken)
-        => JsonTestHelpers.FindObject(node, obj => obj["$type"] is JsonValue type
-            && type.TryGetValue(out string? typeName)
-            && typeName.Contains(containsToken));
+    private static JsonObject? FindObjectByDiscriminator(JsonNode node, string containsToken) =>
+        JsonTestHelpers.FindObject(node, obj =>
+            obj["$type"] is JsonValue type && type.TryGetValue(out string? typeName) && typeName.Contains(containsToken)
+        );
 
-    private static JsonObject? FindObjectWithProperty(JsonNode node, string propertyName)
-        => JsonTestHelpers.FindObject(node, obj => obj.ContainsKey(propertyName));
+    private static JsonObject? FindObjectWithProperty(JsonNode node, string propertyName) =>
+        JsonTestHelpers.FindObject(node, obj => obj.ContainsKey(propertyName));
 
     // An object whose type is missing no longer protects its element by itself, since its fallback saves the JSON
     // it was read from, so the tests of protected elements that hold one give the element a keyframe whose easing
@@ -3091,10 +3089,7 @@ public sealed class MalformedElementRecoveryTests
         foreach (Element element in scene.Children)
         {
             var objects = new List<CoreObject>();
-            CollectElementGraphObjects(
-                element,
-                new HashSet<object>(ReferenceEqualityComparer.Instance),
-                objects);
+            CollectElementGraphObjects(element, new HashSet<object>(ReferenceEqualityComparer.Instance), objects);
 
             foreach (CoreObject obj in objects)
             {
@@ -3103,13 +3098,9 @@ public sealed class MalformedElementRecoveryTests
         }
     }
 
-    private static void CollectElementGraphObjects(
-        object? value,
-        ISet<object> visited,
-        ICollection<CoreObject> objects)
+    private static void CollectElementGraphObjects(object? value, ISet<object> visited, ICollection<CoreObject> objects)
     {
-        if (value is null or string
-            || (!value.GetType().IsValueType && !visited.Add(value)))
+        if (value is null or string || (!value.GetType().IsValueType && !visited.Add(value)))
         {
             return;
         }
@@ -3157,14 +3148,10 @@ public sealed class MalformedElementRecoveryTests
         return (sceneUri, elementPaths[0]);
     }
 
-    private (Uri SceneUri, string[] ElementPaths) CreatePersistedSceneWithElements(
-        params string[] elementFileNames)
+    private (Uri SceneUri, string[] ElementPaths) CreatePersistedSceneWithElements(params string[] elementFileNames)
     {
         var sceneUri = new Uri(Path.Combine(_root, "scene.scene"));
-        var scene = new Scene(64, 64, "Scene")
-        {
-            Uri = sceneUri,
-        };
+        var scene = new Scene(64, 64, "Scene") { Uri = sceneUri };
         string[] elementPaths = new string[elementFileNames.Length];
         for (int i = 0; i < elementFileNames.Length; i++)
         {
@@ -3176,11 +3163,7 @@ public sealed class MalformedElementRecoveryTests
                 Length = { Value = MediaTime.FromSeconds(1) },
                 Uri = new Uri(elementPath),
             };
-            element.AddObject(new RectShape
-            {
-                Width = { Value = 32 },
-                Height = { Value = 32 },
-            });
+            element.AddObject(new RectShape { Width = { Value = 32 }, Height = { Value = 32 } });
             scene.Children.Add(element);
             elementPaths[i] = elementPath;
         }
@@ -3194,6 +3177,7 @@ public sealed class MalformedElementRecoveryTests
         return scene.Children.ToDictionary(
             child => Path.GetFileName(child.Uri!.LocalPath),
             child => child.Id.Value,
-            StringComparer.Ordinal);
+            StringComparer.Ordinal
+        );
     }
 }

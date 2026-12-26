@@ -16,16 +16,15 @@ public partial class SolidColorBrush : Brush
         ScanProperties<SolidColorBrush>();
     }
 
-    public SolidColorBrush(Color color, float opacity = 100) : this()
+    public SolidColorBrush(Color color, float opacity = 100)
+        : this()
     {
         Color.Value = color;
         Opacity.Value = opacity;
     }
 
     public SolidColorBrush(uint color)
-        : this(Media.Color.FromUInt32(color))
-    {
-    }
+        : this(Media.Color.FromUInt32(color)) { }
 
     /// <summary>
     /// Gets or sets the color of the brush.
@@ -35,7 +34,7 @@ public partial class SolidColorBrush : Brush
 
     public partial class Resource
     {
-        public override bool TrySampleColor(Rect bounds, Point point, out Color color)
-            => BrushConstructor.TrySamplePaintColor(this, bounds, point, out color);
+        public override bool TrySampleColor(Rect bounds, Point point, out Color color) =>
+            BrushConstructor.TrySamplePaintColor(this, bounds, point, out color);
     }
 }

@@ -18,8 +18,7 @@ public sealed partial class RoundedClippingBehavior : Behavior<Control>
         base.OnAttached();
         if (AssociatedObject != null)
         {
-            _disposable = AssociatedObject.GetObservable(Visual.BoundsProperty)
-                .Subscribe(_ => Invalidate());
+            _disposable = AssociatedObject.GetObservable(Visual.BoundsProperty).Subscribe(_ => Invalidate());
 
             _disposable1 = this.GetObservable(CornerRadiusProperty).Subscribe(_ => Invalidate());
         }
@@ -49,7 +48,8 @@ public sealed partial class RoundedClippingBehavior : Behavior<Control>
                 new Size(cornerRadius.TopRight, cornerRadius.TopRight),
                 rotationAngle: PiOver2,
                 isLargeArc: false,
-                SweepDirection.Clockwise);
+                SweepDirection.Clockwise
+            );
 
             // Line 2 + Corner 2
             context.LineTo(new Point(rect.Right, rect.Bottom - cornerRadius.BottomRight));
@@ -58,7 +58,8 @@ public sealed partial class RoundedClippingBehavior : Behavior<Control>
                 new Size(cornerRadius.BottomRight, cornerRadius.BottomRight),
                 rotationAngle: PiOver2,
                 isLargeArc: false,
-                SweepDirection.Clockwise);
+                SweepDirection.Clockwise
+            );
 
             // Line 3 + Corner 3
             context.LineTo(new Point(rect.Left + cornerRadius.BottomLeft, rect.Bottom));
@@ -67,7 +68,8 @@ public sealed partial class RoundedClippingBehavior : Behavior<Control>
                 new Size(cornerRadius.BottomLeft, cornerRadius.BottomLeft),
                 rotationAngle: PiOver2,
                 isLargeArc: false,
-                SweepDirection.Clockwise);
+                SweepDirection.Clockwise
+            );
 
             // Line 4 + Corner 4
             context.LineTo(new Point(rect.Left, rect.Top + cornerRadius.TopLeft));
@@ -76,7 +78,8 @@ public sealed partial class RoundedClippingBehavior : Behavior<Control>
                 new Size(cornerRadius.TopLeft, cornerRadius.TopLeft),
                 rotationAngle: PiOver2,
                 isLargeArc: false,
-                SweepDirection.Clockwise);
+                SweepDirection.Clockwise
+            );
 
             context.EndFigure(true);
         }
@@ -100,10 +103,7 @@ public partial class ImageClipping : AvaloniaObject
                 }
                 else
                 {
-                    collection.Add(new RoundedClippingBehavior()
-                    {
-                        CornerRadius = args.NewValue.Value,
-                    });
+                    collection.Add(new RoundedClippingBehavior() { CornerRadius = args.NewValue.Value });
                 }
             }
         });

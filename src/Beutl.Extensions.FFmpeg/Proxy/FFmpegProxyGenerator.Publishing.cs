@@ -20,7 +20,8 @@ public sealed partial class FFmpegProxyGenerator
         Func<string, string, bool>? moveAttempt = null,
         Func<string, string?>? metadataBackupAttempt = null,
         VideoStreamInfo? sourceVideo = null,
-        BitmapColorSpace? originalIccColorSpace = null)
+        BitmapColorSpace? originalIccColorSpace = null
+    )
     {
         ct.ThrowIfCancellationRequested();
 
@@ -54,12 +55,18 @@ public sealed partial class FFmpegProxyGenerator
                 proxySize,
                 now,
                 now,
-                null)
+                null
+            )
             {
                 OriginalColorTags = sourceVideo?.ColorTags ?? default,
-                OriginalColorSpace = sourceVideo is { } video && !BitmapColorSpaceMapping.IsHdrTransfer(video.ColorTags.Transfer)
-                    ? originalIccColorSpace ?? BitmapColorSpaceMapping.BuildTargetColorSpace(video.ColorTags.Transfer, video.ColorTags.Primaries)
-                    : null,
+                OriginalColorSpace =
+                    sourceVideo is { } video && !BitmapColorSpaceMapping.IsHdrTransfer(video.ColorTags.Transfer)
+                        ? originalIccColorSpace
+                            ?? BitmapColorSpaceMapping.BuildTargetColorSpace(
+                                video.ColorTags.Transfer,
+                                video.ColorTags.Primaries
+                            )
+                        : null,
                 Deinterlace = job.Deinterlace,
                 DetectedFieldOrder = sourceVideo?.DetectedFieldOrder ?? default,
                 DeinterlaceStatus = sourceVideo?.DeinterlaceStatus ?? default,
@@ -104,7 +111,10 @@ public sealed partial class FFmpegProxyGenerator
         {
             // Register may have updated the store before throwing. Roll back only our generation;
             // a concurrently registered replacement must keep its own entry.
-            if (store.TryGet(entry.Source, entry.Preset, entry.Deinterlace)?.ProxyFileRelative == entry.ProxyFileRelative)
+            if (
+                store.TryGet(entry.Source, entry.Preset, entry.Deinterlace)?.ProxyFileRelative
+                == entry.ProxyFileRelative
+            )
             {
                 if (previous != null)
                     store.Register(previous);
@@ -112,13 +122,18 @@ public sealed partial class FFmpegProxyGenerator
                     store.Delete(entry.Source, entry.Preset, entry.Deinterlace);
             }
 
-            return store.TryGet(entry.Source, entry.Preset, entry.Deinterlace)?.ProxyFileRelative != entry.ProxyFileRelative;
+            return store.TryGet(entry.Source, entry.Preset, entry.Deinterlace)?.ProxyFileRelative
+                != entry.ProxyFileRelative;
         }
         catch (Exception ex)
         {
             // Preserve a possibly referenced artifact and its metadata if rollback fails, rather
             // than leave a store entry pointing at a file we just deleted. Keep the cancellation.
-            s_logger.LogWarning(ex, "Failed to restore proxy store entry after cancellation for {Path}", entry.ProxyFileRelative);
+            s_logger.LogWarning(
+                ex,
+                "Failed to restore proxy store entry after cancellation for {Path}",
+                entry.ProxyFileRelative
+            );
             return false;
         }
     }
@@ -164,8 +179,7 @@ public sealed partial class FFmpegProxyGenerator
         }
     }
 
-    private static string CreateBackupPathForOutput(string path)
-        => CreateSiblingPath(path, "bak");
+    private static string CreateBackupPathForOutput(string path) => CreateSiblingPath(path, "bak");
 
     private static string? CopyExistingFileToBackup(string path)
     {
@@ -185,7 +199,11 @@ public sealed partial class FFmpegProxyGenerator
         }
         catch (Exception ex)
         {
-            s_logger.LogWarning(ex, "Failed to back up proxy sidecar metadata at {Path}; continuing with index registration.", path);
+            s_logger.LogWarning(
+                ex,
+                "Failed to back up proxy sidecar metadata at {Path}; continuing with index registration.",
+                path
+            );
             return null;
         }
     }
@@ -220,9 +238,7 @@ public sealed partial class FFmpegProxyGenerator
             if (File.Exists(path))
                 File.Delete(path);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     // Retry transient filesystem failures when publishing a fresh generation. Never overwrite an
@@ -233,7 +249,8 @@ public sealed partial class FFmpegProxyGenerator
         CancellationToken ct,
         Func<string, string, bool>? moveAttempt = null,
         int maxAttempts = 5,
-        TimeSpan? retryDelay = null)
+        TimeSpan? retryDelay = null
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(dest);
@@ -263,8 +280,7 @@ public sealed partial class FFmpegProxyGenerator
                 await Task.Delay(delay, ct);
         }
 
-        throw lastError ?? new IOException(
-            $"Failed to move '{source}' to '{dest}' after {maxAttempts} attempt(s).");
+        throw lastError ?? new IOException($"Failed to move '{source}' to '{dest}' after {maxAttempts} attempt(s).");
     }
 
     private static bool DefaultMoveAttempt(string source, string dest)

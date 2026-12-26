@@ -10,11 +10,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Graphics.Rendering;
 
-public sealed class GraphicsContext2D(
-    ContainerRenderNode container,
-    Size canvasSize = default,
-    float outputScale = 1f)
-    : IDisposable, IPopable
+public sealed class GraphicsContext2D(ContainerRenderNode container, Size canvasSize = default, float outputScale = 1f)
+    : IDisposable,
+        IPopable
 {
     private static readonly ConditionalWeakTable<ContainerRenderNode, StrongBox<long>> s_textOccurrences = new();
     private static long s_nextTextOccurrence;
@@ -42,8 +40,10 @@ public sealed class GraphicsContext2D(
     internal int Depth => _nodes.Count;
 
     // The scope belongs to this draw occurrence and survives updates of the recorded tree.
-    internal long GetTextPartOccurrence()
-        => s_textOccurrences.GetValue(_container, static _ => new StrongBox<long>(Interlocked.Increment(ref s_nextTextOccurrence))).Value;
+    internal long GetTextPartOccurrence() =>
+        s_textOccurrences
+            .GetValue(_container, static _ => new StrongBox<long>(Interlocked.Increment(ref s_nextTextOccurrence)))
+            .Value;
 
     private void Add(RenderNode node)
     {
@@ -65,8 +65,8 @@ public sealed class GraphicsContext2D(
             // SetChild installs before it disposes, so an installed replacement means the previous child is
             // already torn down — and RenderNode.Dispose sets IsDisposed only after OnDispose and
             // Cache.Dispose return, so a failed teardown leaves a node the pipeline's guards wave through.
-            bool ownershipTransferred = replacementAttempted
-                && ReferenceEquals(_container.Children[_drawOperationindex], node);
+            bool ownershipTransferred =
+                replacementAttempted && ReferenceEquals(_container.Children[_drawOperationindex], node);
 
             if (!ownershipTransferred)
             {
@@ -119,7 +119,8 @@ public sealed class GraphicsContext2D(
         _hasChanges = state.HasChanges | scopeChanges;
     }
 
-    private T? Next<T>() where T : RenderNode
+    private T? Next<T>()
+        where T : RenderNode
     {
         if (_drawOperationindex < _container.Children.Count)
         {
@@ -201,8 +202,10 @@ public sealed class GraphicsContext2D(
 
     private static void ThrowIfDisposed(Brush.Resource? fill, Pen.Resource? pen)
     {
-        if (fill != null) ObjectDisposedException.ThrowIf(fill.IsDisposed, fill);
-        if (pen != null) ObjectDisposedException.ThrowIf(pen.IsDisposed, pen);
+        if (fill != null)
+            ObjectDisposedException.ThrowIf(fill.IsDisposed, fill);
+        if (pen != null)
+            ObjectDisposedException.ThrowIf(pen.IsDisposed, pen);
     }
 
     // The node callbacks validate their arguments, so an invalid argument still faults the recording pass.
@@ -210,7 +213,8 @@ public sealed class GraphicsContext2D(
         EngineObject.Resource resource,
         Brush.Resource? fill,
         Pen.Resource? pen,
-        string paramName)
+        string paramName
+    )
     {
         ThrowIfDisposed(fill, pen);
         ThrowIfUnusable(resource, paramName);
@@ -226,10 +230,12 @@ public sealed class GraphicsContext2D(
     {
         try
         {
-            Log.CreateLogger<GraphicsContext2D>().LogWarning(
-                exception,
-                "GraphicsContext2D cleanup failed while {Operation}; continuing cleanup.",
-                operation);
+            Log.CreateLogger<GraphicsContext2D>()
+                .LogWarning(
+                    exception,
+                    "GraphicsContext2D cleanup failed while {Operation}; continuing cleanup.",
+                    operation
+                );
         }
         catch
         {
@@ -269,14 +275,11 @@ public sealed class GraphicsContext2D(
 
     public void Clear() => Clear(default);
 
-    public void Clear(Color color)
-        => DrawNode(
-            color,
-            static c => new ClearRenderNode(c),
-            static (node, c) => node.Update(c));
+    public void Clear(Color color) =>
+        DrawNode(color, static c => new ClearRenderNode(c), static (node, c) => node.Update(c));
 
-    public void DrawImageSource(ImageSource.Resource source, Brush.Resource? fill, Pen.Resource? pen)
-        => DrawNode(
+    public void DrawImageSource(ImageSource.Resource source, Brush.Resource? fill, Pen.Resource? pen) =>
+        DrawNode(
             (Source: source, Fill: fill, Pen: pen),
             static p =>
             {
@@ -287,14 +290,20 @@ public sealed class GraphicsContext2D(
             {
                 ThrowIfUnusable(p.Source, p.Fill, p.Pen, nameof(source));
                 return node.Update(p.Source, p.Fill, p.Pen);
-            });
+            }
+        );
 
-    public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen)
-        => DrawVideoSource(source, frame, fill, pen, VideoTransferInterpretation.Auto);
+    public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen) =>
+        DrawVideoSource(source, frame, fill, pen, VideoTransferInterpretation.Auto);
 
-    public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen,
-        VideoTransferInterpretation interpretation)
-        => DrawNode(
+    public void DrawVideoSource(
+        VideoSource.Resource source,
+        int frame,
+        Brush.Resource? fill,
+        Pen.Resource? pen,
+        VideoTransferInterpretation interpretation
+    ) =>
+        DrawNode(
             (Source: source, Frame: frame, Fill: fill, Pen: pen, Interpretation: interpretation),
             static p =>
             {
@@ -305,10 +314,11 @@ public sealed class GraphicsContext2D(
             {
                 ThrowIfUnusable(p.Source, p.Fill, p.Pen, nameof(source));
                 return node.Update(p.Source, p.Frame, p.Fill, p.Pen, p.Interpretation);
-            });
+            }
+        );
 
-    public void DrawEllipse(Rect rect, Brush.Resource? fill, Pen.Resource? pen)
-        => DrawNode(
+    public void DrawEllipse(Rect rect, Brush.Resource? fill, Pen.Resource? pen) =>
+        DrawNode(
             (Rect: rect, Fill: fill, Pen: pen),
             static p =>
             {
@@ -319,13 +329,19 @@ public sealed class GraphicsContext2D(
             {
                 ThrowIfDisposed(p.Fill, p.Pen);
                 return node.Update(p.Rect, p.Fill, p.Pen);
-            });
+            }
+        );
 
-    public void DrawGeometry(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen)
-        => DrawGeometry(geometry, fill, pen, null);
+    public void DrawGeometry(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen) =>
+        DrawGeometry(geometry, fill, pen, null);
 
-    internal void DrawGeometry(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen, TextPartTag? textPart)
-        => DrawNode(
+    internal void DrawGeometry(
+        Geometry.Resource geometry,
+        Brush.Resource? fill,
+        Pen.Resource? pen,
+        TextPartTag? textPart
+    ) =>
+        DrawNode(
             (Geometry: geometry, Fill: fill, Pen: pen, TextPart: textPart),
             static p =>
             {
@@ -336,10 +352,11 @@ public sealed class GraphicsContext2D(
             {
                 ThrowIfUnusable(p.Geometry, p.Fill, p.Pen, nameof(geometry));
                 return node.Update(p.Geometry, p.Fill, p.Pen, p.TextPart);
-            });
+            }
+        );
 
-    public void DrawRectangle(Rect rect, Brush.Resource? fill, Pen.Resource? pen)
-        => DrawNode(
+    public void DrawRectangle(Rect rect, Brush.Resource? fill, Pen.Resource? pen) =>
+        DrawNode(
             (Rect: rect, Fill: fill, Pen: pen),
             static p =>
             {
@@ -350,13 +367,14 @@ public sealed class GraphicsContext2D(
             {
                 ThrowIfDisposed(p.Fill, p.Pen);
                 return node.Update(p.Rect, p.Fill, p.Pen);
-            });
+            }
+        );
 
-    public void DrawText(FormattedText text, Brush.Resource? fill, Pen.Resource? pen)
-        => DrawText(text, fill, pen, null);
+    public void DrawText(FormattedText text, Brush.Resource? fill, Pen.Resource? pen) =>
+        DrawText(text, fill, pen, null);
 
-    internal void DrawText(FormattedText text, Brush.Resource? fill, Pen.Resource? pen, TextPartTag? textPart)
-        => DrawNode(
+    internal void DrawText(FormattedText text, Brush.Resource? fill, Pen.Resource? pen, TextPartTag? textPart) =>
+        DrawNode(
             (Text: text, Fill: fill, Pen: pen, TextPart: textPart),
             static p =>
             {
@@ -369,7 +387,8 @@ public sealed class GraphicsContext2D(
                 ThrowIfDisposed(p.Fill, p.Pen);
                 ArgumentNullException.ThrowIfNull(p.Text, nameof(text));
                 return node.Update(p.Text, p.Fill, p.Pen, p.TextPart);
-            });
+            }
+        );
 
     public void DrawDrawable(Drawable.Resource drawable)
     {
@@ -426,8 +445,11 @@ public sealed class GraphicsContext2D(
         CompleteRecordingOperation(wasFaulted);
     }
 
-    public void DrawNode<TNode, TParams>(in TParams parameters, Func<TParams, TNode> createNode,
-        Func<TNode, TParams, bool> updateNode)
+    public void DrawNode<TNode, TParams>(
+        in TParams parameters,
+        Func<TParams, TNode> createNode,
+        Func<TNode, TParams, bool> updateNode
+    )
         where TNode : RenderNode
     {
         bool wasFaulted = BeginRecordingOperation();
@@ -450,8 +472,8 @@ public sealed class GraphicsContext2D(
         CompleteRecordingOperation(wasFaulted);
     }
 
-    public void DrawBackdrop(IBackdrop backdrop)
-        => DrawNode(
+    public void DrawBackdrop(IBackdrop backdrop) =>
+        DrawNode(
             (Backdrop: backdrop, Bounds: new Rect(canvasSize)),
             static p =>
             {
@@ -462,7 +484,8 @@ public sealed class GraphicsContext2D(
             {
                 ArgumentNullException.ThrowIfNull(p.Backdrop, nameof(backdrop));
                 return node.Update(p.Backdrop, p.Bounds);
-            });
+            }
+        );
 
     public IBackdrop Snapshot()
     {
@@ -483,8 +506,7 @@ public sealed class GraphicsContext2D(
     {
         if (count < 0)
         {
-            while (count < 0
-                   && _nodes.TryPop(out (ContainerRenderNode, int, bool) state))
+            while (count < 0 && _nodes.TryPop(out (ContainerRenderNode, int, bool) state))
             {
                 CloseScope(state);
                 count++;
@@ -492,34 +514,34 @@ public sealed class GraphicsContext2D(
         }
         else
         {
-            while (_nodes.Count >= count
-                   && _nodes.TryPop(out (ContainerRenderNode, int, bool) state))
+            while (_nodes.Count >= count && _nodes.TryPop(out (ContainerRenderNode, int, bool) state))
             {
                 CloseScope(state);
             }
         }
     }
 
-    public PushedState Push()
-        => PushNode(0, static _ => new PushRenderNode(), static (_, _) => false);
+    public PushedState Push() => PushNode(0, static _ => new PushRenderNode(), static (_, _) => false);
 
-    public PushedState PushLayer(Rect limit = default)
-        => PushNode(limit, static limit => new LayerRenderNode(limit), static (node, limit) => node.Update(limit));
+    public PushedState PushLayer(Rect limit = default) =>
+        PushNode(limit, static limit => new LayerRenderNode(limit), static (node, limit) => node.Update(limit));
 
-    public PushedState PushBlendMode(BlendMode blendMode)
-        => PushNode(
+    public PushedState PushBlendMode(BlendMode blendMode) =>
+        PushNode(
             blendMode,
             static blendMode => new BlendModeRenderNode(blendMode),
-            static (node, blendMode) => node.Update(blendMode));
+            static (node, blendMode) => node.Update(blendMode)
+        );
 
-    public PushedState PushClip(Rect clip, ClipOperation operation = ClipOperation.Intersect)
-        => PushNode(
+    public PushedState PushClip(Rect clip, ClipOperation operation = ClipOperation.Intersect) =>
+        PushNode(
             (Clip: clip, Operation: operation),
             static p => new RectClipRenderNode(p.Clip, p.Operation),
-            static (node, p) => node.Update(p.Clip, p.Operation));
+            static (node, p) => node.Update(p.Clip, p.Operation)
+        );
 
-    public PushedState PushClip(Geometry.Resource geometry, ClipOperation operation = ClipOperation.Intersect)
-        => PushNode(
+    public PushedState PushClip(Geometry.Resource geometry, ClipOperation operation = ClipOperation.Intersect) =>
+        PushNode(
             (Geometry: geometry, Operation: operation),
             static p =>
             {
@@ -530,13 +552,15 @@ public sealed class GraphicsContext2D(
             {
                 ThrowIfUnusable(p.Geometry, nameof(geometry));
                 return node.Update(p.Geometry, p.Operation);
-            });
+            }
+        );
 
-    public PushedState PushOpacity(float opacity)
-        => PushNode(
+    public PushedState PushOpacity(float opacity) =>
+        PushNode(
             opacity,
             static opacity => new OpacityRenderNode(opacity),
-            static (node, opacity) => node.Update(opacity));
+            static (node, opacity) => node.Update(opacity)
+        );
 
     public PushedState PushFilterEffect(FilterEffect.Resource effect)
     {
@@ -549,8 +573,8 @@ public sealed class GraphicsContext2D(
         return result;
     }
 
-    public PushedState PushOpacityMask(Brush.Resource mask, Rect bounds, bool invert = false)
-        => PushNode(
+    public PushedState PushOpacityMask(Brush.Resource mask, Rect bounds, bool invert = false) =>
+        PushNode(
             (Mask: mask, Bounds: bounds, Invert: invert),
             static p =>
             {
@@ -561,17 +585,21 @@ public sealed class GraphicsContext2D(
             {
                 ThrowIfUnusable(p.Mask, nameof(mask));
                 return node.Update(p.Mask, p.Bounds, p.Invert);
-            });
+            }
+        );
 
-    public PushedState PushTransform(Matrix matrix, TransformOperator transformOperator = TransformOperator.Prepend)
-        => PushNode(
+    public PushedState PushTransform(Matrix matrix, TransformOperator transformOperator = TransformOperator.Prepend) =>
+        PushNode(
             (Matrix: matrix, Operator: transformOperator),
             static p => new TransformRenderNode(p.Matrix, p.Operator),
-            static (node, p) => node.Update(p.Matrix, p.Operator));
+            static (node, p) => node.Update(p.Matrix, p.Operator)
+        );
 
-    public PushedState PushTransform(Transform.Resource transform,
-        TransformOperator transformOperator = TransformOperator.Prepend)
-        => PushNode(
+    public PushedState PushTransform(
+        Transform.Resource transform,
+        TransformOperator transformOperator = TransformOperator.Prepend
+    ) =>
+        PushNode(
             (Transform: transform, Operator: transformOperator),
             static p =>
             {
@@ -582,10 +610,14 @@ public sealed class GraphicsContext2D(
             {
                 ThrowIfUnusable(p.Transform, nameof(transform));
                 return node.Update(p.Transform.Matrix, p.Operator);
-            });
+            }
+        );
 
-    public PushedState PushNode<TNode, TParams>(in TParams parameters, Func<TParams, TNode> createNode,
-        Func<TNode, TParams, bool> updateNode)
+    public PushedState PushNode<TNode, TParams>(
+        in TParams parameters,
+        Func<TParams, TNode> createNode,
+        Func<TNode, TParams, bool> updateNode
+    )
         where TNode : ContainerRenderNode
     {
         bool wasFaulted = BeginRecordingOperation();

@@ -1,7 +1,5 @@
 ﻿using System.Reactive.Linq;
-
 using Beutl.PackageTools.UI.Models;
-
 using Reactive.Bindings;
 
 namespace Beutl.PackageTools.UI.ViewModels;
@@ -13,13 +11,17 @@ public class ActionViewModel
         Model = model;
         Title = model.Action switch
         {
-            PackageChangeAction.Install => $"{Strings.Install} ({changesModel.InstallItems.IndexOf(model) + 1}/{changesModel.InstallItems.Count})",
-            PackageChangeAction.Uninstall => $"{Strings.Uninstall} ({changesModel.UninstallItems.IndexOf(model) + 1}/{changesModel.UninstallItems.Count})",
-            PackageChangeAction.Update => $"{Strings.Update} ({changesModel.UpdateItems.IndexOf(model) + 1}/{changesModel.UpdateItems.Count})",
+            PackageChangeAction.Install =>
+                $"{Strings.Install} ({changesModel.InstallItems.IndexOf(model) + 1}/{changesModel.InstallItems.Count})",
+            PackageChangeAction.Uninstall =>
+                $"{Strings.Uninstall} ({changesModel.UninstallItems.IndexOf(model) + 1}/{changesModel.UninstallItems.Count})",
+            PackageChangeAction.Update =>
+                $"{Strings.Update} ({changesModel.UpdateItems.IndexOf(model) + 1}/{changesModel.UpdateItems.Count})",
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Action, null),
         };
 
-        Finished = Succeeded.CombineLatest(Failed, Canceled)
+        Finished = Succeeded
+            .CombineLatest(Failed, Canceled)
             .Select(t => t.First || t.Second || t.Third)
             .ToReadOnlyReactiveProperty();
     }

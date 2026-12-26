@@ -13,4 +13,5 @@ public sealed record ThemeDescriptor(
     ThemeVariant BaseVariant,
     Uri? ResourceUri = null,
     bool IsSystemFollowing = false,
-    Color? AccentColor = null);
+    Color? AccentColor = null
+);

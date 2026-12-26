@@ -52,7 +52,10 @@ public sealed class TextPartTagTests
     public void VerticalTextTagsOutlineAndColorGlyphsByColumn()
     {
         var (families, emoji) = TestFonts.Manager.GetFallbackFamilies();
-        TestFonts.Manager.SetFallbackFonts([TypefaceProvider.Typeface().FontFamily], new FontFamily("Noto Color Emoji"));
+        TestFonts.Manager.SetFallbackFonts(
+            [TypefaceProvider.Typeface().FontFamily],
+            new FontFamily("Noto Color Emoji")
+        );
         try
         {
             var probe = new TagProbe();
@@ -61,10 +64,10 @@ public sealed class TextPartTagTests
             Render(text);
 
             TextPartTag[] tags = GetTextTags(probe);
-            Assert.That(tags.Select(tag => tag.Indices), Is.EqualTo(new TextPartIndices[]
-            {
-                new(0, 0, 0), new(1, 0, 0), new(2, 1, 1),
-            }));
+            Assert.That(
+                tags.Select(tag => tag.Indices),
+                Is.EqualTo(new TextPartIndices[] { new(0, 0, 0), new(1, 0, 0), new(2, 1, 1) })
+            );
             Assert.That(tags.Select(tag => tag.WritingMode), Is.All.EqualTo(WritingMode.VerticalRl));
             Assert.That(tags.Select(tag => tag.Counts), Is.All.EqualTo(new TextPartCounts(3, 2, 2)));
         }
@@ -178,8 +181,12 @@ public sealed class TextPartTagTests
         TextPartTag[] tags = GetTextTags(probe);
         Assert.That(tags, Has.Length.EqualTo(2));
         Rect firstBounds = probe.Bounds[0];
-        var cropped = new Rect(MathF.Ceiling(firstBounds.X), MathF.Ceiling(firstBounds.Y),
-            MathF.Floor(firstBounds.Width / 2), MathF.Floor(firstBounds.Height / 2));
+        var cropped = new Rect(
+            MathF.Ceiling(firstBounds.X),
+            MathF.Ceiling(firstBounds.Y),
+            MathF.Floor(firstBounds.Width / 2),
+            MathF.Floor(firstBounds.Height / 2)
+        );
         using var partial = renderer.Rasterize(s_request with { RequestedRegion = cropped });
 
         Assert.That(partial.Bounds, Is.EqualTo(cropped));
@@ -244,13 +251,18 @@ public sealed class TextPartTagTests
         var doubled = new TagProbe();
         var merged = new TagProbe();
         var transform = new TransformEffect { Transform = { Value = new TranslateTransform(4, 0) } };
-        var duplicate = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-            context.CustomEffect(0, static (_, execution) => execution.Targets.Add(execution.Targets[0].Clone())));
+        var duplicate = new EffectItemSuffixCallbackFilterEffect(
+            (context, _) =>
+                context.CustomEffect(0, static (_, execution) => execution.Targets.Add(execution.Targets[0].Clone()))
+        );
         var delay = new DelayAnimationEffect { Effect = { Value = Chain(transform, duplicate) } };
         Render(CreateText(content, Chain(delay, doubled.Effect, new LayerEffect(), merged.Effect)));
 
         TextPartTag[] tags = GetTextTags(doubled);
-        Assert.That(tags.Select(tag => tag.Indices.Character), Is.EqualTo(sameCharacter ? new[] { 0, 0 } : new[] { 0, 0, 1, 1 }));
+        Assert.That(
+            tags.Select(tag => tag.Indices.Character),
+            Is.EqualTo(sameCharacter ? new[] { 0, 0 } : new[] { 0, 0, 1, 1 })
+        );
         Assert.That(merged.Tags, Is.EqualTo(new TextPartTag?[] { sameCharacter ? tags[0] : null }));
     }
 
@@ -271,39 +283,45 @@ public sealed class TextPartTagTests
         Assert.That(GetTextTags(afterOneByOne).Select(tag => tag.Indices.Character), Is.EqualTo(new[] { 0, 1 }));
 
         var afterMultiTile = new TagProbe();
-        var twoByOne = new SplitEffect
-        {
-            HorizontalDivisions = { Value = 2 },
-            VerticalDivisions = { Value = 1 },
-        };
+        var twoByOne = new SplitEffect { HorizontalDivisions = { Value = 2 }, VerticalDivisions = { Value = 1 } };
         Render(CreateText("AB", Chain(twoByOne, afterMultiTile.Effect)));
         Assert.That(afterMultiTile.Tags, Has.Length.EqualTo(4));
         Assert.That(afterMultiTile.Tags, Is.All.Null);
     }
 
     private static readonly TextPartTag SampleTag = new(
-        100, 1, new TextPartIndices(0, 0, 0), new TextPartCounts(2, 2, 1), WritingMode.HorizontalTb);
+        100,
+        1,
+        new TextPartIndices(0, 0, 0),
+        new TextPartCounts(2, 2, 1),
+        WritingMode.HorizontalTb
+    );
 
-    private static Geometry.Resource CreateGeometry()
-        => new RectGeometry { Width = { Value = 32 }, Height = { Value = 24 } }.ToResource(s_context);
+    private static Geometry.Resource CreateGeometry() =>
+        new RectGeometry { Width = { Value = 32 }, Height = { Value = 24 } }.ToResource(s_context);
 
-    private static GeometryRenderNode RecordGeometry(ContainerRenderNode root, Geometry.Resource geometry, TextPartTag tag)
+    private static GeometryRenderNode RecordGeometry(
+        ContainerRenderNode root,
+        Geometry.Resource geometry,
+        TextPartTag tag
+    )
     {
         using var context = new GraphicsContext2D(root, s_domain.Size);
         context.DrawGeometry(geometry, Brushes.Resource.White, null, tag);
         return (GeometryRenderNode)root.Children.Single();
     }
 
-    private static TextBlock CreateText(string content, FilterEffect? effect = null) => new()
-    {
-        Text = { Value = content },
-        FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
-        Size = { Value = 26 },
-        SplitByCharacters = { Value = true },
-        AlignmentX = { Value = AlignmentX.Left },
-        AlignmentY = { Value = AlignmentY.Top },
-        FilterEffect = { Value = effect },
-    };
+    private static TextBlock CreateText(string content, FilterEffect? effect = null) =>
+        new()
+        {
+            Text = { Value = content },
+            FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
+            Size = { Value = 26 },
+            SplitByCharacters = { Value = true },
+            AlignmentX = { Value = AlignmentX.Left },
+            AlignmentY = { Value = AlignmentY.Top },
+            FilterEffect = { Value = effect },
+        };
 
     private static FilterEffectGroup Chain(params FilterEffect[] effects)
     {
@@ -330,8 +348,8 @@ public sealed class TextPartTagTests
         return root;
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root, RenderCacheOptions? cache = null)
-        => new(root, s_request with { CacheOptions = cache ?? RenderCacheOptions.Disabled }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode root, RenderCacheOptions? cache = null) =>
+        new(root, s_request with { CacheOptions = cache ?? RenderCacheOptions.Disabled }, new CpuRenderTargetFactory());
 
     private static TextPartTag[] GetTextTags(TagProbe probe)
     {
@@ -344,13 +362,15 @@ public sealed class TextPartTagTests
     {
         public TagProbe(bool samplesOutputRegion = false)
         {
-            Effect = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-            {
-                if (samplesOutputRegion)
-                    context.CustomEffectWithSamplingBounds(this, Capture, static (_, output) => output);
-                else
-                    context.CustomEffect(this, Capture);
-            });
+            Effect = new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                {
+                    if (samplesOutputRegion)
+                        context.CustomEffectWithSamplingBounds(this, Capture, static (_, output) => output);
+                    else
+                        context.CustomEffect(this, Capture);
+                }
+            );
         }
 
         public FilterEffect Effect { get; }

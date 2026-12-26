@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
@@ -8,7 +7,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-
 using Beutl.Reactive;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -18,12 +16,10 @@ namespace Beutl.Controls.PropertyEditors;
 [PseudoClasses(TextFocused)]
 public abstract class StringEditorBase : PropertyEditor
 {
-    public static readonly DirectProperty<StringEditorBase, string> TextProperty =
-        AvaloniaProperty.RegisterDirect<StringEditorBase, string>(
-            nameof(Text),
-            o => o.Text,
-            (o, v) => o.Text = v,
-            defaultBindingMode: BindingMode.TwoWay);
+    public static readonly DirectProperty<StringEditorBase, string> TextProperty = AvaloniaProperty.RegisterDirect<
+        StringEditorBase,
+        string
+    >(nameof(Text), o => o.Text, (o, v) => o.Text = v, defaultBindingMode: BindingMode.TwoWay);
 
     // While the text is being edited; the field style outlines the whole box then, not the text box alone.
     private const string TextFocused = ":text-focused";
@@ -50,22 +46,27 @@ public abstract class StringEditorBase : PropertyEditor
         PseudoClasses.Set(TextFocused, false);
         if (InnerTextBox != null)
         {
-            InnerTextBox.GetObservable(IsKeyboardFocusWithinProperty)
+            InnerTextBox
+                .GetObservable(IsKeyboardFocusWithinProperty)
                 .Subscribe(focused => PseudoClasses.Set(TextFocused, focused))
                 .DisposeWith(_disposables);
-            InnerTextBox.AddDisposableHandler(GotFocusEvent, (_, e) => OnTextBoxGotFocus(e))
+            InnerTextBox.AddDisposableHandler(GotFocusEvent, (_, e) => OnTextBoxGotFocus(e)).DisposeWith(_disposables);
+            InnerTextBox
+                .AddDisposableHandler(LostFocusEvent, (_, e) => OnTextBoxLostFocus(e))
                 .DisposeWith(_disposables);
-            InnerTextBox.AddDisposableHandler(LostFocusEvent, (_, e) => OnTextBoxLostFocus(e))
+            InnerTextBox
+                .AddDisposableHandler(KeyDownEvent, OnTextBoxKeyDown, RoutingStrategies.Tunnel)
                 .DisposeWith(_disposables);
-            InnerTextBox.AddDisposableHandler(KeyDownEvent, OnTextBoxKeyDown, RoutingStrategies.Tunnel)
-                .DisposeWith(_disposables);
-            InnerTextBox.GetPropertyChangedObservable(TextBox.TextProperty)
+            InnerTextBox
+                .GetPropertyChangedObservable(TextBox.TextProperty)
                 .Subscribe(e =>
                 {
                     if (e is AvaloniaPropertyChangedEventArgs<string> args)
                     {
-                        OnTextBoxTextChanged(args.NewValue.GetValueOrDefault() ?? string.Empty,
-                            args.OldValue.GetValueOrDefault() ?? string.Empty);
+                        OnTextBoxTextChanged(
+                            args.NewValue.GetValueOrDefault() ?? string.Empty,
+                            args.OldValue.GetValueOrDefault() ?? string.Empty
+                        );
                     }
                 })
                 .DisposeWith(_disposables);
@@ -76,10 +77,15 @@ public abstract class StringEditorBase : PropertyEditor
     // get out with. Shift+Tab goes back to the previous field instead, as it does from any other field.
     private static void OnTextBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e is not { Key: Key.Tab, KeyModifiers: KeyModifiers.Shift } || sender is not TextBox { AcceptsTab: true } box)
+        if (
+            e is not { Key: Key.Tab, KeyModifiers: KeyModifiers.Shift }
+            || sender is not TextBox { AcceptsTab: true } box
+        )
             return;
 
-        TopLevel.GetTopLevel(box)?.FocusManager.FindNextElement(NavigationDirection.Previous)
+        TopLevel
+            .GetTopLevel(box)
+            ?.FocusManager.FindNextElement(NavigationDirection.Previous)
             ?.Focus(NavigationMethod.Tab, e.KeyModifiers);
         e.Handled = true;
     }
@@ -91,15 +97,9 @@ public abstract class StringEditorBase : PropertyEditor
         return measured;
     }
 
-    protected virtual void OnTextBoxGotFocus(FocusChangedEventArgs e)
-    {
-    }
+    protected virtual void OnTextBoxGotFocus(FocusChangedEventArgs e) { }
 
-    protected virtual void OnTextBoxLostFocus(RoutedEventArgs e)
-    {
-    }
+    protected virtual void OnTextBoxLostFocus(RoutedEventArgs e) { }
 
-    protected virtual void OnTextBoxTextChanged(string newValue, string oldValue)
-    {
-    }
+    protected virtual void OnTextBoxTextChanged(string newValue, string oldValue) { }
 }

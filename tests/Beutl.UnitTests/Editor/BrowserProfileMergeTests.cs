@@ -32,7 +32,10 @@ public sealed class BrowserProfileMergeTests
         a.AddDownload(Url("a.mp4"), Local("a.mp4"));
         b.AddDownload(Url("b.mp4"), Local("b.mp4"));
 
-        Assert.That(Open().Downloads.Select(record => record.Url), Is.EqualTo(new[] { Address("b.mp4"), Address("a.mp4") }));
+        Assert.That(
+            Open().Downloads.Select(record => record.Url),
+            Is.EqualTo(new[] { Address("b.mp4"), Address("a.mp4") })
+        );
     }
 
     [Test]
@@ -66,7 +69,10 @@ public sealed class BrowserProfileMergeTests
         {
             Assert.That(b.Bookmarks.Select(bookmark => bookmark.Title), Is.EqualTo(new[] { "B" }));
             Assert.That(b.Downloads, Is.Empty);
-            Assert.That((b.Engine, b.SuggestionsEnabled, b.BlockAds), Is.EqualTo((BrowserSearchEngine.Google, true, false)));
+            Assert.That(
+                (b.Engine, b.SuggestionsEnabled, b.BlockAds),
+                Is.EqualTo((BrowserSearchEngine.Google, true, false))
+            );
             Assert.That(edits, Is.EqualTo(1), "only its own edit is raised");
             Assert.That(settingsChanges, Is.Zero);
         });
@@ -167,8 +173,10 @@ public sealed class BrowserProfileMergeTests
             Assert.That(saved, Is.True);
             Assert.That(restored.Engine, Is.EqualTo(BrowserSearchEngine.Bing), "the engine the other chose");
             Assert.That(restored.AdBlockListUrls, Is.EqualTo(new[] { "https://lists.example/a.txt" }));
-            Assert.That((restored.SuggestionsEnabled, restored.RecordDownloads, restored.BlockAds),
-                Is.EqualTo((false, true, true)));
+            Assert.That(
+                (restored.SuggestionsEnabled, restored.RecordDownloads, restored.BlockAds),
+                Is.EqualTo((false, true, true))
+            );
         });
     }
 
@@ -207,7 +215,12 @@ public sealed class BrowserProfileMergeTests
 
         bool bookmarks = b.ReplaceBookmarks([new BrowserBookmark(Address("synced"), "Synced")]);
         bool settings = c.ReplaceSettings(
-            BrowserSearchEngine.Google, false, true, false, [BrowserAdBlockFilterStore.EasyListUrl]);
+            BrowserSearchEngine.Google,
+            false,
+            true,
+            false,
+            [BrowserAdBlockFilterStore.EasyListUrl]
+        );
 
         BrowserProfile restored = Open();
         Assert.Multiple(() =>
@@ -224,16 +237,27 @@ public sealed class BrowserProfileMergeTests
     [Test]
     public void The_history_and_the_bookmarks_keep_their_cap_in_the_file()
     {
-        File.WriteAllText(EnsureFolder(), JsonSerializer.Serialize(new
-        {
-            Version = 1,
-            SuggestionsEnabled = true,
-            RecordDownloads = true,
-            Bookmarks = Enumerable.Range(0, BrowserProfile.MaxEntries)
-                .Select(i => new BrowserBookmark(Address($"page/{i}"), $"Page {i}")),
-            Downloads = Enumerable.Range(0, BrowserProfile.MaxEntries)
-                .Select(i => new BrowserDownloadRecord(Address($"{i}.mp4"), Local($"{i}.mp4"), DateTimeOffset.UnixEpoch)),
-        }));
+        File.WriteAllText(
+            EnsureFolder(),
+            JsonSerializer.Serialize(
+                new
+                {
+                    Version = 1,
+                    SuggestionsEnabled = true,
+                    RecordDownloads = true,
+                    Bookmarks = Enumerable
+                        .Range(0, BrowserProfile.MaxEntries)
+                        .Select(i => new BrowserBookmark(Address($"page/{i}"), $"Page {i}")),
+                    Downloads = Enumerable
+                        .Range(0, BrowserProfile.MaxEntries)
+                        .Select(i => new BrowserDownloadRecord(
+                            Address($"{i}.mp4"),
+                            Local($"{i}.mp4"),
+                            DateTimeOffset.UnixEpoch
+                        )),
+                }
+            )
+        );
         BrowserProfile a = Open();
         BrowserProfile b = Open();
 
@@ -248,9 +272,14 @@ public sealed class BrowserProfileMergeTests
         {
             Assert.That(file["Downloads"]!.AsArray(), Has.Count.EqualTo(BrowserProfile.MaxEntries));
             Assert.That(file["Bookmarks"]!.AsArray(), Has.Count.EqualTo(BrowserProfile.MaxEntries));
-            Assert.That(saved.Downloads.Take(3).Select(record => record.Url),
-                Is.EqualTo(new[] { Address("b.mp4"), Address("a.mp4"), Address("0.mp4") }));
-            Assert.That(saved.Bookmarks.Take(3).Select(bookmark => bookmark.Title), Is.EqualTo(new[] { "B", "A", "Page 0" }));
+            Assert.That(
+                saved.Downloads.Take(3).Select(record => record.Url),
+                Is.EqualTo(new[] { Address("b.mp4"), Address("a.mp4"), Address("0.mp4") })
+            );
+            Assert.That(
+                saved.Bookmarks.Take(3).Select(bookmark => bookmark.Title),
+                Is.EqualTo(new[] { "B", "A", "Page 0" })
+            );
         });
     }
 
@@ -260,25 +289,36 @@ public sealed class BrowserProfileMergeTests
     public void The_file_is_read_as_a_profile_reads_it_before_the_edit()
     {
         BrowserProfile profile = Open();
-        File.WriteAllText(EnsureFolder(), JsonSerializer.Serialize(new
-        {
-            Version = 1,
-            Engine = 99,
-            SuggestionsEnabled = false,
-            RecordDownloads = true,
-            Bookmarks = new[] { new BrowserBookmark("file:///private/file", "File"), new BrowserBookmark(Address("page/0"), "Twice") }
-                .Concat(Enumerable.Range(0, BrowserProfile.MaxEntries + 5)
-                    .Select(i => new BrowserBookmark(Address($"page/{i}"), $"Page {i}"))),
-            Downloads = new[]
-            {
-                new BrowserDownloadRecord(Address("kept.mp4"), Local("kept.mp4"), DateTimeOffset.UnixEpoch)
+        File.WriteAllText(
+            EnsureFolder(),
+            JsonSerializer.Serialize(
+                new
                 {
-                    Referrer = "https://referrer.example/page?private=value",
-                },
-                new BrowserDownloadRecord(Address("relative.mp4"), "relative.mp4", DateTimeOffset.UnixEpoch),
-            },
-            AdBlockListUrls = Array.Empty<string>(),
-        }));
+                    Version = 1,
+                    Engine = 99,
+                    SuggestionsEnabled = false,
+                    RecordDownloads = true,
+                    Bookmarks = new[]
+                    {
+                        new BrowserBookmark("file:///private/file", "File"),
+                        new BrowserBookmark(Address("page/0"), "Twice"),
+                    }.Concat(
+                        Enumerable
+                            .Range(0, BrowserProfile.MaxEntries + 5)
+                            .Select(i => new BrowserBookmark(Address($"page/{i}"), $"Page {i}"))
+                    ),
+                    Downloads = new[]
+                    {
+                        new BrowserDownloadRecord(Address("kept.mp4"), Local("kept.mp4"), DateTimeOffset.UnixEpoch)
+                        {
+                            Referrer = "https://referrer.example/page?private=value",
+                        },
+                        new BrowserDownloadRecord(Address("relative.mp4"), "relative.mp4", DateTimeOffset.UnixEpoch),
+                    },
+                    AdBlockListUrls = Array.Empty<string>(),
+                }
+            )
+        );
 
         profile.AddDownload(Url("new.mp4"), Local("new.mp4"));
 
@@ -287,14 +327,26 @@ public sealed class BrowserProfileMergeTests
         {
             Assert.That(file["Engine"]!.GetValue<int>(), Is.Zero);
             Assert.That(file["SuggestionsEnabled"]!.GetValue<bool>(), Is.False);
-            Assert.That(file["AdBlockListUrls"]!.AsArray().Select(url => url!.GetValue<string>()),
-                Is.EqualTo(new[] { BrowserAdBlockFilterStore.EasyListUrl }));
-            Assert.That(file["Bookmarks"]!.AsArray().Select(bookmark => bookmark!["Title"]!.GetValue<string>()),
-                Is.EqualTo(new[] { "Twice" }.Concat(
-                    Enumerable.Range(1, BrowserProfile.MaxEntries - 1).Select(i => $"Page {i}"))));
-            Assert.That(file["Downloads"]!.AsArray().Select(record => record!["Url"]!.GetValue<string>()),
-                Is.EqualTo(new[] { Address("new.mp4"), Address("kept.mp4") }));
-            Assert.That(file["Downloads"]![1]!["Referrer"]!.GetValue<string>(), Is.EqualTo("https://referrer.example/"));
+            Assert.That(
+                file["AdBlockListUrls"]!.AsArray().Select(url => url!.GetValue<string>()),
+                Is.EqualTo(new[] { BrowserAdBlockFilterStore.EasyListUrl })
+            );
+            Assert.That(
+                file["Bookmarks"]!.AsArray().Select(bookmark => bookmark!["Title"]!.GetValue<string>()),
+                Is.EqualTo(
+                    new[] { "Twice" }.Concat(
+                        Enumerable.Range(1, BrowserProfile.MaxEntries - 1).Select(i => $"Page {i}")
+                    )
+                )
+            );
+            Assert.That(
+                file["Downloads"]!.AsArray().Select(record => record!["Url"]!.GetValue<string>()),
+                Is.EqualTo(new[] { Address("new.mp4"), Address("kept.mp4") })
+            );
+            Assert.That(
+                file["Downloads"]![1]!["Referrer"]!.GetValue<string>(),
+                Is.EqualTo("https://referrer.example/")
+            );
         });
     }
 
@@ -345,8 +397,10 @@ public sealed class BrowserProfileMergeTests
         {
             Assert.That(error, Is.Not.Null);
             Assert.That(saved, Is.True);
-            Assert.That(Directory.GetFiles(Path.GetDirectoryName(FilePath)!, "*.recovery-*").Select(File.ReadAllText),
-                Is.EquivalentTo(new[] { "broken json", replaced }));
+            Assert.That(
+                Directory.GetFiles(Path.GetDirectoryName(FilePath)!, "*.recovery-*").Select(File.ReadAllText),
+                Is.EquivalentTo(new[] { "broken json", replaced })
+            );
             Assert.That(Open().Bookmarks.Select(bookmark => bookmark.Title), Is.EqualTo(new[] { "B", "Later", "A" }));
         });
     }
@@ -370,8 +424,12 @@ public sealed class BrowserProfileMergeTests
         {
             Assert.That(saved, Is.True);
             Assert.That(later, Is.Not.EqualTo(before));
-            Assert.That(JsonNode.Parse(written!)!["Bookmarks"]!.AsArray().Select(bookmark => bookmark!["Title"]!.GetValue<string>()),
-                Is.EqualTo(new[] { "A", "Other" }));
+            Assert.That(
+                JsonNode.Parse(written!)!["Bookmarks"]!
+                    .AsArray()
+                    .Select(bookmark => bookmark!["Title"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "A", "Other" })
+            );
             Assert.That(File.ReadAllText(FilePath), Is.EqualTo(later));
             Assert.That(File.Exists(FilePath + ".lock"), Is.False);
         });
@@ -458,26 +516,28 @@ public sealed class BrowserProfileMergeTests
     {
         string wholePath = Path.Combine(_directory, "whole", "profile.json");
         Directory.CreateDirectory(Path.GetDirectoryName(wholePath)!);
-        string seed = JsonSerializer.Serialize(new
-        {
-            Version = 1,
-            Engine = 99,
-            SuggestionsEnabled = false,
-            RecordDownloads = true,
-            Bookmarks = new[]
+        string seed = JsonSerializer.Serialize(
+            new
             {
-                new BrowserBookmark(Address("seed"), "Seed"),
-                new BrowserBookmark("file:///private/file", "File"),
-                new BrowserBookmark(Address("seed"), "Seed twice"),
-            },
-            Downloads = new[]
-            {
-                new BrowserDownloadRecord(Address("seed.mp4"), Local("seed.mp4"), DateTimeOffset.UnixEpoch)
+                Version = 1,
+                Engine = 99,
+                SuggestionsEnabled = false,
+                RecordDownloads = true,
+                Bookmarks = new[]
                 {
-                    Referrer = "https://referrer.example/page?private=value",
+                    new BrowserBookmark(Address("seed"), "Seed"),
+                    new BrowserBookmark("file:///private/file", "File"),
+                    new BrowserBookmark(Address("seed"), "Seed twice"),
                 },
-            },
-        });
+                Downloads = new[]
+                {
+                    new BrowserDownloadRecord(Address("seed.mp4"), Local("seed.mp4"), DateTimeOffset.UnixEpoch)
+                    {
+                        Referrer = "https://referrer.example/page?private=value",
+                    },
+                },
+            }
+        );
         File.WriteAllText(EnsureFolder(), seed);
         File.WriteAllText(wholePath, seed);
         var merged = new BrowserProfile(FilePath);
@@ -494,12 +554,14 @@ public sealed class BrowserProfileMergeTests
             profile => profile.RemoveBookmark(profile.Bookmarks[1]),
             profile => profile.AddDownload(Url("b.mp4"), Local("b.mp4"), generated: true),
             profile => profile.RemoveDownload(profile.Downloads[1]),
-            profile => profile.ReplaceBookmarks(
-            [
-                new BrowserBookmark(Address("synced"), "Synced"), profile.Bookmarks[0],
-                new BrowserBookmark("file:///private/file", "File"),
-            ]),
-            profile => profile.ReplaceSettings(BrowserSearchEngine.Google, true, false, true, ["https://lists.example/b.txt"]),
+            profile =>
+                profile.ReplaceBookmarks([
+                    new BrowserBookmark(Address("synced"), "Synced"),
+                    profile.Bookmarks[0],
+                    new BrowserBookmark("file:///private/file", "File"),
+                ]),
+            profile =>
+                profile.ReplaceSettings(BrowserSearchEngine.Google, true, false, true, ["https://lists.example/b.txt"]),
             profile => profile.ClearHistory(),
         ];
 
@@ -510,8 +572,11 @@ public sealed class BrowserProfileMergeTests
             bool wholeSaved = edits[i](whole);
 
             Assert.That(mergedSaved && wholeSaved, Is.True, $"edit {i} is saved");
-            Assert.That(WithoutTimes(File.ReadAllText(FilePath)), Is.EqualTo(WithoutTimes(File.ReadAllText(wholePath))),
-                $"after edit {i}");
+            Assert.That(
+                WithoutTimes(File.ReadAllText(FilePath)),
+                Is.EqualTo(WithoutTimes(File.ReadAllText(wholePath))),
+                $"after edit {i}"
+            );
         }
     }
 
@@ -531,6 +596,6 @@ public sealed class BrowserProfileMergeTests
     private string Local(string name) => Path.Combine(_directory, "downloads", name);
 
     // The two profiles record their downloads at different times.
-    private static string WithoutTimes(string json)
-        => Regex.Replace(json, "\"CompletedAt\":\"[^\"]*\"", "\"CompletedAt\":\"\"");
+    private static string WithoutTimes(string json) =>
+        Regex.Replace(json, "\"CompletedAt\":\"[^\"]*\"", "\"CompletedAt\":\"\"");
 }

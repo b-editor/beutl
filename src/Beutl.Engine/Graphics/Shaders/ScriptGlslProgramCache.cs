@@ -8,7 +8,8 @@ internal sealed class ScriptGlslProgramCache : IDisposable
     private readonly object _contextDomain = new();
     private readonly ProgramCache<GLSLFilterPipeline> _programs = new(
         static program => program.RetainedByteSize,
-        maxRetainedBytes: 8 * 1024 * 1024);
+        maxRetainedBytes: 8 * 1024 * 1024
+    );
 
     // Test seam: only the cache tests read this.
     internal ProgramCacheStatistics Statistics => _programs.Statistics;
@@ -25,11 +26,17 @@ internal sealed class ScriptGlslProgramCache : IDisposable
         var context = new ProgramCacheContextKey(_contextDomain, graphics, "GLSL-script", inputCount);
         ShaderProgramIdentity identity = ShaderProgramIdentity.CreateSpirv(source);
         ProgramCacheLease<GLSLFilterPipeline> lease = _programs.GetOrCreate(
-            identity, context, (graphics, source, inputCount),
-            static state => GLSLFilterPipeline.Create(
-                state.graphics, state.source, ShaderOutputCoverage.MayLeavePixelsUnwritten,
-                inputCount: state.inputCount)
-                ?? throw new InvalidOperationException("Failed to compile GLSL shader."));
+            identity,
+            context,
+            (graphics, source, inputCount),
+            static state =>
+                GLSLFilterPipeline.Create(
+                    state.graphics,
+                    state.source,
+                    ShaderOutputCoverage.MayLeavePixelsUnwritten,
+                    inputCount: state.inputCount
+                ) ?? throw new InvalidOperationException("Failed to compile GLSL shader.")
+        );
         return new GLSLShader(lease);
     }
 

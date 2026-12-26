@@ -15,13 +15,16 @@ namespace Beutl.Graphics.Rendering;
 internal static class DepthTransformPasses
 {
     private static readonly Lock s_lock = new();
-    private static readonly Dictionary<IGraphicsContext, CachedPrograms> s_cache = new(ReferenceEqualityComparer.Instance);
+    private static readonly Dictionary<IGraphicsContext, CachedPrograms> s_cache = new(
+        ReferenceEqualityComparer.Instance
+    );
 
     public static RenderDepthSnapshot? Transform(
         IGraphicsContext context,
         RenderDepthSnapshot source,
         Matrix transform,
-        ShaderImageFrame destinationFrame)
+        ShaderImageFrame destinationFrame
+    )
     {
         if (!transform.TryInvert(out Matrix inverse))
             return null;
@@ -55,12 +58,14 @@ internal static class DepthTransformPasses
                     source.Frame.RasterBounds.X,
                     source.Frame.RasterBounds.Y,
                     source.Frame.RasterBounds.Width,
-                    source.Frame.RasterBounds.Height),
+                    source.Frame.RasterBounds.Height
+                ),
                 DstRaster = new Vector4(
                     destinationFrame.RasterBounds.X,
                     destinationFrame.RasterBounds.Y,
                     destinationFrame.Scale,
-                    0f),
+                    0f
+                ),
             };
 
             Span<Color> clearColors = [Colors.Transparent];
@@ -109,7 +114,8 @@ internal static class DepthTransformPasses
         ShaderImageFrame destinationFrame,
         float overAlphaScale = 1f,
         bool dstOver = false,
-        ITexture2D? underCoverage = null)
+        ITexture2D? underCoverage = null
+    )
     {
         if (underDepth is null && overDepth is null)
             return null;
@@ -153,33 +159,43 @@ internal static class DepthTransformPasses
             {
                 InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, dstOver ? 1f : 0f),
                 InvOverCol1 = new Vector4(inverseOver.M12, inverseOver.M22, inverseOver.M32, 0f),
-                InvOverCol2 = new Vector4(inverseOver.M13, inverseOver.M23, inverseOver.M33, underCoverage is not null ? 1f : 0f),
-                SrcRasterA = (underDepth is not null || underCoverage is not null)
-                    ? new Vector4(
-                        underFrame.RasterBounds.X,
-                        underFrame.RasterBounds.Y,
-                        underFrame.RasterBounds.Width,
-                        underFrame.RasterBounds.Height)
-                    : Vector4.Zero,
+                InvOverCol2 = new Vector4(
+                    inverseOver.M13,
+                    inverseOver.M23,
+                    inverseOver.M33,
+                    underCoverage is not null ? 1f : 0f
+                ),
+                SrcRasterA =
+                    (underDepth is not null || underCoverage is not null)
+                        ? new Vector4(
+                            underFrame.RasterBounds.X,
+                            underFrame.RasterBounds.Y,
+                            underFrame.RasterBounds.Width,
+                            underFrame.RasterBounds.Height
+                        )
+                        : Vector4.Zero,
                 SrcRasterB = overDepth is not null
                     ? new Vector4(
                         overDepth.Frame.RasterBounds.X,
                         overDepth.Frame.RasterBounds.Y,
                         overDepth.Frame.RasterBounds.Width,
-                        overDepth.Frame.RasterBounds.Height)
+                        overDepth.Frame.RasterBounds.Height
+                    )
                     : Vector4.Zero,
                 ColorRasterB = overColor is not null
                     ? new Vector4(
                         overColorFrame.RasterBounds.X,
                         overColorFrame.RasterBounds.Y,
                         overColorFrame.RasterBounds.Width,
-                        overColorFrame.RasterBounds.Height)
+                        overColorFrame.RasterBounds.Height
+                    )
                     : Vector4.Zero,
                 DstRaster = new Vector4(
                     destinationFrame.RasterBounds.X,
                     destinationFrame.RasterBounds.Y,
                     destinationFrame.Scale,
-                    clampedAlphaScale),
+                    clampedAlphaScale
+                ),
             };
 
             Span<Color> clearColors = [Colors.Transparent];
@@ -220,7 +236,8 @@ internal static class DepthTransformPasses
         ShaderImageFrame overColorFrame,
         Matrix overTransform,
         ShaderImageFrame destinationFrame,
-        float overAlphaScale = 1f)
+        float overAlphaScale = 1f
+    )
     {
         if (!overTransform.TryInvert(out Matrix inverseOver))
             return null;
@@ -258,19 +275,22 @@ internal static class DepthTransformPasses
                         destinationFrame.RasterBounds.X,
                         destinationFrame.RasterBounds.Y,
                         destinationFrame.RasterBounds.Width,
-                        destinationFrame.RasterBounds.Height)
+                        destinationFrame.RasterBounds.Height
+                    )
                     : Vector4.Zero,
                 SrcRasterB = Vector4.Zero,
                 ColorRasterB = new Vector4(
                     overColorFrame.RasterBounds.X,
                     overColorFrame.RasterBounds.Y,
                     overColorFrame.RasterBounds.Width,
-                    overColorFrame.RasterBounds.Height),
+                    overColorFrame.RasterBounds.Height
+                ),
                 DstRaster = new Vector4(
                     destinationFrame.RasterBounds.X,
                     destinationFrame.RasterBounds.Y,
                     destinationFrame.Scale,
-                    Math.Clamp(overAlphaScale, 0f, 1f)),
+                    Math.Clamp(overAlphaScale, 0f, 1f)
+                ),
             };
 
             Span<Color> clearColors = [Colors.Transparent];
@@ -303,8 +323,7 @@ internal static class DepthTransformPasses
         }
     }
 
-    public static ITexture2D GetFallbackZeroDepth(IGraphicsContext context)
-        => GetPrograms(context).ZeroDepthTexture;
+    public static ITexture2D GetFallbackZeroDepth(IGraphicsContext context) => GetPrograms(context).ZeroDepthTexture;
 
     internal static void RetireContextBeforeTeardown(IGraphicsContext context)
     {
@@ -356,8 +375,8 @@ internal static class DepthTransformPasses
         }
     }
 
-    private static Action<Action>? GetDeferRelease(IGraphicsContext context)
-        => context switch
+    private static Action<Action>? GetDeferRelease(IGraphicsContext context) =>
+        context switch
         {
             VulkanContext vulkan => vulkan.DeferRelease,
             CompositeContext composite => composite.Vulkan.DeferRelease,
@@ -386,9 +405,8 @@ internal static class DepthTransformPasses
         public Vector4 DstRaster;
     }
 
-    private sealed class DescriptorSetPool(
-        Func<IDescriptorSet> create,
-        Action<Action>? deferUntilRecordedWorkCompletes) : IDisposable
+    private sealed class DescriptorSetPool(Func<IDescriptorSet> create, Action<Action>? deferUntilRecordedWorkCompletes)
+        : IDisposable
     {
         private readonly Stack<IDescriptorSet> _free = new();
         private bool _disposed;
@@ -451,7 +469,8 @@ internal static class DepthTransformPasses
                     SamplerFilter.Nearest,
                     SamplerFilter.Nearest,
                     SamplerAddressMode.ClampToBorder,
-                    SamplerAddressMode.ClampToBorder);
+                    SamplerAddressMode.ClampToBorder
+                );
 
                 byte[] vs = compiler.CompileToSpirv(VertexShader, ShaderStage.Vertex);
                 byte[] warpFs = compiler.CompileToSpirv(WarpFragmentShader, ShaderStage.Fragment);
@@ -464,11 +483,21 @@ internal static class DepthTransformPasses
                     new(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
                 ];
                 WarpPipeline = context.CreatePipeline3D(
-                    RenderPass, vs, warpFs, warpBindings, VertexInputDescription.Empty, PipelineOptions.Fullscreen);
+                    RenderPass,
+                    vs,
+                    warpFs,
+                    warpBindings,
+                    VertexInputDescription.Empty,
+                    PipelineOptions.Fullscreen
+                );
                 WarpDescriptors = new DescriptorSetPool(
-                    () => context.CreateDescriptorSet(
-                        WarpPipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]),
-                    deferRelease);
+                    () =>
+                        context.CreateDescriptorSet(
+                            WarpPipeline,
+                            [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]
+                        ),
+                    deferRelease
+                );
 
                 DescriptorBinding[] compositeBindings =
                 [
@@ -478,11 +507,21 @@ internal static class DepthTransformPasses
                     new(3, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
                 ];
                 CompositePipeline = context.CreatePipeline3D(
-                    RenderPass, vs, compositeFs, compositeBindings, VertexInputDescription.Empty, PipelineOptions.Fullscreen);
+                    RenderPass,
+                    vs,
+                    compositeFs,
+                    compositeBindings,
+                    VertexInputDescription.Empty,
+                    PipelineOptions.Fullscreen
+                );
                 CompositeDescriptors = new DescriptorSetPool(
-                    () => context.CreateDescriptorSet(
-                        CompositePipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 4)]),
-                    deferRelease);
+                    () =>
+                        context.CreateDescriptorSet(
+                            CompositePipeline,
+                            [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 4)]
+                        ),
+                    deferRelease
+                );
 
                 ZeroDepthTexture = context.CreateTexture2D(1, 1, TextureFormat.R32Float);
                 ZeroDepthTexture.Upload(stackalloc byte[sizeof(float)]);

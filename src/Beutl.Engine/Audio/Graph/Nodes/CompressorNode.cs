@@ -3,7 +3,6 @@ using Beutl.Audio.Effects;
 using Beutl.Engine;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-
 using static Beutl.Audio.Effects.CompressorParameters;
 
 namespace Beutl.Audio.Graph.Nodes;
@@ -31,12 +30,12 @@ public sealed class CompressorNode : DynamicsNode
     protected override string DiagnosticName => "Compressor";
 
     protected override bool HasAnimatedParameters =>
-        AnimationSampler.IsAnimated(Threshold) ||
-        AnimationSampler.IsAnimated(Ratio) ||
-        AnimationSampler.IsAnimated(Attack) ||
-        AnimationSampler.IsAnimated(Release) ||
-        AnimationSampler.IsAnimated(Knee) ||
-        AnimationSampler.IsAnimated(MakeupGain);
+        AnimationSampler.IsAnimated(Threshold)
+        || AnimationSampler.IsAnimated(Ratio)
+        || AnimationSampler.IsAnimated(Attack)
+        || AnimationSampler.IsAnimated(Release)
+        || AnimationSampler.IsAnimated(Knee)
+        || AnimationSampler.IsAnimated(MakeupGain);
 
     protected override AudioBuffer ProcessStatic(AudioBuffer input, AudioProcessContext context)
     {
@@ -49,7 +48,8 @@ public sealed class CompressorNode : DynamicsNode
                 this,
                 ComputeCoeff(p.Attack, context.SampleRate),
                 ComputeCoeff(p.Release, context.SampleRate),
-                p);
+                p
+            );
 
             ApplyLinkedGain(input, output, 0, input.SampleCount, ref gain);
 
@@ -105,7 +105,12 @@ public sealed class CompressorNode : DynamicsNode
 
                 var chunkRange = context.GetChunkRange(processed, chunkSize);
 
-                context.AnimationSampler.SampleBuffer(Threshold, chunkRange, context.SampleRate, thresholds[..chunkSize]);
+                context.AnimationSampler.SampleBuffer(
+                    Threshold,
+                    chunkRange,
+                    context.SampleRate,
+                    thresholds[..chunkSize]
+                );
                 context.AnimationSampler.SampleBuffer(Ratio, chunkRange, context.SampleRate, ratios[..chunkSize]);
                 context.AnimationSampler.SampleBuffer(Attack, chunkRange, context.SampleRate, attacks[..chunkSize]);
                 context.AnimationSampler.SampleBuffer(Release, chunkRange, context.SampleRate, releases[..chunkSize]);
@@ -132,18 +137,36 @@ public sealed class CompressorNode : DynamicsNode
     {
         return new EffectiveParameters
         {
-            Threshold = Sanitize(Threshold.Value, DefaultThresholdDb, MinThresholdDb, MaxThresholdDb, nameof(Threshold)),
+            Threshold = Sanitize(
+                Threshold.Value,
+                DefaultThresholdDb,
+                MinThresholdDb,
+                MaxThresholdDb,
+                nameof(Threshold)
+            ),
             Ratio = Sanitize(Ratio.Value, DefaultRatio, MinRatio, MaxRatio, nameof(Ratio)),
             Attack = Sanitize(Attack.Value, DefaultAttackMs, MinAttackMs, MaxAttackMs, nameof(Attack)),
             Release = Sanitize(Release.Value, DefaultReleaseMs, MinReleaseMs, MaxReleaseMs, nameof(Release)),
             Knee = Sanitize(Knee.Value, DefaultKneeDb, MinKneeDb, MaxKneeDb, nameof(Knee)),
-            MakeupGain = Sanitize(MakeupGain.Value, DefaultMakeupGainDb, MinMakeupGainDb, MaxMakeupGainDb, nameof(MakeupGain)),
+            MakeupGain = Sanitize(
+                MakeupGain.Value,
+                DefaultMakeupGainDb,
+                MinMakeupGainDb,
+                MaxMakeupGainDb,
+                nameof(MakeupGain)
+            ),
         };
     }
 
     private EffectiveParameters SanitizeAnimated(
-        float threshold, float ratio, float attack, float release, float knee, float makeup,
-        in EffectiveParameters fallback)
+        float threshold,
+        float ratio,
+        float attack,
+        float release,
+        float knee,
+        float makeup,
+        in EffectiveParameters fallback
+    )
     {
         return new EffectiveParameters
         {
@@ -175,7 +198,11 @@ public sealed class CompressorNode : DynamicsNode
     }
 
     private readonly struct StaticGain(
-        CompressorNode node, float attackCoeff, float releaseCoeff, EffectiveParameters p) : ILinkedGain
+        CompressorNode node,
+        float attackCoeff,
+        float releaseCoeff,
+        EffectiveParameters p
+    ) : ILinkedGain
     {
         public float Next(int index, float peak) => node.NextGain(peak, attackCoeff, releaseCoeff, p);
     }
@@ -201,7 +228,14 @@ public sealed class CompressorNode : DynamicsNode
         {
             int i = index - ChunkStart;
             EffectiveParameters p = Node.SanitizeAnimated(
-                Thresholds[i], Ratios[i], Attacks[i], Releases[i], Knees[i], Makeups[i], Fallback);
+                Thresholds[i],
+                Ratios[i],
+                Attacks[i],
+                Releases[i],
+                Knees[i],
+                Makeups[i],
+                Fallback
+            );
 
             if (p.Attack != LastAttackMs)
             {

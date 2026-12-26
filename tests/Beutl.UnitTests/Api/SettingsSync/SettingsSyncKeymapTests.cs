@@ -20,7 +20,9 @@ public sealed class SettingsSyncKeymapTests
     public void Replacing_the_cloud_replaces_this_platforms_shortcuts_and_keeps_the_others()
     {
         var manager = new ContextCommandManager(
-            new ContextCommandSettingsStore([], persist: false), new Beutl.Services.NotificationService());
+            new ContextCommandSettingsStore([], persist: false),
+            new Beutl.Services.NotificationService()
+        );
         using var document = new SettingsSyncKeymapDocument(manager, OSPlatform.Windows.ToString());
         string cloudOnly = $"{OSPlatform.Windows}/other.command";
         var cloud = new JsonObject
@@ -39,13 +41,20 @@ public sealed class SettingsSyncKeymapTests
             [s_linuxKey] = new JsonArray("Ctrl+L"),
         };
 
-        JsonObject entries = document.Merge(cloud, local, [],
-            new SettingsSyncMergeContext("here", SettingsSyncEnableChoice.ReplaceCloud))["entries"]!.AsObject();
+        JsonObject entries = document.Merge(
+            cloud,
+            local,
+            [],
+            new SettingsSyncMergeContext("here", SettingsSyncEnableChoice.ReplaceCloud)
+        )["entries"]!.AsObject();
 
         Assert.Multiple(() =>
         {
             // This platform's are this environment's; the other platforms' stay, with what the cloud lacked added.
-            Assert.That(entries.Select(pair => pair.Key), Is.EquivalentTo(new[] { s_windowsKey, s_macKey, s_linuxKey }));
+            Assert.That(
+                entries.Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { s_windowsKey, s_macKey, s_linuxKey })
+            );
             Assert.That(SettingsSyncTestCommands.Gestures(entries[s_windowsKey]), Is.EqualTo(new[] { "Ctrl+J" }));
             Assert.That(SettingsSyncTestCommands.Gestures(entries[s_macKey]), Is.EqualTo(new[] { "Ctrl+M" }));
             Assert.That(SettingsSyncTestCommands.Gestures(entries[s_linuxKey]), Is.EqualTo(new[] { "Ctrl+L" }));
@@ -56,12 +65,18 @@ public sealed class SettingsSyncKeymapTests
     public void Overrides_are_keyed_by_the_platform_as_OSPlatform_spells_it()
     {
         // An older file spells the platform in another case, and stores one gesture without an array.
-        var store = new ContextCommandSettingsStore(new JsonObject
-        {
-            ["windows"] = new JsonObject { [SettingsSyncTestCommands.CommandId] = "Ctrl+J" },
-            [OSPlatform.Linux.ToString()] = new JsonObject { [SettingsSyncTestCommands.CommandId] = new JsonArray("Ctrl+L", null) },
-            ["FREEBSD"] = new JsonObject { [SettingsSyncTestCommands.CommandId] = new JsonArray("Ctrl+F") },
-        }, persist: false);
+        var store = new ContextCommandSettingsStore(
+            new JsonObject
+            {
+                ["windows"] = new JsonObject { [SettingsSyncTestCommands.CommandId] = "Ctrl+J" },
+                [OSPlatform.Linux.ToString()] = new JsonObject
+                {
+                    [SettingsSyncTestCommands.CommandId] = new JsonArray("Ctrl+L", null),
+                },
+                ["FREEBSD"] = new JsonObject { [SettingsSyncTestCommands.CommandId] = new JsonArray("Ctrl+F") },
+            },
+            persist: false
+        );
 
         Dictionary<string, JsonArray> overrides = store.GetSyncedOverrides();
 
@@ -76,11 +91,14 @@ public sealed class SettingsSyncKeymapTests
     [Test]
     public void Replacing_the_overrides_keeps_the_platforms_sync_does_not_carry_and_records_nothing()
     {
-        var store = new ContextCommandSettingsStore(new JsonObject
-        {
-            ["Windows"] = new JsonObject { ["other.command"] = new JsonArray("Ctrl+O") },
-            ["FREEBSD"] = new JsonObject { [SettingsSyncTestCommands.CommandId] = new JsonArray("Ctrl+F") },
-        }, persist: false);
+        var store = new ContextCommandSettingsStore(
+            new JsonObject
+            {
+                ["Windows"] = new JsonObject { ["other.command"] = new JsonArray("Ctrl+O") },
+                ["FREEBSD"] = new JsonObject { [SettingsSyncTestCommands.CommandId] = new JsonArray("Ctrl+F") },
+            },
+            persist: false
+        );
         int edits = 0;
         store.OverridesChanged += (_, _) => edits++;
 
@@ -89,8 +107,10 @@ public sealed class SettingsSyncKeymapTests
         Assert.Multiple(() =>
         {
             Assert.That(store.GetSyncedOverrides().Keys, Is.EqualTo(new[] { s_linuxKey }));
-            Assert.That(store.Restore(SettingsSyncTestCommands.CommandId).Select(saved => saved.Platform),
-                Is.EqualTo(new[] { OSPlatform.Linux }));
+            Assert.That(
+                store.Restore(SettingsSyncTestCommands.CommandId).Select(saved => saved.Platform),
+                Is.EqualTo(new[] { OSPlatform.Linux })
+            );
             Assert.That(edits, Is.Zero);
         });
 
@@ -108,7 +128,9 @@ public sealed class SettingsSyncKeymapTests
         int changes = 0;
         manager.GesturesChanged += (_, _) => changes++;
 
-        store.ReplaceSyncedOverrides(new Dictionary<string, JsonArray> { [s_windowsKey] = new JsonArray("Ctrl+J", "Ctrl+M") });
+        store.ReplaceSyncedOverrides(
+            new Dictionary<string, JsonArray> { [s_windowsKey] = new JsonArray("Ctrl+J", "Ctrl+M") }
+        );
         manager.ReapplySavedGestures();
         KeyGesture?[] replaced = Windows(entry);
 
@@ -126,6 +148,10 @@ public sealed class SettingsSyncKeymapTests
         });
     }
 
-    private static KeyGesture?[] Windows(ContextCommandEntry entry)
-        => [.. entry.KeyGestures.Where(gesture => gesture.Platform == OSPlatform.Windows).Select(gesture => gesture.KeyGesture)];
+    private static KeyGesture?[] Windows(ContextCommandEntry entry) =>
+        [
+            .. entry
+                .KeyGestures.Where(gesture => gesture.Platform == OSPlatform.Windows)
+                .Select(gesture => gesture.KeyGesture),
+        ];
 }

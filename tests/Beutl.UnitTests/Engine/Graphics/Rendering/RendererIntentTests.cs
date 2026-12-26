@@ -19,8 +19,11 @@ public sealed class RendererIntentTests
 
             renderer.Render(CreateFrame(new(8, 8)));
 
-            Assert.That(renderer.FrameRequestIntent, Is.EqualTo(intent),
-                "The frame renderer issues every request, so it must carry the renderer's intent.");
+            Assert.That(
+                renderer.FrameRequestIntent,
+                Is.EqualTo(intent),
+                "The frame renderer issues every request, so it must carry the renderer's intent."
+            );
         });
     }
 
@@ -35,8 +38,11 @@ public sealed class RendererIntentTests
             renderer.ClearAllCaches();
             renderer.Render(CreateFrame(new(8, 8)));
 
-            Assert.That(renderer.FrameRequestIntent, Is.EqualTo(RenderIntent.Delivery),
-                "Rebuilding the frame renderer for new cache options must not reset its intent to the default.");
+            Assert.That(
+                renderer.FrameRequestIntent,
+                Is.EqualTo(RenderIntent.Delivery),
+                "Rebuilding the frame renderer for new cache options must not reset its intent to the default."
+            );
         });
     }
 
@@ -62,8 +68,9 @@ public sealed class RendererIntentTests
     [Test]
     public void UndefinedIntent_IsRejectedBeforeAnySurfaceIsCreated()
     {
-        ArgumentOutOfRangeException? failure = Assert.Throws<ArgumentOutOfRangeException>(
-            () => new Renderer(8, 8, (RenderIntent)12345));
+        ArgumentOutOfRangeException? failure = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Renderer(8, 8, (RenderIntent)12345)
+        );
 
         Assert.That(failure!.ParamName, Is.EqualTo("intent"));
     }
@@ -73,13 +80,9 @@ public sealed class RendererIntentTests
     {
         var surface = new CpuRenderTarget(8, 8);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Renderer(
-            width: 8,
-            height: 8,
-            (RenderIntent)12345,
-            renderScale: 1,
-            maxWorkingScale: 1,
-            surface: surface));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Renderer(width: 8, height: 8, (RenderIntent)12345, renderScale: 1, maxWorkingScale: 1, surface: surface)
+        );
 
         Assert.That(surface.IsDisposed, Is.True);
     }

@@ -11,6 +11,7 @@ internal sealed partial class ElementTimeLine : Control
 {
     private const double TrackHeight = 3;
     private const double KeyRadius = 4.5;
+
     // How far from a diamond a press still goes to it.
     private const double KeyReach = 5;
 
@@ -19,8 +20,16 @@ internal sealed partial class ElementTimeLine : Control
     static ElementTimeLine()
     {
         AffectsRender<ElementTimeLine>(
-            TimesProperty, PointedTimesProperty, LengthProperty, PositionProperty, TrackBrushProperty, MovementBrushProperty,
-            RestBrushProperty, PlayheadBrushProperty, IsPointerOverProperty);
+            TimesProperty,
+            PointedTimesProperty,
+            LengthProperty,
+            PositionProperty,
+            TrackBrushProperty,
+            MovementBrushProperty,
+            RestBrushProperty,
+            PlayheadBrushProperty,
+            IsPointerOverProperty
+        );
         FocusableProperty.OverrideDefaultValue<ElementTimeLine>(true);
     }
 
@@ -86,14 +95,19 @@ internal sealed partial class ElementTimeLine : Control
         void FillBar(IBrush? brush, double from, double to)
         {
             if (brush is not null && to > from)
-                context.FillRectangle(brush, new Rect(from, middle - height / 2, to - from, height), (float)(height / 2));
+                context.FillRectangle(
+                    brush,
+                    new Rect(from, middle - height / 2, to - from, height),
+                    (float)(height / 2)
+                );
         }
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
 
         double x = e.GetPosition(this).X;
         e.Pointer.Capture(this);
@@ -106,7 +120,8 @@ internal sealed partial class ElementTimeLine : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (!_isScrubbing) return;
+        if (!_isScrubbing)
+            return;
 
         SeekRequested?.Invoke(this, ToTime(e.GetPosition(this).X));
         e.Handled = true;
@@ -128,7 +143,8 @@ internal sealed partial class ElementTimeLine : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (Position is not { } position || Times is not { } times) return;
+        if (Position is not { } position || Times is not { } times)
+            return;
 
         MediaTime? next = e.Key switch
         {
@@ -145,7 +161,8 @@ internal sealed partial class ElementTimeLine : Control
 
     private static void DrawKey(DrawingContext context, IBrush? brush, double x, double y)
     {
-        if (brush is null) return;
+        if (brush is null)
+            return;
 
         var diamond = new StreamGeometry();
         using (StreamGeometryContext figure = diamond.Open())
@@ -162,21 +179,23 @@ internal sealed partial class ElementTimeLine : Control
 
     private void EndScrub()
     {
-        if (!_isScrubbing) return;
+        if (!_isScrubbing)
+            return;
         _isScrubbing = false;
         InvalidateVisual();
     }
 
-    private double ToX(MediaTime time)
-        => Length > MediaTime.Zero ? Math.Clamp(time.ToSeconds() / Length.ToSeconds(), 0, 1) * Bounds.Width : 0;
+    private double ToX(MediaTime time) =>
+        Length > MediaTime.Zero ? Math.Clamp(time.ToSeconds() / Length.ToSeconds(), 0, 1) * Bounds.Width : 0;
 
-    private MediaTime ToTime(double x)
-        => Bounds.Width > 0
+    private MediaTime ToTime(double x) =>
+        Bounds.Width > 0
             ? MediaTime.FromSeconds(Math.Clamp(x / Bounds.Width, 0, 1) * Length.ToSeconds())
             : MediaTime.Zero;
 
-    private MediaTime? FindKey(double x)
-        => (Times ?? []).Cast<MediaTime?>()
+    private MediaTime? FindKey(double x) =>
+        (Times ?? [])
+            .Cast<MediaTime?>()
             .Where(time => Math.Abs(ToX(time!.Value) - x) <= KeyReach)
             .MinBy(time => Math.Abs(ToX(time!.Value) - x));
 }

@@ -10,8 +10,13 @@ internal readonly record struct CutFrameScore(MediaTime Time, double Score)
 
 internal static class CutDetector
 {
-    internal static IReadOnlyList<CutFrameScore> DetectScored(IReadOnlyList<CutFrameScore> frames, TimeRange clipRange,
-        Rational frameRate, double threshold, MediaTime minimumInterval)
+    internal static IReadOnlyList<CutFrameScore> DetectScored(
+        IReadOnlyList<CutFrameScore> frames,
+        TimeRange clipRange,
+        Rational frameRate,
+        double threshold,
+        MediaTime minimumInterval
+    )
     {
         if (frames.Count == 0 || !double.IsFinite(threshold) || minimumInterval <= MediaTime.Zero)
             return [];
@@ -26,15 +31,20 @@ internal static class CutDetector
         // not a second cut. This also lets a low threshold produce one cut per shot change.
         // Accepted times stay sorted: only the nearest on each side can be too close, and an equal one is.
         var accepted = new List<CutFrameScore>();
-        foreach (CutFrameScore frame in frames
-                     .Where(frame => frame.Time >= first && frame.Time <= last && frame.Score >= threshold)
-                     .OrderByDescending(frame => frame.Score))
+        foreach (
+            CutFrameScore frame in frames
+                .Where(frame => frame.Time >= first && frame.Time <= last && frame.Score >= threshold)
+                .OrderByDescending(frame => frame.Score)
+        )
         {
             int index = accepted.BinarySearch(frame, TimeComparer.Instance);
-            if (index >= 0) continue;
+            if (index >= 0)
+                continue;
             index = ~index;
-            if ((index < accepted.Count && TooClose(accepted[index].Time, frame.Time))
-                || (index > 0 && TooClose(accepted[index - 1].Time, frame.Time)))
+            if (
+                (index < accepted.Count && TooClose(accepted[index].Time, frame.Time))
+                || (index > 0 && TooClose(accepted[index - 1].Time, frame.Time))
+            )
             {
                 continue;
             }
@@ -55,7 +65,8 @@ internal static class CutDetector
         foreach (CutFrameScore frame in accepted)
         {
             MediaTime time = frame.Time.RoundToFrame(frameRate, MidpointRounding.AwayFromZero);
-            if (time < first || time > last || !added.Add(time)) continue;
+            if (time < first || time > last || !added.Add(time))
+                continue;
             result.Add(frame with { Time = time });
         }
 
@@ -63,11 +74,13 @@ internal static class CutDetector
         return result;
     }
 
-    internal static IReadOnlyList<MediaTime> Detect(IReadOnlyList<CutFrameScore> frames, TimeRange clipRange,
-        Rational frameRate, double threshold, MediaTime minimumInterval)
-        => DetectScored(frames, clipRange, frameRate, threshold, minimumInterval)
-            .Select(frame => frame.Time)
-            .ToArray();
+    internal static IReadOnlyList<MediaTime> Detect(
+        IReadOnlyList<CutFrameScore> frames,
+        TimeRange clipRange,
+        Rational frameRate,
+        double threshold,
+        MediaTime minimumInterval
+    ) => DetectScored(frames, clipRange, frameRate, threshold, minimumInterval).Select(frame => frame.Time).ToArray();
 
     private sealed class TimeComparer : IComparer<CutFrameScore>
     {

@@ -67,7 +67,10 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         ArgumentNullException.ThrowIfNull(request);
         if (!File.Exists(Path.Combine(request.Folder, request.EntryFile)))
         {
-            throw new HtmlPageException($"The HTML file '{request.EntryFile}' was not found.", HtmlPageFailure.PageMissing);
+            throw new HtmlPageException(
+                $"The HTML file '{request.EntryFile}' was not found.",
+                HtmlPageFailure.PageMissing
+            );
         }
 
         var options = new HtmlPageOptions
@@ -89,7 +92,9 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 // Avoid a ThreadPool hop when the caller has no SynchronizationContext.
                 HtmlPage page = SynchronizationContext.Current is null
                     ? _client.OpenPageAsync(options, cancellationToken).GetAwaiter().GetResult()
-                    : Task.Run(() => _client.OpenPageAsync(options, cancellationToken), cancellationToken).GetAwaiter().GetResult();
+                    : Task.Run(() => _client.OpenPageAsync(options, cancellationToken), cancellationToken)
+                        .GetAwaiter()
+                        .GetResult();
                 return new CefHtmlPage(page, texturesWanted: UseSharedTextures);
             }
             catch (HtmlRuntimeMissingException ex)
@@ -108,7 +113,8 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                     throw new HtmlPageException(
                         result.Failure ?? ex.Message,
                         result.Installing ? HtmlPageFailure.RendererInstalling : HtmlPageFailure.RendererMissing,
-                        ex);
+                        ex
+                    );
                 }
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
@@ -116,7 +122,10 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 // Not the caller's: the worker missed its start-up deadline, or was shut down while the page waited for it. A page
                 // that fails to open is reported and not asked for again at once, which a cancellation is not.
                 throw new HtmlPageException(
-                    "The HTML renderer did not start in time, or was shut down while the page waited for it.", HtmlPageFailure.Failed, ex);
+                    "The HTML renderer did not start in time, or was shut down while the page waited for it.",
+                    HtmlPageFailure.Failed,
+                    ex
+                );
             }
             catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
             {
@@ -132,7 +141,10 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         // The worker serves a page from an address of its own, https://hc-<id>.invalid/, new for every tab that the page is open in, and the
         // browser writes it into the stack of an error. It means nothing to whoever reads the warning, and the same complaint of the same
         // page would read differently by tab, so it is taken off and the page's own paths are what is left.
-        private static readonly Regex s_pageOrigin = new(@"https://hc-[^/\s)]+\.invalid/?", RegexOptions.CultureInvariant);
+        private static readonly Regex s_pageOrigin = new(
+            @"https://hc-[^/\s)]+\.invalid/?",
+            RegexOptions.CultureInvariant
+        );
 
         private readonly HtmlPage _page;
         private readonly HashSet<string> _reported = [];
@@ -158,16 +170,30 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
         public double? Duration => _page.Duration;
 
-        public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
-            => RenderFrame(seconds, variablesJson, clipId: null, cancellationToken);
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+            RenderFrame(seconds, variablesJson, clipId: null, cancellationToken);
 
-        public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-            => RenderFrame(requirePixels => RenderPageDirect(seconds, variablesJson, clipId, requirePixels, cancellationToken));
+        public HtmlFrame RenderFrame(
+            double seconds,
+            string? variablesJson,
+            string? clipId,
+            CancellationToken cancellationToken
+        ) =>
+            RenderFrame(requirePixels =>
+                RenderPageDirect(seconds, variablesJson, clipId, requirePixels, cancellationToken)
+            );
 
-        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+        public HtmlFrame RenderFrame(
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet clips,
+            CancellationToken cancellationToken
+        )
         {
             ArgumentNullException.ThrowIfNull(clips);
-            return RenderFrame(requirePixels => RenderPageDirect(seconds, variablesJson, clips, requirePixels, cancellationToken));
+            return RenderFrame(requirePixels =>
+                RenderPageDirect(seconds, variablesJson, clips, requirePixels, cancellationToken)
+            );
         }
 
         public bool SupportsBackdrop => true;
@@ -175,7 +201,12 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         public bool SupportsReuse => true;
 
         public HtmlFrame? RenderFrameIfChanged(
-            double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet? clips,
+            HtmlFrame previous,
+            CancellationToken cancellationToken
+        )
         {
             ArgumentNullException.ThrowIfNull(previous);
             long since = _stamps.TryGetValue(previous, out StampBox? known) ? known.Value : 0;
@@ -185,33 +216,63 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             {
                 long compared = asked ? 0 : since;
                 asked = true;
-                return Draw(() => _page.RenderDirectAsync(seconds, variablesJson, clips, requirePixels, compared, cancellationToken), cancellationToken);
+                return Draw(
+                    () =>
+                        _page.RenderDirectAsync(
+                            seconds,
+                            variablesJson,
+                            clips,
+                            requirePixels,
+                            compared,
+                            cancellationToken
+                        ),
+                    cancellationToken
+                );
             });
         }
 
-        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
+        public HtmlFrame RenderFrame(
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet clips,
+            Bitmap backdrop,
+            CancellationToken cancellationToken
+        )
         {
             ArgumentNullException.ThrowIfNull(clips);
             ArgumentNullException.ThrowIfNull(backdrop);
             // The picture is the frame's own format; anything else is brought to it.
-            using Bitmap? converted = backdrop.ColorType == BitmapColorType.Bgra8888
-                                      && backdrop.AlphaType == BitmapAlphaType.Premul
-                                      && backdrop.ColorSpace == BitmapColorSpace.Srgb
-                ? null
-                : backdrop.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            using Bitmap? converted =
+                backdrop.ColorType == BitmapColorType.Bgra8888
+                && backdrop.AlphaType == BitmapAlphaType.Premul
+                && backdrop.ColorSpace == BitmapColorSpace.Srgb
+                    ? null
+                    : backdrop.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
             Bitmap source = converted ?? backdrop;
             // The frame is drawn back over the picture it was made from, once and at once, so it is read into memory: a texture of the GPU
             // would have to outlive a draw that the renderer has not submitted when this returns.
             HtmlPage.DirectRenderResult rendered = Draw(
-                () => _page.RenderOverDirectAsync(seconds, variablesJson, clips, source, requirePixels: true, cancellationToken),
-                cancellationToken);
+                () =>
+                    _page.RenderOverDirectAsync(
+                        seconds,
+                        variablesJson,
+                        clips,
+                        source,
+                        requirePixels: true,
+                        cancellationToken
+                    ),
+                cancellationToken
+            );
             IReadOnlyList<string> warnings = Said(rendered.Warnings);
             return HtmlFrame.FromBitmap(rendered.Bitmap!, warnings);
         }
 
-        private HtmlFrame RenderFrame(Func<bool, HtmlPage.DirectRenderResult?> render)
-            => RenderFrameOrUnchanged(render)
-               ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
+        private HtmlFrame RenderFrame(Func<bool, HtmlPage.DirectRenderResult?> render) =>
+            RenderFrameOrUnchanged(render)
+            ?? throw new HtmlPageException(
+                "The page said that nothing had changed, and was not asked.",
+                HtmlPageFailure.Failed
+            );
 
         // Null where the page says that it is as it was at the frame that the render was asked to compare with.
         private HtmlFrame? RenderFrameOrUnchanged(Func<bool, HtmlPage.DirectRenderResult?> render)
@@ -243,7 +304,9 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
                 // This process cannot open the texture, so the page is asked for pixels, from now on as well.
                 _textures = false;
-                s_logger.LogWarning("The renderer could not open a texture of an HTML page; the page's frames are read into memory instead");
+                s_logger.LogWarning(
+                    "The renderer could not open a texture of an HTML page; the page's frames are read into memory instead"
+                );
             }
 
             if (render(true) is not { } pixels)
@@ -272,40 +335,91 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             public long Value { get; } = value;
         }
 
-        public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
-            => Render(seconds, variablesJson, clipId: null, cancellationToken);
+        public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+            Render(seconds, variablesJson, clipId: null, cancellationToken);
 
         public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
         {
-            HtmlPage.DirectRenderResult rendered = RenderPageDirect(seconds, variablesJson, clipId, requirePixels: true, cancellationToken)
-                ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
+            HtmlPage.DirectRenderResult rendered = RenderPageDirect(
+                seconds,
+                variablesJson,
+                clipId,
+                requirePixels: true,
+                cancellationToken
+            )
+                ?? throw new HtmlPageException(
+                    "The page said that nothing had changed, and was not asked.",
+                    HtmlPageFailure.Failed
+                );
             Said(rendered.Warnings);
             return rendered.Bitmap!;
         }
 
-        public Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+        public Bitmap Render(
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet clips,
+            CancellationToken cancellationToken
+        )
         {
             ArgumentNullException.ThrowIfNull(clips);
-            HtmlPage.DirectRenderResult rendered = RenderPageDirect(seconds, variablesJson, clips, requirePixels: true, cancellationToken)
-                ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
+            HtmlPage.DirectRenderResult rendered = RenderPageDirect(
+                seconds,
+                variablesJson,
+                clips,
+                requirePixels: true,
+                cancellationToken
+            )
+                ?? throw new HtmlPageException(
+                    "The page said that nothing had changed, and was not asked.",
+                    HtmlPageFailure.Failed
+                );
             Said(rendered.Warnings);
             return rendered.Bitmap!;
         }
 
-        public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
-            => Draw(() => _page.QueryPaintOrderAsync(seconds, variablesJson, cancellationToken), cancellationToken);
+        public IReadOnlyDictionary<string, int>? GetPaintOrder(
+            double seconds,
+            string? variablesJson,
+            CancellationToken cancellationToken
+        ) => Draw(() => _page.QueryPaintOrderAsync(seconds, variablesJson, cancellationToken), cancellationToken);
 
         public IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
-            double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
-            => Draw(() => _page.QueryClipsAsync(seconds, variablesJson, includeStyles, cancellationToken), cancellationToken);
+            double seconds,
+            string? variablesJson,
+            bool includeStyles,
+            CancellationToken cancellationToken
+        ) =>
+            Draw(
+                () => _page.QueryClipsAsync(seconds, variablesJson, includeStyles, cancellationToken),
+                cancellationToken
+            );
 
         private HtmlPage.DirectRenderResult? RenderPageDirect(
-            double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken cancellationToken)
-            => Draw(() => _page.RenderDirectAsync(seconds, variablesJson, clipId, requirePixels, since: 0, cancellationToken), cancellationToken);
+            double seconds,
+            string? variablesJson,
+            string? clipId,
+            bool requirePixels,
+            CancellationToken cancellationToken
+        ) =>
+            Draw(
+                () =>
+                    _page.RenderDirectAsync(seconds, variablesJson, clipId, requirePixels, since: 0, cancellationToken),
+                cancellationToken
+            );
 
         private HtmlPage.DirectRenderResult? RenderPageDirect(
-            double seconds, string? variablesJson, HtmlClipSet clips, bool requirePixels, CancellationToken cancellationToken)
-            => Draw(() => _page.RenderDirectAsync(seconds, variablesJson, clips, requirePixels, since: 0, cancellationToken), cancellationToken);
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet clips,
+            bool requirePixels,
+            CancellationToken cancellationToken
+        ) =>
+            Draw(
+                () =>
+                    _page.RenderDirectAsync(seconds, variablesJson, clips, requirePixels, since: 0, cancellationToken),
+                cancellationToken
+            );
 
         // When there is no SynchronizationContext on this thread, await directly to avoid a ThreadPool hop per frame.
         private static T Draw<T>(Func<Task<T>> ask, CancellationToken cancellationToken)
@@ -323,11 +437,16 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         }
 
         public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
-            double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+            double seconds,
+            string? variablesJson,
+            IReadOnlyList<string> clipIds,
+            CancellationToken cancellationToken
+        )
         {
             HtmlMeasureClipsResponse response = Draw(
                 () => _page.MeasureClipsAsync(seconds, variablesJson, clipIds, cancellationToken),
-                cancellationToken);
+                cancellationToken
+            );
 
             Said(response.Warnings);
             return
@@ -345,7 +464,8 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                     clip.Opacity,
                     clip.NaturalWidth,
                     clip.NaturalHeight,
-                    clip.Unsupported)),
+                    clip.Unsupported
+                )),
             ];
         }
 

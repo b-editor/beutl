@@ -12,8 +12,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.LumaKey), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class LumaKey : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform float lower;
         uniform float upper;
         uniform float softness;
@@ -39,8 +38,7 @@ public sealed partial class LumaKey : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
 
     public LumaKey()
     {
@@ -66,9 +64,7 @@ public sealed partial class LumaKey : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.Shader(ShaderDescription.CurrentPixel(
-                s_shaderSource,
-                bindings =>
+            context.Shader(ShaderDescription.CurrentPixel(s_shaderSource, bindings =>
                 {
                     bindings.Uniform("lower", Lower / 100f);
                     bindings.Uniform("upper", Upper / 100f);

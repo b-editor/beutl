@@ -25,7 +25,8 @@ public sealed class HistoryToolsTests
 
         ToolResult<ApplyEditResponse> apply = edits.ApplyEdit(
             patch: StartPatch(element, MediaTime.FromSeconds(7)),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.That(scene.Children.Single().Start.Value, Is.EqualTo(MediaTime.FromSeconds(7)));
 
@@ -59,7 +60,8 @@ public sealed class HistoryToolsTests
         {
             ToolResult<ApplyEditResponse> apply = edits.ApplyEdit(
                 patch: StartPatch(element, MediaTime.FromSeconds(seconds)),
-                schemaVersion: SchemaVersion.Current);
+                schemaVersion: SchemaVersion.Current
+            );
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         }
 
@@ -172,18 +174,18 @@ public sealed class HistoryToolsTests
         var edits = new EditTools(manager);
         var history = new HistoryTools(manager);
 
-        edits.ApplyEdit(
-            patch: StartPatch(element, MediaTime.FromSeconds(4)),
-            schemaVersion: SchemaVersion.Current);
+        edits.ApplyEdit(patch: StartPatch(element, MediaTime.FromSeconds(4)), schemaVersion: SchemaVersion.Current);
         if (redo)
         {
             await history.Undo();
         }
 
         int dispatchesBeforeMove = session.InvokeCount;
-        session.AfterNextInvoke = () => session.History.ExecuteInTransaction(
-            () => element.Length.Value = MediaTime.FromSeconds(3),
-            "Human edit after history move");
+        session.AfterNextInvoke = () =>
+            session.History.ExecuteInTransaction(
+                () => element.Length.Value = MediaTime.FromSeconds(3),
+                "Human edit after history move"
+            );
 
         ToolResult<HistoryStateResponse> move = redo ? await history.Redo() : await history.Undo();
 
@@ -216,7 +218,8 @@ public sealed class HistoryToolsTests
         var history = new HistoryTools(manager);
         recording.History.ExecuteInTransaction(
             () => element.Start.Value = MediaTime.FromSeconds(7),
-            "edit before live undo");
+            "edit before live undo"
+        );
         binding.IsPlaying = true;
 
         ToolResult<HistoryStateResponse> undo = await history.Undo();
@@ -239,7 +242,10 @@ public sealed class HistoryToolsTests
         using RecordingPipeline recording = RecordingPipeline.Create(scene);
         var binding = new PlaybackSensitiveLiveBinding(scene, recording.History);
         var history = new HistoryTools(CreateLiveManager(binding));
-        recording.History.ExecuteInTransaction(() => element.Start.Value = MediaTime.FromSeconds(7), "edit before the gesture");
+        recording.History.ExecuteInTransaction(
+            () => element.Start.Value = MediaTime.FromSeconds(7),
+            "edit before the gesture"
+        );
         using EditSession gesture = recording.History.BeginEdit("Drag");
 
         ToolResult<HistoryStateResponse> undo = await history.Undo();
@@ -283,15 +289,21 @@ public sealed class HistoryToolsTests
         var binding = new PlaybackSensitiveLiveBinding(scene, recording.History)
         {
             IsPlaying = true,
-            PlaybackDrain = drain.Task
+            PlaybackDrain = drain.Task,
         };
         var configuration = new GlobalConfiguration();
-        var timeline = new TimelineEditTools(CreateLiveManager(binding), configuration, new DecoderRegistry(configuration.ExtensionConfig));
+        var timeline = new TimelineEditTools(
+            CreateLiveManager(binding),
+            configuration,
+            new DecoderRegistry(configuration.ExtensionConfig)
+        );
         element.Start.Value = MediaTime.FromSeconds(1.25);
         bool flushed = false;
         using IDisposable subscription = recording.History.BeforeMutation.Subscribe(_ => flushed = true);
 
-        Task<ToolResult<TimelineEditResponse>> split = timeline.SplitElements([element.Id.Value.ToString()], 2).AsTask();
+        Task<ToolResult<TimelineEditResponse>> split = timeline
+            .SplitElements([element.Id.Value.ToString()], 2)
+            .AsTask();
         bool completedBeforeDrain = split.IsCompleted;
         bool flushedBeforeDrain = flushed;
         int clipsBeforeDrain = scene.Children.Count;
@@ -308,7 +320,11 @@ public sealed class HistoryToolsTests
             Assert.That(flushed, Is.True);
             Assert.That(result.Value?.Changed, Is.True, result.Error?.Message);
             Assert.That(scene.Children, Has.Count.EqualTo(2));
-            Assert.That(recording.History.UndoCount, Is.EqualTo(2), "Pending work and the split have separate entries.");
+            Assert.That(
+                recording.History.UndoCount,
+                Is.EqualTo(2),
+                "Pending work and the split have separate entries."
+            );
         });
     }
 
@@ -365,7 +381,9 @@ public sealed class HistoryToolsTests
         using (HistoryOriginScope.Enter(agent))
         {
             ToolResult<ApplyEditResponse> edit = edits.ApplyEdit(
-                patch: StartPatch(element, MediaTime.FromSeconds(4)), schemaVersion: SchemaVersion.Current);
+                patch: StartPatch(element, MediaTime.FromSeconds(4)),
+                schemaVersion: SchemaVersion.Current
+            );
             Assert.That(edit.IsSuccess, Is.True, edit.Error?.Message);
         }
 
@@ -392,9 +410,16 @@ public sealed class HistoryToolsTests
             Assert.That(value.Entries[1].Name, Is.EqualTo("User length edit"));
             Assert.That(value.Entries[1].Timestamp, Is.Not.Null);
             Assert.That(value.NextUndo?.Origin?.Kind, Is.EqualTo("user"));
-            Assert.That(value.Entries[1].Changes, Is.Null, "includeChanges defaults to false without sinceLastSelfEdit.");
-            Assert.That(value.Entries[0].OperationCount, Is.GreaterThan(0),
-                "Every history entry reports its operation count, even without change details.");
+            Assert.That(
+                value.Entries[1].Changes,
+                Is.Null,
+                "includeChanges defaults to false without sinceLastSelfEdit."
+            );
+            Assert.That(
+                value.Entries[0].OperationCount,
+                Is.GreaterThan(0),
+                "Every history entry reports its operation count, even without change details."
+            );
             Assert.That(value.Entries[1].OperationCount, Is.GreaterThan(0));
         });
     }
@@ -428,7 +453,11 @@ public sealed class HistoryToolsTests
             Assert.That(entry.Changes, Is.Not.Null.And.Not.Empty);
             HistoryChangeSummary change = entry.Changes!.First(item => item.Kind == "property");
             Assert.That(change.TargetName, Is.EqualTo("Title"));
-            Assert.That(change.Property, Is.EqualTo(nameof(Element.Length)), "The scene's Children prefix is not part of the property name.");
+            Assert.That(
+                change.Property,
+                Is.EqualTo(nameof(Element.Length)),
+                "The scene's Children prefix is not part of the property name."
+            );
             Assert.That(change.OldValue, Is.EqualTo("2s"));
             Assert.That(change.NewValue, Is.EqualTo("5s"));
             Assert.That(change.Description, Does.Contain("Element 'Title'").And.Contain("Length"));
@@ -491,8 +520,10 @@ public sealed class HistoryToolsTests
         Assert.Multiple(() =>
         {
             Assert.That(state.IsSuccess, Is.True, state.Error?.Message);
-            Assert.That(state.Value!.Entries!.Select(entry => entry.Origin!.Kind),
-                Is.EqualTo(new[] { "user", "agent_turn", "external_mcp" }));
+            Assert.That(
+                state.Value!.Entries!.Select(entry => entry.Origin!.Kind),
+                Is.EqualTo(new[] { "user", "agent_turn", "external_mcp" })
+            );
             Assert.That(state.Value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(3));
             Assert.That(state.Value.LastSelfEditId, Is.Not.Null);
         });
@@ -500,8 +531,11 @@ public sealed class HistoryToolsTests
         ToolResult<HistoryStateResponse> otherView;
         using (HistoryOriginScope.Enter(threadB))
             otherView = await history.ReadHistory(sinceLastSelfEdit: true);
-        Assert.That(otherView.Value!.Entries!.Select(entry => entry.Origin!.Kind),
-            Is.EqualTo(new[] { "external_mcp" }), "A later thread of the same stack sees only what followed its own edit.");
+        Assert.That(
+            otherView.Value!.Entries!.Select(entry => entry.Origin!.Kind),
+            Is.EqualTo(new[] { "external_mcp" }),
+            "A later thread of the same stack sees only what followed its own edit."
+        );
     }
 
     [Test]
@@ -533,12 +567,18 @@ public sealed class HistoryToolsTests
         {
             Assert.That(state.IsSuccess, Is.True, state.Error?.Message);
             HistoryStateResponse value = state.Value!;
-            Assert.That(value.Entries!.Select(entry => entry.Name), Is.EqualTo(new[] { "User rename" }),
-                "The pre-existing edit from before the caller's last edit is not new work.");
+            Assert.That(
+                value.Entries!.Select(entry => entry.Name),
+                Is.EqualTo(new[] { "User rename" }),
+                "The pre-existing edit from before the caller's last edit is not new work."
+            );
             Assert.That(value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(1));
             Assert.That(value.HasExternalEditsSinceLastSelfEdit, Is.True);
-            Assert.That(value.HasSelfEditInHistory, Is.False,
-                "The branched undo took the caller's edit off the undo stack.");
+            Assert.That(
+                value.HasSelfEditInHistory,
+                Is.False,
+                "The branched undo took the caller's edit off the undo stack."
+            );
             Assert.That(value.LastSelfEditId, Is.Null);
             Assert.That(value.Message, Does.Contain("no longer on the undo stack"));
         });
@@ -549,8 +589,10 @@ public sealed class HistoryToolsTests
     {
         using var source = new FileSessionSource(TestFonts.Manager);
         string projectPath = Path.Combine(TestWorkspace.CreateDirectory(), "origin.bep");
-        using FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2)));
+        using FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2))
+        );
         var history = new HistoryTools(TestSessions.CreateManager(session));
 
         session.Invoke(() => session.Scene.Name.Value = "Renamed");
@@ -573,8 +615,10 @@ public sealed class HistoryToolsTests
     {
         using var source = new FileSessionSource(TestFonts.Manager);
         string projectPath = Path.Combine(TestWorkspace.CreateDirectory(), "origin-client.bep");
-        using FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2)));
+        using FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(projectPath, 640, 360, new Rational(30), TimeSpan.FromSeconds(2))
+        );
         var history = new HistoryTools(TestSessions.CreateManager(session));
         var external = HistoryOrigin.ForExternalMcp("client-7", "Claude Desktop");
 
@@ -604,25 +648,27 @@ public sealed class HistoryToolsTests
         Scene scene = CreateSceneWithElement(out Element element);
         element.Name.Value = "Title";
         var translate = new TranslateTransform { Name = { Value = "Shift" } };
-        element.AddObject(new RectShape
-        {
-            Name = { Value = "Card" },
-            Transform = { Value = translate }
-        });
+        element.AddObject(new RectShape { Name = { Value = "Card" }, Transform = { Value = translate } });
         using RecordingPipeline recording = RecordingPipeline.Create(scene);
 
         translate.X.Value = 12;
         recording.History.Commit("Move the card");
 
         HistoryTransaction transaction = recording.History.GetUndoTransactionsSnapshot().Single();
-        HistoryChangeSummary change = HistoryChangeSummarizer.Summarize(transaction, scene)
-            .Single(item => item.TargetId == translate.Id.Value.ToString("D")
-                            && item.Property?.EndsWith(nameof(TranslateTransform.X), StringComparison.Ordinal) == true);
+        HistoryChangeSummary change = HistoryChangeSummarizer
+            .Summarize(transaction, scene)
+            .Single(item =>
+                item.TargetId == translate.Id.Value.ToString("D")
+                && item.Property?.EndsWith(nameof(TranslateTransform.X), StringComparison.Ordinal) == true
+            );
 
         Assert.Multiple(() =>
         {
-            Assert.That(change.TargetId, Is.EqualTo(translate.Id.Value.ToString("D")),
-                "The edit happened on the transform, not on the element that owns it.");
+            Assert.That(
+                change.TargetId,
+                Is.EqualTo(translate.Id.Value.ToString("D")),
+                "The edit happened on the transform, not on the element that owns it."
+            );
             Assert.That(change.TargetType, Is.EqualTo(nameof(TranslateTransform)));
             Assert.That(change.TargetName, Is.EqualTo("Shift"));
             Assert.That(change.ElementId, Is.EqualTo(element.Id.Value.ToString("D")));
@@ -648,15 +694,23 @@ public sealed class HistoryToolsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(changes.Any(change =>
-                    change.Property?.EndsWith(nameof(RectShape.Transform), StringComparison.Ordinal) == true),
-                Is.True, "The replacement itself is reported.");
+            Assert.That(
+                changes.Any(change =>
+                    change.Property?.EndsWith(nameof(RectShape.Transform), StringComparison.Ordinal) == true
+                ),
+                Is.True,
+                "The replacement itself is reported."
+            );
             HistoryChangeSummary move = changes.Single(change =>
                 change.TargetId == replacement.Id.Value.ToString("D")
-                && change.Property?.EndsWith(nameof(TranslateTransform.X), StringComparison.Ordinal) == true);
+                && change.Property?.EndsWith(nameof(TranslateTransform.X), StringComparison.Ordinal) == true
+            );
             Assert.That(move.OldValue, Is.EqualTo("0"));
-            Assert.That(move.NewValue, Is.EqualTo("12"),
-                "A write inside a genuinely replaced object is part of the same edit, not an equal-copy swap.");
+            Assert.That(
+                move.NewValue,
+                Is.EqualTo("12"),
+                "A write inside a genuinely replaced object is part of the same edit, not an equal-copy swap."
+            );
         });
     }
 
@@ -669,26 +723,29 @@ public sealed class HistoryToolsTests
         {
             Name = { Value = "Added" },
             Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(2) }
+            Length = { Value = MediaTime.FromSeconds(2) },
         };
 
         scene.Children.Add(added);
         recording.History.Commit("Add the element");
-        HistoryChangeSummary add = HistoryChangeSummarizer.Summarize(
-                recording.History.GetUndoTransactionsSnapshot().Single(), scene)
+        HistoryChangeSummary add = HistoryChangeSummarizer
+            .Summarize(recording.History.GetUndoTransactionsSnapshot().Single(), scene)
             .Single(change => change.Kind == "added");
 
         scene.Children.Remove(added);
         recording.History.Commit("Remove the element");
-        HistoryChangeSummary remove = HistoryChangeSummarizer.Summarize(
-                recording.History.GetUndoTransactionsSnapshot()[^1], scene)
+        HistoryChangeSummary remove = HistoryChangeSummarizer
+            .Summarize(recording.History.GetUndoTransactionsSnapshot()[^1], scene)
             .Single(change => change.Kind == "removed");
 
         Assert.Multiple(() =>
         {
             Assert.That(add.Property, Is.EqualTo(nameof(Scene.Children)));
-            Assert.That(add.TargetId, Is.EqualTo(scene.Id.Value.ToString("D")),
-                "The collection belongs to the scene, not to an element.");
+            Assert.That(
+                add.TargetId,
+                Is.EqualTo(scene.Id.Value.ToString("D")),
+                "The collection belongs to the scene, not to an element."
+            );
             Assert.That(add.Items, Has.Some.Contains(added.Id.Value.ToString("D")));
             Assert.That(remove.Items, Has.Some.Contains(added.Id.Value.ToString("D")));
         });
@@ -715,8 +772,11 @@ public sealed class HistoryToolsTests
             edits.ApplyEdit(patch: StartPatch(element, MediaTime.FromSeconds(4)), schemaVersion: SchemaVersion.Current);
 
         HistoryTransaction[] stack = session.History.GetUndoTransactionsSnapshot();
-        Assert.That(stack[0].Id, Is.GreaterThan(stack[1].Id),
-            "Sanity check: the earlier gesture has a higher Id than the later agent transaction.");
+        Assert.That(
+            stack[0].Id,
+            Is.GreaterThan(stack[1].Id),
+            "Sanity check: the earlier gesture has a higher Id than the later agent transaction."
+        );
 
         ToolResult<HistoryStateResponse> afterAgent;
         using (HistoryOriginScope.Enter(agent))
@@ -725,8 +785,11 @@ public sealed class HistoryToolsTests
         Assert.Multiple(() =>
         {
             Assert.That(afterAgent.IsSuccess, Is.True, afterAgent.Error?.Message);
-            Assert.That(afterAgent.Value!.Entries, Is.Empty,
-                "An earlier gesture must not appear as an edit made after the agent's later transaction.");
+            Assert.That(
+                afterAgent.Value!.Entries,
+                Is.Empty,
+                "An earlier gesture must not appear as an edit made after the agent's later transaction."
+            );
             Assert.That(afterAgent.Value.HasExternalEditsSinceLastSelfEdit, Is.False);
             Assert.That(afterAgent.Value.ExternalEditsSinceLastSelfEditCount, Is.Zero);
         });
@@ -744,8 +807,10 @@ public sealed class HistoryToolsTests
         Assert.Multiple(() =>
         {
             Assert.That(afterBranch.IsSuccess, Is.True, afterBranch.Error?.Message);
-            Assert.That(afterBranch.Value!.Entries!.Select(entry => entry.Name),
-                Is.EqualTo(new[] { "Later user replacement" }));
+            Assert.That(
+                afterBranch.Value!.Entries!.Select(entry => entry.Name),
+                Is.EqualTo(new[] { "Later user replacement" })
+            );
             Assert.That(afterBranch.Value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(1));
         });
     }
@@ -777,8 +842,11 @@ public sealed class HistoryToolsTests
         {
             Assert.That(state.IsSuccess, Is.True, state.Error?.Message);
             Assert.That(state.Value!.HasSelfEditInHistory, Is.True);
-            Assert.That(state.Value.Entries!.Select(entry => entry.Name),
-                Is.EqualTo(new[] { "U4 after A3" }), "U2 predated A3 and must not reappear as a new edit.");
+            Assert.That(
+                state.Value.Entries!.Select(entry => entry.Name),
+                Is.EqualTo(new[] { "U4 after A3" }),
+                "U2 predated A3 and must not reappear as a new edit."
+            );
             Assert.That(state.Value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(1));
         });
     }
@@ -810,9 +878,15 @@ public sealed class HistoryToolsTests
             Assert.That(state.Value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(1));
             Assert.That(state.Value.Entries, Has.Count.EqualTo(1));
             Assert.That(state.Value.Entries![0].Origin?.Kind, Is.EqualTo("user"));
-            Assert.That(state.Value.Entries[0].Changes,
-                Has.Some.Matches<HistoryChangeSummary>(change => change?.Property == nameof(Element.Length)));
-            Assert.That(session.History.IsEditing, Is.True, "Reading history must not close the user's open edit session.");
+            Assert.That(
+                state.Value.Entries[0].Changes,
+                Has.Some.Matches<HistoryChangeSummary>(change => change?.Property == nameof(Element.Length))
+            );
+            Assert.That(
+                session.History.IsEditing,
+                Is.True,
+                "Reading history must not close the user's open edit session."
+            );
         });
     }
 
@@ -827,11 +901,13 @@ public sealed class HistoryToolsTests
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Start)] = start.ToTimeSpan().ToString("c")
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Start)] = start.ToTimeSpan().ToString("c"),
+                }
+            ),
         };
     }
 
@@ -843,14 +919,14 @@ public sealed class HistoryToolsTests
         {
             Start = { Value = MediaTime.FromSeconds(1) },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "element.belm"))
+            Uri = new Uri(Path.Combine(dir, "element.belm")),
         };
         scene.Children.Add(element);
         return scene;
     }
 
-    private static AgentSessionManager CreateLiveManager(ILiveSessionBinding binding)
-        => TestSessions.CreateManager(LiveEditingSession.Create(binding, TestFonts.Manager));
+    private static AgentSessionManager CreateLiveManager(ILiveSessionBinding binding) =>
+        TestSessions.CreateManager(LiveEditingSession.Create(binding, TestFonts.Manager));
 
     private sealed class PlaybackSensitiveLiveBinding(Scene scene, HistoryManager history) : ILiveSessionBinding
     {
@@ -887,7 +963,8 @@ public sealed class HistoryToolsTests
             Func<HistoryManager, bool> shouldPause,
             Func<HistoryManager, TResult> operation,
             CancellationToken cancellationToken = default,
-            TimeSpan? sessionWait = null)
+            TimeSpan? sessionWait = null
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             GuardedInvocationCount++;

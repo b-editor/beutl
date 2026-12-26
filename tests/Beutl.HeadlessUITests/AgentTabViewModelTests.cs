@@ -25,10 +25,20 @@ public sealed class AgentTabViewModelTests
     [Test]
     public void ShowsNonAsciiToolInputUnescaped()
     {
-        using var document = System.Text.Json.JsonDocument.Parse("""{"text":"\u3053\u3093\u306b\u3061\u306f\u3000\ud83d\ude00"}""");
+        using var document = System.Text.Json.JsonDocument.Parse(
+            """{"text":"\u3053\u3093\u306b\u3061\u306f\u3000\ud83d\ude00"}"""
+        );
 
-        using var tool = new AgentToolItem(new AgentToolCallStarted(
-            Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "tool", "add_text", Input: document.RootElement));
+        using var tool = new AgentToolItem(
+            new AgentToolCallStarted(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                DateTimeOffset.UtcNow,
+                "tool",
+                "add_text",
+                Input: document.RootElement
+            )
+        );
 
         Assert.That(tool.Input, Is.EqualTo("""{"text":"こんにちは　😀"}"""));
     }
@@ -37,8 +47,9 @@ public sealed class AgentTabViewModelTests
     [Test]
     public void ACodexFileChangeShowsTheEditIcon()
     {
-        using var tool = new AgentToolItem(new AgentToolCallStarted(
-            Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "tool", "Codex file change"));
+        using var tool = new AgentToolItem(
+            new AgentToolCallStarted(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "tool", "Codex file change")
+        );
 
         Assert.That(tool.ToolIcon, Is.EqualTo(FluentIcons.Common.Icon.Edit));
     }
@@ -61,10 +72,32 @@ public sealed class AgentTabViewModelTests
             await continued.Task.WaitAsync(ct);
             workspace.Bridge.Emit(new AgentToolCallUpdated(thread, turn, now, "tool", AgentToolStatus.Running));
             workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "tool", "render_still", "beutl"));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "tool", AgentToolStatus.Completed,
-                [new AgentToolOutput("text", "Rendered")]));
-            workspace.Bridge.Emit(new AgentPlanUpdated(thread, turn, now, [new AgentPlanStep("Inspect the scene", AgentPlanStepStatus.InProgress)]));
-            workspace.Bridge.Emit(new AgentPlanUpdated(thread, turn, now, [new AgentPlanStep("Inspect the scene", AgentPlanStepStatus.Completed)]));
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "tool",
+                    AgentToolStatus.Completed,
+                    [new AgentToolOutput("text", "Rendered")]
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentPlanUpdated(
+                    thread,
+                    turn,
+                    now,
+                    [new AgentPlanStep("Inspect the scene", AgentPlanStepStatus.InProgress)]
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentPlanUpdated(
+                    thread,
+                    turn,
+                    now,
+                    [new AgentPlanStep("Inspect the scene", AgentPlanStepStatus.Completed)]
+                )
+            );
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, now, " **world**", "message"));
             workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "Hello **world**", "message"));
         };
@@ -105,8 +138,15 @@ public sealed class AgentTabViewModelTests
         var given = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         workspace.Bridge.Script = async (request, ct) =>
         {
-            void Plan(params string[] steps) => workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                [.. steps.Select(step => new AgentPlanStep(step, AgentPlanStepStatus.Pending))]));
+            void Plan(params string[] steps) =>
+                workspace.Bridge.Emit(
+                    new AgentPlanUpdated(
+                        request.ThreadId,
+                        request.TurnId,
+                        DateTimeOffset.UtcNow,
+                        [.. steps.Select(step => new AgentPlanStep(step, AgentPlanStepStatus.Pending))]
+                    )
+                );
             Plan();
             Plan("Trim the intro", "Add the title");
             await given.Task.WaitAsync(ct);
@@ -186,13 +226,30 @@ public sealed class AgentTabViewModelTests
             workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, t.AddSeconds(1), "the cut"));
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(3), "Trimmed ", "first"));
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(4), "the intro.", "first"));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, t.AddSeconds(5), "agent", "Agent", Subagent: new("reviewer", "Review")));
-            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(6), "Looks ", "child", "agent"));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    t.AddSeconds(5),
+                    "agent",
+                    "Agent",
+                    Subagent: new("reviewer", "Review")
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentAssistantTextDelta(thread, turn, t.AddSeconds(6), "Looks ", "child", "agent")
+            );
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(7), "good", "child", "agent"));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, t.AddSeconds(8), "Looks good", "child", "agent"));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, t.AddSeconds(9), "agent", AgentToolStatus.Completed));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(thread, turn, t.AddSeconds(8), "Looks good", "child", "agent")
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(thread, turn, t.AddSeconds(9), "agent", AgentToolStatus.Completed)
+            );
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(10), " Done", "first"));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, t.AddSeconds(11), "Trimmed the intro. Done", "first"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(thread, turn, t.AddSeconds(11), "Trimmed the intro. Done", "first")
+            );
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(12), "Next, ", "second"));
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(13), "the outro", "second"));
             return Task.CompletedTask;
@@ -201,27 +258,44 @@ public sealed class AgentTabViewModelTests
         await viewModel.SendAsync();
 
         var saved = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, viewModel.SelectedThread!.Id);
-        Assert.That(saved.OfType<AgentReasoningDelta>().Select(entry => entry.Text), Is.EqualTo(new[] { "Checking the cut" }));
-        Assert.That(saved.OfType<AgentAssistantTextDelta>().Select(entry => entry.Text), Is.EqualTo(new[] { "Trimmed the intro.", "Next, the outro" }));
+        Assert.That(
+            saved.OfType<AgentReasoningDelta>().Select(entry => entry.Text),
+            Is.EqualTo(new[] { "Checking the cut" })
+        );
+        Assert.That(
+            saved.OfType<AgentAssistantTextDelta>().Select(entry => entry.Text),
+            Is.EqualTo(new[] { "Trimmed the intro.", "Next, the outro" })
+        );
         using var reopened = workspace.CreateWorkspace(workspace.Editor);
         await reopened.InitializeAsync();
         Assert.That(Describe(reopened), Is.EqualTo(Describe(viewModel)));
 
-        static string[] Describe(AgentTabViewModel model) => [.. model.Timeline.Select(item => item switch
-        {
-            AgentUserItem user => $"user {user.Text}",
-            AgentReasoningItem reasoning => $"reasoning {reasoning.Text} ({reasoning.Summary})",
-            AgentAssistantItem assistant => $"assistant {assistant.Text} copy={assistant.CanCopy}",
-            AgentToolItem tool => $"tool {tool.ToolName} {tool.WorkPreview} "
-                + string.Join(" | ", tool.Children.OfType<AgentAssistantItem>().Select(child => child.Text)),
-            _ => item.GetType().Name
-        })];
+        static string[] Describe(AgentTabViewModel model) =>
+            [
+                .. model.Timeline.Select(item =>
+                    item switch
+                    {
+                        AgentUserItem user => $"user {user.Text}",
+                        AgentReasoningItem reasoning => $"reasoning {reasoning.Text} ({reasoning.Summary})",
+                        AgentAssistantItem assistant => $"assistant {assistant.Text} copy={assistant.CanCopy}",
+                        AgentToolItem tool => $"tool {tool.ToolName} {tool.WorkPreview} "
+                            + string.Join(
+                                " | ",
+                                tool.Children.OfType<AgentAssistantItem>().Select(child => child.Text)
+                            ),
+                        _ => item.GetType().Name,
+                    }
+                ),
+            ];
     }
 
     [AvaloniaTest]
     public async Task OnlyPromptsForInteractivePermissionsAndSubmitsOptionAndTextAnswers()
     {
-        await using var workspace = new AgentTabTestWorkspace { DefaultPermissionMode = AgentPermissionMode.Supervised };
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            DefaultPermissionMode = AgentPermissionMode.Supervised,
+        };
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         var decisions = new List<AgentPermissionDecision>();
@@ -230,9 +304,15 @@ public sealed class AgentTabViewModelTests
         {
             decisions.Add(await workspace.Bridge.AskPermissionAsync(request, "Write a file", null, ct));
             decisions.Add(await workspace.Bridge.AskPermissionAsync(request, "Write a file", null, ct));
-            answers = await workspace.Bridge.AskQuestionAsync(request,
-                [new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]), new AgentQuestion("label", "Name?"),
-                 new AgentQuestion("secret", "Secret?", IsSecret: true)], ct);
+            answers = await workspace.Bridge.AskQuestionAsync(
+                request,
+                [
+                    new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]),
+                    new AgentQuestion("label", "Name?"),
+                    new AgentQuestion("secret", "Secret?", IsSecret: true),
+                ],
+                ct
+            );
         };
 
         viewModel.Prompt = "Prepare a title card";
@@ -257,10 +337,10 @@ public sealed class AgentTabViewModelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(decisions, Is.EqualTo(new[]
-            {
-                AgentPermissionDecision.AllowAlways, AgentPermissionDecision.AllowAlways
-            }));
+            Assert.That(
+                decisions,
+                Is.EqualTo(new[] { AgentPermissionDecision.AllowAlways, AgentPermissionDecision.AllowAlways })
+            );
             Assert.That(viewModel.ActivePermission, Is.Null);
             Assert.That(viewModel.HasActivePermission, Is.False);
             Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>().Single(), Is.SameAs(card));
@@ -279,7 +359,10 @@ public sealed class AgentTabViewModelTests
 
         using var reopened = workspace.CreateWorkspace(workspace.Editor);
         await reopened.InitializeAsync();
-        Assert.That(reopened.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText, Is.EqualTo(AgentStrings.Answered));
+        Assert.That(
+            reopened.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText,
+            Is.EqualTo(AgentStrings.Answered)
+        );
         var stored = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, viewModel.SelectedThread!.Id);
         Assert.That(stored.OfType<AgentUserQuestionResolved>().Single().Answered, Is.True);
     }
@@ -294,15 +377,39 @@ public sealed class AgentTabViewModelTests
         {
             var (thread, turn, _, _) = request;
             var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "read", AgentToolStatus.Completed,
-                [new("text", "Read layer timings")], ParentToolCallId: "agent"));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "orphan", "Orphan", ParentToolCallId: "unknown"));
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    thread,
+                    turn,
+                    now,
+                    "read",
+                    AgentToolStatus.Completed,
+                    [new("text", "Read layer timings")],
+                    ParentToolCallId: "agent"
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(thread, turn, now, "orphan", "Orphan", ParentToolCallId: "unknown")
+            );
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, now, "Worker output", "shared", "agent"));
             workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, now, "Worker reasoning", "agent"));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "agent", "Agent", Subagent: new("reviewer", "Inspect scene")));
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "read", "read_scene", ParentToolCallId: "agent"));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    thread,
+                    turn,
+                    now,
+                    "agent",
+                    "Agent",
+                    Subagent: new("reviewer", "Inspect scene")
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(thread, turn, now, "read", "read_scene", ParentToolCallId: "agent")
+            );
             workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "Parent response", "shared"));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "Worker output", "shared", "agent"));
+            workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(thread, turn, now, "Worker output", "shared", "agent")
+            );
             workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "agent", AgentToolStatus.Completed));
             return Task.CompletedTask;
         };
@@ -320,7 +427,10 @@ public sealed class AgentTabViewModelTests
             var agent = model.Timeline.OfType<AgentToolItem>().Single(item => item.IsSubagent);
             Assert.Multiple(() =>
             {
-                Assert.That(model.Timeline.OfType<AgentToolItem>().Select(item => item.ToolName), Is.EquivalentTo(new[] { "Agent", "Orphan" }));
+                Assert.That(
+                    model.Timeline.OfType<AgentToolItem>().Select(item => item.ToolName),
+                    Is.EquivalentTo(new[] { "Agent", "Orphan" })
+                );
                 Assert.That(model.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Parent response"));
                 Assert.That(model.Timeline.OfType<AgentReasoningItem>(), Is.Empty);
                 Assert.That(agent.Children.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Worker output"));
@@ -335,7 +445,10 @@ public sealed class AgentTabViewModelTests
     [AvaloniaTest]
     public async Task TasksFromTwoTabsOnlyShowTheirOwnPermissionCards()
     {
-        await using var workspace = new AgentTabTestWorkspace { DefaultPermissionMode = AgentPermissionMode.Supervised };
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            DefaultPermissionMode = AgentPermissionMode.Supervised,
+        };
         using var left = workspace.CreateWorkspace(workspace.Editor);
         using var right = workspace.CreateWorkspace(workspace.Editor);
         await Task.WhenAll(left.InitializeAsync(), right.InitializeAsync());
@@ -349,8 +462,7 @@ public sealed class AgentTabViewModelTests
         right.Prompt = "Second permission";
         Task first = left.SendAsync();
         Task second = right.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-            left.HasActivePermission && right.HasActivePermission);
+        await HeadlessTestHelpers.WaitUntilAsync(() => left.HasActivePermission && right.HasActivePermission);
         var leftCard = left.ActivePermission!;
         var rightCard = right.ActivePermission!;
         Assert.That(leftCard.ToolName, Is.EqualTo("First permission"));
@@ -365,7 +477,10 @@ public sealed class AgentTabViewModelTests
     [AvaloniaTest]
     public async Task OverlappingPermissionsAreImmediatelyAvailable()
     {
-        await using var workspace = new AgentTabTestWorkspace { DefaultPermissionMode = AgentPermissionMode.Supervised };
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            DefaultPermissionMode = AgentPermissionMode.Supervised,
+        };
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         var askNext = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -402,7 +517,10 @@ public sealed class AgentTabViewModelTests
         await sending.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.That(viewModel.HasActivePermission, Is.False);
         Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>(), Is.EqualTo(new[] { firstCard, secondCard }));
-        Assert.That(decisions, Is.EqualTo(new[] { AgentPermissionDecision.AllowOnce, AgentPermissionDecision.RejectOnce }));
+        Assert.That(
+            decisions,
+            Is.EqualTo(new[] { AgentPermissionDecision.AllowOnce, AgentPermissionDecision.RejectOnce })
+        );
     }
 
     [AvaloniaTest]
@@ -447,7 +565,10 @@ public sealed class AgentTabViewModelTests
         viewModel.Prompt = "Trim the opening";
         await viewModel.SendAsync();
         Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo("Trim the opening"));
-        Assert.That((viewModel.SelectedThread.HasPlaceholderTitle, viewModel.SelectedThread.HasAutomaticTitle), Is.EqualTo((false, true)));
+        Assert.That(
+            (viewModel.SelectedThread.HasPlaceholderTitle, viewModel.SelectedThread.HasAutomaticTitle),
+            Is.EqualTo((false, true))
+        );
 
         await viewModel.NewThreadAsync();
         viewModel.Prompt = "Hello";
@@ -467,7 +588,9 @@ public sealed class AgentTabViewModelTests
         using var other = workspace.CreateWorkspace(workspace.Editor);
         workspace.Bridge.Script = (request, _) =>
         {
-            workspace.Bridge.Emit(new AgentSessionTitleChanged(request.ThreadId, null, DateTimeOffset.UtcNow, "Kissa Mori opener"));
+            workspace.Bridge.Emit(
+                new AgentSessionTitleChanged(request.ThreadId, null, DateTimeOffset.UtcNow, "Kissa Mori opener")
+            );
             return Task.CompletedTask;
         };
         await first.InitializeAsync();
@@ -505,22 +628,31 @@ public sealed class AgentTabViewModelTests
             return answer.Task;
         };
         Task regenerating = first.RegenerateTitleAsync();
-        Assert.That((first.IsRegeneratingTitle, other.IsRegeneratingTitle, other.CanRegenerateTitle, first.CanManage),
-            Is.EqualTo((true, true, false, true)));
+        Assert.That(
+            (first.IsRegeneratingTitle, other.IsRegeneratingTitle, other.CanRegenerateTitle, first.CanManage),
+            Is.EqualTo((true, true, false, true))
+        );
         await other.RegenerateTitleAsync();
         first.Prompt = "Go on";
         await first.SendAsync();
         Assert.That(first.Timeline.OfType<AgentUserItem>().Count(), Is.EqualTo(2));
         answer.SetResult("Kissa Mori opener");
         await regenerating;
-        Assert.That((first.ThreadTitle, other.ThreadTitle, first.IsRegeneratingTitle, other.CanRegenerateTitle, asked),
-            Is.EqualTo(("Kissa Mori opener", "Kissa Mori opener", false, true, 1)));
+        Assert.That(
+            (first.ThreadTitle, other.ThreadTitle, first.IsRegeneratingTitle, other.CanRegenerateTitle, asked),
+            Is.EqualTo(("Kissa Mori opener", "Kissa Mori opener", false, true, 1))
+        );
 
         workspace.Bridge.Answer = _ => Task.FromException<string>(new IOException("The agent did not answer."));
         await first.RegenerateTitleAsync();
-        Assert.That((first.Diagnostic?.Title, first.Diagnostic?.Issue.RawMessage),
-            Is.EqualTo((AgentStrings.TitleNotRegenerated, "The agent did not answer.")));
-        Assert.That((first.ThreadTitle, first.CanRegenerateTitle, other.Diagnostic), Is.EqualTo(("Kissa Mori opener", true, (AgentDiagnosticItem?)null)));
+        Assert.That(
+            (first.Diagnostic?.Title, first.Diagnostic?.Issue.RawMessage),
+            Is.EqualTo((AgentStrings.TitleNotRegenerated, "The agent did not answer."))
+        );
+        Assert.That(
+            (first.ThreadTitle, first.CanRegenerateTitle, other.Diagnostic),
+            Is.EqualTo(("Kissa Mori opener", true, (AgentDiagnosticItem?)null))
+        );
     }
 
     [AvaloniaTest]
@@ -533,13 +665,18 @@ public sealed class AgentTabViewModelTests
         string expected = "Now add the credits";
         workspace.Bridge.Script = (request, ct) =>
         {
-            workspace.Bridge.Emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, expected));
+            workspace.Bridge.Emit(
+                new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, expected)
+            );
             return end.Task.WaitAsync(ct);
         };
         first.Prompt = "Cut the intro";
         Task turn = first.SendAsync();
         await HeadlessTestHelpers.WaitUntilAsync(() => first.Controller?.PredictedMessage is not null);
-        Assert.That((first.PredictedMessage, first.PromptPlaceholder), Is.EqualTo(((string?)null, AgentStrings.RunningPrompt)));
+        Assert.That(
+            (first.PredictedMessage, first.PromptPlaceholder),
+            Is.EqualTo(((string?)null, AgentStrings.RunningPrompt))
+        );
         end.SetResult();
         await turn;
         Assert.That((first.PredictedMessage, first.PromptPlaceholder), Is.EqualTo((expected, expected)));
@@ -559,7 +696,10 @@ public sealed class AgentTabViewModelTests
         other.Attachments.Single().Remove();
         Assert.That(other.PredictedMessage, Is.EqualTo(expected));
         await first.NewThreadAsync();
-        Assert.That((first.PredictedMessage, first.PromptPlaceholder), Is.EqualTo(((string?)null, AgentStrings.Prompt)));
+        Assert.That(
+            (first.PredictedMessage, first.PromptPlaceholder),
+            Is.EqualTo(((string?)null, AgentStrings.Prompt))
+        );
         await first.SelectThreadAsync(other.SelectedThread!);
         Assert.That(first.PredictedMessage, Is.EqualTo(expected));
         await first.ClearContextAsync();
@@ -604,9 +744,24 @@ public sealed class AgentTabViewModelTests
     {
         await using var workspace = new AgentTabTestWorkspace();
         var codex = workspace.GetProviders().Single();
-        var older = await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, codex, "Opening title", AgentPermissionMode.Supervised);
-        await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, AgentProviderDescriptor.ClaudeCode, "Cutaway pass", AgentPermissionMode.Supervised);
-        var newest = await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, codex, "End card", AgentPermissionMode.Supervised);
+        var older = await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath,
+            codex,
+            "Opening title",
+            AgentPermissionMode.Supervised
+        );
+        await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath,
+            AgentProviderDescriptor.ClaudeCode,
+            "Cutaway pass",
+            AgentPermissionMode.Supervised
+        );
+        var newest = await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath,
+            codex,
+            "End card",
+            AgentPermissionMode.Supervised
+        );
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
 
@@ -636,7 +791,8 @@ public sealed class AgentTabViewModelTests
     {
         await using var workspace = new AgentTabTestWorkspace();
         string[] efforts = ["low", "high"];
-        workspace.Bridge.ModelCatalog = _ => [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", "codex", [.. efforts], IsProviderDefault: true)];
+        workspace.Bridge.ModelCatalog = _ =>
+            [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", "codex", [.. efforts], IsProviderDefault: true)];
         await OpenPickerAsync();
 
         var (stored, answered) = await OpenPickerAsync();
@@ -666,7 +822,8 @@ public sealed class AgentTabViewModelTests
     public async Task ADraftWithoutAModelNamesTheProvidersDefaultOnlyAfterTheProviderAnswers()
     {
         await using var workspace = new AgentTabTestWorkspace();
-        workspace.Bridge.ModelCatalog = _ => [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", "codex", [], IsProviderDefault: true)];
+        workspace.Bridge.ModelCatalog = _ =>
+            [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", "codex", [], IsProviderDefault: true)];
         using (var earlier = workspace.CreateWorkspace(workspace.Editor))
         {
             await earlier.InitializeAsync();
@@ -714,7 +871,10 @@ public sealed class AgentTabViewModelTests
     [AvaloniaTest]
     public async Task StopCancelsAnOutstandingPromptAndClosesItsCard()
     {
-        await using var workspace = new AgentTabTestWorkspace { DefaultPermissionMode = AgentPermissionMode.Supervised };
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            DefaultPermissionMode = AgentPermissionMode.Supervised,
+        };
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         workspace.Bridge.Script = async (request, ct) =>
@@ -734,13 +894,19 @@ public sealed class AgentTabViewModelTests
         Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.RequestClosed));
         Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>().Single(), Is.SameAs(card));
         Assert.That(viewModel.IsRunning, Is.False);
-        Assert.That(viewModel.Timeline.OfType<AgentNoticeItem>().Single().Message, Is.EqualTo(AgentStrings.TurnStopped));
+        Assert.That(
+            viewModel.Timeline.OfType<AgentNoticeItem>().Single().Message,
+            Is.EqualTo(AgentStrings.TurnStopped)
+        );
     }
 
     [AvaloniaTest]
     public async Task DisposeDetachesWithoutClosingAnOutstandingPermission()
     {
-        await using var workspace = new AgentTabTestWorkspace { DefaultPermissionMode = AgentPermissionMode.Supervised };
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            DefaultPermissionMode = AgentPermissionMode.Supervised,
+        };
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         workspace.Bridge.Script = async (request, ct) =>
@@ -794,22 +960,30 @@ public sealed class AgentTabViewModelTests
         await using var workspace = new AgentTabTestWorkspace
         {
             TransactionCount = 3,
-            SceneEdits = [new("Opening", 2), new("End card", 1)]
+            SceneEdits = [new("Opening", 2), new("End card", 1)],
         };
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
         viewModel.Prompt = "Match the end card to the opening";
         await viewModel.SendAsync();
         var history = viewModel.Timeline.OfType<AgentHistoryItem>().Single();
-        string scenes = string.Join(AgentStrings.SceneListSeparator,
+        string scenes = string.Join(
+            AgentStrings.SceneListSeparator,
             string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, "Opening", 2),
-            string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, "End card", 1));
-        Assert.That(history.Summary, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCountByScene, 3, scenes)));
+            string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, "End card", 1)
+        );
+        Assert.That(
+            history.Summary,
+            Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCountByScene, 3, scenes))
+        );
 
         workspace.RevertResult = AgentTurnRevertResult.PartlyReverted;
         workspace.UnrevertedScenes = ["End card"];
         await history.RevertAsync();
-        Assert.That(history.Result, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnPartlyReverted, "End card")));
+        Assert.That(
+            history.Result,
+            Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnPartlyReverted, "End card"))
+        );
     }
 
     [AvaloniaTest]
@@ -818,7 +992,7 @@ public sealed class AgentTabViewModelTests
         await using var workspace = new AgentTabTestWorkspace
         {
             TransactionCount = 2,
-            SceneEdits = [new("Opening", 1), new("End card", 1)]
+            SceneEdits = [new("Opening", 1), new("End card", 1)],
         };
         using var viewModel = workspace.CreateWorkspace(workspace.Editor);
         await viewModel.InitializeAsync();
@@ -845,7 +1019,9 @@ public sealed class AgentTabViewModelTests
         Assert.That(viewModel.FollowLiveMcpEdits, Is.False);
 
         await viewModel.CaptureFrameAsync();
-        await viewModel.PickFilesAsync(() => Task.FromResult<IReadOnlyList<string>>([Path.Combine(workspace.Root, "notes.txt")]));
+        await viewModel.PickFilesAsync(() =>
+            Task.FromResult<IReadOnlyList<string>>([Path.Combine(workspace.Root, "notes.txt")])
+        );
         viewModel.Attachments.Last().Remove();
         viewModel.IncludeSceneContext = false;
         viewModel.Prompt = "Review the attachment";
@@ -860,10 +1036,18 @@ public sealed class AgentTabViewModelTests
     {
         await using var workspace = new AgentTabTestWorkspace();
         string path = Path.Combine(workspace.Root, "frame.jpg");
-        await File.WriteAllBytesAsync(path, Convert.FromBase64String(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
-        var file = new AgentAttachedFile(path, "image/jpeg", "Frame 12.34 s",
-            "Rectangle x=100, y=50, width=320, height=180 (scene px)");
+        await File.WriteAllBytesAsync(
+            path,
+            Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            )
+        );
+        var file = new AgentAttachedFile(
+            path,
+            "image/jpeg",
+            "Frame 12.34 s",
+            "Rectangle x=100, y=50, width=320, height=180 (scene px)"
+        );
 
         using var attachment = AgentAttachment.CreateFile(file, static _ => { });
 
@@ -871,9 +1055,18 @@ public sealed class AgentTabViewModelTests
         {
             Assert.That(attachment.Label, Is.EqualTo("Frame 12.34 s"));
             Assert.That(attachment.Detail, Is.EqualTo("Rectangle x=100, y=50, width=320, height=180 (scene px)"));
-            Assert.That(attachment.Snapshot(), Is.EqualTo(new AgentUserAttachment(
-                path, "Frame 12.34 s", "image/jpeg",
-                "Rectangle x=100, y=50, width=320, height=180 (scene px)", true)));
+            Assert.That(
+                attachment.Snapshot(),
+                Is.EqualTo(
+                    new AgentUserAttachment(
+                        path,
+                        "Frame 12.34 s",
+                        "image/jpeg",
+                        "Rectangle x=100, y=50, width=320, height=180 (scene px)",
+                        true
+                    )
+                )
+            );
         });
     }
 
@@ -971,14 +1164,26 @@ public sealed class AgentTabViewModelTests
         var draft = await workspace.SavePastedTextAsync("Draft", default);
         string user = Path.Combine(Path.GetDirectoryName(shared.Path)!, "my-notes.txt");
         await File.WriteAllTextAsync(user, "Keep");
-        async Task Append(AgentAttachedFile file) => await store.AppendAsync(project,
-            new AgentUserMessage(thread.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, "Check",
-                [new AgentUserAttachment(file.Path, "Paste", "text/plain", "", false)]));
+        async Task Append(AgentAttachedFile file) =>
+            await store.AppendAsync(
+                project,
+                new AgentUserMessage(
+                    thread.Id,
+                    Guid.NewGuid(),
+                    DateTimeOffset.UtcNow,
+                    "Check",
+                    [new AgentUserAttachment(file.Path, "Paste", "text/plain", "", false)]
+                )
+            );
         await Append(shared);
         await store.ForkThreadAsync(project, thread.Id, null, "Fork");
         await Append(discarded);
         await Append(draft);
-        await new AgentDraftStore(workspace.Root).SaveByKeyAsync(project + ".other", "draft", new AgentDraft("Draft", [draft]));
+        await new AgentDraftStore(workspace.Root).SaveByKeyAsync(
+            project + ".other",
+            "draft",
+            new AgentDraft("Draft", [draft])
+        );
         await store.DeleteAsync(project, thread.Id);
         await other.DisposeAsync();
         Assert.That(File.Exists(discarded.Path), Is.True, "Another window may still hold a queued message.");
@@ -1014,7 +1219,9 @@ public sealed class AgentTabViewModelTests
         viewModel.Prompt = "First conversation";
         await viewModel.SendAsync();
         AgentThreadMetadata thread = viewModel.SelectedThread!;
-        string timeline = Directory.GetFiles(workspace.Root, $"{thread.Id:N}.jsonl", SearchOption.AllDirectories).Single();
+        string timeline = Directory
+            .GetFiles(workspace.Root, $"{thread.Id:N}.jsonl", SearchOption.AllDirectories)
+            .Single();
         await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(timeline)!, "drafts.json"), "{ not json");
 
         await viewModel.DeleteThreadAsync(thread);
@@ -1135,15 +1342,21 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public IReadOnlyList<string> UnrevertedScenes { get; set; } = [];
     public bool IncludedScene { get; private set; }
     public IReadOnlyList<AgentAttachedFile> SentAttachments { get; private set; } = [];
-    public List<(string Prompt, IEditorContext? Editor, bool IncludeScene, IReadOnlyList<AgentAttachedFile> Attachments)> Submissions { get; } = [];
+    public List<(
+        string Prompt,
+        IEditorContext? Editor,
+        bool IncludeScene,
+        IReadOnlyList<AgentAttachedFile> Attachments
+    )> Submissions { get; } = [];
 
     public ReactivePropertySlim<ImmutableArray<IRunningOutput>> RunningOutputs { get; } = new([]);
     IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> IAgentWorkspaceHost.RunningOutputs => RunningOutputs;
 
     public IReadOnlyList<AgentProviderDescriptor> ProviderDescriptors { get; init; } =
-        [AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! }];
+    [AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! }];
 
     public IReadOnlyList<AgentProviderDescriptor> GetProviders() => ProviderDescriptors;
+
     public IReadOnlyList<AgentComposerSuggestion> BundledSkills { get; init; } = [];
 
     public AgentTabViewModel CreateWorkspace(IEditorContext editor) => new(this, editor, ProjectPath);
@@ -1155,57 +1368,98 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
 
     public Task<IReadOnlyList<AgentMentionCandidate>> GetMentionCandidatesAsync(
-        IEditorContext editor, string projectPath, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<AgentMentionCandidate>>([]);
+        IEditorContext editor,
+        string projectPath,
+        CancellationToken cancellationToken
+    ) => Task.FromResult<IReadOnlyList<AgentMentionCandidate>>([]);
 
     public async Task<AgentTurnSummary> RunTurnAsync(
-        IEditorContext? editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
+        IEditorContext? editor,
+        string projectPath,
+        AgentProviderDescriptor provider,
+        AgentTurnRequest request,
+        AgentTurnCallbacks callbacks,
+        CancellationToken cancellationToken
+    )
     {
         await Runtime.PrepareAsync(isAskedFor: true, cancellationToken);
         IncludedScene = request.IncludeSceneContext ?? true;
         SentAttachments = AttachedFiles(request);
         Submissions.Add((request.Text, editor, IncludedScene, SentAttachments));
-        var result = await Runtime.RunTurnAsync(projectPath, provider, request,
-            [new StdioMcpServerSpec("beutl", "test")], callbacks, cancellationToken);
+        var result = await Runtime.RunTurnAsync(
+            projectPath,
+            provider,
+            request,
+            [new StdioMcpServerSpec("beutl", "test")],
+            callbacks,
+            cancellationToken
+        );
         if (TransactionCount > 0)
         {
             _revertibleTurn = result.TurnId;
-            var entry = new AgentTurnHistoryRecorded(request.ThreadId, result.TurnId, DateTimeOffset.UtcNow, TransactionCount,
-                TransactionChanges, SceneEdits);
+            var entry = new AgentTurnHistoryRecorded(
+                request.ThreadId,
+                result.TurnId,
+                DateTimeOffset.UtcNow,
+                TransactionCount,
+                TransactionChanges,
+                SceneEdits
+            );
             await Runtime.RecordTurnHistoryAsync(projectPath, entry);
             callbacks.Timeline(entry);
         }
         return result;
     }
 
-    public Task<bool> SteerTurnAsync(IEditorContext? editor, string projectPath, AgentTurnRequest request,
-        CancellationToken cancellationToken)
+    public Task<bool> SteerTurnAsync(
+        IEditorContext? editor,
+        string projectPath,
+        AgentTurnRequest request,
+        CancellationToken cancellationToken
+    )
     {
         Submissions.Add((request.Text, editor, request.IncludeSceneContext ?? true, AttachedFiles(request)));
         return Runtime.SteerTurnAsync(request, cancellationToken);
     }
 
     public Task<AgentThreadMetadata> CompactContextAsync(
-        string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
-        => Runtime.CompactContextAsync(projectPath, threadId, provider, [], callbacks, cancellationToken);
+        string projectPath,
+        Guid threadId,
+        AgentProviderDescriptor provider,
+        AgentTurnCallbacks callbacks,
+        CancellationToken cancellationToken
+    ) => Runtime.CompactContextAsync(projectPath, threadId, provider, [], callbacks, cancellationToken);
 
-    private static IReadOnlyList<AgentAttachedFile> AttachedFiles(AgentTurnRequest request)
-        => request.Attachments?.Select(attachment => new AgentAttachedFile(
-            attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray() ?? [];
+    private static IReadOnlyList<AgentAttachedFile> AttachedFiles(AgentTurnRequest request) =>
+        request
+            .Attachments?.Select(attachment => new AgentAttachedFile(
+                attachment.Path,
+                attachment.MediaType,
+                attachment.Label,
+                attachment.Detail
+            ))
+            .ToArray()
+        ?? [];
 
     public Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken) =>
         Task.FromResult(new AgentAttachedFile(Path.Combine(Root, "frame.png"), "image/png"));
 
     public Func<AgentMarkdownLink, CancellationToken, Task<bool>>? OpenMarkdownLink { get; set; }
 
-    public Task<bool> TryOpenMarkdownLinkAsync(IEditorContext editor, string projectPath, AgentMarkdownLink link,
-        CancellationToken cancellationToken) => OpenMarkdownLink?.Invoke(link, cancellationToken) ?? Task.FromResult(false);
+    public Task<bool> TryOpenMarkdownLinkAsync(
+        IEditorContext editor,
+        string projectPath,
+        AgentMarkdownLink link,
+        CancellationToken cancellationToken
+    ) => OpenMarkdownLink?.Invoke(link, cancellationToken) ?? Task.FromResult(false);
 
-    public AgentLiveObject? FindLiveObject(IEditorContext editor, Guid objectId, Guid? elementId, Guid? sceneId) => null;
+    public AgentLiveObject? FindLiveObject(IEditorContext editor, Guid objectId, Guid? elementId, Guid? sceneId) =>
+        null;
 
-    public Task<AgentAttachedFile> SavePastedImageAsync(Avalonia.Media.Imaging.Bitmap image, CancellationToken cancellationToken) =>
-        _attachmentStore.SavePastedImageAsync(image, cancellationToken);
+    public Task<AgentAttachedFile> SavePastedImageAsync(
+        Avalonia.Media.Imaging.Bitmap image,
+        CancellationToken cancellationToken
+    ) => _attachmentStore.SavePastedImageAsync(image, cancellationToken);
 
     public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken) =>
         _attachmentStore.SavePastedTextAsync(text, cancellationToken);
@@ -1214,11 +1468,17 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
         _attachmentStore.SaveAsync("frame-", ".jpg", "image/jpeg", stream => stream.Write(image), cancellationToken);
 
     public Task<AgentMarkedElements> FindMarkedElementsAsync(
-        IEditorContext editor, MediaTime time, AgentNoteRegion region, CancellationToken cancellationToken)
-        => Task.FromResult(new AgentMarkedElements(region, []));
+        IEditorContext editor,
+        MediaTime time,
+        AgentNoteRegion region,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(new AgentMarkedElements(region, []));
 
-    public Task<AgentAttachedFile> CaptureMarkedFrameAsync(IEditorContext editor, AgentNoteRegion region, CancellationToken cancellationToken)
-        => SaveFrameImageAsync([], cancellationToken);
+    public Task<AgentAttachedFile> CaptureMarkedFrameAsync(
+        IEditorContext editor,
+        AgentNoteRegion region,
+        CancellationToken cancellationToken
+    ) => SaveFrameImageAsync([], cancellationToken);
 
     public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
 
@@ -1231,9 +1491,14 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public List<Guid[]> RevertedTurns { get; } = [];
     public List<Guid> ForgottenTurns { get; } = [];
 
-    public AgentTurnEdits? FindTurnEdits(IEditorContext editor, IReadOnlyList<AgentTurnHistoryRecorded> turns) => TurnEdits?.Invoke(turns);
+    public AgentTurnEdits? FindTurnEdits(IEditorContext editor, IReadOnlyList<AgentTurnHistoryRecorded> turns) =>
+        TurnEdits?.Invoke(turns);
 
-    public Task<AgentTurnRevert> RevertTurnsAsync(IEditorContext editor, IReadOnlySet<Guid> turnIds, CancellationToken cancellationToken)
+    public Task<AgentTurnRevert> RevertTurnsAsync(
+        IEditorContext editor,
+        IReadOnlySet<Guid> turnIds,
+        CancellationToken cancellationToken
+    )
     {
         RevertedTurns.Add([.. turnIds]);
         return Task.FromResult(new AgentTurnRevert(RevertResult, UnrevertedScenes));
@@ -1247,8 +1512,11 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 
     public Beutl.Media.PixelSize? FindTurnFrameSize(Guid turnId) => TurnFrameSize;
 
-    public Task<AgentTurnFrames?> RenderTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
-        => RenderTurn?.Invoke(turnId) ?? Task.FromResult<AgentTurnFrames?>(null);
+    public Task<AgentTurnFrames?> RenderTurnAsync(
+        IEditorContext editor,
+        Guid turnId,
+        CancellationToken cancellationToken
+    ) => RenderTurn?.Invoke(turnId) ?? Task.FromResult<AgentTurnFrames?>(null);
 
     public event EventHandler? TurnHistoryChanged;
 
@@ -1259,7 +1527,11 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
         TurnHistoryChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
+    public Task<AgentTurnRevert> RevertTurnAsync(
+        IEditorContext editor,
+        Guid turnId,
+        CancellationToken cancellationToken
+    )
     {
         if (RevertResult == AgentTurnRevertResult.Reverted)
             _revertibleTurn = null;
@@ -1277,11 +1549,20 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
 {
     public event Action<AgentTimelineEvent>? TimelineEventReceived;
-    public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
-    public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
+    public Func<
+        AgentPermissionRequest,
+        CancellationToken,
+        Task<AgentPermissionDecision>
+    >? PermissionHandler { get; set; }
+    public Func<
+        AgentUserQuestionRequest,
+        CancellationToken,
+        Task<IReadOnlyDictionary<string, string[]>>
+    >? QuestionHandler { get; set; }
     public event Action? NodeStatusChanged;
     public bool HasNode { get; set; } = true;
     public RuntimeComponentStatus NodeStatus { get; private set; } = RuntimeComponentStatus.Idle;
+
     // The download of Node.js, which whoever needs it waits for, and how often it was asked for.
     public Task NodeDownload { get; set; } = Task.CompletedTask;
     public int NodeRequests;
@@ -1290,17 +1571,22 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Func<Guid, Guid, string, AgentBackgroundStopResult>? StopTask { get; set; }
     public Func<Guid, Guid, CancellationToken, Task<AgentCompactionResult>>? Compact { get; set; }
     public AgentSessionOpenRequest? OpenedSession { get; private set; }
+
     // What a session waits for to be open. A provider takes a while.
     public Task SessionOpening { get; set; } = Task.CompletedTask;
+
     // What a provider waits for before it reports its models. Its CLI takes seconds to start.
     public Task ModelListing { get; set; } = Task.CompletedTask;
     public Func<AgentModelListRequest, IReadOnlyList<AgentModelDescriptor>>? ModelCatalog { get; set; }
+
     // What the provider says of its plan, and how often it was asked.
     public IReadOnlyList<AgentUsageLimit> PlanLimits { get; set; } = [];
     public int PlanRequests;
+
     // Lets a turn fail once its script has run.
     public Func<AgentTurnRequest, AgentTurnFailed?>? Failure { get; set; }
     public Func<AgentComposerSuggestionRequest, IReadOnlyList<AgentComposerSuggestion>>? SuggestionCatalog { get; set; }
+
     // What a model says to a question that belongs to no thread.
     public Func<AgentTextRequest, Task<string>>? Answer { get; set; }
 
@@ -1318,12 +1604,26 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         return NodeDownload.WaitAsync(cancellationToken);
     }
 
-    public async Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
+    public async Task<AgentTurnSummary> RunTurnAsync(
+        AgentTurnRequest request,
+        CancellationToken cancellationToken = default
+    )
     {
         var (thread, turn, text, _) = request;
         Emit(new AgentTurnStarted(thread, turn, DateTimeOffset.UtcNow) { IsContinuation = request.IsContinuation });
         if (!request.IsContinuation)
-            Emit(new AgentUserMessage(thread, turn, DateTimeOffset.UtcNow, text, request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes));
+            Emit(
+                new AgentUserMessage(
+                    thread,
+                    turn,
+                    DateTimeOffset.UtcNow,
+                    text,
+                    request.Attachments,
+                    request.IncludeSceneContext,
+                    request.Mentions,
+                    request.Notes
+                )
+            );
         if (Script is { } script)
             await script(request, cancellationToken);
         if (Failure?.Invoke(request) is { } failed)
@@ -1335,18 +1635,37 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         return new AgentTurnSummary(turn, AgentTurnStatus.Completed);
     }
 
-    public async Task<AgentPermissionDecision> AskPermissionAsync(AgentTurnRequest turn, string tool, string? server,
-        CancellationToken ct, string? description = null, IReadOnlyList<AgentPermissionOption>? options = null)
+    public async Task<AgentPermissionDecision> AskPermissionAsync(
+        AgentTurnRequest turn,
+        string tool,
+        string? server,
+        CancellationToken ct,
+        string? description = null,
+        IReadOnlyList<AgentPermissionOption>? options = null
+    )
     {
-        var request = new AgentPermissionRequest(Guid.NewGuid().ToString(), turn.ThreadId, turn.TurnId, tool, server,
-            Description: description, Options: options);
+        var request = new AgentPermissionRequest(
+            Guid.NewGuid().ToString(),
+            turn.ThreadId,
+            turn.TurnId,
+            tool,
+            server,
+            Description: description,
+            Options: options
+        );
         Emit(new AgentPermissionRequested(turn.ThreadId, turn.TurnId, DateTimeOffset.UtcNow, request));
         var decision = await PermissionHandler!(request, ct);
-        Emit(new AgentPermissionResolved(turn.ThreadId, turn.TurnId, DateTimeOffset.UtcNow, request.RequestId, decision));
+        Emit(
+            new AgentPermissionResolved(turn.ThreadId, turn.TurnId, DateTimeOffset.UtcNow, request.RequestId, decision)
+        );
         return decision;
     }
 
-    public async Task<IReadOnlyDictionary<string, string[]>> AskQuestionAsync(AgentTurnRequest turn, IReadOnlyList<AgentQuestion> questions, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<string, string[]>> AskQuestionAsync(
+        AgentTurnRequest turn,
+        IReadOnlyList<AgentQuestion> questions,
+        CancellationToken ct
+    )
     {
         var request = new AgentUserQuestionRequest(Guid.NewGuid().ToString(), turn.ThreadId, turn.TurnId, questions);
         Emit(new AgentUserQuestionRequested(turn.ThreadId, turn.TurnId, DateTimeOffset.UtcNow, request));
@@ -1359,52 +1678,111 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         }
         finally
         {
-            Emit(new AgentUserQuestionResolved(turn.ThreadId, turn.TurnId, DateTimeOffset.UtcNow, request.RequestId, answered));
+            Emit(
+                new AgentUserQuestionResolved(
+                    turn.ThreadId,
+                    turn.TurnId,
+                    DateTimeOffset.UtcNow,
+                    request.RequestId,
+                    answered
+                )
+            );
         }
     }
 
-    public async Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(
+        AgentModelListRequest request,
+        CancellationToken cancellationToken = default
+    )
     {
         await ModelListing.WaitAsync(cancellationToken);
         return ModelCatalog?.Invoke(request) ?? [];
     }
+
     public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
-        AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
-        => Task.FromResult(SuggestionCatalog?.Invoke(request) ?? []);
-    public Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(AgentUsageLimitRequest request, CancellationToken cancellationToken = default)
+        AgentComposerSuggestionRequest request,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(SuggestionCatalog?.Invoke(request) ?? []);
+
+    public Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(
+        AgentUsageLimitRequest request,
+        CancellationToken cancellationToken = default
+    )
     {
         Interlocked.Increment(ref PlanRequests);
         return Task.FromResult(PlanLimits);
     }
-    public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default)
-        => Answer?.Invoke(request).WaitAsync(cancellationToken) ?? Task.FromResult("");
-    public async Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
+
+    public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default) =>
+        Answer?.Invoke(request).WaitAsync(cancellationToken) ?? Task.FromResult("");
+
+    public async Task<AgentSessionInfo> OpenSessionAsync(
+        AgentSessionOpenRequest request,
+        CancellationToken cancellationToken = default
+    )
     {
         OpenedSession = request;
         await SessionOpening.WaitAsync(cancellationToken);
         return new AgentSessionInfo(request.ExternalSessionId);
     }
+
     public Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
     {
         if (SupportsSteer)
-            Emit(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text,
-                request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes));
+            Emit(
+                new AgentUserMessage(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    request.Text,
+                    request.Attachments,
+                    request.IncludeSceneContext,
+                    request.Mentions,
+                    request.Notes
+                )
+            );
         return Task.FromResult(SupportsSteer);
     }
+
     public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
-        Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default)
-        => Task.FromResult(StopTask?.Invoke(threadId, turnId, toolCallId) ?? AgentBackgroundStopResult.Unsupported);
-    public Task<AgentCompactionResult> CompactContextAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default)
-        => Compact?.Invoke(threadId, turnId, cancellationToken) ?? Task.FromResult(new AgentCompactionResult(AgentCompactionStatus.Unsupported));
-    public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default) => Task.CompletedTask;
-    public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default) => Task.CompletedTask;
-    public Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        Guid threadId,
+        Guid turnId,
+        string toolCallId,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(StopTask?.Invoke(threadId, turnId, toolCallId) ?? AgentBackgroundStopResult.Unsupported);
+
+    public Task<AgentCompactionResult> CompactContextAsync(
+        Guid threadId,
+        Guid turnId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Compact?.Invoke(threadId, turnId, cancellationToken)
+        ?? Task.FromResult(new AgentCompactionResult(AgentCompactionStatus.Unsupported));
+
+    public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task SetPermissionModeAsync(
+        Guid threadId,
+        AgentPermissionMode mode,
+        CancellationToken cancellationToken = default
+    ) => Task.CompletedTask;
+
+    public Task SetModelAsync(
+        Guid threadId,
+        string? model,
+        string? reasoningEffort,
+        CancellationToken cancellationToken = default
+    ) => Task.CompletedTask;
+
     public List<Guid> ClosedSessions { get; } = [];
+
     public Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)
     {
         lock (ClosedSessions)
             ClosedSessions.Add(threadId);
         return Task.CompletedTask;
     }
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

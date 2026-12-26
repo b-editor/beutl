@@ -33,12 +33,17 @@ public class ProjectChangeDetectorFileTests
         Assert.Multiple(() =>
         {
             Assert.That(changes.Scenes, Is.Empty);
-            Assert.That(changes.OtherFiles, Is.EqualTo(new[]
-            {
-                new OtherFileChange("audio/voice.wav", FileChangeStatus.Deleted, IsText: false),
-                new OtherFileChange("image.png", FileChangeStatus.Added, IsText: false),
-                new OtherFileChange("project.bep", FileChangeStatus.Modified, IsText: true),
-            }));
+            Assert.That(
+                changes.OtherFiles,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new OtherFileChange("audio/voice.wav", FileChangeStatus.Deleted, IsText: false),
+                        new OtherFileChange("image.png", FileChangeStatus.Added, IsText: false),
+                        new OtherFileChange("project.bep", FileChangeStatus.Modified, IsText: true),
+                    }
+                )
+            );
         });
     }
 
@@ -53,7 +58,8 @@ public class ProjectChangeDetectorFileTests
     {
         ProjectChangeSet changes = Detect(
             new Dictionary<string, byte[]?>(),
-            new Dictionary<string, byte[]?> { [path] = [1] });
+            new Dictionary<string, byte[]?> { [path] = [1] }
+        );
 
         Assert.That(changes.OtherFiles.Single().IsText, Is.EqualTo(isText));
     }
@@ -66,23 +72,25 @@ public class ProjectChangeDetectorFileTests
         ProjectChangeSet conflicted = Detect(
             new Dictionary<string, byte[]?> { [ElementPath] = ToBytes(element) },
             new Dictionary<string, byte[]?> { [ElementPath] = Encoding.UTF8.GetBytes("<<<<<<< HEAD\n{}") },
-            MainScene);
+            MainScene
+        );
         ProjectChangeSet withoutId = Detect(
             new Dictionary<string, byte[]?>(),
             new Dictionary<string, byte[]?> { [ElementPath] = Encoding.UTF8.GetBytes("{\"Name\":\"x\"}") },
-            MainScene);
+            MainScene
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(conflicted.Scenes, Is.Empty);
-            Assert.That(conflicted.OtherFiles, Is.EqualTo(new[]
-            {
-                new OtherFileChange(ElementPath, FileChangeStatus.Modified, IsText: true),
-            }));
-            Assert.That(withoutId.OtherFiles, Is.EqualTo(new[]
-            {
-                new OtherFileChange(ElementPath, FileChangeStatus.Added, IsText: true),
-            }));
+            Assert.That(
+                conflicted.OtherFiles,
+                Is.EqualTo(new[] { new OtherFileChange(ElementPath, FileChangeStatus.Modified, IsText: true) })
+            );
+            Assert.That(
+                withoutId.OtherFiles,
+                Is.EqualTo(new[] { new OtherFileChange(ElementPath, FileChangeStatus.Added, IsText: true) })
+            );
         });
     }
 
@@ -95,8 +103,12 @@ public class ProjectChangeDetectorFileTests
 
         ProjectChangeSet changes = Detect(
             new Dictionary<string, byte[]?> { [MainScene.ScenePath] = before },
-            new Dictionary<string, byte[]?> { [MainScene.ScenePath] = ToBytes(CoreSerializer.SerializeToJsonObject(scene)) },
-            MainScene);
+            new Dictionary<string, byte[]?>
+            {
+                [MainScene.ScenePath] = ToBytes(CoreSerializer.SerializeToJsonObject(scene)),
+            },
+            MainScene
+        );
 
         SceneChanges group = changes.Scenes.Single();
         Assert.Multiple(() =>
@@ -104,7 +116,10 @@ public class ProjectChangeDetectorFileTests
             Assert.That(group.ScenePath, Is.EqualTo(MainScene.ScenePath));
             Assert.That(group.SceneName, Is.EqualTo(MainScene.Name));
             Assert.That(group.Elements, Is.Empty);
-            Assert.That(group.SceneItems.Select(item => (item.Kind, item.PropertyName)), Is.EqualTo(new[] { (ProjectChangeKind.SceneSettingChanged, "Name") }));
+            Assert.That(
+                group.SceneItems.Select(item => (item.Kind, item.PropertyName)),
+                Is.EqualTo(new[] { (ProjectChangeKind.SceneSettingChanged, "Name") })
+            );
         });
     }
 
@@ -122,7 +137,8 @@ public class ProjectChangeDetectorFileTests
                 ["old/clip.belm"] = ToBytes(element),
             },
             new Dictionary<string, byte[]?>(),
-            MainScene);
+            MainScene
+        );
 
         SceneChanges group = changes.Scenes.Single();
         Assert.Multiple(() =>
@@ -156,18 +172,14 @@ public class ProjectChangeDetectorFileTests
 
         Assert.That(
             changes.Scenes.Select(scene => (scene.ScenePath, scene.SceneName)),
-            Is.EqualTo(new[]
-            {
-                ("b/b.scene", "B"),
-                ("a/a.scene", "A"),
-                ("a/sub/nested.scene", "Nested"),
-                ("c/d", "d"),
-            }));
+            Is.EqualTo(new[] { ("b/b.scene", "B"), ("a/a.scene", "A"), ("a/sub/nested.scene", "Nested"), ("c/d", "d") })
+        );
         Assert.Multiple(() =>
         {
             Assert.That(
                 changes.Scenes[1].Elements.Select(element => element.Name),
-                Is.EqualTo(new[] { "early", "early upper", "sibling", "late" }));
+                Is.EqualTo(new[] { "early", "early upper", "sibling", "late" })
+            );
             Assert.That(changes.Scenes[2].Elements.Single().Name, Is.EqualTo("deep"));
             Assert.That(changes.Scenes[3].Elements.Single().ElementPath, Is.EqualTo("c/d/orphan.belm"));
             Assert.That(changes.Scenes.SelectMany(scene => scene.SceneItems), Is.Empty);
@@ -181,11 +193,14 @@ public class ProjectChangeDetectorFileTests
         cancellation.Cancel();
         var files = new ProjectFileSnapshot(new Dictionary<string, byte[]?> { ["image.png"] = [1] });
 
-        Assert.Throws<OperationCanceledException>(() => new ProjectChangeDetector().Detect(
-            new ProjectFileSnapshot(new Dictionary<string, byte[]?>()),
-            files,
-            new ProjectChangeContext([]),
-            cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            new ProjectChangeDetector().Detect(
+                new ProjectFileSnapshot(new Dictionary<string, byte[]?>()),
+                files,
+                new ProjectChangeContext([]),
+                cancellation.Token
+            )
+        );
     }
 
     private static byte[] CreateElementFile(string name, double start, int layer)

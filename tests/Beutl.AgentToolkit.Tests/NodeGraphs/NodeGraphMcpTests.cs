@@ -26,24 +26,42 @@ public sealed class NodeGraphMcpTests
     public async Task The_operations_schema_lists_the_fields_and_a_misspelled_one_is_refused()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
         string graphId = await CreateProjectWithEffectAsync(client, Path.Combine(workspace, "schema.bep"));
 
         IList<McpClientTool> tools = await client.ListToolsAsync();
-        JsonElement operation = tools.Single(tool => tool.Name == "edit_node_graph").JsonSchema
-            .GetProperty("properties").GetProperty("operations").GetProperty("items").GetProperty("properties");
-        CallToolResult misspelled = await client.CallToolAsync("edit_node_graph", new Dictionary<string, object?>
-        {
-            ["graphId"] = graphId,
-            ["operations"] = new JsonArray(new JsonObject { ["op"] = "add", ["ref"] = "time", ["typ"] = "TimeNode" })
-        });
+        JsonElement operation = tools
+            .Single(tool => tool.Name == "edit_node_graph")
+            .JsonSchema.GetProperty("properties")
+            .GetProperty("operations")
+            .GetProperty("items")
+            .GetProperty("properties");
+        CallToolResult misspelled = await client.CallToolAsync(
+            "edit_node_graph",
+            new Dictionary<string, object?>
+            {
+                ["graphId"] = graphId,
+                ["operations"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["op"] = "add",
+                        ["ref"] = "time",
+                        ["typ"] = "TimeNode",
+                    }
+                ),
+            }
+        );
         ToolResult<EditNodeGraphResponse> result = ToolResultReader.Read<EditNodeGraphResponse>(misspelled);
 
         Assert.Multiple(() =>
         {
-            Assert.That(operation.EnumerateObject().Select(property => property.Name),
-                Is.SupersetOf(new[] { "op", "ref", "type", "node", "graph", "values", "from", "to", "port", "replace" }));
+            Assert.That(
+                operation.EnumerateObject().Select(property => property.Name),
+                Is.SupersetOf(new[] { "op", "ref", "type", "node", "graph", "values", "from", "to", "port", "replace" })
+            );
             Assert.That(operation.TryGetProperty("unknownFields", out _), Is.False);
             Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
             Assert.That(result.Error?.Message, Does.Contain("'typ'"));
@@ -56,18 +74,23 @@ public sealed class NodeGraphMcpTests
         TestGpu.RequireAnyDevice();
         string workspace = TestWorkspace.CreateDirectory();
         string project = Path.Combine(workspace, "glow.bep");
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
         string graphId = await CreateProjectWithEffectAsync(client, project);
         string plain = await RenderAsync(client, Path.Combine(workspace, "plain.png"), 0.5);
 
-        JsonArray operations = NodeGraphGuide.LoadExamples().Single(example => example.Name == "multi-pass-glow").Operations;
+        JsonArray operations = NodeGraphGuide
+            .LoadExamples()
+            .Single(example => example.Name == "multi-pass-glow")
+            .Operations;
         ToolResult<EditNodeGraphResponse> edit = ToolResultReader.Read<EditNodeGraphResponse>(
-            await client.CallToolAsync("edit_node_graph", new Dictionary<string, object?>
-            {
-                ["graphId"] = graphId,
-                ["operations"] = operations.DeepClone()
-            }));
+            await client.CallToolAsync(
+                "edit_node_graph",
+                new Dictionary<string, object?> { ["graphId"] = graphId, ["operations"] = operations.DeepClone() }
+            )
+        );
         Assert.That(edit.IsSuccess, Is.True, edit.Error?.Message);
         Assert.That(edit.Value!.Applied, Is.True, string.Join("; ", edit.Value.Diagnostics.Select(d => d.Message)));
 
@@ -78,7 +101,9 @@ public sealed class NodeGraphMcpTests
         await RenderAsync(client, Path.Combine(workspace, "double.png"), 0.5, renderScale: 2);
 
         AssertSuccess(await client.CallToolAsync("save_project", new Dictionary<string, object?>()));
-        AssertSuccess(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = project }));
+        AssertSuccess(
+            await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = project })
+        );
         string reopened = await RenderAsync(client, Path.Combine(workspace, "reopened.png"), 0.5);
 
         using SKBitmap plainBitmap = SKBitmap.Decode(plain);
@@ -109,7 +134,8 @@ public sealed class NodeGraphMcpTests
             Path.Combine(TestWorkspace.CreateDirectory(), "failed.png"),
             1,
             CancellationToken.None,
-            TestFonts.Manager);
+            TestFonts.Manager
+        );
 
         Assert.That(response.Warnings, Has.Some.Contain($"node {pass.Id.Value}"));
     }
@@ -125,7 +151,8 @@ public sealed class NodeGraphMcpTests
         RenderTools tools = TestRenderTools.Create(scene.Session.CreateManager(), renderJobs: jobs);
 
         ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(
-            await tools.RenderStoryboard(TestWorkspace.CreateDirectory(), timeSeconds: [0, 0.5, 1.5]));
+            await tools.RenderStoryboard(TestWorkspace.CreateDirectory(), timeSeconds: [0, 0.5, 1.5])
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         RenderStoryboardResponse response = result.Value!.Result!;
@@ -143,19 +170,27 @@ public sealed class NodeGraphMcpTests
         using var scene = new NodeGraphTestScene();
         scene.Element.Start.Value = MediaTime.FromSeconds(0.5);
         ShaderFullscreenPassNode pass = AddFailingPass(scene.Graph, code);
-        var encoder = new DelegateEncoder(".graph-test", async (controller, frames, _, token) =>
-        {
-            for (long frameIndex = 0; frameIndex < frames.FrameCount; frameIndex++)
+        var encoder = new DelegateEncoder(
+            ".graph-test",
+            async (controller, frames, _, token) =>
             {
-                token.ThrowIfCancellationRequested();
-                using Bitmap? bitmap = await frames.ReadNextFrame();
-                Assert.That(bitmap, Is.Not.Null);
-            }
+                for (long frameIndex = 0; frameIndex < frames.FrameCount; frameIndex++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    using Bitmap? bitmap = await frames.ReadNextFrame();
+                    Assert.That(bitmap, Is.Not.Null);
+                }
 
-            await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
-        }, audioEnabled: false);
+                await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
+            },
+            audioEnabled: false
+        );
         using var jobs = new RenderJobManager();
-        RenderTools tools = TestRenderTools.Create(scene.Session.CreateManager(), new EncoderRegistration(encoder), jobs);
+        RenderTools tools = TestRenderTools.Create(
+            scene.Session.CreateManager(),
+            new EncoderRegistration(encoder),
+            jobs
+        );
         string outputPath = Path.Combine(TestWorkspace.CreateDirectory(), "failed.graph-test");
 
         ToolResult<ExportVideoResult> result = await tools.ExportVideo(outputPath, frameRateNumerator: 2);
@@ -185,60 +220,81 @@ public sealed class NodeGraphMcpTests
     // A project with one element holding a white rectangle whose effect is an empty node graph; returns the effect's Id.
     private static async Task<string> CreateProjectWithEffectAsync(McpClient client, string path)
     {
-        AssertSuccess(await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = path,
-            ["width"] = 96,
-            ["height"] = 64,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:02"
-        }));
+        AssertSuccess(
+            await client.CallToolAsync(
+                "create_project",
+                new Dictionary<string, object?>
+                {
+                    ["path"] = path,
+                    ["width"] = 96,
+                    ["height"] = 64,
+                    ["frameRate"] = 30,
+                    ["duration"] = "00:00:02",
+                }
+            )
+        );
 
         var patch = new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = "[Beutl.ProjectSystem]:Element",
-                ["Name"] = "Glow",
-                ["Start"] = "00:00:00",
-                ["Length"] = "00:00:02",
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                    ["Width"] = 24,
-                    ["Height"] = 16,
-                    ["Fill"] = new JsonObject
-                    {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SolidColorBrush)),
-                        ["Color"] = CoreSerializer.SerializeToJsonNode(Colors.White)
-                    },
-                    ["FilterEffect"] = new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(NodeGraphFilterEffect)) }
-                })
-            })
+                    ["$type"] = "[Beutl.ProjectSystem]:Element",
+                    ["Name"] = "Glow",
+                    ["Start"] = "00:00:00",
+                    ["Length"] = "00:00:02",
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                            ["Width"] = 24,
+                            ["Height"] = 16,
+                            ["Fill"] = new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SolidColorBrush)),
+                                ["Color"] = CoreSerializer.SerializeToJsonNode(Colors.White),
+                            },
+                            ["FilterEffect"] = new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(NodeGraphFilterEffect)),
+                            },
+                        }
+                    ),
+                }
+            ),
         };
         ToolResult<ApplyEditResponse> apply = ToolResultReader.Read<ApplyEditResponse>(
-            await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-            {
-                ["patch"] = patch,
-                ["schemaVersion"] = SchemaVersion.Current
-            }));
+            await client.CallToolAsync(
+                "apply_edit",
+                new Dictionary<string, object?> { ["patch"] = patch, ["schemaVersion"] = SchemaVersion.Current }
+            )
+        );
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
-        return apply.Value!.CreatedIds
-            .Single(created => created.Type == IdentityHelper.WriteDiscriminator(typeof(NodeGraphFilterEffect)))
+        return apply
+            .Value!.CreatedIds.Single(created =>
+                created.Type == IdentityHelper.WriteDiscriminator(typeof(NodeGraphFilterEffect))
+            )
             .Id;
     }
 
     private static async Task<string> RenderAsync(McpClient client, string path, double time, float renderScale = 1)
     {
         ToolResult<RenderStillResponse> result = ToolResultReader.Read<RenderStillResponse>(
-            await client.CallToolAsync("render_still", new Dictionary<string, object?>
-            {
-                ["outputPath"] = path,
-                ["timeSeconds"] = time,
-                ["renderScale"] = renderScale
-            }));
+            await client.CallToolAsync(
+                "render_still",
+                new Dictionary<string, object?>
+                {
+                    ["outputPath"] = path,
+                    ["timeSeconds"] = time,
+                    ["renderScale"] = renderScale,
+                }
+            )
+        );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        Assert.That(result.Value!.Warnings.Where(warning => warning.StartsWith("Node graph", StringComparison.Ordinal)), Is.Empty);
+        Assert.That(
+            result.Value!.Warnings.Where(warning => warning.StartsWith("Node graph", StringComparison.Ordinal)),
+            Is.Empty
+        );
         return path;
     }
 
@@ -254,8 +310,12 @@ public sealed class NodeGraphMcpTests
             {
                 SKColor p = a.GetPixel(x, y);
                 SKColor q = b.GetPixel(x, y);
-                if (Math.Abs(p.Red - q.Red) > 1 || Math.Abs(p.Green - q.Green) > 1
-                    || Math.Abs(p.Blue - q.Blue) > 1 || Math.Abs(p.Alpha - q.Alpha) > 1)
+                if (
+                    Math.Abs(p.Red - q.Red) > 1
+                    || Math.Abs(p.Green - q.Green) > 1
+                    || Math.Abs(p.Blue - q.Blue) > 1
+                    || Math.Abs(p.Alpha - q.Alpha) > 1
+                )
                 {
                     different++;
                 }
@@ -269,7 +329,11 @@ public sealed class NodeGraphMcpTests
     {
         Assert.That(result.IsError, Is.Not.True, result.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text);
         using JsonDocument document = JsonDocument.Parse(result.Content.OfType<TextContentBlock>().Single().Text);
-        Assert.That(document.RootElement.TryGetProperty("error", out JsonElement error) && error.ValueKind != JsonValueKind.Null,
-            Is.False, document.RootElement.ToString());
+        Assert.That(
+            document.RootElement.TryGetProperty("error", out JsonElement error)
+                && error.ValueKind != JsonValueKind.Null,
+            Is.False,
+            document.RootElement.ToString()
+        );
     }
 }

@@ -23,8 +23,10 @@ internal static class GitTestSupport
         using var process = Process.Start(startInfo)!;
         string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
-        if (process.ExitCode != 0
-            || output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is not { } path)
+        if (
+            process.ExitCode != 0
+            || output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is not { } path
+        )
         {
             Assert.Ignore("git is not available on this machine.");
             return "git";
@@ -33,10 +35,7 @@ internal static class GitTestSupport
         return path;
     }
 
-    public static async Task<string> RunGitAsync(
-        string gitPath,
-        string repositoryRoot,
-        params string[] arguments)
+    public static async Task<string> RunGitAsync(string gitPath, string repositoryRoot, params string[] arguments)
     {
         var startInfo = new ProcessStartInfo(gitPath)
         {
@@ -63,7 +62,8 @@ internal static class GitTestSupport
     // prompt, and puts the shell's own prompt back once that ends.
     public static async Task<bool> InitializeCurrentProjectAsync(
         Project project,
-        Func<CancellationToken, Task<GitIdentity?>> requestIdentityAsync)
+        Func<CancellationToken, Task<GitIdentity?>> requestIdentityAsync
+    )
     {
         Func<CancellationToken, Task<GitIdentity?>> shellPrompt = TestShell.VersionControl.RequestIdentityAsync;
         TestShell.VersionControl.RequestIdentityAsync = requestIdentityAsync;
@@ -131,7 +131,8 @@ internal sealed class RealGitScope : IAsyncDisposable
     public static async Task<RealGitScope> StartAsync(
         bool? autoCommitOnSave = null,
         bool? autoCommitOnClose = null,
-        bool? useLfsWhenAvailable = null)
+        bool? useLfsWhenAvailable = null
+    )
     {
         await TestReset.ResetShellAsync();
         var environment = new IsolatedGitEnvironment();
@@ -173,24 +174,20 @@ internal sealed class RealGitScope : IAsyncDisposable
         string projectName,
         bool initialize = true,
         int width = 640,
-        int height = 480)
+        int height = 480
+    )
     {
         string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, directoryName);
         Directory.CreateDirectory(location);
-        Project project = (await TestShell.Project.CreateProject(
-            width,
-            height,
-            new Rational(30),
-            44100,
-            projectName,
-            location))!;
+        Project project = (
+            await TestShell.Project.CreateProject(width, height, new Rational(30), 44100, projectName, location)
+        )!;
         HeadlessTestHelpers.Settle();
         if (initialize)
         {
-            bool initialized = await GitTestSupport.InitializeCurrentProjectAsync(
-                project,
-                _ => Task.FromResult<GitIdentity?>(
-                    new GitIdentity("Beutl Headless Test", "headless@example.invalid")));
+            bool initialized = await GitTestSupport.InitializeCurrentProjectAsync(project, _ =>
+                Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))
+            );
             Assert.That(initialized, Is.True);
         }
 

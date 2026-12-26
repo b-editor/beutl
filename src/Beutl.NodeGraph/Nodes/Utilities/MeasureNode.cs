@@ -46,7 +46,8 @@ public partial class MeasureNode : GraphNode
                             renderNode,
                             new RenderNodeRenderRequest { Intent = RenderIntent.Preview },
                             context.TargetDomain,
-                            static renderer => renderer.Measure().QueryBounds);
+                            static renderer => renderer.Measure().QueryBounds
+                        );
                     }
                     catch (RenderTargetDomainRequiredException) when (context.TargetDomain is null)
                     {

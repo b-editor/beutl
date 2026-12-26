@@ -44,8 +44,9 @@ public class NodeGraphLockTests
         var free = new ExpressionNode { Position = { Value = (20, 260) } };
         var target = new ExpressionNode { Position = { Value = (380, 260) } };
         var output = new OutputNode { Position = { Value = (380, 40) } };
-        using var scope = new LockedGraphScope(protect, [source, free, target, output],
-            graph => graph.Connect(output.InputPort, source.Output));
+        using var scope = new LockedGraphScope(protect, [source, free, target, output], graph =>
+            graph.Connect(output.InputPort, source.Output)
+        );
         string before = CoreSerializer.SerializeToJsonObject(scope.Graph).ToJsonString();
         GraphNodeView sourceView = scope.NodeView(source);
         Border handle = sourceView.FindControl<Border>("handle")!;
@@ -73,28 +74,44 @@ public class NodeGraphLockTests
         HeadlessTestHelpers.Render(3);
         // Read while shown: the items lose the graph as their data context when the menu closes.
         (string? Text, bool IsEnabled)[] subMenus =
-            [.. canvasMenu.Items.OfType<FAMenuFlyoutSubItem>().Select(item => (item.Text, item.IsEnabled))];
+        [
+            .. canvasMenu.Items.OfType<FAMenuFlyoutSubItem>().Select(item => (item.Text, item.IsEnabled)),
+        ];
         canvasMenu.Hide();
         var nodeMenu = (FAMenuFlyout)handle.ContextFlyout!;
         nodeMenu.ShowAt(handle);
         HeadlessTestHelpers.Render(3);
-        FAMenuFlyoutItem rename = nodeMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.RenameMenu));
+        FAMenuFlyoutItem rename = nodeMenu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => Equals(item.Text, Strings.RenameMenu));
         bool renameEnabled = rename.IsEnabled;
-        bool resetSizeEnabled = nodeMenu.Items.OfType<FAMenuFlyoutItem>()
-            .Single(item => item.Text == CommandNames.ResetNodeSize).IsEffectivelyEnabled;
+        bool resetSizeEnabled = nodeMenu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Text == CommandNames.ResetNodeSize)
+            .IsEffectivelyEnabled;
         nodeMenu.Hide();
         Assert.Multiple(() =>
         {
             Assert.That(CoreSerializer.SerializeToJsonObject(scope.Graph).ToJsonString(), Is.EqualTo(before));
             Assert.That(scope.History.UndoCount, Is.Zero);
             Assert.That(scope.History.IsEditing, Is.False);
-            Assert.That(scope.Model.Nodes[0].Position.Value, Is.EqualTo(new Point(20, 40)), "The node stays where the model has it.");
+            Assert.That(
+                scope.Model.Nodes[0].Position.Value,
+                Is.EqualTo(new Point(20, 40)),
+                "The node stays where the model has it."
+            );
             Assert.That(scope.Model.Nodes[3].IsExpanded.Value, Is.False, "Collapsing still works in the view.");
             Assert.That(scope.Lines(), Is.EqualTo(1), "No wire is drawn or dropped.");
-            Assert.That(scope.View.GetVisualDescendants().OfType<NodePortPoint>().Any(p => p.IsEffectivelyEnabled), Is.False,
-                "A port takes no drag, double click or menu.");
+            Assert.That(
+                scope.View.GetVisualDescendants().OfType<NodePortPoint>().Any(p => p.IsEffectivelyEnabled),
+                Is.False,
+                "A port takes no drag, double click or menu."
+            );
             Assert.That(((ICommand)scope.Model.Nodes[0].Delete).CanExecute(null), Is.False);
-            Assert.That(subMenus.Select(item => item.Text), Is.EquivalentTo(new[] { Strings.AddNode, NodeGraphStrings.Template_Templates }));
+            Assert.That(
+                subMenus.Select(item => item.Text),
+                Is.EquivalentTo(new[] { Strings.AddNode, NodeGraphStrings.Template_Templates })
+            );
             Assert.That(subMenus.Select(item => item.IsEnabled), Is.All.False, "Nothing can be added.");
             Assert.That(renameEnabled, Is.False);
             Assert.That(resetSizeEnabled, Is.False);
@@ -120,8 +137,10 @@ public class NodeGraphLockTests
         scope.Window.MouseDown(start, MouseButton.Left);
         scope.Window.MouseMove(start + new Vector(60, 30), RawInputModifiers.LeftMouseButton);
         HeadlessTestHelpers.Render(3);
-        if (resize) Assert.That(view.Bounds.Width, Is.EqualTo(275));
-        else Assert.That(scope.Model.Nodes[0].Position.Value, Is.EqualTo(new Point(80, 70)));
+        if (resize)
+            Assert.That(view.Bounds.Width, Is.EqualTo(275));
+        else
+            Assert.That(scope.Model.Nodes[0].Position.Value, Is.EqualTo(new Point(80, 70)));
         scope.Element.IsLocked.Value = true;
         scope.Window.MouseUp(start + new Vector(60, 30), MouseButton.Left);
         HeadlessTestHelpers.Render(3);
@@ -132,8 +151,10 @@ public class NodeGraphLockTests
             Assert.That(first.EditorSize.Value, Is.EqualTo(default(NodeEditorSize)));
             Assert.That(view.Bounds.Width, Is.EqualTo(first.EditorWidth));
             Assert.That(second.Position.Value, Is.EqualTo((20d, 260d)));
-            Assert.That(scope.Model.Nodes.Select(node => node.Position.Value),
-                Is.EqualTo(new[] { new Point(20, 40), new Point(20, 260) }));
+            Assert.That(
+                scope.Model.Nodes.Select(node => node.Position.Value),
+                Is.EqualTo(new[] { new Point(20, 40), new Point(20, 260) })
+            );
             Assert.That(scope.History.UndoCount, Is.Zero);
         });
     }
@@ -143,24 +164,40 @@ public class NodeGraphLockTests
     public async Task A_node_editor_is_read_only_on_a_locked_clip_and_seeks_keyframes_from_the_clip_start()
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("node-graph-lock");
-        await TestShell.AddElementAsync(editor, () => new NodeGraphDrawable(), MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(
+            editor,
+            () => new NodeGraphDrawable(),
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(2)
+        );
         Element element = scene.Children.Single();
         GraphModel graph = ((NodeGraphDrawable)element.Objects.Single()).Model.Value!;
         var node = new RectGeometryNode();
         node.Object.Value.Width.Value = 100;
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 200 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 200 } }
+        );
         node.Object.Value.Height.SetKeyFrameAnimation(animation);
         graph.Nodes.Add(node);
         editor.HistoryManager.Commit("test setup");
         element.IsLocked.Value = true;
         int undoCount = editor.HistoryManager.UndoCount;
         using var viewModel = new NodeGraphViewModel(graph, editor);
-        NumberEditorViewModel<float>[] editors = [.. viewModel.Nodes.Single().Items
-            .Select(item => item.PropertyEditorContext).OfType<NumberEditorViewModel<float>>()];
-        NumberEditorViewModel<float> width = editors.Single(e => ReferenceEquals(e.PropertyAdapter.GetEngineProperty(), node.Object.Value.Width));
-        NumberEditorViewModel<float> height = editors.Single(e => ReferenceEquals(e.PropertyAdapter.GetEngineProperty(), node.Object.Value.Height));
+        NumberEditorViewModel<float>[] editors =
+        [
+            .. viewModel
+                .Nodes.Single()
+                .Items.Select(item => item.PropertyEditorContext)
+                .OfType<NumberEditorViewModel<float>>(),
+        ];
+        NumberEditorViewModel<float> width = editors.Single(e =>
+            ReferenceEquals(e.PropertyAdapter.GetEngineProperty(), node.Object.Value.Width)
+        );
+        NumberEditorViewModel<float> height = editors.Single(e =>
+            ReferenceEquals(e.PropertyAdapter.GetEngineProperty(), node.Object.Value.Height)
+        );
 
         width.SetValue(100, 250);
         height.KeyFrameIndex.Value = 1;
@@ -170,8 +207,11 @@ public class NodeGraphLockTests
             Assert.That(width.CanEdit.Value, Is.False);
             Assert.That(node.Object.Value.Width.Value, Is.EqualTo(100));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
-            Assert.That(((IEditorClock)editor.GetService(typeof(IEditorClock))!).CurrentTime.Value,
-                Is.EqualTo(MediaTime.FromSeconds(3)), "The keyframe at 1 s is 1 s after the clip start.");
+            Assert.That(
+                ((IEditorClock)editor.GetService(typeof(IEditorClock))!).CurrentTime.Value,
+                Is.EqualTo(MediaTime.FromSeconds(3)),
+                "The keyframe at 1 s is 1 s after the clip start."
+            );
         });
     }
 
@@ -180,7 +220,12 @@ public class NodeGraphLockTests
     {
         private readonly CoreObjectOperationObserver _observer;
 
-        public LockedGraphScope(bool protect, GraphNode[] nodes, Action<GraphModel>? connect = null, bool lockClip = true)
+        public LockedGraphScope(
+            bool protect,
+            GraphNode[] nodes,
+            Action<GraphModel>? connect = null,
+            bool lockClip = true
+        )
         {
             var scene = new Scene(64, 64, "Scene");
             Element = new Element
@@ -197,11 +242,13 @@ public class NodeGraphLockTests
             if (protect)
             {
                 // Something else in the clip could not be loaded, so removing a node repairs nothing.
-                Element.AddObject(new FallbackEngineObject
-                {
-                    Json = new JsonObject { ["$type"] = ElementMigration.LegacyNodeTreeTypeName },
-                    Reason = FallbackReason.TypeNotFound,
-                });
+                Element.AddObject(
+                    new FallbackEngineObject
+                    {
+                        Json = new JsonObject { ["$type"] = ElementMigration.LegacyNodeTreeTypeName },
+                        Reason = FallbackReason.TypeNotFound,
+                    }
+                );
                 Element.SuppressedStorageSource = new SuppressedStorageSource([], Element.Uri);
             }
             else if (lockClip)
@@ -217,7 +264,12 @@ public class NodeGraphLockTests
             Editor.Setup(x => x.GetService(typeof(HistoryManager))).Returns(History);
             Model = new NodeGraphViewModel(Graph, Editor.Object);
             View = new NodeGraphView { DataContext = Model };
-            Window = new Window { Content = View, Width = 800, Height = 550 };
+            Window = new Window
+            {
+                Content = View,
+                Width = 800,
+                Height = 550,
+            };
             Window.Show();
             HeadlessTestHelpers.Render(3);
             ZoomBorder zoom = View.FindControl<ZoomBorder>("zoomBorder")!;
@@ -240,11 +292,17 @@ public class NodeGraphLockTests
 
         public Window Window { get; }
 
-        public GraphNodeView NodeView(GraphNode node) => View.GetVisualDescendants().OfType<GraphNodeView>()
-            .Single(view => view.DataContext is GraphNodeViewModel viewModel && viewModel.GraphNode == node);
+        public GraphNodeView NodeView(GraphNode node) =>
+            View.GetVisualDescendants()
+                .OfType<GraphNodeView>()
+                .Single(view => view.DataContext is GraphNodeViewModel viewModel && viewModel.GraphNode == node);
 
-        public NodePortPoint Socket(INodePort port) => View.GetVisualDescendants().OfType<NodePortPoint>()
-            .Single(point => point.DataContext is NodePortViewModel viewModel && viewModel.Model == port && point.Tag is null);
+        public NodePortPoint Socket(INodePort port) =>
+            View.GetVisualDescendants()
+                .OfType<NodePortPoint>()
+                .Single(point =>
+                    point.DataContext is NodePortViewModel viewModel && viewModel.Model == port && point.Tag is null
+                );
 
         public int Lines() => View.FindControl<Canvas>("canvas")!.Children.OfType<ConnectionLine>().Count();
 

@@ -44,7 +44,13 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
     private readonly object _gate = new();
     private GRBackendTexture? _backend;
 
-    private VulkanWin32SharedTexture(VulkanContext vulkan, nint handle, VulkanContext.ImportedImage imported, int width, int height)
+    private VulkanWin32SharedTexture(
+        VulkanContext vulkan,
+        nint handle,
+        VulkanContext.ImportedImage imported,
+        int width,
+        int height
+    )
     {
         _vulkan = vulkan;
         _handle = handle;
@@ -68,7 +74,8 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
             return GraphicsContextFactory.GetOrCreateShared() is VulkanContext { SupportsWin32TextureImport: true };
         }
 
-        return s_allowBackgroundOpen && GraphicsContextFactory.SharedContext is VulkanContext { SupportsWin32TextureImport: true };
+        return s_allowBackgroundOpen
+            && GraphicsContextFactory.SharedContext is VulkanContext { SupportsWin32TextureImport: true };
     }
 
     internal static BackgroundOpenScope AllowBackgroundOpenScope() => new();
@@ -106,9 +113,20 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
             return null;
         }
 
-        if (!vulkan.TryOpenWin32Image(handle, texture.Width, texture.Height, out VulkanContext.ImportedImage imported, out string? failure))
+        if (
+            !vulkan.TryOpenWin32Image(
+                handle,
+                texture.Width,
+                texture.Height,
+                out VulkanContext.ImportedImage imported,
+                out string? failure
+            )
+        )
         {
-            s_logger.LogWarning("A Direct3D 11 texture of the HTML renderer could not be opened by this device: {Reason}", failure);
+            s_logger.LogWarning(
+                "A Direct3D 11 texture of the HTML renderer could not be opened by this device: {Reason}",
+                failure
+            );
             CloseHandle(handle);
             return null;
         }
@@ -170,7 +188,8 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
             SKAlphaType.Premul,
             BitmapColorSpace.Srgb.SKColorSpace,
             static state => ((VulkanWin32SharedTexture)state).Release(),
-            this);
+            this
+        );
     }
 
     // For a canvas that draws on the CPU: the image is made on the GPU, where it is, and read into memory.
@@ -190,7 +209,13 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
                 return;
             }
 
-            var info = new SKImageInfo(_width, _height, SKColorType.Bgra8888, SKAlphaType.Premul, BitmapColorSpace.Srgb.SKColorSpace);
+            var info = new SKImageInfo(
+                _width,
+                _height,
+                SKColorType.Bgra8888,
+                SKAlphaType.Premul,
+                BitmapColorSpace.Srgb.SKColorSpace
+            );
             using var bitmap = new SKBitmap(info);
             if (image.ReadPixels(info, bitmap.GetPixels(), bitmap.RowBytes, 0, 0))
             {

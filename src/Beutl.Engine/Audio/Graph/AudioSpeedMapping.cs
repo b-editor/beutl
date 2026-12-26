@@ -17,8 +17,14 @@ internal sealed class AudioSpeedMapping : IDisposable
     private FiniteEndKey? _finiteEndKey;
     private double _finiteEndValue;
 
-    private readonly record struct FiniteEndKey(KeyFrameAnimation<float> Animation, int Version, int SampleRate,
-        double InputEnd, MediaTime OwnerStart, bool GlobalClock);
+    private readonly record struct FiniteEndKey(
+        KeyFrameAnimation<float> Animation,
+        int Version,
+        int SampleRate,
+        double InputEnd,
+        MediaTime OwnerStart,
+        bool GlobalClock
+    );
 
     public AudioSpeedMapping(Func<float, float>? normalize = null, double? minimumSpeedFallback = null)
     {
@@ -43,16 +49,18 @@ internal sealed class AudioSpeedMapping : IDisposable
     private KeyFrameAnimation<float>? KeyFrames => HasExpression ? null : Speed?.GetKeyFrameAnimation();
 
     // Keyframes that can only give one speed play as that speed does when it is fixed.
-    private KeyFrameAnimation<float>? Animation
-        => KeyFrames is { } animation && !TryGetConstantPercent(animation, out _) ? animation : null;
+    private KeyFrameAnimation<float>? Animation =>
+        KeyFrames is { } animation && !TryGetConstantPercent(animation, out _) ? animation : null;
 
     // The speed of a window that does not vary within it, the one an expression gave at its start if there is one.
     private float CurrentPercent
     {
         get
         {
-            if (HasExpression && _expressionPercent is { } expression) return expression;
-            if (KeyFrames is { } animation && TryGetConstantPercent(animation, out float constant)) return constant;
+            if (HasExpression && _expressionPercent is { } expression)
+                return expression;
+            if (KeyFrames is { } animation && TryGetConstantPercent(animation, out float constant))
+                return constant;
             return Speed?.Value ?? 100f;
         }
     }
@@ -89,10 +97,12 @@ internal sealed class AudioSpeedMapping : IDisposable
         }
 
         // An easing can overshoot the keyframes around it, and one of no known range can give anything.
-        if (!(speed > 0)
+        if (
+            !(speed > 0)
             || !animation.TryGetOutputRange(out float minimum, out float maximum)
             || Normalize(minimum) != speed
-            || Normalize(maximum) != speed)
+            || Normalize(maximum) != speed
+        )
         {
             return false;
         }
@@ -110,10 +120,11 @@ internal sealed class AudioSpeedMapping : IDisposable
             : null;
     }
 
-    private MediaTime GetOwnerStart(KeyFrameAnimation<float> animation)
-        => AnimationSampler.GetOwnerStart(Speed!) + (animation.UseGlobalClock.Value ? PreviewStartDelta : MediaTime.Zero);
+    private MediaTime GetOwnerStart(KeyFrameAnimation<float> animation) =>
+        AnimationSampler.GetOwnerStart(Speed!) + (animation.UseGlobalClock.Value ? PreviewStartDelta : MediaTime.Zero);
 
     public void AcknowledgeChanges() => IsInvalidated = false;
+
     private float Normalize(float percent) => _normalize?.Invoke(percent) ?? percent;
 
     public MediaTime MapOutputTimeToSource(MediaTime time)
@@ -143,8 +154,14 @@ internal sealed class AudioSpeedMapping : IDisposable
 
         Configure(sampleRate);
         var ownerStart = GetOwnerStart(animation);
-        var key = new FiniteEndKey(animation, _integrator.CacheVersion, sampleRate, end,
-            ownerStart, animation.UseGlobalClock.Value);
+        var key = new FiniteEndKey(
+            animation,
+            _integrator.CacheVersion,
+            sampleRate,
+            end,
+            ownerStart,
+            animation.UseGlobalClock.Value
+        );
         if (_finiteEndKey == key)
             return _finiteEndValue;
         MediaTime start = animation.UseGlobalClock.Value ? ownerStart : MediaTime.Zero;
@@ -167,9 +184,7 @@ internal sealed class AudioSpeedMapping : IDisposable
 
     private bool TryGetBoundedMinimumSpeedFactor(out double minimumSpeed)
     {
-        return TryGetMinimumSpeedFactor(out minimumSpeed)
-            && double.IsFinite(minimumSpeed)
-            && minimumSpeed > 0;
+        return TryGetMinimumSpeedFactor(out minimumSpeed) && double.IsFinite(minimumSpeed) && minimumSpeed > 0;
     }
 
     private bool TryGetMinimumSpeedFactor(out double minimumSpeed)
@@ -181,10 +196,12 @@ internal sealed class AudioSpeedMapping : IDisposable
             return true;
         }
 
-        if (!speedAnimation.TryGetOutputRange(out float minimumPercent, out float maximumPercent)
+        if (
+            !speedAnimation.TryGetOutputRange(out float minimumPercent, out float maximumPercent)
             || !float.IsFinite(minimumPercent)
             || !float.IsFinite(maximumPercent)
-            || minimumPercent > maximumPercent)
+            || minimumPercent > maximumPercent
+        )
         {
             minimumSpeed = _minimumSpeedFallback ?? default;
             return _minimumSpeedFallback.HasValue;
@@ -244,9 +261,7 @@ internal sealed class AudioSpeedMapping : IDisposable
                 return false;
             }
 
-            drainSpeed = _hasLastAnimatedSpeed && _lastSampleRate == sampleRate
-                ? _lastAnimatedSpeed
-                : minimumSpeed;
+            drainSpeed = _hasLastAnimatedSpeed && _lastSampleRate == sampleRate ? _lastAnimatedSpeed : minimumSpeed;
         }
         else
         {
@@ -267,11 +282,14 @@ internal sealed class AudioSpeedMapping : IDisposable
         var animation = KeyFrames!;
         var ownerStart = GetOwnerStart(animation);
         long startInSamples = context.TimeRange.Start.ToSamples(
-            context.SampleRate, roundSampleClock ? MidpointRounding.AwayFromZero : MidpointRounding.ToZero);
+            context.SampleRate,
+            roundSampleClock ? MidpointRounding.AwayFromZero : MidpointRounding.ToZero
+        );
         for (int i = 0; i < speeds.Length; i++)
         {
             float percent = animation.GetAnimatedValue(
-                ownerStart + MediaTime.FromSamples(startInSamples + i, context.SampleRate));
+                ownerStart + MediaTime.FromSamples(startInSamples + i, context.SampleRate)
+            );
             speeds[i] = Normalize(percent) / 100d;
         }
         if (!draining && speeds.Length > 0)

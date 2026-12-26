@@ -22,16 +22,16 @@ internal sealed class ProjectTemplateLibrary(string directoryPath)
 
     public string DirectoryPath { get; } = directoryPath;
 
-    public static ProjectTemplateLibrary CreateDefault()
-        => new(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "project-templates"));
+    public static ProjectTemplateLibrary CreateDefault() =>
+        new(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "project-templates"));
 
     /// <summary>Reads the templates in the folder, by name. A package that cannot be read is left out.</summary>
-    public Task<IReadOnlyList<ProjectTemplateItem>> LoadAsync(CancellationToken cancellationToken)
-        => Task.Run(() => Load(cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<ProjectTemplateItem>> LoadAsync(CancellationToken cancellationToken) =>
+        Task.Run(() => Load(cancellationToken), cancellationToken);
 
     /// <summary>The file a template named <paramref name="name"/> is saved to.</summary>
-    public string GetPackagePath(string name)
-        => Path.Combine(DirectoryPath, $"{name}.{EditorConstants.ProjectPackageExtension}");
+    public string GetPackagePath(string name) =>
+        Path.Combine(DirectoryPath, $"{name}.{EditorConstants.ProjectPackageExtension}");
 
     /// <summary>A name for a template that no template has yet: <paramref name="baseName"/>, or with a number after it.</summary>
     public string UniqueName(string baseName)
@@ -47,9 +47,11 @@ internal sealed class ProjectTemplateLibrary(string directoryPath)
     public ProjectTemplateItem? Rename(ProjectTemplateItem template, string newName)
     {
         newName = newName.Trim();
-        if (template.PackagePath is not { } packagePath
+        if (
+            template.PackagePath is not { } packagePath
             || newName.Length == 0
-            || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+        )
         {
             return null;
         }
@@ -113,27 +115,31 @@ internal sealed class ProjectTemplateLibrary(string directoryPath)
             using ZipArchive zip = ZipFile.OpenRead(packagePath);
             ZipArchiveEntry? projectEntry = zip.Entries.FirstOrDefault(entry =>
                 !entry.FullName.Contains('/')
-                && entry.Name.EndsWith($".{EditorConstants.ProjectFileExtension}", StringComparison.OrdinalIgnoreCase));
-            if (projectEntry is null
+                && entry.Name.EndsWith($".{EditorConstants.ProjectFileExtension}", StringComparison.OrdinalIgnoreCase)
+            );
+            if (
+                projectEntry is null
                 || FindFirstScene(zip, ReadJson(projectEntry)) is not { } sceneEntry
-                || ReadJson(sceneEntry) is not { } scene)
+                || ReadJson(sceneEntry) is not { } scene
+            )
             {
                 s_logger.LogWarning("The project template {Template} holds no project with a scene.", packagePath);
                 return null;
             }
 
             (int width, int height) = ReadSize(scene);
-            string frameRate = scene.TryGetPropertyValueAsJsonValue("FrameRate", out string? rate)
-                               && FrameRateText.Parse(rate) is { } parsed
-                ? FrameRateText.Format(parsed)
-                : "30";
-            int sampleRate = scene.TryGetPropertyValueAsJsonValue("SampleRate", out int samples) && samples > 0
-                ? samples
-                : 44100;
-            SpeakerLayout channels = scene.TryGetPropertyValueAsJsonValue("ChannelLayout", out int layout)
-                                     && Enum.IsDefined((SpeakerLayout)layout)
-                ? (SpeakerLayout)layout
-                : SpeakerLayout.Stereo;
+            string frameRate =
+                scene.TryGetPropertyValueAsJsonValue("FrameRate", out string? rate)
+                && FrameRateText.Parse(rate) is { } parsed
+                    ? FrameRateText.Format(parsed)
+                    : "30";
+            int sampleRate =
+                scene.TryGetPropertyValueAsJsonValue("SampleRate", out int samples) && samples > 0 ? samples : 44100;
+            SpeakerLayout channels =
+                scene.TryGetPropertyValueAsJsonValue("ChannelLayout", out int layout)
+                && Enum.IsDefined((SpeakerLayout)layout)
+                    ? (SpeakerLayout)layout
+                    : SpeakerLayout.Stereo;
 
             return ProjectTemplateItem.FromPackage(
                 packagePath,
@@ -144,9 +150,11 @@ internal sealed class ProjectTemplateLibrary(string directoryPath)
                 sampleRate,
                 channels,
                 ReadThumbnail(zip, projectEntry),
-                ReadDockLayout(zip, sceneEntry));
+                ReadDockLayout(zip, sceneEntry)
+            );
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex)
+            when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
         {
             s_logger.LogWarning(ex, "Failed to read the project template {Template}.", packagePath);
             return null;
@@ -163,17 +171,21 @@ internal sealed class ProjectTemplateLibrary(string directoryPath)
     // as an absolute one, falls back to the scene nearest the top.
     private static ZipArchiveEntry? FindFirstScene(ZipArchive zip, JsonObject? project)
     {
-        if (project?["items"] is JsonArray { Count: > 0 } items
+        if (
+            project?["items"] is JsonArray { Count: > 0 } items
             && items[0] is JsonValue first
             && first.TryGetValue(out string? reference)
             && !reference.Contains(':')
-            && zip.GetEntry(reference.Replace('\\', '/').TrimStart('.', '/')) is { } entry)
+            && zip.GetEntry(reference.Replace('\\', '/').TrimStart('.', '/')) is { } entry
+        )
         {
             return entry;
         }
 
-        return zip.Entries
-            .Where(e => e.Name.EndsWith($".{EditorConstants.SceneFileExtension}", StringComparison.OrdinalIgnoreCase))
+        return zip
+            .Entries.Where(e =>
+                e.Name.EndsWith($".{EditorConstants.SceneFileExtension}", StringComparison.OrdinalIgnoreCase)
+            )
             .OrderBy(e => e.FullName.Count(c => c == '/'))
             .ThenBy(e => e.FullName, StringComparer.Ordinal)
             .FirstOrDefault();
@@ -181,17 +193,23 @@ internal sealed class ProjectTemplateLibrary(string directoryPath)
 
     private static (int Width, int Height) ReadSize(JsonObject scene)
     {
-        if (scene.TryGetPropertyValueAsJsonValue("Width", out int width)
+        if (
+            scene.TryGetPropertyValueAsJsonValue("Width", out int width)
             && scene.TryGetPropertyValueAsJsonValue("Height", out int height)
-            && width > 0 && height > 0)
+            && width > 0
+            && height > 0
+        )
         {
             return (width, height);
         }
 
         // "1920, 1080"
-        if (scene.TryGetPropertyValueAsJsonValue("FrameSize", out string? frameSize)
+        if (
+            scene.TryGetPropertyValueAsJsonValue("FrameSize", out string? frameSize)
             && frameSize.Split(',') is [{ } w, { } h]
-            && int.TryParse(w, out width) && int.TryParse(h, out height))
+            && int.TryParse(w, out width)
+            && int.TryParse(h, out height)
+        )
         {
             return (width, height);
         }
@@ -227,8 +245,9 @@ internal sealed class ProjectTemplateLibrary(string directoryPath)
         string directory = sceneEntry.FullName.Contains('/')
             ? sceneEntry.FullName[..(sceneEntry.FullName.LastIndexOf('/') + 1)]
             : string.Empty;
-        string path = $"{directory}{EditorConstants.BeutlFolder}/{EditorConstants.ViewStateFolder}/"
-                      + $"{Path.GetFileNameWithoutExtension(sceneEntry.Name)}.config";
+        string path =
+            $"{directory}{EditorConstants.BeutlFolder}/{EditorConstants.ViewStateFolder}/"
+            + $"{Path.GetFileNameWithoutExtension(sceneEntry.Name)}.config";
         // A package made elsewhere may still hold its tools' state, such as a folder on another machine.
         return zip.GetEntry(path) is { } entry && ReadJson(entry) is { } state
             ? ProjectPackageService.TemplateLayoutOf(state)

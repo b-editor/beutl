@@ -43,9 +43,7 @@ public sealed class SpecializationConstantTests
     [Test]
     public void ValidateSpecializationConstants_NormalizesDefaultToEmpty()
     {
-        ImmutableArray<SpecializationConstant> result = SpecializationConstant.Validate(
-            default,
-            "options");
+        ImmutableArray<SpecializationConstant> result = SpecializationConstant.Validate(default, "options");
 
         Assert.That(result, Is.Empty);
         Assert.That(result.IsDefault, Is.False);
@@ -60,9 +58,7 @@ public sealed class SpecializationConstantTests
             SpecializationConstant.Create(0, 2, ShaderStage.Fragment),
         ];
 
-        ImmutableArray<SpecializationConstant> result = SpecializationConstant.Validate(
-            constants,
-            "options");
+        ImmutableArray<SpecializationConstant> result = SpecializationConstant.Validate(constants, "options");
 
         Assert.That(result, Is.EqualTo(constants));
     }
@@ -78,7 +74,8 @@ public sealed class SpecializationConstantTests
 
         Assert.That(
             () => SpecializationConstant.Validate(constants, "options"),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("options"));
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("options")
+        );
     }
 
     [TestCase(ShaderStage.None)]
@@ -86,12 +83,12 @@ public sealed class SpecializationConstantTests
     [TestCase(ShaderStage.AllGraphics)]
     public void ValidateSpecializationConstants_RejectsUnsupportedStages(ShaderStage stages)
     {
-        ImmutableArray<SpecializationConstant> constants =
-        [SpecializationConstant.Create(0, 1, stages)];
+        ImmutableArray<SpecializationConstant> constants = [SpecializationConstant.Create(0, 1, stages)];
 
         Assert.That(
             () => SpecializationConstant.Validate(constants, "options"),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("options"));
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("options")
+        );
     }
 
     [Test]
@@ -101,6 +98,7 @@ public sealed class SpecializationConstantTests
 
         Assert.That(
             () => SpecializationConstant.Validate(constants, "options"),
-            Throws.ArgumentException.With.Property("ParamName").EqualTo("options"));
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("options")
+        );
     }
 }

@@ -40,11 +40,24 @@ public class BrowserToolPanelsTests
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var uri = new Uri("https://example.com/long/path?q=value");
-        using var vm = new WebBrowserTabViewModel(CreateContext(root), uri, new BrowserProfile(Path.Combine(root, "profile.json")));
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var vm = new WebBrowserTabViewModel(
+            CreateContext(root),
+            uri,
+            new BrowserProfile(Path.Combine(root, "profile.json"))
+        );
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         vm.CompleteNavigation(uri, true, false, false);
-        var window = new Window { Content = view, Width = width, Height = 400, RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 400,
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -60,7 +73,9 @@ public class BrowserToolPanelsTests
             CheckHeight();
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), $"address-idle-{width}-{light}");
 
-            window.MouseMove(address.TranslatePoint(new Point(address.Bounds.Width / 2, address.Bounds.Height / 2), window)!.Value);
+            window.MouseMove(
+                address.TranslatePoint(new Point(address.Bounds.Width / 2, address.Bounds.Height / 2), window)!.Value
+            );
             HeadlessTestHelpers.Render();
             CheckHeight();
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), $"address-hover-{width}-{light}");
@@ -81,11 +96,16 @@ public class BrowserToolPanelsTests
             void CheckHeight()
             {
                 Assert.That(address.Bounds.Height, Is.EqualTo(menu.Bounds.Height));
-                Assert.That(address.TranslatePoint(default, view)!.Value.Y,
-                    Is.EqualTo(menu.TranslatePoint(default, view)!.Value.Y));
+                Assert.That(
+                    address.TranslatePoint(default, view)!.Value.Y,
+                    Is.EqualTo(menu.TranslatePoint(default, view)!.Value.Y)
+                );
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -102,10 +122,19 @@ public class BrowserToolPanelsTests
         profile.AddDownload(new Uri("https://videos.example.com/forest.mp4"), file);
         var uri = new Uri("https://example.com/");
         using var vm = new WebBrowserTabViewModel(CreateContext(root), uri, profile);
-        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         vm.CompleteNavigation(uri, true, false, false);
-        var window = new Window { Content = view, Width = width, Height = 640, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 640,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -120,12 +149,21 @@ public class BrowserToolPanelsTests
             double menuRight = menu.TranslatePoint(default, addressBar)!.Value.X + menu.Bounds.Width;
             Assert.Multiple(() =>
             {
-                Assert.That(header.Bounds.Height, Is.EqualTo(addressBar.Bounds.Height),
-                    "the panel header should match the address bar height");
-                Assert.That(header.Bounds.Width - closeRight, Is.EqualTo(addressBar.Bounds.Width - menuRight),
-                    "the panel close button should have the same right inset as the address bar menu");
-                Assert.That(close.Bounds.Size, Is.EqualTo(menu.Bounds.Size),
-                    "the two bars should use the same icon button size");
+                Assert.That(
+                    header.Bounds.Height,
+                    Is.EqualTo(addressBar.Bounds.Height),
+                    "the panel header should match the address bar height"
+                );
+                Assert.That(
+                    header.Bounds.Width - closeRight,
+                    Is.EqualTo(addressBar.Bounds.Width - menuRight),
+                    "the panel close button should have the same right inset as the address bar menu"
+                );
+                Assert.That(
+                    close.Bounds.Size,
+                    Is.EqualTo(menu.Bounds.Size),
+                    "the two bars should use the same icon button size"
+                );
             });
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), $"history-{width}");
             profile.ClearHistory();
@@ -133,10 +171,13 @@ public class BrowserToolPanelsTests
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), $"history-empty-{width}");
 
             Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(
-                new Uri("https://videos.example.com/forest-light.mp4?download=true"), default);
+                new Uri("https://videos.example.com/forest-light.mp4?download=true"),
+                default
+            );
             Dispatcher.UIThread.RunJobs();
             AssertFits(view);
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
+            var options = (BrowserDownloadOptionsView)
+                view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
             var confirm = options.FindControl<Button>("ConfirmDownloadButton")!;
             Assert.That(ToolTip.GetTip(confirm), Is.EqualTo(Strings.BrowserDownloadDragHint));
             // The dialog fades and grows in like the command palette, then settles at rest.
@@ -147,8 +188,13 @@ public class BrowserToolPanelsTests
                 Assert.That(card.RenderTransform, Is.TypeOf<ScaleTransform>());
             });
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => { HeadlessTestHelpers.Render(); return card.Opacity == 1 && card.RenderTransform is null; },
-                message: "The download options did not settle open.");
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return card.Opacity == 1 && card.RenderTransform is null;
+                },
+                message: "The download options did not settle open."
+            );
             Point confirmPosition = confirm.TranslatePoint(default, window)!.Value;
             Assert.That(confirmPosition.Y + confirm.Bounds.Height, Is.LessThanOrEqualTo(window.Bounds.Height));
             // The options are a popup under the address bar: on this tall tab their card takes the height of
@@ -157,8 +203,10 @@ public class BrowserToolPanelsTests
             {
                 Assert.That(view.FindControl<Popup>("DownloadOptionsPopup")!.IsOpen, Is.True);
                 Assert.That(card.Bounds.Height, Is.LessThan(window.Bounds.Height - addressBar.Bounds.Height));
-                Assert.That(confirmPosition.Y + confirm.Bounds.Height,
-                    Is.LessThan(window.Bounds.Height - addressBar.Bounds.Height));
+                Assert.That(
+                    confirmPosition.Y + confirm.Bounds.Height,
+                    Is.LessThan(window.Bounds.Height - addressBar.Bounds.Height)
+                );
                 // The popup width is capped (600px, minus the card's side margins) and centered under
                 // the address bar, however wide the tab is.
                 Assert.That(card.Bounds.Width, Is.LessThanOrEqualTo(600 - 16));
@@ -186,8 +234,13 @@ public class BrowserToolPanelsTests
             // The banner popup is width-capped and centered like the download dialog.
             var bannerScroll = view.FindControl<ScrollViewer>("BannerScroll")!;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => { HeadlessTestHelpers.Render(); return bannerScroll.Opacity == 1 && bannerScroll.RenderTransform is null; },
-                message: "The find banner did not settle open.");
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return bannerScroll.Opacity == 1 && bannerScroll.RenderTransform is null;
+                },
+                message: "The find banner did not settle open."
+            );
             var findPanel = view.FindControl<Border>("FindPanel")!;
             double findCenterX = findPanel.TranslatePoint(default, view)!.Value.X + findPanel.Bounds.Width / 2;
             Assert.That(findCenterX, Is.EqualTo(view.Bounds.Width / 2).Within(2));
@@ -195,7 +248,10 @@ public class BrowserToolPanelsTests
             Assert.That(view.FindControl<TextBox>("FindTextBox")!.Bounds.Width, Is.GreaterThan(140));
             Assert.That(view.FindControl<TextBlock>("FindStatusText")!.IsVisible, Is.False);
             Assert.That(view.FindControl<TextBlock>("FindCountText")!.IsEffectivelyVisible, Is.True);
-            Assert.That(view.FindControl<TextBlock>("FindCountText")!.Text, Is.EqualTo(string.Format(Strings.BrowserFindCount, 2, 24)));
+            Assert.That(
+                view.FindControl<TextBlock>("FindCountText")!.Text,
+                Is.EqualTo(string.Format(Strings.BrowserFindCount, 2, 24))
+            );
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), $"find-{width}");
             view.PageScriptRunner = _ => Task.FromResult<string?>("{\"Index\":0,\"Count\":0}");
             await view.FindInPageAsync(0);
@@ -205,10 +261,17 @@ public class BrowserToolPanelsTests
             view.PageScriptRunner = _ => Task.FromResult<string?>(null);
             await view.FindInPageAsync(0);
             Assert.That(view.FindControl<TextBlock>("FindCountText")!.Text, Is.Empty);
-            Assert.That(view.FindControl<TextBlock>("FindStatusText")!.Text, Is.EqualTo(Strings.BrowserFindUnavailable));
+            Assert.That(
+                view.FindControl<TextBlock>("FindStatusText")!.Text,
+                Is.EqualTo(Strings.BrowserFindUnavailable)
+            );
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), $"find-unavailable-{width}");
         }
-        finally { window.Close(); Directory.Delete(root, true); }
+        finally
+        {
+            window.Close();
+            Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -216,8 +279,16 @@ public class BrowserToolPanelsTests
     [TestCase(640)]
     public void LongPanelTitlesWrapWithoutClippingOrHidingTheCloseButton(int width)
     {
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
-        var window = new Window { Content = view, Width = width, Height = 360 };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 360,
+        };
         bool closed = false;
         try
         {
@@ -245,7 +316,10 @@ public class BrowserToolPanelsTests
             Assert.That(closed, Is.True);
             Assert.That(view.FindControl<Grid>("ToolPanel")!.IsVisible, Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -257,52 +331,80 @@ public class BrowserToolPanelsTests
     [TestCase("current", false)]
     public async Task ZoomFailuresOnlyAffectThePageAndZoomThatRequestedThem(string supersededBy, bool throws)
     {
-        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, new Uri("https://original.example/"));
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            getPageTitle: _ => Task.FromResult<string?>("Page"))
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var vm = new WebBrowserTabViewModel(
+            TestShell.CreateEditorContextMock().Object,
+            new Uri("https://original.example/")
+        );
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            getPageTitle: _ => Task.FromResult<string?>("Page")
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         var pending = new TaskCompletionSource<string?>();
         view.PageScriptRunner = _ => pending.Task;
         Task zoom = view.SetPageZoomAsync(110);
         view.PageScriptRunner = _ => Task.FromResult<string?>("true");
         if (supersededBy == "navigation")
-            view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs
-            { Request = new Uri("https://next.example/"), IsSuccess = true });
+            view.OnNavigationCompleted(
+                null,
+                new WebViewNavigationCompletedEventArgs { Request = new Uri("https://next.example/"), IsSuccess = true }
+            );
         else if (supersededBy == "zoom")
             await view.SetPageZoomAsync(120);
         else if (supersededBy == "same zoom")
             await view.SetPageZoomAsync(110);
 
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
-        if (throws) pending.SetException(new InvalidOperationException("The previous script context was destroyed."));
-        else pending.SetResult("false");
+        if (throws)
+            pending.SetException(new InvalidOperationException("The previous script context was destroyed."));
+        else
+            pending.SetResult("false");
         await zoom;
         bool current = supersededBy == "current";
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.EqualTo(!current));
-        Assert.That(view.FindControl<TextBlock>("DownloadStatusText")!.Text,
-            Is.EqualTo(current ? Strings.BrowserPageToolsUnavailable : Strings.BrowserPageDownloadRequest));
+        Assert.That(
+            view.FindControl<TextBlock>("DownloadStatusText")!.Text,
+            Is.EqualTo(current ? Strings.BrowserPageToolsUnavailable : Strings.BrowserPageDownloadRequest)
+        );
     }
 
     [AvaloniaTest]
     public async Task FindFeedbackIndicatesWhenTheMatchLimitIsReached()
     {
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.FindControl<Border>("FindPanel")!.IsVisible = true;
         view.FindControl<TextBox>("FindTextBox")!.Text = "a";
         view.PageScriptRunner = _ => Task.FromResult<string?>("{\"Index\":1,\"Count\":1000,\"LimitReached\":true}");
         await view.FindInPageAsync(0);
-        Assert.That(view.FindControl<TextBlock>("FindCountText")!.Text,
-            Is.EqualTo(string.Format(Strings.BrowserFindCount, 1, "1000+")));
+        Assert.That(
+            view.FindControl<TextBlock>("FindCountText")!.Text,
+            Is.EqualTo(string.Format(Strings.BrowserFindCount, 1, "1000+"))
+        );
         Assert.That(view.FindControl<Button>("FindNextButton")!.IsEnabled, Is.True);
     }
 
     [AvaloniaTest]
     public async Task FindFeedbackIgnoresResultsFromAnOlderRequest()
     {
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.FindControl<Border>("FindPanel")!.IsVisible = true;
         var first = new TaskCompletionSource<string?>();
         var second = new TaskCompletionSource<string?>();
@@ -316,7 +418,10 @@ public class BrowserToolPanelsTests
         await newRequest;
         first.SetResult("{\"Index\":0,\"Count\":0}");
         await oldRequest;
-        Assert.That(view.FindControl<TextBlock>("FindCountText")!.Text, Is.EqualTo(string.Format(Strings.BrowserFindCount, 2, 3)));
+        Assert.That(
+            view.FindControl<TextBlock>("FindCountText")!.Text,
+            Is.EqualTo(string.Format(Strings.BrowserFindCount, 2, 3))
+        );
         Assert.That(view.FindControl<TextBlock>("FindStatusText")!.IsVisible, Is.False);
         Assert.That(view.FindControl<Button>("FindNextButton")!.IsEnabled, Is.True);
     }
@@ -324,9 +429,24 @@ public class BrowserToolPanelsTests
     [AvaloniaTest]
     public void UnsavedProjectsDisableUnavailableChoicesAndOtherTabsKeepTheirSelection()
     {
-        var first = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project-a", "/materials-a", true);
-        var second = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project-b", "/materials-b", true);
-        var unsaved = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), null, "/materials", false);
+        var first = new BrowserDownloadOptionsView(
+            new Uri("https://example.com/media.mp4"),
+            "/project-a",
+            "/materials-a",
+            true
+        );
+        var second = new BrowserDownloadOptionsView(
+            new Uri("https://example.com/media.mp4"),
+            "/project-b",
+            "/materials-b",
+            true
+        );
+        var unsaved = new BrowserDownloadOptionsView(
+            new Uri("https://example.com/media.mp4"),
+            null,
+            "/materials",
+            false
+        );
         var window = new Window { Content = new StackPanel { Children = { first, second, unsaved } } };
         try
         {
@@ -339,7 +459,10 @@ public class BrowserToolPanelsTests
             Assert.That(unsaved.FindControl<CheckBox>("AddToTimelineCheckBox")!.IsEnabled, Is.False);
             Assert.That(unsaved.AddToTimeline, Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -348,8 +471,18 @@ public class BrowserToolPanelsTests
         // The remembered folder is process-wide: another test that picks one must not change this test's start.
         string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
         BrowserDownloadOptionsView.RememberedCustomDirectory = null;
-        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
-        var window = new Window { Content = options, Width = 480, Height = 640 };
+        var options = new BrowserDownloadOptionsView(
+            new Uri("https://example.com/media.mp4"),
+            "/project",
+            "/materials",
+            true
+        );
+        var window = new Window
+        {
+            Content = options,
+            Width = 480,
+            Height = 640,
+        };
         try
         {
             window.Show();
@@ -359,8 +492,11 @@ public class BrowserToolPanelsTests
             var browse = options.FindControl<Button>("BrowseCustomDestinationButton")!;
             var confirm = options.FindControl<Button>("ConfirmDownloadButton")!;
             var behavior = Interaction.GetBehaviors(confirm).OfType<BrowserDownloadDragBehavior>().Single();
-            options.DragDataFactory = directory => new BrowserDownloadDragData("media.mp4",
-                "https://example.com/media.mp4", Task.FromResult<string?>(directory));
+            options.DragDataFactory = directory => new BrowserDownloadDragData(
+                "media.mp4",
+                "https://example.com/media.mp4",
+                Task.FromResult<string?>(directory)
+            );
 
             Assert.That(browse.IsEnabled, Is.False);
             custom.IsChecked = true;
@@ -382,11 +518,18 @@ public class BrowserToolPanelsTests
             Dispatcher.UIThread.RunJobs();
             Assert.That(options.CustomDirectory, Is.EqualTo("/custom-folder"));
             Assert.That(options.SelectedDirectory, Is.EqualTo("/custom-folder"));
-            Assert.That(options.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
-                Does.Contain("/custom-folder"));
+            Assert.That(
+                options.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                Does.Contain("/custom-folder")
+            );
             Assert.That(behavior.CreateDragData!()?.File.Result, Is.EqualTo("/custom-folder"));
 
-            var next = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
+            var next = new BrowserDownloadOptionsView(
+                new Uri("https://example.com/media.mp4"),
+                "/project",
+                "/materials",
+                true
+            );
             Assert.That(next.CustomDirectory, Is.EqualTo("/custom-folder"));
             Assert.That(next.SelectedDirectory, Is.EqualTo("/project"));
 
@@ -406,8 +549,18 @@ public class BrowserToolPanelsTests
     {
         string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
         BrowserDownloadOptionsView.RememberedCustomDirectory = null;
-        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
-        var window = new Window { Content = options, Width = 480, Height = 640 };
+        var options = new BrowserDownloadOptionsView(
+            new Uri("https://example.com/media.mp4"),
+            "/project",
+            "/materials",
+            true
+        );
+        var window = new Window
+        {
+            Content = options,
+            Width = 480,
+            Height = 640,
+        };
         try
         {
             window.Show();
@@ -447,8 +600,18 @@ public class BrowserToolPanelsTests
     {
         string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
         BrowserDownloadOptionsView.RememberedCustomDirectory = null;
-        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
-        var window = new Window { Content = options, Width = 480, Height = 640 };
+        var options = new BrowserDownloadOptionsView(
+            new Uri("https://example.com/media.mp4"),
+            "/project",
+            "/materials",
+            true
+        );
+        var window = new Window
+        {
+            Content = options,
+            Width = 480,
+            Height = 640,
+        };
         try
         {
             window.Show();
@@ -504,23 +667,40 @@ public class BrowserToolPanelsTests
         var folder = new Mock<IStorageFolder>();
         folder.SetupGet(x => x.Path).Returns(new Uri(picked));
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        storage.Setup(x => x.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
+        storage
+            .Setup(x => x.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
             .ReturnsAsync(new[] { folder.Object });
-        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
-        var window = new Window { Content = options, Width = 480, Height = 640 };
+        var options = new BrowserDownloadOptionsView(
+            new Uri("https://example.com/media.mp4"),
+            "/project",
+            "/materials",
+            true
+        );
+        var window = new Window
+        {
+            Content = options,
+            Width = 480,
+            Height = 640,
+        };
         TestStorageProviderFactory.SetProvider(window, storage.Object);
         try
         {
             window.Show();
             // No FolderPicker seam: Browse must go through the window's storage provider.
-            options.FindControl<Button>("BrowseCustomDestinationButton")!
+            options
+                .FindControl<Button>("BrowseCustomDestinationButton")!
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
 
             Assert.That(options.CustomDirectory, Is.EqualTo(picked));
             Assert.That(options.SelectedDirectory, Is.EqualTo(picked));
-            storage.Verify(x => x.OpenFolderPickerAsync(It.Is<FolderPickerOpenOptions>(
-                pickerOptions => !pickerOptions.AllowMultiple)), Times.Once);
+            storage.Verify(
+                x =>
+                    x.OpenFolderPickerAsync(
+                        It.Is<FolderPickerOpenOptions>(pickerOptions => !pickerOptions.AllowMultiple)
+                    ),
+                Times.Once
+            );
         }
         finally
         {
@@ -535,8 +715,18 @@ public class BrowserToolPanelsTests
     {
         string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
         BrowserDownloadOptionsView.RememberedCustomDirectory = null;
-        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
-        var window = new Window { Content = options, Width = 480, Height = 640 };
+        var options = new BrowserDownloadOptionsView(
+            new Uri("https://example.com/media.mp4"),
+            "/project",
+            "/materials",
+            true
+        );
+        var window = new Window
+        {
+            Content = options,
+            Width = 480,
+            Height = 640,
+        };
         try
         {
             window.Show();
@@ -544,14 +734,14 @@ public class BrowserToolPanelsTests
             options.Confirmed += () => confirmed = true;
             options.FolderPicker = () => Task.FromException<string?>(new InvalidOperationException("picker failed"));
 
-            options.FindControl<Button>("BrowseCustomDestinationButton")!
+            options
+                .FindControl<Button>("BrowseCustomDestinationButton")!
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             Assert.That(options.CustomDirectory, Is.Null);
             Assert.That(options.SelectedDirectory, Is.Null);
 
-            options.FindControl<Button>("ConfirmDownloadButton")!
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            options.FindControl<Button>("ConfirmDownloadButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             Assert.That(confirmed, Is.False);
         }
@@ -567,14 +757,27 @@ public class BrowserToolPanelsTests
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         using var client = new HttpClient(new PendingMediaHandler());
-        using var vm = new WebBrowserTabViewModel(CreateContext(root), new Uri("https://example.com/"),
-            new BrowserProfile(Path.Combine(root, "profile.json")));
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var vm = new WebBrowserTabViewModel(
+            CreateContext(root),
+            new Uri("https://example.com/"),
+            new BrowserProfile(Path.Combine(root, "profile.json"))
+        );
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         vm.CompleteNavigation(vm.CurrentUri, true, false, false);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
-        var window = new Window { Content = view, Width = 320, Height = 220, RequestedThemeVariant = ThemeVariant.Dark };
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 220,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -598,8 +801,13 @@ public class BrowserToolPanelsTests
             // The banner fades and grows in on showing, like the command palette; capture it at rest.
             var bannerScroll = view.FindControl<ScrollViewer>("BannerScroll")!;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => { HeadlessTestHelpers.Render(); return bannerScroll.Opacity == 1 && bannerScroll.RenderTransform is null; },
-                message: "The progress banner did not settle open.");
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return bannerScroll.Opacity == 1 && bannerScroll.RenderTransform is null;
+                },
+                message: "The progress banner did not settle open."
+            );
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), "download-progress-320");
             view.FindControl<Button>("DownloadCancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await pending;
@@ -608,7 +816,12 @@ public class BrowserToolPanelsTests
             view.FindControl<Button>("DismissDownloadStatusButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(view.FindControl<Grid>("DownloadStatusPanel")!.IsVisible, Is.False);
         }
-        finally { window.Close(); if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            window.Close();
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -619,8 +832,17 @@ public class BrowserToolPanelsTests
         var uri = new Uri("https://example.com/page");
         var profile = new BrowserProfile(file);
         using var vm = new WebBrowserTabViewModel(CreateContext(root), WebBrowserTabViewModel.BlankPage, profile);
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
         using var notifications = new NotificationCapture(TestShell.Notifications);
         try
         {
@@ -638,18 +860,24 @@ public class BrowserToolPanelsTests
             Assert.Multiple(() =>
             {
                 Assert.That(notification.Type, Is.EqualTo(NotificationType.Success));
-                Assert.That(notification.Message, Is.EqualTo(string.Format(Strings.BrowserBookmarkAdded, "Example Page")));
+                Assert.That(
+                    notification.Message,
+                    Is.EqualTo(string.Format(Strings.BrowserBookmarkAdded, "Example Page"))
+                );
             });
 
             vm.SetPageTitle(uri, null);
             OpenMenu(view, Strings.BrowserBookmarkThisPage);
-            Assert.That(new BrowserProfile(file).Bookmarks,
-                Is.EqualTo(new[] { new BrowserBookmark(uri.AbsoluteUri, "example.com") }));
+            Assert.That(
+                new BrowserProfile(file).Bookmarks,
+                Is.EqualTo(new[] { new BrowserBookmark(uri.AbsoluteUri, "example.com") })
+            );
         }
         finally
         {
             window.Close();
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
         }
     }
 
@@ -658,11 +886,21 @@ public class BrowserToolPanelsTests
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var uri = new Uri("https://example.com/page");
-        var profile = new BrowserProfile(Path.Combine(root, "profile.json"), _ => throw new IOException("write denied"));
+        var profile = new BrowserProfile(Path.Combine(root, "profile.json"), _ =>
+            throw new IOException("write denied")
+        );
         using var vm = new WebBrowserTabViewModel(CreateContext(root), uri, profile);
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         vm.CompleteNavigation(uri, true, false, false);
-        view.OnNativeDownloadRequested(new Uri("https://files.example/movie.mp4"), "movie.mp4", new IdleDownloadSource());
+        view.OnNativeDownloadRequested(
+            new Uri("https://files.example/movie.mp4"),
+            "movie.mp4",
+            new IdleDownloadSource()
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -674,14 +912,21 @@ public class BrowserToolPanelsTests
             {
                 Assert.That(profile.Bookmarks, Is.Empty);
                 Assert.That(notification.Type, Is.EqualTo(NotificationType.Error));
-                Assert.That(notification.Message, Is.EqualTo(string.Format(Strings.BrowserStorageError, "write denied")));
+                Assert.That(
+                    notification.Message,
+                    Is.EqualTo(string.Format(Strings.BrowserStorageError, "write denied"))
+                );
                 Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
-                Assert.That(view.FindControl<TextBlock>("DownloadStatusText")!.Text, Is.EqualTo(Strings.BrowserPageDownloadRequest));
+                Assert.That(
+                    view.FindControl<TextBlock>("DownloadStatusText")!.Text,
+                    Is.EqualTo(Strings.BrowserPageDownloadRequest)
+                );
             });
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
         }
     }
 
@@ -699,18 +944,31 @@ public class BrowserToolPanelsTests
         profile.AddDownload(new Uri("https://files.example/Setup.exe"), program);
         var uri = new Uri("https://example.com/");
         using var vm = new WebBrowserTabViewModel(CreateContext(temporary.Path), uri, profile);
-        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         vm.CompleteNavigation(uri, true, false, false);
-        var window = new Window { Content = view, Width = 640, Height = 640 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 640,
+        };
         try
         {
             window.Show();
             OpenMenu(view, Strings.BrowserDownloads);
             Dispatcher.UIThread.RunJobs();
-            Button Find(string file, string feature) => view.GetVisualDescendants().OfType<Button>().Single(button =>
-                button.Tag is BrowserDownloadRecord record && record.FilePath == file
-                && Beutl.Editor.Components.Helpers.UsageTracking.GetFeature(button) == feature);
+            Button Find(string file, string feature) =>
+                view.GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(button =>
+                        button.Tag is BrowserDownloadRecord record
+                        && record.FilePath == file
+                        && Beutl.Editor.Components.Helpers.UsageTracking.GetFeature(button) == feature
+                    );
 
             // Opening hands the file to the system, which would run a program; other files keep the folder button.
             Assert.Multiple(() =>
@@ -720,7 +978,10 @@ public class BrowserToolPanelsTests
                 Assert.That(Find(program, "WebBrowser.OpenHistoryFolder").IsVisible, Is.True);
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -738,18 +999,31 @@ public class BrowserToolPanelsTests
         profile.AddDownload(page, readme, generated: true);
         var uri = new Uri("https://example.com/");
         using var vm = new WebBrowserTabViewModel(CreateContext(temporary.Path), uri, profile);
-        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         vm.CompleteNavigation(uri, true, false, false);
-        var window = new Window { Content = view, Width = 640, Height = 640 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 640,
+        };
         try
         {
             window.Show();
             OpenMenu(view, Strings.BrowserDownloads);
             Dispatcher.UIThread.RunJobs();
-            Button Find(string file, string feature) => view.GetVisualDescendants().OfType<Button>().Single(button =>
-                button.Tag is BrowserDownloadRecord record && record.FilePath == file
-                && Beutl.Editor.Components.Helpers.UsageTracking.GetFeature(button) == feature);
+            Button Find(string file, string feature) =>
+                view.GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(button =>
+                        button.Tag is BrowserDownloadRecord record
+                        && record.FilePath == file
+                        && Beutl.Editor.Components.Helpers.UsageTracking.GetFeature(button) == feature
+                    );
 
             // Retrying requests the recorded address, which for a generated file is the page that made it.
             Assert.Multiple(() =>
@@ -759,7 +1033,10 @@ public class BrowserToolPanelsTests
                 Assert.That(Find(readme, "WebBrowser.OpenHistoryFolder").IsVisible, Is.True);
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -773,23 +1050,35 @@ public class BrowserToolPanelsTests
         profile.AddDownload(new Uri("https://files.example/clip.mp4"), media);
         var uri = new Uri("https://example.com/");
         using var vm = new WebBrowserTabViewModel(CreateContext(temporary.Path), uri, profile);
-        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         vm.CompleteNavigation(uri, true, false, false);
-        var window = new Window { Content = view, Width = 640, Height = 640 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 640,
+        };
         try
         {
             window.Show();
             OpenMenu(view, Strings.BrowserDownloads);
             Dispatcher.UIThread.RunJobs();
 
-            var behaviors = view.GetVisualDescendants().OfType<Border>()
+            var behaviors = view.GetVisualDescendants()
+                .OfType<Border>()
                 .Where(border => border.DataContext is BrowserDownloadHistoryItem item && item.Record.FilePath == media)
                 .SelectMany(Interaction.GetBehaviors)
                 .OfType<BrowserDownloadDragBehavior>();
             Assert.That(behaviors, Has.Exactly(1).Items);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static IEditorContext CreateContext(string root)
@@ -798,7 +1087,9 @@ public class BrowserToolPanelsTests
         var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) };
         project.Items.Add(scene);
         var context = TestShell.CreateEditorContextMock();
-        context.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+        context
+            .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+            .Returns(TestShell.Configuration);
         context.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
         context.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         context.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
@@ -810,7 +1101,9 @@ public class BrowserToolPanelsTests
     private static void OpenMenu(WebBrowserTabView view, string text)
     {
         var menu = (FAMenuFlyout)view.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-        menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == text).RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        menu.Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Text == text)
+            .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
     }
 
     private static bool IsMenuItemEnabled(WebBrowserTabView view, string text)
@@ -840,8 +1133,13 @@ public class BrowserToolPanelsTests
     private static void AssertFits(WebBrowserTabView view)
     {
         view.UpdateLayout();
-        foreach (var control in view.GetVisualDescendants().OfType<Control>()
-                     .Where(control => control is Button or TextBlock && control.IsEffectivelyVisible && control.Bounds.Width > 0))
+        foreach (
+            var control in view.GetVisualDescendants()
+                .OfType<Control>()
+                .Where(control =>
+                    control is Button or TextBlock && control.IsEffectivelyVisible && control.Bounds.Width > 0
+                )
+        )
         {
             Point position = control.TranslatePoint(default, view)!.Value;
             Assert.That(position.X, Is.GreaterThanOrEqualTo(-1), control.Name);
@@ -851,17 +1149,21 @@ public class BrowserToolPanelsTests
 
     private sealed class IdleDownloadSource : IBrowserDownloadSource
     {
-        public Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress, CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+        public Task<string> SaveAsync(
+            string directory,
+            IProgress<(long Received, long? Total)>? progress,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private sealed class PendingMediaHandler : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
             throw new InvalidOperationException("The pending request should be canceled.");

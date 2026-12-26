@@ -21,11 +21,19 @@ internal abstract class AgentTurnChangeRow(VersionChangeTarget? target, Action<V
     }
 
     public static IReadOnlyList<AgentTurnChangeRow> Create(
-        IReadOnlyList<AgentTurnSceneEdits>? scenes, string? ownScene, Action<VersionChangeTarget> open)
+        IReadOnlyList<AgentTurnSceneEdits>? scenes,
+        string? ownScene,
+        Action<VersionChangeTarget> open
+    )
     {
         var rows = new List<AgentTurnChangeRow>();
-        SceneChanges[] changed = [.. (scenes ?? []).Select(AgentTurnChanges.FromRecord).OfType<SceneChanges>()
-            .Where(scene => scene.SceneItems.Count + scene.Elements.Count > 0)];
+        SceneChanges[] changed =
+        [
+            .. (scenes ?? [])
+                .Select(AgentTurnChanges.FromRecord)
+                .OfType<SceneChanges>()
+                .Where(scene => scene.SceneItems.Count + scene.Elements.Count > 0),
+        ];
         foreach (SceneChanges scene in changed)
         {
             if (changed.Length > 1 || scene.SceneName != ownScene)
@@ -33,21 +41,29 @@ internal abstract class AgentTurnChangeRow(VersionChangeTarget? target, Action<V
             if (scene.SceneItems.Count > 0)
             {
                 rows.Add(new AgentChangedElementRow(Strings.VersionChange_SceneSection, open));
-                rows.AddRange(scene.SceneItems.Select(item => new AgentChangeRow(new(scene.ScenePath, null, item), item, open)));
+                rows.AddRange(
+                    scene.SceneItems.Select(item => new AgentChangeRow(new(scene.ScenePath, null, item), item, open))
+                );
             }
             foreach (ElementChanges element in scene.Elements)
             {
                 rows.Add(new AgentChangedElementRow(new(scene.ScenePath, element, null), element, open));
                 // That the element came or went stands beside its name.
-                rows.AddRange(element.Items.Where(item => item.Kind is not (ProjectChangeKind.ElementAdded or ProjectChangeKind.ElementRemoved))
-                    .Select(item => new AgentChangeRow(new(scene.ScenePath, element, item), item, open)));
+                rows.AddRange(
+                    element
+                        .Items.Where(item =>
+                            item.Kind is not (ProjectChangeKind.ElementAdded or ProjectChangeKind.ElementRemoved)
+                        )
+                        .Select(item => new AgentChangeRow(new(scene.ScenePath, element, item), item, open))
+                );
             }
         }
         return rows;
     }
 }
 
-internal sealed class AgentChangedSceneRow(string name, Action<VersionChangeTarget> open) : AgentTurnChangeRow(null, open)
+internal sealed class AgentChangedSceneRow(string name, Action<VersionChangeTarget> open)
+    : AgentTurnChangeRow(null, open)
 {
     public string Name { get; } = name;
 }
@@ -55,12 +71,15 @@ internal sealed class AgentChangedSceneRow(string name, Action<VersionChangeTarg
 internal sealed class AgentChangedElementRow : AgentTurnChangeRow
 {
     // What stands for the scene itself.
-    public AgentChangedElementRow(string name, Action<VersionChangeTarget> open) : base(null, open) => Name = name;
+    public AgentChangedElementRow(string name, Action<VersionChangeTarget> open)
+        : base(null, open) => Name = name;
 
-    public AgentChangedElementRow(VersionChangeTarget target, ElementChanges element, Action<VersionChangeTarget> open) : base(target, open)
+    public AgentChangedElementRow(VersionChangeTarget target, ElementChanges element, Action<VersionChangeTarget> open)
+        : base(target, open)
     {
         Name = element.Name;
-        Span = $"{AgentReviewNoteItem.FormatTime(element.Start.ToSeconds())}–"
+        Span =
+            $"{AgentReviewNoteItem.FormatTime(element.Start.ToSeconds())}–"
             + AgentReviewNoteItem.FormatTime((element.Start + element.Length).ToSeconds());
         IsAdded = element.Status == ElementChangeStatus.Added;
         IsRemoved = element.Status == ElementChangeStatus.Removed;
@@ -71,17 +90,27 @@ internal sealed class AgentChangedElementRow : AgentTurnChangeRow
     public bool IsAdded { get; }
     public bool IsRemoved { get; }
     public bool HasBadge => IsAdded || IsRemoved;
-    public string? Badge => IsAdded ? Strings.VersionChange_Added : IsRemoved ? Strings.VersionChange_Removed : null;
+    public string? Badge =>
+        IsAdded ? Strings.VersionChange_Added
+        : IsRemoved ? Strings.VersionChange_Removed
+        : null;
 }
 
 internal sealed class AgentChangeRow : AgentTurnChangeRow
 {
-    public AgentChangeRow(VersionChangeTarget target, ProjectChange change, Action<VersionChangeTarget> open) : base(target, open)
+    public AgentChangeRow(VersionChangeTarget target, ProjectChange change, Action<VersionChangeTarget> open)
+        : base(target, open)
     {
         Count = change.Count;
         Label = change.Path;
-        if (change.Kind is ProjectChangeKind.PropertyChanged or ProjectChangeKind.ElementSettingChanged or ProjectChangeKind.SceneSettingChanged
-            && Label is not null && Count == 1)
+        if (
+            change.Kind
+                is ProjectChangeKind.PropertyChanged
+                    or ProjectChangeKind.ElementSettingChanged
+                    or ProjectChangeKind.SceneSettingChanged
+            && Label is not null
+            && Count == 1
+        )
         {
             // What it is called and its values say all.
         }
@@ -92,7 +121,12 @@ internal sealed class AgentChangeRow : AgentTurnChangeRow
             {
                 // Such as "Size" beside "Added an animation to Size".
                 int last = Label.LastIndexOf(ElementChangeClassifier.PathSeparator, StringComparison.Ordinal);
-                if (change.Title.Contains(last < 0 ? Label : Label[(last + ElementChangeClassifier.PathSeparator.Length)..], StringComparison.Ordinal))
+                if (
+                    change.Title.Contains(
+                        last < 0 ? Label : Label[(last + ElementChangeClassifier.PathSeparator.Length)..],
+                        StringComparison.Ordinal
+                    )
+                )
                     Label = last < 0 ? null : Label[..last];
             }
         }
@@ -104,8 +138,10 @@ internal sealed class AgentChangeRow : AgentTurnChangeRow
     }
 
     public int Count { get; }
+
     // Which property it is, or whose.
     public string? Label { get; }
+
     // What was done to it, where that is not to give it another value.
     public string? Title { get; }
     public string? OldText { get; }
@@ -113,11 +149,18 @@ internal sealed class AgentChangeRow : AgentTurnChangeRow
     public string? NewText { get; }
     public IBrush? NewSwatch { get; }
     public bool HasArrow => OldText is not null && NewText is not null;
-    public string Description => string.Join(" ", new[] { Label, Title, OldText, HasArrow ? "→" : null, NewText }.OfType<string>());
+    public string Description =>
+        string.Join(" ", new[] { Label, Title, OldText, HasArrow ? "→" : null, NewText }.OfType<string>());
 
-    private static (string? Text, IBrush? Swatch) Describe(ProjectChangeValue? value) => value is null ? default
-        : (value.Time is { } time ? AgentReviewNoteItem.FormatTime(time.ToSeconds()) : value.Text.ReplaceLineEndings(" "),
-            value.Color is { } color ? new ImmutableSolidColorBrush(color.ToAvaColor()) : null);
+    private static (string? Text, IBrush? Swatch) Describe(ProjectChangeValue? value) =>
+        value is null
+            ? default
+            : (
+                value.Time is { } time
+                    ? AgentReviewNoteItem.FormatTime(time.ToSeconds())
+                    : value.Text.ReplaceLineEndings(" "),
+                value.Color is { } color ? new ImmutableSolidColorBrush(color.ToAvaColor()) : null
+            );
 }
 
 // The frame that shows best what a turn changed, before and after it.
@@ -145,7 +188,11 @@ internal sealed class AgentTurnPicture(PixelSize size, string label) : AgentBind
 {
     public double FrameWidth => size.Width;
     public double FrameHeight => size.Height;
-    public string Label { get; private set => Set(ref field, value); } = label;
+    public string Label
+    {
+        get;
+        private set => Set(ref field, value);
+    } = label;
     public AgentImagePreview? Preview
     {
         get;

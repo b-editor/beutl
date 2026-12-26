@@ -25,7 +25,11 @@ public sealed class VideoTransferInterpretationTests
     [TestCase(BitmapColorTransfer.Srgb, VideoTransferInterpretation.Bt1886, 18, 121)]
     [TestCase(BitmapColorTransfer.Unknown, VideoTransferInterpretation.QuickTime, 33, 139)]
     public void SourceVideosShareADecoderAndInterpretTheSameCodeValuesIndependently(
-        BitmapColorTransfer transfer, VideoTransferInterpretation interpretation, int shadow, int midtone)
+        BitmapColorTransfer transfer,
+        VideoTransferInterpretation interpretation,
+        int shadow,
+        int midtone
+    )
     {
         using var scope = ProxyTestScope.CreateWithoutProxy(s_size);
         var decoder = new PatchDecoder(transfer);
@@ -40,9 +44,16 @@ public sealed class VideoTransferInterpretationTests
         Assert.Multiple(() =>
         {
             Assert.That(decoder.OpenCount, Is.EqualTo(1));
-            Assert.That(autoPixels, Is.EqualTo(transfer == BitmapColorTransfer.Bt709 ? new[] { 33, 139 } : [30, 128]).Within(1));
+            Assert.That(
+                autoPixels,
+                Is.EqualTo(transfer == BitmapColorTransfer.Bt709 ? new[] { 33, 139 } : [30, 128]).Within(1)
+            );
             Assert.That(overridePixels, Is.EqualTo(new[] { shadow, midtone }).Within(1));
-            Assert.That(Draw(autoResource), Is.EqualTo(autoPixels), "Reinterpreting a frame must leave the shared bitmap untouched.");
+            Assert.That(
+                Draw(autoResource),
+                Is.EqualTo(autoPixels),
+                "Reinterpreting a frame must leave the shared bitmap untouched."
+            );
         });
     }
 
@@ -61,7 +72,11 @@ public sealed class VideoTransferInterpretationTests
         Assert.Multiple(() =>
         {
             Assert.That(expected[..3], Is.EqualTo(new[] { 128, 128, 128 }).Within(1));
-            Assert.That(expected[5], Is.GreaterThan(160), "The Display P3 blue component should be converted for display.");
+            Assert.That(
+                expected[5],
+                Is.GreaterThan(160),
+                "The Display P3 blue component should be converted for display."
+            );
             Assert.That(overridden, Is.EqualTo(expected).Within(1));
             Assert.That(DrawIccPatches(auto), Is.EqualTo(expected), "The shared decoded frame must stay unchanged.");
         });
@@ -82,13 +97,31 @@ public sealed class VideoTransferInterpretationTests
         BitmapColorSpace iccSpace = wideGamut
             ? BitmapColorSpace.CreateRgb(BitmapColorSpaceTransferFn.Srgb, BitmapColorSpaceXyz.Dcip3)
             : BitmapColorSpace.Srgb;
-        var tags = new VideoColorTags(BitmapColorTransfer.Bt709, BitmapColorPrimaries.Bt709, VideoColorMatrix.Bt709, VideoColorRange.Full);
+        var tags = new VideoColorTags(
+            BitmapColorTransfer.Bt709,
+            BitmapColorPrimaries.Bt709,
+            VideoColorMatrix.Bt709,
+            VideoColorRange.Full
+        );
         DateTime now = DateTime.UtcNow;
-        scope.Store.Register(new ProxyEntry(fingerprint, ProxyPreset.Quarter, ProxyState.Ready, proxyRelative, 4, s_size, s_size, now, now, null)
-        {
-            OriginalColorTags = tags,
-            OriginalColorSpace = iccSpace,
-        });
+        scope.Store.Register(
+            new ProxyEntry(
+                fingerprint,
+                ProxyPreset.Quarter,
+                ProxyState.Ready,
+                proxyRelative,
+                4,
+                s_size,
+                s_size,
+                now,
+                now,
+                null
+            )
+            {
+                OriginalColorTags = tags,
+                OriginalColorSpace = iccSpace,
+            }
+        );
 
         var decoder = new PatchDecoder(tags.Transfer, iccSpace, proxyPath);
         CompositionContext context = CreateContext(decoder);
@@ -103,7 +136,9 @@ public sealed class VideoTransferInterpretationTests
         Assert.That(reopenedStore.TryGet(fingerprint, ProxyPreset.Quarter)?.OriginalColorSpace, Is.EqualTo(iccSpace));
         context.Decoders!.ProxyResolver = new ProxyResolver(reopenedStore);
 
-        using var proxy = video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = context.Decoders, PreferProxy = true });
+        using var proxy = video.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = context.Decoders, PreferProxy = true }
+        );
         Assert.That(proxy.Source!.ProxyResolution, Is.Not.Null);
         Assert.That(DrawIccPatches(proxy), Is.EqualTo(expected).Within(1));
     }
@@ -138,7 +173,9 @@ public sealed class VideoTransferInterpretationTests
     public void ChangingOnlyTheTransferInterpretationInvalidatesTheRenderNode()
     {
         using var scope = ProxyTestScope.CreateWithoutProxy(s_size);
-        using var resource = VideoSource.Open(scope.OriginalPath).ToResource(CreateContext(new PatchDecoder(BitmapColorTransfer.Bt709)));
+        using var resource = VideoSource
+            .Open(scope.OriginalPath)
+            .ToResource(CreateContext(new PatchDecoder(BitmapColorTransfer.Bt709)));
         var fill = Brushes.Resource.White;
         using var node = new VideoSourceRenderNode(resource, 0, fill, null);
 
@@ -184,11 +221,8 @@ public sealed class VideoTransferInterpretationTests
         return new CompositionContext(MediaTime.Zero) { Decoders = decoders };
     }
 
-    private static SourceVideo CreateVideo(string path, VideoTransferInterpretation interpretation) => new()
-    {
-        Source = { Value = VideoSource.Open(path) },
-        TransferInterpretation = { Value = interpretation },
-    };
+    private static SourceVideo CreateVideo(string path, VideoTransferInterpretation interpretation) =>
+        new() { Source = { Value = VideoSource.Open(path) }, TransferInterpretation = { Value = interpretation } };
 
     private static int[] Draw(SourceVideo.Resource video)
     {
@@ -219,7 +253,10 @@ public sealed class VideoTransferInterpretationTests
     }
 
     private sealed class PatchDecoder(
-        BitmapColorTransfer transfer, BitmapColorSpace? iccSpace = null, string? proxyPath = null) : IDecoderInfo
+        BitmapColorTransfer transfer,
+        BitmapColorSpace? iccSpace = null,
+        string? proxyPath = null
+    ) : IDecoderInfo
     {
         public string Name => "Video transfer test decoder";
 
@@ -236,13 +273,20 @@ public sealed class VideoTransferInterpretationTests
         }
     }
 
-    private sealed class PatchReader(BitmapColorTransfer transfer, BitmapColorSpace? iccSpace, bool isProxy) : MediaReader
+    private sealed class PatchReader(BitmapColorTransfer transfer, BitmapColorSpace? iccSpace, bool isProxy)
+        : MediaReader
     {
-        public override VideoStreamInfo VideoInfo { get; } = new("test", 1L, s_size, new Rational(30, 1))
-        {
-            ColorTags = new VideoColorTags(transfer, BitmapColorPrimaries.Bt709, VideoColorMatrix.Bt709, VideoColorRange.Full),
-            HasIccProfile = iccSpace != null && !isProxy,
-        };
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("test", 1L, s_size, new Rational(30, 1))
+            {
+                ColorTags = new VideoColorTags(
+                    transfer,
+                    BitmapColorPrimaries.Bt709,
+                    VideoColorMatrix.Bt709,
+                    VideoColorRange.Full
+                ),
+                HasIccProfile = iccSpace != null && !isProxy,
+            };
 
         private Ref<Bitmap>? _frame;
 

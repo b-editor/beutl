@@ -20,21 +20,30 @@ namespace Beutl.Pages.SettingsPages;
 internal static class SettingsSyncRow
 {
     // The settings the row edits, each as "Section.Key", separated by spaces.
-    public static readonly AttachedProperty<string?> KeysProperty =
-        AvaloniaProperty.RegisterAttached<OptionsDisplayItem, string?>("Keys", typeof(SettingsSyncRow));
+    public static readonly AttachedProperty<string?> KeysProperty = AvaloniaProperty.RegisterAttached<
+        OptionsDisplayItem,
+        string?
+    >("Keys", typeof(SettingsSyncRow));
 
     // The dialog's settings sync view model, which the dialog sets on itself and its rows inherit.
     public static readonly AttachedProperty<SettingsSyncScopeViewModel?> SourceProperty =
         AvaloniaProperty.RegisterAttached<StyledElement, SettingsSyncScopeViewModel?>(
-            "Source", typeof(SettingsSyncRow), inherits: true);
+            "Source",
+            typeof(SettingsSyncRow),
+            inherits: true
+        );
 
     // Whether a part of a settings page is about this PC only, and so is not shown for another environment.
-    public static readonly AttachedProperty<bool> ThisEnvironmentOnlyProperty =
-        AvaloniaProperty.RegisterAttached<Control, bool>("ThisEnvironmentOnly", typeof(SettingsSyncRow));
+    public static readonly AttachedProperty<bool> ThisEnvironmentOnlyProperty = AvaloniaProperty.RegisterAttached<
+        Control,
+        bool
+    >("ThisEnvironmentOnly", typeof(SettingsSyncRow));
 
     // What follows the dialog for a row or a part while it is in the dialog.
-    private static readonly AttachedProperty<IDisposable?> FollowerProperty =
-        AvaloniaProperty.RegisterAttached<Control, IDisposable?>("Follower", typeof(SettingsSyncRow));
+    private static readonly AttachedProperty<IDisposable?> FollowerProperty = AvaloniaProperty.RegisterAttached<
+        Control,
+        IDisposable?
+    >("Follower", typeof(SettingsSyncRow));
 
     static SettingsSyncRow()
     {
@@ -49,24 +58,28 @@ internal static class SettingsSyncRow
 
     public static SettingsSyncScopeViewModel? GetSource(StyledElement element) => element.GetValue(SourceProperty);
 
-    public static void SetSource(StyledElement element, SettingsSyncScopeViewModel? value)
-        => element.SetValue(SourceProperty, value);
+    public static void SetSource(StyledElement element, SettingsSyncScopeViewModel? value) =>
+        element.SetValue(SourceProperty, value);
 
     public static bool GetThisEnvironmentOnly(Control control) => control.GetValue(ThisEnvironmentOnlyProperty);
 
-    public static void SetThisEnvironmentOnly(Control control, bool value)
-        => control.SetValue(ThisEnvironmentOnlyProperty, value);
+    public static void SetThisEnvironmentOnly(Control control, bool value) =>
+        control.SetValue(ThisEnvironmentOnlyProperty, value);
 
-    internal static string[] SplitKeys(string? keys)
-        => keys?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+    internal static string[] SplitKeys(string? keys) =>
+        keys?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
     // Whether the control shows as far as its page says, whatever hides it for another environment.
-    internal static bool IsShownByItsPage(Control control)
-        => control.GetBaseValue(Visual.IsVisibleProperty).GetValueOrDefault(true);
+    internal static bool IsShownByItsPage(Control control) =>
+        control.GetBaseValue(Visual.IsVisibleProperty).GetValueOrDefault(true);
 
     private static void Update(Control control)
     {
-        if (control is not OptionsDisplayItem && !GetThisEnvironmentOnly(control) && control.GetValue(FollowerProperty) is null)
+        if (
+            control is not OptionsDisplayItem
+            && !GetThisEnvironmentOnly(control)
+            && control.GetValue(FollowerProperty) is null
+        )
             return;
 
         control.GetValue(FollowerProperty)?.Dispose();
@@ -119,6 +132,7 @@ internal static class SettingsSyncRow
         private readonly Hider _hider;
         private IDisposable? _visibility;
         private IDisposable? _presentation;
+
         // The row's editor, kept while the value's text stands in for it.
         private Control? _editor;
         private bool _showsText;

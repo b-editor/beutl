@@ -30,29 +30,25 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        Project project = await git.CreateProjectAsync(
-            "version-control-partial-save",
-            "partial-save");
+        Project project = await git.CreateProjectAsync("version-control-partial-save", "partial-save");
 
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         int commitsBeforeSave = await CountCommitsAsync(git.GitPath, projectRoot);
         var failedCommands = new FailedSaveOperation();
-        var failedItem = new Scene
-        {
-            Uri = new Uri(Path.Combine(projectRoot, "failed.scene")),
-        };
-        TestShell.Editor.TabItems.Add(new EditorTabItem(
-            new FailedSaveEditorContext(failedItem, failedCommands.SaveAsync)));
+        var failedItem = new Scene { Uri = new Uri(Path.Combine(projectRoot, "failed.scene")) };
+        TestShell.Editor.TabItems.Add(
+            new EditorTabItem(new FailedSaveEditorContext(failedItem, failedCommands.SaveAsync))
+        );
         project.Variables.Value["partially-saved"] = "true";
 
         await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
 
         int commitsAfterSave = await CountCommitsAsync(git.GitPath, projectRoot);
         int saveSnapshots = await CountSnapshotsAsync(git.GitPath, projectRoot, "save");
-        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!
-            .GetStatusAsync(CancellationToken.None);
+        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None);
         Project persisted = CoreSerializer.RestoreFromUri<Project>(project.Uri);
         Assert.Multiple(() =>
         {
@@ -74,27 +70,40 @@ public class VersionControlSaveTests
             await using RealGitScope git = await RealGitScope.StartAsync(
                 autoCommitOnSave: true,
                 autoCommitOnClose: false,
-                useLfsWhenAvailable: false);
+                useLfsWhenAvailable: false
+            );
             EditViewModel.IsAutoSaveSuppressedForTesting = false;
             Project project = await git.CreateProjectAsync(
                 "version-control-background-media",
                 "tracked",
-                initialize: false);
+                initialize: false
+            );
             string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
             Scene scene = project.Items.OfType<Scene>().Single();
-            byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
+            byte[] png = Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+            );
             void AddMedia(string name)
             {
-                string media = Path.Combine(projectRoot, name + ".png"); File.WriteAllBytes(media, png);
-                var source = new Beutl.Media.Source.ImageSource(); source.ReadFrom(new Uri(media));
-                var element = new Element { Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, name + ".belm")) };
+                string media = Path.Combine(projectRoot, name + ".png");
+                File.WriteAllBytes(media, png);
+                var source = new Beutl.Media.Source.ImageSource();
+                source.ReadFrom(new Uri(media));
+                var element = new Element
+                {
+                    Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, name + ".belm")),
+                };
                 element.Objects.Add(new Beutl.Graphics.SourceImage { Source = { Value = source } });
                 scene.Children.Add(element);
             }
             AddMedia("old");
             CoreSerializer.StoreToUri(scene, scene.Uri!);
-            Assert.That(await GitTestSupport.InitializeCurrentProjectAsync(project,
-                _ => Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))), Is.True);
+            Assert.That(
+                await GitTestSupport.InitializeCurrentProjectAsync(project, _ =>
+                    Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))
+                ),
+                Is.True
+            );
             int initialCommits = await CountCommitsAsync(git.GitPath, projectRoot);
             File.WriteAllText(Path.Combine(projectRoot, "pending.txt"), "Work the user has not committed.");
             TestShell.Editor.ActivateTabItem(scene);
@@ -103,12 +112,17 @@ public class VersionControlSaveTests
             Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).MediaFingerprints, Has.Count.EqualTo(1));
             Assert.That(await CountCommitsAsync(git.GitPath, projectRoot), Is.EqualTo(initialCommits));
 
-            AddMedia("new"); editor.HistoryManager.Commit("Add media");
-            HeadlessTestHelpers.Settle(); await editor.WaitForMediaFingerprintsAsync();
+            AddMedia("new");
+            editor.HistoryManager.Commit("Add media");
+            HeadlessTestHelpers.Settle();
+            await editor.WaitForMediaFingerprintsAsync();
             Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).MediaFingerprints, Has.Count.EqualTo(2));
             Assert.That(await CountCommitsAsync(git.GitPath, projectRoot), Is.EqualTo(initialCommits));
             Assert.That(await CountSnapshotsAsync(git.GitPath, projectRoot, "save"), Is.Zero);
-            Assert.That(await RunGitAsync(git.GitPath, projectRoot, "ls-tree", "-r", "--name-only", "HEAD"), Does.Not.Contain("pending.txt"));
+            Assert.That(
+                await RunGitAsync(git.GitPath, projectRoot, "ls-tree", "-r", "--name-only", "HEAD"),
+                Does.Not.Contain("pending.txt")
+            );
         }
         finally
         {
@@ -124,25 +138,32 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         var release = new TaskCompletionSource();
         try
         {
-            Project project = await git.CreateProjectAsync(
-                $"version-control-delayed-media-{saveAll}",
-                "tracked");
+            Project project = await git.CreateProjectAsync($"version-control-delayed-media-{saveAll}", "tracked");
             string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
             Scene scene = project.Items.OfType<Scene>().Single();
             TestShell.Editor.ActivateTabItem(scene);
             var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             await editor.WaitForMediaFingerprintsAsync();
             string media = Path.Combine(projectRoot, "image.png");
-            File.WriteAllBytes(media, Convert.FromBase64String(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="));
+            File.WriteAllBytes(
+                media,
+                Convert.FromBase64String(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+                )
+            );
             using (editor.HistoryManager.SuppressRecording())
             {
-                var element = new Element { Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "media.belm")) };
-                var source = new Beutl.Media.Source.ImageSource(); source.ReadFrom(new Uri(media));
+                var element = new Element
+                {
+                    Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "media.belm")),
+                };
+                var source = new Beutl.Media.Source.ImageSource();
+                source.ReadFrom(new Uri(media));
                 element.Objects.Add(new Beutl.Graphics.SourceImage { Source = { Value = source } });
                 scene.Children.Add(element);
             }
@@ -151,10 +172,15 @@ public class VersionControlSaveTests
             {
                 entered.TrySetResult();
                 await release.Task.WaitAsync(token);
-                await new Beutl.Editor.MissingMediaService(TestShell.FontManager, TestShell.Decoders).UpdateFingerprintsAsync(value, token);
+                await new Beutl.Editor.MissingMediaService(
+                    TestShell.FontManager,
+                    TestShell.Decoders
+                ).UpdateFingerprintsAsync(value, token);
             };
-            if (saveAll) await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
-            else await TestShell.MainViewModel.MenuBar.Save.ExecuteAsync();
+            if (saveAll)
+                await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
+            else
+                await TestShell.MainViewModel.MenuBar.Save.ExecuteAsync();
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(await CountSnapshotsAsync(git.GitPath, projectRoot, "save"), Is.EqualTo(1));
             // An ordinary auto-save must not cancel the explicit save that is
@@ -172,19 +198,32 @@ public class VersionControlSaveTests
             Assert.That(await CountSnapshotsAsync(git.GitPath, projectRoot, "save"), Is.EqualTo(1));
 
             // The next save writes them, and its snapshot records them.
-            if (saveAll) await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
-            else await TestShell.MainViewModel.MenuBar.Save.ExecuteAsync();
+            if (saveAll)
+                await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
+            else
+                await TestShell.MainViewModel.MenuBar.Save.ExecuteAsync();
             await editor.WaitForMediaFingerprintsAsync();
             string relativeScene = Path.GetRelativePath(projectRoot, scene.Uri.LocalPath).Replace('\\', '/');
             string committedScene = await RunGitAsync(git.GitPath, projectRoot, "show", $"HEAD:{relativeScene}");
-            string relativeFingerprints = Path.GetRelativePath(projectRoot, MediaFingerprintFile.GetPath(scene.Uri.LocalPath))
+            string relativeFingerprints = Path.GetRelativePath(
+                    projectRoot,
+                    MediaFingerprintFile.GetPath(scene.Uri.LocalPath)
+                )
                 .Replace('\\', '/');
-            string committedFingerprints = await RunGitAsync(git.GitPath, projectRoot, "show", $"HEAD:{relativeFingerprints}");
+            string committedFingerprints = await RunGitAsync(
+                git.GitPath,
+                projectRoot,
+                "show",
+                $"HEAD:{relativeFingerprints}"
+            );
             Assert.That(committedFingerprints, Does.Contain(hash));
             Assert.That(committedScene, Does.Contain("\"MediaFingerprintFile\": \"media-fingerprints.json\""));
             Assert.That(committedScene, Does.Not.Contain(nameof(Scene.MediaFingerprints)));
             Assert.That(await CountSnapshotsAsync(git.GitPath, projectRoot, "save"), Is.EqualTo(2));
-            Assert.That((await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None)).IsClean, Is.True);
+            Assert.That(
+                (await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None)).IsClean,
+                Is.True
+            );
         }
         finally
         {
@@ -198,22 +237,29 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
-        Project project = await git.CreateProjectAsync(
-            "version-control-media-timestamp",
-            "tracked");
+            useLfsWhenAvailable: false
+        );
+        Project project = await git.CreateProjectAsync("version-control-media-timestamp", "tracked");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         Scene scene = project.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(scene);
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
         await editor.WaitForMediaFingerprintsAsync();
         string media = Path.Combine(projectRoot, "image.png");
-        File.WriteAllBytes(media, Convert.FromBase64String(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="));
+        File.WriteAllBytes(
+            media,
+            Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+            )
+        );
         using (editor.HistoryManager.SuppressRecording())
         {
-            var element = new Element { Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "media.belm")) };
-            var source = new Beutl.Media.Source.ImageSource(); source.ReadFrom(new Uri(media));
+            var element = new Element
+            {
+                Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "media.belm")),
+            };
+            var source = new Beutl.Media.Source.ImageSource();
+            source.ReadFrom(new Uri(media));
             element.Objects.Add(new Beutl.Graphics.SourceImage { Source = { Value = source } });
             scene.Children.Add(element);
         }
@@ -223,13 +269,17 @@ public class VersionControlSaveTests
         await TestShell.MainViewModel.MenuBar.Save.ExecuteAsync();
         await editor.WaitForMediaFingerprintsAsync();
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri).MediaFingerprints, Has.Count.EqualTo(1));
-        Assert.That((await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None)).IsClean, Is.True);
+        Assert.That(
+            (await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None)).IsClean,
+            Is.True
+        );
         // The fingerprints are committed in their own file next to the scene, not in the scene file.
         string fingerprintFile = MediaFingerprintFile.GetPath(scene.Uri.LocalPath);
         string relativeFingerprints = Path.GetRelativePath(projectRoot, fingerprintFile).Replace('\\', '/');
         Assert.That(
             (await RunGitAsync(git.GitPath, projectRoot, "ls-tree", "-r", "--name-only", "HEAD")).Split('\n'),
-            Does.Contain(relativeFingerprints));
+            Does.Contain(relativeFingerprints)
+        );
         Assert.That(File.ReadAllText(scene.Uri.LocalPath), Does.Not.Contain(nameof(Scene.MediaFingerprints)));
         int snapshots = await CountSnapshotsAsync(git.GitPath, projectRoot, "save");
         byte[] savedScene = File.ReadAllBytes(scene.Uri.LocalPath);
@@ -247,7 +297,11 @@ public class VersionControlSaveTests
         {
             Assert.That(File.ReadAllBytes(scene.Uri.LocalPath), Is.EqualTo(savedScene));
             Assert.That(File.ReadAllBytes(fingerprintFile), Is.EqualTo(savedFingerprints));
-            Assert.That(File.GetLastWriteTimeUtc(fingerprintFile), Is.EqualTo(fingerprintsWritten), "The fingerprint file is not rewritten.");
+            Assert.That(
+                File.GetLastWriteTimeUtc(fingerprintFile),
+                Is.EqualTo(fingerprintsWritten),
+                "The fingerprint file is not rewritten."
+            );
             Assert.That(snapshotsAfter, Is.EqualTo(snapshots));
             Assert.That(clean, Is.True);
         });
@@ -261,17 +315,11 @@ public class VersionControlSaveTests
         try
         {
             EditViewModel.IsAutoSaveSuppressedForTesting = true;
-            string location = Path.Combine(
-                BeutlHomeIsolation.CurrentHome!,
-                "explicit-element-save");
+            string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "explicit-element-save");
             Directory.CreateDirectory(location);
-            Project project = (await TestShell.Project.CreateProject(
-                640,
-                480,
-                new Rational(30),
-                44100,
-                "explicit-save",
-                location))!;
+            Project project = (
+                await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "explicit-save", location)
+            )!;
             Scene scene = project.Items.OfType<Scene>().Single();
             TestShell.Editor.ActivateTabItem(scene);
             HeadlessTestHelpers.Settle();
@@ -306,7 +354,8 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         Project project = await git.CreateProjectAsync("version-control-save", "tracked");
 
@@ -319,7 +368,8 @@ public class VersionControlSaveTests
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
         Assert.That(
             editor.GetService(typeof(IProjectVersionControlService)),
-            Is.SameAs(TestShell.VersionControl.CurrentService));
+            Is.SameAs(TestShell.VersionControl.CurrentService)
+        );
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         await AddRectangleAsync(adder);
@@ -357,17 +407,18 @@ public class VersionControlSaveTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public async Task Explicit_save_reports_snapshot_failure_without_reporting_file_save_failure(
-        bool saveAll)
+    public async Task Explicit_save_reports_snapshot_failure_without_reporting_file_save_failure(bool saveAll)
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         Project project = await git.CreateProjectAsync(
             $"version-control-save-snapshot-warning-{saveAll}",
-            "snapshot-warning");
+            "snapshot-warning"
+        );
 
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         Scene scene = project.Items.OfType<Scene>().Single();
@@ -381,16 +432,10 @@ public class VersionControlSaveTests
         string hookPath = Path.Combine(projectRoot, ".git", "hooks", "pre-commit");
         // A rejecting hook explains itself on stderr; the warning has to pass that on.
         const string hookReason = "pre-commit: simulated lint rejection";
-        await File.WriteAllTextAsync(
-            hookPath,
-            $"#!/bin/sh\necho '{hookReason}' >&2\nexit 17\n");
+        await File.WriteAllTextAsync(hookPath, $"#!/bin/sh\necho '{hookReason}' >&2\nexit 17\n");
         if (!OperatingSystem.IsWindows())
         {
-            File.SetUnixFileMode(
-                hookPath,
-                UnixFileMode.UserRead
-                | UnixFileMode.UserWrite
-                | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(hookPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -410,24 +455,17 @@ public class VersionControlSaveTests
         Assert.Multiple(() =>
         {
             Assert.That(savedScene, Does.Contain(".belm"));
-            Assert.That(
-                observed.Count(item => item.Type == NotificationType.Success),
-                Is.EqualTo(1));
-            Assert.That(
-                observed.Count(item => item.Type == NotificationType.Warning),
-                Is.EqualTo(1));
+            Assert.That(observed.Count(item => item.Type == NotificationType.Success), Is.EqualTo(1));
+            Assert.That(observed.Count(item => item.Type == NotificationType.Warning), Is.EqualTo(1));
             Assert.That(
                 observed.Count(item =>
-                    item.Type == NotificationType.Warning
-                    && item.Message.Contains(hookReason, StringComparison.Ordinal)),
+                    item.Type == NotificationType.Warning && item.Message.Contains(hookReason, StringComparison.Ordinal)
+                ),
                 Is.EqualTo(1),
-                "The snapshot warning must carry the hook's reason.");
-            Assert.That(
-                observed.Any(item => item.Type == NotificationType.Error),
-                Is.False);
-            Assert.That(
-                observed.Any(item => item.Message == MessageStrings.OperationFailed),
-                Is.False);
+                "The snapshot warning must carry the hook's reason."
+            );
+            Assert.That(observed.Any(item => item.Type == NotificationType.Error), Is.False);
+            Assert.That(observed.Any(item => item.Message == MessageStrings.OperationFailed), Is.False);
             Assert.That(commitCount, Is.EqualTo(1));
         });
     }
@@ -437,19 +475,12 @@ public class VersionControlSaveTests
     {
         await using RealGitScope git = await RealGitScope.StartAsync(useLfsWhenAvailable: false);
 
-        GitAvailability availability =
-            await TestShell.VersionControl.GetAvailabilityAsync();
-        Assert.That(
-            availability.State,
-            Is.EqualTo(GitAvailabilityState.Installed));
+        GitAvailability availability = await TestShell.VersionControl.GetAvailabilityAsync();
+        Assert.That(availability.State, Is.EqualTo(GitAvailabilityState.Installed));
 
-        await git.CreateProjectAsync(
-            "version-control-tracked-state",
-            "tracked-state",
-            initialize: false);
+        await git.CreateProjectAsync("version-control-tracked-state", "tracked-state", initialize: false);
 
-        var enableCommand =
-            (System.Windows.Input.ICommand)TestShell.MainViewModel.MenuBar.EnableVersionControl;
+        var enableCommand = (System.Windows.Input.ICommand)TestShell.MainViewModel.MenuBar.EnableVersionControl;
         Assert.Multiple(() =>
         {
             Assert.That(TestShell.VersionControl.IsTracked.Value, Is.False);
@@ -458,9 +489,8 @@ public class VersionControlSaveTests
 
         bool initialized = await GitTestSupport.InitializeCurrentProjectAsync(
             TestShell.Project.CurrentProject.Value!,
-            _ => Task.FromResult<GitIdentity?>(new GitIdentity(
-                "Beutl Headless Test",
-                "headless@example.invalid")));
+            _ => Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -469,9 +499,9 @@ public class VersionControlSaveTests
             Assert.That(TestShell.VersionControl.IsTracked.Value, Is.True);
             Assert.That(enableCommand.CanExecute(null), Is.False);
             Assert.That(
-                ((System.Windows.Input.ICommand)TestShell.MainViewModel.MenuBar.CommitVersion)
-                .CanExecute(null),
-                Is.True);
+                ((System.Windows.Input.ICommand)TestShell.MainViewModel.MenuBar.CommitVersion).CanExecute(null),
+                Is.True
+            );
         });
     }
 
@@ -480,7 +510,8 @@ public class VersionControlSaveTests
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         var editorStates = new List<(ProjectLifecycleActivity Activity, bool Enabled)>();
         var disabledEditors = new List<ProjectLifecycleActivity>();
         var subscriptions = new List<IDisposable>();
@@ -490,35 +521,37 @@ public class VersionControlSaveTests
             {
                 IEditorContext context = item.Context.Value;
                 editorStates.Add((TestShell.Editor.LifecycleActivity.Value, context.IsEnabled.Value));
-                subscriptions.Add(context.IsEnabled.Subscribe(enabled =>
-                {
-                    if (!enabled)
+                subscriptions.Add(
+                    context.IsEnabled.Subscribe(enabled =>
                     {
-                        disabledEditors.Add(TestShell.Editor.LifecycleActivity.Value);
-                    }
-                }));
+                        if (!enabled)
+                        {
+                            disabledEditors.Add(TestShell.Editor.LifecycleActivity.Value);
+                        }
+                    })
+                );
             }
         };
 
         try
         {
-            ((System.Collections.Specialized.INotifyCollectionChanged)TestShell.Editor.TabItems)
-                .CollectionChanged += onTabsChanged;
-            string location = Path.Combine(
-                BeutlHomeIsolation.CurrentHome!,
-                "version-control-new-project-dialog");
+            ((System.Collections.Specialized.INotifyCollectionChanged)TestShell.Editor.TabItems).CollectionChanged +=
+                onTabsChanged;
+            string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-new-project-dialog");
             Directory.CreateDirectory(location);
             int identityRequests = 0;
             TestShell.VersionControl.RequestIdentityAsync = _ =>
             {
                 identityRequests++;
-                return Task.FromResult<GitIdentity?>(new GitIdentity(
-                    "Beutl Headless Test",
-                    "headless@example.invalid"));
+                return Task.FromResult<GitIdentity?>(
+                    new GitIdentity("Beutl Headless Test", "headless@example.invalid")
+                );
             };
             var viewModel = new CreateNewProjectViewModel(
                 TestShell.Project,
-                TestShell.VersionControl, TestShell.Configuration);
+                TestShell.VersionControl,
+                TestShell.Configuration
+            );
             await WaitUntilAsync(() => viewModel.IsGitAvailable.Value);
             viewModel.Location.Value = location;
             viewModel.Name.Value = "dialog-tracked";
@@ -542,16 +575,14 @@ public class VersionControlSaveTests
                 Assert.That(TestShell.VersionControl.IsTracked.Value, Is.True);
                 Assert.That(
                     repositoryRoot is not null && FilePathComparison.AreSameCanonicalPath(repositoryRoot, projectRoot),
-                    Is.True, $"Repository root '{repositoryRoot}' should match project root '{projectRoot}'.");
+                    Is.True,
+                    $"Repository root '{repositoryRoot}' should match project root '{projectRoot}'."
+                );
                 // The editor opens once, behind the progress view, and is never disabled for Git.
-                Assert.That(
-                    editorStates,
-                    Is.EqualTo(new[] { (ProjectLifecycleActivity.CreatingProject, true) }));
+                Assert.That(editorStates, Is.EqualTo(new[] { (ProjectLifecycleActivity.CreatingProject, true) }));
                 Assert.That(disabledEditors, Is.Empty);
                 Assert.That(TestShell.Editor.TabItems.Single().Context.Value.IsEnabled.Value, Is.True);
-                Assert.That(
-                    TestShell.Editor.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.None));
+                Assert.That(TestShell.Editor.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
             });
 
             await TestShell.MainViewModel.MenuBar.CloseProject.ExecuteAsync();
@@ -562,15 +593,13 @@ public class VersionControlSaveTests
                 // Closing disables the editor only behind the progress view.
                 Assert.That(disabledEditors, Is.Not.Empty);
                 Assert.That(disabledEditors, Has.All.EqualTo(ProjectLifecycleActivity.ClosingProject));
-                Assert.That(
-                    TestShell.Editor.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.None));
+                Assert.That(TestShell.Editor.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
             });
         }
         finally
         {
-            ((System.Collections.Specialized.INotifyCollectionChanged)TestShell.Editor.TabItems)
-                .CollectionChanged -= onTabsChanged;
+            ((System.Collections.Specialized.INotifyCollectionChanged)TestShell.Editor.TabItems).CollectionChanged -=
+                onTabsChanged;
             foreach (IDisposable subscription in subscriptions)
             {
                 subscription.Dispose();
@@ -590,22 +619,21 @@ public class VersionControlSaveTests
             Project project = await git.CreateProjectAsync(
                 "version-control-enable-progress",
                 "enable-progress",
-                initialize: false);
+                initialize: false
+            );
             IEditorContext editor = TestShell.Editor.TabItems.Single().Context.Value;
-            subscription = editor.IsEnabled
-                .Skip(1)
+            subscription = editor
+                .IsEnabled.Skip(1)
                 .Subscribe(enabled => editorStates.Add((enabled, TestShell.Editor.LifecycleActivity.Value)));
             var identityRequests = new List<(bool EditorEnabled, ProjectLifecycleActivity Activity)>();
 
-            bool initialized = await GitTestSupport.InitializeCurrentProjectAsync(
-                project,
-                _ =>
-                {
-                    identityRequests.Add((editor.IsEnabled.Value, TestShell.Editor.LifecycleActivity.Value));
-                    return Task.FromResult<GitIdentity?>(new GitIdentity(
-                        "Beutl Headless Test",
-                        "headless@example.invalid"));
-                });
+            bool initialized = await GitTestSupport.InitializeCurrentProjectAsync(project, _ =>
+            {
+                identityRequests.Add((editor.IsEnabled.Value, TestShell.Editor.LifecycleActivity.Value));
+                return Task.FromResult<GitIdentity?>(
+                    new GitIdentity("Beutl Headless Test", "headless@example.invalid")
+                );
+            });
             HeadlessTestHelpers.Settle();
 
             string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
@@ -618,24 +646,23 @@ public class VersionControlSaveTests
                 Assert.That(status.Trim(), Is.Empty);
                 Assert.That(TestShell.VersionControl.IsTracked.Value, Is.True);
                 // The identity is asked for while the editor is usable and in view.
-                Assert.That(
-                    identityRequests,
-                    Is.EqualTo(new[] { (true, ProjectLifecycleActivity.None) }));
+                Assert.That(identityRequests, Is.EqualTo(new[] { (true, ProjectLifecycleActivity.None) }));
                 // Both attempts, before and after the identity prompt, disable the editor only behind the
                 // progress view.
                 Assert.That(
                     editorStates,
-                    Is.EqualTo(new[]
-                    {
-                        (false, ProjectLifecycleActivity.EnablingVersionControl),
-                        (true, ProjectLifecycleActivity.EnablingVersionControl),
-                        (false, ProjectLifecycleActivity.EnablingVersionControl),
-                        (true, ProjectLifecycleActivity.EnablingVersionControl),
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            (false, ProjectLifecycleActivity.EnablingVersionControl),
+                            (true, ProjectLifecycleActivity.EnablingVersionControl),
+                            (false, ProjectLifecycleActivity.EnablingVersionControl),
+                            (true, ProjectLifecycleActivity.EnablingVersionControl),
+                        }
+                    )
+                );
                 Assert.That(editor.IsEnabled.Value, Is.True);
-                Assert.That(
-                    TestShell.Editor.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.None));
+                Assert.That(TestShell.Editor.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
             });
         }
         finally
@@ -649,11 +676,10 @@ public class VersionControlSaveTests
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        Project project = await git.CreateProjectAsync(
-            "version-control-auto-hygiene",
-            "auto-hygiene");
+        Project project = await git.CreateProjectAsync("version-control-auto-hygiene", "auto-hygiene");
 
         string projectFile = project.Uri!.LocalPath;
         string projectRoot = Path.GetDirectoryName(projectFile)!;
@@ -663,22 +689,20 @@ public class VersionControlSaveTests
         File.Delete(Path.Combine(projectRoot, ".gitattributes"));
 
         await TestShell.Project.OpenProject(projectFile);
-        await WaitUntilAsync(
-            () => TestShell.VersionControl.CurrentService?.Repository is not null);
-        string staged = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "diff",
-            "--cached",
-            "--name-only");
+        await WaitUntilAsync(() => TestShell.VersionControl.CurrentService?.Repository is not null);
+        string staged = await RunGitAsync(git.GitPath, projectRoot, "diff", "--cached", "--name-only");
         int finalCommitCount = await CountCommitsAsync(git.GitPath, projectRoot);
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.ReadAllText(Path.Combine(projectRoot, ".gitignore")),
-                Is.EqualTo("**/.beutl/\n*.[tT][mM][pP]\n"));
-            Assert.That(File.ReadAllText(Path.Combine(projectRoot, ".gitattributes")),
-                Does.Contain("*.[bB][eE][pP] text eol=lf\n"));
+            Assert.That(
+                File.ReadAllText(Path.Combine(projectRoot, ".gitignore")),
+                Is.EqualTo("**/.beutl/\n*.[tT][mM][pP]\n")
+            );
+            Assert.That(
+                File.ReadAllText(Path.Combine(projectRoot, ".gitattributes")),
+                Does.Contain("*.[bB][eE][pP] text eol=lf\n")
+            );
             Assert.That(finalCommitCount, Is.EqualTo(initialCommitCount));
             Assert.That(staged, Is.Empty);
         });
@@ -693,9 +717,7 @@ public class VersionControlSaveTests
         viewModel.Email.Value = "local@example.invalid";
         GitIdentity identity = viewModel.CreateIdentity();
 
-        Assert.That(
-            identity,
-            Is.EqualTo(new GitIdentity(Environment.UserName, "local@example.invalid")));
+        Assert.That(identity, Is.EqualTo(new GitIdentity(Environment.UserName, "local@example.invalid")));
     }
 
     [AvaloniaTest]
@@ -707,7 +729,8 @@ public class VersionControlSaveTests
         try
         {
             BlockingSaveOperation blocking = await CreateProjectWithBlockingEditorAsync(
-                saveAll ? "save-all-workspace-lease" : "save-workspace-lease");
+                saveAll ? "save-all-workspace-lease" : "save-workspace-lease"
+            );
 
             Task save = saveAll
                 ? TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync()
@@ -720,7 +743,8 @@ public class VersionControlSaveTests
                 Assert.That(
                     blockedMutation,
                     Is.Null,
-                    "A worktree mutation must not start while an extension is still writing files.");
+                    "A worktree mutation must not start while an extension is still writing files."
+                );
             }
             finally
             {
@@ -735,10 +759,7 @@ public class VersionControlSaveTests
             await save;
 
             using IDisposable? mutationAfterSave = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
-            Assert.That(
-                mutationAfterSave,
-                Is.Not.Null,
-                "The write lease must be released once every save completed.");
+            Assert.That(mutationAfterSave, Is.Not.Null, "The write lease must be released once every save completed.");
         }
         finally
         {
@@ -750,21 +771,14 @@ public class VersionControlSaveTests
     {
         string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, directoryName);
         Directory.CreateDirectory(location);
-        Project project = (await TestShell.Project.CreateProject(
-            640,
-            480,
-            new Rational(30),
-            44100,
-            directoryName,
-            location))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, directoryName, location)
+        )!;
         HeadlessTestHelpers.Settle();
 
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         var blocking = new BlockingSaveOperation();
-        var blockingItem = new Scene
-        {
-            Uri = new Uri(Path.Combine(projectRoot, "blocking.scene")),
-        };
+        var blockingItem = new Scene { Uri = new Uri(Path.Combine(projectRoot, "blocking.scene")) };
         var tabItem = new EditorTabItem(new FailedSaveEditorContext(blockingItem, blocking.SaveAsync));
         TestShell.Editor.TabItems.Add(tabItem);
         TestShell.Editor.SelectedTabItem.Value = tabItem;
@@ -808,12 +822,14 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         Project project = await git.CreateProjectAsync(
             "version-control-initial-revision",
             "initial-revision",
-            initialize: false);
+            initialize: false
+        );
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
 
         Scene scene = project.Items.OfType<Scene>().Single();
@@ -822,23 +838,23 @@ public class VersionControlSaveTests
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         await TestShell.WaitForProjectWritesAsync();
-        using (editor.HistoryManager.SuppressRecording()) await AddRectangleAsync(adder);
+        using (editor.HistoryManager.SuppressRecording())
+            await AddRectangleAsync(adder);
         HeadlessTestHelpers.Settle();
 
         bool initialized = await GitTestSupport.InitializeCurrentProjectAsync(
             TestShell.Project.CurrentProject.Value!,
-            _ => Task.FromResult<GitIdentity?>(new GitIdentity(
-                "Beutl Headless Test",
-                "headless@example.invalid")));
+            _ => Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))
+        );
         Assert.That(initialized, Is.True);
 
-        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!
-            .GetStatusAsync(CancellationToken.None);
+        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None);
         string committedScene = await RunGitAsync(
             git.GitPath,
             projectRoot,
             "show",
-            $"HEAD:{ToRepositoryPath(projectRoot, scene.Uri!.LocalPath)}");
+            $"HEAD:{ToRepositoryPath(projectRoot, scene.Uri!.LocalPath)}"
+        );
         int commits = await CountCommitsAsync(git.GitPath, projectRoot);
 
         Assert.Multiple(() =>
@@ -855,11 +871,10 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        Project project = await git.CreateProjectAsync(
-            "version-control-close-persists",
-            "close-persists");
+        Project project = await git.CreateProjectAsync("version-control-close-persists", "close-persists");
 
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         Scene scene = project.Items.OfType<Scene>().Single();
@@ -873,16 +888,8 @@ public class VersionControlSaveTests
 
         await TestShell.MainViewModel.MenuBar.CloseProject.ExecuteAsync();
 
-        string committedScene = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "show",
-            $"HEAD:{scenePath}");
-        string statusOutput = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "status",
-            "--porcelain");
+        string committedScene = await RunGitAsync(git.GitPath, projectRoot, "show", $"HEAD:{scenePath}");
+        string statusOutput = await RunGitAsync(git.GitPath, projectRoot, "status", "--porcelain");
         int closeSnapshots = await CountSnapshotsAsync(git.GitPath, projectRoot, "close");
 
         Assert.Multiple(() =>
@@ -905,12 +912,14 @@ public class VersionControlSaveTests
             await using RealGitScope git = await RealGitScope.StartAsync(
                 autoCommitOnSave: false,
                 autoCommitOnClose: true,
-                useLfsWhenAvailable: false);
+                useLfsWhenAvailable: false
+            );
             Project original = await git.CreateProjectAsync(
                 "shared-scene-on-close",
                 "original",
                 width: 320,
-                height: 180);
+                height: 180
+            );
             string projectRoot = Path.GetDirectoryName(original.Uri!.LocalPath)!;
 
             Scene scene = original.Items.OfType<Scene>().Single();
@@ -932,24 +941,35 @@ public class VersionControlSaveTests
             Assert.Multiple(() =>
             {
                 Assert.That(opened.Uri!.LocalPath, Is.EqualTo(alternate));
-                Assert.That(TestShell.Project.Sessions.Find(original), Is.Not.Null, "The original project stays loaded.");
+                Assert.That(
+                    TestShell.Project.Sessions.Find(original),
+                    Is.Not.Null,
+                    "The original project stays loaded."
+                );
                 Assert.That(scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)), "Its edit stays in memory.");
                 Assert.That(openedScene.Duration.Value, Is.EqualTo(saved), "The other project reads what is on disk.");
             });
-            Assert.That(await CountSnapshotsAsync(git.GitPath, projectRoot, "close"), Is.Zero,
-                "A deactivation records no close snapshot.");
+            Assert.That(
+                await CountSnapshotsAsync(git.GitPath, projectRoot, "close"),
+                Is.Zero,
+                "A deactivation records no close snapshot."
+            );
 
             Assert.That(
                 await TestShell.Project.TryCloseProjectAsync(original, ProjectService.ProjectCloseIntent.SaveChanges),
-                Is.True);
+                Is.True
+            );
             HeadlessTestHelpers.Settle();
 
             int closeSnapshots = await CountSnapshotsAsync(git.GitPath, projectRoot, "close");
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(opened));
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
-                    Is.EqualTo(MediaTime.FromSeconds(73)), "The close saves the edits it kept.");
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(73)),
+                    "The close saves the edits it kept."
+                );
                 Assert.That(closeSnapshots, Is.EqualTo(1));
             });
         }
@@ -965,7 +985,8 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         Project original = await git.CreateProjectAsync("worktree-shared", "original");
         string projectRoot = Path.GetDirectoryName(original.Uri!.LocalPath)!;
         await RunGitAsync(git.GitPath, projectRoot, "branch", "other");
@@ -987,7 +1008,10 @@ public class VersionControlSaveTests
         {
             Assert.That(switched, Is.False);
             Assert.That(branch, Is.Not.EqualTo("other"));
-            Assert.That(notifications.All.Select(n => n.Message), Does.Contain(Strings.VersionControl_OtherProjectInWorktree));
+            Assert.That(
+                notifications.All.Select(n => n.Message),
+                Does.Contain(Strings.VersionControl_OtherProjectInWorktree)
+            );
             Assert.That(TestShell.Project.Sessions.Sessions, Has.Count.EqualTo(2));
         });
     }
@@ -1000,7 +1024,8 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         Project tracked = await git.CreateProjectAsync("worktree-background-loaded", "tracked");
         string projectRoot = Path.GetDirectoryName(tracked.Uri!.LocalPath)!;
         string trackedFile = tracked.Uri.LocalPath;
@@ -1009,17 +1034,21 @@ public class VersionControlSaveTests
         File.Copy(trackedFile, backgroundFile);
 
         // The newer request shows this project, which is outside the worktree of tracked.
-        Project foreground = (await TestShell.Project.CreateProject(
-            320,
-            180,
-            new Rational(30),
-            44100,
-            "foreground",
-            TestShell.NewWorkspace("version-control-background-loaded-foreground")))!;
+        Project foreground = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "foreground",
+                TestShell.NewWorkspace("version-control-background-loaded-foreground")
+            )
+        )!;
         string foregroundFile = foreground.Uri!.LocalPath;
         Assert.That(
             await TestShell.Project.TryCloseProjectAsync(foreground, ProjectService.ProjectCloseIntent.SaveChanges),
-            Is.True);
+            Is.True
+        );
         await TestShell.Project.OpenProject(trackedFile);
         HeadlessTestHelpers.Settle();
 
@@ -1050,11 +1079,13 @@ public class VersionControlSaveTests
             Assert.That(
                 TestShell.Project.CurrentProject.Value,
                 Is.SameAs(shown!.Project),
-                "The newer request shows its project.");
+                "The newer request shows its project."
+            );
             Assert.That(
                 activated,
                 Does.Not.Contain(background),
-                "The older request loaded its project without showing it.");
+                "The older request loaded its project without showing it."
+            );
         });
 
         // The tracked project is shown again.
@@ -1062,8 +1093,8 @@ public class VersionControlSaveTests
         HeadlessTestHelpers.Settle();
         VersionControlCoordinator coordinator = TestShell.VersionControl;
         await WaitUntilAsync(() =>
-            coordinator.TrackedProject == tracked
-            && coordinator.CurrentService?.Repository is not null);
+            coordinator.TrackedProject == tracked && coordinator.CurrentService?.Repository is not null
+        );
         coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
@@ -1075,12 +1106,14 @@ public class VersionControlSaveTests
             Assert.That(
                 TestShell.Project.Sessions.ActiveSession.Value?.Project,
                 Is.SameAs(tracked),
-                "Opening the tracked project shows it again, with the background project still loaded.");
+                "Opening the tracked project shows it again, with the background project still loaded."
+            );
             Assert.That(switched, Is.False);
             Assert.That(branch, Is.Not.EqualTo("other"));
             Assert.That(
                 notifications.All.Select(item => item.Message),
-                Does.Contain(Strings.VersionControl_OtherProjectInWorktree));
+                Does.Contain(Strings.VersionControl_OtherProjectInWorktree)
+            );
         });
     }
 
@@ -1090,16 +1123,19 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         Project loaded = await git.CreateProjectAsync("enclosing-repository", "loaded");
         string loadedRoot = Path.GetDirectoryName(loaded.Uri!.LocalPath)!;
-        int loadedCommits = int.Parse((await RunGitAsync(git.GitPath, loadedRoot, "rev-list", "--count", "HEAD")).Trim());
+        int loadedCommits = int.Parse(
+            (await RunGitAsync(git.GitPath, loadedRoot, "rev-list", "--count", "HEAD")).Trim()
+        );
         VersionControlCoordinators versionControl = TestShell.MainViewModel.VersionControl;
         VersionControlCoordinator creator = versionControl.All.Single(c => c.TrackedProject is null);
         creator.ConfirmUseEnclosingRepositoryAsync = (_, _) => Task.FromResult(true);
         Func<CancellationToken, Task<GitIdentity?>> oldIdentity = creator.RequestIdentityAsync;
-        creator.RequestIdentityAsync = _ => Task.FromResult<GitIdentity?>(
-            new GitIdentity("Beutl Headless Test", "headless@example.invalid"));
+        creator.RequestIdentityAsync = _ =>
+            Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"));
         using var notifications = new NotificationCapture(TestShell.Notifications);
         bool? initialized = null;
 
@@ -1111,8 +1147,15 @@ public class VersionControlSaveTests
             try
             {
                 await TestShell.Project.CreateProject(
-                    320, 180, new Rational(30), 44100, "nested", loadedRoot,
-                    async (project, cancellationToken) => initialized = await setup.InitializeAsync(project, cancellationToken));
+                    320,
+                    180,
+                    new Rational(30),
+                    44100,
+                    "nested",
+                    loadedRoot,
+                    async (project, cancellationToken) =>
+                        initialized = await setup.InitializeAsync(project, cancellationToken)
+                );
             }
             finally
             {
@@ -1122,10 +1165,16 @@ public class VersionControlSaveTests
         }
 
         HeadlessTestHelpers.Settle();
-        int commitsAfter = int.Parse((await RunGitAsync(git.GitPath, loadedRoot, "rev-list", "--count", "HEAD")).Trim());
+        int commitsAfter = int.Parse(
+            (await RunGitAsync(git.GitPath, loadedRoot, "rev-list", "--count", "HEAD")).Trim()
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(initialized, Is.False, "The initialization is refused while the export holds the repository's files.");
+            Assert.That(
+                initialized,
+                Is.False,
+                "The initialization is refused while the export holds the repository's files."
+            );
             Assert.That(commitsAfter, Is.EqualTo(loadedCommits));
             Assert.That(notifications.All.Select(n => n.Message), Does.Contain(Strings.VersionControl_WorkspaceBusy));
         });
@@ -1137,7 +1186,8 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         Project saved = await git.CreateProjectAsync("save-routing-saved", "saved");
         string projectRoot = Path.GetDirectoryName(saved.Uri!.LocalPath)!;
         Scene scene = saved.Items.OfType<Scene>().Single();
@@ -1148,8 +1198,16 @@ public class VersionControlSaveTests
         using IProjectFileWriteLease write = await savedWorkspace.BeginProjectFileWriteAsync(CancellationToken.None);
         scene.Duration.Value = MediaTime.FromSeconds(29);
         CoreSerializer.StoreToUri(scene, scene.Uri!);
-        Project active = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, "save-routing-active", TestShell.NewWorkspace("save-routing-active")))!;
+        Project active = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "save-routing-active",
+                TestShell.NewWorkspace("save-routing-active")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(active));
 
@@ -1170,7 +1228,8 @@ public class VersionControlSaveTests
             await using RealGitScope git = await RealGitScope.StartAsync(
                 autoCommitOnSave: false,
                 autoCommitOnClose: false,
-                useLfsWhenAvailable: false);
+                useLfsWhenAvailable: false
+            );
             Project background = await git.CreateProjectAsync("background-close-snapshot", "background");
             string projectRoot = Path.GetDirectoryName(background.Uri!.LocalPath)!;
             Scene scene = background.Items.OfType<Scene>().Single();
@@ -1182,15 +1241,27 @@ public class VersionControlSaveTests
 
             EditViewModel.IsAutoSaveSuppressedForTesting = true;
             scene.Duration.Value = MediaTime.FromSeconds(37);
-            Project foreground = (await TestShell.Project.CreateProject(
-                320, 180, new Rational(30), 44100, "foreground", TestShell.NewWorkspace("background-close-foreground")))!;
+            Project foreground = (
+                await TestShell.Project.CreateProject(
+                    320,
+                    180,
+                    new Rational(30),
+                    44100,
+                    "foreground",
+                    TestShell.NewWorkspace("background-close-foreground")
+                )
+            )!;
             HeadlessTestHelpers.Settle();
             var foregroundEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(foreground));
-                Assert.That(TestShell.VersionControl, Is.Not.SameAs(tracking), "The new project has a coordinator of its own.");
+                Assert.That(
+                    TestShell.VersionControl,
+                    Is.Not.SameAs(tracking),
+                    "The new project has a coordinator of its own."
+                );
                 Assert.That(tracking.TrackedProject, Is.SameAs(background), "The background project stays tracked.");
                 Assert.That(tracking.CurrentService, Is.SameAs(service), "with the backend and watcher it had.");
             });
@@ -1203,7 +1274,8 @@ public class VersionControlSaveTests
             using IDisposable enabledSubscription = foregroundEditor.IsEnabled.Subscribe(foregroundEnabled.Add);
             Assert.That(
                 await TestShell.Project.TryCloseProjectAsync(background, ProjectService.ProjectCloseIntent.SaveChanges),
-                Is.True);
+                Is.True
+            );
             HeadlessTestHelpers.Settle();
             await WaitUntilAsync(() => tracking.CurrentService is null);
 
@@ -1212,10 +1284,16 @@ public class VersionControlSaveTests
             Assert.Multiple(() =>
             {
                 Assert.That(closeSnapshots, Is.EqualTo(1));
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(37)));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(37))
+                );
                 Assert.That(status.Trim(), Is.Empty);
-                Assert.That(activities, Is.All.EqualTo(ProjectLifecycleActivity.None),
-                    "Closing a project in the background covers nothing the user sees.");
+                Assert.That(
+                    activities,
+                    Is.All.EqualTo(ProjectLifecycleActivity.None),
+                    "Closing a project in the background covers nothing the user sees."
+                );
                 Assert.That(foregroundEnabled, Is.All.True, "The active project's editors are never suspended.");
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(foreground));
             });
@@ -1238,35 +1316,38 @@ public class VersionControlSaveTests
             config.AutoCommitOnClose.Value = false;
             string replacementLocation = Path.Combine(
                 BeutlHomeIsolation.CurrentHome!,
-                "version-control-expected-close-replacement");
+                "version-control-expected-close-replacement"
+            );
             string expectedLocation = Path.Combine(
                 BeutlHomeIsolation.CurrentHome!,
-                "version-control-expected-close-current");
+                "version-control-expected-close-current"
+            );
             Directory.CreateDirectory(replacementLocation);
             Directory.CreateDirectory(expectedLocation);
-            Project replacement = (await TestShell.Project.CreateProject(
-                640,
-                480,
-                new Rational(30),
-                44100,
-                "replacement",
-                replacementLocation))!;
+            Project replacement = (
+                await TestShell.Project.CreateProject(
+                    640,
+                    480,
+                    new Rational(30),
+                    44100,
+                    "replacement",
+                    replacementLocation
+                )
+            )!;
             string replacementFile = replacement.Uri!.LocalPath;
-            Project expected = (await TestShell.Project.CreateProject(
-                640,
-                480,
-                new Rational(30),
-                44100,
-                "expected",
-                expectedLocation))!;
+            Project expected = (
+                await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "expected", expectedLocation)
+            )!;
 
-            ProjectService.ProjectTransitionScope transition
-                = await TestShell.Project.BeginVersionControlTransitionAsync(
+            ProjectService.ProjectTransitionScope transition =
+                await TestShell.Project.BeginVersionControlTransitionAsync(
                     TestShell.VersionControl,
-                    CancellationToken.None);
+                    CancellationToken.None
+                );
             Task<bool> queuedClose = TestShell.Project.TryCloseProjectAsync(
                 expected,
-                ProjectService.ProjectCloseIntent.SaveChanges);
+                ProjectService.ProjectCloseIntent.SaveChanges
+            );
             try
             {
                 await transition.CloseProjectAsync();
@@ -1282,22 +1363,20 @@ public class VersionControlSaveTests
             var packageHandler = new PackageOperationHandler(
                 TestShell.MainViewModel._beutlClients,
                 TestShell.Editor,
-                TestShell.Project);
-            bool primaryClosed = await packageHandler.HandleProjectCloseChoice(
-                FAContentDialogResult.Primary,
-                expected);
+                TestShell.Project
+            );
+            bool primaryClosed = await packageHandler.HandleProjectCloseChoice(FAContentDialogResult.Primary, expected);
             bool secondaryClosed = await packageHandler.HandleProjectCloseChoice(
                 FAContentDialogResult.Secondary,
-                expected);
+                expected
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(closed, Is.False);
                 Assert.That(primaryClosed, Is.False);
                 Assert.That(secondaryClosed, Is.False);
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
-                Assert.That(
-                    TestShell.Project.CurrentProject.Value!.Uri!.LocalPath,
-                    Is.EqualTo(replacementFile));
+                Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Is.EqualTo(replacementFile));
             });
         }
         finally
@@ -1313,11 +1392,13 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         Project project = await git.CreateProjectAsync(
             "version-control-package-discard-close",
-            "package-discard-close");
+            "package-discard-close"
+        );
 
         string projectFile = project.Uri!.LocalPath;
         string projectRoot = Path.GetDirectoryName(projectFile)!;
@@ -1326,11 +1407,10 @@ public class VersionControlSaveTests
         var packageHandler = new PackageOperationHandler(
             TestShell.MainViewModel._beutlClients,
             TestShell.Editor,
-            TestShell.Project);
+            TestShell.Project
+        );
 
-        bool closed = await packageHandler.HandleProjectCloseChoice(
-            FAContentDialogResult.Primary,
-            project);
+        bool closed = await packageHandler.HandleProjectCloseChoice(FAContentDialogResult.Primary, project);
 
         int commitsAfter = await CountCommitsAsync(git.GitPath, projectRoot);
         int closeSnapshots = await CountSnapshotsAsync(git.GitPath, projectRoot, "close");
@@ -1351,11 +1431,13 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         Project project = await git.CreateProjectAsync(
             "version-control-package-discard-autosaved-close",
-            "package-discard-autosaved-close");
+            "package-discard-autosaved-close"
+        );
 
         string projectFile = project.Uri!.LocalPath;
         string projectRoot = Path.GetDirectoryName(projectFile)!;
@@ -1367,11 +1449,10 @@ public class VersionControlSaveTests
         var packageHandler = new PackageOperationHandler(
             TestShell.MainViewModel._beutlClients,
             TestShell.Editor,
-            TestShell.Project);
+            TestShell.Project
+        );
 
-        bool closed = await packageHandler.HandleProjectCloseChoice(
-            FAContentDialogResult.Primary,
-            project);
+        bool closed = await packageHandler.HandleProjectCloseChoice(FAContentDialogResult.Primary, project);
 
         int commitsAfter = await CountCommitsAsync(git.GitPath, projectRoot);
         int closeSnapshots = await CountSnapshotsAsync(git.GitPath, projectRoot, "close");
@@ -1379,7 +1460,8 @@ public class VersionControlSaveTests
             git.GitPath,
             projectRoot,
             "show",
-            $"HEAD:{Path.GetFileName(projectFile)}");
+            $"HEAD:{Path.GetFileName(projectFile)}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(closed, Is.True);
@@ -1397,11 +1479,10 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        Project project = await git.CreateProjectAsync(
-            "version-control-package-save-close",
-            "package-save-close");
+        Project project = await git.CreateProjectAsync("version-control-package-save-close", "package-save-close");
 
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         int commitsBefore = await CountCommitsAsync(git.GitPath, projectRoot);
@@ -1409,11 +1490,10 @@ public class VersionControlSaveTests
         var packageHandler = new PackageOperationHandler(
             TestShell.MainViewModel._beutlClients,
             TestShell.Editor,
-            TestShell.Project);
+            TestShell.Project
+        );
 
-        bool closed = await packageHandler.HandleProjectCloseChoice(
-            FAContentDialogResult.Secondary,
-            project);
+        bool closed = await packageHandler.HandleProjectCloseChoice(FAContentDialogResult.Secondary, project);
 
         int commitsAfter = await CountCommitsAsync(git.GitPath, projectRoot);
         int saveSnapshots = await CountSnapshotsAsync(git.GitPath, projectRoot, "save");
@@ -1422,7 +1502,8 @@ public class VersionControlSaveTests
             git.GitPath,
             projectRoot,
             "show",
-            $"HEAD:{Path.GetFileName(project.Uri.LocalPath)}");
+            $"HEAD:{Path.GetFileName(project.Uri.LocalPath)}"
+        );
         Assert.Multiple(() =>
         {
             Assert.That(closed, Is.True);
@@ -1440,22 +1521,18 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
         VersionControlConfig config = TestShell.Configuration.VersionControlConfig;
 
         try
         {
-            Project project = await git.CreateProjectAsync(
-                "version-control-close-refused",
-                "close-refused");
+            Project project = await git.CreateProjectAsync("version-control-close-refused", "close-refused");
 
             string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
             int commitsBeforeClose = await CountCommitsAsync(git.GitPath, projectRoot);
             var failedCommands = new FailedSaveOperation();
-            var failedItem = new Scene
-            {
-                Uri = new Uri(Path.Combine(projectRoot, "refuses-to-save.scene")),
-            };
+            var failedItem = new Scene { Uri = new Uri(Path.Combine(projectRoot, "refuses-to-save.scene")) };
             var failedContext = new FailedSaveEditorContext(failedItem, failedCommands.SaveAsync);
             var failedTab = new EditorTabItem(failedContext);
             TestShell.Editor.TabItems.Add(failedTab);
@@ -1479,13 +1556,13 @@ public class VersionControlSaveTests
             var packageHandler = new PackageOperationHandler(
                 TestShell.MainViewModel._beutlClients,
                 TestShell.Editor,
-                TestShell.Project);
+                TestShell.Project
+            );
             config.AutoCommitOnClose.Value = false;
             Assert.That(
-                await packageHandler.HandleProjectCloseChoice(
-                    FAContentDialogResult.Secondary,
-                    project),
-                Is.False);
+                await packageHandler.HandleProjectCloseChoice(FAContentDialogResult.Secondary, project),
+                Is.False
+            );
             int commitsAfterFailedPackageSave = await CountCommitsAsync(git.GitPath, projectRoot);
             config.AutoCommitOnClose.Value = true;
             Assert.Throws<ProjectCloseAbortedException>(TestShell.Project.CloseAllProjectsOrThrow);
@@ -1513,16 +1590,16 @@ public class VersionControlSaveTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        Project project = await git.CreateProjectAsync(
-            "version-control-update-refused",
-            "update-refused");
+        Project project = await git.CreateProjectAsync("version-control-update-refused", "update-refused");
         ProjectSession session = TestShell.Project.Sessions.Find(project)!;
         var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(session).VersionControl!;
         await WaitUntilAsync(
             () => coordinator.IsTracked.Value,
-            message: "The project was not tracked before the update.");
+            message: "The project was not tracked before the update."
+        );
         bool handedOver = false;
 
         bool accepted = await TestShell.MainViewModel.TryDisposeForUpdateAsync(() =>
@@ -1539,12 +1616,14 @@ public class VersionControlSaveTests
         });
         await WaitUntilAsync(
             () => coordinator.IsTracked.Value && coordinator.CurrentService is not null,
-            message: "The project stayed untracked after the refused handover.");
+            message: "The project stayed untracked after the refused handover."
+        );
         Assert.That(coordinator.TrackedProject, Is.SameAs(project));
         IReadOnlyList<CommitInfo> history = await coordinator.CurrentService!.GetHistoryAsync(
             0,
             10,
-            CancellationToken.None);
+            CancellationToken.None
+        );
         Assert.That(history, Is.Not.Empty, "The repository still answers.");
     }
 
@@ -1555,17 +1634,16 @@ public class VersionControlSaveTests
         Project project = await git.CreateProjectAsync(
             "version-control-identity-freshness",
             "identity-freshness",
-            initialize: false);
+            initialize: false
+        );
         var promptEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releasePrompt = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<bool> initialization = GitTestSupport.InitializeCurrentProjectAsync(
-            project,
-            async _ =>
-            {
-                promptEntered.SetResult();
-                await releasePrompt.Task;
-                return new GitIdentity("Beutl Test", "beutl@example.invalid");
-            });
+        Task<bool> initialization = GitTestSupport.InitializeCurrentProjectAsync(project, async _ =>
+        {
+            promptEntered.SetResult();
+            await releasePrompt.Task;
+            return new GitIdentity("Beutl Test", "beutl@example.invalid");
+        });
         await promptEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         project.Variables.Value["identity-race"] = "edited-during-prompt";
         releasePrompt.SetResult();
@@ -1579,18 +1657,22 @@ public class VersionControlSaveTests
 
     private static async Task AddRectangleAsync(IElementAdder adder)
     {
-        ElementAddResult result = await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(1),
-            Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))],
-            CancellationToken.None);
+        ElementAddResult result = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(1),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Assert.That(result.IsSuccess, Is.True, result.Failure?.Message);
     }
 
-    private sealed class FailedSaveEditorContext(
-        CoreObject obj,
-        Func<ValueTask<bool>> saveAsync) : ISavableEditorContext
+    private sealed class FailedSaveEditorContext(CoreObject obj, Func<ValueTask<bool>> saveAsync)
+        : ISavableEditorContext
     {
         public CoreObject Object { get; } = obj;
 
@@ -1600,7 +1682,12 @@ public class VersionControlSaveTests
 
         public ValueTask<bool> SaveAsync() => saveAsync();
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
         public T? FindToolTab<T>(Func<T, bool> condition)
             where T : IToolContext
@@ -1616,9 +1703,7 @@ public class VersionControlSaveTests
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
     }
 
     private sealed class FailedSaveOperation
@@ -1634,8 +1719,7 @@ public class VersionControlSaveTests
 
     private sealed class BlockingSaveOperation
     {
-        private readonly TaskCompletionSource<bool> _release = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public bool SaveEntered { get; private set; }
 

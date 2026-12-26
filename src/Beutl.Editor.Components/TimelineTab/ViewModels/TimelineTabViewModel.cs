@@ -31,6 +31,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     private readonly Dictionary<PropertyPair, IDisposable> _inlinePairs = [];
     private readonly IEditorSelection _selection;
     private readonly IEditorClock _editorClock;
+
     // Where Shift+click measures a range from: the clip the selection last moved to with a plain click.
     private Element? _rangeAnchor;
     private MediaTime? _clickedFrame;
@@ -48,8 +49,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         Scene = timelineOptions.Scene;
         // Share the distinct value: one subscription to Options, rather than running a filter
         // for every clip binding each time the scroll offset changes.
-        Scale = timelineOptions.Scale.DistinctUntilChanged()
-            .ToReadOnlyReactivePropertySlim().AddTo(_disposables);
+        Scale = timelineOptions.Scale.DistinctUntilChanged().ToReadOnlyReactivePropertySlim().AddTo(_disposables);
         Options = timelineOptions.Options;
         CurrentTime = _editorClock.CurrentTime;
         MaximumTime = _editorClock.MaximumTime;
@@ -63,12 +63,18 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         ViewportWidth = new ReactivePropertySlim<double>().DisposeWith(_disposables);
         (StartingBarMargin, EndingBarMargin, PanelWidth) = TimelineHelper.CreateSceneBarMargins(
-            Scene, _editorClock, Scale, ViewportWidth, _disposables);
+            Scene,
+            _editorClock,
+            Scale,
+            ViewportWidth,
+            _disposables
+        );
 
         EditorConfig editorConfig = editorContext.GetRequiredService<GlobalConfiguration>().EditorConfig;
         FrameRate = TimelineHelper.ObserveFrameRate(Scene, _disposables);
         TimeDisplayFormat = TimelineHelper.ObserveTimeDisplayFormat(editorConfig, _disposables);
-        LayerRowHeight = editorConfig.TimelineLayerSize.GetObservable()
+        LayerRowHeight = editorConfig
+            .TimelineLayerSize.GetObservable()
             .Select(size => Enum.IsDefined(size) ? (double)size : FrameNumberHelper.LayerHeight)
             .DistinctUntilChanged()
             .ToReadOnlyReactivePropertySlim()
@@ -77,12 +83,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         AddElement.WithSubscribe(AddElementCore).AddTo(_disposables);
 
-        Paste = new AsyncReactiveCommand()
-            .WithSubscribe(PasteCore)
-            .DisposeWith(_disposables);
+        Paste = new AsyncReactiveCommand().WithSubscribe(PasteCore).DisposeWith(_disposables);
 
-        Duplicate.Subscribe(DuplicateSelectedElements)
-            .AddTo(_disposables);
+        Duplicate.Subscribe(DuplicateSelectedElements).AddTo(_disposables);
 
         InitializeTransitionParticipants();
         TrackElementCollections();
@@ -90,8 +93,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         TrackLayerModels().AddTo(_disposables);
 
         TimelineOptions options = Options.Value;
-        LayerHeaders.AddRange(Enumerable.Range(0, options.MaxLayerCount)
-            .Select(num => new LayerHeaderViewModel(num, this)));
+        LayerHeaders.AddRange(
+            Enumerable.Range(0, options.MaxLayerCount).Select(num => new LayerHeaderViewModel(num, this))
+        );
         if (Scene.Children.Count > 0)
         {
             AddLayerHeaders(Scene.Children.Max(i => i.ZIndex.Value) + 1);
@@ -110,7 +114,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         // SelectedElements mirrors the editor's selection, which outlives this tab.
         _selection = editorContext.GetRequiredService<IEditorSelection>();
-        _selection.SelectedElements.ForEachItem(
+        _selection
+            .SelectedElements.ForEachItem(
                 element => SetSelected(element, true),
                 element => SetSelected(element, false),
                 () =>
@@ -119,7 +124,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
                         item.IsSelected.Value = false;
                     SelectedElements.Clear();
                     RaiseCanExecuteChanged();
-                })
+                }
+            )
             .AddTo(_disposables);
         TrackSelectionBar();
 
@@ -127,26 +133,29 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         FrameSelection.Skip(1).Subscribe(_ => RaiseCanExecuteChanged()).DisposeWith(_disposables);
 
         // Like the graph editor's, it waits for a selection. A selection change raises CanExecuteChanged.
-        FitSelection = CanExecuteChanged.Select(_ => SelectedElements.Count > 0)
+        FitSelection = CanExecuteChanged
+            .Select(_ => SelectedElements.Count > 0)
             .ToReactiveCommandSlim(SelectedElements.Count > 0)
             .WithSubscribe(FitSelectedElements)
             .DisposeWith(_disposables);
 
-        Options.Select(x => x.MaxLayerCount)
-            .DistinctUntilChanged()
-            .Subscribe(TryApplyLayerCount)
-            .AddTo(_disposables);
+        Options.Select(x => x.MaxLayerCount).DistinctUntilChanged().Subscribe(TryApplyLayerCount).AddTo(_disposables);
 
         SetStartTimeToPointerPosition.Subscribe(OnSetStartTimeToPointerPosition);
         SetEndTimeToPointerPosition.Subscribe(OnSetEndTimeToPointerPosition);
         SetStartTimeToCurrentTime.Subscribe(OnSetStartTimeToCurrentTime);
         SetEndTimeToCurrentTime.Subscribe(OnSetEndTimeToCurrentTime);
         CloseGap = new ReactiveCommandSlim().WithSubscribe(CloseSelectedGap).DisposeWith(_disposables);
-        CloseGapAtPointerPosition = new ReactiveCommandSlim().WithSubscribe(CloseGapAtPointer).DisposeWith(_disposables);
+        CloseGapAtPointerPosition = new ReactiveCommandSlim()
+            .WithSubscribe(CloseGapAtPointer)
+            .DisposeWith(_disposables);
         CloseAllGaps = new ReactiveCommandSlim().WithSubscribe(CloseAllSceneGaps).DisposeWith(_disposables);
         GoToNextGap = new ReactiveCommandSlim().WithSubscribe(() => GoToGap(forward: true)).DisposeWith(_disposables);
-        GoToPreviousGap = new ReactiveCommandSlim().WithSubscribe(() => GoToGap(forward: false)).DisposeWith(_disposables);
-        AutoAdjustSceneDuration = editorConfig.AutoAdjustSceneDuration.GetObservable()
+        GoToPreviousGap = new ReactiveCommandSlim()
+            .WithSubscribe(() => GoToGap(forward: false))
+            .DisposeWith(_disposables);
+        AutoAdjustSceneDuration = editorConfig
+            .AutoAdjustSceneDuration.GetObservable()
             .ToReactiveProperty()
             .DisposeWith(_disposables);
         AutoAdjustSceneDuration.Subscribe(b =>
@@ -155,52 +164,63 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             editorConfig.AutoAdjustSceneDuration.Value = b;
         });
 
-        IsSnapEnabled = editorConfig.IsTimelineSnapEnabled.GetObservable()
+        IsSnapEnabled = editorConfig
+            .IsTimelineSnapEnabled.GetObservable()
             .ToReactiveProperty()
             .DisposeWith(_disposables);
-        IsSnapEnabled.Subscribe(b => editorConfig.IsTimelineSnapEnabled.Value = b)
-            .DisposeWith(_disposables);
+        IsSnapEnabled.Subscribe(b => editorConfig.IsTimelineSnapEnabled.Value = b).DisposeWith(_disposables);
 
-        IsRippleEnabled = editorConfig.IsRippleEnabled.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
-        IsRippleEnabled.Subscribe(b => editorConfig.IsRippleEnabled.Value = b)
-            .DisposeWith(_disposables);
+        IsRippleEnabled = editorConfig.IsRippleEnabled.GetObservable().ToReactiveProperty().DisposeWith(_disposables);
+        IsRippleEnabled.Subscribe(b => editorConfig.IsRippleEnabled.Value = b).DisposeWith(_disposables);
 
-        DeleteAllFrameCache = new ReactiveCommandSlim()
-            .WithSubscribe(() =>
-            {
-                _logger.LogInformation("Deleting all frame cache.");
-                BufferStatus.ClearCache();
-            });
-
-        DeleteFrameCache = CreateCacheBlockCommand(v => v != null, block =>
+        DeleteAllFrameCache = new ReactiveCommandSlim().WithSubscribe(() =>
         {
-            _logger.LogInformation("Deleting frame cache for block starting at frame {StartFrame}.",
-                block.StartFrame);
-            if (block.IsLocked)
+            _logger.LogInformation("Deleting all frame cache.");
+            BufferStatus.ClearCache();
+        });
+
+        DeleteFrameCache = CreateCacheBlockCommand(
+            v => v != null,
+            block =>
             {
-                BufferStatus.UnlockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
+                _logger.LogInformation(
+                    "Deleting frame cache for block starting at frame {StartFrame}.",
+                    block.StartFrame
+                );
+                if (block.IsLocked)
+                {
+                    BufferStatus.UnlockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
+                }
+
+                BufferStatus.DeleteCache(block.StartFrame, block.StartFrame + block.LengthFrame);
             }
+        );
 
-            BufferStatus.DeleteCache(block.StartFrame, block.StartFrame + block.LengthFrame);
-        });
+        LockFrameCache = CreateCacheBlockCommand(
+            v => v?.IsLocked == false,
+            block =>
+            {
+                _logger.LogInformation(
+                    "Locking frame cache for block starting at frame {StartFrame}.",
+                    block.StartFrame
+                );
+                BufferStatus.LockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
+                BufferStatus.UpdateBlocks();
+            }
+        );
 
-        LockFrameCache = CreateCacheBlockCommand(v => v?.IsLocked == false, block =>
-        {
-            _logger.LogInformation("Locking frame cache for block starting at frame {StartFrame}.",
-                block.StartFrame);
-            BufferStatus.LockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
-            BufferStatus.UpdateBlocks();
-        });
-
-        UnlockFrameCache = CreateCacheBlockCommand(v => v?.IsLocked == true, block =>
-        {
-            _logger.LogInformation("Unlocking frame cache for block starting at frame {StartFrame}.",
-                block.StartFrame);
-            BufferStatus.UnlockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
-            BufferStatus.UpdateBlocks();
-        });
+        UnlockFrameCache = CreateCacheBlockCommand(
+            v => v?.IsLocked == true,
+            block =>
+            {
+                _logger.LogInformation(
+                    "Unlocking frame cache for block starting at frame {StartFrame}.",
+                    block.StartFrame
+                );
+                BufferStatus.UnlockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
+                BufferStatus.UpdateBlocks();
+            }
+        );
 
         SubscribeToolMode(IsRazorMode);
         SubscribeToolMode(IsSlipMode);
@@ -210,8 +230,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         _logger.LogInformation("TimelineTabViewModel initialized successfully.");
     }
 
-    private async Task AddElementCore(ElementDescription description)
-        => await AddElementWithResultAsync(description);
+    private async Task AddElementCore(ElementDescription description) => await AddElementWithResultAsync(description);
 
     private void TrackElementCollections()
     {
@@ -219,7 +238,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         {
             foreach (ElementViewModel element in RealizedElementsSnapshot())
             {
-                if (element.Model.Id.Value == id) element.RefreshIsThumbnailsDisabled();
+                if (element.Model.Id.Value == id)
+                    element.RefreshIsThumbnailsDisabled();
             }
         }
 
@@ -227,51 +247,77 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         ThumbnailsDisabledElements.Detached += ThumbnailsOverrideChanged;
         ThumbnailsEnabledElements.Attached += ThumbnailsOverrideChanged;
         ThumbnailsEnabledElements.Detached += ThumbnailsOverrideChanged;
-        Disposable.Create(() =>
-        {
-            ThumbnailsDisabledElements.Attached -= ThumbnailsOverrideChanged;
-            ThumbnailsDisabledElements.Detached -= ThumbnailsOverrideChanged;
-            ThumbnailsEnabledElements.Attached -= ThumbnailsOverrideChanged;
-            ThumbnailsEnabledElements.Detached -= ThumbnailsOverrideChanged;
-        }).AddTo(_disposables);
+        Disposable
+            .Create(() =>
+            {
+                ThumbnailsDisabledElements.Attached -= ThumbnailsOverrideChanged;
+                ThumbnailsDisabledElements.Detached -= ThumbnailsOverrideChanged;
+                ThumbnailsEnabledElements.Attached -= ThumbnailsOverrideChanged;
+                ThumbnailsEnabledElements.Detached -= ThumbnailsOverrideChanged;
+            })
+            .AddTo(_disposables);
 
-        EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.ShowTimelineThumbnailsByDefault.GetObservable()
-            .Skip(1).DistinctUntilChanged().ObserveOnUIDispatcher()
+        EditorContext
+            .GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.ShowTimelineThumbnailsByDefault.GetObservable()
+            .Skip(1)
+            .DistinctUntilChanged()
+            .ObserveOnUIDispatcher()
             .Subscribe(_ =>
             {
-                foreach (ElementViewModel element in RealizedElementsSnapshot()) element.RefreshIsThumbnailsDisabled();
-            }).AddTo(_disposables);
+                foreach (ElementViewModel element in RealizedElementsSnapshot())
+                    element.RefreshIsThumbnailsDisabled();
+            })
+            .AddTo(_disposables);
 
         void RefreshThumbnails()
         {
-            foreach (ElementViewModel element in RealizedElementsSnapshot()) element.InvalidateAndUpdateThumbnails();
+            foreach (ElementViewModel element in RealizedElementsSnapshot())
+                element.InvalidateAndUpdateThumbnails();
         }
 
         // A source-mode change invalidates filmstrips. Subscribe once per tab so opening/closing
         // a large scene does not add/remove tens of thousands of global configuration handlers.
-        EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.PreviewSourceMode.GetObservable()
-            .Skip(1).DistinctUntilChanged().ObserveOnUIDispatcher()
-            .Subscribe(_ => RefreshThumbnails()).AddTo(_disposables);
-        EditorContext.GetRequiredService<GlobalConfiguration>().ProxyStoreConfig.DefaultPreset.GetObservable()
-            .Skip(1).DistinctUntilChanged()
-            .Where(_ => ElementViewModel.ShouldRefreshThumbnailsForDefaultPresetChange(
-                EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.PreviewSourceMode.Value))
+        EditorContext
+            .GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.PreviewSourceMode.GetObservable()
+            .Skip(1)
+            .DistinctUntilChanged()
             .ObserveOnUIDispatcher()
-            .Subscribe(_ => RefreshThumbnails()).AddTo(_disposables);
+            .Subscribe(_ => RefreshThumbnails())
+            .AddTo(_disposables);
+        EditorContext
+            .GetRequiredService<GlobalConfiguration>()
+            .ProxyStoreConfig.DefaultPreset.GetObservable()
+            .Skip(1)
+            .DistinctUntilChanged()
+            .Where(_ =>
+                ElementViewModel.ShouldRefreshThumbnailsForDefaultPresetChange(
+                    EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.PreviewSourceMode.Value
+                )
+            )
+            .ObserveOnUIDispatcher()
+            .Subscribe(_ => RefreshThumbnails())
+            .AddTo(_disposables);
         // Another decoder may be able to read what none could before.
         DecoderRegistry decoders = EditorContext.GetRequiredService<DecoderRegistry>();
-        Observable.FromEventPattern(h => decoders.DecodersChanged += h, h => decoders.DecodersChanged -= h)
+        Observable
+            .FromEventPattern(h => decoders.DecodersChanged += h, h => decoders.DecodersChanged -= h)
             .ObserveOnUIDispatcher()
-            .Subscribe(_ => RefreshThumbnails()).AddTo(_disposables);
+            .Subscribe(_ => RefreshThumbnails())
+            .AddTo(_disposables);
     }
 
     public Task<ElementAddResult> AddElementWithResultAsync(
-        ElementDescription description, CancellationToken cancellationToken = default)
-        => AddElementsWithResultAsync([description], cancellationToken);
+        ElementDescription description,
+        CancellationToken cancellationToken = default
+    ) => AddElementsWithResultAsync([description], cancellationToken);
 
     // Adds them all or none in one undo step, and shows the first.
     public async Task<ElementAddResult> AddElementsWithResultAsync(
-        IReadOnlyList<ElementDescription> descriptions, CancellationToken cancellationToken = default)
+        IReadOnlyList<ElementDescription> descriptions,
+        CancellationToken cancellationToken = default
+    )
     {
         ElementAddResult result = await EditorContext
             .GetRequiredService<IElementAdder>()
@@ -284,7 +330,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         else
         {
             SceneFileDrop.ReportFailure(
-                EditorContext.GetRequiredService<INotificationService>(), result.Failure, _logger);
+                EditorContext.GetRequiredService<INotificationService>(),
+                result.Failure,
+                _logger
+            );
         }
 
         return result;
@@ -293,11 +342,13 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     // The command acts on the cache block under the pointer when it runs, if there still is one.
     private ReactiveCommandSlim CreateCacheBlockCommand(Func<CacheBlock?, bool> canExecute, Action<CacheBlock> execute)
     {
-        return HoveredCacheBlock.Select(canExecute)
+        return HoveredCacheBlock
+            .Select(canExecute)
             .ToReactiveCommandSlim()
             .WithSubscribe(() =>
             {
-                if (HoveredCacheBlock.Value is not { } block) return;
+                if (HoveredCacheBlock.Value is not { } block)
+                    return;
 
                 execute(block);
             });
@@ -381,7 +432,12 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     public ReactiveCommand<(TimeRange Range, int Layer)> HighlightRange { get; } = new();
 
     // Other tools may take this dock before a location's timeline has been laid out.
-    internal ReactivePropertySlim<(TimeRange Range, int? ZIndex, Element? Element, bool FlashRange)?> PendingLocate { get; } = new();
+    internal ReactivePropertySlim<(
+        TimeRange Range,
+        int? ZIndex,
+        Element? Element,
+        bool FlashRange
+    )?> PendingLocate { get; } = new();
 
     public ReactiveCommandSlim SetStartTimeToPointerPosition { get; } = new();
 
@@ -516,17 +572,20 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         _logger.LogInformation("TimelineViewModel disposed successfully.");
     }
 
-    internal bool CanDuplicateSelectedElements()
-        => SelectedElements.Count > 0
-            && _selection.GetTargetElements(Scene).Any(element => ElementDuplicateService.IsEligibleSource(Scene, element));
+    internal bool CanDuplicateSelectedElements() =>
+        SelectedElements.Count > 0
+        && _selection.GetTargetElements(Scene).Any(element => ElementDuplicateService.IsEligibleSource(Scene, element));
 
     private void DuplicateSelectedElements()
     {
-        if (SelectedElements.Count == 0) return;
+        if (SelectedElements.Count == 0)
+            return;
 
         if (Scene.Uri is null)
         {
-            EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Duplicate_Failed, Strings.Duplicate_ProjectNotSaved);
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowWarning(Strings.Duplicate_Failed, Strings.Duplicate_ProjectNotSaved);
             return;
         }
 
@@ -534,7 +593,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         try
         {
-            DuplicateOutcome outcome = EditorContext.GetRequiredService<IElementDuplicateService>()
+            DuplicateOutcome outcome = EditorContext
+                .GetRequiredService<IElementDuplicateService>()
                 .DuplicateAtClickedPosition(Scene, sources, ClickedFrame, CalculateClickedLayer(), null);
             if (outcome.Success)
             {
@@ -542,7 +602,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             }
             else
             {
-                EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.Duplicate_Failed, string.Empty);
+                EditorContext
+                    .GetRequiredService<INotificationService>()
+                    .ShowError(Strings.Duplicate_Failed, string.Empty);
             }
         }
         catch (Exception ex)
@@ -558,11 +620,15 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             case IOException:
             case UnauthorizedAccessException:
                 _logger.LogError(ex, "Duplicate failed: I/O error.");
-                EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.Duplicate_Failed, Strings.Duplicate_IOFailed);
+                EditorContext
+                    .GetRequiredService<INotificationService>()
+                    .ShowError(Strings.Duplicate_Failed, Strings.Duplicate_IOFailed);
                 break;
             default:
                 _logger.LogError(ex, "An exception has occurred while duplicating.");
-                EditorContext.GetRequiredService<INotificationService>().ShowError(MessageStrings.UnexpectedError, ex.Message);
+                EditorContext
+                    .GetRequiredService<INotificationService>()
+                    .ShowError(MessageStrings.UnexpectedError, ex.Message);
                 break;
         }
     }
@@ -593,7 +659,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             (MediaTime start, int layer) = _clickedFrame is { } frame
                 ? (frame, CalculateClickedLayer())
                 : PlayheadPlacement.Find(EditorContext, Scene);
-            ElementPasteOutcome outcome = await EditorContext.GetRequiredService<IElementClipboardService>()
+            ElementPasteOutcome outcome = await EditorContext
+                .GetRequiredService<IElementClipboardService>()
                 .PasteAsync(Scene, start, layer);
 
             if (outcome.Pasted && outcome.ScrollTo.Duration > MediaTime.Zero)
@@ -608,20 +675,27 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         catch (Exception ex)
         {
             _logger.LogError(ex, "An exception has occurred.");
-            EditorContext.GetRequiredService<INotificationService>().ShowError(MessageStrings.UnexpectedError, ex.Message);
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(MessageStrings.UnexpectedError, ex.Message);
         }
     }
 
     public void AttachInline(IAnimatablePropertyAdapter property, Element element)
     {
-        _logger.LogInformation("Attaching inline animation for element {ElementId} and property {Property}.",
-            element.Id.Value, property);
+        _logger.LogInformation(
+            "Attaching inline animation for element {ElementId} and property {Property}.",
+            element.Id.Value,
+            property
+        );
         if (PropertyPair.Find(property) is { } pair)
         {
             // One layer while the two stand as one, and a layer for each otherwise.
             if (pair.IsSeparated.Value && ReferenceEquals(property, pair))
             {
-                foreach (IAnimatablePropertyAdapter adapter in pair.Adapters.Where(adapter => adapter.Animation != null))
+                foreach (
+                    IAnimatablePropertyAdapter adapter in pair.Adapters.Where(adapter => adapter.Animation != null)
+                )
                     AttachInline(adapter, element);
                 return;
             }
@@ -659,14 +733,24 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             property = pair;
 
         IProperty? engineProperty = property.GetEngineProperty();
-        return Inlines.FirstOrDefault(x => x.Element.Model == element
-            && (ReferenceEquals(x.Property, property)
-                || (engineProperty != null && ReferenceEquals(x.Property.GetEngineProperty(), engineProperty))));
+        return Inlines.FirstOrDefault(x =>
+            x.Element.Model == element
+            && (
+                ReferenceEquals(x.Property, property)
+                || (engineProperty != null && ReferenceEquals(x.Property.GetEngineProperty(), engineProperty))
+            )
+        );
     }
 
     // Snaps a drag to element edges but exclude's and moving's, the scene's targets and extra, else to the BPM grid.
-    internal SnapResult SnapTime(MediaTime time, float scale, bool disabled, Element? exclude,
-        IEnumerable<ElementViewModel>? moving = null, IEnumerable<MediaTime>? extra = null)
+    internal SnapResult SnapTime(
+        MediaTime time,
+        float scale,
+        bool disabled,
+        Element? exclude,
+        IEnumerable<ElementViewModel>? moving = null,
+        IEnumerable<MediaTime>? extra = null
+    )
     {
         if (disabled || !IsSnapEnabled.Value)
         {
@@ -681,9 +765,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         near.Span.Sort(index.CompareSceneOrder);
 
         HashSet<Element>? leaving = moving?.Select(item => item.Model).ToHashSet();
-        IEnumerable<Element> others = leaving is null
-            ? near
-            : near.Where(element => !leaving.Contains(element));
+        IEnumerable<Element> others = leaving is null ? near : near.Where(element => !leaving.Contains(element));
         IEnumerable<MediaTime> candidates = SnapHelper
             .CollectElementCandidates(others, exclude)
             .Concat(SnapHelper.CollectSceneCandidates(Scene, CurrentTime.Value));
@@ -692,13 +774,15 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             candidates = candidates.Concat(extra);
         }
 
-        return SnapHelper.Snap(
-            time, candidates, Options.Value.BpmGrid, Scene.GetFrameRate(), scale);
+        return SnapHelper.Snap(time, candidates, Options.Value.BpmGrid, Scene.GetFrameRate(), scale);
     }
 
     private void ReplaceInlines(PropertyPair pair, Element element)
     {
-        InlineAnimationLayerViewModel[] layers = [.. Inlines.Where(x => x.Element.Model == element && pair.Contains(x.Property))];
+        InlineAnimationLayerViewModel[] layers =
+        [
+            .. Inlines.Where(x => x.Element.Model == element && pair.Contains(x.Property)),
+        ];
         if (layers.Length == 0)
         {
             if (_inlinePairs.Remove(pair, out IDisposable? subscription))
@@ -715,8 +799,11 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     {
         RemoveInline(item);
         // This holds on to the two and to the object they belong to, which nothing shows any more.
-        if (PropertyPair.Find(item.Property) is { } pair && !Inlines.Any(x => pair.Contains(x.Property))
-            && _inlinePairs.Remove(pair, out IDisposable? subscription))
+        if (
+            PropertyPair.Find(item.Property) is { } pair
+            && !Inlines.Any(x => pair.Contains(x.Property))
+            && _inlinePairs.Remove(pair, out IDisposable? subscription)
+        )
         {
             subscription.Dispose();
         }
@@ -732,8 +819,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         Inlines.Remove(item);
         item.Dispose();
-        _logger.LogInformation("Inline animation detached successfully for element {ElementId}.",
-            item.Element.Model.Id.Value);
+        _logger.LogInformation(
+            "Inline animation detached successfully for element {ElementId}.",
+            item.Element.Model.Id.Value
+        );
     }
 
     public void ClearSelected()
@@ -770,7 +859,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     // From the first selected element's start to the last one's end, and the topmost one's layer.
     private void FitSelectedElements()
     {
-        if (SelectedElements.Count == 0) return;
+        if (SelectedElements.Count == 0)
+            return;
 
         MediaTime start = MediaTime.MaxValue;
         MediaTime end = MediaTime.MinValue;
@@ -778,8 +868,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         foreach (ElementViewModel item in SelectedElements)
         {
             TimeRange range = item.Model.Range;
-            if (range.Start < start) start = range.Start;
-            if (range.End > end) end = range.End;
+            if (range.Start < start)
+                start = range.Start;
+            if (range.End > end)
+                end = range.End;
             top = Math.Min(top, item.Model.ZIndex.Value);
         }
 
@@ -791,11 +883,12 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     private void RequestFit(TimeRange range, int? zindex)
     {
         PendingFit.Value = (range, zindex);
-        if (PendingFit.Value is not null) EditorContext.OpenToolTab(this);
+        if (PendingFit.Value is not null)
+            EditorContext.OpenToolTab(this);
     }
 
-    private void SetScaleAroundPlayhead(float scale)
-        => SetScaleAround(_editorClock.CurrentTime.Value.TimeToPixel(Options.Value.Scale), Options.Value.Offset, scale);
+    private void SetScaleAroundPlayhead(float scale) =>
+        SetScaleAround(_editorClock.CurrentTime.Value.TimeToPixel(Options.Value.Scale), Options.Value.Offset, scale);
 
     // Changes the scale keeping the content at anchor, in pixels at the current scale, where it is in a view scrolled to
     // offset. TimelineOptions keeps the scale in range and the offset at or past zero.
@@ -818,7 +911,12 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     // extends the selection as it does in the graph editor. The bounds of a rectangle, in timeline pixels, leave out what
     // it misses on the row of a folded group, where the elements beside the bar are on lines of their own.
     internal void SelectRange(
-        TimeRange range, int firstLayer, int lastLayer, IReadOnlyCollection<Element>? keep = null, (double Top, double Bottom)? bounds = null)
+        TimeRange range,
+        int firstLayer,
+        int lastLayer,
+        IReadOnlyCollection<Element>? keep = null,
+        (double Top, double Bottom)? bounds = null
+    )
     {
         using var candidates = new PooledList<Element>();
         SceneElementIndex index = Scene.ElementIndex;
@@ -830,7 +928,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         var entering = new HashSet<Element>(candidates.Count);
         foreach (Element element in candidates)
         {
-            if (range.Intersects(element.Range) && !_folding.Hides(element) && IsInBounds(element)) entering.Add(element);
+            if (range.Intersects(element.Range) && !_folding.Hides(element) && IsInBounds(element))
+                entering.Add(element);
         }
 
         entering.UnionWith(_folding.FindTails(range, firstLayer, lastLayer).Where(IsInBounds));
@@ -838,7 +937,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         {
             foreach (Element element in keep)
             {
-                if (Scene.Children.Contains(element)) entering.Add(element);
+                if (Scene.Children.Contains(element))
+                    entering.Add(element);
             }
         }
 
@@ -846,8 +946,12 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         bool IsInBounds(Element element)
         {
-            if (bounds is not { } shown || _folding.GetLines(_folding.GetShownRow(element)) == 0
-                || FindViewModelFor(element) is not { } clip) return true;
+            if (
+                bounds is not { } shown
+                || _folding.GetLines(_folding.GetShownRow(element)) == 0
+                || FindViewModelFor(element) is not { } clip
+            )
+                return true;
 
             double top = clip.GetTop();
             return top < shown.Bottom && top + clip.GetHeight() > shown.Top;
@@ -855,8 +959,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     }
 
     // The selection an additive range starts with, while its rectangle holds no clip.
-    internal void SelectOnly(IEnumerable<Element> elements)
-        => ApplySelection(elements.Where(Scene.Children.Contains).ToHashSet());
+    internal void SelectOnly(IEnumerable<Element> elements) =>
+        ApplySelection(elements.Where(Scene.Children.Contains).ToHashSet());
 
     private void ApplySelection(HashSet<Element> entering)
     {
@@ -939,7 +1043,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     // With additive (Ctrl/Cmd+Shift) the clips already selected stay in the range.
     internal void ExtendSelectionTo(Element target, bool additive)
     {
-        Element? anchor = _rangeAnchor is { } candidate
+        Element? anchor =
+            _rangeAnchor is { } candidate
             && Scene.Children.Contains(candidate)
             && _selection.SelectedElements.Contains(candidate)
                 ? candidate
@@ -970,8 +1075,12 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         MediaTime end = anchor.Range.End > target.Range.End ? anchor.Range.End : target.Range.End;
         int anchorLayer = _folding.GetShownRow(anchor);
         int targetLayer = _folding.GetShownRow(target);
-        SelectRange(TimeRange.FromRange(start, end), Math.Min(anchorLayer, targetLayer), Math.Max(anchorLayer, targetLayer),
-            additive ? _selection.SelectedElements.ToArray() : null);
+        SelectRange(
+            TimeRange.FromRange(start, end),
+            Math.Min(anchorLayer, targetLayer),
+            Math.Max(anchorLayer, targetLayer),
+            additive ? _selection.SelectedElements.ToArray() : null
+        );
         if (_selection.SelectedElements.Contains(target))
             _selection.Select(target);
     }
@@ -992,8 +1101,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         if (_selection.SelectedObject.Value is Element primary && _selection.SelectedElements.Contains(primary))
             return primary;
 
-        return _selection.SelectedElements
-            .OrderBy(element => element.Start.Value)
+        return _selection
+            .SelectedElements.OrderBy(element => element.Start.Value)
             .ThenBy(element => element.ZIndex.Value)
             .FirstOrDefault();
     }

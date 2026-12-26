@@ -13,7 +13,8 @@ internal readonly struct RenderFragmentHitTest
         RenderFragmentHitTestKind kind,
         Rect region,
         RenderHitTestContract contract,
-        IReadOnlyList<RenderResourceBinding>? resources)
+        IReadOnlyList<RenderResourceBinding>? resources
+    )
     {
         Kind = kind;
         _region = region;
@@ -25,33 +26,34 @@ internal readonly struct RenderFragmentHitTest
 
     public static RenderFragmentHitTest None => default;
 
-    public static RenderFragmentHitTest Bounds { get; } =
-        new(RenderFragmentHitTestKind.Bounds, default, default, null);
+    public static RenderFragmentHitTest Bounds { get; } = new(RenderFragmentHitTestKind.Bounds, default, default, null);
 
-    public static RenderFragmentHitTest Inputs { get; } =
-        new(RenderFragmentHitTestKind.Inputs, default, default, null);
+    public static RenderFragmentHitTest Inputs { get; } = new(RenderFragmentHitTestKind.Inputs, default, default, null);
 
-    public static RenderFragmentHitTest Region(Rect region)
-        => new(RenderFragmentHitTestKind.Region, region, default, null);
+    public static RenderFragmentHitTest Region(Rect region) =>
+        new(RenderFragmentHitTestKind.Region, region, default, null);
 
-    public static RenderFragmentHitTest RegionAndInputs(Rect region)
-        => new(RenderFragmentHitTestKind.RegionAndInputs, region, default, null);
+    public static RenderFragmentHitTest RegionAndInputs(Rect region) =>
+        new(RenderFragmentHitTestKind.RegionAndInputs, region, default, null);
 
     public static RenderFragmentHitTest FromContract(
         RenderHitTestContract contract,
-        IReadOnlyList<RenderResourceBinding>? resources)
-        => new(RenderFragmentHitTestKind.Contract, default, contract, resources);
+        IReadOnlyList<RenderResourceBinding>? resources
+    ) => new(RenderFragmentHitTestKind.Contract, default, contract, resources);
 
-    public bool Evaluate(Rect bounds, ImmutableArray<RenderFragmentReference> inputs, Point point)
-        => Kind switch
+    public bool Evaluate(Rect bounds, ImmutableArray<RenderFragmentReference> inputs, Point point) =>
+        Kind switch
         {
             RenderFragmentHitTestKind.Bounds => bounds.Contains(point),
             RenderFragmentHitTestKind.Region => _region.Contains(point),
             RenderFragmentHitTestKind.Inputs => AnyInput(inputs, point),
-            RenderFragmentHitTestKind.RegionAndInputs
-                => _region.Contains(point) && AnyInput(inputs, point),
-            RenderFragmentHitTestKind.Contract
-                => _contract.Evaluate(bounds, CreateInputViews(inputs), _resources ?? [], point),
+            RenderFragmentHitTestKind.RegionAndInputs => _region.Contains(point) && AnyInput(inputs, point),
+            RenderFragmentHitTestKind.Contract => _contract.Evaluate(
+                bounds,
+                CreateInputViews(inputs),
+                _resources ?? [],
+                point
+            ),
             _ => false,
         };
 

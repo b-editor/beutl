@@ -20,8 +20,9 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
 
     private readonly Dictionary<Type, List<Registration>> _handlers = [];
     private readonly HashSet<Task> _activeRegistrationRetirements = [];
-    private readonly Dictionary<ElementSourceHandlerExtension, List<Registration>> _extensionRegistrations =
-        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ElementSourceHandlerExtension, List<Registration>> _extensionRegistrations = new(
+        ReferenceEqualityComparer.Instance
+    );
     private readonly object _extensionCompositionGate = new();
     private readonly object _gate = new();
     private readonly Action<ElementSourceHandlerExtensionFailure>? _reportFailure;
@@ -32,7 +33,8 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
     internal ElementSourceHandlerRegistry(
         IEnumerable<ElementSourceHandlerRegistration> hostRegistrations,
         IExtensionRegistry? extensionProvider,
-        Action<ElementSourceHandlerExtensionFailure>? reportFailure = null)
+        Action<ElementSourceHandlerExtensionFailure>? reportFailure = null
+    )
     {
         ArgumentNullException.ThrowIfNull(hostRegistrations);
         _reportFailure = reportFailure;
@@ -60,9 +62,7 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
         }
     }
 
-    public bool TryAcquire(
-        Type sourceType,
-        [NotNullWhen(true)] out IElementSourceHandlerLease? lease)
+    public bool TryAcquire(Type sourceType, [NotNullWhen(true)] out IElementSourceHandlerLease? lease)
     {
         ArgumentNullException.ThrowIfNull(sourceType);
         lock (_gate)
@@ -109,8 +109,7 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
             if (_disposeTask is not null)
                 return new ValueTask(_disposeTask);
 
-            var completion = new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _disposeTask = completion.Task;
             try
             {
@@ -125,9 +124,7 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
         }
     }
 
-    private static async Task CompleteDisposeAsync(
-        Task dispose,
-        TaskCompletionSource completion)
+    private static async Task CompleteDisposeAsync(Task dispose, TaskCompletionSource completion)
     {
         try
         {
@@ -167,12 +164,9 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
             _extensionRegistrations.Clear();
         }
 
-        foreach ((ElementSourceHandlerExtension extension, List<Registration> owned)
-                 in extensionRegistrations)
+        foreach ((ElementSourceHandlerExtension extension, List<Registration> owned) in extensionRegistrations)
         {
-            ExtensionRegistrationLifetimes.Retire(
-                extension,
-                () => DisposeRegistrationsAsync(owned));
+            ExtensionRegistrationLifetimes.Retire(extension, () => DisposeRegistrationsAsync(owned));
         }
 
         Task registrationsDisposed = DisposeRegistrationsAsync(registrations).AsTask();
@@ -232,18 +226,17 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
             extensionProvider.GetExtensions<ElementSourceHandlerExtension>();
         var currentSet = new HashSet<ElementSourceHandlerExtension>(
             currentExtensions,
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
 
-        KeyValuePair<ElementSourceHandlerExtension, List<Registration>>[] removedRegistrations =
-            _extensionRegistrations
+        KeyValuePair<ElementSourceHandlerExtension, List<Registration>>[] removedRegistrations = _extensionRegistrations
             .Where(pair => !currentSet.Contains(pair.Key))
             .ToArray();
 
         List<(ElementSourceHandlerExtension Extension, PreparedRegistration[] Registrations)> candidates =
             CreateCandidates(currentExtensions);
 
-        var failures = new Dictionary<ElementSourceHandlerExtension, Exception>(
-            ReferenceEqualityComparer.Instance);
+        var failures = new Dictionary<ElementSourceHandlerExtension, Exception>(ReferenceEqualityComparer.Instance);
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -256,11 +249,10 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
     }
 
     private List<(ElementSourceHandlerExtension Extension, PreparedRegistration[] Registrations)> CreateCandidates(
-        ElementSourceHandlerExtension[] currentExtensions)
+        ElementSourceHandlerExtension[] currentExtensions
+    )
     {
-        var candidates = new List<(
-            ElementSourceHandlerExtension Extension,
-            PreparedRegistration[] Registrations)>();
+        var candidates = new List<(ElementSourceHandlerExtension Extension, PreparedRegistration[] Registrations)>();
         foreach (ElementSourceHandlerExtension extension in currentExtensions)
         {
             if (_extensionRegistrations.ContainsKey(extension))
@@ -268,9 +260,7 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
 
             try
             {
-                candidates.Add((
-                    extension,
-                    ValidateRegistrations(extension).Select(PrepareRegistration).ToArray()));
+                candidates.Add((extension, ValidateRegistrations(extension).Select(PrepareRegistration).ToArray()));
             }
             catch (Exception ex)
             {
@@ -282,15 +272,13 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
     }
 
     private void RetireRemovedRegistrations_NoLock(
-        KeyValuePair<ElementSourceHandlerExtension, List<Registration>>[] removedRegistrations)
+        KeyValuePair<ElementSourceHandlerExtension, List<Registration>>[] removedRegistrations
+    )
     {
-        foreach ((ElementSourceHandlerExtension extension, List<Registration> registrations)
-                 in removedRegistrations)
+        foreach ((ElementSourceHandlerExtension extension, List<Registration> registrations) in removedRegistrations)
         {
             _extensionRegistrations.Remove(extension);
-            ExtensionRegistrationLifetimes.Retire(
-                extension,
-                () => DisposeRegistrationsAsync(registrations));
+            ExtensionRegistrationLifetimes.Retire(extension, () => DisposeRegistrationsAsync(registrations));
         }
     }
 
@@ -298,12 +286,10 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
     // registrations are added to the live state.
     private void RegisterCandidates_NoLock(
         List<(ElementSourceHandlerExtension Extension, PreparedRegistration[] Registrations)> candidates,
-        Dictionary<ElementSourceHandlerExtension, Exception> failures)
+        Dictionary<ElementSourceHandlerExtension, Exception> failures
+    )
     {
-        Type[] registeredTypes = _handlers
-            .Where(pair => pair.Value.Count > 0)
-            .Select(pair => pair.Key)
-            .ToArray();
+        Type[] registeredTypes = _handlers.Where(pair => pair.Value.Count > 0).Select(pair => pair.Key).ToArray();
         _ = TwoPhaseComposition.Compose(
             candidates,
             static candidate => candidate.Extension,
@@ -311,18 +297,23 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
             () => new HashSet<Type>(registeredTypes),
             (registered, candidate, phaseIndex) =>
             {
-                foreach (PreparedRegistration registration in candidate.Registrations
-                             .Where(registration => registration.Mode == s_phases[phaseIndex]))
+                foreach (
+                    PreparedRegistration registration in candidate.Registrations.Where(registration =>
+                        registration.Mode == s_phases[phaseIndex]
+                    )
+                )
                 {
                     ValidateRegistrationMode(registration, registered.Contains(registration.SourceType));
                     registered.Add(registration.SourceType);
                 }
 
                 return registered;
-            });
+            }
+        );
 
         var owned = new Dictionary<ElementSourceHandlerExtension, List<Registration>>(
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         foreach ((ElementSourceHandlerExtension extension, _) in candidates)
         {
             if (!failures.ContainsKey(extension))
@@ -331,14 +322,14 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
 
         foreach (ElementSourceHandlerRegistrationMode mode in s_phases)
         {
-            foreach ((ElementSourceHandlerExtension extension,
-                     PreparedRegistration[] registrations) in candidates)
+            foreach ((ElementSourceHandlerExtension extension, PreparedRegistration[] registrations) in candidates)
             {
                 if (!owned.TryGetValue(extension, out List<Registration>? registered))
                     continue;
 
-                foreach (PreparedRegistration registration in registrations
-                             .Where(registration => registration.Mode == mode))
+                foreach (
+                    PreparedRegistration registration in registrations.Where(registration => registration.Mode == mode)
+                )
                 {
                     registered.Add(RegisterPrepared_NoLock(registration));
                 }
@@ -399,8 +390,7 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
         }
     }
 
-    private static PreparedRegistration PrepareRegistration(
-        ElementSourceHandlerRegistration registration)
+    private static PreparedRegistration PrepareRegistration(ElementSourceHandlerRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
         IElementSourceHandler handler = registration.Handler;
@@ -411,27 +401,23 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
         {
             throw new ArgumentException(
                 $"Source type '{sourceType.FullName}' does not derive from ElementSource.",
-                nameof(handler));
+                nameof(handler)
+            );
         }
 
-        return new PreparedRegistration(
-            sourceType,
-            handler,
-            registration.Mode);
+        return new PreparedRegistration(sourceType, handler, registration.Mode);
     }
 
     private Registration RegisterPrepared_NoLock(PreparedRegistration registration)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        bool exists = _handlers.TryGetValue(registration.SourceType, out List<Registration>? entries)
-            && entries.Count > 0;
+        bool exists =
+            _handlers.TryGetValue(registration.SourceType, out List<Registration>? entries) && entries.Count > 0;
         ValidateRegistrationMode(registration, exists);
 
         entries ??= [];
         _handlers[registration.SourceType] = entries;
-        var state = new RegistrationState(
-            registration.SourceType,
-            registration.Handler);
+        var state = new RegistrationState(registration.SourceType, registration.Handler);
         var owner = new Registration(this, state);
         entries.Add(owner);
         return owner;
@@ -443,43 +429,40 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
         {
             throw new ArgumentException(
                 $"A handler for element source '{registration.SourceType.FullName}' is already registered. "
-                + "Use Replace explicitly.",
-                nameof(registration));
+                    + "Use Replace explicitly.",
+                nameof(registration)
+            );
         }
         if (registration.Mode == ElementSourceHandlerRegistrationMode.Replace && !exists)
         {
             throw new ArgumentException(
                 $"A handler for element source '{registration.SourceType.FullName}' cannot be replaced "
-                + "because it is not registered.",
-                nameof(registration));
+                    + "because it is not registered.",
+                nameof(registration)
+            );
         }
     }
 
     private static ValueTask DisposeRegistrationsAsync(IEnumerable<Registration> registrations)
     {
-        Task[] drains = registrations
-            .Select(registration => registration.DisposeAsync().AsTask())
-            .ToArray();
-        return drains.Length == 0
-            ? ValueTask.CompletedTask
-            : new ValueTask(Task.WhenAll(drains));
+        Task[] drains = registrations.Select(registration => registration.DisposeAsync().AsTask()).ToArray();
+        return drains.Length == 0 ? ValueTask.CompletedTask : new ValueTask(Task.WhenAll(drains));
     }
 
-    private static ElementSourceHandlerRegistration[] ValidateRegistrations(
-        ElementSourceHandlerExtension extension)
+    private static ElementSourceHandlerRegistration[] ValidateRegistrations(ElementSourceHandlerExtension extension)
     {
         IReadOnlyCollection<ElementSourceHandlerRegistration>? registrations = extension.Registrations;
         if (registrations is null)
         {
             throw new InvalidOperationException(
-                "An element source-handler extension returned a null registration collection.");
+                "An element source-handler extension returned a null registration collection."
+            );
         }
 
         ElementSourceHandlerRegistration[] snapshot = registrations.ToArray();
         if (snapshot.Any(registration => registration is null))
         {
-            throw new InvalidOperationException(
-                "An element source-handler extension returned a null registration.");
+            throw new InvalidOperationException("An element source-handler extension returned a null registration.");
         }
 
         return snapshot;
@@ -488,7 +471,8 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
     private readonly record struct PreparedRegistration(
         Type SourceType,
         IElementSourceHandler Handler,
-        ElementSourceHandlerRegistrationMode Mode);
+        ElementSourceHandlerRegistrationMode Mode
+    );
 
     private void ReportFailure(ElementSourceHandlerExtension extension, Exception exception)
     {
@@ -497,9 +481,12 @@ public sealed partial class ElementSourceHandlerRegistry : IElementSourceHandler
 
         try
         {
-            _reportFailure(new ElementSourceHandlerExtensionFailure(
-                extension.GetType().FullName ?? extension.GetType().Name,
-                exception));
+            _reportFailure(
+                new ElementSourceHandlerExtensionFailure(
+                    extension.GetType().FullName ?? extension.GetType().Name,
+                    exception
+                )
+            );
         }
         catch
         {

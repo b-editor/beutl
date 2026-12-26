@@ -23,6 +23,7 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     // Wide filters add up every texel of a box-filtered copy this small, so a bright sun cannot break up into
     // streaks between random samples.
     private const int ReducedSize = 32;
+
     // From here on the GGX lobe spans several texels of the reduced copy.
     private const float WideRoughness = 0.3f;
 
@@ -64,7 +65,10 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     private bool _hasEnvironment;
 
     public EnvironmentLightingPass(
-        IGraphicsContext context, IShaderCompiler shaderCompiler, IRenderPass3D captureRenderPass)
+        IGraphicsContext context,
+        IShaderCompiler shaderCompiler,
+        IRenderPass3D captureRenderPass
+    )
         : base(context, shaderCompiler)
     {
         _captureRenderPass = captureRenderPass ?? throw new ArgumentNullException(nameof(captureRenderPass));
@@ -94,7 +98,10 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
 
             CreateFaces(RenderPass, PrefilteredSize, out _prefilterFaces, out _prefilterFramebuffers);
             _prefilteredCubeArray = Context.CreateTextureCubeArray(
-                PrefilteredSize, RoughnessLevels, TextureFormat.RGBA16Float);
+                PrefilteredSize,
+                RoughnessLevels,
+                TextureFormat.RGBA16Float
+            );
 
             _sampler = MaterialGpuResources.CreateLinearClampSampler(Context);
 
@@ -114,13 +121,15 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         }
     }
 
-    protected override void OnResize(int width, int height)
-    {
-    }
+    protected override void OnResize(int width, int height) { }
 
     // The arrays are assigned before they are filled, so that a failure halfway still disposes what was made.
     private void CreateFaces(
-        IRenderPass3D renderPass, int size, out ITexture2D[] faces, out IFramebuffer3D[] framebuffers)
+        IRenderPass3D renderPass,
+        int size,
+        out ITexture2D[] faces,
+        out IFramebuffer3D[] framebuffers
+    )
     {
         faces = new ITexture2D[FaceCount];
         framebuffers = new IFramebuffer3D[FaceCount];
@@ -131,19 +140,22 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         }
     }
 
-    private IPipeline3D CreateFilterPipeline(byte[] vertexSpirv, string fragmentShader)
-        => Context.CreatePipeline3D(
+    private IPipeline3D CreateFilterPipeline(byte[] vertexSpirv, string fragmentShader) =>
+        Context.CreatePipeline3D(
             RenderPass!,
             vertexSpirv,
             ShaderCompiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment),
             [new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
             VertexInputDescription.Empty,
-            PipelineOptions.Fullscreen);
+            PipelineOptions.Fullscreen
+        );
 
     private IDescriptorSet CreateFilterDescriptors(IPipeline3D pipeline, ITextureCube source)
     {
         IDescriptorSet descriptors = Context.CreateDescriptorSet(
-            pipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
+            pipeline,
+            [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]
+        );
         descriptors.UpdateTextureCube(0, source, _sampler!);
         return descriptors;
     }
@@ -153,13 +165,16 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     /// or null when the skybox has no content to capture.
     /// </summary>
     public (ITextureCubeArray Prefiltered, ITextureCube Irradiance)? Update(
-        Skybox3D.Resource skybox, float surfaceDensity)
+        Skybox3D.Resource skybox,
+        float surfaceDensity
+    )
     {
         if (_captureCube is null || _irradianceCube is null || _prefilteredCubeArray is null)
             return null;
 
         TextureInput[] inputs = GetInputs(skybox, surfaceDensity);
-        bool unchanged = _hasKey
+        bool unchanged =
+            _hasKey
             && ReferenceEquals(_lastSkybox, skybox)
             && _lastVersion == skybox.CaptureVersion
             && _lastInputs.AsSpan().SequenceEqual(inputs);
@@ -185,17 +200,23 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         return (_prefilteredCubeArray, _irradianceCube);
     }
 
-    private TextureInput[] GetInputs(Skybox3D.Resource skybox, float surfaceDensity)
-        =>
+    private TextureInput[] GetInputs(Skybox3D.Resource skybox, float surfaceDensity) =>
         [
-            .. skybox.EnumerateTextureSources().Select(source =>
-            {
-                NestedRenderTargetBinding? binding = null;
-                if (source is IRecordedTextureSource recorded)
-                    NestedRenderTargetBindingScope.TryGet(recorded, out binding);
+            .. skybox
+                .EnumerateTextureSources()
+                .Select(source =>
+                {
+                    NestedRenderTargetBinding? binding = null;
+                    if (source is IRecordedTextureSource recorded)
+                        NestedRenderTargetBindingScope.TryGet(recorded, out binding);
 
-                return new TextureInput(source, source.Version, source.GetTexture(Context, surfaceDensity), binding);
-            }),
+                    return new TextureInput(
+                        source,
+                        source.Version,
+                        source.GetTexture(Context, surfaceDensity),
+                        binding
+                    );
+                }),
         ];
 
     private bool Capture(Skybox3D.Resource skybox, float surfaceDensity)
@@ -231,12 +252,18 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         return true;
     }
 
-    private void RenderReduced()
-        => RenderCube(_reducedFramebuffers!, _reducedFaces!, _reducePipeline!, _reduceDescriptors!, 0f, _reducedCube!);
+    private void RenderReduced() =>
+        RenderCube(_reducedFramebuffers!, _reducedFaces!, _reducePipeline!, _reduceDescriptors!, 0f, _reducedCube!);
 
-    private void RenderIrradiance()
-        => RenderCube(
-            _irradianceFramebuffers!, _irradianceFaces!, _wideFilterPipeline!, _wideFilterDescriptors!, 0f, _irradianceCube!);
+    private void RenderIrradiance() =>
+        RenderCube(
+            _irradianceFramebuffers!,
+            _irradianceFaces!,
+            _wideFilterPipeline!,
+            _wideFilterDescriptors!,
+            0f,
+            _irradianceCube!
+        );
 
     private void RenderPrefiltered()
     {
@@ -248,22 +275,37 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
             {
                 // A wide lobe has no detail to lose, so filter it at the reduced size and enlarge the result.
                 RenderCube(
-                    _reducedFramebuffers!, _reducedFaces!, _wideFilterPipeline!, _wideFilterDescriptors!, roughness, _wideCube!);
+                    _reducedFramebuffers!,
+                    _reducedFaces!,
+                    _wideFilterPipeline!,
+                    _wideFilterDescriptors!,
+                    roughness,
+                    _wideCube!
+                );
             }
 
             for (int face = 0; face < FaceCount; face++)
             {
                 RenderFace(
-                    _prefilterFramebuffers![face], _prefilterPipeline!,
-                    wide ? _enlargeDescriptors! : _prefilterDescriptors!, face, wide ? 0f : roughness);
+                    _prefilterFramebuffers![face],
+                    _prefilterPipeline!,
+                    wide ? _enlargeDescriptors! : _prefilterDescriptors!,
+                    face,
+                    wide ? 0f : roughness
+                );
                 Context.CopyTextureToCubeArrayFace(_prefilterFaces![face], _prefilteredCubeArray!, level, face);
             }
         }
     }
 
     private void RenderCube(
-        IFramebuffer3D[] framebuffers, ITexture2D[] faces, IPipeline3D pipeline, IDescriptorSet descriptors,
-        float roughness, ITextureCube destination)
+        IFramebuffer3D[] framebuffers,
+        ITexture2D[] faces,
+        IPipeline3D pipeline,
+        IDescriptorSet descriptors,
+        float roughness,
+        ITextureCube destination
+    )
     {
         for (int face = 0; face < FaceCount; face++)
         {
@@ -273,7 +315,12 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     }
 
     private void RenderFace(
-        IFramebuffer3D framebuffer, IPipeline3D pipeline, IDescriptorSet descriptors, int face, float roughness)
+        IFramebuffer3D framebuffer,
+        IPipeline3D pipeline,
+        IDescriptorSet descriptors,
+        int face,
+        float roughness
+    )
     {
         Span<Color> clearColors = [];
         RenderPass!.Begin(framebuffer, clearColors);
@@ -281,7 +328,9 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         {
             RenderPass.BindPipeline(pipeline);
             RenderPass.BindDescriptorSet(pipeline, descriptors);
-            RenderPass.SetPushConstants(new FilterPushConstants { FaceMatrix = GetFaceMatrix(face), Roughness = roughness });
+            RenderPass.SetPushConstants(
+                new FilterPushConstants { FaceMatrix = GetFaceMatrix(face), Roughness = roughness }
+            );
             RenderPass.Draw(3);
         }
         finally
@@ -376,7 +425,11 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
 
     // A recorded drawable can reuse the same pooled texture with new pixels in the next nested request.
     private readonly record struct TextureInput(
-        TextureSource.Resource Source, int Version, ITexture2D? Texture, NestedRenderTargetBinding? Binding);
+        TextureSource.Resource Source,
+        int Version,
+        ITexture2D? Texture,
+        NestedRenderTargetBinding? Binding
+    );
 
     [StructLayout(LayoutKind.Sequential)]
     private struct FilterPushConstants

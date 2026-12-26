@@ -16,18 +16,23 @@ internal sealed class GroupDrag
     {
         _scene = scene;
         _boxes = GroupBoxKeeper.Capture(scene, elements);
-        _places = elements.ToDictionary(element => element, element => new ElementPlace(element.ZIndex.Value, element.Range));
+        _places = elements.ToDictionary(
+            element => element,
+            element => new ElementPlace(element.ZIndex.Value, element.Range)
+        );
         Elements = new HashSet<Element>(elements);
     }
 
     public IReadOnlySet<Element> Elements { get; }
 
-    public ElementPlace GetPlace(Element element)
-        => _places.TryGetValue(element, out ElementPlace place) ? place : new ElementPlace(element.ZIndex.Value, element.Range);
+    public ElementPlace GetPlace(Element element) =>
+        _places.TryGetValue(element, out ElementPlace place)
+            ? place
+            : new ElementPlace(element.ZIndex.Value, element.Range);
 
     /// <summary>The time where the pointer has the element, which is not always where a drop puts it.</summary>
-    public TimeRange GetShownRange(Element element)
-        => Elements.Contains(element) ? element.Range.AddStart(_shownDelta) : element.Range;
+    public TimeRange GetShownRange(Element element) =>
+        Elements.Contains(element) ? element.Range.AddStart(_shownDelta) : element.Range;
 
     /// <summary>The group that makes room for the elements, wherever its rows are now.</summary>
     public Element? Target { get; private set; }
@@ -55,11 +60,12 @@ internal sealed class GroupDrag
         ElementPlace place = GetPlace(element);
         Element? before = FindGroup(group => group.Holds(element));
         Element? after = Target ?? FindGroup(group => GetSpan(group).Holds(element, place.Layer, place.Range));
-        if (before == after) return null;
+        if (before == after)
+            return null;
         return after is not null ? (after, true) : (before!, false);
     }
 
     // The innermost of the groups.
-    private Element? FindGroup(Func<GroupElement, bool> holds)
-        => _scene.GroupElements.Where(holds).Select(group => group.Element).MaxBy(element => element.ZIndex.Value);
+    private Element? FindGroup(Func<GroupElement, bool> holds) =>
+        _scene.GroupElements.Where(holds).Select(group => group.Element).MaxBy(element => element.ZIndex.Value);
 }

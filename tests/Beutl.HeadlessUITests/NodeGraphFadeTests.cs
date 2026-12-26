@@ -27,15 +27,26 @@ public sealed class NodeGraphFadeTests
         graph.Connect(target.InputPort, source.Value);
         using var vm = new NodeGraphViewModel(graph, NodeGraphTestContext.Create(player: true).Object);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
-                Assert.That(view.GetVisualDescendants().OfType<GraphNodeView>().Select(node => node.Opacity), Is.All.EqualTo(1));
-                Assert.That(view.GetVisualDescendants().OfType<ConnectionLine>().Select(line => line.Opacity), Is.All.EqualTo(1));
+                Assert.That(
+                    view.GetVisualDescendants().OfType<GraphNodeView>().Select(node => node.Opacity),
+                    Is.All.EqualTo(1)
+                );
+                Assert.That(
+                    view.GetVisualDescendants().OfType<ConnectionLine>().Select(line => line.Opacity),
+                    Is.All.EqualTo(1)
+                );
             });
 
             // A node and a connection to it, as a node dropped on a port brings.
@@ -60,7 +71,11 @@ public sealed class NodeGraphFadeTests
             await Settled(NodeOf(view, free));
             graph.Connect(free.InputPort, source.Value);
             HeadlessTestHelpers.Settle();
-            Assert.That(LineTo(view, free).Opacity, Is.EqualTo(1), "A drawn wire faded in after the preview had shown it.");
+            Assert.That(
+                LineTo(view, free).Opacity,
+                Is.EqualTo(1),
+                "A drawn wire faded in after the preview had shown it."
+            );
         }
         finally
         {
@@ -68,20 +83,25 @@ public sealed class NodeGraphFadeTests
         }
     }
 
-    private static GraphNodeView NodeOf(Visual view, GraphNode node)
-        => view.GetVisualDescendants().OfType<GraphNodeView>()
+    private static GraphNodeView NodeOf(Visual view, GraphNode node) =>
+        view.GetVisualDescendants()
+            .OfType<GraphNodeView>()
             .Single(nodeView => ((GraphNodeViewModel)nodeView.DataContext!).GraphNode == node);
 
-    private static ConnectionLine LineTo(Visual view, GraphNode node)
-        => view.GetVisualDescendants().OfType<ConnectionLine>()
+    private static ConnectionLine LineTo(Visual view, GraphNode node) =>
+        view.GetVisualDescendants()
+            .OfType<ConnectionLine>()
             .Single(line => line.ConnectionViewModel?.InputPortVM.Value?.GraphNodeViewModel.GraphNode == node);
 
     private static Task Settled(params Visual[] visuals)
     {
-        return HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return visuals.All(visual => visual.Opacity == 1);
-        }, message: "The fade did not end.");
+        return HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return visuals.All(visual => visual.Opacity == 1);
+            },
+            message: "The fade did not end."
+        );
     }
 }

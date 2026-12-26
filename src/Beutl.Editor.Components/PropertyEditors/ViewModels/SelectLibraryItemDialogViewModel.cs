@@ -36,26 +36,51 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
 
     // `thumbnailContent` captures what the tiles show each type on: the object or edge the picked type is added to.
     // Without it, they show the samples.
-    internal SelectLibraryItemDialogViewModel(Beutl.Media.FontManager fonts, LibraryService libraryService, string format, Type baseType,
-        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent = null, DecoderRegistry? decoders = null)
-        : this(fonts, libraryService, format, baseType, null, null, thumbnailContent, decoders)
-    {
-    }
+    internal SelectLibraryItemDialogViewModel(
+        Beutl.Media.FontManager fonts,
+        LibraryService libraryService,
+        string format,
+        Type baseType,
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent = null,
+        DecoderRegistry? decoders = null
+    )
+        : this(fonts, libraryService, format, baseType, null, null, thumbnailContent, decoders) { }
 
-    internal SelectLibraryItemDialogViewModel(Beutl.Media.FontManager fonts, LibraryService libraryService, string format, Type baseType,
-        Task<PinnableLibraryItem[]>? itemsTask, Task<PinnableLibraryItem[]>? allItemsTask,
-        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent = null, DecoderRegistry? decoders = null)
-        : this(new SceneRenderServices(fonts, decoders), libraryService, format, baseType, itemsTask, allItemsTask, thumbnailContent)
-    {
-    }
+    internal SelectLibraryItemDialogViewModel(
+        Beutl.Media.FontManager fonts,
+        LibraryService libraryService,
+        string format,
+        Type baseType,
+        Task<PinnableLibraryItem[]>? itemsTask,
+        Task<PinnableLibraryItem[]>? allItemsTask,
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent = null,
+        DecoderRegistry? decoders = null
+    )
+        : this(
+            new SceneRenderServices(fonts, decoders),
+            libraryService,
+            format,
+            baseType,
+            itemsTask,
+            allItemsTask,
+            thumbnailContent
+        ) { }
 
     // renderServices draws the tiles' thumbnails.
-    internal SelectLibraryItemDialogViewModel(SceneRenderServices renderServices, LibraryService libraryService, string format,
-        Type baseType, Task<PinnableLibraryItem[]>? itemsTask, Task<PinnableLibraryItem[]>? allItemsTask,
-        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent)
+    internal SelectLibraryItemDialogViewModel(
+        SceneRenderServices renderServices,
+        LibraryService libraryService,
+        string format,
+        Type baseType,
+        Task<PinnableLibraryItem[]>? itemsTask,
+        Task<PinnableLibraryItem[]>? allItemsTask,
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent
+    )
         // A name whose type is not loaded here, such as one of an extension that is not installed, stays in the list
         // as it is: settings sync (#5190) shares the list, and dropping the name would unpin the item everywhere.
-        : base(PinnedItemsKey, s_searchDelay, static name => TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : name)
+        : base(PinnedItemsKey, s_searchDelay, static name =>
+            TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : name
+        )
     {
         _libraryService = libraryService;
         _format = format;
@@ -66,8 +91,10 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         ShowTiles.Value = Preferences.Default.Get(ShowTilesKey, true);
         ShowTiles.Skip(1).Subscribe(value => Preferences.Default.Set(ShowTilesKey, value));
         _effectCategories = LibraryEffectCategories.Collect(libraryService.Items, format);
-        LibraryEffectCategory[] categories = _effectCategories.Values.OfType<LibraryEffectCategory>()
-            .DistinctBy(category => category.Key).ToArray();
+        LibraryEffectCategory[] categories = _effectCategories
+            .Values.OfType<LibraryEffectCategory>()
+            .DistinctBy(category => category.Key)
+            .ToArray();
         if (categories.Length > 0)
         {
             _categories = [Strings.AllEffectCategories, .. categories.Select(category => category.Title)];
@@ -87,20 +114,22 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
             ShowAll.Value = true;
         }
 
-        _itemsTask = itemsTask ?? Task.Run(() =>
-        {
-            try
+        _itemsTask = itemsTask
+            ?? Task.Run(() =>
             {
-                IsBusy.Value = true;
-                return _libraryService.GetItemsFromFormat(_format)
-                    .Select(i => new PinnableLibraryItem(i.DisplayName, false, i, i.Description))
-                    .ToArray();
-            }
-            finally
-            {
-                IsBusy.Value = false;
-            }
-        });
+                try
+                {
+                    IsBusy.Value = true;
+                    return _libraryService
+                        .GetItemsFromFormat(_format)
+                        .Select(i => new PinnableLibraryItem(i.DisplayName, false, i, i.Description))
+                        .ToArray();
+                }
+                finally
+                {
+                    IsBusy.Value = false;
+                }
+            });
         ShowAll.Skip(1).Subscribe(_ => RefreshCatalog());
         RefreshCatalog();
     }
@@ -155,7 +184,8 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
 
     protected override Func<LibraryItem, int?>? Search(string searchText)
     {
-        if (ShowsOnlyReferences || string.IsNullOrWhiteSpace(searchText)) return null;
+        if (ShowsOnlyReferences || string.IsNullOrWhiteSpace(searchText))
+            return null;
 
         Regex[] regexes = RegexHelper.CreateRegexes(searchText);
         return item =>
@@ -167,7 +197,8 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
 
     public async Task SelectTypeAsync(Type? type)
     {
-        if (type == null) return;
+        if (type == null)
+            return;
 
         if (!_libraryService.GetTypesFromFormat(_format).Contains(type))
             ShowAll.Value = true;
@@ -200,11 +231,14 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
                 }
 
                 Type itemType = _baseType;
-                Type[] availableTypes = AppDomain.CurrentDomain.GetAssemblies()
+                Type[] availableTypes = AppDomain
+                    .CurrentDomain.GetAssemblies()
                     .SelectMany(x => x.GetTypes())
-                    .Where(x => x is { IsAbstract: false, IsPublic: true }
-                                && x.IsAssignableTo(itemType)
-                                && (x.IsValueType || x.GetConstructor(Type.EmptyTypes) != null))
+                    .Where(x =>
+                        x is { IsAbstract: false, IsPublic: true }
+                        && x.IsAssignableTo(itemType)
+                        && (x.IsValueType || x.GetConstructor(Type.EmptyTypes) != null)
+                    )
                     .ToArray();
 
                 var result = new List<PinnableLibraryItem>(availableTypes.Length + formatItems.Length);
@@ -216,8 +250,14 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
                     {
                         foreach (LibraryItem registeredItem in registered)
                         {
-                            result.Add(new PinnableLibraryItem(
-                                registeredItem.DisplayName, false, registeredItem, registeredItem.Description));
+                            result.Add(
+                                new PinnableLibraryItem(
+                                    registeredItem.DisplayName,
+                                    false,
+                                    registeredItem,
+                                    registeredItem.Description
+                                )
+                            );
                         }
                     }
                     else
@@ -227,7 +267,11 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
                         if (item == null || GetImplementationType(item) != type)
                         {
                             item = new SingleTypeLibraryItem(
-                                _format, type, item?.DisplayName ?? TypeDisplayHelpers.GetLocalizedName(type), item?.Description);
+                                _format,
+                                type,
+                                item?.DisplayName ?? TypeDisplayHelpers.GetLocalizedName(type),
+                                item?.Description
+                            );
                         }
 
                         result.Add(new PinnableLibraryItem(item.DisplayName, false, item, item.Description));
@@ -260,7 +304,7 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         {
             SingleTypeLibraryItem single => single.ImplementationType,
             MultipleTypeLibraryItem multi => multi.Types.GetValueOrDefault(_format),
-            _ => null
+            _ => null,
         };
     }
 
@@ -274,7 +318,12 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
             _ => type == null ? null : TypeFormat.ToString(type),
         };
         return new SearchablePickerEntry<LibraryItem>(
-            libraryItem, item.DisplayName, pinName, libraryItem, item.Description)
+            libraryItem,
+            item.DisplayName,
+            pinName,
+            libraryItem,
+            item.Description
+        )
         {
             Thumbnail = type == null ? null : Thumbnails?.GetSource(libraryItem, type),
         };
@@ -291,9 +340,7 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
 
     public void InitializeReferences(IReadOnlyList<TargetObjectInfo> targets)
     {
-        _allReferenceItems = targets
-            .Select(t => new PinnableLibraryItem(t.DisplayName, false, t))
-            .ToArray();
+        _allReferenceItems = targets.Select(t => new PinnableLibraryItem(t.DisplayName, false, t)).ToArray();
         ProcessReferenceSearchText();
     }
 
@@ -307,7 +354,8 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         int version = Interlocked.Increment(ref _catalogVersion);
         SetEntries([]);
         var items = ShowAll.Value ? await LoadAllItems() : await _itemsTask;
-        if (version != Volatile.Read(ref _catalogVersion)) return;
+        if (version != Volatile.Read(ref _catalogVersion))
+            return;
 
         UpdateOtherCategory(items);
 
@@ -323,8 +371,8 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         SetEntries(matchingItems.Select(CreateEntry));
     }
 
-    private LibraryCategoryKey GetEffectCategoryKey(PinnableLibraryItem item)
-        => _effectCategories.GetValueOrDefault((LibraryItem)item.UserData)?.Key ?? default;
+    private LibraryCategoryKey GetEffectCategoryKey(PinnableLibraryItem item) =>
+        _effectCategories.GetValueOrDefault((LibraryItem)item.UserData)?.Key ?? default;
 
     private void UpdateOtherCategory(PinnableLibraryItem[] items)
     {
@@ -372,9 +420,7 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         else
         {
             SearchWords words = SearchWords.Parse(SearchText.Value);
-            var filtered = _allReferenceItems
-                .Where(x => words.Match(x.DisplayName))
-                .ToArray();
+            var filtered = _allReferenceItems.Where(x => words.Match(x.DisplayName)).ToArray();
 
             ReferenceItems.AddRange(filtered);
         }

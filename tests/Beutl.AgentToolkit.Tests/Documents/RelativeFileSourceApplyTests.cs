@@ -217,11 +217,11 @@ public class RelativeFileSourceApplyTests
         return element;
     }
 
-    private static Uri? SourceUriOf(Element element)
-        => element.Objects.OfType<SourceImage>().Single().Source.Value?.Uri;
+    private static Uri? SourceUriOf(Element element) =>
+        element.Objects.OfType<SourceImage>().Single().Source.Value?.Uri;
 
-    private static JsonArray RequireArray(JsonObject document, string name)
-        => document[name] as JsonArray ?? throw new InvalidOperationException($"'{name}' is not an array.");
+    private static JsonArray RequireArray(JsonObject document, string name) =>
+        document[name] as JsonArray ?? throw new InvalidOperationException($"'{name}' is not an array.");
 
     private static string CreateImage(string dir)
     {
@@ -231,6 +231,6 @@ public class RelativeFileSourceApplyTests
         return path;
     }
 
-    private static string CreateSubDirectory(string dir)
-        => Directory.CreateDirectory(Path.Combine(dir, "sub")).FullName;
+    private static string CreateSubDirectory(string dir) =>
+        Directory.CreateDirectory(Path.Combine(dir, "sub")).FullName;
 }

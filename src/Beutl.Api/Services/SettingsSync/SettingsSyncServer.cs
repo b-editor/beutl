@@ -13,7 +13,13 @@ internal sealed record SettingsSyncRemoteDocument(string Name, long Revision, Js
 
 // A document as the server lists it, without its content.
 internal sealed record SettingsSyncDocumentInfo(
-    string Name, long Revision, long Size, DateTimeOffset? UpdatedAt, string? DeviceName, string? ClientVersion)
+    string Name,
+    long Revision,
+    long Size,
+    DateTimeOffset? UpdatedAt,
+    string? DeviceName,
+    string? ClientVersion
+)
 {
     // The server answers { "documents": [...] }. A bare array, or the documents under another name, is read too.
     internal static IReadOnlyList<SettingsSyncDocumentInfo> ParseList(JsonElement json)
@@ -44,14 +50,24 @@ internal sealed record SettingsSyncDocumentInfo(
         var documents = new List<SettingsSyncDocumentInfo>();
         foreach (JsonElement item in array.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object
-                || item.Deserialize<SettingsSyncDocumentResponse>() is not { Name: { Length: > 0 } name } document)
+            if (
+                item.ValueKind != JsonValueKind.Object
+                || item.Deserialize<SettingsSyncDocumentResponse>() is not { Name: { Length: > 0 } name } document
+            )
             {
                 continue;
             }
 
-            documents.Add(new SettingsSyncDocumentInfo(
-                name, document.Revision, document.Size, document.UpdatedAt, document.DeviceName, document.ClientVersion));
+            documents.Add(
+                new SettingsSyncDocumentInfo(
+                    name,
+                    document.Revision,
+                    document.Size,
+                    document.UpdatedAt,
+                    document.DeviceName,
+                    document.ClientVersion
+                )
+            );
         }
 
         return documents;
@@ -104,8 +120,10 @@ internal enum SettingsSyncErrorKind
 }
 
 internal sealed class SettingsSyncException(
-    SettingsSyncErrorKind kind, string? document = null, Exception? innerException = null)
-    : Exception($"Settings sync failed: {kind}{(document is null ? "" : $" ({document})")}.", innerException)
+    SettingsSyncErrorKind kind,
+    string? document = null,
+    Exception? innerException = null
+) : Exception($"Settings sync failed: {kind}{(document is null ? "" : $" ({document})")}.", innerException)
 {
     public SettingsSyncErrorKind Kind { get; } = kind;
 
@@ -116,29 +134,41 @@ internal sealed class SettingsSyncException(
 // The server, through the signed-in account. Every request is bound to that account, so a request made after the user
 // switched accounts fails instead of reaching the other account's documents.
 internal sealed class ApiSettingsSyncServer(
-    BeutlApiApplication app, AuthenticatedUser user, string deviceName, string clientVersion) : ISettingsSyncServer
+    BeutlApiApplication app,
+    AuthenticatedUser user,
+    string deviceName,
+    string clientVersion
+) : ISettingsSyncServer
 {
-    public async Task<IReadOnlyList<SettingsSyncDocumentInfo>> ListAsync(CancellationToken cancellationToken)
-        => SettingsSyncDocumentInfo.ParseList(
+    public async Task<IReadOnlyList<SettingsSyncDocumentInfo>> ListAsync(CancellationToken cancellationToken) =>
+        SettingsSyncDocumentInfo.ParseList(
             await SendAsync((auth, token) => app.SettingsSync.List(auth, token), null, cancellationToken)
-                .ConfigureAwait(false));
+                .ConfigureAwait(false)
+        );
 
     public async Task<SettingsSyncRemoteDocument?> GetAsync(string name, CancellationToken cancellationToken)
     {
-        SettingsSyncDocumentResponse? response = await SendAsync<SettingsSyncDocumentResponse?>(async (auth, token) =>
-        {
-            try
-            {
-                return await app.SettingsSync.Get(auth, name, token).ConfigureAwait(false);
-            }
-            // Only the store's own answer means the document is gone. A 404 without it, such as from a server that
-            // has no settings sync, must not stop syncing as if the documents had been deleted.
-            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound
-                                          && ReadErrorCode(ex.Content) == ApiErrorCode.SettingsSyncDocumentNotFound)
-            {
-                return null;
-            }
-        }, name, cancellationToken).ConfigureAwait(false);
+        SettingsSyncDocumentResponse? response = await SendAsync<SettingsSyncDocumentResponse?>(
+                async (auth, token) =>
+                {
+                    try
+                    {
+                        return await app.SettingsSync.Get(auth, name, token).ConfigureAwait(false);
+                    }
+                    // Only the store's own answer means the document is gone. A 404 without it, such as from a server that
+                    // has no settings sync, must not stop syncing as if the documents had been deleted.
+                    catch (ApiException ex)
+                        when (ex.StatusCode == HttpStatusCode.NotFound
+                            && ReadErrorCode(ex.Content) == ApiErrorCode.SettingsSyncDocumentNotFound
+                        )
+                    {
+                        return null;
+                    }
+                },
+                name,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
 
         return response is null
             ? null
@@ -146,48 +176,67 @@ internal sealed class ApiSettingsSyncServer(
     }
 
     public async Task<long> PutAsync(
-        string name, long? baseRevision, JsonObject content, CancellationToken cancellationToken)
+        string name,
+        long? baseRevision,
+        JsonObject content,
+        CancellationToken cancellationToken
+    )
     {
         // Caught here, so that a document over the limit is not sent only to be refused.
         if (SettingsSyncJson.ContentBytes(content) > SettingsSyncJson.MaxContentBytes)
             throw new SettingsSyncException(SettingsSyncErrorKind.TooLarge, name);
 
         var request = new SettingsSyncPutRequest(
-            baseRevision, content, deviceName,
+            baseRevision,
+            content,
+            deviceName,
             clientVersion.Length > SettingsSyncJson.MaxClientVersionLength
                 ? clientVersion[..SettingsSyncJson.MaxClientVersionLength]
-                : clientVersion);
+                : clientVersion
+        );
         SettingsSyncPutResponse response = await SendAsync(
-                (auth, token) => app.SettingsSync.Put(auth, name, request, token), name, cancellationToken)
+                (auth, token) => app.SettingsSync.Put(auth, name, request, token),
+                name,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         return response.Revision;
     }
 
-    public Task DeleteAsync(string name, CancellationToken cancellationToken)
-        => SendAsync(async (auth, token) =>
-        {
-            try
+    public Task DeleteAsync(string name, CancellationToken cancellationToken) =>
+        SendAsync(
+            async (auth, token) =>
             {
-                await app.SettingsSync.Delete(auth, name, token).ConfigureAwait(false);
-            }
-            // Any 404: the document is gone already, or the server is from before it could delete one document
-            // (b-editor/beutl-web#360) and has no such route. Neither leaves anything to do here.
-            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+                try
+                {
+                    await app.SettingsSync.Delete(auth, name, token).ConfigureAwait(false);
+                }
+                // Any 404: the document is gone already, or the server is from before it could delete one document
+                // (b-editor/beutl-web#360) and has no such route. Neither leaves anything to do here.
+                catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { }
+
+                return true;
+            },
+            name,
+            cancellationToken
+        );
+
+    public Task DeleteAllAsync(CancellationToken cancellationToken) =>
+        SendAsync(
+            async (auth, token) =>
             {
-            }
-
-            return true;
-        }, name, cancellationToken);
-
-    public Task DeleteAllAsync(CancellationToken cancellationToken)
-        => SendAsync(async (auth, token) =>
-        {
-            await app.SettingsSync.DeleteAll(auth, token).ConfigureAwait(false);
-            return true;
-        }, null, cancellationToken);
+                await app.SettingsSync.DeleteAll(auth, token).ConfigureAwait(false);
+                return true;
+            },
+            null,
+            cancellationToken
+        );
 
     private async Task<T> SendAsync<T>(
-        Func<string, CancellationToken, Task<T>> send, string? document, CancellationToken cancellationToken)
+        Func<string, CancellationToken, Task<T>> send,
+        string? document,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -201,8 +250,8 @@ internal sealed class ApiSettingsSyncServer(
         {
             throw new SettingsSyncException(Classify(ex.StatusCode, ReadErrorCode(ex.Content)), document, ex);
         }
-        catch (ApiRequestException ex) when (ex.InnerException is OperationCanceledException
-                                             && cancellationToken.IsCancellationRequested)
+        catch (ApiRequestException ex)
+            when (ex.InnerException is OperationCanceledException && cancellationToken.IsCancellationRequested)
         {
             cancellationToken.ThrowIfCancellationRequested();
             throw;
@@ -228,13 +277,13 @@ internal sealed class ApiSettingsSyncServer(
 
     // Every 413 means the document is too large: a body over the request limit is refused with fileIsTooLarge before the
     // route runs. The two 409s differ only in their error code.
-    internal static SettingsSyncErrorKind Classify(HttpStatusCode status, ApiErrorCode code)
-        => status switch
+    internal static SettingsSyncErrorKind Classify(HttpStatusCode status, ApiErrorCode code) =>
+        status switch
         {
             HttpStatusCode.RequestEntityTooLarge => SettingsSyncErrorKind.TooLarge,
             HttpStatusCode.Unauthorized => SettingsSyncErrorKind.SignedOut,
-            HttpStatusCode.Conflict when code == ApiErrorCode.SettingsSyncDocumentLimitReached
-                => SettingsSyncErrorKind.DocumentLimitReached,
+            HttpStatusCode.Conflict when code == ApiErrorCode.SettingsSyncDocumentLimitReached =>
+                SettingsSyncErrorKind.DocumentLimitReached,
             HttpStatusCode.Conflict => SettingsSyncErrorKind.Conflict,
             _ => SettingsSyncErrorKind.ServerError,
         };

@@ -21,10 +21,7 @@ public class ProxyStoreConfigTests
     [Test]
     public void MaxTotalBytes_ClampsToSupportedRange()
     {
-        var config = new ProxyStoreConfig
-        {
-            MaxTotalBytes = { Value = 1 },
-        };
+        var config = new ProxyStoreConfig { MaxTotalBytes = { Value = 1 } };
         Assert.That(config.MaxTotalBytes.Value, Is.EqualTo(ProxyStoreConfig.MinTotalBytes));
 
         config.MaxTotalBytes.Value = long.MaxValue;
@@ -34,10 +31,7 @@ public class ProxyStoreConfigTests
     [Test]
     public void StoreRootPath_ResolvesToAbsolutePath()
     {
-        var config = new ProxyStoreConfig
-        {
-            StoreRootPath = { Value = "relative-proxies" },
-        };
+        var config = new ProxyStoreConfig { StoreRootPath = { Value = "relative-proxies" } };
 
         Assert.That(Path.IsPathFullyQualified(config.StoreRootPath.Value), Is.True);
     }
@@ -58,10 +52,7 @@ public class ProxyStoreConfigTests
     [Test]
     public void StoreRootPath_EmptyValueResetsToDefault()
     {
-        var config = new ProxyStoreConfig
-        {
-            StoreRootPath = { Value = "custom-proxies" },
-        };
+        var config = new ProxyStoreConfig { StoreRootPath = { Value = "custom-proxies" } };
 
         config.StoreRootPath.Value = string.Empty;
 
@@ -71,10 +62,7 @@ public class ProxyStoreConfigTests
     [Test]
     public void DefaultPreset_ClampsToKnownPresetRange()
     {
-        var config = new ProxyStoreConfig
-        {
-            DefaultPreset = { Value = 0 },
-        };
+        var config = new ProxyStoreConfig { DefaultPreset = { Value = 0 } };
         Assert.That(config.DefaultPreset.Value, Is.EqualTo(ProxyStoreConfig.MinPreset));
 
         config.DefaultPreset.Value = 99;
@@ -89,7 +77,11 @@ public class ProxyStoreConfigTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That((int)ProxyPreset.Quarter, Is.EqualTo(2), "ProxyPreset.Quarter must stay at 2 to match the int default.");
+            Assert.That(
+                (int)ProxyPreset.Quarter,
+                Is.EqualTo(2),
+                "ProxyPreset.Quarter must stay at 2 to match the int default."
+            );
             Assert.That(new ProxyStoreConfig().DefaultPreset.Value, Is.EqualTo((int)ProxyPreset.Quarter));
         });
     }
@@ -114,6 +106,9 @@ public class ProxyStoreConfigTests
     [Test]
     public void ClampTotalBytesFromGiB_NaNInput_ReturnsDefaultWithoutThrowing()
     {
-        Assert.That(ProxyStoreConfig.ClampTotalBytesFromGiB(double.NaN), Is.EqualTo(ProxyStoreConfig.DefaultTotalBytes));
+        Assert.That(
+            ProxyStoreConfig.ClampTotalBytesFromGiB(double.NaN),
+            Is.EqualTo(ProxyStoreConfig.DefaultTotalBytes)
+        );
     }
 }

@@ -29,12 +29,17 @@ public class PlayerViewModelQuiescenceTests
         try
         {
             await sound.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            mutation = editor.ExecuteGuardedHistoryMutationAsync(() => true, () =>
-            {
-                mutated = true;
-                editor.Scene.Children.Clear();
-                return true;
-            }).AsTask();
+            mutation = editor
+                .ExecuteGuardedHistoryMutationAsync(
+                    () => true,
+                    () =>
+                    {
+                        mutated = true;
+                        editor.Scene.Children.Clear();
+                        return true;
+                    }
+                )
+                .AsTask();
 
             await Task.WhenAny(mutation, Task.Delay(TimeSpan.FromSeconds(6)));
             bool uiResponded = false;
@@ -42,7 +47,11 @@ public class PlayerViewModelQuiescenceTests
             Assert.Multiple(() =>
             {
                 Assert.That(playback.IsCompleted, Is.False, "composition is still using the live scene");
-                Assert.That(mutation.IsCompleted, Is.False, "the native playback timeout must not release scene readers");
+                Assert.That(
+                    mutation.IsCompleted,
+                    Is.False,
+                    "the native playback timeout must not release scene readers"
+                );
                 Assert.That(mutated, Is.False);
                 Assert.That(uiResponded, Is.True, "waiting for composition must yield the UI thread");
             });
@@ -84,9 +93,10 @@ public class PlayerViewModelQuiescenceTests
                 // Let Play claim its session, but keep its worker out of PlayInternal until
                 // Pause has closed admission and queued its UI-side drain.
                 editor.Player.Play();
-                playback = (Task)typeof(PlayerViewModel)
-                    .GetField("_playbackTask", BindingFlags.NonPublic | BindingFlags.Instance)!
-                    .GetValue(editor.Player)!;
+                playback = (Task)
+                    typeof(PlayerViewModel)
+                        .GetField("_playbackTask", BindingFlags.NonPublic | BindingFlags.Instance)!
+                        .GetValue(editor.Player)!;
                 pause = editor.Player.Pause();
             }
 
@@ -122,12 +132,17 @@ public class PlayerViewModelQuiescenceTests
         {
             await sound.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             SetPlaybackTask(editor.Player, Task.FromException(new InvalidOperationException("Playback failed.")));
-            mutation = editor.ExecuteGuardedHistoryMutationAsync(() => true, () =>
-            {
-                mutated = true;
-                editor.Scene.Children.Clear();
-                return true;
-            }).AsTask();
+            mutation = editor
+                .ExecuteGuardedHistoryMutationAsync(
+                    () => true,
+                    () =>
+                    {
+                        mutated = true;
+                        editor.Scene.Children.Clear();
+                        return true;
+                    }
+                )
+                .AsTask();
 
             // Keep composition blocked while the other stop work finishes, so a regressed
             // Pause that omits its compose barrier cannot pass only because it has not resumed.
@@ -210,7 +225,9 @@ public class PlayerViewModelQuiescenceTests
         try
         {
             await sound.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            closing = TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false).AsTask();
+            closing = TestShell
+                .Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false)
+                .AsTask();
 
             await Task.WhenAny(closing, Task.Delay(TimeSpan.FromSeconds(6)));
             Assert.Multiple(() =>
@@ -276,8 +293,11 @@ public class PlayerViewModelQuiescenceTests
                 Assert.That(pause.IsCompleted, Is.False, "the playback task can finish before its render producer");
                 Assert.That(editor.Player.IsPlaying.Value, Is.False, "a new session must not enter behind the barrier");
             });
-            Assert.That(await ((IPreviewPlayer)editor.Player).ComposeAudioAsync(MediaTime.Zero, MediaTime.FromSeconds(1)),
-                Is.Null, "idle audio requests must be suspended while draining");
+            Assert.That(
+                await ((IPreviewPlayer)editor.Player).ComposeAudioAsync(MediaTime.Zero, MediaTime.FromSeconds(1)),
+                Is.Null,
+                "idle audio requests must be suspended while draining"
+            );
         }
         finally
         {
@@ -304,21 +324,25 @@ public class PlayerViewModelQuiescenceTests
         TaskCompletionSource<Task>[] calls =
         [
             new(TaskCreationOptions.RunContinuationsAsynchronously),
-            new(TaskCreationOptions.RunContinuationsAsynchronously)
+            new(TaskCreationOptions.RunContinuationsAsynchronously),
         ];
-        Thread[] threads = calls.Select(call => new Thread(() =>
-        {
-            callersStarted.Signal();
-            try
+        Thread[] threads = calls
+            .Select(call => new Thread(() =>
             {
-                call.SetResult(editor.Player.Pause());
-            }
-            catch (Exception ex)
+                callersStarted.Signal();
+                try
+                {
+                    call.SetResult(editor.Player.Pause());
+                }
+                catch (Exception ex)
+                {
+                    call.SetException(ex);
+                }
+            })
             {
-                call.SetException(ex);
-            }
-        })
-        { IsBackground = true }).ToArray();
+                IsBackground = true,
+            })
+            .ToArray();
         try
         {
             await renderEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -332,9 +356,16 @@ public class PlayerViewModelQuiescenceTests
                 Assert.That(callersStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
                 // Hold startup before its first await. Both callers must reach the contended
                 // lock before releasing it, so the check-then-start race is deterministic.
-                Assert.That(SpinWait.SpinUntil(() => threads.All(thread =>
-                    (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0),
-                    TimeSpan.FromSeconds(5)), Is.True);
+                Assert.That(
+                    SpinWait.SpinUntil(
+                        () =>
+                            threads.All(thread =>
+                                (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0
+                            ),
+                        TimeSpan.FromSeconds(5)
+                    ),
+                    Is.True
+                );
             }
 
             Task first = await calls[0].Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -385,7 +416,8 @@ public class PlayerViewModelQuiescenceTests
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             int generation = GetSessionGuard(editor.Player).Claim(static () => { });
             buffer = ComposeThread.Dispatcher.InvokeAsync(() =>
-                editor.Player.FillAudioData(MediaTime.Zero, editor.Scene, generation, cts.Token));
+                editor.Player.FillAudioData(MediaTime.Zero, editor.Scene, generation, cts.Token)
+            );
             if (cancelToken)
                 cts.Cancel();
             else
@@ -442,7 +474,8 @@ public class PlayerViewModelQuiescenceTests
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             int generation = GetSessionGuard(editor.Player).Claim(static () => { });
             var firstRead = ComposeThread.Dispatcher.InvokeAsync(() =>
-                editor.Player.FillAudioData(MediaTime.Zero, editor.Scene, generation, CancellationToken.None));
+                editor.Player.FillAudioData(MediaTime.Zero, editor.Scene, generation, CancellationToken.None)
+            );
             IPreviewPlayer preview = editor.Player;
             var queuedAuxiliary = preview.ComposeAudioAsync(twoSeconds, second);
             // Let the UI admit the auxiliary request before publishing the active playback task.
@@ -454,7 +487,9 @@ public class PlayerViewModelQuiescenceTests
             var queuedSnapshot = await queuedAuxiliary.WaitAsync(TimeSpan.FromSeconds(5));
             var activeSnapshot = await preview.ComposeAudioAsync(twoSeconds, second).WaitAsync(TimeSpan.FromSeconds(5));
             int graphCount = sound.BlockStartsByGraph.Count;
-            using var next = editor.Player.FillAudioData(second, editor.Scene, generation, CancellationToken.None).Audio;
+            using var next = editor
+                .Player.FillAudioData(second, editor.Scene, generation, CancellationToken.None)
+                .Audio;
 
             Assert.Multiple(() =>
             {
@@ -466,10 +501,16 @@ public class PlayerViewModelQuiescenceTests
                     Assert.That(snapshot?.SampleCount, Is.EqualTo(first?.SampleCount));
                     Assert.That(snapshot?.Interleaved[0], Is.EqualTo(0.25f));
                 }
-                Assert.That(sound.BlockStartsByGraph.Count, Is.EqualTo(graphCount),
-                    "the second device read must reuse its graph");
-                Assert.That(sound.BlockStartsByGraph[0], Is.EqualTo(new[] { MediaTime.Zero, second, twoSeconds }),
-                    "the original graph must keep its buffered input and compose only the next block");
+                Assert.That(
+                    sound.BlockStartsByGraph.Count,
+                    Is.EqualTo(graphCount),
+                    "the second device read must reuse its graph"
+                );
+                Assert.That(
+                    sound.BlockStartsByGraph[0],
+                    Is.EqualTo(new[] { MediaTime.Zero, second, twoSeconds }),
+                    "the original graph must keep its buffered input and compose only the next block"
+                );
             });
         }
         finally
@@ -490,18 +531,24 @@ public class PlayerViewModelQuiescenceTests
         Task? request = null;
         try
         {
-            await editor.ExecuteGuardedHistoryMutationAsync(() => true, () =>
-            {
-                var requested = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
-                request = Task.Run(() => requested.SetResult(((IPreviewPlayer)editor.Player)
-                    .ComposeAudioAsync(MediaTime.Zero, MediaTime.FromSeconds(1))));
-                audio = requested.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
-                // Flush any audio work already admitted by the background caller, while the UI
-                // thread is still executing this synchronous history mutation.
-                ComposeThread.Dispatcher.Invoke(static () => { });
-                Assert.That(sound.Entered.Task.IsCompleted, Is.False);
-                return true;
-            });
+            await editor.ExecuteGuardedHistoryMutationAsync(
+                () => true,
+                () =>
+                {
+                    var requested = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    request = Task.Run(() =>
+                        requested.SetResult(
+                            ((IPreviewPlayer)editor.Player).ComposeAudioAsync(MediaTime.Zero, MediaTime.FromSeconds(1))
+                        )
+                    );
+                    audio = requested.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+                    // Flush any audio work already admitted by the background caller, while the UI
+                    // thread is still executing this synchronous history mutation.
+                    ComposeThread.Dispatcher.Invoke(static () => { });
+                    Assert.That(sound.Entered.Task.IsCompleted, Is.False);
+                    return true;
+                }
+            );
             await audio!.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(sound.Entered.Task.IsCompleted, Is.True);
         }
@@ -528,7 +575,9 @@ public class PlayerViewModelQuiescenceTests
         {
             await sound.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             mutation = editor.ExecuteGuardedHistoryMutationAsync(() => true, () => mutated = true).AsTask();
-            closing = TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false).AsTask();
+            closing = TestShell
+                .Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false)
+                .AsTask();
         }
         finally
         {
@@ -536,7 +585,8 @@ public class PlayerViewModelQuiescenceTests
             await playback.WaitAsync(TimeSpan.FromSeconds(5));
             if (mutation is not null)
                 await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
-                    await mutation.WaitAsync(TimeSpan.FromSeconds(5)));
+                    await mutation.WaitAsync(TimeSpan.FromSeconds(5))
+                );
             if (closing is not null)
                 await closing.WaitAsync(TimeSpan.FromSeconds(5));
             sound.Release.Dispose();
@@ -557,14 +607,20 @@ public class PlayerViewModelQuiescenceTests
             cts.Cancel();
         else
             playing.Value = false;
-        var gate = (BufferedPlayerWaitGate)typeof(BufferedPlayer)
-            .GetField("_waitRenderGate", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(producer)!;
+        var gate = (BufferedPlayerWaitGate)
+            typeof(BufferedPlayer)
+                .GetField("_waitRenderGate", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .GetValue(producer)!;
         using var wait = new CancellationTokenSource();
-        Assert.That(gate.Publish(wait), Is.False, "a pause before wait publication must not leave the render barrier blocked");
+        Assert.That(
+            gate.Publish(wait),
+            Is.False,
+            "a pause before wait publication must not leave the render barrier blocked"
+        );
     }
 
-    private static async Task<EditViewModel> OpenEditor()
-        => (await TestShell.OpenNewSceneAsync("playback-quiescence")).Editor;
+    private static async Task<EditViewModel> OpenEditor() =>
+        (await TestShell.OpenNewSceneAsync("playback-quiescence")).Editor;
 
     private static BlockingPlaybackSound AddBlockingSound(Scene scene)
     {
@@ -580,20 +636,24 @@ public class PlayerViewModelQuiescenceTests
         int generation = GetSessionGuard(editor.Player).Claim(static () => { });
         Task playback = Task.Run(() =>
         {
-            using var audio = editor.Player.FillAudioData(
-                MediaTime.Zero, editor.Scene, generation, CancellationToken.None).Audio;
+            using var audio = editor
+                .Player.FillAudioData(MediaTime.Zero, editor.Scene, generation, CancellationToken.None)
+                .Audio;
         });
         SetPlaybackTask(editor.Player, playback);
         return playback;
     }
 
     private static PlaybackSessionGuard GetSessionGuard(PlayerViewModel player) =>
-        (PlaybackSessionGuard)typeof(PlayerViewModel)
-            .GetField("_sessionGuard", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(player)!;
+        (PlaybackSessionGuard)
+            typeof(PlayerViewModel)
+                .GetField("_sessionGuard", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .GetValue(player)!;
 
     private static void SetPlaybackTask(PlayerViewModel player, Task playback)
     {
-        typeof(PlayerViewModel).GetField("_playbackTask", BindingFlags.NonPublic | BindingFlags.Instance)!
+        typeof(PlayerViewModel)
+            .GetField("_playbackTask", BindingFlags.NonPublic | BindingFlags.Instance)!
             .SetValue(player, playback);
     }
 }

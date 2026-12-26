@@ -40,8 +40,7 @@ public static class ObjectRegenerator
 
     // The Id of the object that a new copy was made from, for a view that shows the copy as it shows the original. Only the
     // first call finds it.
-    internal static Guid? TakeSourceId(ICoreObject copy)
-        => s_sourceIds.Remove(copy, out object? id) ? (Guid)id : null;
+    internal static Guid? TakeSourceId(ICoreObject copy) => s_sourceIds.Remove(copy, out object? id) ? (Guid)id : null;
 
     public sealed class ListWrapper<T> : CoreObject
     {

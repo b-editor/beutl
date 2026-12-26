@@ -14,12 +14,13 @@ public sealed class GradientInterpolationTests
 
     // Skia mixes in the space of the surface, so the surface is linear like the one the engine composites on. The middle
     // of black and white is 0.5 in linear light, 128 / 255 as stored in sRGB, and lightness 0.5 in OKLab.
-    private static float Expected(GradientInterpolationSpace space) => space switch
-    {
-        GradientInterpolationSpace.Srgb => 0.2158f,
-        GradientInterpolationSpace.Oklab => 0.125f,
-        _ => 0.5f,
-    };
+    private static float Expected(GradientInterpolationSpace space) =>
+        space switch
+        {
+            GradientInterpolationSpace.Srgb => 0.2158f,
+            GradientInterpolationSpace.Oklab => 0.125f,
+            _ => 0.5f,
+        };
 
     [Test]
     public void A_surface_that_mixes_in_srgb_gets_stops_for_linear_srgb_as_well()
@@ -28,9 +29,17 @@ public sealed class GradientInterpolationTests
         float[] offsets = [0f, 1f];
 
         (SKColor[] rendered, _) = GradientStopInterpolation.Expand(
-            colors, offsets, GradientInterpolationSpace.LinearSrgb, premultiplied: false);
+            colors,
+            offsets,
+            GradientInterpolationSpace.LinearSrgb,
+            premultiplied: false
+        );
         (SKColor[] shown, float[] shownOffsets) = GradientStopInterpolation.ExpandForSrgbSurface(
-            colors, offsets, GradientInterpolationSpace.LinearSrgb, premultiplied: false);
+            colors,
+            offsets,
+            GradientInterpolationSpace.LinearSrgb,
+            premultiplied: false
+        );
 
         Assert.That(rendered, Is.SameAs(colors), "Skia already mixes in linear sRGB on the render surface.");
         Assert.That(shown, Has.Length.GreaterThan(colors.Length));
@@ -97,10 +106,17 @@ public sealed class GradientInterpolationTests
         brush.GradientStops.Add(new GradientStop(Colors.White, 1));
         using Brush.Resource resource = brush.ToResource(CompositionContext.Default);
         var constructor = new BrushConstructor(
-            new Rect(0, 0, Size, Size), resource, BlendMode.Src, RenderIntent.Preview, drawableBrushMaterializer: null);
+            new Rect(0, 0, Size, Size),
+            resource,
+            BlendMode.Src,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null
+        );
         using SKShader? shader = constructor.CreateShader();
         using var colorSpace = SKColorSpace.CreateSrgbLinear();
-        using var bitmap = new SKBitmap(new SKImageInfo(Size, Size, SKColorType.RgbaF16, SKAlphaType.Premul, colorSpace));
+        using var bitmap = new SKBitmap(
+            new SKImageInfo(Size, Size, SKColorType.RgbaF16, SKAlphaType.Premul, colorSpace)
+        );
         using (var canvas = new SKCanvas(bitmap))
         using (var paint = new SKPaint { Shader = shader, BlendMode = SKBlendMode.Src })
         {
@@ -126,7 +142,10 @@ public sealed class GradientInterpolationTests
     [TestCase(GradientInterpolationSpace.Oklab)]
     public void A_conic_gradient_mixes_in_its_space(GradientInterpolationSpace space)
     {
-        var brush = new ConicGradientBrush { Center = { Value = new RelativePoint(0.5f, 0.5f, RelativeUnit.Relative) } };
+        var brush = new ConicGradientBrush
+        {
+            Center = { Value = new RelativePoint(0.5f, 0.5f, RelativeUnit.Relative) },
+        };
 
         Assert.That(ReadMiddle(brush, space, Size / 2, Size - 8), Is.EqualTo(Expected(space)).Within(0.01f));
     }
@@ -138,7 +157,11 @@ public sealed class GradientInterpolationTests
         float[] offsets = [0, 1];
 
         (SKColor[] expandedColors, float[] expandedOffsets) = GradientStopInterpolation.Expand(
-            colors, offsets, GradientInterpolationSpace.LinearSrgb, premultiplied: false);
+            colors,
+            offsets,
+            GradientInterpolationSpace.LinearSrgb,
+            premultiplied: false
+        );
 
         Assert.Multiple(() =>
         {
@@ -157,7 +180,11 @@ public sealed class GradientInterpolationTests
         float[] offsets = [0, 0.5f, 0.5f, 1];
 
         (SKColor[] expandedColors, float[] expandedOffsets) = GradientStopInterpolation.Expand(
-            colors, offsets, space, premultiplied: false);
+            colors,
+            offsets,
+            space,
+            premultiplied: false
+        );
 
         int boundary = Array.IndexOf(expandedOffsets, 0.5f);
         Assert.Multiple(() =>
@@ -179,7 +206,11 @@ public sealed class GradientInterpolationTests
         SKColor[] colors = [new SKColor(255, 0, 0, 0), SKColors.White];
 
         (SKColor[] expanded, _) = GradientStopInterpolation.Expand(
-            colors, [0, 1], GradientInterpolationSpace.Srgb, premultiplied);
+            colors,
+            [0, 1],
+            GradientInterpolationSpace.Srgb,
+            premultiplied
+        );
 
         SKColor middle = expanded[16];
         Assert.Multiple(() =>
@@ -219,10 +250,17 @@ public sealed class GradientInterpolationTests
         brush.GradientStops.Add(new GradientStop(Colors.White, 1));
         using Brush.Resource resource = brush.ToResource(CompositionContext.Default);
         var constructor = new BrushConstructor(
-            new Rect(0, 0, Size, Size), resource, BlendMode.Src, RenderIntent.Preview, drawableBrushMaterializer: null);
+            new Rect(0, 0, Size, Size),
+            resource,
+            BlendMode.Src,
+            RenderIntent.Preview,
+            drawableBrushMaterializer: null
+        );
         using SKShader? shader = constructor.CreateShader();
         using var colorSpace = SKColorSpace.CreateSrgbLinear();
-        using var bitmap = new SKBitmap(new SKImageInfo(Size, Size, SKColorType.RgbaF16, SKAlphaType.Premul, colorSpace));
+        using var bitmap = new SKBitmap(
+            new SKImageInfo(Size, Size, SKColorType.RgbaF16, SKAlphaType.Premul, colorSpace)
+        );
         using (var canvas = new SKCanvas(bitmap))
         using (var paint = new SKPaint { Shader = shader, BlendMode = SKBlendMode.Src })
         {

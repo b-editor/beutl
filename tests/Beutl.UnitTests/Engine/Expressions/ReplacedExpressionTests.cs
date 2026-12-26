@@ -57,7 +57,10 @@ public class ReplacedExpressionTests
     {
         IExpression<float> expression = new ConstantExpression(1);
 
-        Assert.That((expression.Replaced, ((IExpression)expression).Replaced), Is.EqualTo((null as IExpression<float>, null as IExpression)));
+        Assert.That(
+            (expression.Replaced, ((IExpression)expression).Replaced),
+            Is.EqualTo((null as IExpression<float>, null as IExpression))
+        );
     }
 
     private sealed class ConstantExpression(float value) : IExpression<float>

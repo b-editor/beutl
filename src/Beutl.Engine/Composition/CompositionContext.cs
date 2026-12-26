@@ -69,11 +69,14 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
 
         // Below the mapped drawable, only what takes its parent's time moved. An object directly in an element is
         // anchored too, but has no engine object above it.
-        for (EngineObject current = obj;
-             !ReferenceEquals(current, target) && current.FindHierarchicalParent<EngineObject>() is { } parent;
-             current = parent)
+        for (
+            EngineObject current = obj;
+            !ReferenceEquals(current, target) && current.FindHierarchicalParent<EngineObject>() is { } parent;
+            current = parent
+        )
         {
-            if (current.IsTimeAnchor.Value) return false;
+            if (current.IsTimeAnchor.Value)
+                return false;
         }
 
         return true;
@@ -168,6 +171,8 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     {
         if (property == null)
             throw new ArgumentNullException(nameof(property));
-        return property is IExpressionProperty<T> expressionProperty ? expressionProperty.Evaluate(this) : property.Value;
+        return property is IExpressionProperty<T> expressionProperty
+            ? expressionProperty.Evaluate(this)
+            : property.Value;
     }
 }

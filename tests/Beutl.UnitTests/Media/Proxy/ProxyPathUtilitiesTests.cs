@@ -109,8 +109,13 @@ public class ProxyPathUtilitiesTests
             Assert.That(ProxyPathUtilities.IsGeneratedProxyTempPath(root, finalPath), Is.False);
             Assert.That(ProxyPathUtilities.IsGeneratedProxyTempPath(root, tempPath), Is.True);
             Assert.That(ProxyPathUtilities.IsGeneratedProxyFinalPath(root, tempPath), Is.False);
-            Assert.That(ProxyPathUtilities.IsGeneratedProxyFinalPath(root,
-                Path.Combine(root, new string('a', 64), "quarter.user-video.mp4")), Is.False);
+            Assert.That(
+                ProxyPathUtilities.IsGeneratedProxyFinalPath(
+                    root,
+                    Path.Combine(root, new string('a', 64), "quarter.user-video.mp4")
+                ),
+                Is.False
+            );
         });
     }
 }

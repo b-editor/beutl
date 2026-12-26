@@ -22,6 +22,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
     private const string Account = "user-1";
     private const string OutputPresets = SettingsSyncOutputPresetsDocument.DocumentName;
     private const string PlatformKey = "Platform.YouTube_1080p60";
+
     // The output of an extension that is not installed on the PCs of these tests.
     private const string NotInstalled = "[Not.Installed]Not.Installed:FancyOutputExtension";
 
@@ -46,10 +47,12 @@ public sealed partial class SettingsSyncOutputPresetsTests
     [Test]
     public async Task Turning_sync_on_uploads_the_users_presets_without_platform_presets_and_destination_files()
     {
-        PresetProcess process = Launch("PC-1",
+        PresetProcess process = Launch(
+            "PC-1",
             Entry("Web", "web", destinationFile: @"C:\Users\me\Videos\web.mp4"),
             Entry("Web", "web-again"),
-            Entry("Fancy", "fancy", extension: NotInstalled));
+            Entry("Fancy", "fancy", extension: NotInstalled)
+        );
 
         await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
 
@@ -58,18 +61,32 @@ public sealed partial class SettingsSyncOutputPresetsTests
         Assert.Multiple(() =>
         {
             Assert.That(cloud.Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/Web", "preset/Fancy" }));
-            Assert.That(cloud["preset/Web"]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "Extension", "Json" }));
+            Assert.That(
+                cloud["preset/Web"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "Extension", "Json" })
+            );
             Assert.That(cloud["preset/Web"]!["Extension"]!.GetValue<string>(), Is.EqualTo(s_sceneOutput));
-            Assert.That(cloud["preset/Web"]!["Json"]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "Name", "Marker" }));
-            Assert.That(cloud["preset/Web"]!["Json"]!["Marker"]!.GetValue<string>(), Is.EqualTo("web"),
-                "Of two presets with one name the first is the synced one.");
+            Assert.That(
+                cloud["preset/Web"]!["Json"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "Name", "Marker" })
+            );
+            Assert.That(
+                cloud["preset/Web"]!["Json"]!["Marker"]!.GetValue<string>(),
+                Is.EqualTo("web"),
+                "Of two presets with one name the first is the synced one."
+            );
             Assert.That(cloud["preset/Fancy"]!["Extension"]!.GetValue<string>(), Is.EqualTo(NotInstalled));
             Assert.That(text, Does.Not.Contain("DestinationFile").And.Not.Contain("Videos"));
             Assert.That(text, Does.Not.Contain("PresetKey").And.Not.Contain(PlatformKey).And.Not.Contain("platform"));
             // Nothing here changed: the destination file stays in this PC's file.
-            Assert.That(process.FileEntries()[1]!["Json"]!["DestinationFile"]!.GetValue<string>(),
-                Is.EqualTo(@"C:\Users\me\Videos\web.mp4"));
-            Assert.That(process.UserEntries(), Is.EqualTo(new[] { ("Web", "web"), ("Web", "web-again"), ("Fancy", "fancy") }));
+            Assert.That(
+                process.FileEntries()[1]!["Json"]!["DestinationFile"]!.GetValue<string>(),
+                Is.EqualTo(@"C:\Users\me\Videos\web.mp4")
+            );
+            Assert.That(
+                process.UserEntries(),
+                Is.EqualTo(new[] { ("Web", "web"), ("Web", "web-again"), ("Fancy", "fancy") })
+            );
             Assert.That(process.Outbox, Is.Empty);
         });
     }
@@ -88,7 +105,10 @@ public sealed partial class SettingsSyncOutputPresetsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CloudPresets()["preset/Web"]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "Extension", "Json" }));
+            Assert.That(
+                CloudPresets()["preset/Web"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "Extension", "Json" })
+            );
             Assert.That(second.UserPresets, Is.EqualTo(new[] { ("Web", "web") }));
         });
     }
@@ -109,16 +129,25 @@ public sealed partial class SettingsSyncOutputPresetsTests
         first.Remove(first.Find("Archive"));
         Assert.That(
             first.Outbox.Select(entry => (entry.Key, entry.Removed)),
-            Is.EquivalentTo(new[]
-            {
-                ("preset/Mobile", false), ("preset/Web", true), ("preset/Web 1080p", false), ("preset/Archive", true),
-            }));
+            Is.EquivalentTo(
+                new[]
+                {
+                    ("preset/Mobile", false),
+                    ("preset/Web", true),
+                    ("preset/Web 1080p", false),
+                    ("preset/Archive", true),
+                }
+            )
+        );
         await first.SyncAsync();
         await second.SyncAsync();
 
         Assert.Multiple(() =>
         {
-            Assert.That(CloudPresets().Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/Mobile", "preset/Web 1080p" }));
+            Assert.That(
+                CloudPresets().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "preset/Mobile", "preset/Web 1080p" })
+            );
             Assert.That(second.UserPresets, Is.EquivalentTo(new[] { ("Web 1080p", "web"), ("Mobile", "mobile") }));
             // Saved: a process starting now reads them from the file.
             Assert.That(second.UserEntries(), Is.EquivalentTo(new[] { ("Web 1080p", "web"), ("Mobile", "mobile") }));
@@ -152,7 +181,11 @@ public sealed partial class SettingsSyncOutputPresetsTests
         Assert.Multiple(() =>
         {
             Assert.That(second.UserPresets, Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile") }));
-            Assert.That(second.Find("Web"), Is.SameAs(untouched), "A preset that did not change stays the same object.");
+            Assert.That(
+                second.Find("Web"),
+                Is.SameAs(untouched),
+                "A preset that did not change stays the same object."
+            );
             Assert.That(changes, Is.EqualTo(1));
             Assert.That(second.UserEntries(), Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile") }));
             Assert.That(recorded, Is.Empty);
@@ -194,7 +227,10 @@ public sealed partial class SettingsSyncOutputPresetsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CloudPresets().Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/Web", "preset/Mobile" }));
+            Assert.That(
+                CloudPresets().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "preset/Web", "preset/Mobile" })
+            );
             Assert.That(process.UserPresets, Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile") }));
             Assert.That(process.Outbox, Is.Empty);
         });
@@ -204,7 +240,9 @@ public sealed partial class SettingsSyncOutputPresetsTests
     [TestCase(true)]
     public async Task Turning_sync_on_unions_the_presets_and_the_choice_settles_a_name_both_have(bool replaceCloud)
     {
-        SettingsSyncEnableChoice choice = replaceCloud ? SettingsSyncEnableChoice.ReplaceCloud : SettingsSyncEnableChoice.UseCloud;
+        SettingsSyncEnableChoice choice = replaceCloud
+            ? SettingsSyncEnableChoice.ReplaceCloud
+            : SettingsSyncEnableChoice.UseCloud;
         PresetProcess first = Launch("PC-1", Entry("Web", "first"), Entry("Archive", "archive"));
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
 
@@ -218,10 +256,12 @@ public sealed partial class SettingsSyncOutputPresetsTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(process.UserPresets, Is.EquivalentTo(new[]
-                {
-                    ("Web", web), ("Archive", "archive"), ("web", "lower"), ("Mobile", "mobile"),
-                }));
+                Assert.That(
+                    process.UserPresets,
+                    Is.EquivalentTo(
+                        new[] { ("Web", web), ("Archive", "archive"), ("web", "lower"), ("Mobile", "mobile") }
+                    )
+                );
                 Assert.That(process.Outbox, Is.Empty);
             });
         }
@@ -250,7 +290,10 @@ public sealed partial class SettingsSyncOutputPresetsTests
             Assert.That(web.Json["DestinationFile"]!.GetValue<string>(), Is.EqualTo("/home/me/web.mp4"));
             Assert.That(second.Find("Web"), Is.SameAs(web));
             Assert.That(second.Find("Mobile").Json.ContainsKey("DestinationFile"), Is.False);
-            Assert.That(first.Find("Mobile").Json["DestinationFile"]!.GetValue<string>(), Is.EqualTo(@"C:\first\mobile.mp4"));
+            Assert.That(
+                first.Find("Mobile").Json["DestinationFile"]!.GetValue<string>(),
+                Is.EqualTo(@"C:\first\mobile.mp4")
+            );
             Assert.That(_server.Read(Account, OutputPresets)!.ToJsonString(), Does.Not.Contain("DestinationFile"));
             Assert.That(second.Outbox, Is.Empty);
         });
@@ -293,7 +336,10 @@ public sealed partial class SettingsSyncOutputPresetsTests
         Assert.Multiple(() =>
         {
             Assert.That(second.UserPresets, Is.EqualTo(new[] { ("Web", "local"), ("Mobile", "one") }));
-            Assert.That(second.Outbox.Select(entry => (entry.Key, entry.Removed)), Is.EqualTo(new[] { ("preset/Web", false) }));
+            Assert.That(
+                second.Outbox.Select(entry => (entry.Key, entry.Removed)),
+                Is.EqualTo(new[] { ("preset/Web", false) })
+            );
         });
 
         await second.SyncAsync();
@@ -314,13 +360,19 @@ public sealed partial class SettingsSyncOutputPresetsTests
     [Test]
     public async Task A_preset_of_an_extension_that_is_not_installed_stays_in_the_file_and_in_the_cloud()
     {
-        PresetProcess first = Launch("PC-1",
-            Entry("Fancy", "fancy", destinationFile: @"C:\first\fancy.mov", extension: NotInstalled), Entry("Web", "web"));
+        PresetProcess first = Launch(
+            "PC-1",
+            Entry("Fancy", "fancy", destinationFile: @"C:\first\fancy.mov", extension: NotInstalled),
+            Entry("Web", "web")
+        );
         Assert.That(first.UserPresets, Is.EqualTo(new[] { ("Web", "web") }));
 
         // A save here, before sync is on at all.
         first.Add("Mobile", "mobile");
-        Assert.That(first.UserEntries(), Is.EqualTo(new[] { ("Fancy", "fancy"), ("Web", "web"), ("Mobile", "mobile") }));
+        Assert.That(
+            first.UserEntries(),
+            Is.EqualTo(new[] { ("Fancy", "fancy"), ("Web", "web"), ("Mobile", "mobile") })
+        );
 
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         PresetProcess second = Launch("PC-2");
@@ -335,14 +387,29 @@ public sealed partial class SettingsSyncOutputPresetsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CloudPresets().Select(pair => pair.Key),
-                Is.EquivalentTo(new[] { "preset/Fancy", "preset/Phone", "preset/Archive" }));
+            Assert.That(
+                CloudPresets().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "preset/Fancy", "preset/Phone", "preset/Archive" })
+            );
             Assert.That(CloudPresets()["preset/Fancy"]!["Extension"]!.GetValue<string>(), Is.EqualTo(NotInstalled));
-            Assert.That(first.UserEntries(), Is.EqualTo(new[] { ("Fancy", "fancy"), ("Phone", "mobile"), ("Archive", "archive") }));
-            Assert.That(first.FileEntries()[1]!["Json"]!["DestinationFile"]!.GetValue<string>(), Is.EqualTo(@"C:\first\fancy.mov"));
-            Assert.That(second.UserEntries(), Is.EquivalentTo(new[] { ("Fancy", "fancy"), ("Phone", "mobile"), ("Archive", "archive") }));
-            Assert.That(second.FileEntries().Single(entry => entry!["Name"]!.GetValue<string>() == "Fancy")!["Extension"]!.GetValue<string>(),
-                Is.EqualTo(NotInstalled));
+            Assert.That(
+                first.UserEntries(),
+                Is.EqualTo(new[] { ("Fancy", "fancy"), ("Phone", "mobile"), ("Archive", "archive") })
+            );
+            Assert.That(
+                first.FileEntries()[1]!["Json"]!["DestinationFile"]!.GetValue<string>(),
+                Is.EqualTo(@"C:\first\fancy.mov")
+            );
+            Assert.That(
+                second.UserEntries(),
+                Is.EquivalentTo(new[] { ("Fancy", "fancy"), ("Phone", "mobile"), ("Archive", "archive") })
+            );
+            Assert.That(
+                second.FileEntries().Single(entry => entry!["Name"]!.GetValue<string>() == "Fancy")![
+                    "Extension"
+                ]!.GetValue<string>(),
+                Is.EqualTo(NotInstalled)
+            );
             Assert.That(second.UserPresets, Is.EquivalentTo(new[] { ("Phone", "mobile"), ("Archive", "archive") }));
             Assert.That(first.Outbox, Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
@@ -374,8 +441,10 @@ public sealed partial class SettingsSyncOutputPresetsTests
             Assert.That(second.PlatformPresets, Is.EqualTo(new[] { "platform-PC-2" }));
             Assert.That(second.UserPresets, Is.EqualTo(new[] { (platformName, "mine"), ("Web", "web") }));
             Assert.That(second.Presets.Items.Select(item => item.PresetKey), Has.None.EqualTo("Platform.Evil"));
-            Assert.That(_server.Read(Account, OutputPresets)!["presets"]!.AsObject().Select(pair => pair.Key),
-                Is.EquivalentTo(new[] { "preset/" + platformName, "preset/Web", "preset/Evil" }));
+            Assert.That(
+                _server.Read(Account, OutputPresets)!["presets"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "preset/" + platformName, "preset/Web", "preset/Evil" })
+            );
         });
 
         first.Remove(first.Presets.Items.Single(item => item.PresetKey == null && item.Name.Value == platformName));
@@ -386,7 +455,10 @@ public sealed partial class SettingsSyncOutputPresetsTests
         {
             Assert.That(second.PlatformPresets, Is.EqualTo(new[] { "platform-PC-2" }));
             Assert.That(second.UserPresets, Is.EqualTo(new[] { ("Web", "web") }));
-            Assert.That(second.FileEntries().Count(entry => entry!["PresetKey"]?.GetValue<string>() == PlatformKey), Is.EqualTo(1));
+            Assert.That(
+                second.FileEntries().Count(entry => entry!["PresetKey"]?.GetValue<string>() == PlatformKey),
+                Is.EqualTo(1)
+            );
         });
     }
 
@@ -397,8 +469,12 @@ public sealed partial class SettingsSyncOutputPresetsTests
     {
         PresetProcess first = Launch("PC-1", Entry("Web", "first"), Entry("Mobile", "mobile"));
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-        PresetProcess second = Launch("PC-2", loaded: false,
-            Entry("Web", "second", destinationFile: "/home/me/web.mp4"), Entry("Archive", "archive"));
+        PresetProcess second = Launch(
+            "PC-2",
+            loaded: false,
+            Entry("Web", "second", destinationFile: "/home/me/web.mp4"),
+            Entry("Archive", "archive")
+        );
         JsonNode platform = second.FileEntries()[0]!.DeepClone();
 
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
@@ -411,8 +487,15 @@ public sealed partial class SettingsSyncOutputPresetsTests
         {
             Assert.That(second.Loads, Is.Zero);
             Assert.That(second.UserEntries(), Is.EquivalentTo(new[] { ("Web", "first"), ("Archive", "archive") }));
-            Assert.That(second.FileEntries()[1]!["Json"]!["DestinationFile"]!.GetValue<string>(), Is.EqualTo("/home/me/web.mp4"));
-            Assert.That(JsonNode.DeepEquals(second.FileEntries()[0], platform), Is.True, "The platform preset is untouched.");
+            Assert.That(
+                second.FileEntries()[1]!["Json"]!["DestinationFile"]!.GetValue<string>(),
+                Is.EqualTo("/home/me/web.mp4")
+            );
+            Assert.That(
+                JsonNode.DeepEquals(second.FileEntries()[0], platform),
+                Is.True,
+                "The platform preset is untouched."
+            );
             Assert.That(first.UserPresets, Is.EquivalentTo(new[] { ("Web", "first"), ("Archive", "archive") }));
             Assert.That(second.Outbox, Is.Empty);
         });
@@ -423,7 +506,8 @@ public sealed partial class SettingsSyncOutputPresetsTests
         second.Rename(second.Find("Archive"), "Master");
         Assert.That(
             second.Outbox.Select(entry => (entry.Key, entry.Removed)),
-            Is.EquivalentTo(new[] { ("preset/Archive", true), ("preset/Master", false) }));
+            Is.EquivalentTo(new[] { ("preset/Archive", true), ("preset/Master", false) })
+        );
         await second.SyncAsync();
         await first.SyncAsync();
 
@@ -459,7 +543,9 @@ public sealed partial class SettingsSyncOutputPresetsTests
         PresetProcess process = Launch("PC-1", loaded: false, Entry("Web", "web"));
         File.WriteAllText(process.PresetsPath, "{ this is not the presets file");
 
-        Assert.ThrowsAsync<SettingsSyncException>(() => process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud));
+        Assert.ThrowsAsync<SettingsSyncException>(() =>
+            process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud)
+        );
 
         Assert.Multiple(() =>
         {
@@ -508,13 +594,23 @@ public sealed partial class SettingsSyncOutputPresetsTests
     }
 
     private static JsonObject Entry(
-        string name, string marker, string? destinationFile = null, string? presetKey = null, string? extension = null)
+        string name,
+        string marker,
+        string? destinationFile = null,
+        string? presetKey = null,
+        string? extension = null
+    )
     {
         var json = new JsonObject { ["Name"] = "Profile", ["Marker"] = marker };
         if (destinationFile != null)
             json["DestinationFile"] = destinationFile;
 
-        var entry = new JsonObject { ["Extension"] = extension ?? s_sceneOutput, ["Json"] = json, ["Name"] = name };
+        var entry = new JsonObject
+        {
+            ["Extension"] = extension ?? s_sceneOutput,
+            ["Json"] = json,
+            ["Name"] = name,
+        };
         if (presetKey != null)
             entry["PresetKey"] = presetKey;
 
@@ -523,11 +619,11 @@ public sealed partial class SettingsSyncOutputPresetsTests
 
     private static string Marker(OutputPresetItem item) => item.Json["Marker"]!.GetValue<string>();
 
-    private PresetProcess Launch(string machineName, params JsonObject[] entries)
-        => Launch(machineName, loaded: true, namesMatched: true, entries);
+    private PresetProcess Launch(string machineName, params JsonObject[] entries) =>
+        Launch(machineName, loaded: true, namesMatched: true, entries);
 
-    private PresetProcess Launch(string machineName, bool loaded, params JsonObject[] entries)
-        => Launch(machineName, loaded, namesMatched: true, entries);
+    private PresetProcess Launch(string machineName, bool loaded, params JsonObject[] entries) =>
+        Launch(machineName, loaded, namesMatched: true, entries);
 
     // A process on a new home, whose file has the home's platform preset and then the entries.
     private PresetProcess Launch(string machineName, bool loaded, bool namesMatched, params JsonObject[] entries)
@@ -552,7 +648,13 @@ public sealed partial class SettingsSyncOutputPresetsTests
     {
         private OutputPresetService? _presets;
 
-        public PresetProcess(FakeSettingsSyncServer server, string home, string machineName, bool loaded, bool namesMatched)
+        public PresetProcess(
+            FakeSettingsSyncServer server,
+            string home,
+            string machineName,
+            bool loaded,
+            bool namesMatched
+        )
         {
             Home = home;
             PresetsPath = Path.Combine(home, OutputPresetService.FileName);
@@ -563,10 +665,12 @@ public sealed partial class SettingsSyncOutputPresetsTests
             if (loaded)
                 Load();
 
-            Process = new SettingsSyncTestProcess(server, home, machineName, additionalDocuments:
-            [
-                new SettingsSyncOutputPresetsDocument(Store),
-            ]);
+            Process = new SettingsSyncTestProcess(
+                server,
+                home,
+                machineName,
+                additionalDocuments: [new SettingsSyncOutputPresetsDocument(Store)]
+            );
         }
 
         public string Home { get; }
@@ -582,7 +686,8 @@ public sealed partial class SettingsSyncOutputPresetsTests
         // How many times the presets were loaded.
         public int Loads { get; private set; }
 
-        public OutputPresetService Presets => _presets ?? throw new InvalidOperationException("The presets are not loaded.");
+        public OutputPresetService Presets =>
+            _presets ?? throw new InvalidOperationException("The presets are not loaded.");
 
         public SettingsSyncService Service => Process.Service;
 
@@ -591,12 +696,12 @@ public sealed partial class SettingsSyncOutputPresetsTests
         public IReadOnlyList<SettingsSyncOutboxEntry> Outbox => Process.Outbox;
 
         // The user's presets in the list, each with what tells it apart.
-        public (string Name, string Marker)[] UserPresets
-            => [.. Presets.Items.Where(item => item.PresetKey == null).Select(item => (item.Name.Value, Marker(item)))];
+        public (string Name, string Marker)[] UserPresets =>
+            [.. Presets.Items.Where(item => item.PresetKey == null).Select(item => (item.Name.Value, Marker(item)))];
 
         // The platform presets in the list that these tests wrote, by what tells them apart. The load may add others.
-        public string[] PlatformPresets
-            => [.. Presets.Items.Where(item => item.PresetKey == PlatformKey).Select(Marker)];
+        public string[] PlatformPresets =>
+            [.. Presets.Items.Where(item => item.PresetKey == PlatformKey).Select(Marker)];
 
         public Task SyncAsync() => Process.SyncAsync();
 
@@ -613,14 +718,16 @@ public sealed partial class SettingsSyncOutputPresetsTests
             return _presets;
         }
 
-        public OutputPresetItem Find(string name) => Presets.Items.First(item => item.PresetKey == null && item.Name.Value == name);
+        public OutputPresetItem Find(string name) =>
+            Presets.Items.First(item => item.PresetKey == null && item.Name.Value == name);
 
         // The three edits of the view: each changes Items and then saves.
         public void Add(string name, string marker, string? destinationFile = null)
         {
             JsonObject entry = Entry(name, marker, destinationFile);
-            Presets.Items.Add(new OutputPresetItem(
-                SceneOutputExtension.Instance, (JsonObject)entry["Json"]!.DeepClone(), name));
+            Presets.Items.Add(
+                new OutputPresetItem(SceneOutputExtension.Instance, (JsonObject)entry["Json"]!.DeepClone(), name)
+            );
             Presets.SaveItems();
         }
 
@@ -640,11 +747,13 @@ public sealed partial class SettingsSyncOutputPresetsTests
         public JsonArray FileEntries() => JsonNode.Parse(File.ReadAllText(PresetsPath))!.AsArray();
 
         // The entries of the file that are the user's, each with what tells it apart.
-        public (string Name, string Marker)[] UserEntries()
-            =>
+        public (string Name, string Marker)[] UserEntries() =>
             [
-                .. FileEntries().Where(entry => entry!["PresetKey"] is null)
-                    .Select(entry => (entry!["Name"]!.GetValue<string>(), entry["Json"]!["Marker"]!.GetValue<string>())),
+                .. FileEntries()
+                    .Where(entry => entry!["PresetKey"] is null)
+                    .Select(entry =>
+                        (entry!["Name"]!.GetValue<string>(), entry["Json"]!["Marker"]!.GetValue<string>())
+                    ),
             ];
 
         public void Dispose() => Process.Dispose();
@@ -657,7 +766,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
 
         public void Set<T>(string key, T value) => _values[key] = value;
 
-        public T Get<T>(string key, T defaultValue)
-            => _values.TryGetValue(key, out object? value) && value is T typed ? typed : defaultValue;
+        public T Get<T>(string key, T defaultValue) =>
+            _values.TryGetValue(key, out object? value) && value is T typed ? typed : defaultValue;
     }
 }

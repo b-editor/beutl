@@ -54,7 +54,10 @@ public partial class SettingsSyncSection : UserControl
         _expansion = new CompositeDisposable(
             viewModel.IsOn.Subscribe(on => Item.IsExpanded = on),
             viewModel.IsConfirmingDelete.Where(confirming => confirming).Subscribe(_ => Item.IsExpanded = true),
-            viewModel.IsOn.CombineLatest(viewModel.IsConfirmingImport, (_, confirming) => confirming).Subscribe(FollowImportConfirmation));
+            viewModel
+                .IsOn.CombineLatest(viewModel.IsConfirmingImport, (_, confirming) => confirming)
+                .Subscribe(FollowImportConfirmation)
+        );
     }
 
     private async void OnTurnOnClick(object? sender, RoutedEventArgs e)
@@ -65,8 +68,10 @@ public partial class SettingsSyncSection : UserControl
 
     private async void OnCategoryClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } viewModel
-            || sender is not CheckBox { DataContext: SettingsSyncCategoryViewModel category } box)
+        if (
+            ViewModel is not { } viewModel
+            || sender is not CheckBox { DataContext: SettingsSyncCategoryViewModel category } box
+        )
         {
             return;
         }
@@ -81,7 +86,11 @@ public partial class SettingsSyncSection : UserControl
     }
 
     // One click chooses and turns sync on. The last line says what neither choice changes.
-    private static void ShowChoiceMenu(Control anchor, PlacementMode placement, Func<SettingsSyncEnableChoice, Task> turnOn)
+    private static void ShowChoiceMenu(
+        Control anchor,
+        PlacementMode placement,
+        Func<SettingsSyncEnableChoice, Task> turnOn
+    )
     {
         var menu = new FAMenuFlyout { Placement = placement };
         menu.Items.Add(ChoiceItem(SettingsStrings.SettingsSync_UseCloud, SettingsSyncEnableChoice.UseCloud));
@@ -132,14 +141,20 @@ public partial class SettingsSyncSection : UserControl
         // The box is hidden until the row changes mode.
         if ((sender as Visual)?.FindAncestorOfType<OptionsDisplayItem>() is { } item)
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (item.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { IsEffectivelyVisible: true } box)
+            Dispatcher.UIThread.Post(
+                () =>
                 {
-                    box.Focus();
-                    box.SelectAll();
-                }
-            }, DispatcherPriority.Loaded);
+                    if (
+                        item.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is
+                        { IsEffectivelyVisible: true } box
+                    )
+                    {
+                        box.Focus();
+                        box.SelectAll();
+                    }
+                },
+                DispatcherPriority.Loaded
+            );
         }
     }
 
@@ -185,6 +200,6 @@ public partial class SettingsSyncSection : UserControl
             viewModel.CancelRowAction(row);
     }
 
-    private static SettingsSyncEnvironmentViewModel? RowOf(object? sender)
-        => (sender as StyledElement)?.DataContext as SettingsSyncEnvironmentViewModel;
+    private static SettingsSyncEnvironmentViewModel? RowOf(object? sender) =>
+        (sender as StyledElement)?.DataContext as SettingsSyncEnvironmentViewModel;
 }

@@ -15,15 +15,28 @@ public sealed partial class TimelineTabView
     // or what comes from another tab or program.
     private void TrackPointerDrag()
     {
-        TimelinePanel.AddHandler(PointerPressedEvent, (_, e) => _pointerPressedAt = e.GetPosition(this), RoutingStrategies.Tunnel, true);
-        TimelinePanel.AddHandler(PointerMovedEvent, (_, e) =>
-        {
-            if (!e.Properties.IsLeftButtonPressed)
-                EndPointerDrag();
-            else if (_pointerPressedAt is { } start && ViewModel is { } viewModel
-                     && Point.Distance(start, e.GetPosition(this)) >= PointerDragDistance)
-                viewModel.IsPointerDragging.Value = true;
-        }, RoutingStrategies.Tunnel, true);
+        TimelinePanel.AddHandler(
+            PointerPressedEvent,
+            (_, e) => _pointerPressedAt = e.GetPosition(this),
+            RoutingStrategies.Tunnel,
+            true
+        );
+        TimelinePanel.AddHandler(
+            PointerMovedEvent,
+            (_, e) =>
+            {
+                if (!e.Properties.IsLeftButtonPressed)
+                    EndPointerDrag();
+                else if (
+                    _pointerPressedAt is { } start
+                    && ViewModel is { } viewModel
+                    && Point.Distance(start, e.GetPosition(this)) >= PointerDragDistance
+                )
+                    viewModel.IsPointerDragging.Value = true;
+            },
+            RoutingStrategies.Tunnel,
+            true
+        );
         TimelinePanel.AddHandler(PointerReleasedEvent, (_, _) => EndPointerDrag(), RoutingStrategies.Tunnel, true);
         TimelinePanel.AddHandler(PointerCaptureLostEvent, (_, _) => EndPointerDrag(), RoutingStrategies.Direct, true);
 
@@ -35,12 +48,14 @@ public sealed partial class TimelineTabView
 
     private void OnDraggedOver(object? sender, DragEventArgs e)
     {
-        if (ViewModel is { } viewModel) viewModel.IsPointerDragging.Value = true;
+        if (ViewModel is { } viewModel)
+            viewModel.IsPointerDragging.Value = true;
     }
 
     private void EndPointerDrag()
     {
         _pointerPressedAt = null;
-        if (ViewModel is { } viewModel) viewModel.IsPointerDragging.Value = false;
+        if (ViewModel is { } viewModel)
+            viewModel.IsPointerDragging.Value = false;
     }
 }

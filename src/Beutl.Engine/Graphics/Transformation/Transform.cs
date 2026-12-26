@@ -38,7 +38,8 @@ public abstract class Transform : EngineObject
             var oldMatrix = Matrix;
             // A disabled transform leaves its target where it is, as a disabled child of a group does (#4012).
             Matrix = IsEnabled ? transform.CreateMatrix(context) : Matrix.Identity;
-            if (versionBumped) return;
+            if (versionBumped)
+                return;
 
             if (oldMatrix != Matrix)
             {

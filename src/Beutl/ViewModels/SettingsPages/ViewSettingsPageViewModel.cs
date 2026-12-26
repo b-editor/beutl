@@ -25,7 +25,8 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
         ViewConfig configuration,
         Func<Task<bool>>? restartApp = null,
         bool promptsRestartOnLanguageChange = false,
-        CultureInfo? runningCulture = null)
+        CultureInfo? runningCulture = null
+    )
     {
         _config = configuration;
         _restartApp = restartApp;
@@ -33,13 +34,15 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
         RunningCulture = runningCulture ?? CultureInfo.CurrentUICulture;
 
         // Created before the first refresh: RefreshAvailableThemes restores the selection through it.
-        SelectedThemeDescriptor = new ReactiveProperty<ThemeDescriptor?>(ThemeRegistry.Resolve(_config.Theme.Value))
-            .DisposeWith(_disposables);
+        SelectedThemeDescriptor = new ReactiveProperty<ThemeDescriptor?>(
+            ThemeRegistry.Resolve(_config.Theme.Value)
+        ).DisposeWith(_disposables);
 
         RefreshAvailableThemes();
         ThemeRegistry.Changed += OnThemeRegistryChanged;
 
-        SelectedThemeDescriptor.Subscribe(d =>
+        SelectedThemeDescriptor
+            .Subscribe(d =>
             {
                 if (d is { } descriptor && _config.Theme.Value != descriptor.Id)
                 {
@@ -48,11 +51,11 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             })
             .DisposeWith(_disposables);
 
-        _config.Theme.GetObservable()
+        _config
+            .Theme.GetObservable()
             .Subscribe(id =>
             {
-                if (ThemeRegistry.Resolve(id) is { } descriptor
-                    && SelectedThemeDescriptor.Value?.Id != descriptor.Id)
+                if (ThemeRegistry.Resolve(id) is { } descriptor && SelectedThemeDescriptor.Value?.Id != descriptor.Id)
                 {
                     SelectedThemeDescriptor.Value = descriptor;
                 }
@@ -64,16 +67,13 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
         // The combo box matches items by CultureInfo equality, so a stored es-MX has to be mapped
         // onto the neutral "es" entry or the box renders with nothing selected. Only an edit writes the
         // setting, so that display-only mapping is not written back as if the user had chosen it.
-        SelectedLanguage = SettingBinding.Bind(
-            _config.UICulture, ResolveSupportedCulture, x => x, _disposables);
+        SelectedLanguage = SettingBinding.Bind(_config.UICulture, ResolveSupportedCulture, x => x, _disposables);
 
         IsLanguageRestartPromptVisible = new ReactiveProperty<bool>(false).DisposeWith(_disposables);
         LanguageRestartMessage = new ReactiveProperty<string>(string.Empty).DisposeWith(_disposables);
         LanguageRestartButtonText = new ReactiveProperty<string>(string.Empty).DisposeWith(_disposables);
 
-        _config.UICulture.GetObservable()
-            .Subscribe(UpdateLanguageRestartPrompt)
-            .DisposeWith(_disposables);
+        _config.UICulture.GetObservable().Subscribe(UpdateLanguageRestartPrompt).DisposeWith(_disposables);
 
         UseNativeContextMenus = SettingBinding.Bind(_config.UseNativeContextMenus, _disposables);
         ReduceMotion = SettingBinding.Bind(_config.ReduceMotion, _disposables);
@@ -84,7 +84,8 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
         ListBoxColor = new ReactiveProperty<Color?>(result ? customColor : null);
         CustomAccentColor = new ReactiveProperty<Color>(customColor);
 
-        UseCustomAccent.Skip(1)
+        UseCustomAccent
+            .Skip(1)
             .Subscribe(value =>
             {
                 if (value)
@@ -109,7 +110,8 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             })
             .DisposeWith(_disposables);
 
-        ListBoxColor.Skip(1)
+        ListBoxColor
+            .Skip(1)
             .Subscribe(value =>
             {
                 if (value != null)
@@ -120,7 +122,8 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             })
             .DisposeWith(_disposables);
 
-        CustomAccentColor.Skip(1)
+        CustomAccentColor
+            .Skip(1)
             .Subscribe(value =>
             {
                 ListBoxColor.Value = value;
@@ -218,7 +221,7 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             Color.FromRgb(100, 124, 100),
             Color.FromRgb(82, 94, 84),
             Color.FromRgb(132, 117, 69),
-            Color.FromRgb(126, 115, 95)
+            Color.FromRgb(126, 115, 95),
         ];
     }
 
@@ -293,9 +296,9 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             return;
         }
 
-        (string messageFormat, string restartText) = ReadInCulture(
-            resolved,
-            static () => (SettingsStrings.Language_RestartMessage, Strings.Restart));
+        (string messageFormat, string restartText) = ReadInCulture(resolved, static () =>
+            (SettingsStrings.Language_RestartMessage, Strings.Restart)
+        );
 
         LanguageRestartMessage.Value = string.Format(resolved, messageFormat, resolved.NativeName);
         LanguageRestartButtonText.Value = restartText;
@@ -316,8 +319,8 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
         }
     }
 
-    private static CultureInfo ResolveSupportedCulture(CultureInfo culture)
-        => LocalizeService.Instance.ResolveSupportedCulture(culture) ?? culture;
+    private static CultureInfo ResolveSupportedCulture(CultureInfo culture) =>
+        LocalizeService.Instance.ResolveSupportedCulture(culture) ?? culture;
 
     public void Dispose()
     {

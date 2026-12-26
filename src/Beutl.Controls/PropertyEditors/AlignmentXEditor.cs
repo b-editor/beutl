@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using Avalonia.Data;
-
 using Beutl.Extensibility;
 using Beutl.Media;
 
@@ -8,12 +7,10 @@ namespace Beutl.Controls.PropertyEditors;
 
 public class AlignmentXEditor : ThreeOptionRadioEditor<AlignmentX>, IValueEditorControl<AlignmentX>
 {
-    public static readonly DirectProperty<AlignmentXEditor, AlignmentX> ValueProperty =
-        AvaloniaProperty.RegisterDirect<AlignmentXEditor, AlignmentX>(
-            nameof(Value),
-            o => o.Value,
-            (o, v) => o.Value = v,
-            defaultBindingMode: BindingMode.TwoWay);
+    public static readonly DirectProperty<AlignmentXEditor, AlignmentX> ValueProperty = AvaloniaProperty.RegisterDirect<
+        AlignmentXEditor,
+        AlignmentX
+    >(nameof(Value), o => o.Value, (o, v) => o.Value = v, defaultBindingMode: BindingMode.TwoWay);
 
     public AlignmentX Value
     {
@@ -43,7 +40,8 @@ public class TextAlignmentEditor : ThreeOptionRadioEditor<TextAlignment>, IValue
             nameof(Value),
             o => o.Value,
             (o, v) => o.Value = v,
-            defaultBindingMode: BindingMode.TwoWay);
+            defaultBindingMode: BindingMode.TwoWay
+        );
 
     public TextAlignment Value
     {

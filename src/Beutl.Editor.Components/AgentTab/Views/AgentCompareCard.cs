@@ -37,9 +37,18 @@ internal sealed class AgentCompareCard : Border
         _after = new Side(afterLabel);
 
         AutomationProperties.SetName(_slider, AgentStrings.SurfaceCompareDivider);
-        _slider.Bind(AgentCompareSlider.DividerBrushProperty, _slider.GetResourceObservable("TextFillColorPrimaryBrush"));
-        _slider.Bind(AgentCompareSlider.HandleBrushProperty, _slider.GetResourceObservable("AccentFillColorDefaultBrush"));
-        _slider.Bind(AgentCompareSlider.PlaceholderBrushProperty, _slider.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
+        _slider.Bind(
+            AgentCompareSlider.DividerBrushProperty,
+            _slider.GetResourceObservable("TextFillColorPrimaryBrush")
+        );
+        _slider.Bind(
+            AgentCompareSlider.HandleBrushProperty,
+            _slider.GetResourceObservable("AccentFillColorDefaultBrush")
+        );
+        _slider.Bind(
+            AgentCompareSlider.PlaceholderBrushProperty,
+            _slider.GetResourceObservable("ControlAltFillColorTertiaryBrush")
+        );
         _splitPlaceholder.IsVisible = false;
         _splitPlaceholder.IsHitTestVisible = false;
         _splitView = new Panel
@@ -47,15 +56,25 @@ internal sealed class AgentCompareCard : Border
             HorizontalAlignment = HorizontalAlignment.Center,
             Children =
             {
-                new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = _slider },
+                new Border
+                {
+                    CornerRadius = new CornerRadius(6),
+                    ClipToBounds = true,
+                    Child = _slider,
+                },
                 CreateLabel(beforeLabel, HorizontalAlignment.Left),
                 CreateLabel(afterLabel, HorizontalAlignment.Right),
-                _splitPlaceholder
-            }
+                _splitPlaceholder,
+            },
         };
 
         // Side by side while each image keeps a useful width; a narrow card stacks them instead.
-        _sideBySideView = new AgentUiColumnsPanel { MinColumnWidth = 180, MaxColumns = 2, Spacing = AgentCardChrome.GridGutter };
+        _sideBySideView = new AgentUiColumnsPanel
+        {
+            MinColumnWidth = 180,
+            MaxColumns = 2,
+            Spacing = AgentCardChrome.GridGutter,
+        };
         _sideBySideView.Children.Add(_before.Root);
         _sideBySideView.Children.Add(_after.Root);
         _before.Button.Click += async (_, _) => await OpenAsync(_before);
@@ -68,13 +87,17 @@ internal sealed class AgentCompareCard : Border
             MinHeight = 28,
             HorizontalAlignment = HorizontalAlignment.Left,
             IsChecked = node.Mode == AgentUiCompareMode.SideBySide,
-            Content = AgentCardChrome.IconLabel(Icon.LayoutColumnTwo, AgentStrings.SurfaceCompareSideBySide)
+            Content = AgentCardChrome.IconLabel(Icon.LayoutColumnTwo, AgentStrings.SurfaceCompareSideBySide),
         };
         AgentCardChrome.UseQuietActionTheme(ModeToggle);
         AutomationProperties.SetName(ModeToggle, AgentStrings.SurfaceCompareSideBySide);
         ModeToggle.IsCheckedChanged += (_, _) => UpdateMode();
 
-        Child = new StackPanel { Spacing = AgentCardChrome.SectionSpacing, Children = { ModeToggle, _splitView, _sideBySideView } };
+        Child = new StackPanel
+        {
+            Spacing = AgentCardChrome.SectionSpacing,
+            Children = { ModeToggle, _splitView, _sideBySideView },
+        };
         UpdateMode();
     }
 
@@ -100,9 +123,15 @@ internal sealed class AgentCompareCard : Border
         SetImages((null, null), (null, null), failed: false);
     }
 
-    private Task LoadAsync(CancellationToken ct)
-        => AgentUiImageSource.LoadAsync([_node.Before.Image, _node.After.Image], _services.ProjectDirectory,
-            DecodeExtent, DecodeExtent, ct, loaded => SetImages(loaded[0], loaded[1], failed: true));
+    private Task LoadAsync(CancellationToken ct) =>
+        AgentUiImageSource.LoadAsync(
+            [_node.Before.Image, _node.After.Image],
+            _services.ProjectDirectory,
+            DecodeExtent,
+            DecodeExtent,
+            ct,
+            loaded => SetImages(loaded[0], loaded[1], failed: true)
+        );
 
     // failed shows placeholders for the images that did not load.
     private void SetImages((string? Path, Bitmap? Bitmap) before, (string? Path, Bitmap? Bitmap) after, bool failed)
@@ -126,8 +155,10 @@ internal sealed class AgentCompareCard : Border
         _sideBySideView.IsVisible = IsSideBySide;
     }
 
-    private static Task OpenAsync(Side side)
-        => side.Path is { } path ? AgentUiImageSource.OpenLightboxAsync(side.Button, side.Label, path) : Task.CompletedTask;
+    private static Task OpenAsync(Side side) =>
+        side.Path is { } path
+            ? AgentUiImageSource.OpenLightboxAsync(side.Button, side.Label, path)
+            : Task.CompletedTask;
 
     private static Control CreateLabel(string text, HorizontalAlignment alignment)
     {
@@ -140,7 +171,13 @@ internal sealed class AgentCompareCard : Border
             VerticalAlignment = VerticalAlignment.Top,
             IsHitTestVisible = false,
             Opacity = 0.9,
-            Child = new TextBlock { Text = text, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160 }
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 11,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 160,
+            },
         };
         label.Bind(BackgroundProperty, label.GetResourceObservable("SolidBackgroundFillColorBaseBrush"));
         return label;
@@ -160,7 +197,7 @@ internal sealed class AgentCompareCard : Border
                 MinHeight = 96,
                 CornerRadius = new CornerRadius(6),
                 ClipToBounds = true,
-                Child = new Panel { Children = { _image, _placeholder } }
+                Child = new Panel { Children = { _image, _placeholder } },
             };
             box.Bind(Border.BackgroundProperty, box.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
             Button = new Button
@@ -168,7 +205,7 @@ internal sealed class AgentCompareCard : Border
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Content = box
+                Content = box,
             };
             AgentCardChrome.UseQuietActionTheme(Button);
             AutomationProperties.SetName(Button, label);
@@ -178,8 +215,13 @@ internal sealed class AgentCompareCard : Border
                 Children =
                 {
                     Button,
-                    new TextBlock { Text = label, Classes = { "agent-caption" }, TextTrimming = TextTrimming.CharacterEllipsis }
-                }
+                    new TextBlock
+                    {
+                        Text = label,
+                        Classes = { "agent-caption" },
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                    },
+                },
             };
         }
 
@@ -202,18 +244,31 @@ internal sealed class AgentCompareCard : Border
 // Drag anywhere to move the divider; Left and Right move it by a twentieth, Home and End to the edges.
 internal sealed class AgentCompareSlider : Control
 {
-    public static readonly StyledProperty<Bitmap?> BeforeProperty =
-        AvaloniaProperty.Register<AgentCompareSlider, Bitmap?>(nameof(Before));
-    public static readonly StyledProperty<Bitmap?> AfterProperty =
-        AvaloniaProperty.Register<AgentCompareSlider, Bitmap?>(nameof(After));
-    public static readonly StyledProperty<double> SplitProperty =
-        AvaloniaProperty.Register<AgentCompareSlider, double>(nameof(Split), 0.5, coerce: (_, value) => double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0.5);
-    public static readonly StyledProperty<IBrush?> DividerBrushProperty =
-        AvaloniaProperty.Register<AgentCompareSlider, IBrush?>(nameof(DividerBrush));
-    public static readonly StyledProperty<IBrush?> HandleBrushProperty =
-        AvaloniaProperty.Register<AgentCompareSlider, IBrush?>(nameof(HandleBrush));
-    public static readonly StyledProperty<IBrush?> PlaceholderBrushProperty =
-        AvaloniaProperty.Register<AgentCompareSlider, IBrush?>(nameof(PlaceholderBrush));
+    public static readonly StyledProperty<Bitmap?> BeforeProperty = AvaloniaProperty.Register<
+        AgentCompareSlider,
+        Bitmap?
+    >(nameof(Before));
+    public static readonly StyledProperty<Bitmap?> AfterProperty = AvaloniaProperty.Register<
+        AgentCompareSlider,
+        Bitmap?
+    >(nameof(After));
+    public static readonly StyledProperty<double> SplitProperty = AvaloniaProperty.Register<AgentCompareSlider, double>(
+        nameof(Split),
+        0.5,
+        coerce: (_, value) => double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0.5
+    );
+    public static readonly StyledProperty<IBrush?> DividerBrushProperty = AvaloniaProperty.Register<
+        AgentCompareSlider,
+        IBrush?
+    >(nameof(DividerBrush));
+    public static readonly StyledProperty<IBrush?> HandleBrushProperty = AvaloniaProperty.Register<
+        AgentCompareSlider,
+        IBrush?
+    >(nameof(HandleBrush));
+    public static readonly StyledProperty<IBrush?> PlaceholderBrushProperty = AvaloniaProperty.Register<
+        AgentCompareSlider,
+        IBrush?
+    >(nameof(PlaceholderBrush));
 
     internal const double KeyStep = 0.05;
     private const double MaxImageHeight = 320;
@@ -222,19 +277,50 @@ internal sealed class AgentCompareSlider : Control
 
     static AgentCompareSlider()
     {
-        AffectsRender<AgentCompareSlider>(BeforeProperty, AfterProperty, SplitProperty, DividerBrushProperty, HandleBrushProperty,
-            PlaceholderBrushProperty, IsFocusedProperty);
+        AffectsRender<AgentCompareSlider>(
+            BeforeProperty,
+            AfterProperty,
+            SplitProperty,
+            DividerBrushProperty,
+            HandleBrushProperty,
+            PlaceholderBrushProperty,
+            IsFocusedProperty
+        );
         AffectsMeasure<AgentCompareSlider>(BeforeProperty, AfterProperty);
         FocusableProperty.OverrideDefaultValue<AgentCompareSlider>(true);
         CursorProperty.OverrideDefaultValue<AgentCompareSlider>(new Cursor(StandardCursorType.SizeWestEast));
     }
 
-    public Bitmap? Before { get => GetValue(BeforeProperty); set => SetValue(BeforeProperty, value); }
-    public Bitmap? After { get => GetValue(AfterProperty); set => SetValue(AfterProperty, value); }
-    public double Split { get => GetValue(SplitProperty); set => SetValue(SplitProperty, value); }
-    public IBrush? DividerBrush { get => GetValue(DividerBrushProperty); set => SetValue(DividerBrushProperty, value); }
-    public IBrush? HandleBrush { get => GetValue(HandleBrushProperty); set => SetValue(HandleBrushProperty, value); }
-    public IBrush? PlaceholderBrush { get => GetValue(PlaceholderBrushProperty); set => SetValue(PlaceholderBrushProperty, value); }
+    public Bitmap? Before
+    {
+        get => GetValue(BeforeProperty);
+        set => SetValue(BeforeProperty, value);
+    }
+    public Bitmap? After
+    {
+        get => GetValue(AfterProperty);
+        set => SetValue(AfterProperty, value);
+    }
+    public double Split
+    {
+        get => GetValue(SplitProperty);
+        set => SetValue(SplitProperty, value);
+    }
+    public IBrush? DividerBrush
+    {
+        get => GetValue(DividerBrushProperty);
+        set => SetValue(DividerBrushProperty, value);
+    }
+    public IBrush? HandleBrush
+    {
+        get => GetValue(HandleBrushProperty);
+        set => SetValue(HandleBrushProperty, value);
+    }
+    public IBrush? PlaceholderBrush
+    {
+        get => GetValue(PlaceholderBrushProperty);
+        set => SetValue(PlaceholderBrushProperty, value);
+    }
 
     private double Aspect
     {
@@ -287,7 +373,13 @@ internal sealed class AgentCompareSlider : Control
         if (HandleBrush is { } handle)
         {
             var knob = new Rect(x - 4, bounds.Height / 2 - 14, 8, 28);
-            context.DrawRectangle(handle, IsFocused && DividerBrush is { } ring ? new Pen(ring, 1.5) : null, knob, 4, 4);
+            context.DrawRectangle(
+                handle,
+                IsFocused && DividerBrush is { } ring ? new Pen(ring, 1.5) : null,
+                knob,
+                4,
+                4
+            );
         }
     }
 
@@ -297,7 +389,11 @@ internal sealed class AgentCompareSlider : Control
         double scale = Math.Min(bounds.Width / source.Width, bounds.Height / source.Height);
         var size = new Size(source.Width * scale, source.Height * scale);
         var destination = new Rect(
-            bounds.X + (bounds.Width - size.Width) / 2, bounds.Y + (bounds.Height - size.Height) / 2, size.Width, size.Height);
+            bounds.X + (bounds.Width - size.Width) / 2,
+            bounds.Y + (bounds.Height - size.Height) / 2,
+            size.Width,
+            size.Height
+        );
         context.DrawImage(bitmap, source, destination);
     }
 
@@ -347,7 +443,7 @@ internal sealed class AgentCompareSlider : Control
             Key.Right => Split + KeyStep,
             Key.Home => 0,
             Key.End => 1,
-            _ => null
+            _ => null,
         };
         if (split is { } value)
         {

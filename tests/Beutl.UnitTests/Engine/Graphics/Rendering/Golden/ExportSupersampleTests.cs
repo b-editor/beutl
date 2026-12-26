@@ -62,13 +62,18 @@ public class ExportSupersampleTests
             double ssim11 = ImageMetrics.Ssim(oneToOne, truth);
             double maeSS = ImageMetrics.MeanAbsoluteError(delivered, truth);
             double mae11 = ImageMetrics.MeanAbsoluteError(oneToOne, truth);
-            TestContext.WriteLine($"vs truth @ {factor}x: SSIM ss={ssimSS:F4} 1:1={ssim11:F4} | MAE ss={maeSS:F4} 1:1={mae11:F4}");
+            TestContext.WriteLine(
+                $"vs truth @ {factor}x: SSIM ss={ssimSS:F4} 1:1={ssim11:F4} | MAE ss={maeSS:F4} 1:1={mae11:F4}"
+            );
 
             // Supersampled output must be strictly closer to ground truth than 1:1.
             Assert.That(maeSS, Is.LessThan(mae11), "supersampled MAE-to-truth not strictly < 1:1");
             // ...and structurally no worse (within the pinned margin).
-            Assert.That(ssimSS, Is.GreaterThanOrEqualTo(ssim11 - GoldenThresholds.SupersampleSsimMargin),
-                "supersampled SSIM-to-truth fell below 1:1 beyond the allowed margin");
+            Assert.That(
+                ssimSS,
+                Is.GreaterThanOrEqualTo(ssim11 - GoldenThresholds.SupersampleSsimMargin),
+                "supersampled SSIM-to-truth fell below 1:1 beyond the allowed margin"
+            );
         });
     }
 }

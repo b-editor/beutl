@@ -8,6 +8,7 @@ internal sealed class MetalContext : IDisposable
     private readonly IntPtr _metalDevice;
     private readonly IntPtr _commandQueue;
     private readonly GRContext _grContext;
+
     // Retained hand-off command buffers that may still be running; see WaitForHandOffs.
     private readonly List<IntPtr> _handOffCommandBuffers = [];
     private bool _disposed;
@@ -47,7 +48,7 @@ internal sealed class MetalContext : IDisposable
                 var backendContext = new GRMtlBackendContext
                 {
                     DeviceHandle = _metalDevice,
-                    QueueHandle = _commandQueue
+                    QueueHandle = _commandQueue,
                 };
 
                 _grContext = GRContext.CreateMetal(backendContext);

@@ -48,10 +48,16 @@ public class FFmpegReaderProxySuspendContractTests
     [Test]
     public void SuspendedDeinterlacingReaderReopensWithTheSameFieldOutput()
     {
-        var deinterlace = new VideoDeinterlaceOptions(DeinterlaceMode.Auto, DeinterlaceFieldOrder.Auto,
-            DeinterlaceMethod.Yadif, DeinterlaceFrameRateMode.Field);
-        using var reader = OpenFixture(Path.Combine(AppContext.BaseDirectory, "Fixtures", "deinterlace-bff.mp4"),
-            deinterlace: deinterlace);
+        var deinterlace = new VideoDeinterlaceOptions(
+            DeinterlaceMode.Auto,
+            DeinterlaceFieldOrder.Auto,
+            DeinterlaceMethod.Yadif,
+            DeinterlaceFrameRateMode.Field
+        );
+        using var reader = OpenFixture(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "deinterlace-bff.mp4"),
+            deinterlace: deinterlace
+        );
         var original = reader.VideoInfo;
         int last = checked((int)original.NumFrames - 1);
         byte[] firstField = ReadFramePixels(reader, last - 1);
@@ -100,7 +106,11 @@ public class FFmpegReaderProxySuspendContractTests
             });
 
             File.Move(movedPath, path);
-            Assert.That(ReadFramePixels(reader, 0), Is.EqualTo(before), "the reader must recover once the file is back");
+            Assert.That(
+                ReadFramePixels(reader, 0),
+                Is.EqualTo(before),
+                "the reader must recover once the file is back"
+            );
         }
         finally
         {
@@ -148,7 +158,10 @@ public class FFmpegReaderProxySuspendContractTests
             Assert.That(editorReader.ReaderId, Is.EqualTo(editorReaderId), "the editor reader must not reopen");
             Assert.That(FFmpegWorkerProcess.DecodingInstance.WorkerPid, Is.EqualTo(editorPid));
             Assert.That(after, Is.EqualTo(before), "the background reader must reopen on a new background worker");
-            Assert.That(FFmpegWorkerProcess.BackgroundDecodingInstance.WorkerPid, Is.Not.EqualTo(exitedPid).And.Not.EqualTo(editorPid));
+            Assert.That(
+                FFmpegWorkerProcess.BackgroundDecodingInstance.WorkerPid,
+                Is.Not.EqualTo(exitedPid).And.Not.EqualTo(editorPid)
+            );
         });
     }
 
@@ -161,8 +174,8 @@ public class FFmpegReaderProxySuspendContractTests
 
     // The worker forgets the reader ID before it finishes disposing the reader, and FFmpeg opens files
     // without delete sharing, so a move or delete right after the close can still hit the open handle.
-    private static void MoveWhenReleased(string source, string destination)
-        => RetryWhileLocked(() => File.Move(source, destination));
+    private static void MoveWhenReleased(string source, string destination) =>
+        RetryWhileLocked(() => File.Move(source, destination));
 
     private static void DeleteWhenReleased(string path)
     {
@@ -193,11 +206,17 @@ public class FFmpegReaderProxySuspendContractTests
         }
     }
 
-    private static FFmpegReaderProxy OpenFixture(string? path = null, bool background = false, VideoDeinterlaceOptions deinterlace = default)
+    private static FFmpegReaderProxy OpenFixture(
+        string? path = null,
+        bool background = false,
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         var decoderInfo = new FFmpegDecoderInfo(new FFmpegDecodingSettings());
         MediaReader? reader = decoderInfo.Open(
-            path ?? FixturePath, new MediaOptions(MediaMode.Video) { IsBackground = background, Deinterlace = deinterlace });
+            path ?? FixturePath,
+            new MediaOptions(MediaMode.Video) { IsBackground = background, Deinterlace = deinterlace }
+        );
         Assert.That(reader, Is.TypeOf<FFmpegReaderProxy>());
         return (FFmpegReaderProxy)reader!;
     }
@@ -221,8 +240,15 @@ public class FFmpegReaderProxySuspendContractTests
         {
             try
             {
-                connection.RequestAsync<ReadVideoRequest, ReadVideoResponse>(
-                    MessageType.ReadVideo, MessageType.ReadVideoResult, request).AsTask().GetAwaiter().GetResult();
+                connection
+                    .RequestAsync<ReadVideoRequest, ReadVideoResponse>(
+                        MessageType.ReadVideo,
+                        MessageType.ReadVideoResult,
+                        request
+                    )
+                    .AsTask()
+                    .GetAwaiter()
+                    .GetResult();
             }
             catch (FFmpegWorkerException ex) when (ex.Message.Contains("Unknown reader ID"))
             {

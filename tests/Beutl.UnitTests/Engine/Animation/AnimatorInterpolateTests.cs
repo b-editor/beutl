@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Animation.Animators;
 using Beutl.Graphics;
 using Beutl.Media;
@@ -364,7 +363,8 @@ public class AnimatorInterpolateTests
         var result = animator.Interpolate(
             0.5f,
             new RelativePoint(0f, 0f, RelativeUnit.Relative),
-            new RelativePoint(1f, 1f, RelativeUnit.Relative));
+            new RelativePoint(1f, 1f, RelativeUnit.Relative)
+        );
         Assert.That(result.Unit, Is.EqualTo(RelativeUnit.Relative));
         Assert.That(result.Point.X, Is.EqualTo(0.5f).Within(1e-6));
         Assert.That(result.Point.Y, Is.EqualTo(0.5f).Within(1e-6));
@@ -389,7 +389,8 @@ public class AnimatorInterpolateTests
         var result = animator.Interpolate(
             0.5f,
             new RelativeRect(0, 0, 0, 0, RelativeUnit.Relative),
-            new RelativeRect(1, 1, 1, 1, RelativeUnit.Relative));
+            new RelativeRect(1, 1, 1, 1, RelativeUnit.Relative)
+        );
         Assert.That(result.Unit, Is.EqualTo(RelativeUnit.Relative));
         Assert.That(result.Rect.X, Is.EqualTo(0.5f).Within(1e-6));
         Assert.That(result.Rect.Width, Is.EqualTo(0.5f).Within(1e-6));

@@ -13,8 +13,12 @@ namespace Beutl.Extensions.FFmpeg;
 public sealed class FFmpegWorkerProcess : IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger("FFmpegWorker");
-    private static readonly Lazy<FFmpegWorkerProcess> s_decodingInstance = new(() => new FFmpegWorkerProcess(multiplexed: true));
-    private static readonly Lazy<FFmpegWorkerProcess> s_backgroundDecodingInstance = new(() => new FFmpegWorkerProcess(multiplexed: true));
+    private static readonly Lazy<FFmpegWorkerProcess> s_decodingInstance = new(() =>
+        new FFmpegWorkerProcess(multiplexed: true)
+    );
+    private static readonly Lazy<FFmpegWorkerProcess> s_backgroundDecodingInstance = new(() =>
+        new FFmpegWorkerProcess(multiplexed: true)
+    );
 
     public static FFmpegWorkerProcess DecodingInstance => s_decodingInstance.Value;
 
@@ -38,9 +42,8 @@ public sealed class FFmpegWorkerProcess : IDisposable
     private long _retryStartupAt;
     private volatile HandshakeMessage? _handshake;
 
-    public FFmpegWorkerProcess(bool multiplexed = false) : this(multiplexed, ConfigureWorkerProcess)
-    {
-    }
+    public FFmpegWorkerProcess(bool multiplexed = false)
+        : this(multiplexed, ConfigureWorkerProcess) { }
 
     internal FFmpegWorkerProcess(bool multiplexed, Action<ProcessStartInfo> configureWorkerStart)
     {
@@ -62,8 +65,8 @@ public sealed class FFmpegWorkerProcess : IDisposable
 
     // Runs action while no shared decoding worker uses the libraries, so that they can be replaced. Open readers open their file again
     // on the next worker. An encoder has a worker of its own, which goes on.
-    internal static Task WhileDecodingStoppedAsync(Func<Task> action, CancellationToken ct)
-        => DecodingInstance.WhileStoppedAsync(() => BackgroundDecodingInstance.WhileStoppedAsync(action, ct), ct);
+    internal static Task WhileDecodingStoppedAsync(Func<Task> action, CancellationToken ct) =>
+        DecodingInstance.WhileStoppedAsync(() => BackgroundDecodingInstance.WhileStoppedAsync(action, ct), ct);
 
     // Keeps those who need the worker waiting until action ends.
     internal async Task WhileStoppedAsync(Func<Task> action, CancellationToken ct)
@@ -213,19 +216,24 @@ public sealed class FFmpegWorkerProcess : IDisposable
     }
 
     // The caller holds _lifetimeGate.
-    private bool IsReadyUnderGate()
-        => _isReady && _process is { HasExited: false } && _connection?.IsConnected == true;
+    private bool IsReadyUnderGate() => _isReady && _process is { HasExited: false } && _connection?.IsConnected == true;
 
     private IpcConnection GetStartedConnection()
     {
-        return TryGetReadyConnection() ?? throw new InvalidOperationException(
-            "FFmpeg worker is unavailable after startup notification.", _lastStartupFailure);
+        return TryGetReadyConnection()
+            ?? throw new InvalidOperationException(
+                "FFmpeg worker is unavailable after startup notification.",
+                _lastStartupFailure
+            );
     }
 
     private async Task StartWorkerWithCooldownAsync(CancellationToken ct)
     {
         if (_lastStartupFailure is not null && Environment.TickCount64 < _retryStartupAt)
-            throw new InvalidOperationException("FFmpeg worker startup failed recently; retry after the cooldown.", _lastStartupFailure);
+            throw new InvalidOperationException(
+                "FFmpeg worker startup failed recently; retry after the cooldown.",
+                _lastStartupFailure
+            );
         try
         {
             await StartWorkerAsync(ct).ConfigureAwait(false);
@@ -233,8 +241,14 @@ public sealed class FFmpegWorkerProcess : IDisposable
         }
         catch (Exception ex)
         {
-            try { Cleanup(); }
-            catch (Exception cleanup) { s_logger.LogWarning(cleanup, "Failed to clean up an unsuccessful FFmpeg worker start."); }
+            try
+            {
+                Cleanup();
+            }
+            catch (Exception cleanup)
+            {
+                s_logger.LogWarning(cleanup, "Failed to clean up an unsuccessful FFmpeg worker start.");
+            }
             if (_disposed)
                 throw new ObjectDisposedException(nameof(FFmpegWorkerProcess));
             if (ex is not OperationCanceledException and not FFmpegLibrariesNotFoundException)
@@ -263,7 +277,8 @@ public sealed class FFmpegWorkerProcess : IDisposable
         if (FFmpegLibraryState.ShouldSkipStartProbe(Environment.TickCount64))
         {
             throw new FFmpegLibrariesNotFoundException(
-                "FFmpeg libraries are missing; install FFmpeg before starting the worker.");
+                "FFmpeg libraries are missing; install FFmpeg before starting the worker."
+            );
         }
 #endif
     }
@@ -282,7 +297,8 @@ public sealed class FFmpegWorkerProcess : IDisposable
             PipeDirection.InOut,
             1,
             PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
         Process? process = null;
         FFmpegWorkerLogPump logPump;
 
@@ -313,7 +329,10 @@ public sealed class FFmpegWorkerProcess : IDisposable
         {
             if (process != null)
             {
-                try { process.Kill(); }
+                try
+                {
+                    process.Kill();
+                }
                 catch (InvalidOperationException) { }
             }
             pipeServer.Dispose();
@@ -380,7 +399,11 @@ public sealed class FFmpegWorkerProcess : IDisposable
     }
 
     private static async Task WaitForWorkerConnectionAsync(
-        NamedPipeServerStream pipeServer, Process process, FFmpegWorkerLogPump logPump, CancellationToken ct)
+        NamedPipeServerStream pipeServer,
+        Process process,
+        FFmpegWorkerLogPump logPump,
+        CancellationToken ct
+    )
     {
         // パイプ接続待機 + Worker早期終了検出
         using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -414,10 +437,13 @@ public sealed class FFmpegWorkerProcess : IDisposable
                 FFmpegLibraryState.ArmReprobeCooldown();
 #endif
                 throw new FFmpegLibrariesNotFoundException(
-                    $"FFmpeg worker exited because the FFmpeg libraries could not be {(code == 2 ? "found" : "loaded")}." + details);
+                    $"FFmpeg worker exited because the FFmpeg libraries could not be {(code == 2 ? "found" : "loaded")}."
+                        + details
+                );
             }
             throw new InvalidOperationException(
-                $"FFmpeg worker exited unexpectedly with code {code} before establishing connection." + details);
+                $"FFmpeg worker exited unexpectedly with code {code} before establishing connection." + details
+            );
         }
 
         // 接続が先に成立。例外があれば伝播させる
@@ -429,10 +455,14 @@ public sealed class FFmpegWorkerProcess : IDisposable
     private static void ObserveFault(Task task)
     {
         _ = task.ContinueWith(
-            static t => { _ = t.Exception; },
+            static t =>
+            {
+                _ = t.Exception;
+            },
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
     }
 
     private static IpcConnection CreateConnection(NamedPipeServerStream pipeServer)
@@ -446,8 +476,8 @@ public sealed class FFmpegWorkerProcess : IDisposable
             // 共有メモリは参照カウントで管理されるため通常は呼ばれない。
             // 将来 CancellationToken 対応リードを追加した際のリグレッション検知として
             // 観測のみログに残す (実際のバッファ解放は消費側の責務とする)。
-            DroppedResponseHandler = msg => s_logger.LogWarning(
-                "Dropped IPC response Id={Id} Type={Type}; no awaiter present.", msg.Id, msg.Type)
+            DroppedResponseHandler = msg =>
+                s_logger.LogWarning("Dropped IPC response Id={Id} Type={Type}; no awaiter present.", msg.Id, msg.Type),
         };
     }
 
@@ -459,7 +489,8 @@ public sealed class FFmpegWorkerProcess : IDisposable
         var handshakePayload = handshake.GetPayload<HandshakeMessage>();
         if (handshakePayload != null && handshakePayload.ProtocolVersion != ProtocolConstants.CurrentVersion)
             throw new InvalidOperationException(
-                $"Protocol version mismatch: host={ProtocolConstants.CurrentVersion}, worker={handshakePayload.ProtocolVersion}");
+                $"Protocol version mismatch: host={ProtocolConstants.CurrentVersion}, worker={handshakePayload.ProtocolVersion}"
+            );
 
         return handshakePayload;
     }
@@ -477,7 +508,11 @@ public sealed class FFmpegWorkerProcess : IDisposable
             ?? (OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 
         WorkerCommand command = ResolveWorkerCommand(
-            AppContext.BaseDirectory, OperatingSystem.IsWindows(), dotnetHost, File.Exists);
+            AppContext.BaseDirectory,
+            OperatingSystem.IsWindows(),
+            dotnetHost,
+            File.Exists
+        );
 
         startInfo.FileName = command.FileName;
         if (command.DllArgument is { } dll)
@@ -497,7 +532,11 @@ public sealed class FFmpegWorkerProcess : IDisposable
     /// over DLL mode; when no apphost exists, launches the DLL via the dotnet host.
     /// </summary>
     internal static WorkerCommand ResolveWorkerCommand(
-        string baseDirectory, bool isWindows, string dotnetHost, Func<string, bool> fileExists)
+        string baseDirectory,
+        bool isWindows,
+        string dotnetHost,
+        Func<string, bool> fileExists
+    )
     {
         (string exeSuffix, string subDirStem, string flatStem) = GetWorkerStems(baseDirectory, isWindows);
         foreach (string stem in new[] { subDirStem, flatStem })
@@ -513,8 +552,9 @@ public sealed class FFmpegWorkerProcess : IDisposable
 
         throw new FileNotFoundException(
             "No complete FFmpeg worker deployment was found in FFmpegWorker/ or the application directory. "
-            + "Each layout requires Beutl.FFmpegWorker.dll, Beutl.FFmpegWorker.runtimeconfig.json, "
-            + "and Beutl.FFmpegWorker.deps.json.");
+                + "Each layout requires Beutl.FFmpegWorker.dll, Beutl.FFmpegWorker.runtimeconfig.json, "
+                + "and Beutl.FFmpegWorker.deps.json."
+        );
     }
 
     /// <summary>Reports whether a launchable Beutl.FFmpegWorker is present under
@@ -522,17 +562,16 @@ public sealed class FFmpegWorkerProcess : IDisposable
     public static bool IsWorkerAvailable(string baseDirectory)
     {
         (_, string subDirStem, string flatStem) = GetWorkerStems(baseDirectory, OperatingSystem.IsWindows());
-        return IsWorkerDeploymentComplete(subDirStem, File.Exists)
-            || IsWorkerDeploymentComplete(flatStem, File.Exists);
+        return IsWorkerDeploymentComplete(subDirStem, File.Exists) || IsWorkerDeploymentComplete(flatStem, File.Exists);
     }
 
-    private static bool IsWorkerDeploymentComplete(string stem, Func<string, bool> fileExists)
-        => fileExists(stem + ".dll")
-            && fileExists(stem + ".runtimeconfig.json")
-            && fileExists(stem + ".deps.json");
+    private static bool IsWorkerDeploymentComplete(string stem, Func<string, bool> fileExists) =>
+        fileExists(stem + ".dll") && fileExists(stem + ".runtimeconfig.json") && fileExists(stem + ".deps.json");
 
     private static (string ExeSuffix, string SubDirStem, string FlatStem) GetWorkerStems(
-        string baseDirectory, bool isWindows)
+        string baseDirectory,
+        bool isWindows
+    )
     {
         string exeSuffix = isWindows ? ".exe" : "";
         string subDirStem = Path.Combine(baseDirectory, "FFmpegWorker", "Beutl.FFmpegWorker");
@@ -586,8 +625,7 @@ public sealed class FFmpegWorkerProcess : IDisposable
     {
         try
         {
-            connection.SendAsync(IpcMessage.CreateSimple(0, MessageType.Shutdown))
-                .AsTask().Wait(3000);
+            connection.SendAsync(IpcMessage.CreateSimple(0, MessageType.Shutdown)).AsTask().Wait(3000);
         }
         catch (Exception ex)
         {
@@ -610,7 +648,10 @@ public sealed class FFmpegWorkerProcess : IDisposable
                 {
                     process.Kill();
                     if (!process.WaitForExit(s_killedExitTimeout))
-                        s_logger.LogWarning("FFmpeg worker did not exit within {Timeout} of being killed", s_killedExitTimeout);
+                        s_logger.LogWarning(
+                            "FFmpeg worker did not exit within {Timeout} of being killed",
+                            s_killedExitTimeout
+                        );
                 }
                 catch (InvalidOperationException) { }
                 catch (Exception ex)

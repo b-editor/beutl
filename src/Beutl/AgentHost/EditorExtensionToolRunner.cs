@@ -7,10 +7,15 @@ using Beutl.Services;
 namespace Beutl.AgentHost;
 
 // Runs the tools of extensions in the editor: on the UI thread, in the editor of the tab the call belongs to.
-internal sealed class EditorExtensionToolRunner(EditorService editorService, IEditorContextServices services) : IExtensionToolRunner
+internal sealed class EditorExtensionToolRunner(EditorService editorService, IEditorContextServices services)
+    : IExtensionToolRunner
 {
     public async ValueTask<McpToolResult?> InvokeAsync(
-        McpToolExtension extension, string toolName, JsonElement arguments, CancellationToken cancellationToken)
+        McpToolExtension extension,
+        string toolName,
+        JsonElement arguments,
+        CancellationToken cancellationToken
+    )
     {
         AgentTurnHistoryTracker.Turn? turn = AgentTurnHistoryTracker.RequestTurn;
         Task<McpToolResult> invocation = await Dispatcher.UIThread.InvokeAsync(
@@ -24,7 +29,8 @@ internal sealed class EditorExtensionToolRunner(EditorService editorService, IEd
                 return extension.InvokeAsync(call, cancellationToken).AsTask();
             },
             DispatcherPriority.Normal,
-            cancellationToken);
+            cancellationToken
+        );
         return await invocation.ConfigureAwait(false);
     }
 }

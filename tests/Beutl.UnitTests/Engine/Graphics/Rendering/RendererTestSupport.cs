@@ -14,23 +14,30 @@ internal static class RendererTestSupport
         int width,
         int height,
         RenderIntent intent = RenderIntent.Preview,
-        float maxWorkingScale = float.PositiveInfinity)
-        => new(
+        float maxWorkingScale = float.PositiveInfinity
+    ) =>
+        new(
             width,
             height,
             intent,
             renderScale: 1,
             maxWorkingScale: maxWorkingScale,
-            surface: new CpuRenderTarget(width, height));
+            surface: new CpuRenderTarget(width, height)
+        );
 
     /// <summary>A one-second frame of <paramref name="drawables"/> with no eligibility snapshot.</summary>
-    public static CompositionFrame CreateFrame(PixelSize size, params Drawable[] drawables)
-        => new(
-            [.. drawables.Select(static drawable =>
-                (EngineObject.Resource)drawable.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }))],
+    public static CompositionFrame CreateFrame(PixelSize size, params Drawable[] drawables) =>
+        new(
+            [
+                .. drawables.Select(static drawable =>
+                    (EngineObject.Resource)
+                        drawable.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager })
+                ),
+            ],
             new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
             size,
-            null);
+            null
+        );
 
     /// <summary>
     /// Updates a CPU renderer with a frame of <paramref name="drawables"/> on the render thread and returns what
@@ -40,8 +47,8 @@ internal static class RendererTestSupport
     /// The nodes are disposed with the renderer, so the query walks them before it returns and only their
     /// identities can be compared afterwards.
     /// </remarks>
-    public static T QueryFrame<T>(int width, int height, Func<Renderer, T> query, params Drawable[] drawables)
-        => RenderThread.Dispatcher.Invoke(() =>
+    public static T QueryFrame<T>(int width, int height, Func<Renderer, T> query, params Drawable[] drawables) =>
+        RenderThread.Dispatcher.Invoke(() =>
         {
             using Renderer renderer = CreateCpuRenderer(width, height);
             renderer.UpdateFrame(CreateFrame(new PixelSize(width, height), drawables));

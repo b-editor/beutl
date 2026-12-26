@@ -42,13 +42,16 @@ internal sealed class BrowserAgentDownload(string directory)
     internal void Fail(string error)
     {
         IsWaiting = false;
-        if (FilePath == null) Error ??= error;
+        if (FilePath == null)
+            Error ??= error;
         _transfer = null;
     }
 
     internal void Cancel()
     {
-        if (IsRunning) _transfer?.Cancel();
-        else if (IsWaiting) Fail(Strings.WebDownloadCanceled);
+        if (IsRunning)
+            _transfer?.Cancel();
+        else if (IsWaiting)
+            Fail(Strings.WebDownloadCanceled);
     }
 }

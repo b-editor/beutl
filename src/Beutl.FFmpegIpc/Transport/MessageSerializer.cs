@@ -18,7 +18,9 @@ public static class MessageSerializer
     {
         byte[] jsonBuf = JsonSerializer.SerializeToUtf8Bytes(message, IpcJsonContext.Default.Options);
         if (jsonBuf.Length > MaxMessageSize)
-            throw new InvalidOperationException($"Message too large to send: {jsonBuf.Length} bytes (max {MaxMessageSize})");
+            throw new InvalidOperationException(
+                $"Message too large to send: {jsonBuf.Length} bytes (max {MaxMessageSize})"
+            );
         int totalLength = LengthPrefixSize + jsonBuf.Length;
 
         // 長さプレフィックス + JSONを単一バッファに結合して1回のWriteで送信
@@ -41,8 +43,13 @@ public static class MessageSerializer
         byte[] lengthBuf = ArrayPool<byte>.Shared.Rent(LengthPrefixSize);
         try
         {
-            int bytesRead = await stream.ReadAtLeastAsync(
-                lengthBuf.AsMemory(0, LengthPrefixSize), LengthPrefixSize, throwOnEndOfStream: false, ct)
+            int bytesRead = await stream
+                .ReadAtLeastAsync(
+                    lengthBuf.AsMemory(0, LengthPrefixSize),
+                    LengthPrefixSize,
+                    throwOnEndOfStream: false,
+                    ct
+                )
                 .ConfigureAwait(false);
             if (bytesRead < LengthPrefixSize)
                 return null;
@@ -54,13 +61,16 @@ public static class MessageSerializer
             byte[] jsonBuf = ArrayPool<byte>.Shared.Rent(length);
             try
             {
-                bytesRead = await stream.ReadAtLeastAsync(
-                    jsonBuf.AsMemory(0, length), length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+                bytesRead = await stream
+                    .ReadAtLeastAsync(jsonBuf.AsMemory(0, length), length, throwOnEndOfStream: false, ct)
+                    .ConfigureAwait(false);
                 if (bytesRead < length)
                     return null;
 
                 return JsonSerializer.Deserialize<IpcMessage>(
-                    jsonBuf.AsSpan(0, length), IpcJsonContext.Default.Options);
+                    jsonBuf.AsSpan(0, length),
+                    IpcJsonContext.Default.Options
+                );
             }
             finally
             {

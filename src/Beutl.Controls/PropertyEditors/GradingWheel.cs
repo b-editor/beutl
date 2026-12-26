@@ -80,8 +80,10 @@ public partial class GradingWheel : Thumb
         {
             double normalizedPos = (i - TickCount / 2) * TickSpacing + TickOffset;
 
-            while (normalizedPos > 0.5) normalizedPos -= 1.0;
-            while (normalizedPos < -0.5) normalizedPos += 1.0;
+            while (normalizedPos > 0.5)
+                normalizedPos -= 1.0;
+            while (normalizedPos < -0.5)
+                normalizedPos += 1.0;
 
             double x = centerX + normalizedPos * bounds.Width;
 

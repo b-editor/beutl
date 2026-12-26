@@ -34,7 +34,12 @@ public sealed class CloudStorageTests
         await using var scope = new StorageScope(signInAs: null);
         var vm = scope.ViewModel;
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -44,7 +49,10 @@ public sealed class CloudStorageTests
             Assert.That(view.FindControl<Button>("AccountSettingsButton")!.IsEffectivelyVisible, Is.True);
             Assert.That(((System.Windows.Input.ICommand)vm.Refresh).CanExecute(null), Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -62,7 +70,10 @@ public sealed class CloudStorageTests
             await scope.LoadFirstAsync(Response());
             Assert.That(scope.ViewModel.UsageText.Value, Does.EndWith(expected));
         }
-        finally { CultureInfo.CurrentUICulture = originalCulture; }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
     }
 
     [AvaloniaTest]
@@ -80,7 +91,12 @@ public sealed class CloudStorageTests
         Assert.That(vm.UsageText.Value, Does.Contain("5 GiB"));
 
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 320, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 320,
+            Height = 520,
+        };
         try
         {
             window.Show();
@@ -89,14 +105,20 @@ public sealed class CloudStorageTests
             list.SelectedIndex = 0;
             list.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
             await WaitFor(() => scope.Handler.Requests.Count == 2);
-            Assert.That(Uri.UnescapeDataString(scope.Handler.Requests[1].Uri.Query), Does.Contain("parentId=folder & 日本"));
+            Assert.That(
+                Uri.UnescapeDataString(scope.Handler.Requests[1].Uri.Query),
+                Does.Contain("parentId=folder & 日本")
+            );
             scope.Handler.Requests[1].Complete(Response(folder: "folder & 日本"));
             await WaitFor(() => !vm.IsLoading.Value);
             Assert.That(vm.Breadcrumbs.Last().FolderId, Is.EqualTo("folder & 日本"));
             Assert.That(vm.Breadcrumbs.Last().Name, Is.EqualTo("素材"));
             Assert.That(vm.Items.Count, Is.EqualTo(1));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -108,7 +130,10 @@ public sealed class CloudStorageTests
 
         var navigation = vm.OpenFolderAsync(vm.Items[0]);
         await WaitFor(() => scope.Handler.Requests.Count == 2);
-        Assert.That(Uri.UnescapeDataString(scope.Handler.Requests[1].Uri.Query), Does.Contain("parentId=folder & 日本"));
+        Assert.That(
+            Uri.UnescapeDataString(scope.Handler.Requests[1].Uri.Query),
+            Does.Contain("parentId=folder & 日本")
+        );
         scope.Handler.Requests[1].Complete(Response(folder: "folder & 日本", pageCount: 2));
         await navigation;
         await WaitFor(() => !vm.IsLoading.Value);
@@ -117,7 +142,10 @@ public sealed class CloudStorageTests
         var append = vm.LoadMoreAsync();
         await WaitFor(() => scope.Handler.Requests.Count == 3);
         Assert.That(scope.Handler.Requests[2].Uri.Query, Does.Contain("cursor=cursor-2"));
-        Assert.That(Uri.UnescapeDataString(scope.Handler.Requests[2].Uri.Query), Does.Contain("parentId=folder & 日本"));
+        Assert.That(
+            Uri.UnescapeDataString(scope.Handler.Requests[2].Uri.Query),
+            Does.Contain("parentId=folder & 日本")
+        );
         scope.Handler.Requests[2].Complete(Response(folder: "folder & 日本", page: 2, pageCount: 2, fileId: "second"));
         await append;
         await WaitFor(() => !vm.IsLoading.Value);
@@ -204,8 +232,12 @@ public sealed class CloudStorageTests
         await WaitFor(() => scope.Handler.Requests.Count == 1);
         scope.Handler.Requests[0].Complete("{}", status);
         await WaitFor(() => !vm.IsLoading.Value);
-        Assert.That(vm.Error.Value, Is.EqualTo(status == HttpStatusCode.NotFound
-            ? Strings.CloudStorageUnavailable : Strings.CloudStorageLoadFailed));
+        Assert.That(
+            vm.Error.Value,
+            Is.EqualTo(
+                status == HttpStatusCode.NotFound ? Strings.CloudStorageUnavailable : Strings.CloudStorageLoadFailed
+            )
+        );
         Assert.That(vm.IsEmpty.Value, Is.False);
         vm.Refresh.Execute();
         await WaitFor(() => scope.Handler.Requests.Count == 2);
@@ -247,14 +279,18 @@ public sealed class CloudStorageTests
                 Assert.That(position.Y + control.Bounds.Height, Is.LessThanOrEqualTo(520), name);
             }
             Assert.That(view.FindControl<ListBox>("StorageItems")!.Bounds.Height, Is.GreaterThan(120));
-            var label = view.GetVisualDescendants().OfType<TextBlock>()
+            var label = view.GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Single(x => x.IsEffectivelyVisible && x.Text?.StartsWith("非常に長い") == true);
             Assert.That(label.TextLayout.TextLines, Has.Count.EqualTo(2), "Long tile names must retain both lines.");
             var tile = label.FindAncestorOfType<ListBoxItem>()!;
             var labelPosition = label.TranslatePoint(default, tile)!.Value;
             Assert.That(labelPosition.Y + label.Bounds.Height, Is.LessThanOrEqualTo(tile.Bounds.Height));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -271,10 +307,18 @@ public sealed class CloudStorageTests
         Exception? failure = null;
         var thread = new Thread(() =>
         {
-            try { SignIn(clients, id); }
-            catch (Exception ex) { failure = ex; }
+            try
+            {
+                SignIn(clients, id);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
         })
-        { IsBackground = true };
+        {
+            IsBackground = true,
+        };
         thread.Start();
         Assert.That(thread.Join(TimeSpan.FromSeconds(10)), Is.True);
         Assert.That(failure, Is.Null);
@@ -282,67 +326,140 @@ public sealed class CloudStorageTests
 
     internal static void SignIn(BeutlApiApplication clients, string? id)
     {
-        var state = (ReactivePropertySlim<AuthenticatedUser?>)typeof(BeutlApiApplication)
-            .GetField("_authenticatedUser", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(clients)!;
-        state.Value = id == null ? null : new AuthenticatedUser(new Profile(new ProfileResponse
-        {
-            Id = id,
-            Name = id,
-            DisplayName = id,
-            Bio = null,
-            IconId = null,
-            IconUrl = null,
-        }, clients), new AuthResponse
-        {
-            Token = $"token-{id}",
-            RefreshToken = $"refresh-{id}",
-            Expiration = DateTime.UtcNow.AddHours(1),
-        }, clients, DateTime.UtcNow);
+        var state =
+            (ReactivePropertySlim<AuthenticatedUser?>)
+                typeof(BeutlApiApplication)
+                    .GetField("_authenticatedUser", BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .GetValue(clients)!;
+        state.Value =
+            id == null
+                ? null
+                : new AuthenticatedUser(
+                    new Profile(
+                        new ProfileResponse
+                        {
+                            Id = id,
+                            Name = id,
+                            DisplayName = id,
+                            Bio = null,
+                            IconId = null,
+                            IconUrl = null,
+                        },
+                        clients
+                    ),
+                    new AuthResponse
+                    {
+                        Token = $"token-{id}",
+                        RefreshToken = $"refresh-{id}",
+                        Expiration = DateTime.UtcNow.AddHours(1),
+                    },
+                    clients,
+                    DateTime.UtcNow
+                );
     }
 
-    internal static string Response(string name = "video.mp4", string? folder = null, int page = 1, int pageCount = 1, bool empty = false, string fileId = "file", int fileCount = 1, string visibility = "PRIVATE", long fileSize = 5L * 1024 * 1024 * 1024)
-        => JsonSerializer.Serialize(new
-        {
-            entries = (empty || folder != null || page != 1 ? [] : new[]
+    internal static string Response(
+        string name = "video.mp4",
+        string? folder = null,
+        int page = 1,
+        int pageCount = 1,
+        bool empty = false,
+        string fileId = "file",
+        int fileCount = 1,
+        string visibility = "PRIVATE",
+        long fileSize = 5L * 1024 * 1024 * 1024
+    ) =>
+        JsonSerializer.Serialize(
+            new
             {
-                new { id = "folder & 日本", kind = "folder", name = "素材", parentId = (string?)null,
-                    size = 0L, mimeType = "", visibility = "", createdAt = "2026-09-01T00:00:00Z",
-                    actions = new[] { "open", "rename", "move", "delete" } }
-            }).Concat(Enumerable.Range(0, empty ? 0 : fileCount).Select(index => new
-            {
-                id = fileCount == 1 ? fileId : $"{fileId}-{page}-{index}",
-                kind = "file",
-                name = fileCount == 1 ? name : $"{index:D2}-{name}",
+                entries = (
+                    empty || folder != null || page != 1
+                        ? []
+                        : new[]
+                        {
+                            new
+                            {
+                                id = "folder & 日本",
+                                kind = "folder",
+                                name = "素材",
+                                parentId = (string?)null,
+                                size = 0L,
+                                mimeType = "",
+                                visibility = "",
+                                createdAt = "2026-09-01T00:00:00Z",
+                                actions = new[] { "open", "rename", "move", "delete" },
+                            },
+                        }
+                )
+                    .Concat(
+                        Enumerable
+                            .Range(0, empty ? 0 : fileCount)
+                            .Select(index => new
+                            {
+                                id = fileCount == 1 ? fileId : $"{fileId}-{page}-{index}",
+                                kind = "file",
+                                name = fileCount == 1 ? name : $"{index:D2}-{name}",
+                                parentId = folder,
+                                size = fileSize,
+                                mimeType = "video/mp4",
+                                visibility,
+                                createdAt = "2026-09-01T00:00:00Z",
+                                actions = visibility == "DEDICATED" ? new[] { "open", "download", "move", "details" }
+                                : visibility == "PUBLIC"
+                                    ? new[]
+                                    {
+                                        "open",
+                                        "download",
+                                        "copyLink",
+                                        "rename",
+                                        "move",
+                                        "details",
+                                        "setPrivate",
+                                        "delete",
+                                    }
+                                : new[] { "open", "download", "rename", "move", "details", "setPublic", "delete" },
+                            })
+                    )
+                    .ToArray(),
+                path = folder == null
+                    ? []
+                    : new[]
+                    {
+                        new
+                        {
+                            id = folder,
+                            name = "素材",
+                            parentId = (string?)null,
+                        },
+                    },
                 parentId = folder,
-                size = fileSize,
-                mimeType = "video/mp4",
-                visibility,
-                createdAt = "2026-09-01T00:00:00Z",
-                actions = visibility == "DEDICATED" ? new[] { "open", "download", "move", "details" }
-                    : visibility == "PUBLIC" ? new[] { "open", "download", "copyLink", "rename", "move", "details", "setPrivate", "delete" }
-                    : new[] { "open", "download", "rename", "move", "details", "setPublic", "delete" },
-            })).ToArray(),
-            path = folder == null ? [] : new[] { new { id = folder, name = "素材", parentId = (string?)null } },
-            parentId = folder,
-            nextCursor = page < pageCount ? $"cursor-{page + 1}" : null,
-        });
+                nextCursor = page < pageCount ? $"cursor-{page + 1}" : null,
+            }
+        );
 
-    internal static string UsageResponse(string? plan = null) => JsonSerializer.Serialize(new
+    internal static string UsageResponse(string? plan = null) =>
+        JsonSerializer.Serialize(
+            new
+            {
+                plan,
+                quotaBytes = 10L * 1024 * 1024 * 1024,
+                usedBytes = 5L * 1024 * 1024 * 1024,
+                fileCount = 1,
+                fileCountLimit = 10000,
+            }
+        );
+
+    internal static Task WaitFor(Func<bool> predicate) =>
+        HeadlessTestHelpers.WaitUntilAsync(predicate, TimeSpan.FromSeconds(10));
+
+    private static async Task Drain()
     {
-        plan,
-        quotaBytes = 10L * 1024 * 1024 * 1024,
-        usedBytes = 5L * 1024 * 1024 * 1024,
-        fileCount = 1,
-        fileCountLimit = 10000,
-    });
+        await Task.Delay(50);
+        HeadlessTestHelpers.Settle();
+    }
 
-    internal static Task WaitFor(Func<bool> predicate)
-        => HeadlessTestHelpers.WaitUntilAsync(predicate, TimeSpan.FromSeconds(10));
-
-    private static async Task Drain() { await Task.Delay(50); HeadlessTestHelpers.Settle(); }
-
-    internal static IStorageFile FileSource(string name, string content)
-        => FileSource(name, () => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(content))));
+    internal static IStorageFile FileSource(string name, string content) =>
+        FileSource(name, () => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(content))));
 
     internal static IStorageFile FileSource(string name, Func<Task<Stream>> read)
     {
@@ -364,7 +481,8 @@ public sealed class CloudStorageTests
 
     internal static async IAsyncEnumerable<IStorageItem> Children(params IStorageItem[] children)
     {
-        foreach (var child in children) yield return child;
+        foreach (var child in children)
+            yield return child;
         await Task.CompletedTask;
     }
 
@@ -372,15 +490,22 @@ public sealed class CloudStorageTests
     {
         public Uri Uri { get; } = request.RequestUri!;
         public HttpMethod Method { get; } = request.Method;
+
         public Task<string> ReadBodyAsync() => request.Content?.ReadAsStringAsync() ?? Task.FromResult("");
+
         public string Authorization { get; } = request.Headers.Authorization?.ToString() ?? "";
         public CancellationToken Token { get; } = token;
-        public TaskCompletionSource<HttpResponseMessage> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public void Complete(string json, HttpStatusCode status = HttpStatusCode.OK) => Completion.SetResult(new(status)
-        {
-            RequestMessage = request,
-            Content = new StringContent(json, Encoding.UTF8, "application/json"),
-        });
+        public TaskCompletionSource<HttpResponseMessage> Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Complete(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+            Completion.SetResult(
+                new(status)
+                {
+                    RequestMessage = request,
+                    Content = new StringContent(json, Encoding.UTF8, "application/json"),
+                }
+            );
     }
 
     // Deliberately ignores cancellation so stale-response guards are exercised too.
@@ -390,16 +515,22 @@ public sealed class CloudStorageTests
         public string? UsagePlan { get; set; }
         public ConcurrentQueue<string> UsageAuthorizations { get; } = new();
         public IReadOnlyList<Pending> Requests => _requests.ToArray();
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             if (request.RequestUri!.AbsolutePath.EndsWith("/storage/usage", StringComparison.Ordinal))
             {
                 UsageAuthorizations.Enqueue(request.Headers.Authorization?.ToString() ?? "");
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    RequestMessage = request,
-                    Content = new StringContent(UsageResponse(UsagePlan), Encoding.UTF8, "application/json"),
-                });
+                return Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        RequestMessage = request,
+                        Content = new StringContent(UsageResponse(UsagePlan), Encoding.UTF8, "application/json"),
+                    }
+                );
             }
             var pending = new Pending(request, cancellationToken);
             _requests.Enqueue(pending);

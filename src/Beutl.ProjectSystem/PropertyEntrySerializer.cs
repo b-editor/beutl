@@ -8,7 +8,12 @@ namespace Beutl;
 [ExcludeFromCodeCoverage]
 internal static class PropertyEntrySerializer
 {
-    public static void Write(ICoreSerializationContext context, string name, object? value, IKeyFrameAnimation? animation)
+    public static void Write(
+        ICoreSerializationContext context,
+        string name,
+        object? value,
+        IKeyFrameAnimation? animation
+    )
     {
         if (context is CoreSerializer.VisitorContext)
             context.SetValue(name, new Entry(value, animation));
@@ -46,7 +51,8 @@ internal static class PropertyEntrySerializer
         IKeyFrameAnimation? animation = null;
         if (animationNode != null)
         {
-            animation = CoreSerializer.DeserializeFromJsonNode(animationNode, typeof(IKeyFrameAnimation)) as IKeyFrameAnimation;
+            animation =
+                CoreSerializer.DeserializeFromJsonNode(animationNode, typeof(IKeyFrameAnimation)) as IKeyFrameAnimation;
         }
 
         return (value, animation);
@@ -63,8 +69,7 @@ internal static class PropertyEntrySerializer
 
         JsonNode? jsonNode = value != null ? CoreSerializer.SerializeToJsonNode(value) : null;
 
-        if (jsonNode is JsonValue jsonValue
-            && animationNode == null)
+        if (jsonNode is JsonValue jsonValue && animationNode == null)
         {
             return jsonValue;
         }

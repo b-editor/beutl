@@ -43,7 +43,12 @@ public sealed class PickerToggleTests
     [AvaloniaTest]
     public void The_color_button_closes_its_picker_and_drops_the_unconfirmed_color()
     {
-        var editor = new ColorEditor { Header = "Color", Value = Colors.Red, IsLivePreviewEnabled = false };
+        var editor = new ColorEditor
+        {
+            Header = "Color",
+            Value = Colors.Red,
+            IsLivePreviewEnabled = false,
+        };
         var confirmed = new List<EventArgs>();
         editor.ValueConfirmed += (_, e) => confirmed.Add(e);
         Window window = Show(editor);
@@ -76,7 +81,12 @@ public sealed class PickerToggleTests
     [AvaloniaTest]
     public void The_color_button_closes_its_live_picker_and_confirms_the_color()
     {
-        var editor = new ColorEditor { Header = "Color", Value = Colors.Red, IsLivePreviewEnabled = true };
+        var editor = new ColorEditor
+        {
+            Header = "Color",
+            Value = Colors.Red,
+            IsLivePreviewEnabled = true,
+        };
         var confirmed = new List<PropertyEditorValueChangedEventArgs<Color>>();
         editor.ValueConfirmed += (_, e) => confirmed.Add((PropertyEditorValueChangedEventArgs<Color>)e);
         Window window = Show(editor);
@@ -93,7 +103,10 @@ public sealed class PickerToggleTests
             {
                 Assert.That(Open<SimpleColorPickerFlyoutPresenter>(window), Is.Empty);
                 Assert.That(editor.Value, Is.EqualTo(Colors.Blue));
-                Assert.That(confirmed.Select(e => (e.NewValue, e.OldValue)), Is.EqualTo(new[] { (Colors.Blue, Colors.Red) }));
+                Assert.That(
+                    confirmed.Select(e => (e.NewValue, e.OldValue)),
+                    Is.EqualTo(new[] { (Colors.Blue, Colors.Red) })
+                );
             });
         }
         finally
@@ -106,7 +119,12 @@ public sealed class PickerToggleTests
     [AvaloniaTest]
     public void A_live_picker_reports_a_return_to_the_color_the_editor_shows()
     {
-        var editor = new ColorEditor { Header = "Color", Value = Colors.Red, IsLivePreviewEnabled = true };
+        var editor = new ColorEditor
+        {
+            Header = "Color",
+            Value = Colors.Red,
+            IsLivePreviewEnabled = true,
+        };
         var changed = new List<Color>();
         editor.ValueChanged += (_, e) => changed.Add(((PropertyEditorValueChangedEventArgs<Color>)e).NewValue);
         Window window = Show(editor);
@@ -129,7 +147,12 @@ public sealed class PickerToggleTests
     [AvaloniaTest]
     public void The_grading_color_button_closes_its_picker()
     {
-        var editor = new GradingColorEditor { Header = "Lift", Value = new GradingColor(0.1f, 0.2f, 0.3f), IsLivePreviewEnabled = false };
+        var editor = new GradingColorEditor
+        {
+            Header = "Lift",
+            Value = new GradingColor(0.1f, 0.2f, 0.3f),
+            IsLivePreviewEnabled = false,
+        };
         Window window = Show(editor);
         try
         {
@@ -147,9 +170,15 @@ public sealed class PickerToggleTests
         var shape = new RectShape { Fill = { Value = new SolidColorBrush(Beutl.Media.Colors.White) } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
-        var editor = new BrushEditor { DataContext = viewModel, Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
+        var editor = new BrushEditor
+        {
+            DataContext = viewModel,
+            Width = 360,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         Window window = Show(editor);
         try
         {
@@ -165,12 +194,21 @@ public sealed class PickerToggleTests
     [AvaloniaTest]
     public void The_change_drawable_button_closes_its_picker_which_also_closes_with_the_brush_editor()
     {
-        var shape = new RectShape { Fill = { Value = new DrawableBrush { Drawable = { Value = new EllipseShape() } } } };
+        var shape = new RectShape
+        {
+            Fill = { Value = new DrawableBrush { Drawable = { Value = new EllipseShape() } } },
+        };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(WithExtensions(history));
-        var editor = new BrushEditor { DataContext = viewModel, Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
+        var editor = new BrushEditor
+        {
+            DataContext = viewModel,
+            Width = 360,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         Window window = Show(editor);
         try
         {
@@ -201,7 +239,9 @@ public sealed class PickerToggleTests
     [AvaloniaTest]
     public void The_font_button_closes_its_picker_and_restores_the_previewed_font()
     {
-        FontFamily initial = TestShell.FontManager.FontFamilies.OrderBy(family => FontFamilyNames.GetDisplayName(TestShell.FontManager, family)).First();
+        FontFamily initial = TestShell
+            .FontManager.FontFamilies.OrderBy(family => FontFamilyNames.GetDisplayName(TestShell.FontManager, family))
+            .First();
         var editor = new FontFamilyEditor { Header = "Font", Value = initial };
         var previewed = new List<FontFamily>();
         editor.ValueChanged += (_, e) => previewed.Add(((PropertyEditorValueChangedEventArgs<FontFamily>)e).NewValue);
@@ -256,15 +296,21 @@ public sealed class PickerToggleTests
         var shape = new RectShape { FilterEffect = { Value = new FilterEffectGroup() } };
         using var history = new HistoryScope(shape);
         using var viewModel = new FilterEffectEditorViewModel(
-            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
+            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+        );
         viewModel.Accept(WithExtensions(history));
         var editor = new FilterEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
         {
-            EffectEditorHeaderButtons header = editor.GetVisualDescendants().OfType<EffectEditorHeaderButtons>().First();
+            EffectEditorHeaderButtons header = editor
+                .GetVisualDescendants()
+                .OfType<EffectEditorHeaderButtons>()
+                .First();
             AssertToggles<LibraryItemPickerFlyoutPresenter>(
-                window, header.GetVisualDescendants().OfType<Button>().Single(button => button is not ToggleButton));
+                window,
+                header.GetVisualDescendants().OfType<Button>().Single(button => button is not ToggleButton)
+            );
 
             Assert.That(((FilterEffectGroup)shape.FilterEffect.Value!).Children, Is.Empty);
         }
@@ -282,13 +328,17 @@ public sealed class PickerToggleTests
         var shape = new RectShape { FilterEffect = { Value = brightness } };
         using var history = new HistoryScope(shape);
         using var viewModel = new FilterEffectEditorViewModel(
-            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
+            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+        );
         viewModel.Accept(WithExtensions(history));
         var editor = new FilterEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
         {
-            EffectEditorHeaderButtons header = editor.GetVisualDescendants().OfType<EffectEditorHeaderButtons>().First();
+            EffectEditorHeaderButtons header = editor
+                .GetVisualDescendants()
+                .OfType<EffectEditorHeaderButtons>()
+                .First();
             Button add = header.GetVisualDescendants().OfType<Button>().Single(button => button is not ToggleButton);
             AssertToggles<LibraryItemPickerFlyoutPresenter>(window, add);
 
@@ -300,7 +350,10 @@ public sealed class PickerToggleTests
                 Assert.That(group.Children[0], Is.SameAs(brightness));
                 Assert.That(group.Children[1], Is.TypeOf<Blur>());
                 Assert.That(brightness.HierarchicalParent, Is.SameAs(group));
-                Assert.That(((FilterEffectEditorViewModel)viewModel.Group.Value!.Items[1].Context!).IsExpanded.Value, Is.True);
+                Assert.That(
+                    ((FilterEffectEditorViewModel)viewModel.Group.Value!.Items[1].Context!).IsExpanded.Value,
+                    Is.True
+                );
             });
         }
         finally
@@ -314,13 +367,18 @@ public sealed class PickerToggleTests
     {
         var sound = new SourceSound { Effect = { Value = null } };
         using var history = new HistoryScope(sound);
-        using var viewModel = new AudioEffectEditorViewModel(new EnginePropertyAdapter<AudioEffect?>(sound.Effect, sound));
+        using var viewModel = new AudioEffectEditorViewModel(
+            new EnginePropertyAdapter<AudioEffect?>(sound.Effect, sound)
+        );
         viewModel.Accept(WithExtensions(history));
         var editor = new AudioEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
         {
-            EffectEditorHeaderButtons header = editor.GetVisualDescendants().OfType<EffectEditorHeaderButtons>().First();
+            EffectEditorHeaderButtons header = editor
+                .GetVisualDescendants()
+                .OfType<EffectEditorHeaderButtons>()
+                .First();
             Button add = header.GetVisualDescendants().OfType<Button>().Single(button => button is not ToggleButton);
             AssertToggles<LibraryItemPickerFlyoutPresenter>(window, add);
 
@@ -338,15 +396,22 @@ public sealed class PickerToggleTests
     public void The_add_button_of_an_audio_group_closes_its_picker()
     {
         var sound = new SourceSound { Effect = { Value = new AudioEffectGroup() } };
-        using var viewModel = new AudioEffectEditorViewModel(new EnginePropertyAdapter<AudioEffect?>(sound.Effect, sound));
+        using var viewModel = new AudioEffectEditorViewModel(
+            new EnginePropertyAdapter<AudioEffect?>(sound.Effect, sound)
+        );
         viewModel.Accept(new ServiceVisitor((typeof(ExtensionProvider), TestShell.Extensions)));
         var editor = new AudioEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
         {
-            EffectEditorHeaderButtons header = editor.GetVisualDescendants().OfType<EffectEditorHeaderButtons>().First();
+            EffectEditorHeaderButtons header = editor
+                .GetVisualDescendants()
+                .OfType<EffectEditorHeaderButtons>()
+                .First();
             AssertToggles<LibraryItemPickerFlyoutPresenter>(
-                window, header.GetVisualDescendants().OfType<Button>().Single(button => button is not ToggleButton));
+                window,
+                header.GetVisualDescendants().OfType<Button>().Single(button => button is not ToggleButton)
+            );
         }
         finally
         {
@@ -359,13 +424,16 @@ public sealed class PickerToggleTests
     {
         var brush = new DrawableBrush();
         using var viewModel = new CoreObjectEditorViewModel<Drawable>(
-            new SimplePropertyAdapter<Drawable>((SimpleProperty<Drawable>)brush.Drawable!, brush));
+            new SimplePropertyAdapter<Drawable>((SimpleProperty<Drawable>)brush.Drawable!, brush)
+        );
         viewModel.Accept(new ServiceVisitor());
         var editor = new CoreObjectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
         {
-            Button button = editor.GetVisualDescendants().OfType<Button>()
+            Button button = editor
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .First(candidate => candidate is not ToggleButton && candidate.IsEffectivelyVisible);
             AssertToggles<LibraryItemPickerFlyoutPresenter>(window, button);
         }
@@ -381,12 +449,12 @@ public sealed class PickerToggleTests
         AssertReplaceLabel<Drawable>(new RectShape(), Strings.ReplaceObjectMenu);
         AssertReplaceLabel(new RectShape(), Strings.ReplaceObject);
 
-        static void AssertReplaceLabel<T>(T value, string label) where T : CoreObject
+        static void AssertReplaceLabel<T>(T value, string label)
+            where T : CoreObject
         {
             var property = new SimpleProperty<T>(value);
             property.SetAttributes("Value", []);
-            using var viewModel = new CoreObjectEditorViewModel<T>(
-                new SimplePropertyAdapter<T>(property, value));
+            using var viewModel = new CoreObjectEditorViewModel<T>(new SimplePropertyAdapter<T>(property, value));
             viewModel.Accept(new ServiceVisitor());
             var editor = new CoreObjectEditor { DataContext = viewModel };
             Window window = Show(editor);
@@ -412,7 +480,8 @@ public sealed class PickerToggleTests
         var shape = new RectShape { FilterEffect = { Value = new Brightness() } };
         using var history = new HistoryScope(shape);
         using var viewModel = new FilterEffectEditorViewModel(
-            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
+            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+        );
         viewModel.Accept(WithExtensions(history));
         var editor = new FilterEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
@@ -438,24 +507,33 @@ public sealed class PickerToggleTests
     private static Window Show(Control content)
     {
         content.VerticalAlignment = VerticalAlignment.Top;
-        var window = new Window { Content = content, Width = 1000, Height = 900 };
+        var window = new Window
+        {
+            Content = content,
+            Width = 1000,
+            Height = 900,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         return window;
     }
 
-    private static ServiceVisitor WithExtensions(HistoryScope history) => new(
-        (typeof(HistoryManager), history.History),
-        (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-        (typeof(ExtensionProvider), TestShell.Extensions));
+    private static ServiceVisitor WithExtensions(HistoryScope history) =>
+        new(
+            (typeof(HistoryManager), history.History),
+            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+            (typeof(ExtensionProvider), TestShell.Extensions)
+        );
 
-    private static T Part<T>(Control parent, string name) where T : Control
-        => parent.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    private static T Part<T>(Control parent, string name)
+        where T : Control => parent.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
     // The window keeps its popups in its overlay layer, including one opened from a button in another popup.
-    private static T[] Open<T>(Window window) where T : Control => [.. window.GetVisualDescendants().OfType<T>()];
+    private static T[] Open<T>(Window window)
+        where T : Control => [.. window.GetVisualDescendants().OfType<T>()];
 
-    private static T Single<T>(Window window) where T : Control => Open<T>(window).Single();
+    private static T Single<T>(Window window)
+        where T : Control => Open<T>(window).Single();
 
     // Clicks the button with the pointer, after checking that an open picker leaves it uncovered.
     private static void Click(Window window, Control button)
@@ -467,8 +545,8 @@ public sealed class PickerToggleTests
     // Opens the picker with the button and confirms the given type in it, once the picker has loaded its choices.
     private static async Task Pick(Window window, Control button, Type type)
     {
-        bool IsRequested(PinnableLibraryItem item)
-            => item.UserData is SingleTypeLibraryItem single && single.ImplementationType == type;
+        bool IsRequested(PinnableLibraryItem item) =>
+            item.UserData is SingleTypeLibraryItem single && single.ImplementationType == type;
 
         Click(window, button);
         HeadlessTestHelpers.Render(3);
@@ -479,7 +557,8 @@ public sealed class PickerToggleTests
         HeadlessTestHelpers.Settle();
     }
 
-    private static void AssertToggles<TPresenter>(Window window, Control button) where TPresenter : Control
+    private static void AssertToggles<TPresenter>(Window window, Control button)
+        where TPresenter : Control
     {
         string name = TestContext.CurrentContext.Test.MethodName!;
         Click(window, button);

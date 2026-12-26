@@ -195,7 +195,8 @@ public sealed class LutLibraryStoreTests
                 firstStarted.Set();
                 releaseFirst.Wait(TimeSpan.FromSeconds(10));
                 return older;
-            });
+            }
+        );
 
         Task first = viewModel.LoadAsync();
         Assert.That(firstStarted.Wait(TimeSpan.FromSeconds(10)), Is.True, "The first scan did not start.");
@@ -228,7 +229,10 @@ public sealed class LutLibraryStoreTests
             Assert.That(item.DisplayName, Is.EqualTo("broken"));
             Assert.That(item.Description, Is.EqualTo(Strings.LutLibraryInvalidFile));
             Assert.That(item.Thumbnail, Is.Null);
-            Assert.That(item.UserData, Is.EqualTo(new LutLibraryPickerItem(Path.Combine(_library, "broken.cube"), true)));
+            Assert.That(
+                item.UserData,
+                Is.EqualTo(new LutLibraryPickerItem(Path.Combine(_library, "broken.cube"), true))
+            );
         });
     }
 
@@ -323,7 +327,7 @@ public sealed class LutLibraryStoreTests
 
     private sealed class NoThumbnails : ILutThumbnailSource
     {
-        public Task<Avalonia.Media.Imaging.Bitmap?> GetAsync(string path, CancellationToken cancellationToken)
-            => Task.FromResult<Avalonia.Media.Imaging.Bitmap?>(null);
+        public Task<Avalonia.Media.Imaging.Bitmap?> GetAsync(string path, CancellationToken cancellationToken) =>
+            Task.FromResult<Avalonia.Media.Imaging.Bitmap?>(null);
     }
 }

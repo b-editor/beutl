@@ -37,18 +37,22 @@ public sealed partial class SceneCompositor
     // preview to keep up to date.
     private static OuterScene? FindOuter(SceneCompositor? compositor, EngineObject obj, CompositionContext context)
     {
-        if (compositor is null) return null;
+        if (compositor is null)
+            return null;
 
-        Element? element = context.FlowOwner?.FindHierarchicalParent<Element>() ?? obj.FindHierarchicalParent<Element>();
+        Element? element = context.FlowOwner?.FindHierarchicalParent<Element>()
+            ?? obj.FindHierarchicalParent<Element>();
         return element is null ? null : new OuterScene(new(compositor), new(element));
     }
 
     // Two scenes can show each other, but an outer compositor is older than the ones it draws with, so this ends.
     private void NotifyOuter()
     {
-        if (_outer is { } outer
+        if (
+            _outer is { } outer
             && outer.Compositor.TryGetTarget(out SceneCompositor? compositor)
-            && outer.Element.TryGetTarget(out Element? element))
+            && outer.Element.TryGetTarget(out Element? element)
+        )
         {
             compositor.OnNestedSceneEdited(element);
         }
@@ -56,9 +60,11 @@ public sealed partial class SceneCompositor
 
     internal void InvalidateOuterFrameCache()
     {
-        if (_outer is { } outer
+        if (
+            _outer is { } outer
             && outer.Compositor.TryGetTarget(out SceneCompositor? compositor)
-            && outer.Element.TryGetTarget(out Element? element))
+            && outer.Element.TryGetTarget(out Element? element)
+        )
         {
             compositor.InvalidateOuterFrameCache();
             if (compositor.NestedFrameCacheInvalidated is { } handler)
@@ -80,7 +86,7 @@ public sealed partial class SceneCompositor
         // A transition draws the element past its own range.
         return new ElementEditedEventArgs
         {
-            AffectedRange = [range, .. ElementTransitions.GetRegionsNear(Scene, range)]
+            AffectedRange = [range, .. ElementTransitions.GetRegionsNear(Scene, range)],
         };
     }
 }

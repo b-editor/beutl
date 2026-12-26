@@ -10,8 +10,12 @@ public static class ResourceReconciler
     /// <paramref name="owner"/>'s <see cref="EngineObject.Resource.Version"/> when the value changed.
     /// </summary>
     public static void ReconcileValue<TValue>(
-        EngineObject.Resource owner, CompositionContext context, IProperty<TValue> property,
-        ref TValue field, ref bool versionBumped)
+        EngineObject.Resource owner,
+        CompositionContext context,
+        IProperty<TValue> property,
+        ref TValue field,
+        ref bool versionBumped
+    )
     {
         TValue newValue = context.Get(property);
         TValue oldValue = field;
@@ -33,9 +37,14 @@ public static class ResourceReconciler
     /// <see cref="EngineObject.Resource.Version"/> when that changed it.
     /// </summary>
     public static void ReconcileChild<TObject, TResource>(
-        EngineObject.Resource owner, CompositionContext context, IProperty<TObject> property,
-        ref TResource? field, ref bool versionBumped)
-        where TObject : EngineObject? where TResource : EngineObject.Resource
+        EngineObject.Resource owner,
+        CompositionContext context,
+        IProperty<TObject> property,
+        ref TResource? field,
+        ref bool versionBumped
+    )
+        where TObject : EngineObject?
+        where TResource : EngineObject.Resource
     {
         if (context.SampledDrawable is not null)
         {
@@ -49,7 +58,10 @@ public static class ResourceReconciler
         }
         bool changed = false;
         TObject value = context.Get(property);
-        if (context.Conditions.BypassedFilterEffect is not null && property is IExpressionProperty { IsReference: true })
+        if (
+            context.Conditions.BypassedFilterEffect is not null
+            && property is IExpressionProperty { IsReference: true }
+        )
         {
             ReconcileComparisonReference(context, value, ref field, ref changed);
         }
@@ -64,8 +76,13 @@ public static class ResourceReconciler
     }
 
     private static void ReconcileComparisonReference<TObject, TResource>(
-        CompositionContext context, TObject value, ref TResource? field, ref bool changed)
-        where TObject : EngineObject? where TResource : EngineObject.Resource
+        CompositionContext context,
+        TObject value,
+        ref TResource? field,
+        ref bool changed
+    )
+        where TObject : EngineObject?
+        where TResource : EngineObject.Resource
     {
         CompositionConditions original = context.Conditions;
         context.Conditions = original with { BypassedFilterEffect = null };
@@ -85,9 +102,14 @@ public static class ResourceReconciler
     /// <see cref="EngineObject.Resource.Version"/> when that changed any of them.
     /// </summary>
     public static void ReconcileChildren<TItem, TResource>(
-        EngineObject.Resource owner, CompositionContext context, IList<TItem> items,
-        ref List<TResource> field, ref bool versionBumped)
-        where TItem : EngineObject where TResource : EngineObject.Resource
+        EngineObject.Resource owner,
+        CompositionContext context,
+        IList<TItem> items,
+        ref List<TResource> field,
+        ref bool versionBumped
+    )
+        where TItem : EngineObject
+        where TResource : EngineObject.Resource
     {
         bool changed = false;
         ReconcileList(context, items, 0, field, ref changed);
@@ -98,10 +120,15 @@ public static class ResourceReconciler
     }
 
     public static void ReconcileListFromFlow<TItem, TResource>(
-        CompositionContext context, IListProperty<TItem> property,
-        IList<TResource> consumed, List<TResource> field,
-        IList<int> versions, ref bool changed)
-        where TItem : EngineObject where TResource : EngineObject.Resource
+        CompositionContext context,
+        IListProperty<TItem> property,
+        IList<TResource> consumed,
+        List<TResource> field,
+        IList<int> versions,
+        ref bool changed
+    )
+        where TItem : EngineObject
+        where TResource : EngineObject.Resource
     {
         // consumedを先頭から追加していき、後ろにpropertyの残りを追加する
         if (consumed.Count != versions.Count)
@@ -143,17 +170,27 @@ public static class ResourceReconciler
     }
 
     public static void ReconcileListFromProperty<TItem, TResource>(
-        CompositionContext context, IListProperty<TItem> prop,
-        int offsetIndex, IList<TResource> field, ref bool changed)
-        where TItem : EngineObject where TResource : EngineObject.Resource
+        CompositionContext context,
+        IListProperty<TItem> prop,
+        int offsetIndex,
+        IList<TResource> field,
+        ref bool changed
+    )
+        where TItem : EngineObject
+        where TResource : EngineObject.Resource
     {
         ReconcileList(context, prop, offsetIndex, field, ref changed);
     }
 
     private static void ReconcileList<TItem, TResource>(
-        CompositionContext context, IList<TItem> items,
-        int offsetIndex, IList<TResource> field, ref bool changed)
-        where TItem : EngineObject where TResource : EngineObject.Resource
+        CompositionContext context,
+        IList<TItem> items,
+        int offsetIndex,
+        IList<TResource> field,
+        ref bool changed
+    )
+        where TItem : EngineObject
+        where TResource : EngineObject.Resource
     {
         for (int i = 0; i < items.Count; i++)
         {
@@ -197,9 +234,13 @@ public static class ResourceReconciler
     }
 
     public static void ReconcileResource<TObject, TResource>(
-        CompositionContext context, TObject value,
-        ref TResource? field, ref bool changed)
-        where TObject : EngineObject? where TResource : EngineObject.Resource
+        CompositionContext context,
+        TObject value,
+        ref TResource? field,
+        ref bool changed
+    )
+        where TObject : EngineObject?
+        where TResource : EngineObject.Resource
     {
         if (value is null)
         {
@@ -235,7 +276,11 @@ public static class ResourceReconciler
     }
 
     // Reconciles a resource against the object it was built from and reports whether that moved its Version.
-    internal static bool ReconcileInPlace(EngineObject.Resource resource, EngineObject original, CompositionContext context)
+    internal static bool ReconcileInPlace(
+        EngineObject.Resource resource,
+        EngineObject original,
+        CompositionContext context
+    )
     {
         int oldVersion = resource.Version;
         bool versionBumped = false;
@@ -244,9 +289,15 @@ public static class ResourceReconciler
     }
 
     internal static bool ReconcileChildrenFromFlow<TItem, TResource>(
-        CompositionContext context, IListProperty<TItem> property,
-        List<TResource> field, IList<int> versions, EngineObject? owner = null, FlowInputState? inputs = null)
-        where TItem : EngineObject where TResource : EngineObject.Resource
+        CompositionContext context,
+        IListProperty<TItem> property,
+        List<TResource> field,
+        IList<int> versions,
+        EngineObject? owner = null,
+        FlowInputState? inputs = null
+    )
+        where TItem : EngineObject
+        where TResource : EngineObject.Resource
     {
         using var consumed = new PooledList<TResource>();
         if (inputs != null && owner != null)

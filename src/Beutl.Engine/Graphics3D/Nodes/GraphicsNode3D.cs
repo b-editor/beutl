@@ -27,26 +27,37 @@ public abstract class GraphicsNode3D : RenderNode3D
     /// </summary>
     public IFramebuffer3D? Framebuffer { get; protected set; }
 
-    private protected ITexture2D CreateAttachment(int width, int height, TextureFormat format, int sampleCount)
-        => sampleCount > 1
+    private protected ITexture2D CreateAttachment(int width, int height, TextureFormat format, int sampleCount) =>
+        sampleCount > 1
             ? Context.CreateTexture2D(width, height, format, sampleCount)
             : Context.CreateTexture2D(width, height, format);
 
     private protected IRenderPass3D CreateAttachmentPass(
-        IReadOnlyList<TextureFormat> colorFormats, TextureFormat? depthFormat, int sampleCount,
-        AttachmentLoadOp colorLoadOp = AttachmentLoadOp.Clear, AttachmentLoadOp depthLoadOp = AttachmentLoadOp.Clear)
-        => sampleCount > 1
+        IReadOnlyList<TextureFormat> colorFormats,
+        TextureFormat? depthFormat,
+        int sampleCount,
+        AttachmentLoadOp colorLoadOp = AttachmentLoadOp.Clear,
+        AttachmentLoadOp depthLoadOp = AttachmentLoadOp.Clear
+    ) =>
+        sampleCount > 1
             ? Context.CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp, sampleCount)
             : Context.CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp);
 
     // A vertex-input-free pipeline on RenderPass that samples one texture at binding 0, with its descriptor set.
     private protected (IPipeline3D Pipeline, IDescriptorSet Descriptors) CreateSingleTexturePipeline(
-        string vertexShader, string fragmentShader, PipelineOptions options)
-        => CreateTexturePipeline(RenderPass!, vertexShader, fragmentShader, options, textureCount: 1);
+        string vertexShader,
+        string fragmentShader,
+        PipelineOptions options
+    ) => CreateTexturePipeline(RenderPass!, vertexShader, fragmentShader, options, textureCount: 1);
 
     // The same for another render pass and for textures at bindings 0 to textureCount - 1.
     private protected (IPipeline3D Pipeline, IDescriptorSet Descriptors) CreateTexturePipeline(
-        IRenderPass3D renderPass, string vertexShader, string fragmentShader, PipelineOptions options, uint textureCount)
+        IRenderPass3D renderPass,
+        string vertexShader,
+        string fragmentShader,
+        PipelineOptions options,
+        uint textureCount
+    )
     {
         var vertexSpirv = ShaderCompiler.CompileToSpirv(vertexShader, ShaderStage.Vertex);
         var fragmentSpirv = ShaderCompiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment);
@@ -61,12 +72,10 @@ public abstract class GraphicsNode3D : RenderNode3D
             fragmentSpirv,
             descriptorBindings,
             VertexInputDescription.Empty,
-            options);
+            options
+        );
 
-        var poolSizes = new DescriptorPoolSize[]
-        {
-            new(DescriptorType.CombinedImageSampler, textureCount)
-        };
+        var poolSizes = new DescriptorPoolSize[] { new(DescriptorType.CombinedImageSampler, textureCount) };
 
         try
         {

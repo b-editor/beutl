@@ -11,12 +11,15 @@ public partial class ProjectService
     private readonly SemaphoreSlim _transitionGate = new(1, 1);
     private readonly object _openAttemptSync = new();
     private readonly object _transitionSync = new();
+
     // The open requests that have not completed, oldest first. Each belongs to its own project file.
     private readonly List<ProjectOpenAttempt> _pendingOpenAttempts = [];
     private long _openAttemptSequence;
+
     // The sequence of the newest open request that activated its session. It outlives the request, so an older
     // request that reaches its transition later does not take the activation back.
     private long _lastActivatedOpenSequence;
+
     // A project an older request loaded without activating, because a newer request was under way. It becomes
     // active if that newer request fails.
     private (ProjectSession Session, long Sequence)? _deferredActivation;
@@ -37,8 +40,8 @@ public partial class ProjectService
         }
     }
 
-    internal bool IsTransitionAffecting(Project? project)
-        => CurrentTransition is { } transition && transition.Affects(project);
+    internal bool IsTransitionAffecting(Project? project) =>
+        CurrentTransition is { } transition && transition.Affects(project);
 
     // Lets a transition already under way finish before the open looks for its project file, which that
     // transition may still be replacing.
@@ -58,25 +61,21 @@ public partial class ProjectService
 
     internal ValueTask<ProjectTransitionScope> BeginVersionControlTransitionAsync(
         object owner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(owner);
-        return BeginTransitionAsync(
-            ProjectTransitionPurpose.VersionControlMutation,
-            owner,
-            cancellationToken);
+        return BeginTransitionAsync(ProjectTransitionPurpose.VersionControlMutation, owner, cancellationToken);
     }
 
     // Runs a rename that may close and reopen a loaded project inside a single transition.
     internal ValueTask<ProjectTransitionScope> BeginRenameTransitionAsync(
         object owner,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(owner);
-        return BeginTransitionAsync(
-            ProjectTransitionPurpose.Normal,
-            owner,
-            cancellationToken);
+        return BeginTransitionAsync(ProjectTransitionPurpose.Normal, owner, cancellationToken);
     }
 
     // Runs a change to project files on disk that no open, close or create may interleave with:
@@ -89,9 +88,7 @@ public partial class ProjectService
         var owner = new ProjectFileChange();
         CancelYieldableTransitionExcept(owner);
         await _transitionGate.WaitAsync(token);
-        await using ProjectTransitionScope transition = EnterTransition(
-            ProjectTransitionPurpose.Normal,
-            owner);
+        await using ProjectTransitionScope transition = EnterTransition(ProjectTransitionPurpose.Normal, owner);
         await action();
     }
 
@@ -100,11 +97,14 @@ public partial class ProjectService
     internal Task RunExclusiveOfOpeningsAsync(Func<Task> action, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(action);
-        return RunExclusiveOfTransitionsAsync(async () =>
-        {
-            using IDisposable hold = await Sessions.Ledger.HoldOpeningsAsync(Sessions, token);
-            await action();
-        }, token);
+        return RunExclusiveOfTransitionsAsync(
+            async () =>
+            {
+                using IDisposable hold = await Sessions.Ledger.HoldOpeningsAsync(Sessions, token);
+                await action();
+            },
+            token
+        );
     }
 
     // Takes the transition that opens the project of reservation, once no other window is changing files the project
@@ -112,17 +112,22 @@ public partial class ProjectService
     // meanwhile. Another window can start again before the transition is held, and the wait then starts over.
     private async Task<ProjectTransitionScope> BeginOpeningTransitionAsync(
         ProjectOpenAttempt attempt,
-        ProjectFileReservation reservation)
+        ProjectFileReservation reservation
+    )
     {
         while (true)
         {
             // A loaded project becomes active as it is, whatever happens to its files.
             await Sessions.Ledger.WaitForOthersAsync(
-                reservation, readsFiles: Sessions.Find(reservation.File) is null, attempt.CancellationToken);
+                reservation,
+                readsFiles: Sessions.Find(reservation.File) is null,
+                attempt.CancellationToken
+            );
             ProjectTransitionScope transition = await BeginTransitionAsync(
                 ProjectTransitionPurpose.Normal,
                 attempt,
-                attempt.CancellationToken);
+                attempt.CancellationToken
+            );
             if (Sessions.Find(reservation.File) is not null || reservation.TryKeepFiles())
             {
                 if (Sessions.Ledger.TryBeginOpening(Sessions) is { } opening)
@@ -159,7 +164,8 @@ public partial class ProjectService
         CancellationToken cancellationToken,
         bool cancelPendingOpens = true,
         Project? scopedProject = null,
-        long? cancelOpenAttemptsThrough = null)
+        long? cancelOpenAttemptsThrough = null
+    )
     {
         CancelPendingOpenAttemptExcept(owner, cancelPendingOpens, cancelOpenAttemptsThrough);
         CancelYieldableTransitionExcept(owner);
@@ -178,7 +184,8 @@ public partial class ProjectService
     private ProjectTransitionScope EnterTransition(
         ProjectTransitionPurpose purpose,
         object owner,
-        Project? scopedProject = null)
+        Project? scopedProject = null
+    )
     {
         var context = new ProjectTransitionContext(purpose, owner, scopedProject);
         lock (_transitionSync)
@@ -220,8 +227,8 @@ public partial class ProjectService
         }
     }
 
-    private bool HasNewerPendingOpen_NoLock(long sequence)
-        => _pendingOpenAttempts.Any(pending => pending.Sequence > sequence && !pending.IsCancellationRequested);
+    private bool HasNewerPendingOpen_NoLock(long sequence) =>
+        _pendingOpenAttempts.Any(pending => pending.Sequence > sequence && !pending.IsCancellationRequested);
 
     // Records how an open request ended once it applied: its session became active, or it only loaded it.
     private void RecordOpenOutcome(ProjectOpenAttempt attempt, ProjectSession? session)
@@ -234,9 +241,11 @@ public partial class ProjectService
                 if (_deferredActivation is { } deferred && deferred.Sequence < attempt.Sequence)
                     _deferredActivation = null;
             }
-            else if (session is not null
-                     && attempt.Sequence > _lastActivatedOpenSequence
-                     && (_deferredActivation is not { } deferred || deferred.Sequence < attempt.Sequence))
+            else if (
+                session is not null
+                && attempt.Sequence > _lastActivatedOpenSequence
+                && (_deferredActivation is not { } deferred || deferred.Sequence < attempt.Sequence)
+            )
             {
                 _deferredActivation = (session, attempt.Sequence);
             }
@@ -250,9 +259,11 @@ public partial class ProjectService
         (ProjectSession Session, long Sequence) deferred;
         lock (_openAttemptSync)
         {
-            if (_deferredActivation is not { } candidate
+            if (
+                _deferredActivation is not { } candidate
                 || candidate.Sequence <= _lastActivatedOpenSequence
-                || HasNewerPendingOpen_NoLock(candidate.Sequence))
+                || HasNewerPendingOpen_NoLock(candidate.Sequence)
+            )
             {
                 return;
             }
@@ -264,14 +275,17 @@ public partial class ProjectService
             ProjectTransitionPurpose.Normal,
             this,
             CancellationToken.None,
-            cancelPendingOpens: false);
+            cancelPendingOpens: false
+        );
         transition.Context.HoldUntilEnd(await Sessions.Ledger.BeginOpeningAsync(Sessions, CancellationToken.None));
         lock (_openAttemptSync)
         {
             // Decided again under the gate: a request may have taken the activation meanwhile.
-            if (_deferredActivation != deferred
+            if (
+                _deferredActivation != deferred
                 || deferred.Sequence <= _lastActivatedOpenSequence
-                || HasNewerPendingOpen_NoLock(deferred.Sequence))
+                || HasNewerPendingOpen_NoLock(deferred.Sequence)
+            )
             {
                 return;
             }
@@ -300,7 +314,11 @@ public partial class ProjectService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unable to activate a project loaded in the background. Project: {Project}", session.Project.Uri);
+            _logger.LogError(
+                ex,
+                "Unable to activate a project loaded in the background. Project: {Project}",
+                session.Project.Uri
+            );
             await RestorePreviousSessionAsync(previous);
 
             _notifications.ShowInformation(Strings.Project, MessageStrings.FailedToOpenProject);
@@ -320,7 +338,8 @@ public partial class ProjectService
     private void CancelPendingOpenAttemptExcept(
         object? owner,
         bool cancelPendingOpens,
-        long? cancelOpenAttemptsThrough = null)
+        long? cancelOpenAttemptsThrough = null
+    )
     {
         if (owner is ProjectOpenAttempt)
         {
@@ -339,8 +358,10 @@ public partial class ProjectService
             attempts = _pendingOpenAttempts.ToArray();
             // A transition that cancels the open requests also ends the claim of one loaded in the background, as far
             // as it cancels them: one requested after the cutoff keeps its claim.
-            if (_deferredActivation is { } deferred
-                && (cancelOpenAttemptsThrough is null || deferred.Sequence <= cancelOpenAttemptsThrough))
+            if (
+                _deferredActivation is { } deferred
+                && (cancelOpenAttemptsThrough is null || deferred.Sequence <= cancelOpenAttemptsThrough)
+            )
             {
                 _deferredActivation = null;
             }
@@ -348,8 +369,10 @@ public partial class ProjectService
 
         foreach (ProjectOpenAttempt attempt in attempts)
         {
-            if (!ReferenceEquals(attempt, owner)
-                && (cancelOpenAttemptsThrough is null || attempt.Sequence <= cancelOpenAttemptsThrough))
+            if (
+                !ReferenceEquals(attempt, owner)
+                && (cancelOpenAttemptsThrough is null || attempt.Sequence <= cancelOpenAttemptsThrough)
+            )
             {
                 CancelOpenAttempt(attempt);
             }

@@ -13,13 +13,15 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         TypeAnalysis analysis,
         INamedTypeSymbol type,
         INamedTypeSymbol renderNodeType,
-        ImmutableHashSet<ISymbol> readState)
+        ImmutableHashSet<ISymbol> readState
+    )
     {
         // A body declared on Base<T> binds to the original member while a derived type sees the constructed
         // Base<int> member. Both name one declaration, which is the unit this rule reports.
         var unreportedDeclarations = new HashSet<ISymbol>(
             readState.Select(static state => state.OriginalDefinition),
-            SymbolEqualityComparer.Default);
+            SymbolEqualityComparer.Default
+        );
 
         // A source base whose own Process reads a declaration already reports it when that type is analyzed.
         // Leave that diagnostic there instead of repeating it once for every derived node that reads it.
@@ -42,61 +44,59 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
             foreach (ISymbol member in declaring.GetMembers())
             {
                 ISymbol declaration = member.OriginalDefinition;
-                if (!unreportedDeclarations.Contains(declaration)
-                    || GetExternalWrite(declaration) is not { } write)
+                if (!unreportedDeclarations.Contains(declaration) || GetExternalWrite(declaration) is not { } write)
                 {
                     continue;
                 }
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.UnmarkedRenderNodeMutation,
-                    write.Location,
-                    type.Name,
-                    write.Writer,
-                    declaration.Name,
-                    write.Fix));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        DiagnosticDescriptors.UnmarkedRenderNodeMutation,
+                        write.Location,
+                        type.Name,
+                        write.Writer,
+                        declaration.Name,
+                        write.Fix
+                    )
+                );
             }
         }
     }
 
-    private static bool IsDeclaredInCompilation(Compilation compilation, INamedTypeSymbol type)
-        => type.DeclaringSyntaxReferences.Any(
-            reference => compilation.ContainsSyntaxTree(reference.SyntaxTree));
+    private static bool IsDeclaredInCompilation(Compilation compilation, INamedTypeSymbol type) =>
+        type.DeclaringSyntaxReferences.Any(reference => compilation.ContainsSyntaxTree(reference.SyntaxTree));
 
     private readonly record struct ExternalWrite(string Writer, string Fix, Location Location);
 
-    private static ExternalWrite? GetExternalWrite(ISymbol member) => member switch
-    {
-        IPropertySymbol property when IsAutoProperty(property)
-            && property.SetMethod is
-            {
-                IsInitOnly: false,
-                DeclaredAccessibility: not Accessibility.Private,
-            } setter
-            => new ExternalWrite(
-                property.Name + ".set",
-                MarkFromTheSetter,
-                setter.Locations.FirstOrDefault() ?? property.Locations.FirstOrDefault() ?? Location.None),
-
-        IEventSymbol { DeclaredAccessibility: not Accessibility.Private } @event when IsFieldLikeEvent(@event)
-            => new ExternalWrite(
-                @event.Name + ".add",
-                MarkFromTheAccessors,
-                @event.Locations.FirstOrDefault() ?? Location.None),
-
-        IFieldSymbol
+    private static ExternalWrite? GetExternalWrite(ISymbol member) =>
+        member switch
         {
-            IsReadOnly: false,
-            AssociatedSymbol: null,
-            DeclaredAccessibility: not Accessibility.Private,
-        } field
-            => new ExternalWrite(
-                field.Name,
-                NarrowTheField,
-                field.Locations.FirstOrDefault() ?? Location.None),
+            IPropertySymbol property
+                when IsAutoProperty(property)
+                    && property.SetMethod
+                        is { IsInitOnly: false, DeclaredAccessibility: not Accessibility.Private } setter =>
+                new ExternalWrite(
+                    property.Name + ".set",
+                    MarkFromTheSetter,
+                    setter.Locations.FirstOrDefault() ?? property.Locations.FirstOrDefault() ?? Location.None
+                ),
 
-        _ => null,
-    };
+            IEventSymbol { DeclaredAccessibility: not Accessibility.Private } @event when IsFieldLikeEvent(@event) =>
+                new ExternalWrite(
+                    @event.Name + ".add",
+                    MarkFromTheAccessors,
+                    @event.Locations.FirstOrDefault() ?? Location.None
+                ),
+
+            IFieldSymbol
+            {
+                IsReadOnly: false,
+                AssociatedSymbol: null,
+                DeclaredAccessibility: not Accessibility.Private,
+            } field => new ExternalWrite(field.Name, NarrowTheField, field.Locations.FirstOrDefault() ?? Location.None),
+
+            _ => null,
+        };
 
     private const string MarkFromTheSetter =
         "Give the setter a body that assigns the value and calls MarkChanged(), or make it private or "
@@ -114,11 +114,10 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
     {
         foreach (SyntaxReference reference in property.DeclaringSyntaxReferences)
         {
-            if (reference.GetSyntax() is not PropertyDeclarationSyntax
-                {
-                    ExpressionBody: null,
-                    AccessorList: { } accessors,
-                })
+            if (
+                reference.GetSyntax()
+                is not PropertyDeclarationSyntax { ExpressionBody: null, AccessorList: { } accessors }
+            )
             {
                 return false;
             }
@@ -133,6 +132,5 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         return property.DeclaringSyntaxReferences.Length > 0;
     }
 
-    private static bool IsFieldLikeEvent(IEventSymbol @event)
-        => @event.AddMethod is { IsImplicitlyDeclared: true };
+    private static bool IsFieldLikeEvent(IEventSymbol @event) => @event.AddMethod is { IsImplicitlyDeclared: true };
 }

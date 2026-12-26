@@ -25,23 +25,21 @@ internal sealed class RenderRequestCompiler
     public RenderRequestCompiler(
         StructuralPlanCache? structuralPlanCache = null,
         RenderCacheResolutionContext? renderCacheContext = null,
-        IRenderCacheLookup? renderCacheLookup = null)
+        IRenderCacheLookup? renderCacheLookup = null
+    )
     {
         _structuralPlanCache = structuralPlanCache;
         _renderCacheContext = renderCacheContext;
         _renderCacheLookup = renderCacheLookup;
     }
 
-    public RenderNodeMeasurement ResolveMetadata(
-        RenderRequest request,
-        RecordedRenderGraph graph)
+    public RenderNodeMeasurement ResolveMetadata(RenderRequest request, RecordedRenderGraph graph)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(graph);
         try
         {
-            var resolved = new Dictionary<RenderRequest, ResolvedMetadataEntry>(
-                ReferenceEqualityComparer.Instance);
+            var resolved = new Dictionary<RenderRequest, ResolvedMetadataEntry>(ReferenceEqualityComparer.Instance);
             ResolveMetadataFamily(request, graph, resolved);
             if (request.Options.Purpose is RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest)
                 CompleteMetadataFamily(request, graph);
@@ -57,7 +55,8 @@ internal sealed class RenderRequestCompiler
     internal CompiledRenderRequest Compile(
         RenderRequest request,
         RecordedRenderGraph graph,
-        SkslBackendBudget shaderBudget)
+        SkslBackendBudget shaderBudget
+    )
     {
         _ = TryCompileIfMeasurementMatches(
             request,
@@ -65,7 +64,8 @@ internal sealed class RenderRequestCompiler
             shaderBudget,
             static _ => true,
             out _,
-            out CompiledRenderRequest? compiled);
+            out CompiledRenderRequest? compiled
+        );
         return compiled!;
     }
 
@@ -75,7 +75,8 @@ internal sealed class RenderRequestCompiler
         SkslBackendBudget shaderBudget,
         Func<RenderNodeMeasurement, bool> shouldCompile,
         out RenderNodeMeasurement measurement,
-        out CompiledRenderRequest? compiled)
+        out CompiledRenderRequest? compiled
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(graph);
@@ -83,8 +84,7 @@ internal sealed class RenderRequestCompiler
         ArgumentNullException.ThrowIfNull(shouldCompile);
         try
         {
-            var resolved = new Dictionary<RenderRequest, ResolvedMetadataEntry>(
-                ReferenceEqualityComparer.Instance);
+            var resolved = new Dictionary<RenderRequest, ResolvedMetadataEntry>(ReferenceEqualityComparer.Instance);
             ResolveMetadataFamily(request, graph, resolved);
             measurement = resolved[request].Measurement;
             if (!shouldCompile(measurement))
@@ -107,7 +107,8 @@ internal sealed class RenderRequestCompiler
         RenderRequest request,
         RecordedRenderGraph graph,
         IReadOnlyDictionary<RenderRequest, ResolvedMetadataEntry> resolved,
-        SkslBackendBudget shaderBudget)
+        SkslBackendBudget shaderBudget
+    )
     {
         int nextStructuralPlanSlot = 0;
         CompiledRenderRequest compiled = CompileFamily(
@@ -115,7 +116,8 @@ internal sealed class RenderRequestCompiler
             graph,
             resolved,
             shaderBudget,
-            ref nextStructuralPlanSlot);
+            ref nextStructuralPlanSlot
+        );
         _structuralPlanCache?.RetainFamilySlots(nextStructuralPlanSlot);
         return compiled;
     }
@@ -123,7 +125,8 @@ internal sealed class RenderRequestCompiler
     private void ResolveMetadataFamily(
         RenderRequest request,
         RecordedRenderGraph graph,
-        IDictionary<RenderRequest, ResolvedMetadataEntry> resolved)
+        IDictionary<RenderRequest, ResolvedMetadataEntry> resolved
+    )
     {
         foreach (RecordedNestedRenderRequest nested in graph.NestedRequests)
             ResolveMetadataFamily(nested.Request, nested.Graph, resolved);
@@ -131,7 +134,8 @@ internal sealed class RenderRequestCompiler
         if (request.State != RenderRequestState.Recorded)
         {
             throw new InvalidOperationException(
-                "Render-request metadata can be resolved only after recording completes.");
+                "Render-request metadata can be resolved only after recording completes."
+            );
         }
 
         request.TransitionTo(RenderRequestState.TargetDependenciesLowered);
@@ -146,12 +150,13 @@ internal sealed class RenderRequestCompiler
         // Before anything reads a scope's transform: lowering, region analysis and execution all have to see
         // the one matrix an ambient-composed scope resolves to, not the provisional one recording stored.
         AmbientScopeTransformResolver.Resolve(roots);
-        TargetDependencyPlan targetDependencies = TargetDependencyLowerer.Lower(
-            roots,
-            request.Options.TargetDomain);
+        TargetDependencyPlan targetDependencies = TargetDependencyLowerer.Lower(roots, request.Options.TargetDomain);
         ForwardMetadataPassCount++;
-        RegionAnalyzer.MetadataPass pass = new RegionAnalyzer()
-            .ResolveMeasurementPass(request.Options, roots, targetDependencies);
+        RegionAnalyzer.MetadataPass pass = new RegionAnalyzer().ResolveMeasurementPass(
+            request.Options,
+            roots,
+            targetDependencies
+        );
         return new ResolvedMetadataEntry(roots, targetDependencies, pass);
     }
 
@@ -160,12 +165,12 @@ internal sealed class RenderRequestCompiler
         RecordedRenderGraph graph,
         IReadOnlyDictionary<RenderRequest, ResolvedMetadataEntry> resolved,
         SkslBackendBudget shaderBudget,
-        ref int nextStructuralPlanSlot)
+        ref int nextStructuralPlanSlot
+    )
     {
         if (request.State != RenderRequestState.MetadataResolved)
         {
-            throw new InvalidOperationException(
-                "A render request can be compiled only after metadata resolution.");
+            throw new InvalidOperationException("A render request can be compiled only after metadata resolution.");
         }
 
         ResolvedMetadataEntry entry = resolved[request];
@@ -177,18 +182,12 @@ internal sealed class RenderRequestCompiler
         {
             // Metadata resolution mutated symbolic fragment bounds/scale used by target-scope lowering.
             // Re-lower here so the final plan uses those resolved owning domains.
-            targetDependencies = TargetDependencyLowerer.Lower(
-                roots,
-                request.Options.TargetDomain);
+            targetDependencies = TargetDependencyLowerer.Lower(roots, request.Options.TargetDomain);
             ForwardMetadataPassCount++;
-            regions = new RegionAnalyzer().Analyze(
-                request.Options,
-                roots,
-                targetDependencies);
+            regions = new RegionAnalyzer().Analyze(request.Options, roots, targetDependencies);
             if (regions.Measurement != entry.Measurement)
             {
-                throw new InvalidOperationException(
-                    "The supplied metadata does not match graph-wide region analysis.");
+                throw new InvalidOperationException("The supplied metadata does not match graph-wide region analysis.");
             }
         }
         else
@@ -200,7 +199,8 @@ internal sealed class RenderRequestCompiler
                 request.Options,
                 roots,
                 targetDependencies,
-                entry.Pass);
+                entry.Pass
+            );
         }
 
         request.TransitionTo(RenderRequestState.RegionsResolved);
@@ -209,7 +209,8 @@ internal sealed class RenderRequestCompiler
                 RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
                 new RenderCacheDeviceContextIdentity(request, request),
                 allowPersistentLookup: false,
-                allowCapturePublication: false);
+                allowCapturePublication: false
+            );
         IReadOnlySet<RenderFragmentReference> depthRequiredFragments = ComputeDepthRequiredFragments(graph);
         RenderCachePlanningResult cachePlanning = new RenderCacheResolver().Resolve(
             request,
@@ -218,7 +219,8 @@ internal sealed class RenderRequestCompiler
             roots,
             cacheContext,
             _renderCacheLookup,
-            depthRequiredFragments);
+            depthRequiredFragments
+        );
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands =
             cachePlanning.MaterializationDemands;
         IReadOnlySet<RenderFragmentReference> previewDropEligibleMaterializations =
@@ -236,20 +238,24 @@ internal sealed class RenderRequestCompiler
                 Roots: roots,
                 CacheResolution: cacheResolution,
                 FusionMode: request.Options.FusionMode,
-                ShaderBudget: shaderBudget);
+                ShaderBudget: shaderBudget
+            );
             executionPlan = _structuralPlanCache.GetOrCompile(
                 request.Options.PlanIdentity,
                 graph,
                 shaderBudget,
                 cacheResolution,
                 planning,
-                static state => new ExecutionIslandPlanner().Plan(
-                    state.Graph,
-                    state.Roots,
-                    state.CacheResolution,
-                    state.FusionMode,
-                    state.ShaderBudget),
-                familySlot: structuralPlanSlot);
+                static state =>
+                    new ExecutionIslandPlanner().Plan(
+                        state.Graph,
+                        state.Roots,
+                        state.CacheResolution,
+                        state.FusionMode,
+                        state.ShaderBudget
+                    ),
+                familySlot: structuralPlanSlot
+            );
         }
         else
         {
@@ -258,19 +264,23 @@ internal sealed class RenderRequestCompiler
                 roots,
                 cacheResolution,
                 request.Options.FusionMode,
-                shaderBudget);
+                shaderBudget
+            );
         }
 
         request.TransitionTo(RenderRequestState.Planned);
         var nested = ImmutableArray.CreateBuilder<CompiledRenderRequest>(graph.NestedRequests.Length);
         foreach (RecordedNestedRenderRequest recordedNested in graph.NestedRequests)
         {
-            nested.Add(CompileFamily(
-                recordedNested.Request,
-                recordedNested.Graph,
-                resolved,
-                shaderBudget,
-                ref nextStructuralPlanSlot));
+            nested.Add(
+                CompileFamily(
+                    recordedNested.Request,
+                    recordedNested.Graph,
+                    resolved,
+                    shaderBudget,
+                    ref nextStructuralPlanSlot
+                )
+            );
         }
 
         return new CompiledRenderRequest(
@@ -284,7 +294,8 @@ internal sealed class RenderRequestCompiler
             cacheResolution,
             executionPlan,
             nested.MoveToImmutable(),
-            depthRequiredFragments);
+            depthRequiredFragments
+        );
     }
 
     private static IReadOnlySet<RenderFragmentReference> ComputeDepthRequiredFragments(RecordedRenderGraph graph)
@@ -313,19 +324,20 @@ internal sealed class RenderRequestCompiler
         return required ?? (IReadOnlySet<RenderFragmentReference>)s_emptyDepthRequired;
     }
 
-    private static readonly HashSet<RenderFragmentReference> s_emptyDepthRequired =
-        new(ReferenceEqualityComparer.Instance);
+    private static readonly HashSet<RenderFragmentReference> s_emptyDepthRequired = new(
+        ReferenceEqualityComparer.Instance
+    );
 
     private readonly record struct ResolvedMetadataEntry(
         ImmutableArray<RenderFragmentReference> Roots,
         TargetDependencyPlan TargetDependencies,
-        RegionAnalyzer.MetadataPass Pass)
+        RegionAnalyzer.MetadataPass Pass
+    )
     {
         public RenderNodeMeasurement Measurement => Pass.Measurement;
     }
 
-    internal static ImmutableArray<RenderFragmentReference> ResolveRoots(
-        RecordedRenderGraph graph)
+    internal static ImmutableArray<RenderFragmentReference> ResolveRoots(RecordedRenderGraph graph)
     {
         ArgumentNullException.ThrowIfNull(graph);
         if (graph.PublicationRoots.IsDefaultOrEmpty)
@@ -344,10 +356,7 @@ internal sealed class RenderRequestCompiler
             request.CompleteMetadataOnly();
     }
 
-    private static void FailFamily(
-        RenderRequest root,
-        RecordedRenderGraph graph,
-        Exception exception)
+    private static void FailFamily(RenderRequest root, RecordedRenderGraph graph, Exception exception)
     {
         RenderRequestOwner owner = root.Options.Owner;
         if (owner.PrimaryFailure is null)
@@ -358,9 +367,7 @@ internal sealed class RenderRequestCompiler
             request.FailFamilyMember();
     }
 
-    private static IEnumerable<RenderRequest> EnumerateFamilyDepthFirst(
-        RenderRequest root,
-        RecordedRenderGraph graph)
+    private static IEnumerable<RenderRequest> EnumerateFamilyDepthFirst(RenderRequest root, RecordedRenderGraph graph)
     {
         foreach (RecordedNestedRenderRequest nested in graph.NestedRequests)
         {

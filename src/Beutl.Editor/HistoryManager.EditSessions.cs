@@ -27,11 +27,15 @@ public sealed partial class HistoryManager
         }
     }
 
-    public EditSession BeginEdit(string? name = null, [CallerArgumentExpression(nameof(name))] string? expression = null)
-        => BeginEditCore(name, expression, yieldsToCommit: false);
+    public EditSession BeginEdit(
+        string? name = null,
+        [CallerArgumentExpression(nameof(name))] string? expression = null
+    ) => BeginEditCore(name, expression, yieldsToCommit: false);
 
-    internal EditSession BeginYieldingEdit(string? name, [CallerArgumentExpression(nameof(name))] string? expression = null)
-        => BeginEditCore(name, expression, yieldsToCommit: true);
+    internal EditSession BeginYieldingEdit(
+        string? name,
+        [CallerArgumentExpression(nameof(name))] string? expression = null
+    ) => BeginEditCore(name, expression, yieldsToCommit: true);
 
     private EditSession BeginEditCore(string? name, string? expression, bool yieldsToCommit)
     {
@@ -75,7 +79,9 @@ public sealed partial class HistoryManager
             {
                 _queuedEdits.Enqueue(queued);
                 if (cancellationToken.CanBeCanceled)
-                    queued.Registration = cancellationToken.Register(() => queued.Completion.TrySetCanceled(cancellationToken));
+                    queued.Registration = cancellationToken.Register(() =>
+                        queued.Completion.TrySetCanceled(cancellationToken)
+                    );
                 return queued.Completion.Task;
             }
         }
@@ -157,17 +163,21 @@ public sealed partial class HistoryManager
         }
     }
 
-    private bool IsInSessionScope_NoLock()
-        => _activeSession is not null
-           && _sessionScopeDepth > 0
-           && _sessionScopeThread == Environment.CurrentManagedThreadId;
+    private bool IsInSessionScope_NoLock() =>
+        _activeSession is not null
+        && _sessionScopeDepth > 0
+        && _sessionScopeThread == Environment.CurrentManagedThreadId;
 
     private bool IsEditSessionOpen_NoLock(string operation)
     {
         if (_activeSession is null)
             return false;
 
-        _logger.LogDebug("{Operation} skipped: the edit session {Session} is open.", operation, _activeSession.Expression);
+        _logger.LogDebug(
+            "{Operation} skipped: the edit session {Session} is open.",
+            operation,
+            _activeSession.Expression
+        );
         return true;
     }
 

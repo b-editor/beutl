@@ -14,7 +14,10 @@ public sealed class RemoteKeyTests
 
         Assert.That(parsed, Is.EqualTo(identity.PublicKey));
         Assert.That(parsed.Value, Has.Length.EqualTo(87), "65 bytes in unpadded base64url");
-        Assert.That(parsed.Fingerprint, Is.EqualTo(Base64Url.EncodeToString(SHA256.HashData(Base64Url.DecodeFromChars(parsed.Value)))));
+        Assert.That(
+            parsed.Fingerprint,
+            Is.EqualTo(Base64Url.EncodeToString(SHA256.HashData(Base64Url.DecodeFromChars(parsed.Value))))
+        );
     }
 
     [Test]

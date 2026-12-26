@@ -59,8 +59,7 @@ public sealed record PairedBenchmarkManifest
 
     public RenderEvidenceFingerprint? EnvironmentFingerprint { get; init; }
 
-    public SortedDictionary<string, PairedBenchmarkCaseResult> Cases { get; init; } =
-        new(StringComparer.Ordinal);
+    public SortedDictionary<string, PairedBenchmarkCaseResult> Cases { get; init; } = new(StringComparer.Ordinal);
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions) + "\n";
 }

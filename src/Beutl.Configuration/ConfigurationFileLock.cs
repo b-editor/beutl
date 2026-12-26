@@ -56,8 +56,10 @@ internal static class ConfigurationFileLock
                 var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
                 // FileShare locking on Unix is best-effort in .NET. Require the actual lock so an
                 // unsupported filesystem or disabled file locking does not proceed without exclusion.
-                if (!OperatingSystem.IsWindows()
-                    && Flock(stream.SafeFileHandle, UnixLockExclusive | UnixLockNonBlocking) != 0)
+                if (
+                    !OperatingSystem.IsWindows()
+                    && Flock(stream.SafeFileHandle, UnixLockExclusive | UnixLockNonBlocking) != 0
+                )
                 {
                     int error = Marshal.GetLastPInvokeError();
                     stream.Dispose();
@@ -82,8 +84,8 @@ internal static class ConfigurationFileLock
     private static int UnixWouldBlock => OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35 : 11;
 
     // .NET reports ERROR_SHARING_VIOLATION on Windows and EWOULDBLOCK on Unix.
-    private static bool IsContention(IOException exception)
-        => exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020) : UnixWouldBlock);
+    private static bool IsContention(IOException exception) =>
+        exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020) : UnixWouldBlock);
 
     [DllImport("libc", EntryPoint = "flock", SetLastError = true)]
     private static extern int Flock(SafeFileHandle handle, int operation);

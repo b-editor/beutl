@@ -11,8 +11,10 @@ internal static class ReferenceScope
     {
         root ??= anchor.FindHierarchicalRoot() as ICoreObject;
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        if (anchor.FindHierarchicalParent<ProjectItem>(includeSelf: true) is { } item
-            && Find(item, id, visited) is { } inItem)
+        if (
+            anchor.FindHierarchicalParent<ProjectItem>(includeSelf: true) is { } item
+            && Find(item, id, visited) is { } inItem
+        )
         {
             return inItem;
         }
@@ -38,6 +40,6 @@ internal static class ReferenceScope
     }
 
     // Skips what visited already holds, so the second search does not walk the scene again.
-    private static ICoreObject? Find(ICoreObject scope, Guid id, HashSet<object> visited)
-        => scope.Find(obj => (obj as ICoreObject)?.Id.Value == id, includeSelf: true, visited) as ICoreObject;
+    private static ICoreObject? Find(ICoreObject scope, Guid id, HashSet<object> visited) =>
+        scope.Find(obj => (obj as ICoreObject)?.Id.Value == id, includeSelf: true, visited) as ICoreObject;
 }

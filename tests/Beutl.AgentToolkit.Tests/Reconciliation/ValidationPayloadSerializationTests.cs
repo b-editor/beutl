@@ -28,7 +28,7 @@ public sealed class ValidationPayloadSerializationTests
             Height = { Value = 100 },
             // Only a null FilterEffect makes the patch replace the whole property, so validation sees
             // a live Blur instead of a leaf value.
-            FilterEffect = { Value = null }
+            FilterEffect = { Value = null },
         };
         element.AddObject(rect);
         using var session = new AgentToolkitTestSession(scene);
@@ -37,21 +37,26 @@ public sealed class ValidationPayloadSerializationTests
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
-                        [nameof(Drawable.FilterEffect)] = new JsonObject
-                        {
-                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Blur)),
-                            [nameof(Blur.Sigma)] = "9, 9"
-                        }
-                    })
-                })
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
+                                [nameof(Drawable.FilterEffect)] = new JsonObject
+                                {
+                                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Blur)),
+                                    [nameof(Blur.Sigma)] = "9, 9",
+                                },
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -78,20 +83,25 @@ public sealed class ValidationPayloadSerializationTests
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    ["$type"] = "[Beutl.ProjectSystem]:Element",
-                    [nameof(CoreObject.Name)] = "photo",
-                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-                    [nameof(Element.Length)] = TimeSpan.FromSeconds(5).ToString("c"),
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SourceImage)),
-                        [nameof(SourceImage.Source)] = new Uri(mediaPath).ToString()
-                    })
-                })
+                        ["$type"] = "[Beutl.ProjectSystem]:Element",
+                        [nameof(CoreObject.Name)] = "photo",
+                        [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                        [nameof(Element.Length)] = TimeSpan.FromSeconds(5).ToString("c"),
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SourceImage)),
+                                [nameof(SourceImage.Source)] = new Uri(mediaPath).ToString(),
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {

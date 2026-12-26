@@ -25,80 +25,101 @@ public class EffectDrawableBrushLoweringTests
     {
         yield return new TestCaseData(
             "FlatShadow",
-            (Func<Brush?, FilterEffect>)(brush =>
-            {
-                var effect = new FlatShadow();
-                effect.Angle.Value = 0;
-                effect.Length.Value = 40;
-                effect.Brush.Value = brush;
-                return effect;
-            }));
+            (Func<Brush?, FilterEffect>)(
+                brush =>
+                {
+                    var effect = new FlatShadow();
+                    effect.Angle.Value = 0;
+                    effect.Length.Value = 40;
+                    effect.Brush.Value = brush;
+                    return effect;
+                }
+            )
+        );
         yield return new TestCaseData(
             "BlendEffect",
-            (Func<Brush?, FilterEffect>)(brush =>
-            {
-                var effect = new BlendEffect();
-                effect.Brush.Value = brush;
-                effect.BlendMode.Value = BlendMode.SrcIn;
-                return effect;
-            }));
+            (Func<Brush?, FilterEffect>)(
+                brush =>
+                {
+                    var effect = new BlendEffect();
+                    effect.Brush.Value = brush;
+                    effect.BlendMode.Value = BlendMode.SrcIn;
+                    return effect;
+                }
+            )
+        );
         yield return new TestCaseData(
             "StrokeEffect",
-            (Func<Brush?, FilterEffect>)(brush =>
-            {
-                var effect = new StrokeEffect();
-                if (brush is not null)
+            (Func<Brush?, FilterEffect>)(
+                brush =>
                 {
-                    var pen = new Pen();
-                    pen.Thickness.Value = 14;
-                    pen.Brush.Value = brush;
-                    effect.Pen.Value = pen;
-                }
+                    var effect = new StrokeEffect();
+                    if (brush is not null)
+                    {
+                        var pen = new Pen();
+                        pen.Thickness.Value = 14;
+                        pen.Brush.Value = brush;
+                        effect.Pen.Value = pen;
+                    }
 
-                return effect;
-            }));
+                    return effect;
+                }
+            )
+        );
         yield return new TestCaseData(
             "NestedActivate",
-            (Func<Brush?, FilterEffect>)(brush =>
-            {
-                var effect = new NestedActivateBrushEffect();
-                effect.Brush.Value = brush;
-                return effect;
-            }));
+            (Func<Brush?, FilterEffect>)(
+                brush =>
+                {
+                    var effect = new NestedActivateBrushEffect();
+                    effect.Brush.Value = brush;
+                    return effect;
+                }
+            )
+        );
         yield return new TestCaseData(
             "TypedOperationBeforeBrush",
-            (Func<Brush?, FilterEffect>)(brush =>
-            {
-                var effect = new TypedOperationBeforeBrushEffect();
-                effect.Brush.Value = brush;
-                return effect;
-            }));
+            (Func<Brush?, FilterEffect>)(
+                brush =>
+                {
+                    var effect = new TypedOperationBeforeBrushEffect();
+                    effect.Brush.Value = brush;
+                    return effect;
+                }
+            )
+        );
         yield return new TestCaseData(
             "DisplacementMap-ShowMap",
-            (Func<Brush?, FilterEffect>)(brush =>
-            {
-                var effect = new DisplacementMapEffect();
-                effect.DisplacementMap.Value = brush;
-                effect.ShowDisplacementMap.Value = true;
-                return effect;
-            }));
+            (Func<Brush?, FilterEffect>)(
+                brush =>
+                {
+                    var effect = new DisplacementMapEffect();
+                    effect.DisplacementMap.Value = brush;
+                    effect.ShowDisplacementMap.Value = true;
+                    return effect;
+                }
+            )
+        );
         // A drawable map takes the effect-item custom-effect path while every other brush takes the shader
         // description, so this case pins both the lowering and the equivalence of the two paths.
         yield return new TestCaseData(
             "DisplacementMap-Transform",
-            (Func<Brush?, FilterEffect>)(brush =>
-            {
-                var transform = new DisplacementMapTranslateTransform();
-                transform.X.Value = 24;
-                transform.Y.Value = -16;
-                var effect = new DisplacementMapEffect();
-                effect.DisplacementMap.Value = brush;
-                effect.Transform.Value = transform;
-                // The source fill is flat, so a uniform displacement only shows where the shifted sampling
-                // leaves the source; clamp sampling would reproduce the unshifted fill instead.
-                effect.SpreadMethod.Value = GradientSpreadMethod.Decal;
-                return effect;
-            }));
+            (Func<Brush?, FilterEffect>)(
+                brush =>
+                {
+                    var transform = new DisplacementMapTranslateTransform();
+                    transform.X.Value = 24;
+                    transform.Y.Value = -16;
+                    var effect = new DisplacementMapEffect();
+                    effect.DisplacementMap.Value = brush;
+                    effect.Transform.Value = transform;
+                    // The source fill is flat, so a uniform displacement only shows where the shifted sampling
+                    // leaves the source; clamp sampling would reproduce the unshifted fill instead.
+                    effect.SpreadMethod.Value = GradientSpreadMethod.Decal;
+                    return effect;
+                }
+            )
+        );
     }
 
     // DelayAnimationEffect re-applies its child effect from an execution-time callback, where the recorder is
@@ -111,14 +132,17 @@ public class EffectDrawableBrushLoweringTests
             var makeEffect = (Func<Brush?, FilterEffect>)data.Arguments[1]!;
             yield return new TestCaseData(
                 $"DelayAnimation-{name}",
-                (Func<Brush?, FilterEffect>)(brush =>
-                {
-                    var group = new FilterEffectGroup();
-                    group.Children.Add(makeEffect(brush));
-                    var delay = new DelayAnimationEffect();
-                    delay.Effect.Value = group;
-                    return delay;
-                }));
+                (Func<Brush?, FilterEffect>)(
+                    brush =>
+                    {
+                        var group = new FilterEffectGroup();
+                        group.Children.Add(makeEffect(brush));
+                        var delay = new DelayAnimationEffect();
+                        delay.Effect.Value = group;
+                        return delay;
+                    }
+                )
+            );
         }
     }
 
@@ -126,46 +150,43 @@ public class EffectDrawableBrushLoweringTests
     [TestCaseSource(nameof(DelayedEffects))]
     public void EffectOwnedDrawableBrush_RendersLikeTheEquivalentSolidBrush(
         string name,
-        Func<Brush?, FilterEffect> makeEffect)
+        Func<Brush?, FilterEffect> makeEffect
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            using Bitmap solid = GoldenImageHarness.RenderAtScale(
-                Make(() => makeEffect(MakeSolid())),
-                Frame,
-                1f);
+            using Bitmap solid = GoldenImageHarness.RenderAtScale(Make(() => makeEffect(MakeSolid())), Frame, 1f);
             using Bitmap drawable = GoldenImageHarness.RenderAtScale(
                 Make(() => makeEffect(MakeDrawableBrush())),
                 Frame,
-                1f);
-            using Bitmap absent = GoldenImageHarness.RenderAtScale(
-                Make(() => makeEffect(null)),
-                Frame,
-                1f);
+                1f
+            );
+            using Bitmap absent = GoldenImageHarness.RenderAtScale(Make(() => makeEffect(null)), Frame, 1f);
 
             Assert.That(
-                ImageMetrics.FirstNonFinite(
-                    ("solid", solid),
-                    ("drawable", drawable),
-                    ("absent", absent)),
+                ImageMetrics.FirstNonFinite(("solid", solid), ("drawable", drawable), ("absent", absent)),
                 Is.Null,
-                $"{name}: the drawable-brush comparison requires finite renders");
+                $"{name}: the drawable-brush comparison requires finite renders"
+            );
 
             double equivalence = ImageMetrics.MeanAbsoluteError(solid, drawable);
             double vacuity = ImageMetrics.MeanAbsoluteError(absent, drawable);
             TestContext.WriteLine(
-                $"[{name}] drawable vs solid MAE={equivalence:F4}, drawable vs absent MAE={vacuity:F4}");
+                $"[{name}] drawable vs solid MAE={equivalence:F4}, drawable vs absent MAE={vacuity:F4}"
+            );
 
             Assert.That(
                 vacuity,
                 Is.GreaterThan(0.001),
                 $"{name}: the effect-owned DrawableBrush rendered like an absent brush, so its nested content "
-                + "was never materialized");
+                    + "was never materialized"
+            );
             Assert.That(
                 equivalence,
                 Is.LessThan(EquivalenceTolerance),
-                $"{name}: the effect-owned DrawableBrush did not render like the equivalent solid brush");
+                $"{name}: the effect-owned DrawableBrush did not render like the equivalent solid brush"
+            );
         });
     }
 
@@ -225,10 +246,9 @@ internal sealed partial class TypedOperationBeforeBrushEffect : FilterEffect
         protected override void ApplyTo(FilterEffectContext context)
         {
             context.Shader(ShaderDescription.CurrentPixel(IdentityShader));
-            context.CustomEffect(
-                new BrushPaintState(Brush),
-                BrushPaintOperation.PaintBrush,
-                static (_, bounds) => bounds);
+            context.CustomEffect(new BrushPaintState(Brush), BrushPaintOperation.PaintBrush, static (_, bounds) =>
+                bounds
+            );
         }
     }
 }
@@ -247,10 +267,9 @@ internal sealed partial class NestedActivateBrushEffect : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.CustomEffect(
-                new BrushPaintState(Brush),
-                BrushPaintOperation.PaintBrush,
-                static (_, bounds) => bounds);
+            context.CustomEffect(new BrushPaintState(Brush), BrushPaintOperation.PaintBrush, static (_, bounds) =>
+                bounds
+            );
         }
     }
 }
@@ -270,7 +289,8 @@ internal static class BrushPaintOperation
             Size size = target.Bounds.Size;
             EffectTarget newTarget = context.CreateTarget(target.Bounds);
             using var paint = new SKPaint();
-            context.CreateBrushConstructor(new Rect(size), state.Brush, BlendMode.SrcIn, newTarget.Placement.Scale.Value)
+            context
+                .CreateBrushConstructor(new Rect(size), state.Brush, BlendMode.SrcIn, newTarget.Placement.Scale.Value)
                 .ConfigurePaint(paint);
             using (ImmediateCanvas canvas = context.Open(newTarget))
             {

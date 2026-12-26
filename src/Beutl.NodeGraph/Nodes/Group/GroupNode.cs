@@ -28,8 +28,11 @@ public partial class GroupNode : GraphNode
         Group.Value.Name.GetObservable().Subscribe(v => Name.Value = v == "Group" ? "" : v);
     }
 
-    private void SynchronizePortSubscriptions(GraphNode? node,
-        Dictionary<INodeMember, IDisposable> subscriptions, bool outputSide)
+    private void SynchronizePortSubscriptions(
+        GraphNode? node,
+        Dictionary<INodeMember, IDisposable> subscriptions,
+        bool outputSide
+    )
     {
         foreach ((INodeMember source, IDisposable subscription) in subscriptions.ToArray())
         {
@@ -40,7 +43,8 @@ public partial class GroupNode : GraphNode
             }
         }
 
-        if (node == null) return;
+        if (node == null)
+            return;
         foreach (INodeMember source in node.Items)
         {
             if (!subscriptions.ContainsKey(source))
@@ -53,24 +57,34 @@ public partial class GroupNode : GraphNode
     private CompositeDisposable MirrorNameAndDisplay(INodeMember source, bool outputSide)
     {
         var subscriptions = new CompositeDisposable();
-        ((CoreObject)source).Name.GetObservable().Skip(1)
+        ((CoreObject)source)
+            .Name.GetObservable()
+            .Skip(1)
             .Subscribe(_ =>
             {
-                if (FindMirror(source, outputSide) is { } mirror) mirror.Name.Value = source.Name.Value;
-            }).DisposeWith(subscriptions);
-        ((NodeMember)source).Display.GetObservable().Skip(1)
+                if (FindMirror(source, outputSide) is { } mirror)
+                    mirror.Name.Value = source.Name.Value;
+            })
+            .DisposeWith(subscriptions);
+        ((NodeMember)source)
+            .Display.GetObservable()
+            .Skip(1)
             .Subscribe(display =>
             {
-                if (FindMirror(source, outputSide) is NodeMember mirror) mirror.Display.Value = display;
-            }).DisposeWith(subscriptions);
+                if (FindMirror(source, outputSide) is NodeMember mirror)
+                    mirror.Display.Value = display;
+            })
+            .DisposeWith(subscriptions);
         return subscriptions;
     }
 
     private INodeMember? FindMirror(INodeMember source, bool outputSide)
     {
-        if (!MirrorsBoundary(out int outputCount)) return null;
+        if (!MirrorsBoundary(out int outputCount))
+            return null;
 
-        int index = (outputSide ? Group.Value.Output.Value?.Items : Group.Value.Input.Value?.Items)?.IndexOf(source) ?? -1;
+        int index = (outputSide ? Group.Value.Output.Value?.Items : Group.Value.Input.Value?.Items)?.IndexOf(source)
+            ?? -1;
         return index < 0 ? null : Items[(outputSide ? 0 : outputCount) + index];
     }
 
@@ -88,10 +102,13 @@ public partial class GroupNode : GraphNode
             return null;
 
         int index = Items.IndexOf(output);
-        if (index < 0 || index >= boundary.Items.Count
+        if (
+            index < 0
+            || index >= boundary.Items.Count
             || boundary.Items[index] is not IInputPort { Connection.Value.Value: { } connection }
             || connection.Output.Value.Value is not INodeMember source
-            || source.FindHierarchicalParent<GraphNode>() is not { } node)
+            || source.FindHierarchicalParent<GraphNode>() is not { } node
+        )
             return null;
 
         return (node, source);
@@ -108,8 +125,7 @@ public partial class GroupNode : GraphNode
     }
 
     /// <summary>Finds the group's external output that mirrors the given boundary input.</summary>
-    internal IOutputPort? FindOuterOutput(IInputPort input)
-        => FindMirror(input, outputSide: true) as IOutputPort;
+    internal IOutputPort? FindOuterOutput(IInputPort input) => FindMirror(input, outputSide: true) as IOutputPort;
 
     /// <summary>Ports a subclass adds of its own, after the ones mirroring the group's boundary.</summary>
     private protected virtual int FixedPortCount => 0;
@@ -133,13 +149,19 @@ public partial class GroupNode : GraphNode
     protected override void OnAttachedToHierarchy(in HierarchyAttachmentEventArgs args)
     {
         base.OnAttachedToHierarchy(args);
-        Observable.FromEventPattern<PropertyValueChangedEventArgs<GroupOutput?>>(
-                h => Group.Value.Output.ValueChanged += h, h => Group.Value.Output.ValueChanged -= h)
+        Observable
+            .FromEventPattern<PropertyValueChangedEventArgs<GroupOutput?>>(
+                h => Group.Value.Output.ValueChanged += h,
+                h => Group.Value.Output.ValueChanged -= h
+            )
             .Subscribe(e => OnOutputChanged(e.EventArgs.NewValue, e.EventArgs.OldValue))
             .DisposeWith(_disposables);
 
-        Observable.FromEventPattern<PropertyValueChangedEventArgs<GroupInput?>>(
-                h => Group.Value.Input.ValueChanged += h, h => Group.Value.Input.ValueChanged -= h)
+        Observable
+            .FromEventPattern<PropertyValueChangedEventArgs<GroupInput?>>(
+                h => Group.Value.Input.ValueChanged += h,
+                h => Group.Value.Input.ValueChanged -= h
+            )
             .Subscribe(e => OnInputChanged(e.EventArgs.NewValue, e.EventArgs.OldValue))
             .DisposeWith(_disposables);
     }
@@ -299,7 +321,8 @@ public partial class GroupNode : GraphNode
         NotifyCollectionChangedEventArgs e,
         Action<int, IList> add,
         Action<int, IList> remove,
-        Action reset)
+        Action reset
+    )
     {
         switch (e.Action)
         {
@@ -396,7 +419,8 @@ public partial class GroupNode : GraphNode
         public override void Update(GraphCompositionContext context)
         {
             var node = RequireOriginal();
-            if (_innerSnapshot == null) return;
+            if (_innerSnapshot == null)
+                return;
 
             // Internal edits can change both the port maps and the topological slot order while
             // the outer snapshot remains alive. Build is a no-op when the snapshot is current.

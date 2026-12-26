@@ -1,7 +1,6 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia.Platform;
-
 using static Beutl.Controls.ObjCRuntime;
 using static Beutl.Editor.Components.WebBrowserTab.MacOSBlock;
 
@@ -14,7 +13,10 @@ internal sealed class MacOSAdBlockBackend(nint manager, nint rules) : IBrowserAd
     private nint _rules = rules;
     private bool _enabled;
 
-    internal static async Task<IBrowserAdBlockBackend> CreateAsync(IAppleWKWebViewPlatformHandle handle, BrowserAdBlockRules rules)
+    internal static async Task<IBrowserAdBlockBackend> CreateAsync(
+        IAppleWKWebViewPlatformHandle handle,
+        BrowserAdBlockRules rules
+    )
     {
         nint configuration = Send(handle.WKWebView, Selector("configuration"));
         nint manager = Send(Send(configuration, Selector("userContentController")), Selector("retain"));
@@ -25,7 +27,12 @@ internal sealed class MacOSAdBlockBackend(nint manager, nint rules) : IBrowserAd
             GC.KeepAlive(compiled);
             return new MacOSAdBlockBackend(manager, retained);
         }
-        catch { Compilations.Remove(rules); Send(manager, Selector("release")); throw; }
+        catch
+        {
+            Compilations.Remove(rules);
+            Send(manager, Selector("release"));
+            throw;
+        }
     }
 
     private static async Task<CompiledRules> CompileRulesAsync(BrowserAdBlockRules rules)
@@ -37,11 +44,17 @@ internal sealed class MacOSAdBlockBackend(nint manager, nint rules) : IBrowserAd
     private sealed class CompiledRules(nint handle)
     {
         internal nint Handle { get; } = handle;
+
         ~CompiledRules()
         {
             nint rules = Handle;
-            try { Avalonia.Threading.Dispatcher.UIThread.Post(() => Send(rules, Selector("release"))); }
-            catch (InvalidOperationException) { /* The application dispatcher has already stopped. */ }
+            try
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Send(rules, Selector("release")));
+            }
+            catch (InvalidOperationException)
+            { /* The application dispatcher has already stopped. */
+            }
         }
     }
 
@@ -57,8 +70,10 @@ internal sealed class MacOSAdBlockBackend(nint manager, nint rules) : IBrowserAd
 
     public void Dispose()
     {
-        if (_manager == 0) return;
-        if (_enabled) Send(_manager, Selector("removeContentRuleList:"), _rules);
+        if (_manager == 0)
+            return;
+        if (_enabled)
+            Send(_manager, Selector("removeContentRuleList:"), _rules);
         Send(_rules, Selector("release"));
         Send(_manager, Selector("release"));
         _rules = _manager = 0;
@@ -69,15 +84,28 @@ internal sealed class MacOSAdBlockBackend(nint manager, nint rules) : IBrowserAd
         var completion = new TaskCompletionSource<nint>(TaskCreationOptions.RunContinuationsAsynchronously);
         var state = GCHandle.Alloc(completion);
         // A copied Objective-C block retains its captured GCHandle until the one-shot completion.
-        nint copied = CreateBlock((nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnCompiled, GCHandle.ToIntPtr(state));
+        nint copied = CreateBlock(
+            (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnCompiled,
+            GCHandle.ToIntPtr(state)
+        );
         nint identifier = NewString("beutl-adblock-" + Guid.NewGuid().ToString("N"));
         nint source = NewString(json);
         try
         {
             nint store = Send(GetClass("WKContentRuleListStore"), Selector("defaultStore"));
-            Send(store, Selector("compileContentRuleListForIdentifier:encodedContentRuleList:completionHandler:"), identifier, source, copied);
+            Send(
+                store,
+                Selector("compileContentRuleListForIdentifier:encodedContentRuleList:completionHandler:"),
+                identifier,
+                source,
+                copied
+            );
         }
-        catch { state.Free(); throw; }
+        catch
+        {
+            state.Free();
+            throw;
+        }
         finally
         {
             BlockRelease(copied);
@@ -101,20 +129,34 @@ internal sealed class MacOSAdBlockBackend(nint manager, nint rules) : IBrowserAd
                 nint store = Send(GetClass("WKContentRuleListStore"), Selector("defaultStore"));
                 // WebKit requires a non-null completion block even when its result is unused.
                 nint removed = CreateBlock((nint)(delegate* unmanaged[Cdecl]<nint, nint, void>)&OnRemoved, 0);
-                try { Send(store, Selector("removeContentRuleListForIdentifier:completionHandler:"), identifier, removed); }
-                finally { BlockRelease(removed); }
+                try
+                {
+                    Send(store, Selector("removeContentRuleListForIdentifier:completionHandler:"), identifier, removed);
+                }
+                finally
+                {
+                    BlockRelease(removed);
+                }
                 completion.TrySetResult(Send(ruleList, Selector("retain")));
             }
             else
             {
                 nint description = error == 0 ? 0 : Send(error, Selector("localizedDescription"));
-                string message = description == 0 ? "WebKit could not compile the filter list."
-                    : ToManagedString(description) ?? "Invalid filter list.";
+                string message =
+                    description == 0
+                        ? "WebKit could not compile the filter list."
+                        : ToManagedString(description) ?? "Invalid filter list.";
                 completion.TrySetException(new InvalidDataException(message));
             }
         }
-        catch (Exception ex) { completion.TrySetException(ex); }
-        finally { state.Free(); }
+        catch (Exception ex)
+        {
+            completion.TrySetException(ex);
+        }
+        finally
+        {
+            state.Free();
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

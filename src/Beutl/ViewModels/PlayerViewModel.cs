@@ -44,6 +44,7 @@ public enum PreviewZoomAction
 public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, IFullScaleFrameRenderer
 {
     private static readonly MediaTime s_second = MediaTime.FromSeconds(1);
+
     // Bound the native audio/backend wait. Scene composition and rendering are drained separately
     // before Pause completes: abandoning a backend task does not mean it has stopped reading the scene.
     private static readonly TimeSpan s_pauseTimeout = TimeSpan.FromSeconds(5);
@@ -72,6 +73,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     private readonly ReactivePropertySlim<bool> _isPreviewWorkingScaleClamped = new();
     private long _previewRenderStatusIssuedVersion;
     private long _previewRenderStatusAppliedVersion;
+
     // Serializes RestoreStoppedPreviewState so PlayInternal's finally and Pause()'s timeout path
     // cannot interleave the dispose/resubscribe and Scene.Edited unhook/hook steps across threads.
     private readonly object _restoreLock = new();
@@ -79,8 +81,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     // Set by Pause(), cleared by Play(). Cancels a loop re-arm when a pause lands in the
     // brief IsPlaying=false window at a loop boundary that gating on IsPlaying would miss.
     private volatile bool _stopRequested;
+
     // The part that is played instead of the scene, or null.
     private volatile PartPlayback? _part;
+
     // A snapshot is published when its buffer is queued, ahead of the playhead, so the recent ones are
     // replayed to a visualizer tab opened mid-playback.
     private readonly ReplaySubject<AudioFrameSnapshot> _audioFramePushed = new(bufferSize: 8);
@@ -94,25 +98,27 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         _isEnabled = editViewModel.IsEnabled;
 
         // Reapply panel-derived cache size to every rebuilt FrameCacheManager instance.
-        editViewModel.FrameCacheManager
-            .Skip(1)
-            .Subscribe(ApplyMaxFrameSizeToCacheOptions)
-            .DisposeWith(_disposables);
+        editViewModel.FrameCacheManager.Skip(1).Subscribe(ApplyMaxFrameSizeToCacheOptions).DisposeWith(_disposables);
 
         // Re-render when the (Renderer, FrameCacheManager) pair is rebuilt. Triggering on cache
         // (derived from Renderer) ensures both halves are coherent when the work-item reads them.
-        editViewModel.FrameCacheManager
-            .Skip(1)
-            .Subscribe(_ => QueueRender())
-            .DisposeWith(_disposables);
+        editViewModel.FrameCacheManager.Skip(1).Subscribe(_ => QueueRender()).DisposeWith(_disposables);
 
-        IsPlaying.Skip(1).Where(playing => !playing)
+        IsPlaying
+            .Skip(1)
+            .Where(playing => !playing)
             .ObserveOnUIDispatcher()
             .Subscribe(playing =>
             {
-                _ = Volatile.Read(ref _playbackTask).ContinueWith(
-                    completed => Avalonia.Threading.Dispatcher.UIThread.Post(() => RefreshPreviewAfterPlayback(completed)),
-                    CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+                _ = Volatile
+                    .Read(ref _playbackTask)
+                    .ContinueWith(
+                        completed =>
+                            Avalonia.Threading.Dispatcher.UIThread.Post(() => RefreshPreviewAfterPlayback(completed)),
+                        CancellationToken.None,
+                        TaskContinuationOptions.None,
+                        TaskScheduler.Default
+                    );
             })
             .DisposeWith(_disposables);
 
@@ -154,11 +160,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 (MediaTime startTime, MediaTime endTime) = GetFirstAndLastFrames();
                 // 現在の時間がスタートと同じ場合、0に移動
                 _editorClock.Seek(
-                    _editorClock.CurrentTime.Value > endTime
-                        ? endTime
-                        : _editorClock.CurrentTime.Value > startTime
-                            ? startTime
-                            : MediaTime.Zero);
+                    _editorClock.CurrentTime.Value > endTime ? endTime
+                    : _editorClock.CurrentTime.Value > startTime ? startTime
+                    : MediaTime.Zero
+                );
             })
             .DisposeWith(_disposables);
 
@@ -169,20 +174,20 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 MediaTime frame = MediaTime.FromFrames(1, rate);
                 (MediaTime startTime, MediaTime endTime) = GetFirstAndLastFrames();
                 _editorClock.Seek(
-                    _editorClock.CurrentTime.Value < startTime
-                        ? startTime
-                        : _editorClock.CurrentTime.Value < endTime
-                            ? endTime
-                            : Scene.Children.Count > 0
-                                ? Scene.Children.Max(i => i.Start.Value + i.Length.Value) - frame
-                                : MediaTime.Zero);
+                    _editorClock.CurrentTime.Value < startTime ? startTime
+                    : _editorClock.CurrentTime.Value < endTime ? endTime
+                    : Scene.Children.Count > 0 ? Scene.Children.Max(i => i.Start.Value + i.Length.Value) - frame
+                    : MediaTime.Zero
+                );
             })
             .DisposeWith(_disposables);
 
-        _isOnScreen = editViewModel.EditorService.IsSelectedEditor(editViewModel)
+        _isOnScreen = editViewModel
+            .EditorService.IsSelectedEditor(editViewModel)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        _isOnScreen.Subscribe(onScreen =>
+        _isOnScreen
+            .Subscribe(onScreen =>
             {
                 if (onScreen && _nestedEditPending && !IsPlaybackActive)
                     QueueRender();
@@ -194,7 +199,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         Scene.Edited += CountComparisonEdit;
         editViewModel.NestedSceneEdited += CountComparisonEdit;
 
-        _isEnabled.Subscribe(async v =>
+        _isEnabled
+            .Subscribe(async v =>
             {
                 if (!v && IsPlaying.Value)
                 {
@@ -203,31 +209,40 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             })
             .DisposeWith(_disposables);
 
-        CurrentFrame = _editorClock.CurrentTime
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
+        CurrentFrame = _editorClock.CurrentTime.ToReactiveProperty().DisposeWith(_disposables);
         _currentFrameSubscription = CurrentFrame.Subscribe(UpdateCurrentFrame);
 
-        FrameRate = Scene.FrameRate.GetObservable()
+        FrameRate = Scene
+            .FrameRate.GetObservable()
             .Select(_ => GetFrameRate())
             .DistinctUntilChanged()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Duration = _editorClock.MaximumTime
-            .CombineLatest(Scene.Duration.GetObservable(), Scene.Start.GetObservable(),
-                CurrentFrame, FrameRate)
+        Duration = _editorClock
+            .MaximumTime.CombineLatest(
+                Scene.Duration.GetObservable(),
+                Scene.Start.GetObservable(),
+                CurrentFrame,
+                FrameRate
+            )
             .Select(i =>
             {
                 var frame = MediaTime.FromFrames(1, i.Fifth);
-                return new MediaTime(Math.Max(
-                    Math.Max(i.First.Flicks - frame.Flicks, i.Second.Flicks + i.Third.Flicks - frame.Flicks),
-                    i.Fourth.Flicks));
+                return new MediaTime(
+                    Math.Max(
+                        Math.Max(i.First.Flicks - frame.Flicks, i.Second.Flicks + i.Third.Flicks - frame.Flicks),
+                        i.Fourth.Flicks
+                    )
+                );
             })
             .ToReadOnlyReactiveProperty()
             .DisposeWith(_disposables);
 
-        TimeDisplayFormat = SettingBinding.Bind(EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig.TimeDisplayFormat, _disposables);
+        TimeDisplayFormat = SettingBinding.Bind(
+            EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig.TimeDisplayFormat,
+            _disposables
+        );
 
         CurrentTimeText = CurrentFrame
             .CombineLatest(FrameRate, TimeDisplayFormat, TimeDisplayFormatter.Format)
@@ -235,7 +250,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             .DisposeWith(_disposables);
 
         // Where the scene ends, which the seek slider's maximum passes when a playhead or an element lies further.
-        EndTimeText = Scene.Start.GetObservable()
+        EndTimeText = Scene
+            .Start.GetObservable()
             .CombineLatest(Scene.Duration.GetObservable(), (start, duration) => start + duration)
             .CombineLatest(FrameRate, TimeDisplayFormat, TimeDisplayFormatter.Format)
             .ToReadOnlyReactivePropertySlim(string.Empty)
@@ -246,15 +262,15 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        PathEditor = new PathEditorViewModel(_editViewModel, this)
-            .DisposeWith(_disposables);
+        PathEditor = new PathEditorViewModel(_editViewModel, this).DisposeWith(_disposables);
         InitializeEditingStage();
         InitializeEffectComparison();
         InitializePuppetPinEditor();
         InitializeFrameOnlyView();
         InitializeNoteTool();
 
-        IsCameraMode.Subscribe(isCameraMode =>
+        IsCameraMode
+            .Subscribe(isCameraMode =>
             {
                 if (isCameraMode)
                 {
@@ -267,7 +283,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             })
             .DisposeWith(_disposables);
 
-        SelectedGizmoMode.Subscribe(mode =>
+        SelectedGizmoMode
+            .Subscribe(mode =>
             {
                 if (IsCameraMode.Value)
                 {
@@ -276,15 +293,21 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             })
             .DisposeWith(_disposables);
 
-        ToneMappingMode = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig.ToneMappingMode.GetObservable()
+        ToneMappingMode = EditViewModel
+            .GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.ToneMappingMode.GetObservable()
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        ToneMappingExposure = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig.ToneMappingExposure.GetObservable()
+        ToneMappingExposure = EditViewModel
+            .GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.ToneMappingExposure.GetObservable()
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        DisplayPeakLuminance = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig.DisplayPeakLuminance.GetObservable()
+        DisplayPeakLuminance = EditViewModel
+            .GetRequiredService<GlobalConfiguration>()
+            .EditorConfig.DisplayPeakLuminance.GetObservable()
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
@@ -296,12 +319,14 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         IsPreviewCheckerboardEnabled = SettingBinding.Bind(editorConfig.IsPreviewCheckerboardEnabled, _disposables);
 
         // Re-render when an onion-skin setting changes.
-        editorConfig.IsOnionSkinEnabled.GetObservable()
+        editorConfig
+            .IsOnionSkinEnabled.GetObservable()
             .CombineLatest(
                 editorConfig.OnionSkinPrevCount.GetObservable(),
                 editorConfig.OnionSkinNextCount.GetObservable(),
                 editorConfig.OnionSkinPrevOpacity.GetObservable(),
-                editorConfig.OnionSkinNextOpacity.GetObservable())
+                editorConfig.OnionSkinNextOpacity.GetObservable()
+            )
             .Skip(1)
             .Subscribe(_ =>
             {
@@ -332,9 +357,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         if (Scene == null)
             return;
 
-        foreach (var scene3D in Scene.Children
-                     .SelectMany(static e => e.Objects)
-                     .OfType<Graphics3D.Scene3D>())
+        foreach (var scene3D in Scene.Children.SelectMany(static e => e.Objects).OfType<Graphics3D.Scene3D>())
         {
             SetPreviewState(scene3D.ShowLightMarkers, visible);
         }
@@ -366,12 +389,15 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     private void UpdateAllGizmoModes(GizmoMode mode)
     {
-        if (Scene == null) return;
+        if (Scene == null)
+            return;
 
-        foreach (var scene3D in Scene.Children
-                     .SelectMany(e => e.Objects)
-                     .OfType<Graphics3D.Scene3D>()
-                     .Where(s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
+        foreach (
+            var scene3D in Scene
+                .Children.SelectMany(e => e.Objects)
+                .OfType<Graphics3D.Scene3D>()
+                .Where(s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue)
+        )
         {
             SetPreviewState(scene3D.GizmoMode, scene3D.GizmoLight.Value.HasValue ? ActiveGizmoMode : mode);
         }
@@ -390,7 +416,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(
                 () => HandleSceneEdited(sender, e),
-                Avalonia.Threading.DispatcherPriority.Background);
+                Avalonia.Threading.DispatcherPriority.Background
+            );
         }
     }
 
@@ -404,18 +431,19 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             return;
         }
 
-        if (IsCameraMode.Value
+        if (
+            IsCameraMode.Value
             && (_selected3DObjects.Count > 0 || _selected3DLight is not null)
             && _gizmoHudSession is null
-            && !IsDragging3DGizmo)
+            && !IsDragging3DGizmo
+        )
         {
             RefreshGizmoHud();
         }
 
         // IsPlaying and the onion-skin config are read here, at handling time, so the off-thread
         // post observes current state rather than whatever was live when the edit was raised.
-        if (e is ElementEditedEventArgs elementEdited
-            && !IsEditAffectingPreview(elementEdited.AffectedRange))
+        if (e is ElementEditedEventArgs elementEdited && !IsEditAffectingPreview(elementEdited.AffectedRange))
         {
             return;
         }
@@ -440,17 +468,21 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         EditorConfig editorConfig = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
         Scene? scene = Scene;
         // A comparison shows no onion skin, so edits confined to its sample frames do not change the preview.
-        bool onionSkinEnabled = editorConfig.IsOnionSkinEnabled.Value && !IsPlaying.Value && scene is not null
-                                && ComparisonTarget is null;
+        bool onionSkinEnabled =
+            editorConfig.IsOnionSkinEnabled.Value && !IsPlaying.Value && scene is not null && ComparisonTarget is null;
 
         return OnionSkinHelper.IsEditAffectingPreview(
             affectedRange,
             _editorClock.CurrentTime.Value,
             onionSkinEnabled,
-            editorConfig.OnionSkinPrevCount.Value, editorConfig.OnionSkinPrevOpacity.Value,
-            editorConfig.OnionSkinNextCount.Value, editorConfig.OnionSkinNextOpacity.Value,
+            editorConfig.OnionSkinPrevCount.Value,
+            editorConfig.OnionSkinPrevOpacity.Value,
+            editorConfig.OnionSkinNextCount.Value,
+            editorConfig.OnionSkinNextOpacity.Value,
             GetFrameRate(),
-            scene?.Start.Value ?? default, scene?.Duration.Value ?? default);
+            scene?.Start.Value ?? default,
+            scene?.Duration.Value ?? default
+        );
     }
 
     public Subject<Unit> AfterRendered { get; } = new();
@@ -484,7 +516,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     public ReactivePropertySlim<float> PlaybackSpeed { get; } = new(1.0f);
 
-    public ReactivePropertySlim<PlaybackDirection> PlaybackDirection { get; } = new(ViewModels.PlaybackDirection.Stopped);
+    public ReactivePropertySlim<PlaybackDirection> PlaybackDirection { get; } =
+        new(ViewModels.PlaybackDirection.Stopped);
 
     public ReactivePropertySlim<bool> IsLoopEnabled { get; } = new(false);
 
@@ -561,7 +594,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     {
         frameCacheManager.Options = frameCacheManager.Options with
         {
-            Size = PreviewFrameCacheSizing.DeriveCacheSize(EditViewModel.PreviewSurfaceSize.Value, frameCacheManager.FrameSize)
+            Size = PreviewFrameCacheSizing.DeriveCacheSize(
+                EditViewModel.PreviewSurfaceSize.Value,
+                frameCacheManager.FrameSize
+            ),
         };
     }
 
@@ -571,7 +607,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     public MediaTime? GetPlaybackTime()
     {
-        if (!IsPlaying.Value) return null;
+        if (!IsPlaying.Value)
+            return null;
 
         return Volatile.Read(ref _activeTicker)?.CurrentTime ?? _editorClock.CurrentTime.Value;
     }
@@ -582,7 +619,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     {
         var part = new PartPlayback(end);
         Play(part);
-        if (_part != part) return false;
+        if (_part != part)
+            return false;
 
         await IsPlaying.Where(static playing => !playing).Take(1).DefaultIfEmpty();
         return part.IsPlayed;
@@ -590,8 +628,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     private void Play(PartPlayback? part)
     {
-        if (_isDisposing || _isPausing || IsPlaying.Value) return;
-        if (!_isEnabled.Value || Scene == null) return;
+        if (_isDisposing || _isPausing || IsPlaying.Value)
+            return;
+        if (!_isEnabled.Value || Scene == null)
+            return;
 
         UpdatePreviewSurfaceSize();
         UsageTelemetry.Current?.Record("playback.started", feature: "normal");
@@ -643,7 +683,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     {
         return await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
             () => TryApplyLogged(generation, update),
-            Avalonia.Threading.DispatcherPriority.Normal);
+            Avalonia.Threading.DispatcherPriority.Normal
+        );
     }
 
     // On the UI thread an exception that escapes a dispatcher job ends the process, so a subscriber that throws
@@ -657,16 +698,22 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "An exception occurred while changing the playback state. ({SceneId})",
-                _editViewModel.SceneId);
+            _logger.LogError(
+                ex,
+                "An exception occurred while changing the playback state. ({SceneId})",
+                _editViewModel.SceneId
+            );
             try
             {
                 _sessionGuard.TryApply(generation, () => IsPlaying.Value = false);
             }
             catch (Exception stopEx)
             {
-                _logger.LogError(stopEx, "An exception occurred while stopping the playback. ({SceneId})",
-                    _editViewModel.SceneId);
+                _logger.LogError(
+                    stopEx,
+                    "An exception occurred while stopping the playback. ({SceneId})",
+                    _editViewModel.SceneId
+                );
             }
 
             return false;
@@ -675,7 +722,9 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     private PlaybackRange? GetSelectedLoopRange(Scene scene, Rational rate)
     {
-        if (EditViewModel.FindToolTab<TimelineTabViewModel>()?.FrameSelection.Value is not FrameSelectionRange selection)
+        if (
+            EditViewModel.FindToolTab<TimelineTabViewModel>()?.FrameSelection.Value is not FrameSelectionRange selection
+        )
             return null;
 
         PlaybackRange sceneRange = PlaybackRange.From(scene.Start.Value, scene.Start.Value, scene.Duration.Value, rate);
@@ -690,10 +739,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         // able to stop at that point without waiting for the UI to capture the selection.
         bool canStart = false;
         if (!TryApplyLogged(generation, () =>
-        {
-            canStart = !IsPlaybackStartupCanceled(playbackToken);
-            if (!canStart) IsPlaying.Value = false;
-        }) || !canStart)
+            {
+                canStart = !IsPlaybackStartupCanceled(playbackToken);
+                if (!canStart)
+                    IsPlaying.Value = false;
+            }) || !canStart)
         {
             return false;
         }
@@ -709,50 +759,66 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         // Startup can resume after a timeout or disposal. Capture editor state while the session
         // still owns it; no native calls or composition run inside this short ownership lock.
         if (!await TryApplyOnUIThreadAsync(generation, () =>
-        {
-            if (IsPlaybackStartupCanceled(playbackToken) || !_isEnabled.Value || Scene is not { } currentScene)
             {
-                IsPlaying.Value = false;
-                return;
-            }
-
-            scene = currentScene;
-            BufferStatusViewModel bufferStatus = EditViewModel.BufferStatus;
-            frameCacheManager = EditViewModel.FrameCacheManager.Value;
-            sampleRate = EditViewModel.Composer.Value.SampleRate;
-            rate = GetFrameRate();
-            startTime = _editorClock.CurrentTime.Value;
-            // Computed once for the producer and the ticker, rounded as the paused preview rounds the playhead.
-            range = PlaybackRange.From(startTime, scene.Start.Value, GetPlaybackEnd(scene) - scene.Start.Value, rate);
-            if (Loops)
-            {
-                PlaybackRange? selected = GetSelectedLoopRange(scene, rate);
-                if (selected is { } selection)
+                if (IsPlaybackStartupCanceled(playbackToken) || !_isEnabled.Value || Scene is not { } currentScene)
                 {
-                    MediaTime firstTime = MediaTime.FromFrames(selection.StartFrame, rate);
-                    MediaTime endTime = MediaTime.FromFrames(selection.EndFrame, rate);
-                    if (restarting || startTime < firstTime || startTime >= endTime)
-                        startTime = firstTime;
-                    int first = (int)startTime.ToFrame(rate, MidpointRounding.AwayFromZero);
-                    range = new PlaybackRange(Math.Clamp(first, selection.StartFrame, selection.EndFrame - 1), selection.EndFrame);
+                    IsPlaying.Value = false;
+                    return;
                 }
 
-                if (range.StartFrame < range.EndFrame)
-                    loop = CreateLoopPlayback(scene, range, rate, sampleRate, startTime, selected.HasValue, generation);
-            }
-            DetachSceneEdited(scene);
-            _currentFrameSubscription?.Dispose();
-            _currentFrameSubscription = null;
-            bufferStatus.StartTime.Value = startTime;
-            bufferStatus.EndTime.Value = startTime;
-            frameCacheManager.Options = frameCacheManager.Options with
-            {
-                DeletionStrategy = FrameCacheDeletionStrategy.BackwardBlock
-            };
-            frameCacheManager.CurrentFrame = range.StartFrame;
-            Interlocked.Increment(ref _previewPlaybackId);
-            ready = true;
-        }) || !ready)
+                scene = currentScene;
+                BufferStatusViewModel bufferStatus = EditViewModel.BufferStatus;
+                frameCacheManager = EditViewModel.FrameCacheManager.Value;
+                sampleRate = EditViewModel.Composer.Value.SampleRate;
+                rate = GetFrameRate();
+                startTime = _editorClock.CurrentTime.Value;
+                // Computed once for the producer and the ticker, rounded as the paused preview rounds the playhead.
+                range = PlaybackRange.From(
+                    startTime,
+                    scene.Start.Value,
+                    GetPlaybackEnd(scene) - scene.Start.Value,
+                    rate
+                );
+                if (Loops)
+                {
+                    PlaybackRange? selected = GetSelectedLoopRange(scene, rate);
+                    if (selected is { } selection)
+                    {
+                        MediaTime firstTime = MediaTime.FromFrames(selection.StartFrame, rate);
+                        MediaTime endTime = MediaTime.FromFrames(selection.EndFrame, rate);
+                        if (restarting || startTime < firstTime || startTime >= endTime)
+                            startTime = firstTime;
+                        int first = (int)startTime.ToFrame(rate, MidpointRounding.AwayFromZero);
+                        range = new PlaybackRange(
+                            Math.Clamp(first, selection.StartFrame, selection.EndFrame - 1),
+                            selection.EndFrame
+                        );
+                    }
+
+                    if (range.StartFrame < range.EndFrame)
+                        loop = CreateLoopPlayback(
+                            scene,
+                            range,
+                            rate,
+                            sampleRate,
+                            startTime,
+                            selected.HasValue,
+                            generation
+                        );
+                }
+                DetachSceneEdited(scene);
+                _currentFrameSubscription?.Dispose();
+                _currentFrameSubscription = null;
+                bufferStatus.StartTime.Value = startTime;
+                bufferStatus.EndTime.Value = startTime;
+                frameCacheManager.Options = frameCacheManager.Options with
+                {
+                    DeletionStrategy = FrameCacheDeletionStrategy.BackwardBlock,
+                };
+                frameCacheManager.CurrentFrame = range.StartFrame;
+                Interlocked.Increment(ref _previewPlaybackId);
+                ready = true;
+            }) || !ready)
         {
             return false;
         }
@@ -762,17 +828,30 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         try
         {
             BufferedPlayer playerImpl = null!;
-            if (!_sessionGuard.TryApply(generation, () =>
+            if (
+                !_sessionGuard.TryApply(generation, () =>
                     playerImpl = new BufferedPlayer(
-                        EditViewModel, IsPlaying, rate, playbackToken, loop,
+                        EditViewModel,
+                        IsPlaying,
+                        rate,
+                        playbackToken,
+                        loop,
                         // A part behind the end of the scene has no frame to wait for.
-                        signalsFirstFrame: _part != null && range.StartFrame < range.EndFrame)))
+                        signalsFirstFrame: _part != null && range.StartFrame < range.EndFrame
+                    )
+                )
+            )
                 return false;
             using var playerLifetime = playerImpl;
             if (!_sessionGuard.TryApply(generation, () => playerImpl.Start(range)))
                 return false;
-            _logger.LogInformation("Start the playback. ({SceneId}, {Rate}, {StartFrame}, {EndFrame})",
-                _editViewModel.SceneId, rate, range.StartFrame, range.EndFrame);
+            _logger.LogInformation(
+                "Start the playback. ({SceneId}, {Rate}, {StartFrame}, {EndFrame})",
+                _editViewModel.SceneId,
+                rate,
+                range.StartFrame,
+                range.EndFrame
+            );
 
             bool firstFrameShown = false;
             if (loop != null || _part != null)
@@ -794,10 +873,12 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                     using (first)
                     {
                         firstFrameShown = await TryApplyOnUIThreadAsync(generation, () =>
-                            PresentPlaybackFrame(first, startTime, rate, generation));
+                            PresentPlaybackFrame(first, startTime, rate, generation)
+                        );
                     }
 
-                    if (!firstFrameShown) return false;
+                    if (!firstFrameShown)
+                        return false;
                 }
             }
 
@@ -811,8 +892,18 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             await clock.StartedTask;
 
             ticker = new PlaybackTicker(
-                this, generation, playerImpl, clock, rate, range.StartFrame, range.EndFrame, startTime,
-                DateTime.UtcNow, loop, firstFrameShown);
+                this,
+                generation,
+                playerImpl,
+                clock,
+                rate,
+                range.StartFrame,
+                range.EndFrame,
+                startTime,
+                DateTime.UtcNow,
+                loop,
+                firstFrameShown
+            );
             // A session a Pause() timeout abandoned during startup must not replace the clock of the one after it.
             _sessionGuard.TryApply(generation, () => Volatile.Write(ref _activeTicker, ticker));
 
@@ -836,19 +927,21 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             // Pause()'s timeout path does. On the UI thread, after retiring the ticker, so nothing it posted
             // lands after the stopped state, the rewind or a restart.
             PlaybackTicker? finishedTicker = ticker;
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                finishedTicker?.Retire();
-                TryApplyLogged(generation, RestoreStoppedPreviewState);
-            }, Avalonia.Threading.DispatcherPriority.Normal);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
+                () =>
+                {
+                    finishedTicker?.Retire();
+                    TryApplyLogged(generation, RestoreStoppedPreviewState);
+                },
+                Avalonia.Threading.DispatcherPriority.Normal
+            );
 
             _logger.LogInformation("End the playback. ({SceneId})", _editViewModel.SceneId);
         }
 
         // ループ再生が自然に終端へ達したら先頭に戻して再開を要求する。Pause() のタイムアウトで所有を
         // 失ったタスクは、停止したエディタや後のセッションの再生位置を戻さない。
-        if (_sessionGuard.Owns(generation) && Loops && ticker is { ReachedNaturalEnd: true }
-            && Scene is { } loopScene)
+        if (_sessionGuard.Owns(generation) && Loops && ticker is { ReachedNaturalEnd: true } && Scene is { } loopScene)
         {
             return await TryApplyOnUIThreadAsync(generation, () =>
             {
@@ -869,8 +962,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         return _part is { } part && part.End < end ? part.End : end;
     }
 
-    private bool IsPlaybackStartupCanceled(CancellationToken playbackToken)
-        => playbackToken.IsCancellationRequested || _isPausing || _stopRequested || _isDisposing;
+    private bool IsPlaybackStartupCanceled(CancellationToken playbackToken) =>
+        playbackToken.IsCancellationRequested || _isPausing || _stopRequested || _isDisposing;
 
     private void PresentPlaybackFrame(BufferedPlayer.Frame frame, MediaTime outputTime, Rational rate, int generation)
     {
@@ -897,22 +990,38 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         public void MarkPlayed() => _isPlayed = true;
     }
 
-    private LoopPlayback CreateLoopPlayback(Scene scene, PlaybackRange first, Rational rate, int sampleRate,
-        MediaTime startTime, bool selectedPass, int generation)
+    private LoopPlayback CreateLoopPlayback(
+        Scene scene,
+        PlaybackRange first,
+        Rational rate,
+        int sampleRate,
+        MediaTime startTime,
+        bool selectedPass,
+        int generation
+    )
     {
-        return new LoopPlayback(first, rate, sampleRate, () => Dispatcher.UIThread.Invoke(() =>
-        {
-            if (!Loops || _stopRequested || !_sessionGuard.Owns(generation))
-                return (PlaybackRange?)null;
+        return new LoopPlayback(
+            first,
+            rate,
+            sampleRate,
+            () =>
+                Dispatcher.UIThread.Invoke(() =>
+                {
+                    if (!Loops || _stopRequested || !_sessionGuard.Owns(generation))
+                        return (PlaybackRange?)null;
 
-            PlaybackRange? selection = GetSelectedLoopRange(scene, rate);
-            // Without a selection on either side, use the existing whole-scene restart.
-            // Joining either side of a selected wrap keeps the audio device running.
-            if (!selectedPass && !selection.HasValue) return null;
-            selectedPass = selection.HasValue;
-            PlaybackRange next = selection ?? PlaybackRange.From(scene.Start.Value, scene.Start.Value, scene.Duration.Value, rate);
-            return next.StartFrame < next.EndFrame ? next : null;
-        }), startTime);
+                    PlaybackRange? selection = GetSelectedLoopRange(scene, rate);
+                    // Without a selection on either side, use the existing whole-scene restart.
+                    // Joining either side of a selected wrap keeps the audio device running.
+                    if (!selectedPass && !selection.HasValue)
+                        return null;
+                    selectedPass = selection.HasValue;
+                    PlaybackRange next = selection
+                        ?? PlaybackRange.From(scene.Start.Value, scene.Start.Value, scene.Duration.Value, rate);
+                    return next.StartFrame < next.EndFrame ? next : null;
+                }),
+            startTime
+        );
     }
 
     private void RefreshPreviewAfterPlayback(Task completed)
@@ -947,7 +1056,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 FrameCacheManager frameCacheManager = EditViewModel.FrameCacheManager.Value;
                 frameCacheManager.Options = frameCacheManager.Options with
                 {
-                    DeletionStrategy = FrameCacheDeletionStrategy.Old
+                    DeletionStrategy = FrameCacheDeletionStrategy.Old,
                 };
 
                 _currentFrameSubscription?.Dispose();
@@ -977,7 +1086,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     public Rational GetFrameRate() => Scene.GetFrameRate();
 
     // Writes a time as the player writes the current time.
-    public string FormatTime(MediaTime time) => TimeDisplayFormatter.Format(time, FrameRate.Value, TimeDisplayFormat.Value);
+    public string FormatTime(MediaTime time) =>
+        TimeDisplayFormatter.Format(time, FrameRate.Value, TimeDisplayFormat.Value);
 
     // The scene's first and last frames, where a start or end within a tick of a frame counts as that frame.
     private (MediaTime First, MediaTime Last) GetFirstAndLastFrames()
@@ -1003,7 +1113,9 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 return _pauseTask;
             _isPausing = true;
             return _pauseTask = Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
-                PauseCore, Avalonia.Threading.DispatcherPriority.Normal);
+                PauseCore,
+                Avalonia.Threading.DispatcherPriority.Normal
+            );
         }
     }
 
@@ -1047,7 +1159,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             // mutate its inputs. Awaiting these barriers keeps the UI dispatcher responsive.
             await Task.WhenAll(
                 ComposeThread.Dispatcher.InvokeAsync(static () => { }),
-                RenderThread.Dispatcher.InvokeAsync(static () => { }));
+                RenderThread.Dispatcher.InvokeAsync(static () => { })
+            );
             RestoreStoppedPreviewState();
         }
         finally
@@ -1065,17 +1178,24 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         // Run after the caller's synchronous history mutation. During the drain, preview handoffs
         // were suppressed so they could not enqueue scene work behind the barriers.
         if (!_isDisposing)
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                UpdatePreviewSurfaceSize();
-                QueueRender();
-            }, Avalonia.Threading.DispatcherPriority.Background);
+            Avalonia.Threading.Dispatcher.UIThread.Post(
+                () =>
+                {
+                    UpdatePreviewSurfaceSize();
+                    QueueRender();
+                },
+                Avalonia.Threading.DispatcherPriority.Background
+            );
     }
 
     // Waits at most timeout: true when the playback task finished (its fault is rethrown), false when a task
     // blocked in a native audio call is left running, logged and observed, so it cannot hold the history gate.
     internal static async Task<bool> WaitForPlaybackStopAsync(
-        Task playbackTask, TimeSpan timeout, ILogger logger, string sceneId)
+        Task playbackTask,
+        TimeSpan timeout,
+        ILogger logger,
+        string sceneId
+    )
     {
         Task finished = await Task.WhenAny(playbackTask, Task.Delay(timeout)).ConfigureAwait(false);
         if (finished == playbackTask)
@@ -1087,15 +1207,18 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
         logger.LogError(
             "Playback task did not stop within {Timeout} on pause; abandoning native playback and draining scene work. ({SceneId})",
-            timeout, sceneId);
+            timeout,
+            sceneId
+        );
         // Observe a late fault so abandoning the task does not raise an unobserved-exception event.
         _ = playbackTask.ContinueWith(
-            static (t, s) => ((ILogger)s!).LogError(
-                t.Exception, "Abandoned playback task faulted after a pause timeout."),
+            static (t, s) =>
+                ((ILogger)s!).LogError(t.Exception, "Abandoned playback task faulted after a pause timeout."),
             logger,
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
         return false;
     }
 

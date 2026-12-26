@@ -39,7 +39,12 @@ internal static unsafe class MacNative
     // ---- Core Foundation ----
 
     [DllImport(CoreFoundation)]
-    public static extern nint CFDictionaryCreateMutable(nint allocator, nint capacity, nint keyCallBacks, nint valueCallBacks);
+    public static extern nint CFDictionaryCreateMutable(
+        nint allocator,
+        nint capacity,
+        nint keyCallBacks,
+        nint valueCallBacks
+    );
 
     [DllImport(CoreFoundation)]
     public static extern void CFDictionarySetValue(nint dictionary, nint key, nint value);
@@ -51,7 +56,8 @@ internal static unsafe class MacNative
     public static extern void CFRelease(nint value);
 
     /// <summary>The address of a data symbol of Core Foundation, such as the callbacks of a dictionary of CF types.</summary>
-    public static nint CoreFoundationSymbol(string name) => NativeLibrary.GetExport(NativeLibrary.Load(CoreFoundation), name);
+    public static nint CoreFoundationSymbol(string name) =>
+        NativeLibrary.GetExport(NativeLibrary.Load(CoreFoundation), name);
 
     /// <summary>The value of one of Core Foundation's exported constants, such as <c>kCFBooleanTrue</c>.</summary>
     public static nint CoreFoundationConstant(string name) => Marshal.ReadIntPtr(CoreFoundationSymbol(name));

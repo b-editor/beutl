@@ -41,7 +41,8 @@ internal sealed class CachedSkRuntimeEffect : IDisposable
         {
             effect?.Dispose();
             throw new InvalidOperationException(
-                $"SkSL program validation failed: {errorText ?? "the backend returned no program"}");
+                $"SkSL program validation failed: {errorText ?? "the backend returned no program"}"
+            );
         }
 
         return new CachedSkRuntimeEffect(effect, Math.Max(1, retainedBytes));

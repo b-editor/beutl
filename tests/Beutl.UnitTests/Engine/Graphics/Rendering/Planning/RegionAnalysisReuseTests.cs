@@ -29,7 +29,8 @@ public sealed class RegionAnalysisReuseTests
             Assert.That(
                 compiled.Regions.FragmentRequirements,
                 Is.Not.Empty,
-                "the surviving analysis must be the full one, not the measurement-only pass");
+                "the surviving analysis must be the full one, not the measurement-only pass"
+            );
         });
     }
 
@@ -85,24 +86,25 @@ public sealed class RegionAnalysisReuseTests
         {
             Assert.That(compiler.RegionAnalysisCount, Is.EqualTo(1));
             Assert.That(compiler.ForwardMetadataPassCount, Is.EqualTo(2));
-            RenderFragmentReference capture = graph.Fragments.Single(
-                static f => f.Kind == RenderFragmentKind.BuiltInBackdropCapture);
+            RenderFragmentReference capture = graph.Fragments.Single(static f =>
+                f.Kind == RenderFragmentKind.BuiltInBackdropCapture
+            );
             Assert.That(compiled.Regions.Metadata[capture.Id!.Value].Bounds, Is.EqualTo(s_bounds));
         });
     }
 
-    private static RenderRequestOptions Options(
-        RenderRequestPurpose purpose = RenderRequestPurpose.Frame)
-        => new(
+    private static RenderRequestOptions Options(RenderRequestPurpose purpose = RenderRequestPurpose.Frame) =>
+        new(
             RenderIntent.Preview,
             purpose,
             targetDomain: s_bounds,
             requestedRegion: s_bounds,
-            cachePolicy: RenderCacheOptions.Disabled);
+            cachePolicy: RenderCacheOptions.Disabled
+        );
 
     private sealed class NestedTargetParentNode(RenderNode child) : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => _ = context.RecordNestedTargetAtScale(child, s_bounds, 1);
+        public override void Process(RenderNodeContext context) =>
+            _ = context.RecordNestedTargetAtScale(child, s_bounds, 1);
     }
 }

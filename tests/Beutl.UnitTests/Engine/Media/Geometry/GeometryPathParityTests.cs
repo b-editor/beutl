@@ -15,8 +15,7 @@ public sealed class GeometryPathParityTests
 {
     private static readonly Dictionary<string, string> s_expectedPaths = new()
     {
-        ["Ellipse"] =
-            """
+        ["Ellipse"] = """
             fillType=Winding
             points=9
             verbs=6
@@ -31,8 +30,7 @@ public sealed class GeometryPathParityTests
             [5] Close
             [6] Done
             """,
-        ["EllipseWithInfiniteWidth"] =
-            """
+        ["EllipseWithInfiniteWidth"] = """
             fillType=Winding
             points=3
             verbs=4
@@ -45,8 +43,7 @@ public sealed class GeometryPathParityTests
             [3] Close
             [4] Done
             """,
-        ["Rect"] =
-            """
+        ["Rect"] = """
             fillType=Winding
             points=5
             verbs=6
@@ -61,8 +58,7 @@ public sealed class GeometryPathParityTests
             [5] Close
             [6] Done
             """,
-        ["RectWithTransformAndFillType"] =
-            """
+        ["RectWithTransformAndFillType"] = """
             fillType=EvenOdd
             points=5
             verbs=6
@@ -77,8 +73,7 @@ public sealed class GeometryPathParityTests
             [5] Close
             [6] Done
             """,
-        ["RoundedRectSmoothed"] =
-            """
+        ["RoundedRectSmoothed"] = """
             fillType=Winding
             points=29
             verbs=15
@@ -102,8 +97,7 @@ public sealed class GeometryPathParityTests
             [14] Close
             [15] Done
             """,
-        ["RoundedRectSquare"] =
-            """
+        ["RoundedRectSquare"] = """
             fillType=Winding
             points=8
             verbs=9
@@ -121,8 +115,7 @@ public sealed class GeometryPathParityTests
             [8] Close
             [9] Done
             """,
-        ["PathGeometryParsed"] =
-            """
+        ["PathGeometryParsed"] = """
             fillType=Winding
             points=7
             verbs=5
@@ -136,8 +129,7 @@ public sealed class GeometryPathParityTests
             [4] Close
             [5] Done
             """,
-        ["PathGeometryAllSegmentKinds"] =
-            """
+        ["PathGeometryAllSegmentKinds"] = """
             fillType=Winding
             points=13
             verbs=7
@@ -153,8 +145,7 @@ public sealed class GeometryPathParityTests
             [6] Conic {X=13.109591, Y=25.046953} {X=36.348545, Y=35.0065} {X=40, Y=20} w=0.61361474
             [7] Done
             """,
-        ["PathGeometryWithoutStartPoint"] =
-            """
+        ["PathGeometryWithoutStartPoint"] = """
             fillType=Winding
             points=12
             verbs=6
@@ -169,8 +160,7 @@ public sealed class GeometryPathParityTests
             [5] Conic {X=13.109591, Y=25.046953} {X=36.348545, Y=35.0065} {X=40, Y=20} w=0.61361474
             [6] Done
             """,
-        ["PathGeometryClosedWithoutStartPoint"] =
-            """
+        ["PathGeometryClosedWithoutStartPoint"] = """
             fillType=Winding
             points=13
             verbs=8
@@ -187,8 +177,7 @@ public sealed class GeometryPathParityTests
             [7] Close
             [8] Done
             """,
-        ["PathGeometryMultipleFigures"] =
-            """
+        ["PathGeometryMultipleFigures"] = """
             fillType=Winding
             points=15
             verbs=9
@@ -210,107 +199,129 @@ public sealed class GeometryPathParityTests
 
     private static IEnumerable<TestCaseData> Cases()
     {
-        yield return new TestCaseData((Func<Geometry>)(() => new EllipseGeometry
-        {
-            Width = { Value = 100 },
-            Height = { Value = 50 },
-        })).SetName("Ellipse");
+        yield return new TestCaseData(
+            (Func<Geometry>)(() => new EllipseGeometry { Width = { Value = 100 }, Height = { Value = 50 } })
+        ).SetName("Ellipse");
 
-        yield return new TestCaseData((Func<Geometry>)(() => new EllipseGeometry
-        {
-            Width = { Value = float.PositiveInfinity },
-            Height = { Value = 50 },
-        })).SetName("EllipseWithInfiniteWidth");
+        yield return new TestCaseData(
+            (Func<Geometry>)(
+                () => new EllipseGeometry { Width = { Value = float.PositiveInfinity }, Height = { Value = 50 } }
+            )
+        ).SetName("EllipseWithInfiniteWidth");
 
-        yield return new TestCaseData((Func<Geometry>)(() => new RectGeometry
-        {
-            Width = { Value = 30 },
-            Height = { Value = 40 },
-        })).SetName("Rect");
+        yield return new TestCaseData(
+            (Func<Geometry>)(() => new RectGeometry { Width = { Value = 30 }, Height = { Value = 40 } })
+        ).SetName("Rect");
 
-        yield return new TestCaseData((Func<Geometry>)(() =>
-        {
-            var geometry = new RectGeometry
-            {
-                Width = { Value = 30 },
-                Height = { Value = 40 },
-            };
-            geometry.FillType.Value = PathFillType.EvenOdd;
-            geometry.Transform.Value = new RotationTransform { Rotation = { Value = 30 } };
-            return geometry;
-        })).SetName("RectWithTransformAndFillType");
+        yield return new TestCaseData(
+            (Func<Geometry>)(
+                () =>
+                {
+                    var geometry = new RectGeometry { Width = { Value = 30 }, Height = { Value = 40 } };
+                    geometry.FillType.Value = PathFillType.EvenOdd;
+                    geometry.Transform.Value = new RotationTransform { Rotation = { Value = 30 } };
+                    return geometry;
+                }
+            )
+        ).SetName("RectWithTransformAndFillType");
 
-        yield return new TestCaseData((Func<Geometry>)(() => new RoundedRectGeometry
-        {
-            Width = { Value = 120 },
-            Height = { Value = 80 },
-            CornerRadius = { Value = new CornerRadius(12, 4, 30, 0) },
-            Smoothing = { Value = 60 },
-        })).SetName("RoundedRectSmoothed");
+        yield return new TestCaseData(
+            (Func<Geometry>)(
+                () =>
+                    new RoundedRectGeometry
+                    {
+                        Width = { Value = 120 },
+                        Height = { Value = 80 },
+                        CornerRadius = { Value = new CornerRadius(12, 4, 30, 0) },
+                        Smoothing = { Value = 60 },
+                    }
+            )
+        ).SetName("RoundedRectSmoothed");
 
-        yield return new TestCaseData((Func<Geometry>)(() => new RoundedRectGeometry
-        {
-            Width = { Value = 120 },
-            Height = { Value = 80 },
-            CornerRadius = { Value = new CornerRadius(0) },
-            Smoothing = { Value = 0 },
-        })).SetName("RoundedRectSquare");
+        yield return new TestCaseData(
+            (Func<Geometry>)(
+                () =>
+                    new RoundedRectGeometry
+                    {
+                        Width = { Value = 120 },
+                        Height = { Value = 80 },
+                        CornerRadius = { Value = new CornerRadius(0) },
+                        Smoothing = { Value = 0 },
+                    }
+            )
+        ).SetName("RoundedRectSquare");
 
-        yield return new TestCaseData((Func<Geometry>)(() =>
-            PathGeometry.Parse("M 10 10 L 60 10 Q 80 30 60 50 C 40 60 20 60 10 50 Z")))
-            .SetName("PathGeometryParsed");
+        yield return new TestCaseData(
+            (Func<Geometry>)(() => PathGeometry.Parse("M 10 10 L 60 10 Q 80 30 60 50 C 40 60 20 60 10 50 Z"))
+        ).SetName("PathGeometryParsed");
 
         yield return new TestCaseData((Func<Geometry>)AllSegmentKinds).SetName("PathGeometryAllSegmentKinds");
 
-        yield return new TestCaseData((Func<Geometry>)(() =>
-        {
-            PathGeometry geometry = AllSegmentKinds();
-            geometry.Figures[0].StartPoint.Value = new Point(float.NaN, float.NaN);
-            return geometry;
-        })).SetName("PathGeometryWithoutStartPoint");
+        yield return new TestCaseData(
+            (Func<Geometry>)(
+                () =>
+                {
+                    PathGeometry geometry = AllSegmentKinds();
+                    geometry.Figures[0].StartPoint.Value = new Point(float.NaN, float.NaN);
+                    return geometry;
+                }
+            )
+        ).SetName("PathGeometryWithoutStartPoint");
 
-        yield return new TestCaseData((Func<Geometry>)(() =>
-        {
-            PathGeometry geometry = AllSegmentKinds();
-            geometry.Figures[0].StartPoint.Value = new Point(float.NaN, float.NaN);
-            geometry.Figures[0].IsClosed.Value = true;
-            return geometry;
-        })).SetName("PathGeometryClosedWithoutStartPoint");
+        yield return new TestCaseData(
+            (Func<Geometry>)(
+                () =>
+                {
+                    PathGeometry geometry = AllSegmentKinds();
+                    geometry.Figures[0].StartPoint.Value = new Point(float.NaN, float.NaN);
+                    geometry.Figures[0].IsClosed.Value = true;
+                    return geometry;
+                }
+            )
+        ).SetName("PathGeometryClosedWithoutStartPoint");
 
-        yield return new TestCaseData((Func<Geometry>)(() =>
-        {
-            PathGeometry geometry = AllSegmentKinds();
-            geometry.Figures.Add(new PathFigure
-            {
-                StartPoint = { Value = new Point(200, 200) },
-                Segments = { new LineSegment(new Point(260, 240)) },
-            });
-            return geometry;
-        })).SetName("PathGeometryMultipleFigures");
+        yield return new TestCaseData(
+            (Func<Geometry>)(
+                () =>
+                {
+                    PathGeometry geometry = AllSegmentKinds();
+                    geometry.Figures.Add(
+                        new PathFigure
+                        {
+                            StartPoint = { Value = new Point(200, 200) },
+                            Segments = { new LineSegment(new Point(260, 240)) },
+                        }
+                    );
+                    return geometry;
+                }
+            )
+        ).SetName("PathGeometryMultipleFigures");
     }
 
     private static PathGeometry AllSegmentKinds()
     {
         var geometry = new PathGeometry();
-        geometry.Figures.Add(new PathFigure
-        {
-            StartPoint = { Value = new Point(5, 5) },
-            Segments =
+        geometry.Figures.Add(
+            new PathFigure
             {
-                new LineSegment(new Point(50, 5)),
-                new QuadraticBezierSegment(new Point(70, 15), new Point(50, 35)),
-                new CubicBezierSegment(new Point(40, 55), new Point(20, 55), new Point(10, 40)),
-                new ConicSegment(new Point(0, 25), new Point(5, 5), 0.7f),
-                new ArcSegment
+                StartPoint = { Value = new Point(5, 5) },
+                Segments =
                 {
-                    Radius = { Value = new Size(20, 12) },
-                    RotationAngle = { Value = 15 },
-                    IsLargeArc = { Value = true },
-                    SweepClockwise = { Value = false },
-                    Point = { Value = new Point(40, 20) },
+                    new LineSegment(new Point(50, 5)),
+                    new QuadraticBezierSegment(new Point(70, 15), new Point(50, 35)),
+                    new CubicBezierSegment(new Point(40, 55), new Point(20, 55), new Point(10, 40)),
+                    new ConicSegment(new Point(0, 25), new Point(5, 5), 0.7f),
+                    new ArcSegment
+                    {
+                        Radius = { Value = new Size(20, 12) },
+                        RotationAngle = { Value = 15 },
+                        IsLargeArc = { Value = true },
+                        SweepClockwise = { Value = false },
+                        Point = { Value = new Point(40, 20) },
+                    },
                 },
-            },
-        });
+            }
+        );
         return geometry;
     }
 
@@ -348,11 +359,9 @@ public sealed class GeometryPathParityTests
     {
         Geometry geometry = create();
         using Geometry.Resource resource = geometry.ToResource(CompositionContext.Default);
-        using Pen.Resource pen = new Pen
-        {
-            Brush = { Value = Brushes.Black },
-            Thickness = { Value = 6 },
-        }.ToResource(CompositionContext.Default);
+        using Pen.Resource pen = new Pen { Brush = { Value = Brushes.Black }, Thickness = { Value = 6 } }.ToResource(
+            CompositionContext.Default
+        );
         SKPath expected = resource.GetCachedPath();
         Rect expectedBounds = expected.TightBounds.ToGraphicsRect();
         using SKPath expectedStroke = PenHelper.CreateStrokePath(expected, pen, expectedBounds);
@@ -362,13 +371,13 @@ public sealed class GeometryPathParityTests
             Assert.That(resource.Bounds, Is.EqualTo(expectedBounds));
             Assert.That(
                 GeometryPathSnapshot.Describe(resource.GetCachedStrokePath(pen)),
-                Is.EqualTo(GeometryPathSnapshot.Describe(expectedStroke)).AsCollection);
-            Assert.That(
-                resource.GetRenderBounds(pen),
-                Is.EqualTo(expectedStroke.TightBounds.ToGraphicsRect()));
+                Is.EqualTo(GeometryPathSnapshot.Describe(expectedStroke)).AsCollection
+            );
+            Assert.That(resource.GetRenderBounds(pen), Is.EqualTo(expectedStroke.TightBounds.ToGraphicsRect()));
             Assert.That(
                 resource.FillContains(expectedBounds.Center),
-                Is.EqualTo(expected.Contains(expectedBounds.Center.X, expectedBounds.Center.Y)));
+                Is.EqualTo(expected.Contains(expectedBounds.Center.X, expectedBounds.Center.Y))
+            );
         }
     }
 
@@ -407,43 +416,41 @@ public sealed class GeometryPathParityTests
         var copy = new PathGeometry.Resource();
         foreach (PathFigure.Resource figure in source.Figures)
         {
-            var figureCopy = new PathFigure.Resource
-            {
-                StartPoint = figure.StartPoint,
-                IsClosed = figure.IsClosed,
-            };
+            var figureCopy = new PathFigure.Resource { StartPoint = figure.StartPoint, IsClosed = figure.IsClosed };
             foreach (PathSegment.Resource segment in figure.Segments)
             {
-                figureCopy.Segments.Add(segment switch
-                {
-                    LineSegment.Resource s => new LineSegment.Resource { Point = s.Point },
-                    QuadraticBezierSegment.Resource s => new QuadraticBezierSegment.Resource
+                figureCopy.Segments.Add(
+                    segment switch
                     {
-                        ControlPoint = s.ControlPoint,
-                        EndPoint = s.EndPoint,
-                    },
-                    CubicBezierSegment.Resource s => new CubicBezierSegment.Resource
-                    {
-                        ControlPoint1 = s.ControlPoint1,
-                        ControlPoint2 = s.ControlPoint2,
-                        EndPoint = s.EndPoint,
-                    },
-                    ConicSegment.Resource s => new ConicSegment.Resource
-                    {
-                        ControlPoint = s.ControlPoint,
-                        EndPoint = s.EndPoint,
-                        Weight = s.Weight,
-                    },
-                    ArcSegment.Resource s => new ArcSegment.Resource
-                    {
-                        Radius = s.Radius,
-                        RotationAngle = s.RotationAngle,
-                        IsLargeArc = s.IsLargeArc,
-                        SweepClockwise = s.SweepClockwise,
-                        Point = s.Point,
-                    },
-                    _ => throw new NotSupportedException(segment.GetType().ToString()),
-                });
+                        LineSegment.Resource s => new LineSegment.Resource { Point = s.Point },
+                        QuadraticBezierSegment.Resource s => new QuadraticBezierSegment.Resource
+                        {
+                            ControlPoint = s.ControlPoint,
+                            EndPoint = s.EndPoint,
+                        },
+                        CubicBezierSegment.Resource s => new CubicBezierSegment.Resource
+                        {
+                            ControlPoint1 = s.ControlPoint1,
+                            ControlPoint2 = s.ControlPoint2,
+                            EndPoint = s.EndPoint,
+                        },
+                        ConicSegment.Resource s => new ConicSegment.Resource
+                        {
+                            ControlPoint = s.ControlPoint,
+                            EndPoint = s.EndPoint,
+                            Weight = s.Weight,
+                        },
+                        ArcSegment.Resource s => new ArcSegment.Resource
+                        {
+                            Radius = s.Radius,
+                            RotationAngle = s.RotationAngle,
+                            IsLargeArc = s.IsLargeArc,
+                            SweepClockwise = s.SweepClockwise,
+                            Point = s.Point,
+                        },
+                        _ => throw new NotSupportedException(segment.GetType().ToString()),
+                    }
+                );
             }
 
             copy.Figures.Add(figureCopy);

@@ -31,12 +31,14 @@ public class VideoExporterFileSafetyTests
     {
         using var cancellation = new CancellationTokenSource();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var exporter = CreateExporter(async (controller, _, _, token) =>
-        {
-            File.WriteAllText(controller.OutputFile, "partial");
-            started.SetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, token);
-        });
+        var exporter = CreateExporter(
+            async (controller, _, _, token) =>
+            {
+                File.WriteAllText(controller.OutputFile, "partial");
+                started.SetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+        );
         Task export = ExportAsync(exporter, cancellation.Token).AsTask();
         try
         {
@@ -54,11 +56,13 @@ public class VideoExporterFileSafetyTests
     [Test]
     public async Task Encoder_failure_preserves_the_previous_output()
     {
-        var exporter = CreateExporter((controller, _, _, _) =>
-        {
-            File.WriteAllText(controller.OutputFile, "partial");
-            throw new IOException("encode failed");
-        });
+        var exporter = CreateExporter(
+            (controller, _, _, _) =>
+            {
+                File.WriteAllText(controller.OutputFile, "partial");
+                throw new IOException("encode failed");
+            }
+        );
 
         await Assert.ThrowsAsync<IOException>(async () => await ExportAsync(exporter));
         AssertPreviousOutputAndNoStaging();
@@ -68,14 +72,18 @@ public class VideoExporterFileSafetyTests
     public async Task Cancellation_before_publication_preserves_the_previous_output()
     {
         using var cancellation = new CancellationTokenSource();
-        var exporter = CreateExporter((controller, _, _, _) =>
-        {
-            File.WriteAllText(controller.OutputFile, "complete but cancelled");
-            cancellation.Cancel();
-            return Task.CompletedTask;
-        });
+        var exporter = CreateExporter(
+            (controller, _, _, _) =>
+            {
+                File.WriteAllText(controller.OutputFile, "complete but cancelled");
+                cancellation.Cancel();
+                return Task.CompletedTask;
+            }
+        );
 
-        await Assert.CatchAsync<OperationCanceledException>(async () => await ExportAsync(exporter, cancellation.Token));
+        await Assert.CatchAsync<OperationCanceledException>(async () =>
+            await ExportAsync(exporter, cancellation.Token)
+        );
         AssertPreviousOutputAndNoStaging();
     }
 
@@ -85,24 +93,34 @@ public class VideoExporterFileSafetyTests
         const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(_destination, mode);
-        var exporter = CreateExporter((controller, _, _, _) =>
-        {
-            Assert.That(File.ReadAllText(_destination), Is.EqualTo("previous complete output"));
-            Assert.That(controller.OutputFile, Is.Not.EqualTo(_destination));
-            Assert.That(Path.GetFileName(controller.OutputFile), Is.EqualTo(Path.GetFileName(_destination)));
-            File.WriteAllText(controller.OutputFile, "complete");
-            return Task.CompletedTask;
-        });
+        var exporter = CreateExporter(
+            (controller, _, _, _) =>
+            {
+                Assert.That(File.ReadAllText(_destination), Is.EqualTo("previous complete output"));
+                Assert.That(controller.OutputFile, Is.Not.EqualTo(_destination));
+                Assert.That(Path.GetFileName(controller.OutputFile), Is.EqualTo(Path.GetFileName(_destination)));
+                File.WriteAllText(controller.OutputFile, "complete");
+                return Task.CompletedTask;
+            }
+        );
         bool completed = false;
 
         ExportVideoResponse response = await exporter.ExportAsync(
-            CreateScene(), _destination, new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager,
+            CreateScene(),
+            _destination,
+            new Rational(30, 1),
+            44100,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager,
             onProgress: (done, total) =>
             {
-                if (done != total) return;
+                if (done != total)
+                    return;
                 Assert.That(File.ReadAllText(_destination), Is.EqualTo("complete"));
                 completed = true;
-            });
+            }
+        );
 
         Assert.That(completed, Is.True);
         if (!OperatingSystem.IsWindows())
@@ -144,15 +162,26 @@ public class VideoExporterFileSafetyTests
         Directory.CreateDirectory(_destination);
         File.WriteAllText(Path.Combine(_destination, "keep.txt"), "existing data");
         bool completed = false;
-        var exporter = CreateExporter((controller, _, _, _) =>
-        {
-            File.WriteAllText(controller.OutputFile, "complete");
-            return Task.CompletedTask;
-        });
+        var exporter = CreateExporter(
+            (controller, _, _, _) =>
+            {
+                File.WriteAllText(controller.OutputFile, "complete");
+                return Task.CompletedTask;
+            }
+        );
 
-        Exception? failure = await Assert.CatchAsync<Exception>(async () => await exporter.ExportAsync(
-            CreateScene(), _destination, new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager,
-            onProgress: (done, total) => completed |= done == total));
+        Exception? failure = await Assert.CatchAsync<Exception>(async () =>
+            await exporter.ExportAsync(
+                CreateScene(),
+                _destination,
+                new Rational(30, 1),
+                44100,
+                1,
+                CancellationToken.None,
+                TestFonts.Manager,
+                onProgress: (done, total) => completed |= done == total
+            )
+        );
 
         Assert.That(failure, Is.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
         Assert.That(completed, Is.False);
@@ -161,7 +190,11 @@ public class VideoExporterFileSafetyTests
         string kept = Directory.GetDirectories(_directory, ".beutl-output-*").Single();
         Assert.That(File.ReadAllText(Path.Combine(kept, "existing.mp4")), Is.EqualTo("complete"));
         Assert.That(failure!.Message, Does.Contain(kept));
-        Assert.That(Beutl.AgentToolkit.Common.ToolErrorMapper.Map(failure!).Message, Does.Contain(kept), "The agent learns where it is.");
+        Assert.That(
+            Beutl.AgentToolkit.Common.ToolErrorMapper.Map(failure!).Message,
+            Does.Contain(kept),
+            "The agent learns where it is."
+        );
     }
 
     [Test]
@@ -174,23 +207,35 @@ public class VideoExporterFileSafetyTests
         }
         TestGpu.RequireAnyDevice();
         using var cancellation = new CancellationTokenSource();
-        var exporter = new VideoExporter(new EncoderRegistration(new AVFEncodingExtension()), new DecoderRegistry(new()));
+        var exporter = new VideoExporter(
+            new EncoderRegistration(new AVFEncodingExtension()),
+            new DecoderRegistry(new())
+        );
 
-        await Assert.CatchAsync<OperationCanceledException>(async () => await exporter.ExportAsync(
-            CreateScene(), _destination, new Rational(30, 1), 44100, 1, cancellation.Token, TestFonts.Manager,
-            onProgress: (_, _) => cancellation.Cancel()));
+        await Assert.CatchAsync<OperationCanceledException>(async () =>
+            await exporter.ExportAsync(
+                CreateScene(),
+                _destination,
+                new Rational(30, 1),
+                44100,
+                1,
+                cancellation.Token,
+                TestFonts.Manager,
+                onProgress: (_, _) => cancellation.Cancel()
+            )
+        );
 
         AssertPreviousOutputAndNoStaging();
     }
 
     private static Scene CreateScene() => new(64, 64, "export") { Duration = { Value = MediaTime.FromSeconds(0.2) } };
 
-    private ValueTask<ExportVideoResponse> ExportAsync(VideoExporter exporter, CancellationToken token = default)
-        => exporter.ExportAsync(CreateScene(), _destination, new Rational(30, 1), 44100, 1, token, TestFonts.Manager);
+    private ValueTask<ExportVideoResponse> ExportAsync(VideoExporter exporter, CancellationToken token = default) =>
+        exporter.ExportAsync(CreateScene(), _destination, new Rational(30, 1), 44100, 1, token, TestFonts.Manager);
 
     private static VideoExporter CreateExporter(
-        Func<EncodingController, IFrameProvider, ISampleProvider, CancellationToken, Task> encode)
-        => new(new EncoderRegistration(new DelegateEncoder(".mp4", encode)), new DecoderRegistry(new()));
+        Func<EncodingController, IFrameProvider, ISampleProvider, CancellationToken, Task> encode
+    ) => new(new EncoderRegistration(new DelegateEncoder(".mp4", encode)), new DecoderRegistry(new()));
 
     private void AssertPreviousOutputAndNoStaging()
     {

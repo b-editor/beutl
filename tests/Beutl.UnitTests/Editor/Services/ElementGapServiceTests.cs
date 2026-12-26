@@ -29,13 +29,15 @@ public class ElementGapServiceTests
         _harness.Dispose();
     }
 
-    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
-        => _harness.AddElement(start, length, zIndex);
+    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0) =>
+        _harness.AddElement(start, length, zIndex);
 
     [Test]
     public void Constructor_NullHistoryManager_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new ElementGapService(null!, new Beutl.Configuration.EditorConfig()));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ElementGapService(null!, new Beutl.Configuration.EditorConfig())
+        );
     }
 
     [Test]

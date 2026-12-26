@@ -42,13 +42,19 @@ public class TerminalTabLifecycleTests
         var terminalContext = new TerminalTabViewModel(editor);
         Assert.That(editor.DockHost.OpenToolTab(terminalContext, bottomDock), Is.True);
 
-        var terminalDockable = editor.DockHost.Factory.EnumerateTools()
+        var terminalDockable = editor
+            .DockHost.Factory.EnumerateTools()
             .Single(item => ReferenceEquals(item.ToolContext, terminalContext));
-        BeutlToolDockable otherDockable = bottomDock.VisibleDockables!
-            .OfType<BeutlToolDockable>()
+        BeutlToolDockable otherDockable = bottomDock
+            .VisibleDockables!.OfType<BeutlToolDockable>()
             .First(item => !ReferenceEquals(item, terminalDockable));
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         TerminalControl firstTerminal;
         try
@@ -59,7 +65,10 @@ public class TerminalTabLifecycleTests
 
             firstTerminal = FindTerminal(view);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => firstTerminal.HasActiveSession, TimeSpan.FromSeconds(5), "the terminal shell did not start");
+                () => firstTerminal.HasActiveSession,
+                TimeSpan.FromSeconds(5),
+                "the terminal shell did not start"
+            );
             int pid = firstTerminal.Pty!.ChildPid;
             Assert.That(ToolWork(editor), Is.EqualTo(1), "The running shell keeps the project loaded.");
 
@@ -115,8 +124,8 @@ public class TerminalTabLifecycleTests
         Assert.That(ToolWork(editor), Is.Zero, "Closing the tab ends its lease.");
     }
 
-    private static int ToolWork(EditViewModel editor)
-        => editor.Workspace.Activity.CountOf(Beutl.Services.SessionActivityKind.ToolWork);
+    private static int ToolWork(EditViewModel editor) =>
+        editor.Workspace.Activity.CountOf(Beutl.Services.SessionActivityKind.ToolWork);
 
     [AvaloniaTest]
     public async Task FailedLaunch_CanRestartInTheSceneDirectory()
@@ -127,10 +136,14 @@ public class TerminalTabLifecycleTests
             string directory = Path.Combine(root.FullName, "scene folder");
             var scene = new Scene(640, 480, string.Empty) { Uri = new Uri(Path.Combine(directory, "test.scene")) };
             var editor = TestShell.CreateEditorContextMock();
-            editor.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+            editor
+                .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+                .Returns(TestShell.Configuration);
             editor.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
             editor.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
-            editor.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
+            editor
+                .Setup(x => x.GetService(typeof(Beutl.Services.INotificationService)))
+                .Returns(TestShell.Notifications);
             editor.Setup(x => x.GetService(typeof(Scene))).Returns(scene);
             using var owner = new TerminalTabViewModel(editor.Object);
             using var view = new TerminalTabView { DataContext = owner };
@@ -147,7 +160,8 @@ public class TerminalTabLifecycleTests
             terminal.SendInput(OperatingSystem.IsWindows() ? "type marker.txt\r" : "cat marker.txt\r");
             await HeadlessTestHelpers.WaitUntilAsync(() =>
                 terminal.TryExportSnapshot(TerminalSnapshotExportFormat.PlainText, default, out string text)
-                && text.Contains(marker, StringComparison.Ordinal));
+                && text.Contains(marker, StringComparison.Ordinal)
+            );
             Assert.That(owner.IsProcessExited.Value, Is.False);
         }
         finally
@@ -164,30 +178,33 @@ public class TerminalTabLifecycleTests
         IToolDock bottomDock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)!;
         var transientContext = new TransientToolContext();
         Assert.That(editor.DockHost.OpenToolTab(transientContext, bottomDock), Is.True);
-        BeutlToolDockable timelineDockable = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable timelineDockable = editor
+            .DockHost.Factory.EnumerateTools()
             .Single(item => ReferenceEquals(item.ToolContext.Extension, TimelineTabExtension.Instance));
-        BeutlToolDockable transientDockable = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable transientDockable = editor
+            .DockHost.Factory.EnumerateTools()
             .Single(item => ReferenceEquals(item.ToolContext, transientContext));
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         try
         {
             window.Show();
             editor.DockHost.Factory.SetActiveDockable(timelineDockable);
             HeadlessTestHelpers.Render();
-            TimelineTabView firstTimeline = view.GetVisualDescendants()
-                .OfType<TimelineTabView>()
-                .Single();
+            TimelineTabView firstTimeline = view.GetVisualDescendants().OfType<TimelineTabView>().Single();
 
             editor.DockHost.Factory.SetActiveDockable(transientDockable);
             HeadlessTestHelpers.Render();
             editor.DockHost.Factory.SetActiveDockable(timelineDockable);
             HeadlessTestHelpers.Render();
 
-            TimelineTabView secondTimeline = view.GetVisualDescendants()
-                .OfType<TimelineTabView>()
-                .Single();
+            TimelineTabView secondTimeline = view.GetVisualDescendants().OfType<TimelineTabView>().Single();
             Assert.That(secondTimeline, Is.Not.SameAs(firstTimeline));
         }
         finally
@@ -203,7 +220,12 @@ public class TerminalTabLifecycleTests
     {
         using var view = new TerminalTabView();
         var panel = new Border { Padding = new Thickness(12, 0, 0, 0), Child = view };
-        var window = new Window { Content = panel, Width = 480, Height = 160 };
+        var window = new Window
+        {
+            Content = panel,
+            Width = 480,
+            Height = 160,
+        };
         panel.Bind(Border.BackgroundProperty, panel.GetResourceObservable("DockSurfacePanelBrush"));
         window.Bind(Window.BackgroundProperty, window.GetResourceObservable("DockSurfaceWorkbenchBrush"));
         using var host = new ControlHost(window);
@@ -214,24 +236,28 @@ public class TerminalTabLifecycleTests
         {
             using var theme = ThemeVariantScope.Use(variant);
             HeadlessTestHelpers.Render();
-            Assert.That(terminal.DefaultForeground.R, variant == ThemeVariant.Dark
-                ? Is.GreaterThan(terminal.DefaultBackground.R)
-                : Is.LessThan(terminal.DefaultBackground.R));
+            Assert.That(
+                terminal.DefaultForeground.R,
+                variant == ThemeVariant.Dark
+                    ? Is.GreaterThan(terminal.DefaultBackground.R)
+                    : Is.LessThan(terminal.DefaultBackground.R)
+            );
             Assert.That(terminal.Theme!.CursorColor, Is.EqualTo(terminal.DefaultForeground.ToUInt32()));
             using var frame = window.CaptureRenderedFrame()!;
             var dockBackground = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(6, 100));
             var terminalBackground = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(240, 100));
-            Assert.That(terminalBackground, Is.EqualTo(dockBackground), $"The terminal should match the surrounding {variant} dock panel");
+            Assert.That(
+                terminalBackground,
+                Is.EqualTo(dockBackground),
+                $"The terminal should match the surrounding {variant} dock panel"
+            );
             HeadlessCapture.SaveIfRequested(view, nameof(TerminalTabLifecycleTests), variant.ToString());
         }
     }
 
     private static TerminalControl FindTerminal(EditView view)
     {
-        return view.GetVisualDescendants()
-            .OfType<TerminalTabView>()
-            .Single()
-            .FindControl<TerminalControl>("Terminal")!;
+        return view.GetVisualDescendants().OfType<TerminalTabView>().Single().FindControl<TerminalControl>("Terminal")!;
     }
 
     private sealed class TransientToolContext : IToolContext
@@ -247,15 +273,16 @@ public class TerminalTabLifecycleTests
             IsSelected.Dispose();
         }
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 
     private sealed class TransientToolExtension : ToolTabExtension
@@ -264,9 +291,7 @@ public class TerminalTabLifecycleTests
 
         public override bool CanMultiple => false;
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out Control? control)
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             control = new Border();
             return true;
@@ -274,7 +299,8 @@ public class TerminalTabLifecycleTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IToolContext? context)
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = new TransientToolContext();
             return true;

@@ -22,7 +22,15 @@ public sealed class AgentInstructionsDialogTests
         // Only a session with an ID can be taken up again.
         stage.Workspace.Bridge.Script = (request, _) =>
         {
-            stage.Workspace.Bridge.Emit(new AgentSessionStateChanged(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, AgentSessionState.Open, "session"));
+            stage.Workspace.Bridge.Emit(
+                new AgentSessionStateChanged(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    AgentSessionState.Open,
+                    "session"
+                )
+            );
             return Task.CompletedTask;
         };
         await stage.Model.InitializeAsync();
@@ -99,10 +107,15 @@ public sealed class AgentInstructionsDialogTests
         stage.Model.Prompt = "The music stays.";
         await stage.OpenAsync();
         await stage.CloseWithAsync("DraftButton");
-        await HeadlessTestHelpers.WaitUntilAsync(() => stage.View.GetVisualDescendants().OfType<AgentComposerPromptBox>().Single().IsFocused);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            stage.View.GetVisualDescendants().OfType<AgentComposerPromptBox>().Single().IsFocused
+        );
         Assert.Multiple(() =>
         {
-            Assert.That(stage.Model.Prompt, Is.EqualTo("The music stays.\n\n" + AgentStrings.DraftProjectInstructionsPrompt));
+            Assert.That(
+                stage.Model.Prompt,
+                Is.EqualTo("The music stays.\n\n" + AgentStrings.DraftProjectInstructionsPrompt)
+            );
             Assert.That(stage.Workspace.Submissions, Is.Empty);
             Assert.That(File.Exists(stage.FilePath), Is.False);
         });
@@ -117,7 +130,10 @@ public sealed class AgentInstructionsDialogTests
         File.WriteAllText(claude, "Answer in Japanese.\n");
         await stage.Model.InitializeAsync();
         await stage.OpenAsync();
-        Assert.That((stage.IsShown("ImportIntoClaudeFile"), stage.IsEnabled("PrimaryButton")), Is.EqualTo((true, true)));
+        Assert.That(
+            (stage.IsShown("ImportIntoClaudeFile"), stage.IsEnabled("PrimaryButton")),
+            Is.EqualTo((true, true))
+        );
         stage.Click("ImportIntoClaudeFile");
         Assert.That(stage.IsEnabled("PrimaryButton"), Is.False, "There is nothing to save.");
         stage.Click("ImportIntoClaudeFile");
@@ -155,13 +171,16 @@ public sealed class AgentInstructionsDialogTests
         public AgentTabView View { get; }
         public Window Window { get; }
         public string FilePath => Path.Combine(Workspace.Root, "AGENTS.md");
-        public AgentInstructionsDialog? Dialog => Window.GetVisualDescendants().OfType<AgentInstructionsDialog>().SingleOrDefault();
+        public AgentInstructionsDialog? Dialog =>
+            Window.GetVisualDescendants().OfType<AgentInstructionsDialog>().SingleOrDefault();
         public AgentComposerPromptBox? Editor => Find<AgentComposerPromptBox>("Editor");
 
-        public T? Find<T>(string name) where T : Control
-            => Dialog?.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name);
+        public T? Find<T>(string name)
+            where T : Control =>
+            Dialog?.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name);
 
         public bool IsShown(string name) => Find<Control>(name) is { IsEffectivelyVisible: true };
+
         public bool IsEnabled(string name) => Find<Control>(name) is { IsEffectivelyEnabled: true };
 
         public async Task SendAsync(string text)
@@ -173,9 +192,13 @@ public sealed class AgentInstructionsDialogTests
         public void ClickMenu()
         {
             HeadlessTestHelpers.Render(3);
-            var actions = View.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ThreadActionsButton");
+            var actions = View.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Name == "ThreadActionsButton");
             HeadlessTestHelpers.Click(actions, move: true, ticks: 5);
-            var item = ((MenuFlyout)actions.Flyout!).Items.OfType<MenuItem>().Single(item => Equals(item.Header, AgentStrings.ProjectInstructions));
+            var item = ((MenuFlyout)actions.Flyout!)
+                .Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, AgentStrings.ProjectInstructions));
             HeadlessTestHelpers.Click(item, move: true, ticks: 5);
         }
 

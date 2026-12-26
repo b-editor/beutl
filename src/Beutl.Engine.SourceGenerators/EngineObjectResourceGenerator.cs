@@ -1,11 +1,9 @@
 ﻿using System.Collections.Immutable;
 using System.Text;
-
 using Beutl.Engine.SourceGenerators.Analysis;
 using Beutl.Engine.SourceGenerators.Diagnostics;
 using Beutl.Engine.SourceGenerators.Emit;
 using Beutl.Engine.SourceGenerators.Models;
-
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -16,14 +14,18 @@ public sealed class EngineObjectResourceGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var classDeclarations = context.SyntaxProvider.CreateSyntaxProvider(
+        var classDeclarations = context
+            .SyntaxProvider.CreateSyntaxProvider(
                 static (node, _) => node is ClassDeclarationSyntax { BaseList: not null },
-                static (syntaxContext, cancellationToken) => ClassInfoExtractor.TryExtract(syntaxContext, cancellationToken))
+                static (syntaxContext, cancellationToken) =>
+                    ClassInfoExtractor.TryExtract(syntaxContext, cancellationToken)
+            )
             .Where(static info => info is not null)
             .Select(static (info, _) => info!.Value);
 
         context.RegisterSourceOutput(classDeclarations.Collect(), static (productionContext, classes) =>
-            Execute(productionContext, classes));
+            Execute(productionContext, classes)
+        );
     }
 
     private static void Execute(SourceProductionContext context, ImmutableArray<ClassInfo> classes)
@@ -42,19 +44,24 @@ public sealed class EngineObjectResourceGenerator : IIncrementalGenerator
                 continue;
             }
 
-            if (!info.ShouldGenerate()) continue;
+            if (!info.ShouldGenerate())
+                continue;
 
             if (!info.IsPartial)
             {
                 // Class opted out via [SuppressResourceClassGeneration]; fall back to the
                 // reflection-based base implementation instead of warning about partial.
-                if (info.SuppressedResourceGeneration) continue;
+                if (info.SuppressedResourceGeneration)
+                    continue;
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.MissingPartial,
-                    info.Symbol.Locations.FirstOrDefault(),
-                    info.Symbol.ToDisplayString(),
-                    info.IsEngineObject ? "Resource nested classes" : "its property scan"));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        DiagnosticDescriptors.MissingPartial,
+                        info.Symbol.Locations.FirstOrDefault(),
+                        info.Symbol.ToDisplayString(),
+                        info.IsEngineObject ? "Resource nested classes" : "its property scan"
+                    )
+                );
                 continue;
             }
 

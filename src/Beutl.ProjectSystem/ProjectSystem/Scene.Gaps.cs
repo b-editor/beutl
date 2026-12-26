@@ -28,7 +28,11 @@ public partial class Scene
                 Element next = sorted[i];
                 if (next.Start.Value > coveredEnd)
                 {
-                    yield return new SceneGap(zGroup.Key, new TimeRange(coveredEnd, next.Start.Value - coveredEnd), coveredEndElement);
+                    yield return new SceneGap(
+                        zGroup.Key,
+                        new TimeRange(coveredEnd, next.Start.Value - coveredEnd),
+                        coveredEndElement
+                    );
                 }
 
                 if (next.Range.End > coveredEnd)
@@ -63,9 +67,13 @@ public partial class Scene
         int z = anchor.ZIndex.Value;
         // The gap to close is the first one after the coverage run that contains the anchor: every gap before the
         // run ends by the time the anchor starts, and every gap after it starts at or after the anchor's end.
-        if (EnumerateGaps().Where(g => g.ZIndex == z && g.Range.Start >= anchor.Range.End)
+        if (
+            EnumerateGaps()
+                .Where(g => g.ZIndex == z && g.Range.Start >= anchor.Range.End)
                 .Select(g => (SceneGap?)g)
-                .FirstOrDefault() is not { } gap)
+                .FirstOrDefault()
+            is not { } gap
+        )
         {
             return false;
         }
@@ -75,7 +83,13 @@ public partial class Scene
         Element[] toShift = ShiftableAfter(z, gap.Range.End);
         MediaTime delta = -gap.Range.Duration;
         return toShift.Length != 0
-               && MoveChildrenCore([.. IncludeContentsWithRoom(toShift, delta)], 0, delta, fitAroundConflicts: false, autoAdjustDuration);
+            && MoveChildrenCore(
+                [.. IncludeContentsWithRoom(toShift, delta)],
+                0,
+                delta,
+                fitAroundConflicts: false,
+                autoAdjustDuration
+            );
     }
 
     /// <summary>
@@ -100,7 +114,8 @@ public partial class Scene
             }
         }
 
-        if (movedEnd is { } end) ExtendDurationToCover(end, autoAdjustDuration);
+        if (movedEnd is { } end)
+            ExtendDurationToCover(end, autoAdjustDuration);
 
         return closed;
     }
@@ -116,11 +131,13 @@ public partial class Scene
         var groupsSoFar = new HashSet<GroupElement>();
         for (int i = 0; i < cohorts.Length; i++)
         {
-            if (cohorts[i].Key > coveredEnd) gaps[i] = cohorts[i].Key - coveredEnd;
+            if (cohorts[i].Key > coveredEnd)
+                gaps[i] = cohorts[i].Key - coveredEnd;
             locked[i] = cohorts[i].Any(IsElementLocked) || StartsContentOfAGroup(cohorts[i], groupsSoFar);
             foreach (Element element in cohorts[i])
             {
-                if (element.Range.End > coveredEnd) coveredEnd = element.Range.End;
+                if (element.Range.End > coveredEnd)
+                    coveredEnd = element.Range.End;
             }
         }
 
@@ -143,13 +160,16 @@ public partial class Scene
 
             foreach (Element element in cohorts[i])
             {
-                if (element.Range.IsEmpty) continue;
+                if (element.Range.IsEmpty)
+                    continue;
 
                 earliest = cohorts[i].Key;
-                if (reach is null || element.Range.End > reach) reach = element.Range.End;
+                if (reach is null || element.Range.End > reach)
+                    reach = element.Range.End;
             }
 
-            if (gaps[i] == MediaTime.Zero) continue;
+            if (gaps[i] == MediaTime.Zero)
+                continue;
 
             if (reach - gaps[i] > wall)
             {
@@ -166,12 +186,14 @@ public partial class Scene
         for (int i = 0; i < cohorts.Length; i++)
         {
             shift = locked[i] ? MediaTime.Zero : shift + gaps[i];
-            if (shift == MediaTime.Zero) continue;
+            if (shift == MediaTime.Zero)
+                continue;
 
             foreach (Element element in IncludeContentsWithRoom([.. cohorts[i]], -shift))
             {
                 element.Start.Value -= shift;
-                if (movedEnd is null || element.Range.End > movedEnd) movedEnd = element.Range.End;
+                if (movedEnd is null || element.Range.End > movedEnd)
+                    movedEnd = element.Range.End;
             }
         }
 
@@ -187,8 +209,10 @@ public partial class Scene
         {
             TimeRange range = group.Element.Range;
             Element[] held = [.. elements.Where(group.Holds)];
-            starts |= held.Length > 0 && groupsSoFar.Add(group)
-                      && Array.Exists(held, element => element.Start.Value >= range.Start && element.Range.End <= range.End);
+            starts |=
+                held.Length > 0
+                && groupsSoFar.Add(group)
+                && Array.Exists(held, element => element.Start.Value >= range.Start && element.Range.End <= range.End);
         }
 
         return starts;
@@ -201,15 +225,19 @@ public partial class Scene
     // Grouping by Start keeps same-start elements atomic, independent of Children enumeration order.
     private Element[] ShiftableAfter(int zIndex, MediaTime fromStart)
     {
-        if (IsLayerLocked(zIndex)) return [];
+        if (IsLayerLocked(zIndex))
+            return [];
 
         var result = new List<Element>();
-        foreach (IGrouping<MediaTime, Element> startGroup in Children
-            .Where(e => e.ZIndex.Value == zIndex && e.Start.Value >= fromStart)
-            .GroupBy(e => e.Start.Value)
-            .OrderBy(g => g.Key))
+        foreach (
+            IGrouping<MediaTime, Element> startGroup in Children
+                .Where(e => e.ZIndex.Value == zIndex && e.Start.Value >= fromStart)
+                .GroupBy(e => e.Start.Value)
+                .OrderBy(g => g.Key)
+        )
         {
-            if (startGroup.Any(IsElementLocked)) break;
+            if (startGroup.Any(IsElementLocked))
+                break;
 
             result.AddRange(startGroup);
         }

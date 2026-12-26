@@ -20,10 +20,12 @@ internal sealed class PageWarnings
     private readonly object _gate = new();
     private readonly List<string> _items = [];
     private int _omitted;
+
     // What the page reported while it last loaded (its load errors, and what its frame contract was missing), kept until the next
     // frame is drawn, which is the first chance a result has to carry it.
     private string[] _pendingLoadWarnings = [];
     private int _pendingLoadOmitted;
+
     // Set while the warnings of a load are still to be delivered with the next frame: the first render after it must keep what was
     // collected, while every later render starts from a clean list as before.
     private bool _afterLoad;
@@ -143,13 +145,12 @@ internal sealed class PageWarnings
         // An uncaught script error comes with the URL of the script and the line it is on, which is where a page's author looks.
         // The worker's own origin in it is taken off where the warnings are handed to the host, as it is for a stack.
         string raw = "console: " + message;
-        bool needsLocation = message.StartsWith("Uncaught ", StringComparison.Ordinal)
+        bool needsLocation =
+            message.StartsWith("Uncaught ", StringComparison.Ordinal)
             && !string.IsNullOrEmpty(source)
             && line > 0
             && !Shorten(raw).Contains($"{source}:{line}", StringComparison.Ordinal);
-        string text = needsLocation
-            ? FormatUncaughtConsoleMessage(message, source!, line)
-            : raw;
+        string text = needsLocation ? FormatUncaughtConsoleMessage(message, source!, line) : raw;
         Add(text);
     }
 
@@ -246,13 +247,10 @@ internal sealed class PageWarnings
         return result;
     }
 
-    private string[] SnapshotLocked()
-        => WithOmissionNote([.. _items], _omitted);
+    private string[] SnapshotLocked() => WithOmissionNote([.. _items], _omitted);
 
-    private static string[] WithOmissionNote(string[] items, int omitted)
-        => omitted == 0
-            ? items
-            : [.. items, $"{omitted} more warnings were left out."];
+    private static string[] WithOmissionNote(string[] items, int omitted) =>
+        omitted == 0 ? items : [.. items, $"{omitted} more warnings were left out."];
 
     private static string Shorten(string text)
     {

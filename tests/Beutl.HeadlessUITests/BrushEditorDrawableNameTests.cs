@@ -25,17 +25,26 @@ public sealed class BrushEditorDrawableNameTests
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render();
-            BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
+            BrushEditorFlyoutPresenter presenter = window
+                .GetVisualDescendants()
+                .OfType<BrushEditorFlyoutPresenter>()
+                .Single();
             Assert.That(presenter.DrawableName, Is.Not.EqualTo(Strings.CreateNew));
 
             brush.Drawable.Value = null;

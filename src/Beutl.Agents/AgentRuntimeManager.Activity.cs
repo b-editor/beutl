@@ -26,7 +26,14 @@ public sealed partial class AgentRuntimeManager
         foreach (var (threadId, session) in _sessions)
         {
             if (session.Active is { } turn)
-                threads.Add(new AgentThreadActivity(session.ProjectPath, threadId, turn.Id, Volatile.Read(ref turn.WaitingForUser) > 0));
+                threads.Add(
+                    new AgentThreadActivity(
+                        session.ProjectPath,
+                        threadId,
+                        turn.Id,
+                        Volatile.Read(ref turn.WaitingForUser) > 0
+                    )
+                );
         }
         return threads;
     }

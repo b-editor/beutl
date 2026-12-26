@@ -8,8 +8,7 @@ public sealed class LiveEditingSession : IEditingSession
 {
     private readonly ILiveSessionBinding _binding;
 
-    internal ILiveElementBinding Elements
-        => _binding as ILiveElementBinding ?? throw new SessionUnavailableException();
+    internal ILiveElementBinding Elements => _binding as ILiveElementBinding ?? throw new SessionUnavailableException();
 
     internal LiveEditingSession(Media.FontManager fonts, string sessionId, ILiveSessionBinding binding)
     {
@@ -58,7 +57,9 @@ public sealed class LiveEditingSession : IEditingSession
     public bool ProbeIsAlive()
     {
         bool alive = false;
-        _binding.Invoke(() => alive = _binding.IsAlive && _binding.ActiveScene is not null && _binding.ActiveHistory is not null);
+        _binding.Invoke(() =>
+            alive = _binding.IsAlive && _binding.ActiveScene is not null && _binding.ActiveHistory is not null
+        );
         return alive;
     }
 
@@ -92,14 +93,16 @@ public sealed class LiveEditingSession : IEditingSession
                 action();
             },
             EditSessionWait,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     internal ValueTask<TResult> ExecuteHistoryMutationAsync<TResult>(
         Func<HistoryManager, bool> shouldPause,
         Func<HistoryManager, TResult> operation,
         CancellationToken cancellationToken = default,
-        bool waitForEditSession = false)
+        bool waitForEditSession = false
+    )
     {
         ArgumentNullException.ThrowIfNull(shouldPause);
         ArgumentNullException.ThrowIfNull(operation);
@@ -116,14 +119,13 @@ public sealed class LiveEditingSession : IEditingSession
                 return operation(history);
             },
             cancellationToken,
-            waitForEditSession ? EditSessionWait : null);
+            waitForEditSession ? EditSessionWait : null
+        );
     }
 
     private void EnsureHistoryBindingIsAlive(HistoryManager history)
     {
-        if (!_binding.IsAlive
-            || _binding.ActiveScene is null
-            || !ReferenceEquals(_binding.ActiveHistory, history))
+        if (!_binding.IsAlive || _binding.ActiveScene is null || !ReferenceEquals(_binding.ActiveHistory, history))
         {
             throw new SessionUnavailableException();
         }

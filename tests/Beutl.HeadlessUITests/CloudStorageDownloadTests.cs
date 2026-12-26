@@ -30,9 +30,13 @@ public sealed class CloudStorageDownloadTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            var operation = view.ExecuteStorageActionAsync("download", scope.ViewModel.CaptureActionContext([scope.ViewModel.Items[1]])!);
+            var operation = view.ExecuteStorageActionAsync(
+                "download",
+                scope.ViewModel.CaptureActionContext([scope.ViewModel.Items[1]])!
+            );
             await WaitFor(() => operation.IsCompleted || scope.Handler.Requests.Count == 2);
-            if (scope.Handler.Requests.Count == 2) scope.Handler.Requests[1].Complete("partial");
+            if (scope.Handler.Requests.Count == 2)
+                scope.Handler.Requests[1].Complete("partial");
             await operation;
 
             file.Verify(x => x.OpenWriteAsync(), Times.Never);
@@ -40,7 +44,10 @@ public sealed class CloudStorageDownloadTests
             Assert.That(scope.Handler.Requests, Has.Count.EqualTo(1));
             Assert.That(scope.ViewModel.ActionError.Value, Is.Not.Null.And.Not.Empty);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -67,7 +74,10 @@ public sealed class CloudStorageDownloadTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            var operation = view.ExecuteStorageActionAsync("download", scope.ViewModel.CaptureActionContext([scope.ViewModel.Items[1]])!);
+            var operation = view.ExecuteStorageActionAsync(
+                "download",
+                scope.ViewModel.CaptureActionContext([scope.ViewModel.Items[1]])!
+            );
             await WaitFor(() => scope.Handler.Requests.Count == 2 && scope.ViewModel.Items[1].Activity.IsActive.Value);
             Assert.That(view.StorageDialog, Is.Null, "Download progress belongs on the file icon.");
             Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo("existing content"));
@@ -87,24 +97,37 @@ public sealed class CloudStorageDownloadTests
             }
             else if (outcome == "truncated")
             {
-                scope.Handler.Requests[1].Completion.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
-                { Content = new StreamContent(new HeaderlessStream([1, 2, 3])) });
+                scope
+                    .Handler.Requests[1]
+                    .Completion.SetResult(
+                        new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = new StreamContent(new HeaderlessStream([1, 2, 3])),
+                        }
+                    );
             }
             else if (outcome == "failure")
             {
                 var content = new StreamContent(new FailingReadStream());
                 content.Headers.ContentLength = Encoding.UTF8.GetByteCount("new content");
-                scope.Handler.Requests[1].Completion.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = content,
-                });
+                scope
+                    .Handler.Requests[1]
+                    .Completion.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
             }
-            else scope.Handler.Requests[1].Complete("new content");
+            else
+                scope.Handler.Requests[1].Complete("new content");
             await operation;
             Assert.That(scope.ViewModel.Items[1].Activity.IsActive.Value, Is.False);
 
-            Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo(outcome == "success" ? "new content" : "existing content"));
-            Assert.That(Directory.GetFiles(directory), Is.EqualTo(new[] { path }), "Temporary downloads must be cleaned up.");
+            Assert.That(
+                await File.ReadAllTextAsync(path),
+                Is.EqualTo(outcome == "success" ? "new content" : "existing content")
+            );
+            Assert.That(
+                Directory.GetFiles(directory),
+                Is.EqualTo(new[] { path }),
+                "Temporary downloads must be cleaned up."
+            );
             file.Verify(x => x.OpenWriteAsync(), Times.Never);
         }
         finally
@@ -127,7 +150,11 @@ public sealed class CloudStorageDownloadTests
     [TestCase(true, 4, true)]
     [TestCase(true, 8, true)]
     [TestCase(true, 12, true)]
-    public async Task ExportsValidateMetadataWithOrWithoutAHeaderIncludingFolderChildren(bool folder, int bytes, bool withHeader)
+    public async Task ExportsValidateMetadataWithOrWithoutAHeaderIncludingFolderChildren(
+        bool folder,
+        int bytes,
+        bool withHeader
+    )
     {
         await using var scope = new StorageScope();
         await scope.LoadFirstAsync(Response(fileSize: 8));
@@ -150,13 +177,19 @@ public sealed class CloudStorageDownloadTests
             using var stream = new HeaderlessStream(new byte[bytes]);
             var content = new StreamContent(stream);
             Assert.That(content.Headers.ContentLength, Is.Null);
-            if (withHeader) content.Headers.ContentLength = bytes;
-            scope.Handler.Requests[contentIndex].Completion.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            if (withHeader)
+                content.Headers.ContentLength = bytes;
+            scope
+                .Handler.Requests[contentIndex]
+                .Completion.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
             var result = await export;
             if (bytes == 8)
             {
                 Assert.That(result, Is.Not.Null);
-                Assert.That(new FileInfo(Directory.GetFiles(directory, "*", SearchOption.AllDirectories).Single()).Length, Is.EqualTo(8));
+                Assert.That(
+                    new FileInfo(Directory.GetFiles(directory, "*", SearchOption.AllDirectories).Single()).Length,
+                    Is.EqualTo(8)
+                );
             }
             else
             {
@@ -164,17 +197,27 @@ public sealed class CloudStorageDownloadTests
                 Assert.That(Directory.Exists(directory), Is.False);
                 Assert.That(reported, Does.Not.Contain(100));
                 Assert.That(vm.ActionError.Value, Is.Not.Null);
-                if (withHeader) Assert.That(stream.ReadCalls, Is.Zero, "Contradictory metadata must be rejected before reading content.");
+                if (withHeader)
+                    Assert.That(
+                        stream.ReadCalls,
+                        Is.Zero,
+                        "Contradictory metadata must be rejected before reading content."
+                    );
             }
             Assert.That(item.Activity.IsActive.Value, Is.False);
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
     }
 
     private sealed class HeaderlessStream(byte[] bytes) : MemoryStream(bytes)
     {
         public int ReadCalls { get; private set; }
         public override bool CanSeek => false;
+
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             ReadCalls++;
@@ -186,7 +229,12 @@ public sealed class CloudStorageDownloadTests
     {
         var provider = new Mock<IStorageProvider>(MockBehavior.Strict);
         provider.Setup(x => x.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>())).ReturnsAsync(file);
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         TestStorageProviderFactory.SetProvider(window, provider.Object);
         return window;
     }
@@ -197,7 +245,8 @@ public sealed class CloudStorageDownloadTests
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            if (_read) throw new IOException("Download interrupted after partial content.");
+            if (_read)
+                throw new IOException("Download interrupted after partial content.");
             _read = true;
             buffer.Span[0] = 1;
             return ValueTask.FromResult(1);

@@ -12,7 +12,12 @@ namespace Beutl.AgentToolkit.Tests.Schema;
 public sealed class HtmlClipSchemaTests
 {
     private static readonly Type[] s_variableTypes =
-        [typeof(HtmlTextVariable), typeof(HtmlNumberVariable), typeof(HtmlColorVariable), typeof(HtmlBooleanVariable)];
+    [
+        typeof(HtmlTextVariable),
+        typeof(HtmlNumberVariable),
+        typeof(HtmlColorVariable),
+        typeof(HtmlBooleanVariable),
+    ];
 
     private LibraryService _library = null!;
     private QueryTools _query = null!;
@@ -43,16 +48,26 @@ public sealed class HtmlClipSchemaTests
             Assert.That(variables.ElementType, Is.EqualTo(typeof(HtmlVariable).FullName));
             Assert.That(variables.ConcreteTypes, Is.EquivalentTo(s_variableTypes.Select(type => type.Name)));
             // The hint names the types an agent is to ask for.
-            Assert.That(variables.UsageHint, Does.Contain(nameof(HtmlTextVariable)).And.Contain(nameof(HtmlNumberVariable))
-                .And.Contain(nameof(HtmlColorVariable)).And.Contain(nameof(HtmlBooleanVariable)));
+            Assert.That(
+                variables.UsageHint,
+                Does.Contain(nameof(HtmlTextVariable))
+                    .And.Contain(nameof(HtmlNumberVariable))
+                    .And.Contain(nameof(HtmlColorVariable))
+                    .And.Contain(nameof(HtmlBooleanVariable))
+            );
             foreach (Type variableType in s_variableTypes)
             {
                 TypeDescriptor variable = schema.Types.Single(type => type.Type == variableType.FullName);
                 // A page reads a variable by its name, so the schema must offer it, as a base field or a property.
                 Assert.That(
-                    variable.BaseFields.Select(field => field.Name).Concat(variable.Properties.Select(property => property.Name)),
-                    Does.Contain(nameof(HtmlVariable.Name)));
-                PropertyDescriptor value = variable.Properties.Single(property => property.Name == nameof(HtmlNumberVariable.Value));
+                    variable
+                        .BaseFields.Select(field => field.Name)
+                        .Concat(variable.Properties.Select(property => property.Name)),
+                    Does.Contain(nameof(HtmlVariable.Name))
+                );
+                PropertyDescriptor value = variable.Properties.Single(property =>
+                    property.Name == nameof(HtmlNumberVariable.Value)
+                );
                 Assert.That(value.SupportsExpression, Is.True, variableType.Name);
                 Assert.That(value.Animatable, Is.True, variableType.Name);
             }
@@ -69,7 +84,14 @@ public sealed class HtmlClipSchemaTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(clipId.UsageHint, Does.Contain("data-start").And.Contain("time of the scene").And.Contain("empty string").And.Contain("data-track-index").And.Contain("reload_from_disk"));
+            Assert.That(
+                clipId.UsageHint,
+                Does.Contain("data-start")
+                    .And.Contain("time of the scene")
+                    .And.Contain("empty string")
+                    .And.Contain("data-track-index")
+                    .And.Contain("reload_from_disk")
+            );
             Assert.That(clipId.Animatable, Is.False);
         }
     }
@@ -85,7 +107,11 @@ public sealed class HtmlClipSchemaTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(clipId.UsageHint, Does.Contain("a page, which is one Element").And.Contain("Element of its own that a person can move, trim and restack on the timeline"));
+            Assert.That(
+                clipId.UsageHint,
+                Does.Contain("a page, which is one Element")
+                    .And.Contain("Element of its own that a person can move, trim and restack on the timeline")
+            );
             Assert.That(source.UsageHint, Does.Contain("timed clips").And.Contain("a variable for each declaration"));
             Assert.That(source.UsageHint, Does.Not.Contain("only applied by the editor"));
         }

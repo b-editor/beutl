@@ -21,7 +21,9 @@ public sealed partial class Rotation3DTransform : Transform
         float rotationZ,
         float centerX,
         float centerY,
-        float centerZ) : this()
+        float centerZ
+    )
+        : this()
     {
         RotationX.Value = rotationX;
         RotationY.Value = rotationY;
@@ -32,7 +34,12 @@ public sealed partial class Rotation3DTransform : Transform
     }
 
     [Display(Name = nameof(GraphicsStrings.Rotation3DTransform_RotationX), ResourceType = typeof(GraphicsStrings))]
-    [CombinedEditor(nameof(RotationY), nameof(RotationZ), Name = nameof(GraphicsStrings.Rotation), ResourceType = typeof(GraphicsStrings))]
+    [CombinedEditor(
+        nameof(RotationY),
+        nameof(RotationZ),
+        Name = nameof(GraphicsStrings.Rotation),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<float> RotationX { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.Rotation3DTransform_RotationY), ResourceType = typeof(GraphicsStrings))]
@@ -42,7 +49,12 @@ public sealed partial class Rotation3DTransform : Transform
     public IExpressionProperty<float> RotationZ { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.CenterX), ResourceType = typeof(GraphicsStrings))]
-    [CombinedEditor(nameof(CenterY), nameof(CenterZ), Name = nameof(GraphicsStrings.Center), ResourceType = typeof(GraphicsStrings))]
+    [CombinedEditor(
+        nameof(CenterY),
+        nameof(CenterZ),
+        Name = nameof(GraphicsStrings.Center),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<float> CenterX { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.CenterY), ResourceType = typeof(GraphicsStrings))]
@@ -69,22 +81,32 @@ public sealed partial class Rotation3DTransform : Transform
 
     // Also used by Rotation3DMatrixNode in Beutl.NodeGraph.
     internal static Matrix CreateMatrix(
-        float rotationX, float rotationY, float rotationZ,
-        float centerX, float centerY, float centerZ,
-        float depth)
+        float rotationX,
+        float rotationY,
+        float rotationZ,
+        float centerX,
+        float centerY,
+        float centerZ,
+        float depth
+    )
     {
         Matrix4x4 matrix44 = Matrix4x4.Identity;
         // Each component counts, so a center such as (100, -100, 0) is not taken for the origin. A NaN center is
         // still skipped, as when the components' sum decided.
         bool moveCenter = (centerX != 0 || centerY != 0 || centerZ != 0) && !float.IsNaN(centerX + centerY + centerZ);
 
-        if (moveCenter) matrix44 *= Matrix4x4.CreateTranslation(-centerX, -centerY, -centerZ);
+        if (moveCenter)
+            matrix44 *= Matrix4x4.CreateTranslation(-centerX, -centerY, -centerZ);
 
-        if (rotationX != 0) matrix44 *= Matrix4x4.CreateRotationX(MathUtilities.Deg2Rad(rotationX));
-        if (rotationY != 0) matrix44 *= Matrix4x4.CreateRotationY(MathUtilities.Deg2Rad(rotationY));
-        if (rotationZ != 0) matrix44 *= Matrix4x4.CreateRotationZ(MathUtilities.Deg2Rad(rotationZ));
+        if (rotationX != 0)
+            matrix44 *= Matrix4x4.CreateRotationX(MathUtilities.Deg2Rad(rotationX));
+        if (rotationY != 0)
+            matrix44 *= Matrix4x4.CreateRotationY(MathUtilities.Deg2Rad(rotationY));
+        if (rotationZ != 0)
+            matrix44 *= Matrix4x4.CreateRotationZ(MathUtilities.Deg2Rad(rotationZ));
 
-        if (moveCenter) matrix44 *= Matrix4x4.CreateTranslation(centerX, centerY, centerZ);
+        if (moveCenter)
+            matrix44 *= Matrix4x4.CreateTranslation(centerX, centerY, centerZ);
 
         if (depth != 0)
         {
@@ -102,7 +124,8 @@ public sealed partial class Rotation3DTransform : Transform
             matrix44.M24,
             matrix44.M41,
             matrix44.M42,
-            matrix44.M44);
+            matrix44.M44
+        );
 
         return matrix;
     }

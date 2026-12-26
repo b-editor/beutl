@@ -2,9 +2,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-#if DEBUG
-using Avalonia.Diagnostics;
-#endif
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -13,6 +10,9 @@ using Beutl.Controls.Styling;
 using Beutl.Controls.Styling.Themes;
 using Beutl.PackageTools.UI.Views;
 using FluentAvalonia.Styling;
+#if DEBUG
+using Avalonia.Diagnostics;
+#endif
 
 namespace Beutl.PackageTools.UI;
 
@@ -20,9 +20,8 @@ public partial class App : Application
 {
     private readonly GlobalConfiguration _configuration;
 
-    public App() : this(new GlobalConfiguration())
-    {
-    }
+    public App()
+        : this(new GlobalConfiguration()) { }
 
     public App(GlobalConfiguration configuration)
     {
@@ -60,7 +59,8 @@ public partial class App : Application
                 // apply what ThemeService would: the Dark base variant plus the override dictionary.
                 RequestedThemeVariant = ThemeVariant.Dark;
                 Resources.MergedDictionaries.Add(
-                    (IResourceProvider)AvaloniaXamlLoader.Load(BeutlDarkBorderTheme.ResourceUri, null)!);
+                    (IResourceProvider)AvaloniaXamlLoader.Load(BeutlDarkBorderTheme.ResourceUri, null)!
+                );
                 designAccent = BeutlDarkBorderTheme.AccentColor;
                 break;
             default:
@@ -70,14 +70,14 @@ public partial class App : Application
                 break;
         }
 
-
         // Accent priority mirrors ThemeService, and so does the text-on-accent derivation: this shell
         // shows the same accent surfaces, so a light custom accent would leave the theme's white
         // labels on a near-white fill.
         Color? accent = AccentResolution.Normalize(
             view.UseCustomAccentColor.Value && Color.TryParse(view.CustomAccentColor.Value, out Color customColor)
                 ? customColor
-                : designAccent);
+                : designAccent
+        );
 
         if (accent.HasValue)
         {

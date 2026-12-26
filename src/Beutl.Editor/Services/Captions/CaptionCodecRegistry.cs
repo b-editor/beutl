@@ -15,7 +15,8 @@ public sealed class CaptionCodecInfo
         CaptionCodecDescriptor descriptor,
         string[] normalizedExtensions,
         bool canDecode,
-        bool canEncode)
+        bool canEncode
+    )
     {
         Format = descriptor.Format;
         FileExtensions = Array.AsReadOnly(normalizedExtensions);
@@ -29,18 +30,19 @@ public sealed class CaptionCodecInfo
         IEnumerable<string> fileExtensions,
         bool canDecode,
         bool canEncode,
-        int order = 0)
+        int order = 0
+    )
     {
         if (format.Value.Length == 0)
             throw new ArgumentException("A caption format identifier is required.", nameof(format));
         ArgumentNullException.ThrowIfNull(fileExtensions);
         string[] normalizedExtensions = fileExtensions.Select(NormalizeExtension).ToArray();
-        if (normalizedExtensions.Distinct(StringComparer.OrdinalIgnoreCase).Count()
-            != normalizedExtensions.Length)
+        if (normalizedExtensions.Distinct(StringComparer.OrdinalIgnoreCase).Count() != normalizedExtensions.Length)
         {
             throw new ArgumentException(
                 "A caption codec cannot describe the same file extension more than once.",
-                nameof(fileExtensions));
+                nameof(fileExtensions)
+            );
         }
 
         Format = format;
@@ -76,13 +78,9 @@ public interface ICaptionCodecProvider
 {
     ICoreReadOnlyList<CaptionCodecInfo> Codecs { get; }
 
-    bool TryGet(
-        CaptionFormatId format,
-        [NotNullWhen(true)] out CaptionCodecInfo? codec);
+    bool TryGet(CaptionFormatId format, [NotNullWhen(true)] out CaptionCodecInfo? codec);
 
-    bool TryGetByFileName(
-        string fileName,
-        [NotNullWhen(true)] out CaptionCodecInfo? codec);
+    bool TryGetByFileName(string fileName, [NotNullWhen(true)] out CaptionCodecInfo? codec);
 
     CaptionImportResult Decode(CaptionFormatId format, string content);
 
@@ -93,15 +91,15 @@ public sealed class CaptionCodecRegistry : ICaptionCodecProvider
 {
     private readonly CoreList<CaptionCodecInfo> _codecs = [];
     private readonly Dictionary<CaptionFormatId, CaptionCodecInfo> _codecsByFormat;
-    private readonly Dictionary<string, CaptionFormatId> _formatsByExtension =
-        new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, CaptionFormatId> _formatsByExtension = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<CaptionFormatId, ICaptionDecoder> _decoders;
     private readonly Dictionary<CaptionFormatId, ICaptionEncoder> _encoders;
 
     internal CaptionCodecRegistry(
         IEnumerable<CaptionCodecDescriptor> descriptors,
         IReadOnlyDictionary<CaptionFormatId, ICaptionDecoder> decoders,
-        IReadOnlyDictionary<CaptionFormatId, ICaptionEncoder> encoders)
+        IReadOnlyDictionary<CaptionFormatId, ICaptionEncoder> encoders
+    )
     {
         ArgumentNullException.ThrowIfNull(descriptors);
         _decoders = new Dictionary<CaptionFormatId, ICaptionDecoder>(decoders);
@@ -117,17 +115,21 @@ public sealed class CaptionCodecRegistry : ICaptionCodecProvider
                 {
                     throw new ArgumentException(
                         $"File extension '{normalized}' is registered more than once.",
-                        nameof(descriptors));
+                        nameof(descriptors)
+                    );
                 }
 
                 extensions.Add(normalized);
             }
 
-            codecs.Add(new CaptionCodecInfo(
-                descriptor,
-                [.. extensions],
-                _decoders.ContainsKey(descriptor.Format),
-                _encoders.ContainsKey(descriptor.Format)));
+            codecs.Add(
+                new CaptionCodecInfo(
+                    descriptor,
+                    [.. extensions],
+                    _decoders.ContainsKey(descriptor.Format),
+                    _encoders.ContainsKey(descriptor.Format)
+                )
+            );
         }
 
         CaptionCodecInfo[] ordered = codecs
@@ -140,21 +142,19 @@ public sealed class CaptionCodecRegistry : ICaptionCodecProvider
 
     public ICoreReadOnlyList<CaptionCodecInfo> Codecs => _codecs;
 
-    public bool TryGet(
-        CaptionFormatId format,
-        [NotNullWhen(true)] out CaptionCodecInfo? codec)
-        => _codecsByFormat.TryGetValue(format, out codec);
+    public bool TryGet(CaptionFormatId format, [NotNullWhen(true)] out CaptionCodecInfo? codec) =>
+        _codecsByFormat.TryGetValue(format, out codec);
 
-    public bool TryGetByFileName(
-        string fileName,
-        [NotNullWhen(true)] out CaptionCodecInfo? codec)
+    public bool TryGetByFileName(string fileName, [NotNullWhen(true)] out CaptionCodecInfo? codec)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         KeyValuePair<string, CaptionFormatId>? bestMatch = null;
         foreach (KeyValuePair<string, CaptionFormatId> candidate in _formatsByExtension)
         {
-            if (fileName.EndsWith(candidate.Key, StringComparison.OrdinalIgnoreCase)
-                && (bestMatch is null || candidate.Key.Length > bestMatch.Value.Key.Length))
+            if (
+                fileName.EndsWith(candidate.Key, StringComparison.OrdinalIgnoreCase)
+                && (bestMatch is null || candidate.Key.Length > bestMatch.Value.Key.Length)
+            )
             {
                 bestMatch = candidate;
             }
@@ -174,8 +174,7 @@ public sealed class CaptionCodecRegistry : ICaptionCodecProvider
             throw new NotSupportedException($"Caption format '{format}' does not support decoding.");
 
         return decoder.Decode(content)
-               ?? throw new InvalidOperationException(
-                   $"Caption decoder '{format}' returned a null import result.");
+            ?? throw new InvalidOperationException($"Caption decoder '{format}' returned a null import result.");
     }
 
     public string Encode(CaptionFormatId format, CaptionDocument document)
@@ -185,8 +184,7 @@ public sealed class CaptionCodecRegistry : ICaptionCodecProvider
             throw new NotSupportedException($"Caption format '{format}' does not support encoding.");
 
         return encoder.Encode(document)
-               ?? throw new InvalidOperationException(
-                   $"Caption encoder '{format}' returned null export content.");
+            ?? throw new InvalidOperationException($"Caption encoder '{format}' returned null export content.");
     }
 
     private static string NormalizeExtension(string extension)
@@ -196,8 +194,10 @@ public sealed class CaptionCodecRegistry : ICaptionCodecProvider
         if (normalized[0] != '.')
             normalized = '.' + normalized;
 
-        if (normalized.Length == 1
-            || normalized.IndexOfAny(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) >= 0)
+        if (
+            normalized.Length == 1
+            || normalized.IndexOfAny(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) >= 0
+        )
         {
             throw new ArgumentException($"'{extension}' is not a valid file extension.", nameof(extension));
         }

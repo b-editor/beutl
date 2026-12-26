@@ -30,7 +30,8 @@ public partial class OutputTabView : UserControl
 
     private async void OnAddClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
 
         var ext = viewModel.GetExtensions(viewModel.Scene.GetType());
         if (ext.Length == 1)
@@ -50,28 +51,32 @@ public partial class OutputTabView : UserControl
 
     private void OnExportCheckedClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
 
         viewModel.ExportCheckedProfiles();
     }
 
     private void OnStopExportingClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
 
         viewModel.StopExportingChecked();
     }
 
     private void OnStopAfterCurrentClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
 
         viewModel.StopExportingCheckedAfterCurrent();
     }
 
     private void OnRemoveClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
         if (sender is ICommandSource { CommandParameter: OutputProfileItem item })
         {
             RemoveAndSave(viewModel, item);
@@ -80,16 +85,20 @@ public partial class OutputTabView : UserControl
 
     private void OnConvertPresetClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
-        if (sender is not ICommandSource { CommandParameter: OutputProfileItem item }) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
+        if (sender is not ICommandSource { CommandParameter: OutputProfileItem item })
+            return;
 
         ConvertToPreset(viewModel, item);
     }
 
     private void OnRenameClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not OutputTabViewModel) return;
-        if ((sender as ICommandSource)?.CommandParameter is not OutputProfileItem item) return;
+        if (DataContext is not OutputTabViewModel)
+            return;
+        if ((sender as ICommandSource)?.CommandParameter is not OutputProfileItem item)
+            return;
 
         ShowRenameFlyout(item, MoreButton);
     }
@@ -114,11 +123,14 @@ public partial class OutputTabView : UserControl
                 return null;
 
             var extension = item.Context.Extension;
-            Control? control = ExtensionGuard.Call(extension, item.EditorContext.GetService<INotificationService>(), () => extension.TryCreateControl(
-                item.EditorContext,
-                item.Context,
-                item,
-                out Control? created) ? created : null);
+            Control? control = ExtensionGuard.Call(
+                extension,
+                item.EditorContext.GetService<INotificationService>(),
+                () =>
+                    extension.TryCreateControl(item.EditorContext, item.Context, item, out Control? created)
+                        ? created
+                        : null
+            );
             control?.DataContext = item.Context;
             return control;
         }
@@ -131,7 +143,8 @@ public partial class OutputTabView : UserControl
 
     private void OnProfilesButtonClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
 
         // The picker does not light-dismiss, so the button that opened it closes it again.
         if (_profilesFlyout != null)
@@ -160,13 +173,16 @@ public partial class OutputTabView : UserControl
 
     private void OnPickerConfirmed(OutputPickerFlyout sender, EventArgs e)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
 
         if (sender.ViewModel.ShowPresets.Value)
         {
-            if (sender.ViewModel.SelectedPreset.Value?.UserData is OutputPresetItem preset
+            if (
+                sender.ViewModel.SelectedPreset.Value?.UserData is OutputPresetItem preset
                 && viewModel.SelectedItem.Value?.Context is ISupportOutputPreset supportPreset
-                && preset.Extension.GetType() == ((IOutputContext)supportPreset).Extension.GetType())
+                && preset.Extension.GetType() == ((IOutputContext)supportPreset).Extension.GetType()
+            )
             {
                 preset.Apply(supportPreset);
             }
@@ -182,50 +198,51 @@ public partial class OutputTabView : UserControl
 
     private void OnPickerMoreMenuRequested(OutputPickerFlyout sender, MoreMenuRequestedArgs args)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
 
         var menu = new FAMenuFlyout();
 
         switch (args.Item.UserData)
         {
             case OutputProfileItem profile:
+            {
+                var removeItem = new FAMenuFlyoutItem
                 {
-                    var removeItem = new FAMenuFlyoutItem
-                    {
-                        Text = Language.Strings.Remove,
-                        IconSource = new FluentIconSource { Icon = Icon.Delete }
-                    };
-                    removeItem.Click += (_, _) => RemoveAndSave(viewModel, profile);
-                    menu.Items.Add(removeItem);
+                    Text = Language.Strings.Remove,
+                    IconSource = new FluentIconSource { Icon = Icon.Delete },
+                };
+                removeItem.Click += (_, _) => RemoveAndSave(viewModel, profile);
+                menu.Items.Add(removeItem);
 
-                    var renameItem = new FAMenuFlyoutItem { Text = Language.Strings.RenameMenu };
-                    renameItem.Click += (_, _) => ShowRenameFlyout(profile, args.Anchor);
-                    menu.Items.Add(renameItem);
+                var renameItem = new FAMenuFlyoutItem { Text = Language.Strings.RenameMenu };
+                renameItem.Click += (_, _) => ShowRenameFlyout(profile, args.Anchor);
+                menu.Items.Add(renameItem);
 
-                    var convertItem = new FAMenuFlyoutItem { Text = Language.Strings.Convert_to_preset };
-                    convertItem.Click += (_, _) => ConvertToPreset(viewModel, profile);
-                    menu.Items.Add(convertItem);
-                    break;
-                }
+                var convertItem = new FAMenuFlyoutItem { Text = Language.Strings.Convert_to_preset };
+                convertItem.Click += (_, _) => ConvertToPreset(viewModel, profile);
+                menu.Items.Add(convertItem);
+                break;
+            }
             case OutputPresetItem preset:
+            {
+                var removeItem = new FAMenuFlyoutItem
                 {
-                    var removeItem = new FAMenuFlyoutItem
-                    {
-                        Text = Language.Strings.Delete,
-                        IconSource = new FluentIconSource { Icon = Icon.Delete }
-                    };
-                    removeItem.Click += (_, _) =>
-                    {
-                        viewModel.Presets.Items.Remove(preset);
-                        viewModel.Presets.SaveItems();
-                    };
-                    menu.Items.Add(removeItem);
+                    Text = Language.Strings.Delete,
+                    IconSource = new FluentIconSource { Icon = Icon.Delete },
+                };
+                removeItem.Click += (_, _) =>
+                {
+                    viewModel.Presets.Items.Remove(preset);
+                    viewModel.Presets.SaveItems();
+                };
+                menu.Items.Add(removeItem);
 
-                    var renameItem = new FAMenuFlyoutItem { Text = Language.Strings.RenameMenu };
-                    renameItem.Click += (_, _) => ShowRenameFlyout(preset, args.Anchor);
-                    menu.Items.Add(renameItem);
-                    break;
-                }
+                var renameItem = new FAMenuFlyoutItem { Text = Language.Strings.RenameMenu };
+                renameItem.Click += (_, _) => ShowRenameFlyout(preset, args.Anchor);
+                menu.Items.Add(renameItem);
+                break;
+            }
         }
 
         menu.ShowAt(args.Anchor);
@@ -233,7 +250,8 @@ public partial class OutputTabView : UserControl
 
     private void ShowRenameFlyout(object target, Control anchor)
     {
-        if (DataContext is not OutputTabViewModel viewModel) return;
+        if (DataContext is not OutputTabViewModel viewModel)
+            return;
 
         var profile = target as OutputProfileItem;
         var preset = target as OutputPresetItem;

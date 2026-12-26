@@ -40,8 +40,14 @@ public class FontFamilySearchQueryTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(FontFamilySearchQuery.Parse("游ゴシック").Score(key), Is.Not.EqualTo(FontFamilySearchQuery.NoMatch));
-            Assert.That(FontFamilySearchQuery.Parse("yu goth").Score(key), Is.Not.EqualTo(FontFamilySearchQuery.NoMatch));
+            Assert.That(
+                FontFamilySearchQuery.Parse("游ゴシック").Score(key),
+                Is.Not.EqualTo(FontFamilySearchQuery.NoMatch)
+            );
+            Assert.That(
+                FontFamilySearchQuery.Parse("yu goth").Score(key),
+                Is.Not.EqualTo(FontFamilySearchQuery.NoMatch)
+            );
         });
     }
 
@@ -61,8 +67,10 @@ public class FontFamilySearchQueryTests
     {
         var query = FontFamilySearchQuery.Parse("notosansjp");
 
-        Assert.That(query.Score(new FontFamilySearchKey(["Noto Sans JP"])),
-            Is.GreaterThan(query.Score(new FontFamilySearchKey(["Noto Sans JP Black"]))));
+        Assert.That(
+            query.Score(new FontFamilySearchKey(["Noto Sans JP"])),
+            Is.GreaterThan(query.Score(new FontFamilySearchKey(["Noto Sans JP Black"])))
+        );
     }
 
     [TestCase(null)]

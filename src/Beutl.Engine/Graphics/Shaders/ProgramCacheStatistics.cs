@@ -6,4 +6,5 @@ internal readonly record struct ProgramCacheStatistics(
     long Creations,
     long Evictions,
     int RetainedPrograms,
-    long RetainedBytes);
+    long RetainedBytes
+);

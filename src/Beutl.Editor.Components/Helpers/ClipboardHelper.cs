@@ -16,9 +16,9 @@ public static class ClipboardHelper
     }
 
     // Null when Avalonia handed back the very bitmap the app put on the clipboard, which is not the reader's to dispose.
-    internal static async Task<Bitmap?> ToDisposeAfterReadingAsync(IClipboard clipboard, Bitmap read)
-        => await clipboard.TryGetInProcessDataAsync() is { } own
-           && ReferenceEquals(await own.TryGetValueAsync(DataFormat.Bitmap), read)
+    internal static async Task<Bitmap?> ToDisposeAfterReadingAsync(IClipboard clipboard, Bitmap read) =>
+        await clipboard.TryGetInProcessDataAsync() is { } own
+        && ReferenceEquals(await own.TryGetValueAsync(DataFormat.Bitmap), read)
             ? null
             : read;
 }

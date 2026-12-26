@@ -1,5 +1,4 @@
 ﻿using System.Text.Json;
-
 using Beutl.Animation;
 using Beutl.Animation.Animators;
 using Beutl.Composition;
@@ -74,10 +73,12 @@ public sealed class MeshWarpTests
         var effect = Create(2, 3);
         effect.Mesh.Value = effect.Mesh.Value.WithPoint(0, new Point(-0.125f, 0));
         var differentlySizedKey = MeshWarpGrid.CreateIdentity(1, 1).WithPoint(3, new Point(0.8f, 1.2f));
-        effect.Mesh.SetKeyFrameAnimation(new KeyFrameAnimation<MeshWarpGrid>
-        {
-            KeyFrames = { Key(0, effect.Mesh.Value), Key(1, differentlySizedKey) }
-        });
+        effect.Mesh.SetKeyFrameAnimation(
+            new KeyFrameAnimation<MeshWarpGrid>
+            {
+                KeyFrames = { Key(0, effect.Mesh.Value), Key(1, differentlySizedKey) },
+            }
+        );
 
         var serialized = CoreSerializer.SerializeToJsonObject(effect);
         var restored = (MeshWarp)CoreSerializer.DeserializeFromJsonObject(serialized, typeof(MeshWarp));
@@ -92,8 +93,10 @@ public sealed class MeshWarpTests
             Assert.That(keys.Count, Is.EqualTo(2));
             Assert.That(keys[1].Value, Is.EqualTo(differentlySizedKey));
             Assert.That(padded, Is.EqualTo(MeshWarpGrid.CreateIdentity(1, 1).WithPoint(0, new Point(-0.125f, 0))));
-            Assert.That(JsonSerializer.Deserialize<MeshWarpGrid>(JsonSerializer.Serialize(effect.Mesh.Value)),
-                Is.EqualTo(effect.Mesh.Value));
+            Assert.That(
+                JsonSerializer.Deserialize<MeshWarpGrid>(JsonSerializer.Serialize(effect.Mesh.Value)),
+                Is.EqualTo(effect.Mesh.Value)
+            );
         });
     }
 
@@ -151,10 +154,9 @@ public sealed class MeshWarpTests
         var effect = Create(1, 1);
         MeshWarpGrid identity = effect.Mesh.Value;
         MeshWarpGrid translated = MapGrid(identity, p => p + new Point(0.5f, 0));
-        effect.Mesh.SetKeyFrameAnimation(new KeyFrameAnimation<MeshWarpGrid>
-        {
-            KeyFrames = { Key(0, identity), Key(2, translated) }
-        });
+        effect.Mesh.SetKeyFrameAnimation(
+            new KeyFrameAnimation<MeshWarpGrid> { KeyFrames = { Key(0, identity), Key(2, translated) } }
+        );
 
         using var resource = effect.ToResource(CompositionContext.Default);
         int startVersion = resource.Version;
@@ -184,18 +186,30 @@ public sealed class MeshWarpTests
     {
         Rect input = new(10.25f, -6.75f, 64, 48);
         var effect = Create(1, 1);
-        effect.Mesh.Value = MapGrid(effect.Mesh.Value, p => (p - new Point(0.5f, 0.5f)) * scale + new Point(0.5f, 0.5f));
+        effect.Mesh.Value = MapGrid(effect.Mesh.Value, p =>
+            (p - new Point(0.5f, 0.5f)) * scale + new Point(0.5f, 0.5f)
+        );
         effect.Strength.Value = strength;
         using var context = Record(effect, input);
-        Assert.That(context.Bounds, Is.EqualTo(new Rect(input.X + input.Width * offset, input.Y + input.Height * offset,
-            input.Width * size, input.Height * size)));
+        Assert.That(
+            context.Bounds,
+            Is.EqualTo(
+                new Rect(
+                    input.X + input.Width * offset,
+                    input.Y + input.Height * offset,
+                    input.Width * size,
+                    input.Height * size
+                )
+            )
+        );
     }
 
     [Test]
     public void SmoothBoundsIncludeOvershootBetweenControlPoints()
     {
         var effect = Create(1, 3, MeshWarpInterpolation.Smooth);
-        effect.Mesh.Value = effect.Mesh.Value.WithPoint(0, 1, new Point(1f / 3, -0.25f))
+        effect.Mesh.Value = effect
+            .Mesh.Value.WithPoint(0, 1, new Point(1f / 3, -0.25f))
             .WithPoint(0, 2, new Point(2f / 3, -0.25f));
         using var context = Record(effect, new Rect(0, 0, 96, 64));
         Assert.That(context.Bounds, Is.EqualTo(new Rect(0, -18, 96, 82)));
@@ -227,7 +241,8 @@ public sealed class MeshWarpTests
     public void FoldedMeshRendersWithoutNonFinitePixels(MeshWarpInterpolation interpolation)
     {
         var effect = Create(1, 1, interpolation);
-        effect.Mesh.Value = effect.Mesh.Value.WithPoint(0, new Point(1.25f, 0.50f))
+        effect.Mesh.Value = effect
+            .Mesh.Value.WithPoint(0, new Point(1.25f, 0.50f))
             .WithPoint(1, new Point(-0.25f, 0.25f));
 
         using EffectTargets targets = ApplyToQuadrants(effect, new Rect(0, 0, 64, 64));
@@ -236,8 +251,10 @@ public sealed class MeshWarpTests
         Assert.Multiple(() =>
         {
             Assert.That(bits.All(value => Half.IsFinite(BitConverter.UInt16BitsToHalf(value))), Is.True);
-            Assert.That(bits.Where((_, i) => i % 4 == 3).Count(value => BitConverter.UInt16BitsToHalf(value) > (Half)0.9f),
-                Is.GreaterThan(200));
+            Assert.That(
+                bits.Where((_, i) => i % 4 == 3).Count(value => BitConverter.UInt16BitsToHalf(value) > (Half)0.9f),
+                Is.GreaterThan(200)
+            );
         });
     }
 
@@ -339,8 +356,15 @@ public sealed class MeshWarpTests
         };
         using var context = Record(effect, combinedBounds);
         using var builder = new SKImageFilterBuilder();
-        using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview, RenderRequestPurpose.Auxiliary,
-            drawableBrushMaterializer: null, workingScale: 1, maxWorkingScale: 1);
+        using var executor = new FilterEffectExecutor(
+            targets,
+            builder,
+            RenderIntent.Preview,
+            RenderRequestPurpose.Auxiliary,
+            drawableBrushMaterializer: null,
+            workingScale: 1,
+            maxWorkingScale: 1
+        );
         executor.Apply(context);
         executor.Flush(false);
 
@@ -356,7 +380,8 @@ public sealed class MeshWarpTests
     public void CoprimeGridSizesPreserveEndpointSurfaceDuringAnimation()
     {
         var animator = AnimatorRegistry.CreateAnimator<MeshWarpGrid>();
-        var twoCol = MeshWarpGrid.CreateIdentity(1, 2)
+        var twoCol = MeshWarpGrid
+            .CreateIdentity(1, 2)
             .WithPoint(0, 1, new Point(0.75f, 0))
             .WithPoint(1, 1, new Point(0.75f, 1));
         var threeColIdentity = MeshWarpGrid.CreateIdentity(1, 3);
@@ -369,12 +394,13 @@ public sealed class MeshWarpTests
         });
 
         var effect = Create(1, 2, MeshWarpInterpolation.Linear);
-        effect.Mesh.SetKeyFrameAnimation(new KeyFrameAnimation<MeshWarpGrid>
-        {
-            KeyFrames = { Key(0, twoCol), Key(1, threeColIdentity) }
-        });
+        effect.Mesh.SetKeyFrameAnimation(
+            new KeyFrameAnimation<MeshWarpGrid> { KeyFrames = { Key(0, twoCol), Key(1, threeColIdentity) } }
+        );
 
-        MeshWarpGrid atStart = effect.Mesh.Evaluate(new EvaluationContext(MediaTime.Zero)).Resample(1, 2, MeshWarpInterpolation.Linear);
+        MeshWarpGrid atStart = effect
+            .Mesh.Evaluate(new EvaluationContext(MediaTime.Zero))
+            .Resample(1, 2, MeshWarpInterpolation.Linear);
         MeshWarpGrid justAfterStart = effect.Mesh.Evaluate(new EvaluationContext(MediaTime.FromSeconds(0.001)));
         Assert.Multiple(() =>
         {
@@ -391,16 +417,14 @@ public sealed class MeshWarpTests
         var fineIdentity = MeshWarpGrid.CreateIdentity(4, 4);
 
         var smoothEffect = Create(4, 4, MeshWarpInterpolation.Smooth);
-        smoothEffect.Mesh.SetKeyFrameAnimation(new KeyFrameAnimation<MeshWarpGrid>
-        {
-            KeyFrames = { Key(0, coarse), Key(1, fineIdentity) }
-        });
+        smoothEffect.Mesh.SetKeyFrameAnimation(
+            new KeyFrameAnimation<MeshWarpGrid> { KeyFrames = { Key(0, coarse), Key(1, fineIdentity) } }
+        );
 
         var linearEffect = Create(4, 4, MeshWarpInterpolation.Linear);
-        linearEffect.Mesh.SetKeyFrameAnimation(new KeyFrameAnimation<MeshWarpGrid>
-        {
-            KeyFrames = { Key(0, coarse), Key(1, fineIdentity) }
-        });
+        linearEffect.Mesh.SetKeyFrameAnimation(
+            new KeyFrameAnimation<MeshWarpGrid> { KeyFrames = { Key(0, coarse), Key(1, fineIdentity) } }
+        );
 
         float expectedSmooth = coarse.Resample(4, 4, MeshWarpInterpolation.Smooth).Points[6].X;
         float expectedLinear = coarse.Resample(4, 4, MeshWarpInterpolation.Linear).Points[6].X;
@@ -422,10 +446,9 @@ public sealed class MeshWarpTests
         var effect = Create(2, 2, MeshWarpInterpolation.Smooth);
         MeshWarpGrid start = MeshWarpGrid.CreateIdentity(2, 2).WithPoint(1, 1, new Point(0.75f, 0.5f));
         MeshWarpGrid end = MeshWarpGrid.CreateIdentity(3, 3);
-        effect.Mesh.SetKeyFrameAnimation(new KeyFrameAnimation<MeshWarpGrid>
-        {
-            KeyFrames = { Key(0, start), Key(1, end) }
-        });
+        effect.Mesh.SetKeyFrameAnimation(
+            new KeyFrameAnimation<MeshWarpGrid> { KeyFrames = { Key(0, start), Key(1, end) } }
+        );
         effect.Rows.Expression = new DelegateExpression<int>(ctx => effect.Mesh.Evaluate(ctx).Rows);
 
         var mid = new EvaluationContext(MediaTime.FromSeconds(0.5));
@@ -442,7 +465,9 @@ public sealed class MeshWarpTests
     private sealed class DelegateExpression<T>(Func<ExpressionContext, T> eval) : IExpression<T>
     {
         public string ExpressionString => string.Empty;
+
         public T Evaluate(ExpressionContext context) => eval(context);
+
         public bool Validate(out string? error)
         {
             error = null;
@@ -472,20 +497,40 @@ public sealed class MeshWarpTests
         rightBacking.Value.Canvas.Flush();
 
         var effect = Create(1, 1, MeshWarpInterpolation.Smooth);
-        effect.Mesh.Value = effect.Mesh.Value
-            .WithPoint(1, 0, new Point(0.5f, 1))
-            .WithPoint(1, 1, new Point(1.5f, 1));
+        effect.Mesh.Value = effect.Mesh.Value.WithPoint(1, 0, new Point(0.5f, 1)).WithPoint(1, 1, new Point(1.5f, 1));
 
         using var targets = new EffectTargets
         {
-            new EffectTarget(upperLeftBacking, upperLeftBounds, EffectiveScale.At(1), new PixelRect(0, 0, size / 2, splitY)),
-            new EffectTarget(lowerLeftBacking, lowerLeftBounds, EffectiveScale.At(1), new PixelRect(0, splitY, size / 2, size - splitY)),
-            new EffectTarget(rightBacking, rightBounds, EffectiveScale.At(1), new PixelRect(size / 2, 0, size / 2, size)),
+            new EffectTarget(
+                upperLeftBacking,
+                upperLeftBounds,
+                EffectiveScale.At(1),
+                new PixelRect(0, 0, size / 2, splitY)
+            ),
+            new EffectTarget(
+                lowerLeftBacking,
+                lowerLeftBounds,
+                EffectiveScale.At(1),
+                new PixelRect(0, splitY, size / 2, size - splitY)
+            ),
+            new EffectTarget(
+                rightBacking,
+                rightBounds,
+                EffectiveScale.At(1),
+                new PixelRect(size / 2, 0, size / 2, size)
+            ),
         };
         using var context = Record(effect, combinedBounds);
         using var builder = new SKImageFilterBuilder();
-        using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview, RenderRequestPurpose.Auxiliary,
-            drawableBrushMaterializer: null, workingScale: 1, maxWorkingScale: 1);
+        using var executor = new FilterEffectExecutor(
+            targets,
+            builder,
+            RenderIntent.Preview,
+            RenderRequestPurpose.Auxiliary,
+            drawableBrushMaterializer: null,
+            workingScale: 1,
+            maxWorkingScale: 1
+        );
         executor.Apply(context);
         executor.Flush(false);
 
@@ -496,7 +541,12 @@ public sealed class MeshWarpTests
         foreach (EffectTarget tile in targets)
         {
             using SKImage image = tile.RenderTarget!.Value.Snapshot();
-            canvas.DrawImage(image, tile.Placement.RasterBounds.X, tile.Placement.RasterBounds.Y, SKSamplingOptions.Default);
+            canvas.DrawImage(
+                image,
+                tile.Placement.RasterBounds.X,
+                tile.Placement.RasterBounds.Y,
+                SKSamplingOptions.Default
+            );
         }
         canvas.Flush();
 
@@ -533,7 +583,14 @@ public sealed class MeshWarpTests
             backings.Add(largeBacking);
             largeBacking.Value.Canvas.Clear(SKColors.White);
             largeBacking.Value.Canvas.Flush();
-            targets.Add(new EffectTarget(largeBacking, new Rect(0, 0, extent, extent), EffectiveScale.At(1), new PixelRect(0, 0, extent, extent)));
+            targets.Add(
+                new EffectTarget(
+                    largeBacking,
+                    new Rect(0, 0, extent, extent),
+                    EffectiveScale.At(1),
+                    new PixelRect(0, 0, extent, extent)
+                )
+            );
 
             for (int i = 0; i < smallCount; i++)
             {
@@ -542,7 +599,14 @@ public sealed class MeshWarpTests
                 backings.Add(smallBacking);
                 smallBacking.Value.Canvas.Clear(SKColors.Red);
                 smallBacking.Value.Canvas.Flush();
-                targets.Add(new EffectTarget(smallBacking, new Rect(pos, pos, 1, 1), EffectiveScale.At(1), new PixelRect(pos, pos, 1, 1)));
+                targets.Add(
+                    new EffectTarget(
+                        smallBacking,
+                        new Rect(pos, pos, 1, 1),
+                        EffectiveScale.At(1),
+                        new PixelRect(pos, pos, 1, 1)
+                    )
+                );
             }
 
             var effect = Create(1, 1, MeshWarpInterpolation.Smooth);
@@ -550,8 +614,15 @@ public sealed class MeshWarpTests
 
             using var context = Record(effect, new Rect(0, 0, extent, extent));
             using var builder = new SKImageFilterBuilder();
-            using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview, RenderRequestPurpose.Auxiliary,
-                drawableBrushMaterializer: null, workingScale: 1, maxWorkingScale: 1);
+            using var executor = new FilterEffectExecutor(
+                targets,
+                builder,
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null,
+                workingScale: 1,
+                maxWorkingScale: 1
+            );
             executor.Apply(context);
             executor.Flush(false);
 
@@ -594,13 +665,19 @@ public sealed class MeshWarpTests
     public void ExpressionDrivenMeshIgnoresHandleEditsAndInsertedKeyFramesUseSplineEasing()
     {
         var animated = Create(1, 1);
-        animated.Mesh.SetKeyFrameAnimation(new KeyFrameAnimation<MeshWarpGrid>
+        animated.Mesh.SetKeyFrameAnimation(
+            new KeyFrameAnimation<MeshWarpGrid> { KeyFrames = { Key(0, animated.Mesh.Value) } }
+        );
+        var shape = new RectShape
         {
-            KeyFrames = { Key(0, animated.Mesh.Value) }
-        });
-        var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 100 }, FilterEffect = { Value = animated } };
+            Width = { Value = 100 },
+            Height = { Value = 100 },
+            FilterEffect = { Value = animated },
+        };
         var bounds = new Rect(0, 0, 100, 100);
-        animated.BeginEditingHandleDrag("0", new(MediaTime.FromSeconds(1)) { FallbackBounds = bounds })(new Point(-10, 0));
+        animated.BeginEditingHandleDrag("0", new(MediaTime.FromSeconds(1)) { FallbackBounds = bounds })(
+            new Point(-10, 0)
+        );
         var inserted = (KeyFrame<MeshWarpGrid>)animated.Mesh.GetKeyFrameAnimation()!.KeyFrames[1];
         Assert.That(inserted.Easing.Value, Is.TypeOf<Beutl.Animation.Easings.SplineEasing>());
         GC.KeepAlive(shape);
@@ -608,7 +685,12 @@ public sealed class MeshWarpTests
         var exprEffect = Create(1, 1);
         MeshWarpGrid before = exprEffect.Mesh.Value;
         exprEffect.Mesh.Expression = new ConstantMeshExpression(before);
-        var exprShape = new RectShape { Width = { Value = 100 }, Height = { Value = 100 }, FilterEffect = { Value = exprEffect } };
+        var exprShape = new RectShape
+        {
+            Width = { Value = 100 },
+            Height = { Value = 100 },
+            FilterEffect = { Value = exprEffect },
+        };
         exprEffect.BeginEditingHandleDrag("0", new(MediaTime.Zero) { FallbackBounds = bounds })(new Point(-20, 0));
         Assert.That(exprEffect.Mesh.Value, Is.EqualTo(before));
         GC.KeepAlive(exprShape);
@@ -617,7 +699,9 @@ public sealed class MeshWarpTests
     private sealed class ConstantMeshExpression(MeshWarpGrid value) : IExpression<MeshWarpGrid>
     {
         public string ExpressionString => string.Empty;
+
         public MeshWarpGrid Evaluate(ExpressionContext context) => value;
+
         public bool Validate(out string? error)
         {
             error = null;
@@ -631,29 +715,41 @@ public sealed class MeshWarpTests
         var effect = Create(1, 1);
         effect.Strength.Value = 0;
         effect.Mesh.Value = effect.Mesh.Value.WithPoint(0, new Point(-0.25f, 0));
-        var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 64 }, FilterEffect = { Value = effect } };
+        var shape = new RectShape
+        {
+            Width = { Value = 100 },
+            Height = { Value = 64 },
+            FilterEffect = { Value = effect },
+        };
 
         // A host passes no bounds where the drawable's own size is in another coordinate space.
         Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)), Is.Empty);
-        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = new Rect(0, 0, 100, 64) })
+        Assert.That(
+            effect
+                .GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = new Rect(0, 0, 100, 64) })
                 .Select(handle => handle.Position),
-            Is.EqualTo(new Point[] { new(-25, 0), new(100, 0), new(0, 64), new(100, 64) }));
+            Is.EqualTo(new Point[] { new(-25, 0), new(100, 0), new(0, 64), new(100, 64) })
+        );
         GC.KeepAlive(shape);
     }
 
-    private static MeshWarp Create(int rows, int columns, MeshWarpInterpolation interpolation = MeshWarpInterpolation.Linear)
-        => new()
+    private static MeshWarp Create(
+        int rows,
+        int columns,
+        MeshWarpInterpolation interpolation = MeshWarpInterpolation.Linear
+    ) =>
+        new()
         {
             Rows = { Value = rows },
             Columns = { Value = columns },
             Interpolation = { Value = interpolation },
         };
 
-    private static MeshWarpGrid MapGrid(MeshWarpGrid grid, Func<Point, Point> map)
-        => new(grid.Rows, grid.Columns, grid.Points.Select(map));
+    private static MeshWarpGrid MapGrid(MeshWarpGrid grid, Func<Point, Point> map) =>
+        new(grid.Rows, grid.Columns, grid.Points.Select(map));
 
-    private static KeyFrame<MeshWarpGrid> Key(double seconds, MeshWarpGrid grid)
-        => new() { KeyTime = { Value = MediaTime.FromSeconds(seconds) }, Value = { Value = grid } };
+    private static KeyFrame<MeshWarpGrid> Key(double seconds, MeshWarpGrid grid) =>
+        new() { KeyTime = { Value = MediaTime.FromSeconds(seconds) }, Value = { Value = grid } };
 
     private static FilterEffectContext Record(MeshWarp effect, Rect bounds)
     {
@@ -663,10 +759,21 @@ public sealed class MeshWarpTests
         return context;
     }
 
-    private static EffectTargets ApplyToQuadrants(MeshWarp effect, Rect bounds, float sourceScale = 1, float workingScale = 1, int apron = 0)
+    private static EffectTargets ApplyToQuadrants(
+        MeshWarp effect,
+        Rect bounds,
+        float sourceScale = 1,
+        float workingScale = 1,
+        int apron = 0
+    )
     {
         PixelRect footprint = PixelRect.FromRect(bounds, sourceScale);
-        footprint = new PixelRect(footprint.X - apron, footprint.Y - apron, footprint.Width + 2 * apron, footprint.Height + 2 * apron);
+        footprint = new PixelRect(
+            footprint.X - apron,
+            footprint.Y - apron,
+            footprint.Width + 2 * apron,
+            footprint.Height + 2 * apron
+        );
         using RenderTarget backing = CpuRenderTargets.Create(footprint.Width, footprint.Height);
         SKCanvas canvas = backing.Value.Canvas;
         canvas.Clear(apron > 0 ? SKColors.Magenta : SKColors.Transparent);
@@ -685,13 +792,23 @@ public sealed class MeshWarpTests
         canvas.DrawRect(x + w, y + h, w, h, paint);
         canvas.Flush();
 
-        var targets = new EffectTargets { new EffectTarget(backing, bounds, EffectiveScale.At(sourceScale), footprint) };
+        var targets = new EffectTargets
+        {
+            new EffectTarget(backing, bounds, EffectiveScale.At(sourceScale), footprint),
+        };
         try
         {
             using var context = Record(effect, bounds);
             using var builder = new SKImageFilterBuilder();
-            using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview, RenderRequestPurpose.Auxiliary,
-                drawableBrushMaterializer: null, workingScale: workingScale, maxWorkingScale: workingScale);
+            using var executor = new FilterEffectExecutor(
+                targets,
+                builder,
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null,
+                workingScale: workingScale,
+                maxWorkingScale: workingScale
+            );
             executor.Apply(context);
             executor.Flush(false);
             return targets;

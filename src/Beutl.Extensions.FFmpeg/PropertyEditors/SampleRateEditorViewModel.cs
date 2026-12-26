@@ -12,8 +12,7 @@ using Reactive.Bindings;
 
 namespace Beutl.Extensions.FFmpeg.PropertyEditors;
 
-internal sealed class SampleRateEditorViewModel
-    : CodecOptionEditorViewModel<int, int, FFmpegAudioEncoderSettings>
+internal sealed class SampleRateEditorViewModel : CodecOptionEditorViewModel<int, int, FFmpegAudioEncoderSettings>
 {
     private static readonly ILogger s_logger = Log.CreateLogger<SampleRateEditorViewModel>();
     private readonly ReactivePropertySlim<string> _text;
@@ -21,9 +20,7 @@ internal sealed class SampleRateEditorViewModel
     private string[] _currentSuggestions = [];
     private WeakReference<AutoCompleteStringEditor>? _editorRef;
 
-    public SampleRateEditorViewModel(
-        IPropertyAdapter<int> property,
-        PropertyEditorExtension extension)
+    public SampleRateEditorViewModel(IPropertyAdapter<int> property, PropertyEditorExtension extension)
         : base(property, extension, FFmpegOptionsCaches.SampleRates, s_logger, "sample rates")
     {
         _text = new ReactivePropertySlim<string>(property.GetValue().ToString()).DisposeWith(Disposables);
@@ -39,29 +36,27 @@ internal sealed class SampleRateEditorViewModel
             editor.Header = Property.DisplayName;
             editor.ItemsSource = _currentSuggestions;
 
-            editor.Bind(AutoCompleteStringEditor.TextProperty, _text.ToBinding())
-                .DisposeWith(Disposables);
+            editor.Bind(AutoCompleteStringEditor.TextProperty, _text.ToBinding()).DisposeWith(Disposables);
 
-            editor.AddDisposableHandler(PropertyEditor.ValueConfirmedEvent, OnValueConfirmed)
-                .DisposeWith(Disposables);
+            editor.AddDisposableHandler(PropertyEditor.ValueConfirmedEvent, OnValueConfirmed).DisposeWith(Disposables);
 
             _editorRef = new WeakReference<AutoCompleteStringEditor>(editor);
         }
     }
 
-    protected override CodecQueryParams CreateQuery(FFmpegAudioEncoderSettings settings)
-        => CodecOptionQuery.Create(settings.Codec.Value, settings.OutputFile);
+    protected override CodecQueryParams CreateQuery(FFmpegAudioEncoderSettings settings) =>
+        CodecOptionQuery.Create(settings.Codec.Value, settings.OutputFile);
 
     protected override async Task<OptionsQueryResult<int>> QueryAsync(CodecQueryParams query)
     {
         var connection = await FFmpegWorkerProcess.DecodingInstance.EnsureStartedAsync().ConfigureAwait(false);
-        var response = await connection.RequestAsync<QuerySampleRatesRequest, QuerySampleRatesResponse>(
-            MessageType.QuerySampleRates, MessageType.QuerySampleRatesResult,
-            new QuerySampleRatesRequest
-            {
-                CodecName = query.CodecName,
-                OutputFile = query.OutputFile
-            }).ConfigureAwait(false);
+        var response = await connection
+            .RequestAsync<QuerySampleRatesRequest, QuerySampleRatesResponse>(
+                MessageType.QuerySampleRates,
+                MessageType.QuerySampleRatesResult,
+                new QuerySampleRatesRequest { CodecName = query.CodecName, OutputFile = query.OutputFile }
+            )
+            .ConfigureAwait(false);
         return new OptionsQueryResult<int>(response.SampleRates, response.Degraded);
     }
 

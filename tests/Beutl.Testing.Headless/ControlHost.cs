@@ -9,9 +9,14 @@ public sealed class ControlHost : IDisposable
     public static Action<Window>? ConfigureWindow { get; set; }
 
     public ControlHost(Control content, double width = 320, double height = 200)
-        : this(new Window { Width = width, Height = height, Content = content })
-    {
-    }
+        : this(
+            new Window
+            {
+                Width = width,
+                Height = height,
+                Content = content,
+            }
+        ) { }
 
     public ControlHost(Window window)
     {

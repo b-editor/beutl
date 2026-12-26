@@ -38,15 +38,34 @@ public sealed class AgentOptionCompareCardTests
             return Task.FromResult(true);
         };
         string images = Directory.CreateDirectory(Path.Combine(workspace.Root, "renders")).FullName;
-        var surface = new AgentUiSurface("title-looks", Looks, new AgentUiOptionGalleryNode(
-        [
-            new AgentUiOption("warm", "Warm", WritePng(images, "warm.png", SKColor.Parse("#d0773a")), "Orange glow, soft shadow", "A",
-                new AgentUiPromptAction("Use warm", "Apply the warm title look.")),
-            new AgentUiOption("cool", "Cool", new Uri(WritePng(images, "cool.png", SKColor.Parse("#3a73d0"))).AbsoluteUri, "Blue tint",
-                Action: new AgentUiNavigateAction("Show", "beutl://time/2")),
-            new AgentUiOption("mono", "Mono", WritePng(images, "mono.png", SKColor.Parse("#8a8a8a")), "Black and white"),
-            new AgentUiOption("missing", "Missing", Path.Combine(images, "gone.png"), "The render was deleted")
-        ]));
+        var surface = new AgentUiSurface(
+            "title-looks",
+            Looks,
+            new AgentUiOptionGalleryNode([
+                new AgentUiOption(
+                    "warm",
+                    "Warm",
+                    WritePng(images, "warm.png", SKColor.Parse("#d0773a")),
+                    "Orange glow, soft shadow",
+                    "A",
+                    new AgentUiPromptAction("Use warm", "Apply the warm title look.")
+                ),
+                new AgentUiOption(
+                    "cool",
+                    "Cool",
+                    new Uri(WritePng(images, "cool.png", SKColor.Parse("#3a73d0"))).AbsoluteUri,
+                    "Blue tint",
+                    Action: new AgentUiNavigateAction("Show", "beutl://time/2")
+                ),
+                new AgentUiOption(
+                    "mono",
+                    "Mono",
+                    WritePng(images, "mono.png", SKColor.Parse("#8a8a8a")),
+                    "Black and white"
+                ),
+                new AgentUiOption("missing", "Missing", Path.Combine(images, "gone.png"), "The render was deleted"),
+            ])
+        );
         var warmTurn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         workspace.Bridge.Script = (request, _) =>
         {
@@ -59,7 +78,9 @@ public sealed class AgentOptionCompareCardTests
         await vm.InitializeAsync();
         vm.Prompt = "Propose looks";
         await vm.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any());
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            !vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any()
+        );
         AgentSurfaceItem item = vm.DisplayTimeline.OfType<AgentSurfaceItem>().Single();
 
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
@@ -77,8 +98,10 @@ public sealed class AgentOptionCompareCardTests
                 Assert.That(card.TileViews, Has.Count.EqualTo(4));
                 Assert.That(card.TileViews.Select(tile => tile.Bounds.X).Distinct(), Has.Exactly(1).Items);
                 Assert.That(card.PlaceholderStates, Is.EqualTo(new[] { false, false, false, true }));
-                Assert.That(card.TileViews.Select(tile => tile.TranslatePoint(new Point(tile.Bounds.Width, 0), card)!.Value.X),
-                    Has.All.LessThanOrEqualTo(card.Bounds.Width + 0.5));
+                Assert.That(
+                    card.TileViews.Select(tile => tile.TranslatePoint(new Point(tile.Bounds.Width, 0), card)!.Value.X),
+                    Has.All.LessThanOrEqualTo(card.Bounds.Width + 0.5)
+                );
             });
             HeadlessCapture.SaveIfRequested(narrowView, CaptureFixture, "option-gallery-420");
         }
@@ -106,14 +129,19 @@ public sealed class AgentOptionCompareCardTests
             // available while the agent works on the choice.
             ApplyButton(card, "Warm").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             // The other tiles are enabled again once Apply returns, a dispatcher pass after the choice is marked.
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return vm.IsRunning && TileStates(card)[0] == "chosen" && ApplyButton(card, "Cool").IsEnabled;
-            }, message: "The other options did not stay available while the agent worked on the choice.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return vm.IsRunning && TileStates(card)[0] == "chosen" && ApplyButton(card, "Cool").IsEnabled;
+                },
+                message: "The other options did not stay available while the agent worked on the choice."
+            );
             warmTurn.TrySetResult();
-            await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning
-                && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == "Apply the warm title look."));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !vm.IsRunning
+                && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == "Apply the warm title look.")
+            );
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
@@ -130,10 +158,19 @@ public sealed class AgentOptionCompareCardTests
             Assert.That(openedLinks.Select(link => link.Kind), Is.EqualTo(new[] { AgentMarkdownLinkKind.Time }));
 
             ApplyButton(card, "Mono").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            string selection = string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceOptionPrompt, "Mono", "mono", Looks);
+            string selection = string.Format(
+                CultureInfo.CurrentCulture,
+                AgentStrings.SurfaceOptionPrompt,
+                "Mono",
+                "mono",
+                Looks
+            );
             // The option is marked once its choice is saved, which can land after the turn its prompt started has ended.
-            await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning
-                && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == selection) && TileStates(card)[2] == "chosen");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !vm.IsRunning
+                && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == selection)
+                && TileStates(card)[2] == "chosen"
+            );
             HeadlessTestHelpers.Render(2);
             Assert.That(TileStates(card), Is.EqualTo(new[] { "not-chosen", "not-chosen", "chosen", "not-chosen" }));
 
@@ -163,15 +200,30 @@ public sealed class AgentOptionCompareCardTests
 
         // The thread keeps every applied option; replaying it shows the last one as chosen.
         var entries = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, vm.SelectedThread!.Id);
-        Assert.That(entries.OfType<AgentUiSurfaceStateChanged>().Select(entry => (entry.SurfaceTurnId, entry.ToolCallId, entry.SelectedOptionId)),
-            Is.EqualTo(new[] { (item.TurnId, "looks", "warm"), (item.TurnId, "looks", "cool"), (item.TurnId, "looks", "mono") }));
+        Assert.That(
+            entries
+                .OfType<AgentUiSurfaceStateChanged>()
+                .Select(entry => (entry.SurfaceTurnId, entry.ToolCallId, entry.SelectedOptionId)),
+            Is.EqualTo(
+                new[] { (item.TurnId, "looks", "warm"), (item.TurnId, "looks", "cool"), (item.TurnId, "looks", "mono") }
+            )
+        );
         var restored = new AgentThreadTimeline();
         restored.Restore(entries);
         AgentSurfaceItem restoredItem = restored.Items.OfType<AgentSurfaceItem>().Single();
-        Assert.That(restoredItem.Choices.GetChosenOptionId((AgentUiOptionGalleryNode)restoredItem.Surface.Body), Is.EqualTo("mono"));
+        Assert.That(
+            restoredItem.Choices.GetChosenOptionId((AgentUiOptionGalleryNode)restoredItem.Surface.Body),
+            Is.EqualTo("mono")
+        );
 
         var restoredView = new AgentSurfaceView { DataContext = restoredItem, Surface = restoredItem.Surface };
-        var restoredWindow = new Window { Width = 700, Height = 900, RequestedThemeVariant = ThemeVariant.Dark, Content = restoredView };
+        var restoredWindow = new Window
+        {
+            Width = 700,
+            Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark,
+            Content = restoredView,
+        };
         try
         {
             restoredWindow.Show();
@@ -192,11 +244,14 @@ public sealed class AgentOptionCompareCardTests
         await using var workspace = new AgentTabTestWorkspace();
         workspace.OpenMarkdownLink = (_, _) => Task.FromResult(true);
         var image = WritePng(workspace.Root, "look.png", SKColors.Orange);
-        var surface = new AgentUiSurface("nested-looks", Looks, new AgentUiOptionGalleryNode(
-        [
-            new AgentUiOption("warm", "Warm", image, Action: new AgentUiNavigateAction("Show", "beutl://time/2")),
-            new AgentUiOption("cool", "Cool", image, Action: new AgentUiNavigateAction("Show", "beutl://time/3"))
-        ]));
+        var surface = new AgentUiSurface(
+            "nested-looks",
+            Looks,
+            new AgentUiOptionGalleryNode([
+                new AgentUiOption("warm", "Warm", image, Action: new AgentUiNavigateAction("Show", "beutl://time/2")),
+                new AgentUiOption("cool", "Cool", image, Action: new AgentUiNavigateAction("Show", "beutl://time/3")),
+            ])
+        );
         workspace.Bridge.Script = (request, _) =>
         {
             EmitPresentUi(workspace, request, surface, parentToolCallId: "review");
@@ -207,8 +262,9 @@ public sealed class AgentOptionCompareCardTests
         await vm.InitializeAsync();
         vm.Prompt = "Propose looks in a subagent";
         await vm.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning
-            && vm.Timeline.OfType<AgentToolItem>().Any(tool => tool.ToolCallId == "review"));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            !vm.IsRunning && vm.Timeline.OfType<AgentToolItem>().Any(tool => tool.ToolCallId == "review")
+        );
         var parent = vm.Timeline.OfType<AgentToolItem>().Single(tool => tool.ToolCallId == "review");
         var child = parent.Children.OfType<AgentToolItem>().Single();
         Assert.That(vm.DisplayTimeline.OfType<AgentSurfaceItem>(), Is.Empty);
@@ -235,16 +291,27 @@ public sealed class AgentOptionCompareCardTests
         }
 
         var entries = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, vm.SelectedThread!.Id);
-        Assert.That(entries.OfType<AgentUiSurfaceStateChanged>()
-            .Select(entry => (entry.SurfaceTurnId, entry.ToolCallId, entry.SurfaceId, entry.SelectedOptionId)),
-            Is.EqualTo(new[] { (child.TurnId, "looks", "nested-looks", "cool") }));
+        Assert.That(
+            entries
+                .OfType<AgentUiSurfaceStateChanged>()
+                .Select(entry => (entry.SurfaceTurnId, entry.ToolCallId, entry.SurfaceId, entry.SelectedOptionId)),
+            Is.EqualTo(new[] { (child.TurnId, "looks", "nested-looks", "cool") })
+        );
 
         var restored = new AgentThreadTimeline();
         restored.Restore(entries);
-        var restoredChild = restored.Items.OfType<AgentToolItem>().Single(tool => tool.ToolCallId == "review")
-            .Children.OfType<AgentToolItem>().Single();
+        var restoredChild = restored
+            .Items.OfType<AgentToolItem>()
+            .Single(tool => tool.ToolCallId == "review")
+            .Children.OfType<AgentToolItem>()
+            .Single();
         var restoredView = new AgentSurfaceView { DataContext = restoredChild, Surface = restoredChild.RichSurface };
-        var restoredWindow = new Window { Width = 700, Height = 900, Content = restoredView };
+        var restoredWindow = new Window
+        {
+            Width = 700,
+            Height = 900,
+            Content = restoredView,
+        };
         try
         {
             restoredWindow.Show();
@@ -263,7 +330,8 @@ public sealed class AgentOptionCompareCardTests
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
-                tool = root.GetVisualDescendants().OfType<AgentToolView>()
+                tool = root.GetVisualDescendants()
+                    .OfType<AgentToolView>()
                     .FirstOrDefault(view => view.IsEffectivelyVisible && ReferenceEquals(view.DataContext, item));
                 return tool is not null;
             });
@@ -279,13 +347,24 @@ public sealed class AgentOptionCompareCardTests
         {
             var before = SKColor.Parse("#c0392b");
             var after = SKColor.Parse("#2e86de");
-            var surface = new AgentUiSurface("grade", "Color grade", new AgentUiCompareNode(
-                new AgentUiCompareImage(WritePng(directory, "before.png", before), "Original"),
-                new AgentUiCompareImage(WritePng(directory, "after.png", after))));
+            var surface = new AgentUiSurface(
+                "grade",
+                "Color grade",
+                new AgentUiCompareNode(
+                    new AgentUiCompareImage(WritePng(directory, "before.png", before), "Original"),
+                    new AgentUiCompareImage(WritePng(directory, "after.png", after))
+                )
+            );
 
             using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
             var view = new AgentSurfaceView { Surface = surface };
-            var window = new Window { Width = 420, Height = 600, RequestedThemeVariant = ThemeVariant.Dark, Content = view };
+            var window = new Window
+            {
+                Width = 420,
+                Height = 600,
+                RequestedThemeVariant = ThemeVariant.Dark,
+                Content = view,
+            };
             try
             {
                 window.Show();
@@ -305,7 +384,10 @@ public sealed class AgentOptionCompareCardTests
                 });
 
                 // Dragging moves the divider with the pointer, and only while the button is held.
-                Point At(double fraction) => slider.TranslatePoint(new Point(slider.Bounds.Width * fraction, slider.Bounds.Height / 2), window)!.Value;
+                Point At(double fraction) =>
+                    slider
+                        .TranslatePoint(new Point(slider.Bounds.Width * fraction, slider.Bounds.Height / 2), window)!
+                        .Value;
                 window.MouseMove(At(0.5));
                 window.MouseDown(At(0.25), MouseButton.Left);
                 Assert.That(slider.Split, Is.EqualTo(0.25).Within(0.01));
@@ -343,9 +425,15 @@ public sealed class AgentOptionCompareCardTests
                 {
                     Assert.That(card.IsSideBySide, Is.True);
                     Assert.That(slider.IsEffectivelyVisible, Is.False);
-                    Assert.That(card.GetVisualDescendants().OfType<Button>()
-                        .Where(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) is "Original")
-                        .Select(button => button.Bounds.Width), Has.Exactly(1).GreaterThan(100));
+                    Assert.That(
+                        card.GetVisualDescendants()
+                            .OfType<Button>()
+                            .Where(button =>
+                                button.IsEffectivelyVisible && AutomationProperties.GetName(button) is "Original"
+                            )
+                            .Select(button => button.Bounds.Width),
+                        Has.Exactly(1).GreaterThan(100)
+                    );
                 });
                 HeadlessCapture.SaveIfRequested(view, CaptureFixture, "compare-side-by-side-420");
             }
@@ -369,12 +457,22 @@ public sealed class AgentOptionCompareCardTests
         {
             string notAnImage = Path.Combine(directory, "notes.png");
             await File.WriteAllTextAsync(notAnImage, "not a png");
-            var surface = new AgentUiSurface("grade", "Color grade", new AgentUiCompareNode(
-                new AgentUiCompareImage(WritePng(directory, "before.png", SKColors.Gray)),
-                new AgentUiCompareImage(notAnImage)));
+            var surface = new AgentUiSurface(
+                "grade",
+                "Color grade",
+                new AgentUiCompareNode(
+                    new AgentUiCompareImage(WritePng(directory, "before.png", SKColors.Gray)),
+                    new AgentUiCompareImage(notAnImage)
+                )
+            );
 
             var view = new AgentSurfaceView { Surface = surface };
-            var window = new Window { Width = 420, Height = 600, Content = view };
+            var window = new Window
+            {
+                Width = 420,
+                Height = 600,
+                Content = view,
+            };
             try
             {
                 window.Show();
@@ -408,19 +506,29 @@ public sealed class AgentOptionCompareCardTests
         {
             WritePng(directory, "warm.png", SKColors.Orange);
             WritePng(directory, "cool.png", SKColors.SteelBlue);
-            var surface = new AgentUiSurface("looks", "Looks", new AgentUiOptionGalleryNode(
-            [
-                new AgentUiOption("warm", "Warm", "warm.png", Badge: new string('W', 64)),
-                new AgentUiOption("cool", "Cool", "cool.png")
-            ]));
+            var surface = new AgentUiSurface(
+                "looks",
+                "Looks",
+                new AgentUiOptionGalleryNode([
+                    new AgentUiOption("warm", "Warm", "warm.png", Badge: new string('W', 64)),
+                    new AgentUiOption("cool", "Cool", "cool.png"),
+                ])
+            );
             // A card inside a tool row has the tool, not a promoted surface item, as its DataContext.
-            var tool = new AgentToolItem(new AgentToolCallStarted(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "t", "Task"))
+            var tool = new AgentToolItem(
+                new AgentToolCallStarted(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "t", "Task")
+            )
             {
-                ProjectDirectory = directory
+                ProjectDirectory = directory,
             };
 
             var view = new AgentSurfaceView { DataContext = tool, Surface = surface };
-            var window = new Window { Width = 420, Height = 700, Content = view };
+            var window = new Window
+            {
+                Width = 420,
+                Height = 700,
+                Content = view,
+            };
             try
             {
                 window.Show();
@@ -439,9 +547,11 @@ public sealed class AgentOptionCompareCardTests
                 tool.SurfaceChoices.Choose("warm");
                 card = await WaitForGalleryAsync(view);
                 Assert.That(TileStates(card), Is.EqualTo(new[] { "chosen", "not-chosen" }));
-                var other = new AgentToolItem(new AgentToolCallStarted(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "u", "Task"))
+                var other = new AgentToolItem(
+                    new AgentToolCallStarted(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "u", "Task")
+                )
                 {
-                    ProjectDirectory = directory
+                    ProjectDirectory = directory,
                 };
                 view.DataContext = other;
                 view.Surface = null;
@@ -466,24 +576,64 @@ public sealed class AgentOptionCompareCardTests
         }
     }
 
-    private static void EmitPresentUi(AgentTabTestWorkspace workspace, AgentTurnRequest request, AgentUiSurface surface,
-        string? parentToolCallId = null)
+    private static void EmitPresentUi(
+        AgentTabTestWorkspace workspace,
+        AgentTurnRequest request,
+        AgentUiSurface surface,
+        string? parentToolCallId = null
+    )
     {
-        string envelope = JsonSerializer.Serialize(new
-        {
-            isSuccess = true,
-            value = new { uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
-        });
+        string envelope = JsonSerializer.Serialize(
+            new
+            {
+                isSuccess = true,
+                value = new
+                {
+                    uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion,
+                    surface = AgentUiSurfaceCodec.ToJsonElement(surface),
+                },
+            }
+        );
         var now = DateTimeOffset.UtcNow;
         if (parentToolCallId is not null)
-            workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, parentToolCallId, "Task"));
-        workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "looks", "mcp__beutl__present_ui", "beutl",
-            ParentToolCallId: parentToolCallId));
-        workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "looks", AgentToolStatus.Completed,
-            [new AgentToolOutput("text", envelope)], ParentToolCallId: parentToolCallId));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(request.ThreadId, request.TurnId, now, parentToolCallId, "Task")
+            );
+        workspace.Bridge.Emit(
+            new AgentToolCallStarted(
+                request.ThreadId,
+                request.TurnId,
+                now,
+                "looks",
+                "mcp__beutl__present_ui",
+                "beutl",
+                ParentToolCallId: parentToolCallId
+            )
+        );
+        workspace.Bridge.Emit(
+            new AgentToolCallCompleted(
+                request.ThreadId,
+                request.TurnId,
+                now,
+                "looks",
+                AgentToolStatus.Completed,
+                [new AgentToolOutput("text", envelope)],
+                ParentToolCallId: parentToolCallId
+            )
+        );
         if (parentToolCallId is not null)
-            workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, parentToolCallId, AgentToolStatus.Completed));
-        workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Pick a look."));
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    request.ThreadId,
+                    request.TurnId,
+                    now,
+                    parentToolCallId,
+                    AgentToolStatus.Completed
+                )
+            );
+        workspace.Bridge.Emit(
+            new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Pick a look.")
+        );
     }
 
     private static async Task<AgentOptionGalleryCard> WaitForGalleryAsync(Visual view)
@@ -492,7 +642,9 @@ public sealed class AgentOptionCompareCardTests
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            card = view.GetVisualDescendants().OfType<AgentOptionGalleryCard>().FirstOrDefault(control => control.IsEffectivelyVisible);
+            card = view.GetVisualDescendants()
+                .OfType<AgentOptionGalleryCard>()
+                .FirstOrDefault(control => control.IsEffectivelyVisible);
             return card is not null;
         });
         await card!.PreviewsLoaded;
@@ -500,27 +652,35 @@ public sealed class AgentOptionCompareCardTests
         return card;
     }
 
-    private static async Task RenderUntilHitTestableAsync(Window window)
-        => await HeadlessTestHelpers.WaitUntilAsync(() =>
+    private static async Task RenderUntilHitTestableAsync(Window window) =>
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
             return window.InputHitTest(new Point(window.Bounds.Width / 2, 20)) is not null;
         });
 
-    private static string[] TileStates(AgentOptionGalleryCard card)
-        => card.TileViews.Select(tile => tile.Classes.Contains(AgentOptionGalleryCard.ChosenClass) ? "chosen"
-            : tile.Classes.Contains(AgentOptionGalleryCard.NotChosenClass) ? "not-chosen" : "open").ToArray();
+    private static string[] TileStates(AgentOptionGalleryCard card) =>
+        card
+            .TileViews.Select(tile =>
+                tile.Classes.Contains(AgentOptionGalleryCard.ChosenClass) ? "chosen"
+                : tile.Classes.Contains(AgentOptionGalleryCard.NotChosenClass) ? "not-chosen"
+                : "open"
+            )
+            .ToArray();
 
-    private static Button ApplyButton(AgentOptionGalleryCard card, string title)
-        => Descendant<Button>(card.TileViews.Single(tile => AutomationProperties.GetName(tile) == title), "OptionApplyButton");
+    private static Button ApplyButton(AgentOptionGalleryCard card, string title) =>
+        Descendant<Button>(
+            card.TileViews.Single(tile => AutomationProperties.GetName(tile) == title),
+            "OptionApplyButton"
+        );
 
-    private static T Descendant<T>(Visual root, string name) where T : Control
-        => root.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    private static T Descendant<T>(Visual root, string name)
+        where T : Control => root.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
     private static (int R, int G, int B) Rgb(SKColor color) => (color.Red, color.Green, color.Blue);
 
-    private static (int R, int G, int B) PixelAt(WriteableBitmap frame, Point point)
-        => HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)point.X, (int)point.Y));
+    private static (int R, int G, int B) PixelAt(WriteableBitmap frame, Point point) =>
+        HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)point.X, (int)point.Y));
 
     // A 16:9 PNG of one color with a lighter band, so captures show which image is where.
     internal static string WritePng(string directory, string name, SKColor color)
@@ -530,8 +690,11 @@ public sealed class AgentOptionCompareCardTests
         using (var canvas = new SKCanvas(bitmap))
         {
             canvas.Clear(color);
-            var band = new SKColor((byte)Math.Min(255, color.Red + 50), (byte)Math.Min(255, color.Green + 50),
-                (byte)Math.Min(255, color.Blue + 50));
+            var band = new SKColor(
+                (byte)Math.Min(255, color.Red + 50),
+                (byte)Math.Min(255, color.Green + 50),
+                (byte)Math.Min(255, color.Blue + 50)
+            );
             using var paint = new SKPaint { Color = band };
             canvas.DrawRect(0, 200, 480, 30, paint);
         }

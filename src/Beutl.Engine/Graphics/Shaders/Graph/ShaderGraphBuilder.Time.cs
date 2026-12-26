@@ -26,8 +26,13 @@ public sealed partial class ShaderGraphBuilder
     /// Source is the current request's image, not a past video frame; record time-dependent inputs in each
     /// update when the simulation needs them. The callbacks run only during recording.
     /// </remarks>
-    public T Replay<T>(TimeSpan time, TimeSpan step, Func<ShaderGraphBuilder, T> initialize,
-        Func<ShaderGraphBuilder, T, ShaderTimeStep, T> update, TimeSpan resetTime = default)
+    public T Replay<T>(
+        TimeSpan time,
+        TimeSpan step,
+        Func<ShaderGraphBuilder, T> initialize,
+        Func<ShaderGraphBuilder, T, ShaderTimeStep, T> update,
+        TimeSpan resetTime = default
+    )
     {
         EnsureRecording();
         ArgumentNullException.ThrowIfNull(initialize);
@@ -43,7 +48,8 @@ public sealed partial class ShaderGraphBuilder
     internal static IEnumerable<ShaderTimeStep> ReplaySteps(TimeSpan time, TimeSpan step, TimeSpan resetTime = default)
     {
         long count = CountReplaySteps(time, step, resetTime, out long ticks);
-        if (count > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(time));
+        if (count > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(time));
         return Enumerate();
 
         IEnumerable<ShaderTimeStep> Enumerate()
@@ -53,7 +59,11 @@ public sealed partial class ShaderGraphBuilder
             {
                 long delta = Math.Min(step.Ticks, ticks - elapsed);
                 elapsed += delta;
-                yield return new(index, TimeSpan.FromTicks(checked(resetTime.Ticks + elapsed)), TimeSpan.FromTicks(delta));
+                yield return new(
+                    index,
+                    TimeSpan.FromTicks(checked(resetTime.Ticks + elapsed)),
+                    TimeSpan.FromTicks(delta)
+                );
             }
         }
     }
@@ -61,7 +71,8 @@ public sealed partial class ShaderGraphBuilder
     // How many updates ReplaySteps gives, which a caller that stores them by index sizes its array by.
     internal static long CountReplaySteps(TimeSpan time, TimeSpan step, TimeSpan resetTime, out long ticks)
     {
-        if (step.Ticks <= 0) throw new ArgumentOutOfRangeException(nameof(step));
+        if (step.Ticks <= 0)
+            throw new ArgumentOutOfRangeException(nameof(step));
         ticks = time > resetTime ? checked(time.Ticks - resetTime.Ticks) : 0;
         return ticks / step.Ticks + (ticks % step.Ticks == 0 ? 0 : 1);
     }

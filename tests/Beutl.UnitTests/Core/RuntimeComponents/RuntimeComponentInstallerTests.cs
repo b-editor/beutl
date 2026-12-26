@@ -112,9 +112,19 @@ public sealed class RuntimeComponentInstallerTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(failed.Failure, Is.EqualTo(new RuntimeComponentFailure(RuntimeComponentFailureKind.Other, "No luck.")));
-            Assert.That(status, Is.EqualTo(new RuntimeComponentStatus(RuntimeComponentState.Failed, Failure: failed.Failure)));
-            Assert.That(soon, Is.EqualTo(failed), "A preview asks with every frame, so it is told the same for a while.");
+            Assert.That(
+                failed.Failure,
+                Is.EqualTo(new RuntimeComponentFailure(RuntimeComponentFailureKind.Other, "No luck."))
+            );
+            Assert.That(
+                status,
+                Is.EqualTo(new RuntimeComponentStatus(RuntimeComponentState.Failed, Failure: failed.Failure))
+            );
+            Assert.That(
+                soon,
+                Is.EqualTo(failed),
+                "A preview asks with every frame, so it is told the same for a while."
+            );
             Assert.That(afterSoon, Is.EqualTo(1));
             Assert.That(afterAsked, Is.EqualTo(2));
             Assert.That(afterUser.IsUserRequested, Is.True);
@@ -155,7 +165,11 @@ public sealed class RuntimeComponentInstallerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(canceled.Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Declined));
-            Assert.That(status, Is.EqualTo(RuntimeComponentStatus.Idle), "What the user stopped is not shown as a failure.");
+            Assert.That(
+                status,
+                Is.EqualTo(RuntimeComponentStatus.Idle),
+                "What the user stopped is not shown as a failure."
+            );
             Assert.That(needed.Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Declined));
             Assert.That(asked.IsInstalled, Is.True);
         }
@@ -190,11 +204,14 @@ public sealed class RuntimeComponentInstallerTests
     {
         FakeComponent component = Component();
         component.Put();
-        component.Uninstalling = () => throw new RuntimeComponentException("In use.") { Kind = RuntimeComponentFailureKind.InUse };
+        component.Uninstalling = () =>
+            throw new RuntimeComponentException("In use.") { Kind = RuntimeComponentFailureKind.InUse };
         using RuntimeComponentManager manager = Manager();
         RuntimeComponentInstaller installer = manager.Register(component);
 
-        var failure = await Assert.ThrowsAsync<RuntimeComponentException>(() => installer.UninstallAsync(_timeout.Token));
+        var failure = await Assert.ThrowsAsync<RuntimeComponentException>(() =>
+            installer.UninstallAsync(_timeout.Token)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -228,11 +245,13 @@ public sealed class RuntimeComponentInstallerTests
     public async Task A_reinstallation_replaces_what_is_there()
     {
         bool? isReinstall = null;
-        FakeComponent component = Component(installing: (context, _) =>
-        {
-            isReinstall = context.IsReinstall;
-            return Task.CompletedTask;
-        });
+        FakeComponent component = Component(
+            installing: (context, _) =>
+            {
+                isReinstall = context.IsReinstall;
+                return Task.CompletedTask;
+            }
+        );
         component.Put();
         using RuntimeComponentManager manager = Manager();
         RuntimeComponentInstaller installer = manager.Register(component);
@@ -251,11 +270,15 @@ public sealed class RuntimeComponentInstallerTests
     public async Task An_update_that_failed_is_what_is_tried_again()
     {
         List<bool> reinstallations = [];
-        FakeComponent component = Component(installing: (context, _) =>
-        {
-            reinstallations.Add(context.IsReinstall);
-            return reinstallations.Count == 1 ? throw new RuntimeComponentException("No luck.") : Task.CompletedTask;
-        });
+        FakeComponent component = Component(
+            installing: (context, _) =>
+            {
+                reinstallations.Add(context.IsReinstall);
+                return reinstallations.Count == 1
+                    ? throw new RuntimeComponentException("No luck.")
+                    : Task.CompletedTask;
+            }
+        );
         component.Put();
         using RuntimeComponentManager manager = Manager();
         RuntimeComponentInstaller installer = manager.Register(component);
@@ -265,14 +288,20 @@ public sealed class RuntimeComponentInstallerTests
         await installer.RetryAsync();
 
         Assert.That(again.IsInstalled, Is.True);
-        Assert.That(reinstallations, Is.EqualTo(new[] { true, true }), "Once it has worked there is nothing to try again.");
+        Assert.That(
+            reinstallations,
+            Is.EqualTo(new[] { true, true }),
+            "Once it has worked there is nothing to try again."
+        );
     }
 
     [Test]
     public async Task After_an_update_that_did_not_work_out_the_version_before_is_used([Values] bool isCanceled)
     {
-        FakeComponent component = Component(installing: (_, token)
-            => isCanceled ? Task.Delay(Timeout.Infinite, token) : throw new RuntimeComponentException("No luck."));
+        FakeComponent component = Component(
+            installing: (_, token) =>
+                isCanceled ? Task.Delay(Timeout.Infinite, token) : throw new RuntimeComponentException("No luck.")
+        );
         component.Put();
         using RuntimeComponentManager manager = Manager();
         RuntimeComponentInstaller installer = manager.Register(component);
@@ -309,7 +338,11 @@ public sealed class RuntimeComponentInstallerTests
 
         Assert.That(answer.IsInstalling, Is.True);
         Assert.That(component.Installations, Is.Zero);
-        Assert.That(states, Has.None.EqualTo(RuntimeComponentState.Installing), "Nothing was installed, so nothing is shown.");
+        Assert.That(
+            states,
+            Has.None.EqualTo(RuntimeComponentState.Installing),
+            "Nothing was installed, so nothing is shown."
+        );
     }
 
     [Test]
@@ -323,10 +356,17 @@ public sealed class RuntimeComponentInstallerTests
 
         RuntimeComponentResult needed = await installer.EnsureInstalledAsync(_timeout.Token);
 
-        Assert.That((needed.Failure?.Kind, installer.Status), Is.EqualTo((RuntimeComponentFailureKind.Declined, RuntimeComponentStatus.Idle)));
+        Assert.That(
+            (needed.Failure?.Kind, installer.Status),
+            Is.EqualTo((RuntimeComponentFailureKind.Declined, RuntimeComponentStatus.Idle))
+        );
         Assert.That(component.Installations, Is.Zero);
         Assert.That((await installer.InstallAsync(reinstall: false, _timeout.Token)).IsInstalled, Is.True);
-        Assert.That((await installer.EnsureInstalledAsync(_timeout.Token)).IsInstalled, Is.True, "What is there is used.");
+        Assert.That(
+            (await installer.EnsureInstalledAsync(_timeout.Token)).IsInstalled,
+            Is.True,
+            "What is there is used."
+        );
     }
 
     [Test]
@@ -338,7 +378,10 @@ public sealed class RuntimeComponentInstallerTests
         RuntimeComponentInstaller installer = manager.Register(component);
 
         Assert.That(installer.Start(), Is.EqualTo(new RuntimeComponentResult(false, Failure: obstacle)));
-        Assert.That(await installer.InstallAsync(reinstall: true, _timeout.Token), Is.EqualTo(new RuntimeComponentResult(false, Failure: obstacle)));
+        Assert.That(
+            await installer.InstallAsync(reinstall: true, _timeout.Token),
+            Is.EqualTo(new RuntimeComponentResult(false, Failure: obstacle))
+        );
         Assert.That(component.Installations, Is.Zero);
     }
 
@@ -346,8 +389,14 @@ public sealed class RuntimeComponentInstallerTests
     public async Task A_download_that_something_waited_for_is_explained_once()
     {
         byte[] content = new byte[3 * 1024 * 1024];
-        FakeComponent component = Component(installing: (context, token) =>
-            context.DownloadAsync(new RuntimeComponentDownload("https://example.com/file"), Path.Combine(_home, "file"), token));
+        FakeComponent component = Component(
+            installing: (context, token) =>
+                context.DownloadAsync(
+                    new RuntimeComponentDownload("https://example.com/file"),
+                    Path.Combine(_home, "file"),
+                    token
+                )
+        );
         using RuntimeComponentManager manager = Manager(new FakeServer(_ => FakeServer.Ok(content)));
         RuntimeComponentInstaller installer = manager.Register(component);
 
@@ -361,31 +410,48 @@ public sealed class RuntimeComponentInstallerTests
     [Test]
     public async Task A_failure_names_the_server_that_could_not_be_reached()
     {
-        FakeComponent component = Component(installing: (context, token) => context.HttpClient.GetStringAsync("https://example.com/versions", token));
-        using RuntimeComponentManager manager = Manager(new FakeServer(_ => throw new HttpRequestException(HttpRequestError.NameResolutionError, "No luck.")));
+        FakeComponent component = Component(
+            installing: (context, token) => context.HttpClient.GetStringAsync("https://example.com/versions", token)
+        );
+        using RuntimeComponentManager manager = Manager(
+            new FakeServer(_ => throw new HttpRequestException(HttpRequestError.NameResolutionError, "No luck."))
+        );
 
         RuntimeComponentResult result = await manager.Register(component).EnsureInstalledAsync(_timeout.Token);
 
-        Assert.That(result.Failure, Is.EqualTo(new RuntimeComponentFailure(RuntimeComponentFailureKind.Offline, "No luck.") { Host = "example.com" }));
+        Assert.That(
+            result.Failure,
+            Is.EqualTo(
+                new RuntimeComponentFailure(RuntimeComponentFailureKind.Offline, "No luck.") { Host = "example.com" }
+            )
+        );
     }
 
     [Test]
     public async Task A_failure_names_the_server_that_answered_with_an_error()
     {
-        FakeComponent component = Component(installing: (context, token) => context.HttpClient.GetStringAsync("https://example.com/versions", token));
-        using RuntimeComponentManager manager = Manager(new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.BadGateway)));
+        FakeComponent component = Component(
+            installing: (context, token) => context.HttpClient.GetStringAsync("https://example.com/versions", token)
+        );
+        using RuntimeComponentManager manager = Manager(
+            new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.BadGateway))
+        );
 
-        RuntimeComponentFailure? failure = (await manager.Register(component).EnsureInstalledAsync(_timeout.Token)).Failure;
+        RuntimeComponentFailure? failure = (
+            await manager.Register(component).EnsureInstalledAsync(_timeout.Token)
+        ).Failure;
 
-        Assert.That((failure?.Kind, failure?.Host, failure?.StatusCode),
-            Is.EqualTo((RuntimeComponentFailureKind.ServerError, "example.com", HttpStatusCode.BadGateway)));
+        Assert.That(
+            (failure?.Kind, failure?.Host, failure?.StatusCode),
+            Is.EqualTo((RuntimeComponentFailureKind.ServerError, "example.com", HttpStatusCode.BadGateway))
+        );
     }
 
-    private FakeComponent Component(Func<RuntimeComponentInstallContext, CancellationToken, Task>? installing = null)
-        => new(Path.Combine(_home, "fake")) { Installing = installing };
+    private FakeComponent Component(Func<RuntimeComponentInstallContext, CancellationToken, Task>? installing = null) =>
+        new(Path.Combine(_home, "fake")) { Installing = installing };
 
-    private RuntimeComponentManager Manager(FakeServer? server = null)
-        => new(_home, () => server ?? new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
+    private RuntimeComponentManager Manager(FakeServer? server = null) =>
+        new(_home, () => server ?? new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
 
     private Task WhenInstalled(RuntimeComponentInstaller installer)
     {

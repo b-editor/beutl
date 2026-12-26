@@ -14,13 +14,16 @@ namespace Beutl.Controls.PropertyEditors;
 [PseudoClasses(":aligned")]
 public sealed partial class PropertyEditorGrid : Grid
 {
-    public static readonly AttachedProperty<double> ValueColumnRatioProperty =
-        AvaloniaProperty.RegisterAttached<PropertyEditorGrid, Control, double>("ValueColumnRatio", .5,
-            validate: value => double.IsFinite(value) && value is >= 0 and <= 1);
+    public static readonly AttachedProperty<double> ValueColumnRatioProperty = AvaloniaProperty.RegisterAttached<
+        PropertyEditorGrid,
+        Control,
+        double
+    >("ValueColumnRatio", .5, validate: value => double.IsFinite(value) && value is >= 0 and <= 1);
 
     private const double MinimumScopeWidth = 640;
     private const double MinimumHeaderWidth = 80;
     private const double InputInset = 4;
+
     // The width the theme gives a GridSplitter.
     private const double SplitterWidth = 6;
     private const double LayoutTolerance = .1;
@@ -43,20 +46,25 @@ public sealed partial class PropertyEditorGrid : Grid
         AffectsMeasure<PropertyEditorGrid>(ValueColumnProperty);
         // Listen at the attached property so enabling a scope also reaches rows
         // that have no active scope subscription, without retaining detached rows.
-        IsAlignmentScopeProperty.Changed.AddClassHandler<Control>((control, _) =>
-        {
-            foreach (var grid in control.GetVisualDescendants().OfType<PropertyEditorGrid>())
+        IsAlignmentScopeProperty.Changed.AddClassHandler<Control>(
+            (control, _) =>
             {
-                if (grid.IsAttachedToVisualTree())
-                    grid.RefreshAlignmentScope();
+                foreach (var grid in control.GetVisualDescendants().OfType<PropertyEditorGrid>())
+                {
+                    if (grid.IsAttachedToVisualTree())
+                        grid.RefreshAlignmentScope();
+                }
             }
-        });
+        );
     }
 
     [GeneratedAttachedProperty]
     public static partial bool GetIsAlignmentScope(Control control);
+
     public static double GetValueColumnRatio(Control control) => control.GetValue(ValueColumnRatioProperty);
-    public static void SetValueColumnRatio(Control control, double value) => control.SetValue(ValueColumnRatioProperty, value);
+
+    public static void SetValueColumnRatio(Control control, double value) =>
+        control.SetValue(ValueColumnRatioProperty, value);
 
     [GeneratedStyledProperty(DefaultValue = 2)]
     public partial int ValueColumn { get; set; }
@@ -102,7 +110,8 @@ public sealed partial class PropertyEditorGrid : Grid
     {
         CancelPendingReclamp();
         KeepValueMinimum();
-        _canAlign = _scope is { Bounds.Width: >= MinimumScopeWidth }
+        _canAlign =
+            _scope is { Bounds.Width: >= MinimumScopeWidth }
             && double.IsFinite(availableSize.Width)
             && HasInlineValue();
         if (_canAlign && _scope != null)
@@ -130,8 +139,7 @@ public sealed partial class PropertyEditorGrid : Grid
                 ? (s_lastScopeRightInset.TryGetValue(_scope, out StrongBox<double>? cached) ? cached.Value : 0)
                 : _rightInset;
             _measuredRightInset = effectiveRightInset;
-            double bandWidth = _scope.Bounds.Width * (1 - GetValueColumnRatio(_scope))
-                - effectiveRightInset;
+            double bandWidth = _scope.Bounds.Width * (1 - GetValueColumnRatio(_scope)) - effectiveRightInset;
             double labelWidth = availableSize.Width - bandWidth - _precedingWidth - InputInset;
             if (labelWidth >= MinimumHeaderWidth - LayoutTolerance && bandWidth >= _minimumValueSpace - LayoutTolerance)
             {
@@ -161,16 +169,22 @@ public sealed partial class PropertyEditorGrid : Grid
     // columns alone would start the value half a splitter earlier, and showing the buttons would move it.
     private void SplitOwnWidth(Size availableSize)
     {
-        if (ValueColumn == 1 && ColumnDefinitions.Count > 2 && double.IsFinite(availableSize.Width) && HasInlineValue()
+        if (
+            ValueColumn == 1
+            && ColumnDefinitions.Count > 2
+            && double.IsFinite(availableSize.Width)
+            && HasInlineValue()
             && HasStretchedValueChild()
             && (_alignedHeader == null ? ColumnDefinitions[0].Width : _originalHeaderWidth) is { IsStar: true } header
-            && ColumnDefinitions[ValueColumn].Width is { IsStar: true } value)
+            && ColumnDefinitions[ValueColumn].Width is { IsStar: true } value
+        )
         {
             PseudoClasses.Set(":aligned", false);
             HoldHeaderWidth();
             double scale = LayoutHelper.GetLayoutScale(this);
             double splitter = LayoutHelper.RoundLayoutValueUp(SplitterWidth, scale);
-            double width = availableSize.Width - MeasureColumn(ColumnDefinitions.Count - 1, availableSize.Height) - splitter;
+            double width =
+                availableSize.Width - MeasureColumn(ColumnDefinitions.Count - 1, availableSize.Height) - splitter;
             // Star columns that cannot split evenly give the first one the extra device pixel.
             double label = LayoutHelper.RoundLayoutValueUp(width * header.Value / (header.Value + value.Value), scale);
             SetHeaderWidth(new GridLength(label + splitter));
@@ -208,7 +222,8 @@ public sealed partial class PropertyEditorGrid : Grid
 
     private void HoldHeaderWidth()
     {
-        if (_alignedHeader == ColumnDefinitions[0]) return;
+        if (_alignedHeader == ColumnDefinitions[0])
+            return;
 
         RestoreHeaderWidth();
         _alignedHeader = ColumnDefinitions[0];
@@ -234,9 +249,8 @@ public sealed partial class PropertyEditorGrid : Grid
     // gives way.
     private void KeepValueMinimum()
     {
-        ColumnDefinition? column = ValueColumn > 0 && ValueColumn < ColumnDefinitions.Count
-            ? ColumnDefinitions[ValueColumn]
-            : null;
+        ColumnDefinition? column =
+            ValueColumn > 0 && ValueColumn < ColumnDefinitions.Count ? ColumnDefinitions[ValueColumn] : null;
         if (column != _valueColumn)
         {
             _valueColumn?.MinWidth = _declaredValueMinimum;
@@ -277,8 +291,13 @@ public sealed partial class PropertyEditorGrid : Grid
                 {
                     double minimum = Math.Max(child.MinWidth, double.IsFinite(child.Width) ? child.Width : 0);
                     if (child is TextBox textBox)
-                        minimum = Math.Max(minimum, textBox.Padding.Left + textBox.Padding.Right
-                            + textBox.BorderThickness.Left + textBox.BorderThickness.Right);
+                        minimum = Math.Max(
+                            minimum,
+                            textBox.Padding.Left
+                                + textBox.Padding.Right
+                                + textBox.BorderThickness.Left
+                                + textBox.BorderThickness.Right
+                        );
                     Thickness margin = child.Margin;
                     if (child.UseLayoutRounding)
                     {
@@ -303,7 +322,8 @@ public sealed partial class PropertyEditorGrid : Grid
 
     private void CancelPendingReclamp()
     {
-        if (!_reclampPending) return;
+        if (!_reclampPending)
+            return;
         LayoutUpdated -= ReclampAfterLayout;
         _reclampPending = false;
     }
@@ -322,13 +342,19 @@ public sealed partial class PropertyEditorGrid : Grid
 
     private double ClampSharedPosition(double position)
     {
-        if (_scope == null) return position;
+        if (_scope == null)
+            return position;
         double minimum = 0;
         double maximum = _scope.Bounds.Width;
         foreach (var grid in _scope.GetVisualDescendants().OfType<PropertyEditorGrid>())
         {
-            if (grid._scope == _scope && grid._canAlign && grid.IsEffectivelyVisible && grid.Bounds.Width > 0
-                && grid.TranslatePoint(default, _scope) is { } origin)
+            if (
+                grid._scope == _scope
+                && grid._canAlign
+                && grid.IsEffectivelyVisible
+                && grid.Bounds.Width > 0
+                && grid.TranslatePoint(default, _scope) is { } origin
+            )
             {
                 minimum = Math.Max(minimum, origin.X + MinimumHeaderWidth + grid._precedingWidth + InputInset);
                 maximum = Math.Min(maximum, origin.X + grid.Bounds.Width - grid._minimumValueSpace);
@@ -344,8 +370,10 @@ public sealed partial class PropertyEditorGrid : Grid
     protected override Size ArrangeOverride(Size finalSize)
     {
         Size result = base.ArrangeOverride(finalSize);
-        if (_scope is { Bounds.Width: >= MinimumScopeWidth }
-            && this.TranslatePoint(new Point(finalSize.Width, 0), _scope) is { } right)
+        if (
+            _scope is { Bounds.Width: >= MinimumScopeWidth }
+            && this.TranslatePoint(new Point(finalSize.Width, 0), _scope) is { } right
+        )
         {
             // The row's right edge accounts for every ancestor's padding and border,
             // unlike counting TreeLineDecorator indentation levels.
@@ -369,9 +397,13 @@ public sealed partial class PropertyEditorGrid : Grid
 
     private void OnHeaderPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (!_settingWidth && e.Property == ColumnDefinition.WidthProperty
-            && _scope is { Bounds.Width: > 0 } && _alignedHeader is { Width.IsAbsolute: true }
-            && !double.IsNaN(_rightInset))
+        if (
+            !_settingWidth
+            && e.Property == ColumnDefinition.WidthProperty
+            && _scope is { Bounds.Width: > 0 }
+            && _alignedHeader is { Width.IsAbsolute: true }
+            && !double.IsNaN(_rightInset)
+        )
         {
             // Keep the existing splitter usable: dragging any row moves the shared
             // input position, rather than having the next measure undo the drag.
@@ -383,16 +415,24 @@ public sealed partial class PropertyEditorGrid : Grid
 
     private void SetHeaderWidth(GridLength width)
     {
-        if (_alignedHeader == null || _alignedHeader.Width == width) return;
+        if (_alignedHeader == null || _alignedHeader.Width == width)
+            return;
         _settingWidth = true;
-        try { _alignedHeader.Width = width; }
-        finally { _settingWidth = false; }
+        try
+        {
+            _alignedHeader.Width = width;
+        }
+        finally
+        {
+            _settingWidth = false;
+        }
     }
 
     private void RestoreHeaderWidth()
     {
         PseudoClasses.Set(":aligned", false);
-        if (_alignedHeader == null) return;
+        if (_alignedHeader == null)
+            return;
         _alignedHeader.PropertyChanged -= OnHeaderPropertyChanged;
         SetHeaderWidth(_originalHeaderWidth);
         _alignedHeader = null;

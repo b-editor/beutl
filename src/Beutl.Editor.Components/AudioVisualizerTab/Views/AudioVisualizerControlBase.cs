@@ -13,13 +13,15 @@ public abstract partial class AudioVisualizerControlBase : Control
     private long? _renderedVersion;
     private MediaTime _renderedPlayhead;
 
-    public static readonly StyledProperty<IBrush> PrimaryBrushProperty =
-        AvaloniaProperty.Register<AudioVisualizerControlBase, IBrush>(
-            nameof(PrimaryBrush), new SolidColorBrush(Color.FromArgb(220, 90, 255, 160)));
+    public static readonly StyledProperty<IBrush> PrimaryBrushProperty = AvaloniaProperty.Register<
+        AudioVisualizerControlBase,
+        IBrush
+    >(nameof(PrimaryBrush), new SolidColorBrush(Color.FromArgb(220, 90, 255, 160)));
 
-    public static readonly StyledProperty<IBrush> SecondaryBrushProperty =
-        AvaloniaProperty.Register<AudioVisualizerControlBase, IBrush>(
-            nameof(SecondaryBrush), new SolidColorBrush(Color.FromArgb(160, 120, 200, 255)));
+    public static readonly StyledProperty<IBrush> SecondaryBrushProperty = AvaloniaProperty.Register<
+        AudioVisualizerControlBase,
+        IBrush
+    >(nameof(SecondaryBrush), new SolidColorBrush(Color.FromArgb(160, 120, 200, 255)));
 
     static AudioVisualizerControlBase()
     {
@@ -52,7 +54,8 @@ public abstract partial class AudioVisualizerControlBase : Control
     internal bool RequestRenderIfChanged()
     {
         long? version = RingBuffer?.Version;
-        if (version == _renderedVersion && PlayheadTime == _renderedPlayhead && !IsSettling) return false;
+        if (version == _renderedVersion && PlayheadTime == _renderedPlayhead && !IsSettling)
+            return false;
 
         _renderedVersion = version;
         _renderedPlayhead = PlayheadTime;
@@ -63,7 +66,9 @@ public abstract partial class AudioVisualizerControlBase : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, Dispatcher, (_, _) => RequestRenderIfChanged());
+        _timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, Dispatcher, (_, _) =>
+            RequestRenderIfChanged()
+        );
         UpdateTimerState();
     }
 
@@ -84,9 +89,12 @@ public abstract partial class AudioVisualizerControlBase : Control
 
     private void UpdateTimerState()
     {
-        if (_timer == null) return;
+        if (_timer == null)
+            return;
         // Clearing the tab context can restore IsVisible after the view has been detached.
-        if (IsVisible && this.IsAttachedToVisualTree()) _timer.Start();
-        else _timer.Stop();
+        if (IsVisible && this.IsAttachedToVisualTree())
+            _timer.Start();
+        else
+            _timer.Stop();
     }
 }

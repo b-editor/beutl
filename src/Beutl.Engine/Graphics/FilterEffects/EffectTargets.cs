@@ -20,9 +20,7 @@ public sealed class EffectTargets : IList<EffectTarget>, IDisposable
     private List<ClippedTextOccurrence>? _clippedText;
 
     /// <summary>Creates an empty list.</summary>
-    public EffectTargets()
-    {
-    }
+    public EffectTargets() { }
 
     /// <summary>Creates a list of clones of the elements of <paramref name="obj"/>, which keeps its own.</summary>
     public EffectTargets(EffectTargets obj)
@@ -57,8 +55,8 @@ public sealed class EffectTargets : IList<EffectTarget>, IDisposable
 
     public int Count => _targets.Count;
 
-    internal IReadOnlyList<ClippedTextOccurrence> ClippedText
-        => _clippedText is { } clipped ? clipped : Array.Empty<ClippedTextOccurrence>();
+    internal IReadOnlyList<ClippedTextOccurrence> ClippedText =>
+        _clippedText is { } clipped ? clipped : Array.Empty<ClippedTextOccurrence>();
 
     internal void SetClippedText(IReadOnlyList<ClippedTextOccurrence> clipped)
     {
@@ -72,8 +70,13 @@ public sealed class EffectTargets : IList<EffectTarget>, IDisposable
         int slot = FindClippedTextAfter(index);
         // Text on Path clips glyphs in reverse. Move a marker for the same block back across
         // consecutive clipped glyphs so that a whole block contributes only one marker.
-        if (slot < clipped.Count && clipped[slot] is { TargetIndex: var next, Tag: var previous }
-            && next == index + 1 && previous.OccurrenceId == tag.OccurrenceId && previous.LayoutRevision == tag.LayoutRevision)
+        if (
+            slot < clipped.Count
+            && clipped[slot] is { TargetIndex: var next, Tag: var previous }
+            && next == index + 1
+            && previous.OccurrenceId == tag.OccurrenceId
+            && previous.LayoutRevision == tag.LayoutRevision
+        )
         {
             clipped[slot] = new ClippedTextOccurrence(index, tag);
         }
@@ -109,7 +112,9 @@ public sealed class EffectTargets : IList<EffectTarget>, IDisposable
     {
         Rect bounds = default;
         for (int index = 0; index < _targets.Count; index++)
-            bounds = bounds.Union(_targets[index].CompleteBounds ?? _targets[index].ContentBounds ?? _targets[index].Bounds);
+            bounds = bounds.Union(
+                _targets[index].CompleteBounds ?? _targets[index].ContentBounds ?? _targets[index].Bounds
+            );
         return bounds;
     }
 
@@ -140,12 +145,15 @@ public sealed class EffectTargets : IList<EffectTarget>, IDisposable
     }
 
     public bool Contains(EffectTarget item) => _targets.Contains(item);
+
     public void CopyTo(EffectTarget[] array, int arrayIndex) => _targets.CopyTo(array, arrayIndex);
+
     /// <summary>Gets a struct enumerator, so a <see langword="foreach"/> over this list allocates nothing.</summary>
     public List<EffectTarget>.Enumerator GetEnumerator() => _targets.GetEnumerator();
 
-    IEnumerator<EffectTarget> IEnumerable<EffectTarget>.GetEnumerator()
-        => ((IEnumerable<EffectTarget>)_targets).GetEnumerator();
+    IEnumerator<EffectTarget> IEnumerable<EffectTarget>.GetEnumerator() =>
+        ((IEnumerable<EffectTarget>)_targets).GetEnumerator();
+
     public int IndexOf(EffectTarget item) => _targets.IndexOf(item);
 
     /// <summary>Inserts <paramref name="item"/> at <paramref name="index"/> and takes ownership of it.</summary>
@@ -282,6 +290,7 @@ public sealed class EffectTargets : IList<EffectTarget>, IDisposable
     }
 
     IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable)_targets).GetEnumerator();
+
     /// <summary>Disposes every element and empties the list.</summary>
     public void Dispose() => Clear();
 
@@ -290,9 +299,11 @@ public sealed class EffectTargets : IList<EffectTarget>, IDisposable
         ArgumentNullException.ThrowIfNull(item);
         if (item.Owner is not null)
         {
-            throw new InvalidOperationException(ReferenceEquals(item.Owner, this)
-                ? "The list already owns this target."
-                : "Another list owns this target; detach it first.");
+            throw new InvalidOperationException(
+                ReferenceEquals(item.Owner, this)
+                    ? "The list already owns this target."
+                    : "Another list owns this target; detach it first."
+            );
         }
 
         item.Owner = this;

@@ -58,7 +58,8 @@ internal sealed record HtmlClipInfo(
     double? MediaStart,
     double? PlaybackRate,
     double? Volume,
-    bool HasAudio)
+    bool HasAudio
+)
 {
     public double End => Start + (Duration ?? 0);
 }
@@ -70,10 +71,12 @@ internal sealed record HtmlComposition(
     int? Height,
     double? RootDuration,
     IReadOnlyList<HtmlClipInfo> Clips,
-    IReadOnlyList<string> Notes)
+    IReadOnlyList<string> Notes
+)
 {
     /// <summary>The length of the composition: the root's <c>data-duration</c>, or where the last clip ends.</summary>
-    public double Length => RootDuration is { } declared && declared > 0 ? declared : Clips.Select(c => c.End).DefaultIfEmpty(0).Max();
+    public double Length =>
+        RootDuration is { } declared && declared > 0 ? declared : Clips.Select(c => c.End).DefaultIfEmpty(0).Max();
 }
 
 /// <summary>Reads the clips of a HyperFrames composition from its text, as HyperFrames' own readers do.</summary>
@@ -99,8 +102,8 @@ internal static partial class HtmlCompositionReader
     /// Gives the length in seconds of the file that a media clip's <c>src</c> names, for a clip that does not say how long it
     /// plays; null when it cannot tell.
     /// </param>
-    public static HtmlComposition Read(string html, Func<string, double?>? mediaLength = null)
-        => Read(HtmlDocument.Parse(html), mediaLength);
+    public static HtmlComposition Read(string html, Func<string, double?>? mediaLength = null) =>
+        Read(HtmlDocument.Parse(html), mediaLength);
 
     public static HtmlComposition Read(HtmlDocument document, Func<string, double?>? mediaLength = null)
     {
@@ -110,8 +113,13 @@ internal static partial class HtmlCompositionReader
         var styles = new HtmlStyles(document);
         // Read only for a media clip that binds its file to a variable. The first declaration of a variable is the one that a changed
         // value is written to (HtmlCompositionWriter.SetVariableDefaults), so it is the one that is read here.
-        var variables = new Lazy<IReadOnlyList<HtmlVariableDeclaration>>(() => HtmlVariableDeclaration.Parse(
-            document.Elements.Where(e => !e.IsInert).Select(e => e.GetValue("data-composition-variables") ?? string.Empty)));
+        var variables = new Lazy<IReadOnlyList<HtmlVariableDeclaration>>(() =>
+            HtmlVariableDeclaration.Parse(
+                document
+                    .Elements.Where(e => !e.IsInert)
+                    .Select(e => e.GetValue("data-composition-variables") ?? string.Empty)
+            )
+        );
 
         var drafts = new List<Draft>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -125,7 +133,9 @@ internal static partial class HtmlCompositionReader
             string id = element.GetValue("id")!;
             if (!seen.Add(id))
             {
-                notes.Add($"The id '{id}' is on more than one timed element; the first is the clip, the others stay in the page.");
+                notes.Add(
+                    $"The id '{id}' is on more than one timed element; the first is the clip, the others stay in the page."
+                );
                 continue;
             }
 
@@ -145,7 +155,8 @@ internal static partial class HtmlCompositionReader
             ParsePixels(root?.GetValue("data-height")),
             ParseNumber(root?.GetValue("data-duration")) is { } rootDuration && rootDuration > 0 ? rootDuration : null,
             clips,
-            notes);
+            notes
+        );
     }
 
     /// <summary>
@@ -227,21 +238,28 @@ internal static partial class HtmlCompositionReader
             return null;
         }
 
-        return double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) && double.IsFinite(value)
+        return
+            double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            && double.IsFinite(value)
             ? value
             : null;
     }
 
-    private static int? ParsePixels(string? text)
-        => ParseNumber(text) is { } value && value >= 1 && value <= 16384 ? (int)Math.Round(value) : null;
+    private static int? ParsePixels(string? text) =>
+        ParseNumber(text) is { } value && value >= 1 && value <= 16384 ? (int)Math.Round(value) : null;
 
-    internal static HtmlElement? FindRoot(HtmlDocument document)
-        => document.FindFirst(e => !e.IsInert && e.Has("data-composition-id"))
-           ?? document.FindFirst(e => !e.IsInert && e.Name == "body");
+    internal static HtmlElement? FindRoot(HtmlDocument document) =>
+        document.FindFirst(e => !e.IsInert && e.Has("data-composition-id"))
+        ?? document.FindFirst(e => !e.IsInert && e.Name == "body");
 
     internal static bool IsClipCandidate(HtmlElement element, HtmlElement? root)
     {
-        if (element == root || element.IsInert || !element.Has("data-start") || string.IsNullOrEmpty(element.GetValue("id")))
+        if (
+            element == root
+            || element.IsInert
+            || !element.Has("data-start")
+            || string.IsNullOrEmpty(element.GetValue("id"))
+        )
         {
             return false;
         }
@@ -268,29 +286,40 @@ internal static partial class HtmlCompositionReader
 
     // The file that a media element or a <source> names: the default of the variable of its data-var-src, which is what the page
     // gives it, when that is a text that is not empty, and else its src.
-    private static string? ReadSource(HtmlElement element, Lazy<IReadOnlyList<HtmlVariableDeclaration>> variables)
-        => element.GetValue("data-var-src")?.Trim() is { Length: > 0 } variable
-           && variables.Value.FirstOrDefault(v => v.Id == variable)?.Default is { ValueKind: JsonValueKind.String } value
-           && value.GetString() is { Length: > 0 } file
+    private static string? ReadSource(HtmlElement element, Lazy<IReadOnlyList<HtmlVariableDeclaration>> variables) =>
+        element.GetValue("data-var-src")?.Trim() is { Length: > 0 } variable
+        && variables.Value.FirstOrDefault(v => v.Id == variable)?.Default is { ValueKind: JsonValueKind.String } value
+        && value.GetString() is { Length: > 0 } file
             ? file
             : element.GetValue("src");
 
     private static Draft ReadDraft(
-        HtmlElement element, string id, int order, HtmlStyles styles, Lazy<IReadOnlyList<HtmlVariableDeclaration>> variables,
-        Func<string, double?>? mediaLength)
+        HtmlElement element,
+        string id,
+        int order,
+        HtmlStyles styles,
+        Lazy<IReadOnlyList<HtmlVariableDeclaration>> variables,
+        Func<string, double?>? mediaLength
+    )
     {
         HtmlClipKind kind = element.Name switch
         {
             "video" => HtmlClipKind.Video,
             "audio" => HtmlClipKind.Audio,
             "img" => HtmlClipKind.Image,
-            _ => element.Has("data-composition-id") || element.Has("data-composition-src") ? HtmlClipKind.Composition : HtmlClipKind.Element,
+            _ => element.Has("data-composition-id") || element.Has("data-composition-src")
+                ? HtmlClipKind.Composition
+                : HtmlClipKind.Element,
         };
 
         string? startText = element.GetValue("data-start");
         string? source = kind is HtmlClipKind.Video or HtmlClipKind.Audio or HtmlClipKind.Image
             ? ReadSource(element, variables)
-              ?? (element.Children.FirstOrDefault(c => c.Name == "source") is { } child ? ReadSource(child, variables) : null)
+                ?? (
+                    element.Children.FirstOrDefault(c => c.Name == "source") is { } child
+                        ? ReadSource(child, variables)
+                        : null
+                )
             : element.GetValue("data-composition-src");
         bool isMedia = kind is HtmlClipKind.Video or HtmlClipKind.Audio;
         double? mediaStart = isMedia
@@ -298,7 +327,8 @@ internal static partial class HtmlCompositionReader
             : null;
         double? rate = isMedia ? ParseNumber(element.GetValue("data-playback-rate")) : null;
         double? volume = isMedia ? ParseNumber(element.GetValue("data-volume")) : null;
-        bool hasAudio = kind == HtmlClipKind.Video
+        bool hasAudio =
+            kind == HtmlClipKind.Video
             && string.Equals(element.GetValue("data-has-audio"), "true", StringComparison.OrdinalIgnoreCase);
 
         double? declaredDuration = ParseNumber(element.GetValue("data-duration")) is { } d && d >= 0 ? d : null;
@@ -317,28 +347,65 @@ internal static partial class HtmlCompositionReader
             }
         }
 
-        int? track = ParseNumber(element.GetValue("data-track-index")) is { } t && t == Math.Floor(t) && Math.Abs(t) < int.MaxValue
-            ? (int)t
-            : null;
+        int? track =
+            ParseNumber(element.GetValue("data-track-index")) is { } t
+            && t == Math.Floor(t)
+            && Math.Abs(t) < int.MaxValue
+                ? (int)t
+                : null;
         bool hasStart = TryParseStart(startText, out string? referenceId, out double startValue);
         return new Draft(
-            id, kind, order, startText, hasStart, referenceId, startValue, duration, declaredDuration is not null, track,
-            styles.GetZIndex(element), source, mediaStart, rate, volume, hasAudio);
+            id,
+            kind,
+            order,
+            startText,
+            hasStart,
+            referenceId,
+            startValue,
+            duration,
+            declaredDuration is not null,
+            track,
+            styles.GetZIndex(element),
+            source,
+            mediaStart,
+            rate,
+            volume,
+            hasAudio
+        );
     }
 
     private static IReadOnlyList<HtmlClipInfo> Resolve(List<Draft> drafts, List<string> notes)
     {
         Dictionary<string, double?> starts = ResolveStarts(
-            [.. drafts.Select(d => new StartInput(d.Id, d.HasStart, d.ReferenceId, d.Value, d.Duration))], notes);
+            [.. drafts.Select(d => new StartInput(d.Id, d.HasStart, d.ReferenceId, d.Value, d.Duration))],
+            notes
+        );
 
         var clips = new List<HtmlClipInfo>(drafts.Count);
         foreach (Draft draft in drafts)
         {
             double? start = starts[draft.Id];
-            clips.Add(new HtmlClipInfo(
-                draft.Id, draft.Kind, draft.Order, draft.StartText, draft.ReferenceId, draft.ReferenceId is null ? 0 : draft.Value,
-                start ?? 0, start is not null, draft.Duration, draft.DurationDeclared, draft.TrackIndex, draft.ZIndex, draft.Source,
-                draft.MediaStart, draft.PlaybackRate, draft.Volume, draft.HasAudio));
+            clips.Add(
+                new HtmlClipInfo(
+                    draft.Id,
+                    draft.Kind,
+                    draft.Order,
+                    draft.StartText,
+                    draft.ReferenceId,
+                    draft.ReferenceId is null ? 0 : draft.Value,
+                    start ?? 0,
+                    start is not null,
+                    draft.Duration,
+                    draft.DurationDeclared,
+                    draft.TrackIndex,
+                    draft.ZIndex,
+                    draft.Source,
+                    draft.MediaStart,
+                    draft.PlaybackRate,
+                    draft.Volume,
+                    draft.HasAudio
+                )
+            );
         }
 
         return clips;
@@ -346,7 +413,13 @@ internal static partial class HtmlCompositionReader
 
     /// <summary>What the start of a clip is worked out from.</summary>
     /// <param name="Value">The seconds of an absolute start, or the offset that a relative one adds to the end of the clip it follows.</param>
-    internal readonly record struct StartInput(string Id, bool HasStart, string? ReferenceId, double Value, double? Duration);
+    internal readonly record struct StartInput(
+        string Id,
+        bool HasStart,
+        string? ReferenceId,
+        double Value,
+        double? Duration
+    );
 
     /// <summary>
     /// Works out where each clip starts. A clip that follows another is worked out after it, with a stack of its own and not by
@@ -388,7 +461,9 @@ internal static partial class HtmlCompositionReader
                 }
                 else if (!byId.TryGetValue(input.ReferenceId, out StartInput reference))
                 {
-                    notes.Add($"The data-start of '{id}' follows '{input.ReferenceId}', which is not a clip of this composition.");
+                    notes.Add(
+                        $"The data-start of '{id}' follows '{input.ReferenceId}', which is not a clip of this composition."
+                    );
                     Finish(id, null);
                 }
                 else if (reference.Duration is not { } referenceDuration)
@@ -398,7 +473,10 @@ internal static partial class HtmlCompositionReader
                 }
                 else if (starts.TryGetValue(reference.Id, out double? referenceStart))
                 {
-                    Finish(id, referenceStart is { } known ? Math.Max(0, known + referenceDuration + input.Value) : null);
+                    Finish(
+                        id,
+                        referenceStart is { } known ? Math.Max(0, known + referenceDuration + input.Value) : null
+                    );
                 }
                 else if (visiting.Contains(reference.Id))
                 {
@@ -442,5 +520,6 @@ internal static partial class HtmlCompositionReader
         double? MediaStart,
         double? PlaybackRate,
         double? Volume,
-        bool HasAudio);
+        bool HasAudio
+    );
 }

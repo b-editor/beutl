@@ -9,7 +9,10 @@ namespace Beutl.Media;
 public enum GradientInterpolationSpace
 {
     /// <summary>Mixes light: the middle of black and white is 188 in 8-bit sRGB.</summary>
-    [Display(Name = nameof(GraphicsStrings.GradientInterpolationSpace_LinearSrgb), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.GradientInterpolationSpace_LinearSrgb),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     LinearSrgb,
 
     /// <summary>Mixes the stored values, as CSS does by default: the middle of black and white is 128.</summary>

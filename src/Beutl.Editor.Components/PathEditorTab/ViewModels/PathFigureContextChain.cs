@@ -12,16 +12,21 @@ internal sealed record PathFigureContextChain(
     ReadOnlyReactivePropertySlim<Geometry?> Geometry,
     ReadOnlyReactivePropertySlim<PathGeometry?> PathGeometry,
     ReadOnlyReactivePropertySlim<PathFigure?> PathFigure,
-    ReadOnlyReactivePropertySlim<Element?> Element)
+    ReadOnlyReactivePropertySlim<Element?> Element
+)
 {
     public static PathFigureContextChain Create(
-        IReactiveProperty<IPathFigureEditorContext?> figureContext, CompositeDisposable disposables)
+        IReactiveProperty<IPathFigureEditorContext?> figureContext,
+        CompositeDisposable disposables
+    )
     {
-        var context = figureContext.Select(v => v?.GetParentContext())
+        var context = figureContext
+            .Select(v => v?.GetParentContext())
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
 
-        var geometry = context.Select(v => v?.Value ?? Observable.ReturnThenNever<Geometry?>(null))
+        var geometry = context
+            .Select(v => v?.Value ?? Observable.ReturnThenNever<Geometry?>(null))
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
@@ -30,11 +35,13 @@ internal sealed record PathFigureContextChain(
             .Select(v => v as PathGeometry)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
-        var pathFigure = figureContext.Select(v => v?.Value ?? Observable.ReturnThenNever<PathFigure?>(null))
+        var pathFigure = figureContext
+            .Select(v => v?.Value ?? Observable.ReturnThenNever<PathFigure?>(null))
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
-        var element = context.Select(v => v?.GetService<Element>())
+        var element = context
+            .Select(v => v?.GetService<Element>())
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
 
@@ -43,7 +50,9 @@ internal sealed record PathFigureContextChain(
 
     // Choosing the figure that is already being edited ends its edit.
     public static void ToggleEditing(
-        IReactiveProperty<IPathFigureEditorContext?> figureContext, IPathFigureEditorContext context)
+        IReactiveProperty<IPathFigureEditorContext?> figureContext,
+        IPathFigureEditorContext context
+    )
     {
         if (figureContext.Value == context)
         {

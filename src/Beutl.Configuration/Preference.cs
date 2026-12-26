@@ -6,7 +6,9 @@ public static class Preferences
 {
     static Preferences()
     {
-        DefaultStore = new DefaultPreferences(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "preferences.json"));
+        DefaultStore = new DefaultPreferences(
+            Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "preferences.json")
+        );
     }
 
     public static IPreferences Default => DefaultStore;

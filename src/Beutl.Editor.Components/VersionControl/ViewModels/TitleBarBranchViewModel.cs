@@ -29,6 +29,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
     private int _serviceRevision;
     private int _statusRevision;
     private long _lastStatusSequence;
+
     // Each branch read is numbered as it starts, so that one which ends late cannot replace a list
     // read after it. The number of the shown read is read and written only on the UI thread.
     private int _branchReadCount;
@@ -42,26 +43,23 @@ internal sealed class TitleBarBranchViewModel : IDisposable
     private readonly HostedGitRemoteLookup _hostedLookup = new();
     private string? _currentWebRef;
 
-    internal TitleBarBranchViewModel(INotificationService notifications,
+    internal TitleBarBranchViewModel(
+        INotificationService notifications,
         IReadOnlyReactiveProperty<IProjectVersionControlService?> serviceSource,
         IReadOnlyReactiveProperty<bool> gitAvailabilitySource,
         IProjectVersionControlCoordinator coordinator,
-        BeutlApiApplication? api = null)
-        : this(
-            notifications, serviceSource,
-            gitAvailabilitySource,
-            coordinator,
-            VersionControlUiThread.Post,
-            api)
-    {
-    }
+        BeutlApiApplication? api = null
+    )
+        : this(notifications, serviceSource, gitAvailabilitySource, coordinator, VersionControlUiThread.Post, api) { }
 
-    internal TitleBarBranchViewModel(INotificationService notifications,
+    internal TitleBarBranchViewModel(
+        INotificationService notifications,
         IReadOnlyReactiveProperty<IProjectVersionControlService?> serviceSource,
         IReadOnlyReactiveProperty<bool> gitAvailabilitySource,
         IProjectVersionControlCoordinator coordinator,
         Action<Action> postToUi,
-        BeutlApiApplication? api = null)
+        BeutlApiApplication? api = null
+    )
     {
         _notifications = notifications;
         _coordinator = coordinator;
@@ -69,50 +67,44 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         _postToUi = postToUi;
         _coordinatorGitAvailable = gitAvailabilitySource.Value;
 
-        Branches =
-            new ReadOnlyObservableCollection<TitleBarBranchItemViewModel>(
-                _branches);
-        IsVisible = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        IsBusy = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        DisplayText = new ReactivePropertySlim<string>()
-            .DisposeWith(_disposables);
-        CurrentBranchName = new ReactivePropertySlim<string>()
-            .DisposeWith(_disposables);
-        AheadBehindText = new ReactivePropertySlim<string>()
-            .DisposeWith(_disposables);
-        AheadCount = new ReactivePropertySlim<int>()
-            .DisposeWith(_disposables);
-        BehindCount = new ReactivePropertySlim<int>()
-            .DisposeWith(_disposables);
-        HasAhead = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        HasBehind = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
+        Branches = new ReadOnlyObservableCollection<TitleBarBranchItemViewModel>(_branches);
+        IsVisible = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsBusy = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        DisplayText = new ReactivePropertySlim<string>().DisposeWith(_disposables);
+        CurrentBranchName = new ReactivePropertySlim<string>().DisposeWith(_disposables);
+        AheadBehindText = new ReactivePropertySlim<string>().DisposeWith(_disposables);
+        AheadCount = new ReactivePropertySlim<int>().DisposeWith(_disposables);
+        BehindCount = new ReactivePropertySlim<int>().DisposeWith(_disposables);
+        HasAhead = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        HasBehind = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         CreateBranchCommand = new AsyncReactiveCommand(
-                IsVisible.CombineLatest(
-                    IsBusy,
-                    static (visible, busy) => visible && !busy))
-            .WithSubscribe(() => VersionControlCommandBoundary.RunAsync(_notifications,
-                CreateBranchAsync,
-                _logger,
-                nameof(CreateBranchCommand)))
+            IsVisible.CombineLatest(IsBusy, static (visible, busy) => visible && !busy)
+        )
+            .WithSubscribe(() =>
+                VersionControlCommandBoundary.RunAsync(
+                    _notifications,
+                    CreateBranchAsync,
+                    _logger,
+                    nameof(CreateBranchCommand)
+                )
+            )
             .DisposeWith(_disposables);
         IsHostedGitRemote = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         OpenOnWebCommand = new AsyncReactiveCommand(IsHostedGitRemote.AsObservable())
-            .WithSubscribe(() => VersionControlCommandBoundary.RunAsync(_notifications,
-                OpenOnWebAsync, _logger, nameof(OpenOnWebCommand)))
+            .WithSubscribe(() =>
+                VersionControlCommandBoundary.RunAsync(
+                    _notifications,
+                    OpenOnWebAsync,
+                    _logger,
+                    nameof(OpenOnWebCommand)
+                )
+            )
             .DisposeWith(_disposables);
         RequestNewBranchNameAsync = static () => Task.FromResult<string?>(null);
 
         Initialization = RebindServiceAsync(serviceSource.Value);
-        serviceSource
-            .Subscribe(OnServicePublished)
-            .DisposeWith(_disposables);
-        gitAvailabilitySource
-            .Subscribe(OnGitAvailabilityPublished)
-            .DisposeWith(_disposables);
+        serviceSource.Subscribe(OnServicePublished).DisposeWith(_disposables);
+        gitAvailabilitySource.Subscribe(OnGitAvailabilityPublished).DisposeWith(_disposables);
     }
 
     internal ReadOnlyObservableCollection<TitleBarBranchItemViewModel> Branches { get; }
@@ -154,8 +146,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
     // Test seam: the latest asynchronous refresh, which tests await.
     internal Task Initialization { get; private set; }
 
-    internal async Task PrepareFlyoutAsync(
-        CancellationToken cancellationToken = default)
+    internal async Task PrepareFlyoutAsync(CancellationToken cancellationToken = default)
     {
         if (_disposed)
         {
@@ -168,8 +159,8 @@ internal sealed class TitleBarBranchViewModel : IDisposable
 
     internal void CloseFlyout() => _isFlyoutOpen = false;
 
-    internal Task RefreshAsync(CancellationToken cancellationToken = default)
-        => RefreshAsync(refreshBranches: true, cancellationToken);
+    internal Task RefreshAsync(CancellationToken cancellationToken = default) =>
+        RefreshAsync(refreshBranches: true, cancellationToken);
 
     private async Task RefreshAsync(bool refreshBranches, CancellationToken cancellationToken)
     {
@@ -179,8 +170,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         }
 
         IProjectVersionControlService? service = _service;
-        CancellationTokenSource? bindingCancellation =
-            Volatile.Read(ref _serviceBindingCancellation);
+        CancellationTokenSource? bindingCancellation = Volatile.Read(ref _serviceBindingCancellation);
         if (service is null || bindingCancellation is null)
         {
             return;
@@ -194,27 +184,21 @@ internal sealed class TitleBarBranchViewModel : IDisposable
 
         using CancellationTokenSource linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
             bindingToken,
-            cancellationToken);
-        await RefreshCoreAsync(
-            service,
-            _serviceRevision,
-            linkedCancellation.Token,
-            refreshBranches);
+            cancellationToken
+        );
+        await RefreshCoreAsync(service, _serviceRevision, linkedCancellation.Token, refreshBranches);
     }
 
-    internal async Task SwitchBranchAsync(
-        string branchName,
-        CancellationToken cancellationToken = default)
+    internal async Task SwitchBranchAsync(string branchName, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(branchName);
-        if (_disposed
+        if (
+            _disposed
             || !IsVisible.Value
             || IsBusy.Value
-            || _branches.FirstOrDefault(branch =>
-                string.Equals(
-                    branch.Name,
-                    branchName,
-                    StringComparison.Ordinal)) is not { IsCurrent: false })
+            || _branches.FirstOrDefault(branch => string.Equals(branch.Name, branchName, StringComparison.Ordinal))
+                is not { IsCurrent: false }
+        )
         {
             return;
         }
@@ -225,13 +209,14 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         }
 
         IsBusy.Value = true;
-        using var operationCancellation =
-            CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken,
-                lifetimeToken);
+        using var operationCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            lifetimeToken
+        );
         await RunBusyBranchOperationAsync(
             token => _coordinator.SwitchBranchAsync(branchName, token),
-            operationCancellation.Token);
+            operationCancellation.Token
+        );
     }
 
     internal async Task CreateBranchAsync()
@@ -243,8 +228,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
 
         IProjectVersionControlService? service = _service;
         int revision = _serviceRevision;
-        if (service is null
-            || !IsCurrentServiceBinding(service, revision, CancellationToken.None))
+        if (service is null || !IsCurrentServiceBinding(service, revision, CancellationToken.None))
         {
             return;
         }
@@ -255,35 +239,31 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         }
 
         string? branchName = await RequestNewBranchNameAsync();
-        if (!IsCurrentServiceBinding(service, revision, lifetimeToken)
-            || string.IsNullOrWhiteSpace(branchName))
+        if (!IsCurrentServiceBinding(service, revision, lifetimeToken) || string.IsNullOrWhiteSpace(branchName))
         {
             return;
         }
 
         IsBusy.Value = true;
-        using var operationCancellation =
-            CancellationTokenSource.CreateLinkedTokenSource(
-                lifetimeToken);
+        using var operationCancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken);
         await RunBusyBranchOperationAsync(
             token => _coordinator.CreateBranchAsync(branchName.Trim(), token),
-            operationCancellation.Token);
+            operationCancellation.Token
+        );
     }
 
     // The caller sets IsBusy before it links the operation's cancellation; this clears it again.
     private async Task RunBusyBranchOperationAsync(
         Func<CancellationToken, Task> operation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
             await operation(cancellationToken);
             await RefreshAsync(cancellationToken);
         }
-        catch (OperationCanceledException)
-            when (_lifetimeCancellation.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested) { }
         finally
         {
             if (!_disposed)
@@ -302,8 +282,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
 
         _disposed = true;
         _lifetimeCancellation.Cancel();
-        CancellationTokenSource? bindingCancellation =
-            Interlocked.Exchange(ref _serviceBindingCancellation, null);
+        CancellationTokenSource? bindingCancellation = Interlocked.Exchange(ref _serviceBindingCancellation, null);
         bindingCancellation?.Cancel();
         bindingCancellation?.Dispose();
         DetachService();
@@ -312,10 +291,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         _lifetimeCancellation.Dispose();
     }
 
-    internal static string FormatDisplayText(
-        string branchName,
-        int ahead,
-        int behind)
+    internal static string FormatDisplayText(string branchName, int ahead, int behind)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(branchName);
 
@@ -348,10 +324,10 @@ internal sealed class TitleBarBranchViewModel : IDisposable
     {
         int revision = Interlocked.Increment(ref _serviceRevision);
         var replacementCancellation = new CancellationTokenSource();
-        CancellationTokenSource? previousCancellation =
-            Interlocked.Exchange(
-                ref _serviceBindingCancellation,
-                replacementCancellation);
+        CancellationTokenSource? previousCancellation = Interlocked.Exchange(
+            ref _serviceBindingCancellation,
+            replacementCancellation
+        );
         previousCancellation?.Cancel();
         previousCancellation?.Dispose();
         CancellationToken cancellationToken = replacementCancellation.Token;
@@ -373,7 +349,8 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         IProjectVersionControlService service,
         int revision,
         CancellationToken cancellationToken,
-        bool refreshBranches = true)
+        bool refreshBranches = true
+    )
     {
         GitAvailability availability;
         try
@@ -394,16 +371,17 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             return;
         }
 
-        if (availability.State != GitAvailabilityState.Installed
+        if (
+            availability.State != GitAvailabilityState.Installed
             || service.Repository is null
-            || !_coordinatorGitAvailable)
+            || !_coordinatorGitAvailable
+        )
         {
             _postToUi(() =>
             {
                 if (IsCurrentServiceBinding(service, revision, cancellationToken))
                 {
-                    _gitAvailable =
-                        availability.State == GitAvailabilityState.Installed;
+                    _gitAvailable = availability.State == GitAvailabilityState.Installed;
                     ResetRepositoryState();
                 }
             });
@@ -440,7 +418,8 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         }
         if (!IsCurrentStatusRead(status, statusRevision))
         {
-            if (refreshBranches) QueueStatusRefresh(refreshBranches: true);
+            if (refreshBranches)
+                QueueStatusRefresh(refreshBranches: true);
             return;
         }
 
@@ -455,8 +434,13 @@ internal sealed class TitleBarBranchViewModel : IDisposable
                 // The origin was read together with the branches, so it is as old as they are.
                 if (refreshBranches && !IsSupersededBranchRead(branchRead))
                 {
-                    _hostedLookup.Update(origin, _api, _serviceBindingCancellation?.Token ?? cancellationToken, _postToUi,
-                        remote => IsHostedGitRemote.Value = remote is not null);
+                    _hostedLookup.Update(
+                        origin,
+                        _api,
+                        _serviceBindingCancellation?.Token ?? cancellationToken,
+                        _postToUi,
+                        remote => IsHostedGitRemote.Value = remote is not null
+                    );
                 }
                 ApplyState(status, branches, branchRead);
             }
@@ -480,31 +464,27 @@ internal sealed class TitleBarBranchViewModel : IDisposable
     private bool IsCurrentService(
         IProjectVersionControlService service,
         int revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        return _coordinatorGitAvailable
-               && IsCurrentServiceBinding(service, revision, cancellationToken);
+        return _coordinatorGitAvailable && IsCurrentServiceBinding(service, revision, cancellationToken);
     }
 
     private bool IsCurrentServiceBinding(
         IProjectVersionControlService service,
         int revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return !_disposed
-               && !cancellationToken.IsCancellationRequested
-               && revision == _serviceRevision
-               && ReferenceEquals(service, _service);
+            && !cancellationToken.IsCancellationRequested
+            && revision == _serviceRevision
+            && ReferenceEquals(service, _service);
     }
 
-    private void ApplyState(
-        WorkspaceStatus status,
-        IReadOnlyList<BranchInfo>? branches,
-        int branchRead)
+    private void ApplyState(WorkspaceStatus status, IReadOnlyList<BranchInfo>? branches, int branchRead)
     {
-        string branchName = status.Branch
-                            ?? branches?.FirstOrDefault(branch => branch.IsCurrent)?.Name
-                            ?? "—";
+        string branchName = status.Branch ?? branches?.FirstOrDefault(branch => branch.IsCurrent)?.Name ?? "—";
         _currentWebRef = HostedGitRemoteLookup.WebRefOf(status);
         _gitAvailable = true;
         IsVisible.Value = true;
@@ -520,16 +500,13 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         ClearBranches();
         foreach (BranchInfo branch in branches)
         {
-            _branches.Add(new TitleBarBranchItemViewModel(
-                branch,
-                IsBusy));
+            _branches.Add(new TitleBarBranchItemViewModel(branch, IsBusy));
         }
     }
 
     private void OnStatusChanged(object? sender, WorkspaceStatus status)
     {
-        if (sender is not IProjectVersionControlService eventService
-            || !ReferenceEquals(eventService, _service))
+        if (sender is not IProjectVersionControlService eventService || !ReferenceEquals(eventService, _service))
         {
             return;
         }
@@ -551,10 +528,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             Interlocked.Increment(ref _statusRevision);
             _currentWebRef = HostedGitRemoteLookup.WebRefOf(status);
             string branchName = status.Branch ?? "—";
-            IsVisible.Value =
-                _gitAvailable
-                && _coordinatorGitAvailable
-                && eventService.Repository is not null;
+            IsVisible.Value = _gitAvailable && _coordinatorGitAvailable && eventService.Repository is not null;
             ApplyBranchSummary(branchName, status.Ahead, status.Behind);
             if (status.NotificationSequence > 0 && _gitAvailable)
             {
@@ -568,8 +542,9 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             }
             // The event carries no ordering, so one from before a branch change can arrive late;
             // re-reading after applying it settles on the current state.
-            QueueStatusRefresh(refreshBranches: _isFlyoutOpen
-                && status.ChangeKind.HasFlag(RepositoryChangeKind.Metadata));
+            QueueStatusRefresh(
+                refreshBranches: _isFlyoutOpen && status.ChangeKind.HasFlag(RepositoryChangeKind.Metadata)
+            );
         });
     }
 
@@ -599,8 +574,11 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             }
 
             Volatile.Write(ref _eventRefreshScheduled, 0);
-            if (_disposed || Volatile.Read(ref _eventRefreshPending) == 0
-                || Interlocked.CompareExchange(ref _eventRefreshScheduled, 1, 0) != 0)
+            if (
+                _disposed
+                || Volatile.Read(ref _eventRefreshPending) == 0
+                || Interlocked.CompareExchange(ref _eventRefreshScheduled, 1, 0) != 0
+            )
             {
                 return;
             }
@@ -669,10 +647,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         _branches.Clear();
     }
 
-    private void ApplyBranchSummary(
-        string branchName,
-        int ahead,
-        int behind)
+    private void ApplyBranchSummary(string branchName, int ahead, int behind)
     {
         DisplayText.Value = FormatDisplayText(branchName, ahead, behind);
         CurrentBranchName.Value = branchName;
@@ -680,7 +655,8 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             CultureInfo.CurrentCulture,
             Strings.VersionControl_AheadBehindFormat,
             ahead,
-            behind);
+            behind
+        );
         AheadCount.Value = ahead;
         BehindCount.Value = behind;
         HasAhead.Value = ahead > 0;
@@ -702,16 +678,12 @@ internal sealed class TitleBarBranchViewModel : IDisposable
 
 internal sealed class TitleBarBranchItemViewModel : IDisposable
 {
-    internal TitleBarBranchItemViewModel(
-        BranchInfo branch,
-        IObservable<bool> isBusy)
+    internal TitleBarBranchItemViewModel(BranchInfo branch, IObservable<bool> isBusy)
     {
         Name = branch.Name;
         IsCurrent = branch.IsCurrent;
         IsRemote = branch.IsRemote;
-        CanSwitch = isBusy
-            .Select(busy => !IsCurrent && !busy)
-            .ToReadOnlyReactivePropertySlim(!IsCurrent);
+        CanSwitch = isBusy.Select(busy => !IsCurrent && !busy).ToReadOnlyReactivePropertySlim(!IsCurrent);
     }
 
     internal string Name { get; }

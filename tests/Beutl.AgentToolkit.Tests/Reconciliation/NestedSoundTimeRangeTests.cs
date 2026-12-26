@@ -20,26 +20,38 @@ public sealed class NestedSoundTimeRangeTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(6)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(6)
+            )
+        );
         var manager = new AgentSessionManager();
         manager.UseSource(source);
         var tools = new EditTools(manager);
 
         JsonObject addElement = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                ["Name"] = "viz",
-                ["Start"] = "00:00:00",
-                ["Length"] = "00:00:05",
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(AudioWaveformDrawable)),
-                    ["Name"] = "waveform"
-                })
-            })
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    ["Name"] = "viz",
+                    ["Start"] = "00:00:00",
+                    ["Length"] = "00:00:05",
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(AudioWaveformDrawable)),
+                            ["Name"] = "waveform",
+                        }
+                    ),
+                }
+            ),
         };
         ToolResult<ApplyEditResponse> first = tools.ApplyEdit(patch: addElement, schemaVersion: SchemaVersion.Current);
         Assert.That(first.IsSuccess, Is.True, first.Error?.Message);
@@ -49,18 +61,22 @@ public sealed class NestedSoundTimeRangeTests
 
         JsonObject setSource = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = drawable.Id.Value.ToString(),
-                    ["Source"] = new JsonObject
-                    {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SourceSound))
-                    }
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = drawable.Id.Value.ToString(),
+                            ["Source"] = new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SourceSound)),
+                            },
+                        }
+                    ),
+                }
+            ),
         };
         ToolResult<ApplyEditResponse> second = tools.ApplyEdit(patch: setSource, schemaVersion: SchemaVersion.Current);
         Assert.That(second.IsSuccess, Is.True, second.Error?.Message);
@@ -79,30 +95,42 @@ public sealed class NestedSoundTimeRangeTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(6)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(6)
+            )
+        );
         var manager = new AgentSessionManager();
         manager.UseSource(source);
         var tools = new EditTools(manager);
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                ["Name"] = "viz",
-                ["Start"] = "00:00:01",
-                ["Length"] = "00:00:04",
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(AudioSpectrumDrawable)),
-                    ["Name"] = "spectrum",
-                    ["Source"] = new JsonObject
-                    {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SourceSound))
-                    }
-                })
-            })
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                    ["Name"] = "viz",
+                    ["Start"] = "00:00:01",
+                    ["Length"] = "00:00:04",
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(AudioSpectrumDrawable)),
+                            ["Name"] = "spectrum",
+                            ["Source"] = new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SourceSound)),
+                            },
+                        }
+                    ),
+                }
+            ),
         };
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
@@ -110,7 +138,10 @@ public sealed class NestedSoundTimeRangeTests
         var drawable = (AudioSpectrumDrawable)session.Scene.Children.Single().Objects.Single();
         Sound? sound = drawable.Source.Value;
         Assert.That(sound, Is.Not.Null);
-        Assert.That(sound!.TimeRange.Value, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4))));
+        Assert.That(
+            sound!.TimeRange.Value,
+            Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4)))
+        );
     }
 
     [Test]
@@ -118,14 +149,22 @@ public sealed class NestedSoundTimeRangeTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(6)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(6)
+            )
+        );
         var element = new Element
         {
             Name = { Value = "viz" },
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(5) },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(session.Scene.Uri!.LocalPath)!, "element.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(session.Scene.Uri!.LocalPath)!, "element.belm")),
         };
         var drawable = new AudioWaveformDrawable { Name = { Value = "waveform" } };
         element.AddObject(drawable);

@@ -34,7 +34,12 @@ public sealed class MainWindowsTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    public enum WayOut { Exit, Restart, Update }
+    public enum WayOut
+    {
+        Exit,
+        Restart,
+        Update,
+    }
 
     [AvaloniaTest]
     [TestCase(true)]
@@ -135,20 +140,28 @@ public sealed class MainWindowsTests
         {
             string file = TwoMainWindows.WriteProject(name);
             ProjectColorPaletteFile.Write(
-                ProjectColorPaletteFile.GetPath(file), [new ColorPalette(name, [new PaletteColor(0xFF3366FF)])]);
+                ProjectColorPaletteFile.GetPath(file),
+                [new ColorPalette(name, [new PaletteColor(0xFF3366FF)])]
+            );
             await TwoMainWindows.OpenProjectAsync(window, file);
             HeadlessTestHelpers.Render(2);
         }
 
-        void AssertIn(MainViewModel window, string? project, string when)
-            => Assert.Multiple(() =>
+        void AssertIn(MainViewModel window, string? project, string when) =>
+            Assert.Multiple(() =>
             {
                 Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(window), when);
                 Assert.That(windows.Lifetime.MainWindow, Is.SameAs(windows.WindowOf(window)), when);
-                Assert.That(BeutlApplication.Current.ActiveProject.Value,
-                    Is.SameAs(window.ProjectService.CurrentProject.Value), when);
-                Assert.That(palettes.ProjectPalettes?.Select(palette => palette.Name).ToArray(),
-                    project is null ? Is.Null : Is.EqualTo(new[] { project }), when);
+                Assert.That(
+                    BeutlApplication.Current.ActiveProject.Value,
+                    Is.SameAs(window.ProjectService.CurrentProject.Value),
+                    when
+                );
+                Assert.That(
+                    palettes.ProjectPalettes?.Select(palette => palette.Name).ToArray(),
+                    project is null ? Is.Null : Is.EqualTo(new[] { project }),
+                    when
+                );
             });
     }
 
@@ -280,16 +293,23 @@ public sealed class MainWindowsTests
     public async Task Each_window_has_a_live_MCP_endpoint_that_goes_with_it()
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
-        MainViewModel closed = windows[0], left = windows[1];
+        MainViewModel closed = windows[0],
+            left = windows[1];
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => closed.AgentHostEndpoint.IsRunning && left.AgentHostEndpoint.IsRunning, s_timeout, "One has no endpoint.");
+            () => closed.AgentHostEndpoint.IsRunning && left.AgentHostEndpoint.IsRunning,
+            s_timeout,
+            "One has no endpoint."
+        );
 
-        Uri gone = closed.AgentHostEndpoint.EndpointUri!, stays = left.AgentHostEndpoint.EndpointUri!;
+        Uri gone = closed.AgentHostEndpoint.EndpointUri!,
+            stays = left.AgentHostEndpoint.EndpointUri!;
         Assert.That(stays, Is.Not.EqualTo(gone));
-        Assert.That(ReadInstances(), Is.SupersetOf(new[]
-        {
-            (closed.AgentHostEndpoint.InstanceId, gone), (left.AgentHostEndpoint.InstanceId, stays),
-        }));
+        Assert.That(
+            ReadInstances(),
+            Is.SupersetOf(
+                new[] { (closed.AgentHostEndpoint.InstanceId, gone), (left.AgentHostEndpoint.InstanceId, stays) }
+            )
+        );
 
         await windows.CloseAsync(closed);
 
@@ -297,18 +317,21 @@ public sealed class MainWindowsTests
         using HttpResponseMessage answer = await client.GetAsync(stays).WaitAsync(s_timeout);
         Assert.Multiple(() =>
         {
-            Assert.That(ReadInstances().Select(instance => instance.Id),
-                Does.Contain(left.AgentHostEndpoint.InstanceId).And.Not.Contain(closed.AgentHostEndpoint.InstanceId));
+            Assert.That(
+                ReadInstances().Select(instance => instance.Id),
+                Does.Contain(left.AgentHostEndpoint.InstanceId).And.Not.Contain(closed.AgentHostEndpoint.InstanceId)
+            );
             Assert.That(closed.AgentHostEndpoint.IsRunning, Is.False);
             Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "It runs, and wants the token.");
         });
 
-        static (string Id, Uri Endpoint)[] ReadInstances()
-            =>
+        static (string Id, Uri Endpoint)[] ReadInstances() =>
             [
                 .. new AgentHostInstanceRegistry(
-                        AgentHostInstanceRegistry.GetDefaultDirectory(BeutlEnvironment.GetHomeDirectoryPath()))
-                    .Read().Select(registration => (registration.InstanceId, registration.EndpointUri)),
+                    AgentHostInstanceRegistry.GetDefaultDirectory(BeutlEnvironment.GetHomeDirectoryPath())
+                )
+                    .Read()
+                    .Select(registration => (registration.InstanceId, registration.EndpointUri)),
             ];
     }
 
@@ -339,14 +362,16 @@ public sealed class MainWindowsTests
                     Interlocked.Increment(ref requests);
                     return Task.FromResult(Disposable.Create(() => Interlocked.Decrement(ref requests)));
                 },
-                releaseDelay: TimeSpan.Zero);
+                releaseDelay: TimeSpan.Zero
+            );
             return Disposable.Create(() =>
             {
                 done.Add(editors);
                 blocker.Dispose();
             });
         });
-        OutputProfileItem first = windows.StartExport(windows[0], "intro"), second = windows.StartExport(windows[1], "outro");
+        OutputProfileItem first = windows.StartExport(windows[0], "intro"),
+            second = windows.StartExport(windows[1], "outro");
         await WaitForRequestsAsync(2);
 
         first.Cancel();
@@ -360,21 +385,32 @@ public sealed class MainWindowsTests
         await WaitForRequestsAsync(0);
         Assert.That(done, Is.EqualTo(new[] { windows[1].EditorService }));
 
-        Task WaitForRequestsAsync(int count)
-            => HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref requests) == count, s_timeout,
-                $"There are {requests} requests and not {count}.");
+        Task WaitForRequestsAsync(int count) =>
+            HeadlessTestHelpers.WaitUntilAsync(
+                () => Volatile.Read(ref requests) == count,
+                s_timeout,
+                $"There are {requests} requests and not {count}."
+            );
     }
 
     [AvaloniaTest]
     public async Task A_package_link_opens_in_the_window_used_last()
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
-        using var handler = new StoreHandler(TestStore.CreatePackageResponse("Beutl.Sample"), TestStore.CreateReleaseResponse("1.2.3"));
+        using var handler = new StoreHandler(
+            TestStore.CreatePackageResponse("Beutl.Sample"),
+            TestStore.CreateReleaseResponse("1.2.3")
+        );
         using var http = new HttpClient(handler);
-        await using var store = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
-            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var store = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         var link = new PackageInstallRequest("Beutl.Sample", "1.2.3");
-        Window first = windows.WindowOf(windows[0]), second = windows.WindowOf(windows[1]);
+        Window first = windows.WindowOf(windows[0]),
+            second = windows.WindowOf(windows[1]);
 
         windows.Use(windows[0]);
         first.WindowState = WindowState.Minimized;
@@ -407,12 +443,18 @@ public sealed class MainWindowsTests
 
         // Nobody has the repository yet, so it asks where to clone it.
         Task link = windows.Windows.OpenLinkAsync(
-            new RepositoryOpenRequest(Guid.NewGuid(), null), windows.Runtime.ApiApplication, CancellationToken.None);
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return ShowsCloneDialog(windows[0]);
-        }, s_timeout);
+            new RepositoryOpenRequest(Guid.NewGuid(), null),
+            windows.Runtime.ApiApplication,
+            CancellationToken.None
+        );
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return ShowsCloneDialog(windows[0]);
+            },
+            s_timeout
+        );
 
         Assert.That(ShowsCloneDialog(windows[1]), Is.False);
         Assert.That(link.IsCompleted, Is.False);
@@ -421,8 +463,8 @@ public sealed class MainWindowsTests
         await windows.CloseAsync(windows[0]);
         await link.WaitAsync(s_timeout);
 
-        bool ShowsCloneDialog(MainViewModel window)
-            => windows.WindowOf(window).GetVisualDescendants().OfType<CloneRepositoryDialog>().Any();
+        bool ShowsCloneDialog(MainViewModel window) =>
+            windows.WindowOf(window).GetVisualDescendants().OfType<CloneRepositoryDialog>().Any();
     }
 
     [AvaloniaTest]
@@ -430,8 +472,10 @@ public sealed class MainWindowsTests
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
         (MainViewModel holder, MainViewModel asking) = (windows[0], windows[1]);
-        string background = TwoMainWindows.WriteProject("background"), shown = TwoMainWindows.WriteProject("shown"),
-            opening = TwoMainWindows.WriteProject("opening"), own = TwoMainWindows.WriteProject("own");
+        string background = TwoMainWindows.WriteProject("background"),
+            shown = TwoMainWindows.WriteProject("shown"),
+            opening = TwoMainWindows.WriteProject("opening"),
+            own = TwoMainWindows.WriteProject("own");
         await TwoMainWindows.OpenProjectAsync(holder, background);
         await TwoMainWindows.OpenProjectAsync(holder, shown);
         await TwoMainWindows.OpenProjectAsync(asking, own);
@@ -455,13 +499,18 @@ public sealed class MainWindowsTests
         {
             Assert.That(await asking.ProjectService.EnsureSessionAsync(file).WaitAsync(s_timeout), Is.Null);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => ReferenceEquals(windows.Runtime.LastUsedWindow, holder), s_timeout);
+                () => ReferenceEquals(windows.Runtime.LastUsedWindow, holder),
+                s_timeout
+            );
         }
 
         async Task AssertShownAsync(string file)
         {
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => holder.ProjectService.Sessions.ActiveSession.Value?.IsAt(file) == true, s_timeout, $"{file} is not shown.");
+                () => holder.ProjectService.Sessions.ActiveSession.Value?.IsAt(file) == true,
+                s_timeout,
+                $"{file} is not shown."
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(windows.Lifetime.MainWindow, Is.SameAs(windows.WindowOf(holder)), file);
@@ -485,14 +534,18 @@ public sealed class MainWindowsTests
 
         WeakReference[] gone = await UseAndCloseAsync(windows, closed);
 
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-            return gone.All(static reference => !reference.IsAlive);
-        }, s_timeout, "Something still holds the window.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                return gone.All(static reference => !reference.IsAlive);
+            },
+            s_timeout,
+            "Something still holds the window."
+        );
 
         // In a method of its own, which keeps nothing of the window in a local of the test.
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -509,7 +562,10 @@ public sealed class MainWindowsTests
             Task asking = await ShowWhatLastsAsync(windows, viewModel);
             WeakReference[] references =
             [
-                new(viewModel), new(windows.WindowOf(viewModel)), new(viewModel.EditorService), new(TwoMainWindows.EditorOf(viewModel)),
+                new(viewModel),
+                new(windows.WindowOf(viewModel)),
+                new(viewModel.EditorService),
+                new(TwoMainWindows.EditorOf(viewModel)),
             ];
 
             await windows.CloseAsync(viewModel);
@@ -523,22 +579,39 @@ public sealed class MainWindowsTests
         {
             EditViewModel editor = TwoMainWindows.EditorOf(viewModel);
             (string Title, IServiceProvider Services)[] notifications =
-                [("application", windows.Runtime.AppServices), ("window", viewModel.Services), ("editor", editor)];
+            [
+                ("application", windows.Runtime.AppServices),
+                ("window", viewModel.Services),
+                ("editor", editor),
+            ];
             foreach ((string title, IServiceProvider services) in notifications)
             {
-                services.GetRequiredService<INotificationService>().ShowInformation(
-                    title, "", expiration: Timeout.InfiniteTimeSpan, actions: [new("Open", () => _ = viewModel)]);
+                services
+                    .GetRequiredService<INotificationService>()
+                    .ShowInformation(
+                        title,
+                        "",
+                        expiration: Timeout.InfiniteTimeSpan,
+                        actions: [new("Open", () => _ = viewModel)]
+                    );
             }
 
             await windows.Tutorials.StartTutorial(TimelineBasicsTutorial.TutorialId).WaitAsync(s_timeout);
-            Task asking = new SceneDiskRename(viewModel.ProjectService, viewModel.EditorService)
-                .RenameAsync(viewModel.ProjectService.CurrentProject.Value, editor.Scene);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return notifications.All(notification => windows.NotificationsIn(viewModel).Contains(notification.Title))
-                       && windows.WindowOf(viewModel).GetVisualDescendants().OfType<FAContentDialog>().Any();
-            }, s_timeout, "Not everything shows in the window.");
+            Task asking = new SceneDiskRename(viewModel.ProjectService, viewModel.EditorService).RenameAsync(
+                viewModel.ProjectService.CurrentProject.Value,
+                editor.Scene
+            );
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return notifications.All(notification =>
+                            windows.NotificationsIn(viewModel).Contains(notification.Title)
+                        ) && windows.WindowOf(viewModel).GetVisualDescendants().OfType<FAContentDialog>().Any();
+                },
+                s_timeout,
+                "Not everything shows in the window."
+            );
             Assert.That(windows.Tutorials.GetCurrentState(), Is.Not.Null);
             return asking;
         }
@@ -549,11 +622,13 @@ public sealed class MainWindowsTests
         string destination = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "movie.mp4");
         using var output = new OutputViewModel(editor);
         output.DestinationFile.Value = destination;
-        output.SelectedEncoder.Value = new TestEncoder(encode: static (controller, _) =>
-        {
-            File.WriteAllText(controller.OutputFile, "exported");
-            return Task.CompletedTask;
-        });
+        output.SelectedEncoder.Value = new TestEncoder(
+            encode: static (controller, _) =>
+            {
+                File.WriteAllText(controller.OutputFile, "exported");
+                return Task.CompletedTask;
+            }
+        );
         HeadlessTestHelpers.Settle();
         await output.RunAsync(CancellationToken.None).WaitAsync(s_timeout);
         Assert.That(File.ReadAllText(destination), Is.EqualTo("exported"));
@@ -571,7 +646,9 @@ public sealed class MainWindowsTests
 
     private static void AssertRefusesToOpen(ShownMainWindows windows)
     {
-        int made = windows.Made.Count, shown = windows.Lifetime.Windows.Count, inLedger = CountInLedger();
+        int made = windows.Made.Count,
+            shown = windows.Lifetime.Windows.Count,
+            inLedger = CountInLedger();
         Assert.Multiple(() =>
         {
             Assert.That(windows.Windows.TryOpen(out MainViewModel? opened), Is.False);
@@ -581,8 +658,7 @@ public sealed class MainWindowsTests
             Assert.That(CountInLedger(), Is.EqualTo(inLedger), "No view model either.");
         });
 
-        int CountInLedger()
-            => windows.Runtime.LoadedProjects.GetServicesOfOthers(TestShell.Project.Sessions).Count();
+        int CountInLedger() => windows.Runtime.LoadedProjects.GetServicesOfOthers(TestShell.Project.Sessions).Count();
     }
 
     // Answers, in every window, the question whether to go on although exports run.
@@ -601,7 +677,9 @@ public sealed class MainWindowsTests
     private sealed class Question
     {
         private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource<FAContentDialogResult> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<FAContentDialogResult> _answer = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public Task Asked => _asked.Task;
 
@@ -618,6 +696,11 @@ public sealed class MainWindowsTests
     private static extern void SetRestrictedMode(AppRuntime runtime, Task<bool> restricted);
 
     // A session holds a project that is in a file; nothing has to be there.
-    private static Project NewProject()
-        => new() { Uri = Beutl.Serialization.UriHelper.CreateFromPath(Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")) };
+    private static Project NewProject() =>
+        new()
+        {
+            Uri = Beutl.Serialization.UriHelper.CreateFromPath(
+                Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")
+            ),
+        };
 }

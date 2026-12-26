@@ -1,7 +1,5 @@
 ﻿using System.Reflection;
-
 using BenchmarkDotNet.Running;
-
 using Beutl.Evidence;
 
 // The SC-008 paired analysis reads finished BenchmarkDotNet reports, so it is a verb of this executable rather

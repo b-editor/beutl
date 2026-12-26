@@ -9,7 +9,8 @@ namespace Beutl.Editor.Components.PropertyEditors.LutLibrary;
 internal sealed class LutLibraryThumbnailSource(
     string path,
     ILutThumbnailSource thumbnails,
-    CancellationToken cancellationToken) : IAnimatedThumbnailSource
+    CancellationToken cancellationToken
+) : IAnimatedThumbnailSource
 {
     private bool _loading;
     private Bitmap? _still;

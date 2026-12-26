@@ -42,8 +42,10 @@ public sealed class KeepIdsOnRebuildTests
             Assert.That(((TextBlock)scene.Children[0].Objects[1]).Text.Value, Is.EqualTo("Hello again"));
 
             // Nothing was inserted, removed or moved.
-            Assert.That(second["operations"]!.AsObject().Select(pair => pair.Key),
-                Does.Not.Contain("insert-child").And.Not.Contain("remove-child").And.Not.Contain("move-child"));
+            Assert.That(
+                second["operations"]!.AsObject().Select(pair => pair.Key),
+                Does.Not.Contain("insert-child").And.Not.Contain("remove-child").And.Not.Contain("move-child")
+            );
             Assert.That(second["createdIds"]!.AsArray(), Is.Empty);
             Assert.That(second["createdIdCount"]!.GetValue<int>(), Is.EqualTo(0));
 
@@ -68,11 +70,18 @@ public sealed class KeepIdsOnRebuildTests
         Assert.Multiple(() =>
         {
             Assert.That(second["keptIdCount"]!.GetValue<int>(), Is.EqualTo(6));
-            Assert.That(kept.Select(item => item!["id"]!.GetValue<string>()), Is.EqualTo(before.Select(id => id.ToString())));
-            Assert.That(kept.Select(item => item!["name"]!.GetValue<string>()),
-                Is.EqualTo(new[] { "Intro", "Backdrop", "Headline", "Caption", "Outro", "Headline" }));
-            Assert.That(kept.Select(item => item!["type"]!.GetValue<string>()),
-                Is.EqualTo(new[] { s_element, s_rect, s_text, s_text, s_element, s_text }));
+            Assert.That(
+                kept.Select(item => item!["id"]!.GetValue<string>()),
+                Is.EqualTo(before.Select(id => id.ToString()))
+            );
+            Assert.That(
+                kept.Select(item => item!["name"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "Intro", "Backdrop", "Headline", "Caption", "Outro", "Headline" })
+            );
+            Assert.That(
+                kept.Select(item => item!["type"]!.GetValue<string>()),
+                Is.EqualTo(new[] { s_element, s_rect, s_text, s_text, s_element, s_text })
+            );
         });
     }
 
@@ -121,8 +130,9 @@ public sealed class KeepIdsOnRebuildTests
 
         // The script writes the link it holds, which names the holder by its Id.
         JsonObject[] elements = Build();
-        elements[0]["Objects"]![1]!["Expressions"] =
-            session.Documents.Read(scene)["Elements"]![0]!["Objects"]![1]!["Expressions"]!.DeepClone();
+        elements[0]["Objects"]![1]!["Expressions"] = session.Documents.Read(scene)["Elements"]![0]!["Objects"]![1]![
+            "Expressions"
+        ]!.DeepClone();
         JsonObject desired = session.Documents.Read(scene);
         desired["Elements"] = new JsonArray([.. elements]);
         if (inputOmitsId)
@@ -148,9 +158,7 @@ public sealed class KeepIdsOnRebuildTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         JsonObject[] Elements() =>
-        [
-            Card("Intro", 0, WithTransform(Rect("Backdrop"), Translate("shift", 0, 120), Translate("lift", 0, -40))),
-        ];
+            [Card("Intro", 0, WithTransform(Rect("Backdrop"), Translate("shift", 0, 120), Translate("lift", 0, -40)))];
 
         Read(Rebuild(session, scene, Elements()));
         var group = (TransformGroup)((RectShape)scene.Children[0].Objects[0]).Transform.Value!;
@@ -162,8 +170,10 @@ public sealed class KeepIdsOnRebuildTests
         Assert.Multiple(() =>
         {
             Assert.That(rebuilt.Children.Select(child => child.Id.Value), Is.EqualTo(before));
-            Assert.That(second["keptIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()),
-                Is.EqualTo(new[] { "Intro", "Backdrop", "shift", "lift" }));
+            Assert.That(
+                second["keptIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "Intro", "Backdrop", "shift", "lift" })
+            );
         });
     }
 
@@ -211,10 +221,14 @@ public sealed class KeepIdsOnRebuildTests
             Assert.That(scene.Children, Is.EqualTo(new[] { outro, intro }));
             Assert.That(intro.Objects[1].Id.Value, Is.EqualTo(introHeadline));
             Assert.That(outro.Objects[0].Id.Value, Is.EqualTo(outroHeadline));
-            Assert.That(response["operations"]!.AsObject().Select(pair => pair.Key),
-                Does.Contain("move-child").And.Not.Contain("insert-child").And.Not.Contain("remove-child"));
-            Assert.That(response["keptIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()),
-                Is.EqualTo(new[] { "Outro", "Headline", "Intro", "Backdrop", "Headline", "Caption" }));
+            Assert.That(
+                response["operations"]!.AsObject().Select(pair => pair.Key),
+                Does.Contain("move-child").And.Not.Contain("insert-child").And.Not.Contain("remove-child")
+            );
+            Assert.That(
+                response["keptIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "Outro", "Headline", "Intro", "Backdrop", "Headline", "Caption" })
+            );
         });
     }
 
@@ -275,9 +289,14 @@ public sealed class KeepIdsOnRebuildTests
             Assert.That(outro.Objects[0].Id.Value, Is.Not.EqualTo(signOffBefore));
             Assert.That(outro.Objects[0].Name.Value, Is.EqualTo("Sign-off"));
 
-            Assert.That(response["keptIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()), Is.EqualTo(new[] { "Outro" }));
-            Assert.That(response["createdIds"]!.AsArray().Select(item => item!["name"]?.GetValue<string>()),
-                Does.Contain("Opening").And.Contain("Sign-off"));
+            Assert.That(
+                response["keptIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "Outro" })
+            );
+            Assert.That(
+                response["createdIds"]!.AsArray().Select(item => item!["name"]?.GetValue<string>()),
+                Does.Contain("Opening").And.Contain("Sign-off")
+            );
         });
     }
 
@@ -289,14 +308,22 @@ public sealed class KeepIdsOnRebuildTests
         Read(Rebuild(session, scene, Card("Intro", 0, Text("Line", "a"), Text("Line", "b"), Text("Line", "c"))));
         Guid[] lines = [.. scene.Children[0].Objects.Select(obj => obj.Id.Value)];
 
-        JsonObject response = Read(Rebuild(session, scene, Card("Intro", 0, Text("Line", "c2"), Text("Line", "a2"), Text("Line", "b2"))));
+        JsonObject response = Read(
+            Rebuild(session, scene, Card("Intro", 0, Text("Line", "c2"), Text("Line", "a2"), Text("Line", "b2")))
+        );
 
         // The first entry of the document is the first line of the scene, whatever either says.
         Assert.Multiple(() =>
         {
             Assert.That(scene.Children[0].Objects.Select(obj => obj.Id.Value), Is.EqualTo(lines));
-            Assert.That(scene.Children[0].Objects.Cast<TextBlock>().Select(text => text.Text.Value), Is.EqualTo(new[] { "c2", "a2", "b2" }));
-            Assert.That(response["validationStatuses"]!.AsObject().Select(pair => pair.Key), Does.Not.Contain("Warning"));
+            Assert.That(
+                scene.Children[0].Objects.Cast<TextBlock>().Select(text => text.Text.Value),
+                Is.EqualTo(new[] { "c2", "a2", "b2" })
+            );
+            Assert.That(
+                response["validationStatuses"]!.AsObject().Select(pair => pair.Key),
+                Does.Not.Contain("Warning")
+            );
         });
     }
 
@@ -316,7 +343,10 @@ public sealed class KeepIdsOnRebuildTests
             Assert.That(scene.Children[0], Is.SameAs(intro));
             Assert.That(intro.Objects.Single(), Is.TypeOf<TextBlock>());
             Assert.That(intro.Objects[0].Id.Value, Is.Not.EqualTo(rect));
-            Assert.That(response["keptIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()), Is.EqualTo(new[] { "Intro" }));
+            Assert.That(
+                response["keptIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "Intro" })
+            );
         });
     }
 
@@ -341,7 +371,10 @@ public sealed class KeepIdsOnRebuildTests
             Assert.That(intro.Name.Value, Is.EqualTo("Opening"));
             Assert.That(scene.Children[1].Name.Value, Is.EqualTo("Intro"));
             Assert.That(scene.Children[1].Id.Value, Is.Not.EqualTo(intro.Id.Value));
-            Assert.That(response["createdIds"]!.AsArray().Select(item => item!["name"]?.GetValue<string>()), Does.Contain("Intro"));
+            Assert.That(
+                response["createdIds"]!.AsArray().Select(item => item!["name"]?.GetValue<string>()),
+                Does.Contain("Intro")
+            );
         });
     }
 
@@ -352,19 +385,38 @@ public sealed class KeepIdsOnRebuildTests
     {
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
-        Read(Rebuild(session, scene, Card("Intro", 0, [.. Enumerable.Range(0, inScene).Select(index => Text("Line", $"scene {index}"))])));
+        Read(
+            Rebuild(
+                session,
+                scene,
+                Card("Intro", 0, [.. Enumerable.Range(0, inScene).Select(index => Text("Line", $"scene {index}"))])
+            )
+        );
         Guid[] lines = [.. scene.Children[0].Objects.Select(obj => obj.Id.Value)];
 
         // quiet:false asks for the validation, which a response this size would otherwise leave out.
-        JsonObject response = Read(Rebuild(
-            session,
-            scene,
-            [Card("Intro", 0, [.. Enumerable.Range(0, inDocument).Select(index => Text("Line", $"document {index}"))])],
-            quiet: false));
+        JsonObject response = Read(
+            Rebuild(
+                session,
+                scene,
+                [
+                    Card(
+                        "Intro",
+                        0,
+                        [.. Enumerable.Range(0, inDocument).Select(index => Text("Line", $"document {index}"))]
+                    ),
+                ],
+                quiet: false
+            )
+        );
 
-        JsonObject[] warnings = [.. response["validation"]!.AsArray()
-            .Select(item => item!.AsObject())
-            .Where(item => item["status"]!.GetValue<string>() == "Warning")];
+        JsonObject[] warnings =
+        [
+            .. response["validation"]!
+                .AsArray()
+                .Select(item => item!.AsObject())
+                .Where(item => item["status"]!.GetValue<string>() == "Warning"),
+        ];
         Guid[] after = [.. scene.Children[0].Objects.Select(obj => obj.Id.Value)];
         int matched = Math.Min(inScene, inDocument);
         Assert.Multiple(() =>
@@ -390,9 +442,14 @@ public sealed class KeepIdsOnRebuildTests
         Read(Rebuild(session, scene, Card("Intro", 0, Text("Line", "a"))));
         Element intro = scene.Children[0];
 
-        JsonObject response = Read(session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject { ["Elements"] = new JsonArray(Card("Intro", 5, Text("Line", "b"))) },
-            schemaVersion: SchemaVersion.Current));
+        JsonObject response = Read(
+            session
+                .CreateEditTools()
+                .ApplyEdit(
+                    patch: new JsonObject { ["Elements"] = new JsonArray(Card("Intro", 5, Text("Line", "b"))) },
+                    schemaVersion: SchemaVersion.Current
+                )
+        );
 
         Assert.Multiple(() =>
         {
@@ -424,15 +481,23 @@ public sealed class KeepIdsOnRebuildTests
 
     // What a script does: the whole document, with the elements written from its own model and no Ids.
     private static ToolResult<ApplyEditResponse> Rebuild(
-        AgentToolkitTestSession session, Scene scene, params JsonObject[] elements)
-        => Rebuild(session, scene, elements, quiet: null);
+        AgentToolkitTestSession session,
+        Scene scene,
+        params JsonObject[] elements
+    ) => Rebuild(session, scene, elements, quiet: null);
 
     private static ToolResult<ApplyEditResponse> Rebuild(
-        AgentToolkitTestSession session, Scene scene, JsonObject[] elements, bool? quiet)
+        AgentToolkitTestSession session,
+        Scene scene,
+        JsonObject[] elements,
+        bool? quiet
+    )
     {
         JsonObject desired = session.Documents.Read(scene);
         desired["Elements"] = new JsonArray([.. elements]);
-        return session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: quiet);
+        return session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: quiet);
     }
 
     // The response as the client receives it.
@@ -443,47 +508,55 @@ public sealed class KeepIdsOnRebuildTests
         return JsonNode.Parse(json)!["value"]!.AsObject();
     }
 
-    private static Guid[] IdsOf(Scene scene)
-        => [.. scene.Children.SelectMany(element => new[] { element.Id.Value }.Concat(element.Objects.Select(obj => obj.Id.Value)))];
+    private static Guid[] IdsOf(Scene scene) =>
+        [
+            .. scene.Children.SelectMany(element =>
+                new[] { element.Id.Value }.Concat(element.Objects.Select(obj => obj.Id.Value))
+            ),
+        ];
 
     // Two cards, as a script writes them.
     private static JsonObject[] Build(string headline = "Hello") =>
-    [
-        Card("Intro", 0, Rect("Backdrop"), Text("Headline", headline), Text("Caption", "world")),
-        Card("Outro", 3, Text("Headline", "Bye")),
-    ];
+        [
+            Card("Intro", 0, Rect("Backdrop"), Text("Headline", headline), Text("Caption", "world")),
+            Card("Outro", 3, Text("Headline", "Bye")),
+        ];
 
-    private static JsonObject Card(string name, int startSeconds, params JsonObject[] objects) => new()
-    {
-        ["$type"] = s_element,
-        ["Name"] = name,
-        ["Start"] = TimeSpan.FromSeconds(startSeconds).ToString("c"),
-        ["Length"] = TimeSpan.FromSeconds(2).ToString("c"),
-        ["Objects"] = new JsonArray([.. objects]),
-    };
+    private static JsonObject Card(string name, int startSeconds, params JsonObject[] objects) =>
+        new()
+        {
+            ["$type"] = s_element,
+            ["Name"] = name,
+            ["Start"] = TimeSpan.FromSeconds(startSeconds).ToString("c"),
+            ["Length"] = TimeSpan.FromSeconds(2).ToString("c"),
+            ["Objects"] = new JsonArray([.. objects]),
+        };
 
-    private static JsonObject Rect(string name) => new()
-    {
-        ["$type"] = s_rect,
-        ["Name"] = name,
-        ["Width"] = 400,
-        ["Height"] = 100,
-    };
+    private static JsonObject Rect(string name) =>
+        new()
+        {
+            ["$type"] = s_rect,
+            ["Name"] = name,
+            ["Width"] = 400,
+            ["Height"] = 100,
+        };
 
-    private static JsonObject Text(string name, string text) => new()
-    {
-        ["$type"] = s_text,
-        ["Name"] = name,
-        ["Text"] = text,
-    };
+    private static JsonObject Text(string name, string text) =>
+        new()
+        {
+            ["$type"] = s_text,
+            ["Name"] = name,
+            ["Text"] = text,
+        };
 
-    private static JsonObject Translate(string name, float x, float y) => new()
-    {
-        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TranslateTransform)),
-        ["Name"] = name,
-        ["X"] = x,
-        ["Y"] = y,
-    };
+    private static JsonObject Translate(string name, float x, float y) =>
+        new()
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TranslateTransform)),
+            ["Name"] = name,
+            ["X"] = x,
+            ["Y"] = y,
+        };
 
     private static JsonObject WithTransform(JsonObject obj, params JsonObject[] children)
     {

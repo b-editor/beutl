@@ -17,9 +17,7 @@ internal sealed class PaintedPaths : IDisposable
 
     /// <summary>Creates the paths of drawables that paint nothing.</summary>
     public PaintedPaths()
-        : this([])
-    {
-    }
+        : this([]) { }
 
     /// <param name="paths">The paths, which this instance takes over and disposes.</param>
     internal PaintedPaths(List<SKPath> paths)
@@ -87,8 +85,11 @@ internal sealed class PaintedPaths : IDisposable
             if (!MemoryMarshal.AsBytes(leftPoints[..count]).SequenceEqual(MemoryMarshal.AsBytes(rightPoints[..count])))
                 return false;
 
-            if (verb == SKPathVerb.Conic
-                && BitConverter.SingleToInt32Bits(left.ConicWeight()) != BitConverter.SingleToInt32Bits(right.ConicWeight()))
+            if (
+                verb == SKPathVerb.Conic
+                && BitConverter.SingleToInt32Bits(left.ConicWeight())
+                    != BitConverter.SingleToInt32Bits(right.ConicWeight())
+            )
             {
                 return false;
             }

@@ -13,7 +13,18 @@ internal sealed class BrowserAdBlockRules
     internal const int MaximumRequestUrlLength = 8192;
     private static readonly TimeSpan RequestMatchTimeout = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan RuleMatchTimeout = TimeSpan.FromMilliseconds(5);
-    private static readonly string[] ResourceTypes = ["document", "image", "style-sheet", "script", "font", "media", "raw", "svg-document", "popup"];
+    private static readonly string[] ResourceTypes =
+    [
+        "document",
+        "image",
+        "style-sheet",
+        "script",
+        "font",
+        "media",
+        "raw",
+        "svg-document",
+        "popup",
+    ];
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _ruleMatchTimeout;
     private readonly Dictionary<string, List<NetworkRule>> _index = new(StringComparer.Ordinal);
@@ -30,7 +41,11 @@ internal sealed class BrowserAdBlockRules
         _ruleMatchTimeout = ruleMatchTimeout;
     }
 
-    internal static BrowserAdBlockRules Parse(string text, TimeProvider? timeProvider = null, TimeSpan? ruleMatchTimeout = null)
+    internal static BrowserAdBlockRules Parse(
+        string text,
+        TimeProvider? timeProvider = null,
+        TimeSpan? ruleMatchTimeout = null
+    )
     {
         var result = new BrowserAdBlockRules(timeProvider ?? TimeProvider.System, ruleMatchTimeout ?? RuleMatchTimeout);
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -38,11 +53,17 @@ internal sealed class BrowserAdBlockRules
         while (reader.ReadLine() is { } raw)
         {
             string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('!') || line.StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase)
-                || !seen.Add(line)) continue;
+            if (
+                line.Length == 0
+                || line.StartsWith('!')
+                || line.StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase)
+                || !seen.Add(line)
+            )
+                continue;
             if (result.SupportedCount + result.UnsupportedCount >= MaximumRules)
                 throw new InvalidDataException("The filter lists contain too many rules.");
-            if (line.Length > 4096 || !result.TryAdd(line)) result.UnsupportedCount++;
+            if (line.Length > 4096 || !result.TryAdd(line))
+                result.UnsupportedCount++;
         }
         result._cosmeticExceptions = result._cosmetic.Where(r => r.Exception).ToLookup(r => r.Selector);
         return result;
@@ -52,9 +73,12 @@ internal sealed class BrowserAdBlockRules
     {
         int cosmetic = line.IndexOf("#@#", StringComparison.Ordinal);
         bool cosmeticException = cosmetic >= 0;
-        if (!cosmeticException) cosmetic = line.IndexOf("##", StringComparison.Ordinal);
-        if (cosmetic >= 0) return TryAddCosmetic(line, cosmetic, cosmeticException);
-        if (line.Contains('#')) return false;
+        if (!cosmeticException)
+            cosmetic = line.IndexOf("##", StringComparison.Ordinal);
+        if (cosmetic >= 0)
+            return TryAddCosmetic(line, cosmetic, cosmeticException);
+        if (line.Contains('#'))
+            return false;
 
         return TryAddNetwork(line);
     }
@@ -62,21 +86,29 @@ internal sealed class BrowserAdBlockRules
     private bool TryAddCosmetic(string line, int separator, bool exception)
     {
         string selector = line[(separator + (exception ? 3 : 2))..];
-        if (IsUnsupportedSelector(selector)) return false;
-        if (!TryDomains(line[..separator], ',', out string[] include, out string[] exclude)) return false;
+        if (IsUnsupportedSelector(selector))
+            return false;
+        if (!TryDomains(line[..separator], ',', out string[] include, out string[] exclude))
+            return false;
         // Negated cosmetic exceptions require a complement of domain sets, which WebKit
         // cannot represent as a single trigger. Keep the unsupported rule visible in the count.
-        if (exception && exclude.Length != 0) return false;
+        if (exception && exclude.Length != 0)
+            return false;
         _cosmetic.Add(new(selector, include, exclude, exception));
         return true;
     }
 
     // Style-changing, scriptlet and procedural selectors have no content-blocker equivalent.
     private static bool IsUnsupportedSelector(string selector) =>
-        selector.Length == 0 || selector.Contains('{') || selector.Contains('}')
-        || selector.Contains(":-abp-", StringComparison.Ordinal) || selector.Contains(":style(", StringComparison.Ordinal)
-        || selector.Contains(":remove(", StringComparison.Ordinal) || selector.Contains("+js(", StringComparison.Ordinal)
-        || selector.Contains(":has-text(", StringComparison.Ordinal) || selector.Contains(":matches-", StringComparison.Ordinal);
+        selector.Length == 0
+        || selector.Contains('{')
+        || selector.Contains('}')
+        || selector.Contains(":-abp-", StringComparison.Ordinal)
+        || selector.Contains(":style(", StringComparison.Ordinal)
+        || selector.Contains(":remove(", StringComparison.Ordinal)
+        || selector.Contains("+js(", StringComparison.Ordinal)
+        || selector.Contains(":has-text(", StringComparison.Ordinal)
+        || selector.Contains(":matches-", StringComparison.Ordinal);
 
     private bool TryAddNetwork(string line)
     {
@@ -84,7 +116,8 @@ internal sealed class BrowserAdBlockRules
         string pattern = exception ? line[2..] : line;
         var types = new HashSet<string>(StringComparer.Ordinal);
         var excludedTypes = new HashSet<string>(StringComparer.Ordinal);
-        string[] includedDomains = [], excludedDomains = [];
+        string[] includedDomains = [],
+            excludedDomains = [];
         bool? thirdParty = null;
         bool matchCase = false;
         bool childFrame = false;
@@ -95,16 +128,20 @@ internal sealed class BrowserAdBlockRules
             {
                 bool negated = option.StartsWith('~');
                 string name = negated ? option[1..] : option;
-                if (name is "third-party" or "3p") thirdParty = !negated;
-                else if (name == "match-case" && !negated) matchCase = true;
+                if (name is "third-party" or "3p")
+                    thirdParty = !negated;
+                else if (name == "match-case" && !negated)
+                    matchCase = true;
                 else if (name.StartsWith("domain=", StringComparison.Ordinal) && !negated)
                 {
-                    if (!TryDomains(name[7..], '|', out includedDomains, out excludedDomains)) return false;
+                    if (!TryDomains(name[7..], '|', out includedDomains, out excludedDomains))
+                        return false;
                 }
                 else
                 {
                     string? type = MapResourceType(name);
-                    if (type == null || (name == "subdocument" && negated)) return false;
+                    if (type == null || (name == "subdocument" && negated))
+                        return false;
                     (negated ? excludedTypes : types).Add(type);
                     childFrame |= name == "subdocument";
                 }
@@ -112,41 +149,60 @@ internal sealed class BrowserAdBlockRules
             pattern = pattern[..optionStart];
         }
         // A child-frame constraint applies to the whole native trigger, not just document resources.
-        if (childFrame && (types.Count != 1 || excludedTypes.Count != 0)) return false;
-        if (pattern.Length == 0 || pattern.Any(c => c > 127) || (pattern.StartsWith('/') && pattern.EndsWith('/'))) return false;
-        if (types.Count == 0) types.UnionWith(ResourceTypes);
+        if (childFrame && (types.Count != 1 || excludedTypes.Count != 0))
+            return false;
+        if (pattern.Length == 0 || pattern.Any(c => c > 127) || (pattern.StartsWith('/') && pattern.EndsWith('/')))
+            return false;
+        if (types.Count == 0)
+            types.UnionWith(ResourceTypes);
         types.ExceptWith(excludedTypes);
-        if (types.Count == 0) return false;
+        if (types.Count == 0)
+            return false;
 
         string regex = ToRegex(pattern);
-        var rule = new NetworkRule(regex, types.ToArray(), includedDomains, excludedDomains, thirdParty, matchCase, childFrame, exception);
+        var rule = new NetworkRule(
+            regex,
+            types.ToArray(),
+            includedDomains,
+            excludedDomains,
+            thirdParty,
+            matchCase,
+            childFrame,
+            exception
+        );
         _network.Add(rule);
         AddToIndex(rule, pattern);
         return true;
     }
 
-    private static string? MapResourceType(string option) => option switch
-    {
-        "image" => "image",
-        "stylesheet" => "style-sheet",
-        "script" => "script",
-        "font" => "font",
-        "media" => "media",
-        "xmlhttprequest" => "raw",
-        "subdocument" => "document",
-        _ => null
-    };
+    private static string? MapResourceType(string option) =>
+        option switch
+        {
+            "image" => "image",
+            "stylesheet" => "style-sheet",
+            "script" => "script",
+            "font" => "font",
+            "media" => "media",
+            "xmlhttprequest" => "raw",
+            "subdocument" => "document",
+            _ => null,
+        };
 
     // Index on a literal substring; unlike splitting a request into words, this also finds
     // filters embedded in a path or hostname. The remaining regex work is bounded per bucket.
     private void AddToIndex(NetworkRule rule, string pattern)
     {
-        string? key = Regex.Matches(pattern.ToLowerInvariant(), "[a-z0-9%]{5,}")
-            .Select(m => m.Value).MaxBy(s => s.Length)?[..5];
-        if (key == null) _unindexed.Add(rule);
+        string? key = Regex
+            .Matches(pattern.ToLowerInvariant(), "[a-z0-9%]{5,}")
+            .Select(m => m.Value)
+            .MaxBy(s => s.Length)
+            ?[..5];
+        if (key == null)
+            _unindexed.Add(rule);
         else
         {
-            if (!_index.TryGetValue(key, out var bucket)) _index.Add(key, bucket = []);
+            if (!_index.TryGetValue(key, out var bucket))
+                _index.Add(key, bucket = []);
             bucket.Add(rule);
         }
     }
@@ -179,20 +235,29 @@ internal sealed class BrowserAdBlockRules
             result.Append("^https?://([^/?#]*\\.)?");
             pattern = pattern[2..];
         }
-        else if (pattern.StartsWith('|')) { result.Append('^'); pattern = pattern[1..]; }
+        else if (pattern.StartsWith('|'))
+        {
+            result.Append('^');
+            pattern = pattern[1..];
+        }
         bool end = pattern.EndsWith('|');
-        if (end) pattern = pattern[..^1];
+        if (end)
+            pattern = pattern[..^1];
         foreach (char c in pattern)
         {
-            if (c == '*') result.Append(".*");
-            else if (c == '^') result.Append("([^a-zA-Z0-9_%.\\-]|$)");
+            if (c == '*')
+                result.Append(".*");
+            else if (c == '^')
+                result.Append("([^a-zA-Z0-9_%.\\-]|$)");
             else
             {
-                if (".\\+?()[]{}$|".Contains(c)) result.Append('\\');
+                if (".\\+?()[]{}$|".Contains(c))
+                    result.Append('\\');
                 result.Append(c);
             }
         }
-        if (end) result.Append('$');
+        if (end)
+            result.Append('$');
         return result.ToString();
     }
 
@@ -202,7 +267,8 @@ internal sealed class BrowserAdBlockRules
         foreach (CosmeticRule rule in _cosmetic.Where(r => !r.Exception))
         {
             CosmeticRule[] exceptions = _cosmeticExceptions[rule.Selector].ToArray();
-            if (exceptions.Any(r => r.Include.Length == 0)) continue;
+            if (exceptions.Any(r => r.Include.Length == 0))
+                continue;
             string[] exceptionDomains = exceptions.SelectMany(r => r.Include).Distinct().ToArray();
             string[] include = rule.Include;
             string[] exclude = rule.Exclude;
@@ -210,11 +276,18 @@ internal sealed class BrowserAdBlockRules
             {
                 // A child-domain exception cannot be combined with if-domain in WebKit.
                 // Omit only overlapping include domains, preserving unrelated sites.
-                include = include.Where(domain => !exceptionDomains.Any(exception =>
-                    DomainMatches(domain, exception) || DomainMatches(exception, domain))).ToArray();
-                if (include.Length == 0) continue;
+                include = include
+                    .Where(domain =>
+                        !exceptionDomains.Any(exception =>
+                            DomainMatches(domain, exception) || DomainMatches(exception, domain)
+                        )
+                    )
+                    .ToArray();
+                if (include.Length == 0)
+                    continue;
             }
-            else exclude = exclude.Concat(exceptionDomains).Distinct().ToArray();
+            else
+                exclude = exclude.Concat(exceptionDomains).Distinct().ToArray();
             var trigger = CreateTrigger(".*", include, exclude);
             rules.Add(new { trigger, action = new { type = "css-display-none", selector = rule.Selector } });
         }
@@ -225,8 +298,10 @@ internal sealed class BrowserAdBlockRules
                 var trigger = CreateTrigger(pattern, rule.Include, rule.Exclude);
                 trigger["resource-type"] = rule.Types;
                 trigger["url-filter-is-case-sensitive"] = rule.MatchCase;
-                if (rule.ThirdParty is { } thirdParty) trigger["load-type"] = new[] { thirdParty ? "third-party" : "first-party" };
-                if (rule.ChildFrame) trigger["load-context"] = new[] { "child-frame" };
+                if (rule.ThirdParty is { } thirdParty)
+                    trigger["load-type"] = new[] { thirdParty ? "third-party" : "first-party" };
+                if (rule.ChildFrame)
+                    trigger["load-context"] = new[] { "child-frame" };
                 rules.Add(new { trigger, action = new { type = rule.Exception ? "ignore-previous-rules" : "block" } });
             }
         }
@@ -240,11 +315,16 @@ internal sealed class BrowserAdBlockRules
         // WebKit rejects disjunctions. ABP's '^' is either a separator character or
         // end-of-URL; the latter can only match if the rest of the filter is empty.
         yield return pattern.Replace(separator, boundary, StringComparison.Ordinal);
-        for (int index = pattern.IndexOf(separator, StringComparison.Ordinal); index >= 0;
-             index = pattern.IndexOf(separator, index + separator.Length, StringComparison.Ordinal))
+        for (
+            int index = pattern.IndexOf(separator, StringComparison.Ordinal);
+            index >= 0;
+            index = pattern.IndexOf(separator, index + separator.Length, StringComparison.Ordinal)
+        )
         {
-            string remainder = pattern[(index + separator.Length)..].Replace(separator, "", StringComparison.Ordinal)
-                .Replace(".*", "", StringComparison.Ordinal).TrimEnd('$');
+            string remainder = pattern[(index + separator.Length)..]
+                .Replace(separator, "", StringComparison.Ordinal)
+                .Replace(".*", "", StringComparison.Ordinal)
+                .TrimEnd('$');
             if (remainder.Length == 0)
                 yield return pattern[..index].Replace(separator, boundary, StringComparison.Ordinal) + "$";
         }
@@ -254,56 +334,83 @@ internal sealed class BrowserAdBlockRules
     {
         var result = new Dictionary<string, object> { ["url-filter"] = pattern };
         // WebKit's leading '*' matches the domain itself and its subdomains.
-        if (include.Length != 0) result["if-domain"] = include.Select(d => "*" + d).ToArray();
-        if (exclude.Length != 0) result["unless-domain"] = exclude.Select(d => "*" + d).ToArray();
+        if (include.Length != 0)
+            result["if-domain"] = include.Select(d => "*" + d).ToArray();
+        if (exclude.Length != 0)
+            result["unless-domain"] = exclude.Select(d => "*" + d).ToArray();
         return result;
     }
 
-    internal bool ShouldBlock(Uri request, Uri? page, string resourceType, bool isChildFrame = false, bool? isThirdParty = null)
+    internal bool ShouldBlock(
+        Uri request,
+        Uri? page,
+        string resourceType,
+        bool isChildFrame = false,
+        bool? isThirdParty = null
+    )
     {
         // WebView2 invokes this synchronously on the UI thread. Bound candidate collection
         // as well as matching, and allow the request if a complete decision is too expensive.
-        if (request.OriginalString.Length > MaximumRequestUrlLength || !BrowserMediaDownload.IsHttpUri(request)
-            || _unindexed.Count > MaximumCandidateRules) return false;
+        if (
+            request.OriginalString.Length > MaximumRequestUrlLength
+            || !BrowserMediaDownload.IsHttpUri(request)
+            || _unindexed.Count > MaximumCandidateRules
+        )
+            return false;
         long started = _timeProvider.GetTimestamp();
         string url = request.AbsoluteUri;
-        if (url.Length > MaximumRequestUrlLength) return false;
+        if (url.Length > MaximumRequestUrlLength)
+            return false;
         string normalized = url.ToLowerInvariant();
         var candidates = new HashSet<NetworkRule>(ReferenceEqualityComparer.Instance);
         var visitedKeys = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i <= normalized.Length - 5; i++)
         {
-            if (_timeProvider.GetElapsedTime(started) >= RequestMatchTimeout) return false;
+            if (_timeProvider.GetElapsedTime(started) >= RequestMatchTimeout)
+                return false;
             string key = normalized.Substring(i, 5);
-            if (!visitedKeys.Add(key) || !_index.TryGetValue(key, out var bucket)) continue;
+            if (!visitedKeys.Add(key) || !_index.TryGetValue(key, out var bucket))
+                continue;
             // A rule belongs to only one bucket. Count before enumerating, including the
             // unindexed rules that will be appended, so a hostile bucket is never copied.
-            if (bucket.Count > MaximumCandidateRules - candidates.Count - _unindexed.Count) return false;
+            if (bucket.Count > MaximumCandidateRules - candidates.Count - _unindexed.Count)
+                return false;
             candidates.UnionWith(bucket);
         }
         candidates.UnionWith(_unindexed);
 
         // Examine exceptions first. Once they have all been checked, the first blocking
         // match is conclusive; a timeout must never preserve a partial blocking result.
-        if (HasMatch(exceptions: true) != false) return false;
+        if (HasMatch(exceptions: true) != false)
+            return false;
         return HasMatch(exceptions: false) == true;
 
         bool? HasMatch(bool exceptions)
         {
             foreach (NetworkRule rule in candidates)
             {
-                if (_timeProvider.GetElapsedTime(started) >= RequestMatchTimeout) return null;
-                if (rule.Exception != exceptions || !rule.Types.Contains(resourceType) || (rule.ChildFrame && !isChildFrame)
-                    || !MatchesDomains(page?.Host ?? "", rule.Include, rule.Exclude)) continue;
+                if (_timeProvider.GetElapsedTime(started) >= RequestMatchTimeout)
+                    return null;
+                if (
+                    rule.Exception != exceptions
+                    || !rule.Types.Contains(resourceType)
+                    || (rule.ChildFrame && !isChildFrame)
+                    || !MatchesDomains(page?.Host ?? "", rule.Include, rule.Exclude)
+                )
+                    continue;
                 if (rule.ThirdParty is { } thirdParty)
                 {
-                    if (page == null) continue;
+                    if (page == null)
+                        continue;
                     bool? actual = isThirdParty ?? InferThirdParty(request, page);
-                    if (actual == null || thirdParty != actual) continue;
+                    if (actual == null || thirdParty != actual)
+                        continue;
                 }
                 bool? matched = rule.Matches(url, _ruleMatchTimeout);
-                if (matched == null || _timeProvider.GetElapsedTime(started) >= RequestMatchTimeout) return null;
-                if (matched.Value) return true;
+                if (matched == null || _timeProvider.GetElapsedTime(started) >= RequestMatchTimeout)
+                    return null;
+                if (matched.Value)
+                    return true;
             }
             return false;
         }
@@ -311,42 +418,75 @@ internal sealed class BrowserAdBlockRules
 
     private static bool? InferThirdParty(Uri request, Uri page)
     {
-        if (request.IdnHost == page.IdnHost) return false;
-        string[] target = request.IdnHost.Split('.'), origin = page.IdnHost.Split('.');
+        if (request.IdnHost == page.IdnHost)
+            return false;
+        string[] target = request.IdnHost.Split('.'),
+            origin = page.IdnHost.Split('.');
         // When Fetch Metadata is absent, shared suffixes need a public-suffix database.
         // Do not guess: for example sibling hosts on example.co.jp are the same site,
         // while sibling github.io tenants are not. Skip party-constrained rules here.
-        if (target.Length >= 2 && origin.Length >= 2 && target[^1] == origin[^1] && target[^2] == origin[^2]) return null;
+        if (target.Length >= 2 && origin.Length >= 2 && target[^1] == origin[^1] && target[^2] == origin[^2])
+            return null;
         return true;
     }
 
     internal string GetCosmeticScript(Uri page, bool enabled)
     {
-        string[] selectors = enabled ? _cosmetic.Where(r => !r.Exception && MatchesDomains(page.Host, r.Include, r.Exclude)
-            && !_cosmeticExceptions[r.Selector].Any(e => MatchesDomains(page.Host, e.Include, e.Exclude)))
-            .Select(r => r.Selector).Distinct().ToArray() : [];
+        string[] selectors = enabled
+            ? _cosmetic
+                .Where(r =>
+                    !r.Exception
+                    && MatchesDomains(page.Host, r.Include, r.Exclude)
+                    && !_cosmeticExceptions[r.Selector].Any(e => MatchesDomains(page.Host, e.Include, e.Exclude))
+                )
+                .Select(r => r.Selector)
+                .Distinct()
+                .ToArray()
+            : [];
         // JSON encoding keeps downloaded filter text out of executable JavaScript. insertRule
         // rejects invalid/unsupported CSS one selector at a time, without discarding the list.
         return "(()=>{const id='beutl-adblock-style';document.getElementById(id)?.remove();const s=document.createElement('style');s.id=id;(document.head||document.documentElement).append(s);for(const selector of "
-            + JsonSerializer.Serialize(selectors) + "){try{s.sheet.insertRule(selector+'{display:none!important}');}catch{}}})()";
+            + JsonSerializer.Serialize(selectors)
+            + "){try{s.sheet.insertRule(selector+'{display:none!important}');}catch{}}})()";
     }
 
     private static bool MatchesDomains(string host, string[] include, string[] exclude) =>
         (include.Length == 0 || include.Any(d => DomainMatches(host, d))) && !exclude.Any(d => DomainMatches(host, d));
 
-    internal static bool DomainMatches(string host, string domain) => host.Equals(domain, StringComparison.OrdinalIgnoreCase)
+    internal static bool DomainMatches(string host, string domain) =>
+        host.Equals(domain, StringComparison.OrdinalIgnoreCase)
         || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
 
     private sealed record CosmeticRule(string Selector, string[] Include, string[] Exclude, bool Exception);
-    private sealed record NetworkRule(string Pattern, string[] Types, string[] Include, string[] Exclude,
-        bool? ThirdParty, bool MatchCase, bool ChildFrame, bool Exception)
+
+    private sealed record NetworkRule(
+        string Pattern,
+        string[] Types,
+        string[] Include,
+        string[] Exclude,
+        bool? ThirdParty,
+        bool MatchCase,
+        bool ChildFrame,
+        bool Exception
+    )
     {
         private Regex? _regex;
+
         internal bool? Matches(string url, TimeSpan timeout)
         {
-            _regex ??= new Regex(Pattern, RegexOptions.CultureInvariant | (MatchCase ? RegexOptions.None : RegexOptions.IgnoreCase), timeout);
-            try { return _regex.IsMatch(url); }
-            catch (RegexMatchTimeoutException) { return null; }
+            _regex ??= new Regex(
+                Pattern,
+                RegexOptions.CultureInvariant | (MatchCase ? RegexOptions.None : RegexOptions.IgnoreCase),
+                timeout
+            );
+            try
+            {
+                return _regex.IsMatch(url);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return null;
+            }
         }
     }
 }

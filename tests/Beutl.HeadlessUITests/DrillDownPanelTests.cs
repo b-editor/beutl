@@ -21,7 +21,13 @@ public sealed class DrillDownPanelTests
         public Scene()
         {
             Panel = new DrillDownPanel { Children = { List, Page } };
-            Window = new Window { Content = Panel, Width = PanelWidth, Height = 60, Background = Brushes.White };
+            Window = new Window
+            {
+                Content = Panel,
+                Width = PanelWidth,
+                Height = 60,
+                Background = Brushes.White,
+            };
             Window.Show();
             HeadlessTestHelpers.Render(2);
             Clock = new FrameClock(Window);
@@ -43,9 +49,14 @@ public sealed class DrillDownPanelTests
         {
             using WriteableBitmap frame = Window.CaptureRenderedFrame()!;
             int width = 0;
-            while (width < frame.PixelSize.Width && Pixel(width) is { R: > 200, G: < 40, B: < 40 }) width++;
+            while (width < frame.PixelSize.Width && Pixel(width) is { R: > 200, G: < 40, B: < 40 })
+                width++;
             for (int x = width + 1; x < frame.PixelSize.Width; x++)
-                Assert.That(Pixel(x) is { R: < 40, G: < 40, B: > 200 }, Is.True, $"The page is not drawn at {x}, with the list {width} wide.");
+                Assert.That(
+                    Pixel(x) is { R: < 40, G: < 40, B: > 200 },
+                    Is.True,
+                    $"The page is not drawn at {x}, with the list {width} wide."
+                );
             return width;
 
             (int R, int G, int B) Pixel(int x) => HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, 30));
@@ -61,11 +72,14 @@ public sealed class DrillDownPanelTests
     // Renders frames until the push is over: a click lands where things are drawn, and they are drawn on their way until then.
     internal static Task UntilSettled(DrillDownPanel panel)
     {
-        return HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return panel.Children.Count(child => child.IsVisible) == 1;
-        }, message: "The push did not end.");
+        return HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return panel.Children.Count(child => child.IsVisible) == 1;
+            },
+            message: "The push did not end."
+        );
     }
 
     // Both are in view all the way, edge to edge, and no frame jumps.
@@ -90,9 +104,16 @@ public sealed class DrillDownPanelTests
             {
                 Assert.That(widths, open ? Is.Ordered.Descending : Is.Ordered.Ascending);
                 Assert.That(widths[^1], Is.EqualTo(open ? 0 : PanelWidth).Within(1), "The push did not arrive.");
-                Assert.That(widths.Distinct().Count(), Is.GreaterThan(12), $"The push has few steps: {string.Join(' ', widths)}");
-                Assert.That(widths.Zip(widths.Skip(1), (a, b) => Math.Abs(a - b)).Max(), Is.LessThan(PanelWidth / 6),
-                    $"The push jumps: {string.Join(' ', widths)}");
+                Assert.That(
+                    widths.Distinct().Count(),
+                    Is.GreaterThan(12),
+                    $"The push has few steps: {string.Join(' ', widths)}"
+                );
+                Assert.That(
+                    widths.Zip(widths.Skip(1), (a, b) => Math.Abs(a - b)).Max(),
+                    Is.LessThan(PanelWidth / 6),
+                    $"The push jumps: {string.Join(' ', widths)}"
+                );
             });
 
             scene.Clock.Advance(FrameClock.Frame * 3);
@@ -205,8 +226,11 @@ public sealed class DrillDownPanelTests
             scene.Clock.NextFrame();
             Assert.That((scene.List.IsVisible, scene.Page.IsVisible), Is.EqualTo((false, true)), "after a resize");
             using WriteableBitmap frame = scene.Window.CaptureRenderedFrame()!;
-            Assert.That(HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(1, 30)).R, Is.LessThan(40),
-                "The page is still on its way.");
+            Assert.That(
+                HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(1, 30)).R,
+                Is.LessThan(40),
+                "The page is still on its way."
+            );
         }
 
         using (var scene = new Scene())
@@ -215,7 +239,11 @@ public sealed class DrillDownPanelTests
             scene.Clock.Advance(FrameClock.Frame * 4);
             scene.Window.Content = null;
             scene.Clock.NextFrame();
-            Assert.That((scene.List.IsVisible, scene.Page.IsVisible), Is.EqualTo((false, true)), "after it left the window");
+            Assert.That(
+                (scene.List.IsVisible, scene.Page.IsVisible),
+                Is.EqualTo((false, true)),
+                "after it left the window"
+            );
 
             scene.Window.Content = scene.Panel;
             scene.Clock.Advance(FrameClock.Frame * 2);
@@ -229,7 +257,12 @@ public sealed class DrillDownPanelTests
         var list = new Border();
         var page = new Border();
         var panel = new DrillDownPanel { IsPageOpen = true, Children = { list, page } };
-        var window = new Window { Content = panel, Width = PanelWidth, Height = 60 };
+        var window = new Window
+        {
+            Content = panel,
+            Width = PanelWidth,
+            Height = 60,
+        };
         try
         {
             window.Show();

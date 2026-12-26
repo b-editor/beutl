@@ -9,7 +9,6 @@ public sealed class ProductionResourceLifetimeTests
 {
     private static readonly Rect s_bounds = new(0, 0, 16, 16);
 
-
     [Test]
     public void FanOut_RetainsProducerThroughEveryConsumerThenReusesItsSlot()
     {
@@ -28,15 +27,19 @@ public sealed class ProductionResourceLifetimeTests
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private sealed class FanOutOpaqueNode : RenderNode
     {
@@ -47,14 +50,12 @@ public sealed class ProductionResourceLifetimeTests
             RenderFragmentHandle source = context.OpaqueSource(CreateSourceDescription(() => ExecutionCount++));
             RenderFragmentHandle left = context.OpaqueMap(source, CreateMapDescription(() => ExecutionCount++));
             RenderFragmentHandle right = context.OpaqueMap(source, CreateMapDescription(() => ExecutionCount++));
-            context.Publish(context.OpaqueCombine(
-                [left, right],
-                CreateCombineDescription(() => ExecutionCount++)));
+            context.Publish(context.OpaqueCombine([left, right], CreateCombineDescription(() => ExecutionCount++)));
         }
     }
 
-    private static OpaqueRenderDescription CreateSourceDescription(Action? onExecute = null)
-        => OpaqueRenderDescription.CreateRequestLocal(
+    private static OpaqueRenderDescription CreateSourceDescription(Action? onExecute = null) =>
+        OpaqueRenderDescription.CreateRequestLocal(
             session =>
             {
                 onExecute?.Invoke();
@@ -65,10 +66,11 @@ public sealed class ProductionResourceLifetimeTests
             OpaqueRenderBoundsContract.Source(s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
 
-    private static OpaqueRenderDescription CreateMapDescription(Action? onExecute = null)
-        => OpaqueRenderDescription.CreateRequestLocal(
+    private static OpaqueRenderDescription CreateMapDescription(Action? onExecute = null) =>
+        OpaqueRenderDescription.CreateRequestLocal(
             session =>
             {
                 onExecute?.Invoke();
@@ -79,10 +81,11 @@ public sealed class ProductionResourceLifetimeTests
             OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
             RenderHitTestContract.AnyInput,
             RenderValueCardinality.Single,
-            RenderScaleContract.PreserveInputSupply);
+            RenderScaleContract.PreserveInputSupply
+        );
 
-    private static OpaqueRenderDescription CreateCombineDescription(Action? onExecute = null)
-        => OpaqueRenderDescription.CreateRequestLocal(
+    private static OpaqueRenderDescription CreateCombineDescription(Action? onExecute = null) =>
+        OpaqueRenderDescription.CreateRequestLocal(
             session =>
             {
                 onExecute?.Invoke();
@@ -94,9 +97,11 @@ public sealed class ProductionResourceLifetimeTests
                 });
                 session.Publish(output);
             },
-            OpaqueRenderBoundsContract.FullInputs(
-                static inputs => inputs.Aggregate(Rect.Empty, static (result, input) => result.Union(input))),
+            OpaqueRenderBoundsContract.FullInputs(static inputs =>
+                inputs.Aggregate(Rect.Empty, static (result, input) => result.Union(input))
+            ),
             RenderHitTestContract.AnyInput,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
 }

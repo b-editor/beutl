@@ -12,8 +12,15 @@ internal sealed partial class SilenceSplitService
 {
     // Called on the document's owning thread. Preparation owns a detached scene; only publication
     // touches the open document and its history. A pending edit never holds a transaction across await.
-    public async Task<bool> ApplyAsync(Scene scene, Element element, IReadOnlyList<TimeRange> ranges,
-        SilenceSplitMode mode, bool includeLinked, CancellationToken cancellationToken = default, IProgress<int>? progress = null)
+    public async Task<bool> ApplyAsync(
+        Scene scene,
+        Element element,
+        IReadOnlyList<TimeRange> ranges,
+        SilenceSplitMode mode,
+        bool includeLinked,
+        CancellationToken cancellationToken = default,
+        IProgress<int>? progress = null
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!TryResolveTargets(scene, element, ranges, includeLinked, out _, out _, out _))
@@ -25,7 +32,14 @@ internal sealed partial class SilenceSplitService
         scene.Edited += OnEdited;
         try
         {
-            PreparedSplit? prepared = await PrepareAsync(scene, [new(element, ranges)], mode, includeLinked, cancellationToken, progress);
+            PreparedSplit? prepared = await PrepareAsync(
+                scene,
+                [new(element, ranges)],
+                mode,
+                includeLinked,
+                cancellationToken,
+                progress
+            );
             if (prepared == null)
             {
                 progress?.Report(100);
@@ -37,36 +51,69 @@ internal sealed partial class SilenceSplitService
             progress?.Report(100);
             // Playback may have resumed while preparation yielded the UI. Relinquish its readers
             // again immediately before publishing, then recheck edits made during that pause.
-            if (player != null) await player.Pause();
+            if (player != null)
+                await player.Pause();
             cancellationToken.ThrowIfCancellationRequested();
             history.FlushPendingMutations();
-            if (changed || history.ChangeVersion != changeVersion || !prepared.MatchesSceneSettings(scene)) return false;
+            if (changed || history.ChangeVersion != changeVersion || !prepared.MatchesSceneSettings(scene))
+                return false;
 
-            history.ExecuteInTransaction(() => prepared.Publish(scene), CommandNames.AutoSplitBySilence, cancellationToken: cancellationToken);
+            history.ExecuteInTransaction(
+                () => prepared.Publish(scene),
+                CommandNames.AutoSplitBySilence,
+                cancellationToken: cancellationToken
+            );
             return true;
         }
-        finally { scene.Edited -= OnEdited; }
+        finally
+        {
+            scene.Edited -= OnEdited;
+        }
     }
 
-    internal async Task<PreparedSplit?> PrepareAsync(Scene scene, IReadOnlyList<SilenceSplitRequest> requests,
-        SilenceSplitMode mode, bool includeLinked, CancellationToken cancellationToken, IProgress<int>? progress = null)
+    internal async Task<PreparedSplit?> PrepareAsync(
+        Scene scene,
+        IReadOnlyList<SilenceSplitRequest> requests,
+        SilenceSplitMode mode,
+        bool includeLinked,
+        CancellationToken cancellationToken,
+        IProgress<int>? progress = null
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var originals = new HashSet<Element>();
         var targets = new List<SilenceSplitRequest>(requests.Count);
         foreach (SilenceSplitRequest request in requests)
         {
-            if (!TryResolveTargets(scene, request.Element, request.Ranges, includeLinked, out _, out _, out Element[] members)) continue;
+            if (
+                !TryResolveTargets(
+                    scene,
+                    request.Element,
+                    request.Ranges,
+                    includeLinked,
+                    out _,
+                    out _,
+                    out Element[] members
+                )
+            )
+                continue;
             targets.Add(request);
             originals.UnionWith(members);
         }
-        if (targets.Count == 0) return null;
+        if (targets.Count == 0)
+            return null;
 
         // Scene references, portals, extension callbacks and the speed expressions a cut reads can depend on live
         // objects outside the clip. They retain the existing Razor path, without limiting which clips can be edited.
-        if (!originals.All(e => e.GetType() == typeof(Element)
-            && e.Objects.All(o => (o.GetType() == typeof(SourceSound) || o.GetType() == typeof(SourceVideo))
-                && o is not ITimeMappedSource { Speed.HasExpression: true })))
+        if (
+            !originals.All(e =>
+                e.GetType() == typeof(Element)
+                && e.Objects.All(o =>
+                    (o.GetType() == typeof(SourceSound) || o.GetType() == typeof(SourceVideo))
+                    && o is not ITimeMappedSource { Speed.HasExpression: true }
+                )
+            )
+        )
         {
             return null;
         }
@@ -95,11 +142,17 @@ internal sealed partial class SilenceSplitService
             var copy = new Element();
             if (originals.Contains(original))
             {
-                CoreSerializer.PopulateFromJsonObject(copy, CoreSerializer.SerializeToJsonObject(original, new CoreSerializerOptions
-                {
-                    Mode = CoreSerializationMode.EmbedReferencedObjects,
-                    EmbedsCopy = true
-                }));
+                CoreSerializer.PopulateFromJsonObject(
+                    copy,
+                    CoreSerializer.SerializeToJsonObject(
+                        original,
+                        new CoreSerializerOptions
+                        {
+                            Mode = CoreSerializationMode.EmbedReferencedObjects,
+                            EmbedsCopy = true,
+                        }
+                    )
+                );
             }
             else
             {
@@ -115,46 +168,73 @@ internal sealed partial class SilenceSplitService
         snapshot.Children.AddRange(copies.Values);
         snapshot.Groups.AddRange(scene.Groups);
         var requestsByCopy = targets.ToDictionary(request => copies[request.Element]);
-        SilenceSplitRequest[] copiedRequests = targets.Select(request =>
-            new SilenceSplitRequest(copies[request.Element], request.Ranges.ToArray())).ToArray();
+        SilenceSplitRequest[] copiedRequests = targets
+            .Select(request => new SilenceSplitRequest(copies[request.Element], request.Ranges.ToArray()))
+            .ToArray();
 
         progress?.Report(0);
-        return await Task.Run(() =>
-        {
-            var applied = ApplyBatch(snapshot, copiedRequests, mode, includeLinked, cancellationToken, progress);
-            HashSet<Element> initial = copies.Values.ToHashSet();
-            Element[] pending = snapshot.Children.Where(e => !initial.Contains(e)).ToArray();
-            // Detach in one notification, avoiding a removal scan for each generated clip.
-            snapshot.Children.RemoveRange(snapshot.Children.Count - pending.Length, pending.Length);
-            return new PreparedSplit(snapshot, copies, originals, pending, applied.Select(request => requestsByCopy[request.Element]).ToArray());
-        }, cancellationToken).ConfigureAwait(false);
+        return await Task.Run(
+                () =>
+                {
+                    var applied = ApplyBatch(
+                        snapshot,
+                        copiedRequests,
+                        mode,
+                        includeLinked,
+                        cancellationToken,
+                        progress
+                    );
+                    HashSet<Element> initial = copies.Values.ToHashSet();
+                    Element[] pending = snapshot.Children.Where(e => !initial.Contains(e)).ToArray();
+                    // Detach in one notification, avoiding a removal scan for each generated clip.
+                    snapshot.Children.RemoveRange(snapshot.Children.Count - pending.Length, pending.Length);
+                    return new PreparedSplit(
+                        snapshot,
+                        copies,
+                        originals,
+                        pending,
+                        applied.Select(request => requestsByCopy[request.Element]).ToArray()
+                    );
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
-    internal sealed class PreparedSplit(Scene snapshot, Dictionary<Element, Element> copies,
-        HashSet<Element> originals, Element[] pending, SilenceSplitRequest[] applied)
+    internal sealed class PreparedSplit(
+        Scene snapshot,
+        Dictionary<Element, Element> copies,
+        HashSet<Element> originals,
+        Element[] pending,
+        SilenceSplitRequest[] applied
+    )
     {
         private readonly HashSet<Element> _retained = snapshot.Children.ToHashSet();
         public IReadOnlyList<SilenceSplitRequest> Applied { get; } = applied;
 
-        public bool MatchesSceneSettings(Scene scene)
-            => snapshot.FrameRate.Value == scene.GetFrameRate()
-               && snapshot.SampleRate.Value == scene.GetSampleRate()
-               && snapshot.ChannelLayout.Value == scene.GetSpeakerLayout();
+        public bool MatchesSceneSettings(Scene scene) =>
+            snapshot.FrameRate.Value == scene.GetFrameRate()
+            && snapshot.SampleRate.Value == scene.GetSampleRate()
+            && snapshot.ChannelLayout.Value == scene.GetSpeakerLayout();
 
         // The caller has revalidated the scene and owns the transaction on its document thread.
         public void Publish(Scene scene)
         {
             foreach (Element original in originals)
             {
-                if (!_retained.Contains(copies[original])) scene.RemoveChild(original);
+                if (!_retained.Contains(copies[original]))
+                    scene.RemoveChild(original);
             }
             foreach ((Element original, Element copy) in copies)
             {
-                if (!_retained.Contains(copy)) continue;
+                if (!_retained.Contains(copy))
+                    continue;
                 original.Start.Value = copy.Start.Value;
-                if (!originals.Contains(original)) continue;
+                if (!originals.Contains(original))
+                    continue;
                 original.Length.Value = copy.Length.Value;
-                if (copy.ExitTransition.Value == null) original.ExitTransition.Value = null;
+                if (copy.ExitTransition.Value == null)
+                    original.ExitTransition.Value = null;
             }
             scene.Groups.Replace(snapshot.Groups);
             scene.Children.AddRange(pending);

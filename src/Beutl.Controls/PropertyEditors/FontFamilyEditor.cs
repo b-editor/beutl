@@ -13,19 +13,22 @@ namespace Beutl.Controls.PropertyEditors;
 
 public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Media.FontFamily?>
 {
-    private FontManager? Fonts => (DataContext as IServiceProvider)?.GetService(typeof(FontManager)) as FontManager
+    private FontManager? Fonts =>
+        (DataContext as IServiceProvider)?.GetService(typeof(FontManager)) as FontManager
         ?? ControlFonts.GetFonts(this);
 
     private DropDownButton? _button;
     private SearchablePickerFlyout? _flyout;
+
     // The font before the first one the open picker previewed, which can be another than when it opened, as the value
     // follows the playhead until then. Null also stands for no font.
     private Media.FontFamily? _previewStart;
     private bool _hasPreviewed;
 
-    public static readonly StyledProperty<Media.FontFamily> ValueProperty =
-        AvaloniaProperty.Register<FontFamilyEditor, Media.FontFamily>(
-            nameof(Value), Media.FontFamily.Default, defaultBindingMode: BindingMode.TwoWay);
+    public static readonly StyledProperty<Media.FontFamily> ValueProperty = AvaloniaProperty.Register<
+        FontFamilyEditor,
+        Media.FontFamily
+    >(nameof(Value), Media.FontFamily.Default, defaultBindingMode: BindingMode.TwoWay);
 
     public Media.FontFamily Value
     {
@@ -74,11 +77,13 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
             var value = item?.UserData as Media.FontFamily;
             if (value != prevValue && value != null)
             {
-                if (!_hasPreviewed) _previewStart = Value;
+                if (!_hasPreviewed)
+                    _previewStart = Value;
                 _hasPreviewed = true;
                 Value = value;
-                RaiseEvent(new PropertyEditorValueChangedEventArgs<Media.FontFamily>(
-                    value, prevValue, ValueChangedEvent));
+                RaiseEvent(
+                    new PropertyEditorValueChangedEventArgs<Media.FontFamily>(value, prevValue, ValueChangedEvent)
+                );
                 prevValue = Value;
             }
         });
@@ -91,7 +96,8 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
         var tcs = new TaskCompletionSource<Media.FontFamily?>();
         dialog.Dismissed += (_, _) => tcs.SetResult(null);
         // A search that matches nothing leaves no selection; keep the font being previewed.
-        dialog.Confirmed += (_, _) => tcs.SetResult(viewModel.SelectedItem.Value?.UserData as Media.FontFamily ?? prevValue);
+        dialog.Confirmed += (_, _) =>
+            tcs.SetResult(viewModel.SelectedItem.Value?.UserData as Media.FontFamily ?? prevValue);
 
         return tcs.Task;
     }
@@ -103,7 +109,7 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
         {
             PresenterThemeKey = "FontFamilyPickerFlyoutPresenter",
             NoResultsText = Strings.FontFamilyPicker_NoResults,
-            PreparePresenter = presenter => ControlFonts.SetFonts(presenter, viewModel.Fonts)
+            PreparePresenter = presenter => ControlFonts.SetFonts(presenter, viewModel.Fonts),
         };
     }
 
@@ -124,18 +130,21 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
             if (newValue == null)
             {
                 // A picker that has previewed nothing leaves nothing to take back, and other elements keep their fonts.
-                if (!_hasPreviewed) return;
+                if (!_hasPreviewed)
+                    return;
 
                 var value = Value;
                 Value = oldValue;
-                RaiseEvent(new PropertyEditorValueChangedEventArgs<Media.FontFamily>(
-                    oldValue, value, ValueConfirmedEvent));
+                RaiseEvent(
+                    new PropertyEditorValueChangedEventArgs<Media.FontFamily>(oldValue, value, ValueConfirmedEvent)
+                );
             }
             else
             {
                 Value = newValue;
-                RaiseEvent(new PropertyEditorValueChangedEventArgs<Media.FontFamily>(
-                    Value, oldValue, ValueConfirmedEvent));
+                RaiseEvent(
+                    new PropertyEditorValueChangedEventArgs<Media.FontFamily>(Value, oldValue, ValueConfirmedEvent)
+                );
             }
         }
         finally
@@ -147,7 +156,11 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ValueProperty || change.Property == ControlFonts.FontsProperty || change.Property == DataContextProperty)
+        if (
+            change.Property == ValueProperty
+            || change.Property == ControlFonts.FontsProperty
+            || change.Property == DataContextProperty
+        )
         {
             if (_button != null)
             {

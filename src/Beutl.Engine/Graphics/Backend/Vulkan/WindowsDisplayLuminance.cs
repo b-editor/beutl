@@ -99,7 +99,9 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
     // first. In SDR mode DXGI does not tell whether Windows manages colors into the primaries or clips them to sRGB, so
     // the display configuration is asked.
     private static (PresentLuminance Luminance, PreviewGamutMapping Gamut, HdrDisplayReport? Report) Read(
-        DxgiOutputDesc1 desc, float peakLuminanceOverride)
+        DxgiOutputDesc1 desc,
+        float peakLuminanceOverride
+    )
     {
         ReadOnlySpan<char> deviceName = TrimNull(new ReadOnlySpan<char>(desc.DeviceName, 32));
         float* xy = desc.Primaries;
@@ -108,8 +110,11 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
             return (PresentLuminance.Sdr, GamutInSdrMode(GetColorMode(deviceName), primaries), null);
 
         var report = new HdrDisplayReport(GetSdrWhiteLevelNits(deviceName), desc.MaxLuminance);
-        return (PresentLuminance.ForScRgbHdr(report, peakLuminanceOverride),
-            PreviewGamutMapping.For(primaries, withinSrgb: false), report);
+        return (
+            PresentLuminance.ForScRgbHdr(report, peakLuminanceOverride),
+            PreviewGamutMapping.For(primaries, withinSrgb: false),
+            report
+        );
     }
 
     // In SDR mode Windows clips colors to sRGB, unless auto color management has the display in WCG mode, where Windows
@@ -121,7 +126,7 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
         {
             DisplayConfigAdvancedColorMode.Sdr => PreviewGamutMapping.Srgb,
             DisplayConfigAdvancedColorMode.Wcg => PreviewGamutMapping.For(primaries, withinSrgb: false),
-            _ => PreviewGamutMapping.None
+            _ => PreviewGamutMapping.None,
         };
     }
 
@@ -181,8 +186,11 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
         var white = new DisplayConfigSdrWhiteLevel
         {
             Header = new DisplayConfigDeviceInfoHeader(
-                DisplayConfigDeviceInfoGetSdrWhiteLevel, sizeof(DisplayConfigSdrWhiteLevel),
-                path.TargetAdapterId, path.TargetId)
+                DisplayConfigDeviceInfoGetSdrWhiteLevel,
+                sizeof(DisplayConfigSdrWhiteLevel),
+                path.TargetAdapterId,
+                path.TargetId
+            ),
         };
         // SDRWhiteLevel counts in thousandths of 80 nit.
         return DisplayConfigGetDeviceInfo(&white.Header) == 0
@@ -200,8 +208,11 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
         var info2 = new DisplayConfigGetAdvancedColorInfo2
         {
             Header = new DisplayConfigDeviceInfoHeader(
-                DisplayConfigDeviceInfoGetAdvancedColorInfo2, sizeof(DisplayConfigGetAdvancedColorInfo2),
-                path.TargetAdapterId, path.TargetId)
+                DisplayConfigDeviceInfoGetAdvancedColorInfo2,
+                sizeof(DisplayConfigGetAdvancedColorInfo2),
+                path.TargetAdapterId,
+                path.TargetId
+            ),
         };
         if (DisplayConfigGetDeviceInfo(&info2.Header) == 0)
             return info2.ActiveColorMode;
@@ -209,8 +220,11 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
         var info = new DisplayConfigGetAdvancedColorInfo
         {
             Header = new DisplayConfigDeviceInfoHeader(
-                DisplayConfigDeviceInfoGetAdvancedColorInfo, sizeof(DisplayConfigGetAdvancedColorInfo),
-                path.TargetAdapterId, path.TargetId)
+                DisplayConfigDeviceInfoGetAdvancedColorInfo,
+                sizeof(DisplayConfigGetAdvancedColorInfo),
+                path.TargetAdapterId,
+                path.TargetId
+            ),
         };
         return DisplayConfigGetDeviceInfo(&info.Header) == 0 ? info.ColorMode : null;
     }
@@ -220,7 +234,8 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
     {
         path = default;
         DisplayConfigPathInfo[] paths;
-        uint pathCount, modeCount;
+        uint pathCount,
+            modeCount;
         int result;
         do
         {
@@ -247,11 +262,16 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
             var source = new DisplayConfigSourceDeviceName
             {
                 Header = new DisplayConfigDeviceInfoHeader(
-                    DisplayConfigDeviceInfoGetSourceName, sizeof(DisplayConfigSourceDeviceName),
-                    paths[i].SourceAdapterId, paths[i].SourceId)
+                    DisplayConfigDeviceInfoGetSourceName,
+                    sizeof(DisplayConfigSourceDeviceName),
+                    paths[i].SourceAdapterId,
+                    paths[i].SourceId
+                ),
             };
-            if (DisplayConfigGetDeviceInfo(&source.Header) == 0
-                && TrimNull(new ReadOnlySpan<char>(source.ViewGdiDeviceName, 32)).SequenceEqual(deviceName))
+            if (
+                DisplayConfigGetDeviceInfo(&source.Header) == 0
+                && TrimNull(new ReadOnlySpan<char>(source.ViewGdiDeviceName, 32)).SequenceEqual(deviceName)
+            )
             {
                 path = paths[i];
                 return true;
@@ -281,7 +301,10 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
     private static int EnumAdapters1(nint factory, uint index, nint* adapter)
     {
         return ((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)Method(factory, FactoryEnumAdapters1))(
-            factory, index, adapter);
+            factory,
+            index,
+            adapter
+        );
     }
 
     private static bool IsCurrent(nint factory)
@@ -292,13 +315,18 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
     private static int EnumOutputs(nint adapter, uint index, nint* output)
     {
         return ((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)Method(adapter, AdapterEnumOutputs))(
-            adapter, index, output);
+            adapter,
+            index,
+            output
+        );
     }
 
     private static int GetDesc1(nint output6, DxgiOutputDesc1* desc)
     {
         return ((delegate* unmanaged[Stdcall]<nint, DxgiOutputDesc1*, int>)Method(output6, Output6GetDesc1))(
-            output6, desc);
+            output6,
+            desc
+        );
     }
 
     [LibraryImport("dxgi.dll")]
@@ -312,8 +340,13 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
 
     [LibraryImport("user32.dll")]
     private static partial int QueryDisplayConfig(
-        uint flags, uint* pathCount, DisplayConfigPathInfo* paths, uint* modeCount, DisplayConfigModeInfo* modes,
-        void* currentTopologyId);
+        uint flags,
+        uint* pathCount,
+        DisplayConfigPathInfo* paths,
+        uint* modeCount,
+        DisplayConfigModeInfo* modes,
+        void* currentTopologyId
+    );
 
     [LibraryImport("user32.dll")]
     private static partial int DisplayConfigGetDeviceInfo(DisplayConfigDeviceInfoHeader* request);
@@ -332,6 +365,7 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
         public nint Monitor;
         public uint BitsPerColor;
         public int ColorSpace;
+
         // Red, green, blue and white, x then y.
         public fixed float Primaries[8];
         public float MinLuminance;
@@ -409,6 +443,7 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
     internal struct DisplayConfigGetAdvancedColorInfo
     {
         public DisplayConfigDeviceInfoHeader Header;
+
         // advancedColorSupported, advancedColorEnabled, wideColorEnforced and advancedColorForceDisabled, from bit 0.
         public uint Value;
         public int ColorEncoding;
@@ -427,6 +462,7 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
     internal struct DisplayConfigGetAdvancedColorInfo2
     {
         public DisplayConfigDeviceInfoHeader Header;
+
         // What the display supports and the user enabled, which the active mode already settles.
         public uint Value;
         public int ColorEncoding;
@@ -439,6 +475,6 @@ internal sealed unsafe partial class WindowsDisplayLuminance(nint hwnd) : IDispo
     {
         Sdr,
         Wcg,
-        Hdr
+        Hdr,
     }
 }

@@ -26,7 +26,8 @@ public abstract class ImageOverlayScopeBase : HdrScopeControlBase
         BtlBitmap sourceBitmap,
         int targetWidth,
         int targetHeight,
-        WriteableBitmap? existingBitmap)
+        WriteableBitmap? existingBitmap
+    )
     {
         // Render at the source's native resolution; Render scales it down keeping the aspect ratio.
         return RenderImage(sourceBitmap, existingBitmap);
@@ -54,10 +55,11 @@ public abstract class ImageOverlayScopeBase : HdrScopeControlBase
                 {
                     var scaledSize = sourceSize * scale;
                     var destRect = new Rect(bounds.Size).CenterRect(new Rect(scaledSize));
-                    using (context.PushRenderOptions(new RenderOptions
-                    {
-                        BitmapInterpolationMode = BitmapInterpolationMode.HighQuality
-                    }))
+                    using (
+                        context.PushRenderOptions(
+                            new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality }
+                        )
+                    )
                     {
                         context.DrawImage(bitmap, destRect);
                     }

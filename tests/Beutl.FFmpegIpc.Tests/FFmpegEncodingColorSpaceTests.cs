@@ -31,7 +31,9 @@ public sealed class FFmpegEncodingColorSpaceTests
         controller.VideoSettings.Options.Value.Add(new AdditionalOption("crf", "1"));
 
         BitmapColorSpace bt709 = BitmapColorSpaceMapping.BuildTargetColorSpace(
-            BitmapColorTransfer.Bt709, BitmapColorPrimaries.Bt709);
+            BitmapColorTransfer.Bt709,
+            BitmapColorPrimaries.Bt709
+        );
         using var frames = new GrayFrameProvider(117, bt709);
         int expected;
         using (Bitmap source = frames.CreateFrame())
@@ -49,17 +51,28 @@ public sealed class FFmpegEncodingColorSpaceTests
 
         try
         {
-            using MediaReader? reader = new FFmpegDecoderInfo(new FFmpegDecodingSettings())
-                .Open(outputPath, new MediaOptions(MediaMode.Video));
+            using MediaReader? reader = new FFmpegDecoderInfo(new FFmpegDecodingSettings()).Open(
+                outputPath,
+                new MediaOptions(MediaMode.Video)
+            );
             Assert.That(reader, Is.Not.Null);
             Assert.That(reader!.ReadVideo(0, out Ref<Bitmap>? frame), Is.True);
             using (frame)
-            using (Bitmap srgb = frame!.Value.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb))
+            using (
+                Bitmap srgb = frame!.Value.Convert(
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Unpremul,
+                    BitmapColorSpace.Srgb
+                )
+            )
             {
                 Bgra8888 pixel = srgb.GetRow<Bgra8888>(24)[32];
                 // Two for the YUV round trip, as #4287's conversion can read up to 2 low.
-                Assert.That(new int[] { pixel.R, pixel.G, pixel.B }, Is.All.EqualTo(expected).Within(2),
-                    $"sRGB {expected} read back as {pixel.G}");
+                Assert.That(
+                    new int[] { pixel.R, pixel.G, pixel.B },
+                    Is.All.EqualTo(expected).Within(2),
+                    $"sRGB {expected} read back as {pixel.G}"
+                );
             }
         }
         finally
@@ -94,9 +107,7 @@ public sealed class FFmpegEncodingColorSpaceTests
             return ValueTask.FromResult<Bitmap?>(CreateFrame());
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
     private sealed class SilentSampleProvider : ISampleProvider
@@ -109,8 +120,6 @@ public sealed class FFmpegEncodingColorSpaceTests
 
         public ValueTask<AudioBuffer?> ReadNextSamples(int length) => ValueTask.FromResult<AudioBuffer?>(null);
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

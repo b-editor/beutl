@@ -13,7 +13,8 @@ public class GraphEditorDragDropBehavior : Behavior<GraphEditorView>
     protected override void OnAttached()
     {
         base.OnAttached();
-        if (AssociatedObject == null) return;
+        if (AssociatedObject == null)
+            return;
         DragDrop.SetAllowDrop(AssociatedObject.graphPanel, true);
         AssociatedObject.AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AssociatedObject.AddHandler(DragDrop.DropEvent, OnDrop);
@@ -22,7 +23,8 @@ public class GraphEditorDragDropBehavior : Behavior<GraphEditorView>
     protected override void OnDetaching()
     {
         base.OnDetaching();
-        if (AssociatedObject == null) return;
+        if (AssociatedObject == null)
+            return;
         DragDrop.SetAllowDrop(AssociatedObject.graphPanel, false);
         AssociatedObject.RemoveHandler(DragDrop.DragOverEvent, OnDragOver);
         AssociatedObject.RemoveHandler(DragDrop.DropEvent, OnDrop);
@@ -33,8 +35,13 @@ public class GraphEditorDragDropBehavior : Behavior<GraphEditorView>
         if (AssociatedObject?.DataContext is not GraphEditorViewModel { Options.Value.Scale: var scale } viewModel)
             return;
 
-        if (!KeyFrameClipboardCommands.TryCreateDroppedEasing(
-                e.DataTransfer, viewModel.EditorContext.GetService<LibraryService>(), out Easing? easing))
+        if (
+            !KeyFrameClipboardCommands.TryCreateDroppedEasing(
+                e.DataTransfer,
+                viewModel.EditorContext.GetService<LibraryService>(),
+                out Easing? easing
+            )
+        )
             return;
 
         MediaTime time = e.GetPosition(AssociatedObject.graphPanel).X.PixelToTime(scale);

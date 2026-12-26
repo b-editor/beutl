@@ -71,8 +71,14 @@ public sealed class SettingsSyncEngineTests
         Assert.Multiple(() =>
         {
             Assert.That(first.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(1234));
-            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", first.EnvironmentId)!.GetValue<double>(), Is.EqualTo(1234));
-            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", second.EnvironmentId)!.GetValue<double>(), Is.EqualTo(555));
+            Assert.That(
+                CloudOwnValue("Editor.FrameCacheMaxSize", first.EnvironmentId)!.GetValue<double>(),
+                Is.EqualTo(1234)
+            );
+            Assert.That(
+                CloudOwnValue("Editor.FrameCacheMaxSize", second.EnvironmentId)!.GetValue<double>(),
+                Is.EqualTo(555)
+            );
             Assert.That(CloudSlots("Editor.FrameCacheMaxSize").ContainsKey("default"), Is.False);
             Assert.That(second.SharedValues(), Is.EqualTo(first.SharedValues()));
             Assert.That(first.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
@@ -124,7 +130,8 @@ public sealed class SettingsSyncEngineTests
             {
                 conflicts++;
                 _server.Update(account, Settings, content =>
-                    content["values"]!["Terminal.FontSize"] = new JsonObject { ["default"] = 20 + conflicts });
+                    content["values"]!["Terminal.FontSize"] = new JsonObject { ["default"] = 20 + conflicts }
+                );
             }
 
             return Task.CompletedTask;
@@ -239,8 +246,10 @@ public sealed class SettingsSyncEngineTests
         await second.Service.RemoveEnvironmentAsync(first.EnvironmentId);
         Assert.Multiple(() =>
         {
-            Assert.That(second.Service.GetEnvironments().Select(environment => environment.Id),
-                Is.EqualTo(new[] { second.EnvironmentId }));
+            Assert.That(
+                second.Service.GetEnvironments().Select(environment => environment.Id),
+                Is.EqualTo(new[] { second.EnvironmentId })
+            );
             Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", first.EnvironmentId), Is.Null);
         });
 
@@ -251,7 +260,10 @@ public sealed class SettingsSyncEngineTests
         {
             Assert.That(first.Status.StopReason, Is.EqualTo(SettingsSyncStopReason.EnvironmentRemoved));
             Assert.That(first.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(1234));
-            Assert.That(_server.Read(Account, Environments)!["environments"]!.AsObject().ContainsKey(first.EnvironmentId), Is.False);
+            Assert.That(
+                _server.Read(Account, Environments)!["environments"]!.AsObject().ContainsKey(first.EnvironmentId),
+                Is.False
+            );
             Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.True);
         });
     }
@@ -325,10 +337,18 @@ public sealed class SettingsSyncEngineTests
         Assert.Multiple(() =>
         {
             Assert.That(copied.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
-            Assert.That(_server.Read(Account, Environments)!["environments"]!.AsObject().Select(pair => pair.Key),
-                Is.EquivalentTo(new[] { first.EnvironmentId, copied.EnvironmentId }));
-            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", first.EnvironmentId)!.GetValue<double>(), Is.EqualTo(1234));
-            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", copied.EnvironmentId)!.GetValue<double>(), Is.EqualTo(777));
+            Assert.That(
+                _server.Read(Account, Environments)!["environments"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { first.EnvironmentId, copied.EnvironmentId })
+            );
+            Assert.That(
+                CloudOwnValue("Editor.FrameCacheMaxSize", first.EnvironmentId)!.GetValue<double>(),
+                Is.EqualTo(1234)
+            );
+            Assert.That(
+                CloudOwnValue("Editor.FrameCacheMaxSize", copied.EnvironmentId)!.GetValue<double>(),
+                Is.EqualTo(777)
+            );
         });
     }
 
@@ -350,7 +370,10 @@ public sealed class SettingsSyncEngineTests
         string key = $"{OSPlatform.Windows}/{SettingsSyncTestCommands.CommandId}";
         Assert.Multiple(() =>
         {
-            Assert.That(SettingsSyncTestCommands.Gestures(_server.Read(Account, Keymap)!["entries"]![key]), Is.EqualTo(new[] { "Ctrl+J" }));
+            Assert.That(
+                SettingsSyncTestCommands.Gestures(_server.Read(Account, Keymap)!["entries"]![key]),
+                Is.EqualTo(new[] { "Ctrl+J" })
+            );
             Assert.That(second.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+J") }));
             Assert.That(second.Commands.HasCustomKeyGestures(second.Command, OSPlatform.Windows), Is.True);
             Assert.That(changes, Is.EqualTo(1));
@@ -401,7 +424,10 @@ public sealed class SettingsSyncEngineTests
         Assert.Multiple(() =>
         {
             Assert.That(secondMac.GesturesOn(OSPlatform.OSX), Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+M") }));
-            Assert.That(secondMac.Commands.SettingsStore.GetSyncedOverrides().Keys, Is.EquivalentTo(new[] { windowsKey, macKey }));
+            Assert.That(
+                secondMac.Commands.SettingsStore.GetSyncedOverrides().Keys,
+                Is.EquivalentTo(new[] { windowsKey, macKey })
+            );
             Assert.That(CloudShortcuts().Select(pair => pair.Key), Is.EquivalentTo(new[] { windowsKey, macKey }));
             Assert.That(SettingsSyncTestCommands.Gestures(CloudShortcuts()[macKey]), Is.EqualTo(new[] { "Ctrl+M" }));
         });
@@ -422,8 +448,11 @@ public sealed class SettingsSyncEngineTests
             foreach (string name in new[] { Environments, Settings, Keymap })
             {
                 Assert.That(state.Documents[name].Revision, Is.EqualTo(_server.RevisionOf(Account, name)), name);
-                Assert.That(process.Store.Locked(() => process.Store.ReadDocument(name))!.Revision,
-                    Is.EqualTo(_server.RevisionOf(Account, name)), name);
+                Assert.That(
+                    process.Store.Locked(() => process.Store.ReadDocument(name))!.Revision,
+                    Is.EqualTo(_server.RevisionOf(Account, name)),
+                    name
+                );
             }
 
             Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
@@ -494,7 +523,10 @@ public sealed class SettingsSyncEngineTests
         Assert.Multiple(() =>
         {
             Assert.That(process.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
-            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<string>(), Is.EqualTo("a newer build's value"));
+            Assert.That(
+                CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<string>(),
+                Is.EqualTo("a newer build's value")
+            );
             Assert.That(CloudDefault("Editor.SettingOfANewerBuild")!.GetValue<int>(), Is.EqualTo(1));
             Assert.That(_server.PutCount, Is.EqualTo(puts));
             Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
@@ -509,7 +541,10 @@ public sealed class SettingsSyncEngineTests
         process.Configuration.EditorConfig.FrameCacheMaxSize.Value = 2048;
         await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         _server.Update(Account, Settings, content =>
-            content["values"]!["Editor.FrameCacheMaxSize"]!["environments"]![process.EnvironmentId] = JsonNode.Parse("2.048E3"));
+            content["values"]!["Editor.FrameCacheMaxSize"]!["environments"]![process.EnvironmentId] = JsonNode.Parse(
+                "2.048E3"
+            )
+        );
         int changes = 0;
         process.Configuration.ConfigurationChanged += (_, _) => changes++;
         int puts = _server.PutCount;
@@ -585,7 +620,10 @@ public sealed class SettingsSyncEngineTests
             Assert.That(first.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
             Assert.That(values.Default!.GetValue<bool>(), Is.True);
             Assert.That(values.EnvironmentValues[second.EnvironmentId]!.GetValue<bool>(), Is.False);
-            Assert.That(values.TryGetEffectiveValue(second.EnvironmentId, out JsonNode? effective) && !effective!.GetValue<bool>());
+            Assert.That(
+                values.TryGetEffectiveValue(second.EnvironmentId, out JsonNode? effective)
+                    && !effective!.GetValue<bool>()
+            );
         });
 
         // Use the default again on the second environment.
@@ -636,14 +674,19 @@ public sealed class SettingsSyncEngineTests
         first.Configuration.EditorConfig.FrameCacheMaxSize.Value = 4321;
         await first.Service.SetEveryEnvironmentAsync(EveryKey, false);
         await first.Service.UseDefaultAsync(GivenUpKey);
-        Assert.That(first.Outbox.Select(entry => (entry.Key, entry.Slot, entry.Removed)), Is.EquivalentTo(new[]
-        {
-            (DefaultKey, SettingsSyncSlot.Default, false),
-            (OwnKey, SettingsSyncSlot.Environment, false),
-            (PerEnvironmentKey, SettingsSyncSlot.Environment, false),
-            (EveryKey, SettingsSyncSlot.Every, false),
-            (GivenUpKey, SettingsSyncSlot.Environment, true),
-        }));
+        Assert.That(
+            first.Outbox.Select(entry => (entry.Key, entry.Slot, entry.Removed)),
+            Is.EquivalentTo(
+                new[]
+                {
+                    (DefaultKey, SettingsSyncSlot.Default, false),
+                    (OwnKey, SettingsSyncSlot.Environment, false),
+                    (PerEnvironmentKey, SettingsSyncSlot.Environment, false),
+                    (EveryKey, SettingsSyncSlot.Every, false),
+                    (GivenUpKey, SettingsSyncSlot.Environment, true),
+                }
+            )
+        );
 
         // Every setting of this build, synced or not, and one it does not know.
         string[] keys = [.. SettingsSyncScopes.All.Keys, "Editor.NoSuchSetting"];
@@ -656,11 +699,15 @@ public sealed class SettingsSyncEngineTests
                 SettingsSyncKeyValues? alone = first.Service.GetKeyValues(key);
                 Assert.That(
                     together.TryGetValue(key, out SettingsSyncKeyValues? value) ? Describe(value) : null,
-                    Is.EqualTo(alone is null ? null : Describe(alone)), key);
+                    Is.EqualTo(alone is null ? null : Describe(alone)),
+                    key
+                );
             }
 
-            Assert.That(together, Has.Count.EqualTo(
-                SettingsSyncScopes.All.Values.Count(scope => scope != SettingSyncScope.NotSynced)));
+            Assert.That(
+                together,
+                Has.Count.EqualTo(SettingsSyncScopes.All.Values.Count(scope => scope != SettingSyncScope.NotSynced))
+            );
             Assert.That(together.ContainsKey("Editor.LastMediaDirectory"), Is.False, "Not synced.");
 
             // The pending default, beside the own value the other environment has in the cloud.
@@ -670,7 +717,10 @@ public sealed class SettingsSyncEngineTests
             Assert.That(together[OwnKey].Default!.GetValue<bool>(), Is.True);
             Assert.That(together[OwnKey].EnvironmentValues[first.EnvironmentId]!.GetValue<bool>(), Is.False);
             Assert.That(together[PerEnvironmentKey].HasDefault, Is.False);
-            Assert.That(together[PerEnvironmentKey].EnvironmentValues[first.EnvironmentId]!.GetValue<double>(), Is.EqualTo(4321));
+            Assert.That(
+                together[PerEnvironmentKey].EnvironmentValues[first.EnvironmentId]!.GetValue<double>(),
+                Is.EqualTo(4321)
+            );
             // The pending value for every environment drops the other environment's own value.
             Assert.That(together[EveryKey].Default!.GetValue<bool>(), Is.False);
             Assert.That(together[EveryKey].EnvironmentValues, Is.Empty);
@@ -757,11 +807,12 @@ public sealed class SettingsSyncEngineTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(process.Outbox.Select(entry => (entry.Key, entry.Value!.GetValue<bool>())), Is.EquivalentTo(new[]
-            {
-                ("Editor.SeekOnTimelineClick", true),
-                ("Editor.ClampResizeToOriginalLength", false),
-            }));
+            Assert.That(
+                process.Outbox.Select(entry => (entry.Key, entry.Value!.GetValue<bool>())),
+                Is.EquivalentTo(
+                    new[] { ("Editor.SeekOnTimelineClick", true), ("Editor.ClampResizeToOriginalLength", false) }
+                )
+            );
             // The cloud has the value the push carried; here keeps the newer ones.
             Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.False);
             Assert.That(process.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
@@ -791,8 +842,8 @@ public sealed class SettingsSyncEngineTests
             if (name == Settings && !armed)
             {
                 armed = true;
-                process.BeforeNextUiAction =
-                    () => process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
+                process.BeforeNextUiAction = () =>
+                    process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
             }
 
             return Task.CompletedTask;
@@ -806,7 +857,9 @@ public sealed class SettingsSyncEngineTests
             Assert.That(armed, Is.True);
             Assert.That(process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value, Is.False);
             Assert.That(
-                process.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.ClampResizeToOriginalLength" }));
+                process.Outbox.Select(entry => entry.Key),
+                Is.EqualTo(new[] { "Editor.ClampResizeToOriginalLength" })
+            );
             Assert.That(CloudDefault("Editor.ClampResizeToOriginalLength")!.GetValue<bool>(), Is.True);
         });
 
@@ -829,7 +882,9 @@ public sealed class SettingsSyncEngineTests
         SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
         await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         // Another environment changed a setting, which a cycle applies here.
-        _server.Update(Account, Settings, content => content["values"]!["Editor.SeekOnTimelineClick"]!["default"] = false);
+        _server.Update(Account, Settings, content =>
+            content["values"]!["Editor.SeekOnTimelineClick"]!["default"] = false
+        );
         // The other account signs in after the cycle read the document and before it captures what is here.
         process.BeforeNextUiAction = () => process.SignIn("user-2");
 
@@ -895,15 +950,19 @@ public sealed class SettingsSyncEngineTests
         });
     }
 
-    private JsonObject Entry(SettingsSyncTestProcess process)
-        => _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
+    private JsonObject Entry(SettingsSyncTestProcess process) =>
+        _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
 
     // A key's values as text: the nodes of two reads are never the same objects.
-    private static string Describe(SettingsSyncKeyValues values)
-        => $"{values.Key} {values.Scope} {values.ThisEnvironmentId} "
-           + $"default={(values.HasDefault ? values.Default?.ToJsonString() ?? "null" : "none")} "
-           + string.Join(", ", values.EnvironmentValues.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-               .Select(pair => $"{pair.Key}={pair.Value?.ToJsonString() ?? "null"}"));
+    private static string Describe(SettingsSyncKeyValues values) =>
+        $"{values.Key} {values.Scope} {values.ThisEnvironmentId} "
+        + $"default={(values.HasDefault ? values.Default?.ToJsonString() ?? "null" : "none")} "
+        + string.Join(
+            ", ",
+            values
+                .EnvironmentValues.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => $"{pair.Key}={pair.Value?.ToJsonString() ?? "null"}")
+        );
 
     private SettingsSyncTestProcess Launch(string home, string machineName, OSPlatform? platform = null)
     {
@@ -920,13 +979,12 @@ public sealed class SettingsSyncEngineTests
         return home;
     }
 
-    private JsonObject CloudSlots(string key)
-        => _server.Read(Account, Settings)!["values"]![key]!.AsObject();
+    private JsonObject CloudSlots(string key) => _server.Read(Account, Settings)!["values"]![key]!.AsObject();
 
     private JsonNode? CloudDefault(string key) => CloudSlots(key)["default"];
 
-    private JsonNode? CloudOwnValue(string key, string environmentId)
-        => _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
+    private JsonNode? CloudOwnValue(string key, string environmentId) =>
+        _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
 
     private JsonObject CloudShortcuts() => _server.Read(Account, Keymap)!["entries"]!.AsObject();
 

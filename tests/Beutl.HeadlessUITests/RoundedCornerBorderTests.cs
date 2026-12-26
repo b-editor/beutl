@@ -35,7 +35,8 @@ public class RoundedCornerBorderTests
                 new PixelSize(64, 36),
                 new Vector(96, 96),
                 PixelFormat.Bgra8888,
-                AlphaFormat.Premul);
+                AlphaFormat.Premul
+            );
             using (ILockedFramebuffer fb = bitmap.Lock())
             {
                 unsafe
@@ -60,8 +61,14 @@ public class RoundedCornerBorderTests
 
         public IImage? Still { get; }
         public AnimatedThumbnailFrames? Frames => null;
-        public event EventHandler? Changed { add { } remove { } }
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
         public IDisposable RequestStill() => Disposable.Empty;
+
         public IDisposable RequestFrames() => Disposable.Empty;
     }
 
@@ -97,7 +104,10 @@ public class RoundedCornerBorderTests
             window.Show();
             HeadlessTestHelpers.Render(4);
 
-            Assert.That(view.TryFindResource("FocusStrokeColorOuterBrush", ThemeVariant.Dark, out object? brushObj), Is.True);
+            Assert.That(
+                view.TryFindResource("FocusStrokeColorOuterBrush", ThemeVariant.Dark, out object? brushObj),
+                Is.True
+            );
             Color borderColor = ((ISolidColorBrush)brushObj!).Color;
 
             HeadlessCapture.SaveIfRequested(view, nameof(RoundedCornerBorderTests), "graph-node-expanded");
@@ -126,7 +136,8 @@ public class RoundedCornerBorderTests
             TestShell.FontManager,
             TestShell.Library,
             TestShell.Configuration.EditorConfig,
-            NodeGraphTestContext.Create().Object);
+            NodeGraphTestContext.Create().Object
+        );
 
         var gallery = new LibraryGalleryView(KnownLibraryItemFormats.FilterEffect)
         {
@@ -146,7 +157,10 @@ public class RoundedCornerBorderTests
             window.Show();
             HeadlessTestHelpers.Render(4);
 
-            Border frame = gallery.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("galleryFrame"));
+            Border frame = gallery
+                .GetVisualDescendants()
+                .OfType<Border>()
+                .First(b => b.Classes.Contains("galleryFrame"));
             AnimatedThumbnail thumb = frame.GetVisualDescendants().OfType<AnimatedThumbnail>().Single();
             thumb.Source = thumbnail;
 
@@ -157,7 +171,13 @@ public class RoundedCornerBorderTests
             Assert.That(frame.BorderBrush, Is.InstanceOf<ISolidColorBrush>());
             Color hoverBorderColor = ((ISolidColorBrush)frame.BorderBrush!).Color;
             HeadlessCapture.SaveIfRequested(frame, nameof(RoundedCornerBorderTests), "library-gallery-hover");
-            AssertFourCornerBorders(window, frame, hoverBorderColor, "hovered LibraryGalleryView tile", overRedThumbnail: true);
+            AssertFourCornerBorders(
+                window,
+                frame,
+                hoverBorderColor,
+                "hovered LibraryGalleryView tile",
+                overRedThumbnail: true
+            );
         }
         finally
         {
@@ -172,10 +192,7 @@ public class RoundedCornerBorderTests
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
         var thumbnail = new SolidThumbnailSource(Colors.Red);
-        var items = new ReactiveCollection<PinnableLibraryItem>
-        {
-            new("Blur", false, 0) { Thumbnail = thumbnail },
-        };
+        var items = new ReactiveCollection<PinnableLibraryItem> { new("Blur", false, 0) { Thumbnail = thumbnail } };
         var presenter = new LibraryItemPickerFlyoutPresenter
         {
             Items = items,
@@ -201,7 +218,13 @@ public class RoundedCornerBorderTests
             HeadlessTestHelpers.Render(2);
 
             HeadlessCapture.SaveIfRequested(frame, nameof(RoundedCornerBorderTests), "library-picker-tile");
-            AssertFourCornerBorders(window, frame, Colors.Lime, "LibraryItemPickerFlyoutPresenter tile", overRedThumbnail: true);
+            AssertFourCornerBorders(
+                window,
+                frame,
+                Colors.Lime,
+                "LibraryItemPickerFlyoutPresenter tile",
+                overRedThumbnail: true
+            );
         }
         finally
         {
@@ -211,7 +234,12 @@ public class RoundedCornerBorderTests
     }
 
     private static void AssertFourCornerBorders(
-        Window window, Control control, Color expectedBorder, string description, bool overRedThumbnail = false)
+        Window window,
+        Control control,
+        Color expectedBorder,
+        string description,
+        bool overRedThumbnail = false
+    )
     {
         using WriteableBitmap frame = window.CaptureRenderedFrame()!;
         double scale = window.RenderScaling;
@@ -259,7 +287,9 @@ public class RoundedCornerBorderTests
 
             if (bestDistance > 32)
             {
-                failures.Add($"{name} near ({ix},{iy}): closest pixel RGB{bestPixel}, expected ~RGB({expectedBorder.R},{expectedBorder.G},{expectedBorder.B})");
+                failures.Add(
+                    $"{name} near ({ix},{iy}): closest pixel RGB{bestPixel}, expected ~RGB({expectedBorder.R},{expectedBorder.G},{expectedBorder.B})"
+                );
             }
         }
 

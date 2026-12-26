@@ -20,7 +20,8 @@ internal readonly record struct HtmlGroupKey(
     string Variables,
     AlignmentX AlignmentX,
     AlignmentY AlignmentY,
-    RelativePoint TransformOrigin);
+    RelativePoint TransformOrigin
+);
 
 /// <summary>A clip that can share a render with the clips next to it, and what it is there.</summary>
 /// <param name="Key">What the page is, and how it is drawn.</param>
@@ -63,8 +64,8 @@ internal sealed class HtmlGroupRegistry
     public void Clear() => _clips?.Clear();
 
     /// <summary>Notes a clip that was evaluated in this frame, so that it is given what it draws.</summary>
-    public void Register(HtmlClip.Resource clip)
-        => (_clips ??= new HashSet<HtmlClip.Resource>(ReferenceEqualityComparer.Instance)).Add(clip);
+    public void Register(HtmlClip.Resource clip) =>
+        (_clips ??= new HashSet<HtmlClip.Resource>(ReferenceEqualityComparer.Instance)).Add(clip);
 
     /// <summary>
     /// Gives each clip that was evaluated what its render draws, from the frame's resources in drawing order. A clip that is not next to
@@ -92,9 +93,11 @@ internal sealed class HtmlGroupRegistry
                 continue;
             }
 
-            if (resource is HtmlClip.Resource html
+            if (
+                resource is HtmlClip.Resource html
                 && clips.Contains(html)
-                && html.TryGetGroupCandidate(out HtmlGroupCandidate candidate))
+                && html.TryGetGroupCandidate(out HtmlGroupCandidate candidate)
+            )
             {
                 if (run.Count > 0 && !CanShareRender(run, candidate))
                 {
@@ -134,7 +137,11 @@ internal sealed class HtmlGroupRegistry
 
         foreach (HtmlClip.Resource clip in clips)
         {
-            clip.AssignGroup(assignments is not null && assignments.TryGetValue(clip, out HtmlGroupAssignment? assignment) ? assignment : null);
+            clip.AssignGroup(
+                assignments is not null && assignments.TryGetValue(clip, out HtmlGroupAssignment? assignment)
+                    ? assignment
+                    : null
+            );
         }
 
         Prefetch(frame, clips, lookahead);
@@ -144,7 +151,11 @@ internal sealed class HtmlGroupRegistry
     // The frames that the clips of this frame will ask for are drawn together, in the order the clips are drawn in, so that each of them
     // costs the time of the longest and not the time of all. For sequential callers (export and forward playback), standalone clips also
     // pipeline upcoming frames across idle lanes.
-    private static void Prefetch(ReadOnlySpan<EngineObject.Resource> frame, HashSet<HtmlClip.Resource> clips, int lookahead)
+    private static void Prefetch(
+        ReadOnlySpan<EngineObject.Resource> frame,
+        HashSet<HtmlClip.Resource> clips,
+        int lookahead
+    )
     {
         Dictionary<IHtmlPageProvider, List<HtmlFrameService.FrameJob>>? jobs = null;
         List<HtmlFrameService.FrameJob>? ahead = null;
@@ -157,7 +168,9 @@ internal sealed class HtmlGroupRegistry
 
             if (html.TryGetFrameJob(out IHtmlPageProvider? provider, out HtmlFrameService.FrameJob job))
             {
-                jobs ??= new Dictionary<IHtmlPageProvider, List<HtmlFrameService.FrameJob>>(ReferenceEqualityComparer.Instance);
+                jobs ??= new Dictionary<IHtmlPageProvider, List<HtmlFrameService.FrameJob>>(
+                    ReferenceEqualityComparer.Instance
+                );
                 if (!jobs.TryGetValue(provider, out List<HtmlFrameService.FrameJob>? list))
                 {
                     jobs[provider] = list = [];
@@ -194,7 +207,14 @@ internal sealed class HtmlGroupRegistry
 
             ahead ??= new List<HtmlFrameService.FrameJob>(Math.Min(lookahead, 8));
             ahead.Clear();
-            if (html.TryGetLookaheadJobs(lookahead, out IHtmlPageProvider provider, out HtmlFrameService.FrameJob current, ahead))
+            if (
+                html.TryGetLookaheadJobs(
+                    lookahead,
+                    out IHtmlPageProvider provider,
+                    out HtmlFrameService.FrameJob current,
+                    ahead
+                )
+            )
             {
                 HtmlFrameService.For(provider).PrefetchAhead(in current, ahead);
             }
@@ -202,7 +222,10 @@ internal sealed class HtmlGroupRegistry
     }
 
     // A clip of a composition that Beutl changes, or that is drawn for itself for another reason, with something drawn behind it.
-    private static void ReadAlone(HtmlClip.Resource clip, ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
+    private static void ReadAlone(
+        HtmlClip.Resource clip,
+        ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments
+    )
     {
         if (clip.ClipId is not { Length: > 0 } id)
         {
@@ -220,11 +243,17 @@ internal sealed class HtmlGroupRegistry
 
     // What the page says the clip reads of what is behind it. A clip that the page does not paint reads nothing. Where the browser cannot be
     // given a picture of what is behind a clip, a clip that only that would serve is drawn as the page draws it.
-    private static HtmlClipReading ReadingOf(IReadOnlyDictionary<string, HtmlClipPaintInfo>? infos, string id, bool canReadBackdrop)
+    private static HtmlClipReading ReadingOf(
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? infos,
+        string id,
+        bool canReadBackdrop
+    )
     {
-        if (infos is null
+        if (
+            infos is null
             || !infos.TryGetValue(id, out HtmlClipPaintInfo? info)
-            || info is not { PaintOrder: > 0, Style: { } style })
+            || info is not { PaintOrder: > 0, Style: { } style }
+        )
         {
             return HtmlClipReading.None;
         }
@@ -235,7 +264,10 @@ internal sealed class HtmlGroupRegistry
 
     // The next clip joins the run when it is the same page, drawn the same way, and not a clip the run has already: two elements for one
     // clip draw it twice, which one render of the set would not.
-    private static bool CanShareRender(List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> run, in HtmlGroupCandidate next)
+    private static bool CanShareRender(
+        List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> run,
+        in HtmlGroupCandidate next
+    )
     {
         if (!run[^1].Candidate.Key.Equals(next.Key))
         {
@@ -256,7 +288,8 @@ internal sealed class HtmlGroupRegistry
     private static void Flush(
         List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> run,
         bool below,
-        ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
+        ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments
+    )
     {
         if (run.Count == 0)
         {
@@ -283,14 +316,14 @@ internal sealed class HtmlGroupRegistry
     private static void Split(
         List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> run,
         bool below,
-        ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
+        ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments
+    )
     {
         // One question for the whole run, and only when two clips of the page are next to each other, or something is behind a clip that
         // may read it. It is about the page at the time of this frame: a page can stack its clips differently as it plays.
         int clips = run.Count(static member => member.Candidate.ClipId.Length > 0);
-        IReadOnlyDictionary<string, HtmlClipPaintInfo>? infos = clips >= 2 || (below && clips >= 1)
-            ? run[0].Clip.GetClips(includeStyles: below)
-            : null;
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? infos =
+            clips >= 2 || (below && clips >= 1) ? run[0].Clip.GetClips(includeStyles: below) : null;
         bool ordered = clips >= 2;
 
         var part = new List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)>(run.Count);
@@ -316,7 +349,9 @@ internal sealed class HtmlGroupRegistry
                 if (known)
                 {
                     rank = info!.PaintOrder;
-                    memberReading = below ? ReadingOf(infos, member.Candidate.ClipId, run[0].Clip.CanReadBackdrop) : HtmlClipReading.None;
+                    memberReading = below
+                        ? ReadingOf(infos, member.Candidate.ClipId, run[0].Clip.CanReadBackdrop)
+                        : HtmlClipReading.None;
                 }
             }
 
@@ -372,7 +407,8 @@ internal sealed class HtmlGroupRegistry
     private static void Assign(
         List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> part,
         HtmlClipReading reading,
-        ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
+        ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments
+    )
     {
         // A clip alone is drawn as it is, unless it has something to read.
         if (part.Count < 2 && reading.Kind == HtmlReadKind.None)
@@ -398,7 +434,11 @@ internal sealed class HtmlGroupRegistry
         assignments ??= new Dictionary<HtmlClip.Resource, HtmlGroupAssignment>(ReferenceEqualityComparer.Instance);
         for (int i = 0; i < part.Count; i++)
         {
-            assignments[part[i].Clip] = new HtmlGroupAssignment(set, DrawsGroup: i == 0, i == 0 ? reading : HtmlClipReading.None);
+            assignments[part[i].Clip] = new HtmlGroupAssignment(
+                set,
+                DrawsGroup: i == 0,
+                i == 0 ? reading : HtmlClipReading.None
+            );
         }
     }
 }

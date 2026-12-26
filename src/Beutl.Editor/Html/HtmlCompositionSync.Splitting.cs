@@ -14,7 +14,12 @@ namespace Beutl.Editor.Html;
 /// The elements made for the clips of the file, in the order of the file; empty when the page stays one element.
 /// </param>
 /// <param name="Notes">What the file says of how it was read, and why a page stays one element.</param>
-internal sealed record HtmlCompositionSplit(Element Page, string Path, IReadOnlyList<Element> Clips, IReadOnlyList<string> Notes);
+internal sealed record HtmlCompositionSplit(
+    Element Page,
+    string Path,
+    IReadOnlyList<Element> Clips,
+    IReadOnlyList<string> Notes
+);
 
 /// <summary>Where the element that is made for a clip is put: its layer, and the time it plays.</summary>
 /// <param name="ClipId">The <c>id</c> of the clip.</param>
@@ -68,7 +73,10 @@ internal sealed partial class HtmlCompositionSync
                 element,
                 path,
                 [],
-                [$"The composition '{Path.GetFileName(path)}' is placed in the scene already, and a scene holds one placement of a file, so this element stays one page."]);
+                [
+                    $"The composition '{Path.GetFileName(path)}' is placed in the scene already, and a scene holds one placement of a file, so this element stays one page.",
+                ]
+            );
         }
 
         string[] declared = [.. page.Variables.Select(variable => variable.Name.Value)];
@@ -108,7 +116,9 @@ internal sealed partial class HtmlCompositionSync
         HtmlCompositionChanges changes = ApplyText(placement, current, makesRoom: false);
         placement.LastText = current;
         List<HtmlCompositionElements.TiedElement> clips =
-            [.. HtmlCompositionElements.Find(_scene, path).Where(tied => !ReferenceEquals(tied.Element, element))];
+        [
+            .. HtmlCompositionElements.Find(_scene, path).Where(tied => !ReferenceEquals(tied.Element, element)),
+        ];
 
         // The elements of one page show the same values: what the agent set on the page is what each clip is drawn with.
         List<string> variableNotes = GiveVariablesToClips(element, page, clips);
@@ -119,7 +129,9 @@ internal sealed partial class HtmlCompositionSync
             .. changes.Notes,
             .. declared
                 .Except(page.Variables.Select(variable => variable.Name.Value), StringComparer.Ordinal)
-                .Select(name => $"The variable '{name}' was taken off the page: '{Path.GetFileName(path)}' does not declare it, with that type, in data-composition-variables."),
+                .Select(name =>
+                    $"The variable '{name}' was taken off the page: '{Path.GetFileName(path)}' does not declare it, with that type, in data-composition-variables."
+                ),
             .. variableNotes,
         ];
         return new HtmlCompositionSplit(element, path, [.. clips.Select(tied => tied.Element)], [.. notes]);
@@ -153,14 +165,16 @@ internal sealed partial class HtmlCompositionSync
         return new HtmlSplitPlan(
             found.Path,
             [
-                .. found.Plan.Elements
-                    .Where(item => item.Role != HtmlElementRole.Page)
+                .. found
+                    .Plan.Elements.Where(item => item.Role != HtmlElementRole.Page)
                     .Select(item => new HtmlSplitPlacement(
                         item.ClipId,
                         item.Role == HtmlElementRole.Audio ? item.Name + " (audio)" : item.Name,
                         pageLayer + item.Layer,
-                        new TimeRange(item.Start, item.Length))),
-            ]);
+                        new TimeRange(item.Start, item.Length)
+                    )),
+            ]
+        );
     }
 
     // The page that an element holds when it is one of a composition, with its file and the plan of it; null when it holds none.
@@ -171,10 +185,19 @@ internal sealed partial class HtmlCompositionSync
             return null;
         }
 
-        HtmlClip? page = element.Objects.OfType<HtmlClip>().FirstOrDefault(
-            clip => clip.IsEnabled.Value && clip.ClipId.Value is null
-                    && HtmlCompositionElements.GetPath(clip) is { } candidate && HtmlCompositionFiles.IsHtml(candidate));
-        if (page is null || HtmlCompositionElements.GetPath(page) is not { } path || ReadComposition(path) is not { } plan)
+        HtmlClip? page = element
+            .Objects.OfType<HtmlClip>()
+            .FirstOrDefault(clip =>
+                clip.IsEnabled.Value
+                && clip.ClipId.Value is null
+                && HtmlCompositionElements.GetPath(clip) is { } candidate
+                && HtmlCompositionFiles.IsHtml(candidate)
+            );
+        if (
+            page is null
+            || HtmlCompositionElements.GetPath(page) is not { } path
+            || ReadComposition(path) is not { } plan
+        )
         {
             return null;
         }
@@ -194,7 +217,11 @@ internal sealed partial class HtmlCompositionSync
     // An expression cannot be moved, since the time it reads counts from its own element, and is copied as it is.
     //
     // Returns the notes for the caller: what was moved, and what could not be.
-    private List<string> GiveVariablesToClips(Element pageElement, HtmlClip page, List<HtmlCompositionElements.TiedElement> clips)
+    private List<string> GiveVariablesToClips(
+        Element pageElement,
+        HtmlClip page,
+        List<HtmlCompositionElements.TiedElement> clips
+    )
     {
         var moved = new List<string>();
         var expressions = new List<string>();
@@ -211,7 +238,12 @@ internal sealed partial class HtmlCompositionSync
                     {
                         HtmlVariable own = target.Variables[index];
                         string name = own.Name.Value;
-                        if (page.Variables.FirstOrDefault(variable => variable.Name.Value == name && variable.GetType() == own.GetType()) is not { } source)
+                        if (
+                            page.Variables.FirstOrDefault(variable =>
+                                variable.Name.Value == name && variable.GetType() == own.GetType()
+                            )
+                            is not { } source
+                        )
                         {
                             continue;
                         }
@@ -245,14 +277,18 @@ internal sealed partial class HtmlCompositionSync
 
         return
         [
-            .. moved.Select(name => $"The keyframes of the variable '{name}' count from the start of the Element that holds them, so each clip holds them moved by the start of the page minus the start of the clip, and shows at each scene time what the page showed."),
-            .. expressions.Select(name => $"The expression of the variable '{name}' is copied to each clip as it is: an expression counts time from the start of the Element that holds it and cannot be moved, so a clip that starts later than the page may show another value than the page did."),
+            .. moved.Select(name =>
+                $"The keyframes of the variable '{name}' count from the start of the Element that holds them, so each clip holds them moved by the start of the page minus the start of the clip, and shows at each scene time what the page showed."
+            ),
+            .. expressions.Select(name =>
+                $"The expression of the variable '{name}' is copied to each clip as it is: an expression counts time from the start of the Element that holds it and cannot be moved, so a clip that starts later than the page may show another value than the page did."
+            ),
         ];
     }
 
     // Whether an expression other than keyframes drives one of the properties of the variable.
-    private static bool HoldsExpression(HtmlVariable variable)
-        => variable.GetDisplayProperties().OfType<IExpressionProperty>().Any(property => property.HasExpression);
+    private static bool HoldsExpression(HtmlVariable variable) =>
+        variable.GetDisplayProperties().OfType<IExpressionProperty>().Any(property => property.HasExpression);
 
     // The plan of a composition's file; null when the file has no timed clips or cannot be read.
     private HtmlCompositionPlan? ReadComposition(string path)
@@ -271,7 +307,11 @@ internal sealed partial class HtmlCompositionSync
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // A page that cannot be read or taken apart is added as one element, and does not fail the edit that adds it.
-            s_logger.LogWarning(ex, "The page {Path} could not be read as a composition, so it stays one element.", path);
+            s_logger.LogWarning(
+                ex,
+                "The page {Path} could not be read as a composition, so it stays one element.",
+                path
+            );
             return null;
         }
     }

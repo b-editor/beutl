@@ -3,7 +3,6 @@ using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Diagnosers;
 using BenchmarkDotNet.Engines;
 using BenchmarkDotNet.Jobs;
-
 using Beutl.Benchmarks.Rendering;
 using Beutl.Media;
 
@@ -13,11 +12,12 @@ internal sealed class FileIdentityBenchmarkConfig : ManualConfig
 {
     public FileIdentityBenchmarkConfig()
     {
-        AddJob(Job.Default
-            .WithStrategy(RunStrategy.Throughput)
-            .WithWarmupCount(3)
-            .WithIterationCount(5)
-            .WithArguments(RenderPipelineBenchmarkConfig.CreateSkiaSharpArguments()));
+        AddJob(
+            Job.Default.WithStrategy(RunStrategy.Throughput)
+                .WithWarmupCount(3)
+                .WithIterationCount(5)
+                .WithArguments(RenderPipelineBenchmarkConfig.CreateSkiaSharpArguments())
+        );
         AddDiagnoser(MemoryDiagnoser.Default);
     }
 }
@@ -86,8 +86,8 @@ public class FontDirectoryScanBenchmarks
     public void Cleanup() => Directory.Delete(_root, recursive: true);
 
     [Benchmark(Baseline = true)]
-    public int WalkWithoutIdentities()
-        => Directory.EnumerateFiles(_root, "*.ttf", new EnumerationOptions { RecurseSubdirectories = true }).Count();
+    public int WalkWithoutIdentities() =>
+        Directory.EnumerateFiles(_root, "*.ttf", new EnumerationOptions { RecurseSubdirectories = true }).Count();
 
     [Benchmark]
     public int EnumerateFontCandidates() => FontManager.EnumerateFontCandidates(_root).Count();

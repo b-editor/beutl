@@ -22,12 +22,13 @@ internal sealed class AudioLoudnessMeasurement
         _options = options;
         _energy = new KWeightedEnergy(sampleRate, layout);
         _overall = new AudioLoudnessAccumulator(sampleRate, layout.ChannelCount);
-        _sections = options.Sections?
-            .Select(section => new SectionRange(
+        _sections = options
+            .Sections?.Select(section => new SectionRange(
                 section,
                 ToPosition(section.StartSeconds),
                 ToPosition(section.EndSeconds),
-                new AudioLoudnessAccumulator(sampleRate, layout.ChannelCount)))
+                new AudioLoudnessAccumulator(sampleRate, layout.ChannelCount)
+            ))
             .ToArray();
     }
 
@@ -54,24 +55,30 @@ internal sealed class AudioLoudnessMeasurement
             _options.StartSeconds,
             _position / (double)_sampleRate,
             _overall.Finish(_options.StartSeconds, _options),
-            _sections?
-                .Where(section => section.Start < Math.Min(section.End, _position))
+            _sections
+                ?.Where(section => section.Start < Math.Min(section.End, _position))
                 .Select(section => new AudioLoudnessSectionResult(
                     section.Source.Name,
                     section.Source.Id,
                     ToSeconds(section.Start),
                     ToSeconds(Math.Min(section.End, _position)),
-                    section.Accumulator.Finish(ToSeconds(section.Start), _options)))
-                .ToArray());
+                    section.Accumulator.Finish(ToSeconds(section.Start), _options)
+                ))
+                .ToArray()
+        );
     }
 
-    private long ToPosition(double seconds)
-        => (long)Math.Max(0, Math.Round((seconds - _options.StartSeconds) * _sampleRate));
+    private long ToPosition(double seconds) =>
+        (long)Math.Max(0, Math.Round((seconds - _options.StartSeconds) * _sampleRate));
 
     private double ToSeconds(long position) => _options.StartSeconds + (position / (double)_sampleRate);
 
     private sealed record SectionRange(
-        AudioLoudnessSection Source, long Start, long End, AudioLoudnessAccumulator Accumulator);
+        AudioLoudnessSection Source,
+        long Start,
+        long End,
+        AudioLoudnessAccumulator Accumulator
+    );
 }
 
 // The BS.1770 energy of a signal per sample: each channel K-weighted, squared and scaled by its channel weight.
@@ -84,8 +91,14 @@ internal sealed class KWeightedEnergy
 
     public KWeightedEnergy(int sampleRate, AudioChannelLayout layout)
     {
-        _channels = Enumerable.Range(0, layout.ChannelCount)
-            .Select(index => new Channel(index, LoudnessChannelWeights.GetWeight(layout, index), new Biquad(), new Biquad()))
+        _channels = Enumerable
+            .Range(0, layout.ChannelCount)
+            .Select(index => new Channel(
+                index,
+                LoudnessChannelWeights.GetWeight(layout, index),
+                new Biquad(),
+                new Biquad()
+            ))
             .Where(channel => channel.Weight > 0)
             .ToArray();
         foreach (Channel channel in _channels)
@@ -195,12 +208,13 @@ internal sealed class AudioLoudnessAccumulator
             ToDecibels(_truePeaks.Max(peak => peak.Peak)),
             _clippedSamples,
             _clippedSamples > 0 ? startSeconds + (_firstClipped / (double)_sampleRate) : null,
-            FindSilence(startSeconds, options));
+            FindSilence(startSeconds, options)
+        );
     }
 
     private void AppendLevels(AudioBuffer samples, int offset, int count)
     {
-        for (int done = 0; done < count;)
+        for (int done = 0; done < count; )
         {
             int length = Math.Min(count - done, _binSize - _binSamples);
             float peak = _binPeak;
@@ -299,8 +313,8 @@ internal sealed class AudioLoudnessAccumulator
         Array.Sort(gated);
         return ToLufs(Percentile(0.95)) - ToLufs(Percentile(0.10));
 
-        double Percentile(double fraction)
-            => gated[(int)Math.Round((gated.Length - 1) * fraction, MidpointRounding.AwayFromZero)];
+        double Percentile(double fraction) =>
+            gated[(int)Math.Round((gated.Length - 1) * fraction, MidpointRounding.AwayFromZero)];
     }
 
     private AudioSilence[] FindSilence(double startSeconds, AudioLoudnessOptions options)
@@ -312,10 +326,11 @@ internal sealed class AudioLoudnessAccumulator
         MediaTime minDuration = MediaTime.FromSeconds(options.SilenceMinDurationSeconds);
         return
         [
-            .. SilenceDetector.Detect(bins, binned, options.SilenceThresholdDb, minDuration, MediaTime.Zero)
+            .. SilenceDetector
+                .Detect(bins, binned, options.SilenceThresholdDb, minDuration, MediaTime.Zero)
                 .Select(range => (Start: range.Start.ToSeconds(), End: Math.Min(range.End.ToSeconds(), duration)))
                 .Where(range => range.End - range.Start >= options.SilenceMinDurationSeconds)
-                .Select(range => new AudioSilence(startSeconds + range.Start, startSeconds + range.End))
+                .Select(range => new AudioSilence(startSeconds + range.Start, startSeconds + range.End)),
         ];
     }
 
@@ -327,6 +342,5 @@ internal sealed class AudioLoudnessAccumulator
 
     private static double ToLufs(double energy) => -0.691 + (10 * Math.Log10(energy));
 
-    private static double? ToDecibels(float peak)
-        => peak > 0 && float.IsFinite(peak) ? 20 * Math.Log10(peak) : null;
+    private static double? ToDecibels(float peak) => peak > 0 && float.IsFinite(peak) ? 20 * Math.Log10(peak) : null;
 }

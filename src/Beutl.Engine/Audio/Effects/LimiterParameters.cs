@@ -8,6 +8,7 @@ internal static class LimiterParameters
 {
     public const float MinThresholdDb = -60f;
     public const float MaxThresholdDb = 0f;
+
     // Threshold defaults to -1 dB (not 0 dB) so a single-sound output peaks at ~0.891 linear,
     // below the always-on master limiter's 1.0 ceiling — no double-limiting on the default path.
     public const float DefaultThresholdDb = -1.0f;
@@ -26,8 +27,8 @@ internal static class LimiterParameters
     public const float DefaultMakeupGainDb = 0f;
 
     // Reserves the worst-case lookahead when automation is present.
-    public static int GetLatencySamples(IProperty<float> lookahead, int sampleRate)
-        => ToLatencySamples(AnimationSampler.IsAnimated(lookahead) ? MaxLookaheadMs : lookahead.Value, sampleRate);
+    public static int GetLatencySamples(IProperty<float> lookahead, int sampleRate) =>
+        ToLatencySamples(AnimationSampler.IsAnimated(lookahead) ? MaxLookaheadMs : lookahead.Value, sampleRate);
 
     public static int ToLatencySamples(float lookaheadMs, int sampleRate)
     {

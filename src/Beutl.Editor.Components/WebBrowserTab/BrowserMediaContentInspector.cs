@@ -6,17 +6,120 @@ internal sealed class BrowserMediaContentInspector
 {
     private static readonly string[] s_htmlTags =
     [
-        "<!doctype html", "<html", "<head", "<body", "<base", "<link", "<meta", "<style", "<title",
-        "<address", "<article", "<aside", "<footer", "<header", "<hgroup", "<h1", "<h2", "<h3", "<h4", "<h5", "<h6",
-        "<main", "<nav", "<search", "<section", "<blockquote", "<dd", "<div", "<dl", "<dt", "<figcaption", "<figure",
-        "<hr", "<li", "<menu", "<ol", "<p", "<pre", "<ul", "<a", "<abbr", "<b", "<bdi", "<bdo", "<br", "<cite",
-        "<code", "<data", "<dfn", "<em", "<i", "<kbd", "<mark", "<q", "<rp", "<rt", "<ruby", "<s", "<samp",
-        "<small", "<span", "<strong", "<sub", "<sup", "<time", "<u", "<var", "<wbr", "<area", "<audio", "<img",
-        "<map", "<track", "<video", "<embed", "<iframe", "<object", "<picture", "<source", "<canvas", "<noscript",
-        "<script", "<del", "<ins", "<caption", "<col", "<colgroup", "<table", "<tbody", "<td", "<tfoot", "<th",
-        "<thead", "<tr", "<button", "<datalist", "<fieldset", "<form", "<input", "<label", "<legend", "<meter",
-        "<optgroup", "<option", "<output", "<progress", "<select", "<textarea", "<details", "<dialog", "<summary",
-        "<slot", "<template", "<font"
+        "<!doctype html",
+        "<html",
+        "<head",
+        "<body",
+        "<base",
+        "<link",
+        "<meta",
+        "<style",
+        "<title",
+        "<address",
+        "<article",
+        "<aside",
+        "<footer",
+        "<header",
+        "<hgroup",
+        "<h1",
+        "<h2",
+        "<h3",
+        "<h4",
+        "<h5",
+        "<h6",
+        "<main",
+        "<nav",
+        "<search",
+        "<section",
+        "<blockquote",
+        "<dd",
+        "<div",
+        "<dl",
+        "<dt",
+        "<figcaption",
+        "<figure",
+        "<hr",
+        "<li",
+        "<menu",
+        "<ol",
+        "<p",
+        "<pre",
+        "<ul",
+        "<a",
+        "<abbr",
+        "<b",
+        "<bdi",
+        "<bdo",
+        "<br",
+        "<cite",
+        "<code",
+        "<data",
+        "<dfn",
+        "<em",
+        "<i",
+        "<kbd",
+        "<mark",
+        "<q",
+        "<rp",
+        "<rt",
+        "<ruby",
+        "<s",
+        "<samp",
+        "<small",
+        "<span",
+        "<strong",
+        "<sub",
+        "<sup",
+        "<time",
+        "<u",
+        "<var",
+        "<wbr",
+        "<area",
+        "<audio",
+        "<img",
+        "<map",
+        "<track",
+        "<video",
+        "<embed",
+        "<iframe",
+        "<object",
+        "<picture",
+        "<source",
+        "<canvas",
+        "<noscript",
+        "<script",
+        "<del",
+        "<ins",
+        "<caption",
+        "<col",
+        "<colgroup",
+        "<table",
+        "<tbody",
+        "<td",
+        "<tfoot",
+        "<th",
+        "<thead",
+        "<tr",
+        "<button",
+        "<datalist",
+        "<fieldset",
+        "<form",
+        "<input",
+        "<label",
+        "<legend",
+        "<meter",
+        "<optgroup",
+        "<option",
+        "<output",
+        "<progress",
+        "<select",
+        "<textarea",
+        "<details",
+        "<dialog",
+        "<summary",
+        "<slot",
+        "<template",
+        "<font",
     ];
     private readonly Encoding _encoding;
     private readonly Decoder _decoder;
@@ -46,19 +149,31 @@ internal sealed class BrowserMediaContentInspector
 
     private static Encoding? GetBomEncoding(ReadOnlySpan<byte> prefix)
     {
-        if (prefix.StartsWith(new byte[] { 0xff, 0xfe, 0, 0 })) return Encoding.UTF32;
-        if (prefix.StartsWith(new byte[] { 0, 0, 0xfe, 0xff })) return new UTF32Encoding(true, true);
-        if (prefix.StartsWith(new byte[] { 0xff, 0xfe })) return Encoding.Unicode;
-        if (prefix.StartsWith(new byte[] { 0xfe, 0xff })) return Encoding.BigEndianUnicode;
-        if (prefix.StartsWith(new byte[] { 0xef, 0xbb, 0xbf })) return Encoding.UTF8;
+        if (prefix.StartsWith(new byte[] { 0xff, 0xfe, 0, 0 }))
+            return Encoding.UTF32;
+        if (prefix.StartsWith(new byte[] { 0, 0, 0xfe, 0xff }))
+            return new UTF32Encoding(true, true);
+        if (prefix.StartsWith(new byte[] { 0xff, 0xfe }))
+            return Encoding.Unicode;
+        if (prefix.StartsWith(new byte[] { 0xfe, 0xff }))
+            return Encoding.BigEndianUnicode;
+        if (prefix.StartsWith(new byte[] { 0xef, 0xbb, 0xbf }))
+            return Encoding.UTF8;
         return null;
     }
 
     private static Encoding? GetDeclaredEncoding(string? charset)
     {
-        if (string.IsNullOrWhiteSpace(charset)) return null;
-        try { return Encoding.GetEncoding(charset.Trim().Trim('"')); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException) { return null; }
+        if (string.IsNullOrWhiteSpace(charset))
+            return null;
+        try
+        {
+            return Encoding.GetEncoding(charset.Trim().Trim('"'));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     internal bool IsHtml => _isHtml || _utf8Fallback?.IsHtml == true;
@@ -66,9 +181,11 @@ internal sealed class BrowserMediaContentInspector
     internal void Inspect(ReadOnlySpan<byte> bytes, bool isFinal = false)
     {
         _utf8Fallback?.Inspect(bytes, isFinal);
-        if (_state == State.Finished) return;
+        if (_state == State.Finished)
+            return;
         int capacity = _encoding.GetMaxCharCount(bytes.Length);
-        if (_characters.Length < capacity) _characters = new char[capacity];
+        if (_characters.Length < capacity)
+            _characters = new char[capacity];
         int count = _decoder.GetChars(bytes, _characters, isFinal);
         _pending += new string(_characters, 0, count);
 
@@ -76,14 +193,16 @@ internal sealed class BrowserMediaContentInspector
         {
             if (_state is State.Comment or State.Instruction)
             {
-                if (!TrySkipDelimitedSection(isFinal)) return;
+                if (!TrySkipDelimitedSection(isFinal))
+                    return;
                 continue;
             }
 
             _pending = _pending.TrimStart('\uFEFF').TrimStart();
             if (_pending.Length == 0)
             {
-                if (isFinal) Finish(_sawComment);
+                if (isFinal)
+                    Finish(_sawComment);
                 return;
             }
             if (_pending.StartsWith("<!--", StringComparison.Ordinal))
@@ -99,8 +218,14 @@ internal sealed class BrowserMediaContentInspector
                 _pending = _pending[5..];
                 continue;
             }
-            if (!isFinal && ("<!--".StartsWith(_pending, StringComparison.Ordinal)
-                || "<?xml".StartsWith(_pending, StringComparison.OrdinalIgnoreCase))) return;
+            if (
+                !isFinal
+                && (
+                    "<!--".StartsWith(_pending, StringComparison.Ordinal)
+                    || "<?xml".StartsWith(_pending, StringComparison.OrdinalIgnoreCase)
+                )
+            )
+                return;
 
             MatchHtmlTag(isFinal);
             return;
@@ -115,7 +240,8 @@ internal sealed class BrowserMediaContentInspector
         int end = _pending.IndexOf(delimiter, StringComparison.Ordinal);
         if (end < 0)
         {
-            if (isFinal) Finish(_state == State.Comment);
+            if (isFinal)
+                Finish(_state == State.Comment);
             else
             {
                 // Only a delimiter's overlapping suffix is needed across reads.
@@ -137,14 +263,20 @@ internal sealed class BrowserMediaContentInspector
         {
             if (_pending.StartsWith(tag, StringComparison.OrdinalIgnoreCase))
             {
-                if (_pending.Length == tag.Length && !isFinal) return;
-                if (_pending.Length == tag.Length || char.IsWhiteSpace(_pending[tag.Length]) || _pending[tag.Length] is '>' or '/')
+                if (_pending.Length == tag.Length && !isFinal)
+                    return;
+                if (
+                    _pending.Length == tag.Length
+                    || char.IsWhiteSpace(_pending[tag.Length])
+                    || _pending[tag.Length] is '>' or '/'
+                )
                 {
                     Finish(true);
                     return;
                 }
             }
-            else if (!isFinal && tag.StartsWith(_pending, StringComparison.OrdinalIgnoreCase)) return;
+            else if (!isFinal && tag.StartsWith(_pending, StringComparison.OrdinalIgnoreCase))
+                return;
         }
         Finish(false);
     }
@@ -157,5 +289,11 @@ internal sealed class BrowserMediaContentInspector
         _characters = [];
     }
 
-    private enum State { Preamble, Comment, Instruction, Finished }
+    private enum State
+    {
+        Preamble,
+        Comment,
+        Instruction,
+        Finished,
+    }
 }

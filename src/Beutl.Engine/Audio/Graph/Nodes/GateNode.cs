@@ -3,7 +3,6 @@ using Beutl.Audio.Effects;
 using Beutl.Engine;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-
 using static Beutl.Audio.Effects.GateParameters;
 
 namespace Beutl.Audio.Graph.Nodes;
@@ -31,11 +30,11 @@ public sealed class GateNode : DynamicsNode
     protected override string DiagnosticName => "Gate";
 
     protected override bool HasAnimatedParameters =>
-        AnimationSampler.IsAnimated(Threshold) ||
-        AnimationSampler.IsAnimated(Attack) ||
-        AnimationSampler.IsAnimated(Hold) ||
-        AnimationSampler.IsAnimated(Release) ||
-        AnimationSampler.IsAnimated(Range);
+        AnimationSampler.IsAnimated(Threshold)
+        || AnimationSampler.IsAnimated(Attack)
+        || AnimationSampler.IsAnimated(Hold)
+        || AnimationSampler.IsAnimated(Release)
+        || AnimationSampler.IsAnimated(Range);
 
     protected override AudioBuffer ProcessStatic(AudioBuffer input, AudioProcessContext context)
     {
@@ -49,7 +48,8 @@ public sealed class GateNode : DynamicsNode
                 ComputeCoeff(p.Attack, context.SampleRate),
                 ComputeCoeff(p.Release, context.SampleRate),
                 p,
-                HoldSamples(p.Hold, context.SampleRate));
+                HoldSamples(p.Hold, context.SampleRate)
+            );
 
             ApplyLinkedGain(input, output, 0, input.SampleCount, ref gain);
 
@@ -99,7 +99,12 @@ public sealed class GateNode : DynamicsNode
 
                 var chunkRange = context.GetChunkRange(processed, chunkSize);
 
-                context.AnimationSampler.SampleBuffer(Threshold, chunkRange, context.SampleRate, thresholds[..chunkSize]);
+                context.AnimationSampler.SampleBuffer(
+                    Threshold,
+                    chunkRange,
+                    context.SampleRate,
+                    thresholds[..chunkSize]
+                );
                 context.AnimationSampler.SampleBuffer(Attack, chunkRange, context.SampleRate, attacks[..chunkSize]);
                 context.AnimationSampler.SampleBuffer(Hold, chunkRange, context.SampleRate, holds[..chunkSize]);
                 context.AnimationSampler.SampleBuffer(Release, chunkRange, context.SampleRate, releases[..chunkSize]);
@@ -124,7 +129,13 @@ public sealed class GateNode : DynamicsNode
     {
         return new EffectiveParameters
         {
-            Threshold = Sanitize(Threshold.Value, DefaultThresholdDb, MinThresholdDb, MaxThresholdDb, nameof(Threshold)),
+            Threshold = Sanitize(
+                Threshold.Value,
+                DefaultThresholdDb,
+                MinThresholdDb,
+                MaxThresholdDb,
+                nameof(Threshold)
+            ),
             Attack = Sanitize(Attack.Value, DefaultAttackMs, MinAttackMs, MaxAttackMs, nameof(Attack)),
             Hold = Sanitize(Hold.Value, DefaultHoldMs, MinHoldMs, MaxHoldMs, nameof(Hold)),
             Release = Sanitize(Release.Value, DefaultReleaseMs, MinReleaseMs, MaxReleaseMs, nameof(Release)),
@@ -133,8 +144,13 @@ public sealed class GateNode : DynamicsNode
     }
 
     private EffectiveParameters SanitizeAnimated(
-        float threshold, float attack, float hold, float release, float range,
-        in EffectiveParameters fallback)
+        float threshold,
+        float attack,
+        float hold,
+        float release,
+        float range,
+        in EffectiveParameters fallback
+    )
     {
         return new EffectiveParameters
         {
@@ -199,7 +215,12 @@ public sealed class GateNode : DynamicsNode
     }
 
     private readonly struct StaticGain(
-        GateNode node, float attackCoeff, float releaseCoeff, EffectiveParameters p, int holdSamples) : ILinkedGain
+        GateNode node,
+        float attackCoeff,
+        float releaseCoeff,
+        EffectiveParameters p,
+        int holdSamples
+    ) : ILinkedGain
     {
         public float Next(int index, float peak) => node.NextGain(peak, attackCoeff, releaseCoeff, p, holdSamples);
     }
@@ -224,7 +245,13 @@ public sealed class GateNode : DynamicsNode
         {
             int i = index - ChunkStart;
             EffectiveParameters p = Node.SanitizeAnimated(
-                Thresholds[i], Attacks[i], Holds[i], Releases[i], Ranges[i], Fallback);
+                Thresholds[i],
+                Attacks[i],
+                Holds[i],
+                Releases[i],
+                Ranges[i],
+                Fallback
+            );
 
             if (p.Attack != LastAttackMs)
             {

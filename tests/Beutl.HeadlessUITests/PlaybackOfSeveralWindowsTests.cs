@@ -19,13 +19,22 @@ public sealed class PlaybackOfSeveralWindowsTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    public enum Start { PlayButton, PresentationWindow, Extension, ExtensionOnAnotherThread, ShuttleForward, ShuttleBackward }
+    public enum Start
+    {
+        PlayButton,
+        PresentationWindow,
+        Extension,
+        ExtensionOnAnotherThread,
+        ShuttleForward,
+        ShuttleBackward,
+    }
 
     [AvaloniaTest]
     public async Task Playback_pauses_the_player_of_the_other_window([Values] Start start)
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        PlayerViewModel playing = await OpenPlayerAsync(windows.First), starting = await OpenPlayerAsync(windows.Second);
+        PlayerViewModel playing = await OpenPlayerAsync(windows.First),
+            starting = await OpenPlayerAsync(windows.Second);
         TaskCompletionSource playback = LookLikePlaying(playing);
 
         // A preview that is only drawn is no playback.
@@ -36,7 +45,11 @@ public sealed class PlaybackOfSeveralWindowsTests
         bool? startedByThen = null;
         using IDisposable pause = playing.IsPlaying.Skip(1).Subscribe(_ => startedByThen = starting.IsPlaying.Value);
         await StartAsync(starting, start);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !playing.IsPlaying.Value, s_timeout, "The other window plays on.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !playing.IsPlaying.Value,
+            s_timeout,
+            "The other window plays on."
+        );
 
         Assert.That(PauseOf(starting).IsCompleted, Is.True, "Nobody has paused the one that has started.");
         if (start != Start.ExtensionOnAnotherThread)
@@ -50,10 +63,14 @@ public sealed class PlaybackOfSeveralWindowsTests
     public async Task The_new_playback_does_not_wait_for_the_other_one_to_stop()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        PlayerViewModel playing = await OpenPlayerAsync(windows.First), starting = await OpenPlayerAsync(windows.Second);
+        PlayerViewModel playing = await OpenPlayerAsync(windows.First),
+            starting = await OpenPlayerAsync(windows.Second);
         TaskCompletionSource playback = LookLikePlaying(playing);
         using var composed = new ManualResetEventSlim();
-        Task composing = ComposeThread.Dispatcher.InvokeAsync(() => { composed.Wait(s_timeout); });
+        Task composing = ComposeThread.Dispatcher.InvokeAsync(() =>
+        {
+            composed.Wait(s_timeout);
+        });
         try
         {
             starting.ShuttleForward();
@@ -79,7 +96,8 @@ public sealed class PlaybackOfSeveralWindowsTests
     public async Task Of_two_that_start_at_once_one_plays_on(bool oldestFirst)
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        PlayerViewModel first = await OpenPlayerAsync(windows.First), second = await OpenPlayerAsync(windows.Second);
+        PlayerViewModel first = await OpenPlayerAsync(windows.First),
+            second = await OpenPlayerAsync(windows.Second);
         (PlayerViewModel earlier, PlayerViewModel later) = oldestFirst ? (first, second) : (second, first);
 
         earlier.ShuttleForward();
@@ -95,12 +113,14 @@ public sealed class PlaybackOfSeveralWindowsTests
     public async Task What_the_players_of_one_window_do_is_up_to_it()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        PlayerViewModel own = await OpenPlayerAsync(windows.First), other = await OpenPlayerAsync(windows.Second);
+        PlayerViewModel own = await OpenPlayerAsync(windows.First),
+            other = await OpenPlayerAsync(windows.Second);
         windows.First.MenuBar.OpenFileCore(SceneOf(TwoMainWindows.WriteProject("second-scene")));
         HeadlessTestHelpers.Settle();
         PlayerViewModel starting = TwoMainWindows.EditorOf(windows.First).Player;
         Assert.That(starting, Is.Not.SameAs(own));
-        TaskCompletionSource ownPlayback = LookLikePlaying(own), otherPlayback = LookLikePlaying(other);
+        TaskCompletionSource ownPlayback = LookLikePlaying(own),
+            otherPlayback = LookLikePlaying(other);
 
         starting.ShuttleForward();
 
@@ -177,12 +197,16 @@ public sealed class PlaybackOfSeveralWindowsTests
     private static async Task WaitUntilItMovesAsync(PlayerViewModel player)
     {
         MediaTime from = ClockOf(player).CurrentTime.Value;
-        await HeadlessTestHelpers.WaitUntilAsync(() => ClockOf(player).CurrentTime.Value > from, s_timeout, "It does not play.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => ClockOf(player).CurrentTime.Value > from,
+            s_timeout,
+            "It does not play."
+        );
         Assert.That(player.IsPlaying.Value, Is.True);
     }
 
-    private static IEditorClock ClockOf(PlayerViewModel player)
-        => (IEditorClock)player.EditViewModel.GetService(typeof(IEditorClock))!;
+    private static IEditorClock ClockOf(PlayerViewModel player) =>
+        (IEditorClock)player.EditViewModel.GetService(typeof(IEditorClock))!;
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_playbackTask")]
     private static extern ref Task PlaybackOf(PlayerViewModel player);

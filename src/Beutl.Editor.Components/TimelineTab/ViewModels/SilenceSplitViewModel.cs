@@ -27,7 +27,15 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
     private bool _disposed;
     private bool _applying;
 
-    public SilenceSplitViewModel(Beutl.Media.FontManager fonts, Scene scene, Element element, HistoryManager history, EditorConfig configuration, DecoderRegistry decoders, IPreviewPlayer? player = null)
+    public SilenceSplitViewModel(
+        Beutl.Media.FontManager fonts,
+        Scene scene,
+        Element element,
+        HistoryManager history,
+        EditorConfig configuration,
+        DecoderRegistry decoders,
+        IPreviewPlayer? player = null
+    )
     {
         _fonts = fonts;
         _decoders = decoders;
@@ -60,6 +68,7 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
     public IReadOnlyList<WaveformChunk> PreviewChunks { get; private set; } = [];
     public bool CanZoomIn => _previewWindow.CanZoomIn;
     public bool CanZoomOut => _previewWindow.CanZoomOut;
+
     // Preview coordinates are clip-local. Zooming never changes the full-clip detection or cuts.
     public TimeRange PreviewRange => _previewWindow.Range;
     public event EventHandler? PreviewChanged;
@@ -72,8 +81,10 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
     IReactiveProperty<bool> IAnalysisPreview.IsProgressIndeterminate => IsProgressIndeterminate;
     IReactiveProperty<string> IAnalysisPreview.Status => Status;
 
-    public static bool CanAnalyze(Scene scene, Element element)
-        => scene.Children.Contains(element) && !scene.IsElementLocked(element) && SilenceWaveform.HasAnalyzableAudio(element);
+    public static bool CanAnalyze(Scene scene, Element element) =>
+        scene.Children.Contains(element)
+        && !scene.IsElementLocked(element)
+        && SilenceWaveform.HasAnalyzableAudio(element);
 
     public async Task AnalyzeAsync()
     {
@@ -83,7 +94,8 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
         try
         {
             TaskScheduler owner = SynchronizationContext.Current is null
-                ? TaskScheduler.Current : TaskScheduler.FromCurrentSynchronizationContext();
+                ? TaskScheduler.Current
+                : TaskScheduler.FromCurrentSynchronizationContext();
             int count = SilenceWaveform.GetChunkCount(ClipRange.Duration);
             // Unknown chunks retain NaN; an absent source/read failure must never delete a clip.
             var chunks = Enumerable.Range(0, count).Select(i => new WaveformChunk(i, float.NaN, float.NaN)).ToArray();
@@ -96,22 +108,40 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
                 int reported = 0;
                 // Keep the million-bin enumeration off the UI context. Only percentage changes
                 // return to its scheduler, and are awaited so none can arrive after completion.
-                await foreach (WaveformChunk chunk in SilenceWaveform.GetChunksAsync(_fonts, _scene, _element, count, ct, ObserveScene, _decoders).ConfigureAwait(false))
+                await foreach (
+                    WaveformChunk chunk in SilenceWaveform
+                        .GetChunksAsync(_fonts, _scene, _element, count, ct, ObserveScene, _decoders)
+                        .ConfigureAwait(false)
+                )
                 {
                     chunks[chunk.Index] = chunk;
                     int progress = (int)((long)(chunk.Index + 1) * 100 / count);
-                    if (progress <= reported) continue;
+                    if (progress <= reported)
+                        continue;
                     reported = progress;
-                    await Task.Factory.StartNew(() =>
-                    {
-                        if (_disposed) return;
-                        Progress.Value = progress;
-                        if (!_stale) Status.Value = $"{Strings.SilenceSplit_Analyzing} {progress}%";
-                    }, ct, TaskCreationOptions.DenyChildAttach, owner).ConfigureAwait(false);
+                    await Task
+                        .Factory.StartNew(
+                            () =>
+                            {
+                                if (_disposed)
+                                    return;
+                                Progress.Value = progress;
+                                if (!_stale)
+                                    Status.Value = $"{Strings.SilenceSplit_Analyzing} {progress}%";
+                            },
+                            ct,
+                            TaskCreationOptions.DenyChildAttach,
+                            owner
+                        )
+                        .ConfigureAwait(false);
                 }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { if (!_disposed) IsBusy.Value = false; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            if (!_disposed)
+                IsBusy.Value = false;
+        }
         catch (Exception ex)
         {
             IsBusy.Value = false;
@@ -134,17 +164,20 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
 
     public void ZoomPreview(double factor, double anchor)
     {
-        if (_previewWindow.Zoom(factor, anchor)) RefreshPreview();
+        if (_previewWindow.Zoom(factor, anchor))
+            RefreshPreview();
     }
 
     public void ScrollPreview(double seconds)
     {
-        if (_previewWindow.Scroll(seconds)) RefreshPreview();
+        if (_previewWindow.Scroll(seconds))
+            RefreshPreview();
     }
 
     public void PanPreview(double seconds)
     {
-        if (_previewWindow.Pan(seconds)) RefreshPreview();
+        if (_previewWindow.Pan(seconds))
+            RefreshPreview();
     }
 
     public void ResetPreview()
@@ -168,12 +201,14 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
         var preview = new WaveformChunk[count];
         for (int i = 0; i < count; i++)
         {
-            float min = 0, max = 0;
+            float min = 0,
+                max = 0;
             int start = windowStart + (int)((long)i * windowCount / count);
             int end = windowStart + (int)((long)(i + 1) * windowCount / count);
             for (int j = start; j < end; j++)
             {
-                if (!float.IsFinite(_chunks[j].MinValue) || !float.IsFinite(_chunks[j].MaxValue)) continue;
+                if (!float.IsFinite(_chunks[j].MinValue) || !float.IsFinite(_chunks[j].MaxValue))
+                    continue;
                 min = Math.Min(min, _chunks[j].MinValue);
                 max = Math.Max(max, _chunks[j].MaxValue);
             }
@@ -184,20 +219,36 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
 
     private void Recalculate()
     {
-        if (_stale || IsBusy.Value || _chunks.Length == 0) return;
-        bool valid = ThresholdDb.Value is >= -120 and <= 0 && MinimumMilliseconds.Value is > 0 && PaddingMilliseconds.Value is >= 0;
-        Ranges = valid ? SilenceSplitService.Plan(_scene, _element, SilenceDetector.Detect(_chunks, ClipRange.Duration,
-            (double)ThresholdDb.Value.GetValueOrDefault(), MediaTime.FromSeconds((double)MinimumMilliseconds.Value.GetValueOrDefault() / 1000),
-            MediaTime.FromSeconds((double)PaddingMilliseconds.Value.GetValueOrDefault() / 1000))) : [];
+        if (_stale || IsBusy.Value || _chunks.Length == 0)
+            return;
+        bool valid =
+            ThresholdDb.Value is >= -120 and <= 0
+            && MinimumMilliseconds.Value is > 0
+            && PaddingMilliseconds.Value is >= 0;
+        Ranges = valid
+            ? SilenceSplitService.Plan(
+                _scene,
+                _element,
+                SilenceDetector.Detect(
+                    _chunks,
+                    ClipRange.Duration,
+                    (double)ThresholdDb.Value.GetValueOrDefault(),
+                    MediaTime.FromSeconds((double)MinimumMilliseconds.Value.GetValueOrDefault() / 1000),
+                    MediaTime.FromSeconds((double)PaddingMilliseconds.Value.GetValueOrDefault() / 1000)
+                )
+            )
+            : [];
         CanApply.Value = valid && Ranges.Count > 0;
-        Status.Value = !valid ? Strings.SilenceSplit_InvalidParameters
+        Status.Value = !valid
+            ? Strings.SilenceSplit_InvalidParameters
             : string.Format(Strings.SilenceSplit_Summary, Ranges.Count, Ranges.Sum(r => r.Duration.ToSeconds()));
         PreviewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public async Task<bool> ApplyAsync()
     {
-        if (!CanApply.Value || _stale || _disposed || _applying) return false;
+        if (!CanApply.Value || _stale || _disposed || _applying)
+            return false;
         _applying = true;
         IsBusy.Value = true;
         Progress.Value = 0;
@@ -205,30 +256,46 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
         Status.Value = Strings.SilenceSplit_Applying;
         try
         {
-            if (_player != null) await _player.Pause();
+            if (_player != null)
+                await _player.Pause();
             // The tab or scene can change while playback relinquishes its readers.
-            if (!CanApply.Value || _stale || _disposed) return false;
+            if (!CanApply.Value || _stale || _disposed)
+                return false;
             // Keep observing during preparation, including failures. Publication invalidates these
             // ranges too, but a failed preparation with no document edits can still be retried.
             var progress = new Progress<int>(value =>
             {
                 // Progress callbacks are posted to the owning context and may arrive after the
                 // operation or tab has ended. Never overwrite its final status with a late update.
-                if (!_applying || _stale || _disposed) return;
+                if (!_applying || _stale || _disposed)
+                    return;
                 Progress.Value = value;
                 IsProgressIndeterminate.Value = value == 100;
-                Status.Value = value == 100 ? Strings.SilenceSplit_Applying : $"{Strings.SilenceSplit_Preparing} {value}%";
+                Status.Value =
+                    value == 100 ? Strings.SilenceSplit_Applying : $"{Strings.SilenceSplit_Preparing} {value}%";
             });
-            bool applied = await _service.ApplyAsync(_scene, _element, Ranges, (SilenceSplitMode)ModeIndex.Value,
-                IncludeLinked.Value, _lifetime.Token, progress);
-            if (_disposed) return false;
+            bool applied = await _service.ApplyAsync(
+                _scene,
+                _element,
+                Ranges,
+                (SilenceSplitMode)ModeIndex.Value,
+                IncludeLinked.Value,
+                _lifetime.Token,
+                progress
+            );
+            if (_disposed)
+                return false;
             _stale = true;
             CanApply.Value = false;
-            if (applied) Progress.Value = 100;
+            if (applied)
+                Progress.Value = 100;
             Status.Value = applied ? Strings.Completed : Strings.SilenceSplit_Stale;
             return applied;
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return false; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            return false;
+        }
         finally
         {
             _applying = false;
@@ -242,23 +309,28 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
 
     private void OnSceneEdited(object? sender, EventArgs e)
     {
-        if (_stale) return;
+        if (_stale)
+            return;
         _stale = true;
         CanApply.Value = false;
         Status.Value = Strings.SilenceSplit_Stale;
-        if (!_applying) _lifetime.Cancel();
+        if (!_applying)
+            _lifetime.Cancel();
     }
 
     private void ObserveScene(Scene scene)
     {
-        if (_observedScenes.Add(scene)) scene.Edited += OnSceneEdited;
+        if (_observedScenes.Add(scene))
+            scene.Edited += OnSceneEdited;
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
-        foreach (Scene scene in _observedScenes) scene.Edited -= OnSceneEdited;
+        foreach (Scene scene in _observedScenes)
+            scene.Edited -= OnSceneEdited;
         _observedScenes.Clear();
         _lifetime.Cancel();
         _subscriptions.Dispose();

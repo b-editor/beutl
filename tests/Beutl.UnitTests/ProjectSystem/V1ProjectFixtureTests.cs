@@ -54,7 +54,8 @@ public class V1ProjectFixtureTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     [Test]
@@ -68,21 +69,24 @@ public class V1ProjectFixtureTests
         string actual = Describe(project);
 
         string approved = ReadResource(ApprovedResourceName).ReplaceLineEndings("\n");
-        if (actual == approved) return;
+        if (actual == approved)
+            return;
 
         string received = Path.Combine(TestContext.CurrentContext.WorkDirectory, "V1ProjectFixture.received.txt");
         File.WriteAllText(received, actual);
         TestContext.AddTestAttachment(received);
         Assert.Fail(
             $"Opening the 1.1.0 project no longer gives the approved result. {FirstDifference(approved, actual)}\n"
-            + $"The result was written to {received}. If the change is intended, copy it over "
-            + "tests/Beutl.UnitTests/Assets/V1ProjectFixture.approved.txt.");
+                + $"The result was written to {received}. If the change is intended, copy it over "
+                + "tests/Beutl.UnitTests/Assets/V1ProjectFixture.approved.txt."
+        );
     }
 
     private string ExtractFixture()
     {
         var assembly = typeof(V1ProjectFixtureTests).Assembly;
-        string[] names = assembly.GetManifestResourceNames()
+        string[] names = assembly
+            .GetManifestResourceNames()
             .Where(static name => name.StartsWith(FixtureResourcePrefix, StringComparison.Ordinal))
             .ToArray();
         Assert.That(names, Is.Not.Empty);
@@ -92,9 +96,10 @@ public class V1ProjectFixtureTests
             // Resource names flatten the folders: "V1Project.bep" is the project, and every other file is in
             // the scene folder, "V1Project/".
             string relative = name[FixtureResourcePrefix.Length..];
-            string path = relative == ProjectFileName
-                ? Path.Combine(_root, ProjectFileName)
-                : Path.Combine(_root, SceneDirectoryName, relative[(SceneDirectoryName.Length + 1)..]);
+            string path =
+                relative == ProjectFileName
+                    ? Path.Combine(_root, ProjectFileName)
+                    : Path.Combine(_root, SceneDirectoryName, relative[(SceneDirectoryName.Length + 1)..]);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using Stream input = assembly.GetManifestResourceStream(name)!;
             using FileStream output = File.Create(path);
@@ -107,7 +112,7 @@ public class V1ProjectFixtureTests
     private static string ReadResource(string name)
     {
         using Stream stream = typeof(V1ProjectFixtureTests).Assembly.GetManifestResourceStream(name)
-                              ?? throw new InvalidOperationException($"Missing resource {name}.");
+            ?? throw new InvalidOperationException($"Missing resource {name}.");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }
@@ -117,10 +122,14 @@ public class V1ProjectFixtureTests
         var text = new StringBuilder();
         void Line(string line = "") => text.Append(line).Append('\n');
 
-        Line($"Project variables: {string.Join(", ", project.Variables.Value.OrderBy(v => v.Key).Select(v => $"{v.Key}={v.Value}"))}".TrimEnd());
+        Line(
+            $"Project variables: {string.Join(", ", project.Variables.Value.OrderBy(v => v.Key).Select(v => $"{v.Key}={v.Value}"))}".TrimEnd()
+        );
         foreach (Scene scene in project.Items.OfType<Scene>())
         {
-            Line($"Scene \"{scene.Name.Value}\": {scene.FrameSize.Value.Width}x{scene.FrameSize.Value.Height}, {scene.FrameRate.Value} fps, {scene.SampleRate.Value} Hz, duration {scene.Duration.Value.ToTimeSpan()}, {scene.Children.Count} elements");
+            Line(
+                $"Scene \"{scene.Name.Value}\": {scene.FrameSize.Value.Width}x{scene.FrameSize.Value.Height}, {scene.FrameRate.Value} fps, {scene.SampleRate.Value} Hz, duration {scene.Duration.Value.ToTimeSpan()}, {scene.Children.Count} elements"
+            );
         }
 
         Line();
@@ -133,7 +142,9 @@ public class V1ProjectFixtureTests
             DescribeNotice(Line, $"scene \"{scene.Name.Value}\"", RecoveryProtectionNotice.Create(scene));
         }
 
-        foreach (Element element in project.Items.OfType<Scene>().SelectMany(s => s.Children).OrderBy(e => e.ZIndex.Value))
+        foreach (
+            Element element in project.Items.OfType<Scene>().SelectMany(s => s.Children).OrderBy(e => e.ZIndex.Value)
+        )
         {
             Line();
             DescribeElement(Line, element);
@@ -161,20 +172,27 @@ public class V1ProjectFixtureTests
     {
         string file = Path.GetFileName(element.Uri!.LocalPath);
         line($"Layer {element.ZIndex.Value}: \"{element.Name.Value}\" ({file})");
-        line($"  start {element.Start.Value.ToTimeSpan()}, length {element.Length.Value.ToTimeSpan()}, enabled {element.IsEnabled.Value}, accent color {element.AccentColor.Value}");
+        line(
+            $"  start {element.Start.Value.ToTimeSpan()}, length {element.Length.Value.ToTimeSpan()}, enabled {element.IsEnabled.Value}, accent color {element.AccentColor.Value}"
+        );
 
         // What 1.1.0 wrote for the element, read from its file.
         JsonObject written = JsonNode.Parse(File.ReadAllText(element.Uri.LocalPath))!.AsObject();
         JsonObject[] operators = written["Operation"]?["Children"]?.AsArray().OfType<JsonObject>().ToArray() ?? [];
-        string operatorList = string.Join(", ", operators.Select(static op =>
-            ShortTypeName((string?)op["$type"]) + ((bool?)op["IsEnabled"] == false ? " (turned off)" : string.Empty)));
+        string operatorList = string.Join(
+            ", ",
+            operators.Select(static op =>
+                ShortTypeName((string?)op["$type"]) + ((bool?)op["IsEnabled"] == false ? " (turned off)" : string.Empty)
+            )
+        );
         int nodes = written["NodeTree"]?["Nodes"]?.AsArray().Count ?? 0;
         line($"  1.1.0 wrote: operators [{operatorList}], UseNode {(bool?)written["UseNode"]}, {nodes} nodes");
 
         if (element.SuppressedStorageSource is { } kept)
         {
             line("  read-only: recovery keeps the file as 1.1.0 wrote it");
-            if (kept.HasNonFallbackIncidents) line("    with load incidents that hold no fallback");
+            if (kept.HasNonFallbackIncidents)
+                line("    with load incidents that hold no fallback");
             foreach (SuppressedRecoveryIncident incident in kept.RecoveryIncidents ?? [])
             {
                 line($"    incident: {incident.Reason} {incident.TypeName}: {incident.Message}");
@@ -203,7 +221,9 @@ public class V1ProjectFixtureTests
             line($"  [{index}] {obj.GetType().Name} for {typeName} ({fallback.Reason}{error})");
             if (fallback.Json?["Nodes"] is JsonArray nodes)
             {
-                line($"      nodes: {string.Join(", ", nodes.Select(static n => ShortTypeName((string?)n?["$type"])))}");
+                line(
+                    $"      nodes: {string.Join(", ", nodes.Select(static n => ShortTypeName((string?)n?["$type"])))}"
+                );
             }
 
             return;
@@ -218,7 +238,8 @@ public class V1ProjectFixtureTests
                 .Select(static property => property.Key)
                 .Where(key => key is not ("Id" or "$type") && !actual.ContainsKey(key))
                 .ToArray();
-            if (notRead.Length > 0) line($"      1.1.0 values not read: {string.Join(", ", notRead)}");
+            if (notRead.Length > 0)
+                line($"      1.1.0 values not read: {string.Join(", ", notRead)}");
         }
 
         // The element makes its objects follow its own range and layer, which the element line shows.
@@ -242,52 +263,54 @@ public class V1ProjectFixtureTests
         switch (actual)
         {
             case JsonObject actualObject:
+            {
+                var baselineObject = baseline as JsonObject;
+                string? typeName = (string?)actualObject["$type"];
+                if (typeName is not null && (string?)baselineObject?["$type"] != typeName)
                 {
-                    var baselineObject = baseline as JsonObject;
-                    string? typeName = (string?)actualObject["$type"];
-                    if (typeName is not null && (string?)baselineObject?["$type"] != typeName)
-                    {
-                        yield return $"{path}: {ShortTypeName(typeName)}";
-                        baselineObject = DefaultJson(TypeFormat.ToType(typeName));
-                    }
-                    else if (typeName is null && baselineObject is null && live is ICoreSerializable)
-                    {
-                        yield return $"{path}: {ShortTypeName(TypeFormat.ToString(live.GetType()))}";
-                        baselineObject = DefaultJson(live.GetType());
-                    }
-
-                    foreach ((string key, JsonNode? value) in actualObject)
-                    {
-                        if (key is "Id" or "$type") continue;
-                        foreach (string difference in Diff(value, baselineObject?[key], Join(path, key), Child(live, key)))
-                        {
-                            yield return difference;
-                        }
-                    }
-
-                    break;
+                    yield return $"{path}: {ShortTypeName(typeName)}";
+                    baselineObject = DefaultJson(TypeFormat.ToType(typeName));
                 }
+                else if (typeName is null && baselineObject is null && live is ICoreSerializable)
+                {
+                    yield return $"{path}: {ShortTypeName(TypeFormat.ToString(live.GetType()))}";
+                    baselineObject = DefaultJson(live.GetType());
+                }
+
+                foreach ((string key, JsonNode? value) in actualObject)
+                {
+                    if (key is "Id" or "$type")
+                        continue;
+                    foreach (string difference in Diff(value, baselineObject?[key], Join(path, key), Child(live, key)))
+                    {
+                        yield return difference;
+                    }
+                }
+
+                break;
+            }
 
             case JsonArray actualArray:
+            {
+                var baselineArray = baseline as JsonArray;
+                if (baselineArray?.Count != actualArray.Count)
                 {
-                    var baselineArray = baseline as JsonArray;
-                    if (baselineArray?.Count != actualArray.Count)
-                    {
-                        yield return $"{path}: {actualArray.Count} item(s)";
-                    }
-
-                    for (int i = 0; i < actualArray.Count; i++)
-                    {
-                        JsonNode? baselineItem = baselineArray is not null && i < baselineArray.Count ? baselineArray[i] : null;
-                        object? liveItem = live is IList list && i < list.Count ? list[i] : null;
-                        foreach (string difference in Diff(actualArray[i], baselineItem, $"{path}[{i}]", liveItem))
-                        {
-                            yield return difference;
-                        }
-                    }
-
-                    break;
+                    yield return $"{path}: {actualArray.Count} item(s)";
                 }
+
+                for (int i = 0; i < actualArray.Count; i++)
+                {
+                    JsonNode? baselineItem =
+                        baselineArray is not null && i < baselineArray.Count ? baselineArray[i] : null;
+                    object? liveItem = live is IList list && i < list.Count ? list[i] : null;
+                    foreach (string difference in Diff(actualArray[i], baselineItem, $"{path}[{i}]", liveItem))
+                    {
+                        yield return difference;
+                    }
+                }
+
+                break;
+            }
 
             default:
                 if (!JsonNode.DeepEquals(actual, baseline))
@@ -302,10 +325,12 @@ public class V1ProjectFixtureTests
     // A new object of the type as 2.x saves it, or null when the type cannot be created.
     private static JsonObject? DefaultJson(Type? type)
     {
-        if (type is null
+        if (
+            type is null
             || type.IsAbstract
             || !type.IsAssignableTo(typeof(ICoreSerializable))
-            || type.GetConstructor(Type.EmptyTypes) is null)
+            || type.GetConstructor(Type.EmptyTypes) is null
+        )
         {
             return null;
         }
@@ -318,15 +343,15 @@ public class V1ProjectFixtureTests
     }
 
     // The value of the property named key on a live object, or null.
-    private static object? Child(object? parent, string key)
-        => parent is CoreObject coreObject && coreObject.Properties.FirstOrDefault(p => p.Name == key) is { } property
+    private static object? Child(object? parent, string key) =>
+        parent is CoreObject coreObject && coreObject.Properties.FirstOrDefault(p => p.Name == key) is { } property
             ? property.Value
             : null;
 
     private static string Join(string path, string key) => path.Length == 0 ? key : $"{path}.{key}";
 
-    private static string ShortTypeName(string? typeName)
-        => typeName is null ? "(no $type)" : s_typeNameQualifier.Replace(typeName, string.Empty);
+    private static string ShortTypeName(string? typeName) =>
+        typeName is null ? "(no $type)" : s_typeNameQualifier.Replace(typeName, string.Empty);
 
     private static string FirstDifference(string expected, string actual)
     {

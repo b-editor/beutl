@@ -37,7 +37,8 @@ public class BrowserBookmarkIconTests
                 Assert.That(icon.Source != null, Is.EqualTo(!invalid));
                 var fallback = ((Panel)icon.Parent!).Children.OfType<TextBlock>().Single();
                 Assert.That(fallback.IsVisible, Is.EqualTo(invalid));
-                if (!invalid) Assert.That(((Bitmap)icon.Source!).PixelSize.Width, Is.EqualTo(48));
+                if (!invalid)
+                    Assert.That(((Bitmap)icon.Source!).PixelSize.Width, Is.EqualTo(48));
             }
             view.Dispose();
             Dispatcher.UIThread.RunJobs();
@@ -48,9 +49,14 @@ public class BrowserBookmarkIconTests
     [AvaloniaTest]
     public async Task RebindingAndDetachingDoNotDisplayLateResults()
     {
-        var firstResponse = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var client = new HttpClient(new IconHandler(uri => uri.Host == "first.example"
-            ? firstResponse.Task : Task.FromResult(Image(CreateIcon(false)))));
+        var firstResponse = new TaskCompletionSource<HttpResponseMessage>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        using var client = new HttpClient(
+            new IconHandler(uri =>
+                uri.Host == "first.example" ? firstResponse.Task : Task.FromResult(Image(CreateIcon(false)))
+            )
+        );
         var loader = new BrowserFaviconLoader(client);
         var icon = new BrowserBookmarkIcon { PageUrl = "https://first.example/", Loader = loader };
         var window = new Window { Content = icon };
@@ -72,7 +78,10 @@ public class BrowserBookmarkIconTests
             await icon.Loading;
             Assert.That(icon.Source, Is.Not.Null.And.Not.SameAs(current));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -95,17 +104,35 @@ public class BrowserBookmarkIconTests
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         profile.AddBookmark(new Uri("https://www.google.com/"), "Google");
         profile.AddBookmark(new Uri("https://www.youtube.com/"), "YouTube");
-        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, WebBrowserTabViewModel.BlankPage, profile);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false), faviconLoader: loader);
+        using var vm = new WebBrowserTabViewModel(
+            TestShell.CreateEditorContextMock().Object,
+            WebBrowserTabViewModel.BlankPage,
+            profile
+        );
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            faviconLoader: loader
+        );
         view.DataContext = vm;
-        var window = new Window { Content = view, Width = 400, Height = 360, RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 400,
+            Height = 360,
+            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
             await action(window, view);
         }
-        finally { window.Close(); Directory.Delete(root, true); }
+        finally
+        {
+            window.Close();
+            Directory.Delete(root, true);
+        }
     }
 
     private static byte[] CreateIcon(bool ico)
@@ -114,7 +141,8 @@ public class BrowserBookmarkIconTests
         bitmap.Erase(SKColors.CornflowerBlue);
         using var image = SKImage.FromBitmap(bitmap);
         using var png = image.Encode(SKEncodedImageFormat.Png, 100);
-        if (!ico) return png.ToArray();
+        if (!ico)
+            return png.ToArray();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write((ushort)0);
@@ -129,11 +157,14 @@ public class BrowserBookmarkIconTests
         return stream.ToArray();
     }
 
-    private static HttpResponseMessage Image(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+    private static HttpResponseMessage Image(byte[] bytes) =>
+        new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
 
     private sealed class IconHandler(Func<Uri, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => respond(request.RequestUri!);
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => respond(request.RequestUri!);
     }
 }

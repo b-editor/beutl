@@ -16,32 +16,43 @@ public static class ExportSourceValidator
     /// <summary>
     /// Collects the sources of the graphics pass for the single frame at <paramref name="time"/>.
     /// </summary>
-    public static IReadOnlySet<string> CollectRenderableSources(Scene scene, MediaTime time)
-        => CollectRenderableSources(
-            scene, new TimeRange(time, MediaTime.Zero),
-            [CompositionTarget.Graphics]);
+    public static IReadOnlySet<string> CollectRenderableSources(Scene scene, MediaTime time) =>
+        CollectRenderableSources(scene, new TimeRange(time, MediaTime.Zero), [CompositionTarget.Graphics]);
 
     /// <summary>
     /// Collects the sources rendered anywhere in <paramref name="range"/>. Both the graphics and audio passes
     /// are walked, since a layer muted for only one pass still contributes the other pass's sources.
     /// </summary>
-    public static IReadOnlySet<string> CollectRenderableSources(Scene scene, TimeRange range)
-        => CollectRenderableSources(scene, range, includeVideo: true, includeAudio: true);
+    public static IReadOnlySet<string> CollectRenderableSources(Scene scene, TimeRange range) =>
+        CollectRenderableSources(scene, range, includeVideo: true, includeAudio: true);
 
     /// <summary>Collects only sources used by the selected export passes.</summary>
     public static IReadOnlySet<string> CollectRenderableSources(
-        Scene scene, TimeRange range, bool includeVideo, bool includeAudio, Rational? frameRate = null)
-        => CollectRenderableSources(scene, range,
+        Scene scene,
+        TimeRange range,
+        bool includeVideo,
+        bool includeAudio,
+        Rational? frameRate = null
+    ) =>
+        CollectRenderableSources(
+            scene,
+            range,
             (includeVideo, includeAudio) switch
             {
                 (true, true) => [CompositionTarget.Graphics, CompositionTarget.Audio],
                 (true, false) => [CompositionTarget.Graphics],
                 (false, true) => [CompositionTarget.Audio],
                 _ => [],
-            }, frameRate);
+            },
+            frameRate
+        );
 
     private static IReadOnlySet<string> CollectRenderableSources(
-        Scene scene, TimeRange sceneWindow, CompositionTarget[] targets, Rational? frameRate = null)
+        Scene scene,
+        TimeRange sceneWindow,
+        CompositionTarget[] targets,
+        Rational? frameRate = null
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -55,8 +66,16 @@ public static class ExportSourceValidator
 
         foreach (CompositionTarget target in targets)
         {
-            foreach (IFileSource source in ProxySourceEnumerator.EnumerateRenderableSceneSources(
-                         scene, visitedScenes, target, sceneWindow, rate, sceneWindow.Start))
+            foreach (
+                IFileSource source in ProxySourceEnumerator.EnumerateRenderableSceneSources(
+                    scene,
+                    visitedScenes,
+                    target,
+                    sceneWindow,
+                    rate,
+                    sceneWindow.Start
+                )
+            )
             {
                 if (source.Uri is { IsFile: true } uri)
                     paths.Add(uri.LocalPath);

@@ -13,7 +13,8 @@ public sealed partial class MatrixTransform : Transform
         ScanProperties<MatrixTransform>();
     }
 
-    public MatrixTransform(Matrix matrix) : this()
+    public MatrixTransform(Matrix matrix)
+        : this()
     {
         Matrix.Value = matrix;
     }

@@ -78,11 +78,16 @@ public class VersionControlWorkingChangesTests
         await viewModel.WorkingChangesComputation;
 
         IReadOnlyList<VersionChangeRowViewModel> rows = viewModel.WorkingChanges.Rows;
-        Assert.That(rows.OfType<VersionChangeSectionRowViewModel>().Select(row => row.Text), Is.EqualTo(new[]
-        {
-            Format(Strings.VersionChange_ElementsFormat, 2),
-            Format(Strings.VersionChange_OtherFilesFormat, 1),
-        }));
+        Assert.That(
+            rows.OfType<VersionChangeSectionRowViewModel>().Select(row => row.Text),
+            Is.EqualTo(
+                new[]
+                {
+                    Format(Strings.VersionChange_ElementsFormat, 2),
+                    Format(Strings.VersionChange_OtherFilesFormat, 1),
+                }
+            )
+        );
         VersionChangeElementRowViewModel[] elements = [.. rows.OfType<VersionChangeElementRowViewModel>()];
         VersionChangeItemRowViewModel color = FindItem(viewModel, ProjectChangeKind.PropertyChanged);
         VersionChangeItemRowViewModel keyFrame = FindItem(viewModel, ProjectChangeKind.KeyFrameAdded);
@@ -91,12 +96,18 @@ public class VersionControlWorkingChangesTests
         {
             Assert.That(viewModel.DetailTitle.Value, Is.EqualTo(Strings.VersionChange_SinceLastVersion));
             Assert.That(viewModel.DetailCaption.Value, Is.EqualTo(Strings.VersionChange_WorkingTree));
-            Assert.That(viewModel.WorkingChanges.Summary.Value, Is.EqualTo(
-                $"{Format(Strings.VersionChange_ElementsFormat, 2)} · {Format(Strings.VersionChange_FilesFormat, 1)}"));
+            Assert.That(
+                viewModel.WorkingChanges.Summary.Value,
+                Is.EqualTo(
+                    $"{Format(Strings.VersionChange_ElementsFormat, 2)} · {Format(Strings.VersionChange_FilesFormat, 1)}"
+                )
+            );
             Assert.That(viewModel.WorkingChangesRow.Summary.Value, Is.EqualTo(viewModel.WorkingChanges.Summary.Value));
             Assert.That(elements.Select(element => element.Name), Is.EqualTo(new[] { "Clip", "Gone" }));
-            Assert.That(elements[0].Detail, Is.EqualTo(string.Format(
-                Strings.VersionChange_ElementSpanFormat, 1, FormatTime(2), FormatTime(6))));
+            Assert.That(
+                elements[0].Detail,
+                Is.EqualTo(string.Format(Strings.VersionChange_ElementSpanFormat, 1, FormatTime(2), FormatTime(6)))
+            );
             Assert.That(elements[0].IsExpanded.Value, Is.True);
             Assert.That(elements[0].Children, Is.EquivalentTo(new[] { color, keyFrame }));
             Assert.That(elements[1].IsRemoved, Is.True);
@@ -116,7 +127,10 @@ public class VersionControlWorkingChangesTests
         elements[0].IsExpanded.Value = false;
         Assert.That(viewModel.WorkingChanges.Rows, Does.Not.Contain(color).And.Not.Contain(keyFrame));
         elements[0].IsExpanded.Value = true;
-        Assert.That(viewModel.WorkingChanges.Rows.IndexOf(color), Is.GreaterThan(viewModel.WorkingChanges.Rows.IndexOf(elements[0])));
+        Assert.That(
+            viewModel.WorkingChanges.Rows.IndexOf(color),
+            Is.GreaterThan(viewModel.WorkingChanges.Rows.IndexOf(elements[0]))
+        );
     }
 
     [Test]
@@ -125,7 +139,8 @@ public class VersionControlWorkingChangesTests
         CommitInfo commit = new(HeadSha, HeadSha[..7], "Save", "Beutl Test", DateTimeOffset.UtcNow, SnapshotKind.Save);
         using Fixture fixture = await CreateFixtureAsync(history: [commit]);
         VersionControlTabViewModel viewModel = fixture.ViewModel;
-        fixture.Service.Setup(x => x.GetCommitFilesAsync(HeadSha, It.IsAny<CancellationToken>()))
+        fixture
+            .Service.Setup(x => x.GetCommitFilesAsync(HeadSha, It.IsAny<CancellationToken>()))
             .ReturnsAsync([new FileChange(ClipPath, FileChangeStatus.Modified)]);
         await viewModel.SelectCommitAsync(viewModel.Commits[0]);
 
@@ -163,16 +178,20 @@ public class VersionControlWorkingChangesTests
         await viewModel.WorkingChangesComputation;
         string next = new string('f', 40);
         CommitInfo second = new(next, next[..7], "Save", "Beutl Test", DateTimeOffset.UtcNow, SnapshotKind.Save);
-        fixture.Service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        fixture
+            .Service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([second, first]);
 
-        fixture.Service.Raise(x => x.StatusChanged += null, fixture.Service.Object,
+        fixture.Service.Raise(
+            x => x.StatusChanged += null,
+            fixture.Service.Object,
             new WorkspaceStatus("main", 0, 0, [new FileChange(ClipPath, FileChangeStatus.Modified)], false)
             {
                 HeadCommit = next,
                 NotificationSequence = 1,
                 ChangeKind = RepositoryChangeKind.Metadata,
-            });
+            }
+        );
         await viewModel.Initialization;
 
         Assert.Multiple(() =>
@@ -215,20 +234,29 @@ public class VersionControlWorkingChangesTests
         VersionControlTabViewModel viewModel = fixture.ViewModel;
         viewModel.IsSelected.Value = true;
         await viewModel.WorkingChangesComputation;
-        var stale = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stale = new TaskCompletionSource<IReadOnlyList<FileChange>>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         CancellationToken staleToken = default;
         int calls = 0;
-        fixture.Reader.Setup(x => x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
-            .Returns((ProjectRevision _, CancellationToken token) =>
-            {
-                if (++calls > 1)
+        fixture
+            .Reader.Setup(x =>
+                x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(
+                (ProjectRevision _, CancellationToken token) =>
                 {
-                    return Task.FromResult<IReadOnlyList<FileChange>>([new FileChange(ClipPath, FileChangeStatus.Modified)]);
-                }
+                    if (++calls > 1)
+                    {
+                        return Task.FromResult<IReadOnlyList<FileChange>>([
+                            new FileChange(ClipPath, FileChangeStatus.Modified),
+                        ]);
+                    }
 
-                staleToken = token;
-                return stale.Task;
-            });
+                    staleToken = token;
+                    return stale.Task;
+                }
+            );
 
         fixture.RaiseStatus(dirty: true);
         Task superseded = viewModel.WorkingChangesComputation;
@@ -242,7 +270,10 @@ public class VersionControlWorkingChangesTests
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>(), Is.Empty);
-            Assert.That(viewModel.WorkingChanges.Rows.OfType<VersionChangeElementRowViewModel>().Single().Name, Is.EqualTo("Clip"));
+            Assert.That(
+                viewModel.WorkingChanges.Rows.OfType<VersionChangeElementRowViewModel>().Single().Name,
+                Is.EqualTo("Clip")
+            );
             Assert.That(viewModel.WorkingChanges.IsComputing.Value, Is.False);
         });
     }
@@ -252,8 +283,14 @@ public class VersionControlWorkingChangesTests
     {
         using Fixture fixture = await CreateFixtureAsync();
         VersionControlTabViewModel viewModel = fixture.ViewModel;
-        fixture.Reader.Setup(x => x.ReadFilesAsync(
-                It.IsAny<ProjectRevision>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+        fixture
+            .Reader.Setup(x =>
+                x.ReadFilesAsync(
+                    It.IsAny<ProjectRevision>(),
+                    It.IsAny<IReadOnlyCollection<string>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ThrowsAsync(new RevisionReadLimitExceededException(1024));
 
         viewModel.OpenWorkingChangesDetail();
@@ -265,9 +302,14 @@ public class VersionControlWorkingChangesTests
             Assert.That(rows[0], Is.TypeOf<VersionChangeNoteRowViewModel>());
             Assert.That(((VersionChangeNoteRowViewModel)rows[0]).Text, Is.EqualTo(Strings.VersionChange_FileListOnly));
             Assert.That(rows.OfType<VersionChangeElementRowViewModel>(), Is.Empty);
-            Assert.That(rows.OfType<VersionChangeFileRowViewModel>().Select(row => (row.Path, row.StatusText, row.IsText)),
-                Is.EqualTo(new[] { (ProjectPath, "M", true), (ClipPath, "M", true), (GonePath, "D", true) }));
-            Assert.That(viewModel.WorkingChanges.Summary.Value, Is.EqualTo(Format(Strings.VersionChange_FilesFormat, 3)));
+            Assert.That(
+                rows.OfType<VersionChangeFileRowViewModel>().Select(row => (row.Path, row.StatusText, row.IsText)),
+                Is.EqualTo(new[] { (ProjectPath, "M", true), (ClipPath, "M", true), (GonePath, "D", true) })
+            );
+            Assert.That(
+                viewModel.WorkingChanges.Summary.Value,
+                Is.EqualTo(Format(Strings.VersionChange_FilesFormat, 3))
+            );
         });
     }
 
@@ -275,8 +317,9 @@ public class VersionControlWorkingChangesTests
     public async Task Clicking_an_element_row_selects_the_element_and_brings_nothing_else_to_the_front()
     {
         using Fixture fixture = await CreateListedFixtureAsync();
-        VersionChangeElementRowViewModel clip = fixture.ViewModel.WorkingChanges.Rows
-            .OfType<VersionChangeElementRowViewModel>().First();
+        VersionChangeElementRowViewModel clip = fixture
+            .ViewModel.WorkingChanges.Rows.OfType<VersionChangeElementRowViewModel>()
+            .First();
 
         fixture.ViewModel.WorkingChanges.Locate(clip);
 
@@ -339,8 +382,9 @@ public class VersionControlWorkingChangesTests
     public async Task Clicking_a_removed_element_row_flashes_its_former_span()
     {
         using Fixture fixture = await CreateListedFixtureAsync();
-        VersionChangeElementRowViewModel gone = fixture.ViewModel.WorkingChanges.Rows
-            .OfType<VersionChangeElementRowViewModel>().Single(row => row.IsRemoved);
+        VersionChangeElementRowViewModel gone = fixture
+            .ViewModel.WorkingChanges.Rows.OfType<VersionChangeElementRowViewModel>()
+            .Single(row => row.IsRemoved);
 
         fixture.ViewModel.WorkingChanges.Locate(gone);
 
@@ -359,8 +403,9 @@ public class VersionControlWorkingChangesTests
     [Test]
     public async Task A_trimmed_end_seeks_to_the_last_frame_of_the_element()
     {
-        using Fixture fixture = await CreateFixtureAsync(change: (element, _) =>
-            element.Length.Value = MediaTime.FromSeconds(3));
+        using Fixture fixture = await CreateFixtureAsync(
+            change: (element, _) => element.Length.Value = MediaTime.FromSeconds(3)
+        );
         fixture.ViewModel.OpenWorkingChangesDetail();
         await fixture.ViewModel.WorkingChangesComputation;
 
@@ -384,11 +429,10 @@ public class VersionControlWorkingChangesTests
             Assert.That(color.CanRevealProperties, Is.True);
             Assert.That(color.CanOpenGraphEditor, Is.False);
             Assert.That(keyFrame.CanRevealProperties && keyFrame.CanOpenGraphEditor, Is.True);
-            Assert.That(fixture.Locator.Calls.Select(call => call.Options), Is.EqualTo(new[]
-            {
-                SceneLocateOptions.RevealProperties,
-                SceneLocateOptions.OpenGraphEditor,
-            }));
+            Assert.That(
+                fixture.Locator.Calls.Select(call => call.Options),
+                Is.EqualTo(new[] { SceneLocateOptions.RevealProperties, SceneLocateOptions.OpenGraphEditor })
+            );
             Assert.That(fixture.Locator.Calls[1].Location.KeyFrame, Is.SameAs(fixture.AddedKeyFrame));
         });
     }
@@ -423,26 +467,49 @@ public class VersionControlWorkingChangesTests
         using Fixture fixture = await CreateListedFixtureAsync();
         var head = new ProjectRevision.Commit(HeadSha);
 
-        fixture.Reader.Verify(x => x.GetChangesAgainstWorkingTreeAsync(head, It.IsAny<CancellationToken>()), Times.Once);
-        fixture.Reader.Verify(x => x.ReadFilesAsync(
-            head, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Once);
-        fixture.Reader.Verify(x => x.GetChangesAgainstWorkingTreeAsync(
-            It.Is<ProjectRevision>(revision => revision != head), It.IsAny<CancellationToken>()), Times.Never);
-        fixture.Reader.Verify(x => x.ReadFilesAsync(
-            It.Is<ProjectRevision>(revision => revision != head),
-            It.IsAny<IReadOnlyCollection<string>>(),
-            It.IsAny<CancellationToken>()), Times.Never);
+        fixture.Reader.Verify(
+            x => x.GetChangesAgainstWorkingTreeAsync(head, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        fixture.Reader.Verify(
+            x => x.ReadFilesAsync(head, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        fixture.Reader.Verify(
+            x =>
+                x.GetChangesAgainstWorkingTreeAsync(
+                    It.Is<ProjectRevision>(revision => revision != head),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+        fixture.Reader.Verify(
+            x =>
+                x.ReadFilesAsync(
+                    It.Is<ProjectRevision>(revision => revision != head),
+                    It.IsAny<IReadOnlyCollection<string>>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
     }
 
     [Test]
     public async Task The_diff_toggle_reads_the_line_diff_of_a_text_file_at_the_same_commit()
     {
         using Fixture fixture = await CreateListedFixtureAsync();
-        fixture.Reader.Setup(x => x.GetDiffAgainstWorkingTreeAsync(
-                It.IsAny<ProjectRevision>(), ProjectPath, It.IsAny<CancellationToken>()))
+        fixture
+            .Reader.Setup(x =>
+                x.GetDiffAgainstWorkingTreeAsync(
+                    It.IsAny<ProjectRevision>(),
+                    ProjectPath,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync("@@ -1 +1 @@\n-old\n+new");
-        VersionChangeFileRowViewModel file = fixture.ViewModel.WorkingChanges.Rows
-            .OfType<VersionChangeFileRowViewModel>().Single();
+        VersionChangeFileRowViewModel file = fixture
+            .ViewModel.WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+            .Single();
 
         file.IsDiffExpanded.Value = true;
         await file.DiffLoad;
@@ -450,13 +517,27 @@ public class VersionControlWorkingChangesTests
         Assert.Multiple(() =>
         {
             Assert.That(file.DiffToggleText.Value, Is.EqualTo(Strings.VersionChange_HideDiff));
-            Assert.That(file.DiffLines.Select(line => line.Kind), Is.EqualTo(new[]
-            {
-                VersionControlDiffLineKind.Header, VersionControlDiffLineKind.Removed, VersionControlDiffLineKind.Added,
-            }));
+            Assert.That(
+                file.DiffLines.Select(line => line.Kind),
+                Is.EqualTo(
+                    new[]
+                    {
+                        VersionControlDiffLineKind.Header,
+                        VersionControlDiffLineKind.Removed,
+                        VersionControlDiffLineKind.Added,
+                    }
+                )
+            );
         });
-        fixture.Reader.Verify(x => x.GetDiffAgainstWorkingTreeAsync(
-            new ProjectRevision.Commit(HeadSha), ProjectPath, It.IsAny<CancellationToken>()), Times.Once);
+        fixture.Reader.Verify(
+            x =>
+                x.GetDiffAgainstWorkingTreeAsync(
+                    new ProjectRevision.Commit(HeadSha),
+                    ProjectPath,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
     }
 
     // Scene items are what the second part of the detector reports; the list and the locator handle them already.
@@ -470,19 +551,29 @@ public class VersionControlWorkingChangesTests
         scene.Layers.Add(layer);
         (Scene, string)[] scenes = [(scene, ScenePath)];
 
-        SceneLocation? Resolve(ProjectChange change)
-            => VersionChangeLocationResolver.Resolve(new VersionChangeTarget(ScenePath, null, change), scenes, StringComparison.Ordinal);
+        SceneLocation? Resolve(ProjectChange change) =>
+            VersionChangeLocationResolver.Resolve(
+                new VersionChangeTarget(ScenePath, null, change),
+                scenes,
+                StringComparison.Ordinal
+            );
 
         SceneLocation? liveMarker = Resolve(SceneItem(ProjectChangeKind.MarkerChanged, markerId: marker.Id.Value));
-        SceneLocation? removedMarker = Resolve(SceneItem(
-            ProjectChangeKind.MarkerRemoved, time: MediaTime.FromSeconds(4), markerId: Guid.NewGuid()));
-        SceneLocation? liveLayer = Resolve(SceneItem(ProjectChangeKind.LayerSettingChanged, objectPath: [layer.Id.Value]));
+        SceneLocation? removedMarker = Resolve(
+            SceneItem(ProjectChangeKind.MarkerRemoved, time: MediaTime.FromSeconds(4), markerId: Guid.NewGuid())
+        );
+        SceneLocation? liveLayer = Resolve(
+            SceneItem(ProjectChangeKind.LayerSettingChanged, objectPath: [layer.Id.Value])
+        );
         SceneLocation? setting = Resolve(SceneItem(ProjectChangeKind.SceneSettingChanged));
 
         Assert.Multiple(() =>
         {
             Assert.That(liveMarker?.Marker, Is.SameAs(marker));
-            Assert.That(removedMarker?.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(4), MediaTime.FromFrames(1, s_frameRate))));
+            Assert.That(
+                removedMarker?.Range,
+                Is.EqualTo(new TimeRange(MediaTime.FromSeconds(4), MediaTime.FromFrames(1, s_frameRate)))
+            );
             Assert.That(removedMarker?.LayerNumber, Is.Null);
             Assert.That(liveLayer?.Layer, Is.SameAs(layer));
             Assert.That(setting, Is.Null);
@@ -493,34 +584,80 @@ public class VersionControlWorkingChangesTests
     public void Several_scenes_get_a_header_each_and_folded_changes_show_their_count()
     {
         var element = new ElementChanges(
-            Guid.NewGuid(), ElementChangeStatus.Modified, "Title", "a/title.belm", 0, MediaTime.Zero,
-            MediaTime.FromSeconds(1), Colors.Red,
-            [new ProjectChange(ProjectChangeKind.KeyFrameValueChanged, "Changed a keyframe value", "Text › Size",
-                null, null, null, [Guid.NewGuid()], "Size", KeyFrameId: Guid.NewGuid(), Count: 5)]);
+            Guid.NewGuid(),
+            ElementChangeStatus.Modified,
+            "Title",
+            "a/title.belm",
+            0,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            Colors.Red,
+            [
+                new ProjectChange(
+                    ProjectChangeKind.KeyFrameValueChanged,
+                    "Changed a keyframe value",
+                    "Text › Size",
+                    null,
+                    null,
+                    null,
+                    [Guid.NewGuid()],
+                    "Size",
+                    KeyFrameId: Guid.NewGuid(),
+                    Count: 5
+                ),
+            ]
+        );
         var changes = new ProjectChangeSet(
             [
-                new SceneChanges("a/a.scene", "A", [SceneItem(ProjectChangeKind.MarkerAdded, markerId: Guid.NewGuid(), count: 2)], []),
+                new SceneChanges(
+                    "a/a.scene",
+                    "A",
+                    [SceneItem(ProjectChangeKind.MarkerAdded, markerId: Guid.NewGuid(), count: 2)],
+                    []
+                ),
                 new SceneChanges("b/b.scene", "B", [], [element]),
             ],
-            []);
+            []
+        );
         var content = new VersionChangeListContent(changes, new ProjectRevision.Commit(HeadSha), OmittedFileCount: 3);
         var formatter = new VersionChangeRowFormatter(TimeDisplayFormat.Timecode, _ => s_frameRate);
 
-        List<VersionChangeRowViewModel> rows = VersionChangeRowBuilder.Build(content, formatter, _ => true, _ => false, _ => { }, _ => { });
+        List<VersionChangeRowViewModel> rows = VersionChangeRowBuilder.Build(
+            content,
+            formatter,
+            _ => true,
+            _ => false,
+            _ => { },
+            _ => { }
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(rows.OfType<VersionChangeSceneRowViewModel>().Select(row => row.Name), Is.EqualTo(new[] { "A", "B" }));
-            Assert.That(rows.OfType<VersionChangeSectionRowViewModel>().Select(row => row.Text), Is.EqualTo(new[]
-            {
-                Strings.VersionChange_SceneSection, Format(Strings.VersionChange_ElementsFormat, 1),
-            }));
-            Assert.That(rows.OfType<VersionChangeElementRowViewModel>().Single().Children.Single().Title,
-                Is.EqualTo("Changed a keyframe value ×5"));
+            Assert.That(
+                rows.OfType<VersionChangeSceneRowViewModel>().Select(row => row.Name),
+                Is.EqualTo(new[] { "A", "B" })
+            );
+            Assert.That(
+                rows.OfType<VersionChangeSectionRowViewModel>().Select(row => row.Text),
+                Is.EqualTo(
+                    new[] { Strings.VersionChange_SceneSection, Format(Strings.VersionChange_ElementsFormat, 1) }
+                )
+            );
+            Assert.That(
+                rows.OfType<VersionChangeElementRowViewModel>().Single().Children.Single().Title,
+                Is.EqualTo("Changed a keyframe value ×5")
+            );
             Assert.That(rows[^1], Is.TypeOf<VersionChangeNoteRowViewModel>());
-            Assert.That(((VersionChangeNoteRowViewModel)rows[^1]).Text, Is.EqualTo(Format(Strings.VersionChange_MoreFilesFormat, 3)));
-            Assert.That(VersionChangeRowBuilder.Summarize(content), Is.EqualTo(
-                $"{Format(Strings.VersionChange_ElementsFormat, 1)} · {Format(Strings.VersionChange_MarkersFormat, 2)}"));
+            Assert.That(
+                ((VersionChangeNoteRowViewModel)rows[^1]).Text,
+                Is.EqualTo(Format(Strings.VersionChange_MoreFilesFormat, 3))
+            );
+            Assert.That(
+                VersionChangeRowBuilder.Summarize(content),
+                Is.EqualTo(
+                    $"{Format(Strings.VersionChange_ElementsFormat, 1)} · {Format(Strings.VersionChange_MarkersFormat, 2)}"
+                )
+            );
         });
     }
 
@@ -529,17 +666,19 @@ public class VersionControlWorkingChangesTests
         MediaTime? time = null,
         Guid? markerId = null,
         IReadOnlyList<Guid>? objectPath = null,
-        int count = 1)
-        => new(kind, kind.ToString(), null, null, null, time, objectPath ?? [], null, MarkerId: markerId, Count: count);
+        int count = 1
+    ) => new(kind, kind.ToString(), null, null, null, time, objectPath ?? [], null, MarkerId: markerId, Count: count);
 
-    private static VersionChangeItemRowViewModel FindItem(VersionControlTabViewModel viewModel, ProjectChangeKind kind)
-        => viewModel.WorkingChanges.Rows.OfType<VersionChangeItemRowViewModel>().Single(row => row.Change.Kind == kind);
+    private static VersionChangeItemRowViewModel FindItem(
+        VersionControlTabViewModel viewModel,
+        ProjectChangeKind kind
+    ) => viewModel.WorkingChanges.Rows.OfType<VersionChangeItemRowViewModel>().Single(row => row.Change.Kind == kind);
 
-    private static string Format(string format, int count)
-        => string.Format(System.Globalization.CultureInfo.CurrentCulture, format, count);
+    private static string Format(string format, int count) =>
+        string.Format(System.Globalization.CultureInfo.CurrentCulture, format, count);
 
-    private static string FormatTime(double seconds)
-        => TimeDisplayFormatter.Format(MediaTime.FromSeconds(seconds), s_frameRate, TimeDisplayFormat.Timecode);
+    private static string FormatTime(double seconds) =>
+        TimeDisplayFormatter.Format(MediaTime.FromSeconds(seconds), s_frameRate, TimeDisplayFormat.Timecode);
 
     private async Task<Fixture> CreateListedFixtureAsync()
     {
@@ -555,7 +694,8 @@ public class VersionControlWorkingChangesTests
     private async Task<Fixture> CreateFixtureAsync(
         bool dirty = true,
         IReadOnlyList<CommitInfo>? history = null,
-        Action<Element, RectShape>? change = null)
+        Action<Element, RectShape>? change = null
+    )
     {
         var scene = new Scene(1920, 1080, "Main")
         {
@@ -603,30 +743,67 @@ public class VersionControlWorkingChangesTests
         var service = new Mock<IProjectVersionControlService>();
         Mock<IProjectRevisionReader> reader = service.As<IProjectRevisionReader>();
         service.SetupGet(x => x.Repository).Returns(new RepositoryInfo(_root, _root));
-        service.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50, 0), LfsInstalled: false));
-        service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
+        service
+            .Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50, 0), LfsInstalled: false)
+            );
+        service
+            .Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new WorkspaceStatus("main", 0, 0, dirty ? changes : [], false) { HeadCommit = HeadSha });
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        service
+            .Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(history ?? []);
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        reader.Setup(x => x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+        reader
+            .Setup(x => x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(changes);
-        reader.Setup(x => x.ReadFilesAsync(
-                It.IsAny<ProjectRevision>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ProjectRevision _, IReadOnlyCollection<string> paths, CancellationToken _) =>
-                (IReadOnlyDictionary<string, byte[]?>)paths.ToDictionary(
-                    path => path, path => oldFiles.GetValueOrDefault(path), StringComparer.Ordinal));
+        reader
+            .Setup(x =>
+                x.ReadFilesAsync(
+                    It.IsAny<ProjectRevision>(),
+                    It.IsAny<IReadOnlyCollection<string>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (ProjectRevision _, IReadOnlyCollection<string> paths, CancellationToken _) =>
+                    (IReadOnlyDictionary<string, byte[]?>)
+                        paths.ToDictionary(
+                            path => path,
+                            path => oldFiles.GetValueOrDefault(path),
+                            StringComparer.Ordinal
+                        )
+            );
         var locator = new RecordingSceneLocator();
         var context = new Mock<IEditorContext>();
-        context.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService)))
+        context
+            .Setup(x => x.GetService(typeof(Beutl.Services.INotificationService)))
             .Returns(new Beutl.Services.NotificationService());
         context.Setup(x => x.GetService(typeof(ISceneLocator))).Returns(locator);
         context.Setup(x => x.GetService(typeof(Scene))).Returns(scene);
         var source = new ReactivePropertySlim<IProjectVersionControlService?>(service.Object);
         var viewModel = new VersionControlTabViewModel(
-            Mock.Of<ToolTabExtension>(), context.Object, source, versionControlCoordinator: null, action => action());
-        var fixture = new Fixture(this, service, reader, locator, scene, clip, shape, brush, animation, added, viewModel, source);
+            Mock.Of<ToolTabExtension>(),
+            context.Object,
+            source,
+            versionControlCoordinator: null,
+            action => action()
+        );
+        var fixture = new Fixture(
+            this,
+            service,
+            reader,
+            locator,
+            scene,
+            clip,
+            shape,
+            brush,
+            animation,
+            added,
+            viewModel,
+            source
+        );
         fixture.WriteClip(null);
         await File.WriteAllBytesAsync(Path.Combine(_root, ProjectPath), [4, 5, 6]);
         await viewModel.Initialization;
@@ -645,7 +822,8 @@ public class VersionControlWorkingChangesTests
         KeyFrameAnimation<float> animation,
         KeyFrame<float>? addedKeyFrame,
         VersionControlTabViewModel viewModel,
-        ReactivePropertySlim<IProjectVersionControlService?> source) : IDisposable
+        ReactivePropertySlim<IProjectVersionControlService?> source
+    ) : IDisposable
     {
         private long _sequence;
 
@@ -683,19 +861,23 @@ public class VersionControlWorkingChangesTests
         public void RaiseStatus(bool dirty)
         {
             FileChange[] changes = dirty ? [new FileChange(ClipPath, FileChangeStatus.Modified)] : [];
-            Service.Raise(x => x.StatusChanged += null, Service.Object,
+            Service.Raise(
+                x => x.StatusChanged += null,
+                Service.Object,
                 new WorkspaceStatus("main", 0, 0, changes, false)
                 {
                     HeadCommit = HeadSha,
                     NotificationSequence = ++_sequence,
                     ChangeKind = RepositoryChangeKind.Worktree,
-                });
+                }
+            );
         }
 
-        public void VerifyListed(Times times)
-            => Reader.Verify(
+        public void VerifyListed(Times times) =>
+            Reader.Verify(
                 x => x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()),
-                times);
+                times
+            );
 
         public void Dispose()
         {

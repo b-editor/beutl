@@ -13,5 +13,5 @@ public enum LoopMode
     Offset,
 
     /// <summary>Extrapolates from the boundary using its sampled velocity.</summary>
-    Continue
+    Continue,
 }

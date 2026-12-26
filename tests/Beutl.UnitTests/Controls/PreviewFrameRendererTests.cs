@@ -23,7 +23,9 @@ public sealed class PreviewFrameRendererTests
 
     private static readonly UIToneMappingOperator[] s_operators =
     [
-        UIToneMappingOperator.Reinhard, UIToneMappingOperator.ACES, UIToneMappingOperator.Hable,
+        UIToneMappingOperator.Reinhard,
+        UIToneMappingOperator.ACES,
+        UIToneMappingOperator.Hable,
         UIToneMappingOperator.FitToDisplay,
     ];
 
@@ -43,7 +45,11 @@ public sealed class PreviewFrameRendererTests
         {
             // Reinhard takes linear 1.0 to 0.5, which is sRGB 188, so the tone mapper drew it.
             Assert.That(drawn.Red, Is.EqualTo(188).Within(2), $"drew {drawn}");
-            Assert.That(left, Is.GreaterThanOrEqualTo(Count * 9 / 10), "The counter missed the copies SkiaSharp leaves.");
+            Assert.That(
+                left,
+                Is.GreaterThanOrEqualTo(Count * 9 / 10),
+                "The counter missed the copies SkiaSharp leaves."
+            );
             Assert.That(finalized, Is.LessThan(Count / 10));
         });
     }
@@ -63,8 +69,13 @@ public sealed class PreviewFrameRendererTests
             using SKSurface surface = CreateGpuSurface(skia, 256, 128);
             skia.PurgeUnlockedResources(scratchResourcesOnly: false);
 
-            Draw(surface.Canvas, frame, SKRect.Create(1027, 515), SKRect.Create(256, 128),
-                UIToneMappingOperator.Reinhard);
+            Draw(
+                surface.Canvas,
+                frame,
+                SKRect.Create(1027, 515),
+                SKRect.Create(256, 128),
+                UIToneMappingOperator.Reinhard
+            );
             // While the draw is pending. After it, textures outside the budget are only kept when the budget has room.
             using var textures = new TextureSizes();
             skia.DumpMemoryStatistics(textures);
@@ -97,7 +108,15 @@ public sealed class PreviewFrameRendererTests
                 foreach (float exposure in new[] { 0f, 1f })
                 {
                     (int max, double mean) = Difference(
-                        context.SkiaContext, frame, source, SKRect.Create(width, height), width, height, tone, exposure);
+                        context.SkiaContext,
+                        frame,
+                        source,
+                        SKRect.Create(width, height),
+                        width,
+                        height,
+                        tone,
+                        exposure
+                    );
                     largest = Math.Max(largest, max);
                     report.AppendLine($"scale {scale}, exposure {exposure}: largest {max}, mean {mean:F4}");
                 }
@@ -122,7 +141,8 @@ public sealed class PreviewFrameRendererTests
             using BtlBitmap scene = CreateSceneFrame(width, height);
             var block = new SKRect(0.1f * width, 0.1f * height, 0.9f * width, 0.9f * height);
             using BtlBitmap blocked = CreateFrame(width, height, (x, y) =>
-                block.Contains(x + 0.5f, y + 0.5f) ? (1f, 1f, 1f, 1f) : (0f, 0f, 0f, 1f));
+                block.Contains(x + 0.5f, y + 0.5f) ? (1f, 1f, 1f, 1f) : (0f, 0f, 0f, 1f)
+            );
             var report = new StringBuilder();
             double worstMean = 0;
             double furthest = 0;
@@ -138,16 +158,31 @@ public sealed class PreviewFrameRendererTests
                     worstMean = Math.Max(worstMean, mean);
                 }
 
-                var placed = new SKRect(block.Left * scale, block.Top * scale, block.Right * scale, block.Bottom * scale);
-                double[] before = Edges(Render(skia, w, h, canvas =>
-                    DrawFromMainMemory(canvas, blocked, source, dest, UIToneMappingOperator.Reinhard)), w, placed);
-                double[] after = Edges(Render(skia, w, h, canvas =>
-                    Draw(canvas, blocked, source, dest, UIToneMappingOperator.Reinhard)), w, placed);
+                var placed = new SKRect(
+                    block.Left * scale,
+                    block.Top * scale,
+                    block.Right * scale,
+                    block.Bottom * scale
+                );
+                double[] before = Edges(
+                    Render(skia, w, h, canvas =>
+                        DrawFromMainMemory(canvas, blocked, source, dest, UIToneMappingOperator.Reinhard)
+                    ),
+                    w,
+                    placed
+                );
+                double[] after = Edges(
+                    Render(skia, w, h, canvas => Draw(canvas, blocked, source, dest, UIToneMappingOperator.Reinhard)),
+                    w,
+                    placed
+                );
                 double moved = before.Zip(after, (a, b) => Math.Abs(a - b)).Max();
                 furthest = Math.Max(furthest, moved);
-                report.AppendLine($"scale {scale}: left, right, top, bottom at "
-                    + $"{string.Join(", ", before.Select(v => $"{v:F2}"))} from main memory and "
-                    + $"{string.Join(", ", after.Select(v => $"{v:F2}"))} on the GPU");
+                report.AppendLine(
+                    $"scale {scale}: left, right, top, bottom at "
+                        + $"{string.Join(", ", before.Select(v => $"{v:F2}"))} from main memory and "
+                        + $"{string.Join(", ", after.Select(v => $"{v:F2}"))} on the GPU"
+                );
             }
 
             report.AppendLine($"worst mean difference {worstMean:F3}, furthest edge {furthest:F3} px");
@@ -198,12 +233,23 @@ public sealed class PreviewFrameRendererTests
             var report = new StringBuilder();
             int largest = 0;
             // Without tone mapping, MediumQuality samples the mipmaps through Skia's image drawing.
-            foreach ((UIToneMappingOperator tone, BitmapInterpolationMode interpolation) in s_operators
-                .Select(tone => (tone, BitmapInterpolationMode.HighQuality))
-                .Append((UIToneMappingOperator.None, BitmapInterpolationMode.MediumQuality)))
+            foreach (
+                (UIToneMappingOperator tone, BitmapInterpolationMode interpolation) in s_operators
+                    .Select(tone => (tone, BitmapInterpolationMode.HighQuality))
+                    .Append((UIToneMappingOperator.None, BitmapInterpolationMode.MediumQuality))
+            )
             {
                 (int max, double mean) = Difference(
-                    context.SkiaContext, frame, source, dest, 200, 120, tone, 0f, interpolation);
+                    context.SkiaContext,
+                    frame,
+                    source,
+                    dest,
+                    200,
+                    120,
+                    tone,
+                    0f,
+                    interpolation
+                );
                 largest = Math.Max(largest, max);
                 report.AppendLine($"{tone}, {interpolation}: largest {max}, mean {mean:F4}");
             }
@@ -221,8 +267,9 @@ public sealed class PreviewFrameRendererTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using BtlBitmap frame = CreateFrame(width, height, (_, _) => (1f, 1f, 1f, 1f));
-            byte[] pixels = Render(context.SkiaContext, 64, 36, canvas => Draw(
-                canvas, frame, SKRect.Create(width, height), SKRect.Create(64, 36), UIToneMappingOperator.Reinhard));
+            byte[] pixels = Render(context.SkiaContext, 64, 36, canvas =>
+                Draw(canvas, frame, SKRect.Create(width, height), SKRect.Create(64, 36), UIToneMappingOperator.Reinhard)
+            );
 
             Assert.That(PixelAt(pixels, 64, 32, 18).Red, Is.EqualTo(188).Within(2));
         });
@@ -240,9 +287,19 @@ public sealed class PreviewFrameRendererTests
             int width = skia.MaxTextureSize + 8;
             using BtlBitmap frame = CreateFrame(width, 4, (_, _) => (1f, 1f, 1f, 1f));
 
-            Assert.That(() => Render(skia, 100, 20, canvas => Draw(
-                canvas, frame, SKRect.Create(width, 4), SKRect.Create(100, 20), UIToneMappingOperator.Reinhard)),
-                Throws.Nothing);
+            Assert.That(
+                () =>
+                    Render(skia, 100, 20, canvas =>
+                        Draw(
+                            canvas,
+                            frame,
+                            SKRect.Create(width, 4),
+                            SKRect.Create(100, 20),
+                            UIToneMappingOperator.Reinhard
+                        )
+                    ),
+                Throws.Nothing
+            );
         });
     }
 
@@ -253,8 +310,7 @@ public sealed class PreviewFrameRendererTests
         using BtlBitmap frame = CreatePatternFrame(321, 181);
         SKRect source = SKRect.Create(321, 181);
         SKRect dest = SKRect.Create(128, 72);
-        using SKSurface surface = SKSurface.Create(
-            new SKImageInfo(128, 72, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(128, 72, SKColorType.Rgba8888, SKAlphaType.Premul));
 
         byte[] Raster(Action<SKCanvas> draw)
         {
@@ -275,14 +331,29 @@ public sealed class PreviewFrameRendererTests
             }
 
             // Without tone mapping the frame goes to Skia's own image drawing, mipmaps built on the CPU included.
-            byte[] untoned = Raster(canvas => PreviewFrameRenderer.Draw(canvas, frame, source, dest,
-                BitmapInterpolationMode.MediumQuality, UIToneMappingOperator.None, 0f));
+            byte[] untoned = Raster(canvas =>
+                PreviewFrameRenderer.Draw(
+                    canvas,
+                    frame,
+                    source,
+                    dest,
+                    BitmapInterpolationMode.MediumQuality,
+                    UIToneMappingOperator.None,
+                    0f
+                )
+            );
             byte[] byHand = Raster(canvas =>
             {
                 using SKImage image = frame.CreateImageWithoutCopy()!;
                 using var filter = SKColorFilter.CreateLinearToSrgbGamma();
                 using SKPaint paint = BitmapView.CreatePreviewPaint(filter);
-                canvas.DrawImage(image, source, dest, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
+                canvas.DrawImage(
+                    image,
+                    source,
+                    dest,
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
+                    paint
+                );
             });
             Assert.That(untoned, Is.EqualTo(byHand), "without tone mapping");
         });
@@ -307,8 +378,13 @@ public sealed class PreviewFrameRendererTests
             for (int i = 0; i < count; i++)
             {
                 frame.GetPixelSpan<Half>()[i * 4] = (Half)0.5f;
-                Draw(surface.Canvas, frame, SKRect.Create(1280, 720), SKRect.Create(320, 180),
-                    UIToneMappingOperator.Reinhard);
+                Draw(
+                    surface.Canvas,
+                    frame,
+                    SKRect.Create(1280, 720),
+                    SKRect.Create(320, 180),
+                    UIToneMappingOperator.Reinhard
+                );
                 skia.Flush(submit: true, synchronous: true);
             }
 
@@ -344,8 +420,13 @@ public sealed class PreviewFrameRendererTests
 
                 for (int i = 0; i < 4; i++)
                 {
-                    Draw(surface.Canvas, frame, SKRect.Create(1920, 1080), SKRect.Create(320, 180),
-                        UIToneMappingOperator.Reinhard);
+                    Draw(
+                        surface.Canvas,
+                        frame,
+                        SKRect.Create(1920, 1080),
+                        SKRect.Create(320, 180),
+                        UIToneMappingOperator.Reinhard
+                    );
                     skia.Flush(submit: true, synchronous: true);
                 }
 
@@ -397,8 +478,15 @@ public sealed class PreviewFrameRendererTests
         SKRect rect = SKRect.Create(4, 4);
         for (int i = 0; i < count; i++)
         {
-            PreviewFrameRenderer.Draw(surface.Canvas, image, rect, rect, BitmapInterpolationMode.LowQuality,
-                UIToneMappingOperator.Reinhard, 0f);
+            PreviewFrameRenderer.Draw(
+                surface.Canvas,
+                image,
+                rect,
+                rect,
+                BitmapInterpolationMode.LowQuality,
+                UIToneMappingOperator.Reinhard,
+                0f
+            );
         }
 
         using var bitmap = new SKBitmap(info);
@@ -408,15 +496,27 @@ public sealed class PreviewFrameRendererTests
 
     // By default as the player draws: its cubic sampling gives way to linear sampling with mipmaps under a tone
     // mapper.
-    private static void Draw(SKCanvas canvas, BtlBitmap frame, SKRect source, SKRect dest, UIToneMappingOperator tone,
-        float exposure = 0f, BitmapInterpolationMode interpolation = BitmapInterpolationMode.HighQuality)
-        => PreviewFrameRenderer.Draw(canvas, frame, source, dest, interpolation, tone, exposure);
+    private static void Draw(
+        SKCanvas canvas,
+        BtlBitmap frame,
+        SKRect source,
+        SKRect dest,
+        UIToneMappingOperator tone,
+        float exposure = 0f,
+        BitmapInterpolationMode interpolation = BitmapInterpolationMode.HighQuality
+    ) => PreviewFrameRenderer.Draw(canvas, frame, source, dest, interpolation, tone, exposure);
 
     // A recording canvas has no GPU context, so it keeps the frame in main memory, and playing it back draws the frame
     // as the preview drew every frame before: with mipmaps that Skia builds on the CPU.
-    private static void DrawFromMainMemory(SKCanvas canvas, BtlBitmap frame, SKRect source, SKRect dest,
-        UIToneMappingOperator tone, float exposure = 0f,
-        BitmapInterpolationMode interpolation = BitmapInterpolationMode.HighQuality)
+    private static void DrawFromMainMemory(
+        SKCanvas canvas,
+        BtlBitmap frame,
+        SKRect source,
+        SKRect dest,
+        UIToneMappingOperator tone,
+        float exposure = 0f,
+        BitmapInterpolationMode interpolation = BitmapInterpolationMode.HighQuality
+    )
     {
         using var recorder = new SKPictureRecorder();
         SKCanvas recording = recorder.BeginRecording(SKRect.Create(-4096, -4096, 16384, 16384));
@@ -426,14 +526,24 @@ public sealed class PreviewFrameRendererTests
     }
 
     // The largest and the mean difference of the channels between the frame drawn from main memory and on the GPU.
-    private static (int Largest, double Mean) Difference(GRContext skia, BtlBitmap frame, SKRect source, SKRect dest,
-        int width, int height, UIToneMappingOperator tone, float exposure,
-        BitmapInterpolationMode interpolation = BitmapInterpolationMode.HighQuality)
+    private static (int Largest, double Mean) Difference(
+        GRContext skia,
+        BtlBitmap frame,
+        SKRect source,
+        SKRect dest,
+        int width,
+        int height,
+        UIToneMappingOperator tone,
+        float exposure,
+        BitmapInterpolationMode interpolation = BitmapInterpolationMode.HighQuality
+    )
     {
-        byte[] before = Render(skia, width, height,
-            canvas => DrawFromMainMemory(canvas, frame, source, dest, tone, exposure, interpolation));
-        byte[] after = Render(skia, width, height,
-            canvas => Draw(canvas, frame, source, dest, tone, exposure, interpolation));
+        byte[] before = Render(skia, width, height, canvas =>
+            DrawFromMainMemory(canvas, frame, source, dest, tone, exposure, interpolation)
+        );
+        byte[] after = Render(skia, width, height, canvas =>
+            Draw(canvas, frame, source, dest, tone, exposure, interpolation)
+        );
         int largest = 0;
         long sum = 0;
         for (int i = 0; i < before.Length; i++)
@@ -456,10 +566,12 @@ public sealed class PreviewFrameRendererTests
     }
 
     // The preview's surface: 8 bits a channel and untagged.
-    private static SKSurface CreateGpuSurface(GRContext skia, int width, int height)
-        => SKSurface.Create(skia, budgeted: false,
-               new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul))
-           ?? throw new InvalidOperationException("No GPU surface.");
+    private static SKSurface CreateGpuSurface(GRContext skia, int width, int height) =>
+        SKSurface.Create(
+            skia,
+            budgeted: false,
+            new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul)
+        ) ?? throw new InvalidOperationException("No GPU surface.");
 
     private static byte[] ReadPixels(SKSurface surface, int width, int height)
     {
@@ -512,11 +624,19 @@ public sealed class PreviewFrameRendererTests
     }
 
     // Premultiplied linear light, as the renderer's frames.
-    private static BtlBitmap CreateFrame(int width, int height,
-        Func<int, int, (float R, float G, float B, float A)> color)
+    private static BtlBitmap CreateFrame(
+        int width,
+        int height,
+        Func<int, int, (float R, float G, float B, float A)> color
+    )
     {
-        var frame = new BtlBitmap(width, height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul,
-            BitmapColorSpace.LinearSrgb);
+        var frame = new BtlBitmap(
+            width,
+            height,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         Fill(frame, color);
         return frame;
     }
@@ -539,8 +659,7 @@ public sealed class PreviewFrameRendererTests
     }
 
     // Values up to 8, half-transparent and transparent bands, and one and two pixel wide lines over gradients.
-    private static BtlBitmap CreatePatternFrame(int width, int height)
-        => CreateFrame(width, height, (x, y) =>
+    private static BtlBitmap CreatePatternFrame(int width, int height) => CreateFrame(width, height, (x, y) =>
         {
             float u = (float)x / (width - 1);
             float v = (float)y / (height - 1);
@@ -550,7 +669,10 @@ public sealed class PreviewFrameRendererTests
             else if (x % 13 < 2)
                 (r, g, b) = (0, 0, 0);
 
-            float a = v is > 0.55f and < 0.75f ? 0.4f : v is >= 0.75f and < 0.85f && u is > 0.2f and < 0.8f ? 0f : 1f;
+            float a =
+                v is > 0.55f and < 0.75f ? 0.4f
+                : v is >= 0.75f and < 0.85f && u is > 0.2f and < 0.8f ? 0f
+                : 1f;
             return (r, g, b, a);
         });
 
@@ -564,11 +686,9 @@ public sealed class PreviewFrameRendererTests
             float v = (float)y / height;
             (float r, float g, float b) = (0.05f + 0.35f * u, 0.08f + 0.25f * v, 0.2f + 0.3f * (1 - u) * (1 - v));
 
-            float first = Math.Clamp(
-                0.18f * size - float.Hypot(x - 0.3f * width, y - 0.4f * height) + 0.5f, 0f, 1f);
+            float first = Math.Clamp(0.18f * size - float.Hypot(x - 0.3f * width, y - 0.4f * height) + 0.5f, 0f, 1f);
             (r, g, b) = (float.Lerp(r, 5f, first), float.Lerp(g, 3f, first), float.Lerp(b, 1f, first));
-            float second = Math.Clamp(
-                0.22f * size - float.Hypot(x - 0.72f * width, y - 0.55f * height) + 0.5f, 0f, 1f);
+            float second = Math.Clamp(0.22f * size - float.Hypot(x - 0.72f * width, y - 0.55f * height) + 0.5f, 0f, 1f);
             (r, g, b) = (float.Lerp(r, 0.6f, second), float.Lerp(g, 0.6f, second), float.Lerp(b, 0.6f, second));
 
             int rule = (int)(0.82f * height);

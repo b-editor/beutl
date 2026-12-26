@@ -35,14 +35,13 @@ public abstract class HeightMotionHost : Decorator
     private protected virtual bool IsSideways => false;
 
     // The height has arrived.
-    private protected virtual void OnArrived()
-    {
-    }
+    private protected virtual void OnArrived() { }
 
     // The host has gone out of its window.
     private protected virtual void OnLeft()
     {
-        if (!IsMoving) return;
+        if (!IsMoving)
+            return;
 
         _height.Stop();
         InvalidateMeasure();
@@ -54,15 +53,19 @@ public abstract class HeightMotionHost : Decorator
         // Given another parent, it goes on there.
         Dispatcher.UIThread.Post(() =>
         {
-            if (TopLevel.GetTopLevel(this) is null) OnLeft();
+            if (TopLevel.GetTopLevel(this) is null)
+                OnLeft();
         });
     }
 
-    private protected Size MeasureChild(Size availableSize)
-        => LayoutHelper.MeasureChild(
+    private protected Size MeasureChild(Size availableSize) =>
+        LayoutHelper.MeasureChild(
             Child,
-            IsSideways ? availableSize.WithWidth(double.PositiveInfinity) : availableSize.WithHeight(double.PositiveInfinity),
-            Padding);
+            IsSideways
+                ? availableSize.WithWidth(double.PositiveInfinity)
+                : availableSize.WithHeight(double.PositiveInfinity),
+            Padding
+        );
 
     protected override Size ArrangeOverride(Size finalSize)
     {
@@ -72,12 +75,16 @@ public abstract class HeightMotionHost : Decorator
             if (IsSideways)
             {
                 double width = Length(needed.Width, finalSize.Width);
-                child.Arrange(new Rect(KeepsEnd ? finalSize.Width - width : 0, 0, width, finalSize.Height).Deflate(Padding));
+                child.Arrange(
+                    new Rect(KeepsEnd ? finalSize.Width - width : 0, 0, width, finalSize.Height).Deflate(Padding)
+                );
             }
             else
             {
                 double height = Length(needed.Height, finalSize.Height);
-                child.Arrange(new Rect(0, KeepsEnd ? finalSize.Height - height : 0, finalSize.Width, height).Deflate(Padding));
+                child.Arrange(
+                    new Rect(0, KeepsEnd ? finalSize.Height - height : 0, finalSize.Width, height).Deflate(Padding)
+                );
             }
         }
 

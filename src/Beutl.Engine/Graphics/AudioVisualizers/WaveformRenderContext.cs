@@ -34,7 +34,8 @@ public readonly ref struct WaveformRenderContext
         ReadOnlySpan<float> mins,
         ReadOnlySpan<float> maxs,
         float gain,
-        Brush.Resource fill)
+        Brush.Resource fill
+    )
     {
         Canvas = canvas;
         Bounds = bounds;

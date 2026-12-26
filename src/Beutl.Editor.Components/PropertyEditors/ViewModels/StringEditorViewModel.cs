@@ -4,7 +4,8 @@ using Beutl.Editor.PropertyEditors;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-public sealed class StringEditorViewModel(IPropertyAdapter<string?> property) : PropertyEditorViewModel<string?, string>(property)
+public sealed class StringEditorViewModel(IPropertyAdapter<string?> property)
+    : PropertyEditorViewModel<string?, string>(property)
 {
     protected override string ToEdit(string? value) => value ?? string.Empty;
 

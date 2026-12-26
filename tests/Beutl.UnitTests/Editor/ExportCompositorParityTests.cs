@@ -36,7 +36,12 @@ public sealed class ExportCompositorParityTests
     [TearDown]
     public void TearDown() => Directory.Delete(_root, recursive: true);
 
-    public enum Placement { BeforeTheCut, AfterTheCut, AcrossTheCut }
+    public enum Placement
+    {
+        BeforeTheCut,
+        AfterTheCut,
+        AcrossTheCut,
+    }
 
     [Test]
     public void ALoneClipWithATransitionAtEachEnd() => AssertAgrees(LoneClip());
@@ -55,7 +60,8 @@ public sealed class ExportCompositorParityTests
     }
 
     [Test]
-    public void ASceneChangeBetweenTwoBackdrops([Values] Placement placement) => AssertAgrees(BackdropSceneChange(placement));
+    public void ASceneChangeBetweenTwoBackdrops([Values] Placement placement) =>
+        AssertAgrees(BackdropSceneChange(placement));
 
     [Test]
     public void SceneReferences([Values] Placement placement) => AssertAgrees(ReferencedTwoClips(placement));
@@ -66,7 +72,10 @@ public sealed class ExportCompositorParityTests
         (Scene scene, Element mutedInput) = SoloAndMute();
         Drawn[] frames = DrawFrames(scene);
 
-        Assert.That(frames.SelectMany(f => f.Picture.Concat(f.Sound)).Distinct(), Is.EquivalentTo(new[] { "solo", "soloSound" }));
+        Assert.That(
+            frames.SelectMany(f => f.Picture.Concat(f.Sound)).Distinct(),
+            Is.EquivalentTo(new[] { "solo", "soloSound" })
+        );
         Assert.That(Differences(scene, frames), Is.Empty);
         Assert.That(RangeDifferences(scene, [.. frames.Select(f => f.Picture.Concat(f.Sound))]), Is.Empty);
         // The warnings leave solo and mute out on purpose, so a group whose only input is muted is not warned.
@@ -75,30 +84,36 @@ public sealed class ExportCompositorParityTests
 
     // Known: https://github.com/b-editor/beutl/issues/4419, item 4.
     [Test]
-    public void Issue4419_ABackdropPairOverASpanningGroup_RequiresTheShotTheGroupHolds([Values] Placement placement)
-        => AssertDiffers(BackdropsOverASpanningGroup(placement),
-            HeldFrames(placement, "requires b, not drawn", "requires a, not drawn"));
+    public void Issue4419_ABackdropPairOverASpanningGroup_RequiresTheShotTheGroupHolds([Values] Placement placement) =>
+        AssertDiffers(
+            BackdropsOverASpanningGroup(placement),
+            HeldFrames(placement, "requires b, not drawn", "requires a, not drawn")
+        );
 
     // Known: https://github.com/b-editor/beutl/issues/4412, item 3, the frame's inputs kept by a held side.
     [Test]
-    public void Issue4412_AHeldSideReachingASpanningGroup_RequiresAShotNothingDraws([Values] Placement placement)
-        => AssertDiffers(GroupsReachingASpanningGroup(placement),
-            HeldFrames(placement, "requires b, not drawn", "requires a, not drawn"));
+    public void Issue4412_AHeldSideReachingASpanningGroup_RequiresAShotNothingDraws([Values] Placement placement) =>
+        AssertDiffers(
+            GroupsReachingASpanningGroup(placement),
+            HeldFrames(placement, "requires b, not drawn", "requires a, not drawn")
+        );
 
     // Known: https://github.com/b-editor/beutl/issues/4412, item 3, a spanning portal's own portal.
     [Test]
-    public void Issue4412_AHeldSideReachingASpanningPortal_MissesAShotItDraws([Values] Placement placement)
-        => AssertDiffers(GroupsReachingASpanningPortal(placement),
-            HeldFrames(placement, "draws b, not required", "draws a, not required"));
+    public void Issue4412_AHeldSideReachingASpanningPortal_MissesAShotItDraws([Values] Placement placement) =>
+        AssertDiffers(
+            GroupsReachingASpanningPortal(placement),
+            HeldFrames(placement, "draws b, not required", "draws a, not required")
+        );
 
     // Known: https://github.com/b-editor/beutl/issues/4412, item 3, an inner participant behind a hidden matte.
     [Test]
-    public void Issue4412_AHiddenMatteBehindAnInnerTransition_MissesAShotItDraws()
-        => AssertDiffers(HiddenMatteBehindAnInnerTransition(), ("draws b, not required", 60, 89));
+    public void Issue4412_AHiddenMatteBehindAnInnerTransition_MissesAShotItDraws() =>
+        AssertDiffers(HiddenMatteBehindAnInnerTransition(), ("draws b, not required", 60, 89));
 
     // The frames a transition side is held on, and the difference each shows.
-    private static (string What, int First, int Last)[] HeldFrames(Placement placement, string before, string after)
-        => placement switch
+    private static (string What, int First, int Last)[] HeldFrames(Placement placement, string before, string after) =>
+        placement switch
         {
             Placement.BeforeTheCut => [(before, 30, 59)],
             Placement.AfterTheCut => [(after, 60, 89)],
@@ -126,9 +141,18 @@ public sealed class ExportCompositorParityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Differences(scene, frames),
-                Is.EquivalentTo(known.SelectMany(k => Enumerable.Range(k.First, k.Last - k.First + 1).Select(i => new Difference(k.What, i, i)))));
-            Assert.That(RangeDifferences(scene, [.. frames.Select((f, i) => RequiredOn(scene, i).Concat(f.Sound))]), Is.Empty);
+            Assert.That(
+                Differences(scene, frames),
+                Is.EquivalentTo(
+                    known.SelectMany(k =>
+                        Enumerable.Range(k.First, k.Last - k.First + 1).Select(i => new Difference(k.What, i, i))
+                    )
+                )
+            );
+            Assert.That(
+                RangeDifferences(scene, [.. frames.Select((f, i) => RequiredOn(scene, i).Concat(f.Sound))]),
+                Is.Empty
+            );
             Assert.That(WarningDisagreements(scene, frames), Is.Empty);
         });
     }
@@ -145,8 +169,11 @@ public sealed class ExportCompositorParityTests
     private Scene TwoClipsWithSound(Placement placement)
     {
         Scene scene = NewScene();
-        Dissolve(Add(scene, Video("a"), layer: 0, start: 0, end: 2),
-            Add(scene, Video("b"), layer: 0, start: 2, end: 4), placement);
+        Dissolve(
+            Add(scene, Video("a"), layer: 0, start: 0, end: 2),
+            Add(scene, Video("b"), layer: 0, start: 2, end: 4),
+            placement
+        );
         Add(scene, Sound("sa"), layer: 1, start: 0, end: 2);
         Add(scene, Sound("sb"), layer: 1, start: 2, end: 4);
         return scene;
@@ -156,8 +183,11 @@ public sealed class ExportCompositorParityTests
     private Scene GroupsOverTheirShots(Placement placement)
     {
         Scene scene = NewScene();
-        Dissolve(Add(scene, Group(), layer: 0, start: 0, end: 2),
-            Add(scene, Group(), layer: 0, start: 2, end: 4), placement);
+        Dissolve(
+            Add(scene, Group(), layer: 0, start: 0, end: 2),
+            Add(scene, Group(), layer: 0, start: 2, end: 4),
+            placement
+        );
         Add(scene, Video("a"), layer: 1, start: 0, end: 2);
         Add(scene, Video("b"), layer: 1, start: 2, end: 4);
         return scene;
@@ -168,8 +198,11 @@ public sealed class ExportCompositorParityTests
         Scene scene = NewScene();
         Add(scene, Video("a"), layer: 0, start: 0, end: 2);
         Add(scene, Video("b"), layer: 0, start: 2, end: 4);
-        Dissolve(Add(scene, new SourceBackdrop(), layer: 1, start: 0, end: 2),
-            Add(scene, new SourceBackdrop(), layer: 1, start: 2, end: 4), placement);
+        Dissolve(
+            Add(scene, new SourceBackdrop(), layer: 1, start: 0, end: 2),
+            Add(scene, new SourceBackdrop(), layer: 1, start: 2, end: 4),
+            placement
+        );
         return scene;
     }
 
@@ -211,16 +244,22 @@ public sealed class ExportCompositorParityTests
         Add(scene, Group(), layer: 0, start: 0, end: 4);
         Add(scene, Video("a"), layer: 1, start: 0, end: 2);
         Add(scene, Video("b"), layer: 1, start: 2, end: 4);
-        Dissolve(Add(scene, new SourceBackdrop(), layer: 2, start: 0, end: 2),
-            Add(scene, new SourceBackdrop(), layer: 2, start: 2, end: 4), placement);
+        Dissolve(
+            Add(scene, new SourceBackdrop(), layer: 2, start: 0, end: 2),
+            Add(scene, new SourceBackdrop(), layer: 2, start: 2, end: 4),
+            placement
+        );
         return scene;
     }
 
     private Scene GroupsReachingASpanningGroup(Placement placement)
     {
         Scene scene = NewScene();
-        Dissolve(Add(scene, Group(), layer: 0, start: 0, end: 2, imports: 2),
-            Add(scene, Group(), layer: 0, start: 2, end: 4, imports: 2), placement);
+        Dissolve(
+            Add(scene, Group(), layer: 0, start: 0, end: 2, imports: 2),
+            Add(scene, Group(), layer: 0, start: 2, end: 4, imports: 2),
+            placement
+        );
         Add(scene, Group(), layer: 1, start: 0, end: 4);
         Add(scene, Video("a"), layer: 2, start: 0, end: 2);
         Add(scene, Video("b"), layer: 2, start: 2, end: 4);
@@ -230,8 +269,11 @@ public sealed class ExportCompositorParityTests
     private Scene GroupsReachingASpanningPortal(Placement placement)
     {
         Scene scene = NewScene();
-        Dissolve(Add(scene, Group(), layer: 0, start: 0, end: 2),
-            Add(scene, Group(), layer: 0, start: 2, end: 4), placement);
+        Dissolve(
+            Add(scene, Group(), layer: 0, start: 0, end: 2),
+            Add(scene, Group(), layer: 0, start: 2, end: 4),
+            placement
+        );
         Add(scene, new PortalObject { Count = { Value = 1 } }, layer: 1, start: 0, end: 4);
         Add(scene, Video("a"), layer: 2, start: 0, end: 2);
         Add(scene, Video("b"), layer: 2, start: 2, end: 4);
@@ -263,8 +305,8 @@ public sealed class ExportCompositorParityTests
     }
 
     // Where the export check asks for other pictures than were drawn, on each frame alone as Save Frame asks.
-    private static List<Difference> Differences(Scene scene, Drawn[] frames)
-        => [.. frames.SelectMany((frame, i) => Compare(RequiredOn(scene, i), frame.Picture, i, i))];
+    private static List<Difference> Differences(Scene scene, Drawn[] frames) =>
+        [.. frames.SelectMany((frame, i) => Compare(RequiredOn(scene, i), frame.Picture, i, i))];
 
     // The ranges on which the export check asks for other files than perFrame has for their frames together.
     private static List<Difference> RangeDifferences(Scene scene, IEnumerable<string>[] perFrame)
@@ -277,23 +319,43 @@ public sealed class ExportCompositorParityTests
             for (int to = from + 1; to <= FrameCount; to++)
             {
                 expected.UnionWith(perFrame[to - 1]);
-                if (to % RangeStep != 0) continue;
+                if (to % RangeStep != 0)
+                    continue;
 
                 var range = TimeRange.FromRange(MediaTime.FromFrames(from, rate), MediaTime.FromFrames(to, rate));
-                differences.AddRange(Compare(
-                    ExportSourceValidator.CollectRenderableSources(scene, range).Select(Name), expected, from, to));
+                differences.AddRange(
+                    Compare(
+                        ExportSourceValidator.CollectRenderableSources(scene, range).Select(Name),
+                        expected,
+                        from,
+                        to
+                    )
+                );
             }
         }
 
         return differences;
     }
 
-    private static string[] RequiredOn(Scene scene, int frame)
-        => [.. ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromFrames(frame, scene.GetFrameRate())).Select(Name)];
+    private static string[] RequiredOn(Scene scene, int frame) =>
+        [
+            .. ExportSourceValidator
+                .CollectRenderableSources(scene, MediaTime.FromFrames(frame, scene.GetFrameRate()))
+                .Select(Name),
+        ];
 
-    private static IEnumerable<Difference> Compare(IEnumerable<string> required, IReadOnlySet<string> drawn, int from, int to)
-        => required.Except(drawn).Select(extra => new Difference($"requires {extra}, not drawn", from, to))
-            .Concat(drawn.Except(required).Select(missing => new Difference($"draws {missing}, not required", from, to)));
+    private static IEnumerable<Difference> Compare(
+        IEnumerable<string> required,
+        IReadOnlySet<string> drawn,
+        int from,
+        int to
+    ) =>
+        required
+            .Except(drawn)
+            .Select(extra => new Difference($"requires {extra}, not drawn", from, to))
+            .Concat(
+                drawn.Except(required).Select(missing => new Difference($"draws {missing}, not required", from, to))
+            );
 
     // The clips whose group the warnings call unfed while a frame of the clip fed it, or the other way round.
     private static List<Element> WarningDisagreements(Scene scene, Drawn[] frames)
@@ -304,7 +366,8 @@ public sealed class ExportCompositorParityTests
         {
             foreach (DrawableGroup group in element.Objects.OfType<DrawableGroup>())
             {
-                bool fed = frames.Where((_, i) => element.Range.Contains(MediaTime.FromFrames(i, rate)))
+                bool fed = frames
+                    .Where((_, i) => element.Range.Contains(MediaTime.FromFrames(i, rate)))
                     .Any(frame => frame.Fed.Contains(group));
                 if (FlowInputDiagnostics.FindMissingInputs(scene, element).Contains(group) == fed)
                     disagreements.Add(element);
@@ -332,7 +395,8 @@ public sealed class ExportCompositorParityTests
             {
                 foreach (DrawableGroup.Resource group in resources.OfType<DrawableGroup.Resource>())
                 {
-                    if (group.Children.Count > 0) fed.Add(group.GetOriginal());
+                    if (group.Children.Count > 0)
+                        fed.Add(group.GetOriginal());
                 }
             },
         };
@@ -340,8 +404,15 @@ public sealed class ExportCompositorParityTests
         HashSet<string> picture = [.. opened.Select(Name)];
         read.Clear();
         // The sound is composed, not only evaluated: a scene reference opens its scene's files as it plays.
-        using var composer = new SceneComposer(scene, SceneRenderServices.Empty with { Decoders = decoders },
-            disableResourceShare: true, forceOriginalSource: true);
+        using var composer = new SceneComposer(
+            scene,
+            SceneRenderServices.Empty with
+            {
+                Decoders = decoders,
+            },
+            disableResourceShare: true,
+            forceOriginalSource: true
+        );
         composer.Compose(new TimeRange(time, MediaTime.FromFrames(1, scene.GetFrameRate())))?.Dispose();
         return new Drawn(picture, [.. read.Select(Name)], fed);
     }
@@ -353,8 +424,10 @@ public sealed class ExportCompositorParityTests
     // A transition on the outgoing clip runs before the cut, one on the incoming clip after it, and two across it.
     private static void Dissolve(Element outgoing, Element incoming, Placement placement)
     {
-        if (placement != Placement.AfterTheCut) outgoing.ExitTransition.Value = Transition();
-        if (placement != Placement.BeforeTheCut) incoming.EnterTransition.Value = Transition();
+        if (placement != Placement.AfterTheCut)
+            outgoing.ExitTransition.Value = Transition();
+        if (placement != Placement.BeforeTheCut)
+            incoming.EnterTransition.Value = Transition();
     }
 
     private static DrawableGroup Group() => new();
@@ -369,7 +442,8 @@ public sealed class ExportCompositorParityTests
             Uri = new Uri(Path.Combine(_root, $"{Guid.NewGuid():N}.layer")),
         };
         element.AddObject(obj);
-        if (obj is DrawableGroup) ((PortalObject)element.Objects[0]).Count.Value = imports;
+        if (obj is DrawableGroup)
+            ((PortalObject)element.Objects[0]).Count.Value = imports;
         scene.Children.Add(element);
         return element;
     }
@@ -436,8 +510,8 @@ public sealed class ExportCompositorParityTests
 
         public override bool HasAudio => reader.HasAudio;
 
-        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
-            => reader.ReadVideo(frame, out image);
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) =>
+            reader.ReadVideo(frame, out image);
 
         public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
         {
@@ -447,7 +521,8 @@ public sealed class ExportCompositorParityTests
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) reader.Dispose();
+            if (disposing)
+                reader.Dispose();
             base.Dispose(disposing);
         }
     }

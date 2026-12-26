@@ -9,7 +9,8 @@ internal static class OperationObserverHelpers
 {
     public static HashSet<string>? GetTrackedChildNames(HashSet<string>? propertyPathsToTrack, string propertyPath)
     {
-        return propertyPathsToTrack?.Select(path => PropertyPathHelper.ChildName(path, propertyPath))
+        return propertyPathsToTrack
+            ?.Select(path => PropertyPathHelper.ChildName(path, propertyPath))
             .OfType<string>()
             .ToHashSet();
     }
@@ -25,15 +26,23 @@ internal static class OperationObserverHelpers
         object owner,
         string propertyPath,
         OperationSequenceGenerator sequenceNumberGenerator,
-        HashSet<string>? propertyPathsToTrack)
+        HashSet<string>? propertyPathsToTrack
+    )
     {
         var elementType = ArrayTypeHelpers.GetElementType(list.GetType());
         if (elementType == null)
             throw new InvalidOperationException("Could not determine the element type of the list.");
         var observerType = typeof(CollectionOperationObserver<>).MakeGenericType(elementType);
 
-        return (IOperationObserver)Activator.CreateInstance(observerType,
-            operations, list, owner,
-            propertyPath, sequenceNumberGenerator, propertyPathsToTrack)!;
+        return (IOperationObserver)
+            Activator.CreateInstance(
+                observerType,
+                operations,
+                list,
+                owner,
+                propertyPath,
+                sequenceNumberGenerator,
+                propertyPathsToTrack
+            )!;
     }
 }

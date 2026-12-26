@@ -11,7 +11,12 @@ public class LocalizeServiceTests
     {
         string[] names = LocalizeService.Instance.SupportedCultures().Select(x => x.Name).ToArray();
 
-        Assert.That(names, Is.EquivalentTo(new[] { "en-US", "ja-JP", "zh-CN", "ko-KR", "es", "de", "fr", "it", "pl", "pt-BR", "ru", "tr", "vi" }));
+        Assert.That(
+            names,
+            Is.EquivalentTo(
+                new[] { "en-US", "ja-JP", "zh-CN", "ko-KR", "es", "de", "fr", "it", "pl", "pt-BR", "ru", "tr", "vi" }
+            )
+        );
     }
 
     [TestCase("es-MX", "es")]

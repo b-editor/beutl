@@ -57,7 +57,10 @@ public sealed class HtmlCompositionCefTests
     [Test]
     public void The_page_draws_one_clip_and_leaves_the_others_out()
     {
-        using IHtmlPage page = _provider.Open(new HtmlPageRequest(_folder, "index.html", Width, Height), CancellationToken.None);
+        using IHtmlPage page = _provider.Open(
+            new HtmlPageRequest(_folder, "index.html", Width, Height),
+            CancellationToken.None
+        );
 
         using Bitmap whole = page.Render(1.5, null, clipId: null, CancellationToken.None);
         using Bitmap a = page.Render(1.5, null, "a", CancellationToken.None);
@@ -111,7 +114,10 @@ public sealed class HtmlCompositionCefTests
     [Test]
     public void A_clip_is_there_in_its_window_and_only_in_it_because_the_page_says_so()
     {
-        using IHtmlPage page = _provider.Open(new HtmlPageRequest(_folder, "index.html", Width, Height), CancellationToken.None);
+        using IHtmlPage page = _provider.Open(
+            new HtmlPageRequest(_folder, "index.html", Width, Height),
+            CancellationToken.None
+        );
 
         using Bitmap cAtTwoAndAHalf = page.Render(2.5, null, "c", CancellationToken.None);
         using Bitmap cAtOne = page.Render(1, null, "c", CancellationToken.None);
@@ -131,79 +137,89 @@ public sealed class HtmlCompositionCefTests
     {
         string file = Path.Combine(_folder, "index.html");
         Render(
-            scene => HtmlCompositionImporter.Add(
-                scene,
-                HtmlCompositionImporter.Prepare(file),
-                e => new Uri(Path.Combine(_scratch, e.Id.Value.ToString("N") + ".belm")),
-                autoAdjustDuration: true),
+            scene =>
+                HtmlCompositionImporter.Add(
+                    scene,
+                    HtmlCompositionImporter.Prepare(file),
+                    e => new Uri(Path.Combine(_scratch, e.Id.Value.ToString("N") + ".belm")),
+                    autoAdjustDuration: true
+                ),
             (scene, renderer) =>
-        {
-            Element Named(string name) => scene.Children.Single(e => e.Name.Value == name);
-
-            using Bitmap start = RenderAt(renderer, 0.5);
-            using Bitmap together = RenderAt(renderer, 1.5);
-            using Bitmap late = RenderAt(renderer, 2.5);
-
-            // The layers follow the paint order of the page: a under b under c under the logo, over the page itself.
-            using (Assert.EnterMultipleScope())
             {
-                Assert.That(Named("index").ZIndex.Value, Is.Zero);
-                Assert.That(Named("a").ZIndex.Value, Is.EqualTo(2));
-                Assert.That(Named("b").ZIndex.Value, Is.EqualTo(3));
-                Assert.That(Named("c").ZIndex.Value, Is.EqualTo(4));
-                Assert.That(Named("logo").ZIndex.Value, Is.EqualTo(5));
+                Element Named(string name) => scene.Children.Single(e => e.Name.Value == name);
 
-                // 0.5 s: a, the logo and the page.
-                AssertColor(start, 25, 25, 255, 0, 0);
-                AssertEmpty(start, 125, 125);
-                AssertColor(start, 225, 25, 255, 255, 0);
-                AssertColor(start, 200, 175, 0, 0, 255);
-                AssertEmpty(start, 350, 25);
+                using Bitmap start = RenderAt(renderer, 0.5);
+                using Bitmap together = RenderAt(renderer, 1.5);
+                using Bitmap late = RenderAt(renderer, 2.5);
 
-                // 1.5 s: b is in front of a, where they meet.
-                AssertColor(together, 25, 25, 255, 0, 0);
-                AssertColor(together, 75, 75, 0, 255, 0);
-                AssertColor(together, 125, 125, 0, 255, 0);
+                // The layers follow the paint order of the page: a under b under c under the logo, over the page itself.
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(Named("index").ZIndex.Value, Is.Zero);
+                    Assert.That(Named("a").ZIndex.Value, Is.EqualTo(2));
+                    Assert.That(Named("b").ZIndex.Value, Is.EqualTo(3));
+                    Assert.That(Named("c").ZIndex.Value, Is.EqualTo(4));
+                    Assert.That(Named("logo").ZIndex.Value, Is.EqualTo(5));
 
-                // 2.5 s: a has ended and c has started.
-                AssertEmpty(late, 25, 25);
-                AssertColor(late, 125, 125, 0, 255, 0);
-                AssertColor(late, 350, 25, 255, 255, 255);
-                AssertColor(late, 200, 175, 0, 0, 255);
+                    // 0.5 s: a, the logo and the page.
+                    AssertColor(start, 25, 25, 255, 0, 0);
+                    AssertEmpty(start, 125, 125);
+                    AssertColor(start, 225, 25, 255, 255, 0);
+                    AssertColor(start, 200, 175, 0, 0, 255);
+                    AssertEmpty(start, 350, 25);
+
+                    // 1.5 s: b is in front of a, where they meet.
+                    AssertColor(together, 25, 25, 255, 0, 0);
+                    AssertColor(together, 75, 75, 0, 255, 0);
+                    AssertColor(together, 125, 125, 0, 255, 0);
+
+                    // 2.5 s: a has ended and c has started.
+                    AssertEmpty(late, 25, 25);
+                    AssertColor(late, 125, 125, 0, 255, 0);
+                    AssertColor(late, 350, 25, 255, 255, 255);
+                    AssertColor(late, 200, 175, 0, 0, 255);
+                }
+
+                SaveIfRequested(start, "scene-0.5s");
+                SaveIfRequested(together, "scene-1.5s");
+                SaveIfRequested(late, "scene-2.5s");
+
+                // What is in front is what the timeline says: a above b now, and the picture follows.
+                Named("a").ZIndex.Value = 6;
+                using Bitmap swapped = RenderAt(renderer, 1.5);
+                SaveIfRequested(swapped, "scene-1.5s-a-above-b");
+                using (Assert.EnterMultipleScope())
+                {
+                    AssertColor(swapped, 75, 75, 255, 0, 0);
+                    AssertColor(swapped, 125, 125, 0, 255, 0);
+                }
             }
-
-            SaveIfRequested(start, "scene-0.5s");
-            SaveIfRequested(together, "scene-1.5s");
-            SaveIfRequested(late, "scene-2.5s");
-
-            // What is in front is what the timeline says: a above b now, and the picture follows.
-            Named("a").ZIndex.Value = 6;
-            using Bitmap swapped = RenderAt(renderer, 1.5);
-            SaveIfRequested(swapped, "scene-1.5s-a-above-b");
-            using (Assert.EnterMultipleScope())
-            {
-                AssertColor(swapped, 75, 75, 255, 0, 0);
-                AssertColor(swapped, 125, 125, 0, 255, 0);
-            }
-        });
+        );
     }
 
     private void Render(Action<Scene> populate, Action<Scene, SceneRenderer> run)
     {
-        RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            // Under an application, as in the editor: an object takes the element's time range once the tree is attached.
-            var project = new Project();
-            _ = new BeutlApplication { Projects = { project } };
-            var scene = new Scene(Width, Height, "Composition");
-            project.Items.Add(scene);
-            populate(scene);
-            var configuration = new FontConfig();
-            configuration.FontDirectories.Clear();
-            using var renderer = new SceneRenderer(
-                scene, new SceneRenderServices(new FontManager(configuration), _decoders), RenderIntent.Preview, 1f);
-            run(scene, renderer);
-        }).GetAwaiter().GetResult();
+        RenderThread
+            .Dispatcher.InvokeAsync(() =>
+            {
+                // Under an application, as in the editor: an object takes the element's time range once the tree is attached.
+                var project = new Project();
+                _ = new BeutlApplication { Projects = { project } };
+                var scene = new Scene(Width, Height, "Composition");
+                project.Items.Add(scene);
+                populate(scene);
+                var configuration = new FontConfig();
+                configuration.FontDirectories.Clear();
+                using var renderer = new SceneRenderer(
+                    scene,
+                    new SceneRenderServices(new FontManager(configuration), _decoders),
+                    RenderIntent.Preview,
+                    1f
+                );
+                run(scene, renderer);
+            })
+            .GetAwaiter()
+            .GetResult();
     }
 
     private static Bitmap RenderAt(SceneRenderer renderer, double seconds)
@@ -234,8 +250,12 @@ public sealed class HtmlCompositionCefTests
     {
         Color actual = Pixel(bitmap, x, y);
         Assert.That(
-            actual.A >= 250 && Math.Abs(actual.R - r) <= tolerance && Math.Abs(actual.G - g) <= tolerance && Math.Abs(actual.B - b) <= tolerance,
-            $"At ({x}, {y}) expected ({r}, {g}, {b}) but was {actual}");
+            actual.A >= 250
+                && Math.Abs(actual.R - r) <= tolerance
+                && Math.Abs(actual.G - g) <= tolerance
+                && Math.Abs(actual.B - b) <= tolerance,
+            $"At ({x}, {y}) expected ({r}, {g}, {b}) but was {actual}"
+        );
     }
 
     private static void AssertEmpty(Bitmap bitmap, int x, int y)

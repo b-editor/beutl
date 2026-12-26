@@ -27,13 +27,19 @@ public sealed class UnchangedMediaSourceTests
         other.AddObject(rect);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: PatchObject(other, new JsonObject
-            {
-                [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
-                [nameof(RectShape.Width)] = 200
-            }),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: PatchObject(
+                    other,
+                    new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = rect.Id.Value.ToString(),
+                        [nameof(RectShape.Width)] = 200,
+                    }
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.Multiple(() =>
@@ -41,9 +47,12 @@ public sealed class UnchangedMediaSourceTests
             Assert.That(rect.Width.Value, Is.EqualTo(200));
             Assert.That(sound.Source.Value, Is.SameAs(source));
             Assert.That(
-                session.History.PeekUndo()!.Operations.OfType<IUpdatePropertyValueOperation>()
+                session
+                    .History.PeekUndo()!
+                    .Operations.OfType<IUpdatePropertyValueOperation>()
                     .Where(operation => ReferenceEquals(operation.Object, sound)),
-                Is.Empty);
+                Is.Empty
+            );
         });
     }
 
@@ -55,13 +64,19 @@ public sealed class UnchangedMediaSourceTests
         var other = new Uri(Path.Combine(Path.GetTempPath(), "other.wav"));
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: PatchObject(scene.Children.Single(), new JsonObject
-            {
-                [nameof(CoreObject.Id)] = sound.Id.Value.ToString(),
-                [nameof(SourceSound.Source)] = other.AbsoluteUri
-            }),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: PatchObject(
+                    scene.Children.Single(),
+                    new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = sound.Id.Value.ToString(),
+                        [nameof(SourceSound.Source)] = other.AbsoluteUri,
+                    }
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
         Assert.That(sound.Source.Value!.Uri, Is.EqualTo(other));
@@ -70,7 +85,10 @@ public sealed class UnchangedMediaSourceTests
     private static SourceSound AddSound(Scene scene, string fileName)
     {
         Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(1));
-        var sound = new SourceSound { Source = { Value = SoundSource.Open(Path.Combine(Path.GetTempPath(), fileName)) } };
+        var sound = new SourceSound
+        {
+            Source = { Value = SoundSource.Open(Path.Combine(Path.GetTempPath(), fileName)) },
+        };
         element.AddObject(sound);
         return sound;
     }
@@ -79,11 +97,13 @@ public sealed class UnchangedMediaSourceTests
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Objects)] = new JsonArray(patch)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Objects)] = new JsonArray(patch),
+                }
+            ),
         };
     }
 }

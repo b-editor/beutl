@@ -92,7 +92,13 @@ public class BuiltInDecoderStreamTests
         const int AfterIhdr = 8 + 25;
         byte[] acTL = [0, 0, 0, 1, 0, 0, 0, 0];
         byte[] fcTL = [0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 10, 0, 0];
-        return [.. png.AsSpan(0, AfterIhdr), .. animationControl ? Chunk("acTL", acTL) : [], .. Chunk("fcTL", fcTL), .. png.AsSpan(AfterIhdr)];
+        return
+        [
+            .. png.AsSpan(0, AfterIhdr),
+            .. animationControl ? Chunk("acTL", acTL) : [],
+            .. Chunk("fcTL", fcTL),
+            .. png.AsSpan(AfterIhdr),
+        ];
     }
 
     private static byte[] Chunk(string type, byte[] data)
@@ -101,8 +107,16 @@ public class BuiltInDecoderStreamTests
         uint crc = CrcHelper.Calculate([.. typeBytes, .. data]);
         return
         [
-            0, 0, 0, (byte)data.Length, .. typeBytes, .. data,
-            (byte)(crc >> 24), (byte)(crc >> 16), (byte)(crc >> 8), (byte)crc,
+            0,
+            0,
+            0,
+            (byte)data.Length,
+            .. typeBytes,
+            .. data,
+            (byte)(crc >> 24),
+            (byte)(crc >> 16),
+            (byte)(crc >> 8),
+            (byte)crc,
         ];
     }
 }

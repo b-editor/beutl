@@ -10,8 +10,7 @@ public sealed class UserAnswer
 
     public UserAnswer()
     {
-        HasValue = Value.Select(v => v.HasValue)
-            .ToReadOnlyReactivePropertySlim();
+        HasValue = Value.Select(v => v.HasValue).ToReadOnlyReactivePropertySlim();
     }
 
     public ReactiveProperty<bool?> Value { get; } = new();

@@ -53,12 +53,32 @@ public sealed class PolarCoordinatesTests
             Assert.That(bounds.Height, Is.EqualTo(expectedDiameter).Within(0.05f));
             Assert.That(bounds.Center.X, Is.EqualTo(Width * 0.5f).Within(0.01f));
             Assert.That(bounds.Center.Y, Is.EqualTo(Height * 0.5f).Within(0.01f));
-            Assert.That(Channel(pixels, outSize.Width, cx, cy, 2), Is.GreaterThan(0.99f), "bottom row (blue) at the center");
+            Assert.That(
+                Channel(pixels, outSize.Width, cx, cy, 2),
+                Is.GreaterThan(0.99f),
+                "bottom row (blue) at the center"
+            );
             Assert.That(Channel(pixels, outSize.Width, cx, cy, 3), Is.GreaterThan(0.99f), "center is opaque");
             foreach ((int x, int y) in new[] { (cx, 2), (2, cy), (outSize.Width - 3, cy), (cx, outSize.Height - 3) })
-                Assert.That(Channel(pixels, outSize.Width, x, y, 0), Is.GreaterThan(0.95f), $"top row (red) at outer rim ({x}, {y})");
-            foreach ((int x, int y) in new[] { (0, 0), (outSize.Width - 1, 0), (0, outSize.Height - 1), (outSize.Width - 1, outSize.Height - 1) })
-                Assert.That(Channel(pixels, outSize.Width, x, y, 3), Is.LessThan(0.001f), $"transparent corner ({x}, {y})");
+                Assert.That(
+                    Channel(pixels, outSize.Width, x, y, 0),
+                    Is.GreaterThan(0.95f),
+                    $"top row (red) at outer rim ({x}, {y})"
+                );
+            foreach (
+                (int x, int y) in new[]
+                {
+                    (0, 0),
+                    (outSize.Width - 1, 0),
+                    (0, outSize.Height - 1),
+                    (outSize.Width - 1, outSize.Height - 1),
+                }
+            )
+                Assert.That(
+                    Channel(pixels, outSize.Width, x, y, 3),
+                    Is.LessThan(0.001f),
+                    $"transparent corner ({x}, {y})"
+                );
         });
     }
 
@@ -86,7 +106,11 @@ public sealed class PolarCoordinatesTests
             },
         };
         using FilterEffect.Resource resource = group.ToResource(CompositionContext.Default);
-        (float[] before, Rect _, PixelSize _) = RunWithBounds(new FilterEffectGroup().ToResource(CompositionContext.Default), s_size, DrawGradient);
+        (float[] before, Rect _, PixelSize _) = RunWithBounds(
+            new FilterEffectGroup().ToResource(CompositionContext.Default),
+            s_size,
+            DrawGradient
+        );
         (float[] after, Rect outBounds, PixelSize outSize) = RunWithBounds(resource, s_size, DrawGradient);
 
         // Stage 1 produces rOuter = (Width + Height) / pi. Stage 2 unwraps r=[0, rOuter] into height=rOuter, width=pi*rOuter = Width + Height.
@@ -103,7 +127,10 @@ public sealed class PolarCoordinatesTests
                 {
                     maximumError = MathF.Max(
                         maximumError,
-                        MathF.Abs(Channel(after, outSize.Width, x, y, channel) - Channel(before, Width, srcX, srcY, channel)));
+                        MathF.Abs(
+                            Channel(after, outSize.Width, x, y, channel) - Channel(before, Width, srcX, srcY, channel)
+                        )
+                    );
                 }
             }
         }
@@ -200,7 +227,10 @@ public sealed class PolarCoordinatesTests
         {
             Assert.That(r2pHit.Evaluate(r2pOut, [r2pInput], [], r2pPoint), Is.True);
             Assert.That(r2pHit.Evaluate(r2pOut, [r2pInput], [], r2pPoint + new Vector(0, 10)), Is.False);
-            Assert.That(r2pHit.Evaluate(r2pOut, [new RenderHitTestInput(s_bounds, _ => true)], [], r2pOut.BottomRight), Is.False);
+            Assert.That(
+                r2pHit.Evaluate(r2pOut, [new RenderHitTestInput(s_bounds, _ => true)], [], r2pOut.BottomRight),
+                Is.False
+            );
             Assert.That(p2rHit.Evaluate(p2rOut, [p2rInput], [], p2rPoint), Is.True);
             Assert.That(p2rHit.Evaluate(p2rOut, [p2rInput], [], p2rPoint + new Vector(0, 10)), Is.False);
         });
@@ -226,7 +256,11 @@ public sealed class PolarCoordinatesTests
             Assert.That(Channel(pixels, outSize.Width, cx - d, cy + d, 0), Is.LessThan(0.05f));
             Assert.That(Channel(pixels, outSize.Width, cx - d, cy - d, 2), Is.GreaterThan(0.95f), "9..12 o'clock blue");
             Assert.That(Channel(pixels, outSize.Width, cx - d, cy - d, 1), Is.LessThan(0.05f));
-            Assert.That(Channel(pixels, outSize.Width, cx + d, cy - d, 0), Is.GreaterThan(0.95f), "12..3 o'clock white");
+            Assert.That(
+                Channel(pixels, outSize.Width, cx + d, cy - d, 0),
+                Is.GreaterThan(0.95f),
+                "12..3 o'clock white"
+            );
             Assert.That(Channel(pixels, outSize.Width, cx + d, cy - d, 1), Is.GreaterThan(0.95f));
             Assert.That(Channel(pixels, outSize.Width, cx + d, cy - d, 2), Is.GreaterThan(0.95f));
         });
@@ -248,11 +282,23 @@ public sealed class PolarCoordinatesTests
         int rOuterSample = 40;
         Assert.Multiple(() =>
         {
-            Assert.That(Channel(pixels, outSize.Width, cx + rOuterSample, cy - rOuterSample, 0), Is.GreaterThan(0.95f), "outer 1:30 stays red");
+            Assert.That(
+                Channel(pixels, outSize.Width, cx + rOuterSample, cy - rOuterSample, 0),
+                Is.GreaterThan(0.95f),
+                "outer 1:30 stays red"
+            );
             Assert.That(Channel(pixels, outSize.Width, cx + rOuterSample, cy - rOuterSample, 1), Is.LessThan(0.05f));
-            Assert.That(Channel(pixels, outSize.Width, cx - rInnerSample, cy - rInnerSample, 0), Is.GreaterThan(0.95f), "inner 10:30 twists into red");
+            Assert.That(
+                Channel(pixels, outSize.Width, cx - rInnerSample, cy - rInnerSample, 0),
+                Is.GreaterThan(0.95f),
+                "inner 10:30 twists into red"
+            );
             Assert.That(Channel(pixels, outSize.Width, cx - rInnerSample, cy - rInnerSample, 1), Is.LessThan(0.05f));
-            Assert.That(Channel(pixels, outSize.Width, cx + rInnerSample, cy - rInnerSample, 1), Is.GreaterThan(0.95f), "inner 1:30 twists into green");
+            Assert.That(
+                Channel(pixels, outSize.Width, cx + rInnerSample, cy - rInnerSample, 1),
+                Is.GreaterThan(0.95f),
+                "inner 1:30 twists into green"
+            );
             Assert.That(Channel(pixels, outSize.Width, cx + rInnerSample, cy - rInnerSample, 0), Is.LessThan(0.05f));
         });
     }
@@ -278,10 +324,26 @@ public sealed class PolarCoordinatesTests
             Assert.That(bounds.Width, Is.EqualTo(expectedOuterR * 2f).Within(0.05f));
             Assert.That(bounds.Height, Is.EqualTo(expectedOuterR * 2f).Within(0.05f));
             Assert.That(Channel(pixels, outSize.Width, cx, cy, 3), Is.LessThan(0.001f), "center hole is transparent");
-            Assert.That(Channel(pixels, outSize.Width, innerSampleX, cy, 2), Is.GreaterThan(0.95f), "inner rim samples bottom blue band");
-            Assert.That(Channel(pixels, outSize.Width, midSampleX, cy, 1), Is.GreaterThan(0.95f), "mid-ring samples middle green band");
-            Assert.That(Channel(pixels, outSize.Width, outerSampleX, cy, 0), Is.GreaterThan(0.95f), "outer rim samples top red band");
-            Assert.That(Channel(pixels, outSize.Width, 0, 0, 3), Is.LessThan(0.001f), "outside outer rim is transparent");
+            Assert.That(
+                Channel(pixels, outSize.Width, innerSampleX, cy, 2),
+                Is.GreaterThan(0.95f),
+                "inner rim samples bottom blue band"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, midSampleX, cy, 1),
+                Is.GreaterThan(0.95f),
+                "mid-ring samples middle green band"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, outerSampleX, cy, 0),
+                Is.GreaterThan(0.95f),
+                "outer rim samples top red band"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, 0, 0, 3),
+                Is.LessThan(0.001f),
+                "outside outer rim is transparent"
+            );
         });
     }
 
@@ -293,7 +355,11 @@ public sealed class PolarCoordinatesTests
         var smaller = new PolarCoordinates { InnerRadius = { Value = inner }, Scale = { Value = 50f } };
         var zero = new PolarCoordinates { InnerRadius = { Value = inner }, Scale = { Value = 0f } };
 
-        (float[] largerPixels, Rect largerBounds, PixelSize largerSize) = RunSolidWithBounds(larger, SKColors.White, s_size);
+        (float[] largerPixels, Rect largerBounds, PixelSize largerSize) = RunSolidWithBounds(
+            larger,
+            SKColors.White,
+            s_size
+        );
         (_, Rect smallerBounds, _) = RunSolidWithBounds(smaller, SKColors.White, s_size);
         (float[] zeroPixels, Rect zeroBounds, _) = RunSolidWithBounds(zero, SKColors.White, s_size);
 
@@ -307,8 +373,16 @@ public sealed class PolarCoordinatesTests
             Assert.That(largerBounds.Height, Is.EqualTo(baseDiameter * 1.5f).Within(0.05f));
             Assert.That(smallerBounds.Width, Is.EqualTo(baseDiameter * 0.5f).Within(0.05f));
             Assert.That(smallerBounds.Height, Is.EqualTo(baseDiameter * 0.5f).Within(0.05f));
-            Assert.That(Channel(largerPixels, largerSize.Width, cx, cy, 3), Is.LessThan(0.001f), "scaled inner hole stays transparent");
-            Assert.That(Channel(largerPixels, largerSize.Width, cx + ringOffset, cy, 3), Is.GreaterThan(0.99f), "scaled ring is opaque");
+            Assert.That(
+                Channel(largerPixels, largerSize.Width, cx, cy, 3),
+                Is.LessThan(0.001f),
+                "scaled inner hole stays transparent"
+            );
+            Assert.That(
+                Channel(largerPixels, largerSize.Width, cx + ringOffset, cy, 3),
+                Is.GreaterThan(0.99f),
+                "scaled ring is opaque"
+            );
             Assert.That(zeroBounds, Is.EqualTo(new Rect(0, 0, Width, Height)));
             Assert.That(zeroPixels.All(float.IsFinite), Is.True);
         });
@@ -317,7 +391,10 @@ public sealed class PolarCoordinatesTests
     [Test]
     public void CenterMovesThePoleInBothRelativeAndAbsoluteUnits()
     {
-        var relative = new PolarCoordinates { Center = { Value = new RelativePoint(0.25f, 0.25f, RelativeUnit.Relative) } };
+        var relative = new PolarCoordinates
+        {
+            Center = { Value = new RelativePoint(0.25f, 0.25f, RelativeUnit.Relative) },
+        };
         var absolute = new PolarCoordinates
         {
             Center = { Value = new RelativePoint(Width * 0.25f, Height * 0.25f, RelativeUnit.Absolute) },
@@ -331,7 +408,11 @@ public sealed class PolarCoordinatesTests
         using PolarCoordinates.Resource absoluteResource = absolute.ToResource(CompositionContext.Default);
         using PolarCoordinates.Resource clippedResource = clipped.ToResource(CompositionContext.Default);
 
-        (float[] relativePixels, Rect relativeBounds, PixelSize relativeSize) = RunWithBounds(relativeResource, s_size, DrawTopBottomBands);
+        (float[] relativePixels, Rect relativeBounds, PixelSize relativeSize) = RunWithBounds(
+            relativeResource,
+            s_size,
+            DrawTopBottomBands
+        );
         (float[] absolutePixels, Rect absoluteBounds, _) = RunWithBounds(absoluteResource, s_size, DrawTopBottomBands);
         (_, float[] clippedPixels) = FilterEffectTestHarness.RunOnTarget(clippedResource, s_size, DrawTopBottomBands);
 
@@ -339,13 +420,33 @@ public sealed class PolarCoordinatesTests
         int cy = Height / 4;
         Assert.Multiple(() =>
         {
-            Assert.That(relativeBounds.Center.X, Is.EqualTo(Width * 0.25f).Within(0.01f), "bounds center follows shifted pole X");
-            Assert.That(relativeBounds.Center.Y, Is.EqualTo(Height * 0.25f).Within(0.01f), "bounds center follows shifted pole Y");
+            Assert.That(
+                relativeBounds.Center.X,
+                Is.EqualTo(Width * 0.25f).Within(0.01f),
+                "bounds center follows shifted pole X"
+            );
+            Assert.That(
+                relativeBounds.Center.Y,
+                Is.EqualTo(Height * 0.25f).Within(0.01f),
+                "bounds center follows shifted pole Y"
+            );
             Assert.That(absoluteBounds, Is.EqualTo(relativeBounds));
-            Assert.That(Channel(relativePixels, relativeSize.Width, relativeSize.Width / 2, relativeSize.Height / 2, 2), Is.GreaterThan(0.95f), "bottom row (blue) maps to shifted pole");
-            Assert.That(Channel(relativePixels, relativeSize.Width, relativeSize.Width / 2, 2, 0), Is.GreaterThan(0.95f), "top row (red) at unclipped top rim");
+            Assert.That(
+                Channel(relativePixels, relativeSize.Width, relativeSize.Width / 2, relativeSize.Height / 2, 2),
+                Is.GreaterThan(0.95f),
+                "bottom row (blue) maps to shifted pole"
+            );
+            Assert.That(
+                Channel(relativePixels, relativeSize.Width, relativeSize.Width / 2, 2, 0),
+                Is.GreaterThan(0.95f),
+                "top row (red) at unclipped top rim"
+            );
             Assert.That(absolutePixels, Is.EqualTo(relativePixels).Within(0.001f));
-            Assert.That(Channel(clippedPixels, cx, cy, 2), Is.GreaterThan(0.95f), "clipped mode keeps pole at shifted local point");
+            Assert.That(
+                Channel(clippedPixels, cx, cy, 2),
+                Is.GreaterThan(0.95f),
+                "clipped mode keeps pole at shifted local point"
+            );
         });
     }
 
@@ -364,8 +465,16 @@ public sealed class PolarCoordinatesTests
         // At u = 0.75 (9 o'clock) and v = 0.5, the sample lands inside the left half of the source.
         Assert.Multiple(() =>
         {
-            Assert.That(Channel(pixels, Width / 4, Height / 2, 3), Is.LessThan(0.001f), "sample outside source is transparent");
-            Assert.That(Channel(pixels, (Width * 3) / 4, Height / 2, 3), Is.GreaterThan(0.99f), "sample inside source stays opaque");
+            Assert.That(
+                Channel(pixels, Width / 4, Height / 2, 3),
+                Is.LessThan(0.001f),
+                "sample outside source is transparent"
+            );
+            Assert.That(
+                Channel(pixels, (Width * 3) / 4, Height / 2, 3),
+                Is.GreaterThan(0.99f),
+                "sample inside source stays opaque"
+            );
         });
     }
 
@@ -413,10 +522,22 @@ public sealed class PolarCoordinatesTests
         int cy = outSize.Height / 2;
         Assert.Multiple(() =>
         {
-            Assert.That(Channel(pixels, outSize.Width, cx, cy, 0), Is.GreaterThan(0.99f), "top row (red) maps to center");
+            Assert.That(
+                Channel(pixels, outSize.Width, cx, cy, 0),
+                Is.GreaterThan(0.99f),
+                "top row (red) maps to center"
+            );
             Assert.That(Channel(pixels, outSize.Width, cx, cy, 3), Is.GreaterThan(0.99f), "center remains opaque");
-            Assert.That(Channel(pixels, outSize.Width, cx, 1, 2), Is.GreaterThan(0.95f), "bottom row (blue) maps to outer rim");
-            Assert.That(Channel(pixels, outSize.Width, 0, 0, 3), Is.LessThan(0.001f), "corner past rim stays transparent");
+            Assert.That(
+                Channel(pixels, outSize.Width, cx, 1, 2),
+                Is.GreaterThan(0.95f),
+                "bottom row (blue) maps to outer rim"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, 0, 0, 3),
+                Is.LessThan(0.001f),
+                "corner past rim stays transparent"
+            );
         });
     }
 
@@ -470,21 +591,28 @@ public sealed class PolarCoordinatesTests
         Assert.Multiple(() =>
         {
             Assert.That(Channel(repeatPixels, outSize.Width, cx + dxSmall, cy - dy, 0), Is.GreaterThan(0.95f));
-            Assert.That(Channel(repeatPixels, outSize.Width, cx - dxSmall, cy + dy, 0), Is.GreaterThan(0.95f), "non-mirrored 2nd cycle repeats from start");
+            Assert.That(
+                Channel(repeatPixels, outSize.Width, cx - dxSmall, cy + dy, 0),
+                Is.GreaterThan(0.95f),
+                "non-mirrored 2nd cycle repeats from start"
+            );
             Assert.That(Channel(mirrorPixels, outSize.Width, cx + dxSmall, cy - dy, 0), Is.GreaterThan(0.95f));
-            Assert.That(Channel(mirrorPixels, outSize.Width, cx - dxSmall, cy - dy, 0), Is.GreaterThan(0.95f), "mirrored 2nd cycle reflects across 12 o'clock");
-            Assert.That(Channel(p2rPixels, Width / 4, Height / 2, 0), Is.EqualTo(Channel(p2rPixels, (Width * 3) / 4, Height / 2, 0)).Within(0.02f));
+            Assert.That(
+                Channel(mirrorPixels, outSize.Width, cx - dxSmall, cy - dy, 0),
+                Is.GreaterThan(0.95f),
+                "mirrored 2nd cycle reflects across 12 o'clock"
+            );
+            Assert.That(
+                Channel(p2rPixels, Width / 4, Height / 2, 0),
+                Is.EqualTo(Channel(p2rPixels, (Width * 3) / 4, Height / 2, 0)).Within(0.02f)
+            );
         });
     }
 
     [Test]
     public void SweepAngleClipsToArcAndKeepsRepeatedInteriorSeamOpaque()
     {
-        var halfArc = new PolarCoordinates
-        {
-            SweepAngle = { Value = 180f },
-            Repeat = { Value = 2f },
-        };
+        var halfArc = new PolarCoordinates { SweepAngle = { Value = 180f }, Repeat = { Value = 2f } };
         (float[] pixels, _, PixelSize outSize) = RunSolidWithBounds(halfArc, SKColors.White, s_size);
 
         int cx = outSize.Width / 2;
@@ -492,8 +620,16 @@ public sealed class PolarCoordinatesTests
         int offset = outSize.Width / 4;
         Assert.Multiple(() =>
         {
-            Assert.That(Channel(pixels, outSize.Width, cx + offset, cy, 3), Is.GreaterThan(0.99f), "interior repeat seam inside arc stays opaque");
-            Assert.That(Channel(pixels, outSize.Width, cx - offset, cy, 3), Is.LessThan(0.001f), "outside arc is transparent");
+            Assert.That(
+                Channel(pixels, outSize.Width, cx + offset, cy, 3),
+                Is.GreaterThan(0.99f),
+                "interior repeat seam inside arc stays opaque"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, cx - offset, cy, 3),
+                Is.LessThan(0.001f),
+                "outside arc is transparent"
+            );
         });
     }
 
@@ -523,10 +659,26 @@ public sealed class PolarCoordinatesTests
         int cy = r2pSize.Height / 2;
         Assert.Multiple(() =>
         {
-            Assert.That(Channel(r2pPixels, r2pSize.Width, cx, cy, 3), Is.GreaterThan(0.99f), $"inner hole filled ({edgeMode})");
-            Assert.That(Channel(r2pPixels, r2pSize.Width, 0, 0, 3), Is.GreaterThan(0.99f), $"outer corner filled ({edgeMode})");
-            Assert.That(Channel(r2pPixels, r2pSize.Width, cx - r2pSize.Width / 4, cy, 3), Is.GreaterThan(0.99f), $"outside arc filled ({edgeMode})");
-            Assert.That(Channel(p2rPixels, Width / 4, Height / 2, 3), Is.GreaterThan(0.99f), $"polar-to-rect outside bounds filled ({edgeMode})");
+            Assert.That(
+                Channel(r2pPixels, r2pSize.Width, cx, cy, 3),
+                Is.GreaterThan(0.99f),
+                $"inner hole filled ({edgeMode})"
+            );
+            Assert.That(
+                Channel(r2pPixels, r2pSize.Width, 0, 0, 3),
+                Is.GreaterThan(0.99f),
+                $"outer corner filled ({edgeMode})"
+            );
+            Assert.That(
+                Channel(r2pPixels, r2pSize.Width, cx - r2pSize.Width / 4, cy, 3),
+                Is.GreaterThan(0.99f),
+                $"outside arc filled ({edgeMode})"
+            );
+            Assert.That(
+                Channel(p2rPixels, Width / 4, Height / 2, 3),
+                Is.GreaterThan(0.99f),
+                $"polar-to-rect outside bounds filled ({edgeMode})"
+            );
         });
     }
 
@@ -569,7 +721,10 @@ public sealed class PolarCoordinatesTests
         {
             Assert.That(pixels.All(float.IsFinite), Is.True);
             if (edgeMode == PolarCoordinatesEdgeMode.Transparent)
-                Assert.That(Channel(pixels, outSize.Width, outSize.Width / 2, outSize.Height / 2, 3), Is.LessThan(0.001f));
+                Assert.That(
+                    Channel(pixels, outSize.Width, outSize.Width / 2, outSize.Height / 2, 3),
+                    Is.LessThan(0.001f)
+                );
         });
     }
 
@@ -606,7 +761,11 @@ public sealed class PolarCoordinatesTests
             },
         };
         using FilterEffect.Resource resource = group.ToResource(CompositionContext.Default);
-        (float[] before, _, _) = RunWithBounds(new FilterEffectGroup().ToResource(CompositionContext.Default), s_size, DrawGradient);
+        (float[] before, _, _) = RunWithBounds(
+            new FilterEffectGroup().ToResource(CompositionContext.Default),
+            s_size,
+            DrawGradient
+        );
         (float[] after, Rect outBounds, PixelSize outSize) = RunWithBounds(resource, s_size, DrawGradient);
 
         float maximumError = 0f;
@@ -620,14 +779,21 @@ public sealed class PolarCoordinatesTests
                 {
                     maximumError = MathF.Max(
                         maximumError,
-                        MathF.Abs(Channel(after, outSize.Width, x, y, channel) - Channel(before, Width, srcX, srcY, channel)));
+                        MathF.Abs(
+                            Channel(after, outSize.Width, x, y, channel) - Channel(before, Width, srcX, srcY, channel)
+                        )
+                    );
                 }
             }
         }
 
         Assert.Multiple(() =>
         {
-            Assert.That(outBounds.Height, Is.EqualTo(stage1OuterR - stage1InnerR).Within(0.05f), "round-trip matches radial band thickness");
+            Assert.That(
+                outBounds.Height,
+                Is.EqualTo(stage1OuterR - stage1InnerR).Within(0.05f),
+                "round-trip matches radial band thickness"
+            );
             Assert.That(maximumError, Is.LessThan(0.04f));
         });
     }
@@ -646,7 +812,11 @@ public sealed class PolarCoordinatesTests
             EdgeMode = { Value = PolarCoordinatesEdgeMode.Mirror },
         };
 
-        (float[] transparentPixels, Rect transparentBounds, PixelSize outSize) = RunSolidWithBounds(transparent, SKColors.White, s_size);
+        (float[] transparentPixels, Rect transparentBounds, PixelSize outSize) = RunSolidWithBounds(
+            transparent,
+            SKColors.White,
+            s_size
+        );
         (float[] mirroredPixels, Rect mirroredBounds, _) = RunSolidWithBounds(mirrored, SKColors.White, s_size);
 
         float expectedDiameter = ((Width + Height) / MathF.PI) * 2f;
@@ -660,10 +830,22 @@ public sealed class PolarCoordinatesTests
             Assert.That(transparentBounds.Height, Is.EqualTo(expectedDiameter).Within(0.05f));
             Assert.That(mirroredBounds, Is.EqualTo(transparentBounds));
             Assert.That(wideUnionBounds.Width, Is.EqualTo(291f).Within(0.05f), "union preserves wide input width");
-            Assert.That(wideUnionBounds.Height, Is.EqualTo(expectedWideDiameter).Within(0.05f), "union expands to polar diameter");
+            Assert.That(
+                wideUnionBounds.Height,
+                Is.EqualTo(expectedWideDiameter).Within(0.05f),
+                "union expands to polar diameter"
+            );
             // At the top inside row of the expanded frame (y=1 -> logical y~-25.5, mapped.y~0), Amount=50% places sample.y~-12.75 outside input [0, 81].
-            Assert.That(Channel(transparentPixels, outSize.Width, outSize.Width / 2, 1, 3), Is.LessThan(0.001f), "transparent fades out-of-input samples");
-            Assert.That(Channel(mirroredPixels, outSize.Width, outSize.Width / 2, 1, 3), Is.GreaterThan(0.99f), "mirror fills out-of-input samples");
+            Assert.That(
+                Channel(transparentPixels, outSize.Width, outSize.Width / 2, 1, 3),
+                Is.LessThan(0.001f),
+                "transparent fades out-of-input samples"
+            );
+            Assert.That(
+                Channel(mirroredPixels, outSize.Width, outSize.Width / 2, 1, 3),
+                Is.GreaterThan(0.99f),
+                "mirror fills out-of-input samples"
+            );
         });
     }
 
@@ -702,8 +884,11 @@ public sealed class PolarCoordinatesTests
             Assert.That(nearBounds.Y, Is.EqualTo(fullBounds.Y).Within(0.02f));
             Assert.That(nearBounds.Width, Is.EqualTo(fullBounds.Width).Within(0.02f));
             Assert.That(nearBounds.Height, Is.EqualTo(fullBounds.Height).Within(0.02f));
-            Assert.That(Channel(nearPixels, nearSize.Width, nearSize.Width / 4, nearSize.Height / 2, 0),
-                Is.EqualTo(Channel(fullPixels, fullSize.Width, fullSize.Width / 4, fullSize.Height / 2, 0)).Within(0.01f));
+            Assert.That(
+                Channel(nearPixels, nearSize.Width, nearSize.Width / 4, nearSize.Height / 2, 0),
+                Is.EqualTo(Channel(fullPixels, fullSize.Width, fullSize.Width / 4, fullSize.Height / 2, 0))
+                    .Within(0.01f)
+            );
             Assert.That(fullDesc.HitTest!.Value.Evaluate(fullBounds, [input], [], probe), Is.True);
             Assert.That(nearDesc.HitTest!.Value.Evaluate(nearBounds, [input], [], probe), Is.True);
         });
@@ -747,7 +932,8 @@ public sealed class PolarCoordinatesTests
         RenderHitTestContract cHit = cDesc.HitTest!.Value;
 
         // s_bounds=(100x60), inner=30 -> rOuter=(100+60+30)/pi (~60.48), rInner=rOuter*30/90 (~20.16).
-        float midR = (((s_bounds.Width + s_bounds.Height + inner) / MathF.PI) * (1f + inner / (s_bounds.Height + inner))) * 0.5f;
+        float midR =
+            (((s_bounds.Width + s_bounds.Height + inner) / MathF.PI) * (1f + inner / (s_bounds.Height + inner))) * 0.5f;
         var centerPoint = s_bounds.Center;
         var insideRingRight = new Point(s_bounds.Center.X + midR, s_bounds.Center.Y);
         var outsideArcLeft = new Point(s_bounds.Center.X - midR, s_bounds.Center.Y);
@@ -789,8 +975,24 @@ public sealed class PolarCoordinatesTests
             Assert.That(r2pOutput.Height, Is.EqualTo(expectedOuterR * 2f).Within(0.05f));
             Assert.That(r2pHit.Evaluate(r2pOutput, [r2pInput], [], r2pPoint), Is.True);
             // Point past original left edge yet inside the expanded circle around the shifted center.
-            Assert.That(r2pHit.Evaluate(r2pOutput, [new RenderHitTestInput(s_bounds, _ => true)], [], new Point(s_bounds.X - 20f, s_bounds.Center.Y)), Is.True);
-            Assert.That(r2pHit.Evaluate(r2pOutput, [new RenderHitTestInput(s_bounds, _ => true)], [], new Point(s_bounds.X + 95f, s_bounds.Center.Y)), Is.False);
+            Assert.That(
+                r2pHit.Evaluate(
+                    r2pOutput,
+                    [new RenderHitTestInput(s_bounds, _ => true)],
+                    [],
+                    new Point(s_bounds.X - 20f, s_bounds.Center.Y)
+                ),
+                Is.True
+            );
+            Assert.That(
+                r2pHit.Evaluate(
+                    r2pOutput,
+                    [new RenderHitTestInput(s_bounds, _ => true)],
+                    [],
+                    new Point(s_bounds.X + 95f, s_bounds.Center.Y)
+                ),
+                Is.False
+            );
         });
     }
 
@@ -839,12 +1041,21 @@ public sealed class PolarCoordinatesTests
         static void DrawHorizontalGradient(SKCanvas canvas)
         {
             using var shader = SKShader.CreateLinearGradient(
-                new SKPoint(0, 0), new SKPoint(Width, 0), [SKColors.Black, SKColors.White], [0f, 1f], SKShaderTileMode.Clamp);
+                new SKPoint(0, 0),
+                new SKPoint(Width, 0),
+                [SKColors.Black, SKColors.White],
+                [0f, 1f],
+                SKShaderTileMode.Clamp
+            );
             using var paint = new SKPaint { Shader = shader };
             canvas.DrawRect(new SKRect(0, 0, Width, Height), paint);
         }
 
-        (_, float[] nearFullPixels) = FilterEffectTestHarness.RunOnTarget(nearFullResource, s_size, DrawHorizontalGradient);
+        (_, float[] nearFullPixels) = FilterEffectTestHarness.RunOnTarget(
+            nearFullResource,
+            s_size,
+            DrawHorizontalGradient
+        );
         (_, float[] fullPixels) = FilterEffectTestHarness.RunOnTarget(fullResource, s_size, DrawHorizontalGradient);
 
         // Compressed seam pixel (64.5, 35.5) must converge smoothly instead of snapping when multisampling activates.
@@ -866,11 +1077,7 @@ public sealed class PolarCoordinatesTests
     {
         var size = new PixelSize(100, 100);
         var bounds = new Rect(0, 0, size.Width, size.Height);
-        var effect = new PolarCoordinates
-        {
-            SweepAngle = { Value = 180f },
-            Amount = { Value = 5f },
-        };
+        var effect = new PolarCoordinates { SweepAngle = { Value = 180f }, Amount = { Value = 5f } };
         (float[] pixels, Rect outBounds, PixelSize outSize) = RunSolidWithBounds(effect, SKColors.White, size);
         (ShaderDescription desc, Rect recordedBounds) = FilterEffectTestHarness.RecordShader(effect, bounds);
         RenderHitTestContract hit = desc.HitTest!.Value;
@@ -884,8 +1091,16 @@ public sealed class PolarCoordinatesTests
         {
             Assert.That(px, Is.InRange(0, outSize.Width - 1));
             Assert.That(py, Is.InRange(0, outSize.Height - 1));
-            Assert.That(Channel(pixels, outSize.Width, px, py, 3), Is.LessThan(0.001f), "out-of-bounds sample stays transparent");
-            Assert.That(hit.Evaluate(recordedBounds, [input], [], new Point(-6.5f, 70.5f)), Is.False, "hit test rejects out-of-bounds sample");
+            Assert.That(
+                Channel(pixels, outSize.Width, px, py, 3),
+                Is.LessThan(0.001f),
+                "out-of-bounds sample stays transparent"
+            );
+            Assert.That(
+                hit.Evaluate(recordedBounds, [input], [], new Point(-6.5f, 70.5f)),
+                Is.False,
+                "hit test rejects out-of-bounds sample"
+            );
         });
     }
 
@@ -906,26 +1121,60 @@ public sealed class PolarCoordinatesTests
         // transparent rather than hard-clipped at the output rectangle edge.
         Assert.Multiple(() =>
         {
-            Assert.That(Channel(pixels, outSize.Width, outSize.Width - 1, outSize.Height - 1, 3), Is.LessThan(0.001f), "bottom-right corner is transparent");
-            Assert.That(Channel(pixels, outSize.Width, 0, outSize.Height - 1, 3), Is.LessThan(0.001f), "bottom-left corner is transparent");
-            Assert.That(Channel(pixels, outSize.Width, outSize.Width - 1, (outSize.Height * 3) / 4, 3), Is.LessThan(0.001f), "right perimeter outside circle is transparent");
-            Assert.That(Channel(pixels, outSize.Width, (outSize.Width * 3) / 4, outSize.Height - 1, 3), Is.LessThan(0.001f), "bottom perimeter outside circle is transparent");
-            Assert.That(Channel(pixels, outSize.Width, outSize.Width / 2, outSize.Height / 2, 3), Is.GreaterThan(0.99f), "interior stays opaque");
-            Assert.That(hit.Evaluate(enlargedBounds, [input], [], new Point(50f, 140f)), Is.False, "point past bottom circle rim is not hit");
-            Assert.That(hit.Evaluate(enlargedBounds, [input], [], new Point(125f, 50f)), Is.False, "point past right circle rim is not hit");
+            Assert.That(
+                Channel(pixels, outSize.Width, outSize.Width - 1, outSize.Height - 1, 3),
+                Is.LessThan(0.001f),
+                "bottom-right corner is transparent"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, 0, outSize.Height - 1, 3),
+                Is.LessThan(0.001f),
+                "bottom-left corner is transparent"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, outSize.Width - 1, (outSize.Height * 3) / 4, 3),
+                Is.LessThan(0.001f),
+                "right perimeter outside circle is transparent"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, (outSize.Width * 3) / 4, outSize.Height - 1, 3),
+                Is.LessThan(0.001f),
+                "bottom perimeter outside circle is transparent"
+            );
+            Assert.That(
+                Channel(pixels, outSize.Width, outSize.Width / 2, outSize.Height / 2, 3),
+                Is.GreaterThan(0.99f),
+                "interior stays opaque"
+            );
+            Assert.That(
+                hit.Evaluate(enlargedBounds, [input], [], new Point(50f, 140f)),
+                Is.False,
+                "point past bottom circle rim is not hit"
+            );
+            Assert.That(
+                hit.Evaluate(enlargedBounds, [input], [], new Point(125f, 50f)),
+                Is.False,
+                "point past right circle rim is not hit"
+            );
             Assert.That(hit.Evaluate(outBounds, [input], [], new Point(50f, 50f)), Is.True, "center remains hit");
         });
     }
 
     private static (float[] Pixels, Rect OutputBounds, PixelSize OutputSize) RunSolidWithBounds(
-        FilterEffect effect, SKColor color, PixelSize size)
+        FilterEffect effect,
+        SKColor color,
+        PixelSize size
+    )
     {
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         return RunWithBounds(resource, size, canvas => canvas.Clear(color));
     }
 
     private static (float[] Pixels, Rect OutputBounds, PixelSize OutputSize) RunWithBounds(
-        FilterEffect.Resource resource, PixelSize size, Action<SKCanvas> draw)
+        FilterEffect.Resource resource,
+        PixelSize size,
+        Action<SKCanvas> draw
+    )
     {
         var bounds = new Rect(0, 0, size.Width, size.Height);
         using RenderTarget backing = CpuRenderTargets.Create(size.Width, size.Height);
@@ -933,11 +1182,7 @@ public sealed class PolarCoordinatesTests
         backing.Value.Canvas.Flush();
         using var targets = new EffectTargets
         {
-            new EffectTarget(
-                backing,
-                bounds,
-                EffectiveScale.At(1),
-                new PixelRect(0, 0, size.Width, size.Height)),
+            new EffectTarget(backing, bounds, EffectiveScale.At(1), new PixelRect(0, 0, size.Width, size.Height)),
         };
         using var context = new FilterEffectContext(bounds);
         context.ApplyTransactional(resource);
@@ -950,14 +1195,16 @@ public sealed class PolarCoordinatesTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
 
         executor.Apply(context);
         executor.Flush(false);
 
         EffectTarget outputTarget = targets.Single();
         using Bitmap afterBitmap = outputTarget.RenderTarget!.Snapshot();
-        float[] pixels = afterBitmap.GetPixelSpan<ushort>()
+        float[] pixels = afterBitmap
+            .GetPixelSpan<ushort>()
             .ToArray()
             .Select(static bits => (float)BitConverter.UInt16BitsToHalf(bits))
             .ToArray();
@@ -988,12 +1235,18 @@ public sealed class PolarCoordinatesTests
     private static void DrawGradient(SKCanvas canvas)
     {
         using var shader = SKShader.CreateLinearGradient(
-            new SKPoint(0, 0), new SKPoint(Width, Height), [SKColors.Black, SKColors.White], [0f, 1f], SKShaderTileMode.Clamp);
+            new SKPoint(0, 0),
+            new SKPoint(Width, Height),
+            [SKColors.Black, SKColors.White],
+            [0f, 1f],
+            SKShaderTileMode.Clamp
+        );
         using var paint = new SKPaint { Shader = shader };
         canvas.DrawRect(new SKRect(0, 0, Width, Height), paint);
     }
 
     private static float Channel(float[] pixels, int x, int y, int channel) => Channel(pixels, Width, x, y, channel);
 
-    private static float Channel(float[] pixels, int stride, int x, int y, int channel) => pixels[((y * stride + x) * 4) + channel];
+    private static float Channel(float[] pixels, int stride, int x, int y, int channel) =>
+        pixels[((y * stride + x) * 4) + channel];
 }

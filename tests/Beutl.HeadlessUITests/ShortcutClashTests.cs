@@ -36,7 +36,8 @@ public sealed class ShortcutClashTests
             Reach reach = ReachOf(entry);
             foreach (ContextCommandKeyGesture declared in entry.Definition.KeyGestures ?? [])
             {
-                if (declared.KeyGesture is null || declared.Platform is not { } platform) continue;
+                if (declared.KeyGesture is null || declared.Platform is not { } platform)
+                    continue;
 
                 KeyGesture gesture;
                 try
@@ -60,12 +61,14 @@ public sealed class ShortcutClashTests
             {
                 Binding a = bindings[i];
                 Binding b = bindings[j];
-                if (a.Platform != b.Platform
+                if (
+                    a.Platform != b.Platform
                     || a.Definition == b.Definition
                     || !Reaches(a.Reach, b.Reach)
                     || !IsSameChord(a.Gesture, b.Gesture)
                     || ShareExclusiveKeyboardGroup(a.Definition, b.Definition)
-                    || IsAllowed(a, b))
+                    || IsAllowed(a, b)
+                )
                 {
                     continue;
                 }
@@ -106,31 +109,33 @@ public sealed class ShortcutClashTests
         if (entry.Definition.KeyGestures is { Length: > 0 })
         {
             throw new InvalidOperationException(
-                $"{type.FullName} owns key gestures but this test does not know where its keys are attached.");
+                $"{type.FullName} owns key gestures but this test does not know where its keys are attached."
+            );
         }
 
         return new Reach(ReachKind.Unattached, type.Name);
     }
 
-    private static bool IsPreviewScoped(string commandId)
-        => commandId is SceneEditorExtension.SelectPreviewMoveToolCommandId
-            or SceneEditorExtension.SelectPreviewHandToolCommandId
-            or SceneEditorExtension.SelectPreviewCropToolCommandId
-            or SceneEditorExtension.SelectPreviewCameraToolCommandId
-            or SceneEditorExtension.SelectPreviewNoteToolCommandId
-            or SceneEditorExtension.GizmoTranslateCommandId
-            or SceneEditorExtension.GizmoRotateCommandId
-            or SceneEditorExtension.GizmoScaleCommandId
-            or SceneEditorExtension.ToggleGizmoSpaceCommandId
-            or SceneEditorExtension.ToggleViewport3DSnapCommandId
-            or SceneEditorExtension.FrameSelected3DCommandId
-            or SceneEditorExtension.ToggleViewport3DOrthoCommandId
-            or SceneEditorExtension.Viewport3DFrontViewCommandId
-            or SceneEditorExtension.Viewport3DBackViewCommandId
-            or SceneEditorExtension.Viewport3DRightViewCommandId
-            or SceneEditorExtension.Viewport3DLeftViewCommandId
-            or SceneEditorExtension.Viewport3DTopViewCommandId
-            or SceneEditorExtension.Viewport3DBottomViewCommandId;
+    private static bool IsPreviewScoped(string commandId) =>
+        commandId
+            is SceneEditorExtension.SelectPreviewMoveToolCommandId
+                or SceneEditorExtension.SelectPreviewHandToolCommandId
+                or SceneEditorExtension.SelectPreviewCropToolCommandId
+                or SceneEditorExtension.SelectPreviewCameraToolCommandId
+                or SceneEditorExtension.SelectPreviewNoteToolCommandId
+                or SceneEditorExtension.GizmoTranslateCommandId
+                or SceneEditorExtension.GizmoRotateCommandId
+                or SceneEditorExtension.GizmoScaleCommandId
+                or SceneEditorExtension.ToggleGizmoSpaceCommandId
+                or SceneEditorExtension.ToggleViewport3DSnapCommandId
+                or SceneEditorExtension.FrameSelected3DCommandId
+                or SceneEditorExtension.ToggleViewport3DOrthoCommandId
+                or SceneEditorExtension.Viewport3DFrontViewCommandId
+                or SceneEditorExtension.Viewport3DBackViewCommandId
+                or SceneEditorExtension.Viewport3DRightViewCommandId
+                or SceneEditorExtension.Viewport3DLeftViewCommandId
+                or SceneEditorExtension.Viewport3DTopViewCommandId
+                or SceneEditorExtension.Viewport3DBottomViewCommandId;
 
     private static bool Reaches(Reach a, Reach b)
     {
@@ -149,11 +154,10 @@ public sealed class ShortcutClashTests
     }
 
     // The dispatch uses KeyGesture.Matches, which also equates the keypad's Add and OemPlus.
-    private static bool IsSameChord(KeyGesture a, KeyGesture b)
-        => a.Matches(AsArgs(b)) || b.Matches(AsArgs(a));
+    private static bool IsSameChord(KeyGesture a, KeyGesture b) => a.Matches(AsArgs(b)) || b.Matches(AsArgs(a));
 
-    private static KeyEventArgs AsArgs(KeyGesture gesture)
-        => new() { Key = gesture.Key, KeyModifiers = gesture.KeyModifiers };
+    private static KeyEventArgs AsArgs(KeyGesture gesture) =>
+        new() { Key = gesture.Key, KeyModifiers = gesture.KeyModifiers };
 
     // Modes of one control are mutually exclusive, so their exits may share an exit chord.
     private static bool ShareExclusiveKeyboardGroup(ContextCommandDefinition a, ContextCommandDefinition b)
@@ -162,18 +166,19 @@ public sealed class ShortcutClashTests
         return group is not null && group == b.ExclusiveKeyboardGroup;
     }
 
-    private static bool IsAllowed(Binding a, Binding b)
-        => AllowedPairs.Any(pair => pair.Matches(a, b));
+    private static bool IsAllowed(Binding a, Binding b) => AllowedPairs.Any(pair => pair.Matches(a, b));
 
     private static string Format(Binding a, Binding b)
     {
         (Binding first, Binding second) = string.CompareOrdinal(a.Definition.Id, b.Definition.Id) < 0 ? (a, b) : (b, a);
-        return $"{a.Gesture} | {PlatformName(a.Platform)} | {ScopeLabel(a.Reach, b.Reach)} | " +
-               $"{first.Definition.Id} | {second.Definition.Id}";
+        return $"{a.Gesture} | {PlatformName(a.Platform)} | {ScopeLabel(a.Reach, b.Reach)} | "
+            + $"{first.Definition.Id} | {second.Definition.Id}";
     }
 
-    private static string PlatformName(OSPlatform platform)
-        => platform == OSPlatform.OSX ? "macOS" : platform == OSPlatform.Windows ? "Windows" : "Linux";
+    private static string PlatformName(OSPlatform platform) =>
+        platform == OSPlatform.OSX ? "macOS"
+        : platform == OSPlatform.Windows ? "Windows"
+        : "Linux";
 
     private static string ScopeLabel(Reach a, Reach b)
     {
@@ -192,7 +197,7 @@ public sealed class ShortcutClashTests
         Editor,
         ToolTab,
         ToolWindow,
-        Unattached
+        Unattached,
     }
 
     private sealed record Reach(ReachKind Kind, string Region);
@@ -201,7 +206,8 @@ public sealed class ShortcutClashTests
         OSPlatform Platform,
         Reach Reach,
         ContextCommandDefinition Definition,
-        KeyGesture Gesture);
+        KeyGesture Gesture
+    );
 
     // Keys shared on purpose. The dispatch reaches the tab's command before the editor's, so the
     // tab's meaning wins while it has the focus; a null platform means every OS. Keep this short:
@@ -231,11 +237,10 @@ public sealed class ShortcutClashTests
 
     private sealed record AllowedPair(string First, string Second, OSPlatform? Platform)
     {
-        public bool Matches(Binding a, Binding b)
-            => (a.Platform == Platform || Platform is null)
-               && (Pair(a.Definition.Id, b.Definition.Id) || Pair(b.Definition.Id, a.Definition.Id));
+        public bool Matches(Binding a, Binding b) =>
+            (a.Platform == Platform || Platform is null)
+            && (Pair(a.Definition.Id, b.Definition.Id) || Pair(b.Definition.Id, a.Definition.Id));
 
-        private bool Pair(string first, string second)
-            => first == First && second == Second;
+        private bool Pair(string first, string second) => first == First && second == Second;
     }
 }

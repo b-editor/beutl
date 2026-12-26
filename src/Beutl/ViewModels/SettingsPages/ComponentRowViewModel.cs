@@ -17,11 +17,13 @@ internal enum ComponentRowState
     Unknown,
     Missing,
     Installed,
+
     // Installed by something else than Beutl or a package manager it uses.
     External,
     Outdated,
     Failed,
     Unsupported,
+
     // Left by an extension that is uninstalled.
     Unused,
 }
@@ -49,16 +51,17 @@ internal sealed record ComponentRowDisplay(ComponentRowState State, string Detai
 
     public bool HasMessage => Message is not null;
 
-    public string? Label => State switch
-    {
-        ComponentRowState.Installed => ComponentStrings.Installed,
-        ComponentRowState.External => ComponentStrings.FromSystem,
-        ComponentRowState.Outdated => ComponentStrings.UpdateAvailable,
-        ComponentRowState.Failed => ComponentStrings.Failed,
-        ComponentRowState.Unsupported => ComponentStrings.Unsupported,
-        ComponentRowState.Unused => ComponentStrings.Unused,
-        _ => null,
-    };
+    public string? Label =>
+        State switch
+        {
+            ComponentRowState.Installed => ComponentStrings.Installed,
+            ComponentRowState.External => ComponentStrings.FromSystem,
+            ComponentRowState.Outdated => ComponentStrings.UpdateAvailable,
+            ComponentRowState.Failed => ComponentStrings.Failed,
+            ComponentRowState.Unsupported => ComponentStrings.Unsupported,
+            ComponentRowState.Unused => ComponentStrings.Unused,
+            _ => null,
+        };
 
     public bool HasLabel => Label is not null;
 
@@ -70,14 +73,15 @@ internal sealed record ComponentRowDisplay(ComponentRowState State, string Detai
 
     public bool IsFailed => State == ComponentRowState.Failed;
 
-    public string? Action => State switch
-    {
-        ComponentRowState.Missing => ExtensionsStrings.Install,
-        ComponentRowState.Outdated => ExtensionsStrings.Update,
-        ComponentRowState.Failed => ComponentStrings.Retry,
-        ComponentRowState.Unused => Strings.Delete,
-        _ => null,
-    };
+    public string? Action =>
+        State switch
+        {
+            ComponentRowState.Missing => ExtensionsStrings.Install,
+            ComponentRowState.Outdated => ExtensionsStrings.Update,
+            ComponentRowState.Failed => ComponentStrings.Retry,
+            ComponentRowState.Unused => Strings.Delete,
+            _ => null,
+        };
 
     // The action stands beside the menu, and in its place in a row that has none.
     public bool HasInnerAction => Action is not null && HasMenu;
@@ -102,9 +106,11 @@ internal sealed class ComponentRowViewModel : IDisposable
         _httpClient = httpClient;
         // Subscribed before Installation is, so that what was found earlier never shows once something has ended. IsBusy does not tell
         // that it has, as something quick ends before the UI thread sees it begin.
-        Observable.FromEvent<RuntimeComponentStatus>(
+        Observable
+            .FromEvent<RuntimeComponentStatus>(
                 handler => installer.StatusChanged += handler,
-                handler => installer.StatusChanged -= handler)
+                handler => installer.StatusChanged -= handler
+            )
             .Where(status => !status.IsBusy)
             .ObserveOnUIDispatcher()
             .Subscribe(_ =>
@@ -115,8 +121,8 @@ internal sealed class ComponentRowViewModel : IDisposable
             .DisposeWith(_disposables);
         Installation = new RuntimeInstallationViewModel(installer).DisposeWith(_disposables);
         Icon = Enum.TryParse(Component.IconName, out Icon icon) ? icon : Icon.PuzzlePiece;
-        Display = Installation.Status
-            .CombineLatest(_found, _uninstallFailure, Describe)
+        Display = Installation
+            .Status.CombineLatest(_found, _uninstallFailure, Describe)
             .ToReadOnlyReactivePropertySlim(Describe(installer.Status, null, null))
             .DisposeWith(_disposables);
         Refresh();
@@ -146,7 +152,10 @@ internal sealed class ComponentRowViewModel : IDisposable
         {
             ComponentRowState.Unused => Uninstall(),
             ComponentRowState.Failed => Installer.RetryAsync(),
-            ComponentRowState state => Installer.InstallAsync(reinstall: state == ComponentRowState.Outdated, CancellationToken.None),
+            ComponentRowState state => Installer.InstallAsync(
+                reinstall: state == ComponentRowState.Outdated,
+                CancellationToken.None
+            ),
         };
     }
 
@@ -204,13 +213,14 @@ internal sealed class ComponentRowViewModel : IDisposable
             _found.Value = new Found(info, size, null);
 
             // A server is asked for this one, so what is known without it is shown first.
-            RuntimeComponentRelease? release = await Task.Run(() => Component.FindReleaseAsync(info, _httpClient, token), token);
+            RuntimeComponentRelease? release = await Task.Run(
+                () => Component.FindReleaseAsync(info, _httpClient, token),
+                token
+            );
             if (refresh == _refreshes)
                 _found.Value = new Found(info, size, release);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not find out what is new of {Component}.", Component.Id);
@@ -222,7 +232,14 @@ internal sealed class ComponentRowViewModel : IDisposable
         try
         {
             return new DirectoryInfo(directory)
-                .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                .EnumerateFiles(
+                    "*",
+                    new EnumerationOptions
+                    {
+                        RecurseSubdirectories = true,
+                        AttributesToSkip = FileAttributes.ReparsePoint,
+                    }
+                )
                 .Sum(file => file.Length);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -236,7 +253,8 @@ internal sealed class ComponentRowViewModel : IDisposable
     private ComponentRowDisplay Describe(RuntimeComponentStatus status, Found? found, string? uninstallFailure)
     {
         RuntimeComponentInfo? info = found?.Info;
-        bool isUnsupported = info is null && Component.FindObstacle() is { Kind: RuntimeComponentFailureKind.Unsupported };
+        bool isUnsupported =
+            info is null && Component.FindObstacle() is { Kind: RuntimeComponentFailureKind.Unsupported };
         ComponentRowState state = (status, found) switch
         {
             _ when isUnsupported => ComponentRowState.Unsupported,
@@ -251,14 +269,24 @@ internal sealed class ComponentRowViewModel : IDisposable
         bool canInstall = info is { CanInstall: true, Origin: not RuntimeComponentOrigin.Bundled };
         return new ComponentRowDisplay(state, DescribeDetail(found, isUnsupported))
         {
-            Message = uninstallFailure ?? (status.Failure is { } failure && !isUnsupported ? RuntimeComponentText.DescribeFailure(failure) : null),
+            Message = uninstallFailure
+                ?? (
+                    status.Failure is { } failure && !isUnsupported
+                        ? RuntimeComponentText.DescribeFailure(failure)
+                        : null
+                ),
             Size = found?.Size ?? 0,
-            ActionToolTip = state == ComponentRowState.Outdated && found?.Release?.Version is { } version
-                ? string.Format(CultureInfo.CurrentCulture, ComponentStrings.UpdateTo, version)
-                : null,
+            ActionToolTip =
+                state == ComponentRowState.Outdated && found?.Release?.Version is { } version
+                    ? string.Format(CultureInfo.CurrentCulture, ComponentStrings.UpdateTo, version)
+                    : null,
             // One that does not come by itself when it is needed is missed until it is installed.
-            IsAccent = state == ComponentRowState.Outdated
-                || (state == ComponentRowState.Missing && Component.AutoInstall != RuntimeComponentAutoInstall.WhenNeeded),
+            IsAccent =
+                state == ComponentRowState.Outdated
+                || (
+                    state == ComponentRowState.Missing
+                    && Component.AutoInstall != RuntimeComponentAutoInstall.WhenNeeded
+                ),
             CanReinstall = canInstall,
             CanOpenFolder = info is { Directory: not null, IsUnused: false },
             CanUninstall = info is { Origin: RuntimeComponentOrigin.Beutl, IsUnused: false },
@@ -272,10 +300,25 @@ internal sealed class ComponentRowViewModel : IDisposable
         string?[] parts = found switch
         {
             _ when isUnsupported => [user],
-            { Info: { } info } => [user, info.Version, info.Provider, found.Size > 0 ? RuntimeComponentText.FormatSize(found.Size) : null,
-                info is { Origin: RuntimeComponentOrigin.External, Directory: { } directory } ? HomePathDisplay.Shorten(directory) : null],
+            { Info: { } info } =>
+            [
+                user,
+                info.Version,
+                info.Provider,
+                found.Size > 0 ? RuntimeComponentText.FormatSize(found.Size) : null,
+                info is { Origin: RuntimeComponentOrigin.External, Directory: { } directory }
+                    ? HomePathDisplay.Shorten(directory)
+                    : null,
+            ],
             { Release.DownloadSize: { } size } =>
-                [user, string.Format(CultureInfo.CurrentCulture, ComponentStrings.DownloadSize, RuntimeComponentText.FormatSize(size))],
+            [
+                user,
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    ComponentStrings.DownloadSize,
+                    RuntimeComponentText.FormatSize(size)
+                ),
+            ],
             _ => [user],
         };
         return string.Join(" · ", parts.Where(part => !string.IsNullOrEmpty(part)));

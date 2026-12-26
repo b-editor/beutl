@@ -63,7 +63,13 @@ public sealed partial class CapsuleMesh : Mesh
     /// proportion to the distance along the surface.
     /// </remarks>
     public static void GenerateCapsule(
-        float radius, float height, int segments, int rings, out Vertex3D[] vertices, out uint[] indices)
+        float radius,
+        float height,
+        int segments,
+        int rings,
+        out Vertex3D[] vertices,
+        out uint[] indices
+    )
     {
         segments = Math.Max(segments, 3);
         rings = Math.Max(rings, 1);
@@ -78,8 +84,15 @@ public sealed partial class CapsuleMesh : Mesh
             double alpha = Math.PI / 2 * k / rings;
             float sin = k == 0 ? 0 : (float)Math.Sin(alpha);
             float cos = k == rings ? 0 : (float)Math.Cos(alpha);
-            rows.Add(new ProfileRow(
-                radius * sin, halfStraight + (radius * cos), sin, cos, (float)(radius * alpha / surfaceLength)));
+            rows.Add(
+                new ProfileRow(
+                    radius * sin,
+                    halfStraight + (radius * cos),
+                    sin,
+                    cos,
+                    (float)(radius * alpha / surfaceLength)
+                )
+            );
         }
 
         // The bottom end, from the equator down to its pole. Without a straight part its equator is the top
@@ -89,12 +102,15 @@ public sealed partial class CapsuleMesh : Mesh
             double alpha = (Math.PI / 2) + (Math.PI / 2 * k / rings);
             float sin = k == rings ? 0 : (float)Math.Sin(alpha);
             float cos = k == 0 ? 0 : (float)Math.Cos(alpha);
-            rows.Add(new ProfileRow(
-                radius * sin,
-                -halfStraight + (radius * cos),
-                sin,
-                cos,
-                (float)(((2.0 * halfStraight) + (radius * alpha)) / surfaceLength)));
+            rows.Add(
+                new ProfileRow(
+                    radius * sin,
+                    -halfStraight + (radius * cos),
+                    sin,
+                    cos,
+                    (float)(((2.0 * halfStraight) + (radius * alpha)) / surfaceLength)
+                )
+            );
         }
 
         var vertexList = new List<Vertex3D>();

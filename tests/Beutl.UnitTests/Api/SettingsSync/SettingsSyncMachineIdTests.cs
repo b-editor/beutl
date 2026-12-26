@@ -43,7 +43,10 @@ public sealed class SettingsSyncMachineIdTests
     [TestCase("0123456789abcdef0123456789abcdef0\n", null)]
     [TestCase("0123456789abcdef0123456789abcdeg\n", null)]
     [TestCase("00000000000000000000000000000000\n", null)]
-    public void A_Linux_machine_id_is_32_hexadecimal_digits_without_the_whitespace_around_them(string? text, string? expected)
+    public void A_Linux_machine_id_is_32_hexadecimal_digits_without_the_whitespace_around_them(
+        string? text,
+        string? expected
+    )
     {
         Assert.That(SettingsSyncMachineId.ParseLinux(text), Is.EqualTo(expected));
     }
@@ -64,7 +67,10 @@ public sealed class SettingsSyncMachineIdTests
         Assert.Multiple(() =>
         {
             Assert.That(SettingsSyncMachineId.ReadLinux([first, second]), Is.EqualTo(LinuxId));
-            Assert.That(SettingsSyncMachineId.ReadLinux([missing, empty, second]), Is.EqualTo("fedcba9876543210fedcba9876543210"));
+            Assert.That(
+                SettingsSyncMachineId.ReadLinux([missing, empty, second]),
+                Is.EqualTo("fedcba9876543210fedcba9876543210")
+            );
             Assert.That(SettingsSyncMachineId.ReadLinux([missing, empty, directory.Path]), Is.Null);
         });
     }

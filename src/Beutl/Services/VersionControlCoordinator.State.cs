@@ -11,7 +11,8 @@ internal partial class VersionControlCoordinator
         IProjectVersionControlBackend? ownedService,
         IProjectVersionControlService? visibleService,
         string? projectRoot,
-        ActivationContext? retiringActivation)
+        ActivationContext? retiringActivation
+    )
     {
         IProjectVersionControlBackend? previous = _state.OwnedService;
         bool replaced = previous is not null && !ReferenceEquals(previous, ownedService);
@@ -28,20 +29,21 @@ internal partial class VersionControlCoordinator
             }
         }
 
-        SetState(_state with
-        {
-            ProjectRoot = projectRoot,
-            OwnedService = ownedService,
-            VisibleService = visibleService,
-            IsTracked = visibleService?.Repository is not null,
-        });
+        SetState(
+            _state with
+            {
+                ProjectRoot = projectRoot,
+                OwnedService = ownedService,
+                VisibleService = visibleService,
+                IsTracked = visibleService?.Repository is not null,
+            }
+        );
         if (replaced)
         {
             RetireService(
                 previous!,
-                retiringActivation?.Uses(previous!) == true
-                    ? retiringActivation.Completion
-                    : Task.CompletedTask);
+                retiringActivation?.Uses(previous!) == true ? retiringActivation.Completion : Task.CompletedTask
+            );
         }
     }
 
@@ -49,11 +51,13 @@ internal partial class VersionControlCoordinator
     // again, the values that end up published are the latest ones rather than those it interrupted.
     private void SetState(CoordinatorState next)
     {
-        if (ReferenceEquals(_state.OwnedService, next.OwnedService)
+        if (
+            ReferenceEquals(_state.OwnedService, next.OwnedService)
             && ReferenceEquals(_state.VisibleService, next.VisibleService)
             && NullablePathsEqual(_state.ProjectRoot, next.ProjectRoot)
             && _state.IsGitAvailable == next.IsGitAvailable
-            && _state.IsTracked == next.IsTracked)
+            && _state.IsTracked == next.IsTracked
+        )
         {
             return;
         }
@@ -66,15 +70,12 @@ internal partial class VersionControlCoordinator
             return;
         }
 
-        PublishStateValue(
-            () => _isGitAvailable.Value = _state.IsGitAvailable,
-            nameof(IsGitAvailable));
-        PublishStateValue(
-            () => _isTracked.Value = _state.IsTracked,
-            nameof(IsTracked));
+        PublishStateValue(() => _isGitAvailable.Value = _state.IsGitAvailable, nameof(IsGitAvailable));
+        PublishStateValue(() => _isTracked.Value = _state.IsTracked, nameof(IsTracked));
         PublishStateValue(
             () => _workspace?.PublishProjectVersionControlService(_state.VisibleService),
-            nameof(EditorService.ProjectVersionControlService));
+            nameof(EditorService.ProjectVersionControlService)
+        );
     }
 
     private void PublishStateValue(Action publish, string member)
@@ -85,10 +86,7 @@ internal partial class VersionControlCoordinator
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "A version-control state subscriber failed while publishing {Member}.",
-                member);
+            _logger.LogError(ex, "A version-control state subscriber failed while publishing {Member}.", member);
         }
     }
 
@@ -106,11 +104,7 @@ internal partial class VersionControlCoordinator
             return;
         }
 
-        SetState(_state with
-        {
-            VisibleService = service,
-            IsTracked = service?.Repository is not null,
-        });
+        SetState(_state with { VisibleService = service, IsTracked = service?.Repository is not null });
     }
 
     private void ClearProjectState()
@@ -118,11 +112,7 @@ internal partial class VersionControlCoordinator
         ActivationContext? activation = _activation;
         _activation = null;
         _repositoryHygieneConfigurationDirty = false;
-        TransitionOwnedService(
-            ownedService: null,
-            visibleService: null,
-            projectRoot: null,
-            activation);
+        TransitionOwnedService(ownedService: null, visibleService: null, projectRoot: null, activation);
         CancelActivation(activation);
     }
 
@@ -131,9 +121,9 @@ internal partial class VersionControlCoordinator
     private bool IsCurrentActivation(ActivationContext activation)
     {
         return !_disposed
-               && ReferenceEquals(_activation, activation)
-               && ReferenceEquals(_state.OwnedService, activation.Service)
-               && !activation.CancellationToken.IsCancellationRequested;
+            && ReferenceEquals(_activation, activation)
+            && ReferenceEquals(_state.OwnedService, activation.Service)
+            && !activation.CancellationToken.IsCancellationRequested;
     }
 
     private void CancelActivation(ActivationContext? activation)
@@ -146,15 +136,15 @@ internal partial class VersionControlCoordinator
         {
             _logger.LogError(
                 ex,
-                "An activation cancellation callback failed while version control state was transitioning.");
+                "An activation cancellation callback failed while version control state was transitioning."
+            );
         }
     }
 
     // Retires a backend that nothing uses any more: neither the state nor the activation in progress.
     private void RetireIfUnused(IProjectVersionControlBackend service)
     {
-        if (!ReferenceEquals(_state.OwnedService, service)
-            && _activation?.Uses(service) != true)
+        if (!ReferenceEquals(_state.OwnedService, service) && _activation?.Uses(service) != true)
         {
             RetireService(service, Task.CompletedTask);
         }
@@ -208,12 +198,7 @@ internal partial class VersionControlCoordinator
             recovery.RecoverableLockAvailable -= OnRecoverableLockAvailable;
         }
 
-        SetState(_state with
-        {
-            OwnedService = null,
-            VisibleService = null,
-            IsTracked = false,
-        });
+        SetState(_state with { OwnedService = null, VisibleService = null, IsTracked = false });
         DisposeService(service);
     }
 
@@ -222,13 +207,10 @@ internal partial class VersionControlCoordinator
         IProjectVersionControlBackend? OwnedService,
         IProjectVersionControlService? VisibleService,
         bool IsGitAvailable,
-        bool IsTracked)
+        bool IsTracked
+    )
     {
-        public static CoordinatorState Empty { get; } = new(
-            ProjectRoot: null,
-            OwnedService: null,
-            VisibleService: null,
-            IsGitAvailable: false,
-            IsTracked: false);
+        public static CoordinatorState Empty { get; } =
+            new(ProjectRoot: null, OwnedService: null, VisibleService: null, IsGitAvailable: false, IsTracked: false);
     }
 }

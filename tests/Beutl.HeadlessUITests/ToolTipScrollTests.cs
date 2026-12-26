@@ -18,8 +18,17 @@ public sealed class ToolTipScrollTests
     public void Wheel_continues_scrolling_when_a_tooltip_opens_over_the_pointer(bool overlay)
     {
         var rows = new StackPanel();
-        foreach (string name in new[] { "Position", "Scale", "Rotation", "Opacity", "Origin", "Fill", "Stroke", "Shadow" })
-            rows.Children.Add(new TextBlock { Text = name, Padding = new Thickness(12), Height = 48 });
+        foreach (
+            string name in new[] { "Position", "Scale", "Rotation", "Opacity", "Origin", "Fill", "Stroke", "Shadow" }
+        )
+            rows.Children.Add(
+                new TextBlock
+                {
+                    Text = name,
+                    Padding = new Thickness(12),
+                    Height = 48,
+                }
+            );
 
         var owner = (TextBlock)rows.Children[3];
         owner.Background = Brushes.Transparent;
@@ -29,7 +38,12 @@ public sealed class ToolTipScrollTests
         ToolTip.SetVerticalOffset(owner, 0);
 
         var scroll = new ScrollViewer { Content = rows };
-        var window = new Window { Content = scroll, Width = 320, Height = 200 };
+        var window = new Window
+        {
+            Content = scroll,
+            Width = 320,
+            Height = 200,
+        };
         bool previous = TestAppBuilder.HeadlessOptions.OverlayPopups;
         try
         {
@@ -60,7 +74,11 @@ public sealed class ToolTipScrollTests
             window.MouseWheel(pointer, delta);
             HeadlessTestHelpers.Render();
             Assert.That(scroll.Offset.Y, Is.EqualTo(firstOffset * 2));
-            HeadlessCapture.SaveIfRequested(window, nameof(ToolTipScrollTests), overlay ? "overlay-scrolled" : "native-scrolled");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(ToolTipScrollTests),
+                overlay ? "overlay-scrolled" : "native-scrolled"
+            );
         }
         finally
         {

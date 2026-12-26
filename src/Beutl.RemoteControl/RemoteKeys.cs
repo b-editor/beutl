@@ -11,10 +11,14 @@ public sealed class RemotePublicKey : IEquatable<RemotePublicKey>
     internal const int PointLength = 65;
 
     // y^2 = x^3 - 3x + b over GF(p) (SEC 2, secp256r1).
-    private static readonly BigInteger s_p =
-        BigInteger.Parse("0ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", System.Globalization.NumberStyles.HexNumber);
-    private static readonly BigInteger s_b =
-        BigInteger.Parse("05ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b", System.Globalization.NumberStyles.HexNumber);
+    private static readonly BigInteger s_p = BigInteger.Parse(
+        "0ffffffff00000001000000000000000000000000ffffffffffffffffffffffff",
+        System.Globalization.NumberStyles.HexNumber
+    );
+    private static readonly BigInteger s_b = BigInteger.Parse(
+        "05ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b",
+        System.Globalization.NumberStyles.HexNumber
+    );
 
     private readonly byte[] _point;
 
@@ -33,32 +37,46 @@ public sealed class RemotePublicKey : IEquatable<RemotePublicKey>
 
     internal ReadOnlySpan<byte> Point => _point;
 
-    public static RemotePublicKey Parse(string value)
-        => TryParse(value, out var key) ? key : throw new FormatException("The value is not a P-256 public key.");
+    public static RemotePublicKey Parse(string value) =>
+        TryParse(value, out var key) ? key : throw new FormatException("The value is not a P-256 public key.");
 
-    public static bool TryParse(string? value, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePublicKey? key)
+    public static bool TryParse(
+        string? value,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePublicKey? key
+    )
     {
         key = null;
-        if (value is null || value.Length != Base64Url.GetEncodedLength(PointLength)) return false;
+        if (value is null || value.Length != Base64Url.GetEncodedLength(PointLength))
+            return false;
         byte[] point = new byte[Base64Url.GetMaxDecodedLength(value.Length)];
-        if (Base64Url.DecodeFromChars(value, point, out int consumed, out int written) != System.Buffers.OperationStatus.Done
-            || consumed != value.Length || written != PointLength)
+        if (
+            Base64Url.DecodeFromChars(value, point, out int consumed, out int written)
+                != System.Buffers.OperationStatus.Done
+            || consumed != value.Length
+            || written != PointLength
+        )
             return false;
         return TryCreate(point.AsSpan(0, PointLength), out key);
     }
 
-    internal static bool TryCreate(ReadOnlySpan<byte> point, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePublicKey? key)
+    internal static bool TryCreate(
+        ReadOnlySpan<byte> point,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePublicKey? key
+    )
     {
         key = null;
         // A point that is not on the curve could leak the private key through the shared secret (an invalid-curve
         // attack), so check it here rather than relying on each platform's import.
-        if (point.Length != PointLength || point[0] != 0x04) return false;
+        if (point.Length != PointLength || point[0] != 0x04)
+            return false;
         var x = new BigInteger(point.Slice(1, 32), isUnsigned: true, isBigEndian: true);
         var y = new BigInteger(point.Slice(33, 32), isUnsigned: true, isBigEndian: true);
-        if (x >= s_p || y >= s_p) return false;
+        if (x >= s_p || y >= s_p)
+            return false;
         BigInteger left = BigInteger.ModPow(y, 2, s_p);
         BigInteger right = ((BigInteger.ModPow(x, 3, s_p) - 3 * x + s_b) % s_p + s_p) % s_p;
-        if (left != right) return false;
+        if (left != right)
+            return false;
         key = new RemotePublicKey(point.ToArray());
         return true;
     }
@@ -75,11 +93,13 @@ public sealed class RemotePublicKey : IEquatable<RemotePublicKey>
 
     internal ECDiffieHellman CreateKey()
     {
-        return ECDiffieHellman.Create(new ECParameters
-        {
-            Curve = ECCurve.NamedCurves.nistP256,
-            Q = new ECPoint { X = _point[1..33], Y = _point[33..] }
-        });
+        return ECDiffieHellman.Create(
+            new ECParameters
+            {
+                Curve = ECCurve.NamedCurves.nistP256,
+                Q = new ECPoint { X = _point[1..33], Y = _point[33..] },
+            }
+        );
     }
 
     public bool Equals(RemotePublicKey? other) => other is not null && _point.AsSpan().SequenceEqual(other._point);

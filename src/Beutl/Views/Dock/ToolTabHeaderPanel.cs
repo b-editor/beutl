@@ -51,11 +51,15 @@ public sealed class ToolTabHeaderPanel : Panel
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (e.Handled
+        if (
+            e.Handled
             || _window is null
             || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
-            || (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(visual => visual != this)
-                .Any(static visual => visual is ToolTabStrip or Button) == true)
+            || (e.Source as Visual)
+                ?.GetSelfAndVisualAncestors()
+                .TakeWhile(visual => visual != this)
+                .Any(static visual => visual is ToolTabStrip or Button) == true
+        )
         {
             return;
         }
@@ -75,7 +79,8 @@ public sealed class ToolTabHeaderPanel : Panel
 
     private void OnInteraction(object? sender, RoutedEventArgs args)
     {
-        if (args.Source is not Visual source) return;
+        if (args.Source is not Visual source)
+            return;
         foreach (Visual visual in source.GetVisualAncestors().Prepend(source).TakeWhile(v => !ReferenceEquals(v, this)))
         {
             if (visual is Control { DataContext: BeutlToolDockable dockable })
@@ -100,7 +105,9 @@ public sealed class ToolTabHeaderPanel : Panel
         double stripWidth = 0;
         if (strip is not null)
         {
-            strip.Measure(new Size(Math.Max(0, availableSize.Width - buttonWidth - GetTitleBarWidth()), availableSize.Height));
+            strip.Measure(
+                new Size(Math.Max(0, availableSize.Width - buttonWidth - GetTitleBarWidth()), availableSize.Height)
+            );
             stripWidth = strip.DesiredSize.Width;
         }
 
@@ -129,7 +136,10 @@ public sealed class ToolTabHeaderPanel : Panel
         double x = 0;
         if (strip is not null)
         {
-            double width = Math.Min(strip.DesiredSize.Width, Math.Max(0, finalSize.Width - buttonWidth - GetTitleBarWidth()));
+            double width = Math.Min(
+                strip.DesiredSize.Width,
+                Math.Max(0, finalSize.Width - buttonWidth - GetTitleBarWidth())
+            );
             strip.Arrange(new Rect(x, 0, width, finalSize.Height));
             x += width;
         }
@@ -148,7 +158,8 @@ public sealed class ToolTabHeaderPanel : Panel
     // The least that the free space takes at the right end.
     private double GetTitleBarWidth()
     {
-        if (_window is null) return 0;
+        if (_window is null)
+            return 0;
 
         return DataContext is IDockable pane && FloatingToolWindow.IsAtTopRight(pane)
             ? TitleBarMinWidth + FloatingWindowButtons.RoomWidth
@@ -160,6 +171,7 @@ public sealed class ToolTabHeaderPanel : Panel
         return (
             Children.Count > 0 ? Children[0] : null,
             Children.Count > 1 ? Children[1] : null,
-            Children.Count > 2 ? Children[2] : null);
+            Children.Count > 2 ? Children[2] : null
+        );
     }
 }

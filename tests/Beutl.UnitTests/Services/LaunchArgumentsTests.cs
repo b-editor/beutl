@@ -29,8 +29,14 @@ public sealed class LaunchArgumentsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(LaunchArguments.Resolve([relative, link, "--option"]), Is.EqualTo(new[] { full, link, "--option" }));
-            Assert.That(LaunchArguments.GetProjectFiles([link, relative, "--option", full]), Is.EqualTo(new[] { full, full }));
+            Assert.That(
+                LaunchArguments.Resolve([relative, link, "--option"]),
+                Is.EqualTo(new[] { full, link, "--option" })
+            );
+            Assert.That(
+                LaunchArguments.GetProjectFiles([link, relative, "--option", full]),
+                Is.EqualTo(new[] { full, full })
+            );
         });
     }
 }

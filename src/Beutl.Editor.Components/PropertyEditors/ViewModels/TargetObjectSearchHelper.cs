@@ -12,12 +12,15 @@ internal static class TargetObjectSearchHelper
         where T : CoreObject
     {
         var scene = serviceProvider.GetService<Scene>();
-        if (scene == null) return [];
+        if (scene == null)
+            return [];
 
         var searcher = new ObjectSearcher(scene, obj =>
-            obj is T && obj is not IPresenter<T> && !IsInsideSceneInput(obj));
+            obj is T && obj is not IPresenter<T> && !IsInsideSceneInput(obj)
+        );
 
-        return searcher.SearchAll()
+        return searcher
+            .SearchAll()
             .Cast<T>()
             .Select(x => new TargetObjectInfo(CoreObjectHelper.GetDisplayName(x), x))
             .ToList();
@@ -27,7 +30,8 @@ internal static class TargetObjectSearchHelper
     {
         for (IHierarchical? current = obj as IHierarchical; current is not null; current = current.HierarchicalParent)
         {
-            if (current is SceneInput) return true;
+            if (current is SceneInput)
+                return true;
         }
 
         return false;

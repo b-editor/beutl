@@ -23,7 +23,9 @@ public class UnlitAlphaModeTests
     [TestCase(AlphaMode.Blend, 0.5f, false)]
     public void A_chosen_mode_decides_whether_a_mesh_writes_depth(AlphaMode mode, float opacity, bool expected)
     {
-        using Object3D.Resource mesh = Mesh(new UnlitMaterial { AlphaMode = { Value = mode }, Opacity = { Value = opacity } });
+        using Object3D.Resource mesh = Mesh(
+            new UnlitMaterial { AlphaMode = { Value = mode }, Opacity = { Value = opacity } }
+        );
 
         Assert.That(mesh.Material!.WritesDepth, Is.EqualTo(expected));
     }
@@ -34,11 +36,13 @@ public class UnlitAlphaModeTests
     [TestCase(1f, 128, false)]
     public void Auto_writes_depth_for_a_mesh_with_an_opaque_tint(float opacity, int alpha, bool expected)
     {
-        using Object3D.Resource mesh = Mesh(new UnlitMaterial
-        {
-            Opacity = { Value = opacity },
-            Color = { Value = new Color((byte)alpha, 255, 255, 255) },
-        });
+        using Object3D.Resource mesh = Mesh(
+            new UnlitMaterial
+            {
+                Opacity = { Value = opacity },
+                Color = { Value = new Color((byte)alpha, 255, 255, 255) },
+            }
+        );
 
         Assert.That(mesh.Material!.WritesDepth, Is.EqualTo(expected));
     }
@@ -79,7 +83,9 @@ public class UnlitAlphaModeTests
     [TestCase(AlphaMode.Mask, 0.5f, false)]
     public void A_material_that_keeps_no_pixels_is_invisible(AlphaMode mode, float opacity, bool expected)
     {
-        using Object3D.Resource mesh = Mesh(new UnlitMaterial { AlphaMode = { Value = mode }, Opacity = { Value = opacity } });
+        using Object3D.Resource mesh = Mesh(
+            new UnlitMaterial { AlphaMode = { Value = mode }, Opacity = { Value = opacity } }
+        );
 
         Assert.That(mesh.Material!.IsInvisible, Is.EqualTo(expected));
     }

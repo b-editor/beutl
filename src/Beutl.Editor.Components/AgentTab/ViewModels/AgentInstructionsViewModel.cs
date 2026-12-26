@@ -37,7 +37,11 @@ internal sealed class AgentInstructionsViewModel(AgentProjectInstructions instru
     } = instructions.IsHiddenFromClaudeCode;
 
     // Why the instructions could not be saved.
-    public string? Problem { get; private set => Set(ref field, value); }
+    public string? Problem
+    {
+        get;
+        private set => Set(ref field, value);
+    }
 
     public async Task<bool> SaveAsync()
     {

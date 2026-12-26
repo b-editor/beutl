@@ -29,11 +29,14 @@ public class FileSystemItemViewModel : IDisposable
     private string? _packageDisplayName;
 
     public FileSystemItemViewModel(FileThumbnailService thumbnails, string fullPath, bool isDirectory)
-        : this(thumbnails, fullPath, isDirectory, loadDetails: true)
-    {
-    }
+        : this(thumbnails, fullPath, isDirectory, loadDetails: true) { }
 
-    private FileSystemItemViewModel(FileThumbnailService thumbnails, string fullPath, bool isDirectory, bool loadDetails)
+    private FileSystemItemViewModel(
+        FileThumbnailService thumbnails,
+        string fullPath,
+        bool isDirectory,
+        bool loadDetails
+    )
     {
         _thumbnails = thumbnails;
         FullPath = fullPath;
@@ -56,17 +59,17 @@ public class FileSystemItemViewModel : IDisposable
             AddPlaceholderIfNeeded();
         }
 
-        IsExpanded.Subscribe(value =>
-        {
-            if (value && !_childrenLoaded)
+        IsExpanded
+            .Subscribe(value =>
             {
-                LoadChildren();
-            }
-        }).AddTo(_disposables);
-
-        HasThumbnail = Thumbnail.Select(t => t != null)
-            .ToReadOnlyReactivePropertySlim()
+                if (value && !_childrenLoaded)
+                {
+                    LoadChildren();
+                }
+            })
             .AddTo(_disposables);
+
+        HasThumbnail = Thumbnail.Select(t => t != null).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
 
         if (!IsDirectory && loadDetails)
         {
@@ -128,16 +131,24 @@ public class FileSystemItemViewModel : IDisposable
 
     private static Icon GetTemplateIconSymbol(Type baseType)
     {
-        if (baseType.IsAssignableTo(typeof(Element))) return Icon.Filmstrip;
-        if (baseType.IsAssignableTo(typeof(ElementSet))) return Icon.Layer;
-        if (baseType.IsAssignableTo(typeof(FilterEffect))) return Icon.Wand;
-        if (baseType.IsAssignableTo(typeof(Transform))) return Icon.ArrowMove;
-        if (baseType.IsAssignableTo(typeof(Drawable))) return Icon.Shapes;
+        if (baseType.IsAssignableTo(typeof(Element)))
+            return Icon.Filmstrip;
+        if (baseType.IsAssignableTo(typeof(ElementSet)))
+            return Icon.Layer;
+        if (baseType.IsAssignableTo(typeof(FilterEffect)))
+            return Icon.Wand;
+        if (baseType.IsAssignableTo(typeof(Transform)))
+            return Icon.ArrowMove;
+        if (baseType.IsAssignableTo(typeof(Drawable)))
+            return Icon.Shapes;
         if (baseType.IsAssignableTo(typeof(Sound)) || baseType.IsAssignableTo(typeof(AudioEffect)))
             return Icon.MusicNote1;
-        if (baseType.IsAssignableTo(typeof(Media.Brush))) return Icon.PaintBrush;
-        if (baseType.IsAssignableTo(typeof(Media.Geometry))) return Icon.Pen;
-        if (baseType.IsAssignableTo(typeof(Media.Pen))) return Icon.LineHorizontal1;
+        if (baseType.IsAssignableTo(typeof(Media.Brush)))
+            return Icon.PaintBrush;
+        if (baseType.IsAssignableTo(typeof(Media.Geometry)))
+            return Icon.Pen;
+        if (baseType.IsAssignableTo(typeof(Media.Pen)))
+            return Icon.LineHorizontal1;
 
         return Icon.Document;
     }
@@ -172,9 +183,7 @@ public class FileSystemItemViewModel : IDisposable
                 MediaInfoText.Value = info.ToDisplayString();
             }
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private void SetFileDescription()
@@ -185,9 +194,7 @@ public class FileSystemItemViewModel : IDisposable
             MediaInfoText.Value =
                 $"{MediaFileInfo.FormatFileSize(fileInfo.Length)} · {fileInfo.LastWriteTime:yyyy/MM/dd}";
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private async Task LoadThumbnailAsync()
@@ -207,9 +214,7 @@ public class FileSystemItemViewModel : IDisposable
                 Thumbnail.Value = bitmap;
             }
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private Icon GetIconSymbol()
@@ -227,17 +232,15 @@ public class FileSystemItemViewModel : IDisposable
             ".doc" or ".docx" => Icon.Document,
             ".txt" or ".md" or ".json" or ".xml" or ".yaml" or ".yml" => Icon.DocumentText,
 
-            ".cs" or ".fs" or ".vb" or ".py" or ".js" or ".ts" or ".html" or ".css" or ".xaml"
-                or ".axaml" => Icon.Code,
+            ".cs" or ".fs" or ".vb" or ".py" or ".js" or ".ts" or ".html" or ".css" or ".xaml" or ".axaml" => Icon.Code,
 
-            ".zip" or ".rar" or ".7z" or ".tar" or ".gz" =>
-                Icon.FolderZip,
+            ".zip" or ".rar" or ".7z" or ".tar" or ".gz" => Icon.FolderZip,
 
             ".bep" => Icon.Folder,
             ".scene" => Icon.Filmstrip,
             ".belm" => Icon.Shapes,
 
-            _ => null
+            _ => null,
         };
 
         if (named is { } icon)
@@ -250,7 +253,7 @@ public class FileSystemItemViewModel : IDisposable
             MediaFileKind.Image => Icon.Image,
             MediaFileKind.Video => Icon.Video,
             MediaFileKind.Audio => Icon.MusicNote1,
-            _ => Icon.Document
+            _ => Icon.Document,
         };
     }
 
@@ -270,12 +273,8 @@ public class FileSystemItemViewModel : IDisposable
                 Children.Add(item);
             }
         }
-        catch (UnauthorizedAccessException)
-        {
-        }
-        catch (IOException)
-        {
-        }
+        catch (UnauthorizedAccessException) { }
+        catch (IOException) { }
     }
 
     public void Refresh()
@@ -306,8 +305,10 @@ public class FileSystemItemViewModel : IDisposable
             {
                 FileSystemEnumerator.RefreshCollection(_thumbnails, Children, FullPath, includeChildren: false);
             }
-            else if ((Children.Count > 0) != new DirectoryInfo(FullPath)
-                         .EnumerateFileSystemInfos().Any(FileSystemEnumerator.IsVisible))
+            else if (
+                (Children.Count > 0)
+                != new DirectoryInfo(FullPath).EnumerateFileSystemInfos().Any(FileSystemEnumerator.IsVisible)
+            )
             {
                 Refresh();
             }
@@ -322,7 +323,8 @@ public class FileSystemItemViewModel : IDisposable
     // Refresh the displayed tree without walking unopened subtrees.
     internal void RefreshLoadedEntries(bool includeChildren = true)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         if (!IsDirectory)
         {
             ReloadDetailsIfChanged();
@@ -337,7 +339,8 @@ public class FileSystemItemViewModel : IDisposable
             Name.Value = packageDisplayName ?? FileName;
         }
 
-        if (!includeChildren) return;
+        if (!includeChildren)
+            return;
 
         try
         {
@@ -365,7 +368,8 @@ public class FileSystemItemViewModel : IDisposable
         {
             var info = new FileInfo(FullPath);
             var stamp = (info.Length, info.LastWriteTimeUtc);
-            if (_detailsStamp == stamp) return;
+            if (_detailsStamp == stamp)
+                return;
             _detailsStamp = stamp;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -414,7 +418,8 @@ public class FileSystemItemViewModel : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _metadataCts.Cancel();
         _metadataCts.Dispose();

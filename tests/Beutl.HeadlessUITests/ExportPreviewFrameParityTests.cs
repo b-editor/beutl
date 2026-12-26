@@ -27,7 +27,9 @@ public sealed class ExportPreviewFrameParityTests
     private static readonly Color[] s_colors = [Colors.Red, Colors.Lime, Colors.Blue];
 
     [AvaloniaTest]
-    public async Task Export_and_preview_draw_the_same_element_on_each_frame([ValueSource(nameof(s_rates))] string rateText)
+    public async Task Export_and_preview_draw_the_same_element_on_each_frame(
+        [ValueSource(nameof(s_rates))] string rateText
+    )
     {
         TestGpu.RequireAnyDevice();
         await TestReset.ResetShellAsync();
@@ -35,15 +37,19 @@ public sealed class ExportPreviewFrameParityTests
         Scene scene = editor.Scene;
         scene.FrameRate.Value = Rational.Parse(rateText, CultureInfo.InvariantCulture);
         Rational rate = scene.GetFrameRate();
-        scene.Duration.Value = ThroughFile(new Element { Length = { Value = MediaTime.FromFrames(9, rate) } }).Length.Value;
+        scene.Duration.Value = ThroughFile(
+            new Element { Length = { Value = MediaTime.FromFrames(9, rate) } }
+        ).Length.Value;
         var starts = new List<MediaTime>();
         for (int i = 0; i < s_colors.Length; i++)
         {
-            Element saved = ThroughFile(new Element
-            {
-                Start = { Value = MediaTime.FromFrames(3 * i, rate) },
-                Length = { Value = MediaTime.FromFrames(3, rate) },
-            });
+            Element saved = ThroughFile(
+                new Element
+                {
+                    Start = { Value = MediaTime.FromFrames(3 * i, rate) },
+                    Length = { Value = MediaTime.FromFrames(3, rate) },
+                }
+            );
             await AddRectAsync(editor, s_colors[i], saved.Start.Value, saved.Length.Value);
             starts.Add(saved.Start.Value);
         }
@@ -54,7 +60,9 @@ public sealed class ExportPreviewFrameParityTests
         for (int frame = 0; frame < exported.Count; frame++)
         {
             // A frame where an element begins is reached on the element's start, as snapping to it does.
-            previewed.Add(await PreviewAsync(editor, frame % 3 == 0 ? starts[frame / 3] : MediaTime.FromFrames(frame, rate)));
+            previewed.Add(
+                await PreviewAsync(editor, frame % 3 == 0 ? starts[frame / 3] : MediaTime.FromFrames(frame, rate))
+            );
         }
 
         Assert.Multiple(() =>
@@ -73,7 +81,10 @@ public sealed class ExportPreviewFrameParityTests
     [TestCase("30000/1001", 1.5, 1)]
     [TestCase("30", 1.7, 2)]
     public async Task Export_and_preview_draw_the_same_frames_of_a_scene_that_starts_between_frames(
-        string rateText, double startInFrames, int exportedPerFrame)
+        string rateText,
+        double startInFrames,
+        int exportedPerFrame
+    )
     {
         TestGpu.RequireAnyDevice();
         await TestReset.ResetShellAsync();
@@ -88,7 +99,10 @@ public sealed class ExportPreviewFrameParityTests
         scene.Start.Value = start;
         scene.Duration.Value = MediaTime.FromFrames(9, rate) - start;
 
-        List<int> exported = await ExportAsync(scene, new Rational(rate.Numerator * exportedPerFrame, rate.Denominator));
+        List<int> exported = await ExportAsync(
+            scene,
+            new Rational(rate.Numerator * exportedPerFrame, rate.Denominator)
+        );
 
         // The preview plays from the frame nearest the start to the frame at the end.
         PlaybackRange range = PlaybackRange.From(start, start, scene.Duration.Value, rate);
@@ -96,31 +110,50 @@ public sealed class ExportPreviewFrameParityTests
         for (int frame = range.StartFrame; frame < range.EndFrame; frame++)
         {
             // The first one is reached on the scene's own start, as going to the start of the scene does.
-            previewed.Add(await PreviewAsync(
-                editor, frame == range.StartFrame ? start : MediaTime.FromFrames(frame, rate)));
+            previewed.Add(
+                await PreviewAsync(editor, frame == range.StartFrame ? start : MediaTime.FromFrames(frame, rate))
+            );
         }
 
         Assert.Multiple(() =>
         {
             Assert.That(previewed, Is.EqualTo(new[] { 0, 1, 1, 1, 2, 2, 2 }));
-            Assert.That(exported, Is.EqualTo(previewed.SelectMany(element => Enumerable.Repeat(element, exportedPerFrame))));
+            Assert.That(
+                exported,
+                Is.EqualTo(previewed.SelectMany(element => Enumerable.Repeat(element, exportedPerFrame)))
+            );
         });
     }
 
-    private static Task<ElementAddResult> AddRectAsync(EditViewModel editor, Color color, MediaTime start, MediaTime length)
-        => TestShell.AddElementAsync(editor, () => new RectShape
-        {
-            Width = { Value = 16 },
-            Height = { Value = 16 },
-            Fill = { Value = new SolidColorBrush(color) },
-        }, start, length);
+    private static Task<ElementAddResult> AddRectAsync(
+        EditViewModel editor,
+        Color color,
+        MediaTime start,
+        MediaTime length
+    ) =>
+        TestShell.AddElementAsync(
+            editor,
+            () =>
+                new RectShape
+                {
+                    Width = { Value = 16 },
+                    Height = { Value = 16 },
+                    Fill = { Value = new SolidColorBrush(color) },
+                },
+            start,
+            length
+        );
 
     // The elements drawn by the frames an export of the scene renders.
     private static async Task<List<int>> ExportAsync(Scene scene, Rational rate)
     {
         var exported = new List<int>();
         Scene snapshot = SceneSnapshot.Create(scene);
-        using SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager, new DecoderRegistry(new()));
+        using SceneRenderer renderer = ExportRendererFactory.Create(
+            snapshot,
+            TestShell.FontManager,
+            new DecoderRegistry(new())
+        );
         using var progress = new Subject<MediaTime>();
         using var provider = new FrameProviderImpl(snapshot, rate, renderer, progress);
         while (await provider.ReadNextFrame() is { } bitmap)
@@ -149,15 +182,20 @@ public sealed class ExportPreviewFrameParityTests
         return Center(editor.Player.PreviewImage.Value!.Value);
     }
 
-    private static Element ThroughFile(Element element)
-        => (Element)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(element), typeof(Element));
+    private static Element ThroughFile(Element element) =>
+        (Element)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(element), typeof(Element));
 
     // The element drawn at the centre, by its colour: 0 red, 1 green, 2 blue, or -1 for nothing.
     private static int Center(Bitmap bitmap)
     {
         using Bitmap bgra = bitmap.Convert(BitmapColorType.Bgra8888);
         Bgra8888 pixel = bgra.GetPixelSpan<Bgra8888>()[bgra.Width * (bgra.Height / 2) + bgra.Width / 2];
-        if (pixel.A < 128) return -1;
-        return pixel.R > 128 ? 0 : pixel.G > 128 ? 1 : pixel.B > 128 ? 2 : -1;
+        if (pixel.A < 128)
+            return -1;
+        return pixel.R > 128 ? 0
+            : pixel.G > 128 ? 1
+            : pixel.B > 128 ? 2
+            : -1;
     }
 }

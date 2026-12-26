@@ -5,9 +5,19 @@ using Beutl.Media;
 
 namespace Beutl.Editor.Components.PathEditorTab.Services;
 
-internal enum PathPointPropertyRole { Position, Incoming, Outgoing, Shared }
+internal enum PathPointPropertyRole
+{
+    Position,
+    Incoming,
+    Outgoing,
+    Shared,
+}
 
-internal readonly record struct PathPointProperty(PathSegment Owner, IExpressionProperty<Point> Property, PathPointPropertyRole Role);
+internal readonly record struct PathPointProperty(
+    PathSegment Owner,
+    IExpressionProperty<Point> Property,
+    PathPointPropertyRole Role
+);
 
 internal static class PathPointProperties
 {
@@ -17,10 +27,11 @@ internal static class PathPointProperties
     {
         int index = figure.Segments.IndexOf(anchor);
         // A segment whose type did not load is left out of path editing.
-        if (index < 0 || anchor is FallbackPathSegment) return [];
+        if (index < 0 || anchor is FallbackPathSegment)
+            return [];
         var result = new List<PathPointProperty>(3)
         {
-            new(anchor, anchor.GetEndPoint(), PathPointPropertyRole.Position)
+            new(anchor, anchor.GetEndPoint(), PathPointPropertyRole.Position),
         };
         bool closed = figure.IsClosed.Evaluate(context);
         bool explicitStart = !figure.StartPoint.Evaluate(context).IsInvalid;
@@ -31,15 +42,17 @@ internal static class PathPointProperties
                 CubicBezierSegment cubic => cubic.ControlPoint2,
                 QuadraticBezierSegment quadratic => quadratic.ControlPoint,
                 ConicSegment conic => conic.ControlPoint,
-                _ => null
+                _ => null,
             };
-            if (incoming != null) result.Add(new(anchor, incoming, PathPointPropertyRole.Incoming));
+            if (incoming != null)
+                result.Add(new(anchor, incoming, PathPointPropertyRole.Incoming));
         }
 
         int nextIndex = index + 1;
         // With an explicit StartPoint, Close() adds a straight closing edge; the
         // first segment's handle belongs to that distinct start point, not the last anchor.
-        if (nextIndex == figure.Segments.Count && closed && !explicitStart) nextIndex = 0;
+        if (nextIndex == figure.Segments.Count && closed && !explicitStart)
+            nextIndex = 0;
         if (nextIndex < figure.Segments.Count)
         {
             PathSegment next = figure.Segments[nextIndex];
@@ -48,13 +61,15 @@ internal static class PathPointProperties
                 CubicBezierSegment cubic => cubic.ControlPoint1,
                 QuadraticBezierSegment quadratic => quadratic.ControlPoint,
                 ConicSegment conic => conic.ControlPoint,
-                _ => null
+                _ => null,
             };
             if (outgoing != null)
             {
                 int duplicate = result.FindIndex(p => ReferenceEquals(p.Property, outgoing));
-                if (duplicate >= 0) result[duplicate] = result[duplicate] with { Role = PathPointPropertyRole.Shared };
-                else result.Add(new(next, outgoing, PathPointPropertyRole.Outgoing));
+                if (duplicate >= 0)
+                    result[duplicate] = result[duplicate] with { Role = PathPointPropertyRole.Shared };
+                else
+                    result.Add(new(next, outgoing, PathPointPropertyRole.Outgoing));
             }
         }
         return result.ToArray();

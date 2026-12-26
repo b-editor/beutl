@@ -15,8 +15,10 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
     {
         _logger.LogInformation("Reading TimelineViewModel state from JSON.");
 
-        if (json.TryGetPropertyValue(nameof(Inlines), out JsonNode? inlinesNode)
-            && inlinesNode is JsonArray inlinesArray)
+        if (
+            json.TryGetPropertyValue(nameof(Inlines), out JsonNode? inlinesNode)
+            && inlinesNode is JsonArray inlinesArray
+        )
         {
             RestoreInlineAnimation(inlinesArray);
         }
@@ -34,16 +36,19 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
 
     private void ReadElementIds(JsonObject json, string name, CoreList<Guid> list, ref HashSet<Guid>? elementIds)
     {
-        if (!json.TryGetPropertyValue(name, out JsonNode? node) || node is not JsonArray array) return;
+        if (!json.TryGetPropertyValue(name, out JsonNode? node) || node is not JsonArray array)
+            return;
 
         elementIds ??= Scene.Children.Select(e => e.Id.Value).ToHashSet();
         list.Clear();
         foreach (JsonNode? item in array)
         {
-            if (item is JsonValue value
+            if (
+                item is JsonValue value
                 && value.TryGetValue(out string? guidStr)
                 && Guid.TryParse(guidStr, out Guid id)
-                && elementIds.Contains(id))
+                && elementIds.Contains(id)
+            )
             {
                 list.Add(id);
             }
@@ -67,19 +72,20 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
 
         static (Guid ElementId, Guid AnimationId) GetIds(JsonObject v)
         {
-            return v.TryGetPropertyValueAsJsonValue("ElementId", out Guid elementId)
-                   && v.TryGetPropertyValueAsJsonValue("AnimationId", out Guid anmId)
+            return
+                v.TryGetPropertyValueAsJsonValue("ElementId", out Guid elementId)
+                && v.TryGetPropertyValueAsJsonValue("AnimationId", out Guid anmId)
                 ? (elementId, anmId)
                 : (Guid.Empty, Guid.Empty);
         }
 
-        foreach ((Element element, Guid anmId) in inlinesArray.OfType<JsonObject>()
-                     .Select(GetIds)
-                     .Where(x => x.AnimationId != Guid.Empty && x.ElementId != Guid.Empty)
-                     .Join(Scene.Children,
-                         x => x.ElementId,
-                         y => y.Id.Value,
-                         (x, y) => (y, x.AnimationId)))
+        foreach (
+            (Element element, Guid anmId) in inlinesArray
+                .OfType<JsonObject>()
+                .Select(GetIds)
+                .Where(x => x.AnimationId != Guid.Empty && x.ElementId != Guid.Empty)
+                .Join(Scene.Children, x => x.ElementId, y => y.Id.Value, (x, y) => (y, x.AnimationId))
+        )
         {
             IAnimatablePropertyAdapter? anmProp = null;
             EngineObject? engineObject = null;
@@ -102,7 +108,11 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
 
             bool Predicate(Stack<object> stack, object obj)
             {
-                if (obj is IProperty property && property.GetKeyFrameAnimation() is { } kfAnm && kfAnm.Id.Value == anmId)
+                if (
+                    obj is IProperty property
+                    && property.GetKeyFrameAnimation() is { } kfAnm
+                    && kfAnm.Id.Value == anmId
+                )
                 {
                     using var pooledArray = new PooledArray<object>(stack.Count);
                     // Walk up the stack to the adapter that holds the animation or to the EngineObject.
@@ -123,26 +133,34 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
                 if (anmProp != null)
                 {
                     AttachInline(anmProp, element);
-                    _logger.LogDebug("Inline animation attached for element {ElementId} and animation {AnimationId}.",
-                        element.Id.Value, anmId);
+                    _logger.LogDebug(
+                        "Inline animation attached for element {ElementId} and animation {AnimationId}.",
+                        element.Id.Value,
+                        anmId
+                    );
                 }
                 else if (engineObject != null)
                 {
                     try
                     {
                         Type type = typeof(AnimatablePropertyAdapter<>).MakeGenericType(anm.ValueType);
-                        var createdProp =
-                            (IAnimatablePropertyAdapter)Activator.CreateInstance(type, prop, engineObject)!;
+                        var createdProp = (IAnimatablePropertyAdapter)
+                            Activator.CreateInstance(type, prop, engineObject)!;
                         AttachInline(createdProp, element);
                         _logger.LogDebug(
                             "Inline animation created and attached for element {ElementId} and animation {AnimationId}.",
-                            element.Id.Value, anmId);
+                            element.Id.Value,
+                            anmId
+                        );
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex,
+                        _logger.LogError(
+                            ex,
                             "An exception occurred while restoring the inline animation for element {ElementId} and animation {AnimationId}.",
-                            element.Id.Value, anmId);
+                            element.Id.Value,
+                            anmId
+                        );
                     }
                 }
             }
@@ -165,7 +183,9 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
                 inlines.Add(new JsonObject { ["AnimationId"] = anmId, ["ElementId"] = elementId });
                 _logger.LogDebug(
                     "Inline animation state written to JSON for element {ElementId} and animation {AnimationId}.",
-                    elementId, anmId);
+                    elementId,
+                    anmId
+                );
             }
         }
 
@@ -181,8 +201,11 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
 
     void IToolLayoutState.ReadLayout(JsonObject json)
     {
-        if (json.TryGetPropertyValueAsJsonValue(nameof(HeaderWidth), out double headerWidth)
-            && double.IsFinite(headerWidth) && headerWidth > 0)
+        if (
+            json.TryGetPropertyValueAsJsonValue(nameof(HeaderWidth), out double headerWidth)
+            && double.IsFinite(headerWidth)
+            && headerWidth > 0
+        )
         {
             HeaderWidth.Value = headerWidth;
         }

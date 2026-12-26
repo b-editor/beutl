@@ -5,7 +5,6 @@ using Beutl.Audio.Graph.Nodes;
 using Beutl.Logging;
 using Beutl.Media;
 using Microsoft.Extensions.Logging;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestBuffers;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -40,8 +39,8 @@ public class DynamicsNodeTests
             return new AudioBuffer(input.SampleRate, input.ChannelCount, input.SampleCount);
         }
 
-        protected override AudioBuffer ProcessAnimated(AudioBuffer input, AudioProcessContext context)
-            => ProcessStatic(input, context);
+        protected override AudioBuffer ProcessAnimated(AudioBuffer input, AudioProcessContext context) =>
+            ProcessStatic(input, context);
 
         protected override void ResetDspState() => ResetCount++;
     }
@@ -52,10 +51,12 @@ public class DynamicsNodeTests
     // The production nodes, for the base-class behavior none of them overrides.
     private static IEnumerable<TestCaseData> ProductionNodes()
     {
-        yield return new TestCaseData(new Func<DynamicsNode>(() => CompressorNodeTests.CreateNode()))
-            .SetArgDisplayNames("Compressor");
-        yield return new TestCaseData(new Func<DynamicsNode>(() => GateNodeTests.CreateNode()))
-            .SetArgDisplayNames("Gate");
+        yield return new TestCaseData(
+            new Func<DynamicsNode>(() => CompressorNodeTests.CreateNode())
+        ).SetArgDisplayNames("Compressor");
+        yield return new TestCaseData(new Func<DynamicsNode>(() => GateNodeTests.CreateNode())).SetArgDisplayNames(
+            "Gate"
+        );
     }
 
     // A +Infinity head sample on every channel drives the envelope non-finite, firing the one-shot warning.
@@ -86,8 +87,11 @@ public class DynamicsNodeTests
         node.ThrowFromHook = false;
         node.Process(CreateContext(s_chunk + s_chunk)).Dispose();
 
-        Assert.That(node.ResetCount, Is.EqualTo(afterFirstChunk + 1),
-            "the chunk after a throwing hook must reset rather than inherit half-mutated state");
+        Assert.That(
+            node.ResetCount,
+            Is.EqualTo(afterFirstChunk + 1),
+            "the chunk after a throwing hook must reset rather than inherit half-mutated state"
+        );
     }
 
     [Test]
@@ -106,8 +110,11 @@ public class DynamicsNodeTests
         node.ThrowFromHook = false;
         node.Process(CreateContext(s_chunk)).Dispose();
 
-        Assert.That(node.ResetCount, Is.EqualTo(afterFirstChunk + 1),
-            "retrying a failed chunk must reset rather than inherit state mutated before the exception");
+        Assert.That(
+            node.ResetCount,
+            Is.EqualTo(afterFirstChunk + 1),
+            "retrying a failed chunk must reset rather than inherit state mutated before the exception"
+        );
     }
 
     [Test]
@@ -123,8 +130,11 @@ public class DynamicsNodeTests
         node.Process(CreateContext(s_chunk)).Dispose();
         node.Process(CreateContext(s_chunk + s_chunk)).Dispose();
 
-        Assert.That(node.ResetCount, Is.EqualTo(afterFirstChunk),
-            "contiguous chunks must not reset, or the follower restarts mid-signal");
+        Assert.That(
+            node.ResetCount,
+            Is.EqualTo(afterFirstChunk),
+            "contiguous chunks must not reset, or the follower restarts mid-signal"
+        );
     }
 
     [TestCaseSource(nameof(ProductionNodes))]
@@ -153,8 +163,14 @@ public class DynamicsNodeTests
         using var node = create();
         node.AddInput(new BufferReplayNode(input));
 
-        using var output = node.Process(new AudioProcessContext(
-            new TimeRange(MediaTime.Zero, MediaTime.Zero), SampleRate, new AnimationSampler(), null));
+        using var output = node.Process(
+            new AudioProcessContext(
+                new TimeRange(MediaTime.Zero, MediaTime.Zero),
+                SampleRate,
+                new AnimationSampler(),
+                null
+            )
+        );
 
         Assert.That(output.SampleCount, Is.EqualTo(0));
         Assert.That(output.ChannelCount, Is.EqualTo(2));
@@ -170,15 +186,21 @@ public class DynamicsNodeTests
         using var first = MakeInfinityHeadBuffer(ChunkSamples);
         node.AddInput(new BufferReplayNode(first));
         using var firstOut = node.Process(CreateContext(MediaTime.Zero));
-        Assert.That(node.NonFiniteSampleWarnings, Is.EqualTo(1),
-            "The first non-finite sample must emit exactly one warning.");
+        Assert.That(
+            node.NonFiniteSampleWarnings,
+            Is.EqualTo(1),
+            "The first non-finite sample must emit exactly one warning."
+        );
 
         node.ClearInputs();
         using var second = MakeInfinityHeadBuffer(ChunkSamples);
         node.AddInput(new BufferReplayNode(second));
         using var seekedOut = node.Process(CreateContext(MediaTime.FromSeconds(5.0)));
-        Assert.That(node.NonFiniteSampleWarnings, Is.EqualTo(1),
-            "A seek discontinuity must not re-arm the latch, so no second warning should be emitted.");
+        Assert.That(
+            node.NonFiniteSampleWarnings,
+            Is.EqualTo(1),
+            "A seek discontinuity must not re-arm the latch, so no second warning should be emitted."
+        );
     }
 
     [TestCaseSource(nameof(ProductionNodes))]
@@ -196,11 +218,19 @@ public class DynamicsNodeTests
         const int altSampleRate = 44100;
         using var second = MakeInfinityHeadBuffer(altSampleRate / 10, altSampleRate);
         node.AddInput(new BufferReplayNode(second));
-        using var secondOut = node.Process(new AudioProcessContext(
-            new TimeRange(s_chunk, MediaTime.FromSeconds(0.1)),
-            altSampleRate, new AnimationSampler(), null));
-        Assert.That(node.NonFiniteSampleWarnings, Is.EqualTo(2),
-            "A sample-rate change is a session boundary, so the recurring fault must warn again.");
+        using var secondOut = node.Process(
+            new AudioProcessContext(
+                new TimeRange(s_chunk, MediaTime.FromSeconds(0.1)),
+                altSampleRate,
+                new AnimationSampler(),
+                null
+            )
+        );
+        Assert.That(
+            node.NonFiniteSampleWarnings,
+            Is.EqualTo(2),
+            "A sample-rate change is a session boundary, so the recurring fault must warn again."
+        );
     }
 
     [TestCaseSource(nameof(ProductionNodes))]
@@ -219,8 +249,11 @@ public class DynamicsNodeTests
         using var second = MakeInfinityHeadBuffer(ChunkSamples);
         node.AddInput(new BufferReplayNode(second));
         using var secondOut = node.Process(CreateContext(s_chunk));
-        Assert.That(node.NonFiniteSampleWarnings, Is.EqualTo(2),
-            "Explicit Reset() re-arms the latch, so the recurring fault must warn a second time.");
+        Assert.That(
+            node.NonFiniteSampleWarnings,
+            Is.EqualTo(2),
+            "Explicit Reset() re-arms the latch, so the recurring fault must warn a second time."
+        );
     }
 
     [TestCaseSource(nameof(ProductionNodes))]
@@ -250,7 +283,8 @@ public class DynamicsNodeTests
         Assert.That(
             MathF.Abs(afterHoleOutput.GetChannelData(0)[0]),
             Is.EqualTo(MathF.Abs(freshOutput.GetChannelData(0)[0])).Within(1e-4f),
-            "The chunk after an empty-but-timed chunk must start from a reset state.");
+            "The chunk after an empty-but-timed chunk must start from a reset state."
+        );
     }
 
     [TestCaseSource(nameof(ProductionNodes))]

@@ -24,7 +24,8 @@ public sealed record AgentThreadMetadata(
     // The title is a line of the first message, or what the agent calls the session that began with it. The agent can change it
     // as long as the thread goes on in that session, and until the user gives it another.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasAutomaticTitle = false,
-    int Version = AgentThreadStore.FormatVersion)
+    int Version = AgentThreadStore.FormatVersion
+)
 {
     [JsonIgnore]
     public bool IsUnread => LastActivityAt is { } activity && (LastReadAt is null || activity > LastReadAt);
@@ -45,20 +46,63 @@ public sealed record AgentKeptEdits(IReadOnlyList<string> Changes, Guid? ToldInT
 public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string MatchSnippet);
 
 public sealed record AgentContextUsage(
-    long? UsedTokens = null, long? ContextWindowTokens = null,
-    long? InputTokens = null, long? OutputTokens = null, long? CachedInputTokens = null);
+    long? UsedTokens = null,
+    long? ContextWindowTokens = null,
+    long? InputTokens = null,
+    long? OutputTokens = null,
+    long? CachedInputTokens = null
+);
 
-public enum AgentTurnStatus { Running, Completed, Failed, Cancelled }
-public enum AgentTurnPhase { Thinking, Responding, RunningTool, Compacting, Retrying }
-public enum AgentSessionState { Open, Closed }
-public enum AgentToolStatus { Pending, Running, Completed, Failed, Cancelled }
-public enum AgentPlanStepStatus { Pending, InProgress, Completed }
+public enum AgentTurnStatus
+{
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+public enum AgentTurnPhase
+{
+    Thinking,
+    Responding,
+    RunningTool,
+    Compacting,
+    Retrying,
+}
+
+public enum AgentSessionState
+{
+    Open,
+    Closed,
+}
+
+public enum AgentToolStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+public enum AgentPlanStepStatus
+{
+    Pending,
+    InProgress,
+    Completed,
+}
 
 public sealed record AgentTurnSummary(Guid TurnId, AgentTurnStatus Status, string? Error = null);
+
 public sealed record AgentPlanStep(string Text, AgentPlanStepStatus Status);
 
 public sealed record AgentToolOutput(
-    string Type, string? Text = null, string? MimeType = null, string? Data = null, string? Uri = null);
+    string Type,
+    string? Text = null,
+    string? MimeType = null,
+    string? Data = null,
+    string? Uri = null
+);
 
 public sealed record AgentSubagent(string? Role = null, string? Description = null);
 
@@ -108,62 +152,121 @@ public static class AgentTimelineJson
 public abstract record AgentTimelineEvent(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp);
 
 public sealed record AgentUserMessage(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Text, IReadOnlyList<AgentUserAttachment>? Attachments = null,
-    bool? IncludeSceneContext = null, IReadOnlyList<AgentContextMention>? Mentions = null,
-    IReadOnlyList<AgentReviewNote>? Notes = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string Text,
+    IReadOnlyList<AgentUserAttachment>? Attachments = null,
+    bool? IncludeSceneContext = null,
+    IReadOnlyList<AgentContextMention>? Mentions = null,
+    IReadOnlyList<AgentReviewNote>? Notes = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentAssistantTextDelta(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Text, string? MessageId = null, string? ParentToolCallId = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string Text,
+    string? MessageId = null,
+    string? ParentToolCallId = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentAssistantMessageCompleted(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Text, string? MessageId = null, string? ParentToolCallId = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string Text,
+    string? MessageId = null,
+    string? ParentToolCallId = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
-public sealed record AgentReasoningDelta(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Text, string? ParentToolCallId = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+public sealed record AgentReasoningDelta(
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string Text,
+    string? ParentToolCallId = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentToolCallStarted(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string ToolCallId, string ToolName,
-    string? McpServerName = null, JsonElement? Input = null, string? ParentToolCallId = null, AgentSubagent? Subagent = null,
-    bool IsBackground = false, string? BackgroundTitle = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string ToolCallId,
+    string ToolName,
+    string? McpServerName = null,
+    JsonElement? Input = null,
+    string? ParentToolCallId = null,
+    AgentSubagent? Subagent = null,
+    bool IsBackground = false,
+    string? BackgroundTitle = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentToolCallUpdated(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string ToolCallId, AgentToolStatus Status, string? Message = null,
-    string? ParentToolCallId = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string ToolCallId,
+    AgentToolStatus Status,
+    string? Message = null,
+    string? ParentToolCallId = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentToolCallCompleted(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string ToolCallId, AgentToolStatus Status,
-    IReadOnlyList<AgentToolOutput>? Outputs = null, string? ParentToolCallId = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string ToolCallId,
+    AgentToolStatus Status,
+    IReadOnlyList<AgentToolOutput>? Outputs = null,
+    string? ParentToolCallId = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentPlanUpdated(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentPlanStep> Steps, string? Explanation = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    IReadOnlyList<AgentPlanStep> Steps,
+    string? Explanation = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentPermissionRequested(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentPermissionRequest Request)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    AgentPermissionRequest Request
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentPermissionResolved(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string RequestId, AgentPermissionDecision Decision,
-    bool? WasPresented = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string RequestId,
+    AgentPermissionDecision Decision,
+    bool? WasPresented = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentUserQuestionRequested(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentUserQuestionRequest Request)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    AgentUserQuestionRequest Request
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentUserQuestionResolved(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string RequestId, bool Answered)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string RequestId,
+    bool Answered
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentComposerSuggestionsChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentComposerSuggestion> Suggestions)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    IReadOnlyList<AgentComposerSuggestion> Suggestions
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 // A command that goes on in the background after the turn that called it.
 public sealed record AgentBackgroundCall(Guid TurnId, string ToolCallId);
@@ -172,9 +275,13 @@ public sealed record AgentBackgroundCall(Guid TurnId, string ToolCallId);
 // by itself, as after one of them ended, and waits for a turn to do so in (AgentTurnRequest.IsContinuation), or may do so in
 // a moment. Not stored.
 public sealed record AgentBackgroundWorkChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentBackgroundCall> Running, bool WaitsForTurn,
-    bool MayGoOn = false)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    IReadOnlyList<AgentBackgroundCall> Running,
+    bool WaitsForTurn,
+    bool MayGoOn = false
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
 {
     [JsonIgnore]
     public bool HasWork => WaitsForTurn || MayGoOn || Running.Count > 0;
@@ -182,8 +289,11 @@ public sealed record AgentBackgroundWorkChanged(
 
 // The limits of the plan of the thread's provider (AgentRuntimeManager.GetUsageLimits). Not stored.
 public sealed record AgentUsageLimitsChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentUsageLimit> Limits)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    IReadOnlyList<AgentUsageLimit> Limits
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentTurnStarted(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
@@ -194,50 +304,87 @@ public sealed record AgentTurnStarted(Guid ThreadId, Guid? TurnId, DateTimeOffse
 }
 
 public sealed record AgentTurnPhaseChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentTurnPhase Phase, string? ToolName = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    AgentTurnPhase Phase,
+    string? ToolName = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentTurnUsageUpdated(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp,
-    long? InputTokens = null, long? OutputTokens = null, long? CachedInputTokens = null, string? Model = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    long? InputTokens = null,
+    long? OutputTokens = null,
+    long? CachedInputTokens = null,
+    string? Model = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentContextCompacted(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
-public sealed record AgentContextUsageUpdated(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentContextUsage Usage)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+public sealed record AgentContextUsageUpdated(
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    AgentContextUsage Usage
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentCompactionStarted(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentCompactionCompleted(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, bool UsedHandoff = false, bool Succeeded = true,
-    AgentContextUsage? ContextUsage = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    bool UsedHandoff = false,
+    bool Succeeded = true,
+    AgentContextUsage? ContextUsage = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentContextCleared(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentThreadModelChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string ProviderId,
-    string? PreviousModel, string? Model, string? PreviousEffort, string? Effort)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string ProviderId,
+    string? PreviousModel,
+    string? Model,
+    string? PreviousEffort,
+    string? Effort
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentThreadProviderChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string PreviousProviderId, string ProviderId)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string PreviousProviderId,
+    string ProviderId
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentTurnCompleted(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, long? DurationMs = null,
-    long? InputTokens = null, long? OutputTokens = null, long? CachedInputTokens = null, string? Model = null,
-    AgentContextUsage? ContextUsage = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    long? DurationMs = null,
+    long? InputTokens = null,
+    long? OutputTokens = null,
+    long? CachedInputTokens = null,
+    string? Model = null,
+    AgentContextUsage? ContextUsage = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 // DiagnosticKind is what the provider says went wrong. Without one, AgentDiagnosticClassifier goes by the text.
-public sealed record AgentTurnFailed(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Error,
-    AgentDiagnosticKind? DiagnosticKind = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+public sealed record AgentTurnFailed(
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string Error,
+    AgentDiagnosticKind? DiagnosticKind = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentTurnCancelled(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
@@ -246,37 +393,70 @@ public sealed record AgentTurnCancelled(Guid ThreadId, Guid? TurnId, DateTimeOff
 // and Elements to what is on its timeline, as they came out in the end; earlier versions recorded neither. They are for people
 // to read, in the language that Beutl was in, and are only the first of many, which ElementCount and ChangeCount count.
 public sealed record AgentTurnSceneEdits(
-    string Scene, int TransactionCount, string? SceneId = null,
-    IReadOnlyList<AgentSceneChange>? Changes = null, IReadOnlyList<AgentElementChanges>? Elements = null,
-    int? ElementCount = null, int? ChangeCount = null);
+    string Scene,
+    int TransactionCount,
+    string? SceneId = null,
+    IReadOnlyList<AgentSceneChange>? Changes = null,
+    IReadOnlyList<AgentElementChanges>? Elements = null,
+    int? ElementCount = null,
+    int? ChangeCount = null
+);
 
-public enum AgentElementStatus { Changed, Added, Removed }
+public enum AgentElementStatus
+{
+    Changed,
+    Added,
+    Removed,
+}
 
 // Where the element is on the timeline, or was before it was removed, in seconds.
 public sealed record AgentElementChanges(
-    string ElementId, string Name, AgentElementStatus Status, double StartSeconds, double DurationSeconds, int Layer,
-    IReadOnlyList<AgentSceneChange> Changes);
+    string ElementId,
+    string Name,
+    AgentElementStatus Status,
+    double StartSeconds,
+    double DurationSeconds,
+    int Layer,
+    IReadOnlyList<AgentSceneChange> Changes
+);
 
 // Kind is a ProjectChangeKind of Beutl.Editor, whose title, path and values these are. ObjectIds lead from the element to the
 // object whose Property changed. Count is more than 1 where many changes alike are told as one.
 public sealed record AgentSceneChange(
-    string Kind, string Title, string? Path = null, AgentSceneValue? OldValue = null, AgentSceneValue? NewValue = null,
-    double? TimeSeconds = null, IReadOnlyList<string>? ObjectIds = null, string? Property = null, string? KeyFrameId = null,
-    string? MarkerId = null, int Count = 1);
+    string Kind,
+    string Title,
+    string? Path = null,
+    AgentSceneValue? OldValue = null,
+    AgentSceneValue? NewValue = null,
+    double? TimeSeconds = null,
+    IReadOnlyList<string>? ObjectIds = null,
+    string? Property = null,
+    string? KeyFrameId = null,
+    string? MarkerId = null,
+    int Count = 1
+);
 
 // Color or Seconds stand beside the text of a value that is one.
 public sealed record AgentSceneValue(string Text, string? Color = null, double? Seconds = null);
 
 public sealed record AgentTurnHistoryRecorded(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, int TransactionCount, IReadOnlyList<string>? Changes = null,
-    IReadOnlyList<AgentTurnSceneEdits>? Scenes = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    int TransactionCount,
+    IReadOnlyList<string>? Changes = null,
+    IReadOnlyList<AgentTurnSceneEdits>? Scenes = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 // LastEntryId comes at the end of a turn, of which it is the last entry (AgentSessionPoint).
 public sealed record AgentSessionStateChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentSessionState State, string? ExternalSessionId = null,
-    string? LastEntryId = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    AgentSessionState State,
+    string? ExternalSessionId = null,
+    string? LastEntryId = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 // What the agent calls its session (AgentRuntimeManager.ThreadNamed). Not stored.
 public sealed record AgentSessionTitleChanged(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Title)
@@ -286,16 +466,25 @@ public sealed record AgentSessionTitleChanged(Guid ThreadId, Guid? TurnId, DateT
 public sealed record AgentNextMessagePredicted(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Text)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
-public sealed record AgentErrorNotice(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Message,
-    AgentDiagnosticKind? DiagnosticKind = null)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+public sealed record AgentErrorNotice(
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    string Message,
+    AgentDiagnosticKind? DiagnosticKind = null
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 // Written outside any turn (TurnId is null) when the user applies a Generative UI card's option or finishes its form;
 // SurfaceTurnId and ToolCallId name the present_ui call. An option sets SelectedOptionId, a form FormValues or FormSkipped.
 public sealed record AgentUiSurfaceStateChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, Guid? SurfaceTurnId, string ToolCallId, string SurfaceId,
-    string? SelectedOptionId)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
+    Guid ThreadId,
+    Guid? TurnId,
+    DateTimeOffset Timestamp,
+    Guid? SurfaceTurnId,
+    string ToolCallId,
+    string SurfaceId,
+    string? SelectedOptionId
+) : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
 {
     // The submitted answers of the card's form, an object keyed by field id, as the agent received them.
     public JsonElement? FormValues { get; init; }
@@ -307,21 +496,21 @@ public sealed record AgentUiSurfaceStateChanged(
     public bool IsFormCompletion => FormSkipped || FormValues is not null;
 
     // JsonElement compares by reference, so the answers compare by their JSON.
-    public bool Equals(AgentUiSurfaceStateChanged? other)
-        => other is not null
-           && base.Equals(other)
-           && SurfaceTurnId == other.SurfaceTurnId
-           && ToolCallId == other.ToolCallId
-           && SurfaceId == other.SurfaceId
-           && SelectedOptionId == other.SelectedOptionId
-           && FormSkipped == other.FormSkipped
-           && (FormValues, other.FormValues) switch
-           {
-               (null, null) => true,
-               ({ } left, { } right) => JsonElement.DeepEquals(left, right),
-               _ => false
-           };
+    public bool Equals(AgentUiSurfaceStateChanged? other) =>
+        other is not null
+        && base.Equals(other)
+        && SurfaceTurnId == other.SurfaceTurnId
+        && ToolCallId == other.ToolCallId
+        && SurfaceId == other.SurfaceId
+        && SelectedOptionId == other.SelectedOptionId
+        && FormSkipped == other.FormSkipped
+        && (FormValues, other.FormValues) switch
+        {
+            (null, null) => true,
+            ({ } left, { } right) => JsonElement.DeepEquals(left, right),
+            _ => false,
+        };
 
-    public override int GetHashCode()
-        => HashCode.Combine(base.GetHashCode(), SurfaceTurnId, ToolCallId, SurfaceId, SelectedOptionId, FormSkipped);
+    public override int GetHashCode() =>
+        HashCode.Combine(base.GetHashCode(), SurfaceTurnId, ToolCallId, SurfaceId, SelectedOptionId, FormSkipped);
 }

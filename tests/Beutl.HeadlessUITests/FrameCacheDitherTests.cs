@@ -2,7 +2,6 @@
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Models;
-
 using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
@@ -20,14 +19,24 @@ public class FrameCacheDitherTests
     /// <summary>A ramp narrow enough in value that 8-bit quantization produces wide flat bands.</summary>
     private static Bitmap CreateLinearRamp()
     {
-        var info = new SKImageInfo(Width, Height, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(
+            Width,
+            Height,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgbLinear()
+        );
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
-        using (var shader = SKShader.CreateLinearGradient(
-                   new SKPoint(0, 0), new SKPoint(Width, 0),
-                   [new SKColor(30, 40, 70, 255), new SKColor(52, 66, 104, 255)],
-                   [0f, 1f], SKShaderTileMode.Clamp))
+        using (
+            var shader = SKShader.CreateLinearGradient(
+                new SKPoint(0, 0),
+                new SKPoint(Width, 0),
+                [new SKColor(30, 40, 70, 255), new SKColor(52, 66, 104, 255)],
+                [0f, 1f],
+                SKShaderTileMode.Clamp
+            )
+        )
         using (var paint = new SKPaint { Shader = shader, IsAntialias = false })
         {
             canvas.Clear(SKColors.Transparent);
@@ -61,9 +70,10 @@ public class FrameCacheDitherTests
         using var manager = new FrameCacheManager(
             new PixelSize(Width, Height),
             new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA),
-            Observable.Return(long.MaxValue))
+            Observable.Return(long.MaxValue)
+        )
         {
-            IsEnabled = true
+            IsEnabled = true,
         };
 
         using (Ref<Bitmap> source = Ref<Bitmap>.Create(CreateLinearRamp()))
@@ -83,8 +93,13 @@ public class FrameCacheDitherTests
     /// <summary>A 2px checkerboard: nearest sampling keeps it pure black and white, linear averages it.</summary>
     private static Bitmap CreateCheckerboard()
     {
-        var info = new SKImageInfo(Width, Width, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(
+            Width,
+            Width,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgbLinear()
+        );
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
         using (var paint = new SKPaint { Color = SKColors.White, IsAntialias = false })
@@ -109,10 +124,13 @@ public class FrameCacheDitherTests
             new PixelSize(Width, Width),
             new FrameCacheOptions(FrameCacheScale.Manual, FrameCacheColorType.BGRA)
             {
-                Size = new PixelSize(Width / 4, Width / 4)
+                Size = new PixelSize(Width / 4, Width / 4),
             },
-            Observable.Return(long.MaxValue))
-        { IsEnabled = true };
+            Observable.Return(long.MaxValue)
+        )
+        {
+            IsEnabled = true,
+        };
 
         using (Ref<Bitmap> source = Ref<Bitmap>.Create(CreateCheckerboard()))
         {
@@ -135,8 +153,11 @@ public class FrameCacheDitherTests
             int bpp = bitmap.BytesPerPixel;
             for (int i = 0; i < bitmap.Width * bitmap.Height; i++)
             {
-                Assert.That((double)pixels[i * bpp], Is.EqualTo(ExpectedLevel).Within(1.0),
-                    $"pixel {i} is not the linear blend of the checkerboard");
+                Assert.That(
+                    (double)pixels[i * bpp],
+                    Is.EqualTo(ExpectedLevel).Within(1.0),
+                    $"pixel {i} is not the linear blend of the checkerboard"
+                );
             }
         }
     }

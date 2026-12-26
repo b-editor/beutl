@@ -31,7 +31,8 @@ internal sealed class PropertyLinkRow : Panel
         Control editor,
         PropertyEditorViewModel viewModel,
         IPropertyLinkSelection? selection,
-        PropertyEditorSurface surface = PropertyEditorSurface.Panel)
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel
+    )
     {
         Editor = editor;
         _viewModel = viewModel;
@@ -66,14 +67,20 @@ internal sealed class PropertyLinkRow : Panel
             });
         }
 
-        if (!_viewModel.IsDisposed && _viewModel.EngineProperties is { Count: > 0 } ownProperties
-            && ownProperties.All(property => property is IExpressionProperty { IsReference: false }))
+        if (
+            !_viewModel.IsDisposed
+            && _viewModel.EngineProperties is { Count: > 0 } ownProperties
+            && ownProperties.All(property => property is IExpressionProperty { IsReference: false })
+        )
         {
-            _linkSubscription ??= _viewModel.HasLink
-                .Select(linked => linked
-                    ? ownProperties.Select(PropertyLinks.ObserveEdited)
-                        .CombineLatest(IReadOnlyList<IProperty?> (edited) => [.. edited])
-                    : Observable.Return<IReadOnlyList<IProperty?>>(ownProperties))
+            _linkSubscription ??= _viewModel
+                .HasLink.Select(linked =>
+                    linked
+                        ? ownProperties
+                            .Select(PropertyLinks.ObserveEdited)
+                            .CombineLatest(IReadOnlyList<IProperty?> (edited) => [.. edited])
+                        : Observable.Return<IReadOnlyList<IProperty?>>(ownProperties)
+                )
                 .Switch()
                 .Subscribe(edited => ShowEditorOf(ownProperties, edited));
         }
@@ -92,25 +99,33 @@ internal sealed class PropertyLinkRow : Panel
 
     private void ShowEditorOf(IReadOnlyList<IProperty> own, IReadOnlyList<IProperty?> edited)
     {
-        if (_shownProperties?.SequenceEqual(edited) == true) return;
+        if (_shownProperties?.SequenceEqual(edited) == true)
+            return;
         _shownProperties = edited;
         CloseLinkedEditor();
         // Links that end nowhere leave the row's own editor, which shows what they give and takes no edits.
-        if (edited.Contains(null) || edited.SequenceEqual(own)) return;
+        if (edited.Contains(null) || edited.SequenceEqual(own))
+            return;
 
         // The links of joined properties are set one after the other, so for a moment not all of them name one object.
         IProperty[] properties = [.. edited!];
-        if (properties[0].GetOwnerObject() is not { } owner
-            || properties.Any(property => !ReferenceEquals(property.GetOwnerObject(), owner)))
+        if (
+            properties[0].GetOwnerObject() is not { } owner
+            || properties.Any(property => !ReferenceEquals(property.GetOwnerObject(), owner))
+        )
         {
             return;
         }
 
-        if (CoreObjectPropertyEditorBuilder.CreateRow(
+        if (
+            CoreObjectPropertyEditorBuilder.CreateRow(
                 properties,
                 owner,
                 _viewModel.GetService<ExtensionProvider>(),
-                _surface) is { } linked)
+                _surface
+            ) is
+            { } linked
+        )
             ShowLinkedEditor(linked, owner);
     }
 
@@ -163,7 +178,8 @@ internal sealed class PropertyLinkRow : Panel
 
     private void EnsureOverlay()
     {
-        if (_overlay is not null || _selection is null) return;
+        if (_overlay is not null || _selection is null)
+            return;
         _overlay = new PropertyLinkSelectionOverlay(_viewModel, _selection);
         Children.Add(_overlay);
     }
@@ -171,8 +187,10 @@ internal sealed class PropertyLinkRow : Panel
     // While a property is picked, the rows a click cannot take step back, except the one the link starts from.
     private void UpdateFade()
     {
-        bool fades = _selection is { IsSelectingLinkTarget.Value: true } selection
-            && !selection.CanLinkTo(_viewModel) && !selection.IsSource(_viewModel);
+        bool fades =
+            _selection is { IsSelectingLinkTarget.Value: true } selection
+            && !selection.CanLinkTo(_viewModel)
+            && !selection.IsSource(_viewModel);
         Fade(Editor, fades);
         if (_linkedControl is not null)
             Fade(_linkedControl, fades);

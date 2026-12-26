@@ -11,7 +11,10 @@ public class LibraryService(BeutlApiApplication clients) : IBeutlApiResource
         using CancellationTokenSource lifetimeCts = clients.CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
         token.ThrowIfCancellationRequested();
-        using Activity? activity = clients.ActivitySource.StartActivity("LibraryService.GetPackage", ActivityKind.Client);
+        using Activity? activity = clients.ActivitySource.StartActivity(
+            "LibraryService.GetPackage",
+            ActivityKind.Client
+        );
         PackageResponse package = await clients.Packages.GetPackage(name, token);
         token.ThrowIfCancellationRequested();
         var owner = new Profile(package.Owner, clients);
@@ -19,15 +22,15 @@ public class LibraryService(BeutlApiApplication clients) : IBeutlApiResource
         return new Package(owner, package, clients);
     }
 
-    public async Task<Package[]> GetPackages(
-        CancellationToken cancellationToken,
-        int start = 0,
-        int count = 30)
+    public async Task<Package[]> GetPackages(CancellationToken cancellationToken, int start = 0, int count = 30)
     {
         using CancellationTokenSource lifetimeCts = clients.CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
         token.ThrowIfCancellationRequested();
-        using Activity? activity = clients.ActivitySource.StartActivity("LibraryService.GetPackages", ActivityKind.Client);
+        using Activity? activity = clients.ActivitySource.StartActivity(
+            "LibraryService.GetPackages",
+            ActivityKind.Client
+        );
         activity?.SetTag("start", start);
         activity?.SetTag("count", count);
 
@@ -45,10 +48,10 @@ public class LibraryService(BeutlApiApplication clients) : IBeutlApiResource
         token.ThrowIfCancellationRequested();
         using Activity? activity = clients.ActivitySource.StartActivity("LibraryService.Acquire", ActivityKind.Client);
 
-        AcquirePackageResponse response = await clients.Library.AcquirePackage(new AcquirePackageRequest
-        {
-            PackageId = package.Id
-        }, token);
+        AcquirePackageResponse response = await clients.Library.AcquirePackage(
+            new AcquirePackageRequest { PackageId = package.Id },
+            token
+        );
         token.ThrowIfCancellationRequested();
         if (response.LatestRelease == null)
             throw new Exception("No release");
@@ -61,7 +64,10 @@ public class LibraryService(BeutlApiApplication clients) : IBeutlApiResource
         using CancellationTokenSource lifetimeCts = clients.CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
         token.ThrowIfCancellationRequested();
-        using Activity? activity = clients.ActivitySource.StartActivity("LibraryService.RemovePackage", ActivityKind.Client);
+        using Activity? activity = clients.ActivitySource.StartActivity(
+            "LibraryService.RemovePackage",
+            ActivityKind.Client
+        );
 
         await clients.Library.DeleteLibraryPackage(package.Name, token);
         token.ThrowIfCancellationRequested();

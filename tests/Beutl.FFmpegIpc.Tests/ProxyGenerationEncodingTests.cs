@@ -46,7 +46,10 @@ public sealed class ProxyGenerationEncodingTests
 
             var entry = store.TryGet(job.Source, job.Preset);
             Assert.That(entry, Is.Not.Null);
-            Assert.That(Mp4TrackTable.ReadTypes(Path.Combine(root, entry!.ProxyFileRelative)), Is.EqualTo(new[] { "vide" }));
+            Assert.That(
+                Mp4TrackTable.ReadTypes(Path.Combine(root, entry!.ProxyFileRelative)),
+                Is.EqualTo(new[] { "vide" })
+            );
         }
         finally
         {
@@ -69,9 +72,17 @@ public sealed class ProxyGenerationEncodingTests
             var store = new ProxyStore(root);
             var generator = new FFmpegProxyGenerator(store, decoders);
             var fingerprint = ProxyFingerprint.FromFile(source);
-            var fields = new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto,
-                DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
-            var options = new MediaOptions(MediaMode.Video) { Deinterlace = fields, PreferredProxyPreset = ProxyPreset.Half };
+            var fields = new VideoDeinterlaceOptions(
+                DeinterlaceMode.On,
+                DeinterlaceFieldOrder.Auto,
+                DeinterlaceMethod.Bwdif,
+                DeinterlaceFrameRateMode.Field
+            );
+            var options = new MediaOptions(MediaMode.Video)
+            {
+                Deinterlace = fields,
+                PreferredProxyPreset = ProxyPreset.Half,
+            };
             try
             {
                 await generator.GenerateAsync(new ProxyJob(fingerprint, ProxyPreset.Half));
@@ -97,32 +108,50 @@ public sealed class ProxyGenerationEncodingTests
                 DeinterlaceMode = { Value = fields.Mode },
                 DeinterlaceFrameRateMode = { Value = fields.FrameRateMode },
             };
-            using var exportResource = clip.ToResource(new CompositionContext(MediaTime.Zero)
-            {
-                Decoders = decoders,
-                DisableResourceShare = true,
-            });
-            using var previewResource = clip.ToResource(new CompositionContext(MediaTime.Zero)
-            {
-                Decoders = decoders,
-                PreferProxy = true,
-                PreferredProxyPreset = ProxyPreset.Half,
-            });
+            using var exportResource = clip.ToResource(
+                new CompositionContext(MediaTime.Zero) { Decoders = decoders, DisableResourceShare = true }
+            );
+            using var previewResource = clip.ToResource(
+                new CompositionContext(MediaTime.Zero)
+                {
+                    Decoders = decoders,
+                    PreferProxy = true,
+                    PreferredProxyPreset = ProxyPreset.Half,
+                }
+            );
             var live = exportResource.Source!.MediaReader!;
             var preview = previewResource.Source!.MediaReader!;
-            using var encoded = MediaReader.Open(Path.Combine(root, on.ProxyFileRelative), new MediaOptions(MediaMode.Video), decoders);
-            using var unfilteredPreview = MediaReader.Open(source, options with { Deinterlace = default, PreferProxy = true }, decoders);
+            using var encoded = MediaReader.Open(
+                Path.Combine(root, on.ProxyFileRelative),
+                new MediaOptions(MediaMode.Video),
+                decoders
+            );
+            using var unfilteredPreview = MediaReader.Open(
+                source,
+                options with
+                {
+                    Deinterlace = default,
+                    PreferProxy = true,
+                },
+                decoders
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(preview.ProxyResolution?.Deinterlace, Is.EqualTo(fields));
                 Assert.That(preview.VideoInfo.FrameRate, Is.EqualTo(new Rational(60000, 1001)));
-                Assert.That(preview.VideoInfo.NumFrames, Is.EqualTo(live.VideoInfo.NumFrames).And.EqualTo(outputFrames));
+                Assert.That(
+                    preview.VideoInfo.NumFrames,
+                    Is.EqualTo(live.VideoInfo.NumFrames).And.EqualTo(outputFrames)
+                );
                 Assert.That(preview.VideoInfo.Duration, Is.EqualTo(live.VideoInfo.Duration));
                 Assert.That(preview.VideoInfo.DetectedFieldOrder, Is.EqualTo(VideoFieldOrder.TopFieldFirst));
                 Assert.That(preview.VideoInfo.DeinterlaceStatus, Is.EqualTo(DeinterlaceApplicationStatus.Applied));
                 Assert.That(encoded.VideoInfo.DetectedFieldOrder, Is.EqualTo(VideoFieldOrder.Progressive));
                 Assert.That(encoded.VideoInfo.FrameRate, Is.EqualTo(preview.VideoInfo.FrameRate));
-                Assert.That(unfilteredPreview.ProxyResolution?.Deinterlace, Is.EqualTo(VideoDeinterlaceOptions.Default));
+                Assert.That(
+                    unfilteredPreview.ProxyResolution?.Deinterlace,
+                    Is.EqualTo(VideoDeinterlaceOptions.Default)
+                );
                 Assert.That(unfilteredPreview.VideoInfo.NumFrames, Is.EqualTo(inputFrames));
             });
 
@@ -130,12 +159,30 @@ public sealed class ProxyGenerationEncodingTests
             Assert.That(exportResource.Source.GetFrameIndex(justBeforeEnd), Is.EqualTo(outputFrames - 1));
             Assert.That(previewResource.Source.GetFrameIndex(justBeforeEnd), Is.EqualTo(outputFrames - 1));
 
-            foreach (int frame in new[] { 0, 1, 17, 18, outputFrames / 2, outputFrames / 2 + 1, outputFrames - 2, outputFrames - 1 })
+            foreach (
+                int frame in new[]
+                {
+                    0,
+                    1,
+                    17,
+                    18,
+                    outputFrames / 2,
+                    outputFrames / 2 + 1,
+                    outputFrames - 2,
+                    outputFrames - 1,
+                }
+            )
             {
-                Assert.That(BarCenter(preview, frame), Is.EqualTo(BarCenter(live, frame)).Within(0.01),
-                    $"proxy field {frame} must show the same point in the motion as the original");
-                Assert.That(BarCenter(preview, frame), Is.EqualTo(BarCenter(encoded, frame)),
-                    $"proxy field {frame} must be read directly from the progressive proxy");
+                Assert.That(
+                    BarCenter(preview, frame),
+                    Is.EqualTo(BarCenter(live, frame)).Within(0.01),
+                    $"proxy field {frame} must show the same point in the motion as the original"
+                );
+                Assert.That(
+                    BarCenter(preview, frame),
+                    Is.EqualTo(BarCenter(encoded, frame)),
+                    $"proxy field {frame} must be read directly from the progressive proxy"
+                );
             }
         }
         finally
@@ -157,7 +204,8 @@ public sealed class ProxyGenerationEncodingTests
             {
                 for (int column = 0; column < bitmap.Width; column++)
                 {
-                    if (pixels[row * bitmap.RowBytes + column * 4] < 128) continue;
+                    if (pixels[row * bitmap.RowBytes + column * 4] < 128)
+                        continue;
                     total++;
                     weighted += column;
                 }
@@ -172,7 +220,9 @@ public sealed class ProxyGenerationEncodingTests
     [TestCase(BitmapColorTransfer.Unknown, BitmapColorPrimaries.Unknown)]
     [TestCase(BitmapColorTransfer.Bt709, BitmapColorPrimaries.Smpte170M)]
     public async Task GenerateAsync_PreservesOriginalTagsAndTransferInterpretation(
-        BitmapColorTransfer transfer, BitmapColorPrimaries primaries)
+        BitmapColorTransfer transfer,
+        BitmapColorPrimaries primaries
+    )
     {
         if (!FFmpegWorkerProcess.IsWorkerAvailable(AppContext.BaseDirectory))
             Assert.Ignore("FFmpeg worker binary not present in the test output; skipping.");
@@ -209,7 +259,8 @@ public sealed class ProxyGenerationEncodingTests
             string metadataPath = Path.Combine(Path.GetDirectoryName(proxyPath)!, "meta.json");
             ProxySourceMetadata? metadata = JsonSerializer.Deserialize<ProxySourceMetadata>(
                 File.ReadAllText(metadataPath),
-                s_jsonOptions);
+                s_jsonOptions
+            );
 
             Assert.Multiple(() =>
             {
@@ -233,14 +284,26 @@ public sealed class ProxyGenerationEncodingTests
             using var proxy = video.ToResource(context);
             Assert.That(proxy.ProxyResolution, Is.Not.Null, "The parity check must draw the generated proxy.");
             Assert.That(proxy.OriginalColorTags, Is.EqualTo(tags));
-            Assert.That(proxy.MediaReader!.VideoInfo.ColorTags, Is.EqualTo(
-                new VideoColorTags(BitmapColorTransfer.Bt709, BitmapColorPrimaries.Bt709, VideoColorMatrix.Bt709, VideoColorRange.Limited)));
+            Assert.That(
+                proxy.MediaReader!.VideoInfo.ColorTags,
+                Is.EqualTo(
+                    new VideoColorTags(
+                        BitmapColorTransfer.Bt709,
+                        BitmapColorPrimaries.Bt709,
+                        VideoColorMatrix.Bt709,
+                        VideoColorRange.Limited
+                    )
+                )
+            );
 
             foreach (VideoTransferInterpretation interpretation in Enum.GetValues<VideoTransferInterpretation>())
             {
                 // Lossy H.264, limited-range YUV and chroma subsampling can shift a patch by a few 8-bit codes.
-                Assert.That(Draw(proxy, interpretation), Is.EqualTo(Draw(original, interpretation)).Within(4),
-                    $"Original and proxy must agree for {interpretation}.");
+                Assert.That(
+                    Draw(proxy, interpretation),
+                    Is.EqualTo(Draw(original, interpretation)).Within(4),
+                    $"Original and proxy must agree for {interpretation}."
+                );
             }
         }
         finally
@@ -263,9 +326,20 @@ public sealed class ProxyGenerationEncodingTests
         return [row[8].G, row[32].G, row[56].R, row[56].G, row[56].B];
     }
 
-    private sealed class CpuTarget(PixelSize size) : RenderTarget(
-        SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())),
-        size.Width, size.Height);
+    private sealed class CpuTarget(PixelSize size)
+        : RenderTarget(
+            SKSurface.Create(
+                new SKImageInfo(
+                    size.Width,
+                    size.Height,
+                    SKColorType.RgbaF16,
+                    SKAlphaType.Premul,
+                    SKColorSpace.CreateSrgbLinear()
+                )
+            ),
+            size.Width,
+            size.Height
+        );
 
     private sealed class SyntheticVideoDecoderInfo(VideoColorTags tags) : IDecoderInfo
     {
@@ -285,14 +359,20 @@ public sealed class ProxyGenerationEncodingTests
         public IEnumerable<string> AudioExtensions() => [];
     }
 
-    private sealed class SyntheticVideoReader(PixelSize frameSize, Rational frameRate, int frameCount, VideoColorTags tags) : MediaReader
+    private sealed class SyntheticVideoReader(
+        PixelSize frameSize,
+        Rational frameRate,
+        int frameCount,
+        VideoColorTags tags
+    ) : MediaReader
     {
-        private readonly BitmapColorSpace _colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(tags.Transfer, tags.Primaries);
+        private readonly BitmapColorSpace _colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(
+            tags.Transfer,
+            tags.Primaries
+        );
 
-        public override VideoStreamInfo VideoInfo { get; } = new("synthetic", frameCount, frameSize, frameRate)
-        {
-            ColorTags = tags,
-        };
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("synthetic", frameCount, frameSize, frameRate) { ColorTags = tags };
 
         public override AudioStreamInfo AudioInfo { get; } = new("synthetic", Rational.Zero, 44100, 2);
 

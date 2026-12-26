@@ -36,11 +36,14 @@ public sealed class GraphEditorSceneInputTests
     [AvaloniaTest]
     public async Task Edit_animation_on_a_following_row_opens_the_input_in_the_graph_editor()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-follower", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-follower",
+            duration: MediaTime.FromSeconds(8)
+        );
         var shape = new RectShape { Opacity = { Value = 65 } };
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         input.Name.Value = "Fade";
         SceneInputOperations.Link(input, [shape.Opacity]);
@@ -78,11 +81,14 @@ public sealed class GraphEditorSceneInputTests
     [AvaloniaTest]
     public async Task Edit_animation_on_a_scene_input_row_opens_the_input_in_the_graph_editor()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-settings", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-settings",
+            duration: MediaTime.FromSeconds(8)
+        );
         var shape = new RectShape { Opacity = { Value = 45 } };
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         input.Name.Value = "Scene Fade";
         SceneInputOperations.Link(input, [shape.Opacity]);
@@ -112,28 +118,35 @@ public sealed class GraphEditorSceneInputTests
     [AvaloniaTest]
     public async Task A_keyframe_added_at_the_playhead_uses_scene_time_and_the_follower_shows_it()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-playhead", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-playhead",
+            duration: MediaTime.FromSeconds(8)
+        );
         var shape = new RectShape { Opacity = { Value = 10 } };
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.FromSeconds(3), MediaTime.FromSeconds(4))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.FromSeconds(3), MediaTime.FromSeconds(4))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         input.Name.Value = "Scene Opacity";
         SceneInputOperations.Link(input, [shape.Opacity]);
         var holder = (RectShape)input.Holder.Value!;
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 10 },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(6) },
-            Value = { Value = 70 },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 10 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(6) },
+                Value = { Value = 70 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         holder.Opacity.SetKeyFrameAnimation(animation);
         editor.HistoryManager.Commit("test setup");
 
@@ -150,43 +163,57 @@ public sealed class GraphEditorSceneInputTests
         GraphEditorTreeItemViewModel row = host.Model.TreeItems.Single();
         await ClickTreeButtonAsync(host, row, "graph-animation");
 
-        KeyFrame<float> added = animation.KeyFrames.OfType<KeyFrame<float>>()
+        KeyFrame<float> added = animation
+            .KeyFrames.OfType<KeyFrame<float>>()
             .Single(key => key.KeyTime.Value == MediaTime.FromSeconds(4));
         Assert.Multiple(() =>
         {
-            Assert.That(animation.KeyFrames.Select(key => key.KeyTime.Value), Does.Not.Contain(MediaTime.FromSeconds(1)));
-            Assert.That(shape.Opacity.Evaluate(new EvaluationContext(MediaTime.FromSeconds(4))), Is.EqualTo(added.Value.Value));
+            Assert.That(
+                animation.KeyFrames.Select(key => key.KeyTime.Value),
+                Does.Not.Contain(MediaTime.FromSeconds(1))
+            );
+            Assert.That(
+                shape.Opacity.Evaluate(new EvaluationContext(MediaTime.FromSeconds(4))),
+                Is.EqualTo(added.Value.Value)
+            );
             Assert.That(added.Value.Value, Is.EqualTo(50f).Within(0.001f));
         });
 
         Assert.That(editor.HistoryManager.Undo(), Is.True);
         HeadlessTestHelpers.Settle();
-        Assert.That(animation.KeyFrames.Select(key => key.KeyTime.Value),
-            Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(6) }));
+        Assert.That(
+            animation.KeyFrames.Select(key => key.KeyTime.Value),
+            Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(6) })
+        );
     }
 
     [AvaloniaTest]
     public async Task A_joined_input_shows_one_row_with_a_channel_for_each_value_and_separates_into_a_row_for_each()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-size", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-size",
+            duration: MediaTime.FromSeconds(8)
+        );
         RectShape shape = CreateSizeShape();
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Width, shape.Height], MediaTime.Zero);
         input.Name.Value = "Rectangle Size";
         SceneInputOperations.Link(input, [shape.Width, shape.Height]);
         editor.HistoryManager.Commit("test setup");
         var holder = (RectShape)input.Holder.Value!;
 
-        using var host = await GraphHost.AttachAsync(editor, scene, element,
-            model => model.Input.Value = input);
+        using var host = await GraphHost.AttachAsync(editor, scene, element, model => model.Input.Value = input);
         GraphEditorTreeItemViewModel row = host.Model.TreeItems.Single();
         Assert.Multiple(() =>
         {
             Assert.That(row.Name.Value, Is.EqualTo("Rectangle Size"));
             Assert.That(row.HasSeparatedComponents.Value, Is.False);
-            Assert.That(row.Children.Select(child => child.Name.Value), Is.EqualTo(new[] { Strings.Width, Strings.Height }));
+            Assert.That(
+                row.Children.Select(child => child.Name.Value),
+                Is.EqualTo(new[] { Strings.Width, Strings.Height })
+            );
             Assert.That(row.Children.Select(child => child.ChannelName), Is.EqualTo(new[] { "Width", "Height" }));
         });
 
@@ -196,7 +223,10 @@ public sealed class GraphEditorSceneInputTests
         {
             Assert.That(row.HasSeparatedComponents.Value, Is.True);
             Assert.That(row.Name.Value, Is.EqualTo("Rectangle Size"));
-            Assert.That(row.Children.Select(child => child.Property), Is.EqualTo(new IProperty[] { holder.Width, holder.Height }));
+            Assert.That(
+                row.Children.Select(child => child.Property),
+                Is.EqualTo(new IProperty[] { holder.Width, holder.Height })
+            );
             Assert.That(row.Children.Select(child => child.ChannelName), Is.All.Null);
         });
     }
@@ -206,11 +236,14 @@ public sealed class GraphEditorSceneInputTests
     [TestCase(nameof(RectShape.Height))]
     public async Task An_input_of_one_of_two_joined_properties_shows_that_one_alone(string name)
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync($"scene-input-graph-{name}", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            $"scene-input-graph-{name}",
+            duration: MediaTime.FromSeconds(8)
+        );
         RectShape shape = CreateSizeShape();
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         IProperty property = shape.Properties.Single(candidate => candidate.Name == name);
         SceneInput input = SceneInputOperations.Create(scene, [property], MediaTime.Zero);
         input.Name.Value = "One Side";
@@ -244,8 +277,10 @@ public sealed class GraphEditorSceneInputTests
     [AvaloniaTest]
     public async Task Edit_animation_on_a_color_inside_the_brush_of_an_input_opens_the_input()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-brush", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-brush",
+            duration: MediaTime.FromSeconds(8)
+        );
         // An input of a whole brush, as a document can have.
         var brush = new SolidColorBrush(Colors.White);
         var input = new SceneInput
@@ -259,7 +294,11 @@ public sealed class GraphEditorSceneInputTests
 
         using var host = await SettingsHost.OpenAsync(editor);
         SceneInputItemView inputRow = await host.RowOfAsync(input);
-        ToggleButton expand = inputRow.GetVisualDescendants().OfType<BrushEditor>().Single().FindControl<ToggleButton>("expandToggle")!;
+        ToggleButton expand = inputRow
+            .GetVisualDescendants()
+            .OfType<BrushEditor>()
+            .Single()
+            .FindControl<ToggleButton>("expandToggle")!;
         await RevealHostTests.UntilSettled(host.View);
         HeadlessTestHelpers.Click(expand);
         await RevealHostTests.UntilSettled(host.View);
@@ -269,32 +308,42 @@ public sealed class GraphEditorSceneInputTests
         Assert.Multiple(() =>
         {
             Assert.That(tab.Input.Value, Is.SameAs(input));
-            Assert.That(tab.SelectedAnimation.Value?.Animation, Is.SameAs(brush.Color.GetKeyFrameAnimation()).And.Not.Null);
+            Assert.That(
+                tab.SelectedAnimation.Value?.Animation,
+                Is.SameAs(brush.Color.GetKeyFrameAnimation()).And.Not.Null
+            );
         });
     }
 
     [AvaloniaTest]
     public async Task Separated_components_of_a_single_property_show_below_the_input_row()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-color", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-color",
+            duration: MediaTime.FromSeconds(8)
+        );
         var brush = new SolidColorBrush(Colors.White);
         var shape = new RectShape { Fill = { Value = brush } };
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         var animation = new KeyFrameAnimation<Color>();
-        animation.KeyFrames.Add(new KeyFrame<Color>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = Color.FromArgb(255, 10, 20, 30) },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<Color>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = Color.FromArgb(255, 40, 50, 60) },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<Color>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = Color.FromArgb(255, 10, 20, 30) },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<Color>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = Color.FromArgb(255, 40, 50, 60) },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         brush.Color.SetKeyFrameAnimation(animation);
         SceneInput input = SceneInputOperations.Create(scene, [brush.Color], MediaTime.Zero);
         input.Name.Value = "Fill Color";
@@ -302,8 +351,7 @@ public sealed class GraphEditorSceneInputTests
         editor.HistoryManager.Commit("test setup");
         var holder = (SolidColorBrush)input.Holder.Value!;
 
-        using var host = await GraphHost.AttachAsync(editor, scene, element,
-            model => model.Input.Value = input);
+        using var host = await GraphHost.AttachAsync(editor, scene, element, model => model.Input.Value = input);
         GraphEditorTreeItemViewModel row = host.Model.TreeItems.Single();
         Assert.Multiple(() =>
         {
@@ -327,22 +375,27 @@ public sealed class GraphEditorSceneInputTests
     [AvaloniaTest]
     public async Task Renaming_an_input_updates_the_header_and_row_and_removing_it_closes_the_tab()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-rename", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-rename",
+            duration: MediaTime.FromSeconds(8)
+        );
         var shape = new RectShape { Opacity = { Value = 60 } };
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         input.Name.Value = "Fade";
         SceneInputOperations.Link(input, [shape.Opacity]);
         var holder = (RectShape)input.Holder.Value!;
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 60 },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 60 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         holder.Opacity.SetKeyFrameAnimation(animation);
         editor.HistoryManager.Commit("test setup");
 
@@ -359,19 +412,25 @@ public sealed class GraphEditorSceneInputTests
             });
 
             input.Name.Value = "Renamed";
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return tab.Header.Value.Contains("Renamed", StringComparison.Ordinal)
-                    && tab.TreeItems.SingleOrDefault()?.Name.Value == "Renamed";
-            }, message: "The header and row did not show the new input name.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return tab.Header.Value.Contains("Renamed", StringComparison.Ordinal)
+                        && tab.TreeItems.SingleOrDefault()?.Name.Value == "Renamed";
+                },
+                message: "The header and row did not show the new input name."
+            );
 
             scene.Inputs.Remove(input);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Settle();
-                return editor.FindToolTab<GraphEditorTabViewModel>() is null;
-            }, message: "The graph editor tab did not close with its input.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Settle();
+                    return editor.FindToolTab<GraphEditorTabViewModel>() is null;
+                },
+                message: "The graph editor tab did not close with its input."
+            );
         }
         finally
         {
@@ -383,22 +442,27 @@ public sealed class GraphEditorSceneInputTests
     [AvaloniaTest]
     public async Task Writing_and_reading_the_tab_keeps_the_input_and_its_selection_and_a_gone_input_leaves_it_empty()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-json", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-json",
+            duration: MediaTime.FromSeconds(8)
+        );
         var shape = new RectShape { Opacity = { Value = 70 } };
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         input.Name.Value = "Fade";
         SceneInputOperations.Link(input, [shape.Opacity]);
         var holder = (RectShape)input.Holder.Value!;
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 70 },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 70 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         holder.Opacity.SetKeyFrameAnimation(animation);
         editor.HistoryManager.Commit("test setup");
 
@@ -451,8 +515,10 @@ public sealed class GraphEditorSceneInputTests
     {
         string projectFile;
         Guid inputId;
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync($"scene-input-graph-reopen-{Guid.NewGuid():N}", duration: MediaTime.FromSeconds(8));
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            $"scene-input-graph-reopen-{Guid.NewGuid():N}",
+            duration: MediaTime.FromSeconds(8)
+        );
         var shape = new RectShape { Opacity = { Value = 70 } };
         await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5));
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
@@ -460,12 +526,14 @@ public sealed class GraphEditorSceneInputTests
         SceneInputOperations.Link(input, [shape.Opacity]);
         var holder = (RectShape)input.Holder.Value!;
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 70 },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 70 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         holder.Opacity.SetKeyFrameAnimation(animation);
         editor.HistoryManager.Commit("test setup");
         inputId = input.Id.Value;
@@ -492,22 +560,27 @@ public sealed class GraphEditorSceneInputTests
     [AvaloniaTest]
     public async Task Showing_an_element_after_an_input_and_back_clears_the_other_and_an_input_tab_is_not_reused_for_an_element()
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-switch", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-switch",
+            duration: MediaTime.FromSeconds(8)
+        );
         var shape = new RectShape { Opacity = { Value = 60 } };
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         input.Name.Value = "Fade";
         SceneInputOperations.Link(input, [shape.Opacity]);
         var holder = (RectShape)input.Holder.Value!;
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 60 },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 60 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         holder.Opacity.SetKeyFrameAnimation(animation);
         editor.HistoryManager.Commit("test setup");
 
@@ -525,8 +598,11 @@ public sealed class GraphEditorSceneInputTests
                 Assert.That(tab.TreeItems[0].Name.Value, Is.EqualTo("Fade"));
                 Assert.That(GraphEditorTabViewModel.FindReusable(editor, element, animation), Is.Null);
                 Assert.That(GraphEditorTabViewModel.FindReusable(editor, input, animation), Is.SameAs(tab));
-                Assert.That(GraphEditorTabViewModel.FindReusable(editor, (Element?)null, null), Is.Null,
-                    "A tab showing an input is not idle.");
+                Assert.That(
+                    GraphEditorTabViewModel.FindReusable(editor, (Element?)null, null),
+                    Is.Null,
+                    "A tab showing an input is not idle."
+                );
             });
 
             tab.Element.Value = element;
@@ -555,8 +631,11 @@ public sealed class GraphEditorSceneInputTests
             Assert.Multiple(() =>
             {
                 Assert.That(tab.TreeItems, Is.Empty);
-                Assert.That(GraphEditorTabViewModel.FindReusable(editor, (Element?)null, null), Is.SameAs(tab),
-                    "A tab showing neither an element nor an input is idle.");
+                Assert.That(
+                    GraphEditorTabViewModel.FindReusable(editor, (Element?)null, null),
+                    Is.SameAs(tab),
+                    "A tab showing neither an element nor an input is idle."
+                );
             });
         }
         finally
@@ -570,11 +649,14 @@ public sealed class GraphEditorSceneInputTests
     [TestCase(true)]
     public async Task Capture_an_input_with_three_keyframes(bool light)
     {
-        (_, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-graph-capture", duration: MediaTime.FromSeconds(8));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "scene-input-graph-capture",
+            duration: MediaTime.FromSeconds(8)
+        );
         var shape = new RectShape { Opacity = { Value = 20 } };
-        Element element = (await TestShell.AddElementAsync(
-            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        Element element = (
+            await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))
+        ).Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         input.Name.Value = "Fade";
         SceneInputOperations.Link(input, [shape.Opacity]);
@@ -582,25 +664,36 @@ public sealed class GraphEditorSceneInputTests
         var animation = new KeyFrameAnimation<float>();
         for (int i = 0; i < 3; i++)
         {
-            animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(i * 2) },
-                Value = { Value = 20 + i * 30 },
-                Easing = { Value = new SplineEasing() },
-            });
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(i * 2) },
+                    Value = { Value = 20 + i * 30 },
+                    Easing = { Value = new SplineEasing() },
+                }
+            );
         }
         holder.Opacity.SetKeyFrameAnimation(animation);
         editor.HistoryManager.Commit("test setup");
 
-        using var host = await GraphHost.AttachAsync(editor, scene, element, model =>
-        {
-            model.Input.Value = input;
-            model.Select(animation);
-        }, light: light);
+        using var host = await GraphHost.AttachAsync(
+            editor,
+            scene,
+            element,
+            model =>
+            {
+                model.Input.Value = input;
+                model.Select(animation);
+            },
+            light: light
+        );
         HeadlessTestHelpers.Render(3);
         await RevealHostTests.UntilSettled(host.View);
         HeadlessCapture.SaveIfRequested(
-            host.Window, nameof(GraphEditorSceneInputTests), $"input-three-keyframes-{(light ? "light" : "dark")}");
+            host.Window,
+            nameof(GraphEditorSceneInputTests),
+            $"input-three-keyframes-{(light ? "light" : "dark")}"
+        );
 
         Assert.Multiple(() =>
         {
@@ -615,36 +708,40 @@ public sealed class GraphEditorSceneInputTests
     private static RectShape CreateSizeShape()
     {
         var width = new KeyFrameAnimation<float>();
-        width.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 100 },
-            Easing = { Value = new LinearEasing() },
-        });
-        width.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = 200 },
-            Easing = { Value = new LinearEasing() },
-        });
+        width.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        width.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = 200 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         var height = new KeyFrameAnimation<float>();
-        height.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 50 },
-            Easing = { Value = new LinearEasing() },
-        });
-        height.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = 150 },
-            Easing = { Value = new LinearEasing() },
-        });
-        var shape = new RectShape
-        {
-            Width = { Value = 100 },
-            Height = { Value = 50 },
-        };
+        height.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 50 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        height.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = 150 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 50 } };
         shape.Width.SetKeyFrameAnimation(width);
         shape.Height.SetKeyFrameAnimation(height);
         return shape;
@@ -659,7 +756,8 @@ public sealed class GraphEditorSceneInputTests
         HeadlessTestHelpers.Click(button);
         HeadlessTestHelpers.Render(2);
         var flyout = (FAMenuFlyout)button.ContextFlyout!;
-        FAMenuFlyoutItem item = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem item = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(candidate => candidate.Name == "editAnimationItem");
         Assert.Multiple(() =>
         {
@@ -677,14 +775,20 @@ public sealed class GraphEditorSceneInputTests
     private static async Task ClickTreeButtonAsync(GraphHost host, GraphEditorTreeItemViewModel item, string className)
     {
         Button? button = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            button = host.View.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(candidate => ReferenceEquals(candidate.DataContext, item)
-                    && candidate.Classes.Contains(className));
-            return button is not null;
-        }, message: $"The {className} button of {item.Name.Value} did not appear.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                button = host
+                    .View.GetVisualDescendants()
+                    .OfType<Button>()
+                    .FirstOrDefault(candidate =>
+                        ReferenceEquals(candidate.DataContext, item) && candidate.Classes.Contains(className)
+                    );
+                return button is not null;
+            },
+            message: $"The {className} button of {item.Name.Value} did not appear."
+        );
         button!.BringIntoView();
         HeadlessTestHelpers.Render(3);
         await RevealHostTests.UntilSettled(host.View);
@@ -783,16 +887,22 @@ public sealed class GraphEditorSceneInputTests
         public async Task<SceneInputItemView> RowOfAsync(SceneInput input)
         {
             SceneInputItemView? row = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                row = View.GetVisualDescendants().OfType<SceneInputItemView>()
-                    .FirstOrDefault(view => view.DataContext is SceneInputItemViewModel item
-                        && ReferenceEquals(item.Input, input)
-                        && view.IsEffectivelyVisible
-                        && view.Bounds.Width > 0);
-                return row is not null;
-            }, message: $"The row of {input.Name.Value} did not appear.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    row = View.GetVisualDescendants()
+                        .OfType<SceneInputItemView>()
+                        .FirstOrDefault(view =>
+                            view.DataContext is SceneInputItemViewModel item
+                            && ReferenceEquals(item.Input, input)
+                            && view.IsEffectivelyVisible
+                            && view.Bounds.Width > 0
+                        );
+                    return row is not null;
+                },
+                message: $"The row of {input.Name.Value} did not appear."
+            );
             row!.BringIntoView();
             HeadlessTestHelpers.Render(3);
             return row!;
@@ -810,8 +920,13 @@ public sealed class GraphEditorSceneInputTests
     private sealed class GraphHost : IDisposable
     {
         private GraphHost(
-            EditViewModel editor, Scene scene, Element element,
-            GraphEditorTabViewModel model, GraphEditorTabView view, Window window)
+            EditViewModel editor,
+            Scene scene,
+            Element element,
+            GraphEditorTabViewModel model,
+            GraphEditorTabView view,
+            Window window
+        )
         {
             Editor = editor;
             Scene = scene;
@@ -829,8 +944,14 @@ public sealed class GraphEditorSceneInputTests
         public Window Window { get; }
 
         public static async Task<GraphHost> AttachAsync(
-            EditViewModel editor, Scene scene, Element element, Action<GraphEditorTabViewModel> configure,
-            bool light = false, int width = 960, int height = 640)
+            EditViewModel editor,
+            Scene scene,
+            Element element,
+            Action<GraphEditorTabViewModel> configure,
+            bool light = false,
+            int width = 960,
+            int height = 640
+        )
         {
             var model = new GraphEditorTabViewModel(editor);
             configure(model);

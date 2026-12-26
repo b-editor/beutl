@@ -52,11 +52,7 @@ public sealed unsafe class VulkanTimelineSubmissionTests
             SemaphoreType = SemaphoreType.Timeline,
             InitialValue = 0,
         };
-        var createInfo = new SemaphoreCreateInfo
-        {
-            SType = StructureType.SemaphoreCreateInfo,
-            PNext = &typeInfo,
-        };
+        var createInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo, PNext = &typeInfo };
 
         Semaphore timeline;
         Result result = context.Vk.CreateSemaphore(context.Device, &createInfo, null, &timeline);

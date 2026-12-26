@@ -26,6 +26,9 @@ internal sealed class CodecPickerViewModel(IEnumerable<CodecRecord> codecs, stri
             codec.Name,
             new CodecSearchKey(codec.Name, codec.LongName),
             // The default codec has one name, which it shows already.
-            codec.Name == codec.LongName ? null : codec.Name);
+            codec.Name == codec.LongName
+                ? null
+                : codec.Name
+        );
     }
 }

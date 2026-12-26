@@ -110,13 +110,12 @@ public partial class PlayerViewModel
         Viewport3DRotateSnapStep = SettingBinding.Bind(editorConfig.Viewport3DRotateSnapStep, _disposables);
         Viewport3DScaleSnapStep = SettingBinding.Bind(editorConfig.Viewport3DScaleSnapStep, _disposables);
 
-        SelectedGizmoSpace.Subscribe(space =>
+        SelectedGizmoSpace
+            .Subscribe(space =>
             {
                 ResetGizmoHudSession();
                 IsLocalGizmoSpace.Value = space == GizmoSpace.Local;
-                GizmoSpaceLabel.Value = space == GizmoSpace.Local
-                    ? Strings.Gizmo_SpaceLocal
-                    : Strings.Gizmo_SpaceWorld;
+                GizmoSpaceLabel.Value = space == GizmoSpace.Local ? Strings.Gizmo_SpaceLocal : Strings.Gizmo_SpaceWorld;
                 if (IsCameraMode.Value)
                 {
                     UpdateAllGizmoSpaces(space);
@@ -125,15 +124,18 @@ public partial class PlayerViewModel
             })
             .DisposeWith(_disposables);
 
-        IsCameraMode.CombineLatest(HasSelected3DObject, static (camera, hasSel) => camera && hasSel)
+        IsCameraMode
+            .CombineLatest(HasSelected3DObject, static (camera, hasSel) => camera && hasSel)
             .Subscribe(show => ShowGizmoTransformHud.Value = show)
             .DisposeWith(_disposables);
 
-        IsCameraMode.CombineLatest(IsOrthographicPreview, static (camera, ortho) => camera && ortho)
+        IsCameraMode
+            .CombineLatest(IsOrthographicPreview, static (camera, ortho) => camera && ortho)
             .Subscribe(show => ShowViewport3DProjectionBadge.Value = show)
             .DisposeWith(_disposables);
 
-        SelectedGizmoMode.Subscribe(_ =>
+        SelectedGizmoMode
+            .Subscribe(_ =>
             {
                 ResetGizmoHudSession();
                 if (IsCameraMode.Value)
@@ -143,7 +145,8 @@ public partial class PlayerViewModel
             })
             .DisposeWith(_disposables);
 
-        CurrentFrame.Subscribe(_ =>
+        CurrentFrame
+            .Subscribe(_ =>
             {
                 ResetGizmoHudSession();
                 if (IsCameraMode.Value && (_selected3DObjects.Count > 0 || _selected3DLight is not null))
@@ -164,9 +167,7 @@ public partial class PlayerViewModel
 
     public void ToggleGizmoSpace()
     {
-        SelectedGizmoSpace.Value = SelectedGizmoSpace.Value == GizmoSpace.World
-            ? GizmoSpace.Local
-            : GizmoSpace.World;
+        SelectedGizmoSpace.Value = SelectedGizmoSpace.Value == GizmoSpace.World ? GizmoSpace.Local : GizmoSpace.World;
     }
 
     public void ToggleViewport3DSnap()
@@ -174,11 +175,11 @@ public partial class PlayerViewModel
         IsViewport3DSnapEnabled.Value = !IsViewport3DSnapEnabled.Value;
     }
 
-    internal static Camera3D? GetActiveCamera3D(Scene3D? scene)
-        => scene?.PreviewCameraOverride.Value ?? scene?.Camera.Value;
+    internal static Camera3D? GetActiveCamera3D(Scene3D? scene) =>
+        scene?.PreviewCameraOverride.Value ?? scene?.Camera.Value;
 
-    internal static bool IsPreviewCameraOverrideActive(Scene3D? scene)
-        => scene?.PreviewCameraOverride.Value is not null;
+    internal static bool IsPreviewCameraOverrideActive(Scene3D? scene) =>
+        scene?.PreviewCameraOverride.Value is not null;
 
     internal void SetActive3DScene(Scene3D? scene)
     {
@@ -227,18 +228,20 @@ public partial class PlayerViewModel
                 _selected3DObjects.Add(obj);
         }
 
-        _primarySelected3DObject = primary is not null && _selected3DObjects.Contains(primary)
-            ? primary
-            : _selected3DObjects.Count > 0 ? _selected3DObjects[^1] : null;
+        _primarySelected3DObject =
+            primary is not null && _selected3DObjects.Contains(primary) ? primary
+            : _selected3DObjects.Count > 0 ? _selected3DObjects[^1]
+            : null;
 
         if (scene is not null)
         {
             if (_selected3DObjects.Count > 0 && _primarySelected3DObject is not null)
             {
                 SetPreviewState(scene.GizmoTarget, _primarySelected3DObject.Id.Value);
-                SetPreviewState(scene.GizmoTargets, _selected3DObjects.Count > 1
-                    ? _selected3DObjects.Select(static o => o.Id.Value).ToArray()
-                    : null);
+                SetPreviewState(
+                    scene.GizmoTargets,
+                    _selected3DObjects.Count > 1 ? _selected3DObjects.Select(static o => o.Id.Value).ToArray() : null
+                );
                 SetPreviewState(scene.GizmoMode, SelectedGizmoMode.Value);
                 SetPreviewState(scene.GizmoSpace, SelectedGizmoSpace.Value);
             }
@@ -315,8 +318,7 @@ public partial class PlayerViewModel
             Set3DSelection(_active3DScene, remaining, _primarySelected3DObject);
     }
 
-    private static bool IsInProject(IHierarchical item)
-        => item.FindHierarchicalParent<Scene>() is not null;
+    private static bool IsInProject(IHierarchical item) => item.FindHierarchicalParent<Scene>() is not null;
 
     private void UpdateSelectionState()
     {
@@ -368,16 +370,17 @@ public partial class PlayerViewModel
         }
     }
 
-    private static string GetPresetLabel(Viewport3DViewPreset preset) => preset switch
-    {
-        Viewport3DViewPreset.Front => Strings.Viewport3D_ViewFront,
-        Viewport3DViewPreset.Back => Strings.Viewport3D_ViewBack,
-        Viewport3DViewPreset.Right => Strings.Viewport3D_ViewRight,
-        Viewport3DViewPreset.Left => Strings.Viewport3D_ViewLeft,
-        Viewport3DViewPreset.Top => Strings.Viewport3D_ViewTop,
-        Viewport3DViewPreset.Bottom => Strings.Viewport3D_ViewBottom,
-        _ => Strings.Viewport3D_Orthographic,
-    };
+    private static string GetPresetLabel(Viewport3DViewPreset preset) =>
+        preset switch
+        {
+            Viewport3DViewPreset.Front => Strings.Viewport3D_ViewFront,
+            Viewport3DViewPreset.Back => Strings.Viewport3D_ViewBack,
+            Viewport3DViewPreset.Right => Strings.Viewport3D_ViewRight,
+            Viewport3DViewPreset.Left => Strings.Viewport3D_ViewLeft,
+            Viewport3DViewPreset.Top => Strings.Viewport3D_ViewTop,
+            Viewport3DViewPreset.Bottom => Strings.Viewport3D_ViewBottom,
+            _ => Strings.Viewport3D_Orthographic,
+        };
 
     internal void RefreshGizmoHud(Vector3? overrideValues = null)
     {
@@ -482,7 +485,14 @@ public partial class PlayerViewModel
     {
         if (_active3DScene is not null)
         {
-            if (TryGetRenderSelectionContext(_active3DScene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
+            if (
+                TryGetRenderSelectionContext(
+                    _active3DScene,
+                    _selected3DObjects,
+                    context,
+                    out RenderSelectionSnapshot snapshot
+                )
+            )
             {
                 return snapshot.Pivot;
             }
@@ -515,19 +525,23 @@ public partial class PlayerViewModel
         var input = new Vector3(x, y, z);
         if (_selected3DLight is { } light)
         {
-            if (refusesEdit?.Invoke(scene) == true
+            if (
+                refusesEdit?.Invoke(scene) == true
                 || refusesEdit?.Invoke(light) == true
                 || !IsScene3DEditable(scene)
-                || !IsEditable(light))
+                || !IsEditable(light)
+            )
             {
                 return false;
             }
 
-            if (_gizmoHudSession is null
+            if (
+                _gizmoHudSession is null
                 || !ReferenceEquals(_gizmoHudSession.Scene, scene)
                 || _gizmoHudSession.Mode != mode
                 || _gizmoHudSession.Space != space
-                || !_gizmoHudSession.IsSingleObject)
+                || !_gizmoHudSession.IsSingleObject
+            )
             {
                 _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, null, [], IsSingleObject: true);
                 _gizmoHudSessionMutated = false;
@@ -542,8 +556,10 @@ public partial class PlayerViewModel
             };
             if (property is null)
                 return false;
-            if (PropertyLinks.FindEdited(property) is not IProperty<Vector3> editedProperty
-                || RefusesFollowedEdit(editedProperty, refusesEdit))
+            if (
+                PropertyLinks.FindEdited(property) is not IProperty<Vector3> editedProperty
+                || RefusesFollowedEdit(editedProperty, refusesEdit)
+            )
             {
                 return false;
             }
@@ -576,11 +592,13 @@ public partial class PlayerViewModel
         if (_selected3DObjects.Count == 1)
         {
             Object3D obj = _selected3DObjects[0];
-            if (_gizmoHudSession is null
+            if (
+                _gizmoHudSession is null
                 || !ReferenceEquals(_gizmoHudSession.Scene, scene)
                 || _gizmoHudSession.Mode != mode
                 || _gizmoHudSession.Space != space
-                || !_gizmoHudSession.IsSingleObject)
+                || !_gizmoHudSession.IsSingleObject
+            )
             {
                 _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, null, [], IsSingleObject: true);
                 _gizmoHudSessionMutated = false;
@@ -592,8 +610,10 @@ public partial class PlayerViewModel
                 GizmoMode.Scale => obj.Scale,
                 _ => obj.Position,
             };
-            if (PropertyLinks.FindEdited(prop) is not IProperty<Vector3> editedProp
-                || RefusesFollowedEdit(editedProp, refusesEdit))
+            if (
+                PropertyLinks.FindEdited(prop) is not IProperty<Vector3> editedProp
+                || RefusesFollowedEdit(editedProp, refusesEdit)
+            )
             {
                 return false;
             }
@@ -603,7 +623,8 @@ public partial class PlayerViewModel
                 input = new Vector3(
                     MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.X),
                     MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Y),
-                    MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Z));
+                    MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Z)
+                );
             }
 
             Vector3 current = prop.Evaluate(context);
@@ -618,12 +639,14 @@ public partial class PlayerViewModel
         }
 
         // Multi-select batch transform around shared pivot, evaluated cumulatively from the session start snapshot.
-        if (_gizmoHudSession is null
+        if (
+            _gizmoHudSession is null
             || !ReferenceEquals(_gizmoHudSession.Scene, scene)
             || _gizmoHudSession.Mode != mode
             || _gizmoHudSession.Space != space
             || _gizmoHudSession.IsSingleObject
-            || _gizmoHudSession.MultiSnapshot is null)
+            || _gizmoHudSession.MultiSnapshot is null
+        )
         {
             if (!TryGetRenderSelectionContext(scene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
             {
@@ -633,14 +656,22 @@ public partial class PlayerViewModel
             if (snapshot.Items.Count == 0)
                 return false;
 
-            var starts = new List<(SelectionTransformItem Item, Vector3 StartPos, Vector3 StartRot, Vector3 StartScale)>(snapshot.Items.Count);
+            var starts = new List<(
+                SelectionTransformItem Item,
+                Vector3 StartPos,
+                Vector3 StartRot,
+                Vector3 StartScale
+            )>(snapshot.Items.Count);
             foreach (SelectionTransformItem item in snapshot.Items)
             {
-                starts.Add((
-                    item,
-                    item.Object.Position.Evaluate(context),
-                    item.Object.Rotation.Evaluate(context),
-                    item.Object.Scale.Evaluate(context)));
+                starts.Add(
+                    (
+                        item,
+                        item.Object.Position.Evaluate(context),
+                        item.Object.Rotation.Evaluate(context),
+                        item.Object.Scale.Evaluate(context)
+                    )
+                );
             }
 
             _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, snapshot, starts, IsSingleObject: false);
@@ -665,12 +696,15 @@ public partial class PlayerViewModel
         else if (mode == GizmoMode.Rotate)
         {
             Quaternion deltaLocal = Viewport3DTransformMath.EulerDegreesToQuaternion(input);
-            Quaternion worldDelta = space == GizmoSpace.Local
-                ? Quaternion.Normalize(
-                    Quaternion.Concatenate(
-                        Quaternion.Concatenate(Quaternion.Inverse(sessionSnapshot.GizmoOrientation), deltaLocal),
-                        sessionSnapshot.GizmoOrientation))
-                : deltaLocal;
+            Quaternion worldDelta =
+                space == GizmoSpace.Local
+                    ? Quaternion.Normalize(
+                        Quaternion.Concatenate(
+                            Quaternion.Concatenate(Quaternion.Inverse(sessionSnapshot.GizmoOrientation), deltaLocal),
+                            sessionSnapshot.GizmoOrientation
+                        )
+                    )
+                    : deltaLocal;
 
             foreach ((SelectionTransformItem item, Vector3 startPos, Vector3 startRot, _) in _gizmoHudSession.Targets)
             {
@@ -683,7 +717,8 @@ public partial class PlayerViewModel
                     item.InvParentWorldMatrix,
                     item.InvParentWorldRotation,
                     sessionSnapshot.Pivot,
-                    worldDelta);
+                    worldDelta
+                );
 
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
                 Vector3 posDelta = desiredPos - currentPos;
@@ -700,7 +735,8 @@ public partial class PlayerViewModel
             Vector3 multiplier = new(
                 MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.X),
                 MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Y),
-                MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Z));
+                MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Z)
+            );
 
             foreach ((SelectionTransformItem item, Vector3 startPos, _, Vector3 startScale) in _gizmoHudSession.Targets)
             {
@@ -712,7 +748,8 @@ public partial class PlayerViewModel
                     sessionSnapshot.Pivot,
                     sessionSnapshot.GizmoOrientation,
                     multiplier,
-                    scalePivotOffset: true);
+                    scalePivotOffset: true
+                );
 
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
                 Vector3 posDelta = desiredPos - currentPos;
@@ -746,8 +783,8 @@ public partial class PlayerViewModel
         return committed;
     }
 
-    public bool ApplyGizmoHudValues(float x, float y, float z, Func<IHierarchical, bool>? refusesEdit = null)
-        => ConfirmGizmoHudValues(x, y, z, refusesEdit);
+    public bool ApplyGizmoHudValues(float x, float y, float z, Func<IHierarchical, bool>? refusesEdit = null) =>
+        ConfirmGizmoHudValues(x, y, z, refusesEdit);
 
     public bool FrameSelected3D(Func<Scene3D, bool>? refusesEdit = null)
     {
@@ -771,9 +808,7 @@ public partial class PlayerViewModel
         BoundingBox bounds;
         if (!TryComputeSelectionWorldBounds(scene, context, out bounds))
         {
-            Vector3 fallbackCenter = _selected3DObjects.Count > 0
-                ? ComputeCurrentPivotFallback(context)
-                : Vector3.Zero;
+            Vector3 fallbackCenter = _selected3DObjects.Count > 0 ? ComputeCurrentPivotFallback(context) : Vector3.Zero;
             bounds = new BoundingBox(fallbackCenter - new Vector3(100f), fallbackCenter + new Vector3(100f));
         }
 
@@ -795,7 +830,8 @@ public partial class PlayerViewModel
                 fov,
                 aspect,
                 near,
-                far);
+                far
+            );
 
             if (isOverride)
             {
@@ -816,13 +852,15 @@ public partial class PlayerViewModel
             float near = ortho.NearPlane.Evaluate(context);
             float far = ortho.FarPlane.Evaluate(context);
             float currentWidth = ortho.Width.Evaluate(context);
-            (Vector3 newPos, Vector3 newTarget, float newWidth) = Viewport3DTransformMath.ComputeFramedOrthographicCamera(
-                bounds,
-                forward,
-                currentUp,
-                aspect,
-                near,
-                farPlane: far);
+            (Vector3 newPos, Vector3 newTarget, float newWidth) =
+                Viewport3DTransformMath.ComputeFramedOrthographicCamera(
+                    bounds,
+                    forward,
+                    currentUp,
+                    aspect,
+                    near,
+                    farPlane: far
+                );
 
             float radius = Vector3.Distance(bounds.Min, bounds.Max) * 0.5f;
             if (!float.IsFinite(radius) || radius < 1e-3f)
@@ -892,7 +930,8 @@ public partial class PlayerViewModel
                 target,
                 perspective.FieldOfView.Evaluate(context),
                 aspect,
-                renderWidth),
+                renderWidth
+            ),
             OrthographicCamera ortho => ortho.Width.Evaluate(context),
             _ => renderWidth,
         };
@@ -950,12 +989,16 @@ public partial class PlayerViewModel
                 forward,
                 up,
                 aspect,
-                near);
+                near
+            );
         }
         else
         {
             newTarget = baseCamera.Target.Evaluate(context);
-            float dist = MathF.Max(Vector3.Distance(baseCamera.Position.Evaluate(context), newTarget), Camera3D.DefaultDistance);
+            float dist = MathF.Max(
+                Vector3.Distance(baseCamera.Position.Evaluate(context), newTarget),
+                Camera3D.DefaultDistance
+            );
             newPos = newTarget - forward * dist;
             newWidth = baseCamera switch
             {
@@ -965,12 +1008,14 @@ public partial class PlayerViewModel
                     newTarget,
                     perspective.FieldOfView.Evaluate(context),
                     aspect,
-                    renderWidth),
+                    renderWidth
+                ),
                 _ => renderWidth,
             };
         }
 
-        OrthographicCamera previewOrtho = scene.PreviewCameraOverride.Value as OrthographicCamera ?? new OrthographicCamera();
+        OrthographicCamera previewOrtho =
+            scene.PreviewCameraOverride.Value as OrthographicCamera ?? new OrthographicCamera();
         previewOrtho.Position.Value = newPos;
         previewOrtho.Target.Value = newTarget;
         previewOrtho.Up.Value = up;
@@ -1005,7 +1050,11 @@ public partial class PlayerViewModel
         MediaTime now = CurrentFrame.Value;
         foreach (Element element in Scene.Children)
         {
-            if (!element.IsEnabled.Value || now < element.Start.Value || now >= element.Start.Value + element.Length.Value)
+            if (
+                !element.IsEnabled.Value
+                || now < element.Start.Value
+                || now >= element.Start.Value + element.Length.Value
+            )
                 continue;
 
             Scene3D? candidate = element.Objects.OfType<Scene3D>().FirstOrDefault(static s => s.IsEnabled.Value);
@@ -1013,10 +1062,7 @@ public partial class PlayerViewModel
                 return candidate;
         }
 
-        return Scene.Children
-            .SelectMany(static e => e.Objects)
-            .OfType<Scene3D>()
-            .FirstOrDefault();
+        return Scene.Children.SelectMany(static e => e.Objects).OfType<Scene3D>().FirstOrDefault();
     }
 
     private bool SceneContains(Scene3D target)
@@ -1044,23 +1090,26 @@ public partial class PlayerViewModel
         return element is null || ElementEditability.IsEditable(element);
     }
 
-    private static LightMarkerShape? GetLightShape(Light3D light) => light switch
-    {
-        PointLight3D => LightMarkerShape.Point,
-        SpotLight3D => LightMarkerShape.Spot,
-        DirectionalLight3D => LightMarkerShape.Directional,
-        _ => null,
-    };
+    private static LightMarkerShape? GetLightShape(Light3D light) =>
+        light switch
+        {
+            PointLight3D => LightMarkerShape.Point,
+            SpotLight3D => LightMarkerShape.Spot,
+            DirectionalLight3D => LightMarkerShape.Directional,
+            _ => null,
+        };
 
     private void UpdateAllGizmoSpaces(GizmoSpace space)
     {
         if (Scene == null)
             return;
 
-        foreach (Scene3D scene3D in Scene.Children
-                     .SelectMany(static e => e.Objects)
-                     .OfType<Scene3D>()
-                     .Where(static s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
+        foreach (
+            Scene3D scene3D in Scene
+                .Children.SelectMany(static e => e.Objects)
+                .OfType<Scene3D>()
+                .Where(static s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue)
+        )
         {
             SetPreviewState(scene3D.GizmoSpace, space);
         }
@@ -1091,7 +1140,8 @@ public partial class PlayerViewModel
         Vector3 delta,
         Vector3 currentValue,
         HashSet<IProperty> written,
-        Func<IHierarchical, bool>? refusesEdit)
+        Func<IHierarchical, bool>? refusesEdit
+    )
     {
         if (PropertyLinks.FindEdited(property) is not IProperty<Vector3> edited)
             return false;
@@ -1109,7 +1159,10 @@ public partial class PlayerViewModel
     // For what the history does not drop frames for: an element that follows through a link, or an uncommitted write.
     internal void InvalidateElementFrames(IProperty property)
     {
-        if ((property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true) is { } element)
+        if (
+            (property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true) is
+            { } element
+        )
             ((IFrameCacheInvalidator)EditViewModel).Invalidate(element.Range);
     }
 
@@ -1163,8 +1216,10 @@ public partial class PlayerViewModel
             (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
             if (prev is KeyFrame<Vector3> prevKf || next is KeyFrame<Vector3> nextKf)
             {
-                if (prev is KeyFrame<Vector3> p) p.Value.Value += delta;
-                if (next is KeyFrame<Vector3> n) n.Value.Value += delta;
+                if (prev is KeyFrame<Vector3> p)
+                    p.Value.Value += delta;
+                if (next is KeyFrame<Vector3> n)
+                    n.Value.Value += delta;
                 return;
             }
         }
@@ -1205,8 +1260,10 @@ public partial class PlayerViewModel
             (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
             if (prev is KeyFrame<float> || next is KeyFrame<float>)
             {
-                if (prev is KeyFrame<float> p) p.Value.Value += delta;
-                if (next is KeyFrame<float> n) n.Value.Value += delta;
+                if (prev is KeyFrame<float> p)
+                    p.Value.Value += delta;
+                if (next is KeyFrame<float> n)
+                    n.Value.Value += delta;
                 return;
             }
         }
@@ -1219,12 +1276,14 @@ public partial class PlayerViewModel
         Vector3 WorldPosition,
         Quaternion WorldOrientation,
         Matrix4x4 InvParentWorldMatrix,
-        Quaternion InvParentWorldRotation);
+        Quaternion InvParentWorldRotation
+    );
 
     private sealed record RenderSelectionSnapshot(
         Vector3 Pivot,
         Quaternion GizmoOrientation,
-        List<SelectionTransformItem> Items);
+        List<SelectionTransformItem> Items
+    );
 
     private sealed record GizmoHudEditSession(
         Scene3D Scene,
@@ -1232,7 +1291,8 @@ public partial class PlayerViewModel
         GizmoSpace Space,
         RenderSelectionSnapshot? MultiSnapshot,
         List<(SelectionTransformItem Item, Vector3 StartPos, Vector3 StartRot, Vector3 StartScale)> Targets,
-        bool IsSingleObject);
+        bool IsSingleObject
+    );
 
     private RenderSelectionSnapshot BuildFallbackSelectionSnapshot(Scene3D scene, CompositionContext context)
     {
@@ -1255,7 +1315,8 @@ public partial class PlayerViewModel
                     * Matrix4x4.CreateFromYawPitchRoll(
                         MathUtilities.Deg2Rad(localRotDeg.Y),
                         MathUtilities.Deg2Rad(localRotDeg.X),
-                        MathUtilities.Deg2Rad(localRotDeg.Z))
+                        MathUtilities.Deg2Rad(localRotDeg.Z)
+                    )
                     * Matrix4x4.CreateTranslation(localPos);
                 Matrix4x4 worldMat = localMat * parentWorld;
                 Quaternion parentRot = Renderer3D.GetRotation(parentWorld);
@@ -1300,10 +1361,14 @@ public partial class PlayerViewModel
         Scene3D scene,
         IReadOnlyList<Object3D> selectedObjects,
         CompositionContext context,
-        out RenderSelectionSnapshot snapshot)
+        out RenderSelectionSnapshot snapshot
+    )
     {
         snapshot = default!;
-        var livePositions = new Dictionary<Object3D, Vector3>(selectedObjects.Count, ReferenceEqualityComparer.Instance);
+        var livePositions = new Dictionary<Object3D, Vector3>(
+            selectedObjects.Count,
+            ReferenceEqualityComparer.Instance
+        );
         foreach (Object3D obj in selectedObjects)
         {
             livePositions[obj] = obj.Position.Evaluate(context);
@@ -1311,62 +1376,69 @@ public partial class PlayerViewModel
 
         try
         {
-            RenderSelectionSnapshot? result = RenderThread.Dispatcher.Invoke(() =>
-            {
-                Scene3D.Resource? sceneResource = FindScene3DResourceOnRenderThread(scene);
-                if (sceneResource is null)
-                    return null;
-
-                var matched = new List<Object3D.Resource>(selectedObjects.Count);
-                foreach (Object3D obj in selectedObjects)
+            RenderSelectionSnapshot? result = RenderThread.Dispatcher.Invoke(
+                () =>
                 {
-                    if (FindObjectResourceById(sceneResource.Objects, obj.Id.Value) is { } res)
-                        matched.Add(res);
-                }
+                    Scene3D.Resource? sceneResource = FindScene3DResourceOnRenderThread(scene);
+                    if (sceneResource is null)
+                        return null;
 
-                if (matched.Count == 0)
-                    return null;
-
-                List<Object3D.Resource> topmost = Renderer3D.FilterTopmostSelected(sceneResource.Objects, matched);
-                if (topmost.Count == 0)
-                    topmost = matched;
-
-                Object3D.Resource primaryRes = topmost.Count == 1
-                    ? topmost[0]
-                    : (_primarySelected3DObject is not null
-                        ? FindObjectResourceById(sceneResource.Objects, _primarySelected3DObject.Id.Value)
-                        : null) ?? topmost[^1];
-                Quaternion gizmoOrientation = Renderer3D.GetWorldOrientation(sceneResource.Objects, primaryRes);
-
-                var items = new List<SelectionTransformItem>(topmost.Count);
-                Vector3 pivotSum = Vector3.Zero;
-                foreach (Object3D.Resource res in topmost)
-                {
-                    if (res.GetOriginal() is not Object3D original)
-                        continue;
-
-                    Vector3 worldPos = Renderer3D.GetWorldPosition(sceneResource.Objects, res);
-                    Quaternion worldRot = Renderer3D.GetWorldOrientation(sceneResource.Objects, res);
-                    Matrix4x4 parentMat = Renderer3D.GetParentWorldMatrix(sceneResource.Objects, res);
-                    if (livePositions.TryGetValue(original, out Vector3 livePos))
+                    var matched = new List<Object3D.Resource>(selectedObjects.Count);
+                    foreach (Object3D obj in selectedObjects)
                     {
-                        worldPos += Vector3.TransformNormal(livePos - res.Position, parentMat);
+                        if (FindObjectResourceById(sceneResource.Objects, obj.Id.Value) is { } res)
+                            matched.Add(res);
                     }
 
-                    if (!Matrix4x4.Invert(parentMat, out Matrix4x4 invParentMat))
-                        invParentMat = Matrix4x4.Identity;
-                    Quaternion parentRot = Renderer3D.GetRotation(parentMat);
-                    Quaternion invParentRot = Quaternion.Inverse(parentRot);
-                    items.Add(new SelectionTransformItem(original, worldPos, worldRot, invParentMat, invParentRot));
-                    pivotSum += worldPos;
-                }
+                    if (matched.Count == 0)
+                        return null;
 
-                Vector3 pivot = items.Count > 0
-                    ? pivotSum / items.Count
-                    : Renderer3D.ComputeSelectionPivot(sceneResource.Objects, topmost);
+                    List<Object3D.Resource> topmost = Renderer3D.FilterTopmostSelected(sceneResource.Objects, matched);
+                    if (topmost.Count == 0)
+                        topmost = matched;
 
-                return new RenderSelectionSnapshot(pivot, gizmoOrientation, items);
-            }, PlayerView.RenderThreadWait);
+                    Object3D.Resource primaryRes =
+                        topmost.Count == 1
+                            ? topmost[0]
+                            : (
+                                _primarySelected3DObject is not null
+                                    ? FindObjectResourceById(sceneResource.Objects, _primarySelected3DObject.Id.Value)
+                                    : null
+                            ) ?? topmost[^1];
+                    Quaternion gizmoOrientation = Renderer3D.GetWorldOrientation(sceneResource.Objects, primaryRes);
+
+                    var items = new List<SelectionTransformItem>(topmost.Count);
+                    Vector3 pivotSum = Vector3.Zero;
+                    foreach (Object3D.Resource res in topmost)
+                    {
+                        if (res.GetOriginal() is not Object3D original)
+                            continue;
+
+                        Vector3 worldPos = Renderer3D.GetWorldPosition(sceneResource.Objects, res);
+                        Quaternion worldRot = Renderer3D.GetWorldOrientation(sceneResource.Objects, res);
+                        Matrix4x4 parentMat = Renderer3D.GetParentWorldMatrix(sceneResource.Objects, res);
+                        if (livePositions.TryGetValue(original, out Vector3 livePos))
+                        {
+                            worldPos += Vector3.TransformNormal(livePos - res.Position, parentMat);
+                        }
+
+                        if (!Matrix4x4.Invert(parentMat, out Matrix4x4 invParentMat))
+                            invParentMat = Matrix4x4.Identity;
+                        Quaternion parentRot = Renderer3D.GetRotation(parentMat);
+                        Quaternion invParentRot = Quaternion.Inverse(parentRot);
+                        items.Add(new SelectionTransformItem(original, worldPos, worldRot, invParentMat, invParentRot));
+                        pivotSum += worldPos;
+                    }
+
+                    Vector3 pivot =
+                        items.Count > 0
+                            ? pivotSum / items.Count
+                            : Renderer3D.ComputeSelectionPivot(sceneResource.Objects, topmost);
+
+                    return new RenderSelectionSnapshot(pivot, gizmoOrientation, items);
+                },
+                PlayerView.RenderThreadWait
+            );
 
             if (result is not null)
             {
@@ -1374,17 +1446,12 @@ public partial class PlayerViewModel
                 return true;
             }
         }
-        catch (TimeoutException)
-        {
-        }
+        catch (TimeoutException) { }
 
         return false;
     }
 
-    private bool TryComputeSelectionWorldBounds(
-        Scene3D scene,
-        CompositionContext context,
-        out BoundingBox bounds)
+    private bool TryComputeSelectionWorldBounds(Scene3D scene, CompositionContext context, out BoundingBox bounds)
     {
         Vector3? lightPosition = _selected3DLight switch
         {
@@ -1405,32 +1472,36 @@ public partial class PlayerViewModel
     private bool TryComputeTargetWorldBounds(
         Scene3D scene,
         IReadOnlyList<Object3D> selectedObjects,
-        out BoundingBox bounds)
+        out BoundingBox bounds
+    )
     {
         bounds = default;
         try
         {
-            BoundingBox? computed = RenderThread.Dispatcher.Invoke(() =>
-            {
-                Scene3D.Resource? sceneResource = FindScene3DResourceOnRenderThread(scene);
-                if (sceneResource is null)
-                    return (BoundingBox?)null;
-
-                List<Object3D.Resource>? targetResources = null;
-                if (selectedObjects.Count > 0)
+            BoundingBox? computed = RenderThread.Dispatcher.Invoke(
+                () =>
                 {
-                    targetResources = new List<Object3D.Resource>(selectedObjects.Count);
-                    foreach (Object3D obj in selectedObjects)
-                    {
-                        if (FindObjectResourceById(sceneResource.Objects, obj.Id.Value) is { } res)
-                            targetResources.Add(res);
-                    }
-                }
+                    Scene3D.Resource? sceneResource = FindScene3DResourceOnRenderThread(scene);
+                    if (sceneResource is null)
+                        return (BoundingBox?)null;
 
-                return Renderer3D.TryComputeWorldBounds(sceneResource.Objects, targetResources, out BoundingBox box)
-                    ? box
-                    : (BoundingBox?)null;
-            }, PlayerView.RenderThreadWait);
+                    List<Object3D.Resource>? targetResources = null;
+                    if (selectedObjects.Count > 0)
+                    {
+                        targetResources = new List<Object3D.Resource>(selectedObjects.Count);
+                        foreach (Object3D obj in selectedObjects)
+                        {
+                            if (FindObjectResourceById(sceneResource.Objects, obj.Id.Value) is { } res)
+                                targetResources.Add(res);
+                        }
+                    }
+
+                    return Renderer3D.TryComputeWorldBounds(sceneResource.Objects, targetResources, out BoundingBox box)
+                        ? box
+                        : (BoundingBox?)null;
+                },
+                PlayerView.RenderThreadWait
+            );
 
             if (computed is { } result)
             {
@@ -1438,9 +1509,7 @@ public partial class PlayerViewModel
                 return true;
             }
         }
-        catch (TimeoutException)
-        {
-        }
+        catch (TimeoutException) { }
 
         return false;
     }

@@ -14,9 +14,8 @@ public interface IRenderer : IDisposable
     float OutputScale => 1f;
 
     /// <summary>Device surface size: <c>ceil(FrameSize * OutputScale)</c>.</summary>
-    PixelSize DeviceSize => new(
-        (int)Math.Ceiling(FrameSize.Width * OutputScale),
-        (int)Math.Ceiling(FrameSize.Height * OutputScale));
+    PixelSize DeviceSize =>
+        new((int)Math.Ceiling(FrameSize.Width * OutputScale), (int)Math.Ceiling(FrameSize.Height * OutputScale));
 
     MediaTime Time { get; }
 
@@ -43,18 +42,22 @@ public interface IRenderer : IDisposable
         {
             throw new ArgumentException(
                 $"Destination bitmap size ({destination.Width}x{destination.Height}) must match the snapshot size ({snapshot.Width}x{snapshot.Height}).",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         // CopyFrom only checks bytes-per-pixel, so a same-stride but different-format destination would
         // be raw-copied with the wrong gamma/alpha. Validate against the snapshot's own format.
-        if (destination.ColorType != snapshot.ColorType
+        if (
+            destination.ColorType != snapshot.ColorType
             || destination.AlphaType != snapshot.AlphaType
-            || !destination.ColorSpace.Equals(snapshot.ColorSpace))
+            || !destination.ColorSpace.Equals(snapshot.ColorSpace)
+        )
         {
             throw new ArgumentException(
                 $"Destination bitmap format ({destination.ColorType}/{destination.AlphaType}) must match the snapshot format ({snapshot.ColorType}/{snapshot.AlphaType}), including color space.",
-                nameof(destination));
+                nameof(destination)
+            );
         }
 
         destination.CopyFrom(snapshot, new PixelRect(0, 0, snapshot.Width, snapshot.Height));

@@ -21,20 +21,28 @@ namespace Beutl.Controls.PropertyEditors;
 public class NumberSliderEditor<TValue> : NumberEditor<TValue>
     where TValue : INumber<TValue>
 {
-    public static readonly StyledProperty<double> MinimumProperty =
-        AvaloniaProperty.Register<NumberSliderEditor<TValue>, double>(nameof(Minimum));
+    public static readonly StyledProperty<double> MinimumProperty = AvaloniaProperty.Register<
+        NumberSliderEditor<TValue>,
+        double
+    >(nameof(Minimum));
 
-    public static readonly StyledProperty<double> MaximumProperty =
-        AvaloniaProperty.Register<NumberSliderEditor<TValue>, double>(nameof(Maximum), 100);
+    public static readonly StyledProperty<double> MaximumProperty = AvaloniaProperty.Register<
+        NumberSliderEditor<TValue>,
+        double
+    >(nameof(Maximum), 100);
 
-    public static readonly StyledProperty<double> OriginProperty =
-        AvaloniaProperty.Register<NumberSliderEditor<TValue>, double>(nameof(Origin));
+    public static readonly StyledProperty<double> OriginProperty = AvaloniaProperty.Register<
+        NumberSliderEditor<TValue>,
+        double
+    >(nameof(Origin));
 
     private readonly CompositeDisposable _sliderHandlers = [];
+
     // The drag of a ValueSliderField, which is the box's own.
     private readonly NumberBoxDrag _boxDrag;
     private ValueSlider? _slider;
     private TValue _slideStart = TValue.Zero;
+
     // Where a drag of a ValueSlider beside the box has taken the value, and how the pointer sits on the thumb.
     private double _slideValue;
     private double _grabOffset;
@@ -52,7 +60,8 @@ public class NumberSliderEditor<TValue> : NumberEditor<TValue>
             clicked: _ => EditText(),
             stopped: StopSlide,
             // Text that does not parse is not scrubbed, as by the header; the release edits it, as a click does.
-            canBegin: () => InnerTextBox is not { } box || !DataValidationErrors.GetHasErrors(box));
+            canBegin: () => InnerTextBox is not { } box || !DataValidationErrors.GetHasErrors(box)
+        );
     }
 
     public double Minimum
@@ -100,9 +109,12 @@ public class NumberSliderEditor<TValue> : NumberEditor<TValue>
             else
             {
                 new ScrubHeaderHandlers(
-                        OnSliderPointerPressed, OnSliderPointerReleased, OnSliderPointerMoved,
-                        OnSliderPointerCaptureLost, routes)
-                    .SubscribePointer(_slider, _sliderHandlers);
+                    OnSliderPointerPressed,
+                    OnSliderPointerReleased,
+                    OnSliderPointerMoved,
+                    OnSliderPointerCaptureLost,
+                    routes
+                ).SubscribePointer(_slider, _sliderHandlers);
             }
 
             _slider.AddDisposableHandler(ContextRequestedEvent, OnSliderContextRequested).DisposeWith(_sliderHandlers);
@@ -113,10 +125,12 @@ public class NumberSliderEditor<TValue> : NumberEditor<TValue>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ValueProperty
+        if (
+            change.Property == ValueProperty
             || change.Property == MinimumProperty
             || change.Property == MaximumProperty
-            || change.Property == OriginProperty)
+            || change.Property == OriginProperty
+        )
         {
             UpdateSlider();
         }
@@ -228,7 +242,10 @@ public class NumberSliderEditor<TValue> : NumberEditor<TValue>
     // A slider over the box stands in front of the box's own menu of cut, copy and paste, so it opens that.
     private void OnSliderContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (_slider is not { EditsOnClick: true } || InnerTextBox is not { ContextFlyout: PopupFlyoutBase flyout } textBox)
+        if (
+            _slider is not { EditsOnClick: true }
+            || InnerTextBox is not { ContextFlyout: PopupFlyoutBase flyout } textBox
+        )
             return;
 
         e.Handled = true;
@@ -260,6 +277,8 @@ public class NumberSliderEditor<TValue> : NumberEditor<TValue>
         PseudoClasses.Set(":sliding", false);
     }
 
-    private void Slide(double value)
-        => ApplyValue(TValue.CreateTruncating(NumberEditorHelper.RoundToStep(value, double.CreateTruncating(SmallChange))));
+    private void Slide(double value) =>
+        ApplyValue(
+            TValue.CreateTruncating(NumberEditorHelper.RoundToStep(value, double.CreateTruncating(SmallChange)))
+        );
 }

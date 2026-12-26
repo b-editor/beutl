@@ -66,7 +66,8 @@ internal sealed class PanePlace(IDockable model)
     public void Close(Rect end)
     {
         Goal = end;
-        if (Closes) return;
+        if (Closes)
+            return;
 
         Closes = true;
         IsMoving = true;
@@ -78,7 +79,8 @@ internal sealed class PanePlace(IDockable model)
     public bool Step(TimeSpan elapsed)
     {
         // One that closes is done once nothing of it shows, wherever it is.
-        if (Edges.Step(Goal, elapsed) || (Closes && Math.Min(Edges.Rect.Width, Edges.Rect.Height) < 0.3)) Settle();
+        if (Edges.Step(Goal, elapsed) || (Closes && Math.Min(Edges.Rect.Width, Edges.Rect.Height) < 0.3))
+            Settle();
         return !IsMoving;
     }
 
@@ -91,14 +93,17 @@ internal sealed class PanePlace(IDockable model)
 
     public void Draw(DrawingContext context, double scale)
     {
-        if (Picture is not { } picture) return;
+        if (Picture is not { } picture)
+            return;
 
         Rect shown = Edges.ToPixels(scale);
         Size size = picture.Size;
         var origin = new Point(
             _goesLeft ? shown.Right - size.Width : shown.X + _pictureAt.X,
-            _goesUp ? shown.Bottom - size.Height : shown.Y + _pictureAt.Y);
-        if (Background is { } background) context.FillRectangle(background, shown);
+            _goesUp ? shown.Bottom - size.Height : shown.Y + _pictureAt.Y
+        );
+        if (Background is { } background)
+            context.FillRectangle(background, shown);
         using (context.PushClip(shown))
             DockPicture.Draw(context, picture, origin);
     }

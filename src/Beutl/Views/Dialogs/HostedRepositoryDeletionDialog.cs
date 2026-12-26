@@ -10,7 +10,12 @@ internal static class HostedRepositoryDeletionDialog
 {
     public static async Task ShowAsync(TopLevel owner, string repositoryName, Func<Task> deleteAsync)
     {
-        var ring = new FAProgressRing { Width = 20, Height = 20, IsActive = false };
+        var ring = new FAProgressRing
+        {
+            Width = 20,
+            Height = 20,
+            IsActive = false,
+        };
         var progress = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -19,7 +24,11 @@ internal static class HostedRepositoryDeletionDialog
             Children =
             {
                 ring,
-                new TextBlock { Text = Strings.HostedGit_DeletingRepository, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock
+                {
+                    Text = Strings.HostedGit_DeletingRepository,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
             },
         };
         var dialog = new FAContentDialog
@@ -36,7 +45,11 @@ internal static class HostedRepositoryDeletionDialog
                         FontWeight = FontWeight.SemiBold,
                         TextWrapping = TextWrapping.Wrap,
                     },
-                    new TextBlock { Text = MessageStrings.ConfirmDeleteHostedRepository, TextWrapping = TextWrapping.Wrap },
+                    new TextBlock
+                    {
+                        Text = MessageStrings.ConfirmDeleteHostedRepository,
+                        TextWrapping = TextWrapping.Wrap,
+                    },
                     progress,
                 },
             },

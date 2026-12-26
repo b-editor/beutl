@@ -19,11 +19,18 @@ public sealed class AccountSettingsPageViewModelTests
         await using var api = new ApiScope();
         var opened = new List<Uri>();
         using var viewModel = new AccountSettingsPageViewModel(
-            TestShell.Notifications, api.Clients, settingsSync: null, openUri: opened.Add);
+            TestShell.Notifications,
+            api.Clients,
+            settingsSync: null,
+            openUri: opened.Add
+        );
 
         viewModel.OpenAccountSettings.Execute();
 
-        Assert.That(opened, Is.EqualTo(new[] { new Uri(new Uri(BeutlApiApplication.BaseUrl, UriKind.Absolute), "account/manage") }));
+        Assert.That(
+            opened,
+            Is.EqualTo(new[] { new Uri(new Uri(BeutlApiApplication.BaseUrl, UriKind.Absolute), "account/manage") })
+        );
     }
 
     // The page shows the signed-in account's display name as it changes, and stops following an account once
@@ -53,7 +60,8 @@ public sealed class AccountSettingsPageViewModelTests
     {
         FieldInfo field = typeof(BeutlApiApplication).GetField(
             "_authenticatedUser",
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+            BindingFlags.NonPublic | BindingFlags.Instance
+        )!;
         ((ReactivePropertySlim<AuthenticatedUser?>)field.GetValue(clients)!).Value = user;
     }
 

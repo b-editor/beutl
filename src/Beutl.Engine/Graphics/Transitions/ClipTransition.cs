@@ -40,7 +40,8 @@ public abstract partial class ClipTransition : EngineObject
     /// </summary>
     public static float Ease(Easing? easing, float progress)
     {
-        if (easing == null) return progress;
+        if (easing == null)
+            return progress;
 
         float eased = easing.Ease(progress);
         return float.IsFinite(eased) ? Math.Clamp(eased, 0, 1) : progress;
@@ -108,7 +109,8 @@ public abstract partial class ClipTransition : EngineObject
 
             public static void AddRectangle(IGeometryContext path, Rect rect)
             {
-                if (rect.Width <= 0 || rect.Height <= 0) return;
+                if (rect.Width <= 0 || rect.Height <= 0)
+                    return;
 
                 path.MoveTo(rect.TopLeft);
                 path.LineTo(rect.TopRight);

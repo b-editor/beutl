@@ -17,11 +17,13 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
     private readonly CommandPool _commandPool;
     private readonly List<InFlightSubmission> _inFlightSubmissions = [];
     private readonly List<Action> _recordingReleases = [];
+
     // Only the creating thread touches the lists; a release from another thread, such as a finalizer, waits here.
     private readonly ConcurrentQueue<Action> _foreignReleases = new();
     private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
     private CommandBuffer _recordingCommandBuffer;
     private Semaphore _submissionSemaphore;
+
     // Batches are numbered as they are submitted and complete in that order.
     private ulong _submittedSerial;
     private ulong _completedSerial;
@@ -42,8 +44,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         _commandPool = CreateCommandPool();
     }
 
-    internal static IDisposable Observe(Action<VulkanCommandPoolEvent> observer)
-        => s_observers.Observe(observer);
+    internal static IDisposable Observe(Action<VulkanCommandPoolEvent> observer) => s_observers.Observe(observer);
 
     private CommandPool CreateCommandPool()
     {
@@ -51,8 +52,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         {
             SType = StructureType.CommandPoolCreateInfo,
             QueueFamilyIndex = _graphicsQueueFamilyIndex,
-            Flags = CommandPoolCreateFlags.ResetCommandBufferBit |
-                    CommandPoolCreateFlags.TransientBit
+            Flags = CommandPoolCreateFlags.ResetCommandBufferBit | CommandPoolCreateFlags.TransientBit,
         };
 
         CommandPool pool;
@@ -145,8 +145,9 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         {
             throw new InvalidOperationException(
                 "A render pass instance is already recording on this context's command buffer. Vulkan does "
-                + "not allow one render pass inside another, so the active pass must end before the next "
-                + "begins.");
+                    + "not allow one render pass inside another, so the active pass must end before the next "
+                    + "begins."
+            );
         }
     }
 
@@ -175,7 +176,8 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         if (!ReferenceEquals(_activeRenderPassOwner, owner))
         {
             throw new InvalidOperationException(
-                "Only the render pass that claimed this context's command buffer can release it.");
+                "Only the render pass that claimed this context's command buffer can release it."
+            );
         }
 
         _activeRenderPassOwner = null;
@@ -210,8 +212,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
             Result result = _vk.AllocateCommandBuffers(_device, &allocInfo, &commandBuffer);
             if (result != Result.Success)
             {
-                throw new InvalidOperationException(
-                    $"Failed to allocate an isolated command buffer: {result}");
+                throw new InvalidOperationException($"Failed to allocate an isolated command buffer: {result}");
             }
             commandBufferAllocated = true;
 
@@ -223,8 +224,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
             result = _vk.BeginCommandBuffer(commandBuffer, &beginInfo);
             if (result != Result.Success)
             {
-                throw new InvalidOperationException(
-                    $"Failed to begin an isolated command buffer: {result}");
+                throw new InvalidOperationException($"Failed to begin an isolated command buffer: {result}");
             }
 
             record(commandBuffer);
@@ -232,8 +232,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
             result = _vk.EndCommandBuffer(commandBuffer);
             if (result != Result.Success)
             {
-                throw new InvalidOperationException(
-                    $"Failed to end an isolated command buffer: {result}");
+                throw new InvalidOperationException($"Failed to end an isolated command buffer: {result}");
             }
 
             fence = CreateFence();
@@ -246,16 +245,14 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
             result = _vk.QueueSubmit(_graphicsQueue, 1, &submitInfo, fence);
             if (result != Result.Success)
             {
-                throw new InvalidOperationException(
-                    $"Failed to submit an isolated command buffer: {result}");
+                throw new InvalidOperationException($"Failed to submit an isolated command buffer: {result}");
             }
             RecordEvent(VulkanCommandPoolEvent.Submission);
 
             result = _vk.WaitForFences(_device, 1, &fence, Vk.True, ulong.MaxValue);
             if (result != Result.Success)
             {
-                throw new InvalidOperationException(
-                    $"Failed to wait for an isolated command buffer: {result}");
+                throw new InvalidOperationException($"Failed to wait for an isolated command buffer: {result}");
             }
             RecordEvent(VulkanCommandPoolEvent.FenceWait);
         }
@@ -285,7 +282,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
             SType = StructureType.CommandBufferAllocateInfo,
             CommandPool = _commandPool,
             Level = CommandBufferLevel.Primary,
-            CommandBufferCount = 1
+            CommandBufferCount = 1,
         };
 
         CommandBuffer commandBuffer;
@@ -299,7 +296,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         var beginInfo = new CommandBufferBeginInfo
         {
             SType = StructureType.CommandBufferBeginInfo,
-            Flags = CommandBufferUsageFlags.OneTimeSubmitBit
+            Flags = CommandBufferUsageFlags.OneTimeSubmitBit,
         };
 
         result = _vk.BeginCommandBuffer(_recordingCommandBuffer, &beginInfo);
@@ -521,7 +518,8 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
                 throw new AggregateException(
                     "Vulkan submission and deferred-resource retirement both failed.",
                     submitException,
-                    releaseException);
+                    releaseException
+                );
             }
 
             throw;
@@ -585,8 +583,10 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         if (_isCompletingSubmissions)
             return;
 
-        while (_inFlightSubmissions.Count > 0
-               && _vk.GetFenceStatus(_device, _inFlightSubmissions[0].Fence) == Result.Success)
+        while (
+            _inFlightSubmissions.Count > 0
+            && _vk.GetFenceStatus(_device, _inFlightSubmissions[0].Fence) == Result.Success
+        )
         {
             CompleteSubmission();
         }
@@ -669,11 +669,19 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         ImageLayout oldLayout,
         ImageLayout newLayout,
         uint queueFamilyIndex,
-        ImageAspectFlags aspectMask)
+        ImageAspectFlags aspectMask
+    )
     {
         RecordCommands(commandBuffer =>
         {
-            GetPipelineStages(oldLayout, newLayout, out _, out PipelineStageFlags dstStage, out _, out AccessFlags dstAccess);
+            GetPipelineStages(
+                oldLayout,
+                newLayout,
+                out _,
+                out PipelineStageFlags dstStage,
+                out _,
+                out AccessFlags dstAccess
+            );
             ImageMemoryBarrier barrier = new()
             {
                 SType = StructureType.ImageMemoryBarrier,
@@ -690,11 +698,22 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
                     BaseMipLevel = 0,
                     LevelCount = 1,
                     BaseArrayLayer = 0,
-                    LayerCount = 1
-                }
+                    LayerCount = 1,
+                },
             };
 
-            _vk.CmdPipelineBarrier(commandBuffer, PipelineStageFlags.TopOfPipeBit, dstStage, 0, 0, null, 0, null, 1, &barrier);
+            _vk.CmdPipelineBarrier(
+                commandBuffer,
+                PipelineStageFlags.TopOfPipeBit,
+                dstStage,
+                0,
+                0,
+                null,
+                0,
+                null,
+                1,
+                &barrier
+            );
         });
     }
 
@@ -704,7 +723,8 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         ImageLayout newLayout,
         ImageAspectFlags aspectMask,
         uint baseArrayLayer,
-        uint layerCount)
+        uint layerCount
+    )
     {
         RecordCommands(commandBuffer =>
         {
@@ -722,12 +742,18 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
                     BaseMipLevel = 0,
                     LevelCount = 1,
                     BaseArrayLayer = baseArrayLayer,
-                    LayerCount = layerCount
-                }
+                    LayerCount = layerCount,
+                },
             };
 
-            GetPipelineStages(oldLayout, newLayout, out PipelineStageFlags srcStage, out PipelineStageFlags dstStage,
-                out AccessFlags srcAccess, out AccessFlags dstAccess);
+            GetPipelineStages(
+                oldLayout,
+                newLayout,
+                out PipelineStageFlags srcStage,
+                out PipelineStageFlags dstStage,
+                out AccessFlags srcAccess,
+                out AccessFlags dstAccess
+            );
 
             barrier.SrcAccessMask = srcAccess;
             barrier.DstAccessMask = dstAccess;
@@ -742,20 +768,26 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         out PipelineStageFlags srcStage,
         out PipelineStageFlags dstStage,
         out AccessFlags srcAccess,
-        out AccessFlags dstAccess)
+        out AccessFlags dstAccess
+    )
     {
         (srcStage, srcAccess) = oldLayout switch
         {
             ImageLayout.Undefined => (PipelineStageFlags.TopOfPipeBit, (AccessFlags)0),
             ImageLayout.ColorAttachmentOptimal => (
                 PipelineStageFlags.ColorAttachmentOutputBit,
-                AccessFlags.ColorAttachmentReadBit | AccessFlags.ColorAttachmentWriteBit),
+                AccessFlags.ColorAttachmentReadBit | AccessFlags.ColorAttachmentWriteBit
+            ),
             ImageLayout.DepthStencilAttachmentOptimal => (
                 PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
-                AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit),
+                AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit
+            ),
             ImageLayout.ShaderReadOnlyOptimal => (
-                PipelineStageFlags.VertexShaderBit | PipelineStageFlags.FragmentShaderBit | PipelineStageFlags.ComputeShaderBit,
-                AccessFlags.ShaderReadBit),
+                PipelineStageFlags.VertexShaderBit
+                    | PipelineStageFlags.FragmentShaderBit
+                    | PipelineStageFlags.ComputeShaderBit,
+                AccessFlags.ShaderReadBit
+            ),
             ImageLayout.TransferSrcOptimal => (PipelineStageFlags.TransferBit, AccessFlags.TransferReadBit),
             ImageLayout.TransferDstOptimal => (PipelineStageFlags.TransferBit, AccessFlags.TransferWriteBit),
             _ => (PipelineStageFlags.AllCommandsBit, AccessFlags.MemoryReadBit | AccessFlags.MemoryWriteBit),
@@ -765,13 +797,18 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         {
             ImageLayout.ColorAttachmentOptimal => (
                 PipelineStageFlags.ColorAttachmentOutputBit,
-                AccessFlags.ColorAttachmentReadBit | AccessFlags.ColorAttachmentWriteBit),
+                AccessFlags.ColorAttachmentReadBit | AccessFlags.ColorAttachmentWriteBit
+            ),
             ImageLayout.DepthStencilAttachmentOptimal => (
                 PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
-                AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit),
+                AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit
+            ),
             ImageLayout.ShaderReadOnlyOptimal => (
-                PipelineStageFlags.VertexShaderBit | PipelineStageFlags.FragmentShaderBit | PipelineStageFlags.ComputeShaderBit,
-                AccessFlags.ShaderReadBit),
+                PipelineStageFlags.VertexShaderBit
+                    | PipelineStageFlags.FragmentShaderBit
+                    | PipelineStageFlags.ComputeShaderBit,
+                AccessFlags.ShaderReadBit
+            ),
             ImageLayout.TransferSrcOptimal => (PipelineStageFlags.TransferBit, AccessFlags.TransferReadBit),
             ImageLayout.TransferDstOptimal => (PipelineStageFlags.TransferBit, AccessFlags.TransferWriteBit),
             _ => (PipelineStageFlags.AllCommandsBit, AccessFlags.MemoryReadBit | AccessFlags.MemoryWriteBit),
@@ -800,7 +837,8 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
                 throw new AggregateException(
                     "Vulkan command-pool flush and cleanup both failed.",
                     flushException,
-                    cleanupException);
+                    cleanupException
+                );
             }
 
             throw;
@@ -849,8 +887,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         InvokeReleases(releases);
     }
 
-    private static void RecordEvent(VulkanCommandPoolEvent eventType)
-        => s_observers.Record(eventType);
+    private static void RecordEvent(VulkanCommandPoolEvent eventType) => s_observers.Record(eventType);
 
     private readonly record struct TimelineSignal(Semaphore Semaphore, ulong Value);
 

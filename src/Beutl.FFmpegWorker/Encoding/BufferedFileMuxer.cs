@@ -16,9 +16,7 @@ namespace Beutl.FFmpegWorker.Encoding;
 internal sealed unsafe class BufferedFileMuxer : MediaMuxer
 {
     private BufferedFileMuxer(AVFormatContext* context)
-        : base(context)
-    {
-    }
+        : base(context) { }
 
     public static BufferedFileMuxer Create(string path, OutputFormat format)
     {

@@ -11,9 +11,7 @@ internal abstract class PropertySectionViewModel(string? title) : IDisposable
     // The field or row that shows target's propertyName, or target itself; opens the rows on the way to it.
     public abstract IPropertyEditorContext? Find(CoreObject target, string? propertyName);
 
-    public virtual void Dispose()
-    {
-    }
+    public virtual void Dispose() { }
 }
 
 // Fields one after the other.
@@ -25,14 +23,15 @@ internal sealed class FieldsSectionViewModel(string? title, IReadOnlyList<IPrope
 
     public void Show(Func<IPropertyEditorContext, bool> shows) => Fields.Update([.. fields.Where(shows)]);
 
-    public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
-        => EngineObjectPropertyViewModel.FindEditor(Fields, target, propertyName);
+    public override IPropertyEditorContext? Find(CoreObject target, string? propertyName) =>
+        EngineObjectPropertyViewModel.FindEditor(Fields, target, propertyName);
 }
 
 // The objects a property holds, such as effects, one row each.
 internal sealed class ObjectListSectionViewModel : PropertySectionViewModel
 {
-    public ObjectListSectionViewModel(string? title, IObjectListEditorViewModel editor) : base(title)
+    public ObjectListSectionViewModel(string? title, IObjectListEditorViewModel editor)
+        : base(title)
     {
         Editor = editor;
         editor.MakeRows();
@@ -40,6 +39,6 @@ internal sealed class ObjectListSectionViewModel : PropertySectionViewModel
 
     public IObjectListEditorViewModel Editor { get; }
 
-    public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
-        => Editor.FindRow(target, propertyName);
+    public override IPropertyEditorContext? Find(CoreObject target, string? propertyName) =>
+        Editor.FindRow(target, propertyName);
 }

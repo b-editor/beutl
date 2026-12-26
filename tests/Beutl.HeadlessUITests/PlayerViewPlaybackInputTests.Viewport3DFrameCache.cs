@@ -42,9 +42,7 @@ public partial class PlayerViewPlaybackInputTests
         var (view, window) = await OpenCameraPreviewAsync(editor);
         Point point = default;
         bool overrideCamera = drag is "OrthographicPreview" or "OrthographicWheel";
-        MouseButton button = drag is "Camera" or "Keys" or "OrthographicPreview"
-            ? MouseButton.Right
-            : MouseButton.Left;
+        MouseButton button = drag is "Camera" or "Keys" or "OrthographicPreview" ? MouseButton.Right : MouseButton.Left;
         try
         {
             if (overrideCamera)
@@ -73,9 +71,8 @@ public partial class PlayerViewPlaybackInputTests
             editor.Player.QueuePreviewRender();
             byte[] before = await PreviewPixelsAsync(editor);
             int entries = editor.HistoryManager.UndoCount;
-            RawInputModifiers held = button == MouseButton.Right
-                ? RawInputModifiers.RightMouseButton
-                : RawInputModifiers.LeftMouseButton;
+            RawInputModifiers held =
+                button == MouseButton.Right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton;
 
             if (drag == "OrthographicWheel")
             {
@@ -155,16 +152,16 @@ public partial class PlayerViewPlaybackInputTests
             }
 
             editor.HistoryManager.Commit("test selection");
-            point = button == MouseButton.Right
-                ? PreviewCenter(view, window)
-                : ProjectCubePoint(editor, scene, cube, view, window);
+            point =
+                button == MouseButton.Right
+                    ? PreviewCenter(view, window)
+                    : ProjectCubePoint(editor, scene, cube, view, window);
             editor.FrameCacheManager.Value.IsEnabled = true;
             editor.FrameCacheManager.Value.Clear();
             editor.Player.QueuePreviewRender();
             byte[] before = await PreviewPixelsAsync(editor);
-            RawInputModifiers held = button == MouseButton.Right
-                ? RawInputModifiers.RightMouseButton
-                : RawInputModifiers.LeftMouseButton;
+            RawInputModifiers held =
+                button == MouseButton.Right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton;
 
             window.MouseDown(point, button);
             window.MouseMove(point + new Vector(60, 42), held);
@@ -274,8 +271,8 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     // A cached frame is held in 8 bits and sRGB, so it does not match a fresh render byte for byte.
-    private static bool SamePicture(byte[] left, byte[] right)
-        => left.Length == right.Length && !left.Where((value, i) => Math.Abs(value - right[i]) > 4).Any();
+    private static bool SamePicture(byte[] left, byte[] right) =>
+        left.Length == right.Length && !left.Where((value, i) => Math.Abs(value - right[i]) > 4).Any();
 
     private static async Task<byte[]> PreviewPixelsAsync(EditViewModel editor)
     {
@@ -288,7 +285,10 @@ public partial class PlayerViewPlaybackInputTests
         HeadlessTestHelpers.Render();
         using Ref<Bitmap> image = editor.Player.PreviewImage.Value!.Clone();
         using Bitmap pixels = image.Value.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.Srgb
+        );
         return pixels.GetPixelSpan<byte>().ToArray();
     }
 }

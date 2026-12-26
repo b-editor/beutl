@@ -25,8 +25,14 @@ public sealed class HtmlVariableDeclarationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(declarations.Select(d => d.Id), Is.EqualTo(new[] { "title", "count", "accent", "show", "mode" }));
-            Assert.That(declarations.Select(d => d.Type), Is.EqualTo(new[] { "string", "number", "color", "boolean", "choice" }));
+            Assert.That(
+                declarations.Select(d => d.Id),
+                Is.EqualTo(new[] { "title", "count", "accent", "show", "mode" })
+            );
+            Assert.That(
+                declarations.Select(d => d.Type),
+                Is.EqualTo(new[] { "string", "number", "color", "boolean", "choice" })
+            );
             Assert.That(declarations[0].Label, Is.EqualTo("Title"));
             Assert.That(declarations[2].Label, Is.Null);
             Assert.That(declarations[0].Default!.Value.GetString(), Is.EqualTo("Hello"));
@@ -38,7 +44,8 @@ public sealed class HtmlVariableDeclarationTests
     [Test]
     public void An_attribute_in_double_quotes_is_read_after_its_entities_are_decoded()
     {
-        const string html = "<html data-composition-variables=\"[{&quot;id&quot;:&quot;a&quot;,&quot;type&quot;:&quot;Number&quot;,&quot;default&quot;:1.5}]\"></html>";
+        const string html =
+            "<html data-composition-variables=\"[{&quot;id&quot;:&quot;a&quot;,&quot;type&quot;:&quot;Number&quot;,&quot;default&quot;:1.5}]\"></html>";
 
         IReadOnlyList<HtmlVariableDeclaration> declarations = HtmlVariableDeclaration.ReadMarkup(html);
 
@@ -54,8 +61,7 @@ public sealed class HtmlVariableDeclarationTests
     [Test]
     public void A_variable_declared_twice_keeps_its_first_declaration()
     {
-        IReadOnlyList<HtmlVariableDeclaration> declarations = HtmlVariableDeclaration.Parse(
-        [
+        IReadOnlyList<HtmlVariableDeclaration> declarations = HtmlVariableDeclaration.Parse([
             """[{"id":"a","type":"string","default":"first"},{"id":"a","type":"number","default":2}]""",
             """[{"id":"a","type":"boolean"},{"id":"b"}]""",
         ]);
@@ -83,7 +89,12 @@ public sealed class HtmlVariableDeclarationTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(HtmlVariableDeclaration.ReadMarkup("<html></html>"), Is.Empty);
-            Assert.That(HtmlVariableDeclaration.ReadFile(Path.Combine(Path.GetTempPath(), "beutl-missing-" + Guid.NewGuid().ToString("N") + ".html")), Is.Empty);
+            Assert.That(
+                HtmlVariableDeclaration.ReadFile(
+                    Path.Combine(Path.GetTempPath(), "beutl-missing-" + Guid.NewGuid().ToString("N") + ".html")
+                ),
+                Is.Empty
+            );
         }
     }
 }

@@ -45,6 +45,7 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
         public List<string> Tags { get; } = [];
         public string? IconUrl { get; set; }
         public List<string> Screenshots { get; } = [];
+
         // Language to its texts by field name; a removed text is not kept.
         public Dictionary<string, Dictionary<string, string>> Translations { get; } = [];
         public List<Release> Releases { get; } = [];
@@ -91,21 +92,35 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
         return project;
     }
 
-    public Project? Find(string name)
-        => Projects.Find(project => StringComparer.OrdinalIgnoreCase.Equals(project.Name, name));
+    public Project? Find(string name) =>
+        Projects.Find(project => StringComparer.OrdinalIgnoreCase.Equals(project.Name, name));
 
     // An application whose requests reach this Store, signed in as User.
     public BeutlApiApplication CreateApplication(Window? window, out EditorService editor)
     {
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var app = new BeutlApiApplication(new HttpClient(this, disposeHandler: false), provider,
-            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(this, disposeHandler: false));
+        var app = new BeutlApiApplication(
+            new HttpClient(this, disposeHandler: false),
+            provider,
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig,
+            () => new HttpClient(this, disposeHandler: false)
+        );
         AccountTestSupport.SetAuthenticatedUser(app, User);
-        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions) { ApiApplication = app, Window = window };
+        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions)
+        {
+            ApiApplication = app,
+            Window = window,
+        };
         return app;
     }
 
-    public static HttpResponseMessage Error(HttpStatusCode status, string code, string? field = null, string? message = null)
+    public static HttpResponseMessage Error(
+        HttpStatusCode status,
+        string code,
+        string? field = null,
+        string? message = null
+    )
     {
         var body = new JsonObject
         {
@@ -120,11 +135,18 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
 
     public static string ScreenshotUrl(string id) => $"https://store.test/screenshots/{id}.png";
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken
+    )
     {
         byte[] body = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken);
-        var recorded = new Request(request.Method, Uri.UnescapeDataString(request.RequestUri!.AbsolutePath),
-            request.Content?.Headers.ContentType?.MediaType, body);
+        var recorded = new Request(
+            request.Method,
+            Uri.UnescapeDataString(request.RequestUri!.AbsolutePath),
+            request.Content?.Headers.ContentType?.MediaType,
+            body
+        );
         lock (_requests)
             _requests.Add(recorded);
 
@@ -141,8 +163,9 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
         {
             ("POST", ["api", "v1", "account", "refresh"]) => Error(HttpStatusCode.BadRequest, "invalidRefreshToken"),
             ("PUT", ["api", "v3", "packages"]) => Publish(request),
-            ("GET", ["api", "v3", "developer", "packages"]) => Ok(new JsonArray([.. Projects
-                .Where(project => project.Owner == User).Select(Summary)])),
+            ("GET", ["api", "v3", "developer", "packages"]) => Ok(
+                new JsonArray([.. Projects.Where(project => project.Owner == User).Select(Summary)])
+            ),
             ("POST", ["api", "v3", "developer", "packages"]) => Create(request.Json),
             (_, ["api", "v3", "developer", "packages", var name, .. var rest]) => WithProject(name, request, rest),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
@@ -170,23 +193,23 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
                 project.IconUrl = $"https://store.test/icons/{project.Name}/{++_nextId}.png";
                 return Ok(new JsonObject { ["iconUrl"] = project.IconUrl });
             case ("POST", ["screenshots"]):
+            {
+                string id = $"shot-{++_nextId}";
+                project.Screenshots.Add(id);
+                return new HttpResponseMessage(HttpStatusCode.Created)
                 {
-                    string id = $"shot-{++_nextId}";
-                    project.Screenshots.Add(id);
-                    return new HttpResponseMessage(HttpStatusCode.Created)
-                    {
-                        Content = JsonContent.Create(new JsonObject { ["id"] = id, ["url"] = ScreenshotUrl(id) }),
-                    };
-                }
+                    Content = JsonContent.Create(new JsonObject { ["id"] = id, ["url"] = ScreenshotUrl(id) }),
+                };
+            }
             case ("PUT", ["screenshots", "order"]):
-                {
-                    string[] ids = [.. request.Json["ids"]!.AsArray().Select(id => id!.GetValue<string>())];
-                    if (!ids.Order().SequenceEqual(project.Screenshots.Order()))
-                        return Error(HttpStatusCode.BadRequest, "invalidRequestBody", "ids");
-                    project.Screenshots.Clear();
-                    project.Screenshots.AddRange(ids);
-                    return Ok(new JsonObject { ["screenshots"] = Screenshots(project) });
-                }
+            {
+                string[] ids = [.. request.Json["ids"]!.AsArray().Select(id => id!.GetValue<string>())];
+                if (!ids.Order().SequenceEqual(project.Screenshots.Order()))
+                    return Error(HttpStatusCode.BadRequest, "invalidRequestBody", "ids");
+                project.Screenshots.Clear();
+                project.Screenshots.AddRange(ids);
+                return Ok(new JsonObject { ["screenshots"] = Screenshots(project) });
+            }
             case ("DELETE", ["screenshots", var id]):
                 return project.Screenshots.Remove(id)
                     ? new HttpResponseMessage(HttpStatusCode.NoContent)
@@ -220,10 +243,17 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
     {
         if (body.Count == 0)
             return Error(HttpStatusCode.BadRequest, "invalidRequestBody");
-        foreach ((string field, int limit) in new[] { ("displayName", 50), ("shortDescription", 200), ("description", 1000) })
+        foreach (
+            (string field, int limit) in new[] { ("displayName", 50), ("shortDescription", 200), ("description", 1000) }
+        )
         {
             if (body[field]?.GetValue<string>() is { } text && text.Length > limit)
-                return Error(HttpStatusCode.BadRequest, "invalidRequestBody", field, $"{field} must be at most {limit} characters");
+                return Error(
+                    HttpStatusCode.BadRequest,
+                    "invalidRequestBody",
+                    field,
+                    $"{field} must be at most {limit} characters"
+                );
         }
 
         if (body["displayName"] is { } displayName)
@@ -293,11 +323,14 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
     private HttpResponseMessage Publish(Request request)
     {
         using var zip = new ZipArchive(new MemoryStream(request.Body), ZipArchiveMode.Read);
-        ZipArchiveEntry manifest = zip.Entries.First(entry => entry.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase));
+        ZipArchiveEntry manifest = zip.Entries.First(entry =>
+            entry.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase)
+        );
         XElement metadata;
         using (Stream stream = manifest.Open())
             metadata = XDocument.Load(stream).Root!.Elements().First(element => element.Name.LocalName == "metadata");
-        string Read(string name) => metadata.Elements().FirstOrDefault(element => element.Name.LocalName == name)?.Value ?? "";
+        string Read(string name) =>
+            metadata.Elements().FirstOrDefault(element => element.Name.LocalName == name)?.Value ?? "";
 
         if (Find(Read("id")) is not { } project)
             return Error(HttpStatusCode.NotFound, "packageNotFound");
@@ -306,13 +339,15 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
         if (FindRelease(project, Read("version")) is not null)
             return Error(HttpStatusCode.Conflict, "releaseVersionAlreadyExists");
 
-        project.Releases.Add(new Release
-        {
-            Version = Read("version"),
-            Title = Read("title"),
-            Description = Read("releaseNotes"),
-            Published = true,
-        });
+        project.Releases.Add(
+            new Release
+            {
+                Version = Read("version"),
+                Title = Read("title"),
+                Description = Read("releaseNotes"),
+                Published = true,
+            }
+        );
         return new HttpResponseMessage(HttpStatusCode.Created);
     }
 
@@ -322,60 +357,72 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
         return project.Releases.Find(release => NuGetVersion.Parse(release.Version) == wanted);
     }
 
-    private static HttpResponseMessage Ok(JsonNode body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+    private static HttpResponseMessage Ok(JsonNode body) =>
+        new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
 
-    private static JsonObject Summary(Project project) => new()
-    {
-        ["name"] = project.Name,
-        ["audience"] = project.Audience,
-        ["displayName"] = project.DisplayName,
-        ["published"] = project.Published,
-        ["iconUrl"] = project.IconUrl,
-        ["latestVersion"] = project.Releases.Select(release => NuGetVersion.Parse(release.Version)).Max()?.ToNormalizedString(),
-        ["downloads"] = project.Releases.Sum(release => release.Downloads),
-    };
-
-    private static JsonObject ToJson(Project project) => new()
-    {
-        ["name"] = project.Name,
-        ["audience"] = project.Audience,
-        ["published"] = project.Published,
-        ["displayName"] = project.DisplayName,
-        ["shortDescription"] = project.ShortDescription,
-        ["description"] = project.Description,
-        ["packageType"] = project.PackageType,
-        ["tags"] = new JsonArray([.. project.Tags.Select(tag => JsonValue.Create(tag))]),
-        ["iconUrl"] = project.IconUrl,
-        ["screenshots"] = Screenshots(project),
-        ["translations"] = new JsonArray([.. project.Translations.Select(pair => new JsonObject
+    private static JsonObject Summary(Project project) =>
+        new()
         {
-            ["lang"] = pair.Key,
-            ["displayName"] = pair.Value.GetValueOrDefault("displayName"),
-            ["shortDescription"] = pair.Value.GetValueOrDefault("shortDescription"),
-            ["description"] = pair.Value.GetValueOrDefault("description"),
-        })]),
-        ["releases"] = new JsonArray([.. project.Releases
-            .OrderByDescending(release => NuGetVersion.Parse(release.Version)).Select(ToJson)]),
-    };
+            ["name"] = project.Name,
+            ["audience"] = project.Audience,
+            ["displayName"] = project.DisplayName,
+            ["published"] = project.Published,
+            ["iconUrl"] = project.IconUrl,
+            ["latestVersion"] = project
+                .Releases.Select(release => NuGetVersion.Parse(release.Version))
+                .Max()
+                ?.ToNormalizedString(),
+            ["downloads"] = project.Releases.Sum(release => release.Downloads),
+        };
 
-    private static JsonObject ToJson(Release release) => new()
-    {
-        ["version"] = release.Version,
-        ["title"] = release.Title,
-        ["description"] = release.Description,
-        ["targetVersion"] = release.TargetVersion,
-        ["published"] = release.Published,
-        ["hasFile"] = release.HasFile,
-        ["downloads"] = release.Downloads,
-        ["translations"] = new JsonArray([.. release.Translations.Select(pair => new JsonObject
+    private static JsonObject ToJson(Project project) =>
+        new()
         {
-            ["lang"] = pair.Key,
-            ["description"] = pair.Value,
-        })]),
-    };
+            ["name"] = project.Name,
+            ["audience"] = project.Audience,
+            ["published"] = project.Published,
+            ["displayName"] = project.DisplayName,
+            ["shortDescription"] = project.ShortDescription,
+            ["description"] = project.Description,
+            ["packageType"] = project.PackageType,
+            ["tags"] = new JsonArray([.. project.Tags.Select(tag => JsonValue.Create(tag))]),
+            ["iconUrl"] = project.IconUrl,
+            ["screenshots"] = Screenshots(project),
+            ["translations"] = new JsonArray([
+                .. project.Translations.Select(pair => new JsonObject
+                {
+                    ["lang"] = pair.Key,
+                    ["displayName"] = pair.Value.GetValueOrDefault("displayName"),
+                    ["shortDescription"] = pair.Value.GetValueOrDefault("shortDescription"),
+                    ["description"] = pair.Value.GetValueOrDefault("description"),
+                }),
+            ]),
+            ["releases"] = new JsonArray([
+                .. project.Releases.OrderByDescending(release => NuGetVersion.Parse(release.Version)).Select(ToJson),
+            ]),
+        };
 
-    private static JsonArray Screenshots(Project project)
-        => new([.. project.Screenshots.Select(id => new JsonObject { ["id"] = id, ["url"] = ScreenshotUrl(id) })]);
+    private static JsonObject ToJson(Release release) =>
+        new()
+        {
+            ["version"] = release.Version,
+            ["title"] = release.Title,
+            ["description"] = release.Description,
+            ["targetVersion"] = release.TargetVersion,
+            ["published"] = release.Published,
+            ["hasFile"] = release.HasFile,
+            ["downloads"] = release.Downloads,
+            ["translations"] = new JsonArray([
+                .. release.Translations.Select(pair => new JsonObject
+                {
+                    ["lang"] = pair.Key,
+                    ["description"] = pair.Value,
+                }),
+            ]),
+        };
+
+    private static JsonArray Screenshots(Project project) =>
+        new([.. project.Screenshots.Select(id => new JsonObject { ["id"] = id, ["url"] = ScreenshotUrl(id) })]);
 
     // The dashboard's rule for a package ID.
     [GeneratedRegex(@"^\w+(?:[._-]\w+)*$")]

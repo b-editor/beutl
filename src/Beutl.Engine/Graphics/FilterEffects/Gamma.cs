@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
 using Beutl.Engine;
 using Beutl.Graphics.Shaders;
 using Beutl.Language;
@@ -9,8 +8,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.Gamma), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class Gamma : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform float gamma;
         uniform float strength;
         const float HALF_MAX = 65504.0;
@@ -30,8 +28,7 @@ public sealed partial class Gamma : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
 
     public Gamma()
     {
@@ -50,9 +47,7 @@ public sealed partial class Gamma : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.Shader(ShaderDescription.CurrentPixel(
-                s_shaderSource,
-                bindings =>
+            context.Shader(ShaderDescription.CurrentPixel(s_shaderSource, bindings =>
                 {
                     bindings.Uniform("gamma", Math.Clamp(Amount / 100f, 0.01f, 3f));
                     bindings.Uniform("strength", Strength / 100f);

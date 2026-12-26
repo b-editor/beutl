@@ -12,7 +12,12 @@ public sealed class FFmpegReaderAudioPositionTests
     [TestCase(1000L, 1024L, 1024, -1)]
     // A frame 3e9 samples before the read, which a 32-bit offset turned negative.
     [TestCase(1_000_000_000L, -2_000_000_000L, 1024, -1)]
-    public void OffsetInFrame_is_inside_the_frame_or_minus_one(long position, long frameStart, int frameSamples, int expected)
+    public void OffsetInFrame_is_inside_the_frame_or_minus_one(
+        long position,
+        long frameStart,
+        int frameSamples,
+        int expected
+    )
     {
         Assert.That(FFmpegReader.OffsetInFrame(position, frameStart, frameSamples), Is.EqualTo(expected));
     }

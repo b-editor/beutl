@@ -16,7 +16,12 @@ namespace Beutl.Api.Services;
 public record LoadedPackageInfo(LocalPackage Package, PluginLoadContext? LoadContext);
 
 // A package whose assemblies are loaded and whose extensions are not created yet.
-internal sealed record PreparedPackage(LocalPackage Package, Assembly[] Assemblies, PluginLoadContext? LoadContext, Type[] ExtensionTypes);
+internal sealed record PreparedPackage(
+    LocalPackage Package,
+    Assembly[] Assemblies,
+    PluginLoadContext? LoadContext,
+    Type[] ExtensionTypes
+);
 
 public sealed partial class PackageManager : IBeutlApiResource
 {
@@ -40,8 +45,10 @@ public sealed partial class PackageManager : IBeutlApiResource
         IExtensionRegistry extensionRegistry,
         ContextCommandManager commandManager,
         BeutlApiApplication apiApplication,
-        IServiceProvider services, UpdateConfig updateConfig,
-        ExtensionSettingsStore? settingsStore = null)
+        IServiceProvider services,
+        UpdateConfig updateConfig,
+        ExtensionSettingsStore? settingsStore = null
+    )
     {
         _settingsStore = settingsStore ?? new ExtensionSettingsStore();
         this.installedPackageRepository = installedPackageRepository;
@@ -78,8 +85,10 @@ public sealed partial class PackageManager : IBeutlApiResource
             try
             {
                 using FileStream stream = File.OpenRead(file);
-                if (Helper.ReadLocalPackageFromNupkgFile(stream) is { } localPackage
-                    && !packages.Any(x => StringComparer.OrdinalIgnoreCase.Equals(x.Package.Name, localPackage.Name)))
+                if (
+                    Helper.ReadLocalPackageFromNupkgFile(stream) is { } localPackage
+                    && !packages.Any(x => StringComparer.OrdinalIgnoreCase.Equals(x.Package.Name, localPackage.Name))
+                )
                 {
                     list.Add(localPackage);
                 }
@@ -93,11 +102,14 @@ public sealed partial class PackageManager : IBeutlApiResource
         return list;
     }
 
-    public Task<IReadOnlyList<PackageUpdate>> CheckUpdate(CancellationToken cancellationToken)
-        => CheckUpdatesForHost(null, cancellationToken);
+    public Task<IReadOnlyList<PackageUpdate>> CheckUpdate(CancellationToken cancellationToken) =>
+        CheckUpdatesForHost(null, cancellationToken);
 
-    internal async Task<IReadOnlyList<PackageUpdate>> CheckUpdatesForHost(NuGetVersion? host, CancellationToken cancellationToken,
-        IReadOnlyList<PackageIdentity>? packages = null)
+    internal async Task<IReadOnlyList<PackageUpdate>> CheckUpdatesForHost(
+        NuGetVersion? host,
+        CancellationToken cancellationToken,
+        IReadOnlyList<PackageIdentity>? packages = null
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var (discover, lifetime) = apiApplication.GetResourceWithLifetime<DiscoverService>(cancellationToken);
@@ -109,7 +121,8 @@ public sealed partial class PackageManager : IBeutlApiResource
 
             // Each package takes a few store requests, so the packages are checked together.
             PackageUpdate?[] updates = await Task.WhenAll(
-                    packages.Select(pkg => CheckUpdateOrLogAsync(discover, pkg, host, operationToken)))
+                    packages.Select(pkg => CheckUpdateOrLogAsync(discover, pkg, host, operationToken))
+                )
                 .ConfigureAwait(false);
 
             operationToken.ThrowIfCancellationRequested();
@@ -121,20 +134,30 @@ public sealed partial class PackageManager : IBeutlApiResource
         DiscoverService discover,
         PackageIdentity pkg,
         NuGetVersion? host,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string versionStr = pkg.Version.ToString();
         try
         {
-            Package remotePackage = await discover
-                .GetPackage(pkg.Id, cancellationToken)
-                .ConfigureAwait(false);
+            Package remotePackage = await discover.GetPackage(pkg.Id, cancellationToken).ConfigureAwait(false);
 
-            PackageUpdate? update = await FindUpdateAsync(remotePackage, pkg.Version, versionStr, cancellationToken, host)
+            PackageUpdate? update = await FindUpdateAsync(
+                    remotePackage,
+                    pkg.Version,
+                    versionStr,
+                    cancellationToken,
+                    host
+                )
                 .ConfigureAwait(false);
             if (update is not null)
             {
-                _logger.LogInformation("Update found for package {PackageId}: {OldVersion} -> {NewVersion}", pkg.Id, versionStr, update.NewVersion.Version.Value);
+                _logger.LogInformation(
+                    "Update found for package {PackageId}: {OldVersion} -> {NewVersion}",
+                    pkg.Id,
+                    versionStr,
+                    update.NewVersion.Version.Value
+                );
             }
 
             return update;
@@ -145,8 +168,11 @@ public sealed partial class PackageManager : IBeutlApiResource
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex,
-                "An exception occurred while checking for package updates. (PackageId: {PackageId})", pkg.Id);
+            _logger.LogError(
+                ex,
+                "An exception occurred while checking for package updates. (PackageId: {PackageId})",
+                pkg.Id
+            );
             return null;
         }
     }
@@ -156,9 +182,11 @@ public sealed partial class PackageManager : IBeutlApiResource
         NuGetVersion installedVersion,
         string installedVersionText,
         CancellationToken cancellationToken,
-        NuGetVersion? host = null)
+        NuGetVersion? host = null
+    )
     {
-        NuGetVersion? automaticUpdateHost = remotePackage.Tags.Value.GetPackageKind() == PackageKind.Extension ? host : null;
+        NuGetVersion? automaticUpdateHost =
+            remotePackage.Tags.Value.GetPackageKind() == PackageKind.Extension ? host : null;
         Release? release = await remotePackage
             .GetLatestCompatibleReleaseAsync(cancellationToken, installedVersion, automaticUpdateHost)
             .ConfigureAwait(false);
@@ -166,16 +194,18 @@ public sealed partial class PackageManager : IBeutlApiResource
             return null;
 
         // The library displays the installed release; automatic updates only need the candidate.
-        Release? oldRelease = host == null
-            ? await TryGetReleaseAsync(remotePackage, installedVersionText, cancellationToken).ConfigureAwait(false)
-            : null;
+        Release? oldRelease =
+            host == null
+                ? await TryGetReleaseAsync(remotePackage, installedVersionText, cancellationToken).ConfigureAwait(false)
+                : null;
         return new PackageUpdate(remotePackage, oldRelease, release);
     }
 
     private static async Task<Release?> TryGetReleaseAsync(
         Package package,
         string version,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -198,18 +228,21 @@ public sealed partial class PackageManager : IBeutlApiResource
             PackageIdentity[] packages = installedPackageRepository.GetLocalPackages().ToArray();
             activity?.SetTag("PackagesCount", packages.Length);
 
-            return Task.FromResult<IReadOnlyList<LocalPackage>>([.. packages.Select(ReadInstalledPackage).OfType<LocalPackage>()]);
+            return Task.FromResult<IReadOnlyList<LocalPackage>>([
+                .. packages.Select(ReadInstalledPackage).OfType<LocalPackage>(),
+            ]);
         }
     }
 
-    internal static LocalPackage? ReadInstalledPackage(PackageIdentity package)
-        => ReadInstalledPackage(package, Helper.PackagePathResolver);
+    internal static LocalPackage? ReadInstalledPackage(PackageIdentity package) =>
+        ReadInstalledPackage(package, Helper.PackagePathResolver);
 
     // resolver is that of the profile whose packages are read, which is not this process's for a host without an editor.
     internal static LocalPackage? ReadInstalledPackage(PackageIdentity package, PackagePathResolver resolver)
     {
         string? directory = resolver.GetInstalledPath(package);
-        if (!Directory.Exists(directory)) return null;
+        if (!Directory.Exists(directory))
+            return null;
         using var reader = new PackageFolderReader(directory);
         return new LocalPackage(reader.NuspecReader) { InstalledPath = directory };
     }
@@ -226,13 +259,15 @@ public sealed partial class PackageManager : IBeutlApiResource
 
                 if (File.Exists(Path.Combine(item, $"{name}.dll")))
                 {
-                    list.Add(new LocalPackage
-                    {
-                        Name = name,
-                        DisplayName = name,
-                        InstalledPath = item,
-                        SideLoad = true
-                    });
+                    list.Add(
+                        new LocalPackage
+                        {
+                            Name = name,
+                            DisplayName = name,
+                            InstalledPath = item,
+                            SideLoad = true,
+                        }
+                    );
                     _logger.LogInformation("Side-loaded package found: {PackageName}", name);
                 }
             }
@@ -251,15 +286,18 @@ public sealed partial class PackageManager : IBeutlApiResource
         IReadOnlyList<LocalPackage> sideloads = GetSideLoadPackages();
         return
         [
-            .. DevelopmentExtensions.GetLatest(DevelopmentExtensions.Root)
-                .Where(development => !installedPackageRepository.GetLocalPackages(development.Name).Any()
-                                      && !sideloads.Any(package =>
-                                          StringComparer.OrdinalIgnoreCase.Equals(package.Name, development.Name)))
+            .. DevelopmentExtensions
+                .GetLatest(DevelopmentExtensions.Root)
+                .Where(development =>
+                    !installedPackageRepository.GetLocalPackages(development.Name).Any()
+                    && !sideloads.Any(package =>
+                        StringComparer.OrdinalIgnoreCase.Equals(package.Name, development.Name)
+                    )
+                ),
         ];
     }
 
-    public Assembly[] Load(LocalPackage package)
-        => Prepare(package) is { } prepared ? Load(prepared) : [];
+    public Assembly[] Load(LocalPackage package) => Prepare(package) is { } prepared ? Load(prepared) : [];
 
     // Runs no extension code, so packages can be prepared in parallel.
     internal PreparedPackage? Prepare(LocalPackage package)
@@ -300,7 +338,8 @@ public sealed partial class PackageManager : IBeutlApiResource
                     package,
                     result.Assemblies,
                     result.LoadContext,
-                    [.. result.Assemblies.SelectMany(assembly => assembly.GetExportedTypes())]);
+                    [.. result.Assemblies.SelectMany(assembly => assembly.GetExportedTypes())]
+                );
             }
             catch
             {
@@ -321,15 +360,16 @@ public sealed partial class PackageManager : IBeutlApiResource
                 prepared.Package,
                 prepared.Assemblies,
                 prepared.LoadContext,
-                prepared.ExtensionTypes);
+                prepared.ExtensionTypes
+            );
         }
     }
 
-    private (Assembly[] Assemblies, PluginLoadContext LoadContext) Load(LocalPackage package, string installedPath)
-        => _assemblies.Load(package, installedPath);
+    private (Assembly[] Assemblies, PluginLoadContext LoadContext) Load(LocalPackage package, string installedPath) =>
+        _assemblies.Load(package, installedPath);
 
-    internal void CheckInstalledExtensionCompatibility(LocalPackage package)
-        => _assemblies.CheckCompatibility(package, package.InstalledPath!);
+    internal void CheckInstalledExtensionCompatibility(LocalPackage package) =>
+        _assemblies.CheckCompatibility(package, package.InstalledPath!);
 
     private (Assembly[] Assemblies, PluginLoadContext LoadContext) SideLoad(LocalPackage package, string installedPath)
     {
@@ -343,13 +383,16 @@ public sealed partial class PackageManager : IBeutlApiResource
     }
 
     // The load context of a loaded package; null for one not loaded, or loaded into the default context.
-    internal PluginLoadContext? GetLoadContext(LocalPackage package)
-        => _loadedPackages.TryGetValue(package.LocalId, out LoadedPackageInfo? info) ? info.LoadContext : null;
+    internal PluginLoadContext? GetLoadContext(LocalPackage package) =>
+        _loadedPackages.TryGetValue(package.LocalId, out LoadedPackageInfo? info) ? info.LoadContext : null;
 
     public LocalPackage[] FindLoadedPackage(string name)
     {
-        return [.. _loadedPackages.Values
-            .Select(x => x.Package)
-            .Where(x => StringComparer.OrdinalIgnoreCase.Equals(x.Name, name))];
+        return
+        [
+            .. _loadedPackages
+                .Values.Select(x => x.Package)
+                .Where(x => StringComparer.OrdinalIgnoreCase.Equals(x.Name, name)),
+        ];
     }
 }

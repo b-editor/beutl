@@ -22,16 +22,24 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
     private bool _disposed;
 
     public CloneRepositoryDialogViewModel(
-        BeutlApiApplication? api, GlobalConfiguration configuration, GitRepositoryCloner cloner,
-        RepositoryOpenRequest? request, CancellationToken cancellationToken)
+        BeutlApiApplication? api,
+        GlobalConfiguration configuration,
+        GitRepositoryCloner cloner,
+        RepositoryOpenRequest? request,
+        CancellationToken cancellationToken
+    )
     {
         _cloner = cloner;
         _request = request;
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Picker = new HostedRepositoryPickerViewModel(api, _lifetime.Token, request?.RepositoryId).DisposeWith(_disposables);
+        Picker = new HostedRepositoryPickerViewModel(api, _lifetime.Token, request?.RepositoryId).DisposeWith(
+            _disposables
+        );
         Mode = new ReactivePropertySlim<int>().DisposeWith(_disposables);
         Url = new ReactivePropertySlim<string>(string.Empty).DisposeWith(_disposables);
-        ParentFolder = new ReactivePropertySlim<string>(CreateNewProjectViewModel.GetDefaultLocation(configuration)).DisposeWith(_disposables);
+        ParentFolder = new ReactivePropertySlim<string>(
+            CreateNewProjectViewModel.GetDefaultLocation(configuration)
+        ).DisposeWith(_disposables);
         FolderName = new ReactivePropertySlim<string>(string.Empty).DisposeWith(_disposables);
         IsBusy = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         IsCheckingGit = new ReactivePropertySlim<bool>(true).DisposeWith(_disposables);
@@ -40,24 +48,40 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
         Progress = new ReactivePropertySlim<string>().DisposeWith(_disposables);
         Error = new ReactivePropertySlim<string>().DisposeWith(_disposables);
         Revision = new ReactivePropertySlim<string?>().DisposeWith(_disposables);
-        Destination = ParentFolder.CombineLatest(FolderName, GetDestination)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        Destination = ParentFolder
+            .CombineLatest(FolderName, GetDestination)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
 
-        var hasSource = Mode.CombineLatest(Url, Picker.SelectedRepository, Picker.NeedsSignIn,
-            static (mode, url, repository, needsSignIn) => mode == 0
-                ? repository is not null && !needsSignIn
-                : !string.IsNullOrWhiteSpace(url));
-        CanClone = hasSource.CombineLatest(Destination, IsBusy, IsCheckingGit, GitUnavailable,
-                static (source, path, busy, checking, unavailable) => source && path is not null && !busy && !checking && !unavailable)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        var hasSource = Mode.CombineLatest(
+            Url,
+            Picker.SelectedRepository,
+            Picker.NeedsSignIn,
+            static (mode, url, repository, needsSignIn) =>
+                mode == 0 ? repository is not null && !needsSignIn : !string.IsNullOrWhiteSpace(url)
+        );
+        CanClone = hasSource
+            .CombineLatest(
+                Destination,
+                IsBusy,
+                IsCheckingGit,
+                GitUnavailable,
+                static (source, path, busy, checking, unavailable) =>
+                    source && path is not null && !busy && !checking && !unavailable
+            )
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
 
         Mode.CombineLatest(Picker.SelectedRepository, Url, (mode, repository, url) =>
             {
-                Revision.Value = mode == 0 && _request is not null && repository?.Id == _request.RepositoryId.ToString("D")
-                    ? _request.Revision : null;
+                Revision.Value =
+                    mode == 0 && _request is not null && repository?.Id == _request.RepositoryId.ToString("D")
+                        ? _request.Revision
+                        : null;
                 return mode == 0 ? repository?.Name : GetUrlName(url);
             })
-            .Subscribe(SuggestFolder).DisposeWith(_disposables);
+            .Subscribe(SuggestFolder)
+            .DisposeWith(_disposables);
         Mode.Subscribe(mode => Picker.SetActive(mode == 0)).DisposeWith(_disposables);
     }
 
@@ -87,13 +111,12 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
                 return;
 
             GitUnavailable.Value = availability.State != GitAvailabilityState.Installed;
-            GitStatus.Value = availability.State == GitAvailabilityState.Installed
-                ? string.Empty
-                : GitAvailabilityText.Unavailable(availability);
+            GitStatus.Value =
+                availability.State == GitAvailabilityState.Installed
+                    ? string.Empty
+                    : GitAvailabilityText.Unavailable(availability);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception)
         {
             if (!_disposed)
@@ -141,8 +164,13 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
                 if (owner is null || repository is null || Picker.Service is not { } service)
                     return false;
 
-                await HostedGitRepositoryConnection.ConfigureAsync(service, owner, repository,
-                    (remote, ct) => _cloner.CloneAsync(remote, destination, revision, progress, ct), token);
+                await HostedGitRepositoryConnection.ConfigureAsync(
+                    service,
+                    owner,
+                    repository,
+                    (remote, ct) => _cloner.CloneAsync(remote, destination, revision, progress, ct),
+                    token
+                );
             }
             else
             {
@@ -164,7 +192,8 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
                     Picker.ShowError(ex);
                 else
                     Error.Value = ex is GitOperationException { Stderr.Length: 0 }
-                        ? Strings.HostedGit_CloneFailed : ex.Message;
+                        ? Strings.HostedGit_CloneFailed
+                        : ex.Message;
             }
             return false;
         }
@@ -185,7 +214,10 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
 
     private void SuggestFolder(string? name)
     {
-        if (string.IsNullOrWhiteSpace(name) || (!string.IsNullOrEmpty(FolderName.Value) && FolderName.Value != _suggestedFolder))
+        if (
+            string.IsNullOrWhiteSpace(name)
+            || (!string.IsNullOrEmpty(FolderName.Value) && FolderName.Value != _suggestedFolder)
+        )
             return;
 
         string sanitized = PortableFileName.RemoveInvalidCharacters(name).Trim().TrimEnd('.');
@@ -203,9 +235,10 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
         try
         {
             string cleanUrl = GitRemoteUrl.Parse(url.Trim()).Url;
-            string path = Uri.TryCreate(cleanUrl, UriKind.Absolute, out Uri? uri) && !uri.IsFile
-                ? Uri.UnescapeDataString(uri.AbsolutePath)
-                : cleanUrl;
+            string path =
+                Uri.TryCreate(cleanUrl, UriKind.Absolute, out Uri? uri) && !uri.IsFile
+                    ? Uri.UnescapeDataString(uri.AbsolutePath)
+                    : cleanUrl;
             string name = path.TrimEnd('/', '\\').Split('/', '\\', ':').Last();
             return name.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
         }
@@ -217,9 +250,18 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
 
     private static string? GetDestination(string parent, string folder)
     {
-        if (string.IsNullOrWhiteSpace(parent) || !Path.IsPathFullyQualified(parent) || string.IsNullOrWhiteSpace(folder)
-            || folder is "." or ".." || folder.Any(char.IsControl) || folder.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-            || (OperatingSystem.IsWindows() && (folder.EndsWith('.') || folder.EndsWith(' ') || PortableFileName.IsWindowsReservedName(folder))))
+        if (
+            string.IsNullOrWhiteSpace(parent)
+            || !Path.IsPathFullyQualified(parent)
+            || string.IsNullOrWhiteSpace(folder)
+            || folder is "." or ".."
+            || folder.Any(char.IsControl)
+            || folder.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || (
+                OperatingSystem.IsWindows()
+                && (folder.EndsWith('.') || folder.EndsWith(' ') || PortableFileName.IsWindowsReservedName(folder))
+            )
+        )
             return null;
 
         try

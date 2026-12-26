@@ -40,7 +40,9 @@ public class ElementNudgeServiceTests
     [Test]
     public void Constructor_NullHistoryManager_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new ElementNudgeService(null!, new Beutl.Configuration.EditorConfig()));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ElementNudgeService(null!, new Beutl.Configuration.EditorConfig())
+        );
     }
 
     [Test]
@@ -102,8 +104,11 @@ public class ElementNudgeServiceTests
 
         Assert.That(
             element.Start.Value,
-            Is.EqualTo(MediaTime.FromSeconds(1.555).RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero)
-                + MediaTime.FromFrames(1, new Rational(30))));
+            Is.EqualTo(
+                MediaTime.FromSeconds(1.555).RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero)
+                    + MediaTime.FromFrames(1, new Rational(30))
+            )
+        );
     }
 
     [Test]
@@ -193,7 +198,9 @@ public class ElementNudgeServiceTests
         using IDisposable flush = _history.BeforeMutation.Subscribe(_ => _service.Flush());
 
         _service.Nudge(_scene, [element], 1);
-        Task queued = _history.RunAfterEditAsync(() => _history.ExecuteInTransaction(() => other.IsEnabled.Value = false, "Agent"));
+        Task queued = _history.RunAfterEditAsync(() =>
+            _history.ExecuteInTransaction(() => other.IsEnabled.Value = false, "Agent")
+        );
         Assert.That(_history.Undo(), Is.True);
 
         Assert.Multiple(() =>
@@ -209,8 +216,8 @@ public class ElementNudgeServiceTests
     public void Nudge_ThatThrows_StillClosesItsSession()
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        static void Throw(object? sender, PropertyValueChangedEventArgs<MediaTime> e)
-            => throw new InvalidOperationException("move failed");
+        static void Throw(object? sender, PropertyValueChangedEventArgs<MediaTime> e) =>
+            throw new InvalidOperationException("move failed");
         element.Start.ValueChanged += Throw;
 
         Assert.Throws<InvalidOperationException>(() => _service.Nudge(_scene, [element], 1));

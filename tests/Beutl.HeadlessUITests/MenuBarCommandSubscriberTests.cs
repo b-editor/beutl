@@ -28,10 +28,12 @@ public sealed class MenuBarCommandSubscriberTests
 
             Assert.That(commands, Is.Not.Empty);
             Assert.That(
-                commands.Where(property => !HasSubscriber((ICommand)property.GetValue(viewModel.MenuBar)!))
+                commands
+                    .Where(property => !HasSubscriber((ICommand)property.GetValue(viewModel.MenuBar)!))
                     .Select(property => property.Name),
                 Is.Empty,
-                "Running these commands does nothing.");
+                "Running these commands does nothing."
+            );
         }
         finally
         {
@@ -47,20 +49,32 @@ public sealed class MenuBarCommandSubscriberTests
     {
         var viewModel = new MainViewModel(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId);
         using var handlers = new WindowCommandHandlers(
-            new Border(), viewModel.Commands, TestShell.Notifications, new ToolWindowLauncher());
+            new Border(),
+            viewModel.Commands,
+            TestShell.Notifications,
+            new ToolWindowLauncher()
+        );
         try
         {
             Assert.That(
-                typeof(MenuBarViewModel).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(property => typeof(ICommand).IsAssignableFrom(property.PropertyType)
-                        && !HasSubscriber((ICommand)property.GetValue(viewModel.MenuBar)!))
+                typeof(MenuBarViewModel)
+                    .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(property =>
+                        typeof(ICommand).IsAssignableFrom(property.PropertyType)
+                        && !HasSubscriber((ICommand)property.GetValue(viewModel.MenuBar)!)
+                    )
                     .Select(property => property.Name),
-                Is.EquivalentTo(new[]
-                {
-                    nameof(MenuBarViewModel.CollectGarbage), nameof(MenuBarViewModel.MonitorKeyModifiers),
-                    nameof(MenuBarViewModel.ThrowUnhandledException), nameof(MenuBarViewModel.StartWindowCapture),
-                    nameof(MenuBarViewModel.StopWindowCapture),
-                }));
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        nameof(MenuBarViewModel.CollectGarbage),
+                        nameof(MenuBarViewModel.MonitorKeyModifiers),
+                        nameof(MenuBarViewModel.ThrowUnhandledException),
+                        nameof(MenuBarViewModel.StartWindowCapture),
+                        nameof(MenuBarViewModel.StopWindowCapture),
+                    }
+                )
+            );
         }
         finally
         {
@@ -109,7 +123,9 @@ public sealed class MenuBarCommandSubscriberTests
         throw new NotSupportedException($"{command.GetType()} is not a command type this test can inspect.");
 
         object? Field(Type type, string name) =>
-            (type.GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)
-                ?? throw new MissingFieldException(type.FullName, name)).GetValue(command);
+            (
+                type.GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)
+                ?? throw new MissingFieldException(type.FullName, name)
+            ).GetValue(command);
     }
 }

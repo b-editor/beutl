@@ -14,13 +14,15 @@ internal sealed class AgentModelStore(string beutlHome)
     private static readonly JsonSerializerOptions s_readOptions = new(AgentJson.StoredOptions)
     {
         RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true
+        RespectRequiredConstructorParameters = true,
     };
 
     private readonly string _directory = Path.Combine(beutlHome, "agent-models");
 
     public async Task<IReadOnlyList<AgentModelDescriptor>?> LoadAsync(
-        AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
+        AgentProviderDescriptor provider,
+        CancellationToken cancellationToken = default
+    )
     {
         string path = GetPath(provider);
         if (!File.Exists(path))
@@ -28,7 +30,8 @@ internal sealed class AgentModelStore(string beutlHome)
         try
         {
             await using var stream = File.OpenRead(path);
-            return await JsonSerializer.DeserializeAsync<AgentModelDescriptor[]>(stream, s_readOptions, cancellationToken)
+            return await JsonSerializer
+                .DeserializeAsync<AgentModelDescriptor[]>(stream, s_readOptions, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -42,7 +45,9 @@ internal sealed class AgentModelStore(string beutlHome)
     {
         try
         {
-            await AgentThreadStore.WriteJsonAtomicAsync(GetPath(provider), models, CancellationToken.None).ConfigureAwait(false);
+            await AgentThreadStore
+                .WriteJsonAtomicAsync(GetPath(provider), models, CancellationToken.None)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -56,8 +61,17 @@ internal sealed class AgentModelStore(string beutlHome)
     private string GetPath(AgentProviderDescriptor provider)
     {
         byte[] setup = JsonSerializer.SerializeToUtf8Bytes(
-            new { provider.Id, provider.Kind, DisplayName = "", provider.Command, provider.Arguments, provider.Environment },
-            AgentJson.StoredOptions);
+            new
+            {
+                provider.Id,
+                provider.Kind,
+                DisplayName = "",
+                provider.Command,
+                provider.Arguments,
+                provider.Environment,
+            },
+            AgentJson.StoredOptions
+        );
         return Path.Combine(_directory, Convert.ToHexStringLower(SHA256.HashData(setup)) + ".json");
     }
 }

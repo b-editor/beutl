@@ -15,7 +15,8 @@ public sealed class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
 
     private readonly EnumItem[] _enumItems;
 
-    public EnumEditorViewModel(IPropertyAdapter<T> property) : base(property)
+    public EnumEditorViewModel(IPropertyAdapter<T> property)
+        : base(property)
     {
         _enumItems = s_enumItemsByCulture.GetOrAdd(CultureInfo.CurrentUICulture, static _ =>
             Enum.GetNames<T>()
@@ -24,8 +25,10 @@ public sealed class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
                 .Select(t => new EnumItem(
                     TypeDisplayHelpers.GetLocalizedName(t.First),
                     TypeDisplayHelpers.GetLocalizedDescription(t.First),
-                    t.Second))
-                .ToArray());
+                    t.Second
+                ))
+                .ToArray()
+        );
     }
 
     protected override int ToEdit(T value) => s_enumValues.IndexOf(value);
@@ -34,11 +37,13 @@ public sealed class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
 
     public override void ConfirmEdit(int oldValue, int newValue)
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
 
         // The box also confirms what it shows when that follows the playhead, which is no edit for the other elements either.
         T value = FromEdit(newValue);
-        if (!EqualityComparer<T>.Default.Equals(value, ShownValue.Value)) SetValue(ShownValue.Value, value);
+        if (!EqualityComparer<T>.Default.Equals(value, ShownValue.Value))
+            SetValue(ShownValue.Value, value);
     }
 
     public override void Accept(IPropertyEditorContextVisitor visitor)

@@ -39,7 +39,8 @@ internal sealed class DockPane(DockPanesControl split) : ContentPresenter, IDock
     public bool IsMoving => _place is { IsMoving: true };
 
     // The only pane has none beside it to take its room, as in a floating window that closes with it.
-    public bool WantsPicture => _place is not null && split.Motion is { CanMove: true } motion && motion.HasOthers(_place);
+    public bool WantsPicture =>
+        _place is not null && split.Motion is { CanMove: true } motion && motion.HasOthers(_place);
 
     public void KeepPicture(RenderTargetBitmap picture, Point at)
     {
@@ -70,7 +71,9 @@ internal sealed class DockPane(DockPanesControl split) : ContentPresenter, IDock
             LeavePlace();
             Model = change.NewValue as IDockable;
         }
-        else if ((change.Property == PaneStack.IsCollapsedProperty || change.Property == IsVisibleProperty) && !TakesRoom)
+        else if (
+            (change.Property == PaneStack.IsCollapsedProperty || change.Property == IsVisibleProperty) && !TakesRoom
+        )
         {
             LeavePlace();
         }
@@ -102,7 +105,8 @@ internal sealed class DockPane(DockPanesControl split) : ContentPresenter, IDock
     {
         bool hasRoom = IsSplitter ? split.Separates(this) : TakesRoom;
         // Dock puts the splitter beside an empty pane at the end of a split outside of it.
-        if (IsSplitter && !hasRoom) finalRect = default;
+        if (IsSplitter && !hasRoom)
+            finalRect = default;
 
         Rect goal = finalRect.Translate((Vector)split.Origin);
         bool shifts = goal.Position != Goal.Position;
@@ -110,7 +114,8 @@ internal sealed class DockPane(DockPanesControl split) : ContentPresenter, IDock
         if (split.Motion is not { } motion || !hasRoom || Model is IProportionalDock)
         {
             // The panes in it are shown where they are in the dock, wherever the split goes.
-            if (shifts) Inner?.InvalidatePanes();
+            if (shifts)
+                Inner?.InvalidatePanes();
             LeavePlace();
             base.ArrangeCore(finalRect);
             return;
@@ -146,7 +151,8 @@ internal sealed class DockPane(DockPanesControl split) : ContentPresenter, IDock
     // Gives up the place, which the motion keeps until the layout pass has ended, for another control of what this one held.
     private void LeavePlace()
     {
-        if (_place is null) return;
+        if (_place is null)
+            return;
 
         split.Motion?.Leave(_place, this);
         _place = null;

@@ -39,7 +39,9 @@ public sealed class PropertyEditorConfirmTypeTests
         editor.AddHandler(PropertyEditor.ValueConfirmedEvent, (s, e) => e.Expect<int>(s));
         parent.AddHandler(PropertyEditor.ValueConfirmedEvent, (s, e) => e.Expect<int>(s));
 
-        editor.RaiseEvent(new PropertyEditorValueChangedEventArgs<string>("new", "old", PropertyEditor.ValueConfirmedEvent));
+        editor.RaiseEvent(
+            new PropertyEditorValueChangedEventArgs<string>("new", "old", PropertyEditor.ValueConfirmedEvent)
+        );
 
         Assert.That(failures.Messages, Has.Count.EqualTo(1));
         Assert.Multiple(() =>
@@ -64,13 +66,9 @@ public sealed class PropertyEditorConfirmTypeTests
 
         public override void Fail(string? message, string? detailMessage) => Messages.Add(message);
 
-        public override void Write(string? message)
-        {
-        }
+        public override void Write(string? message) { }
 
-        public override void WriteLine(string? message)
-        {
-        }
+        public override void WriteLine(string? message) { }
 
         protected override void Dispose(bool disposing)
         {
@@ -87,15 +85,21 @@ public sealed class PropertyEditorConfirmTypeTests
 
         public List<string?> Messages { get; } = [];
 
-        public ILogger CreateLogger(string categoryName)
-            => categoryName == typeof(PropertyEditorValueChangedEventArgs).FullName ? this : NullLogger.Instance;
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName == typeof(PropertyEditorValueChangedEventArgs).FullName ? this : NullLogger.Instance;
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => !_disposed && logLevel >= LogLevel.Error;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
         {
             if (IsEnabled(logLevel))
                 Messages.Add(formatter(state, exception));

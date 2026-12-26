@@ -26,12 +26,8 @@ internal partial class VersionControlTabViewModel
         {
             await LoadNextPageCoreAsync(service, cancellationToken);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { }
         finally
         {
             _historyGate.Release();
@@ -79,7 +75,8 @@ internal partial class VersionControlTabViewModel
         IProjectVersionControlService service,
         string? branch,
         int statusRefreshRevision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (service.Repository is null)
         {
@@ -89,19 +86,12 @@ internal partial class VersionControlTabViewModel
         await _historyGate.WaitAsync(cancellationToken);
         try
         {
-            if (!IsCurrentStatusRefresh(
-                    service,
-                    statusRefreshRevision,
-                    cancellationToken))
+            if (!IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
             {
                 return;
             }
 
-            await ReloadHistoryCoreAsync(
-                service,
-                branch,
-                statusRefreshRevision,
-                cancellationToken);
+            await ReloadHistoryCoreAsync(service, branch, statusRefreshRevision, cancellationToken);
         }
         finally
         {
@@ -113,27 +103,19 @@ internal partial class VersionControlTabViewModel
         IProjectVersionControlService service,
         string? branch,
         int statusRefreshRevision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await _historyGate.WaitAsync(cancellationToken);
         try
         {
-            if (!IsCurrentStatusRefresh(
-                    service,
-                    statusRefreshRevision,
-                    cancellationToken))
+            if (!IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
             {
                 return;
             }
 
-            IReadOnlyList<CommitInfo> tip = await service.GetHistoryAsync(
-                0,
-                1,
-                cancellationToken);
-            if (!IsCurrentStatusRefresh(
-                    service,
-                    statusRefreshRevision,
-                    cancellationToken))
+            IReadOnlyList<CommitInfo> tip = await service.GetHistoryAsync(0, 1, cancellationToken);
+            if (!IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
             {
                 return;
             }
@@ -146,11 +128,7 @@ internal partial class VersionControlTabViewModel
                 return;
             }
 
-            await ReloadHistoryCoreAsync(
-                service,
-                branch,
-                statusRefreshRevision,
-                cancellationToken);
+            await ReloadHistoryCoreAsync(service, branch, statusRefreshRevision, cancellationToken);
         }
         finally
         {
@@ -162,19 +140,14 @@ internal partial class VersionControlTabViewModel
         IProjectVersionControlService service,
         string? branch,
         int statusRefreshRevision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         IsLoading.Value = true;
         try
         {
-            IReadOnlyList<CommitInfo> page = await service.GetHistoryAsync(
-                0,
-                HistoryPageSize,
-                cancellationToken);
-            if (!IsCurrentStatusRefresh(
-                    service,
-                    statusRefreshRevision,
-                    cancellationToken))
+            IReadOnlyList<CommitInfo> page = await service.GetHistoryAsync(0, HistoryPageSize, cancellationToken);
+            if (!IsCurrentStatusRefresh(service, statusRefreshRevision, cancellationToken))
             {
                 return;
             }
@@ -185,28 +158,21 @@ internal partial class VersionControlTabViewModel
             SelectedCommit.Value = null;
             foreach (CommitInfo commit in page)
             {
-                Commits.Add(new VersionControlCommitViewModel(
-                    this,
-                    commit,
-                    _relativeTimeFormatter));
+                Commits.Add(new VersionControlCommitViewModel(this, commit, _relativeTimeFormatter));
             }
 
             _nextHistoryOffset = page.Count;
             _hasMoreHistory = page.Count == HistoryPageSize;
             HasMoreHistory.Value = _hasMoreHistory;
             UpdateHistoryStatusMessage();
-            _historyIdentity = new HistoryIdentity(
-                branch,
-                page.FirstOrDefault()?.Sha);
+            _historyIdentity = new HistoryIdentity(branch, page.FirstOrDefault()?.Sha);
             RebindCombineBoundary();
 
             if (selectedSha is not null)
             {
-                VersionControlCommitViewModel? restoredCommit = Commits.FirstOrDefault(
-                    item => string.Equals(
-                        item.Commit.Sha,
-                        selectedSha,
-                        StringComparison.Ordinal));
+                VersionControlCommitViewModel? restoredCommit = Commits.FirstOrDefault(item =>
+                    string.Equals(item.Commit.Sha, selectedSha, StringComparison.Ordinal)
+                );
                 if (restoredCommit is null)
                 {
                     _showingDetail.Value = false;
@@ -228,9 +194,7 @@ internal partial class VersionControlTabViewModel
         }
     }
 
-    private async Task LoadNextPageCoreAsync(
-        IProjectVersionControlService service,
-        CancellationToken cancellationToken)
+    private async Task LoadNextPageCoreAsync(IProjectVersionControlService service, CancellationToken cancellationToken)
     {
         if (!ReferenceEquals(service, _service))
         {
@@ -243,19 +207,16 @@ internal partial class VersionControlTabViewModel
             IReadOnlyList<CommitInfo> page = await service.GetHistoryAsync(
                 _nextHistoryOffset,
                 HistoryPageSize,
-                cancellationToken);
-            if (cancellationToken.IsCancellationRequested
-                || !ReferenceEquals(service, _service))
+                cancellationToken
+            );
+            if (cancellationToken.IsCancellationRequested || !ReferenceEquals(service, _service))
             {
                 return;
             }
 
             foreach (CommitInfo commit in page)
             {
-                Commits.Add(new VersionControlCommitViewModel(
-                    this,
-                    commit,
-                    _relativeTimeFormatter));
+                Commits.Add(new VersionControlCommitViewModel(this, commit, _relativeTimeFormatter));
             }
 
             _nextHistoryOffset += page.Count;
@@ -283,9 +244,7 @@ internal partial class VersionControlTabViewModel
     private void UpdateHistoryStatusMessage()
     {
         IsHistoryEmpty.Value = Commits.Count == 0;
-        StatusMessage.Value = Commits.Count == 0
-            ? Strings.VersionControl_HistoryEmptyHint
-            : string.Empty;
+        StatusMessage.Value = Commits.Count == 0 ? Strings.VersionControl_HistoryEmptyHint : string.Empty;
     }
 
     private readonly record struct HistoryIdentity(string? Branch, string? TipSha);

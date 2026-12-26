@@ -5,7 +5,7 @@ public enum MediaFileKind
     None,
     Image,
     Video,
-    Audio
+    Audio,
 }
 
 /// <summary>
@@ -23,31 +23,22 @@ public sealed class DecoderFileExtensions
     //
     // What ImageSource reads: Skia's format table, .avif (decoded without a format to write it back) and .svg.
     // Not .tif, which it cannot decode, nor .apng, whose frames only the animated-PNG decoder plays.
-    private static readonly HashSet<string> s_image = Graphics.Image.SupportedExtensions
-        .Concat([".avif", ".svg"])
+    private static readonly HashSet<string> s_image = Graphics
+        .Image.SupportedExtensions.Concat([".avif", ".svg"])
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // Classification drives the file browser's icons, tooltips and media search, which must not
     // depend on whether an optional decoder extension has loaded yet — every decoder for these
     // containers ships as a side-loaded extension, and .flac has none at all.
-    private static readonly string[] s_videoBaseline =
-    [
-        ".mp4", ".avi", ".mov", ".mkv", ".wmv", ".flv", ".webm"
-    ];
+    private static readonly string[] s_videoBaseline = [".mp4", ".avi", ".mov", ".mkv", ".wmv", ".flv", ".webm"];
 
-    private static readonly string[] s_audioBaseline =
-    [
-        ".mp3", ".wav", ".ogg", ".flac", ".aac", ".wma", ".m4a"
-    ];
+    private static readonly string[] s_audioBaseline = [".mp3", ".wav", ".ogg", ".flac", ".aac", ".wma", ".m4a"];
 
     // A decoder's extension claim is not always exclusive: FFmpeg reads '.ts' as an MPEG transport
     // stream, and it is TypeScript everywhere else. Handing a source file to a video decoder for a
     // thumbnail, media probe and the recursive media search is the worse of the two readings, so
     // these lose to the non-media meaning even while a decoder declares them.
-    private static readonly HashSet<string> s_nonMediaExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".ts"
-    };
+    private static readonly HashSet<string> s_nonMediaExtensions = new(StringComparer.OrdinalIgnoreCase) { ".ts" };
 
     private sealed record Extensions(string[] Registered, HashSet<string> Classified);
 
@@ -102,21 +93,30 @@ public sealed class DecoderFileExtensions
 
     public string[] GetFilePatterns(Func<IDecoderInfo, IEnumerable<string>> selector)
     {
-        return _registry.EnumerateDecoder()
+        return _registry
+            .EnumerateDecoder()
             .SelectMany(selector)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(NormalizePattern)
             .ToArray();
     }
 
-    private Extensions GetOrBuild(ref Extensions? cache, Func<IDecoderInfo, IEnumerable<string>> selector, string[] baseline)
+    private Extensions GetOrBuild(
+        ref Extensions? cache,
+        Func<IDecoderInfo, IEnumerable<string>> selector,
+        string[] baseline
+    )
     {
         lock (_lock)
         {
-            if (cache != null) return cache;
+            if (cache != null)
+                return cache;
             string[] registered = _registry.EnumerateDecoder().SelectMany(selector).ToArray();
-            var classified = registered.Concat(baseline).Select(Normalize)
-                .Where(x => x.Length > 1).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var classified = registered
+                .Concat(baseline)
+                .Select(Normalize)
+                .Where(x => x.Length > 1)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             return cache = new Extensions(registered, classified);
         }
     }

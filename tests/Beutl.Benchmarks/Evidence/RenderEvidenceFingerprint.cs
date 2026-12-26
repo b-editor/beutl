@@ -4,13 +4,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Backend.Vulkan;
 using Beutl.Graphics.Rendering;
-
 using Silk.NET.Vulkan;
-
 using SkiaSharp;
 
 namespace Beutl.Evidence;
@@ -81,9 +78,8 @@ public sealed record RenderEvidenceFingerprint
     public string ComparabilityKey => ComputeComparabilityKey(this);
 
     /// <summary>Whether <paramref name="other"/> was produced under conditions that permit a direct comparison.</summary>
-    public bool IsComparableTo(RenderEvidenceFingerprint? other)
-        => other is not null
-           && string.Equals(ComparabilityKey, other.ComparabilityKey, StringComparison.Ordinal);
+    public bool IsComparableTo(RenderEvidenceFingerprint? other) =>
+        other is not null && string.Equals(ComparabilityKey, other.ComparabilityKey, StringComparison.Ordinal);
 
     /// <summary>
     /// Captures the identity of the machine and device <paramref name="context"/> renders on.
@@ -102,10 +98,7 @@ public sealed record RenderEvidenceFingerprint
             ?? throw new InvalidOperationException("The selected Vulkan physical device was unavailable.");
 
         Vk vk = instance.Vk;
-        var idProperties = new PhysicalDeviceIDProperties
-        {
-            SType = StructureType.PhysicalDeviceIDProperties,
-        };
+        var idProperties = new PhysicalDeviceIDProperties { SType = StructureType.PhysicalDeviceIDProperties };
         var driverProperties = new PhysicalDeviceDriverProperties
         {
             SType = StructureType.PhysicalDeviceDriverProperties,
@@ -152,7 +145,8 @@ public sealed record RenderEvidenceFingerprint
             VulkanDriverInfo = FixedUtf8(driverProperties.DriverInfo, Vk.MaxDriverInfoSize),
             VulkanDriverVersionRaw = properties.DriverVersion.ToString(),
             VulkanDriverVersionDecoded = DecodeVulkanVersion(properties.DriverVersion),
-            VulkanEnabledExtensions = GraphicsContextFactory.GetEnabledExtensions()
+            VulkanEnabledExtensions = GraphicsContextFactory
+                .GetEnabledExtensions()
                 .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal)
                 .ToArray(),
@@ -193,7 +187,8 @@ public sealed record RenderEvidenceFingerprint
 
     /// <summary>The fields that must match before two runs may be compared, in a stable order.</summary>
     internal static IEnumerable<KeyValuePair<string, string>> EnumerateComparabilityFields(
-        RenderEvidenceFingerprint fingerprint)
+        RenderEvidenceFingerprint fingerprint
+    )
     {
         ArgumentNullException.ThrowIfNull(fingerprint);
         yield return new("schemaVersion", fingerprint.SchemaVersion.ToString());
@@ -247,12 +242,16 @@ public sealed record RenderEvidenceFingerprint
                 continue;
 
             object? value = property.GetValue(fingerprint);
-            if (value is string text
-                && (text.Contains("unknown", StringComparison.OrdinalIgnoreCase)
-                    || (string.IsNullOrWhiteSpace(text)
-                        && !EvidenceFingerprintRules.AllowsBlankValue(
-                            property.Name,
-                            fingerprint.VulkanDeviceType))))
+            if (
+                value is string text
+                && (
+                    text.Contains("unknown", StringComparison.OrdinalIgnoreCase)
+                    || (
+                        string.IsNullOrWhiteSpace(text)
+                        && !EvidenceFingerprintRules.AllowsBlankValue(property.Name, fingerprint.VulkanDeviceType)
+                    )
+                )
+            )
             {
                 throw new InvalidOperationException($"Fingerprint field '{property.Name}' is missing or unknown.");
             }
@@ -290,8 +289,7 @@ public sealed record RenderEvidenceFingerprint
         return "no-source-revision";
     }
 
-    internal static string DecodeVulkanVersion(uint value)
-        => $"{value >> 22}.{(value >> 12) & 0x3ff}.{value & 0xfff}";
+    internal static string DecodeVulkanVersion(uint value) => $"{value >> 22}.{(value >> 12) & 0x3ff}.{value & 0xfff}";
 
     private static unsafe string FixedUtf8(byte* value, uint maxLength)
     {
@@ -301,16 +299,16 @@ public sealed record RenderEvidenceFingerprint
         return Encoding.UTF8.GetString(new ReadOnlySpan<byte>(value, length));
     }
 
-    private static unsafe string Hex(byte* value, uint length)
-        => Convert.ToHexString(new ReadOnlySpan<byte>(value, checked((int)length))).ToLowerInvariant();
+    private static unsafe string Hex(byte* value, uint length) =>
+        Convert.ToHexString(new ReadOnlySpan<byte>(value, checked((int)length))).ToLowerInvariant();
 
-    private static string AssemblyVersion(Assembly assembly)
-        => assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-           ?? assembly.GetName().Version?.ToString()
-           ?? throw new InvalidOperationException($"Assembly '{assembly.FullName}' has no version.");
+    private static string AssemblyVersion(Assembly assembly) =>
+        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? assembly.GetName().Version?.ToString()
+        ?? throw new InvalidOperationException($"Assembly '{assembly.FullName}' has no version.");
 
-    private static string ReadBuildConfiguration(Assembly assembly)
-        => assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration is { Length: > 0 } value
+    private static string ReadBuildConfiguration(Assembly assembly) =>
+        assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration is { Length: > 0 } value
             ? value
             : "no-configuration-attribute";
 }

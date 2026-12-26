@@ -16,7 +16,8 @@ public sealed partial class HighContrast : FilterEffect
     public IExpressionProperty<bool> Grayscale { get; } = Property.CreateAnimatable(false);
 
     [Display(Name = nameof(GraphicsStrings.HighContrast_InvertStyle), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<HighContrastInvertStyle> InvertStyle { get; } = Property.CreateAnimatable(HighContrastInvertStyle.NoInvert);
+    public IExpressionProperty<HighContrastInvertStyle> InvertStyle { get; } =
+        Property.CreateAnimatable(HighContrastInvertStyle.NoInvert);
 
     [Display(Name = nameof(GraphicsStrings.HighContrast_Contrast), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Contrast { get; } = Property.CreateAnimatable<float>();

@@ -16,7 +16,9 @@ internal sealed class PreviewToolButton : RadioButton
 
     protected override AutomationPeer OnCreateAutomationPeer() => new PreviewToolButtonPeer(this);
 
-    private sealed class PreviewToolButtonPeer(PreviewToolButton owner) : RadioButtonAutomationPeer(owner), ISelectionItemProvider
+    private sealed class PreviewToolButtonPeer(PreviewToolButton owner)
+        : RadioButtonAutomationPeer(owner),
+            ISelectionItemProvider
     {
         void ISelectionItemProvider.Select()
         {

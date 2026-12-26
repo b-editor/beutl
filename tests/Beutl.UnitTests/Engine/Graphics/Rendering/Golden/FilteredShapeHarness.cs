@@ -18,7 +18,8 @@ internal static class FilteredShapeHarness
         bool fullBleed = false,
         float outputScale = 1f,
         Rect? targetDomain = null,
-        Brush.Resource? fill = null)
+        Brush.Resource? fill = null
+    )
     {
         using RenderNode root = BuildTree(content, effect, fullBleed, fill);
         using var renderer = new RenderNodeRenderer(root, Options(outputScale, targetDomain));
@@ -39,12 +40,17 @@ internal static class FilteredShapeHarness
         bool fullBleed = false,
         int surface = DefaultSize,
         Rect? targetDomain = null,
-        Brush.Resource? fill = null)
+        Brush.Resource? fill = null
+    )
     {
         using RenderTarget target = RenderTarget.Create(surface, surface)
             ?? throw new InvalidOperationException("Could not allocate the resampling render target.");
         using var canvas = new ImmediateCanvas(
-            target, RenderIntent.Preview, 1f, logicalSize: new Size(surface, surface));
+            target,
+            RenderIntent.Preview,
+            1f,
+            logicalSize: new Size(surface, surface)
+        );
         canvas.Clear(Colors.Transparent);
 
         using (RenderNode root = BuildTree(content, effect, fullBleed, fill))
@@ -56,11 +62,7 @@ internal static class FilteredShapeHarness
         return target.Snapshot();
     }
 
-    private static RenderNode BuildTree(
-        Rect content,
-        FilterEffect effect,
-        bool fullBleed,
-        Brush.Resource? fill = null)
+    private static RenderNode BuildTree(Rect content, FilterEffect effect, bool fullBleed, Brush.Resource? fill = null)
     {
         Brush.Resource brush = fill ?? Brushes.Resource.White;
         RenderNode leaf = fullBleed
@@ -72,8 +74,8 @@ internal static class FilteredShapeHarness
         return node;
     }
 
-    private static RenderNodeRenderRequest Options(float outputScale = 1f, Rect? targetDomain = null)
-        => new()
+    private static RenderNodeRenderRequest Options(float outputScale = 1f, Rect? targetDomain = null) =>
+        new()
         {
             Intent = RenderIntent.Delivery,
             TargetDomain = targetDomain ?? new Rect(0, 0, DefaultSize, DefaultSize),

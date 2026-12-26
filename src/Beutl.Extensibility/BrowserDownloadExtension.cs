@@ -41,7 +41,8 @@ public sealed record BrowserDownloadOffer
     /// Whether requesting <see cref="Source"/> again returns the file. True only when the browser knows the file
     /// answered a GET; false for a file a page script generated, a response to another method, or an unknown method.
     /// </summary>
-    public bool CanRequestAgain => !IsGenerated && string.Equals(RequestMethod, "GET", StringComparison.OrdinalIgnoreCase);
+    public bool CanRequestAgain =>
+        !IsGenerated && string.Equals(RequestMethod, "GET", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -73,7 +74,8 @@ public sealed class BrowserDownloadImportContext
         IEditorContext editorContext,
         string fileName,
         BrowserDownloadOffer offer,
-        string? pageData)
+        string? pageData
+    )
     {
         ArgumentNullException.ThrowIfNull(editorContext);
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
@@ -123,8 +125,12 @@ public abstract class BrowserDownloadExtension : Extension
     /// download, its progress UI and its destination, and should await it before returning true.
     /// The token is canceled when the user cancels the download or closes the browser tab.
     /// </summary>
-    public virtual ValueTask<bool> TryDownloadPageAsync(IEditorContext editorContext, Uri page,
-        string? pageTitle, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+    public virtual ValueTask<bool> TryDownloadPageAsync(
+        IEditorContext editorContext,
+        Uri page,
+        string? pageTitle,
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult(false);
 
     /// <summary>
     /// Decides whether this extension takes over <paramref name="offer"/>. Called on the UI thread when a page offers
@@ -140,6 +146,8 @@ public abstract class BrowserDownloadExtension : Extension
     /// An exception is reported in the browser's download prompt as a failure to add the saved file. The token is
     /// canceled when the user cancels the download in the prompt.
     /// </remarks>
-    public virtual ValueTask<bool> ImportAsync(BrowserDownloadImportContext context, CancellationToken cancellationToken)
-        => ValueTask.FromResult(false);
+    public virtual ValueTask<bool> ImportAsync(
+        BrowserDownloadImportContext context,
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult(false);
 }

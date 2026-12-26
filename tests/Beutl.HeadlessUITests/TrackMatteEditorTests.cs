@@ -58,8 +58,10 @@ public sealed class TrackMatteEditorTests
                 FAMenuFlyoutSubItem sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
                 await OpenSubMenuAsync(sources);
                 FAToggleMenuFlyoutItem[] choices = sources.Items.OfType<FAToggleMenuFlyoutItem>().ToArray();
-                Assert.That(choices.Select(item => item.Text),
-                    Is.EqualTo(new[] { Strings.MatteSourceAbove, Strings.MatteSourceBelow, StatusStrings.None, "0" }));
+                Assert.That(
+                    choices.Select(item => item.Text),
+                    Is.EqualTo(new[] { Strings.MatteSourceAbove, Strings.MatteSourceBelow, StatusStrings.None, "0" })
+                );
                 Assert.That(Item(sources, Strings.MatteSourceAbove).IsChecked, Is.True);
                 string capture = $"{language}-{width}-{(light ? "light" : "dark")}";
                 HeadlessCapture.SaveIfRequested(choices[0], "track-matte", $"sources-{capture}");
@@ -120,9 +122,15 @@ public sealed class TrackMatteEditorTests
                 Assert.That(source.IsVisibleInOutput.Value, Is.True, "the service enforces the lock too");
                 Flyout(sourceView).Hide();
             }
-            finally { TimelineTestHost.Close(view, window); }
+            finally
+            {
+                TimelineTestHost.Close(view, window);
+            }
         }
-        finally { CultureInfo.CurrentUICulture = oldCulture; }
+        finally
+        {
+            CultureInfo.CurrentUICulture = oldCulture;
+        }
     }
 
     [AvaloniaTest]
@@ -143,7 +151,12 @@ public sealed class TrackMatteEditorTests
         var clock = editor.GetRequiredService<IEditorClock>();
         clock.Seek(MediaTime.Zero);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 640, Height = 550 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 550,
+        };
         try
         {
             window.Show();
@@ -206,16 +219,26 @@ public sealed class TrackMatteEditorTests
             model.SetMatteSource(MatteSourceKind.Below);
             Assert.That(target.MatteSourceKind.Value, Is.EqualTo(MatteSourceKind.Above));
         }
-        finally { TimelineTestHost.Close(view, window); }
+        finally
+        {
+            TimelineTestHost.Close(view, window);
+        }
     }
 
     [AvaloniaTest]
     public async Task ContextMenu_RefreshesSourceLayers_AndCanDisableAndClearTheMatte()
     {
         (EditViewModel editor, TimelineTabViewModel timeline, Element source, Element target) = await Open();
-        editor.GetRequiredService<IElementAttributeService>().SetTrackMatte(target, MatteSourceKind.Layer, 0, MatteMode.Luma);
+        editor
+            .GetRequiredService<IElementAttributeService>()
+            .SetTrackMatte(target, MatteSourceKind.Layer, 0, MatteMode.Luma);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 550 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 550,
+        };
         try
         {
             window.Show();
@@ -227,7 +250,8 @@ public sealed class TrackMatteEditorTests
             Assert.That(target.MatteMode.Value, Is.EqualTo(MatteMode.None));
             Assert.That(target.MatteSourceZIndex.Value, Is.EqualTo(0), "disabling preserves the source");
 
-            editor.GetRequiredService<ILayerAttributeService>()
+            editor
+                .GetRequiredService<ILayerAttributeService>()
                 .SetColor(editor.Scene, 0, Beutl.Media.Colors.White, "Text mask");
             editor.GetRequiredService<ILayerMoveService>().ApplyMove(editor.Scene, 0, 3, [source]);
             menu = await OpenMatteMenuAsync(element);
@@ -253,21 +277,32 @@ public sealed class TrackMatteEditorTests
             Assert.That(target.MatteSourceZIndex.Value, Is.EqualTo(3));
             Assert.That(target.MatteMode.Value, Is.EqualTo(MatteMode.InvertedAlpha));
         }
-        finally { TimelineTestHost.Close(view, window); }
+        finally
+        {
+            TimelineTestHost.Close(view, window);
+        }
     }
 
     [AvaloniaTest]
     public async Task Timeline_ShowsTheReferencedLayerAndFollowsUndo()
     {
         (EditViewModel editor, TimelineTabViewModel timeline, Element source, Element target) = await Open();
-        editor.GetRequiredService<IElementAttributeService>().SetTrackMatte(target, MatteSourceKind.Layer, 0, MatteMode.Alpha);
+        editor
+            .GetRequiredService<IElementAttributeService>()
+            .SetTrackMatte(target, MatteSourceKind.Layer, 0, MatteMode.Alpha);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 900, Height = 350 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 350,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            ElementView elementView = view.GetVisualDescendants().OfType<ElementView>()
+            ElementView elementView = view.GetVisualDescendants()
+                .OfType<ElementView>()
                 .Single(item => ((ElementViewModel)item.DataContext!).Model == target);
             TextBlock arrow = elementView.FindControl<TextBlock>("matteIndicator")!;
             Assert.That(arrow.IsVisible, Is.True);
@@ -280,7 +315,10 @@ public sealed class TrackMatteEditorTests
             HeadlessTestHelpers.Render();
             Assert.That(arrow.Text, Is.EqualTo("↑ 0"));
         }
-        finally { TimelineTestHost.Close(view, window); }
+        finally
+        {
+            TimelineTestHost.Close(view, window);
+        }
     }
 
     [AvaloniaTest]
@@ -292,7 +330,12 @@ public sealed class TrackMatteEditorTests
         editor.Scene.Children.Add(below);
         editor.HistoryManager.Commit();
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 640, Height = 550 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 550,
+        };
         try
         {
             window.Show();
@@ -300,8 +343,10 @@ public sealed class TrackMatteEditorTests
             FAMenuFlyoutSubItem menu = await OpenMatteMenuAsync(FindElement(view, target));
             FAMenuFlyoutSubItem sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
             await OpenSubMenuAsync(sources);
-            Assert.That(sources.Items.OfType<FAToggleMenuFlyoutItem>().Select(item => item.Text),
-                Is.EqualTo(new[] { Strings.MatteSourceAbove, Strings.MatteSourceBelow, StatusStrings.None, "0", "3" }));
+            Assert.That(
+                sources.Items.OfType<FAToggleMenuFlyoutItem>().Select(item => item.Text),
+                Is.EqualTo(new[] { Strings.MatteSourceAbove, Strings.MatteSourceBelow, StatusStrings.None, "0", "3" })
+            );
             HeadlessCapture.SaveIfRequested(Item(sources, "3"), "track-matte", "sources-both-sides");
             HeadlessTestHelpers.Click(Item(sources, "3"), move: true);
             Assert.That(target.MatteSourceZIndex.Value, Is.EqualTo(3));
@@ -309,7 +354,10 @@ public sealed class TrackMatteEditorTests
             Assert.That(editor.HistoryManager.Undo(), Is.True);
             Assert.That(target.MatteSourceZIndex.Value, Is.Null);
         }
-        finally { TimelineTestHost.Close(view, window); }
+        finally
+        {
+            TimelineTestHost.Close(view, window);
+        }
     }
 
     [AvaloniaTest]
@@ -337,7 +385,11 @@ public sealed class TrackMatteEditorTests
             Assert.That(editor.HistoryManager.Undo(), Is.True);
             await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(frame), TimeSpan.FromSeconds(20));
         }
-        finally { cache.Clear(); cache.IsEnabled = enabled; }
+        finally
+        {
+            cache.Clear();
+            cache.IsEnabled = enabled;
+        }
 
         void Add(int key)
         {
@@ -346,21 +398,23 @@ public sealed class TrackMatteEditorTests
         }
         bool Contains(int key)
         {
-            if (!cache.TryGet(key, out Ref<Beutl.Media.Bitmap>? bitmap)) return false;
+            if (!cache.TryGet(key, out Ref<Beutl.Media.Bitmap>? bitmap))
+                return false;
             bitmap.Dispose();
             return true;
         }
     }
 
-    private static ElementView FindElement(TimelineTabView view, Element element)
-        => view.GetVisualDescendants().OfType<ElementView>()
+    private static ElementView FindElement(TimelineTabView view, Element element) =>
+        view.GetVisualDescendants()
+            .OfType<ElementView>()
             .Single(item => ((ElementViewModel)item.DataContext!).Model == element);
 
-    private static FAMenuFlyout Flyout(ElementView element)
-        => (FAMenuFlyout)element.FindControl<Border>("border")!.ContextFlyout!;
+    private static FAMenuFlyout Flyout(ElementView element) =>
+        (FAMenuFlyout)element.FindControl<Border>("border")!.ContextFlyout!;
 
-    private static FAToggleMenuFlyoutItem Item(FAMenuFlyoutSubItem menu, string text)
-        => menu.Items.OfType<FAToggleMenuFlyoutItem>().Single(item => item.Text == text);
+    private static FAToggleMenuFlyoutItem Item(FAMenuFlyoutSubItem menu, string text) =>
+        menu.Items.OfType<FAToggleMenuFlyoutItem>().Single(item => item.Text == text);
 
     private static async Task<FAMenuFlyoutSubItem> OpenMatteMenuAsync(ElementView element)
     {
@@ -386,16 +440,18 @@ public sealed class TrackMatteEditorTests
             popup.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
             try
             {
-                await HeadlessTestHelpers.WaitUntilAsync(() =>
-                {
-                    HeadlessTestHelpers.Render();
-                    return first.Bounds.Height > 0;
-                }, TimeSpan.FromSeconds(2), "The track matte submenu did not lay out its items.");
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () =>
+                    {
+                        HeadlessTestHelpers.Render();
+                        return first.Bounds.Height > 0;
+                    },
+                    TimeSpan.FromSeconds(2),
+                    "The track matte submenu did not lay out its items."
+                );
                 return;
             }
-            catch (TimeoutException) when (attempt < 3)
-            {
-            }
+            catch (TimeoutException) when (attempt < 3) { }
         }
     }
 
@@ -406,7 +462,8 @@ public sealed class TrackMatteEditorTests
             [
                 new(MediaTime.Zero, MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => new RectShape())),
                 new(MediaTime.Zero, MediaTime.FromSeconds(4), 2, new ElementSource.EngineObject(() => new RectShape())),
-            ]);
+            ]
+        );
         Element source = editor.Scene.Children.Single(element => element.ZIndex.Value == 0);
         Element target = editor.Scene.Children.Single(element => element.ZIndex.Value == 2);
         editor.HistoryManager.Commit();

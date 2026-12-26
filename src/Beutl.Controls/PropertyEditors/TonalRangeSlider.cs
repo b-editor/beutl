@@ -28,14 +28,20 @@ public sealed class TonalRangeEventArgs(RoutedEvent routedEvent, TonalRangeHandl
 // High it is given.
 public partial class TonalRangeSlider : Control
 {
-    public static readonly RoutedEvent<TonalRangeEventArgs> DragStartedEvent =
-        RoutedEvent.Register<TonalRangeSlider, TonalRangeEventArgs>(nameof(DragStarted), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<TonalRangeEventArgs> DragStartedEvent = RoutedEvent.Register<
+        TonalRangeSlider,
+        TonalRangeEventArgs
+    >(nameof(DragStarted), RoutingStrategies.Bubble);
 
-    public static readonly RoutedEvent<TonalRangeEventArgs> DragDeltaEvent =
-        RoutedEvent.Register<TonalRangeSlider, TonalRangeEventArgs>(nameof(DragDelta), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<TonalRangeEventArgs> DragDeltaEvent = RoutedEvent.Register<
+        TonalRangeSlider,
+        TonalRangeEventArgs
+    >(nameof(DragDelta), RoutingStrategies.Bubble);
 
-    public static readonly RoutedEvent<TonalRangeEventArgs> DragCompletedEvent =
-        RoutedEvent.Register<TonalRangeSlider, TonalRangeEventArgs>(nameof(DragCompleted), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<TonalRangeEventArgs> DragCompletedEvent = RoutedEvent.Register<
+        TonalRangeSlider,
+        TonalRangeEventArgs
+    >(nameof(DragCompleted), RoutingStrategies.Bubble);
 
     internal const double Inset = 6;
     private const double BarHeight = 12;
@@ -54,8 +60,14 @@ public partial class TonalRangeSlider : Control
     static TonalRangeSlider()
     {
         AffectsRender<TonalRangeSlider>(
-            LowProperty, HighProperty, MinimumProperty, MaximumProperty,
-            BorderBrushProperty, HandleBrushProperty, HandleBorderBrushProperty);
+            LowProperty,
+            HighProperty,
+            MinimumProperty,
+            MaximumProperty,
+            BorderBrushProperty,
+            HandleBrushProperty,
+            HandleBorderBrushProperty
+        );
         FocusableProperty.OverrideDefaultValue<TonalRangeSlider>(false);
     }
 
@@ -123,7 +135,12 @@ public partial class TonalRangeSlider : Control
         // Immutable pens skip the compositor's per-frame resources, which a drag redraws every frame.
         IImmutableBrush fill = (HandleBrush ?? Brushes.White).ToImmutable();
         IImmutableBrush edge = (HandleBorderBrush ?? Brushes.Black).ToImmutable();
-        var handle = new HandlePens(new ImmutablePen(edge, 3), new ImmutablePen(fill, 1), new ImmutablePen(edge, 1), fill);
+        var handle = new HandlePens(
+            new ImmutablePen(edge, 3),
+            new ImmutablePen(fill, 1),
+            new ImmutablePen(edge, 1),
+            fill
+        );
         var border = BorderBrush is { } borderBrush ? new ImmutablePen(borderBrush.ToImmutable(), 1) : null;
         context.DrawRectangle(s_luminance, border, new RoundedRect(bar, 3));
         DrawHandle(context, bar, XOf(Low), handle);
@@ -168,9 +185,10 @@ public partial class TonalRangeSlider : Control
         double lowX = XOf(Low);
         double highX = XOf(High);
         // On shared ground the press picks the side it lies on, so handles that meet can be pulled apart.
-        TonalRangeHandle handle = Math.Abs(x - lowX) < Math.Abs(x - highX) || (Math.Abs(lowX - highX) < 0.5 && x < lowX)
-            ? TonalRangeHandle.Low
-            : TonalRangeHandle.High;
+        TonalRangeHandle handle =
+            Math.Abs(x - lowX) < Math.Abs(x - highX) || (Math.Abs(lowX - highX) < 0.5 && x < lowX)
+                ? TonalRangeHandle.Low
+                : TonalRangeHandle.High;
         double handleX = handle == TonalRangeHandle.Low ? lowX : highX;
         bool onHandle = Math.Abs(x - handleX) <= (GripSize / 2) + 2;
         _dragging = (handle, e.Pointer);

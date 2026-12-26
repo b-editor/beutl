@@ -30,7 +30,12 @@ public class ColorEditorAlignmentTests
             editor.KeyFrameCount = keyFrames;
             editor.MenuContent = new Border { Width = 24, Height = 24 };
         }
-        var window = new Window { Content = scope, Width = width, Height = 300 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = width,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -39,11 +44,17 @@ public class ColorEditorAlignmentTests
             double expected = input.TranslatePoint(default, scope)!.Value.X;
             foreach (PropertyEditor editor in new PropertyEditor[] { color, grading })
             {
-                Button button = editor.GetVisualDescendants().OfType<Button>().Single(c => c.Name == "PART_ColorPickerButton");
+                Button button = editor
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(c => c.Name == "PART_ColorPickerButton");
                 Assert.That(button.TranslatePoint(default, scope)!.Value.X, Is.EqualTo(expected).Within(1));
                 Assert.That(button.Bounds.Width, Is.EqualTo(input.Bounds.Width).Within(1));
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 }

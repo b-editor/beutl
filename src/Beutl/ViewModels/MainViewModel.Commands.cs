@@ -21,6 +21,6 @@ public sealed partial class MainViewModel : ICommandWindow
 
     internal void CloseTab(Action closeWindow) => Commands.CloseTab(closeWindow);
 
-    internal Task SwitchEditorAsync(EditorTabItem selectedTab, EditorExtension editorExtension)
-        => Commands.SwitchEditorAsync(selectedTab, editorExtension);
+    internal Task SwitchEditorAsync(EditorTabItem selectedTab, EditorExtension editorExtension) =>
+        Commands.SwitchEditorAsync(selectedTab, editorExtension);
 }

@@ -22,11 +22,7 @@ public class WorkingScaleClampConsistencyTests
     [Test]
     public void ExactClamp_NegativeOriginPreservesDensityWhenDeviceFootprintFits()
     {
-        var bounds = new Rect(
-            -0.5f,
-            0,
-            BufferDimensionBudget.EngineCeiling.MaxDimension - 0.5f,
-            1);
+        var bounds = new Rect(-0.5f, 0, BufferDimensionBudget.EngineCeiling.MaxDimension - 0.5f, 1);
         PixelSize deviceSize = PixelRect.FromRect(bounds, 1).Size;
         float coarse = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(bounds, 1);
         float exact = BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(bounds, 1);
@@ -34,7 +30,8 @@ public class WorkingScaleClampConsistencyTests
             [EffectiveScale.At(1)],
             [bounds],
             outputScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
         using var targets = new EffectTargets();
         var context = new CustomFilterEffectContext(
             targets,
@@ -42,7 +39,8 @@ public class WorkingScaleClampConsistencyTests
             {
                 WorkingScale = 1,
                 Budget = BufferDimensionBudget.EngineCeiling,
-            });
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -57,11 +55,7 @@ public class WorkingScaleClampConsistencyTests
     [Test]
     public void ExactClamp_TightensBelowTheCoarseEstimateWhenANegativeOriginAddsADevicePixel()
     {
-        var bounds = new Rect(
-            -0.5f,
-            0,
-            BufferDimensionBudget.EngineCeiling.MaxDimension,
-            1);
+        var bounds = new Rect(-0.5f, 0, BufferDimensionBudget.EngineCeiling.MaxDimension, 1);
         PixelSize deviceSize = PixelRect.FromRect(bounds, 1).Size;
         float coarse = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(bounds, 1);
         float exact = BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(bounds, 1);
@@ -69,7 +63,8 @@ public class WorkingScaleClampConsistencyTests
             [EffectiveScale.At(1)],
             [bounds],
             outputScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
 
         Assert.Multiple(() =>
         {
@@ -79,10 +74,12 @@ public class WorkingScaleClampConsistencyTests
             Assert.That(exact, Is.LessThanOrEqualTo(coarse));
             Assert.That(
                 PixelRect.FromRect(bounds, coarse).Width,
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
             Assert.That(
                 PixelRect.FromRect(bounds, exact).Width,
-                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
             Assert.That(planned.Value, Is.LessThan(1));
         });
     }
@@ -90,28 +87,27 @@ public class WorkingScaleClampConsistencyTests
     [Test]
     public void MaterializationPolicy_PreservesExactFitAtNegativeOrigin()
     {
-        var bounds = new Rect(
-            -0.5f,
-            0,
-            BufferDimensionBudget.EngineCeiling.MaxDimension - 0.5f,
-            1);
+        var bounds = new Rect(-0.5f, 0, BufferDimensionBudget.EngineCeiling.MaxDimension - 0.5f, 1);
         using var owner = new RenderRequestOwner();
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            targetDomain: bounds,
-            owner: owner));
-        var transaction = new NodeRecordingTransaction(
-            new RenderRequestRecorder(request),
-            new object(),
-            []);
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                targetDomain: bounds,
+                owner: owner
+            )
+        );
+        var transaction = new NodeRecordingTransaction(new RenderRequestRecorder(request), new object(), []);
         var context = new RenderNodeContext(transaction);
-        RenderFragmentHandle handle = context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-            static _ => { },
-            OpaqueRenderBoundsContract.Source(bounds),
-            RenderHitTestContract.None,
-            RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale));
+        RenderFragmentHandle handle = context.OpaqueSource(
+            OpaqueRenderDescription.CreateRequestLocal(
+                static _ => { },
+                OpaqueRenderBoundsContract.Source(bounds),
+                RenderHitTestContract.None,
+                RenderValueCardinality.Single,
+                RenderScaleContract.MaterializeAtWorkingScale
+            )
+        );
         RenderFragmentReference reference = transaction.GetReference(handle);
 
         Assert.Multiple(() =>
@@ -120,26 +116,21 @@ public class WorkingScaleClampConsistencyTests
             Assert.That(RenderMaterializationDensityPolicy.Clamp(reference, 1), Is.EqualTo(1));
             Assert.That(
                 PixelRect.FromRect(reference.Bounds, 1).Width,
-                Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
+                Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension)
+            );
         });
     }
 
     [Test]
     public void RasterApronClamp_PreservesDensityWhenExactApronedFootprintFits()
     {
-        var bounds = new Rect(
-            -0.5f,
-            0,
-            BufferDimensionBudget.EngineCeiling.MaxDimension - 2.5f,
-            1);
+        var bounds = new Rect(-0.5f, 0, BufferDimensionBudget.EngineCeiling.MaxDimension - 2.5f, 1);
         PixelRect footprint = RenderScaleUtilities.AddRasterApron(PixelRect.FromRect(bounds, 1));
 
         Assert.Multiple(() =>
         {
             Assert.That(footprint.Width, Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
-            Assert.That(
-                BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(bounds, 1),
-                Is.EqualTo(1));
+            Assert.That(BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(bounds, 1), Is.EqualTo(1));
         });
     }
 
@@ -165,19 +156,23 @@ public class WorkingScaleClampConsistencyTests
                     MaxWorkingScale = 8f,
                     DeviceGridOffset = default(Vector),
                     Budget = BufferDimensionBudget.Named(TestBufferDimension),
-                });
+                }
+            );
 
             executor.Flush();
 
-            float expected = BufferDimensionBudget.Named(TestBufferDimension)
+            float expected = BufferDimensionBudget
+                .Named(TestBufferDimension)
                 .ClampWorkingScale(s_pathologicalBounds, 8f);
             Assert.That(expected, Is.LessThan(8f), "the fixture must actually trigger the clamp");
             Assert.That(executor.WorkingScale, Is.EqualTo(expected));
             Assert.That(executor.CurrentTargets, Has.Count.EqualTo(1));
-            Assert.That(executor.CurrentTargets[0].Placement.Scale.Value, Is.EqualTo(executor.WorkingScale),
-                "the flushed buffer's density and the executor's WorkingScale must agree");
-            Assert.That(executor.CurrentTargets[0].RenderTarget!.Width,
-                Is.LessThanOrEqualTo(TestBufferDimension));
+            Assert.That(
+                executor.CurrentTargets[0].Placement.Scale.Value,
+                Is.EqualTo(executor.WorkingScale),
+                "the flushed buffer's density and the executor's WorkingScale must agree"
+            );
+            Assert.That(executor.CurrentTargets[0].RenderTarget!.Width, Is.LessThanOrEqualTo(TestBufferDimension));
         });
     }
 
@@ -185,26 +180,16 @@ public class WorkingScaleClampConsistencyTests
     [TestCase(0.5f, false)]
     [TestCase(1f, true)]
     [TestCase(0.5f, true)]
-    public void ForcedFlush_ApronBackedInput_UsesBoundaryAppropriateFootprint(
-        float density,
-        bool hasFilter)
+    public void ForcedFlush_ApronBackedInput_UsesBoundaryAppropriateFootprint(float density, bool hasFilter)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var bounds = new Rect(0, 0, 20, 12);
             PixelRect canonical = PixelRect.FromRect(bounds, density);
-            var apron = new PixelRect(
-                canonical.X - 1,
-                canonical.Y - 1,
-                canonical.Width + 2,
-                canonical.Height + 2);
+            var apron = new PixelRect(canonical.X - 1, canonical.Y - 1, canonical.Width + 2, canonical.Height + 2);
             using RenderTarget source = RenderTarget.Create(apron.Width, apron.Height)!;
-            var input = new EffectTarget(
-                source,
-                bounds,
-                EffectiveScale.At(density),
-                apron);
+            var input = new EffectTarget(source, bounds, EffectiveScale.At(density), apron);
             using var targets = new EffectTargets { input };
             using var builder = new SKImageFilterBuilder();
             using var executor = new FilterEffectExecutor(
@@ -214,13 +199,11 @@ public class WorkingScaleClampConsistencyTests
                 RenderRequestPurpose.Auxiliary,
                 drawableBrushMaterializer: null,
                 outputScale: density,
-                workingScale: density);
+                workingScale: density
+            );
             if (hasFilter)
             {
-                builder.AppendSKColorFilter(
-                    0,
-                    executor,
-                    static (_, _) => SKColorFilter.CreateLinearToSrgbGamma());
+                builder.AppendSKColorFilter(0, executor, static (_, _) => SKColorFilter.CreateLinearToSrgbGamma());
             }
 
             executor.Flush();
@@ -250,11 +233,7 @@ public class WorkingScaleClampConsistencyTests
             var bounds = new Rect(0, 0, 20, 12);
             PixelRect canonical = PixelRect.FromRect(bounds, density);
             using RenderTarget source = RenderTarget.Create(canonical.Width, canonical.Height)!;
-            var input = new EffectTarget(
-                source,
-                bounds,
-                EffectiveScale.At(density),
-                canonical);
+            var input = new EffectTarget(source, bounds, EffectiveScale.At(density), canonical);
             using var targets = new EffectTargets { input };
             using var builder = new SKImageFilterBuilder();
             using var executor = new FilterEffectExecutor(
@@ -264,7 +243,8 @@ public class WorkingScaleClampConsistencyTests
                 RenderRequestPurpose.Auxiliary,
                 drawableBrushMaterializer: null,
                 outputScale: density,
-                workingScale: density);
+                workingScale: density
+            );
 
             executor.Flush();
 
@@ -295,13 +275,18 @@ public class WorkingScaleClampConsistencyTests
                     OutputScale = 1f,
                     WorkingScale = 8f,
                     Budget = BufferDimensionBudget.Named(TestBufferDimension),
-                });
+                }
+            );
 
             using EffectTarget target = context.CreateTarget(s_pathologicalBounds);
 
-            Assert.That(target.IsEmpty, Is.False,
-                "an oversized request must degrade density, not return an empty target");
-            float expected = BufferDimensionBudget.Named(TestBufferDimension)
+            Assert.That(
+                target.IsEmpty,
+                Is.False,
+                "an oversized request must degrade density, not return an empty target"
+            );
+            float expected = BufferDimensionBudget
+                .Named(TestBufferDimension)
                 .ClampWorkingScale(s_pathologicalBounds, 8f);
             Assert.That(target.Placement.Scale.Value, Is.EqualTo(expected));
             Assert.That(target.RenderTarget!.Width, Is.LessThanOrEqualTo(TestBufferDimension));
@@ -321,7 +306,8 @@ public class WorkingScaleClampConsistencyTests
             drawableBrushMaterializer: null,
             outputScale: 1f,
             workingScale: 1f,
-            maxWorkingScale: 8f);
+            maxWorkingScale: 8f
+        );
 
         Assert.That(() => executor.Flush(), Throws.Nothing);
         Assert.Multiple(() =>
@@ -345,7 +331,8 @@ public class WorkingScaleClampConsistencyTests
             drawableBrushMaterializer: null,
             outputScale: 1f,
             workingScale: 1f,
-            maxWorkingScale: float.PositiveInfinity);
+            maxWorkingScale: float.PositiveInfinity
+        );
 
         var ex = Assert.Throws<InvalidOperationException>(() => executor.Flush());
         Assert.Multiple(() =>
@@ -359,9 +346,6 @@ public class WorkingScaleClampConsistencyTests
     private static EffectTargets CreateInvalidFlushTargets()
     {
         using RenderTarget source = RenderTarget.CreateNull(1, 1);
-        return new EffectTargets
-        {
-            new EffectTarget(source, new Rect(0, 0, -1, 10), EffectiveScale.At(1)),
-        };
+        return new EffectTargets { new EffectTarget(source, new Rect(0, 0, -1, 10), EffectiveScale.At(1)) };
     }
 }

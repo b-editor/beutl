@@ -5,9 +5,9 @@ namespace Beutl.Editor.Services;
 
 public interface IBufferStatus
 {
-    IReadOnlyReactiveProperty<double> Start { get; }  // pixel
+    IReadOnlyReactiveProperty<double> Start { get; } // pixel
 
-    IReadOnlyReactiveProperty<double> End { get; }    // pixel
+    IReadOnlyReactiveProperty<double> End { get; } // pixel
 
     IReadOnlyReactiveProperty<CacheBlock[]> CacheBlocks { get; }
 

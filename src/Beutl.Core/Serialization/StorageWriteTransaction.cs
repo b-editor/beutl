@@ -36,23 +36,25 @@ internal sealed class StorageWriteTransaction : IDisposable
     private static readonly AsyncLocal<Action<StorageWriteStep, string>?> s_faultInjector = new();
 
     private readonly object _sync = new();
+
     // File entries and compensations, in the order they were recorded.
     private readonly List<object> _journal = [];
+
     // Callbacks that update in-memory state only after the transaction commits.
     private readonly List<Action> _onCommit = [];
+
     // Keyed by spelling. An alias of a journaled file, such as another case on a case-insensitive volume or a path
     // through a link, is journaled again, and newest-first replay still ends on the bytes the file held before the
     // transaction. A case-insensitive key would instead merge distinct files on a case-sensitive volume and leave
     // the second one unrestored. Gates are restored after every other entry, so journal a gate before any other
     // write that can reach the same file.
     private readonly Dictionary<string, FileEntry> _files = new(StringComparer.Ordinal);
+
     // The temporary files a running batch has written, with what their destinations held, by destination.
     private Dictionary<string, (string Temporary, byte[]? PreviousBytes)>? _batch;
     private State _state;
 
-    private StorageWriteTransaction()
-    {
-    }
+    private StorageWriteTransaction() { }
 
     private enum State
     {
@@ -64,8 +66,8 @@ internal sealed class StorageWriteTransaction : IDisposable
     internal static StorageWriteTransaction? Current => s_current.Value;
 
     // The transaction on this flow, while it runs a batch.
-    internal static StorageWriteTransaction? CurrentBatch
-        => s_current.Value is { _batch: not null } transaction ? transaction : null;
+    internal static StorageWriteTransaction? CurrentBatch =>
+        s_current.Value is { _batch: not null } transaction ? transaction : null;
 
     internal static StorageWriteTransaction Begin()
     {
@@ -93,7 +95,8 @@ internal sealed class StorageWriteTransaction : IDisposable
         string temporaryPath,
         string destinationPath,
         bool overwrite,
-        bool isCompatibilityGate = false)
+        bool isCompatibilityGate = false
+    )
     {
         InjectFault(StorageWriteStep.Replace, destinationPath);
         if (s_current.Value is { } transaction)
@@ -187,11 +190,13 @@ internal sealed class StorageWriteTransaction : IDisposable
         string? earlier = null;
         lock (_sync)
         {
-            if (_batch!.TryGetValue(destinationPath, out var entry)) earlier = entry.Temporary;
+            if (_batch!.TryGetValue(destinationPath, out var entry))
+                earlier = entry.Temporary;
             _batch[destinationPath] = (temporaryPath, previousBytes);
         }
 
-        if (earlier is not null) TryDeleteTemporaryFile(earlier);
+        if (earlier is not null)
+            TryDeleteTemporaryFile(earlier);
     }
 
     // Takes back what this batch wrote for a file, which is written again, or now holds what it should already.
@@ -200,7 +205,8 @@ internal sealed class StorageWriteTransaction : IDisposable
         string temporary;
         lock (_sync)
         {
-            if (!_batch!.Remove(destinationPath, out var earlier)) return;
+            if (!_batch!.Remove(destinationPath, out var earlier))
+                return;
             temporary = earlier.Temporary;
         }
 
@@ -236,7 +242,12 @@ internal sealed class StorageWriteTransaction : IDisposable
             if (folders.Add(Path.GetDirectoryName(temporary)))
             {
                 InjectFault(StorageWriteStep.FlushDevice, temporary);
-                using var stream = new FileStream(temporary, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                using var stream = new FileStream(
+                    temporary,
+                    FileMode.Open,
+                    FileAccess.Write,
+                    FileShare.ReadWrite | FileShare.Delete
+                );
                 stream.Flush(flushToDisk: true);
             }
         }
@@ -257,7 +268,11 @@ internal sealed class StorageWriteTransaction : IDisposable
     [DllImport("libSystem.B.dylib", EntryPoint = "fsync", SetLastError = true)]
     private static extern int MacFSync(SafeHandle file);
 
-    internal static FileStream CreateTemporaryFile(string temporaryPath, string destinationPath, bool privateContents = false)
+    internal static FileStream CreateTemporaryFile(
+        string temporaryPath,
+        string destinationPath,
+        bool privateContents = false
+    )
     {
         var options = new FileStreamOptions
         {
@@ -408,7 +423,8 @@ internal sealed class StorageWriteTransaction : IDisposable
             {
                 s_logger.LogWarning(
                     "Kept the compatibility metadata written to {Path} because the failed save could not restore every file it covers.",
-                    gate.FullPath);
+                    gate.FullPath
+                );
             }
 
             return false;
@@ -527,9 +543,7 @@ internal sealed class StorageWriteTransaction : IDisposable
             {
                 File.Delete(temporaryPath);
             }
-            catch
-            {
-            }
+            catch { }
         }
     }
 
@@ -538,7 +552,8 @@ internal sealed class StorageWriteTransaction : IDisposable
         string destinationPath,
         bool overwrite,
         bool isCompatibilityGate,
-        byte[]? knownPreviousBytes = null)
+        byte[]? knownPreviousBytes = null
+    )
     {
         string fullPath = Path.GetFullPath(destinationPath);
         lock (_sync)
@@ -553,9 +568,13 @@ internal sealed class StorageWriteTransaction : IDisposable
 
             // A move that may not overwrite either creates the destination or fails, so only a replacement has
             // previous bytes to keep. The entry is added after the move because a failed move changes nothing.
-            byte[]? previousBytes = knownPreviousBytes ?? (overwrite && File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null);
+            byte[]? previousBytes = knownPreviousBytes
+                ?? (overwrite && File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null);
             UnixFileMode? previousMode = MovePreservingPermissions(temporaryPath, destinationPath, overwrite);
-            var entry = new FileEntry(fullPath, previousBytes, previousMode) { IsCompatibilityGate = isCompatibilityGate };
+            var entry = new FileEntry(fullPath, previousBytes, previousMode)
+            {
+                IsCompatibilityGate = isCompatibilityGate,
+            };
             _files.Add(fullPath, entry);
             _journal.Add(entry);
         }
@@ -571,7 +590,8 @@ internal sealed class StorageWriteTransaction : IDisposable
             // is added after the delete, because a failed delete changes nothing.
             bool journal = !_files.ContainsKey(fullPath) && File.Exists(fullPath);
             byte[]? previousBytes = journal ? File.ReadAllBytes(fullPath) : null;
-            UnixFileMode? previousMode = journal && !OperatingSystem.IsWindows() ? File.GetUnixFileMode(fullPath) : null;
+            UnixFileMode? previousMode =
+                journal && !OperatingSystem.IsWindows() ? File.GetUnixFileMode(fullPath) : null;
             File.Delete(fullPath);
             OwnFileWrites.RecordDeleted(fullPath);
             if (journal)

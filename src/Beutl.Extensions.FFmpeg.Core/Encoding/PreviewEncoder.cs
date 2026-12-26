@@ -11,7 +11,14 @@ public sealed class PreviewEncoder : IDisposable
     private readonly PreviewEncoderStart _settings;
     private bool _started;
 
-    public PreviewEncoder(int width, int height, bool hdr, bool audio = false, bool relayed = true, bool background = false)
+    public PreviewEncoder(
+        int width,
+        int height,
+        bool hdr,
+        bool audio = false,
+        bool relayed = true,
+        bool background = false
+    )
     {
         int capacity = PreviewEncodingFormat.BufferBytes(width, height, hdr, audio);
         _buffer = SharedMemoryBuffer.Create($"beutl-preview-{Guid.NewGuid():N}", capacity);
@@ -31,18 +38,30 @@ public sealed class PreviewEncoder : IDisposable
         var connection = await _worker.EnsureStartedAsync(ct).ConfigureAwait(false);
         if (!_started)
         {
-            var response = await connection.SendAndReceiveAsync(
-                IpcMessage.Create(connection.NextId(), MessageType.StartPreviewEncoder, _settings), ct).ConfigureAwait(false);
-            if (response.Type == MessageType.Error) throw new InvalidOperationException(response.Error);
+            var response = await connection
+                .SendAndReceiveAsync(
+                    IpcMessage.Create(connection.NextId(), MessageType.StartPreviewEncoder, _settings),
+                    ct
+                )
+                .ConfigureAwait(false);
+            if (response.Type == MessageType.Error)
+                throw new InvalidOperationException(response.Error);
             _started = true;
             // The worker opened the buffer before it answered, so both ends hold it: remove its name, and a crash of
             // either leaves nothing behind.
             _buffer.UnlinkBacking();
         }
-        if (pixels.Length != _buffer.Capacity) throw new ArgumentException("Unexpected preview frame size.", nameof(pixels));
+        if (pixels.Length != _buffer.Capacity)
+            throw new ArgumentException("Unexpected preview frame size.", nameof(pixels));
         _buffer.Write(pixels.Span);
-        var packet = await connection.RequestAsync<PreviewEncoderFrame, PreviewEncodedPacket>(
-            MessageType.EncodePreviewFrame, MessageType.EncodePreviewFrameResult, new(keyFrame), ct).ConfigureAwait(false);
+        var packet = await connection
+            .RequestAsync<PreviewEncoderFrame, PreviewEncodedPacket>(
+                MessageType.EncodePreviewFrame,
+                MessageType.EncodePreviewFrameResult,
+                new(keyFrame),
+                ct
+            )
+            .ConfigureAwait(false);
         return packet.Data;
     }
 

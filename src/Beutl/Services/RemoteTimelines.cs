@@ -18,13 +18,18 @@ internal sealed class RemoteTimelines : IAsyncDisposable
 {
     private readonly IRemoteSceneSource _scenes;
     private readonly RemoteProjectCatalog _catalog;
+
     // The scene a session plays in a project, which the timeline shows unless the phone names another.
     private readonly Func<RemoteSession, string, string?> _playedScene;
     private readonly TimeSpan _settle;
     private readonly RemoteSessionProjects<RemoteTimelineWatch> _projects;
 
-    public RemoteTimelines(IRemoteSceneSource scenes, RemoteProjectCatalog catalog, Func<RemoteSession, string, string?> playedScene,
-        TimeSpan? settle = null)
+    public RemoteTimelines(
+        IRemoteSceneSource scenes,
+        RemoteProjectCatalog catalog,
+        Func<RemoteSession, string, string?> playedScene,
+        TimeSpan? settle = null
+    )
     {
         _scenes = scenes;
         _catalog = catalog;
@@ -43,13 +48,20 @@ internal sealed class RemoteTimelines : IAsyncDisposable
     public void Register(RemoteMethods methods)
     {
         const string capability = RemoteTimelineMethods.Capability;
-        methods.Add<RemoteTimelineParams, RemoteTimelineOverview>(capability, RemoteTimelineMethods.Subscribe, SubscribeAsync);
-        methods.Add<RemoteTimelineParams, object?>(capability, RemoteTimelineMethods.Unsubscribe,
+        methods.Add<RemoteTimelineParams, RemoteTimelineOverview>(
+            capability,
+            RemoteTimelineMethods.Subscribe,
+            SubscribeAsync
+        );
+        methods.Add<RemoteTimelineParams, object?>(
+            capability,
+            RemoteTimelineMethods.Unsubscribe,
             async (session, parameters, _) =>
             {
                 await EndAsync(session, parameters.ProjectId).ConfigureAwait(false);
                 return null;
-            });
+            }
+        );
     }
 
     // The phone left the project (projects/close).
@@ -58,11 +70,15 @@ internal sealed class RemoteTimelines : IAsyncDisposable
     private async Task EndAsync(RemoteSession session, string projectId)
     {
         RemoteTimelineWatch? watch = _projects.Close(session, projectId);
-        if (watch is not null) await watch.DisposeAsync().ConfigureAwait(false);
+        if (watch is not null)
+            await watch.DisposeAsync().ConfigureAwait(false);
     }
 
-    private async Task<RemoteTimelineOverview> SubscribeAsync(RemoteSession session, RemoteTimelineParams parameters,
-        CancellationToken cancellationToken)
+    private async Task<RemoteTimelineOverview> SubscribeAsync(
+        RemoteSession session,
+        RemoteTimelineParams parameters,
+        CancellationToken cancellationToken
+    )
     {
         string projectId = parameters.ProjectId;
         long closes = _projects.CloseCount(session, projectId);
@@ -73,22 +89,36 @@ internal sealed class RemoteTimelines : IAsyncDisposable
         if (found is null)
         {
             await EndAsync(session, projectId).ConfigureAwait(false);
-            throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The project is not loaded. Open it with projects/open first.");
+            throw new RemoteRpcException(
+                RemoteErrorCodes.ProjectNotOpen,
+                "The project is not loaded. Open it with projects/open first."
+            );
         }
 
         if (existing is null || !ReferenceEquals(existing.Scene, found.Scene))
         {
-            var created = new RemoteTimelineWatch(projectId, found.Scene, found.Path, _settle,
-                overview => session.NotifyAs(RemoteTimelineMethods.Changed, overview));
+            var created = new RemoteTimelineWatch(projectId, found.Scene, found.Path, _settle, overview =>
+                session.NotifyAs(RemoteTimelineMethods.Changed, overview)
+            );
             await created.StartAsync().ConfigureAwait(false);
-            RemoteSessionInsertOutcome outcome = _projects.AddOrReplace(session, projectId, closes, created,
-                out RemoteTimelineWatch? replaced);
-            if (replaced is not null) await replaced.DisposeAsync().ConfigureAwait(false);
+            RemoteSessionInsertOutcome outcome = _projects.AddOrReplace(
+                session,
+                projectId,
+                closes,
+                created,
+                out RemoteTimelineWatch? replaced
+            );
+            if (replaced is not null)
+                await replaced.DisposeAsync().ConfigureAwait(false);
             if (outcome != RemoteSessionInsertOutcome.Added)
             {
                 await created.DisposeAsync().ConfigureAwait(false);
-                if (outcome == RemoteSessionInsertOutcome.ClosedOrDisposed) throw new RemoteSessionClosedException("The session ended.");
-                throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The phone closed the project meanwhile.");
+                if (outcome == RemoteSessionInsertOutcome.ClosedOrDisposed)
+                    throw new RemoteSessionClosedException("The session ended.");
+                throw new RemoteRpcException(
+                    RemoteErrorCodes.ProjectNotOpen,
+                    "The phone closed the project meanwhile."
+                );
             }
             _projects.Track(session);
             try
@@ -100,7 +130,8 @@ internal sealed class RemoteTimelines : IAsyncDisposable
                 // The first overview failed (the phone cancelled, say): drop this watch unless another request has
                 // already replaced it, so no watch stays attached that never sends.
                 bool removed = _projects.TryRemoveIfSame(session, projectId, created);
-                if (removed) await created.DisposeAsync().ConfigureAwait(false);
+                if (removed)
+                    await created.DisposeAsync().ConfigureAwait(false);
                 throw;
             }
         }
@@ -144,13 +175,19 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
     private bool _started;
     private bool _queued;
     private bool _disposed;
+
     // Counts the edits, so one made while the first overview was read is not lost.
     private long _changes;
     private byte[] _sent = [];
     private int _builds;
 
-    internal RemoteTimelineWatch(string projectId, Scene scene, string scenePath, TimeSpan settle,
-        Action<RemoteTimelineOverview> changed)
+    internal RemoteTimelineWatch(
+        string projectId,
+        Scene scene,
+        string scenePath,
+        TimeSpan settle,
+        Action<RemoteTimelineOverview> changed
+    )
     {
         ProjectId = projectId;
         Scene = scene;
@@ -179,7 +216,8 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         try
         {
             long changes;
-            lock (_gate) changes = _changes;
+            lock (_gate)
+                changes = _changes;
             (overview, byte[] bytes) = await BuildAsync(cancellationToken).ConfigureAwait(false);
             lock (_gate)
             {
@@ -189,8 +227,12 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
                 _queued |= refresh;
             }
         }
-        finally { _build.Release(); }
-        if (refresh) _ = FlushAsync();
+        finally
+        {
+            _build.Release();
+        }
+        if (refresh)
+            _ = FlushAsync();
         return overview;
     }
 
@@ -198,7 +240,8 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
     {
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _attached = true;
         }
         Scene.Edited += OnSceneEdited;
@@ -208,17 +251,20 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         // Names and colors are the editor's alone, so changing them raises no Edited.
         Scene.Children.Attached += OnElementAttached;
         Scene.Children.Detached += OnElementDetached;
-        foreach (Element element in Scene.Children) Watch(element);
+        foreach (Element element in Scene.Children)
+            Watch(element);
         Scene.Layers.Attached += OnLayerAttached;
         Scene.Layers.Detached += OnLayerDetached;
-        foreach (TimelineLayer layer in Scene.Layers) layer.Name.ValueChanged += OnNameChanged;
+        foreach (TimelineLayer layer in Scene.Layers)
+            layer.Name.ValueChanged += OnNameChanged;
     }
 
     private void Detach()
     {
         lock (_gate)
         {
-            if (!_attached) return;
+            if (!_attached)
+                return;
             _attached = false;
         }
         Scene.Edited -= OnSceneEdited;
@@ -227,10 +273,12 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         Scene.FrameRate.ValueChanged -= OnFrameRateChanged;
         Scene.Children.Attached -= OnElementAttached;
         Scene.Children.Detached -= OnElementDetached;
-        foreach (Element element in Scene.Children) Unwatch(element);
+        foreach (Element element in Scene.Children)
+            Unwatch(element);
         Scene.Layers.Attached -= OnLayerAttached;
         Scene.Layers.Detached -= OnLayerDetached;
-        foreach (TimelineLayer layer in Scene.Layers) layer.Name.ValueChanged -= OnNameChanged;
+        foreach (TimelineLayer layer in Scene.Layers)
+            layer.Name.ValueChanged -= OnNameChanged;
     }
 
     private void Watch(Element element)
@@ -286,7 +334,8 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         lock (_gate)
         {
             _changes++;
-            if (_disposed || !_started || _queued) return;
+            if (_disposed || !_started || _queued)
+                return;
             _queued = true;
         }
         _ = FlushAsync();
@@ -301,17 +350,23 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
             await _build.WaitAsync(token).ConfigureAwait(false);
             try
             {
-                lock (_gate) _queued = false;
+                lock (_gate)
+                    _queued = false;
                 var (overview, bytes) = await BuildAsync(token).ConfigureAwait(false);
                 bool changed;
                 lock (_gate)
                 {
                     changed = !_disposed && !bytes.AsSpan().SequenceEqual(_sent);
-                    if (changed) _sent = bytes;
+                    if (changed)
+                        _sent = bytes;
                 }
-                if (changed) _changed(overview);
+                if (changed)
+                    _changed(overview);
             }
-            finally { _build.Release(); }
+            finally
+            {
+                _build.Release();
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (ObjectDisposedException) when (token.IsCancellationRequested) { }
@@ -324,13 +379,19 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
     private async Task<(RemoteTimelineOverview Overview, byte[] Bytes)> BuildAsync(CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _builds);
-        RemoteTimelineSnapshot snapshot = await OnUIThreadAsync(() => RemoteTimelineSnapshot.Take(Scene, ScenePath)).ConfigureAwait(false);
+        RemoteTimelineSnapshot snapshot = await OnUIThreadAsync(() => RemoteTimelineSnapshot.Take(Scene, ScenePath))
+            .ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return await Task.Run(() => Compose(ProjectId, snapshot, MaxOverviewBytes), cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() => Compose(ProjectId, snapshot, MaxOverviewBytes), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // The overview of a scene, its elements by start time until the next would not fit in budget bytes.
-    internal static (RemoteTimelineOverview Overview, byte[] Bytes) Compose(string projectId, RemoteTimelineSnapshot scene, int budget)
+    internal static (RemoteTimelineOverview Overview, byte[] Bytes) Compose(
+        string projectId,
+        RemoteTimelineSnapshot scene,
+        int budget
+    )
     {
         RemoteTimelineElementSnapshot[] order = [.. scene.Elements];
         Array.Sort(order, static (a, b) =>
@@ -340,15 +401,29 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         });
 
         Rational rate = scene.FrameRate;
-        var header = new RemoteTimelineOverview(projectId, scene.Path, scene.Duration.ToSeconds(),
-            RemoteProjectCatalog.RateText(rate), [], order.Length, IsTruncated: true);
+        var header = new RemoteTimelineOverview(
+            projectId,
+            scene.Path,
+            scene.Duration.ToSeconds(),
+            RemoteProjectCatalog.RateText(rate),
+            [],
+            order.Length,
+            IsTruncated: true
+        );
         int used = Size(header);
         var tracks = new SortedDictionary<int, List<RemoteTimelineElement>>();
         bool truncated = false;
         foreach (RemoteTimelineElementSnapshot element in order)
         {
-            var item = new RemoteTimelineElement(element.Id.ToString(), element.Name, (element.Start - scene.Start).ToSeconds(),
-                element.Length.ToSeconds(), element.Kind, $"#{element.Color.R:X2}{element.Color.G:X2}{element.Color.B:X2}", element.IsEnabled);
+            var item = new RemoteTimelineElement(
+                element.Id.ToString(),
+                element.Name,
+                (element.Start - scene.Start).ToSeconds(),
+                element.Length.ToSeconds(),
+                element.Kind,
+                $"#{element.Color.R:X2}{element.Color.G:X2}{element.Color.B:X2}",
+                element.IsEnabled
+            );
             // Each member is followed by a comma, at most.
             int size = Size(item) + 1;
             bool newTrack = !tracks.TryGetValue(element.Track, out var elements);
@@ -360,13 +435,17 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
                 break;
             }
             used += size;
-            if (newTrack) tracks[element.Track] = elements = [];
+            if (newTrack)
+                tracks[element.Track] = elements = [];
             elements!.Add(item);
         }
 
         var overview = header with
         {
-            Tracks = [.. tracks.Select(pair => new RemoteTimelineTrack(pair.Key, scene.LayerName(pair.Key), pair.Value))],
+            Tracks =
+            [
+                .. tracks.Select(pair => new RemoteTimelineTrack(pair.Key, scene.LayerName(pair.Key), pair.Value)),
+            ],
             IsTruncated = truncated,
         };
         return (overview, JsonSerializer.SerializeToUtf8Bytes(overview, RemoteJson.Options));
@@ -381,14 +460,22 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         {
             switch (obj)
             {
-                case SourceVideo: return RemoteTimelineElementKind.Video;
-                case SourceImage: return RemoteTimelineElementKind.Image;
-                case TextBlock: return RemoteTimelineElementKind.Text;
-                case Shape: return RemoteTimelineElementKind.Shape;
-                case DrawableGroup: return RemoteTimelineElementKind.Group;
-                case SceneDrawable: return RemoteTimelineElementKind.Scene;
-                case Sound: return RemoteTimelineElementKind.Audio;
-                case Drawable: return RemoteTimelineElementKind.Other;
+                case SourceVideo:
+                    return RemoteTimelineElementKind.Video;
+                case SourceImage:
+                    return RemoteTimelineElementKind.Image;
+                case TextBlock:
+                    return RemoteTimelineElementKind.Text;
+                case Shape:
+                    return RemoteTimelineElementKind.Shape;
+                case DrawableGroup:
+                    return RemoteTimelineElementKind.Group;
+                case SceneDrawable:
+                    return RemoteTimelineElementKind.Scene;
+                case Sound:
+                    return RemoteTimelineElementKind.Audio;
+                case Drawable:
+                    return RemoteTimelineElementKind.Other;
             }
         }
         return RemoteTimelineElementKind.Other;
@@ -404,14 +491,15 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         return Dispatcher.UIThread.InvokeAsync(action).GetTask();
     }
 
-    private static Task<T> OnUIThreadAsync<T>(Func<T> read)
-        => Dispatcher.UIThread.CheckAccess() ? Task.FromResult(read()) : Dispatcher.UIThread.InvokeAsync(read).GetTask();
+    private static Task<T> OnUIThreadAsync<T>(Func<T> read) =>
+        Dispatcher.UIThread.CheckAccess() ? Task.FromResult(read()) : Dispatcher.UIThread.InvokeAsync(read).GetTask();
 
     public async ValueTask DisposeAsync()
     {
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
         }
         _stop.Cancel();
@@ -421,12 +509,25 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
 
 // What the overview needs of an element, read on the UI thread.
 internal readonly record struct RemoteTimelineElementSnapshot(
-    Guid Id, string Name, MediaTime Start, MediaTime Length, int Track, RemoteTimelineElementKind Kind, Color Color, bool IsEnabled);
+    Guid Id,
+    string Name,
+    MediaTime Start,
+    MediaTime Length,
+    int Track,
+    RemoteTimelineElementKind Kind,
+    Color Color,
+    bool IsEnabled
+);
 
 // What the overview needs of a scene, read on the UI thread in one pass over its elements.
 internal sealed record RemoteTimelineSnapshot(
-    string Path, MediaTime Start, MediaTime Duration, Rational FrameRate, IReadOnlyList<RemoteTimelineElementSnapshot> Elements,
-    IReadOnlyDictionary<int, string> LayerNames)
+    string Path,
+    MediaTime Start,
+    MediaTime Duration,
+    Rational FrameRate,
+    IReadOnlyList<RemoteTimelineElementSnapshot> Elements,
+    IReadOnlyDictionary<int, string> LayerNames
+)
 {
     public string LayerName(int track) => LayerNames.GetValueOrDefault(track, "");
 
@@ -436,9 +537,16 @@ internal sealed record RemoteTimelineSnapshot(
         int index = 0;
         foreach (Element element in scene.Children)
         {
-            elements[index++] = new RemoteTimelineElementSnapshot(element.Id.Value, Shorten(element.Name.Value ?? ""), element.Start.Value,
-                element.Length.Value, element.ZIndex.Value, RemoteTimelineWatch.KindOf(element), element.AccentColor.Value,
-                element.IsEnabled.Value);
+            elements[index++] = new RemoteTimelineElementSnapshot(
+                element.Id.Value,
+                Shorten(element.Name.Value ?? ""),
+                element.Start.Value,
+                element.Length.Value,
+                element.ZIndex.Value,
+                RemoteTimelineWatch.KindOf(element),
+                element.AccentColor.Value,
+                element.IsEnabled.Value
+            );
         }
         var names = new Dictionary<int, string>();
         foreach (TimelineLayer layer in scene.Layers)
@@ -446,15 +554,24 @@ internal sealed record RemoteTimelineSnapshot(
             if (!string.IsNullOrEmpty(layer.Name.Value))
                 names[layer.ZIndex.Value] = Shorten(layer.Name.Value);
         }
-        return new RemoteTimelineSnapshot(path, scene.Start.Value, scene.Duration.Value, scene.FrameRate.Value, elements, names);
+        return new RemoteTimelineSnapshot(
+            path,
+            scene.Start.Value,
+            scene.Duration.Value,
+            scene.FrameRate.Value,
+            elements,
+            names
+        );
     }
 
     private static string Shorten(string name)
     {
-        if (name.Length <= RemoteTimelineWatch.MaxNameLength) return name;
+        if (name.Length <= RemoteTimelineWatch.MaxNameLength)
+            return name;
         int length = RemoteTimelineWatch.MaxNameLength;
         // Never split a surrogate pair.
-        if (char.IsHighSurrogate(name[length - 1])) length--;
+        if (char.IsHighSurrogate(name[length - 1]))
+            length--;
         return name[..length];
     }
 }

@@ -35,10 +35,16 @@ public sealed class CloudStorageActionsTests
         vm.ViewMode.Value = mode;
         await scope.LoadFirstAsync(Response(visibility: visibility));
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var list = view.FindControl<ListBox>("StorageItems")!;
             list.SelectedIndex = 0;
             RightClick(window, list.ContainerFromIndex(1)!);
@@ -52,9 +58,15 @@ public sealed class CloudStorageActionsTests
             };
             Assert.That(ActionIds(view), Is.EqualTo(expected));
             HeadlessCapture.SaveIfRequested(
-                view.StorageMenu!.Popup.Child!, nameof(CloudStorageActionsTests), $"menu-{mode}-{visibility}");
+                view.StorageMenu!.Popup.Child!,
+                nameof(CloudStorageActionsTests),
+                $"menu-{mode}-{visibility}"
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -64,10 +76,16 @@ public sealed class CloudStorageActionsTests
         await scope.LoadFirstAsync(Response());
         var vm = scope.ViewModel;
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var list = view.FindControl<ListBox>("StorageItems")!;
             RightClick(window, list.ContainerFromIndex(0)!);
             Assert.That(ActionIds(view), Is.EqualTo(new[] { "open", "rename", "move", "delete" }));
@@ -86,7 +104,10 @@ public sealed class CloudStorageActionsTests
             HeadlessTestHelpers.Settle();
             Assert.That(ActionIds(view), Is.EqualTo(new[] { "createFolder", "refresh" }));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -99,11 +120,21 @@ public sealed class CloudStorageActionsTests
         await WaitFor(() => scope.Handler.Requests.Count == 2);
         scope.Handler.Requests[1].Complete(Response(folder: "folder & 日本", empty: true));
         await navigate;
-        var view = new CloudStorageView { DataContext = vm, NamePrompt = (_, _, _) => Task.FromResult<string?>("  New folder  ") };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var view = new CloudStorageView
+        {
+            DataContext = vm,
+            NamePrompt = (_, _, _) => Task.FromResult<string?>("  New folder  "),
+        };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             window.MouseDown(new Point(300, 260), MouseButton.Right);
             window.MouseUp(new Point(300, 260), MouseButton.Right);
             HeadlessTestHelpers.Settle();
@@ -123,7 +154,10 @@ public sealed class CloudStorageActionsTests
             Assert.That(vm.Items.Single().Id, Is.EqualTo("fresh"));
             Assert.That(scope.Handler.UsageAuthorizations, Has.Count.EqualTo(2));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -150,7 +184,11 @@ public sealed class CloudStorageActionsTests
     [TestCase("move", "POST", "/api/v3/storage/files/batch")]
     [TestCase("setPublic", "POST", "/api/v3/storage/files/batch")]
     [TestCase("delete", "POST", "/api/v3/storage/files/batch")]
-    public async Task FileOperationsUseTheCapturedOwnerAndRefreshAfterCompletion(string action, string method, string path)
+    public async Task FileOperationsUseTheCapturedOwnerAndRefreshAfterCompletion(
+        string action,
+        string method,
+        string path
+    )
     {
         await using var scope = new StorageScope();
         var vm = scope.ViewModel;
@@ -202,15 +240,24 @@ public sealed class CloudStorageActionsTests
         Assert.That(context.Items[0].Activity.IsActive.Value, Is.True);
         Assert.That(context.Items[0].Activity.IsIndeterminate.Value, Is.True);
         Assert.That(request.Method.Method, Is.EqualTo(method));
-        Assert.That(Uri.UnescapeDataString(request.Uri.AbsolutePath), Is.EqualTo("/api/v3/storage/folders/folder & 日本"));
-        if (action == "delete") Assert.That(request.Uri.Query, Does.Contain("recursive=true"));
+        Assert.That(
+            Uri.UnescapeDataString(request.Uri.AbsolutePath),
+            Is.EqualTo("/api/v3/storage/folders/folder & 日本")
+        );
+        if (action == "delete")
+            Assert.That(request.Uri.Query, Does.Contain("recursive=true"));
         else
         {
             using var body = JsonDocument.Parse(await request.ReadBodyAsync());
-            if (action == "move") Assert.That(body.RootElement.GetProperty("parentId").ValueKind, Is.EqualTo(JsonValueKind.Null));
-            else Assert.That(body.RootElement.GetProperty("name").GetString(), Is.EqualTo("renamed"));
+            if (action == "move")
+                Assert.That(body.RootElement.GetProperty("parentId").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            else
+                Assert.That(body.RootElement.GetProperty("name").GetString(), Is.EqualTo("renamed"));
         }
-        request.Complete("{\"deletedFolders\":1,\"deletedFiles\":0}", action == "delete" ? HttpStatusCode.OK : HttpStatusCode.NoContent);
+        request.Complete(
+            "{\"deletedFolders\":1,\"deletedFiles\":0}",
+            action == "delete" ? HttpStatusCode.OK : HttpStatusCode.NoContent
+        );
         await WaitFor(() => scope.Handler.Requests.Count == 3);
         scope.Handler.Requests[2].Complete(Response(empty: true));
         Assert.That(await operation, Is.True);
@@ -224,11 +271,23 @@ public sealed class CloudStorageActionsTests
         var vm = scope.ViewModel;
         await scope.LoadFirstAsync(Response());
         string? confirmation = null;
-        var view = new CloudStorageView { DataContext = vm, DeletePrompt = text => { confirmation = text; return Task.FromResult(false); } };
+        var view = new CloudStorageView
+        {
+            DataContext = vm,
+            DeletePrompt = text =>
+            {
+                confirmation = text;
+                return Task.FromResult(false);
+            },
+        };
         var context = vm.CaptureActionContext([vm.Items[0]])!;
         var deletion = view.ExecuteStorageActionAsync("delete", context);
         await WaitFor(() => scope.Handler.Requests.Count == 2);
-        scope.Handler.Requests[1].Complete("{\"folder\":{\"id\":\"folder & 日本\",\"name\":\"素材\",\"parentId\":null},\"ancestors\":[],\"folderCount\":2,\"fileCount\":5}");
+        scope
+            .Handler.Requests[1]
+            .Complete(
+                "{\"folder\":{\"id\":\"folder & 日本\",\"name\":\"素材\",\"parentId\":null},\"ancestors\":[],\"folderCount\":2,\"fileCount\":5}"
+            );
         await deletion;
         Assert.That(confirmation, Does.Contain("素材").And.Contain("2").And.Contain("5"));
         Assert.That(scope.Handler.Requests.All(x => x.Method == HttpMethod.Get), Is.True);
@@ -241,10 +300,16 @@ public sealed class CloudStorageActionsTests
         var vm = scope.ViewModel;
         await scope.LoadFirstAsync(Response(fileCount: 2));
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var list = view.FindControl<ListBox>("StorageItems")!;
             list.SelectedItems!.Add(vm.Items[1]);
             list.SelectedItems.Add(vm.Items[2]);
@@ -257,7 +322,10 @@ public sealed class CloudStorageActionsTests
             Assert.That(list.SelectedItems, Has.Count.EqualTo(1));
             Assert.That(list.SelectedItem, Is.SameAs(vm.Items[0]));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -271,10 +339,16 @@ public sealed class CloudStorageActionsTests
         scope.Handler.Requests[1].Complete(Response(folder: "folder & 日本"));
         await navigation;
         var view = new CloudStorageView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 520,
+        };
         try
         {
-            window.Show(); HeadlessTestHelpers.Render();
+            window.Show();
+            HeadlessTestHelpers.Render();
             var create = view.ExecuteStorageActionAsync("createFolder", vm.CaptureActionContext([])!);
             await WaitFor(() => view.StorageDialog != null);
             HeadlessTestHelpers.Render();
@@ -297,8 +371,11 @@ public sealed class CloudStorageActionsTests
             await WaitFor(() => view.StorageDialog != null);
             HeadlessTestHelpers.Render();
             dialog = view.StorageDialog!;
-            var home = ((StackPanel)dialog.Content!).Children.OfType<StackPanel>().Single().Children
-                .OfType<Button>().Single(x => Equals(x.Content, Strings.Home));
+            var home = ((StackPanel)dialog.Content!)
+                .Children.OfType<StackPanel>()
+                .Single()
+                .Children.OfType<Button>()
+                .Single(x => Equals(x.Content, Strings.Home));
             await WaitFor(() => home.IsEnabled);
             home.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await WaitFor(() => scope.Handler.Requests.Count == 4);
@@ -309,7 +386,10 @@ public sealed class CloudStorageActionsTests
             await move;
             Assert.That(scope.Handler.Requests.All(x => x.Method == HttpMethod.Get), Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -378,12 +458,16 @@ public sealed class CloudStorageActionsTests
         Assert.That(scope.Handler.UsageAuthorizations, Has.Count.EqualTo(1));
     }
 
-    private static string[] ActionIds(CloudStorageView view) => view.StorageMenu!.Items.OfType<FAMenuFlyoutItem>()
-        .Where(x => x.Name?.StartsWith("StorageAction_", StringComparison.Ordinal) == true)
-        .Select(x => x.Name!["StorageAction_".Length..]).ToArray();
+    private static string[] ActionIds(CloudStorageView view) =>
+        view.StorageMenu!.Items.OfType<FAMenuFlyoutItem>()
+            .Where(x => x.Name?.StartsWith("StorageAction_", StringComparison.Ordinal) == true)
+            .Select(x => x.Name!["StorageAction_".Length..])
+            .ToArray();
 
-    private static void ClickAction(CloudStorageView view, string action) => view.StorageMenu!.Items.OfType<FAMenuFlyoutItem>()
-        .Single(x => x.Name == $"StorageAction_{action}").RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+    private static void ClickAction(CloudStorageView view, string action) =>
+        view.StorageMenu!.Items.OfType<FAMenuFlyoutItem>()
+            .Single(x => x.Name == $"StorageAction_{action}")
+            .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
 
     private static void RightClick(Window window, Control item)
     {

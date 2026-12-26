@@ -19,11 +19,17 @@ public class LoudnessMeterTests
         {
             Assert.That(Weights(AudioChannelLayout.Stereo), Is.EqualTo(new[] { 1.0, 1.0 }));
             Assert.That(Weights(AudioChannelLayout.Surround51), Is.EqualTo(new[] { 1.0, 1.0, 1.0, 0, 1.41, 1.41 }));
-            Assert.That(Weights(AudioChannelLayout.Surround71), Is.EqualTo(new[] { 1.0, 1.0, 1.0, 0, 1.0, 1.0, 1.41, 1.41 }));
+            Assert.That(
+                Weights(AudioChannelLayout.Surround71),
+                Is.EqualTo(new[] { 1.0, 1.0, 1.0, 0, 1.0, 1.0, 1.41, 1.41 })
+            );
         });
 
-        static double[] Weights(AudioChannelLayout layout)
-            => Enumerable.Range(0, layout.ChannelCount).Select(ch => LoudnessChannelWeights.GetWeight(layout, ch)).ToArray();
+        static double[] Weights(AudioChannelLayout layout) =>
+            Enumerable
+                .Range(0, layout.ChannelCount)
+                .Select(ch => LoudnessChannelWeights.GetWeight(layout, ch))
+                .ToArray();
     }
 
     // A 0 dBFS 997 Hz sine in L, C or R reads -3.01 LKFS (BS.1770-5 Annex 1); a 1.41 weight adds ~1.49 dB.
@@ -35,7 +41,13 @@ public class LoudnessMeterTests
     {
         float[][] samples = Signal(channels, channel);
 
-        float lufs = new LoudnessMeter().Compute(samples, 0, samples[0].Length, AudioChannelLayout.GetDefault(channels), SampleRate);
+        float lufs = new LoudnessMeter().Compute(
+            samples,
+            0,
+            samples[0].Length,
+            AudioChannelLayout.GetDefault(channels),
+            SampleRate
+        );
 
         Assert.That(lufs, Is.EqualTo(expected).Within(0.05));
     }
@@ -46,7 +58,13 @@ public class LoudnessMeterTests
     {
         float[][] samples = Signal(channels, 3);
 
-        float lufs = new LoudnessMeter().Compute(samples, 0, samples[0].Length, AudioChannelLayout.GetDefault(channels), SampleRate);
+        float lufs = new LoudnessMeter().Compute(
+            samples,
+            0,
+            samples[0].Length,
+            AudioChannelLayout.GetDefault(channels),
+            SampleRate
+        );
 
         Assert.That(lufs, Is.EqualTo(-160f));
     }
@@ -70,7 +88,8 @@ public class LoudnessMeterTests
     {
         int n = SampleRate * 4 / 10;
         float[][] samples = Enumerable.Range(0, channels).Select(_ => new float[n]).ToArray();
-        for (int i = 0; i < n; i++) samples[channel][i] = (float)Math.Sin(2 * Math.PI * 997 * i / SampleRate);
+        for (int i = 0; i < n; i++)
+            samples[channel][i] = (float)Math.Sin(2 * Math.PI * 997 * i / SampleRate);
         return samples;
     }
 }

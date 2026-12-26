@@ -23,9 +23,7 @@ public sealed class DockLayoutViewModel : IToolContext
     private readonly DockLayoutPresetService _service;
 
     public DockLayoutViewModel(IEditorContext editorContext)
-        : this(editorContext, DockLayoutPresetService.Instance)
-    {
-    }
+        : this(editorContext, DockLayoutPresetService.Instance) { }
 
     internal DockLayoutViewModel(IEditorContext editorContext, DockLayoutPresetService service)
     {
@@ -46,19 +44,26 @@ public sealed class DockLayoutViewModel : IToolContext
 
     /// <summary>Gets the layouts that come with Beutl, which can be applied but not changed.</summary>
     public IReadOnlyList<BuiltInDockLayoutItem> BuiltInLayouts { get; } =
-        [.. BuiltInDockLayouts.All.Select(layout => new BuiltInDockLayoutItem(layout, BuiltInDockLayouts.GetDisplayName(layout)))];
+    [
+        .. BuiltInDockLayouts.All.Select(layout => new BuiltInDockLayoutItem(
+            layout,
+            BuiltInDockLayouts.GetDisplayName(layout)
+        )),
+    ];
 
     public ReactiveProperty<DockLayoutPresetItem?> SelectedItem { get; }
 
     public string SuggestName()
     {
         string baseName = Strings.DockLayout;
-        if (!_service.Exists(baseName)) return baseName;
+        if (!_service.Exists(baseName))
+            return baseName;
 
         for (int i = 2; i < int.MaxValue; i++)
         {
             string candidate = $"{baseName} {i}";
-            if (!_service.Exists(candidate)) return candidate;
+            if (!_service.Exists(candidate))
+                return candidate;
         }
 
         return baseName;
@@ -66,19 +71,22 @@ public sealed class DockLayoutViewModel : IToolContext
 
     public DockLayoutPresetItem? Save(string? name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return null;
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
 
         DockLayoutPresetItem? saved = _service.Save(name, _dockHost.CaptureLayout());
         if (saved is null)
         {
-            _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
             return null;
         }
 
         SelectedItem.Value = saved;
-        _editorContext.GetRequiredService<INotificationService>().ShowSuccess(
-            Strings.DockLayout,
-            string.Format(MessageStrings.DockLayoutSaved, saved.Name.Value));
+        _editorContext
+            .GetRequiredService<INotificationService>()
+            .ShowSuccess(Strings.DockLayout, string.Format(MessageStrings.DockLayoutSaved, saved.Name.Value));
         return saved;
     }
 
@@ -92,7 +100,9 @@ public sealed class DockLayoutViewModel : IToolContext
         }
 
         _logger.LogWarning("Failed to apply dock layout '{Name}'.", item.Name.Value);
-        _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
+        _editorContext
+            .GetRequiredService<INotificationService>()
+            .ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
         return false;
     }
 
@@ -100,7 +110,9 @@ public sealed class DockLayoutViewModel : IToolContext
     {
         if (!_service.Remove(item))
         {
-            _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
+            _editorContext
+                .GetRequiredService<INotificationService>()
+                .ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
             return;
         }
 
@@ -112,14 +124,19 @@ public sealed class DockLayoutViewModel : IToolContext
 
     public bool Rename(DockLayoutPresetItem item, string? newName)
     {
-        if (string.IsNullOrWhiteSpace(newName)) return false;
+        if (string.IsNullOrWhiteSpace(newName))
+            return false;
 
         // Dismissing the flyout unedited must not report an error.
-        if (string.Equals(item.Name.Value, newName.Trim(), StringComparison.Ordinal)) return true;
+        if (string.Equals(item.Name.Value, newName.Trim(), StringComparison.Ordinal))
+            return true;
 
-        if (_service.Rename(item, newName)) return true;
+        if (_service.Rename(item, newName))
+            return true;
 
-        _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
+        _editorContext
+            .GetRequiredService<INotificationService>()
+            .ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
         return false;
     }
 
@@ -149,7 +166,5 @@ public sealed class DockLayoutViewModel : IToolContext
         // Saved layouts live in BEUTL_HOME, not in the per-scene view state.
     }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 }

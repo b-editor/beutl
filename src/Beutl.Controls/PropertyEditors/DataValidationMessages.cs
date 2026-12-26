@@ -1,5 +1,4 @@
 ﻿using Avalonia.Controls;
-
 using Beutl.Language;
 
 namespace Beutl.Controls.PropertyEditors;

@@ -15,26 +15,25 @@ internal static class PackageSourceHandlers
     public static IAsyncDisposable Register(
         ExtensionProvider extensions,
         IElementSourceHandler handler,
-        ElementSourceHandlerRegistrationMode mode = ElementSourceHandlerRegistrationMode.Add)
+        ElementSourceHandlerRegistrationMode mode = ElementSourceHandlerRegistrationMode.Add
+    )
     {
         int packageId = Interlocked.Increment(ref s_nextPackageId);
         extensions.AddExtensions(
             packageId,
-            [new HandlerExtension(new ElementSourceHandlerRegistration(handler, mode))]);
+            [new HandlerExtension(new ElementSourceHandlerRegistration(handler, mode))]
+        );
         return new Package(extensions, packageId);
     }
 
-    private sealed class HandlerExtension(ElementSourceHandlerRegistration registration)
-        : ElementSourceHandlerExtension
+    private sealed class HandlerExtension(ElementSourceHandlerRegistration registration) : ElementSourceHandlerExtension
     {
-        public override IReadOnlyCollection<ElementSourceHandlerRegistration> Registrations { get; } =
-            [registration];
+        public override IReadOnlyCollection<ElementSourceHandlerRegistration> Registrations { get; } = [registration];
     }
 
     private sealed class Package(ExtensionProvider extensions, int packageId) : IAsyncDisposable
     {
-        private readonly Lazy<Task> _removal = new(
-            () => extensions.RemoveExtensions(packageId).DrainAsync().AsTask());
+        private readonly Lazy<Task> _removal = new(() => extensions.RemoveExtensions(packageId).DrainAsync().AsTask());
 
         public ValueTask DisposeAsync() => new(_removal.Value);
     }

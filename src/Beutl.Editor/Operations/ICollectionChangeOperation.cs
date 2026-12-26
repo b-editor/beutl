@@ -14,7 +14,7 @@ internal enum CollectionChangeKind
 {
     Added,
     Removed,
-    Moved
+    Moved,
 }
 
 internal interface ICollectionChangeKindSource

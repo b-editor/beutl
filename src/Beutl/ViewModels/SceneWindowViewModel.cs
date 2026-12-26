@@ -18,27 +18,34 @@ internal sealed class SceneWindowViewModel : ICommandWindow, IDisposable
         Commands = new WindowCommands(this, main, scene.Tab, ShowElsewhere, scene);
         // Only while the scene is on the screen or hidden with its project. A window that waits for a new editor, or one that
         // is about to give its scene back, has let go of the old one.
-        Editor = scene.Tab
-            .CombineLatest(scene.State, static (tab, state) => state is SceneInItsOwnWindowState.Shown or SceneInItsOwnWindowState.Hidden
-                ? tab
-                : null)
-            .Select(static tab => tab?.Context.Select(static context => (IEditorContext?)context)
-                                  ?? Observable.Return<IEditorContext?>(null))
+        Editor = scene
+            .Tab.CombineLatest(scene.State, static (tab, state) =>
+                state is SceneInItsOwnWindowState.Shown or SceneInItsOwnWindowState.Hidden ? tab : null
+            )
+            .Select(static tab =>
+                tab?.Context.Select(static context => (IEditorContext?)context)
+                ?? Observable.Return<IEditorContext?>(null)
+            )
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        SceneName = scene.Tab
-            .Select(static tab => tab?.FileName.Select(static name => (string?)name)
-                                  ?? Observable.Return<string?>(null))
+        SceneName = scene
+            .Tab.Select(static tab =>
+                tab?.FileName.Select(static name => (string?)name) ?? Observable.Return<string?>(null)
+            )
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         // The name it had stays while it waits for its editor.
         Title = SceneName
             .CombineLatest(main.NameOfOpenProject, static (sceneName, project) => (sceneName, project))
-            .Scan("Beutl", static (previous, names) => names.sceneName is { } name
-                ? names.project is { } project ? $"{name} - {project} - Beutl" : $"{name} - Beutl"
-                : previous)
+            .Scan("Beutl", static (previous, names) =>
+                names.sceneName is { } name
+                    ? names.project is { } project
+                        ? $"{name} - {project} - Beutl"
+                        : $"{name} - Beutl"
+                    : previous
+            )
             .ToReadOnlyReactivePropertySlim("Beutl")
             .AddTo(_disposables);
     }
@@ -73,7 +80,11 @@ internal sealed class SceneWindowViewModel : ICommandWindow, IDisposable
     {
         EditorService editors = Main.EditorService;
         editors.ShowTabItem(obj);
-        if (editors.TryGetTabItem(obj, out EditorTabItem? tab) && !editors.IsDetached(tab) && editors.Window is { } window)
+        if (
+            editors.TryGetTabItem(obj, out EditorTabItem? tab)
+            && !editors.IsDetached(tab)
+            && editors.Window is { } window
+        )
             MainWindows.BringToFront(window);
     }
 

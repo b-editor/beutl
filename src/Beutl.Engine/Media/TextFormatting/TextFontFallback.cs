@@ -8,7 +8,13 @@ internal static class TextFontFallback
 {
     internal readonly record struct Run(SKTypeface Typeface, int Start, int Length);
 
-    public static List<Run> GetRuns(FontManager manager, ReadOnlySpan<char> text, SKFont primary, FontStyle style, FontWeight weight)
+    public static List<Run> GetRuns(
+        FontManager manager,
+        ReadOnlySpan<char> text,
+        SKFont primary,
+        FontStyle style,
+        FontWeight weight
+    )
     {
         (FontFamily[] families, FontFamily? emoji) = manager.GetFallbackFamilies();
         if (families.Length == 0 && emoji is null)
@@ -19,14 +25,14 @@ internal static class TextFontFallback
         var runs = new List<Run>();
         try
         {
-            for (int start = 0; start < text.Length;)
+            for (int start = 0; start < text.Length; )
             {
                 // A combining sequence, surrogate pair or ZWJ emoji must use one font as a unit.
                 int length = StringInfo.GetNextTextElementLength(text[start..]);
                 ReadOnlySpan<char> cluster = text.Slice(start, length);
                 SKTypeface face = primary.Typeface;
-                SKFont? emojiFont = emoji is not null && EmojiPresentation.IsEmoji(cluster)
-                    ? GetFont(new Typeface(emoji)) : null;
+                SKFont? emojiFont =
+                    emoji is not null && EmojiPresentation.IsEmoji(cluster) ? GetFont(new Typeface(emoji)) : null;
                 bool emojiCovered = emojiFont is not null && Covers(emojiFont, text, start, length);
                 bool requireJoinedGlyph = cluster.Contains('\u200D') && EmojiPresentation.IsEmoji(cluster);
                 if (emojiCovered && (!requireJoinedGlyph || Covers(emojiFont!, text, start, length, true)))
@@ -93,18 +99,22 @@ internal static class TextFontFallback
                     if (rune.Value == 0xFE0E && scalarCount > 0)
                     {
                         TextShaper shaper = GetShaper(font.Typeface);
-                        if (!shaper.HasVariationGlyph(previous, 0xFE0E)
-                            && shaper.HasVariationGlyph(previous, 0xFE0F))
+                        if (!shaper.HasVariationGlyph(previous, 0xFE0E) && shaper.HasVariationGlyph(previous, 0xFE0F))
                             return false;
                     }
                     // Other selectors require a cmap variation mapping; shaping alone can drop
                     // an unsupported selector and incorrectly claim the base glyph covers it.
-                    if (rune.Value is not (0xFE0E or 0xFE0F) && scalarCount > 0
-                        && !GetShaper(font.Typeface).HasVariationGlyph(previous, (uint)rune.Value))
+                    if (
+                        rune.Value is not (0xFE0E or 0xFE0F)
+                        && scalarCount > 0
+                        && !GetShaper(font.Typeface).HasVariationGlyph(previous, (uint)rune.Value)
+                    )
                         return false;
                 }
-                else if (Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Format or UnicodeCategory.Control)
-                         && !font.ContainsGlyph(rune.Value))
+                else if (
+                    Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Format or UnicodeCategory.Control)
+                    && !font.ContainsGlyph(rune.Value)
+                )
                 {
                     hasNominalGlyphs = false;
                 }
@@ -146,5 +156,4 @@ internal static class TextFontFallback
             return font;
         }
     }
-
 }

@@ -28,12 +28,26 @@ public class PackageInstallNavigationTests
         using StoreHandler handler = CreateHandler();
         using var http = new HttpClient(handler);
         var configuration = TestShell.Configuration;
-        await using var app = new BeutlApiApplication(http,
-            new ExtensionProvider(configuration.ExtensionConfig), configuration.ViewConfig, configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(configuration.ExtensionConfig),
+            configuration.ViewConfig,
+            configuration.UpdateConfig
+        );
         using var owner = new ControlHost(new Window());
-        Assert.That(PackageInstallRequest.TryParse("beutl://install?package=Beutl.Sample&version=1.2.3", out var request), Is.True);
+        Assert.That(
+            PackageInstallRequest.TryParse("beutl://install?package=Beutl.Sample&version=1.2.3", out var request),
+            Is.True
+        );
 
-        await App.OpenPackageAsync(request!, owner.Window.OwnedWindows, owner.Window, TestShell.MainViewModel, app, CancellationToken.None);
+        await App.OpenPackageAsync(
+            request!,
+            owner.Window.OwnedWindows,
+            owner.Window,
+            TestShell.MainViewModel,
+            app,
+            CancellationToken.None
+        );
         ExtensionsPage window = owner.Window.OwnedWindows.OfType<ExtensionsPage>().Single();
         try
         {
@@ -49,8 +63,10 @@ public class PackageInstallNavigationTests
             window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
             window.KeyReleaseQwerty(PhysicalKey.F5, RawInputModifiers.None);
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => details.Package.Description.Value == updatedDescription
-                && details.Refresh.CanExecute(), message: "F5 did not refresh the linked package's details.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => details.Package.Description.Value == updatedDescription && details.Refresh.CanExecute(),
+                message: "F5 did not refresh the linked package's details."
+            );
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(window, nameof(PackageInstallNavigationTests), "package-link-refresh");
         }
@@ -67,8 +83,17 @@ public class PackageInstallNavigationTests
         await TestReset.ResetShellAsync();
         using StoreHandler handler = CreateHandler();
         using var http = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
-        using var context = new ExtensionsPageViewModel(app, TestShell.MainViewModel.EditorService, TestShell.MainViewModel.ProjectService);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
+        using var context = new ExtensionsPageViewModel(
+            app,
+            TestShell.MainViewModel.EditorService,
+            TestShell.MainViewModel.ProjectService
+        );
         var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.Sample", CancellationToken.None);
         var window = new ExtensionsPage { DataContext = context };
         try
@@ -111,10 +136,20 @@ public class PackageInstallNavigationTests
         await TestReset.ResetShellAsync();
         using StoreHandler handler = CreateHandler();
         using var http = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.Sample", CancellationToken.None);
-        using var viewModel = new PackageDetailsPageViewModel(package, app,
-            TestShell.MainViewModel.EditorService, TestShell.MainViewModel.ProjectService, "9.0.0");
+        using var viewModel = new PackageDetailsPageViewModel(
+            package,
+            app,
+            TestShell.MainViewModel.EditorService,
+            TestShell.MainViewModel.ProjectService,
+            "9.0.0"
+        );
         await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Multiple(() =>
         {
@@ -132,12 +167,21 @@ public class PackageInstallNavigationTests
         await TestReset.ResetShellAsync();
         using StoreHandler handler = CreateHandler();
         using var http = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.Sample", CancellationToken.None);
         var repository = app.GetResource<InstalledPackageRepository>();
         var installed = new PackageIdentity(package.Name, NuGetVersion.Parse("1.2.3"));
         repository.UpgradePackagesAndDeferNotifications(installed)();
-        using var context = new ExtensionsPageViewModel(app, TestShell.MainViewModel.EditorService, TestShell.MainViewModel.ProjectService);
+        using var context = new ExtensionsPageViewModel(
+            app,
+            TestShell.MainViewModel.EditorService,
+            TestShell.MainViewModel.ProjectService
+        );
         var window = new ExtensionsPage { DataContext = context };
         try
         {
@@ -181,15 +225,34 @@ public class PackageInstallNavigationTests
         await TestReset.ResetShellAsync();
         using var registration = new AppRootFileBackup("installedPackages.json");
         using var queueFile = new AppRootFileBackup("packageChanges.json");
-        using var handler = new StoreHandler(TestStore.CreatePackageResponse("Beutl.Selection"),
+        using var handler = new StoreHandler(
+            TestStore.CreatePackageResponse("Beutl.Selection"),
             TestStore.CreateReleaseResponse("3.0.0", targetVersion: $"({BeutlApplication.Version},)"),
-            TestStore.CreateReleaseResponse("2.0.0"), TestStore.CreateReleaseResponse("1.0.0"));
+            TestStore.CreateReleaseResponse("2.0.0"),
+            TestStore.CreateReleaseResponse("1.0.0")
+        );
         using var http = new HttpClient(handler);
-        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
         var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.Selection", CancellationToken.None);
-        app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(new(package.Name, NuGetVersion.Parse("1.0.0")))();
-        using var details = new PackageDetailsPageViewModel(package, app, TestShell.MainViewModel.EditorService, TestShell.MainViewModel.ProjectService);
-        var window = new Window { Content = new PackageDetailsPage { DataContext = details }, Width = 800, Height = 600 };
+        app.GetResource<InstalledPackageRepository>()
+            .UpgradePackagesAndDeferNotifications(new(package.Name, NuGetVersion.Parse("1.0.0")))();
+        using var details = new PackageDetailsPageViewModel(
+            package,
+            app,
+            TestShell.MainViewModel.EditorService,
+            TestShell.MainViewModel.ProjectService
+        );
+        var window = new Window
+        {
+            Content = new PackageDetailsPage { DataContext = details },
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -203,7 +266,10 @@ public class PackageInstallNavigationTests
             }
             await update;
             var queue = app.GetResource<PackageChangesQueue>();
-            Assert.That(queue.GetInstalls(), Does.Contain(new PackageIdentity(package.Name, NuGetVersion.Parse("2.0.0"))));
+            Assert.That(
+                queue.GetInstalls(),
+                Does.Contain(new PackageIdentity(package.Name, NuGetVersion.Parse("2.0.0")))
+            );
             queue.Cancel(package.Name);
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
@@ -221,8 +287,10 @@ public class PackageInstallNavigationTests
         }
     }
 
-    private static StoreHandler CreateHandler()
-        => new(TestStore.CreatePackageResponse("Beutl.Sample", "An extension opened from the Beutl web store."),
+    private static StoreHandler CreateHandler() =>
+        new(
+            TestStore.CreatePackageResponse("Beutl.Sample", "An extension opened from the Beutl web store."),
             TestStore.CreateReleaseResponse("2.0.0", "Release notes"),
-            TestStore.CreateReleaseResponse("1.2.3", "Release notes"));
+            TestStore.CreateReleaseResponse("1.2.3", "Release notes")
+        );
 }

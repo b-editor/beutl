@@ -19,35 +19,44 @@ public class MediaSourceResourceShareTest
         Func<EngineObject.Resource, object?> Shared,
         Func<Uri> CreateOtherFile,
         Func<EngineObject.Resource, PixelSize>? FrameSize = null,
-        PixelSize OtherFrameSize = default);
+        PixelSize OtherFrameSize = default
+    );
 
     private static IEnumerable<TestCaseData> MediaKinds()
     {
-        yield return new TestCaseData(new SharedMedia(
+        yield return new TestCaseData(
+            new SharedMedia(
                 static () => ReadFrom(new VideoSource(), CreateVideoFile(80)),
                 static resource => Underlying(((VideoSource.Resource)resource).MediaReader),
                 static () => CreateVideoFile(120),
                 static resource => ((VideoSource.Resource)resource).MediaReader!.VideoInfo.FrameSize,
-                new PixelSize(120, 120)))
-            .SetArgDisplayNames(nameof(VideoSource));
-        yield return new TestCaseData(new SharedMedia(
-                static () => ReadFrom(new SoundSource(), new Uri(TestMediaHelper.CreateTestAudioFile(durationSeconds: 2.0))),
+                new PixelSize(120, 120)
+            )
+        ).SetArgDisplayNames(nameof(VideoSource));
+        yield return new TestCaseData(
+            new SharedMedia(
+                static () =>
+                    ReadFrom(new SoundSource(), new Uri(TestMediaHelper.CreateTestAudioFile(durationSeconds: 2.0))),
                 static resource => Underlying(((SoundSource.Resource)resource).MediaReader),
-                static () => new Uri(TestMediaHelper.CreateTestAudioFile(sampleRate: 48000, durationSeconds: 3.0))))
-            .SetArgDisplayNames(nameof(SoundSource));
-        yield return new TestCaseData(new SharedMedia(
+                static () => new Uri(TestMediaHelper.CreateTestAudioFile(sampleRate: 48000, durationSeconds: 3.0))
+            )
+        ).SetArgDisplayNames(nameof(SoundSource));
+        yield return new TestCaseData(
+            new SharedMedia(
                 static () => ReadFrom(new ImageSource(), TestMediaHelper.CreateTestImageUri(16, 16, Colors.Red)),
                 static resource => ((ImageSource.Resource)resource).Bitmap,
                 static () => TestMediaHelper.CreateTestImageUri(32, 32, Colors.Blue),
                 static resource => ((ImageSource.Resource)resource).FrameSize,
-                new PixelSize(32, 32)))
-            .SetArgDisplayNames(nameof(ImageSource));
+                new PixelSize(32, 32)
+            )
+        ).SetArgDisplayNames(nameof(ImageSource));
 
         // Each resource reads through its own handle; sharing means the handles read the same reader.
-        static object? Underlying(MediaReader? reader) => reader is null ? null : SharedMediaReaders.UnderlyingOf(reader);
+        static object? Underlying(MediaReader? reader) =>
+            reader is null ? null : SharedMediaReaders.UnderlyingOf(reader);
 
-        static Uri CreateVideoFile(int size)
-            => new(TestMediaHelper.CreateTestVideoFile(size, size, new Rational(30, 1), 60));
+        static Uri CreateVideoFile(int size) =>
+            new(TestMediaHelper.CreateTestVideoFile(size, size, new Rational(30, 1), 60));
 
         static MediaSource ReadFrom(MediaSource source, Uri uri)
         {
@@ -56,20 +65,28 @@ public class MediaSourceResourceShareTest
         }
     }
 
-    private CompositionContext EncodeContext() => new(MediaTime.Zero) { Decoders = _decoders, DisableResourceShare = true };
+    private CompositionContext EncodeContext() =>
+        new(MediaTime.Zero) { Decoders = _decoders, DisableResourceShare = true };
 
     [TestCaseSource(nameof(MediaKinds))]
     public void SharedByDefault_ReusesTheSharedObject(SharedMedia media)
     {
         MediaSource source = media.CreateSource();
 
-        using EngineObject.Resource a = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
-        using EngineObject.Resource b = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using EngineObject.Resource a = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
+        using EngineObject.Resource b = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
 
         Assert.That(media.Shared(a), Is.Not.Null);
         Assert.That(media.Shared(b), Is.Not.Null);
-        Assert.That(media.Shared(b), Is.SameAs(media.Shared(a)),
-            "DisableResourceShare=false では同じものを共有するはず");
+        Assert.That(
+            media.Shared(b),
+            Is.SameAs(media.Shared(a)),
+            "DisableResourceShare=false では同じものを共有するはず"
+        );
     }
 
     [TestCaseSource(nameof(MediaKinds))]
@@ -77,13 +94,18 @@ public class MediaSourceResourceShareTest
     {
         MediaSource source = media.CreateSource();
 
-        using EngineObject.Resource preview = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using EngineObject.Resource preview = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
         using EngineObject.Resource encode = source.ToResource(EncodeContext());
 
         Assert.That(media.Shared(preview), Is.Not.Null);
         Assert.That(media.Shared(encode), Is.Not.Null);
-        Assert.That(media.Shared(encode), Is.Not.SameAs(media.Shared(preview)),
-            "DisableResourceShare=true では専用のものが割り当てられるはず");
+        Assert.That(
+            media.Shared(encode),
+            Is.Not.SameAs(media.Shared(preview)),
+            "DisableResourceShare=true では専用のものが割り当てられるはず"
+        );
     }
 
     [TestCaseSource(nameof(MediaKinds))]
@@ -94,10 +116,15 @@ public class MediaSourceResourceShareTest
         // エンコード側が先に Resource を生成しても、プレビュー側 (共有モード) は
         // エンコード専用のものを掴まない
         using EngineObject.Resource encode = source.ToResource(EncodeContext());
-        using EngineObject.Resource preview = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using EngineObject.Resource preview = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
 
-        Assert.That(media.Shared(preview), Is.Not.SameAs(media.Shared(encode)),
-            "エンコード専用のものがプレビュー側に漏れてはならない");
+        Assert.That(
+            media.Shared(preview),
+            Is.Not.SameAs(media.Shared(encode)),
+            "エンコード専用のものがプレビュー側に漏れてはならない"
+        );
     }
 
     [TestCaseSource(nameof(MediaKinds))]
@@ -108,19 +135,29 @@ public class MediaSourceResourceShareTest
         MediaSource source = media.CreateSource();
         Uri newUri = media.CreateOtherFile();
 
-        using EngineObject.Resource oldResource = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using EngineObject.Resource oldResource = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
         Assert.That(media.Shared(oldResource), Is.Not.Null);
 
         source.ReadFrom(newUri);
-        using EngineObject.Resource newResource = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using EngineObject.Resource newResource = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders }
+        );
 
         Assert.That(media.Shared(newResource), Is.Not.Null);
-        Assert.That(media.Shared(newResource), Is.Not.SameAs(media.Shared(oldResource)),
-            "URI 切替後の Resource が旧 URI のものを共有してはならない");
+        Assert.That(
+            media.Shared(newResource),
+            Is.Not.SameAs(media.Shared(oldResource)),
+            "URI 切替後の Resource が旧 URI のものを共有してはならない"
+        );
         if (media.FrameSize is { } frameSize)
         {
-            Assert.That(frameSize(newResource), Is.EqualTo(media.OtherFrameSize),
-                "新 URI に対応するものがロードされるはず");
+            Assert.That(
+                frameSize(newResource),
+                Is.EqualTo(media.OtherFrameSize),
+                "新 URI に対応するものがロードされるはず"
+            );
         }
     }
 
@@ -136,8 +173,11 @@ public class MediaSourceResourceShareTest
 
         using var resource = soundSource.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
-        Assert.That(resource.MediaReader, Is.Null,
-            "音声トラックのないメディアは MediaReader を保持してはならない (#2183)");
+        Assert.That(
+            resource.MediaReader,
+            Is.Null,
+            "音声トラックのないメディアは MediaReader を保持してはならない (#2183)"
+        );
         Assert.That(resource.Duration, Is.EqualTo(MediaTime.Zero));
         Assert.That(resource.SampleRate, Is.Zero);
         Assert.That(resource.NumChannels, Is.Zero);

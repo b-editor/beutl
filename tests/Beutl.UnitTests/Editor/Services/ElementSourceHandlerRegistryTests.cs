@@ -19,9 +19,7 @@ public sealed class ElementSourceHandlerRegistryTests
         var supplied = new HashSet<Guid>(new DelegatingGuidComparer()) { first, second };
         var inner = new SingleUseReadOnlySet<Guid>(supplied);
         var outer = new SingleUseEnumerable<IReadOnlySet<Guid>>([inner]);
-        var materialization = new ElementMaterialization(
-            primary,
-            groups: outer);
+        var materialization = new ElementMaterialization(primary, groups: outer);
 
         supplied.Clear();
         supplied.Add(Guid.NewGuid());
@@ -31,9 +29,7 @@ public sealed class ElementSourceHandlerRegistryTests
         {
             Assert.That(snapshot, Is.EquivalentTo(new[] { first, second }));
             Assert.That(snapshot.KeyComparer, Is.SameAs(EqualityComparer<Guid>.Default));
-            Assert.Throws<ArgumentException>(() => new ElementMaterialization(
-                primary,
-                groups: [null!]));
+            Assert.Throws<ArgumentException>(() => new ElementMaterialization(primary, groups: [null!]));
         }
     }
 
@@ -43,10 +39,7 @@ public sealed class ElementSourceHandlerRegistryTests
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
         await using var registry = new ElementSourceHandlerRegistry([], provider);
         var handler = new TestHandler(typeof(FirstSource));
-        var extension = new TestExtension(
-        [
-            new ElementSourceHandlerRegistration(handler),
-        ]);
+        var extension = new TestExtension([new ElementSourceHandlerRegistration(handler)]);
 
         provider.AddExtensions(1, [extension]);
 
@@ -67,16 +60,8 @@ public sealed class ElementSourceHandlerRegistryTests
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
         await using var registry = new ElementSourceHandlerRegistry([], provider);
         var handler = new TestHandler(typeof(FirstSource));
-        provider.AddExtensions(12,
-        [
-            new TestExtension(
-            [
-                new ElementSourceHandlerRegistration(handler),
-            ]),
-        ]);
-        Assert.That(registry.TryAcquire(
-            typeof(FirstSource),
-            out IElementSourceHandlerLease? lease), Is.True);
+        provider.AddExtensions(12, [new TestExtension([new ElementSourceHandlerRegistration(handler)])]);
+        Assert.That(registry.TryAcquire(typeof(FirstSource), out IElementSourceHandlerLease? lease), Is.True);
 
         ExtensionRemoval removal = provider.RemoveExtensions(12);
         Task drain = removal.DrainAsync().AsTask();
@@ -107,13 +92,11 @@ public sealed class ElementSourceHandlerRegistryTests
             if (args.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
                 throw new InvalidOperationException("composition failure");
         };
-        var extension = new TestExtension(
-        [
-            new ElementSourceHandlerRegistration(new TestHandler(typeof(FirstSource))),
-        ]);
+        var extension = new TestExtension([new ElementSourceHandlerRegistration(new TestHandler(typeof(FirstSource)))]);
 
         var failure = Assert.Throws<ExtensionRegistrationNotificationException>(() =>
-            provider.AddExtensions(11, [extension]));
+            provider.AddExtensions(11, [extension])
+        );
         await failure!.Removal.DrainAsync();
 
         Assert.That(registry.TryAcquire(typeof(FirstSource), out _), Is.False);
@@ -127,22 +110,14 @@ public sealed class ElementSourceHandlerRegistryTests
         await using var registry = new ElementSourceHandlerRegistry([], provider, failures.Add);
         var baseHandler = new TestHandler(typeof(FirstSource));
         var replacementHandler = new TestHandler(typeof(FirstSource));
-        var replacement = new TestExtension(
-        [
-            new ElementSourceHandlerRegistration(
-                replacementHandler,
-                ElementSourceHandlerRegistrationMode.Replace),
+        var replacement = new TestExtension([
+            new ElementSourceHandlerRegistration(replacementHandler, ElementSourceHandlerRegistrationMode.Replace),
         ]);
-        var baseExtension = new TestExtension(
-        [
-            new ElementSourceHandlerRegistration(baseHandler),
-        ]);
+        var baseExtension = new TestExtension([new ElementSourceHandlerRegistration(baseHandler)]);
 
         provider.AddExtensions(3, [replacement, baseExtension]);
 
-        Assert.That(registry.TryAcquire(
-            typeof(FirstSource),
-            out IElementSourceHandlerLease? lease), Is.True);
+        Assert.That(registry.TryAcquire(typeof(FirstSource), out IElementSourceHandlerLease? lease), Is.True);
         using (lease)
         using (Assert.EnterMultipleScope())
         {
@@ -160,13 +135,11 @@ public sealed class ElementSourceHandlerRegistryTests
         var failures = new List<ElementSourceHandlerExtensionFailure>();
         var hostHandler = new TestHandler(typeof(FirstSource));
         await using var registry = new ElementSourceHandlerRegistry(
-        [
-            new ElementSourceHandlerRegistration(hostHandler),
-        ],
-        provider,
-        failures.Add);
-        var extension = new TestExtension(
-        [
+            [new ElementSourceHandlerRegistration(hostHandler)],
+            provider,
+            failures.Add
+        );
+        var extension = new TestExtension([
             new ElementSourceHandlerRegistration(new TestHandler(typeof(SecondSource))),
             new ElementSourceHandlerRegistration(new TestHandler(typeof(FirstSource))),
         ]);
@@ -193,17 +166,14 @@ public sealed class ElementSourceHandlerRegistryTests
         await using var registry = new ElementSourceHandlerRegistry([], provider, failures.Add);
         var invalidHandler = new TestHandler(typeof(FirstSource));
         var validHandler = new TestHandler(typeof(FirstSource));
-        var invalidExtension = new TestExtension(
-        [
+        var invalidExtension = new TestExtension([
             new ElementSourceHandlerRegistration(invalidHandler),
             new ElementSourceHandlerRegistration(
                 new TestHandler(typeof(SecondSource)),
-                ElementSourceHandlerRegistrationMode.Replace),
+                ElementSourceHandlerRegistrationMode.Replace
+            ),
         ]);
-        var validExtension = new TestExtension(
-        [
-            new ElementSourceHandlerRegistration(validHandler),
-        ]);
+        var validExtension = new TestExtension([new ElementSourceHandlerRegistration(validHandler)]);
         provider.AddExtensions(5, [invalidExtension, validExtension]);
 
         Assert.That(registry.TryAcquire(typeof(FirstSource), out IElementSourceHandlerLease? lease), Is.True);
@@ -224,28 +194,26 @@ public sealed class ElementSourceHandlerRegistryTests
         await using var registry = new ElementSourceHandlerRegistry([], provider, failures.Add);
         using var invalidGetterEntered = new ManualResetEventSlim();
         using var releaseInvalidGetter = new ManualResetEventSlim();
-        var extension = new TestExtension(
-        [
+        var extension = new TestExtension([
             new ElementSourceHandlerRegistration(new TestHandler(typeof(FirstSource))),
-            new ElementSourceHandlerRegistration(new BlockingInvalidHandler(
-                invalidGetterEntered,
-                releaseInvalidGetter)),
+            new ElementSourceHandlerRegistration(
+                new BlockingInvalidHandler(invalidGetterEntered, releaseInvalidGetter)
+            ),
         ]);
 
         Task addition = Task.Run(() => provider.AddExtensions(4, [extension]));
         Assert.That(invalidGetterEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
         Task<bool> acquisition = Task.Run(() =>
         {
-            bool acquired = registry.TryAcquire(
-                typeof(FirstSource),
-                out IElementSourceHandlerLease? lease);
+            bool acquired = registry.TryAcquire(typeof(FirstSource), out IElementSourceHandlerLease? lease);
             lease?.Dispose();
             return acquired;
         });
         Assert.That(
             await acquisition.WaitAsync(TimeSpan.FromSeconds(2)),
             Is.False,
-            "Plugin getters must run before the registry gate is acquired.");
+            "Plugin getters must run before the registry gate is acquired."
+        );
 
         releaseInvalidGetter.Set();
         await addition.WaitAsync(TimeSpan.FromSeconds(5));
@@ -318,19 +286,18 @@ public sealed class ElementSourceHandlerRegistryTests
 
         public ValueTask<ElementSourcePreflightResult> PreflightAsync(
             ElementSourcePreflightContext context,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
         public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
             ElementSourceMaterializationContext context,
             IElementSourcePreflight preflight,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 
-    private sealed class BlockingInvalidHandler(
-        ManualResetEventSlim entered,
-        ManualResetEventSlim release) : IElementSourceHandler
+    private sealed class BlockingInvalidHandler(ManualResetEventSlim entered, ManualResetEventSlim release)
+        : IElementSourceHandler
     {
         public Type SourceType
         {
@@ -345,14 +312,14 @@ public sealed class ElementSourceHandlerRegistryTests
 
         public ValueTask<ElementSourcePreflightResult> PreflightAsync(
             ElementSourcePreflightContext context,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
         public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
             ElementSourceMaterializationContext context,
             IElementSourcePreflight preflight,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 
     private sealed class TestExtension : ElementSourceHandlerExtension

@@ -32,7 +32,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         // Modify existing item - should be tracked
         item.Title.Value = "modified";
@@ -51,7 +56,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Parent.Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Parent.Items",
+            _sequenceGenerator
+        );
         item.Title.Value = "changed";
 
         Assert.That(receivedOperations, Has.Count.EqualTo(1));
@@ -72,7 +82,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         var item = new TestItemCoreObject { Title = { Value = "item1" } };
         list.Add(item);
@@ -98,7 +113,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         list.Add(new TestItemCoreObject { Title = { Value = "item1" } });
         list.Add(new TestItemCoreObject { Title = { Value = "item2" } });
@@ -127,7 +147,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         var item = new TestItemCoreObject();
         list.Add(item);
@@ -146,13 +171,18 @@ public class CollectionOperationObserverTests
         var list = new CoreList<TestItemCoreObject>
         {
             new() { Title = { Value = "item1" } },
-            new() { Title = { Value = "item3" } }
+            new() { Title = { Value = "item3" } },
         };
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         var item = new TestItemCoreObject { Title = { Value = "item2" } };
@@ -172,13 +202,18 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         var items = new[]
         {
             new TestItemCoreObject { Title = { Value = "item1" } },
             new TestItemCoreObject { Title = { Value = "item2" } },
-            new TestItemCoreObject { Title = { Value = "item3" } }
+            new TestItemCoreObject { Title = { Value = "item3" } },
         };
         list.AddRange(items);
 
@@ -201,7 +236,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         list.Remove(item);
@@ -226,13 +266,18 @@ public class CollectionOperationObserverTests
         {
             new() { Title = { Value = "item1" } },
             new() { Title = { Value = "item2" } },
-            new() { Title = { Value = "item3" } }
+            new() { Title = { Value = "item3" } },
         };
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         list.RemoveAt(1);
@@ -255,13 +300,18 @@ public class CollectionOperationObserverTests
             new() { Title = { Value = "item1" } },
             new() { Title = { Value = "item2" } },
             new() { Title = { Value = "item3" } },
-            new() { Title = { Value = "item4" } }
+            new() { Title = { Value = "item4" } },
         };
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         list.RemoveRange(1, 2);
@@ -282,14 +332,19 @@ public class CollectionOperationObserverTests
         var list = new CoreList<TestItemCoreObject>
         {
             new() { Title = { Value = "item1" } },
-            new() { Title = { Value = "item2" } }
+            new() { Title = { Value = "item2" } },
         };
         list.ResetBehavior = ResetBehavior.Remove; // Required to get Remove event instead of Reset
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         list.Clear();
@@ -316,7 +371,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         list.Clear();
 
@@ -344,7 +404,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         list.ResetTo([added, kept]);
 
@@ -371,9 +436,19 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         using var emptyListObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, emptyList, owner, "Items", _sequenceGenerator);
+            testObserver,
+            emptyList,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         list.ResetTo([item]);
         emptyList.Clear(); // ObservableCollection raises Reset even when it is already empty
@@ -393,7 +468,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         list.ResetTo([kept, added]);
         receivedOperations.Clear();
 
@@ -404,7 +484,8 @@ public class CollectionOperationObserverTests
         // Each item in the list is tracked once, and the removed one is not tracked
         Assert.That(
             receivedOperations.Cast<UpdatePropertyValueOperation<string>>().Select(op => op.Object),
-            Is.EqualTo(new[] { kept, added }));
+            Is.EqualTo(new[] { kept, added })
+        );
     }
 
     [Test]
@@ -417,7 +498,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         list.Clear();
         item.Title.Value = "untracked";
 
@@ -446,13 +532,18 @@ public class CollectionOperationObserverTests
         {
             new() { Title = { Value = "item1" } },
             new() { Title = { Value = "item2" } },
-            new() { Title = { Value = "item3" } }
+            new() { Title = { Value = "item3" } },
         };
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         // Changes made while publishing is suppressed (as KeyFrameAnimation<T> re-sorts its key frames)
         // are not published, but a later Reset still has to report what the list held.
@@ -498,7 +589,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         // This overload notifies its pooled array, which is longer than the two items it adds.
         list.AddRange(new ReadOnlySpan<TestItemCoreObject>(items));
         receivedOperations.Clear();
@@ -522,7 +618,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         // AddRange(ReadOnlySpan<T>) notifies the array it rents from the shared pool, which is longer than the
         // items it adds. The array returned last on this thread is rented next, so the notification also lists
@@ -547,7 +648,8 @@ public class CollectionOperationObserverTests
         // Each item in the list is tracked once, and the stale item is not tracked
         Assert.That(
             receivedOperations.Cast<UpdatePropertyValueOperation<string>>().Select(op => op.Object),
-            Is.EqualTo(new[] { existing, added }));
+            Is.EqualTo(new[] { existing, added })
+        );
     }
 
     [Test]
@@ -584,7 +686,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         // The same item twice in the list is tracked once
         list.Add(item);
@@ -615,7 +722,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         list.ResetTo([item, item]);
         receivedOperations.Clear();
@@ -635,7 +747,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         // The notification does not say where the item went
         list.AddWithoutIndex(added);
@@ -664,7 +781,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         using (PublishingSuppression.Enter())
         {
             list.Remove(removed);
@@ -696,13 +818,18 @@ public class CollectionOperationObserverTests
         {
             new() { Title = { Value = "item1" } },
             new() { Title = { Value = "item2" } },
-            new() { Title = { Value = "item3" } }
+            new() { Title = { Value = "item3" } },
         };
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         list.Move(0, 2);
@@ -729,13 +856,18 @@ public class CollectionOperationObserverTests
             new() { Title = { Value = "item2" } },
             new() { Title = { Value = "item3" } },
             new() { Title = { Value = "item4" } },
-            new() { Title = { Value = "item5" } }
+            new() { Title = { Value = "item5" } },
         };
         var receivedOperations = new List<ChangeOperation>();
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         list.MoveRange(0, 2, 4);
@@ -765,7 +897,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         var newItem = new TestItemCoreObject { Title = { Value = "new" } };
@@ -786,7 +923,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         var newItem = new TestItemCoreObject();
         list[0] = newItem;
@@ -813,14 +955,19 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         receivedOperations.Clear();
 
         var newItems = new List<TestItemCoreObject>
         {
             new() { Title = { Value = "new1" } },
             new() { Title = { Value = "new2" } },
-            new() { Title = { Value = "new3" } }
+            new() { Title = { Value = "new3" } },
         };
         list.Replace(newItems);
 
@@ -848,7 +995,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         list.Replace([]);
         oldItem1.Title.Value = "not tracked";
@@ -871,7 +1023,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
         var newItem = new TestItemCoreObject();
 
         list.Replace([newItem]);
@@ -916,8 +1073,8 @@ public class CollectionOperationObserverTests
         Assert.That(harness.History.Redo(), Is.True);
         Assert.That(owner.Items.Value, Is.EqualTo(newItems));
 
-        static TestItemCoreObject[] CreateItems(string prefix, int count)
-            => [.. Enumerable.Range(0, count).Select(i => new TestItemCoreObject { Title = { Value = $"{prefix}{i}" } })];
+        static TestItemCoreObject[] CreateItems(string prefix, int count) =>
+            [.. Enumerable.Range(0, count).Select(i => new TestItemCoreObject { Title = { Value = $"{prefix}{i}" } })];
     }
 
     #endregion
@@ -935,7 +1092,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         operationObserver.Dispose();
         item1.Title.Value = "should not be tracked";
@@ -953,7 +1115,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(op => receivedOperations.Add(op));
 
         var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         operationObserver.Dispose();
         list.Add(new TestItemCoreObject());
@@ -970,7 +1137,12 @@ public class CollectionOperationObserverTests
         var testObserver = Observer.Create<ChangeOperation>(_ => { });
 
         var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator
+        );
 
         operationObserver.Operations.Subscribe(_ => { }, () => completed = true);
 
@@ -995,7 +1167,13 @@ public class CollectionOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "Items.Title.CurrentValue" };
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator, propertyPathsToTrack);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator,
+            propertyPathsToTrack
+        );
 
         item.Title.Value = "tracked";
         item.Value.Value = 100; // Not in paths to track
@@ -1015,7 +1193,13 @@ public class CollectionOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "Items.Title.CurrentValue" };
 
         using var operationObserver = new CollectionOperationObserver<TestItemCoreObject>(
-            testObserver, list, owner, "Items", _sequenceGenerator, propertyPathsToTrack);
+            testObserver,
+            list,
+            owner,
+            "Items",
+            _sequenceGenerator,
+            propertyPathsToTrack
+        );
 
         var item = new TestItemCoreObject();
         list.Add(item);
@@ -1040,7 +1224,8 @@ public class CollectionOperationObserverTests
             ScanProperties<TestOwnerCoreObject>();
         }
 
-        public IProperty<CoreList<TestItemCoreObject>> Items { get; } = new ValueOnlyProperty<CoreList<TestItemCoreObject>>([]);
+        public IProperty<CoreList<TestItemCoreObject>> Items { get; } =
+            new ValueOnlyProperty<CoreList<TestItemCoreObject>>([]);
     }
 
     private class TestItemCoreObject : CoreObject

@@ -9,14 +9,21 @@ namespace Beutl.Editor.Components.AgentTab;
 internal sealed partial class AgentThreadTimeline
 {
     private Guid? _backgroundWorkTurnId;
+
     // The commands that go on in the background, whichever turn started them.
     private HashSet<(Guid? TurnId, string ToolCallId)> _inBackground = [];
 
-    public AgentBackgroundWorkGroup BackgroundCommands { get; } = new(AgentStrings.BackgroundCommands, Icon.WindowConsole);
+    public AgentBackgroundWorkGroup BackgroundCommands { get; } =
+        new(AgentStrings.BackgroundCommands, Icon.WindowConsole);
     public AgentBackgroundWorkGroup Subagents { get; } = new(AgentStrings.Subagents, Icon.People);
     public bool HasSubagents => Subagents.HasItems;
-    public bool HasBackgroundWork { get; private set => Set(ref field, value); }
-    public string BackgroundWorkCount => (BackgroundCommands.Items.Count + Subagents.Items.Count).ToString(CultureInfo.CurrentCulture);
+    public bool HasBackgroundWork
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public string BackgroundWorkCount =>
+        (BackgroundCommands.Items.Count + Subagents.Items.Count).ToString(CultureInfo.CurrentCulture);
 
     public bool IsInBackground(AgentToolItem tool) => _inBackground.Contains((tool.TurnId, tool.ToolCallId));
 
@@ -36,12 +43,13 @@ internal sealed partial class AgentThreadTimeline
         }
     }
 
-    private void SetInBackground(IReadOnlyList<AgentBackgroundCall>? running)
-        => _inBackground = [.. (running ?? []).Select(call => ((Guid?)call.TurnId, call.ToolCallId))];
+    private void SetInBackground(IReadOnlyList<AgentBackgroundCall>? running) =>
+        _inBackground = [.. (running ?? []).Select(call => ((Guid?)call.TurnId, call.ToolCallId))];
 
     // A turn's work can be stopped while it runs, and a command in the background as long as it goes on.
-    private void UpdateStopAction(AgentToolItem tool)
-        => tool.StopAction = (_stopWorkTurn.HasValue && tool.TurnId == _stopWorkTurn) || IsInBackground(tool) ? _stopWork : null;
+    private void UpdateStopAction(AgentToolItem tool) =>
+        tool.StopAction =
+            (_stopWorkTurn.HasValue && tool.TurnId == _stopWorkTurn) || IsInBackground(tool) ? _stopWork : null;
 
     private void ResetBackgroundWork(Guid? turnId)
     {
@@ -95,8 +103,10 @@ internal sealed class AgentBackgroundWorkGroup(string label, Icon icon) : AgentB
             return $"{count}/{_items.Count}";
         }
     }
-    public string? Summary => (_items.LastOrDefault(item => item.IsInProgress) ?? _items.LastOrDefault()) is { } current
-        ? $"{current.Status} · {current.Title}" : null;
+    public string? Summary =>
+        (_items.LastOrDefault(item => item.IsInProgress) ?? _items.LastOrDefault()) is { } current
+            ? $"{current.Status} · {current.Title}"
+            : null;
 
     public bool Track(AgentToolItem item, bool include)
     {

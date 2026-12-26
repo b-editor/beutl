@@ -39,7 +39,12 @@ public sealed class RingModulatorNode : AudioNode
             {
                 int chunkSize = Math.Min(frequencies.Length, input.SampleCount - processed);
                 TimeRange chunkRange = context.GetChunkRange(processed, chunkSize);
-                context.AnimationSampler.SampleBuffer(Frequency, chunkRange, context.SampleRate, frequencies[..chunkSize]);
+                context.AnimationSampler.SampleBuffer(
+                    Frequency,
+                    chunkRange,
+                    context.SampleRate,
+                    frequencies[..chunkSize]
+                );
                 context.AnimationSampler.SampleBuffer(Mix, chunkRange, context.SampleRate, mixes[..chunkSize]);
 
                 // From the time alone, so that a frequency that stays the same gives the same result after a seek.

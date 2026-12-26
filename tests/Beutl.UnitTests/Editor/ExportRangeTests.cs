@@ -22,7 +22,12 @@ public sealed class ExportRangeTests
     [TestCase("30000/1001", 99.4, 300.6, 99, 202)]
     [TestCase("30000/1001", 99.7, 300, 100, 200)]
     public void Starts_on_the_nearest_frame_and_keeps_the_end(
-        string rateText, double start, double end, int firstFrame, int frames)
+        string rateText,
+        double start,
+        double end,
+        int firstFrame,
+        int frames
+    )
     {
         Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
         Scene scene = CreateScene(rate, Frames(start, rate), Frames(end, rate) - Frames(start, rate));
@@ -58,18 +63,26 @@ public sealed class ExportRangeTests
             {
                 scene.Start.Value = MediaTime.FromFrames(start, tenths);
                 scene.Duration.Value = MediaTime.FromFrames(start + length, tenths) - scene.Start.Value;
-                PlaybackRange preview = PlaybackRange.From(scene.Start.Value, scene.Start.Value, scene.Duration.Value, rate);
+                PlaybackRange preview = PlaybackRange.From(
+                    scene.Start.Value,
+                    scene.Start.Value,
+                    scene.Duration.Value,
+                    rate
+                );
                 // A scene with no frame in the preview keeps its own range; see A_scene_shorter_than_a_frame_keeps_a_frame.
                 if (preview.EndFrame <= preview.StartFrame)
                     continue;
 
                 TimeRange range = ExportRange.From(scene);
                 long frames = ExportRange.FrameCount(scene, range, rate);
-                if (range.Start != MediaTime.FromFrames(preview.StartFrame, rate)
-                    || frames != preview.EndFrame - preview.StartFrame)
+                if (
+                    range.Start != MediaTime.FromFrames(preview.StartFrame, rate)
+                    || frames != preview.EndFrame - preview.StartFrame
+                )
                 {
                     mismatches.Add(
-                        $"{start}+{length} tenths: {frames} frames from {range.Start} for {preview.StartFrame}..{preview.EndFrame}");
+                        $"{start}+{length} tenths: {frames} frames from {range.Start} for {preview.StartFrame}..{preview.EndFrame}"
+                    );
                 }
             }
         }
@@ -101,7 +114,11 @@ public sealed class ExportRangeTests
     {
         var rate = new Rational(30000, 1001);
         MediaTime frame = MediaTime.FromFrames(100, rate);
-        Scene scene = CreateScene(rate, frame - MediaTime.FromTimeSpan(TimeSpan.FromTicks(1)), MediaTime.FromFrames(200, rate));
+        Scene scene = CreateScene(
+            rate,
+            frame - MediaTime.FromTimeSpan(TimeSpan.FromTicks(1)),
+            MediaTime.FromFrames(200, rate)
+        );
 
         TimeRange range = ExportRange.From(scene);
 
@@ -128,14 +145,14 @@ public sealed class ExportRangeTests
         });
     }
 
-    private static Scene CreateScene(Rational rate, MediaTime start, MediaTime duration)
-        => new(32, 32, "export-range")
+    private static Scene CreateScene(Rational rate, MediaTime start, MediaTime duration) =>
+        new(32, 32, "export-range")
         {
             FrameRate = { Value = rate },
             Start = { Value = start },
             Duration = { Value = duration },
         };
 
-    private static MediaTime Frames(double frames, Rational rate)
-        => new((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * frames));
+    private static MediaTime Frames(double frames, Rational rate) =>
+        new((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * frames));
 }

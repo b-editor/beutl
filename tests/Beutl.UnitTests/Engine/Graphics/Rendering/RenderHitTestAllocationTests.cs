@@ -30,18 +30,19 @@ public sealed class RenderHitTestAllocationTests
 
     private static readonly RenderResourceBinding[] s_resources = [];
 
-    private static readonly RenderHitTestContract s_custom =
-        RenderHitTestContract.Custom(static (context, point) => context.OutputBounds.Contains(point));
+    private static readonly RenderHitTestContract s_custom = RenderHitTestContract.Custom(
+        static (context, point) => context.OutputBounds.Contains(point)
+    );
 
     // What the clip nodes' custom bodies do: ask the inputs without building a predicate to do it.
-    private static readonly RenderHitTestContract s_customAskingInputs =
-        RenderHitTestContract.Custom(
-            static (context, point) => RenderHitTestContract.AnyInputAccepts(context.Inputs, point));
+    private static readonly RenderHitTestContract s_customAskingInputs = RenderHitTestContract.Custom(
+        static (context, point) => RenderHitTestContract.AnyInputAccepts(context.Inputs, point)
+    );
 
     // The LINQ the clip nodes used to write, kept as the control for what the shared helper avoids.
-    private static readonly RenderHitTestContract s_customAskingInputsWithLinq =
-        RenderHitTestContract.Custom(
-            static (context, point) => context.Inputs.Any(input => input.HitTest(point)));
+    private static readonly RenderHitTestContract s_customAskingInputsWithLinq = RenderHitTestContract.Custom(
+        static (context, point) => context.Inputs.Any(input => input.HitTest(point))
+    );
 
     [Test]
     public void ContractsThatAnswerFromTheirArguments_DoNotAllocate()
@@ -57,14 +58,12 @@ public sealed class RenderHitTestAllocationTests
         Assert.Multiple(() =>
         {
             Assert.That(none, Is.Zero, "a contract that answers false must not allocate to say so");
-            Assert.That(
-                outputBounds,
-                Is.Zero,
-                "testing a point against a rect must not allocate");
+            Assert.That(outputBounds, Is.Zero, "testing a point against a rect must not allocate");
             Assert.That(
                 anyInput,
                 Is.Zero,
-                "asking each input in turn must not allocate a closure or a predicate to do it");
+                "asking each input in turn must not allocate a closure or a predicate to do it"
+            );
         });
     }
 
@@ -77,7 +76,8 @@ public sealed class RenderHitTestAllocationTests
         Assert.That(
             bytes,
             Is.LessThanOrEqualTo(CustomContextBytesPerEvaluationCeiling),
-            "the context is the only thing a custom hit test needs; the inputs it reads are the caller's");
+            "the context is the only thing a custom hit test needs; the inputs it reads are the caller's"
+        );
     }
 
     [Test]
@@ -94,11 +94,13 @@ public sealed class RenderHitTestAllocationTests
             Assert.That(
                 shared,
                 Is.LessThanOrEqualTo(CustomContextBytesPerEvaluationCeiling),
-                "asking the inputs must cost nothing beyond the context the callback was handed");
+                "asking the inputs must cost nothing beyond the context the callback was handed"
+            );
             Assert.That(
                 linq,
                 Is.GreaterThan(shared),
-                "the control: the predicate closing over the point is what the shared helper avoids");
+                "the control: the predicate closing over the point is what the shared helper avoids"
+            );
         });
     }
 
@@ -106,18 +108,21 @@ public sealed class RenderHitTestAllocationTests
     public void ACustomContract_ReadsTheInputsTheCallerPassed()
     {
         RenderHitTestContract contract = RenderHitTestContract.Custom(
-            static (context, point) => context.Inputs.Count == 2 && context.Inputs[1].HitTest(point));
+            static (context, point) => context.Inputs.Count == 2 && context.Inputs[1].HitTest(point)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 contract.Evaluate(s_outputBounds, s_inputs, s_resources, s_point),
                 Is.True,
-                "the second input accepts a point at x=50");
+                "the second input accepts a point at x=50"
+            );
             Assert.That(
                 contract.Evaluate(s_outputBounds, s_inputs, s_resources, new Point(10, 10)),
                 Is.False,
-                "the second input rejects a point at x=10");
+                "the second input rejects a point at x=10"
+            );
         });
     }
 
@@ -127,29 +132,20 @@ public sealed class RenderHitTestAllocationTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                RenderHitTestContract.AnyInput.Evaluate(
-                    s_outputBounds,
-                    s_inputs,
-                    s_resources,
-                    s_point),
+                RenderHitTestContract.AnyInput.Evaluate(s_outputBounds, s_inputs, s_resources, s_point),
                 Is.True,
-                "the second input accepts a point the first rejects");
+                "the second input accepts a point the first rejects"
+            );
             Assert.That(
-                RenderHitTestContract.AnyInput.Evaluate(
-                    s_outputBounds,
-                    s_inputs,
-                    s_resources,
-                    new Point(10, 10)),
+                RenderHitTestContract.AnyInput.Evaluate(s_outputBounds, s_inputs, s_resources, new Point(10, 10)),
                 Is.False,
-                "no input accepts a point at x=10");
+                "no input accepts a point at x=10"
+            );
             Assert.That(
-                RenderHitTestContract.AnyInput.Evaluate(
-                    s_outputBounds,
-                    [],
-                    s_resources,
-                    s_point),
+                RenderHitTestContract.AnyInput.Evaluate(s_outputBounds, [], s_resources, s_point),
                 Is.False,
-                "a fragment with no inputs is hit by nothing");
+                "a fragment with no inputs is hit by nothing"
+            );
         });
     }
 

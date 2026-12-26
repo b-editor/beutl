@@ -20,9 +20,7 @@ public static class AgentToolkitMcpServerLocator
         string? project = FindSourceProject(startDirectory);
         if (project is not null)
         {
-            return new AgentToolkitMcpServerCommand(
-                "dotnet",
-                ["run", "--project", project]);
+            return new AgentToolkitMcpServerCommand("dotnet", ["run", "--project", project]);
         }
 
         return null;
@@ -56,7 +54,8 @@ public static class AgentToolkitMcpServerLocator
                 directory.FullName,
                 "src",
                 "Beutl.AgentToolkit.Mcp",
-                "Beutl.AgentToolkit.Mcp.csproj");
+                "Beutl.AgentToolkit.Mcp.csproj"
+            );
 
             if (File.Exists(project))
             {

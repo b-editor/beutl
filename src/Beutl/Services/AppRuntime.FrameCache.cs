@@ -12,7 +12,6 @@ internal sealed partial class AppRuntime
 
     public void ClearAllEditorCaches() => FrameCacheBudget.ClearAllEditorCaches();
 
-    private static IObservable<long> CreateFrameCacheMaxSize(GlobalConfiguration configuration)
-        => configuration.EditorConfig.FrameCacheMaxSize.GetObservable()
-            .Select(value => (long)(value * 1024 * 1024));
+    private static IObservable<long> CreateFrameCacheMaxSize(GlobalConfiguration configuration) =>
+        configuration.EditorConfig.FrameCacheMaxSize.GetObservable().Select(value => (long)(value * 1024 * 1024));
 }

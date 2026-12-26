@@ -34,17 +34,13 @@ public sealed class FFmpegErrorCodeExtractorTests
     [Test]
     public void TryGetFFmpegErrorCode_NonFFmpegException_ReturnsNull()
     {
-        Assert.That(
-            FFmpegErrorCodeExtractor.TryGetFFmpegErrorCode(new IOException("disk full")),
-            Is.Null);
+        Assert.That(FFmpegErrorCodeExtractor.TryGetFFmpegErrorCode(new IOException("disk full")), Is.Null);
     }
 
     [Test]
     public void TryGetFFmpegErrorCode_PlainStringFFmpegException_ReturnsNull()
     {
         // The string constructor has no error code.
-        Assert.That(
-            FFmpegErrorCodeExtractor.TryGetFFmpegErrorCode(new FFmpegException("manual message")),
-            Is.Null);
+        Assert.That(FFmpegErrorCodeExtractor.TryGetFFmpegErrorCode(new FFmpegException("manual message")), Is.Null);
     }
 }

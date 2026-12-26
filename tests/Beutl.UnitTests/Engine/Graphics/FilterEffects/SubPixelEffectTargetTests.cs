@@ -28,11 +28,14 @@ public sealed class SubPixelEffectTargetTests
             // Centred, a 0.6 px strip covers two rows at half coverage.
             (new Clipping { Top = { Value = 99.4f }, AutoCenter = { Value = true } }, 200),
             // A 0.4 px wide target centred on a pixel boundary covers two columns.
-            (new TransformEffect
-            {
-                ApplyToTarget = { Value = true },
-                Transform = { Value = new ScaleTransform { ScaleX = { Value = 0.4f } } },
-            }, 200),
+            (
+                new TransformEffect
+                {
+                    ApplyToTarget = { Value = true },
+                    Transform = { Value = new ScaleTransform { ScaleX = { Value = 0.4f } } },
+                },
+                200
+            ),
         ];
 
         Assert.Multiple(() =>
@@ -45,11 +48,7 @@ public sealed class SubPixelEffectTargetTests
     [Test]
     public void An_effect_on_content_less_than_a_pixel_wide_draws_the_pixels_it_touches([Values] RenderIntent intent)
     {
-        var effect = new ShakeEffect
-        {
-            StrengthX = { Value = 1f },
-            StrengthY = { Value = 1f },
-        };
+        var effect = new ShakeEffect { StrengthX = { Value = 1f }, StrengthY = { Value = 1f } };
         // Pin the shake offset, which follows Id, so the touched pixel count is deterministic: the 0.4 px strip
         // touches two columns, and this offset moves it onto 101 rows.
         effect.Id.Value = Guid.Empty;
@@ -58,23 +57,24 @@ public sealed class SubPixelEffectTargetTests
 
     // Any other scale rounds the size up, so the 0.6 px that are left are two columns at 2x.
     [Test]
-    public void What_is_left_shows_where_the_scale_gives_it_a_pixel([Values] RenderIntent intent)
-        => Assert.That(
+    public void What_is_left_shows_where_the_scale_gives_it_a_pixel([Values] RenderIntent intent) =>
+        Assert.That(
             CountDrawnPixels(new Clipping { Right = { Value = 99.4f } }, 100, intent, renderScale: 2),
-            Is.EqualTo(2 * 200));
+            Is.EqualTo(2 * 200)
+        );
 
     [Test]
     public void Only_the_target_that_holds_no_pixel_is_left_out([Values] RenderIntent intent)
     {
         bool callbackRan = false;
         var effect = new EffectItemSuffixCallbackFilterEffect((context, _) => context.CustomEffect(0, (_, custom) =>
-        {
-            callbackRan = true;
-            EffectTarget sliver = custom.CreateTarget(new Rect(20, 0, 0, 20));
-            using (ImmediateCanvas canvas = custom.Open(sliver))
-                canvas.Clear(Colors.White);
-            custom.Targets.Insert(0, sliver);
-        }));
+                {
+                    callbackRan = true;
+                    EffectTarget sliver = custom.CreateTarget(new Rect(20, 0, 0, 20));
+                    using (ImmediateCanvas canvas = custom.Open(sliver))
+                        canvas.Clear(Colors.White);
+                    custom.Targets.Insert(0, sliver);
+                }));
 
         int drawn = CountDrawnPixels(effect, 10, intent);
         Assert.Multiple(() =>
@@ -101,7 +101,8 @@ public sealed class SubPixelEffectTargetTests
                 intent,
                 renderScale: renderScale,
                 maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(Size * renderScale, Size * renderScale));
+                surface: new CpuRenderTarget(Size * renderScale, Size * renderScale)
+            );
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(Size, Size), [shape]));
             using Bitmap frame = renderer.Snapshot();
             int drawn = 0;

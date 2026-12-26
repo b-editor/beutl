@@ -32,7 +32,11 @@ public sealed class TextColorShaderFinalizationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(left, Is.GreaterThanOrEqualTo(Count * 9 / 10), "The counter missed the copies SkiaSharp leaves.");
+            Assert.That(
+                left,
+                Is.GreaterThanOrEqualTo(Count * 9 / 10),
+                "The counter missed the copies SkiaSharp leaves."
+            );
             Assert.That(drawn, Is.LessThan(Count / 10));
         });
     }

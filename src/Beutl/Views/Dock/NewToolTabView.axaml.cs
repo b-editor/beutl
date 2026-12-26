@@ -14,10 +14,12 @@ namespace Beutl.Views.Dock;
 
 public sealed partial class NewToolTabView : UserControl
 {
-    private INotificationService Notifications => ((DataContext as NewToolTabDockable)?.Factory as BeutlDockFactory)?.Notifications
+    private INotificationService Notifications =>
+        ((DataContext as NewToolTabDockable)?.Factory as BeutlDockFactory)?.Notifications
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     private BeutlDockFactory? _factory;
+
     // The tab this page last listed tools for, released once the page stops showing it.
     private NewToolTabDockable? _shownTab;
     private bool _refreshQueued;
@@ -81,7 +83,8 @@ public sealed partial class NewToolTabView : UserControl
     // A tab no page shows hears no extension changes, so it must not hold on to the tools it listed.
     private void Show(NewToolTabDockable? newTab)
     {
-        if (ReferenceEquals(_shownTab, newTab)) return;
+        if (ReferenceEquals(_shownTab, newTab))
+            return;
 
         if (_shownTab != null)
             _shownTab.Configuration.PinnedToolTabs.CollectionChanged -= OnDockablesChanged;
@@ -111,11 +114,13 @@ public sealed partial class NewToolTabView : UserControl
     private void Subscribe()
     {
         BeutlDockFactory? factory = NewTab?.Factory as BeutlDockFactory;
-        if (ReferenceEquals(factory, _factory)) return;
+        if (ReferenceEquals(factory, _factory))
+            return;
 
         Unsubscribe();
         _factory = factory;
-        if (factory is null) return;
+        if (factory is null)
+            return;
 
         factory.DockableAdded += OnDockablesChanged;
         factory.DockableRemoved += OnDockablesChanged;
@@ -125,7 +130,8 @@ public sealed partial class NewToolTabView : UserControl
 
     private void Unsubscribe()
     {
-        if (_factory is null) return;
+        if (_factory is null)
+            return;
 
         _factory.DockableAdded -= OnDockablesChanged;
         _factory.DockableRemoved -= OnDockablesChanged;
@@ -144,14 +150,18 @@ public sealed partial class NewToolTabView : UserControl
     {
         // Coalesced and deferred: these fire mid-operation (including while this tab is being
         // replaced), and a layout reset raises one per tab.
-        if (_refreshQueued) return;
+        if (_refreshQueued)
+            return;
         _refreshQueued = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _refreshQueued = false;
-            if (_factory is not null)
-                NewTab?.Refresh();
-        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _refreshQueued = false;
+                if (_factory is not null)
+                    NewTab?.Refresh();
+            },
+            DispatcherPriority.Background
+        );
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
@@ -159,8 +169,10 @@ public sealed partial class NewToolTabView : UserControl
         switch (e.Key)
         {
             case Key.Enter:
-                if (NewTab is { } newTab
-                    && newTab.PinnedItems.Concat(newTab.AvailableItems).FirstOrDefault() is { } first)
+                if (
+                    NewTab is { } newTab
+                    && newTab.PinnedItems.Concat(newTab.AvailableItems).FirstOrDefault() is { } first
+                )
                 {
                     e.Handled = true;
                     Open(first);
@@ -169,9 +181,16 @@ public sealed partial class NewToolTabView : UserControl
                 break;
 
             case Key.Down:
-                if (NewTab is { } tab
-                    && (tab.PinnedItems.Count > 0 ? PinnedList : tab.AvailableItems.Count > 0 ? AvailableList : null) is { } list
-                    && FindToolButton(list.GetOrCreateElement(0)) is { } button)
+                if (
+                    NewTab is { } tab
+                    && (
+                        tab.PinnedItems.Count > 0 ? PinnedList
+                        : tab.AvailableItems.Count > 0 ? AvailableList
+                        : null
+                    )
+                        is { } list
+                    && FindToolButton(list.GetOrCreateElement(0)) is { } button
+                )
                 {
                     e.Handled = true;
                     button.Focus(NavigationMethod.Directional);
@@ -205,7 +224,8 @@ public sealed partial class NewToolTabView : UserControl
 
     private void Open(NewToolTabItem item)
     {
-        if (NewTab is not { } newTab || newTab.Open(item.Extension)) return;
+        if (NewTab is not { } newTab || newTab.Open(item.Extension))
+            return;
 
         // The list may be stale, e.g. a single-instance tool was opened since it was built.
         newTab.Refresh();

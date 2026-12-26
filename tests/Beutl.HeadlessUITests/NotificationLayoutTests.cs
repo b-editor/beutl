@@ -19,7 +19,12 @@ public sealed class NotificationLayoutTests
     public async Task Close_button_stays_at_top_right_on_tall_notifications()
     {
         var mainView = new MainView();
-        var window = new Window { Content = mainView, Width = 500, Height = 520 };
+        var window = new Window
+        {
+            Content = mainView,
+            Width = 500,
+            Height = 520,
+        };
         using var cancellation = new CancellationTokenSource();
         var handler = new NotificationServiceHandler(() => mainView);
 
@@ -30,7 +35,8 @@ public sealed class NotificationLayoutTests
         var longNotice = new Notification(
             "Long notification title",
             "This is a much longer notification message that wraps across multiple lines inside the notification card.",
-            Expiration: Timeout.InfiniteTimeSpan)
+            Expiration: Timeout.InfiniteTimeSpan
+        )
         {
             CancellationToken = cancellation.Token,
         };
@@ -38,7 +44,8 @@ public sealed class NotificationLayoutTests
             "With actions",
             "A notification with an action button and a longer message that wraps onto multiple lines.",
             Expiration: Timeout.InfiniteTimeSpan,
-            Actions: [new("Action", () => { }), new("Second Action", () => { })])
+            Actions: [new("Action", () => { }), new("Second Action", () => { })]
+        )
         {
             CancellationToken = cancellation.Token,
         };
@@ -53,12 +60,15 @@ public sealed class NotificationLayoutTests
             t2 = handler.ShowCoreAsync(longNotice);
             t3 = handler.ShowCoreAsync(actionNotice);
 
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return mainView.NotificationPanel.Children.Count == 3
-                    && mainView.NotificationPanel.Children.OfType<FAInfoBar>().All(b => b.Opacity > 0.99);
-            }, message: "Notifications did not appear.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return mainView.NotificationPanel.Children.Count == 3
+                        && mainView.NotificationPanel.Children.OfType<FAInfoBar>().All(b => b.Opacity > 0.99);
+                },
+                message: "Notifications did not appear."
+            );
 
             HeadlessTestHelpers.Render();
 
@@ -99,14 +109,20 @@ public sealed class NotificationLayoutTests
     public async Task Close_button_stays_at_top_right_in_hidden_notification_flyout()
     {
         var mainView = new MainView();
-        var window = new Window { Content = mainView, Width = 900, Height = 520 };
+        var window = new Window
+        {
+            Content = mainView,
+            Width = 900,
+            Height = 520,
+        };
         using var cancellation = new CancellationTokenSource();
         var handler = new NotificationServiceHandler(() => mainView);
 
         var longNotice = new Notification(
             "Archived notification",
             "This notification expires immediately into the hidden notification flyout and wraps across multiple lines.",
-            Expiration: TimeSpan.Zero)
+            Expiration: TimeSpan.Zero
+        )
         {
             CancellationToken = cancellation.Token,
         };
@@ -118,23 +134,31 @@ public sealed class NotificationLayoutTests
             window.Show();
             showing = handler.ShowCoreAsync(longNotice);
 
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return mainView.HiddenNotificationPanel.Children.Count == 1;
-            }, message: "Notification did not move to HiddenNotificationPanel.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return mainView.HiddenNotificationPanel.Children.Count == 1;
+                },
+                message: "Notification did not move to HiddenNotificationPanel."
+            );
 
             Button bell = mainView.FindControl<Button>("OpenNotificationsButton")!;
             flyout = (PopupFlyoutBase)bell.Flyout!;
             flyout.ShowAt(bell);
 
             FAInfoBar bar = FindBar(mainView.HiddenNotificationPanel, longNotice);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return bar.Bounds.Height > 60
-                    && bar.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "CloseButton" && b.Bounds.Height > 0);
-            }, message: "Hidden notification did not lay out inside the flyout.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return bar.Bounds.Height > 60
+                        && bar.GetVisualDescendants()
+                            .OfType<Button>()
+                            .Any(b => b.Name == "CloseButton" && b.Bounds.Height > 0);
+                },
+                message: "Hidden notification did not lay out inside the flyout."
+            );
 
             Button closeButton = FindCloseButton(bar);
             Ellipse icon = bar.GetVisualDescendants().OfType<Ellipse>().Single(e => e.Name == "IconBackground");
@@ -158,16 +182,18 @@ public sealed class NotificationLayoutTests
         }
     }
 
-    private static FAInfoBar FindBar(StackPanel panel, Notification notification)
-        => panel.Children.OfType<FAInfoBar>().Single(b => ReferenceEquals(b.DataContext, notification));
+    private static FAInfoBar FindBar(StackPanel panel, Notification notification) =>
+        panel.Children.OfType<FAInfoBar>().Single(b => ReferenceEquals(b.DataContext, notification));
 
-    private static Button FindCloseButton(FAInfoBar bar)
-        => bar.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloseButton");
+    private static Button FindCloseButton(FAInfoBar bar) =>
+        bar.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloseButton");
 
     private static Rect RelativeBounds(Visual control, Visual relativeTo)
     {
         Point topLeft = control.TranslatePoint(default, relativeTo)
-            ?? throw new InvalidOperationException($"Could not translate {control.GetType().Name} to {relativeTo.GetType().Name}.");
+            ?? throw new InvalidOperationException(
+                $"Could not translate {control.GetType().Name} to {relativeTo.GetType().Name}."
+            );
         return new Rect(topLeft, control.Bounds.Size);
     }
 }

@@ -37,7 +37,8 @@ public partial class SceneNode : GraphNode
 
     [NotAutoSerialized]
     [SuppressResourceClassGeneration]
-    public IProperty<SceneDrawable> Object { get; } = new ValueOnlyProperty<SceneDrawable>(null!) { AffectsRender = false };
+    public IProperty<SceneDrawable> Object { get; } =
+        new ValueOnlyProperty<SceneDrawable>(null!) { AffectsRender = false };
 
     public override void Serialize(ICoreSerializationContext context)
     {

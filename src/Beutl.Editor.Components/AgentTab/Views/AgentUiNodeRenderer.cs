@@ -17,8 +17,13 @@ internal delegate Task<bool> AgentUiCompleteForm(AgentUiFormResult result, strin
 // relative image paths resolve, how to apply an option, and for a form how to finish it and the frame rate it reads
 // timecodes at.
 internal sealed class AgentUiSurfaceServices(
-    AgentUiSurfaceChoices choices, string? projectDirectory, Func<AgentUiOption, Task<bool>> applyOption,
-    AgentUiCompleteForm completeForm, Func<Rational> frameRate, string? surfaceTitle)
+    AgentUiSurfaceChoices choices,
+    string? projectDirectory,
+    Func<AgentUiOption, Task<bool>> applyOption,
+    AgentUiCompleteForm completeForm,
+    Func<Rational> frameRate,
+    string? surfaceTitle
+)
 {
     public AgentUiSurfaceChoices Choices { get; } = choices;
     public string? ProjectDirectory { get; } = projectDirectory;
@@ -27,37 +32,41 @@ internal sealed class AgentUiSurfaceServices(
 
     public Task<bool> ApplyOptionAsync(AgentUiOption option) => applyOption(option);
 
-    public Task<bool> CompleteFormAsync(AgentUiFormResult result, string label, string prompt)
-        => completeForm(result, label, prompt);
+    public Task<bool> CompleteFormAsync(AgentUiFormResult result, string label, string prompt) =>
+        completeForm(result, label, prompt);
 }
 
 // The node kinds are the closed set AgentUiNode declares, so a switch picks the view of each.
 internal static class AgentUiNodeRenderer
 {
-    public static Control Render(AgentUiNode node, Action<AgentUiAction, Control> invokeAction, AgentUiSurfaceServices services)
-        => Render(node, new RenderContext(invokeAction, services));
+    public static Control Render(
+        AgentUiNode node,
+        Action<AgentUiAction, Control> invokeAction,
+        AgentUiSurfaceServices services
+    ) => Render(node, new RenderContext(invokeAction, services));
 
-    private static Control Render(AgentUiNode node, RenderContext context) => node switch
-    {
-        AgentUiStackNode stack => RenderStack(stack, context),
-        AgentUiTextNode text => RenderText(text),
-        AgentUiMetricListNode metrics => RenderMetrics(metrics),
-        AgentUiCalloutNode callout => RenderCallout(callout),
-        AgentUiActionListNode list => RenderActionList(list, context),
-        AgentUiDividerNode => RenderDivider(),
-        AgentUiPropertyEditorNode editor => new AgentPropertyEditorCard(editor, context.InvokeAction),
-        AgentUiOptionGalleryNode gallery => new AgentOptionGalleryCard(gallery, context.Services),
-        AgentUiCompareNode compare => new AgentCompareCard(compare, context.Services),
-        AgentUiEasingNode easing => new AgentEasingCard(easing, context.InvokeAction),
-        AgentUiFormNode form => new AgentFormCard(form, context.Services),
-        AgentUiToolNode tool => new AgentEmbeddedToolCard(tool, context.InvokeAction),
-        _ => new TextBlock
+    private static Control Render(AgentUiNode node, RenderContext context) =>
+        node switch
         {
-            Text = node.GetType().Name,
-            Classes = { "agent-caption" },
-            TextWrapping = TextWrapping.Wrap
-        }
-    };
+            AgentUiStackNode stack => RenderStack(stack, context),
+            AgentUiTextNode text => RenderText(text),
+            AgentUiMetricListNode metrics => RenderMetrics(metrics),
+            AgentUiCalloutNode callout => RenderCallout(callout),
+            AgentUiActionListNode list => RenderActionList(list, context),
+            AgentUiDividerNode => RenderDivider(),
+            AgentUiPropertyEditorNode editor => new AgentPropertyEditorCard(editor, context.InvokeAction),
+            AgentUiOptionGalleryNode gallery => new AgentOptionGalleryCard(gallery, context.Services),
+            AgentUiCompareNode compare => new AgentCompareCard(compare, context.Services),
+            AgentUiEasingNode easing => new AgentEasingCard(easing, context.InvokeAction),
+            AgentUiFormNode form => new AgentFormCard(form, context.Services),
+            AgentUiToolNode tool => new AgentEmbeddedToolCard(tool, context.InvokeAction),
+            _ => new TextBlock
+            {
+                Text = node.GetType().Name,
+                Classes = { "agent-caption" },
+                TextWrapping = TextWrapping.Wrap,
+            },
+        };
 
     private sealed record RenderContext(Action<AgentUiAction, Control> InvokeAction, AgentUiSurfaceServices Services);
 
@@ -70,11 +79,12 @@ internal static class AgentUiNodeRenderer
         {
             AgentUiNavigateAction => Icon.ArrowForward,
             AgentUiCopyAction => Icon.Copy,
-            _ => Icon.Send
+            _ => Icon.Send,
         };
-        Button button = !action.Primary && action is AgentUiNavigateAction or AgentUiCopyAction
-            ? AgentCardChrome.IconButton(null, icon, action.Label)
-            : AgentCardChrome.TextButton(null, icon, action.Label, action.Primary);
+        Button button =
+            !action.Primary && action is AgentUiNavigateAction or AgentUiCopyAction
+                ? AgentCardChrome.IconButton(null, icon, action.Label)
+                : AgentCardChrome.TextButton(null, icon, action.Label, action.Primary);
         button.Click += (_, _) => invokeAction(action, button);
         return button;
     }
@@ -83,21 +93,13 @@ internal static class AgentUiNodeRenderer
     {
         if (stack.Orientation == AgentUiOrientation.Horizontal)
         {
-            var wrap = new WrapPanel
-            {
-                ItemSpacing = stack.Spacing,
-                LineSpacing = stack.Spacing
-            };
+            var wrap = new WrapPanel { ItemSpacing = stack.Spacing, LineSpacing = stack.Spacing };
             foreach (var child in stack.Children)
                 wrap.Children.Add(Render(child, context));
             return wrap;
         }
 
-        var panel = new StackPanel
-        {
-            Orientation = Orientation.Vertical,
-            Spacing = stack.Spacing
-        };
+        var panel = new StackPanel { Orientation = Orientation.Vertical, Spacing = stack.Spacing };
         foreach (var child in stack.Children)
             panel.Children.Add(Render(child, context));
         return panel;
@@ -105,11 +107,7 @@ internal static class AgentUiNodeRenderer
 
     private static Control RenderText(AgentUiTextNode text)
     {
-        var block = new SelectableTextBlock
-        {
-            Text = text.Text,
-            TextWrapping = TextWrapping.Wrap
-        };
+        var block = new SelectableTextBlock { Text = text.Text, TextWrapping = TextWrapping.Wrap };
         switch (text.Tone)
         {
             case AgentUiTextTone.Heading:
@@ -132,19 +130,26 @@ internal static class AgentUiNodeRenderer
     // Columns of one width, as many to a row as fit, set apart by space alone.
     private static Control RenderMetrics(AgentUiMetricListNode metrics)
     {
-        var panel = new AgentUiColumnsPanel { MinColumnWidth = 116, MaxColumns = 4, Spacing = AgentCardChrome.GridGutter };
+        var panel = new AgentUiColumnsPanel
+        {
+            MinColumnWidth = 116,
+            MaxColumns = 4,
+            Spacing = AgentCardChrome.GridGutter,
+        };
 
         foreach (var item in metrics.Items)
         {
             var content = new StackPanel { Spacing = 1 };
             content.Children.Add(AgentCardChrome.Line(item.Label, className: "agent-caption"));
-            content.Children.Add(new SelectableTextBlock
-            {
-                Text = item.Value,
-                FontSize = 14,
-                FontWeight = FontWeight.SemiBold,
-                TextWrapping = TextWrapping.Wrap
-            });
+            content.Children.Add(
+                new SelectableTextBlock
+                {
+                    Text = item.Value,
+                    FontSize = 14,
+                    FontWeight = FontWeight.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                }
+            );
             if (!string.IsNullOrWhiteSpace(item.Detail))
                 content.Children.Add(AgentCardChrome.Line(item.Detail, className: "agent-caption"));
 
@@ -161,38 +166,38 @@ internal static class AgentUiNodeRenderer
             AgentUiSeverity.Success => (Icon.CheckmarkCircle, "SystemFillColorSuccessBackgroundBrush"),
             AgentUiSeverity.Warning => (Icon.Warning, "SystemFillColorCautionBackgroundBrush"),
             AgentUiSeverity.Error => (Icon.ErrorCircle, "SystemFillColorCriticalBackgroundBrush"),
-            _ => (Icon.Info, null)
+            _ => (Icon.Info, null),
         };
 
         var textStack = new StackPanel { Spacing = 2 };
         if (!string.IsNullOrWhiteSpace(callout.Title))
         {
-            textStack.Children.Add(new TextBlock
-            {
-                Text = callout.Title,
-                FontSize = 12.5,
-                FontWeight = FontWeight.SemiBold,
-                TextWrapping = TextWrapping.Wrap
-            });
+            textStack.Children.Add(
+                new TextBlock
+                {
+                    Text = callout.Title,
+                    FontSize = 12.5,
+                    FontWeight = FontWeight.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                }
+            );
         }
-        textStack.Children.Add(new SelectableTextBlock
-        {
-            Text = callout.Message,
-            Classes = { "agent-secondary" },
-            TextWrapping = TextWrapping.Wrap
-        });
+        textStack.Children.Add(
+            new SelectableTextBlock
+            {
+                Text = callout.Message,
+                Classes = { "agent-secondary" },
+                TextWrapping = TextWrapping.Wrap,
+            }
+        );
 
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = 8
-        };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
         var iconControl = new FluentIcon
         {
             Icon = icon,
             FontSize = 15,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 1, 0, 0)
+            Margin = new Thickness(0, 1, 0, 0),
         };
         Grid.SetColumn(textStack, 1);
         grid.Children.Add(iconControl);
@@ -201,7 +206,12 @@ internal static class AgentUiNodeRenderer
         // A severity is a soft tint with no frame; an info callout is plain text beside its icon.
         if (backgroundKey is null)
             return grid;
-        var border = new Border { Padding = new Thickness(9, 7), CornerRadius = new CornerRadius(6), Child = grid };
+        var border = new Border
+        {
+            Padding = new Thickness(9, 7),
+            CornerRadius = new CornerRadius(6),
+            Child = grid,
+        };
         border.Bind(Border.BackgroundProperty, border.GetResourceObservable(backgroundKey));
         return border;
     }
@@ -212,23 +222,17 @@ internal static class AgentUiNodeRenderer
         var rows = new List<Control>();
         foreach (var item in list.Items)
         {
-            var grid = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"),
-                ColumnSpacing = 8
-            };
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
 
-            var info = new StackPanel
-            {
-                Spacing = 1,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            info.Children.Add(new TextBlock
-            {
-                Text = item.Title,
-                FontSize = 12.5,
-                TextWrapping = TextWrapping.Wrap
-            });
+            var info = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(
+                new TextBlock
+                {
+                    Text = item.Title,
+                    FontSize = 12.5,
+                    TextWrapping = TextWrapping.Wrap,
+                }
+            );
             if (!string.IsNullOrWhiteSpace(item.Detail))
                 info.Children.Add(AgentCardChrome.Line(item.Detail, className: "agent-caption"));
             grid.Children.Add(info);
@@ -245,8 +249,8 @@ internal static class AgentUiNodeRenderer
                         Text = item.Badge,
                         Classes = { "agent-caption" },
                         TextTrimming = TextTrimming.CharacterEllipsis,
-                        MaxWidth = 96
-                    }
+                        MaxWidth = 96,
+                    },
                 };
                 badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable("SubtleFillColorSecondaryBrush"));
                 ToolTip.SetTip(badge, item.Badge);

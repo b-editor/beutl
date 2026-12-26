@@ -255,13 +255,17 @@ public sealed class DockLayoutPresetServiceMergeTests
     public void The_presets_of_the_file_are_read_as_a_store_reads_them_before_the_edit()
     {
         DockLayoutPresetService service = Open();
-        File.WriteAllText(FilePath, new JsonArray(
-            Entry("Editing", "first"),
-            null,
-            Entry("editing", "second"),
-            new JsonObject { ["Name"] = "No layout" },
-            new JsonObject { ["Layout"] = Layout("no name") },
-            Entry("Grading", "grading")).ToJsonString());
+        File.WriteAllText(
+            FilePath,
+            new JsonArray(
+                Entry("Editing", "first"),
+                null,
+                Entry("editing", "second"),
+                new JsonObject { ["Name"] = "No layout" },
+                new JsonObject { ["Layout"] = Layout("no name") },
+                Entry("Grading", "grading")
+            ).ToJsonString()
+        );
 
         service.Save("Color", Layout("color"));
 
@@ -363,7 +367,13 @@ public sealed class DockLayoutPresetServiceMergeTests
             Entry("Editing", "first"),
             null,
             Entry("editing", "second"),
-            new JsonObject { ["Name"] = "Grading", ["Layout"] = Layout("grading"), ["Unknown"] = 1 }).ToJsonString();
+            new JsonObject
+            {
+                ["Name"] = "Grading",
+                ["Layout"] = Layout("grading"),
+                ["Unknown"] = 1,
+            }
+        ).ToJsonString();
         File.WriteAllText(FilePath, seed);
         File.WriteAllText(wholePath, seed);
         var merged = new DockLayoutPresetService(FilePath);
@@ -400,12 +410,15 @@ public sealed class DockLayoutPresetServiceMergeTests
             service.Save(name, Layout(name.ToLowerInvariant()));
     }
 
-    private static JsonObject Layout(string id)
-        => new() { ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = id } };
+    private static JsonObject Layout(string id) =>
+        new()
+        {
+            ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = id },
+        };
 
     private static JsonObject Entry(string name, string id) => new() { ["Name"] = name, ["Layout"] = Layout(id) };
 
     // The presets a store that starts now reads, each as "<name>=<its layout's id>".
-    private string[] Saved()
-        => [.. Open().Items.Select(item => $"{item.Name.Value}={item.Layout["DockLayout"]!["id"]!.GetValue<string>()}")];
+    private string[] Saved() =>
+        [.. Open().Items.Select(item => $"{item.Name.Value}={item.Layout["DockLayout"]!["id"]!.GetValue<string>()}")];
 }

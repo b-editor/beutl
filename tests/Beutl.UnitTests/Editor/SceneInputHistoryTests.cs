@@ -77,11 +77,7 @@ public class SceneInputHistoryTests
         holder.Width.SetKeyFrameAnimation(animation);
         harness.History.Commit("Set animation");
 
-        var first = new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 20 },
-        };
+        var first = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 20 } };
         animation.KeyFrames.Add(first);
         harness.History.Commit("Add keyframe");
         Assert.That(animation.KeyFrames, Has.Count.EqualTo(1));
@@ -90,11 +86,7 @@ public class SceneInputHistoryTests
         Assert.That(harness.History.Redo(), Is.True);
         Assert.That(animation.KeyFrames.Single(), Is.SameAs(first));
 
-        var second = new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(3) },
-            Value = { Value = 40 },
-        };
+        var second = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(3) }, Value = { Value = 40 } };
         animation.KeyFrames.Add(second);
         harness.History.Commit("Add second keyframe");
         first.KeyTime.Value = MediaTime.FromSeconds(4);

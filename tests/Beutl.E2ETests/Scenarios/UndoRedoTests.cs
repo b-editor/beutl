@@ -17,7 +17,11 @@ public class UndoRedoTests
     [SetUp]
     public void SetUp()
     {
-        _harness = new SceneHistoryHarness("beutl-e2e-history", start: MediaTime.Zero, duration: MediaTime.FromSeconds(120));
+        _harness = new SceneHistoryHarness(
+            "beutl-e2e-history",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(120)
+        );
         _scene = _harness.Scene;
         _history = _harness.History;
     }
@@ -29,7 +33,11 @@ public class UndoRedoTests
     public void Undo_reverts_each_edit_and_redo_replays_to_final_state()
     {
         var attributes = new ElementAttributeService(_history);
-        var move = new ElementMoveService(_history, new Beutl.Configuration.EditorConfig(), new ElementDuplicateService(_history, new Beutl.Configuration.EditorConfig()));
+        var move = new ElementMoveService(
+            _history,
+            new Beutl.Configuration.EditorConfig(),
+            new ElementDuplicateService(_history, new Beutl.Configuration.EditorConfig())
+        );
         Element element = _harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0);
 
         bool originalEnabled = element.IsEnabled.Value;
@@ -119,12 +127,19 @@ public class UndoRedoTests
     public void JumpTo_moves_directly_across_several_entries()
     {
         var attributes = new ElementAttributeService(_history);
-        var resize = new ElementResizeService(_history, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        var resize = new ElementResizeService(
+            _history,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
         Element element = _harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0);
         MediaTime originalLength = element.Length.Value;
 
         attributes.SetEnabled(element, false);
-        resize.Resize(_scene, [new ElementResizeRequest(element, element.Start.Value, MediaTime.FromSeconds(5), element.ZIndex.Value)]);
+        resize.Resize(
+            _scene,
+            [new ElementResizeRequest(element, element.Start.Value, MediaTime.FromSeconds(5), element.ZIndex.Value)]
+        );
         attributes.SetAccentColor(element, Color.FromArgb(255, 7, 7, 7));
 
         // Commits push entries onto the initial one, so there are 4 entries (index 0 = initial)

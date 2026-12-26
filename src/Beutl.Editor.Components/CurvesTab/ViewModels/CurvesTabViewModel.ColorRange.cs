@@ -75,48 +75,47 @@ public sealed partial class CurvesTabViewModel
         IsPickingColor
             .Subscribe(picking =>
             {
-                if (picking) PickColor();
-                else CancelPick();
+                if (picking)
+                    PickColor();
+                else
+                    CancelPick();
             })
             .DisposeWith(Disposables);
 
-        CanPickColor
-            .Where(canPick => !canPick)
-            .Subscribe(_ => IsPickingColor.Value = false)
-            .DisposeWith(Disposables);
+        CanPickColor.Where(canPick => !canPick).Subscribe(_ => IsPickingColor.Value = false).DisposeWith(Disposables);
 
         // Playback moves the frame away from the one being read.
-        _player.IsPlaying
-            .Where(playing => playing)
+        _player
+            .IsPlaying.Where(playing => playing)
             .Subscribe(_ => IsPickingColor.Value = false)
             .DisposeWith(Disposables);
 
-        SelectedGroup
-            .Subscribe(_ => UpdateColorRange())
-            .DisposeWith(Disposables);
+        SelectedGroup.Subscribe(_ => UpdateColorRange()).DisposeWith(Disposables);
 
-        RangeWidth
-            .Subscribe(width => MarkerRange.Value = width / 360)
-            .DisposeWith(Disposables);
+        RangeWidth.Subscribe(width => MarkerRange.Value = width / 360).DisposeWith(Disposables);
     }
 
-    private static bool IsHueGroup(CurveGroup group)
-        => group is CurveGroup.HueVsHue or CurveGroup.HueVsSaturation or CurveGroup.HueVsLuminance;
+    private static bool IsHueGroup(CurveGroup group) =>
+        group is CurveGroup.HueVsHue or CurveGroup.HueVsSaturation or CurveGroup.HueVsLuminance;
 
-    private IProperty<CurveMap>? SelectedHueCurve() => Effect.Value is not { } effect
-        ? null
-        : SelectedGroup.Value switch
-        {
-            CurveGroup.HueVsHue => effect.HueVsHue,
-            CurveGroup.HueVsSaturation => effect.HueVsSaturation,
-            CurveGroup.HueVsLuminance => effect.HueVsLuminance,
-            _ => null,
-        };
+    private IProperty<CurveMap>? SelectedHueCurve() =>
+        Effect.Value is not { } effect
+            ? null
+            : SelectedGroup.Value switch
+            {
+                CurveGroup.HueVsHue => effect.HueVsHue,
+                CurveGroup.HueVsSaturation => effect.HueVsSaturation,
+                CurveGroup.HueVsLuminance => effect.HueVsLuminance,
+                _ => null,
+            };
 
     // The shown curve's value at the picked color follows its edits, undo included, and the marker follows hue vs hue.
     private void ObserveHueCurves(Curves effect)
     {
-        foreach (IProperty<CurveMap> curve in (IProperty<CurveMap>[])[effect.HueVsHue, effect.HueVsSaturation, effect.HueVsLuminance])
+        foreach (
+            IProperty<CurveMap> curve in (IProperty<CurveMap>[])
+                [effect.HueVsHue, effect.HueVsSaturation, effect.HueVsLuminance]
+        )
         {
             EventHandler<PropertyValueChangedEventArgs<CurveMap>> handler = (_, _) => UpdateColorRange();
             curve.ValueChanged += handler;
@@ -150,7 +149,9 @@ public sealed partial class CurvesTabViewModel
             while (true)
             {
                 BtlPoint? point = await eyedropper.PickPointAsync(
-                    hovered => OnPickHovered(eyedropper, effect, hovered, pick.Token), pick.Token);
+                    hovered => OnPickHovered(eyedropper, effect, hovered, pick.Token),
+                    pick.Token
+                );
                 if (point is not { } clicked || pick.IsCancellationRequested)
                     break;
 
@@ -167,9 +168,7 @@ public sealed partial class CurvesTabViewModel
                 }
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Picking a color for the curves failed.");
@@ -215,7 +214,10 @@ public sealed partial class CurvesTabViewModel
                 if (task.IsCompletedSuccessfully)
                     task.Result?.Frame.Dispose();
             },
-            CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default
+        );
     }
 
     private void OnPickHovered(IPreviewEyedropper eyedropper, Curves effect, BtlPoint? point, CancellationToken token)
@@ -236,14 +238,21 @@ public sealed partial class CurvesTabViewModel
 
     private void UpdateHover(Task<(Bitmap Frame, float Scale)?> frame)
     {
-        HoverPosition.Value = frame.IsCompletedSuccessfully && frame.Result is { } drawn
-            && _hoveredPoint is { } point && Sample(drawn, point) is { } color
-            ? PositionOn(color)
-            : null;
+        HoverPosition.Value =
+            frame.IsCompletedSuccessfully
+            && frame.Result is { } drawn
+            && _hoveredPoint is { } point
+            && Sample(drawn, point) is { } color
+                ? PositionOn(color)
+                : null;
     }
 
     // The frame the eyedropper reads, drawn once for each frame of the playhead it waits on.
-    private Task<(Bitmap Frame, float Scale)?> DrawPickFrame(IPreviewEyedropper eyedropper, Curves effect, CancellationToken token)
+    private Task<(Bitmap Frame, float Scale)?> DrawPickFrame(
+        IPreviewEyedropper eyedropper,
+        Curves effect,
+        CancellationToken token
+    )
     {
         MediaTime time = EditorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? default;
         if (_pickFrame is { } current && _pickFrameTime == time)
@@ -273,19 +282,21 @@ public sealed partial class CurvesTabViewModel
             UpdateHover(frame);
     }
 
-    private static CurveColorSample? Sample((Bitmap Frame, float Scale) frame, BtlPoint point)
-        => CurveColorSample.Read(
+    private static CurveColorSample? Sample((Bitmap Frame, float Scale) frame, BtlPoint point) =>
+        CurveColorSample.Read(
             frame.Frame,
             (int)MathF.Floor(point.X * frame.Scale),
-            (int)MathF.Floor(point.Y * frame.Scale));
+            (int)MathF.Floor(point.Y * frame.Scale)
+        );
 
     // Hue vs hue reads the color's own hue; hue vs saturation and hue vs luminance read it after hue vs hue turned it.
-    private double? PositionOn(CurveColorSample color) => SelectedGroup.Value switch
-    {
-        CurveGroup.HueVsHue => color.HueOn(null),
-        CurveGroup.HueVsSaturation or CurveGroup.HueVsLuminance => color.HueOn(Effect.Value?.HueVsHue.Value),
-        _ => null,
-    };
+    private double? PositionOn(CurveColorSample color) =>
+        SelectedGroup.Value switch
+        {
+            CurveGroup.HueVsHue => color.HueOn(null),
+            CurveGroup.HueVsSaturation or CurveGroup.HueVsLuminance => color.HueOn(Effect.Value?.HueVsHue.Value),
+            _ => null,
+        };
 
     private void UpdateColorRange()
     {
@@ -305,7 +316,8 @@ public sealed partial class CurvesTabViewModel
             Strings.Curves_PickedColorTip,
             MathF.Round(color.Hue * 360) % 360,
             MathF.Round(color.Saturation * 100),
-            MathF.Round(color.Value * 100));
+            MathF.Round(color.Value * 100)
+        );
 
         double? position = PositionOn(color);
         MarkerPosition.Value = position;
@@ -385,9 +397,13 @@ public sealed partial class CurvesTabViewModel
     private void SetRangeWidth(float width, bool commit)
     {
         width = Math.Clamp(width, HueRangeCurve.MinWidth * 360, HueRangeCurve.MaxWidth * 360);
-        if (_rangeEdit is { } edit && SelectedHueCurve() is { } curve && MarkerPosition.Value is { } position
+        if (
+            _rangeEdit is { } edit
+            && SelectedHueCurve() is { } curve
+            && MarkerPosition.Value is { } position
             && edit.Continues(curve, (float)position)
-            && !Shape(edit, width, commit))
+            && !Shape(edit, width, commit)
+        )
         {
             // The curve stays as the last width shaped it, and so does the width.
             width = RangeWidth.Value;
@@ -422,12 +438,12 @@ public sealed partial class CurvesTabViewModel
         return shaped is not null;
     }
 
-    private static float ToRangeValue(CurveGroup group, float curveValue)
-        => group == CurveGroup.HueVsHue ? (curveValue - 0.5f) * 360 : curveValue * 200;
+    private static float ToRangeValue(CurveGroup group, float curveValue) =>
+        group == CurveGroup.HueVsHue ? (curveValue - 0.5f) * 360 : curveValue * 200;
 
     // Curve value 0.5 is no change: for hue vs hue a turn of 0.5 either way, for the others 0x to 2x.
-    private static float FromRangeValue(CurveGroup group, float value)
-        => group == CurveGroup.HueVsHue ? 0.5f + value / 360 : value / 200;
+    private static float FromRangeValue(CurveGroup group, float value) =>
+        group == CurveGroup.HueVsHue ? 0.5f + value / 360 : value / 200;
 
     // The edits to the range on one curve since it was last changed some other way, and the curve before the first of
     // them, which each edit shapes anew.
@@ -443,7 +459,7 @@ public sealed partial class CurvesTabViewModel
 
         public float Value { get; set; }
 
-        public bool Continues(IProperty<CurveMap> curve, float center)
-            => ReferenceEquals(Curve, curve) && Center == center && Equals(curve.Value, Written);
+        public bool Continues(IProperty<CurveMap> curve, float center) =>
+            ReferenceEquals(Curve, curve) && Center == center && Equals(curve.Value, Written);
     }
 }

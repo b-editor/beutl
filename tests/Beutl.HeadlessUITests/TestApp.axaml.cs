@@ -22,18 +22,23 @@ public sealed class TestApp : Application
     internal Beutl.Media.FontManager Fonts { get; }
     internal NotificationCapture Notifications { get; } = NotificationCapture.CreateForwardingRoot();
     internal GlobalConfiguration Configuration { get; } = new();
+
     // What is installed while Beutl runs, as the application has it, without anything in it. A test registers what it needs. Nothing is
     // installed by itself or downloaded.
-    internal RuntimeComponentManager Components { get; } = new(
-        BeutlEnvironment.GetHomeDirectoryPath(),
-        static () => new FakeServer(_ => throw new HttpRequestException(HttpRequestError.ConnectionError, "The tests have no network.")))
-    {
-        AllowsStartupInstallations = false,
-    };
+    internal RuntimeComponentManager Components { get; } =
+        new(BeutlEnvironment.GetHomeDirectoryPath(), static () =>
+            new FakeServer(_ =>
+                throw new HttpRequestException(HttpRequestError.ConnectionError, "The tests have no network.")
+            )
+        )
+        {
+            AllowsStartupInstallations = false,
+        };
     internal Beutl.Services.LibraryService Library { get; } = new();
     internal Beutl.Editor.Services.ObjectTemplateService Templates { get; }
     internal Beutl.Services.Tutorials.ITutorialService Tutorials { get; }
-    internal Beutl.Controls.PropertyEditors.ColorPaletteService Palettes { get; } = Beutl.Controls.PropertyEditors.ColorPaletteService.CreateDefault();
+    internal Beutl.Controls.PropertyEditors.ColorPaletteService Palettes { get; } =
+        Beutl.Controls.PropertyEditors.ColorPaletteService.CreateDefault();
     internal IExtensionContext ExtensionContext { get; }
     internal IServiceProvider Services { get; }
     private readonly Beutl.Services.SharedMediaFolderService _sharedMediaFolders;
@@ -44,12 +49,16 @@ public sealed class TestApp : Application
         Tutorials = new Beutl.Services.Tutorials.TutorialServiceHandler(Configuration.TutorialConfig);
         Decoders = new DecoderRegistry(Configuration.ExtensionConfig);
         Fonts = new Beutl.Media.FontManager(Configuration.FontConfig);
-        Templates = new(new SceneRenderServices(Fonts, Decoders, Configuration.EditorConfig, Configuration.ProxyStoreConfig));
+        Templates = new(
+            new SceneRenderServices(Fonts, Decoders, Configuration.EditorConfig, Configuration.ProxyStoreConfig)
+        );
         _sharedMediaFolders = new Beutl.Services.SharedMediaFolderService(
             Configuration.EditorConfig,
-            new GitInstallationLocator(Configuration.VersionControlConfig));
+            new GitInstallationLocator(Configuration.VersionControlConfig)
+        );
         _sharedMediaRepositories = new Beutl.Services.SharedMediaRepositoryService(
-            new GitInstallationLocator(Configuration.VersionControlConfig));
+            new GitInstallationLocator(Configuration.VersionControlConfig)
+        );
         Services = new Beutl.Editor.Services.EditorServiceRegistry()
             .Add(() => Configuration)
             .Add(() => Fonts)
@@ -57,7 +66,9 @@ public sealed class TestApp : Application
             .Add(() => Components)
             .Add(() => _sharedMediaFolders)
             .Add(() => _sharedMediaRepositories)
-            .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))
+            .AddOwned(() =>
+                new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates)
+            )
             .Add<Beutl.Services.INotificationService>(() => Notifications)
             .AddOwned(() => new Beutl.Services.AppUpdateController(Configuration.UpdateConfig, Notifications))
             .Add(() => Library)
@@ -114,7 +125,9 @@ public sealed class TestApp : Application
             // Register the loaded built-in extensions in this MainViewModel's provider; the shell resolves
             // editors and tool tabs through it.
             _mainViewModel.ExtensionProvider.AddExtensions(
-                BuiltInExtensionPackageId, LoadPrimitiveExtensionTask.PrimitiveExtensions);
+                BuiltInExtensionPackageId,
+                LoadPrimitiveExtensionTask.PrimitiveExtensions
+            );
         }
 
         return _mainViewModel;

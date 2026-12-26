@@ -49,33 +49,39 @@ public sealed class SceneInputApplyTests
 
         JsonObject patch = new()
         {
-            [nameof(Scene.Inputs)] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Name)] = "Title",
-                [nameof(SceneInput.Holder)] = new JsonObject
+            [nameof(Scene.Inputs)] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
-                    [nameof(CoreObject.Id)] = holderId.ToString(),
-                    [nameof(TextBlock.Text)] = "Hello from input",
-                },
-                [nameof(SceneInput.PropertyNames)] = new JsonArray(nameof(TextBlock.Text)),
-            }),
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
-                    ["Expressions"] = new JsonObject
+                    [nameof(CoreObject.Name)] = "Title",
+                    [nameof(SceneInput.Holder)] = new JsonObject
                     {
-                        [nameof(TextBlock.Text)] = new JsonObject
-                        {
-                            ["ObjectId"] = JsonValue.Create(holderId),
-                            ["PropertyPath"] = nameof(TextBlock.Text),
-                        },
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
+                        [nameof(CoreObject.Id)] = holderId.ToString(),
+                        [nameof(TextBlock.Text)] = "Hello from input",
                     },
-                }),
-            }),
+                    [nameof(SceneInput.PropertyNames)] = new JsonArray(nameof(TextBlock.Text)),
+                }
+            ),
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
+                            ["Expressions"] = new JsonObject
+                            {
+                                [nameof(TextBlock.Text)] = new JsonObject
+                                {
+                                    ["ObjectId"] = JsonValue.Create(holderId),
+                                    ["PropertyPath"] = nameof(TextBlock.Text),
+                                },
+                            },
+                        }
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -91,8 +97,10 @@ public sealed class SceneInputApplyTests
             var reference = (ReferenceExpression<string?>)text.Text.Expression!;
             Assert.That(reference.ObjectId, Is.EqualTo(holderId));
             Assert.That(reference.PropertyPath, Is.EqualTo(nameof(TextBlock.Text)));
-            Assert.That(apply.Value!.CreatedIds.Select(entry => entry.Id),
-                Does.Contain(session.Scene.Inputs[0].Id.Value.ToString()));
+            Assert.That(
+                apply.Value!.CreatedIds.Select(entry => entry.Id),
+                Does.Contain(session.Scene.Inputs[0].Id.Value.ToString())
+            );
         });
     }
 
@@ -110,14 +118,13 @@ public sealed class SceneInputApplyTests
 
         JsonObject patch = new()
         {
-            [nameof(Scene.Inputs)] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = input.Id.Value.ToString(),
-                [nameof(SceneInput.Holder)] = new JsonObject
+            [nameof(Scene.Inputs)] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(TextBlock.Text)] = "Updated",
-                },
-            }),
+                    [nameof(CoreObject.Id)] = input.Id.Value.ToString(),
+                    [nameof(SceneInput.Holder)] = new JsonObject { [nameof(TextBlock.Text)] = "Updated" },
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -177,11 +184,13 @@ public sealed class SceneInputApplyTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(CoreObject.Name)] = "renamed",
-            }),
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(CoreObject.Name)] = "renamed",
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -207,13 +216,22 @@ public sealed class SceneInputApplyTests
         manager.UseSource(source);
         JsonObject desired = session.Documents.Read(session.Scene);
         desired.Remove(nameof(Scene.Inputs));
-        if (unlink) desired["Elements"]![0]!["Objects"]![0]!.AsObject().Remove("Expressions");
+        if (unlink)
+            desired["Elements"]![0]!["Objects"]![0]!.AsObject().Remove("Expressions");
 
-        var result = new EditTools(manager).ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: false);
+        var result = new EditTools(manager).ApplyEdit(
+            desired: desired,
+            schemaVersion: SchemaVersion.Current,
+            quiet: false
+        );
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(session.Scene.Inputs, Is.Empty);
-        Assert.That(result.Value!.Validation!.Any(v => v.Status == ValidationStatus.Warning
-            && v.Message!.Contains($"{text.Id.Value}.Text")), Is.EqualTo(!unlink));
+        Assert.That(
+            result.Value!.Validation!.Any(v =>
+                v.Status == ValidationStatus.Warning && v.Message!.Contains($"{text.Id.Value}.Text")
+            ),
+            Is.EqualTo(!unlink)
+        );
     }
 
     [Test]
@@ -223,17 +241,26 @@ public sealed class SceneInputApplyTests
         FileEditingSession session = CreateSession(source);
         (_, TextBlock holder, _, TextBlock text) = AddLinkedInput(session);
         text.Text.Expression = Expression.Create<string>(
-            $"GetProperty<string>(\"{{{holder.Id.Value}}}.{nameof(TextBlock.Text)}\")");
+            $"GetProperty<string>(\"{{{holder.Id.Value}}}.{nameof(TextBlock.Text)}\")"
+        );
         var manager = new AgentSessionManager();
         manager.UseSource(source);
         JsonObject desired = session.Documents.Read(session.Scene);
         desired.Remove(nameof(Scene.Inputs));
 
-        var result = new EditTools(manager).ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: false);
+        var result = new EditTools(manager).ApplyEdit(
+            desired: desired,
+            schemaVersion: SchemaVersion.Current,
+            quiet: false
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        Assert.That(result.Value!.Validation!.Any(v => v.Status == ValidationStatus.Warning
-            && v.Message!.Contains($"{text.Id.Value}.Text")), Is.True);
+        Assert.That(
+            result.Value!.Validation!.Any(v =>
+                v.Status == ValidationStatus.Warning && v.Message!.Contains($"{text.Id.Value}.Text")
+            ),
+            Is.True
+        );
     }
 
     [Test]
@@ -265,23 +292,27 @@ public sealed class SceneInputApplyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => session.Documents.Write(session.Scene, desired),
-                Throws.InstanceOf<ReconcileException>());
+            Assert.That(() => session.Documents.Write(session.Scene, desired), Throws.InstanceOf<ReconcileException>());
             Assert.That(session.Scene.FrameSize.Value.Width, Is.EqualTo(originalWidth));
         });
     }
 
     private static (Element Element, TextBlock Text) AddTextElement(FileEditingSession session)
     {
-        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "linked.belm");
+        Element element = TestWorkspace.AddElement(
+            session.Scene,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            "linked.belm"
+        );
         var text = new TextBlock();
         element.AddObject(text);
         return (element, text);
     }
 
     private static (SceneInput Input, TextBlock Holder, Element Element, TextBlock Text) AddLinkedInput(
-        FileEditingSession session)
+        FileEditingSession session
+    )
     {
         (Element element, TextBlock text) = AddTextElement(session);
         var holder = new TextBlock { Text = { Value = "hello" } };
@@ -296,7 +327,15 @@ public sealed class SceneInputApplyTests
     private static FileEditingSession CreateSession(FileSessionSource source)
     {
         string root = TestWorkspace.CreateDirectory();
-        return TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(6)));
+        return TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(6)
+            )
+        );
     }
 }

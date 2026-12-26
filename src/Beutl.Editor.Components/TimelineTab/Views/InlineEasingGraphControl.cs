@@ -16,8 +16,10 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 // bottom to the top or the top to the bottom as the value rises or falls.
 public sealed class InlineEasingGraphControl : Control
 {
-    public static readonly StyledProperty<IBrush?> BrushProperty =
-        AvaloniaProperty.Register<InlineEasingGraphControl, IBrush?>(nameof(Brush), Brushes.White);
+    public static readonly StyledProperty<IBrush?> BrushProperty = AvaloniaProperty.Register<
+        InlineEasingGraphControl,
+        IBrush?
+    >(nameof(Brush), Brushes.White);
 
     private const double VerticalPadding = 1.0;
 
@@ -87,8 +89,10 @@ public sealed class InlineEasingGraphControl : Control
 
         _subscriptions = [];
         SubscribeToItems(viewModel, _subscriptions);
-        viewModel.Property.ObserveAnimation
-            .Select(animation => animation?.UseGlobalClock.GetObservable() ?? Observable.Return(false))
+        viewModel
+            .Property.ObserveAnimation.Select(animation =>
+                animation?.UseGlobalClock.GetObservable() ?? Observable.Return(false)
+            )
             .Switch()
             .Subscribe(_ => InvalidateSamples())
             .DisposeWith(_subscriptions);
@@ -109,45 +113,56 @@ public sealed class InlineEasingGraphControl : Control
     {
         var perItemDisposables = new Dictionary<InlineKeyFrameViewModel, IDisposable>();
 
-        Disposable.Create(() =>
-        {
-            foreach (var d in perItemDisposables.Values) d.Dispose();
-            perItemDisposables.Clear();
-        }).DisposeWith(subscriptions);
-
-        viewModel.Items.ForEachItem(
-            (idx, item) =>
+        Disposable
+            .Create(() =>
             {
-                var d = new CompositeDisposable();
-                item.Left.Subscribe(_ => InvalidateSamples()).DisposeWith(d);
-                item.Model.Edited += OnKeyFrameEdited;
-                Disposable.Create(() => item.Model.Edited -= OnKeyFrameEdited).DisposeWith(d);
-                // The graph editor moves the control points of an easing without replacing it.
-                item.Model.Easing.GetObservable()
-                    .Select(easing => easing is Beutl.Animation.Easings.Easing parameterized
-                        ? Observable.FromEventPattern(h => parameterized.Changed += h, h => parameterized.Changed -= h)
-                        : Observable.Never<System.Reactive.EventPattern<object>>())
-                    .Switch()
-                    .Subscribe(_ => InvalidateSamples())
-                    .DisposeWith(d);
-                perItemDisposables[item] = d;
-                InvalidateSamples();
-            },
-            (idx, item) =>
-            {
-                if (perItemDisposables.TryGetValue(item, out var d))
-                {
+                foreach (var d in perItemDisposables.Values)
                     d.Dispose();
-                    perItemDisposables.Remove(item);
-                }
-                InvalidateSamples();
-            },
-            () =>
-            {
-                foreach (var d in perItemDisposables.Values) d.Dispose();
                 perItemDisposables.Clear();
-                InvalidateSamples();
             })
+            .DisposeWith(subscriptions);
+
+        viewModel
+            .Items.ForEachItem(
+                (idx, item) =>
+                {
+                    var d = new CompositeDisposable();
+                    item.Left.Subscribe(_ => InvalidateSamples()).DisposeWith(d);
+                    item.Model.Edited += OnKeyFrameEdited;
+                    Disposable.Create(() => item.Model.Edited -= OnKeyFrameEdited).DisposeWith(d);
+                    // The graph editor moves the control points of an easing without replacing it.
+                    item.Model.Easing.GetObservable()
+                        .Select(easing =>
+                            easing is Beutl.Animation.Easings.Easing parameterized
+                                ? Observable.FromEventPattern(
+                                    h => parameterized.Changed += h,
+                                    h => parameterized.Changed -= h
+                                )
+                                : Observable.Never<System.Reactive.EventPattern<object>>()
+                        )
+                        .Switch()
+                        .Subscribe(_ => InvalidateSamples())
+                        .DisposeWith(d);
+                    perItemDisposables[item] = d;
+                    InvalidateSamples();
+                },
+                (idx, item) =>
+                {
+                    if (perItemDisposables.TryGetValue(item, out var d))
+                    {
+                        d.Dispose();
+                        perItemDisposables.Remove(item);
+                    }
+                    InvalidateSamples();
+                },
+                () =>
+                {
+                    foreach (var d in perItemDisposables.Values)
+                        d.Dispose();
+                    perItemDisposables.Clear();
+                    InvalidateSamples();
+                }
+            )
             .DisposeWith(subscriptions);
     }
 
@@ -160,10 +175,13 @@ public sealed class InlineEasingGraphControl : Control
     {
         base.Render(context);
 
-        if (DataContext is not InlineAnimationLayerViewModel viewModel) return;
+        if (DataContext is not InlineAnimationLayerViewModel viewModel)
+            return;
 
-        if (viewModel.Property.Animation is IKeyFrameAnimation animation
-            && GraphEditorViewViewModelFactory.GetFactory(animation) is { ChannelReaders: { Count: > 0 } } factory)
+        if (
+            viewModel.Property.Animation is IKeyFrameAnimation animation
+            && GraphEditorViewViewModelFactory.GetFactory(animation) is { ChannelReaders: { Count: > 0 } } factory
+        )
         {
             RenderValues(context, viewModel, animation, factory);
         }
@@ -173,28 +191,38 @@ public sealed class InlineEasingGraphControl : Control
         }
     }
 
-    private void RenderValues(DrawingContext context, InlineAnimationLayerViewModel viewModel, IKeyFrameAnimation animation,
-        GraphEditorViewViewModelFactory factory)
+    private void RenderValues(
+        DrawingContext context,
+        InlineAnimationLayerViewModel viewModel,
+        IKeyFrameAnimation animation,
+        GraphEditorViewViewModelFactory factory
+    )
     {
-        if (viewModel.Items.Count == 0) return;
+        if (viewModel.Items.Count == 0)
+            return;
 
         double top = ValuePadding;
         double usable = Bounds.Height - ValuePadding * 2;
-        if (usable <= 0) return;
+        if (usable <= 0)
+            return;
 
         // A separated relative track can consult a unit schedule at scene time during interpolation.
-        MediaTime sampleOrigin = animation.HierarchicalParent is IComponentAnimation components
-                                 && (components.ValueType == typeof(Graphics.RelativePoint)
-                                     || components.ValueType == typeof(Graphics.RelativeRect))
-            ? animation.ToScene(MediaTime.Zero)
-            : MediaTime.Zero;
-        ValueSamples samples = _valueSamples is { } cached
-                               && ReferenceEquals(cached.Animation, animation)
-                               && ReferenceEquals(cached.Owner, animation.HierarchicalParent)
-                               && ReferenceEquals(cached.Factory, factory)
-                               && cached.Origin == sampleOrigin
-            ? cached
-            : SampleValues(viewModel.Items, animation, factory, sampleOrigin);
+        MediaTime sampleOrigin =
+            animation.HierarchicalParent is IComponentAnimation components
+            && (
+                components.ValueType == typeof(Graphics.RelativePoint)
+                || components.ValueType == typeof(Graphics.RelativeRect)
+            )
+                ? animation.ToScene(MediaTime.Zero)
+                : MediaTime.Zero;
+        ValueSamples samples =
+            _valueSamples is { } cached
+            && ReferenceEquals(cached.Animation, animation)
+            && ReferenceEquals(cached.Owner, animation.HierarchicalParent)
+            && ReferenceEquals(cached.Factory, factory)
+            && cached.Origin == sampleOrigin
+                ? cached
+                : SampleValues(viewModel.Items, animation, factory, sampleOrigin);
         if (_subscriptions is not null)
             _valueSamples = samples;
 
@@ -210,7 +238,8 @@ public sealed class InlineEasingGraphControl : Control
                 ValueLine.IncludeInRange(value, ref min, ref max);
         }
 
-        if (min > max) return;
+        if (min > max)
+            return;
 
         ValueLine[] lines = samples.Lines;
         IReadOnlyList<string> names = factory.ChannelNames;
@@ -226,12 +255,14 @@ public sealed class InlineEasingGraphControl : Control
                 {
                     // The leading hold repeats the first sample; a trailing hold uses the actual last key,
                     // which need not be the result of sampling a custom easing at progress 1.
-                    (double x, double value) = i < 0
-                        ? (clipLeft, line.Values[0])
-                        : i == count ? (clipRight, samples.LastValues[channel]) : (line.X[i], line.Values[i]);
+                    (double x, double value) =
+                        i < 0 ? (clipLeft, line.Values[0])
+                        : i == count ? (clipRight, samples.LastValues[channel])
+                        : (line.X[i], line.Values[i]);
                     if (!double.IsFinite(value))
                     {
-                        if (open) figures.EndFigure(false);
+                        if (open)
+                            figures.EndFigure(false);
                         open = false;
                         continue;
                     }
@@ -248,15 +279,24 @@ public sealed class InlineEasingGraphControl : Control
                     }
                 }
 
-                if (open) figures.EndFigure(false);
+                if (open)
+                    figures.EndFigure(false);
             }
 
-            context.DrawGeometry(null, GetChannelPen(channel < names.Count ? names[channel] : "Self", lines.Length), geometry);
+            context.DrawGeometry(
+                null,
+                GetChannelPen(channel < names.Count ? names[channel] : "Self", lines.Length),
+                geometry
+            );
         }
     }
 
-    private static ValueSamples SampleValues(CoreList<InlineKeyFrameViewModel> items, IKeyFrameAnimation animation,
-        GraphEditorViewViewModelFactory factory, MediaTime origin)
+    private static ValueSamples SampleValues(
+        CoreList<InlineKeyFrameViewModel> items,
+        IKeyFrameAnimation animation,
+        GraphEditorViewViewModelFactory factory,
+        MediaTime origin
+    )
     {
         var keys = new (double X, IKeyFrame Model)[items.Count];
         for (int i = 0; i < items.Count; i++)
@@ -274,20 +314,41 @@ public sealed class InlineEasingGraphControl : Control
         for (int channel = 0; channel < lastValues.Length; channel++)
             lastValues[channel] = readers[channel](lastValue);
 
-        return new ValueSamples(animation, animation.HierarchicalParent, factory, origin, lines, firstX, lastX, lastValues,
-            min, max);
+        return new ValueSamples(
+            animation,
+            animation.HierarchicalParent,
+            factory,
+            origin,
+            lines,
+            firstX,
+            lastX,
+            lastValues,
+            min,
+            max
+        );
     }
 
-    private sealed record ValueSamples(IKeyFrameAnimation Animation, object? Owner, GraphEditorViewViewModelFactory Factory,
-        MediaTime Origin, ValueLine[] Lines, double FirstX, double LastX, double[] LastValues, double Min, double Max);
+    private sealed record ValueSamples(
+        IKeyFrameAnimation Animation,
+        object? Owner,
+        GraphEditorViewViewModelFactory Factory,
+        MediaTime Origin,
+        ValueLine[] Lines,
+        double FirstX,
+        double LastX,
+        double[] LastValues,
+        double Min,
+        double Max
+    );
 
     // A value with one channel, and a color's alpha, take the row's foreground; the other channels take the colors the
     // graph editor draws them in.
     private Pen GetChannelPen(string name, int channelCount)
     {
-        IBrush? brush = channelCount == 1 || name is "Self" or "Alpha"
-            ? Brush
-            : GetChannelBrush(GraphEditorViewViewModel.GetChannelColor(name));
+        IBrush? brush =
+            channelCount == 1 || name is "Self" or "Alpha"
+                ? Brush
+                : GetChannelBrush(GraphEditorViewViewModel.GetChannelColor(name));
         if (brush is null)
         {
             _pen.Brush = null;
@@ -317,7 +378,8 @@ public sealed class InlineEasingGraphControl : Control
     private void RenderEasings(DrawingContext context, InlineAnimationLayerViewModel viewModel)
     {
         CoreList<InlineKeyFrameViewModel> items = viewModel.Items;
-        if (items.Count < 2) return;
+        if (items.Count < 2)
+            return;
 
         var sorted = new (double left, IKeyFrame model)[items.Count];
         for (int i = 0; i < items.Count; i++)
@@ -328,7 +390,8 @@ public sealed class InlineEasingGraphControl : Control
 
         double height = Bounds.Height;
         double usableHeight = height - VerticalPadding * 2;
-        if (usableHeight <= 0) return;
+        if (usableHeight <= 0)
+            return;
 
         _pen.Brush = Brush;
 
@@ -338,7 +401,8 @@ public sealed class InlineEasingGraphControl : Control
             double right = sorted[i + 1].left;
             double segmentWidth = right - left;
 
-            if (segmentWidth < 2) continue;
+            if (segmentWidth < 2)
+                continue;
 
             Easing easing = sorted[i + 1].model.Easing.Value;
             int comparison = Compare(sorted[i].model.Value, sorted[i + 1].model.Value);
@@ -356,7 +420,8 @@ public sealed class InlineEasingGraphControl : Control
                 double x1 = left + t1 * segmentWidth;
                 double x2 = left + t2 * segmentWidth;
 
-                double y1, y2;
+                double y1,
+                    y2;
                 if (comparison > 0)
                 {
                     y1 = VerticalPadding + e1 * usableHeight;
@@ -397,8 +462,13 @@ public sealed class InlineEasingGraphControl : Control
 
         // Samples the value at each key, every two pixels between two keys, and at the clip's edges outside them. keys
         // are where the keys are drawn, from left to right.
-        public static ValueLine[] Sample(IKeyFrameAnimation animation, IReadOnlyList<(double X, IKeyFrame Model)> keys,
-            double clipLeft, double clipRight, IReadOnlyList<Func<object?, double>> readers)
+        public static ValueLine[] Sample(
+            IKeyFrameAnimation animation,
+            IReadOnlyList<(double X, IKeyFrame Model)> keys,
+            double clipLeft,
+            double clipRight,
+            IReadOnlyList<Func<object?, double>> readers
+        )
         {
             var x = new List<double>();
             var values = new List<object?>();
@@ -474,7 +544,8 @@ public sealed class InlineEasingGraphControl : Control
 
         internal static void IncludeInRange(double value, ref double min, ref double max)
         {
-            if (!double.IsFinite(value)) return;
+            if (!double.IsFinite(value))
+                return;
             min = Math.Min(min, value);
             max = Math.Max(max, value);
         }
@@ -513,26 +584,40 @@ public sealed class InlineEasingGraphControl : Control
         public abstract object? ValueOf(IKeyFrame key);
 
         // The value at progress, from 0 at previous to 1 at next, as the animation interpolates between them.
-        public abstract object? ValueAt(IKeyFrameAnimation animation, IKeyFrame previous, IKeyFrame next, float progress);
+        public abstract object? ValueAt(
+            IKeyFrameAnimation animation,
+            IKeyFrame previous,
+            IKeyFrame next,
+            float progress
+        );
     }
 
     private sealed class KeyValues<T> : KeyValues
     {
         public override object? ValueOf(IKeyFrame key) => key is KeyFrame<T> typed ? typed.Value.Value : null;
 
-        public override object? ValueAt(IKeyFrameAnimation animation, IKeyFrame previous, IKeyFrame next, float progress)
+        public override object? ValueAt(
+            IKeyFrameAnimation animation,
+            IKeyFrame previous,
+            IKeyFrame next,
+            float progress
+        )
         {
-            if (animation is not KeyFrameAnimation<T> typed
+            if (
+                animation is not KeyFrameAnimation<T> typed
                 || previous is not KeyFrame<T> from
-                || next is not KeyFrame<T> to)
+                || next is not KeyFrame<T> to
+            )
             {
                 return null;
             }
 
             T? fromValue = from.Value.Value;
             T? toValue = to.Value.Value;
-            if (fromValue is null) return toValue;
-            if (toValue is null) return fromValue;
+            if (fromValue is null)
+                return toValue;
+            if (toValue is null)
+                return fromValue;
 
             MediaTime fromTime = from.KeyTime.Value;
             MediaTime toTime = to.KeyTime.Value;

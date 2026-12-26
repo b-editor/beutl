@@ -41,7 +41,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         Format? depthFormat,
         AttachmentLoadOp colorLoadOp,
         AttachmentLoadOp depthLoadOp,
-        int sampleCount)
+        int sampleCount
+    )
     {
         if (colorFormats.Count == 0 && !depthFormat.HasValue)
         {
@@ -60,7 +61,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             depthFormat,
             ToVulkanLoadOp(colorLoadOp),
             ToVulkanLoadOp(depthLoadOp),
-            (SampleCountFlags)SampleCount);
+            (SampleCountFlags)SampleCount
+        );
     }
 
     /// <summary>
@@ -82,7 +84,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             _depthFormat,
             Silk.NET.Vulkan.AttachmentLoadOp.Load,
             Silk.NET.Vulkan.AttachmentLoadOp.Load,
-            (SampleCountFlags)SampleCount);
+            (SampleCountFlags)SampleCount
+        );
         return _resumeRenderPass;
     }
 
@@ -92,7 +95,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         Format? depthFormat,
         Silk.NET.Vulkan.AttachmentLoadOp colorLoadOp,
         Silk.NET.Vulkan.AttachmentLoadOp depthLoadOp,
-        SampleCountFlags samples)
+        SampleCountFlags samples
+    )
     {
         var vk = context.Vk;
         var device = context.Device;
@@ -111,13 +115,13 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
                 StencilLoadOp = Silk.NET.Vulkan.AttachmentLoadOp.DontCare,
                 StencilStoreOp = AttachmentStoreOp.DontCare,
                 InitialLayout = ImageLayout.ColorAttachmentOptimal,
-                FinalLayout = ImageLayout.ColorAttachmentOptimal
+                FinalLayout = ImageLayout.ColorAttachmentOptimal,
             };
 
             colorAttachmentRefs[i] = new AttachmentReference
             {
                 Attachment = (uint)i,
-                Layout = ImageLayout.ColorAttachmentOptimal
+                Layout = ImageLayout.ColorAttachmentOptimal,
             };
         }
 
@@ -133,13 +137,13 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
                 StencilLoadOp = depthLoadOp,
                 StencilStoreOp = AttachmentStoreOp.Store,
                 InitialLayout = ImageLayout.DepthStencilAttachmentOptimal,
-                FinalLayout = ImageLayout.DepthStencilAttachmentOptimal
+                FinalLayout = ImageLayout.DepthStencilAttachmentOptimal,
             };
 
             depthAttachmentRef = new AttachmentReference
             {
                 Attachment = (uint)colorFormats.Count,
-                Layout = ImageLayout.DepthStencilAttachmentOptimal
+                Layout = ImageLayout.DepthStencilAttachmentOptimal,
             };
         }
 
@@ -148,7 +152,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             PipelineBindPoint = PipelineBindPoint.Graphics,
             ColorAttachmentCount = (uint)colorFormats.Count,
             PColorAttachments = colorAttachmentRefs,
-            PDepthStencilAttachment = depthFormat.HasValue ? &depthAttachmentRef : null
+            PDepthStencilAttachment = depthFormat.HasValue ? &depthAttachmentRef : null,
         };
 
         PipelineStageFlags attachmentStages = PipelineStageFlags.ColorAttachmentOutputBit;
@@ -171,7 +175,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             SrcAccessMask = attachmentWrites,
             DstStageMask = attachmentStages,
             DstAccessMask = attachmentReads | attachmentWrites,
-            DependencyFlags = DependencyFlags.ByRegionBit
+            DependencyFlags = DependencyFlags.ByRegionBit,
         };
 
         var renderPassInfo = new RenderPassCreateInfo
@@ -182,7 +186,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             SubpassCount = 1,
             PSubpasses = &subpass,
             DependencyCount = 1,
-            PDependencies = &dependency
+            PDependencies = &dependency,
         };
 
         RenderPass created;
@@ -207,10 +211,15 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
 
     public bool HasDepthAttachment => _depthFormat.HasValue;
 
-    public void Begin(IFramebuffer3D framebuffer, ReadOnlySpan<Color> clearColors, float clearDepth = 1.0f)
-        => Begin(framebuffer, clearColors, clearDepth, 0);
+    public void Begin(IFramebuffer3D framebuffer, ReadOnlySpan<Color> clearColors, float clearDepth = 1.0f) =>
+        Begin(framebuffer, clearColors, clearDepth, 0);
 
-    internal void Begin(IFramebuffer3D framebuffer, ReadOnlySpan<Color> clearColors, float clearDepth, uint clearStencil)
+    internal void Begin(
+        IFramebuffer3D framebuffer,
+        ReadOnlySpan<Color> clearColors,
+        float clearDepth,
+        uint clearStencil
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -222,7 +231,10 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         var vulkanFramebuffer = _context.RequireOwned<VulkanFramebuffer3D>(framebuffer, nameof(framebuffer));
         if (!vulkanFramebuffer.IsCompatibleWith(this))
         {
-            throw new ArgumentException("The framebuffer was created for a different render pass.", nameof(framebuffer));
+            throw new ArgumentException(
+                "The framebuffer was created for a different render pass.",
+                nameof(framebuffer)
+            );
         }
 
         // Rejected before the first barrier, but the batch is not claimed until the command that opens the
@@ -263,7 +275,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             Framebuffer = vulkanFramebuffer.Handle,
             RenderArea = FullFramebufferArea(vulkanFramebuffer),
             ClearValueCount = (uint)totalClearValues,
-            PClearValues = clearValues
+            PClearValues = clearValues,
         };
 
         ForgetRecordedState();
@@ -284,7 +296,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             Width = framebuffer.Width,
             Height = framebuffer.Height,
             MinDepth = 0,
-            MaxDepth = 1
+            MaxDepth = 1,
         };
         _context.Vk.CmdSetViewport(_currentCommandBuffer, 0, 1, &viewport);
 
@@ -292,12 +304,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         _context.Vk.CmdSetScissor(_currentCommandBuffer, 0, 1, &scissor);
     }
 
-    private static Rect2D FullFramebufferArea(VulkanFramebuffer3D framebuffer)
-        => new()
-        {
-            Offset = new Offset2D(0, 0),
-            Extent = new Extent2D((uint)framebuffer.Width, (uint)framebuffer.Height)
-        };
+    private static Rect2D FullFramebufferArea(VulkanFramebuffer3D framebuffer) =>
+        new() { Offset = new Offset2D(0, 0), Extent = new Extent2D((uint)framebuffer.Width, (uint)framebuffer.Height) };
 
     bool IVulkanRenderPassSuspension.TrySuspend()
     {
@@ -324,7 +332,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             Framebuffer = framebuffer.Handle,
             RenderArea = FullFramebufferArea(framebuffer),
             ClearValueCount = 0,
-            PClearValues = null
+            PClearValues = null,
         };
 
         _context.Vk.CmdBeginRenderPass(_currentCommandBuffer, &renderPassBeginInfo, SubpassContents.Inline);
@@ -360,7 +368,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
                 1,
                 &set,
                 0,
-                null);
+                null
+            );
         }
 
         foreach ((uint binding, var value) in _boundVertexBuffers)
@@ -391,7 +400,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
                     VulkanPipeline3D.PushConstantStages,
                     0,
                     _pushConstantSize,
-                    data);
+                    data
+                );
             }
         }
     }
@@ -453,8 +463,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         _context.Vk.CmdBindPipeline(_currentCommandBuffer, PipelineBindPoint.Graphics, vulkanPipeline.Handle);
     }
 
-    public void BindVertexBuffer(IBuffer buffer)
-        => BindVertexBuffer(0, buffer, 0);
+    public void BindVertexBuffer(IBuffer buffer) => BindVertexBuffer(0, buffer, 0);
 
     internal void BindVertexBuffer(uint binding, IBuffer buffer, ulong offset)
     {
@@ -466,8 +475,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         _context.Vk.CmdBindVertexBuffers(_currentCommandBuffer, binding, 1, &bufferHandle, &offset);
     }
 
-    public void BindIndexBuffer(IBuffer buffer)
-        => BindIndexBuffer(buffer, IndexType.Uint32, 0);
+    public void BindIndexBuffer(IBuffer buffer) => BindIndexBuffer(buffer, IndexType.Uint32, 0);
 
     internal void BindIndexBuffer(IBuffer buffer, IndexType type, ulong offset)
     {
@@ -497,9 +505,10 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         {
             throw new ArgumentException(
                 "The descriptor set was allocated from a different pipeline's descriptor set layout, so the "
-                + "pipeline layout it would be bound against does not describe it. Allocate the set from the "
-                + "pipeline it is bound with.",
-                nameof(descriptorSet));
+                    + "pipeline layout it would be bound against does not describe it. Allocate the set from the "
+                    + "pipeline it is bound with.",
+                nameof(descriptorSet)
+            );
         }
 
         var set = vulkanDescriptorSet.Handle;
@@ -513,7 +522,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             1,
             &set,
             0,
-            null);
+            null
+        );
     }
 
     /// <remarks>
@@ -529,24 +539,40 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             throw new InvalidOperationException("No pipeline bound");
         }
 
-        if (_boundDescriptorSet.Handle != 0
+        if (
+            _boundDescriptorSet.Handle != 0
             && !pipeline.DescriptorBindings.IsEmpty
-            && _boundDescriptorSetPipelineLayout.Handle != pipeline.PipelineLayoutHandle.Handle)
+            && _boundDescriptorSetPipelineLayout.Handle != pipeline.PipelineLayoutHandle.Handle
+        )
         {
             throw new InvalidOperationException(
                 "The bound descriptor set was programmed against a different pipeline's layout than the one "
-                + "this draw reads it through, so the shader would resolve it against declarations it was "
-                + "never written for. Bind the descriptor set with the pipeline that draws with it.");
+                    + "this draw reads it through, so the shader would resolve it against declarations it was "
+                    + "never written for. Bind the descriptor set with the pipeline that draws with it."
+            );
         }
     }
 
-    public void DrawIndexed(uint indexCount, uint instanceCount = 1, uint firstIndex = 0, int vertexOffset = 0, uint firstInstance = 0)
+    public void DrawIndexed(
+        uint indexCount,
+        uint instanceCount = 1,
+        uint firstIndex = 0,
+        int vertexOffset = 0,
+        uint firstInstance = 0
+    )
     {
         ThrowIfNotInRenderPass();
 
         ValidateDrawState();
 
-        _context.Vk.CmdDrawIndexed(_currentCommandBuffer, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
+        _context.Vk.CmdDrawIndexed(
+            _currentCommandBuffer,
+            indexCount,
+            instanceCount,
+            firstIndex,
+            vertexOffset,
+            firstInstance
+        );
     }
 
     public void Draw(uint vertexCount, uint instanceCount = 1, uint firstVertex = 0, uint firstInstance = 0)
@@ -579,8 +605,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         _context.Vk.CmdSetScissor(_currentCommandBuffer, 0, 1, &scissor);
     }
 
-    public void SetPushConstants<T>(T data) where T : unmanaged
-        => SetPushConstants(new ReadOnlySpan<byte>(&data, sizeof(T)));
+    public void SetPushConstants<T>(T data)
+        where T : unmanaged => SetPushConstants(new ReadOnlySpan<byte>(&data, sizeof(T)));
 
     internal void SetPushConstants(ReadOnlySpan<byte> data)
     {
@@ -595,7 +621,8 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
         if (size > VulkanPipeline3D.MaxPushConstantsSize)
         {
             throw new ArgumentException(
-                $"Push constants size {size} exceeds maximum of {VulkanPipeline3D.MaxPushConstantsSize} bytes");
+                $"Push constants size {size} exceeds maximum of {VulkanPipeline3D.MaxPushConstantsSize} bytes"
+            );
         }
 
         data.CopyTo(_pushConstantData);
@@ -610,13 +637,15 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
                 VulkanPipeline3D.PushConstantStages,
                 0,
                 size,
-                bytes);
+                bytes
+            );
         }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         // Dispose can run without End, under a throwing `using`. The scope Begin claimed belongs to the context, so
@@ -646,7 +675,7 @@ internal sealed unsafe class VulkanRenderPass3D : IRenderPass3D, IVulkanContextR
             AttachmentLoadOp.Load => Silk.NET.Vulkan.AttachmentLoadOp.Load,
             AttachmentLoadOp.Clear => Silk.NET.Vulkan.AttachmentLoadOp.Clear,
             AttachmentLoadOp.DontCare => Silk.NET.Vulkan.AttachmentLoadOp.DontCare,
-            _ => Silk.NET.Vulkan.AttachmentLoadOp.Clear
+            _ => Silk.NET.Vulkan.AttachmentLoadOp.Clear,
         };
     }
 }

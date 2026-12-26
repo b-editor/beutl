@@ -34,7 +34,7 @@ public class ObjectTemplatePreviewRendererTests
     {
         var scene = new Scene(1920, 1080, string.Empty)
         {
-            Uri = new Uri(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.scene"))
+            Uri = new Uri(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.scene")),
         };
         var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(2) } };
         element.Objects.Add(CreateRedRect());
@@ -50,9 +50,7 @@ public class ObjectTemplatePreviewRendererTests
         Assert.Multiple(() =>
         {
             Assert.That(decoded.Width, Is.EqualTo(decoded.Height));
-            Assert.That(
-                decoded.Height,
-                Is.EqualTo(ObjectTemplatePreviewRenderer.PreviewHeight).Within(2));
+            Assert.That(decoded.Height, Is.EqualTo(ObjectTemplatePreviewRenderer.PreviewHeight).Within(2));
             Assert.That(decoded.GetPixel(2, 2).Alpha, Is.GreaterThan(200));
             Assert.That(decoded.GetPixel(decoded.Width - 3, decoded.Height - 3).Alpha, Is.GreaterThan(200));
         });
@@ -61,7 +59,11 @@ public class ObjectTemplatePreviewRendererTests
     [Test]
     public async Task RenderPngAsync_Element_ProducesAPreviewOfItsDrawables()
     {
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(3) }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(3) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         element.Objects.Add(CreateRedRect());
 
         byte[]? png = await ObjectTemplatePreviewRenderer.RenderPngAsync(TestFonts.RenderServices, element);
@@ -87,8 +89,10 @@ public class ObjectTemplatePreviewRendererTests
     [Test]
     public async Task RenderPngAsync_NonDrawableWithoutOwner_FallsBackToASampleShape()
     {
-        byte[]? png = await ObjectTemplatePreviewRenderer.RenderPngAsync(TestFonts.RenderServices,
-            new SolidColorBrush(Colors.Lime));
+        byte[]? png = await ObjectTemplatePreviewRenderer.RenderPngAsync(
+            TestFonts.RenderServices,
+            new SolidColorBrush(Colors.Lime)
+        );
 
         Assert.That(png, Is.Not.Null);
         Assert.That(DominantColor(png!), Is.EqualTo(SKColors.Lime).Using<SKColor>(IsCloseTo));
@@ -112,7 +116,10 @@ public class ObjectTemplatePreviewRendererTests
     [Test]
     public async Task RenderPngAsync_AudioEffect_HasNoPreview()
     {
-        byte[]? png = await ObjectTemplatePreviewRenderer.RenderPngAsync(TestFonts.RenderServices, new AudioEffectGroup());
+        byte[]? png = await ObjectTemplatePreviewRenderer.RenderPngAsync(
+            TestFonts.RenderServices,
+            new AudioEffectGroup()
+        );
 
         Assert.That(png, Is.Null);
     }
@@ -149,7 +156,10 @@ public class ObjectTemplatePreviewRendererTests
     [Test]
     public async Task RenderPngAsync_NodeGraphDrawableWithAMeasureNode_StillPreviewsItsVisibleContent()
     {
-        byte[]? png = await ObjectTemplatePreviewRenderer.RenderPngAsync(TestFonts.RenderServices, BuildMeasureNodeGraphDrawable());
+        byte[]? png = await ObjectTemplatePreviewRenderer.RenderPngAsync(
+            TestFonts.RenderServices,
+            BuildMeasureNodeGraphDrawable()
+        );
 
         Assert.That(png, Is.Not.Null);
     }
@@ -197,7 +207,7 @@ public class ObjectTemplatePreviewRendererTests
         {
             Width = { Value = 100 },
             Height = { Value = 100 },
-            Fill = { Value = new SolidColorBrush(Colors.Red) }
+            Fill = { Value = new SolidColorBrush(Colors.Red) },
         };
     }
 
@@ -210,14 +220,13 @@ public class ObjectTemplatePreviewRendererTests
             for (int x = 0; x < bitmap.Width; x++)
             {
                 SKColor color = bitmap.GetPixel(x, y);
-                if (color.Alpha < 128) continue;
+                if (color.Alpha < 128)
+                    continue;
                 counts[color] = counts.GetValueOrDefault(color) + 1;
             }
         }
 
-        return counts.Count == 0
-            ? SKColors.Transparent
-            : counts.MaxBy(kv => kv.Value).Key;
+        return counts.Count == 0 ? SKColors.Transparent : counts.MaxBy(kv => kv.Value).Key;
     }
 
     // The renderer round-trips through linear F16 and back to sRGB, so channels land within a
@@ -225,7 +234,7 @@ public class ObjectTemplatePreviewRendererTests
     private static bool IsCloseTo(SKColor actual, SKColor expected)
     {
         return Math.Abs(actual.Red - expected.Red) <= 2
-               && Math.Abs(actual.Green - expected.Green) <= 2
-               && Math.Abs(actual.Blue - expected.Blue) <= 2;
+            && Math.Abs(actual.Green - expected.Green) <= 2
+            && Math.Abs(actual.Blue - expected.Blue) <= 2;
     }
 }

@@ -44,7 +44,12 @@ public class DockTabCloseButtonTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-close-hover");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         try
         {
@@ -107,11 +112,14 @@ public class DockTabCloseButtonTests
 
             await DockTabAddButtonTests.UntilOpacity(close, 0);
             Assert.That(close.IsHitTestVisible, Is.False);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return title.OpacityMask is null;
-            }, message: "The title did not become whole again.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return title.OpacityMask is null;
+                },
+                message: "The title did not become whole again."
+            );
 
             Assert.That(close.Focus(NavigationMethod.Tab), Is.True);
             HeadlessTestHelpers.Settle();
@@ -156,7 +164,13 @@ public class DockTabCloseButtonTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-title-flash");
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -219,10 +233,18 @@ public class DockTabCloseButtonTests
     public async Task Clicking_the_close_button_closes_the_tab_and_shrinks_the_header(int tabIndex, int initialCount)
     {
         await TestReset.ResetShellAsync();
-        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"dock-tab-close-click-{tabIndex}-{initialCount}");
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(
+            $"dock-tab-close-click-{tabIndex}-{initialCount}"
+        );
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 1600, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1600,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
 
         try
         {
@@ -252,20 +274,29 @@ public class DockTabCloseButtonTests
 
             ToolTabStripItem remainingTab = TabFor(view, leftDock.VisibleDockables[^1]);
             ToolControl control = remainingTab.GetVisualAncestors().OfType<ToolControl>().First();
-            Border addButtonBorder = control.GetVisualDescendants().OfType<Border>()
+            Border addButtonBorder = control
+                .GetVisualDescendants()
+                .OfType<Border>()
                 .Single(border => border.Name == "PART_AddButtonBorder");
             double tabRight = remainingTab.TranslatePoint(new Point(remainingTab.Bounds.Width, 0), control)!.Value.X;
             double addButtonLeft = addButtonBorder.TranslatePoint(default, control)!.Value.X;
 
-            HeadlessCapture.SaveIfRequested(window, nameof(DockTabCloseButtonTests), $"after-closing-tab-{tabIndex}-of-{initialCount}");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(DockTabCloseButtonTests),
+                $"after-closing-tab-{tabIndex}-of-{initialCount}"
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(leftDock.VisibleDockables, Has.Count.EqualTo(countBefore - 1));
                 Assert.That(leftDock.VisibleDockables, Does.Not.Contain(target));
                 Assert.That(TabFor(view, leftDock.ActiveDockable!).IsSelected, Is.True);
-                Assert.That(addButtonLeft, Is.EqualTo(tabRight).Within(0.5),
-                    "The add button must follow the remaining tab without retaining the closed tab's width.");
+                Assert.That(
+                    addButtonLeft,
+                    Is.EqualTo(tabRight).Within(0.5),
+                    "The add button must follow the remaining tab without retaining the closed tab's width."
+                );
             });
         }
         finally

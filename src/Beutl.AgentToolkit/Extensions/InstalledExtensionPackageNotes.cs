@@ -16,7 +16,9 @@ internal static class InstalledExtensionPackageNotes
     // name, each with the number of names that are its types. A name of none installed is not counted, and the packages come
     // in the order of their first name.
     public static IReadOnlyList<(InstalledExtensionPackage Package, int Objects)> Find(
-        IReadOnlyList<InstalledExtensionPackage> packages, IEnumerable<string?> typeNames)
+        IReadOnlyList<InstalledExtensionPackage> packages,
+        IEnumerable<string?> typeNames
+    )
     {
         if (packages.Count == 0)
             return [];
@@ -41,22 +43,36 @@ internal static class InstalledExtensionPackageNotes
     // incident of another reason, such as an object whose type loaded and whose saved values failed to read, is not put
     // down to its package: it keeps its own reason and message.
     public static IReadOnlyList<(InstalledExtensionPackage Package, int Objects)> FindUnresolved(
-        IReadOnlyList<InstalledExtensionPackage> packages, IEnumerable<RecoveryIncident> incidents)
+        IReadOnlyList<InstalledExtensionPackage> packages,
+        IEnumerable<RecoveryIncident> incidents
+    )
     {
         return Find(
             packages,
-            incidents.Where(incident => incident.Reason == nameof(FallbackReason.TypeNotFound)).Select(incident => incident.TypeName));
+            incidents
+                .Where(incident => incident.Reason == nameof(FallbackReason.TypeNotFound))
+                .Select(incident => incident.TypeName)
+        );
     }
 
     // The sentence for the packages Find returned, which names each with its version, its objects and why they were not
     // loaded.
     public static string Describe(IEnumerable<(InstalledExtensionPackage Package, int Objects)> found)
     {
-        return string.Join("; ", found.Select(entry => FormattableString.Invariant(
-            $"{entry.Package.Name} {entry.Package.Version} ({entry.Objects} object(s); {entry.Package.LoadFailure ?? TypeNotLoaded})")));
+        return string.Join(
+            "; ",
+            found.Select(entry =>
+                FormattableString.Invariant(
+                    $"{entry.Package.Name} {entry.Package.Version} ({entry.Objects} object(s); {entry.Package.LoadFailure ?? TypeNotLoaded})"
+                )
+            )
+        );
     }
 
-    private static InstalledExtensionPackage? FindPackage(IReadOnlyList<InstalledExtensionPackage> packages, string? typeName)
+    private static InstalledExtensionPackage? FindPackage(
+        IReadOnlyList<InstalledExtensionPackage> packages,
+        string? typeName
+    )
     {
         // The assembly is in brackets in front of the namespace; a type argument's own brackets come after the type.
         if (typeName is null || typeName.Length < 3 || typeName[0] != '[')
@@ -78,7 +94,10 @@ internal static class InstalledExtensionPackageNotes
         // assembly is named after as a rule.
         foreach (InstalledExtensionPackage package in packages)
         {
-            if (package.Assemblies.Count == 0 && string.Equals(package.Name, assembly, StringComparison.OrdinalIgnoreCase))
+            if (
+                package.Assemblies.Count == 0
+                && string.Equals(package.Name, assembly, StringComparison.OrdinalIgnoreCase)
+            )
                 return package;
         }
 

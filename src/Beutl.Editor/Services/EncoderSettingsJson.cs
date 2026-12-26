@@ -14,14 +14,16 @@ public static class EncoderSettingsJson
 
     public static void Populate(MediaEncoderSettings? settings, JsonObject json)
     {
-        if (settings == null) return;
+        if (settings == null)
+            return;
 
         CoreSerializer.PopulateFromJsonObject(settings, settings.GetType(), json);
     }
 
     public static void CopyTo(MediaEncoderSettings? source, MediaEncoderSettings? destination)
     {
-        if (source == null || destination == null) return;
+        if (source == null || destination == null)
+            return;
 
         Populate(destination, CoreSerializer.SerializeToJsonObject(source));
     }
@@ -75,8 +77,10 @@ public static class EncoderSettingsJson
             Populate(settings, json);
             // Populate first so the helper scales the preset's bitrate from its own channels, once.
             // A partial preset without a bitrate must not rescale the output's existing bitrate.
-            if (json.ContainsKey(nameof(AudioEncoderSettings.Channels))
-                && json.ContainsKey(nameof(AudioEncoderSettings.Bitrate)))
+            if (
+                json.ContainsKey(nameof(AudioEncoderSettings.Channels))
+                && json.ContainsKey(nameof(AudioEncoderSettings.Bitrate))
+            )
                 settings.SetChannels(channels);
             applied = true;
         }

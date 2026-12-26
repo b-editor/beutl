@@ -18,15 +18,23 @@ public class ClipboardPipelineTests
     [SetUp]
     public void SetUp()
     {
-        _harness = new SceneHistoryHarness("beutl-e2e-clip", start: MediaTime.Zero, duration: MediaTime.FromSeconds(120));
+        _harness = new SceneHistoryHarness(
+            "beutl-e2e-clip",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(120)
+        );
         _scene = _harness.Scene;
         _history = _harness.History;
         _clipboard = new FakeClipboardGateway();
         _service = new ElementClipboardService(
-            _history, new Beutl.Configuration.EditorConfig(),
+            _history,
+            new Beutl.Configuration.EditorConfig(),
             _clipboard,
             new ElementDuplicateService(_history, new Beutl.Configuration.EditorConfig()),
-            imageAccentColorFactory: () => Colors.Magenta, fileImporter: null, chooseCaptionTemplate: null);
+            imageAccentColorFactory: () => Colors.Magenta,
+            fileImporter: null,
+            chooseCaptionTemplate: null
+        );
     }
 
     [TearDown]
@@ -85,17 +93,15 @@ public class ClipboardPipelineTests
     {
         private readonly Dictionary<string, string> _entries = new();
 
-        public Task<IReadOnlyList<string>> GetFormatsAsync()
-            => Task.FromResult<IReadOnlyList<string>>(new List<string>(_entries.Keys));
+        public Task<IReadOnlyList<string>> GetFormatsAsync() =>
+            Task.FromResult<IReadOnlyList<string>>(new List<string>(_entries.Keys));
 
-        public Task<string?> TryGetStringAsync(string format)
-            => Task.FromResult(_entries.TryGetValue(format, out string? value) ? value : null);
+        public Task<string?> TryGetStringAsync(string format) =>
+            Task.FromResult(_entries.TryGetValue(format, out string? value) ? value : null);
 
-        public Task<IReadOnlyList<string>?> TryGetFilePathsAsync()
-            => Task.FromResult<IReadOnlyList<string>?>(null);
+        public Task<IReadOnlyList<string>?> TryGetFilePathsAsync() => Task.FromResult<IReadOnlyList<string>?>(null);
 
-        public Task<ReadOnlyMemory<byte>?> TryGetBitmapPngAsync()
-            => Task.FromResult<ReadOnlyMemory<byte>?>(null);
+        public Task<ReadOnlyMemory<byte>?> TryGetBitmapPngAsync() => Task.FromResult<ReadOnlyMemory<byte>?>(null);
 
         public Task<bool> SetAsync(IReadOnlyList<ClipboardEntry> entries)
         {

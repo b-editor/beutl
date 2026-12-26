@@ -42,8 +42,10 @@ public class PropertyPathHelperTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(PropertyPathHelper.Parse(path), Is.EqualTo((name, PropertyPathSlot.Value)));
-            Assert.That(PropertyPathHelper.Parse(PropertyPathHelper.Append(path, "Expression")),
-                Is.EqualTo((name, PropertyPathSlot.Expression)));
+            Assert.That(
+                PropertyPathHelper.Parse(PropertyPathHelper.Append(path, "Expression")),
+                Is.EqualTo((name, PropertyPathSlot.Expression))
+            );
             Assert.That(PropertyPathHelper.ChildName(path, parent), Is.EqualTo(name));
         }
     }

@@ -15,8 +15,7 @@ public static class ElementAddFailureIds
 
     public static ElementAddFailureId Materialization { get; } = new("element.materialization");
 
-    public static ElementAddFailureId InvalidMaterialization { get; }
-        = new("element.invalid-materialization");
+    public static ElementAddFailureId InvalidMaterialization { get; } = new("element.invalid-materialization");
 
     public static ElementAddFailureId SceneChanged { get; } = new("element.scene-changed");
 
@@ -30,9 +29,7 @@ public static class ElementAddFailureIds
 public sealed record EmptyElementAddRequestFailure : ElementAddFailure
 {
     public EmptyElementAddRequestFailure()
-        : base(ElementAddFailureIds.EmptyRequest, "At least one element description is required.")
-    {
-    }
+        : base(ElementAddFailureIds.EmptyRequest, "At least one element description is required.") { }
 }
 
 public sealed record UnsupportedElementSourceFailure : ElementAddFailure
@@ -40,7 +37,8 @@ public sealed record UnsupportedElementSourceFailure : ElementAddFailure
     public UnsupportedElementSourceFailure(Type sourceType, string? message = null)
         : base(
             ElementAddFailureIds.UnsupportedSource,
-            message ?? $"No element source handler is registered for '{sourceType.FullName}'.")
+            message ?? $"No element source handler is registered for '{sourceType.FullName}'."
+        )
     {
         ArgumentNullException.ThrowIfNull(sourceType);
     }
@@ -49,33 +47,25 @@ public sealed record UnsupportedElementSourceFailure : ElementAddFailure
 public sealed record LockedElementLayerFailure : ElementAddFailure
 {
     public LockedElementLayerFailure(int layer)
-        : base(ElementAddFailureIds.LockedLayer, $"Timeline layer {layer} is locked.")
-    {
-    }
+        : base(ElementAddFailureIds.LockedLayer, $"Timeline layer {layer} is locked.") { }
 }
 
 public sealed record ElementSourcePreflightFailure : ElementAddFailure
 {
     public ElementSourcePreflightFailure(string message, Exception? exception = null)
-        : base(ElementAddFailureIds.Preflight, message, exception)
-    {
-    }
+        : base(ElementAddFailureIds.Preflight, message, exception) { }
 }
 
 public sealed record ElementMaterializationFailure : ElementAddFailure
 {
     public ElementMaterializationFailure(string message, Exception? exception = null)
-        : base(ElementAddFailureIds.Materialization, message, exception)
-    {
-    }
+        : base(ElementAddFailureIds.Materialization, message, exception) { }
 }
 
 public sealed record InvalidElementMaterializationFailure : ElementAddFailure
 {
     public InvalidElementMaterializationFailure(string message)
-        : base(ElementAddFailureIds.InvalidMaterialization, message)
-    {
-    }
+        : base(ElementAddFailureIds.InvalidMaterialization, message) { }
 }
 
 public sealed record ElementSceneChangedFailure : ElementAddFailure
@@ -83,25 +73,23 @@ public sealed record ElementSceneChangedFailure : ElementAddFailure
     public ElementSceneChangedFailure(Guid expectedSceneId, Guid actualSceneId)
         : base(
             ElementAddFailureIds.SceneChanged,
-            $"The target scene changed from '{expectedSceneId}' to '{actualSceneId}' while elements were materialized.")
-    {
-    }
+            $"The target scene changed from '{expectedSceneId}' to '{actualSceneId}' while elements were materialized."
+        ) { }
 }
 
 public sealed record ElementSceneNotSavedFailure : ElementAddFailure
 {
     public ElementSceneNotSavedFailure()
-        : base(ElementAddFailureIds.SceneNotSaved, "The scene has no file for the element to be saved beside.")
-    {
-    }
+        : base(ElementAddFailureIds.SceneNotSaved, "The scene has no file for the element to be saved beside.") { }
 }
 
 public sealed record ElementEditorSuspendedFailure : ElementAddFailure
 {
     public ElementEditorSuspendedFailure()
-        : base(ElementAddFailureIds.EditorSuspended, "The editor is suspended while another operation updates the project.")
-    {
-    }
+        : base(
+            ElementAddFailureIds.EditorSuspended,
+            "The editor is suspended while another operation updates the project."
+        ) { }
 }
 
 public sealed record ElementSceneMutationFailure : ElementAddFailure
@@ -118,7 +106,8 @@ public sealed class ElementAddItemResult
     public ElementAddItemResult(
         ElementDescription description,
         Element primaryElement,
-        IReadOnlyList<Element> companionElements)
+        IReadOnlyList<Element> companionElements
+    )
     {
         ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(primaryElement);
@@ -143,9 +132,7 @@ public sealed class ElementAddItemResult
 
 public sealed class ElementAddResult
 {
-    private ElementAddResult(
-        IReadOnlyList<ElementAddItemResult> items,
-        ElementAddFailure? failure)
+    private ElementAddResult(IReadOnlyList<ElementAddItemResult> items, ElementAddFailure? failure)
     {
         Items = Array.AsReadOnly(items.ToArray());
         Elements = Array.AsReadOnly(Items.SelectMany(item => item.Elements).ToArray());

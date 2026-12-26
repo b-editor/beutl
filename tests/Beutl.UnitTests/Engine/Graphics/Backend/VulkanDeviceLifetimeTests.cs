@@ -30,10 +30,13 @@ public class VulkanDeviceLifetimeTests
             bool released = false;
             pool.DeferRelease(() => released = true);
 
-            Assert.That(released, Is.False,
+            Assert.That(
+                released,
+                Is.False,
                 "A release arriving after the logical device was destroyed must be dropped. Its Vulkan "
-                + "objects died with the device, so running it would issue vkDestroy* calls against a "
-                + "dangling VkDevice.");
+                    + "objects died with the device, so running it would issue vkDestroy* calls against a "
+                    + "dangling VkDevice."
+            );
         });
     }
 
@@ -54,9 +57,12 @@ public class VulkanDeviceLifetimeTests
                 bool released = false;
                 pool.DeferRelease(() => released = true);
 
-                Assert.That(released, Is.True,
+                Assert.That(
+                    released,
+                    Is.True,
                     "The device outlives the pool during context teardown, so a release arriving in that "
-                    + "window still owns live Vulkan objects and must run.");
+                        + "window still owns live Vulkan objects and must run."
+                );
             }
             finally
             {

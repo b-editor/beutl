@@ -7,9 +7,11 @@ public static class RepositoryPaths
     {
         get
         {
-            for (DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
-                 directory is not null;
-                 directory = directory.Parent)
+            for (
+                DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
+                directory is not null;
+                directory = directory.Parent
+            )
             {
                 if (File.Exists(Path.Combine(directory.FullName, "Beutl.slnx")))
                     return directory.FullName;

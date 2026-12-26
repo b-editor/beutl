@@ -13,20 +13,28 @@ namespace Beutl.Editor.Services;
 public static class TrimGroupCollector
 {
     internal static IEnumerable<Element> CollectResizeMembers(
-        IEnumerable<Element> members, Element anchor, bool leftEdge)
+        IEnumerable<Element> members,
+        Element anchor,
+        bool leftEdge
+    )
     {
         MediaTime boundary = GetEdge(anchor, leftEdge);
         return members.Where(element => GetEdge(element, leftEdge) == boundary);
     }
 
-    internal static MediaTime GetEdge(Element element, bool leftEdge)
-        => leftEdge ? element.Start.Value : element.Range.End;
+    internal static MediaTime GetEdge(Element element, bool leftEdge) =>
+        leftEdge ? element.Start.Value : element.Range.End;
 
-    internal static TimeRange GetResizeRange(MediaTime start, MediaTime end, MediaTime edge, bool leftEdge)
-        => leftEdge ? TimeRange.FromRange(edge, end) : TimeRange.FromRange(start, edge);
+    internal static TimeRange GetResizeRange(MediaTime start, MediaTime end, MediaTime edge, bool leftEdge) =>
+        leftEdge ? TimeRange.FromRange(edge, end) : TimeRange.FromRange(start, edge);
 
     internal static IReadOnlyList<ElementTrimPair>? CollectRollPairs(
-        Scene scene, IReadOnlyList<Element> members, Element anchor, bool leftEdge, out Element? locked)
+        Scene scene,
+        IReadOnlyList<Element> members,
+        Element anchor,
+        bool leftEdge,
+        out Element? locked
+    )
     {
         var pairs = CollectRollPairs(scene, members, GetEdge(anchor, leftEdge), out locked);
         // The anchor's own cut must participate for the edit to follow its edge.
@@ -46,11 +54,17 @@ public static class TrimGroupCollector
     /// <see cref="IElementResizeService.Slide"/>'s lanes apply the same all-or-nothing rule.
     /// </summary>
     internal static IReadOnlyList<ElementTrimPair>? CollectRollPairs(
-        Scene scene, IReadOnlyList<Element> members, MediaTime boundary)
-        => CollectRollPairs(scene, members, boundary, out _);
+        Scene scene,
+        IReadOnlyList<Element> members,
+        MediaTime boundary
+    ) => CollectRollPairs(scene, members, boundary, out _);
 
     private static IReadOnlyList<ElementTrimPair>? CollectRollPairs(
-        Scene scene, IReadOnlyList<Element> members, MediaTime boundary, out Element? locked)
+        Scene scene,
+        IReadOnlyList<Element> members,
+        MediaTime boundary,
+        out Element? locked
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(members);
@@ -61,8 +75,10 @@ public static class TrimGroupCollector
         var seenMembers = new HashSet<Element>();
         foreach (Element member in members)
         {
-            if (!seenMembers.Add(member)) continue;
-            if (!scene.Children.Contains(member)) continue;
+            if (!seenMembers.Add(member))
+                continue;
+            if (!scene.Children.Contains(member))
+                continue;
 
             Element? front = null;
             Element? back = null;
@@ -75,11 +91,16 @@ public static class TrimGroupCollector
                 (front, back) = (FindEndingAt(scene, member.ZIndex.Value, boundary, member), member);
             }
 
-            if (front is null || back is null) continue;
-            if (scene.IsElementLocked(front)) locked = front;
-            else if (scene.IsElementLocked(back)) locked = back;
-            if (locked is not null) return null;
-            if (!seenFronts.Add(front)) continue;
+            if (front is null || back is null)
+                continue;
+            if (scene.IsElementLocked(front))
+                locked = front;
+            else if (scene.IsElementLocked(back))
+                locked = back;
+            if (locked is not null)
+                return null;
+            if (!seenFronts.Add(front))
+                continue;
 
             pairs.Add(new ElementTrimPair(front, back));
         }
@@ -96,26 +117,27 @@ public static class TrimGroupCollector
     /// desync the grouped block; <see cref="IElementResizeService.Slide"/> applies the
     /// same all-or-nothing rule.
     /// </summary>
-    public static IReadOnlyList<ElementSlideLane>? CollectSlideLanes(
-        Scene scene, IReadOnlyList<Element> members)
-        => CollectSlideLanes(scene, members, out _);
+    public static IReadOnlyList<ElementSlideLane>? CollectSlideLanes(Scene scene, IReadOnlyList<Element> members) =>
+        CollectSlideLanes(scene, members, out _);
 
     internal static IReadOnlyList<ElementSlideLane>? CollectSlideLanes(
-        Scene scene, IReadOnlyList<Element> members, out Element? locked)
+        Scene scene,
+        IReadOnlyList<Element> members,
+        out Element? locked
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(members);
 
         locked = null;
         var lanes = new List<ElementSlideLane>();
-        foreach (IGrouping<int, Element> lane in members.Distinct()
-                     .GroupBy(m => m.ZIndex.Value)
-                     .OrderBy(g => g.Key))
+        foreach (IGrouping<int, Element> lane in members.Distinct().GroupBy(m => m.ZIndex.Value).OrderBy(g => g.Key))
         {
             Element[] middles = lane.OrderBy(m => m.Start.Value).ToArray();
             foreach (Element middle in middles)
             {
-                if (!scene.Children.Contains(middle)) return null;
+                if (!scene.Children.Contains(middle))
+                    return null;
                 if (scene.IsElementLocked(middle))
                 {
                     locked = middle;
@@ -125,15 +147,20 @@ public static class TrimGroupCollector
 
             for (int i = 1; i < middles.Length; i++)
             {
-                if (middles[i - 1].Range.End != middles[i].Start.Value) return null;
+                if (middles[i - 1].Range.End != middles[i].Start.Value)
+                    return null;
             }
 
             Element? front = FindEndingAt(scene, lane.Key, middles[0].Start.Value, middles[0]);
             Element? back = FindStartingAt(scene, lane.Key, middles[^1].Range.End, middles[^1]);
-            if (front is null || back is null) return null;
-            if (scene.IsElementLocked(front)) locked = front;
-            else if (scene.IsElementLocked(back)) locked = back;
-            if (locked is not null) return null;
+            if (front is null || back is null)
+                return null;
+            if (scene.IsElementLocked(front))
+                locked = front;
+            else if (scene.IsElementLocked(back))
+                locked = back;
+            if (locked is not null)
+                return null;
 
             lanes.Add(new ElementSlideLane(front, middles, back));
         }
@@ -145,7 +172,8 @@ public static class TrimGroupCollector
     {
         foreach (Element item in scene.Children)
         {
-            if (item != exclude && item.ZIndex.Value == zIndex && item.Start.Value == start) return item;
+            if (item != exclude && item.ZIndex.Value == zIndex && item.Start.Value == start)
+                return item;
         }
 
         return null;
@@ -155,7 +183,8 @@ public static class TrimGroupCollector
     {
         foreach (Element item in scene.Children)
         {
-            if (item != exclude && item.ZIndex.Value == zIndex && item.Range.End == end) return item;
+            if (item != exclude && item.ZIndex.Value == zIndex && item.Range.End == end)
+                return item;
         }
 
         return null;

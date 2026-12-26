@@ -39,16 +39,25 @@ public sealed class CefHtmlPageProviderTests
         return new CefHtmlPageProvider(policy, new HtmlWorkerClient(_process));
     }
 
-    private static HtmlPageRequest Request(string page, int width = 400, int height = 200, float scale = 1f)
-        => new(CefTestEnvironment.PageFolder(page), "index.html", width, height, scale);
+    private static HtmlPageRequest Request(string page, int width = 400, int height = 200, float scale = 1f) =>
+        new(CefTestEnvironment.PageFolder(page), "index.html", width, height, scale);
 
     [Test]
     public void A_page_file_that_is_not_there_is_reported_without_starting_a_worker()
     {
         CefHtmlPageProvider provider = CreateProvider(() => null);
 
-        HtmlPageException? failure = Assert.Throws<HtmlPageException>(
-            () => provider.Open(new HtmlPageRequest(Path.GetTempPath(), "beutl-missing-" + Guid.NewGuid().ToString("N") + ".html", 8, 8), CancellationToken.None));
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() =>
+            provider.Open(
+                new HtmlPageRequest(
+                    Path.GetTempPath(),
+                    "beutl-missing-" + Guid.NewGuid().ToString("N") + ".html",
+                    8,
+                    8
+                ),
+                CancellationToken.None
+            )
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -61,14 +70,21 @@ public sealed class CefHtmlPageProviderTests
     public void Without_CEF_the_browser_is_reported_as_missing_and_the_policy_is_asked_once()
     {
         int asked = 0;
-        CefHtmlPageProvider provider = CreateProvider(() => null, new DelegatePolicy((CancellationToken _, out string? failure) =>
-        {
-            asked++;
-            failure = "Not installed, and the person said no.";
-            return false;
-        }));
+        CefHtmlPageProvider provider = CreateProvider(
+            () => null,
+            new DelegatePolicy(
+                (CancellationToken _, out string? failure) =>
+                {
+                    asked++;
+                    failure = "Not installed, and the person said no.";
+                    return false;
+                }
+            )
+        );
 
-        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() =>
+            provider.Open(Request("seek-box"), CancellationToken.None)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -79,14 +95,27 @@ public sealed class CefHtmlPageProviderTests
     }
 
     // A browser that is being downloaded is not one that cannot be had: the engine reports the first as waiting and the second as a failure.
-    [TestCase(true, HtmlPageFailure.RendererInstalling, TestName = "A_policy_that_is_downloading_CEF_makes_the_page_fail_as_installing")]
-    [TestCase(false, HtmlPageFailure.RendererMissing, TestName = "A_policy_that_cannot_install_CEF_makes_the_page_fail_as_missing")]
-    public void A_page_fails_as_installing_only_when_the_policy_says_that_CEF_is_being_downloaded(bool installing, HtmlPageFailure expected)
+    [TestCase(
+        true,
+        HtmlPageFailure.RendererInstalling,
+        TestName = "A_policy_that_is_downloading_CEF_makes_the_page_fail_as_installing"
+    )]
+    [TestCase(
+        false,
+        HtmlPageFailure.RendererMissing,
+        TestName = "A_policy_that_cannot_install_CEF_makes_the_page_fail_as_missing"
+    )]
+    public void A_page_fails_as_installing_only_when_the_policy_says_that_CEF_is_being_downloaded(
+        bool installing,
+        HtmlPageFailure expected
+    )
     {
         var policy = new ResultPolicy(new CefInstallResult(false, "The reason.", installing));
         CefHtmlPageProvider provider = CreateProvider(() => null, policy);
 
-        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() =>
+            provider.Open(Request("seek-box"), CancellationToken.None)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -104,7 +133,9 @@ public sealed class CefHtmlPageProviderTests
         // still live, which a worker that was shut down while the page waited for it throws at once.
         _process!.Dispose();
 
-        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() =>
+            provider.Open(Request("seek-box"), CancellationToken.None)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -129,7 +160,9 @@ public sealed class CefHtmlPageProviderTests
     {
         CefHtmlPageProvider provider = CreateProvider(() => null);
 
-        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() =>
+            provider.Open(Request("seek-box"), CancellationToken.None)
+        );
 
         Assert.That(failure!.Failure, Is.EqualTo(HtmlPageFailure.RendererMissing));
     }
@@ -139,14 +172,21 @@ public sealed class CefHtmlPageProviderTests
     {
         int asked = 0;
         // It says it installed, but CEF is still not there: the page is not opened in a loop.
-        CefHtmlPageProvider provider = CreateProvider(() => null, new DelegatePolicy((CancellationToken _, out string? failure) =>
-        {
-            asked++;
-            failure = null;
-            return true;
-        }));
+        CefHtmlPageProvider provider = CreateProvider(
+            () => null,
+            new DelegatePolicy(
+                (CancellationToken _, out string? failure) =>
+                {
+                    asked++;
+                    failure = null;
+                    return true;
+                }
+            )
+        );
 
-        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() =>
+            provider.Open(Request("seek-box"), CancellationToken.None)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -160,12 +200,17 @@ public sealed class CefHtmlPageProviderTests
     {
         CefTestEnvironment.RequireRenderer();
         bool installed = false;
-        CefHtmlPageProvider provider = CreateProvider(() => installed ? CefTestEnvironment.Root : null, new DelegatePolicy((CancellationToken _, out string? failure) =>
-        {
-            installed = true;
-            failure = null;
-            return true;
-        }));
+        CefHtmlPageProvider provider = CreateProvider(
+            () => installed ? CefTestEnvironment.Root : null,
+            new DelegatePolicy(
+                (CancellationToken _, out string? failure) =>
+                {
+                    installed = true;
+                    failure = null;
+                    return true;
+                }
+            )
+        );
 
         using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
         using Bitmap frame = page.Render(0.5, null, CancellationToken.None);
@@ -234,7 +279,12 @@ public sealed class CefHtmlPageProviderTests
         CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
 
         using IHtmlPage page = provider.Open(
-            Request("variables-seek", 100, 100) with { VariablesJson = """{"color":"#ff0000"}""" }, CancellationToken.None);
+            Request("variables-seek", 100, 100) with
+            {
+                VariablesJson = """{"color":"#ff0000"}""",
+            },
+            CancellationToken.None
+        );
         using Bitmap red = page.Render(0, """{"color":"#ff0000"}""", CancellationToken.None);
         using Bitmap blue = page.Render(0, """{"color":"#0000ff"}""", CancellationToken.None);
 
@@ -252,7 +302,8 @@ public sealed class CefHtmlPageProviderTests
     {
         CefTestEnvironment.RequireRenderer();
         CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
-        string folder = WritePage("""
+        string folder = WritePage(
+            """
             <!doctype html>
             <html>
             <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
@@ -263,19 +314,30 @@ public sealed class CefHtmlPageProviderTests
             </script>
             </body>
             </html>
-            """);
+            """
+        );
 
-        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using IHtmlPage page = provider.Open(
+            new HtmlPageRequest(folder, "index.html", 100, 100),
+            CancellationToken.None
+        );
         using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
         using HtmlFrame second = page.RenderFrame(0.5, null, CancellationToken.None);
 
-        string[] syntax = [.. first.Warnings.Where(w => w.StartsWith("console: Uncaught SyntaxError", StringComparison.Ordinal))];
+        string[] syntax =
+        [
+            .. first.Warnings.Where(w => w.StartsWith("console: Uncaught SyntaxError", StringComparison.Ordinal)),
+        ];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(syntax, Has.Length.EqualTo(1));
             Assert.That(syntax[0], Does.Match(@"\(index\.html:\d+\)$"));
             Assert.That(syntax[0], Does.Contain("Uncaught SyntaxError"));
-            Assert.That(first.Warnings, Has.Some.Contain("window.__hf"), "the contract that the syntax error kept the page from defining");
+            Assert.That(
+                first.Warnings,
+                Has.Some.Contain("window.__hf"),
+                "the contract that the syntax error kept the page from defining"
+            );
             Assert.That(first.Warnings, Has.None.Contain("hc-"));
             Assert.That(first.Warnings, Has.None.Contain(".invalid"));
             Assert.That(second.Warnings, Is.Empty, "the load warnings are said with the first frame only.");
@@ -289,7 +351,8 @@ public sealed class CefHtmlPageProviderTests
     {
         CefTestEnvironment.RequireRenderer();
         CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
-        string folder = WritePage("""
+        string folder = WritePage(
+            """
             <!doctype html>
             <html>
             <head>
@@ -308,9 +371,13 @@ public sealed class CefHtmlPageProviderTests
             </script>
             </body>
             </html>
-            """);
+            """
+        );
 
-        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using IHtmlPage page = provider.Open(
+            new HtmlPageRequest(folder, "index.html", 100, 100),
+            CancellationToken.None
+        );
         using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
         using HtmlFrame second = page.RenderFrame(0.5, null, CancellationToken.None);
 
@@ -335,7 +402,8 @@ public sealed class CefHtmlPageProviderTests
     {
         CefTestEnvironment.RequireRenderer();
         CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
-        string folder = WritePage("""
+        string folder = WritePage(
+            """
             <!doctype html>
             <html>
             <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
@@ -353,9 +421,13 @@ public sealed class CefHtmlPageProviderTests
             </script>
             </body>
             </html>
-            """);
+            """
+        );
 
-        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using IHtmlPage page = provider.Open(
+            new HtmlPageRequest(folder, "index.html", 100, 100),
+            CancellationToken.None
+        );
         page.QueryClips(0, null, includeStyles: false, CancellationToken.None);
         page.MeasureClips(0, null, ["box"], CancellationToken.None);
         using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
@@ -376,7 +448,8 @@ public sealed class CefHtmlPageProviderTests
     {
         CefTestEnvironment.RequireRenderer();
         CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
-        string folder = WritePage("""
+        string folder = WritePage(
+            """
             <!doctype html>
             <html>
             <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
@@ -394,10 +467,13 @@ public sealed class CefHtmlPageProviderTests
             </script>
             </body>
             </html>
-            """);
+            """
+        );
 
         using IHtmlPage page = provider.Open(
-            new HtmlPageRequest(folder, "index.html", 100, 100, VariablesJson: """{"fail":false}"""), CancellationToken.None);
+            new HtmlPageRequest(folder, "index.html", 100, 100, VariablesJson: """{"fail":false}"""),
+            CancellationToken.None
+        );
         using HtmlFrame quiet = page.RenderFrame(0, """{"fail":false}""", CancellationToken.None);
         using HtmlFrame reloaded = page.RenderFrame(0.25, """{"fail":true}""", CancellationToken.None);
         using HtmlFrame later = page.RenderFrame(0.75, """{"fail":true}""", CancellationToken.None);
@@ -418,7 +494,8 @@ public sealed class CefHtmlPageProviderTests
     {
         CefTestEnvironment.RequireRenderer();
         CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
-        string folder = WritePage("""
+        string folder = WritePage(
+            """
             <!doctype html>
             <html>
             <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
@@ -430,9 +507,13 @@ public sealed class CefHtmlPageProviderTests
             </script>
             </body>
             </html>
-            """);
+            """
+        );
 
-        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using IHtmlPage page = provider.Open(
+            new HtmlPageRequest(folder, "index.html", 100, 100),
+            CancellationToken.None
+        );
         using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
@@ -450,7 +531,8 @@ public sealed class CefHtmlPageProviderTests
     {
         CefTestEnvironment.RequireRenderer();
         CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
-        string folder = WritePage("""
+        string folder = WritePage(
+            """
             <!doctype html>
             <html>
             <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
@@ -462,9 +544,13 @@ public sealed class CefHtmlPageProviderTests
             </script>
             </body>
             </html>
-            """);
+            """
+        );
 
-        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using IHtmlPage page = provider.Open(
+            new HtmlPageRequest(folder, "index.html", 100, 100),
+            CancellationToken.None
+        );
         using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
 
         Assert.That(first.Warnings.Count(w => w == "console: repeated load error"), Is.EqualTo(1));
@@ -476,7 +562,8 @@ public sealed class CefHtmlPageProviderTests
     {
         CefTestEnvironment.RequireRenderer();
         CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
-        string folder = WritePage("""
+        string folder = WritePage(
+            """
             <!doctype html>
             <html>
             <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
@@ -487,12 +574,19 @@ public sealed class CefHtmlPageProviderTests
             </script>
             </body>
             </html>
-            """);
+            """
+        );
 
-        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using IHtmlPage page = provider.Open(
+            new HtmlPageRequest(folder, "index.html", 100, 100),
+            CancellationToken.None
+        );
         using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
 
-        string[] uncaught = [.. first.Warnings.Where(w => w.StartsWith("console: Uncaught Error:", StringComparison.Ordinal))];
+        string[] uncaught =
+        [
+            .. first.Warnings.Where(w => w.StartsWith("console: Uncaught Error:", StringComparison.Ordinal)),
+        ];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(uncaught, Has.Length.EqualTo(1));
@@ -554,7 +648,9 @@ public sealed class CefHtmlPageProviderTests
             page.Render(0, null, CancellationToken.None).Dispose();
             _process!.Kill();
 
-            HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => page.Render(0.5, null, CancellationToken.None));
+            HtmlPageException? failure = Assert.Throws<HtmlPageException>(() =>
+                page.Render(0.5, null, CancellationToken.None)
+            );
             Assert.That(failure!.Failure, Is.EqualTo(HtmlPageFailure.Failed));
         }
 
@@ -639,6 +735,7 @@ public sealed class CefHtmlPageProviderTests
     {
         public delegate bool TryEnsure(CancellationToken cancellationToken, out string? failure);
 
-        public bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure) => ensure(cancellationToken, out failure);
+        public bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure) =>
+            ensure(cancellationToken, out failure);
     }
 }

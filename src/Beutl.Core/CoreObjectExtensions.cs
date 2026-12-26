@@ -20,7 +20,12 @@ public static class CoreObjectExtensions
         return obj.Find(predicate, includeSelf, new HashSet<object>(ReferenceEqualityComparer.Instance));
     }
 
-    public static object? Find(this ICoreObject obj, Predicate<object?> predicate, bool includeSelf, HashSet<object> hashSet)
+    public static object? Find(
+        this ICoreObject obj,
+        Predicate<object?> predicate,
+        bool includeSelf,
+        HashSet<object> hashSet
+    )
     {
         ArgumentNullException.ThrowIfNull(predicate);
 

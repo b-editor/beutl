@@ -14,16 +14,10 @@ public sealed class EffectTarget : IDisposable
             renderTarget,
             originalBounds,
             scale.IsUnbounded ? EffectiveScale.At(1f) : scale,
-            CreateDeviceBounds(
-                renderTarget,
-                originalBounds,
-                scale.IsUnbounded ? EffectiveScale.At(1f) : scale),
-            CreateEffectItemDeviceGridOffset(
-                originalBounds,
-                scale.IsUnbounded ? EffectiveScale.At(1f) : scale),
-            preserveImperativeRasterPlacement: true)
-    {
-    }
+            CreateDeviceBounds(renderTarget, originalBounds, scale.IsUnbounded ? EffectiveScale.At(1f) : scale),
+            CreateEffectItemDeviceGridOffset(originalBounds, scale.IsUnbounded ? EffectiveScale.At(1f) : scale),
+            preserveImperativeRasterPlacement: true
+        ) { }
 
     internal EffectTarget(
         RenderTarget renderTarget,
@@ -31,13 +25,13 @@ public sealed class EffectTarget : IDisposable
         EffectiveScale scale,
         PixelRect deviceBounds,
         Vector deviceGridOffset = default,
-        bool preserveImperativeRasterPlacement = false)
+        bool preserveImperativeRasterPlacement = false
+    )
         : this(
             new RenderPlacement(originalBounds, scale, deviceBounds, deviceGridOffset),
             CopyValidatedBacking(renderTarget, scale, deviceBounds),
-            preserveImperativeRasterPlacement)
-    {
-    }
+            preserveImperativeRasterPlacement
+        ) { }
 
     private EffectTarget(
         EffectTargetRenderTargetLease renderTargetLease,
@@ -45,19 +39,16 @@ public sealed class EffectTarget : IDisposable
         EffectiveScale scale,
         PixelRect deviceBounds,
         Vector deviceGridOffset,
-        bool preserveImperativeRasterPlacement)
+        bool preserveImperativeRasterPlacement
+    )
         : this(
             new RenderPlacement(originalBounds, scale, deviceBounds, deviceGridOffset),
             ValidatedBacking(renderTargetLease, scale, deviceBounds),
-            preserveImperativeRasterPlacement)
-    {
-    }
+            preserveImperativeRasterPlacement
+        ) { }
 
     /// <summary>Takes ownership of a validated backing: a render-target reference or a pooled lease.</summary>
-    private EffectTarget(
-        RenderPlacement allocation,
-        object backing,
-        bool preserveImperativeRasterPlacement)
+    private EffectTarget(RenderPlacement allocation, object backing, bool preserveImperativeRasterPlacement)
     {
         _target = backing;
         _allocation = allocation;
@@ -78,7 +69,8 @@ public sealed class EffectTarget : IDisposable
     private static object ValidatedBacking(
         EffectTargetRenderTargetLease renderTargetLease,
         EffectiveScale scale,
-        PixelRect deviceBounds)
+        PixelRect deviceBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(renderTargetLease);
         RenderTarget backing = renderTargetLease.Target;
@@ -94,13 +86,12 @@ public sealed class EffectTarget : IDisposable
         {
             throw new ArgumentException(
                 "Effect target device bounds must match the backing target size.",
-                nameof(deviceBounds));
+                nameof(deviceBounds)
+            );
         }
     }
 
-    public EffectTarget()
-    {
-    }
+    public EffectTarget() { }
 
     public Rect OriginalBounds { get; set; }
 
@@ -147,19 +138,18 @@ public sealed class EffectTarget : IDisposable
     public Rect? ContentBounds { get; set; }
 
     // Where Draw puts the raster: at Placement.RasterBounds, or at Bounds for a target that keeps an imperative placement.
-    internal Rect DrawnBounds
-        => RenderTarget is null
-            ? Rect.Empty
-            : PreserveImperativeRasterPlacement
-                ? new Rect(Bounds.Position, Placement.RasterBounds.Size)
-                : Placement.RasterBounds;
+    internal Rect DrawnBounds =>
+        RenderTarget is null ? Rect.Empty
+        : PreserveImperativeRasterPlacement ? new Rect(Bounds.Position, Placement.RasterBounds.Size)
+        : Placement.RasterBounds;
 
-    public RenderTarget? RenderTarget => _target switch
-    {
-        RenderTarget renderTarget => renderTarget,
-        EffectTargetRenderTargetLease renderTargetLease => renderTargetLease.Target,
-        _ => null,
-    };
+    public RenderTarget? RenderTarget =>
+        _target switch
+        {
+            RenderTarget renderTarget => renderTarget,
+            EffectTargetRenderTargetLease renderTargetLease => renderTargetLease.Target,
+            _ => null,
+        };
 
     public bool IsEmpty => _target == null;
 
@@ -197,7 +187,8 @@ public sealed class EffectTarget : IDisposable
         EffectiveScale scale,
         PixelRect deviceBounds,
         Vector deviceGridOffset = default,
-        bool preserveImperativeRasterPlacement = false)
+        bool preserveImperativeRasterPlacement = false
+    )
     {
         ArgumentNullException.ThrowIfNull(renderTargetLease);
         return new EffectTarget(
@@ -206,25 +197,23 @@ public sealed class EffectTarget : IDisposable
             scale,
             deviceBounds,
             deviceGridOffset,
-            preserveImperativeRasterPlacement);
+            preserveImperativeRasterPlacement
+        );
     }
 
-    internal EffectTarget CreateReplacement(RenderTarget renderTarget)
-        => CreateReplacementCore(CopyValidatedBacking(renderTarget, _allocation.Scale, _allocation.DeviceBounds));
+    internal EffectTarget CreateReplacement(RenderTarget renderTarget) =>
+        CreateReplacementCore(CopyValidatedBacking(renderTarget, _allocation.Scale, _allocation.DeviceBounds));
 
-    internal EffectTarget CreateReplacement(RenderTargetLease renderTargetLease)
-        => CreateReplacement(new EffectTargetRenderTargetLease(renderTargetLease));
+    internal EffectTarget CreateReplacement(RenderTargetLease renderTargetLease) =>
+        CreateReplacement(new EffectTargetRenderTargetLease(renderTargetLease));
 
-    private EffectTarget CreateReplacement(EffectTargetRenderTargetLease renderTargetLease)
-        => CreateReplacementCore(ValidatedBacking(renderTargetLease, _allocation.Scale, _allocation.DeviceBounds));
+    private EffectTarget CreateReplacement(EffectTargetRenderTargetLease renderTargetLease) =>
+        CreateReplacementCore(ValidatedBacking(renderTargetLease, _allocation.Scale, _allocation.DeviceBounds));
 
     /// <summary>Wraps a validated backing as a target with this target's footprint and bounds.</summary>
     private EffectTarget CreateReplacementCore(object backing)
     {
-        return new EffectTarget(
-            _allocation,
-            backing,
-            PreserveImperativeRasterPlacement)
+        return new EffectTarget(_allocation, backing, PreserveImperativeRasterPlacement)
         {
             Bounds = Bounds,
             OriginalBounds = OriginalBounds,
@@ -249,7 +238,8 @@ public sealed class EffectTarget : IDisposable
         var result = new EffectTarget(
             _allocation.WithLogicalBounds(bounds),
             backing,
-            preserveImperativeRasterPlacement: false)
+            preserveImperativeRasterPlacement: false
+        )
         {
             CompleteBounds = CompleteBounds,
             TextPart = TextPart,
@@ -290,18 +280,18 @@ public sealed class EffectTarget : IDisposable
         if (RenderTarget != null)
         {
             Rect rasterBounds = Placement.RasterBounds;
-            Point localOrigin = PreserveImperativeRasterPlacement
-                ? default
-                : rasterBounds.Position - Bounds.Position;
+            Point localOrigin = PreserveImperativeRasterPlacement ? default : rasterBounds.Position - Bounds.Position;
             // Draw the complete backing footprint. Bounds is semantic metadata and can be
             // translated or inflated independently, so it must never be used as the image size.
             // A point blit samples nearest, so it only reproduces the buffer when the destination
             // lands on exact device pixels; a filter chain anchored at a fractional frame offset
             // does not, and must resample instead of snapping the content to the grid.
             var destination = new Rect(localOrigin, rasterBounds.Size);
-            if ((_allocation.Scale.IsUnbounded || _allocation.Scale.Value == 1f)
+            if (
+                (_allocation.Scale.IsUnbounded || _allocation.Scale.Value == 1f)
                 && canvas.Density == 1f
-                && canvas.CanBlitLossless(destination, new PixelSize(RenderTarget.Width, RenderTarget.Height)))
+                && canvas.CanBlitLossless(destination, new PixelSize(RenderTarget.Width, RenderTarget.Height))
+            )
             {
                 canvas.DrawRenderTarget(RenderTarget, localOrigin);
             }
@@ -312,10 +302,7 @@ public sealed class EffectTarget : IDisposable
         }
     }
 
-    private static PixelRect CreateDeviceBounds(
-        RenderTarget renderTarget,
-        Rect bounds,
-        EffectiveScale scale)
+    private static PixelRect CreateDeviceBounds(RenderTarget renderTarget, Rect bounds, EffectiveScale scale)
     {
         ArgumentNullException.ThrowIfNull(renderTarget);
         PixelRect canonical = PixelRect.FromRect(bounds, scale.Value);
@@ -324,9 +311,7 @@ public sealed class EffectTarget : IDisposable
 
     private static Vector CreateEffectItemDeviceGridOffset(Rect bounds, EffectiveScale scale)
     {
-        Point deviceOrigin = PixelRect.FromRect(bounds, scale.Value)
-            .ToRect(scale.Value)
-            .Position;
+        Point deviceOrigin = PixelRect.FromRect(bounds, scale.Value).ToRect(scale.Value).Position;
         return deviceOrigin - bounds.Position;
     }
 }

@@ -14,10 +14,7 @@ public abstract partial class TimelineMediaControl : Control
 
     static TimelineMediaControl()
     {
-        AffectsRender<TimelineMediaControl>(
-            ContentWidthProperty,
-            ContentOffsetXProperty,
-            IsPreviewActiveProperty);
+        AffectsRender<TimelineMediaControl>(ContentWidthProperty, ContentOffsetXProperty, IsPreviewActiveProperty);
     }
 
     [GeneratedStyledProperty(DefaultValue = double.NaN)]
@@ -58,9 +55,11 @@ public abstract partial class TimelineMediaControl : Control
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == ContentOffsetXProperty
+        if (
+            change.Property == ContentOffsetXProperty
             || change.Property == ContentWidthProperty
-            || change.Property == BoundsProperty)
+            || change.Property == BoundsProperty
+        )
         {
             NotifyVisibleRangeIfChanged();
         }
@@ -82,8 +81,7 @@ public abstract partial class TimelineMediaControl : Control
 
     private void OnScrollViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == ScrollViewer.OffsetProperty ||
-            e.Property == ScrollViewer.ViewportProperty)
+        if (e.Property == ScrollViewer.OffsetProperty || e.Property == ScrollViewer.ViewportProperty)
         {
             InvalidateVisual();
             NotifyVisibleRangeIfChanged();

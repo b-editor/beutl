@@ -31,9 +31,12 @@ internal sealed class LevelTapNode : AudioNode
     {
         // Segments are valid only for forward progress. A replay of the same block (or any move backwards) starts
         // a new pass, so data recorded for those times must not be max-merged with the old pass.
-        bool discontinuity = _hasBlock
-            && (block.Start <= _lastBlock.Start
-                || block.Start > _lastBlock.End + AudioProcessContext.TimestampQuantizationTolerance);
+        bool discontinuity =
+            _hasBlock
+            && (
+                block.Start <= _lastBlock.Start
+                || block.Start > _lastBlock.End + AudioProcessContext.TimestampQuantizationTolerance
+            );
         if (discontinuity)
         {
             ClearSegments();
@@ -58,11 +61,10 @@ internal sealed class LevelTapNode : AudioNode
         _hasBlock = true;
     }
 
-    public override AudioBuffer Process(AudioProcessContext context)
-        => PassThrough(Inputs[0].Process(context), context);
+    public override AudioBuffer Process(AudioProcessContext context) =>
+        PassThrough(Inputs[0].Process(context), context);
 
-    public override AudioBuffer Flush(AudioProcessContext context)
-        => PassThrough(Inputs[0].Flush(context), context);
+    public override AudioBuffer Flush(AudioProcessContext context) => PassThrough(Inputs[0].Flush(context), context);
 
     private AudioBuffer PassThrough(AudioBuffer input, AudioProcessContext context)
     {
@@ -81,7 +83,8 @@ internal sealed class LevelTapNode : AudioNode
     private void Record(AudioBuffer input, AudioProcessContext context)
     {
         int count = input.SampleCount;
-        if (count == 0) return;
+        if (count == 0)
+            return;
 
         AudioBuffer peaks = Rent(context.SampleRate, count);
         Span<float> values = peaks.GetChannelData(0)[..count];

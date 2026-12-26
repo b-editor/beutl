@@ -39,8 +39,7 @@ internal sealed class KeyFrameClipboardService : IKeyFrameClipboardService
             return KeyFrameAnimationPasteOutcome.TypeIsNotKeyFrameAnimation;
         }
 
-        if (discriminator.GenericTypeArguments.Length == 0
-            || discriminator.GenericTypeArguments[0] != target.ValueType)
+        if (discriminator.GenericTypeArguments.Length == 0 || discriminator.GenericTypeArguments[0] != target.ValueType)
         {
             return KeyFrameAnimationPasteOutcome.GenericTypeMismatch;
         }
@@ -99,14 +98,14 @@ internal sealed class KeyFrameClipboardService : IKeyFrameClipboardService
             return new KeyFramePasteResult(KeyFramePasteOutcome.UnexpectedError);
         }
 
-        if (discriminator.GenericTypeArguments.Length == 0
-            || discriminator.GenericTypeArguments[0] != target.ValueType)
+        if (discriminator.GenericTypeArguments.Length == 0 || discriminator.GenericTypeArguments[0] != target.ValueType)
         {
             // Caller handles the "insert with this easing at keyTime" fallback;
             // the service lacks the View's property-value accessor for the typed value.
             return new KeyFramePasteResult(
                 KeyFramePasteOutcome.GenericTypeMismatch,
-                EasingForFallback: newKeyFrame.Easing.Value);
+                EasingForFallback: newKeyFrame.Easing.Value
+            );
         }
 
         try

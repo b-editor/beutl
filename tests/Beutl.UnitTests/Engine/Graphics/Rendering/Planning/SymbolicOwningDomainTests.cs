@@ -22,15 +22,13 @@ public sealed class SymbolicOwningDomainTests
     public void UnknownEffectItem_UnderTranslation_ResolvesLocalDomainBeforeMappingToRoot()
     {
         var effect = new SymbolicDomainFilterEffect();
-        using TransformRenderNode root = WrapInTranslation(
-            CreateFilter(effect, new Rect(-5, 10, 10, 10)),
-            10);
+        using TransformRenderNode root = WrapInTranslation(CreateFilter(effect, new Rect(-5, 10, 10, 10)), 10);
 
         using CompiledRenderRequest compiled = Compile(root, s_rootDomain);
-        RenderFragmentReference effectItem = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
-        RenderFragmentReference transform = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.TargetScope);
+        RenderFragmentReference effectItem = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
+        RenderFragmentReference transform = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.TargetScope);
 
         Assert.Multiple(() =>
         {
@@ -48,15 +46,13 @@ public sealed class SymbolicOwningDomainTests
     {
         var domain = new Rect(0, 0, 10_000, 100);
         var effect = new SymbolicDomainFilterEffect();
-        using TransformRenderNode root = WrapInTranslation(
-            CreateFilter(effect, new Rect(5, 6, 20, 12)),
-            0);
+        using TransformRenderNode root = WrapInTranslation(CreateFilter(effect, new Rect(5, 6, 20, 12)), 0);
 
         using CompiledRenderRequest compiled = Compile(root, domain, outputScale: 2);
-        RenderFragmentReference effectItem = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
-        RenderFragmentReference transform = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.TargetScope);
+        RenderFragmentReference effectItem = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
+        RenderFragmentReference transform = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.TargetScope);
         float expected = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(domain, 2);
 
         Assert.Multiple(() =>
@@ -64,8 +60,10 @@ public sealed class SymbolicOwningDomainTests
             Assert.That(effectItem.RecordedEffectiveScale, Is.EqualTo(EffectiveScale.At(2)));
             Assert.That(effectItem.EffectiveScale.Value, Is.EqualTo(expected).Within(1e-6f));
             Assert.That(transform.EffectiveScale.Value, Is.EqualTo(expected).Within(1e-6f));
-            Assert.That(compiled.Regions.Metadata[transform.Id!.Value].EffectiveScale,
-                Is.EqualTo(transform.EffectiveScale));
+            Assert.That(
+                compiled.Regions.Metadata[transform.Id!.Value].EffectiveScale,
+                Is.EqualTo(transform.EffectiveScale)
+            );
         });
     }
 
@@ -73,15 +71,17 @@ public sealed class SymbolicOwningDomainTests
     public void UnknownEffectItem_NoOpUnderTranslation_PreservesPixelsFromLocalNegativeCoordinates()
     {
         var effect = new SymbolicDomainFilterEffect();
-        using TransformRenderNode root = WrapInTranslation(
-            CreateFilter(effect, new Rect(-5, 10, 10, 10)),
-            10);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_rootDomain,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using TransformRenderNode root = WrapInTranslation(CreateFilter(effect, new Rect(-5, 10, 10, 10)), 10);
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_rootDomain,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using var target = new CpuRenderTarget(100, 60);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview);
 
@@ -104,10 +104,10 @@ public sealed class SymbolicOwningDomainTests
         root.AddChild(CreateFilter(effect, new Rect(25, 10, 5, 5)));
 
         using CompiledRenderRequest compiled = Compile(root, s_rootDomain);
-        RenderFragmentReference effectItem = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
-        RenderFragmentReference clipped = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.TargetScope);
+        RenderFragmentReference effectItem = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
+        RenderFragmentReference clipped = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.TargetScope);
 
         Assert.Multiple(() =>
         {
@@ -125,8 +125,8 @@ public sealed class SymbolicOwningDomainTests
         using FilterEffectRenderNode root = CreateFilter(effect, new Rect(5, 6, 20, 12));
 
         using CompiledRenderRequest compiled = Compile(root, domain);
-        RenderFragmentReference effectItem = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
+        RenderFragmentReference effectItem = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
 
         Assert.Multiple(() =>
         {
@@ -141,11 +141,15 @@ public sealed class SymbolicOwningDomainTests
     {
         var effect = new SymbolicDomainFilterEffect();
         using FilterEffectRenderNode root = CreateFilter(effect, new Rect(5, 6, 20, 12));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using var target = new CpuRenderTarget(64, 48);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview);
 
@@ -158,11 +162,14 @@ public sealed class SymbolicOwningDomainTests
     {
         var effect = new SymbolicDomainFilterEffect();
         using FilterEffectRenderNode root = CreateFilter(effect, new Rect(5, 6, 20, 12));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         InvalidOperationException? error = Assert.Throws<RenderTargetDomainRequiredException>(() => renderer.Measure());
 
@@ -182,8 +189,8 @@ public sealed class SymbolicOwningDomainTests
         root.AddChild(CreateFilter(effect, new Rect(-10, 10, 5, 5)));
 
         using CompiledRenderRequest compiled = Compile(root, targetDomain: null);
-        RenderFragmentReference effectItem = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
+        RenderFragmentReference effectItem = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
 
         Assert.Multiple(() =>
         {
@@ -201,20 +208,25 @@ public sealed class SymbolicOwningDomainTests
         root.AddChild(new ClearRenderNode(Colors.White));
 
         using CompiledRenderRequest compiled = Compile(root, s_rootDomain);
-        RenderFragmentReference layer = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.Layer);
-        RenderFragmentReference effectItem = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
+        RenderFragmentReference layer = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.Layer);
+        RenderFragmentReference effectItem = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
         var layerPayload = (LayerRenderFragmentPayload)layer.Payload!;
 
         Assert.Multiple(() =>
         {
-            Assert.That(effect.ObservedInputBounds.IsInvalid, Is.True,
-                "A full target domain must remain symbolic while the filter records.");
-            Assert.That(layerPayload.Domain, Is.Null,
-                "The internal Layer must resolve from its owning target instead of freezing a root placeholder.");
-            Assert.That(layer.BoundsRequirement,
-                Is.EqualTo(RenderFragmentBoundsRequirement.OwningTargetDomain));
+            Assert.That(
+                effect.ObservedInputBounds.IsInvalid,
+                Is.True,
+                "A full target domain must remain symbolic while the filter records."
+            );
+            Assert.That(
+                layerPayload.Domain,
+                Is.Null,
+                "The internal Layer must resolve from its owning target instead of freezing a root placeholder."
+            );
+            Assert.That(layer.BoundsRequirement, Is.EqualTo(RenderFragmentBoundsRequirement.OwningTargetDomain));
             Assert.That(layer.Bounds, Is.EqualTo(s_rootDomain));
             Assert.That(effectItem.Bounds, Is.EqualTo(s_rootDomain.Inflate(new Thickness(2))));
             Assert.That(compiled.Measurement.OutputBounds, Is.EqualTo(s_rootDomain));
@@ -229,19 +241,24 @@ public sealed class SymbolicOwningDomainTests
         using FilterEffectRenderNode root = CreateFilter(finite, unknown, new Rect(5, 6, 20, 12));
 
         using CompiledRenderRequest compiled = Compile(root, s_rootDomain);
-        RenderFragmentReference[] effectItem = References(compiled.Graph).Values
-            .Where(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment)
+        RenderFragmentReference[] effectItem = References(compiled.Graph)
+            .Values.Where(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment)
             .ToArray();
         RenderFragmentReference unknownFragment = effectItem.Single(static reference =>
-            reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain);
+            reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
+        );
         RenderFragmentReference finiteFragment = effectItem.Single(static reference =>
-            reference.BoundsRequirement == RenderFragmentBoundsRequirement.Finite);
+            reference.BoundsRequirement == RenderFragmentBoundsRequirement.Finite
+        );
         Rect inflatedDomain = s_rootDomain.Inflate(new Thickness(2));
 
         Assert.Multiple(() =>
         {
-            Assert.That(finite.ObservedInputBounds.IsInvalid, Is.True,
-                "EffectItem authoring must not observe provisional finite bounds from a symbolic input.");
+            Assert.That(
+                finite.ObservedInputBounds.IsInvalid,
+                Is.True,
+                "EffectItem authoring must not observe provisional finite bounds from a symbolic input."
+            );
             Assert.That(unknownFragment.Bounds, Is.EqualTo(s_rootDomain));
             Assert.That(finiteFragment.RecordedBounds, Is.EqualTo(new Rect(3, 4, 24, 16)));
             Assert.That(finiteFragment.Bounds, Is.EqualTo(inflatedDomain));
@@ -258,17 +275,22 @@ public sealed class SymbolicOwningDomainTests
 
         using CompiledRenderRequest compiled = Compile(root, s_rootDomain);
         RenderFragmentReference[] references = References(compiled.Graph).Values.ToArray();
-        RenderFragmentReference effectItem = references
-            .Single(static reference => reference.Kind == RenderFragmentKind.FilterEffectSegment);
+        RenderFragmentReference effectItem = references.Single(static reference =>
+            reference.Kind == RenderFragmentKind.FilterEffectSegment
+        );
         var payload = (FilterEffectSegmentRenderFragmentPayload)effectItem.Payload!;
-        IFEItem[] items = payload.Context.Registry.Use(
-            payload.Context,
-            static context => context.GetOrderedItems().ToArray());
+        IFEItem[] items = payload.Context.Registry.Use(payload.Context, static context =>
+            context.GetOrderedItems().ToArray()
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(references.Any(static reference =>
-                reference.Kind is RenderFragmentKind.Shader or RenderFragmentKind.Geometry), Is.False);
+            Assert.That(
+                references.Any(static reference =>
+                    reference.Kind is RenderFragmentKind.Shader or RenderFragmentKind.Geometry
+                ),
+                Is.False
+            );
             Assert.That(items, Has.Length.EqualTo(3));
             Assert.That(items[0], Is.InstanceOf<IFEItem_Custom>());
             Assert.That(items[1], Is.InstanceOf<FEItem_Shader>());
@@ -287,11 +309,14 @@ public sealed class SymbolicOwningDomainTests
         using CompiledRenderRequest compiled = Compile(root, targetDomain: null);
         RenderFragmentReference[] references = References(compiled.Graph).Values.ToArray();
         RenderFragmentReference capture = references.Single(static reference =>
-            reference.Kind == RenderFragmentKind.BuiltInBackdropCapture);
+            reference.Kind == RenderFragmentKind.BuiltInBackdropCapture
+        );
         RenderFragmentReference shader = references.Single(static reference =>
-            reference.Kind == RenderFragmentKind.Shader);
+            reference.Kind == RenderFragmentKind.Shader
+        );
         RenderFragmentReference geometry = references.Single(static reference =>
-            reference.Kind == RenderFragmentKind.Geometry);
+            reference.Kind == RenderFragmentKind.Geometry
+        );
         RenderFragmentReference[] layers = references
             .Where(static reference => reference.Kind == RenderFragmentKind.Layer)
             .ToArray();
@@ -301,12 +326,20 @@ public sealed class SymbolicOwningDomainTests
             Assert.That(capture.Bounds, Is.EqualTo(producerDomain));
             Assert.That(shader.Bounds, Is.EqualTo(producerDomain));
             Assert.That(geometry.Bounds, Is.EqualTo(producerDomain));
-            Assert.That(layers.Single(reference =>
-                    ((LayerRenderFragmentPayload)reference.Payload!).Domain == producerDomain).Bounds,
-                Is.EqualTo(producerDomain));
-            Assert.That(layers.Single(reference =>
-                    ((LayerRenderFragmentPayload)reference.Payload!).Domain == secondConsumerDomain).Bounds,
-                Is.EqualTo(producerDomain.Intersect(secondConsumerDomain)));
+            Assert.That(
+                layers
+                    .Single(reference => ((LayerRenderFragmentPayload)reference.Payload!).Domain == producerDomain)
+                    .Bounds,
+                Is.EqualTo(producerDomain)
+            );
+            Assert.That(
+                layers
+                    .Single(reference =>
+                        ((LayerRenderFragmentPayload)reference.Payload!).Domain == secondConsumerDomain
+                    )
+                    .Bounds,
+                Is.EqualTo(producerDomain.Intersect(secondConsumerDomain))
+            );
         });
     }
 
@@ -317,7 +350,8 @@ public sealed class SymbolicOwningDomainTests
         using var root = new UnknownEffectItemDerivedFanOutNode(
             effect,
             new Rect(0, 0, 40, 30),
-            new Rect(20, 0, 40, 30));
+            new Rect(20, 0, 40, 30)
+        );
 
         InvalidOperationException? error = Assert.Throws<InvalidOperationException>(() =>
         {
@@ -339,12 +373,14 @@ public sealed class SymbolicOwningDomainTests
         root.AddChild(new SnapshotBackdropRenderNode());
 
         using CompiledRenderRequest compiled = Compile(root, targetDomain: null);
-        RenderFragmentReference capture = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.BuiltInBackdropCapture);
-        TargetDependencyStep captureStep = compiled.TargetDependencies.Steps
-            .Single(static step => step.Kind == TargetDependencyKind.Capture);
-        TargetScopePlan captureScope = compiled.TargetDependencies.Scopes
-            .Single(scope => scope.Id == captureStep.ScopeId);
+        RenderFragmentReference capture = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.BuiltInBackdropCapture);
+        TargetDependencyStep captureStep = compiled.TargetDependencies.Steps.Single(static step =>
+            step.Kind == TargetDependencyKind.Capture
+        );
+        TargetScopePlan captureScope = compiled.TargetDependencies.Scopes.Single(scope =>
+            scope.Id == captureStep.ScopeId
+        );
 
         Assert.Multiple(() =>
         {
@@ -361,12 +397,14 @@ public sealed class SymbolicOwningDomainTests
         using TransformRenderNode root = WrapInTranslation(new SnapshotBackdropRenderNode(), 10);
 
         using CompiledRenderRequest compiled = Compile(root, s_rootDomain);
-        RenderFragmentReference capture = References(compiled.Graph).Values
-            .Single(static reference => reference.Kind == RenderFragmentKind.BuiltInBackdropCapture);
-        TargetDependencyStep captureStep = compiled.TargetDependencies.Steps
-            .Single(static step => step.Kind == TargetDependencyKind.Capture);
-        TargetScopePlan captureScope = compiled.TargetDependencies.Scopes
-            .Single(scope => scope.Id == captureStep.ScopeId);
+        RenderFragmentReference capture = References(compiled.Graph)
+            .Values.Single(static reference => reference.Kind == RenderFragmentKind.BuiltInBackdropCapture);
+        TargetDependencyStep captureStep = compiled.TargetDependencies.Steps.Single(static step =>
+            step.Kind == TargetDependencyKind.Capture
+        );
+        TargetScopePlan captureScope = compiled.TargetDependencies.Scopes.Single(scope =>
+            scope.Id == captureStep.ScopeId
+        );
         var localDomain = new Rect(-10, 0, 100, 60);
 
         Assert.Multiple(() =>
@@ -384,12 +422,16 @@ public sealed class SymbolicOwningDomainTests
         using var root = new ContainerRenderNode();
         root.AddChild(new RectangleRenderNode(s_rootDomain, Brushes.Resource.White, null));
         root.AddChild(WrapInTranslation(probe, 10));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_rootDomain,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_rootDomain,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using var target = new CpuRenderTarget(100, 60);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview);
 
@@ -411,12 +453,16 @@ public sealed class SymbolicOwningDomainTests
         using var root = new LayerRenderNode(domain);
         root.AddChild(new RectangleRenderNode(domain, Brushes.Resource.White, null));
         root.AddChild(probe);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_rootDomain,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_rootDomain,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         using var target = new CpuRenderTarget(100, 60);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview);
 
@@ -438,30 +484,26 @@ public sealed class SymbolicOwningDomainTests
         var probe = new BuiltInCaptureProbeNode();
         using (CompiledRenderRequest compiled = Compile(probe, domain, outputScale: density))
         {
-            RenderFragmentReference capture = References(compiled.Graph).Values
-                .Single(static reference =>
-                    reference.Kind == RenderFragmentKind.BuiltInBackdropCapture);
-            Assert.That(
-                compiled.MaterializationDemands[capture],
-                Is.EqualTo(EffectiveScale.At(density)));
+            RenderFragmentReference capture = References(compiled.Graph)
+                .Values.Single(static reference => reference.Kind == RenderFragmentKind.BuiltInBackdropCapture);
+            Assert.That(compiled.MaterializationDemands[capture], Is.EqualTo(EffectiveScale.At(density)));
         }
 
-        using var renderer = new RenderNodeRenderer(probe, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = domain,
-            OutputScale = density,
-            MaxWorkingScale = 4,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            probe,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = domain,
+                OutputScale = density,
+                MaxWorkingScale = 4,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
         PixelSize deviceSize = PixelRect.FromRect(domain, density).Size;
         using var target = new CpuRenderTarget(deviceSize.Width, deviceSize.Height);
-        using var canvas = new ImmediateCanvas(
-            target,
-            RenderIntent.Preview,
-            density,
-            maxWorkingScale: 4,
-            domain.Size);
+        using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, density, maxWorkingScale: 4, domain.Size);
 
         renderer.Render(canvas);
 
@@ -474,9 +516,7 @@ public sealed class SymbolicOwningDomainTests
         });
     }
 
-    private static FilterEffectRenderNode CreateFilter(
-        SymbolicDomainFilterEffect effect,
-        Rect inputBounds)
+    private static FilterEffectRenderNode CreateFilter(SymbolicDomainFilterEffect effect, Rect inputBounds)
     {
         var node = new FilterEffectRenderNode(effect.ToResource(CompositionContext.Default));
         node.AddChild(new EllipseRenderNode(inputBounds, Brushes.Resource.White, null));
@@ -486,7 +526,8 @@ public sealed class SymbolicOwningDomainTests
     private static FilterEffectRenderNode CreateFilter(
         FiniteEffectItemEffect outerEffect,
         SymbolicDomainFilterEffect innerEffect,
-        Rect inputBounds)
+        Rect inputBounds
+    )
     {
         var outer = new FilterEffectRenderNode(outerEffect.ToResource(CompositionContext.Default));
         outer.AddChild(CreateFilter(innerEffect, inputBounds));
@@ -495,24 +536,22 @@ public sealed class SymbolicOwningDomainTests
 
     private static TransformRenderNode WrapInTranslation(RenderNode child, float x)
     {
-        var result = new TransformRenderNode(
-            Matrix.CreateTranslation(x, 0),
-            TransformOperator.Prepend);
+        var result = new TransformRenderNode(Matrix.CreateTranslation(x, 0), TransformOperator.Prepend);
         result.AddChild(child);
         return result;
     }
 
-    private static CompiledRenderRequest Compile(
-        RenderNode root,
-        Rect? targetDomain,
-        float outputScale = 1)
+    private static CompiledRenderRequest Compile(RenderNode root, Rect? targetDomain, float outputScale = 1)
     {
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            targetDomain,
-            outputScale: outputScale,
-            cachePolicy: RenderCacheOptions.Disabled));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                targetDomain,
+                outputScale: outputScale,
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);
         return new RenderRequestCompiler().Compile(request, graph);
     }
@@ -541,25 +580,24 @@ public sealed class SymbolicOwningDomainTests
         }
     }
 
-    private sealed class BuiltInDerivedFanOutNode(
-        Rect producerDomain,
-        Rect secondConsumerDomain)
-        : RenderNode, IBuiltInBackdropCaptureSink
+    private sealed class BuiltInDerivedFanOutNode(Rect producerDomain, Rect secondConsumerDomain)
+        : RenderNode,
+            IBuiltInBackdropCaptureSink
     {
         private const string IdentityShader = "half4 apply(half4 color) { return color; }";
 
         public override void Process(RenderNodeContext context)
         {
             RenderFragmentHandle capture = context.BuiltInBackdropCapture(this);
-            RenderFragmentHandle shader = context.Shader(
-                capture,
-                ShaderDescription.CurrentPixel(IdentityShader));
+            RenderFragmentHandle shader = context.Shader(capture, ShaderDescription.CurrentPixel(IdentityShader));
             RenderFragmentHandle geometry = context.Geometry(
                 shader,
                 GeometryDescription.CreateRequestLocal(
                     static _ => { },
                     RenderBoundsContract.Identity,
-                    RenderHitTestContract.AnyInput));
+                    RenderHitTestContract.AnyInput
+                )
+            );
             RenderFragmentHandle contributing = context.ContributeValues(geometry);
             context.Publish(context.Layer([contributing], producerDomain));
             context.Publish(context.Layer([contributing], secondConsumerDomain));
@@ -582,7 +620,8 @@ public sealed class SymbolicOwningDomainTests
         public UnknownEffectItemDerivedFanOutNode(
             SymbolicDomainFilterEffect effect,
             Rect firstDomain,
-            Rect secondDomain)
+            Rect secondDomain
+        )
         {
             _filter = CreateFilter(effect, new Rect(5, 6, 20, 12));
             _firstDomain = firstDomain;
@@ -592,9 +631,7 @@ public sealed class SymbolicOwningDomainTests
         public override void Process(RenderNodeContext context)
         {
             RenderFragmentHandle effectItem = context.RecordSubtree(_filter).Single();
-            RenderFragmentHandle derived = context.Shader(
-                effectItem,
-                ShaderDescription.CurrentPixel(IdentityShader));
+            RenderFragmentHandle derived = context.Shader(effectItem, ShaderDescription.CurrentPixel(IdentityShader));
             context.Publish(context.Layer([derived], _firstDomain));
             context.Publish(context.Layer([derived], _secondDomain));
         }
@@ -623,10 +660,13 @@ internal sealed partial class SymbolicDomainFilterEffect : FilterEffect
             return;
 
         context.Shader(ShaderDescription.CurrentPixel(IdentityShader));
-        context.Geometry(GeometryDescription.CreateRequestLocal(
-            static _ => { },
-            RenderBoundsContract.Identity,
-            RenderHitTestContract.AnyInput));
+        context.Geometry(
+            GeometryDescription.CreateRequestLocal(
+                static _ => { },
+                RenderBoundsContract.Identity,
+                RenderHitTestContract.AnyInput
+            )
+        );
     }
 
     public override Resource ToResource(CompositionContext context)
@@ -639,8 +679,8 @@ internal sealed partial class SymbolicDomainFilterEffect : FilterEffect
 
     public new sealed class Resource : FilterEffect.Resource
     {
-        protected override void ApplyTo(FilterEffectContext context)
-            => ((SymbolicDomainFilterEffect)RequireOriginal()).ApplyEffect(context);
+        protected override void ApplyTo(FilterEffectContext context) =>
+            ((SymbolicDomainFilterEffect)RequireOriginal()).ApplyEffect(context);
     }
 }
 
@@ -655,7 +695,8 @@ internal sealed partial class FiniteEffectItemEffect : FilterEffect
         context.CustomEffect(
             Unit.Default,
             static (_, _) => { },
-            static (_, bounds) => bounds.Inflate(new Thickness(2)));
+            static (_, bounds) => bounds.Inflate(new Thickness(2))
+        );
     }
 
     public override Resource ToResource(CompositionContext context)
@@ -668,7 +709,7 @@ internal sealed partial class FiniteEffectItemEffect : FilterEffect
 
     public new sealed class Resource : FilterEffect.Resource
     {
-        protected override void ApplyTo(FilterEffectContext context)
-            => ((FiniteEffectItemEffect)RequireOriginal()).ApplyEffect(context);
+        protected override void ApplyTo(FilterEffectContext context) =>
+            ((FiniteEffectItemEffect)RequireOriginal()).ApplyEffect(context);
     }
 }

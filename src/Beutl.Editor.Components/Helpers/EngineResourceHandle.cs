@@ -38,11 +38,14 @@ public readonly struct EngineResourceHandle<TResource> : IEquatable<EngineResour
     public bool Read(Action<TResource> read)
     {
         ArgumentNullException.ThrowIfNull(read);
-        return Read(resource =>
-        {
-            read(resource);
-            return true;
-        }, false);
+        return Read(
+            resource =>
+            {
+                read(resource);
+                return true;
+            },
+            false
+        );
     }
 
     /// <summary>
@@ -103,9 +106,7 @@ public readonly struct EngineResourceHandle<TResource> : IEquatable<EngineResour
                 _gate.ExitRead();
             }
 
-            return child is null || child.IsDisposed
-                ? null
-                : new EngineResourceHandle<TChild>(_gate, child, Version);
+            return child is null || child.IsDisposed ? null : new EngineResourceHandle<TChild>(_gate, child, Version);
         }
     }
 
@@ -115,8 +116,8 @@ public readonly struct EngineResourceHandle<TResource> : IEquatable<EngineResour
     public bool Equals(EngineResourceHandle<TResource> other)
     {
         return ReferenceEquals(_gate, other._gate)
-               && ReferenceEquals(_resource, other._resource)
-               && Version == other.Version;
+            && ReferenceEquals(_resource, other._resource)
+            && Version == other.Version;
     }
 
     public override bool Equals(object? obj) => obj is EngineResourceHandle<TResource> other && Equals(other);

@@ -18,7 +18,10 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
     private Element? _element;
     private ITimelineOptionsProvider? _options;
 
-    public DuckingSourceLayersEditorViewModel(IPropertyAdapter property, IListProperty<Reference<TimelineLayer>> sources)
+    public DuckingSourceLayersEditorViewModel(
+        IPropertyAdapter property,
+        IListProperty<Reference<TimelineLayer>> sources
+    )
         : base(property)
     {
         _sources = sources;
@@ -34,7 +37,8 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
 
     public override void Reset()
     {
-        if (!CanEditProperty.Value || _sources.Count == 0) return;
+        if (!CanEditProperty.Value || _sources.Count == 0)
+            return;
         _sources.Clear();
         Commit();
     }
@@ -42,9 +46,11 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {
         base.Accept(visitor);
-        if (visitor is not IServiceProvider || IsDisposed) return;
+        if (visitor is not IServiceProvider || IsDisposed)
+            return;
 
-        _element = (_sources.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>() ?? this.GetService<Element>();
+        _element = (_sources.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>()
+            ?? this.GetService<Element>();
         _scene = _element?.FindHierarchicalParent<Scene>() ?? this.GetService<Scene>();
         _options = this.GetService<ITimelineOptionsProvider>();
         _sceneSubscriptions.Disposable = null;
@@ -54,12 +60,17 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
             return;
         }
 
-        var layerChanges = WatchItems(scene.Layers, layer => Observable.Merge(
-            Changed(layer.Name), Changed(layer.ZIndex)));
-        var rowChanges = _options?.Options.Select(options => options.MaxLayerCount).DistinctUntilChanged().Select(_ => Unit.Default)
+        var layerChanges = WatchItems(scene.Layers, layer =>
+            Observable.Merge(Changed(layer.Name), Changed(layer.ZIndex))
+        );
+        var rowChanges = _options
+            ?.Options.Select(options => options.MaxLayerCount)
+            .DistinctUntilChanged()
+            .Select(_ => Unit.Default)
             ?? WatchItems(scene.Children, element => Changed(element.ZIndex));
         var ownLayerChanges = _element is { } owner ? Changed(owner.ZIndex) : Observable.Empty<Unit>();
-        _sceneSubscriptions.Disposable = Observable.Merge(layerChanges, rowChanges, ownLayerChanges)
+        _sceneSubscriptions.Disposable = Observable
+            .Merge(layerChanges, rowChanges, ownLayerChanges)
             .Subscribe(_ => RefreshLayers());
     }
 
@@ -79,8 +90,7 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
         IEnumerable<int> available = _options is { } provider
             ? Enumerable.Range(0, provider.Options.Value.MaxLayerCount)
             : scene.Children.Select(element => element.ZIndex.Value);
-        int[] rows = [.. available.Union(models.Keys)
-            .Where(row => row != _element?.ZIndex.Value).Order()];
+        int[] rows = [.. available.Union(models.Keys).Where(row => row != _element?.ZIndex.Value).Order()];
         var selected = _sources.Select(source => source.Id).ToHashSet();
         if (!Layers.Value.Select(choice => choice.Row).SequenceEqual(rows))
         {
@@ -105,7 +115,8 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
 
     private void SetSelected(int row, bool selected)
     {
-        if (_scene is not { } scene || !CanEditProperty.Value || row == _element?.ZIndex.Value) return;
+        if (_scene is not { } scene || !CanEditProperty.Value || row == _element?.ZIndex.Value)
+            return;
 
         TimelineLayer? layer = scene.Layers.FirstOrDefault(model => model.ZIndex.Value == row);
         if (selected)
@@ -115,12 +126,14 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
                 layer = new TimelineLayer { ZIndex = { Value = row } };
                 scene.Layers.Add(layer);
             }
-            if (_sources.Any(source => source.Id == layer.Id.Value)) return;
+            if (_sources.Any(source => source.Id == layer.Id.Value))
+                return;
             _sources.Add(new Reference<TimelineLayer>(layer));
         }
         else
         {
-            if (layer is null) return;
+            if (layer is null)
+                return;
             for (int i = _sources.Count - 1; i >= 0; i--)
             {
                 if (_sources[i].Id == layer.Id.Value)
@@ -149,13 +162,15 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
             get => _selected;
             set
             {
-                if (_selected != value) editor.SetSelected(Row, value);
+                if (_selected != value)
+                    editor.SetSelected(Row, value);
             }
         }
 
         internal void Update(string? name, bool selected)
         {
-            if (string.IsNullOrWhiteSpace(name)) name = null;
+            if (string.IsNullOrWhiteSpace(name))
+                name = null;
             if (_name != name)
             {
                 _name = name;

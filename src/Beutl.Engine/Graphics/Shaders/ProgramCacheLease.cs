@@ -12,7 +12,8 @@ internal sealed class ProgramCacheLease<TProgram> : IDisposable
         ProgramCache<TProgram> owner,
         ProgramCache<TProgram>.Entry? entry,
         TProgram program,
-        bool isCacheHit)
+        bool isCacheHit
+    )
     {
         _owner = owner;
         _entry = entry;
@@ -20,8 +21,7 @@ internal sealed class ProgramCacheLease<TProgram> : IDisposable
         IsCacheHit = isCacheHit;
     }
 
-    public TProgram Program
-        => _program ?? throw new ObjectDisposedException(nameof(ProgramCacheLease<TProgram>));
+    public TProgram Program => _program ?? throw new ObjectDisposedException(nameof(ProgramCacheLease<TProgram>));
 
     public bool IsCacheHit { get; }
 

@@ -23,7 +23,8 @@ public class DocumentWriteCheckTests
         Action<string>? recorder = DocumentWriteCheck.Report;
         DocumentWriteCheck.Report = message =>
         {
-            lock (reports) reports.Add(message);
+            lock (reports)
+                reports.Add(message);
         };
         try
         {
@@ -61,7 +62,8 @@ public class DocumentWriteCheckTests
         Action<string>? recorder = DocumentWriteCheck.Report;
         DocumentWriteCheck.Report = message =>
         {
-            lock (reports) reports.Add(message);
+            lock (reports)
+                reports.Add(message);
         };
         try
         {

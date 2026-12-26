@@ -57,17 +57,21 @@ public sealed class ModelNodeRenderTests
                 differing++;
         }
         TestContext.WriteLine($"Differing pixels: {differing}, max difference: {maxDifference}");
-        Assert.That(differing, Is.LessThanOrEqualTo(16),
-            $"Pixels beyond 1/255: {differing}; max difference {maxDifference}");
+        Assert.That(
+            differing,
+            Is.LessThanOrEqualTo(16),
+            $"Pixels beyond 1/255: {differing}; max difference {maxDifference}"
+        );
     }
 
-    private static PBRMaterial CreateMaterial() => new()
-    {
-        Albedo = { Value = Color.FromRgb(205, 165, 135) },
-        Roughness = { Value = 0.55f },
-        Metallic = { Value = 0f },
-        DoubleSided = { Value = false },
-    };
+    private static PBRMaterial CreateMaterial() =>
+        new()
+        {
+            Albedo = { Value = Color.FromRgb(205, 165, 135) },
+            Roughness = { Value = 0.55f },
+            Metallic = { Value = 0f },
+            DoubleSided = { Value = false },
+        };
 
     private static Model3D CreateImportedModel(ModelSource source, Material3D material)
     {
@@ -95,17 +99,15 @@ public sealed class ModelNodeRenderTests
         for (int i = 0; i < source.MeshCount; i++)
         {
             MeshData data = source.GetMeshData(i);
-            var mesh = new ModelMesh
-            {
-                Vertices = { Value = data.Vertices },
-                Indices = { Value = data.Indices },
-            };
-            model.Children.Add(new MeshObject3D
-            {
-                Name = { Value = data.Name ?? string.Empty },
-                Mesh = { Value = mesh },
-                Material = { Value = material },
-            });
+            var mesh = new ModelMesh { Vertices = { Value = data.Vertices }, Indices = { Value = data.Indices } };
+            model.Children.Add(
+                new MeshObject3D
+                {
+                    Name = { Value = data.Name ?? string.Empty },
+                    Mesh = { Value = mesh },
+                    Material = { Value = material },
+                }
+            );
         }
         return model;
     }
@@ -131,12 +133,14 @@ public sealed class ModelNodeRenderTests
             NearPlane = { Value = 0.1f },
             FarPlane = { Value = 100f },
         };
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.Normalize(new Vector3(-0.4f, 0.5f, 0.8f)) },
-            Color = { Value = Color.FromRgb(255, 250, 242) },
-            Intensity = { Value = 1f },
-        });
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(-0.4f, 0.5f, 0.8f)) },
+                Color = { Value = Color.FromRgb(255, 250, 242) },
+                Intensity = { Value = 1f },
+            }
+        );
         return scene;
     }
 
@@ -151,14 +155,17 @@ public sealed class ModelNodeRenderTests
             resource.Reconcile(scene, context, ref changed);
             node.Update(resource);
             var size = new PixelSize((int)resource.RenderWidth, (int)resource.RenderHeight);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, size.Width, size.Height),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, size.Width, size.Height),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization raster = renderer.Rasterize();
             Bitmap? bitmap = raster.Bitmap;
             Assert.That(bitmap, Is.Not.Null, "Rasterization produced no bitmap.");
@@ -195,13 +202,15 @@ public sealed class ModelNodeRenderTests
             byte[] bytes = positions.SelectMany(BitConverter.GetBytes).ToArray();
             int offset = buffer.Count;
             buffer.AddRange(bytes);
-            views.Add(new JsonObject
-            {
-                ["buffer"] = 0,
-                ["byteOffset"] = offset,
-                ["byteLength"] = bytes.Length,
-                ["target"] = 34962,
-            });
+            views.Add(
+                new JsonObject
+                {
+                    ["buffer"] = 0,
+                    ["byteOffset"] = offset,
+                    ["byteLength"] = bytes.Length,
+                    ["target"] = 34962,
+                }
+            );
             var min = new Vector3(float.PositiveInfinity);
             var max = new Vector3(float.NegativeInfinity);
             for (int i = 0; i < positions.Length; i += 3)
@@ -210,15 +219,17 @@ public sealed class ModelNodeRenderTests
                 min = Vector3.Min(min, p);
                 max = Vector3.Max(max, p);
             }
-            accessors.Add(new JsonObject
-            {
-                ["bufferView"] = views.Count - 1,
-                ["componentType"] = 5126,
-                ["count"] = positions.Length / 3,
-                ["type"] = "VEC3",
-                ["min"] = new JsonArray(min.X, min.Y, min.Z),
-                ["max"] = new JsonArray(max.X, max.Y, max.Z),
-            });
+            accessors.Add(
+                new JsonObject
+                {
+                    ["bufferView"] = views.Count - 1,
+                    ["componentType"] = 5126,
+                    ["count"] = positions.Length / 3,
+                    ["type"] = "VEC3",
+                    ["min"] = new JsonArray(min.X, min.Y, min.Z),
+                    ["max"] = new JsonArray(max.X, max.Y, max.Z),
+                }
+            );
             return accessors.Count - 1;
         }
         int outerAccessor = Add(outer);
@@ -252,40 +263,50 @@ public sealed class ModelNodeRenderTests
                     ["mesh"] = 2,
                     ["translation"] = new JsonArray(0, 1, 0),
                     ["scale"] = new JsonArray(-1, 1, 1),
-                }),
+                }
+            ),
             ["meshes"] = new JsonArray(
                 new JsonObject
                 {
                     ["name"] = "OuterMesh",
-                    ["primitives"] = new JsonArray(new JsonObject
-                    {
-                        ["attributes"] = new JsonObject { ["POSITION"] = outerAccessor },
-                        ["mode"] = 4,
-                    }),
+                    ["primitives"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["attributes"] = new JsonObject { ["POSITION"] = outerAccessor },
+                            ["mode"] = 4,
+                        }
+                    ),
                 },
                 new JsonObject
                 {
                     ["name"] = "ChildMesh",
-                    ["primitives"] = new JsonArray(new JsonObject
-                    {
-                        ["attributes"] = new JsonObject { ["POSITION"] = childAccessor },
-                        ["mode"] = 4,
-                    }),
+                    ["primitives"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["attributes"] = new JsonObject { ["POSITION"] = childAccessor },
+                            ["mode"] = 4,
+                        }
+                    ),
                 },
                 new JsonObject
                 {
                     ["name"] = "InnerMesh",
-                    ["primitives"] = new JsonArray(new JsonObject
-                    {
-                        ["attributes"] = new JsonObject { ["POSITION"] = innerAccessor },
-                        ["mode"] = 4,
-                    }),
-                }),
-            ["buffers"] = new JsonArray(new JsonObject
-            {
-                ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
-                ["byteLength"] = buffer.Count,
-            }),
+                    ["primitives"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["attributes"] = new JsonObject { ["POSITION"] = innerAccessor },
+                            ["mode"] = 4,
+                        }
+                    ),
+                }
+            ),
+            ["buffers"] = new JsonArray(
+                new JsonObject
+                {
+                    ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer.ToArray()),
+                    ["byteLength"] = buffer.Count,
+                }
+            ),
             ["bufferViews"] = views,
             ["accessors"] = accessors,
         };

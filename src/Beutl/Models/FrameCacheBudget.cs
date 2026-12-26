@@ -43,11 +43,11 @@ public sealed class FrameCacheBudget : IDisposable
     }
 
     public FrameCacheBudget(EditorConfig editorConfig)
-        : this((editorConfig ?? throw new ArgumentNullException(nameof(editorConfig)))
-            .FrameCacheMaxSize.GetObservable()
-            .Select(value => (long)(value * 1024 * 1024)))
-    {
-    }
+        : this(
+            (editorConfig ?? throw new ArgumentNullException(nameof(editorConfig)))
+                .FrameCacheMaxSize.GetObservable()
+                .Select(value => (long)(value * 1024 * 1024))
+        ) { }
 
     public long MaxSize
     {
@@ -241,7 +241,11 @@ public sealed class FrameCacheBudget : IDisposable
                 if (!registration.OnScreen)
                     continue;
 
-                if (!registration.Manager.TryGetOldestEvictionCandidate(out FrameCacheManager.EvictionCandidate candidate))
+                if (
+                    !registration.Manager.TryGetOldestEvictionCandidate(
+                        out FrameCacheManager.EvictionCandidate candidate
+                    )
+                )
                     continue;
 
                 if (selectedManager is null || candidate.AccessSequence < selected.AccessSequence)
@@ -290,8 +294,7 @@ public sealed class FrameCacheBudget : IDisposable
     }
 
     // Off-screen editors go before on-screen ones: their unlocked frames are all dropped first.
-    private long EvictOffScreenUnderLock(
-        long total, List<FrameCacheManager> changed, ref bool removedAny)
+    private long EvictOffScreenUnderLock(long total, List<FrameCacheManager> changed, ref bool removedAny)
     {
         var candidates = new List<FrameCacheManager.EvictionCandidate>();
         foreach (Registration registration in _registrations)

@@ -9,15 +9,15 @@ public sealed partial class SceneCheckAnalyzer
 
     private static (List<MediaTime> Times, double IntervalSeconds) CreateOpeningSamplePlan(
         Scene scene,
-        double openingLengthSeconds)
+        double openingLengthSeconds
+    )
     {
         MediaTime openingEnd = MediaTime.FromSeconds(Math.Max(0, openingLengthSeconds));
         Rational rate = scene.GetFrameRate();
         MediaTime frameLength = MediaTime.FromFrames(1, rate);
         double frameSeconds = frameLength.ToSeconds();
-        double intervalSeconds = frameSeconds > OpeningSampleIntervalSeconds
-            ? frameSeconds
-            : OpeningSampleIntervalSeconds;
+        double intervalSeconds =
+            frameSeconds > OpeningSampleIntervalSeconds ? frameSeconds : OpeningSampleIntervalSeconds;
         var times = new List<MediaTime>();
         if (openingEnd <= MediaTime.Zero)
         {
@@ -59,25 +59,22 @@ public sealed partial class SceneCheckAnalyzer
         return (times, intervalSeconds);
     }
 
-    private static (IReadOnlyList<SceneCheckFinding> Findings, SceneCheckOpeningMotion Summary)
-        BuildOpeningMotion(
-            IReadOnlyList<MediaTime> openingTimes,
-            IReadOnlyList<double> changedRatios,
-            double openingLengthSeconds,
-            double sampleIntervalSeconds,
-            SceneCheckOptions options)
+    private static (IReadOnlyList<SceneCheckFinding> Findings, SceneCheckOpeningMotion Summary) BuildOpeningMotion(
+        IReadOnlyList<MediaTime> openingTimes,
+        IReadOnlyList<double> changedRatios,
+        double openingLengthSeconds,
+        double sampleIntervalSeconds,
+        SceneCheckOptions options
+    )
     {
         var findings = new List<SceneCheckFinding>();
         var openingRange = new SceneCheckTimeRange(0, Round(openingLengthSeconds));
         if (changedRatios.Count == 0 || openingTimes.Count < 2)
         {
-            return (findings, new SceneCheckOpeningMotion(
-                openingRange,
-                Round(sampleIntervalSeconds),
-                openingTimes.Count,
-                0,
-                0,
-                0));
+            return (
+                findings,
+                new SceneCheckOpeningMotion(openingRange, Round(sampleIntervalSeconds), openingTimes.Count, 0, 0, 0)
+            );
         }
 
         double average = changedRatios.Average();
@@ -95,23 +92,27 @@ public sealed partial class SceneCheckAnalyzer
         double peakAtSeconds = openingTimes[peakPairIndex + 1].ToSeconds();
         double roundedAverage = Math.Round(average, 4, MidpointRounding.AwayFromZero);
         double roundedPeak = Math.Round(peak, 4, MidpointRounding.AwayFromZero);
-        double threshold = double.IsFinite(options.OpeningChangedPixelRatioThreshold)
-                          && options.OpeningChangedPixelRatioThreshold is >= 0 and <= 1
-            ? options.OpeningChangedPixelRatioThreshold
-            : 0.01;
+        double threshold =
+            double.IsFinite(options.OpeningChangedPixelRatioThreshold)
+            && options.OpeningChangedPixelRatioThreshold is >= 0 and <= 1
+                ? options.OpeningChangedPixelRatioThreshold
+                : 0.01;
         int pixelThreshold = Math.Clamp(options.PixelDeltaThreshold, 1, 3 * byte.MaxValue);
 
         if (peak <= threshold)
         {
-            findings.Add(new SceneCheckFinding(
-                SceneCheckCodes.OpeningLowMotion,
-                null,
-                null,
-                null,
-                null,
-                openingRange,
-                $"average changed pixel ratio {FormatRatio(roundedAverage)}, peak {FormatRatio(roundedPeak)}",
-                $"peak changed pixel ratio at or below {FormatRatio(threshold)} with samples every {N(sampleIntervalSeconds)} s and pixel delta threshold {pixelThreshold}"));
+            findings.Add(
+                new SceneCheckFinding(
+                    SceneCheckCodes.OpeningLowMotion,
+                    null,
+                    null,
+                    null,
+                    null,
+                    openingRange,
+                    $"average changed pixel ratio {FormatRatio(roundedAverage)}, peak {FormatRatio(roundedPeak)}",
+                    $"peak changed pixel ratio at or below {FormatRatio(threshold)} with samples every {N(sampleIntervalSeconds)} s and pixel delta threshold {pixelThreshold}"
+                )
+            );
         }
 
         var summary = new SceneCheckOpeningMotion(
@@ -120,7 +121,8 @@ public sealed partial class SceneCheckAnalyzer
             openingTimes.Count,
             roundedAverage,
             roundedPeak,
-            Round(peakAtSeconds));
+            Round(peakAtSeconds)
+        );
         return (findings, summary);
     }
 }

@@ -2,9 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-
 using Beutl.PackageTools.UI.ViewModels;
-
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Navigation;
 
@@ -45,7 +43,8 @@ public partial class ResultPage : PackageToolPage
     private void ShowDetailsClick(object? sender, RoutedEventArgs e)
     {
         FAFrame? frame = this.FindAncestorOfType<FAFrame>();
-        if (frame == null) return;
+        if (frame == null)
+            return;
 
         if (sender is StyledElement { DataContext: ActionViewModel or CleanViewModel } element)
         {

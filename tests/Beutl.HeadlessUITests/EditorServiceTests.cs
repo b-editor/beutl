@@ -27,7 +27,12 @@ public sealed class EditorServiceTests
     [TestCase(false)]
     public async Task Project_save_uses_current_contexts_with_save_support(bool saveSucceeds)
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var project = new Project { Uri = new Uri("file:///project.bep") };
         var original = new SavableEditorContext(true);
         var replacement = new SavableEditorContext(saveSucceeds);
@@ -50,17 +55,25 @@ public sealed class EditorServiceTests
             Assert.That(replacement.SaveCalls, Is.EqualTo(1));
             Assert.That(replacement.WasEnabledDuringSave, Is.False);
             Assert.That(replacement.IsEnabled.Value, Is.True);
-            Assert.That(following.SaveCalls, Is.EqualTo(saveSucceeds ? 1 : 0),
-                "An unsupported save is skipped, but a failed save aborts the operation.");
+            Assert.That(
+                following.SaveCalls,
+                Is.EqualTo(saveSucceeds ? 1 : 0),
+                "An unsupported save is skipped, but a failed save aborts the operation."
+            );
         });
     }
 
     [Test]
     public async Task Project_file_writes_and_worktree_mutations_are_mutually_exclusive()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
-        using (IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
-                   CancellationToken.None))
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
+        using (
+            IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(CancellationToken.None)
+        )
         {
             Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
         }
@@ -68,7 +81,8 @@ public sealed class EditorServiceTests
         using (IDisposable worktreeMutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
         {
             ValueTask<IProjectFileWriteLease> pendingWrite = editorService.BeginProjectFileWriteAsync(
-                CancellationToken.None);
+                CancellationToken.None
+            );
             Assert.That(pendingWrite.IsCompleted, Is.False);
             worktreeMutation.Dispose();
             using IProjectFileWriteLease fileWrite = await pendingWrite;
@@ -78,16 +92,25 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Editor_file_opens_and_worktree_mutations_are_mutually_exclusive()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         using (IDisposable open = editorService.TryBeginEditorFileOpen()!)
         using (IDisposable second = editorService.TryBeginEditorFileOpen()!)
         using (IDisposable output = editorService.ActiveWorkspace.Value.TryBeginOutputOperation()!)
-        using (IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
-                   CancellationToken.None))
+        using (
+            IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(CancellationToken.None)
+        )
         {
             Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
             open.Dispose();
-            Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null, "Every open must end first.");
+            Assert.That(
+                editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(),
+                Is.Null,
+                "Every open must end first."
+            );
         }
 
         using (IDisposable worktreeMutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
@@ -102,11 +125,13 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Project_file_write_leases_are_serialized()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
-        IProjectFileWriteLease first = await editorService.BeginProjectFileWriteAsync(
-            CancellationToken.None);
-        ValueTask<IProjectFileWriteLease> second = editorService.BeginProjectFileWriteAsync(
-            CancellationToken.None);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
+        IProjectFileWriteLease first = await editorService.BeginProjectFileWriteAsync(CancellationToken.None);
+        ValueTask<IProjectFileWriteLease> second = editorService.BeginProjectFileWriteAsync(CancellationToken.None);
 
         Assert.That(second.IsCompleted, Is.False);
 
@@ -117,15 +142,15 @@ public sealed class EditorServiceTests
     [Test]
     public async Task A_completed_project_file_write_can_be_handed_to_a_worktree_mutation()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
-        IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
-            CancellationToken.None);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
+        IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(CancellationToken.None);
 
         IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(fileWrite);
-        Assert.That(
-            mutation,
-            Is.Not.Null,
-            "The write lease must be foldable into the mutation that follows it.");
+        Assert.That(mutation, Is.Not.Null, "The write lease must be foldable into the mutation that follows it.");
 
         // The handoff already consumed the write, so the caller's own dispose must not release the
         // workspace a second time.
@@ -134,45 +159,56 @@ public sealed class EditorServiceTests
 
         mutation!.Dispose();
         using IProjectFileWriteLease afterMutation = await editorService.BeginProjectFileWriteAsync(
-            CancellationToken.None);
+            CancellationToken.None
+        );
         Assert.That(afterMutation, Is.Not.Null);
     }
 
     [Test]
     public async Task Handing_over_a_project_file_write_releases_it_even_when_the_mutation_cannot_start()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         using IDisposable output = editorService.ActiveWorkspace.Value.BeginObservedOutputOperation();
-        IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
-            CancellationToken.None);
+        IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(CancellationToken.None);
 
         Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(fileWrite), Is.Null);
 
         fileWrite.Dispose();
-        using IProjectFileWriteLease next = await editorService.BeginProjectFileWriteAsync(
-            CancellationToken.None);
+        using IProjectFileWriteLease next = await editorService.BeginProjectFileWriteAsync(CancellationToken.None);
         Assert.That(next, Is.Not.Null);
     }
 
     [Test]
     public void TryBeginWorktreeMutation_rejects_a_lease_it_did_not_issue()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
-        Assert.Throws<ArgumentException>(
-            () => editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(new ForeignLease()));
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
+        Assert.Throws<ArgumentException>(() =>
+            editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(new ForeignLease())
+        );
     }
 
     [Test]
     public async Task TryBeginProjectFileWrite_refuses_a_reserved_workspace()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         using (IDisposable mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
         {
             Assert.That(editorService.ActiveWorkspace.Value.TryBeginProjectFileWrite(), Is.Null);
         }
 
-        using (IProjectFileWriteLease held = await editorService.BeginProjectFileWriteAsync(
-                   CancellationToken.None))
+        using (IProjectFileWriteLease held = await editorService.BeginProjectFileWriteAsync(CancellationToken.None))
         {
             Assert.That(editorService.ActiveWorkspace.Value.TryBeginProjectFileWrite(), Is.Null);
         }
@@ -184,11 +220,13 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Clipboard_paste_reserves_the_workspace_through_the_model_update()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
-        var pasteStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePaste = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
+        var pasteStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePaste = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var inner = new BlockingClipboardService(pasteStarted, releasePaste.Task);
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner);
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
@@ -199,9 +237,7 @@ public sealed class EditorServiceTests
         Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
 
         releasePaste.TrySetResult();
-        Assert.That(
-            (await paste.WaitAsync(TimeSpan.FromSeconds(5))).Pasted,
-            Is.True);
+        Assert.That((await paste.WaitAsync(TimeSpan.FromSeconds(5))).Pasted, Is.True);
         using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(mutation, Is.Not.Null);
     }
@@ -213,13 +249,25 @@ public sealed class EditorServiceTests
     [TestCase(true, true, false)]
     [TestCase(false, true, true)]
     [TestCase(true, true, true)]
-    public async Task Clipboard_edits_wait_for_file_writes_and_stop_when_the_editor_closes(bool cut, bool close, bool releaseBeforeClose)
+    public async Task Clipboard_edits_wait_for_file_writes_and_stop_when_the_editor_closes(
+        bool cut,
+        bool close,
+        bool releaseBeforeClose
+    )
     {
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var inner = new BlockingClipboardService(new TaskCompletionSource(), Task.CompletedTask);
         using var lifetime = new CancellationTokenSource();
-        var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner, lifetime.Token);
+        var clipboard = new ProjectFileWriteClipboardService(
+            editorService.ActiveWorkspace.Value,
+            inner,
+            lifetime.Token
+        );
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
         Task edit;
         using (await editorService.BeginProjectFileWriteAsync(CancellationToken.None))
@@ -234,10 +282,12 @@ public sealed class EditorServiceTests
                 await edit.WaitAsync(TimeSpan.FromSeconds(5));
             }
         }
-        if (close && releaseBeforeClose) lifetime.Cancel();
+        if (close && releaseBeforeClose)
+            lifetime.Cancel();
         await edit.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.That(inner.CutCalls + inner.PasteCalls, Is.EqualTo(close ? 0 : 1));
-        if (!cut && !close) Assert.That(inner.PastedAt, Is.EqualTo((MediaTime.FromSeconds(3), 2)));
+        if (!cut && !close)
+            Assert.That(inner.PastedAt, Is.EqualTo((MediaTime.FromSeconds(3), 2)));
         Assert.That(notifications.All, Is.Empty);
         using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(mutation, Is.Not.Null);
@@ -249,7 +299,11 @@ public sealed class EditorServiceTests
     public async Task Clipboard_waiting_for_save_can_be_cancelled(bool cut)
     {
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var inner = new BlockingClipboardService(new TaskCompletionSource(), Task.CompletedTask);
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner);
         var scene = new Scene();
@@ -261,7 +315,12 @@ public sealed class EditorServiceTests
             Assert.That(edit.IsCompleted, Is.False);
             Assert.That(notice.CancellationToken.IsCancellationRequested, Is.False);
             var bar = new NotificationServiceHandler().BuildInfoBar(notice, new TaskCompletionSource(), () => { });
-            var window = new Window { Content = bar, Width = 380, Height = 220 };
+            var window = new Window
+            {
+                Content = bar,
+                Width = 380,
+                Height = 220,
+            };
             try
             {
                 window.Show();
@@ -272,7 +331,10 @@ public sealed class EditorServiceTests
                 Assert.That(notice.CancellationToken.IsCancellationRequested, Is.True);
                 Assert.That(inner.CutCalls + inner.PasteCalls, Is.Zero);
             }
-            finally { window.Close(); }
+            finally
+            {
+                window.Close();
+            }
         }
         // Cancelling a queued operation releases its wait without disabling subsequent editing.
         await clipboard.PasteAsync(scene, MediaTime.FromSeconds(3), 2);
@@ -283,10 +345,15 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Clipboard_paste_is_rejected_while_the_worktree_is_mutating()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var inner = new BlockingClipboardService(
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
-            Task.CompletedTask);
+            Task.CompletedTask
+        );
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner);
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
 
@@ -303,11 +370,13 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Clipboard_cut_reserves_the_workspace_through_the_model_update()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
-        var cutStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseCut = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
+        var cutStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCut = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var inner = new BlockingClipboardService(cutStarted, releaseCut.Task);
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner);
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
@@ -326,10 +395,15 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Clipboard_cut_is_rejected_while_the_worktree_is_mutating()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var inner = new BlockingClipboardService(
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
-            Task.CompletedTask);
+            Task.CompletedTask
+        );
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner);
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
 
@@ -346,11 +420,16 @@ public sealed class EditorServiceTests
     [AvaloniaTest]
     public async Task SaveProjectFilesAsync_requires_a_project_uri()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var project = new Project();
 
         InvalidOperationException? exception = await Assert.CatchAsync<InvalidOperationException>(async () =>
-            await editorService.SaveProjectFilesAsync(project, CancellationToken.None));
+            await editorService.SaveProjectFilesAsync(project, CancellationToken.None)
+        );
 
         Assert.That(exception, Is.Not.Null);
     }
@@ -361,41 +440,53 @@ public sealed class EditorServiceTests
         int serializationThread = 0;
         var editorService = new EditorService(
             new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
-            (_, _) => serializationThread = Environment.CurrentManagedThreadId, TestShell.CreateEditorServices(), TestShell.Sessions);
+            (_, _) => serializationThread = Environment.CurrentManagedThreadId,
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var project = new Project { Uri = new Uri("file:///project.bep") };
         int callingThread = Environment.CurrentManagedThreadId;
 
-        Assert.That(
-            await editorService.SaveProjectFilesAsync(project, CancellationToken.None),
-            Is.True);
+        Assert.That(await editorService.SaveProjectFilesAsync(project, CancellationToken.None), Is.True);
         Assert.That(serializationThread, Is.Not.EqualTo(callingThread));
     }
 
     [AvaloniaTest]
     public async Task SaveProjectFilesAsync_skips_a_tab_whose_context_is_already_torn_down()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var project = new Project { Uri = new Uri("file:///project.bep") };
         var tabItem = new EditorTabItem(new StubEditorContext());
         editorService.TabItems.Add(tabItem);
         await tabItem.DisposeAsync();
 
-        Assert.That(
-            await editorService.SaveProjectFilesAsync(project, CancellationToken.None),
-            Is.True);
+        Assert.That(await editorService.SaveProjectFilesAsync(project, CancellationToken.None), Is.True);
     }
 
     [AvaloniaTest]
     public async Task A_scene_that_is_removed_from_the_project_closes_and_another_one_shows([Values] bool shown)
     {
-        (Project project, Scene first, Scene second, EditorTabItem tab) = await OpenTwoScenesAsync($"RemovedScene{shown}");
+        (Project project, Scene first, Scene second, EditorTabItem tab) = await OpenTwoScenesAsync(
+            $"RemovedScene{shown}"
+        );
         if (!shown)
             TestShell.Editor.ActivateTabItem(first);
         HeadlessTestHelpers.Settle();
 
         Assert.That(
-            await TestShell.Editor.RemoveSceneFromProjectAsync(TestShell.Project, project, second, CancellationToken.None),
-            Is.EqualTo(SceneRemovalResult.Removed));
+            await TestShell.Editor.RemoveSceneFromProjectAsync(
+                TestShell.Project,
+                project,
+                second,
+                CancellationToken.None
+            ),
+            Is.EqualTo(SceneRemovalResult.Removed)
+        );
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.Context.Value is null, message: "The tab stayed open.");
 
         EditorTabItem left = TestShell.Editor.TabItems.Single();
@@ -414,14 +505,24 @@ public sealed class EditorServiceTests
         editor.HistoryManager.ExecuteInTransaction(() => second.Duration.Value = MediaTime.FromSeconds(7), "Edit");
         Assert.That(await editor.SaveAsync(), Is.True);
 
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == project.Uri!.LocalPath)
-                       throw new IOException("The project cannot be written.");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == project.Uri!.LocalPath)
+                        throw new IOException("The project cannot be written.");
+                }
+            )
+        )
         {
-            await Assert.CatchAsync<IOException>(async () => await TestShell.Editor.RemoveSceneFromProjectAsync(
-                TestShell.Project, project, second, CancellationToken.None));
+            await Assert.CatchAsync<IOException>(async () =>
+                await TestShell.Editor.RemoveSceneFromProjectAsync(
+                    TestShell.Project,
+                    project,
+                    second,
+                    CancellationToken.None
+                )
+            );
         }
 
         // The tab would close once the write has ended.
@@ -439,11 +540,15 @@ public sealed class EditorServiceTests
     }
 
     // A project with two scenes, of which the second one is on screen in the tab returned.
-    private static async Task<(Project Project, Scene First, Scene Second, EditorTabItem Tab)> OpenTwoScenesAsync(string name)
+    private static async Task<(Project Project, Scene First, Scene Second, EditorTabItem Tab)> OpenTwoScenesAsync(
+        string name
+    )
     {
         (Project project, Scene first, _) = await TestShell.OpenNewSceneAsync(name);
-        Scene second = ProjectOperations.AddScene(project,
-            new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second"));
+        Scene second = ProjectOperations.AddScene(
+            project,
+            new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second")
+        );
         ProjectOperations.Save(project);
         TestShell.Editor.ActivateTabItem(second);
         HeadlessTestHelpers.Settle();
@@ -453,7 +558,12 @@ public sealed class EditorServiceTests
     [Test]
     public void SuspendEditors_keeps_editors_disabled_until_the_outermost_handle_is_disposed()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
 
@@ -477,7 +587,12 @@ public sealed class EditorServiceTests
     [AvaloniaTest]
     public async Task SuspendEditors_restores_an_editor_whose_tab_was_put_aside_during_the_suspension()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var context = new StubEditorContext();
         var tab = new EditorTabItem(context);
         editorService.TabItems.Add(tab);
@@ -499,7 +614,12 @@ public sealed class EditorServiceTests
     [Test]
     public void SuspendEditors_supports_out_of_order_disposal()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
 
@@ -516,7 +636,12 @@ public sealed class EditorServiceTests
     [Test]
     public void SuspendEditors_releases_every_context_when_one_restore_observer_fails()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var first = new StubEditorContext();
         var second = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(first));
@@ -542,8 +667,7 @@ public sealed class EditorServiceTests
     [AvaloniaTest]
     public async Task Output_and_save_suspensions_restore_the_editor_only_after_both_finish()
     {
-        var serializationStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var serializationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var allowSerialization = new ManualResetEventSlim();
         var editorService = new EditorService(
             new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
@@ -551,7 +675,10 @@ public sealed class EditorServiceTests
             {
                 serializationStarted.TrySetResult();
                 allowSerialization.Wait();
-            }, TestShell.CreateEditorServices(), TestShell.Sessions);
+            },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var project = new Project { Uri = new Uri("file:///project.bep") };
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
@@ -569,10 +696,7 @@ public sealed class EditorServiceTests
             outputContext.Finish();
             await execution!.WaitAsync(TimeSpan.FromSeconds(5));
 
-            Assert.That(
-                context.IsEnabled.Value,
-                Is.False,
-                "The save still owns the shared editor suspension.");
+            Assert.That(context.IsEnabled.Value, Is.False, "The save still owns the shared editor suspension.");
 
             allowSerialization.Set();
             Assert.That(await save.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
@@ -590,7 +714,12 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Output_dispose_defers_workspace_release_until_execution_finishes()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
@@ -623,7 +752,12 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Running_outputs_list_a_profile_only_while_it_runs()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
@@ -642,7 +776,12 @@ public sealed class EditorServiceTests
     [Test]
     public void Output_started_during_a_worktree_mutation_is_rejected_without_leaking_a_lease()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            (_, _) => { },
+            TestShell.CreateEditorServices(),
+            TestShell.Sessions
+        );
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
@@ -664,14 +803,11 @@ public sealed class EditorServiceTests
 
     private sealed class ForeignLease : IProjectFileWriteLease
     {
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
-    private sealed class BlockingClipboardService(
-        TaskCompletionSource pasteStarted,
-        Task releasePaste) : IElementClipboardService
+    private sealed class BlockingClipboardService(TaskCompletionSource pasteStarted, Task releasePaste)
+        : IElementClipboardService
     {
         public int CutCalls { get; private set; }
 
@@ -684,10 +820,7 @@ public sealed class EditorServiceTests
             return Task.FromResult(true);
         }
 
-        public async Task<bool> CutAsync(
-            Scene scene,
-            IReadOnlyList<Element> elements,
-            bool ripple = false)
+        public async Task<bool> CutAsync(Scene scene, IReadOnlyList<Element> elements, bool ripple = false)
         {
             CutCalls++;
             pasteStarted.TrySetResult();
@@ -695,10 +828,7 @@ public sealed class EditorServiceTests
             return true;
         }
 
-        public async Task<ElementPasteOutcome> PasteAsync(
-            Scene scene,
-            MediaTime clickedFrame,
-            int clickedLayer)
+        public async Task<ElementPasteOutcome> PasteAsync(Scene scene, MediaTime clickedFrame, int clickedLayer)
         {
             PasteCalls++;
             PastedAt = (clickedFrame, clickedLayer);
@@ -718,21 +848,22 @@ public sealed class EditorServiceTests
 
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
         public T? FindToolTab<T>(Func<T, bool> condition)
-            where T : IToolContext
-            => default;
+            where T : IToolContext => default;
 
         public T? FindToolTab<T>()
-            where T : IToolContext
-            => default;
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
     }
 
     private sealed class SavableEditorContext(bool saveSucceeds) : StubEditorContext, ISavableEditorContext
@@ -751,13 +882,11 @@ public sealed class EditorServiceTests
 
     private sealed class StubOutputContext(CoreObject obj) : IOutputContext
     {
-        private readonly TaskCompletionSource _finish = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public int DisposeCalls { get; private set; }
 
-        public TaskCompletionSource Started { get; } = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public OutputExtension Extension => throw new NotSupportedException();
 
@@ -778,12 +907,8 @@ public sealed class EditorServiceTests
             DisposeCalls++;
         }
 
-        public void WriteToJson(System.Text.Json.Nodes.JsonObject json)
-        {
-        }
+        public void WriteToJson(System.Text.Json.Nodes.JsonObject json) { }
 
-        public void ReadFromJson(System.Text.Json.Nodes.JsonObject json)
-        {
-        }
+        public void ReadFromJson(System.Text.Json.Nodes.JsonObject json) { }
     }
 }

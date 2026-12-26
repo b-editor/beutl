@@ -67,11 +67,21 @@ public sealed class DialogsOfSeveralWindowsTests
     public async Task The_update_dialog_opens_again_after_the_window_that_showed_it_has_closed()
     {
         var update = new UpdateDialogViewModel(
-            new AppUpdateResponse { LatestVersion = "2.0.0", Url = null, DownloadUrl = null, IsLatest = false, MustLatest = false },
-            new UpdateConfig(), isFlatpak: false,
-            loadMetadata: static () => Task.FromResult<Beutl.Api.AssetMetadataJson?>(null));
+            new AppUpdateResponse
+            {
+                LatestVersion = "2.0.0",
+                Url = null,
+                DownloadUrl = null,
+                IsLatest = false,
+                MustLatest = false,
+            },
+            new UpdateConfig(),
+            isFlatpak: false,
+            loadMetadata: static () => Task.FromResult<Beutl.Api.AssetMetadataJson?>(null)
+        );
         var controller = new AppUpdateController(_ => update, TestShell.Notifications);
-        Window first = new(), second = new();
+        Window first = new(),
+            second = new();
         TopLevel? before = AppHelper.OverrideTopLevel;
         try
         {
@@ -115,12 +125,15 @@ public sealed class DialogsOfSeveralWindowsTests
                 Url = null,
                 DownloadUrl = null,
                 IsLatest = false,
-                MustLatest = false
+                MustLatest = false,
             },
-            new UpdateConfig(), isFlatpak: false,
-            loadMetadata: static () => Task.FromResult<Beutl.Api.AssetMetadataJson?>(null));
+            new UpdateConfig(),
+            isFlatpak: false,
+            loadMetadata: static () => Task.FromResult<Beutl.Api.AssetMetadataJson?>(null)
+        );
         var controller = new AppUpdateController(_ => update, TestShell.Notifications);
-        Window first = new(), second = new();
+        Window first = new(),
+            second = new();
         TopLevel? before = AppHelper.OverrideTopLevel;
         try
         {
@@ -160,7 +173,9 @@ public sealed class DialogsOfSeveralWindowsTests
     [AvaloniaTest]
     public async Task A_notification_stays_in_the_window_that_shows_it()
     {
-        MainView first = new(), second = new(), current = first;
+        MainView first = new(),
+            second = new(),
+            current = first;
         Window[] windows = [new() { Content = first }, new() { Content = second }];
         var handler = new NotificationServiceHandler(() => current);
         try
@@ -168,11 +183,15 @@ public sealed class DialogsOfSeveralWindowsTests
             foreach (Window window in windows)
                 window.Show();
             using var ended = new CancellationTokenSource();
-            Task expiring = handler.ShowCoreAsync(new Notification("Title", "Message", Expiration: TimeSpan.FromMilliseconds(200)));
-            Task lasting = handler.ShowCoreAsync(new Notification("Title", "Message", Expiration: Timeout.InfiniteTimeSpan)
-            {
-                CancellationToken = ended.Token,
-            });
+            Task expiring = handler.ShowCoreAsync(
+                new Notification("Title", "Message", Expiration: TimeSpan.FromMilliseconds(200))
+            );
+            Task lasting = handler.ShowCoreAsync(
+                new Notification("Title", "Message", Expiration: Timeout.InfiniteTimeSpan)
+                {
+                    CancellationToken = ended.Token,
+                }
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => first.NotificationPanel.Children.Count == 2, s_timeout);
 
             current = second;
@@ -182,7 +201,10 @@ public sealed class DialogsOfSeveralWindowsTests
             {
                 Assert.That(first.NotificationPanel.Children, Has.Count.EqualTo(1));
                 Assert.That(first.HiddenNotificationPanel.Children, Has.Count.EqualTo(1));
-                Assert.That(second.NotificationPanel.Children.Concat(second.HiddenNotificationPanel.Children), Is.Empty);
+                Assert.That(
+                    second.NotificationPanel.Children.Concat(second.HiddenNotificationPanel.Children),
+                    Is.Empty
+                );
                 Assert.That(lasting.IsCompleted, Is.False);
             });
 

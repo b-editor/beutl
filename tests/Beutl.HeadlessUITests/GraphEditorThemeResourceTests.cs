@@ -25,7 +25,12 @@ public class GraphEditorThemeResourceTests
         var resources = (IResourceProvider)AvaloniaXamlLoader.Load(resourceUri, null)!;
         IList<IResourceProvider> merged = Application.Current!.Resources.MergedDictionaries;
         var probe = new Border();
-        var window = new Window { Content = probe, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = probe,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             merged.Add(resources);
@@ -34,20 +39,34 @@ public class GraphEditorThemeResourceTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(ResolveFill(probe, "GraphEditorBackgroundBrush"),
-                    Is.EqualTo(ResolveFill(probe, "DockSurfacePanelBrush")));
-                Assert.That(ResolveFill(probe, "GraphEditorGridLineBrush"),
-                    Is.EqualTo(ResolveFill(probe, "TextFillColorTertiaryBrush")));
-                Assert.That(ResolveFill(probe, "GraphEditorScaleTextBrush"),
-                    Is.EqualTo(ResolveFill(probe, "TextControlForeground")));
-                Assert.That(ResolveFill(probe, "GraphEditorControlPointFillBrush"),
-                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush")));
-                Assert.That(ResolveFill(probe, "GraphEditorControlPointStrokeBrush"),
-                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush")));
-                Assert.That(ResolveFill(probe, "GraphEditorHandleLineBrush"),
-                    Is.EqualTo(ResolveFill(probe, "TextControlForeground")));
-                Assert.That(ResolveFill(probe, "GraphEditorKeyFrameBrush"),
-                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush")));
+                Assert.That(
+                    ResolveFill(probe, "GraphEditorBackgroundBrush"),
+                    Is.EqualTo(ResolveFill(probe, "DockSurfacePanelBrush"))
+                );
+                Assert.That(
+                    ResolveFill(probe, "GraphEditorGridLineBrush"),
+                    Is.EqualTo(ResolveFill(probe, "TextFillColorTertiaryBrush"))
+                );
+                Assert.That(
+                    ResolveFill(probe, "GraphEditorScaleTextBrush"),
+                    Is.EqualTo(ResolveFill(probe, "TextControlForeground"))
+                );
+                Assert.That(
+                    ResolveFill(probe, "GraphEditorControlPointFillBrush"),
+                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush"))
+                );
+                Assert.That(
+                    ResolveFill(probe, "GraphEditorControlPointStrokeBrush"),
+                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush"))
+                );
+                Assert.That(
+                    ResolveFill(probe, "GraphEditorHandleLineBrush"),
+                    Is.EqualTo(ResolveFill(probe, "TextControlForeground"))
+                );
+                Assert.That(
+                    ResolveFill(probe, "GraphEditorKeyFrameBrush"),
+                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush"))
+                );
             });
         }
         finally
@@ -62,14 +81,16 @@ public class GraphEditorThemeResourceTests
     public void ThemeExtension_CanOverrideGraphEditorColors()
     {
         var overrideBrush = new SolidColorBrush(Colors.Magenta);
-        var resources = new ResourceDictionary
-        {
-            ["GraphEditorBackgroundBrush"] = overrideBrush
-        };
+        var resources = new ResourceDictionary { ["GraphEditorBackgroundBrush"] = overrideBrush };
         IList<IResourceProvider> merged = Application.Current!.Resources.MergedDictionaries;
         using ThemeVariantScope theme = ThemeVariantScope.Use(ThemeVariant.Light);
         var view = new GraphEditorView();
-        var window = new Window { Content = view, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -86,8 +107,11 @@ public class GraphEditorThemeResourceTests
             merged.Remove(resources);
             HeadlessTestHelpers.Render(1);
 
-            Assert.That(grid.Background, Is.Not.SameAs(overrideBrush),
-                "removing the extension resources should restore the base theme");
+            Assert.That(
+                grid.Background,
+                Is.Not.SameAs(overrideBrush),
+                "removing the extension resources should restore the base theme"
+            );
         }
         finally
         {
@@ -99,11 +123,12 @@ public class GraphEditorThemeResourceTests
 
     private static (Color Color, double Opacity) ResolveFill(Control context, string key)
     {
-        if (!context.TryFindResource(key, ThemeVariant.Dark, out object? value)
-            || value is not ISolidColorBrush brush)
+        if (!context.TryFindResource(key, ThemeVariant.Dark, out object? value) || value is not ISolidColorBrush brush)
         {
-            Assert.Fail($"'{key}' should resolve to a solid color brush under Dark "
-                + $"(got {value?.GetType().Name ?? "nothing"})");
+            Assert.Fail(
+                $"'{key}' should resolve to a solid color brush under Dark "
+                    + $"(got {value?.GetType().Name ?? "nothing"})"
+            );
             return default;
         }
 

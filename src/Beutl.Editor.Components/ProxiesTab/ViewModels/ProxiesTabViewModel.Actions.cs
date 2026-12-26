@@ -31,7 +31,12 @@ public sealed partial class ProxiesTabViewModel
         if (!EnsureQueueAvailable())
             return;
 
-        await _queue.EnqueueAsync(clip.Source, clip.Preset.Value, ForegroundGenerationPriority, deinterlace: clip.Deinterlace);
+        await _queue.EnqueueAsync(
+            clip.Source,
+            clip.Preset.Value,
+            ForegroundGenerationPriority,
+            deinterlace: clip.Deinterlace
+        );
         RefreshJobs();
     }
 
@@ -66,9 +71,10 @@ public sealed partial class ProxiesTabViewModel
         if (failed <= 0)
             return;
 
-        string message = failed == 1
-            ? Strings.ProxyDeleteFailedSingular
-            : string.Format(CultureInfo.CurrentCulture, Strings.ProxyDeleteFailedPluralFormat, failed);
+        string message =
+            failed == 1
+                ? Strings.ProxyDeleteFailedSingular
+                : string.Format(CultureInfo.CurrentCulture, Strings.ProxyDeleteFailedPluralFormat, failed);
         ReportActionStatus(message, NotificationType.Error);
     }
 
@@ -136,7 +142,11 @@ public sealed partial class ProxiesTabViewModel
             return;
 
         HashSet<(ProxyFingerprint, VideoDeinterlaceOptions)> eligibleSources =
-            [.. snapshot.Where((_, index) => eligibleResults[index]).Select(static clip => (clip.Source, clip.Deinterlace))];
+        [
+            .. snapshot
+                .Where((_, index) => eligibleResults[index])
+                .Select(static clip => (clip.Source, clip.Deinterlace)),
+        ];
 
         if (eligibleSources.Count == 0)
         {
@@ -151,13 +161,21 @@ public sealed partial class ProxiesTabViewModel
         // A scene/store edit can rebuild Clips while the probes are pending. Reconcile the result
         // against the current rows so a removed or replaced source is not queued, and a preset chosen
         // (or changed) while probing is honored.
-        ProxyClipViewModel[] eligible = [.. Clips.Where(clip => eligibleSources.Contains((clip.Source, clip.Deinterlace)))];
+        ProxyClipViewModel[] eligible =
+        [
+            .. Clips.Where(clip => eligibleSources.Contains((clip.Source, clip.Deinterlace))),
+        ];
         if (eligible.Length == 0)
             return;
 
         foreach (ProxyClipViewModel clip in eligible)
         {
-            await _queue.EnqueueAsync(clip.Source, clip.Preset.Value, BulkGenerationPriority, deinterlace: clip.Deinterlace);
+            await _queue.EnqueueAsync(
+                clip.Source,
+                clip.Preset.Value,
+                BulkGenerationPriority,
+                deinterlace: clip.Deinterlace
+            );
         }
 
         RefreshJobs();
@@ -180,7 +198,10 @@ public sealed partial class ProxiesTabViewModel
     // that exercise the eligibility decision inject a frame size instead of opening the media.
     internal Func<string, Task<PixelSize?>> ProbeSourceFrameSizeAsync { get; set; }
 
-    private static async Task<PixelSize?> ProbeSourceFrameSizeFromMetadataAsync(FileThumbnailService service, string path)
+    private static async Task<PixelSize?> ProbeSourceFrameSizeFromMetadataAsync(
+        FileThumbnailService service,
+        string path
+    )
     {
         if (!service.CanGetMediaInfo(path))
             return null;
@@ -200,8 +221,7 @@ public sealed partial class ProxiesTabViewModel
         {
             // Match path and size: a replaced file changes size, so its old dimensions must not decide
             // eligibility, while an mtime-only touch keeps them.
-            if (entry.Source.AbsolutePath != source.AbsolutePath
-                || entry.Source.FileSizeBytes != source.FileSizeBytes)
+            if (entry.Source.AbsolutePath != source.AbsolutePath || entry.Source.FileSizeBytes != source.FileSizeBytes)
             {
                 continue;
             }
@@ -223,7 +243,12 @@ public sealed partial class ProxiesTabViewModel
 
         foreach (ProxyClipViewModel clip in SelectedClips())
         {
-            await _queue.EnqueueAsync(clip.Source, clip.Preset.Value, ForegroundGenerationPriority, deinterlace: clip.Deinterlace);
+            await _queue.EnqueueAsync(
+                clip.Source,
+                clip.Preset.Value,
+                ForegroundGenerationPriority,
+                deinterlace: clip.Deinterlace
+            );
         }
 
         if (refreshClips)
@@ -280,12 +305,12 @@ public sealed partial class ProxiesTabViewModel
     private (ProxyEntry[] Entries, ProxyJob[] Jobs) CollectProjectProxies()
     {
         HashSet<string> projectPaths = [.. Clips.Select(static c => c.Source.AbsolutePath)];
-        ProxyEntry[] entries = _store == null
-            ? []
-            : [.. _store.Enumerate().Where(entry => projectPaths.Contains(entry.Source.AbsolutePath))];
-        ProxyJob[] jobs = _queue == null
-            ? []
-            : [.. _queue.Pending().Where(job => projectPaths.Contains(job.Source.AbsolutePath))];
+        ProxyEntry[] entries =
+            _store == null
+                ? []
+                : [.. _store.Enumerate().Where(entry => projectPaths.Contains(entry.Source.AbsolutePath))];
+        ProxyJob[] jobs =
+            _queue == null ? [] : [.. _queue.Pending().Where(job => projectPaths.Contains(job.Source.AbsolutePath))];
         return (entries, jobs);
     }
 
@@ -297,7 +322,8 @@ public sealed partial class ProxiesTabViewModel
             Content = string.Format(
                 CultureInfo.CurrentCulture,
                 Strings.ProxyDeleteProjectProxiesConfirmationFormat,
-                entryCount),
+                entryCount
+            ),
             PrimaryButtonText = Strings.Yes,
             CloseButtonText = Strings.No,
             DefaultButton = FAContentDialogButton.Close,

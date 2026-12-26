@@ -193,20 +193,43 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         public bool SupportsReuse => owner.SupportsReuse;
 
         // The frames that this page drew are known by their time, which is what the page was at when it drew them.
-        public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
-            => Drawn(FrameOf(Render(seconds, variablesJson, cancellationToken), seconds), seconds);
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+            Drawn(FrameOf(Render(seconds, variablesJson, cancellationToken), seconds), seconds);
 
-        public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-            => Drawn(FrameOf(clipId is null ? Render(seconds, variablesJson, cancellationToken) : Render(seconds, variablesJson, clipId, cancellationToken), seconds), seconds);
+        public HtmlFrame RenderFrame(
+            double seconds,
+            string? variablesJson,
+            string? clipId,
+            CancellationToken cancellationToken
+        ) =>
+            Drawn(
+                FrameOf(
+                    clipId is null
+                        ? Render(seconds, variablesJson, cancellationToken)
+                        : Render(seconds, variablesJson, clipId, cancellationToken),
+                    seconds
+                ),
+                seconds
+            );
 
-        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
-            => Drawn(FrameOf(Render(seconds, variablesJson, clips, cancellationToken), seconds), seconds);
+        public HtmlFrame RenderFrame(
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet clips,
+            CancellationToken cancellationToken
+        ) => Drawn(FrameOf(Render(seconds, variablesJson, clips, cancellationToken), seconds), seconds);
 
         // The frame of a picture, with what the page reports at the time it was drawn at.
-        private HtmlFrame FrameOf(Bitmap bitmap, double seconds) => HtmlFrame.FromBitmap(bitmap, owner.WarningsAt?.Invoke(seconds) ?? []);
+        private HtmlFrame FrameOf(Bitmap bitmap, double seconds) =>
+            HtmlFrame.FromBitmap(bitmap, owner.WarningsAt?.Invoke(seconds) ?? []);
 
         public HtmlFrame? RenderFrameIfChanged(
-            double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet? clips,
+            HtmlFrame previous,
+            CancellationToken cancellationToken
+        )
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             Load(variablesJson);
@@ -223,7 +246,9 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
                 }
             }
 
-            return clips is null ? RenderFrame(seconds, variablesJson, cancellationToken) : RenderFrame(seconds, variablesJson, clips, cancellationToken);
+            return clips is null
+                ? RenderFrame(seconds, variablesJson, cancellationToken)
+                : RenderFrame(seconds, variablesJson, clips, cancellationToken);
         }
 
         private HtmlFrame Drawn(HtmlFrame frame, double seconds)
@@ -241,8 +266,8 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
         public double? Duration => owner.DurationOf is { } lengthOf ? lengthOf(_variables) : owner.Duration;
 
-        public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
-            => Render(seconds, variablesJson, clipId: null, cancellationToken);
+        public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+            Render(seconds, variablesJson, clipId: null, cancellationToken);
 
         public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
         {
@@ -260,7 +285,12 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             return Draw(seconds, variablesJson, parts);
         }
 
-        public Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+        public Bitmap Render(
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet clips,
+            CancellationToken cancellationToken
+        )
         {
             if (clips.TryGetSingle(out string? clipId))
             {
@@ -286,7 +316,13 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         public bool SupportsBackdrop => owner.SupportsBackdrop;
 
         // What a browser does with a backdrop, as far as the clips are boxes: the part over the picture, which is the bottom of the page.
-        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
+        public HtmlFrame RenderFrame(
+            double seconds,
+            string? variablesJson,
+            HtmlClipSet clips,
+            Bitmap backdrop,
+            CancellationToken cancellationToken
+        )
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             if (!owner.SupportsBackdrop)
@@ -314,13 +350,21 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
                 uint r = ((source >> 16) & 0xFF) + ((((destination >> 16) & 0xFF) * inverse + 127) / 255);
                 uint g = ((source >> 8) & 0xFF) + ((((destination >> 8) & 0xFF) * inverse + 127) / 255);
                 uint b = (source & 0xFF) + (((destination & 0xFF) * inverse + 127) / 255);
-                below[i] = (Math.Min(a, 255u) << 24) | (Math.Min(r, 255u) << 16) | (Math.Min(g, 255u) << 8) | Math.Min(b, 255u);
+                below[i] =
+                    (Math.Min(a, 255u) << 24)
+                    | (Math.Min(r, 255u) << 16)
+                    | (Math.Min(g, 255u) << 8)
+                    | Math.Min(b, 255u);
             }
 
             return FrameOf(result, seconds);
         }
 
-        public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
+        public IReadOnlyDictionary<string, int>? GetPaintOrder(
+            double seconds,
+            string? variablesJson,
+            CancellationToken cancellationToken
+        )
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             Load(variablesJson);
@@ -339,7 +383,11 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         }
 
         public IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
-            double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
+            double seconds,
+            string? variablesJson,
+            bool includeStyles,
+            CancellationToken cancellationToken
+        )
         {
             Load(variablesJson);
             lock (owner._lock)
@@ -362,7 +410,11 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             else
             {
                 IReadOnlyDictionary<string, int>? order = GetPaintOrder(seconds, variablesJson, cancellationToken);
-                clips = order?.ToDictionary(static pair => pair.Key, static pair => new HtmlClipPaintInfo(pair.Value), StringComparer.Ordinal);
+                clips = order?.ToDictionary(
+                    static pair => pair.Key,
+                    static pair => new HtmlClipPaintInfo(pair.Value),
+                    StringComparer.Ordinal
+                );
             }
 
             if (clips is null || includeStyles)
@@ -370,7 +422,11 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
                 return clips;
             }
 
-            return clips.ToDictionary(static pair => pair.Key, static pair => new HtmlClipPaintInfo(pair.Value.PaintOrder), StringComparer.Ordinal);
+            return clips.ToDictionary(
+                static pair => pair.Key,
+                static pair => new HtmlClipPaintInfo(pair.Value.PaintOrder),
+                StringComparer.Ordinal
+            );
         }
 
         private Bitmap Draw(double seconds, string? variablesJson, HtmlClipSet? parts)
@@ -380,9 +436,10 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             try
             {
                 int most;
-                while (active > (most = Volatile.Read(ref owner._mostActive)) && Interlocked.CompareExchange(ref owner._mostActive, active, most) != most)
-                {
-                }
+                while (
+                    active > (most = Volatile.Read(ref owner._mostActive))
+                    && Interlocked.CompareExchange(ref owner._mostActive, active, most) != most
+                ) { }
 
                 TimeSpan delay = owner.RenderDelayOf?.Invoke(parts) ?? owner.RenderDelay;
                 if (delay > TimeSpan.Zero)

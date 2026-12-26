@@ -4,4 +4,5 @@ internal readonly record struct SkslMergedBindingLayout(
     int StageIndex,
     int BindingIndex,
     SkslBindingKind Kind,
-    string MergedName);
+    string MergedName
+);

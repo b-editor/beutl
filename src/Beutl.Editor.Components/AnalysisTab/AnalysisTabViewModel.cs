@@ -29,10 +29,15 @@ public abstract class AnalysisTabViewModel : IToolContext
         _editor = editor;
         _scene = editor.GetRequiredService<Scene>();
         Extension = extension;
-        TargetName = _target.Select(ToolTabHeaderHelper.ObserveElementLabel).Switch()
-            .ToReadOnlyReactivePropertySlim(string.Empty).AddTo(_disposables)!;
-        Header = TargetName.Select(name => ToolTabHeaderHelper.Compose(headerText, name))
-            .ToReadOnlyReactivePropertySlim(headerText).AddTo(_disposables)!;
+        TargetName = _target
+            .Select(ToolTabHeaderHelper.ObserveElementLabel)
+            .Switch()
+            .ToReadOnlyReactivePropertySlim(string.Empty)
+            .AddTo(_disposables)!;
+        Header = TargetName
+            .Select(name => ToolTabHeaderHelper.Compose(headerText, name))
+            .ToReadOnlyReactivePropertySlim(headerText)
+            .AddTo(_disposables)!;
         HasAnalysis = _preview.Select(model => model != null).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
         _disposables.Add(_target);
         _disposables.Add(_preview);
@@ -55,16 +60,26 @@ public abstract class AnalysisTabViewModel : IToolContext
     // Whether applying waits for the history-triggered save and reports its progress.
     protected virtual bool TracksSaveProgress => false;
     protected virtual string SavingStatus => Strings.SilenceSplit_Saving;
-    protected virtual string FormatFailure(Exception error) => string.Format(Strings.SilenceSplit_Failed, error.Message);
+
+    protected virtual string FormatFailure(Exception error) =>
+        string.Format(Strings.SilenceSplit_Failed, error.Message);
+
     protected virtual string FormatSaveFailure(Exception error) => FormatFailure(error);
 
-    protected static void Open<T>(IEditorContext editor, Element element, Func<IEditorContext, T> create,
-        Func<Scene, Element, bool> canAnalyze) where T : AnalysisTabViewModel
+    protected static void Open<T>(
+        IEditorContext editor,
+        Element element,
+        Func<IEditorContext, T> create,
+        Func<Scene, Element, bool> canAnalyze
+    )
+        where T : AnalysisTabViewModel
     {
-        if (!canAnalyze(editor.GetRequiredService<Scene>(), element)) return;
+        if (!canAnalyze(editor.GetRequiredService<Scene>(), element))
+            return;
         var tab = editor.FindToolTab<T>() ?? create(editor);
         tab.Show(element);
-        if (!editor.OpenToolTab(tab)) tab.Dispose();
+        if (!editor.OpenToolTab(tab))
+            tab.Dispose();
     }
 
     protected abstract bool CanAnalyze(Scene scene, Element element);
@@ -76,7 +91,8 @@ public abstract class AnalysisTabViewModel : IToolContext
 
     public void Show(Element element)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _target.Value = element;
         Refresh();
     }
@@ -85,19 +101,24 @@ public abstract class AnalysisTabViewModel : IToolContext
 
     private void Refresh(bool startAnalysis)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         IAnalysisPreview? previous = _preview.Value;
         previous?.Dispose();
         SetPreview(null);
-        if (Target is not { } element || !CanAnalyze(_scene, element)) return;
+        if (Target is not { } element || !CanAnalyze(_scene, element))
+            return;
 
         var history = _editor.GetRequiredService<HistoryManager>();
-        if (startAnalysis) history.FlushPendingMutations();
+        if (startAnalysis)
+            history.FlushPendingMutations();
         IAnalysisPreview model = CreateAnalysis(element, history);
-        if (previous != null) CopySettings(previous, model);
+        if (previous != null)
+            CopySettings(previous, model);
 
         SetPreview(model);
-        if (startAnalysis) _ = AnalyzeAsync(model);
+        if (startAnalysis)
+            _ = AnalyzeAsync(model);
     }
 
     private void SetPreview(IAnalysisPreview? value)
@@ -114,7 +135,8 @@ public abstract class AnalysisTabViewModel : IToolContext
 
     public async Task ApplyAsync()
     {
-        if (_disposed || IsApplying.Value || _preview.Value is not { } model) return;
+        if (_disposed || IsApplying.Value || _preview.Value is not { } model)
+            return;
         IsApplying.Value = true;
         bool tracksSave = TracksSaveProgress;
         CancellationToken cancellationToken = model.LifetimeToken;
@@ -131,19 +153,24 @@ public abstract class AnalysisTabViewModel : IToolContext
         var autoSave = tracksSave ? _editor.GetService<AutoSaveService>() : null;
         using var progress = autoSave?.SaveProgress.Subscribe(value =>
         {
-            if (appliedOperation == null) pendingProgress = value;
-            else ObserveSave(value);
+            if (appliedOperation == null)
+                pendingProgress = value;
+            else
+                ObserveSave(value);
         });
         try
         {
-            if (!await model.ApplyAsync() || !IsCurrent()) return;
-            if (!tracksSave) return;
+            if (!await model.ApplyAsync() || !IsCurrent())
+                return;
+            if (!tracksSave)
+                return;
             // What the apply reported, shown again once the save is done.
             string applied = model.Status.Value;
             long? transaction = history.Entries[history.CurrentIndex].TransactionId;
             if (transaction != previousTransaction)
                 appliedOperation = history.GetLatestCommittedOperations(transaction).FirstOrDefault();
-            if (pendingProgress is { } pending) ObserveSave(pending);
+            if (pendingProgress is { } pending)
+                ObserveSave(pending);
             if (_editor.GetService<IProjectFileWriteAdmission>() is { } files)
             {
                 saving = true;
@@ -153,7 +180,8 @@ public abstract class AnalysisTabViewModel : IToolContext
                 // behind it. This observes the save; it does not write the document a second time.
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 using (await files.BeginProjectFileWriteAsync(cancellationToken)) { }
-                if (!IsCurrent()) return;
+                if (!IsCurrent())
+                    return;
                 model.Progress.Value = 100;
                 model.Status.Value = saveError == null ? applied : FormatSaveFailure(saveError);
             }
@@ -161,7 +189,8 @@ public abstract class AnalysisTabViewModel : IToolContext
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            if (!_disposed && IsCurrent()) model.Status.Value = FormatFailure(ex);
+            if (!_disposed && IsCurrent())
+                model.Status.Value = FormatFailure(ex);
         }
         finally
         {
@@ -170,7 +199,8 @@ public abstract class AnalysisTabViewModel : IToolContext
                 model.IsBusy.Value = false;
                 model.IsProgressIndeterminate.Value = false;
             }
-            if (!_disposed) IsApplying.Value = false;
+            if (!_disposed)
+                IsApplying.Value = false;
         }
 
         bool IsCurrent() => !_disposed && ReferenceEquals(_preview.Value, model);
@@ -179,10 +209,12 @@ public abstract class AnalysisTabViewModel : IToolContext
         {
             // The observer's save batch contains the committed operation instances. Ignore
             // earlier or later saves, including failures while split preparation was running.
-            if (appliedOperation == null || !value.Operations.Contains(appliedOperation)) return;
+            if (appliedOperation == null || !value.Operations.Contains(appliedOperation))
+                return;
             savedPercent = value.Percentage;
             saveError = value.Error;
-            if (saving && IsCurrent()) ShowSaveProgress();
+            if (saving && IsCurrent())
+                ShowSaveProgress();
         }
 
         void ShowSaveProgress()
@@ -193,29 +225,37 @@ public abstract class AnalysisTabViewModel : IToolContext
         }
     }
 
-    public object? GetService(Type serviceType) => serviceType == typeof(Element) ? Target : _editor.GetService(serviceType);
+    public object? GetService(Type serviceType) =>
+        serviceType == typeof(Element) ? Target : _editor.GetService(serviceType);
 
     public void ReadFromJson(JsonObject json)
     {
-        if (!json.TryGetPropertyValueAsJsonValue("elementId", out Guid id)
-            || _scene.Children.FirstOrDefault(e => e.Id.Value == id) is not { } element) return;
-        if (_disposed) return;
+        if (
+            !json.TryGetPropertyValueAsJsonValue("elementId", out Guid id)
+            || _scene.Children.FirstOrDefault(e => e.Id.Value == id) is not { } element
+        )
+            return;
+        if (_disposed)
+            return;
         _target.Value = element;
         Refresh(startAnalysis: false);
-        if (_preview.Value is not { } model) return;
+        if (_preview.Value is not { } model)
+            return;
         ReadSettings(json, model);
     }
 
     public void WriteToJson(JsonObject json)
     {
-        if (Target is not { } element || !_scene.Children.Contains(element) || _preview.Value is not { } model) return;
+        if (Target is not { } element || !_scene.Children.Contains(element) || _preview.Value is not { } model)
+            return;
         json["elementId"] = element.Id.Value;
         WriteSettings(json, model);
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _preview.Value?.Dispose();
         _disposables.Dispose();

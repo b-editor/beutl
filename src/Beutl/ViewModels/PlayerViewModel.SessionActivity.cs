@@ -13,7 +13,8 @@ public partial class PlayerViewModel
     private void TrackPlaybackActivity()
     {
         SessionActivityTracker activity = _editViewModel.Workspace.Activity;
-        IsPlaying.Subscribe(playing =>
+        IsPlaying
+            .Subscribe(playing =>
             {
                 if (playing)
                 {
@@ -26,11 +27,14 @@ public partial class PlayerViewModel
                 else
                 {
                     // A pause ends the activity once it has drained; a natural end does when its task finishes.
-                    _ = Volatile.Read(ref _playbackTask).ContinueWith(
-                        _ => EndPlaybackActivityIfStopped(),
-                        CancellationToken.None,
-                        TaskContinuationOptions.ExecuteSynchronously,
-                        TaskScheduler.Default);
+                    _ = Volatile
+                        .Read(ref _playbackTask)
+                        .ContinueWith(
+                            _ => EndPlaybackActivityIfStopped(),
+                            CancellationToken.None,
+                            TaskContinuationOptions.ExecuteSynchronously,
+                            TaskScheduler.Default
+                        );
                 }
             })
             .DisposeWith(_disposables);

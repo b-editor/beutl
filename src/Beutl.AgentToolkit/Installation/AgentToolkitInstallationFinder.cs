@@ -12,7 +12,10 @@ internal static class AgentToolkitInstallationFinder
 
     // preferredAgentId decides between agents that share a folder, such as the many that read .agents/skills.
     public static IReadOnlyList<AgentToolkitInstallation> Find(
-        AgentToolkitInstallManifest manifest, string? preferredAgentId = null, string? userProfile = null)
+        AgentToolkitInstallManifest manifest,
+        string? preferredAgentId = null,
+        string? userProfile = null
+    )
     {
         userProfile ??= Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         List<AgentToolkitInstallation> found = [.. manifest.Installations ?? []];
@@ -43,14 +46,20 @@ internal static class AgentToolkitInstallationFinder
     // The MCP registrations of installs from before those were recorded, which are of the old layout. A configuration
     // file that names a Beutl server has one; a CLI is not asked, so isCliExpected decides for the agents that use it.
     public static IReadOnlyList<InstalledMcpTarget> FindUnrecordedMcp(
-        AgentToolkitInstallManifest manifest, string userProfile, bool isCliExpected)
+        AgentToolkitInstallManifest manifest,
+        string userProfile,
+        bool isCliExpected
+    )
     {
         var places = Places.Of(manifest);
         string[] projects =
         [
-            .. AgentCatalog.Agents.SelectMany(places.GetProjectRoots)
-                .Concat(places.Skills.Concat(places.Subagents).Select(folder => Path.GetDirectoryName(folder) ?? folder))
-                .Distinct(AgentToolkitInstallManifestStore.PathComparer)
+            .. AgentCatalog
+                .Agents.SelectMany(places.GetProjectRoots)
+                .Concat(
+                    places.Skills.Concat(places.Subagents).Select(folder => Path.GetDirectoryName(folder) ?? folder)
+                )
+                .Distinct(AgentToolkitInstallManifestStore.PathComparer),
         ];
         var found = new List<InstalledMcpTarget>();
         foreach (AgentDefinition agent in AgentCatalog.Agents)
@@ -67,12 +76,17 @@ internal static class AgentToolkitInstallationFinder
             var target = AgentToolkitTarget.Resolve(agent.Id, scope, root, new AgentToolkitOverrides(), root);
             if (target.UseCliForMcp)
             {
-                if (isCliExpected && places.CreateInstallation(agent, scope, root) is not { Skills: null, Subagents: null })
+                if (
+                    isCliExpected
+                    && places.CreateInstallation(agent, scope, root) is not { Skills: null, Subagents: null }
+                )
                     found.Add(new InstalledMcpTarget(target.CliLocation, IsConfigFile: false, 0));
             }
             else if (target.McpConfigFileName is { } file && FindServer(target.McpConfigRoot, file) is { } path)
             {
-                found.Add(new InstalledMcpTarget(path, IsConfigFile: true, 0) { ConfigFormat = target.McpConfigFormat });
+                found.Add(
+                    new InstalledMcpTarget(path, IsConfigFile: true, 0) { ConfigFormat = target.McpConfigFormat }
+                );
             }
         }
     }
@@ -84,7 +98,9 @@ internal static class AgentToolkitInstallationFinder
         {
             string path = AgentToolkitInstaller.GetSafeTargetPath(root, file);
             string text = File.Exists(path) ? File.ReadAllText(path) : "";
-            return AgentToolkitInstaller.ServerNames().Any(name => text.Contains(name, StringComparison.Ordinal)) ? path : null;
+            return AgentToolkitInstaller.ServerNames().Any(name => text.Contains(name, StringComparison.Ordinal))
+                ? path
+                : null;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
@@ -93,8 +109,8 @@ internal static class AgentToolkitInstallationFinder
     }
 
     // Whether both are the installation for one agent, scope and folder, whatever each holds.
-    public static bool IsSame(AgentToolkitInstallation first, AgentToolkitInstallation second)
-        => first.AgentId == second.AgentId && first.Scope == second.Scope && IsSamePath(first.Root, second.Root);
+    public static bool IsSame(AgentToolkitInstallation first, AgentToolkitInstallation second) =>
+        first.AgentId == second.AgentId && first.Scope == second.Scope && IsSamePath(first.Root, second.Root);
 
     public static bool IsSamePath(string first, string second)
     {
@@ -105,7 +121,8 @@ internal static class AgentToolkitInstallationFinder
         {
             return FilePathComparison.AreSameCanonicalPath(first, second);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return false;
         }
@@ -114,22 +131,35 @@ internal static class AgentToolkitInstallationFinder
     // The agent whose folders hold the most of what is left. Several can hold as much: the user profile counts as the
     // global scope, then comes the preferred agent, and then the entry that stands for every agent of a shared folder.
     private static AgentToolkitInstallation? FindAgent(
-        Places places, string? preferredAgentId, string userProfile, bool hasFolder)
-        => AgentCatalog.Agents
-            .SelectMany(agent => new[] { AgentInstallScope.Global, AgentInstallScope.Project }
-                .SelectMany(scope => (scope == AgentInstallScope.Global ? [userProfile] : places.GetProjectRoots(agent))
-                    .Select(root => places.CreateInstallation(agent, scope, root))))
-            .Where(installation => hasFolder
-                ? installation is not { Skills: null, Subagents: null }
-                : installation.McpLocation is not null)
+        Places places,
+        string? preferredAgentId,
+        string userProfile,
+        bool hasFolder
+    ) =>
+        AgentCatalog
+            .Agents.SelectMany(agent =>
+                new[] { AgentInstallScope.Global, AgentInstallScope.Project }.SelectMany(scope =>
+                    (scope == AgentInstallScope.Global ? [userProfile] : places.GetProjectRoots(agent)).Select(root =>
+                        places.CreateInstallation(agent, scope, root)
+                    )
+                )
+            )
+            .Where(installation =>
+                hasFolder ? installation is not { Skills: null, Subagents: null } : installation.McpLocation is not null
+            )
             .OrderByDescending(CountComponents)
             .ThenBy(installation => installation.Scope == AgentInstallScope.Global ? 0 : 1)
-            .ThenBy(installation => installation.AgentId == preferredAgentId ? 0 : installation.AgentId == UniversalAgentId ? 1 : 2)
+            .ThenBy(installation =>
+                installation.AgentId == preferredAgentId ? 0
+                : installation.AgentId == UniversalAgentId ? 1
+                : 2
+            )
             .FirstOrDefault();
 
-    private static int CountComponents(AgentToolkitInstallation installation)
-        => (installation.Skills is null ? 0 : 1) + (installation.Subagents is null ? 0 : 1)
-           + (installation.McpLocation is null ? 0 : 1);
+    private static int CountComponents(AgentToolkitInstallation installation) =>
+        (installation.Skills is null ? 0 : 1)
+        + (installation.Subagents is null ? 0 : 1)
+        + (installation.McpLocation is null ? 0 : 1);
 
     // Folders no agent is known by were named by hand. What lies side by side in one folder was installed together.
     private static AgentToolkitInstallation CreateCustom(Places places)
@@ -139,8 +169,12 @@ internal static class AgentToolkitInstallationFinder
         InstalledMcpTarget? mcp = places.McpTargets.FirstOrDefault(target => IsIn(target.Location));
         return new AgentToolkitInstallation(AgentToolkitTarget.CustomAgentId, AgentInstallScope.Project, root)
         {
-            Skills = places.Skills.FirstOrDefault(IsIn) is { } skills ? new InstalledAssets(Path.GetFileName(skills)) : null,
-            Subagents = places.Subagents.FirstOrDefault(IsIn) is { } agents ? new InstalledAssets(Path.GetFileName(agents)) : null,
+            Skills = places.Skills.FirstOrDefault(IsIn) is { } skills
+                ? new InstalledAssets(Path.GetFileName(skills))
+                : null,
+            Subagents = places.Subagents.FirstOrDefault(IsIn) is { } agents
+                ? new InstalledAssets(Path.GetFileName(agents))
+                : null,
             McpLocation = mcp?.Location,
             McpConfigFileName = mcp is { IsConfigFile: true } ? Path.GetFileName(mcp.Location) : null,
             McpServersPropertyName = mcp?.ServersPropertyName,
@@ -152,63 +186,97 @@ internal static class AgentToolkitInstallationFinder
     // Where the recorded files and registrations are. What is gone from the disk is left out: it was removed by hand,
     // unless its project is gone too, as when a drive is disconnected.
     private sealed record Places(
-        IReadOnlyList<string> Skills, IReadOnlyList<string> Subagents, IReadOnlyList<InstalledMcpTarget> McpTargets)
+        IReadOnlyList<string> Skills,
+        IReadOnlyList<string> Subagents,
+        IReadOnlyList<InstalledMcpTarget> McpTargets
+    )
     {
         public static Places Of(AgentToolkitInstallManifest manifest)
         {
             return new Places(
-                Distinct(manifest.Files
-                    .Where(file => file.EffectiveKind == AgentToolkitAssetKind.Skill
-                                   && string.Equals(Path.GetFileName(file.Path), SkillFileName, StringComparison.OrdinalIgnoreCase))
-                    // <skills>/<skill>/SKILL.md
-                    .Select(file => (file.Path, Path.GetDirectoryName(Path.GetDirectoryName(file.Path))))),
-                Distinct(manifest.Files
-                    .Where(file => file.EffectiveKind == AgentToolkitAssetKind.Subagent)
-                    .Select(file => (file.Path, Path.GetDirectoryName(file.Path)))),
-                [.. (manifest.McpTargets ?? []).Where(target => !target.IsConfigFile || !IsRemoved(target.Location, target.Location))]);
+                Distinct(
+                    manifest
+                        .Files.Where(file =>
+                            file.EffectiveKind == AgentToolkitAssetKind.Skill
+                            && string.Equals(
+                                Path.GetFileName(file.Path),
+                                SkillFileName,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                        // <skills>/<skill>/SKILL.md
+                        .Select(file => (file.Path, Path.GetDirectoryName(Path.GetDirectoryName(file.Path))))
+                ),
+                Distinct(
+                    manifest
+                        .Files.Where(file => file.EffectiveKind == AgentToolkitAssetKind.Subagent)
+                        .Select(file => (file.Path, Path.GetDirectoryName(file.Path)))
+                ),
+                [
+                    .. (manifest.McpTargets ?? []).Where(target =>
+                        !target.IsConfigFile || !IsRemoved(target.Location, target.Location)
+                    ),
+                ]
+            );
 
             static string[] Distinct(IEnumerable<(string Path, string? Folder)> files) =>
-            [
-                .. files.Where(file => !string.IsNullOrEmpty(file.Folder) && !IsRemoved(file.Path, file.Folder))
-                    .Select(file => file.Folder!)
-                    .Distinct(AgentToolkitInstallManifestStore.PathComparer)
-            ];
+                [
+                    .. files
+                        .Where(file => !string.IsNullOrEmpty(file.Folder) && !IsRemoved(file.Path, file.Folder))
+                        .Select(file => file.Folder!)
+                        .Distinct(AgentToolkitInstallManifestStore.PathComparer),
+                ];
 
-            static bool IsRemoved(string path, string place)
-                => AgentToolkitInstallManifestStore.IsMissing(path) && Directory.Exists(GetRoot(place));
+            static bool IsRemoved(string path, string place) =>
+                AgentToolkitInstallManifestStore.IsMissing(path) && Directory.Exists(GetRoot(place));
         }
 
         // The project or the user profile that a folder or a configuration file is in, by the longest of the names the
         // agents have for it there: .warp/.mcp.json, not .mcp.json. One that was named by hand is right in the project.
-        private static string? GetRoot(string place)
-            => AgentCatalog.Agents
-                   .SelectMany(agent => new[]
-                   {
-                       agent.ProjectSkillsDirectory, agent.ProjectSubagentsDirectory, agent.ProjectMcp?.ConfigFileName,
-                       agent.GlobalSkillsDirectory, agent.GlobalSubagentsDirectory, agent.GlobalMcp?.ConfigFileName,
-                   })
-                   .Select(name => TrimEnd(place, name))
-                   .OfType<string>()
-                   .MinBy(root => root.Length)
-               ?? Path.GetDirectoryName(place);
+        private static string? GetRoot(string place) =>
+            AgentCatalog
+                .Agents.SelectMany(agent =>
+                    new[]
+                    {
+                        agent.ProjectSkillsDirectory,
+                        agent.ProjectSubagentsDirectory,
+                        agent.ProjectMcp?.ConfigFileName,
+                        agent.GlobalSkillsDirectory,
+                        agent.GlobalSubagentsDirectory,
+                        agent.GlobalMcp?.ConfigFileName,
+                    }
+                )
+                .Select(name => TrimEnd(place, name))
+                .OfType<string>()
+                .MinBy(root => root.Length)
+            ?? Path.GetDirectoryName(place);
 
         public Places Without(AgentToolkitInstallation installation)
         {
             return new Places(
                 [.. Skills.Where(folder => !IsAt(folder, installation.Skills))],
                 [.. Subagents.Where(folder => !IsAt(folder, installation.Subagents))],
-                [.. McpTargets.Where(target => !AgentToolkitInstallManifestStore.PathComparer.Equals(target.Location, installation.McpLocation))]);
+                [
+                    .. McpTargets.Where(target =>
+                        !AgentToolkitInstallManifestStore.PathComparer.Equals(target.Location, installation.McpLocation)
+                    ),
+                ]
+            );
 
-            bool IsAt(string folder, InstalledAssets? assets)
-                => assets is not null && IsSamePath(folder, Path.Combine(installation.Root, assets.Directory));
+            bool IsAt(string folder, InstalledAssets? assets) =>
+                assets is not null && IsSamePath(folder, Path.Combine(installation.Root, assets.Directory));
         }
 
         // The projects the agent could have been installed in to leave some of this behind.
-        public IEnumerable<string> GetProjectRoots(AgentDefinition agent)
-            => Skills.Select(folder => TrimEnd(folder, agent.ProjectSkillsDirectory))
+        public IEnumerable<string> GetProjectRoots(AgentDefinition agent) =>
+            Skills
+                .Select(folder => TrimEnd(folder, agent.ProjectSkillsDirectory))
                 .Concat(Subagents.Select(folder => TrimEnd(folder, agent.ProjectSubagentsDirectory)))
-                .Concat(McpTargets.Where(target => target.IsConfigFile)
-                    .Select(target => TrimEnd(target.Location, agent.ProjectMcp?.ConfigFileName)))
+                .Concat(
+                    McpTargets
+                        .Where(target => target.IsConfigFile)
+                        .Select(target => TrimEnd(target.Location, agent.ProjectMcp?.ConfigFileName))
+                )
                 .OfType<string>()
                 .Distinct(AgentToolkitInstallManifestStore.PathComparer);
 
@@ -218,7 +286,10 @@ internal static class AgentToolkitInstallationFinder
             return new AgentToolkitInstallation(agent.Id, scope, root)
             {
                 Skills = Holds(Skills, target.SkillsDirectory) ? new InstalledAssets(target.SkillsDirectory) : null,
-                Subagents = target.SubagentsDirectory is { } agents && Holds(Subagents, agents) ? new InstalledAssets(agents) : null,
+                Subagents =
+                    target.SubagentsDirectory is { } agents && Holds(Subagents, agents)
+                        ? new InstalledAssets(agents)
+                        : null,
                 McpLocation = McpTargets.FirstOrDefault(IsRegistration)?.Location,
             };
 
@@ -228,7 +299,7 @@ internal static class AgentToolkitInstallationFinder
             {
                 string path = Path.Combine(root, directory);
                 return folders.Contains(path, AgentToolkitInstallManifestStore.PathComparer)
-                       || (Directory.Exists(path) && folders.Any(folder => IsSamePath(folder, path)));
+                    || (Directory.Exists(path) && folders.Any(folder => IsSamePath(folder, path)));
             }
 
             bool IsRegistration(InstalledMcpTarget candidate)
@@ -237,10 +308,12 @@ internal static class AgentToolkitInstallationFinder
                     return target.UseCliForMcp && candidate.Location == target.CliLocation;
 
                 return target.McpConfigFileName is { } file
-                       && (candidate.ServersPropertyName ?? target.McpServersPropertyName) == target.McpServersPropertyName
-                       && Path.Combine(target.McpConfigRoot, file) is var path
-                       && (AgentToolkitInstallManifestStore.PathComparer.Equals(candidate.Location, path)
-                           || (File.Exists(path) && IsSamePath(candidate.Location, path)));
+                    && (candidate.ServersPropertyName ?? target.McpServersPropertyName) == target.McpServersPropertyName
+                    && Path.Combine(target.McpConfigRoot, file) is var path
+                    && (
+                        AgentToolkitInstallManifestStore.PathComparer.Equals(candidate.Location, path)
+                        || (File.Exists(path) && IsSamePath(candidate.Location, path))
+                    );
             }
         }
 
@@ -249,7 +322,9 @@ internal static class AgentToolkitInstallationFinder
             if (string.IsNullOrEmpty(relative))
                 return null;
 
-            StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            StringComparison comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
             string end = Path.DirectorySeparatorChar + relative;
             return path.Length > end.Length && path.EndsWith(end, comparison) ? path[..^end.Length] : null;
         }

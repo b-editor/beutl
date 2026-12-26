@@ -17,23 +17,31 @@ internal sealed partial class MobilePreviewServer
         PreviewControlTransport? opened = null;
         lock (_gate)
         {
-            if (!_controls.TryGetValue(id, out var transport) || transport.ConnectionId != connectionId || transport.IsClosed)
+            if (
+                !_controls.TryGetValue(id, out var transport)
+                || transport.ConnectionId != connectionId
+                || transport.IsClosed
+            )
             {
                 transport?.Complete();
                 _controls[id] = opened = transport = new PreviewControlTransport(this, id, connectionId);
             }
             transport.Deliver(frame);
         }
-        if (opened is null) return;
-        if (ControlTransportOpened is { } handler) handler(opened);
-        else _ = opened.DisposeAsync().AsTask();
+        if (opened is null)
+            return;
+        if (ControlTransportOpened is { } handler)
+            handler(opened);
+        else
+            _ = opened.DisposeAsync().AsTask();
     }
 
     // The viewer's peer or its control channel ended.
     private void EndControl(string id)
     {
         PreviewControlTransport? transport;
-        lock (_gate) _controls.Remove(id, out transport);
+        lock (_gate)
+            _controls.Remove(id, out transport);
         transport?.Complete();
     }
 
@@ -45,7 +53,8 @@ internal sealed partial class MobilePreviewServer
             controls = [.. _controls.Values];
             _controls.Clear();
         }
-        foreach (var control in controls) control.Complete();
+        foreach (var control in controls)
+            control.Complete();
     }
 
     private void SendControl(PreviewControlTransport transport, string frame)
@@ -73,9 +82,12 @@ internal sealed partial class MobilePreviewServer
                 _controls.Remove(transport.ViewerId);
     }
 
-    private sealed class PreviewControlTransport(MobilePreviewServer owner, string viewerId, string connectionId) : IRemoteTransport
+    private sealed class PreviewControlTransport(MobilePreviewServer owner, string viewerId, string connectionId)
+        : IRemoteTransport
     {
-        private readonly Channel<string> _incoming = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
+        private readonly Channel<string> _incoming = Channel.CreateUnbounded<string>(
+            new UnboundedChannelOptions { SingleReader = true }
+        );
         private int _closed;
 
         internal string ViewerId { get; } = viewerId;
@@ -96,15 +108,22 @@ internal sealed partial class MobilePreviewServer
 
         public ValueTask SendAsync(string frame, CancellationToken cancellationToken)
         {
-            if (IsClosed) throw new IOException("The control channel is closed.");
+            if (IsClosed)
+                throw new IOException("The control channel is closed.");
             owner.SendControl(this, frame);
             return ValueTask.CompletedTask;
         }
 
         public async ValueTask<string?> ReceiveAsync(CancellationToken cancellationToken)
         {
-            try { return await _incoming.Reader.ReadAsync(cancellationToken).ConfigureAwait(false); }
-            catch (ChannelClosedException) { return null; }
+            try
+            {
+                return await _incoming.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (ChannelClosedException)
+            {
+                return null;
+            }
         }
 
         public ValueTask DisposeAsync()

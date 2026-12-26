@@ -23,7 +23,12 @@ internal static class DeviceExtentLimits
     /// <exception cref="ArgumentOutOfRangeException">A dimension is negative.</exception>
     /// <exception cref="InvalidOperationException">The extent exceeds the image limit or a framebuffer limit.</exception>
     public static void ThrowIfCannotMakeAttachableImage(
-        int maxImageDimension, int maxFramebufferWidth, int maxFramebufferHeight, int width, int height)
+        int maxImageDimension,
+        int maxFramebufferWidth,
+        int maxFramebufferHeight,
+        int width,
+        int height
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(width);
         ArgumentOutOfRangeException.ThrowIfNegative(height);
@@ -31,7 +36,8 @@ internal static class DeviceExtentLimits
         {
             throw new InvalidOperationException(
                 $"A {width}x{height} pixel texture exceeds the {maxImageDimension} pixels this device can make "
-                + "of an image.");
+                    + "of an image."
+            );
         }
 
         ThrowIfCannotBuildFramebuffer(maxFramebufferWidth, maxFramebufferHeight, width, height);
@@ -48,7 +54,11 @@ internal static class DeviceExtentLimits
     /// <exception cref="ArgumentOutOfRangeException">A dimension is negative.</exception>
     /// <exception cref="InvalidOperationException">An axis exceeds its framebuffer limit.</exception>
     public static void ThrowIfCannotBuildFramebuffer(
-        int maxFramebufferWidth, int maxFramebufferHeight, int width, int height)
+        int maxFramebufferWidth,
+        int maxFramebufferHeight,
+        int width,
+        int height
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(width);
         ArgumentOutOfRangeException.ThrowIfNegative(height);
@@ -56,14 +66,16 @@ internal static class DeviceExtentLimits
         {
             throw new InvalidOperationException(
                 $"A {width}x{height} pixel attachment is wider than the {maxFramebufferWidth} pixels this "
-                + "device can build a framebuffer of.");
+                    + "device can build a framebuffer of."
+            );
         }
 
         if (maxFramebufferHeight > 0 && height > maxFramebufferHeight)
         {
             throw new InvalidOperationException(
                 $"A {width}x{height} pixel attachment is taller than the {maxFramebufferHeight} pixels this "
-                + "device can build a framebuffer of.");
+                    + "device can build a framebuffer of."
+            );
         }
     }
 
@@ -92,7 +104,8 @@ internal static class DeviceExtentLimits
             return;
 
         throw new InvalidOperationException(
-            $"A {width}x{height} pixel 3D attachment exceeds the {budget} pixels this device can attach.");
+            $"A {width}x{height} pixel 3D attachment exceeds the {budget} pixels this device can attach."
+        );
     }
 
     /// <summary>
@@ -108,6 +121,7 @@ internal static class DeviceExtentLimits
 
         throw new InvalidOperationException(
             $"A {faceSize} pixel shadow cube face exceeds the {budget.ResolveCubeFaceAttachmentBudget()} "
-            + "pixels this device can render into a cube map.");
+                + "pixels this device can render into a cube map."
+        );
     }
 }

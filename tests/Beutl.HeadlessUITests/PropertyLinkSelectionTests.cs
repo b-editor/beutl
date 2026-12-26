@@ -95,7 +95,11 @@ public sealed class PropertyLinkSelectionTests
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
-            Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.True, "A mismatched row leaves the picking on.");
+            Assert.That(
+                Selection(editor).IsSelectingLinkTarget.Value,
+                Is.True,
+                "A mismatched row leaves the picking on."
+            );
             Assert.That(source.Opacity.Expression, Is.Null);
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before));
         });
@@ -180,9 +184,12 @@ public sealed class PropertyLinkSelectionTests
         int before = editor.HistoryManager.UndoCount;
 
         await StartLinkAsync(window, source.Opacity);
-        EngineObjectPropertyView objectView = window.GetVisualDescendants().OfType<EngineObjectPropertyView>()
-            .First(view => view.DataContext is EngineObjectPropertyViewModel model
-                && ReferenceEquals(model.Model, source));
+        EngineObjectPropertyView objectView = window
+            .GetVisualDescendants()
+            .OfType<EngineObjectPropertyView>()
+            .First(view =>
+                view.DataContext is EngineObjectPropertyViewModel model && ReferenceEquals(model.Model, source)
+            );
         Grid header = objectView.FindControl<Grid>("headerPanel")!;
         header.BringIntoView();
         HeadlessTestHelpers.Render(3);
@@ -231,8 +238,11 @@ public sealed class PropertyLinkSelectionTests
             Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.True);
             Assert.That(prompt.IsOpen, Is.True);
             Assert.That(OverlayOf(RowOf(window, source.Opacity)).IsEffectivelyVisible, Is.True);
-            Assert.That(OverlayOf(RowOf(window, source.Opacity)).IsCandidate, Is.False,
-                "The property itself is not a target.");
+            Assert.That(
+                OverlayOf(RowOf(window, source.Opacity)).IsCandidate,
+                Is.False,
+                "The property itself is not a target."
+            );
         });
 
         PressEscape(window);
@@ -327,8 +337,11 @@ public sealed class PropertyLinkSelectionTests
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
-            Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.True,
-                "Showing another element keeps the picking.");
+            Assert.That(
+                Selection(editor).IsSelectingLinkTarget.Value,
+                Is.True,
+                "Showing another element keeps the picking."
+            );
             Assert.That(sourceEditor.IsDisposed, Is.True, "The panel disposed the source editor.");
             Assert.That(source.Opacity.Expression, Is.Null);
         });
@@ -432,9 +445,11 @@ public sealed class PropertyLinkSelectionTests
             Assert.That(source.Opacity.Expression, Is.Null);
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before));
             Assert.That(
-                notifications.All.Where(notification => notification.Title == Strings.LinkToAnotherProperty)
+                notifications
+                    .All.Where(notification => notification.Title == Strings.LinkToAnotherProperty)
                     .Select(notification => notification.Message),
-                Has.Some.Not.Empty);
+                Has.Some.Not.Empty
+            );
         });
     }
 
@@ -477,6 +492,6 @@ public sealed class PropertyLinkSelectionTests
         }
     }
 
-    private static void Capture(Window window, string name)
-        => HeadlessCapture.SaveIfRequested(window, nameof(PropertyLinkSelectionTests), name);
+    private static void Capture(Window window, string name) =>
+        HeadlessCapture.SaveIfRequested(window, nameof(PropertyLinkSelectionTests), name);
 }

@@ -7,10 +7,11 @@ namespace Beutl.NodeGraph;
 /// <param name="CodeEditorHeight">The height of each code field, or null to size it to its contents.</param>
 public readonly record struct NodeEditorSize(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Width = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? CodeEditorHeight = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? CodeEditorHeight = null
+)
 {
     internal NodeEditorSize Constrain() => new(Constrain(Width, 160), Constrain(CodeEditorHeight, 32));
 
-    private static double? Constrain(double? value, double minimum)
-        => value is double dimension && double.IsFinite(dimension) ? Math.Max(minimum, dimension) : null;
+    private static double? Constrain(double? value, double minimum) =>
+        value is double dimension && double.IsFinite(dimension) ? Math.Max(minimum, dimension) : null;
 }

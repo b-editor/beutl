@@ -22,8 +22,10 @@ public class NodePortUnknownMemberTests
         Assert.Multiple(() =>
         {
             Assert.That(withValue, Has.Length.EqualTo(3));
-            Assert.That(withValue.Select(static item => item.ContainsKey("Property") || item.ContainsKey("Target")),
-                Is.All.False);
+            Assert.That(
+                withValue.Select(static item => item.ContainsKey("Property") || item.ContainsKey("Target")),
+                Is.All.False
+            );
             Assert.That(UnknownMembersOf(restored), Is.All.Null);
             Assert.That(keptUnknownData, Is.False);
         });
@@ -73,8 +75,10 @@ public class NodePortUnknownMemberTests
         saved["Target"] = TypeFormat.ToString(typeof(NodePropertyAdapter<float>));
 
         (GraphModel restored, bool keptUnknownData) = Restore(json);
-        LayerInputNode.LayerInputPort<float> restoredPort =
-            restored.Nodes[0].Items.OfType<LayerInputNode.LayerInputPort<float>>().Single();
+        LayerInputNode.LayerInputPort<float> restoredPort = restored
+            .Nodes[0]
+            .Items.OfType<LayerInputNode.LayerInputPort<float>>()
+            .Single();
 
         Assert.Multiple(() =>
         {
@@ -94,11 +98,11 @@ public class NodePortUnknownMemberTests
         return CoreSerializer.SerializeToJsonObject(graph);
     }
 
-    private static IEnumerable<JsonObject> Items(JsonObject graph)
-        => graph["Nodes"]![0]!["Items"]!.AsArray().OfType<JsonObject>();
+    private static IEnumerable<JsonObject> Items(JsonObject graph) =>
+        graph["Nodes"]![0]!["Items"]!.AsArray().OfType<JsonObject>();
 
-    private static IEnumerable<JsonObject?> UnknownMembersOf(GraphModel graph)
-        => graph.Nodes[0].Items.Cast<CoreObject>().Select(static item => item.UnknownMembers);
+    private static IEnumerable<JsonObject?> UnknownMembersOf(GraphModel graph) =>
+        graph.Nodes[0].Items.Cast<CoreObject>().Select(static item => item.UnknownMembers);
 
     private static (GraphModel Graph, bool KeptUnknownData) Restore(JsonObject json)
     {

@@ -9,7 +9,8 @@ internal sealed class ProgramCacheContextKey : IEquatable<ProgramCacheContextKey
         object deviceIdentity,
         object contextIdentity,
         object backendCapabilityClass,
-        object compileOptionsIdentity)
+        object compileOptionsIdentity
+    )
     {
         DeviceIdentity = deviceIdentity ?? throw new ArgumentNullException(nameof(deviceIdentity));
         ContextIdentity = contextIdentity ?? throw new ArgumentNullException(nameof(contextIdentity));
@@ -27,20 +28,15 @@ internal sealed class ProgramCacheContextKey : IEquatable<ProgramCacheContextKey
 
     public object CompileOptionsIdentity { get; }
 
-    public bool Equals(ProgramCacheContextKey? other)
-        => other is not null
-           && Equals(DeviceIdentity, other.DeviceIdentity)
-           && Equals(ContextIdentity, other.ContextIdentity)
-           && Equals(BackendCapabilityClass, other.BackendCapabilityClass)
-           && Equals(CompileOptionsIdentity, other.CompileOptionsIdentity);
+    public bool Equals(ProgramCacheContextKey? other) =>
+        other is not null
+        && Equals(DeviceIdentity, other.DeviceIdentity)
+        && Equals(ContextIdentity, other.ContextIdentity)
+        && Equals(BackendCapabilityClass, other.BackendCapabilityClass)
+        && Equals(CompileOptionsIdentity, other.CompileOptionsIdentity);
 
-    public override bool Equals(object? obj)
-        => obj is ProgramCacheContextKey other && Equals(other);
+    public override bool Equals(object? obj) => obj is ProgramCacheContextKey other && Equals(other);
 
-    public override int GetHashCode()
-        => HashCode.Combine(
-            DeviceIdentity,
-            ContextIdentity,
-            BackendCapabilityClass,
-            CompileOptionsIdentity);
+    public override int GetHashCode() =>
+        HashCode.Combine(DeviceIdentity, ContextIdentity, BackendCapabilityClass, CompileOptionsIdentity);
 }

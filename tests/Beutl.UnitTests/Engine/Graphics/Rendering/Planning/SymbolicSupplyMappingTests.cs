@@ -15,12 +15,8 @@ public sealed class SymbolicSupplyMappingTests
         var targetDomain = new Rect(0, 0, 10_000, 100);
         var effect = new SymbolicDomainFilterEffect();
         var filter = new FilterEffectRenderNode(effect.ToResource(CompositionContext.Default));
-        filter.AddChild(new EllipseRenderNode(
-            new Rect(5, 6, 20, 12),
-            Brushes.Resource.White,
-            null));
-        using Transform.Resource scale = new ScaleTransform(50, 50)
-            .ToResource(CompositionContext.Default);
+        filter.AddChild(new EllipseRenderNode(new Rect(5, 6, 20, 12), Brushes.Resource.White, null));
+        using Transform.Resource scale = new ScaleTransform(50, 50).ToResource(CompositionContext.Default);
         using var root = ScaleRecordingTestHelper.SubtreePipeline(
             filter,
             new HalfInputSupplyRenderNode(),
@@ -30,18 +26,25 @@ public sealed class SymbolicSupplyMappingTests
                 targetDomain.Size,
                 AlignmentX.Left,
                 AlignmentY.Top,
-                new MemoryNode<Rect>(targetDomain)));
+                new MemoryNode<Rect>(targetDomain)
+            )
+        );
 
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.Measure(
             root,
             outputScale: 2,
-            targetDomain: targetDomain);
+            targetDomain: targetDomain
+        );
         Rect inputDomain = targetDomain.TransformToAABB(scale.Matrix.Invert());
         float expected = BufferDimensionBudget.EngineCeiling.ClampWorkingScale(inputDomain, 2);
 
         Assert.Multiple(() =>
         {
-            Assert.That(expected, Is.LessThan(2), "The setup must resolve the symbolic input below its recorded scale.");
+            Assert.That(
+                expected,
+                Is.LessThan(2),
+                "The setup must resolve the symbolic input below its recorded scale."
+            );
             Assert.That(measurement.EffectiveScale.IsUnbounded, Is.False);
             Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expected).Within(1e-6f));
         });
@@ -54,20 +57,18 @@ public sealed class SymbolicSupplyMappingTests
             foreach (RenderFragmentHandle input in context.Inputs)
             {
                 OpaqueRenderDescription description = OpaqueRenderDescription.CreateRequestLocal(
-                    execute: static _ => throw new AssertionException(
-                        "Metadata analysis must not execute opaque callbacks."),
+                    execute: static _ =>
+                        throw new AssertionException("Metadata analysis must not execute opaque callbacks."),
                     bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                     hitTest: RenderHitTestContract.AnyInput,
                     valueCardinality: RenderValueCardinality.Single,
-                    scale: RenderScaleContract.MapInputSupplyPreservingDemand(
-                        HalfSupply));
+                    scale: RenderScaleContract.MapInputSupplyPreservingDemand(HalfSupply)
+                );
                 context.Publish(context.OpaqueMap(input, description));
             }
         }
 
-        private static EffectiveScale HalfSupply(EffectiveScale input)
-            => input.IsUnbounded
-                ? EffectiveScale.Unbounded
-                : EffectiveScale.At(input.Value / 2);
+        private static EffectiveScale HalfSupply(EffectiveScale input) =>
+            input.IsUnbounded ? EffectiveScale.Unbounded : EffectiveScale.At(input.Value / 2);
     }
 }

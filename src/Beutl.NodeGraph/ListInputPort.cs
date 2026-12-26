@@ -23,7 +23,8 @@ public class ListInputPort<T> : NodePort<T>, IListInputPort
 
     // IListPort
     [NotAutoSerialized]
-    public IListProperty<Reference<Connection>> Connections { get; } = new ListProperty<Reference<Connection>> { AffectsRender = false };
+    public IListProperty<Reference<Connection>> Connections { get; } =
+        new ListProperty<Reference<Connection>> { AffectsRender = false };
 
     // A list collects the outputs' values as they are, without the receivers a single input has.
     public virtual bool CanReceive(Type outputType)

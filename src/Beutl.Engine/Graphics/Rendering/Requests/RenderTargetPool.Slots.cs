@@ -1,5 +1,4 @@
 ﻿using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics.Rendering.Requests;
@@ -8,8 +7,7 @@ internal sealed partial class RenderTargetPool
 {
     private bool TryTakeAvailable(PixelSize size, out TargetSlot? slot)
     {
-        if (_availableBuckets.TryGetValue(size, out LinkedList<TargetSlot>? bucket)
-            && bucket.Last is { } node)
+        if (_availableBuckets.TryGetValue(size, out LinkedList<TargetSlot>? bucket) && bucket.Last is { } node)
         {
             slot = node.Value;
             RemoveAvailable(slot);
@@ -35,8 +33,10 @@ internal sealed partial class RenderTargetPool
 
     private void RemoveAvailable(TargetSlot slot)
     {
-        if (slot.BucketNode is { } bucketNode
-            && _availableBuckets.TryGetValue(slot.Size, out LinkedList<TargetSlot>? bucket))
+        if (
+            slot.BucketNode is { } bucketNode
+            && _availableBuckets.TryGetValue(slot.Size, out LinkedList<TargetSlot>? bucket)
+        )
         {
             bucket.Remove(bucketNode);
             if (bucket.Count == 0)
@@ -54,8 +54,9 @@ internal sealed partial class RenderTargetPool
 
     private void TrimIdle(RenderTargetLeaseSession request)
     {
-        while (_availableLru.First is { } node
-               && _requestEpoch - node.Value.LastUsedEpoch > _options.MaximumIdleRequests)
+        while (
+            _availableLru.First is { } node && _requestEpoch - node.Value.LastUsedEpoch > _options.MaximumIdleRequests
+        )
         {
             Evict(node.Value, request, failures: null);
         }
@@ -63,8 +64,7 @@ internal sealed partial class RenderTargetPool
 
     private void TrimToByteBudget(RenderTargetLeaseSession request)
     {
-        while (_retainedBytes > _options.MaximumRetainedBytes
-               && _availableLru.First is { } node)
+        while (_retainedBytes > _options.MaximumRetainedBytes && _availableLru.First is { } node)
         {
             Evict(node.Value, request, failures: null);
         }
@@ -76,10 +76,7 @@ internal sealed partial class RenderTargetPool
             Evict(node.Value, request, failures);
     }
 
-    private void Evict(
-        TargetSlot slot,
-        RenderTargetLeaseSession? request,
-        List<Exception>? failures)
+    private void Evict(TargetSlot slot, RenderTargetLeaseSession? request, List<Exception>? failures)
     {
         if (!_ownedSlots.Contains(slot))
             return;
@@ -120,11 +117,7 @@ internal sealed partial class RenderTargetPool
         _ownedBytes -= slot.ByteSize;
     }
 
-    internal sealed class TargetSlot(
-        RenderTarget target,
-        SKSurface surface,
-        PixelSize size,
-        long byteSize)
+    internal sealed class TargetSlot(RenderTarget target, SKSurface surface, PixelSize size, long byteSize)
     {
         public RenderTarget Target { get; } = target;
 

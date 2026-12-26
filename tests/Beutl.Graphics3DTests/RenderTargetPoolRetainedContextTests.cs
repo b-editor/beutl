@@ -38,13 +38,15 @@ public sealed class RenderTargetPoolRetainedContextTests
                 Assert.That(
                     () => lease = request.Acquire(new PixelSize(6, 6)),
                     Throws.Nothing,
-                    "the pool must not hand back a target from a context it will then reject");
+                    "the pool must not hand back a target from a context it will then reject"
+                );
                 using (lease)
                 {
                     Assert.That(
                         lease!.Target.Value.Context,
                         Is.Null,
-                        "allocating on the shared GPU backend here is what makes the pool reject its own target");
+                        "allocating on the shared GPU backend here is what makes the pool reject its own target"
+                    );
                 }
             }
         });
@@ -78,12 +80,15 @@ public sealed class RenderTargetPoolRetainedContextTests
 
     private static RenderTarget CreateCpuTarget(PixelSize size)
     {
-        SKSurface surface = SKSurface.Create(new SKImageInfo(
-            size.Width,
-            size.Height,
-            SKColorType.RgbaF16,
-            SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear()))!;
+        SKSurface surface = SKSurface.Create(
+            new SKImageInfo(
+                size.Width,
+                size.Height,
+                SKColorType.RgbaF16,
+                SKAlphaType.Premul,
+                SKColorSpace.CreateSrgbLinear()
+            )
+        )!;
         return new TestCpuRenderTarget(surface, size);
     }
 

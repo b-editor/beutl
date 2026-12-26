@@ -11,7 +11,7 @@ public enum AudioChannelFormat
     Mono,
     Stereo,
     Surround51,
-    Surround71
+    Surround71,
 }
 
 [JsonConverter(typeof(AudioChannelMapJsonConverter))]
@@ -37,7 +37,10 @@ public sealed class AudioChannelMap : IEquatable<AudioChannelMap>
             if (Sources.Length != GetFormatLayout(format).ChannelCount)
                 throw new ArgumentException("Each clip channel must have one source assignment.", nameof(sources));
             if (Sources.Any(channel => channel < -1 || channel >= sourceLayout.ChannelCount))
-                throw new ArgumentOutOfRangeException(nameof(sources), "Source channels must be -1 or within the source layout.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(sources),
+                    "Source channels must be -1 or within the source layout."
+                );
             SourceLayout = sourceLayout;
         }
 
@@ -58,51 +61,59 @@ public sealed class AudioChannelMap : IEquatable<AudioChannelMap>
         return Format != AudioChannelFormat.Auto && SourceLayout == actualSourceLayout ? this : Auto;
     }
 
-    public AudioChannelLayout ResolveClipLayout(AudioChannelLayout actualSourceLayout)
-        => Resolve(actualSourceLayout).Format is AudioChannelFormat.Auto
-            ? actualSourceLayout : GetFormatLayout(Format);
+    public AudioChannelLayout ResolveClipLayout(AudioChannelLayout actualSourceLayout) =>
+        Resolve(actualSourceLayout).Format is AudioChannelFormat.Auto ? actualSourceLayout : GetFormatLayout(Format);
 
     public static AudioChannelMap CreateDefault(AudioChannelFormat format, AudioChannelLayout sourceLayout)
     {
-        if (format == AudioChannelFormat.Auto) return Auto;
-        if (format == AudioChannelFormat.Mono) return new(format, sourceLayout, [0]);
-        if (format == AudioChannelFormat.Stereo) return new(format, sourceLayout, [0, sourceLayout.ChannelCount == 1 ? 0 : 1]);
+        if (format == AudioChannelFormat.Auto)
+            return Auto;
+        if (format == AudioChannelFormat.Mono)
+            return new(format, sourceLayout, [0]);
+        if (format == AudioChannelFormat.Stereo)
+            return new(format, sourceLayout, [0, sourceLayout.ChannelCount == 1 ? 0 : 1]);
 
         var matrix = AudioChannelMatrix.Create(sourceLayout, GetFormatLayout(format));
-        return new AudioChannelMap(format, sourceLayout, Enumerable.Range(0, matrix.OutputChannelCount).Select(matrix.GetCopyInput));
+        return new AudioChannelMap(
+            format,
+            sourceLayout,
+            Enumerable.Range(0, matrix.OutputChannelCount).Select(matrix.GetCopyInput)
+        );
     }
 
-    public static AudioChannelLayout GetFormatLayout(AudioChannelFormat format) => format switch
-    {
-        AudioChannelFormat.Mono => AudioChannelLayout.Mono,
-        AudioChannelFormat.Stereo => AudioChannelLayout.Stereo,
-        AudioChannelFormat.Surround51 => AudioChannelLayout.Surround51,
-        AudioChannelFormat.Surround71 => AudioChannelLayout.Surround71,
-        _ => throw new ArgumentOutOfRangeException(nameof(format))
-    };
+    public static AudioChannelLayout GetFormatLayout(AudioChannelFormat format) =>
+        format switch
+        {
+            AudioChannelFormat.Mono => AudioChannelLayout.Mono,
+            AudioChannelFormat.Stereo => AudioChannelLayout.Stereo,
+            AudioChannelFormat.Surround51 => AudioChannelLayout.Surround51,
+            AudioChannelFormat.Surround71 => AudioChannelLayout.Surround71,
+            _ => throw new ArgumentOutOfRangeException(nameof(format)),
+        };
 
-    public static string GetChannelName(AudioChannelLayout layout, int channel) => layout.GetSpeaker(channel) switch
-    {
-        AudioSpeakers.FrontLeft => "L",
-        AudioSpeakers.FrontRight => "R",
-        AudioSpeakers.FrontCenter => "C",
-        AudioSpeakers.LowFrequency => "LFE",
-        AudioSpeakers.BackLeft => (layout.Speakers & AudioSpeakers.SideLeft) != 0 ? "Lrs" : "Ls",
-        AudioSpeakers.BackRight => (layout.Speakers & AudioSpeakers.SideRight) != 0 ? "Rrs" : "Rs",
-        AudioSpeakers.FrontLeftOfCenter => "Lc",
-        AudioSpeakers.FrontRightOfCenter => "Rc",
-        AudioSpeakers.BackCenter => "Cs",
-        AudioSpeakers.SideLeft => "Ls",
-        AudioSpeakers.SideRight => "Rs",
-        AudioSpeakers.TopCenter => "Tc",
-        AudioSpeakers.TopFrontLeft => "Tfl",
-        AudioSpeakers.TopFrontCenter => "Tfc",
-        AudioSpeakers.TopFrontRight => "Tfr",
-        AudioSpeakers.TopBackLeft => "Tbl",
-        AudioSpeakers.TopBackCenter => "Tbc",
-        AudioSpeakers.TopBackRight => "Tbr",
-        _ => (channel + 1).ToString(CultureInfo.InvariantCulture)
-    };
+    public static string GetChannelName(AudioChannelLayout layout, int channel) =>
+        layout.GetSpeaker(channel) switch
+        {
+            AudioSpeakers.FrontLeft => "L",
+            AudioSpeakers.FrontRight => "R",
+            AudioSpeakers.FrontCenter => "C",
+            AudioSpeakers.LowFrequency => "LFE",
+            AudioSpeakers.BackLeft => (layout.Speakers & AudioSpeakers.SideLeft) != 0 ? "Lrs" : "Ls",
+            AudioSpeakers.BackRight => (layout.Speakers & AudioSpeakers.SideRight) != 0 ? "Rrs" : "Rs",
+            AudioSpeakers.FrontLeftOfCenter => "Lc",
+            AudioSpeakers.FrontRightOfCenter => "Rc",
+            AudioSpeakers.BackCenter => "Cs",
+            AudioSpeakers.SideLeft => "Ls",
+            AudioSpeakers.SideRight => "Rs",
+            AudioSpeakers.TopCenter => "Tc",
+            AudioSpeakers.TopFrontLeft => "Tfl",
+            AudioSpeakers.TopFrontCenter => "Tfc",
+            AudioSpeakers.TopFrontRight => "Tfr",
+            AudioSpeakers.TopBackLeft => "Tbl",
+            AudioSpeakers.TopBackCenter => "Tbc",
+            AudioSpeakers.TopBackRight => "Tbr",
+            _ => (channel + 1).ToString(CultureInfo.InvariantCulture),
+        };
 
     public static string DescribeSourceChannel(AudioChannelLayout layout, int channel)
     {
@@ -110,9 +121,11 @@ public sealed class AudioChannelMap : IEquatable<AudioChannelMap>
         return layout.HasPositions ? $"{channel + 1} ({name})" : name;
     }
 
-    public bool Equals(AudioChannelMap? other)
-        => ReferenceEquals(this, other) || other is not null
-            && Format == other.Format && SourceLayout == other.SourceLayout
+    public bool Equals(AudioChannelMap? other) =>
+        ReferenceEquals(this, other)
+        || other is not null
+            && Format == other.Format
+            && SourceLayout == other.SourceLayout
             && Sources.AsSpan().SequenceEqual(other.Sources.AsSpan());
 
     public override bool Equals(object? obj) => Equals(obj as AudioChannelMap);
@@ -122,7 +135,8 @@ public sealed class AudioChannelMap : IEquatable<AudioChannelMap>
         HashCode hash = new();
         hash.Add(Format);
         hash.Add(SourceLayout);
-        foreach (int source in Sources) hash.Add(source);
+        foreach (int source in Sources)
+            hash.Add(source);
         return hash.ToHashCode();
     }
 }

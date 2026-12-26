@@ -91,7 +91,8 @@ public sealed class AudioVisualizerShapeAuthoringContractTests
         var drawable = new AudioSpectrumDrawable();
         drawable.Shape.Value = new PluginSpectrumShape();
 
-        using var resource = (AudioSpectrumDrawable.Resource)drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var resource = (AudioSpectrumDrawable.Resource)
+            drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
         Assert.That(resource.Shape, Is.InstanceOf<PluginSpectrumShape.Resource>());
     }
@@ -102,7 +103,8 @@ public sealed class AudioVisualizerShapeAuthoringContractTests
         var drawable = new AudioWaveformDrawable();
         drawable.Shape.Value = new PluginWaveformShape();
 
-        using var resource = (AudioWaveformDrawable.Resource)drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var resource = (AudioWaveformDrawable.Resource)
+            drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
         Assert.That(resource.Shape, Is.InstanceOf<PluginWaveformShape.Resource>());
     }
@@ -120,8 +122,8 @@ public sealed class AudioVisualizerShapeAuthoringContractTests
             Source = { Value = CreateHalfScaleTone() },
         };
 
-        using var resource = (PluginVisualizerDrawable.Resource)drawable.ToResource(
-            new CompositionContext(currentTime) { Decoders = _decoders });
+        using var resource = (PluginVisualizerDrawable.Resource)
+            drawable.ToResource(new CompositionContext(currentTime) { Decoders = _decoders });
         using var target = new CpuRenderTarget(new PixelSize(8, 8));
 
         using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview))
@@ -133,13 +135,17 @@ public sealed class AudioVisualizerShapeAuthoringContractTests
         using Bitmap bitmap = target.Snapshot();
 
         MediaTime expectedWindow = MediaTime.FromSeconds(
-            (double)PluginVisualizerDrawable.WindowSampleCount / ComposerSampleRate);
+            (double)PluginVisualizerDrawable.WindowSampleCount / ComposerSampleRate
+        );
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(resource.RenderCalls, Is.EqualTo(1));
-            Assert.That(resource.ObservedSampleLength, Is.GreaterThan(0),
-                "the synthetic tone composed no samples, so the paint below would be vacuous");
+            Assert.That(
+                resource.ObservedSampleLength,
+                Is.GreaterThan(0),
+                "the synthetic tone composed no samples, so the paint below would be vacuous"
+            );
             Assert.That(resource.ObservedSampleSpanLength, Is.EqualTo(resource.ObservedSampleLength));
             Assert.That(resource.ObservedSampleRate, Is.EqualTo(ComposerSampleRate));
             Assert.That(resource.ObservedComposerSampleRate, Is.EqualTo(ComposerSampleRate));
@@ -157,15 +163,20 @@ public sealed class AudioVisualizerShapeAuthoringContractTests
     public void APluginAuthoredVisualizer_SizesItsWindowFromTheComposerRate()
     {
         var drawable = new PluginVisualizerDrawable();
-        using var resource = (PluginVisualizerDrawable.Resource)drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var resource = (PluginVisualizerDrawable.Resource)
+            drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
         (MediaTime start, MediaTime duration) = resource.SampleWindow(MediaTime.FromSeconds(2));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(start, Is.EqualTo(MediaTime.FromSeconds(2)));
-            Assert.That(duration, Is.EqualTo(MediaTime.FromSeconds(
-                (double)PluginVisualizerDrawable.WindowSampleCount / ComposerSampleRate)));
+            Assert.That(
+                duration,
+                Is.EqualTo(
+                    MediaTime.FromSeconds((double)PluginVisualizerDrawable.WindowSampleCount / ComposerSampleRate)
+                )
+            );
         }
     }
 
@@ -180,7 +191,6 @@ public sealed class AudioVisualizerShapeAuthoringContractTests
             TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(2)) },
         };
     }
-
 }
 
 public sealed partial class PluginSpectrumShape : SpectrumShape
@@ -208,8 +218,8 @@ public sealed partial class PluginSpectrumShape : SpectrumShape
             ImmediateCanvas canvas,
             Rect bounds,
             ReadOnlySpan<float> normalizedBars,
-            Brush.Resource fill)
-            => Render(new SpectrumRenderContext(canvas, bounds, normalizedBars, fill));
+            Brush.Resource fill
+        ) => Render(new SpectrumRenderContext(canvas, bounds, normalizedBars, fill));
 
         protected override void Render(in SpectrumRenderContext context)
         {
@@ -221,7 +231,8 @@ public sealed partial class PluginSpectrumShape : SpectrumShape
 
             ReadOnlySpan<float> normalizedBars = context.NormalizedBars;
             int count = normalizedBars.Length;
-            if (count == 0) return;
+            if (count == 0)
+                return;
 
             Rect bounds = context.Bounds;
             float slotWidth = (float)bounds.Width / count;
@@ -230,13 +241,10 @@ public sealed partial class PluginSpectrumShape : SpectrumShape
             {
                 float barHeight = normalizedBars[i] * (float)bounds.Height;
                 context.Canvas.DrawRectangle(
-                    new Rect(
-                        (float)bounds.X + i * slotWidth,
-                        (float)bounds.Bottom - barHeight,
-                        barWidth,
-                        barHeight),
+                    new Rect((float)bounds.X + i * slotWidth, (float)bounds.Bottom - barHeight, barWidth, barHeight),
                     context.Fill,
-                    null);
+                    null
+                );
             }
         }
     }
@@ -269,8 +277,8 @@ public sealed partial class PluginWaveformShape : WaveformShape
             ReadOnlySpan<float> mins,
             ReadOnlySpan<float> maxs,
             float gain,
-            Brush.Resource fill)
-            => Render(new WaveformRenderContext(canvas, bounds, mins, maxs, gain, fill));
+            Brush.Resource fill
+        ) => Render(new WaveformRenderContext(canvas, bounds, mins, maxs, gain, fill));
 
         protected override void Render(in WaveformRenderContext context)
         {
@@ -284,7 +292,8 @@ public sealed partial class PluginWaveformShape : WaveformShape
             ReadOnlySpan<float> mins = context.Mins;
             ReadOnlySpan<float> maxs = context.Maxs;
             int count = Math.Min(mins.Length, maxs.Length);
-            if (count == 0) return;
+            if (count == 0)
+                return;
 
             Rect bounds = context.Bounds;
             float gain = context.Gain;
@@ -298,7 +307,8 @@ public sealed partial class PluginWaveformShape : WaveformShape
                 context.Canvas.DrawRectangle(
                     new Rect((float)bounds.X + i * slotWidth, top, slotWidth, bottom - top),
                     context.Fill,
-                    null);
+                    null
+                );
             }
         }
     }
@@ -337,11 +347,11 @@ public sealed partial class PluginVisualizerDrawable : AudioVisualizerDrawable
 
         public void Draw(ImmediateCanvas canvas, Rect bounds) => RenderForeground(canvas, bounds);
 
-        public (MediaTime Start, MediaTime Duration) SampleWindow(MediaTime currentTime)
-            => ComputeSampleWindow(currentTime);
+        public (MediaTime Start, MediaTime Duration) SampleWindow(MediaTime currentTime) =>
+            ComputeSampleWindow(currentTime);
 
-        protected override (MediaTime Start, MediaTime Duration) ComputeSampleWindow(MediaTime currentTime)
-            => (currentTime, MediaTime.FromSeconds((double)WindowSampleCount / ComposerSampleRate));
+        protected override (MediaTime Start, MediaTime Duration) ComputeSampleWindow(MediaTime currentTime) =>
+            (currentTime, MediaTime.FromSeconds((double)WindowSampleCount / ComposerSampleRate));
 
         protected override void RenderForeground(ImmediateCanvas canvas, Rect bounds)
         {
@@ -363,16 +373,19 @@ public sealed partial class PluginVisualizerDrawable : AudioVisualizerDrawable
 
             ObservedPeak = peak;
 
-            if (Fill is not { } fill) return;
+            if (Fill is not { } fill)
+                return;
 
             float level = Math.Clamp(peak * Gain, 0f, 1f);
             float height = (float)bounds.Height * level;
-            if (height <= 0f) return;
+            if (height <= 0f)
+                return;
 
             canvas.DrawRectangle(
                 new Rect((float)bounds.X, (float)bounds.Bottom - height, (float)bounds.Width, height),
                 fill,
-                null);
+                null
+            );
         }
     }
 }
@@ -401,11 +414,10 @@ internal sealed class ToneDecoderInfo : IDecoderInfo
         return path;
     }
 
-    public MediaReader? Open(string file, MediaOptions options)
-        => IsSupported(file) ? new ToneReader() : null;
+    public MediaReader? Open(string file, MediaOptions options) => IsSupported(file) ? new ToneReader() : null;
 
-    public bool IsSupported(string file)
-        => Path.GetExtension(file).Equals(Extension, StringComparison.OrdinalIgnoreCase);
+    public bool IsSupported(string file) =>
+        Path.GetExtension(file).Equals(Extension, StringComparison.OrdinalIgnoreCase);
 
     public IEnumerable<string> VideoExtensions() => [];
 
@@ -413,14 +425,15 @@ internal sealed class ToneDecoderInfo : IDecoderInfo
 
     private sealed class ToneReader : MediaReader
     {
-        public override VideoStreamInfo VideoInfo { get; } =
-            new("contract-tone", 0, default, new Rational(1, 1));
+        public override VideoStreamInfo VideoInfo { get; } = new("contract-tone", 0, default, new Rational(1, 1));
 
-        public override AudioStreamInfo AudioInfo { get; } = new(
-            "contract-tone",
-            new Rational(TimeSpan.TicksPerSecond * 2, TimeSpan.TicksPerSecond),
-            SampleRate,
-            Channels);
+        public override AudioStreamInfo AudioInfo { get; } =
+            new(
+                "contract-tone",
+                new Rational(TimeSpan.TicksPerSecond * 2, TimeSpan.TicksPerSecond),
+                SampleRate,
+                Channels
+            );
 
         public override bool HasVideo => false;
 

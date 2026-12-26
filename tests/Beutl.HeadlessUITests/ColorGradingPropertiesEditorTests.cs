@@ -17,7 +17,12 @@ public sealed class ColorGradingPropertiesEditorTests
         var editor = new ColorGradingPropertiesEditor();
         ToggleButton toggle = editor.FindControl<ToggleButton>("expandProps")!;
         ItemsControl list = editor.FindControl<ItemsControl>("propsItemsControl")!;
-        var window = new Window { Content = editor, Width = 400, Height = 400 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 400,
+        };
         try
         {
             window.Show();
@@ -33,11 +38,14 @@ public sealed class ColorGradingPropertiesEditorTests
             Assert.That(list.IsVisible, Is.True, "The list did not open.");
 
             toggle.IsChecked = false;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return !list.IsVisible;
-            }, message: "The list did not close.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return !list.IsVisible;
+                },
+                message: "The list did not close."
+            );
             Assert.That(list.Opacity, Is.EqualTo(1), "The closed list kept its faded opacity.");
         }
         finally

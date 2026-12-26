@@ -99,7 +99,8 @@ internal sealed class ExtrusionBandRoof
         return new ExtrusionBandRoof(
             band.WithPointsInside([.. mesh.Points], [.. mesh.Triangles]),
             allHeights,
-            mesh.CreateCornerSlopes(band.Points.Length, allHeights));
+            mesh.CreateCornerSlopes(band.Points.Length, allHeights)
+        );
     }
 
     /// <summary>
@@ -108,15 +109,18 @@ internal sealed class ExtrusionBandRoof
     /// </summary>
     public static (double X, double Y)? Rise(Vector2 a, Vector2 b, Vector2 c, double ha, double hb, double hc)
     {
-        double ux = (double)b.X - a.X, uy = (double)b.Y - a.Y;
-        double vx = (double)c.X - a.X, vy = (double)c.Y - a.Y;
+        double ux = (double)b.X - a.X,
+            uy = (double)b.Y - a.Y;
+        double vx = (double)c.X - a.X,
+            vy = (double)c.Y - a.Y;
         double determinant = (ux * vy) - (uy * vx);
         // Against the triangle's own size: the square of its longest side.
         double scale = Math.Max((ux * ux) + (uy * uy), (vx * vx) + (vy * vy));
         if (!(Math.Abs(determinant) > scale * 1e-9))
             return null;
 
-        double p = hb - ha, q = hc - ha;
+        double p = hb - ha,
+            q = hc - ha;
         return (((p * vy) - (q * uy)) / determinant, ((q * ux) - (p * vx)) / determinant);
     }
 
@@ -148,23 +152,37 @@ internal sealed class ExtrusionBandRoof
         double negligible = scale * scale * 1e-4;
         for (int t = 0; t < triangles.Length; t += 3)
         {
-            int a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
-            int ra = Find(parent, ringOf[a]), rb = Find(parent, ringOf[b]), rc = Find(parent, ringOf[c]);
+            int a = triangles[t],
+                b = triangles[t + 1],
+                c = triangles[t + 2];
+            int ra = Find(parent, ringOf[a]),
+                rb = Find(parent, ringOf[b]),
+                rc = Find(parent, ringOf[c]);
             if (ra != rb)
                 parent[rb] = ra;
             rc = Find(parent, rc);
             if (rc != ra)
                 parent[rc] = ra;
 
-            double area = Math.Abs((((double)points[b].X - points[a].X) * ((double)points[c].Y - points[a].Y))
-                - (((double)points[b].Y - points[a].Y) * ((double)points[c].X - points[a].X)));
+            double area = Math.Abs(
+                (((double)points[b].X - points[a].X) * ((double)points[c].Y - points[a].Y))
+                    - (((double)points[b].Y - points[a].Y) * ((double)points[c].X - points[a].X))
+            );
             if (area < negligible)
                 continue;
 
             (double X, double Y)? rise = Rise(
-                points[a], points[b], points[c],
-                ringsAreInner[ringOf[a]] ? size : 0, ringsAreInner[ringOf[b]] ? size : 0, ringsAreInner[ringOf[c]] ? size : 0);
-            if (rise is not { } slope || Math.Abs(Math.Sqrt((slope.X * slope.X) + (slope.Y * slope.Y)) - 1) > SlopeTolerance)
+                points[a],
+                points[b],
+                points[c],
+                ringsAreInner[ringOf[a]] ? size : 0,
+                ringsAreInner[ringOf[b]] ? size : 0,
+                ringsAreInner[ringOf[c]] ? size : 0
+            );
+            if (
+                rise is not { } slope
+                || Math.Abs(Math.Sqrt((slope.X * slope.X) + (slope.Y * slope.Y)) - 1) > SlopeTolerance
+            )
             {
                 flawed[ringOf[a]] = true;
                 any = true;
@@ -264,7 +282,9 @@ internal sealed class ExtrusionBandRoof
             for (int i = 0; i < _corners.Count; i++)
             {
                 int t = i / 3;
-                _neighbours.Add(edges.TryGetValue(Key(_corners[(t * 3) + ((i + 1) % 3)], _corners[i]), out int other) ? other : -1);
+                _neighbours.Add(
+                    edges.TryGetValue(Key(_corners[(t * 3) + ((i + 1) % 3)], _corners[i]), out int other) ? other : -1
+                );
             }
 
             PartTouchingPoints();
@@ -317,7 +337,10 @@ internal sealed class ExtrusionBandRoof
             {
                 from = Toward(
                     from,
-                    arc.To.Kind == ExtrusionRoof.EndKind.Node ? roof.Nodes[arc.To.Index].Position : roof.Tops[arc.To.Index]);
+                    arc.To.Kind == ExtrusionRoof.EndKind.Node
+                        ? roof.Nodes[arc.To.Index].Position
+                        : roof.Tops[arc.To.Index]
+                );
             }
 
             int to = Resolve(arc.To, from, roof, nodes, tops, size);
@@ -355,7 +378,7 @@ internal sealed class ExtrusionBandRoof
 
                 int own = unused[found];
                 unused.RemoveAt(found);
-                for (int t = i / 3; t >= 0;)
+                for (int t = i / 3; t >= 0; )
                 {
                     int k = IndexOf(t, point);
                     if (k < 0)
@@ -398,8 +421,7 @@ internal sealed class ExtrusionBandRoof
                     return candidate;
 
                 candidate = _touching[candidate];
-            }
-            while (candidate != point);
+            } while (candidate != point);
 
             return point;
         }
@@ -419,8 +441,17 @@ internal sealed class ExtrusionBandRoof
                 rises.Clear();
                 foreach (int t in _fan)
                 {
-                    int a = _corners[t * 3], b = _corners[(t * 3) + 1], c = _corners[(t * 3) + 2];
-                    (double X, double Y)? rise = Rise(Points[a], Points[b], Points[c], heights[a], heights[b], heights[c]);
+                    int a = _corners[t * 3],
+                        b = _corners[(t * 3) + 1],
+                        c = _corners[(t * 3) + 2];
+                    (double X, double Y)? rise = Rise(
+                        Points[a],
+                        Points[b],
+                        Points[c],
+                        heights[a],
+                        heights[b],
+                        heights[c]
+                    );
                     double length = rise is { } r ? Math.Sqrt((r.X * r.X) + (r.Y * r.Y)) : 0;
                     rises.Add(length > 1e-9 ? (rise!.Value.X / length, rise.Value.Y / length, length) : (0, 0, 0));
                 }
@@ -434,7 +465,9 @@ internal sealed class ExtrusionBandRoof
                     {
                         // The same triangles in the same order give the same floats, which is how the corners
                         // that share a slope are told below.
-                        double sumX = 0, sumY = 0, sumLength = 0;
+                        double sumX = 0,
+                            sumY = 0,
+                            sumLength = 0;
                         int count = 0;
                         foreach ((double ox, double oy, double other) in rises)
                         {
@@ -476,13 +509,17 @@ internal sealed class ExtrusionBandRoof
                     if (nodes[end.Index] == int.MinValue && from >= 0)
                     {
                         ExtrusionRoof.Node node = roof.Nodes[end.Index];
-                        nodes[end.Index] = double.IsNaN(node.Height) ? -1 : Place(node.Position, (float)node.Height, from);
+                        nodes[end.Index] = double.IsNaN(node.Height)
+                            ? -1
+                            : Place(node.Position, (float)node.Height, from);
                     }
 
                     return nodes[end.Index];
                 default:
                     if (tops[end.Index] == int.MinValue && from >= 0)
-                        tops[end.Index] = float.IsNaN(roof.Tops[end.Index].X) ? -1 : Place(roof.Tops[end.Index], size, from);
+                        tops[end.Index] = float.IsNaN(roof.Tops[end.Index].X)
+                            ? -1
+                            : Place(roof.Tops[end.Index], size, from);
                     return tops[end.Index];
             }
         }
@@ -503,7 +540,8 @@ internal sealed class ExtrusionBandRoof
             int nearestEdge = -1;
             for (int k = 0; k < 3; k++)
             {
-                int p = _corners[(triangle * 3) + k], q = _corners[(triangle * 3) + ((k + 1) % 3)];
+                int p = _corners[(triangle * 3) + k],
+                    q = _corners[(triangle * 3) + ((k + 1) % 3)];
                 double distance = Orient(Points[p], Points[q], position) / Distance(Points[p], Points[q]);
                 if (distance < nearest)
                 {
@@ -544,8 +582,11 @@ internal sealed class ExtrusionBandRoof
 
         private int Insert(int t, Vector2 position, float height)
         {
-            int a = _corners[t * 3], b = _corners[(t * 3) + 1], c = _corners[(t * 3) + 2];
-            int acrossBc = _neighbours[(t * 3) + 1], acrossCa = _neighbours[(t * 3) + 2];
+            int a = _corners[t * 3],
+                b = _corners[(t * 3) + 1],
+                c = _corners[(t * 3) + 2];
+            int acrossBc = _neighbours[(t * 3) + 1],
+                acrossCa = _neighbours[(t * 3) + 2];
             int n = AddPoint(position, height, t);
             int t1 = AddTriangle(b, c, n, acrossBc, -1, t);
             int t2 = AddTriangle(c, a, n, acrossCa, t, t1);
@@ -563,23 +604,32 @@ internal sealed class ExtrusionBandRoof
         private int SplitEdge(int t, int k, Vector2 position, float height)
         {
             int o = _neighbours[(t * 3) + k];
-            int a = _corners[(t * 3) + k], b = _corners[(t * 3) + ((k + 1) % 3)], c = _corners[(t * 3) + ((k + 2) % 3)];
+            int a = _corners[(t * 3) + k],
+                b = _corners[(t * 3) + ((k + 1) % 3)],
+                c = _corners[(t * 3) + ((k + 2) % 3)];
             int ko = EdgeOf(o, b, a);
             if (ko < 0)
                 return -1;
 
             int d = _corners[(o * 3) + ((ko + 2) % 3)];
             // Each of the four must keep its area on the same side.
-            if (!(Orient(Points[a], position, Points[c]) > 0) || !(Orient(position, Points[b], Points[c]) > 0)
-                || !(Orient(Points[b], position, Points[d]) > 0) || !(Orient(position, Points[a], Points[d]) > 0))
+            if (
+                !(Orient(Points[a], position, Points[c]) > 0)
+                || !(Orient(position, Points[b], Points[c]) > 0)
+                || !(Orient(Points[b], position, Points[d]) > 0)
+                || !(Orient(position, Points[a], Points[d]) > 0)
+            )
             {
                 return -1;
             }
 
-            int acrossBc = _neighbours[(t * 3) + ((k + 1) % 3)], acrossCa = _neighbours[(t * 3) + ((k + 2) % 3)];
-            int acrossAd = _neighbours[(o * 3) + ((ko + 1) % 3)], acrossDb = _neighbours[(o * 3) + ((ko + 2) % 3)];
+            int acrossBc = _neighbours[(t * 3) + ((k + 1) % 3)],
+                acrossCa = _neighbours[(t * 3) + ((k + 2) % 3)];
+            int acrossAd = _neighbours[(o * 3) + ((ko + 1) % 3)],
+                acrossDb = _neighbours[(o * 3) + ((ko + 2) % 3)];
             int n = AddPoint(position, height, t);
-            int t2 = _corners.Count / 3, o2 = t2 + 1;
+            int t2 = _corners.Count / 3,
+                o2 = t2 + 1;
             SetTriangle(t, a, n, c, o2, t2, acrossCa);
             AddTriangle(n, b, c, o, acrossBc, t);
             SetTriangle(o, b, n, d, t2, o2, acrossDb);
@@ -636,7 +686,8 @@ internal sealed class ExtrusionBandRoof
         private bool Turn(int t, int k, out int c, out int d)
         {
             int o = _neighbours[(t * 3) + k];
-            int a = _corners[(t * 3) + k], b = _corners[(t * 3) + ((k + 1) % 3)];
+            int a = _corners[(t * 3) + k],
+                b = _corners[(t * 3) + ((k + 1) % 3)];
             c = _corners[(t * 3) + ((k + 2) % 3)];
             d = -1;
             if (o < 0)
@@ -648,13 +699,16 @@ internal sealed class ExtrusionBandRoof
 
             d = _corners[(o * 3) + ((ko + 2) % 3)];
             // The two triangles must make a shape the other diagonal lies inside.
-            double first = Orient(Points[a], Points[d], Points[c]), second = Orient(Points[d], Points[b], Points[c]);
+            double first = Orient(Points[a], Points[d], Points[c]),
+                second = Orient(Points[d], Points[b], Points[c]);
             double smallest = Math.Min(first, second);
             if (!(smallest > 0) || smallest < 1e-12 * Math.Max(first, second))
                 return false;
 
-            int acrossBc = _neighbours[(t * 3) + ((k + 1) % 3)], acrossCa = _neighbours[(t * 3) + ((k + 2) % 3)];
-            int acrossAd = _neighbours[(o * 3) + ((ko + 1) % 3)], acrossDb = _neighbours[(o * 3) + ((ko + 2) % 3)];
+            int acrossBc = _neighbours[(t * 3) + ((k + 1) % 3)],
+                acrossCa = _neighbours[(t * 3) + ((k + 2) % 3)];
+            int acrossAd = _neighbours[(o * 3) + ((ko + 1) % 3)],
+                acrossDb = _neighbours[(o * 3) + ((ko + 2) % 3)];
             SetTriangle(t, a, d, c, acrossAd, o, acrossCa);
             SetTriangle(o, d, b, c, acrossDb, acrossBc, t);
             Repoint(acrossAd, d, a, t);
@@ -695,7 +749,8 @@ internal sealed class ExtrusionBandRoof
                 _toTurn.Enqueue(edge);
             }
 
-            Vector2 start = Points[from], end = Points[to];
+            Vector2 start = Points[from],
+                end = Points[to];
             int budget = (_toTurn.Count * _toTurn.Count * 4) + 32;
             while (_toTurn.TryDequeue(out (int Left, int Right) edge))
             {
@@ -718,7 +773,8 @@ internal sealed class ExtrusionBandRoof
                 if (c == from || c == to || d == from || d == to)
                     continue;
 
-                double sideOfC = Orient(start, end, Points[c]), sideOfD = Orient(start, end, Points[d]);
+                double sideOfC = Orient(start, end, Points[c]),
+                    sideOfD = Orient(start, end, Points[d]);
                 if (sideOfC > 0 && sideOfD < 0)
                     _toTurn.Enqueue((c, d));
                 else if (sideOfC < 0 && sideOfD > 0)
@@ -747,18 +803,22 @@ internal sealed class ExtrusionBandRoof
                 return -1;
 
             // The triangle at the point whose corner the line leaves through: the one it is deepest inside of.
-            int t = -1, left = -1, right = -1;
+            int t = -1,
+                left = -1,
+                right = -1;
             double deepest = double.NegativeInfinity;
             foreach (int candidate in _fan)
             {
                 int k = IndexOf(candidate, from);
-                int a = _corners[(candidate * 3) + ((k + 1) % 3)], b = _corners[(candidate * 3) + ((k + 2) % 3)];
+                int a = _corners[(candidate * 3) + ((k + 1) % 3)],
+                    b = _corners[(candidate * 3) + ((k + 2) % 3)];
                 if (a == target || b == target)
                     return candidate;
 
                 double inside = Math.Min(
                     Orient(start, Points[a], position) / Distance(start, Points[a]),
-                    Orient(start, position, Points[b]) / Distance(start, Points[b]));
+                    Orient(start, position, Points[b]) / Distance(start, Points[b])
+                );
                 if (inside > deepest)
                 {
                     deepest = inside;
@@ -794,7 +854,8 @@ internal sealed class ExtrusionBandRoof
                 if (target >= 0 && Math.Abs(side) <= _near * length && through < 0)
                 {
                     // Only a point between the two ends parts the line.
-                    double along = (((double)Points[c].X - start.X) * ((double)position.X - start.X))
+                    double along =
+                        (((double)Points[c].X - start.X) * ((double)position.X - start.X))
                         + (((double)Points[c].Y - start.Y) * ((double)position.Y - start.Y));
                     if (along > 0 && along < length * length)
                     {
@@ -925,7 +986,8 @@ internal sealed class ExtrusionBandRoof
         {
             int found = -1;
             double nearest = _near;
-            int column = (int)Math.Floor(position.X / _cellSize), row = (int)Math.Floor(position.Y / _cellSize);
+            int column = (int)Math.Floor(position.X / _cellSize),
+                row = (int)Math.Floor(position.Y / _cellSize);
             for (int dy = -1; dy <= 1; dy++)
             {
                 for (int dx = -1; dx <= 1; dx++)
@@ -950,7 +1012,8 @@ internal sealed class ExtrusionBandRoof
 
         private static double Distance(Vector2 a, Vector2 b)
         {
-            double dx = (double)a.X - b.X, dy = (double)a.Y - b.Y;
+            double dx = (double)a.X - b.X,
+                dy = (double)a.Y - b.Y;
             return Math.Sqrt((dx * dx) + (dy * dy));
         }
 

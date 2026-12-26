@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
 using Beutl.Language;
 
 namespace Beutl.Media;
@@ -13,5 +12,5 @@ public enum StrokeJoin
     Round = 1,
 
     [Display(Name = nameof(GraphicsStrings.StrokeJoin_Bevel), ResourceType = typeof(GraphicsStrings))]
-    Bevel = 2
+    Bevel = 2,
 }

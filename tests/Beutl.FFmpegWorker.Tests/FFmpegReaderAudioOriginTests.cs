@@ -91,8 +91,12 @@ public sealed class FFmpegReaderAudioOriginTests
         }
     }
 
-    private static FFmpegReader OpenAudio(string name, MediaMode mode)
-        => new(Path.Combine(AppContext.BaseDirectory, "Fixtures", name), new MediaOptions(mode), new FFmpegDecodingSettings());
+    private static FFmpegReader OpenAudio(string name, MediaMode mode) =>
+        new(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", name),
+            new MediaOptions(mode),
+            new FFmpegDecodingSettings()
+        );
 
     // Reads 20 ms windows in order from one time to another and names the tone of each.
     private static Dictionary<double, string> ReadTones(FFmpegReader reader, double from, double to)
@@ -116,7 +120,8 @@ public sealed class FFmpegReaderAudioOriginTests
     private static void WriteToneWav(string path)
     {
         const int rate = 8000;
-        short[] samples = Enumerable.Range(0, rate * 3 / 2)
+        short[] samples = Enumerable
+            .Range(0, rate * 3 / 2)
             .Select(i => (short)(9000 * Math.Sin(2 * Math.PI * (i < rate ? 440 : 880) * i / rate)))
             .ToArray();
 
@@ -137,8 +142,8 @@ public sealed class FFmpegReaderAudioOriginTests
             writer.Write(sample);
     }
 
-    private static double FirstHigh(Dictionary<double, string> tones)
-        => tones.Where(t => t.Value == High).Min(t => t.Key);
+    private static double FirstHigh(Dictionary<double, string> tones) =>
+        tones.Where(t => t.Value == High).Min(t => t.Key);
 
     private static string Classify(AudioBuffer pcm)
     {

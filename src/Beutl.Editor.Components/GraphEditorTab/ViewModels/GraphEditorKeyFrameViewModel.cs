@@ -23,33 +23,34 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
     private readonly CompositeDisposable _disposables = [];
     internal readonly ReactivePropertySlim<GraphEditorKeyFrameViewModel?> _previous = new();
 
-    public GraphEditorKeyFrameViewModel(
-        IKeyFrame keyframe,
-        GraphEditorViewViewModel parent)
+    public GraphEditorKeyFrameViewModel(IKeyFrame keyframe, GraphEditorViewViewModel parent)
     {
         Model = keyframe;
         Parent = parent;
-        IsSelected = new ReactivePropertySlim<bool>(parent.IsKeyFrameSelected(keyframe))
-            .DisposeWith(_disposables);
+        IsSelected = new ReactivePropertySlim<bool>(parent.IsKeyFrameSelected(keyframe)).DisposeWith(_disposables);
 
-        EndY = Model.ObserveProperty(x => x.Value)
+        EndY = Model
+            .ObserveProperty(x => x.Value)
             .Select(Parent.ConvertToDouble)
             .CombineLatest(parent.Parent.ScaleY)
             .Select(x => x.First * x.Second)
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        StartY = _previous.Select(x => x?.EndY ?? EndY)
+        StartY = _previous
+            .Select(x => x?.EndY ?? EndY)
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Decreasing = StartY.CombineLatest(EndY)
+        Decreasing = StartY
+            .CombineLatest(EndY)
             .Select(x => x.First > x.Second)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Height = StartY.CombineLatest(EndY)
+        Height = StartY
+            .CombineLatest(EndY)
             .Select(o => o.Second - o.First)
             .Select(Math.Abs)
             .ToReadOnlyReactivePropertySlim()
@@ -61,54 +62,66 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Right = ((KeyFrame)keyframe).KeyTime.GetObservable()
+        Right = ((KeyFrame)keyframe)
+            .KeyTime.GetObservable()
             .CombineLatest(parent.Parent.Options)
             .Select(item => item.First.TimeToPixel(item.Second.Scale))
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
-        Width = Right.CombineLatest(Left)
+        Width = Right
+            .CombineLatest(Left)
             .Select(x => x.First - x.Second)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Margin = Left.Select(v => new Thickness(v, 0, 0, 0))
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
+        Margin = Left.Select(v => new Thickness(v, 0, 0, 0)).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
 
         Baseline = parent.Parent.Baseline;
 
-        BoundsMargin = StartY.CombineLatest(EndY)
+        BoundsMargin = StartY
+            .CombineLatest(EndY)
             .Select(v => Math.Max(v.First, v.Second))
             .CombineLatest(Baseline)
             .Select(v => new Thickness(0, v.Second - v.First, 0, 0))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        IsSplineEasing = ((KeyFrame)keyframe).Easing.GetObservable()
+        IsSplineEasing = ((KeyFrame)keyframe)
+            .Easing.GetObservable()
             .Select(v => v is SplineEasing)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        ShowControlPoint1 = _previous.Select(x => (IObservable<bool>?)x?.IsSelected ?? Observable.ReturnThenNever(false))
-            .Switch().CombineLatest(IsSplineEasing, (selected, spline) => selected && spline)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        ShowControlPoint2 = IsSelected.CombineLatest(IsSplineEasing, _previous,
-                (selected, spline, previous) => selected && spline && previous != null)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        ShowControlPoint1 = _previous
+            .Select(x => (IObservable<bool>?)x?.IsSelected ?? Observable.ReturnThenNever(false))
+            .Switch()
+            .CombineLatest(IsSplineEasing, (selected, spline) => selected && spline)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ShowControlPoint2 = IsSelected
+            .CombineLatest(IsSplineEasing, _previous, (selected, spline, previous) =>
+                selected && spline && previous != null
+            )
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
 
-        IObservable<(Vector, Vector)> controlPointObservable = ((KeyFrame)keyframe).Easing.GetObservable()
+        IObservable<(Vector, Vector)> controlPointObservable = ((KeyFrame)keyframe)
+            .Easing.GetObservable()
             .Select(v =>
             {
                 if (v is SplineEasing splineEasing)
                 {
                     (Vector, Vector) ToVector()
                     {
-                        return (new Vector(splineEasing.X1, splineEasing.Y1),
-                            new Vector(splineEasing.X2, splineEasing.Y2));
+                        return (
+                            new Vector(splineEasing.X1, splineEasing.Y1),
+                            new Vector(splineEasing.X2, splineEasing.Y2)
+                        );
                     }
 
-                    return Observable.FromEventPattern(splineEasing, nameof(SplineEasing.Changed))
+                    return Observable
+                        .FromEventPattern(splineEasing, nameof(SplineEasing.Changed))
                         .Select(_ => ToVector())
                         .Publish(ToVector())
                         .RefCount();
@@ -136,20 +149,24 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        ((KeyFrame)keyframe).Easing.GetObservable().Skip(1)
-            .Subscribe(_ => Parent.NotifyGraphChanged()).DisposeWith(_disposables);
+        ((KeyFrame)keyframe)
+            .Easing.GetObservable()
+            .Skip(1)
+            .Subscribe(_ => Parent.NotifyGraphChanged())
+            .DisposeWith(_disposables);
         // Parameterized easings also change in place, including Undo and Redo replaying a parameter edit.
-        ((KeyFrame)keyframe).Easing.GetObservable()
-            .Select(easing => easing is Beutl.Animation.Easings.Easing parameterized
-                ? Observable.FromEventPattern(h => parameterized.Changed += h, h => parameterized.Changed -= h)
-                : Observable.Never<System.Reactive.EventPattern<object>>())
+        ((KeyFrame)keyframe)
+            .Easing.GetObservable()
+            .Select(easing =>
+                easing is Beutl.Animation.Easings.Easing parameterized
+                    ? Observable.FromEventPattern(h => parameterized.Changed += h, h => parameterized.Changed -= h)
+                    : Observable.Never<System.Reactive.EventPattern<object>>()
+            )
             .Switch()
             .Subscribe(_ => Parent.NotifyGraphChanged())
             .DisposeWith(_disposables);
 
-        CopyCommand = new AsyncReactiveCommand()
-            .WithSubscribe(CopyAsync)
-            .DisposeWith(_disposables);
+        CopyCommand = new AsyncReactiveCommand().WithSubscribe(CopyAsync).DisposeWith(_disposables);
 
         GraphEditorViewModel editor = parent.Parent;
         PasteCommand = new AsyncReactiveCommand(editor.CanEdit)
@@ -157,13 +174,17 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
             .DisposeWith(_disposables);
 
         // Remove takes the selection when this key is in it, so a selected key reads the channel's answer for it.
-        ReadOnlyReactivePropertySlim<bool> canRemoveAlone = editor.CanEdit
-            .Select(editable => editable || ElementEditability.CanRepair(editor.Element, keyframe, editor.Scene))
+        ReadOnlyReactivePropertySlim<bool> canRemoveAlone = editor
+            .CanEdit.Select(editable =>
+                editable || ElementEditability.CanRepair(editor.Element, keyframe, editor.Scene)
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
-        RemoveCommand = new ReactiveCommand(IsSelected
+        RemoveCommand = new ReactiveCommand(
+            IsSelected
                 .Select(selected => selected ? parent.CanDeleteSelection : (IObservable<bool>)canRemoveAlone)
-                .Switch())
+                .Switch()
+        )
             .WithSubscribe(Remove)
             .DisposeWith(_disposables);
     }
@@ -297,18 +318,26 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
             await Parent.Parent.CopySelectionAsync();
             return;
         }
-        await KeyFrameClipboardCommands.CopyAsync(Parent.Parent.EditorContext, Model, BeutlClipboardFormats.KeyFrame, ex =>
-        {
-            _logger.LogError(ex, "Failed to copy keyframe");
-            Parent.Parent.EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.Copy, MessageStrings.FailedToCopyKeyframe);
-        });
+        await KeyFrameClipboardCommands.CopyAsync(
+            Parent.Parent.EditorContext,
+            Model,
+            BeutlClipboardFormats.KeyFrame,
+            ex =>
+            {
+                _logger.LogError(ex, "Failed to copy keyframe");
+                Parent
+                    .Parent.EditorContext.GetRequiredService<INotificationService>()
+                    .ShowError(Strings.Copy, MessageStrings.FailedToCopyKeyframe);
+            }
+        );
     }
 
-    internal Task PasteAsync(IClipboardGateway? clipboard = null) => Parent.Parent.PasteSelectionAsync(clipboard, Model);
+    internal Task PasteAsync(IClipboardGateway? clipboard = null) =>
+        Parent.Parent.PasteSelectionAsync(clipboard, Model);
 
     private void Remove() => Parent.Parent.DeleteKeyFrames(RemovedKeys());
 
     // The selection when this key is in it, otherwise this key alone.
-    private IKeyFrame[] RemovedKeys()
-        => IsSelected.Value ? [.. Parent.Parent.Animation.KeyFrames.Where(Parent.IsKeyFrameSelected)] : [Model];
+    private IKeyFrame[] RemovedKeys() =>
+        IsSelected.Value ? [.. Parent.Parent.Animation.KeyFrames.Where(Parent.IsKeyFrameSelected)] : [Model];
 }

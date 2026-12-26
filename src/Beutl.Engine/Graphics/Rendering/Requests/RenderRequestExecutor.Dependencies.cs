@@ -6,13 +6,24 @@ namespace Beutl.Graphics.Rendering.Requests;
 internal sealed partial class RenderRequestExecutor
 {
     private readonly HashSet<OwnedIdentity> _activeDependencies = [];
-    private readonly Dictionary<(OwnedIdentity Identity, Rect Domain, float Scale), NestedRenderTargetBinding> _dependencies = [];
+    private readonly Dictionary<
+        (OwnedIdentity Identity, Rect Domain, float Scale),
+        NestedRenderTargetBinding
+    > _dependencies = [];
     private int _dynamicRootAcquisitions;
 
     private RenderTargetImageLease ExecuteDependency(
-        CompiledRenderRequest parent, RenderNode root, object? owner, object identity, Rect domain, float scale,
-        ImmediateCanvas fallbackDestination, RenderProgramCaches programCaches,
-        ICollection<RenderRequestExecutionState> frames, ICollection<Exception> cleanupFailures)
+        CompiledRenderRequest parent,
+        RenderNode root,
+        object? owner,
+        object identity,
+        Rect domain,
+        float scale,
+        ImmediateCanvas fallbackDestination,
+        RenderProgramCaches programCaches,
+        ICollection<RenderRequestExecutionState> frames,
+        ICollection<Exception> cleanupFailures
+    )
     {
         _cancellationToken.ThrowIfCancellationRequested();
         RenderDescriptionValidation.ThrowUnlessFiniteNonEmpty(domain, nameof(domain));
@@ -36,12 +47,23 @@ internal sealed partial class RenderRequestExecutor
             try
             {
                 RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);
-                compiled = new RenderRequestCompiler().Compile(request, graph,
-                    SkslBackendBudgetResolver.Resolve(_targets.ExternalTarget?.RawValue.Context?.Backend));
+                compiled = new RenderRequestCompiler().Compile(
+                    request,
+                    graph,
+                    SkslBackendBudgetResolver.Resolve(_targets.ExternalTarget?.RawValue.Context?.Backend)
+                );
                 parent.AddDynamicDependency(compiled);
                 bool dropped = false;
-                ExecuteNested(compiled, fallbackDestination, programCaches,
-                    frames, cleanupFailures, ref _dynamicRootAcquisitions, ref dropped, requireTarget: true);
+                ExecuteNested(
+                    compiled,
+                    fallbackDestination,
+                    programCaches,
+                    frames,
+                    cleanupFailures,
+                    ref _dynamicRootAcquisitions,
+                    ref dropped,
+                    requireTarget: true
+                );
                 if (dropped)
                 {
                     _targets.MarkContentDropped();
@@ -49,7 +71,8 @@ internal sealed partial class RenderRequestExecutor
                         throw new PreviewAllocationDropException();
                 }
                 RenderTargetImageLease image = binding.AcquireImage();
-                if (!dropped) _dependencies.Add(key, binding);
+                if (!dropped)
+                    _dependencies.Add(key, binding);
                 return image;
             }
             catch (PreviewAllocationDropException)
@@ -66,10 +89,14 @@ internal sealed partial class RenderRequestExecutor
             }
             finally
             {
-                if (compiled is null) request.Dispose();
+                if (compiled is null)
+                    request.Dispose();
             }
         }
-        finally { _activeDependencies.Remove(active); }
+        finally
+        {
+            _activeDependencies.Remove(active);
+        }
     }
 
     // Recorded effect items are records, so the owner compares by reference: two effects with equal data and
@@ -79,7 +106,8 @@ internal sealed partial class RenderRequestExecutor
         private readonly object? _owner = owner;
         private readonly object _identity = identity;
 
-        public bool Equals(OwnedIdentity other) => ReferenceEquals(_owner, other._owner) && _identity.Equals(other._identity);
+        public bool Equals(OwnedIdentity other) =>
+            ReferenceEquals(_owner, other._owner) && _identity.Equals(other._identity);
 
         public override bool Equals(object? obj) => obj is OwnedIdentity other && Equals(other);
 

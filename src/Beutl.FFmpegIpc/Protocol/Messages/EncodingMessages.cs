@@ -69,9 +69,13 @@ public sealed class EncodeStartRequest
     public string? AudioSharedMemoryName2 { get; set; }
 
     // The four buffer names of the encode that id identifies, whichever side names them.
-    internal static (string Video0, string Video1, string Audio0, string Audio1) SharedMemoryNames(string id)
-        => ($"beutl-ffmpeg-encode-video-{id}-0", $"beutl-ffmpeg-encode-video-{id}-1",
-            $"beutl-ffmpeg-encode-audio-{id}-0", $"beutl-ffmpeg-encode-audio-{id}-1");
+    internal static (string Video0, string Video1, string Audio0, string Audio1) SharedMemoryNames(string id) =>
+        (
+            $"beutl-ffmpeg-encode-video-{id}-0",
+            $"beutl-ffmpeg-encode-video-{id}-1",
+            $"beutl-ffmpeg-encode-audio-{id}-0",
+            $"beutl-ffmpeg-encode-audio-{id}-1"
+        );
 }
 
 public sealed class EncodeStartAckMessage
@@ -89,6 +93,7 @@ public sealed class EncodeStartAckMessage
 public sealed class RequestFrameMessage
 {
     public long FrameIndex { get; set; }
+
     // ダブルバッファリング: 書き込み先バッファのインデックス (0 or 1)
     public int BufferIndex { get; set; }
 }
@@ -115,6 +120,7 @@ public sealed class RequestSampleMessage
 {
     public long Offset { get; set; }
     public long Length { get; set; }
+
     // ダブルバッファリング: 書き込み先バッファのインデックス (0 or 1)
     public int BufferIndex { get; set; }
 }

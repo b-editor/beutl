@@ -36,18 +36,21 @@ public sealed class DegradedPreviewCachePurityTests
         using RenderNodeRenderer renderer = CreateRenderer(root, factory, RenderIntent.Preview);
         using RenderTarget target = new CpuRenderTarget(
             PixelRect.FromRect(s_bounds, 1).Width,
-            PixelRect.FromRect(s_bounds, 1).Height);
+            PixelRect.FromRect(s_bounds, 1).Height
+        );
         using var delivery = new ImmediateCanvas(
             target,
             RenderIntent.Delivery,
             density: 1,
             maxWorkingScale: 1,
-            logicalSize: s_bounds.Size);
+            logicalSize: s_bounds.Size
+        );
 
         Assert.That(
             () => renderer.Render(delivery),
             Throws.TypeOf<RenderTargetAllocationException>(),
-            "A preview request must not be allowed to drop content into a delivery surface.");
+            "A preview request must not be allowed to drop content into a delivery surface."
+        );
     }
 
     [Test]
@@ -76,10 +79,16 @@ public sealed class DegradedPreviewCachePurityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(factory.Declined, Is.GreaterThan(0),
-                "The fixture must actually make the brush run out of targets.");
-            Assert.That(cacheable.Cache.IsCached, Is.False,
-                "A frame whose brush degraded to transparent must not leave those pixels in the cache.");
+            Assert.That(
+                factory.Declined,
+                Is.GreaterThan(0),
+                "The fixture must actually make the brush run out of targets."
+            );
+            Assert.That(
+                cacheable.Cache.IsCached,
+                Is.False,
+                "A frame whose brush degraded to transparent must not leave those pixels in the cache."
+            );
         });
     }
 
@@ -109,10 +118,16 @@ public sealed class DegradedPreviewCachePurityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(factory.Declined, Is.GreaterThan(0),
-                "The fixture must actually make the brush run out of targets.");
-            Assert.That(probe.Commits, Is.Zero,
-                "A snapshot sink outlives the frame, so a degraded frame has nothing fit to commit to it.");
+            Assert.That(
+                factory.Declined,
+                Is.GreaterThan(0),
+                "The fixture must actually make the brush run out of targets."
+            );
+            Assert.That(
+                probe.Commits,
+                Is.Zero,
+                "A snapshot sink outlives the frame, so a degraded frame has nothing fit to commit to it."
+            );
         });
     }
 
@@ -126,10 +141,16 @@ public sealed class DegradedPreviewCachePurityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(factory.Declined, Is.GreaterThan(0),
-                "The fixture must actually make the tile brush run out of targets.");
-            Assert.That(probe.Commits, Is.Zero,
-                "A frame whose tile fill degraded to transparent has nothing fit to outlive it.");
+            Assert.That(
+                factory.Declined,
+                Is.GreaterThan(0),
+                "The fixture must actually make the tile brush run out of targets."
+            );
+            Assert.That(
+                probe.Commits,
+                Is.Zero,
+                "A frame whose tile fill degraded to transparent has nothing fit to outlive it."
+            );
         });
     }
 
@@ -142,8 +163,11 @@ public sealed class DegradedPreviewCachePurityTests
         Assert.Multiple(() =>
         {
             Assert.That(factory.Declined, Is.Zero, "precondition: nothing ran out of targets");
-            Assert.That(probe.Commits, Is.EqualTo(1),
-                "Without this the guard above would hold for a frame that never committed anything.");
+            Assert.That(
+                probe.Commits,
+                Is.EqualTo(1),
+                "Without this the guard above would hold for a frame that never committed anything."
+            );
         });
     }
 
@@ -217,7 +241,8 @@ public sealed class DegradedPreviewCachePurityTests
     }
 
     private sealed class ThrowingBackdropSinkProbeNode(InvalidOperationException primaryFailure)
-        : SnapshotBackdropRenderNode, IBuiltInBackdropCaptureSink
+        : SnapshotBackdropRenderNode,
+            IBuiltInBackdropCaptureSink
     {
         public Bitmap? ReceivedBitmap { get; private set; }
 
@@ -243,10 +268,16 @@ public sealed class DegradedPreviewCachePurityTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(factory.Declined, Is.GreaterThan(0),
-                    "The fixture must actually make the nested brush run out of targets.");
-                Assert.That(parent.Cache.IsCached, Is.False,
-                    "A parent compositing a degraded nested request must not cache the result.");
+                Assert.That(
+                    factory.Declined,
+                    Is.GreaterThan(0),
+                    "The fixture must actually make the nested brush run out of targets."
+                );
+                Assert.That(
+                    parent.Cache.IsCached,
+                    Is.False,
+                    "A parent compositing a degraded nested request must not cache the result."
+                );
             });
         }
     }
@@ -284,7 +315,8 @@ public sealed class DegradedPreviewCachePurityTests
                 OpaqueRenderBoundsContract.Source(bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
             context.Publish(context.ContributeValues(context.OpaqueSource(description)));
         }
     }
@@ -319,25 +351,32 @@ public sealed class DegradedPreviewCachePurityTests
         var factory = new BudgetedTargetFactory(budget: 2);
         using RenderNodeRenderer renderer = CreateRenderer(node, factory, RenderIntent.Preview);
 
-        Assert.That(() => renderer.Rasterize().Dispose(), Throws.Nothing,
-            "A copy that exists only to warm a cache must not fail a frame whose pixels are fine.");
-        Assert.That(factory.Declined, Is.GreaterThan(0),
-            "The fixture must actually deny the cache its copy.");
+        Assert.That(
+            () => renderer.Rasterize().Dispose(),
+            Throws.Nothing,
+            "A copy that exists only to warm a cache must not fail a frame whose pixels are fine."
+        );
+        Assert.That(factory.Declined, Is.GreaterThan(0), "The fixture must actually deny the cache its copy.");
     }
 
     private static RenderNodeRenderer CreateRenderer(
         RenderNode node,
         IRenderTargetFactory factory,
-        RenderIntent intent)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = intent,
-            TargetDomain = s_bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Enabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, factory);
+        RenderIntent intent
+    ) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = intent,
+                TargetDomain = s_bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Enabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            factory
+        );
 
     /// <summary>A node that publishes one opaque source and therefore needs a buffer of its own.</summary>
     private sealed class IntermediateNode(Rect bounds) : RenderNode
@@ -355,7 +394,8 @@ public sealed class DegradedPreviewCachePurityTests
                 OpaqueRenderBoundsContract.Source(bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
             context.Publish(context.ContributeValues(context.OpaqueSource(description)));
         }
     }

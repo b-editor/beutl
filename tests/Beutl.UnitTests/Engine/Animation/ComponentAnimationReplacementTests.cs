@@ -15,7 +15,10 @@ public class ComponentAnimationReplacementTests
         var value = new Vector4(1, 2, 3, 4);
         var input = new Vector4(10, 20, 30, 40);
 
-        Assert.That(ComponentAnimations.ReplaceEditedComponents(value, input, mask), Is.EqualTo(new Vector4(x, y, z, w)));
+        Assert.That(
+            ComponentAnimations.ReplaceEditedComponents(value, input, mask),
+            Is.EqualTo(new Vector4(x, y, z, w))
+        );
     }
 
     [Test]

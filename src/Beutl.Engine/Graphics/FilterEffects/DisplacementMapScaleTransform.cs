@@ -18,7 +18,11 @@ public partial class DisplacementMapScaleTransform : DisplacementMapTransform
     public IExpressionProperty<float> Scale { get; } = Property.CreateAnimatable<float>(100);
 
     [Display(Name = nameof(GraphicsStrings.ScaleTransform_ScaleX), ResourceType = typeof(GraphicsStrings))]
-    [CombinedEditor(nameof(ScaleY), Name = nameof(GraphicsStrings.ScaleTransform_ScaleXY), ResourceType = typeof(GraphicsStrings))]
+    [CombinedEditor(
+        nameof(ScaleY),
+        Name = nameof(GraphicsStrings.ScaleTransform_ScaleXY),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<float> ScaleX { get; } = Property.CreateAnimatable<float>(100);
 
     [Display(Name = nameof(GraphicsStrings.ScaleTransform_ScaleY), ResourceType = typeof(GraphicsStrings))]
@@ -34,12 +38,14 @@ public partial class DisplacementMapScaleTransform : DisplacementMapTransform
     public partial class Resource
     {
         public override void ApplyTo(
-            Brush.Resource displacementMap, GradientSpreadMethod spreadMethod,
-            DisplacementMapChannel channel, bool signed, FilterEffectContext context)
+            Brush.Resource displacementMap,
+            GradientSpreadMethod spreadMethod,
+            DisplacementMapChannel channel,
+            bool signed,
+            FilterEffectContext context
+        )
         {
-            var scale = new Vector2(
-                Scale * ScaleX / 10000,
-                Scale * ScaleY / 10000);
+            var scale = new Vector2(Scale * ScaleX / 10000, Scale * ScaleY / 10000);
             ApplyCore(
                 context,
                 displacementMap,
@@ -49,7 +55,8 @@ public partial class DisplacementMapScaleTransform : DisplacementMapTransform
                 DrawableMapTransformKind.Scale,
                 scale,
                 angle: 0,
-                center: new Vector2(CenterX, CenterY));
+                center: new Vector2(CenterX, CenterY)
+            );
         }
     }
 }

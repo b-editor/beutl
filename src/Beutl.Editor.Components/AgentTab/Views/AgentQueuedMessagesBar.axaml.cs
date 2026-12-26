@@ -20,20 +20,30 @@ internal sealed partial class AgentQueuedMessagesBar : UserControl
 
     private void OnReorderKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Up or Key.Down)
+        if (
+            e.KeyModifiers != KeyModifiers.None
+            || e.Key is not (Key.Up or Key.Down)
             || DataContext is not AgentTabViewModel { CanReorderQueuedMessages: true } viewModel
-            || sender is not Button { DataContext: AgentQueuedMessage message })
+            || sender is not Button { DataContext: AgentQueuedMessage message }
+        )
             return;
 
         e.Handled = true;
         viewModel.MoveQueuedMessage(message, e.Key == Key.Up ? -1 : 1);
-        Dispatcher.UIThread.Post(() =>
-        {
-            var handle = QueueRows.GetVisualDescendants().OfType<Button>().FirstOrDefault(button =>
-                button.Name == "ReorderHandle" && ReferenceEquals(button.DataContext, message));
-            handle?.Focus();
-            handle?.BringIntoView();
-        }, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                var handle = QueueRows
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .FirstOrDefault(button =>
+                        button.Name == "ReorderHandle" && ReferenceEquals(button.DataContext, message)
+                    );
+                handle?.Focus();
+                handle?.BringIntoView();
+            },
+            DispatcherPriority.Loaded
+        );
     }
 
     private async void OnEdit(object? sender, RoutedEventArgs e)
@@ -56,9 +66,12 @@ internal sealed class AgentQueuedMessageDragBehavior : GenericDragBehavior
 {
     protected override void OnMoveDraggedItem(ItemsControl? itemsControl, int oldIndex, int newIndex)
     {
-        if (itemsControl?.DataContext is AgentTabViewModel viewModel
+        if (
+            itemsControl?.DataContext is AgentTabViewModel viewModel
             && AssociatedObject?.DataContext is AgentQueuedMessage message
-            && oldIndex < itemsControl.ItemCount && ReferenceEquals(itemsControl.Items[oldIndex], message))
+            && oldIndex < itemsControl.ItemCount
+            && ReferenceEquals(itemsControl.Items[oldIndex], message)
+        )
         {
             viewModel.MoveQueuedMessage(message, newIndex - oldIndex);
         }

@@ -11,7 +11,8 @@ internal static class VectorEditorBindingHelper
     public static void ApplyNumberAttributes<TElement>(
         IPropertyAdapter adapter,
         Action<TElement, TElement> setSteps,
-        Action<string?> setFormat)
+        Action<string?> setFormat
+    )
         where TElement : INumber<TElement>
     {
         var attrs = adapter.GetAttributes();
@@ -29,35 +30,38 @@ internal static class VectorEditorBindingHelper
     }
 
     public static void ApplyNumberAttributes<TElement>(Vector2Editor<TElement> editor, IPropertyAdapter adapter)
-        where TElement : INumber<TElement>
-        => ApplyNumberAttributes<TElement>(
+        where TElement : INumber<TElement> =>
+        ApplyNumberAttributes<TElement>(
             adapter,
             (large, small) =>
             {
                 editor.LargeChange = large;
                 editor.SmallChange = small;
             },
-            format => editor.NumberFormat = format);
+            format => editor.NumberFormat = format
+        );
 
     public static void ApplyNumberAttributes<TElement>(Vector3Editor<TElement> editor, IPropertyAdapter adapter)
-        where TElement : INumber<TElement>
-        => ApplyNumberAttributes<TElement>(
+        where TElement : INumber<TElement> =>
+        ApplyNumberAttributes<TElement>(
             adapter,
             (large, small) =>
             {
                 editor.LargeChange = large;
                 editor.SmallChange = small;
             },
-            format => editor.NumberFormat = format);
+            format => editor.NumberFormat = format
+        );
 
     public static void ApplyNumberAttributes<TElement>(Vector4Editor<TElement> editor, IPropertyAdapter adapter)
-        where TElement : INumber<TElement>
-        => ApplyNumberAttributes<TElement>(
+        where TElement : INumber<TElement> =>
+        ApplyNumberAttributes<TElement>(
             adapter,
             (large, small) =>
             {
                 editor.LargeChange = large;
                 editor.SmallChange = small;
             },
-            format => editor.NumberFormat = format);
+            format => editor.NumberFormat = format
+        );
 }

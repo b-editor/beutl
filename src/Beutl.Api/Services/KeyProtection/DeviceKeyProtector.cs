@@ -58,9 +58,10 @@ internal sealed class DeviceKeyProtector(IKeyCipher? cipher)
 
         try
         {
-            string? encrypted = cipher is not null && text.StartsWith($"{cipher.Name}:", StringComparison.Ordinal)
-                ? text[(cipher.Name.Length + 1)..]
-                : null;
+            string? encrypted =
+                cipher is not null && text.StartsWith($"{cipher.Name}:", StringComparison.Ordinal)
+                    ? text[(cipher.Name.Length + 1)..]
+                    : null;
             string privateKey = encrypted is null
                 ? text
                 : Encoding.UTF8.GetString(cipher!.Decrypt(Convert.FromBase64String(encrypted)));

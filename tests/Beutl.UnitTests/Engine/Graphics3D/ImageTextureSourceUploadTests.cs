@@ -34,8 +34,7 @@ public class ImageTextureSourceUploadTests
     [Test]
     public void StraightColorUpload_KeepsTheColorsUnderAlphaZero()
     {
-        using var source = new Bitmap(new SKBitmap(
-            new SKImageInfo(2, 1, SKColorType.Rgba8888, SKAlphaType.Unpremul)));
+        using var source = new Bitmap(new SKBitmap(new SKImageInfo(2, 1, SKColorType.Rgba8888, SKAlphaType.Unpremul)));
         new byte[] { 255, 128, 0, 0, 255, 128, 0, 255 }.CopyTo(source.GetPixelSpan<byte>());
 
         using Bitmap upload = ImageTextureSource.Resource.CreateStraightColorUploadBitmap(source);
@@ -206,18 +205,22 @@ public class ImageTextureSourceUploadTests
     public void GetTexture_ReplacesTheCachedUploadWhenTheContextChanges(TextureContentKind contentKind)
     {
         var (definition, firstContext, firstCreated) = CreateSource(
-            $"{nameof(GetTexture_ReplacesTheCachedUploadWhenTheContextChanges)}-{contentKind}");
+            $"{nameof(GetTexture_ReplacesTheCachedUploadWhenTheContextChanges)}-{contentKind}"
+        );
         using var resource = (ImageTextureSource.Resource)definition.ToResource(CompositionContext.Default);
         ITexture2D? first = resource.GetTexture(firstContext.Object, 1f, contentKind);
         var secondCreated = new List<FakeTexture>();
         var secondContext = new Mock<IGraphicsContext>();
-        secondContext.Setup(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()))
-            .Returns((int width, int height, TextureFormat format) =>
-            {
-                var texture = new FakeTexture(width, height, format, () => false);
-                secondCreated.Add(texture);
-                return texture;
-            });
+        secondContext
+            .Setup(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()))
+            .Returns(
+                (int width, int height, TextureFormat format) =>
+                {
+                    var texture = new FakeTexture(width, height, format, () => false);
+                    secondCreated.Add(texture);
+                    return texture;
+                }
+            );
 
         ITexture2D? second = resource.GetTexture(secondContext.Object, 1f, contentKind);
 
@@ -255,8 +258,9 @@ public class ImageTextureSourceUploadTests
     public void GetTexture_ReleasesTheTextureWhenTheUploadFails()
     {
         bool failUploads = true;
-        var (definition, context, created) = CreateSource(
-            nameof(GetTexture_ReleasesTheTextureWhenTheUploadFails), () => failUploads);
+        var (definition, context, created) = CreateSource(nameof(GetTexture_ReleasesTheTextureWhenTheUploadFails), () =>
+            failUploads
+        );
         using var resource = (ImageTextureSource.Resource)definition.ToResource(CompositionContext.Default);
 
         Assert.That(() => resource.GetTexture(context.Object), Throws.InvalidOperationException);
@@ -274,14 +278,19 @@ public class ImageTextureSourceUploadTests
               <rect width="10" height="10" fill="#ff0000"/>
             </svg>
             """;
-        var (definition, context, created) = CreateSvgSource(nameof(GetTexture_RasterizesSvgAtSurfaceDensity), halfRedSvg);
+        var (definition, context, created) = CreateSvgSource(
+            nameof(GetTexture_RasterizesSvgAtSurfaceDensity),
+            halfRedSvg
+        );
         using var resource = (ImageTextureSource.Resource)definition.ToResource(CompositionContext.Default);
 
         ITexture2D? texture = resource.GetTexture(context.Object, 4f, TextureContentKind.Color);
 
         Assert.That(texture, Is.SameAs(created.Single()));
         FakeTexture uploaded = created.Single();
-        ReadOnlySpan<Half> pixels = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Half>(uploaded.UploadedData);
+        ReadOnlySpan<Half> pixels = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Half>(
+            uploaded.UploadedData
+        );
         int rowOffset = 20 * uploaded.Width * 4;
         using (Assert.EnterMultipleScope())
         {
@@ -303,7 +312,10 @@ public class ImageTextureSourceUploadTests
               <rect width="10" height="10" fill="#ff0000"/>
             </svg>
             """;
-        var (definition, context, created) = CreateSvgSource(nameof(GetTexture_RasterizesSvgDataMapAtSurfaceDensity), halfRedSvg);
+        var (definition, context, created) = CreateSvgSource(
+            nameof(GetTexture_RasterizesSvgDataMapAtSurfaceDensity),
+            halfRedSvg
+        );
         using var resource = (ImageTextureSource.Resource)definition.ToResource(CompositionContext.Default);
 
         ITexture2D? texture = resource.GetTexture(context.Object, 4f, TextureContentKind.Data);
@@ -334,7 +346,9 @@ public class ImageTextureSourceUploadTests
             </svg>
             """;
         var (definition, context, created) = CreateSvgSource(
-            nameof(GetTexture_ReuploadsSvgWhenSurfaceDensityChangesAndReusesWhenUnchanged), halfRedSvg);
+            nameof(GetTexture_ReuploadsSvgWhenSurfaceDensityChangesAndReusesWhenUnchanged),
+            halfRedSvg
+        );
         using var resource = (ImageTextureSource.Resource)definition.ToResource(CompositionContext.Default);
 
         ITexture2D? first = resource.GetTexture(context.Object, 1f);
@@ -365,7 +379,10 @@ public class ImageTextureSourceUploadTests
             </svg>
             """;
         var (definition, context, created) = CreateSvgSource(
-            nameof(GetTexture_UploadsOversizedSvgClampedToDeviceAndPixelBudgets), oversizedSvg, maxAttachmentDimension: 256);
+            nameof(GetTexture_UploadsOversizedSvgClampedToDeviceAndPixelBudgets),
+            oversizedSvg,
+            maxAttachmentDimension: 256
+        );
         using var resource = (ImageTextureSource.Resource)definition.ToResource(CompositionContext.Default);
         Assert.That(resource.Source!.Bitmap, Is.Null, "A 16384x16384 SVG has no default declared-size bitmap.");
 
@@ -400,7 +417,8 @@ public class ImageTextureSourceUploadTests
         var (definition, context, created) = CreateSvgSource(
             nameof(GetStraightColorTexture_ReturnsNullForOversizedSvgWithoutDroppingCachedColorTexture),
             oversizedSvg,
-            maxAttachmentDimension: 128);
+            maxAttachmentDimension: 128
+        );
         using var resource = (ImageTextureSource.Resource)definition.ToResource(CompositionContext.Default);
 
         ITexture2D? color = resource.GetTexture(context.Object, 1f);
@@ -443,15 +461,30 @@ public class ImageTextureSourceUploadTests
               <rect width="1" height="1" fill="#ff0000"/>
             </svg>
             """;
-        var (definition, context, _) = CreateSvgSource(nameof(TryGetAlpha_MatchesDensityScaledSvgTextureAtEdge), twoByOneSvg);
+        var (definition, context, _) = CreateSvgSource(
+            nameof(TryGetAlpha_MatchesDensityScaledSvgTextureAtEdge),
+            twoByOneSvg
+        );
         using var resource = (ImageTextureSource.Resource)definition.ToResource(CompositionContext.Default);
 
         // At density 1 (2x1 texture), u = 0.4 linearly filters between texel 0 (1.0) and texel 1 (0.0) -> 0.7.
-        Assert.That(resource.TryGetAlpha(new System.Numerics.Vector2(0.4f, 0.5f), out float alpha1x, surfaceDensity: 1f), Is.True);
+        Assert.That(
+            resource.TryGetAlpha(new System.Numerics.Vector2(0.4f, 0.5f), out float alpha1x, surfaceDensity: 1f),
+            Is.True
+        );
         // At density 8 (16x8 texture), u = 0.4 samples texels 5 and 6 (both fully opaque) -> 1.0.
-        Assert.That(resource.TryGetAlpha(new System.Numerics.Vector2(0.4f, 0.5f), out float alpha8x, surfaceDensity: 8f), Is.True);
-        Assert.That(resource.TryGetAlpha(new System.Numerics.Vector2(0.5f, 0.5f), out float edge8x, surfaceDensity: 8f), Is.True);
-        Assert.That(resource.TryGetAlpha(new System.Numerics.Vector2(0.6f, 0.5f), out float right8x, surfaceDensity: 8f), Is.True);
+        Assert.That(
+            resource.TryGetAlpha(new System.Numerics.Vector2(0.4f, 0.5f), out float alpha8x, surfaceDensity: 8f),
+            Is.True
+        );
+        Assert.That(
+            resource.TryGetAlpha(new System.Numerics.Vector2(0.5f, 0.5f), out float edge8x, surfaceDensity: 8f),
+            Is.True
+        );
+        Assert.That(
+            resource.TryGetAlpha(new System.Numerics.Vector2(0.6f, 0.5f), out float right8x, surfaceDensity: 8f),
+            Is.True
+        );
 
         // Once uploaded at density 8, callers that omit surfaceDensity still match the uploaded texture size.
         resource.GetTexture(context.Object, 8f);
@@ -468,21 +501,30 @@ public class ImageTextureSourceUploadTests
     }
 
     private static (ImageTextureSource, Mock<IGraphicsContext>, List<FakeTexture>) CreateSvgSource(
-        string name, string svgContent, int maxAttachmentDimension = 0)
+        string name,
+        string svgContent,
+        int maxAttachmentDimension = 0
+    )
     {
         var created = new List<FakeTexture>();
         var context = new Mock<IGraphicsContext>();
         if (maxAttachmentDimension > 0)
             context.SetupGet(c => c.MaxAttachmentDimension).Returns(maxAttachmentDimension);
-        context.Setup(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()))
-            .Returns((int width, int height, TextureFormat format) =>
-            {
-                var texture = new FakeTexture(width, height, format, () => false);
-                created.Add(texture);
-                return texture;
-            });
+        context
+            .Setup(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()))
+            .Returns(
+                (int width, int height, TextureFormat format) =>
+                {
+                    var texture = new FakeTexture(width, height, format, () => false);
+                    created.Add(texture);
+                    return texture;
+                }
+            );
 
-        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{nameof(ImageTextureSourceUploadTests)}-{name}.svg");
+        string path = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"{nameof(ImageTextureSourceUploadTests)}-{name}.svg"
+        );
         File.WriteAllText(path, svgContent);
         var image = new ImageSource();
         image.ReadFrom(new Uri(path));
@@ -491,25 +533,30 @@ public class ImageTextureSourceUploadTests
     }
 
     private static (ImageTextureSource, Mock<IGraphicsContext>, List<FakeTexture>) CreateSource(
-        string name, Func<bool>? failUploads = null)
+        string name,
+        Func<bool>? failUploads = null
+    )
     {
         var created = new List<FakeTexture>();
         var context = new Mock<IGraphicsContext>();
-        context.Setup(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()))
-            .Returns((int width, int height, TextureFormat format) =>
-            {
-                var texture = new FakeTexture(width, height, format, failUploads ?? (() => false));
-                created.Add(texture);
-                return texture;
-            });
+        context
+            .Setup(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()))
+            .Returns(
+                (int width, int height, TextureFormat format) =>
+                {
+                    var texture = new FakeTexture(width, height, format, failUploads ?? (() => false));
+                    created.Add(texture);
+                    return texture;
+                }
+            );
 
         var definition = new ImageTextureSource();
         definition.Source.Value = Image(name);
         return (definition, context, created);
     }
 
-    private static string ImagePath(string name)
-        => Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{nameof(ImageTextureSourceUploadTests)}-{name}.png");
+    private static string ImagePath(string name) =>
+        Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{nameof(ImageTextureSourceUploadTests)}-{name}.png");
 
     private static ImageSource Image(string name)
     {
@@ -572,21 +619,13 @@ public class ImageTextureSourceUploadTests
 
         public SKSurface CreateSkiaSurface() => throw new NotSupportedException();
 
-        public void PrepareForRender()
-        {
-        }
+        public void PrepareForRender() { }
 
-        public void PrepareForSampling()
-        {
-        }
+        public void PrepareForSampling() { }
 
-        public void PrepareForSkiaRendering()
-        {
-        }
+        public void PrepareForSkiaRendering() { }
 
-        public void PrepareForSkiaSampling(bool requireCompletion)
-        {
-        }
+        public void PrepareForSkiaSampling(bool requireCompletion) { }
 
         public void Dispose() => Disposed = true;
     }

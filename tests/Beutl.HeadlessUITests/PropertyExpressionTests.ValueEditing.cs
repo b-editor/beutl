@@ -30,7 +30,11 @@ using Moq;
 using Reactive.Bindings;
 using AvaPoint = Avalonia.Point;
 using Point = Beutl.Graphics.Point;
-using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    Beutl.Graphics.Point,
+    (float, float)
+>;
 using RelativePoint = Beutl.Graphics.RelativePoint;
 using RelativeRect = Beutl.Graphics.RelativeRect;
 using RelativeUnit = Beutl.Graphics.RelativeUnit;
@@ -130,7 +134,10 @@ public partial class PropertyExpressionTests
         using var scope = new ValueEditScope<Point>(new(100, 200), "new Point(Value.X * 12, Value.Y)");
         var context = (IValueEditorContext<(float, float)>)scope.Model;
 
-        Assert.That(context.PreviewEdit((1, 200), new ValueEditRequest { EditedComponents = 0b01 }), Is.EqualTo((12f, 200f)));
+        Assert.That(
+            context.PreviewEdit((1, 200), new ValueEditRequest { EditedComponents = 0b01 }),
+            Is.EqualTo((12f, 200f))
+        );
         Assert.That(scope.Property.Value, Is.EqualTo(new Point(1, 200)));
         var shown = context.PreviewEdit((12, 200), new ValueEditRequest { EditedComponents = 0b01 });
         Assert.That(shown, Is.EqualTo((144f, 200f)));
@@ -202,17 +209,24 @@ public partial class PropertyExpressionTests
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
-    public void A_uniform_relative_point_edit_writes_both_components_under_an_expression(bool showUnderlying)
-        => AssertUniformRelativeEdit(new RelativePoint(100, 200, RelativeUnit.Absolute),
-            "new RelativePoint(150, 250, RelativeUnit.Absolute)", new RelativePoint(250, 250, RelativeUnit.Absolute), showUnderlying);
+    public void A_uniform_relative_point_edit_writes_both_components_under_an_expression(bool showUnderlying) =>
+        AssertUniformRelativeEdit(
+            new RelativePoint(100, 200, RelativeUnit.Absolute),
+            "new RelativePoint(150, 250, RelativeUnit.Absolute)",
+            new RelativePoint(250, 250, RelativeUnit.Absolute),
+            showUnderlying
+        );
 
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
-    public void A_uniform_relative_rect_edit_writes_all_components_under_an_expression(bool showUnderlying)
-        => AssertUniformRelativeEdit(new RelativeRect(100, 200, 300, 400, RelativeUnit.Absolute),
+    public void A_uniform_relative_rect_edit_writes_all_components_under_an_expression(bool showUnderlying) =>
+        AssertUniformRelativeEdit(
+            new RelativeRect(100, 200, 300, 400, RelativeUnit.Absolute),
             "new RelativeRect(150, 250, 350, 450, RelativeUnit.Absolute)",
-            new RelativeRect(250, 250, 250, 250, RelativeUnit.Absolute), showUnderlying);
+            new RelativeRect(250, 250, 250, 250, RelativeUnit.Absolute),
+            showUnderlying
+        );
 
     private static void AssertUniformRelativeEdit<T>(T initial, string expression, T edited, bool showUnderlying)
     {
@@ -244,7 +258,10 @@ public partial class PropertyExpressionTests
     public void A_masked_relative_point_preview_takes_the_input_unit_and_keeps_the_unedited_component(RelativeUnit unit)
     {
         var initial = new RelativePoint(100, 200, RelativeUnit.Absolute);
-        using var scope = new ValueEditScope<RelativePoint>(initial, "new RelativePoint(150, 250, RelativeUnit.Absolute)");
+        using var scope = new ValueEditScope<RelativePoint>(
+            initial,
+            "new RelativePoint(150, 250, RelativeUnit.Absolute)"
+        );
         var context = (IValueEditorContext<RelativePoint>)scope.Model;
 
         var shown = context.PreviewEdit(new(150, 250, unit), new ValueEditRequest { EditedComponents = 0b01 });
@@ -261,10 +278,16 @@ public partial class PropertyExpressionTests
     public void A_masked_relative_rect_preview_takes_the_input_unit_and_keeps_the_unedited_components(RelativeUnit unit)
     {
         var initial = new RelativeRect(100, 200, 300, 400, RelativeUnit.Absolute);
-        using var scope = new ValueEditScope<RelativeRect>(initial, "new RelativeRect(150, 250, 350, 450, RelativeUnit.Absolute)");
+        using var scope = new ValueEditScope<RelativeRect>(
+            initial,
+            "new RelativeRect(150, 250, 350, 450, RelativeUnit.Absolute)"
+        );
         var context = (IValueEditorContext<RelativeRect>)scope.Model;
 
-        var shown = context.PreviewEdit(new(150, 250, 350, 450, unit), new ValueEditRequest { EditedComponents = 0b1010 });
+        var shown = context.PreviewEdit(
+            new(150, 250, 350, 450, unit),
+            new ValueEditRequest { EditedComponents = 0b1010 }
+        );
         Assert.That(scope.Property.Value, Is.EqualTo(new RelativeRect(100, 250, 300, 450, unit)));
         context.ConfirmEdit(shown, shown);
         Assert.That(scope.History.UndoCount, Is.EqualTo(1));
@@ -377,7 +400,12 @@ public partial class PropertyExpressionTests
     [TestCase(true)]
     public void A_point_drag_offsets_each_component_including_separated_keyframes(bool separated)
     {
-        using var scope = new ValueEditScope<Point>(new(100, 200), "new Point(Value.X + 50, Value.Y - 20)", animated: separated, separated: separated);
+        using var scope = new ValueEditScope<Point>(
+            new(100, 200),
+            "new Point(Value.X + 50, Value.Y - 20)",
+            animated: separated,
+            separated: separated
+        );
         Assert.That(scope.Model.SetCurrentValueAndGetCoerced(new(155, 190)), Is.EqualTo(new Point(155, 190)));
         Assert.That(scope.Model.SetCurrentValueAndGetCoerced(new(160, 185)), Is.EqualTo(new Point(160, 185)));
         scope.Model.SetValue(new(150, 180), new(160, 185));
@@ -395,8 +423,10 @@ public partial class PropertyExpressionTests
     [AvaloniaTest]
     public void Changing_relative_units_during_a_drag_uses_the_absolute_input()
     {
-        using var scope = new ValueEditScope<RelativePoint>(new(0.1f, 0.2f, RelativeUnit.Relative),
-            "new RelativePoint(Value.Point.X + 0.5f, Value.Point.Y + 0.5f, Value.Unit)");
+        using var scope = new ValueEditScope<RelativePoint>(
+            new(0.1f, 0.2f, RelativeUnit.Relative),
+            "new RelativePoint(Value.Point.X + 0.5f, Value.Point.Y + 0.5f, Value.Unit)"
+        );
         var input = new RelativePoint(80, 90, RelativeUnit.Absolute);
         scope.Model.SetCurrentValueAndGetCoerced(input);
         scope.Model.SetValue(new(0.6f, 0.7f, RelativeUnit.Relative), input);
@@ -406,18 +436,20 @@ public partial class PropertyExpressionTests
     }
 
     [AvaloniaTest]
-    public void Escape_cancels_a_relative_point_drag()
-        => AssertRelativeDragCanBeCancelled(new RelativePoint(0.1f, 0.2f, RelativeUnit.Relative));
+    public void Escape_cancels_a_relative_point_drag() =>
+        AssertRelativeDragCanBeCancelled(new RelativePoint(0.1f, 0.2f, RelativeUnit.Relative));
 
     [AvaloniaTest]
-    public void Escape_cancels_a_relative_rectangle_drag()
-        => AssertRelativeDragCanBeCancelled(new RelativeRect(10, 20, 30, 40, RelativeUnit.Absolute));
+    public void Escape_cancels_a_relative_rectangle_drag() =>
+        AssertRelativeDragCanBeCancelled(new RelativeRect(10, 20, 30, 40, RelativeUnit.Absolute));
 
     [AvaloniaTest]
     public void A_color_drag_can_decrease_unsigned_components_without_wrapping()
     {
-        using var scope = new ValueEditScope<Color>(Color.FromArgb(255, 100, 200, 30),
-            "Color.FromArgb(Value.A, (byte)(Value.R + 50), Value.G, Value.B)");
+        using var scope = new ValueEditScope<Color>(
+            Color.FromArgb(255, 100, 200, 30),
+            "Color.FromArgb(Value.A, (byte)(Value.R + 50), Value.G, Value.B)"
+        );
         Color shown = Color.FromArgb(255, 150, 200, 30);
         Color input = Color.FromArgb(245, 140, 210, 20);
         scope.Model.SetCurrentValueAndGetCoerced(input);
@@ -432,7 +464,10 @@ public partial class PropertyExpressionTests
     {
         using var scope = new ValueEditScope<Color>(Colors.Blue, "Colors.Red");
         using var host = scope.Show();
-        Button button = scope.Control.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "PART_ColorPickerButton");
+        Button button = scope
+            .Control.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(x => x.Name == "PART_ColorPickerButton");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render();
         Assert.That(scope.Property.Value, Is.EqualTo(Colors.Blue));
@@ -446,9 +481,15 @@ public partial class PropertyExpressionTests
     [AvaloniaTest]
     public void Refreshing_an_open_grading_picker_does_not_write_the_expression_result_back()
     {
-        using var scope = new ValueEditScope<GradingColor>(GradingColor.Zero, "Value + new GradingColor(0.5f, 0.5f, 0.5f)");
+        using var scope = new ValueEditScope<GradingColor>(
+            GradingColor.Zero,
+            "Value + new GradingColor(0.5f, 0.5f, 0.5f)"
+        );
         using var host = scope.Show();
-        Button button = scope.Control.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "PART_ColorPickerButton");
+        Button button = scope
+            .Control.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(x => x.Name == "PART_ColorPickerButton");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render();
         scope.Property.Value = GradingColor.One;
@@ -690,12 +731,15 @@ public partial class PropertyExpressionTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void Stepping_a_focused_relative_field_keeps_the_underlying_unit_and_steps_the_underlying_value(bool animated)
+    public void Stepping_a_focused_relative_field_keeps_the_underlying_unit_and_steps_the_underlying_value(
+        bool animated
+    )
     {
         using var scope = new ValueEditScope<RelativePoint>(
             new(0.1f, 0.2f, RelativeUnit.Relative),
             "new RelativePoint(80, 90, RelativeUnit.Absolute)",
-            animated);
+            animated
+        );
         using var host = scope.Show();
         var editor = scope.Control.GetVisualDescendants().OfType<RelativePointEditor>().Single();
         TextBox[] boxes = editor.GetVisualDescendants().OfType<TextBox>().ToArray();
@@ -741,7 +785,10 @@ public partial class PropertyExpressionTests
     public void The_grading_wheel_commits_the_underlying_drag_even_with_a_constant_result(bool constant, bool live)
     {
         string expression = "new GradingColor(0.5f, 0.5f, 0.5f)";
-        using var scope = new ValueEditScope<GradingColor>(GradingColor.Zero, constant ? expression : "Value + " + expression);
+        using var scope = new ValueEditScope<GradingColor>(
+            GradingColor.Zero,
+            constant ? expression : "Value + " + expression
+        );
         using var pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
         var wheel = new ColorGradingWheel();
         var model = (GradingColorEditorViewModel)scope.Model;
@@ -791,7 +838,11 @@ public partial class PropertyExpressionTests
         Assert.Multiple(() =>
         {
             Assert.That(scope.Property.Value, Is.EqualTo(GradingColor.Zero));
-            Assert.That(wheel.Color, Is.EqualTo(new GradingColor(0.5f, 0.5f, 0.5f)), "The wheel shows the result again.");
+            Assert.That(
+                wheel.Color,
+                Is.EqualTo(new GradingColor(0.5f, 0.5f, 0.5f)),
+                "The wheel shows the result again."
+            );
         });
     }
 
@@ -839,7 +890,12 @@ public partial class PropertyExpressionTests
     [TestCase(false, "250", false, 250f)]
     [TestCase(true, "100", false, 100f)]
     [TestCase(true, "100", true, 100f)]
-    public async Task A_uniform_combined_field_edit_writes_both_properties(bool showUnderlying, string input, bool paste, float expected)
+    public async Task A_uniform_combined_field_edit_writes_both_properties(
+        bool showUnderlying,
+        string input,
+        bool paste,
+        float expected
+    )
     {
         var transform = new TranslateTransform { X = { Value = 100 }, Y = { Value = 200 } };
         using var history = new PropertyEditorTestHost.HistoryScope(transform);
@@ -849,7 +905,10 @@ public partial class PropertyExpressionTests
         int before = history.History.UndoCount;
 
         model.IsUniformEditorEnabled.Value = true;
-        Assert.That(PropertyEditorHost.TryCreateControl(model, PropertyEditorSurface.Panel, out Control? control), Is.True);
+        Assert.That(
+            PropertyEditorHost.TryCreateControl(model, PropertyEditorSurface.Panel, out Control? control),
+            Is.True
+        );
         control!.DataContext = model;
         var container = new Border { Focusable = true, Child = control };
         using var host = new ControlHost(container, width: 500, height: 120);
@@ -885,36 +944,64 @@ public partial class PropertyExpressionTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void A_two_component_vector_reports_the_edited_components(bool uniform)
-        => AssertComponentPreviews(new Vector2Editor<float> { IsUniform = uniform }, (10f, 20f), "Second", uniform ? 0b11 : 0b10);
+    public void A_two_component_vector_reports_the_edited_components(bool uniform) =>
+        AssertComponentPreviews(
+            new Vector2Editor<float> { IsUniform = uniform },
+            (10f, 20f),
+            "Second",
+            uniform ? 0b11 : 0b10
+        );
 
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void A_three_component_vector_reports_the_edited_components(bool uniform)
-        => AssertComponentPreviews(new Vector3Editor<float> { IsUniform = uniform }, (10f, 20f, 30f), "Third", uniform ? 0b111 : 0b100);
+    public void A_three_component_vector_reports_the_edited_components(bool uniform) =>
+        AssertComponentPreviews(
+            new Vector3Editor<float> { IsUniform = uniform },
+            (10f, 20f, 30f),
+            "Third",
+            uniform ? 0b111 : 0b100
+        );
 
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void A_four_component_vector_reports_the_edited_components(bool uniform)
-        => AssertComponentPreviews(new Vector4Editor<float> { IsUniform = uniform }, (10f, 20f, 30f, 40f), "Fourth", uniform ? 0b1111 : 0b1000);
+    public void A_four_component_vector_reports_the_edited_components(bool uniform) =>
+        AssertComponentPreviews(
+            new Vector4Editor<float> { IsUniform = uniform },
+            (10f, 20f, 30f, 40f),
+            "Fourth",
+            uniform ? 0b1111 : 0b1000
+        );
 
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void A_relative_point_reports_the_edited_components(bool uniform)
-        => AssertComponentPreviews(new RelativePointEditor { IsUniform = uniform },
-            new RelativePoint(10, 20, RelativeUnit.Absolute), "Second", uniform ? 0b11 : 0b10);
+    public void A_relative_point_reports_the_edited_components(bool uniform) =>
+        AssertComponentPreviews(
+            new RelativePointEditor { IsUniform = uniform },
+            new RelativePoint(10, 20, RelativeUnit.Absolute),
+            "Second",
+            uniform ? 0b11 : 0b10
+        );
 
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void A_relative_rect_reports_the_edited_components(bool uniform)
-        => AssertComponentPreviews(new RelativeRectEditor { IsUniform = uniform },
-            new RelativeRect(10, 20, 30, 40, RelativeUnit.Absolute), "Fourth", uniform ? 0b1111 : 0b1000);
+    public void A_relative_rect_reports_the_edited_components(bool uniform) =>
+        AssertComponentPreviews(
+            new RelativeRectEditor { IsUniform = uniform },
+            new RelativeRect(10, 20, 30, 40, RelativeUnit.Absolute),
+            "Fourth",
+            uniform ? 0b1111 : 0b1000
+        );
 
-    private static void AssertComponentPreviews<TEdit>(VectorEditorBase editor, TEdit shown, string individualPart, int expectedMask)
+    private static void AssertComponentPreviews<TEdit>(
+        VectorEditorBase editor,
+        TEdit shown,
+        string individualPart,
+        int expectedMask
+    )
     {
         using var context = new RecordingValueContext<TEdit>(Observable.Return(shown));
         using var pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
@@ -952,9 +1039,21 @@ public partial class PropertyExpressionTests
     {
         var editor = new Vector2Editor<float>();
         using var context = new RecordingValueContext<(float, float)>(Observable.Return((10f, 20f)));
-        var outer = new PropertyEditorValueChangedEventArgs<(float, float)>((30, 20), (10, 20), PropertyEditor.ValueChangedEvent);
-        var inner = new PropertyEditorValueChangedEventArgs<(float, float)>((10, 40), (10, 20), PropertyEditor.ValueChangedEvent);
-        var raw = new PropertyEditorValueChangedEventArgs<(float, float)>((10, 50), (10, 20), PropertyEditor.ValueChangedEvent);
+        var outer = new PropertyEditorValueChangedEventArgs<(float, float)>(
+            (30, 20),
+            (10, 20),
+            PropertyEditor.ValueChangedEvent
+        );
+        var inner = new PropertyEditorValueChangedEventArgs<(float, float)>(
+            (10, 40),
+            (10, 20),
+            PropertyEditor.ValueChangedEvent
+        );
+        var raw = new PropertyEditorValueChangedEventArgs<(float, float)>(
+            (10, 50),
+            (10, 20),
+            PropertyEditor.ValueChangedEvent
+        );
         editor.ValueChanged += (_, args) =>
         {
             if (ReferenceEquals(args, outer))
@@ -987,8 +1086,8 @@ public partial class PropertyExpressionTests
         Assert.That(context.UnmaskedPreview, Is.Null);
     }
 
-    private static TextBox ComponentBox(Control editor, string part)
-        => editor.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == $"PART_Inner{part}TextBox");
+    private static TextBox ComponentBox(Control editor, string part) =>
+        editor.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == $"PART_Inner{part}TextBox");
 
     private static void AssertRelativeDragCanBeCancelled<T>(T initial)
     {
@@ -1022,18 +1121,23 @@ public partial class PropertyExpressionTests
     private static PointRow CreateCombinedPointEditor(TranslateTransform transform)
     {
         var contexts = new List<IPropertyEditorContext>();
-        PropertyEditorResolver.CreateContexts(PropertyAdapterFactory.CreateAdapters(transform),
-            [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
+        PropertyEditorResolver.CreateContexts(
+            PropertyAdapterFactory.CreateAdapters(transform),
+            [PropertyEditorExtension.Instance],
+            PropertyEditorSurface.Panel,
+            contexts.Add
+        );
         var row = contexts.OfType<PointRow>().Single();
         foreach (IPropertyEditorContext context in contexts)
         {
-            if (!ReferenceEquals(context, row)) context.Dispose();
+            if (!ReferenceEquals(context, row))
+                context.Dispose();
         }
         return row;
     }
 
-    private static RecordingValueContext<TEdit> ShowExpressionWhileFocused<TEdit>(IValueEditorContext<TEdit> context)
-        => new(context.EditValue, context.PreviewEdit, context.ConfirmEdit);
+    private static RecordingValueContext<TEdit> ShowExpressionWhileFocused<TEdit>(IValueEditorContext<TEdit> context) =>
+        new(context.EditValue, context.PreviewEdit, context.ConfirmEdit);
 
     private class TestValueContext<TEdit>(IObservable<TEdit> editValue) : IValueEditorContext<TEdit>
     {
@@ -1059,21 +1163,27 @@ public partial class PropertyExpressionTests
         public virtual void ConfirmEdit(TEdit oldValue, TEdit newValue) => ConfirmCount++;
 
         public void Accept(IPropertyEditorContextVisitor visitor) { }
+
         public void Dispose() { }
+
         public void ReadFromJson(JsonObject json) { }
+
         public void WriteToJson(JsonObject json) { }
     }
 
     // Records the previews that carry the edited components, and hands them to preview when given.
     private sealed class RecordingValueContext<TEdit>(
-        IObservable<TEdit> editValue, Func<TEdit, ValueEditRequest, TEdit>? preview = null, Action<TEdit, TEdit>? confirm = null)
-        : TestValueContext<TEdit>(editValue)
+        IObservable<TEdit> editValue,
+        Func<TEdit, ValueEditRequest, TEdit>? preview = null,
+        Action<TEdit, TEdit>? confirm = null
+    ) : TestValueContext<TEdit>(editValue)
     {
         public List<(bool Relative, int Mask)> Previews { get; } = [];
 
         public override TEdit PreviewEdit(TEdit value, ValueEditRequest request)
         {
-            if (request.EditedComponents is not { } mask) return base.PreviewEdit(value, request);
+            if (request.EditedComponents is not { } mask)
+                return base.PreviewEdit(value, request);
 
             Previews.Add((request.Relative, mask));
             return preview is null ? value : preview(value, request);
@@ -1098,7 +1208,8 @@ public partial class PropertyExpressionTests
 
         public override (float, float) PreviewEdit((float, float) value, ValueEditRequest request)
         {
-            if (!request.Focused) return base.PreviewEdit(value, request);
+            if (!request.Focused)
+                return base.PreviewEdit(value, request);
 
             FocusedPreview = value;
             return (150, 250);
@@ -1109,7 +1220,13 @@ public partial class PropertyExpressionTests
     {
         private readonly PropertyEditorTestHost.HistoryScope _history;
 
-        public ValueEditScope(T value, string expression, bool animated = false, bool separated = false, Element? element = null)
+        public ValueEditScope(
+            T value,
+            string expression,
+            bool animated = false,
+            bool separated = false,
+            Element? element = null
+        )
         {
             var owner = new ComponentTestObject<T>();
             Property = owner.Value;
@@ -1120,17 +1237,25 @@ public partial class PropertyExpressionTests
                 animation.KeyFrames.Add(new KeyFrame<T> { Value = { Value = value } });
                 Property.SetKeyFrameAnimation(animation);
             }
-            if (separated) ComponentAnimations.Separate(Property);
+            if (separated)
+                ComponentAnimations.Separate(Property);
             Property.Expression = new StringExpression<T>(expression);
             Expression = (StringExpression<T>)Property.Expression;
             _history = new PropertyEditorTestHost.HistoryScope(owner);
-            (PropertyEditorViewModel model, Control control) = PropertyEditorTestHost.CreateControl(new AnimatablePropertyAdapter<T>(Property, owner));
+            (PropertyEditorViewModel model, Control control) = PropertyEditorTestHost.CreateControl(
+                new AnimatablePropertyAdapter<T>(Property, owner)
+            );
             Model = (PropertyEditorViewModel<T>)model;
             Control = control;
             var clock = new Mock<IEditorClock>();
             clock.SetupGet(x => x.CurrentTime).Returns(new ReactivePropertySlim<MediaTime>(MediaTime.Zero));
-            model.Accept(new PropertyEditorTestHost.ServiceVisitor(
-                (typeof(HistoryManager), History), (typeof(Element), element), (typeof(IEditorClock), clock.Object)));
+            model.Accept(
+                new PropertyEditorTestHost.ServiceVisitor(
+                    (typeof(HistoryManager), History),
+                    (typeof(Element), element),
+                    (typeof(IEditorClock), clock.Object)
+                )
+            );
         }
 
         public AnimatableProperty<T> Property { get; }
@@ -1145,7 +1270,7 @@ public partial class PropertyExpressionTests
             {
                 Content = new Border { Focusable = true, Child = content ?? Control },
                 Width = 500,
-                Height = height
+                Height = height,
             };
             Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
             Beutl.Controls.ControlFonts.SetFonts(window, TestShell.FontManager);

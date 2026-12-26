@@ -23,26 +23,31 @@ public sealed class ShaderGraphMigrationTests
             var effect = new GLSLScriptEffect
             {
                 TimeRange = { Value = TimeRange.FromSeconds(2, 8) },
-                FragmentShader = { Value = """
-                    #version 450
-                    layout(location = 0) out vec4 color;
-                    layout(push_constant) uniform Parameters {
-                        float progress; float duration; float time;
-                        float width; float height; float scale;
-                    } pc;
-                    void main() {
-                        color = gl_FragCoord.x < 1.0
-                            ? vec4(pc.progress, pc.duration, pc.time, 1)
-                            : vec4(pc.width, pc.height, pc.scale, 1);
-                    }
-                    """ }
+                FragmentShader =
+                {
+                    Value = """
+                        #version 450
+                        layout(location = 0) out vec4 color;
+                        layout(push_constant) uniform Parameters {
+                            float progress; float duration; float time;
+                            float width; float height; float scale;
+                        } pc;
+                        void main() {
+                            color = gl_FragCoord.x < 1.0
+                                ? vec4(pc.progress, pc.duration, pc.time, 1)
+                                : vec4(pc.width, pc.height, pc.scale, 1);
+                        }
+                        """,
+                },
             };
             Rect bounds = new(10.25f, 20.25f, 8, 6);
             PixelSize size = PixelRect.FromRect(bounds, scale).Size;
             using ProgramCache<ShaderGraphPipeline> cache = ShaderGraphPipeline.CreateCache();
             foreach (int time in new[] { 4, 8, 4 })
             {
-                using FilterEffect.Resource resource = effect.ToResource(new CompositionContext(MediaTime.FromSeconds(time)));
+                using FilterEffect.Resource resource = effect.ToResource(
+                    new CompositionContext(MediaTime.FromSeconds(time))
+                );
                 using var context = new FilterEffectContext(bounds);
                 context.ApplyTransactional(resource);
                 var graph = ((FEItem_ShaderGraph)context.GetOrderedItems().Single()).Description;
@@ -50,10 +55,17 @@ public sealed class ShaderGraphMigrationTests
                 float[] pixels = ShaderGraphContractTests.Execute(graph, bounds, scale, cache: cache).Pixels;
                 Assert.That(pixels.Take(4), Is.EqualTo(new[] { (time - 2) / 8f, 8f, time - 2f, 1f }));
                 Assert.That(pixels.Skip(4).Take(4), Is.EqualTo(new[] { (float)size.Width, size.Height, scale, 1 }));
-                Assert.That(graph.Passes[0].Constants, Is.EqualTo(recorded), "Execution must not mutate the recorded ABI bytes.");
+                Assert.That(
+                    graph.Passes[0].Constants,
+                    Is.EqualTo(recorded),
+                    "Execution must not mutate the recorded ABI bytes."
+                );
             }
-            Assert.That(cache.Statistics.Creations, Is.EqualTo(1),
-                "Only the script pipeline is compiled, and it renders straight into the output.");
+            Assert.That(
+                cache.Statistics.Creations,
+                Is.EqualTo(1),
+                "Only the script pipeline is compiled, and it renders straight into the output."
+            );
         });
     }
 
@@ -62,14 +74,20 @@ public sealed class ShaderGraphMigrationTests
     public void ExistingSettingsRoundTrip(bool script)
     {
         FilterEffect effect = script
-            ? new GLSLScriptEffect { FragmentShader = { Value = "#version 450\nlayout(location=0) out vec4 color; void main() { color=vec4(0.5); }" } }
+            ? new GLSLScriptEffect
+            {
+                FragmentShader =
+                {
+                    Value = "#version 450\nlayout(location=0) out vec4 color; void main() { color=vec4(0.5); }",
+                },
+            }
             : new PixelSortEffect
             {
                 Direction = { Value = PixelSortDirection.Vertical },
                 SortKey = { Value = PixelSortKey.Hue },
                 ThresholdMin = { Value = 12 },
                 ThresholdMax = { Value = 67 },
-                Ascending = { Value = false }
+                Ascending = { Value = false },
             };
         var group = new FilterEffectGroup { Children = { effect } };
         var saved = CoreSerializer.SerializeToJsonObject(group);
@@ -97,7 +115,9 @@ public sealed class ShaderGraphMigrationTests
         ShaderGraphDescription second = Record(effect);
         Assert.That(second.OutputIdentity, Is.Not.EqualTo(first.OutputIdentity));
         Assert.That(second.StructuralIdentity, Is.EqualTo(first.StructuralIdentity));
-        Assert.That(ShaderGraphDescription.GetPipelineIdentity(second.Passes[0]),
-            Is.EqualTo(ShaderGraphDescription.GetPipelineIdentity(first.Passes[0])));
+        Assert.That(
+            ShaderGraphDescription.GetPipelineIdentity(second.Passes[0]),
+            Is.EqualTo(ShaderGraphDescription.GetPipelineIdentity(first.Passes[0]))
+        );
     }
 }

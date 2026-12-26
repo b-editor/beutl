@@ -52,7 +52,7 @@ public class FileSelectionBehavior : Behavior<Control>
         {
             ListBox lb => lb.ItemsSource as ObservableCollection<FileSystemItemViewModel>,
             TreeView tree => tree.ItemsSource as ObservableCollection<FileSystemItemViewModel>,
-            _ => null
+            _ => null,
         };
         if (items == null)
             return;

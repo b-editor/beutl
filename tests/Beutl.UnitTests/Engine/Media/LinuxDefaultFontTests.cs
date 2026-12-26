@@ -25,8 +25,9 @@ public class LinuxDefaultFontTests
         Directory.CreateDirectory(_directory);
         _font = Path.Combine(_directory, "Roboto Regular.ttf");
         _calls = Path.Combine(_directory, "calls");
-        using Stream font = typeof(LinuxDefaultFontTests).Assembly
-            .GetManifestResourceStream("Beutl.UnitTests.Assets.Font.Roboto-Regular.ttf")!;
+        using Stream font = typeof(LinuxDefaultFontTests).Assembly.GetManifestResourceStream(
+            "Beutl.UnitTests.Assets.Font.Roboto-Regular.ttf"
+        )!;
         using Stream file = File.Create(_font);
         font.CopyTo(file);
     }
@@ -44,8 +45,8 @@ public class LinuxDefaultFontTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public async Task MissingPathCommand_StillInitializesText(bool familyFirst)
-        => await RunWorkerAsync(familyFirst, "fallback");
+    public async Task MissingPathCommand_StillInitializesText(bool familyFirst) =>
+        await RunWorkerAsync(familyFirst, "fallback");
 
     [TestCase("")]
     [TestCase("\n")]
@@ -94,14 +95,16 @@ public class LinuxDefaultFontTests
     [Test]
     public void Query_DrainsStandardErrorAndReadsTheWholeFontPath()
     {
-        string executable = WriteFcMatch($"""
+        string executable = WriteFcMatch(
+            $"""
             i=0
             while [ "$i" -lt 4096 ]; do
                 printf 'fontconfig diagnostic output\n' >&2
                 i=$((i + 1))
             done
             printf '%s' {Quote(_font)}
-            """);
+            """
+        );
         SKTypeface face = DefaultFontResolver.Resolve(executable);
         try
         {
@@ -158,14 +161,22 @@ public class LinuxDefaultFontTests
 
     private async Task RunWorkerAsync(bool familyFirst, string expected)
     {
-        await TestWorkerProgram.RunAsync(start =>
-        {
-            // Keep the .NET host available while fc-match can only be found in this directory.
-            start.FileName = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "../../..", "dotnet"));
-            start.WorkingDirectory = _directory;
-            start.Environment["PATH"] = _directory;
-            start.Environment["BEUTL_HOME"] = Path.Combine(_directory, "home");
-        }, TestWorkerProgram.DefaultFontWorkerArgument, familyFirst.ToString(), expected, _calls);
+        await TestWorkerProgram.RunAsync(
+            start =>
+            {
+                // Keep the .NET host available while fc-match can only be found in this directory.
+                start.FileName = Path.GetFullPath(
+                    Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "../../..", "dotnet")
+                );
+                start.WorkingDirectory = _directory;
+                start.Environment["PATH"] = _directory;
+                start.Environment["BEUTL_HOME"] = Path.Combine(_directory, "home");
+            },
+            TestWorkerProgram.DefaultFontWorkerArgument,
+            familyFirst.ToString(),
+            expected,
+            _calls
+        );
     }
 
     internal static void RunWorker(bool familyFirst, string expected, string calls)
@@ -196,13 +207,18 @@ public class LinuxDefaultFontTests
     private string WriteFcMatch(string body)
     {
         string executable = Path.Combine(_directory, "fc-match");
-        File.WriteAllText(executable, """
+        File.WriteAllText(
+            executable,
+            """
             #!/bin/sh
             if [ "$#" -ne 2 ] || [ "$1" != "--format" ] || [ "$2" != "%{file}" ]; then
                 exit 2
             fi
 
-            """ + body + "\n");
+            """
+                + body
+                + "\n"
+        );
         File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return executable;
     }

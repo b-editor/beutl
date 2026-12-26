@@ -8,25 +8,19 @@ internal sealed partial class GitCliVersionControlService
     // the tracked path of a project file is its own entry name inside its canonical parent: a link in
     // the final component keeps the name Git stores, while an alias directory above it resolves to
     // the real tree. Callers verify canonical containment before asking.
-    internal static string GetRepositoryRelativeProjectFilePath(
-        RepositoryInfo repository,
-        string projectFile)
+    internal static string GetRepositoryRelativeProjectFilePath(RepositoryInfo repository, string projectFile)
     {
         string canonicalProjectRoot = FilePathComparison.ResolveCanonicalPath(repository.ProjectRoot);
         string fullPath = Path.GetFullPath(projectFile);
-        string canonicalParent = FilePathComparison.ResolveCanonicalPath(
-            Path.GetDirectoryName(fullPath) ?? fullPath);
+        string canonicalParent = FilePathComparison.ResolveCanonicalPath(Path.GetDirectoryName(fullPath) ?? fullPath);
         // Containment is decided on canonical paths compared ordinally, like every other repository
         // check; a relative path could compare the two parents by platform case rules instead. An
         // entry whose parent sits outside the project root can only be tracked as its resolved target.
         string trackedProjectFile = FilePathComparison.IsSameOrDescendant(canonicalProjectRoot, canonicalParent)
             ? ResolveTrackedProjectEntry(canonicalParent, Path.GetFileName(fullPath))
             : FilePathComparison.ResolveCanonicalPath(projectFile);
-        string projectRelativePath = NormalizeGitPath(
-            Path.GetRelativePath(canonicalProjectRoot, trackedProjectFile));
-        return repository.Pathspec == "."
-            ? projectRelativePath
-            : repository.Pathspec + "/" + projectRelativePath;
+        string projectRelativePath = NormalizeGitPath(Path.GetRelativePath(canonicalProjectRoot, trackedProjectFile));
+        return repository.Pathspec == "." ? projectRelativePath : repository.Pathspec + "/" + projectRelativePath;
     }
 
     // The canonical parent plus the entry's own on-disk spelling. The entry itself is deliberately
@@ -46,11 +40,10 @@ internal sealed partial class GitCliVersionControlService
             return FilePathComparison.SelectCanonicalExistingEntry(
                 name,
                 candidate,
-                Directory.EnumerateFileSystemEntries(canonicalParent));
+                Directory.EnumerateFileSystemEntries(canonicalParent)
+            );
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             // A parent that cannot be listed keeps the caller's spelling rather than failing the lookup.
             return candidate;
@@ -61,14 +54,16 @@ internal sealed partial class GitCliVersionControlService
     private static async Task EnsureNoNestedRepositoryWouldBeStagedAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await ThrowIfNestedRepositoryWouldBeStagedAsync(
                 repository,
                 runner,
                 GetProjectPathPrefix(repository),
                 FindNestedRepositories(repository.ProjectRoot),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
@@ -77,7 +72,8 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         string prefix,
         IReadOnlyList<string> nestedRepositories,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (nestedRepositories.Count == 0)
         {
@@ -87,15 +83,20 @@ internal sealed partial class GitCliVersionControlService
         HashSet<string> ignored;
         try
         {
-            GitCommandResult result = await runner.RunAsync(
-                repository,
-                ["check-ignore", "--stdin", "-z"],
-                new GitCommandOptions(
-                    GitCommandExecutionKind.Local,
-                    StandardInput: string.Concat(nestedRepositories.Select(path => $"{prefix}{path}/\0")),
-                    UseLiteralPathspecs: false),
-                cancellationToken).ConfigureAwait(false);
-            ignored = GitCliRunner.SplitNullSeparated(result.Stdout)
+            GitCommandResult result = await runner
+                .RunAsync(
+                    repository,
+                    ["check-ignore", "--stdin", "-z"],
+                    new GitCommandOptions(
+                        GitCommandExecutionKind.Local,
+                        StandardInput: string.Concat(nestedRepositories.Select(path => $"{prefix}{path}/\0")),
+                        UseLiteralPathspecs: false
+                    ),
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+            ignored = GitCliRunner
+                .SplitNullSeparated(result.Stdout)
                 .Select(static path => path.TrimEnd('/'))
                 .ToHashSet(StringComparer.Ordinal);
         }
@@ -109,8 +110,7 @@ internal sealed partial class GitCliVersionControlService
         string? staged = nestedRepositories.FirstOrDefault(path => !ignored.Contains(prefix + path));
         if (staged is not null)
         {
-            throw new InvalidOperationException(
-                $"The nested Git repository '{staged}' cannot be snapshotted safely.");
+            throw new InvalidOperationException($"The nested Git repository '{staged}' cannot be snapshotted safely.");
         }
     }
 
@@ -135,8 +135,10 @@ internal sealed partial class GitCliVersionControlService
             {
                 children = Directory.GetDirectories(directory, "*", options);
             }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException
-                                       && !string.Equals(directory, projectRoot, StringComparison.Ordinal))
+            catch (Exception ex)
+                when (ex is UnauthorizedAccessException or IOException
+                    && !string.Equals(directory, projectRoot, StringComparison.Ordinal)
+                )
             {
                 continue;
             }
@@ -144,21 +146,21 @@ internal sealed partial class GitCliVersionControlService
             foreach (string child in children)
             {
                 string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(child));
-                if (ProjectPathRules.IsStateFolderName(name)
-                    || string.Equals(name, ".git", StringComparison.OrdinalIgnoreCase))
+                if (
+                    ProjectPathRules.IsStateFolderName(name)
+                    || string.Equals(name, ".git", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     continue;
                 }
 
                 var childInfo = new DirectoryInfo(child);
-                if ((childInfo.Attributes & FileAttributes.ReparsePoint) != 0
-                    || childInfo.LinkTarget is not null)
+                if ((childInfo.Attributes & FileAttributes.ReparsePoint) != 0 || childInfo.LinkTarget is not null)
                 {
                     continue;
                 }
 
-                if (Directory.Exists(Path.Combine(child, ".git"))
-                    || File.Exists(Path.Combine(child, ".git")))
+                if (Directory.Exists(Path.Combine(child, ".git")) || File.Exists(Path.Combine(child, ".git")))
                 {
                     result.Add(NormalizeGitPath(Path.GetRelativePath(projectRoot, child)));
                     continue;

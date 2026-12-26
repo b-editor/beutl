@@ -1,25 +1,21 @@
 ﻿using System.Reactive.Linq;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-
 using Beutl.PackageTools.UI.Models;
 using Beutl.PackageTools.UI.ViewModels;
 using Beutl.Reactive;
 
 namespace Beutl.PackageTools.UI.Views;
 
-
 public partial class InstallPage : PackageToolPage
 {
     public InstallPage()
     {
         InitializeComponent();
-        PackageActionNavigation.HandleNavigatedTo<InstallViewModel>(
-            this,
-            Scroll,
-            (viewModel, token) => Task.Run(() => viewModel.Run(token)));
+        PackageActionNavigation.HandleNavigatedTo<InstallViewModel>(this, Scroll, (viewModel, token) =>
+            Task.Run(() => viewModel.Run(token))
+        );
         FollowCurrentTask();
     }
 
@@ -29,38 +25,46 @@ public partial class InstallPage : PackageToolPage
         this.GetObservable(DataContextProperty)
             .Select(v => (v as InstallViewModel)?.CurrentRunningTask ?? Observable.ReturnThenNever<object?>(null))
             .Switch()
-            .Select(obj => obj switch
-            {
-                DownloadTaskModel => DownloadView,
-                VerifyTaskModel => VerifyView,
-                ResolveTaskModel => ResolveView,
-                AcceptLicenseTaskModel => AcceptLicenseView,
-                _ => (Control?)null,
-            })
+            .Select(obj =>
+                obj switch
+                {
+                    DownloadTaskModel => DownloadView,
+                    VerifyTaskModel => VerifyView,
+                    ResolveTaskModel => ResolveView,
+                    AcceptLicenseTaskModel => AcceptLicenseView,
+                    _ => (Control?)null,
+                }
+            )
             .Where(c => c != null)
-            .Select(c => Observable.FromEventPattern<SizeChangedEventArgs>(h => c!.SizeChanged += h, h => c!.SizeChanged -= h)
-                .Select(e => (Control?)e.Sender)
-                .Publish(c)
-                .RefCount())
+            .Select(c =>
+                Observable
+                    .FromEventPattern<SizeChangedEventArgs>(h => c!.SizeChanged += h, h => c!.SizeChanged -= h)
+                    .Select(e => (Control?)e.Sender)
+                    .Publish(c)
+                    .RefCount()
+            )
             .Switch()
             .Subscribe(control =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (Scroll.Content is Visual c)
+                Dispatcher.UIThread.Post(
+                    () =>
                     {
-                        Matrix? mat = control?.TransformToVisual(c);
-
-                        if (mat.HasValue)
+                        if (Scroll.Content is Visual c)
                         {
-                            double y = mat.Value.M32;
-                            if (Scroll.Offset.Y < y)
+                            Matrix? mat = control?.TransformToVisual(c);
+
+                            if (mat.HasValue)
                             {
-                                Scroll.SetCurrentValue(ScrollViewer.OffsetProperty, new Vector(0, y));
+                                double y = mat.Value.M32;
+                                if (Scroll.Offset.Y < y)
+                                {
+                                    Scroll.SetCurrentValue(ScrollViewer.OffsetProperty, new Vector(0, y));
+                                }
                             }
                         }
-                    }
-                }, DispatcherPriority.Background);
+                    },
+                    DispatcherPriority.Background
+                );
             });
     }
 }

@@ -15,7 +15,13 @@ public class LinuxSandboxDecisionTests
         string helper = CreateHelper();
         try
         {
-            SandboxDecision decision = LinuxSandbox.Decide(helper, _ => s_usable, turnedOff: false, disabledByHost: false, root: false);
+            SandboxDecision decision = LinuxSandbox.Decide(
+                helper,
+                _ => s_usable,
+                turnedOff: false,
+                disabledByHost: false,
+                root: false
+            );
 
             Assert.That(decision.Enabled, Is.True);
             Assert.That(decision.Note, Is.Null);
@@ -33,11 +39,20 @@ public class LinuxSandboxDecisionTests
         try
         {
             SandboxDecision decision = LinuxSandbox.Decide(
-                helper, _ => new LinuxSandbox.Probe(false, "creating a user namespace: Operation not permitted\n"), turnedOff: false, disabledByHost: false, root: false);
+                helper,
+                _ => new LinuxSandbox.Probe(false, "creating a user namespace: Operation not permitted\n"),
+                turnedOff: false,
+                disabledByHost: false,
+                root: false
+            );
 
             Assert.That(decision.Enabled, Is.False);
             Assert.That(decision.Note, Does.Contain("user namespaces"));
-            Assert.That(decision.Note, Does.Contain("creating a user namespace: Operation not permitted"), "the system's own reason");
+            Assert.That(
+                decision.Note,
+                Does.Contain("creating a user namespace: Operation not permitted"),
+                "the system's own reason"
+            );
             Assert.That(decision.Note, Does.Contain("without it"));
         }
         finally
@@ -52,7 +67,17 @@ public class LinuxSandboxDecisionTests
         string missing = Path.Combine(Path.GetTempPath(), "bt-no-helper-" + Guid.NewGuid().ToString("N"));
         bool asked = false;
 
-        SandboxDecision decision = LinuxSandbox.Decide(missing, _ => { asked = true; return s_usable; }, turnedOff: false, disabledByHost: false, root: false);
+        SandboxDecision decision = LinuxSandbox.Decide(
+            missing,
+            _ =>
+            {
+                asked = true;
+                return s_usable;
+            },
+            turnedOff: false,
+            disabledByHost: false,
+            root: false
+        );
 
         Assert.That(decision.Enabled, Is.False);
         Assert.That(decision.Note, Does.Contain(LinuxSandbox.HelperName));
@@ -63,13 +88,28 @@ public class LinuxSandboxDecisionTests
     [TestCase(true, false, false, "BEUTL_CEF_SANDBOX=0")]
     [TestCase(false, true, false, "without the sandbox")]
     [TestCase(false, false, true, "root user")]
-    public void What_turns_it_off_is_obeyed_before_the_system_is_asked(bool turnedOff, bool disabledByHost, bool root, string note)
+    public void What_turns_it_off_is_obeyed_before_the_system_is_asked(
+        bool turnedOff,
+        bool disabledByHost,
+        bool root,
+        string note
+    )
     {
         string helper = CreateHelper();
         bool asked = false;
         try
         {
-            SandboxDecision decision = LinuxSandbox.Decide(helper, _ => { asked = true; return s_usable; }, turnedOff, disabledByHost, root);
+            SandboxDecision decision = LinuxSandbox.Decide(
+                helper,
+                _ =>
+                {
+                    asked = true;
+                    return s_usable;
+                },
+                turnedOff,
+                disabledByHost,
+                root
+            );
 
             Assert.That(decision.Enabled, Is.False);
             Assert.That(decision.Note, Does.Contain(note));

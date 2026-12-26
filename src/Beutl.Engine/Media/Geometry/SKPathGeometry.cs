@@ -1,5 +1,4 @@
 ﻿using Beutl.Graphics;
-
 using SkiaSharp;
 
 namespace Beutl.Media;
@@ -29,7 +28,8 @@ internal sealed partial class SKPathGeometry : Geometry
 
         public override void ApplyTo(IGeometryContext context)
         {
-            if (_path == null) return;
+            if (_path == null)
+                return;
 
             if (context is GeometryContext typed)
             {
@@ -59,7 +59,11 @@ internal sealed partial class SKPathGeometry : Geometry
                             context.ConicTo(points[1].ToGraphicsPoint(), points[2].ToGraphicsPoint(), it.ConicWeight());
                             break;
                         case SKPathVerb.Cubic:
-                            context.CubicTo(points[1].ToGraphicsPoint(), points[2].ToGraphicsPoint(), points[3].ToGraphicsPoint());
+                            context.CubicTo(
+                                points[1].ToGraphicsPoint(),
+                                points[2].ToGraphicsPoint(),
+                                points[3].ToGraphicsPoint()
+                            );
                             break;
                         case SKPathVerb.Close:
                             context.Close();
@@ -69,7 +73,6 @@ internal sealed partial class SKPathGeometry : Geometry
                             break;
                     }
                 } while (pathVerb != SKPathVerb.Done);
-
             }
         }
 

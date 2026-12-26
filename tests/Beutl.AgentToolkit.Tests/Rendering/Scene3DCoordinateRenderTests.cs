@@ -46,11 +46,12 @@ public sealed class Scene3DCoordinateRenderTests
         TestGpu.RequireAnyDevice();
 
         float[] twoDimensional = await RenderAsync([CreateText(-300, -200), CreateRect(400, 150)]);
-        float[] asCards = await RenderAsync(
-        [
-            CreateText(-300, -200), new DrawableObject3D(),
-            CreateRect(400, 150), new DrawableObject3D(),
-            new Scene3D()
+        float[] asCards = await RenderAsync([
+            CreateText(-300, -200),
+            new DrawableObject3D(),
+            CreateRect(400, 150),
+            new DrawableObject3D(),
+            new Scene3D(),
         ]);
 
         Assert.That(MaxDifference(asCards, twoDimensional), Is.LessThanOrEqualTo(2f / 255f));
@@ -65,11 +66,12 @@ public sealed class Scene3DCoordinateRenderTests
 
         var later = new Color(200, 240, 160, 20);
         float[] twoDimensional = await RenderAsync([CreateRect(0, 0), CreateRect(300, 100, later)]);
-        float[] asCards = await RenderAsync(
-        [
-            CreateRect(0, 0), new DrawableObject3D(),
-            CreateRect(300, 100, later), new DrawableObject3D(),
-            new Scene3D()
+        float[] asCards = await RenderAsync([
+            CreateRect(0, 0),
+            new DrawableObject3D(),
+            CreateRect(300, 100, later),
+            new DrawableObject3D(),
+            new Scene3D(),
         ]);
 
         Assert.That(MaxDifference(asCards, twoDimensional), Is.LessThanOrEqualTo(2f / 255f));
@@ -108,7 +110,10 @@ public sealed class Scene3DCoordinateRenderTests
     private static (int Left, int Top, int Right, int Bottom) OpaqueBounds(float[] pixels, float width)
     {
         int w = (int)width;
-        int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+        int left = int.MaxValue,
+            top = int.MaxValue,
+            right = int.MinValue,
+            bottom = int.MinValue;
         for (int i = 0; i < pixels.Length / 4; i++)
         {
             if (pixels[(i * 4) + 3] < 0.5f)
@@ -133,12 +138,12 @@ public sealed class Scene3DCoordinateRenderTests
             var scene = new Scene(1920, 1080, "coordinates")
             {
                 Duration = { Value = MediaTime.FromSeconds(1) },
-                Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+                Uri = new Uri(Path.Combine(dir, "Scene.scene")),
             };
             var element = new Element
             {
                 Length = { Value = MediaTime.FromSeconds(1) },
-                Uri = new Uri(Path.Combine(dir, "element.belm"))
+                Uri = new Uri(Path.Combine(dir, "element.belm")),
             };
             foreach (EngineObject obj in objects)
             {
@@ -147,7 +152,12 @@ public sealed class Scene3DCoordinateRenderTests
 
             scene.Children.Add(element);
             using Bitmap bitmap = await new StillRenderer(new DecoderRegistry(new())).RenderBitmapAsync(
-                scene, MediaTime.Zero, RenderScale, CancellationToken.None, TestFonts.Manager);
+                scene,
+                MediaTime.Zero,
+                RenderScale,
+                CancellationToken.None,
+                TestFonts.Manager
+            );
             Assert.That(bitmap.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
             return bitmap.GetPixelSpan<Half>().ToArray().Select(static v => (float)v).ToArray();
         }

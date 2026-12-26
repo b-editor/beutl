@@ -25,7 +25,8 @@ internal sealed class PuppetPinsEditor : ListEditor
     private IPreviewPuppetPinEditor? _editor;
     private CancellationTokenSource? _placement;
 
-    public PuppetPinsEditor() : base(alwaysExpanded: true)
+    public PuppetPinsEditor()
+        : base(alwaysExpanded: true)
     {
         ToolTip.SetTip(RemoveButton, GraphicsStrings.Puppet_RemovePin);
         AutomationProperties.SetName(RemoveButton, GraphicsStrings.Puppet_RemovePin);
@@ -49,7 +50,8 @@ internal sealed class PuppetPinsEditor : ListEditor
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (this.IsAttachedToVisualTree()) Connect();
+        if (this.IsAttachedToVisualTree())
+            Connect();
     }
 
     private void Connect()
@@ -77,13 +79,18 @@ internal sealed class PuppetPinsEditor : ListEditor
         _editor = null;
     }
 
-    private bool CanPlace => _pins is { IsDisposed: false, EditsSeveralElements: false, CanEditProperty.Value: true }
-        && _effect is not null && _editor is not null;
+    private bool CanPlace =>
+        _pins is { IsDisposed: false, EditsSeveralElements: false, CanEditProperty.Value: true }
+        && _effect is not null
+        && _editor is not null;
 
-    private int SelectedPinIndex => _pins is { IsDisposed: false } pins && _effect is { } effect
-        && _editor?.SelectedPin.Value is { } pin && pins.CanReplace(pin)
-        ? effect.Pins.IndexOf(pin)
-        : -1;
+    private int SelectedPinIndex =>
+        _pins is { IsDisposed: false } pins
+        && _effect is { } effect
+        && _editor?.SelectedPin.Value is { } pin
+        && pins.CanReplace(pin)
+            ? effect.Pins.IndexOf(pin)
+            : -1;
 
     private void UpdateButtons()
     {
@@ -99,7 +106,8 @@ internal sealed class PuppetPinsEditor : ListEditor
     private void RemoveSelectedPin(object? sender, RoutedEventArgs e)
     {
         int index = SelectedPinIndex;
-        if (index < 0) return;
+        if (index < 0)
+            return;
 
         Puppet effect = _effect!;
         IPreviewPuppetPinEditor editor = _editor!;
@@ -118,7 +126,8 @@ internal sealed class PuppetPinsEditor : ListEditor
             UpdateButtons();
             return;
         }
-        if (!CanPlace || !ReferenceEquals(viewModel, _pins)) return;
+        if (!CanPlace || !ReferenceEquals(viewModel, _pins))
+            return;
 
         var pins = _pins!;
         var effect = _effect!;
@@ -132,7 +141,8 @@ internal sealed class PuppetPinsEditor : ListEditor
         {
             bool available = await editor.PlacePinsAsync(effect, AddPin, lifetime.Token);
             if (!available && ReferenceEquals(_placement, lifetime) && !lifetime.IsCancellationRequested)
-                ControlNotifications.FromDataContextOrDefault(this)
+                ControlNotifications
+                    .FromDataContextOrDefault(this)
                     .ShowWarning(GraphicsStrings.Puppet, GraphicsStrings.Puppet_PlacementUnavailable);
         }
         finally
@@ -147,14 +157,16 @@ internal sealed class PuppetPinsEditor : ListEditor
 
         bool AddPin(PuppetPin pin)
         {
-            if (!ReferenceEquals(_pins, pins) || !CanPlace || lifetime.IsCancellationRequested) return false;
+            if (!ReferenceEquals(_pins, pins) || !CanPlace || lifetime.IsCancellationRequested)
+                return false;
             pins.AddItem(pin);
             return effect.Pins.Contains(pin);
         }
 
         void CancelOnEscape(object? sender, KeyEventArgs args)
         {
-            if (args.Key != Key.Escape || lifetime.IsCancellationRequested) return;
+            if (args.Key != Key.Escape || lifetime.IsCancellationRequested)
+                return;
             lifetime.Cancel();
             args.Handled = true;
         }

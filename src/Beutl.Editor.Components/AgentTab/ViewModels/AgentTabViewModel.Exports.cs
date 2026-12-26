@@ -12,7 +12,11 @@ internal sealed partial class AgentTabViewModel
     // The last ones stay here until another starts, as the bar that shows them takes a moment to close.
     public ReadOnlyObservableCollection<RunningOutputViewModel> Exports => _exports.Items;
 
-    public bool HasExports { get; private set => Set(ref field, value); }
+    public bool HasExports
+    {
+        get;
+        private set => Set(ref field, value);
+    }
 
     private void UpdateExports()
     {

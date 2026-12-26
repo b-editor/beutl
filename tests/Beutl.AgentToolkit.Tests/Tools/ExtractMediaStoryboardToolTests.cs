@@ -32,7 +32,8 @@ public sealed class ExtractMediaStoryboardToolTests
                 ["path"] = video,
                 ["outputDirectory"] = outputDirectory,
                 ["sampleCount"] = 3,
-            });
+            }
+        );
         ToolResult<MediaStoryboardResponse> result = ToolResultReader.Read<MediaStoryboardResponse>(call);
 
         Assert.Multiple(() =>
@@ -61,7 +62,8 @@ public sealed class ExtractMediaStoryboardToolTests
             outputDirectory,
             timeSeconds: [0.5, 0.1],
             basename: "explicit",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         ToolResult<MediaStoryboardResponse> result = ToolResultReader.Read<MediaStoryboardResponse>(call);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
@@ -84,7 +86,9 @@ public sealed class ExtractMediaStoryboardToolTests
             Assert.That(response.Frames[0].ShotEndSeconds, Is.Null);
             Assert.That(File.Exists(response.ContactSheetPath), Is.True);
             Assert.That(response.Frames.Select(frame => frame.StillPath), Has.All.Matches<string>(File.Exists));
-            JsonObject json = JsonNode.Parse(call.Content.OfType<TextContentBlock>().Single().Text)!["value"]!.AsObject();
+            JsonObject json = JsonNode.Parse(call.Content.OfType<TextContentBlock>().Single().Text)![
+                "value"
+            ]!.AsObject();
             Assert.That(json["frames"]![0]!.AsObject().ContainsKey("shotStartSeconds"), Is.False);
             Assert.That(json["frames"]![0]!.AsObject().ContainsKey("shotEndSeconds"), Is.False);
         });
@@ -105,15 +109,26 @@ public sealed class ExtractMediaStoryboardToolTests
                 outputDirectory,
                 sampleCount: 3,
                 basename: "samples",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value!.Frames.Select(frame => frame.Name), Is.EqualTo(new[] { "sample-1", "sample-2", "sample-3" }));
+            Assert.That(
+                result.Value!.Frames.Select(frame => frame.Name),
+                Is.EqualTo(new[] { "sample-1", "sample-2", "sample-3" })
+            );
             Assert.That(result.Value.Frames.Select(frame => frame.FrameIndex), Is.EqualTo(new[] { 15L, 45L, 75L }));
-            Assert.That(result.Value.Frames.Select(frame => frame.TimeSeconds), Is.EqualTo(new[] { 0.5, 1.5, 2.5 }).Within(1e-6));
-            Assert.That(Path.GetFileName(result.Value.Frames[0].StillPath), Is.EqualTo("samples-frame-00-00000500ms.png"));
+            Assert.That(
+                result.Value.Frames.Select(frame => frame.TimeSeconds),
+                Is.EqualTo(new[] { 0.5, 1.5, 2.5 }).Within(1e-6)
+            );
+            Assert.That(
+                Path.GetFileName(result.Value.Frames[0].StillPath),
+                Is.EqualTo("samples-frame-00-00000500ms.png")
+            );
             Assert.That(result.Value.Frames.Select(frame => frame.ShotStartSeconds), Is.All.Null);
         });
     }
@@ -135,7 +150,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 startSeconds: 1.0,
                 durationSeconds: 1.0,
                 basename: "window",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -163,7 +180,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 startSeconds: 0,
                 durationSeconds: 0.05,
                 basename: "short-window",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -187,16 +206,27 @@ public sealed class ExtractMediaStoryboardToolTests
                 video,
                 outputDirectory,
                 basename: "shots",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
             Assert.That(result.Value!.Frames, Has.Count.EqualTo(3));
-            Assert.That(result.Value.Frames.Select(frame => frame.Name), Is.EqualTo(new[] { "shot-0", "shot-1", "shot-2" }));
+            Assert.That(
+                result.Value.Frames.Select(frame => frame.Name),
+                Is.EqualTo(new[] { "shot-0", "shot-1", "shot-2" })
+            );
             Assert.That(result.Value.Frames.Select(frame => frame.FrameIndex), Is.EqualTo(new[] { 15L, 45L, 75L }));
-            Assert.That(result.Value.Frames.Select(frame => frame.ShotStartSeconds), Is.EqualTo(new[] { 0.0, 1.0, 2.0 }).Within(1e-3));
-            Assert.That(result.Value.Frames.Select(frame => frame.ShotEndSeconds), Is.EqualTo(new[] { 1.0, 2.0, 3.0 }).Within(1e-3));
+            Assert.That(
+                result.Value.Frames.Select(frame => frame.ShotStartSeconds),
+                Is.EqualTo(new[] { 0.0, 1.0, 2.0 }).Within(1e-3)
+            );
+            Assert.That(
+                result.Value.Frames.Select(frame => frame.ShotEndSeconds),
+                Is.EqualTo(new[] { 1.0, 2.0, 3.0 }).Within(1e-3)
+            );
         });
     }
 
@@ -214,7 +244,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 Path.Combine(workspace, "storyboard"),
                 minIntervalSeconds: 0.01,
                 basename: "short",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(result.Value!.Frames.Select(frame => frame.FrameIndex), Is.EqualTo(new[] { 15L, 30L, 60L }));
@@ -225,7 +257,11 @@ public sealed class ExtractMediaStoryboardToolTests
     [TestCase(80, 80, 45)]
     [TestCase(1000, 160, 90)]
     [TestCase(1280, 160, 90)]
-    public async Task Extract_media_storyboard_scales_down_but_never_up(int maxLongEdge, int expectedWidth, int expectedHeight)
+    public async Task Extract_media_storyboard_scales_down_but_never_up(
+        int maxLongEdge,
+        int expectedWidth,
+        int expectedHeight
+    )
     {
         string workspace = TestWorkspace.CreateDirectory();
         string video = WriteVideo(workspace);
@@ -239,7 +275,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 timeSeconds: [0.5],
                 basename: "scaled",
                 maxLongEdge: maxLongEdge,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         using SKBitmap still = SKBitmap.Decode(result.Value!.Frames[0].StillPath);
@@ -272,7 +310,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 sampleCount: 3,
                 basename: "overwrite",
                 confirmOverwrite: false,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -298,16 +338,17 @@ public sealed class ExtractMediaStoryboardToolTests
             Path.Combine(workspace, "plain"),
             timeSeconds: [0.5],
             basename: "plain",
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
         CallToolResult withImage = await tools.ExtractMediaStoryboard(
             video,
             Path.Combine(workspace, "image"),
             timeSeconds: [0.5],
             basename: "image",
             returnImageContent: true,
-            cancellationToken: CancellationToken.None);
-        ToolResult<MediaStoryboardResponse> withImageResult =
-            ToolResultReader.Read<MediaStoryboardResponse>(withImage);
+            cancellationToken: CancellationToken.None
+        );
+        ToolResult<MediaStoryboardResponse> withImageResult = ToolResultReader.Read<MediaStoryboardResponse>(withImage);
         ImageContentBlock image = withImage.Content.OfType<ImageContentBlock>().Single();
         using SKBitmap decoded = SKBitmap.Decode(image.DecodedData.ToArray());
 
@@ -319,7 +360,10 @@ public sealed class ExtractMediaStoryboardToolTests
             Assert.That(withImage.Content.OfType<TextContentBlock>(), Has.Exactly(1).Items);
             Assert.That(image.MimeType, Is.EqualTo("image/png"));
             Assert.That(decoded, Is.Not.Null);
-            Assert.That(Math.Max(decoded.Width, decoded.Height), Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+            Assert.That(
+                Math.Max(decoded.Width, decoded.Height),
+                Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge)
+            );
         });
     }
 
@@ -336,7 +380,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 video,
                 Path.Combine(workspace, "storyboard"),
                 sampleCount: 3,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -363,7 +409,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 video,
                 Path.Combine(workspace, "storyboard"),
                 minIntervalSeconds: 0.001,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -492,7 +540,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 minIntervalSeconds: minIntervalSeconds,
                 basename: "reject",
                 maxLongEdge: maxLongEdge,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -524,7 +574,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 video,
                 Path.Combine(workspace, "storyboard"),
                 sampleCount: 2,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -547,7 +599,9 @@ public sealed class ExtractMediaStoryboardToolTests
                 video,
                 Path.Combine(workspace, "storyboard"),
                 sampleCount: 2,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {

@@ -1,5 +1,4 @@
 ﻿using Beutl.Logging;
-
 using Reactive.Bindings;
 
 namespace Beutl.PackageTools.UI.Models;
@@ -51,21 +50,28 @@ public class VerifyTaskModel : ITaskStepModel
 
         try
         {
-            if (_context.Asset is not null
-                && _context.NuGetPackageFile != null)
+            if (_context.Asset is not null && _context.NuGetPackageFile != null)
             {
                 IsProgressBarVisible.Value = true;
                 Progress.IsIndeterminate.Value = true;
 
                 VerifyMessage.Value = Strings.VerifyingHashCode;
-                _logger.LogInformation("Verifying hash code for package: {PackageName}, version: {Version}", _context.PackageName, _context.Version);
+                _logger.LogInformation(
+                    "Verifying hash code for package: {PackageName}, version: {Version}",
+                    _context.PackageName,
+                    _context.Version
+                );
                 await installer.VerifyPackageFile(_context, Progress, token);
                 VerifyMessage.Value = Strings.Verified;
 
                 FailedToVerify.Value = !_context.HashVerified;
                 if (!_context.HashVerified)
                 {
-                    _logger.LogWarning("Hash verification failed for package: {PackageName}, version: {Version}", _context.PackageName, _context.Version);
+                    _logger.LogWarning(
+                        "Hash verification failed for package: {PackageName}, version: {Version}",
+                        _context.PackageName,
+                        _context.Version
+                    );
 
                     if (!await ContinueAnswer.WaitAsync(token))
                     {
@@ -80,7 +86,11 @@ public class VerifyTaskModel : ITaskStepModel
                 Skipped.Value = true;
             }
 
-            _logger.LogInformation("Verification succeeded for package: {PackageName}, version: {Version}", _context.PackageName, _context.Version);
+            _logger.LogInformation(
+                "Verification succeeded for package: {PackageName}, version: {Version}",
+                _context.PackageName,
+                _context.Version
+            );
             Succeeded.Value = true;
             return true;
         }
@@ -93,7 +103,12 @@ public class VerifyTaskModel : ITaskStepModel
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "An exception occurred while verifying the hash code for package: {PackageName}, version: {Version}", _context.PackageName, _context.Version);
+            _logger.LogError(
+                ex,
+                "An exception occurred while verifying the hash code for package: {PackageName}, version: {Version}",
+                _context.PackageName,
+                _context.Version
+            );
             ErrorMessage.Value = ex.Message;
             Failed.Value = true;
             return false;

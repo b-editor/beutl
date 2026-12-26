@@ -25,7 +25,11 @@ public sealed class RuntimeComponentInstallContext : IDisposable
     private readonly List<string> _workDirectories = [];
 
     internal RuntimeComponentInstallContext(
-        HttpMessageHandler handler, Action<RuntimeComponentProgress> report, bool isReinstall, ILogger logger)
+        HttpMessageHandler handler,
+        Action<RuntimeComponentProgress> report,
+        bool isReinstall,
+        ILogger logger
+    )
     {
         _report = report;
         _logger = logger;
@@ -70,7 +74,8 @@ public sealed class RuntimeComponentInstallContext : IDisposable
     public void Report(RuntimeComponentInstallStage stage) => Report(new RuntimeComponentProgress(stage));
 
     /// <summary>Says what the installation is doing, in the language of the editor, where none of the stages does.</summary>
-    public void Report(string text) => Report(new RuntimeComponentProgress(RuntimeComponentInstallStage.Finishing, Text: text));
+    public void Report(string text) =>
+        Report(new RuntimeComponentProgress(RuntimeComponentInstallStage.Finishing, Text: text));
 
     /// <summary>Says how far the installation has got, for one that downloads in a way of its own.</summary>
     public void Report(RuntimeComponentProgress progress) => _report(progress);
@@ -93,7 +98,11 @@ public sealed class RuntimeComponentInstallContext : IDisposable
 
     /// <summary>Downloads a file and checks its size and its checksum, from the first place that has it.</summary>
     /// <exception cref="RuntimeComponentException">It could not be downloaded, or was not the expected file.</exception>
-    public async Task DownloadAsync(RuntimeComponentDownload download, string filePath, CancellationToken cancellationToken)
+    public async Task DownloadAsync(
+        RuntimeComponentDownload download,
+        string filePath,
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(download);
         while (true)
@@ -105,13 +114,22 @@ public sealed class RuntimeComponentInstallContext : IDisposable
             }
             catch (RuntimeComponentException ex) when (download.Fallback is not null)
             {
-                _logger.LogWarning(ex, "Could not download {Url}; asking {Fallback} for it", download.Url, download.Fallback.Url);
+                _logger.LogWarning(
+                    ex,
+                    "Could not download {Url}; asking {Fallback} for it",
+                    download.Url,
+                    download.Fallback.Url
+                );
                 download = download.Fallback;
             }
         }
     }
 
-    private async Task DownloadOnceAsync(RuntimeComponentDownload download, string filePath, CancellationToken cancellationToken)
+    private async Task DownloadOnceAsync(
+        RuntimeComponentDownload download,
+        string filePath,
+        CancellationToken cancellationToken
+    )
     {
         string host = new Uri(download.Url).Host;
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -123,10 +141,13 @@ public sealed class RuntimeComponentInstallContext : IDisposable
             if (download.Accept is { } accept)
                 request.Headers.Accept.ParseAdd(accept);
             using HttpResponseMessage response = await HttpClient
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token)
+                .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                throw new RuntimeComponentException($"The download failed with HTTP {(int)response.StatusCode} from {download.Url}.")
+                throw new RuntimeComponentException(
+                    $"The download failed with HTTP {(int)response.StatusCode} from {download.Url}."
+                )
                 {
                     Kind = RuntimeComponentFailureKind.ServerError,
                     Host = host,
@@ -141,11 +162,22 @@ public sealed class RuntimeComponentInstallContext : IDisposable
                 throw Damaged($"The server announces {length} bytes for {download.Url}, but {expected} were expected.");
             }
 
-            using IncrementalHash? hash = download.Checksum is { } checksum ? IncrementalHash.CreateHash(checksum.Algorithm) : null;
+            using IncrementalHash? hash = download.Checksum is { } checksum
+                ? IncrementalHash.CreateHash(checksum.Algorithm)
+                : null;
             long? size = announced ?? download.Size;
             ReportDownload(before, 0, size);
             await using (Stream source = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false))
-            await using (var destination = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 1, useAsync: true))
+            await using (
+                var destination = new FileStream(
+                    filePath,
+                    FileMode.Create,
+                    FileAccess.Write,
+                    FileShare.None,
+                    1,
+                    useAsync: true
+                )
+            )
             {
                 byte[] buffer = new byte[1 << 17];
                 long done = 0;
@@ -170,7 +202,9 @@ public sealed class RuntimeComponentInstallContext : IDisposable
 
             // A server that does not say how much it sends can stop early without anyone noticing.
             if (download.Size is { } whole && DownloadedBytes - before != whole)
-                throw Damaged($"{DownloadedBytes - before} bytes arrived from {download.Url}, but {whole} were expected.");
+                throw Damaged(
+                    $"{DownloadedBytes - before} bytes arrived from {download.Url}, but {whole} were expected."
+                );
 
             if (hash is not null)
             {
@@ -181,7 +215,8 @@ public sealed class RuntimeComponentInstallContext : IDisposable
                 if (!download.Checksum!.Matches(actual))
                 {
                     throw Damaged(
-                        $"The checksum of the file from {download.Url} is {Convert.ToHexStringLower(actual)}, not the expected {download.Checksum}. The file was discarded.");
+                        $"The checksum of the file from {download.Url} is {Convert.ToHexStringLower(actual)}, not the expected {download.Checksum}. The file was discarded."
+                    );
                 }
             }
         }
@@ -200,7 +235,9 @@ public sealed class RuntimeComponentInstallContext : IDisposable
         {
             throw new RuntimeComponentException($"{download.Url} could not be downloaded: {ex.Message}", ex)
             {
-                Kind = RuntimeComponentFailure.IsOffline(ex) ? RuntimeComponentFailureKind.Offline : RuntimeComponentFailureKind.Other,
+                Kind = RuntimeComponentFailure.IsOffline(ex)
+                    ? RuntimeComponentFailureKind.Offline
+                    : RuntimeComponentFailureKind.Other,
                 Host = host,
             };
         }
@@ -210,17 +247,23 @@ public sealed class RuntimeComponentInstallContext : IDisposable
             throw;
         }
 
-        RuntimeComponentException Damaged(string message)
-            => new(message) { Kind = RuntimeComponentFailureKind.Damaged, Host = host };
+        RuntimeComponentException Damaged(string message) =>
+            new(message) { Kind = RuntimeComponentFailureKind.Damaged, Host = host };
 
-        RuntimeComponentException Stalled(Exception inner)
-            => new($"The server stopped sending {download.Url}.", inner) { Kind = RuntimeComponentFailureKind.Stalled, Host = host };
+        RuntimeComponentException Stalled(Exception inner) =>
+            new($"The server stopped sending {download.Url}.", inner)
+            {
+                Kind = RuntimeComponentFailureKind.Stalled,
+                Host = host,
+            };
     }
 
-    private void ReportDownload(long before, long done, long? size)
-        => _report(TotalDownloadSize is { } all
-            ? new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, before + done, all)
-            : new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, done, size));
+    private void ReportDownload(long before, long done, long? size) =>
+        _report(
+            TotalDownloadSize is { } all
+                ? new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, before + done, all)
+                : new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, done, size)
+        );
 
     /// <summary>
     /// Unpacks a <c>.zip</c>, <c>.nupkg</c>, <c>.tar.gz</c>, <c>.tgz</c> or <c>.tar.xz</c> into a folder, which is made if it is not
@@ -237,13 +280,17 @@ public sealed class RuntimeComponentInstallContext : IDisposable
         {
             if (Ends(".zip") || Ends(".nupkg"))
             {
-                await ZipFile.ExtractToDirectoryAsync(archivePath, directory, overwriteFiles: true, cancellationToken).ConfigureAwait(false);
+                await ZipFile
+                    .ExtractToDirectoryAsync(archivePath, directory, overwriteFiles: true, cancellationToken)
+                    .ConfigureAwait(false);
             }
             else if (Ends(".tar.gz") || Ends(".tgz"))
             {
                 await using FileStream file = File.OpenRead(archivePath);
                 await using var tar = new GZipStream(file, CompressionMode.Decompress);
-                await TarFile.ExtractToDirectoryAsync(tar, directory, overwriteFiles: true, cancellationToken).ConfigureAwait(false);
+                await TarFile
+                    .ExtractToDirectoryAsync(tar, directory, overwriteFiles: true, cancellationToken)
+                    .ConfigureAwait(false);
             }
             else if (Ends(".tar.xz"))
             {
@@ -256,13 +303,20 @@ public sealed class RuntimeComponentInstallContext : IDisposable
         }
         catch (InvalidDataException ex)
         {
-            throw new RuntimeComponentException($"{name} could not be unpacked: {ex.Message}", ex) { Kind = RuntimeComponentFailureKind.Damaged };
+            throw new RuntimeComponentException($"{name} could not be unpacked: {ex.Message}", ex)
+            {
+                Kind = RuntimeComponentFailureKind.Damaged,
+            };
         }
 
         bool Ends(string extension) => name.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task ExtractWithTarAsync(string archivePath, string directory, CancellationToken cancellationToken)
+    private static async Task ExtractWithTarAsync(
+        string archivePath,
+        string directory,
+        CancellationToken cancellationToken
+    )
     {
         var info = new ProcessStartInfo("tar")
         {
@@ -272,11 +326,14 @@ public sealed class RuntimeComponentInstallContext : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        (int exitCode, _, string error) = await RuntimeComponentProcess.RunAsync(info, cancellationToken).ConfigureAwait(false);
+        (int exitCode, _, string error) = await RuntimeComponentProcess
+            .RunAsync(info, cancellationToken)
+            .ConfigureAwait(false);
         if (exitCode != 0)
         {
             throw new RuntimeComponentException(
-                $"tar could not unpack {Path.GetFileName(archivePath)} (exit code {exitCode}): {error.Trim()}");
+                $"tar could not unpack {Path.GetFileName(archivePath)} (exit code {exitCode}): {error.Trim()}"
+            );
         }
     }
 
@@ -287,21 +344,30 @@ public sealed class RuntimeComponentInstallContext : IDisposable
     /// <param name="source">The finished folder, below a folder of <see cref="CreateWorkDirectory"/>.</param>
     /// <param name="destination">Where it is to be.</param>
     /// <exception cref="RuntimeComponentException">Files of the folder that is there are in use.</exception>
-    public Task MoveIntoPlaceAsync(string source, string destination, CancellationToken cancellationToken)
-        => MoveIntoPlaceAsync(source, destination, keepExisting: null, verify: null, cancellationToken);
+    public Task MoveIntoPlaceAsync(string source, string destination, CancellationToken cancellationToken) =>
+        MoveIntoPlaceAsync(source, destination, keepExisting: null, verify: null, cancellationToken);
 
     /// <inheritdoc cref="MoveIntoPlaceAsync(string, string, CancellationToken)"/>
     /// <param name="verify">
     /// Tries the software out where it is now. When it throws, the folder that was there before is put back. It must have stopped what it
     /// started by then.
     /// </param>
-    public Task MoveIntoPlaceAsync(string source, string destination, Func<Task> verify, CancellationToken cancellationToken)
-        => MoveIntoPlaceAsync(source, destination, keepExisting: null, verify, cancellationToken);
+    public Task MoveIntoPlaceAsync(
+        string source,
+        string destination,
+        Func<Task> verify,
+        CancellationToken cancellationToken
+    ) => MoveIntoPlaceAsync(source, destination, keepExisting: null, verify, cancellationToken);
 
     // keepExisting says whether what is there by now, put there by another program meanwhile, is to stay. Another program may be
     // running from it. So this checks and moves for one caller at a time, across processes.
     internal async Task MoveIntoPlaceAsync(
-        string source, string destination, Func<bool>? keepExisting, Func<Task>? verify, CancellationToken cancellationToken)
+        string source,
+        string destination,
+        Func<bool>? keepExisting,
+        Func<Task>? verify,
+        CancellationToken cancellationToken
+    )
     {
         string parent = Path.GetDirectoryName(destination)!;
         Directory.CreateDirectory(parent);
@@ -342,11 +408,18 @@ public sealed class RuntimeComponentInstallContext : IDisposable
     {
         try
         {
-            string removed = RuntimeComponentFiles.GetTemporaryPath(Path.GetDirectoryName(destination)!, RuntimeComponentFiles.RemovedPrefix);
+            string removed = RuntimeComponentFiles.GetTemporaryPath(
+                Path.GetDirectoryName(destination)!,
+                RuntimeComponentFiles.RemovedPrefix
+            );
             if (Directory.Exists(destination))
-                await RuntimeComponentFiles.MoveAsync(destination, removed, CancellationToken.None).ConfigureAwait(false);
+                await RuntimeComponentFiles
+                    .MoveAsync(destination, removed, CancellationToken.None)
+                    .ConfigureAwait(false);
             if (previous is not null)
-                await RuntimeComponentFiles.MoveAsync(previous, destination, CancellationToken.None).ConfigureAwait(false);
+                await RuntimeComponentFiles
+                    .MoveAsync(previous, destination, CancellationToken.None)
+                    .ConfigureAwait(false);
             RuntimeComponentFiles.TryDelete(removed, _logger);
         }
         catch (Exception ex)
@@ -365,7 +438,10 @@ public sealed class RuntimeComponentInstallContext : IDisposable
     private sealed class HostNotingHandler(RuntimeComponentInstallContext context, HttpMessageHandler innerHandler)
         : DelegatingHandler(innerHandler)
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             context.LastHost = request.RequestUri?.Host;
             return base.SendAsync(request, cancellationToken);

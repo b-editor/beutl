@@ -1,6 +1,5 @@
 ﻿using System.Net.Http;
 using System.Reactive.Subjects;
-
 using Beutl.Api.Objects;
 using Beutl.ViewModels.ExtensionsPages.DiscoverPages;
 
@@ -25,17 +24,20 @@ public class PackageReleaseRefreshCoordinatorTests
         var readyStates = new List<bool>();
         using IDisposable subscription = releasesReady.Subscribe(readyStates.Add);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => PackageReleaseRefreshCoordinator.RefreshAsync(
-            releasesReady,
-            () => Task.CompletedTask,
-            (start, _) =>
-            {
-                requestedOffsets.Add(start);
-                return start == 0
-                    ? Task.FromResult(Enumerable.Range(1, 30).Select(x => CreateRelease($"1.0.{x}")).ToArray())
-                    : Task.FromException<Release[]>(new InvalidOperationException("second page failed"));
-            },
-            releases => publishedReleases = releases));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            PackageReleaseRefreshCoordinator.RefreshAsync(
+                releasesReady,
+                () => Task.CompletedTask,
+                (start, _) =>
+                {
+                    requestedOffsets.Add(start);
+                    return start == 0
+                        ? Task.FromResult(Enumerable.Range(1, 30).Select(x => CreateRelease($"1.0.{x}")).ToArray())
+                        : Task.FromException<Release[]>(new InvalidOperationException("second page failed"));
+                },
+                releases => publishedReleases = releases
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -65,7 +67,8 @@ public class PackageReleaseRefreshCoordinatorTests
             {
                 publishedReleases = releases;
                 readyWhilePublishing = releasesReady.Value;
-            });
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -84,11 +87,14 @@ public class PackageReleaseRefreshCoordinatorTests
         var readyStates = new List<bool>();
         using IDisposable subscription = releasesReady.Subscribe(readyStates.Add);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => PackageReleaseRefreshCoordinator.RefreshAsync(
-            releasesReady,
-            () => Task.CompletedTask,
-            (_, _) => Task.FromResult(Array.Empty<Release>()),
-            _ => throw new InvalidOperationException("publication failed")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            PackageReleaseRefreshCoordinator.RefreshAsync(
+                releasesReady,
+                () => Task.CompletedTask,
+                (_, _) => Task.FromResult(Array.Empty<Release>()),
+                _ => throw new InvalidOperationException("publication failed")
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -109,7 +115,8 @@ public class PackageReleaseRefreshCoordinatorTests
             releasesReady,
             () => package.Task,
             (_, _) => releases.Task,
-            published => publishedReleases = published);
+            published => publishedReleases = published
+        );
 
         Release release = CreateRelease("1.0.0");
         releases.SetResult([release]);
@@ -138,7 +145,8 @@ public class PackageReleaseRefreshCoordinatorTests
                 releasesRequested = true;
                 return releases.Task;
             },
-            _ => published = true);
+            _ => published = true
+        );
 
         Assert.That(releasesRequested, Is.True, "both requests must start together");
         Assert.That(refresh.IsCompleted, Is.False, "the refresh must wait for the releases request");
@@ -155,11 +163,16 @@ public class PackageReleaseRefreshCoordinatorTests
         using var ready = new BehaviorSubject<bool>(false);
         Release[] all = [.. Enumerable.Range(1, 30).Select(n => CreateRelease($"1.0.{n}"))];
         Release[]? published = null;
-        await PackageReleaseRefreshCoordinator.RefreshAsync(ready, () => Task.CompletedTask, (start, _) =>
-        {
-            Assert.That(start, Is.LessThanOrEqualTo(30));
-            return Task.FromResult(all);
-        }, releases => published = releases);
+        await PackageReleaseRefreshCoordinator.RefreshAsync(
+            ready,
+            () => Task.CompletedTask,
+            (start, _) =>
+            {
+                Assert.That(start, Is.LessThanOrEqualTo(30));
+                return Task.FromResult(all);
+            },
+            releases => published = releases
+        );
 
         Assert.That(published, Is.EqualTo(all));
     }

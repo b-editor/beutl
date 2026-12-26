@@ -44,9 +44,8 @@ public partial class ListEditor : UserControl, IFieldView
 {
     private INotificationService Notifications => ControlNotifications.FromDataContextOrDefault(this);
 
-    public ListEditor() : this(alwaysExpanded: false)
-    {
-    }
+    public ListEditor()
+        : this(alwaysExpanded: false) { }
 
     internal ListEditor(bool alwaysExpanded)
     {
@@ -116,13 +115,20 @@ public partial class ListEditor : UserControl, IFieldView
 
     private Task<object?> SelectTypeOrReference(Control? button)
     {
-        if (DataContext is not IListEditorViewModel { IsDisposed: false } viewModel) return Task.FromResult<object?>(null);
+        if (DataContext is not IListEditorViewModel { IsDisposed: false } viewModel)
+            return Task.FromResult<object?>(null);
 
         return PickerGuard.RunAsync(this, button, () =>
         {
             Type propertyType = viewModel.ItemType;
             string format = propertyType.FullName!;
-            var selectVm = CoreObjectPickerHelper.CreateTypePicker(this, viewModel, format, propertyType, captureThumbnails: true);
+            var selectVm = CoreObjectPickerHelper.CreateTypePicker(
+                this,
+                viewModel,
+                format,
+                propertyType,
+                captureThumbnails: true
+            );
 
             return LibraryItemPickerHelper.ShowAsync(this, selectVm, format);
         });

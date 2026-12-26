@@ -26,16 +26,18 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class EqualizerPropertiesEditorTests
 {
-    private static PropertyEditorExtension[] Extensions => LoadPrimitiveExtensionTask.PrimitiveExtensions
-        .OfType<PropertyEditorExtension>().ToArray();
+    private static PropertyEditorExtension[] Extensions =>
+        LoadPrimitiveExtensionTask.PrimitiveExtensions.OfType<PropertyEditorExtension>().ToArray();
 
     [AvaloniaTest]
     public void BandCountEditorComesBeforeTheCurve()
     {
         using var host = new EqualizerHost(400);
         ComboBox bandCount = host.Editor.GetVisualDescendants().OfType<ComboBox>().Single();
-        Assert.That(bandCount.TranslatePoint(default, host.Editor)!.Value.Y,
-            Is.LessThan(host.Curve.TranslatePoint(default, host.Editor)!.Value.Y));
+        Assert.That(
+            bandCount.TranslatePoint(default, host.Editor)!.Value.Y,
+            Is.LessThan(host.Curve.TranslatePoint(default, host.Editor)!.Value.Y)
+        );
     }
 
     [AvaloniaTest]
@@ -49,15 +51,19 @@ public class EqualizerPropertiesEditorTests
         HeadlessTestHelpers.Render(3);
         Control[] inputs =
         [
-            .. host.Editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+            .. host
+                .Editor.GetVisualDescendants()
+                .OfType<NumberEditor<float>>()
                 .Select(number => number.GetVisualDescendants().OfType<TextBox>().Single()),
-            .. host.Editor.GetVisualDescendants().OfType<ComboBox>()
+            .. host.Editor.GetVisualDescendants().OfType<ComboBox>(),
         ];
         Assert.That(inputs, Has.Length.EqualTo(5), "Frequency, gain, Q, filter type and band count.");
         foreach (Control input in inputs)
         {
-            Assert.That(input.TranslatePoint(default, host.Editor)!.Value.X,
-                Is.EqualTo(inputs[0].TranslatePoint(default, host.Editor)!.Value.X).Within(0.01));
+            Assert.That(
+                input.TranslatePoint(default, host.Editor)!.Value.X,
+                Is.EqualTo(inputs[0].TranslatePoint(default, host.Editor)!.Value.X).Within(0.01)
+            );
             Assert.That(input.Bounds.Width, Is.EqualTo(inputs[0].Bounds.Width).Within(0.01));
         }
     }
@@ -101,14 +107,17 @@ public class EqualizerPropertiesEditorTests
         HeadlessTestHelpers.Render();
         Assert.That(host.Curve.ResponseCurve, Is.SameAs(flat));
 
-        host.Equalizer.Bands[3].Gain.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
-            {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0 } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 12 } }
-            }
-        });
+        host.Equalizer.Bands[3]
+            .Gain.SetKeyFrameAnimation(
+                new KeyFrameAnimation<float>
+                {
+                    KeyFrames =
+                    {
+                        new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0 } },
+                        new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 12 } },
+                    },
+                }
+            );
         HeadlessTestHelpers.Render();
         Assert.That(host.Curve.ResponseCurve, Is.SameAs(flat));
 
@@ -175,10 +184,16 @@ public class EqualizerPropertiesEditorTests
             HeadlessCapture.SaveIfRequested(host.Window, nameof(EqualizerPropertiesEditorTests), $"theme-{theme}");
             Rect plot = host.Curve.PlotBounds;
             // Between the 200 and 500 Hz lines and the +12 and +18 dB lines, clear of the curve.
-            ThemePixels.AssertBrushOverWindow(host.Curve,
-                new Point(plot.X + plot.Width * 0.4, plot.Y + plot.Height * 0.19), "ControlFillColorDefaultBrush");
-            ThemePixels.AssertBrushOverWindow(host.Curve, host.Curve.GetHandleCenter(host.ViewModel.Bands[3]),
-                "AccentFillColorDefaultBrush");
+            ThemePixels.AssertBrushOverWindow(
+                host.Curve,
+                new Point(plot.X + plot.Width * 0.4, plot.Y + plot.Height * 0.19),
+                "ControlFillColorDefaultBrush"
+            );
+            ThemePixels.AssertBrushOverWindow(
+                host.Curve,
+                host.Curve.GetHandleCenter(host.ViewModel.Bands[3]),
+                "AccentFillColorDefaultBrush"
+            );
         }
     }
 
@@ -187,14 +202,16 @@ public class EqualizerPropertiesEditorTests
     {
         using var host = new EqualizerHost(400);
         var gain = host.Equalizer.Bands[3].Gain;
-        gain.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        gain.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 3 } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 12 } }
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 3 } },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 12 } },
+                },
             }
-        });
+        );
 
         // A millisecond past the key is still its frame.
         Assert.That(host.ViewModel.Bands[3].GetEffectiveValue(gain, MediaTime.FromSeconds(1.001)), Is.EqualTo(3));
@@ -234,28 +251,41 @@ public class EqualizerPropertiesEditorTests
         host.Window.MouseMove(handle);
         host.Window.MouseWheel(handle, new Vector(0, 1));
         host.ViewModel.CurrentTime.Value = MediaTime.FromSeconds(1.8);
-        host.Window.MouseWheel(host.Curve.TranslatePoint(host.Curve.GetHandleCenter(band), host.Window)!.Value, new Vector(0, -1));
+        host.Window.MouseWheel(
+            host.Curve.TranslatePoint(host.Curve.GetHandleCenter(band), host.Window)!.Value,
+            new Vector(0, -1)
+        );
         host.Window.MouseMove(new Point(1, 1));
         HeadlessTestHelpers.Render();
         Assert.Multiple(() =>
         {
-            Assert.That(Times(band.Band.Q), Is.EqualTo(new[] { 0.0, 2 }), "The wheel was turned back to where it began.");
+            Assert.That(
+                Times(band.Band.Q),
+                Is.EqualTo(new[] { 0.0, 2 }),
+                "The wheel was turned back to where it began."
+            );
             Assert.That(host.History.History.UndoCount, Is.EqualTo(1));
             Assert.That(host.History.History.HasPendingOperations, Is.False);
         });
 
-        static void Animate(IProperty<float> property, float first, float last)
-            => property.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-            {
-                KeyFrames =
+        static void Animate(IProperty<float> property, float first, float last) =>
+            property.SetKeyFrameAnimation(
+                new KeyFrameAnimation<float>
                 {
-                    new KeyFrame<float> { Value = { Value = first } },
-                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = last } }
+                    KeyFrames =
+                    {
+                        new KeyFrame<float> { Value = { Value = first } },
+                        new KeyFrame<float>
+                        {
+                            KeyTime = { Value = MediaTime.FromSeconds(2) },
+                            Value = { Value = last },
+                        },
+                    },
                 }
-            });
+            );
 
-        static double[] Times(IProperty<float> property)
-            => [.. property.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds())];
+        static double[] Times(IProperty<float> property) =>
+            [.. property.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds())];
     }
 
     private sealed class EqualizerHost : IDisposable
@@ -264,16 +294,31 @@ public class EqualizerPropertiesEditorTests
 
         public EqualizerHost(int width)
         {
-            PropertyEditorResolver.CreateContexts(PropertyAdapterFactory.CreateAdapters(Equalizer), Extensions,
-                PropertyEditorSurface.Panel, _contexts.Add);
+            PropertyEditorResolver.CreateContexts(
+                PropertyAdapterFactory.CreateAdapters(Equalizer),
+                Extensions,
+                PropertyEditorSurface.Panel,
+                _contexts.Add
+            );
             ViewModel = _contexts.OfType<EqualizerPropertiesViewModel>().Single();
             var factory = new Mock<IPropertyEditorFactory>();
-            factory.Setup(f => f.CreateEditor(It.IsAny<IPropertyAdapter>())).Returns((IPropertyAdapter p) =>
-                PropertyEditorResolver.CreateContext(p, Extensions, PropertyEditorSurface.Panel));
+            factory
+                .Setup(f => f.CreateEditor(It.IsAny<IPropertyAdapter>()))
+                .Returns(
+                    (IPropertyAdapter p) =>
+                        PropertyEditorResolver.CreateContext(p, Extensions, PropertyEditorSurface.Panel)
+                );
             History = new PropertyEditorTestHost.HistoryScope(Equalizer);
-            ViewModel.Accept(new PropertyEditorTestHost.ServiceVisitor(
-                (typeof(IPropertyEditorFactory), factory.Object), (typeof(HistoryManager), History.History)));
-            Assert.That(PropertyEditorHost.TryCreateControl(ViewModel, PropertyEditorSurface.Panel, out var control), Is.True);
+            ViewModel.Accept(
+                new PropertyEditorTestHost.ServiceVisitor(
+                    (typeof(IPropertyEditorFactory), factory.Object),
+                    (typeof(HistoryManager), History.History)
+                )
+            );
+            Assert.That(
+                PropertyEditorHost.TryCreateControl(ViewModel, PropertyEditorSurface.Panel, out var control),
+                Is.True
+            );
             Editor = (EqualizerPropertiesEditor)control!;
             Editor.DataContext = ViewModel;
             PropertyEditorGrid.SetIsAlignmentScope(Editor, true);
@@ -282,7 +327,7 @@ public class EqualizerPropertiesEditorTests
                 Content = new Border { Padding = new Thickness(12), Child = Editor },
                 Width = width,
                 Height = 720,
-                RequestedThemeVariant = ThemeVariant.Dark
+                RequestedThemeVariant = ThemeVariant.Dark,
             };
             Window.Show();
             HeadlessTestHelpers.Render(3);
@@ -311,7 +356,8 @@ public class EqualizerPropertiesEditorTests
         public void Dispose()
         {
             Window.Close();
-            foreach (var context in _contexts) context.Dispose();
+            foreach (var context in _contexts)
+                context.Dispose();
             History.Dispose();
         }
     }

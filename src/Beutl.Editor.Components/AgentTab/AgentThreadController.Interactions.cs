@@ -33,7 +33,10 @@ internal sealed partial class AgentThreadController
         return AwaitInteractionAsync(request.ThreadId, request.RequestId, _permissions, card, card.Answer, ct);
     }
 
-    private Task<IReadOnlyDictionary<string, string[]>> ShowQuestionAsync(AgentUserQuestionRequest request, CancellationToken ct)
+    private Task<IReadOnlyDictionary<string, string[]>> ShowQuestionAsync(
+        AgentUserQuestionRequest request,
+        CancellationToken ct
+    )
     {
         if (request.Questions.Count == 0)
             return Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>());
@@ -42,46 +45,63 @@ internal sealed partial class AgentThreadController
     }
 
     // Another party, such as a phone, answered first: the card shows that answer before the runtime closes it.
-    private void ShowPermissionAnswer(AgentPermissionRequest request, AgentPermissionDecision decision)
-        => Dispatcher.UIThread.Post(() =>
-            _permissions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Respond(decision), DispatcherPriority.Normal);
+    private void ShowPermissionAnswer(AgentPermissionRequest request, AgentPermissionDecision decision) =>
+        Dispatcher.UIThread.Post(
+            () => _permissions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Respond(decision),
+            DispatcherPriority.Normal
+        );
 
-    private void ShowQuestionAnswer(AgentUserQuestionRequest request, IReadOnlyDictionary<string, string[]> answers)
-        => Dispatcher.UIThread.Post(() =>
-            _questions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Complete(answers), DispatcherPriority.Normal);
+    private void ShowQuestionAnswer(AgentUserQuestionRequest request, IReadOnlyDictionary<string, string[]> answers) =>
+        Dispatcher.UIThread.Post(
+            () => _questions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Complete(answers),
+            DispatcherPriority.Normal
+        );
 
     // The callbacks of a turn or a compaction: its cards here, and answers given elsewhere shown on them.
-    private AgentTurnCallbacks CreateCallbacks(Action<AgentTimelineEvent> timeline)
-        => new(timeline, ShowPermissionAsync, ShowQuestionAsync)
+    private AgentTurnCallbacks CreateCallbacks(Action<AgentTimelineEvent> timeline) =>
+        new(timeline, ShowPermissionAsync, ShowQuestionAsync)
         {
             PermissionAnsweredElsewhere = ShowPermissionAnswer,
-            QuestionAnsweredElsewhere = ShowQuestionAnswer
+            QuestionAnsweredElsewhere = ShowQuestionAnswer,
         };
 
     private async Task<T> AwaitInteractionAsync<T, TCard>(
-        Guid threadId, string requestId, ObservableCollection<TCard> queue, TCard card, Task<T> answer, CancellationToken ct)
+        Guid threadId,
+        string requestId,
+        ObservableCollection<TCard> queue,
+        TCard card,
+        Task<T> answer,
+        CancellationToken ct
+    )
         where TCard : AgentInteractionItem
     {
         try
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                ct.ThrowIfCancellationRequested();
-                if (threadId != ThreadId || _active is not { } turn || card.TurnId != turn.Id || _closed)
-                    throw new OperationCanceledException(ct);
-                int order = _requestOrder.GetValueOrDefault(requestId, int.MaxValue);
-                _interactionOrder.Add(card, order);
-                int index = 0;
-                while (index < queue.Count && _interactionOrder[queue[index]] <= order)
-                    index++;
-                queue.Insert(index, card);
-                if (card is AgentPermissionItem && ActivePermissionIndex > 0 && index <= ActivePermissionIndex)
-                    ActivePermissionIndex++;
-                PublishState();
-                var kind = card is AgentPermissionItem ? AgentThreadNotificationKind.Approval : AgentThreadNotificationKind.Question;
-                if (turn.NotifiedRequests.Add((kind, requestId)))
-                    NotifyActivity(turn, DateTimeOffset.UtcNow, kind);
-            }, DispatcherPriority.Normal, ct);
+            await Dispatcher.UIThread.InvokeAsync(
+                () =>
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (threadId != ThreadId || _active is not { } turn || card.TurnId != turn.Id || _closed)
+                        throw new OperationCanceledException(ct);
+                    int order = _requestOrder.GetValueOrDefault(requestId, int.MaxValue);
+                    _interactionOrder.Add(card, order);
+                    int index = 0;
+                    while (index < queue.Count && _interactionOrder[queue[index]] <= order)
+                        index++;
+                    queue.Insert(index, card);
+                    if (card is AgentPermissionItem && ActivePermissionIndex > 0 && index <= ActivePermissionIndex)
+                        ActivePermissionIndex++;
+                    PublishState();
+                    var kind =
+                        card is AgentPermissionItem
+                            ? AgentThreadNotificationKind.Approval
+                            : AgentThreadNotificationKind.Question;
+                    if (turn.NotifiedRequests.Add((kind, requestId)))
+                        NotifyActivity(turn, DateTimeOffset.UtcNow, kind);
+                },
+                DispatcherPriority.Normal,
+                ct
+            );
             return await answer.WaitAsync(ct).ConfigureAwait(false);
         }
         finally
@@ -96,13 +116,14 @@ internal sealed partial class AgentThreadController
         {
             AgentPermissionRequested permission => permission.Request.RequestId,
             AgentUserQuestionRequested question => question.Request.RequestId,
-            _ => null
+            _ => null,
         };
         if (requestId is not null)
             _requestOrder.TryAdd(requestId, _requestOrder.Count);
     }
 
-    private void FinishInteraction<TCard>(ObservableCollection<TCard> queue, TCard card) where TCard : AgentInteractionItem
+    private void FinishInteraction<TCard>(ObservableCollection<TCard> queue, TCard card)
+        where TCard : AgentInteractionItem
     {
         card.Close();
         int index = queue.IndexOf(card);

@@ -19,7 +19,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class LayerHeaderDragTests
 {
-    public enum DragEnd { CaptureLoss, Playback, Escape, Undo }
+    public enum DragEnd
+    {
+        CaptureLoss,
+        Playback,
+        Escape,
+        Undo,
+    }
 
     [AvaloniaTest]
     public async Task A_drag_moves_the_clips_off_screen_without_making_view_models_for_them()
@@ -31,20 +37,29 @@ public class LayerHeaderDragTests
                 new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0, rect),
                 new ElementDescription(MediaTime.FromSeconds(8000), MediaTime.FromSeconds(2), 0, rect),
                 new ElementDescription(MediaTime.FromSeconds(9000), MediaTime.FromSeconds(2), 0, rect),
-            ]);
+            ]
+        );
         Element near = editor.Scene.Children.Single(clip => clip.Start.Value == MediaTime.FromSeconds(1));
         Element far = editor.Scene.Children.Single(clip => clip.Start.Value == MediaTime.FromSeconds(8000));
         Element farther = editor.Scene.Children.Single(clip => clip.Start.Value == MediaTime.FromSeconds(9000));
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 960, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 420,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            LayerHeader header = view.GetVisualDescendants().OfType<LayerHeader>()
+            LayerHeader header = view.GetVisualDescendants()
+                .OfType<LayerHeader>()
                 .First(h => h.DataContext is LayerHeaderViewModel { Number: 0 });
             Border handle = header.FindControl<Border>("border")!;
-            Point press = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            Point press = handle
+                .TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!
+                .Value;
             Point moved = press + new Vector(0, 2 * FrameNumberHelper.LayerHeight);
             TimelineTestHost.WaitForHitTest(window, handle, press);
             window.MouseMove(press);
@@ -54,7 +69,11 @@ public class LayerHeaderDragTests
             ElementViewModel nearModel = timeline.FindViewModelFor(near)!;
             Assert.Multiple(() =>
             {
-                Assert.That(nearModel.Margin.Value.Top, Is.GreaterThan(timeline.CalculateLayerTop(0)), "the clip on screen");
+                Assert.That(
+                    nearModel.Margin.Value.Top,
+                    Is.GreaterThan(timeline.CalculateLayerTop(0)),
+                    "the clip on screen"
+                );
                 Assert.That(timeline.FindViewModelFor(far), Is.Null);
                 Assert.That(timeline.FindViewModelFor(farther), Is.Null);
             });
@@ -86,27 +105,45 @@ public class LayerHeaderDragTests
     {
         (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
             "layer-header-drag-narrow",
-            [new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(0.005), 0,
-                new ElementSource.EngineObject(() => new RectShape()))]);
+            [
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(0.005),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ]
+        );
         Element narrow = editor.Scene.Children.Single();
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 960, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 420,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
             Assert.That(timeline.FindViewModelFor(narrow), Is.Null);
-            LayerHeader header = view.GetVisualDescendants().OfType<LayerHeader>()
+            LayerHeader header = view.GetVisualDescendants()
+                .OfType<LayerHeader>()
                 .First(h => h.DataContext is LayerHeaderViewModel { Number: 0 });
             Border handle = header.FindControl<Border>("border")!;
-            Point press = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            Point press = handle
+                .TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!
+                .Value;
             Point moved = press + new Vector(0, 2 * FrameNumberHelper.LayerHeight);
             TimelineTestHost.WaitForHitTest(window, handle, press);
             window.MouseMove(press);
             window.MouseDown(press, MouseButton.Left);
             window.MouseMove(moved, RawInputModifiers.LeftMouseButton);
 
-            Assert.That(timeline.FindViewModelFor(narrow)?.Margin.Value.Top, Is.GreaterThan(timeline.CalculateLayerTop(0)));
+            Assert.That(
+                timeline.FindViewModelFor(narrow)?.Margin.Value.Top,
+                Is.GreaterThan(timeline.CalculateLayerTop(0))
+            );
 
             window.MouseUp(moved, MouseButton.Left);
             HeadlessTestHelpers.Settle(4);
@@ -127,25 +164,44 @@ public class LayerHeaderDragTests
     {
         (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
             $"layer-header-drag-{end}",
-            [new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => new RectShape()))]);
+            [
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ]
+        );
         Element clip = editor.Scene.Children.Single();
         editor.HistoryManager.ExecuteInTransaction(() => clip.Name.Value = "earlier", "Earlier");
         int undoCount = editor.HistoryManager.UndoCount;
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 960, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 420,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            LayerHeader header = view.GetVisualDescendants().OfType<LayerHeader>()
+            LayerHeader header = view.GetVisualDescendants()
+                .OfType<LayerHeader>()
                 .First(h => h.DataContext is LayerHeaderViewModel { Number: 0 });
             var headerModel = (LayerHeaderViewModel)header.DataContext!;
             Border handle = header.FindControl<Border>("border")!;
             IPointer? pointer = null;
-            handle.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                RoutingStrategies.Bubble, handledEventsToo: true);
-            Point press = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            handle.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            Point press = handle
+                .TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!
+                .Value;
             Point moved = press + new Vector(0, 2 * FrameNumberHelper.LayerHeight);
             TimelineTestHost.WaitForHitTest(window, handle, press);
             window.MouseMove(press);
@@ -185,7 +241,11 @@ public class LayerHeaderDragTests
             Assert.Multiple(() =>
             {
                 Assert.That(clip.ZIndex.Value, Is.EqualTo(moves ? 2 : 0));
-                Assert.That(clip.Name.Value, Is.EqualTo("earlier"), "Undo during the drag leaves earlier history alone.");
+                Assert.That(
+                    clip.Name.Value,
+                    Is.EqualTo("earlier"),
+                    "Undo during the drag leaves earlier history alone."
+                );
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + (moves ? 1 : 0)));
                 Assert.That(editor.HistoryManager.IsEditing, Is.False);
                 Assert.That(headerModel.PosY.Value, Is.Zero);
@@ -209,20 +269,35 @@ public class LayerHeaderDragTests
     {
         (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
             "layer-header-drag-same-row",
-            [new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => new RectShape()))]);
+            [
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ]
+        );
         Element clip = editor.Scene.Children.Single();
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 960, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 420,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            LayerHeader header = view.GetVisualDescendants().OfType<LayerHeader>()
+            LayerHeader header = view.GetVisualDescendants()
+                .OfType<LayerHeader>()
                 .First(h => h.DataContext is LayerHeaderViewModel { Number: 0 });
             var headerModel = (LayerHeaderViewModel)header.DataContext!;
             Border handle = header.FindControl<Border>("border")!;
-            Point press = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            Point press = handle
+                .TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!
+                .Value;
             Point moved = press + new Vector(0, FrameNumberHelper.LayerHeight / 4);
             TimelineTestHost.WaitForHitTest(window, handle, press);
             window.MouseMove(press);
@@ -230,7 +305,11 @@ public class LayerHeaderDragTests
             window.MouseMove(moved, RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Render(3);
             ElementViewModel clipModel = timeline.GetViewModelFor(clip)!;
-            Assert.That(clipModel.Margin.Value.Top, Is.GreaterThan(timeline.CalculateLayerTop(0)), "The clip follows the drag.");
+            Assert.That(
+                clipModel.Margin.Value.Top,
+                Is.GreaterThan(timeline.CalculateLayerTop(0)),
+                "The clip follows the drag."
+            );
 
             window.MouseUp(moved, MouseButton.Left);
             HeadlessTestHelpers.Settle(4);
@@ -264,16 +343,24 @@ public class LayerHeaderDragTests
                 new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0, rect),
                 new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 1, rect),
                 new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 2, rect),
-            ]);
+            ]
+        );
         Element namedClip = editor.Scene.Children.Single(clip => clip.ZIndex.Value == typedRow);
         var view = new TimelineTabView { DataContext = timeline };
-        var window = new Window { Content = view, Width = 960, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 420,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
             TextBox nameBox = FindHeader(view, typedRow).FindControl<TextBox>("NameTextBox")!;
-            Point box = nameBox.TranslatePoint(new Point(nameBox.Bounds.Width / 2, nameBox.Bounds.Height / 2), window)!.Value;
+            Point box = nameBox
+                .TranslatePoint(new Point(nameBox.Bounds.Width / 2, nameBox.Bounds.Height / 2), window)!
+                .Value;
             TimelineTestHost.WaitForHitTest(window, nameBox, box);
             window.MouseDown(box, MouseButton.Left);
             window.MouseUp(box, MouseButton.Left);
@@ -284,12 +371,17 @@ public class LayerHeaderDragTests
             {
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
                 window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-                Assert.That(editor.Scene.Layers.Select(layer => layer.Name.Value), Is.EqualTo(new[] { "Background" }),
-                    "Enter saves the name.");
+                Assert.That(
+                    editor.Scene.Layers.Select(layer => layer.Name.Value),
+                    Is.EqualTo(new[] { "Background" }),
+                    "Enter saves the name."
+                );
             }
 
             Border handle = FindHeader(view, 0).FindControl<Border>("border")!;
-            Point press = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            Point press = handle
+                .TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!
+                .Value;
             Point moved = press + new Vector(0, 2 * FrameNumberHelper.LayerHeight);
             TimelineTestHost.WaitForHitTest(window, handle, press);
             window.MouseMove(press);
@@ -315,8 +407,9 @@ public class LayerHeaderDragTests
         }
     }
 
-    private static LayerHeader FindHeader(TimelineTabView view, int row)
-        => view.GetVisualDescendants().OfType<LayerHeader>()
+    private static LayerHeader FindHeader(TimelineTabView view, int row) =>
+        view.GetVisualDescendants()
+            .OfType<LayerHeader>()
             .First(header => header.DataContext is LayerHeaderViewModel model && model.Number == row);
 
     // What the name boxes of the first three rows show, and the row of the layer that holds the name.
@@ -326,12 +419,18 @@ public class LayerHeaderDragTests
         {
             for (int row = 0; row < 3; row++)
             {
-                Assert.That(FindHeader(view, row).FindControl<TextBox>("NameTextBox")!.Text,
-                    Is.EqualTo(row == namedRow ? "Background" : $"{row}"), $"the name on row {row}");
+                Assert.That(
+                    FindHeader(view, row).FindControl<TextBox>("NameTextBox")!.Text,
+                    Is.EqualTo(row == namedRow ? "Background" : $"{row}"),
+                    $"the name on row {row}"
+                );
             }
 
-            Assert.That(scene.Layers.Where(layer => layer.Name.Value == "Background").Select(layer => layer.ZIndex.Value),
-                namedRow is { } named ? Is.EqualTo(new[] { named }) : Is.Empty, "the row of the layer with the name");
+            Assert.That(
+                scene.Layers.Where(layer => layer.Name.Value == "Background").Select(layer => layer.ZIndex.Value),
+                namedRow is { } named ? Is.EqualTo(new[] { named }) : Is.Empty,
+                "the row of the layer with the name"
+            );
         });
     }
 }

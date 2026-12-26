@@ -14,7 +14,8 @@ public sealed record CaptionElementContext
         int layer,
         string elementName,
         Point defaultPosition = default,
-        MediaTime? minimumLength = null)
+        MediaTime? minimumLength = null
+    )
     {
         ArgumentNullException.ThrowIfNull(elementName);
         MediaTime resolvedMinimumLength = minimumLength ?? MediaTime.FromSeconds(0.5);
@@ -40,7 +41,8 @@ public sealed record CaptionElementContext
         Func<EngineObject> engineObjectFactory,
         int layerOffset = 0,
         string? name = null,
-        Point? position = null)
+        Point? position = null
+    )
     {
         ArgumentNullException.ThrowIfNull(cue);
         ArgumentNullException.ThrowIfNull(engineObjectFactory);
@@ -51,7 +53,8 @@ public sealed record CaptionElementContext
             Layer: checked(Layer + layerOffset),
             Source: new ElementSource.EngineObject(engineObjectFactory),
             Name: name ?? ElementName,
-            Position: position);
+            Position: position
+        );
     }
 
     internal MediaTime GetCueLength(CaptionCue cue)
@@ -75,12 +78,7 @@ public interface ICaptionElementFactory
 /// </summary>
 public sealed record CaptionElementPlacement
 {
-    public CaptionElementPlacement(
-        MediaTime start,
-        MediaTime? length,
-        int layer,
-        string name,
-        Point? position)
+    public CaptionElementPlacement(MediaTime start, MediaTime? length, int layer, string name, Point? position)
     {
         ArgumentNullException.ThrowIfNull(name);
         Start = start;
@@ -100,17 +98,12 @@ public sealed record CaptionElementPlacement
 
     public Point? Position { get; init; }
 
-    internal static CaptionElementPlacement FromDescription(ElementDescription description)
-        => new(
-            description.Start,
-            description.Length,
-            description.Layer,
-            description.Name,
-            description.Position);
+    internal static CaptionElementPlacement FromDescription(ElementDescription description) =>
+        new(description.Start, description.Length, description.Layer, description.Name, description.Position);
 
     // Placement decides when and where the element goes. How the batch places it is the factory's to ask for.
-    internal ElementDescription ApplyTo(ElementDescription description)
-        => new(Start, Length, Layer, description.Source, Name, Position)
+    internal ElementDescription ApplyTo(ElementDescription description) =>
+        new(Start, Length, Layer, description.Source, Name, Position)
         {
             FollowsPrevious = description.FollowsPrevious,
             StacksAboveScene = description.StacksAboveScene,
@@ -127,7 +120,8 @@ public interface ICaptionPlacementPolicy
         CaptionCue cue,
         CaptionElementContext context,
         CaptionElementPlacement placement,
-        int elementIndex);
+        int elementIndex
+    );
 }
 
 /// <summary>
@@ -141,13 +135,12 @@ public sealed class DefaultCaptionPlacementPolicy : ICaptionPlacementPolicy
         CaptionCue cue,
         CaptionElementContext context,
         CaptionElementPlacement placement,
-        int elementIndex)
+        int elementIndex
+    )
     {
         ArgumentNullException.ThrowIfNull(cue);
         ArgumentNullException.ThrowIfNull(context);
-        return placement.Position is null
-            ? placement with { Position = context.DefaultPosition }
-            : placement;
+        return placement.Position is null ? placement with { Position = context.DefaultPosition } : placement;
     }
 }
 
@@ -162,7 +155,8 @@ public sealed class PreserveCaptionPlacementPolicy : ICaptionPlacementPolicy
         CaptionCue cue,
         CaptionElementContext context,
         CaptionElementPlacement placement,
-        int elementIndex)
+        int elementIndex
+    )
     {
         ArgumentNullException.ThrowIfNull(cue);
         ArgumentNullException.ThrowIfNull(context);
@@ -185,14 +179,11 @@ public readonly struct CaptionTemplateId : IEquatable<CaptionTemplateId>
 
     public string Value => _value ?? string.Empty;
 
-    public bool Equals(CaptionTemplateId other)
-        => StringComparer.OrdinalIgnoreCase.Equals(Value, other.Value);
+    public bool Equals(CaptionTemplateId other) => StringComparer.OrdinalIgnoreCase.Equals(Value, other.Value);
 
-    public override bool Equals(object? obj)
-        => obj is CaptionTemplateId other && Equals(other);
+    public override bool Equals(object? obj) => obj is CaptionTemplateId other && Equals(other);
 
-    public override int GetHashCode()
-        => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
 
     public override string ToString() => Value;
 
@@ -216,26 +207,19 @@ public readonly struct CaptionTemplateProviderId : IEquatable<CaptionTemplatePro
 
     public string Value => _value ?? string.Empty;
 
-    public bool Equals(CaptionTemplateProviderId other)
-        => StringComparer.OrdinalIgnoreCase.Equals(Value, other.Value);
+    public bool Equals(CaptionTemplateProviderId other) => StringComparer.OrdinalIgnoreCase.Equals(Value, other.Value);
 
-    public override bool Equals(object? obj)
-        => obj is CaptionTemplateProviderId other && Equals(other);
+    public override bool Equals(object? obj) => obj is CaptionTemplateProviderId other && Equals(other);
 
-    public override int GetHashCode()
-        => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
 
     public override string ToString() => Value;
 
-    public static bool operator ==(
-        CaptionTemplateProviderId left,
-        CaptionTemplateProviderId right)
-        => left.Equals(right);
+    public static bool operator ==(CaptionTemplateProviderId left, CaptionTemplateProviderId right) =>
+        left.Equals(right);
 
-    public static bool operator !=(
-        CaptionTemplateProviderId left,
-        CaptionTemplateProviderId right)
-        => !left.Equals(right);
+    public static bool operator !=(CaptionTemplateProviderId left, CaptionTemplateProviderId right) =>
+        !left.Equals(right);
 }
 
 public static class CaptionTemplateIds
@@ -256,7 +240,8 @@ public sealed class CaptionTemplate
     public CaptionTemplate(
         CaptionTemplateDescriptor descriptor,
         ICaptionElementFactory elementFactory,
-        ICaptionPlacementPolicy placementPolicy)
+        ICaptionPlacementPolicy placementPolicy
+    )
     {
         Descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
         ElementFactory = elementFactory ?? throw new ArgumentNullException(nameof(elementFactory));
@@ -279,24 +264,28 @@ public sealed class CaptionTemplate
         if (descriptions.Count == 0)
         {
             throw new InvalidOperationException(
-                $"Caption template '{Descriptor.Id}' must create at least one element description.");
+                $"Caption template '{Descriptor.Id}' must create at least one element description."
+            );
         }
         if (descriptions.Any(description => description is null))
         {
             throw new InvalidOperationException(
-                $"Caption template '{Descriptor.Id}' returned a null element description.");
+                $"Caption template '{Descriptor.Id}' returned a null element description."
+            );
         }
 
         var placed = new ElementDescription[descriptions.Count];
         for (int i = 0; i < descriptions.Count; i++)
         {
             CaptionElementPlacement placement = PlacementPolicy.Place(
-                    cue,
-                    context,
-                    CaptionElementPlacement.FromDescription(descriptions[i]),
-                    i)
+                cue,
+                context,
+                CaptionElementPlacement.FromDescription(descriptions[i]),
+                i
+            )
                 ?? throw new InvalidOperationException(
-                    $"Caption template '{Descriptor.Id}' placement returned null for element {i}.");
+                    $"Caption template '{Descriptor.Id}' placement returned null for element {i}."
+                );
             placed[i] = placement.ApplyTo(descriptions[i]);
         }
 

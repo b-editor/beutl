@@ -36,11 +36,7 @@ internal sealed class BpmEstimateView : UserControl
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         };
         // A grid, not a horizontal stack, so a long error wraps within the flyout's width.
-        _statusRow = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            Children = { _ring, _status },
-        };
+        _statusRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { _ring, _status } };
         Grid.SetColumn(_status, 1);
         _bpm = BpmGridFlyout.CreateBpmInput((decimal)current.Bpm);
         _offset = BpmGridFlyout.CreateOffsetInput((decimal)current.Offset.ToSeconds());

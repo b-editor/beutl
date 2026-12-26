@@ -36,7 +36,11 @@ public class ClippingAutoCenterTests
     // Bounding box of the white (content) pixels; throws via the count assertion if nothing was drawn.
     private static (float cx, float cy, int count) ContentCenter(Bitmap bmp)
     {
-        int minx = int.MaxValue, miny = int.MaxValue, maxx = int.MinValue, maxy = int.MinValue, n = 0;
+        int minx = int.MaxValue,
+            miny = int.MaxValue,
+            maxx = int.MinValue,
+            maxy = int.MinValue,
+            n = 0;
         for (int y = 0; y < bmp.Height; y++)
         {
             for (int x = 0; x < bmp.Width; x++)
@@ -45,10 +49,14 @@ public class ClippingAutoCenterTests
                 if (p.Red > 128 && p.Green > 128 && p.Blue > 128)
                 {
                     n++;
-                    if (x < minx) minx = x;
-                    if (x > maxx) maxx = x;
-                    if (y < miny) miny = y;
-                    if (y > maxy) maxy = y;
+                    if (x < minx)
+                        minx = x;
+                    if (x > maxx)
+                        maxx = x;
+                    if (y < miny)
+                        miny = y;
+                    if (y > maxy)
+                        maxy = y;
                 }
             }
         }
@@ -75,10 +83,16 @@ public class ClippingAutoCenterTests
 
             Assert.That(count, Is.GreaterThan(1000), "almost no content drawn — the source was blitted off-buffer");
             // The kept region is solid white; AutoCenter must center it on the frame.
-            Assert.That(cx, Is.EqualTo(Center).Within(2.0),
-                $"content not horizontally centered (cx={cx}) — AutoCenter drew the source at the wrong offset");
-            Assert.That(cy, Is.EqualTo(Center).Within(2.0),
-                $"content not vertically centered (cy={cy}) — AutoCenter drew the source at the wrong offset");
+            Assert.That(
+                cx,
+                Is.EqualTo(Center).Within(2.0),
+                $"content not horizontally centered (cx={cx}) — AutoCenter drew the source at the wrong offset"
+            );
+            Assert.That(
+                cy,
+                Is.EqualTo(Center).Within(2.0),
+                $"content not vertically centered (cy={cy}) — AutoCenter drew the source at the wrong offset"
+            );
         });
     }
 
@@ -114,7 +128,10 @@ public class ClippingAutoCenterTests
             using Bitmap bmp = GoldenImageHarness.RenderAtScale(bmpResource, Frame, 1f);
 
             // content bbox over all non-black pixels (white interior + red border)
-            int minx = int.MaxValue, maxx = int.MinValue, cyN = 0, cySum = 0;
+            int minx = int.MaxValue,
+                maxx = int.MinValue,
+                cyN = 0,
+                cySum = 0;
             for (int y = 0; y < bmp.Height; y++)
             {
                 for (int x = 0; x < bmp.Width; x++)
@@ -122,9 +139,12 @@ public class ClippingAutoCenterTests
                     var p = bmp.SKBitmap.GetPixel(x, y);
                     if (p.Red > 40 || p.Green > 40 || p.Blue > 40)
                     {
-                        if (x < minx) minx = x;
-                        if (x > maxx) maxx = x;
-                        cyN++; cySum += y;
+                        if (x < minx)
+                            minx = x;
+                        if (x > maxx)
+                            maxx = x;
+                        cyN++;
+                        cySum += y;
                     }
                 }
             }
@@ -140,7 +160,11 @@ public class ClippingAutoCenterTests
             bool rightIsRed = rightPx.Red > 150 && rightPx.Green < 90 && rightPx.Blue < 90;
             bool leftIsWhite = leftPx.Red > 150 && leftPx.Green > 150 && leftPx.Blue > 150;
             Assert.That(rightIsRed, Is.True, "kept window's right edge is not the red border — wrong region drawn");
-            Assert.That(leftIsWhite, Is.True, "kept window's left edge is not the white interior — the clipped-away left border was drawn");
+            Assert.That(
+                leftIsWhite,
+                Is.True,
+                "kept window's left edge is not the white interior — the clipped-away left border was drawn"
+            );
         });
     }
 
@@ -183,8 +207,11 @@ public class ClippingAutoCenterTests
             using Bitmap delivered = GoldenImageHarness.MitchellResampleTo(hi, Frame);
 
             double ssim = ImageMetrics.Ssim(r1, delivered);
-            Assert.That(ssim, Is.GreaterThan(0.95),
-                "AutoClip diverged at s_out>1 — the device-px detected margin was not converted to logical via / w");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(0.95),
+                "AutoClip diverged at s_out>1 — the device-px detected margin was not converted to logical via / w"
+            );
         });
     }
 }

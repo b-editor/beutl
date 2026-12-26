@@ -21,18 +21,23 @@ public sealed class UpdateHandoffTests
     public async Task PrimaryButton_KeepsTheDialogOpenSoAFailedHandoffCanBeRead()
     {
         bool handled = false;
-        var viewModel = new UpdateDialogViewModel(new AppUpdateResponse
-        {
-            LatestVersion = "2.0.0",
-            Url = null,
-            DownloadUrl = "https://downloads.example.test/update.zip",
-            IsLatest = false,
-            MustLatest = false,
-        }, new Beutl.Configuration.UpdateConfig(), false, loadMetadata: () =>
-        {
-            handled = true;
-            return Task.FromResult<AssetMetadataJson?>(null);
-        });
+        var viewModel = new UpdateDialogViewModel(
+            new AppUpdateResponse
+            {
+                LatestVersion = "2.0.0",
+                Url = null,
+                DownloadUrl = "https://downloads.example.test/update.zip",
+                IsLatest = false,
+                MustLatest = false,
+            },
+            new Beutl.Configuration.UpdateConfig(),
+            false,
+            loadMetadata: () =>
+            {
+                handled = true;
+                return Task.FromResult<AssetMetadataJson?>(null);
+            }
+        );
         var dialog = new UpdateDialog { DataContext = viewModel };
         bool closing = false;
         dialog.Closing += (_, _) => closing = true;
@@ -66,10 +71,14 @@ public sealed class UpdateHandoffTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(UpdateDialogViewModel.DescribeFailure("Download failed.", new IOException("Disk full")),
-                Is.EqualTo("Download failed.\nDisk full"));
-            Assert.That(UpdateDialogViewModel.DescribeFailure("Download failed.", new InvalidDataException("Download failed.")),
-                Is.EqualTo("Download failed."));
+            Assert.That(
+                UpdateDialogViewModel.DescribeFailure("Download failed.", new IOException("Disk full")),
+                Is.EqualTo("Download failed.\nDisk full")
+            );
+            Assert.That(
+                UpdateDialogViewModel.DescribeFailure("Download failed.", new InvalidDataException("Download failed.")),
+                Is.EqualTo("Download failed.")
+            );
         });
     }
 
@@ -126,9 +135,15 @@ public sealed class UpdateHandoffTests
     public void Terminal_DefaultTerminalLaunchersComeBeforeSpecificTerminals()
     {
         ProcessStartInfo? xdg = TerminalLauncher.CreateStartInfo(
-            s_command, Installed("gnome-terminal", "x-terminal-emulator", "xdg-terminal-exec"), null);
+            s_command,
+            Installed("gnome-terminal", "x-terminal-emulator", "xdg-terminal-exec"),
+            null
+        );
         ProcessStartInfo? debian = TerminalLauncher.CreateStartInfo(
-            s_command, Installed("gnome-terminal", "x-terminal-emulator"), null);
+            s_command,
+            Installed("gnome-terminal", "x-terminal-emulator"),
+            null
+        );
 
         Assert.Multiple(() =>
         {
@@ -143,10 +158,16 @@ public sealed class UpdateHandoffTests
     public void Terminal_TerminalVariableComesFirst()
     {
         ProcessStartInfo? known = TerminalLauncher.CreateStartInfo(
-            s_command, Installed("x-terminal-emulator", "xfce4-terminal"), "xfce4-terminal");
+            s_command,
+            Installed("x-terminal-emulator", "xfce4-terminal"),
+            "xfce4-terminal"
+        );
         // A terminal that is not listed gets the xterm convention.
         ProcessStartInfo? unknown = TerminalLauncher.CreateStartInfo(
-            s_command, Installed("x-terminal-emulator", "st"), "st");
+            s_command,
+            Installed("x-terminal-emulator", "st"),
+            "st"
+        );
 
         Assert.Multiple(() =>
         {

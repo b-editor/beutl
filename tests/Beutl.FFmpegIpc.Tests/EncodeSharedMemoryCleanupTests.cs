@@ -15,7 +15,10 @@ namespace Beutl.FFmpegIpc.Tests;
 // The shared buffers of an encode must not outlive it (#5427). Windows sections vanish with their last handle, so only
 // the POSIX shared memory of macOS and the files of Linux and the macOS fallback can be left behind.
 [TestFixture, NonParallelizable]
-[Platform(Exclude = "Win", Reason = "Windows sections vanish with their last handle, and the stand-in worker is a POSIX shell.")]
+[Platform(
+    Exclude = "Win",
+    Reason = "Windows sections vanish with their last handle, and the stand-in worker is a POSIX shell."
+)]
 public class EncodeSharedMemoryCleanupTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
@@ -32,15 +35,25 @@ public class EncodeSharedMemoryCleanupTests
         try
         {
             FFmpegWorkerProcess worker = await PipeTestHelpers.AwaitWithTimeout(
-                workerCreated.Task, s_timeout, "the encode to create its worker");
-            await PipeTestHelpers.WaitUntil(() => worker.WorkerPid != 0, s_timeout, "the stand-in worker process to start");
+                workerCreated.Task,
+                s_timeout,
+                "the encode to create its worker"
+            );
+            await PipeTestHelpers.WaitUntil(
+                () => worker.WorkerPid != 0,
+                s_timeout,
+                "the stand-in worker process to start"
+            );
             int workerPid = worker.WorkerPid;
             // The host adds the pipe to the arguments before it starts the process, so they are complete by now.
             ProcessStartInfo start = await startConfigured.Task;
             string pipeName = start.ArgumentList[start.ArgumentList.IndexOf("--pipe") + 1];
 
             await PipeTestHelpers.AwaitWithTimeout(
-                fakeWorker.CreateBuffersAsync(pipeName), s_timeout, "the worker to create its buffers");
+                fakeWorker.CreateBuffersAsync(pipeName),
+                s_timeout,
+                "the worker to create its buffers"
+            );
 
             // As when an export is cancelled just after it starts: the worker has created its buffers and is yet to
             // acknowledge, so the host has not learned their names from the acknowledgement.
@@ -57,7 +70,10 @@ public class EncodeSharedMemoryCleanupTests
         finally
         {
             cancellation.Cancel();
-            try { await encode.WaitAsync(s_timeout); }
+            try
+            {
+                await encode.WaitAsync(s_timeout);
+            }
             catch (Exception) { }
         }
     }
@@ -79,9 +95,15 @@ public class EncodeSharedMemoryCleanupTests
             ProcessStartInfo start = await startConfigured.Task;
             string pipeName = start.ArgumentList[start.ArgumentList.IndexOf("--pipe") + 1];
             await PipeTestHelpers.AwaitWithTimeout(
-                fakeWorker.CreateBuffersAsync(pipeName), s_timeout, "the worker to create its buffers");
-            Assert.That(fakeWorker.Buffers.Select(buffer => CanOpen(buffer.Name, buffer.Capacity)), Is.All.True,
-                "the worker's buffers have names until the host has opened them");
+                fakeWorker.CreateBuffersAsync(pipeName),
+                s_timeout,
+                "the worker to create its buffers"
+            );
+            Assert.That(
+                fakeWorker.Buffers.Select(buffer => CanOpen(buffer.Name, buffer.Capacity)),
+                Is.All.True,
+                "the worker's buffers have names until the host has opened them"
+            );
 
             await fakeWorker.AcknowledgeAsync();
 
@@ -89,13 +111,18 @@ public class EncodeSharedMemoryCleanupTests
             // the names itself.
             await PipeTestHelpers.WaitUntil(
                 () => fakeWorker.Buffers.All(buffer => !CanOpen(buffer.Name, buffer.Capacity)),
-                s_timeout, "the host to remove the names of the buffers it opened");
+                s_timeout,
+                "the host to remove the names of the buffers it opened"
+            );
             Assert.That(encode.IsCompleted, Is.False);
         }
         finally
         {
             cancellation.Cancel();
-            try { await encode.WaitAsync(s_timeout); }
+            try
+            {
+                await encode.WaitAsync(s_timeout);
+            }
             catch (Exception) { }
         }
     }
@@ -105,10 +132,15 @@ public class EncodeSharedMemoryCleanupTests
     private static (
         FFmpegEncodingControllerProxy Proxy,
         TaskCompletionSource<FFmpegWorkerProcess> WorkerCreated,
-        TaskCompletionSource<ProcessStartInfo> StartConfigured) CreateProxyWithStandInWorker()
+        TaskCompletionSource<ProcessStartInfo> StartConfigured
+    ) CreateProxyWithStandInWorker()
     {
-        var workerCreated = new TaskCompletionSource<FFmpegWorkerProcess>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var startConfigured = new TaskCompletionSource<ProcessStartInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var workerCreated = new TaskCompletionSource<FFmpegWorkerProcess>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var startConfigured = new TaskCompletionSource<ProcessStartInfo>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         var proxy = new FFmpegEncodingControllerProxy("cleanup.mp4", new FFmpegEncodingSettings())
         {
             WorkerFactory = () =>
@@ -185,8 +217,10 @@ public class EncodeSharedMemoryCleanupTests
             // learns only from the acknowledgement.
             string?[] requested =
             [
-                request.VideoSharedMemoryName, request.VideoSharedMemoryName2,
-                request.AudioSharedMemoryName, request.AudioSharedMemoryName2,
+                request.VideoSharedMemoryName,
+                request.VideoSharedMemoryName2,
+                request.AudioSharedMemoryName,
+                request.AudioSharedMemoryName2,
             ];
             string own = $"beutl-test-worker-named-{Guid.NewGuid():N}";
             string[] names = requested.All(name => !string.IsNullOrEmpty(name))
@@ -203,15 +237,21 @@ public class EncodeSharedMemoryCleanupTests
         // What EncodingHandler.HandleStartAsync answers once its buffers exist: their names and sizes.
         public async Task AcknowledgeAsync()
         {
-            await _connection!.SendAsync(IpcMessage.Create(_startId, MessageType.StartEncodeAck, new EncodeStartAckMessage
-            {
-                VideoSharedMemoryName = Buffers[0].Name,
-                VideoSharedMemoryName2 = Buffers[1].Name,
-                AudioSharedMemoryName = Buffers[2].Name,
-                AudioSharedMemoryName2 = Buffers[3].Name,
-                VideoBufferSize = Capacity,
-                AudioBufferSize = Capacity,
-            }));
+            await _connection!.SendAsync(
+                IpcMessage.Create(
+                    _startId,
+                    MessageType.StartEncodeAck,
+                    new EncodeStartAckMessage
+                    {
+                        VideoSharedMemoryName = Buffers[0].Name,
+                        VideoSharedMemoryName2 = Buffers[1].Name,
+                        AudioSharedMemoryName = Buffers[2].Name,
+                        AudioSharedMemoryName2 = Buffers[3].Name,
+                        VideoBufferSize = Capacity,
+                        AudioBufferSize = Capacity,
+                    }
+                )
+            );
         }
 
         public void Dispose()
@@ -232,8 +272,11 @@ public class EncodeSharedMemoryCleanupTests
         public Rational FrameRate => new(30);
         public long SampleCount => 0;
         public long SampleRate => 48000;
+
         public ValueTask<Bitmap?> ReadNextFrame() => ValueTask.FromResult<Bitmap?>(null);
+
         public ValueTask<AudioBuffer?> ReadNextSamples(int length) => ValueTask.FromResult<AudioBuffer?>(null);
+
         public void Dispose() { }
     }
 }

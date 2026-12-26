@@ -8,8 +8,8 @@ public static class SplineEasingHelper
 {
     private const float Eps = 1e-9f;
 
-    private static (float x, float y) Lerp((float x, float y) a, (float x, float y) b, float t)
-        => (a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+    private static (float x, float y) Lerp((float x, float y) a, (float x, float y) b, float t) =>
+        (a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
 
     private static float Bezier(float t, float p0, float p1, float p2, float p3)
     {
@@ -22,14 +22,17 @@ public static class SplineEasingHelper
         t = Math.Clamp(t, 0.0f, 1.0f);
 
         // x(tau) = t を満たすパラメータ s を2分探索で求める
-        float s0 = 0, s1 = 1;
+        float s0 = 0,
+            s1 = 1;
         float s = 0.5f;
         for (int i = 0; i < 40; i++)
         {
             s = 0.5f * (s0 + s1);
             float x = Bezier(s, 0, src.X1, src.X2, 1);
-            if (x < t) s0 = s;
-            else s1 = s;
+            if (x < t)
+                s0 = s;
+            else
+                s1 = s;
         }
 
         return SplitByS(src, s);
@@ -67,16 +70,11 @@ public static class SplineEasingHelper
         var R1 = (x: (P123.x - xs) * sxR, y: (P123.y - ys) * syR);
         var R2 = (x: (P23.x - xs) * sxR, y: (P23.y - ys) * syR);
 
-        static float Clamp01(float v) =>
-            float.IsNaN(v) ? 0 : (MathF.Abs(v) < Eps ? 0 : v);
+        static float Clamp01(float v) => float.IsNaN(v) ? 0 : (MathF.Abs(v) < Eps ? 0 : v);
 
-        var left = new SplineEasing(
-            Clamp01(L1.x), Clamp01(L1.y),
-            Clamp01(L2.x), Clamp01(L2.y));
+        var left = new SplineEasing(Clamp01(L1.x), Clamp01(L1.y), Clamp01(L2.x), Clamp01(L2.y));
 
-        var right = new SplineEasing(
-            Clamp01(R1.x), Clamp01(R1.y),
-            Clamp01(R2.x), Clamp01(R2.y));
+        var right = new SplineEasing(Clamp01(R1.x), Clamp01(R1.y), Clamp01(R2.x), Clamp01(R2.y));
 
         return (left, right);
     }
@@ -159,7 +157,10 @@ public static class SplineEasingHelper
         // segment's easing space. A degenerate segment makes the division non-finite, so the coordinate falls
         // back to the linear easing's value for that control point.
         private (float X, float Y) ToEasingControlPoint(
-            (float X, float Y) vector, (float X, float Y) anchor, float fallback)
+            (float X, float Y) vector,
+            (float X, float Y) anchor,
+            float fallback
+        )
         {
             var newPoint = (X: vector.X + anchor.X, Y: vector.Y + anchor.Y);
 
@@ -173,8 +174,10 @@ public static class SplineEasingHelper
                 newPoint.Y = newPoint.Y / Height;
             }
 
-            if (!double.IsFinite(newPoint.X)) newPoint.X = fallback;
-            if (!double.IsFinite(newPoint.Y)) newPoint.Y = fallback;
+            if (!double.IsFinite(newPoint.X))
+                newPoint.X = fallback;
+            if (!double.IsFinite(newPoint.Y))
+                newPoint.Y = fallback;
 
             return newPoint;
         }
@@ -210,8 +213,7 @@ public static class SplineEasingHelper
 
     public static void Remove(IKeyFrameAnimation animation, int index)
     {
-        var method = GetNumericGenericMethod(
-            s_cachedRemoveGenericMethods, animation.ValueType, nameof(RemoveGeneric));
+        var method = GetNumericGenericMethod(s_cachedRemoveGenericMethods, animation.ValueType, nameof(RemoveGeneric));
         if (method.HasValue)
         {
             method.Value.Invoke(null, [animation, index]);
@@ -222,11 +224,9 @@ public static class SplineEasingHelper
         }
     }
 
-    public static void Move(
-        IKeyFrameAnimation animation, IKeyFrame keyFrame, MediaTime keyTime)
+    public static void Move(IKeyFrameAnimation animation, IKeyFrame keyFrame, MediaTime keyTime)
     {
-        var method = GetNumericGenericMethod(
-            s_cachedMoveGenericMethods, animation.ValueType, nameof(MoveGeneric));
+        var method = GetNumericGenericMethod(s_cachedMoveGenericMethods, animation.ValueType, nameof(MoveGeneric));
         if (method.HasValue)
         {
             method.Value.Invoke(null, [animation, keyFrame, keyTime]);
@@ -240,14 +240,19 @@ public static class SplineEasingHelper
     // Resolves the INumber<T> instantiation of a generic helper once per value type. A non-numeric type
     // caches an empty result, so later calls go straight to the non-spline fallback.
     private static Optional<MethodInfo> GetNumericGenericMethod(
-        ConditionalWeakTable<Type, MethodInfo?> cache, Type type, string name)
+        ConditionalWeakTable<Type, MethodInfo?> cache,
+        Type type,
+        string name
+    )
     {
         if (!cache.TryGetValue(type, out MethodInfo? method))
         {
             cache.AddOrUpdate(type, null);
             Type[] interfaces = type.GetInterfaces();
-            if (type.IsValueType &&
-                interfaces.Any(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(INumber<>)))
+            if (
+                type.IsValueType
+                && interfaces.Any(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(INumber<>))
+            )
             {
                 Type methodType = typeof(SplineEasingHelper);
                 var methodInfo = methodType.GetMethod(name, BindingFlags.Public | BindingFlags.Static);
@@ -269,28 +274,29 @@ public static class SplineEasingHelper
         if (index >= animation.KeyFrames.Count)
             return;
 
-        if (0 <= index - 1 && index + 1 < animation.KeyFrames.Count
-                           && animation.KeyFrames[index + 1] is KeyFrame<T> { Easing.Value: SplineEasing } nextKeyFrame
-                           && animation.KeyFrames[index - 1] is KeyFrame<T>
-                           {
-                               Easing.Value: SplineEasing prevSplineEasing
-                           } prevKeyFrame)
+        if (
+            0 <= index - 1
+            && index + 1 < animation.KeyFrames.Count
+            && animation.KeyFrames[index + 1] is KeyFrame<T> { Easing.Value: SplineEasing } nextKeyFrame
+            && animation.KeyFrames[index - 1]
+                is KeyFrame<T> { Easing.Value: SplineEasing prevSplineEasing } prevKeyFrame
+        )
         {
             nextKeyFrame.Easing.Value = new SplineEasing();
             var nextSplineEasing = (SplineEasing)nextKeyFrame.Easing.Value;
             var nextInfo = new InterpolationInfo<T>(nextSplineEasing, nextKeyFrame, prevKeyFrame);
 
-            if (0 <= index - 2
-                && animation.KeyFrames[index - 2] is KeyFrame<T> prevPrevKeyFrame)
+            if (0 <= index - 2 && animation.KeyFrames[index - 2] is KeyFrame<T> prevPrevKeyFrame)
             {
                 var prevInfo = new InterpolationInfo<T>(prevSplineEasing, prevKeyFrame, prevPrevKeyFrame);
                 nextInfo.MakeControlPoint1Symmetry(prevInfo);
             }
 
-            if (index + 2 < animation.KeyFrames.Count && animation.KeyFrames[index + 2] is KeyFrame<T>
-                {
-                    Easing.Value: SplineEasing nextNextSplineEasing
-                } nextNextKeyFrame)
+            if (
+                index + 2 < animation.KeyFrames.Count
+                && animation.KeyFrames[index + 2]
+                    is KeyFrame<T> { Easing.Value: SplineEasing nextNextSplineEasing } nextNextKeyFrame
+            )
             {
                 var nextNextInfo = new InterpolationInfo<T>(nextNextSplineEasing, nextNextKeyFrame, nextKeyFrame);
                 nextInfo.MakeControlPoint2Symmetry(nextNextInfo);
@@ -302,23 +308,21 @@ public static class SplineEasingHelper
         animation.KeyFrames.RemoveAt(index);
     }
 
-
-    public static void MoveGeneric<T>(
-        KeyFrameAnimation<T> animation, KeyFrame<T> keyFrame, MediaTime keyTime)
+    public static void MoveGeneric<T>(KeyFrameAnimation<T> animation, KeyFrame<T> keyFrame, MediaTime keyTime)
         where T : struct, INumber<T>
     {
         int oldIndex = animation.KeyFrames.IndexOf(keyFrame);
 
-        var oldNextKeyFrame = oldIndex + 1 < animation.KeyFrames.Count
-            ? (KeyFrame<T>)animation.KeyFrames[oldIndex + 1]
-            : null;
+        var oldNextKeyFrame =
+            oldIndex + 1 < animation.KeyFrames.Count ? (KeyFrame<T>)animation.KeyFrames[oldIndex + 1] : null;
         var oldPrevKeyFrame = 0 <= oldIndex - 1 ? (KeyFrame<T>)animation.KeyFrames[oldIndex - 1] : null;
         var oldNextInfo = oldNextKeyFrame?.Easing.Value is SplineEasing oldNextEasing
             ? new InterpolationInfo<T>(oldNextEasing, oldNextKeyFrame, keyFrame)
             : null;
-        var currentInfo = keyFrame.Easing.Value is SplineEasing currentEasing && oldPrevKeyFrame != null
-            ? new InterpolationInfo<T>(currentEasing, keyFrame, oldPrevKeyFrame)
-            : null;
+        var currentInfo =
+            keyFrame.Easing.Value is SplineEasing currentEasing && oldPrevKeyFrame != null
+                ? new InterpolationInfo<T>(currentEasing, keyFrame, oldPrevKeyFrame)
+                : null;
         var oldNextCPV1 = oldNextInfo?.ControlPoint1Vector();
         var oldNextCPV2 = oldNextInfo?.ControlPoint2Vector();
         var currentCPV1 = currentInfo?.ControlPoint1Vector();
@@ -334,22 +338,24 @@ public static class SplineEasingHelper
             oldNextInfo?.Update(oldNextKeyFrame, keyFrame);
             currentInfo?.Update(keyFrame, oldPrevKeyFrame);
 
-            if (oldNextCPV1.HasValue) oldNextInfo?.UpdateControlPoint1(oldNextCPV1.Value);
-            if (oldNextCPV2.HasValue) oldNextInfo?.UpdateControlPoint2(oldNextCPV2.Value);
-            if (currentCPV1.HasValue) currentInfo?.UpdateControlPoint1(currentCPV1.Value);
-            if (currentCPV2.HasValue) currentInfo?.UpdateControlPoint2(currentCPV2.Value);
+            if (oldNextCPV1.HasValue)
+                oldNextInfo?.UpdateControlPoint1(oldNextCPV1.Value);
+            if (oldNextCPV2.HasValue)
+                oldNextInfo?.UpdateControlPoint2(oldNextCPV2.Value);
+            if (currentCPV1.HasValue)
+                currentInfo?.UpdateControlPoint1(currentCPV1.Value);
+            if (currentCPV2.HasValue)
+                currentInfo?.UpdateControlPoint2(currentCPV2.Value);
         }
         else
         {
-            var newNextKeyFrame = newIndex < animation.KeyFrames.Count
-                ? (KeyFrame<T>)animation.KeyFrames[newIndex]
-                : null;
-            var newPrevKeyFrame = 0 <= newIndex - 1
-                ? (KeyFrame<T>)animation.KeyFrames[newIndex - 1]
-                : null;
-            var newNextInfo = newNextKeyFrame?.Easing.Value is SplineEasing newNextEasing && newPrevKeyFrame != null
-                ? new InterpolationInfo<T>(newNextEasing, newNextKeyFrame, newPrevKeyFrame)
-                : null;
+            var newNextKeyFrame =
+                newIndex < animation.KeyFrames.Count ? (KeyFrame<T>)animation.KeyFrames[newIndex] : null;
+            var newPrevKeyFrame = 0 <= newIndex - 1 ? (KeyFrame<T>)animation.KeyFrames[newIndex - 1] : null;
+            var newNextInfo =
+                newNextKeyFrame?.Easing.Value is SplineEasing newNextEasing && newPrevKeyFrame != null
+                    ? new InterpolationInfo<T>(newNextEasing, newNextKeyFrame, newPrevKeyFrame)
+                    : null;
 
             var newNextCPV1 = newNextInfo?.ControlPoint1Vector();
             var newNextCPV2 = newNextInfo?.ControlPoint2Vector();

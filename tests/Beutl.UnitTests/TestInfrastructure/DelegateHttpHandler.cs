@@ -2,20 +2,17 @@
 
 // Answers each request with the responder and records the requested paths.
 public sealed class DelegateHttpHandler(
-    Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+    Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder
+) : HttpMessageHandler
 {
     private readonly object _requestsGate = new();
     private readonly List<string> _requests = [];
 
     public DelegateHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
-        : this((request, _) => Task.FromResult(responder(request)))
-    {
-    }
+        : this((request, _) => Task.FromResult(responder(request))) { }
 
     public DelegateHttpHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> responder)
-        : this((request, _) => responder(request))
-    {
-    }
+        : this((request, _) => responder(request)) { }
 
     public IReadOnlyList<string> Requests
     {
@@ -30,7 +27,8 @@ public sealed class DelegateHttpHandler(
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         lock (_requestsGate)
         {

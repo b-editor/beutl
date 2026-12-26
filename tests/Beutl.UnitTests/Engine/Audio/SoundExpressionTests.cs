@@ -87,9 +87,15 @@ public class SoundExpressionTests
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
         var sound = new SourceSound { Source = { Value = source }, TimeRange = { Value = range } };
         configure(sound);
-        using var resource = sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        using var resource = sound.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() }
+        );
         var frame = new CompositionFrame(
-            ImmutableArray.Create((EngineObject.Resource)resource), range, default, new CompositionEligibility([sound]));
+            ImmutableArray.Create((EngineObject.Resource)resource),
+            range,
+            default,
+            new CompositionEligibility([sound])
+        );
         using var composer = new Composer { SampleRate = SampleRate };
         using AudioBuffer? buffer = composer.Compose(range, frame);
         return buffer!.GetChannelData(0).ToArray();

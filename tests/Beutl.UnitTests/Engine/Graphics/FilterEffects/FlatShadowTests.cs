@@ -30,7 +30,10 @@ public sealed class FlatShadowTests
         byte[,] shadow = RenderAlpha(Square(), ShadowOnly(angle, 40));
 
         float radian = angle * MathF.PI / 180;
-        AssertSame(shadow, Swept(content, (int)MathF.Round(MathF.Cos(radian)), (int)MathF.Round(MathF.Sin(radian)), 40));
+        AssertSame(
+            shadow,
+            Swept(content, (int)MathF.Round(MathF.Cos(radian)), (int)MathF.Round(MathF.Sin(radian)), 40)
+        );
     }
 
     // The ring's hole is 32 px tall, and its top side moves 12 px down into it.
@@ -62,7 +65,10 @@ public sealed class FlatShadowTests
         byte[,] shadow = RenderAlpha(LShape(), ShadowOnly(angle, 20));
 
         float radian = angle * MathF.PI / 180;
-        AssertSame(shadow, Swept(content, (int)MathF.Round(MathF.Cos(radian)), (int)MathF.Round(MathF.Sin(radian)), 20));
+        AssertSame(
+            shadow,
+            Swept(content, (int)MathF.Round(MathF.Cos(radian)), (int)MathF.Round(MathF.Sin(radian)), 20)
+        );
     }
 
     // Any nearer than a pixel, the shadow would show through the content's anti-aliased edge on the side facing away.
@@ -183,8 +189,16 @@ public sealed class FlatShadowTests
             shape.FilterEffect.Value = effect;
             using var resource = (Drawable.Resource)shape.ToResource(CompositionContext.Default);
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-                resource, new PixelSize(Size, Size), 1f, clearColor: Colors.Transparent);
-            using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                resource,
+                new PixelSize(Size, Size),
+                1f,
+                clearColor: Colors.Transparent
+            );
+            using Bitmap bytes = rendered.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Premul,
+                BitmapColorSpace.Srgb
+            );
             for (int y = 0; y < Size; y++)
             {
                 ReadOnlySpan<byte> row = bytes.GetRow(y);
@@ -247,7 +261,9 @@ public sealed class FlatShadowTests
 
     private static (double X, double Y) Centroid(byte[,] alpha)
     {
-        double x = 0, y = 0, sum = 0;
+        double x = 0,
+            y = 0,
+            sum = 0;
         for (int row = 0; row < Size; row++)
         {
             for (int column = 0; column < Size; column++)

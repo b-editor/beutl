@@ -24,7 +24,7 @@ public sealed class CheckSceneFlashTests
     {
         Checks = [SceneCheckCategories.Flashes],
         MaxSamples = 1,
-        SampleIntervalSeconds = 2
+        SampleIntervalSeconds = 2,
     };
 
     private string _directory = null!;
@@ -49,8 +49,12 @@ public sealed class CheckSceneFlashTests
             Assert.That(finding.Code, Is.EqualTo(SceneCheckCodes.FlashRate));
             Assert.That(finding.TimeRange, Is.EqualTo(new SceneCheckTimeRange(0, 2)));
             Assert.That(finding.Measured, Is.EqualTo("5 general flashes per second"));
-            Assert.That(finding.Reference, Is.EqualTo(
-                "WCAG 2.3.1: at most three general and three red flashes in any one second, flashing over at least 25 % of the frame"));
+            Assert.That(
+                finding.Reference,
+                Is.EqualTo(
+                    "WCAG 2.3.1: at most three general and three red flashes in any one second, flashing over at least 25 % of the frame"
+                )
+            );
             Assert.That(finding.Detail, Is.EqualTo("Peak flashing share was 100.00 % of the frame."));
             Assert.That(finding.ElementId, Is.Null);
             Assert.That(finding.ObjectId, Is.Null);
@@ -78,7 +82,9 @@ public sealed class CheckSceneFlashTests
         using var session = new AgentToolkitTestSession(scene);
         RenderTools tools = TestRenderTools.Create(session.CreateManager(), decoders: _decoders);
         ToolResult<CheckSceneResponse> lowered = await tools.CheckScene(
-            checks: [SceneCheckCategories.Flashes], flashAreaShare: 0.05);
+            checks: [SceneCheckCategories.Flashes],
+            flashAreaShare: 0.05
+        );
 
         Assert.That(lowered.IsSuccess, Is.True, lowered.Error?.Message);
         SceneCheckFinding finding = lowered.Value!.Findings.Single();
@@ -88,7 +94,10 @@ public sealed class CheckSceneFlashTests
             Assert.That(finding.Code, Is.EqualTo(SceneCheckCodes.FlashRate));
             Assert.That(finding.Measured, Is.EqualTo("5 general flashes per second"));
             // The rectangle's edge is drawn at the reduced size, so its share lands near, not exactly on, a tenth.
-            Assert.That(finding.Detail, Does.Match(@"^Peak flashing share was (9\.[5-9]\d|10\.[0-4]\d) % of the frame\.$"));
+            Assert.That(
+                finding.Detail,
+                Does.Match(@"^Peak flashing share was (9\.[5-9]\d|10\.[0-4]\d) % of the frame\.$")
+            );
         });
     }
 
@@ -127,7 +136,8 @@ public sealed class CheckSceneFlashTests
 
         Assert.That(
             (await AnalyzeAsync(scene)).Findings.Select(item => item.Measured),
-            Is.EquivalentTo(new[] { "5 general flashes per second", "5 red flashes per second" }));
+            Is.EquivalentTo(new[] { "5 general flashes per second", "5 red flashes per second" })
+        );
     }
 
     // sRGB grays 177, 190 and 202 have relative luminances of about 0.44, 0.515 and 0.59: each level lies within 0.1 of
@@ -141,7 +151,8 @@ public sealed class CheckSceneFlashTests
 
         Assert.That(
             (await AnalyzeAsync(scene)).Findings.Select(item => item.Measured),
-            Is.EqualTo(new[] { "5 general flashes per second" }));
+            Is.EqualTo(new[] { "5 general flashes per second" })
+        );
     }
 
     // The paler red lies under 0.2 from red in u'v', so red flashes are measured from the gray or black that follows it.
@@ -162,27 +173,41 @@ public sealed class CheckSceneFlashTests
             Assert.That(gray.Findings.Select(item => item.Measured), Is.EqualTo(new[] { "5 red flashes per second" }));
             Assert.That(
                 black.Findings.Select(item => item.Measured),
-                Is.EquivalentTo(new[] { "5 general flashes per second", "5 red flashes per second" }));
+                Is.EquivalentTo(new[] { "5 general flashes per second", "5 red flashes per second" })
+            );
         });
     }
 
     [TestCase(2, false)]
     [TestCase(120, true)]
     public async Task Inverting_checkerboards_are_measured_when_the_squares_cover_whole_blocks(
-        int squareSize, bool expectFlash)
+        int squareSize,
+        bool expectFlash
+    )
     {
         Scene scene = CreateScene(1);
         Element element = CheckSceneTestHelpers.AddElement(scene, 0, 1);
         element.AddObject(CreateCheckerboard(squareSize, inverted: false));
         SourceImage inverted = CreateCheckerboard(squareSize, inverted: true);
-        inverted.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(false,
-            [.. Enumerable.Range(0, FrameRate).Select(frame =>
-                (frame / (double)FrameRate, frame % 2 == 0 ? 0f : 100f, (Easing)new HoldEasing()))]));
+        inverted.Opacity.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(
+                false,
+                [
+                    .. Enumerable
+                        .Range(0, FrameRate)
+                        .Select(frame =>
+                            (frame / (double)FrameRate, frame % 2 == 0 ? 0f : 100f, (Easing)new HoldEasing())
+                        ),
+                ]
+            )
+        );
         element.AddObject(inverted);
 
         CheckSceneResponse response = await AnalyzeAsync(scene);
-        Assert.That(response.Findings.Select(item => item.Code), Is.EqualTo(
-            expectFlash ? new[] { SceneCheckCodes.FlashRate } : Array.Empty<string>()));
+        Assert.That(
+            response.Findings.Select(item => item.Code),
+            Is.EqualTo(expectFlash ? new[] { SceneCheckCodes.FlashRate } : Array.Empty<string>())
+        );
     }
 
     [Test]
@@ -213,7 +238,12 @@ public sealed class CheckSceneFlashTests
 
         CheckSceneResponse shorter = await AnalyzeAsync(scene, s_flashOnly with { DurationSeconds = 0.7 });
         CheckSceneResponse toFlashingEnd = await AnalyzeAsync(
-            scene, s_flashOnly with { DurationSeconds = flashingDuration });
+            scene,
+            s_flashOnly with
+            {
+                DurationSeconds = flashingDuration,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -252,9 +282,12 @@ public sealed class CheckSceneFlashTests
         Assert.Multiple(() =>
         {
             Assert.That(response.Findings.Single().TimeRange, Is.EqualTo(new SceneCheckTimeRange(0, 1)));
-            Assert.That(warning, Does.Contain("first 60 frames")
-                .And.Contains("startSeconds and durationSeconds")
-                .And.Contains("unmeasured range from 1 to 2 s"));
+            Assert.That(
+                warning,
+                Does.Contain("first 60 frames")
+                    .And.Contains("startSeconds and durationSeconds")
+                    .And.Contains("unmeasured range from 1 to 2 s")
+            );
         });
     }
 
@@ -266,7 +299,12 @@ public sealed class CheckSceneFlashTests
 
         CheckSceneResponse defaults = await AnalyzeAsync(scene, s_flashOnly with { Checks = null });
         CheckSceneResponse readingOnly = await AnalyzeAsync(
-            scene, s_flashOnly with { Checks = [SceneCheckCategories.ReadingTime] });
+            scene,
+            s_flashOnly with
+            {
+                Checks = [SceneCheckCategories.ReadingTime],
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -291,11 +329,11 @@ public sealed class CheckSceneFlashTests
         Assert.That((error?.Code, error?.Target), Is.EqualTo((ErrorCode.ValidationRejected, "flashAreaShare")));
     }
 
-    private Scene CreateScene(double duration, int height = Height)
-        => CheckSceneTestHelpers.CreateScene(_directory, Width, height, duration, frameRate: FrameRate);
+    private Scene CreateScene(double duration, int height = Height) =>
+        CheckSceneTestHelpers.CreateScene(_directory, Width, height, duration, frameRate: FrameRate);
 
-    private ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions? options = null)
-        => CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options ?? s_flashOnly);
+    private ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions? options = null) =>
+        CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options ?? s_flashOnly);
 
     private static void AddLeadIn(Scene scene, double duration, Color color)
     {
@@ -305,25 +343,40 @@ public sealed class CheckSceneFlashTests
     }
 
     private static void AddFlashingRectangle(
-        Scene scene, double start, double end, double halfPeriod = 0.1, int? rectangleHeight = null,
-        Color? first = null, Color? second = null)
+        Scene scene,
+        double start,
+        double end,
+        double halfPeriod = 0.1,
+        int? rectangleHeight = null,
+        Color? first = null,
+        Color? second = null
+    )
     {
         PixelSize size = scene.FrameSize.Value;
         MediaTime endTime = MediaTime.FromSeconds(end);
         for (int index = 0; ; index++)
         {
             MediaTime time = MediaTime.FromSeconds(start + (index * halfPeriod));
-            if (time >= endTime) break;
+            if (time >= endTime)
+                break;
             MediaTime next = MediaTime.FromSeconds(Math.Min(end, start + ((index + 1) * halfPeriod)));
             Element element = TestWorkspace.AddElement(scene, time, next - time);
             Color color = index % 2 == 0 ? first ?? Colors.Black : second ?? Colors.White;
-            element.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(size.Width, rectangleHeight ?? size.Height, color));
+            element.AddObject(
+                CheckSceneTestHelpers.CreateFullFrameRect(size.Width, rectangleHeight ?? size.Height, color)
+            );
         }
     }
 
     private SourceImage CreateCheckerboard(int squareSize, bool inverted)
     {
-        using var bitmap = new Bitmap(Width, Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        using var bitmap = new Bitmap(
+            Width,
+            Height,
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.Srgb
+        );
         for (int y = 0; y < Height; y++)
         {
             Span<Bgra8888> row = bitmap.GetRow<Bgra8888>(y);

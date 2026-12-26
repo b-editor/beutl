@@ -24,7 +24,8 @@ internal static class JsonObjectFile
             _ = root.Count;
             return root;
         }
-        catch (Exception ex) when (ex is JsonException or ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception ex)
+            when (ex is JsonException or ArgumentException or IOException or UnauthorizedAccessException)
         {
             return null;
         }

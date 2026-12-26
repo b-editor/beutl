@@ -9,7 +9,12 @@ public sealed class OpaqueRenderSession
     private readonly IReadOnlyList<RenderResourceBinding> _resourceBindings;
     private readonly Func<OpaqueRenderSession, Rect, float?, OpaqueRenderOutput> _createOutput;
     private readonly Action<OpaqueRenderOutput> _publish;
-    private readonly Action<OpaqueRenderOutput, Backend.IGraphicsContext, Backend.ITexture2D, SceneDepthMetadata>? _attachDepth;
+    private readonly Action<
+        OpaqueRenderOutput,
+        Backend.IGraphicsContext,
+        Backend.ITexture2D,
+        SceneDepthMetadata
+    >? _attachDepth;
     private readonly bool _requiresDepth;
     private readonly IReadOnlyList<RenderExecutionInput> _inputs;
     private readonly IReadOnlyList<RenderExecutionInputRange> _inputRanges;
@@ -32,7 +37,8 @@ public sealed class OpaqueRenderSession
         Func<OpaqueRenderSession, Rect, float?, OpaqueRenderOutput> createOutput,
         Action<OpaqueRenderOutput> publish,
         bool requiresDepth = false,
-        Action<OpaqueRenderOutput, Backend.IGraphicsContext, Backend.ITexture2D, SceneDepthMetadata>? attachDepth = null)
+        Action<OpaqueRenderOutput, Backend.IGraphicsContext, Backend.ITexture2D, SceneDepthMetadata>? attachDepth = null
+    )
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(inputs);
@@ -61,12 +67,20 @@ public sealed class OpaqueRenderSession
     /// <summary>Gets whether any downstream consumer in the compiled request requires scene depth from this output.</summary>
     internal bool RequiresDepth
     {
-        get { _token.ThrowIfInactive(); return _requiresDepth; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _requiresDepth;
+        }
     }
 
     public IReadOnlyList<RenderExecutionInput> Inputs
     {
-        get { _token.ThrowIfInactive(); return _inputs; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _inputs;
+        }
     }
 
     /// <summary>
@@ -75,38 +89,66 @@ public sealed class OpaqueRenderSession
     /// </summary>
     public IReadOnlyList<RenderExecutionInputRange> InputRanges
     {
-        get { _token.ThrowIfInactive(); return _inputRanges; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _inputRanges;
+        }
     }
 
     public Rect OutputBounds
     {
-        get { _token.ThrowIfInactive(); return _outputBounds; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _outputBounds;
+        }
     }
 
     /// <summary>The portion of the declared output requested on the current composition grid.</summary>
     public RenderPlacement OutputPlacement
     {
-        get { _token.ThrowIfInactive(); return _outputPlacement; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _outputPlacement;
+        }
     }
 
     public float OutputScale
     {
-        get { _token.ThrowIfInactive(); return _outputScale; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _outputScale;
+        }
     }
 
     public float MaxWorkingScale
     {
-        get { _token.ThrowIfInactive(); return _maxWorkingScale; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _maxWorkingScale;
+        }
     }
 
     public RenderIntent Intent
     {
-        get { _token.ThrowIfInactive(); return _requestOptions.Intent; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _requestOptions.Intent;
+        }
     }
 
     public RenderRequestPurpose Purpose
     {
-        get { _token.ThrowIfInactive(); return _requestOptions.Purpose; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _requestOptions.Purpose;
+        }
     }
 
     internal void ReportPreviewWarning(string message)
@@ -130,11 +172,15 @@ public sealed class OpaqueRenderSession
             throw new ArgumentOutOfRangeException(
                 nameof(density),
                 density,
-                "An opaque output density must be finite and positive.");
+                "An opaque output density must be finite and positive."
+            );
         }
         if (!_outputBounds.Contains(logicalBounds))
         {
-            throw new ArgumentException("An opaque output must be contained by the declared output bounds.", nameof(logicalBounds));
+            throw new ArgumentException(
+                "An opaque output must be contained by the declared output bounds.",
+                nameof(logicalBounds)
+            );
         }
 
         return _createOutput(this, logicalBounds, density);
@@ -151,7 +197,8 @@ public sealed class OpaqueRenderSession
         OpaqueRenderOutput output,
         Backend.IGraphicsContext graphicsContext,
         Backend.ITexture2D sourceDepth,
-        SceneDepthMetadata metadata)
+        SceneDepthMetadata metadata
+    )
     {
         _token.ThrowIfInactive();
         ArgumentNullException.ThrowIfNull(output);

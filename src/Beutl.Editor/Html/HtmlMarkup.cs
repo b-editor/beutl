@@ -99,14 +99,18 @@ internal sealed class HtmlElement
     public bool Has(string name) => Find(name) is not null;
 
     /// <summary>The decoded value of an attribute; empty for one that has none, and null when there is no such attribute.</summary>
-    public string? GetValue(string name)
-        => Find(name) is { } attribute
-            ? attribute.HasValue ? WebUtility.HtmlDecode(Document.Text.Substring(attribute.ValueStart, attribute.ValueEnd - attribute.ValueStart)) : string.Empty
+    public string? GetValue(string name) =>
+        Find(name) is { } attribute
+            ? attribute.HasValue
+                ? WebUtility.HtmlDecode(
+                    Document.Text.Substring(attribute.ValueStart, attribute.ValueEnd - attribute.ValueStart)
+                )
+                : string.Empty
             : null;
 
     /// <summary>The text between the start tag and the end tag.</summary>
-    public string InnerText
-        => EndTagStart >= StartTagEnd ? Document.Text.Substring(StartTagEnd, EndTagStart - StartTagEnd) : string.Empty;
+    public string InnerText =>
+        EndTagStart >= StartTagEnd ? Document.Text.Substring(StartTagEnd, EndTagStart - StartTagEnd) : string.Empty;
 }
 
 /// <summary>
@@ -122,12 +126,33 @@ internal sealed class HtmlDocument
 {
     private static readonly HashSet<string> s_voidElements = new(StringComparer.Ordinal)
     {
-        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "param",
+        "source",
+        "track",
+        "wbr",
     };
 
     private static readonly HashSet<string> s_rawTextElements = new(StringComparer.Ordinal)
     {
-        "script", "style", "textarea", "title", "xmp", "noembed", "noframes", "iframe", "noscript",
+        "script",
+        "style",
+        "textarea",
+        "title",
+        "xmp",
+        "noembed",
+        "noframes",
+        "iframe",
+        "noscript",
     };
 
     // The deepest nesting that is followed.
@@ -391,8 +416,10 @@ internal sealed class HtmlDocument
                 return -1;
             }
 
-            if (string.Compare(text, index + 2, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) == 0
-                && (index + 2 + name.Length >= text.Length || !IsNameChar(text[index + 2 + name.Length])))
+            if (
+                string.Compare(text, index + 2, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) == 0
+                && (index + 2 + name.Length >= text.Length || !IsNameChar(text[index + 2 + name.Length]))
+            )
             {
                 return index;
             }
@@ -405,7 +432,13 @@ internal sealed class HtmlDocument
     {
         int n = text.Length;
         int p = start;
-        while (p < n && !char.IsWhiteSpace(text[p]) && text[p] != '=' && text[p] != '>' && !(text[p] == '/' && p + 1 < n && text[p + 1] == '>'))
+        while (
+            p < n
+            && !char.IsWhiteSpace(text[p])
+            && text[p] != '='
+            && text[p] != '>'
+            && !(text[p] == '/' && p + 1 < n && text[p + 1] == '>')
+        )
         {
             p++;
         }
@@ -426,7 +459,15 @@ internal sealed class HtmlDocument
 
         if (afterName >= n || text[afterName] != '=')
         {
-            element.Attributes.Add(new HtmlAttribute { Name = name, NameStart = start, NameEnd = nameEnd, End = nameEnd });
+            element.Attributes.Add(
+                new HtmlAttribute
+                {
+                    Name = name,
+                    NameStart = start,
+                    NameEnd = nameEnd,
+                    End = nameEnd,
+                }
+            );
             return nameEnd;
         }
 
@@ -438,7 +479,17 @@ internal sealed class HtmlDocument
 
         if (p >= n)
         {
-            element.Attributes.Add(new HtmlAttribute { Name = name, NameStart = start, NameEnd = nameEnd, ValueStart = n, ValueEnd = n, End = n });
+            element.Attributes.Add(
+                new HtmlAttribute
+                {
+                    Name = name,
+                    NameStart = start,
+                    NameEnd = nameEnd,
+                    ValueStart = n,
+                    ValueEnd = n,
+                    End = n,
+                }
+            );
             return n;
         }
 
@@ -449,16 +500,18 @@ internal sealed class HtmlDocument
             int close = text.IndexOf(quote, valueStart);
             int valueEnd = close < 0 ? n : close;
             int end = close < 0 ? n : close + 1;
-            element.Attributes.Add(new HtmlAttribute
-            {
-                Name = name,
-                NameStart = start,
-                NameEnd = nameEnd,
-                ValueStart = valueStart,
-                ValueEnd = valueEnd,
-                Quote = quote,
-                End = end,
-            });
+            element.Attributes.Add(
+                new HtmlAttribute
+                {
+                    Name = name,
+                    NameStart = start,
+                    NameEnd = nameEnd,
+                    ValueStart = valueStart,
+                    ValueEnd = valueEnd,
+                    Quote = quote,
+                    End = end,
+                }
+            );
             return end;
         }
 
@@ -468,20 +521,22 @@ internal sealed class HtmlDocument
             p++;
         }
 
-        element.Attributes.Add(new HtmlAttribute
-        {
-            Name = name,
-            NameStart = start,
-            NameEnd = nameEnd,
-            ValueStart = unquotedStart,
-            ValueEnd = p,
-            End = p,
-        });
+        element.Attributes.Add(
+            new HtmlAttribute
+            {
+                Name = name,
+                NameStart = start,
+                NameEnd = nameEnd,
+                ValueStart = unquotedStart,
+                ValueEnd = p,
+                End = p,
+            }
+        );
         return p;
     }
 
-    private static bool StartsWith(string text, int index, string prefix)
-        => string.CompareOrdinal(text, index, prefix, 0, prefix.Length) == 0;
+    private static bool StartsWith(string text, int index, string prefix) =>
+        string.CompareOrdinal(text, index, prefix, 0, prefix.Length) == 0;
 
     private static bool IsNameStart(char c) => char.IsAsciiLetter(c);
 

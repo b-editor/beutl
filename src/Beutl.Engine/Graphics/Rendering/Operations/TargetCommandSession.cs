@@ -26,7 +26,8 @@ public sealed class TargetCommandSession
         RenderCallbackCanvas canvas,
         IReadOnlyList<RenderResourceBinding> resources,
         Func<Bitmap>? createSnapshot,
-        Action<FilterEffectContext, FilterEffectWorkingScalePolicy>? executeFilters = null)
+        Action<FilterEffectContext, FilterEffectWorkingScalePolicy>? executeFilters = null
+    )
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(inputRanges);
@@ -46,7 +47,11 @@ public sealed class TargetCommandSession
 
     public IReadOnlyList<RenderExecutionInput> Inputs
     {
-        get { _canvas.Token.ThrowIfInactive(); return _inputs; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _inputs;
+        }
     }
 
     /// <summary>
@@ -55,29 +60,49 @@ public sealed class TargetCommandSession
     /// </summary>
     public IReadOnlyList<RenderExecutionInputRange> InputRanges
     {
-        get { _canvas.Token.ThrowIfInactive(); return _inputRanges; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _inputRanges;
+        }
     }
 
     public Rect AffectedBounds
     {
-        get { _canvas.Token.ThrowIfInactive(); return _affectedBounds; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _affectedBounds;
+        }
     }
 
     public Rect RequiredRegion => _canvas.Placement.LogicalBounds;
 
     public RenderIntent Intent
     {
-        get { _canvas.Token.ThrowIfInactive(); return _intent; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _intent;
+        }
     }
 
     public RenderRequestPurpose Purpose
     {
-        get { _canvas.Token.ThrowIfInactive(); return _purpose; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _purpose;
+        }
     }
 
     public RenderCallbackCanvas Canvas
     {
-        get { _canvas.Token.ThrowIfInactive(); return _canvas; }
+        get
+        {
+            _canvas.Token.ThrowIfInactive();
+            return _canvas;
+        }
     }
 
     /// <summary>Replaces every pixel in the declared affected region with <paramref name="color"/>.</summary>

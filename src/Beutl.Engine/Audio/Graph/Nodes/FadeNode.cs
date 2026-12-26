@@ -70,7 +70,8 @@ public sealed class FadeNode : AudioNode
         {
             if (input.SampleRate != context.SampleRate)
                 throw new InvalidOperationException(
-                    $"FadeNode: sample rate mismatch. context={context.SampleRate}, input={input.SampleRate}.");
+                    $"FadeNode: sample rate mismatch. context={context.SampleRate}, input={input.SampleRate}."
+                );
 
             (MediaTime fadeIn, MediaTime fadeOut, curve) = ResolveParameters(context, draining);
             fadeIn = fadeIn < MediaTime.Zero ? MediaTime.Zero : fadeIn;
@@ -82,9 +83,7 @@ public sealed class FadeNode : AudioNode
             MediaTime clipEnd = ResolveClipEnd(context, draining);
             if (!draining)
                 _lastClipEnd = clipEnd;
-            clipDurationSamples = clipEnd <= MediaTime.Zero
-                ? 0
-                : ToEndSampleSaturating(clipEnd, context.SampleRate);
+            clipDurationSamples = clipEnd <= MediaTime.Zero ? 0 : ToEndSampleSaturating(clipEnd, context.SampleRate);
             if (clipDurationSamples <= 0 || input.SampleCount == 0)
                 return input;
 
@@ -97,9 +96,7 @@ public sealed class FadeNode : AudioNode
 
             // Subtract fixed upstream latency so the envelope tracks the content the delay holds back:
             // the drained tail then lands inside the fade-out it belongs to instead of past its end.
-            long latencyOffset = Inputs.Count == 1
-                ? Inputs[0].GetFixedLatencySamples(sampleRate) ?? 0
-                : 0;
+            long latencyOffset = Inputs.Count == 1 ? Inputs[0].GetFixedLatencySamples(sampleRate) ?? 0 : 0;
             long streamStartSample = context.TimeRange.Start.ToSamples(sampleRate, MidpointRounding.ToZero);
             contentStartSample = streamStartSample - latencyOffset;
 
@@ -108,8 +105,7 @@ public sealed class FadeNode : AudioNode
             // chunk lying wholly in the unity region between them hands the input straight back.
             long fadeOutStart = clipDurationSamples - fadeOutSamples;
             bool fadeInOverlaps = fadeInSamples > 0 && contentStartSample < fadeInSamples;
-            bool fadeOutOverlaps = fadeOutSamples > 0
-                && contentStartSample + input.SampleCount > fadeOutStart;
+            bool fadeOutOverlaps = fadeOutSamples > 0 && contentStartSample + input.SampleCount > fadeOutStart;
             if (!fadeInOverlaps && !fadeOutOverlaps)
                 return input;
 
@@ -174,7 +170,10 @@ public sealed class FadeNode : AudioNode
         }
     }
 
-    private (MediaTime FadeIn, MediaTime FadeOut, FadeCurve Curve) ResolveParameters(AudioProcessContext context, bool draining)
+    private (MediaTime FadeIn, MediaTime FadeOut, FadeCurve Curve) ResolveParameters(
+        AudioProcessContext context,
+        bool draining
+    )
     {
         if (draining && _hasLastValues)
             return (_lastFadeIn, _lastFadeOut, _lastCurve);
@@ -198,8 +197,8 @@ public sealed class FadeNode : AudioNode
 
     // A drain context is built in clip-local time without a terminal (see ClipNode.Flush), so while draining
     // the end latched from the last live chunk is the one in this node's timeline.
-    private MediaTime ResolveClipEnd(AudioProcessContext context, bool draining)
-        => context.ProcessEndTime ?? (draining && _lastClipEnd is { } latched ? latched : ClipDuration);
+    private MediaTime ResolveClipEnd(AudioProcessContext context, bool draining) =>
+        context.ProcessEndTime ?? (draining && _lastClipEnd is { } latched ? latched : ClipDuration);
 
     private static long ToEndSampleSaturating(MediaTime time, int sampleRate)
     {
@@ -212,7 +211,10 @@ public sealed class FadeNode : AudioNode
     // Scales overlapping fades down proportionally so they meet exactly at the clip end. The sum is taken in
     // double so two very long fades cannot overflow it.
     internal static (long FadeInSamples, long FadeOutSamples) ResolveFadeSamples(
-        long fadeInSamples, long fadeOutSamples, long clipDurationSamples)
+        long fadeInSamples,
+        long fadeOutSamples,
+        long clipDurationSamples
+    )
     {
         long fadeIn = Math.Max(0, fadeInSamples);
         long fadeOut = Math.Max(0, fadeOutSamples);

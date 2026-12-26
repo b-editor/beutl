@@ -24,7 +24,10 @@ public class EasingProjectSerializationTests
     [SetUp]
     public void SetUp()
     {
-        _root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "easing-project-" + Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            "easing-project-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_root);
     }
 
@@ -40,7 +43,13 @@ public class EasingProjectSerializationTests
     {
         (Uri projectUri, string elementPath) = CreateProject();
         JsonObject json = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
-        var splineJson = new JsonObject { ["X1"] = 0.1f, ["Y1"] = -0.2f, ["X2"] = 0.3f, ["Y2"] = 1.4f };
+        var splineJson = new JsonObject
+        {
+            ["X1"] = 0.1f,
+            ["Y1"] = -0.2f,
+            ["X2"] = 0.3f,
+            ["Y2"] = 1.4f,
+        };
         if (discriminatorKey != null)
             splineJson[discriminatorKey] = TypeFormat.ToString(typeof(SplineEasing));
         json["Easing"] = splineJson;

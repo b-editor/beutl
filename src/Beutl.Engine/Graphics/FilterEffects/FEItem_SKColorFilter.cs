@@ -2,9 +2,9 @@
 
 namespace Beutl.Graphics.Effects;
 
-internal record FEItem_SKColorFilter<T>(
-    T Data, Func<T, FilterEffectExecutor, SKColorFilter?> Factory)
-    : FEItem<T>(Data, (_, rect) => rect), IFEItem_Skia
+internal record FEItem_SKColorFilter<T>(T Data, Func<T, FilterEffectExecutor, SKColorFilter?> Factory)
+    : FEItem<T>(Data, (_, rect) => rect),
+        IFEItem_Skia
 {
     bool IFEItem.KeepsPlacement => true;
 
@@ -26,6 +26,6 @@ internal record FEItem_SKColorFilter<T>(
 
     public bool NeedsOneTarget => false;
 
-    public void AcceptsDirect(SKImageFilterBuilder builder)
-        => throw new InvalidOperationException("This color filter has no direct-replay factory.");
+    public void AcceptsDirect(SKImageFilterBuilder builder) =>
+        throw new InvalidOperationException("This color filter has no direct-replay factory.");
 }

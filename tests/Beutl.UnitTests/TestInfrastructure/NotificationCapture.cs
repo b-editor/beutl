@@ -14,12 +14,11 @@ internal sealed class NotificationCapture : INotificationService, IDisposable
         return _notifications.Any(notification =>
             notification.Type == NotificationType.Error
             && notification.Title == title
-            && notification.Message == message);
+            && notification.Message == message
+        );
     }
 
     public void Show(Notification notification) => _notifications.Enqueue(notification);
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }

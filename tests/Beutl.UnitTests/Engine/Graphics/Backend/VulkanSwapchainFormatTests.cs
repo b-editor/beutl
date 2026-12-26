@@ -59,7 +59,10 @@ public class VulkanSwapchainFormatTests
         ];
 
         SurfaceFormatKHR chosen = VulkanSwapchain.SelectFallbackFormat(formats);
-        Assert.That((chosen.Format, chosen.ColorSpace), Is.EqualTo((Format.A2B10G10R10UnormPack32, ColorSpaceKHR.SpaceBT709LinearExt)));
+        Assert.That(
+            (chosen.Format, chosen.ColorSpace),
+            Is.EqualTo((Format.A2B10G10R10UnormPack32, ColorSpaceKHR.SpaceBT709LinearExt))
+        );
     }
 
     [Test]
@@ -72,7 +75,10 @@ public class VulkanSwapchainFormatTests
         ];
 
         SurfaceFormatKHR chosen = VulkanSwapchain.SelectFallbackFormat(formats);
-        Assert.That((chosen.Format, chosen.ColorSpace), Is.EqualTo((Format.A2B10G10R10UnormPack32, ColorSpaceKHR.SpaceHdr10ST2084Ext)));
+        Assert.That(
+            (chosen.Format, chosen.ColorSpace),
+            Is.EqualTo((Format.A2B10G10R10UnormPack32, ColorSpaceKHR.SpaceHdr10ST2084Ext))
+        );
     }
 
     // Core Animation clips EDR content to the layer's color space before tone mapping it, so a macOS HDR swapchain
@@ -91,8 +97,14 @@ public class VulkanSwapchainFormatTests
         SurfaceFormatKHR? preferred = VulkanSwapchain.SelectHdrFormat(formats, preferBt2020: true);
         SurfaceFormatKHR? plain = VulkanSwapchain.SelectHdrFormat(formats, preferBt2020: false);
 
-        Assert.That(preferred, Is.EqualTo(new SurfaceFormatKHR(Format.R16G16B16A16Sfloat, ColorSpaceKHR.SpaceBT2020LinearExt)));
-        Assert.That(plain, Is.EqualTo(new SurfaceFormatKHR(Format.R16G16B16A16Sfloat, ColorSpaceKHR.SpaceExtendedSrgbLinearExt)));
+        Assert.That(
+            preferred,
+            Is.EqualTo(new SurfaceFormatKHR(Format.R16G16B16A16Sfloat, ColorSpaceKHR.SpaceBT2020LinearExt))
+        );
+        Assert.That(
+            plain,
+            Is.EqualTo(new SurfaceFormatKHR(Format.R16G16B16A16Sfloat, ColorSpaceKHR.SpaceExtendedSrgbLinearExt))
+        );
     }
 
     [Test]
@@ -107,7 +119,10 @@ public class VulkanSwapchainFormatTests
 
         SurfaceFormatKHR? chosen = VulkanSwapchain.SelectHdrFormat(formats, preferBt2020: true);
 
-        Assert.That(chosen, Is.EqualTo(new SurfaceFormatKHR(Format.R16G16B16A16Sfloat, ColorSpaceKHR.SpaceExtendedSrgbLinearExt)));
+        Assert.That(
+            chosen,
+            Is.EqualTo(new SurfaceFormatKHR(Format.R16G16B16A16Sfloat, ColorSpaceKHR.SpaceExtendedSrgbLinearExt))
+        );
     }
 
     [Test]
@@ -127,11 +142,14 @@ public class VulkanSwapchainFormatTests
     [Test]
     public void TheShaderConvertsToBt2020WithItsPrimaries()
     {
-        float[] columns = Regex.Matches(VulkanPresentPipeline.SrgbToBt2020, @"-?\d+\.\d+")
+        float[] columns = Regex
+            .Matches(VulkanPresentPipeline.SrgbToBt2020, @"-?\d+\.\d+")
             .Select(m => float.Parse(m.Value, CultureInfo.InvariantCulture))
             .ToArray();
         PreviewGamutMapping bt2020 = PreviewGamutMapping.For(
-            new DisplayPrimaries(0.708f, 0.292f, 0.170f, 0.797f, 0.131f, 0.046f), withinSrgb: false);
+            new DisplayPrimaries(0.708f, 0.292f, 0.170f, 0.797f, 0.131f, 0.046f),
+            withinSrgb: false
+        );
         Vector3[] rows = [bt2020.ToDisplay0, bt2020.ToDisplay1, bt2020.ToDisplay2];
 
         Assert.That(columns, Has.Length.EqualTo(9));
@@ -163,22 +181,36 @@ public class VulkanSwapchainFormatTests
     [Test]
     public void TheSwapchainBlendsWithTheUiUnderItWhereThePlatformOffersAlpha()
     {
-        const CompositeAlphaFlagsKHR all = CompositeAlphaFlagsKHR.OpaqueBitKhr | CompositeAlphaFlagsKHR.PreMultipliedBitKhr
-            | CompositeAlphaFlagsKHR.PostMultipliedBitKhr | CompositeAlphaFlagsKHR.InheritBitKhr;
+        const CompositeAlphaFlagsKHR all =
+            CompositeAlphaFlagsKHR.OpaqueBitKhr
+            | CompositeAlphaFlagsKHR.PreMultipliedBitKhr
+            | CompositeAlphaFlagsKHR.PostMultipliedBitKhr
+            | CompositeAlphaFlagsKHR.InheritBitKhr;
 
         Assert.Multiple(() =>
         {
-            Assert.That(VulkanSwapchain.SelectCompositeAlpha(all, blendsWithUnderlay: true),
-                Is.EqualTo(CompositeAlphaFlagsKHR.PreMultipliedBitKhr));
-            Assert.That(VulkanSwapchain.SelectCompositeAlpha(all, blendsWithUnderlay: false),
-                Is.EqualTo(CompositeAlphaFlagsKHR.OpaqueBitKhr));
+            Assert.That(
+                VulkanSwapchain.SelectCompositeAlpha(all, blendsWithUnderlay: true),
+                Is.EqualTo(CompositeAlphaFlagsKHR.PreMultipliedBitKhr)
+            );
+            Assert.That(
+                VulkanSwapchain.SelectCompositeAlpha(all, blendsWithUnderlay: false),
+                Is.EqualTo(CompositeAlphaFlagsKHR.OpaqueBitKhr)
+            );
             // What MoltenVK 1.4.0 offers.
-            Assert.That(VulkanSwapchain.SelectCompositeAlpha(
-                    CompositeAlphaFlagsKHR.OpaqueBitKhr | CompositeAlphaFlagsKHR.PostMultipliedBitKhr
-                    | CompositeAlphaFlagsKHR.InheritBitKhr, blendsWithUnderlay: true),
-                Is.EqualTo(CompositeAlphaFlagsKHR.PostMultipliedBitKhr));
-            Assert.That(VulkanSwapchain.SelectCompositeAlpha(CompositeAlphaFlagsKHR.OpaqueBitKhr, blendsWithUnderlay: true),
-                Is.EqualTo(CompositeAlphaFlagsKHR.OpaqueBitKhr));
+            Assert.That(
+                VulkanSwapchain.SelectCompositeAlpha(
+                    CompositeAlphaFlagsKHR.OpaqueBitKhr
+                        | CompositeAlphaFlagsKHR.PostMultipliedBitKhr
+                        | CompositeAlphaFlagsKHR.InheritBitKhr,
+                    blendsWithUnderlay: true
+                ),
+                Is.EqualTo(CompositeAlphaFlagsKHR.PostMultipliedBitKhr)
+            );
+            Assert.That(
+                VulkanSwapchain.SelectCompositeAlpha(CompositeAlphaFlagsKHR.OpaqueBitKhr, blendsWithUnderlay: true),
+                Is.EqualTo(CompositeAlphaFlagsKHR.OpaqueBitKhr)
+            );
         });
     }
 }

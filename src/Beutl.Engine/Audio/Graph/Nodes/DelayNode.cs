@@ -38,9 +38,11 @@ public sealed class DelayNode : AudioNode
 
         // Reinitialize on a sample-rate or channel-count change; otherwise a channel-count increase
         // would leave the extra channels unprocessed (silent).
-        if (_delayLines == null
+        if (
+            _delayLines == null
             || _lastSampleRate != context.SampleRate
-            || _delayLines.ChannelCount != input.ChannelCount)
+            || _delayLines.ChannelCount != input.ChannelCount
+        )
         {
             InitializeDelayLines(context.SampleRate, input.ChannelCount);
             _lastSampleRate = context.SampleRate;
@@ -56,10 +58,11 @@ public sealed class DelayNode : AudioNode
         _lastTimeRangeEnd = context.TimeRange.Start + context.TimeRange.Duration;
 
         // Check for keyframes or an expression, not IsAnimatable (always true for animatable properties).
-        bool hasAnimation = AnimationSampler.IsAnimated(DelayTime) ||
-                            AnimationSampler.IsAnimated(Feedback) ||
-                            AnimationSampler.IsAnimated(DryMix) ||
-                            AnimationSampler.IsAnimated(WetMix);
+        bool hasAnimation =
+            AnimationSampler.IsAnimated(DelayTime)
+            || AnimationSampler.IsAnimated(Feedback)
+            || AnimationSampler.IsAnimated(DryMix)
+            || AnimationSampler.IsAnimated(WetMix);
 
         if (!hasAnimation)
         {
@@ -122,7 +125,12 @@ public sealed class DelayNode : AudioNode
 
                 var chunkRange = context.GetChunkRange(processed, chunkSize);
 
-                context.AnimationSampler.SampleBuffer(DelayTime, chunkRange, context.SampleRate, delayTimes[..chunkSize]);
+                context.AnimationSampler.SampleBuffer(
+                    DelayTime,
+                    chunkRange,
+                    context.SampleRate,
+                    delayTimes[..chunkSize]
+                );
                 context.AnimationSampler.SampleBuffer(Feedback, chunkRange, context.SampleRate, feedbacks[..chunkSize]);
                 context.AnimationSampler.SampleBuffer(DryMix, chunkRange, context.SampleRate, dryMixes[..chunkSize]);
                 context.AnimationSampler.SampleBuffer(WetMix, chunkRange, context.SampleRate, wetMixes[..chunkSize]);

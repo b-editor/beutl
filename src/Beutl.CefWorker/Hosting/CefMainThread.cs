@@ -53,21 +53,24 @@ internal sealed class CefMainThread : SynchronizationContext
 
         using var done = new ManualResetEventSlim();
         Exception? failure = null;
-        Post(_ =>
-        {
-            try
+        Post(
+            _ =>
             {
-                d(state);
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-            finally
-            {
-                done.Set();
-            }
-        }, null);
+                try
+                {
+                    d(state);
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+                finally
+                {
+                    done.Set();
+                }
+            },
+            null
+        );
         done.Wait();
         if (failure is not null)
         {
@@ -87,8 +90,7 @@ internal sealed class CefMainThread : SynchronizationContext
             {
                 break;
             }
-        }
-        while (Interlocked.CompareExchange(ref _pumpDueTicks, due, current) != current);
+        } while (Interlocked.CompareExchange(ref _pumpDueTicks, due, current) != current);
 
         _wake.Set();
     }
@@ -119,7 +121,10 @@ internal sealed class CefMainThread : SynchronizationContext
                 bool busy = Volatile.Read(ref BusyCount) > 0;
                 if (Interlocked.Read(ref _pumpDueTicks) <= now || busy)
                 {
-                    Interlocked.Exchange(ref _pumpDueTicks, now + (long)(s_idleInterval.TotalSeconds * Stopwatch.Frequency));
+                    Interlocked.Exchange(
+                        ref _pumpDueTicks,
+                        now + (long)(s_idleInterval.TotalSeconds * Stopwatch.Frequency)
+                    );
                     unsafe
                     {
                         CefLibrary.cef_do_message_loop_work();
@@ -149,7 +154,8 @@ internal sealed class CefMainThread : SynchronizationContext
                 }
 
                 long wait = Interlocked.Read(ref _pumpDueTicks) - now;
-                int milliseconds = (int)Math.Clamp(wait * 1000 / Stopwatch.Frequency, 1, (long)s_idleInterval.TotalMilliseconds);
+                int milliseconds = (int)
+                    Math.Clamp(wait * 1000 / Stopwatch.Frequency, 1, (long)s_idleInterval.TotalMilliseconds);
                 _wake.WaitOne(milliseconds);
             }
         }
@@ -184,38 +190,42 @@ internal static class CefMainThreadExtensions
     public static Task<T> InvokeAsync<T>(this CefMainThread thread, Func<Task<T>> work)
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        thread.Post(_ =>
-        {
-            try
+        thread.Post(
+            _ =>
             {
-                Task<T> task = work();
-                task.ContinueWith(
-                    static (finished, state) =>
-                    {
-                        var target = (TaskCompletionSource<T>)state!;
-                        if (finished.IsFaulted)
+                try
+                {
+                    Task<T> task = work();
+                    task.ContinueWith(
+                        static (finished, state) =>
                         {
-                            target.TrySetException(finished.Exception!.InnerExceptions);
-                        }
-                        else if (finished.IsCanceled)
-                        {
-                            target.TrySetCanceled();
-                        }
-                        else
-                        {
-                            target.TrySetResult(finished.Result);
-                        }
-                    },
-                    completion,
-                    CancellationToken.None,
-                    TaskContinuationOptions.ExecuteSynchronously,
-                    TaskScheduler.Default);
-            }
-            catch (Exception ex)
-            {
-                completion.TrySetException(ex);
-            }
-        }, null);
+                            var target = (TaskCompletionSource<T>)state!;
+                            if (finished.IsFaulted)
+                            {
+                                target.TrySetException(finished.Exception!.InnerExceptions);
+                            }
+                            else if (finished.IsCanceled)
+                            {
+                                target.TrySetCanceled();
+                            }
+                            else
+                            {
+                                target.TrySetResult(finished.Result);
+                            }
+                        },
+                        completion,
+                        CancellationToken.None,
+                        TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default
+                    );
+                }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                }
+            },
+            null
+        );
         return completion.Task;
     }
 }

@@ -9,8 +9,8 @@ namespace Beutl.Editor.Components.Helpers;
 // newer build wrote, as it is.
 internal static class SettingBinding
 {
-    public static ReactiveProperty<T> Bind<T>(IProperty<T> property, CompositeDisposable disposables)
-        => Bind(property, v => v, v => v, disposables);
+    public static ReactiveProperty<T> Bind<T>(IProperty<T> property, CompositeDisposable disposables) =>
+        Bind(property, v => v, v => v, disposables);
 
     // When showHeld is set, an edit the setting turns down or coerces, such as a size over its cap, sets the editor
     // back to what the setting holds, although the setting may raise no change when it keeps the value it had. Not for
@@ -20,13 +20,16 @@ internal static class SettingBinding
         Func<TSetting, TValue> read,
         Func<TValue, TSetting> write,
         CompositeDisposable disposables,
-        bool showHeld = false)
+        bool showHeld = false
+    )
     {
-        ReactiveProperty<TValue> reactive = property.GetObservable()
+        ReactiveProperty<TValue> reactive = property
+            .GetObservable()
             .Select(read)
             .ToReactiveProperty<TValue>()
             .DisposeWith(disposables);
-        reactive.Skip(1)
+        reactive
+            .Skip(1)
             .Subscribe(value =>
             {
                 property.Value = write(value);
@@ -44,33 +47,38 @@ internal static class SettingBinding
     // For a setting written through a method of its own, such as one that maps a list's index to the setting or turns
     // down the -1 of no selection.
     public static ReactiveProperty<TValue> Bind<TValue>(
-        IObservable<TValue> source, Action<TValue> write, CompositeDisposable disposables)
+        IObservable<TValue> source,
+        Action<TValue> write,
+        CompositeDisposable disposables
+    )
     {
-        ReactiveProperty<TValue> reactive = source
-            .ToReactiveProperty<TValue>()
-            .DisposeWith(disposables);
+        ReactiveProperty<TValue> reactive = source.ToReactiveProperty<TValue>().DisposeWith(disposables);
         reactive.Skip(1).Subscribe(write).DisposeWith(disposables);
         return reactive;
     }
 
     // For a combo box that lists an enum's values in an order of its own.
     public static ReactiveProperty<int> BindIndex<TEnum>(
-        IProperty<TEnum> property, TEnum[] order, CompositeDisposable disposables)
-        where TEnum : struct, Enum
-        => Bind(
+        IProperty<TEnum> property,
+        TEnum[] order,
+        CompositeDisposable disposables
+    )
+        where TEnum : struct, Enum =>
+        Bind(
             property.GetObservable().Select(value => Array.IndexOf(order, value)),
             index =>
             {
                 if ((uint)index < (uint)order.Length)
                     property.Value = order[index];
             },
-            disposables);
+            disposables
+        );
 
     // For a combo box that lists an int-backed enum's values in order. An undefined index, such as the -1 of a
     // transient no-selection or a value a newer build wrote, is no choice.
     public static ReactiveProperty<int> BindIndex<TEnum>(IProperty<TEnum> property, CompositeDisposable disposables)
-        where TEnum : struct, Enum
-        => Bind(
+        where TEnum : struct, Enum =>
+        Bind(
             property.GetObservable().Select(value => Convert.ToInt32(value)),
             index =>
             {
@@ -78,5 +86,6 @@ internal static class SettingBinding
                 if (Enum.IsDefined(value))
                     property.Value = value;
             },
-            disposables);
+            disposables
+        );
 }

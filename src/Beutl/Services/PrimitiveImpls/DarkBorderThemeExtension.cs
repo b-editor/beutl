@@ -20,9 +20,13 @@ public sealed class DarkBorderThemeExtension : ThemeExtension
     // instance and ThemeService skips a re-apply by reference, so a fresh record per call would turn a
     // repeat Load into a full revert/apply cycle — and, if two threads Load concurrently, leave
     // Descriptor naming the instance that lost the registry write, which Unload could then not remove.
-    private static readonly ThemeDescriptor s_descriptor =
-        new(ThemeId, SettingsStrings.Dark, ThemeVariant.Dark, BeutlDarkBorderTheme.ResourceUri,
-            AccentColor: BeutlDarkBorderTheme.AccentColor);
+    private static readonly ThemeDescriptor s_descriptor = new(
+        ThemeId,
+        SettingsStrings.Dark,
+        ThemeVariant.Dark,
+        BeutlDarkBorderTheme.ResourceUri,
+        AccentColor: BeutlDarkBorderTheme.AccentColor
+    );
 
     public override string Name => "DarkBorderTheme";
 

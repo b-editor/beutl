@@ -25,9 +25,8 @@ public sealed partial class XAudioContext : IDisposable
         }
     }
 
-    public XAudioContext() : this(useDeviceDefaults: false)
-    {
-    }
+    public XAudioContext()
+        : this(useDeviceDefaults: false) { }
 
     public XAudioContext(bool useDeviceDefaults)
     {
@@ -38,9 +37,10 @@ public sealed partial class XAudioContext : IDisposable
             {
                 MasteringVoice = Device.CreateMasteringVoice(category: AudioStreamCategory.Other);
                 var speakers = (AudioSpeakers)MasteringVoice.ChannelMask;
-                DeviceLayout = speakers == AudioSpeakers.None
-                    ? default
-                    : new AudioChannelLayout(BitOperations.PopCount((uint)speakers), speakers);
+                DeviceLayout =
+                    speakers == AudioSpeakers.None
+                        ? default
+                        : new AudioChannelLayout(BitOperations.PopCount((uint)speakers), speakers);
             }
             else
             {

@@ -35,7 +35,10 @@ public class NodeGraphNavigationLayoutTests
 
         model.NavigateTo(inner.Group.Value);
 
-        Assert.That(model.Items.Select(item => item.NodeGraph), Is.EqualTo(new GraphModel[] { graph, outer.Group.Value, inner.Group.Value }));
+        Assert.That(
+            model.Items.Select(item => item.NodeGraph),
+            Is.EqualTo(new GraphModel[] { graph, outer.Group.Value, inner.Group.Value })
+        );
         model.NavigateTo(1);
         Assert.That(model.NodeGraph.Value!.NodeGraph, Is.SameAs(outer.Group.Value));
     }
@@ -61,7 +64,7 @@ public class NodeGraphNavigationLayoutTests
             Content = view,
             Width = width,
             Height = 420,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
@@ -70,7 +73,10 @@ public class NodeGraphNavigationLayoutTests
             NodeGraphView graphView = view.GetVisualDescendants().OfType<NodeGraphView>().Single();
             FABreadcrumbBar breadcrumb = view.GetVisualDescendants().OfType<FABreadcrumbBar>().Single();
             GraphNodeView node = graphView.GetVisualDescendants().OfType<GraphNodeView>().Single();
-            Assert.That(node.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == NodeGraphStrings.Group), Is.True);
+            Assert.That(
+                node.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == NodeGraphStrings.Group),
+                Is.True
+            );
             Assert.That(ToolTip.GetTip(node.FindControl<Border>("handle")!), Is.EqualTo(NodeGraphStrings.Group));
             string longNodeName = string.Concat(Enumerable.Repeat("Long node name ", 8));
             group.Name.Value = longNodeName;
@@ -118,7 +124,9 @@ public class NodeGraphNavigationLayoutTests
             HeadlessTestHelpers.Click(open, move: true, ticks: 3);
             Assert.That(model.NodeGraph.Value!.NodeGraph, Is.SameAs(group.Group.Value));
             Assert.That(model.Items, Has.Count.EqualTo(2));
-            FABreadcrumbBarItem parent = breadcrumb.GetVisualDescendants().OfType<FABreadcrumbBarItem>()
+            FABreadcrumbBarItem parent = breadcrumb
+                .GetVisualDescendants()
+                .OfType<FABreadcrumbBarItem>()
                 .First(x => ReferenceEquals(x.Content, model.Items[0]));
             HeadlessTestHelpers.Click(parent, move: true, ticks: 3);
             Assert.That(model.NodeGraph.Value!.NodeGraph, Is.SameAs(graph));
@@ -127,7 +135,10 @@ public class NodeGraphNavigationLayoutTests
             element.Name.Value = string.Concat(Enumerable.Repeat("Long composition name ", 12));
             HeadlessTestHelpers.Render(3);
             Assert.That(navigation.Bounds.Height, Is.EqualTo(navigationHeight));
-            TextBlock name = breadcrumb.GetVisualDescendants().OfType<TextBlock>().First(x => x.Text == element.Name.Value);
+            TextBlock name = breadcrumb
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
+                .First(x => x.Text == element.Name.Value);
             Assert.That(ToolTip.GetTip(name), Is.EqualTo(element.Name.Value));
             Assert.That(name.Bounds.Width, Is.LessThanOrEqualTo(breadcrumb.Bounds.Width));
             Assert.That(breadcrumb.Bounds.Right, Is.LessThanOrEqualTo(navigation.Bounds.Width));

@@ -132,11 +132,18 @@ public sealed class ContextCommandSettingsStoreMergeTests
         Open().Save("a.command", Keys("Ctrl+A"), OSPlatform.Windows);
         ContextCommandSettingsStore store = Open();
         // What another writer left since this store read the file.
-        File.WriteAllText(FilePath, new JsonObject
-        {
-            ["windows"] = new JsonObject { ["a.command"] = "F1" },
-            ["Windows"] = new JsonObject { ["a.command"] = new JsonArray("F2"), ["b.command"] = new JsonArray("F3") },
-        }.ToJsonString());
+        File.WriteAllText(
+            FilePath,
+            new JsonObject
+            {
+                ["windows"] = new JsonObject { ["a.command"] = "F1" },
+                ["Windows"] = new JsonObject
+                {
+                    ["a.command"] = new JsonArray("F2"),
+                    ["b.command"] = new JsonArray("F3"),
+                },
+            }.ToJsonString()
+        );
 
         bool cleared = store.Clear("a.command", OSPlatform.Windows);
 
@@ -196,7 +203,11 @@ public sealed class ContextCommandSettingsStoreMergeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Saved("a.command", OSPlatform.Windows), Is.EqualTo(new[] { "Ctrl+A" }), "written while B waited");
+            Assert.That(
+                Saved("a.command", OSPlatform.Windows),
+                Is.EqualTo(new[] { "Ctrl+A" }),
+                "written while B waited"
+            );
             Assert.That(Saved("b.command", OSPlatform.Windows), Is.EqualTo(new[] { "Ctrl+B" }), "the shortcut B saved");
         });
     }
@@ -243,10 +254,13 @@ public sealed class ContextCommandSettingsStoreMergeTests
         byte[]? original = File.Exists(path) ? File.ReadAllBytes(path) : null;
         try
         {
-            File.WriteAllText(path, new JsonObject
-            {
-                ["Windows"] = new JsonObject { ["other.command"] = new JsonArray("Ctrl+O") },
-            }.ToJsonString());
+            File.WriteAllText(
+                path,
+                new JsonObject
+                {
+                    ["Windows"] = new JsonObject { ["other.command"] = new JsonArray("Ctrl+O") },
+                }.ToJsonString()
+            );
             var store = new ContextCommandSettingsStore([], persist: true);
 
             store.Save("a.command", Keys("Ctrl+A"), OSPlatform.Windows);
@@ -274,15 +288,18 @@ public sealed class ContextCommandSettingsStoreMergeTests
     {
         Open().Save("timeline.delete", Keys("Ctrl+D"), OSPlatform.Windows);
         ContextCommandSettingsStore store = Open();
-        File.WriteAllText(FilePath, new JsonObject
-        {
-            ["Windows"] = new JsonObject
+        File.WriteAllText(
+            FilePath,
+            new JsonObject
             {
-                [LegacyDelete] = new JsonArray("Shift+Delete"),
-                [RemovedExclude] = "Shift+X",
-                ["b.command"] = new JsonArray("Ctrl+B"),
-            },
-        }.ToJsonString());
+                ["Windows"] = new JsonObject
+                {
+                    [LegacyDelete] = new JsonArray("Shift+Delete"),
+                    [RemovedExclude] = "Shift+X",
+                    ["b.command"] = new JsonArray("Ctrl+B"),
+                },
+            }.ToJsonString()
+        );
 
         bool cleared = store.Clear("timeline.delete", OSPlatform.Windows);
 
@@ -298,19 +315,31 @@ public sealed class ContextCommandSettingsStoreMergeTests
     [Test]
     public void A_file_from_before_command_ids_is_saved_with_the_ids_when_it_is_read()
     {
-        File.WriteAllText(FilePath, new JsonObject
-        {
-            ["Windows"] = new JsonObject { [LegacyDelete] = new JsonArray("Shift+Delete"), [RemovedExclude] = "Shift+X" },
-            ["FREEBSD"] = new JsonObject { ["a.command"] = new JsonArray("Ctrl+F") },
-        }.ToJsonString());
+        File.WriteAllText(
+            FilePath,
+            new JsonObject
+            {
+                ["Windows"] = new JsonObject
+                {
+                    [LegacyDelete] = new JsonArray("Shift+Delete"),
+                    [RemovedExclude] = "Shift+X",
+                },
+                ["FREEBSD"] = new JsonObject { ["a.command"] = new JsonArray("Ctrl+F") },
+            }.ToJsonString()
+        );
 
         _ = Open();
 
-        Assert.That(JsonNode.Parse(File.ReadAllText(FilePath))!.ToJsonString(), Is.EqualTo(new JsonObject
-        {
-            ["Windows"] = new JsonObject { ["timeline.delete"] = new JsonArray("Shift+Delete") },
-            ["FREEBSD"] = new JsonObject { ["a.command"] = new JsonArray("Ctrl+F") },
-        }.ToJsonString()));
+        Assert.That(
+            JsonNode.Parse(File.ReadAllText(FilePath))!.ToJsonString(),
+            Is.EqualTo(
+                new JsonObject
+                {
+                    ["Windows"] = new JsonObject { ["timeline.delete"] = new JsonArray("Shift+Delete") },
+                    ["FREEBSD"] = new JsonObject { ["a.command"] = new JsonArray("Ctrl+F") },
+                }.ToJsonString()
+            )
+        );
     }
 
     // Settings sync replaces the synced platforms' shortcuts. Whatever else the file holds by then is not its to
@@ -325,23 +354,32 @@ public sealed class ContextCommandSettingsStoreMergeTests
         int edits = 0;
         b.OverridesChanged += (_, _) => edits++;
 
-        b.ReplaceSyncedOverrides(new Dictionary<string, JsonArray>
-        {
-            [ContextCommandSettingsStore.SyncKey(OSPlatform.Linux, "b.command")] = new JsonArray("Ctrl+L"),
-        });
+        b.ReplaceSyncedOverrides(
+            new Dictionary<string, JsonArray>
+            {
+                [ContextCommandSettingsStore.SyncKey(OSPlatform.Linux, "b.command")] = new JsonArray("Ctrl+L"),
+            }
+        );
 
         JsonObject file = JsonNode.Parse(File.ReadAllText(FilePath))!.AsObject();
         Assert.Multiple(() =>
         {
-            Assert.That(file.Select(pair => pair.Key),
-                Is.EqualTo(new[] { OSPlatform.FreeBSD.ToString(), OSPlatform.Linux.ToString() }));
+            Assert.That(
+                file.Select(pair => pair.Key),
+                Is.EqualTo(new[] { OSPlatform.FreeBSD.ToString(), OSPlatform.Linux.ToString() })
+            );
             Assert.That(
                 JsonNode.DeepEquals(
-                    file[OSPlatform.FreeBSD.ToString()], new JsonObject { ["a.command"] = new JsonArray("Ctrl+F") }),
-                Is.True);
+                    file[OSPlatform.FreeBSD.ToString()],
+                    new JsonObject { ["a.command"] = new JsonArray("Ctrl+F") }
+                ),
+                Is.True
+            );
             Assert.That(Saved("b.command", OSPlatform.Linux), Is.EqualTo(new[] { "Ctrl+L" }));
-            Assert.That(b.GetSyncedOverrides().Keys,
-                Is.EqualTo(new[] { ContextCommandSettingsStore.SyncKey(OSPlatform.Linux, "b.command") }));
+            Assert.That(
+                b.GetSyncedOverrides().Keys,
+                Is.EqualTo(new[] { ContextCommandSettingsStore.SyncKey(OSPlatform.Linux, "b.command") })
+            );
             Assert.That(edits, Is.Zero);
         });
     }
@@ -359,8 +397,10 @@ public sealed class ContextCommandSettingsStoreMergeTests
         {
             Assert.That(() => store.Clear("a.command", OSPlatform.Windows), Throws.Exception);
             Assert.That(() => store.ReplaceSyncedOverrides(new Dictionary<string, JsonArray>()), Throws.Exception);
-            Assert.That(store.GetSyncedOverrides().Keys,
-                Is.EqualTo(new[] { ContextCommandSettingsStore.SyncKey(OSPlatform.Windows, "a.command") }));
+            Assert.That(
+                store.GetSyncedOverrides().Keys,
+                Is.EqualTo(new[] { ContextCommandSettingsStore.SyncKey(OSPlatform.Windows, "a.command") })
+            );
         });
     }
 
@@ -387,11 +427,17 @@ public sealed class ContextCommandSettingsStoreMergeTests
             store => store.Save("a.command", Keys("Ctrl+Shift+A"), OSPlatform.Windows),
             store => store.Save("timeline.delete", Keys("Ctrl+D"), OSPlatform.Windows),
             store => store.Clear("a.command", OSPlatform.Windows),
-            store => store.ReplaceSyncedOverrides(new Dictionary<string, JsonArray>
-            {
-                [ContextCommandSettingsStore.SyncKey(OSPlatform.Linux, "c.command")] = new JsonArray("Ctrl+L"),
-                [ContextCommandSettingsStore.SyncKey(OSPlatform.Windows, "b.command")] = new JsonArray("Ctrl+B", null),
-            }),
+            store =>
+                store.ReplaceSyncedOverrides(
+                    new Dictionary<string, JsonArray>
+                    {
+                        [ContextCommandSettingsStore.SyncKey(OSPlatform.Linux, "c.command")] = new JsonArray("Ctrl+L"),
+                        [ContextCommandSettingsStore.SyncKey(OSPlatform.Windows, "b.command")] = new JsonArray(
+                            "Ctrl+B",
+                            null
+                        ),
+                    }
+                ),
             store => store.Save("a.command", Keys("Ctrl+A"), OSPlatform.Linux),
             store => store.Clear("b.command", OSPlatform.Windows),
         ];
@@ -409,8 +455,8 @@ public sealed class ContextCommandSettingsStoreMergeTests
 
     private ContextCommandSettingsStore Open() => new(FilePath);
 
-    private static KeyGesture?[] Keys(params string?[] gestures)
-        => [.. gestures.Select(gesture => gesture is null ? null : KeyGesture.Parse(gesture))];
+    private static KeyGesture?[] Keys(params string?[] gestures) =>
+        [.. gestures.Select(gesture => gesture is null ? null : KeyGesture.Parse(gesture))];
 
     // The gestures a store that starts now reads for the command, or null when the file has none for it.
     private string?[]? Saved(string command, OSPlatform platform)

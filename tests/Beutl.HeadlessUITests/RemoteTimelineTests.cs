@@ -20,18 +20,25 @@ public sealed class RemoteTimelineTests
     private string _directory = null!;
 
     [SetUp]
-    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-timeline", Guid.NewGuid().ToString("N"));
+    public void SetUp() =>
+        _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-timeline", Guid.NewGuid().ToString("N"));
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
     }
 
     [AvaloniaTest]
     public async Task A_phone_gets_the_tracks_and_elements_of_the_scene_and_each_change_follows()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-timeline", 160, 90, duration: MediaTime.FromSeconds(10));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-timeline",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(10)
+        );
         try
         {
             var title = CreateElement(new TextBlock(), "Title", track: 0, start: 1, length: 2);
@@ -57,14 +64,36 @@ public sealed class RemoteTimelineTests
                 Assert.That(overview.FrameRate, Is.EqualTo("30/1"));
                 Assert.That(overview.ElementCount, Is.EqualTo(3));
                 Assert.That(overview.IsTruncated, Is.False);
-                Assert.That(overview.Tracks.Select(track => (track.Index, track.Name)), Is.EqualTo(new[] { (0, ""), (2, "Shapes") }));
-                Assert.That(overview.Tracks[0].Elements.Single(), Is.EqualTo(new RemoteTimelineElement(
-                    title.Id.Value.ToString(), "Title", 1.0, 2.0, RemoteTimelineElementKind.Text, "#123456", true)));
-                Assert.That(overview.Tracks[1].Elements.Select(element => (element.Id, element.Start, element.Kind, element.IsEnabled)), Is.EqualTo(new[]
-                {
-                    (box.Id.Value.ToString(), 0.0, RemoteTimelineElementKind.Shape, true),
-                    (music.Id.Value.ToString(), 6.0, RemoteTimelineElementKind.Audio, false),
-                }));
+                Assert.That(
+                    overview.Tracks.Select(track => (track.Index, track.Name)),
+                    Is.EqualTo(new[] { (0, ""), (2, "Shapes") })
+                );
+                Assert.That(
+                    overview.Tracks[0].Elements.Single(),
+                    Is.EqualTo(
+                        new RemoteTimelineElement(
+                            title.Id.Value.ToString(),
+                            "Title",
+                            1.0,
+                            2.0,
+                            RemoteTimelineElementKind.Text,
+                            "#123456",
+                            true
+                        )
+                    )
+                );
+                Assert.That(
+                    overview
+                        .Tracks[1]
+                        .Elements.Select(element => (element.Id, element.Start, element.Kind, element.IsEnabled)),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            (box.Id.Value.ToString(), 0.0, RemoteTimelineElementKind.Shape, true),
+                            (music.Id.Value.ToString(), 6.0, RemoteTimelineElementKind.Audio, false),
+                        }
+                    )
+                );
             });
 
             // A name is the editor's alone and raises no Edited, yet the phone hears of it.
@@ -90,7 +119,12 @@ public sealed class RemoteTimelineTests
     [AvaloniaTest]
     public async Task A_burst_of_edits_reads_the_timeline_once_and_sends_one_change()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-timeline-burst", 160, 90, duration: MediaTime.FromSeconds(10));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-timeline-burst",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(10)
+        );
         try
         {
             var box = CreateElement(new RectShape(), "Box", track: 0, start: 0, length: 1);
@@ -106,12 +140,18 @@ public sealed class RemoteTimelineTests
             for (int frame = 1; frame <= 200; frame++)
                 box.Start.Value = MediaTime.FromFrames(frame, new Rational(30));
 
-            var change = await harness.WaitForChangeAsync(overview => SentElement(overview, box)?.Start == MediaTime.FromFrames(200, new Rational(30)).ToSeconds());
+            var change = await harness.WaitForChangeAsync(overview =>
+                SentElement(overview, box)?.Start == MediaTime.FromFrames(200, new Rational(30)).ToSeconds()
+            );
             await Task.Delay(800);
             Assert.Multiple(() =>
             {
                 Assert.That(harness.Changes, Has.Count.EqualTo(1), "one change for the burst");
-                Assert.That(watch.Builds - builds, Is.LessThanOrEqualTo(2), "the scene is read once per burst, not per edit");
+                Assert.That(
+                    watch.Builds - builds,
+                    Is.LessThanOrEqualTo(2),
+                    "the scene is read once per burst, not per edit"
+                );
                 Assert.That(change.ElementCount, Is.EqualTo(1));
             });
         }
@@ -124,7 +164,12 @@ public sealed class RemoteTimelineTests
     [AvaloniaTest]
     public async Task A_steady_stream_of_edits_still_sends_changes_while_it_goes_on()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-timeline-drag", 160, 90, duration: MediaTime.FromSeconds(30));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-timeline-drag",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(30)
+        );
         try
         {
             var box = CreateElement(new RectShape(), "Box", track: 0, start: 0, length: 1);
@@ -154,30 +199,52 @@ public sealed class RemoteTimelineTests
     [AvaloniaTest]
     public async Task A_huge_scene_is_cut_to_the_elements_that_start_first_and_fits_one_message()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-timeline-huge", 160, 90, duration: MediaTime.FromSeconds(3000));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-timeline-huge",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(3000)
+        );
         try
         {
             const int count = 3000;
             string name = new('n', RemoteTimelineWatch.MaxNameLength + 50);
-            scene.Children.AddRange(Enumerable.Range(0, count).Reverse()
-                .Select(index => CreateElement(null, name, track: index % 7, start: index, length: 1)));
+            scene.Children.AddRange(
+                Enumerable
+                    .Range(0, count)
+                    .Reverse()
+                    .Select(index => CreateElement(null, name, track: index % 7, start: index, length: 1))
+            );
             await using var harness = await Harness.StartAsync(_directory);
             string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
             await harness.OpenAsync(id);
 
             var overview = await harness.SubscribeAsync(id);
 
-            var elements = overview.Tracks.SelectMany(track => track.Elements).OrderBy(element => element.Start).ToArray();
+            var elements = overview
+                .Tracks.SelectMany(track => track.Elements)
+                .OrderBy(element => element.Start)
+                .ToArray();
             Assert.Multiple(() =>
             {
                 Assert.That(overview.ElementCount, Is.EqualTo(count));
                 Assert.That(overview.IsTruncated, Is.True);
                 Assert.That(elements, Is.Not.Empty);
-                Assert.That(elements.Select(element => element.Start), Is.EqualTo(Enumerable.Range(0, elements.Length).Select(index => (double)index)),
-                    "the elements that start first");
-                Assert.That(elements.All(element => element.Name.Length == RemoteTimelineWatch.MaxNameLength && element.Kind == RemoteTimelineElementKind.Other));
-                Assert.That(JsonSerializer.SerializeToUtf8Bytes(overview, RemoteJson.Options).Length,
-                    Is.LessThanOrEqualTo(RemoteTimelineWatch.MaxOverviewBytes));
+                Assert.That(
+                    elements.Select(element => element.Start),
+                    Is.EqualTo(Enumerable.Range(0, elements.Length).Select(index => (double)index)),
+                    "the elements that start first"
+                );
+                Assert.That(
+                    elements.All(element =>
+                        element.Name.Length == RemoteTimelineWatch.MaxNameLength
+                        && element.Kind == RemoteTimelineElementKind.Other
+                    )
+                );
+                Assert.That(
+                    JsonSerializer.SerializeToUtf8Bytes(overview, RemoteJson.Options).Length,
+                    Is.LessThanOrEqualTo(RemoteTimelineWatch.MaxOverviewBytes)
+                );
             });
         }
         finally
@@ -190,12 +257,27 @@ public sealed class RemoteTimelineTests
     public void Names_outside_ASCII_are_measured_as_sent()
     {
         // The protocol's options escape them, so a character can take six bytes.
-        var elements = Enumerable.Range(0, 20_000)
-            .Select(index => new RemoteTimelineElementSnapshot(Guid.NewGuid(), new string('字', RemoteTimelineWatch.MaxNameLength),
-                MediaTime.FromSeconds(index), MediaTime.FromSeconds(1), index % 50, RemoteTimelineElementKind.Text, Colors.Teal, true))
+        var elements = Enumerable
+            .Range(0, 20_000)
+            .Select(index => new RemoteTimelineElementSnapshot(
+                Guid.NewGuid(),
+                new string('字', RemoteTimelineWatch.MaxNameLength),
+                MediaTime.FromSeconds(index),
+                MediaTime.FromSeconds(1),
+                index % 50,
+                RemoteTimelineElementKind.Text,
+                Colors.Teal,
+                true
+            ))
             .ToArray();
-        var scene = new RemoteTimelineSnapshot("/scene.scene", MediaTime.Zero, MediaTime.FromSeconds(20_000), new Rational(30),
-            elements, new Dictionary<int, string> { [3] = new('層', RemoteTimelineWatch.MaxNameLength) });
+        var scene = new RemoteTimelineSnapshot(
+            "/scene.scene",
+            MediaTime.Zero,
+            MediaTime.FromSeconds(20_000),
+            new Rational(30),
+            elements,
+            new Dictionary<int, string> { [3] = new('層', RemoteTimelineWatch.MaxNameLength) }
+        );
 
         var (overview, bytes) = RemoteTimelineWatch.Compose("p", scene, RemoteTimelineWatch.MaxOverviewBytes);
 
@@ -211,7 +293,12 @@ public sealed class RemoteTimelineTests
     [AvaloniaTest]
     public async Task Unsubscribing_or_closing_the_project_stops_the_changes()
     {
-        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-timeline-stop", 160, 90, duration: MediaTime.FromSeconds(10));
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync(
+            "remote-timeline-stop",
+            160,
+            90,
+            duration: MediaTime.FromSeconds(10)
+        );
         try
         {
             var box = CreateElement(new RectShape(), "Box", track: 0, start: 0, length: 1);
@@ -240,10 +327,18 @@ public sealed class RemoteTimelineTests
         }
     }
 
-    private static RemoteTimelineElement? SentElement(RemoteTimelineOverview overview, Element element)
-        => overview.Tracks.SelectMany(track => track.Elements).FirstOrDefault(sent => sent.Id == element.Id.Value.ToString());
+    private static RemoteTimelineElement? SentElement(RemoteTimelineOverview overview, Element element) =>
+        overview
+            .Tracks.SelectMany(track => track.Elements)
+            .FirstOrDefault(sent => sent.Id == element.Id.Value.ToString());
 
-    private static Element CreateElement(Beutl.Engine.EngineObject? obj, string name, int track, double start, double length)
+    private static Element CreateElement(
+        Beutl.Engine.EngineObject? obj,
+        string name,
+        int track,
+        double start,
+        double length
+    )
     {
         var element = new Element
         {
@@ -252,7 +347,8 @@ public sealed class RemoteTimelineTests
             ZIndex = { Value = track },
             Name = { Value = name },
         };
-        if (obj is not null) element.AddObject(obj);
+        if (obj is not null)
+            element.AddObject(obj);
         return element;
     }
 
@@ -272,21 +368,39 @@ public sealed class RemoteTimelineTests
         public static async Task<Harness> StartAsync(string directory)
         {
             var harness = new Harness();
-            var runtime = new AgentRuntimeManager(new AgentTabTestBridge(), new AgentThreadStore(Path.Combine(directory, "agents")),
-                new AgentBinaryLocator(probeVersions: false));
+            var runtime = new AgentRuntimeManager(
+                new AgentTabTestBridge(),
+                new AgentThreadStore(Path.Combine(directory, "agents")),
+                new AgentBinaryLocator(probeVersions: false)
+            );
             harness._owned.Add(runtime);
             var api = RemoteTestPhone.CreateApi();
             harness._owned.Add(api);
-            var sources = new AppRemoteProjectSources(BeutlApplication.Current, TestShell.Configuration.ViewConfig, runtime,
-                TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(), TestShell.Configuration.EditorConfig,
-                api, TestShell.Configuration);
-            harness.Service = new RemoteControlService(api, TestShell.Notifications, Path.Combine(directory, "remote"), sources);
+            var sources = new AppRemoteProjectSources(
+                BeutlApplication.Current,
+                TestShell.Configuration.ViewConfig,
+                runtime,
+                TestShell.Project.Sessions.Ledger,
+                TestShell.CreateRenderServices(),
+                TestShell.Configuration.EditorConfig,
+                api,
+                TestShell.Configuration
+            );
+            harness.Service = new RemoteControlService(
+                api,
+                TestShell.Notifications,
+                Path.Combine(directory, "remote"),
+                sources
+            );
             harness._owned.Insert(0, harness.Service);
             var phone = RemoteIdentity.Create();
             await RemoteTestPhone.StartAsync(harness.Service, phone);
-            var client = RemoteTestPhone.CreateClient(harness.Service, phone,
+            var client = RemoteTestPhone.CreateClient(
+                harness.Service,
+                phone,
                 [RemoteProjectMethods.Capability, RemotePlaybackMethods.Capability, RemoteTimelineMethods.Capability],
-                harness.OnNotification);
+                harness.OnNotification
+            );
             harness._owned.Insert(0, client);
             harness.Connection = await RemoteTestPhone.ConnectAsync(harness.Service, client);
             return harness;
@@ -300,25 +414,34 @@ public sealed class RemoteTimelineTests
 
         public async Task<RemoteTimelineOverview> WaitForChangeAsync(Func<RemoteTimelineOverview, bool> match)
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() => _changes.Any(match), RemoteTestPhone.Timeout, "No such timeline/changed arrived.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => _changes.Any(match),
+                RemoteTestPhone.Timeout,
+                "No such timeline/changed arrived."
+            );
             return _changes.Last(match);
         }
 
-        public async Task<IReadOnlyList<RemoteProject>> ListAsync()
-            => (await RequestAsync<RemoteProjectList>(RemoteProjectMethods.List, null)).Projects;
+        public async Task<IReadOnlyList<RemoteProject>> ListAsync() =>
+            (await RequestAsync<RemoteProjectList>(RemoteProjectMethods.List, null)).Projects;
 
-        public Task<RemoteProjectOpened> OpenAsync(string id)
-            => RequestAsync<RemoteProjectOpened>(RemoteProjectMethods.Open, new RemoteProjectOpenParams(id));
+        public Task<RemoteProjectOpened> OpenAsync(string id) =>
+            RequestAsync<RemoteProjectOpened>(RemoteProjectMethods.Open, new RemoteProjectOpenParams(id));
 
-        public Task CloseAsync(string id) => RequestAsync<JsonElement?>(RemoteProjectMethods.Close, new RemoteProjectCloseParams(id));
+        public Task CloseAsync(string id) =>
+            RequestAsync<JsonElement?>(RemoteProjectMethods.Close, new RemoteProjectCloseParams(id));
 
-        public Task<RemoteTimelineOverview> SubscribeAsync(string id)
-            => RequestAsync<RemoteTimelineOverview>(RemoteTimelineMethods.Subscribe, new RemoteTimelineParams(id));
+        public Task<RemoteTimelineOverview> SubscribeAsync(string id) =>
+            RequestAsync<RemoteTimelineOverview>(RemoteTimelineMethods.Subscribe, new RemoteTimelineParams(id));
 
         public async Task<T> RequestAsync<T>(string method, object? parameters)
         {
-            JsonElement? element = parameters is null ? null : JsonSerializer.SerializeToElement(parameters, RemoteJson.Options);
-            JsonElement result = await Connection.Session.RequestAsync(method, element).WaitAsync(RemoteTestPhone.Timeout);
+            JsonElement? element = parameters is null
+                ? null
+                : JsonSerializer.SerializeToElement(parameters, RemoteJson.Options);
+            JsonElement result = await Connection
+                .Session.RequestAsync(method, element)
+                .WaitAsync(RemoteTestPhone.Timeout);
             return result.Deserialize<T>(RemoteJson.Options)!;
         }
 

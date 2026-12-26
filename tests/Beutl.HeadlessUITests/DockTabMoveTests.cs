@@ -29,8 +29,12 @@ public class DockTabMoveTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"dock-tab-split-and-rejoin-{onItsTab}");
-        BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools().Single(tab => tab.ToolContext is LibraryTabViewModel);
-        BeutlToolDockable timeline = editor.DockHost.Factory.EnumerateTools().Single(tab => tab.ToolContext is TimelineTabViewModel);
+        BeutlToolDockable library = editor
+            .DockHost.Factory.EnumerateTools()
+            .Single(tab => tab.ToolContext is LibraryTabViewModel);
+        BeutlToolDockable timeline = editor
+            .DockHost.Factory.EnumerateTools()
+            .Single(tab => tab.ToolContext is TimelineTabViewModel);
         var timelineDock = (IDock)timeline.Owner!;
         IDockable? libraryDock = library.Owner;
 
@@ -77,11 +81,17 @@ public class DockTabMoveTests
             HeadlessTestHelpers.Settle();
         }
 
-        ToolControl TimelineControl() => window.GetVisualDescendants().OfType<ToolControl>()
-            .Single(control => ReferenceEquals(control.DataContext, timelineDock));
+        ToolControl TimelineControl() =>
+            window
+                .GetVisualDescendants()
+                .OfType<ToolControl>()
+                .Single(control => ReferenceEquals(control.DataContext, timelineDock));
 
-        ToolTabStripItem Header(BeutlToolDockable tab) => window.GetVisualDescendants().OfType<ToolTabStripItem>()
-            .Single(header => ReferenceEquals(header.DataContext, tab));
+        ToolTabStripItem Header(BeutlToolDockable tab) =>
+            window
+                .GetVisualDescendants()
+                .OfType<ToolTabStripItem>()
+                .Single(header => ReferenceEquals(header.DataContext, tab));
 
         void StartDrag()
         {
@@ -95,11 +105,17 @@ public class DockTabMoveTests
             HeadlessTestHelpers.Render(3);
         }
 
-        void DropOn<T>(DockOperation operation) where T : DockTargetBase
+        void DropOn<T>(DockOperation operation)
+            where T : DockTargetBase
         {
             T adorner = window.GetVisualDescendants().OfType<T>().Single(control => control.IsEffectivelyVisible);
             // Joining the tabs is what the pane does where none of its sides is.
-            DropAt(HeadlessTestHelpers.Center(operation == DockOperation.Fill ? adorner : adorner.GetSelector(operation)!, window));
+            DropAt(
+                HeadlessTestHelpers.Center(
+                    operation == DockOperation.Fill ? adorner : adorner.GetSelector(operation)!,
+                    window
+                )
+            );
         }
 
         void DropAt(Point end)
@@ -110,7 +126,8 @@ public class DockTabMoveTests
             HeadlessTestHelpers.Render(3);
         }
 
-        void AssertSelectedTab<T>(BeutlToolDockable tab) where T : Control
+        void AssertSelectedTab<T>(BeutlToolDockable tab)
+            where T : Control
         {
             ToolTabStripItem header = Header(tab);
             Point point = HeadlessTestHelpers.Center(header, window);

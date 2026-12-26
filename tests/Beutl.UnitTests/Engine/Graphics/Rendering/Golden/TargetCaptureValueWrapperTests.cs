@@ -47,13 +47,17 @@ public sealed class TargetCaptureValueWrapperTests
         root.AddChild(new RectangleRenderNode(new Rect(0, 0, 8, 12), red, null));
         root.AddChild(new RectangleRenderNode(captureBounds, blue, null));
         root.AddChild(new ContributingTargetCaptureNode(captureBounds));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization raster = renderer.Rasterize();
         (float leftRed, float leftBlue) = ImageMetrics.RedBlueAt(raster.Bitmap!, 2, 6);
@@ -63,26 +67,34 @@ public sealed class TargetCaptureValueWrapperTests
         Assert.Multiple(() =>
         {
             Assert.That(leftRed, Is.GreaterThan(leftBlue));
-            Assert.That(capturedLeftBlue, Is.GreaterThan(capturedLeftRed),
-                "the left edge of the capture must come from the declared right-half source region");
+            Assert.That(
+                capturedLeftBlue,
+                Is.GreaterThan(capturedLeftRed),
+                "the left edge of the capture must come from the declared right-half source region"
+            );
             Assert.That(capturedRightBlue, Is.GreaterThan(capturedRightRed));
         });
     }
 
     private static RenderNodeRasterization Render(ValueWrapper wrapper)
     {
-        using Brush.Resource fill = new SolidColorBrush(new Color(128, 255, 0, 0))
-            .ToResource(CompositionContext.Default);
+        using Brush.Resource fill = new SolidColorBrush(new Color(128, 255, 0, 0)).ToResource(
+            CompositionContext.Default
+        );
         using var root = new ContainerRenderNode();
         root.AddChild(new RectangleRenderNode(s_bounds, fill, null));
         root.AddChild(new TargetCaptureValueWrapperNode(wrapper));
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         return renderer.Rasterize();
     }
@@ -99,27 +111,31 @@ public sealed class TargetCaptureValueWrapperTests
             "target-capture-value-wrapper-identity",
             static (session, _) => session.Canvas.Use(session.Input.Draw),
             RenderBoundsContract.Identity,
-            RenderHitTestContract.AnyInput);
+            RenderHitTestContract.AnyInput
+        );
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle capture = context.TargetCapture(TargetCaptureDescription.Create(
-                TargetRegion.Region(s_bounds),
-                s_bounds,
-                RenderHitTestContract.OutputBounds,
-                TargetCaptureScaleContract.MaterializeAtWorkingScale));
+            RenderFragmentHandle capture = context.TargetCapture(
+                TargetCaptureDescription.Create(
+                    TargetRegion.Region(s_bounds),
+                    s_bounds,
+                    RenderHitTestContract.OutputBounds,
+                    TargetCaptureScaleContract.MaterializeAtWorkingScale
+                )
+            );
             RenderFragmentHandle wrapped = wrapper switch
             {
                 ValueWrapper.Opacity => context.Opacity(capture, 0.5f),
                 ValueWrapper.OpacityMask => context.OpacityMask(
                     capture,
                     context.Borrow<Brush.Resource>(Brushes.Resource.White),
-                    s_bounds),
+                    s_bounds
+                ),
                 _ => throw new InvalidOperationException("The value-wrapper fixture is invalid."),
             };
             RenderFragmentHandle materialized = context.Geometry(wrapped, s_identityGeometry);
             context.Publish(context.ContributeValues(materialized));
         }
-
     }
 }

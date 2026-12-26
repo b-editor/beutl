@@ -14,7 +14,10 @@ public sealed class ObjectLookupTests
 
     private static Element AddElement(Scene scene)
     {
-        var element = new Element { Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm")) };
+        var element = new Element
+        {
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm")),
+        };
         scene.Children.Add(element);
         return element;
     }
@@ -113,11 +116,16 @@ public sealed class ObjectLookupTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(new ObjectLookup(originalHolder).FindReference(originalTarget.Id.Value), Is.SameAs(originalTarget));
+            Assert.That(
+                new ObjectLookup(originalHolder).FindReference(originalTarget.Id.Value),
+                Is.SameAs(originalTarget)
+            );
             Assert.That(new ObjectLookup(copyHolder).FindReference(copyTarget.Id.Value), Is.SameAs(copyTarget));
             Assert.That(new ObjectLookup(copyHolder).FindReference(copyOther.Id.Value), Is.SameAs(copyOther));
-            Assert.That(new ObjectLookup(copyHolder).FindReference(copyTarget.Id.Value),
-                Is.SameAs(ReferenceScope.Find(copyHolder, copyTarget.Id.Value)));
+            Assert.That(
+                new ObjectLookup(copyHolder).FindReference(copyTarget.Id.Value),
+                Is.SameAs(ReferenceScope.Find(copyHolder, copyTarget.Id.Value))
+            );
         });
     }
 

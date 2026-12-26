@@ -28,12 +28,16 @@ internal sealed class VideoFileReader : IDisposable
     public static VideoFileReader Open(string path, DecoderRegistry decoders, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        MediaReader reader = MediaReader.Open(path, new MediaOptions(MediaMode.Video)
-        {
-            IsBackground = true,
-            PreferProxy = false,
-            Deinterlace = VideoDeinterlaceOptions.Default,
-        }, decoders);
+        MediaReader reader = MediaReader.Open(
+            path,
+            new MediaOptions(MediaMode.Video)
+            {
+                IsBackground = true,
+                PreferProxy = false,
+                Deinterlace = VideoDeinterlaceOptions.Default,
+            },
+            decoders
+        );
         try
         {
             (Rational rate, long frameCount) = ReadInfo(reader);
@@ -71,17 +75,20 @@ internal sealed class VideoFileReader : IDisposable
 
     internal static (Rational Rate, long FrameCount) ReadInfo(MediaReader reader)
     {
-        if (!reader.HasVideo) throw new InvalidDataException(Strings.CutDetection_NoFrames);
+        if (!reader.HasVideo)
+            throw new InvalidDataException(Strings.CutDetection_NoFrames);
         VideoStreamInfo info = reader.VideoInfo;
         Rational rate = info.FrameRate;
         if (rate.Numerator <= 0 || rate.Denominator <= 0)
             throw new InvalidDataException(Strings.CutDetection_NoFrames);
 
         double durationSeconds = info.Duration.ToDouble();
-        long frameCount = info.NumFrames > 0 ? info.NumFrames
+        long frameCount =
+            info.NumFrames > 0 ? info.NumFrames
             : durationSeconds > 0 ? MediaTime.FromSeconds(durationSeconds).ToFrame(rate, MidpointRounding.AwayFromZero)
             : 0;
-        if (frameCount <= 0) throw new InvalidDataException(Strings.CutDetection_NoFrames);
+        if (frameCount <= 0)
+            throw new InvalidDataException(Strings.CutDetection_NoFrames);
         return (rate, frameCount);
     }
 
@@ -89,15 +96,18 @@ internal sealed class VideoFileReader : IDisposable
     // past the last video frame. Only the tail is tested here; an unreadable frame before it still fails the analysis.
     internal static long CountReadableFrames(MediaReader reader, long frameCount, CancellationToken cancellationToken)
     {
-        if (CanRead(frameCount - 1)) return frameCount;
+        if (CanRead(frameCount - 1))
+            return frameCount;
 
         long readable = 0;
         long unreadable = frameCount - 1;
         while (readable < unreadable)
         {
             long middle = readable + (unreadable - readable) / 2;
-            if (CanRead(middle)) readable = middle + 1;
-            else unreadable = middle;
+            if (CanRead(middle))
+                readable = middle + 1;
+            else
+                unreadable = middle;
         }
 
         return readable > 0 ? readable : throw new InvalidDataException(Strings.CutDetection_NoFrames);
@@ -105,7 +115,8 @@ internal sealed class VideoFileReader : IDisposable
         bool CanRead(long frame)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!reader.ReadVideo((int)frame, out Ref<Bitmap>? bitmap)) return false;
+            if (!reader.ReadVideo((int)frame, out Ref<Bitmap>? bitmap))
+                return false;
             bitmap.Dispose();
             return true;
         }

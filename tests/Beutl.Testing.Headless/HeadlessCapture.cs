@@ -15,8 +15,10 @@ public static class HeadlessCapture
 
     public static void SaveIfRequested(Visual visual, string fixture, string name)
     {
-        if (Environment.GetEnvironmentVariable(DirectoryVariable) is not { Length: > 0 } root
-            || TopLevel.GetTopLevel(visual) is not { } topLevel)
+        if (
+            Environment.GetEnvironmentVariable(DirectoryVariable) is not { Length: > 0 } root
+            || TopLevel.GetTopLevel(visual) is not { } topLevel
+        )
         {
             return;
         }

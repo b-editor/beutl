@@ -22,15 +22,18 @@ public class HdrBitmapViewScreenGamutTests
             IntPtr colorSpaceClass = objc_getClass("NSColorSpace");
 
             DisplayPrimaries? p3 = HdrBitmapView.GetMacOSPrimaries(
-                objc_msgSend(colorSpaceClass, sel_getUid("displayP3ColorSpace")));
+                objc_msgSend(colorSpaceClass, sel_getUid("displayP3ColorSpace"))
+            );
             AssertPrimaries(p3, new DisplayPrimaries(0.680f, 0.320f, 0.265f, 0.690f, 0.150f, 0.060f));
 
             DisplayPrimaries? srgb = HdrBitmapView.GetMacOSPrimaries(
-                objc_msgSend(colorSpaceClass, sel_getUid("sRGBColorSpace")));
+                objc_msgSend(colorSpaceClass, sel_getUid("sRGBColorSpace"))
+            );
             AssertPrimaries(srgb, DisplayPrimaries.Srgb);
 
             DisplayPrimaries? gray = HdrBitmapView.GetMacOSPrimaries(
-                objc_msgSend(colorSpaceClass, sel_getUid("genericGrayColorSpace")));
+                objc_msgSend(colorSpaceClass, sel_getUid("genericGrayColorSpace"))
+            );
             Assert.That(gray, Is.Null);
         }
         finally

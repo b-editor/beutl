@@ -9,8 +9,8 @@ public class BeutlApplicationVersionTests
     [Test]
     public void The_version_is_the_one_Beutl_Core_was_built_as()
     {
-        string? built = typeof(BeutlApplication).Assembly
-            .GetCustomAttributes<AssemblyMetadataAttribute>()
+        string? built = typeof(BeutlApplication)
+            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .SingleOrDefault(attribute => attribute.Key == "NuGetVersion")
             ?.Value;
 

@@ -25,8 +25,9 @@ public sealed partial class TimelineTabViewModel
     // Set by the view while the pointer drags something over the timeline, which the bar would be in the way of.
     internal ReactivePropertySlim<bool> IsPointerDragging { get; } = new();
 
-    internal void AlignSelection(ElementAlignment alignment)
-        => EditorContext.GetRequiredService<IElementAlignmentService>()
+    internal void AlignSelection(ElementAlignment alignment) =>
+        EditorContext
+            .GetRequiredService<IElementAlignmentService>()
             .Align(Scene, [.. _selection.SelectedElements], alignment, CurrentTime.Value);
 
     private void TrackSelectionBar()
@@ -40,7 +41,8 @@ public sealed partial class TimelineTabViewModel
 
         Scene.Edited += OnEdited;
         Disposable.Create(() => Scene.Edited -= OnEdited).AddTo(_disposables);
-        _selection.SelectedElements.CollectionChangedAsObservable()
+        _selection
+            .SelectedElements.CollectionChangedAsObservable()
             .Subscribe(_ => InvalidateSelectionBar())
             .AddTo(_disposables);
         IsPointerDragging.Skip(1).Subscribe(_ => InvalidateSelectionBar()).AddTo(_disposables);
@@ -55,14 +57,19 @@ public sealed partial class TimelineTabViewModel
 
     internal void InvalidateSelectionBar()
     {
-        if (_isSelectionBarUpdateQueued) return;
+        if (_isSelectionBarUpdateQueued)
+            return;
 
         _isSelectionBarUpdateQueued = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _isSelectionBarUpdateQueued = false;
-            if (!_isDisposed) UpdateSelectionBar();
-        }, DispatcherPriority.Render);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _isSelectionBarUpdateQueued = false;
+                if (!_isDisposed)
+                    UpdateSelectionBar();
+            },
+            DispatcherPriority.Render
+        );
     }
 
     private void UpdateSelectionBar()

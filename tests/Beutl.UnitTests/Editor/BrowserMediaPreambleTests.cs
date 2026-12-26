@@ -1,6 +1,5 @@
 ﻿using System.Net.Http;
 using System.Text;
-
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.UnitTests.TestInfrastructure;
 
@@ -23,8 +22,9 @@ public class BrowserMediaPreambleTests
     [TestCase("template")]
     public async Task HtmlFragmentRootsAreRejectedAcrossReadBoundaries(string tag)
     {
-        byte[] body = Encoding.UTF8.GetBytes("<!--" + new string('x', 9000) + "--><" + tag.ToUpperInvariant()
-            + " class='error'>Sign in</" + tag + ">");
+        byte[] body = Encoding.UTF8.GetBytes(
+            "<!--" + new string('x', 9000) + "--><" + tag.ToUpperInvariant() + " class='error'>Sign in</" + tag + ">"
+        );
         foreach (string mediaType in new[] { "video/mp4", "application/octet-stream" })
             await AssertHtmlIsRejected(body, "utf-8", mediaType);
     }
@@ -38,8 +38,13 @@ public class BrowserMediaPreambleTests
     public async Task SvgWithLongCommentsIsPreservedAcrossSmallByteReads(string encoding)
     {
         Encoding codec = GetEncoding(encoding);
-        byte[] body = [.. codec.GetPreamble(), .. codec.GetBytes("<?xml version='1.0'?><!--" + new string('界', 7000)
-            + "--><svg xmlns='http://www.w3.org/2000/svg'/>")];
+        byte[] body =
+        [
+            .. codec.GetPreamble(),
+            .. codec.GetBytes(
+                "<?xml version='1.0'?><!--" + new string('界', 7000) + "--><svg xmlns='http://www.w3.org/2000/svg'/>"
+            ),
+        ];
         await AssertSvgIsPreserved(body);
     }
 
@@ -61,8 +66,10 @@ public class BrowserMediaPreambleTests
     [TestCase("utf32be", "utf-32BE")]
     public async Task DeclaredBomlessUnicodeSvgKeepsItsOriginalBytes(string encoding, string charset)
     {
-        byte[] body = GetEncoding(encoding).GetBytes("<?xml version='1.0'?><!--" + new string('界', 7000)
-            + "--><svg xmlns='http://www.w3.org/2000/svg'/>");
+        byte[] body = GetEncoding(encoding)
+            .GetBytes(
+                "<?xml version='1.0'?><!--" + new string('界', 7000) + "--><svg xmlns='http://www.w3.org/2000/svg'/>"
+            );
         await AssertSvgIsPreserved(body, charset);
     }
 
@@ -78,15 +85,22 @@ public class BrowserMediaPreambleTests
     [Test]
     public async Task Utf8BomOverridesAnIncorrectWideCharset()
     {
-        byte[] body = [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes("<!--" + new string('x', 9000)
-            + "--><svg xmlns='http://www.w3.org/2000/svg'/>")];
+        byte[] body =
+        [
+            .. Encoding.UTF8.GetPreamble(),
+            .. Encoding.UTF8.GetBytes("<!--" + new string('x', 9000) + "--><svg xmlns='http://www.w3.org/2000/svg'/>"),
+        ];
         await AssertSvgIsPreserved(body, "utf-16");
     }
 
     [Test]
     public async Task UnicodeBomOverridesAnIncorrectUtf8Charset()
     {
-        byte[] body = [.. Encoding.BigEndianUnicode.GetPreamble(), .. Encoding.BigEndianUnicode.GetBytes("<html>Login</html>")];
+        byte[] body =
+        [
+            .. Encoding.BigEndianUnicode.GetPreamble(),
+            .. Encoding.BigEndianUnicode.GetBytes("<html>Login</html>"),
+        ];
         await AssertHtmlIsRejected(body, "utf-8", "application/octet-stream");
     }
 
@@ -95,8 +109,9 @@ public class BrowserMediaPreambleTests
     [TestCase(4090)]
     public async Task SvgCommentEndingAtTheInspectionBoundaryIsNotHtml(int padding)
     {
-        await AssertSvgIsPreserved(Encoding.UTF8.GetBytes("<!--" + new string('x', padding)
-            + "--><svg xmlns='http://www.w3.org/2000/svg'/>"));
+        await AssertSvgIsPreserved(
+            Encoding.UTF8.GetBytes("<!--" + new string('x', padding) + "--><svg xmlns='http://www.w3.org/2000/svg'/>")
+        );
     }
 
     [TestCase("comment")]
@@ -108,13 +123,22 @@ public class BrowserMediaPreambleTests
         {
             "comment" => "<!--" + new string('x', 9000) + "-->",
             "declaration" => "<?xml version='1.0' " + new string(' ', 9000) + "?>",
-            _ => new string(' ', 9000)
+            _ => new string(' ', 9000),
         };
         using var temporary = new TemporaryDirectory();
         string directory = temporary.Path;
-        using var client = new HttpClient(new BodyHandler(Encoding.UTF8.GetBytes(preamble + "<!doctype html><html>Login</html>"), "image/svg+xml"));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new BrowserMediaDownload(client).DownloadAsync(
-            new Uri("https://example.com/image.svg"), directory, null, null, default));
+        using var client = new HttpClient(
+            new BodyHandler(Encoding.UTF8.GetBytes(preamble + "<!doctype html><html>Login</html>"), "image/svg+xml")
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new BrowserMediaDownload(client).DownloadAsync(
+                new Uri("https://example.com/image.svg"),
+                directory,
+                null,
+                null,
+                default
+            )
+        );
         Assert.That(Directory.Exists(directory) ? Directory.GetFiles(directory) : [], Is.Empty);
     }
 
@@ -124,10 +148,21 @@ public class BrowserMediaPreambleTests
         using var temporary = new TemporaryDirectory();
         string directory = temporary.Path;
         using var cancellation = new CancellationTokenSource();
-        using var client = new HttpClient(new BodyHandler(Encoding.UTF8.GetBytes("<!--" + new string('x', 9000)
-            + "--><svg xmlns='http://www.w3.org/2000/svg'/>"), "image/svg+xml"));
-        await Assert.CatchAsync<OperationCanceledException>(() => new BrowserMediaDownload(client).DownloadAsync(
-            new Uri("https://example.com/image.svg"), directory, null, new CancelProgress(cancellation), cancellation.Token));
+        using var client = new HttpClient(
+            new BodyHandler(
+                Encoding.UTF8.GetBytes("<!--" + new string('x', 9000) + "--><svg xmlns='http://www.w3.org/2000/svg'/>"),
+                "image/svg+xml"
+            )
+        );
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            new BrowserMediaDownload(client).DownloadAsync(
+                new Uri("https://example.com/image.svg"),
+                directory,
+                null,
+                new CancelProgress(cancellation),
+                cancellation.Token
+            )
+        );
         Assert.That(Directory.Exists(directory) ? Directory.GetFiles(directory) : [], Is.Empty);
     }
 
@@ -136,8 +171,15 @@ public class BrowserMediaPreambleTests
         using var temporary = new TemporaryDirectory();
         string directory = temporary.Path;
         using var client = new HttpClient(new BodyHandler(body, mediaType, charset));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new BrowserMediaDownload(client).DownloadAsync(
-            new Uri("https://example.com/image.svg"), directory, null, null, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new BrowserMediaDownload(client).DownloadAsync(
+                new Uri("https://example.com/image.svg"),
+                directory,
+                null,
+                null,
+                default
+            )
+        );
         Assert.That(Directory.Exists(directory) ? Directory.GetFiles(directory) : [], Is.Empty);
     }
 
@@ -146,18 +188,24 @@ public class BrowserMediaPreambleTests
         using var temporary = new TemporaryDirectory();
         string directory = temporary.Path;
         using var client = new HttpClient(new BodyHandler(body, "image/svg+xml", charset));
-        string file = await new BrowserMediaDownload(client).DownloadAsync(new Uri("https://example.com/image.svg"),
-            directory, null, null, default);
+        string file = await new BrowserMediaDownload(client).DownloadAsync(
+            new Uri("https://example.com/image.svg"),
+            directory,
+            null,
+            null,
+            default
+        );
         Assert.That(await File.ReadAllBytesAsync(file), Is.EqualTo(body));
     }
 
-    private static Encoding GetEncoding(string name) => name switch
-    {
-        "utf8" => new UTF8Encoding(true),
-        "utf16le" => Encoding.Unicode,
-        "utf16be" => Encoding.BigEndianUnicode,
-        "utf32le" => Encoding.UTF32,
-        "utf32be" => new UTF32Encoding(true, true),
-        _ => new UTF8Encoding(false)
-    };
+    private static Encoding GetEncoding(string name) =>
+        name switch
+        {
+            "utf8" => new UTF8Encoding(true),
+            "utf16le" => Encoding.Unicode,
+            "utf16be" => Encoding.BigEndianUnicode,
+            "utf32le" => Encoding.UTF32,
+            "utf32be" => new UTF32Encoding(true, true),
+            _ => new UTF8Encoding(false),
+        };
 }

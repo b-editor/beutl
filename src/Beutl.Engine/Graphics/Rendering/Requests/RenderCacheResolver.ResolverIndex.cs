@@ -42,9 +42,12 @@ internal sealed partial class RenderCacheResolver
                 // self-contained inputs to the resulting value, not dependencies on the caller's target token.
                 bool ext = f.Kind != RenderFragmentKind.Layer && RenderFragmentTargetDependencies.DependsOnTarget(f);
 
-                bool maskBlend = f.Kind == RenderFragmentKind.Blend
-                                 && ((BlendRenderFragmentPayload)f.Payload!).BlendMode
-                                 is BlendMode.DstIn or BlendMode.SrcIn or BlendMode.DstATop;
+                bool maskBlend =
+                    f.Kind == RenderFragmentKind.Blend
+                    && ((BlendRenderFragmentPayload)f.Payload!).BlendMode
+                        is BlendMode.DstIn
+                            or BlendMode.SrcIn
+                            or BlendMode.DstATop;
 
                 for (int k = 0; k < inputs.Length; k++)
                 {
@@ -76,7 +79,8 @@ internal sealed partial class RenderCacheResolver
 
             for (int i = n - 1; i >= 0; i--)
             {
-                bool remappedHereOrAbove = hasRemappedAncestor[i]
+                bool remappedHereOrAbove =
+                    hasRemappedAncestor[i]
                     || RenderFragmentDeviceGrid.ResolveMapping(fragments[i]) == RenderDeviceGridMapping.Remapped;
 
                 bool affDown = affectedDown[i] | sensitive[i];
@@ -143,31 +147,36 @@ internal sealed partial class RenderCacheResolver
 
         public bool HasExternalTargetDependency(int fragmentIndex) => _hasExternalTargetDependency[fragmentIndex];
 
-        public CandidateTopology GetTopology()
-            => _topology ??= BuildCandidateTopology(Graph);
+        public CandidateTopology GetTopology() => _topology ??= BuildCandidateTopology(Graph);
 
         private static bool IsDeviceGridSensitive(RenderFragmentReference reference)
         {
-            if (reference.Kind is RenderFragmentKind.FilterEffectSegment
-                or RenderFragmentKind.Shader
-                or RenderFragmentKind.ShaderGraph
-                or RenderFragmentKind.Geometry)
+            if (
+                reference.Kind
+                is RenderFragmentKind.FilterEffectSegment
+                    or RenderFragmentKind.Shader
+                    or RenderFragmentKind.ShaderGraph
+                    or RenderFragmentKind.Geometry
+            )
             {
                 return true;
             }
 
             if (reference.Payload is OpaqueRenderFragmentPayload opaque)
             {
-                bool declaresPhaseDependence = opaque.Description.DeviceGridSensitivity
-                                               == RenderDeviceGridSensitivity.PhaseDependent;
-                bool isDrawableBrushHost = reference.Kind == RenderFragmentKind.OpaqueCombine
-                                           && opaque.Description.HasDirectReplayMaterializationContract;
+                bool declaresPhaseDependence =
+                    opaque.Description.DeviceGridSensitivity == RenderDeviceGridSensitivity.PhaseDependent;
+                bool isDrawableBrushHost =
+                    reference.Kind == RenderFragmentKind.OpaqueCombine
+                    && opaque.Description.HasDirectReplayMaterializationContract;
                 if (declaresPhaseDependence || isDrawableBrushHost)
                     return true;
             }
 
-            if (reference.Payload is TargetScopeRenderFragmentPayload scope
-                && scope.Description.DeviceGridSensitivity == RenderDeviceGridSensitivity.PhaseDependent)
+            if (
+                reference.Payload is TargetScopeRenderFragmentPayload scope
+                && scope.Description.DeviceGridSensitivity == RenderDeviceGridSensitivity.PhaseDependent
+            )
             {
                 return true;
             }

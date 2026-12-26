@@ -11,7 +11,10 @@ internal static class AttachmentSampleCount
         if (sampleCount > Maximum || !BitOperations.IsPow2(sampleCount))
         {
             throw new ArgumentOutOfRangeException(
-                nameof(sampleCount), sampleCount, "The sample count must be a power of two from 1 through 64.");
+                nameof(sampleCount),
+                sampleCount,
+                "The sample count must be a power of two from 1 through 64."
+            );
         }
     }
 }

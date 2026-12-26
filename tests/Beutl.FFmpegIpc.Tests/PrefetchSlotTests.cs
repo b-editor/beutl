@@ -33,8 +33,10 @@ public class PrefetchSlotTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(() => slot.Arm(8, bufferIndex: 0, Task.FromResult(99)),
-                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(
+                () => slot.Arm(8, bufferIndex: 0, Task.FromResult(99)),
+                Throws.TypeOf<InvalidOperationException>()
+            );
             Assert.That(slot.HasPrefetch, Is.True, "the rejected re-arm must leave the original prefetch intact");
         });
     }
@@ -100,7 +102,11 @@ public class PrefetchSlotTests
 
         tcs.SetException(new InvalidOperationException("boom"));
         // Observe the fault so it does not surface as an UnobservedTaskException at GC.
-        try { await tcs.Task; } catch (InvalidOperationException) { }
+        try
+        {
+            await tcs.Task;
+        }
+        catch (InvalidOperationException) { }
 
         Assert.That(slot.IsFaulted, Is.True, "a faulted prefetch reports IsFaulted");
     }

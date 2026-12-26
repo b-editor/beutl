@@ -22,7 +22,11 @@ public abstract partial class TextureSource : EngineObject
         /// Sources whose pixels carry an encoding override this to skip the color conversion for
         /// <see cref="TextureContentKind.Data"/>; the default returns the color texture.
         /// </summary>
-        public virtual ITexture2D? GetTexture(IGraphicsContext graphicsContext, float surfaceDensity, TextureContentKind contentKind)
+        public virtual ITexture2D? GetTexture(
+            IGraphicsContext graphicsContext,
+            float surfaceDensity,
+            TextureContentKind contentKind
+        )
         {
             return GetTexture(graphicsContext, surfaceDensity);
         }

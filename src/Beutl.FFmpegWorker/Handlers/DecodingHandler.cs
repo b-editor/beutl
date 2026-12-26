@@ -1,5 +1,4 @@
-﻿
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.SharedMemory;
@@ -63,9 +62,14 @@ internal sealed partial class DecodingHandler : IDisposable
             try
             {
                 state.RingBuffer = new VideoRingBuffer(
-                    slotCount, slotSize, videoBuffer,
-                    reader, id, state.ReaderLock,
-                    () => Interlocked.Increment(ref _shmGeneration));
+                    slotCount,
+                    slotSize,
+                    videoBuffer,
+                    reader,
+                    id,
+                    state.ReaderLock,
+                    () => Interlocked.Increment(ref _shmGeneration)
+                );
             }
             catch
             {
@@ -77,7 +81,8 @@ internal sealed partial class DecodingHandler : IDisposable
 
         if (reader.HasAudio)
         {
-            long audioBufferSize = (long)reader.AudioInfo.SampleRate * reader.AudioInfo.ChannelLayout.ChannelCount * sizeof(float) + 64;
+            long audioBufferSize =
+                (long)reader.AudioInfo.SampleRate * reader.AudioInfo.ChannelLayout.ChannelCount * sizeof(float) + 64;
             string audioShmName = $"beutl-ffmpeg-audio-{Environment.ProcessId}-{id}";
             state.AudioBuffer = SharedMemoryBuffer.Create(audioShmName, audioBufferSize);
         }
@@ -86,7 +91,13 @@ internal sealed partial class DecodingHandler : IDisposable
     }
 
     private static OpenFileResponse CreateOpenResponse(
-        int id, FFmpegReader reader, ReaderState state, string? videoShmName, int slotCount, long slotSize)
+        int id,
+        FFmpegReader reader,
+        ReaderState state,
+        string? videoShmName,
+        int slotCount,
+        long slotSize
+    )
     {
         var response = new OpenFileResponse
         {
@@ -161,32 +172,46 @@ internal sealed partial class DecodingHandler : IDisposable
         ReadVideoInUseForTest?.Invoke(request.ReaderId);
 
         if (state.RingBuffer != null)
-            return HandleReadVideoRingBuffer(msg.Id, request.Frame,
-                request.AllowKeyframe && state.Reader.IsThumbnailReader, state.RingBuffer);
+            return HandleReadVideoRingBuffer(
+                msg.Id,
+                request.Frame,
+                request.AllowKeyframe && state.Reader.IsThumbnailReader,
+                state.RingBuffer
+            );
 
         // HandleOpen gives every reader with a video stream a ring buffer, so only an audio-only reader gets here.
         return IpcMessage.CreateError(
             msg.Id,
-            $"ReadVideo: reader {request.ReaderId} is audio-only and cannot satisfy a ReadVideo request.");
+            $"ReadVideo: reader {request.ReaderId} is audio-only and cannot satisfy a ReadVideo request."
+        );
     }
 
-    private static IpcMessage HandleReadVideoRingBuffer(int msgId, int frame, bool allowKeyframe, VideoRingBuffer ringBuffer)
+    private static IpcMessage HandleReadVideoRingBuffer(
+        int msgId,
+        int frame,
+        bool allowKeyframe,
+        VideoRingBuffer ringBuffer
+    )
     {
         var result = ringBuffer.ReadFrame(frame, allowKeyframe);
 
-        return IpcMessage.Create(msgId, MessageType.ReadVideoResult, new ReadVideoResponse
-        {
-            Success = result.Success,
-            Width = result.Width,
-            Height = result.Height,
-            BytesPerPixel = result.BytesPerPixel,
-            SharedMemoryName = result.NewSharedMemoryName,
-            RingBufferSlotSize = result.NewSharedMemoryName != null ? result.NewSlotSize : null,
-            RingBufferSlotCount = result.NewSharedMemoryName != null ? result.NewSlotCount : null,
-            SlotDataOffset = result.SlotDataOffset,
-            TransferFn = result.TransferFn,
-            ToXyzD50 = result.ToXyzD50,
-        });
+        return IpcMessage.Create(
+            msgId,
+            MessageType.ReadVideoResult,
+            new ReadVideoResponse
+            {
+                Success = result.Success,
+                Width = result.Width,
+                Height = result.Height,
+                BytesPerPixel = result.BytesPerPixel,
+                SharedMemoryName = result.NewSharedMemoryName,
+                RingBufferSlotSize = result.NewSharedMemoryName != null ? result.NewSlotSize : null,
+                RingBufferSlotCount = result.NewSharedMemoryName != null ? result.NewSlotCount : null,
+                SlotDataOffset = result.SlotDataOffset,
+                TransferFn = result.TransferFn,
+                ToXyzD50 = result.ToXyzD50,
+            }
+        );
     }
 
     public unsafe IpcMessage HandleReadAudio(IpcMessage msg)
@@ -206,8 +231,11 @@ internal sealed partial class DecodingHandler : IDisposable
             // The host splits requests into one-second chunks, which fit the buffer created at open.
             if (state.AudioBuffer == null || state.AudioBuffer.Capacity < estimatedSize)
             {
-                return IpcMessage.Create(msg.Id, MessageType.ReadAudioResult,
-                    new ReadAudioResponse { Success = false });
+                return IpcMessage.Create(
+                    msg.Id,
+                    MessageType.ReadAudioResult,
+                    new ReadAudioResponse { Success = false }
+                );
             }
 
             byte* ptr = state.AudioBuffer.AcquirePointer();
@@ -217,18 +245,25 @@ internal sealed partial class DecodingHandler : IDisposable
 
                 if (!state.Reader.ReadAudio(request.Start, request.Length, destination, out var audioInfo))
                 {
-                    return IpcMessage.Create(msg.Id, MessageType.ReadAudioResult,
-                        new ReadAudioResponse { Success = false });
+                    return IpcMessage.Create(
+                        msg.Id,
+                        MessageType.ReadAudioResult,
+                        new ReadAudioResponse { Success = false }
+                    );
                 }
 
-                return IpcMessage.Create(msg.Id, MessageType.ReadAudioResult, new ReadAudioResponse
-                {
-                    Success = true,
-                    SampleRate = audioInfo.SampleRate,
-                    NumChannels = audioInfo.NumChannels,
-                    NumSamples = audioInfo.NumSamples,
-                    DataLength = audioInfo.DataLength,
-                });
+                return IpcMessage.Create(
+                    msg.Id,
+                    MessageType.ReadAudioResult,
+                    new ReadAudioResponse
+                    {
+                        Success = true,
+                        SampleRate = audioInfo.SampleRate,
+                        NumChannels = audioInfo.NumChannels,
+                        NumSamples = audioInfo.NumSamples,
+                        DataLength = audioInfo.DataLength,
+                    }
+                );
             }
             finally
             {

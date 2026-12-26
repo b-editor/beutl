@@ -19,14 +19,17 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             SType = StructureType.DeviceQueueCreateInfo,
             QueueFamilyIndex = _queueFamilyIndex,
             QueueCount = 1,
-            PQueuePriorities = &queuePriority
+            PQueuePriorities = &queuePriority,
         };
 
         var extensions = new List<string> { "VK_KHR_swapchain" };
         if (OperatingSystem.IsMacOS())
         {
-            if (VulkanPhysicalDeviceQueries.GetDeviceExtensionNames(_vk, _physicalDevice)
-                .Contains("VK_KHR_portability_subset"))
+            if (
+                VulkanPhysicalDeviceQueries
+                    .GetDeviceExtensionNames(_vk, _physicalDevice)
+                    .Contains("VK_KHR_portability_subset")
+            )
             {
                 extensions.Add("VK_KHR_portability_subset");
             }
@@ -44,7 +47,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
                     PQueueCreateInfos = &queueCreateInfo,
                     EnabledExtensionCount = extensionNames.Count,
                     PpEnabledExtensionNames = ppExtensions,
-                    PEnabledFeatures = &features
+                    PEnabledFeatures = &features,
                 };
 
                 Device device;
@@ -62,7 +65,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         {
             SType = StructureType.CommandPoolCreateInfo,
             QueueFamilyIndex = _queueFamilyIndex,
-            Flags = CommandPoolCreateFlags.ResetCommandBufferBit | CommandPoolCreateFlags.TransientBit
+            Flags = CommandPoolCreateFlags.ResetCommandBufferBit | CommandPoolCreateFlags.TransientBit,
         };
 
         CommandPool pool;
@@ -78,7 +81,11 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
     private void CreateSyncObjects()
     {
         var semaphoreInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
-        var fenceInfo = new FenceCreateInfo { SType = StructureType.FenceCreateInfo, Flags = FenceCreateFlags.SignaledBit };
+        var fenceInfo = new FenceCreateInfo
+        {
+            SType = StructureType.FenceCreateInfo,
+            Flags = FenceCreateFlags.SignaledBit,
+        };
 
         for (int i = 0; i < MaxFramesInFlight; i++)
         {
@@ -125,8 +132,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         _presentHistory.ReplaceSemaphores(semaphores);
     }
 
-    private SwapchainPresentHistory CreatePresentHistory()
-        => new(IsFenceSignaled, ResetFence, DestroyFence, DestroySemaphore);
+    private SwapchainPresentHistory CreatePresentHistory() =>
+        new(IsFenceSignaled, ResetFence, DestroyFence, DestroySemaphore);
 
     // An unsignaled fence for the next acquire: a free one, else a new one.
     private Fence TakeAcquireFence()
@@ -155,20 +162,27 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         fixed (Fence* pFences = fences)
         {
             result = _vk.WaitForFences(
-                _device, (uint)fences.Length, pFences, Vk.True, AcquireFenceTeardownTimeoutNanoseconds);
+                _device,
+                (uint)fences.Length,
+                pFences,
+                Vk.True,
+                AcquireFenceTeardownTimeoutNanoseconds
+            );
         }
 
         if (result != Result.Success)
         {
             _logger.LogWarning(
                 "The presentation engine did not hand over {Count} acquired swapchain images in time ({Result})",
-                pending.Length, result);
+                pending.Length,
+                result
+            );
         }
     }
 
     // Only a fence that reports signaled counts as signaled; a lost device leaves what it proves unproven.
-    private bool IsFenceSignaled(ulong fence)
-        => _vk.GetFenceStatus(_device, new Fence { Handle = fence }) == Result.Success;
+    private bool IsFenceSignaled(ulong fence) =>
+        _vk.GetFenceStatus(_device, new Fence { Handle = fence }) == Result.Success;
 
     private void ResetFence(ulong handle)
     {
@@ -178,8 +192,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
     private void DestroyFence(ulong fence) => _vk.DestroyFence(_device, new Fence { Handle = fence }, null);
 
-    private void DestroySemaphore(ulong semaphore)
-        => _vk.DestroySemaphore(_device, new VkSemaphore { Handle = semaphore }, null);
+    private void DestroySemaphore(ulong semaphore) =>
+        _vk.DestroySemaphore(_device, new VkSemaphore { Handle = semaphore }, null);
 
     private void CreateSourceImage(int width, int height, Format format)
     {
@@ -189,13 +203,23 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         _descriptorSet = _pipeline!.AllocateDescriptorSet();
         _pipeline.UpdateDescriptorSet(_descriptorSet, VulkanPresentPipeline.SourceBinding, _sourceImageView);
         // The shader samples the overlay only once there is one, but its binding has to hold an image all along.
-        _pipeline.UpdateDescriptorSet(_descriptorSet, VulkanPresentPipeline.OverlayBinding,
-            _overlayImageView.Handle != 0 ? _overlayImageView : _sourceImageView);
+        _pipeline.UpdateDescriptorSet(
+            _descriptorSet,
+            VulkanPresentPipeline.OverlayBinding,
+            _overlayImageView.Handle != 0 ? _overlayImageView : _sourceImageView
+        );
     }
 
     private void CreateOverlayImage(int width, int height)
     {
-        CreateSampledImage(width, height, Format.B8G8R8A8Unorm, out _overlayImage, out _overlayMemory, out _overlayImageView);
+        CreateSampledImage(
+            width,
+            height,
+            Format.B8G8R8A8Unorm,
+            out _overlayImage,
+            out _overlayMemory,
+            out _overlayImageView
+        );
         _overlayImageLayout = ImageLayout.Undefined;
         _overlayWidth = width;
         _overlayHeight = height;
@@ -220,8 +244,14 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
     }
 
     // A device-local image the present shader samples, filled from a staging buffer.
-    private void CreateSampledImage(int width, int height, Format format,
-        out Image image, out DeviceMemory memory, out ImageView view)
+    private void CreateSampledImage(
+        int width,
+        int height,
+        Format format,
+        out Image image,
+        out DeviceMemory memory,
+        out ImageView view
+    )
     {
         var imageInfo = new ImageCreateInfo
         {
@@ -235,7 +265,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             Tiling = ImageTiling.Optimal,
             Usage = ImageUsageFlags.SampledBit | ImageUsageFlags.TransferDstBit,
             SharingMode = SharingMode.Exclusive,
-            InitialLayout = ImageLayout.Undefined
+            InitialLayout = ImageLayout.Undefined,
         };
 
         Image newImage;
@@ -251,7 +281,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         {
             SType = StructureType.MemoryAllocateInfo,
             AllocationSize = memReqs.Size,
-            MemoryTypeIndex = FindMemoryType(memReqs.MemoryTypeBits, MemoryPropertyFlags.DeviceLocalBit)
+            MemoryTypeIndex = FindMemoryType(memReqs.MemoryTypeBits, MemoryPropertyFlags.DeviceLocalBit),
         };
 
         DeviceMemory newMemory;
@@ -271,8 +301,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
                 BaseMipLevel = 0,
                 LevelCount = 1,
                 BaseArrayLayer = 0,
-                LayerCount = 1
-            }
+                LayerCount = 1,
+            },
         };
 
         ImageView newView;
@@ -331,7 +361,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             SType = StructureType.BufferCreateInfo,
             Size = size,
             Usage = BufferUsageFlags.TransferSrcBit,
-            SharingMode = SharingMode.Exclusive
+            SharingMode = SharingMode.Exclusive,
         };
 
         Silk.NET.Vulkan.Buffer newBuffer;
@@ -347,8 +377,10 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         {
             SType = StructureType.MemoryAllocateInfo,
             AllocationSize = memReqs.Size,
-            MemoryTypeIndex = FindMemoryType(memReqs.MemoryTypeBits,
-                MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit)
+            MemoryTypeIndex = FindMemoryType(
+                memReqs.MemoryTypeBits,
+                MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit
+            ),
         };
 
         DeviceMemory newMemory;
@@ -384,8 +416,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         staging.Size = 0;
     }
 
-    private uint FindMemoryType(uint typeFilter, MemoryPropertyFlags properties)
-        => VulkanPhysicalDeviceQueries.FindMemoryType(_vk, _physicalDevice, typeFilter, properties);
+    private uint FindMemoryType(uint typeFilter, MemoryPropertyFlags properties) =>
+        VulkanPhysicalDeviceQueries.FindMemoryType(_vk, _physicalDevice, typeFilter, properties);
 
     private CommandBuffer AllocateCommandBuffer()
     {
@@ -394,7 +426,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             SType = StructureType.CommandBufferAllocateInfo,
             CommandPool = _commandPool,
             Level = CommandBufferLevel.Primary,
-            CommandBufferCount = 1
+            CommandBufferCount = 1,
         };
 
         CommandBuffer cmdBuf;
@@ -407,7 +439,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         var beginInfo = new CommandBufferBeginInfo
         {
             SType = StructureType.CommandBufferBeginInfo,
-            Flags = CommandBufferUsageFlags.OneTimeSubmitBit
+            Flags = CommandBufferUsageFlags.OneTimeSubmitBit,
         };
 
         Check(_vk.BeginCommandBuffer(cmdBuf, &beginInfo), "vkBeginCommandBuffer");
@@ -415,8 +447,10 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
     private void TransitionImageLayout(CommandBuffer cmdBuf, Image image, ImageLayout oldLayout, ImageLayout newLayout)
     {
-        PipelineStageFlags srcStage, dstStage;
-        AccessFlags srcAccess, dstAccess;
+        PipelineStageFlags srcStage,
+            dstStage;
+        AccessFlags srcAccess,
+            dstAccess;
 
         if (oldLayout == ImageLayout.Undefined && newLayout == ImageLayout.TransferDstOptimal)
         {
@@ -461,10 +495,10 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
                 BaseMipLevel = 0,
                 LevelCount = 1,
                 BaseArrayLayer = 0,
-                LayerCount = 1
+                LayerCount = 1,
             },
             SrcAccessMask = srcAccess,
-            DstAccessMask = dstAccess
+            DstAccessMask = dstAccess,
         };
 
         _vk.CmdPipelineBarrier(cmdBuf, srcStage, dstStage, 0, 0, null, 0, null, 1, &barrier);
@@ -480,7 +514,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             BitmapColorType.Bgra8888 => Format.B8G8R8A8Unorm,
             BitmapColorType.Rgba16161616 => Format.R16G16B16A16Unorm,
             BitmapColorType.Srgba8888 => Format.R8G8B8A8Srgb,
-            _ => Format.R8G8B8A8Unorm
+            _ => Format.R8G8B8A8Unorm,
         };
     }
 }

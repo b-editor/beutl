@@ -14,8 +14,13 @@ internal static class SpeedAdjustedTime
     /// With no animation the span is unchanged. With an empty animation it is scaled by
     /// <paramref name="currentSpeed"/> percent. Otherwise it is integrated over the animated rate.
     /// </summary>
-    public static MediaTime Map(IProperty<float> speed, float currentSpeed, SpeedIntegrator integrator,
-        MediaTime from, MediaTime to)
+    public static MediaTime Map(
+        IProperty<float> speed,
+        float currentSpeed,
+        SpeedIntegrator integrator,
+        MediaTime from,
+        MediaTime to
+    )
     {
         var anm = speed.GetKeyFrameAnimation();
         if (anm is not KeyFrameAnimation<float> keyFrameAnimation)

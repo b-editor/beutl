@@ -15,7 +15,8 @@ internal abstract class SettingsSyncKeyRules
     public abstract bool IsSynced(string key, out SettingSyncScope scope);
 
     // The same for a pending edit, which by default is that of its key.
-    public virtual bool IsSynced(SettingsSyncOutboxEntry entry, out SettingSyncScope scope) => IsSynced(entry.Key, out scope);
+    public virtual bool IsSynced(SettingsSyncOutboxEntry entry, out SettingSyncScope scope) =>
+        IsSynced(entry.Key, out scope);
 
     // Whether an edit made here may write another environment's own value of the key (#5192).
     public virtual bool CanWriteForOtherEnvironments(string key) => false;
@@ -36,9 +37,11 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
 
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncScopedDocument>();
     private readonly object _gate = new();
+
     // Each section as this process last saw it, which an edit is told from: another process's stale values are never
     // taken for edits.
     private readonly Dictionary<string, JsonObject> _lastSeen = new(StringComparer.Ordinal);
+
     // Values an apply could not set here, such as one a newer build wrote, so that the next cycle does not try again.
     private readonly Dictionary<string, JsonNode?> _rejected = new(StringComparer.Ordinal);
     private int _applyingThread;
@@ -65,8 +68,11 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     }
 
     public override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    )
     {
         JsonObject content = CopyOrCreate(cloud);
         JsonObject values = GetOrAddObject(content, ValuesProperty);
@@ -109,15 +115,22 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     }
 
     public override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    )
     {
         var effective = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
         if (content[ValuesProperty] is JsonObject values)
         {
             foreach ((string key, JsonNode? node) in values)
             {
-                if (!keep.Contains(key) && node is JsonObject slots && Rules.IsSynced(key, out _)
-                    && TryGetEffectiveValue(slots, context.EnvironmentId, out JsonNode? value))
+                if (
+                    !keep.Contains(key)
+                    && node is JsonObject slots
+                    && Rules.IsSynced(key, out _)
+                    && TryGetEffectiveValue(slots, context.EnvironmentId, out JsonNode? value)
+                )
                 {
                     effective[key] = value;
                 }
@@ -128,7 +141,10 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     }
 
     public override IEnumerable<SettingsSyncWrite> ToWrites(
-        SettingsSyncLocalChange change, SettingsSyncEditScope scope, IReadOnlySet<string> splitKeys)
+        SettingsSyncLocalChange change,
+        SettingsSyncEditScope scope,
+        IReadOnlySet<string> splitKeys
+    )
     {
         if (!Rules.IsSynced(change.Key, out SettingSyncScope keyScope))
             yield break;
@@ -147,10 +163,17 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
                 yield return new SettingsSyncWrite(change.Key, SettingsSyncSlot.Environment, null, Removed: true);
                 break;
             case SettingsSyncEditScope.ThisEnvironment:
-                yield return new SettingsSyncWrite(change.Key, SettingsSyncSlot.Environment, change.Value, change.Removed);
+                yield return new SettingsSyncWrite(
+                    change.Key,
+                    SettingsSyncSlot.Environment,
+                    change.Value,
+                    change.Removed
+                );
                 break;
             default:
-                SettingsSyncSlot slot = splitKeys.Contains(change.Key) ? SettingsSyncSlot.Environment : SettingsSyncSlot.Default;
+                SettingsSyncSlot slot = splitKeys.Contains(change.Key)
+                    ? SettingsSyncSlot.Environment
+                    : SettingsSyncSlot.Default;
                 yield return new SettingsSyncWrite(change.Key, slot, change.Value, change.Removed);
                 break;
         }
@@ -167,13 +190,18 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     // A Shared setting takes the file's value. A PerEnvironment one does only when the file was exported from this
     // environment: it belongs to the PC, as a GPU does. A key this build does not sync is skipped, whether a newer
     // build wrote it, its extension is not loaded here, or it never syncs.
-    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(
+        JsonObject part,
+        SettingsSyncFileImportContext context
+    )
     {
         var values = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
         foreach ((string key, JsonNode? value) in part[ValuesProperty] as JsonObject ?? [])
         {
-            if (Rules.IsSynced(key, out SettingSyncScope scope)
-                && (scope != SettingSyncScope.PerEnvironment || context.IsSameEnvironment))
+            if (
+                Rules.IsSynced(key, out SettingSyncScope scope)
+                && (scope != SettingSyncScope.PerEnvironment || context.IsSameEnvironment)
+            )
             {
                 values[key] = value;
             }
@@ -216,8 +244,12 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     // environment (#5192), that environment's own value. Such an entry is left out when the rules do not let this
     // environment write the key for another, and when the environments are given and no longer list that environment.
     internal static void Overlay(
-        SettingsSyncKeyRules rules, JsonObject values, IEnumerable<SettingsSyncOutboxEntry> entries, string environmentId,
-        IReadOnlySet<string>? environments = null)
+        SettingsSyncKeyRules rules,
+        JsonObject values,
+        IEnumerable<SettingsSyncOutboxEntry> entries,
+        string environmentId,
+        IReadOnlySet<string>? environments = null
+    )
     {
         foreach (SettingsSyncOutboxEntry entry in entries.OrderBy(entry => entry.Sequence))
         {
@@ -227,8 +259,11 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
             string target = environmentId;
             if (entry.EnvironmentId is { } other && other != environmentId)
             {
-                if (entry.Slot != SettingsSyncSlot.Environment || !rules.CanWriteForOtherEnvironments(entry.Key)
-                    || environments?.Contains(other) == false)
+                if (
+                    entry.Slot != SettingsSyncSlot.Environment
+                    || !rules.CanWriteForOtherEnvironments(entry.Key)
+                    || environments?.Contains(other) == false
+                )
                 {
                     continue;
                 }
@@ -286,18 +321,30 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     }
 
     // The Shared keys an environment has its own value for.
-    internal static IEnumerable<string> SplitKeysOf(SettingsSyncKeyRules rules, JsonObject content, string environmentId)
-        => content[ValuesProperty] is JsonObject values
-            ? values.Where(pair => pair.Value is JsonObject slots && HasOwnValue(slots, environmentId)
-                                   && rules.IsSynced(pair.Key, out SettingSyncScope scope)
-                                   && scope == SettingSyncScope.Shared)
+    internal static IEnumerable<string> SplitKeysOf(
+        SettingsSyncKeyRules rules,
+        JsonObject content,
+        string environmentId
+    ) =>
+        content[ValuesProperty] is JsonObject values
+            ? values
+                .Where(pair =>
+                    pair.Value is JsonObject slots
+                    && HasOwnValue(slots, environmentId)
+                    && rules.IsSynced(pair.Key, out SettingSyncScope scope)
+                    && scope == SettingSyncScope.Shared
+                )
                 .Select(pair => pair.Key)
             : [];
 
     // The keys in the content with the outbox entries over them. A key that is not synced has no result.
     internal static Dictionary<string, SettingsSyncKeyValues> ReadKeys(
-        SettingsSyncKeyRules rules, JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending,
-        IEnumerable<string> keys, string environmentId)
+        SettingsSyncKeyRules rules,
+        JsonObject? content,
+        IEnumerable<SettingsSyncOutboxEntry> pending,
+        IEnumerable<string> keys,
+        string environmentId
+    )
     {
         var scopes = new Dictionary<string, SettingSyncScope>(StringComparer.Ordinal);
         foreach (string key in keys)
@@ -331,8 +378,13 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
 
             bool hasDefault = slots?.TryGetPropertyValue(DefaultProperty, out _) == true;
             result[key] = new SettingsSyncKeyValues(
-                key, scope, environmentId, hasDefault, hasDefault ? slots![DefaultProperty]?.DeepClone() : null,
-                environments);
+                key,
+                scope,
+                environmentId,
+                hasDefault,
+                hasDefault ? slots![DefaultProperty]?.DeepClone() : null,
+                environments
+            );
         }
 
         return result;
@@ -341,16 +393,23 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     // The value an environment uses of every synced setting it has one for, from the content with the outbox entries
     // over it: its own value, otherwise the default. A setting it has neither of is left out.
     internal static Dictionary<string, JsonNode?> ReadEnvironment(
-        SettingsSyncKeyRules rules, JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending,
-        string thisEnvironmentId, string environmentId)
+        SettingsSyncKeyRules rules,
+        JsonObject? content,
+        IEnumerable<SettingsSyncOutboxEntry> pending,
+        string thisEnvironmentId,
+        string environmentId
+    )
     {
         JsonObject values = content?[ValuesProperty] is JsonObject known ? (JsonObject)known.DeepClone() : [];
         Overlay(rules, values, pending, thisEnvironmentId);
         var effective = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
         foreach ((string key, JsonNode? node) in values)
         {
-            if (node is JsonObject slots && rules.IsSynced(key, out _)
-                && TryGetEffectiveValue(slots, environmentId, out JsonNode? value))
+            if (
+                node is JsonObject slots
+                && rules.IsSynced(key, out _)
+                && TryGetEffectiveValue(slots, environmentId, out JsonNode? value)
+            )
             {
                 effective[key] = value?.DeepClone();
             }
@@ -383,9 +442,17 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
 
                 lock (_gate)
                 {
-                    if (current.TryGetPropertyValue(member, out JsonNode? now) && SettingsSyncJson.DeepEquals(now, value))
+                    if (
+                        current.TryGetPropertyValue(member, out JsonNode? now)
+                        && SettingsSyncJson.DeepEquals(now, value)
+                    )
                         _rejected.Remove(key);
-                    else if (!(_rejected.TryGetValue(key, out JsonNode? rejected) && SettingsSyncJson.DeepEquals(rejected, value)))
+                    else if (
+                        !(
+                            _rejected.TryGetValue(key, out JsonNode? rejected)
+                            && SettingsSyncJson.DeepEquals(rejected, value)
+                        )
+                    )
                         changes.Add((member, key, value));
                 }
             }
@@ -461,9 +528,7 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     }
 
     // An apply set values of the section here. Called on the UI thread.
-    protected virtual void OnApplied(Section section)
-    {
-    }
+    protected virtual void OnApplied(Section section) { }
 
     // A section says that it changed: finds the keys an edit changed by comparing it with how this process last saw it.
     // Nothing escapes: the section raises this from inside a setter, or before it is saved.
@@ -493,8 +558,13 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
             foreach ((string member, JsonNode? value) in current)
             {
                 string key = $"{name}.{member}";
-                if (!Rules.IsSynced(key, out _)
-                    || (previous.TryGetPropertyValue(member, out JsonNode? old) && SettingsSyncJson.DeepEquals(old, value)))
+                if (
+                    !Rules.IsSynced(key, out _)
+                    || (
+                        previous.TryGetPropertyValue(member, out JsonNode? old)
+                        && SettingsSyncJson.DeepEquals(old, value)
+                    )
+                )
                 {
                     continue;
                 }
@@ -516,8 +586,12 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
     // never does, so "A.B.C" is no member of a section "A".
     private static bool TryGetMember(string section, string key, [NotNullWhen(true)] out string? member)
     {
-        if (key.Length > section.Length + 1 && key[section.Length] == '.'
-            && key.StartsWith(section, StringComparison.Ordinal) && key.IndexOf('.', section.Length + 1) < 0)
+        if (
+            key.Length > section.Length + 1
+            && key[section.Length] == '.'
+            && key.StartsWith(section, StringComparison.Ordinal)
+            && key.IndexOf('.', section.Length + 1) < 0
+        )
         {
             member = key[(section.Length + 1)..];
             return true;
@@ -542,8 +616,8 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISett
         return slots is not null;
     }
 
-    private static bool HasOwnValue(JsonObject slots, string environmentId)
-        => slots[EnvironmentsProperty] is JsonObject own && own.ContainsKey(environmentId);
+    private static bool HasOwnValue(JsonObject slots, string environmentId) =>
+        slots[EnvironmentsProperty] is JsonObject own && own.ContainsKey(environmentId);
 
     private static bool RemoveOwnValue(JsonObject slots, string environmentId)
     {

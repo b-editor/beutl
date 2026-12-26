@@ -32,7 +32,13 @@ public sealed class ImplicitMotionTests
             ImplicitMotion.SetDuration(Moving, s_slow);
             ImplicitMotion.SetAnimatesOffset(Moving, true);
             Panel = new StackPanel { Children = { Spacer, Moving, Box(Brushes.Blue, 40) } };
-            Window = new Window { Content = Panel, Width = 100, Height = 200, Background = Brushes.White };
+            Window = new Window
+            {
+                Content = Panel,
+                Width = 100,
+                Height = 200,
+                Background = Brushes.White,
+            };
             Window.Show();
         }
 
@@ -67,23 +73,27 @@ public sealed class ImplicitMotionTests
 
         public Task UntilMoving(Visual visual)
         {
-            return HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return ImplicitMotion.IsActive(visual);
-            }, message: "The box did not start moving with its layout.");
+            return HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return ImplicitMotion.IsActive(visual);
+                },
+                message: "The box did not start moving with its layout."
+            );
         }
 
         public void Dispose() => Window.Close();
 
-        public static Border Box(IBrush brush, double left) => new()
-        {
-            Width = 20,
-            Height = 20,
-            Margin = new Thickness(left, 0, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Background = brush,
-        };
+        public static Border Box(IBrush brush, double left) =>
+            new()
+            {
+                Width = 20,
+                Height = 20,
+                Margin = new Thickness(left, 0, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Background = brush,
+            };
 
         private static bool IsRed((int R, int G, int B) c) => c.R > 200 && c.G < 60 && c.B < 60;
 
@@ -118,11 +128,26 @@ public sealed class ImplicitMotionTests
             {
                 Height = 100,
                 VerticalAlignment = VerticalAlignment.Top,
-                Content = new StackPanel { Children = { new Border { Height = 60 }, Scene.Box(Brushes.Red, 0), Gap, Below } },
+                Content = new StackPanel
+                {
+                    Children =
+                    {
+                        new Border { Height = 60 },
+                        Scene.Box(Brushes.Red, 0),
+                        Gap,
+                        Below,
+                    },
+                },
             };
             ImplicitMotion.SetDuration(Viewer, s_slow);
             ImplicitMotion.SetAnimatesClamps(Viewer, true);
-            Window = new Window { Content = Viewer, Width = 100, Height = 200, Background = Brushes.White };
+            Window = new Window
+            {
+                Content = Viewer,
+                Width = 100,
+                Height = 200,
+                Background = Brushes.White,
+            };
             Window.Show();
         }
 
@@ -138,11 +163,14 @@ public sealed class ImplicitMotionTests
         {
             HeadlessTestHelpers.Render();
             Viewer.Offset = new Vector(0, 60);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return ImplicitMotion.GetAnimatesOffset(Below) == ImplicitMotion.IsActive(Below);
-            }, message: "The blue box did not start moving with its layout.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return ImplicitMotion.GetAnimatesOffset(Below) == ImplicitMotion.IsActive(Below);
+                },
+                message: "The blue box did not start moving with its layout."
+            );
             Assert.That(Scene.Draw(Window), Is.EqualTo((0, 80)));
         }
 
@@ -290,7 +318,11 @@ public sealed class ImplicitMotionTests
 
         scroller.Wide.Width = 300;
         scroller.Spacer.Height = 60;
-        Assert.That(Scene.DrawRed(scroller.Window), Is.InRange(20, 39), "The row that its list widened jumped to its new place.");
+        Assert.That(
+            Scene.DrawRed(scroller.Window),
+            Is.InRange(20, 39),
+            "The row that its list widened jumped to its new place."
+        );
         Assert.That(scroller.Row.Bounds.Width, Is.EqualTo(300));
     }
 
@@ -341,17 +373,26 @@ public sealed class ImplicitMotionTests
 
         public Border Row { get; } = new() { Height = 20, Background = Brushes.Red };
 
-        public Border Wide { get; } = new() { Height = 20, Width = 50, HorizontalAlignment = HorizontalAlignment.Left };
+        public Border Wide { get; } =
+            new()
+            {
+                Height = 20,
+                Width = 50,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
 
         public Window Window { get; }
 
         public Task UntilMoving()
         {
-            return HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return ImplicitMotion.IsActive(Row);
-            }, message: "The row did not start moving with its layout.");
+            return HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return ImplicitMotion.IsActive(Row);
+                },
+                message: "The row did not start moving with its layout."
+            );
         }
 
         public void Dispose() => Window.Close();
@@ -437,7 +478,9 @@ public sealed class ImplicitMotionTests
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
-    public async Task A_box_moving_up_in_a_parent_that_shrank_is_drawn_only_where_the_scroll_viewer_unclips(bool unclips)
+    public async Task A_box_moving_up_in_a_parent_that_shrank_is_drawn_only_where_the_scroll_viewer_unclips(
+        bool unclips
+    )
     {
         var spacer = new Border { Height = 60 };
         Border moving = Scene.Box(Brushes.Red, 0);
@@ -446,15 +489,24 @@ public sealed class ImplicitMotionTests
         var parent = new ContentControl { Content = new StackPanel { Children = { spacer, moving } } };
         var scrollViewer = new ScrollViewer { Content = new StackPanel { Children = { parent } } };
         ImplicitMotion.SetUnclipsMoves(scrollViewer, unclips);
-        var window = new Window { Content = scrollViewer, Width = 100, Height = 200, Background = Brushes.White };
+        var window = new Window
+        {
+            Content = scrollViewer,
+            Width = 100,
+            Height = 200,
+            Background = Brushes.White,
+        };
         try
         {
             window.Show();
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return ImplicitMotion.IsActive(moving);
-            }, message: "The box did not start moving with its layout.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return ImplicitMotion.IsActive(moving);
+                },
+                message: "The box did not start moving with its layout."
+            );
             Assert.That(Scene.DrawRed(window), Is.EqualTo(60));
 
             // The parent is now 40 high; the box is still drawn near 60, below it.
@@ -501,15 +553,24 @@ public sealed class ImplicitMotionTests
             ImplicitMotion.SetDuration(e.Container, s_slow);
             ImplicitMotion.SetAnimatesOffset(e.Container, true);
         };
-        var window = new Window { Content = list, Width = 100, Height = 200, Background = Brushes.White };
+        var window = new Window
+        {
+            Content = list,
+            Width = 100,
+            Height = 200,
+            Background = Brushes.White,
+        };
         try
         {
             window.Show();
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return list.ContainerFromIndex(1) is { } container && ImplicitMotion.IsActive(container);
-            }, message: "The row did not start moving with its layout.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return list.ContainerFromIndex(1) is { } container && ImplicitMotion.IsActive(container);
+                },
+                message: "The row did not start moving with its layout."
+            );
             Assert.That(Scene.DrawRed(window), Is.EqualTo(20));
 
             // An expander opens on the release, like the toggle a handle can be: the rows below move in the next frame.
@@ -551,7 +612,8 @@ public sealed class ImplicitMotionTests
         Assert.That(scene.Draw().Red, Is.InRange(20, 39), "The box was not on its way.");
 
         using IDisposable suspension = suspend ? ImplicitMotion.Suspend(scene.Moving) : Disposable.Empty;
-        if (!suspend) ImplicitMotion.SetAnimatesOffset(scene.Moving, false);
+        if (!suspend)
+            ImplicitMotion.SetAnimatesOffset(scene.Moving, false);
         scene.Spacer.Height = 100;
         Assert.That(scene.Draw().Red, Is.EqualTo(100));
     }

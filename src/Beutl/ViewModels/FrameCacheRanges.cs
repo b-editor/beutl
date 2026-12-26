@@ -8,7 +8,9 @@ internal static class FrameCacheRanges
 {
     public static (int Start, int End) ToFrameRange(TimeRange range, Rational rate)
     {
-        return (Start: (int)range.Start.ToFrame(rate, MidpointRounding.ToNegativeInfinity),
-            End: (int)range.End.ToFrame(rate, MidpointRounding.ToPositiveInfinity));
+        return (
+            Start: (int)range.Start.ToFrame(rate, MidpointRounding.ToNegativeInfinity),
+            End: (int)range.End.ToFrame(rate, MidpointRounding.ToPositiveInfinity)
+        );
     }
 }

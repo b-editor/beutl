@@ -29,22 +29,16 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
         _player = editorContext.GetRequiredService<IPreviewPlayer>();
         _clock = editorContext.GetRequiredService<IEditorClock>();
 
-        _player.AudioFramePushed
-            .Subscribe(OnAudioFrameReceived)
-            .DisposeWith(_disposables);
+        _player.AudioFramePushed.Subscribe(OnAudioFrameReceived).DisposeWith(_disposables);
 
-        _clock.CurrentTime
-            .Subscribe(t => PlayheadTime.Value = t)
-            .DisposeWith(_disposables);
+        _clock.CurrentTime.Subscribe(t => PlayheadTime.Value = t).DisposeWith(_disposables);
 
         // Drives the paused compose path. IsSelected and SelectedMode are included so that
         // opening the tab or switching modes while paused also composes again.
-        _clock.CurrentTime
-            .CombineLatest(
-                _player.IsPlaying,
-                IsSelected,
-                SelectedMode,
-                (time, playing, selected, mode) => (time, playing, selected, mode))
+        _clock
+            .CurrentTime.CombineLatest(_player.IsPlaying, IsSelected, SelectedMode, (time, playing, selected, mode) =>
+                (time, playing, selected, mode)
+            )
             .Where(t => t.selected)
             .Throttle(TimeSpan.FromMilliseconds(40))
             .Subscribe(t => _ = ComposeSnapshotOnIdleAsync())
@@ -54,7 +48,8 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
         Header = SelectedMode
             .Select(m => ToolTabHeaderHelper.Compose(Strings.Audio, LocalizeMode(m)))
             .ToReadOnlyReactivePropertySlim(
-                ToolTabHeaderHelper.Compose(Strings.Audio, LocalizeMode(SelectedMode.Value)))
+                ToolTabHeaderHelper.Compose(Strings.Audio, LocalizeMode(SelectedMode.Value))
+            )
             .DisposeWith(_disposables)!;
     }
 
@@ -78,7 +73,8 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
 
     public IReadOnlyList<int> AvailableFftSizes { get; } = [256, 512, 1024, 2048, 4096, 8192];
 
-    public IReadOnlyList<SpectrumDisplayShape> AvailableSpectrumShapes { get; } = Enum.GetValues<SpectrumDisplayShape>();
+    public IReadOnlyList<SpectrumDisplayShape> AvailableSpectrumShapes { get; } =
+        Enum.GetValues<SpectrumDisplayShape>();
 
     public IReadOnlyReactiveProperty<string> Header { get; }
 
@@ -90,10 +86,18 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
     {
         switch (name)
         {
-            case nameof(FftSize): FftSize.Value = DefaultFftSize; break;
-            case nameof(MinDecibels): MinDecibels.Value = DefaultMinDecibels; break;
-            case nameof(Smoothing): Smoothing.Value = DefaultSmoothing; break;
-            case nameof(SpectrumShape): SpectrumShape.Value = DefaultSpectrumShape; break;
+            case nameof(FftSize):
+                FftSize.Value = DefaultFftSize;
+                break;
+            case nameof(MinDecibels):
+                MinDecibels.Value = DefaultMinDecibels;
+                break;
+            case nameof(Smoothing):
+                Smoothing.Value = DefaultSmoothing;
+                break;
+            case nameof(SpectrumShape):
+                SpectrumShape.Value = DefaultSpectrumShape;
+                break;
         }
     }
 
@@ -106,13 +110,14 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
             snapshot.Interleaved,
             snapshot.ChannelCount,
             snapshot.SampleRate,
-            snapshot.StartTime);
+            snapshot.StartTime
+        );
     }
 
     // Spectrogram needs 4 s and Meter 0.4 s plus margin; the other modes need only the short
     // default window.
-    private MediaTime GetComposeWindowForMode(AudioVisualizerMode mode)
-        => mode switch
+    private MediaTime GetComposeWindowForMode(AudioVisualizerMode mode) =>
+        mode switch
         {
             AudioVisualizerMode.Spectrogram => MediaTime.FromSeconds(4),
             AudioVisualizerMode.Meter => MediaTime.FromSeconds(0.5),
@@ -121,17 +126,21 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
 
     private async Task ComposeSnapshotOnIdleAsync()
     {
-        if (_player.IsPlaying.Value) return;
-        if (Interlocked.Exchange(ref _composeInFlight, 1) != 0) return;
+        if (_player.IsPlaying.Value)
+            return;
+        if (Interlocked.Exchange(ref _composeInFlight, 1) != 0)
+            return;
         try
         {
             // If the playhead moves during a long compose, compose again, up to 3 times;
             // the next throttle picks up the rest.
             for (int attempt = 0; attempt < 3; attempt++)
             {
-                if (_player.IsPlaying.Value) break;
+                if (_player.IsPlaying.Value)
+                    break;
                 // A paused embedded card would drop the result anyway.
-                if (DropFramesWhileUnselected && !IsSelected.Value) break;
+                if (DropFramesWhileUnselected && !IsSelected.Value)
+                    break;
 
                 MediaTime targetTime = _clock.CurrentTime.Value;
                 MediaTime window = GetComposeWindowForMode(SelectedMode.Value);
@@ -139,9 +148,11 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
                 // Compose a window ending AT the playhead so that ReadAroundTime
                 // finds the samples the user would be hearing if playback resumed.
                 MediaTime windowStart = targetTime - window;
-                if (windowStart < MediaTime.Zero) windowStart = MediaTime.Zero;
+                if (windowStart < MediaTime.Zero)
+                    windowStart = MediaTime.Zero;
                 MediaTime duration = targetTime - windowStart;
-                if (duration <= MediaTime.Zero) duration = window;
+                if (duration <= MediaTime.Zero)
+                    duration = window;
 
                 AudioFrameSnapshot? snapshot = await _player
                     .ComposeAudioWindowAsync(windowStart, duration)
@@ -172,15 +183,16 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
         RingBuffer.Clear();
     }
 
-    internal static string LocalizeMode(AudioVisualizerMode mode) => mode switch
-    {
-        AudioVisualizerMode.Waveform => Strings.Waveform,
-        AudioVisualizerMode.Spectrum => Strings.Spectrum,
-        AudioVisualizerMode.Meter => Strings.Meter,
-        AudioVisualizerMode.Spectrogram => Strings.Spectrogram,
-        AudioVisualizerMode.PhaseScope => Strings.PhaseScope,
-        _ => Strings.AudioVisualizer,
-    };
+    internal static string LocalizeMode(AudioVisualizerMode mode) =>
+        mode switch
+        {
+            AudioVisualizerMode.Waveform => Strings.Waveform,
+            AudioVisualizerMode.Spectrum => Strings.Spectrum,
+            AudioVisualizerMode.Meter => Strings.Meter,
+            AudioVisualizerMode.Spectrogram => Strings.Spectrogram,
+            AudioVisualizerMode.PhaseScope => Strings.PhaseScope,
+            _ => Strings.AudioVisualizer,
+        };
 
     public object? GetService(Type serviceType)
     {
@@ -189,32 +201,42 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
 
     public void ReadFromJson(JsonObject json)
     {
-        if (json.TryGetPropertyValueAsJsonValue("mode", out int mode)
-            && Enum.IsDefined(typeof(AudioVisualizerMode), mode))
+        if (
+            json.TryGetPropertyValueAsJsonValue("mode", out int mode)
+            && Enum.IsDefined(typeof(AudioVisualizerMode), mode)
+        )
         {
             SelectedMode.Value = (AudioVisualizerMode)mode;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("fftSize", out int fft)
-            && IsPowerOfTwo(fft) && fft >= 256 && fft <= 8192)
+        if (
+            json.TryGetPropertyValueAsJsonValue("fftSize", out int fft)
+            && IsPowerOfTwo(fft)
+            && fft >= 256
+            && fft <= 8192
+        )
         {
             FftSize.Value = fft;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("minDecibels", out float minDb)
-            && minDb < 0f && minDb >= -120f)
+        if (json.TryGetPropertyValueAsJsonValue("minDecibels", out float minDb) && minDb < 0f && minDb >= -120f)
         {
             MinDecibels.Value = minDb;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("smoothing", out float smoothing)
-            && smoothing >= 0f && smoothing <= 95f)
+        if (
+            json.TryGetPropertyValueAsJsonValue("smoothing", out float smoothing)
+            && smoothing >= 0f
+            && smoothing <= 95f
+        )
         {
             Smoothing.Value = smoothing;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("spectrumShape", out int shape)
-            && Enum.IsDefined(typeof(SpectrumDisplayShape), shape))
+        if (
+            json.TryGetPropertyValueAsJsonValue("spectrumShape", out int shape)
+            && Enum.IsDefined(typeof(SpectrumDisplayShape), shape)
+        )
         {
             SpectrumShape.Value = (SpectrumDisplayShape)shape;
         }

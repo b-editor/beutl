@@ -42,7 +42,8 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     public async Task<ExportJobResult> RunAsync(
         ControllableEncodingExtension encoder,
         string destinationPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(encoder);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -61,8 +62,9 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
         {
             // The pages of HTML clips are not left empty for want of their browser: the export waits for it here, off the render thread,
             // and not on the first frame, which would hold up the preview that draws there.
-            await HtmlOutputPreparation.PrepareAsync(
-                Scene, ExportRange.From(Scene), FrameRate, decoders, cancellationToken).ConfigureAwait(false);
+            await HtmlOutputPreparation
+                .PrepareAsync(Scene, ExportRange.From(Scene), FrameRate, decoders, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         using var providers = ExportMediaProviders.Create(
@@ -76,11 +78,13 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             controller.AudioSettings.GetChannelLayout(),
             decoders,
             OnFrameRendered,
-            controller.PreferredSdrFrameColorSpace);
+            controller.PreferredSdrFrameColorSpace
+        );
 
         using (ObserveProgress?.Invoke(providers, controller))
         {
-            await controller.Encode(providers.FrameProvider, providers.SampleProvider, cancellationToken)
+            await controller
+                .Encode(providers.FrameProvider, providers.SampleProvider, cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -92,7 +96,8 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             videoEnabled,
             audioEnabled,
             providers.FrameProvider.FrameCount,
-            providers.SampleProvider.SampleCount);
+            providers.SampleProvider.SampleCount
+        );
     }
 }
 
@@ -102,4 +107,5 @@ internal sealed record ExportJobResult(
     bool VideoEnabled,
     bool AudioEnabled,
     long FrameCount,
-    long SampleCount);
+    long SampleCount
+);

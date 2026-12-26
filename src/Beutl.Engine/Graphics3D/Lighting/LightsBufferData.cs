@@ -25,14 +25,30 @@ internal struct LightsBufferData
     {
         switch (index)
         {
-            case 0: _light0 = light; break;
-            case 1: _light1 = light; break;
-            case 2: _light2 = light; break;
-            case 3: _light3 = light; break;
-            case 4: _light4 = light; break;
-            case 5: _light5 = light; break;
-            case 6: _light6 = light; break;
-            case 7: _light7 = light; break;
+            case 0:
+                _light0 = light;
+                break;
+            case 1:
+                _light1 = light;
+                break;
+            case 2:
+                _light2 = light;
+                break;
+            case 3:
+                _light3 = light;
+                break;
+            case 4:
+                _light4 = light;
+                break;
+            case 5:
+                _light5 = light;
+                break;
+            case 6:
+                _light6 = light;
+                break;
+            case 7:
+                _light7 = light;
+                break;
         }
     }
 

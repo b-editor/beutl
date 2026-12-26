@@ -30,9 +30,7 @@ public class ResourceRelocationServiceTests
             {
                 Directory.Delete(_testDir, recursive: true);
             }
-            catch
-            {
-            }
+            catch { }
         }
     }
 
@@ -51,7 +49,8 @@ public class ResourceRelocationServiceTests
         {
             Assert.That(
                 ResourceRelocationService.FontSearchDirectories(fonts, projectFonts),
-                Is.EqualTo(new[] { projectFonts }.Concat(loaded)));
+                Is.EqualTo(new[] { projectFonts }.Concat(loaded))
+            );
         }
         finally
         {
@@ -115,7 +114,10 @@ public class ResourceRelocationServiceTests
         project.Items.Replace([owner, .. remaining]);
 
         RelocationResult result = await new ResourceRelocationService().RelocateFileSourcesAsync(
-            [(owner.Id.Value, nameof(CountingProjectItem.Source), source.Uri)], project, _projectDir);
+            [(owner.Id.Value, nameof(CountingProjectItem.Source), source.Uri)],
+            project,
+            _projectDir
+        );
 
         Assert.Multiple(() =>
         {
@@ -131,16 +133,17 @@ public class ResourceRelocationServiceTests
     // exist, so CopyFileAsync throws.
     private static IEnumerable<TestCaseData> FontFindersWithoutACopyableFile()
     {
-        yield return new TestCaseData((Func<string, IEnumerable<string>>)(_ => []))
-            .SetArgDisplayNames("no files");
+        yield return new TestCaseData((Func<string, IEnumerable<string>>)(_ => [])).SetArgDisplayNames("no files");
         string missingFontPath = Path.Combine(Path.GetTempPath(), $"beutl_missing_{Guid.NewGuid():N}.ttf");
-        yield return new TestCaseData((Func<string, IEnumerable<string>>)(_ => [missingFontPath]))
-            .SetArgDisplayNames("missing file");
+        yield return new TestCaseData((Func<string, IEnumerable<string>>)(_ => [missingFontPath])).SetArgDisplayNames(
+            "missing file"
+        );
     }
 
     [TestCaseSource(nameof(FontFindersWithoutACopyableFile))]
     public async Task RelocateFontsAsync_WithoutACopyableFontFile_ReportsFailedItem(
-        Func<string, IEnumerable<string>> fontFileFinder)
+        Func<string, IEnumerable<string>> fontFileFinder
+    )
     {
         var service = new ResourceRelocationService(fontFileFinder);
         var fonts = new[] { new FontFamily("UnknownFamily") };
@@ -161,12 +164,14 @@ public class ResourceRelocationServiceTests
         // Arrange: one family resolves to a real file, the other throws from the finder.
         string goodFontPath = Path.Combine(_testDir, "good.ttf");
         await File.WriteAllBytesAsync(goodFontPath, [1, 2, 3]);
-        var service = new ResourceRelocationService(name => name switch
-        {
-            "GoodFamily" => [goodFontPath],
-            "BadFamily" => throw new InvalidOperationException("simulated"),
-            _ => Array.Empty<string>(),
-        });
+        var service = new ResourceRelocationService(name =>
+            name switch
+            {
+                "GoodFamily" => [goodFontPath],
+                "BadFamily" => throw new InvalidOperationException("simulated"),
+                _ => Array.Empty<string>(),
+            }
+        );
         var fonts = new[] { new FontFamily("GoodFamily"), new FontFamily("BadFamily") };
 
         RelocationResult result = await service.RelocateFontsAsync(TestFonts.Manager, fonts, _projectDir);
@@ -208,11 +213,7 @@ public class ResourceRelocationServiceTests
         var service = new ResourceRelocationService();
         var project = new Project();
         Uri missingUri = new(Path.Combine(_testDir, "missing.png"));
-        var sources = new[]
-        {
-            (Guid.NewGuid(), "Prop1", missingUri),
-            (Guid.NewGuid(), "Prop2", missingUri),
-        };
+        var sources = new[] { (Guid.NewGuid(), "Prop1", missingUri), (Guid.NewGuid(), "Prop2", missingUri) };
 
         RelocationResult result = await service.RelocateFileSourcesAsync(sources, project, _projectDir);
 
@@ -252,7 +253,8 @@ public class ResourceRelocationServiceTests
         cts.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await service.RelocateFileSourcesAsync(sources, project, _projectDir, cts.Token));
+            await service.RelocateFileSourcesAsync(sources, project, _projectDir, cts.Token)
+        );
     }
 
     [Test]
@@ -266,7 +268,8 @@ public class ResourceRelocationServiceTests
         cts.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await service.RelocateFontsAsync(TestFonts.Manager, fonts, _projectDir, cts.Token));
+            await service.RelocateFontsAsync(TestFonts.Manager, fonts, _projectDir, cts.Token)
+        );
     }
 
     [Test]
@@ -295,16 +298,22 @@ public class ResourceRelocationServiceTests
         string home = Path.Combine(_testDir, "home");
         string userFonts = Path.Combine(home, OperatingSystem.IsMacOS() ? "Library/Fonts" : ".fonts");
         Directory.CreateDirectory(userFonts);
-        using (Stream source = typeof(ResourceRelocationServiceTests).Assembly
-                   .GetManifestResourceStream("Beutl.UnitTests.Assets.Font.BeutlTestVariable.ttf")!)
+        using (
+            Stream source = typeof(ResourceRelocationServiceTests).Assembly.GetManifestResourceStream(
+                "Beutl.UnitTests.Assets.Font.BeutlTestVariable.ttf"
+            )!
+        )
         using (Stream destination = File.Create(Path.Combine(userFonts, "custom.ttf")))
             source.CopyTo(destination);
         string? originalHome = Environment.GetEnvironmentVariable("HOME");
         Environment.SetEnvironmentVariable("HOME", home);
         try
         {
-            RelocationResult result = await new ResourceRelocationService().RelocateFontsAsync(TestFonts.Manager,
-                [new FontFamily("Beutl Test Variable")], _projectDir);
+            RelocationResult result = await new ResourceRelocationService().RelocateFontsAsync(
+                TestFonts.Manager,
+                [new FontFamily("Beutl Test Variable")],
+                _projectDir
+            );
 
             Assert.Multiple(() =>
             {

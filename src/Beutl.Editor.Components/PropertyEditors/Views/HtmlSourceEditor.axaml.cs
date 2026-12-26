@@ -16,15 +16,17 @@ public partial class HtmlSourceEditor : UserControl
         // A folder is picked by its index.html.
         FileEditor.OpenOptions = new FilePickerOpenOptions
         {
-            FileTypeFilter = [new FilePickerFileType("HTML File") { Patterns = ["*.html", "*.htm"] }]
+            FileTypeFilter = [new FilePickerFileType("HTML File") { Patterns = ["*.html", "*.htm"] }],
         };
         FileEditor.ValueConfirmed += FileEditorOnValueConfirmed;
     }
 
     private void FileEditorOnValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (DataContext is not HtmlSourceEditorViewModel { IsDisposed: false } vm) return;
-        if (e.NewValue is not FileInfo fi) return;
+        if (DataContext is not HtmlSourceEditorViewModel { IsDisposed: false } vm)
+            return;
+        if (e.NewValue is not FileInfo fi)
+            return;
 
         vm.SetPage(HtmlSource.Open(fi.FullName), HtmlVariableDeclaration.ReadFile(fi.FullName));
     }

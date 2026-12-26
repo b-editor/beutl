@@ -14,6 +14,7 @@ public sealed class OutputSleepBlockerTests : IDisposable
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_releaseDelay = TimeSpan.FromSeconds(10);
     private static readonly ImmutableArray<IRunningOutput> s_none = [];
+
     // The blocker only looks at whether there are any.
     private static readonly ImmutableArray<IRunningOutput> s_one = [null!];
     private static readonly ImmutableArray<IRunningOutput> s_two = [null!, null!];
@@ -88,11 +89,15 @@ public sealed class OutputSleepBlockerTests : IDisposable
     public void An_output_that_ends_before_the_system_has_answered_still_lets_go()
     {
         var answer = new TaskCompletionSource<IDisposable>();
-        using var blocker = new OutputSleepBlocker(_outputs, () =>
-        {
-            _calls.Add("acquire");
-            return answer.Task;
-        }, TimeSpan.Zero);
+        using var blocker = new OutputSleepBlocker(
+            _outputs,
+            () =>
+            {
+                _calls.Add("acquire");
+                return answer.Task;
+            },
+            TimeSpan.Zero
+        );
 
         _outputs.OnNext(s_one);
         Assert.That(NextCall(), Is.EqualTo("acquire"));
@@ -120,12 +125,17 @@ public sealed class OutputSleepBlockerTests : IDisposable
     [TestCase(true)]
     public async Task A_system_that_refuses_does_not_reach_the_output_and_is_asked_again(bool throwsAtOnce)
     {
-        using var blocker = new OutputSleepBlocker(_outputs, () =>
-        {
-            _calls.Add("acquire");
-            var refused = new InvalidOperationException("refused");
-            return throwsAtOnce ? throw refused : Task.FromException<IDisposable>(refused);
-        }, s_releaseDelay, _time);
+        using var blocker = new OutputSleepBlocker(
+            _outputs,
+            () =>
+            {
+                _calls.Add("acquire");
+                var refused = new InvalidOperationException("refused");
+                return throwsAtOnce ? throw refused : Task.FromException<IDisposable>(refused);
+            },
+            s_releaseDelay,
+            _time
+        );
 
         for (int i = 0; i < 2; i++)
         {
@@ -138,14 +148,20 @@ public sealed class OutputSleepBlockerTests : IDisposable
         }
     }
 
-    private OutputSleepBlocker Create(TimeSpan releaseDelay) => new(_outputs, () =>
-    {
-        _calls.Add("acquire");
-        return Task.FromResult(Disposable.Create(() => _calls.Add("release")));
-    }, releaseDelay, _time);
+    private OutputSleepBlocker Create(TimeSpan releaseDelay) =>
+        new(
+            _outputs,
+            () =>
+            {
+                _calls.Add("acquire");
+                return Task.FromResult(Disposable.Create(() => _calls.Add("release")));
+            },
+            releaseDelay,
+            _time
+        );
 
     private string? NextCall() => _calls.TryTake(out string? call, s_timeout) ? call : null;
 
-    private void AssertNoCall()
-        => Assert.That(_calls.TryTake(out string? call, TimeSpan.FromMilliseconds(200)), Is.False, call);
+    private void AssertNoCall() =>
+        Assert.That(_calls.TryTake(out string? call, TimeSpan.FromMilliseconds(200)), Is.False, call);
 }

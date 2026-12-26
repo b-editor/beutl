@@ -4,7 +4,15 @@ namespace Beutl.Html.Tests;
 
 public class CefPinTests
 {
-    private static readonly string[] s_platforms = ["macosarm64", "macosx64", "windows64", "windowsarm64", "linux64", "linuxarm64"];
+    private static readonly string[] s_platforms =
+    [
+        "macosarm64",
+        "macosx64",
+        "windows64",
+        "windowsarm64",
+        "linux64",
+        "linuxarm64",
+    ];
 
     [TestCaseSource(nameof(s_platforms))]
     public void Every_platform_has_a_download_whose_name_carries_the_pinned_version(string platform)
@@ -15,7 +23,10 @@ public class CefPinTests
         Assert.That(distribution!.FileName, Does.StartWith($"cef_binary_{CefPin.Version}_{platform}"));
         Assert.That(distribution.FileName, Does.EndWith(".tar.xz"));
         // The version has plus signs, which a URL carries escaped.
-        Assert.That(distribution.Url, Is.EqualTo("https://cef-builds.spotifycdn.com/" + Uri.EscapeDataString(distribution.FileName)));
+        Assert.That(
+            distribution.Url,
+            Is.EqualTo("https://cef-builds.spotifycdn.com/" + Uri.EscapeDataString(distribution.FileName))
+        );
         Assert.That(distribution.Url, Does.Contain("%2B"));
         Assert.That(distribution.Sha1, Does.Match("^[0-9a-f]{40}$"));
         Assert.That(distribution.Size, Is.InRange(50_000_000, 600_000_000));
@@ -41,8 +52,11 @@ public class CefPinTests
         }
 
         string text = File.ReadAllText(Path.Combine(directory!, "native", "cef-host", source));
-        System.Text.RegularExpressions.Match match =
-            System.Text.RegularExpressions.Regex.Match(text, @"^#define BEUTL_CEF_API_VERSION (\d+)\r?$", System.Text.RegularExpressions.RegexOptions.Multiline);
+        System.Text.RegularExpressions.Match match = System.Text.RegularExpressions.Regex.Match(
+            text,
+            @"^#define BEUTL_CEF_API_VERSION (\d+)\r?$",
+            System.Text.RegularExpressions.RegexOptions.Multiline
+        );
 
         Assert.That(match.Success, Is.True, $"{source} names the CEF API version it selects");
         Assert.That(int.Parse(match.Groups[1].Value), Is.EqualTo(CefPin.ApiVersion));
@@ -90,6 +104,6 @@ public class CefPinTests
     }
 
     [Test]
-    public void The_api_hash_is_a_sha1_for_every_operating_system()
-        => Assert.That(CefPin.ApiHash, Does.Match("^[0-9a-f]{40}$"));
+    public void The_api_hash_is_a_sha1_for_every_operating_system() =>
+        Assert.That(CefPin.ApiHash, Does.Match("^[0-9a-f]{40}$"));
 }

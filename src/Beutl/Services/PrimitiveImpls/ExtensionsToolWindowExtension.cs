@@ -26,14 +26,17 @@ public sealed class ExtensionsToolWindowExtension : ToolWindowExtension
     public override ToolWindowMode Mode => ToolWindowMode.Dialog;
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-    [
-        new ContextCommandDefinition<ExtensionsPageViewModel>("extensions.refresh", Strings.Refresh,
-            keyGestures: [new("F5"), new("Ctrl+R"), new("Cmd+R")])
-        {
-            CanExecuteOn = (_, execution) => GetRefreshCommand(execution)?.CanExecute() == true,
-            ExecuteOnAsync = (_, execution) => GetRefreshCommand(execution)?.ExecuteAsync() ?? Task.CompletedTask,
-        },
-    ];
+        [
+            new ContextCommandDefinition<ExtensionsPageViewModel>(
+                "extensions.refresh",
+                Strings.Refresh,
+                keyGestures: [new("F5"), new("Ctrl+R"), new("Cmd+R")]
+            )
+            {
+                CanExecuteOn = (_, execution) => GetRefreshCommand(execution)?.CanExecute() == true,
+                ExecuteOnAsync = (_, execution) => GetRefreshCommand(execution)?.ExecuteAsync() ?? Task.CompletedTask,
+            },
+        ];
 
     public override void Load(IExtensionContext context)
     {
@@ -47,16 +50,17 @@ public sealed class ExtensionsToolWindowExtension : ToolWindowExtension
             return null;
 
         // A custom typing key should stay in the search box. Function keys still refresh from there.
-        if (execution.IsFromTextInput
+        if (
+            execution.IsFromTextInput
             && (args.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) == KeyModifiers.None
-            && args.Key is not (>= Key.F1 and <= Key.F24))
+            && args.Key is not (>= Key.F1 and <= Key.F24)
+        )
             return null;
 
         return (TopLevel.GetTopLevel(args.Source as Visual) as ExtensionsPage)?.CurrentRefreshCommand;
     }
 
-    public override FAIconSource? GetIcon()
-        => new FluentIconSource() { Icon = Icon.PuzzlePiece };
+    public override FAIconSource? GetIcon() => new FluentIconSource() { Icon = Icon.PuzzlePiece };
 
     public override bool TryCreateContent([NotNullWhen(true)] out Window? window)
     {

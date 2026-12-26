@@ -12,14 +12,16 @@ namespace Beutl.AgentHost;
 // running outputs. A request without a target works on the active project, as the editor's own outputs do. One instance
 // serves one request.
 internal sealed class AgentOutputHost(EditorService editorService, AgentSessionManager sessions)
-    : IOutputOperationLeaseProvider, IExportObserver
+    : IOutputOperationLeaseProvider,
+        IExportObserver
 {
     private EditorWorkspace? _workspace;
 
     // Looked up once, so the reservation and the running output belong to the same project.
-    private EditorWorkspace Workspace => _workspace ??= sessions.CurrentSession is { } session
-        ? session.ReadOnSession(() => editorService.WorkspaceFor(session.Root))
-        : editorService.ActiveWorkspace.Value;
+    private EditorWorkspace Workspace =>
+        _workspace ??= sessions.CurrentSession is { } session
+            ? session.ReadOnSession(() => editorService.WorkspaceFor(session.Root))
+            : editorService.ActiveWorkspace.Value;
 
     public IDisposable? TryBeginOutputOperation() => Workspace.TryBeginOutputOperation();
 
@@ -29,7 +31,11 @@ internal sealed class AgentOutputHost(EditorService editorService, AgentSessionM
         // needing the UI thread, before the export can take frames of its own.
         editorService.ClearAllEditorCaches();
         return new AgentExport(
-            Workspace, scene, outputPath, editorService.AppServices.GetRequiredService<INotificationService>(),
-            AgentTurnHistoryTracker.RequestTurn?.ThreadId);
+            Workspace,
+            scene,
+            outputPath,
+            editorService.AppServices.GetRequiredService<INotificationService>(),
+            AgentTurnHistoryTracker.RequestTurn?.ThreadId
+        );
     }
 }

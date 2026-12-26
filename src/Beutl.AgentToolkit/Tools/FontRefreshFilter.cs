@@ -10,12 +10,16 @@ public static class FontRefreshFilter
     public static IMcpRequestFilterBuilder AddFontRefreshFilter(this IMcpRequestFilterBuilder filters)
     {
         ArgumentNullException.ThrowIfNull(filters);
-        return filters.AddCallToolFilter(next => (context, cancellationToken) =>
-        {
-            IServiceProvider services = context.Services!;
-            (services.GetRequiredService<AgentSessionManager>().PeekSession()?.Fonts
-                ?? services.GetService<IOpenProjectFonts>()?.Fonts)?.RefreshOwn();
-            return next(context, cancellationToken);
-        });
+        return filters.AddCallToolFilter(next =>
+            (context, cancellationToken) =>
+            {
+                IServiceProvider services = context.Services!;
+                (
+                    services.GetRequiredService<AgentSessionManager>().PeekSession()?.Fonts
+                    ?? services.GetService<IOpenProjectFonts>()?.Fonts
+                )?.RefreshOwn();
+                return next(context, cancellationToken);
+            }
+        );
     }
 }

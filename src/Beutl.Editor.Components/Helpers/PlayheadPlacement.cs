@@ -15,9 +15,9 @@ internal static class PlayheadPlacement
         return (start, FindLayer(scene, start));
     }
 
-    public static int FindLayer(Scene scene, MediaTime start)
-        => scene.Children
-            .Where(e => e.Start.Value <= start && start < e.Range.End)
+    public static int FindLayer(Scene scene, MediaTime start) =>
+        scene
+            .Children.Where(e => e.Start.Value <= start && start < e.Range.End)
             .Select(e => e.ZIndex.Value + 1)
             .DefaultIfEmpty(0)
             .Max();

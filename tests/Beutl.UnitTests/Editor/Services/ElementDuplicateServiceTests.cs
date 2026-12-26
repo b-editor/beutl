@@ -28,8 +28,8 @@ public class ElementDuplicateServiceTests
         _harness.Dispose();
     }
 
-    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
-        => _harness.AddElement(start, length, zIndex);
+    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0) =>
+        _harness.AddElement(start, length, zIndex);
 
     private void LockRowsAbove(int zIndex)
     {
@@ -43,7 +43,9 @@ public class ElementDuplicateServiceTests
     [Test]
     public void Constructor_NullHistoryManager_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new ElementDuplicateService(null!, new Beutl.Configuration.EditorConfig()));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ElementDuplicateService(null!, new Beutl.Configuration.EditorConfig())
+        );
     }
 
     [Test]
@@ -83,7 +85,12 @@ public class ElementDuplicateServiceTests
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [element], MediaTime.FromSeconds(15), 0, null);
+            _scene,
+            [element],
+            MediaTime.FromSeconds(15),
+            0,
+            null
+        );
 
         Assert.Multiple(() =>
         {
@@ -98,15 +105,16 @@ public class ElementDuplicateServiceTests
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
 
-        DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [element], element.Start.Value, 0, null);
+        DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(_scene, [element], element.Start.Value, 0, null);
 
         Assert.Multiple(() =>
         {
             Assert.That(outcome.Success, Is.True);
             // Spiral search should not land on the existing element.
-            Assert.That((outcome.ScrollToRange.Start, outcome.ScrollToZIndex),
-                Is.Not.EqualTo((element.Start.Value, element.ZIndex.Value)));
+            Assert.That(
+                (outcome.ScrollToRange.Start, outcome.ScrollToZIndex),
+                Is.Not.EqualTo((element.Start.Value, element.ZIndex.Value))
+            );
         });
     }
 
@@ -117,26 +125,35 @@ public class ElementDuplicateServiceTests
         Element incoming = AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [outgoing, incoming], MediaTime.FromSeconds(20), 0, null);
+            _scene,
+            [outgoing, incoming],
+            MediaTime.FromSeconds(20),
+            0,
+            null
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(outcome.Success, Is.True);
             Assert.That(
-                _scene.Children.Except([outgoing, incoming]).Select(e => (e.Start.Value, e.Length.Value, e.ZIndex.Value)),
-                Is.EquivalentTo(new[]
-                {
-                    (MediaTime.FromSeconds(20), MediaTime.FromSeconds(2.5), 0),
-                    (MediaTime.FromSeconds(22), MediaTime.FromSeconds(2), 0),
-                }));
+                _scene
+                    .Children.Except([outgoing, incoming])
+                    .Select(e => (e.Start.Value, e.Length.Value, e.ZIndex.Value)),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        (MediaTime.FromSeconds(20), MediaTime.FromSeconds(2.5), 0),
+                        (MediaTime.FromSeconds(22), MediaTime.FromSeconds(2), 0),
+                    }
+                )
+            );
         });
     }
 
     [Test]
     public void DuplicateAtClickedPosition_EmptySources_ReturnsFailed()
     {
-        DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [], MediaTime.FromSeconds(5), 0, null);
+        DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(_scene, [], MediaTime.FromSeconds(5), 0, null);
 
         Assert.That(outcome.Success, Is.False);
     }
@@ -150,7 +167,12 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [locked, free], MediaTime.FromSeconds(20), 0, null);
+            _scene,
+            [locked, free],
+            MediaTime.FromSeconds(20),
+            0,
+            null
+        );
 
         Assert.Multiple(() =>
         {
@@ -166,7 +188,12 @@ public class ElementDuplicateServiceTests
         _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 3 }, IsLocked = { Value = true } });
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [source], MediaTime.FromSeconds(20), 3, null);
+            _scene,
+            [source],
+            MediaTime.FromSeconds(20),
+            3,
+            null
+        );
 
         Assert.Multiple(() =>
         {
@@ -187,7 +214,12 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [bottom, top], MediaTime.FromSeconds(20), 0, null);
+            _scene,
+            [bottom, top],
+            MediaTime.FromSeconds(20),
+            0,
+            null
+        );
 
         Assert.Multiple(() =>
         {
@@ -209,7 +241,12 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [bottom, top], MediaTime.FromSeconds(20), 0, null);
+            _scene,
+            [bottom, top],
+            MediaTime.FromSeconds(20),
+            0,
+            null
+        );
 
         Assert.Multiple(() =>
         {
@@ -236,7 +273,12 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [clipboardElement], MediaTime.FromSeconds(20), 0, null);
+            _scene,
+            [clipboardElement],
+            MediaTime.FromSeconds(20),
+            0,
+            null
+        );
 
         Assert.Multiple(() =>
         {
@@ -254,7 +296,12 @@ public class ElementDuplicateServiceTests
         int before = _history.UndoCount;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [locked], MediaTime.FromSeconds(20), 0, null);
+            _scene,
+            [locked],
+            MediaTime.FromSeconds(20),
+            0,
+            null
+        );
 
         Assert.Multiple(() =>
         {
@@ -272,8 +319,7 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
         int before = _history.UndoCount;
 
-        DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [source], MediaTime.Zero, 0, null);
+        DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(_scene, [source], MediaTime.Zero, 0, null);
 
         Assert.Multiple(() =>
         {
@@ -283,8 +329,8 @@ public class ElementDuplicateServiceTests
         });
     }
 
-    private Element[] Copies(params Element[] originals)
-        => [.. _scene.Children.Except(originals).OrderBy(element => element.ZIndex.Value)];
+    private Element[] Copies(params Element[] originals) =>
+        [.. _scene.Children.Except(originals).OrderBy(element => element.ZIndex.Value)];
 
     [Test]
     public void DuplicateAtClickedPosition_MatteWithItsSource_NamesTheCopyOfTheSource()
@@ -295,7 +341,12 @@ public class ElementDuplicateServiceTests
         target.MatteSourceZIndex.Value = 3;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [source, target], MediaTime.FromSeconds(1), 10, null);
+            _scene,
+            [source, target],
+            MediaTime.FromSeconds(1),
+            10,
+            null
+        );
 
         Element[] copies = Copies(source, target);
         Assert.Multiple(() =>
@@ -326,7 +377,11 @@ public class ElementDuplicateServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(success, Is.True);
-            Assert.That(sourceCopy.ZIndex.Value, Is.Not.EqualTo(10), "The blocker holds the layer the copy was aimed at.");
+            Assert.That(
+                sourceCopy.ZIndex.Value,
+                Is.Not.EqualTo(10),
+                "The blocker holds the layer the copy was aimed at."
+            );
             Assert.That(targetCopy.MatteSourceZIndex.Value, Is.EqualTo(sourceCopy.ZIndex.Value));
         });
 
@@ -347,7 +402,12 @@ public class ElementDuplicateServiceTests
         target.MatteSourceZIndex.Value = 3;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [target], MediaTime.FromSeconds(1), 10, null);
+            _scene,
+            [target],
+            MediaTime.FromSeconds(1),
+            10,
+            null
+        );
 
         Element[] copies = Copies(other, target);
         Assert.Multiple(() =>
@@ -368,14 +428,23 @@ public class ElementDuplicateServiceTests
         target.MatteSourceZIndex.Value = 3;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [laterOnThatLayer, target], MediaTime.FromSeconds(1), 10, null);
+            _scene,
+            [laterOnThatLayer, target],
+            MediaTime.FromSeconds(1),
+            10,
+            null
+        );
 
         Element targetCopy = Copies(source, laterOnThatLayer, target)
             .Single(copy => copy.MatteSourceKind.Value == MatteSourceKind.Layer);
         Assert.Multiple(() =>
         {
             Assert.That(outcome.Success, Is.True);
-            Assert.That(targetCopy.MatteSourceZIndex.Value, Is.EqualTo(3), "The copied clip is not there at the matte's time.");
+            Assert.That(
+                targetCopy.MatteSourceZIndex.Value,
+                Is.EqualTo(3),
+                "The copied clip is not there at the matte's time."
+            );
         });
     }
 

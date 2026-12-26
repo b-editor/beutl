@@ -10,7 +10,8 @@ public class FilePathComparisonTests
     [UnsupportedOSPlatform("windows")]
     public void DistinctNonLinkChildren_DoNotRequireParentEnumeration()
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Unix directory permissions are required.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Unix directory permissions are required.");
         string parent = CreateTemporaryDirectory();
         File.WriteAllText(Path.Combine(parent, "clip"), "a");
         File.WriteAllText(Path.Combine(parent, ".beutl"), "b");
@@ -44,16 +45,8 @@ public class FilePathComparisonTests
             string expectedPath = Path.Combine(FilePathComparison.ResolveCanonicalPath(temporaryRoot), " ");
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    FilePathComparison.ResolveCanonicalPath(whitespacePath),
-                    Is.EqualTo(expectedPath));
-                Assert.That(
-                    FilePathComparison.TryAreSameChildPath(
-                        temporaryRoot,
-                        " ",
-                        " ",
-                        out bool areSame),
-                    Is.True);
+                Assert.That(FilePathComparison.ResolveCanonicalPath(whitespacePath), Is.EqualTo(expectedPath));
+                Assert.That(FilePathComparison.TryAreSameChildPath(temporaryRoot, " ", " ", out bool areSame), Is.True);
                 Assert.That(areSame, Is.True);
             });
         }
@@ -76,14 +69,13 @@ public class FilePathComparisonTests
 
             Assert.That(
                 FilePathComparison.AreSameCanonicalPath(storedPath, alternatePath),
-                Is.EqualTo(volumeResolvesAlternateCasing));
+                Is.EqualTo(volumeResolvesAlternateCasing)
+            );
 
             if (!volumeResolvesAlternateCasing)
             {
                 Directory.CreateDirectory(alternatePath);
-                Assert.That(
-                    FilePathComparison.AreSameCanonicalPath(storedPath, alternatePath),
-                    Is.False);
+                Assert.That(FilePathComparison.AreSameCanonicalPath(storedPath, alternatePath), Is.False);
             }
         }
         finally
@@ -105,14 +97,13 @@ public class FilePathComparisonTests
 
             Assert.That(
                 FilePathComparison.AreSameCanonicalPath(composedPath, decomposedPath),
-                Is.EqualTo(volumeResolvesAlternateNormalization));
+                Is.EqualTo(volumeResolvesAlternateNormalization)
+            );
 
             if (!volumeResolvesAlternateNormalization)
             {
                 Directory.CreateDirectory(decomposedPath);
-                Assert.That(
-                    FilePathComparison.AreSameCanonicalPath(composedPath, decomposedPath),
-                    Is.False);
+                Assert.That(FilePathComparison.AreSameCanonicalPath(composedPath, decomposedPath), Is.False);
             }
         }
         finally
@@ -133,29 +124,21 @@ public class FilePathComparisonTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                FilePathComparison.SelectCanonicalExistingEntry(
-                    "\u00c9",
-                    candidate,
-                    [normalizedIgnoreCase]),
-                Is.EqualTo(normalizedIgnoreCase));
+                FilePathComparison.SelectCanonicalExistingEntry("\u00c9", candidate, [normalizedIgnoreCase]),
+                Is.EqualTo(normalizedIgnoreCase)
+            );
             Assert.That(
-                FilePathComparison.SelectCanonicalExistingEntry(
-                    "\u00c9",
-                    candidate,
-                    [normalizedOrdinal]),
-                Is.EqualTo(normalizedOrdinal));
+                FilePathComparison.SelectCanonicalExistingEntry("\u00c9", candidate, [normalizedOrdinal]),
+                Is.EqualTo(normalizedOrdinal)
+            );
             Assert.That(
-                FilePathComparison.SelectCanonicalExistingEntry(
-                    "\u00c9",
-                    candidate,
-                    [rawIgnoreCase]),
-                Is.EqualTo(rawIgnoreCase));
+                FilePathComparison.SelectCanonicalExistingEntry("\u00c9", candidate, [rawIgnoreCase]),
+                Is.EqualTo(rawIgnoreCase)
+            );
             Assert.That(
-                FilePathComparison.SelectCanonicalExistingEntry(
-                    "\u00c9",
-                    candidate,
-                    [rawIgnoreCase, candidate]),
-                Is.EqualTo(candidate));
+                FilePathComparison.SelectCanonicalExistingEntry("\u00c9", candidate, [rawIgnoreCase, candidate]),
+                Is.EqualTo(candidate)
+            );
         });
     }
 
@@ -168,10 +151,8 @@ public class FilePathComparisonTests
         string selected = FilePathComparison.SelectCanonicalExistingEntry(
             "\u00c9",
             candidate,
-            [
-                Path.Combine(parent, "\u00e9"),
-                Path.Combine(parent, "E\u0301"),
-            ]);
+            [Path.Combine(parent, "\u00e9"), Path.Combine(parent, "E\u0301")]
+        );
 
         Assert.That(selected, Is.EqualTo(candidate));
     }
@@ -185,11 +166,8 @@ public class FilePathComparisonTests
         string selected = FilePathComparison.SelectCanonicalExistingEntry(
             "CAF\u00c9",
             candidate,
-            [
-                Path.Combine(parent, "caf\u00e9"),
-                Path.Combine(parent, "Caf\u00e9"),
-                Path.Combine(parent, "CAFE\u0301"),
-            ]);
+            [Path.Combine(parent, "caf\u00e9"), Path.Combine(parent, "Caf\u00e9"), Path.Combine(parent, "CAFE\u0301")]
+        );
 
         Assert.That(selected, Is.EqualTo(candidate));
     }
@@ -204,9 +182,7 @@ public class FilePathComparisonTests
         Assert.Multiple(() =>
         {
             Assert.That(entries.Select("Templates", entry), Is.EqualTo(entry));
-            Assert.That(
-                entries.Select("templates", Path.Combine(parent, "templates")),
-                Is.EqualTo(entry));
+            Assert.That(entries.Select("templates", Path.Combine(parent, "templates")), Is.EqualTo(entry));
         });
     }
 
@@ -223,15 +199,9 @@ public class FilePathComparisonTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    FilePathComparison.IsSameOrDescendant(temporaryRoot, temporaryRoot),
-                    Is.True);
-                Assert.That(
-                    FilePathComparison.IsSameOrDescendant(temporaryRoot, child),
-                    Is.True);
-                Assert.That(
-                    FilePathComparison.IsSameOrDescendant(temporaryRoot, sibling),
-                    Is.False);
+                Assert.That(FilePathComparison.IsSameOrDescendant(temporaryRoot, temporaryRoot), Is.True);
+                Assert.That(FilePathComparison.IsSameOrDescendant(temporaryRoot, child), Is.True);
+                Assert.That(FilePathComparison.IsSameOrDescendant(temporaryRoot, sibling), Is.False);
             });
         }
         finally
@@ -250,28 +220,21 @@ public class FilePathComparisonTests
         Directory.CreateDirectory(Path.Combine(temporaryRoot, storedName));
         try
         {
-            bool volumeResolvesAlternateCasing =
-                Directory.Exists(Path.Combine(temporaryRoot, alternateName));
+            bool volumeResolvesAlternateCasing = Directory.Exists(Path.Combine(temporaryRoot, alternateName));
 
             Assert.That(
-                FilePathComparison.TryAreSameChildPath(
-                    temporaryRoot,
-                    storedName,
-                    alternateName,
-                    out bool areSame),
-                Is.True);
+                FilePathComparison.TryAreSameChildPath(temporaryRoot, storedName, alternateName, out bool areSame),
+                Is.True
+            );
             Assert.That(areSame, Is.EqualTo(volumeResolvesAlternateCasing));
 
             if (!volumeResolvesAlternateCasing)
             {
                 Directory.CreateDirectory(Path.Combine(temporaryRoot, alternateName));
                 Assert.That(
-                    FilePathComparison.TryAreSameChildPath(
-                        temporaryRoot,
-                        storedName,
-                        alternateName,
-                        out areSame),
-                    Is.True);
+                    FilePathComparison.TryAreSameChildPath(temporaryRoot, storedName, alternateName, out areSame),
+                    Is.True
+                );
                 Assert.That(areSame, Is.False);
             }
         }
@@ -290,28 +253,21 @@ public class FilePathComparisonTests
         Directory.CreateDirectory(Path.Combine(temporaryRoot, composedName));
         try
         {
-            bool volumeResolvesAlternateNormalization =
-                Directory.Exists(Path.Combine(temporaryRoot, decomposedName));
+            bool volumeResolvesAlternateNormalization = Directory.Exists(Path.Combine(temporaryRoot, decomposedName));
 
             Assert.That(
-                FilePathComparison.TryAreSameChildPath(
-                    temporaryRoot,
-                    composedName,
-                    decomposedName,
-                    out bool areSame),
-                Is.True);
+                FilePathComparison.TryAreSameChildPath(temporaryRoot, composedName, decomposedName, out bool areSame),
+                Is.True
+            );
             Assert.That(areSame, Is.EqualTo(volumeResolvesAlternateNormalization));
 
             if (!volumeResolvesAlternateNormalization)
             {
                 Directory.CreateDirectory(Path.Combine(temporaryRoot, decomposedName));
                 Assert.That(
-                    FilePathComparison.TryAreSameChildPath(
-                        temporaryRoot,
-                        composedName,
-                        decomposedName,
-                        out areSame),
-                    Is.True);
+                    FilePathComparison.TryAreSameChildPath(temporaryRoot, composedName, decomposedName, out areSame),
+                    Is.True
+                );
                 Assert.That(areSame, Is.False);
             }
         }
@@ -327,11 +283,8 @@ public class FilePathComparisonTests
     public void Child_path_comparison_rejects_non_child_names(string invalidName)
     {
         Assert.Throws<ArgumentException>(() =>
-            FilePathComparison.TryAreSameChildPath(
-                Path.GetTempPath(),
-                invalidName,
-                "item",
-                out _));
+            FilePathComparison.TryAreSameChildPath(Path.GetTempPath(), invalidName, "item", out _)
+        );
     }
 
     [Test]
@@ -365,12 +318,9 @@ public class FilePathComparisonTests
             SymbolicLinks.CreateOrIgnore(alias, target, directory: true);
 
             Assert.That(
-                FilePathComparison.TryAreSameChildPath(
-                    temporaryRoot,
-                    "metadata",
-                    ".git",
-                    out bool areSame),
-                Is.True);
+                FilePathComparison.TryAreSameChildPath(temporaryRoot, "metadata", ".git", out bool areSame),
+                Is.True
+            );
             Assert.That(areSame, Is.True);
         }
         finally
@@ -394,25 +344,17 @@ public class FilePathComparisonTests
             SymbolicLinks.CreateOrIgnore(alias, targetLeaf, directory: true);
 
             Assert.That(
-                FilePathComparison.AreSameCanonicalPath(
-                    Path.Combine(alias, ".."),
-                    Path.Combine(targetLeaf, "..")),
-                Is.True);
+                FilePathComparison.AreSameCanonicalPath(Path.Combine(alias, ".."), Path.Combine(targetLeaf, "..")),
+                Is.True
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(
                     FilePathComparison.ResolveCanonicalPath(Path.Combine(alias, "..")),
-                    Is.EqualTo(FilePathComparison.ResolveCanonicalPath(targetParent)));
-                Assert.That(
-                    FilePathComparison.IsSameOrDescendant(
-                        targetParent,
-                        Path.Combine(alias, "..")),
-                    Is.True);
-                Assert.That(
-                    FilePathComparison.IsSameOrDescendant(
-                        lexicalParent,
-                        Path.Combine(alias, "..")),
-                    Is.False);
+                    Is.EqualTo(FilePathComparison.ResolveCanonicalPath(targetParent))
+                );
+                Assert.That(FilePathComparison.IsSameOrDescendant(targetParent, Path.Combine(alias, "..")), Is.True);
+                Assert.That(FilePathComparison.IsSameOrDescendant(lexicalParent, Path.Combine(alias, "..")), Is.False);
             });
         }
         finally
@@ -436,7 +378,8 @@ public class FilePathComparisonTests
             Assert.That(
                 resolved.StartsWith(root, PathBoundary.Comparison),
                 Is.False,
-                $"A broken symlink must resolve to its target, not its in-root path. Got: {resolved}");
+                $"A broken symlink must resolve to its target, not its in-root path. Got: {resolved}"
+            );
             Assert.That(resolved, Is.EqualTo(Path.GetFullPath(missingTarget)));
         }
         finally
@@ -506,7 +449,8 @@ public class FilePathComparisonTests
             Assert.That(
                 resolved.StartsWith(root, PathBoundary.Comparison),
                 Is.False,
-                $"An intermediate symlinked directory must resolve to its target, not its in-root path. Got: {resolved}");
+                $"An intermediate symlinked directory must resolve to its target, not its in-root path. Got: {resolved}"
+            );
             Assert.That(resolved, Is.EqualTo(outsideLeaf));
         }
         finally
@@ -620,8 +564,7 @@ public class FilePathComparisonTests
             Assert.Multiple(() =>
             {
                 Assert.Throws<IOException>(() => FilePathComparison.ResolveCanonicalPath(clip));
-                Assert.Throws<IOException>(
-                    () => FilePathComparison.IsSameOrDescendant(temporaryRoot, clip));
+                Assert.Throws<IOException>(() => FilePathComparison.IsSameOrDescendant(temporaryRoot, clip));
             });
         }
         finally
@@ -652,26 +595,28 @@ public class FilePathComparisonTests
                     listed.Add(Path.TrimEndingDirectorySeparator(directory));
                     return Directory.GetFileSystemEntries(directory);
                 },
-                onProbe: path => probed.Add(path));
+                onProbe: path => probed.Add(path)
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     context.IsSameOrDescendantOfCanonicalRoot(canonicalRoot, clip, out string identity),
-                    Is.True);
+                    Is.True
+                );
                 Assert.That(identity, Is.EqualTo(Path.Combine(canonicalRoot, "Media", "clip.bin")));
                 Assert.That(listed, Is.Not.Empty);
                 Assert.That(
-                    listed.All(path =>
-                        FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
+                    listed.All(path => FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
                     Is.True,
-                    "Resolving the root once verifies its ancestors; a later lookup must start below it.");
+                    "Resolving the root once verifies its ancestors; a later lookup must start below it."
+                );
                 Assert.That(probed, Is.Not.Empty);
                 Assert.That(
-                    probed.All(path =>
-                        FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
+                    probed.All(path => FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
                     Is.True,
-                    "Ancestor existence and link-target probes must not return with the fast path.");
+                    "Ancestor existence and link-target probes must not return with the fast path."
+                );
             });
         }
         finally
@@ -695,7 +640,8 @@ public class FilePathComparisonTests
             FilePathComparison.ResolveCanonicalPath(temporaryRoot),
             "Locked",
             "Media",
-            "clip.bin");
+            "clip.bin"
+        );
         UnixFileMode? originalMode = null;
         try
         {
@@ -706,16 +652,16 @@ public class FilePathComparisonTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    context.IsSameOrDescendantOfCanonicalRoot(ownedRoot, clip, out string outside),
-                    Is.False);
+                Assert.That(context.IsSameOrDescendantOfCanonicalRoot(ownedRoot, clip, out string outside), Is.False);
                 Assert.That(outside, Is.EqualTo(expectedIdentity));
                 Assert.That(
                     context.IsSameOrDescendantOfCanonicalRoot(
                         enclosingRoot,
                         Path.Combine(locked, "Media", ".", "clip.bin"),
-                        out string inside),
-                    Is.True);
+                        out string inside
+                    ),
+                    Is.True
+                );
                 Assert.That(inside, Is.EqualTo(expectedIdentity));
             });
         }
@@ -748,9 +694,7 @@ public class FilePathComparisonTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    context.IsSameOrDescendantOfCanonicalRoot(ownedRoot, alias, out string identity),
-                    Is.True);
+                Assert.That(context.IsSameOrDescendantOfCanonicalRoot(ownedRoot, alias, out string identity), Is.True);
                 Assert.That(identity, Is.EqualTo(Path.Combine(ownedRoot, "resource.bin")));
             });
         }
@@ -786,13 +730,9 @@ public class FilePathComparisonTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    context.IsSameOrDescendantOfCanonicalRoot(ownedRoot, alias, out string escaped),
-                    Is.False);
+                Assert.That(context.IsSameOrDescendantOfCanonicalRoot(ownedRoot, alias, out string escaped), Is.False);
                 Assert.That(escaped, Is.EqualTo(outsideIdentity));
-                Assert.That(
-                    context.IsSameOrDescendantOfCanonicalRoot(ownedRoot, kept, out string inside),
-                    Is.True);
+                Assert.That(context.IsSameOrDescendantOfCanonicalRoot(ownedRoot, kept, out string inside), Is.True);
                 Assert.That(inside, Is.EqualTo(Path.Combine(ownedRoot, "Locked", "kept.bin")));
             });
         }
@@ -820,9 +760,7 @@ public class FilePathComparisonTests
             var context = FilePathComparison.CreateResolutionContext();
             string enclosingRoot = context.ResolveCanonicalPath(temporaryRoot);
 
-            Assert.That(
-                context.IsSameOrDescendantOfCanonicalRoot(enclosingRoot, clip, out _),
-                Is.True);
+            Assert.That(context.IsSameOrDescendantOfCanonicalRoot(enclosingRoot, clip, out _), Is.True);
             // A root beneath the unlisted directory could be spelled another way, so the cached
             // denial must not let it resolve.
             Assert.Throws<IOException>(() => context.ResolveCanonicalPath(nestedRoot));
@@ -851,18 +789,17 @@ public class FilePathComparisonTests
             Exception refusal = refusedByShare
                 ? new IOException("Network access is denied.", unchecked((int)0x80070041))
                 : new UnauthorizedAccessException("Access to the path is denied.");
-            FilePathComparison.ResolutionContext context =
-                CreateContextFailingToList(canonicalShare, refusal);
+            FilePathComparison.ResolutionContext context = CreateContextFailingToList(canonicalShare, refusal);
             string enclosingRoot = context.ResolveCanonicalPath(temporaryRoot);
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     context.IsSameOrDescendantOfCanonicalRoot(enclosingRoot, clip, out string identity),
-                    Is.True);
+                    Is.True
+                );
                 Assert.That(identity, Is.EqualTo(Path.Combine(canonicalShare, "Media", "clip.bin")));
-                IOException? strict = Assert.Throws<IOException>(
-                    () => context.ResolveCanonicalPath(clip));
+                IOException? strict = Assert.Throws<IOException>(() => context.ResolveCanonicalPath(clip));
                 Assert.That(strict?.InnerException, Is.SameAs(refusal));
             });
         }
@@ -888,11 +825,13 @@ public class FilePathComparisonTests
             var failure = new IOException("The listing failed.", hResult);
             FilePathComparison.ResolutionContext context = CreateContextFailingToList(
                 FilePathComparison.ResolveCanonicalPath(share),
-                failure);
+                failure
+            );
             string enclosingRoot = context.ResolveCanonicalPath(temporaryRoot);
 
-            IOException? thrown = Assert.Throws<IOException>(
-                () => context.IsSameOrDescendantOfCanonicalRoot(enclosingRoot, clip, out _));
+            IOException? thrown = Assert.Throws<IOException>(() =>
+                context.IsSameOrDescendantOfCanonicalRoot(enclosingRoot, clip, out _)
+            );
             Assert.That(thrown?.InnerException, Is.SameAs(failure));
         }
         finally
@@ -903,12 +842,14 @@ public class FilePathComparisonTests
 
     private static FilePathComparison.ResolutionContext CreateContextFailingToList(
         string failingDirectory,
-        Exception failure)
+        Exception failure
+    )
     {
         return new FilePathComparison.ResolutionContext(directory =>
             string.Equals(directory, failingDirectory, StringComparison.Ordinal)
                 ? throw failure
-                : Directory.GetFileSystemEntries(directory));
+                : Directory.GetFileSystemEntries(directory)
+        );
     }
 
     // Grants traverse (execute) permission only, so entries can be reached by name but the
@@ -917,7 +858,8 @@ public class FilePathComparisonTests
     [UnsupportedOSPlatform("windows")]
     private static UnixFileMode MakeTraverseOnly(string directory)
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Unix directory permissions are required.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Unix directory permissions are required.");
         UnixFileMode original = File.GetUnixFileMode(directory);
         File.SetUnixFileMode(directory, UnixFileMode.UserExecute);
         try
@@ -937,14 +879,13 @@ public class FilePathComparisonTests
     [UnsupportedOSPlatform("windows")]
     private static void RestoreMode(string directory, UnixFileMode? original)
     {
-        if (original is { } mode) File.SetUnixFileMode(directory, mode);
+        if (original is { } mode)
+            File.SetUnixFileMode(directory, mode);
     }
 
     private static string CreateTemporaryDirectory()
     {
-        string path = Path.Combine(
-            Path.GetTempPath(),
-            $"beutl-path-comparison-{Guid.NewGuid():N}");
+        string path = Path.Combine(Path.GetTempPath(), $"beutl-path-comparison-{Guid.NewGuid():N}");
         Directory.CreateDirectory(path);
         return path;
     }
@@ -953,7 +894,8 @@ public class FilePathComparisonTests
     {
         string path = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
-            "path-boundary-" + Guid.NewGuid().ToString("N"));
+            "path-boundary-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(path);
         return FilePathComparison.ResolveCanonicalPath(path);
     }

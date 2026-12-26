@@ -78,7 +78,8 @@ public sealed class DuckingAudioTests
     {
         using var fixture = new WaveScene(
             index => Burst(index, 210, 440, 0.40f) + Burst(index, 710, 960, 0.12f),
-            index => Burst(index, 210, 440, -0.40f) + Burst(index, 710, 960, 0.12f));
+            index => Burst(index, 210, 440, -0.40f) + Burst(index, 710, 960, 0.12f)
+        );
         var (music, voice) = RenderPreview(fixture.Scene);
 
         Assert.Multiple(() =>
@@ -118,9 +119,20 @@ public sealed class DuckingAudioTests
         using var fixture = new WaveScene(second: index => Burst(index, 890, 1100, 0.35f), musicRate: musicRate);
         var (left, right) = RenderPreview(fixture.Scene);
 
-        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, TestShell.Decoders, SampleRate);
+        using var exporter = ExportRendererFactory.CreateComposer(
+            fixture.Scene,
+            TestShell.FontManager,
+            TestShell.Decoders,
+            SampleRate
+        );
         using var progress = new Subject<MediaTime>();
-        using var provider = new SampleProviderImpl(fixture.Scene, exporter, SampleRate, progress, AudioChannelLayout.Stereo);
+        using var provider = new SampleProviderImpl(
+            fixture.Scene,
+            exporter,
+            SampleRate,
+            progress,
+            AudioChannelLayout.Stereo
+        );
         using var exported = await provider.ReadNextSamples(Frames(DurationMs));
 
         Assert.That(exported, Is.Not.Null);
@@ -215,9 +227,14 @@ public sealed class DuckingAudioTests
         fixture.Music.Effect.Value = null;
         var (left, right) = RenderPreview(fixture.Scene);
 
-        AssertBits(left, Enumerable.Range(0, Frames(DurationMs)).Select(index => index >= Frames(MusicStartMs) ? MusicLevel : 0f));
-        AssertBits(right, Enumerable.Range(0, Frames(DurationMs))
-            .Select(index => FirstBurst(index) + SecondBurst(index)));
+        AssertBits(
+            left,
+            Enumerable.Range(0, Frames(DurationMs)).Select(index => index >= Frames(MusicStartMs) ? MusicLevel : 0f)
+        );
+        AssertBits(
+            right,
+            Enumerable.Range(0, Frames(DurationMs)).Select(index => FirstBurst(index) + SecondBurst(index))
+        );
     }
 
     [AvaloniaTest]
@@ -229,9 +246,20 @@ public sealed class DuckingAudioTests
         fixture.Ducking.SourceLayers.Add(fixture.FirstVoiceLayer);
         var (left, right) = RenderPreview(fixture.Scene);
 
-        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, TestShell.Decoders, SampleRate);
+        using var exporter = ExportRendererFactory.CreateComposer(
+            fixture.Scene,
+            TestShell.FontManager,
+            TestShell.Decoders,
+            SampleRate
+        );
         using var progress = new Subject<MediaTime>();
-        using var provider = new SampleProviderImpl(fixture.Scene, exporter, SampleRate, progress, AudioChannelLayout.Stereo);
+        using var provider = new SampleProviderImpl(
+            fixture.Scene,
+            exporter,
+            SampleRate,
+            progress,
+            AudioChannelLayout.Stereo
+        );
         using var exported = await provider.ReadNextSamples(Frames(DurationMs));
 
         Assert.That(exported, Is.Not.Null);
@@ -272,15 +300,30 @@ public sealed class DuckingAudioTests
     {
         // The group and its narration start at 1 s, and 4096 frames does not divide the group start.
         using var fixture = new WaveScene(
-            groupNarration: true, groupStartMs: 1000, narrationStartMs: 1000, durationMs: 1800);
+            groupNarration: true,
+            groupStartMs: 1000,
+            narrationStartMs: 1000,
+            durationMs: 1800
+        );
         fixture.SecondVoiceLayer.IsAudioMuted.Value = true;
         fixture.Ducking.SourceLayers.Clear();
         fixture.Ducking.SourceLayers.Add(fixture.FirstVoiceLayer);
         var (left, right) = RenderPreview(fixture.Scene, blockSize: 4096, durationMs: 1800);
 
-        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, TestShell.Decoders, SampleRate);
+        using var exporter = ExportRendererFactory.CreateComposer(
+            fixture.Scene,
+            TestShell.FontManager,
+            TestShell.Decoders,
+            SampleRate
+        );
         using var progress = new Subject<MediaTime>();
-        using var provider = new SampleProviderImpl(fixture.Scene, exporter, SampleRate, progress, AudioChannelLayout.Stereo);
+        using var provider = new SampleProviderImpl(
+            fixture.Scene,
+            exporter,
+            SampleRate,
+            progress,
+            AudioChannelLayout.Stereo
+        );
         using var exported = await provider.ReadNextSamples(Frames(1800));
 
         Assert.That(exported, Is.Not.Null);
@@ -307,7 +350,8 @@ public sealed class DuckingAudioTests
             groupStartMs: 1000,
             groupLengthMs: 800,
             narrationStartMs: 900,
-            durationMs: 2100);
+            durationMs: 2100
+        );
         fixture.SecondVoiceLayer.IsAudioMuted.Value = true;
         fixture.Ducking.SourceLayers.Clear();
         fixture.Ducking.SourceLayers.Add(fixture.FirstVoiceLayer);
@@ -348,7 +392,10 @@ public sealed class DuckingAudioTests
         fixture.SecondVoiceLayer.IsAudioMuted.Value = true;
         fixture.Ducking.SourceLayers.Clear();
         fixture.Ducking.SourceLayers.Add(fixture.FirstVoiceLayer);
-        using var composer = new SceneComposer(fixture.Scene, new SceneRenderServices(TestShell.FontManager, TestShell.Decoders))
+        using var composer = new SceneComposer(
+            fixture.Scene,
+            new SceneRenderServices(TestShell.FontManager, TestShell.Decoders)
+        )
         {
             SampleRate = SampleRate,
             ChannelLayout = AudioChannelLayout.Stereo,
@@ -357,8 +404,10 @@ public sealed class DuckingAudioTests
         var leading = new TimeRange(MediaTime.Zero, MediaTime.FromSamples(12500, SampleRate));
         const int blockStart = 10500;
         const int probe = 1950; // block frame 10500 + 1950 = 12450, 259.375 ms
-        var block = new TimeRange(MediaTime.FromSamples(blockStart, SampleRate),
-            MediaTime.FromSamples(6500, SampleRate));
+        var block = new TimeRange(
+            MediaTime.FromSamples(blockStart, SampleRate),
+            MediaTime.FromSamples(6500, SampleRate)
+        );
 
         using AudioBuffer seed = composer.Compose(leading)!;
         using AudioBuffer loud = composer.Compose(block)!;
@@ -383,9 +432,14 @@ public sealed class DuckingAudioTests
         fixture.Music.Effect.Value = null;
         var (left, right) = RenderPreview(fixture.Scene);
 
-        AssertBits(left, Enumerable.Range(0, Frames(DurationMs)).Select(index => index >= Frames(MusicStartMs) ? MusicLevel : 0f));
-        AssertBits(right, Enumerable.Range(0, Frames(DurationMs))
-            .Select(index => FirstBurst(index) + SecondBurst(index)));
+        AssertBits(
+            left,
+            Enumerable.Range(0, Frames(DurationMs)).Select(index => index >= Frames(MusicStartMs) ? MusicLevel : 0f)
+        );
+        AssertBits(
+            right,
+            Enumerable.Range(0, Frames(DurationMs)).Select(index => FirstBurst(index) + SecondBurst(index))
+        );
     }
 
     [AvaloniaTest]
@@ -394,19 +448,33 @@ public sealed class DuckingAudioTests
         using var fixture = new WaveScene();
         using var history = new PropertyEditorTestHost.HistoryScope(fixture.Scene);
         var move = new LayerMoveService(history.History);
-        move.ApplyMove(fixture.Scene, 1, 4, [fixture.Scene.Children.Single(element => element.Objects.Contains(fixture.FirstVoice))]);
+        move.ApplyMove(
+            fixture.Scene,
+            1,
+            4,
+            [fixture.Scene.Children.Single(element => element.Objects.Contains(fixture.FirstVoice))]
+        );
         Assert.That(fixture.FirstVoiceLayer.ZIndex.Value, Is.EqualTo(4));
 
         Uri path = fixture.Scene.Uri!;
-        CoreSerializer.StoreToUri(fixture.Scene, path, CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects);
+        CoreSerializer.StoreToUri(
+            fixture.Scene,
+            path,
+            CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects
+        );
         var restored = CoreSerializer.RestoreFromUri<Scene>(path);
         var effect = restored.EnumerateAllChildren<DuckingEffect>().Single();
 
         Assert.Multiple(() =>
         {
-            Assert.That(effect.SourceLayers.Select(source => source.Id),
-                Is.EqualTo(new[] { fixture.FirstVoiceLayer.Id.Value, fixture.SecondVoiceLayer.Id.Value }));
-            Assert.That(restored.Layers.Single(layer => layer.Id.Value == effect.SourceLayers[0].Id).ZIndex.Value, Is.EqualTo(4));
+            Assert.That(
+                effect.SourceLayers.Select(source => source.Id),
+                Is.EqualTo(new[] { fixture.FirstVoiceLayer.Id.Value, fixture.SecondVoiceLayer.Id.Value })
+            );
+            Assert.That(
+                restored.Layers.Single(layer => layer.Id.Value == effect.SourceLayers[0].Id).ZIndex.Value,
+                Is.EqualTo(4)
+            );
             Assert.That(effect.Threshold.Value, Is.EqualTo(-16f));
             Assert.That(effect.Reduction.Value, Is.EqualTo(ReductionDb));
             Assert.That(effect.Attack.Value, Is.EqualTo(AttackMs));
@@ -418,9 +486,16 @@ public sealed class DuckingAudioTests
         Assert.That(left[Frames(800)], Is.EqualTo(s_duckedLevel).Within(1e-6f));
     }
 
-    private static (float[] Left, float[] Right) RenderPreview(Scene scene, int blockSize = 5760, int durationMs = DurationMs)
+    private static (float[] Left, float[] Right) RenderPreview(
+        Scene scene,
+        int blockSize = 5760,
+        int durationMs = DurationMs
+    )
     {
-        using var composer = new SceneComposer(scene, new SceneRenderServices(TestShell.FontManager, TestShell.Decoders))
+        using var composer = new SceneComposer(
+            scene,
+            new SceneRenderServices(TestShell.FontManager, TestShell.Decoders)
+        )
         {
             SampleRate = SampleRate,
             ChannelLayout = AudioChannelLayout.Stereo,
@@ -430,16 +505,20 @@ public sealed class DuckingAudioTests
         for (int start = 0; start < left.Length; start += blockSize)
         {
             int count = Math.Min(blockSize, left.Length - start);
-            using AudioBuffer audio = composer.Compose(new TimeRange(
-                MediaTime.FromSamples(start, SampleRate), MediaTime.FromSamples(count, SampleRate)))!;
+            using AudioBuffer audio = composer.Compose(
+                new TimeRange(MediaTime.FromSamples(start, SampleRate), MediaTime.FromSamples(count, SampleRate))
+            )!;
             audio.GetChannelData(0).CopyTo(left.AsSpan(start, count));
             audio.GetChannelData(1).CopyTo(right.AsSpan(start, count));
         }
         return (left, right);
     }
 
-    private static void AssertBits(IEnumerable<float> actual, IEnumerable<float> expected)
-        => Assert.That(actual.Select(BitConverter.SingleToInt32Bits), Is.EqualTo(expected.Select(BitConverter.SingleToInt32Bits)));
+    private static void AssertBits(IEnumerable<float> actual, IEnumerable<float> expected) =>
+        Assert.That(
+            actual.Select(BitConverter.SingleToInt32Bits),
+            Is.EqualTo(expected.Select(BitConverter.SingleToInt32Bits))
+        );
 
     private static int Frames(int milliseconds) => milliseconds * (SampleRate / 1000);
 
@@ -449,8 +528,8 @@ public sealed class DuckingAudioTests
 
     private static float SecondBurst(int index) => Burst(index, 710, 960, 0.35f);
 
-    private static float Burst(int index, int startMs, int endMs, float level)
-        => index >= Frames(startMs) && index < Frames(endMs)
+    private static float Burst(int index, int startMs, int endMs, float level) =>
+        index >= Frames(startMs) && index < Frames(endMs)
             ? level * (float)Math.Cos(2 * Math.PI * 1000 * (index - Frames(startMs)) / SampleRate)
             : 0f;
 
@@ -460,9 +539,15 @@ public sealed class DuckingAudioTests
         private readonly WaveDecoderInfo _decoder = new();
 
         public WaveScene(
-            Func<int, float>? first = null, Func<int, float>? second = null, int musicRate = SampleRate,
-            bool groupNarration = false, int groupStartMs = 0, int groupLengthMs = 0,
-            int narrationStartMs = 0, int durationMs = DurationMs)
+            Func<int, float>? first = null,
+            Func<int, float>? second = null,
+            int musicRate = SampleRate,
+            bool groupNarration = false,
+            int groupStartMs = 0,
+            int groupLengthMs = 0,
+            int narrationStartMs = 0,
+            int durationMs = DurationMs
+        )
         {
             TestShell.Decoders.Register(_decoder);
             try
@@ -487,14 +572,27 @@ public sealed class DuckingAudioTests
                     SecondVoiceLayer = AddLayer(2, "Interview");
                 }
                 Music = AddClip(MusicLayer, MusicStartMs, _ => (MusicLevel, 0f), musicRate, durationMs);
-                FirstVoice = AddClip(FirstVoiceLayer, groupNarration ? narrationStartMs : 0,
-                    index => (0f, (first ?? FirstBurst)(index)), endMs: durationMs);
-                SecondVoice = AddClip(SecondVoiceLayer, 0, index => (0f, (second ?? SecondBurst)(index)), endMs: durationMs);
+                FirstVoice = AddClip(
+                    FirstVoiceLayer,
+                    groupNarration ? narrationStartMs : 0,
+                    index => (0f, (first ?? FirstBurst)(index)),
+                    endMs: durationMs
+                );
+                SecondVoice = AddClip(
+                    SecondVoiceLayer,
+                    0,
+                    index => (0f, (second ?? SecondBurst)(index)),
+                    endMs: durationMs
+                );
                 if (groupNarration)
                 {
                     Group = new SoundGroup();
-                    AddGroup(GroupLayer!, Group, groupStartMs,
-                        groupLengthMs > 0 ? groupLengthMs : durationMs - groupStartMs);
+                    AddGroup(
+                        GroupLayer!,
+                        Group,
+                        groupStartMs,
+                        groupLengthMs > 0 ? groupLengthMs : durationMs - groupStartMs
+                    );
                 }
                 Ducking = new DuckingEffect
                 {
@@ -548,8 +646,12 @@ public sealed class DuckingAudioTests
         }
 
         private SourceSound AddClip(
-            TimelineLayer layer, int startMs, Func<int, (float Left, float Right)> sample, int rate = SampleRate,
-            int endMs = DurationMs)
+            TimelineLayer layer,
+            int startMs,
+            Func<int, (float Left, float Right)> sample,
+            int rate = SampleRate,
+            int endMs = DurationMs
+        )
         {
             int lengthMs = endMs - startMs;
             string name = layer.Name.Value;

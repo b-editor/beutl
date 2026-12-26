@@ -32,13 +32,17 @@ namespace Beutl.HeadlessUITests;
 // menu before the focused view, and AppKit decides which key matches which entry. The window stays transparent.
 internal static partial class NativeTimelineTestHost
 {
-    private const ulong Shift = 1UL << 17, Control = 1UL << 18, Option = 1UL << 19, Command = 1UL << 20;
+    private const ulong Shift = 1UL << 17,
+        Control = 1UL << 18,
+        Option = 1UL << 19,
+        Command = 1UL << 20;
 
     private static int RunMenuShortcuts(string[] args)
     {
         BeutlHomeIsolation.Begin("beutl-native-menu");
         OpenALPreload.EnsureLoaded();
-        return Program.BuildAvaloniaApp()
+        return Program
+            .BuildAvaloniaApp()
             .AfterSetup(_ => Dispatcher.UIThread.Post(CheckMenuShortcuts, DispatcherPriority.Send))
             .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
@@ -58,7 +62,9 @@ internal static partial class NativeTimelineTestHost
             var viewModel = (MainViewModel)window.DataContext!;
             string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "native-menu");
             Directory.CreateDirectory(location);
-            Project project = (await viewModel.ProjectService.CreateProject(640, 480, new Rational(30), 44100, "native-menu", location))!;
+            Project project = (
+                await viewModel.ProjectService.CreateProject(640, 480, new Rational(30), 44100, "native-menu", location)
+            )!;
             viewModel.EditorService.ActivateTabItem(project.Items.OfType<Scene>().First());
             await Task.Delay(2000);
             var editor = (EditViewModel)viewModel.EditorService.SelectedTabItem.Value!.Context.Value;
@@ -108,12 +114,24 @@ internal static partial class NativeTimelineTestHost
 
         Assert.Multiple(() =>
         {
-            foreach ((string title, string key) in new[]
-            {
-                (Strings.OpenSettingsMenu, "⌘,"), ("Hide Others", "⌥⌘h"), (Strings.CloseTab, "⌘w"), (Strings.CloseProject, "⇧⌘w"),
-                (Strings.Undo, "⌘z"), (Strings.Redo, "⇧⌘z"), (Strings.Cut, "⌘x"), (Strings.Copy, "⌘c"), (Strings.Paste, "⌘v"),
-                (Strings.SelectAll, "⌘a"), (Strings.ToggleFullScreen, "⌃⌘f"), (Strings.MinimizeWindow, "⌘m"), (Strings.TutorialsMenu, "⇧⌘/"),
-            })
+            foreach (
+                (string title, string key) in new[]
+                {
+                    (Strings.OpenSettingsMenu, "⌘,"),
+                    ("Hide Others", "⌥⌘h"),
+                    (Strings.CloseTab, "⌘w"),
+                    (Strings.CloseProject, "⇧⌘w"),
+                    (Strings.Undo, "⌘z"),
+                    (Strings.Redo, "⇧⌘z"),
+                    (Strings.Cut, "⌘x"),
+                    (Strings.Copy, "⌘c"),
+                    (Strings.Paste, "⌘v"),
+                    (Strings.SelectAll, "⌘a"),
+                    (Strings.ToggleFullScreen, "⌃⌘f"),
+                    (Strings.MinimizeWindow, "⌘m"),
+                    (Strings.TutorialsMenu, "⇧⌘/"),
+                }
+            )
             {
                 Assert.That(keys.GetValueOrDefault(title), Is.EqualTo(key), title);
             }
@@ -129,8 +147,12 @@ internal static partial class NativeTimelineTestHost
             if (ToManaged(Send(item, Selector("keyEquivalent"))) is { Length: > 0 } key)
             {
                 long mask = Send(item, Selector("keyEquivalentModifierMask"));
-                keys[ToManaged(Send(item, Selector("title")))] = ((mask & (long)Control) != 0 ? "⌃" : "") + ((mask & (long)Option) != 0 ? "⌥" : "")
-                    + ((mask & (long)Shift) != 0 ? "⇧" : "") + ((mask & (long)Command) != 0 ? "⌘" : "") + key;
+                keys[ToManaged(Send(item, Selector("title")))] =
+                    ((mask & (long)Control) != 0 ? "⌃" : "")
+                    + ((mask & (long)Option) != 0 ? "⌥" : "")
+                    + ((mask & (long)Shift) != 0 ? "⇧" : "")
+                    + ((mask & (long)Command) != 0 ? "⌘" : "")
+                    + key;
             }
 
             nint submenu = Send(item, Selector("submenu"));
@@ -141,13 +163,28 @@ internal static partial class NativeTimelineTestHost
 
     private static async Task CheckTextBoxAsync(Window window, Grid root, EditViewModel editor)
     {
-        var box = new TextBox { Width = 300, Height = 80, AcceptsReturn = true, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ZIndex = 1000 };
+        var box = new TextBox
+        {
+            Width = 300,
+            Height = 80,
+            AcceptsReturn = true,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            ZIndex = 1000,
+        };
         Grid.SetRowSpan(box, 3);
         root.Children.Add(box);
         await Task.Delay(200);
         box.Focus();
         foreach (string text in new[] { "hello", " ", "world" })
-            box.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text, Source = box });
+            box.RaiseEvent(
+                new TextInputEventArgs
+                {
+                    RoutedEvent = InputElement.TextInputEvent,
+                    Text = text,
+                    Source = box,
+                }
+            );
         editor.ToggleMarkerAtCurrentTime();
         int markers = editor.Scene.Markers.Count;
 
@@ -193,16 +230,34 @@ internal static partial class NativeTimelineTestHost
         int markers = editor.Scene.Markers.Count;
         Press(window, 6, "z", Command);
         await Task.Delay(300);
-        Assert.That(editor.Scene.Markers.Count, Is.EqualTo(markers - 1), "Cmd+Z away from a text box undoes the scene.");
+        Assert.That(
+            editor.Scene.Markers.Count,
+            Is.EqualTo(markers - 1),
+            "Cmd+Z away from a text box undoes the scene."
+        );
         Press(window, 6, "Z", Command | Shift);
         await Task.Delay(300);
-        Assert.That(editor.Scene.Markers.Count, Is.EqualTo(markers), "Shift+Cmd+Z away from a text box redoes the scene.");
+        Assert.That(
+            editor.Scene.Markers.Count,
+            Is.EqualTo(markers),
+            "Shift+Cmd+Z away from a text box redoes the scene."
+        );
     }
 
     private static async Task CheckTimelineAsync(Window window, MainView view, EditViewModel editor)
     {
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(1),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         await Task.Delay(300);
         Element clip = editor.Scene.Children.First();
         var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
@@ -254,15 +309,29 @@ internal static partial class NativeTimelineTestHost
             await Task.Delay(200);
             AssertKeyEquivalents();
 
-            ((Control)floating.GetVisualDescendants().OfType<ToolTabContent>()
-                .Single(content => ReferenceEquals(content.DataContext, tool)).Content!).Focus();
+            (
+                (Control)
+                    floating
+                        .GetVisualDescendants()
+                        .OfType<ToolTabContent>()
+                        .Single(content => ReferenceEquals(content.DataContext, tool))
+                        .Content!
+            ).Focus();
             int markers = editor.Scene.Markers.Count;
             Press(floating, 46, "m", 0);
             await Task.Delay(200);
-            Assert.That(editor.Scene.Markers.Count, Is.Not.EqualTo(markers), "M in a floating window toggles a marker.");
+            Assert.That(
+                editor.Scene.Markers.Count,
+                Is.Not.EqualTo(markers),
+                "M in a floating window toggles a marker."
+            );
             Assert.That(Press(floating, 6, "z", Command), Is.True, "The floating window's menu takes Cmd+Z.");
             await Task.Delay(300);
-            Assert.That(editor.Scene.Markers.Count, Is.EqualTo(markers), "Cmd+Z in a floating window undoes the scene.");
+            Assert.That(
+                editor.Scene.Markers.Count,
+                Is.EqualTo(markers),
+                "Cmd+Z in a floating window undoes the scene."
+            );
         }
         finally
         {
@@ -289,10 +358,18 @@ internal static partial class NativeTimelineTestHost
         int tools = factory.EnumerateTools().Count();
         Press(window, 13, "w", Command);
         await Task.Delay(200);
-        Assert.That((factory.EnumerateTools().Count(), window.IsVisible), Is.EqualTo((tools, true)), "Cmd+W leaves the preview.");
+        Assert.That(
+            (factory.EnumerateTools().Count(), window.IsVisible),
+            Is.EqualTo((tools, true)),
+            "Cmd+W leaves the preview."
+        );
     }
 
-    private static async Task CheckSettingsAsync(Window window, IMacOSTopLevelPlatformHandle handle, IClassicDesktopStyleApplicationLifetime lifetime)
+    private static async Task CheckSettingsAsync(
+        Window window,
+        IMacOSTopLevelPlatformHandle handle,
+        IClassicDesktopStyleApplicationLifetime lifetime
+    )
     {
         Assert.That(Press(window, 43, ",", Command), Is.True, "The application menu takes Cmd+,.");
         await Task.Delay(1200);
@@ -302,7 +379,11 @@ internal static partial class NativeTimelineTestHost
         SetAlpha(dialogHandle.NSWindow, Selector("setAlphaValue:"), 0);
         Press(window, 43, ",", Command);
         await Task.Delay(300);
-        Assert.That(lifetime.Windows.OfType<SettingsDialog>().Count(), Is.EqualTo(1), "A second Cmd+, opens no other dialog.");
+        Assert.That(
+            lifetime.Windows.OfType<SettingsDialog>().Count(),
+            Is.EqualTo(1),
+            "A second Cmd+, opens no other dialog."
+        );
 
         // Its window has no File menu, so the key goes to the window as a key.
         Send(dialogHandle.NSWindow, Selector("showWindowMenuWithAppMenu"));
@@ -321,7 +402,8 @@ internal static partial class NativeTimelineTestHost
         // AppKit does not match ? to the entry's Shift+/, so this key arrives as a key.
         Press(window, 44, "?", Command | Shift);
         await Task.Delay(500);
-        FAContentDialog[] Dialogs() => [.. OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<FAContentDialog>()];
+        FAContentDialog[] Dialogs() =>
+            [.. OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<FAContentDialog>()];
         Assert.That(Dialogs(), Has.Length.EqualTo(1), "Cmd+? opens the tutorials.");
         Press(window, 44, "?", Command | Shift);
         await Task.Delay(300);
@@ -333,8 +415,12 @@ internal static partial class NativeTimelineTestHost
     // The entry's own command would take the screen for a Space transition.
     private static async Task CheckFullScreenKeyAsync(Window window)
     {
-        NativeMenuItem entry = NativeMenu.GetMenu(window)!.Items.OfType<NativeMenuItem>().Single(item => item.Header == Strings.View)
-            .Menu!.Items.OfType<NativeMenuItem>().Single(item => item.Header == Strings.ToggleFullScreen);
+        NativeMenuItem entry = NativeMenu
+            .GetMenu(window)!
+            .Items.OfType<NativeMenuItem>()
+            .Single(item => item.Header == Strings.View)
+            .Menu!.Items.OfType<NativeMenuItem>()
+            .Single(item => item.Header == Strings.ToggleFullScreen);
         int runs = 0;
         entry.Command = new ReactiveCommandSlim().WithSubscribe(() => runs++);
         await Task.Delay(100);
@@ -351,10 +437,18 @@ internal static partial class NativeTimelineTestHost
             return;
         }
 
-        var web = new NativeWebView { Width = 300, Height = 200, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ZIndex = 1000 };
+        var web = new NativeWebView
+        {
+            Width = 300,
+            Height = 200,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            ZIndex = 1000,
+        };
         web.EnvironmentRequested += (_, e) =>
         {
-            if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
+            if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple)
+                apple.NonPersistentDataStore = true;
         };
         Grid.SetRowSpan(web, 3);
         root.Children.Add(web);
@@ -369,7 +463,11 @@ internal static partial class NativeTimelineTestHost
 
         Press(window, 0, "a", Command);
         await Task.Delay(500);
-        Assert.That(await web.InvokeScript("window.getSelection().toString()"), Does.Contain("hello web"), "Select All in the page");
+        Assert.That(
+            await web.InvokeScript("window.getSelection().toString()"),
+            Does.Contain("hello web"),
+            "Select All in the page"
+        );
 
         // WKWebView has no undo: of its own, which a send to it directly would crash on.
         await web.InvokeScript("document.getElementById('t').focus(); document.execCommand('insertText', false, 'X');");
@@ -378,13 +476,18 @@ internal static partial class NativeTimelineTestHost
         await Task.Delay(100);
         Press(window, 6, "z", Command);
         await Task.Delay(500);
-        Assert.That(await web.InvokeScript("document.getElementById('t').value"), Does.Contain("abc").And.Not.Contain("X"), "Undo in the page");
+        Assert.That(
+            await web.InvokeScript("document.getElementById('t').value"),
+            Does.Contain("abc").And.Not.Contain("X"),
+            "Undo in the page"
+        );
 
         SendBoolean(handle.NSWindow, Selector("makeFirstResponder:"), handle.NSView);
         root.Children.Remove(web);
     }
 
-    private static bool Press(Window window, ushort keyCode, string chars, ulong flags) => Press(window, keyCode, chars, chars, flags);
+    private static bool Press(Window window, ushort keyCode, string chars, ulong flags) =>
+        Press(window, keyCode, chars, chars, flags);
 
     // The way NSApplication sends a key: the menu first and then the view. Returns whether the menu took it.
     private static bool Press(Window window, ushort keyCode, string chars, string charsIgnoringModifiers, ulong flags)
@@ -394,13 +497,32 @@ internal static partial class NativeTimelineTestHost
         nint pool = Send(GetClass("NSAutoreleasePool"), Selector("new"));
         try
         {
-            nint keyEvent = KeyEvent(GetClass("NSEvent"),
-                Selector("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
-                10, default, flags, 0, Send(handle.NSWindow, Selector("windowNumber")), 0, CreateString(chars), CreateString(charsIgnoringModifiers), 0, keyCode);
+            nint keyEvent = KeyEvent(
+                GetClass("NSEvent"),
+                Selector(
+                    "keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"
+                ),
+                10,
+                default,
+                flags,
+                0,
+                Send(handle.NSWindow, Selector("windowNumber")),
+                0,
+                CreateString(chars),
+                CreateString(charsIgnoringModifiers),
+                0,
+                keyCode
+            );
             // Through the queue, so that it is NSApplication's current event.
             PostEvent(app, Selector("postEvent:atStart:"), keyEvent, 1);
-            nint current = NextEvent(app, Selector("nextEventMatchingMask:untilDate:inMode:dequeue:"),
-                1UL << 10, Send(GetClass("NSDate"), Selector("distantPast")), CreateString("kCFRunLoopDefaultMode"), 1);
+            nint current = NextEvent(
+                app,
+                Selector("nextEventMatchingMask:untilDate:inMode:dequeue:"),
+                1UL << 10,
+                Send(GetClass("NSDate"), Selector("distantPast")),
+                CreateString("kCFRunLoopDefaultMode"),
+                1
+            );
             if (SendBoolean(Send(app, Selector("mainMenu")), Selector("performKeyEquivalent:"), current))
                 return true;
 
@@ -418,8 +540,19 @@ internal static partial class NativeTimelineTestHost
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nint KeyEvent(
-        nint receiver, nint selector, ulong type, NativePoint location, ulong flags, double timestamp, nint windowNumber, nint context,
-        nint characters, nint charactersIgnoringModifiers, byte isRepeat, ushort keyCode);
+        nint receiver,
+        nint selector,
+        ulong type,
+        NativePoint location,
+        ulong flags,
+        double timestamp,
+        nint windowNumber,
+        nint context,
+        nint characters,
+        nint charactersIgnoringModifiers,
+        byte isRepeat,
+        ushort keyCode
+    );
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial void SetAlpha(nint receiver, nint selector, double value);

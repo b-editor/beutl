@@ -39,21 +39,32 @@ public sealed partial class AgentRuntimeManager
     // observer misses none and gets none it was given in Stored. It runs on the runtime's timeline thread and must
     // not block.
     public Task<AgentThreadObservation> ObserveThreadAsync(
-        string projectPath, Guid threadId, Action<AgentTimelineEvent> observer, CancellationToken cancellationToken = default)
-        => ObserveThreadAsync(projectPath, threadId, observer, onRewound: null, cancellationToken);
+        string projectPath,
+        Guid threadId,
+        Action<AgentTimelineEvent> observer,
+        CancellationToken cancellationToken = default
+    ) => ObserveThreadAsync(projectPath, threadId, observer, onRewound: null, cancellationToken);
 
     public async Task<AgentThreadObservation> ObserveThreadAsync(
-        string projectPath, Guid threadId, Action<AgentTimelineEvent> observer, Action<AgentThreadRewound>? onRewound,
-        CancellationToken cancellationToken = default)
+        string projectPath,
+        Guid threadId,
+        Action<AgentTimelineEvent> observer,
+        Action<AgentThreadRewound>? onRewound,
+        CancellationToken cancellationToken = default
+    )
     {
-        var result = new TaskCompletionSource<AgentThreadObservation>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result = new TaskCompletionSource<AgentThreadObservation>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         using var cancellation = cancellationToken.Register(() => result.TrySetCanceled(cancellationToken));
         var registration = new ThreadObserver(observer, onRewound);
         Func<Task> action = async () =>
         {
             try
             {
-                var stored = await _store.ReadTimelineAsync(projectPath, threadId, cancellationToken).ConfigureAwait(false);
+                var stored = await _store
+                    .ReadTimelineAsync(projectPath, threadId, cancellationToken)
+                    .ConfigureAwait(false);
                 _observers.AddOrUpdate(threadId, _ => [registration], (_, list) => list.Add(registration));
                 var observation = new AgentThreadObservation(stored, () => RemoveObserver(threadId, registration));
                 // A caller that gave up gets nothing, so nothing must stay registered for it.
@@ -102,9 +113,11 @@ public sealed partial class AgentRuntimeManager
         while (_observers.TryGetValue(threadId, out var list))
         {
             var remaining = list.Remove(observer);
-            if (remaining.IsEmpty
+            if (
+                remaining.IsEmpty
                     ? _observers.TryRemove(new KeyValuePair<Guid, ImmutableList<ThreadObserver>>(threadId, list))
-                    : _observers.TryUpdate(threadId, remaining, list))
+                    : _observers.TryUpdate(threadId, remaining, list)
+            )
                 return;
         }
     }

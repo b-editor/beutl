@@ -37,9 +37,11 @@ public sealed partial class CreateNewProject : LargeContentDialog
         if (ViewModel is { } viewModel)
         {
             // The generic editor's values take no XAML binding, so they are bound here.
-            SizeEditor.Bind(Vector2Editor<int>.FirstValueProperty, viewModel.Width.ToPropertyBinding(BindingMode.TwoWay))
+            SizeEditor
+                .Bind(Vector2Editor<int>.FirstValueProperty, viewModel.Width.ToPropertyBinding(BindingMode.TwoWay))
                 .DisposeWith(_bindings);
-            SizeEditor.Bind(Vector2Editor<int>.SecondValueProperty, viewModel.Height.ToPropertyBinding(BindingMode.TwoWay))
+            SizeEditor
+                .Bind(Vector2Editor<int>.SecondValueProperty, viewModel.Height.ToPropertyBinding(BindingMode.TwoWay))
                 .DisposeWith(_bindings);
             _bindings.Add(ProposedNameSelection.Keep(viewModel, NameBox));
         }
@@ -87,11 +89,13 @@ public sealed partial class CreateNewProject : LargeContentDialog
     // A double click on a template creates the project from it, as selecting it and pressing Create does.
     private void Template_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (ViewModel is not { } viewModel
+        if (
+            ViewModel is not { } viewModel
             || e.Source is not ILogical source
             || source.GetSelfAndLogicalAncestors().OfType<Button>().Any()
             || source.GetSelfAndLogicalAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext
-                is not ProjectTemplateItem template)
+                is not ProjectTemplateItem template
+        )
         {
             return;
         }
@@ -112,8 +116,7 @@ public sealed partial class CreateNewProject : LargeContentDialog
 
     private async void PickLocation(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is { } viewModel
-            && await LocationPicker.PickFolderAsync(this) is { } localPath)
+        if (ViewModel is { } viewModel && await LocationPicker.PickFolderAsync(this) is { } localPath)
         {
             viewModel.Location.Value = localPath;
         }
@@ -121,9 +124,11 @@ public sealed partial class CreateNewProject : LargeContentDialog
 
     private void RenameTemplate_Click(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { TemplateLibrary: not null } viewModel
+        if (
+            ViewModel is not { TemplateLibrary: not null } viewModel
             || (sender as Control)?.DataContext is not ProjectTemplateItem template
-            || FindCard(template) is not { } anchor)
+            || FindCard(template) is not { } anchor
+        )
         {
             return;
         }
@@ -146,14 +151,20 @@ public sealed partial class CreateNewProject : LargeContentDialog
 
     private async void RevealTemplate_Click(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is { } viewModel
-            && (sender as Control)?.DataContext is ProjectTemplateItem { PackagePath: { } path })
+        if (
+            ViewModel is { } viewModel
+            && (sender as Control)?.DataContext is ProjectTemplateItem { PackagePath: { } path }
+        )
         {
             await FileManagerLauncher.RevealAsync(
-                viewModel.Notifications, path, isDirectory: false, FileManagerLauncher.LaunchAsync, s_logger);
+                viewModel.Notifications,
+                path,
+                isDirectory: false,
+                FileManagerLauncher.LaunchAsync,
+                s_logger
+            );
         }
     }
 
-    private Control? FindCard(ProjectTemplateItem template)
-        => UserTemplates.ContainerFromItem(template);
+    private Control? FindCard(ProjectTemplateItem template) => UserTemplates.ContainerFromItem(template);
 }

@@ -41,7 +41,8 @@ internal sealed record AudioLoudnessMetrics(
     double? TruePeakDbtp,
     long ClippedSamples,
     double? FirstClippedSeconds,
-    IReadOnlyList<AudioSilence> SilentRanges);
+    IReadOnlyList<AudioSilence> SilentRanges
+);
 
 // The section's times are clipped to the measured audio.
 internal sealed record AudioLoudnessSectionResult(
@@ -49,7 +50,8 @@ internal sealed record AudioLoudnessSectionResult(
     string? Id,
     double StartSeconds,
     double EndSeconds,
-    AudioLoudnessMetrics Metrics);
+    AudioLoudnessMetrics Metrics
+);
 
 internal sealed record AudioLoudnessAnalysis(
     int SampleRate,
@@ -57,12 +59,16 @@ internal sealed record AudioLoudnessAnalysis(
     double StartSeconds,
     double DurationSeconds,
     AudioLoudnessMetrics Overall,
-    IReadOnlyList<AudioLoudnessSectionResult>? Sections);
+    IReadOnlyList<AudioLoudnessSectionResult>? Sections
+);
 
 internal sealed class AudioLoudnessAnalyzer(DecoderRegistry decoders)
 {
     public AudioLoudnessAnalysis AnalyzeFile(
-        string path, AudioLoudnessOptions options, CancellationToken cancellationToken)
+        string path,
+        AudioLoudnessOptions options,
+        CancellationToken cancellationToken
+    )
     {
         using MediaReader reader = MediaReader.Open(path, new MediaOptions(MediaMode.Audio), decoders);
         if (!reader.HasAudio || reader.AudioInfo.SampleRate <= 0)
@@ -77,8 +83,9 @@ internal sealed class AudioLoudnessAnalyzer(DecoderRegistry decoders)
         double start = Math.Round(options.StartSeconds * sampleRate);
         double end = Math.Min(
             int.MaxValue,
-            options.DurationSeconds is { } duration ? start + Math.Round(duration * sampleRate) : int.MaxValue);
-        for (double position = start; position < end;)
+            options.DurationSeconds is { } duration ? start + Math.Round(duration * sampleRate) : int.MaxValue
+        );
+        for (double position = start; position < end; )
         {
             cancellationToken.ThrowIfCancellationRequested();
             int length = (int)Math.Min(sampleRate, end - position);
@@ -87,7 +94,8 @@ internal sealed class AudioLoudnessAnalyzer(DecoderRegistry decoders)
             {
                 throw new UnsupportedMediaException(
                     $"The audio of '{path}' could not be decoded from {TimeSpan.FromSeconds(position / sampleRate):hh\\:mm\\:ss} on.",
-                    path);
+                    path
+                );
             }
 
             using (samples)
@@ -105,7 +113,12 @@ internal sealed class AudioLoudnessAnalyzer(DecoderRegistry decoders)
 
     // Measures the mix the way SampleProviderImpl composes it for an encoder.
     public async Task<AudioLoudnessAnalysis> AnalyzeSceneAsync(
-        Scene scene, FontManager fonts, int sampleRate, AudioLoudnessOptions options, CancellationToken cancellationToken)
+        Scene scene,
+        FontManager fonts,
+        int sampleRate,
+        AudioLoudnessOptions options,
+        CancellationToken cancellationToken
+    )
     {
         MediaTime sceneEnd = scene.Start.Value + scene.Duration.Value;
         MediaTime start = scene.Start.Value + MediaTime.FromSeconds(options.StartSeconds);
@@ -115,22 +128,29 @@ internal sealed class AudioLoudnessAnalyzer(DecoderRegistry decoders)
         if (sampleCount <= 0)
             return measurement.Finish();
 
-        SceneComposer composer = await ComposeThread.Dispatcher.InvokeAsync(
-            () =>
-            {
-                ThrowIfSourcesMissing(scene, new TimeRange(start, MediaTime.FromSamples(sampleCount, sampleRate)));
-                return ExportRendererFactory.CreateComposer(scene, fonts, decoders, sampleRate);
-            },
-            ct: cancellationToken).ConfigureAwait(false);
+        SceneComposer composer = await ComposeThread
+            .Dispatcher.InvokeAsync(
+                () =>
+                {
+                    ThrowIfSourcesMissing(scene, new TimeRange(start, MediaTime.FromSamples(sampleCount, sampleRate)));
+                    return ExportRendererFactory.CreateComposer(scene, fonts, decoders, sampleRate);
+                },
+                ct: cancellationToken
+            )
+            .ConfigureAwait(false);
         try
         {
             for (long offset = 0; offset < sampleCount; offset += sampleRate)
             {
                 var range = new TimeRange(start + MediaTime.FromSamples(offset, sampleRate), MediaTime.FromSeconds(1));
-                using AudioBuffer samples = await ComposeThread.Dispatcher.InvokeAsync(
-                    () => composer.ComposePlayback(range, sceneEnd)
-                        ?? throw new InvalidOperationException("The scene's audio could not be composed."),
-                    ct: cancellationToken).ConfigureAwait(false);
+                using AudioBuffer samples = await ComposeThread
+                    .Dispatcher.InvokeAsync(
+                        () =>
+                            composer.ComposePlayback(range, sceneEnd)
+                            ?? throw new InvalidOperationException("The scene's audio could not be composed."),
+                        ct: cancellationToken
+                    )
+                    .ConfigureAwait(false);
                 measurement.Append(samples, (int)Math.Min(samples.SampleCount, sampleCount - offset));
             }
         }
@@ -146,11 +166,14 @@ internal sealed class AudioLoudnessAnalyzer(DecoderRegistry decoders)
     private static void ThrowIfSourcesMissing(Scene scene, TimeRange range)
     {
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, range, includeVideo: false, includeAudio: true));
+            ExportSourceValidator.CollectRenderableSources(scene, range, includeVideo: false, includeAudio: true)
+        );
         if (missing.Count > 0)
         {
             throw new FileNotFoundException(
-                $"Missing source files required to measure the mix: {string.Join(", ", missing)}", missing[0]);
+                $"Missing source files required to measure the mix: {string.Join(", ", missing)}",
+                missing[0]
+            );
         }
     }
 }

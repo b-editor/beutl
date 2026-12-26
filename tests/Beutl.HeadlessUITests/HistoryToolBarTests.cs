@@ -35,7 +35,7 @@ public class HistoryToolBarTests
             Content = historyView,
             Width = width,
             Height = 360,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -47,18 +47,26 @@ public class HistoryToolBarTests
             Assert.That(afterEdit, Is.GreaterThan(beforeEdit));
             CheckBar(historyView);
             Click(historyView.FindControl<Button>("UndoButton")!);
-            await HeadlessTestHelpers.WaitUntilAsync(() => shape.IsEnabled.Value && history.CurrentIndex.Value == beforeEdit);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                shape.IsEnabled.Value && history.CurrentIndex.Value == beforeEdit
+            );
             Assert.That(historyView.FindControl<TextBlock>("CurrentIndexText")!.Text, Is.EqualTo($"#{beforeEdit}"));
             Click(historyView.FindControl<Button>("RedoButton")!);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !shape.IsEnabled.Value && history.CurrentIndex.Value == afterEdit);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !shape.IsEnabled.Value && history.CurrentIndex.Value == afterEdit
+            );
             CheckBar(historyView);
-
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void Click(Control control)
         {
-            Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+            Point center = control
+                .TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(center, MouseButton.Left);
             window.MouseUp(center, MouseButton.Left);
             HeadlessTestHelpers.Settle();

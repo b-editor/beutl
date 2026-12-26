@@ -37,8 +37,7 @@ public class ExternalResourceCollectorTests
     [Test]
     public void Collect_WithNullRoot_ThrowsArgumentNullException()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            ExternalResourceCollector.Collect(null!, _testProjectDir));
+        Assert.Throws<ArgumentNullException>(() => ExternalResourceCollector.Collect(null!, _testProjectDir));
     }
 
     [Test]
@@ -46,8 +45,7 @@ public class ExternalResourceCollectorTests
     {
         var root = new TestHierarchical();
 
-        Assert.Throws<ArgumentNullException>(() =>
-            ExternalResourceCollector.Collect(root, null!));
+        Assert.Throws<ArgumentNullException>(() => ExternalResourceCollector.Collect(root, null!));
     }
 
     [Test]
@@ -68,10 +66,12 @@ public class ExternalResourceCollectorTests
     public void Collect_WithExternalSceneFingerprints_RelocatesOnlyTheScene()
     {
         var scene = new Scene { Uri = new Uri(Path.Combine(_externalDir, "external.scene")) };
-        scene.SetMediaFingerprints(new Dictionary<string, MediaFileFingerprint>
-        {
-            [new Uri(Path.Combine(_externalDir, "image.png")).AbsoluteUri] = new(1, "AA"),
-        });
+        scene.SetMediaFingerprints(
+            new Dictionary<string, MediaFileFingerprint>
+            {
+                [new Uri(Path.Combine(_externalDir, "image.png")).AbsoluteUri] = new(1, "AA"),
+            }
+        );
         CoreSerializer.StoreToUri(scene, scene.Uri);
 
         ExternalResourceCollector collector = ExternalResourceCollector.Collect(scene, _testProjectDir);
@@ -207,7 +207,10 @@ public class ExternalResourceCollectorTests
 
         ExternalResourceCollector collector = ExternalResourceCollector.Collect(root, _testProjectDir);
 
-        Assert.That(collector.FileSources.Select(source => source.OriginalUri), Is.EqualTo(new[] { new Uri(externalFile1) }));
+        Assert.That(
+            collector.FileSources.Select(source => source.OriginalUri),
+            Is.EqualTo(new[] { new Uri(externalFile1) })
+        );
     }
 
     [Test]

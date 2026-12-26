@@ -24,9 +24,13 @@ public partial class DisplacementMapTranslateTransform : DisplacementMapTransfor
     public partial class Resource
     {
         public override void ApplyTo(
-            Brush.Resource displacementMap, GradientSpreadMethod spreadMethod,
-            DisplacementMapChannel channel, bool signed, FilterEffectContext context)
-            => ApplyCore(
+            Brush.Resource displacementMap,
+            GradientSpreadMethod spreadMethod,
+            DisplacementMapChannel channel,
+            bool signed,
+            FilterEffectContext context
+        ) =>
+            ApplyCore(
                 context,
                 displacementMap,
                 spreadMethod,
@@ -35,6 +39,7 @@ public partial class DisplacementMapTranslateTransform : DisplacementMapTransfor
                 DrawableMapTransformKind.Translate,
                 new Vector2(X, Y),
                 angle: 0,
-                center: default);
+                center: default
+            );
     }
 }

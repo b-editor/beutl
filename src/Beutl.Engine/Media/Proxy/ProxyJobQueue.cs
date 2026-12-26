@@ -1,9 +1,7 @@
 ﻿using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
-
 using Beutl.Logging;
 using Beutl.Media.Decoding;
-
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Media.Proxy;
@@ -20,7 +18,10 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
     private readonly IProxyStore? _store;
     private readonly Channel<WorkItem> _channel;
     private readonly CancellationTokenSource _disposeCts = new();
-    private readonly Dictionary<(ProxyFingerprint Source, ProxyPreset Preset, VideoDeinterlaceOptions Deinterlace), WorkItem> _itemsByKey = [];
+    private readonly Dictionary<
+        (ProxyFingerprint Source, ProxyPreset Preset, VideoDeinterlaceOptions Deinterlace),
+        WorkItem
+    > _itemsByKey = [];
     private readonly List<WorkItem> _items = [];
     private readonly Lock _lock = new();
     private readonly Task _drainTask;
@@ -31,42 +32,32 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
     private bool _disposed;
 
     public ProxyJobQueue(IProxyGenerator generator)
-        : this(EagerProvider(generator), store: null)
-    {
-    }
+        : this(EagerProvider(generator), store: null) { }
 
     public ProxyJobQueue(IProxyGenerator generator, IProxyStore? store)
-        : this(EagerProvider(generator), store, s_defaultMinUnavailableBackoff, s_defaultMaxUnavailableBackoff)
-    {
-    }
+        : this(EagerProvider(generator), store, s_defaultMinUnavailableBackoff, s_defaultMaxUnavailableBackoff) { }
 
     internal ProxyJobQueue(
         IProxyGenerator generator,
         IProxyStore? store,
         TimeSpan minUnavailableBackoff,
-        TimeSpan maxUnavailableBackoff)
-        : this(
-            EagerProvider(generator),
-            store,
-            minUnavailableBackoff,
-            maxUnavailableBackoff)
-    {
-    }
+        TimeSpan maxUnavailableBackoff
+    )
+        : this(EagerProvider(generator), store, minUnavailableBackoff, maxUnavailableBackoff) { }
 
     /// <summary>
     /// Constructs the queue with a generator resolved from <paramref name="generatorProvider"/> on first dispatch, so an
     /// extension can register it later; while the provider returns null, jobs stay queued and are re-probed.
     /// </summary>
     public ProxyJobQueue(Func<IProxyGenerator?> generatorProvider, IProxyStore? store)
-        : this(generatorProvider, store, s_defaultMinUnavailableBackoff, s_defaultMaxUnavailableBackoff)
-    {
-    }
+        : this(generatorProvider, store, s_defaultMinUnavailableBackoff, s_defaultMaxUnavailableBackoff) { }
 
     internal ProxyJobQueue(
         Func<IProxyGenerator?> generatorProvider,
         IProxyStore? store,
         TimeSpan minUnavailableBackoff,
-        TimeSpan maxUnavailableBackoff)
+        TimeSpan maxUnavailableBackoff
+    )
     {
         ArgumentNullException.ThrowIfNull(generatorProvider);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(minUnavailableBackoff, TimeSpan.Zero);
@@ -81,11 +72,9 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
         // (source, preset) — so the channel is a pure wake signal, not the memory bound. A bounded
         // channel would instead deadlock a bulk enqueue: the single drain parks on generator
         // unavailability, the channel fills, and the sequential producer blocks forever on the write.
-        _channel = Channel.CreateUnbounded<WorkItem>(new UnboundedChannelOptions
-        {
-            SingleReader = true,
-            SingleWriter = false,
-        });
+        _channel = Channel.CreateUnbounded<WorkItem>(
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = false }
+        );
         _drainTask = Task.Run(DrainAsync);
     }
 
@@ -166,7 +155,8 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
         ProxyPreset preset,
         int priority = 0,
         CancellationToken cancellationToken = default,
-        VideoDeinterlaceOptions deinterlace = default)
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -206,13 +196,7 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
                     job!.LatestProgress = value;
                     OnJobChanged(job, ProxyJobChangeKind.Progressed);
                 });
-                job = new ProxyJob(
-                    source,
-                    preset,
-                    progress,
-                    cts.Token,
-                    priority,
-                    key.Deinterlace);
+                job = new ProxyJob(source, preset, progress, cts.Token, priority, key.Deinterlace);
 
                 newItem = new WorkItem(job, cts);
                 _itemsByKey.Add(key, newItem);
@@ -258,10 +242,7 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
     {
         lock (_lock)
         {
-            return _items
-                .Select(static i => i.Job)
-                .Where(static j => !IsTerminal(j.Status))
-                .ToArray();
+            return _items.Select(static i => i.Job).Where(static j => !IsTerminal(j.Status)).ToArray();
         }
     }
 
@@ -317,9 +298,7 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
         {
             await _drainTask.ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
 
         // Unsubscribe only after the drain loop has ended. DrainAsync is the sole place that resolves a
         // generator and subscribes (under _lock), so reading _generatorAvailability before awaiting it
@@ -509,14 +488,14 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
             generationFailure = ExceptionDispatchInfo.Capture(ex);
         }
 
-        bool successfulGenerationSealed = generationFailure is null
-                                          && item.TryCloseCancellationWindow();
+        bool successfulGenerationSealed = generationFailure is null && item.TryCloseCancellationWindow();
 
-        if (generationFailure is not null
-            && IsReportableGenerationFailure(generationFailure.SourceException, item.Token))
+        if (
+            generationFailure is not null
+            && IsReportableGenerationFailure(generationFailure.SourceException, item.Token)
+        )
         {
-            await PublishGenerationFailureAsync(item, generationFailure.SourceException)
-                .ConfigureAwait(false);
+            await PublishGenerationFailureAsync(item, generationFailure.SourceException).ConfigureAwait(false);
             return false;
         }
 
@@ -530,8 +509,7 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
         {
             await item.WaitForCancellationCallbacksAsync().ConfigureAwait(false);
             item.Token.ThrowIfCancellationRequested();
-            throw new InvalidOperationException(
-                "Proxy generation completed after its terminal transition was closed.");
+            throw new InvalidOperationException("Proxy generation completed after its terminal transition was closed.");
         }
 
         return true;
@@ -548,31 +526,29 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
     private async Task PublishGenerationFailureAsync(WorkItem item, Exception failure)
     {
         item.Job.Error = failure;
-        FailureRegistration failureRegistration = RegisterFailure(
-            item.Job,
-            failure.Message);
+        FailureRegistration failureRegistration = RegisterFailure(item.Job, failure.Message);
 
         Exception? rollbackFailure = null;
         var rollbackSync = new object();
         bool failureCanPublish;
-        using (item.Token.Register(() =>
-               {
-                   if (!item.TryClaimCancellationDuringCleanup())
-                   {
-                       return;
-                   }
+        using (
+            item.Token.Register(() =>
+            {
+                if (!item.TryClaimCancellationDuringCleanup())
+                {
+                    return;
+                }
 
-                   Exception? currentRollbackFailure = RollBackFailure(
-                       item.Job,
-                       failureRegistration);
-                   if (currentRollbackFailure is not null)
-                   {
-                       lock (rollbackSync)
-                       {
-                           rollbackFailure = currentRollbackFailure;
-                       }
-                   }
-               }))
+                Exception? currentRollbackFailure = RollBackFailure(item.Job, failureRegistration);
+                if (currentRollbackFailure is not null)
+                {
+                    lock (rollbackSync)
+                    {
+                        rollbackFailure = currentRollbackFailure;
+                    }
+                }
+            })
+        )
         {
             failureCanPublish = item.TryCloseCancellationWindow();
             if (!failureCanPublish)
@@ -587,8 +563,7 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
             synchronizedRollbackFailure = rollbackFailure;
         }
 
-        if (!failureCanPublish
-            || !item.TryClaimNonCancellationTerminal(cancellationWins: false))
+        if (!failureCanPublish || !item.TryClaimNonCancellationTerminal(cancellationWins: false))
         {
             if (synchronizedRollbackFailure is null)
             {
@@ -602,7 +577,8 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
             item.Job.Error = new AggregateException(
                 "Proxy generation failed and cancellation rollback did not complete.",
                 failure,
-                synchronizedRollbackFailure);
+                synchronizedRollbackFailure
+            );
         }
 
         // Observers of terminal failure can already read the Failed store entry.
@@ -650,9 +626,7 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
             // Backoff elapsed with no availability signal: fall through so the drain loop re-probes
             // the generator on the next queued job, letting a transient failure self-recover.
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
     }
 
     private TimeSpan NextUnavailableBackoff()
@@ -676,9 +650,11 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
             WorkItem? best = null;
             foreach (WorkItem candidate in _items)
             {
-                if (!candidate.Published
+                if (
+                    !candidate.Published
                     || candidate.Job.Status != ProxyJobStatus.Queued
-                    || candidate.Cancellation.IsCancellationRequested)
+                    || candidate.Cancellation.IsCancellationRequested
+                )
                 {
                     continue;
                 }
@@ -744,8 +720,7 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
         lock (_lock)
         {
             var key = (item.Job.Source, item.Job.Preset, item.Job.Deinterlace);
-            if (_itemsByKey.TryGetValue(key, out WorkItem? current)
-                && ReferenceEquals(current, item))
+            if (_itemsByKey.TryGetValue(key, out WorkItem? current) && ReferenceEquals(current, item))
             {
                 _itemsByKey.Remove(key);
             }
@@ -770,15 +745,24 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
             }
             catch (Exception ex)
             {
-                try { s_logger.LogError(ex, "A JobChanged subscriber threw for job {JobId} ({Kind}).", args.Job.JobId, args.Kind); }
+                try
+                {
+                    s_logger.LogError(
+                        ex,
+                        "A JobChanged subscriber threw for job {JobId} ({Kind}).",
+                        args.Job.JobId,
+                        args.Kind
+                    );
+                }
                 catch { }
             }
         }
     }
 
-    private static bool IsTerminal(ProxyJobStatus status)
-        => status is ProxyJobStatus.Succeeded
-            or ProxyJobStatus.Failed
-            or ProxyJobStatus.Canceled
-            or ProxyJobStatus.Skipped;
+    private static bool IsTerminal(ProxyJobStatus status) =>
+        status
+            is ProxyJobStatus.Succeeded
+                or ProxyJobStatus.Failed
+                or ProxyJobStatus.Canceled
+                or ProxyJobStatus.Skipped;
 }

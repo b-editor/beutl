@@ -45,7 +45,11 @@ public interface ICoreObjectEditorViewModel : IServiceProvider, IPresenterEditor
     void SetNull();
 }
 
-public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, ICoreObjectEditorViewModel, IFallbackObjectViewModel, IObjectEditorCommands
+public sealed class CoreObjectEditorViewModel<T>
+    : PropertyEditorViewModel<T>,
+        ICoreObjectEditorViewModel,
+        IFallbackObjectViewModel,
+        IObjectEditorCommands
     where T : CoreObject
 {
     private JsonObject? _pendingChildJson;
@@ -53,20 +57,23 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
     public CoreObjectEditorViewModel(IPropertyAdapter<T> property)
         : base(property)
     {
-        IsNull = property.GetObservable()
+        IsNull = property
+            .GetObservable()
             .Select(x => x == null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        Value = property.GetObservable()
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables);
+        Value = property.GetObservable().ToReadOnlyReactivePropertySlim().DisposeWith(Disposables);
 
         Properties = IsExpanded
             .Where(expanded => expanded)
             .Take(1)
             .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
-            .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second, PropertiesEditorViewModel.SurfaceOf(this)) : null)
+            .Select(t =>
+                t.First != null
+                    ? new PropertiesEditorViewModel(t.First, t.Second, PropertiesEditorViewModel.SurfaceOf(this))
+                    : null
+            )
             .DisposePreviousValue()
             .Do(AcceptProperties)
             .ToReadOnlyReactivePropertySlim()
@@ -74,19 +81,17 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
 
         (IsPresenter, CurrentTargetName) = PresenterEditorHelper.ObservePresenter<T>(Value, Disposables);
 
-        IsFallback = Value.Select(v => v is IFallback)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables);
+        IsFallback = Value.Select(v => v is IFallback).ToReadOnlyReactivePropertySlim().DisposeWith(Disposables);
 
-        CanCopy = Value.Select(v => v is T and not IFallback)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables);
+        CanCopy = Value.Select(v => v is T and not IFallback).ToReadOnlyReactivePropertySlim().DisposeWith(Disposables);
 
-        ActualTypeName = Value.Select(FallbackHelper.GetTypeName)
+        ActualTypeName = Value
+            .Select(FallbackHelper.GetTypeName)
             .ToReadOnlyReactivePropertySlim(Strings.Unknown)
             .DisposeWith(Disposables);
 
-        FallbackMessage = Value.Select(FallbackHelper.GetFallbackMessage)
+        FallbackMessage = Value
+            .Select(FallbackHelper.GetFallbackMessage)
             .ToReadOnlyReactivePropertySlim(MessageStrings.RestoreFailedTypeNotFound)
             .DisposeWith(Disposables);
     }
@@ -132,8 +137,7 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
         SetValue(Value.Value, null);
     }
 
-    public void SetNewInstance(Type type)
-        => SetNewInstance(type, null);
+    public void SetNewInstance(Type type) => SetNewInstance(type, null);
 
     public void SetNewInstance(Type type, string? libraryItemId)
     {
@@ -143,8 +147,7 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
         }
     }
 
-    public ICoreSerializable? GetCopyTarget()
-        => Value.Value is T obj and not IFallback ? obj : null;
+    public ICoreSerializable? GetCopyTarget() => Value.Value is T obj and not IFallback ? obj : null;
 
     public IReadOnlyReactiveProperty<bool> CanSaveAsTemplate => CanCopy;
 
@@ -155,27 +158,32 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
     public bool ApplyTemplate(ObjectTemplateItem template)
     {
         // SetValue checks the value it replaces.
-        if (!CanReplaceContent) return false;
-        if (template.CreateInstance() is not T instance) return false;
+        if (!CanReplaceContent)
+            return false;
+        if (template.CreateInstance() is not T instance)
+            return false;
         IsExpanded.Value = true;
         SetValue(GetEditingValue(), instance, CommandNames.ApplyTemplate);
         return true;
     }
 
-    public bool TryPasteJson(string json)
-        => GroupedEditorHelper.TryPasteJson(json, this!, IsExpanded, null);
+    public bool TryPasteJson(string json) => GroupedEditorHelper.TryPasteJson(json, this!, IsExpanded, null);
 
     public void SetTarget(CoreObject? target)
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
         // A kept presenter has only its target replaced, so check that rather than the whole value.
-        if (!CanReplace(Value.Value is IPresenter<T> kept ? kept.Target.Value : Value.Value)) return;
+        if (!CanReplace(Value.Value is IPresenter<T> kept ? kept.Target.Value : Value.Value))
+            return;
 
         if (Value.Value is not IPresenter<T> presenter)
         {
             Type? presenterType = PresenterTypeAttribute.GetPresenterType(PropertyAdapter.PropertyType);
-            if (presenterType == null) return;
-            if (Activator.CreateInstance(presenterType) is not IPresenter<T> p) return;
+            if (presenterType == null)
+                return;
+            if (Activator.CreateInstance(presenterType) is not IPresenter<T> p)
+                return;
 
             presenter = p;
             PropertyAdapter.SetValue(presenter);
@@ -187,8 +195,8 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
         Commit();
     }
 
-    public IReadOnlyList<TargetObjectInfo> GetAvailableTargets()
-        => TargetObjectSearchHelper.GetAvailableTargets<T>(this);
+    public IReadOnlyList<TargetObjectInfo> GetAvailableTargets() =>
+        TargetObjectSearchHelper.GetAvailableTargets<T>(this);
 
     private void AcceptProperties(PropertiesEditorViewModel? obj)
     {

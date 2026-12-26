@@ -26,7 +26,8 @@ public partial class TransformEditor : UserControl
             content,
             () => DataContext is not TransformEditorViewModel { IsPresenter.Value: true },
             BuildContent,
-            BuildReferenceEditor);
+            BuildReferenceEditor
+        );
 
         var expandFlyout = (FAMenuFlyout)expandToggle.ContextFlyout!;
         AttachLazyTransformTypes(expandFlyout, ChangeTypeMenu);
@@ -37,10 +38,9 @@ public partial class TransformEditor : UserControl
         AddHandler(DragDrop.DragOverEvent, DragOver);
         AddHandler(DragDrop.DropEvent, Drop);
 
-        EditorMenuHelper.AttachRepairMenus(
-            this,
-            expandFlyout,
-            () => DataContext is TransformEditorViewModel { NeedsRepair: true });
+        EditorMenuHelper.AttachRepairMenus(this, expandFlyout, () =>
+            DataContext is TransformEditorViewModel { NeedsRepair: true }
+        );
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -68,16 +68,20 @@ public partial class TransformEditor : UserControl
         }
     }
 
-    private void AttachLazyTransformTypes(FAMenuFlyout flyout, FAMenuFlyoutSubItem subMenu)
-        => LazyPresenterEditorParts.PopulateOnFirstOpening(
-            flyout, () => subMenu.ItemsSource = CreateMenuItems(type => ViewModel?.ChangeType(type)));
+    private void AttachLazyTransformTypes(FAMenuFlyout flyout, FAMenuFlyoutSubItem subMenu) =>
+        LazyPresenterEditorParts.PopulateOnFirstOpening(flyout, () =>
+            subMenu.ItemsSource = CreateMenuItems(type => ViewModel?.ChangeType(type))
+        );
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not TransformEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not TransformEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
-        if (EditorDragDropHelper.TryHandleEditorDrop<Transform>(
-                viewModel.GetRequiredService<ObjectTemplateService>(), e,
+        if (
+            EditorDragDropHelper.TryHandleEditorDrop<Transform>(
+                viewModel.GetRequiredService<ObjectTemplateService>(),
+                e,
                 BeutlDataFormats.Transform,
                 tryPasteJson: viewModel.TryPasteJson,
                 onTemplateInstance: instance => viewModel.AddItem(instance),
@@ -87,18 +91,23 @@ public partial class TransformEditor : UserControl
                     SingleTypeLibraryItem? configuredItem = !string.IsNullOrWhiteSpace(libraryItemId)
                         ? library?.FindItem(libraryItemId) as SingleTypeLibraryItem
                         : null;
-                    bool configured = configuredItem is { IsConfigured: true }
+                    bool configured =
+                        configuredItem is { IsConfigured: true }
                         && type.IsAssignableFrom(configuredItem.ImplementationType);
                     if (!configured && TransformEditorViewModel.FromDroppedType(type) == KnownTransformType.Unknown)
                         return false;
 
-                    if (LibraryItemFactory.CreateInstance(
-                            configured ? configuredItem : null, type) is not Transform instance)
+                    if (
+                        LibraryItemFactory.CreateInstance(configured ? configuredItem : null, type)
+                        is not Transform instance
+                    )
                         return false;
 
                     viewModel.AddItem(instance);
                     return true;
-                }))
+                }
+            )
+        )
         {
             e.Handled = true;
         }
@@ -109,11 +118,13 @@ public partial class TransformEditor : UserControl
         EditorDragDropHelper.HandleEditorDragOver(e, BeutlDataFormats.Transform);
     }
 
-    private TransformEditorViewModel? ViewModel => DataContext is TransformEditorViewModel { IsDisposed: false } viewModel ? viewModel : null;
+    private TransformEditorViewModel? ViewModel =>
+        DataContext is TransformEditorViewModel { IsDisposed: false } viewModel ? viewModel : null;
 
     internal static FAMenuFlyoutItem[] CreateMenuItems(Action<KnownTransformType> chosen)
     {
-        return TransformEditorViewModel.KnownTransforms.Select(x =>
+        return TransformEditorViewModel
+            .KnownTransforms.Select(x =>
             {
                 var obj = new FAMenuFlyoutItem() { Tag = x.Kind, Text = x.Name() };
                 obj.Click += (_, _) => chosen(x.Kind);
@@ -122,7 +133,7 @@ public partial class TransformEditor : UserControl
                 {
                     obj.IconSource = new FAPathIconSource
                     {
-                        Data = Application.Current?.FindResource(x.IconKey) as Avalonia.Media.Geometry
+                        Data = Application.Current?.FindResource(x.IconKey) as Avalonia.Media.Geometry,
                     };
                 }
 
@@ -138,7 +149,7 @@ public partial class TransformEditor : UserControl
             _addFlyout ??= new FAMenuFlyout
             {
                 Placement = PlacementMode.Pointer,
-                ItemsSource = CreateMenuItems(type => ViewModel?.AddItem(type))
+                ItemsSource = CreateMenuItems(type => ViewModel?.AddItem(type)),
             };
             _addFlyout.ShowAt(expandToggle);
         }
@@ -154,7 +165,8 @@ public partial class TransformEditor : UserControl
 
     private async void SelectTarget_Requested(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not TransformEditorViewModel { IsDisposed: false } vm) return;
+        if (DataContext is not TransformEditorViewModel { IsDisposed: false } vm)
+            return;
 
         await TargetSelectionHelper.PickTargetAsync(this, sender as Control, vm);
     }

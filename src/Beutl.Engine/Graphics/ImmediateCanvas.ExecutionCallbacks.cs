@@ -14,9 +14,7 @@ public partial class ImmediateCanvas
             throw new InvalidOperationException("The executor-managed callback canvas is no longer active.");
     }
 
-    internal void ConfigureExecutionCallback(
-        RenderExecutionSessionToken token,
-        CallbackCanvasCapability capability)
+    internal void ConfigureExecutionCallback(RenderExecutionSessionToken token, CallbackCanvasCapability capability)
     {
         VerifyCanAttachExecutionCapability(token);
 
@@ -54,7 +52,8 @@ public partial class ImmediateCanvas
             _callbackCapability,
             _callbackStateFloor,
             _isReplayingTargetScope,
-            canvasSaveCount);
+            canvasSaveCount
+        );
         try
         {
             token.EnterCanvas(this, facade: null);
@@ -77,7 +76,8 @@ public partial class ImmediateCanvas
         CallbackCanvasCapability? outerCapability,
         int outerStateFloor,
         bool outerIsReplayingTargetScope,
-        int canvasSaveCount)
+        int canvasSaveCount
+    )
     {
         try
         {
@@ -110,15 +110,18 @@ public partial class ImmediateCanvas
         CallbackCanvasCapability? outerCapability,
         int outerStateFloor,
         bool outerIsReplayingTargetScope,
-        int canvasSaveCount) : IDisposable
+        int canvasSaveCount
+    ) : IDisposable
     {
-        public void Dispose() => canvas.EndDirectExecution(
-            token,
-            outerToken,
-            outerCapability,
-            outerStateFloor,
-            outerIsReplayingTargetScope,
-            canvasSaveCount);
+        public void Dispose() =>
+            canvas.EndDirectExecution(
+                token,
+                outerToken,
+                outerCapability,
+                outerStateFloor,
+                outerIsReplayingTargetScope,
+                canvasSaveCount
+            );
     }
 
     internal ImmediateCanvas CreateExecutionView()
@@ -127,7 +130,8 @@ public partial class ImmediateCanvas
         if (_executionToken is not null && !_isReplayingTargetScope)
         {
             throw new InvalidOperationException(
-                "An executor-managed callback canvas cannot create another execution view.");
+                "An executor-managed callback canvas cannot create another execution view."
+            );
         }
 
         return new ImmediateCanvas(this);
@@ -171,7 +175,8 @@ public partial class ImmediateCanvas
         SKImage image,
         Rect destination,
         SKPaint? paint = null,
-        SKSamplingOptions? sampling = null)
+        SKSamplingOptions? sampling = null
+    )
     {
         ArgumentNullException.ThrowIfNull(image);
         VerifyPixelOperation();
@@ -200,13 +205,14 @@ public partial class ImmediateCanvas
             composedFilter?.Dispose();
         }
 
-        void Draw(SKPaint drawPaint)
-            => Canvas.DrawImage(
+        void Draw(SKPaint drawPaint) =>
+            Canvas.DrawImage(
                 image,
                 SKRect.Create(image.Width, image.Height),
                 destination.ToSKRect(),
                 sampling ?? new SKSamplingOptions(SKCubicResampler.Mitchell),
-                drawPaint);
+                drawPaint
+            );
     }
 
     internal void DrawExecutionInputDeviceSpace(SKImage image, Point localDevicePoint)
@@ -221,7 +227,8 @@ public partial class ImmediateCanvas
                 localDevicePoint.X,
                 localDevicePoint.Y,
                 new SKSamplingOptions(SKCubicResampler.Mitchell),
-                SharedFillPaint);
+                SharedFillPaint
+            );
         }
     }
 
@@ -232,9 +239,11 @@ public partial class ImmediateCanvas
     {
         ArgumentNullException.ThrowIfNull(replay);
         VerifyAccess();
-        if (_executionToken is null
+        if (
+            _executionToken is null
             || (_callbackCapability is not null and not CallbackCanvasCapability.TargetScope)
-            || _isReplayingTargetScope)
+            || _isReplayingTargetScope
+        )
         {
             throw new InvalidOperationException("A target-scope replay is not active for this canvas.");
         }
@@ -263,12 +272,14 @@ public partial class ImmediateCanvas
         {
             case CallbackCanvasCapability.TargetScope when !_isReplayingTargetScope:
                 throw new InvalidOperationException(
-                    "A target-scope callback may only surround ReplayInput with transform and clip state.");
+                    "A target-scope callback may only surround ReplayInput with transform and clip state."
+                );
             case CallbackCanvasCapability.TargetCommandEmpty:
                 throw new InvalidOperationException("An empty target command cannot perform pixel operations.");
             case CallbackCanvasCapability.TargetCommandRegion when isClear:
                 throw new InvalidOperationException(
-                    "The native clear operation is valid only for a full target command region.");
+                    "The native clear operation is valid only for a full target command region."
+                );
         }
     }
 
@@ -277,7 +288,8 @@ public partial class ImmediateCanvas
         if (IsGuardedCallbackCanvas)
         {
             throw new InvalidOperationException(
-                "SaveLayer-backed state is not available on a guarded callback canvas.");
+                "SaveLayer-backed state is not available on a guarded callback canvas."
+            );
         }
     }
 
@@ -286,7 +298,8 @@ public partial class ImmediateCanvas
         if (IsGuardedCallbackCanvas)
         {
             throw new InvalidOperationException(
-                "Nested render work, snapshots, and effect-item raw callbacks are not available on a guarded callback canvas.");
+                "Nested render work, snapshots, and effect-item raw callbacks are not available on a guarded callback canvas."
+            );
         }
     }
 
@@ -295,21 +308,21 @@ public partial class ImmediateCanvas
         if (IsGuardedCallbackCanvas)
         {
             throw new InvalidOperationException(
-                "Raw surfaces and render targets are not available on a guarded callback canvas.");
+                "Raw surfaces and render targets are not available on a guarded callback canvas."
+            );
         }
     }
 
     private void VerifyCallbackResource(object? resource, string parameterName)
     {
-        if (resource is null
-            || _executionToken is null
-            || !IsGuardedCallbackCanvas)
+        if (resource is null || _executionToken is null || !IsGuardedCallbackCanvas)
             return;
 
         if (!_executionToken.IsResourceAuthorized(resource))
         {
             throw new InvalidOperationException(
-                $"The resource passed as '{parameterName}' is not authorized in the active execution scope.");
+                $"The resource passed as '{parameterName}' is not authorized in the active execution scope."
+            );
         }
     }
 }

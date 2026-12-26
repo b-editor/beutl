@@ -7,10 +7,9 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering;
 internal static class RenderGraphTestSupport
 {
     /// <summary>Maps every fragment of <paramref name="graph"/> by its id.</summary>
-    public static IReadOnlyDictionary<RenderFragmentId, RenderFragmentReference> References(RecordedRenderGraph graph)
-        => graph.Fragments.ToDictionary(
-            static fragment => fragment.Id!.Value,
-            static fragment => fragment);
+    public static IReadOnlyDictionary<RenderFragmentId, RenderFragmentReference> References(
+        RecordedRenderGraph graph
+    ) => graph.Fragments.ToDictionary(static fragment => fragment.Id!.Value, static fragment => fragment);
 
     /// <summary>The fragment of the graph's only publication root.</summary>
     public static RenderFragmentReference GetSingleRoot(RecordedRenderGraph graph)
@@ -20,11 +19,14 @@ internal static class RenderGraphTestSupport
     }
 
     /// <summary>A preview, auxiliary request at scale 1 that <paramref name="owner"/> owns.</summary>
-    public static RenderRequest CreateRequest(RenderRequestOwner owner)
-        => new(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            owner: owner));
+    public static RenderRequest CreateRequest(RenderRequestOwner owner) =>
+        new(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                outputScale: 1,
+                maxWorkingScale: 1,
+                owner: owner
+            )
+        );
 }

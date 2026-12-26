@@ -15,15 +15,14 @@ internal sealed partial class RenderRequestExecutor
         private IReadOnlyList<MaterializedRenderValue> ExecuteShader(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
-            => ExecuteOnDeviceGrid(
-                currentTarget,
-                () => ExecuteShaderCore(fragment, currentTarget, requestedScale));
+            EffectiveScale? requestedScale
+        ) => ExecuteOnDeviceGrid(currentTarget, () => ExecuteShaderCore(fragment, currentTarget, requestedScale));
 
         private IReadOnlyList<MaterializedRenderValue> ExecuteShaderCore(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
+            EffectiveScale? requestedScale
+        )
         {
             if (fragment.Inputs.Length != 1)
                 throw new InvalidOperationException("A Shader fragment requires exactly one input stream.");
@@ -31,15 +30,18 @@ internal sealed partial class RenderRequestExecutor
             var payload = (ShaderRenderFragmentPayload)fragment.Payload!;
             ShaderDescription description = payload.Description;
             EffectiveScale inputRequestScale = requestedScale
-                ?? (!fragment.EffectiveScale.IsUnbounded
-                    ? fragment.EffectiveScale
-                    : EffectiveScale.At(currentTarget.Density));
+                ?? (
+                    !fragment.EffectiveScale.IsUnbounded
+                        ? fragment.EffectiveScale
+                        : EffectiveScale.At(currentTarget.Density)
+                );
             IReadOnlyList<MaterializedRenderValue> inputs = Materialize(
                 fragment.Inputs[0],
                 currentTarget,
                 fragment.Inputs[0].EffectiveScale.IsUnbounded
                     ? ResolveInputCallerScale(description.InputDemand, 0, inputRequestScale)
-                    : null);
+                    : null
+            );
             var results = EffectRenderValues.MapFrom(inputs);
             try
             {
@@ -60,14 +62,16 @@ internal sealed partial class RenderRequestExecutor
                         : inputRequestScale.Value;
                     density = BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(
                         outputBounds.Translate(_activeDeviceGridOffset),
-                        density);
+                        density
+                    );
                     EffectiveScale outputScale = EffectiveScale.At(density);
                     MaterializedRenderValue output = CreateOwnedValue(
                         requiredRegion,
                         outputScale,
                         outputBounds,
                         allowPreviewDrop: true,
-                        initializeTarget: false);
+                        initializeTarget: false
+                    );
                     output.TextPart = input.TextPart;
                     bool succeeded = false;
                     try
@@ -75,12 +79,7 @@ internal sealed partial class RenderRequestExecutor
                         MaterializedRenderValue shaderInput = NormalizeSemanticShaderInput(input);
                         try
                         {
-                            ExecuteShaderElement(
-                                description,
-                                shaderInput,
-                                output,
-                                outputBounds,
-                                requiredRegion);
+                            ExecuteShaderElement(description, shaderInput, output, outputBounds, requiredRegion);
                         }
                         finally
                         {
@@ -88,9 +87,11 @@ internal sealed partial class RenderRequestExecutor
                                 ReleaseUnpublished(shaderInput);
                         }
 
-                        if (_depthRequiredFragments.Contains(fragment)
+                        if (
+                            _depthRequiredFragments.Contains(fragment)
                             && description.Kind == ShaderDescriptionKind.CurrentPixel
-                            && input.Depth is not null)
+                            && input.Depth is not null
+                        )
                         {
                             output.AttachDepthCopy(input.Depth);
                         }
@@ -133,7 +134,8 @@ internal sealed partial class RenderRequestExecutor
                 input.DeviceGridOffset,
                 input.CompleteBounds,
                 addRasterApron: false,
-                textPart: input.TextPart);
+                textPart: input.TextPart
+            );
             if (CanUseAsSemanticShaderInput(normalized))
                 return normalized;
 
@@ -149,7 +151,8 @@ internal sealed partial class RenderRequestExecutor
                 input.DeviceGridOffset,
                 input.CompleteBounds,
                 addRasterApron: true,
-                textPart: input.TextPart);
+                textPart: input.TextPart
+            );
         }
 
         // Redraws a source onto a canonical device grid at a density that fits its physical footprint.
@@ -161,17 +164,17 @@ internal sealed partial class RenderRequestExecutor
             Vector deviceGridOffset,
             Rect completeBounds,
             bool addRasterApron,
-            TextPartTag? textPart = null)
+            TextPartTag? textPart = null
+        )
         {
             Rect physicalBounds = rasterBounds.Union(bounds);
             Rect alignedPhysicalBounds = physicalBounds.Translate(deviceGridOffset);
             float density = addRasterApron
-                ? BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(
-                    alignedPhysicalBounds,
-                    scale.Value)
+                ? BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(alignedPhysicalBounds, scale.Value)
                 : BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(
                     alignedPhysicalBounds,
-                    scale.Value);
+                    scale.Value
+                );
             EffectiveScale normalizedScale = EffectiveScale.At(density);
             PixelRect normalizedDeviceBounds = PixelRect.FromRect(physicalBounds, density);
             if (addRasterApron)
@@ -184,7 +187,8 @@ internal sealed partial class RenderRequestExecutor
                 completeBounds,
                 physicalDeviceBounds: normalizedDeviceBounds,
                 deviceGridOffset: deviceGridOffset,
-                allowPreviewDrop: true);
+                allowPreviewDrop: true
+            );
             normalized.TextPart = textPart;
             bool succeeded = false;
             try
@@ -220,41 +224,37 @@ internal sealed partial class RenderRequestExecutor
             else
             {
                 Vector deviceGridOffset = canonicalRasterBounds.Position - sourceRasterBounds.Position;
-                semanticDeviceBounds = PixelRect.FromRect(
-                    input.Bounds.Translate(deviceGridOffset),
-                    sourceScale);
+                semanticDeviceBounds = PixelRect.FromRect(input.Bounds.Translate(deviceGridOffset), sourceScale);
             }
 
             var semanticSubset = new PixelRect(
                 semanticDeviceBounds.X - input.DeviceBounds.X,
                 semanticDeviceBounds.Y - input.DeviceBounds.Y,
                 semanticDeviceBounds.Width,
-                semanticDeviceBounds.Height);
+                semanticDeviceBounds.Height
+            );
             var imageBounds = new PixelRect(input.DeviceBounds.Size);
             return imageBounds.Contains(semanticSubset);
         }
 
-        private ProgramCacheLease<CachedSkRuntimeEffect> AcquireStandaloneProgram(
-            EffectTarget target,
-            string source)
+        private ProgramCacheLease<CachedSkRuntimeEffect> AcquireStandaloneProgram(EffectTarget target, string source)
         {
             ArgumentNullException.ThrowIfNull(target);
             RenderTarget renderTarget = target.RenderTarget
                 ?? throw new InvalidOperationException(
-                    "An effect-item shader program requires a materialized execution destination.");
+                    "An effect-item shader program requires a materialized execution destination."
+                );
             return AcquireStandaloneProgram(renderTarget, source);
         }
 
-        private ProgramCacheLease<CachedSkRuntimeEffect> AcquireStandaloneProgram(
-            RenderTarget target,
-            string source)
+        private ProgramCacheLease<CachedSkRuntimeEffect> AcquireStandaloneProgram(RenderTarget target, string source)
         {
-            ProgramCacheLease<CachedSkRuntimeEffect> lease =
-                SkRuntimeEffectProgramCache.AcquireForDestination(
-                    _programCaches.Sksl,
-                    target,
-                    source,
-                    synchronizeContext: _programCaches.OwnsPrograms);
+            ProgramCacheLease<CachedSkRuntimeEffect> lease = SkRuntimeEffectProgramCache.AcquireForDestination(
+                _programCaches.Sksl,
+                target,
+                source,
+                synchronizeContext: _programCaches.OwnsPrograms
+            );
             if (lease.IsCacheHit)
                 _programCacheHits++;
             return lease;
@@ -268,9 +268,7 @@ internal sealed partial class RenderRequestExecutor
             canvas.Clear();
             using (canvas.PushDeviceSpace())
             {
-                canvas.Canvas.DrawRect(
-                    SKRect.Create(output.Target.Width, output.Target.Height),
-                    paint);
+                canvas.Canvas.DrawRect(SKRect.Create(output.Target.Width, output.Target.Height), paint);
             }
         }
 
@@ -279,20 +277,25 @@ internal sealed partial class RenderRequestExecutor
             MaterializedRenderValue input,
             MaterializedRenderValue output,
             Rect outputBounds,
-            Rect requiredRegion)
+            Rect requiredRegion
+        )
         {
             using SurfaceSnapshot.Lease inputSnapshot = SurfaceSnapshot.Take(input.Target.Value);
             SKImage inputImage = inputSnapshot.Image;
-            ShaderEvaluationFrame frame = description.Kind == ShaderDescriptionKind.WholeSource
-                ? RasterShaderMapping.CreateWholeSourceFrame(
-                    outputBounds,
-                    output.DeviceBounds,
-                    output.RasterBounds,
-                    output.EffectiveScale.Value)
-                : ShaderEvaluationFrame.Destination(output.DeviceBounds, output.RasterBounds);
+            ShaderEvaluationFrame frame =
+                description.Kind == ShaderDescriptionKind.WholeSource
+                    ? RasterShaderMapping.CreateWholeSourceFrame(
+                        outputBounds,
+                        output.DeviceBounds,
+                        output.RasterBounds,
+                        output.EffectiveScale.Value
+                    )
+                    : ShaderEvaluationFrame.Destination(output.DeviceBounds, output.RasterBounds);
             StandaloneShaderProgram program = StandaloneShaderProgram.For(description);
-            using ProgramCacheLease<CachedSkRuntimeEffect> lease =
-                AcquireStandaloneProgram(output.Target, program.Source);
+            using ProgramCacheLease<CachedSkRuntimeEffect> lease = AcquireStandaloneProgram(
+                output.Target,
+                program.Source
+            );
             using var uniforms = new SKRuntimeEffectUniforms(lease.Program.Effect);
             using var runtimeChildren = new SKRuntimeEffectChildren(lease.Program.Effect);
             var children = new List<SKShader>();
@@ -311,7 +314,8 @@ internal sealed partial class RenderRequestExecutor
                         program,
                         uniforms,
                         runtimeChildren,
-                        children);
+                        children
+                    );
                 }
                 else
                 {
@@ -325,7 +329,8 @@ internal sealed partial class RenderRequestExecutor
                         program,
                         uniforms,
                         runtimeChildren,
-                        children);
+                        children
+                    );
                 }
 
                 using SKShader shader = lease.Program.Effect.MakeShader(uniforms, runtimeChildren);
@@ -349,45 +354,48 @@ internal sealed partial class RenderRequestExecutor
             StandaloneShaderProgram program,
             SKRuntimeEffectUniforms uniforms,
             SKRuntimeEffectChildren runtimeChildren,
-            List<SKShader> children)
+            List<SKShader> children
+        )
         {
             RenderExecutionSessionToken bindingToken = CreateExecutionSessionToken();
-            bindingToken.RunAndComplete(
-                () =>
-                {
-                    var context = new ShaderExecutionContext(
-                        bindingToken,
-                        input.Bounds,
-                        outputBounds,
-                        requiredRegion,
-                        frame.DeviceBounds,
-                        frame.RasterBounds.Position,
-                        input.EffectiveScale,
-                        _options.OutputScale,
-                        output.EffectiveScale.Value,
-                        _options.MaxWorkingScale,
-                        _options.Intent,
-                        _options.Purpose,
-                        description.Kind == ShaderDescriptionKind.WholeSource
-                            ? RasterShaderMapping.SemanticRasterOrigin(
-                                input.Bounds,
-                                input.EffectiveScale.Value,
-                                input.DeviceBounds,
-                                input.RasterBounds)
-                            : null,
-                        wholeSource: description.Kind == ShaderDescriptionKind.WholeSource);
-                    BindStandaloneShaderCore(
-                        description,
-                        context,
-                        input,
-                        output,
-                        inputImage,
-                        frame,
-                        program,
-                        uniforms,
-                        runtimeChildren,
-                        children);
-                });
+            bindingToken.RunAndComplete(() =>
+            {
+                var context = new ShaderExecutionContext(
+                    bindingToken,
+                    input.Bounds,
+                    outputBounds,
+                    requiredRegion,
+                    frame.DeviceBounds,
+                    frame.RasterBounds.Position,
+                    input.EffectiveScale,
+                    _options.OutputScale,
+                    output.EffectiveScale.Value,
+                    _options.MaxWorkingScale,
+                    _options.Intent,
+                    _options.Purpose,
+                    description.Kind == ShaderDescriptionKind.WholeSource
+                        ? RasterShaderMapping.SemanticRasterOrigin(
+                            input.Bounds,
+                            input.EffectiveScale.Value,
+                            input.DeviceBounds,
+                            input.RasterBounds
+                        )
+                        : null,
+                    wholeSource: description.Kind == ShaderDescriptionKind.WholeSource
+                );
+                BindStandaloneShaderCore(
+                    description,
+                    context,
+                    input,
+                    output,
+                    inputImage,
+                    frame,
+                    program,
+                    uniforms,
+                    runtimeChildren,
+                    children
+                );
+            });
         }
 
         private static void BindStandaloneShaderCore(
@@ -400,7 +408,8 @@ internal sealed partial class RenderRequestExecutor
             StandaloneShaderProgram program,
             SKRuntimeEffectUniforms uniforms,
             SKRuntimeEffectChildren runtimeChildren,
-            List<SKShader> children)
+            List<SKShader> children
+        )
         {
             SKShader inputShader = RasterShaderMapping.CreateSemanticImageShader(
                 inputImage,
@@ -411,11 +420,11 @@ internal sealed partial class RenderRequestExecutor
                 input.RasterBounds,
                 output.EffectiveScale.Value,
                 frame.RasterBounds,
-                program.TileMode);
+                program.TileMode
+            );
             children.Add(inputShader);
             runtimeChildren[program.ChildName] = inputShader;
             ShaderArgumentBinder.BindStandalone(description, context, uniforms, runtimeChildren, children);
         }
-
     }
 }

@@ -10,16 +10,18 @@ public sealed class StoreToUriLifetimeTests
     [SetUp]
     public void SetUp()
     {
-        _directory = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.WorkDirectory,
-            "beutl-save-uri-" + Guid.NewGuid().ToString("N")));
+        _directory = Path.GetFullPath(
+            Path.Combine(TestContext.CurrentContext.WorkDirectory, "beutl-save-uri-" + Guid.NewGuid().ToString("N"))
+        );
         Directory.CreateDirectory(_directory);
     }
 
     [TearDown]
     public void TearDown()
     {
-        string testRoot = Path.GetFullPath(TestContext.CurrentContext.WorkDirectory)
-            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string testRoot =
+            Path.GetFullPath(TestContext.CurrentContext.WorkDirectory).TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
         Assert.That(_directory.StartsWith(testRoot, StringComparison.OrdinalIgnoreCase), Is.True);
         Directory.Delete(_directory, recursive: true);
     }
@@ -37,7 +39,8 @@ public sealed class StoreToUriLifetimeTests
         File.WriteAllText(destination.LocalPath, "previous destination bytes");
 
         InvalidOperationException? actual = Assert.Throws<InvalidOperationException>(() =>
-            CoreSerializer.StoreToUri(value, destination));
+            CoreSerializer.StoreToUri(value, destination)
+        );
 
         Assert.Multiple(() =>
         {
@@ -105,7 +108,8 @@ public sealed class StoreToUriLifetimeTests
         project.Items.Add(new FailingProjectItem { Failure = failure });
 
         InvalidOperationException? actual = Assert.Throws<InvalidOperationException>(() =>
-            CoreSerializer.StoreToUri(project, destination));
+            CoreSerializer.StoreToUri(project, destination)
+        );
 
         Assert.Multiple(() =>
         {
@@ -131,7 +135,8 @@ public sealed class StoreToUriLifetimeTests
 
     private static string? SavePreviousValue(TrackedSerializable value)
     {
-        if (value.Uri is null) return null;
+        if (value.Uri is null)
+            return null;
         CoreSerializer.StoreToUri(value, value.Uri);
         return File.ReadAllText(value.Uri.LocalPath);
     }
@@ -150,7 +155,8 @@ public sealed class StoreToUriLifetimeTests
             BaseUriDuringSerialization = context.BaseUri;
             base.Serialize(context);
             context.SetValue("Value", "persisted value");
-            if (Failure is not null) throw Failure;
+            if (Failure is not null)
+                throw Failure;
         }
     }
 }

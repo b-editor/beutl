@@ -73,9 +73,14 @@ internal static partial class PipeNames
             {
                 ReadOnlySpan<char> suffix = Path.GetFileName(path).AsSpan(prefix.Length);
                 int dash = suffix.IndexOf('-');
-                if (dash > 0 && int.TryParse(suffix[..dash], NumberStyles.None, CultureInfo.InvariantCulture, out int pid)
-                    && pid > 0 && Guid.TryParseExact(suffix[(dash + 1)..], "N", out _)
-                    && Signal(pid, 0) != 0 && Marshal.GetLastPInvokeError() == 3) // ESRCH
+                if (
+                    dash > 0
+                    && int.TryParse(suffix[..dash], NumberStyles.None, CultureInfo.InvariantCulture, out int pid)
+                    && pid > 0
+                    && Guid.TryParseExact(suffix[(dash + 1)..], "N", out _)
+                    && Signal(pid, 0) != 0
+                    && Marshal.GetLastPInvokeError() == 3
+                ) // ESRCH
                 {
                     UnlinkWorkerSocket(path, user);
                 }
@@ -148,7 +153,8 @@ internal static partial class PipeNames
             return name;
         }
 
-        string problem = $"The pipe '{name}' would be the socket '{defaultPath}', which is longer than a socket's path can be";
+        string problem =
+            $"The pipe '{name}' would be the socket '{defaultPath}', which is longer than a socket's path can be";
         return Path.Combine(EnsureShortFolder(shortParent, problem), name);
     }
 
@@ -158,8 +164,8 @@ internal static partial class PipeNames
     /// short folder that a pipe is moved to.
     /// </summary>
     /// <exception cref="IOException">The socket would not fit in the temporary folder, and the short folder cannot be used.</exception>
-    internal static string? ShortTemporaryFolderFor(string socketPath)
-        => ShortTemporaryFolderFor(socketPath, Path.GetTempPath(), ShortParent);
+    internal static string? ShortTemporaryFolderFor(string socketPath) =>
+        ShortTemporaryFolderFor(socketPath, Path.GetTempPath(), ShortParent);
 
     /// <summary>
     /// <see cref="ShortTemporaryFolderFor(string)"/> for a temporary folder that is not this process's, and a folder other than
@@ -182,7 +188,10 @@ internal static partial class PipeNames
             return null;
         }
 
-        return EnsureShortFolder(shortParent, $"The socket '{defaultPath}' would be longer than a socket's path can be");
+        return EnsureShortFolder(
+            shortParent,
+            $"The socket '{defaultPath}' would be longer than a socket's path can be"
+        );
     }
 
     /// <summary>The private short folder of the user, in <paramref name="shortParent"/>.</summary>
@@ -199,13 +208,20 @@ internal static partial class PipeNames
             folder = "beutl-" + userId.ToString(CultureInfo.InvariantCulture);
             return EnsurePrivateFolder(shortParent, folder, userId);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException
-                                       or EntryPointNotFoundException or DllNotFoundException)
+        catch (Exception ex)
+            when (ex
+                    is IOException
+                        or UnauthorizedAccessException
+                        or PlatformNotSupportedException
+                        or EntryPointNotFoundException
+                        or DllNotFoundException
+            )
         {
             throw new IOException(
                 $"{problem}, and the folder '{Path.Combine(shortParent, folder)}' that Beutl keeps such sockets in cannot be used: "
-                + $"{ex.Message} Shorten the TMPDIR of the process, or remove what is in the way.",
-                ex);
+                    + $"{ex.Message} Shorten the TMPDIR of the process, or remove what is in the way.",
+                ex
+            );
         }
     }
 
@@ -272,7 +288,12 @@ internal static partial class PipeNames
     }
 
     /// <summary>What a path is, without following a link at its end.</summary>
-    internal readonly record struct UnixEntry(bool IsDirectory, uint Owner, UnixFileMode Permissions, bool IsSocket = false);
+    internal readonly record struct UnixEntry(
+        bool IsDirectory,
+        uint Owner,
+        UnixFileMode Permissions,
+        bool IsSocket = false
+    );
 
     /// <summary>Looks at <paramref name="path"/> as <c>lstat</c> does, or gives null where there is nothing.</summary>
     /// <exception cref="IOException">The path cannot be examined.</exception>
@@ -304,13 +325,20 @@ internal static partial class PipeNames
 
         var requested = new MacAttributeList { BitmapCount = 5, CommonAttributes = ObjectType | OwnerId | AccessMask };
         var found = new MacEntryAttributes();
-        if (GetAttributeList(path, ref requested, ref found, (nuint)Marshal.SizeOf<MacEntryAttributes>(), NoFollow) != 0)
+        if (
+            GetAttributeList(path, ref requested, ref found, (nuint)Marshal.SizeOf<MacEntryAttributes>(), NoFollow) != 0
+        )
         {
             int error = Marshal.GetLastPInvokeError();
             return error == NoSuchEntry ? null : throw Failed(path, error);
         }
 
-        return new UnixEntry(found.ObjectType == Directory, found.Owner, (UnixFileMode)found.Mode & PermissionBits, found.ObjectType == Socket);
+        return new UnixEntry(
+            found.ObjectType == Directory,
+            found.Owner,
+            (UnixFileMode)found.Mode & PermissionBits,
+            found.ObjectType == Socket
+        );
     }
 
     private static UnixEntry? InspectOnLinux(string path)
@@ -335,8 +363,12 @@ internal static partial class PipeNames
                 throw new IOException($"The file system of '{path}' does not tell who owns it.");
             }
 
-            return new UnixEntry((found.Mode & TypeMask) == DirectoryType, found.Owner,
-                (UnixFileMode)found.Mode & PermissionBits, (found.Mode & TypeMask) == SocketType);
+            return new UnixEntry(
+                (found.Mode & TypeMask) == DirectoryType,
+                found.Owner,
+                (UnixFileMode)found.Mode & PermissionBits,
+                (found.Mode & TypeMask) == SocketType
+            );
         }
         catch (EntryPointNotFoundException ex)
         {
@@ -344,8 +376,8 @@ internal static partial class PipeNames
         }
     }
 
-    private static IOException Failed(string path, int error)
-        => new($"'{path}' cannot be examined: {Marshal.GetPInvokeErrorMessage(error)}");
+    private static IOException Failed(string path, int error) =>
+        new($"'{path}' cannot be examined: {Marshal.GetPInvokeErrorMessage(error)}");
 
     /// <summary>The id of the user this process runs as.</summary>
     [LibraryImport("libc", EntryPoint = "geteuid")]
@@ -377,14 +409,24 @@ internal static partial class PipeNames
     [StructLayout(LayoutKind.Explicit, Size = 256)]
     private struct LinuxStatx
     {
-        [FieldOffset(0)] public uint Mask;
-        [FieldOffset(20)] public uint Owner;
-        [FieldOffset(28)] public ushort Mode;
+        [FieldOffset(0)]
+        public uint Mask;
+
+        [FieldOffset(20)]
+        public uint Owner;
+
+        [FieldOffset(28)]
+        public ushort Mode;
     }
 
     [LibraryImport("libc", EntryPoint = "getattrlist", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int GetAttributeList(
-        string path, ref MacAttributeList requested, ref MacEntryAttributes found, nuint size, uint options);
+        string path,
+        ref MacAttributeList requested,
+        ref MacEntryAttributes found,
+        nuint size,
+        uint options
+    );
 
     [LibraryImport("libc", EntryPoint = "statx", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int Statx(int directory, string path, int flags, uint mask, out LinuxStatx found);

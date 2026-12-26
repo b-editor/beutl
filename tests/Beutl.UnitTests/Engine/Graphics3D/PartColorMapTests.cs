@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
@@ -43,7 +42,12 @@ public class PartColorMapTests
     private static readonly string[] s_materials = ["PBR", "Basic", "Transparent", "Unlit"];
 
     private static readonly string[] s_materialsAndAlphaModes =
-        [.. s_materials, "UnlitOpaque", "UnlitMask", "UnlitBlend"];
+    [
+        .. s_materials,
+        "UnlitOpaque",
+        "UnlitMask",
+        "UnlitBlend",
+    ];
 
     private DirectoryInfo _directory = null!;
 
@@ -66,9 +70,15 @@ public class PartColorMapTests
     {
         using var map = (ImageTextureSource.Resource)BandMap().ToResource(CompositionContext.Default);
 
-        using Bitmap upload = ImageTextureSource.Resource.CreateUploadBitmap(map.Source!.Bitmap!, TextureContentKind.Color);
+        using Bitmap upload = ImageTextureSource.Resource.CreateUploadBitmap(
+            map.Source!.Bitmap!,
+            TextureContentKind.Color
+        );
 
-        float[] halfCoverage = [.. upload.GetRow<Half>(0).Slice(BandMapWidth / 2 * 4, 4).ToArray().Select(static value => (float)value)];
+        float[] halfCoverage =
+        [
+            .. upload.GetRow<Half>(0).Slice(BandMapWidth / 2 * 4, 4).ToArray().Select(static value => (float)value),
+        ];
         TestContext.Out.WriteLine($"The texel of red at half coverage is ({string.Join(", ", halfCoverage)}).");
         Assert.That(upload.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
         Assert.That(halfCoverage, Is.EqualTo(new[] { 128 / 255f, 0f, 0f, 128 / 255f }).Within(0.002f));
@@ -86,7 +96,8 @@ public class PartColorMapTests
         using Bitmap plain = RenderQuad(graphics, CreateMaterial(kind, Colors.White), partMap: null, Lights());
 
         TestContext.Out.WriteLine(
-            $"{kind}: the bands show {DescribeBands(mapped)}; a red material {DescribeBands(red)}; a plain one {DescribeBands(plain)}.");
+            $"{kind}: the bands show {DescribeBands(mapped)}; a red material {DescribeBands(red)}; a plain one {DescribeBands(plain)}."
+        );
         using (Assert.EnterMultipleScope())
         {
             AssertDrawn(red, Band(0), "a red material");
@@ -106,7 +117,12 @@ public class PartColorMapTests
 
         // Under white ambient light alone the frame shows the albedo as it is.
         using Bitmap frame = RenderQuad(
-            graphics, CreateMaterial(kind, Colors.White, ownMap: BandMap()), partMap: null, lights: [], ambientIntensity: 1);
+            graphics,
+            CreateMaterial(kind, Colors.White, ownMap: BandMap()),
+            partMap: null,
+            lights: [],
+            ambientIntensity: 1
+        );
 
         TestContext.Out.WriteLine($"{kind}: the bands of the material's own map show {DescribeBands(frame)}.");
         using (Assert.EnterMultipleScope())
@@ -123,16 +139,24 @@ public class PartColorMapTests
     {
         IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
         string path = Path.Combine(_directory.FullName, "half-red.svg");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             <svg xmlns="http://www.w3.org/2000/svg" width="30" height="10">
               <rect width="20" height="10" fill="red" fill-opacity="0.5"/>
             </svg>
-            """);
+            """
+        );
         var image = new ImageSource();
         image.ReadFrom(new Uri(path));
         var map = new ImageTextureSource { Source = { Value = image } };
         using Bitmap frame = RenderQuad(
-            graphics, CreateMaterial(kind, Colors.White, map), partMap: null, lights: [], ambientIntensity: 1);
+            graphics,
+            CreateMaterial(kind, Colors.White, map),
+            partMap: null,
+            lights: [],
+            ambientIntensity: 1
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -147,16 +171,24 @@ public class PartColorMapTests
     {
         IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
         string path = Path.Combine(_directory.FullName, "faint-edge.svg");
-        File.WriteAllText(path, """
+        File.WriteAllText(
+            path,
+            """
             <svg xmlns="http://www.w3.org/2000/svg" width="3" height="3">
               <rect width="1" height="1" fill="red" fill-opacity="0.5"/>
             </svg>
-            """);
+            """
+        );
         var image = new ImageSource();
         image.ReadFrom(new Uri(path));
         var map = new ImageTextureSource { Source = { Value = image } };
         using Bitmap frame = RenderQuad(
-            graphics, CreateMaterial(kind, Colors.White, map), partMap: null, lights: [], ambientIntensity: 1);
+            graphics,
+            CreateMaterial(kind, Colors.White, map),
+            partMap: null,
+            lights: [],
+            ambientIntensity: 1
+        );
 
         // Quad spans x=[42..342), y=[24..84). Pixel (186, 53) samples UV ~(0.482, 0.492), where linear
         // filtering between the half-opacity red texel at (0,0) and empty neighbors yields alpha ~0.0007 (< 1/255).
@@ -175,7 +207,11 @@ public class PartColorMapTests
         IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
 
         using Bitmap mapped = RenderQuad(
-            graphics, CreateMaterial(kind, Colors.Magenta), partMap: SolidMap(new SKColor(255, 255, 0)), Lights());
+            graphics,
+            CreateMaterial(kind, Colors.Magenta),
+            partMap: SolidMap(new SKColor(255, 255, 0)),
+            Lights()
+        );
         using Bitmap red = RenderQuad(graphics, CreateMaterial(kind, Colors.Red), partMap: null, Lights());
 
         using (Assert.EnterMultipleScope())
@@ -198,12 +234,19 @@ public class PartColorMapTests
 
         using Bitmap mapped = RenderParts(graphics, sharing);
         using Bitmap expected = RenderParts(
-            graphics, Object3DPartTests.SideBySide(CreateMaterial(kind, Colors.Red), CreateMaterial(kind, Colors.White)));
+            graphics,
+            Object3DPartTests.SideBySide(CreateMaterial(kind, Colors.Red), CreateMaterial(kind, Colors.White))
+        );
 
         using (Assert.EnterMultipleScope())
         {
             AssertPartsDrawn(expected);
-            AssertMatches(mapped, expected, WholeFrame, "A map on the first part against a red part beside a plain one");
+            AssertMatches(
+                mapped,
+                expected,
+                WholeFrame,
+                "A map on the first part against a red part beside a plain one"
+            );
         }
     }
 
@@ -212,17 +255,26 @@ public class PartColorMapTests
     {
         IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
         TwoPartTestObject3D sharing = Object3DPartTests.SideBySide(
-            CreateMaterial(kind, Colors.White, ownMap: SolidMap(SKColors.Blue)), null);
+            CreateMaterial(kind, Colors.White, ownMap: SolidMap(SKColors.Blue)),
+            null
+        );
         sharing.FirstColorMap.Value = SolidMap(SKColors.Red);
 
         using Bitmap mapped = RenderParts(graphics, sharing);
         using Bitmap expected = RenderParts(
-            graphics, Object3DPartTests.SideBySide(CreateMaterial(kind, Colors.Red), CreateMaterial(kind, Colors.Blue)));
+            graphics,
+            Object3DPartTests.SideBySide(CreateMaterial(kind, Colors.Red), CreateMaterial(kind, Colors.Blue))
+        );
 
         using (Assert.EnterMultipleScope())
         {
             AssertPartsDrawn(expected);
-            AssertMatches(mapped, expected, WholeFrame, "A red map on the first part against a red part beside a blue one");
+            AssertMatches(
+                mapped,
+                expected,
+                WholeFrame,
+                "A red map on the first part against a red part beside a blue one"
+            );
         }
     }
 
@@ -233,17 +285,26 @@ public class PartColorMapTests
     {
         IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
         TwoPartTestObject3D sharing = Object3DPartTests.SideBySide(
-            CreateMaterial(kind, Colors.White, ownMap: SolidMap(SKColors.Blue)), null);
+            CreateMaterial(kind, Colors.White, ownMap: SolidMap(SKColors.Blue)),
+            null
+        );
         sharing.FirstColorMap.Value = new ImageTextureSource();
 
         using Bitmap mapped = RenderParts(graphics, sharing);
         using Bitmap expected = RenderParts(
-            graphics, Object3DPartTests.SideBySide(CreateMaterial(kind, Colors.White), CreateMaterial(kind, Colors.Blue)));
+            graphics,
+            Object3DPartTests.SideBySide(CreateMaterial(kind, Colors.White), CreateMaterial(kind, Colors.Blue))
+        );
 
         using (Assert.EnterMultipleScope())
         {
             AssertPartsDrawn(expected);
-            AssertMatches(mapped, expected, WholeFrame, "An empty map on the first part against a plain part beside a blue one");
+            AssertMatches(
+                mapped,
+                expected,
+                WholeFrame,
+                "An empty map on the first part against a plain part beside a blue one"
+            );
         }
     }
 
@@ -271,12 +332,36 @@ public class PartColorMapTests
         {
             for (int i = 0; i < 4; i++)
             {
-                (byte B, byte G, byte R) atRedEdge = (row[(left + i) * 4], row[(left + i) * 4 + 1], row[(left + i) * 4 + 2]);
-                (byte B, byte G, byte R) atBlueEdge = (row[(right - i) * 4], row[(right - i) * 4 + 1], row[(right - i) * 4 + 2]);
-                Assert.That(atRedEdge.B, Is.LessThanOrEqualTo(2), $"Pixel {left + i} at the red edge is (B, G, R) {atRedEdge}.");
-                Assert.That(atRedEdge.R, Is.GreaterThan(16), $"Pixel {left + i} at the red edge is (B, G, R) {atRedEdge}.");
-                Assert.That(atBlueEdge.R, Is.LessThanOrEqualTo(2), $"Pixel {right - i} at the blue edge is (B, G, R) {atBlueEdge}.");
-                Assert.That(atBlueEdge.B, Is.GreaterThan(16), $"Pixel {right - i} at the blue edge is (B, G, R) {atBlueEdge}.");
+                (byte B, byte G, byte R) atRedEdge = (
+                    row[(left + i) * 4],
+                    row[(left + i) * 4 + 1],
+                    row[(left + i) * 4 + 2]
+                );
+                (byte B, byte G, byte R) atBlueEdge = (
+                    row[(right - i) * 4],
+                    row[(right - i) * 4 + 1],
+                    row[(right - i) * 4 + 2]
+                );
+                Assert.That(
+                    atRedEdge.B,
+                    Is.LessThanOrEqualTo(2),
+                    $"Pixel {left + i} at the red edge is (B, G, R) {atRedEdge}."
+                );
+                Assert.That(
+                    atRedEdge.R,
+                    Is.GreaterThan(16),
+                    $"Pixel {left + i} at the red edge is (B, G, R) {atRedEdge}."
+                );
+                Assert.That(
+                    atBlueEdge.R,
+                    Is.LessThanOrEqualTo(2),
+                    $"Pixel {right - i} at the blue edge is (B, G, R) {atBlueEdge}."
+                );
+                Assert.That(
+                    atBlueEdge.B,
+                    Is.GreaterThan(16),
+                    $"Pixel {right - i} at the blue edge is (B, G, R) {atBlueEdge}."
+                );
             }
         }
     }
@@ -286,7 +371,15 @@ public class PartColorMapTests
     {
         var texture = new DrawableTextureSource
         {
-            Drawable = { Value = new RectShape { Width = { Value = 5 }, Height = { Value = 3 }, Fill = { Value = Brushes.Red } } },
+            Drawable =
+            {
+                Value = new RectShape
+                {
+                    Width = { Value = 5 },
+                    Height = { Value = 3 },
+                    Fill = { Value = Brushes.Red },
+                },
+            },
             TextureWidth = { Value = 11 },
             TextureHeight = { Value = 7 },
         };
@@ -296,17 +389,21 @@ public class PartColorMapTests
         using var resource = (Scene3D.Resource)scene.ToResource(CompositionContext.Default);
         resource.Objects.Add((Object3D.Resource)obj.ToResource(CompositionContext.Default));
         using var node = new Scene3DRenderNode(resource);
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain: new Rect(0, 0, 32, 24),
-            cachePolicy: RenderCacheOptions.Disabled));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain: new Rect(0, 0, 32, 24),
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
 
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
 
         Assert.That(
             graph.NestedRequests.Select(static nested => nested.Request.Options.TargetDomain),
-            Is.EqualTo(new Rect?[] { new Rect(0, 0, 11, 7) }));
+            Is.EqualTo(new Rect?[] { new Rect(0, 0, 11, 7) })
+        );
     }
 
     // The material's own map is empty on its left half, which a cut-out material shows as a hole. A part that
@@ -333,14 +430,28 @@ public class PartColorMapTests
 
         // A 1080 px tall frame shows the quad at one unit per pixel, so these rays go through the middle of each half.
         Object3D.Resource? throughTheLeftHalf = HitTester3D.HitTest(
-            new Point(960 - (QuadWidth / 4), 540), 1920, 1080, camera, [resource]);
+            new Point(960 - (QuadWidth / 4), 540),
+            1920,
+            1080,
+            camera,
+            [resource]
+        );
         Object3D.Resource? throughTheRightHalf = HitTester3D.HitTest(
-            new Point(960 + (QuadWidth / 4), 540), 1920, 1080, camera, [resource]);
+            new Point(960 + (QuadWidth / 4), 540),
+            1920,
+            1080,
+            camera,
+            [resource]
+        );
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(resource.GetPartCutout(0).HasValue, Is.EqualTo(!suppliesMap));
-            Assert.That(throughTheLeftHalf, Is.SameAs(suppliesMap ? resource : null), "where the material's own map is empty");
+            Assert.That(
+                throughTheLeftHalf,
+                Is.SameAs(suppliesMap ? resource : null),
+                "where the material's own map is empty"
+            );
             Assert.That(throughTheRightHalf, Is.SameAs(resource), "where the material's own map is opaque");
         }
     }
@@ -379,30 +490,58 @@ public class PartColorMapTests
     public void AnUnlitPartThatSuppliesItsMap_StillCullsItsBackFacesAndWritesDepth()
     {
         IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
-        TwoPartTestObject3D Create(bool facingAway) => new()
-        {
-            FirstMesh = { Value = Quad(z: -100, facingAway) },
-            // Drawn after the first part and behind it, so it shows only where the first part wrote no depth.
-            SecondMesh = { Value = Quad() },
-            Material = { Value = new UnlitMaterial() },
-            SecondMaterial = { Value = new UnlitMaterial { Color = { Value = Colors.Blue } } },
-            FirstColorMap = { Value = SolidMap(SKColors.Red) },
-        };
-        using (var resource = (TwoPartTestObject3D.Resource)Create(facingAway: false).ToResource(CompositionContext.Default))
+        TwoPartTestObject3D Create(bool facingAway) =>
+            new()
+            {
+                FirstMesh = { Value = Quad(z: -100, facingAway) },
+                // Drawn after the first part and behind it, so it shows only where the first part wrote no depth.
+                SecondMesh = { Value = Quad() },
+                Material = { Value = new UnlitMaterial() },
+                SecondMaterial = { Value = new UnlitMaterial { Color = { Value = Colors.Blue } } },
+                FirstColorMap = { Value = SolidMap(SKColors.Red) },
+            };
+        using (
+            var resource = (TwoPartTestObject3D.Resource)
+                Create(facingAway: false).ToResource(CompositionContext.Default)
+        )
         {
             Material3D.Resource material = resource.GetPartMaterial(0)!;
             Assert.That((material.IsDoubleSided, material.WritesDepth), Is.EqualTo((false, true)));
         }
 
         using Bitmap facing = Object3DPartTests.Render(
-            graphics, new PerspectiveCamera(), [Create(facingAway: false)], [], s_background, FrameWidth, FrameHeight);
+            graphics,
+            new PerspectiveCamera(),
+            [Create(facingAway: false)],
+            [],
+            s_background,
+            FrameWidth,
+            FrameHeight
+        );
         using Bitmap away = Object3DPartTests.Render(
-            graphics, new PerspectiveCamera(), [Create(facingAway: true)], [], s_background, FrameWidth, FrameHeight);
+            graphics,
+            new PerspectiveCamera(),
+            [Create(facingAway: true)],
+            [],
+            s_background,
+            FrameWidth,
+            FrameHeight
+        );
 
         using (Assert.EnterMultipleScope())
         {
-            Object3DPartTests.AssertColorAt(facing, (FrameWidth / 2, FrameHeight / 2), (255, 0, 0), "the part facing the camera");
-            Object3DPartTests.AssertColorAt(away, (FrameWidth / 2, FrameHeight / 2), (0, 0, 255), "the part facing away");
+            Object3DPartTests.AssertColorAt(
+                facing,
+                (FrameWidth / 2, FrameHeight / 2),
+                (255, 0, 0),
+                "the part facing the camera"
+            );
+            Object3DPartTests.AssertColorAt(
+                away,
+                (FrameWidth / 2, FrameHeight / 2),
+                (0, 0, 255),
+                "the part facing away"
+            );
         }
     }
 
@@ -429,18 +568,24 @@ public class PartColorMapTests
 
     // Dim enough that no lit color reaches the top of the frame's range, where a difference would not show.
     private static Light3D[] Lights() =>
-    [
-        new DirectionalLight3D { Direction = { Value = Vector3.Normalize(new Vector3(1, 1, 2)) }, Intensity = { Value = 0.5f } },
-    ];
+        [
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(1, 1, 2)) },
+                Intensity = { Value = 0.5f },
+            },
+        ];
 
     private ImageTextureSource BandMap()
     {
-        return Map(BandMapWidth, 2, static x => (x * 3 / BandMapWidth) switch
-        {
-            0 => new SKColor(255, 0, 0, 255),
-            1 => new SKColor(255, 0, 0, 128),
-            _ => SKColors.Empty,
-        });
+        return Map(BandMapWidth, 2, static x =>
+            (x * 3 / BandMapWidth) switch
+            {
+                0 => new SKColor(255, 0, 0, 255),
+                1 => new SKColor(255, 0, 0, 128),
+                _ => SKColors.Empty,
+            }
+        );
     }
 
     private ImageTextureSource SolidMap(SKColor color) => Map(2, 2, _ => color);
@@ -489,7 +634,12 @@ public class PartColorMapTests
 
     // The quad alone, drawn with material, its map supplied by the part when partMap is given.
     private static Bitmap RenderQuad(
-        IGraphicsContext graphics, Material3D material, TextureSource? partMap, Light3D[] lights, float ambientIntensity = 0.3f)
+        IGraphicsContext graphics,
+        Material3D material,
+        TextureSource? partMap,
+        Light3D[] lights,
+        float ambientIntensity = 0.3f
+    )
     {
         var obj = new TwoPartTestObject3D
         {
@@ -498,13 +648,29 @@ public class PartColorMapTests
             FirstColorMap = { Value = partMap },
         };
         return Object3DPartTests.Render(
-            graphics, new PerspectiveCamera(), [obj], lights, s_background, FrameWidth, FrameHeight, ambientIntensity);
+            graphics,
+            new PerspectiveCamera(),
+            [obj],
+            lights,
+            s_background,
+            FrameWidth,
+            FrameHeight,
+            ambientIntensity
+        );
     }
 
     private static Bitmap RenderParts(IGraphicsContext graphics, TwoPartTestObject3D obj)
     {
         return Object3DPartTests.Render(
-            graphics, new PerspectiveCamera(), [obj], Lights(), s_background, FrameWidth, FrameHeight, ambientIntensity: 0.3f);
+            graphics,
+            new PerspectiveCamera(),
+            [obj],
+            Lights(),
+            s_background,
+            FrameWidth,
+            FrameHeight,
+            ambientIntensity: 0.3f
+        );
     }
 
     private readonly record struct Region(int Left, int Top, int Right, int Bottom);
@@ -522,10 +688,12 @@ public class PartColorMapTests
             (int)MathF.Ceiling(topLeft.X) + Inset,
             (int)MathF.Ceiling(topLeft.Y) + Inset,
             (int)MathF.Floor(bottomRight.X) - Inset,
-            (int)MathF.Floor(bottomRight.Y) - Inset);
+            (int)MathF.Floor(bottomRight.Y) - Inset
+        );
     }
 
-    private static (int X, int Y) Center(Region region) => ((region.Left + region.Right) / 2, (region.Top + region.Bottom) / 2);
+    private static (int X, int Y) Center(Region region) =>
+        ((region.Left + region.Right) / 2, (region.Top + region.Bottom) / 2);
 
     // Where a point of the z = 0 plane shows in a frame of the default camera.
     private static Vector2 ToFrame(float x, float y)
@@ -537,8 +705,8 @@ public class PartColorMapTests
         return new Vector2((clip.X / clip.W + 1) / 2 * FrameWidth, (1 - clip.Y / clip.W) / 2 * FrameHeight);
     }
 
-    private static string DescribeBands(Bitmap frame)
-        => string.Join(" | ", Enumerable.Range(0, 3).Select(band => Describe(frame, Center(Band(band)))));
+    private static string DescribeBands(Bitmap frame) =>
+        string.Join(" | ", Enumerable.Range(0, 3).Select(band => Describe(frame, Center(Band(band)))));
 
     // The pixel as (R, G, B, A).
     private static string Describe(Bitmap frame, (int X, int Y) pixel)
@@ -591,8 +759,11 @@ public class PartColorMapTests
         for (int channel = 0; channel < 4; channel++)
             largest = Math.Max(largest, Math.Abs(a[channel] - b[channel]));
 
-        Assert.That(largest, Is.GreaterThan(32),
-            $"{what} must differ to tell them apart: {Describe(first, center)} and {Describe(second, center)} at {center}.");
+        Assert.That(
+            largest,
+            Is.GreaterThan(32),
+            $"{what} must differ to tell them apart: {Describe(first, center)} and {Describe(second, center)} at {center}."
+        );
     }
 
     // Compares premultiplied linear BGRA bytes: two renders of the same picture may differ by rounding.
@@ -616,8 +787,11 @@ public class PartColorMapTests
             }
         }
 
-        Assert.That(largest, Is.LessThanOrEqualTo(2),
+        Assert.That(
+            largest,
+            Is.LessThanOrEqualTo(2),
             $"{what}: the largest difference is {largest} at pixel {at}, channel {channelAt}, "
-            + $"(R, G, B, A) {Describe(actual, at)} against {Describe(expected, at)}.");
+                + $"(R, G, B, A) {Describe(actual, at)} against {Describe(expected, at)}."
+        );
     }
 }

@@ -22,7 +22,8 @@ internal sealed class RenderFragmentReference
         object? payload,
         RenderFragmentHitTest hitTest,
         RenderFragmentBoundsRequirement boundsRequirement = RenderFragmentBoundsRequirement.Finite,
-        bool hasDirectSymbolicBoundsDependency = false)
+        bool hasDirectSymbolicBoundsDependency = false
+    )
     {
         valueCardinality.ThrowIfUninitialized(nameof(valueCardinality));
         if (!Enum.IsDefined(boundsRequirement))
@@ -31,7 +32,8 @@ internal sealed class RenderFragmentReference
         {
             throw new ArgumentException(
                 "Recorded fragment bounds must be finite and have non-negative dimensions.",
-                nameof(bounds));
+                nameof(bounds)
+            );
         }
 
         Kind = kind;
@@ -46,15 +48,19 @@ internal sealed class RenderFragmentReference
         HasTargetEffects = hasTargetEffects;
         HasOpaqueExternalWork = hasOpaqueExternalWork;
         Inputs = inputs.IsDefault ? [] : inputs;
-        SupportsIndependentOutputDensities = payload is OpaqueRenderFragmentPayload
-            || (kind == RenderFragmentKind.ContributeValues
+        SupportsIndependentOutputDensities =
+            payload is OpaqueRenderFragmentPayload
+            || (
+                kind == RenderFragmentKind.ContributeValues
                 && Inputs.Length == 1
-                && Inputs[0].SupportsIndependentOutputDensities);
-        HasConcreteRecordingMetadata = !hasDirectSymbolicBoundsDependency
+                && Inputs[0].SupportsIndependentOutputDensities
+            );
+        HasConcreteRecordingMetadata =
+            !hasDirectSymbolicBoundsDependency
             && boundsRequirement == RenderFragmentBoundsRequirement.Finite
-            && (kind == RenderFragmentKind.Layer
-                || Inputs.All(static input => input.HasConcreteRecordingMetadata));
-        HasSymbolicBoundsDependency = hasDirectSymbolicBoundsDependency
+            && (kind == RenderFragmentKind.Layer || Inputs.All(static input => input.HasConcreteRecordingMetadata));
+        HasSymbolicBoundsDependency =
+            hasDirectSymbolicBoundsDependency
             || boundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
             || Inputs.Any(static input => input.HasSymbolicBoundsDependency);
         Payload = payload;
@@ -111,15 +117,13 @@ internal sealed class RenderFragmentReference
 
     public ImmutableArray<RenderFragmentReference> Inputs { get; }
 
-    public bool SuppressesInputExecution
-        => Kind == RenderFragmentKind.TargetLayerScope
-           && Payload is TargetLayerScopeRenderFragmentPayload layer
-           && layer.Region.Kind == TargetRegionKind.Empty;
+    public bool SuppressesInputExecution =>
+        Kind == RenderFragmentKind.TargetLayerScope
+        && Payload is TargetLayerScopeRenderFragmentPayload layer
+        && layer.Region.Kind == TargetRegionKind.Empty;
 
-    public ImmutableArray<RenderFragmentReference> ExecutionInputs
-        => SuppressesInputExecution
-            ? ImmutableArray<RenderFragmentReference>.Empty
-            : Inputs;
+    public ImmutableArray<RenderFragmentReference> ExecutionInputs =>
+        SuppressesInputExecution ? ImmutableArray<RenderFragmentReference>.Empty : Inputs;
 
     public object? Payload { get; private set; }
 
@@ -185,15 +189,13 @@ internal sealed class RenderFragmentReference
         Payload = payload;
     }
 
-    public void ApplyResolvedMetadata(
-        Rect bounds,
-        EffectiveScale effectiveScale,
-        RenderFragmentHitTest? hitTest = null)
+    public void ApplyResolvedMetadata(Rect bounds, EffectiveScale effectiveScale, RenderFragmentHitTest? hitTest = null)
     {
         if (!RenderRectValidation.IsFiniteNonNegative(bounds))
         {
             throw new InvalidOperationException(
-                "Resolved fragment bounds must be finite and have non-negative dimensions.");
+                "Resolved fragment bounds must be finite and have non-negative dimensions."
+            );
         }
 
         Bounds = bounds;
@@ -207,46 +209,48 @@ internal sealed class RenderFragmentReference
         bool inputsWriteSymbolically = Inputs.Any(static input => input.HasSymbolicTargetWrite);
         return Kind switch
         {
-            RenderFragmentKind.TargetCommand
-                => Payload is TargetCommandRenderFragmentPayload command
-                   && command.Description.AffectedRegion.Kind == TargetRegionKind.Full,
+            RenderFragmentKind.TargetCommand => Payload is TargetCommandRenderFragmentPayload command
+                && command.Description.AffectedRegion.Kind == TargetRegionKind.Full,
             RenderFragmentKind.RawTargetCommand or RenderFragmentKind.RawTargetScope => true,
             RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture => false,
-            RenderFragmentKind.TargetLayerScope
-                => Payload is TargetLayerScopeRenderFragmentPayload layer
-                   && layer.Region.Kind == TargetRegionKind.Full
-                   && inputsWriteSymbolically,
+            RenderFragmentKind.TargetLayerScope => Payload is TargetLayerScopeRenderFragmentPayload layer
+                && layer.Region.Kind == TargetRegionKind.Full
+                && inputsWriteSymbolically,
             RenderFragmentKind.ContributeValues
-                or RenderFragmentKind.Opacity
-                or RenderFragmentKind.Blend
-                or RenderFragmentKind.OpacityMask
-                or RenderFragmentKind.Shader
-                or RenderFragmentKind.ShaderGraph
-                or RenderFragmentKind.Geometry
-                or RenderFragmentKind.OpaqueSource
-                or RenderFragmentKind.OpaqueMap
-                or RenderFragmentKind.OpaqueCombine
-                or RenderFragmentKind.OpaqueExpand
-                or RenderFragmentKind.FilterEffectSegment
-                or RenderFragmentKind.MaterializedInput
-                or RenderFragmentKind.Layer
-                or RenderFragmentKind.TargetScope
-                => inputsWriteSymbolically,
-            _ => throw new InvalidOperationException(
-                $"Fragment kind '{Kind}' has no symbolic target-write rule."),
+            or RenderFragmentKind.Opacity
+            or RenderFragmentKind.Blend
+            or RenderFragmentKind.OpacityMask
+            or RenderFragmentKind.Shader
+            or RenderFragmentKind.ShaderGraph
+            or RenderFragmentKind.Geometry
+            or RenderFragmentKind.OpaqueSource
+            or RenderFragmentKind.OpaqueMap
+            or RenderFragmentKind.OpaqueCombine
+            or RenderFragmentKind.OpaqueExpand
+            or RenderFragmentKind.FilterEffectSegment
+            or RenderFragmentKind.MaterializedInput
+            or RenderFragmentKind.Layer
+            or RenderFragmentKind.TargetScope => inputsWriteSymbolically,
+            _ => throw new InvalidOperationException($"Fragment kind '{Kind}' has no symbolic target-write rule."),
         };
     }
 
-    private bool ComputeClearsTarget() => Kind switch
-    {
-        RenderFragmentKind.TargetCommand => Payload is TargetCommandRenderFragmentPayload { ClearsTarget: true },
-        RenderFragmentKind.Blend when Payload is BlendRenderFragmentPayload { BlendMode: BlendMode.Src } => true,
-        RenderFragmentKind.TargetLayerScope => Payload is TargetLayerScopeRenderFragmentPayload
-        { PreservesTargetClear: true, Region.Kind: not TargetRegionKind.Empty }
-            && Inputs.Any(static input => input.ClearsTarget),
-        RenderFragmentKind.Layer or RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture => false,
-        _ => Inputs.Any(static input => input.ClearsTarget),
-    };
+    private bool ComputeClearsTarget() =>
+        Kind switch
+        {
+            RenderFragmentKind.TargetCommand => Payload is TargetCommandRenderFragmentPayload { ClearsTarget: true },
+            RenderFragmentKind.Blend when Payload is BlendRenderFragmentPayload { BlendMode: BlendMode.Src } => true,
+            RenderFragmentKind.TargetLayerScope => Payload
+                is TargetLayerScopeRenderFragmentPayload
+                {
+                    PreservesTargetClear: true,
+                    Region.Kind: not TargetRegionKind.Empty
+                }
+                && Inputs.Any(static input => input.ClearsTarget),
+            RenderFragmentKind.Layer or RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture =>
+                false,
+            _ => Inputs.Any(static input => input.ClearsTarget),
+        };
 
     private SceneDepthMetadata? ComputeDepthMetadata()
     {
@@ -260,17 +264,21 @@ internal sealed class RenderFragmentReference
             case RenderFragmentKind.Blend:
                 return Inputs.Length > 0 ? Inputs[0].DepthMetadata : null;
             case RenderFragmentKind.Shader:
-                return Payload is ShaderRenderFragmentPayload { Description.Kind: Shaders.ShaderDescriptionKind.CurrentPixel }
+                return
+                    Payload
+                        is ShaderRenderFragmentPayload { Description.Kind: Shaders.ShaderDescriptionKind.CurrentPixel }
                     && Inputs.Length > 0
                     ? Inputs[0].DepthMetadata
                     : null;
             case RenderFragmentKind.ShaderGraph:
-                return Payload is ShaderGraphRenderFragmentPayload { Description.PreservesDepth: true }
+                return
+                    Payload is ShaderGraphRenderFragmentPayload { Description.PreservesDepth: true }
                     && Inputs.Length > 0
                     ? Inputs[0].DepthMetadata
                     : null;
             case RenderFragmentKind.TargetScope:
-                return Payload is TargetScopeRenderFragmentPayload { Description.IsValueReplayMap: true }
+                return
+                    Payload is TargetScopeRenderFragmentPayload { Description.IsValueReplayMap: true }
                     && Inputs.Length > 0
                     ? Inputs[0].DepthMetadata
                     : null;
@@ -286,48 +294,42 @@ internal sealed class RenderFragmentReference
         }
     }
 
-    private bool ComputeRequestsDepth()
-        => Kind == RenderFragmentKind.ShaderGraph
-            && Payload is ShaderGraphRenderFragmentPayload { Description.UsesSceneDepth: true };
+    private bool ComputeRequestsDepth() =>
+        Kind == RenderFragmentKind.ShaderGraph
+        && Payload is ShaderGraphRenderFragmentPayload { Description.UsesSceneDepth: true };
 
     private bool ComputePotentiallyWritesTarget()
     {
-        bool replayWrites = Kind == RenderFragmentKind.OpacityMask
-            ? Inputs.Length > 0
-              && (Inputs[0].ContributesValuesToTarget || Inputs[0].PotentiallyWritesTarget)
-            : Inputs.Any(static input =>
-                input.ContributesValuesToTarget || input.PotentiallyWritesTarget);
+        bool replayWrites =
+            Kind == RenderFragmentKind.OpacityMask
+                ? Inputs.Length > 0 && (Inputs[0].ContributesValuesToTarget || Inputs[0].PotentiallyWritesTarget)
+                : Inputs.Any(static input => input.ContributesValuesToTarget || input.PotentiallyWritesTarget);
         return Kind switch
         {
-            RenderFragmentKind.TargetCommand
-                => Payload is TargetCommandRenderFragmentPayload command
-                   && command.Description.AffectedRegion.Kind != TargetRegionKind.Empty,
+            RenderFragmentKind.TargetCommand => Payload is TargetCommandRenderFragmentPayload command
+                && command.Description.AffectedRegion.Kind != TargetRegionKind.Empty,
             RenderFragmentKind.RawTargetCommand => true,
             RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture => false,
-            RenderFragmentKind.TargetLayerScope
-                => Payload is TargetLayerScopeRenderFragmentPayload layer
-                   && layer.Region.Kind != TargetRegionKind.Empty
-                   && replayWrites,
+            RenderFragmentKind.TargetLayerScope => Payload is TargetLayerScopeRenderFragmentPayload layer
+                && layer.Region.Kind != TargetRegionKind.Empty
+                && replayWrites,
             RenderFragmentKind.TargetScope
-                or RenderFragmentKind.Blend
-                or RenderFragmentKind.Opacity
-                or RenderFragmentKind.OpacityMask
-                => replayWrites,
+            or RenderFragmentKind.Blend
+            or RenderFragmentKind.Opacity
+            or RenderFragmentKind.OpacityMask => replayWrites,
             RenderFragmentKind.RawTargetScope => true,
             RenderFragmentKind.ContributeValues
-                or RenderFragmentKind.Shader
-                or RenderFragmentKind.ShaderGraph
-                or RenderFragmentKind.Geometry
-                or RenderFragmentKind.OpaqueSource
-                or RenderFragmentKind.OpaqueMap
-                or RenderFragmentKind.OpaqueCombine
-                or RenderFragmentKind.OpaqueExpand
-                or RenderFragmentKind.FilterEffectSegment
-                or RenderFragmentKind.MaterializedInput
-                or RenderFragmentKind.Layer
-                => false,
-            _ => throw new InvalidOperationException(
-                $"Fragment kind '{Kind}' has no target-write rule."),
+            or RenderFragmentKind.Shader
+            or RenderFragmentKind.ShaderGraph
+            or RenderFragmentKind.Geometry
+            or RenderFragmentKind.OpaqueSource
+            or RenderFragmentKind.OpaqueMap
+            or RenderFragmentKind.OpaqueCombine
+            or RenderFragmentKind.OpaqueExpand
+            or RenderFragmentKind.FilterEffectSegment
+            or RenderFragmentKind.MaterializedInput
+            or RenderFragmentKind.Layer => false,
+            _ => throw new InvalidOperationException($"Fragment kind '{Kind}' has no target-write rule."),
         };
     }
 }

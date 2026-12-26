@@ -34,11 +34,27 @@ public sealed partial class TimelineEditToolsTests
             ["close_gap"] = (["elementId"], []),
             ["find_gaps"] = ([], ["layers"]),
             ["close_all_gaps"] = ([], ["layers"]),
-            ["split_on_silence"] = ([], ["elementIds", "layers", "thresholdDb", "minimumMilliseconds", "paddingMilliseconds", "mode", "includeLinked"]),
+            ["split_on_silence"] = (
+                [],
+                [
+                    "elementIds",
+                    "layers",
+                    "thresholdDb",
+                    "minimumMilliseconds",
+                    "paddingMilliseconds",
+                    "mode",
+                    "includeLinked",
+                ]
+            ),
             ["split_on_cuts"] = ([], ["elementIds", "layers", "threshold", "minIntervalSeconds", "includeLinked"]),
-            ["detect_cuts"] = ([], ["path", "elementId", "threshold", "minIntervalSeconds", "startSeconds", "durationSeconds"])
+            ["detect_cuts"] = (
+                [],
+                ["path", "elementId", "threshold", "minIntervalSeconds", "startSeconds", "durationSeconds"]
+            ),
         };
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         IList<McpClientTool> tools = await server.Client.ListToolsAsync();
 
         foreach (var (name, (required, optional)) in inputs)
@@ -52,8 +68,11 @@ public sealed partial class TimelineEditToolsTests
                     ? fields.EnumerateArray().Select(item => item.GetString()).ToArray()
                     : [];
                 Assert.That(requiredFields, Is.EquivalentTo(required), name);
-                Assert.That(properties.EnumerateObject().Select(item => item.Name),
-                    Is.EquivalentTo(required.Concat(optional).Concat(["instanceId", "sceneId"])), name);
+                Assert.That(
+                    properties.EnumerateObject().Select(item => item.Name),
+                    Is.EquivalentTo(required.Concat(optional).Concat(["instanceId", "sceneId"])),
+                    name
+                );
             });
         }
     }
@@ -62,16 +81,22 @@ public sealed partial class TimelineEditToolsTests
     public async Task Split_rounds_to_a_frame_returns_both_new_ids_and_is_one_dirty_file_edit()
     {
         string path = Path.Combine(TestWorkspace.CreateDirectory(), "Split.bep");
-        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
-        var create = ToolResultReader.Read<CreateProjectResponse>(await server.Client.CallToolAsync(
-            "create_project", new Dictionary<string, object?>
-            {
-                ["path"] = path,
-                ["width"] = 1920,
-                ["height"] = 1080,
-                ["frameRate"] = 30,
-                ["duration"] = "00:00:10"
-            }));
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
+        var create = ToolResultReader.Read<CreateProjectResponse>(
+            await server.Client.CallToolAsync(
+                "create_project",
+                new Dictionary<string, object?>
+                {
+                    ["path"] = path,
+                    ["width"] = 1920,
+                    ["height"] = 1080,
+                    ["frameRate"] = 30,
+                    ["duration"] = "00:00:10",
+                }
+            )
+        );
         Assert.That(create.IsSuccess, Is.True, create.Error?.Message);
         var session = (FileEditingSession)server.Services.GetRequiredService<AgentSessionManager>().RequireSession();
         Scene scene = session.Scene;
@@ -81,8 +106,12 @@ public sealed partial class TimelineEditToolsTests
         session.History.Commit();
         session.History.Clear();
 
-        var result = await CallAsync(server.Client, "split_elements",
-            ("elementIds", new[] { Id(first), Id(second), Id(first) }), ("timeSeconds", 2.01));
+        var result = await CallAsync(
+            server.Client,
+            "split_elements",
+            ("elementIds", new[] { Id(first), Id(second), Id(first) }),
+            ("timeSeconds", 2.01)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Element[] created = scene.Children.Where(element => element != first && element != second).ToArray();
@@ -123,8 +152,12 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "slip_elements",
-            ("elementIds", new[] { Id(picture), Id(audio) }), ("deltaSeconds", -1));
+        var result = await CallAsync(
+            server.Client,
+            "slip_elements",
+            ("elementIds", new[] { Id(picture), Id(audio) }),
+            ("deltaSeconds", -1)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -156,8 +189,11 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "ripple_delete",
-            ("elementIds", new[] { Id(removed), Id(barrier) }));
+        var result = await CallAsync(
+            server.Client,
+            "ripple_delete",
+            ("elementIds", new[] { Id(removed), Id(barrier) })
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -190,12 +226,15 @@ public sealed partial class TimelineEditToolsTests
         outgoing.ExitTransition.Value = transition;
         Assert.That(ElementTransitions.GetBoundaryAtStart(locked)?.Transition, Is.SameAs(transition));
         using var session = new AgentToolkitTestSession(scene);
-        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject
-            {
-                ["Elements"] = new JsonArray(new JsonObject { ["Id"] = Id(outgoing), ["$delete"] = true })
-            },
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject
+                {
+                    ["Elements"] = new JsonArray(new JsonObject { ["Id"] = Id(outgoing), ["$delete"] = true }),
+                },
+                schemaVersion: SchemaVersion.Current
+            );
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
         var result = await CallAsync(server.Client, "ripple_delete", ("elementIds", new[] { Id(outgoing) }));
@@ -216,7 +255,10 @@ public sealed partial class TimelineEditToolsTests
     [TestCase("start", 1, 4)]
     [TestCase("end", 0, 3)]
     public async Task Ripple_trim_moves_the_neighbor_on_the_selected_side_and_undoes_as_one_edit(
-        string edge, double precedingStart, double followingStart)
+        string edge,
+        double precedingStart,
+        double followingStart
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         Element preceding = AddElement(scene, 0, 2);
@@ -228,15 +270,22 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "ripple_trim",
-            ("elementId", Id(target)), ("edge", edge), ("timeSeconds", 3));
+        var result = await CallAsync(
+            server.Client,
+            "ripple_trim",
+            ("elementId", Id(target)),
+            ("edge", edge),
+            ("timeSeconds", 3)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
             Assert.That(result.Value!.Changed, Is.True);
-            Assert.That(result.Value.ChangedElementIds,
-                Is.EquivalentTo(new[] { Id(target), Id(edge == "start" ? preceding : following) }));
+            Assert.That(
+                result.Value.ChangedElementIds,
+                Is.EquivalentTo(new[] { Id(target), Id(edge == "start" ? preceding : following) })
+            );
             Assert.That(target.Start.Value, Is.EqualTo(MediaTime.FromSeconds(edge == "start" ? 3 : 2)));
             Assert.That(target.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(preceding.Start.Value, Is.EqualTo(MediaTime.FromSeconds(precedingStart)));
@@ -282,9 +331,22 @@ public sealed partial class TimelineEditToolsTests
 
     [Test]
     public async Task Timeline_tools_never_modify_a_user_locked_element_or_layer(
-        [Values("split_elements", "slip_elements", "ripple_delete", "duplicate_elements", "ripple_trim",
-            "roll_elements", "slide_elements", "close_gap", "split_on_silence", "split_on_cuts", "close_all_gaps")] string tool,
-        [Values] bool layerLocked)
+        [Values(
+            "split_elements",
+            "slip_elements",
+            "ripple_delete",
+            "duplicate_elements",
+            "ripple_trim",
+            "roll_elements",
+            "slide_elements",
+            "close_gap",
+            "split_on_silence",
+            "split_on_cuts",
+            "close_all_gaps"
+        )]
+            string tool,
+        [Values] bool layerLocked
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         Element anchor = AddElement(scene, 0, 1);
@@ -342,10 +404,19 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        foreach (string tool in new[]
-        {
-            "split_elements", "slip_elements", "duplicate_elements", "ripple_trim", "roll_elements", "slide_elements", "split_on_silence", "split_on_cuts"
-        })
+        foreach (
+            string tool in new[]
+            {
+                "split_elements",
+                "slip_elements",
+                "duplicate_elements",
+                "ripple_trim",
+                "roll_elements",
+                "slide_elements",
+                "split_on_silence",
+                "split_on_cuts",
+            }
+        )
         {
             var result = await CallAsync(server.Client, tool, EditArguments(tool, target, anchor));
             Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected), tool);
@@ -369,7 +440,9 @@ public sealed partial class TimelineEditToolsTests
     [TestCase(false, ErrorCode.StaleHandle)]
     [TestCase(true, ErrorCode.ValidationRejected)]
     public async Task An_unknown_or_ambiguous_id_rejects_a_batch_before_changing_any_element(
-        bool duplicateId, string expectedError)
+        bool duplicateId,
+        string expectedError
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         Element target = AddElement(scene, 2, 2);
@@ -382,7 +455,11 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "ripple_delete", ("elementIds", new[] { Id(target), invalidId.ToString() }));
+        var result = await CallAsync(
+            server.Client,
+            "ripple_delete",
+            ("elementIds", new[] { Id(target), invalidId.ToString() })
+        );
 
         Assert.Multiple(() =>
         {
@@ -394,15 +471,20 @@ public sealed partial class TimelineEditToolsTests
 
     private static Element AddElement(Scene scene, double start, double length, int layer = 0)
     {
-        Element element = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), $"{Guid.NewGuid():N}.belm");
+        Element element = TestWorkspace.AddElement(
+            scene,
+            MediaTime.FromSeconds(start),
+            MediaTime.FromSeconds(length),
+            $"{Guid.NewGuid():N}.belm"
+        );
         element.ZIndex.Value = layer;
         return element;
     }
 
     private static string Id(Element element) => element.Id.Value.ToString();
 
-    private static (string Key, object Value)[] EditArguments(string tool, Element target, Element anchor)
-        => tool switch
+    private static (string Key, object Value)[] EditArguments(string tool, Element target, Element anchor) =>
+        tool switch
         {
             "split_elements" => [("elementIds", new[] { Id(target) }), ("timeSeconds", 3)],
             "slip_elements" => [("elementIds", new[] { Id(target) }), ("deltaSeconds", 1)],
@@ -415,17 +497,25 @@ public sealed partial class TimelineEditToolsTests
             "close_all_gaps" => [],
             "split_on_silence" => [("elementIds", new[] { Id(target) })],
             "split_on_cuts" => [("elementIds", new[] { Id(target) })],
-            _ => throw new ArgumentOutOfRangeException(nameof(tool))
+            _ => throw new ArgumentOutOfRangeException(nameof(tool)),
         };
 
-    private static Task<InProcessAgentToolkitServer> StartAsync(AgentToolkitTestSession session)
-        => InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory(),
-            services => services.AddSingleton(session.CreateManager()));
+    private static Task<InProcessAgentToolkitServer> StartAsync(AgentToolkitTestSession session) =>
+        InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory(), services =>
+            services.AddSingleton(session.CreateManager())
+        );
 
     private static async Task<ToolResult<TimelineEditResponse>> CallAsync(
-        McpClient client, string tool, params (string Key, object Value)[] arguments)
-        => ToolResultReader.Read<TimelineEditResponse>(await client.CallToolAsync(tool,
-            arguments.ToDictionary(argument => argument.Key, argument => (object?)argument.Value)));
+        McpClient client,
+        string tool,
+        params (string Key, object Value)[] arguments
+    ) =>
+        ToolResultReader.Read<TimelineEditResponse>(
+            await client.CallToolAsync(
+                tool,
+                arguments.ToDictionary(argument => argument.Key, argument => (object?)argument.Value)
+            )
+        );
 
     private static async Task UndoOnlyEditAsync(McpClient client)
     {

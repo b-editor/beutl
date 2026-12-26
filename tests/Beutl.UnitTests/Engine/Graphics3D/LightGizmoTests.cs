@@ -53,20 +53,53 @@ public sealed class LightGizmoTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Point, GizmoMode.None), Is.EqualTo(GizmoMode.None));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Point, GizmoMode.Translate), Is.EqualTo(GizmoMode.Translate));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Point, GizmoMode.Rotate), Is.EqualTo(GizmoMode.Translate));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Point, GizmoMode.Scale), Is.EqualTo(GizmoMode.Translate));
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Point, GizmoMode.None),
+                Is.EqualTo(GizmoMode.None)
+            );
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Point, GizmoMode.Translate),
+                Is.EqualTo(GizmoMode.Translate)
+            );
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Point, GizmoMode.Rotate),
+                Is.EqualTo(GizmoMode.Translate)
+            );
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Point, GizmoMode.Scale),
+                Is.EqualTo(GizmoMode.Translate)
+            );
 
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Directional, GizmoMode.None), Is.EqualTo(GizmoMode.None));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Directional, GizmoMode.Translate), Is.EqualTo(GizmoMode.Rotate));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Directional, GizmoMode.Rotate), Is.EqualTo(GizmoMode.Rotate));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Directional, GizmoMode.Scale), Is.EqualTo(GizmoMode.Rotate));
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Directional, GizmoMode.None),
+                Is.EqualTo(GizmoMode.None)
+            );
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Directional, GizmoMode.Translate),
+                Is.EqualTo(GizmoMode.Rotate)
+            );
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Directional, GizmoMode.Rotate),
+                Is.EqualTo(GizmoMode.Rotate)
+            );
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Directional, GizmoMode.Scale),
+                Is.EqualTo(GizmoMode.Rotate)
+            );
 
             Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Spot, GizmoMode.None), Is.EqualTo(GizmoMode.None));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Spot, GizmoMode.Translate), Is.EqualTo(GizmoMode.Translate));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Spot, GizmoMode.Rotate), Is.EqualTo(GizmoMode.Rotate));
-            Assert.That(LightGizmo.GetEffectiveMode(LightMarkerShape.Spot, GizmoMode.Scale), Is.EqualTo(GizmoMode.Translate));
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Spot, GizmoMode.Translate),
+                Is.EqualTo(GizmoMode.Translate)
+            );
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Spot, GizmoMode.Rotate),
+                Is.EqualTo(GizmoMode.Rotate)
+            );
+            Assert.That(
+                LightGizmo.GetEffectiveMode(LightMarkerShape.Spot, GizmoMode.Scale),
+                Is.EqualTo(GizmoMode.Translate)
+            );
         });
     }
 
@@ -75,35 +108,31 @@ public sealed class LightGizmoTests
     {
         using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
         using var enabled = (PointLight3D.Resource)new PointLight3D().ToResource(CompositionContext.Default);
-        using var disabled = (PointLight3D.Resource)new PointLight3D
-        {
-            IsEnabled = { Value = false },
-        }.ToResource(CompositionContext.Default);
-        using var behind = (PointLight3D.Resource)new PointLight3D
-        {
-            Position = { Value = new Vector3(0, 0, -2000) },
-        }.ToResource(CompositionContext.Default);
-        using var directional = (DirectionalLight3D.Resource)new DirectionalLight3D()
-            .ToResource(CompositionContext.Default);
+        using var disabled = (PointLight3D.Resource)
+            new PointLight3D { IsEnabled = { Value = false } }.ToResource(CompositionContext.Default);
+        using var behind = (PointLight3D.Resource)
+            new PointLight3D { Position = { Value = new Vector3(0, 0, -2000) } }.ToResource(CompositionContext.Default);
+        using var directional = (DirectionalLight3D.Resource)
+            new DirectionalLight3D().ToResource(CompositionContext.Default);
 
         List<LightMarker> markers = LightGizmo.CreateMarkers(
             camera,
             [enabled, disabled, behind, directional],
-            (float)Width / Height);
+            (float)Width / Height
+        );
 
-        Assert.That(markers.Select(static m => m.Shape), Is.EquivalentTo(new[]
-        {
-            LightMarkerShape.Point,
-            LightMarkerShape.Directional,
-        }));
+        Assert.That(
+            markers.Select(static m => m.Shape),
+            Is.EquivalentTo(new[] { LightMarkerShape.Point, LightMarkerShape.Directional })
+        );
     }
 
     [Test]
     public void CreateMarkers_PlacesTheFirstDirectionalMarkerAtTheTopLeft()
     {
         using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
-        using var directional = (DirectionalLight3D.Resource)new DirectionalLight3D()
-            .ToResource(CompositionContext.Default);
+        using var directional = (DirectionalLight3D.Resource)
+            new DirectionalLight3D().ToResource(CompositionContext.Default);
 
         List<LightMarker> markers = LightGizmo.CreateMarkers(camera, [directional], (float)Width / Height);
         Assert.That(markers, Has.Count.EqualTo(1));
@@ -119,17 +148,16 @@ public sealed class LightGizmoTests
     [Test]
     public void CreateMarkers_PlacesTheFirstDirectionalMarkerAtTheTopLeft_ForOtherCameras()
     {
-        using var orthographic = (Camera3D.Resource)new OrthographicCamera
-        {
-            Width = { Value = Width },
-        }.ToResource(CompositionContext.Default);
-        using var side = (Camera3D.Resource)new PerspectiveCamera
-        {
-            Position = { Value = new Vector3(935.3074f, 0, 0) },
-            Target = { Value = Vector3.Zero },
-        }.ToResource(CompositionContext.Default);
-        using var directional = (DirectionalLight3D.Resource)new DirectionalLight3D()
-            .ToResource(CompositionContext.Default);
+        using var orthographic = (Camera3D.Resource)
+            new OrthographicCamera { Width = { Value = Width } }.ToResource(CompositionContext.Default);
+        using var side = (Camera3D.Resource)
+            new PerspectiveCamera
+            {
+                Position = { Value = new Vector3(935.3074f, 0, 0) },
+                Target = { Value = Vector3.Zero },
+            }.ToResource(CompositionContext.Default);
+        using var directional = (DirectionalLight3D.Resource)
+            new DirectionalLight3D().ToResource(CompositionContext.Default);
 
         foreach (Camera3D.Resource camera in new[] { orthographic, side })
         {
@@ -153,7 +181,9 @@ public sealed class LightGizmoTests
         try
         {
             for (int i = 0; i < 12; i++)
-                resources.Add((DirectionalLight3D.Resource)new DirectionalLight3D().ToResource(CompositionContext.Default));
+                resources.Add(
+                    (DirectionalLight3D.Resource)new DirectionalLight3D().ToResource(CompositionContext.Default)
+                );
 
             List<LightMarker> markers = LightGizmo.CreateMarkers(camera, resources, (float)Width / Height);
             Assert.That(markers, Has.Count.EqualTo(12));
@@ -180,8 +210,11 @@ public sealed class LightGizmoTests
                     double dx = points[i].Screen.X - points[j].Screen.X;
                     double dy = points[i].Screen.Y - points[j].Screen.Y;
                     double distance = Math.Sqrt(dx * dx + dy * dy);
-                    Assert.That(distance, Is.GreaterThan(points[i].Radius + points[j].Radius),
-                        $"markers {i} and {j} overlap");
+                    Assert.That(
+                        distance,
+                        Is.GreaterThan(points[i].Radius + points[j].Radius),
+                        $"markers {i} and {j} overlap"
+                    );
                 }
             }
         }
@@ -197,13 +230,14 @@ public sealed class LightGizmoTests
     {
         using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
         using var point = (PointLight3D.Resource)new PointLight3D().ToResource(CompositionContext.Default);
-        using var spot = (SpotLight3D.Resource)new SpotLight3D
-        {
-            Position = { Value = new Vector3(250, 0, 0) },
-            Direction = { Value = new Vector3(0, 1, 0) },
-        }.ToResource(CompositionContext.Default);
-        using var directional = (DirectionalLight3D.Resource)new DirectionalLight3D()
-            .ToResource(CompositionContext.Default);
+        using var spot = (SpotLight3D.Resource)
+            new SpotLight3D
+            {
+                Position = { Value = new Vector3(250, 0, 0) },
+                Direction = { Value = new Vector3(0, 1, 0) },
+            }.ToResource(CompositionContext.Default);
+        using var directional = (DirectionalLight3D.Resource)
+            new DirectionalLight3D().ToResource(CompositionContext.Default);
 
         List<LightMarker> markers = LightGizmo.CreateMarkers(camera, [point, spot, directional], (float)Width / Height);
         foreach (LightMarker marker in markers)
@@ -224,11 +258,10 @@ public sealed class LightGizmoTests
     public void HitTest_CoversTheWholeConeOfASpotLight()
     {
         using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
-        using var spot = (SpotLight3D.Resource)new SpotLight3D
-        {
-            Position = { Value = Vector3.Zero },
-            Direction = { Value = Vector3.UnitX },
-        }.ToResource(CompositionContext.Default);
+        using var spot = (SpotLight3D.Resource)
+            new SpotLight3D { Position = { Value = Vector3.Zero }, Direction = { Value = Vector3.UnitX } }.ToResource(
+                CompositionContext.Default
+            );
 
         List<LightMarker> markers = LightGizmo.CreateMarkers(camera, [spot], (float)Width / Height);
         LightMarker marker = markers.Single();
@@ -240,9 +273,15 @@ public sealed class LightGizmoTests
             Assert.That(Hits(-0.1f), Is.False, "behind the light");
         });
 
-        bool Hits(float along) => LightGizmo.HitTest(
-            Project(marker.Position + Vector3.UnitX * (along * marker.Scale), camera, (float)Width / Height),
-            Width, Height, camera, markers) is not null;
+        bool Hits(float along) =>
+            LightGizmo.HitTest(
+                Project(marker.Position + Vector3.UnitX * (along * marker.Scale), camera, (float)Width / Height),
+                Width,
+                Height,
+                camera,
+                markers
+            )
+                is not null;
     }
 
     [Test]
@@ -257,15 +296,26 @@ public sealed class LightGizmoTests
             float angle = degrees * MathF.PI / 180f;
             // Around the X ring, seen from the side.
             var orientation = Quaternion.CreateFromYawPitchRoll(0.6f, 0.4f, 0f);
-            Vector3 onXRing = new Vector3(0, MathF.Cos(angle), MathF.Sin(angle)) * GizmoDimensions.RotateRingRadius * scale;
+            Vector3 onXRing =
+                new Vector3(0, MathF.Cos(angle), MathF.Sin(angle)) * GizmoDimensions.RotateRingRadius * scale;
             Point point = Project(Vector3.Transform(onXRing, orientation), camera, (float)Width / Height);
             if (Hit(hasZHandle: true) == GizmoAxis.Z)
                 takenByZ++;
             if (Hit(hasZHandle: false) is not (GizmoAxis.X or GizmoAxis.Y))
                 lost++;
 
-            GizmoAxis Hit(bool hasZHandle) => GizmoHitTester.HitTest(
-                point, Width, Height, camera, Vector3.Zero, orientation, GizmoMode.Rotate, GizmoSpace.Local, hasZHandle);
+            GizmoAxis Hit(bool hasZHandle) =>
+                GizmoHitTester.HitTest(
+                    point,
+                    Width,
+                    Height,
+                    camera,
+                    Vector3.Zero,
+                    orientation,
+                    GizmoMode.Rotate,
+                    GizmoSpace.Local,
+                    hasZHandle
+                );
         }
 
         Assert.Multiple(() =>
@@ -279,14 +329,10 @@ public sealed class LightGizmoTests
     public void HitTest_ChoosesTheMarkerNearerToTheClick()
     {
         using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
-        using var first = (PointLight3D.Resource)new PointLight3D
-        {
-            Position = { Value = Vector3.Zero },
-        }.ToResource(CompositionContext.Default);
-        using var second = (PointLight3D.Resource)new PointLight3D
-        {
-            Position = { Value = new Vector3(0, 10, 0) },
-        }.ToResource(CompositionContext.Default);
+        using var first = (PointLight3D.Resource)
+            new PointLight3D { Position = { Value = Vector3.Zero } }.ToResource(CompositionContext.Default);
+        using var second = (PointLight3D.Resource)
+            new PointLight3D { Position = { Value = new Vector3(0, 10, 0) } }.ToResource(CompositionContext.Default);
 
         List<LightMarker> markers = LightGizmo.CreateMarkers(camera, [first, second], (float)Width / Height);
         Assert.That(markers, Has.Count.EqualTo(2));
@@ -303,8 +349,6 @@ public sealed class LightGizmoTests
         Matrix4x4 viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(aspectRatio);
         Vector4 clip = Vector4.Transform(new Vector4(position, 1f), viewProjection);
         Vector3 ndc = new(clip.X / clip.W, clip.Y / clip.W, clip.Z / clip.W);
-        return new Point(
-            (ndc.X + 1f) * 0.5f * Width,
-            (1f - ndc.Y) * 0.5f * Height);
+        return new Point((ndc.X + 1f) * 0.5f * Width, (1f - ndc.Y) * 0.5f * Height);
     }
 }

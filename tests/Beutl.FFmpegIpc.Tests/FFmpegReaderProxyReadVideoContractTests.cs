@@ -15,8 +15,7 @@ public class FFmpegReaderProxyReadVideoContractTests
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
-        _audioOnlyPath = Path.Combine(
-            Path.GetTempPath(), $"beutl-ffmpeg-audioonly-{Guid.NewGuid():N}.wav");
+        _audioOnlyPath = Path.Combine(Path.GetTempPath(), $"beutl-ffmpeg-audioonly-{Guid.NewGuid():N}.wav");
         TestWav.WriteSilentPcmWav(_audioOnlyPath);
     }
 
@@ -44,8 +43,10 @@ public class FFmpegReaderProxyReadVideoContractTests
 
         using MediaReader? reader = decoderInfo.Open(_audioOnlyPath, new MediaOptions(MediaMode.AudioVideo));
         Assert.That(
-            reader, Is.Not.Null,
-            "the worker started with FFmpeg natives loaded, so Open must succeed; a null result is a real OpenFile/proxy regression, not an unavailable prerequisite");
+            reader,
+            Is.Not.Null,
+            "the worker started with FFmpeg natives loaded, so Open must succeed; a null result is a real OpenFile/proxy regression, not an unavailable prerequisite"
+        );
 
         // Sanity: the fixture must be audio-only, so the reader exercises the HandleReadVideo
         // audio-only error branch (not the "unknown reader" or ring-buffer paths).
@@ -58,7 +59,8 @@ public class FFmpegReaderProxyReadVideoContractTests
         Assert.That(
             () => reader!.ReadVideo(0, out _),
             Throws.TypeOf<FFmpegWorkerException>(),
-            "ReadVideo on an audio-only reader must surface the worker's CreateError as a thrown FFmpegWorkerException, not a silent false");
+            "ReadVideo on an audio-only reader must surface the worker's CreateError as a thrown FFmpegWorkerException, not a silent false"
+        );
     }
 
     [TestCase(false)]
@@ -68,24 +70,39 @@ public class FFmpegReaderProxyReadVideoContractTests
         DecodingWorkerTestHelpers.RequireDecodingWorker();
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "deinterlace-tff.mp4");
         var decoder = new FFmpegDecoderInfo(new FFmpegDecodingSettings());
-        using MediaReader? reader = decoder.Open(path, new MediaOptions(MediaMode.Video)
-        {
-            VideoThumbnailHeight = 24,
-            Deinterlace = deinterlace
-                ? new(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto, DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field)
-                : default,
-        });
+        using MediaReader? reader = decoder.Open(
+            path,
+            new MediaOptions(MediaMode.Video)
+            {
+                VideoThumbnailHeight = 24,
+                Deinterlace = deinterlace
+                    ? new(
+                        DeinterlaceMode.On,
+                        DeinterlaceFieldOrder.Auto,
+                        DeinterlaceMethod.Bwdif,
+                        DeinterlaceFrameRateMode.Field
+                    )
+                    : default,
+            }
+        );
         Assert.That(reader, Is.Not.Null);
         Assert.That(reader!.VideoInfo.FrameSize.Height, Is.GreaterThan(24));
-        Assert.That(reader.VideoInfo.DeinterlaceStatus, Is.EqualTo(
-            deinterlace ? DeinterlaceApplicationStatus.Applied : DeinterlaceApplicationStatus.Off));
+        Assert.That(
+            reader.VideoInfo.DeinterlaceStatus,
+            Is.EqualTo(deinterlace ? DeinterlaceApplicationStatus.Applied : DeinterlaceApplicationStatus.Off)
+        );
         for (int frame = 0; frame < 5; frame++)
         {
             Assert.That(reader.ReadVideoThumbnail(frame, allowKeyframe: deinterlace, out var image), Is.True);
             using (image)
             {
                 Assert.That(image!.Value.Height, Is.EqualTo(24));
-                Assert.That(image.Value.Width, Is.EqualTo((int)Math.Round(24d * reader.VideoInfo.FrameSize.Width / reader.VideoInfo.FrameSize.Height)));
+                Assert.That(
+                    image.Value.Width,
+                    Is.EqualTo(
+                        (int)Math.Round(24d * reader.VideoInfo.FrameSize.Width / reader.VideoInfo.FrameSize.Height)
+                    )
+                );
             }
         }
     }

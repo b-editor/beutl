@@ -1,5 +1,4 @@
 ﻿using System.Text.Json.Nodes;
-
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TerminalTab;
 using Beutl.Editor.Components.TerminalTab.ViewModels;
@@ -18,7 +17,8 @@ public class TerminalTabViewModelTests
         (string path, string[] args) = TerminalTabViewModel.ResolveShell(
             name => name == "COMSPEC" ? @"C:\Windows\System32\cmd.exe" : null,
             isWindows: true,
-            isMacOS: false);
+            isMacOS: false
+        );
 
         Assert.Multiple(() =>
         {
@@ -30,10 +30,7 @@ public class TerminalTabViewModelTests
     [Test]
     public void ResolveShell_OnWindows_FallsBackToCmdExe()
     {
-        (string path, string[] args) = TerminalTabViewModel.ResolveShell(
-            _ => null,
-            isWindows: true,
-            isMacOS: false);
+        (string path, string[] args) = TerminalTabViewModel.ResolveShell(_ => null, isWindows: true, isMacOS: false);
 
         Assert.Multiple(() =>
         {
@@ -48,7 +45,8 @@ public class TerminalTabViewModelTests
         (string path, string[] args) = TerminalTabViewModel.ResolveShell(
             name => name == "SHELL" ? "/opt/homebrew/bin/fish" : null,
             isWindows: false,
-            isMacOS: true);
+            isMacOS: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -61,10 +59,7 @@ public class TerminalTabViewModelTests
     [TestCase(false, "/bin/bash")]
     public void ResolveShell_OnUnix_FallsBackToPlatformDefault(bool isMacOS, string expected)
     {
-        (string path, string[] args) = TerminalTabViewModel.ResolveShell(
-            _ => null,
-            isWindows: false,
-            isMacOS: isMacOS);
+        (string path, string[] args) = TerminalTabViewModel.ResolveShell(_ => null, isWindows: false, isMacOS: isMacOS);
 
         Assert.Multiple(() =>
         {
@@ -76,8 +71,7 @@ public class TerminalTabViewModelTests
     [Test]
     public void ResolveLangFallback_OnWindows_ReturnsNull()
     {
-        string? result = TerminalTabViewModel.ResolveLangFallback(
-            _ => null, "ja-JP", isWindows: true);
+        string? result = TerminalTabViewModel.ResolveLangFallback(_ => null, "ja-JP", isWindows: true);
 
         Assert.That(result, Is.Null);
     }
@@ -110,7 +104,8 @@ public class TerminalTabViewModelTests
         string? result = TerminalTabViewModel.ResolveLangFallback(
             name => name == variable ? "ja_JP.UTF-8" : null,
             "ja-JP",
-            isWindows: false);
+            isWindows: false
+        );
 
         Assert.That(result, Is.Null);
     }
@@ -122,11 +117,9 @@ public class TerminalTabViewModelTests
     [TestCase("zh-Hans-CN", "zh_CN.UTF-8")]
     [TestCase("sr-Latn-RS", "sr_RS.UTF-8")]
     [TestCase("en", "en_US.UTF-8")]
-    public void ResolveLangFallback_BuildsUtf8Locale_WhenEnvironmentHasNoLocale(
-        string cultureName, string expected)
+    public void ResolveLangFallback_BuildsUtf8Locale_WhenEnvironmentHasNoLocale(string cultureName, string expected)
     {
-        string? result = TerminalTabViewModel.ResolveLangFallback(
-            _ => null, cultureName, isWindows: false);
+        string? result = TerminalTabViewModel.ResolveLangFallback(_ => null, cultureName, isWindows: false);
 
         Assert.That(result, Is.EqualTo(expected));
     }
@@ -136,14 +129,8 @@ public class TerminalTabViewModelTests
     {
         string projectDir = Path.Combine(Path.GetTempPath(), "beutl-terminal-test", "proj");
         string sceneDir = Path.Combine(projectDir, "scenes", "scene1");
-        var scene = new Scene(640, 480, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(sceneDir, "scene1.scene")),
-        };
-        var project = new Project
-        {
-            Uri = new Uri(Path.Combine(projectDir, "proj.bproj")),
-        };
+        var scene = new Scene(640, 480, string.Empty) { Uri = new Uri(Path.Combine(sceneDir, "scene1.scene")) };
+        var project = new Project { Uri = new Uri(Path.Combine(projectDir, "proj.bproj")) };
         project.Items.Add(scene);
         var editorContext = new TestEditorContext(scene);
         editorContext.AddService(scene);
@@ -157,10 +144,7 @@ public class TerminalTabViewModelTests
     public void ResolveWorkingDirectory_FallsBackToSceneDirectory()
     {
         string sceneDir = Path.Combine(Path.GetTempPath(), "beutl-terminal-test", "scene-only");
-        var scene = new Scene(640, 480, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(sceneDir, "scene1.scene")),
-        };
+        var scene = new Scene(640, 480, string.Empty) { Uri = new Uri(Path.Combine(sceneDir, "scene1.scene")) };
         var editorContext = new TestEditorContext(scene);
         editorContext.AddService(scene);
 

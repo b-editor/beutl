@@ -23,9 +23,7 @@ internal static class RenderFragmentTargetDependency
         }
     }
 
-    private static bool Visit(
-        RenderFragmentReference reference,
-        ISet<RenderFragmentReference> visited)
+    private static bool Visit(RenderFragmentReference reference, ISet<RenderFragmentReference> visited)
     {
         if (!visited.Add(reference))
             return false;

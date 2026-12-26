@@ -12,13 +12,20 @@ namespace Beutl.UnitTests.Engine.Audio;
 [TestFixture]
 public class AudioEffectExpressionTests
 {
-
-    private static TestCaseData Case<T>(string name, float value, Func<T, IExpressionProperty<float>> parameter, Func<T>? create = null)
+    private static TestCaseData Case<T>(
+        string name,
+        float value,
+        Func<T, IExpressionProperty<float>> parameter,
+        Func<T>? create = null
+    )
         where T : AudioEffect, new()
     {
         create ??= static () => new T();
-        return new TestCaseData(new Func<AudioEffect>(create), new Func<AudioEffect, IExpressionProperty<float>>(e => parameter((T)e)), value)
-            .SetName($"Parameter_PlaysTheExpressionValue({name})");
+        return new TestCaseData(
+            new Func<AudioEffect>(create),
+            new Func<AudioEffect, IExpressionProperty<float>>(e => parameter((T)e)),
+            value
+        ).SetName($"Parameter_PlaysTheExpressionValue({name})");
     }
 
     private static IEnumerable<TestCaseData> Parameters()
@@ -34,19 +41,26 @@ public class AudioEffectExpressionTests
         yield return Case<LimiterEffect>("Limiter.MakeupGain", -6, e => e.MakeupGain);
         yield return Case<LimiterEffect>("Limiter.Lookahead", 1, e => e.Lookahead);
         yield return Case<EqualizerEffect>("Equalizer.Gain", 12, e => e.Bands[4].Gain);
-        yield return Case<EqualizerEffect>("Equalizer.Frequency", 440, e => e.Bands[4].Frequency,
+        yield return Case<EqualizerEffect>(
+            "Equalizer.Frequency",
+            440,
+            e => e.Bands[4].Frequency,
             static () =>
             {
                 var equalizer = new EqualizerEffect();
                 equalizer.Bands[4].Gain.Value = 12;
                 return equalizer;
-            });
+            }
+        );
         yield return Case<NoiseReductionEffect>("NoiseReduction.Reduction", 100, e => e.Reduction);
     }
 
     [TestCaseSource(nameof(Parameters))]
     public void Parameter_PlaysTheExpressionValue(
-        Func<AudioEffect> create, Func<AudioEffect, IExpressionProperty<float>> parameter, float value)
+        Func<AudioEffect> create,
+        Func<AudioEffect, IExpressionProperty<float>> parameter,
+        float value
+    )
     {
         var expression = new CountingExpression<float>(value);
         float[] stored = Compose(sound => sound.Effect.Value = create());
@@ -65,7 +79,11 @@ public class AudioEffectExpressionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(expected, Is.Not.EqualTo(stored).Within(1e-3f), "The value must change the output for this to test anything.");
+            Assert.That(
+                expected,
+                Is.Not.EqualTo(stored).Within(1e-3f),
+                "The value must change the output for this to test anything."
+            );
             Assert.That(actual, Is.EqualTo(expected).Within(1e-3f));
             // A control rate, not one evaluation for each of the 44100 samples.
             Assert.That(expression.Evaluations, Is.InRange(1, 250));
@@ -109,7 +127,11 @@ public class AudioEffectExpressionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(expected, Is.Not.EqualTo(stored).Within(1e-3f), "The type must change the output for this to test anything.");
+            Assert.That(
+                expected,
+                Is.Not.EqualTo(stored).Within(1e-3f),
+                "The type must change the output for this to test anything."
+            );
             Assert.That(actual, Is.EqualTo(expected).Within(1e-3f));
             // Once a chunk, not once a sample.
             Assert.That(expression.Evaluations, Is.InRange(1, 250));
@@ -125,7 +147,11 @@ public class AudioEffectExpressionTests
         Span<float> output = stackalloc float[1];
 
         new AnimationSampler().SampleBuffer(
-            delay.DelayTime, new TimeRange(MediaTime.FromSeconds(0.015), MediaTime.Zero), 44100, output);
+            delay.DelayTime,
+            new TimeRange(MediaTime.FromSeconds(0.015), MediaTime.Zero),
+            44100,
+            output
+        );
 
         Assert.That(output[0], Is.EqualTo(150).Within(1e-3f));
     }
@@ -137,8 +163,11 @@ public class AudioEffectExpressionTests
         int stored = limiter.GetLatencySamples(44100);
         limiter.Lookahead.Expression = new CountingExpression<float>(1);
 
-        Assert.That(limiter.GetLatencySamples(44100), Is.EqualTo(LimiterParameters.ToLatencySamples(LimiterParameters.MaxLookaheadMs, 44100))
-            .And.GreaterThan(stored));
+        Assert.That(
+            limiter.GetLatencySamples(44100),
+            Is.EqualTo(LimiterParameters.ToLatencySamples(LimiterParameters.MaxLookaheadMs, 44100))
+                .And.GreaterThan(stored)
+        );
     }
 
     [Test]

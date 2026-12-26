@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Subjects;
-
 using Beutl.Animation.Easings;
 using Beutl.Editor.Infrastructure;
 using Beutl.Editor.Operations;
@@ -28,7 +27,8 @@ public sealed class SpringEasingOperationObserver : IOperationObserver
         OperationSequenceGenerator sequenceNumberGenerator,
         CoreObject? parent,
         string propertyPath = "",
-        HashSet<string>? propertyPathsToTrack = null)
+        HashSet<string>? propertyPathsToTrack = null
+    )
     {
         _easing = easing;
         _sequenceNumberGenerator = sequenceNumberGenerator;
@@ -108,7 +108,7 @@ public sealed class SpringEasingOperationObserver : IOperationObserver
         var operation = new UpdateSpringEasingOperation(_easing, fullPath, newValue, oldValue)
         {
             SequenceNumber = _sequenceNumberGenerator.GetNext(),
-            Parent = _parent
+            Parent = _parent,
         };
         _operations.OnNext(operation);
     }

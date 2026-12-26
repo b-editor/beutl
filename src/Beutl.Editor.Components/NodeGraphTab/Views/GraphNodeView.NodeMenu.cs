@@ -9,20 +9,25 @@ namespace Beutl.Editor.Components.NodeGraphTab.Views;
 
 public partial class GraphNodeView
 {
-    private void EditInFrameClick(object? sender, RoutedEventArgs e)
-        => (DataContext as GraphNodeViewModel)?.EditInFrame();
+    private void EditInFrameClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as GraphNodeViewModel)?.EditInFrame();
 
     private void OpenNodeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is GraphNodeViewModel { GraphNode: GroupNode groupNode }
-            && this.FindAncestorOfType<NodeGraphTabView>()?.DataContext is NodeGraphTabViewModel tabViewModel)
+        if (
+            DataContext is GraphNodeViewModel { GraphNode: GroupNode groupNode }
+            && this.FindAncestorOfType<NodeGraphTabView>()?.DataContext is NodeGraphTabViewModel tabViewModel
+        )
         {
             tabViewModel.NavigateTo(groupNode.Group.Value);
         }
     }
 
-    private void NodeMenuOpening(object? sender, EventArgs e)
-        => DeleteItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.DeleteCommandId);
+    private void NodeMenuOpening(object? sender, EventArgs e) =>
+        DeleteItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(
+            typeof(NodeGraphTabExtension),
+            NodeGraphTabExtension.DeleteCommandId
+        );
 
     private void SaveTemplateClick(object? sender, RoutedEventArgs e)
     {
@@ -42,10 +47,7 @@ public partial class GraphNodeView
     {
         if (DataContext is GraphNodeViewModel viewModel)
         {
-            var flyout = new RenameFlyout()
-            {
-                Text = viewModel.GraphNode.Name.Value
-            };
+            var flyout = new RenameFlyout() { Text = viewModel.GraphNode.Name.Value };
 
             flyout.Confirmed += OnNameConfirmed;
 
@@ -55,8 +57,7 @@ public partial class GraphNodeView
 
     private void OnNameConfirmed(object? sender, string? e)
     {
-        if (sender is RenameFlyout flyout
-            && DataContext is GraphNodeViewModel viewModel)
+        if (sender is RenameFlyout flyout && DataContext is GraphNodeViewModel viewModel)
         {
             flyout.Confirmed -= OnNameConfirmed;
             viewModel.UpdateName(e);

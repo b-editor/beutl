@@ -46,12 +46,15 @@ public sealed class HitTestDomainAgreementTests
     public void AFiniteLayerDoesNotHitWhatItsDomainClipsAway()
     {
         using var node = new ClippedLayerNode();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1f,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1f,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
 
@@ -60,7 +63,8 @@ public sealed class HitTestDomainAgreementTests
             Assert.That(
                 measurement.OutputBounds,
                 Is.EqualTo(new Rect(50, 0, 50, 100)),
-                "the layer bounds stop at the domain");
+                "the layer bounds stop at the domain"
+            );
             Assert.That(renderer.HitTest(new Point(60, 50)), Is.True, "inside both the input and the domain");
             Assert.That(renderer.HitTest(new Point(140, 50)), Is.False, "inside the input, outside the domain");
         });
@@ -70,13 +74,16 @@ public sealed class HitTestDomainAgreementTests
     public void AFiniteTargetLayerScopeDoesNotHitWhatItsRegionClipsAway()
     {
         using var node = new ScopedCommandNode();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1f,
-            TargetDomain = ScopedCommandNode.CommandBounds,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1f,
+                TargetDomain = ScopedCommandNode.CommandBounds,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -84,18 +91,22 @@ public sealed class HitTestDomainAgreementTests
             Assert.That(
                 renderer.HitTest(new Point(150, 50)),
                 Is.False,
-                "inside the command, outside the region the scope can write");
+                "inside the command, outside the region the scope can write"
+            );
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1f,
-            TargetDomain = s_targetDomain,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1f,
+                TargetDomain = s_targetDomain,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 
     private sealed class ScopedCommandNode : RenderNode
     {
@@ -110,7 +121,9 @@ public sealed class HitTestDomainAgreementTests
                     static _ => { },
                     TargetRegion.Region(CommandBounds),
                     CommandBounds,
-                    RenderHitTestContract.OutputBounds));
+                    RenderHitTestContract.OutputBounds
+                )
+            );
             context.Publish(context.TargetLayerScope([command], TargetRegion.Region(s_scopeRegion)));
         }
     }
@@ -121,19 +134,22 @@ public sealed class HitTestDomainAgreementTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderFragmentHandle source = context.OpaqueSource(OpaqueRenderDescription.CreateEngineSource(
-                state: s_inputBounds,
-                execute: static (session, _) =>
-                {
-                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                    output.Canvas.Use(static canvas => canvas.Clear(Colors.White));
-                    session.Publish(output);
-                },
-                directReplay: null,
-                bounds: OpaqueRenderBoundsContract.Source(s_inputBounds),
-                hitTest: RenderHitTestContract.OutputBounds,
-                scale: RenderScaleContract.MaterializeAtWorkingScale,
-                deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive));
+            RenderFragmentHandle source = context.OpaqueSource(
+                OpaqueRenderDescription.CreateEngineSource(
+                    state: s_inputBounds,
+                    execute: static (session, _) =>
+                    {
+                        using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                        output.Canvas.Use(static canvas => canvas.Clear(Colors.White));
+                        session.Publish(output);
+                    },
+                    directReplay: null,
+                    bounds: OpaqueRenderBoundsContract.Source(s_inputBounds),
+                    hitTest: RenderHitTestContract.OutputBounds,
+                    scale: RenderScaleContract.MaterializeAtWorkingScale,
+                    deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive
+                )
+            );
             context.Publish(context.Layer([source], s_targetDomain));
         }
     }

@@ -30,12 +30,17 @@ public sealed class DefaultPreferencesTests
         preferences.Set("Picker.ShowTiles", false);
         preferences.Set<string?>("Picker.PinnedItems", null);
 
-        Assert.That(edited, Is.EqualTo(new[]
-        {
-            ("Picker.PinnedItems", "[\"Inter\"]"),
-            ("Picker.ShowTiles", "False"),
-            ("Picker.PinnedItems", "none"),
-        }));
+        Assert.That(
+            edited,
+            Is.EqualTo(
+                new[]
+                {
+                    ("Picker.PinnedItems", "[\"Inter\"]"),
+                    ("Picker.ShowTiles", "False"),
+                    ("Picker.PinnedItems", "none"),
+                }
+            )
+        );
     }
 
     [Test]
@@ -45,9 +50,11 @@ public sealed class DefaultPreferencesTests
         File.WriteAllText(FilePath, content);
         DefaultPreferences preferences;
         // Windows refuses a file another handle holds, the other systems one without read permission.
-        using (OperatingSystem.IsWindows()
-                   ? new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None)
-                   : null)
+        using (
+            OperatingSystem.IsWindows()
+                ? new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None)
+                : null
+        )
         {
             if (!OperatingSystem.IsWindows())
                 File.SetUnixFileMode(FilePath, UnixFileMode.None);
@@ -286,13 +293,20 @@ public sealed class DefaultPreferencesTests
             {
                 for (int i = 0; i < 10; i++)
                     b.Set($"B{i}", i);
-            });
+            }
+        );
 
         var saved = new DefaultPreferences(FilePath);
         Assert.Multiple(() =>
         {
-            Assert.That(Enumerable.Range(0, 10).Select(i => saved.Get($"A{i}", -1)), Is.EqualTo(Enumerable.Range(0, 10)));
-            Assert.That(Enumerable.Range(0, 10).Select(i => saved.Get($"B{i}", -1)), Is.EqualTo(Enumerable.Range(0, 10)));
+            Assert.That(
+                Enumerable.Range(0, 10).Select(i => saved.Get($"A{i}", -1)),
+                Is.EqualTo(Enumerable.Range(0, 10))
+            );
+            Assert.That(
+                Enumerable.Range(0, 10).Select(i => saved.Get($"B{i}", -1)),
+                Is.EqualTo(Enumerable.Range(0, 10))
+            );
         });
     }
 }

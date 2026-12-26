@@ -34,9 +34,15 @@ public sealed class TabSwitcherTests
     [TestCase(3, true)]
     public async Task Ctrl_tab_initially_selects_and_focuses_a_tool_tab(int documentCount, bool reverse)
     {
-        await using var session = await Session.CreateAsync($"initial-tool-{documentCount}-{reverse}", documentCount: documentCount);
+        await using var session = await Session.CreateAsync(
+            $"initial-tool-{documentCount}-{reverse}",
+            documentCount: documentCount
+        );
         EditorTabItem document = TestShell.Editor.SelectedTabItem.Value!;
-        session.Press(Key.Tab, RawInputModifiers.Control | (reverse ? RawInputModifiers.Shift : RawInputModifiers.None));
+        session.Press(
+            Key.Tab,
+            RawInputModifiers.Control | (reverse ? RawInputModifiers.Shift : RawInputModifiers.None)
+        );
         HeadlessTestHelpers.Render(2);
         ListBox tools = session.Overlay.FindControl<ListBox>("ToolsList")!;
         ListBox files = session.Overlay.FindControl<ListBox>("DocumentsList")!;
@@ -112,7 +118,9 @@ public sealed class TabSwitcherTests
         await using var session = await Session.CreateAsync("tools-" + shortcut);
         EditorTabItem current = TestShell.Editor.SelectedTabItem.Value!;
         var factory = session.Editor.DockHost.Factory;
-        BeutlToolDockable timeline = factory.EnumerateTools().Single(tool => tool.ToolContext.Extension == TimelineTabExtension.Instance);
+        BeutlToolDockable timeline = factory
+            .EnumerateTools()
+            .Single(tool => tool.ToolContext.Extension == TimelineTabExtension.Instance);
         factory.SetActiveDockable(timeline);
         factory.SetFocusedDockable(session.Editor.DockHost.Layout.Value, timeline);
         session.Input.Focus();
@@ -161,14 +169,18 @@ public sealed class TabSwitcherTests
         Assert.That(session.Window.FocusManager!.GetFocusedElement(), Is.Not.SameAs(session.Input));
         session.Input.Focus();
         bool childHandledTab = false;
-        session.Input.AddHandler(InputElement.KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Key.Tab)
+        session.Input.AddHandler(
+            InputElement.KeyDownEvent,
+            (_, e) =>
             {
-                childHandledTab = true;
-                e.Handled = true;
-            }
-        }, RoutingStrategies.Tunnel);
+                if (e.Key == Key.Tab)
+                {
+                    childHandledTab = true;
+                    e.Handled = true;
+                }
+            },
+            RoutingStrategies.Tunnel
+        );
         session.Press(Key.Tab, RawInputModifiers.Control);
         Assert.Multiple(() =>
         {
@@ -182,7 +194,9 @@ public sealed class TabSwitcherTests
     {
         await using var session = await Session.CreateAsync("create");
         var factory = session.Editor.DockHost.Factory;
-        BeutlToolDockable timeline = factory.EnumerateTools().Single(tool => tool.ToolContext.Extension == TimelineTabExtension.Instance);
+        BeutlToolDockable timeline = factory
+            .EnumerateTools()
+            .Single(tool => tool.ToolContext.Extension == TimelineTabExtension.Instance);
         factory.SetFocusedDockable(session.Editor.DockHost.Layout.Value, timeline);
         IDock target = (IDock)timeline.Owner!;
         RawInputModifiers modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
@@ -192,9 +206,14 @@ public sealed class TabSwitcherTests
         {
             Assert.That(session.Switcher.IsOpen.Value, Is.True, "Ctrl+T is a picker that stays open until confirmed.");
             Assert.That(session.Switcher.SelectedGroup.Value, Is.EqualTo(TabSwitcherGroup.NewTools));
-            Assert.That(session.Switcher.NewTools.Any(item => item.Extension == TimelineTabExtension.Instance), Is.False);
+            Assert.That(
+                session.Switcher.NewTools.Any(item => item.Extension == TimelineTabExtension.Instance),
+                Is.False
+            );
         });
-        int historyIndex = session.Switcher.NewTools.ToList().FindIndex(item => item.Extension == HistoryTabExtension.Instance);
+        int historyIndex = session
+            .Switcher.NewTools.ToList()
+            .FindIndex(item => item.Extension == HistoryTabExtension.Instance);
         Assert.That(historyIndex, Is.GreaterThanOrEqualTo(0));
         session.Switcher.Select(TabSwitcherGroup.NewTools, historyIndex);
         session.Press(Key.Enter);
@@ -250,7 +269,9 @@ public sealed class TabSwitcherTests
             Assert.That(session.Switcher.IsCreating.Value, Is.True);
             Assert.That(session.Editor.DockHost.Factory.EnumerateTools().Count(), Is.EqualTo(count));
         });
-        int index = session.Switcher.NewTools.ToList().FindIndex(item => item.Extension == HistoryTabExtension.Instance);
+        int index = session
+            .Switcher.NewTools.ToList()
+            .FindIndex(item => item.Extension == HistoryTabExtension.Instance);
         session.Switcher.Select(TabSwitcherGroup.NewTools, index);
         session.Press(Key.Enter);
         Assert.That(session.Editor.DockHost.Factory.EnumerateTools().Count(), Is.EqualTo(count + 1));
@@ -352,7 +373,12 @@ public sealed class TabSwitcherTests
     [TestCase(MainViewExtension.NextTabCommandId, Key.J, Key.Tab, KeyModifiers.Control, RawInputModifiers.Control)]
     [TestCase(MainViewExtension.NextToolTabCommandId, Key.K, Key.F7, KeyModifiers.Alt, RawInputModifiers.Alt)]
     public async Task Removed_navigation_gestures_do_not_move_an_open_switcher(
-        string command, Key replacement, Key original, KeyModifiers modifiers, RawInputModifiers rawModifiers)
+        string command,
+        Key replacement,
+        Key original,
+        KeyModifiers modifiers,
+        RawInputModifiers rawModifiers
+    )
     {
         await using var session = await Session.CreateAsync("open-remap-" + original);
         using var gestures = new NavigationGestures();
@@ -373,13 +399,16 @@ public sealed class TabSwitcherTests
     {
         await using var session = await Session.CreateAsync("mapped-direction-" + reverse);
         using var gestures = new NavigationGestures();
-        gestures.Set(MainViewExtension.NextTabCommandId, reverse
-            ? new(Key.J, KeyModifiers.Control)
-            : new(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift));
-        gestures.Set(MainViewExtension.PreviousTabCommandId, reverse
-            ? new(Key.Tab, KeyModifiers.Control)
-            : new(Key.J, KeyModifiers.Control));
-        RawInputModifiers modifiers = RawInputModifiers.Control | (reverse ? RawInputModifiers.None : RawInputModifiers.Shift);
+        gestures.Set(
+            MainViewExtension.NextTabCommandId,
+            reverse ? new(Key.J, KeyModifiers.Control) : new(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift)
+        );
+        gestures.Set(
+            MainViewExtension.PreviousTabCommandId,
+            reverse ? new(Key.Tab, KeyModifiers.Control) : new(Key.J, KeyModifiers.Control)
+        );
+        RawInputModifiers modifiers =
+            RawInputModifiers.Control | (reverse ? RawInputModifiers.None : RawInputModifiers.Shift);
 
         session.Press(Key.Tab, modifiers);
         int first = reverse ? session.Switcher.Tools.Count - 1 : 1;
@@ -458,16 +487,27 @@ public sealed class TabSwitcherTests
         using var gestures = new NavigationGestures();
         gestures.Set(MainViewExtension.NextTabCommandId, new(Key.J, shift ? KeyModifiers.Shift : KeyModifiers.None));
         var leaf = new Border { Focusable = true };
-        var textSurface = new Border { Child = leaf, Width = 80, Height = 24 };
+        var textSurface = new Border
+        {
+            Child = leaf,
+            Width = 80,
+            Height = 24,
+        };
         ContextCommandInput.SetIsTextInput(textSurface, true);
         ((Grid)session.View.Content!).Children.Add(textSurface);
         HeadlessTestHelpers.Render(2);
         Assert.That(leaf.Focus(), Is.True);
         bool? handled = null;
-        session.Window.AddHandler(InputElement.KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Key.J) handled = e.Handled;
-        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        session.Window.AddHandler(
+            InputElement.KeyDownEvent,
+            (_, e) =>
+            {
+                if (e.Key == Key.J)
+                    handled = e.Handled;
+            },
+            RoutingStrategies.Bubble,
+            handledEventsToo: true
+        );
 
         session.Press(Key.J, shift ? RawInputModifiers.Shift : RawInputModifiers.None);
         Assert.Multiple(() =>
@@ -525,8 +565,10 @@ public sealed class TabSwitcherTests
     {
         await using var session = await Session.CreateAsync("preview-focus-" + floating);
         var factory = session.Editor.DockHost.Factory;
-        PlayerToolDockable preview = BeutlDockFactory.Traverse(session.Editor.DockHost.Layout.Value)
-            .OfType<PlayerToolDockable>().Single();
+        PlayerToolDockable preview = BeutlDockFactory
+            .Traverse(session.Editor.DockHost.Layout.Value)
+            .OfType<PlayerToolDockable>()
+            .Single();
         IHostWindow? floatingHost = null;
         try
         {
@@ -538,7 +580,9 @@ public sealed class TabSwitcherTests
                 Assert.That(floatingHost, Is.InstanceOf<Window>());
             }
             var owner = floatingHost as Window ?? session.Window;
-            PlayerView player = owner.GetVisualDescendants().OfType<PlayerView>()
+            PlayerView player = owner
+                .GetVisualDescendants()
+                .OfType<PlayerView>()
                 .Single(view => ReferenceEquals(view.DataContext, preview.Player));
             session.Window.Activate();
             session.Input.Focus();
@@ -568,7 +612,8 @@ public sealed class TabSwitcherTests
         BeutlDockFactory factory = session.Editor.DockHost.Factory;
         NewToolTabDockable newTab = factory.OpenNewToolTab(factory.GetAnchoredDock(DockAnchor.Left)!);
         HeadlessTestHelpers.Render(2);
-        Views.Dock.NewToolTabView page = session.Window.GetVisualDescendants()
+        Views.Dock.NewToolTabView page = session
+            .Window.GetVisualDescendants()
             .OfType<Views.Dock.NewToolTabView>()
             .Single(view => ReferenceEquals(view.DataContext, newTab));
 
@@ -615,8 +660,10 @@ public sealed class TabSwitcherTests
                 Assert.That(documents.IsEffectivelyVisible, Is.True);
                 Assert.That(tools.IsEffectivelyVisible, Is.True);
                 Assert.That(documents.Bounds.Width, Is.GreaterThan(150));
-                Assert.That(tools.TranslatePoint(default, session.Overlay)!.Value.X,
-                    Is.LessThan(documents.TranslatePoint(default, session.Overlay)!.Value.X));
+                Assert.That(
+                    tools.TranslatePoint(default, session.Overlay)!.Value.X,
+                    Is.LessThan(documents.TranslatePoint(default, session.Overlay)!.Value.X)
+                );
             });
             session.Overlay.FindControl<Button>("NewTabButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(2);
@@ -634,13 +681,16 @@ public sealed class TabSwitcherTests
     private sealed class NavigationGestures : IDisposable
     {
         private readonly ContextCommandManager _manager = TestShell.MainViewModel.ContextCommandManager!;
-        private readonly OSPlatform _platform = OperatingSystem.IsMacOS() ? OSPlatform.OSX
-            : OperatingSystem.IsWindows() ? OSPlatform.Windows : OSPlatform.Linux;
+        private readonly OSPlatform _platform =
+            OperatingSystem.IsMacOS() ? OSPlatform.OSX
+            : OperatingSystem.IsWindows() ? OSPlatform.Windows
+            : OSPlatform.Linux;
         private readonly List<(ContextCommandEntry Entry, KeyGesture? Gesture)> _originals = [];
 
         public void Set(string id, KeyGesture gesture)
         {
-            ContextCommandEntry entry = _manager.GetDefinitions<MainViewExtension>()
+            ContextCommandEntry entry = _manager
+                .GetDefinitions<MainViewExtension>()
                 .Single(command => command.Definition.Id == id);
             _originals.Add((entry, entry.KeyGestures.First(item => item.Platform == _platform).KeyGesture));
             _manager.ChangeKeyGesture(entry, gesture, _platform);
@@ -671,7 +721,12 @@ public sealed class TabSwitcherTests
         public TabSwitcherView Overlay => View.FindControl<TabSwitcherView>("TabSwitcherOverlay")!;
         public EditViewModel Editor => (EditViewModel)Documents[^1].Context.Value;
 
-        public static async Task<Session> CreateAsync(string name, int documentCount = 3, int width = 1000, bool light = false)
+        public static async Task<Session> CreateAsync(
+            string name,
+            int documentCount = 3,
+            int width = 1000,
+            bool light = false
+        )
         {
             await TestReset.ResetShellAsync();
             string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "tab-switcher-" + name);
@@ -691,7 +746,7 @@ public sealed class TabSwitcherTests
             {
                 Width = 140,
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,
             };
             ((Grid)view.Content!).Children.Add(input);
             var window = new Window
@@ -699,7 +754,7 @@ public sealed class TabSwitcherTests
                 Content = view,
                 Width = width,
                 Height = 720,
-                RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+                RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
             };
             try
             {

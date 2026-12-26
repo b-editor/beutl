@@ -16,7 +16,10 @@ public class PackageLinkLauncherTests
         using var owner = new Mutex(false, name, out bool createdNew);
         Assert.That(createdNew, Is.True);
         var result = await PackageLinkLauncher.PrepareAsync(
-            ["beutl://install?package=Sample"], name, TimeSpan.FromMilliseconds(100));
+            ["beutl://install?package=Sample"],
+            name,
+            TimeSpan.FromMilliseconds(100)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.Failed));

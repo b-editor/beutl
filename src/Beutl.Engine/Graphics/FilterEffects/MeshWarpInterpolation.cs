@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
 using Beutl.Language;
 
 namespace Beutl.Graphics.Effects;

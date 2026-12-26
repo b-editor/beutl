@@ -22,28 +22,45 @@ public sealed class OutputProfileOrderTests
         const int packageId = 1938201;
         var extension = new OrderOutputExtension();
         editor.ExtensionProvider.AddExtensions(packageId, [extension]);
-        string path = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, EditorConstants.BeutlFolder, "output-profile.json");
+        string path = Path.Combine(
+            Path.GetDirectoryName(scene.Uri!.LocalPath)!,
+            EditorConstants.BeutlFolder,
+            "output-profile.json"
+        );
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var template = new OutputProfileItem(new OrderOutputContext(scene, extension), editor, TestShell.Editor.ActiveWorkspace.Value);
+        using var template = new OutputProfileItem(
+            new OrderOutputContext(scene, extension),
+            editor,
+            TestShell.Editor.ActiveWorkspace.Value
+        );
         string available = OutputProfileItem.ToJson(template)["Extension"]!.GetValue<string>();
-        JsonObject Profile(string name, bool known) => new()
-        {
-            ["Extension"] = known ? available : "[Missing.Plugin]Missing:Output",
-            ["File"] = scene.Uri.LocalPath,
-            ["Context"] = new JsonObject { ["Name"] = name },
-        };
+        JsonObject Profile(string name, bool known) =>
+            new()
+            {
+                ["Extension"] = known ? available : "[Missing.Plugin]Missing:Output",
+                ["File"] = scene.Uri.LocalPath,
+                ["Context"] = new JsonObject { ["Name"] = name },
+            };
         try
         {
-            var original = new JsonArray(Profile("first", false), Profile("second", true), Profile("third", false), Profile("fourth", true));
+            var original = new JsonArray(
+                Profile("first", false),
+                Profile("second", true),
+                Profile("third", false),
+                Profile("fourth", true)
+            );
             File.WriteAllText(path, original.ToJsonString());
             using var service = new OutputService(editor);
             service.RestoreItems();
             Assert.That(service.Items, Has.Count.EqualTo(2));
             service.SaveItems();
             JsonArray saved = JsonNode.Parse(File.ReadAllText(path))!.AsArray();
-            Assert.That(saved.Select(item => item!["Context"]!["Name"]!.GetValue<string>()),
-                Is.EqualTo(new[] { "first", "second", "third", "fourth" }));
-            foreach (JsonNode? item in saved) item!["Extension"] = available;
+            Assert.That(
+                saved.Select(item => item!["Context"]!["Name"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "first", "second", "third", "fourth" })
+            );
+            foreach (JsonNode? item in saved)
+                item!["Extension"] = available;
             File.WriteAllText(path, saved.ToJsonString());
             service.RestoreItems();
             Assert.That(service.Items.First().Context.Name.Value, Is.EqualTo("first"));
@@ -57,9 +74,18 @@ public sealed class OutputProfileOrderTests
     private sealed class OrderOutputExtension : OutputExtension
     {
         public override bool IsSupported(Type type) => true;
-        public override bool TryCreateControl(IEditorContext editor, IOutputContext context, IOutputExecutionController execution,
-            [NotNullWhen(true)] out Control? control)
-        { control = new Border(); return true; }
+
+        public override bool TryCreateControl(
+            IEditorContext editor,
+            IOutputContext context,
+            IOutputExecutionController execution,
+            [NotNullWhen(true)] out Control? control
+        )
+        {
+            control = new Border();
+            return true;
+        }
+
         public override bool TryCreateContext(IEditorContext editor, [NotNullWhen(true)] out IOutputContext? context)
         {
             context = new OrderOutputContext(editor.Object, this);
@@ -72,9 +98,13 @@ public sealed class OutputProfileOrderTests
         public OutputExtension Extension => extension;
         public CoreObject Object => value;
         public IReactiveProperty<string> Name { get; } = new ReactivePropertySlim<string>("");
+
         public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
         public void ReadFromJson(JsonObject json) => Name.Value = json["Name"]!.GetValue<string>();
+
         public void WriteToJson(JsonObject json) => json["Name"] = Name.Value;
+
         public void Dispose() => Name.Dispose();
     }
 }

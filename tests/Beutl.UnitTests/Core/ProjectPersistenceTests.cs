@@ -10,9 +10,7 @@ public class ProjectPersistenceTests
         bool persisted = false;
         bool rolledBack = false;
 
-        ProjectPersistence.PersistOrRollback(
-            () => persisted = true,
-            () => rolledBack = true);
+        ProjectPersistence.PersistOrRollback(() => persisted = true, () => rolledBack = true);
 
         Assert.That(persisted, Is.True);
         Assert.That(rolledBack, Is.False);
@@ -25,9 +23,8 @@ public class ProjectPersistenceTests
         var thrown = new InvalidOperationException("disk full");
 
         InvalidOperationException? caught = Assert.Throws<InvalidOperationException>(() =>
-            ProjectPersistence.PersistOrRollback(
-                () => throw thrown,
-                () => rolledBack = true));
+            ProjectPersistence.PersistOrRollback(() => throw thrown, () => rolledBack = true)
+        );
 
         Assert.That(rolledBack, Is.True);
         Assert.That(caught, Is.SameAs(thrown));
@@ -40,9 +37,8 @@ public class ProjectPersistenceTests
         var rollbackEx = new IOException("rollback failed too");
 
         ProjectStateDivergedException? caught = Assert.Throws<ProjectStateDivergedException>(() =>
-            ProjectPersistence.PersistOrRollback(
-                () => throw persistEx,
-                () => throw rollbackEx));
+            ProjectPersistence.PersistOrRollback(() => throw persistEx, () => throw rollbackEx)
+        );
 
         Assert.That(caught!.InnerException, Is.SameAs(persistEx));
         Assert.That(caught.RollbackException, Is.SameAs(rollbackEx));
@@ -51,14 +47,12 @@ public class ProjectPersistenceTests
     [Test]
     public void PersistOrRollback_NullPersist_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            ProjectPersistence.PersistOrRollback(null!, () => { }));
+        Assert.Throws<ArgumentNullException>(() => ProjectPersistence.PersistOrRollback(null!, () => { }));
     }
 
     [Test]
     public void PersistOrRollback_NullRollback_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            ProjectPersistence.PersistOrRollback(() => { }, null!));
+        Assert.Throws<ArgumentNullException>(() => ProjectPersistence.PersistOrRollback(() => { }, null!));
     }
 }

@@ -10,13 +10,12 @@ public sealed record ChangeSetEntry(
     string? TargetId = null,
     JsonNode? OldValue = null,
     JsonNode? NewValue = null,
-    int? Index = null);
+    int? Index = null
+);
 
 public sealed record ReconcilePlan
 {
-    public ReconcilePlan(
-        IReadOnlyList<ChangeSetEntry> changes,
-        IReadOnlyList<ValidationOutcome> validation)
+    public ReconcilePlan(IReadOnlyList<ChangeSetEntry> changes, IReadOnlyList<ValidationOutcome> validation)
     {
         Changes = changes;
         Validation = validation;
@@ -34,15 +33,17 @@ public sealed record ReconcilePlan
 
     public int ChangeCount => Changes.Count;
 
-    public IReadOnlyDictionary<string, int> Operations => Changes
-        .GroupBy(change => change.Operation, StringComparer.Ordinal)
-        .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, int> Operations =>
+        Changes
+            .GroupBy(change => change.Operation, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
 
     public int ValidationCount => Validation.Count;
 
-    public IReadOnlyDictionary<string, int> ValidationStatuses => Validation
-        .GroupBy(outcome => outcome.Status.ToString(), StringComparer.Ordinal)
-        .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, int> ValidationStatuses =>
+        Validation
+            .GroupBy(outcome => outcome.Status.ToString(), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
 
     public bool Valid => Validation.All(item => item.Status != ValidationStatus.Rejected);
 
@@ -68,9 +69,7 @@ public sealed record ReconcilePlan
     public JsonArray? SerializedExpectedChangeSet => ExpectedChangeSetIncluded ? ExpectedChangeSet : null;
 }
 
-public sealed record ReconcileResult(
-    ReconcilePlan Plan,
-    JsonObject Document);
+public sealed record ReconcileResult(ReconcilePlan Plan, JsonObject Document);
 
 public static class ChangeOperations
 {
@@ -84,13 +83,11 @@ internal static class ChangeSetJson
 {
     private static readonly JsonSerializerOptions s_options = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
     public static JsonArray ToJsonArray(IEnumerable<ChangeSetEntry> changes)
     {
-        return new JsonArray(changes
-            .Select(change => JsonSerializer.SerializeToNode(change, s_options))
-            .ToArray());
+        return new JsonArray(changes.Select(change => JsonSerializer.SerializeToNode(change, s_options)).ToArray());
     }
 }

@@ -7,8 +7,10 @@ public enum RemoteRelayStatus
     Stopped,
     Connecting,
     Online,
+
     // The last attempt failed; another follows after a delay.
     Retrying,
+
     // Another Beutl connected with this computer's key; this one stopped reconnecting until control is turned on again.
     Replaced,
 }
@@ -48,6 +50,7 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     private readonly object _gate = new();
     private readonly RemoteDeviceStore _store;
     private readonly RemoteDesktopHostOptions _options;
+
     // Made when the relay first runs (on sign-in), so that a desktop that never signs in keeps no key, and a key file
     // that cannot be read or written only keeps the relay from connecting.
     private RemoteIdentity? _identity;
@@ -67,13 +70,41 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     }
 
     // This desktop's key, or null until the relay has first run.
-    public RemotePublicKey? PublicKey { get { lock (_gate) return _identity?.PublicKey; } }
+    public RemotePublicKey? PublicKey
+    {
+        get
+        {
+            lock (_gate)
+                return _identity?.PublicKey;
+        }
+    }
 
-    public RemoteRelayStatus Status { get { lock (_gate) return _status; } }
+    public RemoteRelayStatus Status
+    {
+        get
+        {
+            lock (_gate)
+                return _status;
+        }
+    }
 
-    public IReadOnlyList<RemoteApprovalRequest> PendingApprovals { get { lock (_gate) return [.. _pending.Values]; } }
+    public IReadOnlyList<RemoteApprovalRequest> PendingApprovals
+    {
+        get
+        {
+            lock (_gate)
+                return [.. _pending.Values];
+        }
+    }
 
-    public IReadOnlyList<RemoteRelayPeer> OnlinePeers { get { lock (_gate) return _relay?.Peers ?? []; } }
+    public IReadOnlyList<RemoteRelayPeer> OnlinePeers
+    {
+        get
+        {
+            lock (_gate)
+                return _relay?.Peers ?? [];
+        }
+    }
 
     public event EventHandler? StatusChanged;
 
@@ -94,10 +125,14 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     {
         lock (_gate)
         {
-            if (_run is not null) return;
+            if (_run is not null)
+                return;
             _allowControl = allowControl;
             _run = new CancellationTokenSource();
-            try { EnsureHost(); }
+            try
+            {
+                EnsureHost();
+            }
             catch (Exception)
             {
                 // The run loop tries again before each connection, and reports the error there.
@@ -111,15 +146,19 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     {
         lock (_gate)
         {
-            if (_host is not null) return _host;
+            if (_host is not null)
+                return _host;
             _identity = _store.LoadOrCreateIdentity();
-            _host = new RemoteHost(_identity, new RemoteHostOptions
-            {
-                Trust = Trust,
-                Info = _options.Info,
-                Capabilities = _options.Capabilities,
-                SessionInitialized = _options.SessionInitialized,
-            });
+            _host = new RemoteHost(
+                _identity,
+                new RemoteHostOptions
+                {
+                    Trust = Trust,
+                    Info = _options.Info,
+                    Capabilities = _options.Capabilities,
+                    SessionInitialized = _options.SessionInitialized,
+                }
+            );
             return _host;
         }
     }
@@ -136,21 +175,28 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             _allowControl = false;
             task = _runTask;
         }
-        if (run is null) return;
+        if (run is null)
+            return;
         RemoteHost? host;
-        lock (_gate) host = _host;
+        lock (_gate)
+            host = _host;
         // Tell the phones first, while the relay socket can still carry the close.
         if (host is not null)
-            await Task.WhenAll(host.Sessions.Select(session => session.CloseAsync("Control from a phone was turned off.")))
-            .ConfigureAwait(false);
+            await Task.WhenAll(
+                    host.Sessions.Select(session => session.CloseAsync("Control from a phone was turned off."))
+                )
+                .ConfigureAwait(false);
         RemoteRelayClient? relay;
-        lock (_gate) relay = _relay;
+        lock (_gate)
+            relay = _relay;
         // The closes are queued on the relay socket; let them leave before it closes.
-        if (relay is not null) await relay.FlushAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+        if (relay is not null)
+            await relay.FlushAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
         run.Cancel();
         await task.ConfigureAwait(false);
         run.Dispose();
-        lock (_gate) _pending.Clear();
+        lock (_gate)
+            _pending.Clear();
         PendingChanged?.Invoke(this, EventArgs.Empty);
         SetStatus(RemoteRelayStatus.Stopped);
     }
@@ -167,7 +213,8 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             _allowControl = allowControl;
             running = _run is not null;
         }
-        if (!changed) return;
+        if (!changed)
+            return;
 
         if (!allowControl)
         {
@@ -180,12 +227,16 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             }
             if (host is not null)
             {
-                await Task.WhenAll(host.Sessions.Select(session =>
-                    session.CloseAsync("Control from a phone was turned off."))).ConfigureAwait(false);
+                await Task.WhenAll(
+                        host.Sessions.Select(session => session.CloseAsync("Control from a phone was turned off."))
+                    )
+                    .ConfigureAwait(false);
             }
             // The closes are queued on the relay socket; let them leave before a phone asks again.
-            if (relay is not null) await relay.FlushAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
-            lock (_gate) _pending.Clear();
+            if (relay is not null)
+                await relay.FlushAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            lock (_gate)
+                _pending.Clear();
             PendingChanged?.Invoke(this, EventArgs.Empty);
         }
         else if (running)
@@ -201,27 +252,37 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     public async Task AcceptAsync(IRemoteTransport transport)
     {
         RemoteHost? host;
-        lock (_gate) host = _host;
+        lock (_gate)
+            host = _host;
         try
         {
             // Control has never been on, so no phone can be trusted.
-            if (host is null) await transport.DisposeAsync().ConfigureAwait(false);
-            else await host.AcceptAsync(transport).ConfigureAwait(false);
+            if (host is null)
+                await transport.DisposeAsync().ConfigureAwait(false);
+            else
+                await host.AcceptAsync(transport).ConfigureAwait(false);
         }
-        catch (Exception ex) { _options.OnError?.Invoke(ex); }
+        catch (Exception ex)
+        {
+            _options.OnError?.Invoke(ex);
+        }
     }
 
     public void Approve(RemotePublicKey key)
     {
         RemoteApprovalRequest? request;
-        lock (_gate) _pending.TryGetValue(key, out request);
+        lock (_gate)
+            _pending.TryGetValue(key, out request);
         // Save first: when the write fails the phone stays pending so the user can retry.
-        _store.Trust(new RemoteTrustedDevice(key.Value, request?.Name ?? "", request?.Platform ?? "", DateTimeOffset.UtcNow));
+        _store.Trust(
+            new RemoteTrustedDevice(key.Value, request?.Name ?? "", request?.Platform ?? "", DateTimeOffset.UtcNow)
+        );
         lock (_gate)
         {
             _pending.Remove(key);
             _denied.Remove(key);
-            if (_host is not null) _host.Allow(key);
+            if (_host is not null)
+                _host.Allow(key);
         }
         PendingChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -242,8 +303,10 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     public async Task RevokeAsync(RemotePublicKey key)
     {
         RemoteHost? host;
-        lock (_gate) host = _host;
-        if (host is not null) await host.RevokeAsync(key).ConfigureAwait(false);
+        lock (_gate)
+            host = _host;
+        if (host is not null)
+            await host.RevokeAsync(key).ConfigureAwait(false);
         _store.Remove(key.Value);
     }
 
@@ -254,9 +317,12 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         {
             // Turning control off refuses every phone, approved or not, on every transport. A phone is told that
             // control is off rather than to forget the desktop, so it can show that state.
-            if (_run is null || !_allowControl) return RemoteTrust.ControlOff;
-            if (_store.IsTrusted(key)) return RemoteTrust.Trusted;
-            if (_denied.Contains(key)) return RemoteTrust.Untrusted;
+            if (_run is null || !_allowControl)
+                return RemoteTrust.ControlOff;
+            if (_store.IsTrusted(key))
+                return RemoteTrust.Trusted;
+            if (_denied.Contains(key))
+                return RemoteTrust.Untrusted;
             if (!_pending.ContainsKey(key))
             {
                 if (_pending.Count >= Math.Max(1, _options.MaxPendingApprovals))
@@ -288,12 +354,14 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             {
                 EnsureHost();
                 RemotePublicKey key;
-                lock (_gate) key = _identity!.PublicKey;
+                lock (_gate)
+                    key = _identity!.PublicKey;
                 WebSocket socket = await _options.ConnectRelay(key, cancellationToken).ConfigureAwait(false);
                 await using var relay = new RemoteRelayClient(socket);
                 relay.TransportOpened += transport => _ = AcceptAsync(transport);
                 relay.PeersChanged += () => PeersChanged?.Invoke(this, EventArgs.Empty);
-                lock (_gate) _relay = relay;
+                lock (_gate)
+                    _relay = relay;
                 Task completion = relay.Start();
                 connectedAt = DateTimeOffset.UtcNow;
                 SetStatus(RemoteRelayStatus.Online);
@@ -310,7 +378,8 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             }
             finally
             {
-                lock (_gate) _relay = null;
+                lock (_gate)
+                    _relay = null;
                 PeersChanged?.Invoke(this, EventArgs.Empty);
             }
 
@@ -326,8 +395,14 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             if (connectedAt != default && DateTimeOffset.UtcNow - connectedAt > TimeSpan.FromSeconds(30))
                 delay = _options.MinRetryDelay;
             SetStatus(RemoteRelayStatus.Retrying);
-            try { await Task.Delay(delay, cancellationToken).ConfigureAwait(false); }
-            catch (OperationCanceledException) { break; }
+            try
+            {
+                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
             delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, _options.MaxRetryDelay.Ticks));
         }
     }
@@ -336,7 +411,8 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     {
         lock (_gate)
         {
-            if (_status == status) return;
+            if (_status == status)
+                return;
             _status = status;
         }
         StatusChanged?.Invoke(this, EventArgs.Empty);
@@ -352,7 +428,8 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             host = _host;
             identity = _identity;
         }
-        if (host is not null) await host.DisposeAsync().ConfigureAwait(false);
+        if (host is not null)
+            await host.DisposeAsync().ConfigureAwait(false);
         identity?.Dispose();
     }
 }

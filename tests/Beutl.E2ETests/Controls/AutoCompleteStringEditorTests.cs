@@ -10,11 +10,7 @@ public class AutoCompleteStringEditorTests
     [AvaloniaTest]
     public void Typing_into_the_autocomplete_box_updates_text_and_raises_value_changed()
     {
-        var editor = new AutoCompleteStringEditor
-        {
-            Header = "Tag",
-            ItemsSource = new[] { "alpha", "beta", "gamma" },
-        };
+        var editor = new AutoCompleteStringEditor { Header = "Tag", ItemsSource = new[] { "alpha", "beta", "gamma" } };
         using var host = new EditorTestHost<AutoCompleteStringEditor>(editor);
 
         var changed = new List<string>();
@@ -34,11 +30,7 @@ public class AutoCompleteStringEditorTests
     [AvaloniaTest]
     public void Focus_loss_after_an_edit_confirms()
     {
-        var editor = new AutoCompleteStringEditor
-        {
-            Header = "Tag",
-            ItemsSource = new[] { "alpha", "beta" },
-        };
+        var editor = new AutoCompleteStringEditor { Header = "Tag", ItemsSource = new[] { "alpha", "beta" } };
         using var host = new EditorTestHost<AutoCompleteStringEditor>(editor);
 
         var confirmed = new List<string>();

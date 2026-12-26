@@ -32,7 +32,9 @@ public sealed class NotificationService(INotificationServiceHandler? handler = n
                 Logger.LogError(
                     e,
                     "Notification OnShowFailed callback failed (Type={Type}, Title={Title})",
-                    notification.Type, notification.Title);
+                    notification.Type,
+                    notification.Title
+                );
             }
         }
 
@@ -51,7 +53,9 @@ public sealed class NotificationService(INotificationServiceHandler? handler = n
             Logger.LogError(
                 e,
                 "Notification handler failed (Type={Type}, Title={Title})",
-                notification.Type, notification.Title);
+                notification.Type,
+                notification.Title
+            );
             ReportShowFailure();
         }
     }
@@ -59,57 +63,113 @@ public sealed class NotificationService(INotificationServiceHandler? handler = n
 
 public static class NotificationServiceExtensions
 {
-    public static void Show(this INotificationService notifications, string title, string message,
+    public static void Show(
+        this INotificationService notifications,
+        string title,
+        string message,
         NotificationType type = NotificationType.Information,
         TimeSpan? expiration = null,
         Action? onClose = null,
         IReadOnlyList<NotificationAction>? actions = null,
         bool isClosable = true,
-        Action? onShowFailed = null)
+        Action? onShowFailed = null
+    )
     {
-        notifications.Show(new Notification(
-            title, message, type,
-            expiration, onClose, actions, isClosable, onShowFailed));
+        notifications.Show(
+            new Notification(title, message, type, expiration, onClose, actions, isClosable, onShowFailed)
+        );
     }
 
-    public static void ShowInformation(this INotificationService notifications, string title, string message,
+    public static void ShowInformation(
+        this INotificationService notifications,
+        string title,
+        string message,
         TimeSpan? expiration = null,
         Action? onClose = null,
         IReadOnlyList<NotificationAction>? actions = null,
         bool isClosable = true,
-        Action? onShowFailed = null)
+        Action? onShowFailed = null
+    )
     {
-        notifications.Show(title, message, NotificationType.Information, expiration, onClose, actions, isClosable, onShowFailed);
+        notifications.Show(
+            title,
+            message,
+            NotificationType.Information,
+            expiration,
+            onClose,
+            actions,
+            isClosable,
+            onShowFailed
+        );
     }
 
-    public static void ShowSuccess(this INotificationService notifications, string title, string message,
+    public static void ShowSuccess(
+        this INotificationService notifications,
+        string title,
+        string message,
         TimeSpan? expiration = null,
         Action? onClose = null,
         IReadOnlyList<NotificationAction>? actions = null,
         bool isClosable = true,
-        Action? onShowFailed = null)
+        Action? onShowFailed = null
+    )
     {
-        notifications.Show(title, message, NotificationType.Success, expiration, onClose, actions, isClosable, onShowFailed);
+        notifications.Show(
+            title,
+            message,
+            NotificationType.Success,
+            expiration,
+            onClose,
+            actions,
+            isClosable,
+            onShowFailed
+        );
     }
 
-    public static void ShowWarning(this INotificationService notifications, string title, string message,
+    public static void ShowWarning(
+        this INotificationService notifications,
+        string title,
+        string message,
         TimeSpan? expiration = null,
         Action? onClose = null,
         IReadOnlyList<NotificationAction>? actions = null,
         bool isClosable = true,
-        Action? onShowFailed = null)
+        Action? onShowFailed = null
+    )
     {
-        notifications.Show(title, message, NotificationType.Warning, expiration, onClose, actions, isClosable, onShowFailed);
+        notifications.Show(
+            title,
+            message,
+            NotificationType.Warning,
+            expiration,
+            onClose,
+            actions,
+            isClosable,
+            onShowFailed
+        );
     }
 
-    public static void ShowError(this INotificationService notifications, string title, string message,
+    public static void ShowError(
+        this INotificationService notifications,
+        string title,
+        string message,
         TimeSpan? expiration = null,
         Action? onClose = null,
         IReadOnlyList<NotificationAction>? actions = null,
         bool isClosable = true,
-        Action? onShowFailed = null)
+        Action? onShowFailed = null
+    )
     {
-        notifications.Show(title, message, NotificationType.Error, expiration, onClose, actions, isClosable, onShowFailed);
+        notifications.Show(
+            title,
+            message,
+            NotificationType.Error,
+            expiration,
+            onClose,
+            actions,
+            isClosable,
+            onShowFailed
+        );
     }
 }
 
@@ -123,13 +183,10 @@ public enum NotificationType
     Information = 0,
     Success = 1,
     Warning = 2,
-    Error = 3
+    Error = 3,
 }
 
-public sealed record NotificationAction(
-    string Text,
-    Action Callback,
-    bool DismissOnInvoke = true)
+public sealed record NotificationAction(string Text, Action Callback, bool DismissOnInvoke = true)
 {
     /// <summary>Choices the action offers in a menu. When set, the action shows a drop-down button and its own Callback is not called.</summary>
     public IReadOnlyList<NotificationAction>? MenuItems { get; init; }
@@ -143,7 +200,8 @@ public record Notification(
     Action? OnClose = null,
     IReadOnlyList<NotificationAction>? Actions = null,
     bool IsClosable = true,
-    Action? OnShowFailed = null)
+    Action? OnShowFailed = null
+)
 {
     /// <summary>Dismisses the notification when its owner cancels this token.</summary>
     public CancellationToken CancellationToken { get; init; }

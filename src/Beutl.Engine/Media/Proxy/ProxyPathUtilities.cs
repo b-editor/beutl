@@ -1,18 +1,23 @@
 ﻿using System.Security.Cryptography;
-
 using Beutl.Media.Decoding;
 
 namespace Beutl.Media.Proxy;
 
 internal static class ProxyPathUtilities
 {
-    public static string BuildRelativePath(ProxyFingerprint fingerprint, ProxyPreset preset, Guid? generation = null,
-        VideoDeinterlaceOptions deinterlace = default)
+    public static string BuildRelativePath(
+        ProxyFingerprint fingerprint,
+        ProxyPreset preset,
+        Guid? generation = null,
+        VideoDeinterlaceOptions deinterlace = default
+    )
     {
         string key = $"{fingerprint.AbsolutePath}|{fingerprint.FileSizeBytes}|{fingerprint.MtimeUtc:O}";
         deinterlace = deinterlace.Normalize();
         if (deinterlace != VideoDeinterlaceOptions.Default)
-            key += FormattableString.Invariant($"|{(int)deinterlace.Mode}|{(int)deinterlace.FieldOrder}|{(int)deinterlace.Method}|{(int)deinterlace.FrameRateMode}");
+            key += FormattableString.Invariant(
+                $"|{(int)deinterlace.Mode}|{(int)deinterlace.FieldOrder}|{(int)deinterlace.Method}|{(int)deinterlace.FrameRateMode}"
+            );
 
         byte[] hash = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key));
         string dir = Convert.ToHexString(hash).ToLowerInvariant();
@@ -29,9 +34,7 @@ internal static class ProxyPathUtilities
             throw new ArgumentException("Proxy path must be relative.", nameof(relativePath));
 
         string root = Path.GetFullPath(storeRootPath);
-        string candidate = Path.GetFullPath(Path.Combine(
-            root,
-            relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        string candidate = Path.GetFullPath(Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
 
         if (!IsUnderDirectory(candidate, root))
             throw new ArgumentException("Proxy path must stay inside the store root.", nameof(relativePath));
@@ -53,13 +56,13 @@ internal static class ProxyPathUtilities
         }
     }
 
-    public static bool IsGeneratedProxyTempPath(string storeRootPath, string path)
-        => IsGeneratedProxyTaggedPath(storeRootPath, path, "tmp");
+    public static bool IsGeneratedProxyTempPath(string storeRootPath, string path) =>
+        IsGeneratedProxyTaggedPath(storeRootPath, path, "tmp");
 
     // Older regenerations could leave <preset>.<guid>.bak.mp4 after an interrupted file swap.
     // Keep recognizing those legacy backups so reconciliation can reclaim them.
-    public static bool IsGeneratedProxyBackupPath(string storeRootPath, string path)
-        => IsGeneratedProxyTaggedPath(storeRootPath, path, "bak");
+    public static bool IsGeneratedProxyBackupPath(string storeRootPath, string path) =>
+        IsGeneratedProxyTaggedPath(storeRootPath, path, "bak");
 
     private static bool IsGeneratedProxyTaggedPath(string storeRootPath, string path, string tag)
     {
@@ -91,8 +94,7 @@ internal static class ProxyPathUtilities
 
     private static bool IsPresetName(string value)
     {
-        return Enum.GetNames<ProxyPreset>()
-            .Any(name => value.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return Enum.GetNames<ProxyPreset>().Any(name => value.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool TryGetProxyFileParts(string storeRootPath, string path, out string[] parts)
@@ -146,10 +148,8 @@ internal static class ProxyPathUtilities
         return string.Equals(normalizedLeft, normalizedRight, PathComparison);
     }
 
-    private static StringComparison PathComparison => OperatingSystem.IsWindows()
-        ? StringComparison.OrdinalIgnoreCase
-        : StringComparison.Ordinal;
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-    private static bool IsLowerHex(char c)
-        => c is >= '0' and <= '9' or >= 'a' and <= 'f';
+    private static bool IsLowerHex(char c) => c is >= '0' and <= '9' or >= 'a' and <= 'f';
 }

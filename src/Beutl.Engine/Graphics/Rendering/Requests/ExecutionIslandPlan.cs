@@ -7,9 +7,7 @@ internal sealed class ExecutionIslandPlan
 {
     private readonly int[] _islandByFragment;
 
-    public ExecutionIslandPlan(
-        int fragmentCount,
-        ImmutableArray<ExecutionIsland> islands)
+    public ExecutionIslandPlan(int fragmentCount, ImmutableArray<ExecutionIsland> islands)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(fragmentCount);
         if (islands.IsDefault)
@@ -25,7 +23,8 @@ internal sealed class ExecutionIslandPlan
             {
                 throw new ArgumentException(
                     "Execution-island indices must match their immutable plan order.",
-                    nameof(islands));
+                    nameof(islands)
+                );
             }
 
             for (int fragment = 0; fragment < island.FragmentIndices.Length; fragment++)
@@ -35,13 +34,15 @@ internal sealed class ExecutionIslandPlan
                 {
                     throw new ArgumentException(
                         "An execution island contains a fragment outside the recorded graph.",
-                        nameof(islands));
+                        nameof(islands)
+                    );
                 }
                 if (_islandByFragment[fragmentIndex] != 0)
                 {
                     throw new ArgumentException(
                         "A fragment cannot belong to more than one execution island.",
-                        nameof(islands));
+                        nameof(islands)
+                    );
                 }
                 _islandByFragment[fragmentIndex] = island.Index + 1;
             }
@@ -55,21 +56,23 @@ internal sealed class ExecutionIslandPlan
     public bool TryGetMembership(
         RecordedRenderGraph graph,
         RenderFragmentReference fragment,
-        out ExecutionIslandMembership membership)
+        out ExecutionIslandMembership membership
+    )
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(fragment);
         if (graph.Fragments.Length != FragmentCount)
         {
-            throw new InvalidOperationException(
-                "An execution plan cannot be used with a graph of a different size.");
+            throw new InvalidOperationException("An execution plan cannot be used with a graph of a different size.");
         }
         if (fragment.Id is not { } id)
             throw new InvalidOperationException("An execution-plan fragment is not committed.");
-        if (id.RequestId != graph.RequestId
+        if (
+            id.RequestId != graph.RequestId
             || id.Value <= 0
             || id.Value > graph.Fragments.Length
-            || !ReferenceEquals(graph.Fragments[checked((int)id.Value - 1)], fragment))
+            || !ReferenceEquals(graph.Fragments[checked((int)id.Value - 1)], fragment)
+        )
         {
             membership = default;
             return false;
@@ -84,9 +87,7 @@ internal sealed class ExecutionIslandPlan
         }
 
         ExecutionIsland island = Islands[islandNumber - 1];
-        membership = new ExecutionIslandMembership(
-            island,
-            fragmentIndex == island.FragmentIndices[^1]);
+        membership = new ExecutionIslandMembership(island, fragmentIndex == island.FragmentIndices[^1]);
         return true;
     }
 

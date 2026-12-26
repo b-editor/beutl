@@ -10,18 +10,18 @@ internal static class SpirvShaderProgramCache
 {
     private const long DefaultRetainedByteBudget = 16 * 1024 * 1024;
     private static readonly object s_defaultCompileOptions = new();
+
     // Compile failures belong to a renderer, even when successful programs are shared across renderers.
     private static readonly ConditionalWeakTable<
         object,
-        HashSet<(ShaderProgramIdentity Program, ProgramCacheContextKey Context)>> s_failures = new();
+        HashSet<(ShaderProgramIdentity Program, ProgramCacheContextKey Context)>
+    > s_failures = new();
 
-    public static ProgramCache<GLSLFilterPipeline> Create()
-        => new(
-            retainedByteSize: static program => program.RetainedByteSize,
-            maxRetainedBytes: DefaultRetainedByteBudget);
+    public static ProgramCache<GLSLFilterPipeline> Create() =>
+        new(retainedByteSize: static program => program.RetainedByteSize, maxRetainedBytes: DefaultRetainedByteBudget);
 
-    public static bool SupportsExecution(IGraphicsContext? context)
-        => GLSLFilterPipeline.TryResolveVulkan(context) is not null;
+    public static bool SupportsExecution(IGraphicsContext? context) =>
+        GLSLFilterPipeline.TryResolveVulkan(context) is not null;
 
     public static ProgramCacheContextKey CreateContextKey(RenderCacheDeviceContextIdentity context)
     {
@@ -30,7 +30,8 @@ internal static class SpirvShaderProgramCache
             context.DeviceIdentity,
             context.ContextIdentity,
             SkslBackendBudgetResolver.SpirvVulkan.CapabilityClass,
-            s_defaultCompileOptions);
+            s_defaultCompileOptions
+        );
     }
 
     public static ProgramCacheLease<GLSLFilterPipeline> Acquire(
@@ -38,7 +39,8 @@ internal static class SpirvShaderProgramCache
         ShaderDescription description,
         IGraphicsContext graphicsContext,
         ProgramCacheContextKey context,
-        object? failureScope = null)
+        object? failureScope = null
+    )
     {
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(description);
@@ -48,11 +50,15 @@ internal static class SpirvShaderProgramCache
         {
             throw new ArgumentException(
                 "SPIR-V shader execution requires the engine Vulkan recording context.",
-                nameof(graphicsContext));
+                nameof(graphicsContext)
+            );
         }
         SpirvShaderLowering lowering = description.SpirvLowering
             ?? throw new ArgumentException("The shader description has no SPIR-V lowering.", nameof(description));
-        HashSet<(ShaderProgramIdentity, ProgramCacheContextKey)> failures = s_failures.GetValue(failureScope ?? cache, static _ => []);
+        HashSet<(ShaderProgramIdentity, ProgramCacheContextKey)> failures = s_failures.GetValue(
+            failureScope ?? cache,
+            static _ => []
+        );
         var key = (lowering.ProgramIdentity, context);
         lock (failures)
         {
@@ -65,11 +71,13 @@ internal static class SpirvShaderProgramCache
                 lowering.ProgramIdentity,
                 context,
                 new SpirvProgramCreationState(graphicsContext, lowering),
-                static state => GLSLFilterPipeline.Create(
+                static state =>
+                    GLSLFilterPipeline.Create(
                         state.GraphicsContext,
                         state.Lowering.FragmentShaderSource,
-                        ShaderOutputCoverage.ProvablyFull)
-                    ?? throw new InvalidOperationException("Failed to compile the SPIR-V shader program."));
+                        ShaderOutputCoverage.ProvablyFull
+                    ) ?? throw new InvalidOperationException("Failed to compile the SPIR-V shader program.")
+            );
         }
         catch (InvalidOperationException)
         {
@@ -81,5 +89,6 @@ internal static class SpirvShaderProgramCache
 
     private readonly record struct SpirvProgramCreationState(
         IGraphicsContext GraphicsContext,
-        SpirvShaderLowering Lowering);
+        SpirvShaderLowering Lowering
+    );
 }

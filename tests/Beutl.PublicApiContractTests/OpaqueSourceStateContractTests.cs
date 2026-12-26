@@ -10,14 +10,15 @@ public sealed class OpaqueSourceStateContractTests
     private static readonly Rect s_domain = new(0, 0, 200, 200);
     private static readonly Size s_size = new(10, 10);
 
-    private static OpaqueRenderDescription FixedBoundsSource(Point origin)
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription FixedBoundsSource(Point origin) =>
+        OpaqueRenderDescription.Create(
             origin,
             static (session, current) => Draw(session, new Rect(current, s_size)),
             OpaqueRenderBoundsContract.Source(new Rect(default, s_size)),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.Vector);
+            RenderScaleContract.Vector
+        );
 
     private static void Draw(OpaqueRenderSession session, Rect bounds)
     {
@@ -28,10 +29,12 @@ public sealed class OpaqueSourceStateContractTests
     [Test]
     public void ASourceWithAFixedBoundsContract_PublishesThoseBounds_WhateverItsStateSays()
     {
-        using var atOrigin = new DelegateNode(context => context.Publish(
-            context.OpaqueSource(FixedBoundsSource(new Point(0, 0)))));
-        using var moved = new DelegateNode(context => context.Publish(
-            context.OpaqueSource(FixedBoundsSource(new Point(100, 40)))));
+        using var atOrigin = new DelegateNode(context =>
+            context.Publish(context.OpaqueSource(FixedBoundsSource(new Point(0, 0))))
+        );
+        using var moved = new DelegateNode(context =>
+            context.Publish(context.OpaqueSource(FixedBoundsSource(new Point(100, 40))))
+        );
 
         Assert.Multiple(() =>
         {
@@ -40,14 +43,16 @@ public sealed class OpaqueSourceStateContractTests
                 Measure(moved).OutputBounds,
                 Is.EqualTo(new Rect(0, 0, 10, 10)),
                 "the rectangle a source publishes is the one its bounds contract declared, so a state that "
-                + "moves the drawing does not move the bounds with it");
+                    + "moves the drawing does not move the bounds with it"
+            );
         });
 
         ArgumentException? exception = Assert.Throws<ArgumentException>(() => RenderOnce(moved));
         Assert.That(
             exception!.Message,
             Does.Contain("must be contained by the declared output bounds"),
-            "a drawing that leaves the declared bounds fails the request rather than silently escaping them");
+            "a drawing that leaves the declared bounds fails the request rather than silently escaping them"
+        );
     }
 
     [Test]
@@ -61,19 +66,23 @@ public sealed class OpaqueSourceStateContractTests
                 seen.Add(offset);
                 return inputs[0].Translate(offset);
             },
-            static (offset, output, inputs) => new[] { output.Translate(-offset) });
+            static (offset, output, inputs) => new[] { output.Translate(-offset) }
+        );
         OpaqueRenderDescription combine = OpaqueRenderDescription.Create(
             new Vector(999, 999),
             static (session, _) => Draw(session, session.OutputPlacement.LogicalBounds),
             bounds,
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.Vector);
+            RenderScaleContract.Vector
+        );
 
-        using var node = new DelegateContainerNode(context => context.Publish(
-            context.OpaqueCombine(context.Inputs, combine)));
-        node.AddChild(new DelegateNode(context => context.Publish(
-            context.OpaqueSource(FixedBoundsSource(new Point(0, 0))))));
+        using var node = new DelegateContainerNode(context =>
+            context.Publish(context.OpaqueCombine(context.Inputs, combine))
+        );
+        node.AddChild(
+            new DelegateNode(context => context.Publish(context.OpaqueSource(FixedBoundsSource(new Point(0, 0)))))
+        );
 
         Assert.Multiple(() =>
         {
@@ -81,7 +90,8 @@ public sealed class OpaqueSourceStateContractTests
                 Measure(node).OutputBounds,
                 Is.EqualTo(new Rect(7, 7, 10, 10)),
                 "the state-passing combine overload keeps the mapping static-declared; it is not a channel "
-                + "for the execution state the description carries");
+                    + "for the execution state the description carries"
+            );
             Assert.That(seen, Has.All.EqualTo(new Vector(7, 7)));
         });
     }
@@ -92,13 +102,18 @@ public sealed class OpaqueSourceStateContractTests
         using var moved = new DelegateNode(context =>
         {
             var bounds = new Rect(new Point(100, 40), s_size);
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                bounds,
-                static (session, own) => Draw(session, own),
-                OpaqueRenderBoundsContract.Source(bounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Vector)));
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        bounds,
+                        static (session, own) => Draw(session, own),
+                        OpaqueRenderBoundsContract.Source(bounds),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.Vector
+                    )
+                )
+            );
         });
 
         Assert.That(Measure(moved).OutputBounds, Is.EqualTo(new Rect(100, 40, 10, 10)));
@@ -117,8 +132,8 @@ public sealed class OpaqueSourceStateContractTests
         renderer.Rasterize().Dispose();
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
             node,
             new RenderNodeRenderRequest
             {
@@ -126,5 +141,6 @@ public sealed class OpaqueSourceStateContractTests
                 TargetDomain = s_domain,
                 CacheOptions = RenderCacheOptions.Disabled,
                 Purpose = RenderRequestPurpose.Frame,
-            });
+            }
+        );
 }

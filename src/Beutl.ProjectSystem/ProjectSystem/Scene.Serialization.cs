@@ -21,15 +21,16 @@ public partial class Scene
 
     // Keyed by absolute URI.
     [NotAutoSerialized]
-    public IReadOnlyDictionary<string, MediaFileFingerprint> MediaFingerprints
-        => (IReadOnlyDictionary<string, MediaFileFingerprint>?)MediaFingerprintFile?.Fingerprints
-           ?? ReadOnlyDictionary<string, MediaFileFingerprint>.Empty;
+    public IReadOnlyDictionary<string, MediaFileFingerprint> MediaFingerprints =>
+        (IReadOnlyDictionary<string, MediaFileFingerprint>?)MediaFingerprintFile?.Fingerprints
+        ?? ReadOnlyDictionary<string, MediaFileFingerprint>.Empty;
 
     // Replaces the fingerprints: the first one creates MediaFingerprintFile, and without any it is null again. One
     // read from a later version's file takes none.
     internal void SetMediaFingerprints(IEnumerable<KeyValuePair<string, MediaFileFingerprint>> fingerprints)
     {
-        if (MediaFingerprintFile is { IsFromLaterVersion: true }) return;
+        if (MediaFingerprintFile is { IsFromLaterVersion: true })
+            return;
         var file = new MediaFingerprintFile(fingerprints);
         MediaFingerprintFile = file.Fingerprints.Count == 0 ? null : file;
     }
@@ -51,8 +52,8 @@ public partial class Scene
 
     // Follows the scene's Uri, so a scene that moves, for example into the copy a package export saves, takes its
     // fingerprints along instead of writing them back to the folder it came from.
-    private Uri? GetMediaFingerprintFileUri()
-        => Uri is { IsFile: true } uri ? UriHelper.CreateFromPath(MediaFingerprintFile.GetPath(uri.LocalPath)) : null;
+    private Uri? GetMediaFingerprintFileUri() =>
+        Uri is { IsFile: true } uri ? UriHelper.CreateFromPath(MediaFingerprintFile.GetPath(uri.LocalPath)) : null;
 
     // What the scene remembers of the source files whose parts are elements, so that a deleted part is not made again.
     internal SourcePartMemory SourceParts { get; } = new();
@@ -85,7 +86,7 @@ public partial class Scene
         if (context.Mode.HasFlag(CoreSerializationMode.SaveReferencedObjects))
         {
             string sidecarRoot = Path.GetDirectoryName(Uri!.LocalPath)
-                                 ?? throw new JsonException("Scene has no sidecar directory.");
+                ?? throw new JsonException("Scene has no sidecar directory.");
             foreach (Element item in Children)
             {
                 if (ShouldSaveElement?.Invoke(item) != false)
@@ -122,8 +123,7 @@ public partial class Scene
             if (context.Mode.HasFlag(CoreSerializationMode.SaveReferencedObjects))
             {
                 Uri serializedUri = UriHelper.ToSerializedUri(fingerprintsUri, context.BaseUri);
-                context.SetValue(MediaFingerprintFile.SceneProperty,
-                    UriHelper.ToPersistedReference(serializedUri));
+                context.SetValue(MediaFingerprintFile.SceneProperty, UriHelper.ToPersistedReference(serializedUri));
             }
             else
             {
@@ -143,7 +143,12 @@ public partial class Scene
         bool hasFrameRate = context.Contains(nameof(FrameRate)) || legacyRates?.FrameRate is not null;
         bool inheritedLegacyRates = ReadOrInherit(context, nameof(FrameRate), FrameRate, legacyRates?.FrameRate);
         inheritedLegacyRates |= ReadOrInherit(context, nameof(SampleRate), SampleRate, legacyRates?.SampleRate);
-        inheritedLegacyRates |= ReadOrInherit(context, nameof(ChannelLayout), ChannelLayout, legacyRates?.ChannelLayout);
+        inheritedLegacyRates |= ReadOrInherit(
+            context,
+            nameof(ChannelLayout),
+            ChannelLayout,
+            legacyRates?.ChannelLayout
+        );
         HasUnpersistedLegacyRates = inheritedLegacyRates;
 
         using (hasFrameRate ? MediaTimeJsonConverter.ReadOnFrameGrid(ReadFrameRate(this)) : null)
@@ -153,7 +158,12 @@ public partial class Scene
     }
 
     // Reads the scene's own member, or else takes the project's legacy value; returns whether it took the legacy one.
-    private static bool ReadOrInherit<T>(ICoreSerializationContext context, string name, IProperty<T> property, T? legacy)
+    private static bool ReadOrInherit<T>(
+        ICoreSerializationContext context,
+        string name,
+        IProperty<T> property,
+        T? legacy
+    )
         where T : struct
     {
         if (context.Contains(name))
@@ -174,11 +184,20 @@ public partial class Scene
         base.Deserialize(context);
         // Every save writes the grid, also one that never left the defaults, such as an agent's file session that never
         // read an older view state's grid. Only a grid that differs from the defaults is the scene's own.
-        HasSavedBeatGrid = context.Contains(nameof(Bpm))
-                           && (Bpm.Value != DefaultBpm
-                               || BeatSubdivisions.Value != DefaultBeatSubdivisions
-                               || BeatOffset.Value != MediaTime.Zero);
-        Duration.Value = MediaTimeJsonConverter.LengthRead(context, nameof(Start), nameof(Duration), Start.Value, Duration.Value);
+        HasSavedBeatGrid =
+            context.Contains(nameof(Bpm))
+            && (
+                Bpm.Value != DefaultBpm
+                || BeatSubdivisions.Value != DefaultBeatSubdivisions
+                || BeatOffset.Value != MediaTime.Zero
+            );
+        Duration.Value = MediaTimeJsonConverter.LengthRead(
+            context,
+            nameof(Start),
+            nameof(Duration),
+            Start.Value,
+            Duration.Value
+        );
         // Layers keeps its list, as its CoreProperty accessor did.
         KeptListReader.ReadInto<CoreList<TimelineLayer>, TimelineLayer>(context, nameof(Layers), Layers);
 
@@ -195,18 +214,18 @@ public partial class Scene
 
         // Read here rather than by the serializer, which would fail the whole scene on a missing or unreadable file.
         MediaFingerprintFile = MediaFingerprintFile.Load(
-            context.GetValue<JsonNode>(MediaFingerprintFile.SceneProperty), context.BaseUri);
+            context.GetValue<JsonNode>(MediaFingerprintFile.SceneProperty),
+            context.BaseUri
+        );
 
         Markers.Clear();
-        if (context.Contains(nameof(Markers))
-            && context.GetValue<SceneMarker[]>(nameof(Markers)) is { } markers)
+        if (context.Contains(nameof(Markers)) && context.GetValue<SceneMarker[]>(nameof(Markers)) is { } markers)
         {
             Markers.AddRange(markers);
         }
 
         Inputs.Clear();
-        if (context.Contains(nameof(Inputs))
-            && context.GetValue<SceneInput[]>(nameof(Inputs)) is { } inputs)
+        if (context.Contains(nameof(Inputs)) && context.GetValue<SceneInput[]>(nameof(Inputs)) is { } inputs)
         {
             Inputs.AddRange(inputs);
         }
@@ -260,7 +279,6 @@ public partial class Scene
                 Groups.Add(ids);
             }
         }
-
     }
 
     private static void WriteElementPatterns(JsonObject jobject, string jsonName, IReadOnlyCollection<string> list)
@@ -287,8 +305,7 @@ public partial class Scene
 
     private static IEnumerable<string> ReadElementPatterns(JsonNode node)
     {
-        if (node is JsonValue jvalue &&
-            jvalue.TryGetValue(out string? pattern))
+        if (node is JsonValue jvalue && jvalue.TryGetValue(out string? pattern))
         {
             yield return NormalizeElementPattern(pattern);
         }
@@ -309,13 +326,15 @@ public partial class Scene
         using Activity? activity = BeutlApplication.ActivitySource.StartActivity("Scene.SyncronizeFiles");
 
         string sceneDirectory = Path.GetDirectoryName(Uri!.LocalPath)!;
-        var uriToElement = pathToElement.Select(path =>
-        {
-            string fullPath = Path.GetFullPath(Path.Combine(sceneDirectory, path));
-            if (!FilePathComparison.IsSameOrDescendant(sceneDirectory, fullPath))
-                throw new JsonException($"Element path escapes the scene directory: {path}");
-            return UriHelper.CreateFromPath(fullPath);
-        }).ToArray();
+        var uriToElement = pathToElement
+            .Select(path =>
+            {
+                string fullPath = Path.GetFullPath(Path.Combine(sceneDirectory, path));
+                if (!FilePathComparison.IsSameOrDescendant(sceneDirectory, fullPath))
+                    throw new JsonException($"Element path escapes the scene directory: {path}");
+                return UriHelper.CreateFromPath(fullPath);
+            })
+            .ToArray();
 
         Element[] elementsRemove = Children.ExceptBy(uriToElement, x => x.Uri).ToArray();
         Uri[] urisAdd = uriToElement.Except(Children.Select(x => x.Uri).Where(u => u != null)).ToArray()!;
@@ -336,8 +355,9 @@ public partial class Scene
     private void UpdateInclude(IReadOnlySet<string>? pendingFiles = null)
     {
         string dirPath = Path.GetDirectoryName(Uri!.LocalPath)!;
-        var elementPaths = Children.Select(item => NormalizeElementPattern(
-            Path.GetRelativePath(dirPath, item.Uri!.LocalPath))).ToHashSet(StringComparer.Ordinal);
+        var elementPaths = Children
+            .Select(item => NormalizeElementPattern(Path.GetRelativePath(dirPath, item.Uri!.LocalPath)))
+            .ToHashSet(StringComparer.Ordinal);
 
         if (_excludeElements.Count > 0)
         {
@@ -349,8 +369,11 @@ public partial class Scene
 
             // A pending deletion can fail. Keep its exclusion in the live model and snapshot until
             // the writer confirms success; a later save prunes the live entry once the file is gone.
-            _excludeElements.RemoveAll(pattern => GetLiteralElementPath(dirPath, pattern) is { } path
-                && pendingFiles?.Contains(path) != true && !File.Exists(path));
+            _excludeElements.RemoveAll(pattern =>
+                GetLiteralElementPath(dirPath, pattern) is { } path
+                && pendingFiles?.Contains(path) != true
+                && !File.Exists(path)
+            );
         }
 
         // The children's element files are what the next load must find, so they are matched in memory instead of
@@ -358,11 +381,15 @@ public partial class Scene
         // override an exclusion.
         var includes = _includeElements.ToHashSet(StringComparer.Ordinal);
         string[] unmatched = [.. elementPaths.Where(rel => !includes.Contains(rel))];
-        if (unmatched.Length == 0) return;
+        if (unmatched.Length == 0)
+            return;
 
         var matcher = new Matcher();
         matcher.AddIncludePatterns(_includeElements);
-        var matched = matcher.Match(dirPath, unmatched).Files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+        var matched = matcher
+            .Match(dirPath, unmatched)
+            .Files.Select(file => file.Path)
+            .ToHashSet(StringComparer.Ordinal);
         _includeElements.AddRange(unmatched.Where(rel => !matched.Contains(rel)));
     }
 
@@ -371,12 +398,18 @@ public partial class Scene
     internal string[] FindElementFiles()
     {
         string directoryName = Path.GetDirectoryName(Uri!.LocalPath)!;
-        return [.. MatchElementFiles(directoryName, [.. _includeElements], [.. _excludeElements])
-            .Select(path => Path.GetFullPath(path, directoryName))];
+        return
+        [
+            .. MatchElementFiles(directoryName, [.. _includeElements], [.. _excludeElements])
+                .Select(path => Path.GetFullPath(path, directoryName)),
+        ];
     }
 
     private static string[] MatchElementFiles(
-        string directoryName, IEnumerable<string> includes, IEnumerable<string> excludes)
+        string directoryName,
+        IEnumerable<string> includes,
+        IEnumerable<string> excludes
+    )
     {
         var matcher = new Matcher();
         matcher.AddIncludePatterns(includes);
@@ -406,29 +439,48 @@ public partial class Scene
 
         // The glob matcher ignores case. Literal files instead follow their actual storage identity.
         var directory = new FilteredDirectoryInfo(
-            new DirectoryInfoWrapper(new DirectoryInfo(directoryName)), excludedDirectories);
-        var exclusionsByName = literalExclusions.ToLookup(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
+            new DirectoryInfoWrapper(new DirectoryInfo(directoryName)),
+            excludedDirectories
+        );
+        var exclusionsByName = literalExclusions.ToLookup(
+            path => Path.GetFileName(path),
+            StringComparer.OrdinalIgnoreCase
+        );
         var holdsScene = new Dictionary<string, bool>(StringComparer.Ordinal);
-        return matcher.Execute(directory).Files.Select(file => file.Path)
-            .Where(path => !exclusionsByName[Path.GetFileName(path)]
-                .Any(pattern => AreSameElementPaths(directoryName, pattern, path)))
+        return matcher
+            .Execute(directory)
+            .Files.Select(file => file.Path)
+            .Where(path =>
+                !exclusionsByName[Path.GetFileName(path)]
+                    .Any(pattern => AreSameElementPaths(directoryName, pattern, path))
+            )
             .Where(path => !IsBelowAnotherScene(directoryName, path, holdsScene))
             .ToArray();
     }
 
     // The editor opens a scene whatever the case of its extension, on any file system.
-    private static readonly EnumerationOptions s_sceneFileSearch = new() { MatchCasing = MatchCasing.CaseInsensitive, AttributesToSkip = 0 };
+    private static readonly EnumerationOptions s_sceneFileSearch = new()
+    {
+        MatchCasing = MatchCasing.CaseInsensitive,
+        AttributesToSkip = 0,
+    };
 
     // The elements in and below a folder with a scene file of its own are that scene's.
     private static bool IsBelowAnotherScene(string directoryName, string path, Dictionary<string, bool> holdsScene)
     {
-        for (string? folder = Path.GetDirectoryName(path); !string.IsNullOrEmpty(folder); folder = Path.GetDirectoryName(folder))
+        for (
+            string? folder = Path.GetDirectoryName(path);
+            !string.IsNullOrEmpty(folder);
+            folder = Path.GetDirectoryName(folder)
+        )
         {
             if (!holdsScene.TryGetValue(folder, out bool holds))
             {
                 try
                 {
-                    holds = Directory.EnumerateFiles(Path.Combine(directoryName, folder), "*.scene", s_sceneFileSearch).Any();
+                    holds = Directory
+                        .EnumerateFiles(Path.Combine(directoryName, folder), "*.scene", s_sceneFileSearch)
+                        .Any();
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -438,7 +490,8 @@ public partial class Scene
                 holdsScene[folder] = holds;
             }
 
-            if (holds) return true;
+            if (holds)
+                return true;
         }
 
         return false;
@@ -446,20 +499,31 @@ public partial class Scene
 
     // Runs on the writer's captured JSON, after element deletions. Never mutate the live exclusions:
     // an edit or Undo may have changed them while this batch was being written.
-    internal static void RemoveDeletedElementExclusions(JsonObject snapshot, Uri sceneUri, IReadOnlySet<string> deletedFiles)
+    internal static void RemoveDeletedElementExclusions(
+        JsonObject snapshot,
+        Uri sceneUri,
+        IReadOnlySet<string> deletedFiles
+    )
     {
-        if (deletedFiles.Count == 0 || snapshot["Elements"] is not JsonObject elements
-            || elements["Exclude"] is not { } excluded) return;
+        if (
+            deletedFiles.Count == 0
+            || snapshot["Elements"] is not JsonObject elements
+            || elements["Exclude"] is not { } excluded
+        )
+            return;
 
         List<string> patterns = [.. ReadElementPatterns(excluded)];
         string directory = Path.GetDirectoryName(sceneUri.LocalPath)!;
-        patterns.RemoveAll(pattern => GetLiteralElementPath(directory, pattern) is { } path && deletedFiles.Contains(path));
+        patterns.RemoveAll(pattern =>
+            GetLiteralElementPath(directory, pattern) is { } path && deletedFiles.Contains(path)
+        );
         WriteElementPatterns(elements, "Exclude", patterns);
     }
 
-    private static string? GetLiteralElementPath(string directory, string pattern)
-        => IsLiteralPattern(pattern) && pattern.EndsWith(".belm", StringComparison.OrdinalIgnoreCase)
-            ? Path.GetFullPath(pattern.TrimStart('/'), directory) : null;
+    private static string? GetLiteralElementPath(string directory, string pattern) =>
+        IsLiteralPattern(pattern) && pattern.EndsWith(".belm", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetFullPath(pattern.TrimStart('/'), directory)
+            : null;
 
     // The directory a literal names as the matcher reads it: from the scene folder, without a leading slash or dot
     // segments. Null where only the matcher can read it: an empty segment matches any name and ".." has its own rules.
@@ -471,13 +535,17 @@ public partial class Scene
             : string.Join('/', segments.Where(segment => segment != "."));
     }
 
-    private static bool IsLiteralPattern(string pattern)
-        => !pattern.Contains('*') && !pattern.EndsWith('/') && Path.GetFileName(pattern) is not ("" or "." or "..");
+    private static bool IsLiteralPattern(string pattern) =>
+        !pattern.Contains('*') && !pattern.EndsWith('/') && Path.GetFileName(pattern) is not ("" or "." or "..");
 
     private static bool AreSameElementPaths(string directoryName, string left, string right)
     {
-        if (string.Equals(left, right, StringComparison.Ordinal)) return true;
-        if (!Path.GetFileName(left.AsSpan()).Equals(Path.GetFileName(right.AsSpan()), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(left, right, StringComparison.Ordinal))
+            return true;
+        if (
+            !Path.GetFileName(left.AsSpan())
+                .Equals(Path.GetFileName(right.AsSpan()), StringComparison.OrdinalIgnoreCase)
+        )
             return false;
 
         // Matcher's leading slash is relative to the scene, and dot segments do not change a literal path.
@@ -485,8 +553,7 @@ public partial class Scene
         string rightPath = Path.GetFullPath(right.TrimStart('/'), directoryName);
         return string.Equals(leftPath, rightPath, StringComparison.Ordinal)
             || string.Equals(leftPath, rightPath, StringComparison.OrdinalIgnoreCase)
-            && FilePathComparison.AreSameCanonicalPath(
-                leftPath, rightPath);
+                && FilePathComparison.AreSameCanonicalPath(leftPath, rightPath);
     }
 
     private static string NormalizeElementPattern(string pattern)

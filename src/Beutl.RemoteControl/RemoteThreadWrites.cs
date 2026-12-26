@@ -9,28 +9,38 @@ namespace Beutl.RemoteControl;
 public static class RemoteThreadWriteMethods
 {
     public const string Capability = "threads.write";
+
     // Card responses extend threads.write and need their own capability so a phone can tell an older desktop apart.
     public const string SurfaceCapability = "threads.surface";
+
     // Frame attachments extend threads.send and need their own capability so a phone can tell an older desktop apart.
     public const string FrameCapability = "threads.frame";
+
     // Material file attachments extend threads.send and need their own capability so a phone can tell an older desktop
     // apart.
     public const string FilesCapability = "threads.files";
+
     // The largest decoded JPEG a frame attachment may carry, leaving room for base64 and the message text in one 128 KiB message.
     public const int MaxFrameJpegBytes = 64 * 1024;
 
     // Request: none; result: RemoteAgentProviders.
     public const string Providers = "agents/providers";
+
     // Request: RemoteThreadCreateParams; result: RemoteThreadCreated.
     public const string Create = "threads/create";
+
     // Request: RemoteThreadSendParams; result: RemoteThreadSent.
     public const string Send = "threads/send";
+
     // Request: RemotePermissionResponseParams; no result.
     public const string RespondPermission = "threads/respondPermission";
+
     // Request: RemoteQuestionAnswerParams; no result.
     public const string AnswerQuestion = "threads/answerQuestion";
+
     // Request: RemoteThreadParams; no result.
     public const string CancelTurn = "threads/cancelTurn";
+
     // Request: RemoteSurfaceResponseParams; no result.
     public const string RespondSurface = "threads/respondSurface";
 }
@@ -38,45 +48,70 @@ public static class RemoteThreadWriteMethods
 [JsonConverter(typeof(JsonStringEnumConverter<RemotePermissionDecision>))]
 public enum RemotePermissionDecision
 {
-    [JsonStringEnumMemberName("allowOnce")] AllowOnce,
-    [JsonStringEnumMemberName("allowAlways")] AllowAlways,
-    [JsonStringEnumMemberName("rejectOnce")] RejectOnce,
-    [JsonStringEnumMemberName("rejectAlways")] RejectAlways,
+    [JsonStringEnumMemberName("allowOnce")]
+    AllowOnce,
+
+    [JsonStringEnumMemberName("allowAlways")]
+    AllowAlways,
+
+    [JsonStringEnumMemberName("rejectOnce")]
+    RejectOnce,
+
+    [JsonStringEnumMemberName("rejectAlways")]
+    RejectAlways,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<RemotePermissionMode>))]
 public enum RemotePermissionMode
 {
     // Asks before each tool that changes something.
-    [JsonStringEnumMemberName("supervised")] Supervised,
+    [JsonStringEnumMemberName("supervised")]
+    Supervised,
+
     // Edits without asking; asks before anything else that changes something.
-    [JsonStringEnumMemberName("autoAcceptEdits")] AutoAcceptEdits,
+    [JsonStringEnumMemberName("autoAcceptEdits")]
+    AutoAcceptEdits,
+
     // The provider decides what to ask about.
-    [JsonStringEnumMemberName("auto")] Auto,
+    [JsonStringEnumMemberName("auto")]
+    Auto,
+
     // Asks about nothing.
-    [JsonStringEnumMemberName("fullAccess")] FullAccess,
+    [JsonStringEnumMemberName("fullAccess")]
+    FullAccess,
 }
 
 [Description("The result of agents/providers: the agent providers set up on the host, as its Agent tab offers them.")]
 public sealed record RemoteAgentProviders(
-    [property: Description("The providers, in the order the Agent tab lists them.")] IReadOnlyList<RemoteAgentProvider> Providers,
-    [property: Description("The provider a new thread uses unless another is chosen; absent when none is set.")] string? DefaultProviderId = null,
-    [property: Description("The permission mode a new thread uses unless another is chosen.")] RemotePermissionMode DefaultPermissionMode = RemotePermissionMode.Auto);
+    [property: Description("The providers, in the order the Agent tab lists them.")]
+        IReadOnlyList<RemoteAgentProvider> Providers,
+    [property: Description("The provider a new thread uses unless another is chosen; absent when none is set.")]
+        string? DefaultProviderId = null,
+    [property: Description("The permission mode a new thread uses unless another is chosen.")]
+        RemotePermissionMode DefaultPermissionMode = RemotePermissionMode.Auto
+);
 
 [Description("An agent provider, such as Claude Code or Codex.")]
 public sealed record RemoteAgentProvider(
     [property: Description("The provider's ID, for threads/create.")] string Id,
     [property: Description("The provider's name.")] string Name,
-    [property: Description("The provider's CLI was found on the host. A turn of a provider that is not fails and says why.")] bool IsAvailable,
-    [property: Description("Its models as it last reported them, or the built-in ones before that.")] IReadOnlyList<RemoteAgentModel> Models);
+    [property: Description(
+        "The provider's CLI was found on the host. A turn of a provider that is not fails and says why."
+    )]
+        bool IsAvailable,
+    [property: Description("Its models as it last reported them, or the built-in ones before that.")]
+        IReadOnlyList<RemoteAgentModel> Models
+);
 
 [Description("A model of an agent provider.")]
 public sealed record RemoteAgentModel(
     [property: Description("The model's ID, for threads/create.")] string Id,
     [property: Description("The model's name.")] string Name,
-    [property: Description("The reasoning efforts it takes, for threads/create; empty when it takes none.")] IReadOnlyList<string> ReasoningEfforts,
+    [property: Description("The reasoning efforts it takes, for threads/create; empty when it takes none.")]
+        IReadOnlyList<string> ReasoningEfforts,
     [property: Description("Its default reasoning effort.")] string? DefaultReasoningEffort = null,
-    [property: Description("The provider uses this model when none is chosen.")] bool IsDefault = false);
+    [property: Description("The provider uses this model when none is chosen.")] bool IsDefault = false
+);
 
 [Description("The parameters of threads/create.")]
 public sealed record RemoteThreadCreateParams(
@@ -84,67 +119,105 @@ public sealed record RemoteThreadCreateParams(
     [property: Description("The provider's ID from agents/providers.")] string ProviderId,
     [property: Description("The model's ID; the provider's default when absent.")] string? Model = null,
     [property: Description("The reasoning effort; the model's default when absent.")] string? ReasoningEffort = null,
-    [property: Description("The permission mode; the host's default when absent.")] RemotePermissionMode? PermissionMode = null);
+    [property: Description("The permission mode; the host's default when absent.")]
+        RemotePermissionMode? PermissionMode = null
+);
 
 [Description("The result of threads/create.")]
 public sealed record RemoteThreadCreated(
-    [property: Description("The new thread's ID. Its title is a placeholder until the first message names it.")] string ThreadId);
+    [property: Description("The new thread's ID. Its title is a placeholder until the first message names it.")]
+        string ThreadId
+);
 
 [Description("The parameters of threads/send.")]
 public sealed record RemoteThreadSendParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("The user's message.")] string Text,
-    [property: Description("A preview frame and optional marked rectangle attached to the message.")] RemoteFrameAttachment? Frame = null,
-    [property: Description("Project material files attached to the message; at most four.")] IReadOnlyList<RemoteThreadFileAttachment>? Files = null);
+    [property: Description("A preview frame and optional marked rectangle attached to the message.")]
+        RemoteFrameAttachment? Frame = null,
+    [property: Description("Project material files attached to the message; at most four.")]
+        IReadOnlyList<RemoteThreadFileAttachment>? Files = null
+);
 
 [Description("A project material file attached to a phone's message.")]
 public sealed record RemoteThreadFileAttachment(
     [property: Description("The material file's full path on the host, from materials/import.")] string Path,
     [property: Description("The file's display name.")] string Name,
-    [property: Description("The file's media type, such as \"image/jpeg\".")] string MediaType);
+    [property: Description("The file's media type, such as \"image/jpeg\".")] string MediaType
+);
 
 [Description("A rectangle marked on a preview frame, in scene pixels from the frame's top-left corner.")]
 public sealed record RemoteFrameRectangle(
     [property: Description("The left edge in scene pixels.")] double X,
     [property: Description("The top edge in scene pixels.")] double Y,
     [property: Description("The width in scene pixels.")] double Width,
-    [property: Description("The height in scene pixels.")] double Height);
+    [property: Description("The height in scene pixels.")] double Height
+);
 
 [Description("A preview frame attached to a phone's message.")]
 public sealed record RemoteFrameAttachment(
     [property: Description("The frame's time from the scene start, in seconds.")] double Time,
     [property: Description("The frame image as a base64-encoded JPEG, decoded at most 64 KiB.")] string Jpeg,
-    [property: Description("The marked rectangle in scene pixels; absent when the whole frame is attached.")] RemoteFrameRectangle? Rectangle = null);
+    [property: Description("The marked rectangle in scene pixels; absent when the whole frame is attached.")]
+        RemoteFrameRectangle? Rectangle = null
+);
 
 [Description("The result of threads/send.")]
 public sealed record RemoteThreadSent(
-    [property: Description("The turn the message started; absent when it was queued behind the running turn, as the desktop queues it.")] string? TurnId = null,
-    [property: Description("The message waits in the thread's queue and starts once the running turn ends.")] bool IsQueued = false);
+    [property: Description(
+        "The turn the message started; absent when it was queued behind the running turn, as the desktop queues it."
+    )]
+        string? TurnId = null,
+    [property: Description("The message waits in the thread's queue and starts once the running turn ends.")]
+        bool IsQueued = false
+);
 
 [Description("The parameters of threads/respondPermission.")]
 public sealed record RemotePermissionResponseParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("The request's ID, from its permissionRequested event.")] string RequestId,
-    [property: Description("The decision; one of the request's options when it lists them.")] RemotePermissionDecision Decision);
+    [property: Description("The decision; one of the request's options when it lists them.")]
+        RemotePermissionDecision Decision
+);
 
 [Description("The parameters of threads/answerQuestion.")]
 public sealed record RemoteQuestionAnswerParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("The request's ID, from its userQuestionRequested event.")] string RequestId,
-    [property: Description("The answers by question ID: the chosen options' labels, or the text typed. A question left out is skipped; an empty object skips them all.")] IReadOnlyDictionary<string, string[]> Answers);
+    [property: Description(
+        "The answers by question ID: the chosen options' labels, or the text typed. A question left out is skipped; an empty object skips them all."
+    )]
+        IReadOnlyDictionary<string, string[]> Answers
+);
 
-[Description("The parameters of threads/respondSurface: an option applied in an optionGallery card or a form completed in a form card, and optionally the message or link the card's action runs.")]
+[Description(
+    "The parameters of threads/respondSurface: an option applied in an optionGallery card or a form completed in a form card, and optionally the message or link the card's action runs."
+)]
 public sealed record RemoteSurfaceResponseParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("The present_ui call's ID, from its toolCallCompleted event.")] string ToolCallId,
     [property: Description("The card's surfaceId.")] string SurfaceId,
-    [property: Description("The turn that holds the present_ui call, from the surface's state event or the tool call's event; absent when the call has no turn.")] string? SurfaceTurnId = null,
-    [property: Description("The option applied in an optionGallery card. Absent when completing the card's form.")] string? OptionId = null,
-    [property: Description("The form's answers keyed by field ID, as the agent receives them. Absent when skipping the form or applying an option.")] JsonElement? FormValues = null,
+    [property: Description(
+        "The turn that holds the present_ui call, from the surface's state event or the tool call's event; absent when the call has no turn."
+    )]
+        string? SurfaceTurnId = null,
+    [property: Description("The option applied in an optionGallery card. Absent when completing the card's form.")]
+        string? OptionId = null,
+    [property: Description(
+        "The form's answers keyed by field ID, as the agent receives them. Absent when skipping the form or applying an option."
+    )]
+        JsonElement? FormValues = null,
     [property: Description("The form was skipped without answers.")] bool FormSkipped = false,
-    [property: Description("The message the answer sends to the agent, such as a form's summary or an option's sendPrompt action; absent when the answer only records a choice or opens a link.")] string? Prompt = null,
-    [property: Description("The beutl:// link an option's navigate action opens on the desktop; absent unless the card's action opens one.")] string? NavigateUri = null);
+    [property: Description(
+        "The message the answer sends to the agent, such as a form's summary or an option's sendPrompt action; absent when the answer only records a choice or opens a link."
+    )]
+        string? Prompt = null,
+    [property: Description(
+        "The beutl:// link an option's navigate action opens on the desktop; absent unless the card's action opens one."
+    )]
+        string? NavigateUri = null
+);

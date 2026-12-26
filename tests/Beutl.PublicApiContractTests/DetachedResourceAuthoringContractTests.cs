@@ -86,12 +86,14 @@ public sealed class DetachedResourceAuthoringContractTests
     {
         using var detached = new Blur.Resource { IsEnabled = true };
 
-        InvalidOperationException? creationError = Assert.Throws<InvalidOperationException>(
-            () => detached.CreateRenderNode());
+        InvalidOperationException? creationError = Assert.Throws<InvalidOperationException>(() =>
+            detached.CreateRenderNode()
+        );
         using var directNode = new FilterEffectRenderNode(detached);
         directNode.AddChild(new EllipseRenderNode(new Rect(0, 0, 10, 10), Brushes.Resource.White, null));
-        InvalidOperationException? processingError = Assert.Throws<InvalidOperationException>(
-            () => Measure(directNode));
+        InvalidOperationException? processingError = Assert.Throws<InvalidOperationException>(() =>
+            Measure(directNode)
+        );
         using var disabled = new Blur.Resource();
         using var disabledNode = new FilterEffectRenderNode(disabled);
         disabledNode.AddChild(new EllipseRenderNode(new Rect(0, 0, 10, 10), Brushes.Resource.White, null));
@@ -131,20 +133,23 @@ public sealed class DetachedResourceAuthoringContractTests
     public void TheBackingObjectAccessor_IsDeclaredNullable()
     {
         var context = new NullabilityInfoContext();
-        MethodInfo baseAccessor = typeof(EngineObject.Resource)
-            .GetMethod(nameof(EngineObject.Resource.GetOriginal), Type.EmptyTypes)!;
-        MethodInfo generatedAccessor = typeof(PluginGeometry.Resource)
-            .GetMethod(nameof(PluginGeometry.Resource.GetOriginal), Type.EmptyTypes)!;
+        MethodInfo baseAccessor = typeof(EngineObject.Resource).GetMethod(
+            nameof(EngineObject.Resource.GetOriginal),
+            Type.EmptyTypes
+        )!;
+        MethodInfo generatedAccessor = typeof(PluginGeometry.Resource).GetMethod(
+            nameof(PluginGeometry.Resource.GetOriginal),
+            Type.EmptyTypes
+        )!;
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(
-                context.Create(baseAccessor.ReturnParameter).ReadState,
-                Is.EqualTo(NullabilityState.Nullable));
+            Assert.That(context.Create(baseAccessor.ReturnParameter).ReadState, Is.EqualTo(NullabilityState.Nullable));
             Assert.That(
                 context.Create(generatedAccessor.ReturnParameter).ReadState,
                 Is.EqualTo(NullabilityState.Nullable),
-                "The generated typed accessor must carry the same admission as the one it hides.");
+                "The generated typed accessor must carry the same admission as the one it hides."
+            );
         }
     }
 
@@ -174,8 +179,11 @@ public sealed class DetachedResourceAuthoringContractTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(initial.IsDisposed, Is.False,
-                "a resource property setter is a plain assignment and must not dispose the displaced value");
+            Assert.That(
+                initial.IsDisposed,
+                Is.False,
+                "a resource property setter is a plain assignment and must not dispose the displaced value"
+            );
             Assert.That(replacement.IsDisposed, Is.False);
         }
 
@@ -184,8 +192,11 @@ public sealed class DetachedResourceAuthoringContractTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(initial.IsDisposed, Is.False);
-            Assert.That(replacement.IsDisposed, Is.True,
-                "disposing the owner must still release the resource currently stored in the property");
+            Assert.That(
+                replacement.IsDisposed,
+                Is.True,
+                "disposing the owner must still release the resource currently stored in the property"
+            );
         }
     }
 
@@ -200,8 +211,11 @@ public sealed class DetachedResourceAuthoringContractTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(detached.Side, Is.EqualTo(40), "the setter still stores what it was given");
-            Assert.That(detached.Bounds, Is.EqualTo(beforeMutation),
-                "it moved no version, so the path built before the assignment still stands");
+            Assert.That(
+                detached.Bounds,
+                Is.EqualTo(beforeMutation),
+                "it moved no version, so the path built before the assignment still stands"
+            );
         }
 
         detached.Version++;
@@ -222,8 +236,11 @@ public sealed class DetachedResourceAuthoringContractTests
 
         detached.Side = 100;
 
-        Assert.That(detached.GetRenderBounds(pen), Is.EqualTo(beforeMutation),
-            "the stroke path keys on the same version the setter left where it was");
+        Assert.That(
+            detached.GetRenderBounds(pen),
+            Is.EqualTo(beforeMutation),
+            "the stroke path keys on the same version the setter left where it was"
+        );
 
         detached.Version++;
 
@@ -238,8 +255,11 @@ public sealed class DetachedResourceAuthoringContractTests
 
         detached.Extent = 9;
 
-        Assert.That(detached.GetBoundingBox().Max.X, Is.EqualTo(3),
-            "the mesh cache keys on the version too, so it still serves the vertices it generated");
+        Assert.That(
+            detached.GetBoundingBox().Max.X,
+            Is.EqualTo(3),
+            "the mesh cache keys on the version too, so it still serves the vertices it generated"
+        );
 
         detached.Version++;
 
@@ -262,19 +282,27 @@ public sealed class DetachedResourceAuthoringContractTests
         };
         Rect beforeAdding = detached.Bounds;
 
-        detached.Figures.Add(new PathFigure.Resource
-        {
-            StartPoint = new Point(0, 0),
-            Segments = { new PluginSegment.Resource { To = new Point(40, 15) } },
-        });
+        detached.Figures.Add(
+            new PathFigure.Resource
+            {
+                StartPoint = new Point(0, 0),
+                Segments = { new PluginSegment.Resource { To = new Point(40, 15) } },
+            }
+        );
 
-        Assert.That(detached.Bounds, Is.EqualTo(beforeAdding),
-            "adding to the list runs no setter, so nothing about the resource has changed yet");
+        Assert.That(
+            detached.Bounds,
+            Is.EqualTo(beforeAdding),
+            "adding to the list runs no setter, so nothing about the resource has changed yet"
+        );
 
         detached.Version++;
 
-        Assert.That(detached.Bounds, Is.EqualTo(new Rect(0, 0, 40, 15)),
-            "the author's bump is what invalidates the path, and the rebuild reads the added figure");
+        Assert.That(
+            detached.Bounds,
+            Is.EqualTo(new Rect(0, 0, 40, 15)),
+            "the author's bump is what invalidates the path, and the rebuild reads the added figure"
+        );
     }
 
     [Test]
@@ -290,8 +318,11 @@ public sealed class DetachedResourceAuthoringContractTests
 
         figure.StartPoint = new Point(40, 15);
 
-        Assert.That(detached.Bounds, Is.EqualTo(beforeMutation),
-            "assigning a property on the child moved no version, so the parent still answers as before");
+        Assert.That(
+            detached.Bounds,
+            Is.EqualTo(beforeMutation),
+            "assigning a property on the child moved no version, so the parent still answers as before"
+        );
 
         detached.Version++;
 
@@ -313,8 +344,11 @@ public sealed class DetachedResourceAuthoringContractTests
 
         segment.To = new Point(40, 15);
 
-        Assert.That(detached.Bounds, Is.EqualTo(beforeMutation),
-            "nothing between the segment and the geometry moved the geometry's own version");
+        Assert.That(
+            detached.Bounds,
+            Is.EqualTo(beforeMutation),
+            "nothing between the segment and the geometry moved the geometry's own version"
+        );
 
         detached.Version++;
 
@@ -332,19 +366,28 @@ public sealed class DetachedResourceAuthoringContractTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(detached.IsEnabled, Is.True, "the setter still stores what it was given");
-            Assert.That(detached.Compare(whileDisabled), Is.True,
-                "enabling it moved no version, so what was recorded while it was disabled still matches");
+            Assert.That(
+                detached.Compare(whileDisabled),
+                Is.True,
+                "enabling it moved no version, so what was recorded while it was disabled still matches"
+            );
         }
 
         detached.IsEnabled = false;
 
-        Assert.That(detached.Compare(whileDisabled), Is.True,
-            "disabling it again moves no version either - neither direction invalidates on its own");
+        Assert.That(
+            detached.Compare(whileDisabled),
+            Is.True,
+            "disabling it again moves no version either - neither direction invalidates on its own"
+        );
 
         detached.Version++;
 
-        Assert.That(detached.Compare(whileDisabled), Is.False,
-            "the author's bump is what tells a recording the enabled state it was taken under is stale");
+        Assert.That(
+            detached.Compare(whileDisabled),
+            Is.False,
+            "the author's bump is what tells a recording the enabled state it was taken under is stale"
+        );
     }
 
     [Test]
@@ -358,8 +401,11 @@ public sealed class DetachedResourceAuthoringContractTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(detached.Sigma, Is.EqualTo(new Size(12, 12)));
-            Assert.That(detached.Compare(beforeMutation), Is.True,
-                "a generated setter stores the value and moves no version");
+            Assert.That(
+                detached.Compare(beforeMutation),
+                Is.True,
+                "a generated setter stores the value and moves no version"
+            );
         }
 
         detached.Version++;
@@ -396,14 +442,14 @@ public sealed class DetachedResourceAuthoringContractTests
     {
         using var renderer = new RenderNodeRenderer(
             node,
-            new RenderNodeRenderRequest { Intent = RenderIntent.Preview });
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview }
+        );
         return renderer.Measure();
     }
 
     private sealed class DetachedBlurResource : Blur.Resource
     {
-        public override FilterEffectRenderNode CreateRenderNode()
-            => new DetachedFilterEffectRenderNode(this);
+        public override FilterEffectRenderNode CreateRenderNode() => new DetachedFilterEffectRenderNode(this);
     }
 
     private sealed class DetachedFilterEffectRenderNode(FilterEffect.Resource resource)
@@ -482,9 +528,7 @@ public sealed partial class PluginMesh : Mesh
     }
 }
 
-public sealed partial class PluginObjectDefault : EngineObject
-{
-}
+public sealed partial class PluginObjectDefault : EngineObject { }
 
 public sealed partial class PluginObjectDefaultOwner : EngineObject
 {

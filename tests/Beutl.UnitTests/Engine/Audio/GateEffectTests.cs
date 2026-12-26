@@ -2,7 +2,6 @@
 using Beutl.Audio.Effects;
 using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
-
 using static Beutl.Audio.Effects.GateParameters;
 using static Beutl.UnitTests.Engine.Audio.AudioEffectAssertions;
 
@@ -78,6 +77,6 @@ public class GateEffectTests
     }
 
     [TestCaseSource(nameof(ParameterRanges))]
-    public void GateParameters_RangeIsConsistent(float min, float def, float max)
-        => AssertRangeIsConsistent(min, def, max);
+    public void GateParameters_RangeIsConsistent(float min, float def, float max) =>
+        AssertRangeIsConsistent(min, def, max);
 }

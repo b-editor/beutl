@@ -36,8 +36,12 @@ public sealed class NotificationsOfSeveralWindowsTests
         await AssertShowsInAsync("editor");
 
         // An export that an agent ran for one of its projects.
-        using (IObservedExport export = new AgentOutputHost(own.EditorService, new AgentSessionManager())
-                   .Begin(TwoMainWindows.EditorOf(own).Scene, "movie.mp4"))
+        using (
+            IObservedExport export = new AgentOutputHost(own.EditorService, new AgentSessionManager()).Begin(
+                TwoMainWindows.EditorOf(own).Scene,
+                "movie.mp4"
+            )
+        )
         {
             export.Complete();
         }
@@ -126,7 +130,10 @@ public sealed class NotificationsOfSeveralWindowsTests
         Assert.That(failed, Is.EquivalentTo(new[] { "project", "application" }));
     }
 
-    private static Task WaitForAsync(ShownMainWindows windows, MainViewModel window, string title)
-        => HeadlessTestHelpers.WaitUntilAsync(
-            () => windows.NotificationsIn(window).Contains(title), s_timeout, $"'{title}' does not show in its window.");
+    private static Task WaitForAsync(ShownMainWindows windows, MainViewModel window, string title) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => windows.NotificationsIn(window).Contains(title),
+            s_timeout,
+            $"'{title}' does not show in its window."
+        );
 }

@@ -12,24 +12,31 @@ public class KeySpline
     private SplineState _state;
 
     // constants
-    private const float Accuracy = 0.001f;   // 1/3 the desired accuracy in X
-    private const float Fuzz = 0.000001f;    // computational zero
+    private const float Accuracy = 0.001f; // 1/3 the desired accuracy in X
+    private const float Fuzz = 0.000001f; // computational zero
 
-    public KeySpline() : this(0, 0, 1, 1)
-    {
-    }
+    public KeySpline()
+        : this(0, 0, 1, 1) { }
 
     public KeySpline(float x1, float y1, float x2, float y2)
     {
         _state = new SplineState(x1, y1, x2, y2);
     }
 
-    public static bool TryParse(string s, [NotNullWhen(true)] out KeySpline? keySpline, IFormatProvider? provider = null)
+    public static bool TryParse(
+        string s,
+        [NotNullWhen(true)] out KeySpline? keySpline,
+        IFormatProvider? provider = null
+    )
     {
         return TryParse(s.AsSpan(), out keySpline, provider);
     }
 
-    public static bool TryParse(ReadOnlySpan<char> s, [NotNullWhen(true)] out KeySpline? keySpline, IFormatProvider? provider = null)
+    public static bool TryParse(
+        ReadOnlySpan<char> s,
+        [NotNullWhen(true)] out KeySpline? keySpline,
+        IFormatProvider? provider = null
+    )
     {
         try
         {
@@ -52,9 +59,18 @@ public class KeySpline
     {
         provider ??= CultureInfo.InvariantCulture;
 
-        using var tokenizer = new RefStringTokenizer(value, provider, exceptionMessage: $"Invalid KeySpline string: \"{value}\".");
+        using var tokenizer = new RefStringTokenizer(
+            value,
+            provider,
+            exceptionMessage: $"Invalid KeySpline string: \"{value}\"."
+        );
 
-        return new KeySpline(tokenizer.ReadSingle(), tokenizer.ReadSingle(), tokenizer.ReadSingle(), tokenizer.ReadSingle());
+        return new KeySpline(
+            tokenizer.ReadSingle(),
+            tokenizer.ReadSingle(),
+            tokenizer.ReadSingle(),
+            tokenizer.ReadSingle()
+        );
     }
 
     public float ControlPointX1
@@ -68,8 +84,10 @@ public class KeySpline
             }
 
             SplineState state = _state;
-            Volatile.Write(ref _state,
-                new SplineState(value, state.ControlPointY1, state.ControlPointX2, state.ControlPointY2));
+            Volatile.Write(
+                ref _state,
+                new SplineState(value, state.ControlPointY1, state.ControlPointX2, state.ControlPointY2)
+            );
         }
     }
 
@@ -79,8 +97,10 @@ public class KeySpline
         set
         {
             SplineState state = _state;
-            Volatile.Write(ref _state,
-                new SplineState(state.ControlPointX1, value, state.ControlPointX2, state.ControlPointY2));
+            Volatile.Write(
+                ref _state,
+                new SplineState(state.ControlPointX1, value, state.ControlPointX2, state.ControlPointY2)
+            );
         }
     }
 
@@ -95,8 +115,10 @@ public class KeySpline
             }
 
             SplineState state = _state;
-            Volatile.Write(ref _state,
-                new SplineState(state.ControlPointX1, state.ControlPointY1, value, state.ControlPointY2));
+            Volatile.Write(
+                ref _state,
+                new SplineState(state.ControlPointX1, state.ControlPointY1, value, state.ControlPointY2)
+            );
         }
     }
 
@@ -106,8 +128,10 @@ public class KeySpline
         set
         {
             SplineState state = _state;
-            Volatile.Write(ref _state,
-                new SplineState(state.ControlPointX1, state.ControlPointY1, state.ControlPointX2, value));
+            Volatile.Write(
+                ref _state,
+                new SplineState(state.ControlPointX1, state.ControlPointY1, state.ControlPointX2, value)
+            );
         }
     }
 
@@ -181,11 +205,11 @@ public class KeySpline
                 // Clamp down the search interval, relying on the monotonicity of X(t)
                 if (x > time)
                 {
-                    top = parameter;      // because parameter > solution
+                    top = parameter; // because parameter > solution
                 }
                 else
                 {
-                    bottom = parameter;  // because parameter < solution
+                    bottom = parameter; // because parameter < solution
                 }
 
                 // The desired accuracy is in ultimately in y, not in x, so the
@@ -216,7 +240,7 @@ public class KeySpline
                         parameter = next;
                     }
                 }
-                else    // Zero derivative, halve the search interval
+                else // Zero derivative, halve the search interval
                 {
                     parameter = (bottom + top) / 2;
                 }

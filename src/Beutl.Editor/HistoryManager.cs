@@ -21,6 +21,7 @@ public sealed partial class HistoryManager : IDisposable
     private readonly FaultIsolatedSubject<System.Reactive.Unit> _beforeReplay;
     private readonly List<IDisposable> _subscriptions = new();
     private readonly List<EntrySubscriber> _entrySubscribers = [];
+
     // A branched undo can take an actor's last edit off the undo stack; the commit-order boundary
     // it left behind still separates that actor's later work from edits that predate it.
     private readonly List<(HistoryOrigin Actor, long LastCommitSequence)> _lastActorCommitSequences = [];
@@ -46,11 +47,14 @@ public sealed partial class HistoryManager : IDisposable
     public HistoryManager(OperationSequenceGenerator sequenceGenerator)
     {
         _stateChanged = new FaultIsolatedSubject<HistoryState>(ex =>
-            _logger.LogError(ex, "A history state observer failed; continuing publication."));
+            _logger.LogError(ex, "A history state observer failed; continuing publication.")
+        );
         _beforeMutation = new FaultIsolatedSubject<System.Reactive.Unit>(ex =>
-            _logger.LogError(ex, "A BeforeMutation observer failed; continuing publication."));
+            _logger.LogError(ex, "A BeforeMutation observer failed; continuing publication.")
+        );
         _beforeReplay = new FaultIsolatedSubject<System.Reactive.Unit>(ex =>
-            _logger.LogError(ex, "A BeforeReplay observer failed; continuing the replay."));
+            _logger.LogError(ex, "A BeforeReplay observer failed; continuing the replay.")
+        );
         _sequenceGenerator = sequenceGenerator ?? throw new ArgumentNullException(nameof(sequenceGenerator));
         _currentTransaction = CreateTransaction();
         _entries.Add(HistoryEntry.CreateInitial());
@@ -95,7 +99,8 @@ public sealed partial class HistoryManager : IDisposable
         lock (_lock)
         {
             return _undoStack.TryPeek(out HistoryTransaction? transaction) && transaction.Id == transactionId
-                ? transaction.Operations : [];
+                ? transaction.Operations
+                : [];
         }
     }
 
@@ -104,8 +109,12 @@ public sealed partial class HistoryManager : IDisposable
         ThrowIfDisposed();
         lock (_lock)
         {
-            return [.. _undoStack.Concat(_redoStack).SelectMany(transaction => transaction.Operations),
-                .. _currentTransaction.Operations, .. _activeSession?.Transaction.Operations ?? []];
+            return
+            [
+                .. _undoStack.Concat(_redoStack).SelectMany(transaction => transaction.Operations),
+                .. _currentTransaction.Operations,
+                .. _activeSession?.Transaction.Operations ?? [],
+            ];
         }
     }
 
@@ -171,8 +180,12 @@ public sealed partial class HistoryManager : IDisposable
             int undoneSelfEditsCount = 0;
             if (actor is null)
             {
-                outside.AddRange(undo.Select(static transaction => new HistoryTransactionSnapshot(transaction, IsPending: false)));
-                outside.AddRange(pending.Select(static transaction => new HistoryTransactionSnapshot(transaction, IsPending: true)));
+                outside.AddRange(
+                    undo.Select(static transaction => new HistoryTransactionSnapshot(transaction, IsPending: false))
+                );
+                outside.AddRange(
+                    pending.Select(static transaction => new HistoryTransactionSnapshot(transaction, IsPending: true))
+                );
             }
             else
             {
@@ -188,13 +201,15 @@ public sealed partial class HistoryManager : IDisposable
                 // The latest committed boundary still separates this actor's later work from edits
                 // that predate it, even when a branched undo took its newest edit off the stack.
                 lastCommittedSelfSequence = GetLastCommittedSequence_NoLock(actor)
-                                            ?? (lastSelfUndoIndex >= 0 ? undo[lastSelfUndoIndex].CommitSequence : null);
+                    ?? (lastSelfUndoIndex >= 0 ? undo[lastSelfUndoIndex].CommitSequence : null);
                 undoneSelfEditsCount = redo.Count(transaction => transaction.Origin.IsSameActor(actor));
 
                 foreach (HistoryTransaction transaction in undo)
                 {
-                    if ((lastCommittedSelfSequence is not { } cutoff || transaction.CommitSequence > cutoff)
-                        && !transaction.Origin.IsSameActor(actor))
+                    if (
+                        (lastCommittedSelfSequence is not { } cutoff || transaction.CommitSequence > cutoff)
+                        && !transaction.Origin.IsSameActor(actor)
+                    )
                     {
                         outside.Add(new HistoryTransactionSnapshot(transaction, IsPending: false));
                     }
@@ -208,7 +223,13 @@ public sealed partial class HistoryManager : IDisposable
             }
 
             return new HistoryOutsideEditsSnapshot(
-                undo, redo, [.. outside], lastSelfUndoIndex, lastCommittedSelfSequence, undoneSelfEditsCount);
+                undo,
+                redo,
+                [.. outside],
+                lastSelfUndoIndex,
+                lastCommittedSelfSequence,
+                undoneSelfEditsCount
+            );
         }
     }
 
@@ -245,16 +266,21 @@ public sealed partial class HistoryManager : IDisposable
         lock (_lock)
         {
             ChangeOperation[] added =
-                [.. _currentTransaction.Operations.Where(o => o.SequenceNumber > _lastDescribedPendingSequence)];
+            [
+                .. _currentTransaction.Operations.Where(o => o.SequenceNumber > _lastDescribedPendingSequence),
+            ];
             if (added.Length == 0)
                 return null;
 
             _lastDescribedPendingSequence = added.Max(o => o.SequenceNumber);
-            return string.Join(", ", added.Select(static o =>
-            {
-                string type = o.GetType().Name.Split('`')[0];
-                return o is IPropertyPathProvider provider ? $"{type} {provider.PropertyPath}" : type;
-            }));
+            return string.Join(
+                ", ",
+                added.Select(static o =>
+                {
+                    string type = o.GetType().Name.Split('`')[0];
+                    return o is IPropertyPathProvider provider ? $"{type} {provider.PropertyPath}" : type;
+                })
+            );
         }
     }
 
@@ -289,8 +315,8 @@ public sealed partial class HistoryManager : IDisposable
             }
 
             return index != _undoStack.Count
-                   || _currentTransaction.HasOperations
-                   || _activeSession?.Transaction.HasOperations == true;
+                || _currentTransaction.HasOperations
+                || _activeSession?.Transaction.HasOperations == true;
         }
     }
 
@@ -299,7 +325,8 @@ public sealed partial class HistoryManager : IDisposable
     /// missed between the two.
     /// </summary>
     public (IDisposable Subscription, HistoryEntry[] InitialSnapshot, int InitialCurrentIndex) SubscribeEntries(
-        NotifyCollectionChangedEventHandler handler)
+        NotifyCollectionChangedEventHandler handler
+    )
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(handler);
@@ -397,7 +424,8 @@ public sealed partial class HistoryManager : IDisposable
         Action action,
         string? name = null,
         [CallerArgumentExpression(nameof(name))] string? expression = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(action);
@@ -443,7 +471,8 @@ public sealed partial class HistoryManager : IDisposable
                         {
                             throw new AggregateException(
                                 "An isolated history transaction and its rollback both failed.",
-                                [actionFailure, .. GetRollbackFailures(rollbackFailure)]);
+                                [actionFailure, .. GetRollbackFailures(rollbackFailure)]
+                            );
                         }
                         throw;
                     }
@@ -464,24 +493,26 @@ public sealed partial class HistoryManager : IDisposable
     }
 
     // Only the thread running the outer action holds _lock. Publication and rollback do not count.
-    private bool IsInsideIsolatedAction()
-        => Monitor.IsEntered(_lock)
-           && _activeIsolatedTransaction is not null
-           && ReferenceEquals(_activeIsolatedTransaction, _currentTransaction)
-           && _entryPublicationDepth == 0
-           && !IsInSessionScope_NoLock();
+    private bool IsInsideIsolatedAction() =>
+        Monitor.IsEntered(_lock)
+        && _activeIsolatedTransaction is not null
+        && ReferenceEquals(_activeIsolatedTransaction, _currentTransaction)
+        && _entryPublicationDepth == 0
+        && !IsInSessionScope_NoLock();
 
     private void ThrowIfHistoryControlIsBlocked_NoLock()
     {
         if (_isolatedTransactionActive)
         {
             throw new InvalidOperationException(
-                "History cannot commit or roll back from inside an isolated transaction.");
+                "History cannot commit or roll back from inside an isolated transaction."
+            );
         }
         if (_entryPublicationDepth > 0)
         {
             throw new InvalidOperationException(
-                "History control cannot run while history entry changes are being published.");
+                "History control cannot run while history entry changes are being published."
+            );
         }
         if (IsInSessionScope_NoLock())
         {
@@ -489,8 +520,7 @@ public sealed partial class HistoryManager : IDisposable
         }
     }
 
-    private HistoryTransaction CreateTransaction()
-        => new(Interlocked.Increment(ref _transactionIdCounter));
+    private HistoryTransaction CreateTransaction() => new(Interlocked.Increment(ref _transactionIdCounter));
 
     private bool CommitCurrentTransaction_NoLock(string? name, string? expression, bool isIsolatedEdit = false)
     {
@@ -506,7 +536,12 @@ public sealed partial class HistoryManager : IDisposable
         return true;
     }
 
-    private void PushTransaction_NoLock(HistoryTransaction transaction, string? name, string? expression, bool isIsolatedEdit = false)
+    private void PushTransaction_NoLock(
+        HistoryTransaction transaction,
+        string? name,
+        string? expression,
+        bool isIsolatedEdit = false
+    )
     {
         transaction.Name = expression;
         transaction.DisplayName = name;
@@ -517,7 +552,8 @@ public sealed partial class HistoryManager : IDisposable
             "Committing transaction: {TransactionName} (ID: {TransactionId}, Operations: {OperationCount})",
             expression,
             transaction.Id,
-            transaction.OperationCount);
+            transaction.OperationCount
+        );
         int currentEntryIndex = _undoStack.Count;
         _undoStack.Push(transaction);
         _redoStack.Clear();
@@ -552,7 +588,8 @@ public sealed partial class HistoryManager : IDisposable
             _logger.LogDebug(
                 "Rolling back current transaction (ID: {TransactionId}, Operations: {OperationCount})",
                 _currentTransaction.Id,
-                _currentTransaction.OperationCount);
+                _currentTransaction.OperationCount
+            );
             ReplayTransaction_NoLock(_currentTransaction, redo: false);
         }
 
@@ -573,7 +610,8 @@ public sealed partial class HistoryManager : IDisposable
             _logger.LogDebug(
                 "Rolling back isolated transaction (ID: {TransactionId}, Operations: {OperationCount})",
                 transaction.Id,
-                transaction.OperationCount);
+                transaction.OperationCount
+            );
             List<Exception>? failures = null;
             bool incompleteRollback = false;
             using (HistoryReplay.EnterReplay())
@@ -590,7 +628,8 @@ public sealed partial class HistoryManager : IDisposable
                         // Even an unchanged Revert leaves its original edit applied.
                         // This detached transaction cannot be retried, so only a
                         // completed Revert preserves the previous replay baseline.
-                        incompleteRollback |= transaction.Operations[i].FailureState != ChangeOperationFailureState.Completed;
+                        incompleteRollback |=
+                            transaction.Operations[i].FailureState != ChangeOperationFailureState.Completed;
                         (failures ??= []).Add(ex);
                     }
                 }
@@ -600,7 +639,9 @@ public sealed partial class HistoryManager : IDisposable
             {
                 RestrictReplayToCurrentIndex_NoLock();
                 stateChanged = true;
-                _logger.LogError("Isolated history rollback did not complete; preserving history and blocking replay across the failure boundary.");
+                _logger.LogError(
+                    "Isolated history rollback did not complete; preserving history and blocking replay across the failure boundary."
+                );
             }
 
             if (failures is [var failure])
@@ -612,9 +653,7 @@ public sealed partial class HistoryManager : IDisposable
 
     private static IEnumerable<Exception> GetRollbackFailures(Exception failure)
     {
-        return failure is AggregateException aggregate
-            ? aggregate.Flatten().InnerExceptions
-            : [failure];
+        return failure is AggregateException aggregate ? aggregate.Flatten().InnerExceptions : [failure];
     }
 
     internal long GetNextSequenceNumber() => _sequenceGenerator.GetNext();
@@ -642,7 +681,8 @@ public sealed partial class HistoryManager : IDisposable
                 if (_activeSession!.Transaction.Origin != currentOrigin)
                 {
                     throw new InvalidOperationException(
-                        "Cannot record operations from a different history origin inside an active edit session.");
+                        "Cannot record operations from a different history origin inside an active edit session."
+                    );
                 }
 
                 _activeSession.Transaction.AddOperation(operation);
@@ -656,8 +696,11 @@ public sealed partial class HistoryManager : IDisposable
                     if (!ReferenceEquals(_currentTransaction, _activeIsolatedTransaction))
                         _currentTransaction.Origin = currentOrigin;
                 }
-                else if (!_isolatedTransactionActive && _entryPublicationDepth == 0
-                         && _currentTransaction.Origin != currentOrigin)
+                else if (
+                    !_isolatedTransactionActive
+                    && _entryPublicationDepth == 0
+                    && _currentTransaction.Origin != currentOrigin
+                )
                 {
                     // Detach the earlier actor's pending transaction and stage the already-applied
                     // incoming operation first, so a synchronous entry observer cannot record a
@@ -714,8 +757,12 @@ public sealed partial class HistoryManager : IDisposable
                     return false;
 
                 HistoryTransaction transaction = source.Peek();
-                _logger.LogDebug("{Action} transaction: {TransactionName} (ID: {TransactionId})",
-                    redo ? "Redoing" : "Undoing", transaction.Name, transaction.Id);
+                _logger.LogDebug(
+                    "{Action} transaction: {TransactionName} (ID: {TransactionId})",
+                    redo ? "Redoing" : "Undoing",
+                    transaction.Name,
+                    transaction.Id
+                );
                 attemptedMutation = true;
                 ReplayTopTransaction_NoLock(transaction, redo);
                 return true;
@@ -782,14 +829,17 @@ public sealed partial class HistoryManager : IDisposable
         }
     }
 
-    internal bool UndoTransactions(IReadOnlyList<long> transactionIds)
-        => JumpTo(0, transactionIds);
+    internal bool UndoTransactions(IReadOnlyList<long> transactionIds) => JumpTo(0, transactionIds);
 
     private bool MatchesUndoSuffix_NoLock(IReadOnlyList<long> transactionIds)
     {
         int target = _undoStack.Count - transactionIds.Count;
-        if (transactionIds.Count == 0 || _activeSession is not null || _currentTransaction.HasOperations
-            || !IsReplayIndexReachable_NoLock(target))
+        if (
+            transactionIds.Count == 0
+            || _activeSession is not null
+            || _currentTransaction.HasOperations
+            || !IsReplayIndexReachable_NoLock(target)
+        )
             return false;
 
         for (int i = 0; i < transactionIds.Count; i++)
@@ -829,8 +879,11 @@ public sealed partial class HistoryManager : IDisposable
 
                 if (!IsReplayIndexReachable_NoLock(index))
                 {
-                    _logger.LogDebug("JumpTo requested with unreachable index: {Index} (Entries: {EntryCount})",
-                        index, _entries.Count);
+                    _logger.LogDebug(
+                        "JumpTo requested with unreachable index: {Index} (Entries: {EntryCount})",
+                        index,
+                        _entries.Count
+                    );
                     return false;
                 }
 
@@ -847,7 +900,11 @@ public sealed partial class HistoryManager : IDisposable
                     while (_undoStack.Count > index)
                     {
                         HistoryTransaction transaction = _undoStack.Peek();
-                        _logger.LogDebug("JumpTo undoing transaction: {TransactionName} (ID: {TransactionId})", transaction.Name, transaction.Id);
+                        _logger.LogDebug(
+                            "JumpTo undoing transaction: {TransactionName} (ID: {TransactionId})",
+                            transaction.Name,
+                            transaction.Id
+                        );
                         stateMutated = true;
                         ReplayTopTransaction_NoLock(transaction, redo: false);
                         moved = true;
@@ -856,7 +913,11 @@ public sealed partial class HistoryManager : IDisposable
                     while (_undoStack.Count < index && _redoStack.Count > 0)
                     {
                         HistoryTransaction transaction = _redoStack.Peek();
-                        _logger.LogDebug("JumpTo redoing transaction: {TransactionName} (ID: {TransactionId})", transaction.Name, transaction.Id);
+                        _logger.LogDebug(
+                            "JumpTo redoing transaction: {TransactionName} (ID: {TransactionId})",
+                            transaction.Name,
+                            transaction.Id
+                        );
                         stateMutated = true;
                         ReplayTopTransaction_NoLock(transaction, redo: true);
                         moved = true;
@@ -864,8 +925,13 @@ public sealed partial class HistoryManager : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "JumpTo failed at undo={UndoCount}, redo={RedoCount}, target={Target}",
-                        _undoStack.Count, _redoStack.Count, index);
+                    _logger.LogError(
+                        ex,
+                        "JumpTo failed at undo={UndoCount}, redo={RedoCount}, target={Target}",
+                        _undoStack.Count,
+                        _redoStack.Count,
+                        index
+                    );
                     failure = ex;
                 }
             }
@@ -901,9 +967,8 @@ public sealed partial class HistoryManager : IDisposable
         }
     }
 
-    private bool IsReplayIndexReachable_NoLock(int index)
-        => index >= 0 && index < _entries.Count
-           && index >= _minimumReplayIndex && index <= _maximumReplayIndex;
+    private bool IsReplayIndexReachable_NoLock(int index) =>
+        index >= 0 && index < _entries.Count && index >= _minimumReplayIndex && index <= _maximumReplayIndex;
 
     // Both retryable and uncertain failures retain the transaction on its
     // originating stack; only retryable failures may be replayed again.
@@ -936,7 +1001,10 @@ public sealed partial class HistoryManager : IDisposable
             // Preserve all committed history, but neither direction can safely
             // replay from this uncertain model state. New edits start above this
             // boundary and remain undoable without revisiting the failed operation.
-            _logger.LogError(ex, "History replay partially failed; preserving history and blocking replay across the failure boundary.");
+            _logger.LogError(
+                ex,
+                "History replay partially failed; preserving history and blocking replay across the failure boundary."
+            );
             RestrictReplayToCurrentIndex_NoLock();
             if (ReferenceEquals(transaction, _currentTransaction))
                 _currentTransaction = CreateTransaction();
@@ -1025,6 +1093,7 @@ public sealed partial class HistoryManager : IDisposable
     {
         private int _active = 1;
         public bool IsActive => Volatile.Read(ref _active) != 0;
+
         public void Complete() => Volatile.Write(ref _active, 0);
     }
 

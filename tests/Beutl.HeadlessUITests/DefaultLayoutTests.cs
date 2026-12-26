@@ -86,7 +86,12 @@ public class DefaultLayoutTests
     [TestCase(1728, 1084, 17.0 / 12, 300, true)]
     [TestCase(1920, 1040, 1, 256, false)]
     public async Task Agent_layout_shares_the_window_between_the_agent_and_the_preview(
-        double width, double height, double scaling, double projectListWidth, bool inTheMiddle)
+        double width,
+        double height,
+        double scaling,
+        double projectListWidth,
+        bool inTheMiddle
+    )
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1, withViews: true);
         ViewConfig viewConfig = TestShell.Configuration.ViewConfig;
@@ -144,7 +149,8 @@ public class DefaultLayoutTests
     private static Rect PaneBounds(Window window, EditViewModel editor, DockAnchor anchor)
     {
         IToolDock dock = editor.DockHost.Factory.GetAnchoredDock(anchor)!;
-        ContentPresenter pane = window.GetVisualDescendants()
+        ContentPresenter pane = window
+            .GetVisualDescendants()
             .OfType<ContentPresenter>()
             .Single(presenter => ReferenceEquals(presenter.Content, dock) && presenter.GetVisualParent() is PaneStack);
         return new Rect(pane.TranslatePoint(default, window)!.Value, pane.Bounds.Size);
@@ -153,7 +159,8 @@ public class DefaultLayoutTests
     private static string[] GetToolDockIds(EditViewModel editor, Type extensionType)
     {
         IRootDock root = editor.DockHost.Layout.Value;
-        return BeutlDockFactory.Traverse(root)
+        return BeutlDockFactory
+            .Traverse(root)
             .OfType<BeutlToolDockable>()
             .Where(tool => tool.ToolContext.Extension.GetType() == extensionType)
             .Select(tool => FindToolDockId(root, tool))

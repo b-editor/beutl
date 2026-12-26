@@ -8,9 +8,9 @@ namespace Beutl;
 /// </summary>
 public static class EnumExtensions
 {
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static unsafe bool HasAnyFlag<T>(this T value, T flags) where T : unmanaged, Enum
+    public static unsafe bool HasAnyFlag<T>(this T value, T flags)
+        where T : unmanaged, Enum
     {
         if (sizeof(T) == 1)
         {

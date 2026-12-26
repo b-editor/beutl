@@ -13,7 +13,7 @@ internal static class ElementFileNaming
         }
 
         string directory = Path.GetDirectoryName(sceneUri.LocalPath)
-                           ?? throw new ArgumentException("The scene URI must have a directory.", nameof(sceneUri));
+            ?? throw new ArgumentException("The scene URI must have a directory.", nameof(sceneUri));
         string stem = elementId.ToString("N");
         string path = Path.Combine(directory, $"{stem}.{EditorConstants.ElementFileExtension}");
 

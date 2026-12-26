@@ -24,14 +24,21 @@ public class ElementViewMoveSnappingTests
     public async Task Zooming_out_stops_before_the_time_under_the_pointer_overflows()
     {
         await TestReset.ResetShellAsync();
-        using var host = await TimelineTestHost.CreateAsync("zoom-lower-bound", MediaTime.FromSeconds(10),
-        [
-            new(MediaTime.Zero, MediaTime.FromSeconds(2), 0, new ElementSource.EngineObject(() => new RectShape())),
-        ]);
-        RawInputModifiers command = KeyGestureHelper.GetCommandModifier() == KeyModifiers.Meta
-            ? RawInputModifiers.Meta : RawInputModifiers.Control;
-        Point point = host.Content.TranslatePoint(
-            new Point(host.Content.Bounds.Width / 2, host.Content.Bounds.Height / 2), host.Window)!.Value;
+        using var host = await TimelineTestHost.CreateAsync(
+            "zoom-lower-bound",
+            MediaTime.FromSeconds(10),
+            [new(MediaTime.Zero, MediaTime.FromSeconds(2), 0, new ElementSource.EngineObject(() => new RectShape()))]
+        );
+        RawInputModifiers command =
+            KeyGestureHelper.GetCommandModifier() == KeyModifiers.Meta
+                ? RawInputModifiers.Meta
+                : RawInputModifiers.Control;
+        Point point = host
+            .Content.TranslatePoint(
+                new Point(host.Content.Bounds.Width / 2, host.Content.Bounds.Height / 2),
+                host.Window
+            )!
+            .Value;
         TimelineTestHost.WaitForHitTest(host.Window, host.Content, point);
 
         for (int i = 0; i < 300; i++)
@@ -50,11 +57,24 @@ public class ElementViewMoveSnappingTests
     public async Task Move_RealizesAnOffscreenGroupMemberDuringPreview()
     {
         await TestReset.ResetShellAsync();
-        using var host = await TimelineTestHost.CreateAsync("move-offscreen-group", MediaTime.FromSeconds(120),
-        [
-            new(MediaTime.FromSeconds(40), MediaTime.FromSeconds(2), 0, new ElementSource.EngineObject(() => new RectShape())),
-            new(MediaTime.FromSeconds(25), MediaTime.FromSeconds(2), 1, new ElementSource.EngineObject(() => new RectShape()))
-        ]);
+        using var host = await TimelineTestHost.CreateAsync(
+            "move-offscreen-group",
+            MediaTime.FromSeconds(120),
+            [
+                new(
+                    MediaTime.FromSeconds(40),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+                new(
+                    MediaTime.FromSeconds(25),
+                    MediaTime.FromSeconds(2),
+                    1,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ]
+        );
         ElementViewModel pressed = host.Model.AllElements().Single(e => e.Model.ZIndex.Value == 0);
         ElementViewModel companion = host.Model.AllElements().Single(e => e.Model.ZIndex.Value == 1);
         host.Scene.Groups.Add([pressed.Model.Id.Value, companion.Model.Id.Value]);
@@ -72,9 +92,21 @@ public class ElementViewMoveSnappingTests
             host.Window.MouseDown(press, MouseButton.Left);
             host.Window.MouseMove(release, RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Render();
-            Assert.That(FindView(companion), Is.Not.Null, "the grouped clip enters the viewport during the drag preview");
-            Assert.That(FindView(pressed), Is.Not.Null, "the pressed view must retain pointer capture outside the viewport");
-            Assert.That(companion.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(25)), "preview does not edit the scene");
+            Assert.That(
+                FindView(companion),
+                Is.Not.Null,
+                "the grouped clip enters the viewport during the drag preview"
+            );
+            Assert.That(
+                FindView(pressed),
+                Is.Not.Null,
+                "the pressed view must retain pointer capture outside the viewport"
+            );
+            Assert.That(
+                companion.Model.Start.Value,
+                Is.EqualTo(MediaTime.FromSeconds(25)),
+                "preview does not edit the scene"
+            );
             Assert.That(companion.BorderMargin.Value.Left, Is.EqualTo(MediaTime.FromSeconds(40).TimeToPixel(1)));
             host.Window.MouseUp(release, MouseButton.Left);
             await Task.Delay(300);
@@ -87,8 +119,8 @@ public class ElementViewMoveSnappingTests
             host.Window.MouseUp(release, MouseButton.Left);
         }
 
-        ElementView? FindView(ElementViewModel model)
-            => host.View.GetVisualDescendants().OfType<ElementView>().SingleOrDefault(v => v.DataContext == model);
+        ElementView? FindView(ElementViewModel model) =>
+            host.View.GetVisualDescendants().OfType<ElementView>().SingleOrDefault(v => v.DataContext == model);
     }
 
     // The rest of a group leaves where it was along with the clip, so that is no place to stop.
@@ -101,20 +133,33 @@ public class ElementViewMoveSnappingTests
         TimelineTabView? view = null;
         try
         {
-            ElementDescription Clip(double start, double length, int layer) => new(
-                MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layer,
-                new ElementSource.EngineObject(() => new RectShape()));
+            ElementDescription Clip(double start, double length, int layer) =>
+                new(
+                    MediaTime.FromSeconds(start),
+                    MediaTime.FromSeconds(length),
+                    layer,
+                    new ElementSource.EngineObject(() => new RectShape())
+                );
             (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
-                "move-snapping-own-group", [Clip(2, 2, 0), Clip(6, 1, 1), Clip(8, 1, 2)]);
+                "move-snapping-own-group",
+                [Clip(2, 2, 0), Clip(6, 1, 1), Clip(8, 1, 2)]
+            );
             ElementViewModel clip = timeline.GetViewModelFor(editor.Scene.Children.Single(e => e.ZIndex.Value == 0))!;
             Element companion = editor.Scene.Children.Single(e => e.ZIndex.Value == 1);
             editor.Scene.Groups.Add([clip.Model.Id.Value, companion.Id.Value]);
             view = new TimelineTabView { DataContext = timeline };
-            window = new Window { Content = view, Width = 1600, Height = 420 };
+            window = new Window
+            {
+                Content = view,
+                Width = 1600,
+                Height = 420,
+            };
             window.Show();
             HeadlessTestHelpers.Render(5);
-            Border border = view.GetVisualDescendants().OfType<ElementView>()
-                .Single(v => ReferenceEquals(v.DataContext, clip)).FindControl<Border>("border")!;
+            Border border = view.GetVisualDescendants()
+                .OfType<ElementView>()
+                .Single(v => ReferenceEquals(v.DataContext, clip))
+                .FindControl<Border>("border")!;
             Point press = border.TranslatePoint(new Point(40, border.Bounds.Height / 2), window)!.Value;
             TimelineTestHost.WaitForHitTest(window, border, press);
             window.MouseMove(press);
@@ -123,19 +168,28 @@ public class ElementViewMoveSnappingTests
             Move(6.02);
             Assert.Multiple(() =>
             {
-                Assert.That(clip.BorderMargin.Value.Left, Is.EqualTo(MediaTime.FromSeconds(181.0 / 30).TimeToPixel(1)).Within(0.001));
+                Assert.That(
+                    clip.BorderMargin.Value.Left,
+                    Is.EqualTo(MediaTime.FromSeconds(181.0 / 30).TimeToPixel(1)).Within(0.001)
+                );
                 Assert.That(timeline.SnapBarPosition.Value, Is.Null, "the start of the clip moving along with it");
             });
 
             Move(8.02);
             Assert.Multiple(() =>
             {
-                Assert.That(clip.BorderMargin.Value.Left, Is.EqualTo(MediaTime.FromSeconds(8).TimeToPixel(1)).Within(0.001));
+                Assert.That(
+                    clip.BorderMargin.Value.Left,
+                    Is.EqualTo(MediaTime.FromSeconds(8).TimeToPixel(1)).Within(0.001)
+                );
                 Assert.That(timeline.SnapBarPosition.Value, Is.Not.Null, "the start of a clip that stays");
             });
 
-            void Move(double start) => window.MouseMove(
-                press + new Vector(MediaTime.FromSeconds(start - 2).TimeToPixel(1), 0), RawInputModifiers.LeftMouseButton);
+            void Move(double start) =>
+                window.MouseMove(
+                    press + new Vector(MediaTime.FromSeconds(start - 2).TimeToPixel(1), 0),
+                    RawInputModifiers.LeftMouseButton
+                );
         }
         finally
         {
@@ -154,31 +208,49 @@ public class ElementViewMoveSnappingTests
         TimelineTabView? view = null;
         try
         {
-            ElementDescription Clip(double start, double length, int layer) => new(
-                MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layer,
-                new ElementSource.EngineObject(() => new RectShape()));
+            ElementDescription Clip(double start, double length, int layer) =>
+                new(
+                    MediaTime.FromSeconds(start),
+                    MediaTime.FromSeconds(length),
+                    layer,
+                    new ElementSource.EngineObject(() => new RectShape())
+                );
             (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
-                "duplicate-snapping-own-group", [Clip(2, 2, 0), Clip(6, 1, 1)]);
+                "duplicate-snapping-own-group",
+                [Clip(2, 2, 0), Clip(6, 1, 1)]
+            );
             ElementViewModel clip = timeline.GetViewModelFor(editor.Scene.Children.Single(e => e.ZIndex.Value == 0))!;
             Element companion = editor.Scene.Children.Single(e => e.ZIndex.Value == 1);
             editor.Scene.Groups.Add([clip.Model.Id.Value, companion.Id.Value]);
             view = new TimelineTabView { DataContext = timeline };
-            window = new Window { Content = view, Width = 1600, Height = 420 };
+            window = new Window
+            {
+                Content = view,
+                Width = 1600,
+                Height = 420,
+            };
             window.Show();
             HeadlessTestHelpers.Render(5);
-            Border border = view.GetVisualDescendants().OfType<ElementView>()
-                .Single(v => ReferenceEquals(v.DataContext, clip)).FindControl<Border>("border")!;
+            Border border = view.GetVisualDescendants()
+                .OfType<ElementView>()
+                .Single(v => ReferenceEquals(v.DataContext, clip))
+                .FindControl<Border>("border")!;
             Point press = border.TranslatePoint(new Point(40, border.Bounds.Height / 2), window)!.Value;
             TimelineTestHost.WaitForHitTest(window, border, press);
             window.MouseMove(press, RawInputModifiers.Alt);
             window.MouseDown(press, MouseButton.Left, RawInputModifiers.Alt);
 
             window.MouseMove(
-                press + new Vector(MediaTime.FromSeconds(4.02).TimeToPixel(1), 0), RawInputModifiers.LeftMouseButton);
+                press + new Vector(MediaTime.FromSeconds(4.02).TimeToPixel(1), 0),
+                RawInputModifiers.LeftMouseButton
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(clip.BorderMargin.Value.Left, Is.EqualTo(MediaTime.FromSeconds(6).TimeToPixel(1)).Within(0.001));
+                Assert.That(
+                    clip.BorderMargin.Value.Left,
+                    Is.EqualTo(MediaTime.FromSeconds(6).TimeToPixel(1)).Within(0.001)
+                );
                 Assert.That(timeline.SnapBarPosition.Value, Is.Not.Null, "the start of a clip that stays");
             });
         }
@@ -206,14 +278,27 @@ public class ElementViewMoveSnappingTests
             var descriptions = new List<ElementDescription>
             {
                 new(MediaTime.Zero, MediaTime.FromSeconds(3), 0, new ElementSource.EngineObject(() => new RectShape())),
-                new(MediaTime.FromSeconds(4), MediaTime.FromSeconds(2), 1, new ElementSource.EngineObject(() => new RectShape()))
+                new(
+                    MediaTime.FromSeconds(4),
+                    MediaTime.FromSeconds(2),
+                    1,
+                    new ElementSource.EngineObject(() => new RectShape())
+                ),
             };
             if (grouped)
-                descriptions.Add(new(MediaTime.FromSeconds(4.5), MediaTime.FromSeconds(2), 2,
-                    new ElementSource.EngineObject(() => new RectShape())));
+                descriptions.Add(
+                    new(
+                        MediaTime.FromSeconds(4.5),
+                        MediaTime.FromSeconds(2),
+                        2,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )
+                );
 
             (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
-                $"move-snapping-{Guid.NewGuid():N}", descriptions);
+                $"move-snapping-{Guid.NewGuid():N}",
+                descriptions
+            );
             timeline.Options.Value = timeline.Options.Value with { Scale = scale };
             ElementViewModel clip = timeline.GetViewModelFor(editor.Scene.Children.Single(e => e.ZIndex.Value == 1))!;
             ElementViewModel? companion = grouped
@@ -230,11 +315,18 @@ public class ElementViewMoveSnappingTests
             int undoCount = editor.HistoryManager.UndoCount;
             using var feedback = new HapticFeedbackRecorder();
             view = new TimelineTabView { DataContext = timeline };
-            window = new Window { Content = view, Width = 1200, Height = 420 };
+            window = new Window
+            {
+                Content = view,
+                Width = 1200,
+                Height = 420,
+            };
             window.Show();
             HeadlessTestHelpers.Render(5);
-            Border border = view.GetVisualDescendants().OfType<ElementView>()
-                .Single(v => ReferenceEquals(v.DataContext, clip)).FindControl<Border>("border")!;
+            Border border = view.GetVisualDescendants()
+                .OfType<ElementView>()
+                .Single(v => ReferenceEquals(v.DataContext, clip))
+                .FindControl<Border>("border")!;
             Point press = border.TranslatePoint(new Point(grabOffset, border.Bounds.Height / 2), window)!.Value;
             TimelineTestHost.WaitForHitTest(window, border, press);
             window.MouseMove(press);
@@ -273,15 +365,26 @@ public class ElementViewMoveSnappingTests
             Point release = Move(3.02);
             AssertPreview(3, 3);
             Assert.That(feedback.Pulses.Count, Is.EqualTo(4));
-            Assert.That(clip.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)), "The model changes only on commit.");
-            HeadlessCapture.SaveIfRequested(window, nameof(ElementViewMoveSnappingTests), $"grab-{grabOffset}-scale-{scale}-group-{grouped}");
+            Assert.That(
+                clip.Model.Start.Value,
+                Is.EqualTo(MediaTime.FromSeconds(4)),
+                "The model changes only on commit."
+            );
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(ElementViewMoveSnappingTests),
+                $"grab-{grabOffset}-scale-{scale}-group-{grouped}"
+            );
             window.MouseUp(release, MouseButton.Left);
             await Task.Delay(300);
             HeadlessTestHelpers.Render(5);
             Assert.Multiple(() =>
             {
                 Assert.That(clip.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
-                Assert.That(clip.BorderMargin.Value.Left, Is.EqualTo(MediaTime.FromSeconds(3).TimeToPixel(scale)).Within(0.0001));
+                Assert.That(
+                    clip.BorderMargin.Value.Left,
+                    Is.EqualTo(MediaTime.FromSeconds(3).TimeToPixel(scale)).Within(0.0001)
+                );
                 Assert.That(timeline.SnapBarPosition.Value, Is.Null);
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
                 Assert.That(feedback.Pulses.Count, Is.EqualTo(4), "Releasing does not repeat the snap feedback.");
@@ -306,14 +409,22 @@ public class ElementViewMoveSnappingTests
             {
                 Assert.Multiple(() =>
                 {
-                    Assert.That(clip.BorderMargin.Value.Left, Is.EqualTo(MediaTime.FromSeconds(start).TimeToPixel(scale)).Within(0.0001));
+                    Assert.That(
+                        clip.BorderMargin.Value.Left,
+                        Is.EqualTo(MediaTime.FromSeconds(start).TimeToPixel(scale)).Within(0.0001)
+                    );
                     if (guide is { } seconds)
-                        Assert.That(timeline.SnapBarPosition.Value, Is.EqualTo(MediaTime.FromSeconds(seconds).TimeToPixel(scale)).Within(0.0001));
+                        Assert.That(
+                            timeline.SnapBarPosition.Value,
+                            Is.EqualTo(MediaTime.FromSeconds(seconds).TimeToPixel(scale)).Within(0.0001)
+                        );
                     else
                         Assert.That(timeline.SnapBarPosition.Value, Is.Null);
                     if (companion is not null)
-                        Assert.That(companion.BorderMargin.Value.Left - clip.BorderMargin.Value.Left,
-                            Is.EqualTo(MediaTime.FromSeconds(0.5).TimeToPixel(scale)).Within(0.0001));
+                        Assert.That(
+                            companion.BorderMargin.Value.Left - clip.BorderMargin.Value.Left,
+                            Is.EqualTo(MediaTime.FromSeconds(0.5).TimeToPixel(scale)).Within(0.0001)
+                        );
                 });
             }
         }

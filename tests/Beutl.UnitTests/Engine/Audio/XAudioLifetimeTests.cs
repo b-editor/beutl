@@ -19,7 +19,10 @@ public class XAudioLifetimeTests
     [Test]
     public Task Buffer_ConcurrentDisposal_DoesNotFreeNativeMemoryTwice()
     {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "dispose-buffer-concurrently");
+        return TestWorkerProgram.RunAsync(
+            TestWorkerProgram.XAudioLifetimeWorkerArgument,
+            "dispose-buffer-concurrently"
+        );
     }
 
     [Test]
@@ -69,8 +72,10 @@ public class XAudioLifetimeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(new ReadOnlySpan<float>((void*)buffer.Buffer.AudioDataPointer, 4).ToArray(),
-                Is.EqualTo(new[] { 0f, 0f, 0.5f, -0.5f }));
+            Assert.That(
+                new ReadOnlySpan<float>((void*)buffer.Buffer.AudioDataPointer, 4).ToArray(),
+                Is.EqualTo(new[] { 0f, 0f, 0.5f, -0.5f })
+            );
             Assert.That(buffer.Format!.SampleRate, Is.EqualTo(48000));
             Assert.That(buffer.Format.Encoding, Is.EqualTo(WaveFormatEncoding.IeeeFloat));
             Assert.That(buffer.Format.Channels, Is.EqualTo(2));
@@ -85,9 +90,11 @@ public class XAudioLifetimeTests
     public unsafe void Buffer_ExplicitLayout_PreservesFloatSamplesAndSpeakerMask(int channels, int mask)
     {
         var layout = new AudioChannelLayout(channels, (AudioSpeakers)mask);
-        using var audio = AudioTestBuffers.CreateBuffer(channels, 3,
-            (channel, sample) => sample == 0 ? BitConverter.Int32BitsToSingle(unchecked((int)0x80000000))
-                : sample == 1 ? BitConverter.Int32BitsToSingle(0x7FC12345) : (channel + 1) * -0.125f);
+        using var audio = AudioTestBuffers.CreateBuffer(channels, 3, (channel, sample) =>
+            sample == 0 ? BitConverter.Int32BitsToSingle(unchecked((int)0x80000000))
+            : sample == 1 ? BitConverter.Int32BitsToSingle(0x7FC12345)
+            : (channel + 1) * -0.125f
+        );
         using var buffer = new XAudioBuffer();
 
         buffer.BufferData(audio, layout);
@@ -110,13 +117,19 @@ public class XAudioLifetimeTests
         for (int sample = 0; sample < audio.SampleCount; sample++)
         {
             for (int channel = 0; channel < channels; channel++)
-                Assert.That(submitted[sample * channels + channel], Is.EqualTo(BitConverter.SingleToInt32Bits(audio.GetChannelData(channel)[sample])));
+                Assert.That(
+                    submitted[sample * channels + channel],
+                    Is.EqualTo(BitConverter.SingleToInt32Bits(audio.GetChannelData(channel)[sample]))
+                );
         }
         if (channels == 2)
         {
             using var legacy = new XAudioBuffer();
             legacy.BufferData(audio);
-            Assert.That(submitted.ToArray(), Is.EqualTo(new ReadOnlySpan<int>((void*)legacy.Buffer.AudioDataPointer, submitted.Length).ToArray()));
+            Assert.That(
+                submitted.ToArray(),
+                Is.EqualTo(new ReadOnlySpan<int>((void*)legacy.Buffer.AudioDataPointer, submitted.Length).ToArray())
+            );
         }
     }
 
@@ -129,7 +142,8 @@ public class XAudioLifetimeTests
         try
         {
             Assert.Throws<ObjectDisposedException>(() =>
-                buffer.BufferData<float>([0.25f, -0.25f], new WaveFormat(44100, 32, 2)));
+                buffer.BufferData<float>([0.25f, -0.25f], new WaveFormat(44100, 32, 2))
+            );
         }
         finally
         {
@@ -140,14 +154,19 @@ public class XAudioLifetimeTests
     [Test, Platform("Win")]
     public Task Context_FinalizingIncompleteConstruction_DoesNotTerminateTheProcess()
     {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "finalize-incomplete-context");
+        return TestWorkerProgram.RunAsync(
+            TestWorkerProgram.XAudioLifetimeWorkerArgument,
+            "finalize-incomplete-context"
+        );
     }
 
     [TestCase(false), TestCase(true), Platform("Win")]
     public Task Context_FailedNativeInitialization_DoesNotTerminateTheProcess(bool useDeviceDefaults)
     {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument,
-            useDeviceDefaults ? "create-context-device-defaults" : "create-context");
+        return TestWorkerProgram.RunAsync(
+            TestWorkerProgram.XAudioLifetimeWorkerArgument,
+            useDeviceDefaults ? "create-context-device-defaults" : "create-context"
+        );
     }
 
     internal static void RunWorker(string action)
@@ -214,7 +233,10 @@ public class XAudioLifetimeTests
     [TestCase("create"), TestCase("submit"), Platform("Win")]
     public Task Source_ConcurrentQueueAndDispose_RetiresVoiceAfterQueueOperation(string phase)
     {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "dispose-source-during-" + phase);
+        return TestWorkerProgram.RunAsync(
+            TestWorkerProgram.XAudioLifetimeWorkerArgument,
+            "dispose-source-during-" + phase
+        );
     }
 
     private static void RunConcurrentBufferDisposal(bool writeData = false)
@@ -224,24 +246,32 @@ public class XAudioLifetimeTests
         using var barrier = new Barrier(disposerCount + 1);
         XAudioBuffer? buffer = null;
         byte[] replacement = new byte[64 * 1024];
-        var disposers = Enumerable.Range(0, disposerCount).Select(index => new Thread(() =>
-        {
-            for (int i = 0; i < iterations; i++)
+        var disposers = Enumerable
+            .Range(0, disposerCount)
+            .Select(index => new Thread(() =>
             {
-                barrier.SignalAndWait();
-                if (writeData && index < 2)
+                for (int i = 0; i < iterations; i++)
                 {
-                    try { buffer!.BufferData<byte>(replacement, new WaveFormat(44100, 32, 2)); }
-                    catch (ObjectDisposedException) { }
+                    barrier.SignalAndWait();
+                    if (writeData && index < 2)
+                    {
+                        try
+                        {
+                            buffer!.BufferData<byte>(replacement, new WaveFormat(44100, 32, 2));
+                        }
+                        catch (ObjectDisposedException) { }
+                    }
+                    else
+                    {
+                        buffer!.Dispose();
+                    }
+                    barrier.SignalAndWait();
                 }
-                else
-                {
-                    buffer!.Dispose();
-                }
-                barrier.SignalAndWait();
-            }
-        })
-        { IsBackground = true }).ToArray();
+            })
+            {
+                IsBackground = true,
+            })
+            .ToArray();
         foreach (Thread disposer in disposers)
             disposer.Start();
         for (int i = 0; i < iterations; i++)
@@ -254,7 +284,8 @@ public class XAudioLifetimeTests
             Assert.That(buffer.Buffer.AudioBytes, Is.Zero);
             Assert.That(buffer.SizeInBytes, Is.Zero);
             Assert.Throws<ObjectDisposedException>(() =>
-                buffer.BufferData<float>([0.25f, -0.25f], new WaveFormat(44100, 32, 2)));
+                buffer.BufferData<float>([0.25f, -0.25f], new WaveFormat(44100, 32, 2))
+            );
         }
         foreach (Thread disposer in disposers)
             Assert.That(disposer.Join(TimeSpan.FromSeconds(5)), Is.True);
@@ -274,7 +305,10 @@ public class XAudioLifetimeTests
             using var context = useDeviceDefaults ? new XAudioContext(useDeviceDefaults: true) : new XAudioContext();
             if (useDeviceDefaults)
             {
-                Assert.That(context.DeviceLayout.Speakers, Is.EqualTo((AudioSpeakers)context.MasteringVoice.ChannelMask));
+                Assert.That(
+                    context.DeviceLayout.Speakers,
+                    Is.EqualTo((AudioSpeakers)context.MasteringVoice.ChannelMask)
+                );
             }
             else
             {
@@ -363,8 +397,11 @@ public class XAudioLifetimeTests
             });
             disposeEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
             Task.WhenAny(dispose, Task.Delay(100)).GetAwaiter().GetResult();
-            Assert.That(dispose.IsCompleted, Is.False,
-                "Voice disposal must wait for the admitted native creation/submission.");
+            Assert.That(
+                dispose.IsCompleted,
+                Is.False,
+                "Voice disposal must wait for the admitted native creation/submission."
+            );
             Assert.That(nativeVoice.DestroyCount, Is.Zero);
         }
         finally
@@ -412,8 +449,14 @@ public class XAudioLifetimeTests
         private static int SubmitSourceBuffer(IntPtr instance, IntPtr buffer, IntPtr bufferWma)
         {
             Interlocked.Increment(ref s_submitCount);
-            try { s_submit?.Invoke(); }
-            catch (Exception) { return unchecked((int)0x80004005); }
+            try
+            {
+                s_submit?.Invoke();
+            }
+            catch (Exception)
+            {
+                return unchecked((int)0x80004005);
+            }
             return 0;
         }
 

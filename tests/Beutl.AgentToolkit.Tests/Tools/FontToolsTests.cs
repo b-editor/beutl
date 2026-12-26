@@ -37,7 +37,10 @@ public sealed class FontToolsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(names.Families.Select(family => family.Name), Is.EqualTo(full.Families.Select(family => family.Name)));
+            Assert.That(
+                names.Families.Select(family => family.Name),
+                Is.EqualTo(full.Families.Select(family => family.Name))
+            );
             Assert.That(names.Families.SelectMany(family => family.Typefaces), Is.Empty);
         });
     }
@@ -61,15 +64,18 @@ public sealed class FontToolsTests
             Assert.That(response.FamilyCount, Is.EqualTo(response.Families.Count));
             Assert.That(
                 response.Families.Select(item => item.Name),
-                Is.EquivalentTo(registered.Select(family => family.Name).Distinct()));
+                Is.EquivalentTo(registered.Select(family => family.Name).Distinct())
+            );
             Assert.That(summary, Is.Not.Null, $"'{sample.Name}' is registered but missing from the response");
             Assert.That(
                 summary!.Typefaces,
-                Is.EquivalentTo(TestFonts.Manager.GetTypefaces(sample)
-                    .Distinct()
-                    .Select(typeface => new FontTypefaceSummary(
-                        (int)typeface.Weight,
-                        typeface.Style.ToString()))));
+                Is.EquivalentTo(
+                    TestFonts
+                        .Manager.GetTypefaces(sample)
+                        .Distinct()
+                        .Select(typeface => new FontTypefaceSummary((int)typeface.Weight, typeface.Style.ToString()))
+                )
+            );
         });
     }
 
@@ -78,8 +84,9 @@ public sealed class FontToolsTests
     {
         _ = RequireRegisteredFamilies();
         var queryTools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager);
-        FontFamilySummary? family = queryTools.ListFonts().Value!.Families
-            .FirstOrDefault(item => item.Typefaces.Count > 0);
+        FontFamilySummary? family = queryTools
+            .ListFonts()
+            .Value!.Families.FirstOrDefault(item => item.Typefaces.Count > 0);
         if (family is null)
         {
             Assert.Ignore("No registered font family exposes a selectable typeface in this environment.");
@@ -90,7 +97,8 @@ public sealed class FontToolsTests
 
         ToolResult<ApplyEditResponse> apply = editTools.ApplyEdit(
             patch: FontPatch(element, family.Name, typeface.Weight, typeface.Style),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -109,7 +117,8 @@ public sealed class FontToolsTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: FontPatch(element, weight: 1000),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -138,11 +147,14 @@ public sealed class FontToolsTests
             Assert.That(lower.Value!.Families.Select(item => item.Name), Does.Contain(sampleName));
             Assert.That(
                 lower.Value.Families.Select(item => item.Name),
-                Is.EquivalentTo(upper.Value!.Families.Select(item => item.Name)));
+                Is.EquivalentTo(upper.Value!.Families.Select(item => item.Name))
+            );
             Assert.That(
                 lower.Value.Families,
-                Has.All.Matches<FontFamilySummary>(
-                    item => item?.Name.Contains(fragment, StringComparison.OrdinalIgnoreCase) == true));
+                Has.All.Matches<FontFamilySummary>(item =>
+                    item?.Name.Contains(fragment, StringComparison.OrdinalIgnoreCase) == true
+                )
+            );
         });
     }
 
@@ -170,7 +182,8 @@ public sealed class FontToolsTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: FontPatch(element, UnregisteredFamilyName),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
 
@@ -179,12 +192,20 @@ public sealed class FontToolsTests
             // A warning, not a rejection: the family may simply not be installed here, and the
             // renderer falls back rather than failing, so the edit must still land.
             Assert.That(apply.Value!.Valid, Is.True);
-            Assert.That(apply.Value.Validation, Has.Some.Matches<ValidationOutcome>(outcome =>
-                outcome is { Status: ValidationStatus.Warning, Message: { } message }
-                && message.Contains(UnregisteredFamilyName, StringComparison.Ordinal)));
-            Assert.That(apply.Value.Validation, Has.Some.Matches<ValidationOutcome>(outcome =>
-                outcome is { Status: ValidationStatus.Warning, Hint: { } hint }
-                && hint.Contains("list_fonts", StringComparison.Ordinal)));
+            Assert.That(
+                apply.Value.Validation,
+                Has.Some.Matches<ValidationOutcome>(outcome =>
+                    outcome is { Status: ValidationStatus.Warning, Message: { } message }
+                    && message.Contains(UnregisteredFamilyName, StringComparison.Ordinal)
+                )
+            );
+            Assert.That(
+                apply.Value.Validation,
+                Has.Some.Matches<ValidationOutcome>(outcome =>
+                    outcome is { Status: ValidationStatus.Warning, Hint: { } hint }
+                    && hint.Contains("list_fonts", StringComparison.Ordinal)
+                )
+            );
             Assert.That(RequireTextBlock(scene).FontFamily.Value!.Name, Is.EqualTo(UnregisteredFamilyName));
         });
     }
@@ -197,14 +218,19 @@ public sealed class FontToolsTests
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
             patch: FontPatch(element, registered[0].Name),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
-            Assert.That(apply.Value!.Validation, Has.None.Matches<ValidationOutcome>(outcome =>
-                outcome is { Status: ValidationStatus.Warning, Message: { } message }
-                && message.Contains("not installed", StringComparison.Ordinal)));
+            Assert.That(
+                apply.Value!.Validation,
+                Has.None.Matches<ValidationOutcome>(outcome =>
+                    outcome is { Status: ValidationStatus.Warning, Message: { } message }
+                    && message.Contains("not installed", StringComparison.Ordinal)
+                )
+            );
         });
     }
 
@@ -220,17 +246,34 @@ public sealed class FontToolsTests
         projectFonts.LoadProjectFonts(new Project { Uri = new Uri(Path.Combine(root, "project.bep")) });
         const string family = "Beutl Test Variable";
         // As the live endpoint: a manager per request, with no session bound to list_fonts.
-        var open = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager,
-            openProject: new OpenProject(projectFonts));
-        var closed = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager,
-            openProject: new OpenProject(null));
+        var open = new QueryTools(
+            new AgentSessionManager(),
+            new SchemaGenerator(_library),
+            TestFonts.Manager,
+            openProject: new OpenProject(projectFonts)
+        );
+        var closed = new QueryTools(
+            new AgentSessionManager(),
+            new SchemaGenerator(_library),
+            TestFonts.Manager,
+            openProject: new OpenProject(null)
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(open.ListFonts(nameFilter: family).Value!.Families.Select(item => item.Name), Does.Contain(family));
-            Assert.That(open.ListFonts(nameFilter: family).Value!.Families.Single(item => item.Name == family).Typefaces, Is.Not.Empty);
+            Assert.That(
+                open.ListFonts(nameFilter: family).Value!.Families.Select(item => item.Name),
+                Does.Contain(family)
+            );
+            Assert.That(
+                open.ListFonts(nameFilter: family).Value!.Families.Single(item => item.Name == family).Typefaces,
+                Is.Not.Empty
+            );
             Assert.That(open.ListFonts(nameFilter: family).Value!.ProjectFontsDirectory, Is.EqualTo(fontDirectory));
-            Assert.That(closed.ListFonts(nameFilter: family).Value!.Families.Select(item => item.Name), Does.Not.Contain(family));
+            Assert.That(
+                closed.ListFonts(nameFilter: family).Value!.Families.Select(item => item.Name),
+                Does.Not.Contain(family)
+            );
             Assert.That(closed.ListFonts(nameFilter: family).Value!.ProjectFontsDirectory, Is.Null);
         });
     }
@@ -242,7 +285,11 @@ public sealed class FontToolsTests
         var configuration = new Beutl.Configuration.FontConfig();
         configuration.FontDirectories.Clear();
         configuration.FontDirectories.Add(root);
-        var tools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), new FontManager(configuration));
+        var tools = new QueryTools(
+            new AgentSessionManager(),
+            new SchemaGenerator(_library),
+            new FontManager(configuration)
+        );
         const string family = "Beutl Test Variable";
         Assert.That(tools.ListFonts(nameFilter: family).Value!.Families, Is.Empty);
 
@@ -269,19 +316,16 @@ public sealed class FontToolsTests
         return families;
     }
 
-    private static TextBlock RequireTextBlock(Scene scene)
-        => (TextBlock)scene.Children.Single().Objects.Single();
+    private static TextBlock RequireTextBlock(Scene scene) => (TextBlock)scene.Children.Single().Objects.Single();
 
     private static JsonObject FontPatch(
         Element element,
         string? familyName = null,
         int? weight = null,
-        string? style = null)
+        string? style = null
+    )
     {
-        var objectPatch = new JsonObject
-        {
-            [nameof(CoreObject.Id)] = element.Objects.Single().Id.Value.ToString()
-        };
+        var objectPatch = new JsonObject { [nameof(CoreObject.Id)] = element.Objects.Single().Id.Value.ToString() };
         if (familyName is not null)
         {
             objectPatch[nameof(TextBlock.FontFamily)] = familyName;
@@ -299,11 +343,13 @@ public sealed class FontToolsTests
 
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                ["Objects"] = new JsonArray(objectPatch)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(objectPatch),
+                }
+            ),
         };
     }
 
@@ -315,7 +361,7 @@ public sealed class FontToolsTests
         {
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromSeconds(2) },
-            Uri = new Uri(Path.Combine(dir, "element.belm"))
+            Uri = new Uri(Path.Combine(dir, "element.belm")),
         };
         element.AddObject(new TextBlock { Name = { Value = "title" }, Text = { Value = "Launch" } });
         scene.Children.Add(element);

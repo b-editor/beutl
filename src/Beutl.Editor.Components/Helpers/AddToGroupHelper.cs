@@ -9,7 +9,11 @@ public static class AddToGroupHelper
     public static void Add(IProperty<FilterEffect?> property, FilterEffect item)
     {
         FilterEffectGroup group = EngineObjectGroups.GetOrCreateGroup<FilterEffect, FilterEffectGroup>(
-            property.Value, group => property.Value = group, group => group.Children, out _);
+            property.Value,
+            group => property.Value = group,
+            group => group.Children,
+            out _
+        );
         group.Children.Add(item);
     }
 }

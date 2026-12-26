@@ -5,11 +5,12 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Beutl.Collections;
 
-public class CoreDictionary<TKey, TValue> : IDictionary<TKey, TValue>,
-    IDictionary,
-    INotifyCollectionChanged,
-    INotifyPropertyChanged
-        where TKey : notnull
+public class CoreDictionary<TKey, TValue>
+    : IDictionary<TKey, TValue>,
+        IDictionary,
+        INotifyCollectionChanged,
+        INotifyPropertyChanged
+    where TKey : notnull
 {
     private Dictionary<TKey, TValue> _inner;
 
@@ -42,11 +43,7 @@ public class CoreDictionary<TKey, TValue> : IDictionary<TKey, TValue>,
 
     public TValue this[TKey key]
     {
-        get
-        {
-            return _inner[key];
-        }
-
+        get { return _inner[key]; }
         set
         {
             bool replace = _inner.TryGetValue(key, out TValue? old);
@@ -83,13 +80,9 @@ public class CoreDictionary<TKey, TValue> : IDictionary<TKey, TValue>,
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Count)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item"));
 
-
         if (CollectionChanged != null)
         {
-            var e = new NotifyCollectionChangedEventArgs(
-                NotifyCollectionChangedAction.Remove,
-                old.ToArray(),
-                -1);
+            var e = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, old.ToArray(), -1);
             CollectionChanged(this, e);
         }
     }
@@ -116,7 +109,8 @@ public class CoreDictionary<TKey, TValue> : IDictionary<TKey, TValue>,
                 var e = new NotifyCollectionChangedEventArgs(
                     NotifyCollectionChangedAction.Remove,
                     new[] { new KeyValuePair<TKey, TValue>(key, value) },
-                    -1);
+                    -1
+                );
                 CollectionChanged(this, e);
             }
 
@@ -168,7 +162,8 @@ public class CoreDictionary<TKey, TValue> : IDictionary<TKey, TValue>,
                 var e = new NotifyCollectionChangedEventArgs(
                     NotifyCollectionChangedAction.Replace,
                     new KeyValuePair<TKey, TValue>(key, value),
-                    new KeyValuePair<TKey, TValue>(key, old));
+                    new KeyValuePair<TKey, TValue>(key, old)
+                );
                 CollectionChanged(this, e);
             }
         }
@@ -183,13 +178,13 @@ public class CoreDictionary<TKey, TValue> : IDictionary<TKey, TValue>,
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Count)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs($"Item[{key}]"));
 
-
         if (CollectionChanged != null)
         {
             var e = new NotifyCollectionChangedEventArgs(
                 NotifyCollectionChangedAction.Add,
                 new[] { new KeyValuePair<TKey, TValue>(key, value) },
-                -1);
+                -1
+            );
             CollectionChanged(this, e);
         }
     }

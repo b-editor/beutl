@@ -12,6 +12,7 @@ public sealed partial class AiAgentSettingsPageViewModel
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AiAgentSettingsPageViewModel>();
     private readonly AgentToolkitInstallationManager _installations;
+
     // Not for the settings of another environment, whose agents this PC knows nothing of.
     private readonly bool _listsExternalAgents;
     private IReadOnlyList<AgentToolkitInstallationStatus> _installed = [];
@@ -40,7 +41,9 @@ public sealed partial class AiAgentSettingsPageViewModel
         {
             try
             {
-                IReadOnlyList<AgentToolkitInstallationStatus> installed = await Task.Run(() => _installations.List(groups));
+                IReadOnlyList<AgentToolkitInstallationStatus> installed = await Task.Run(() =>
+                    _installations.List(groups)
+                );
                 if (refresh != _refresh || _disposables.IsDisposed)
                     return;
 
@@ -65,10 +68,12 @@ public sealed partial class AiAgentSettingsPageViewModel
                 .ThenBy(status => status.Installation.Scope == AgentInstallScope.Global ? 0 : 1)
                 .ThenBy(status => status.Installation.Root, StringComparer.Ordinal)
                 .Select(status => new ExternalAgentRow(status)),
-            .. AgentCatalog.Agents
-                .Where(agent => RuntimeSettings.FoundAgents.Value.Contains(ExternalAgentRow.ProviderIdOf(agent.Id))
-                                && _installed.All(status => status.Installation.AgentId != agent.Id))
-                .Select(agent => new ExternalAgentRow(agent.Id))
+            .. AgentCatalog
+                .Agents.Where(agent =>
+                    RuntimeSettings.FoundAgents.Value.Contains(ExternalAgentRow.ProviderIdOf(agent.Id))
+                    && _installed.All(status => status.Installation.AgentId != agent.Id)
+                )
+                .Select(agent => new ExternalAgentRow(agent.Id)),
         ];
 
         // Keep the instances, so that a row shows how its action went, and is not built again.
@@ -105,36 +110,50 @@ public sealed partial class AiAgentSettingsPageViewModel
     }
 
     // Installs again what the row's installation has, or for an agent that was only found, all it can take, for every project.
-    public Task UpdateAsync(ExternalAgentRow row) => RunAsync(row, row.IsInstalled
-        ? SettingsStrings.AiAgents_ExternalUpdating : SettingsStrings.AiAgents_ExternalInstalling, async () =>
-    {
-        AgentToolkitInstallReport report = row.Status is { } status
-            ? await _installations.UpdateAsync(status, McpServer, OptionalSkillGroups())
-            : await _installations.InstallAsync(new AgentToolkitInstallRequest(
-                _installations.Resolve(row.AgentId, AgentInstallScope.Global))
+    public Task UpdateAsync(ExternalAgentRow row) =>
+        RunAsync(
+            row,
+            row.IsInstalled ? SettingsStrings.AiAgents_ExternalUpdating : SettingsStrings.AiAgents_ExternalInstalling,
+            async () =>
             {
-                McpServer = McpServer,
-                OptionalGroups = OptionalSkillGroups(),
-            });
-        ShowReport(row, report);
-    });
+                AgentToolkitInstallReport report = row.Status is { } status
+                    ? await _installations.UpdateAsync(status, McpServer, OptionalSkillGroups())
+                    : await _installations.InstallAsync(
+                        new AgentToolkitInstallRequest(_installations.Resolve(row.AgentId, AgentInstallScope.Global))
+                        {
+                            McpServer = McpServer,
+                            OptionalGroups = OptionalSkillGroups(),
+                        }
+                    );
+                ShowReport(row, report);
+            }
+        );
 
     // Goes on with an installation whose folder is gone in the one the user names, where the project is now.
-    public Task RelocateAsync(ExternalAgentRow row, string folder) => row.Status is not { } status
-        ? Task.CompletedTask
-        : RunAsync(row, SettingsStrings.AiAgents_ExternalUpdating, async () =>
-        {
-            AgentToolkitInstallReport report =
-                await _installations.RelocateAsync(status, folder, McpServer, OptionalSkillGroups());
-            row.Relocate(folder);
-            ShowReport(row, report);
-        });
+    public Task RelocateAsync(ExternalAgentRow row, string folder) =>
+        row.Status is not { } status
+            ? Task.CompletedTask
+            : RunAsync(row, SettingsStrings.AiAgents_ExternalUpdating, async () =>
+            {
+                AgentToolkitInstallReport report = await _installations.RelocateAsync(
+                    status,
+                    folder,
+                    McpServer,
+                    OptionalSkillGroups()
+                );
+                row.Relocate(folder);
+                ShowReport(row, report);
+            });
 
-    private static void ShowReport(ExternalAgentRow row, AgentToolkitInstallReport report) => row.Report(
-        string.Join(Environment.NewLine,
-            DescribeRemarks(report).Concat(report.BackedUpFiles.Select(file => file.BackupPath))),
-        report.ManualMcpEdit?.Snippet ?? "",
-        NeedsAttention(report));
+    private static void ShowReport(ExternalAgentRow row, AgentToolkitInstallReport report) =>
+        row.Report(
+            string.Join(
+                Environment.NewLine,
+                DescribeRemarks(report).Concat(report.BackedUpFiles.Select(file => file.BackupPath))
+            ),
+            report.ManualMcpEdit?.Snippet ?? "",
+            NeedsAttention(report)
+        );
 
     public async Task UpdateAllAsync()
     {
@@ -146,36 +165,51 @@ public sealed partial class AiAgentSettingsPageViewModel
     }
 
     internal Task UninstallAsync(
-        ExternalAgentRow row, Func<AgentToolkitDestinations, Task<AgentToolkitDestinations?>> confirm)
-        => row.Status is not { } status ? Task.CompletedTask : RunAsync(row, null, async () =>
-        {
-            AgentToolkitUninstallReport? report = await _installations.UninstallAsync(status.Installation, async destinations =>
+        ExternalAgentRow row,
+        Func<AgentToolkitDestinations, Task<AgentToolkitDestinations?>> confirm
+    ) => row.Status is not { } status ? Task.CompletedTask : RunAsync(row, null, async () =>
             {
-                AgentToolkitDestinations? selected = await confirm(destinations);
-                if (selected is not null)
-                    row.Begin(SettingsStrings.AiAgents_ExternalUninstalling);
-                return selected;
-            }, McpServersPropertyName.Value);
-            if (report is null)
-                return;
+                AgentToolkitUninstallReport? report = await _installations.UninstallAsync(
+                    status.Installation,
+                    async destinations =>
+                    {
+                        AgentToolkitDestinations? selected = await confirm(destinations);
+                        if (selected is not null)
+                            row.Begin(SettingsStrings.AiAgents_ExternalUninstalling);
+                        return selected;
+                    },
+                    McpServersPropertyName.Value
+                );
+                if (report is null)
+                    return;
 
-            string[] remarks =
-            [
-                .. report.ManualRemoval is { } location
-                    ? new[] { string.Format(SettingsStrings.AiAgents_ManualRemoval, location) } : [],
-                .. report.CliErrors
-            ];
-            if (remarks.Length > 0)
-                row.Report(string.Join(Environment.NewLine, remarks), "", needsAttention: true);
-            ExternalAgentsStatus.Value = string.Join(Environment.NewLine,
-                report.KeptFiles.Prepend(string.Format(
-                    SettingsStrings.AiAgents_UninstallResult, report.RemovedFileCount, report.KeptFiles.Count, report.RemovedMcp ? 1 : 0)));
-        });
+                string[] remarks =
+                [
+                    .. report.ManualRemoval is { } location
+                        ? new[] { string.Format(SettingsStrings.AiAgents_ManualRemoval, location) }
+                        : [],
+                    .. report.CliErrors,
+                ];
+                if (remarks.Length > 0)
+                    row.Report(string.Join(Environment.NewLine, remarks), "", needsAttention: true);
+                ExternalAgentsStatus.Value = string.Join(
+                    Environment.NewLine,
+                    report.KeptFiles.Prepend(
+                        string.Format(
+                            SettingsStrings.AiAgents_UninstallResult,
+                            report.RemovedFileCount,
+                            report.KeptFiles.Count,
+                            report.RemovedMcp ? 1 : 0
+                        )
+                    )
+                );
+            });
 
     // Takes a row off the list whose folder is gone.
-    public Task ForgetAsync(ExternalAgentRow row) => row.Status is not { } status
-        ? Task.CompletedTask
-        : RunAsync(row, null, () => _installations.ForgetAsync(status.Installation));
+    public Task ForgetAsync(ExternalAgentRow row) =>
+        row.Status is not { } status
+            ? Task.CompletedTask
+            : RunAsync(row, null, () => _installations.ForgetAsync(status.Installation));
 
     private async Task RunAsync(ExternalAgentRow row, string? progress, Func<Task> action)
     {

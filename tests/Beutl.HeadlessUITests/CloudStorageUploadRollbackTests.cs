@@ -16,15 +16,25 @@ public sealed class CloudStorageUploadRollbackTests
     [TestCase(true, false, false)]
     [TestCase(false, true, false)]
     [TestCase(true, false, true)]
-    public async Task InterruptedFolderUploadsDeleteOnlyTheirOwnFilesAndEmptyFolders(bool cancel, bool cleanupConflict, bool closeBrowser)
+    public async Task InterruptedFolderUploadsDeleteOnlyTheirOwnFilesAndEmptyFolders(
+        bool cancel,
+        bool cleanupConflict,
+        bool closeBrowser
+    )
     {
         await using var scope = new StorageScope();
         await scope.LoadFirstAsync(Response());
         var vm = scope.ViewModel;
         var read = new TaskCompletionSource<Stream>(TaskCreationOptions.RunContinuationsAsynchronously);
         bool readingSecond = false;
-        var first = FileSource("first.bin", () => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes("abc"))));
-        var second = FileSource("second.bin", () => { readingSecond = true; return read.Task; });
+        var first = FileSource("first.bin", () =>
+            Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes("abc")))
+        );
+        var second = FileSource("second.bin", () =>
+        {
+            readingSecond = true;
+            return read.Task;
+        });
         var tree = Folder("new-outer", Folder("new-inner", first, second));
         var upload = vm.UploadStorageItemsAsync(vm.CaptureActionContext([])!, [tree], "folder & 日本");
         await WaitFor(() => scope.Handler.Requests.Count == 2);
@@ -34,7 +44,18 @@ public sealed class CloudStorageUploadRollbackTests
         await WaitFor(() => scope.Handler.Requests.Count == 4);
         using var start = JsonDocument.Parse(await scope.Handler.Requests[3].ReadBodyAsync());
         string id = start.RootElement.GetProperty("id").GetString()!;
-        scope.Handler.Requests[3].Complete(JsonSerializer.Serialize(new { id, partSize = 4, partCount = 1 }));
+        scope
+            .Handler.Requests[3]
+            .Complete(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        id,
+                        partSize = 4,
+                        partCount = 1,
+                    }
+                )
+            );
         await WaitFor(() => scope.Handler.Requests.Count == 5);
         scope.Handler.Requests[4].Complete("{\"partNumber\":1,\"etag\":\"etag\"}");
         await WaitFor(() => scope.Handler.Requests.Count == 6);
@@ -42,8 +63,10 @@ public sealed class CloudStorageUploadRollbackTests
         await WaitFor(() => scope.Handler.Requests.Count == 7);
         scope.Handler.Requests[6].Complete("", HttpStatusCode.NoContent);
         await WaitFor(() => readingSecond);
-        if (closeBrowser) vm.Dispose();
-        else if (cancel) vm.CancelTransfer.Execute();
+        if (closeBrowser)
+            vm.Dispose();
+        else if (cancel)
+            vm.CancelTransfer.Execute();
         read.SetResult(new MemoryStream());
 
         await WaitFor(() => scope.Handler.Requests.Count == 8);
@@ -51,7 +74,10 @@ public sealed class CloudStorageUploadRollbackTests
         Assert.That(deletion.Uri.AbsolutePath, Is.EqualTo("/api/v3/storage/files/batch"));
         using var body = JsonDocument.Parse(await deletion.ReadBodyAsync());
         Assert.That(body.RootElement.GetProperty("operation").GetString(), Is.EqualTo("delete"));
-        Assert.That(body.RootElement.GetProperty("ids").EnumerateArray().Select(value => value.GetString()), Is.EqualTo(new[] { "file-created" }));
+        Assert.That(
+            body.RootElement.GetProperty("ids").EnumerateArray().Select(value => value.GetString()),
+            Is.EqualTo(new[] { "file-created" })
+        );
         deletion.Complete("{\"affected\":1}");
         foreach (var (index, folder) in new[] { (8, "inner-created"), (9, "outer-created") })
         {
@@ -60,7 +86,12 @@ public sealed class CloudStorageUploadRollbackTests
             Assert.That(request.Method, Is.EqualTo(HttpMethod.Delete));
             Assert.That(request.Uri.AbsolutePath, Is.EqualTo($"/api/v3/storage/folders/{folder}"));
             Assert.That(request.Uri.Query, Is.EqualTo("?recursive=false"));
-            request.Complete(cleanupConflict ? "{\"error_code\":\"storageFolderNotEmpty\"}" : "{\"deletedFiles\":0,\"deletedFolders\":1}", cleanupConflict ? HttpStatusCode.Conflict : HttpStatusCode.OK);
+            request.Complete(
+                cleanupConflict
+                    ? "{\"error_code\":\"storageFolderNotEmpty\"}"
+                    : "{\"deletedFiles\":0,\"deletedFolders\":1}",
+                cleanupConflict ? HttpStatusCode.Conflict : HttpStatusCode.OK
+            );
         }
         if (!closeBrowser)
         {
@@ -69,10 +100,14 @@ public sealed class CloudStorageUploadRollbackTests
         }
         Assert.That(await upload, Is.False);
         Assert.That(scope.Handler.Requests.All(request => request.Authorization == "Bearer token-a"), Is.True);
-        if (closeBrowser) return;
-        if (cleanupConflict) Assert.That(vm.ActionError.Value, Does.Contain(Strings.CloudStorageUploadRollbackIncomplete));
-        else if (cancel) Assert.That(vm.ActionError.Value, Is.Null);
-        else Assert.That(vm.ActionError.Value, Is.EqualTo(Strings.CloudStorageEmptyUpload));
+        if (closeBrowser)
+            return;
+        if (cleanupConflict)
+            Assert.That(vm.ActionError.Value, Does.Contain(Strings.CloudStorageUploadRollbackIncomplete));
+        else if (cancel)
+            Assert.That(vm.ActionError.Value, Is.Null);
+        else
+            Assert.That(vm.ActionError.Value, Is.EqualTo(Strings.CloudStorageEmptyUpload));
         Assert.That(vm.IsBusy.Value, Is.False);
     }
 

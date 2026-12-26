@@ -26,8 +26,7 @@ public partial class PlayerView
         public KeyFrame<T>? Next { get; } = next;
     }
 
-    private static KeyFrameState<T>? FindKeyFramePair<T>(
-        IProperty<T> property, IEditorClock clock, Scene scene)
+    private static KeyFrameState<T>? FindKeyFramePair<T>(IProperty<T> property, IEditorClock clock, Scene scene)
     {
         Rational rate = scene.GetFrameRate();
         MediaTime globalKeyTime = clock.CurrentTime.Value;
@@ -37,7 +36,11 @@ public partial class PlayerView
 
         if (property.GetKeyFrameAnimation() is KeyFrameAnimation<T> animation)
         {
-            (KeyFrame<T>? previous, KeyFrame<T>? next) = AnimationOperations.FindKeyFramePair(animation, globalKeyTime, rate);
+            (KeyFrame<T>? previous, KeyFrame<T>? next) = AnimationOperations.FindKeyFramePair(
+                animation,
+                globalKeyTime,
+                rate
+            );
             return new(previous, next);
         }
 
@@ -52,17 +55,11 @@ public partial class PlayerView
 
         void OnReleased(PointerReleasedEventArgs e);
 
-        void OnKeyDown(KeyEventArgs e)
-        {
-        }
+        void OnKeyDown(KeyEventArgs e) { }
 
-        void OnKeyUp(KeyEventArgs e)
-        {
-        }
+        void OnKeyUp(KeyEventArgs e) { }
 
-        void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
-        {
-        }
+        void OnPointerCaptureLost(PointerCaptureLostEventArgs e) { }
     }
 
     private interface IEditingInteraction : IMouseControlHandler
@@ -133,7 +130,8 @@ public partial class PlayerView
     private bool RefusesEdit(IHierarchical? target)
     {
         Element? element = target as Element ?? target?.FindHierarchicalParent<Element>();
-        if (element is null || ElementEditability.IsEditable(element)) return false;
+        if (element is null || ElementEditability.IsEditable(element))
+            return false;
 
         long now = Environment.TickCount64;
         if (now >= _readOnlyNoticeEnd)
@@ -141,8 +139,11 @@ public partial class PlayerView
             _readOnlyNoticeEnd = now + (long)s_readOnlyNoticeTime.TotalMilliseconds;
             if (element.IsRecoveryProtected)
             {
-                Notifications.ShowWarning(MessageStrings.RecoveryProtectedElementsTitle,
-                    MessageStrings.RecoveryProtectedElementToolTip, s_readOnlyNoticeTime);
+                Notifications.ShowWarning(
+                    MessageStrings.RecoveryProtectedElementsTitle,
+                    MessageStrings.RecoveryProtectedElementToolTip,
+                    s_readOnlyNoticeTime
+                );
             }
             else
             {
@@ -155,7 +156,8 @@ public partial class PlayerView
 
     private void FinishEditingInteraction()
     {
-        if (_mouseState is not IEditingInteraction handler) return;
+        if (_mouseState is not IEditingInteraction handler)
+            return;
         // Release capture only after detaching the handler, so CaptureLost cannot roll it back.
         _mouseState = null;
         handler.EndInteraction();
@@ -163,10 +165,12 @@ public partial class PlayerView
 
     private void EndTemporaryHand()
     {
-        if (_temporaryHandPlayer is not { } player) return;
+        if (_temporaryHandPlayer is not { } player)
+            return;
 
         _temporaryHandPlayer = null;
-        if (_mouseState is MouseControlHand pan) pan.EndPan();
+        if (_mouseState is MouseControlHand pan)
+            pan.EndPan();
         _mouseState = null;
         player.EndTemporaryHand();
     }
@@ -181,7 +185,8 @@ public partial class PlayerView
     private static void PanFrameByWheel(PointerWheelEventArgs e, PlayerViewModel viewModel)
     {
         AvaPoint delta = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            ? new AvaPoint(e.Delta.Y, e.Delta.X) : new AvaPoint(e.Delta.X, e.Delta.Y);
+            ? new AvaPoint(e.Delta.Y, e.Delta.X)
+            : new AvaPoint(e.Delta.X, e.Delta.Y);
         viewModel.FrameMatrix.Value *= Matrix.CreateTranslation((float)delta.X * 24, (float)delta.Y * 24);
         e.Handled = true;
     }
@@ -238,8 +243,10 @@ public partial class PlayerView
             return;
         }
 
-        if (e.Key == Key.Escape
-            && DataContext is PlayerViewModel { IsCameraMode.Value: true, HasSelected3DObject.Value: true } vm)
+        if (
+            e.Key == Key.Escape
+            && DataContext is PlayerViewModel { IsCameraMode.Value: true, HasSelected3DObject.Value: true } vm
+        )
         {
             vm.Clear3DSelection();
             e.Handled = true;
@@ -304,12 +311,14 @@ public partial class PlayerView
             ViewModel = viewModel,
             Clock = viewModel.EditViewModel.GetRequiredService<IEditorClock>(),
             EditorSelection = viewModel.EditViewModel.GetRequiredService<IEditorSelection>(),
-            View = this
+            View = this,
         };
     }
 
     private MouseControlTransformHandles CreateTransformHandlesHandler(
-        PlayerViewModel viewModel, TransformHandlesOverlay.HandleKind kind)
+        PlayerViewModel viewModel,
+        TransformHandlesOverlay.HandleKind kind
+    )
     {
         return new MouseControlTransformHandles
         {
@@ -326,8 +335,11 @@ public partial class PlayerView
         var point = e.GetCurrentPoint(null);
         if (DataContext is PlayerViewModel viewModel)
         {
-            if (point.Properties.IsLeftButtonPressed || point.Properties.IsMiddleButtonPressed
-                || (viewModel.IsCameraMode.Value && point.Properties.IsRightButtonPressed))
+            if (
+                point.Properties.IsLeftButtonPressed
+                || point.Properties.IsMiddleButtonPressed
+                || (viewModel.IsCameraMode.Value && point.Properties.IsRightButtonPressed)
+            )
             {
                 framePanel.Focus(NavigationMethod.Pointer, e.KeyModifiers);
             }
@@ -381,7 +393,12 @@ public partial class PlayerView
 
                     if (transformHandlesOverlay.HitTestEditingHandle(imagePoint) is { } editingHandle)
                     {
-                        _mouseState = new MouseControlEditingHandle(this, viewModel, editingHandle.Provider, editingHandle.Handle);
+                        _mouseState = new MouseControlEditingHandle(
+                            this,
+                            viewModel,
+                            editingHandle.Provider,
+                            editingHandle.Handle
+                        );
                         _mouseState.OnPressed(e);
                         return;
                     }

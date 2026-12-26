@@ -18,7 +18,8 @@ public sealed partial class WhipPanTransition : ClipTransition
     public IExpressionProperty<float> Strength { get; } = Property.CreateExpression(75f);
 
     [Display(Name = nameof(GraphicsStrings.Direction), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<ClipTransitionDirection> Direction { get; } = Property.CreateExpression(ClipTransitionDirection.LeftToRight);
+    public IExpressionProperty<ClipTransitionDirection> Direction { get; } =
+        Property.CreateExpression(ClipTransitionDirection.LeftToRight);
 
     public new partial class Resource
     {

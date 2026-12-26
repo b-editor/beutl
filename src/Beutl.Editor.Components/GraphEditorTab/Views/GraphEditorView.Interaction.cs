@@ -32,53 +32,84 @@ public partial class GraphEditorView
         EventHandler animationEdited = (_, _) => UpdateSelectionAdorner();
         model.Animation.Edited += animationEdited;
         Disposable.Create(() => model.Animation.Edited -= animationEdited).DisposeWith(_disposables);
-        model.Options.Select(options => options.Scale).DistinctUntilChanged()
-            .Subscribe(_ => UpdateSelectionAdorner()).DisposeWith(_disposables);
+        model
+            .Options.Select(options => options.Scale)
+            .DistinctUntilChanged()
+            .Subscribe(_ => UpdateSelectionAdorner())
+            .DisposeWith(_disposables);
         model.Margin.Subscribe(_ => UpdateSelectionAdorner()).DisposeWith(_disposables);
         model.IsSpeedGraph.Subscribe(speed => GraphTypePicker.SelectedIndex = speed ? 1 : 0).DisposeWith(_disposables);
         foreach (var channel in model.Views)
         {
-            EventHandler selectionChanged = (_, _) => { _contextVersion++; _transformAnchor = null; UpdateSelectionAdorner(); };
-            channel.SelectionChanged += selectionChanged;
-            EventHandler rangeChanged = (_, _) => Dispatcher.UIThread.Post(() =>
+            EventHandler selectionChanged = (_, _) =>
             {
-                if (model.AutoZoomHeight.Value && !model.IsEditing) FitGraph(false, true);
+                _contextVersion++;
+                _transformAnchor = null;
                 UpdateSelectionAdorner();
-            });
+            };
+            channel.SelectionChanged += selectionChanged;
+            EventHandler rangeChanged = (_, _) =>
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (model.AutoZoomHeight.Value && !model.IsEditing)
+                        FitGraph(false, true);
+                    UpdateSelectionAdorner();
+                });
             channel.VerticalRangeChanged += rangeChanged;
             Disposable.Create(() => channel.VerticalRangeChanged -= rangeChanged).DisposeWith(_disposables);
             Disposable.Create(() => channel.SelectionChanged -= selectionChanged).DisposeWith(_disposables);
         }
-        model.SelectedView.Subscribe(_ => { _contextVersion++; _transformAnchor = null; UpdateSelectionAdorner(); })
+        model
+            .SelectedView.Subscribe(_ =>
+            {
+                _contextVersion++;
+                _transformAnchor = null;
+                UpdateSelectionAdorner();
+            })
             .DisposeWith(_disposables);
-        model.IsSpeedGraph.Skip(1).Subscribe(_ =>
-        {
-            model.RefreshVerticalRange();
-            Dispatcher.UIThread.Post(() => { FitGraph(false, true); UpdateSelectionAdorner(); });
-        }).DisposeWith(_disposables);
+        model
+            .IsSpeedGraph.Skip(1)
+            .Subscribe(_ =>
+            {
+                model.RefreshVerticalRange();
+                Dispatcher.UIThread.Post(() =>
+                {
+                    FitGraph(false, true);
+                    UpdateSelectionAdorner();
+                });
+            })
+            .DisposeWith(_disposables);
         model.ShowTransformBox.Subscribe(_ => UpdateSelectionAdorner()).DisposeWith(_disposables);
         model.Baseline.Subscribe(_ => UpdateSelectionAdorner()).DisposeWith(_disposables);
-        model.AutoZoomHeight.Subscribe(enabled => { if (enabled) FitGraph(false, true); })
+        model
+            .AutoZoomHeight.Subscribe(enabled =>
+            {
+                if (enabled)
+                    FitGraph(false, true);
+            })
             .DisposeWith(_disposables);
     }
 
     internal void StartKeyFrameDrag(GraphEditorKeyFrameViewModel item, PointerPressedEventArgs e)
     {
-        if (DataContext is not GraphEditorViewModel model || _interactionPointer != null) return;
+        if (DataContext is not GraphEditorViewModel model || _interactionPointer != null)
+            return;
         Focus();
         var channel = item.Parent;
         bool selected = item.IsSelected.Value;
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (!selected)
-            channel.SetSelection(shift
-                ? channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model).Append(item.Model)
-                : [item.Model]);
+            channel.SetSelection(
+                shift
+                    ? channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model).Append(item.Model)
+                    : [item.Model]
+            );
         KeyTimeMoveState = new KeyTimeMoveState
         {
             KeyFrame = item.Model,
             Origin = e.GetPosition(grid),
             Snapshot = new GraphEditorDragSnapshot(channel),
-            ToggleOnRelease = shift && selected
+            ToggleOnRelease = shift && selected,
         };
         CaptureInteraction(e.Pointer);
         e.Handled = true;
@@ -92,7 +123,8 @@ public partial class GraphEditorView
 
     private void BeginGraphEdit(GraphEditorViewModel model)
     {
-        if (_editStarted) return;
+        if (_editStarted)
+            return;
         model.HistoryManager.FlushPendingMutations();
         model.HistoryManager.Commit();
         model.BeginEditing();
@@ -101,8 +133,13 @@ public partial class GraphEditorView
 
     private void OnPlotPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Handled || DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model
-            || !e.GetCurrentPoint(graphPanel).Properties.IsLeftButtonPressed || _interactionPointer != null) return;
+        if (
+            e.Handled
+            || DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model
+            || !e.GetCurrentPoint(graphPanel).Properties.IsLeftButtonPressed
+            || _interactionPointer != null
+        )
+            return;
         Focus();
         Point position = e.GetPosition(graphPanel);
         if (model.ShowTransformBox.Value && _selectionBounds is { } bounds)
@@ -118,7 +155,7 @@ public partial class GraphEditorView
                     Snapshot = new GraphEditorDragSnapshot(channel),
                     TransformHandle = handle,
                     TransformBounds = bounds,
-                    TransformAnchor = _transformAnchor ?? bounds.Center
+                    TransformAnchor = _transformAnchor ?? bounds.Center,
                 };
                 CaptureInteraction(e.Pointer);
                 e.Handled = true;
@@ -136,7 +173,8 @@ public partial class GraphEditorView
 
         _marqueeStart = position;
         _marqueeSelection = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            ? channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model).ToArray() : [];
+            ? channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model).ToArray()
+            : [];
         channel.SetSelection(_marqueeSelection);
         CaptureInteraction(e.Pointer);
         e.Handled = true;
@@ -144,22 +182,37 @@ public partial class GraphEditorView
 
     private void OnGraphPanelPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model) return;
-        if (_panStart != null) { MovePan(e); return; }
-        if (_speedHandle != null) { MoveSpeedHandle(e); return; }
+        if (DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model)
+            return;
+        if (_panStart != null)
+        {
+            MovePan(e);
+            return;
+        }
+        if (_speedHandle != null)
+        {
+            MoveSpeedHandle(e);
+            return;
+        }
         if (_marqueeStart is { } start)
         {
             var rectangle = new Rect(start, e.GetPosition(graphPanel)).Normalize();
             SelectionAdorner.Marquee = rectangle;
-            channel.SetSelection(channel.KeyFrames.Where(x => rectangle.Contains(GetKeyPoint(x)))
-                .Select(x => x.Model).Concat(_marqueeSelection));
+            channel.SetSelection(
+                channel
+                    .KeyFrames.Where(x => rectangle.Contains(GetKeyPoint(x)))
+                    .Select(x => x.Model)
+                    .Concat(_marqueeSelection)
+            );
             SelectionAdorner.InvalidateVisual();
             e.Handled = true;
             return;
         }
-        if (KeyTimeMoveState is not { Snapshot: { } snapshot } state) return;
+        if (KeyTimeMoveState is not { Snapshot: { } snapshot } state)
+            return;
         Point delta = e.GetPosition(grid) - state.Origin + state.ScrollDelta;
-        if (!state.HasMoved && Math.Abs(delta.X) + Math.Abs(delta.Y) < 3) return;
+        if (!state.HasMoved && Math.Abs(delta.X) + Math.Abs(delta.Y) < 3)
+            return;
         state.HasMoved = true;
         state.ToggleOnRelease = false;
         if (state.TransformHandle == 8)
@@ -191,27 +244,36 @@ public partial class GraphEditorView
 
     // Shift locks the drag to the axis it started along.
     private void DragKeyFrames(
-        GraphEditorViewModel model, KeyTimeMoveState state, GraphEditorDragSnapshot snapshot, Point delta, PointerEventArgs e)
+        GraphEditorViewModel model,
+        KeyTimeMoveState state,
+        GraphEditorDragSnapshot snapshot,
+        Point delta,
+        PointerEventArgs e
+    )
     {
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             state.HorizontalConstraint ??= Math.Abs(delta.X) >= Math.Abs(delta.Y);
             delta = state.HorizontalConstraint.Value ? delta.WithY(0) : delta.WithX(0);
         }
-        else state.HorizontalConstraint = null;
+        else
+            state.HorizontalConstraint = null;
         double seconds = delta.X.PixelToTime(model.Options.Value.Scale).ToSeconds();
         double value = -delta.Y / model.ScaleY.Value;
         if (model.Snap.Value && !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
         {
-            if (delta.X != 0) seconds = SnapTime(snapshot, seconds);
-            if (delta.Y != 0 && !model.IsSpeedGraph.Value) value = SnapValue(snapshot, value);
+            if (delta.X != 0)
+                seconds = SnapTime(snapshot, seconds);
+            if (delta.Y != 0 && !model.IsSpeedGraph.Value)
+                value = SnapValue(snapshot, value);
         }
         if (model.IsSpeedGraph.Value)
         {
             snapshot.Apply(entry => (entry.Time.ToSeconds() + seconds, entry.Number));
             ApplyVelocityDelta(snapshot, value);
         }
-        else snapshot.Apply(entry => (entry.Time.ToSeconds() + seconds, entry.Number + value));
+        else
+            snapshot.Apply(entry => (entry.Time.ToSeconds() + seconds, entry.Number + value));
     }
 
     // Dragging past the viewport edge scrolls the graph; the scrolled distance joins the drag.
@@ -223,54 +285,81 @@ public partial class GraphEditorView
         if (dx != 0 || dy != 0)
         {
             var previousOffset = scroll.Offset;
-            SetScrollOffset(model, scroll.Offset + new Avalonia.Vector(Math.Clamp(dx, -24, 24),
-                model.AutoZoomHeight.Value ? 0 : Math.Clamp(dy, -24, 24)));
+            SetScrollOffset(
+                model,
+                scroll.Offset
+                    + new Avalonia.Vector(
+                        Math.Clamp(dx, -24, 24),
+                        model.AutoZoomHeight.Value ? 0 : Math.Clamp(dy, -24, 24)
+                    )
+            );
             state.ScrollDelta += (Point)(scroll.Offset - previousOffset);
         }
     }
 
     private double SnapTime(GraphEditorDragSnapshot snapshot, double delta)
     {
-        if (DataContext is not GraphEditorViewModel model) return delta;
+        if (DataContext is not GraphEditorViewModel model)
+            return delta;
         var selected = snapshot.Entries.Select(x => x.Model).ToHashSet();
-        var targets = model.Animation.KeyFrames.Where(x => !selected.Contains(x)).Select(x => x.KeyTime.Value.ToSeconds())
-            .Concat([(model.CurrentTime.Value - model.TimeOrigin.Value).ToSeconds(),
+        var targets = model
+            .Animation.KeyFrames.Where(x => !selected.Contains(x))
+            .Select(x => x.KeyTime.Value.ToSeconds())
+            .Concat([
+                (model.CurrentTime.Value - model.TimeOrigin.Value).ToSeconds(),
                 (model.Scene.Start.Value - model.TimeOrigin.Value).ToSeconds(),
-                (model.Scene.FromWindowTime(model.Scene.Duration.Value) - model.TimeOrigin.Value).ToSeconds(), 0]);
+                (model.Scene.FromWindowTime(model.Scene.Duration.Value) - model.TimeOrigin.Value).ToSeconds(),
+                0,
+            ]);
         double tolerance = 6d.PixelToTime(model.Options.Value.Scale).ToSeconds();
         double best = tolerance;
         double correction = 0;
         foreach (double target in targets)
-            foreach (var entry in snapshot.Entries)
+        foreach (var entry in snapshot.Entries)
+        {
+            double distance = target - (entry.Time.ToSeconds() + delta);
+            if (Math.Abs(distance) < best)
             {
-                double distance = target - (entry.Time.ToSeconds() + delta);
-                if (Math.Abs(distance) < best) { best = Math.Abs(distance); correction = distance; }
+                best = Math.Abs(distance);
+                correction = distance;
             }
+        }
         return delta + correction;
     }
 
     private double SnapValue(GraphEditorDragSnapshot snapshot, double delta)
     {
-        if (DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model) return delta;
+        if (DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model)
+            return delta;
         var selected = snapshot.Entries.Select(x => x.Model).ToHashSet();
         double best = 6 / model.ScaleY.Value;
         double correction = 0;
-        foreach (double target in channel.KeyFrames.Where(x => !selected.Contains(x.Model))
-                     .Select(x => channel.ConvertToDouble(x.Model.Value)).Append(0))
-            foreach (var entry in snapshot.Entries)
+        foreach (
+            double target in channel
+                .KeyFrames.Where(x => !selected.Contains(x.Model))
+                .Select(x => channel.ConvertToDouble(x.Model.Value))
+                .Append(0)
+        )
+        foreach (var entry in snapshot.Entries)
+        {
+            double distance = target - entry.Number - delta;
+            if (Math.Abs(distance) < best)
             {
-                double distance = target - entry.Number - delta;
-                if (Math.Abs(distance) < best) { best = Math.Abs(distance); correction = distance; }
+                best = Math.Abs(distance);
+                correction = distance;
             }
+        }
         return delta + correction;
     }
 
     private void TransformSelection(KeyTimeMoveState state, Point delta, KeyModifiers modifiers)
     {
-        if (DataContext is not GraphEditorViewModel model || state.Snapshot is not { } snapshot) return;
+        if (DataContext is not GraphEditorViewModel model || state.Snapshot is not { } snapshot)
+            return;
         Rect bounds = state.TransformBounds;
         Point handle = GraphEditorSelectionAdorner.HandlePoint(bounds, state.TransformHandle);
-        Point anchor = modifiers.HasFlag(KeyGestureHelper.GetCommandModifier()) ? state.TransformAnchor
+        Point anchor = modifiers.HasFlag(KeyGestureHelper.GetCommandModifier())
+            ? state.TransformAnchor
             : bounds.Center * 2 - handle;
         bool horizontal = state.TransformHandle is not (1 or 5);
         bool vertical = !model.IsSpeedGraph.Value && state.TransformHandle is not (3 or 7);
@@ -280,23 +369,37 @@ public partial class GraphEditorView
             sx = sy = Math.Abs(sx - 1) > Math.Abs(sy - 1) ? sx : sy;
         double originTime = (anchor.X - model.Margin.Value.Left).PixelToTime(model.Options.Value.Scale).ToSeconds();
         double originValue = (snapshot.InitialBaseline - anchor.Y) / model.ScaleY.Value;
-        snapshot.Apply(entry => (originTime + (entry.Time.ToSeconds() - originTime) * sx,
-            originValue + (entry.Number - originValue) * sy), sx, sy, transformHandles: true);
+        snapshot.Apply(
+            entry =>
+                (
+                    originTime + (entry.Time.ToSeconds() - originTime) * sx,
+                    originValue + (entry.Number - originValue) * sy
+                ),
+            sx,
+            sy,
+            transformHandles: true
+        );
     }
 
     private void OnGraphPanelPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (DataContext is not GraphEditorViewModel model || _interactionPointer == null) return;
-        if (e.InitialPressMouseButton != MouseButton.Left && e.InitialPressMouseButton != MouseButton.Middle) return;
+        if (DataContext is not GraphEditorViewModel model || _interactionPointer == null)
+            return;
+        if (e.InitialPressMouseButton != MouseButton.Left && e.InitialPressMouseButton != MouseButton.Middle)
+            return;
         if (_mouseFlag == TimelineHelper.MouseFlags.SeekBarPressed)
         {
             OnContentPointerMoved(graphPanel, e);
             if (_seekClickStart != null)
                 model.SelectedView.Value?.SetSelection([]);
         }
-        if (KeyTimeMoveState is { ToggleOnRelease: true, HasMoved: false } state
-            && model.SelectedView.Value is { } channel)
-            channel.SetSelection(channel.KeyFrames.Where(x => x.IsSelected.Value && x.Model != state.KeyFrame).Select(x => x.Model));
+        if (
+            KeyTimeMoveState is { ToggleOnRelease: true, HasMoved: false } state
+            && model.SelectedView.Value is { } channel
+        )
+            channel.SetSelection(
+                channel.KeyFrames.Where(x => x.IsSelected.Value && x.Model != state.KeyFrame).Select(x => x.Model)
+            );
         FinishInteraction(model, false);
         e.Handled = true;
     }
@@ -309,14 +412,16 @@ public partial class GraphEditorView
 
     private void FinishInteraction(GraphEditorViewModel model, bool cancel)
     {
-        if (_finishingInteraction) return;
+        if (_finishingInteraction)
+            return;
         _finishingInteraction = true;
         try
         {
             ControlPointMoveState?.Complete?.Invoke(cancel);
             if (_editStarted)
             {
-                if (cancel) model.HistoryManager.Rollback();
+                if (cancel)
+                    model.HistoryManager.Rollback();
                 model.EndEditting();
             }
             _editStarted = false;
@@ -334,25 +439,36 @@ public partial class GraphEditorView
             graphPanel.Cursor = Cursor.Default;
             UpdateSelectionAdorner();
         }
-        finally { _finishingInteraction = false; }
+        finally
+        {
+            _finishingInteraction = false;
+        }
     }
 
     internal Point GetKeyPoint(GraphEditorKeyFrameViewModel item)
     {
         var model = item.Parent.Parent;
         double value = model.IsSpeedGraph.Value
-            ? GraphEditorCurveMath.KeyVelocity(item) : item.Parent.ConvertToDouble(item.Model.Value);
-        return new Point(item.Model.KeyTime.Value.TimeToPixel(model.Options.Value.Scale) + model.Margin.Value.Left,
-            model.Baseline.Value - value * model.ScaleY.Value);
+            ? GraphEditorCurveMath.KeyVelocity(item)
+            : item.Parent.ConvertToDouble(item.Model.Value);
+        return new Point(
+            item.Model.KeyTime.Value.TimeToPixel(model.Options.Value.Scale) + model.Margin.Value.Left,
+            model.Baseline.Value - value * model.ScaleY.Value
+        );
     }
 
     private void UpdateSelectionAdorner()
     {
-        if (DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model) return;
+        if (DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model)
+            return;
         var points = channel.KeyFrames.Where(x => x.IsSelected.Value).Select(GetKeyPoint).ToArray();
-        _selectionBounds = points.Length > 1
-            ? new Rect(new Point(points.Min(x => x.X), points.Min(x => x.Y)),
-                new Point(points.Max(x => x.X), points.Max(x => x.Y))) : null;
+        _selectionBounds =
+            points.Length > 1
+                ? new Rect(
+                    new Point(points.Min(x => x.X), points.Min(x => x.Y)),
+                    new Point(points.Max(x => x.X), points.Max(x => x.Y))
+                )
+                : null;
         SelectionAdorner.Selection = model.ShowTransformBox.Value ? _selectionBounds : null;
         SelectionAdorner.Anchor = _transformAnchor;
         SelectionAdorner.InvalidateVisual();
@@ -361,18 +477,24 @@ public partial class GraphEditorView
 
     private void OnGraphKeyDown(object? sender, KeyEventArgs e)
     {
-        if (VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true || SpringFlyout?.IsOpen == true) return;
-        if (e.Source is TextBox || DataContext is not GraphEditorViewModel { SelectedView.Value: not null }) return;
-        if (_space.HandleRepeat(e)) return;
+        if (VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true || SpringFlyout?.IsOpen == true)
+            return;
+        if (e.Source is TextBox || DataContext is not GraphEditorViewModel { SelectedView.Value: not null })
+            return;
+        if (_space.HandleRepeat(e))
+            return;
 
         AppHelper.GetContextCommandManager?.Invoke()?.HandleKeyDown(GraphEditorTabExtension.Instance, this, e);
     }
 
     private void CancelKeyGesture(GraphEditorViewModel model, GraphEditorViewViewModel channel)
     {
-        if (ControlPointMoveState is { } controlPoint) controlPoint.Complete?.Invoke(true);
-        else if (_interactionPointer != null) FinishInteraction(model, true);
-        else channel.SetSelection([]);
+        if (ControlPointMoveState is { } controlPoint)
+            controlPoint.Complete?.Invoke(true);
+        else if (_interactionPointer != null)
+            FinishInteraction(model, true);
+        else
+            channel.SetSelection([]);
     }
 
     private static void NudgeSelection(GraphEditorViewModel model, GraphEditorViewViewModel channel, int frames)
@@ -380,21 +502,37 @@ public partial class GraphEditorView
         double delta = frames / model.Scene.GetFrameRate().ToDouble();
         var snapshot = new GraphEditorDragSnapshot(channel);
         if (snapshot.Entries.Length > 0 && model.CanEdit.Value)
-            model.HistoryManager.ExecuteInTransaction(() => snapshot.Apply(entry => (entry.Time.ToSeconds() + delta, entry.Number)), CommandNames.MoveKeyFrame);
+            model.HistoryManager.ExecuteInTransaction(
+                () => snapshot.Apply(entry => (entry.Time.ToSeconds() + delta, entry.Number)),
+                CommandNames.MoveKeyFrame
+            );
     }
 
-    private static void JumpToAdjacentKeyFrame(GraphEditorViewModel model, GraphEditorViewViewModel channel, bool forward)
+    private static void JumpToAdjacentKeyFrame(
+        GraphEditorViewModel model,
+        GraphEditorViewViewModel channel,
+        bool forward
+    )
     {
         var times = channel.KeyFrames.Select(x => x.Model.KeyTime.Value + model.TimeOrigin.Value);
-        var target = forward ? times.Where(x => x > model.CurrentTime.Value).Order().Select(x => (MediaTime?)x).FirstOrDefault()
-            : times.Where(x => x < model.CurrentTime.Value).OrderDescending().Select(x => (MediaTime?)x).FirstOrDefault();
-        if (target.HasValue) model.Seek(target.Value);
+        var target = forward
+            ? times.Where(x => x > model.CurrentTime.Value).Order().Select(x => (MediaTime?)x).FirstOrDefault()
+            : times
+                .Where(x => x < model.CurrentTime.Value)
+                .OrderDescending()
+                .Select(x => (MediaTime?)x)
+                .FirstOrDefault();
+        if (target.HasValue)
+            model.Seek(target.Value);
     }
 
     internal async Task CutSelectionAsync(IClipboardGateway? clipboard = null)
     {
-        if (DataContext is not GraphEditorViewModel { IsDisposed: false, SelectedView.Value: { } channel } model
-            || TopLevel.GetTopLevel(this) is not { PlatformImpl: not null } topLevel) return;
+        if (
+            DataContext is not GraphEditorViewModel { IsDisposed: false, SelectedView.Value: { } channel } model
+            || TopLevel.GetTopLevel(this) is not { PlatformImpl: not null } topLevel
+        )
+            return;
         clipboard ??= AvaloniaClipboardGateway.Resolve(model.EditorContext, topLevel.Clipboard);
         int contextVersion = _contextVersion;
         var copied = channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model).ToArray();
@@ -403,8 +541,10 @@ public partial class GraphEditorView
         EventHandler onEdited = (_, _) => edited = true;
         model.Animation.Edited += onEdited;
         Disposable.Create(() => model.Animation.Edited -= onEdited).DisposeWith(pendingEdits);
-        model.Animation.KeyFrames.CollectionChangedAsObservable()
-            .Subscribe(_ => edited = true).DisposeWith(pendingEdits);
+        model
+            .Animation.KeyFrames.CollectionChangedAsObservable()
+            .Subscribe(_ => edited = true)
+            .DisposeWith(pendingEdits);
         // Parameterized easings can change in place without replacing the key's Easing property.
         foreach (Easing easing in copied.Select(key => key.Easing.Value).OfType<Easing>().Distinct())
         {
@@ -413,21 +553,29 @@ public partial class GraphEditorView
         }
         // Keep the clipboard copy, but abandon deletion after any edit or navigation,
         // including edits/selections/channels that have since returned to their initial state.
-        if (await model.CopySelectionAsync(clipboard)
-            && !edited && contextVersion == _contextVersion && ReferenceEquals(DataContext, model) && model.IsClipboardContextActive
+        if (
+            await model.CopySelectionAsync(clipboard)
+            && !edited
+            && contextVersion == _contextVersion
+            && ReferenceEquals(DataContext, model)
+            && model.IsClipboardContextActive
             && ReferenceEquals(model.SelectedView.Value, channel)
-            && ReferenceEquals(TopLevel.GetTopLevel(this), topLevel) && topLevel.PlatformImpl != null)
+            && ReferenceEquals(TopLevel.GetTopLevel(this), topLevel)
+            && topLevel.PlatformImpl != null
+        )
             model.DeleteKeyFrames(copied);
     }
 
     private void OnGraphKeyUp(object? sender, KeyEventArgs e)
     {
-        if (_space.Release(e)) e.Handled = true;
+        if (_space.Release(e))
+            e.Handled = true;
     }
 
     private void DeleteSelection()
     {
-        if (DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model) return;
+        if (DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel } model)
+            return;
         var selected = channel.KeyFrames.Where(x => x.IsSelected.Value).Select(x => x.Model).ToArray();
         if (selected.Length > 0 && model.DeleteKeyFrames(selected))
             channel.SetSelection([]);
@@ -435,27 +583,42 @@ public partial class GraphEditorView
 
     private void ApplyEasing(string mode)
     {
-        if (DataContext is not GraphEditorViewModel { CanEdit.Value: true, SelectedView.Value: { } channel } model) return;
-        if (!channel.KeyFrames.Any(x => x.IsSelected.Value)) return;
-        model.HistoryManager.ExecuteInTransaction(() =>
-        {
-            for (int i = 1; i < channel.KeyFrames.Count; i++)
+        if (DataContext is not GraphEditorViewModel { CanEdit.Value: true, SelectedView.Value: { } channel } model)
+            return;
+        if (!channel.KeyFrames.Any(x => x.IsSelected.Value))
+            return;
+        model.HistoryManager.ExecuteInTransaction(
+            () =>
             {
-                var item = channel.KeyFrames[i];
-                if (mode == "Hold")
+                for (int i = 1; i < channel.KeyFrames.Count; i++)
                 {
-                    if (channel.KeyFrames[i - 1].IsSelected.Value) item.Model.Easing.Value = new HoldEasing();
-                    continue;
+                    var item = channel.KeyFrames[i];
+                    if (mode == "Hold")
+                    {
+                        if (channel.KeyFrames[i - 1].IsSelected.Value)
+                            item.Model.Easing.Value = new HoldEasing();
+                        continue;
+                    }
+                    bool incoming = item.IsSelected.Value;
+                    bool outgoing = channel.KeyFrames[i - 1].IsSelected.Value;
+                    if (!incoming && !outgoing)
+                        continue;
+                    var spline = GraphEditorCurveMath.ToSpline(item.Model.Easing.Value);
+                    item.Model.Easing.Value = spline;
+                    if (outgoing)
+                    {
+                        spline.X1 = 1f / 3;
+                        spline.Y1 = mode is "Ease" or "EaseOut" ? 0 : 1f / 3;
+                    }
+                    if (incoming)
+                    {
+                        spline.X2 = 2f / 3;
+                        spline.Y2 = mode is "Ease" or "EaseIn" ? 1 : 2f / 3;
+                    }
                 }
-                bool incoming = item.IsSelected.Value;
-                bool outgoing = channel.KeyFrames[i - 1].IsSelected.Value;
-                if (!incoming && !outgoing) continue;
-                var spline = GraphEditorCurveMath.ToSpline(item.Model.Easing.Value);
-                item.Model.Easing.Value = spline;
-                if (outgoing) { spline.X1 = 1f / 3; spline.Y1 = mode is "Ease" or "EaseOut" ? 0 : 1f / 3; }
-                if (incoming) { spline.X2 = 2f / 3; spline.Y2 = mode is "Ease" or "EaseIn" ? 1 : 2f / 3; }
-            }
-        }, CommandNames.EditKeyFrame);
+            },
+            CommandNames.EditKeyFrame
+        );
         model.RefreshVerticalRange();
         UpdateSelectionAdorner();
     }
@@ -473,14 +636,18 @@ public partial class GraphEditorView
             graph.IsSpeedGraph.Value = action == "SpeedGraph";
         else if (action == "Velocity")
         {
-            if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(ShowVelocityFlyout);
-            else ShowVelocityFlyout();
+            if (sender is FAMenuFlyoutItem)
+                Dispatcher.UIThread.Post(ShowVelocityFlyout);
+            else
+                ShowVelocityFlyout();
             return;
         }
         else if (action == "Spring")
         {
-            if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(ShowSpringFlyout);
-            else ShowSpringFlyout();
+            if (sender is FAMenuFlyoutItem)
+                Dispatcher.UIThread.Post(ShowSpringFlyout);
+            else
+                ShowSpringFlyout();
             return;
         }
         else if (action == "ScaleValues")
@@ -494,11 +661,16 @@ public partial class GraphEditorView
             model.Asymmetry.Value = action == "Asymmetry";
             model.Separately.Value = action == "Separately";
         }
-        else if (action == "FitAll") FitGraph(false);
-        else if (action == "FitSelection") FitGraph(true);
-        else if (action == "DistributeEvenly") DistributeSelectionEvenly();
-        else if (action == "Reverse") ReverseSelection();
-        else if (action is "Ease" or "EaseIn" or "EaseOut" or "Linear" or "Hold") ApplyEasing(action);
+        else if (action == "FitAll")
+            FitGraph(false);
+        else if (action == "FitSelection")
+            FitGraph(true);
+        else if (action == "DistributeEvenly")
+            DistributeSelectionEvenly();
+        else if (action == "Reverse")
+            ReverseSelection();
+        else if (action is "Ease" or "EaseIn" or "EaseOut" or "Linear" or "Hold")
+            ApplyEasing(action);
         Focus();
     }
 }

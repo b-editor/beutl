@@ -13,8 +13,7 @@ public abstract partial class DisplacementMapTransform : EngineObject
     /// The displacement sample every transform reads: the uniforms that name the source channel and its
     /// signedness, and the function that resolves one sample through them.
     /// </summary>
-    private protected const string DisplacementSamplingSource =
-        """
+    private protected const string DisplacementSamplingSource = """
         uniform int uChannel;
         uniform int uSigned;
 
@@ -34,45 +33,43 @@ public abstract partial class DisplacementMapTransform : EngineObject
 
     private const string ShaderSource =
         """
-        uniform shader src;
-        uniform shader uDisplacementMap;
+            uniform shader src;
+            uniform shader uDisplacementMap;
 
-        uniform int uMode;
-        uniform float2 uVector;
-        uniform float uAngle;
-        uniform float2 uPivot;
+            uniform int uMode;
+            uniform float2 uVector;
+            uniform float uAngle;
+            uniform float2 uPivot;
 
-        """
+            """
         + DisplacementSamplingSource
         + """
 
 
-        half4 main(float2 coord) {
-            float disp = getDisplacement(uDisplacementMap.eval(coord));
-            if (uMode == 0) {
-                return src.eval(coord + uVector * disp);
+            half4 main(float2 coord) {
+                float disp = getDisplacement(uDisplacementMap.eval(coord));
+                if (uMode == 0) {
+                    return src.eval(coord + uVector * disp);
+                }
+                if (uMode == 1) {
+                    float2 scale = max(
+                        mix(float2(1.0, 1.0), uVector, disp),
+                        float2(0.001, 0.001));
+                    return src.eval((coord - uPivot) / scale + uPivot);
+                }
+
+                float2 rotation = float2(cos(uAngle * disp), sin(uAngle * disp));
+                float2 uv = coord - uPivot;
+                uv = float2(
+                    uv.x * rotation.x - uv.y * rotation.y,
+                    uv.x * rotation.y + uv.y * rotation.x);
+                return src.eval(uv + uPivot);
             }
-            if (uMode == 1) {
-                float2 scale = max(
-                    mix(float2(1.0, 1.0), uVector, disp),
-                    float2(0.001, 0.001));
-                return src.eval((coord - uPivot) / scale + uPivot);
-            }
+            """;
 
-            float2 rotation = float2(cos(uAngle * disp), sin(uAngle * disp));
-            float2 uv = coord - uPivot;
-            uv = float2(
-                uv.x * rotation.x - uv.y * rotation.y,
-                uv.x * rotation.y + uv.y * rotation.x);
-            return src.eval(uv + uPivot);
-        }
-        """;
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.WholeSource);
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.WholeSource);
-
-    private static readonly Lazy<SKSLShader> s_drawableMapShader =
-        new(() => SKSLShader.Create(ShaderSource));
+    private static readonly Lazy<SKSLShader> s_drawableMapShader = new(() => SKSLShader.Create(ShaderSource));
 
     // SkiaSharp declares its named colours as plain static fields, which anything in the process can
     // assign; a binder read by a keyed recording callback needs a value nothing can write.
@@ -100,8 +97,12 @@ public abstract partial class DisplacementMapTransform : EngineObject
         /// only, because the sampling helpers the built-in transforms share are not part of the contract.
         /// </remarks>
         public abstract void ApplyTo(
-            Brush.Resource displacementMap, GradientSpreadMethod spreadMethod,
-            DisplacementMapChannel channel, bool signed, FilterEffectContext context);
+            Brush.Resource displacementMap,
+            GradientSpreadMethod spreadMethod,
+            DisplacementMapChannel channel,
+            bool signed,
+            FilterEffectContext context
+        );
     }
 
     /// <summary>Lowers a built-in transform of the given <paramref name="kind"/> into <paramref name="context"/>.</summary>
@@ -114,51 +115,48 @@ public abstract partial class DisplacementMapTransform : EngineObject
         DrawableMapTransformKind kind,
         Vector2 vector,
         float angle,
-        Vector2 center)
+        Vector2 center
+    )
     {
-        if (TryApplyDrawableMap(
-                context,
-                displacementMap,
-                spreadMethod,
-                channel,
-                signed,
-                kind,
-                vector,
-                angle,
-                center))
+        if (TryApplyDrawableMap(context, displacementMap, spreadMethod, channel, signed, kind, vector, angle, center))
         {
             return;
         }
 
         RenderResource<Brush.Resource> map = context.Borrow(displacementMap);
-        context.Shader(ShaderDescription.WholeSource(
-            s_shaderSource,
-            RenderBoundsContract.FullInput,
-            bindings =>
-            {
-                AddDisplacementBindings(bindings, map, channel, signed);
-                bindings.Uniform("uMode", (int)kind);
-                if (kind == DrawableMapTransformKind.Translate)
-                    bindings.Uniform("uVector", vector, BindScaledVector);
-                else
-                    bindings.Uniform("uVector", vector);
-                bindings.Uniform("uAngle", angle);
-                bindings.Uniform("uPivot", center, BindPivot);
-            },
-            spreadMethod.ToSKShaderTileMode()));
+        context.Shader(
+            ShaderDescription.WholeSource(
+                s_shaderSource,
+                RenderBoundsContract.FullInput,
+                bindings =>
+                {
+                    AddDisplacementBindings(bindings, map, channel, signed);
+                    bindings.Uniform("uMode", (int)kind);
+                    if (kind == DrawableMapTransformKind.Translate)
+                        bindings.Uniform("uVector", vector, BindScaledVector);
+                    else
+                        bindings.Uniform("uVector", vector);
+                    bindings.Uniform("uAngle", angle);
+                    bindings.Uniform("uPivot", center, BindPivot);
+                },
+                spreadMethod.ToSKShaderTileMode()
+            )
+        );
     }
 
     private protected static void AddDisplacementBindings(
         ShaderBindingBuilder bindings,
         RenderResource<Brush.Resource> displacementMap,
         DisplacementMapChannel channel,
-        bool signed)
+        bool signed
+    )
     {
         bindings.Resource(
             "uDisplacementMap",
             displacementMap,
             ShaderResourceCoordinateSpace.OutputDevice,
-            CreateDisplacementMapShader);
+            CreateDisplacementMapShader
+        );
         bindings.Uniform("uChannel", (int)channel);
         bindings.Uniform("uSigned", signed ? 1 : 0);
     }
@@ -166,41 +164,43 @@ public abstract partial class DisplacementMapTransform : EngineObject
     private protected static void BindScaledVector(
         ShaderUniformWriter writer,
         Vector2 value,
-        ShaderExecutionContext context)
-        => writer.Set(value * context.OutputPlacement.Scale.Value);
+        ShaderExecutionContext context
+    ) => writer.Set(value * context.OutputPlacement.Scale.Value);
 
-    private protected static void BindPivot(
-        ShaderUniformWriter writer,
-        Vector2 center,
-        ShaderExecutionContext context)
+    private protected static void BindPivot(ShaderUniformWriter writer, Vector2 center, ShaderExecutionContext context)
     {
         var semanticOrigin = context.OutputBounds.Position - context.OutputPlacement.LogicalOrigin;
-        writer.Set(new Vector2(
-            (semanticOrigin.X + context.OutputBounds.Width / 2 + center.X) * context.OutputPlacement.Scale.Value,
-            (semanticOrigin.Y + context.OutputBounds.Height / 2 + center.Y) * context.OutputPlacement.Scale.Value));
+        writer.Set(
+            new Vector2(
+                (semanticOrigin.X + context.OutputBounds.Width / 2 + center.X) * context.OutputPlacement.Scale.Value,
+                (semanticOrigin.Y + context.OutputBounds.Height / 2 + center.Y) * context.OutputPlacement.Scale.Value
+            )
+        );
     }
 
-    private static Brush.Resource? ResolvePresentedBrush(Brush.Resource? brush)
-        => BrushPresenter.Resource.ResolveTarget(
+    private static Brush.Resource? ResolvePresentedBrush(Brush.Resource? brush) =>
+        BrushPresenter.Resource.ResolveTarget(
             brush,
-            "A BrushPresenter cycle was detected while lowering a displacement map.");
+            "A BrushPresenter cycle was detected while lowering a displacement map."
+        );
 
     private static void CreateDisplacementMapShader(
         ShaderResourceWriter writer,
         Brush.Resource displacementMap,
-        ShaderExecutionContext context)
+        ShaderExecutionContext context
+    )
     {
         SKShader? shader = new BrushConstructor(
-                new Rect(context.OutputBounds.Size),
-                displacementMap,
-                BlendMode.SrcOver,
-                context.Intent,
-                // A drawable map never reaches this binder: TryApplyDrawableMap routes it to the
-                // custom-effect path, whose canvas carries the request's materializer.
-                drawableBrushMaterializer: null,
-                context.OutputPlacement.Scale.Value,
-                context.MaxWorkingScale)
-            .CreateShader();
+            new Rect(context.OutputBounds.Size),
+            displacementMap,
+            BlendMode.SrcOver,
+            context.Intent,
+            // A drawable map never reaches this binder: TryApplyDrawableMap routes it to the
+            // custom-effect path, whose canvas carries the request's materializer.
+            drawableBrushMaterializer: null,
+            context.OutputPlacement.Scale.Value,
+            context.MaxWorkingScale
+        ).CreateShader();
         if (shader is null)
         {
             writer.Set(SKShader.CreateColor(s_transparent));
@@ -215,7 +215,8 @@ public abstract partial class DisplacementMapTransform : EngineObject
                 context.OutputPlacement.Scale.Value,
                 context.OutputPlacement.Scale.Value,
                 semanticOrigin.X * context.OutputPlacement.Scale.Value,
-                semanticOrigin.Y * context.OutputPlacement.Scale.Value);
+                semanticOrigin.Y * context.OutputPlacement.Scale.Value
+            );
             if (localMatrix.IsIdentity)
             {
                 writer.Set(shader);

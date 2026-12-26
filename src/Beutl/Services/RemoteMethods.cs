@@ -8,22 +8,38 @@ namespace Beutl.Services;
 // notifications sent to the phones that negotiated one.
 internal sealed class RemoteMethods
 {
-    private readonly Dictionary<string, (string Capability, Func<RemoteSession, JsonElement?, CancellationToken, Task<object?>> Handle)> _methods =
-        new(StringComparer.Ordinal);
+    private readonly Dictionary<
+        string,
+        (string Capability, Func<RemoteSession, JsonElement?, CancellationToken, Task<object?>> Handle)
+    > _methods = new(StringComparer.Ordinal);
     private readonly List<string> _capabilities = [];
     private readonly ConcurrentDictionary<RemoteSession, byte> _sessions = new();
 
     public IReadOnlyList<string> Capabilities => _capabilities;
 
-    public void Add<TResult>(string capability, string method, Func<RemoteSession, CancellationToken, Task<TResult>> handle)
-        => Register(capability, method, async (session, _, cancellationToken) => await handle(session, cancellationToken).ConfigureAwait(false));
+    public void Add<TResult>(
+        string capability,
+        string method,
+        Func<RemoteSession, CancellationToken, Task<TResult>> handle
+    ) =>
+        Register(capability, method, async (session, _, cancellationToken) =>
+            await handle(session, cancellationToken).ConfigureAwait(false)
+        );
 
-    public void Add<TParams, TResult>(string capability, string method,
-        Func<RemoteSession, TParams, CancellationToken, Task<TResult>> handle)
-        => Register(capability, method, async (session, parameters, cancellationToken) =>
-            await handle(session, ReadParameters<TParams>(parameters), cancellationToken).ConfigureAwait(false));
+    public void Add<TParams, TResult>(
+        string capability,
+        string method,
+        Func<RemoteSession, TParams, CancellationToken, Task<TResult>> handle
+    ) =>
+        Register(capability, method, async (session, parameters, cancellationToken) =>
+            await handle(session, ReadParameters<TParams>(parameters), cancellationToken).ConfigureAwait(false)
+        );
 
-    private void Register(string capability, string method, Func<RemoteSession, JsonElement?, CancellationToken, Task<object?>> handle)
+    private void Register(
+        string capability,
+        string method,
+        Func<RemoteSession, JsonElement?, CancellationToken, Task<object?>> handle
+    )
     {
         _methods.Add(method, (capability, handle));
         AddCapability(capability);
@@ -42,7 +58,8 @@ internal sealed class RemoteMethods
         session.RequestHandler = HandleAsync;
         session.Closed += (_, _) => _sessions.TryRemove(session, out _);
         _sessions.TryAdd(session, 0);
-        if (session.IsClosed) _sessions.TryRemove(session, out _);
+        if (session.IsClosed)
+            _sessions.TryRemove(session, out _);
     }
 
     // Sends to every session that negotiated the capability. A session that is between transports gets it when it
@@ -61,14 +78,20 @@ internal sealed class RemoteMethods
         }
     }
 
-    private async Task<JsonElement?> HandleAsync(RemoteSession session, string method, JsonElement? parameters,
-        CancellationToken cancellationToken)
+    private async Task<JsonElement?> HandleAsync(
+        RemoteSession session,
+        string method,
+        JsonElement? parameters,
+        CancellationToken cancellationToken
+    )
     {
         if (!_methods.TryGetValue(method, out var entry))
             throw new RemoteRpcException(RemoteErrorCodes.MethodNotFound, $"Unknown method: {method}");
         if (!session.Supports(entry.Capability))
-            throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
-                $"{method} needs the \"{entry.Capability}\" capability.");
+            throw new RemoteRpcException(
+                RemoteErrorCodes.CapabilityNotNegotiated,
+                $"{method} needs the \"{entry.Capability}\" capability."
+            );
         object? result = await entry.Handle(session, parameters, cancellationToken).ConfigureAwait(false);
         return result is null ? null : JsonSerializer.SerializeToElement(result, result.GetType(), RemoteJson.Options);
     }

@@ -7,7 +7,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-
 using Beutl.Configuration;
 
 namespace Beutl.Controls;
@@ -28,11 +27,10 @@ public partial class Player : RangeBase
     // Below this width the footer's sides do not fit on a row of their own.
     private const double TinyWidth = 216;
 
-    public static readonly DirectProperty<Player, string> CurrentTimeProperty =
-        AvaloniaProperty.RegisterDirect<Player, string>(
-            nameof(CurrentTime),
-            owner => owner.CurrentTime,
-            (owner, obj) => owner.CurrentTime = obj);
+    public static readonly DirectProperty<Player, string> CurrentTimeProperty = AvaloniaProperty.RegisterDirect<
+        Player,
+        string
+    >(nameof(CurrentTime), owner => owner.CurrentTime, (owner, obj) => owner.CurrentTime = obj);
     private string _currentTime = string.Empty;
     private string _editStartText = string.Empty;
     private ToggleButton? _playButton;

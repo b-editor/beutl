@@ -61,7 +61,13 @@ public sealed class CurveColorSampleTests
     [Test]
     public void The_pixels_around_a_point_count_by_their_coverage()
     {
-        using var frame = new Bitmap(4, 4, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using var frame = new Bitmap(
+            4,
+            4,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         Span<RgbaF16> row = frame.GetRow<RgbaF16>(1);
         // Half covered red beside fully covered red: still red, whatever the weights.
         row[1] = new RgbaF16((Half)0.5f, Half.Zero, Half.Zero, (Half)0.5f);

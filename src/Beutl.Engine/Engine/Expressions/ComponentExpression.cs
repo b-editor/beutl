@@ -23,7 +23,8 @@ internal interface ICombinedValueExpression<TComponent> : IExpression<TComponent
     bool TryParseSameContext(
         string expressionString,
         [NotNullWhen(true)] out IExpression<TComponent>? expression,
-        [NotNullWhen(false)] out string? error);
+        [NotNullWhen(false)] out string? error
+    );
 }
 
 internal interface ICombinedValueSource
@@ -32,9 +33,14 @@ internal interface ICombinedValueSource
 }
 
 public sealed class ComponentExpression<TValue, TComponent>
-    : IReplacingExpression<TComponent>, IComponentExpression, ICombinedValueExpression<TComponent>
+    : IReplacingExpression<TComponent>,
+        IComponentExpression,
+        ICombinedValueExpression<TComponent>
 {
-    private static readonly ComponentSet<TValue, TComponent> s_set = ComponentAnimations.GetComponentSet<TValue, TComponent>();
+    private static readonly ComponentSet<TValue, TComponent> s_set = ComponentAnimations.GetComponentSet<
+        TValue,
+        TComponent
+    >();
     private static readonly ConditionalWeakTable<IProperty, CachedBelow> s_belowCache = [];
 
     private readonly StringExpression<TValue> _source;
@@ -42,9 +48,7 @@ public sealed class ComponentExpression<TValue, TComponent>
 
     [JsonConstructor]
     public ComponentExpression(string source, string component)
-        : this(new StringExpression<TValue>(source), component, null)
-    {
-    }
+        : this(new StringExpression<TValue>(source), component, null) { }
 
     private ComponentExpression(StringExpression<TValue> source, string component, IExpression<TComponent>? replaced)
     {
@@ -66,11 +70,15 @@ public sealed class ComponentExpression<TValue, TComponent>
 
     // An expression of the component's own type, which the property's own editor can show and edit.
     [JsonIgnore]
-    public string ExpressionString => _expressionString ??= StringExpressionParser.WithMemberOfResult(Source, Component);
+    public string ExpressionString =>
+        _expressionString ??= StringExpressionParser.WithMemberOfResult(Source, Component);
 
     // One expression for each component of the value, which share the source and so compile it once.
-    public static bool TryParse(string source, [NotNullWhen(true)] out IExpression<TComponent>[]? expressions,
-        [NotNullWhen(false)] out string? error)
+    public static bool TryParse(
+        string source,
+        [NotNullWhen(true)] out IExpression<TComponent>[]? expressions,
+        [NotNullWhen(false)] out string? error
+    )
     {
         var shared = new StringExpression<TValue>(source);
         if (!shared.Validate(out error))
@@ -79,19 +87,30 @@ public sealed class ComponentExpression<TValue, TComponent>
             return false;
         }
 
-        expressions = [.. s_set.Components.Select(definition =>
-            new ComponentExpression<TValue, TComponent>(shared, definition.Name, null))];
+        expressions =
+        [
+            .. s_set.Components.Select(definition => new ComponentExpression<TValue, TComponent>(
+                shared,
+                definition.Name,
+                null
+            )),
+        ];
         return true;
     }
 
-    IExpression<TComponent> IReplacingExpression<TComponent>.WithReplaced(IExpression<TComponent>? replaced)
-        => new ComponentExpression<TValue, TComponent>(_source, Component, replaced);
+    IExpression<TComponent> IReplacingExpression<TComponent>.WithReplaced(IExpression<TComponent>? replaced) =>
+        new ComponentExpression<TValue, TComponent>(_source, Component, replaced);
 
     bool ICombinedValueExpression<TComponent>.TryParseSameContext(
         string expressionString,
         [NotNullWhen(true)] out IExpression<TComponent>? expression,
-        [NotNullWhen(false)] out string? error)
-        => CombinedValueExpression<TValue, TComponent>.TryParseInCombinedContext(expressionString, out expression, out error);
+        [NotNullWhen(false)] out string? error
+    ) =>
+        CombinedValueExpression<TValue, TComponent>.TryParseInCombinedContext(
+            expressionString,
+            out expression,
+            out error
+        );
 
     public TComponent Evaluate(ExpressionContext context)
     {
@@ -131,8 +150,10 @@ public sealed class ComponentExpression<TValue, TComponent>
 
     private static IProperty<TComponent>[]? FindSiblingProperties(IProperty currentProperty, CoreObject owner)
     {
-        if (CombinedEditorAttribute.FindMembers(owner, currentProperty) is not { } members
-            || members.Length != s_set.Components.Length)
+        if (
+            CombinedEditorAttribute.FindMembers(owner, currentProperty) is not { } members
+            || members.Length != s_set.Components.Length
+        )
         {
             return null;
         }
@@ -157,7 +178,9 @@ public sealed class ComponentExpression<TValue, TComponent>
 
     // Composes the underlying values and exposes their keyframes to shared expressions on combined rows.
     private sealed class CombinedBelowExpression(IProperty<TComponent>[] siblings)
-        : IExpression<TValue>, ICombinedValueSource, ILoopContinuation<TValue>
+        : IExpression<TValue>,
+            ICombinedValueSource,
+            ILoopContinuation<TValue>
     {
         public IReadOnlyList<IProperty> Components => siblings;
 
@@ -196,9 +219,11 @@ public sealed class ComponentExpression<TValue, TComponent>
 
         private static TComponent EvaluateBelow(IProperty<TComponent> property, ExpressionContext context)
         {
-            if (property is IExpressionProperty<TComponent> expressionProperty
+            if (
+                property is IExpressionProperty<TComponent> expressionProperty
                 && ExpressionChain.FindKeyFrames(expressionProperty.Expression) is IExpression<TComponent> keyFrames
-                && keyFrames is not IKeyFrameAnimation { KeyFrames.Count: 0 })
+                && keyFrames is not IKeyFrameAnimation { KeyFrames.Count: 0 }
+            )
             {
                 TComponent value = keyFrames.Evaluate(context);
                 if (value is not null)
@@ -213,17 +238,19 @@ public sealed class ComponentExpression<TValue, TComponent>
 // A single-component expression whose value and keyframe globals come from the combined value (such as Point for
 // Translate X/Y), preserving the aggregate evaluation context when a separated component expression is edited.
 public sealed class CombinedValueExpression<TValue, TComponent>
-    : IReplacingExpression<TComponent>, ICombinedValueExpression<TComponent>
+    : IReplacingExpression<TComponent>,
+        ICombinedValueExpression<TComponent>
 {
     private readonly CompiledStringExpression<TComponent, TValue> _script;
 
     [JsonConstructor]
     public CombinedValueExpression(string expressionString)
-        : this(new CompiledStringExpression<TComponent, TValue>(expressionString), null)
-    {
-    }
+        : this(new CompiledStringExpression<TComponent, TValue>(expressionString), null) { }
 
-    private CombinedValueExpression(CompiledStringExpression<TComponent, TValue> script, IExpression<TComponent>? replaced)
+    private CombinedValueExpression(
+        CompiledStringExpression<TComponent, TValue> script,
+        IExpression<TComponent>? replaced
+    )
     {
         _script = script;
         Replaced = replaced;
@@ -237,7 +264,8 @@ public sealed class CombinedValueExpression<TValue, TComponent>
     private static bool TryParse(
         string expressionString,
         [NotNullWhen(true)] out CombinedValueExpression<TValue, TComponent>? expression,
-        [NotNullWhen(false)] out string? error)
+        [NotNullWhen(false)] out string? error
+    )
     {
         var candidate = new CombinedValueExpression<TValue, TComponent>(expressionString);
         if (candidate.Validate(out error))
@@ -250,23 +278,26 @@ public sealed class CombinedValueExpression<TValue, TComponent>
         return false;
     }
 
-    IExpression<TComponent> IReplacingExpression<TComponent>.WithReplaced(IExpression<TComponent>? replaced)
-        => new CombinedValueExpression<TValue, TComponent>(_script, replaced);
+    IExpression<TComponent> IReplacingExpression<TComponent>.WithReplaced(IExpression<TComponent>? replaced) =>
+        new CombinedValueExpression<TValue, TComponent>(_script, replaced);
 
     bool ICombinedValueExpression<TComponent>.TryParseSameContext(
         string expressionString,
         [NotNullWhen(true)] out IExpression<TComponent>? expression,
-        [NotNullWhen(false)] out string? error)
-        => TryParseInCombinedContext(expressionString, out expression, out error);
+        [NotNullWhen(false)] out string? error
+    ) => TryParseInCombinedContext(expressionString, out expression, out error);
 
     internal static bool TryParseInCombinedContext(
         string expressionString,
         [NotNullWhen(true)] out IExpression<TComponent>? expression,
-        [NotNullWhen(false)] out string? error)
+        [NotNullWhen(false)] out string? error
+    )
     {
         string? contextError = null;
-        if (StringExpressionParser.ReferencesValue(expressionString)
-            && TryParse(expressionString, out CombinedValueExpression<TValue, TComponent>? contextual, out contextError))
+        if (
+            StringExpressionParser.ReferencesValue(expressionString)
+            && TryParse(expressionString, out CombinedValueExpression<TValue, TComponent>? contextual, out contextError)
+        )
         {
             expression = contextual;
             error = null;
@@ -287,7 +318,9 @@ public sealed class CombinedValueExpression<TValue, TComponent>
 
     public TComponent Evaluate(ExpressionContext context)
     {
-        IExpression<TValue>? below = ComponentExpression<TValue, TComponent>.GetBelowExpression(context.CurrentProperty);
+        IExpression<TValue>? below = ComponentExpression<TValue, TComponent>.GetBelowExpression(
+            context.CurrentProperty
+        );
         return _script.Evaluate(context, below);
     }
 

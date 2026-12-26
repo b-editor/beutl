@@ -25,48 +25,43 @@ public sealed class ShaderAuthoringContractTests
     private static readonly Vector s_translation = new(20, 10);
     private static readonly RenderResourceSlot<ShaderColor> s_colorSlot = new();
     private static readonly RenderResourceSlot<ShaderColor> s_sharedColorSlot = new();
-    private static readonly ShaderDescription s_currentPixelDescription =
-        ShaderDescription.CurrentPixel(
-            CurrentPixelSource,
-            static bindings => bindings.Uniform("amount", 0.75f));
-    private static readonly ShaderDescription s_relocatingDescription =
-        ShaderDescription.WholeSource(
-            TranslateWholeSource,
-            TranslateBounds(),
-            DeclareTranslateUniforms,
-            hitTest: RenderHitTestContract.Custom(
-                s_translation,
-                static (offset, context, point) => context.Inputs[0].HitTest(point - offset)));
-    private static readonly ShaderDescription s_undeclaredRelocatingDescription =
-        ShaderDescription.WholeSource(
-            TranslateWholeSource,
-            TranslateBounds(),
-            DeclareTranslateUniforms);
+    private static readonly ShaderDescription s_currentPixelDescription = ShaderDescription.CurrentPixel(
+        CurrentPixelSource,
+        static bindings => bindings.Uniform("amount", 0.75f)
+    );
+    private static readonly ShaderDescription s_relocatingDescription = ShaderDescription.WholeSource(
+        TranslateWholeSource,
+        TranslateBounds(),
+        DeclareTranslateUniforms,
+        hitTest: RenderHitTestContract.Custom(s_translation, static (offset, context, point) =>
+            context.Inputs[0].HitTest(point - offset)
+        )
+    );
+    private static readonly ShaderDescription s_undeclaredRelocatingDescription = ShaderDescription.WholeSource(
+        TranslateWholeSource,
+        TranslateBounds(),
+        DeclareTranslateUniforms
+    );
 
-    private static ShaderDescription WholeSourceTint(RenderResource<ShaderColor> token)
-        => ShaderDescription.WholeSource(
-            WholeSource,
-            RenderBoundsContract.Identity,
-            bindings => bindings.Resource(
-                "tint",
-                token,
-                ShaderResourceCoordinateSpace.OutputDevice,
-                static (writer, color, _) =>
-                {
-                    color.Uses++;
-                    writer.Set(SKShader.CreateColor(color.Color));
-                }));
+    private static ShaderDescription WholeSourceTint(RenderResource<ShaderColor> token) =>
+        ShaderDescription.WholeSource(WholeSource, RenderBoundsContract.Identity, bindings =>
+            bindings.Resource("tint", token, ShaderResourceCoordinateSpace.OutputDevice, static (writer, color, _) =>
+            {
+                color.Uses++;
+                writer.Set(SKShader.CreateColor(color.Color));
+            })
+        );
 
     [Test]
     public void AParsedSourceCanBeSharedAcrossDescriptions()
     {
         SkslSource parsed = SkslSource.CurrentPixel(CurrentPixelSource);
-        ShaderDescription first = ShaderDescription.CurrentPixel(
-            parsed,
-            static bindings => bindings.Uniform("amount", 0.5f));
-        ShaderDescription second = ShaderDescription.CurrentPixel(
-            parsed,
-            static bindings => bindings.Uniform("amount", 0.25f));
+        ShaderDescription first = ShaderDescription.CurrentPixel(parsed, static bindings =>
+            bindings.Uniform("amount", 0.5f)
+        );
+        ShaderDescription second = ShaderDescription.CurrentPixel(parsed, static bindings =>
+            bindings.Uniform("amount", 0.25f)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -89,12 +84,15 @@ public sealed class ShaderAuthoringContractTests
             description = ShaderDescription.WholeSource(
                 parsed,
                 RenderBoundsContract.Identity,
-                bindings => bindings.Resource(
-                    "tint",
-                    token,
-                    ShaderResourceCoordinateSpace.OutputDevice,
-                    static (writer, color, _) => writer.Set(SKShader.CreateColor(color.Color))),
-                SKShaderTileMode.Decal);
+                bindings =>
+                    bindings.Resource(
+                        "tint",
+                        token,
+                        ShaderResourceCoordinateSpace.OutputDevice,
+                        static (writer, color, _) => writer.Set(SKShader.CreateColor(color.Color))
+                    ),
+                SKShaderTileMode.Decal
+            );
             context.Publish(context.OpaqueSource(SourceDescription(Colors.White)));
         });
 
@@ -113,12 +111,15 @@ public sealed class ShaderAuthoringContractTests
         SkslSource currentPixel = SkslSource.CurrentPixel(CurrentPixelSource);
 
         Assert.That(
-            () => ShaderDescription.WholeSource(
-                currentPixel,
-                RenderBoundsContract.Identity,
-                bindings: null,
-                SKShaderTileMode.Decal),
-            Throws.ArgumentException);
+            () =>
+                ShaderDescription.WholeSource(
+                    currentPixel,
+                    RenderBoundsContract.Identity,
+                    bindings: null,
+                    SKShaderTileMode.Decal
+                ),
+            Throws.ArgumentException
+        );
     }
 
     [Test]
@@ -128,22 +129,22 @@ public sealed class ShaderAuthoringContractTests
         using var node = new DelegateNode(context =>
         {
             RenderResource<ShaderColor> token = context.Borrow(new ShaderColor(SKColors.MediumPurple));
-            failure = Assert.Catch(() => ShaderDescription.WholeSource(
-                WholeSource,
-                RenderBoundsContract.Identity,
-                bindings => bindings.Resource(
-                    "src",
-                    token,
-                    ShaderResourceCoordinateSpace.OutputDevice,
-                    static (writer, color, _) => writer.Set(SKShader.CreateColor(color.Color)))));
+            failure = Assert.Catch(() =>
+                ShaderDescription.WholeSource(WholeSource, RenderBoundsContract.Identity, bindings =>
+                    bindings.Resource(
+                        "src",
+                        token,
+                        ShaderResourceCoordinateSpace.OutputDevice,
+                        static (writer, color, _) => writer.Set(SKShader.CreateColor(color.Color))
+                    )
+                )
+            );
             context.Publish(context.OpaqueSource(SourceDescription(Colors.White)));
         });
 
         Measure(node);
 
-        Assert.That(
-            failure,
-            Is.TypeOf<ArgumentException>().And.Message.Contains("implicit WholeSource input"));
+        Assert.That(failure, Is.TypeOf<ArgumentException>().And.Message.Contains("implicit WholeSource input"));
     }
 
     [Test]
@@ -193,18 +194,12 @@ public sealed class ShaderAuthoringContractTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => ShaderDescription.CurrentPixel(CurrentPixelSource),
-                Throws.TypeOf<ArgumentException>());
-            Assert.That(
-                () => ShaderDescription.CurrentPixel(
-                    CurrentPixelSource,
-                    static bindings =>
+            Assert.That(() => ShaderDescription.CurrentPixel(CurrentPixelSource), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => ShaderDescription.CurrentPixel(CurrentPixelSource, static bindings =>
                     {
                         bindings.Uniform("amount", 0.5f);
                         bindings.Uniform("amount", 0.75f);
-                    }),
-                Throws.TypeOf<ArgumentException>());
+                    }), Throws.TypeOf<ArgumentException>());
         });
     }
 
@@ -229,7 +224,8 @@ public sealed class ShaderAuthoringContractTests
                         {
                             shared.Uses++;
                             writer.Set(SKShader.CreateColor(shared.Color));
-                        });
+                        }
+                    );
                     bindings.Resource(
                         "tintB",
                         token,
@@ -240,8 +236,10 @@ public sealed class ShaderAuthoringContractTests
                             shared.Uses++;
                             shared.LastOpacity = opacity;
                             writer.Set(SKShader.CreateColor(shared.Color.WithAlpha((byte)(opacity * 255))));
-                        });
-                });
+                        }
+                    );
+                }
+            );
             RenderFragmentHandle source = context.OpaqueSource(SourceDescription(Colors.White));
             context.Publish(context.Shader(source, description));
         });
@@ -265,18 +263,21 @@ public sealed class ShaderAuthoringContractTests
         {
             RenderResource<ShaderColor> token = context.Borrow(color);
             RenderResourceBinding binding = s_sharedColorSlot.Bind(token);
-            failure = Assert.Throws<ArgumentException>(() => ShaderDescription.WholeSource(
-                WholeSource,
-                RenderBoundsContract.Identity,
-                bindings => bindings.Resource(
-                    "tint",
-                    token,
-                    ShaderResourceCoordinateSpace.OutputDevice,
-                    static (writer, shared, _) => writer.Set(SKShader.CreateColor(shared.Color))),
-                hitTest: RenderHitTestContract.FromSlot<ShaderColor>(
-                    s_sharedColorSlot,
-                    static (_, _) => true),
-                hitTestResources: [binding, binding]));
+            failure = Assert.Throws<ArgumentException>(() =>
+                ShaderDescription.WholeSource(
+                    WholeSource,
+                    RenderBoundsContract.Identity,
+                    bindings =>
+                        bindings.Resource(
+                            "tint",
+                            token,
+                            ShaderResourceCoordinateSpace.OutputDevice,
+                            static (writer, shared, _) => writer.Set(SKShader.CreateColor(shared.Color))
+                        ),
+                    hitTest: RenderHitTestContract.FromSlot<ShaderColor>(s_sharedColorSlot, static (_, _) => true),
+                    hitTestResources: [binding, binding]
+                )
+            );
             context.Publish(context.OpaqueSource(SourceDescription(Colors.White)));
         });
 
@@ -289,14 +290,18 @@ public sealed class ShaderAuthoringContractTests
     public void ShaderDescription_IsAuthorableWithoutLeakingHowAStageCarriesItsBindings()
     {
         Assert.That(
-            typeof(ShaderDescription).GetMethods(BindingFlags.Public | BindingFlags.Static)
+            typeof(ShaderDescription)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
                 .Where(static method => method.Name is "CurrentPixel" or "WholeSource")
-                .All(static method => method.GetParameters().Any(static parameter =>
-                    parameter.ParameterType == typeof(Action<ShaderBindingBuilder>))),
+                .All(static method =>
+                    method
+                        .GetParameters()
+                        .Any(static parameter => parameter.ParameterType == typeof(Action<ShaderBindingBuilder>))
+                ),
             Is.True,
-            "the builder is how an author declares a stage's bindings, so it has to be reachable");
+            "the builder is how an author declares a stage's bindings, so it has to be reachable"
+        );
     }
-
 
     [Test]
     public void AWholeSourceShaderThatRelocatesItsInput_HitsWhereItsDeclaredContractSays()
@@ -314,8 +319,11 @@ public sealed class ShaderAuthoringContractTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(measurement.OutputBounds, Is.EqualTo(s_bounds.Translate(s_translation)),
-                "the bounds contract already says the content moved");
+            Assert.That(
+                measurement.OutputBounds,
+                Is.EqualTo(s_bounds.Translate(s_translation)),
+                "the bounds contract already says the content moved"
+            );
             Assert.That(hitWhereTheContentMoved, Is.True, "the produced pixels are here");
             Assert.That(hitWhereTheContentLeft, Is.False, "the original location is transparent now");
         }
@@ -350,19 +358,20 @@ public sealed class ShaderAuthoringContractTests
             ShaderDescription description = ShaderDescription.WholeSource(
                 WholeSource,
                 RenderBoundsContract.Identity,
-                bindings => bindings.Resource(
-                    "tint",
-                    token,
-                    ShaderResourceCoordinateSpace.OutputDevice,
-                    static (writer, tint, _) => writer.Set(SKShader.CreateColor(tint.Color))),
-                hitTest: RenderHitTestContract.FromSlot<ShaderColor>(
-                    s_colorSlot,
-                    static (tint, point) =>
-                    {
-                        tint.HitTests++;
-                        return tint.Color.Alpha > 0 && point.X < 4;
-                    }),
-                hitTestResources: [s_colorSlot.Bind(token)]);
+                bindings =>
+                    bindings.Resource(
+                        "tint",
+                        token,
+                        ShaderResourceCoordinateSpace.OutputDevice,
+                        static (writer, tint, _) => writer.Set(SKShader.CreateColor(tint.Color))
+                    ),
+                hitTest: RenderHitTestContract.FromSlot<ShaderColor>(s_colorSlot, static (tint, point) =>
+                {
+                    tint.HitTests++;
+                    return tint.Color.Alpha > 0 && point.X < 4;
+                }),
+                hitTestResources: [s_colorSlot.Bind(token)]
+            );
             RenderFragmentHandle source = context.OpaqueSource(SourceDescription(Colors.White));
             context.Publish(context.Shader(source, description));
         });
@@ -381,16 +390,19 @@ public sealed class ShaderAuthoringContractTests
     public void AWholeSourceDescriptionDeclaringAnUninitializedHitTest_IsRejectedWhereItIsDeclared()
     {
         Assert.That(
-            () => ShaderDescription.WholeSource(
-                TranslateWholeSource,
-                TranslateBounds(),
-                DeclareTranslateUniforms,
-                hitTest: default(RenderHitTestContract)),
-            Throws.ArgumentException.With.Message.Contains("uninitialized"));
+            () =>
+                ShaderDescription.WholeSource(
+                    TranslateWholeSource,
+                    TranslateBounds(),
+                    DeclareTranslateUniforms,
+                    hitTest: default(RenderHitTestContract)
+                ),
+            Throws.ArgumentException.With.Message.Contains("uninitialized")
+        );
     }
 
-    private static OpaqueRenderDescription SourceDescription(Color color)
-        => OpaqueRenderDescription.Create(
+    private static OpaqueRenderDescription SourceDescription(Color color) =>
+        OpaqueRenderDescription.Create(
             color,
             static (session, current) =>
             {
@@ -401,18 +413,19 @@ public sealed class ShaderAuthoringContractTests
             OpaqueRenderBoundsContract.Source(s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
-
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
 
     private static Point MovedPoint() => new Point(4, 3) + s_translation;
 
     private static Point VacatedPoint() => new(4, 3);
 
-    private static RenderBoundsContract TranslateBounds()
-        => RenderBoundsContract.Create(
+    private static RenderBoundsContract TranslateBounds() =>
+        RenderBoundsContract.Create(
             s_translation,
             static (offset, bounds) => bounds.Translate(offset),
-            static (offset, required) => required.Translate(-offset));
+            static (offset, required) => required.Translate(-offset)
+        );
 
     private static void DeclareTranslateUniforms(ShaderBindingBuilder bindings)
     {
@@ -420,30 +433,36 @@ public sealed class ShaderAuthoringContractTests
         bindings.Uniform("dy", (float)s_translation.Y);
     }
 
-    private static RenderNodeRenderer CreateHitTestRenderer(RenderNode node)
-        => new(
+    private static RenderNodeRenderer CreateHitTestRenderer(RenderNode node) =>
+        new(
             node,
             new RenderNodeRenderRequest
             {
                 Intent = RenderIntent.Preview,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
     private static RenderNodeMeasurement Measure(RenderNode node)
     {
         using var renderer = new RenderNodeRenderer(
             node,
-            new RenderNodeRenderRequest { Intent = RenderIntent.Preview });
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview }
+        );
         return renderer.Measure();
     }
 
     private static RenderNodeRasterization Rasterize(RenderNode node)
     {
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, new CpuTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            new CpuTargetFactory()
+        );
         return renderer.Rasterize();
     }
 

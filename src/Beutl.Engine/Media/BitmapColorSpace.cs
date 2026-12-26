@@ -26,7 +26,8 @@ public sealed class BitmapColorSpace : IEquatable<BitmapColorSpace>
     public static BitmapColorSpace? CreateIcc(ReadOnlySpan<byte> iccData)
     {
         using var icc = SKColorSpaceIccProfile.Create(iccData);
-        if (icc == null) return null;
+        if (icc == null)
+            return null;
         // Skia reads some profiles it cannot make a color space of, such as CMYK ones.
         var skCs = SKColorSpace.CreateIcc(iccData);
         return skCs == null ? null : new BitmapColorSpace(skCs);
@@ -40,11 +41,14 @@ public sealed class BitmapColorSpace : IEquatable<BitmapColorSpace>
 
     // The seven transfer-function parameters and the nine entries of the matrix to XYZ D50 that IPC messages and proxy
     // indexes carry for this color space.
-    internal (BitmapColorSpaceTransferFn TransferFn, float[] ToXyzD50) ToTransferAndMatrix()
-        => (GetNumericalTransferFunction(), ToColorSpaceXyz().Values.ToArray());
+    internal (BitmapColorSpaceTransferFn TransferFn, float[] ToXyzD50) ToTransferAndMatrix() =>
+        (GetNumericalTransferFunction(), ToColorSpaceXyz().Values.ToArray());
 
     // The color space of those values, with sRGB and linear sRGB as their shared instances; null when Skia cannot make one.
-    internal static BitmapColorSpace? FromTransferAndMatrix(BitmapColorSpaceTransferFn transferFn, BitmapColorSpaceXyz toXyzD50)
+    internal static BitmapColorSpace? FromTransferAndMatrix(
+        BitmapColorSpaceTransferFn transferFn,
+        BitmapColorSpaceXyz toXyzD50
+    )
     {
         if (toXyzD50 == BitmapColorSpaceXyz.Srgb)
         {
@@ -91,8 +95,10 @@ public sealed class BitmapColorSpace : IEquatable<BitmapColorSpace>
 
     public bool Equals(BitmapColorSpace? other)
     {
-        if (other is null) return false;
-        if (ReferenceEquals(this, other)) return true;
+        if (other is null)
+            return false;
+        if (ReferenceEquals(this, other))
+            return true;
         return SKColorSpace.Equal(_skColorSpace, other._skColorSpace);
     }
 

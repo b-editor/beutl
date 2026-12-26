@@ -13,14 +13,12 @@ public readonly struct RenderInputReadback : IEquatable<RenderInputReadback>
     }
 
     /// <summary>Does not schedule CPU readback for any runtime value from the authored input.</summary>
-    public static RenderInputReadback None { get; } = new(
-        RenderInputReadbackKind.None,
-        Array.AsReadOnly(Array.Empty<int>()));
+    public static RenderInputReadback None { get; } =
+        new(RenderInputReadbackKind.None, Array.AsReadOnly(Array.Empty<int>()));
 
     /// <summary>Schedules CPU readback for every runtime value produced by the authored input.</summary>
-    public static RenderInputReadback All { get; } = new(
-        RenderInputReadbackKind.All,
-        Array.AsReadOnly(Array.Empty<int>()));
+    public static RenderInputReadback All { get; } =
+        new(RenderInputReadbackKind.All, Array.AsReadOnly(Array.Empty<int>()));
 
     /// <summary>Gets the sorted local runtime-value indices selected by <see cref="Values"/>.</summary>
     public IReadOnlyList<int> ValueIndices => _valueIndices ?? Array.Empty<int>();
@@ -34,9 +32,7 @@ public readonly struct RenderInputReadback : IEquatable<RenderInputReadback>
             throw new ArgumentException("At least one input value index is required.", nameof(valueIndices));
         if (result.Any(static index => index < 0))
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(valueIndices),
-                "Input value indices must be non-negative.");
+            throw new ArgumentOutOfRangeException(nameof(valueIndices), "Input value indices must be non-negative.");
         }
 
         Array.Sort(result);
@@ -46,16 +42,13 @@ public readonly struct RenderInputReadback : IEquatable<RenderInputReadback>
                 throw new ArgumentException("Input value indices must be unique.", nameof(valueIndices));
         }
 
-        return new RenderInputReadback(
-            RenderInputReadbackKind.Values,
-            Array.AsReadOnly(result));
+        return new RenderInputReadback(RenderInputReadbackKind.Values, Array.AsReadOnly(result));
     }
 
-    public bool Equals(RenderInputReadback other)
-        => _kind == other._kind && ValueIndices.SequenceEqual(other.ValueIndices);
+    public bool Equals(RenderInputReadback other) =>
+        _kind == other._kind && ValueIndices.SequenceEqual(other.ValueIndices);
 
-    public override bool Equals(object? obj)
-        => obj is RenderInputReadback other && Equals(other);
+    public override bool Equals(object? obj) => obj is RenderInputReadback other && Equals(other);
 
     public override int GetHashCode()
     {
@@ -66,19 +59,17 @@ public readonly struct RenderInputReadback : IEquatable<RenderInputReadback>
         return hash.ToHashCode();
     }
 
-    public static bool operator ==(RenderInputReadback left, RenderInputReadback right)
-        => left.Equals(right);
+    public static bool operator ==(RenderInputReadback left, RenderInputReadback right) => left.Equals(right);
 
-    public static bool operator !=(RenderInputReadback left, RenderInputReadback right)
-        => !left.Equals(right);
+    public static bool operator !=(RenderInputReadback left, RenderInputReadback right) => !left.Equals(right);
 
     internal bool RequiresAnyReadback => _kind is RenderInputReadbackKind.All or RenderInputReadbackKind.Values;
 
     internal int StructuralKind => (int)_kind;
 
-    internal bool RequiresValue(int localIndex)
-        => _kind == RenderInputReadbackKind.All
-           || (_kind == RenderInputReadbackKind.Values && BinarySearch(ValueIndices, localIndex) >= 0);
+    internal bool RequiresValue(int localIndex) =>
+        _kind == RenderInputReadbackKind.All
+        || (_kind == RenderInputReadbackKind.Values && BinarySearch(ValueIndices, localIndex) >= 0);
 
     internal void ThrowIfUninitialized(string parameterName)
     {
@@ -86,13 +77,12 @@ public readonly struct RenderInputReadback : IEquatable<RenderInputReadback>
         {
             throw new ArgumentException(
                 "default(RenderInputReadback) is uninitialized; use None, All, or Values.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
-    internal void ValidateRuntimeCount(
-        RenderValueCardinality cardinality,
-        int valueCount)
+    internal void ValidateRuntimeCount(RenderValueCardinality cardinality, int valueCount)
     {
         if (_kind != RenderInputReadbackKind.Values)
             return;
@@ -104,7 +94,8 @@ public readonly struct RenderInputReadback : IEquatable<RenderInputReadback>
             if (isImpossible || isGuaranteedButMissing)
             {
                 throw new InvalidOperationException(
-                    "A render operation declared readback for a local input value index that was not produced at runtime.");
+                    "A render operation declared readback for a local input value index that was not produced at runtime."
+                );
             }
         }
     }

@@ -41,8 +41,10 @@ public partial class PathFigureListItemEditor : UserControl, IListItemEditor, IF
 
     private void EditInFrameClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PathFigureEditorViewModel { IsDisposed: false } viewModel
-            && viewModel.GetService<PathEditorViewModel>() is { } pathEditor)
+        if (
+            DataContext is PathFigureEditorViewModel { IsDisposed: false } viewModel
+            && viewModel.GetService<PathEditorViewModel>() is { } pathEditor
+        )
         {
             pathEditor.StartEdit(viewModel);
         }
@@ -50,8 +52,10 @@ public partial class PathFigureListItemEditor : UserControl, IListItemEditor, IF
 
     private void EditInTabClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PathFigureEditorViewModel { IsDisposed: false } viewModel
-            && viewModel.GetService<IEditorContext>() is { } editorContext)
+        if (
+            DataContext is PathFigureEditorViewModel { IsDisposed: false } viewModel
+            && viewModel.GetService<IEditorContext>() is { } editorContext
+        )
         {
             PathFigure? figure = viewModel.Value.Value;
             var context = PathEditorTabViewModel.FindReusable(editorContext, figure)
@@ -76,9 +80,11 @@ public partial class PathFigureListItemEditor : UserControl, IListItemEditor, IF
 
     private void Edit_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PathFigureEditorViewModel { IsDisposed: false } viewModel
+        if (
+            DataContext is PathFigureEditorViewModel { IsDisposed: false } viewModel
             && viewModel.GetService<PathEditorViewModel>() is { } pathEditor
-            && sender is ToggleButton btn)
+            && sender is ToggleButton btn
+        )
         {
             btn.IsChecked = btn.IsChecked != true;
 
@@ -95,8 +101,7 @@ public partial class PathFigureListItemEditor : UserControl, IListItemEditor, IF
 
     private void AddClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PathFigureEditorViewModel { IsDisposed: false } viewModel
-            && sender is FAMenuFlyoutItem item)
+        if (DataContext is PathFigureEditorViewModel { IsDisposed: false } viewModel && sender is FAMenuFlyoutItem item)
         {
             try
             {

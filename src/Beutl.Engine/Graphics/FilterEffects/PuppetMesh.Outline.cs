@@ -34,7 +34,10 @@ internal sealed partial class PuppetMesh
         void Add(int start, int end, int opposite, int triangle)
         {
             ref TriangleWarpRenderer.OutlineEdge? edge = ref CollectionsMarshal.GetValueRefOrAddDefault(
-                edges, (Math.Min(start, end), Math.Max(start, end)), out bool shared);
+                edges,
+                (Math.Min(start, end), Math.Max(start, end)),
+                out bool shared
+            );
             edge = shared ? null : new TriangleWarpRenderer.OutlineEdge(start, end, opposite, triangle);
         }
     }

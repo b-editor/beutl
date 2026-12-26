@@ -25,9 +25,10 @@ public static class ElementTransitionEdits
     public static ClipTransition? GetDecidingTransition(Element element, ElementEdge edge)
     {
         ArgumentNullException.ThrowIfNull(element);
-        TransitionBoundary? boundary = edge == ElementEdge.Start
-            ? ElementTransitions.GetBoundaryAtStart(element)
-            : ElementTransitions.GetBoundaryAtEnd(element);
+        TransitionBoundary? boundary =
+            edge == ElementEdge.Start
+                ? ElementTransitions.GetBoundaryAtStart(element)
+                : ElementTransitions.GetBoundaryAtEnd(element);
         return boundary?.Transition ?? GetTransition(element, edge);
     }
 
@@ -41,7 +42,8 @@ public static class ElementTransitionEdits
     public static bool SetTransition(Element element, ElementEdge edge, ClipTransition? transition)
     {
         ArgumentNullException.ThrowIfNull(element);
-        if (ReferenceEquals(GetTransition(element, edge), transition)) return false;
+        if (ReferenceEquals(GetTransition(element, edge), transition))
+            return false;
 
         if (edge == ElementEdge.Start)
             element.EnterTransition.Value = transition;
@@ -59,10 +61,10 @@ public static class ElementTransitionEdits
     {
         ArgumentNullException.ThrowIfNull(type);
         return type.IsAssignableTo(typeof(ClipTransition))
-               && !type.IsAbstract
-               && !type.ContainsGenericParameters
-               && !type.IsAssignableTo(typeof(IFallback))
-               && type.GetConstructor(Type.EmptyTypes) != null;
+            && !type.IsAbstract
+            && !type.ContainsGenericParameters
+            && !type.IsAssignableTo(typeof(IFallback))
+            && type.GetConstructor(Type.EmptyTypes) != null;
     }
 
     /// <summary>
@@ -75,49 +77,61 @@ public static class ElementTransitionEdits
         return IsTransitionType(type, ResolveConfiguredItem(library, libraryItemId));
     }
 
-    internal static bool IsTransitionType(Type type, SingleTypeLibraryItem? configured)
-        => IsTransitionType(type) || IsConfiguredTransitionType(type, configured);
+    internal static bool IsTransitionType(Type type, SingleTypeLibraryItem? configured) =>
+        IsTransitionType(type) || IsConfiguredTransitionType(type, configured);
 
-    internal static SingleTypeLibraryItem? ResolveConfiguredItem(LibraryService? library, string? libraryItemId)
-        => string.IsNullOrWhiteSpace(libraryItemId)
-            ? null
-            : library?.FindItem(libraryItemId) as SingleTypeLibraryItem;
+    internal static SingleTypeLibraryItem? ResolveConfiguredItem(LibraryService? library, string? libraryItemId) =>
+        string.IsNullOrWhiteSpace(libraryItemId) ? null : library?.FindItem(libraryItemId) as SingleTypeLibraryItem;
 
-    internal static bool IsConfiguredTransitionType(Type type, SingleTypeLibraryItem? item)
-        => type.IsAssignableTo(typeof(ClipTransition))
-           && !type.IsAbstract
-           && !type.ContainsGenericParameters
-           && !type.IsAssignableTo(typeof(IFallback))
-           && item is { InstanceFactory: not null }
-           && item.ImplementationType == type;
+    internal static bool IsConfiguredTransitionType(Type type, SingleTypeLibraryItem? item) =>
+        type.IsAssignableTo(typeof(ClipTransition))
+        && !type.IsAbstract
+        && !type.ContainsGenericParameters
+        && !type.IsAssignableTo(typeof(IFallback))
+        && item is { InstanceFactory: not null }
+        && item.ImplementationType == type;
 
     /// <summary>Creates a transition of <paramref name="transitionType"/> lasting <paramref name="duration"/>.</summary>
-    public static ClipTransition CreateTransition(Type transitionType, MediaTime duration)
-        => CreateTransition(transitionType, duration, null, null);
+    public static ClipTransition CreateTransition(Type transitionType, MediaTime duration) =>
+        CreateTransition(transitionType, duration, null, null);
 
     public static ClipTransition CreateTransition(
-        Type transitionType, MediaTime duration, LibraryService? library, string? libraryItemId)
-        => CreateTransition(transitionType, duration, ResolveConfiguredItem(library, libraryItemId));
+        Type transitionType,
+        MediaTime duration,
+        LibraryService? library,
+        string? libraryItemId
+    ) => CreateTransition(transitionType, duration, ResolveConfiguredItem(library, libraryItemId));
 
     internal static ClipTransition CreateTransition(
-        Type transitionType, MediaTime duration, SingleTypeLibraryItem? configured)
+        Type transitionType,
+        MediaTime duration,
+        SingleTypeLibraryItem? configured
+    )
     {
         ArgumentNullException.ThrowIfNull(transitionType);
         if (!IsTransitionType(transitionType) && !IsConfiguredTransitionType(transitionType, configured))
         {
-            throw new ArgumentException($"'{transitionType}' is not a transition type that can be created.", nameof(transitionType));
+            throw new ArgumentException(
+                $"'{transitionType}' is not a transition type that can be created.",
+                nameof(transitionType)
+            );
         }
 
         return CreateTransitionFromItem(transitionType, duration, configured);
     }
 
     private static ClipTransition CreateTransitionFromItem(
-        Type transitionType, MediaTime duration, SingleTypeLibraryItem? configured)
+        Type transitionType,
+        MediaTime duration,
+        SingleTypeLibraryItem? configured
+    )
     {
         object instance = LibraryItemFactory.CreateInstance(configured, transitionType);
         if (instance is not ClipTransition transition)
         {
-            throw new InvalidOperationException($"Could not create a {typeof(ClipTransition)} from '{transitionType}'.");
+            throw new InvalidOperationException(
+                $"Could not create a {typeof(ClipTransition)} from '{transitionType}'."
+            );
         }
 
         transition.Duration.Value = duration;
@@ -128,25 +142,37 @@ public static class ElementTransitionEdits
     /// Creates a transition of <paramref name="transitionType"/> with the timing of <paramref name="source"/>,
     /// so a boundary can change how it blends without moving.
     /// </summary>
-    public static ClipTransition ChangeType(ClipTransition source, Type transitionType)
-        => ChangeType(source, transitionType, null, null);
+    public static ClipTransition ChangeType(ClipTransition source, Type transitionType) =>
+        ChangeType(source, transitionType, null, null);
 
     public static ClipTransition ChangeType(
-        ClipTransition source, Type transitionType, LibraryService? library, string? libraryItemId)
-        => ChangeType(source, transitionType, ResolveConfiguredItem(library, libraryItemId));
+        ClipTransition source,
+        Type transitionType,
+        LibraryService? library,
+        string? libraryItemId
+    ) => ChangeType(source, transitionType, ResolveConfiguredItem(library, libraryItemId));
 
     internal static ClipTransition ChangeType(
-        ClipTransition source, Type transitionType, SingleTypeLibraryItem? configured)
+        ClipTransition source,
+        Type transitionType,
+        SingleTypeLibraryItem? configured
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         bool useFactory = IsConfiguredTransitionType(transitionType, configured);
         if (!IsTransitionType(transitionType) && !useFactory)
         {
-            throw new ArgumentException($"'{transitionType}' is not a transition type that can be created.", nameof(transitionType));
+            throw new ArgumentException(
+                $"'{transitionType}' is not a transition type that can be created.",
+                nameof(transitionType)
+            );
         }
 
         ClipTransition transition = CreateTransitionFromItem(
-            transitionType, source.Duration.Value, useFactory ? configured : null);
+            transitionType,
+            source.Duration.Value,
+            useFactory ? configured : null
+        );
         if (!useFactory)
         {
             transition.Easing.Value = source.Easing.Value;
@@ -177,7 +203,7 @@ public static class ElementTransitionEdits
     {
         ArgumentNullException.ThrowIfNull(element);
         return FindLockedPartner(element, edge) is { } partner
-               && GetTransition(partner, Opposite(edge)) is { IsEnabled.Value: true };
+            && GetTransition(partner, Opposite(edge)) is { IsEnabled.Value: true };
     }
 
     /// <summary>
@@ -189,22 +215,22 @@ public static class ElementTransitionEdits
     {
         ArgumentNullException.ThrowIfNull(element);
         return edge == ElementEdge.End
-               && FindLockedPartner(element, edge) is { EnterTransition.Value.IsEnabled.Value: true };
+            && FindLockedPartner(element, edge) is { EnterTransition.Value.IsEnabled.Value: true };
     }
 
     private static Element? FindLockedPartner(Element element, ElementEdge edge)
     {
-        return FindPartner(element, edge) is { } partner && FindEditablePartner(element, edge) == null
-            ? partner
-            : null;
+        return FindPartner(element, edge) is { } partner && FindEditablePartner(element, edge) == null ? partner : null;
     }
 
-    private static ElementEdge Opposite(ElementEdge edge) => edge == ElementEdge.Start ? ElementEdge.End : ElementEdge.Start;
+    private static ElementEdge Opposite(ElementEdge edge) =>
+        edge == ElementEdge.Start ? ElementEdge.End : ElementEdge.Start;
 
     internal static Element? FindEditablePartner(Element element, ElementEdge edge)
     {
         Element? partner = FindPartner(element, edge);
-        if (partner == null || partner.HierarchicalParent is not Scene scene) return partner;
+        if (partner == null || partner.HierarchicalParent is not Scene scene)
+            return partner;
 
         return scene.IsElementLocked(partner) ? null : partner;
     }

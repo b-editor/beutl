@@ -13,7 +13,8 @@ public sealed class RawTargetCommandSession
         ImmediateCanvas canvas,
         RenderIntent intent,
         RenderRequestPurpose purpose,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         _token = token;
         _canvas = canvas;
@@ -24,17 +25,29 @@ public sealed class RawTargetCommandSession
 
     public ImmediateCanvas Canvas
     {
-        get { _token.ThrowIfInactive(); return _canvas; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _canvas;
+        }
     }
 
     public RenderIntent Intent
     {
-        get { _token.ThrowIfInactive(); return _intent; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _intent;
+        }
     }
 
     public RenderRequestPurpose Purpose
     {
-        get { _token.ThrowIfInactive(); return _purpose; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _purpose;
+        }
     }
 
     /// <summary>Uses the resource bound to a declared slot.</summary>

@@ -60,7 +60,8 @@ public sealed class DecoderRegistry
 
     public DecoderFileExtensions FileExtensions { get; }
 
-    private void OnPriorityChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => Invalidate();
+    private void OnPriorityChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) =>
+        Invalidate();
 
     // Has what depends on the decoders asked of them again, such as media that none could open. A registered one can open more once the
     // library it needs is installed.
@@ -80,7 +81,8 @@ public sealed class DecoderRegistry
         {
             if (_ordered.Count == 0)
             {
-                IDecoderInfo[] preferred = _configuration.DecoderPriority.Select(v => v.Type)
+                IDecoderInfo[] preferred = _configuration
+                    .DecoderPriority.Select(v => v.Type)
                     .Where(v => v != null)
                     .Select(t => _registered.FirstOrDefault(v => v.GetType() == t))
                     .Where(v => v != null)
@@ -102,8 +104,12 @@ public sealed class DecoderRegistry
         // Proxy is best-effort and must never break original playback: any proxy-side fault
         // degrades to the original-decode path below. A generated proxy has no audio, so substitute it
         // only for video-only opens; an Audio/AudioVideo request keeps reading the original audio track.
-        if (options.PreferProxy && options.StreamsToLoad == MediaMode.Video && ProxyResolver is { } resolver
-            && TryOpenProxy(file, options, resolver) is { } proxyReader)
+        if (
+            options.PreferProxy
+            && options.StreamsToLoad == MediaMode.Video
+            && ProxyResolver is { } resolver
+            && TryOpenProxy(file, options, resolver) is { } proxyReader
+        )
         {
             return proxyReader;
         }
@@ -134,7 +140,8 @@ public sealed class DecoderRegistry
                 s_logger.LogWarning(
                     "Failed to open media file '{File}' with any registered decoder ({DecoderCount} tried).",
                     file,
-                    decoders.Length);
+                    decoders.Length
+                );
             }
             return null;
         }
@@ -155,8 +162,10 @@ public sealed class DecoderRegistry
             if (capable && reader.HasVideo)
             {
                 var info = reader.VideoInfo;
-                if (info.DeinterlaceStatus == DeinterlaceApplicationStatus.Applied
-                    || (!force && info.DeinterlaceStatus == DeinterlaceApplicationStatus.NotNeededProgressive))
+                if (
+                    info.DeinterlaceStatus == DeinterlaceApplicationStatus.Applied
+                    || (!force && info.DeinterlaceStatus == DeinterlaceApplicationStatus.NotNeededProgressive)
+                )
                 {
                     fallback?.Dispose();
                     return reader;
@@ -185,7 +194,10 @@ public sealed class DecoderRegistry
         var unfiltered = options with { Deinterlace = VideoDeinterlaceOptions.Default };
         foreach (IDecoderInfo decoder in decoders)
         {
-            if (!decoder.Capabilities.Supports(deinterlace) || TryOpenDecoder(decoder, file, unfiltered) is not { } reader)
+            if (
+                !decoder.Capabilities.Supports(deinterlace)
+                || TryOpenDecoder(decoder, file, unfiltered) is not { } reader
+            )
                 continue;
             if (reader.HasVideo)
             {
@@ -203,7 +215,8 @@ public sealed class DecoderRegistry
             s_logger.LogWarning(
                 "Failed to open media file '{File}' with any registered decoder ({DecoderCount} tried).",
                 file,
-                decoders.Length);
+                decoders.Length
+            );
         }
 
         return fallback;
@@ -224,7 +237,8 @@ public sealed class DecoderRegistry
 
     private static MediaReader WithFallbackStatus(MediaReader reader, VideoDeinterlaceOptions options)
     {
-        if (!reader.HasVideo) return reader;
+        if (!reader.HasVideo)
+            return reader;
         var info = reader.VideoInfo;
         var status = options.GetFallbackStatus(info.DetectedFieldOrder);
         return info.DeinterlaceStatus == status
@@ -241,12 +255,16 @@ public sealed class DecoderRegistry
         {
             var sourceUri = ToFileUri(file);
             var deinterlace = options.Deinterlace.Normalize();
-            if (resolver.Resolve(sourceUri, options.PreferredProxyPreset, deinterlace) is { } resolution
+            if (
+                resolver.Resolve(sourceUri, options.PreferredProxyPreset, deinterlace) is { } resolution
                 && resolution.Deinterlace == deinterlace
-                && (deinterlace.Mode == DeinterlaceMode.Off
+                && (
+                    deinterlace.Mode == DeinterlaceMode.Off
                     || resolution.DeinterlaceStatus == DeinterlaceApplicationStatus.Applied
                     || deinterlace.Mode == DeinterlaceMode.Auto
-                    && resolution.DeinterlaceStatus == DeinterlaceApplicationStatus.NotNeededProgressive))
+                        && resolution.DeinterlaceStatus == DeinterlaceApplicationStatus.NotNeededProgressive
+                )
+            )
             {
                 pin = resolver.Pin(resolution);
                 var proxyOptions = options with { PreferProxy = false, Deinterlace = VideoDeinterlaceOptions.Default };
@@ -264,7 +282,8 @@ public sealed class DecoderRegistry
             s_logger.LogWarning(
                 ex,
                 "Proxy resolution or open failed for '{File}'; falling back to the original media.",
-                file);
+                file
+            );
         }
 
         pin?.Dispose();

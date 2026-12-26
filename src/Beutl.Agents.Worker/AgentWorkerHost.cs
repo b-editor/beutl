@@ -18,10 +18,14 @@ internal sealed class AgentWorkerHost
     {
         _rpc = new AgentJsonRpc(input, output, CommandAsync);
         _node = new Lazy<Task<EmbeddedNode>>(() =>
-            Task.Run(() => EmbeddedNode.StartAsync(
-                libNode,
-                json => _rpc.Notify("agent/event", JsonSerializer.Deserialize<JsonElement>(json)),
-                RequestHostAsync)));
+            Task.Run(() =>
+                EmbeddedNode.StartAsync(
+                    libNode,
+                    json => _rpc.Notify("agent/event", JsonSerializer.Deserialize<JsonElement>(json)),
+                    RequestHostAsync
+                )
+            )
+        );
     }
 
     internal async Task RunAsync()
@@ -37,7 +41,11 @@ internal sealed class AgentWorkerHost
         }
     }
 
-    private async Task<JsonElement?> CommandAsync(string method, JsonElement? parameters, CancellationToken cancellationToken)
+    private async Task<JsonElement?> CommandAsync(
+        string method,
+        JsonElement? parameters,
+        CancellationToken cancellationToken
+    )
     {
         if (method == "shutdown")
         {
@@ -64,7 +72,9 @@ internal sealed class AgentWorkerHost
             var threadId = parameters!.Value.GetProperty("threadId");
             try
             {
-                await node.InvokeAsync(AgentJson.ToElement(new { method = "session/close", @params = new { threadId } }))
+                await node.InvokeAsync(
+                        AgentJson.ToElement(new { method = "session/close", @params = new { threadId } })
+                    )
                     .ConfigureAwait(false);
             }
             catch (Exception ex)

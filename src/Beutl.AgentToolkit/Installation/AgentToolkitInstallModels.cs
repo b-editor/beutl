@@ -18,10 +18,7 @@ public enum McpConfigFormat
     CodexToml,
 }
 
-public sealed record AgentToolkitAsset(
-    AgentToolkitAssetKind Kind,
-    string RelativePath,
-    string Content)
+public sealed record AgentToolkitAsset(AgentToolkitAssetKind Kind, string RelativePath, string Content)
 {
     // The optional group the asset belongs to (AgentToolkitOptionalGroups), or null for an asset that is always
     // offered. A group's assets are bundled, but installed, served and listed only while a setting turns it on.
@@ -73,8 +70,7 @@ public sealed record AgentToolkitInstallOptions
 
     // Typically BEUTL_HOME, so the server discovers the editors of the same profile as the
     // installing Beutl; the agent configuration never carries the live MCP token or a URL.
-    public IReadOnlyDictionary<string, string> McpEnvironment { get; init; }
-        = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> McpEnvironment { get; init; } = new Dictionary<string, string>();
 
     // The files an earlier install wrote, with the hashes of what it wrote (from the install manifest).
     // A skill or subagent file whose content no longer matches, or that no install recorded, is backed
@@ -84,7 +80,8 @@ public sealed record AgentToolkitInstallOptions
 
 public sealed record AgentToolkitInstallResult(
     IReadOnlyList<string> InstalledFiles,
-    IReadOnlyList<InstalledFileRecord> AssetFileRecords)
+    IReadOnlyList<InstalledFileRecord> AssetFileRecords
+)
 {
     // Set when the JSON MCP configuration has comments and needed a change: writing it would drop the
     // comments, so it was left unchanged and the user has to make the edit.
@@ -103,10 +100,8 @@ public sealed record ManualMcpEdit(string ConfigPath, string Snippet, IReadOnlyL
 
 public sealed record BackedUpFile(string Path, string BackupPath);
 
-public sealed record AgentToolkitMcpServerCommand(
-    string Command,
-    IReadOnlyList<string> Arguments)
+public sealed record AgentToolkitMcpServerCommand(string Command, IReadOnlyList<string> Arguments)
 {
-    public static string[] ParseArguments(string text)
-        => text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    public static string[] ParseArguments(string text) =>
+        text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }

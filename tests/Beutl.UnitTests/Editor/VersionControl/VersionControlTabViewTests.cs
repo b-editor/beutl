@@ -15,16 +15,11 @@ public class VersionControlTabViewTests
     [TestCase(Key.Enter, KeyModifiers.Control)]
     [TestCase(Key.Return, KeyModifiers.Meta)]
     [TestCase(Key.Enter, KeyModifiers.Meta)]
-    public void Commit_shortcut_executes_enabled_command(
-        Key key,
-        KeyModifiers modifiers)
+    public void Commit_shortcut_executes_enabled_command(Key key, KeyModifiers modifiers)
     {
         var command = new RecordingCommand(canExecute: true);
 
-        bool handled = VersionControlTabView.TryExecuteCommitShortcut(
-            key,
-            modifiers,
-            command);
+        bool handled = VersionControlTabView.TryExecuteCommitShortcut(key, modifiers, command);
 
         Assert.Multiple(() =>
         {
@@ -38,10 +33,7 @@ public class VersionControlTabViewTests
     {
         var command = new RecordingCommand(canExecute: true);
 
-        bool handled = VersionControlTabView.TryExecuteCommitShortcut(
-            Key.Return,
-            KeyModifiers.None,
-            command);
+        bool handled = VersionControlTabView.TryExecuteCommitShortcut(Key.Return, KeyModifiers.None, command);
 
         Assert.Multiple(() =>
         {
@@ -55,10 +47,7 @@ public class VersionControlTabViewTests
     {
         var command = new RecordingCommand(canExecute: false);
 
-        bool handled = VersionControlTabView.TryExecuteCommitShortcut(
-            Key.Return,
-            KeyModifiers.Control,
-            command);
+        bool handled = VersionControlTabView.TryExecuteCommitShortcut(Key.Return, KeyModifiers.Control, command);
 
         Assert.Multiple(() =>
         {
@@ -75,10 +64,12 @@ public class VersionControlTabViewTests
         using var logs = new CapturingLoggerProvider(_ => true);
         using var notifications = new NotificationCapture();
 
-        await VersionControlCommandBoundary.RunAsync(notifications,
+        await VersionControlCommandBoundary.RunAsync(
+            notifications,
             () => Task.FromException(expected),
             logs.CreateLogger("test"),
-            "SelectCommitAsync");
+            "SelectCommitAsync"
+        );
 
         Assert.That(logs.Entries.Single(), Is.EqualTo((LogLevel.Error, (Exception?)expected)));
         Assert.That(notifications.HasError(Strings.VersionControl_ErrorTitle, expected.Message), Is.True);
@@ -91,10 +82,12 @@ public class VersionControlTabViewTests
         using var logs = new CapturingLoggerProvider(_ => true);
         using var notifications = new NotificationCapture();
 
-        await VersionControlCommandBoundary.RunAsync(notifications,
+        await VersionControlCommandBoundary.RunAsync(
+            notifications,
             () => Task.FromCanceled(new CancellationToken(canceled: true)),
             logs.CreateLogger("test"),
-            "SelectCommitAsync");
+            "SelectCommitAsync"
+        );
 
         Assert.That(logs.Entries, Is.Empty);
         Assert.That(notifications.All, Is.Empty);

@@ -23,13 +23,22 @@ public sealed class LoadedSceneObjectSwapHistoryTests
         {
             "node-old" => new UpdateNodeMemberOperation(null!, "Fill", "built-in", probe) { SequenceNumber = 1 },
             "node-new" => new UpdateNodeMemberOperation(null!, "Fill", probe, null) { SequenceNumber = 1 },
-            "property-old" => new UpdatePropertyValueOperation<object?>(new Element(), "Fill", null, probe) { SequenceNumber = 1 },
+            "property-old" => new UpdatePropertyValueOperation<object?>(new Element(), "Fill", null, probe)
+            {
+                SequenceNumber = 1,
+            },
             // A list a node's member kept, such as the effects of an output node's input.
-            "node-old-list" => new UpdateNodeMemberOperation(null!, "Effects", null, new List<object> { probe }) { SequenceNumber = 1 },
+            "node-old-list" => new UpdateNodeMemberOperation(null!, "Effects", null, new List<object> { probe })
+            {
+                SequenceNumber = 1,
+            },
             _ => new UpdateNodeMemberOperation(null!, "Fill", "built-in", "other") { SequenceNumber = 1 },
         };
 
-        Assert.That(LoadedSceneObjectSwap.HoldsObjectOf([operation], type => type == typeof(ProbeValue)), Is.EqualTo(holds));
+        Assert.That(
+            LoadedSceneObjectSwap.HoldsObjectOf([operation], type => type == typeof(ProbeValue)),
+            Is.EqualTo(holds)
+        );
     }
 
     // Many operations on one scene look into it once, and still find what a later one holds.
@@ -37,21 +46,25 @@ public sealed class LoadedSceneObjectSwapHistoryTests
     public void Operations_on_one_scene_look_into_it_once()
     {
         var scene = new Scene();
-        for (int i = 0; i < 50; i++) scene.Children.Add(new Element());
+        for (int i = 0; i < 50; i++)
+            scene.Children.Add(new Element());
         var probe = new ProbeValue();
         ChangeOperation[] operations =
         [
-            .. Enumerable.Range(0, 200).Select(i => new UpdatePropertyValueOperation<object?>(scene, "Name", null, null)
-            {
-                SequenceNumber = i,
-            }),
+            .. Enumerable
+                .Range(0, 200)
+                .Select(i => new UpdatePropertyValueOperation<object?>(scene, "Name", null, null)
+                {
+                    SequenceNumber = i,
+                }),
             new UpdateNodeMemberOperation(null!, "Fill", null, probe) { SequenceNumber = 200 },
         ];
         int looked = 0;
 
         bool holds = LoadedSceneObjectSwap.HoldsObjectOf(operations, type =>
         {
-            if (type == typeof(Element)) looked++;
+            if (type == typeof(Element))
+                looked++;
             return type == typeof(ProbeValue);
         });
 

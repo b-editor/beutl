@@ -42,7 +42,9 @@ public class ProxiesTabLayoutTests
         var store = new ProxyStore(Path.Combine(root, "proxy-store"));
         var queue = new TestQueue();
         var context = TestShell.CreateEditorContextMock();
-        context.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+        context
+            .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+            .Returns(TestShell.Configuration);
         context.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
         context.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         context.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
@@ -52,14 +54,18 @@ public class ProxiesTabLayoutTests
         using var model = new ProxiesTabViewModel(context.Object);
         var view = new ProxiesTabView { DataContext = model };
         object? tappedSource = null;
-        view.AddHandler(InputElement.TappedEvent, (_, e) => tappedSource = e.Source,
-            Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        view.AddHandler(
+            InputElement.TappedEvent,
+            (_, e) => tappedSource = e.Source,
+            Avalonia.Interactivity.RoutingStrategies.Bubble,
+            handledEventsToo: true
+        );
         var window = new Window
         {
             Content = view,
             Width = width,
             Height = 600,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -68,22 +74,34 @@ public class ProxiesTabLayoutTests
             Assert.That(view.FindControl<EmptyState>("EmptyState")!.IsEffectivelyVisible, Is.True);
             Capture("empty");
 
-            var fields = new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.TopFieldFirst,
-                DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
-            string readyPath = AddSource("forest-a-long-descriptive-clip-name-for-layout.mov", ProxyState.Ready, fields);
+            var fields = new VideoDeinterlaceOptions(
+                DeinterlaceMode.On,
+                DeinterlaceFieldOrder.TopFieldFirst,
+                DeinterlaceMethod.Bwdif,
+                DeinterlaceFrameRateMode.Field
+            );
+            string readyPath = AddSource(
+                "forest-a-long-descriptive-clip-name-for-layout.mov",
+                ProxyState.Ready,
+                fields
+            );
             AddSource("city.mov", ProxyState.Stale);
             AddSource("interview.mov", null);
             AddSource("failed.mov", ProxyState.Failed);
             HeadlessTestHelpers.Render(3);
             Assert.That(model.Clips, Has.Count.EqualTo(4));
-            Assert.That(view.GetVisualDescendants().OfType<StatusLabel>().Select(label => (label.Text, label.Kind)),
-                Is.EquivalentTo(new[]
-                {
-                    (Strings.ProxyReady, StatusLabelKind.Success),
-                    (Strings.ProxyStale, StatusLabelKind.Caution),
-                    (Strings.ProxyFailed, StatusLabelKind.Critical),
-                    (Strings.ProxyMissing, StatusLabelKind.Neutral)
-                }));
+            Assert.That(
+                view.GetVisualDescendants().OfType<StatusLabel>().Select(label => (label.Text, label.Kind)),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        (Strings.ProxyReady, StatusLabelKind.Success),
+                        (Strings.ProxyStale, StatusLabelKind.Caution),
+                        (Strings.ProxyFailed, StatusLabelKind.Critical),
+                        (Strings.ProxyMissing, StatusLabelKind.Neutral),
+                    }
+                )
+            );
             Assert.That(model.HasClips.Value, Is.True);
             Assert.That(model.HasSelection.Value, Is.False);
             Assert.That(view.FindControl<EmptyState>("EmptyState")!.IsEffectivelyVisible, Is.False);
@@ -134,10 +152,18 @@ public class ProxiesTabLayoutTests
             HeadlessTestHelpers.Render(3);
             window.UpdateLayout();
             Assert.That(Part<StackPanel>(row, "DetailsPanel").IsEffectivelyVisible, Is.True);
-            Assert.That(FindClip().IsSelected.Value, Is.True, "Selection must survive cancellation and expanding details.");
+            Assert.That(
+                FindClip().IsSelected.Value,
+                Is.True,
+                "Selection must survive cancellation and expanding details."
+            );
             Capture("expanded");
             Click(row.GetVisualDescendants().OfType<SelectableTextBlock>().Single());
-            Assert.That(FindClip().IsSelected.Value, Is.True, $"Selecting a file path must not toggle the row selection. Tap source: {tappedSource}");
+            Assert.That(
+                FindClip().IsSelected.Value,
+                Is.True,
+                $"Selecting a file path must not toggle the row selection. Tap source: {tappedSource}"
+            );
             Capture("details");
             ComboBox quality = Part<ComboBox>(row, "QualityComboBox");
             quality.SelectedIndex = 0;
@@ -151,11 +177,18 @@ public class ProxiesTabLayoutTests
             Click(more);
             var menu = (FAMenuFlyout)more.Flyout!;
             FAMenuFlyoutItem[] actions = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
-            Assert.That(actions.Select(x => x.Command), Is.EqualTo(new System.Windows.Input.ICommand[]
-            {
-                model.GenerateAllCommand, model.RegenerateSelectedCommand,
-                model.DeleteSelectedCommand, model.DeleteAllForProjectCommand
-            }));
+            Assert.That(
+                actions.Select(x => x.Command),
+                Is.EqualTo(
+                    new System.Windows.Input.ICommand[]
+                    {
+                        model.GenerateAllCommand,
+                        model.RegenerateSelectedCommand,
+                        model.DeleteSelectedCommand,
+                        model.DeleteAllForProjectCommand,
+                    }
+                )
+            );
             Click(actions.Single(x => ReferenceEquals(x.Command, model.RegenerateSelectedCommand)));
             Assert.That(queue.Enqueued, Has.Count.EqualTo(2));
             Click(more);
@@ -164,7 +197,11 @@ public class ProxiesTabLayoutTests
             Assert.That(File.Exists(readyPath), Is.True);
 
             int confirmations = 0;
-            model.ConfirmDeleteAllForProjectAsync = _ => { confirmations++; return Task.FromResult(false); };
+            model.ConfirmDeleteAllForProjectAsync = _ =>
+            {
+                confirmations++;
+                return Task.FromResult(false);
+            };
             int beforeDeleteAll = store.Enumerate().Count();
             Click(more);
             Click(actions.Single(x => ReferenceEquals(x.Command, model.DeleteAllForProjectCommand)));
@@ -178,9 +215,11 @@ public class ProxiesTabLayoutTests
             int enqueuedBeforeAll = queue.Enqueued.Count;
             Click(generateSelected);
             await HeadlessTestHelpers.WaitUntilAsync(() => queue.Enqueued.Count >= enqueuedBeforeAll + 2);
-            Assert.That(queue.Enqueued.Skip(enqueuedBeforeAll).Select(x => Path.GetFileName(x.Source.AbsolutePath)),
+            Assert.That(
+                queue.Enqueued.Skip(enqueuedBeforeAll).Select(x => Path.GetFileName(x.Source.AbsolutePath)),
                 Is.EquivalentTo(new[] { "CITY.MOV", "FAILED.MOV" }).IgnoreCase,
-                "The existing bulk action targets the remaining eligible sources, independently of selection.");
+                "The existing bulk action targets the remaining eligible sources, independently of selection."
+            );
             Assert.That(queue.Enqueued.Skip(enqueuedBeforeAll).All(x => x.Priority == 0), Is.True);
 
             Click(Part<CheckBox>(FindRow(FindClip()), "SelectClipCheckBox"));
@@ -189,8 +228,10 @@ public class ProxiesTabLayoutTests
             Assert.That(generateSelected.Content, Is.EqualTo(Strings.ProxyGenerateSelected));
             int enqueuedBeforeSelection = queue.Enqueued.Count;
             Click(generateSelected);
-            Assert.That(queue.Enqueued.Skip(enqueuedBeforeSelection).Select(x => x.Source),
-                Is.EquivalentTo(new[] { FindClip().Source, interview.Source }));
+            Assert.That(
+                queue.Enqueued.Skip(enqueuedBeforeSelection).Select(x => x.Source),
+                Is.EquivalentTo(new[] { FindClip().Source, interview.Source })
+            );
             Assert.That(queue.Enqueued.Skip(enqueuedBeforeSelection).All(x => x.Priority == 1), Is.True);
 
             window.Width = 260;
@@ -210,10 +251,12 @@ public class ProxiesTabLayoutTests
             HeadlessTestHelpers.Render(3);
             var rowMenu = (FAMenuFlyout)rowMore.Flyout!;
             Assert.That(rowMenu.IsOpen, Is.True);
-            Assert.That(rowMenu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Command), Is.EqualTo(new System.Windows.Input.ICommand[]
-            {
-                FindClip().RegenerateCommand, FindClip().DeleteCommand
-            }));
+            Assert.That(
+                rowMenu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Command),
+                Is.EqualTo(
+                    new System.Windows.Input.ICommand[] { FindClip().RegenerateCommand, FindClip().DeleteCommand }
+                )
+            );
             rowMenu.Hide();
 
             scene.Children.Clear();
@@ -224,23 +267,35 @@ public class ProxiesTabLayoutTests
 
             ProxyClipViewModel FindClip() => model.Clips.Single(x => x.Path == readyPath);
 
-            Border FindRow(ProxyClipViewModel item) => view.GetVisualDescendants().OfType<Border>()
-                .Single(x => x.Classes.Contains("proxyItem") && ReferenceEquals(x.DataContext, item));
+            Border FindRow(ProxyClipViewModel item) =>
+                view.GetVisualDescendants()
+                    .OfType<Border>()
+                    .Single(x => x.Classes.Contains("proxyItem") && ReferenceEquals(x.DataContext, item));
 
             void CheckHorizontalBounds()
             {
-                foreach (Border item in view.GetVisualDescendants().OfType<Border>().Where(x => x.Classes.Contains("proxyItem")))
+                foreach (
+                    Border item in view.GetVisualDescendants()
+                        .OfType<Border>()
+                        .Where(x => x.Classes.Contains("proxyItem"))
+                )
                 {
                     Grid actions = Part<Grid>(item, "ClipActions");
                     Button more = Part<Button>(item, "ClipMoreButton");
                     Button primary = Part<Button>(item, "GenerateClipButton").IsVisible
-                        ? Part<Button>(item, "GenerateClipButton") : Part<Button>(item, "CancelJobButton");
+                        ? Part<Button>(item, "GenerateClipButton")
+                        : Part<Button>(item, "CancelJobButton");
                     Assert.That(more.Bounds.Right, Is.EqualTo(actions.Bounds.Width).Within(0.001));
                     Assert.That(primary.Bounds.Right, Is.LessThanOrEqualTo(more.Bounds.Left));
-                    Assert.That(Part<ComboBox>(item, "QualityComboBox").Bounds.Right,
-                        Is.LessThanOrEqualTo(primary.Bounds.Left));
-                    foreach (Control action in item.GetVisualDescendants().OfType<Control>()
-                                 .Where(x => x.IsEffectivelyVisible && (x is Button || x is ComboBox || x is CheckBox)))
+                    Assert.That(
+                        Part<ComboBox>(item, "QualityComboBox").Bounds.Right,
+                        Is.LessThanOrEqualTo(primary.Bounds.Left)
+                    );
+                    foreach (
+                        Control action in item.GetVisualDescendants()
+                            .OfType<Control>()
+                            .Where(x => x.IsEffectivelyVisible && (x is Button || x is ComboBox || x is CheckBox))
+                    )
                     {
                         Point point = action.TranslatePoint(default, item)!.Value;
                         Assert.That(point.X, Is.GreaterThanOrEqualTo(0));
@@ -267,7 +322,11 @@ public class ProxiesTabLayoutTests
             video.DeinterlaceFieldOrder.Value = deinterlace.FieldOrder;
             video.DeinterlaceMethod.Value = deinterlace.Method;
             video.DeinterlaceFrameRateMode.Value = deinterlace.FrameRateMode;
-            var element = new Element { Uri = new Uri(Path.Combine(root, name + ".layer")), Length = { Value = MediaTime.FromSeconds(1) } };
+            var element = new Element
+            {
+                Uri = new Uri(Path.Combine(root, name + ".layer")),
+                Length = { Value = MediaTime.FromSeconds(1) },
+            };
             element.AddObject(video);
             scene.Children.Add(element);
             if (state is { } value)
@@ -275,14 +334,29 @@ public class ProxiesTabLayoutTests
                 string relative = name + ".proxy.mp4";
                 Directory.CreateDirectory(store.StoreRootPath);
                 File.WriteAllBytes(Path.Combine(store.StoreRootPath, relative), new byte[2048]);
-                store.Register(new ProxyEntry(ProxyFingerprint.FromFile(path), ProxyPreset.Quarter, value, relative,
-                    2048, new PixelSize(1920, 1080), new PixelSize(480, 270), DateTime.UtcNow, DateTime.UtcNow,
-                    value == ProxyState.Failed ? "The media could not be decoded. Try generating the proxy again." : null)
-                {
-                    Deinterlace = deinterlace,
-                    DeinterlaceStatus = deinterlace.Mode == DeinterlaceMode.Off
-                        ? DeinterlaceApplicationStatus.Off : DeinterlaceApplicationStatus.Applied,
-                });
+                store.Register(
+                    new ProxyEntry(
+                        ProxyFingerprint.FromFile(path),
+                        ProxyPreset.Quarter,
+                        value,
+                        relative,
+                        2048,
+                        new PixelSize(1920, 1080),
+                        new PixelSize(480, 270),
+                        DateTime.UtcNow,
+                        DateTime.UtcNow,
+                        value == ProxyState.Failed
+                            ? "The media could not be decoded. Try generating the proxy again."
+                            : null
+                    )
+                    {
+                        Deinterlace = deinterlace,
+                        DeinterlaceStatus =
+                            deinterlace.Mode == DeinterlaceMode.Off
+                                ? DeinterlaceApplicationStatus.Off
+                                : DeinterlaceApplicationStatus.Applied,
+                    }
+                );
             }
             return path;
         }
@@ -293,7 +367,9 @@ public class ProxiesTabLayoutTests
             HeadlessTestHelpers.Render(3);
             window.UpdateLayout();
             TopLevel top = TopLevel.GetTopLevel(control)!;
-            Point point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), top)!.Value;
+            Point point = control
+                .TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), top)!
+                .Value;
             top.MouseMove(point);
             top.MouseDown(point, MouseButton.Left);
             top.MouseUp(point, MouseButton.Left);
@@ -302,14 +378,16 @@ public class ProxiesTabLayoutTests
 
         void Capture(string name)
         {
-            if (Environment.GetEnvironmentVariable("BEUTL_PROXY_DESIGN_CAPTURE") is not { Length: > 0 } directory) return;
+            if (Environment.GetEnvironmentVariable("BEUTL_PROXY_DESIGN_CAPTURE") is not { Length: > 0 } directory)
+                return;
             Directory.CreateDirectory(directory);
             using var image = window.CaptureRenderedFrame();
             image?.Save(Path.Combine(directory, $"{name}-{width}-{light}.png"), PngBitmapEncoderOptions.Default);
         }
     }
 
-    private static T Part<T>(Control root, string name) where T : Control => root.GetVisualDescendants().OfType<T>().Single(x => x.Name == name);
+    private static T Part<T>(Control root, string name)
+        where T : Control => root.GetVisualDescendants().OfType<T>().Single(x => x.Name == name);
 
     private sealed class TestQueue : IProxyJobQueue
     {
@@ -318,10 +396,24 @@ public class ProxiesTabLayoutTests
         public List<Guid> Canceled { get; } = [];
         public int MaxConcurrency => 1;
         public event EventHandler<ProxyJobChangedEventArgs>? JobChanged;
+
         public IReadOnlyList<ProxyJob> Pending() => _pending.ToArray();
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-        public void CancelAll() { foreach (ProxyJob job in _pending.ToArray()) Cancel(job.JobId); }
-        public ValueTask<ProxyJob> EnqueueAsync(ProxyFingerprint source, ProxyPreset preset, int priority = 0, CancellationToken cancellationToken = default, VideoDeinterlaceOptions deinterlace = default)
+
+        public void CancelAll()
+        {
+            foreach (ProxyJob job in _pending.ToArray())
+                Cancel(job.JobId);
+        }
+
+        public ValueTask<ProxyJob> EnqueueAsync(
+            ProxyFingerprint source,
+            ProxyPreset preset,
+            int priority = 0,
+            CancellationToken cancellationToken = default,
+            VideoDeinterlaceOptions deinterlace = default
+        )
         {
             var job = new ProxyJob(source, preset, priority: priority, deinterlace: deinterlace);
             _pending.Add(job);
@@ -329,21 +421,28 @@ public class ProxiesTabLayoutTests
             JobChanged?.Invoke(this, new ProxyJobChangedEventArgs { Job = job, Kind = ProxyJobChangeKind.Enqueued });
             return ValueTask.FromResult(job);
         }
+
         public void Cancel(Guid id)
         {
             Canceled.Add(id);
-            if (_pending.FirstOrDefault(x => x.JobId == id) is not { } job) return;
+            if (_pending.FirstOrDefault(x => x.JobId == id) is not { } job)
+                return;
             _pending.Remove(job);
             SetState(job, ProxyJobStatus.Canceled);
             JobChanged?.Invoke(this, new ProxyJobChangedEventArgs { Job = job, Kind = ProxyJobChangeKind.Canceled });
         }
+
         public void ReportProgress(ProxyJob job, double progress)
         {
             SetState(job, ProxyJobStatus.Running);
-            typeof(ProxyJob).GetProperty(nameof(ProxyJob.LatestProgress))!.SetValue(job, new ProxyJobProgress(progress, TimeSpan.FromSeconds(18)));
+            typeof(ProxyJob)
+                .GetProperty(nameof(ProxyJob.LatestProgress))!
+                .SetValue(job, new ProxyJobProgress(progress, TimeSpan.FromSeconds(18)));
             JobChanged?.Invoke(this, new ProxyJobChangedEventArgs { Job = job, Kind = ProxyJobChangeKind.Progressed });
         }
+
         // The real queue owns these engine-internal setters; the test queue drives the same events.
-        private static void SetState(ProxyJob job, ProxyJobStatus state) => typeof(ProxyJob).GetProperty(nameof(ProxyJob.Status))!.SetValue(job, state);
+        private static void SetState(ProxyJob job, ProxyJobStatus state) =>
+            typeof(ProxyJob).GetProperty(nameof(ProxyJob.Status))!.SetValue(job, state);
     }
 }

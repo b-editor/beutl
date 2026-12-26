@@ -24,14 +24,21 @@ internal sealed class IpcSampleProvider : ISampleProvider
     private long _nextSample;
     private volatile bool _disposed;
 
-    public IpcSampleProvider(IpcConnection connection, SharedMemoryBuffer[] audioBuffers,
-        long sampleCount, long sampleRate)
-        : this(connection, audioBuffers, sampleCount, sampleRate, AudioChannelLayout.Stereo)
-    {
-    }
+    public IpcSampleProvider(
+        IpcConnection connection,
+        SharedMemoryBuffer[] audioBuffers,
+        long sampleCount,
+        long sampleRate
+    )
+        : this(connection, audioBuffers, sampleCount, sampleRate, AudioChannelLayout.Stereo) { }
 
-    public IpcSampleProvider(IpcConnection connection, SharedMemoryBuffer[] audioBuffers,
-        long sampleCount, long sampleRate, AudioChannelLayout channelLayout)
+    public IpcSampleProvider(
+        IpcConnection connection,
+        SharedMemoryBuffer[] audioBuffers,
+        long sampleCount,
+        long sampleRate,
+        AudioChannelLayout channelLayout
+    )
     {
         ChannelLayout = channelLayout;
         _connection = connection;
@@ -123,11 +130,19 @@ internal sealed class IpcSampleProvider : ISampleProvider
         return result;
     }
 
-    private static void CopySamples(AudioBuffer source, int sourceStart, AudioBuffer destination, int destinationStart, int count)
+    private static void CopySamples(
+        AudioBuffer source,
+        int sourceStart,
+        AudioBuffer destination,
+        int destinationStart,
+        int count
+    )
     {
         for (int channel = 0; channel < source.ChannelCount; channel++)
         {
-            source.GetChannelData(channel).Slice(sourceStart, count)
+            source
+                .GetChannelData(channel)
+                .Slice(sourceStart, count)
                 .CopyTo(destination.GetChannelData(channel)[destinationStart..]);
         }
     }
@@ -165,11 +180,14 @@ internal sealed class IpcSampleProvider : ISampleProvider
 
     private void StartPrefetchIfNeeded()
     {
-        if (_prefetch.HasPrefetch) return;
-        if (_currentChunk == null) return;
+        if (_prefetch.HasPrefetch)
+            return;
+        if (_currentChunk == null)
+            return;
 
         long nextChunkOffset = _currentChunkOffset + _currentChunk.SampleCount;
-        if (nextChunkOffset >= SampleCount) return;
+        if (nextChunkOffset >= SampleCount)
+            return;
 
         int prefetchBufferIndex = 1 - _currentBufferIndex;
         _prefetch.Arm(nextChunkOffset, prefetchBufferIndex, FetchChunk(nextChunkOffset, prefetchBufferIndex).AsTask());
@@ -179,8 +197,16 @@ internal sealed class IpcSampleProvider : ISampleProvider
     {
         long chunkLength = Math.Min(SampleRate, SampleCount - chunkOffset);
 
-        var request = IpcMessage.Create(_connection.NextId(), MessageType.RequestSample,
-            new RequestSampleMessage { Offset = chunkOffset, Length = chunkLength, BufferIndex = bufferIndex });
+        var request = IpcMessage.Create(
+            _connection.NextId(),
+            MessageType.RequestSample,
+            new RequestSampleMessage
+            {
+                Offset = chunkOffset,
+                Length = chunkLength,
+                BufferIndex = bufferIndex,
+            }
+        );
         var response = await _connection.SendAndReceiveAsync(request);
 
         // SendAndReceiveAsync surfaces a closed connection as IOException, an error response as
@@ -190,14 +216,14 @@ internal sealed class IpcSampleProvider : ISampleProvider
 
         // Read copies DataLength bytes, so it must match the NumSamples the chunk is sized for.
         if (sampleInfo.NumSamples < 0)
-            throw new InvalidOperationException(
-                $"Sample chunk has a negative NumSamples {sampleInfo.NumSamples}.");
+            throw new InvalidOperationException($"Sample chunk has a negative NumSamples {sampleInfo.NumSamples}.");
 
         long expected = (long)sampleInfo.NumSamples * ChannelLayout.ChannelCount * sizeof(float);
         if (sampleInfo.DataLength != expected)
             throw new InvalidOperationException(
-                $"Sample DataLength {sampleInfo.DataLength} does not match the {sampleInfo.NumSamples}-sample " +
-                $"{ChannelLayout.ChannelCount}-channel float buffer size {expected}.");
+                $"Sample DataLength {sampleInfo.DataLength} does not match the {sampleInfo.NumSamples}-sample "
+                    + $"{ChannelLayout.ChannelCount}-channel float buffer size {expected}."
+            );
 
         var chunk = new AudioBuffer((int)SampleRate, ChannelLayout.ChannelCount, sampleInfo.NumSamples);
         float[] interleaved = ArrayPool<float>.Shared.Rent(checked(sampleInfo.NumSamples * ChannelLayout.ChannelCount));
@@ -230,23 +256,27 @@ internal sealed class IpcSampleProvider : ISampleProvider
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         // Don't wait on a prefetch whose connection may be closing: observe its fault, or dispose the
         // buffer a successful one holds. ExecuteSynchronously runs this on the completing thread; drop it if the
         // body grows beyond a single free.
-        _prefetch.Detach()?.ContinueWith(
-            static t =>
-            {
-                if (t.IsFaulted)
-                    _ = t.Exception;
-                else if (t.IsCompletedSuccessfully)
-                    t.Result.Dispose();
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+        _prefetch
+            .Detach()
+            ?.ContinueWith(
+                static t =>
+                {
+                    if (t.IsFaulted)
+                        _ = t.Exception;
+                    else if (t.IsCompletedSuccessfully)
+                        t.Result.Dispose();
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default
+            );
 
         _currentChunk?.Dispose();
         _currentChunk = null;

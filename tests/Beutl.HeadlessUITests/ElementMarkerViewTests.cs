@@ -32,8 +32,16 @@ public class ElementMarkerViewTests
         try
         {
             (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
-                "clip-marker-pin", [new(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 0,
-                    new ElementSource.EngineObject(() => new RectShape()))]);
+                "clip-marker-pin",
+                [
+                    new(
+                        MediaTime.FromSeconds(1),
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ]
+            );
             Element element = editor.Scene.Children.Single();
             var marker = new ElementMarker(MediaTime.FromSeconds(1), "intro", Colors.Orange, "fix later");
             var onWidth = new ElementMarker(MediaTime.FromSeconds(3), "width", Colors.Blue);
@@ -44,16 +52,25 @@ public class ElementMarkerViewTests
             ElementViewModel clip = timeline.GetViewModelFor(element)!;
 
             view = new TimelineTabView { DataContext = timeline };
-            window = new Window { Content = view, Width = 1400, Height = 420 };
+            window = new Window
+            {
+                Content = view,
+                Width = 1400,
+                Height = 420,
+            };
             window.Show();
             HeadlessTestHelpers.Render(5);
-            ElementView elementView = view.GetVisualDescendants().OfType<ElementView>()
+            ElementView elementView = view.GetVisualDescendants()
+                .OfType<ElementView>()
                 .Single(v => ReferenceEquals(v.DataContext, clip));
             ElementMarkerStrip strip = elementView.FindControl<ElementMarkerStrip>("markerStrip")!;
             Rect pin = strip.GetPinBounds(marker)!.Value;
             // The marker's time counts from the clip's start.
             Assert.That(pin.Center.X, Is.EqualTo(MediaTime.FromSeconds(1).TimeToPixel(1)).Within(0.5));
-            Assert.That(strip.GetPinBounds(onWidth)!.Value.Center.X, Is.EqualTo(MediaTime.FromSeconds(3).TimeToPixel(1)).Within(0.5));
+            Assert.That(
+                strip.GetPinBounds(onWidth)!.Value.Center.X,
+                Is.EqualTo(MediaTime.FromSeconds(3).TimeToPixel(1)).Within(0.5)
+            );
             Point center = strip.TranslatePoint(pin.Center, window)!.Value;
             TimelineTestHost.WaitForHitTest(window, strip, center);
             // Beside the pins the clip keeps the pointer.
@@ -79,7 +96,11 @@ public class ElementMarkerViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(marker.Name.Value, Is.EqualTo("renamed"));
-                Assert.That(marker.Note.Value, Is.EqualTo("changed elsewhere"), "closing writes only what was edited in it");
+                Assert.That(
+                    marker.Note.Value,
+                    Is.EqualTo("changed elsewhere"),
+                    "closing writes only what was edited in it"
+                );
                 Assert.That(history.UndoCount, Is.EqualTo(beforeEdit + 1), "the edit is one entry");
             });
 
@@ -96,7 +117,11 @@ public class ElementMarkerViewTests
                 Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
                 Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)), "the clip stays put");
                 Assert.That(history.UndoCount, Is.EqualTo(undoCount + 1));
-                Assert.That(window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter), Is.False, "a drag opens no editor");
+                Assert.That(
+                    window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter),
+                    Is.False,
+                    "a drag opens no editor"
+                );
             });
 
             history.Undo();
@@ -104,7 +129,8 @@ public class ElementMarkerViewTests
         }
         finally
         {
-            foreach (Popup open in window?.OpenedPopups.ToArray() ?? []) open.Close();
+            foreach (Popup open in window?.OpenedPopups.ToArray() ?? [])
+                open.Close();
             TimelineTestHost.Close(view, window);
         }
     }
@@ -117,22 +143,37 @@ public class ElementMarkerViewTests
         try
         {
             (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
-                "clip-marker-menu", [new(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 0,
-                    new ElementSource.EngineObject(() => new RectShape()))]);
+                "clip-marker-menu",
+                [
+                    new(
+                        MediaTime.FromSeconds(1),
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ]
+            );
             Element element = editor.Scene.Children.Single();
             var history = (HistoryManager)editor.GetService(typeof(HistoryManager))!;
             ElementViewModel clip = timeline.GetViewModelFor(element)!;
 
             view = new TimelineTabView { DataContext = timeline };
-            window = new Window { Content = view, Width = 1400, Height = 420 };
+            window = new Window
+            {
+                Content = view,
+                Width = 1400,
+                Height = 420,
+            };
             window.Show();
             HeadlessTestHelpers.Render(5);
-            ElementView elementView = view.GetVisualDescendants().OfType<ElementView>()
+            ElementView elementView = view.GetVisualDescendants()
+                .OfType<ElementView>()
                 .Single(v => ReferenceEquals(v.DataContext, clip));
             Border border = elementView.FindControl<Border>("border")!;
             // 1.5 s into the clip, measured on the clip itself, which starts 1 s into the timeline.
-            Point at = border.TranslatePoint(
-                new Point(MediaTime.FromSeconds(1.5).TimeToPixel(1), border.Bounds.Height - 6), window)!.Value;
+            Point at = border
+                .TranslatePoint(new Point(MediaTime.FromSeconds(1.5).TimeToPixel(1), border.Bounds.Height - 6), window)!
+                .Value;
             TimelineTestHost.WaitForHitTest(window, border, at);
             window.MouseMove(at);
             window.MouseDown(at, MouseButton.Right);
@@ -151,18 +192,23 @@ public class ElementMarkerViewTests
             {
                 Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)));
                 Assert.That(marker.TargetsProperty, Is.False);
-                Assert.That(window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter), Is.True,
-                    "the new marker's editor opens");
+                Assert.That(
+                    window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter),
+                    Is.True,
+                    "the new marker's editor opens"
+                );
             });
 
-            foreach (Popup open in window.OpenedPopups.ToArray()) open.Close();
+            foreach (Popup open in window.OpenedPopups.ToArray())
+                open.Close();
             HeadlessTestHelpers.Render(2);
             history.Undo();
             Assert.That(element.Markers, Is.Empty);
         }
         finally
         {
-            foreach (Popup open in window?.OpenedPopups.ToArray() ?? []) open.Close();
+            foreach (Popup open in window?.OpenedPopups.ToArray() ?? [])
+                open.Close();
             TimelineTestHost.Close(view, window);
         }
     }
@@ -170,7 +216,10 @@ public class ElementMarkerViewTests
     // Closes a marker's editor with its accept button, as a user does, which commits what was typed.
     internal static void Confirm(Popup popup)
     {
-        popup.Child!.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
+        popup
+            .Child!.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Name == "AcceptButton")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(2);
         Assert.That(popup.IsOpen, Is.False);

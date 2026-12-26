@@ -11,14 +11,26 @@ public sealed partial class ShaderPassBuilder
     private FrontFace _frontFace = FrontFace.CounterClockwise;
     private int _patchControlPoints = 3;
 
-    public void DepthAttachment(ShaderImage image, AttachmentLoadOp load = AttachmentLoadOp.Clear,
-        float clearDepth = 1, uint clearStencil = 0)
+    public void DepthAttachment(
+        ShaderImage image,
+        AttachmentLoadOp load = AttachmentLoadOp.Clear,
+        float clearDepth = 1,
+        uint clearStencil = 0
+    )
     {
         EnsureGraphics();
         _graph.ValidateResource(image);
-        if (!image.IsAttachment || !image.Format.IsDepthFormat() || !Enum.IsDefined(load)
-            || !float.IsFinite(clearDepth) || clearDepth < 0 || clearDepth > 1)
-            throw new ArgumentException("A depth attachment selects one 2D depth subresource and a clear depth between zero and one.");
+        if (
+            !image.IsAttachment
+            || !image.Format.IsDepthFormat()
+            || !Enum.IsDefined(load)
+            || !float.IsFinite(clearDepth)
+            || clearDepth < 0
+            || clearDepth > 1
+        )
+            throw new ArgumentException(
+                "A depth attachment selects one 2D depth subresource and a clear depth between zero and one."
+            );
         _depthAttachment = new(image, load, clearDepth, clearStencil);
     }
 
@@ -28,8 +40,11 @@ public sealed partial class ShaderPassBuilder
         if (!Enum.IsDefined(state.Compare) || !ValidFace(state.Front) || !ValidFace(state.Back))
             throw new ArgumentOutOfRangeException(nameof(state));
         _depthStencil = state;
-        static bool ValidFace(StencilFaceState face) => Enum.IsDefined(face.Compare) && Enum.IsDefined(face.Fail)
-            && Enum.IsDefined(face.DepthFail) && Enum.IsDefined(face.Pass);
+        static bool ValidFace(StencilFaceState face) =>
+            Enum.IsDefined(face.Compare)
+            && Enum.IsDefined(face.Fail)
+            && Enum.IsDefined(face.DepthFail)
+            && Enum.IsDefined(face.Pass);
     }
 
     public void Cull(CullMode mode, FrontFace frontFace = FrontFace.CounterClockwise)
@@ -86,13 +101,22 @@ public sealed partial class ShaderPassBuilder
 
     private void ValidateDepth()
     {
-        if (_depthAttachment is { } depth && _bindings.Values.Any(b => !b.Metadata && b.Resource is ShaderImage image && image.Overlaps(depth.Image)))
+        if (
+            _depthAttachment is { } depth
+            && _bindings.Values.Any(b => !b.Metadata && b.Resource is ShaderImage image && image.Overlaps(depth.Image))
+        )
             throw new InvalidOperationException($"Pass '{_name}' aliases its depth attachment.");
-        if ((_depthStencil.TestEnabled || _depthStencil.WriteEnabled || _depthStencil.StencilEnabled) && _depthAttachment is null)
+        if (
+            (_depthStencil.TestEnabled || _depthStencil.WriteEnabled || _depthStencil.StencilEnabled)
+            && _depthAttachment is null
+        )
             throw new InvalidOperationException($"Pass '{_name}' requires a depth/stencil attachment for its state.");
         if (_depthStencil.StencilEnabled && _depthAttachment?.Image.Format.HasStencil() != true)
             throw new InvalidOperationException($"Pass '{_name}' requires a stencil aspect.");
-        if (_depthAttachment?.Load == AttachmentLoadOp.DontCare && (_depthStencil.ReadsDepth || _depthStencil.ReadsStencil))
+        if (
+            _depthAttachment?.Load == AttachmentLoadOp.DontCare
+            && (_depthStencil.ReadsDepth || _depthStencil.ReadsStencil)
+        )
             throw new InvalidOperationException($"Pass '{_name}' tests undefined depth/stencil contents.");
     }
 }

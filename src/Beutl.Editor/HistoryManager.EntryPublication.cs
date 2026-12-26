@@ -25,7 +25,8 @@ public sealed partial class HistoryManager
             _entries.Add(entry);
             NotifyEntrySubscribersSafely(
                 new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, entry, index),
-                subscribers);
+                subscribers
+            );
         }
         finally
         {
@@ -42,12 +43,9 @@ public sealed partial class HistoryManager
         {
             _entries[index] = entry;
             NotifyEntrySubscribersSafely(
-                new NotifyCollectionChangedEventArgs(
-                    NotifyCollectionChangedAction.Replace,
-                    entry,
-                    previous,
-                    index),
-                subscribers);
+                new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, entry, previous, index),
+                subscribers
+            );
         }
         finally
         {
@@ -65,7 +63,8 @@ public sealed partial class HistoryManager
             _entries.RemoveAt(index);
             NotifyEntrySubscribersSafely(
                 new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, removed, index),
-                subscribers);
+                subscribers
+            );
         }
         finally
         {
@@ -75,7 +74,8 @@ public sealed partial class HistoryManager
 
     private void NotifyEntrySubscribersSafely(
         NotifyCollectionChangedEventArgs args,
-        IReadOnlyList<EntrySubscriber> subscribers)
+        IReadOnlyList<EntrySubscriber> subscribers
+    )
     {
         foreach (EntrySubscriber subscriber in subscribers)
         {
@@ -90,7 +90,8 @@ public sealed partial class HistoryManager
                 _logger.LogError(
                     ex,
                     "A history entry subscriber failed while handling {Action}; continuing publication.",
-                    args.Action);
+                    args.Action
+                );
             }
         }
     }
@@ -100,10 +101,10 @@ public sealed partial class HistoryManager
         public NotifyCollectionChangedEventHandler Handler { get; } = handler;
     }
 
-    private sealed class IsolatedEntryCollection(
-        ObservableCollection<HistoryEntry> source,
-        ILogger logger) : ReadOnlyObservableCollection<HistoryEntry>(source),
-        INotifyCollectionChanged, INotifyPropertyChanged
+    private sealed class IsolatedEntryCollection(ObservableCollection<HistoryEntry> source, ILogger logger)
+        : ReadOnlyObservableCollection<HistoryEntry>(source),
+            INotifyCollectionChanged,
+            INotifyPropertyChanged
     {
         private event NotifyCollectionChangedEventHandler? CollectionHandlers;
         private event PropertyChangedEventHandler? PropertyHandlers;
@@ -123,11 +124,16 @@ public sealed partial class HistoryManager
         protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs args)
         {
             base.OnCollectionChanged(args);
-            foreach (NotifyCollectionChangedEventHandler handler in
-                     CollectionHandlers?.GetInvocationList() ?? [])
+            foreach (NotifyCollectionChangedEventHandler handler in CollectionHandlers?.GetInvocationList() ?? [])
             {
-                try { handler(this, args); }
-                catch (Exception ex) { Report(ex); }
+                try
+                {
+                    handler(this, args);
+                }
+                catch (Exception ex)
+                {
+                    Report(ex);
+                }
             }
         }
 
@@ -136,12 +142,18 @@ public sealed partial class HistoryManager
             base.OnPropertyChanged(args);
             foreach (PropertyChangedEventHandler handler in PropertyHandlers?.GetInvocationList() ?? [])
             {
-                try { handler(this, args); }
-                catch (Exception ex) { Report(ex); }
+                try
+                {
+                    handler(this, args);
+                }
+                catch (Exception ex)
+                {
+                    Report(ex);
+                }
             }
         }
 
-        private void Report(Exception exception)
-            => logger.LogError(exception, "A direct history entry observer failed; continuing publication.");
+        private void Report(Exception exception) =>
+            logger.LogError(exception, "A direct history entry observer failed; continuing publication.");
     }
 }

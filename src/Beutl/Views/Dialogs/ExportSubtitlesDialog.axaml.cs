@@ -24,7 +24,8 @@ internal sealed partial class ExportSubtitlesDialog : FAContentDialog
         LayersSource.IsCheckedChanged += (_, _) => UpdateSource();
     }
 
-    internal ExportSubtitlesDialog(Scene scene, bool hasSelection) : this()
+    internal ExportSubtitlesDialog(Scene scene, bool hasSelection)
+        : this()
     {
         ILookup<int, string> layerNames = scene.Layers.ToLookup(layer => layer.ZIndex.Value, layer => layer.Name.Value);
         foreach (int layer in scene.Children.Select(element => element.ZIndex.Value).Distinct().Order())
@@ -55,14 +56,19 @@ internal sealed partial class ExportSubtitlesDialog : FAContentDialog
 
     internal FormatChoice Format => (FormatChoice)FormatPicker.SelectedItem!;
 
-    internal HashSet<int> GetSelectedLayers() => LayerOptions.Children.OfType<CheckBox>()
-        .Where(option => option.IsChecked == true).Select(option => (int)option.Tag!).ToHashSet();
+    internal HashSet<int> GetSelectedLayers() =>
+        LayerOptions
+            .Children.OfType<CheckBox>()
+            .Where(option => option.IsChecked == true)
+            .Select(option => (int)option.Tag!)
+            .ToHashSet();
 
     private void UpdateSource()
     {
         LayerList.IsVisible = !UsesSelection && LayerOptions.Children.Count > 0;
         NoLayersMessage.IsVisible = !UsesSelection && LayerOptions.Children.Count == 0;
-        IsPrimaryButtonEnabled = UsesSelection || LayerOptions.Children.OfType<CheckBox>().Any(option => option.IsChecked == true);
+        IsPrimaryButtonEnabled =
+            UsesSelection || LayerOptions.Children.OfType<CheckBox>().Any(option => option.IsChecked == true);
     }
 
     internal sealed record FormatChoice(string Name, CaptionFormatId Id, string Extension)

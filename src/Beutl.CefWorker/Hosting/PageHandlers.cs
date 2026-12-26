@@ -90,28 +90,35 @@ internal sealed unsafe class PageClient : CefHandler<cef_client_t>
     private static cef_render_handler_t* GetRenderHandler(cef_client_t* self) => Of<PageClient>(self)._render.Share();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_life_span_handler_t* GetLifeSpanHandler(cef_client_t* self) => Of<PageClient>(self)._lifeSpan.Share();
+    private static cef_life_span_handler_t* GetLifeSpanHandler(cef_client_t* self) =>
+        Of<PageClient>(self)._lifeSpan.Share();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static cef_load_handler_t* GetLoadHandler(cef_client_t* self) => Of<PageClient>(self)._load.Share();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_display_handler_t* GetDisplayHandler(cef_client_t* self) => Of<PageClient>(self)._display.Share();
+    private static cef_display_handler_t* GetDisplayHandler(cef_client_t* self) =>
+        Of<PageClient>(self)._display.Share();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_request_handler_t* GetRequestHandler(cef_client_t* self) => Of<PageClient>(self)._request.Share();
+    private static cef_request_handler_t* GetRequestHandler(cef_client_t* self) =>
+        Of<PageClient>(self)._request.Share();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_permission_handler_t* GetPermissionHandler(cef_client_t* self) => Of<PageClient>(self)._permission.Share();
+    private static cef_permission_handler_t* GetPermissionHandler(cef_client_t* self) =>
+        Of<PageClient>(self)._permission.Share();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_jsdialog_handler_t* GetJsDialogHandler(cef_client_t* self) => Of<PageClient>(self)._jsDialog.Share();
+    private static cef_jsdialog_handler_t* GetJsDialogHandler(cef_client_t* self) =>
+        Of<PageClient>(self)._jsDialog.Share();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_download_handler_t* GetDownloadHandler(cef_client_t* self) => Of<PageClient>(self)._download.Share();
+    private static cef_download_handler_t* GetDownloadHandler(cef_client_t* self) =>
+        Of<PageClient>(self)._download.Share();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_context_menu_handler_t* GetContextMenuHandler(cef_client_t* self) => Of<PageClient>(self)._contextMenu.Share();
+    private static cef_context_menu_handler_t* GetContextMenuHandler(cef_client_t* self) =>
+        Of<PageClient>(self)._contextMenu.Share();
 }
 
 internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
@@ -151,7 +158,14 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int GetScreenPoint(cef_render_handler_t* self, cef_browser_t* browser, int viewX, int viewY, int* screenX, int* screenY)
+    private static int GetScreenPoint(
+        cef_render_handler_t* self,
+        cef_browser_t* browser,
+        int viewX,
+        int viewY,
+        int* screenX,
+        int* screenY
+    )
     {
         *screenX = viewX;
         *screenY = viewY;
@@ -176,8 +190,15 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnPaint(
-        cef_render_handler_t* self, cef_browser_t* browser, int type, nuint dirtyRectsCount, cef_rect_t* dirtyRects,
-        void* buffer, int width, int height)
+        cef_render_handler_t* self,
+        cef_browser_t* browser,
+        int type,
+        nuint dirtyRectsCount,
+        cef_rect_t* dirtyRects,
+        void* buffer,
+        int width,
+        int height
+    )
     {
         try
         {
@@ -194,7 +215,13 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnAcceleratedPaint(
-        cef_render_handler_t* self, cef_browser_t* browser, int type, nuint dirtyRectsCount, cef_rect_t* dirtyRects, void* info)
+        cef_render_handler_t* self,
+        cef_browser_t* browser,
+        int type,
+        nuint dirtyRectsCount,
+        cef_rect_t* dirtyRects,
+        void* info
+    )
     {
         try
         {
@@ -230,9 +257,21 @@ internal sealed unsafe class LifeSpanHandler : CefHandler<cef_life_span_handler_
     // A page opens nothing of its own: no popup, no window.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnBeforePopup(
-        cef_life_span_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, int popupId, cef_string_t* targetUrl,
-        cef_string_t* targetFrameName, int targetDisposition, int userGesture, void* popupFeatures, void* windowInfo,
-        cef_client_t** client, cef_browser_settings_t* settings, void** extraInfo, int* noJavascriptAccess)
+        cef_life_span_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        int popupId,
+        cef_string_t* targetUrl,
+        cef_string_t* targetFrameName,
+        int targetDisposition,
+        int userGesture,
+        void* popupFeatures,
+        void* windowInfo,
+        cef_client_t** client,
+        cef_browser_settings_t* settings,
+        void** extraInfo,
+        int* noJavascriptAccess
+    )
     {
         try
         {
@@ -278,7 +317,6 @@ internal sealed unsafe class LifeSpanHandler : CefHandler<cef_life_span_handler_
             CefObjects.Release(browser);
         }
     }
-
 }
 
 internal sealed unsafe class LoadHandler : CefHandler<cef_load_handler_t>
@@ -297,7 +335,13 @@ internal sealed unsafe class LoadHandler : CefHandler<cef_load_handler_t>
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void OnLoadingStateChange(cef_load_handler_t* self, cef_browser_t* browser, int isLoading, int canGoBack, int canGoForward)
+    private static void OnLoadingStateChange(
+        cef_load_handler_t* self,
+        cef_browser_t* browser,
+        int isLoading,
+        int canGoBack,
+        int canGoForward
+    )
     {
         try
         {
@@ -311,12 +355,23 @@ internal sealed unsafe class LoadHandler : CefHandler<cef_load_handler_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnLoadError(
-        cef_load_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, int errorCode, cef_string_t* errorText, cef_string_t* failedUrl)
+        cef_load_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        int errorCode,
+        cef_string_t* errorText,
+        cef_string_t* failedUrl
+    )
     {
         try
         {
-            Of<LoadHandler>(self)._events.OnLoadError(
-                frame->is_main(frame) != 0, errorCode, CefObjects.ToManaged(errorText), CefObjects.ToManaged(failedUrl));
+            Of<LoadHandler>(self)
+                ._events.OnLoadError(
+                    frame->is_main(frame) != 0,
+                    errorCode,
+                    CefObjects.ToManaged(errorText),
+                    CefObjects.ToManaged(failedUrl)
+                );
         }
         finally
         {
@@ -324,7 +379,6 @@ internal sealed unsafe class LoadHandler : CefHandler<cef_load_handler_t>
             CefObjects.Release(browser);
         }
     }
-
 }
 
 internal sealed unsafe class DisplayHandler : CefHandler<cef_display_handler_t>
@@ -343,11 +397,18 @@ internal sealed unsafe class DisplayHandler : CefHandler<cef_display_handler_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnConsoleMessage(
-        cef_display_handler_t* self, cef_browser_t* browser, int level, cef_string_t* message, cef_string_t* source, int line)
+        cef_display_handler_t* self,
+        cef_browser_t* browser,
+        int level,
+        cef_string_t* message,
+        cef_string_t* source,
+        int line
+    )
     {
         try
         {
-            Of<DisplayHandler>(self)._events.OnConsoleMessage(level, CefObjects.ToManaged(message), CefObjects.ToManaged(source), line);
+            Of<DisplayHandler>(self)
+                ._events.OnConsoleMessage(level, CefObjects.ToManaged(message), CefObjects.ToManaged(source), line);
             return 1;
         }
         finally
@@ -355,7 +416,6 @@ internal sealed unsafe class DisplayHandler : CefHandler<cef_display_handler_t>
             CefObjects.Release(browser);
         }
     }
-
 }
 
 /// <summary>Keeps a page on its own origin: no navigation elsewhere, and every request filtered.</summary>
@@ -387,7 +447,13 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnBeforeBrowse(
-        cef_request_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, cef_request_t* request, int userGesture, int isRedirect)
+        cef_request_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        cef_request_t* request,
+        int userGesture,
+        int isRedirect
+    )
     {
         try
         {
@@ -411,7 +477,13 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnOpenUrlFromTab(
-        cef_request_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, cef_string_t* targetUrl, int targetDisposition, int userGesture)
+        cef_request_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        cef_string_t* targetUrl,
+        int targetDisposition,
+        int userGesture
+    )
     {
         try
         {
@@ -427,8 +499,15 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static cef_resource_request_handler_t* GetResourceRequestHandler(
-        cef_request_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, cef_request_t* request, int isNavigation,
-        int isDownload, cef_string_t* requestInitiator, int* disableDefaultHandling)
+        cef_request_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        cef_request_t* request,
+        int isNavigation,
+        int isDownload,
+        cef_string_t* requestInitiator,
+        int* disableDefaultHandling
+    )
     {
         try
         {
@@ -445,7 +524,10 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
     // A page that stops answering is ended, and the page reports that its process was terminated.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnRenderProcessUnresponsive(
-        cef_request_handler_t* self, cef_browser_t* browser, cef_unresponsive_process_callback_t* callback)
+        cef_request_handler_t* self,
+        cef_browser_t* browser,
+        cef_unresponsive_process_callback_t* callback
+    )
     {
         try
         {
@@ -461,11 +543,17 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnRenderProcessTerminated(
-        cef_request_handler_t* self, cef_browser_t* browser, int status, int errorCode, cef_string_t* errorString)
+        cef_request_handler_t* self,
+        cef_browser_t* browser,
+        int status,
+        int errorCode,
+        cef_string_t* errorString
+    )
     {
         try
         {
-            Of<RequestHandler>(self)._events.OnRenderProcessTerminated(status, errorCode, CefObjects.ToManaged(errorString));
+            Of<RequestHandler>(self)
+                ._events.OnRenderProcessTerminated(status, errorCode, CefObjects.ToManaged(errorString));
         }
         finally
         {
@@ -494,7 +582,12 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnBeforeResourceLoad(
-        cef_resource_request_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, cef_request_t* request, cef_callback_t* callback)
+        cef_resource_request_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        cef_request_t* request,
+        cef_callback_t* callback
+    )
     {
         try
         {
@@ -519,7 +612,11 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static cef_resource_handler_t* GetResourceHandler(
-        cef_resource_request_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, cef_request_t* request)
+        cef_resource_request_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        cef_request_t* request
+    )
     {
         try
         {
@@ -534,7 +631,9 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
             FileResourceHandler handler;
             if (events.Files.IsBackdropUrl(url))
             {
-                handler = events.ActiveBackdrop is { } backdrop ? new FileResourceHandler(backdrop) : new FileResourceHandler((string?)null);
+                handler = events.ActiveBackdrop is { } backdrop
+                    ? new FileResourceHandler(backdrop)
+                    : new FileResourceHandler((string?)null);
             }
             else
             {
@@ -575,8 +674,8 @@ internal static class RequestPolicy
             || string.Equals(url, "about:blank", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static bool AllowsNavigation(string? url, PageFiles files)
-        => string.Equals(url, "about:blank", StringComparison.OrdinalIgnoreCase) || files.IsPageUrl(url);
+    public static bool AllowsNavigation(string? url, PageFiles files) =>
+        string.Equals(url, "about:blank", StringComparison.OrdinalIgnoreCase) || files.IsPageUrl(url);
 }
 
 internal sealed unsafe class PermissionHandler : CefHandler<cef_permission_handler_t>
@@ -591,8 +690,13 @@ internal sealed unsafe class PermissionHandler : CefHandler<cef_permission_handl
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnRequestMediaAccessPermission(
-        cef_permission_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, cef_string_t* requestingUrl, uint requestedPermissions,
-        cef_media_access_callback_t* callback)
+        cef_permission_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        cef_string_t* requestingUrl,
+        uint requestedPermissions,
+        cef_media_access_callback_t* callback
+    )
     {
         try
         {
@@ -609,8 +713,13 @@ internal sealed unsafe class PermissionHandler : CefHandler<cef_permission_handl
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnShowPermissionPrompt(
-        cef_permission_handler_t* self, cef_browser_t* browser, ulong promptId, cef_string_t* requestingOrigin, uint requestedPermissions,
-        cef_permission_prompt_callback_t* callback)
+        cef_permission_handler_t* self,
+        cef_browser_t* browser,
+        ulong promptId,
+        cef_string_t* requestingOrigin,
+        uint requestedPermissions,
+        cef_permission_prompt_callback_t* callback
+    )
     {
         try
         {
@@ -636,8 +745,15 @@ internal sealed unsafe class JsDialogHandler : CefHandler<cef_jsdialog_handler_t
     // alert(), confirm() and prompt() would wait for a person; the page goes on as if they were dismissed.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnJsDialog(
-        cef_jsdialog_handler_t* self, cef_browser_t* browser, cef_string_t* originUrl, int dialogType, cef_string_t* messageText,
-        cef_string_t* defaultPromptText, void* callback, int* suppressMessage)
+        cef_jsdialog_handler_t* self,
+        cef_browser_t* browser,
+        cef_string_t* originUrl,
+        int dialogType,
+        cef_string_t* messageText,
+        cef_string_t* defaultPromptText,
+        void* callback,
+        int* suppressMessage
+    )
     {
         *suppressMessage = 1;
         // The callback is a reference CEF gave to this call, and is never answered.
@@ -648,7 +764,12 @@ internal sealed unsafe class JsDialogHandler : CefHandler<cef_jsdialog_handler_t
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnBeforeUnloadDialog(
-        cef_jsdialog_handler_t* self, cef_browser_t* browser, cef_string_t* messageText, int isReload, void* callback)
+        cef_jsdialog_handler_t* self,
+        cef_browser_t* browser,
+        cef_string_t* messageText,
+        int isReload,
+        void* callback
+    )
     {
         CefObjects.Release(callback);
         CefObjects.Release(browser);
@@ -664,7 +785,12 @@ internal sealed unsafe class DownloadHandler : CefHandler<cef_download_handler_t
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int CanDownload(cef_download_handler_t* self, cef_browser_t* browser, cef_string_t* url, cef_string_t* requestMethod)
+    private static int CanDownload(
+        cef_download_handler_t* self,
+        cef_browser_t* browser,
+        cef_string_t* url,
+        cef_string_t* requestMethod
+    )
     {
         CefObjects.Release(browser);
         return 0;
@@ -680,7 +806,13 @@ internal sealed unsafe class ContextMenuHandler : CefHandler<cef_context_menu_ha
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int RunContextMenu(
-        cef_context_menu_handler_t* self, cef_browser_t* browser, cef_frame_t* frame, void* parameters, void* model, void* callback)
+        cef_context_menu_handler_t* self,
+        cef_browser_t* browser,
+        cef_frame_t* frame,
+        void* parameters,
+        void* model,
+        void* callback
+    )
     {
         CefObjects.Release(callback);
         CefObjects.Release(model);
@@ -707,7 +839,12 @@ internal sealed unsafe class DevToolsObserver : CefHandler<cef_dev_tools_message
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int OnDevToolsMessage(cef_dev_tools_message_observer_t* self, cef_browser_t* browser, void* message, nuint messageSize)
+    private static int OnDevToolsMessage(
+        cef_dev_tools_message_observer_t* self,
+        cef_browser_t* browser,
+        void* message,
+        nuint messageSize
+    )
     {
         try
         {

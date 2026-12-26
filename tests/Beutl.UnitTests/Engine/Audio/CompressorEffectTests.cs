@@ -2,7 +2,6 @@
 using Beutl.Audio.Effects;
 using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
-
 using static Beutl.Audio.Effects.CompressorParameters;
 using static Beutl.UnitTests.Engine.Audio.AudioEffectAssertions;
 
@@ -90,6 +89,6 @@ public class CompressorEffectTests
     }
 
     [TestCaseSource(nameof(ParameterRanges))]
-    public void CompressorParameters_RangeIsConsistent(float min, float def, float max)
-        => AssertRangeIsConsistent(min, def, max);
+    public void CompressorParameters_RangeIsConsistent(float min, float def, float max) =>
+        AssertRangeIsConsistent(min, def, max);
 }

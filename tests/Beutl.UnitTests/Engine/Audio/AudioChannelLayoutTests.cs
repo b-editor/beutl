@@ -10,8 +10,10 @@ public class AudioChannelLayoutTests
     [Test]
     public void Speakers_MatchWaveMaskBits()
     {
-        Assert.That(Enum.GetValues<AudioSpeakers>().Select(value => (uint)value),
-            Is.EqualTo(new[] { 0u }.Concat(Enumerable.Range(0, 18).Select(bit => 1u << bit))));
+        Assert.That(
+            Enum.GetValues<AudioSpeakers>().Select(value => (uint)value),
+            Is.EqualTo(new[] { 0u }.Concat(Enumerable.Range(0, 18).Select(bit => 1u << bit)))
+        );
     }
 
     [Test]
@@ -46,7 +48,10 @@ public class AudioChannelLayoutTests
     [Test]
     public void SpeakerLookup_UsesAscendingBitsAndRejectsInvalidIndices()
     {
-        var layout = new AudioChannelLayout(3, AudioSpeakers.FrontRight | AudioSpeakers.SideLeft | AudioSpeakers.TopBackRight);
+        var layout = new AudioChannelLayout(
+            3,
+            AudioSpeakers.FrontRight | AudioSpeakers.SideLeft | AudioSpeakers.TopBackRight
+        );
         AudioSpeakers[] expected = [AudioSpeakers.FrontRight, AudioSpeakers.SideLeft, AudioSpeakers.TopBackRight];
         for (int i = 0; i < expected.Length; i++)
         {
@@ -93,7 +98,9 @@ public class AudioChannelLayoutTests
         Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioChannelLayout).IndexOf(AudioSpeakers.FrontLeft));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioChannelMatrix.Create(default, AudioChannelLayout.Stereo));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioChannelMatrix.Create(AudioChannelLayout.Stereo, default));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioStreamInfo("test", new Rational(1), 48000, 6) { ChannelLayout = default });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioStreamInfo("test", new Rational(1), 48000, 6) { ChannelLayout = default }
+        );
     }
 
     [TestCase(1, AudioSpeakers.None)]
@@ -113,15 +120,19 @@ public class AudioChannelLayoutTests
     [TestCase(9)]
     public void ForChannelCount_UsesDefaultOrderWhenTheDeclaredCountDiffers(int count)
     {
-        Assert.That(AudioChannelLayout.ForChannelCount(AudioChannelLayout.Surround71, count),
-            Is.EqualTo(AudioChannelLayout.GetDefault(count)));
+        Assert.That(
+            AudioChannelLayout.ForChannelCount(AudioChannelLayout.Surround71, count),
+            Is.EqualTo(AudioChannelLayout.GetDefault(count))
+        );
     }
 
     [TestCase(0)]
     [TestCase(-1)]
     public void ForChannelCount_RejectsNonpositiveBufferCounts(int count)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioChannelLayout.ForChannelCount(AudioChannelLayout.Stereo, count));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioChannelLayout.ForChannelCount(AudioChannelLayout.Stereo, count)
+        );
     }
 
     [Test]
@@ -130,7 +141,6 @@ public class AudioChannelLayoutTests
         var info = new AudioStreamInfo("legacy", new Rational(1), 48000, 6);
         Assert.That(info.NumChannels, Is.EqualTo(6));
         Assert.That(info.ChannelLayout, Is.EqualTo(AudioChannelLayout.Stereo));
-        Assert.That(info with { ChannelLayout = AudioChannelLayout.Surround51 },
-            Is.Not.EqualTo(info));
+        Assert.That(info with { ChannelLayout = AudioChannelLayout.Surround51 }, Is.Not.EqualTo(info));
     }
 }

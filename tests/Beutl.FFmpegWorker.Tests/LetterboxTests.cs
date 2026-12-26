@@ -13,10 +13,34 @@ public sealed class LetterboxTests
 {
     private string _workDir = string.Empty;
 
-    [TestCase(1920, 1080, 1080, 1920, "1080:608", "1080:1920:0:656:black", TestName = "A9By16OutputLetterboxesA16By9Scene")]
-    [TestCase(1920, 1080, 1080, 1080, "1080:608", "1080:1080:0:236:black", TestName = "ASquareOutputLetterboxesA16By9Scene")]
+    [TestCase(
+        1920,
+        1080,
+        1080,
+        1920,
+        "1080:608",
+        "1080:1920:0:656:black",
+        TestName = "A9By16OutputLetterboxesA16By9Scene"
+    )]
+    [TestCase(
+        1920,
+        1080,
+        1080,
+        1080,
+        "1080:608",
+        "1080:1080:0:236:black",
+        TestName = "ASquareOutputLetterboxesA16By9Scene"
+    )]
     [TestCase(1920, 1080, 720, 480, "720:404", "720:480:0:38:black", TestName = "A3By2OutputLetterboxesA16By9Scene")]
-    [TestCase(1080, 1920, 1920, 1080, "608:1080", "1920:1080:656:0:black", TestName = "A16By9OutputPillarboxesA9By16Scene")]
+    [TestCase(
+        1080,
+        1920,
+        1920,
+        1080,
+        "608:1080",
+        "1920:1080:656:0:black",
+        TestName = "A16By9OutputPillarboxesA9By16Scene"
+    )]
     [TestCase(1920, 1080, 3840, 2160, "3840:2160", null, TestName = "TheSameAspectRatioScalesStraightUp")]
     [TestCase(1920, 1080, 1280, 720, "1280:720", null, TestName = "TheSameAspectRatioScalesStraightDown")]
     [TestCase(1920, 1080, 854, 480, "854:480", null, TestName = "AnAspectRatioWithinAPixelScalesStraight")]
@@ -24,10 +48,18 @@ public sealed class LetterboxTests
     // A half-size proxy rounds both extents to even numbers: 500x281.5 becomes 500x280.
     [TestCase(1000, 563, 500, 280, "500:280", null, TestName = "AProxyRoundedToEvenExtentsScalesStraight")]
     public void TheFiltersFitTheWholeFrame(
-        int sourceWidth, int sourceHeight, int width, int height, string scale, string? pad)
+        int sourceWidth,
+        int sourceHeight,
+        int width,
+        int height,
+        string scale,
+        string? pad
+    )
     {
         (string actualScale, string? actualPad) = FrameFit.GetFilterArguments(
-            new PixelSize(sourceWidth, sourceHeight), new PixelSize(width, height));
+            new PixelSize(sourceWidth, sourceHeight),
+            new PixelSize(width, height)
+        );
 
         Assert.Multiple(() =>
         {
@@ -73,13 +105,21 @@ public sealed class LetterboxTests
 
         string outputPath = Path.Combine(_workDir, "fitted.mkv");
         FFmpegEncodingController controller = FFmpegTestHelpers.CreateLosslessController(
-            outputPath, source, destination, hdr);
+            outputPath,
+            source,
+            destination,
+            hdr
+        );
         using var frames = new SolidFrameProvider(source);
         using var samples = new EmptySampleProvider();
 
         await controller.Encode(frames, samples, CancellationToken.None);
 
-        using var reader = new FFmpegReader(outputPath, new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());
+        using var reader = new FFmpegReader(
+            outputPath,
+            new MediaOptions(MediaMode.Video),
+            new FFmpegDecodingSettings()
+        );
         Assert.That(reader.ReadVideo(0, out Ref<Bitmap>? decoded), Is.True);
         using (decoded)
         {
@@ -113,13 +153,14 @@ public sealed class LetterboxTests
                     Assert.That(
                         Channel(pixel, channel, hdr),
                         Is.EqualTo(Channel(picture, channel, hdr)).Within(hdr ? 64 : 1),
-                        $"({x}, {y}) is in the picture; channel {channel}.");
+                        $"({x}, {y}) is in the picture; channel {channel}."
+                    );
                 }
             }
         }
 
-        static int Channel(ReadOnlySpan<byte> pixel, int channel, bool wide)
-            => wide ? pixel[channel * 2] | (pixel[channel * 2 + 1] << 8) : pixel[channel];
+        static int Channel(ReadOnlySpan<byte> pixel, int channel, bool wide) =>
+            wide ? pixel[channel * 2] | (pixel[channel * 2 + 1] << 8) : pixel[channel];
     }
 
     // The color the encoder hands FFmpeg for the source frames, in the layout the reader returns.

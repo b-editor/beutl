@@ -9,8 +9,10 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 // The parts of an element that are outside the time of its group, hatched over what the element shows.
 internal sealed class TimeOutsideHatching : Control, ICustomHitTest
 {
-    public static readonly StyledProperty<(double Start, double End)[]?> PartsProperty
-        = AvaloniaProperty.Register<TimeOutsideHatching, (double Start, double End)[]?>(nameof(Parts));
+    public static readonly StyledProperty<(double Start, double End)[]?> PartsProperty = AvaloniaProperty.Register<
+        TimeOutsideHatching,
+        (double Start, double End)[]?
+    >(nameof(Parts));
 
     // Stripes of 4 px each, from the lower left to the upper right.
     private static readonly IBrush s_brush = CreateBrush();
@@ -33,14 +35,18 @@ internal sealed class TimeOutsideHatching : Control, ICustomHitTest
             [new ImmutableGradientStop(0, dark), new(0.5, dark), new(0.5, light), new(1, light)],
             startPoint: new RelativePoint(0, 0, RelativeUnit.Absolute),
             endPoint: new RelativePoint(step, step, RelativeUnit.Absolute),
-            spreadMethod: GradientSpreadMethod.Repeat);
+            spreadMethod: GradientSpreadMethod.Repeat
+        );
     }
 
     public override void Render(DrawingContext context)
     {
         base.Render(context);
         foreach ((double start, double end) in Parts ?? [])
-            context.FillRectangle(s_brush, new Rect(start * Bounds.Width, 0, (end - start) * Bounds.Width, Bounds.Height));
+            context.FillRectangle(
+                s_brush,
+                new Rect(start * Bounds.Width, 0, (end - start) * Bounds.Width, Bounds.Height)
+            );
     }
 
     // Its tooltip belongs to the hatched parts alone.

@@ -1,7 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
-
 using SkiaSharp;
 
 namespace Beutl.Editor.Components.WebBrowserTab.Views;
@@ -52,7 +51,8 @@ internal sealed partial class BrowserBookmarkIcon : Image
     private void Reload()
     {
         Release();
-        if (Loader is not { } loader) return;
+        if (Loader is not { } loader)
+            return;
         var cancellation = new CancellationTokenSource();
         _loading = cancellation;
         Loading = LoadAsync(loader, PageUrl, cancellation);
@@ -63,7 +63,8 @@ internal sealed partial class BrowserBookmarkIcon : Image
         try
         {
             byte[]? bytes = await loader.GetAsync(address, cancellation.Token);
-            if (bytes == null) return;
+            if (bytes == null)
+                return;
             Bitmap? bitmap = await Task.Run(() => Decode(bytes), cancellation.Token);
             if (!ReferenceEquals(_loading, cancellation) || cancellation.IsCancellationRequested)
             {
@@ -73,13 +74,20 @@ internal sealed partial class BrowserBookmarkIcon : Image
             _bitmap = bitmap;
             Source = bitmap;
         }
-        catch (Exception ex) when (ex is OperationCanceledException or ArgumentException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex)
+            when (ex
+                    is OperationCanceledException
+                        or ArgumentException
+                        or InvalidOperationException
+                        or NotSupportedException
+            )
         {
             // Keep the monogram when the site has no supported, decodable icon.
         }
         finally
         {
-            if (ReferenceEquals(_loading, cancellation)) _loading = null;
+            if (ReferenceEquals(_loading, cancellation))
+                _loading = null;
             cancellation.Dispose();
         }
     }
@@ -88,8 +96,11 @@ internal sealed partial class BrowserBookmarkIcon : Image
     {
         using var encoded = new MemoryStream(bytes, writable: false);
         using var codec = SKCodec.Create(encoded);
-        if (codec == null || codec.Info.Width is <= 0 or > 2048 || codec.Info.Height is <= 0 or > 2048) return null;
+        if (codec == null || codec.Info.Width is <= 0 or > 2048 || codec.Info.Height is <= 0 or > 2048)
+            return null;
         using var stream = new MemoryStream(bytes, writable: false);
-        return codec.Info.Width >= codec.Info.Height ? Bitmap.DecodeToWidth(stream, 48) : Bitmap.DecodeToHeight(stream, 48);
+        return codec.Info.Width >= codec.Info.Height
+            ? Bitmap.DecodeToWidth(stream, 48)
+            : Bitmap.DecodeToHeight(stream, 48);
     }
 }

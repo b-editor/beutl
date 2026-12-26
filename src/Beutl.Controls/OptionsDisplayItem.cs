@@ -1,5 +1,4 @@
 ﻿using System.Windows.Input;
-
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
@@ -66,8 +65,10 @@ public partial class OptionsDisplayItem : TemplatedControl
     [GeneratedStyledProperty]
     public partial IPageTransition? ContentTransition { get; set; }
 
-    public static readonly RoutedEvent<RoutedEventArgs> NavigationRequestedEvent =
-        RoutedEvent.Register<OptionsDisplayItem, RoutedEventArgs>(nameof(NavigationRequested), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<RoutedEventArgs> NavigationRequestedEvent = RoutedEvent.Register<
+        OptionsDisplayItem,
+        RoutedEventArgs
+    >(nameof(NavigationRequested), RoutingStrategies.Bubble);
 
     public event EventHandler<RoutedEventArgs> NavigationRequested
     {
@@ -184,8 +185,10 @@ public partial class OptionsDisplayItem : TemplatedControl
 
     private void OnLayoutRootPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (IsHeaderClickable
-            && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
+        if (
+            IsHeaderClickable
+            && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed
+        )
         {
             _isPressed = true;
             PseudoClasses.Set(":pressed", true);

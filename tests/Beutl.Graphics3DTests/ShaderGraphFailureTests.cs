@@ -35,7 +35,11 @@ public sealed class ShaderGraphFailureTests
                     Assert.That(Render, Throws.InstanceOf<OperationCanceledException>());
                 else
                     Assert.That(Render, Throws.InstanceOf<InvalidOperationException>());
-                Assert.That(factory.Attempts, Is.GreaterThanOrEqualTo(3), "Fail after the source and destination have been allocated.");
+                Assert.That(
+                    factory.Attempts,
+                    Is.GreaterThanOrEqualTo(3),
+                    "Fail after the source and destination have been allocated."
+                );
                 Assert.That(pool.Statistics.LeasedTargets, Is.Zero);
                 factory.Fail = false;
                 float[] recovered = Render();
@@ -55,9 +59,16 @@ public sealed class ShaderGraphFailureTests
             float[] Render()
             {
                 Rect bounds = new(0, 0, 24, 24);
-                using CompiledRenderRequest request = Graphics3DTestHelpers.Compile(root, new RenderRequestOptions(
-                    RenderIntent.Delivery, RenderRequestPurpose.Frame, targetDomain: bounds,
-                    maxWorkingScale: 1, cachePolicy: RenderCacheOptions.Disabled));
+                using CompiledRenderRequest request = Graphics3DTestHelpers.Compile(
+                    root,
+                    new RenderRequestOptions(
+                        RenderIntent.Delivery,
+                        RenderRequestPurpose.Frame,
+                        targetDomain: bounds,
+                        maxWorkingScale: 1,
+                        cachePolicy: RenderCacheOptions.Disabled
+                    )
+                );
                 using RenderTargetLeaseSession targets = pool.BeginSession(RenderIntent.Delivery);
                 using RenderTargetLease output = targets.Acquire(new PixelSize(24, 24));
                 using var canvas = new ImmediateCanvas(output.Target, RenderIntent.Delivery);
@@ -65,7 +76,11 @@ public sealed class ShaderGraphFailureTests
                 var executor = new RenderRequestExecutor(targets, graphProgramCache: programs);
                 executor.Execute(request, canvas);
                 using Bitmap snapshot = output.Target.Snapshot();
-                return snapshot.GetPixelSpan<ushort>().ToArray().Select(v => (float)BitConverter.UInt16BitsToHalf(v)).ToArray();
+                return snapshot
+                    .GetPixelSpan<ushort>()
+                    .ToArray()
+                    .Select(v => (float)BitConverter.UInt16BitsToHalf(v))
+                    .ToArray();
             }
         });
     }
@@ -81,11 +96,13 @@ public sealed class ShaderGraphFailureTests
             Attempts++;
             if (Fail && Attempts >= 3)
             {
-                if (cancelled) throw new OperationCanceledException("Injected graph target cancellation.");
+                if (cancelled)
+                    throw new OperationCanceledException("Injected graph target cancellation.");
                 return null;
             }
             RenderTarget? target = RenderTarget.Create(allocation.DeviceSize.Width, allocation.DeviceSize.Height);
-            if (target is not null) Targets.Add(target);
+            if (target is not null)
+                Targets.Add(target);
             return target;
         }
     }

@@ -47,43 +47,48 @@ internal sealed class MediaFileSearcher(FileThumbnailService thumbnails) : IDisp
             return;
         }
 
-        Task.Run(() =>
-        {
-            var results = new List<string>();
-            try
+        Task.Run(
+            () =>
             {
-                SearchRecursive(searchDirectory, results, token, maxCount: 200);
-
-                if (token.IsCancellationRequested)
-                    return;
-
-                Dispatcher.UIThread.Post(() =>
+                var results = new List<string>();
+                try
                 {
+                    SearchRecursive(searchDirectory, results, token, maxCount: 200);
+
                     if (token.IsCancellationRequested)
                         return;
 
-                    // A watcher rescan keeps displayed results and selection while it runs.
-                    FileSystemEnumerator.RefreshCollection(thumbnails, MediaFileItems, results.Select(path => (path, false)));
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (token.IsCancellationRequested)
+                            return;
 
-                    IsLoadingMediaFiles.Value = false;
-                    HasNoMediaFiles.Value = MediaFileItems.Count == 0;
-                });
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Error searching media files in {Path}", searchDirectory);
-                Dispatcher.UIThread.Post(() =>
+                        // A watcher rescan keeps displayed results and selection while it runs.
+                        FileSystemEnumerator.RefreshCollection(
+                            thumbnails,
+                            MediaFileItems,
+                            results.Select(path => (path, false))
+                        );
+
+                        IsLoadingMediaFiles.Value = false;
+                        HasNoMediaFiles.Value = MediaFileItems.Count == 0;
+                    });
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
                 {
-                    if (token.IsCancellationRequested)
-                        return;
-                    IsLoadingMediaFiles.Value = false;
-                    HasNoMediaFiles.Value = MediaFileItems.Count == 0;
-                });
-            }
-        }, token);
+                    _logger.LogWarning(ex, "Error searching media files in {Path}", searchDirectory);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (token.IsCancellationRequested)
+                            return;
+                        IsLoadingMediaFiles.Value = false;
+                        HasNoMediaFiles.Value = MediaFileItems.Count == 0;
+                    });
+                }
+            },
+            token
+        );
     }
 
     private void SearchRecursive(string directory, List<string> results, CancellationToken token, int maxCount)
@@ -96,11 +101,11 @@ internal sealed class MediaFileSearcher(FileThumbnailService thumbnails) : IDisp
             foreach (FileInfo file in directoryInfo.EnumerateFiles())
             {
                 token.ThrowIfCancellationRequested();
-                if (results.Count >= maxCount) return;
+                if (results.Count >= maxCount)
+                    return;
 
                 // Hidden export files must not reach thumbnail or metadata decoders.
-                if (FileSystemEnumerator.IsVisible(file)
-                    && thumbnails.IsMediaFile(file.FullName))
+                if (FileSystemEnumerator.IsVisible(file) && thumbnails.IsMediaFile(file.FullName))
                 {
                     results.Add(file.FullName);
                 }
@@ -109,7 +114,8 @@ internal sealed class MediaFileSearcher(FileThumbnailService thumbnails) : IDisp
             foreach (string subDir in Directory.GetDirectories(directory))
             {
                 token.ThrowIfCancellationRequested();
-                if (results.Count >= maxCount) return;
+                if (results.Count >= maxCount)
+                    return;
 
                 try
                 {

@@ -14,15 +14,15 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
     public TextureSourceEditorViewModel(IPropertyAdapter<TextureSource?> property)
         : base(property)
     {
-        Value = property.GetObservable()
-            .ToReadOnlyReactiveProperty()
-            .DisposeWith(Disposables);
+        Value = property.GetObservable().ToReadOnlyReactiveProperty().DisposeWith(Disposables);
 
-        IsImageTextureSource = Value.Select(v => v is ImageTextureSource)
+        IsImageTextureSource = Value
+            .Select(v => v is ImageTextureSource)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        IsDrawableTextureSource = Value.Select(v => v is DrawableTextureSource)
+        IsDrawableTextureSource = Value
+            .Select(v => v is DrawableTextureSource)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
@@ -30,18 +30,22 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
             .Where(expanded => expanded)
             .Take(1)
             .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
-            .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second, PropertiesEditorViewModel.SurfaceOf(this)) : null)
+            .Select(t =>
+                t.First != null
+                    ? new PropertiesEditorViewModel(t.First, t.Second, PropertiesEditorViewModel.SurfaceOf(this))
+                    : null
+            )
             .DisposePreviousValue()
             .Do(AcceptChildren)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        DrawableName = Value.Select(v => v as DrawableTextureSource)
+        DrawableName = Value
+            .Select(v => v as DrawableTextureSource)
             .Select(x => x?.Drawable.Value?.GetType())
             .CombineLatest(ObserveExtensionProvider(), (type, _) => GetDrawableDisplayName(type))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
-
     }
 
     public ReadOnlyReactiveProperty<TextureSource?> Value { get; }
@@ -80,7 +84,8 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
 
     public override void Reset()
     {
-        if (HasExpression.Value) return;
+        if (HasExpression.Value)
+            return;
         if (GetDefaultValue() is { } defaultValue)
         {
             SetValue(Value.Value, (TextureSource?)defaultValue);
@@ -89,7 +94,8 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
 
     public void SetValue(TextureSource? oldValue, TextureSource? newValue)
     {
-        if (!CanReplace(oldValue, newValue)) return;
+        if (!CanReplace(oldValue, newValue))
+            return;
         if (!EqualityComparer<TextureSource?>.Default.Equals(oldValue, newValue))
         {
             PropertyAdapter.SetValue(newValue);
@@ -117,7 +123,6 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
         var oldValue = Value.Value;
         SetValue(oldValue, null);
     }
-
 
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {

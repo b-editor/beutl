@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Transformation;
@@ -30,7 +29,8 @@ public abstract partial class Brush : EngineObject
     public IExpressionProperty<Transform?> Transform { get; } = Property.CreateExpression<Transform?>();
 
     [Display(Name = nameof(GraphicsStrings.TransformOrigin), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<RelativePoint> TransformOrigin { get; } = Property.CreateAnimatable(RelativePoint.Center);
+    public IExpressionProperty<RelativePoint> TransformOrigin { get; } =
+        Property.CreateAnimatable(RelativePoint.Center);
 
     public partial class Resource
     {

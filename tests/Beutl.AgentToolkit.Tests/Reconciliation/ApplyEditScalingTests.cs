@@ -28,7 +28,11 @@ public sealed class ApplyEditScalingTests
         long small = AllocatedByARename(SmallScene, references);
         long large = AllocatedByARename(LargeScene, references);
 
-        Assert.That(large, Is.LessThan(small * 8), $"{SmallScene} elements: {small} bytes, {LargeScene} elements: {large} bytes");
+        Assert.That(
+            large,
+            Is.LessThan(small * 8),
+            $"{SmallScene} elements: {small} bytes, {LargeScene} elements: {large} bytes"
+        );
     }
 
     // Placing each element used to scan the list from its start. A deleted element, which stays in the list until the
@@ -46,9 +50,12 @@ public sealed class ApplyEditScalingTests
             ? new JsonObject { ["Id"] = scene.Children[0].Id.Value.ToString(), ["$delete"] = true }
             : new JsonObject { ["Id"] = scene.Children[0].Id.Value.ToString(), [nameof(CoreObject.Name)] = "Renamed" };
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject { ["Elements"] = new JsonArray(item) },
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject { ["Elements"] = new JsonArray(item) },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
@@ -64,11 +71,13 @@ public sealed class ApplyEditScalingTests
         EditTools tools = session.CreateEditTools();
         var patch = new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = scene.Children[count / 2].Id.Value.ToString(),
-                [nameof(CoreObject.Name)] = "Renamed",
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    ["Id"] = scene.Children[count / 2].Id.Value.ToString(),
+                    [nameof(CoreObject.Name)] = "Renamed",
+                }
+            ),
         };
 
         long before = GC.GetAllocatedBytesForCurrentThread();

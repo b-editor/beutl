@@ -11,7 +11,10 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.PartsSplitEffect), ResourceType = typeof(GraphicsStrings))]
 public partial class PartsSplitEffect : FilterEffect
 {
-    private static void ApplyCore((Unit Unit, TargetAnalysisCache<SplitParts> Parts) data, CustomFilterEffectContext context)
+    private static void ApplyCore(
+        (Unit Unit, TargetAnalysisCache<SplitParts> Parts) data,
+        CustomFilterEffectContext context
+    )
     {
         // Each target is replaced by its parts, so what each one holds is read before any of them is replaced.
         int count = context.Targets.Count;
@@ -22,10 +25,9 @@ public partial class PartsSplitEffect : FilterEffect
             EffectTarget target = context.Targets[i];
             RenderTarget srcRenderTarget = target.RenderTarget!;
             // A target the renderer can tell holds what it held is not split again.
-            SplitParts parts = data.Parts.GetOrAnalyze(
-                original,
-                identities[original],
-                () => SplitParts.Find(srcRenderTarget));
+            SplitParts parts = data.Parts.GetOrAnalyze(original, identities[original], () =>
+                SplitParts.Find(srcRenderTarget)
+            );
 
             var newTargets = new EffectTargets();
             try
@@ -88,7 +90,8 @@ public partial class PartsSplitEffect : FilterEffect
     private static void AppendContourPaths(
         Contours points,
         PooledList<int> parentIndices,
-        List<(SKPath Path, int Parent, int Index)> pathes)
+        List<(SKPath Path, int Parent, int Index)> pathes
+    )
     {
         for (int i1 = 0; i1 < points.Count; i1++)
         {
@@ -137,7 +140,8 @@ public partial class PartsSplitEffect : FilterEffect
         EffectTarget target,
         RenderTarget srcRenderTarget,
         IReadOnlyList<SKPath> pathes,
-        EffectTargets newTargets)
+        EffectTargets newTargets
+    )
     {
         // Contours are device px; convert path bounds to logical (/ w).
         float w = context.WorkingScale;
@@ -153,7 +157,8 @@ public partial class PartsSplitEffect : FilterEffect
                 target.Bounds.X + pathBounds.Left / w,
                 target.Bounds.Y + pathBounds.Top / w,
                 pathBounds.Width / w,
-                pathBounds.Height / w);
+                pathBounds.Height / w
+            );
             EffectTarget newTarget = context.CreateTarget(bounds);
             if (newTarget.IsEmpty)
             {
@@ -209,7 +214,8 @@ public partial class PartsSplitEffect : FilterEffect
                 (Unit.Default, _parts),
                 ApplyCore,
                 static (_, bounds) => bounds,
-                CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
+                CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.ReusesWorkForUnchangedInput
+            );
         }
 
         partial void PostDispose(bool disposing) => _parts.Dispose();

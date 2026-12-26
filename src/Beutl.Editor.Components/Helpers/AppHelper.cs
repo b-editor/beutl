@@ -15,11 +15,12 @@ public static class AppHelper
 
     public static TopLevel? GetTopLevel()
     {
-        return OverrideTopLevel ?? (Application.Current?.ApplicationLifetime) switch
-        {
-            IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow,
-            _ => null,
-        };
+        return OverrideTopLevel
+            ?? (Application.Current?.ApplicationLifetime) switch
+            {
+                IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow,
+                _ => null,
+            };
     }
 
     // The window that visual is in, also when a popup shows it.

@@ -29,14 +29,17 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 /// </remarks>
 internal sealed class AgentRows : Panel
 {
-    public static readonly StyledProperty<IReadOnlyList<object>?> ItemsSourceProperty =
-        AvaloniaProperty.Register<AgentRows, IReadOnlyList<object>?>(nameof(ItemsSource));
+    public static readonly StyledProperty<IReadOnlyList<object>?> ItemsSourceProperty = AvaloniaProperty.Register<
+        AgentRows,
+        IReadOnlyList<object>?
+    >(nameof(ItemsSource));
 
     public static readonly StyledProperty<double> SpacingProperty = StackPanel.SpacingProperty.AddOwner<AgentRows>();
 
     /// <summary>Whether items that all give way to others, as those of another thread do, do so at once.</summary>
-    public static readonly StyledProperty<bool> ReplacesAtOnceProperty =
-        AvaloniaProperty.Register<AgentRows, bool>(nameof(ReplacesAtOnce));
+    public static readonly StyledProperty<bool> ReplacesAtOnceProperty = AvaloniaProperty.Register<AgentRows, bool>(
+        nameof(ReplacesAtOnce)
+    );
 
     private static readonly TimeSpan s_fadeIn = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan s_fadeOut = TimeSpan.FromMilliseconds(120);
@@ -47,11 +50,23 @@ internal sealed class AgentRows : Panel
     private bool _awaitsFrame;
     private TimeSpan? _lastFrame;
 
-    public IReadOnlyList<object>? ItemsSource { get => GetValue(ItemsSourceProperty); set => SetValue(ItemsSourceProperty, value); }
+    public IReadOnlyList<object>? ItemsSource
+    {
+        get => GetValue(ItemsSourceProperty);
+        set => SetValue(ItemsSourceProperty, value);
+    }
 
-    public double Spacing { get => GetValue(SpacingProperty); set => SetValue(SpacingProperty, value); }
+    public double Spacing
+    {
+        get => GetValue(SpacingProperty);
+        set => SetValue(SpacingProperty, value);
+    }
 
-    public bool ReplacesAtOnce { get => GetValue(ReplacesAtOnceProperty); set => SetValue(ReplacesAtOnceProperty, value); }
+    public bool ReplacesAtOnce
+    {
+        get => GetValue(ReplacesAtOnceProperty);
+        set => SetValue(ReplacesAtOnceProperty, value);
+    }
 
     /// <summary>Raised in the layout in which all items gave way to others at once: see <see cref="ReplacesAtOnce"/>.</summary>
     public event Action? Replaced;
@@ -165,8 +180,8 @@ internal sealed class AgentRows : Panel
         }
     }
 
-    private AgentRow Build(object item)
-        => new() { DataContext = item, Child = this.FindDataTemplate(item)?.Build(item) };
+    private AgentRow Build(object item) =>
+        new() { DataContext = item, Child = this.FindDataTemplate(item)?.Build(item) };
 
     private void Insert(int index, System.Collections.IList items)
     {
@@ -179,7 +194,8 @@ internal sealed class AgentRows : Panel
         Room room = default;
         Row? taken = Timeline?.LeavingRows.GetValueOrDefault(item)?.Release(item, out room);
         Row row = taken ?? new Row(item, Build(item));
-        bool rests = taken is { IsNew: false } && Math.Abs(room.Height - row.Height) < 0.01 && Math.Abs(room.Speed) < 0.01;
+        bool rests =
+            taken is { IsNew: false } && Math.Abs(room.Height - row.Height) < 0.01 && Math.Abs(room.Speed) < 0.01;
         bool moves = !rests && CanMove;
         int at = FindRun(index, moves, out int offset);
         Run? run = at < _runs.Count ? _runs[at] : null;
@@ -251,7 +267,8 @@ internal sealed class AgentRows : Panel
 
     private void Remove(int index)
     {
-        int at = 0, first = 0;
+        int at = 0,
+            first = 0;
         while (first + _runs[at].Rows.Count <= index)
             first += _runs[at++].Rows.Count;
 
@@ -349,7 +366,12 @@ internal sealed class AgentRows : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (ReplacesAtOnce && _runs.Count > 0 && _runs.All(run => run.IsFresh) && _runs.Any(run => run.Leaving.Count > 0))
+        if (
+            ReplacesAtOnce
+            && _runs.Count > 0
+            && _runs.All(run => run.IsFresh)
+            && _runs.Any(run => run.Leaving.Count > 0)
+        )
         {
             Settle();
             Replaced?.Invoke();
@@ -357,11 +379,14 @@ internal sealed class AgentRows : Panel
 
         Size constraint = availableSize.WithHeight(double.PositiveInfinity);
         double scale = LayoutHelper.GetLayoutScale(this);
-        double width = 0, total = 0;
-        bool isFirst = true, moves = false;
+        double width = 0,
+            total = 0;
+        bool isFirst = true,
+            moves = false;
         foreach (Run run in _runs)
         {
-            double target = 0, moved = 0;
+            double target = 0,
+                moved = 0;
             foreach (Row row in run.Rows)
             {
                 row.View.Measure(constraint);
@@ -414,9 +439,10 @@ internal sealed class AgentRows : Panel
             }
 
             // With nothing in their place, rows slide up under the one above as they close.
-            double slide = run.Rows.Count == 0 && run.Leaving.Count > 0
-                ? run.Shown - run.Leaving.Max(row => row.Top + row.Height)
-                : 0;
+            double slide =
+                run.Rows.Count == 0 && run.Leaving.Count > 0
+                    ? run.Shown - run.Leaving.Max(row => row.Top + row.Height)
+                    : 0;
             foreach (Row row in run.Leaving)
             {
                 Arrange(row, top + slide + row.Top + row.Space);
@@ -435,9 +461,10 @@ internal sealed class AgentRows : Panel
                 double from = Math.Max(top - at, 0);
                 double to = Math.Min(top + run.Shown - at, height);
                 // Wide enough for what a row draws past its sides.
-                row.View.Clip = (run.Moves || run.Leaving.Count > 0) && (from > 0 || to < height)
-                    ? new RectangleGeometry(new Rect(-20, from, finalSize.Width + 40, Math.Max(to - from, 0)))
-                    : null;
+                row.View.Clip =
+                    (run.Moves || run.Leaving.Count > 0) && (from > 0 || to < height)
+                        ? new RectangleGeometry(new Rect(-20, from, finalSize.Width + 40, Math.Max(to - from, 0)))
+                        : null;
             }
         }
 

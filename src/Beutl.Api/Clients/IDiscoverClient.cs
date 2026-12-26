@@ -10,12 +10,14 @@ public interface IDiscoverClient
         CancellationToken cancellationToken,
         int start = 0,
         int count = 30,
-        string type = "all");
+        string type = "all"
+    );
 
     [Get("/api/v3/discover/featured")]
     Task<SimplePackageResponse[]> GetFeatured(
         CancellationToken cancellationToken,
         int start = 0,
         int count = 30,
-        string type = "all");
+        string type = "all"
+    );
 }

@@ -46,7 +46,8 @@ public sealed partial class ProxiesTabViewModel
                 CultureInfo.CurrentCulture,
                 Strings.ProxyJobStatusWithMessageFormat,
                 GetJobStatusText(job.Status),
-                job.StatusMessage);
+                job.StatusMessage
+            );
     }
 
     internal static string FormatProgress(double fraction)

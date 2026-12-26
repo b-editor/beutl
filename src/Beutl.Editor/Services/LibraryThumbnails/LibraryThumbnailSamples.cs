@@ -84,8 +84,8 @@ internal static class LibraryThumbnailSamples
             if (!s_sources.TryGetValue(fileName, out ImageSource? source))
             {
                 using Stream stream = typeof(LibraryThumbnailSamples).Assembly.GetManifestResourceStream(
-                        $"LibraryThumbnailSamples/{fileName}")
-                    ?? throw new InvalidOperationException($"The sample picture {fileName} is not in the assembly.");
+                    $"LibraryThumbnailSamples/{fileName}"
+                ) ?? throw new InvalidOperationException($"The sample picture {fileName} is not in the assembly.");
                 using var bytes = new MemoryStream();
                 stream.CopyTo(bytes);
                 source = ImageSource.Open(UriHelper.CreateBase64DataUri("image/webp", bytes.ToArray()));

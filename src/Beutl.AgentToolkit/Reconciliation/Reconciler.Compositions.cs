@@ -18,13 +18,14 @@ public sealed partial class Reconciler
     private readonly record struct CompositionSplits(
         IReadOnlyList<ChangeSetEntry> Changes,
         IReadOnlyList<ValidationOutcome> Notes,
-        IReadOnlyDictionary<string, JsonNode?> Pages)
+        IReadOnlyDictionary<string, JsonNode?> Pages
+    )
     {
         public static CompositionSplits None { get; } = new([], [], new Dictionary<string, JsonNode?>());
 
         // What was applied: the plan, with each page as it is now, and what the sync did beside it.
-        public ReconcilePlan Add(ReconcilePlan plan)
-            => Changes.Count == 0 && Notes.Count == 0 && Pages.Count == 0
+        public ReconcilePlan Add(ReconcilePlan plan) =>
+            Changes.Count == 0 && Notes.Count == 0 && Pages.Count == 0
                 ? plan
                 : plan with
                 {
@@ -33,9 +34,13 @@ public sealed partial class Reconciler
                 };
 
         // The Element that the edit inserted is the page of its composition now: its clip id and its size are what the composition gives it.
-        private ChangeSetEntry ShowPageAsItIs(ChangeSetEntry change)
-            => change is { Operation: ChangeOperations.InsertChild, Path: "$/Elements", TargetId: { } id } && Pages.TryGetValue(id, out JsonNode? page)
-                ? change with { NewValue = page }
+        private ChangeSetEntry ShowPageAsItIs(ChangeSetEntry change) =>
+            change is { Operation: ChangeOperations.InsertChild, Path: "$/Elements", TargetId: { } id }
+            && Pages.TryGetValue(id, out JsonNode? page)
+                ? change with
+                {
+                    NewValue = page,
+                }
                 : change;
     }
 
@@ -45,7 +50,10 @@ public sealed partial class Reconciler
         var inserted = new HashSet<Guid>();
         foreach (ChangeSetEntry change in changes)
         {
-            if (change is { Operation: ChangeOperations.InsertChild, Path: "$/Elements" } && Guid.TryParse(change.TargetId, out Guid id))
+            if (
+                change is { Operation: ChangeOperations.InsertChild, Path: "$/Elements" }
+                && Guid.TryParse(change.TargetId, out Guid id)
+            )
             {
                 inserted.Add(id);
             }
@@ -62,7 +70,11 @@ public sealed partial class Reconciler
     // Run on the sandbox, before anything is applied, and asking the sandbox which files are placed: the scene as the edit leaves it, in
     // which an edit that takes the placement of a file away and inserts a page of it makes clips, and where only the first page of a file
     // that the edit inserts makes them, as the apply step does.
-    private static void ThrowIfCompositionClipsAreLocked(IEditingSession session, Scene sandbox, IReadOnlyList<ChangeSetEntry> changes)
+    private static void ThrowIfCompositionClipsAreLocked(
+        IEditingSession session,
+        Scene sandbox,
+        IReadOnlyList<ChangeSetEntry> changes
+    )
     {
         if (session.Root is not Scene scene)
         {
@@ -81,7 +93,11 @@ public sealed partial class Reconciler
             return;
         }
 
-        var claimed = new HashSet<string>(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var claimed = new HashSet<string>(
+            OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal
+        );
         foreach (Element page in sandbox.Children.Where(item => inserted.Contains(item.Id.Value)))
         {
             // The page that the edit inserts holds no clip id yet, so it is not a placement of its file.
@@ -95,22 +111,28 @@ public sealed partial class Reconciler
             {
                 if (scene.IsLayerLocked(placement.Layer))
                 {
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"Layer {placement.Layer} is locked, so the element for the clip '{placement.ClipId}' of the composition '{file}' cannot be placed on it.",
-                        ElementTarget(page),
-                        $"The clips of a composition go on the layers that its tracks ask for, counted from the layer of its page element. Give {DescribeElement(page)} a layer (ZIndex) from which none of them is locked, or ask the user to unlock layer {placement.Layer} in the timeline. {LockHint}"));
+                    throw new ReconcileException(
+                        new ToolError(
+                            ErrorCode.ValidationRejected,
+                            $"Layer {placement.Layer} is locked, so the element for the clip '{placement.ClipId}' of the composition '{file}' cannot be placed on it.",
+                            ElementTarget(page),
+                            $"The clips of a composition go on the layers that its tracks ask for, counted from the layer of its page element. Give {DescribeElement(page)} a layer (ZIndex) from which none of them is locked, or ask the user to unlock layer {placement.Layer} in the timeline. {LockHint}"
+                        )
+                    );
                 }
 
                 foreach (Element locked in lockedElements)
                 {
                     if (locked.ZIndex.Value == placement.Layer && locked.Range.Intersects(placement.Range))
                     {
-                        throw new ReconcileException(new ToolError(
-                            ErrorCode.ValidationRejected,
-                            $"The element for the clip '{placement.ClipId}' of the composition '{file}' would overlap locked element {DescribeElement(locked)} on layer {placement.Layer}.",
-                            ElementTarget(page),
-                            $"Give {DescribeElement(page)} another layer (ZIndex), so that the clips are placed on other layers, or ask the user to unlock the locked element in the timeline. {LockHint}"));
+                        throw new ReconcileException(
+                            new ToolError(
+                                ErrorCode.ValidationRejected,
+                                $"The element for the clip '{placement.ClipId}' of the composition '{file}' would overlap locked element {DescribeElement(locked)} on layer {placement.Layer}.",
+                                ElementTarget(page),
+                                $"Give {DescribeElement(page)} another layer (ZIndex), so that the clips are placed on other layers, or ask the user to unlock the locked element in the timeline. {LockHint}"
+                            )
+                        );
                     }
                 }
             }
@@ -138,7 +160,9 @@ public sealed partial class Reconciler
                 continue;
             }
 
-            notes.AddRange(split.Notes.Select(note => ValidationOutcome.Warning(Path.GetFileName(split.Path), note, options: null)));
+            notes.AddRange(
+                split.Notes.Select(note => ValidationOutcome.Warning(Path.GetFileName(split.Path), note, options: null))
+            );
             if (HtmlCompositionElements.FindTie(element) is null)
             {
                 // The file is placed in the scene already, so the Element stays what the edit wrote.
@@ -150,13 +174,16 @@ public sealed partial class Reconciler
             pages[element.Id.Value.ToString()] = session.Documents.Read(element);
             foreach (Element clip in split.Clips)
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.InsertChild,
-                    "$/Elements",
-                    clip.Id.Value.ToString(),
-                    null,
-                    session.Documents.Read(clip),
-                    scene.Children.IndexOf(clip)));
+                changes.Add(
+                    new ChangeSetEntry(
+                        ChangeOperations.InsertChild,
+                        "$/Elements",
+                        clip.Id.Value.ToString(),
+                        null,
+                        session.Documents.Read(clip),
+                        scene.Children.IndexOf(clip)
+                    )
+                );
             }
         }
 
@@ -165,30 +192,38 @@ public sealed partial class Reconciler
             // A scene that is too short for the clips grows, as it does when a person adds the file to the timeline.
             if (scene.Duration.Value != durationBefore)
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.SetProperty,
-                    $"$/{nameof(Scene.Duration)}",
-                    scene.Id.Value.ToString(),
-                    JsonValue.Create(durationBefore.ToTimeSpan().ToString("c")),
-                    JsonValue.Create(scene.Duration.Value.ToTimeSpan().ToString("c"))));
+                changes.Add(
+                    new ChangeSetEntry(
+                        ChangeOperations.SetProperty,
+                        $"$/{nameof(Scene.Duration)}",
+                        scene.Id.Value.ToString(),
+                        JsonValue.Create(durationBefore.ToTimeSpan().ToString("c")),
+                        JsonValue.Create(scene.Duration.Value.ToTimeSpan().ToString("c"))
+                    )
+                );
             }
 
             // The picture of a video and its sound are put in a group, as the importer does.
             string[] groupsAfter = ElementGroups.Write(scene.Groups);
             if (!groupsBefore.SequenceEqual(groupsAfter, StringComparer.Ordinal))
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.SetProperty,
-                    $"$/{nameof(Scene.Groups)}",
-                    scene.Id.Value.ToString(),
-                    ToJsonArray(groupsBefore),
-                    ToJsonArray(groupsAfter)));
+                changes.Add(
+                    new ChangeSetEntry(
+                        ChangeOperations.SetProperty,
+                        $"$/{nameof(Scene.Groups)}",
+                        scene.Id.Value.ToString(),
+                        ToJsonArray(groupsBefore),
+                        ToJsonArray(groupsAfter)
+                    )
+                );
             }
         }
 
-        return changes.Count == 0 && notes.Count == 0 && pages.Count == 0 ? CompositionSplits.None : new CompositionSplits(changes, notes, pages);
+        return changes.Count == 0 && notes.Count == 0 && pages.Count == 0
+            ? CompositionSplits.None
+            : new CompositionSplits(changes, notes, pages);
     }
 
-    private static JsonArray ToJsonArray(string[] values)
-        => new([.. values.Select(value => (JsonNode?)JsonValue.Create(value))]);
+    private static JsonArray ToJsonArray(string[] values) =>
+        new([.. values.Select(value => (JsonNode?)JsonValue.Create(value))]);
 }

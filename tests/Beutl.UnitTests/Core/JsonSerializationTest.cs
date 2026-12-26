@@ -14,13 +14,23 @@ public class JsonSerializationTest
         try
         {
             var grandchild = new TestSerializable { Uri = new Uri(Path.Combine(directory, "grandchild.json")) };
-            var child = new TestSerializable { Uri = new Uri(Path.Combine(directory, "child.json")), Instance = grandchild };
-            var root = new TestSerializable { Instance = child };
-            JsonObject embedded = CoreSerializer.SerializeToJsonObject(root, new CoreSerializerOptions
+            var child = new TestSerializable
             {
-                BaseUri = new Uri(Path.Combine(directory, "root.json")),
-                Mode = CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects | CoreSerializationMode.EmbedReferencedObjects,
-            });
+                Uri = new Uri(Path.Combine(directory, "child.json")),
+                Instance = grandchild,
+            };
+            var root = new TestSerializable { Instance = child };
+            JsonObject embedded = CoreSerializer.SerializeToJsonObject(
+                root,
+                new CoreSerializerOptions
+                {
+                    BaseUri = new Uri(Path.Combine(directory, "root.json")),
+                    Mode =
+                        CoreSerializationMode.Write
+                        | CoreSerializationMode.SaveReferencedObjects
+                        | CoreSerializationMode.EmbedReferencedObjects,
+                }
+            );
             Assert.That(embedded["Instance"], Is.TypeOf<JsonObject>());
             JsonObject sidecar = JsonNode.Parse(File.ReadAllText(child.Uri.LocalPath))!.AsObject();
             Assert.That(sidecar["Instance"]!.GetValue<string>(), Is.EqualTo("grandchild.json"));
@@ -42,9 +52,15 @@ public class JsonSerializationTest
 
         string json = CoreSerializer.SerializeToJsonString(root, options);
 
-        Assert.That(json, Is.EqualTo(CoreSerializer.ConvertToJsonString(CoreSerializer.SerializeToJsonObject(root, options))));
-        Assert.That(json, Is.Not.EqualTo(CoreSerializer.SerializeToJsonString(root)),
-            "The base URI must change how the reference is written, or this test proves nothing.");
+        Assert.That(
+            json,
+            Is.EqualTo(CoreSerializer.ConvertToJsonString(CoreSerializer.SerializeToJsonObject(root, options)))
+        );
+        Assert.That(
+            json,
+            Is.Not.EqualTo(CoreSerializer.SerializeToJsonString(root)),
+            "The base URI must change how the reference is written, or this test proves nothing."
+        );
     }
 
     [TestCase("literal%20name.json", false, false)]
@@ -70,21 +86,40 @@ public class JsonSerializationTest
         try
         {
             var baseUri = new Uri(Path.Combine(directory, "root.json"));
-            if (explicitBase) baseUri = new Uri(baseUri.AbsoluteUri);
+            if (explicitBase)
+                baseUri = new Uri(baseUri.AbsoluteUri);
             var childUri = new Uri(Path.Combine(directory, fileName));
             var child = new TestSerializable { Uri = childUri };
             var root = new TestSerializable { Instance = child };
             var mode = CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects;
-            if (embed) mode |= CoreSerializationMode.EmbedReferencedObjects;
-            JsonObject json = CoreSerializer.SerializeToJsonObject(root, new CoreSerializerOptions { BaseUri = baseUri, Mode = mode });
-            var restored = (TestSerializable)CoreSerializer.DeserializeFromJsonObject(json, typeof(TestSerializable),
-                new CoreSerializerOptions { BaseUri = baseUri });
+            if (embed)
+                mode |= CoreSerializationMode.EmbedReferencedObjects;
+            JsonObject json = CoreSerializer.SerializeToJsonObject(
+                root,
+                new CoreSerializerOptions { BaseUri = baseUri, Mode = mode }
+            );
+            var restored = (TestSerializable)
+                CoreSerializer.DeserializeFromJsonObject(
+                    json,
+                    typeof(TestSerializable),
+                    new CoreSerializerOptions { BaseUri = baseUri }
+                );
             Assert.That(restored.Instance, Is.Not.Null);
             Assert.That(restored.Instance!.Uri!.LocalPath, Is.EqualTo(Path.Combine(directory, fileName)));
-            CoreSerializer.StoreToUri(restored, baseUri, CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects);
-            Assert.That(Directory.GetFiles(directory).Select(Path.GetFileName), Is.EquivalentTo(new[] { fileName, "root.json" }));
+            CoreSerializer.StoreToUri(
+                restored,
+                baseUri,
+                CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects
+            );
+            Assert.That(
+                Directory.GetFiles(directory).Select(Path.GetFileName),
+                Is.EquivalentTo(new[] { fileName, "root.json" })
+            );
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [TestCase("literal%20name.json", false)]
@@ -100,11 +135,15 @@ public class JsonSerializationTest
         try
         {
             var baseUri = new Uri(Path.Combine(directory, "root.json"));
-            if (explicitBase) baseUri = new Uri(baseUri.AbsoluteUri);
+            if (explicitBase)
+                baseUri = new Uri(baseUri.AbsoluteUri);
             var uri = new Uri(Path.Combine(directory, fileName));
             var child = new TestSerializable { Uri = uri };
             CoreSerializer.StoreToUri(child, uri);
-            var context = new JsonSerializationContext(typeof(TestSerializable), options: new CoreSerializerOptions { BaseUri = baseUri });
+            var context = new JsonSerializationContext(
+                typeof(TestSerializable),
+                options: new CoreSerializerOptions { BaseUri = baseUri }
+            );
             using (ThreadLocalSerializationContext.Enter(context))
             {
                 string json = System.Text.Json.JsonSerializer.Serialize<ICoreSerializable>(child);
@@ -113,7 +152,10 @@ public class JsonSerializationTest
                 Assert.That(restored.Id.Value, Is.EqualTo(child.Id.Value));
             }
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     private class TestSerializable : CoreObject
@@ -148,9 +190,12 @@ public class JsonSerializationTest
         var scenePath = Path.Combine(basePath, "0", "0.scene");
         var layerPath = Path.Combine(basePath, "0", "1", "0.layer");
 
-        if (File.Exists(projPath)) File.Delete(projPath);
-        if (File.Exists(scenePath)) File.Delete(scenePath);
-        if (File.Exists(layerPath)) File.Delete(layerPath);
+        if (File.Exists(projPath))
+            File.Delete(projPath);
+        if (File.Exists(scenePath))
+            File.Delete(scenePath);
+        if (File.Exists(layerPath))
+            File.Delete(layerPath);
 
         BeutlApplication app = BeutlApplication.Current;
         var proj = new Project { Uri = UriHelper.CreateFromPath(projPath) };
@@ -160,7 +205,11 @@ public class JsonSerializationTest
         proj.Items.Add(scene);
         app.Projects.Replace([proj]);
 
-        CoreSerializer.StoreToUri(proj, proj.Uri, CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects);
+        CoreSerializer.StoreToUri(
+            proj,
+            proj.Uri,
+            CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects
+        );
 
         Assert.That(File.Exists(projPath), Is.True);
         Assert.That(File.Exists(scenePath), Is.True);
@@ -204,7 +253,11 @@ public class JsonSerializationTest
             proj.Items.Add(scene);
             app.Projects.Replace([proj]);
 
-            CoreSerializer.StoreToUri(proj, proj.Uri, CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects);
+            CoreSerializer.StoreToUri(
+                proj,
+                proj.Uri,
+                CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects
+            );
 
             Assert.Multiple(() =>
             {
@@ -214,7 +267,8 @@ public class JsonSerializationTest
         }
         finally
         {
-            if (Directory.Exists(baseDir)) Directory.Delete(baseDir, recursive: true);
+            if (Directory.Exists(baseDir))
+                Directory.Delete(baseDir, recursive: true);
         }
     }
 
@@ -224,9 +278,12 @@ public class JsonSerializationTest
         var projPath = Path.Combine(basePath, "0.bproj");
         var scenePath = Path.Combine(basePath, "0", "0.scene");
         var layerPath = Path.Combine(basePath, "0", "1", "0.layer");
-        if (File.Exists(projPath)) File.Delete(projPath);
-        if (File.Exists(scenePath)) File.Delete(scenePath);
-        if (File.Exists(layerPath)) File.Delete(layerPath);
+        if (File.Exists(projPath))
+            File.Delete(projPath);
+        if (File.Exists(scenePath))
+            File.Delete(scenePath);
+        if (File.Exists(layerPath))
+            File.Delete(layerPath);
 
         BeutlApplication app = BeutlApplication.Current;
         var proj = new Project { Uri = UriHelper.CreateFromPath(projPath) };
@@ -236,7 +293,11 @@ public class JsonSerializationTest
         proj.Items.Add(scene);
         app.Projects.Replace([proj]);
 
-        CoreSerializer.StoreToUri(proj, proj.Uri, CoreSerializationMode.Write | CoreSerializationMode.EmbedReferencedObjects);
+        CoreSerializer.StoreToUri(
+            proj,
+            proj.Uri,
+            CoreSerializationMode.Write | CoreSerializationMode.EmbedReferencedObjects
+        );
 
         Assert.That(File.Exists(projPath), Is.True);
         Assert.That(File.Exists(scenePath), Is.False);
@@ -270,8 +331,10 @@ public class JsonSerializationTest
         var basePath = Path.GetFullPath(ArtifactProvider.GetArtifactDirectory());
         var scenePath = Path.Combine(basePath, "legacy.scene");
         var layerPath = Path.Combine(basePath, "legacy.belm");
-        if (File.Exists(scenePath)) File.Delete(scenePath);
-        if (File.Exists(layerPath)) File.Delete(layerPath);
+        if (File.Exists(scenePath))
+            File.Delete(scenePath);
+        if (File.Exists(layerPath))
+            File.Delete(layerPath);
 
         // $typeを持たない1.x形式のJSONを書き出す
         File.WriteAllText(scenePath, "{\"Width\":1920,\"Height\":1080}");
@@ -295,11 +358,13 @@ public class JsonSerializationTest
             File.WriteAllText(path, json.ToJsonString());
 
             Assert.Throws<InvalidCastException>(() =>
-                CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(path)));
+                CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(path))
+            );
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 

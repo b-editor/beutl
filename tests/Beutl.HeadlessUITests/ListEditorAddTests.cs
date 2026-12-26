@@ -42,20 +42,32 @@ public sealed class ListEditorAddTests
     [TestCase(typeof(Extrusion3D), nameof(Extrusion3D.Children), typeof(RectShape))]
     [TestCase(typeof(SoundGroup), nameof(SoundGroup.Children), typeof(SourceSound))]
     public async Task Confirming_a_child_type_adds_it_to_the_operator_and_survives_reloading(
-        Type operatorType, string propertyName, Type childType)
+        Type operatorType,
+        string propertyName,
+        Type childType
+    )
     {
         var owner = (EngineObject)Activator.CreateInstance(operatorType)!;
-        IPropertyAdapter adapter = PropertyAdapterFactory.CreateAdapters(owner)
+        IPropertyAdapter adapter = PropertyAdapterFactory
+            .CreateAdapters(owner)
             .Single(property => property.GetEngineProperty()?.Name == propertyName);
         using var history = new HistoryScope(owner);
         (PropertyEditorViewModel viewModel, Control control) = CreateControl(adapter);
         using var context = viewModel;
-        viewModel.Accept(new ServiceVisitor(
-            (typeof(HistoryManager), history.History),
-            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-            (typeof(ExtensionProvider), TestShell.Extensions)));
+        viewModel.Accept(
+            new ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                (typeof(ExtensionProvider), TestShell.Extensions)
+            )
+        );
         var view = (ListEditor)control;
-        var window = new Window { Content = view, Width = 480, Height = 580 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 580,
+        };
         string displayName = TestShell.Library.FindItem(childType)!.DisplayName;
         string captureName = $"{operatorType.Name}-{propertyName}";
         var uri = new Uri(Path.Combine(Path.GetTempPath(), $"beutl-list-{Guid.NewGuid():N}.belm"));
@@ -67,11 +79,14 @@ public sealed class ListEditorAddTests
             view.AddButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             LibraryItemPickerFlyoutPresenter? picker = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                picker = window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().SingleOrDefault();
-                return picker?.Items?.Any(item => item.DisplayName == displayName) == true;
-            }, message: $"The picker should offer {childType.Name}.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    picker = window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().SingleOrDefault();
+                    return picker?.Items?.Any(item => item.DisplayName == displayName) == true;
+                },
+                message: $"The picker should offer {childType.Name}."
+            );
 
             picker!.SelectedItem = picker.Items!.Single(item => item.DisplayName == displayName);
             HeadlessTestHelpers.Render();
@@ -89,7 +104,8 @@ public sealed class ListEditorAddTests
             CoreSerializer.StoreToUri(element, uri);
             var restored = CoreSerializer.RestoreFromUri<Element>(uri);
             EngineObject restoredOperator = restored.Objects.Single(obj => obj.GetType() == operatorType);
-            IPropertyAdapter restoredAdapter = PropertyAdapterFactory.CreateAdapters(restoredOperator)
+            IPropertyAdapter restoredAdapter = PropertyAdapterFactory
+                .CreateAdapters(restoredOperator)
                 .Single(property => property.GetEngineProperty()?.Name == propertyName);
             var restoredChild = ((IEnumerable<EngineObject>)restoredAdapter.GetValue()!).Single();
             Assert.That(restoredChild, Is.TypeOf(childType));
@@ -109,18 +125,28 @@ public sealed class ListEditorAddTests
         using var history = new HistoryScope(group);
         var adapter = new EnginePropertyAdapter<ICoreList<FilterEffect>>(group.Children, group);
         using var list = new ListEditorViewModel<FilterEffect>(adapter);
-        list.Accept(new ServiceVisitor(
-            (typeof(HistoryManager), history.History),
-            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-            (typeof(ExtensionProvider), TestShell.Extensions)));
+        list.Accept(
+            new ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                (typeof(ExtensionProvider), TestShell.Extensions)
+            )
+        );
         var view = new ListEditor { DataContext = list };
-        var window = new Window { Content = view, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 600,
+        };
         using var notifications = new NotificationCapture(TestShell.Notifications);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            view.GetVisualDescendants().OfType<Button>().Single(button => button is not ToggleButton)
+            view.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button is not ToggleButton)
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             LibraryItemPickerFlyoutPresenter? picker = null;

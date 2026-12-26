@@ -21,10 +21,7 @@ public sealed class LiveSessionTests
         manager.UseRequestTarget(() => session);
         var tools = new EditTools(manager);
 
-        JsonObject patch = new()
-        {
-            [nameof(Scene.Duration)] = TimeSpan.FromSeconds(8).ToString("c")
-        };
+        JsonObject patch = new() { [nameof(Scene.Duration)] = TimeSpan.FromSeconds(8).ToString("c") };
 
         var result = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
@@ -43,7 +40,9 @@ public sealed class LiveSessionTests
     [Test]
     public void Missing_live_binding_reports_no_active_editor_session()
     {
-        var ex = Assert.Throws<SessionUnavailableException>(() => LiveEditingSession.Create(new FakeLiveBinding(null, null), TestFonts.Manager));
+        var ex = Assert.Throws<SessionUnavailableException>(() =>
+            LiveEditingSession.Create(new FakeLiveBinding(null, null), TestFonts.Manager)
+        );
 
         ToolError error = ex!.ToError();
         Assert.Multiple(() =>
@@ -131,7 +130,8 @@ public sealed class LiveSessionTests
             Func<HistoryManager, bool> shouldPause,
             Func<HistoryManager, TResult> operation,
             CancellationToken cancellationToken = default,
-            TimeSpan? sessionWait = null)
+            TimeSpan? sessionWait = null
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             TResult result = default!;

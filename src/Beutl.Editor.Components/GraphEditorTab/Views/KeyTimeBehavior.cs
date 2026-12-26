@@ -4,7 +4,6 @@ using Avalonia.Xaml.Interactivity;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
-
 using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
@@ -39,7 +38,8 @@ public class KeyTimeBehavior : GraphEditorPathBehavior
     {
         base.OnAttached();
 
-        if (AssociatedObject == null) return;
+        if (AssociatedObject == null)
+            return;
         AssociatedObject.PointerPressed += OnControlPointPointerPressed;
         AssociatedObject.ContextRequested += OnContextRequested;
     }
@@ -48,7 +48,8 @@ public class KeyTimeBehavior : GraphEditorPathBehavior
     {
         base.OnDetaching();
 
-        if (AssociatedObject == null) return;
+        if (AssociatedObject == null)
+            return;
         AssociatedObject.PointerPressed -= OnControlPointPointerPressed;
         AssociatedObject.ContextRequested -= OnContextRequested;
     }
@@ -61,8 +62,10 @@ public class KeyTimeBehavior : GraphEditorPathBehavior
 
     private void OnControlPointPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (TryGetValues(out var view, out _, out var keyFrame)
-            && e.GetCurrentPoint(view).Properties.IsLeftButtonPressed)
+        if (
+            TryGetValues(out var view, out _, out var keyFrame)
+            && e.GetCurrentPoint(view).Properties.IsLeftButtonPressed
+        )
         {
             view.StartKeyFrameDrag(keyFrame, e);
         }

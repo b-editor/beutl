@@ -15,7 +15,6 @@ using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Serialization;
 using Beutl.Services;
-
 using static Beutl.UnitTests.Engine.Audio.AudioTestWaves;
 
 namespace Beutl.UnitTests.Engine.Audio;
@@ -38,16 +37,20 @@ public class FadeEffectTests
         };
     }
 
-    private static FadeEffect CreateFade(double fadeInSeconds, double fadeOutSeconds, FadeCurve curve = FadeCurve.Linear)
-        => new()
+    private static FadeEffect CreateFade(
+        double fadeInSeconds,
+        double fadeOutSeconds,
+        FadeCurve curve = FadeCurve.Linear
+    ) =>
+        new()
         {
             FadeIn = { Value = MediaTime.FromSeconds(fadeInSeconds) },
             FadeOut = { Value = MediaTime.FromSeconds(fadeOutSeconds) },
             Curve = { Value = curve },
         };
 
-    private static LimiterEffect CreateTransparentLimiter()
-        => new()
+    private static LimiterEffect CreateTransparentLimiter() =>
+        new()
         {
             Threshold = { Value = 0 },
             Lookahead = { Value = 10 },
@@ -111,7 +114,10 @@ public class FadeEffectTests
         {
             Assert.That(output[0], Is.EqualTo(0f), "the fade-in starts at silence");
             Assert.That(output[fade / 2], Is.EqualTo(0.5 * ExpectedCurve(curve, 0.5)).Within(0.0005f));
-            Assert.That(output[fade - 1], Is.EqualTo(0.5 * ExpectedCurve(curve, (fade - 1) / (double)fade)).Within(0.0005f));
+            Assert.That(
+                output[fade - 1],
+                Is.EqualTo(0.5 * ExpectedCurve(curve, (fade - 1) / (double)fade)).Within(0.0005f)
+            );
             Assert.That(output[fade], Is.EqualTo(0.5f).Within(0.0001f), "the fade-in ends at unity");
             Assert.That(output[clip / 2], Is.EqualTo(0.5f).Within(0.0001f), "the middle is untouched");
             Assert.That(output[clip - fade], Is.EqualTo(0.5f).Within(0.0001f), "the fade-out starts at unity");
@@ -137,7 +143,8 @@ public class FadeEffectTests
         AudioNode node = CreateFade(0.1, 0.1).CreateNode(context, context.AddNode(new FunctionSource(_ => 0.5f)));
 
         using AudioBuffer buffer = node.Process(
-            AudioTestContexts.AtSample(Window / 2, Window, SampleRate, MediaTime.FromSamples(clip, SampleRate)));
+            AudioTestContexts.AtSample(Window / 2, Window, SampleRate, MediaTime.FromSamples(clip, SampleRate))
+        );
 
         Assert.That(buffer.GetChannelData(0)[0], Is.EqualTo(0.25f).Within(0.0005f));
         Assert.That(buffer.GetChannelData(1)[0], Is.EqualTo(0.25f).Within(0.0005f), "both channels fade together");
@@ -228,35 +235,50 @@ public class FadeEffectTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(disabled.CreateNode(context, input), Is.SameAs(input),
-                "a direct call on a disabled effect is a pass-through, as the group treats it");
+            Assert.That(
+                disabled.CreateNode(context, input),
+                Is.SameAs(input),
+                "a direct call on a disabled effect is a pass-through, as the group treats it"
+            );
             Assert.That(grouped, Has.All.EqualTo(0.5f), "the group skips the disabled fade entirely");
             Assert.That(disabled.GetLatencySamples(SampleRate, 7), Is.EqualTo(7));
-            Assert.That(CreateFade(0.1, 0.1).GetLatencySamples(SampleRate, 7), Is.EqualTo(7),
-                "an enabled fade holds nothing back either");
+            Assert.That(
+                CreateFade(0.1, 0.1).GetLatencySamples(SampleRate, 7),
+                Is.EqualTo(7),
+                "an enabled fade holds nothing back either"
+            );
         });
     }
 
     [Test]
     public void Fade_inside_a_sounds_effect_group_fades_at_the_clip_boundaries()
     {
-        WithTemporaryWave(SampleRate, SampleRate, i => (0.5f, 0.5f), source =>
-        {
-            float[] reference = ComposeSound(source, null);
-            var fade = GroupWith(CreateFade(0.1, 0.1));
-            float[] faded = ComposeSound(source, fade);
-
-            Assert.Multiple(() =>
+        WithTemporaryWave(
+            SampleRate,
+            SampleRate,
+            i => (0.5f, 0.5f),
+            source =>
             {
-                Assert.That(reference[SampleRate / 2], Is.EqualTo(0.5f).Within(0.001f), "the unfaded reference is audible");
-                Assert.That(faded[0], Is.EqualTo(0f).Within(0.001f));
-                Assert.That(faded[Window / 2], Is.EqualTo(0.25f).Within(0.001f));
-                Assert.That(faded[Window], Is.EqualTo(0.5f).Within(0.001f));
-                Assert.That(faded[SampleRate / 2], Is.EqualTo(0.5f).Within(0.001f));
-                Assert.That(faded[SampleRate - Window / 2], Is.EqualTo(0.25f).Within(0.001f));
-                Assert.That(faded[^1], Is.LessThan(0.001f));
-            });
-        });
+                float[] reference = ComposeSound(source, null);
+                var fade = GroupWith(CreateFade(0.1, 0.1));
+                float[] faded = ComposeSound(source, fade);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        reference[SampleRate / 2],
+                        Is.EqualTo(0.5f).Within(0.001f),
+                        "the unfaded reference is audible"
+                    );
+                    Assert.That(faded[0], Is.EqualTo(0f).Within(0.001f));
+                    Assert.That(faded[Window / 2], Is.EqualTo(0.25f).Within(0.001f));
+                    Assert.That(faded[Window], Is.EqualTo(0.5f).Within(0.001f));
+                    Assert.That(faded[SampleRate / 2], Is.EqualTo(0.5f).Within(0.001f));
+                    Assert.That(faded[SampleRate - Window / 2], Is.EqualTo(0.25f).Within(0.001f));
+                    Assert.That(faded[^1], Is.LessThan(0.001f));
+                });
+            }
+        );
     }
 
     // The limiter delays the audio by its lookahead; the fade must follow that delayed content, so the
@@ -271,7 +293,11 @@ public class FadeEffectTests
         Assert.Multiple(() =>
         {
             Assert.That(reference[lookahead - 1], Is.EqualTo(0f), "the delay line starts empty");
-            Assert.That(reference[lookahead], Is.EqualTo(0.5f).Within(0.0001f), "the unfaded reference is audible once delayed");
+            Assert.That(
+                reference[lookahead],
+                Is.EqualTo(0.5f).Within(0.0001f),
+                "the unfaded reference is audible once delayed"
+            );
         });
 
         using var context = new AudioContext(SampleRate, 2);
@@ -279,8 +305,11 @@ public class FadeEffectTests
         node = CreateFade(0.05, 0.05).CreateNode(context, node);
 
         float[] live;
-        using (AudioBuffer buffer = node.Process(
-            AudioTestContexts.AtSample(0, clip, SampleRate, MediaTime.FromSamples(clip, SampleRate))))
+        using (
+            AudioBuffer buffer = node.Process(
+                AudioTestContexts.AtSample(0, clip, SampleRate, MediaTime.FromSamples(clip, SampleRate))
+            )
+        )
         {
             live = buffer.GetChannelData(0).ToArray();
         }
@@ -290,8 +319,11 @@ public class FadeEffectTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(live[lookahead], Is.EqualTo(0f).Within(0.0001f),
-                "the first audible sample starts the fade-in instead of jumping in mid-fade");
+            Assert.That(
+                live[lookahead],
+                Is.EqualTo(0f).Within(0.0001f),
+                "the first audible sample starts the fade-in instead of jumping in mid-fade"
+            );
             Assert.That(live[lookahead + 1200], Is.EqualTo(0.25f).Within(0.0005f));
             Assert.That(live[lookahead + 2400], Is.EqualTo(0.5f).Within(0.0005f));
             Assert.That(live[^1], Is.EqualTo(0.5 * (1 - 1919 / 2400.0)).Within(0.0005f));
@@ -306,19 +338,32 @@ public class FadeEffectTests
     public void Fade_after_a_limiter_inside_a_sound_follows_the_delayed_audio()
     {
         const int lookahead = SampleRate / 100;
-        WithTemporaryWave(SampleRate, SampleRate, i => (0.5f, 0.5f), source =>
-        {
-            float[] reference = ComposeSound(source, GroupWith(CreateTransparentLimiter()));
-            float[] faded = ComposeSound(source, GroupWith(CreateTransparentLimiter(), CreateFade(0.1, 0.1)));
-
-            Assert.Multiple(() =>
+        WithTemporaryWave(
+            SampleRate,
+            SampleRate,
+            i => (0.5f, 0.5f),
+            source =>
             {
-                Assert.That(reference[lookahead], Is.EqualTo(0.5f).Within(0.001f), "the unfaded reference is audible once delayed");
-                Assert.That(faded[lookahead], Is.EqualTo(0f).Within(0.001f), "the first audible sample starts the fade-in");
-                Assert.That(faded[lookahead + Window / 2], Is.EqualTo(0.25f).Within(0.001f));
-                Assert.That(faded[SampleRate / 2], Is.EqualTo(0.5f).Within(0.001f));
-            });
-        });
+                float[] reference = ComposeSound(source, GroupWith(CreateTransparentLimiter()));
+                float[] faded = ComposeSound(source, GroupWith(CreateTransparentLimiter(), CreateFade(0.1, 0.1)));
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        reference[lookahead],
+                        Is.EqualTo(0.5f).Within(0.001f),
+                        "the unfaded reference is audible once delayed"
+                    );
+                    Assert.That(
+                        faded[lookahead],
+                        Is.EqualTo(0f).Within(0.001f),
+                        "the first audible sample starts the fade-in"
+                    );
+                    Assert.That(faded[lookahead + Window / 2], Is.EqualTo(0.25f).Within(0.001f));
+                    Assert.That(faded[SampleRate / 2], Is.EqualTo(0.5f).Within(0.001f));
+                });
+            }
+        );
     }
 
     [Test]
@@ -333,11 +378,15 @@ public class FadeEffectTests
         };
         node.AddInput(new DisposedInputNode(SampleRate, 2, 16));
 
-        Assert.Throws<ObjectDisposedException>(() => node.Process(
-            AudioTestContexts.AtSample(0, 16, SampleRate, MediaTime.FromSeconds(1))));
+        Assert.Throws<ObjectDisposedException>(() =>
+            node.Process(AudioTestContexts.AtSample(0, 16, SampleRate, MediaTime.FromSeconds(1)))
+        );
 
-        Assert.That(node.OutputBuffersDisposedAfterFailure, Is.EqualTo(1),
-            "The node owns a newly allocated output until Process returns it to the caller.");
+        Assert.That(
+            node.OutputBuffersDisposedAfterFailure,
+            Is.EqualTo(1),
+            "The node owns a newly allocated output until Process returns it to the caller."
+        );
     }
 
     [Test]
@@ -371,14 +420,19 @@ public class FadeEffectTests
 
         var effect = new FadeEffect();
         IProperty FadeProperty(string name) => effect.Properties.Single(property => property.Name == name);
-        List<string> DisplayedNames(FadeCurve[] curves)
-            => curves.Select(curve => typeof(FadeCurve).GetField(curve.ToString())!
-                .GetCustomAttribute<DisplayAttribute>()!.GetName()!).ToList();
+        List<string> DisplayedNames(FadeCurve[] curves) =>
+            curves
+                .Select(curve =>
+                    typeof(FadeCurve).GetField(curve.ToString())!.GetCustomAttribute<DisplayAttribute>()!.GetName()!
+                )
+                .ToList();
 
         Assert.Multiple(() =>
         {
-            Assert.That(library.GetTypesFromFormat(KnownLibraryItemFormats.AudioEffect),
-                Does.Contain(typeof(FadeEffect)));
+            Assert.That(
+                library.GetTypesFromFormat(KnownLibraryItemFormats.AudioEffect),
+                Does.Contain(typeof(FadeEffect))
+            );
             Assert.That(fadeItem.DisplayName, Is.EqualTo(AudioStrings.FadeEffect));
             Assert.That(fadeItem.Description, Is.EqualTo(AudioStrings.FadeEffect_LibraryDescription));
 
@@ -386,43 +440,69 @@ public class FadeEffectTests
             Assert.That(FadeProperty(nameof(FadeEffect.FadeOut)).ValueType, Is.EqualTo(typeof(MediaTime)));
             Assert.That(FadeProperty(nameof(FadeEffect.Curve)).ValueType, Is.EqualTo(typeof(FadeCurve)));
 
-            foreach ((string propertyName, string expectedName, string expectedDescription) in new[]
+            foreach (
+                (string propertyName, string expectedName, string expectedDescription) in new[]
+                {
+                    (
+                        nameof(FadeEffect.FadeIn),
+                        AudioStrings.FadeEffect_FadeIn,
+                        AudioStrings.FadeEffect_FadeIn_Description
+                    ),
+                    (
+                        nameof(FadeEffect.FadeOut),
+                        AudioStrings.FadeEffect_FadeOut,
+                        AudioStrings.FadeEffect_FadeOut_Description
+                    ),
+                    (
+                        nameof(FadeEffect.Curve),
+                        AudioStrings.FadeEffect_Curve,
+                        AudioStrings.FadeEffect_Curve_Description
+                    ),
+                }
+            )
             {
-                (nameof(FadeEffect.FadeIn), AudioStrings.FadeEffect_FadeIn, AudioStrings.FadeEffect_FadeIn_Description),
-                (nameof(FadeEffect.FadeOut), AudioStrings.FadeEffect_FadeOut, AudioStrings.FadeEffect_FadeOut_Description),
-                (nameof(FadeEffect.Curve), AudioStrings.FadeEffect_Curve, AudioStrings.FadeEffect_Curve_Description),
-            })
-            {
-                DisplayAttribute display = FadeProperty(propertyName).GetAttributes()!
-                    .OfType<DisplayAttribute>().Single();
+                DisplayAttribute display = FadeProperty(propertyName)
+                    .GetAttributes()!
+                    .OfType<DisplayAttribute>()
+                    .Single();
                 Assert.That(display.GetName(), Is.EqualTo(expectedName), propertyName);
                 Assert.That(display.GetDescription(), Is.EqualTo(expectedDescription), propertyName);
             }
 
-            Assert.That(Enum.GetNames<FadeCurve>(), Is.EqualTo(new[]
-            {
-                nameof(FadeCurve.Linear),
-                nameof(FadeCurve.Exponential),
-                nameof(FadeCurve.Logarithmic),
-                nameof(FadeCurve.SCurve),
-            }));
-            Assert.That(DisplayedNames(Enum.GetValues<FadeCurve>()), Is.EqualTo(new[]
-            {
-                AudioStrings.FadeCurve_Linear,
-                AudioStrings.FadeCurve_Exponential,
-                AudioStrings.FadeCurve_Logarithmic,
-                AudioStrings.FadeCurve_SCurve,
-            }));
+            Assert.That(
+                Enum.GetNames<FadeCurve>(),
+                Is.EqualTo(
+                    new[]
+                    {
+                        nameof(FadeCurve.Linear),
+                        nameof(FadeCurve.Exponential),
+                        nameof(FadeCurve.Logarithmic),
+                        nameof(FadeCurve.SCurve),
+                    }
+                )
+            );
+            Assert.That(
+                DisplayedNames(Enum.GetValues<FadeCurve>()),
+                Is.EqualTo(
+                    new[]
+                    {
+                        AudioStrings.FadeCurve_Linear,
+                        AudioStrings.FadeCurve_Exponential,
+                        AudioStrings.FadeCurve_Logarithmic,
+                        AudioStrings.FadeCurve_SCurve,
+                    }
+                )
+            );
         });
 
         CultureInfo previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ja");
         try
         {
-            Assert.That(DisplayedNames(Enum.GetValues<FadeCurve>()), Is.EqualTo(new[]
-            {
-                "線形", "指数", "対数", "S字カーブ",
-            }));
+            Assert.That(
+                DisplayedNames(Enum.GetValues<FadeCurve>()),
+                Is.EqualTo(new[] { "線形", "指数", "対数", "S字カーブ" })
+            );
         }
         finally
         {
@@ -444,8 +524,13 @@ public class FadeEffectTests
     }
 
     private static float[] RunChain(
-        IReadOnlyList<AudioEffect> effects, Func<long, float> source, int count, int clipSamples,
-        int window = Window, bool useClipEnd = true)
+        IReadOnlyList<AudioEffect> effects,
+        Func<long, float> source,
+        int count,
+        int clipSamples,
+        int window = Window,
+        bool useClipEnd = true
+    )
     {
         using var context = new AudioContext(SampleRate, 2);
         AudioNode node = context.AddNode(new FunctionSource(source));
@@ -456,9 +541,14 @@ public class FadeEffectTests
         for (int start = 0; start < count; start += window)
         {
             int part = Math.Min(window, count - start);
-            using AudioBuffer buffer = node.Process(AudioTestContexts.AtSample(
-                start, part, SampleRate,
-                useClipEnd ? MediaTime.FromSamples(clipSamples, SampleRate) : null));
+            using AudioBuffer buffer = node.Process(
+                AudioTestContexts.AtSample(
+                    start,
+                    part,
+                    SampleRate,
+                    useClipEnd ? MediaTime.FromSamples(clipSamples, SampleRate) : null
+                )
+            );
             buffer.GetChannelData(0).CopyTo(output.AsSpan(start, part));
         }
 
@@ -475,12 +565,20 @@ public class FadeEffectTests
         if (effect != null)
             sound.Effect.Value = effect;
 
-        using var resource = sound.ToResource(new CompositionContext(MediaTime.Zero)
-        { Decoders = Beutl.UnitTests.Engine.Graphics.Rendering.TestMediaHelper.CreateRegistry() });
+        using var resource = sound.ToResource(
+            new CompositionContext(MediaTime.Zero)
+            {
+                Decoders = Beutl.UnitTests.Engine.Graphics.Rendering.TestMediaHelper.CreateRegistry(),
+            }
+        );
         using var composer = new Composer { SampleRate = SampleRate };
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
-        var frame = new CompositionFrame(ImmutableArray.Create<EngineObject.Resource>(resource),
-            range, default, new CompositionEligibility([sound]));
+        var frame = new CompositionFrame(
+            ImmutableArray.Create<EngineObject.Resource>(resource),
+            range,
+            default,
+            new CompositionEligibility([sound])
+        );
         using AudioBuffer? output = composer.Compose(range, frame);
         Assert.That(output, Is.Not.Null);
         return output!.GetChannelData(0).ToArray();

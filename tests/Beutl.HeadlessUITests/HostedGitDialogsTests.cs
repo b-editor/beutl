@@ -32,7 +32,10 @@ public sealed class HostedGitDialogsTests
     [TestCase("ja-JP", false)]
     [TestCase("en-US", true)]
     [TestCase("en-US", false)]
-    public async Task Repository_result_actions_show_the_full_label_in_a_narrow_window(string culture, bool hasLocalCopy)
+    public async Task Repository_result_actions_show_the_full_label_in_a_narrow_window(
+        string culture,
+        bool hasLocalCopy
+    )
     {
         var previousCulture = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
@@ -52,12 +55,21 @@ public sealed class HostedGitDialogsTests
             HeadlessTestHelpers.Render(4);
             await Task.Delay(300);
             HeadlessTestHelpers.Render(4);
-            foreach (string action in new[] { dialog.PrimaryButtonText, dialog.SecondaryButtonText, dialog.CloseButtonText })
+            foreach (
+                string action in new[] { dialog.PrimaryButtonText, dialog.SecondaryButtonText, dialog.CloseButtonText }
+            )
             {
-                var button = dialog.GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, action));
+                var button = dialog
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(item => Equals(item.Content, action));
                 var label = button.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == action);
-                var labelEnd = label.TranslatePoint(new Point(label.TextLayout.Width, label.TextLayout.Height), button)!.Value;
-                var buttonEnd = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
+                var labelEnd = label
+                    .TranslatePoint(new Point(label.TextLayout.Width, label.TextLayout.Height), button)!
+                    .Value;
+                var buttonEnd = button
+                    .TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!
+                    .Value;
                 Assert.Multiple(() =>
                 {
                     Assert.That(label.IsEffectivelyVisible, Is.True, action);
@@ -86,7 +98,11 @@ public sealed class HostedGitDialogsTests
         var window = new Window { Width = 480, Height = 560 };
         var dialog = new RepositoryCloneResultDialog { Title = "Choose a project", PrimaryButtonText = "Open" };
         window.Show();
-        Task<FAContentDialogResult> result = RepositoryCloneWorkflow.ShowDialogAsync(dialog, window, cancellation.Token);
+        Task<FAContentDialogResult> result = RepositoryCloneWorkflow.ShowDialogAsync(
+            dialog,
+            window,
+            cancellation.Token
+        );
         try
         {
             HeadlessTestHelpers.Render(4);
@@ -113,13 +129,29 @@ public sealed class HostedGitDialogsTests
         var config = new ViewConfig();
         var handler = new RepositoryListHandler(id) { Unavailable = true };
         using var http = new HttpClient(handler);
-        await using var api = new BeutlApiApplication(http, new ExtensionProvider(new ExtensionConfig()),
-            config, new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
+        await using var api = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new ExtensionConfig()),
+            config,
+            new UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: _ => { }
+        );
         var request = new RepositoryOpenRequest(Guid.Parse(id), revision);
-        using var vm = new CloneRepositoryDialogViewModel(api, new GlobalConfiguration(),
-            new GitRepositoryCloner(new GitInstallationLocator(new VersionControlConfig())), request, CancellationToken.None);
+        using var vm = new CloneRepositoryDialogViewModel(
+            api,
+            new GlobalConfiguration(),
+            new GitRepositoryCloner(new GitInstallationLocator(new VersionControlConfig())),
+            request,
+            CancellationToken.None
+        );
         var dialog = new CloneRepositoryDialog { DataContext = vm };
-        var window = new Window { Width = 480, Height = 560, RequestedThemeVariant = ThemeVariant.Light };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 560,
+            RequestedThemeVariant = ThemeVariant.Light,
+        };
         window.Show();
         Task<FAContentDialogResult> displayed = dialog.ShowAsync(window);
         try
@@ -134,16 +166,27 @@ public sealed class HostedGitDialogsTests
             handler.Unavailable = false;
             vm.Picker.Search.Value = "";
             await vm.Picker.RefreshAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => vm.Picker.SelectedRepository.Value?.Id == id,
-                TimeSpan.FromSeconds(10), "The repository link was not preselected after sign-in.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => vm.Picker.SelectedRepository.Value?.Id == id,
+                TimeSpan.FromSeconds(10),
+                "The repository link was not preselected after sign-in."
+            );
             await vm.CheckGitAsync();
             HeadlessTestHelpers.Render(4);
 
             Assert.That(vm.Revision.Value, Is.EqualTo(revision));
             Assert.That(vm.FolderName.Value, Is.EqualTo("制作プロジェクト"));
             Assert.That(dialog.Title, Is.EqualTo(Strings.HostedGit_CloneRepository));
-            Assert.That(dialog.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                block.IsEffectivelyVisible && block.Text == string.Format(Strings.HostedGit_RevisionFormat, revision)), Is.True);
+            Assert.That(
+                dialog
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Any(block =>
+                        block.IsEffectivelyVisible
+                        && block.Text == string.Format(Strings.HostedGit_RevisionFormat, revision)
+                    ),
+                Is.True
+            );
             if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)
             {
                 vm.ParentFolder.Value = Path.Combine(Path.GetPathRoot(Environment.CurrentDirectory)!, "Projects");
@@ -157,7 +200,9 @@ public sealed class HostedGitDialogsTests
             vm.Picker.Search.Value = "";
             Assert.That(vm.Picker.SelectedRepository.Value?.Id, Is.EqualTo(id));
 
-            HeadlessTestHelpers.Click(dialog.GetVisualDescendants().OfType<TabStripItem>().Single(item => item.Name == "UrlSource"));
+            HeadlessTestHelpers.Click(
+                dialog.GetVisualDescendants().OfType<TabStripItem>().Single(item => item.Name == "UrlSource")
+            );
             vm.Url.Value = "https://example.invalid/story/sample.git";
             Assert.That(vm.Revision.Value, Is.Null);
             Assert.That(vm.FolderName.Value, Is.EqualTo("sample"));
@@ -177,8 +222,13 @@ public sealed class HostedGitDialogsTests
         string location = Path.Combine(Path.GetTempPath(), "beutl-clone-default-location");
         var configuration = new GlobalConfiguration();
         configuration.EditorConfig.DefaultProjectDirectory.Value = location;
-        using var vm = new CloneRepositoryDialogViewModel(null, configuration,
-            new GitRepositoryCloner(new GitInstallationLocator(new VersionControlConfig())), null, CancellationToken.None);
+        using var vm = new CloneRepositoryDialogViewModel(
+            null,
+            configuration,
+            new GitRepositoryCloner(new GitInstallationLocator(new VersionControlConfig())),
+            null,
+            CancellationToken.None
+        );
 
         Assert.That(vm.ParentFolder.Value, Is.EqualTo(location));
     }
@@ -189,13 +239,34 @@ public sealed class HostedGitDialogsTests
     public async Task Clone_dialog_tells_how_to_install_git_when_it_cannot_be_used(bool tooOld)
     {
         using var http = new HttpClient(new RepositoryListHandler("a3a8927c-bcf4-4f6e-91f4-64897320378e"));
-        await using var api = new BeutlApiApplication(http, new ExtensionProvider(new ExtensionConfig()),
-            new ViewConfig(), new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
-        using var vm = new CloneRepositoryDialogViewModel(api, new GlobalConfiguration(), new GitRepositoryCloner(
-            new GitInstallationLocator(new VersionControlConfig(), new UnusableGitProbe(tooOld), GitHostPlatform.Linux)),
-            null, CancellationToken.None);
+        await using var api = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new ExtensionConfig()),
+            new ViewConfig(),
+            new UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: _ => { }
+        );
+        using var vm = new CloneRepositoryDialogViewModel(
+            api,
+            new GlobalConfiguration(),
+            new GitRepositoryCloner(
+                new GitInstallationLocator(
+                    new VersionControlConfig(),
+                    new UnusableGitProbe(tooOld),
+                    GitHostPlatform.Linux
+                )
+            ),
+            null,
+            CancellationToken.None
+        );
         var dialog = new CloneRepositoryDialog { DataContext = vm };
-        var window = new Window { Width = 480, Height = 640, RequestedThemeVariant = ThemeVariant.Light };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 640,
+            RequestedThemeVariant = ThemeVariant.Light,
+        };
         window.Show();
         Task<FAContentDialogResult> displayed = dialog.ShowAsync(window);
         try
@@ -204,12 +275,17 @@ public sealed class HostedGitDialogsTests
             vm.ParentFolder.Value = Path.Combine(Path.GetPathRoot(Environment.CurrentDirectory)!, "Projects");
             await vm.CheckGitAsync();
             HeadlessTestHelpers.Render(4);
-            HeadlessCapture.SaveIfRequested(window, nameof(HostedGitDialogsTests), $"clone-repository-git-{(tooOld ? "too-old" : "missing")}");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(HostedGitDialogsTests),
+                $"clone-repository-git-{(tooOld ? "too-old" : "missing")}"
+            );
 
             string state = tooOld
                 ? string.Format(Strings.VersionControl_GitTooOldFormat, "2.30.0")
                 : Strings.VersionControl_GitNotInstalled;
-            string install = OperatingSystem.IsWindows() ? Strings.VersionControl_InstallGitWindows
+            string install =
+                OperatingSystem.IsWindows() ? Strings.VersionControl_InstallGitWindows
                 : OperatingSystem.IsMacOS() ? Strings.VersionControl_InstallGitMacOS
                 : Strings.VersionControl_InstallGitLinux;
             Assert.That(vm.GitStatus.Value, Is.EqualTo($"{state}\n\n{install}"));
@@ -224,13 +300,18 @@ public sealed class HostedGitDialogsTests
 
     private sealed class UnusableGitProbe(bool tooOld) : IGitInstallationProbe
     {
-        public Task<IReadOnlyList<string>> FindOnPathAsync(string executableName, CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<string>>(tooOld ? ["/test/git"] : []);
+        public Task<IReadOnlyList<string>> FindOnPathAsync(
+            string executableName,
+            CancellationToken cancellationToken
+        ) => Task.FromResult<IReadOnlyList<string>>(tooOld ? ["/test/git"] : []);
 
         public Task<bool> HasMacCommandLineToolsAsync(CancellationToken cancellationToken) => Task.FromResult(false);
 
-        public Task<GitProbeResult> RunAsync(string executablePath, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
-            => Task.FromResult(new GitProbeResult(0, "git version 2.30.0", string.Empty));
+        public Task<GitProbeResult> RunAsync(
+            string executablePath,
+            IReadOnlyList<string> arguments,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(new GitProbeResult(0, "git version 2.30.0", string.Empty));
 
         public bool FileExists(string path) => false;
 
@@ -245,10 +326,18 @@ public sealed class HostedGitDialogsTests
         const string id = "a3a8927c-bcf4-4f6e-91f4-64897320378e";
         var handler = new RepositoryListHandler(id) { DeleteStatus = outcome };
         using var http = new HttpClient(handler);
-        await using var api = new BeutlApiApplication(http, new ExtensionProvider(new ExtensionConfig()),
-            new ViewConfig(), new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
+        await using var api = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new ExtensionConfig()),
+            new ViewConfig(),
+            new UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: _ => { }
+        );
         AuthenticatedUser user = await api.RunInteractiveAuthenticationAsync(
-            _ => Task.FromResult(CreateUser(api)), CancellationToken.None);
+            _ => Task.FromResult(CreateUser(api)),
+            CancellationToken.None
+        );
         using var picker = new HostedRepositoryPickerViewModel(api, CancellationToken.None, Guid.Parse(id));
         await picker.RefreshAsync();
         Assert.That(picker.SelectedRepository.Value?.Id, Is.EqualTo(id));
@@ -270,7 +359,12 @@ public sealed class HostedGitDialogsTests
         var previousCulture = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
         var request = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var window = new Window { Width = 440, Height = 480, RequestedThemeVariant = ThemeVariant.Light };
+        var window = new Window
+        {
+            Width = 440,
+            Height = 480,
+            RequestedThemeVariant = ThemeVariant.Light,
+        };
         int requests = 0;
         window.Show();
         Task shown = Beutl.Views.Dialogs.HostedRepositoryDeletionDialog.ShowAsync(window, "Demo", () =>
@@ -285,7 +379,10 @@ public sealed class HostedGitDialogsTests
             HeadlessTestHelpers.Render(4);
             var dialog = window.GetVisualDescendants().OfType<FAContentDialog>().Single();
             var ring = dialog.GetVisualDescendants().OfType<FAProgressRing>().Single();
-            var delete = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
+            var delete = dialog
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Name == "PrimaryButton");
             var cancel = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton");
             Assert.That(ring.IsEffectivelyVisible, Is.False);
 
@@ -329,28 +426,39 @@ public sealed class HostedGitDialogsTests
         }
     }
 
-    private static AuthenticatedUser CreateUser(BeutlApiApplication api)
-        => new(new Profile(new ProfileResponse
-        {
-            Id = "example-owner",
-            Name = "sample",
-            DisplayName = "Sample",
-            Bio = null,
-            IconId = null,
-            IconUrl = null,
-        }, api), new AuthResponse
-        {
-            Token = "example",
-            RefreshToken = "example-refresh",
-            Expiration = DateTime.UtcNow.AddHours(1),
-        }, api, DateTime.UtcNow);
+    private static AuthenticatedUser CreateUser(BeutlApiApplication api) =>
+        new(
+            new Profile(
+                new ProfileResponse
+                {
+                    Id = "example-owner",
+                    Name = "sample",
+                    DisplayName = "Sample",
+                    Bio = null,
+                    IconId = null,
+                    IconUrl = null,
+                },
+                api
+            ),
+            new AuthResponse
+            {
+                Token = "example",
+                RefreshToken = "example-refresh",
+                Expiration = DateTime.UtcNow.AddHours(1),
+            },
+            api,
+            DateTime.UtcNow
+        );
 
     private sealed class RepositoryListHandler(string id) : HttpMessageHandler
     {
         public bool Unavailable { get; set; }
         public HttpStatusCode DeleteStatus { get; set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             if (request.Method == HttpMethod.Delete)
             {
@@ -362,12 +470,20 @@ public sealed class HostedGitDialogsTests
             if (Unavailable)
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
             DateTimeOffset date = new(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
-            GitRepositorySummary first = new(id, "制作プロジェクト", $"https://example.invalid/api/v3/git/{id}.git", date, date);
+            GitRepositorySummary first = new(
+                id,
+                "制作プロジェクト",
+                $"https://example.invalid/api/v3/git/{id}.git",
+                date,
+                date
+            );
             GitRepositorySummary second = new("76972d37-e697-401c-8291-6d08cdeb4d81", "別のリポジトリ", "", date, date);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new GitRepositoryListResponse([second, first])),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new GitRepositoryListResponse([second, first])),
+                }
+            );
         }
     }
 }

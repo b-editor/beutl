@@ -9,6 +9,7 @@ public sealed class RenderCallbackCanvas
     private readonly RenderPlacement _placement;
     private readonly PixelPoint _backingDeviceOrigin;
     private readonly Func<ImmediateCanvas>? _openCanvas;
+
     // Set instead of _openCanvas when the canvas is a view of an existing one, which saves a delegate per callback.
     private readonly ImmediateCanvas? _viewSource;
     private readonly CallbackCanvasCapability _capability;
@@ -24,7 +25,8 @@ public sealed class RenderCallbackCanvas
         CallbackCanvasCapability capability,
         bool mapLogicalOrigin = true,
         PixelPoint? backingDeviceOrigin = null,
-        Rect? rasterBounds = null)
+        Rect? rasterBounds = null
+    )
         : this(
             token,
             density,
@@ -35,9 +37,8 @@ public sealed class RenderCallbackCanvas
             capability,
             mapLogicalOrigin,
             backingDeviceOrigin,
-            rasterBounds)
-    {
-    }
+            rasterBounds
+        ) { }
 
     private RenderCallbackCanvas(
         RenderExecutionSessionToken token,
@@ -49,28 +50,39 @@ public sealed class RenderCallbackCanvas
         CallbackCanvasCapability capability,
         bool mapLogicalOrigin,
         PixelPoint? backingDeviceOrigin,
-        Rect? rasterBounds)
+        Rect? rasterBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(token);
         if (!float.IsFinite(density) || density <= 0)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(density), density, "Callback canvas density must be positive and finite.");
+                nameof(density),
+                density,
+                "Callback canvas density must be positive and finite."
+            );
         }
 
         RenderRectValidation.ThrowIfInvalidInput(logicalBounds, nameof(logicalBounds));
         if (viewSource is null)
             ArgumentNullException.ThrowIfNull(openCanvas);
         if (!Enum.IsDefined(capability))
-            throw new ArgumentOutOfRangeException(nameof(capability), capability, "The callback capability is invalid.");
+            throw new ArgumentOutOfRangeException(
+                nameof(capability),
+                capability,
+                "The callback capability is invalid."
+            );
 
         _token = token;
         Rect raster = rasterBounds ?? deviceBounds.ToRect(density);
-        _placement = RenderPlacement.FromRasterOrigin(logicalBounds, EffectiveScale.At(density), deviceBounds, raster.Position);
+        _placement = RenderPlacement.FromRasterOrigin(
+            logicalBounds,
+            EffectiveScale.At(density),
+            deviceBounds,
+            raster.Position
+        );
         ValidateDeviceBounds(_placement, raster);
-        _backingDeviceOrigin = mapLogicalOrigin
-            ? _placement.DeviceBounds.Position
-            : backingDeviceOrigin ?? default;
+        _backingDeviceOrigin = mapLogicalOrigin ? _placement.DeviceBounds.Position : backingDeviceOrigin ?? default;
         _openCanvas = openCanvas;
         _viewSource = viewSource;
         _capability = capability;
@@ -81,16 +93,13 @@ public sealed class RenderCallbackCanvas
         RenderExecutionSessionToken token,
         Rect logicalBounds,
         ImmediateCanvas destination,
-        CallbackCanvasCapability capability)
+        CallbackCanvasCapability capability
+    )
     {
         ArgumentNullException.ThrowIfNull(destination);
         Vector deviceGridOffset = DeviceGridAlignment.ResolveLogicalOffset(destination);
-        PixelRect deviceBounds = PixelRect.FromRect(
-            logicalBounds.Translate(deviceGridOffset),
-            destination.Density);
-        Rect rasterBounds = deviceBounds
-            .ToRect(destination.Density)
-            .Translate(-deviceGridOffset);
+        PixelRect deviceBounds = PixelRect.FromRect(logicalBounds.Translate(deviceGridOffset), destination.Density);
+        Rect rasterBounds = deviceBounds.ToRect(destination.Density).Translate(-deviceGridOffset);
         return new RenderCallbackCanvas(
             token,
             destination.Density,
@@ -101,12 +110,17 @@ public sealed class RenderCallbackCanvas
             capability,
             mapLogicalOrigin: false,
             backingDeviceOrigin: destination.DeviceOrigin,
-            rasterBounds: rasterBounds);
+            rasterBounds: rasterBounds
+        );
     }
 
     public RenderPlacement Placement
     {
-        get { _token.ThrowIfInactive(); return _placement; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _placement;
+        }
     }
 
     internal RenderExecutionSessionToken Token => _token;
@@ -146,13 +160,14 @@ public sealed class RenderCallbackCanvas
                 canvas.PushTransform(Matrix.CreateTranslation(-_placement.RasterBounds.X, -_placement.RasterBounds.Y));
                 canvas.ClipRectCoveringDevicePixels(_placement.RasterBounds);
             }
-            else if (_capability is CallbackCanvasCapability.TargetScope
-                     or CallbackCanvasCapability.TargetCommandFull)
+            else if (_capability is CallbackCanvasCapability.TargetScope or CallbackCanvasCapability.TargetCommandFull)
             {
                 canvas.ClipRectCoveringDevicePixels(
-                    RenderScaleUtilities.AddRasterApron(_placement.DeviceBounds)
+                    RenderScaleUtilities
+                        .AddRasterApron(_placement.DeviceBounds)
                         .ToRect(_placement.Scale.Value)
-                        .Translate(-_placement.DeviceGridOffset));
+                        .Translate(-_placement.DeviceGridOffset)
+                );
             }
             else
             {
@@ -191,23 +206,29 @@ public sealed class RenderCallbackCanvas
         PixelRect deviceBounds = placement.DeviceBounds;
         float density = placement.Scale.Value;
         bool logicalBoundsAreEmpty = bounds.Width == 0 || bounds.Height == 0;
-        if (deviceBounds.Width < 0
+        if (
+            deviceBounds.Width < 0
             || deviceBounds.Height < 0
-            || (!logicalBoundsAreEmpty && (deviceBounds.Width == 0 || deviceBounds.Height == 0)))
+            || (!logicalBoundsAreEmpty && (deviceBounds.Width == 0 || deviceBounds.Height == 0))
+        )
         {
             throw new ArgumentException(
                 "A non-empty callback canvas requires non-empty device bounds.",
-                nameof(deviceBounds));
+                nameof(deviceBounds)
+            );
         }
 
         PixelRect semanticDeviceBounds = placement.ToDevice(bounds);
-        if (!DeviceBoundsValidation.MatchesExtent(rasterBounds.Width, density, deviceBounds.Width)
+        if (
+            !DeviceBoundsValidation.MatchesExtent(rasterBounds.Width, density, deviceBounds.Width)
             || !DeviceBoundsValidation.MatchesExtent(rasterBounds.Height, density, deviceBounds.Height)
-            || !DeviceBoundsValidation.Covers(deviceBounds, semanticDeviceBounds))
+            || !DeviceBoundsValidation.Covers(deviceBounds, semanticDeviceBounds)
+        )
         {
             throw new ArgumentException(
                 "Callback canvas raster bounds must match the backing size and contain its logical bounds.",
-                nameof(deviceBounds));
+                nameof(deviceBounds)
+            );
         }
     }
 }

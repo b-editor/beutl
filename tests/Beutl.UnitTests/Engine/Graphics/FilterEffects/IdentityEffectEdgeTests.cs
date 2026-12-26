@@ -17,21 +17,27 @@ public sealed class IdentityEffectEdgeTests
     private static IEnumerable<TestCaseData> Effects()
     {
         yield return Case("delay with an empty group", static () => new DelayAnimationEffect());
-        yield return Case("delay with nothing enabled", static () => new DelayAnimationEffect
-        {
-            Delay = { Value = 100 },
-            Effect =
+        yield return Case("delay with nothing enabled", static () =>
+            new DelayAnimationEffect
             {
-                Value = new FilterEffectGroup
+                Delay = { Value = 100 },
+                Effect =
                 {
-                    Children = { new FilterEffectGroup(), new Blur { IsEnabled = { Value = false } } },
+                    Value = new FilterEffectGroup
+                    {
+                        Children =
+                        {
+                            new FilterEffectGroup(),
+                            new Blur { IsEnabled = { Value = false } },
+                        },
+                    },
                 },
-            },
-        });
+            }
+        );
         yield return Case("parts split of one part", static () => new PartsSplitEffect());
 
-        static TestCaseData Case(string name, Func<FilterEffect> create)
-            => new TestCaseData(create).SetArgDisplayNames(name);
+        static TestCaseData Case(string name, Func<FilterEffect> create) =>
+            new TestCaseData(create).SetArgDisplayNames(name);
     }
 
     [TestCaseSource(nameof(Effects))]
@@ -47,8 +53,12 @@ public sealed class IdentityEffectEdgeTests
             {
                 for (int x = 0; x < plain.Width; x++)
                 {
-                    largest = Math.Max(largest, Math.Abs(
-                        ImageMetrics.ReadPixel(plain, x, y).Alpha - ImageMetrics.ReadPixel(filtered, x, y).Alpha));
+                    largest = Math.Max(
+                        largest,
+                        Math.Abs(
+                            ImageMetrics.ReadPixel(plain, x, y).Alpha - ImageMetrics.ReadPixel(filtered, x, y).Alpha
+                        )
+                    );
                 }
             }
 
@@ -72,8 +82,13 @@ public sealed class IdentityEffectEdgeTests
         return RenderThread.Dispatcher.Invoke(() =>
         {
             using var renderer = new Renderer(
-                64, 48, RenderIntent.Delivery, renderScale: scale, maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(size.Width, size.Height));
+                64,
+                48,
+                RenderIntent.Delivery,
+                renderScale: scale,
+                maxWorkingScale: float.PositiveInfinity,
+                surface: new CpuRenderTarget(size.Width, size.Height)
+            );
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(64, 48), shape));
             return renderer.Snapshot();
         });

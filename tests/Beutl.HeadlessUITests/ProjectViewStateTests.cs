@@ -18,8 +18,9 @@ public class ProjectViewStateTests
     {
         await TestReset.ResetShellAsync();
         name = $"{name}-{Guid.NewGuid():N}";
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace(name)))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace(name))
+        )!;
         Scene first = project.Items.OfType<Scene>().Single();
         var second = new Scene(320, 180, "second")
         {
@@ -34,8 +35,8 @@ public class ProjectViewStateTests
         return (project.Uri!.LocalPath, first.Uri.LocalPath, second.Uri.LocalPath);
     }
 
-    private static string? SelectedScene()
-        => (TestShell.Editor.SelectedTabItem.Value?.Context.Value?.Object as Scene)?.Uri?.LocalPath;
+    private static string? SelectedScene() =>
+        (TestShell.Editor.SelectedTabItem.Value?.Context.Value?.Object as Scene)?.Uri?.LocalPath;
 
     private static async Task ReopenAsync(string projectFile)
     {
@@ -58,12 +59,20 @@ public class ProjectViewStateTests
                 Assert.That(TestShell.Editor.TabItems, Has.Count.EqualTo(2), "Every scene still opens.");
                 Assert.That(
                     ProjectViewState.GetPath(projectFile),
-                    Is.EqualTo(Path.Combine(
-                        Path.GetDirectoryName(projectFile)!, ".beutl", "view-state", Path.GetFileName(projectFile) + ".config")));
+                    Is.EqualTo(
+                        Path.Combine(
+                            Path.GetDirectoryName(projectFile)!,
+                            ".beutl",
+                            "view-state",
+                            Path.GetFileName(projectFile) + ".config"
+                        )
+                    )
+                );
             });
 
             TestShell.Editor.ActivateTabItem(
-                TestShell.Project.CurrentProject.Value!.Items.Single(item => item.Uri!.LocalPath == second));
+                TestShell.Project.CurrentProject.Value!.Items.Single(item => item.Uri!.LocalPath == second)
+            );
             HeadlessTestHelpers.Settle();
             await ReopenAsync(projectFile);
 
@@ -156,7 +165,9 @@ public class ProjectViewStateTests
         string projectFile = Path.Combine(folder, "project.bep");
         string file = ProjectViewState.GetPath(projectFile);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, """
+        File.WriteAllText(
+            file,
+            """
             {
               "selected-scene": "a/a.scene",
               "scene-windows": [
@@ -164,19 +175,32 @@ public class ProjectViewStateTests
                 { "scene": "b/b.scene" }
               ]
             }
-            """);
+            """
+        );
 
-        ProjectViewState.UpdateRenamedScenePath(projectFile, Path.Combine(folder, "a", "a.scene"), Path.Combine(folder, "renamed", "renamed.scene"));
+        ProjectViewState.UpdateRenamedScenePath(
+            projectFile,
+            Path.Combine(folder, "a", "a.scene"),
+            Path.Combine(folder, "renamed", "renamed.scene")
+        );
 
         var state = (JsonObject)JsonNode.Parse(File.ReadAllText(file))!;
         Assert.Multiple(() =>
         {
             Assert.That(state["selected-scene"]?.GetValue<string>(), Is.EqualTo("renamed/renamed.scene"));
-            Assert.That(ProjectViewState.FindSceneWindows(projectFile), Is.EqualTo(new[]
-            {
-                new SavedSceneWindow(Path.GetFullPath(Path.Combine(folder, "renamed", "renamed.scene")), new SavedWindowBounds(1, 2, 800, 600, WindowState.Maximized)),
-                new SavedSceneWindow(Path.GetFullPath(Path.Combine(folder, "b", "b.scene")), null),
-            }));
+            Assert.That(
+                ProjectViewState.FindSceneWindows(projectFile),
+                Is.EqualTo(
+                    new[]
+                    {
+                        new SavedSceneWindow(
+                            Path.GetFullPath(Path.Combine(folder, "renamed", "renamed.scene")),
+                            new SavedWindowBounds(1, 2, 800, 600, WindowState.Maximized)
+                        ),
+                        new SavedSceneWindow(Path.GetFullPath(Path.Combine(folder, "b", "b.scene")), null),
+                    }
+                )
+            );
         });
     }
 
@@ -184,7 +208,10 @@ public class ProjectViewStateTests
     // window, and one with a state this Beutl does not know opens as a normal one.
     [AvaloniaTest]
     [TestCase("""{ "scene-windows": "second/second.scene" }""", 0)]
-    [TestCase("""{ "scene-windows": [ 1, { "x": 1 }, { "scene": "" }, { "scene": "a/a.scene", "x": "left", "y": 2, "width": 800, "height": 600 }, { "scene": "b/b.scene", "x": 5, "y": 6, "width": 700, "height": 500, "state": "minimized" } ] }""", 2)]
+    [TestCase(
+        """{ "scene-windows": [ 1, { "x": 1 }, { "scene": "" }, { "scene": "a/a.scene", "x": "left", "y": 2, "width": 800, "height": 600 }, { "scene": "b/b.scene", "x": 5, "y": 6, "width": 700, "height": 500, "state": "minimized" } ] }""",
+        2
+    )]
     public void Scene_windows_that_cannot_be_read_are_left_out(string state, int count)
     {
         string folder = TestShell.NewWorkspace($"view-state-windows-{Guid.NewGuid():N}");
@@ -200,7 +227,10 @@ public class ProjectViewStateTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(windows[0], Is.EqualTo(new SavedSceneWindow(Path.GetFullPath(Path.Combine(folder, "a", "a.scene")), null)));
+                Assert.That(
+                    windows[0],
+                    Is.EqualTo(new SavedSceneWindow(Path.GetFullPath(Path.Combine(folder, "a", "a.scene")), null))
+                );
                 Assert.That(windows[1].Bounds, Is.EqualTo(new SavedWindowBounds(5, 6, 700, 500, WindowState.Normal)));
             });
         }

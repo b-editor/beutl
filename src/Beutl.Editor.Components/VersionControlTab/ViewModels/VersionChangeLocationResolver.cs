@@ -15,7 +15,8 @@ internal static class VersionChangeLocationResolver
     public static SceneLocation? Resolve(
         VersionChangeTarget target,
         IReadOnlyList<(Scene Scene, string Path)> scenes,
-        StringComparison pathComparison)
+        StringComparison pathComparison
+    )
     {
         Scene? scene = null;
         foreach ((Scene candidate, string path) in scenes)
@@ -134,8 +135,10 @@ internal static class VersionChangeLocationResolver
             return time;
         }
 
-        MediaTime last = (end - new MediaTime(1))
-            .RoundToFrame(scene.GetFrameRate(), MidpointRounding.ToNegativeInfinity);
+        MediaTime last = (end - new MediaTime(1)).RoundToFrame(
+            scene.GetFrameRate(),
+            MidpointRounding.ToNegativeInfinity
+        );
         return last < element.Start ? element.Start : last;
     }
 

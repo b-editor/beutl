@@ -10,12 +10,18 @@ namespace Beutl.Controls.PropertyEditors;
 
 // Copies are shared across catalog revisions and kept alive for text already using them. Once the budget is
 // reached, previews use an existing copy or the platform fallback; revisiting a copied font costs nothing more.
-internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopiedBytes = BeutlFontCollection.MaxCopiedBytes) : IFontCollection
+internal sealed class BeutlFontCollection(
+    Media.FontManager fonts,
+    long maxCopiedBytes = BeutlFontCollection.MaxCopiedBytes
+) : IFontCollection
 {
     internal const long MaxCopiedBytes = 256L * 1024 * 1024;
 
     private static readonly Lock s_registrationGate = new();
-    private static readonly ConditionalWeakTable<FontManager, ConditionalWeakTable<Media.FontManager, BeutlFontCollection>> s_registrations = new();
+    private static readonly ConditionalWeakTable<
+        FontManager,
+        ConditionalWeakTable<Media.FontManager, BeutlFontCollection>
+    > s_registrations = new();
     private readonly Lock _gate = new();
     private readonly Dictionary<string, CopiedFont> _copies = [];
     private readonly Dictionary<string, CopiedFont> _familyCopies = new(StringComparer.OrdinalIgnoreCase);
@@ -32,15 +38,27 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
 
     internal long CopiedBytes
     {
-        get { lock (_gate) return _copiedBytes; }
+        get
+        {
+            lock (_gate)
+                return _copiedBytes;
+        }
     }
 
     internal int CopiedFontCount
     {
-        get { lock (_gate) return _copies.Count; }
+        get
+        {
+            lock (_gate)
+                return _copies.Count;
+        }
     }
 
-    public static BeutlFontCollection GetOrRegister(FontManager manager, Media.FontManager fonts, long maxCopiedBytes = MaxCopiedBytes)
+    public static BeutlFontCollection GetOrRegister(
+        FontManager manager,
+        Media.FontManager fonts,
+        long maxCopiedBytes = MaxCopiedBytes
+    )
     {
         lock (s_registrationGate)
         {
@@ -61,7 +79,12 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
     {
         lock (s_registrationGate)
         {
-            foreach ((FontManager manager, ConditionalWeakTable<Media.FontManager, BeutlFontCollection> sources) in s_registrations)
+            foreach (
+                (
+                    FontManager manager,
+                    ConditionalWeakTable<Media.FontManager, BeutlFontCollection> sources
+                ) in s_registrations
+            )
             {
                 if (sources.TryGetValue(fonts, out BeutlFontCollection? collection))
                 {
@@ -72,16 +95,30 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
         }
     }
 
-    public bool TryGetGlyphTypeface(string familyName, FontStyle style, FontWeight weight, FontStretch stretch,
-        [NotNullWhen(true)] out GlyphTypeface? glyphTypeface)
-        => TryGetTypeface(familyName, style, weight, stretch, nearest: false, out glyphTypeface);
+    public bool TryGetGlyphTypeface(
+        string familyName,
+        FontStyle style,
+        FontWeight weight,
+        FontStretch stretch,
+        [NotNullWhen(true)] out GlyphTypeface? glyphTypeface
+    ) => TryGetTypeface(familyName, style, weight, stretch, nearest: false, out glyphTypeface);
 
-    public bool TryGetNearestMatch(string familyName, FontStyle style, FontWeight weight, FontStretch stretch,
-        [NotNullWhen(true)] out GlyphTypeface? glyphTypeface)
-        => TryGetTypeface(familyName, style, weight, stretch, nearest: true, out glyphTypeface);
+    public bool TryGetNearestMatch(
+        string familyName,
+        FontStyle style,
+        FontWeight weight,
+        FontStretch stretch,
+        [NotNullWhen(true)] out GlyphTypeface? glyphTypeface
+    ) => TryGetTypeface(familyName, style, weight, stretch, nearest: true, out glyphTypeface);
 
-    private bool TryGetTypeface(string familyName, FontStyle style, FontWeight weight, FontStretch stretch,
-        bool nearest, [NotNullWhen(true)] out GlyphTypeface? glyphTypeface)
+    private bool TryGetTypeface(
+        string familyName,
+        FontStyle style,
+        FontWeight weight,
+        FontStretch stretch,
+        bool nearest,
+        [NotNullWhen(true)] out GlyphTypeface? glyphTypeface
+    )
     {
         lock (_gate)
         {
@@ -104,22 +141,43 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
         }
     }
 
-    public bool TryMatchCharacter(int codepoint, FontStyle fontStyle, FontWeight fontWeight,
-        FontStretch fontStretch, string? familyName, CultureInfo? culture, out Typeface typeface)
+    public bool TryMatchCharacter(
+        int codepoint,
+        FontStyle fontStyle,
+        FontWeight fontWeight,
+        FontStretch fontStretch,
+        string? familyName,
+        CultureInfo? culture,
+        out Typeface typeface
+    )
     {
         lock (_gate)
         {
             Refresh();
-            if (familyName != null) LoadFamily(familyName, fontStyle, fontWeight);
+            if (familyName != null)
+                LoadFamily(familyName, fontStyle, fontWeight);
             foreach (CopiedFont copy in _familyCopies.Values.Distinct())
-                if (copy.TryMatchCharacter(codepoint, fontStyle, fontWeight, fontStretch, familyName, culture, out typeface))
+                if (
+                    copy.TryMatchCharacter(
+                        codepoint,
+                        fontStyle,
+                        fontWeight,
+                        fontStretch,
+                        familyName,
+                        culture,
+                        out typeface
+                    )
+                )
                     return true;
             typeface = default;
             return false;
         }
     }
 
-    public bool TryGetFamilyTypefaces(string familyName, [NotNullWhen(true)] out IReadOnlyList<Typeface>? familyTypefaces)
+    public bool TryGetFamilyTypefaces(
+        string familyName,
+        [NotNullWhen(true)] out IReadOnlyList<Typeface>? familyTypefaces
+    )
     {
         lock (_gate)
         {
@@ -133,13 +191,26 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
         }
     }
 
-    public bool TryCreateSyntheticGlyphTypeface(GlyphTypeface glyphTypeface, FontStyle style, FontWeight weight,
-        FontStretch stretch, [NotNullWhen(true)] out GlyphTypeface? syntheticGlyphTypeface)
+    public bool TryCreateSyntheticGlyphTypeface(
+        GlyphTypeface glyphTypeface,
+        FontStyle style,
+        FontWeight weight,
+        FontStretch stretch,
+        [NotNullWhen(true)] out GlyphTypeface? syntheticGlyphTypeface
+    )
     {
         lock (_gate)
         {
-            if (_owners.TryGetValue(glyphTypeface, out CopiedFont? copy)
-                && copy.TryCreateSyntheticGlyphTypeface(glyphTypeface, style, weight, stretch, out syntheticGlyphTypeface))
+            if (
+                _owners.TryGetValue(glyphTypeface, out CopiedFont? copy)
+                && copy.TryCreateSyntheticGlyphTypeface(
+                    glyphTypeface,
+                    style,
+                    weight,
+                    stretch,
+                    out syntheticGlyphTypeface
+                )
+            )
             {
                 _owners[syntheticGlyphTypeface] = copy;
                 return true;
@@ -162,15 +233,23 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
     private CopiedFont? LoadFamily(string familyName, FontStyle style, FontWeight weight)
     {
         _familyCopies.TryGetValue(familyName, out CopiedFont? previous);
-        if (!_loadedFamilies.Add(familyName)) return previous;
-        if (_copiedBytes >= maxCopiedBytes && previous is null) return null;
-        var typeface = new Media.Typeface(new Media.FontFamily(familyName), (Media.FontStyle)style, (Media.FontWeight)weight);
-        if (fonts.CopyFontData(typeface) is not { } data) return previous;
+        if (!_loadedFamilies.Add(familyName))
+            return previous;
+        if (_copiedBytes >= maxCopiedBytes && previous is null)
+            return null;
+        var typeface = new Media.Typeface(
+            new Media.FontFamily(familyName),
+            (Media.FontStyle)style,
+            (Media.FontWeight)weight
+        );
+        if (fonts.CopyFontData(typeface) is not { } data)
+            return previous;
         string hash = Convert.ToHexString(SHA256.HashData(data));
         if (!_copies.TryGetValue(hash, out CopiedFont? copy))
         {
             // The last admitted font can cross the limit.
-            if (_copiedBytes >= maxCopiedBytes) return previous;
+            if (_copiedBytes >= maxCopiedBytes)
+                return previous;
             copy = new CopiedFont(Key);
             using var stream = new MemoryStream(data, writable: false);
             if (!copy.Load(stream, familyName))
@@ -203,7 +282,8 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
     {
         lock (_gate)
         {
-            foreach (CopiedFont copy in _copies.Values) ((IDisposable)copy).Dispose();
+            foreach (CopiedFont copy in _copies.Values)
+                ((IDisposable)copy).Dispose();
             _copies.Clear();
             _familyCopies.Clear();
             _loadedFamilies.Clear();
@@ -220,8 +300,10 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
         public bool Load(Stream stream, string familyName)
         {
             bool added = TryAddGlyphTypeface(stream, out _primary);
-            if (_primary == null) return false;
-            if (AddAlias(familyName) || added) return true;
+            if (_primary == null)
+                return false;
+            if (AddAlias(familyName) || added)
+                return true;
             _primary.Dispose();
             _primary = null;
             return false;
@@ -230,8 +312,11 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
         public bool AddAlias(string familyName)
         {
             new Typeface(familyName).Normalize(out string lookupName);
-            return TryAddGlyphTypeface(lookupName,
-                new FontCollectionKey(_primary!.Style, _primary.Weight, _primary.Stretch), _primary);
+            return TryAddGlyphTypeface(
+                lookupName,
+                new FontCollectionKey(_primary!.Style, _primary.Weight, _primary.Stretch),
+                _primary
+            );
         }
     }
 }

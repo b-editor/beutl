@@ -131,7 +131,11 @@ internal sealed class ExtrusionOutline
     {
         ArgumentNullException.ThrowIfNull(paths);
         if (!(tolerance > 0) || !float.IsFinite(tolerance))
-            throw new ArgumentOutOfRangeException(nameof(tolerance), tolerance, "The tolerance must be positive and finite.");
+            throw new ArgumentOutOfRangeException(
+                nameof(tolerance),
+                tolerance,
+                "The tolerance must be positive and finite."
+            );
 
         // Triangulating paths that may still cross would give overlapping or missing faces.
         return PathUnion.Unite(paths, tolerance) is { } rings ? Build(rings) : null;
@@ -174,12 +178,26 @@ internal sealed class ExtrusionOutline
                     AppendConic(current, Point(points[0]), Point(points[1]), Point(points[2]), 1, tolerance, 0);
                     break;
                 case SKPathVerb.Conic:
-                    AppendConic(current, Point(points[0]), Point(points[1]), Point(points[2]),
-                        iterator.ConicWeight(), tolerance, 0);
+                    AppendConic(
+                        current,
+                        Point(points[0]),
+                        Point(points[1]),
+                        Point(points[2]),
+                        iterator.ConicWeight(),
+                        tolerance,
+                        0
+                    );
                     break;
                 case SKPathVerb.Cubic:
-                    AppendCubic(current, Point(points[0]), Point(points[1]), Point(points[2]), Point(points[3]),
-                        tolerance, 0);
+                    AppendCubic(
+                        current,
+                        Point(points[0]),
+                        Point(points[1]),
+                        Point(points[2]),
+                        Point(points[3]),
+                        tolerance,
+                        0
+                    );
                     break;
                 case SKPathVerb.Close:
                     EndContour(current, contours);
@@ -197,7 +215,15 @@ internal sealed class ExtrusionOutline
     // A * P0 + B * P2 + G * P1 with weights that sum to 1, so it differs from the point
     // (A + G / 2) * P0 + (B + G / 2) * P2 of the chord by G * (P1 - (P0 + P2) / 2), and G peaks at w / (1 + w).
     // A quadratic is the conic with w = 1.
-    private static void AppendConic(List<Vector2> output, DPoint p0, DPoint p1, DPoint p2, double w, double tolerance, int depth)
+    private static void AppendConic(
+        List<Vector2> output,
+        DPoint p0,
+        DPoint p1,
+        DPoint p2,
+        double w,
+        double tolerance,
+        int depth
+    )
     {
         double distance = w / (1 + w) * (p1 - (p0 + p2) * 0.5).Length;
         if (depth >= MaxSubdivisionDepth || distance <= tolerance)
@@ -219,12 +245,19 @@ internal sealed class ExtrusionOutline
     // Halves the cubic until each piece lies within the tolerance of its chord. B(t) - L(t), with L(t) the point
     // (1 - t) * P0 + t * P3 of the chord, is t * (1 - t) * ((1 - t) * U + t * V) for U = 3 * P1 - 2 * P0 - P3 and
     // V = 3 * P2 - P0 - 2 * P3, so no point of the piece is farther than max(|U|, |V|) / 4 from the chord.
-    private static void AppendCubic(List<Vector2> output, DPoint p0, DPoint p1, DPoint p2, DPoint p3, double tolerance, int depth)
+    private static void AppendCubic(
+        List<Vector2> output,
+        DPoint p0,
+        DPoint p1,
+        DPoint p2,
+        DPoint p3,
+        double tolerance,
+        int depth
+    )
     {
         DPoint u = p1 * 3 - p0 * 2 - p3;
         DPoint v = p2 * 3 - p0 - p3 * 2;
-        if (depth >= MaxSubdivisionDepth
-            || Math.Max(u.LengthSquared, v.LengthSquared) <= 16 * tolerance * tolerance)
+        if (depth >= MaxSubdivisionDepth || Math.Max(u.LengthSquared, v.LengthSquared) <= 16 * tolerance * tolerance)
         {
             Append(output, p3);
             return;
@@ -427,8 +460,10 @@ internal sealed class ExtrusionOutline
         if (triangles.Count == 0)
             return null;
 
-        float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
-        float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
+        float minX = float.PositiveInfinity,
+            minY = float.PositiveInfinity;
+        float maxX = float.NegativeInfinity,
+            maxY = float.NegativeInfinity;
         foreach (Vector2 point in points)
         {
             minX = Math.Min(minX, point.X);
@@ -438,7 +473,11 @@ internal sealed class ExtrusionOutline
         }
 
         return new ExtrusionOutline(
-            [.. points], [.. outlineRings], [.. triangles], new Rect(minX, minY, maxX - minX, maxY - minY));
+            [.. points],
+            [.. outlineRings],
+            [.. triangles],
+            new Rect(minX, minY, maxX - minX, maxY - minY)
+        );
     }
 
     // Drops the points earcut's FilterPoints would drop before clipping: repeats of the next point and points in
@@ -497,9 +536,11 @@ internal sealed class ExtrusionOutline
             for (int j = 0; j < i; j++)
             {
                 Ring other = rings[j];
-                if (Math.Abs(other.Area) > Math.Abs(ring.Area)
+                if (
+                    Math.Abs(other.Area) > Math.Abs(ring.Area)
                     && other.BoundsContain(ring)
-                    && Contains(other, ring, touchDistance))
+                    && Contains(other, ring, touchDistance)
+                )
                 {
                     ring.Depth++;
                     // The later a ring around it comes, the smaller and nearer it is.
@@ -536,7 +577,10 @@ internal sealed class ExtrusionOutline
         {
             Vector2 a = points[i];
             Vector2 b = points[(i + 1) % points.Count];
-            if (container.Locate(new DPoint(((double)a.X + b.X) / 2, ((double)a.Y + b.Y) / 2), touchDistance) is { } inside)
+            if (
+                container.Locate(new DPoint(((double)a.X + b.X) / 2, ((double)a.Y + b.Y) / 2), touchDistance) is
+                { } inside
+            )
                 return inside;
         }
 
@@ -570,7 +614,9 @@ internal sealed class ExtrusionOutline
                 Vector2 p = points[j];
                 Vector2 q = points[i];
                 // Relative to the first point, so that far coordinates do not cancel out the area.
-                sum += ((double)p.X - origin.X) * ((double)q.Y - origin.Y) - ((double)q.X - origin.X) * ((double)p.Y - origin.Y);
+                sum +=
+                    ((double)p.X - origin.X) * ((double)q.Y - origin.Y)
+                    - ((double)q.X - origin.X) * ((double)p.Y - origin.Y);
                 MinX = Math.Min(MinX, q.X);
                 MinY = Math.Min(MinY, q.Y);
                 MaxX = Math.Max(MaxX, q.X);
@@ -595,7 +641,8 @@ internal sealed class ExtrusionOutline
 
         public double Extent => Math.Max((double)MaxX - MinX, (double)MaxY - MinY);
 
-        public double MaxAbsoluteCoordinate => Math.Max(Math.Max(Math.Abs(MinX), Math.Abs(MaxX)), Math.Max(Math.Abs(MinY), Math.Abs(MaxY)));
+        public double MaxAbsoluteCoordinate =>
+            Math.Max(Math.Max(Math.Abs(MinX), Math.Abs(MaxX)), Math.Max(Math.Abs(MinY), Math.Abs(MaxY)));
 
         // The number of rings around this one: even for an outer ring, odd for a hole.
         public int Depth { get; set; }
@@ -634,8 +681,7 @@ internal sealed class ExtrusionOutline
                 if (DistanceSquared(point, a, b) <= limit)
                     return null;
 
-                if ((a.Y > point.Y) != (b.Y > point.Y)
-                    && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
+                if ((a.Y > point.Y) != (b.Y > point.Y) && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X)
                 {
                     inside = !inside;
                 }
@@ -769,7 +815,7 @@ internal sealed class ExtrusionOutline
             // and so undoes the fans earcut draws from one point. An edge is turned when the corners opposite it
             // see it under more than half a turn together. Every such turn brings the triangulation nearer, so
             // they end; the count only bounds what rounding could add.
-            for (int turns = _triangles.Count * 8; turns > 0 && pending.TryPop(out ExtrusionEdge edge);)
+            for (int turns = _triangles.Count * 8; turns > 0 && pending.TryPop(out ExtrusionEdge edge); )
             {
                 if (FindQuad(edge, out Quad quad) && OppositeAnglesExceedHalfATurn(quad) && Turn(quad))
                     turns--;
@@ -788,7 +834,11 @@ internal sealed class ExtrusionOutline
 
             while (pending.TryPop(out ExtrusionEdge edge))
             {
-                if (_inner[edge.From] == _inner[edge.To] && FindQuad(edge, out Quad quad) && _inner[quad.W] != _inner[quad.X])
+                if (
+                    _inner[edge.From] == _inner[edge.To]
+                    && FindQuad(edge, out Quad quad)
+                    && _inner[quad.W] != _inner[quad.X]
+                )
                     Turn(quad);
             }
 
@@ -810,11 +860,17 @@ internal sealed class ExtrusionOutline
 
             bool OppositeAnglesExceedHalfATurn(Quad quad)
             {
-                Vector2 u = _positions[quad.U], v = _positions[quad.V], w = _positions[quad.W], x = _positions[quad.X];
-                double sineAtW = Math.Abs(Cross(w, u, v)), cosineAtW = Dot(w, u, v);
-                double sineAtX = Math.Abs(Cross(x, u, v)), cosineAtX = Dot(x, u, v);
+                Vector2 u = _positions[quad.U],
+                    v = _positions[quad.V],
+                    w = _positions[quad.W],
+                    x = _positions[quad.X];
+                double sineAtW = Math.Abs(Cross(w, u, v)),
+                    cosineAtW = Dot(w, u, v);
+                double sineAtX = Math.Abs(Cross(x, u, v)),
+                    cosineAtX = Dot(x, u, v);
                 double lengths = Math.Sqrt(
-                    ((sineAtW * sineAtW) + (cosineAtW * cosineAtW)) * ((sineAtX * sineAtX) + (cosineAtX * cosineAtX)));
+                    ((sineAtW * sineAtW) + (cosineAtW * cosineAtW)) * ((sineAtX * sineAtX) + (cosineAtX * cosineAtX))
+                );
                 // The sine of the two angles' sum, with a margin so that points on one circle are left alone.
                 return (sineAtW * cosineAtX) + (cosineAtW * sineAtX) < -1e-9 * lengths;
             }
@@ -824,9 +880,12 @@ internal sealed class ExtrusionOutline
             bool Turn(Quad quad)
             {
                 (int u, int v, int w, int x) = (quad.U, quad.V, quad.W, quad.X);
-                if (owners.ContainsKey(new(w, x)) || owners.ContainsKey(new(x, w))
+                if (
+                    owners.ContainsKey(new(w, x))
+                    || owners.ContainsKey(new(x, w))
                     || !(Cross(_positions[u], _positions[x], _positions[w]) < 0)
-                    || !(Cross(_positions[x], _positions[v], _positions[w]) < 0))
+                    || !(Cross(_positions[x], _positions[v], _positions[w]) < 0)
+                )
                 {
                     return false;
                 }
@@ -1013,7 +1072,11 @@ internal sealed class ExtrusionOutline
             return changed;
         }
 
-        private bool SplitTriangles(List<ExtrusionEdge> edges, Dictionary<ExtrusionEdge, int> owners, HashSet<int> candidates)
+        private bool SplitTriangles(
+            List<ExtrusionEdge> edges,
+            Dictionary<ExtrusionEdge, int> owners,
+            HashSet<int> candidates
+        )
         {
             bool changed = false;
             // A triangle is split once a round; the next round sees its pieces.
@@ -1031,7 +1094,8 @@ internal sealed class ExtrusionOutline
                 if (inside.Count == 0)
                     continue;
 
-                int w = _triangles[t] != u && _triangles[t] != v ? _triangles[t]
+                int w =
+                    _triangles[t] != u && _triangles[t] != v ? _triangles[t]
                     : _triangles[t + 1] != u && _triangles[t + 1] != v ? _triangles[t + 1]
                     : _triangles[t + 2];
 

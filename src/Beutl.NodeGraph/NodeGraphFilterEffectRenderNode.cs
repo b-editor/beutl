@@ -8,7 +8,8 @@ namespace Beutl.NodeGraph;
 
 // Snapshot output nodes are disposed by the next build, so ChildNodes must not retain them.
 // Revalidation and caching stop here; Resource.Reconcile keeps this node uncached by bumping Version each build.
-internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource resource) : FilterEffectRenderNode(resource)
+internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource resource)
+    : FilterEffectRenderNode(resource)
 {
     private static readonly IEqualityComparer<RenderNode> s_renderNodeReferenceComparer =
         ReferenceEqualityComparer.Instance;
@@ -26,7 +27,11 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
             return;
         }
 
-        FilterEffectInputRenderNode? inputFacade = FindInputFacade(model, graphResource, out bool inputHasMultipleConsumers);
+        FilterEffectInputRenderNode? inputFacade = FindInputFacade(
+            model,
+            graphResource,
+            out bool inputHasMultipleConsumers
+        );
         if (inputFacade == null)
         {
             context.PassThrough();
@@ -40,7 +45,9 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
             _compositionContext.Time = graphResource.LastTime;
             _compositionContext.DisplayTime = graphResource.EvaluationContext?.DisplayTime;
             _compositionContext.DisableResourceShare = graphResource.DisableResourceShare;
-            _compositionContext.Conditions = (graphResource.EvaluationContext?.Conditions ?? CompositionConditions.Default) with
+            _compositionContext.Conditions = (
+                graphResource.EvaluationContext?.Conditions ?? CompositionConditions.Default
+            ) with
             {
                 PreferProxy = graphResource.PreferProxy,
                 PreferredProxyPreset = graphResource.PreferredProxyPreset,
@@ -55,8 +62,10 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
 
             var outputRenderNodes = new List<RenderNode>();
             graphResource.Snapshot.CollectOutputRenderNodes(model, outputRenderNodes);
-            if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame }
-                && graphResource.GetOriginal() is { } graph)
+            if (
+                context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame }
+                && graphResource.GetOriginal() is { } graph
+            )
             {
                 EffectEditingPlacement.ObserveGraphOutputs(graph, outputRenderNodes);
             }
@@ -66,9 +75,11 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
             }
             else
             {
-                foreach (IGrouping<RenderNode, RenderNode> repeated in outputRenderNodes
-                             .GroupBy(static node => node, s_renderNodeReferenceComparer)
-                             .Where(static group => group.Skip(1).Any()))
+                foreach (
+                    IGrouping<RenderNode, RenderNode> repeated in outputRenderNodes
+                        .GroupBy(static node => node, s_renderNodeReferenceComparer)
+                        .Where(static group => group.Skip(1).Any())
+                )
                 {
                     binding.EnsureFanOutSafe(repeated.Key);
                 }
@@ -86,7 +97,8 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
     private static FilterEffectInputRenderNode? FindInputFacade(
         GraphModel model,
         NodeGraphFilterEffect.Resource graphResource,
-        out bool inputHasMultipleConsumers)
+        out bool inputHasMultipleConsumers
+    )
     {
         inputHasMultipleConsumers = false;
         foreach (var node in model.Nodes)
@@ -94,14 +106,18 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
             if (node is FilterEffectInputNode inputNode)
             {
                 int slotIndex = graphResource.Snapshot.FindSlotIndex(node);
-                if (slotIndex < 0) continue;
+                if (slotIndex < 0)
+                    continue;
                 var resource = graphResource.Snapshot.GetResource(slotIndex);
                 if (resource is FilterEffectInputNode.Resource inputResource)
                 {
                     // A connection that becomes an image wire can be read by any number of pictures past it.
-                    inputHasMultipleConsumers = inputNode.Output.Connections.Count > 1
+                    inputHasMultipleConsumers =
+                        inputNode.Output.Connections.Count > 1
                         || inputNode.Output.Connections.Any(static connection =>
-                            connection.Value?.Input.Value.Value is IInputPort { AssociatedType: { } type } && type != typeof(RenderNode));
+                            connection.Value?.Input.Value.Value is IInputPort { AssociatedType: { } type }
+                            && type != typeof(RenderNode)
+                        );
                     return inputResource.InputFacade;
                 }
             }

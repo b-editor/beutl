@@ -18,7 +18,8 @@ internal static class SceneRenderHarness
         PixelSize frame,
         float outputScale,
         float maxWorkingScale,
-        MediaTime time)
+        MediaTime time
+    )
     {
         string id = Guid.NewGuid().ToString("N");
         var scene = new Scene(frame.Width, frame.Height, id) { Uri = new Uri($"file:///{id}/scene") };
@@ -33,7 +34,14 @@ internal static class SceneRenderHarness
         element.AddObject(drawable);
         scene.Children.Add(element);
 
-        using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview, outputScale, false, maxWorkingScale)
+        using var renderer = new SceneRenderer(
+            scene,
+            TestFonts.RenderServices,
+            RenderIntent.Preview,
+            outputScale,
+            false,
+            maxWorkingScale
+        )
         {
             CacheOptions = RenderCacheOptions.Disabled,
         };

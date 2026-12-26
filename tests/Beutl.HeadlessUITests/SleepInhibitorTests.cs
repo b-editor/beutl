@@ -41,7 +41,12 @@ public sealed partial class SleepInhibitorTests
 
     [LibraryImport("powrprof.dll")]
     private static partial int CallNtPowerInformation(
-        int informationLevel, nint input, uint inputLength, out uint output, uint outputLength);
+        int informationLevel,
+        nint input,
+        uint inputLength,
+        out uint output,
+        uint outputLength
+    );
 
     [Test, Platform("MacOSX"), SupportedOSPlatform("macos")]
     public async Task MacOS_lists_the_assertion_until_it_is_disposed()
@@ -49,9 +54,13 @@ public sealed partial class SleepInhibitorTests
         using (await SleepInhibitor.AcquireAsync(Reason))
         {
             string[] lines = (await ReadAsync("pmset", "-g", "assertions"))!.Split('\n');
-            Assert.That(lines, Has.One.Matches<string>(line =>
-                line!.Contains(Reason, StringComparison.Ordinal)
-                && line.Contains("PreventUserIdleSystemSleep", StringComparison.Ordinal)));
+            Assert.That(
+                lines,
+                Has.One.Matches<string>(line =>
+                    line!.Contains(Reason, StringComparison.Ordinal)
+                    && line.Contains("PreventUserIdleSystemSleep", StringComparison.Ordinal)
+                )
+            );
         }
 
         Assert.That(await ReadAsync("pmset", "-g", "assertions"), Does.Not.Contain(Reason));
@@ -60,7 +69,9 @@ public sealed partial class SleepInhibitorTests
     // What the program prints, or null where it fails.
     private static async Task<string?> ReadAsync(string fileName, params string[] arguments)
     {
-        using Process process = Process.Start(new ProcessStartInfo(fileName, arguments) { RedirectStandardOutput = true })!;
+        using Process process = Process.Start(
+            new ProcessStartInfo(fileName, arguments) { RedirectStandardOutput = true }
+        )!;
         string text = await process.StandardOutput.ReadToEndAsync();
         await process.WaitForExitAsync();
         return process.ExitCode == 0 ? text : null;
@@ -109,10 +120,14 @@ public sealed partial class SleepInhibitorTests
     public async Task Linux_fails_where_neither_answers()
     {
         using var bus = await PrivateBus.StartAsync();
-        Assert.That(async () => await SleepInhibitor.AcquireOnLinuxAsync(Reason, new(bus.Address, bus.Address)),
-            Throws.Exception);
-        Assert.That(async () => await SleepInhibitor.AcquireOnLinuxAsync(Reason, new(null, "unix:path=/nonexistent")),
-            Throws.Exception);
+        Assert.That(
+            async () => await SleepInhibitor.AcquireOnLinuxAsync(Reason, new(bus.Address, bus.Address)),
+            Throws.Exception
+        );
+        Assert.That(
+            async () => await SleepInhibitor.AcquireOnLinuxAsync(Reason, new(null, "unix:path=/nonexistent")),
+            Throws.Exception
+        );
     }
 
     private sealed class PrivateBus(Process daemon, string address) : IDisposable
@@ -124,9 +139,12 @@ public sealed partial class SleepInhibitorTests
             Process? daemon = null;
             try
             {
-                daemon = Process.Start(new ProcessStartInfo(
-                    "dbus-daemon", ["--session", "--nofork", "--print-address=1"])
-                { RedirectStandardOutput = true });
+                daemon = Process.Start(
+                    new ProcessStartInfo("dbus-daemon", ["--session", "--nofork", "--print-address=1"])
+                    {
+                        RedirectStandardOutput = true,
+                    }
+                );
             }
             catch (System.ComponentModel.Win32Exception)
             {

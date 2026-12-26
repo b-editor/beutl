@@ -18,7 +18,11 @@ internal sealed class TemporaryFolderScope : IDisposable
     {
         try
         {
-            using var warm = new NamedPipeServerStream("beutl-warm-" + Guid.NewGuid().ToString("N")[..16], PipeDirection.InOut, 1);
+            using var warm = new NamedPipeServerStream(
+                "beutl-warm-" + Guid.NewGuid().ToString("N")[..16],
+                PipeDirection.InOut,
+                1
+            );
         }
         catch (ArgumentOutOfRangeException)
         {

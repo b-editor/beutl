@@ -19,11 +19,16 @@ public class TransformHandleMathTests
     {
         // When the anchor coincides with the pivot, effD = 0, so ΔT = 0 even if the scale changes.
         var (dx, dy) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX: 100f, startScaleY: 100f,
-            newScaleX: 200f, newScaleY: 200f,
-            anchorX: 50.0, anchorY: 50.0,
-            originX: 50.0, originY: 50.0,
-            rotation: Matrix.Identity);
+            startScaleX: 100f,
+            startScaleY: 100f,
+            newScaleX: 200f,
+            newScaleY: 200f,
+            anchorX: 50.0,
+            anchorY: 50.0,
+            originX: 50.0,
+            originY: 50.0,
+            rotation: Matrix.Identity
+        );
 
         Assert.Multiple(() =>
         {
@@ -38,11 +43,16 @@ public class TransformHandleMathTests
         // Axis-aligned case. With anchor=(100,0), origin=(0,0) and scaleX 100→200:
         // ΔTx = 100 * (100 - 200) / 100 = -100, ΔTy = 0.
         var (dx, dy) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX: 100f, startScaleY: 100f,
-            newScaleX: 200f, newScaleY: 100f,
-            anchorX: 100.0, anchorY: 0.0,
-            originX: 0.0, originY: 0.0,
-            rotation: Matrix.Identity);
+            startScaleX: 100f,
+            startScaleY: 100f,
+            newScaleX: 200f,
+            newScaleY: 100f,
+            anchorX: 100.0,
+            anchorY: 0.0,
+            originX: 0.0,
+            originY: 0.0,
+            rotation: Matrix.Identity
+        );
 
         Assert.Multiple(() =>
         {
@@ -56,11 +66,16 @@ public class TransformHandleMathTests
     {
         // scaleX 200→100 (2x→1x): ΔTx = 100 * (200 - 100) / 100 = 100.
         var (dx, dy) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX: 200f, startScaleY: 100f,
-            newScaleX: 100f, newScaleY: 100f,
-            anchorX: 100.0, anchorY: 0.0,
-            originX: 0.0, originY: 0.0,
-            rotation: Matrix.Identity);
+            startScaleX: 200f,
+            startScaleY: 100f,
+            newScaleX: 100f,
+            newScaleY: 100f,
+            anchorX: 100.0,
+            anchorY: 0.0,
+            originX: 0.0,
+            originY: 0.0,
+            rotation: Matrix.Identity
+        );
 
         Assert.Multiple(() =>
         {
@@ -75,11 +90,16 @@ public class TransformHandleMathTests
         // The closer the pivot is to the anchor, the smaller effD becomes.
         // effD = 100 - 80 = 20, ΔTx = 20 * (100 - 200) / 100 = -20.
         var (dx, _) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX: 100f, startScaleY: 100f,
-            newScaleX: 200f, newScaleY: 100f,
-            anchorX: 100.0, anchorY: 0.0,
-            originX: 80.0, originY: 0.0,
-            rotation: Matrix.Identity);
+            startScaleX: 100f,
+            startScaleY: 100f,
+            newScaleX: 200f,
+            newScaleY: 100f,
+            anchorX: 100.0,
+            anchorY: 0.0,
+            originX: 80.0,
+            originY: 0.0,
+            rotation: Matrix.Identity
+        );
 
         Assert.That(dx, Is.EqualTo(-20f));
     }
@@ -93,11 +113,16 @@ public class TransformHandleMathTests
         // Result: (-100, 0) · R(90°) = (0, -100).
         Matrix r90 = Matrix.CreateRotation(System.MathF.PI / 2);
         var (dx, dy) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX: 100f, startScaleY: 100f,
-            newScaleX: 200f, newScaleY: 100f,
-            anchorX: 100.0, anchorY: 0.0,
-            originX: 0.0, originY: 0.0,
-            rotation: r90);
+            startScaleX: 100f,
+            startScaleY: 100f,
+            newScaleX: 200f,
+            newScaleY: 100f,
+            anchorX: 100.0,
+            anchorY: 0.0,
+            originX: 0.0,
+            originY: 0.0,
+            rotation: r90
+        );
 
         Assert.Multiple(() =>
         {
@@ -112,16 +137,28 @@ public class TransformHandleMathTests
         // screen_anchor invariant: with T_new = T_old + ΔT, screen_anchor matches between old and new.
         //   screen_anchor = (anchor - origin) * (S/100) · R + T + origin
         // Case where R = Identity.
-        float startScaleX = 100f, startScaleY = 100f;
-        float newScaleX = 300f, newScaleY = 150f;
-        double anchorX = 200.0, anchorY = 80.0;
-        double originX = 50.0, originY = 20.0;
-        float startTransX = 30f, startTransY = 10f;
+        float startScaleX = 100f,
+            startScaleY = 100f;
+        float newScaleX = 300f,
+            newScaleY = 150f;
+        double anchorX = 200.0,
+            anchorY = 80.0;
+        double originX = 50.0,
+            originY = 20.0;
+        float startTransX = 30f,
+            startTransY = 10f;
 
         var (dx, dy) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX, startScaleY, newScaleX, newScaleY,
-            anchorX, anchorY, originX, originY,
-            Matrix.Identity);
+            startScaleX,
+            startScaleY,
+            newScaleX,
+            newScaleY,
+            anchorX,
+            anchorY,
+            originX,
+            originY,
+            Matrix.Identity
+        );
         float newTransX = startTransX + dx;
         float newTransY = startTransY + dy;
 
@@ -143,16 +180,28 @@ public class TransformHandleMathTests
         // screen_anchor invariant when R is 45°.
         // screen_anchor = (anchor - origin) * (S/100) · R + T + origin
         Matrix r = Matrix.CreateRotation(System.MathF.PI / 4);
-        float startScaleX = 100f, startScaleY = 100f;
-        float newScaleX = 200f, newScaleY = 150f;
-        double anchorX = 100.0, anchorY = 60.0;
-        double originX = 20.0, originY = 10.0;
-        float startTransX = 5f, startTransY = 15f;
+        float startScaleX = 100f,
+            startScaleY = 100f;
+        float newScaleX = 200f,
+            newScaleY = 150f;
+        double anchorX = 100.0,
+            anchorY = 60.0;
+        double originX = 20.0,
+            originY = 10.0;
+        float startTransX = 5f,
+            startTransY = 15f;
 
         var (dx, dy) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX, startScaleY, newScaleX, newScaleY,
-            anchorX, anchorY, originX, originY,
-            r);
+            startScaleX,
+            startScaleY,
+            newScaleX,
+            newScaleY,
+            anchorX,
+            anchorY,
+            originX,
+            originY,
+            r
+        );
         float newTransX = startTransX + dx;
         float newTransY = startTransY + dy;
 
@@ -184,16 +233,27 @@ public class TransformHandleMathTests
     public void ComputePivotTranslationDelta_NegativeStartScale_Invariant_NoRotation()
     {
         // Confirm that the anchor stays fixed on screen even with negative (flipped) scales.
-        float startScaleX = -100f, startScaleY = -100f;
-        float newScaleX = -200f, newScaleY = -100f;
-        double anchorX = 200.0, anchorY = 0.0;
-        double originX = 50.0, originY = 0.0;
+        float startScaleX = -100f,
+            startScaleY = -100f;
+        float newScaleX = -200f,
+            newScaleY = -100f;
+        double anchorX = 200.0,
+            anchorY = 0.0;
+        double originX = 50.0,
+            originY = 0.0;
         float startTransX = 30f;
 
         var (dx, _) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX, startScaleY, newScaleX, newScaleY,
-            anchorX, anchorY, originX, originY,
-            Matrix.Identity);
+            startScaleX,
+            startScaleY,
+            newScaleX,
+            newScaleY,
+            anchorX,
+            anchorY,
+            originX,
+            originY,
+            Matrix.Identity
+        );
         float newTransX = startTransX + dx;
 
         double screenAnchorOld = (anchorX - originX) * (startScaleX / 100.0) + startTransX + originX;
@@ -206,15 +266,26 @@ public class TransformHandleMathTests
     public void ComputePivotTranslationDelta_SignFlipAcrossZero_Invariant_NoRotation()
     {
         // Case where the scale sign flips while crossing the pivot (100 → -100).
-        float startScaleX = 100f, startScaleY = 100f;
-        float newScaleX = -100f, newScaleY = 100f;
-        double anchorX = 100.0, anchorY = 0.0;
-        double originX = 0.0, originY = 0.0;
+        float startScaleX = 100f,
+            startScaleY = 100f;
+        float newScaleX = -100f,
+            newScaleY = 100f;
+        double anchorX = 100.0,
+            anchorY = 0.0;
+        double originX = 0.0,
+            originY = 0.0;
 
         var (dx, _) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX, startScaleY, newScaleX, newScaleY,
-            anchorX, anchorY, originX, originY,
-            Matrix.Identity);
+            startScaleX,
+            startScaleY,
+            newScaleX,
+            newScaleY,
+            anchorX,
+            anchorY,
+            originX,
+            originY,
+            Matrix.Identity
+        );
         float newTransX = 0f + dx;
 
         double screenAnchorOld = (anchorX - originX) * (startScaleX / 100.0) + 0 + originX;
@@ -228,11 +299,16 @@ public class TransformHandleMathTests
     {
         // ΔT remains finite even when newScale = 0, because the new formula does not divide by newScale.
         var (dx, dy) = TransformHandleMath.ComputePivotTranslationDelta(
-            startScaleX: 100f, startScaleY: 100f,
-            newScaleX: 0f, newScaleY: 0f,
-            anchorX: 10.0, anchorY: 10.0,
-            originX: 0.0, originY: 0.0,
-            rotation: Matrix.Identity);
+            startScaleX: 100f,
+            startScaleY: 100f,
+            newScaleX: 0f,
+            newScaleY: 0f,
+            anchorX: 10.0,
+            anchorY: 10.0,
+            originX: 0.0,
+            originY: 0.0,
+            rotation: Matrix.Identity
+        );
 
         Assert.Multiple(() =>
         {
@@ -258,7 +334,7 @@ public class TransformHandleMathTests
         double startDeg = 179;
         double endDeg = -179;
         double rawDelta = (endDeg - startDeg) * Math.PI / 180.0; // -358°
-        double expected = 2 * Math.PI / 180.0;                     //   +2°
+        double expected = 2 * Math.PI / 180.0; //   +2°
 
         double normalized = TransformHandleMath.NormalizeAngleDelta(rawDelta);
 
@@ -295,8 +371,11 @@ public class TransformHandleMathTests
         for (double d = -10 * Math.PI; d <= 10 * Math.PI; d += 0.1)
         {
             double r = TransformHandleMath.NormalizeAngleDelta(d);
-            Assert.That(Math.Abs(r), Is.LessThanOrEqualTo(Math.PI + 1e-9),
-                $"NormalizeAngleDelta({d}) = {r} should be within [-π, π]");
+            Assert.That(
+                Math.Abs(r),
+                Is.LessThanOrEqualTo(Math.PI + 1e-9),
+                $"NormalizeAngleDelta({d}) = {r} should be within [-π, π]"
+            );
         }
     }
 
@@ -325,16 +404,31 @@ public class TransformHandleMathTests
 
     // userMatrix=I over a 100x50 rect: rendered bounds whose centre stays within the 0.5px threshold get no
     // correction - the matching rect, a symmetric 10px blur, and a 0.4px offset treated as numerical noise.
-    [TestCase(0f, 0f, 100f, 50f, TestName = "AlignUserMatrixToRenderedBounds_IdentityAndMatchingBounds_ReturnsUserMatrix")]
+    [TestCase(
+        0f,
+        0f,
+        100f,
+        50f,
+        TestName = "AlignUserMatrixToRenderedBounds_IdentityAndMatchingBounds_ReturnsUserMatrix"
+    )]
     [TestCase(-10f, -10f, 120f, 70f, TestName = "AlignUserMatrixToRenderedBounds_SymmetricBlur_NoChange")]
     [TestCase(0.4f, 0.4f, 100f, 50f, TestName = "AlignUserMatrixToRenderedBounds_BelowThreshold_ReturnsUserMatrix")]
     public void AlignUserMatrixToRenderedBounds_CenteredBounds_ReturnsUserMatrix(
-        float x, float y, float width, float height)
+        float x,
+        float y,
+        float width,
+        float height
+    )
     {
         var userMatrix = Matrix.Identity;
         var bounds = new Rect(x, y, width, height);
 
-        Matrix result = TransformHandleMath.AlignUserMatrixToRenderedBounds(userMatrix, new Size(100, 50), bounds, null);
+        Matrix result = TransformHandleMath.AlignUserMatrixToRenderedBounds(
+            userMatrix,
+            new Size(100, 50),
+            bounds,
+            null
+        );
 
         Assert.That(result, Is.EqualTo(userMatrix));
     }
@@ -346,7 +440,10 @@ public class TransformHandleMathTests
         var local = new Size(1200, 54);
         var frame = new Rect(0, 0, 256, 144);
         Rect rendered = new Rect(local).TransformToDeliveredAABB(matrix, frame);
-        Assert.That(TransformHandleMath.AlignUserMatrixToRenderedBounds(matrix, local, rendered, frame), Is.EqualTo(matrix));
+        Assert.That(
+            TransformHandleMath.AlignUserMatrixToRenderedBounds(matrix, local, rendered, frame),
+            Is.EqualTo(matrix)
+        );
     }
 
     [Test]
@@ -398,13 +495,20 @@ public class TransformHandleMathTests
             userMatrix.Transform(new Point(100, 100)),
             userMatrix.Transform(new Point(0, 100)),
         };
-        float minX = corners[0].X, maxX = corners[0].X, minY = corners[0].Y, maxY = corners[0].Y;
+        float minX = corners[0].X,
+            maxX = corners[0].X,
+            minY = corners[0].Y,
+            maxY = corners[0].Y;
         for (int i = 1; i < 4; i++)
         {
-            if (corners[i].X < minX) minX = corners[i].X;
-            if (corners[i].X > maxX) maxX = corners[i].X;
-            if (corners[i].Y < minY) minY = corners[i].Y;
-            if (corners[i].Y > maxY) maxY = corners[i].Y;
+            if (corners[i].X < minX)
+                minX = corners[i].X;
+            if (corners[i].X > maxX)
+                maxX = corners[i].X;
+            if (corners[i].Y < minY)
+                minY = corners[i].Y;
+            if (corners[i].Y > maxY)
+                maxY = corners[i].Y;
         }
         var bounds = new Rect(minX, minY, maxX - minX, maxY - minY);
 
@@ -417,7 +521,11 @@ public class TransformHandleMathTests
     [TestCase(1200f, 54f, 89.5f, 500f)]
     [TestCase(124f, 58f, 60.0f, 10f)]
     public void AlignUserMatrixToRenderedBounds_PerspectiveCrossingTheCameraPlane_NeedsNoCorrection(
-        float width, float height, float rotationY, float depth)
+        float width,
+        float height,
+        float rotationY,
+        float depth
+    )
     {
         Matrix userMatrix = PerspectiveTestMatrices.ComposeCenteredRotation(width, height, rotationY, depth);
         var localSize = new Size(width, height);
@@ -426,11 +534,15 @@ public class TransformHandleMathTests
 
         // Without the clip the reference centre lands on the far side of the image, which is the
         // difference this alignment would otherwise read as an effect offset.
-        float mirroredGap = MathF.Abs(
-            local.TransformToMappedCornerAABB(userMatrix).Center.X - renderedBounds.Center.X);
+        float mirroredGap = MathF.Abs(local.TransformToMappedCornerAABB(userMatrix).Center.X - renderedBounds.Center.X);
         Assert.That(mirroredGap, Is.GreaterThan(0.5f), "the fixture must move the centre past the alignment epsilon");
 
-        Matrix result = TransformHandleMath.AlignUserMatrixToRenderedBounds(userMatrix, localSize, renderedBounds, null);
+        Matrix result = TransformHandleMath.AlignUserMatrixToRenderedBounds(
+            userMatrix,
+            localSize,
+            renderedBounds,
+            null
+        );
 
         Assert.That(result, Is.EqualTo(userMatrix));
     }
@@ -443,7 +555,12 @@ public class TransformHandleMathTests
         var local = new Rect(localSize);
         Rect renderedBounds = local.TransformToAABB(userMatrix).Translate(new Vector(10, 5));
 
-        Matrix result = TransformHandleMath.AlignUserMatrixToRenderedBounds(userMatrix, localSize, renderedBounds, null);
+        Matrix result = TransformHandleMath.AlignUserMatrixToRenderedBounds(
+            userMatrix,
+            localSize,
+            renderedBounds,
+            null
+        );
 
         Matrix expected = userMatrix * Matrix.CreateTranslation(10, 5);
         Assert.Multiple(() =>
@@ -468,7 +585,11 @@ public class TransformHandleMathTests
         Assert.That(new Rect(localSize).TransformToAABB(userMatrix).IsEmpty, Is.True);
 
         Matrix result = TransformHandleMath.AlignUserMatrixToRenderedBounds(
-            userMatrix, localSize, new Rect(-500, -500, 1000, 1000), null);
+            userMatrix,
+            localSize,
+            new Rect(-500, -500, 1000, 1000),
+            null
+        );
 
         Assert.That(result, Is.EqualTo(userMatrix));
     }
@@ -481,7 +602,11 @@ public class TransformHandleMathTests
     [TestCase(-2.0, -3.0, -2.0, -2.0, TestName = "LockAspect_BothNegative_PreservesBothFlips")]
     [TestCase(0.0, 5.0, 0.0, 0.0, TestName = "LockAspect_ZeroInput_ReturnsZeroMagnitudeForBoth")]
     public void LockAspect_TakesTheSmallerMagnitudeAndKeepsEachSign(
-        double x, double y, double expectedX, double expectedY)
+        double x,
+        double y,
+        double expectedX,
+        double expectedY
+    )
     {
         var (rx, ry) = TransformHandleMath.LockAspect(x, y);
         Assert.Multiple(() =>

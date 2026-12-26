@@ -68,14 +68,18 @@ public sealed class PreviewSettingsPageDisplayPeakTests
             Assert.That(viewModel.DisplayPeakLuminance.Value, Is.Zero);
 
             viewModel.ShowReportedDisplay(new HdrDisplayReport(SdrWhiteNits: 80f, PeakNits: 486f));
-            Assert.That(viewModel.DisplayPeakLuminanceDescription.Value,
+            Assert.That(
+                viewModel.DisplayPeakLuminanceDescription.Value,
                 Does.StartWith(SettingsStrings.DisplayPeakLuminance_Description)
-                    .And.EndWith(string.Format(SettingsStrings.DisplayPeakLuminance_Reported, 486f, 80f)));
+                    .And.EndWith(string.Format(SettingsStrings.DisplayPeakLuminance_Reported, 486f, 80f))
+            );
 
             viewModel.ShowReportedDisplay(null);
-            Assert.That(viewModel.DisplayPeakLuminanceDescription.Value,
+            Assert.That(
+                viewModel.DisplayPeakLuminanceDescription.Value,
                 Does.StartWith(SettingsStrings.DisplayPeakLuminance_Description)
-                    .And.EndWith(SettingsStrings.DisplayPeakLuminance_NotHdr));
+                    .And.EndWith(SettingsStrings.DisplayPeakLuminance_NotHdr)
+            );
         }
         finally
         {
@@ -95,7 +99,13 @@ public sealed class PreviewSettingsPageDisplayPeakTests
         config.DisplayPeakLuminance.Value = 1000f;
         using var viewModel = new PreviewSettingsPageViewModel(config) { IsDisplayPeakLuminanceSupported = supported };
         var page = new PreviewSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -104,7 +114,8 @@ public sealed class PreviewSettingsPageDisplayPeakTests
                 viewModel.ShowReportedDisplay(new HdrDisplayReport(SdrWhiteNits: 80f, PeakNits: 486f));
             HeadlessTestHelpers.Render(3);
 
-            OptionsDisplayItem row = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+            OptionsDisplayItem row = page.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
                 .Single(x => Equals(x.Header, SettingsStrings.DisplayPeakLuminance));
             Assert.That(row.IsEffectivelyVisible, Is.EqualTo(supported));
             if (!supported)

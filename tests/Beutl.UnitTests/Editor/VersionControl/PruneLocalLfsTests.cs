@@ -22,8 +22,13 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
         Assert.That(await service.PruneLocalLfsAsync(CancellationToken.None), Is.TypeOf<RemoteOpResult.Success>());
         Assert.Multiple(() =>
         {
-            Assert.That(runner.PruneArguments, Does.Contain("--verify-remote").And.Contain("--verify-unreachable")
-                .And.Contain("--when-unverified=halt").And.Not.Contain("--force"));
+            Assert.That(
+                runner.PruneArguments,
+                Does.Contain("--verify-remote")
+                    .And.Contain("--verify-unreachable")
+                    .And.Contain("--when-unverified=halt")
+                    .And.Not.Contain("--force")
+            );
             Assert.That(runner.PruneArguments, Does.Contain("lfs.pruneremotetocheck=origin"));
         });
         Assert.That((await RunGitAsync("show-ref")).Stdout, Is.EqualTo(before));
@@ -38,12 +43,16 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
         using var service = CreateService(runner);
 
         await RunGitAsync("config", "lfs.storage", CreateTemporaryDirectory());
-        Assert.That(await service.PruneLocalLfsAsync(CancellationToken.None),
-            Is.EqualTo(new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsShared)));
+        Assert.That(
+            await service.PruneLocalLfsAsync(CancellationToken.None),
+            Is.EqualTo(new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsShared))
+        );
         await RunGitAsync("config", "--unset", "lfs.storage");
         runner.Endpoint = "file:///tmp/shared";
-        Assert.That(await service.PruneLocalLfsAsync(CancellationToken.None),
-            Is.EqualTo(new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsUnsupportedEndpoint)));
+        Assert.That(
+            await service.PruneLocalLfsAsync(CancellationToken.None),
+            Is.EqualTo(new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsUnsupportedEndpoint))
+        );
         Assert.That(runner.PruneArguments, Is.Null);
     }
 
@@ -54,8 +63,10 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
         var runner = new PruneRunner(Runner) { RejectPrune = true };
         using var service = CreateService(runner);
 
-        Assert.That(await service.PruneLocalLfsAsync(CancellationToken.None),
-            Is.EqualTo(new RemoteOpResult.Failed("Could not verify an LFS object on origin.")));
+        Assert.That(
+            await service.PruneLocalLfsAsync(CancellationToken.None),
+            Is.EqualTo(new RemoteOpResult.Failed("Could not verify an LFS object on origin."))
+        );
         Assert.That(runner.PruneCalls, Is.EqualTo(1));
     }
 
@@ -65,8 +76,10 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
         await PrepareAsync();
         var runner = new PruneRunner(Runner) { Version = "git-lfs/3.4.1 (GitHub)" };
         using var service = CreateService(runner);
-        Assert.That(await service.PruneLocalLfsAsync(CancellationToken.None),
-            Is.EqualTo(new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsUpgrade)));
+        Assert.That(
+            await service.PruneLocalLfsAsync(CancellationToken.None),
+            Is.EqualTo(new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsUpgrade))
+        );
         Assert.That(runner.PruneCalls, Is.Zero);
     }
 
@@ -108,12 +121,16 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
         using var service = CreateService(Runner);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
-        await Task.WhenAll(ReplyAsync(available: false),
-            ExpectAsync<RemoteOpResult.Failed>(service.PruneLocalLfsAsync(timeout.Token)));
+        await Task.WhenAll(
+            ReplyAsync(available: false),
+            ExpectAsync<RemoteOpResult.Failed>(service.PruneLocalLfsAsync(timeout.Token))
+        );
         Assert.That(await File.ReadAllBytesAsync(cached), Is.EqualTo(contents));
 
-        await Task.WhenAll(ReplyAsync(available: true),
-            ExpectAsync<RemoteOpResult.Success>(service.PruneLocalLfsAsync(timeout.Token)));
+        await Task.WhenAll(
+            ReplyAsync(available: true),
+            ExpectAsync<RemoteOpResult.Success>(service.PruneLocalLfsAsync(timeout.Token))
+        );
         Assert.That(File.Exists(cached), Is.False);
         Assert.That((await RunGitAsync("show-ref")).Stdout, Is.EqualTo(before));
         Assert.That((await RunGitAsync("reflog", "show", "--all")).Stdout, Is.EqualTo(reflog));
@@ -129,16 +146,26 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
             Assert.That(request.GetProperty("operation").GetString(), Is.EqualTo("download"));
             Assert.That(request.GetProperty("objects")[0].GetProperty("oid").GetString(), Is.EqualTo(oid));
             object item = available
-                ? new { oid, size = contents.Length, actions = new { download = new { href = url + "/media/" + oid } } }
-                : new { oid, size = contents.Length, error = new { code = 404, message = "Missing" } };
+                ? new
+                {
+                    oid,
+                    size = contents.Length,
+                    actions = new { download = new { href = url + "/media/" + oid } },
+                }
+                : new
+                {
+                    oid,
+                    size = contents.Length,
+                    error = new { code = 404, message = "Missing" },
+                };
             byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new { transfer = "basic", objects = new[] { item } });
             response.ContentType = "application/vnd.git-lfs+json";
             response.ContentLength64 = bytes.Length;
             await response.OutputStream.WriteAsync(bytes, timeout.Token);
         }
 
-        static async Task ExpectAsync<T>(Task<RemoteOpResult> operation)
-            => Assert.That(await operation, Is.TypeOf<T>());
+        static async Task ExpectAsync<T>(Task<RemoteOpResult> operation) =>
+            Assert.That(await operation, Is.TypeOf<T>());
     }
 
     private async Task PrepareAsync()
@@ -159,8 +186,8 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
         }
     }
 
-    private GitCliVersionControlService CreateService(IGitCliRunner runner)
-        => new(CreateInstalledLocator(lfsInstalled: true), Repository, watcher: null, _ => runner);
+    private GitCliVersionControlService CreateService(IGitCliRunner runner) =>
+        new(CreateInstalledLocator(lfsInstalled: true), Repository, watcher: null, _ => runner);
 
     private sealed class PruneRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
     {
@@ -171,8 +198,12 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
         public int PruneCalls { get; private set; }
 
         public override Task<GitCommandResult> RunAsync(
-            RepositoryInfo repository, IReadOnlyList<string> arguments, GitCommandOptions options,
-            CancellationToken cancellationToken, IProgress<string>? stderrProgress = null)
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null
+        )
         {
             if (GetGitSubcommand(arguments) == "lfs" && arguments[^1] == "version")
                 return Task.FromResult(new GitCommandResult(0, Version, string.Empty));
@@ -183,7 +214,9 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
                 PruneCalls++;
                 PruneArguments = [.. arguments];
                 return RejectPrune
-                    ? Task.FromException<GitCommandResult>(new GitOperationException(1, "Could not verify an LFS object on origin."))
+                    ? Task.FromException<GitCommandResult>(
+                        new GitOperationException(1, "Could not verify an LFS object on origin.")
+                    )
                     : Task.FromResult(new GitCommandResult(0, string.Empty, string.Empty));
             }
 

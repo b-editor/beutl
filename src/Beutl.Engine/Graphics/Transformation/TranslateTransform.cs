@@ -13,19 +13,22 @@ public sealed partial class TranslateTransform : Transform
         ScanProperties<TranslateTransform>();
     }
 
-    public TranslateTransform(float x, float y) : this()
+    public TranslateTransform(float x, float y)
+        : this()
     {
         X.Value = x;
         Y.Value = y;
     }
 
-    public TranslateTransform(Vector vector) : this()
+    public TranslateTransform(Vector vector)
+        : this()
     {
         X.Value = vector.X;
         Y.Value = vector.Y;
     }
 
-    public TranslateTransform(Point point) : this()
+    public TranslateTransform(Point point)
+        : this()
     {
         X.Value = point.X;
         Y.Value = point.Y;

@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
-
 using Reactive.Bindings;
 
 namespace Beutl.Extensibility;
@@ -70,12 +69,14 @@ public abstract class OutputExtension : Extension
         IEditorContext editorContext,
         IOutputContext context,
         IOutputExecutionController execution,
-        [NotNullWhen(true)] out Control? control);
+        [NotNullWhen(true)] out Control? control
+    );
 
     /// <summary>Creates the serializable context for one output profile.</summary>
     public abstract bool TryCreateContext(
         IEditorContext editorContext,
-        [NotNullWhen(true)] out IOutputContext? context);
+        [NotNullWhen(true)] out IOutputContext? context
+    );
 
     public abstract bool IsSupported(Type type);
 }

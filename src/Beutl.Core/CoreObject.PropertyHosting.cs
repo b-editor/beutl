@@ -25,26 +25,33 @@ public abstract partial class CoreObject : IChildObjectSource
     // ChildObjects goes on from each property to its value and keyframes.
     IEnumerable<object?> IChildObjectSource.GetChildObjects() => Properties;
 
-    protected virtual IEnumerable<IProperty> ScanPropertiesCore<T>() where T : CoreObject
+    protected virtual IEnumerable<IProperty> ScanPropertiesCore<T>()
+        where T : CoreObject
     {
         var type = typeof(T);
         ScannedMember[] members = s_scannedMembers.GetValue(type, static type =>
-        [
-            .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Where(info => typeof(IProperty).IsAssignableFrom(info.PropertyType))
-                .Select(info => new ScannedMember(
-                    info.Name,
-                    PropertyReflectionCache.GetOrCreateAccessor(type, info),
-                    PropertyReflectionCache.GetOrCreateAttributes(type, info.Name, () => [.. info.GetCustomAttributes()]))),
-        ]);
+            [
+                .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                    .Where(info => typeof(IProperty).IsAssignableFrom(info.PropertyType))
+                    .Select(info => new ScannedMember(
+                        info.Name,
+                        PropertyReflectionCache.GetOrCreateAccessor(type, info),
+                        PropertyReflectionCache.GetOrCreateAttributes(type, info.Name, () =>
+                            [.. info.GetCustomAttributes()]
+                        )
+                    )),
+            ]
+        );
 
         foreach (ScannedMember member in members)
         {
             var property = member.Accessor(this);
-            if (property == null) continue;
+            if (property == null)
+                continue;
 
-            member.Validator ??= PropertyReflectionCache.GetOrCreateValidator(type, member.Name,
-                () => property.CreateValidator(member.Attributes));
+            member.Validator ??= PropertyReflectionCache.GetOrCreateValidator(type, member.Name, () =>
+                property.CreateValidator(member.Attributes)
+            );
 
             property.SetAttributes(member.Name, member.Attributes);
             property.SetValidator(member.Validator);
@@ -65,7 +72,8 @@ public abstract partial class CoreObject : IChildObjectSource
         public Validation.IValidator? Validator { get; set; }
     }
 
-    protected void ScanProperties<T>() where T : CoreObject
+    protected void ScanProperties<T>()
+        where T : CoreObject
     {
         int index = 0;
         foreach (IProperty property in ScanPropertiesCore<T>())
@@ -94,8 +102,8 @@ public abstract partial class CoreObject : IChildObjectSource
     /// <see cref="NotAutoSerializedAttribute"/> marks state outside the document, such as an editor's, so the value
     /// is neither written nor read back.
     /// </remarks>
-    internal static bool IsAutoSerialized(IProperty property)
-        => property.GetAttributes()?.Any(static attribute => attribute is NotAutoSerializedAttribute) != true;
+    internal static bool IsAutoSerialized(IProperty property) =>
+        property.GetAttributes()?.Any(static attribute => attribute is NotAutoSerializedAttribute) != true;
 
     // A base field is saved before Id and Name; an object without panels has each value-only property as one.
     internal virtual bool IsBaseField(IProperty property) => property is not (IExpressionProperty or IListProperty);

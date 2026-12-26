@@ -15,7 +15,8 @@ public sealed partial class PackageManager
         LocalPackage package,
         Assembly[] assemblies,
         PluginLoadContext? loadContext,
-        IEnumerable<Type> extensionTypes)
+        IEnumerable<Type> extensionTypes
+    )
     {
         List<Extension> extensions = [];
         var addedToProvider = false;
@@ -31,7 +32,8 @@ public sealed partial class PackageManager
             }
 
             throw new InvalidOperationException(
-                $"Package {package.Name} is already loaded, loading, unloading, or quarantined.");
+                $"Package {package.Name} is already loaded, loading, unloading, or quarantined."
+            );
         }
 
         try
@@ -46,12 +48,11 @@ public sealed partial class PackageManager
 
             lock (_packageLifecycleGate)
             {
-                if (!_loadedPackages.TryAdd(
-                        package.LocalId,
-                        new LoadedPackageInfo(package, loadContext)))
+                if (!_loadedPackages.TryAdd(package.LocalId, new LoadedPackageInfo(package, loadContext)))
                 {
                     throw new InvalidOperationException(
-                        $"Package {package.Name} is already loaded, unloading, or quarantined.");
+                        $"Package {package.Name} is already loaded, unloading, or quarantined."
+                    );
                 }
 
                 _loadingPackages.Remove(package.LocalId);
@@ -66,7 +67,8 @@ public sealed partial class PackageManager
                 extensions,
                 loadContext,
                 loadFailure,
-                addedToProvider);
+                addedToProvider
+            );
             if (loadContext is not null)
             {
                 throw CreateDetachedLoadFailure(loadFailure);
@@ -100,10 +102,11 @@ public sealed partial class PackageManager
     {
         lock (_packageLifecycleGate)
         {
-            bool alreadyKnown = _loadingPackages.Contains(packageId)
-                                || _unloadOperations.ContainsKey(packageId)
-                                || _quarantinedPackages.Contains(packageId)
-                                || _loadedPackages.ContainsKey(packageId);
+            bool alreadyKnown =
+                _loadingPackages.Contains(packageId)
+                || _unloadOperations.ContainsKey(packageId)
+                || _quarantinedPackages.Contains(packageId)
+                || _loadedPackages.ContainsKey(packageId);
             if (!alreadyKnown)
             {
                 _loadingPackages.Add(packageId);
@@ -119,7 +122,8 @@ public sealed partial class PackageManager
         List<Extension> extensions,
         PluginLoadContext? loadContext,
         Exception loadFailure,
-        bool addedToProvider)
+        bool addedToProvider
+    )
     {
         ExtensionRemoval? rollbackRemoval = (loadFailure as ExtensionRegistrationNotificationException)?.Removal;
         if (addedToProvider)
@@ -162,7 +166,8 @@ public sealed partial class PackageManager
         string packageName,
         List<Extension> extensions,
         PluginLoadContext? loadContext,
-        ExtensionRemoval removal)
+        ExtensionRemoval removal
+    )
     {
         try
         {
@@ -173,7 +178,8 @@ public sealed partial class PackageManager
             _logger.LogError(
                 ex,
                 "Package {PackageName} failed to drain after registration rollback and remains quarantined.",
-                packageName);
+                packageName
+            );
             return;
         }
 
@@ -191,13 +197,16 @@ public sealed partial class PackageManager
     internal void LoadBuiltInExtensions(
         int packageId,
         IReadOnlyList<Extension> extensions,
-        IReadOnlyList<Extension>? restoreSettingsFirst)
+        IReadOnlyList<Extension>? restoreSettingsFirst
+    )
     {
         List<Extension> loaded = new(extensions.Count);
         HashSet<Extension>? pendingSettings = null;
         if (!TryBeginLoading(packageId))
         {
-            throw new InvalidOperationException($"Extensions for package (id: {packageId}) are already loaded, loading, or rolling back.");
+            throw new InvalidOperationException(
+                $"Extensions for package (id: {packageId}) are already loaded, loading, or rolling back."
+            );
         }
 
         try
@@ -242,7 +251,8 @@ public sealed partial class PackageManager
                 loaded,
                 loadContext: null,
                 loadFailure,
-                addedToProvider: false);
+                addedToProvider: false
+            );
             throw;
         }
     }
@@ -253,7 +263,9 @@ public sealed partial class PackageManager
         try
         {
             // The software first, which another extension of the package may look for as it loads.
-            foreach (Type type in extensionTypes.OrderBy(type => !type.IsAssignableTo(typeof(RuntimeComponentExtension))))
+            foreach (
+                Type type in extensionTypes.OrderBy(type => !type.IsAssignableTo(typeof(RuntimeComponentExtension)))
+            )
             {
                 LoadExtension(type, package, extensions);
             }
@@ -269,16 +281,22 @@ public sealed partial class PackageManager
 
     private void LoadExtension(Type type, LocalPackage? package, List<Extension> extensions)
     {
-        if (type.GetCustomAttribute<ExportAttribute>() is { }
+        if (
+            type.GetCustomAttribute<ExportAttribute>() is { }
             && type.IsAssignableTo(typeof(Extension))
-            && Activator.CreateInstance(type) is Extension extension)
+            && Activator.CreateInstance(type) is Extension extension
+        )
         {
             // What the extension registers while it loads can already be asked for its package.
             if (package is not null)
                 ExtensionGuard.SetPackage(extension, package);
             LoadExtension(extension);
             extensions.Add(extension);
-            _logger.LogInformation("Extension {ExtensionName} loaded from assembly {AssemblyName}", type.Name, type.Assembly.GetName().Name);
+            _logger.LogInformation(
+                "Extension {ExtensionName} loaded from assembly {AssemblyName}",
+                type.Name,
+                type.Assembly.GetName().Name
+            );
         }
     }
 
@@ -319,7 +337,11 @@ public sealed partial class PackageManager
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to unregister commands while rolling back extension {ExtensionName}.", extension.GetType().Name);
+            _logger.LogError(
+                ex,
+                "Failed to unregister commands while rolling back extension {ExtensionName}.",
+                extension.GetType().Name
+            );
         }
 
         if (unload)
@@ -330,7 +352,11 @@ public sealed partial class PackageManager
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to unload extension {ExtensionName} while rolling back load.", extension.GetType().Name);
+                _logger.LogError(
+                    ex,
+                    "Failed to unload extension {ExtensionName} while rolling back load.",
+                    extension.GetType().Name
+                );
             }
         }
 
@@ -345,7 +371,11 @@ public sealed partial class PackageManager
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to clean up settings while rolling back extension {ExtensionName}.", extension.GetType().Name);
+            _logger.LogError(
+                ex,
+                "Failed to clean up settings while rolling back extension {ExtensionName}.",
+                extension.GetType().Name
+            );
         }
     }
 

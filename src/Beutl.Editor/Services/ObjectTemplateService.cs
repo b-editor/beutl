@@ -24,9 +24,7 @@ public sealed partial class ObjectTemplateService : IDisposable
     private bool _disposed;
 
     public ObjectTemplateService(SceneRenderServices renderServices)
-        : this(renderServices, BeutlEnvironment.GetTemplatesDirectoryPath())
-    {
-    }
+        : this(renderServices, BeutlEnvironment.GetTemplatesDirectoryPath()) { }
 
     public ObjectTemplateService(SceneRenderServices renderServices, string directoryPath)
     {
@@ -56,9 +54,7 @@ public sealed partial class ObjectTemplateService : IDisposable
     // A template is stored under its name, so the name has to be a file name on every platform.
     internal static bool IsValidTemplateName(string name)
     {
-        return name is not ("." or "..")
-            && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
-            && !name.Contains('\\');
+        return name is not ("." or "..") && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !name.Contains('\\');
     }
 
     /// <summary>
@@ -76,7 +72,11 @@ public sealed partial class ObjectTemplateService : IDisposable
     /// service's own (the host's) when null.
     /// </param>
     public async ValueTask<ObjectTemplateItem?> AddFromInstanceAsync(
-        ICoreSerializable instance, string name, CancellationToken cancellationToken = default, FontManager? fonts = null)
+        ICoreSerializable instance,
+        string name,
+        CancellationToken cancellationToken = default,
+        FontManager? fonts = null
+    )
     {
         if (string.IsNullOrWhiteSpace(name) || !IsValidTemplateName(name))
             return null;
@@ -108,7 +108,8 @@ public sealed partial class ObjectTemplateService : IDisposable
                     return item;
                 }
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     public string GetUniqueName(string baseName)
@@ -138,7 +139,8 @@ public sealed partial class ObjectTemplateService : IDisposable
     private bool NameExistsLocked(string name)
     {
         string filePath = Path.Combine(_directoryPath, name + ".json");
-        if (File.Exists(filePath)) return true;
+        if (File.Exists(filePath))
+            return true;
 
         // Display names remain case-insensitively unique independently of path identity.
         foreach (ObjectTemplateItem item in _items)
@@ -156,7 +158,8 @@ public sealed partial class ObjectTemplateService : IDisposable
         {
             foreach (ObjectTemplateItem item in _items)
             {
-                if (item.Id == id) return item;
+                if (item.Id == id)
+                    return item;
             }
         }
 
@@ -197,12 +200,11 @@ public sealed partial class ObjectTemplateService : IDisposable
             {
                 string? canonicalPath = ResolveCanonicalPathOrNull(filePath);
                 DateTime diskTime = GetLastWriteTimeOrDefault(filePath);
-                if (string.Equals(
-                        canonicalPath,
-                        cached.CanonicalFilePath,
-                        StringComparison.Ordinal)
+                if (
+                    string.Equals(canonicalPath, cached.CanonicalFilePath, StringComparison.Ordinal)
                     && diskTime != default
-                    && diskTime <= cached.LastWriteTimeUtc)
+                    && diskTime <= cached.LastWriteTimeUtc
+                )
                 {
                     return cached;
                 }
@@ -230,13 +232,15 @@ public sealed partial class ObjectTemplateService : IDisposable
     {
         try
         {
-            if (!File.Exists(filePath)) return null;
+            if (!File.Exists(filePath))
+                return null;
 
             string name = Path.GetFileNameWithoutExtension(filePath);
             DateTime lastWriteTime = File.GetLastWriteTimeUtc(filePath);
             using FileStream stream = File.Open(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             var jsonNode = JsonNode.Parse(stream);
-            if (jsonNode == null) return null;
+            if (jsonNode == null)
+                return null;
 
             ObjectTemplateItem? item = ObjectTemplateItem.FromJson(jsonNode, name, filePath, _logger);
             if (item != null)
@@ -304,8 +308,8 @@ public sealed partial class ObjectTemplateService : IDisposable
                 {
                     // Try the next available name.
                 }
-                catch (Exception ex) when (!OperatingSystem.IsWindows()
-                    && ex is IOException or UnauthorizedAccessException)
+                catch (Exception ex)
+                    when (!OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
                 {
                     // The file system has no hard links (such as exFAT), so fall back to a move.
                     File.Move(temporaryPath, filePath, overwrite: false);
@@ -351,17 +355,16 @@ public sealed partial class ObjectTemplateService : IDisposable
             lock (_lock)
             {
                 _items.Clear();
-                string[] diskFiles = Directory.EnumerateFiles(
-                        _directoryPath,
-                        "*.json",
-                        SearchOption.AllDirectories)
+                string[] diskFiles = Directory
+                    .EnumerateFiles(_directoryPath, "*.json", SearchOption.AllDirectories)
                     .ToArray();
                 CanonicalPathSet diskPaths = CanonicalPathSet.FromEnumeratedFiles(diskFiles);
                 var loadedPaths = new CanonicalPathSet();
                 foreach (string filePath in diskPaths.GetPreferredPaths(diskFiles))
                 {
                     diskPaths.TryGetExact(filePath, out string? canonicalPath);
-                    if (loadedPaths.ContainsKnown(filePath, canonicalPath)) continue;
+                    if (loadedPaths.ContainsKnown(filePath, canonicalPath))
+                        continue;
 
                     var item = LoadFromFile(filePath);
                     if (item != null)
@@ -371,8 +374,11 @@ public sealed partial class ObjectTemplateService : IDisposable
                     }
                 }
 
-                _logger.LogInformation("Restored {Count} ObjectTemplateItem from directory: {DirectoryPath}",
-                    _items.Count, _directoryPath);
+                _logger.LogInformation(
+                    "Restored {Count} ObjectTemplateItem from directory: {DirectoryPath}",
+                    _items.Count,
+                    _directoryPath
+                );
             }
         }
         catch (Exception ex)
@@ -390,7 +396,7 @@ public sealed partial class ObjectTemplateService : IDisposable
             {
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite,
                 Filter = "*",
-                IncludeSubdirectories = true
+                IncludeSubdirectories = true,
             };
 
             _watcher.Created += OnFileSystemEvent;
@@ -427,12 +433,11 @@ public sealed partial class ObjectTemplateService : IDisposable
                 continue;
             }
 
-            if (string.Equals(Path.GetFullPath(itemFilePath), fullPath, StringComparison.Ordinal)
+            if (
+                string.Equals(Path.GetFullPath(itemFilePath), fullPath, StringComparison.Ordinal)
                 || canonicalPath is not null
-                && string.Equals(
-                    item.CanonicalFilePath,
-                    canonicalPath,
-                    StringComparison.Ordinal))
+                    && string.Equals(item.CanonicalFilePath, canonicalPath, StringComparison.Ordinal)
+            )
             {
                 return item;
             }
@@ -455,33 +460,34 @@ public sealed partial class ObjectTemplateService : IDisposable
 
     // The path APIs report malformed, inaccessible or unsupported paths through these
     // exception types; any other exception is a real fault and must keep propagating.
-    private static bool IsPathResolutionFailure(Exception ex)
-        => ex is IOException
-            or UnauthorizedAccessException
-            or ArgumentException
-            or NotSupportedException;
+    private static bool IsPathResolutionFailure(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
 
     private void OnFileSystemEvent(object sender, FileSystemEventArgs e)
     {
         lock (_lock)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
 
             _debounceCts?.Cancel();
             _debounceCts?.Dispose();
             _debounceCts = new CancellationTokenSource();
             CancellationToken token = _debounceCts.Token;
 
-            Task.Delay(s_debounceInterval, token).ContinueWith(_ =>
-                {
-                    if (!token.IsCancellationRequested)
+            Task.Delay(s_debounceInterval, token)
+                .ContinueWith(
+                    _ =>
                     {
-                        RefreshFromFileSystem();
-                    }
-                },
-                token,
-                TaskContinuationOptions.OnlyOnRanToCompletion,
-                TaskScheduler.Default);
+                        if (!token.IsCancellationRequested)
+                        {
+                            RefreshFromFileSystem();
+                        }
+                    },
+                    token,
+                    TaskContinuationOptions.OnlyOnRanToCompletion,
+                    TaskScheduler.Default
+                );
         }
     }
 
@@ -489,7 +495,8 @@ public sealed partial class ObjectTemplateService : IDisposable
     {
         try
         {
-            if (!Directory.Exists(_directoryPath)) return;
+            if (!Directory.Exists(_directoryPath))
+                return;
 
             lock (_lock)
             {
@@ -512,8 +519,7 @@ public sealed partial class ObjectTemplateService : IDisposable
         for (int i = _items.Count - 1; i >= 0; i--)
         {
             ObjectTemplateItem item = _items[i];
-            if (item.FilePath == null
-                || !diskPaths.TryMatch(item.FilePath, out _))
+            if (item.FilePath == null || !diskPaths.TryMatch(item.FilePath, out _))
             {
                 _items.RemoveAt(i);
                 _logger.LogInformation("Removed template (file gone): {FilePath}", item.FilePath);
@@ -528,18 +534,16 @@ public sealed partial class ObjectTemplateService : IDisposable
         for (int i = 0; i < _items.Count; i++)
         {
             ObjectTemplateItem item = _items[i];
-            if (item.FilePath is not { } filePath) continue;
+            if (item.FilePath is not { } filePath)
+                continue;
 
             diskPaths.TryMatch(filePath, out string? currentCanonicalPath);
-            if (currentCanonicalPath is not null
-                && diskPaths.TryGetPreferredPath(
-                    currentCanonicalPath,
-                    out string? preferredPath)
+            if (
+                currentCanonicalPath is not null
+                && diskPaths.TryGetPreferredPath(currentCanonicalPath, out string? preferredPath)
                 && preferredPath is not null
-                && !string.Equals(
-                    filePath,
-                    preferredPath,
-                    StringComparison.Ordinal))
+                && !string.Equals(filePath, preferredPath, StringComparison.Ordinal)
+            )
             {
                 ObjectTemplateItem? preferred = LoadFromFile(preferredPath);
                 if (preferred is not null)
@@ -547,30 +551,22 @@ public sealed partial class ObjectTemplateService : IDisposable
                     _items[i] = item = preferred;
                     filePath = preferredPath;
                     currentCanonicalPath = preferred.CanonicalFilePath;
-                    _logger.LogInformation(
-                        "Reloaded template from preferred path: {FilePath}",
-                        preferredPath);
+                    _logger.LogInformation("Reloaded template from preferred path: {FilePath}", preferredPath);
                 }
             }
 
             if (loadedPaths.ContainsKnown(filePath, currentCanonicalPath))
             {
                 _items.RemoveAt(i--);
-                _logger.LogInformation(
-                    "Removed duplicate template identity: {FilePath}",
-                    filePath);
+                _logger.LogInformation("Removed duplicate template identity: {FilePath}", filePath);
                 continue;
             }
 
             loadedPaths.AddKnown(filePath, currentCanonicalPath);
 
             DateTime diskTime = GetLastWriteTimeOrDefault(filePath);
-            bool targetChanged = !string.Equals(
-                currentCanonicalPath,
-                item.CanonicalFilePath,
-                StringComparison.Ordinal);
-            if (!targetChanged
-                && (diskTime == default || diskTime <= item.LastWriteTimeUtc))
+            bool targetChanged = !string.Equals(currentCanonicalPath, item.CanonicalFilePath, StringComparison.Ordinal);
+            if (!targetChanged && (diskTime == default || diskTime <= item.LastWriteTimeUtc))
                 continue;
 
             ObjectTemplateItem? reloaded = LoadFromFile(filePath);
@@ -585,12 +581,16 @@ public sealed partial class ObjectTemplateService : IDisposable
     }
 
     private void AddNewFilesLocked(
-        IEnumerable<string> preferredDiskFiles, CanonicalPathSet diskPaths, CanonicalPathSet loadedPaths)
+        IEnumerable<string> preferredDiskFiles,
+        CanonicalPathSet diskPaths,
+        CanonicalPathSet loadedPaths
+    )
     {
         foreach (string filePath in preferredDiskFiles)
         {
             diskPaths.TryGetExact(filePath, out string? canonicalPath);
-            if (loadedPaths.ContainsKnown(filePath, canonicalPath)) continue;
+            if (loadedPaths.ContainsKnown(filePath, canonicalPath))
+                continue;
 
             ObjectTemplateItem? newItem = LoadFromFile(filePath);
             if (newItem != null)

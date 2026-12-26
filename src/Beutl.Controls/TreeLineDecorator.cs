@@ -31,9 +31,7 @@ public partial class TreeLineDecorator : Decorator
 
         double height = Bounds.Height;
         double scale = LayoutHelper.GetLayoutScale(this);
-        double thickness = UseLayoutRounding
-            ? LayoutHelper.RoundLayoutValueUp(LineThickness, scale)
-            : LineThickness;
+        double thickness = UseLayoutRounding ? LayoutHelper.RoundLayoutValueUp(LineThickness, scale) : LineThickness;
 
         for (int i = 0; i < IndentLevel; i++)
         {
@@ -51,18 +49,19 @@ public partial class TreeLineDecorator : Decorator
     {
         double leftMargin = IndentLevel * IndentWidth;
 
-        if (Child == null) return new Size(leftMargin, 0);
+        if (Child == null)
+            return new Size(leftMargin, 0);
 
         Child.Measure(new Size(Math.Max(0, availableSize.Width - leftMargin), availableSize.Height));
         return new Size(Child.DesiredSize.Width + leftMargin, Child.DesiredSize.Height);
-
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         double leftMargin = IndentLevel * IndentWidth;
 
-        if (Child == null) return finalSize;
+        if (Child == null)
+            return finalSize;
 
         var childRect = new Rect(leftMargin, 0, Math.Max(0, finalSize.Width - leftMargin), finalSize.Height);
         Child.Arrange(childRect);

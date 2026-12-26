@@ -40,7 +40,8 @@ internal sealed class SettingsSyncRowViewModel
 
     // How the row shows while another environment is chosen (#5192): as it is, with its value as text in place of its
     // editor, or not at all. A row without a synced setting has this too.
-    public ReactivePropertySlim<SettingsSyncRowPresentation> Presentation { get; } = new(SettingsSyncRowPresentation.Editable);
+    public ReactivePropertySlim<SettingsSyncRowPresentation> Presentation { get; } =
+        new(SettingsSyncRowPresentation.Editable);
 
     // A row follows the syncs only while it is attached, so that the pages not shown cost nothing.
     public void Attach() => _owner.Attach(this);
@@ -53,8 +54,8 @@ internal sealed class SettingsSyncRowViewModel
 
     public Task UseDefaultAsync(SettingsSyncValueSection section) => _owner.UseDefaultAsync(section.Key);
 
-    public Task SetEveryEnvironmentAsync(SettingsSyncValueGroup group)
-        => _owner.SetEveryEnvironmentAsync(group.Key, group.Value);
+    public Task SetEveryEnvironmentAsync(SettingsSyncValueGroup group) =>
+        _owner.SetEveryEnvironmentAsync(group.Key, group.Value);
 
     internal void Clear() => Show(false, false, []);
 
@@ -63,13 +64,16 @@ internal sealed class SettingsSyncRowViewModel
     internal void Update(
         IReadOnlyList<SettingsSyncEnvironmentInfo> environments,
         IReadOnlyDictionary<string, SettingsSyncKeyValues> values,
-        SettingsSyncEnvironmentInfo? edited = null)
+        SettingsSyncEnvironmentInfo? edited = null
+    )
     {
         var sections = new List<SettingsSyncValueSection>();
         foreach (string key in Keys)
         {
-            if (values.TryGetValue(key, out SettingsSyncKeyValues? keyValues)
-                && BuildSection(keyValues, environments, Keys.Count > 1, edited) is { } section)
+            if (
+                values.TryGetValue(key, out SettingsSyncKeyValues? keyValues)
+                && BuildSection(keyValues, environments, Keys.Count > 1, edited) is { } section
+            )
             {
                 sections.Add(section);
             }
@@ -92,8 +96,11 @@ internal sealed class SettingsSyncRowViewModel
     // The groups of a setting, or null while fewer than two environments have a value or all of them use the same one.
     // "Use the default" is offered for the environment the dialog shows: edited, or else this one.
     internal static SettingsSyncValueSection? BuildSection(
-        SettingsSyncKeyValues values, IReadOnlyList<SettingsSyncEnvironmentInfo> environments, bool withTitle,
-        SettingsSyncEnvironmentInfo? edited = null)
+        SettingsSyncKeyValues values,
+        IReadOnlyList<SettingsSyncEnvironmentInfo> environments,
+        bool withTitle,
+        SettingsSyncEnvironmentInfo? edited = null
+    )
     {
         // An environment without a value, such as one that has not uploaded a per-environment setting yet, is left out.
         var users = new List<(SettingsSyncEnvironmentInfo Environment, JsonNode? Value, bool IsOwn)>();
@@ -112,7 +119,9 @@ internal sealed class SettingsSyncRowViewModel
         var groups = new List<(JsonNode? Value, bool IsDefault, List<SettingsSyncEnvironmentInfo> Environments)>();
         foreach ((SettingsSyncEnvironmentInfo environment, JsonNode? value, bool isOwn) in users)
         {
-            int index = groups.FindIndex(group => group.IsDefault == !isOwn && SettingsSyncJson.DeepEquals(group.Value, value));
+            int index = groups.FindIndex(group =>
+                group.IsDefault == !isOwn && SettingsSyncJson.DeepEquals(group.Value, value)
+            );
             if (index < 0)
             {
                 groups.Add((value, !isOwn, []));
@@ -138,11 +147,16 @@ internal sealed class SettingsSyncRowViewModel
                     item.Group.IsDefault,
                     isShared,
                     [
-                        .. item.Group.Environments
-                            .OrderBy(environment => environment.IsThisEnvironment ? 0 : 1)
+                        .. item
+                            .Group.Environments.OrderBy(environment => environment.IsThisEnvironment ? 0 : 1)
                             .Select(environment => new SettingsSyncGroupEnvironment(
-                                environment.Id, environment.Name, environment.Os, environment.IsThisEnvironment))
-                    ])),
+                                environment.Id,
+                                environment.Name,
+                                environment.Os,
+                                environment.IsThisEnvironment
+                            )),
+                    ]
+                )),
         ];
 
         return new SettingsSyncValueSection(
@@ -152,7 +166,8 @@ internal sealed class SettingsSyncRowViewModel
             isShared && (edited is null ? values.HasOwnValue : values.EnvironmentValues.ContainsKey(edited.Id)),
             edited is null
                 ? SettingsStrings.SettingsScope_UseDefault
-                : string.Format(SettingsStrings.SettingsScope_UseDefaultOn, edited.Name));
+                : string.Format(SettingsStrings.SettingsScope_UseDefaultOn, edited.Name)
+        );
     }
 }
 
@@ -160,7 +175,12 @@ internal sealed class SettingsSyncRowViewModel
 // environment the dialog shows has its own value of a Shared setting, which it can give up for the default;
 // UseDefaultText names that environment.
 internal sealed record SettingsSyncValueSection(
-    string Key, string? Title, IReadOnlyList<SettingsSyncValueGroup> Groups, bool CanUseDefault, string UseDefaultText)
+    string Key,
+    string? Title,
+    IReadOnlyList<SettingsSyncValueGroup> Groups,
+    bool CanUseDefault,
+    string UseDefaultText
+)
 {
     public bool HasTitle => Title is not null;
 }
@@ -176,7 +196,11 @@ internal enum SettingsSyncRowMode
     Hidden,
 }
 
-internal sealed record SettingsSyncRowPresentation(SettingsSyncRowMode Mode, string? ValueText = null, string? ToolTip = null)
+internal sealed record SettingsSyncRowPresentation(
+    SettingsSyncRowMode Mode,
+    string? ValueText = null,
+    string? ToolTip = null
+)
 {
     public static SettingsSyncRowPresentation Editable { get; } = new(SettingsSyncRowMode.Editable);
 
@@ -191,23 +215,26 @@ internal sealed record SettingsSyncValueGroup(
     string ValueText,
     bool IsDefault,
     bool CanSetEveryEnvironment,
-    IReadOnlyList<SettingsSyncGroupEnvironment> Environments)
+    IReadOnlyList<SettingsSyncGroupEnvironment> Environments
+)
 {
-    public string KindText => IsDefault ? SettingsStrings.SettingsScope_Default : SettingsStrings.SettingsScope_Environment;
+    public string KindText =>
+        IsDefault ? SettingsStrings.SettingsScope_Default : SettingsStrings.SettingsScope_Environment;
 }
 
 internal sealed record SettingsSyncGroupEnvironment(string Id, string Name, string Os, bool IsThisEnvironment)
 {
-    public string DisplayName
-        => IsThisEnvironment ? string.Format(SettingsStrings.SettingsScope_ThisEnvironmentMark, Name) : Name;
+    public string DisplayName =>
+        IsThisEnvironment ? string.Format(SettingsStrings.SettingsScope_ThisEnvironmentMark, Name) : Name;
 
     // The OS as the environments document spells it, which is how the keymap spells platforms.
-    public Icon Icon => Os.ToUpperInvariant() switch
-    {
-        "OSX" => Icon.DesktopMac,
-        "LINUX" => Icon.DesktopTower,
-        _ => Icon.Desktop,
-    };
+    public Icon Icon =>
+        Os.ToUpperInvariant() switch
+        {
+            "OSX" => Icon.DesktopMac,
+            "LINUX" => Icon.DesktopTower,
+            _ => Icon.Desktop,
+        };
 
     public string OsName => SettingsSyncEnvironmentIdentity.OsDisplayName(Os);
 }

@@ -11,8 +11,14 @@ namespace Beutl.UnitTests.Engine.Graphics.Backend;
 [TestFixture]
 public class VulkanSwapchainRendererQueueTests
 {
-    private static readonly RenderParams s_params =
-        new(16, 9, Stretch.Uniform, UIToneMappingOperator.None, 0f, IsSourceLinear: true);
+    private static readonly RenderParams s_params = new(
+        16,
+        9,
+        Stretch.Uniform,
+        UIToneMappingOperator.None,
+        0f,
+        IsSourceLinear: true
+    );
 
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 
@@ -31,7 +37,8 @@ public class VulkanSwapchainRendererQueueTests
         IntPtr view = objc_msgSend_NSRect(
             objc_msgSend(objc_getClass("NSView"), sel_getUid("alloc")),
             sel_getUid("initWithFrame:"),
-            new NSRect(0, 0, 64, 36));
+            new NSRect(0, 0, 64, 36)
+        );
         using var holding = new ManualResetEventSlim();
         using var hold = new ManualResetEventSlim();
         using var presented = new ManualResetEventSlim();
@@ -44,11 +51,14 @@ public class VulkanSwapchainRendererQueueTests
 
                 // A frame is released on the presentation thread, so this holds the thread until both commands below
                 // are in the queue, whatever the timing.
-                renderer.RequestRender(NewFrame(() =>
-                {
-                    holding.Set();
-                    hold.Wait(s_timeout);
-                }), s_params);
+                renderer.RequestRender(
+                    NewFrame(() =>
+                    {
+                        holding.Set();
+                        hold.Wait(s_timeout);
+                    }),
+                    s_params
+                );
                 Assert.That(holding.Wait(s_timeout), Is.True, "The first frame was not presented.");
 
                 objc_msgSend_double(objc_msgSend(view, sel_getUid("layer")), sel_getUid("setContentsScale:"), 2.0);
@@ -57,9 +67,10 @@ public class VulkanSwapchainRendererQueueTests
                 hold.Set();
 
                 Assert.That(presented.Wait(s_timeout), Is.True, "The second frame was not presented.");
-                var extent = (Extent2D)typeof(VulkanSwapchainRenderer)
-                    .GetField("_presentedExtent", BindingFlags.NonPublic | BindingFlags.Instance)!
-                    .GetValue(renderer)!;
+                var extent = (Extent2D)
+                    typeof(VulkanSwapchainRenderer)
+                        .GetField("_presentedExtent", BindingFlags.NonPublic | BindingFlags.Instance)!
+                        .GetValue(renderer)!;
                 Assert.That((extent.Width, extent.Height), Is.EqualTo((128u, 72u)));
             }
             finally
@@ -78,7 +89,8 @@ public class VulkanSwapchainRendererQueueTests
     {
         return Ref<Bitmap>.Create(
             new Bitmap(16, 9, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb),
-            onRelease);
+            onRelease
+        );
     }
 
     [StructLayout(LayoutKind.Sequential)]

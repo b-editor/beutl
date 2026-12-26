@@ -28,11 +28,18 @@ public readonly record struct AudioChannelLayout
 
     public static AudioChannelLayout Stereo { get; } = new(2, AudioSpeakers.FrontLeft | AudioSpeakers.FrontRight);
 
-    public static AudioChannelLayout Surround51 { get; } = new(6,
-        Stereo.Speakers | AudioSpeakers.FrontCenter | AudioSpeakers.LowFrequency | AudioSpeakers.BackLeft | AudioSpeakers.BackRight);
+    public static AudioChannelLayout Surround51 { get; } =
+        new(
+            6,
+            Stereo.Speakers
+                | AudioSpeakers.FrontCenter
+                | AudioSpeakers.LowFrequency
+                | AudioSpeakers.BackLeft
+                | AudioSpeakers.BackRight
+        );
 
-    public static AudioChannelLayout Surround71 { get; } = new(8,
-        Surround51.Speakers | AudioSpeakers.SideLeft | AudioSpeakers.SideRight);
+    public static AudioChannelLayout Surround71 { get; } =
+        new(8, Surround51.Speakers | AudioSpeakers.SideLeft | AudioSpeakers.SideRight);
 
     public AudioSpeakers GetSpeaker(int channel)
     {
@@ -81,17 +88,25 @@ public readonly record struct AudioChannelLayout
     }
 
     /// <summary>Beutl's assumed speaker order when a source does not declare positions.</summary>
-    public static AudioChannelLayout GetDefault(int count) => count switch
-    {
-        1 => Mono,
-        2 => Stereo,
-        3 => new(3, Stereo.Speakers | AudioSpeakers.FrontCenter),
-        4 => new(4, Stereo.Speakers | AudioSpeakers.BackLeft | AudioSpeakers.BackRight),
-        5 => new(5, Stereo.Speakers | AudioSpeakers.FrontCenter | AudioSpeakers.BackLeft | AudioSpeakers.BackRight),
-        6 => Surround51,
-        7 => new(7, Stereo.Speakers | AudioSpeakers.FrontCenter | AudioSpeakers.LowFrequency
-            | AudioSpeakers.BackCenter | AudioSpeakers.SideLeft | AudioSpeakers.SideRight),
-        8 => Surround71,
-        _ => Discrete(count)
-    };
+    public static AudioChannelLayout GetDefault(int count) =>
+        count switch
+        {
+            1 => Mono,
+            2 => Stereo,
+            3 => new(3, Stereo.Speakers | AudioSpeakers.FrontCenter),
+            4 => new(4, Stereo.Speakers | AudioSpeakers.BackLeft | AudioSpeakers.BackRight),
+            5 => new(5, Stereo.Speakers | AudioSpeakers.FrontCenter | AudioSpeakers.BackLeft | AudioSpeakers.BackRight),
+            6 => Surround51,
+            7 => new(
+                7,
+                Stereo.Speakers
+                    | AudioSpeakers.FrontCenter
+                    | AudioSpeakers.LowFrequency
+                    | AudioSpeakers.BackCenter
+                    | AudioSpeakers.SideLeft
+                    | AudioSpeakers.SideRight
+            ),
+            8 => Surround71,
+            _ => Discrete(count),
+        };
 }

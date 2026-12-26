@@ -24,6 +24,7 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
     private static readonly ILogger s_logger = Log.CreateLogger<SoundPannerViewModel>();
     private readonly IReadOnlyList<IPropertyAdapter> _properties;
     private readonly CompositeDisposable _subscriptions = [];
+
     // The keyframes the drag has added.
     private readonly AddedKeyFrames _addedKeyFrames = new();
     private IServiceProvider? _services;
@@ -40,28 +41,39 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
         Sound = (Sound)properties[0].GetEngineProperty()!.GetOwnerObject()!;
         foreach (var property in Sound.Properties)
         {
-            bool isPosition = properties.Any(p => ReferenceEquals(p.GetEngineProperty(), property))
+            bool isPosition =
+                properties.Any(p => ReferenceEquals(p.GetEngineProperty(), property))
                 || ReferenceEquals(property, Sound.TimeRange);
-            if (!isPosition && typeof(Sound).GetProperty(property.Name) != null) continue;
-            Observable.FromEventPattern(h => property.Edited += h, h => property.Edited -= h)
+            if (!isPosition && typeof(Sound).GetProperty(property.Name) != null)
+                continue;
+            Observable
+                .FromEventPattern(h => property.Edited += h, h => property.Edited -= h)
                 .Subscribe(_ =>
                 {
-                    if (isPosition) RefreshValues();
-                    else RefreshLayout();
-                }).AddTo(_subscriptions);
+                    if (isPosition)
+                        RefreshValues();
+                    else
+                        RefreshLayout();
+                })
+                .AddTo(_subscriptions);
         }
-        AnimationOperations.ObserveChanges(Sound.Pan)
+        AnimationOperations
+            .ObserveChanges(Sound.Pan)
             .Merge(AnimationOperations.ObserveChanges(Sound.SurroundPan))
             .Subscribe(_ => RefreshValues())
             .AddTo(_subscriptions);
         Sound.AttachedToHierarchy += OnHierarchyChanged;
         Sound.DetachedFromHierarchy += OnHierarchyChanged;
         // Reading the clip layout can open the media file, so a seek does it only when time can change the layout.
-        CurrentTime.Subscribe(_ =>
-        {
-            if (Sound.HasTimeDependentClipLayout) RefreshLayout();
-            else RefreshValues();
-        }).AddTo(_subscriptions);
+        CurrentTime
+            .Subscribe(_ =>
+            {
+                if (Sound.HasTimeDependentClipLayout)
+                    RefreshLayout();
+                else
+                    RefreshValues();
+            })
+            .AddTo(_subscriptions);
         AttachProject();
     }
 
@@ -98,7 +110,8 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
     public void Accept(IPropertyEditorContextVisitor visitor)
     {
         visitor.Visit(this);
-        if (visitor is not IServiceProvider services) return;
+        if (visitor is not IServiceProvider services)
+            return;
         _services = services;
         if (!_editorsCreated && services.GetService<IPropertyEditorFactory>() is { } factory)
         {
@@ -108,8 +121,8 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
             LfeLevelEditor.Value = Create(nameof(Sound.LfeLevel));
             _editorsCreated = true;
 
-            IPropertyEditorContext? Create(string name)
-                => factory.CreateEditor(_properties.Single(p => p.GetEngineProperty()!.Name == name));
+            IPropertyEditorContext? Create(string name) =>
+                factory.CreateEditor(_properties.Single(p => p.GetEngineProperty()!.Name == name));
         }
         var childVisitor = new ChildVisitor(this);
         PanEditor.Value?.Accept(childVisitor);
@@ -133,7 +146,8 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
         var scene = Sound.FindHierarchicalParent<Scene>() ?? _scene;
         _layoutSubscription = scene?.ChannelLayout.GetObservable().Subscribe(_ => RefreshLayout());
         // Subscribing replays the current layout, and each refresh can open the media file.
-        if (scene == null) RefreshLayout();
+        if (scene == null)
+            RefreshLayout();
     }
 
     private void RefreshLayout()
@@ -143,9 +157,15 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
         var decoders = ExtensionGuard.FindService<DecoderRegistry>(_services);
         AudioChannelLayout output = scene.GetChannelLayout();
         // The short-circuit keeps mono and stereo scenes from reading the clip layout.
-        IsHorizontalOnly.Value = !PannerNode.PositionsOnto(output)
-            || !PannerNode.IsPositionedClip((Sound is SourceSound && decoders == null
-                ? output : Sound.GetClipLayout(output, CurrentTime.Value, decoders!)).ChannelCount);
+        IsHorizontalOnly.Value =
+            !PannerNode.PositionsOnto(output)
+            || !PannerNode.IsPositionedClip(
+                (
+                    Sound is SourceSound && decoders == null
+                        ? output
+                        : Sound.GetClipLayout(output, CurrentTime.Value, decoders!)
+                ).ChannelCount
+            );
         RefreshValues();
     }
 
@@ -154,26 +174,29 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
         Pan.Value = GetEffectiveValue(Sound.Pan);
         SurroundPan.Value = GetEffectiveValue(Sound.SurroundPan);
         CanPan.Value = Layout.Value != SpeakerLayout.Mono && ElementEditability.IsEditable(_element, _scene);
-        CanDrag.Value = CanPan.Value && CanEditProperty(Sound.Pan)
+        CanDrag.Value =
+            CanPan.Value
+            && CanEditProperty(Sound.Pan)
             && (IsHorizontalOnly.Value || CanEditProperty(Sound.SurroundPan));
     }
 
-    private float GetEffectiveValue(IExpressionProperty<float> property)
-        => FindKeyFrames(property) is { } animation
+    private float GetEffectiveValue(IExpressionProperty<float> property) =>
+        FindKeyFrames(property) is { } animation
             ? AnimationOperations.GetEditingValue<float>(animation, CurrentTime.Value, _scene)
             : property.Evaluate(new CompositionContext(CurrentTime.Value));
 
     private static bool CanEditProperty(IExpressionProperty<float> property) => !property.HasExpression;
 
     // The keyframes of property, or null while it has none or an expression covers them.
-    private static KeyFrameAnimation<float>? FindKeyFrames(IExpressionProperty<float> property)
-        => !property.HasExpression && property.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation
+    private static KeyFrameAnimation<float>? FindKeyFrames(IExpressionProperty<float> property) =>
+        !property.HasExpression && property.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation
             ? animation
             : null;
 
     private bool SetPropertyValue(IExpressionProperty<float> property, float value)
     {
-        if (!CanEditProperty(property) || GetEffectiveValue(property) == value) return false;
+        if (!CanEditProperty(property) || GetEffectiveValue(property) == value)
+            return false;
         if (FindKeyFrames(property) is { } animation)
             AnimationOperations.SetEditingValue(animation, value, CurrentTime.Value, _addedKeyFrames, s_logger, _scene);
         else
@@ -183,7 +206,8 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
 
     public bool SetPosition(float pan, float surroundPan)
     {
-        if (!CanDrag.Value || !ElementEditability.IsEditable(_element, _scene)) return false;
+        if (!CanDrag.Value || !ElementEditability.IsEditable(_element, _scene))
+            return false;
         bool changed = SetPropertyValue(Sound.Pan, Math.Clamp(pan, -100, 100));
         if (!IsHorizontalOnly.Value)
             changed |= SetPropertyValue(Sound.SurroundPan, Math.Clamp(surroundPan, 0, 100));
@@ -192,11 +216,17 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
 
     public void ResetPosition()
     {
-        if (!CanPan.Value || !ElementEditability.IsEditable(_element, _scene)
-            || !CanEditProperty(Sound.Pan) || !CanEditProperty(Sound.SurroundPan)) return;
+        if (
+            !CanPan.Value
+            || !ElementEditability.IsEditable(_element, _scene)
+            || !CanEditProperty(Sound.Pan)
+            || !CanEditProperty(Sound.SurroundPan)
+        )
+            return;
         bool changed = SetPropertyValue(Sound.Pan, 0);
         changed |= SetPropertyValue(Sound.SurroundPan, 0);
-        if (changed) Commit();
+        if (changed)
+            Commit();
     }
 
     public void Commit()

@@ -39,7 +39,11 @@ public sealed class OpacityEffectTests
     public void HalfOpacityHalvesEachPremultipliedChannel()
     {
         var effect = new OpacityEffect { Opacity = { Value = 50 } };
-        (float[] before, float[] after) = FilterEffectTestHarness.RunOnSolidTarget(effect, s_color, new PixelSize(1, 1));
+        (float[] before, float[] after) = FilterEffectTestHarness.RunOnSolidTarget(
+            effect,
+            s_color,
+            new PixelSize(1, 1)
+        );
 
         Assert.That(after, Is.EqualTo(before.Select(channel => channel * 0.5f)).Within(0.001f));
     }
@@ -50,7 +54,10 @@ public sealed class OpacityEffectTests
     {
         var effect = new OpacityEffect { Opacity = { Value = 50 } };
         (float[] before, float[] after) = FilterEffectTestHarness.RunOnSolidTarget(
-            effect, new SKColorF(2f, 1f, 0f, 1f), new PixelSize(1, 1));
+            effect,
+            new SKColorF(2f, 1f, 0f, 1f),
+            new PixelSize(1, 1)
+        );
 
         Assert.Multiple(() =>
         {

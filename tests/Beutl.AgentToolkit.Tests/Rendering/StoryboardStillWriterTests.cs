@@ -38,7 +38,10 @@ public sealed class StoryboardStillWriterTests
         using SKBitmap actual = SKBitmap.Decode(actualPath);
         Assert.Multiple(() =>
         {
-            Assert.That(file.AsSpan(0, 8).ToArray(), Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }));
+            Assert.That(
+                file.AsSpan(0, 8).ToArray(),
+                Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })
+            );
             Assert.That(actual, Is.Not.Null);
             Assert.That(actual.Width, Is.EqualTo(200));
             Assert.That(actual.Height, Is.EqualTo(120));
@@ -109,11 +112,18 @@ public sealed class StoryboardStillWriterTests
 
         IReadOnlyList<ContactSheetCell> cells = await writer.CompleteAsync();
 
-        Assert.That(cells.Select(cell => cell.Label), Is.EqualTo(Enumerable.Range(0, s_palette.Length).Select(i => $"label {i}")));
+        Assert.That(
+            cells.Select(cell => cell.Label),
+            Is.EqualTo(Enumerable.Range(0, s_palette.Length).Select(i => $"label {i}"))
+        );
         for (int i = 0; i < cells.Count; i++)
         {
             SKBitmap bitmap = cells[i].Open();
-            Assert.That(bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2), Is.EqualTo(s_palette[i].Color), $"cell {i}");
+            Assert.That(
+                bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2),
+                Is.EqualTo(s_palette[i].Color),
+                $"cell {i}"
+            );
         }
     }
 
@@ -123,7 +133,10 @@ public sealed class StoryboardStillWriterTests
         const int frameCount = 20;
         string directory = TestWorkspace.CreateDirectory();
         string sheetPath = Path.Combine(directory, "sheet.png");
-        string[] stillPaths = [.. Enumerable.Range(0, frameCount).Select(i => Path.Combine(directory, $"still-{i:D2}.png"))];
+        string[] stillPaths =
+        [
+            .. Enumerable.Range(0, frameCount).Select(i => Path.Combine(directory, $"still-{i:D2}.png")),
+        ];
         Half[] template = CreateTemplatePixels(1920, 1080);
 
         await using var writer = new StoryboardStillWriter(frameCount, CancellationToken.None);
@@ -132,7 +145,8 @@ public sealed class StoryboardStillWriterTests
             await writer.AddAsync(
                 new RenderedFrameAnalysis(MediaTime.Zero, CreateFrame(1920, 1080, template), []),
                 stillPaths[i],
-                $"00:00:{i:D2}.000  shot-{i}");
+                $"00:00:{i:D2}.000  shot-{i}"
+            );
         }
 
         IReadOnlyList<ContactSheetCell> cells = await writer.CompleteAsync();
@@ -162,7 +176,10 @@ public sealed class StoryboardStillWriterTests
             // 3 columns of 960 and 7 rows of 540 plus a 32 px caption, with 16 px of padding and gaps: near 3000 x 4100.
             Assert.That(sheet.Width, Is.EqualTo(2944));
             Assert.That(sheet.Height, Is.EqualTo(4132));
-            Assert.That(ContainsDarkPixel(sheet, firstCaptionTop, firstCaptionTop + StoryboardRenderer.LabelHeight), Is.True);
+            Assert.That(
+                ContainsDarkPixel(sheet, firstCaptionTop, firstCaptionTop + StoryboardRenderer.LabelHeight),
+                Is.True
+            );
         });
     }
 
@@ -179,8 +196,9 @@ public sealed class StoryboardStillWriterTests
 
         // Held cells draw with the file gone; the control is the file-based sheet, which cannot.
         Assert.That(renderer.RenderContactSheetPng(cells, StoryboardRenderer.MaxColumns), Is.Not.Empty);
-        Assert.Throws<IOException>(() => renderer.RenderContactSheetPng(
-            [new RenderStoryboardShot("only", 0, stillPath, VisibilityAnalysis: null)]));
+        Assert.Throws<IOException>(() =>
+            renderer.RenderContactSheetPng([new RenderStoryboardShot("only", 0, stillPath, VisibilityAnalysis: null)])
+        );
     }
 
     [Test]
@@ -193,9 +211,21 @@ public sealed class StoryboardStillWriterTests
         IReadOnlyList<ContactSheetCell> cells = await writer.CompleteAsync();
         var renderer = new StoryboardRenderer();
 
-        byte[] fileSheet = renderer.RenderContactSheetPng(cells, StoryboardRenderer.MaxColumns, pngOptions: ImagePreviewEncoder.FastPngOptions);
-        byte[] preview = renderer.RenderContactSheetPng(cells, StoryboardRenderer.MaxColumns, ImagePreviewEncoder.DefaultMaxLongEdge);
-        byte[] again = renderer.RenderContactSheetPng(cells, StoryboardRenderer.MaxColumns, pngOptions: ImagePreviewEncoder.FastPngOptions);
+        byte[] fileSheet = renderer.RenderContactSheetPng(
+            cells,
+            StoryboardRenderer.MaxColumns,
+            pngOptions: ImagePreviewEncoder.FastPngOptions
+        );
+        byte[] preview = renderer.RenderContactSheetPng(
+            cells,
+            StoryboardRenderer.MaxColumns,
+            ImagePreviewEncoder.DefaultMaxLongEdge
+        );
+        byte[] again = renderer.RenderContactSheetPng(
+            cells,
+            StoryboardRenderer.MaxColumns,
+            pngOptions: ImagePreviewEncoder.FastPngOptions
+        );
 
         Assert.Multiple(() =>
         {
@@ -248,8 +278,9 @@ public sealed class StoryboardStillWriterTests
         var frame = new RenderedFrameAnalysis(MediaTime.Zero, bitmap, []);
         await using var writer = new StoryboardStillWriter(1, cancellation.Token);
 
-        await Assert.CatchAsync<OperationCanceledException>(
-            async () => await writer.AddAsync(frame, Path.Combine(TestWorkspace.CreateDirectory(), "still.png"), "cancelled"));
+        await Assert.CatchAsync<OperationCanceledException>(async () =>
+            await writer.AddAsync(frame, Path.Combine(TestWorkspace.CreateDirectory(), "still.png"), "cancelled")
+        );
 
         Assert.That(bitmap.IsDisposed, Is.False);
         frame.Dispose();
@@ -262,7 +293,11 @@ public sealed class StoryboardStillWriterTests
         string directory = TestWorkspace.CreateDirectory();
         Bitmap bitmap = CreateLinearFrame(32, 32);
         await using var writer = new StoryboardStillWriter(1, cancellation.Token);
-        await writer.AddAsync(new RenderedFrameAnalysis(MediaTime.Zero, bitmap, []), Path.Combine(directory, "still.png"), "only");
+        await writer.AddAsync(
+            new RenderedFrameAnalysis(MediaTime.Zero, bitmap, []),
+            Path.Combine(directory, "still.png"),
+            "only"
+        );
 
         await cancellation.CancelAsync();
 
@@ -290,8 +325,8 @@ public sealed class StoryboardStillWriterTests
     }
 
     // As a renderer's snapshot: premultiplied RgbaF16 in linear sRGB, half of it translucent.
-    private static Bitmap CreateLinearFrame(int width, int height)
-        => CreateFrame(width, height, CreateTemplatePixels(width, height));
+    private static Bitmap CreateLinearFrame(int width, int height) =>
+        CreateFrame(width, height, CreateTemplatePixels(width, height));
 
     private static Half[] CreateTemplatePixels(int width, int height)
     {
@@ -314,14 +349,26 @@ public sealed class StoryboardStillWriterTests
 
     private static Bitmap CreateFrame(int width, int height, Half[] template)
     {
-        var bitmap = new Bitmap(width, height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        var bitmap = new Bitmap(
+            width,
+            height,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         template.CopyTo(bitmap.GetPixelSpan<Half>());
         return bitmap;
     }
 
     private static RenderedFrameAnalysis CreateSolidFrame(int width, int height, float red, float green, float blue)
     {
-        var bitmap = new Bitmap(width, height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        var bitmap = new Bitmap(
+            width,
+            height,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         Span<Half> pixels = bitmap.GetPixelSpan<Half>();
         for (int i = 0; i < pixels.Length; i += 4)
         {

@@ -32,17 +32,20 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
         _sourceHandlers = new ElementSourceHandlerRegistry(
-        [
-            new ElementSourceHandlerRegistration(new EngineObjectSourceHandler()),
-            new ElementSourceHandlerRegistration(new ElementTemplateSourceHandler()),
-            new ElementSourceHandlerRegistration(new ElementSetTemplateSourceHandler()),
-            new ElementSourceHandlerRegistration(new FileSourceHandler(this)),
-        ],
-        context.ExtensionProvider,
-        failure => _logger.LogWarning(
-            failure.Exception,
-            "Ignoring invalid element source-handler contribution from {ExtensionType}.",
-            failure.ExtensionType));
+            [
+                new ElementSourceHandlerRegistration(new EngineObjectSourceHandler()),
+                new ElementSourceHandlerRegistration(new ElementTemplateSourceHandler()),
+                new ElementSourceHandlerRegistration(new ElementSetTemplateSourceHandler()),
+                new ElementSourceHandlerRegistration(new FileSourceHandler(this)),
+            ],
+            context.ExtensionProvider,
+            failure =>
+                _logger.LogWarning(
+                    failure.Exception,
+                    "Ignoring invalid element source-handler contribution from {ExtensionType}.",
+                    failure.ExtensionType
+                )
+        );
     }
 
     internal bool HasFileSourceOverride()
@@ -64,20 +67,22 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
 
     public ValueTask<ElementAddResult> AddAsync(
         IReadOnlyList<ElementDescription> descriptions,
-        CancellationToken cancellationToken)
-        => AddAsync(descriptions, cancellationToken, runCommit: null, captureValidation: null);
+        CancellationToken cancellationToken
+    ) => AddAsync(descriptions, cancellationToken, runCommit: null, captureValidation: null);
 
     internal async ValueTask<ElementAddResult> AddAsync(
         IReadOnlyList<ElementDescription> descriptions,
         CancellationToken cancellationToken,
         Func<Func<ElementAddResult>, CancellationToken, ValueTask<ElementAddResult>>? runCommit,
-        Func<Scene, Action?>? captureValidation)
+        Func<Scene, Action?>? captureValidation
+    )
     {
         using AsyncOperationLifetime.Operation operation = _operations.TryEnter()
             ?? throw new ObjectDisposedException(nameof(ElementAdderImpl));
         using CancellationTokenSource linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
-            operation.CancellationToken);
+            operation.CancellationToken
+        );
         CancellationToken operationToken = linkedCancellation.Token;
         var handlerLeases = new List<IElementSourceHandlerLease>();
         var preflightLeases = new List<IElementSourcePreflight>();
@@ -92,7 +97,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 materializationResources,
                 runCommit,
                 captureValidation,
-                operationToken);
+                operationToken
+            );
             return result;
         }
         finally
@@ -115,7 +121,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         ICollection<ElementMaterializationResource> materializationResources,
         Func<Func<ElementAddResult>, CancellationToken, ValueTask<ElementAddResult>>? runCommit,
         Func<Scene, Action?>? captureValidation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(descriptions);
         cancellationToken.ThrowIfCancellationRequested();
@@ -127,7 +134,13 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         Guid sceneId = scene.Id.Value;
         var plans = new List<ElementCreationPlan>(descriptions.Count);
         ElementAddResult? preflightFailure = await PreflightAsync(
-            scene, descriptions, plans, handlerLeases, preflightLeases, cancellationToken);
+            scene,
+            descriptions,
+            plans,
+            handlerLeases,
+            preflightLeases,
+            cancellationToken
+        );
         if (preflightFailure is not null)
             return preflightFailure;
 
@@ -141,12 +154,13 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             groups,
             arrangements,
             materializationResources,
-            cancellationToken);
+            cancellationToken
+        );
         if (materializationFailure is not null)
             return materializationFailure;
 
-        ElementAddResult Commit() => CommitBatch(
-            scene, sceneId, plans, itemResults, groups, arrangements, captureValidation, cancellationToken);
+        ElementAddResult Commit() =>
+            CommitBatch(scene, sceneId, plans, itemResults, groups, arrangements, captureValidation, cancellationToken);
 
         if (runCommit is not null)
             return await runCommit(Commit, cancellationToken);
@@ -165,17 +179,15 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         List<ElementCreationPlan> plans,
         ICollection<IElementSourceHandlerLease> handlerLeases,
         ICollection<IElementSourcePreflight> preflightLeases,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         foreach (ElementDescription description in descriptions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!_sourceHandlers.TryAcquire(
-                    description.Source.GetType(),
-                    out IElementSourceHandlerLease? handlerLease))
+            if (!_sourceHandlers.TryAcquire(description.Source.GetType(), out IElementSourceHandlerLease? handlerLease))
             {
-                return ElementAddResult.Failed(
-                    new UnsupportedElementSourceFailure(description.Source.GetType()));
+                return ElementAddResult.Failed(new UnsupportedElementSourceFailure(description.Source.GetType()));
             }
             handlerLeases.Add(handlerLease);
             IElementSourceHandler handler = handlerLease.Handler;
@@ -185,7 +197,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             {
                 preflight = await handler.PreflightAsync(
                     new ElementSourcePreflightContext(scene, description),
-                    cancellationToken);
+                    cancellationToken
+                );
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -196,36 +209,43 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 return ElementAddResult.Failed(
                     new ElementSourcePreflightFailure(
                         $"Preflight failed for element source '{description.Source.GetType().FullName}'.",
-                        ex));
+                        ex
+                    )
+                );
             }
 
             if (preflight is null)
             {
                 return ElementAddResult.Failed(
-                    new ElementSourcePreflightFailure("The element source handler returned no preflight result."));
+                    new ElementSourcePreflightFailure("The element source handler returned no preflight result.")
+                );
             }
             if (!preflight.IsSuccess)
                 return ElementAddResult.Failed(preflight.Failure!);
             if (preflight.Preflight is null || preflight.TargetLayers.Count == 0)
             {
                 return ElementAddResult.Failed(
-                    new ElementSourcePreflightFailure("The element source handler returned an incomplete preflight result."));
+                    new ElementSourcePreflightFailure(
+                        "The element source handler returned an incomplete preflight result."
+                    )
+                );
             }
             preflightLeases.Add(preflight.Preflight);
 
             if (FindLockedTargetLayer(scene, description, preflight.TargetLayers) is { } lockedLayer)
             {
-                _logger.LogInformation(
-                    "Refusing element batch because target layer {Layer} is locked.",
-                    lockedLayer);
+                _logger.LogInformation("Refusing element batch because target layer {Layer} is locked.", lockedLayer);
                 return ElementAddResult.Failed(new LockedElementLayerFailure(lockedLayer));
             }
 
-            plans.Add(new ElementCreationPlan(
-                description,
-                handlerLease,
-                preflight.Preflight,
-                preflight.TargetLayers.ToImmutableHashSet()));
+            plans.Add(
+                new ElementCreationPlan(
+                    description,
+                    handlerLease,
+                    preflight.Preflight,
+                    preflight.TargetLayers.ToImmutableHashSet()
+                )
+            );
         }
 
         return null;
@@ -239,12 +259,11 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         List<ImmutableHashSet<Guid>> groups,
         List<bool> arrangements,
         ICollection<ElementMaterializationResource> materializationResources,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var elementReferences = new HashSet<Element>(ReferenceEqualityComparer.Instance);
-        var elementIds = _context.Scene.Children
-            .Select(element => element.Id.Value)
-            .ToHashSet();
+        var elementIds = _context.Scene.Children.Select(element => element.Id.Value).ToHashSet();
 
         foreach (ElementCreationPlan plan in plans)
         {
@@ -255,7 +274,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 result = await plan.HandlerLease.Handler.MaterializeAsync(
                     new ElementSourceMaterializationContext(scene, plan.Description),
                     plan.Preflight,
-                    cancellationToken);
+                    cancellationToken
+                );
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -266,14 +286,18 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 return ElementAddResult.Failed(
                     new ElementMaterializationFailure(
                         $"Materialization failed for element source '{plan.Description.Source.GetType().FullName}'.",
-                        ex));
+                        ex
+                    )
+                );
             }
 
             if (result is null)
             {
                 return ElementAddResult.Failed(
                     new InvalidElementMaterializationFailure(
-                        "The element source handler returned no materialization result."));
+                        "The element source handler returned no materialization result."
+                    )
+                );
             }
             if (!result.IsSuccess)
                 return ElementAddResult.Failed(result.Failure!);
@@ -281,7 +305,9 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             {
                 return ElementAddResult.Failed(
                     new InvalidElementMaterializationFailure(
-                        "The element source handler returned an incomplete materialization result."));
+                        "The element source handler returned an incomplete materialization result."
+                    )
+                );
             }
             foreach (ElementMaterializationResource resource in materialization.Resources)
             {
@@ -292,7 +318,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 materialization,
                 plan.TargetLayers,
                 elementReferences,
-                elementIds);
+                elementIds
+            );
             if (validationFailure is not null)
             {
                 return ElementAddResult.Failed(validationFailure);
@@ -306,15 +333,20 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             {
                 return ElementAddResult.Failed(
                     new InvalidElementMaterializationFailure(
-                        $"The materialized elements could not apply their request metadata: {ex.Message}"));
+                        $"The materialized elements could not apply their request metadata: {ex.Message}"
+                    )
+                );
             }
 
             groups.AddRange(materialization.Groups.Select(group => group.ToImmutableHashSet()));
             arrangements.Add(materialization.KeepsArrangement);
-            itemResults.Add(new ElementAddItemResult(
-                plan.Description,
-                materialization.PrimaryElement,
-                materialization.CompanionElements));
+            itemResults.Add(
+                new ElementAddItemResult(
+                    plan.Description,
+                    materialization.PrimaryElement,
+                    materialization.CompanionElements
+                )
+            );
         }
 
         return null;
@@ -337,7 +369,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             ? ElementFileNaming.GetUri(sceneUri, element.Id.Value)
             : RandomFileNameGenerator.GenerateUri(
                 UnsavedSceneStorage.GetElementDirectory(scene.Id.Value),
-                EditorConstants.ElementFileExtension);
+                EditorConstants.ElementFileExtension
+            );
     }
 
     private ElementAddResult CommitBatch(
@@ -348,13 +381,10 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         List<ImmutableHashSet<Guid>> groups,
         List<bool> arrangements,
         Func<Scene, Action?>? captureValidation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        CommitValidationFailure? commitValidation = RevalidateBeforeCommit(
-            scene,
-            sceneId,
-            plans,
-            itemResults);
+        CommitValidationFailure? commitValidation = RevalidateBeforeCommit(scene, sceneId, plans, itemResults);
         if (commitValidation is not null)
         {
             return ElementAddResult.Failed(commitValidation.Failure);
@@ -364,89 +394,107 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         try
         {
             BeforeHistoryTransaction?.Invoke();
-            _context.HistoryManager.ExecuteInTransaction(() =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                gatedCommitValidation = RevalidateBeforeCommit(
-                    scene,
-                    sceneId,
-                    plans,
-                    itemResults);
-                if (gatedCommitValidation is not null)
-                    return;
-
-                Action? validate = captureValidation?.Invoke(scene);
-                Element[] joining = [.. itemResults.Where((_, i) => plans[i].Description.JoinsGroups).SelectMany(item => item.Elements)];
-                GroupBoxKeeper? boxes = joining.Length > 0 ? GroupBoxKeeper.Capture(scene, joining) : null;
-                var layerEnds = new Dictionary<(int Layer, bool StacksAboveScene), MediaTime>();
-                int? firstFreeLayer = null;
-                int? audioLayerDelta = null;
-                for (int index = 0; index < itemResults.Count; index++)
+            _context.HistoryManager.ExecuteInTransaction(
+                () =>
                 {
-                    IReadOnlyList<Element> elements = itemResults[index].Elements;
-                    ElementDescription description = plans[index].Description;
-                    var row = (description.Layer, description.StacksAboveScene);
-                    if (description.FollowsPrevious && layerEnds.TryGetValue(row, out MediaTime end))
+                    cancellationToken.ThrowIfCancellationRequested();
+                    gatedCommitValidation = RevalidateBeforeCommit(scene, sceneId, plans, itemResults);
+                    if (gatedCommitValidation is not null)
+                        return;
+
+                    Action? validate = captureValidation?.Invoke(scene);
+                    Element[] joining =
+                    [
+                        .. itemResults
+                            .Where((_, i) => plans[i].Description.JoinsGroups)
+                            .SelectMany(item => item.Elements),
+                    ];
+                    GroupBoxKeeper? boxes = joining.Length > 0 ? GroupBoxKeeper.Capture(scene, joining) : null;
+                    var layerEnds = new Dictionary<(int Layer, bool StacksAboveScene), MediaTime>();
+                    int? firstFreeLayer = null;
+                    int? audioLayerDelta = null;
+                    for (int index = 0; index < itemResults.Count; index++)
                     {
-                        MediaTime firstStart = elements.Min(element => element.Start.Value);
+                        IReadOnlyList<Element> elements = itemResults[index].Elements;
+                        ElementDescription description = plans[index].Description;
+                        var row = (description.Layer, description.StacksAboveScene);
+                        if (description.FollowsPrevious && layerEnds.TryGetValue(row, out MediaTime end))
+                        {
+                            MediaTime firstStart = elements.Min(element => element.Start.Value);
+                            foreach (Element element in elements)
+                            {
+                                element.Start.Value += end - firstStart;
+                            }
+                        }
+
+                        if (description.StacksAboveScene)
+                        {
+                            firstFreeLayer ??= scene.GetFirstFreeLayer();
+                            ElementPlacementHelper.StackAboveScene(
+                                scene,
+                                firstFreeLayer.Value,
+                                elements,
+                                arrangements[index]
+                            );
+                        }
+
+                        if (description.Group is { } group)
+                        {
+                            PutIntoGroup(scene, group, elements);
+                        }
+                        else if (description.PlaceOnSeparateAudioTrack)
+                        {
+                            audioLayerDelta ??= FindFileImportAudioLayerDelta(scene, itemResults, index);
+                            ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, audioLayerDelta.Value);
+                        }
+                        else if (arrangements[index])
+                        {
+                            ElementPlacementHelper.PlaceTogether(scene, elements);
+                        }
+
                         foreach (Element element in elements)
                         {
-                            element.Start.Value += end - firstStart;
+                            scene.AddChild(
+                                element,
+                                arrangements[index] || description.PlaceOnSeparateAudioTrack
+                                    ? ElementOverlapHandling.Allow
+                                    : ElementOverlapHandling.Auto,
+                                _context
+                                    .GetRequiredService<GlobalConfiguration>()
+                                    .EditorConfig.AutoAdjustSceneDuration.Value
+                            );
                         }
+
+                        layerEnds[row] = elements.Max(element => element.Range.End);
                     }
 
-                    if (description.StacksAboveScene)
+                    boxes?.Apply();
+                    Element[] takingIn =
+                    [
+                        .. itemResults
+                            .Where((_, i) => plans[i].Description.TakesInNextLayer)
+                            .SelectMany(item => item.Elements),
+                    ];
+                    if (takingIn.Length > 0)
                     {
-                        firstFreeLayer ??= scene.GetFirstFreeLayer();
-                        ElementPlacementHelper.StackAboveScene(scene, firstFreeLayer.Value, elements, arrangements[index]);
+                        // The groups around them grow with them.
+                        GroupBoxKeeper? around = GroupBoxKeeper.Capture(scene, takingIn);
+                        // From the last row up, so that a group takes in one that has its content already.
+                        foreach (Element element in takingIn.OrderByDescending(element => element.ZIndex.Value))
+                            GroupBoxKeeper.TakeInNextRow(scene, element);
+                        around?.Apply();
                     }
 
-                    if (description.Group is { } group)
+                    if (groups.Count > 0)
                     {
-                        PutIntoGroup(scene, group, elements);
-                    }
-                    else if (description.PlaceOnSeparateAudioTrack)
-                    {
-                        audioLayerDelta ??= FindFileImportAudioLayerDelta(scene, itemResults, index);
-                        ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, audioLayerDelta.Value);
-                    }
-                    else if (arrangements[index])
-                    {
-                        ElementPlacementHelper.PlaceTogether(scene, elements);
+                        scene.Groups.AddRange(groups);
                     }
 
-                    foreach (Element element in elements)
-                    {
-                        scene.AddChild(
-                            element,
-                            arrangements[index] || description.PlaceOnSeparateAudioTrack
-                                ? ElementOverlapHandling.Allow
-                                : ElementOverlapHandling.Auto,
-                            _context.GetRequiredService<GlobalConfiguration>().EditorConfig.AutoAdjustSceneDuration.Value);
-                    }
-
-                    layerEnds[row] = elements.Max(element => element.Range.End);
-                }
-
-                boxes?.Apply();
-                Element[] takingIn = [.. itemResults.Where((_, i) => plans[i].Description.TakesInNextLayer).SelectMany(item => item.Elements)];
-                if (takingIn.Length > 0)
-                {
-                    // The groups around them grow with them.
-                    GroupBoxKeeper? around = GroupBoxKeeper.Capture(scene, takingIn);
-                    // From the last row up, so that a group takes in one that has its content already.
-                    foreach (Element element in takingIn.OrderByDescending(element => element.ZIndex.Value))
-                        GroupBoxKeeper.TakeInNextRow(scene, element);
-                    around?.Apply();
-                }
-
-                if (groups.Count > 0)
-                {
-                    scene.Groups.AddRange(groups);
-                }
-
-                validate?.Invoke();
-            }, CommandNames.AddElement, cancellationToken: cancellationToken);
+                    validate?.Invoke();
+                },
+                CommandNames.AddElement,
+                cancellationToken: cancellationToken
+            );
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -471,10 +519,15 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
     {
         int first = elements.Min(element => element.ZIndex.Value);
         int rows = elements.Max(element => element.ZIndex.Value) - first + 1;
-        (int Row, TimeRange Range)[] times = [.. elements.Select(element => (element.ZIndex.Value - first, element.Range))];
-        if (scene.Children.FirstOrDefault(element => element.Id.Value == group) is not { } holder
+        (int Row, TimeRange Range)[] times =
+        [
+            .. elements.Select(element => (element.ZIndex.Value - first, element.Range)),
+        ];
+        if (
+            scene.Children.FirstOrDefault(element => element.Id.Value == group) is not { } holder
             || GroupElement.Of(holder) is not { } found
-            || GroupRoom.Make(scene, found, rows, times: times) is not { } row)
+            || GroupRoom.Make(scene, found, rows, times: times) is not { } row
+        )
         {
             throw new InvalidOperationException("The group that the elements are for is gone or cannot hold them.");
         }
@@ -482,14 +535,25 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, row - first);
     }
 
-    private static int FindFileImportAudioLayerDelta(Scene scene, IReadOnlyList<ElementAddItemResult> items, int firstAudio)
+    private static int FindFileImportAudioLayerDelta(
+        Scene scene,
+        IReadOnlyList<ElementAddItemResult> items,
+        int firstAudio
+    )
     {
         int requestedLayer = items[firstAudio].Description.Layer;
-        int lastClipLayer = items.Take(firstAudio).SelectMany(item => item.Elements).Max(element => element.ZIndex.Value);
+        int lastClipLayer = items
+            .Take(firstAudio)
+            .SelectMany(item => item.Elements)
+            .Max(element => element.ZIndex.Value);
         MediaTime start = items[firstAudio].Elements.Min(element => element.Start.Value);
         MediaTime duration = MediaTime.Zero;
         var offsets = new HashSet<int>();
-        foreach (ElementAddItemResult item in items.Skip(firstAudio).TakeWhile(item => item.Description.PlaceOnSeparateAudioTrack))
+        foreach (
+            ElementAddItemResult item in items
+                .Skip(firstAudio)
+                .TakeWhile(item => item.Description.PlaceOnSeparateAudioTrack)
+        )
         {
             (TimeRange itemRange, _, _) = DuplicateHelper.ComputePlacementRange(item.Elements);
             duration += itemRange.Duration;
@@ -502,8 +566,12 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         // Check the full sequence at the chosen start so later sound clips stay on the same track.
         var range = new TimeRange(start, duration);
         int layer = Math.Max(requestedLayer, checked(lastClipLayer + 1 - offsets.Min()));
-        while (offsets.Any(offset => scene.IsLayerLocked(checked(layer + offset))
-                                     || scene.ElementIndex.Overlaps(checked(layer + offset), range)))
+        while (
+            offsets.Any(offset =>
+                scene.IsLayerLocked(checked(layer + offset))
+                || scene.ElementIndex.Overlaps(checked(layer + offset), range)
+            )
+        )
         {
             layer = checked(layer + 1);
         }
@@ -515,11 +583,13 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
     // time already avoid any locked destination.
     private static int? FindLockedTargetLayer(Scene scene, ElementDescription description, IEnumerable<int> layers)
     {
-        if (description.StacksAboveScene || description.PlaceOnSeparateAudioTrack || description.Group is not null) return null;
+        if (description.StacksAboveScene || description.PlaceOnSeparateAudioTrack || description.Group is not null)
+            return null;
 
         foreach (int layer in layers)
         {
-            if (scene.IsLayerLocked(layer)) return layer;
+            if (scene.IsLayerLocked(layer))
+                return layer;
         }
 
         return null;
@@ -529,7 +599,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         Scene scene,
         Guid expectedSceneId,
         IReadOnlyList<ElementCreationPlan> plans,
-        IReadOnlyList<ElementAddItemResult> itemResults)
+        IReadOnlyList<ElementAddItemResult> itemResults
+    )
     {
         // A pull, a branch switch or a save suspends the editor, and may do so while the elements are prepared.
         if (!_context.IsEnabled.Value)
@@ -538,11 +609,9 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         }
 
         Scene currentScene = _context.Scene;
-        if (!ReferenceEquals(scene, currentScene)
-            || scene.Id.Value != expectedSceneId)
+        if (!ReferenceEquals(scene, currentScene) || scene.Id.Value != expectedSceneId)
         {
-            return new CommitValidationFailure(
-                new ElementSceneChangedFailure(expectedSceneId, currentScene.Id.Value));
+            return new CommitValidationFailure(new ElementSceneChangedFailure(expectedSceneId, currentScene.Id.Value));
         }
 
         for (int index = 0; index < plans.Count; index++)
@@ -550,15 +619,16 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             ElementCreationPlan plan = plans[index];
             if (FindLockedTargetLayer(scene, plan.Description, plan.TargetLayers) is { } lockedLayer)
             {
-                return new CommitValidationFailure(
-                    new LockedElementLayerFailure(lockedLayer));
+                return new CommitValidationFailure(new LockedElementLayerFailure(lockedLayer));
             }
 
             if (itemResults[index].Elements.Any(element => !plan.TargetLayers.Contains(element.ZIndex.Value)))
             {
                 return new CommitValidationFailure(
                     new InvalidElementMaterializationFailure(
-                        "A materialized element changed to a layer that was not reserved during preflight."));
+                        "A materialized element changed to a layer that was not reserved during preflight."
+                    )
+                );
             }
         }
 
@@ -571,7 +641,9 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 {
                     return new CommitValidationFailure(
                         new InvalidElementMaterializationFailure(
-                            "Materialized element identifiers must still be unique immediately before commit."));
+                            "Materialized element identifiers must still be unique immediately before commit."
+                        )
+                    );
                 }
             }
         }
@@ -583,13 +655,12 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         ElementMaterialization materialization,
         IReadOnlySet<int> targetLayers,
         ISet<Element> knownElements,
-        ISet<Guid> knownElementIds)
+        ISet<Guid> knownElementIds
+    )
     {
-        if (materialization.Elements.Count == 0
-            || !materialization.Elements.Contains(materialization.PrimaryElement))
+        if (materialization.Elements.Count == 0 || !materialization.Elements.Contains(materialization.PrimaryElement))
         {
-            return new InvalidElementMaterializationFailure(
-                "A materialization must contain its primary element.");
+            return new InvalidElementMaterializationFailure("A materialization must contain its primary element.");
         }
 
         var localIds = new HashSet<Guid>();
@@ -598,17 +669,20 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             if (!knownElements.Add(element))
             {
                 return new InvalidElementMaterializationFailure(
-                    "A materialized element instance cannot appear more than once in a batch.");
+                    "A materialized element instance cannot appear more than once in a batch."
+                );
             }
             if (!localIds.Add(element.Id.Value) || !knownElementIds.Add(element.Id.Value))
             {
                 return new InvalidElementMaterializationFailure(
-                    "Materialized element identifiers must be unique within the scene and batch.");
+                    "Materialized element identifiers must be unique within the scene and batch."
+                );
             }
             if (!targetLayers.Contains(element.ZIndex.Value))
             {
                 return new InvalidElementMaterializationFailure(
-                    $"Materialized layer {element.ZIndex.Value} was not reserved during preflight.");
+                    $"Materialized layer {element.ZIndex.Value} was not reserved during preflight."
+                );
             }
         }
 
@@ -617,7 +691,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             if (group.Count < 2 || group.Any(id => !localIds.Contains(id)))
             {
                 return new InvalidElementMaterializationFailure(
-                    "Materialized groups must contain at least two elements from the same result.");
+                    "Materialized groups must contain at least two elements from the same result."
+                );
             }
         }
 
@@ -626,7 +701,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
 
     private async ValueTask ReleasePipelineResourcesAsync(
         IReadOnlyList<IElementSourcePreflight> preflightLeases,
-        IReadOnlyList<ElementMaterializationResource> materializationResources)
+        IReadOnlyList<ElementMaterializationResource> materializationResources
+    )
     {
         List<Exception>? errors = null;
         for (int index = materializationResources.Count - 1; index >= 0; index--)
@@ -675,7 +751,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         ElementDescription Description,
         IElementSourceHandlerLease HandlerLease,
         IElementSourcePreflight Preflight,
-        IReadOnlySet<int> TargetLayers);
+        IReadOnlySet<int> TargetLayers
+    );
 
     private sealed record CommitValidationFailure(ElementAddFailure Failure);
 }

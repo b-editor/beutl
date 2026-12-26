@@ -1,8 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics;
-
 using Avalonia.Headless.NUnit;
-
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -14,7 +12,6 @@ using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
-
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
@@ -29,13 +26,26 @@ public class PlaybackEditTests
 
     // Pure colors keep every channel at 0 or 255 through the color conversions.
     private static readonly Color[] s_palette =
-        [Colors.Red, Colors.Lime, Colors.Blue, Colors.Yellow, Colors.Cyan, Colors.Magenta];
+    [
+        Colors.Red,
+        Colors.Lime,
+        Colors.Blue,
+        Colors.Yellow,
+        Colors.Cyan,
+        Colors.Magenta,
+    ];
 
     // What a frame that is not filled at all shows.
     private static readonly Color[] s_unfilled = [Colors.Black, Colors.White];
 
     private static readonly (double X, double Y)[] s_samples =
-        [(0.5, 0.5), (0.05, 0.05), (0.95, 0.05), (0.05, 0.95), (0.95, 0.95)];
+    [
+        (0.5, 0.5),
+        (0.05, 0.05),
+        (0.95, 0.05),
+        (0.05, 0.95),
+        (0.95, 0.95),
+    ];
 
     [AvaloniaTest]
     public async Task Frames_taken_after_each_edit_show_it_whole_and_in_order()
@@ -44,9 +54,20 @@ public class PlaybackEditTests
         (EditViewModel editor, SolidColorBrush fill) = await OpenEditor(MediaTime.FromSeconds(30));
         using var isPlaying = new ReactivePropertySlim<bool>(true);
         using var player = new BufferedPlayer(editor, isPlaying, new Rational(Rate), CancellationToken.None);
-        player.Start(PlaybackRange.From(MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, new Rational(Rate)));
+        player.Start(
+            PlaybackRange.From(
+                MediaTime.Zero,
+                editor.Scene.Start.Value,
+                editor.Scene.Duration.Value,
+                new Rational(Rate)
+            )
+        );
         // The edits below have read-ahead frames to drop.
-        await HeadlessTestHelpers.WaitUntilAsync(() => player.QueuedFrames >= 10, TimeSpan.FromSeconds(60), pump: false);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => player.QueuedFrames >= 10,
+            TimeSpan.FromSeconds(60),
+            pump: false
+        );
 
         int lastFrame = -1;
         for (int step = 1; step <= 40; step++)
@@ -83,17 +104,30 @@ public class PlaybackEditTests
     }
 
     [AvaloniaTest]
-    public async Task An_edit_after_the_last_frame_was_rendered_draws_the_queued_frames_again([Values] bool inNestedScene)
+    public async Task An_edit_after_the_last_frame_was_rendered_draws_the_queued_frames_again(
+        [Values] bool inNestedScene
+    )
     {
         TestGpu.RequireAnyDevice();
-        (EditViewModel editor, SolidColorBrush fill) = await OpenEditor(MediaTime.FromSeconds(4d / Rate), inNestedScene);
+        (EditViewModel editor, SolidColorBrush fill) = await OpenEditor(
+            MediaTime.FromSeconds(4d / Rate),
+            inNestedScene
+        );
         using var isPlaying = new ReactivePropertySlim<bool>(true);
         using var player = new BufferedPlayer(editor, isPlaying, new Rational(Rate), CancellationToken.None);
-        PlaybackRange range = PlaybackRange.From(MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, new Rational(Rate));
+        PlaybackRange range = PlaybackRange.From(
+            MediaTime.Zero,
+            editor.Scene.Start.Value,
+            editor.Scene.Duration.Value,
+            new Rational(Rate)
+        );
         int[] expected = [.. Enumerable.Range(range.StartFrame, range.EndFrame - range.StartFrame)];
         player.Start(range);
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => player.QueuedFrames == expected.Length, TimeSpan.FromSeconds(60), pump: false);
+            () => player.QueuedFrames == expected.Length,
+            TimeSpan.FromSeconds(60),
+            pump: false
+        );
 
         fill.Color.Value = s_palette[1];
 
@@ -124,9 +158,19 @@ public class PlaybackEditTests
         {
             ReadAheadBytes = ReadAheadBudget.SnapshotBytes(editor.Renderer.Value.DeviceSize) * BudgetFrames,
         };
-        player.Start(PlaybackRange.From(MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, new Rational(Rate)));
+        player.Start(
+            PlaybackRange.From(
+                MediaTime.Zero,
+                editor.Scene.Start.Value,
+                editor.Scene.Duration.Value,
+                new Rational(Rate)
+            )
+        );
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => player.QueuedFrames == BudgetFrames, TimeSpan.FromSeconds(60), pump: false);
+            () => player.QueuedFrames == BudgetFrames,
+            TimeSpan.FromSeconds(60),
+            pump: false
+        );
         await Task.Delay(TimeSpan.FromMilliseconds(100));
 
         (Element replacement, _) = CreateRectangle(s_palette[2], editor.Scene.Duration.Value);
@@ -146,7 +190,12 @@ public class PlaybackEditTests
     {
         TestGpu.RequireAnyDevice();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "playback-edits-transition", 320, 240, frameRate: Rate, duration: MediaTime.FromSeconds(4));
+            "playback-edits-transition",
+            320,
+            240,
+            frameRate: Rate,
+            duration: MediaTime.FromSeconds(4)
+        );
         (Element outgoing, _) = CreateRectangle(Colors.Red, MediaTime.FromSeconds(2));
         outgoing.ExitTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
         scene.Children.Add(outgoing);
@@ -155,7 +204,11 @@ public class PlaybackEditTests
         using var player = new BufferedPlayer(editor, isPlaying, new Rational(Rate), CancellationToken.None);
         player.Start(PlaybackRange.From(MediaTime.Zero, scene.Start.Value, scene.Duration.Value, new Rational(Rate)));
         // The fade's frames, 30 to 59, are queued before the clip after the cut arrives.
-        await HeadlessTestHelpers.WaitUntilAsync(() => player.QueuedFrames >= 70, TimeSpan.FromSeconds(60), pump: false);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => player.QueuedFrames >= 70,
+            TimeSpan.FromSeconds(60),
+            pump: false
+        );
 
         (Element incoming, _) = CreateRectangle(Colors.Blue, MediaTime.FromSeconds(2));
         incoming.Start.Value = MediaTime.FromSeconds(2);
@@ -171,13 +224,20 @@ public class PlaybackEditTests
         using (frame.Bitmap)
         {
             // A producer that stopped before the edit leaves the frames drawn without the clip queued (#3429).
-            Assert.That(player.Failure, Is.Null, $"Rendering failed at frame {player.Failure?.Frame}: {player.Failure?.Exception}");
+            Assert.That(
+                player.Failure,
+                Is.Null,
+                $"Rendering failed at frame {player.Failure?.Frame}: {player.Failure?.Exception}"
+            );
             Assert.That(player.ProducerStopped, Is.False, "The producer stopped, so the edit dropped no queued frame.");
             using Bitmap bgra = frame.Bitmap.Value.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul);
             Span<byte> center = bgra.GetRow(bgra.Height / 2).Slice(bgra.Width / 2 * 4, 4);
             Assert.That(frame.Time, Is.EqualTo(45));
-            Assert.That(center[0], Is.GreaterThan(40),
-                $"Half way through the transition the incoming clip must show (red {center[2]}).");
+            Assert.That(
+                center[0],
+                Is.GreaterThan(40),
+                $"Half way through the transition the incoming clip must show (red {center[2]})."
+            );
         }
     }
 
@@ -196,7 +256,14 @@ public class PlaybackEditTests
         using var player = new BufferedPlayer(editor, isPlaying, new Rational(Rate), CancellationToken.None);
         var frames = new ConcurrentQueue<int>();
         using var stop = new CancellationTokenSource();
-        player.Start(PlaybackRange.From(MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, new Rational(Rate)));
+        player.Start(
+            PlaybackRange.From(
+                MediaTime.Zero,
+                editor.Scene.Start.Value,
+                editor.Scene.Duration.Value,
+                new Rational(Rate)
+            )
+        );
         Task consumer = Task.Run(() =>
         {
             while (!stop.IsCancellationRequested)
@@ -261,11 +328,20 @@ public class PlaybackEditTests
             int y = (int)(fy * (bgra.Height - 1));
             Span<byte> pixel = bgra.GetRow(y).Slice(x * 4, 4);
             Color actual = Color.FromArgb(255, pixel[2], pixel[1], pixel[0]);
-            filled.Add(s_palette.Concat(s_unfilled)
-                .MinBy(color => Math.Abs(color.R - actual.R) + Math.Abs(color.G - actual.G) + Math.Abs(color.B - actual.B)));
+            filled.Add(
+                s_palette
+                    .Concat(s_unfilled)
+                    .MinBy(color =>
+                        Math.Abs(color.R - actual.R) + Math.Abs(color.G - actual.G) + Math.Abs(color.B - actual.B)
+                    )
+            );
         }
 
-        Assert.That(filled.Distinct().Count(), Is.EqualTo(1), $"{message} is not filled with one color: {string.Join(", ", filled)}.");
+        Assert.That(
+            filled.Distinct().Count(),
+            Is.EqualTo(1),
+            $"{message} is not filled with one color: {string.Join(", ", filled)}."
+        );
         Assert.That(s_unfilled, Does.Not.Contain(filled[0]), $"{message} is not filled.");
         return filled[0];
     }
@@ -274,21 +350,30 @@ public class PlaybackEditTests
     {
         var fill = new SolidColorBrush(color);
         var element = new Element { Length = { Value = length } };
-        element.AddObject(new RectShape
-        {
-            Width = { Value = 320 },
-            Height = { Value = 240 },
-            Fill = { Value = fill },
-        });
+        element.AddObject(
+            new RectShape
+            {
+                Width = { Value = 320 },
+                Height = { Value = 240 },
+                Fill = { Value = fill },
+            }
+        );
         return (element, fill);
     }
 
     // With inNestedScene, the editor's scene draws another one that holds the rectangle.
     private static async Task<(EditViewModel Editor, SolidColorBrush Fill)> OpenEditor(
-        MediaTime duration, bool inNestedScene = false)
+        MediaTime duration,
+        bool inNestedScene = false
+    )
     {
         (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "playback-edits", 320, 240, frameRate: Rate, duration: duration);
+            "playback-edits",
+            320,
+            240,
+            frameRate: Rate,
+            duration: duration
+        );
         (Element element, SolidColorBrush fill) = CreateRectangle(s_palette[0], duration);
         if (inNestedScene)
         {
@@ -296,10 +381,12 @@ public class PlaybackEditTests
             var nested = new Scene(320, 240, "nested") { Uri = UriHelper.CreateFromPath(file), Children = { element } };
             project.Items.Add(nested);
             element = new Element { Length = { Value = duration } };
-            element.AddObject(new SceneDrawable
-            {
-                ReferencedScene = { Expression = new ReferenceExpression<Scene?>(nested.Id.Value) },
-            });
+            element.AddObject(
+                new SceneDrawable
+                {
+                    ReferencedScene = { Expression = new ReferenceExpression<Scene?>(nested.Id.Value) },
+                }
+            );
         }
 
         scene.Children.Add(element);

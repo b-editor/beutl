@@ -29,28 +29,28 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
     private static string GetDefaultScript()
     {
         return """
-               // Available variables:
-               // Context - FilterEffectContext
-               // Progress - 0.0 to 1.0
-               // Duration - total duration in seconds
-               // Time - current time in seconds
+            // Available variables:
+            // Context - FilterEffectContext
+            // Progress - 0.0 to 1.0
+            // Duration - total duration in seconds
+            // Time - current time in seconds
 
-               // Scripts run synchronously: await, await using, and await foreach are not supported.
+            // Scripts run synchronously: await, await using, and await foreach are not supported.
 
-               // Example: Apply a blur effect
-               // Context.Blur(new Size(10, 10));
+            // Example: Apply a blur effect
+            // Context.Blur(new Size(10, 10));
 
-               // Prefer built-in composition and declarative shaders when they express the required effect.
-               // Low-level GLSL fallback (inside a Context.CustomEffect callback; requires C#):
-               // using var shader = CreateGlslShader(fragmentSource, inputCount: 2);
-               // CreateGlslShader reuses compiled programs within this effect; dispose each returned wrapper.
-               // shader.Render(execution, new[] { source, mask }, outputBounds, pushConstants)
-               // returns an owned EffectTarget without changing its inputs. Dispose intermediate targets;
-               // return the final target from execution.ForEach. If IsEmpty, dispose it and keep the source.
-               // Use the Render overload with a destination callback for size/scale-dependent constants.
-               // GLSL sampler2D inputs use set=0, bindings 0..inputCount-1; constants use layout(push_constant).
-               // Constants must match the GLSL layout and occupy a multiple of 4 bytes, at most 128 bytes.
-               """;
+            // Prefer built-in composition and declarative shaders when they express the required effect.
+            // Low-level GLSL fallback (inside a Context.CustomEffect callback; requires C#):
+            // using var shader = CreateGlslShader(fragmentSource, inputCount: 2);
+            // CreateGlslShader reuses compiled programs within this effect; dispose each returned wrapper.
+            // shader.Render(execution, new[] { source, mask }, outputBounds, pushConstants)
+            // returns an owned EffectTarget without changing its inputs. Dispose intermediate targets;
+            // return the final target from execution.ForEach. If IsEmpty, dispose it and keep the source.
+            // Use the Render overload with a destination callback for size/scale-dependent constants.
+            // GLSL sampler2D inputs use set=0, bindings 0..inputCount-1; constants use layout(push_constant).
+            // Constants must match the GLSL layout and occupy a multiple of 4 bytes, at most 128 bytes.
+            """;
     }
 
     public ScriptCompilationResult ValidateScript(string script)
@@ -75,24 +75,22 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
     /// <summary>Compiles <paramref name="script"/> against the effect's globals and returns its error diagnostics.</summary>
     private static List<string> CompileErrors(string script, out Script<object> roslynScript)
     {
-        roslynScript = CSharpScript.Create<object>(
-            script,
-            s_scriptOptions,
-            typeof(CSharpScriptEffectGlobals));
+        roslynScript = CSharpScript.Create<object>(script, s_scriptOptions, typeof(CSharpScriptEffectGlobals));
 
         return SynchronousScriptCompiler.GetErrors(roslynScript);
     }
 
     private static ScriptOptions CreateScriptOptions()
     {
-        return ScriptOptions.Default
-            .AddReferences(
+        return ScriptOptions
+            .Default.AddReferences(
                 typeof(object).Assembly,
                 typeof(Math).Assembly,
                 typeof(Console).Assembly,
                 typeof(Enumerable).Assembly,
                 typeof(CoreObject).Assembly,
-                typeof(FilterEffectContext).Assembly)
+                typeof(FilterEffectContext).Assembly
+            )
             .AddImports(
                 "System",
                 "System.Linq",
@@ -101,7 +99,8 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
                 "Beutl.Graphics",
                 "Beutl.Graphics.Rendering",
                 "Beutl.Graphics.Effects",
-                "Beutl.Graphics.Shaders");
+                "Beutl.Graphics.Shaders"
+            );
     }
 
     public new partial class Resource

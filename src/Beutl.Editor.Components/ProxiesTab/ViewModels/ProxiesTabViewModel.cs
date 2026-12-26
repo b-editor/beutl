@@ -23,12 +23,7 @@ namespace Beutl.Editor.Components.ProxiesTab.ViewModels;
 
 public sealed partial class ProxiesTabViewModel : IDisposable, IToolContext
 {
-    private static readonly ProxyPreset[] s_presetOrder =
-    [
-        ProxyPreset.Half,
-        ProxyPreset.Quarter,
-        ProxyPreset.Eighth,
-    ];
+    private static readonly ProxyPreset[] s_presetOrder = [ProxyPreset.Half, ProxyPreset.Quarter, ProxyPreset.Eighth];
 
     // Heaviness floor for the bulk "generate all" action. Coarse heuristics that should become
     // user-configurable and metadata-driven later. Original resolution comes from an existing proxy entry;
@@ -55,40 +50,35 @@ public sealed partial class ProxiesTabViewModel : IDisposable, IToolContext
     private int _refreshScheduled;
 
     public ProxiesTabViewModel(IEditorContext editorContext)
-        : this(editorContext, runOnUI: null)
-    {
-    }
+        : this(editorContext, runOnUI: null) { }
 
     // Test seam: unit tests run without a pumping Avalonia dispatcher, so they can inject an
     // inline UI runner instead of depending on which thread first initialized Dispatcher.UIThread.
     internal ProxiesTabViewModel(IEditorContext editorContext, Action<Action>? runOnUI)
     {
         _runOnUI = runOnUI ?? RunOnDispatcherUIThread;
-        ProbeSourceFrameSizeAsync = path => ProbeSourceFrameSizeFromMetadataAsync(ExtensionGuard.RequireService<FileThumbnailService>(editorContext), path);
+        ProbeSourceFrameSizeAsync = path =>
+            ProbeSourceFrameSizeFromMetadataAsync(
+                ExtensionGuard.RequireService<FileThumbnailService>(editorContext),
+                path
+            );
         Notify = editorContext.GetRequiredService<INotificationService>().Show;
         _scene = editorContext.GetService<Scene>()!;
         _store = editorContext.GetService<IProxyStore>();
         _queue = editorContext.GetService<IProxyJobQueue>();
         _storeCapInfo = editorContext.GetService<IProxyStoreCapInfo>();
         _config = editorContext.GetRequiredService<GlobalConfiguration>().ProxyStoreConfig;
-        ConfirmDeleteAllForProjectAsync = entryCount => ShowDeleteAllForProjectConfirmationAsync(editorContext, entryCount);
+        ConfirmDeleteAllForProjectAsync = entryCount =>
+            ShowDeleteAllForProjectConfirmationAsync(editorContext, entryCount);
 
-        ClipSummary = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        ClipCountText = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        HasClips = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        HasSelection = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        SelectionSummary = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        ProjectUsageText = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        StoreUsageText = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
-        StoreCapText = new ReactiveProperty<string>()
-            .DisposeWith(_disposables);
+        ClipSummary = new ReactiveProperty<string>().DisposeWith(_disposables);
+        ClipCountText = new ReactiveProperty<string>().DisposeWith(_disposables);
+        HasClips = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        HasSelection = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        SelectionSummary = new ReactiveProperty<string>().DisposeWith(_disposables);
+        ProjectUsageText = new ReactiveProperty<string>().DisposeWith(_disposables);
+        StoreUsageText = new ReactiveProperty<string>().DisposeWith(_disposables);
+        StoreCapText = new ReactiveProperty<string>().DisposeWith(_disposables);
 
         GenerateSelectedCommand = new AsyncReactiveCommand()
             .WithSubscribe(() => GenerateSelectedAsync(refreshClips: false))
@@ -96,31 +86,23 @@ public sealed partial class ProxiesTabViewModel : IDisposable, IToolContext
         RegenerateSelectedCommand = new AsyncReactiveCommand()
             .WithSubscribe(() => GenerateSelectedAsync(refreshClips: true))
             .DisposeWith(_disposables);
-        DeleteSelectedCommand = new ReactiveCommand()
-            .WithSubscribe(DeleteSelected)
-            .DisposeWith(_disposables);
-        GenerateAllCommand = new AsyncReactiveCommand()
-            .WithSubscribe(GenerateAllAsync)
-            .DisposeWith(_disposables);
+        DeleteSelectedCommand = new ReactiveCommand().WithSubscribe(DeleteSelected).DisposeWith(_disposables);
+        GenerateAllCommand = new AsyncReactiveCommand().WithSubscribe(GenerateAllAsync).DisposeWith(_disposables);
         DeleteAllForProjectCommand = new AsyncReactiveCommand()
             .WithSubscribe(DeleteAllForProjectAsync)
             .DisposeWith(_disposables);
-        RefreshCommand = new ReactiveCommand()
-            .WithSubscribe(Refresh)
-            .DisposeWith(_disposables);
+        RefreshCommand = new ReactiveCommand().WithSubscribe(Refresh).DisposeWith(_disposables);
 
         if (_store != null)
         {
             _store.Changed += OnStoreChanged;
-            Disposable.Create(() => _store.Changed -= OnStoreChanged)
-                .DisposeWith(_disposables);
+            Disposable.Create(() => _store.Changed -= OnStoreChanged).DisposeWith(_disposables);
         }
 
         if (_queue != null)
         {
             _queue.JobChanged += OnJobChanged;
-            Disposable.Create(() => _queue.JobChanged -= OnJobChanged)
-                .DisposeWith(_disposables);
+            Disposable.Create(() => _queue.JobChanged -= OnJobChanged).DisposeWith(_disposables);
         }
 
         // Media can be added, removed, or replaced while the tab is open; Scene.Edited fires for
@@ -134,16 +116,13 @@ public sealed partial class ProxiesTabViewModel : IDisposable, IToolContext
         if (_scene.FindHierarchicalParent<Project>() is { } project)
         {
             project.Items.CollectionChanged += OnProjectItemsChanged;
-            Disposable.Create(() => project.Items.CollectionChanged -= OnProjectItemsChanged)
-                .DisposeWith(_disposables);
+            Disposable.Create(() => project.Items.CollectionChanged -= OnProjectItemsChanged).DisposeWith(_disposables);
         }
 
         _config.DefaultPreset.ValueChanged += OnDefaultPresetChanged;
-        Disposable.Create(() => _config.DefaultPreset.ValueChanged -= OnDefaultPresetChanged)
-            .DisposeWith(_disposables);
+        Disposable.Create(() => _config.DefaultPreset.ValueChanged -= OnDefaultPresetChanged).DisposeWith(_disposables);
         _config.MaxTotalBytes.ValueChanged += OnMaxTotalBytesChanged;
-        Disposable.Create(() => _config.MaxTotalBytes.ValueChanged -= OnMaxTotalBytesChanged)
-            .DisposeWith(_disposables);
+        Disposable.Create(() => _config.MaxTotalBytes.ValueChanged -= OnMaxTotalBytesChanged).DisposeWith(_disposables);
 
         Refresh();
     }
@@ -202,13 +181,9 @@ public sealed partial class ProxiesTabViewModel : IDisposable, IToolContext
         _disposables.Dispose();
     }
 
-    public void WriteToJson(System.Text.Json.Nodes.JsonObject json)
-    {
-    }
+    public void WriteToJson(System.Text.Json.Nodes.JsonObject json) { }
 
-    public void ReadFromJson(System.Text.Json.Nodes.JsonObject json)
-    {
-    }
+    public void ReadFromJson(System.Text.Json.Nodes.JsonObject json) { }
 
     public object? GetService(Type serviceType)
     {

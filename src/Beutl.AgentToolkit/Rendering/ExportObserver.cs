@@ -36,9 +36,7 @@ public sealed class UnobservedExports : IExportObserver
 {
     public static UnobservedExports Instance { get; } = new();
 
-    private UnobservedExports()
-    {
-    }
+    private UnobservedExports() { }
 
     /// <inheritdoc />
     public IObservedExport Begin(Scene scene, string outputPath) => UnobservedExport.Instance;
@@ -49,24 +47,14 @@ public sealed class UnobservedExports : IExportObserver
 
         public CancellationToken StopRequested => CancellationToken.None;
 
-        public void Start()
-        {
-        }
+        public void Start() { }
 
-        public void Report(long done, long total)
-        {
-        }
+        public void Report(long done, long total) { }
 
-        public void Complete()
-        {
-        }
+        public void Complete() { }
 
-        public void Fail(Exception exception)
-        {
-        }
+        public void Fail(Exception exception) { }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

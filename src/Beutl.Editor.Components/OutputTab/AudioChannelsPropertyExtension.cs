@@ -14,15 +14,19 @@ public sealed class AudioChannelsPropertyExtension : PropertyEditorExtension
     protected internal override void RegisterEditors(PropertyEditorRegistry registry)
     {
         registry.Register<int, AudioChannelsEditorViewModel>(
-            property => new AudioChannelsEditorViewModel(property,
-                (AudioEncoderSettings)((EnginePropertyAdapter<int>)property).Object),
+            property => new AudioChannelsEditorViewModel(
+                property,
+                (AudioEncoderSettings)((EnginePropertyAdapter<int>)property).Object
+            ),
             CreateControl,
             new PropertyEditorOptions
             {
-                Match = property => property is EnginePropertyAdapter<int> { Object: AudioEncoderSettings settings }
+                Match = property =>
+                    property is EnginePropertyAdapter<int> { Object: AudioEncoderSettings settings }
                     && ReferenceEquals(property.GetEngineProperty(), settings.Channels),
                 CreateSettingsControl = CreateControl,
-            });
+            }
+        );
     }
 
     private static Control CreateControl(IPropertyEditorContext context)

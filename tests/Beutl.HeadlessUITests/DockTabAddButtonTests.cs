@@ -40,47 +40,53 @@ public class DockTabAddButtonTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-add-hover");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
 
-            ToolControl[] controls = view.GetVisualDescendants()
-                .OfType<ToolControl>()
-                .ToArray();
+            ToolControl[] controls = view.GetVisualDescendants().OfType<ToolControl>().ToArray();
             Assert.That(controls, Is.Not.Empty);
             Assert.That(
                 controls.All(control => FindAddButton(control) is not null),
                 Is.True,
-                "Every rendered dock tab strip should expose an add button.");
+                "Every rendered dock tab strip should expose an add button."
+            );
 
             IToolDock playerDock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Player)!;
             ToolControl playerControl = controls.Single(control => ReferenceEquals(control.DataContext, playerDock));
             ToolTabAddButton button = FindAddButton(playerControl)!;
-            ToolTabHeaderPanel header = playerControl.GetVisualDescendants()
-                .OfType<ToolTabHeaderPanel>()
-                .Single();
-            Border addButtonBorder = playerControl.GetVisualDescendants()
+            ToolTabHeaderPanel header = playerControl.GetVisualDescendants().OfType<ToolTabHeaderPanel>().Single();
+            Border addButtonBorder = playerControl
+                .GetVisualDescendants()
                 .OfType<Border>()
                 .Single(control => control.Name == "PART_AddButtonBorder");
-            ToolTabStrip tabStrip = playerControl.GetVisualDescendants()
-                .OfType<ToolTabStrip>()
-                .Single();
+            ToolTabStrip tabStrip = playerControl.GetVisualDescendants().OfType<ToolTabStrip>().Single();
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     addButtonBorder.BorderBrush,
-                    Is.SameAs(addButtonBorder.FindResource("DockBorderSubtleBrush")));
+                    Is.SameAs(addButtonBorder.FindResource("DockBorderSubtleBrush"))
+                );
                 Assert.That(addButtonBorder.BorderThickness.Bottom, Is.EqualTo(1));
                 // The button follows the last tab instead of sitting at the far right of the header.
                 Assert.That(addButtonBorder.Bounds.Left, Is.EqualTo(tabStrip.Bounds.Right).Within(0.5));
-                Assert.That(addButtonBorder.Bounds.Right, Is.LessThan(header.Bounds.Width - addButtonBorder.Bounds.Width));
+                Assert.That(
+                    addButtonBorder.Bounds.Right,
+                    Is.LessThan(header.Bounds.Width - addButtonBorder.Bounds.Width)
+                );
                 Assert.That(
                     button.CornerRadius,
-                    Is.EqualTo((CornerRadius)button.FindResource("DockDocumentTabCreateButtonCornerRadius")!));
+                    Is.EqualTo((CornerRadius)button.FindResource("DockDocumentTabCreateButtonCornerRadius")!)
+                );
                 Assert.That(button.Opacity, Is.EqualTo(0));
                 Assert.That(button.IsHitTestVisible, Is.True);
                 Assert.That(button.IsTabStop, Is.True);
@@ -92,9 +98,7 @@ public class DockTabAddButtonTests
             window.MouseMove(HeadlessTestHelpers.Center(button, window));
             HeadlessTestHelpers.Settle();
 
-            Assert.That(
-                button.Background,
-                Is.SameAs(button.FindResource("DockChromeButtonHoverBackgroundBrush")));
+            Assert.That(button.Background, Is.SameAs(button.FindResource("DockChromeButtonHoverBackgroundBrush")));
 
             window.MouseMove(new Point(1, window.Bounds.Height - 1));
             HeadlessTestHelpers.Settle();
@@ -122,7 +126,12 @@ public class DockTabAddButtonTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-add-overflow");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         try
         {
@@ -134,15 +143,12 @@ public class DockTabAddButtonTests
                 .OfType<ToolControl>()
                 .Single(control => ReferenceEquals(control.DataContext, target));
             ToolTabAddButton button = FindAddButton(targetControl)!;
-            ToolTabHeaderPanel header = targetControl.GetVisualDescendants()
-                .OfType<ToolTabHeaderPanel>()
-                .Single();
-            Border addButtonBorder = targetControl.GetVisualDescendants()
+            ToolTabHeaderPanel header = targetControl.GetVisualDescendants().OfType<ToolTabHeaderPanel>().Single();
+            Border addButtonBorder = targetControl
+                .GetVisualDescendants()
                 .OfType<Border>()
                 .Single(control => control.Name == "PART_AddButtonBorder");
-            ToolTabStrip tabStrip = targetControl.GetVisualDescendants()
-                .OfType<ToolTabStrip>()
-                .Single();
+            ToolTabStrip tabStrip = targetControl.GetVisualDescendants().OfType<ToolTabStrip>().Single();
 
             var factory = (BeutlDockFactory)editor.DockHost.Factory;
             foreach (ToolTabExtension extension in factory.EnumerateToolTabExtensions())
@@ -157,7 +163,10 @@ public class DockTabAddButtonTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(tabStrip.Bounds.Width, Is.EqualTo(header.Bounds.Width - addButtonBorder.Bounds.Width).Within(0.5));
+                Assert.That(
+                    tabStrip.Bounds.Width,
+                    Is.EqualTo(header.Bounds.Width - addButtonBorder.Bounds.Width).Within(0.5)
+                );
                 Assert.That(addButtonBorder.Bounds.Left, Is.EqualTo(tabStrip.Bounds.Right).Within(0.5));
                 Assert.That(button.Bounds.Width, Is.EqualTo(28));
                 Assert.That(button.IsEffectivelyVisible, Is.True);
@@ -185,8 +194,14 @@ public class DockTabAddButtonTests
     {
         // Explicit widths would win over the arrange rect, so size the slots through their content,
         // the way ToolTabStrip and the add-button Border are sized in the real template.
-        var strip = new Border { Child = new Border { Width = 200, Height = 28 } };
-        var addButton = new Border { Child = new Border { Width = 36, Height = 28 } };
+        var strip = new Border
+        {
+            Child = new Border { Width = 200, Height = 28 },
+        };
+        var addButton = new Border
+        {
+            Child = new Border { Width = 36, Height = 28 },
+        };
         var freeSpace = new Border();
         var panel = new ToolTabHeaderPanel { Children = { strip, addButton, freeSpace } };
 
@@ -209,7 +224,12 @@ public class DockTabAddButtonTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-add-new-tab");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         try
         {
@@ -229,9 +249,7 @@ public class DockTabAddButtonTests
             HeadlessTestHelpers.Settle();
 
             var newTab = target.VisibleDockables[^1] as NewToolTabDockable;
-            NewToolTabView? page = targetControl.GetVisualDescendants()
-                .OfType<NewToolTabView>()
-                .SingleOrDefault();
+            NewToolTabView? page = targetControl.GetVisualDescendants().OfType<NewToolTabView>().SingleOrDefault();
 
             Assert.Multiple(() =>
             {
@@ -252,10 +270,12 @@ public class DockTabAddButtonTests
                 Assert.That(
                     newTab!.OpenItems.Select(item => item.Extension),
                     Does.Contain(TimelineTabExtension.Instance),
-                    "Open tools are listed apart from the ones that can be opened.");
+                    "Open tools are listed apart from the ones that can be opened."
+                );
                 Assert.That(
                     newTab.AvailableItems.Select(item => item.Extension),
-                    Does.Not.Contain(TimelineTabExtension.Instance));
+                    Does.Not.Contain(TimelineTabExtension.Instance)
+                );
                 // Disabled tiles keep their tooltip, which shows a name trimmed in a narrow dock.
                 Assert.That(ToolTip.GetShowOnDisabled(timelineButton), Is.True);
                 Assert.That(ToolTip.GetTip(timelineButton), Is.EqualTo(Strings.Timeline));
@@ -264,8 +284,14 @@ public class DockTabAddButtonTests
             });
 
             // A row's pin fades in while the row is hovered, like a list row's actions.
-            Panel historyRow = historyButton.GetVisualAncestors().OfType<Panel>().First(panel => panel.Classes.Contains("row"));
-            Button pin = historyRow.GetVisualDescendants().OfType<Button>().Single(child => child.Classes.Contains("pin"));
+            Panel historyRow = historyButton
+                .GetVisualAncestors()
+                .OfType<Panel>()
+                .First(panel => panel.Classes.Contains("row"));
+            Button pin = historyRow
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(child => child.Classes.Contains("pin"));
             Assert.That(pin.Opacity, Is.EqualTo(0));
             // The pointer finds what has been drawn, and the page is new and taller than the dock.
             historyRow.BringIntoView();
@@ -283,7 +309,9 @@ public class DockTabAddButtonTests
                     target.VisibleDockables[^1],
                     Is.InstanceOf<BeutlToolDockable>()
                         .With.Property(nameof(BeutlToolDockable.ToolContext))
-                        .With.Property(nameof(IToolContext.Extension)).SameAs(HistoryTabExtension.Instance));
+                        .With.Property(nameof(IToolContext.Extension))
+                        .SameAs(HistoryTabExtension.Instance)
+                );
                 Assert.That(target.ActiveDockable, Is.SameAs(target.VisibleDockables[^1]));
             });
         }
@@ -359,7 +387,8 @@ public class DockTabAddButtonTests
             Assert.That(target.VisibleDockables, Has.Count.EqualTo(before.Length + 1));
             Assert.That(
                 (target.VisibleDockables![0] as BeutlToolDockable)?.ToolContext.Extension,
-                Is.SameAs(HistoryTabExtension.Instance));
+                Is.SameAs(HistoryTabExtension.Instance)
+            );
             Assert.That(target.VisibleDockables.Skip(1), Is.EqualTo(before));
             Assert.That(newTab.Owner is IDock owner && owner.VisibleDockables!.Contains(newTab), Is.False);
         });
@@ -375,7 +404,12 @@ public class DockTabAddButtonTests
         // The whole shell, as in the app: MainView is focusable, so a search box that let Enter move
         // focus to an ancestor would never open the match.
         var view = new MainView { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1000, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 720,
+        };
 
         try
         {
@@ -411,24 +445,28 @@ public class DockTabAddButtonTests
             {
                 Assert.That(
                     newTab.AvailableItems.Select(item => item.Extension),
-                    Is.EqualTo(new ToolTabExtension[] { HistoryTabExtension.Instance }));
+                    Is.EqualTo(new ToolTabExtension[] { HistoryTabExtension.Instance })
+                );
                 Assert.That(newTab.OpenItems, Is.Empty);
                 Assert.That(noResults.IsVisible, Is.False);
                 Assert.That(newTab.AvailableItems[0].Header, Is.EqualTo(Strings.History).And.Not.EqualTo("History"));
             });
 
             // The English label differs from the internal name (FileBrowser, NodeGraphTab).
-            foreach ((string query, ToolTabExtension expected) in new (string, ToolTabExtension)[]
-                     {
-                         ("Files", FileBrowserTabExtension.Instance),
-                         ("node graph", NodeGraphTabExtension.Instance),
-                     })
+            foreach (
+                (string query, ToolTabExtension expected) in new (string, ToolTabExtension)[]
+                {
+                    ("Files", FileBrowserTabExtension.Instance),
+                    ("node graph", NodeGraphTabExtension.Instance),
+                }
+            )
             {
                 newTab.SearchText = query;
                 Assert.That(
                     newTab.AvailableItems.Select(item => item.Extension),
                     Does.Contain(expected),
-                    $"'{query}' should find {expected.Name} in the Japanese UI.");
+                    $"'{query}' should find {expected.Name} in the Japanese UI."
+                );
             }
 
             newTab.SearchText = "history";
@@ -439,7 +477,8 @@ public class DockTabAddButtonTests
             Assert.That(
                 (TopLevel.GetTopLevel(page)!.FocusManager!.GetFocusedElement() as Control)?.DataContext,
                 Is.SameAs(newTab.AvailableItems[0]),
-                "Down moves from the search box into the results.");
+                "Down moves from the search box into the results."
+            );
 
             page.SearchBox.Focus();
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -450,7 +489,8 @@ public class DockTabAddButtonTests
                 Assert.That(target.VisibleDockables!.OfType<NewToolTabDockable>(), Is.Empty);
                 Assert.That(
                     (target.ActiveDockable as BeutlToolDockable)?.ToolContext.Extension,
-                    Is.SameAs(HistoryTabExtension.Instance));
+                    Is.SameAs(HistoryTabExtension.Instance)
+                );
             });
         }
         finally
@@ -471,7 +511,12 @@ public class DockTabAddButtonTests
         pins.Clear();
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1000,
+            Height = 800,
+        };
 
         try
         {
@@ -482,7 +527,8 @@ public class DockTabAddButtonTests
             NewToolTabDockable left = factory.OpenNewToolTab(factory.GetAnchoredDock(DockAnchor.Left)!);
             NewToolTabDockable bottom = factory.OpenNewToolTab(factory.GetAnchoredDock(DockAnchor.Bottom)!);
             HeadlessTestHelpers.Settle();
-            NewToolTabView leftPage = view.GetVisualDescendants().OfType<NewToolTabView>()
+            NewToolTabView leftPage = view.GetVisualDescendants()
+                .OfType<NewToolTabView>()
                 .Single(page => ReferenceEquals(page.DataContext, left));
 
             Button historyPin = FindPinButton(leftPage, HistoryTabExtension.Instance);
@@ -495,7 +541,8 @@ public class DockTabAddButtonTests
 
             historyPin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
-            FindPinButton(leftPage, ColorScopesTabExtension.Instance).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            FindPinButton(leftPage, ColorScopesTabExtension.Instance)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
 
             ToolTabExtension[] pinnedOrder = [HistoryTabExtension.Instance, ColorScopesTabExtension.Instance];
@@ -504,32 +551,44 @@ public class DockTabAddButtonTests
                 Assert.That(left.PinnedItems.Select(item => item.Extension), Is.EqualTo(pinnedOrder));
                 Assert.That(left.AvailableItems.Select(item => item.Extension), Has.None.AnyOf(pinnedOrder));
                 Assert.That(left.ShowsToolsHeader, Is.True);
-                Assert.That(ToolTip.GetTip(FindPinButton(leftPage, HistoryTabExtension.Instance)), Is.EqualTo(Strings.NewToolTab_Unpin));
+                Assert.That(
+                    ToolTip.GetTip(FindPinButton(leftPage, HistoryTabExtension.Instance)),
+                    Is.EqualTo(Strings.NewToolTab_Unpin)
+                );
                 // Pins are a user preference, saved with the settings rather than the project.
                 Assert.That(
                     pins,
-                    Is.EqualTo(new[]
-                    {
-                        NewToolTabDockable.GetPinKey(HistoryTabExtension.Instance),
-                        NewToolTabDockable.GetPinKey(ColorScopesTabExtension.Instance),
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            NewToolTabDockable.GetPinKey(HistoryTabExtension.Instance),
+                            NewToolTabDockable.GetPinKey(ColorScopesTabExtension.Instance),
+                        }
+                    )
+                );
                 Assert.That(
                     bottom.PinnedItems.Select(item => item.Extension),
                     Is.EqualTo(pinnedOrder),
-                    "Another empty tab picks the pins up while it is shown.");
+                    "Another empty tab picks the pins up while it is shown."
+                );
             });
 
             // A pinned tool that is already open waits with the other open tools.
             Assert.That(left.Open(HistoryTabExtension.Instance), Is.True);
             HeadlessTestHelpers.Settle();
-            NewToolTabView bottomPage = view.GetVisualDescendants().OfType<NewToolTabView>()
+            NewToolTabView bottomPage = view.GetVisualDescendants()
+                .OfType<NewToolTabView>()
                 .Single(page => ReferenceEquals(page.DataContext, bottom));
             Assert.Multiple(() =>
             {
-                Assert.That(bottom.PinnedItems.Select(item => item.Extension), Is.EqualTo(new[] { ColorScopesTabExtension.Instance }));
+                Assert.That(
+                    bottom.PinnedItems.Select(item => item.Extension),
+                    Is.EqualTo(new[] { ColorScopesTabExtension.Instance })
+                );
                 Assert.That(
                     bottom.OpenItems.Single(item => item.Extension == HistoryTabExtension.Instance).IsPinned,
-                    Is.True);
+                    Is.True
+                );
             });
 
             // Enter opens the first pinned tool.
@@ -537,14 +596,19 @@ public class DockTabAddButtonTests
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             HeadlessTestHelpers.Settle();
             Assert.That(
-                (factory.GetAnchoredDock(DockAnchor.Bottom)!.ActiveDockable as BeutlToolDockable)?.ToolContext.Extension,
-                Is.SameAs(ColorScopesTabExtension.Instance));
+                (factory.GetAnchoredDock(DockAnchor.Bottom)!.ActiveDockable as BeutlToolDockable)
+                    ?.ToolContext
+                    .Extension,
+                Is.SameAs(ColorScopesTabExtension.Instance)
+            );
 
             NewToolTabDockable third = factory.OpenNewToolTab(factory.GetAnchoredDock(DockAnchor.Left)!);
             HeadlessTestHelpers.Settle();
-            NewToolTabView thirdPage = view.GetVisualDescendants().OfType<NewToolTabView>()
+            NewToolTabView thirdPage = view.GetVisualDescendants()
+                .OfType<NewToolTabView>()
                 .Single(page => ReferenceEquals(page.DataContext, third));
-            FindPinButton(thirdPage, ColorScopesTabExtension.Instance).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            FindPinButton(thirdPage, ColorScopesTabExtension.Instance)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -553,7 +617,8 @@ public class DockTabAddButtonTests
                 Assert.That(third.PinnedItems, Is.Empty, "History is pinned but open.");
                 Assert.That(
                     third.AvailableItems.Select(item => item.Extension),
-                    Does.Contain(ColorScopesTabExtension.Instance));
+                    Does.Contain(ColorScopesTabExtension.Instance)
+                );
             });
         }
         finally
@@ -571,7 +636,12 @@ public class DockTabAddButtonTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-add-live");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
 
         try
         {
@@ -587,13 +657,17 @@ public class DockTabAddButtonTests
 
             Assert.That(
                 editor.DockHost.OpenToolTabFromExtension(
-                    HistoryTabExtension.Instance, factory.GetAnchoredDock(DockAnchor.Right)),
-                Is.True);
+                    HistoryTabExtension.Instance,
+                    factory.GetAnchoredDock(DockAnchor.Right)
+                ),
+                Is.True
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.That(FindToolButton(page, HistoryTabExtension.Instance).IsEnabled, Is.False);
 
-            BeutlToolDockable history = factory.EnumerateTools()
+            BeutlToolDockable history = factory
+                .EnumerateTools()
                 .Single(tool => tool.ToolContext.Extension == HistoryTabExtension.Instance);
             editor.DockHost.CloseToolTab(history.ToolContext);
             HeadlessTestHelpers.Settle();
@@ -641,7 +715,8 @@ public class DockTabAddButtonTests
                 Assert.That(
                     ((NewToolTabDockable)restoredLeft.VisibleDockables[0]).FocusOnShow,
                     Is.False,
-                    "A restored empty tab must not take the keyboard from the editor.");
+                    "A restored empty tab must not take the keyboard from the editor."
+                );
             });
         }
         finally
@@ -677,10 +752,15 @@ public class DockTabAddButtonTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(restored.Factory.EnumerateTools(), Is.Empty, "The empty tab is the user's layout, not a broken one.");
+                Assert.That(
+                    restored.Factory.EnumerateTools(),
+                    Is.Empty,
+                    "The empty tab is the user's layout, not a broken one."
+                );
                 Assert.That(
                     BeutlDockFactory.Traverse(restored.Layout.Value).OfType<NewToolTabDockable>().Count(),
-                    Is.EqualTo(1));
+                    Is.EqualTo(1)
+                );
             });
         }
         finally
@@ -696,7 +776,8 @@ public class DockTabAddButtonTests
             Assert.That(factory.EnumerateTools(), Is.Empty, "Applying a saved layout keeps it as saved.");
             Assert.That(
                 BeutlDockFactory.Traverse(editor.DockHost.Layout.Value).OfType<NewToolTabDockable>().Count(),
-                Is.EqualTo(1));
+                Is.EqualTo(1)
+            );
         });
     }
 
@@ -718,14 +799,20 @@ public class DockTabAddButtonTests
         Assert.That(newTab.AvailableItems, Has.Count.GreaterThanOrEqualTo(8));
 
         var page = new NewToolTabView { DataContext = newTab };
-        var window = new Window { Content = page, Width = width, Height = 600 };
+        var window = new Window
+        {
+            Content = page,
+            Width = width,
+            Height = 600,
+        };
 
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
 
-            Control[] tiles = Enumerable.Range(0, 8)
+            Control[] tiles = Enumerable
+                .Range(0, 8)
                 .Select(index => page.AvailableList.TryGetElement(index))
                 .OfType<Control>()
                 .ToArray();
@@ -735,14 +822,18 @@ public class DockTabAddButtonTests
             {
                 Assert.That(tiles.Select(tile => Math.Round(tile.Bounds.X)).Distinct().Count(), Is.EqualTo(columns));
                 // Long names wrap rather than widen a tile past its column.
-                Assert.That(tiles.Max(tile => tile.Bounds.Right), Is.LessThanOrEqualTo(page.AvailableList.Bounds.Width + 0.5));
+                Assert.That(
+                    tiles.Max(tile => tile.Bounds.Right),
+                    Is.LessThanOrEqualTo(page.AvailableList.Bounds.Width + 0.5)
+                );
                 Assert.That(tiles.Select(tile => tile.Bounds.Height).Distinct().Count(), Is.EqualTo(1));
                 foreach (TextBlock name in tiles.SelectMany(tile => tile.GetVisualDescendants().OfType<TextBlock>()))
                 {
                     Assert.That(
                         name.TextLayout.TextLines.Any(line => line.HasCollapsed),
                         Is.False,
-                        $"'{name.Text}' should wrap within two lines, not be cut off.");
+                        $"'{name.Text}' should wrap within two lines, not be cut off."
+                    );
                 }
             });
         }
@@ -762,7 +853,12 @@ public class DockTabAddButtonTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-add-installed");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
         var installed = new InstalledToolTabExtension();
 
         try
@@ -809,7 +905,12 @@ public class DockTabAddButtonTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-add-hidden-release");
 
         var view = new EditView { DataContext = editor };
-        var window = new Window { Content = view, Width = 900, Height = 700 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 900,
+            Height = 700,
+        };
         var installed = new InstalledToolTabExtension();
 
         try
@@ -829,8 +930,11 @@ public class DockTabAddButtonTests
             factory.SetActiveDockable(neighbour);
             HeadlessTestHelpers.Settle();
             Assert.That(
-                view.GetVisualDescendants().OfType<NewToolTabView>().Any(page => ReferenceEquals(page.DataContext, newTab)),
-                Is.False);
+                view.GetVisualDescendants()
+                    .OfType<NewToolTabView>()
+                    .Any(page => ReferenceEquals(page.DataContext, newTab)),
+                Is.False
+            );
 
             _ = TestShell.Extensions.RemoveExtensions(packageId);
             HeadlessTestHelpers.Settle();
@@ -950,11 +1054,14 @@ public class DockTabAddButtonTests
     // Renders frames until the visual's opacity, which fades like a list row's actions, reaches the given value.
     internal static Task UntilOpacity(Visual visual, double opacity)
     {
-        return HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return visual.Opacity == opacity;
-        }, message: $"The opacity did not reach {opacity}.");
+        return HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return visual.Opacity == opacity;
+            },
+            message: $"The opacity did not reach {opacity}."
+        );
     }
 
     private static ToolTabAddButton? FindAddButton(Visual root)
@@ -966,15 +1073,18 @@ public class DockTabAddButtonTests
     private static Panel FindToolRow(NewToolTabView page, ToolTabExtension extension)
     {
         var newTab = (NewToolTabDockable)page.DataContext!;
-        foreach ((IReadOnlyList<NewToolTabItem> items, ItemsRepeater list) in new[]
-                 {
-                     (newTab.PinnedItems, page.PinnedList),
-                     (newTab.AvailableItems, page.AvailableList),
-                     (newTab.OpenItems, page.OpenList),
-                 })
+        foreach (
+            (IReadOnlyList<NewToolTabItem> items, ItemsRepeater list) in new[]
+            {
+                (newTab.PinnedItems, page.PinnedList),
+                (newTab.AvailableItems, page.AvailableList),
+                (newTab.OpenItems, page.OpenList),
+            }
+        )
         {
             int index = items.ToList().FindIndex(item => ReferenceEquals(item.Extension, extension));
-            if (index < 0) continue;
+            if (index < 0)
+                continue;
 
             var row = (Panel)list.GetOrCreateElement(index);
             Assert.That(row.DataContext, Is.SameAs(items[index]));
@@ -1005,9 +1115,7 @@ public class DockTabAddButtonTests
 
         public override bool CanMultiple => true;
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out Control? control)
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             control = null;
             return false;
@@ -1015,7 +1123,8 @@ public class DockTabAddButtonTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IToolContext? context)
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = null;
             return false;
@@ -1026,9 +1135,7 @@ public class DockTabAddButtonTests
     {
         public override bool CanMultiple => true;
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out Control? control)
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             control = null;
             return false;
@@ -1036,7 +1143,8 @@ public class DockTabAddButtonTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IToolContext? context)
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = null!;
             return true;
@@ -1050,9 +1158,7 @@ public class DockTabAddButtonTests
 
         public override bool CanMultiple => false;
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out Control? control)
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             control = null;
             return false;
@@ -1060,7 +1166,8 @@ public class DockTabAddButtonTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IToolContext? context)
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = null;
             return false;

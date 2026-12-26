@@ -1,10 +1,8 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
-
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.ViewModels;
-
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Views;
@@ -18,14 +16,21 @@ public partial class PlayerView
             return;
 
         var menu = new FAMenuFlyout();
-        foreach ((TimeDisplayFormat format, string name) in new[]
+        foreach (
+            (TimeDisplayFormat format, string name) in new[]
+            {
+                (TimeDisplayFormat.Time, SettingsStrings.TimeDisplayFormat_Time),
+                (TimeDisplayFormat.Timecode, SettingsStrings.TimeDisplayFormat_Timecode),
+                (TimeDisplayFormat.Frames, SettingsStrings.TimeDisplayFormat_Frames),
+            }
+        )
         {
-            (TimeDisplayFormat.Time, SettingsStrings.TimeDisplayFormat_Time),
-            (TimeDisplayFormat.Timecode, SettingsStrings.TimeDisplayFormat_Timecode),
-            (TimeDisplayFormat.Frames, SettingsStrings.TimeDisplayFormat_Frames),
-        })
-        {
-            var item = new FARadioMenuFlyoutItem { Text = name, Tag = format, GroupName = nameof(TimeDisplayFormat) };
+            var item = new FARadioMenuFlyoutItem
+            {
+                Text = name,
+                Tag = format,
+                GroupName = nameof(TimeDisplayFormat),
+            };
             item.Click += OnTimeDisplayFormatClick;
             UsageTracking.SetFeature(item, "Preview.TimeDisplayFormat");
             menu.Items.Add(item);
@@ -47,7 +52,10 @@ public partial class PlayerView
 
     private void OnTimeDisplayFormatClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is FARadioMenuFlyoutItem { Tag: TimeDisplayFormat format } && DataContext is PlayerViewModel viewModel)
+        if (
+            sender is FARadioMenuFlyoutItem { Tag: TimeDisplayFormat format }
+            && DataContext is PlayerViewModel viewModel
+        )
             viewModel.TimeDisplayFormat.Value = format;
     }
 }

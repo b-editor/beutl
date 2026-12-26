@@ -249,7 +249,7 @@ public class ExpressionWiggleTests
     {
         var owner = new TestEngineObject
         {
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)) }
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)) },
         };
         owner.Value.Expression = new StringExpression<double>("Wiggle(2, 10, seed: 42)");
         double expected = At(0.375, Property.CreateExpression(0.0)).Wiggle(2, 10, seed: 42);
@@ -299,10 +299,16 @@ public class ExpressionWiggleTests
             Assert.That(offset.Y, Is.InRange(-amplitude, amplitude));
             Assert.That(offset.Z, Is.InRange(-amplitude, amplitude));
             Assert.That(new[] { offset.X, offset.Y, offset.Z }, Is.Unique);
-            Assert.That(result, Is.EqualTo(new Vector3(
-                (float)(baseline.X + globals.Wiggle(2, amplitude, 3, seed: 42)),
-                (float)(baseline.Y + WiggleNoise.Sample(0.75, 3, 0x910A2DEC89025CEBUL) * amplitude),
-                (float)(baseline.Z + WiggleNoise.Sample(0.75, 3, 0x975835DE1C9756E4UL) * amplitude))));
+            Assert.That(
+                result,
+                Is.EqualTo(
+                    new Vector3(
+                        (float)(baseline.X + globals.Wiggle(2, amplitude, 3, seed: 42)),
+                        (float)(baseline.Y + WiggleNoise.Sample(0.75, 3, 0x910A2DEC89025CEBUL) * amplitude),
+                        (float)(baseline.Z + WiggleNoise.Sample(0.75, 3, 0x975835DE1C9756E4UL) * amplitude)
+                    )
+                )
+            );
         }
     }
 
@@ -334,7 +340,11 @@ public class ExpressionWiggleTests
         var repeated = AtValue(0.375, property).WiggleValue(2, 10, 3);
 
         static (int, int, int) Bits(Vector3 value) =>
-            (BitConverter.SingleToInt32Bits(value.X), BitConverter.SingleToInt32Bits(value.Y), BitConverter.SingleToInt32Bits(value.Z));
+            (
+                BitConverter.SingleToInt32Bits(value.X),
+                BitConverter.SingleToInt32Bits(value.Y),
+                BitConverter.SingleToInt32Bits(value.Z)
+            );
 
         Assert.That(Bits(repeated), Is.EqualTo(Bits(first)));
     }
@@ -347,7 +357,9 @@ public class ExpressionWiggleTests
         var otherOwner = new TestEngineObject { Id = { Value = new Guid("01234567-89ab-cdef-0123-456789abcdee") } };
         var first = MakeProperty(owner, "Position", Vector3.One);
         var second = MakeProperty(otherOwner, "Position", Vector3.One);
-        var expression = new StringExpression<Vector3>(explicitSeed ? "WiggleValue(2, 10, 3, seed: -42)" : "WiggleValue(2, 10, 3)");
+        var expression = new StringExpression<Vector3>(
+            explicitSeed ? "WiggleValue(2, 10, 3, seed: -42)" : "WiggleValue(2, 10, 3)"
+        );
         first.Expression = second.Expression = expression;
 
         var context = new CompositionContext(MediaTime.FromSeconds(0.375));
@@ -433,7 +445,10 @@ public class ExpressionWiggleTests
     {
         var globals = AtValue(0.375, Property.CreateExpression(BitConverter.Int64BitsToDouble(long.MinValue)));
 
-        Assert.That(BitConverter.DoubleToInt64Bits(globals.WiggleValue(2, amplitude, octaves, seed: 42)), Is.EqualTo(long.MinValue));
+        Assert.That(
+            BitConverter.DoubleToInt64Bits(globals.WiggleValue(2, amplitude, octaves, seed: 42)),
+            Is.EqualTo(long.MinValue)
+        );
     }
 
     [Test]
@@ -441,7 +456,9 @@ public class ExpressionWiggleTests
     {
         var property = new AnimatableProperty<Vector3>(new Vector3(400, -400, 700));
         property.SetAttributes("Position", []);
-        property.SetKeyFrameAnimation(TestAnimations.Linear(new Vector3(8, 16, 32), new Vector3(24, 48, 64), MediaTime.FromSeconds(1)));
+        property.SetKeyFrameAnimation(
+            TestAnimations.Linear(new Vector3(8, 16, 32), new Vector3(24, 48, 64), MediaTime.FromSeconds(1))
+        );
         property.Expression = new StringExpression<Vector3>("WiggleValue(2, 10, 3, seed: 42)");
 
         const double time = 0.375;
@@ -501,7 +518,11 @@ public class ExpressionWiggleTests
     {
         var transform = new TranslateTransform(10, 20);
         const string script = "WiggleValue(2, 10, 3, seed: 42)";
-        Assert.That(ComponentExpression<Point, float>.TryParse(script, out var expressions, out var error), Is.True, error);
+        Assert.That(
+            ComponentExpression<Point, float>.TryParse(script, out var expressions, out var error),
+            Is.True,
+            error
+        );
         transform.X.Expression = expressions![0];
         transform.Y.Expression = expressions[1];
         var context = new CompositionContext(MediaTime.FromSeconds(0.375));
@@ -520,11 +541,11 @@ public class ExpressionWiggleTests
         }
     }
 
-    private static ExpressionGlobals At(double seconds, IProperty property)
-        => new(TestHelper.CreateExpressionContext(MediaTime.FromSeconds(seconds), property));
+    private static ExpressionGlobals At(double seconds, IProperty property) =>
+        new(TestHelper.CreateExpressionContext(MediaTime.FromSeconds(seconds), property));
 
-    private static ExpressionGlobals<T> AtValue<T>(double seconds, IProperty<T> property)
-        => new(TestHelper.CreateExpressionContext(MediaTime.FromSeconds(seconds), property), null);
+    private static ExpressionGlobals<T> AtValue<T>(double seconds, IProperty<T> property) =>
+        new(TestHelper.CreateExpressionContext(MediaTime.FromSeconds(seconds), property), null);
 
     private static IExpressionProperty<T> MakeProperty<T>(EngineObject owner, string name, T value)
     {

@@ -2,13 +2,10 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-
 using Avalonia;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-
 using Beutl.Extensibility;
-
 using RelativeUnit = Beutl.Graphics.RelativeUnit;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -45,7 +42,8 @@ internal abstract partial class VectorValues
     // number, in which a comma can stand before the decimals or after the thousands. The last is empty while it is yet to come.
     protected static string[]? SplitNumbers(string? text, Func<string, bool> isNumber)
     {
-        if (string.IsNullOrWhiteSpace(text)) return null;
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
 
         bool isDecimalComma = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator == ",";
         text = isDecimalComma ? text.Trim() : Thousands().Replace(text.Trim(), number => number.Value.Replace(",", ""));
@@ -57,7 +55,9 @@ internal abstract partial class VectorValues
         parts = Spaces().Split(text);
         return parts.Length > 1 && !isNumber(text) && AreNumbers(parts) ? parts : null;
 
-        bool AreNumbers(string[] all) => all[0].Length > 0 && all.Index().All(part => isNumber(part.Item) || (part.Item.Length == 0 && part.Index == all.Length - 1));
+        bool AreNumbers(string[] all) =>
+            all[0].Length > 0
+            && all.Index().All(part => isNumber(part.Item) || (part.Item.Length == 0 && part.Index == all.Length - 1));
     }
 
     [GeneratedRegex(@"\s*[,;、，；]\s*")]
@@ -77,17 +77,27 @@ internal abstract partial class VectorValues
     // The component that the first of several numbers goes to.
     protected static int FirstOf(int index) => Math.Max(index, 0);
 
-    protected static int EditedComponents(int index, int count, bool allComponents)
-        => allComponents ? (1 << count) - 1 : index >= 0 ? 1 << index : 0;
+    protected static int EditedComponents(int index, int count, bool allComponents) =>
+        allComponents ? (1 << count) - 1
+        : index >= 0 ? 1 << index
+        : 0;
 
     // The values after a scrub moves the component at index by delta, or every component for -1.
     protected static T[] Scrubbed<T>(T[] values, int index, T delta)
-        where T : INumber<T>
-        => [.. values.Select((value, i) => index < 0 || index == i ? NumberEditorHelper.AddPreservingScale(value, delta) : value)];
+        where T : INumber<T> =>
+        [
+            .. values.Select(
+                (value, i) => index < 0 || index == i ? NumberEditorHelper.AddPreservingScale(value, delta) : value
+            ),
+        ];
 
     protected static T[] MovedPoint<T>(T[] values, T x, T y)
-        where T : INumber<T>
-        => [NumberEditorHelper.AddPreservingScale(values[0], x), NumberEditorHelper.AddPreservingScale(values[1], y), .. values[2..]];
+        where T : INumber<T> =>
+        [
+            NumberEditorHelper.AddPreservingScale(values[0], x),
+            NumberEditorHelper.AddPreservingScale(values[1], y),
+            .. values[2..],
+        ];
 
     protected const int PointComponents = 0b11;
 
@@ -98,7 +108,8 @@ internal abstract partial class VectorValues
         int changed = 0;
         for (int i = 0; i < values.Length; i++)
         {
-            if ((filled & (1 << i)) == 0 || values[i] == before[i]) continue;
+            if ((filled & (1 << i)) == 0 || values[i] == before[i])
+                continue;
 
             values[i] = before[i];
             changed |= 1 << i;
@@ -125,7 +136,12 @@ internal abstract partial class VectorValues
 
     // One pulse when a value the handlers kept crossed its reference: the component of references, or zero.
     protected static void PulseIfCrossed<T>(
-        VectorEditorBase editor, T[] oldValues, T[] values, ITuple? references, ulong timestamp)
+        VectorEditorBase editor,
+        T[] oldValues,
+        T[] values,
+        ITuple? references,
+        ulong timestamp
+    )
         where T : INumber<T>
     {
         for (int i = 0; i < values.Length; i++)
@@ -150,6 +166,7 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     private readonly TElement[] _values;
     private readonly TElement[] _oldValues;
     private bool _hasUnderlyingComponentEdit;
+
     // The values before a list in the box being edited went on into others, and the components that the last one filled. These get
     // their value back when the text becomes a shorter list or one number, as every key that is typed edits them.
     private (TElement[] Before, int Filled)? _list;
@@ -158,7 +175,8 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     public NumberVectorValues(
         VectorEditorBase editor,
         DirectPropertyBase<TElement>[] properties,
-        Func<TElement[], TElement[], RoutedEvent, RoutedEventArgs> createEventArgs)
+        Func<TElement[], TElement[], RoutedEvent, RoutedEventArgs> createEventArgs
+    )
     {
         _editor = editor;
         _properties = properties;
@@ -177,7 +195,10 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
 
     // Reads the value to increment and the focused value from context; toEdit and toComponents convert to and from it.
     public void ReadFrom<TEdit>(
-        IValueEditorContext<TEdit> context, Func<TElement[], TEdit> toEdit, Func<TEdit, TElement[]> toComponents)
+        IValueEditorContext<TEdit> context,
+        Func<TElement[], TEdit> toEdit,
+        Func<TEdit, TElement[]> toComponents
+    )
     {
         ReadIncrementValues = () => toComponents(context.GetIncrementValue(toEdit(_values)));
         ReadFocusedValues = () => context.TryGetFocusedEditValue(out TEdit? focused) ? toComponents(focused) : null;
@@ -210,13 +231,16 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     {
         TElement display = focused && ReadFocusedValues?.Invoke() is { } values ? values[index] : _values[index];
         // As in the box of one number, a field shows few digits until it is edited.
-        _editor.SetText(index, !focused && _editor.EditorStyle == PropertyEditorStyle.Field
-            ? TextAtRest(index, _editor.DecimalsAtRest)
-            : NumberEditorHelper.Format(display, NumberFormat));
+        _editor.SetText(
+            index,
+            !focused && _editor.EditorStyle == PropertyEditorStyle.Field
+                ? TextAtRest(index, _editor.DecimalsAtRest)
+                : NumberEditorHelper.Format(display, NumberFormat)
+        );
     }
 
-    public override string TextAtRest(int index, int decimals)
-        => NumberEditorHelper.FormatShort(_values[index], NumberFormat, decimals);
+    public override string TextAtRest(int index, int decimals) =>
+        NumberEditorHelper.FormatShort(_values[index], NumberFormat, decimals);
 
     public override void Snapshot()
     {
@@ -257,7 +281,12 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         foreach ((int i, string number) in numbers.Index())
         {
             int component = FirstOf(index) + i;
-            if (component >= newValues.Length || !NumberEditorHelper.TryParse(number, out TElement? value) || value is null) break;
+            if (
+                component >= newValues.Length
+                || !NumberEditorHelper.TryParse(number, out TElement? value)
+                || value is null
+            )
+                break;
 
             newValues[component] = value;
             filled |= 1 << component;
@@ -273,7 +302,10 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         }
 
         _editor.RaiseValueChanged(
-            _createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent), edited, isUnderlyingEdit: focused is not null);
+            _createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent),
+            edited,
+            isUnderlyingEdit: focused is not null
+        );
     }
 
     public override void Edit(int index, string? newText, string? oldText)
@@ -290,8 +322,15 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
             return;
         }
 
-        if (!NumberEditorHelper.TryParseEdit(newText, oldText, out TElement? newValue, out TElement? oldValue,
-                allowSameValue: _editor.IsUniformValue))
+        if (
+            !NumberEditorHelper.TryParseEdit(
+                newText,
+                oldText,
+                out TElement? newValue,
+                out TElement? oldValue,
+                allowSameValue: _editor.IsUniformValue
+            )
+        )
             return;
 
         TElement[] oldValues = Edited(_values, index, oldValue, _editor.IsUniformValue);
@@ -340,8 +379,11 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
 
         bool uniform = _editor.IsUniformValue;
         TElement[] newValues = Edited(focusedValues, index, value, uniform);
-        _editor.RaiseValueChanged(_createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent),
-            EditedComponents(index, _values.Length, uniform), isUnderlyingEdit: true);
+        _editor.RaiseValueChanged(
+            _createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent),
+            EditedComponents(index, _values.Length, uniform),
+            isUnderlyingEdit: true
+        );
     }
 
     private void ApplyValueChange(int index, TElement value, TElement[] oldValues, TElement[]? input = null)
@@ -359,8 +401,10 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
             newValues[index] = value;
         }
 
-        _editor.RaiseValueChanged(_createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent),
-            EditedComponents(index, _values.Length, uniform));
+        _editor.RaiseValueChanged(
+            _createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent),
+            EditedComponents(index, _values.Length, uniform)
+        );
     }
 
     public override void Scrub(int index, ref HeaderScrubGesture scrub, PointerEventArgs e)
@@ -380,8 +424,10 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         else
         {
             ApplyScrub(
-                Scrubbed(ReadIncrementValues?.Invoke() ?? oldValues, index, delta), oldValues,
-                EditedComponents(index, _values.Length, allComponents: index < 0));
+                Scrubbed(ReadIncrementValues?.Invoke() ?? oldValues, index, delta),
+                oldValues,
+                EditedComponents(index, _values.Length, allComponents: index < 0)
+            );
         }
 
         // The handlers have written the accepted values back, including shared-axis constraints.
@@ -393,7 +439,10 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         (TElement x, TElement y) = scrub.NextDeltas<TElement>(_editor, e);
         TElement[] oldValues = [.. _values];
         ApplyScrub(
-            MovedPoint(ReadIncrementValues?.Invoke() ?? oldValues, x * SmallChange, y * SmallChange), oldValues, PointComponents);
+            MovedPoint(ReadIncrementValues?.Invoke() ?? oldValues, x * SmallChange, y * SmallChange),
+            oldValues,
+            PointComponents
+        );
         PulseIfCrossed(_editor, oldValues, _values, _editor.HapticReferenceValues, e.Timestamp);
     }
 
@@ -402,7 +451,10 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         for (int i = 0; i < newValues.Length; i++)
             Set(i, newValues[i]);
 
-        _editor.RaiseValueChanged(_createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent), editedComponents);
+        _editor.RaiseValueChanged(
+            _createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent),
+            editedComponents
+        );
     }
 
     // From the last component to the first, the order of FirstValue = SecondValue = value.
@@ -424,6 +476,7 @@ internal sealed class RelativeVectorValues : VectorValues
     private readonly float[] _oldValues;
     private RelativeUnit _unit;
     private RelativeUnit _oldUnit;
+
     // As in NumberVectorValues.
     private (float[] Before, int Filled)? _list;
 
@@ -432,7 +485,8 @@ internal sealed class RelativeVectorValues : VectorValues
         VectorEditorBase editor,
         DirectPropertyBase<float>[] properties,
         DirectPropertyBase<RelativeUnit> unitProperty,
-        Func<float[], RelativeUnit, float[], RelativeUnit, RoutedEvent, RoutedEventArgs> createEventArgs)
+        Func<float[], RelativeUnit, float[], RelativeUnit, RoutedEvent, RoutedEventArgs> createEventArgs
+    )
     {
         _editor = editor;
         _properties = properties;
@@ -454,7 +508,8 @@ internal sealed class RelativeVectorValues : VectorValues
     public void ReadFrom<TEdit>(
         IValueEditorContext<TEdit> context,
         Func<float[], RelativeUnit, TEdit> toEdit,
-        Func<TEdit, (float[] Values, RelativeUnit Unit)> toComponents)
+        Func<TEdit, (float[] Values, RelativeUnit Unit)> toComponents
+    )
     {
         ReadIncrementValues = () => toComponents(context.GetIncrementValue(toEdit(_values, _unit))).Values;
         ReadFocusedValues = () => context.TryGetFocusedEditValue(out TEdit? focused) ? toComponents(focused) : null;
@@ -476,11 +531,11 @@ internal sealed class RelativeVectorValues : VectorValues
         }
     }
 
-    private static string FormatRelative(float value, RelativeUnit unit)
-        => unit == RelativeUnit.Relative ? $"{value * 100:0.###}%" : $"{value}";
+    private static string FormatRelative(float value, RelativeUnit unit) =>
+        unit == RelativeUnit.Relative ? $"{value * 100:0.###}%" : $"{value}";
 
-    public override string TextAtRest(int index, int decimals)
-        => _unit == RelativeUnit.Relative
+    public override string TextAtRest(int index, int decimals) =>
+        _unit == RelativeUnit.Relative
             ? NumberEditorHelper.FormatShort(Math.Round(_values[index] * 100d, 3), null, decimals) + "%"
             : NumberEditorHelper.FormatShort(_values[index], null, decimals);
 
@@ -498,9 +553,12 @@ internal sealed class RelativeVectorValues : VectorValues
         }
         else
         {
-            _editor.SetText(index, !focused && _editor.EditorStyle == PropertyEditorStyle.Field
-                ? TextAtRest(index, _editor.DecimalsAtRest)
-                : FormatRelative(_values[index], _unit));
+            _editor.SetText(
+                index,
+                !focused && _editor.EditorStyle == PropertyEditorStyle.Field
+                    ? TextAtRest(index, _editor.DecimalsAtRest)
+                    : FormatRelative(_values[index], _unit)
+            );
         }
     }
 
@@ -520,7 +578,9 @@ internal sealed class RelativeVectorValues : VectorValues
 
         if (changed)
         {
-            _editor.RaiseEvent(_createEventArgs(_values, _unit, _oldValues, _oldUnit, PropertyEditor.ValueConfirmedEvent));
+            _editor.RaiseEvent(
+                _createEventArgs(_values, _unit, _oldValues, _oldUnit, PropertyEditor.ValueConfirmedEvent)
+            );
         }
     }
 
@@ -529,9 +589,10 @@ internal sealed class RelativeVectorValues : VectorValues
     private static bool IsNumber(string? text) => RelativeUnitParser.TryParse(text, out _, out _);
 
     // A value has one unit, so a list with two is none.
-    private string[]? SeveralNumbers(string? text)
-        => _editor.TakesSeveralNumbers && SplitNumbers(text, IsNumber) is { } numbers
-           && numbers.Where(number => number.Length > 0).Select(UnitOf).Distinct().Count() == 1
+    private string[]? SeveralNumbers(string? text) =>
+        _editor.TakesSeveralNumbers
+        && SplitNumbers(text, IsNumber) is { } numbers
+        && numbers.Where(number => number.Length > 0).Select(UnitOf).Distinct().Count() == 1
             ? numbers
             : null;
 
@@ -553,7 +614,11 @@ internal sealed class RelativeVectorValues : VectorValues
         foreach ((int i, string number) in numbers.Index())
         {
             int component = FirstOf(index) + i;
-            if (component >= newValues.Length || !RelativeUnitParser.TryParse(number, out float value, out RelativeUnit partUnit)) break;
+            if (
+                component >= newValues.Length
+                || !RelativeUnitParser.TryParse(number, out float value, out RelativeUnit partUnit)
+            )
+                break;
 
             unit = partUnit;
             newValues[component] = value;
@@ -573,7 +638,9 @@ internal sealed class RelativeVectorValues : VectorValues
 
         _editor.RaiseValueChanged(
             _createEventArgs(newValues, unit, oldValues, oldUnit, PropertyEditor.ValueChangedEvent),
-            edited, isUnderlyingEdit: focused is not null);
+            edited,
+            isUnderlyingEdit: focused is not null
+        );
     }
 
     public override void Edit(int index, string? newText, string? oldText)
@@ -590,11 +657,17 @@ internal sealed class RelativeVectorValues : VectorValues
             return;
         }
 
-        if (!RelativeUnitParser.TryParseEdit(
-            newText, oldText,
-            out float newValue, out RelativeUnit newUnit,
-            out float oldValue, out RelativeUnit oldUnit,
-            allowSameValue: _editor.IsUniformValue))
+        if (
+            !RelativeUnitParser.TryParseEdit(
+                newText,
+                oldText,
+                out float newValue,
+                out RelativeUnit newUnit,
+                out float oldValue,
+                out RelativeUnit oldUnit,
+                allowSameValue: _editor.IsUniformValue
+            )
+        )
         {
             return;
         }
@@ -633,12 +706,22 @@ internal sealed class RelativeVectorValues : VectorValues
         return true;
     }
 
-    private void ApplyFocusedValueChange(int index, float value, RelativeUnit unit, float[] focusedValues, float[] oldValues, RelativeUnit oldUnit)
+    private void ApplyFocusedValueChange(
+        int index,
+        float value,
+        RelativeUnit unit,
+        float[] focusedValues,
+        float[] oldValues,
+        RelativeUnit oldUnit
+    )
     {
         bool uniform = _editor.IsUniformValue;
         float[] newValues = Edited(focusedValues, index, value, uniform);
-        _editor.RaiseValueChanged(_createEventArgs(newValues, unit, oldValues, oldUnit, PropertyEditor.ValueChangedEvent),
-            EditedComponents(index, _values.Length, uniform), isUnderlyingEdit: true);
+        _editor.RaiseValueChanged(
+            _createEventArgs(newValues, unit, oldValues, oldUnit, PropertyEditor.ValueChangedEvent),
+            EditedComponents(index, _values.Length, uniform),
+            isUnderlyingEdit: true
+        );
     }
 
     // A pixel is a percent of a relative value and a whole unit of an absolute one, the small step of the wheel.
@@ -647,8 +730,11 @@ internal sealed class RelativeVectorValues : VectorValues
         float delta = scrub.NextDelta<float>(_editor, e) * ScrubStep;
         float[] oldValues = [.. _values];
         ApplyScrub(
-            Scrubbed(ReadIncrementValues?.Invoke() ?? oldValues, index, delta), oldValues,
-            EditedComponents(index, _values.Length, allComponents: index < 0), e);
+            Scrubbed(ReadIncrementValues?.Invoke() ?? oldValues, index, delta),
+            oldValues,
+            EditedComponents(index, _values.Length, allComponents: index < 0),
+            e
+        );
     }
 
     public override void ScrubPoint(ref HeaderScrubGesture scrub, PointerEventArgs e)
@@ -656,7 +742,11 @@ internal sealed class RelativeVectorValues : VectorValues
         (float x, float y) = scrub.NextDeltas<float>(_editor, e);
         float[] oldValues = [.. _values];
         ApplyScrub(
-            MovedPoint(ReadIncrementValues?.Invoke() ?? oldValues, x * ScrubStep, y * ScrubStep), oldValues, PointComponents, e);
+            MovedPoint(ReadIncrementValues?.Invoke() ?? oldValues, x * ScrubStep, y * ScrubStep),
+            oldValues,
+            PointComponents,
+            e
+        );
     }
 
     private float ScrubStep => _unit == RelativeUnit.Relative ? 0.01f : 1f;
@@ -667,13 +757,22 @@ internal sealed class RelativeVectorValues : VectorValues
             Set(i, newValues[i]);
 
         _editor.RaiseValueChanged(
-            _createEventArgs(newValues, _unit, oldValues, _unit, PropertyEditor.ValueChangedEvent), editedComponents);
+            _createEventArgs(newValues, _unit, oldValues, _unit, PropertyEditor.ValueChangedEvent),
+            editedComponents
+        );
 
         // The handlers have written the accepted values back.
         PulseIfCrossed(_editor, oldValues, _values, null, e.Timestamp);
     }
 
-    private void ApplyValueChange(int index, float value, RelativeUnit unit, float[] oldValues, RelativeUnit oldUnit, float[]? input = null)
+    private void ApplyValueChange(
+        int index,
+        float value,
+        RelativeUnit unit,
+        float[] oldValues,
+        RelativeUnit oldUnit,
+        float[]? input = null
+    )
     {
         bool uniform = _editor.IsUniformValue;
         float[] newValues = input ?? [.. _values];
@@ -689,8 +788,10 @@ internal sealed class RelativeVectorValues : VectorValues
             newValues[index] = value;
         }
 
-        _editor.RaiseValueChanged(_createEventArgs(newValues, unit, oldValues, oldUnit, PropertyEditor.ValueChangedEvent),
-            EditedComponents(index, _values.Length, uniform));
+        _editor.RaiseValueChanged(
+            _createEventArgs(newValues, unit, oldValues, oldUnit, PropertyEditor.ValueChangedEvent),
+            EditedComponents(index, _values.Length, uniform)
+        );
     }
 
     // From the last component to the first, the order of FirstValue = SecondValue = value.

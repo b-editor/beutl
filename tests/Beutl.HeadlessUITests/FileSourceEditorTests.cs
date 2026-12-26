@@ -46,7 +46,12 @@ public sealed class FileSourceEditorTests
         var picker = control.FindControl<StorageFileEditor>("FileEditor")!;
         Assert.That(picker.OpenOptions.FileTypeFilter!.Single().Patterns, Is.Empty);
 
-        var window = new Window { Width = 320, Height = 120, Content = control };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 120,
+            Content = control,
+        };
         var first = new DecoderRegistry(new());
         first.Register(video ? BuiltInDecoders.AnimatedImage : BuiltInDecoders.Wave);
         ControlDecoders.SetDecoders(window, first);
@@ -78,7 +83,11 @@ public sealed class FileSourceEditorTests
         using var history = new HistoryScope(holder);
         vm.Accept(ServiceVisitor.For(history.History));
         Confirm(editor, CreateFile("image.psd"));
-        Assert.That(history.History.UndoCount, Is.EqualTo(1), "One confirmation must be handled once, including in lists.");
+        Assert.That(
+            history.History.UndoCount,
+            Is.EqualTo(1),
+            "One confirmation must be handled once, including in lists."
+        );
         Assert.That(holder.Source.Value!.Uri.LocalPath, Is.EqualTo(editor.Value!.FullName));
     }
 
@@ -146,13 +155,21 @@ public sealed class FileSourceEditorTests
         using var history = new HistoryScope(holder);
         var adapter = new EnginePropertyAdapter<ICoreList<TestMediaSource?>>(holder.Sources, holder);
         using var list = new ListEditorViewModel<TestMediaSource?>(adapter);
-        list.Accept(new ServiceVisitor(
-            (typeof(HistoryManager), history.History),
-            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-            (typeof(ExtensionProvider), TestShell.Extensions)));
+        list.Accept(
+            new ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+                (typeof(ExtensionProvider), TestShell.Extensions)
+            )
+        );
         list.IsExpanded.Value = true;
         var view = new ListEditor { DataContext = list };
-        var window = new Window { Content = view, Width = 480, Height = 300 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -167,12 +184,16 @@ public sealed class FileSourceEditorTests
             {
                 HeadlessTestHelpers.Render(3);
                 item = list.Items[0];
-                editor = view.GetVisualDescendants().OfType<StorageFileEditor>()
+                editor = view.GetVisualDescendants()
+                    .OfType<StorageFileEditor>()
                     .Single(control => ReferenceEquals(control.DataContext, item.Context));
             }
             Assert.That(((IPropertyAdapter)item.ItemAccessor).GetAttributes(), Is.Empty);
-            Assert.That(editor.OpenOptions.FileTypeFilter, Is.Null.Or.Empty,
-                "List accessors do not inherit the containing property's file filters.");
+            Assert.That(
+                editor.OpenOptions.FileTypeFilter,
+                Is.Null.Or.Empty,
+                "List accessors do not inherit the containing property's file filters."
+            );
             string firstPath = CreateFile("list-first.psd");
             string secondPath = CreateFile("list-second.psb");
 
@@ -223,7 +244,8 @@ public sealed class FileSourceEditorTests
             Assert.That(holder.Sources[1], Is.SameAs(neighbor));
 
             ListItemEditorViewModel<TestMediaSource?> neighborItem = list.Items[1];
-            StorageFileEditor neighborEditor = view.GetVisualDescendants().OfType<StorageFileEditor>()
+            StorageFileEditor neighborEditor = view.GetVisualDescendants()
+                .OfType<StorageFileEditor>()
                 .Single(control => ReferenceEquals(control.DataContext, neighborItem.Context));
             string neighborPath = CreateFile("neighbor-replaced.psd");
             Confirm(neighborEditor, neighborPath);
@@ -234,7 +256,10 @@ public sealed class FileSourceEditorTests
             RefreshItem();
             Assert.That(holder.Sources[1], Is.SameAs(neighbor));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -265,10 +290,20 @@ public sealed class FileSourceEditorTests
 
         Assert.That(imageControl, Is.TypeOf<ImageSourceEditor>());
         Assert.That(cubeControl, Is.TypeOf<CubeSourceEditor>());
-        Assert.That(((ImageSourceEditor)imageControl).FindControl<StorageFileEditor>("FileEditor")!
-            .OpenOptions.FileTypeFilter!.Single().Patterns, Is.EqualTo(new[] { "*.png" }));
-        Assert.That(((CubeSourceEditor)cubeControl).FindControl<StorageFileEditor>("FileEditor")!
-            .OpenOptions.FileTypeFilter!.Single().Patterns, Is.EqualTo(new[] { "*.cube" }));
+        Assert.That(
+            ((ImageSourceEditor)imageControl)
+                .FindControl<StorageFileEditor>("FileEditor")!
+                .OpenOptions.FileTypeFilter!.Single()
+                .Patterns,
+            Is.EqualTo(new[] { "*.png" })
+        );
+        Assert.That(
+            ((CubeSourceEditor)cubeControl)
+                .FindControl<StorageFileEditor>("FileEditor")!
+                .OpenOptions.FileTypeFilter!.Single()
+                .Patterns,
+            Is.EqualTo(new[] { "*.cube" })
+        );
     }
 
     [AvaloniaTest]
@@ -376,7 +411,10 @@ public sealed class FileSourceEditorTests
 
         var adapter = new EnginePropertyAdapter<MediaSource?>(holder.AbstractSource, holder);
         using IPropertyEditorContext? context = PropertyEditorResolver.CreateContext(
-            adapter, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel);
+            adapter,
+            [PropertyEditorExtension.Instance],
+            PropertyEditorSurface.Panel
+        );
         Assert.That(context, Is.TypeOf<CoreObjectEditorViewModel<MediaSource>>());
     }
 
@@ -417,8 +455,10 @@ public sealed class FileSourceEditorTests
 
         CoreSerializer.StoreToUri(holder, uri);
 
-        Assert.That(JsonNode.Parse(File.ReadAllText(uri.LocalPath))![nameof(FilePropertyHolder.Source)]!
-            .GetValue<string>(), Is.EqualTo("asset.psd"));
+        Assert.That(
+            JsonNode.Parse(File.ReadAllText(uri.LocalPath))![nameof(FilePropertyHolder.Source)]!.GetValue<string>(),
+            Is.EqualTo("asset.psd")
+        );
         var restored = CoreSerializer.RestoreFromUri<FilePropertyHolder>(uri);
         Assert.That(restored.Source.Value!.Uri.LocalPath, Is.EqualTo(path));
     }
@@ -434,7 +474,13 @@ public sealed class FileSourceEditorTests
     {
         FileInfo? oldValue = editor.Value;
         editor.Value = path == null ? null : new FileInfo(path);
-        editor.RaiseEvent(new PropertyEditorValueChangedEventArgs<FileInfo?>(editor.Value, oldValue, PropertyEditor.ValueConfirmedEvent));
+        editor.RaiseEvent(
+            new PropertyEditorValueChangedEventArgs<FileInfo?>(
+                editor.Value,
+                oldValue,
+                PropertyEditor.ValueConfirmedEvent
+            )
+        );
     }
 
     [SuppressResourceClassGeneration]

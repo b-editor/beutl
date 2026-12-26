@@ -6,9 +6,7 @@ namespace Beutl.Editor.Components.Helpers;
 // The result of cloning an absent shared media folder from its remote into this computer's folder.
 internal abstract record SharedMediaCloneResult
 {
-    private SharedMediaCloneResult()
-    {
-    }
+    private SharedMediaCloneResult() { }
 
     public sealed record Cloned(string Location) : SharedMediaCloneResult;
 
@@ -24,9 +22,7 @@ internal abstract record SharedMediaCloneResult
 // The result of publishing a shared media folder to Beutl Hosted Git.
 internal abstract record SharedMediaPublishResult
 {
-    private SharedMediaPublishResult()
-    {
-    }
+    private SharedMediaPublishResult() { }
 
     public sealed record Published(string Remote) : SharedMediaPublishResult;
 
@@ -50,15 +46,28 @@ internal interface ISharedMediaFolderHost
     void SetLocation(string name, string folderPath);
 
     Task<SharedMediaCloneResult> CloneAsync(
-        string name, string remote, BeutlApiApplication? api, CancellationToken cancellationToken);
+        string name,
+        string remote,
+        BeutlApiApplication? api,
+        CancellationToken cancellationToken
+    );
 
     Task<SharedMediaCloneResult> CloneAsync(
-        string name, string remote, string destination, BeutlApiApplication? api, CancellationToken cancellationToken);
+        string name,
+        string remote,
+        string destination,
+        BeutlApiApplication? api,
+        CancellationToken cancellationToken
+    );
 
     IReadOnlyList<string> GetDownloadDestinations(string name);
 
     Task<string> ResolvePickedDestinationAsync(
-        string name, string remote, string pickedFolder, CancellationToken cancellationToken);
+        string name,
+        string remote,
+        string pickedFolder,
+        CancellationToken cancellationToken
+    );
 
     IReadOnlyCollection<SharedMediaDownload> Downloads { get; }
 

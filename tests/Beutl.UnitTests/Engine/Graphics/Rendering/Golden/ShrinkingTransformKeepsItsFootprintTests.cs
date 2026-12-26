@@ -34,12 +34,14 @@ public class ShrinkingTransformKeepsItsFootprintTests
                 shrunk,
                 Is.GreaterThan(0),
                 "a finite shrink with a nonzero determinant keeps a non-empty device footprint, so it "
-                + "must not render as an empty frame.");
+                    + "must not render as an empty frame."
+            );
             Assert.That(
                 shrunk,
                 Is.EqualTo(authored).Within(CoverageTolerance),
                 "the two scenes describe one rectangle, so the route the shrink is authored through "
-                + "must not change how much of it is painted.");
+                    + "must not change how much of it is painted."
+            );
         });
     }
 
@@ -59,7 +61,8 @@ public class ShrinkingTransformKeepsItsFootprintTests
                     ink,
                     Is.EqualTo(analytic).Within(CoverageTolerance),
                     $"the dot covers {analytic:F4} device pixels at output scale {outputScale}, and "
-                    + "coverage has to follow the input rather than the device grid it lands on.");
+                        + "coverage has to follow the input rather than the device grid it lands on."
+                );
             }
         });
     }
@@ -99,7 +102,8 @@ public class ShrinkingTransformKeepsItsFootprintTests
             new PixelSize(640, 360),
             outputScale,
             outputScale * 2f,
-            MediaTime.Zero);
+            MediaTime.Zero
+        );
         return SceneRenderHarness.SumAlpha(bitmap);
     }
 }

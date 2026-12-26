@@ -11,6 +11,7 @@ public sealed class RenderExecutionContext
 {
     private Func<RenderNode, object?, object, Rect, float, RenderTargetImageLease>? _render;
     private ImmediateCanvas? _target;
+
     // The recorded effect calling back; dependencies are cached per owner so equal identities never cross effects.
     private readonly object? _owner;
     private readonly int _threadId = Environment.CurrentManagedThreadId;
@@ -18,8 +19,12 @@ public sealed class RenderExecutionContext
 
     internal RenderExecutionContext(
         Func<RenderNode, object?, object, Rect, float, RenderTargetImageLease> render,
-        float workingScale, float maxWorkingScale, ImmediateCanvas? target = null, CancellationToken cancellationToken = default,
-        object? owner = null)
+        float workingScale,
+        float maxWorkingScale,
+        ImmediateCanvas? target = null,
+        CancellationToken cancellationToken = default,
+        object? owner = null
+    )
     {
         _render = render;
         _owner = owner;
@@ -99,15 +104,21 @@ public sealed class RenderExecutionContext
         ImmediateCanvas target = RequireTarget();
         using (target.PushDeviceSpace())
         using (var paint = new SKPaint { BlendMode = SKBlendMode.Src })
-            target.Canvas.DrawImage(image, new SKRect(0, 0, target.DeviceSize.Width, target.DeviceSize.Height),
-                SKSamplingOptions.Default, paint);
+            target.Canvas.DrawImage(
+                image,
+                new SKRect(0, 0, target.DeviceSize.Width, target.DeviceSize.Height),
+                SKSamplingOptions.Default,
+                paint
+            );
     }
 
     private ImmediateCanvas RequireTarget()
     {
         VerifyAccess();
-        return _target ?? throw new InvalidOperationException(
-            "This operation did not declare composition-target access while recording.");
+        return _target
+            ?? throw new InvalidOperationException(
+                "This operation did not declare composition-target access while recording."
+            );
     }
 
     private void VerifyAccess()

@@ -44,8 +44,8 @@ internal static class PackagePublisher
     // The Store's limit for one archive.
     internal const long MaxBytes = 90L * 1024 * 1024;
 
-    internal static string DashboardUrl(string packageId)
-        => $"{BeutlApiApplication.BaseUrl}/dashboard/developer/projects/{Uri.EscapeDataString(packageId)}";
+    internal static string DashboardUrl(string packageId) =>
+        $"{BeutlApiApplication.BaseUrl}/dashboard/developer/projects/{Uri.EscapeDataString(packageId)}";
 
     internal static async Task<PackageToPublish> ReadAsync(string path, CancellationToken cancellationToken)
     {
@@ -67,13 +67,18 @@ internal static class PackagePublisher
             // The manifest the Store reads: the one .nuspec at the root, so that what is shown is what it publishes.
             ZipArchiveEntry[] manifests =
             [
-                .. zip.Entries.Where(entry => !entry.FullName.Contains('/') && !entry.FullName.Contains('\\')
-                                              && entry.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase))
+                .. zip.Entries.Where(entry =>
+                    !entry.FullName.Contains('/')
+                    && !entry.FullName.Contains('\\')
+                    && entry.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase)
+                ),
             ];
             if (manifests.Length != 1)
             {
-                throw new PackagePublishException(PackagePublishFailure.InvalidPackage,
-                    $"'{path}' must hold one .nuspec at its root.");
+                throw new PackagePublishException(
+                    PackagePublishFailure.InvalidPackage,
+                    $"'{path}' must hold one .nuspec at its root."
+                );
             }
 
             using Stream manifest = manifests[0].Open();
@@ -81,11 +86,18 @@ internal static class PackagePublisher
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or PackagePublishException))
         {
-            throw new PackagePublishException(PackagePublishFailure.InvalidPackage, $"'{path}' is not a NuGet package.", ex);
+            throw new PackagePublishException(
+                PackagePublishFailure.InvalidPackage,
+                $"'{path}' is not a NuGet package.",
+                ex
+            );
         }
 
         if (string.IsNullOrEmpty(package.Name) || string.IsNullOrEmpty(package.Version))
-            throw new PackagePublishException(PackagePublishFailure.InvalidPackage, $"'{path}' has no package ID or version.");
+            throw new PackagePublishException(
+                PackagePublishFailure.InvalidPackage,
+                $"'{path}' has no package ID or version."
+            );
         return new PackageToPublish(archive, package);
     }
 
@@ -105,8 +117,11 @@ internal static class PackagePublisher
     }
 
     // Sends the release with the session of the user signed in now; the Store checks ownership again.
-    internal static async Task PublishAsync(BeutlApiApplication app, PackageToPublish package,
-        CancellationToken cancellationToken)
+    internal static async Task PublishAsync(
+        BeutlApiApplication app,
+        PackageToPublish package,
+        CancellationToken cancellationToken
+    )
     {
         await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
         using var content = new ByteArrayContent(package.Archive);
@@ -122,7 +137,10 @@ internal static class PackagePublisher
     }
 
     // The user signed in now, with a token the Store accepts: an expired one is refreshed first.
-    internal static async Task<AuthenticatedUser> RequireUserAsync(BeutlApiApplication app, CancellationToken cancellationToken)
+    internal static async Task<AuthenticatedUser> RequireUserAsync(
+        BeutlApiApplication app,
+        CancellationToken cancellationToken
+    )
     {
         if (app.AuthenticatedUser.Value is { } user)
         {
@@ -131,10 +149,16 @@ internal static class PackagePublisher
                 await user.RefreshAsync(cancellationToken).ConfigureAwait(false);
             }
             // A refresh the server rejects ends the sign-in, and a session that ended meanwhile is gone too.
-            catch (Exception ex) when (ex is AuthenticationRequiredException
-                                       || (ex is ApiException && app.AuthenticatedUser.Value is null))
+            catch (Exception ex)
+                when (ex is AuthenticationRequiredException
+                    || (ex is ApiException && app.AuthenticatedUser.Value is null)
+                )
             {
-                throw new PackagePublishException(PackagePublishFailure.SignInRequired, "The sign-in to Beutl has ended.", ex);
+                throw new PackagePublishException(
+                    PackagePublishFailure.SignInRequired,
+                    "The sign-in to Beutl has ended.",
+                    ex
+                );
             }
 
             if (app.AuthenticatedUser.Value is { } current)
@@ -162,30 +186,42 @@ internal static class PackagePublisher
         ApiErrorCode code = (await ReadErrorAsync(exception).ConfigureAwait(false))?.ErrorCode ?? ApiErrorCode.Unknown;
         return code switch
         {
-            ApiErrorCode.AuthenticationIsRequired => new PackagePublishException(PackagePublishFailure.SignInRequired,
-                "The Store did not accept the sign-in.", exception),
+            ApiErrorCode.AuthenticationIsRequired => new PackagePublishException(
+                PackagePublishFailure.SignInRequired,
+                "The Store did not accept the sign-in.",
+                exception
+            ),
             ApiErrorCode.PackageNotFound => NotFound(package),
             ApiErrorCode.DoNotHavePermissions => NotOwner(package),
             ApiErrorCode.ReleaseVersionAlreadyExists => VersionExists(package),
             ApiErrorCode.FileIsTooLarge => TooLarge(),
-            ApiErrorCode.StorageQuotaExceeded => new PackagePublishException(PackagePublishFailure.QuotaExceeded,
-                "The account's storage is full.", exception),
-            ApiErrorCode.InvalidPackageFile => new PackagePublishException(PackagePublishFailure.InvalidPackage,
-                "The Store could not read the package.", exception),
-            _ => new PackagePublishException(PackagePublishFailure.Failed,
-                $"The Store refused the release ({(int)exception.StatusCode}).", exception),
+            ApiErrorCode.StorageQuotaExceeded => new PackagePublishException(
+                PackagePublishFailure.QuotaExceeded,
+                "The account's storage is full.",
+                exception
+            ),
+            ApiErrorCode.InvalidPackageFile => new PackagePublishException(
+                PackagePublishFailure.InvalidPackage,
+                "The Store could not read the package.",
+                exception
+            ),
+            _ => new PackagePublishException(
+                PackagePublishFailure.Failed,
+                $"The Store refused the release ({(int)exception.StatusCode}).",
+                exception
+            ),
         };
     }
 
-    private static PackagePublishException TooLarge()
-        => new(PackagePublishFailure.TooLarge, $"The archive is larger than {MaxBytes / (1024 * 1024)} MiB.");
+    private static PackagePublishException TooLarge() =>
+        new(PackagePublishFailure.TooLarge, $"The archive is larger than {MaxBytes / (1024 * 1024)} MiB.");
 
-    private static PackagePublishException NotFound(PackageToPublish package)
-        => new(PackagePublishFailure.PackageNotFound, $"The Beutl Store has no project '{package.Id}'.");
+    private static PackagePublishException NotFound(PackageToPublish package) =>
+        new(PackagePublishFailure.PackageNotFound, $"The Beutl Store has no project '{package.Id}'.");
 
-    private static PackagePublishException NotOwner(PackageToPublish package)
-        => new(PackagePublishFailure.NotOwner, $"The project '{package.Id}' belongs to another account.");
+    private static PackagePublishException NotOwner(PackageToPublish package) =>
+        new(PackagePublishFailure.NotOwner, $"The project '{package.Id}' belongs to another account.");
 
-    private static PackagePublishException VersionExists(PackageToPublish package)
-        => new(PackagePublishFailure.VersionExists, $"'{package.Id}' already has a release {package.Version}.");
+    private static PackagePublishException VersionExists(PackageToPublish package) =>
+        new(PackagePublishFailure.VersionExists, $"'{package.Id}' already has a release {package.Version}.");
 }

@@ -29,7 +29,11 @@ using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
-using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    Beutl.Graphics.Point,
+    (float, float)
+>;
 
 namespace Beutl.HeadlessUITests;
 
@@ -44,7 +48,8 @@ public class NestedNodePortTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("nested-ports");
         var graph = new GraphModel();
         var group = new GroupNode { Position = { Value = (30, 750) } };
-        if (grouped) graph.Nodes.Add(group);
+        if (grouped)
+            graph.Nodes.Add(group);
         GraphModel secondGraph = grouped ? group.Group.Value : graph;
         var first = new GeometryShapeNode { Position = { Value = (30, 140) } };
         var second = new GeometryShapeNode { Position = { Value = (grouped ? 30 : 340, 140) } };
@@ -69,8 +74,12 @@ public class NestedNodePortTests
         using var innerVm = grouped ? new NodeGraphViewModel(secondGraph, editor) : null;
         var firstVm = vm.Nodes.Single(n => n.GraphNode == first);
         var secondVm = (innerVm ?? vm).Nodes.Single(n => n.GraphNode == second);
-        var firstMember = firstVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), brush.Color));
-        var secondMember = secondVm.NestedItems.Single(p => ReferenceEquals(p.Model!.Property!.GetEngineProperty(), brush.Color));
+        var firstMember = firstVm.NestedItems.Single(p =>
+            ReferenceEquals(p.Model!.Property!.GetEngineProperty(), brush.Color)
+        );
+        var secondMember = secondVm.NestedItems.Single(p =>
+            ReferenceEquals(p.Model!.Property!.GetEngineProperty(), brush.Color)
+        );
         var view = new NodeGraphView { DataContext = vm };
         var innerView = grouped ? new NodeGraphView { DataContext = innerVm } : null;
         var content = new Grid { ColumnDefinitions = new ColumnDefinitions(grouped ? "*,*" : "*") };
@@ -85,15 +94,21 @@ public class NestedNodePortTests
             Content = content,
             Width = 640,
             Height = 650,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
             window.Show();
-            ((BrushEditorViewModel)firstVm.Items.Single(p => p.Model == first.Fill).PropertyEditorContext!).IsExpanded.Value = true;
-            ((BrushEditorViewModel)secondVm.Items.Single(p => p.Model == second.Fill).PropertyEditorContext!).IsExpanded.Value = true;
+            ((BrushEditorViewModel)firstVm.Items.Single(p => p.Model == first.Fill).PropertyEditorContext!)
+                .IsExpanded
+                .Value = true;
+            ((BrushEditorViewModel)secondVm.Items.Single(p => p.Model == second.Fill).PropertyEditorContext!)
+                .IsExpanded
+                .Value = true;
             await FinishTransition();
-            var secondPoint = (innerView ?? view).GetVisualDescendants().OfType<NodePortPoint>()
+            var secondPoint = (innerView ?? view)
+                .GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => ReferenceEquals(p.DataContext, secondMember));
             Assert.That(secondPoint.IsEnabled, Is.True);
 
@@ -130,7 +145,8 @@ public class NestedNodePortTests
         }
         finally
         {
-            if (innerView != null) innerView.DataContext = null;
+            if (innerView != null)
+                innerView.DataContext = null;
             view.DataContext = null;
             window.Close();
         }
@@ -141,7 +157,10 @@ public class NestedNodePortTests
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public async Task InvalidConnectedPortsAllowDisconnectionButCannotStartNewConnections(bool expression, bool contextMenu)
+    public async Task InvalidConnectedPortsAllowDisconnectionButCannotStartNewConnections(
+        bool expression,
+        bool contextMenu
+    )
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("nested-ports");
         var graph = new GraphModel();
@@ -168,7 +187,7 @@ public class NestedNodePortTests
             Content = view,
             Width = 320,
             Height = 900,
-            RequestedThemeVariant = contextMenu ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = contextMenu ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -199,11 +218,15 @@ public class NestedNodePortTests
 
             window.MouseMove(position);
             window.MouseDown(position, MouseButton.Left);
-            Assert.That(view.GetVisualDescendants().OfType<ConnectionLine>().Count(), Is.EqualTo(1),
-                "An invalid input must not start a temporary connection line.");
+            Assert.That(
+                view.GetVisualDescendants().OfType<ConnectionLine>().Count(),
+                Is.EqualTo(1),
+                "An invalid input must not start a temporary connection line."
+            );
             window.MouseUp(position, MouseButton.Left);
 
-            var otherPoint = view.GetVisualDescendants().OfType<NodePortPoint>()
+            var otherPoint = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => p.DataContext is NodePortViewModel m && m.Model == otherOutput);
             Point from = otherPoint.TranslatePoint(new Point(5, 5), window)!.Value;
             Assert.That(window.InputHitTest(from), Is.SameAs(otherPoint));
@@ -212,8 +235,11 @@ public class NestedNodePortTests
             Assert.That(view.GetVisualDescendants().OfType<ConnectionLine>().Count(), Is.EqualTo(2));
             window.MouseMove(position, RawInputModifiers.LeftMouseButton);
             window.MouseUp(position, MouseButton.Left);
-            Assert.That(graph.AllConnections, Is.EqualTo(new[] { connection }),
-                "Dropping another output on an invalid input must preserve its existing connection.");
+            Assert.That(
+                graph.AllConnections,
+                Is.EqualTo(new[] { connection }),
+                "Dropping another output on an invalid input must preserve its existing connection."
+            );
             Assert.That(view.GetVisualDescendants().OfType<ConnectionLine>().Count(), Is.EqualTo(1));
 
             if (contextMenu)
@@ -283,7 +309,7 @@ public class NestedNodePortTests
             Content = view,
             Width = 640,
             Height = 900,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
@@ -295,9 +321,11 @@ public class NestedNodePortTests
             await FinishTransition();
             NodePortView Row(BrushEditorViewModel brush)
             {
-                var context = brush.ChildContext.Value!.Properties.OfType<PropertyEditorViewModel>()
+                var context = brush
+                    .ChildContext.Value!.Properties.OfType<PropertyEditorViewModel>()
                     .Single(p => ReferenceEquals(p.PropertyAdapter.GetEngineProperty(), shared.Color));
-                return view.GetVisualDescendants().OfType<NodePortView>()
+                return view.GetVisualDescendants()
+                    .OfType<NodePortView>()
                     .Single(row => ReferenceEquals(row.ProvidedEditor?.DataContext, context));
             }
             var fillRow = Row(fillVm);
@@ -318,7 +346,10 @@ public class NestedNodePortTests
             HeadlessTestHelpers.Render(3);
             var link = vm.AllConnections.Single(c => c.Connection == colorConnection);
             Assert.That(link.InputPortVM.Value, Is.SameAs(penRow.DataContext));
-            Assert.That(link.InputPortPosition.Value, Is.EqualTo(penRow.GetPortPosition()!.Value + nodeVm.Position.Value));
+            Assert.That(
+                link.InputPortPosition.Value,
+                Is.EqualTo(penRow.GetPortPosition()!.Value + nodeVm.Position.Value)
+            );
 
             graph.Disconnect(colorConnection);
             graph.Disconnect(parentConnection);
@@ -348,11 +379,17 @@ public class NestedNodePortTests
         graph.Nodes.Add(node);
         using var vm = new NodeGraphViewModel(graph, editor);
         var nodeVm = vm.Nodes.Single();
-        var list = (ListEditorViewModel<AliasedBrushPair?>)nodeVm.Items
-            .Single(p => p.Model!.Name.Value == "Items").PropertyEditorContext!;
+        var list =
+            (ListEditorViewModel<AliasedBrushPair?>)
+                nodeVm.Items.Single(p => p.Model!.Name.Value == "Items").PropertyEditorContext!;
         Guid rootId = node.Items.Single(p => p.Name.Value == "Items").Id.Value;
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 1000 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 1000,
+        };
         try
         {
             window.Show();
@@ -369,16 +406,27 @@ public class NestedNodePortTests
                     foreach (var brush in obj.Properties.Value!.Properties.OfType<BrushEditorViewModel>())
                     {
                         brush.IsExpanded.Value = true;
-                        var color = brush.ChildContext.Value!.Properties.OfType<PropertyEditorViewModel>()
+                        var color = brush
+                            .ChildContext.Value!.Properties.OfType<PropertyEditorViewModel>()
                             .Single(p => ReferenceEquals(p.PropertyAdapter.GetEngineProperty(), shared.Color));
-                        expected.Add((color, ["i:" + pair.Id.Value, "p:" + brush.PropertyAdapter.GetEngineProperty()!.Name, "p:Color"]));
+                        expected.Add(
+                            (
+                                color,
+                                [
+                                    "i:" + pair.Id.Value,
+                                    "p:" + brush.PropertyAdapter.GetEngineProperty()!.Name,
+                                    "p:Color",
+                                ]
+                            )
+                        );
                     }
                 }
                 await FinishTransition();
                 var result = new List<INestedInputPort>();
                 foreach (var (context, path) in expected)
                 {
-                    var row = view.GetVisualDescendants().OfType<NodePortView>()
+                    var row = view.GetVisualDescendants()
+                        .OfType<NodePortView>()
                         .Single(row => ReferenceEquals(row.ProvidedEditor?.DataContext, context));
                     var port = (INestedInputPort)((InputPortViewModel)row.DataContext!).Model!;
                     Assert.That(port.RootMember.Id, Is.EqualTo(rootId));
@@ -417,11 +465,17 @@ public class NestedNodePortTests
         var graph = new GraphModel();
         graph.Nodes.Add(node);
         using var vm = new NodeGraphViewModel(graph, editor);
-        var list = (ListEditorViewModel<Transform?>)vm.Nodes.Single().Items
-            .Single(p => p.Model!.Name.Value == "Children").PropertyEditorContext!;
+        var list =
+            (ListEditorViewModel<Transform?>)
+                vm.Nodes.Single().Items.Single(p => p.Model!.Name.Value == "Children").PropertyEditorContext!;
         Guid rootId = node.Items.Single(p => p.Name.Value == "Children").Id.Value;
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 1000 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 1000,
+        };
         try
         {
             window.Show();
@@ -432,12 +486,18 @@ public class NestedNodePortTests
             await FinishTransition();
 
             Assert.That(item.Properties.Value!.Properties.Single(), Is.TypeOf<PointRow>());
-            Assert.That(view.GetVisualDescendants().OfType<Vector2Editor<float>>().Count(e => e.IsEffectivelyVisible), Is.Zero);
+            Assert.That(
+                view.GetVisualDescendants().OfType<Vector2Editor<float>>().Count(e => e.IsEffectivelyVisible),
+                Is.Zero
+            );
             foreach (IProperty property in new IProperty[] { translate.X, translate.Y })
             {
-                NodePortView row = view.GetVisualDescendants().OfType<NodePortView>()
-                    .Single(row => row.ProvidedEditor?.DataContext is PropertyEditorViewModel context
-                                   && ReferenceEquals(context.PropertyAdapter.GetEngineProperty(), property));
+                NodePortView row = view.GetVisualDescendants()
+                    .OfType<NodePortView>()
+                    .Single(row =>
+                        row.ProvidedEditor?.DataContext is PropertyEditorViewModel context
+                        && ReferenceEquals(context.PropertyAdapter.GetEngineProperty(), property)
+                    );
                 Assert.That(row.IsEffectivelyVisible, Is.True);
                 var port = (INestedInputPort)((InputPortViewModel)row.DataContext!).Model!;
                 Assert.That(port.RootMember.Id, Is.EqualTo(rootId));
@@ -507,7 +567,12 @@ public class NestedNodePortTests
         InputPortViewModel portVm = nodeVm.NestedItems.Single(p => p.Model == port);
         var brushVm = nodeVm.Items.Select(p => p.PropertyEditorContext).OfType<BrushEditorViewModel>().Single();
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 900 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 900,
+        };
         try
         {
             window.Show();
@@ -533,8 +598,9 @@ public class NestedNodePortTests
                 Assert.That(portVm.CanConnect.Value, Is.True);
                 Assert.That(vm.AllConnections.Single().InputPortVM.Value, Is.SameAs(portVm));
             }
-            AssertPortsOnNodeEdge(view.GetVisualDescendants().OfType<GraphNodeView>()
-                .Single(n => n.DataContext == nodeVm));
+            AssertPortsOnNodeEdge(
+                view.GetVisualDescendants().OfType<GraphNodeView>().Single(n => n.DataContext == nodeVm)
+            );
         }
         finally
         {
@@ -561,7 +627,10 @@ public class NestedNodePortTests
         foreach (string name in new[] { "FontFamily", "Size", "Spacing", "Text" })
         {
             var context = nodeVm.Items.Single(item => item.Model!.Name.Value == name).PropertyEditorContext!;
-            Assert.That(PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Node, out Control? control), Is.True);
+            Assert.That(
+                PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Node, out Control? control),
+                Is.True
+            );
             var baselineEditor = (PropertyEditor)control!;
             baselineEditor.EditorStyle = PropertyEditorStyle.Compact;
             baselineEditor.DataContext = context;
@@ -570,7 +639,12 @@ public class NestedNodePortTests
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("10,*,10") };
             Grid.SetColumn(baselineEditor, 1);
             row.Children.Add(baselineEditor);
-            var frame = new Border { Width = 215, BorderThickness = new Thickness(1), Child = row };
+            var frame = new Border
+            {
+                Width = 215,
+                BorderThickness = new Thickness(1),
+                Child = row,
+            };
             baselineRows.Children.Add(frame);
             baselines.Add(name, (frame, baselineEditor));
         }
@@ -583,7 +657,7 @@ public class NestedNodePortTests
             Content = content,
             Width = 640,
             Height = 900,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
@@ -592,27 +666,45 @@ public class NestedNodePortTests
             GraphNodeView nodeView = view.GetVisualDescendants().OfType<GraphNodeView>().Single();
             foreach (var (name, baseline) in baselines)
             {
-                NodePortView row = nodeView.GetVisualDescendants().OfType<NodePortView>()
+                NodePortView row = nodeView
+                    .GetVisualDescendants()
+                    .OfType<NodePortView>()
                     .Single(row => row.DataContext is NodeMemberViewModel member && member.Model!.Name.Value == name);
                 PropertyEditor actualEditor = row.GetVisualDescendants().OfType<PropertyEditor>().Single();
                 Assert.That(baseline.Editor.MinWidth, Is.EqualTo(200));
                 Assert.That(actualEditor.MinWidth, Is.EqualTo(baseline.Editor.MinWidth), name);
-                foreach (string part in new[] { "PART_HeaderTextBlock", name == "FontFamily" ? "PART_InnerButton" : "PART_InnerTextBox" })
+                foreach (
+                    string part in new[]
+                    {
+                        "PART_HeaderTextBlock",
+                        name == "FontFamily" ? "PART_InnerButton" : "PART_InnerTextBox",
+                    }
+                )
                 {
                     Control actual = actualEditor.GetVisualDescendants().OfType<Control>().Single(c => c.Name == part);
-                    Control expected = baseline.Editor.GetVisualDescendants().OfType<Control>().Single(c => c.Name == part);
+                    Control expected = baseline
+                        .Editor.GetVisualDescendants()
+                        .OfType<Control>()
+                        .Single(c => c.Name == part);
                     double actualLeft = actual.TranslatePoint(default, nodeView)!.Value.X;
                     double expectedLeft = expected.TranslatePoint(default, baseline.Frame)!.Value.X;
                     Assert.That(actualLeft, Is.EqualTo(expectedLeft).Within(0.01), $"{name}: {part} left edge");
-                    Assert.That(nodeView.Bounds.Width - actualLeft - actual.Bounds.Width,
+                    Assert.That(
+                        nodeView.Bounds.Width - actualLeft - actual.Bounds.Width,
                         Is.EqualTo(baseline.Frame.Bounds.Width - expectedLeft - expected.Bounds.Width).Within(0.01),
-                        $"{name}: {part} right edge");
+                        $"{name}: {part} right edge"
+                    );
                 }
             }
-            NodePortView fill = nodeView.GetVisualDescendants().OfType<NodePortView>()
+            NodePortView fill = nodeView
+                .GetVisualDescendants()
+                .OfType<NodePortView>()
                 .Single(row => row.DataContext is NodeMemberViewModel member && member.Model!.Name.Value == "Fill");
-            Assert.That(fill.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BrushPreviewButton").Bounds.Width,
-                Is.EqualTo(80), "Root brush previews stay 80px wide.");
+            Assert.That(
+                fill.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BrushPreviewButton").Bounds.Width,
+                Is.EqualTo(80),
+                "Root brush previews stay 80px wide."
+            );
         }
         finally
         {
@@ -647,14 +739,15 @@ public class NestedNodePortTests
             Content = view,
             Width = width,
             Height = 900,
-            RequestedThemeVariant = ThemeVariant.Dark
+            RequestedThemeVariant = ThemeVariant.Dark,
         };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             GraphNodeViewModel nodeVm = vm.Nodes.Single(n => n.GraphNode == node);
-            GraphNodeView nodeView = view.GetVisualDescendants().OfType<GraphNodeView>()
+            GraphNodeView nodeView = view.GetVisualDescendants()
+                .OfType<GraphNodeView>()
                 .Single(n => ReferenceEquals(n.DataContext, nodeVm));
             var penVm = (PenEditorViewModel)nodeVm.Items.Single(p => p.Model == node.Pen).PropertyEditorContext!;
             penVm.IsExpanded.Value = true;
@@ -666,24 +759,41 @@ public class NestedNodePortTests
             NodePortView colorView = FindPortView(view, brush.Color);
             Assert.That(thicknessView.IsEffectivelyVisible, Is.True);
             Assert.That(colorView.IsEffectivelyVisible, Is.True);
-            Control colorPicker = colorView.ProvidedEditor!.GetVisualDescendants().OfType<Control>()
+            Control colorPicker = colorView
+                .ProvidedEditor!.GetVisualDescendants()
+                .OfType<Control>()
                 .Single(control => control.Name == "PART_ColorPickerButton");
-            Assert.That(colorPicker.TranslatePoint(new Point(colorPicker.Bounds.Width, 0), colorView)!.Value.X,
-                Is.LessThanOrEqualTo(colorView.Bounds.Width), "The color picker must fit after removing its menu column.");
-            foreach (Button preview in view.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "BrushPreviewButton"))
+            Assert.That(
+                colorPicker.TranslatePoint(new Point(colorPicker.Bounds.Width, 0), colorView)!.Value.X,
+                Is.LessThanOrEqualTo(colorView.Bounds.Width),
+                "The color picker must fit after removing its menu column."
+            );
+            foreach (
+                Button preview in view.GetVisualDescendants()
+                    .OfType<Button>()
+                    .Where(b => b.Name == "BrushPreviewButton")
+            )
             {
-                bool nested = preview.GetVisualAncestors().OfType<NodePortView>().Any(row => row.ProvidedEditor != null);
+                bool nested = preview
+                    .GetVisualAncestors()
+                    .OfType<NodePortView>()
+                    .Any(row => row.ProvidedEditor != null);
                 Assert.That(preview.Bounds.Width, Is.EqualTo(nested ? 32 : 80));
             }
             Assert.That(thicknessView.ProvidedEditor!.DataContext, Is.InstanceOf<NumberEditorViewModel<float>>());
             AssertNestedEditorSpacing(nodeView);
-            double unconnectedHeaderX = thicknessView.ProvidedEditor.GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Name == "PART_HeaderTextBlock").TranslatePoint(default, thicknessView)!.Value.X;
+            double unconnectedHeaderX = thicknessView
+                .ProvidedEditor.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Single(text => text.Name == "PART_HeaderTextBlock")
+                .TranslatePoint(default, thicknessView)!
+                .Value.X;
             AssertNodeEditorStyles(nodeView);
             AssertNodePropertyMenusHidden(nodeView);
             AssertPortsOnNodeEdge(nodeView);
 
-            NodePortPoint start = view.GetVisualDescendants().OfType<NodePortPoint>()
+            NodePortPoint start = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => p.DataContext is NodePortViewModel m && m.Model == output);
             NodePortPoint end = FindPortPoint(view, thicknessView);
             Point from = start.TranslatePoint(new Point(5, 5), window)!.Value;
@@ -701,9 +811,16 @@ public class NestedNodePortTests
             Assert.That(connection.InputPortVM.Value!.Model!.Property!.GetEngineProperty(), Is.SameAs(pen.Thickness));
             Assert.That(((InputPortViewModel)nodeVm.Items.Single(p => p.Model == node.Pen)).CanConnect.Value, Is.False);
             Assert.That(((InputPortViewModel)colorView.DataContext!).CanConnect.Value, Is.True);
-            Assert.That(thicknessView.GetVisualDescendants().OfType<TextBlock>().Single()
-                .TranslatePoint(default, thicknessView)!.Value.X, Is.EqualTo(unconnectedHeaderX).Within(0.01),
-                "Connecting a nested property must not move its label horizontally.");
+            Assert.That(
+                thicknessView
+                    .GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Single()
+                    .TranslatePoint(default, thicknessView)!
+                    .Value.X,
+                Is.EqualTo(unconnectedHeaderX).Within(0.01),
+                "Connecting a nested property must not move its label horizontally."
+            );
 
             Point beforeMove = connection.InputPortPosition.Value;
             nodeVm.Position.Value += new Point(9, 15);
@@ -741,9 +858,15 @@ public class NestedNodePortTests
             await FinishTransition();
             ((InputPortViewModel)thicknessView.DataContext!).DisconnectAll();
             HeadlessTestHelpers.Render(3);
-            Assert.That(thicknessView.ProvidedEditor.GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Name == "PART_HeaderTextBlock").TranslatePoint(default, thicknessView)!.Value.X,
-                Is.EqualTo(unconnectedHeaderX).Within(0.01));
+            Assert.That(
+                thicknessView
+                    .ProvidedEditor.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Single(text => text.Name == "PART_HeaderTextBlock")
+                    .TranslatePoint(default, thicknessView)!
+                    .Value.X,
+                Is.EqualTo(unconnectedHeaderX).Within(0.01)
+            );
             AssertNestedEditorSpacing(nodeView);
         }
         finally
@@ -775,7 +898,13 @@ public class NestedNodePortTests
         graph.Nodes.Add(source);
         using var vm = new NodeGraphViewModel(graph, editor);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 900, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -784,12 +913,17 @@ public class NestedNodePortTests
             penVm.IsExpanded.Value = true;
             penVm.MajorProperties.OfType<BrushEditorViewModel>().Single().IsExpanded.Value = true;
             await FinishTransition();
-            GraphNodeView nodeView = view.GetVisualDescendants().OfType<GraphNodeView>()
+            GraphNodeView nodeView = view.GetVisualDescendants()
+                .OfType<GraphNodeView>()
                 .Single(n => ReferenceEquals(n.DataContext, nodeVm));
-            NodePortView penRow = view.GetVisualDescendants().OfType<NodePortView>()
+            NodePortView penRow = view.GetVisualDescendants()
+                .OfType<NodePortView>()
                 .Single(row => row.DataContext is InputPortViewModel input && input.Model == node.Pen);
-            Point PartOf(Control row, string name) => HeadlessTestHelpers.Center(
-                row.GetVisualDescendants().OfType<Control>().First(control => control.Name == name), window);
+            Point PartOf(Control row, string name) =>
+                HeadlessTestHelpers.Center(
+                    row.GetVisualDescendants().OfType<Control>().First(control => control.Name == name),
+                    window
+                );
             Point InIndent(NodePortView row)
             {
                 Point rowStart = row.TranslatePoint(new Point(0, row.Bounds.Height / 2), nodeView)!.Value;
@@ -806,22 +940,47 @@ public class NestedNodePortTests
             async Task<INodeMember?> InputAt(Point to)
             {
                 Drop(output, to);
-                if (graph.AllConnections.SingleOrDefault() is not { } connection) return null;
+                if (graph.AllConnections.SingleOrDefault() is not { } connection)
+                    return null;
                 var input = (INodeMember?)connection.Input.Value.Value;
                 graph.Disconnect(connection);
                 await FinishTransition();
                 return input;
             }
-            async Task AssertConnects(Point to, IProperty expected, string message)
-                => Assert.That((await InputAt(to))?.Property?.GetEngineProperty(), Is.SameAs(expected), message);
+            async Task AssertConnects(Point to, IProperty expected, string message) =>
+                Assert.That((await InputAt(to))?.Property?.GetEngineProperty(), Is.SameAs(expected), message);
 
             await AssertConnects(InIndent(FindPortView(view, pen.Thickness)), pen.Thickness, "The row's indent");
-            await AssertConnects(PartOf(FindPortView(view, pen.Thickness), "PART_HeaderTextBlock"), pen.Thickness, "The row's label");
-            await AssertConnects(PartOf(FindPortView(view, pen.Thickness), "PART_InnerTextBox"), pen.Thickness, "The row's value");
-            await AssertConnects(InIndent(FindPortView(view, brush.Color)), brush.Color, "A row nested two levels down");
-            await AssertConnects(PartOf(FindPortView(view, pen.Brush), "expandToggle"), pen.Brush, "An expanded nested editor's header");
-            Assert.That(await InputAt(PartOf(penRow, "expandToggle")), Is.SameAs(node.Pen), "An expanded editor's header");
-            Assert.That(await InputAt(PartOf(penRow, "expandMinorProps")), Is.Null, "An expanded editor's content between its rows");
+            await AssertConnects(
+                PartOf(FindPortView(view, pen.Thickness), "PART_HeaderTextBlock"),
+                pen.Thickness,
+                "The row's label"
+            );
+            await AssertConnects(
+                PartOf(FindPortView(view, pen.Thickness), "PART_InnerTextBox"),
+                pen.Thickness,
+                "The row's value"
+            );
+            await AssertConnects(
+                InIndent(FindPortView(view, brush.Color)),
+                brush.Color,
+                "A row nested two levels down"
+            );
+            await AssertConnects(
+                PartOf(FindPortView(view, pen.Brush), "expandToggle"),
+                pen.Brush,
+                "An expanded nested editor's header"
+            );
+            Assert.That(
+                await InputAt(PartOf(penRow, "expandToggle")),
+                Is.SameAs(node.Pen),
+                "An expanded editor's header"
+            );
+            Assert.That(
+                await InputAt(PartOf(penRow, "expandMinorProps")),
+                Is.Null,
+                "An expanded editor's content between its rows"
+            );
 
             Drop(output, PartOf(FindPortView(view, pen.Thickness), "PART_InnerTextBox"));
             await FinishTransition();
@@ -829,8 +988,11 @@ public class NestedNodePortTests
             Assert.That(((InputPortViewModel)penRow.DataContext!).CanConnect.Value, Is.False);
             Connection connected = graph.AllConnections.Single();
             Drop(otherOutput, PartOf(penRow, "expandToggle"));
-            Assert.That(graph.AllConnections, Is.EqualTo(new[] { connected }),
-                "A row whose port takes no connection, its point disabled, takes no wire.");
+            Assert.That(
+                graph.AllConnections,
+                Is.EqualTo(new[] { connected }),
+                "A row whose port takes no connection, its point disabled, takes no wire."
+            );
         }
         finally
         {
@@ -855,17 +1017,26 @@ public class NestedNodePortTests
         graph.Nodes.Add(source);
         using var vm = new NodeGraphViewModel(graph, editor);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 900, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
-            var penVm = (PenEditorViewModel)vm.Nodes.Single(n => n.GraphNode == node).Items
-                .Single(p => p.Model == node.Pen).PropertyEditorContext!;
+            var penVm = (PenEditorViewModel)
+                vm.Nodes.Single(n => n.GraphNode == node).Items.Single(p => p.Model == node.Pen).PropertyEditorContext!;
             penVm.IsExpanded.Value = true;
             await FinishTransition();
             NodePortView row = FindPortView(view, pen.Thickness);
-            Point start = view.GetVisualDescendants().OfType<NodePortPoint>()
-                .Single(p => p.DataContext is NodePortViewModel m && m.Model == output).TranslatePoint(new Point(5, 5), window)!.Value;
+            Point start = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
+                .Single(p => p.DataContext is NodePortViewModel m && m.Model == output)
+                .TranslatePoint(new Point(5, 5), window)!
+                .Value;
             Point over = HeadlessTestHelpers.Center(row, window);
             Canvas canvas = view.FindControl<Canvas>("canvas")!;
 
@@ -875,7 +1046,9 @@ public class NestedNodePortTests
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(window, nameof(NestedNodePortTests), "wire-snapped");
 
-            ConnectionLine wire = canvas.Children.OfType<ConnectionLine>().Single(line => line.ConnectionViewModel == null);
+            ConnectionLine wire = canvas
+                .Children.OfType<ConnectionLine>()
+                .Single(line => line.ConnectionViewModel == null);
             Point port = FindPortPoint(view, row).TranslatePoint(new Point(5, 5), canvas)!.Value;
             Assert.That(Point.Distance(wire.StartPoint, port), Is.LessThan(0.01));
             window.MouseUp(over, MouseButton.Left);
@@ -905,15 +1078,26 @@ public class NestedNodePortTests
         graph.Nodes.Add(source);
         using var vm = new NodeGraphViewModel(graph, editor);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 900 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 900,
+        };
         try
         {
             window.Show();
             await FinishTransition();
-            NodePortView row = view.GetVisualDescendants().OfType<NodePortView>()
+            NodePortView row = view.GetVisualDescendants()
+                .OfType<NodePortView>()
                 .Single(r => r.DataContext is NodeMemberViewModel member && member.Model?.Name.Value == "Children");
-            Assert.That(view.GetVisualDescendants().OfType<NodePortPoint>().Any(p => ReferenceEquals(p.DataContext, row.DataContext)), Is.False,
-                "The row must show no port.");
+            Assert.That(
+                view.GetVisualDescendants()
+                    .OfType<NodePortPoint>()
+                    .Any(p => ReferenceEquals(p.DataContext, row.DataContext)),
+                Is.False,
+                "The row must show no port."
+            );
 
             DropWire(window, view, output, HeadlessTestHelpers.Center(row, window));
 
@@ -946,16 +1130,28 @@ public class NestedNodePortTests
         graph.Nodes.Add(source);
         using var vm = new NodeGraphViewModel(graph, editor);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 900 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 900,
+        };
         try
         {
             window.Show();
-            vm.Nodes.Single(n => n.GraphNode == node).Items.Select(p => p.PropertyEditorContext)
-                .OfType<TransformEditorViewModel>().Single().IsExpanded.Value = true;
+            vm
+                .Nodes.Single(n => n.GraphNode == node)
+                .Items.Select(p => p.PropertyEditorContext)
+                .OfType<TransformEditorViewModel>()
+                .Single()
+                .IsExpanded.Value = true;
             await FinishTransition();
-            NodePortView row = view.GetVisualDescendants().OfType<NodePortView>()
+            NodePortView row = view.GetVisualDescendants()
+                .OfType<NodePortView>()
                 .Single(r => r.DataContext is InputPortViewModel input && input.Model == member);
-            Control item = row.GetVisualDescendants().OfType<TransformListItemEditor>().Single(e => e.IsEffectivelyVisible);
+            Control item = row.GetVisualDescendants()
+                .OfType<TransformListItemEditor>()
+                .Single(e => e.IsEffectivelyVisible);
             Control header = row.GetVisualDescendants().OfType<Control>().First(c => c.Name == "expandToggle");
 
             DropWire(window, view, output, HeadlessTestHelpers.Center(item, window));
@@ -986,16 +1182,29 @@ public class NestedNodePortTests
         graph.Nodes.Add(node);
         using var vm = new NodeGraphViewModel(graph, editor);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 900 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 900,
+        };
         try
         {
             window.Show();
-            var transform = vm.Nodes.Single().Items.Select(p => p.PropertyEditorContext).OfType<TransformEditorViewModel>().Single();
+            var transform = vm
+                .Nodes.Single()
+                .Items.Select(p => p.PropertyEditorContext)
+                .OfType<TransformEditorViewModel>()
+                .Single();
             transform.IsExpanded.Value = true;
             await FinishTransition();
             foreach (var item in transform.Group.Value!.Items)
             {
-                Assert.That(((TransformEditorViewModel)item.Context!).IsExpanded.Value, Is.False, "A node stays compact.");
+                Assert.That(
+                    ((TransformEditorViewModel)item.Context!).IsExpanded.Value,
+                    Is.False,
+                    "A node stays compact."
+                );
                 ((TransformEditorViewModel)item.Context!).IsExpanded.Value = true;
             }
             await FinishTransition();
@@ -1033,19 +1242,30 @@ public class NestedNodePortTests
         graph.Nodes.Add(node);
         using var vm = new NodeGraphViewModel(graph, editor);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 900 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 900,
+        };
         try
         {
             window.Show();
-            var stops = vm.Nodes.Single().Items.Select(p => p.PropertyEditorContext)
-                .OfType<GradientStopsEditorViewModel>().Single();
+            var stops = vm
+                .Nodes.Single()
+                .Items.Select(p => p.PropertyEditorContext)
+                .OfType<GradientStopsEditorViewModel>()
+                .Single();
             Assert.That(stops.NodeItems.Value, Is.Not.Null);
             stops.NodeItems.Value!.IsExpanded.Value = true;
             await FinishTransition();
             ((ICoreObjectEditorViewModel)stops.NodeItems.Value.Items.Single().Context!).IsExpanded.Value = true;
             await FinishTransition();
 
-            Assert.That(view.GetVisualDescendants().OfType<Beutl.Controls.PropertyEditors.GradientStopsSlider>().Count(), Is.EqualTo(1));
+            Assert.That(
+                view.GetVisualDescendants().OfType<Beutl.Controls.PropertyEditors.GradientStopsSlider>().Count(),
+                Is.EqualTo(1)
+            );
             Assert.That(FindPortView(view, stop.Color).IsEffectivelyVisible, Is.True);
             Assert.That(FindPortView(view, stop.Offset).IsEffectivelyVisible, Is.True);
             AssertNodePropertyMenusHidden(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
@@ -1053,8 +1273,12 @@ public class NestedNodePortTests
             AssertPortsOnNodeEdge(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
 
             NodePortView colorRow = FindPortView(view, stop.Color);
-            double colorHeaderX = colorRow.ProvidedEditor!.GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Name == "PART_HeaderTextBlock").TranslatePoint(default, colorRow)!.Value.X;
+            double colorHeaderX = colorRow
+                .ProvidedEditor!.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Single(text => text.Name == "PART_HeaderTextBlock")
+                .TranslatePoint(default, colorRow)!
+                .Value.X;
             var source = new LayerInputNode { Position = { Value = (300, 0) } };
             var output = new LayerInputNode.LayerInputPort<Color>();
             output.SetupProperty("Color");
@@ -1063,13 +1287,21 @@ public class NestedNodePortTests
             graph.Nodes.Add(source);
             var connection = graph.Connect(((InputPortViewModel)colorRow.DataContext!).Model!, output);
             HeadlessTestHelpers.Render(3);
-            Assert.That(colorRow.GetVisualDescendants().OfType<TextBlock>().Single()
-                .TranslatePoint(default, colorRow)!.Value.X, Is.EqualTo(colorHeaderX).Within(0.01));
+            Assert.That(
+                colorRow.GetVisualDescendants().OfType<TextBlock>().Single().TranslatePoint(default, colorRow)!.Value.X,
+                Is.EqualTo(colorHeaderX).Within(0.01)
+            );
             graph.Disconnect(connection);
             HeadlessTestHelpers.Render(3);
-            Assert.That(colorRow.ProvidedEditor!.GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Name == "PART_HeaderTextBlock").TranslatePoint(default, colorRow)!.Value.X,
-                Is.EqualTo(colorHeaderX).Within(0.01));
+            Assert.That(
+                colorRow
+                    .ProvidedEditor!.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Single(text => text.Name == "PART_HeaderTextBlock")
+                    .TranslatePoint(default, colorRow)!
+                    .Value.X,
+                Is.EqualTo(colorHeaderX).Within(0.01)
+            );
         }
         finally
         {
@@ -1096,10 +1328,15 @@ public class NestedNodePortTests
         colorOutput.Property!.SetValue(Colors.Red);
         source.Items.Add(colorOutput);
         graph.Nodes.Add(source);
-        graph.Connect(layer.NestedInputPorts.Single(p => ReferenceEquals(p.Property!.GetEngineProperty(), brush.Color)), colorOutput);
+        graph.Connect(
+            layer.NestedInputPorts.Single(p => ReferenceEquals(p.Property!.GetEngineProperty(), brush.Color)),
+            colorOutput
+        );
         var drawable = new NodeGraphDrawable();
         drawable.Model.Value = graph;
-        using var properties = new GraphModelEditorViewModel(new EnginePropertyAdapter<GraphModel?>(drawable.Model, drawable));
+        using var properties = new GraphModelEditorViewModel(
+            new EnginePropertyAdapter<GraphModel?>(drawable.Model, drawable)
+        );
         properties.Accept(new EditorVisitor(editor));
 
         properties.NodeMembers.Single(member => member.GraphNode == layer).Remove();
@@ -1111,13 +1348,19 @@ public class NestedNodePortTests
 
     private sealed record EditorVisitor(IEditorContext Context) : IPropertyEditorContextVisitor, IServiceProvider
     {
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : Context.GetService(serviceType);
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : Context.GetService(serviceType);
+
         public void Visit(IPropertyEditorContext context) { }
     }
 
     private static void DropWire(Window window, Control view, IOutputPort from, Point to, double pressX = 5)
     {
-        NodePortPoint socket = view.GetVisualDescendants().OfType<NodePortPoint>()
+        NodePortPoint socket = view.GetVisualDescendants()
+            .OfType<NodePortPoint>()
             .Single(p => p.DataContext is NodePortViewModel m && m.Model == from);
         Point start = socket.TranslatePoint(new Point(pressX, 5), window)!.Value;
         window.MouseMove(start);
@@ -1127,12 +1370,17 @@ public class NestedNodePortTests
         HeadlessTestHelpers.Render(3);
     }
 
-    private static NodePortView FindPortView(Control view, IProperty property)
-        => view.GetVisualDescendants().OfType<NodePortView>().Single(p =>
-            p.DataContext is InputPortViewModel vm && ReferenceEquals(vm.Model?.Property?.GetEngineProperty(), property));
+    private static NodePortView FindPortView(Control view, IProperty property) =>
+        view.GetVisualDescendants()
+            .OfType<NodePortView>()
+            .Single(p =>
+                p.DataContext is InputPortViewModel vm
+                && ReferenceEquals(vm.Model?.Property?.GetEngineProperty(), property)
+            );
 
-    private static NodePortPoint FindPortPoint(Control view, NodePortView row)
-        => view.GetVisualDescendants().OfType<NodePortPoint>()
+    private static NodePortPoint FindPortPoint(Control view, NodePortView row) =>
+        view.GetVisualDescendants()
+            .OfType<NodePortPoint>()
             .Single(p => ReferenceEquals(p.DataContext, row.DataContext));
 
     private static void AssertNodeEditorStyles(GraphNodeView node)
@@ -1141,9 +1389,13 @@ public class NestedNodePortTests
         // editors. ListItem explicitly selects the template with delete/reorder controls.
         foreach (PropertyEditor editor in node.GetVisualDescendants().OfType<PropertyEditor>())
         {
-            if (editor.EditorStyle == PropertyEditorStyle.ListItem) continue;
-            Assert.That(editor.EditorStyle, Is.EqualTo(PropertyEditorStyle.Compact),
-                $"{editor.GetType().Name} ({editor.Header}) must use the node's compact style.");
+            if (editor.EditorStyle == PropertyEditorStyle.ListItem)
+                continue;
+            Assert.That(
+                editor.EditorStyle,
+                Is.EqualTo(PropertyEditorStyle.Compact),
+                $"{editor.GetType().Name} ({editor.Header}) must use the node's compact style."
+            );
         }
     }
 
@@ -1160,23 +1412,37 @@ public class NestedNodePortTests
 
     private static void AssertNestedEditorSpacing(GraphNodeView node)
     {
-        foreach (NodePortView row in node.GetVisualDescendants().OfType<NodePortView>()
-                     .Where(row => row.IsEffectivelyVisible
-                         && row.ProvidedEditor is { IsEffectivelyVisible: true } editor
-                         && editor.GetVisualParent() != null))
+        foreach (
+            NodePortView row in node.GetVisualDescendants()
+                .OfType<NodePortView>()
+                .Where(row =>
+                    row.IsEffectivelyVisible
+                    && row.ProvidedEditor is { IsEffectivelyVisible: true } editor
+                    && editor.GetVisualParent() != null
+                )
+        )
         {
             Control editor = row.ProvidedEditor!;
-            Assert.That(editor.Bounds.Left, Is.EqualTo(editor.Margin.Left).Within(0.01),
-                $"{editor.GetType().Name} must not reserve an extra left port column.");
-            Assert.That(row.Bounds.Width - editor.Bounds.Right, Is.EqualTo(editor.Margin.Right).Within(0.01),
-                $"{editor.GetType().Name} must not reserve an extra right port column.");
+            Assert.That(
+                editor.Bounds.Left,
+                Is.EqualTo(editor.Margin.Left).Within(0.01),
+                $"{editor.GetType().Name} must not reserve an extra left port column."
+            );
+            Assert.That(
+                row.Bounds.Width - editor.Bounds.Right,
+                Is.EqualTo(editor.Margin.Right).Within(0.01),
+                $"{editor.GetType().Name} must not reserve an extra right port column."
+            );
         }
     }
 
     private static void AssertPortsOnNodeEdge(GraphNodeView node)
     {
-        foreach (NodePortView row in node.GetVisualDescendants().OfType<NodePortView>()
-                     .Where(row => row.ProvidedEditor != null && row.IsEffectivelyVisible))
+        foreach (
+            NodePortView row in node.GetVisualDescendants()
+                .OfType<NodePortView>()
+                .Where(row => row.ProvidedEditor != null && row.IsEffectivelyVisible)
+        )
         {
             NodePortPoint point = FindPortPoint(node, row);
             Point center = point.TranslatePoint(new Point(5, 5), node)!.Value;

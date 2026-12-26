@@ -83,13 +83,11 @@ public sealed partial class NodePortPoint : Control
 
     private void AnimateEmphasis()
     {
-        double target = !IsEnabled
-            ? BaseRadius
-            : _isSnapHighlighted
-                ? SnapRadius
-                : IsPointerOver
-                    ? HoverRadius
-                    : BaseRadius;
+        double target =
+            !IsEnabled ? BaseRadius
+            : _isSnapHighlighted ? SnapRadius
+            : IsPointerOver ? HoverRadius
+            : BaseRadius;
 
         UiMotion.Tween(this, _visualRadius, target, 0.01, radius =>
         {
@@ -106,7 +104,8 @@ public sealed partial class NodePortPoint : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (e.Handled) return;
+        if (e.Handled)
+            return;
 
         if (e.ClickCount == 2)
         {
@@ -116,8 +115,7 @@ public sealed partial class NodePortPoint : Control
         else if (_canvas != null && DataContext is NodePortViewModel viewModel)
         {
             PointerPoint point = e.GetCurrentPoint(_canvas);
-            if (point.Properties.IsLeftButtonPressed
-                && viewModel is not InputPortViewModel { CanConnect.Value: false })
+            if (point.Properties.IsLeftButtonPressed && viewModel is not InputPortViewModel { CanConnect.Value: false })
             {
                 _line = new ConnectionLine();
                 Point? portPosition = this.TranslatePoint(new(5, 5), _canvas);
@@ -157,7 +155,12 @@ public sealed partial class NodePortPoint : Control
             if (DataContext is NodePortViewModel viewModel)
             {
                 _drag ??= DragSession.Begin(
-                    viewModel.GraphNodeViewModel.EditorContext, this, CommandNames.ConnectPort, ConfirmDrag, CancelDrag);
+                    viewModel.GraphNodeViewModel.EditorContext,
+                    this,
+                    CommandNames.ConnectPort,
+                    ConfirmDrag,
+                    CancelDrag
+                );
             }
 
             if (_drag is null)
@@ -198,18 +201,22 @@ public sealed partial class NodePortPoint : Control
         {
             case NodePortPoint point:
                 return point.FindAncestorOfType<NodePortView>()?.DropTarget ?? point;
-            case Visual hit when hit.FindAncestorOfType<GraphNodeView>(includeSelf: true) is { } node
-                                 && canvas.TranslatePoint(canvasPoint, node) is { } position:
+            case Visual hit
+                when hit.FindAncestorOfType<GraphNodeView>(includeSelf: true) is { } node
+                    && canvas.TranslatePoint(canvasPoint, node) is { } position:
                 return node.FindPortRow(position)?.DropTarget;
             default:
                 return null;
         }
     }
 
-    private NodePortPoint? FindSnapTarget(Point canvasPoint)
-        => _canvas != null && DataContext is NodePortViewModel source
-            && FindDropTarget(_canvas, canvasPoint) is { DataContext: NodePortViewModel destination } target
-            && source.CanConnectTo(destination) ? target : null;
+    private NodePortPoint? FindSnapTarget(Point canvasPoint) =>
+        _canvas != null
+        && DataContext is NodePortViewModel source
+        && FindDropTarget(_canvas, canvasPoint) is { DataContext: NodePortViewModel destination } target
+        && source.CanConnectTo(destination)
+            ? target
+            : null;
 
     private bool TryConnect(Point canvasPoint)
     {
@@ -247,9 +254,13 @@ public sealed partial class NodePortPoint : Control
             e.Pointer.Capture(null);
 
             // The menu of compatible nodes opens only on a real release, not when the drag ends otherwise.
-            if (!_connected && canvas != null && DataContext is NodePortViewModel { Model: not null } source
+            if (
+                !_connected
+                && canvas != null
+                && DataContext is NodePortViewModel { Model: not null } source
                 && Math.Max(Math.Abs(releaseInWindow.X - _dragStart.X), Math.Abs(releaseInWindow.Y - _dragStart.Y)) >= 5
-                && IsBlankDropTarget(canvas.InputHitTest(releasePoint)))
+                && IsBlankDropTarget(canvas.InputHitTest(releasePoint))
+            )
                 this.FindAncestorOfType<NodeGraphView>()?.ShowCompatibleNodeMenu(source, releasePoint);
         }
     }
@@ -290,10 +301,11 @@ public sealed partial class NodePortPoint : Control
 
     private static bool IsBlankDropTarget(IInputElement? target)
     {
-        if (target is not Visual visual) return true;
+        if (target is not Visual visual)
+            return true;
         return visual is not NodePortPoint and not GraphNodeView and not ConnectionLine
-               && visual.FindAncestorOfType<GraphNodeView>() == null
-               && visual.FindAncestorOfType<ConnectionLine>() == null;
+            && visual.FindAncestorOfType<GraphNodeView>() == null
+            && visual.FindAncestorOfType<ConnectionLine>() == null;
     }
 
     private void Disconnect()

@@ -62,9 +62,25 @@ public class GraphEditorRulerBarTests
     [TestCase(1, 1e20)]
     public void Extreme_grid_inputs_render_without_stalling(double scale, double baseline)
     {
-        var background = new GraphEditorBackground { Scale = scale, Baseline = baseline, Viewport = new Size(600, 400), IsSpeedGraph = true };
-        var ruler = new GraphEditorScale { Scale = scale, Baseline = baseline, Width = 60 };
-        var window = new Window { Content = new Grid { Children = { background, ruler } }, Width = 640, Height = 420 };
+        var background = new GraphEditorBackground
+        {
+            Scale = scale,
+            Baseline = baseline,
+            Viewport = new Size(600, 400),
+            IsSpeedGraph = true,
+        };
+        var ruler = new GraphEditorScale
+        {
+            Scale = scale,
+            Baseline = baseline,
+            Width = 60,
+        };
+        var window = new Window
+        {
+            Content = new Grid { Children = { background, ruler } },
+            Width = 640,
+            Height = 420,
+        };
         window.Show();
         try
         {
@@ -83,7 +99,12 @@ public class GraphEditorRulerBarTests
     [TestCase(true, 0.5, 0, 2)]
     [TestCase(false, 1, 200, 2)]
     [TestCase(true, 2, 200, 1)]
-    public async Task Minor_ticks_and_grid_lines_reach_the_bottom_below_the_last_major_tick(bool light, double scaleY, double lowestMajor, double dpi)
+    public async Task Minor_ticks_and_grid_lines_reach_the_bottom_below_the_last_major_tick(
+        bool light,
+        double scaleY,
+        double lowestMajor,
+        double dpi
+    )
     {
         using var graph = await GraphScope.CreateAsync(light, separateHandles: true);
         graph.Window.SetRenderScaling(dpi);
@@ -103,11 +124,17 @@ public class GraphEditorRulerBarTests
         foreach (double value in new[] { lowestMajor, lowestMajor - step / 4, lowestMajor - step / 2 })
         {
             double y = graph.Model.Baseline.Value - value * scaleY;
-            var tick = ruler.TranslatePoint(new Point(ruler.Bounds.Width - 1.5, y - scroll.Offset.Y), graph.Window)!.Value;
+            var tick = ruler
+                .TranslatePoint(new Point(ruler.Bounds.Width - 1.5, y - scroll.Offset.Y), graph.Window)!
+                .Value;
             var gridLine = background.TranslatePoint(new Point(160, y), graph.Window)!.Value;
             Assert.That(tick.Y, Is.EqualTo(gridLine.Y).Within(1), "The ruler and grid must remain aligned.");
             Assert.That(y - scroll.Offset.Y, Is.InRange(0, scroll.Viewport.Height - 4));
-            Assert.That(HasLine(tick), Is.True, $"The value ruler must draw the visible tick at {value}, including below its last major tick.");
+            Assert.That(
+                HasLine(tick),
+                Is.True,
+                $"The value ruler must draw the visible tick at {value}, including below its last major tick."
+            );
             Assert.That(HasLine(gridLine), Is.True, $"The graph must draw the matching grid line at {value}.");
         }
 
@@ -120,8 +147,9 @@ public class GraphEditorRulerBarTests
             Assert.That(y - 1, Is.GreaterThanOrEqualTo(0));
             Assert.That(blankY, Is.LessThan(pixels.Size.Height));
             int blank = Marshal.ReadInt32(pixels.Address, blankY * pixels.RowBytes + x * 4);
-            return Enumerable.Range(y - 1, 3).Any(row =>
-                Marshal.ReadInt32(pixels.Address, row * pixels.RowBytes + x * 4) != blank);
+            return Enumerable
+                .Range(y - 1, 3)
+                .Any(row => Marshal.ReadInt32(pixels.Address, row * pixels.RowBytes + x * 4) != blank);
         }
     }
 
@@ -165,8 +193,14 @@ public class GraphEditorRulerBarTests
         HeadlessTestHelpers.Render();
         int undoCount = history.UndoCount;
         IPointer? pointer = null;
-        graph.View.FindControl<Border>("RulerBar")!.AddHandler(InputElement.PointerPressedEvent,
-            (_, e) => pointer = e.Pointer, RoutingStrategies.Bubble, handledEventsToo: true);
+        graph
+            .View.FindControl<Border>("RulerBar")!
+            .AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
 
         // The ending bar sits at 300 px (2 s at 150 px per second).
         graph.HitTest(OnRuler(298));
@@ -249,16 +283,28 @@ public class GraphEditorRulerBarTests
             scope.Click(bar.TranslatePoint(new Point(90, 4), window)!.Value);
             Assert.That(graph.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(0.6)));
 
-            scope.Drag(horizontal.TranslatePoint(new Point(298, 8), window)!.Value, horizontal.TranslatePoint(new Point(270, 8), window)!.Value);
+            scope.Drag(
+                horizontal.TranslatePoint(new Point(298, 8), window)!.Value,
+                horizontal.TranslatePoint(new Point(270, 8), window)!.Value
+            );
             Assert.That(scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(1.8)));
-            scope.Drag(horizontal.TranslatePoint(new Point(2, 8), window)!.Value, horizontal.TranslatePoint(new Point(30, 8), window)!.Value);
+            scope.Drag(
+                horizontal.TranslatePoint(new Point(2, 8), window)!.Value,
+                horizontal.TranslatePoint(new Point(30, 8), window)!.Value
+            );
             Assert.That(scene.Start.Value, Is.EqualTo(MediaTime.FromSeconds(0.2)));
             Assert.That(scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(1.6)));
 
             // Grab the actual keyframe at the intersection of its time and value coordinates.
-            Point keyframe = canvas.TranslatePoint(new Point(
-                (first.KeyTime.Value + element.Start.Value).TimeToPixel(graph.Options.Value.Scale),
-                graph.Baseline.Value - first.Value.Value * graph.ScaleY.Value), window)!.Value;
+            Point keyframe = canvas
+                .TranslatePoint(
+                    new Point(
+                        (first.KeyTime.Value + element.Start.Value).TimeToPixel(graph.Options.Value.Scale),
+                        graph.Baseline.Value - first.Value.Value * graph.ScaleY.Value
+                    ),
+                    window
+                )!
+                .Value;
             window.MouseMove(keyframe);
             window.MouseDown(keyframe, MouseButton.Left);
             Assert.That(graphView.KeyTimeMoveState, Is.Not.Null);
@@ -290,7 +336,11 @@ public class GraphEditorRulerBarTests
             HeadlessTestHelpers.Render();
             Assert.That(graph.ScaleY.Value, Is.EqualTo(0.6).Within(0.001));
             CheckAlignment();
-            window.MouseWheel(bar.TranslatePoint(new Point(100, 4), window)!.Value, new Vector(0, 1), RawInputModifiers.Alt);
+            window.MouseWheel(
+                bar.TranslatePoint(new Point(100, 4), window)!.Value,
+                new Vector(0, 1),
+                RawInputModifiers.Alt
+            );
             HeadlessTestHelpers.Render();
             Assert.That(graph.Options.Value.Scale, Is.EqualTo(1.2f).Within(0.001));
             CheckAlignment();
@@ -337,20 +387,34 @@ public class GraphEditorRulerBarTests
                     Assert.That(horizontal.Bounds.Height, Is.EqualTo(32));
                     Assert.That(horizontal.TranslatePoint(default, bar)!.Value.Y, Is.EqualTo(6));
                     Assert.That(horizontal.TranslatePoint(default, graphView)!.Value.X, Is.EqualTo(plotOrigin.X));
-                    Assert.That(horizontal.TranslatePoint(new Point(0, horizontal.Bounds.Height), graphView)!.Value.Y, Is.EqualTo(plotOrigin.Y));
+                    Assert.That(
+                        horizontal.TranslatePoint(new Point(0, horizontal.Bounds.Height), graphView)!.Value.Y,
+                        Is.EqualTo(plotOrigin.Y)
+                    );
                     Assert.That(vertical.TranslatePoint(default, graphView)!.Value.Y, Is.EqualTo(plotOrigin.Y));
                     Assert.That(vertical.Bounds.Width, Is.EqualTo(56));
                     Assert.That(vertical.Bounds.Height, Is.EqualTo(scroll.Viewport.Height));
                     Assert.That(vertical.Bounds.Height, Is.LessThanOrEqualTo(scroll.Bounds.Height));
-                    Assert.That(vertical.TranslatePoint(new Point(vertical.Bounds.Width, 0), graphView)!.Value.X, Is.EqualTo(plotOrigin.X));
+                    Assert.That(
+                        vertical.TranslatePoint(new Point(vertical.Bounds.Width, 0), graphView)!.Value.X,
+                        Is.EqualTo(plotOrigin.X)
+                    );
                     Assert.That(vertical.Baseline, Is.EqualTo(background.Baseline));
                     Assert.That(vertical.Scale, Is.EqualTo(background.Scale));
                     Assert.That(vertical.Offset.Y, Is.EqualTo(scroll.Offset.Y));
                     Assert.That(horizontal.Offset.X, Is.EqualTo(scroll.Offset.X));
-                    Assert.That(horizontal.TranslatePoint(new Point(100, 0), graphView)!.Value.X,
-                        Is.EqualTo(canvas.TranslatePoint(new Point(100 + scroll.Offset.X, 0), graphView)!.Value.X).Within(0.001));
-                    Assert.That(vertical.TranslatePoint(new Point(0, graph.Baseline.Value - scroll.Offset.Y), graphView)!.Value.Y,
-                        Is.EqualTo(background.TranslatePoint(new Point(0, graph.Baseline.Value), graphView)!.Value.Y).Within(0.001));
+                    Assert.That(
+                        horizontal.TranslatePoint(new Point(100, 0), graphView)!.Value.X,
+                        Is.EqualTo(canvas.TranslatePoint(new Point(100 + scroll.Offset.X, 0), graphView)!.Value.X)
+                            .Within(0.001)
+                    );
+                    Assert.That(
+                        vertical
+                            .TranslatePoint(new Point(0, graph.Baseline.Value - scroll.Offset.Y), graphView)!
+                            .Value.Y,
+                        Is.EqualTo(background.TranslatePoint(new Point(0, graph.Baseline.Value), graphView)!.Value.Y)
+                            .Within(0.001)
+                    );
                 });
             }
         }

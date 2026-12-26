@@ -19,6 +19,6 @@ internal interface IContentPresenter
     Drawable? RepresentativeTarget { get; }
 
     /// <summary>The document drawable that stands for <paramref name="resource"/>, looking through presenters.</summary>
-    static Drawable? RepresentativeOf(Drawable.Resource? resource)
-        => resource is IContentPresenter presenter ? presenter.RepresentativeTarget : resource?.GetOriginal();
+    static Drawable? RepresentativeOf(Drawable.Resource? resource) =>
+        resource is IContentPresenter presenter ? presenter.RepresentativeTarget : resource?.GetOriginal();
 }

@@ -64,8 +64,8 @@ public class ContainerRenderNodeTest
 
         Assert.That(
             () => node.SetChild(0, replacement),
-            Throws.TypeOf<InvalidOperationException>()
-                .With.Message.EqualTo("child disposal failed"));
+            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("child disposal failed")
+        );
         Assert.That(node.Children[0], Is.SameAs(replacement));
         Assert.That(replacement.IsDisposed, Is.False);
     }
@@ -76,11 +76,14 @@ public class ContainerRenderNodeTest
         var node = new ContainerRenderNode();
         var bounds = new Rect(5, 10, 20, 30);
         node.AddChild(new RectangleRenderNode(bounds, Brushes.Resource.White, null));
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         RenderNodeMeasurement result = renderer.Measure();
 
@@ -114,8 +117,7 @@ public class ContainerRenderNodeTest
     {
         private bool _hasThrown;
 
-        public override void Process(RenderNodeContext context)
-            => context.PassThrough();
+        public override void Process(RenderNodeContext context) => context.PassThrough();
 
         protected override void OnDispose(bool disposing)
         {

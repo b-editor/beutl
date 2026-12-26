@@ -19,13 +19,18 @@ public sealed class ClearRenderNode(Color color) : RenderNode
 
     public override void Process(RenderNodeContext context)
     {
-        context.Publish(context.TargetCommand(
-            [],
-            TargetCommandDescription.Create(
-                Color,
-                static (session, state) => session.Canvas.Use(canvas => canvas.Clear(state)),
-                TargetRegion.Full,
-                Rect.Empty,
-                RenderHitTestContract.None), clearsTarget: true));
+        context.Publish(
+            context.TargetCommand(
+                [],
+                TargetCommandDescription.Create(
+                    Color,
+                    static (session, state) => session.Canvas.Use(canvas => canvas.Clear(state)),
+                    TargetRegion.Full,
+                    Rect.Empty,
+                    RenderHitTestContract.None
+                ),
+                clearsTarget: true
+            )
+        );
     }
 }

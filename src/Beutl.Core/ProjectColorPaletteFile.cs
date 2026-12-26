@@ -18,10 +18,11 @@ internal static class ProjectColorPaletteFile
     private const string VersionProperty = "Version";
     private const string PalettesProperty = "Palettes";
 
-    internal static string GetPath(string projectPath)
-        => Path.Combine(
+    internal static string GetPath(string projectPath) =>
+        Path.Combine(
             Path.GetDirectoryName(projectPath) ?? string.Empty,
-            Path.GetFileNameWithoutExtension(projectPath) + Suffix);
+            Path.GetFileNameWithoutExtension(projectPath) + Suffix
+        );
 
     // The palettes in the file, or none when there is no file. A file this version cannot read gives none and
     // canWrite false.
@@ -37,11 +38,13 @@ internal static class ProjectColorPaletteFile
             }
 
             // A duplicate key throws only when the object is first read, so the reads stay inside the guard.
-            if (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject obj
+            if (
+                JsonNode.Parse(File.ReadAllText(path)) is not JsonObject obj
                 || obj[VersionProperty] is not JsonValue version
                 || version.GetValueKind() != JsonValueKind.Number
                 || !version.TryGetValue(out long number)
-                || number != CurrentVersion)
+                || number != CurrentVersion
+            )
             {
                 return [];
             }
@@ -50,8 +53,14 @@ internal static class ProjectColorPaletteFile
             canWrite = true;
             return palettes;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException
-                                      or ArgumentException or InvalidOperationException)
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or ArgumentException
+                        or InvalidOperationException
+            )
         {
             return [];
         }
@@ -69,7 +78,7 @@ internal static class ProjectColorPaletteFile
         new JsonObject
         {
             [VersionProperty] = CurrentVersion,
-            [PalettesProperty] = ColorPalette.ToJson(palettes)
+            [PalettesProperty] = ColorPalette.ToJson(palettes),
         }.JsonSave(path);
     }
 

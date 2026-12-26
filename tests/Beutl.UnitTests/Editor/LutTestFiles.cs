@@ -14,9 +14,7 @@ internal static class LutTestFiles
             {
                 for (int r = 0; r < 2; r++)
                 {
-                    data[r + g * 2 + b * 4] = invert
-                        ? new Vector3(1 - r, 1 - g, 1 - b)
-                        : new Vector3(r, g, b);
+                    data[r + g * 2 + b * 4] = invert ? new Vector3(1 - r, 1 - g, 1 - b) : new Vector3(r, g, b);
                 }
             }
         }
@@ -28,19 +26,19 @@ internal static class LutTestFiles
             Size = 2,
             Min = Vector3.Zero,
             Max = Vector3.One,
-            Data = data
+            Data = data,
         };
     }
 
-    public static CubeFile CreateOneDimensionalCube()
-        => new()
+    public static CubeFile CreateOneDimensionalCube() =>
+        new()
         {
             Title = "identity-1d",
             Dimention = CubeFileDimension.OneDimension,
             Size = 2,
             Min = Vector3.Zero,
             Max = Vector3.One,
-            Data = [Vector3.Zero, Vector3.One]
+            Data = [Vector3.Zero, Vector3.One],
         };
 
     public static void WriteCube(string path, bool invert = false)

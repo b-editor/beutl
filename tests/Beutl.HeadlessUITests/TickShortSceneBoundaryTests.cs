@@ -17,7 +17,9 @@ public sealed class TickShortSceneBoundaryTests
     private static readonly string[] s_rates = ["30", "30000/1001"];
 
     [AvaloniaTest]
-    public async Task The_timecode_box_takes_the_last_frame_of_a_scene_ending_a_tick_short([ValueSource(nameof(s_rates))] string rateText)
+    public async Task The_timecode_box_takes_the_last_frame_of_a_scene_ending_a_tick_short(
+        [ValueSource(nameof(s_rates))] string rateText
+    )
     {
         (EditViewModel editor, Rational rate) = await OpenAsync(rateText, frames: 2);
 
@@ -34,7 +36,9 @@ public sealed class TickShortSceneBoundaryTests
     }
 
     [AvaloniaTest]
-    public async Task Start_from_the_last_frame_of_a_scene_ending_a_tick_short_goes_to_its_start([ValueSource(nameof(s_rates))] string rateText)
+    public async Task Start_from_the_last_frame_of_a_scene_ending_a_tick_short_goes_to_its_start(
+        [ValueSource(nameof(s_rates))] string rateText
+    )
     {
         (EditViewModel editor, Rational rate) = await OpenAsync(rateText, frames: 2);
         var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
@@ -46,7 +50,9 @@ public sealed class TickShortSceneBoundaryTests
     }
 
     [AvaloniaTest]
-    public async Task Stepping_back_from_a_marker_a_tick_short_reaches_the_one_before_it([ValueSource(nameof(s_rates))] string rateText)
+    public async Task Stepping_back_from_a_marker_a_tick_short_reaches_the_one_before_it(
+        [ValueSource(nameof(s_rates))] string rateText
+    )
     {
         (EditViewModel editor, Rational rate) = await OpenAsync(rateText, frames: 30);
         editor.Scene.Markers.Add(new SceneMarker(TickShort(MediaTime.FromFrames(1, rate)), "first"));

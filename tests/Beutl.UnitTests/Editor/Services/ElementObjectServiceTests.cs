@@ -41,7 +41,8 @@ public class ElementObjectServiceTests
     public void TearDown()
     {
         _harness.Dispose();
-        if (Directory.Exists(_basePath)) Directory.Delete(_basePath, recursive: true);
+        if (Directory.Exists(_basePath))
+            Directory.Delete(_basePath, recursive: true);
     }
 
     [SuppressResourceClassGeneration]
@@ -63,15 +64,15 @@ public class ElementObjectServiceTests
     }
 
     // Takes obj out of the element by removing it or by pasting a new object over it, and returns whether it did.
-    private bool RemoveOrPasteOver(string operation, EngineObject obj)
-        => operation switch
+    private bool RemoveOrPasteOver(string operation, EngineObject obj) =>
+        operation switch
         {
             "Remove" => _service.Remove(_element, obj),
             "PasteOver" => _service.PasteOver(
-                    _element,
-                    _element.Objects.IndexOf(obj),
-                    CoreSerializer.SerializeToJsonString(new TestEngineObject()))
-                == ObjectPasteOutcome.Pasted,
+                _element,
+                _element.Objects.IndexOf(obj),
+                CoreSerializer.SerializeToJsonString(new TestEngineObject())
+            ) == ObjectPasteOutcome.Pasted,
             _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null),
         };
 
@@ -196,10 +197,7 @@ public class ElementObjectServiceTests
     [TestCase("PasteOver")]
     public void RemoveOrPasteOver_ContainerWithLastNestedFallback_KeepsSuppressionUntilContainerGoes(string operation)
     {
-        var container = new FallbackContainer
-        {
-            Child = { Value = CreateBlocker() },
-        };
+        var container = new FallbackContainer { Child = { Value = CreateBlocker() } };
         var other = new TestEngineObject();
         _service.Add(_element, container);
         _service.Add(_element, other);
@@ -426,7 +424,10 @@ public class ElementObjectServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(toggledMissing, Is.True);
-            Assert.That(CoreSerializer.SerializeToJsonObject(missing)[nameof(EngineObject.IsEnabled)]!.GetValue<bool>(), Is.False);
+            Assert.That(
+                CoreSerializer.SerializeToJsonObject(missing)[nameof(EngineObject.IsEnabled)]!.GetValue<bool>(),
+                Is.False
+            );
             Assert.That(toggledUnread, Is.False);
             Assert.That(unread.IsEnabled.Value, Is.True);
             Assert.That(_history.UndoCount, Is.EqualTo(before + 1));

@@ -13,16 +13,22 @@ public partial class MobilePreviewTabView : UserControl
 
     private async void OnToggleClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is { } vm) await vm.ToggleSharingAsync();
+        if (ViewModel is { } vm)
+            await vm.ToggleSharingAsync();
     }
 
     private void OnRenewCodeClick(object? sender, RoutedEventArgs e) => ViewModel?.RenewCode();
+
     private void OnDisconnectAllClick(object? sender, RoutedEventArgs e) => ViewModel?.DisconnectAll();
+
     private void OnConnectionInfoClick(object? sender, RoutedEventArgs e) => ViewModel?.ShowConnectionInfo();
+
     private void OnDetailsClick(object? sender, RoutedEventArgs e) => ViewModel?.ReturnToDetails();
+
     private void OnDisconnectClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: MobilePreviewDevice device }) ViewModel?.Disconnect(device.Id);
+        if (sender is Control { DataContext: MobilePreviewDevice device })
+            ViewModel?.Disconnect(device.Id);
     }
 
     private async void OnCopyClick(object? sender, RoutedEventArgs e)

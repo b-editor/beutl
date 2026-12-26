@@ -6,7 +6,6 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
-
 using Beutl.Controls;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Rendering;
@@ -14,9 +13,7 @@ using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using AvaColors = Avalonia.Media.Colors;
 using BtlColors = Beutl.Media.Colors;
 using BtlPixelSize = Beutl.Media.PixelSize;
@@ -33,7 +30,8 @@ public sealed class PlayerSeekBarTests
     private static readonly MediaTime s_markerTime = MediaTime.FromSeconds(100);
 
     private static async Task<(EditViewModel Editor, PlayerView View, Window Window, SceneMarker Marker)> Open(
-        params MediaTime[] moreMarkers)
+        params MediaTime[] moreMarkers
+    )
     {
         EditViewModel editor = (await TestShell.OpenNewSceneAsync("seek-bar")).Editor;
         editor.Scene.FrameSize.Value = new BtlPixelSize(1920, 1080);
@@ -43,7 +41,12 @@ public sealed class PlayerSeekBarTests
             editor.Scene.Markers.Add(new SceneMarker(time, $"At {time}", BtlColors.Red));
 
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1200, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 520,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         await RenderThread.Dispatcher.InvokeAsync(static () => { });
@@ -53,8 +56,8 @@ public sealed class PlayerSeekBarTests
         return (editor, view, window, marker);
     }
 
-    private static PlayerSeekBar SeekBar(PlayerView view)
-        => view.Player.GetVisualDescendants().OfType<PlayerSeekBar>().Single();
+    private static PlayerSeekBar SeekBar(PlayerView view) =>
+        view.Player.GetVisualDescendants().OfType<PlayerSeekBar>().Single();
 
     // Moves the playhead, and gives where the thumb's center then stands in the window.
     private static Point ThumbCenterAt(EditViewModel editor, PlayerView view, Window window, MediaTime time)
@@ -73,10 +76,13 @@ public sealed class PlayerSeekBarTests
     }
 
     // The lines the tip shows, from the top.
-    private static string[] TipLines(PlayerSeekBar seekBar)
-        => [.. ((Panel)ToolTip.GetTip(seekBar)!).Children.OfType<TextBlock>()
-            .Where(line => line.IsVisible)
-            .Select(line => line.Text ?? string.Empty)];
+    private static string[] TipLines(PlayerSeekBar seekBar) =>
+        [
+            .. ((Panel)ToolTip.GetTip(seekBar)!)
+                .Children.OfType<TextBlock>()
+                .Where(line => line.IsVisible)
+                .Select(line => line.Text ?? string.Empty),
+        ];
 
     // The box of the tip on screen, in the window: the headless platform shows popups in the window.
     private static Rect ShownTip(Window window)
@@ -216,7 +222,11 @@ public sealed class PlayerSeekBarTests
             Assert.Multiple(() =>
             {
                 Assert.That(onTheMark, Is.EqualTo(s_markerTime));
-                Assert.That(pastTheMark, Is.GreaterThan(s_markerTime), "Out of the mark's reach, a click goes where it lands.");
+                Assert.That(
+                    pastTheMark,
+                    Is.GreaterThan(s_markerTime),
+                    "Out of the mark's reach, a click goes where it lands."
+                );
             });
         }
         finally
@@ -251,7 +261,11 @@ public sealed class PlayerSeekBarTests
             Assert.Multiple(() =>
             {
                 Assert.That(slipped, Is.EqualTo(s_markerTime));
-                Assert.That(dragged, Is.GreaterThan(s_markerTime + MediaTime.FromSeconds(5)), "A drag off the mark follows the pointer.");
+                Assert.That(
+                    dragged,
+                    Is.GreaterThan(s_markerTime + MediaTime.FromSeconds(5)),
+                    "A drag off the mark follows the pointer."
+                );
             });
         }
         finally
@@ -290,7 +304,11 @@ public sealed class PlayerSeekBarTests
                 Assert.That(openOnHover, Is.True, "Over the bar");
                 Assert.That(openWhileDragging, Is.False, "While dragging");
                 Assert.That(ToolTip.GetIsOpen(seekBar), Is.True, "At the next move");
-                Assert.That(TipLines(seekBar), Is.Not.EqualTo(new[] { playhead }), "The tip tells the time under the pointer again.");
+                Assert.That(
+                    TipLines(seekBar),
+                    Is.Not.EqualTo(new[] { playhead }),
+                    "The tip tells the time under the pointer again."
+                );
             });
         }
         finally

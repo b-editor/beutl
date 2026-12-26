@@ -13,22 +13,26 @@ public sealed partial class SkslSource
 {
     [GeneratedRegex(
         @"\buniform\s+(?:(?:lowp|mediump|highp)\s+)?(?<type>[A-Za-z_][A-Za-z0-9_]*)\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)(?<array>\s*\[\s*(?<extent>[^\]]*)\s*\])?\s*;",
-        RegexOptions.CultureInvariant)]
+        RegexOptions.CultureInvariant
+    )]
     private static partial Regex UniformRegex();
 
     [GeneratedRegex(
         @"\buniform\s+(?:(?:lowp|mediump|highp)\s+)?[A-Za-z_][A-Za-z0-9_]*(?:\s*\[[^\]]*\])*\s+[A-Za-z_][A-Za-z0-9_]*(?:\s*\[[^\]]*\])*\s*,",
-        RegexOptions.CultureInvariant)]
+        RegexOptions.CultureInvariant
+    )]
     private static partial Regex MultiDeclaratorUniformRegex();
 
     [GeneratedRegex(
         @"\bhalf4\s+apply\s*\(\s*half4\s+(?<parameter>[A-Za-z_][A-Za-z0-9_]*)\s*\)",
-        RegexOptions.CultureInvariant)]
+        RegexOptions.CultureInvariant
+    )]
     private static partial Regex CurrentPixelEntryRegex();
 
     [GeneratedRegex(
         @"\bhalf4\s+main\s*\(\s*float2\s+(?<parameter>[A-Za-z_][A-Za-z0-9_]*)\s*\)",
-        RegexOptions.CultureInvariant)]
+        RegexOptions.CultureInvariant
+    )]
     private static partial Regex WholeSourceEntryRegex();
 
     private readonly IReadOnlyDictionary<string, SkslUniformDeclaration> _uniforms;
@@ -47,8 +51,7 @@ public sealed partial class SkslSource
     /// <exception cref="ArgumentException">
     /// The source grammar, entry point, or declarations are invalid.
     /// </exception>
-    public static SkslSource CurrentPixel(string source)
-        => new(source, ShaderDescriptionKind.CurrentPixel);
+    public static SkslSource CurrentPixel(string source) => new(source, ShaderDescriptionKind.CurrentPixel);
 
     /// <summary>Parses and validates SkSL for a whole-source stage.</summary>
     /// <param name="source">
@@ -57,8 +60,7 @@ public sealed partial class SkslSource
     /// </param>
     /// <returns>An immutable parsed source that any number of descriptions can share.</returns>
     /// <inheritdoc cref="CurrentPixel(string)" path="/remarks|/exception"/>
-    public static SkslSource WholeSource(string source)
-        => new(source, ShaderDescriptionKind.WholeSource);
+    public static SkslSource WholeSource(string source) => new(source, ShaderDescriptionKind.WholeSource);
 
     internal SkslSource(string text, ShaderDescriptionKind kind)
     {
@@ -99,10 +101,9 @@ public sealed partial class SkslSource
 
     internal IReadOnlyDictionary<string, SkslUniformDeclaration> Uniforms => _uniforms;
 
-    internal IReadOnlySet<string> TopLevelSymbols
-        => _topLevelSymbols
-           ?? throw new InvalidOperationException(
-               "Top-level symbol metadata is available only for CurrentPixel sources.");
+    internal IReadOnlySet<string> TopLevelSymbols =>
+        _topLevelSymbols
+        ?? throw new InvalidOperationException("Top-level symbol metadata is available only for CurrentPixel sources.");
 
     internal static bool HasCurrentPixelEntryPoint(string source)
     {
@@ -128,9 +129,7 @@ public sealed partial class SkslSource
 
     private static string Normalize(string source)
     {
-        string normalized = source.Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Replace('\r', '\n')
-            .Trim();
+        string normalized = source.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
         return normalized + "\n";
     }
 
@@ -178,7 +177,8 @@ public sealed partial class SkslSource
         {
             throw new ArgumentException(
                 "Each shader uniform must use its own declaration so binding names can be rewritten safely.",
-                nameof(source));
+                nameof(source)
+            );
         }
 
         var result = new Dictionary<string, SkslUniformDeclaration>(StringComparer.Ordinal);
@@ -191,13 +191,19 @@ public sealed partial class SkslSource
             {
                 string value = match.Groups["extent"].Value.Trim();
                 if (!int.TryParse(value, out int parsed) || parsed <= 0)
-                    throw new ArgumentException("Shader uniform arrays require a positive fixed extent.", nameof(source));
+                    throw new ArgumentException(
+                        "Shader uniform arrays require a positive fixed extent.",
+                        nameof(source)
+                    );
                 extent = parsed;
             }
 
             if (SkslSnippetMerger.IsRendererGeneratedName(name) || IsFilterEffectBindingName(name))
             {
-                throw new ArgumentException($"The shader binding name '{name}' is reserved by the renderer.", nameof(source));
+                throw new ArgumentException(
+                    $"The shader binding name '{name}' is reserved by the renderer.",
+                    nameof(source)
+                );
             }
 
             if (!result.TryAdd(name, new SkslUniformDeclaration(type, extent)))
@@ -216,7 +222,8 @@ public sealed partial class SkslSource
         {
             throw new ArgumentException(
                 "A WholeSource shader must define exactly one 'half4 main(float2 coord)' entry point and no apply entry point.",
-                nameof(source));
+                nameof(source)
+            );
         }
     }
 
@@ -225,11 +232,13 @@ public sealed partial class SkslSource
         for (int index = 0; index < tokens.Count; index++)
         {
             SkslToken token = tokens[index];
-            if (!token.IsIdentifier
+            if (
+                !token.IsIdentifier
                 || token.Depth != 0
                 || !SkslSnippetMerger.IsRendererGeneratedName(token.Text)
                 || index > 0 && tokens[index - 1].Text == "."
-                || index + 1 >= tokens.Count)
+                || index + 1 >= tokens.Count
+            )
             {
                 continue;
             }
@@ -240,7 +249,8 @@ public sealed partial class SkslSource
 
             throw new ArgumentException(
                 $"The top-level shader declaration name '{token.Text}' is reserved by the renderer.",
-                "source");
+                "source"
+            );
         }
     }
 
@@ -252,20 +262,18 @@ public sealed partial class SkslSource
     /// fragment's sample of <see cref="CurrentPixelInputName"/>.
     /// </summary>
     /// <remarks>The text is part of the program cache key, so it must not change for an unchanged source.</remarks>
-    internal static string CreateStandaloneCurrentPixelProgram(string text)
-        => $"uniform shader {CurrentPixelInputName};\n{text}\n"
-           + $"half4 main(float2 __beutl_coord) {{ return apply({CurrentPixelInputName}.eval(__beutl_coord)); }}\n";
+    internal static string CreateStandaloneCurrentPixelProgram(string text) =>
+        $"uniform shader {CurrentPixelInputName};\n{text}\n"
+        + $"half4 main(float2 __beutl_coord) {{ return apply({CurrentPixelInputName}.eval(__beutl_coord)); }}\n";
 
-    private static bool IsTopLevelDeclarationBoundary(string token)
-        => token is "(" or "=" or "[" or ";" or "{" or ",";
+    private static bool IsTopLevelDeclarationBoundary(string token) => token is "(" or "=" or "[" or ";" or "{" or ",";
 
     /// <summary>
     /// Reports whether <paramref name="name"/> has the shape the renderer reserves for filter-effect bindings:
     /// an <c>fe</c> prefix and an underscore.
     /// </summary>
-    private static bool IsFilterEffectBindingName(string name)
-        => name.StartsWith("fe", StringComparison.Ordinal) && name.Contains('_', StringComparison.Ordinal);
+    private static bool IsFilterEffectBindingName(string name) =>
+        name.StartsWith("fe", StringComparison.Ordinal) && name.Contains('_', StringComparison.Ordinal);
 
-    private static string ComputeHash(string source)
-        => Fnv1a.HashUtf8(source).ToString("x16");
+    private static string ComputeHash(string source) => Fnv1a.HashUtf8(source).ToString("x16");
 }

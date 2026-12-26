@@ -32,7 +32,8 @@ internal static class BrowserWebViewRegistry
     // The caller runs the action at once, so it clears the views registered now.
     internal static Func<Task>? CreateCookieClearAction()
     {
-        if (OperatingSystem.IsLinux()) return CreateLinuxClearAction();
+        if (OperatingSystem.IsLinux())
+            return CreateLinuxClearAction();
         return GetCookieManager() is { } manager ? () => ClearAsync(manager) : null;
     }
 
@@ -42,8 +43,10 @@ internal static class BrowserWebViewRegistry
             manager.DeleteCookie(cookie);
     }
 
-    private static Func<Task>? CreateLinuxClearAction() => LinuxWebKitCookies.CreateClearAction(s_views.Select(reference =>
-        reference.TryGetTarget(out var view) ? view.TryGetPlatformHandle() : null));
+    private static Func<Task>? CreateLinuxClearAction() =>
+        LinuxWebKitCookies.CreateClearAction(
+            s_views.Select(reference => reference.TryGetTarget(out var view) ? view.TryGetPlatformHandle() : null)
+        );
 
     private static NativeWebViewCookieManager? GetCookieManager()
     {

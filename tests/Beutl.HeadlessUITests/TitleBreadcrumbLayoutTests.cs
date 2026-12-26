@@ -74,7 +74,8 @@ public sealed class TitleBreadcrumbLayoutTests
                 HeadlessTestHelpers.Render();
                 bool showsProject = Shows(project);
                 bool showsScene = Shows(scene);
-                string state = !showsScene ? "hidden"
+                string state =
+                    !showsScene ? "hidden"
                     : IsTrimmed(sceneText) ? "scene trimmed"
                     : !showsProject ? "project hidden"
                     : IsTrimmed(project) ? "project trimmed"
@@ -85,43 +86,71 @@ public sealed class TitleBreadcrumbLayoutTests
                 {
                     if (showsScene)
                     {
-                        Assert.That(Left(scene) + scene.Bounds.Width, Is.LessThanOrEqualTo(Left(actions)),
-                            $"At {width}, the scene stays clear of the buttons.");
+                        Assert.That(
+                            Left(scene) + scene.Bounds.Width,
+                            Is.LessThanOrEqualTo(Left(actions)),
+                            $"At {width}, the scene stays clear of the buttons."
+                        );
                         // The minimum is the slot the panel gives out. The left-aligned button inside it shrinks to the
                         // glyphs its trimmed text kept, which can fall a glyph short of the slot.
                         Rect slot = LayoutInformation.GetPreviousArrangeBounds(scene)!.Value;
-                        Assert.That(slot.Width, Is.GreaterThanOrEqualTo(TitleBreadcrumbPanel.MinimumSceneWidth),
-                            $"At {width}, the scene gets at least its minimum.");
-                        Assert.That(scene.Bounds.Right, Is.LessThanOrEqualTo(slot.Right), $"At {width}, the scene stays in its slot.");
+                        Assert.That(
+                            slot.Width,
+                            Is.GreaterThanOrEqualTo(TitleBreadcrumbPanel.MinimumSceneWidth),
+                            $"At {width}, the scene gets at least its minimum."
+                        );
+                        Assert.That(
+                            scene.Bounds.Right,
+                            Is.LessThanOrEqualTo(slot.Right),
+                            $"At {width}, the scene stays in its slot."
+                        );
                     }
 
                     if (!showsProject)
                     {
                         Control separator = panel.Children[1];
-                        Assert.That(separator.Bounds.X, Is.GreaterThanOrEqualTo(panel.Bounds.Width),
-                            $"At {width}, the separator leaves wholly past the clip with the project name.");
-                        Assert.That(separator.Bounds.Width, Is.GreaterThan(0),
-                            "An empty rectangle would let the icon draw half of itself inside the clip.");
+                        Assert.That(
+                            separator.Bounds.X,
+                            Is.GreaterThanOrEqualTo(panel.Bounds.Width),
+                            $"At {width}, the separator leaves wholly past the clip with the project name."
+                        );
+                        Assert.That(
+                            separator.Bounds.Width,
+                            Is.GreaterThan(0),
+                            "An empty rectangle would let the icon draw half of itself inside the clip."
+                        );
                     }
 
                     if (showsProject)
                     {
                         Assert.That(showsScene, Is.True, $"At {width}, the project name leaves before the scene.");
-                        Assert.That(IsTrimmed(sceneText), Is.False, $"At {width}, the project name trims before the scene.");
-                        Assert.That(LayoutInformation.GetPreviousArrangeBounds(project)!.Value.Width,
-                            Is.GreaterThanOrEqualTo(TitleBreadcrumbPanel.MinimumProjectWidth));
+                        Assert.That(
+                            IsTrimmed(sceneText),
+                            Is.False,
+                            $"At {width}, the project name trims before the scene."
+                        );
+                        Assert.That(
+                            LayoutInformation.GetPreviousArrangeBounds(project)!.Value.Width,
+                            Is.GreaterThanOrEqualTo(TitleBreadcrumbPanel.MinimumProjectWidth)
+                        );
                     }
 
                     if (macOS)
                     {
-                        Assert.That(Left(view.FindControl<Control>("ProjectListToggle")!), Is.EqualTo(80),
-                            "The traffic lights keep their corner.");
+                        Assert.That(
+                            Left(view.FindControl<Control>("ProjectListToggle")!),
+                            Is.EqualTo(80),
+                            "The traffic lights keep their corner."
+                        );
                     }
                 });
             }
 
-            Assert.That(seen, Is.EquivalentTo(new[] { "whole", "project trimmed", "project hidden", "scene trimmed", "hidden" }),
-                "Narrowing the window passes through every step.");
+            Assert.That(
+                seen,
+                Is.EquivalentTo(new[] { "whole", "project trimmed", "project hidden", "scene trimmed", "hidden" }),
+                "Narrowing the window passes through every step."
+            );
 
             window.Width = 1280;
             HeadlessTestHelpers.Render();
@@ -166,8 +195,11 @@ public sealed class TitleBreadcrumbLayoutTests
                 IFocusManager focus = window.FocusManager!;
                 view.Focus();
                 var seen = new HashSet<IInputElement>();
-                while (focus.TryMoveFocus(NavigationDirection.Next) && focus.GetFocusedElement() is { } current
-                    && seen.Add(current))
+                while (
+                    focus.TryMoveFocus(NavigationDirection.Next)
+                    && focus.GetFocusedElement() is { } current
+                    && seen.Add(current)
+                )
                 {
                     if (ReferenceEquals(current, control))
                         return true;
@@ -265,25 +297,44 @@ public sealed class TitleBreadcrumbLayoutTests
 
             var forward = new List<IInputElement>();
             var seen = new HashSet<IInputElement> { toggle };
-            while (focus.TryMoveFocus(NavigationDirection.Next) && focus.GetFocusedElement() is { } current
-                && seen.Add(current))
+            while (
+                focus.TryMoveFocus(NavigationDirection.Next)
+                && focus.GetFocusedElement() is { } current
+                && seen.Add(current)
+            )
             {
                 forward.Add(current);
                 if (ReferenceEquals(current, notifications))
                     break;
             }
 
-            int menuIndex = forward.FindIndex(el => el is MenuItem item && menuBar.GetVisualDescendants().Contains(item));
+            int menuIndex = forward.FindIndex(el =>
+                el is MenuItem item && menuBar.GetVisualDescendants().Contains(item)
+            );
             int breadcrumbIndex = forward.IndexOf(fileButton);
-            int rightButtonIndex = forward.FindIndex(el => el is Control c && actions.GetVisualDescendants().Contains(c));
+            int rightButtonIndex = forward.FindIndex(el =>
+                el is Control c && actions.GetVisualDescendants().Contains(c)
+            );
             int notificationsIndex = forward.IndexOf(notifications);
 
             Assert.Multiple(() =>
             {
                 Assert.That(menuIndex, Is.GreaterThanOrEqualTo(0), "Tab enters the menu bar after ProjectListToggle.");
-                Assert.That(breadcrumbIndex, Is.GreaterThan(menuIndex), "Tab reaches the breadcrumb button after the menu bar.");
-                Assert.That(rightButtonIndex, Is.GreaterThan(breadcrumbIndex), "Tab reaches the right-side title-bar buttons after the breadcrumb.");
-                Assert.That(notificationsIndex, Is.GreaterThanOrEqualTo(rightButtonIndex), "Tab reaches the notifications button in the title bar.");
+                Assert.That(
+                    breadcrumbIndex,
+                    Is.GreaterThan(menuIndex),
+                    "Tab reaches the breadcrumb button after the menu bar."
+                );
+                Assert.That(
+                    rightButtonIndex,
+                    Is.GreaterThan(breadcrumbIndex),
+                    "Tab reaches the right-side title-bar buttons after the breadcrumb."
+                );
+                Assert.That(
+                    notificationsIndex,
+                    Is.GreaterThanOrEqualTo(rightButtonIndex),
+                    "Tab reaches the notifications button in the title bar."
+                );
             });
 
             // Reverse Shift+Tab walks back from the right-side notifications button through the breadcrumb and menu bar to ProjectListToggle.
@@ -302,14 +353,28 @@ public sealed class TitleBreadcrumbLayoutTests
             }
 
             int backBreadcrumbIndex = backward.IndexOf(fileButton);
-            int backMenuIndex = backward.FindIndex(el => el is MenuItem item && menuBar.GetVisualDescendants().Contains(item));
+            int backMenuIndex = backward.FindIndex(el =>
+                el is MenuItem item && menuBar.GetVisualDescendants().Contains(item)
+            );
             int backToggleIndex = backward.IndexOf(toggle);
             string backDesc = string.Join(" -> ", backward.Select(e => $"{e.GetType().Name}({(e as Control)?.Name})"));
             Assert.Multiple(() =>
             {
-                Assert.That(backBreadcrumbIndex, Is.GreaterThanOrEqualTo(0), $"Shift+Tab reaches breadcrumb from notifications. Actual: {backDesc}");
-                Assert.That(backMenuIndex, Is.GreaterThan(backBreadcrumbIndex), $"Shift+Tab enters the menu bar from the breadcrumb. Actual: {backDesc}");
-                Assert.That(backToggleIndex, Is.GreaterThan(backMenuIndex), $"Shift+Tab returns to ProjectListToggle after the menu bar. Actual: {backDesc}");
+                Assert.That(
+                    backBreadcrumbIndex,
+                    Is.GreaterThanOrEqualTo(0),
+                    $"Shift+Tab reaches breadcrumb from notifications. Actual: {backDesc}"
+                );
+                Assert.That(
+                    backMenuIndex,
+                    Is.GreaterThan(backBreadcrumbIndex),
+                    $"Shift+Tab enters the menu bar from the breadcrumb. Actual: {backDesc}"
+                );
+                Assert.That(
+                    backToggleIndex,
+                    Is.GreaterThan(backMenuIndex),
+                    $"Shift+Tab returns to ProjectListToggle after the menu bar. Actual: {backDesc}"
+                );
             });
         }
         finally
@@ -329,7 +394,8 @@ public sealed class TitleBreadcrumbLayoutTests
     {
         ThemeCaptureTests.UseCaptureTheme(
             theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
-            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null);
+            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null
+        );
         Window? window = null;
         MainView? view = null;
         try
@@ -338,7 +404,12 @@ public sealed class TitleBreadcrumbLayoutTests
             {
                 MainView.UseMacOSTitleBarForTesting = macOS;
                 view = new MainView { DataContext = TestShell.MainViewModel };
-                window = new Window { Width = 1280, Height = 720, Content = view };
+                window = new Window
+                {
+                    Width = 1280,
+                    Height = 720,
+                    Content = view,
+                };
                 window.Show();
                 foreach (int width in new[] { 1280, 1024, 800, 720, 640, 560 })
                 {

@@ -3,8 +3,10 @@ using Beutl.Extensibility;
 
 #if BEUTL_FFMPEG_WORKER
 namespace Beutl.FFmpegWorker.Decoding;
+
 #else
 namespace Beutl.Extensions.FFmpeg.Decoding;
+
 #endif
 
 // How many threads decode and which hardware does depend on the machine's CPU and GPU.
@@ -36,6 +38,6 @@ public sealed class FFmpegDecodingSettings : ExtensionSettings
         DRM,
         OpenCL,
         MediaCodec,
-        Vulkan
+        Vulkan,
     }
 }

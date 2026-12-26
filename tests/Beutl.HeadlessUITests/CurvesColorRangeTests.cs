@@ -62,7 +62,12 @@ public sealed class CurvesColorRangeTests
         Grid.SetColumn(curvesView, 1);
         layout.Children.Add(playerView);
         layout.Children.Add(curvesView);
-        var window = new Window { Content = layout, Width = 1000, Height = 500 };
+        var window = new Window
+        {
+            Content = layout,
+            Width = 1000,
+            Height = 500,
+        };
         Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
         try
         {
@@ -80,19 +85,27 @@ public sealed class CurvesColorRangeTests
             window.MouseDown(left, MouseButton.Right);
             window.MouseUp(left, MouseButton.Right);
             HeadlessTestHelpers.Settle();
-            Assert.That((editor.Player.PointPick.Value, model.IsPickingColor.Value, model.HasPickedColor.Value),
-                Is.EqualTo(((PreviewPointPick?)null, false, false)));
+            Assert.That(
+                (editor.Player.PointPick.Value, model.IsPickingColor.Value, model.HasPickedColor.Value),
+                Is.EqualTo(((PreviewPointPick?)null, false, false))
+            );
 
             HeadlessTestHelpers.Click(pickButton);
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             HeadlessTestHelpers.Settle();
-            Assert.That((editor.Player.PointPick.Value, model.IsPickingColor.Value), Is.EqualTo(((PreviewPointPick?)null, false)));
+            Assert.That(
+                (editor.Player.PointPick.Value, model.IsPickingColor.Value),
+                Is.EqualTo(((PreviewPointPick?)null, false))
+            );
 
             // Over the frame the curve shows where the color under the pointer stands, and a click picks it.
             HeadlessTestHelpers.Click(pickButton);
             window.MouseMove(left);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.HoverPosition.Value is not null, message: "No hover marker.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => model.HoverPosition.Value is not null,
+                message: "No hover marker."
+            );
             window.MouseDown(left, MouseButton.Left);
             window.MouseUp(left, MouseButton.Left);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.HasPickedColor.Value, message: "No color was picked.");
@@ -101,9 +114,17 @@ public sealed class CurvesColorRangeTests
             Assert.Multiple(() =>
             {
                 Assert.That(model.IsPickingColor.Value, Is.False);
-                Assert.That(model.MarkerPosition.Value, Is.EqualTo(hue).Within(1.0 / 360), "Hue vs hue reads the color itself.");
+                Assert.That(
+                    model.MarkerPosition.Value,
+                    Is.EqualTo(hue).Within(1.0 / 360),
+                    "Hue vs hue reads the color itself."
+                );
                 Assert.That(model.ShowColorRange.Value, Is.True);
-                Assert.That(model.RangeValue.Value, Is.EqualTo(90).Within(0.1), "The curve already turns it by 90 degrees.");
+                Assert.That(
+                    model.RangeValue.Value,
+                    Is.EqualTo(90).Within(0.1),
+                    "The curve already turns it by 90 degrees."
+                );
             });
 
             // Hue vs saturation reads the hue after hue vs hue has turned it.
@@ -122,17 +143,31 @@ public sealed class CurvesColorRangeTests
             HeadlessTestHelpers.Settle();
             CurveMap shaped = curves.HueVsSaturation.Value;
             using (Bitmap frame = await editor.Player.DrawFrameAtFullScale())
-            using (Bitmap pixels = frame.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb))
+            using (
+                Bitmap pixels = frame.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb)
+            )
             {
                 Bgra8888 orange = pixels.GetRow<Bgra8888>(16)[16];
                 Bgra8888 blue = pixels.GetRow<Bgra8888>(16)[48];
                 Assert.Multiple(() =>
                 {
-                    Assert.That(Chroma(orange), Is.LessThanOrEqualTo(2), $"The picked color is gray: {orange.R},{orange.G},{orange.B}");
-                    Assert.That(Chroma(blue), Is.GreaterThan(100), $"Another color keeps its own: {blue.R},{blue.G},{blue.B}");
+                    Assert.That(
+                        Chroma(orange),
+                        Is.LessThanOrEqualTo(2),
+                        $"The picked color is gray: {orange.R},{orange.G},{orange.B}"
+                    );
+                    Assert.That(
+                        Chroma(blue),
+                        Is.GreaterThan(100),
+                        $"Another color keeps its own: {blue.R},{blue.G},{blue.B}"
+                    );
                     Assert.That(shaped.Evaluate(turned), Is.EqualTo(0).Within(1e-3f));
                     Assert.That(shaped.Evaluate((turned + 0.5f) % 1), Is.EqualTo(0.5f).Within(1e-6f));
-                    Assert.That(model.MarkerPosition.Value, Is.EqualTo(turned).Within(1.0 / 360), "The edit does not move the color.");
+                    Assert.That(
+                        model.MarkerPosition.Value,
+                        Is.EqualTo(turned).Within(1.0 / 360),
+                        "The edit does not move the color."
+                    );
                     Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
                 });
             }
@@ -142,7 +177,10 @@ public sealed class CurvesColorRangeTests
             window.MouseMove(left);
             window.MouseDown(left, MouseButton.Left);
             window.MouseUp(left, MouseButton.Left);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsPickingColor.Value, message: "The pick did not end.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !model.IsPickingColor.Value,
+                message: "The pick did not end."
+            );
             Assert.That(model.MarkerPosition.Value, Is.EqualTo(turned).Within(1.0 / 360));
 
             Assert.That(await editor.UndoAsync(), Is.True);
@@ -166,7 +204,11 @@ public sealed class CurvesColorRangeTests
     public async Task A_box_with_the_focus_does_not_shape_a_curve_changed_some_other_way()
     {
         TestGpu.RequireAnyDevice();
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("curves-color-range-focus", FrameWidth, FrameHeight);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "curves-color-range-focus",
+            FrameWidth,
+            FrameHeight
+        );
         var curves = new Curves();
         await TestShell.AddElementAsync(editor, () => CreateShape(curves), MediaTime.Zero, MediaTime.FromSeconds(2));
 
@@ -215,11 +257,18 @@ public sealed class CurvesColorRangeTests
     {
         TestGpu.RequireAnyDevice();
         using PointerLockScope pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("curves-color-range-scrub", FrameWidth, FrameHeight);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "curves-color-range-scrub",
+            FrameWidth,
+            FrameHeight
+        );
         var curves = new Curves();
         await TestShell.AddElementAsync(editor, () => CreateShape(curves), MediaTime.Zero, MediaTime.FromSeconds(2));
-        var handMade = new CurveMap(
-            [new CurveControlPoint(0, 0.5f), new CurveControlPoint(0.08f, 0.7f), new CurveControlPoint(1, 0.5f)]);
+        var handMade = new CurveMap([
+            new CurveControlPoint(0, 0.5f),
+            new CurveControlPoint(0.08f, 0.7f),
+            new CurveControlPoint(1, 0.5f),
+        ]);
         editor.HistoryManager.ExecuteInTransaction(() => curves.HueVsSaturation.Value = handMade, "Hand edit");
 
         using var model = new CurvesTabViewModel(editor);
@@ -230,8 +279,12 @@ public sealed class CurvesColorRangeTests
         {
             int undoCount = editor.HistoryManager.UndoCount;
             var box = curvesView.FindControl<NumberEditor<float>>("RangeValueEditor")!;
-            Avalonia.Controls.TextBlock header = box.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single(x => x.Name == "PART_HeaderTextBlock");
-            AvaPoint start = header.TranslatePoint(new AvaPoint(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!.Value;
+            Avalonia.Controls.TextBlock header = box.GetVisualDescendants()
+                .OfType<Avalonia.Controls.TextBlock>()
+                .Single(x => x.Name == "PART_HeaderTextBlock");
+            AvaPoint start = header
+                .TranslatePoint(new AvaPoint(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!
+                .Value;
             float before = box.Value;
 
             window.MouseDown(start, MouseButton.Left);
@@ -257,7 +310,13 @@ public sealed class CurvesColorRangeTests
         }
     }
 
-    public enum ScrubEnd { CaptureLoss, Playback, Escape, Undo }
+    public enum ScrubEnd
+    {
+        CaptureLoss,
+        Playback,
+        Escape,
+        Undo,
+    }
 
     // A scrub of a range box ends as other number scrubs do (#4166): a lost capture or playback keeps what it shaped as
     // one undo step, and Escape or Undo takes it back without touching earlier history.
@@ -271,12 +330,18 @@ public sealed class CurvesColorRangeTests
         TestGpu.RequireAnyDevice();
         using PointerLockScope pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            $"curves-color-range-scrub-{end}", FrameWidth, FrameHeight);
+            $"curves-color-range-scrub-{end}",
+            FrameWidth,
+            FrameHeight
+        );
         var curves = new Curves();
         await TestShell.AddElementAsync(editor, () => CreateShape(curves), MediaTime.Zero, MediaTime.FromSeconds(2));
         Element element = scene.Children.Single();
-        var handMade = new CurveMap(
-            [new CurveControlPoint(0, 0.5f), new CurveControlPoint(0.08f, 0.7f), new CurveControlPoint(1, 0.5f)]);
+        var handMade = new CurveMap([
+            new CurveControlPoint(0, 0.5f),
+            new CurveControlPoint(0.08f, 0.7f),
+            new CurveControlPoint(1, 0.5f),
+        ]);
         editor.HistoryManager.ExecuteInTransaction(() => curves.HueVsSaturation.Value = handMade, "Hand edit");
         editor.HistoryManager.ExecuteInTransaction(() => element.Name.Value = "earlier", "Earlier");
 
@@ -288,11 +353,19 @@ public sealed class CurvesColorRangeTests
         {
             int undoCount = editor.HistoryManager.UndoCount;
             var box = curvesView.FindControl<NumberEditor<float>>("RangeValueEditor")!;
-            Avalonia.Controls.TextBlock header = box.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single(x => x.Name == "PART_HeaderTextBlock");
+            Avalonia.Controls.TextBlock header = box.GetVisualDescendants()
+                .OfType<Avalonia.Controls.TextBlock>()
+                .Single(x => x.Name == "PART_HeaderTextBlock");
             IPointer? pointer = null;
-            header.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
-            AvaPoint start = header.TranslatePoint(new AvaPoint(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!.Value;
+            header.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                Avalonia.Interactivity.RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            AvaPoint start = header
+                .TranslatePoint(new AvaPoint(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!
+                .Value;
             float before = box.Value;
 
             window.MouseDown(start, MouseButton.Left);
@@ -332,7 +405,11 @@ public sealed class CurvesColorRangeTests
             {
                 Assert.That(curves.HueVsSaturation.Value, Is.EqualTo(kept ? shaped : handMade));
                 Assert.That(box.Value, Is.EqualTo(kept ? scrubbed : before));
-                Assert.That(element.Name.Value, Is.EqualTo("earlier"), "Undo during the scrub leaves earlier history alone.");
+                Assert.That(
+                    element.Name.Value,
+                    Is.EqualTo("earlier"),
+                    "Undo during the scrub leaves earlier history alone."
+                );
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + (kept ? 1 : 0)));
             });
         }
@@ -351,11 +428,17 @@ public sealed class CurvesColorRangeTests
         TestGpu.RequireAnyDevice();
         using PointerLockScope pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "curves-color-range-width-cancel", FrameWidth, FrameHeight);
+            "curves-color-range-width-cancel",
+            FrameWidth,
+            FrameHeight
+        );
         var curves = new Curves();
         await TestShell.AddElementAsync(editor, () => CreateShape(curves), MediaTime.Zero, MediaTime.FromSeconds(2));
-        var handMade = new CurveMap(
-            [new CurveControlPoint(0, 0.5f), new CurveControlPoint(0.08f, 0.7f), new CurveControlPoint(1, 0.5f)]);
+        var handMade = new CurveMap([
+            new CurveControlPoint(0, 0.5f),
+            new CurveControlPoint(0.08f, 0.7f),
+            new CurveControlPoint(1, 0.5f),
+        ]);
         editor.HistoryManager.ExecuteInTransaction(() => curves.HueVsSaturation.Value = handMade, "Hand edit");
 
         using var model = new CurvesTabViewModel(editor);
@@ -372,8 +455,13 @@ public sealed class CurvesColorRangeTests
             Assert.That(amount, Is.Not.EqualTo(handMade), "The amount shaped the curve.");
             int undoCount = editor.HistoryManager.UndoCount;
 
-            Avalonia.Controls.TextBlock header = widthBox.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single(x => x.Name == "PART_HeaderTextBlock");
-            AvaPoint start = header.TranslatePoint(new AvaPoint(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!.Value;
+            Avalonia.Controls.TextBlock header = widthBox
+                .GetVisualDescendants()
+                .OfType<Avalonia.Controls.TextBlock>()
+                .Single(x => x.Name == "PART_HeaderTextBlock");
+            AvaPoint start = header
+                .TranslatePoint(new AvaPoint(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(start + new AvaVector(40, 0), RawInputModifiers.LeftMouseButton);
             Assert.That(curves.HueVsSaturation.Value, Is.Not.EqualTo(amount), "The width scrub reshaped the curve.");
@@ -391,7 +479,12 @@ public sealed class CurvesColorRangeTests
             });
 
             TypeInto(window, curvesView, "RangeWidthEditor", "100", pickButton);
-            CurveMap expected = HueRangeCurve.Shape(handMade, (float)model.MarkerPosition.Value!.Value, 100f / 360, 150f / 200)!;
+            CurveMap expected = HueRangeCurve.Shape(
+                handMade,
+                (float)model.MarkerPosition.Value!.Value,
+                100f / 360,
+                150f / 200
+            )!;
             Assert.Multiple(() =>
             {
                 Assert.That(curves.HueVsSaturation.Value, Is.EqualTo(expected));
@@ -412,12 +505,15 @@ public sealed class CurvesColorRangeTests
     public async Task A_range_that_would_cut_a_piece_going_back_and_forth_leaves_the_curve_as_it_is()
     {
         TestGpu.RequireAnyDevice();
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("curves-color-range-crossing", FrameWidth, FrameHeight);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "curves-color-range-crossing",
+            FrameWidth,
+            FrameHeight
+        );
         var curves = new Curves();
         await TestShell.AddElementAsync(editor, () => CreateShape(curves), MediaTime.Zero, MediaTime.FromSeconds(2));
         // The orange is at hue 22 degrees, and the piece from 72 to 144 degrees goes back and forth.
-        var crossing = new CurveMap(
-        [
+        var crossing = new CurveMap([
             new CurveControlPoint(0, 0.5f),
             new CurveControlPoint(new BtlPoint(0.2f, 0.5f), default, new BtlPoint(0.4f, 0.2f)),
             new CurveControlPoint(new BtlPoint(0.4f, 0.7f), new BtlPoint(-0.4f, 0), default),
@@ -473,7 +569,11 @@ public sealed class CurvesColorRangeTests
     public async Task A_color_effect_after_the_curves_does_not_move_the_pick()
     {
         TestGpu.RequireAnyDevice();
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("curves-color-range-after", FrameWidth, FrameHeight);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "curves-color-range-after",
+            FrameWidth,
+            FrameHeight
+        );
         var curves = new Curves();
         var chain = new FilterEffectGroup();
         chain.Children.Add(curves);
@@ -500,11 +600,21 @@ public sealed class CurvesColorRangeTests
     [AvaloniaTest]
     public async Task Moving_the_tab_to_another_effect_ends_a_pick()
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("curves-color-range-retarget", FrameWidth, FrameHeight);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "curves-color-range-retarget",
+            FrameWidth,
+            FrameHeight
+        );
         var first = new Curves();
         var second = new Curves();
         await TestShell.AddElementAsync(editor, () => CreateShape(first), MediaTime.Zero, MediaTime.FromSeconds(2));
-        await TestShell.AddElementAsync(editor, () => CreateShape(second), MediaTime.Zero, MediaTime.FromSeconds(2), layer: 1);
+        await TestShell.AddElementAsync(
+            editor,
+            () => CreateShape(second),
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            layer: 1
+        );
 
         using var model = new CurvesTabViewModel(editor);
         model.Effect.Value = first;
@@ -528,11 +638,20 @@ public sealed class CurvesColorRangeTests
     [AvaloniaTest]
     public async Task A_view_out_of_the_window_lets_the_model_go()
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("curves-color-range-detach", FrameWidth, FrameHeight);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "curves-color-range-detach",
+            FrameWidth,
+            FrameHeight
+        );
         using var model = new CurvesTabViewModel(editor);
         var curvesView = new CurvesTabView { DataContext = model };
         var host = new ContentControl { Content = curvesView };
-        var window = new Window { Content = host, Width = 600, Height = 400 };
+        var window = new Window
+        {
+            Content = host,
+            Width = 600,
+            Height = 400,
+        };
         Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
         window.Show();
         try
@@ -557,7 +676,10 @@ public sealed class CurvesColorRangeTests
     }
 
     // Shows the tab beside the preview and picks the orange with the tab's eyedropper.
-    private static async Task<(Window Window, CurvesTabView View)> ShowAndPickAsync(EditViewModel editor, CurvesTabViewModel model)
+    private static async Task<(Window Window, CurvesTabView View)> ShowAndPickAsync(
+        EditViewModel editor,
+        CurvesTabViewModel model
+    )
     {
         var curvesView = new CurvesTabView { DataContext = model };
         var playerView = new PlayerView { DataContext = editor.Player };
@@ -565,7 +687,12 @@ public sealed class CurvesColorRangeTests
         Grid.SetColumn(curvesView, 1);
         layout.Children.Add(playerView);
         layout.Children.Add(curvesView);
-        var window = new Window { Content = layout, Width = 1000, Height = 500 };
+        var window = new Window
+        {
+            Content = layout,
+            Width = 1000,
+            Height = 500,
+        };
         // The window's settings reach its controls, as the editor's do; the scrub test turns its pointer lock off.
         Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
         window.Show();
@@ -596,7 +723,8 @@ public sealed class CurvesColorRangeTests
         return text;
     }
 
-    private static CurveMap Level(float value) => new([new CurveControlPoint(0, value), new CurveControlPoint(1, value)]);
+    private static CurveMap Level(float value) =>
+        new([new CurveControlPoint(0, value), new CurveControlPoint(1, value)]);
 
     private static RectShape CreateShape(FilterEffect effect)
     {
@@ -609,7 +737,12 @@ public sealed class CurvesColorRangeTests
         fill.GradientStops.Add(new GradientStop(s_left, 0.5f));
         fill.GradientStops.Add(new GradientStop(s_right, 0.5f));
         fill.GradientStops.Add(new GradientStop(s_right, 1));
-        var shape = new RectShape { Width = { Value = FrameWidth }, Height = { Value = FrameHeight }, Fill = { Value = fill } };
+        var shape = new RectShape
+        {
+            Width = { Value = FrameWidth },
+            Height = { Value = FrameHeight },
+            Fill = { Value = fill },
+        };
         shape.FilterEffect.Value = effect;
         return shape;
     }
@@ -621,8 +754,8 @@ public sealed class CurvesColorRangeTests
         return view.image.TranslatePoint(inImage, window)!.Value;
     }
 
-    private static float HueOf(Color color)
-        => CurveColorSample.FromLinear(Linear(color.R), Linear(color.G), Linear(color.B)).Hue;
+    private static float HueOf(Color color) =>
+        CurveColorSample.FromLinear(Linear(color.R), Linear(color.G), Linear(color.B)).Hue;
 
     private static float Linear(byte value)
     {
@@ -630,6 +763,6 @@ public sealed class CurvesColorRangeTests
         return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
     }
 
-    private static int Chroma(Bgra8888 pixel)
-        => Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)) - Math.Min(pixel.R, Math.Min(pixel.G, pixel.B));
+    private static int Chroma(Bgra8888 pixel) =>
+        Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)) - Math.Min(pixel.R, Math.Min(pixel.G, pixel.B));
 }

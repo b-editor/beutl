@@ -21,7 +21,8 @@ internal static class HostServices
             services.GetRequiredService<GlobalConfiguration>(),
             services.GetRequiredService<Beutl.Media.FontManager>(),
             ExtensionGuard.FindService<DecoderRegistry>(services),
-            services.GetRequiredService<INotificationService>());
+            services.GetRequiredService<INotificationService>()
+        );
     }
 
     public static void CopyFrom(AvaloniaObject target, AvaloniaObject owner)
@@ -32,7 +33,8 @@ internal static class HostServices
             ControlConfiguration.GetConfiguration(owner),
             ControlFonts.GetFonts(owner),
             ControlDecoders.GetDecoders(owner),
-            ControlNotifications.GetNotifications(owner));
+            ControlNotifications.GetNotifications(owner)
+        );
     }
 
     private static void Set(
@@ -41,7 +43,8 @@ internal static class HostServices
         GlobalConfiguration? configuration,
         Beutl.Media.FontManager? fonts,
         DecoderRegistry? decoders,
-        INotificationService? notifications)
+        INotificationService? notifications
+    )
     {
         ColorPaletteService.SetService(target, palettes);
         ControlConfiguration.SetConfiguration(target, configuration);

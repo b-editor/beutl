@@ -25,8 +25,10 @@ public sealed partial class PackageCardGrid : ItemsRepeater
 
     private void OnCardClick(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is Button { DataContext: Package package }
-            && this.FindLogicalAncestorOfType<FAFrame>() is { } frame)
+        if (
+            e.Source is Button { DataContext: Package package }
+            && this.FindLogicalAncestorOfType<FAFrame>() is { } frame
+        )
         {
             frame.Navigate(typeof(PackageDetailsPage), package);
             e.Handled = true;

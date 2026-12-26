@@ -31,8 +31,10 @@ public class DeferredFontTests
         {
             Assert.That(manager.FontFamilies, Does.Contain(family));
             Assert.That(manager.IsRegistered(family), Is.True);
-            Assert.That(manager.GetTypefaces(family).Select(face => face.Weight),
-                Is.EquivalentTo(new[] { FontWeight.Regular, FontWeight.Medium }));
+            Assert.That(
+                manager.GetTypefaces(family).Select(face => face.Weight),
+                Is.EquivalentTo(new[] { FontWeight.Regular, FontWeight.Medium })
+            );
             Assert.That(regularOpens + mediumOpens, Is.Zero);
         });
         var semiBold = new Typeface(family, weight: FontWeight.SemiBold);
@@ -139,11 +141,14 @@ public class DeferredFontTests
         });
 
         // The advance of "I" grows with the weight (see VariableFontWeightTests).
-        float[] advances = [.. typefaces.Select(typeface =>
-        {
-            using var font = new SKFont(manager.ResolveSkia(typeface), 1000) { LinearMetrics = true };
-            return font.MeasureText("I");
-        })];
+        float[] advances =
+        [
+            .. typefaces.Select(typeface =>
+            {
+                using var font = new SKFont(manager.ResolveSkia(typeface), 1000) { LinearMetrics = true };
+                return font.MeasureText("I");
+            }),
+        ];
 
         Assert.Multiple(() =>
         {
@@ -185,6 +190,6 @@ public class DeferredFontTests
         });
     }
 
-    private static Stream Open(string file) => typeof(DeferredFontTests).Assembly
-        .GetManifestResourceStream("Beutl.UnitTests.Assets.Font." + file)!;
+    private static Stream Open(string file) =>
+        typeof(DeferredFontTests).Assembly.GetManifestResourceStream("Beutl.UnitTests.Assets.Font." + file)!;
 }

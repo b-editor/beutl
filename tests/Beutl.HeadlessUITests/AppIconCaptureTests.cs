@@ -48,17 +48,27 @@ public sealed class AppIconCaptureTests
     public async Task Capture_the_settings_row(string theme, bool open)
     {
         UseTheme(theme);
-        using var viewModel = new ViewSettingsPageViewModel(new ViewConfig { AppIcon = { Value = AppIconMode.FollowTheme } });
+        using var viewModel = new ViewSettingsPageViewModel(
+            new ViewConfig { AppIcon = { Value = AppIconMode.FollowTheme } }
+        );
         var page = new ViewSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = open ? 420 : 330 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = open ? 420 : 330,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Settle();
             if (open)
             {
-                ComboBox combo = page.GetLogicalDescendants().OfType<OptionsDisplayItem>()
-                    .Single(item => Equals(item.Header, SettingsStrings.AppIcon)).ActionButton as ComboBox
+                ComboBox combo =
+                    page.GetLogicalDescendants()
+                        .OfType<OptionsDisplayItem>()
+                        .Single(item => Equals(item.Header, SettingsStrings.AppIcon))
+                        .ActionButton as ComboBox
                     ?? throw new InvalidOperationException("The row has no combo box.");
                 combo.IsDropDownOpen = true;
                 await Task.Delay(500);
@@ -90,7 +100,10 @@ public sealed class AppIconCaptureTests
         (window.Width, window.Height) = (1280, 760);
         HeadlessTestHelpers.Settle();
         HeadlessTestHelpers.Render(5);
-        ThemeCaptureTests.Capture(window, $"title-bar-{theme.ToLowerInvariant()}-theme-{icon.ToLowerInvariant()}-icon.png");
+        ThemeCaptureTests.Capture(
+            window,
+            $"title-bar-{theme.ToLowerInvariant()}-theme-{icon.ToLowerInvariant()}-icon.png"
+        );
     }
 
     [AvaloniaTest]
@@ -100,13 +113,21 @@ public sealed class AppIconCaptureTests
     {
         UseTheme(theme);
         AppIconAssets.Apply(Application.Current!.Resources, Enum.Parse<AppIconVariant>(icon));
-        var window = new Window { Content = new InformationPage(), Width = 900, Height = 260 };
+        var window = new Window
+        {
+            Content = new InformationPage(),
+            Width = 900,
+            Height = 260,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(5);
-            ThemeCaptureTests.Capture(window, $"information-{theme.ToLowerInvariant()}-theme-{icon.ToLowerInvariant()}-icon.png");
+            ThemeCaptureTests.Capture(
+                window,
+                $"information-{theme.ToLowerInvariant()}-theme-{icon.ToLowerInvariant()}-icon.png"
+            );
         }
         finally
         {

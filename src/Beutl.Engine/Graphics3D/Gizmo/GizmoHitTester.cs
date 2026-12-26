@@ -47,9 +47,10 @@ public static class GizmoHitTester
     internal static float GetViewDepth(Vector3 cameraPosition, Vector3 cameraTarget, float nearPlane, Vector3 position)
     {
         Vector3 forward = cameraTarget - cameraPosition;
-        float depth = forward == Vector3.Zero
-            ? Vector3.Distance(cameraPosition, position)
-            : Vector3.Dot(position - cameraPosition, Vector3.Normalize(forward));
+        float depth =
+            forward == Vector3.Zero
+                ? Vector3.Distance(cameraPosition, position)
+                : Vector3.Dot(position - cameraPosition, Vector3.Normalize(forward));
         return MathF.Max(depth, nearPlane);
     }
 
@@ -72,8 +73,9 @@ public static class GizmoHitTester
         Camera3D.Resource camera,
         Vector3 gizmoPosition,
         Quaternion gizmoOrientation,
-        GizmoMode gizmoMode)
-        => HitTest(
+        GizmoMode gizmoMode
+    ) =>
+        HitTest(
             screenPoint,
             width,
             height,
@@ -81,7 +83,8 @@ public static class GizmoHitTester
             gizmoPosition,
             gizmoOrientation,
             gizmoMode,
-            gizmoMode == GizmoMode.Translate ? GizmoSpace.World : GizmoSpace.Local);
+            gizmoMode == GizmoMode.Translate ? GizmoSpace.World : GizmoSpace.Local
+        );
 
     /// <summary>
     /// Performs a hit test on the gizmo at the specified screen point in the requested coordinate space.
@@ -94,8 +97,19 @@ public static class GizmoHitTester
         Vector3 gizmoPosition,
         Quaternion gizmoOrientation,
         GizmoMode gizmoMode,
-        GizmoSpace gizmoSpace)
-        => HitTest(screenPoint, width, height, camera, gizmoPosition, gizmoOrientation, gizmoMode, gizmoSpace, hasZHandle: true);
+        GizmoSpace gizmoSpace
+    ) =>
+        HitTest(
+            screenPoint,
+            width,
+            height,
+            camera,
+            gizmoPosition,
+            gizmoOrientation,
+            gizmoMode,
+            gizmoSpace,
+            hasZHandle: true
+        );
 
     internal static GizmoAxis HitTest(
         Point screenPoint,
@@ -106,7 +120,8 @@ public static class GizmoHitTester
         Quaternion gizmoOrientation,
         GizmoMode gizmoMode,
         GizmoSpace gizmoSpace,
-        bool hasZHandle)
+        bool hasZHandle
+    )
     {
         if (gizmoMode == GizmoMode.None)
             return GizmoAxis.None;
@@ -130,10 +145,28 @@ public static class GizmoHitTester
             float distance = float.MaxValue;
             bool hit = gizmoMode switch
             {
-                GizmoMode.Translate => RayIntersectsCylinder(localRay, axisDirections[i], GizmoDimensions.ArrowLength, ArrowRadius, out distance),
-                GizmoMode.Rotate => RayIntersectsRing(localRay, axisDirections[i], GizmoDimensions.RotateRingRadius, RotateRingThickness, out distance),
-                GizmoMode.Scale => RayIntersectsScaleAxis(localRay, axisDirections[i], GizmoDimensions.ScaleLineLength, ScaleCubeSize, out distance),
-                _ => false
+                GizmoMode.Translate => RayIntersectsCylinder(
+                    localRay,
+                    axisDirections[i],
+                    GizmoDimensions.ArrowLength,
+                    ArrowRadius,
+                    out distance
+                ),
+                GizmoMode.Rotate => RayIntersectsRing(
+                    localRay,
+                    axisDirections[i],
+                    GizmoDimensions.RotateRingRadius,
+                    RotateRingThickness,
+                    out distance
+                ),
+                GizmoMode.Scale => RayIntersectsScaleAxis(
+                    localRay,
+                    axisDirections[i],
+                    GizmoDimensions.ScaleLineLength,
+                    ScaleCubeSize,
+                    out distance
+                ),
+                _ => false,
             };
 
             KeepCloser(hit, distance, axes[i], ref closestDistance, ref closestAxis);
@@ -160,8 +193,8 @@ public static class GizmoHitTester
         return closestAxis;
     }
 
-    internal static bool ShouldUseLocalOrientation(GizmoMode gizmoMode, GizmoSpace gizmoSpace)
-        => gizmoMode == GizmoMode.Scale || gizmoSpace == GizmoSpace.Local;
+    internal static bool ShouldUseLocalOrientation(GizmoMode gizmoMode, GizmoSpace gizmoSpace) =>
+        gizmoMode == GizmoMode.Scale || gizmoSpace == GizmoSpace.Local;
 
     /// <summary>Transforms a world-space ray into the gizmo's unit-sized local space.</summary>
     private static Ray3D ToGizmoSpace(
@@ -170,7 +203,8 @@ public static class GizmoHitTester
         Quaternion gizmoOrientation,
         GizmoMode gizmoMode,
         GizmoSpace gizmoSpace,
-        float scale)
+        float scale
+    )
     {
         if (ShouldUseLocalOrientation(gizmoMode, gizmoSpace))
         {
@@ -192,7 +226,8 @@ public static class GizmoHitTester
         float distance,
         GizmoAxis axis,
         ref float closestDistance,
-        ref GizmoAxis closestAxis)
+        ref GizmoAxis closestAxis
+    )
     {
         if (hit && distance < closestDistance)
         {
@@ -204,7 +239,13 @@ public static class GizmoHitTester
     /// <summary>
     /// Tests if a ray intersects with a cylinder along an axis.
     /// </summary>
-    private static bool RayIntersectsCylinder(Ray3D ray, Vector3 direction, float length, float radius, out float distance)
+    private static bool RayIntersectsCylinder(
+        Ray3D ray,
+        Vector3 direction,
+        float length,
+        float radius,
+        out float distance
+    )
     {
         distance = float.MaxValue;
 
@@ -213,7 +254,8 @@ public static class GizmoHitTester
         var w = ray.Origin;
 
         float a = Vector3.Dot(ray.Direction, ray.Direction) - MathF.Pow(Vector3.Dot(ray.Direction, direction), 2);
-        float b = 2 * (Vector3.Dot(ray.Direction, w) - Vector3.Dot(ray.Direction, direction) * Vector3.Dot(w, direction));
+        float b =
+            2 * (Vector3.Dot(ray.Direction, w) - Vector3.Dot(ray.Direction, direction) * Vector3.Dot(w, direction));
         float c = Vector3.Dot(w, w) - MathF.Pow(Vector3.Dot(w, direction), 2) - radius * radius;
 
         float discriminant = b * b - 4 * a * c;
@@ -251,7 +293,13 @@ public static class GizmoHitTester
     /// <summary>
     /// Tests if a ray intersects with a ring (torus).
     /// </summary>
-    private static bool RayIntersectsRing(Ray3D ray, Vector3 axis, float majorRadius, float minorRadius, out float distance)
+    private static bool RayIntersectsRing(
+        Ray3D ray,
+        Vector3 axis,
+        float majorRadius,
+        float minorRadius,
+        out float distance
+    )
     {
         distance = float.MaxValue;
 
@@ -294,7 +342,13 @@ public static class GizmoHitTester
     /// <summary>
     /// Tests ring intersection from the side.
     /// </summary>
-    private static bool RayIntersectsRingSide(Ray3D ray, Vector3 axis, float majorRadius, float minorRadius, out float distance)
+    private static bool RayIntersectsRingSide(
+        Ray3D ray,
+        Vector3 axis,
+        float majorRadius,
+        float minorRadius,
+        out float distance
+    )
     {
         distance = float.MaxValue;
 
@@ -323,7 +377,13 @@ public static class GizmoHitTester
     /// <summary>
     /// Tests if a ray intersects with a scale axis (line with cube at end).
     /// </summary>
-    private static bool RayIntersectsScaleAxis(Ray3D ray, Vector3 direction, float length, float cubeSize, out float distance)
+    private static bool RayIntersectsScaleAxis(
+        Ray3D ray,
+        Vector3 direction,
+        float length,
+        float cubeSize,
+        out float distance
+    )
     {
         distance = float.MaxValue;
         bool hit = false;
@@ -407,7 +467,8 @@ public static class GizmoHitTester
             return false; // Ray is parallel to plane
 
         // The plane passes through the center of the quad
-        var quadCenter = axis1 * (GizmoDimensions.PlaneOffset + GizmoDimensions.PlaneSize * 0.5f)
+        var quadCenter =
+            axis1 * (GizmoDimensions.PlaneOffset + GizmoDimensions.PlaneSize * 0.5f)
             + axis2 * (GizmoDimensions.PlaneOffset + GizmoDimensions.PlaneSize * 0.5f);
         float t = Vector3.Dot(quadCenter - ray.Origin, normal) / denom;
 
@@ -423,8 +484,7 @@ public static class GizmoHitTester
         float minBound = GizmoDimensions.PlaneOffset - PlaneHitPadding;
         float maxBound = GizmoDimensions.PlaneOffset + GizmoDimensions.PlaneSize + PlaneHitPadding;
 
-        if (proj1 >= minBound && proj1 <= maxBound &&
-            proj2 >= minBound && proj2 <= maxBound)
+        if (proj1 >= minBound && proj1 <= maxBound && proj2 >= minBound && proj2 <= maxBound)
         {
             distance = t;
             return true;

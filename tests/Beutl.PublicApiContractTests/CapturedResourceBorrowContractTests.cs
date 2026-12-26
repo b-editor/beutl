@@ -14,21 +14,14 @@ public sealed class CapturedResourceBorrowContractTests
     // this compilation cannot see, so a callback naming it is not shown to answer the same way twice.
     private static readonly Color s_fill = Colors.White;
 
-    private static OpaqueRenderDescription PayloadSource(RenderResourceBinding payload)
-        => OpaqueRenderDescription.Create(
-            (byte)0,
-            static (session, _) => session.UseResource(s_payloadSlot, bound =>
-            {
-                bound.Uses++;
-                using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                output.Canvas.Use(static canvas => canvas.Clear(s_fill));
-                session.Publish(output);
-            }),
-            OpaqueRenderBoundsContract.Source(s_bounds),
-            RenderHitTestContract.OutputBounds,
-            RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale,
-            resources: [payload]);
+    private static OpaqueRenderDescription PayloadSource(RenderResourceBinding payload) =>
+        OpaqueRenderDescription.Create((byte)0, static (session, _) => session.UseResource(s_payloadSlot, bound =>
+                {
+                    bound.Uses++;
+                    using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                    output.Canvas.Use(static canvas => canvas.Clear(s_fill));
+                    session.Publish(output);
+                }), OpaqueRenderBoundsContract.Source(s_bounds), RenderHitTestContract.OutputBounds, RenderValueCardinality.Single, RenderScaleContract.MaterializeAtWorkingScale, resources: [payload]);
 
     [Test]
     public void BorrowedResource_IsBoundByItsTypedSlotWithoutAnAuthorIdentity()
@@ -46,7 +39,8 @@ public sealed class CapturedResourceBorrowContractTests
                 Intent = RenderIntent.Preview,
                 TargetDomain = s_bounds,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 

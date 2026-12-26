@@ -30,12 +30,12 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
         var state = new GroupInput.GroupInputPort<ShaderGraphValue<ShaderImage>>
         {
             Name = { Value = "Image" },
-            Display = { Value = ShaderPortDisplays.Get("Image") }
+            Display = { Value = ShaderPortDisplays.Get("Image") },
         };
         var next = new GroupOutput.GroupOutputPort<ShaderGraphValue<ShaderImage>>
         {
             Name = { Value = "Image" },
-            Display = { Value = ShaderPortDisplays.Get("Image") }
+            Display = { Value = ShaderPortDisplays.Get("Image") },
         };
         input.Items.Add(state);
         output.Items.Add(next);
@@ -52,7 +52,8 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
 
     private ShaderErrorReports Errors => _errors ??= new ShaderErrorReports(Error);
 
-    void IShaderPictureOwner.ReportPictureFailure(object picture, string? message) => Errors.ReportPicture(picture, message);
+    void IShaderPictureOwner.ReportPictureFailure(object picture, string? message) =>
+        Errors.ReportPicture(picture, message);
 
     void IShaderPictureOwner.WithdrawPictureFailure(object picture) => Errors.WithdrawPicture(picture);
 
@@ -60,15 +61,17 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
     {
         // What the constructor mirrored belongs to the group the save is about to replace.
         int mirrored = Items.Count - FixedPortCount;
-        if (mirrored > 0) Items.RemoveRange(0, mirrored);
+        if (mirrored > 0)
+            Items.RemoveRange(0, mirrored);
         base.Deserialize(context);
     }
 
     /// <summary>Whether a node inside holds pictures, which stay the same render node from one evaluation to the next.</summary>
     /// <remarks>One set of such nodes would be every iteration's picture at once, and the next iteration would take
     /// the last one's picture as its own input, so these iterations each need their own.</remarks>
-    private static bool HoldsPictures(GraphGroup group)
-        => group.EnumerateGraphs()
+    private static bool HoldsPictures(GraphGroup group) =>
+        group
+            .EnumerateGraphs()
             .SelectMany(graph => graph.Nodes)
             .SelectMany(node => node.EnumerateMembers())
             .Any(member => member.AssociatedType is { } type && typeof(RenderNode).IsAssignableFrom(type));
@@ -83,7 +86,10 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
         var sources = new Dictionary<IInputPort, List<IOutputPort>>(ReferenceEqualityComparer.Instance);
         foreach (Connection connection in group.EnumerateGraphs().SelectMany(graph => graph.AllConnections))
         {
-            if (connection.Input.Value.Value is not IInputPort input || connection.Output.Value.Value is not IOutputPort output)
+            if (
+                connection.Input.Value.Value is not IInputPort input
+                || connection.Output.Value.Value is not IOutputPort output
+            )
                 continue;
             if (!sources.TryGetValue(input, out List<IOutputPort>? list))
                 sources.Add(input, list = []);
@@ -91,22 +97,28 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
         }
 
         var chained = new bool[count];
-        if (group.Output.Value is not { } loopOutput) return chained;
+        if (group.Output.Value is not { } loopOutput)
+            return chained;
         for (int i = 0; i < count && i < loopOutput.Items.Count; i++)
         {
-            if (loopOutput.Items[i] is not IInputPort start) continue;
+            if (loopOutput.Items[i] is not IInputPort start)
+                continue;
             var visited = new HashSet<IInputPort>(ReferenceEqualityComparer.Instance);
             var pending = new Stack<IInputPort>();
             pending.Push(start);
             while (!chained[i] && pending.TryPop(out IInputPort? port))
             {
-                if (!visited.Add(port)) continue;
-                if (port.AssociatedType is { } type && typeof(RenderNode).IsAssignableFrom(type)) continue;
-                if (!sources.TryGetValue(port, out List<IOutputPort>? outputs)) continue;
+                if (!visited.Add(port))
+                    continue;
+                if (port.AssociatedType is { } type && typeof(RenderNode).IsAssignableFrom(type))
+                    continue;
+                if (!sources.TryGetValue(port, out List<IOutputPort>? outputs))
+                    continue;
                 foreach (IOutputPort output in outputs)
                 {
                     // A picture's producer is a picture too, whatever its other inputs read.
-                    if (output.AssociatedType is { } produced && typeof(RenderNode).IsAssignableFrom(produced)) continue;
+                    if (output.AssociatedType is { } produced && typeof(RenderNode).IsAssignableFrom(produced))
+                        continue;
                     GraphNode? node = output.FindHierarchicalParent<GraphNode>();
                     if (node is ShaderLoopInput || node is ShaderLoopNode)
                     {
@@ -118,8 +130,12 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                     {
                         // Out of a group: on from what reaches its way out inside.
                         int index = inner.Items.IndexOf(output);
-                        if (inner.Group.Value.Output.Value is { } boundary && index >= 0 && index < boundary.Items.Count
-                            && boundary.Items[index] is IInputPort inside)
+                        if (
+                            inner.Group.Value.Output.Value is { } boundary
+                            && index >= 0
+                            && index < boundary.Items.Count
+                            && boundary.Items[index] is IInputPort inside
+                        )
                             pending.Push(inside);
                         continue;
                     }
@@ -129,7 +145,8 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                         // Into a group: on from what reaches the group's own input outside.
                         if (groupInput.FindHierarchicalParent<GraphGroup>()?.HierarchicalParent is GroupNode owner)
                         {
-                            int index = groupInput.Items.IndexOf(output) + (owner.Group.Value.Output.Value?.Items.Count ?? 0);
+                            int index =
+                                groupInput.Items.IndexOf(output) + (owner.Group.Value.Output.Value?.Items.Count ?? 0);
                             if (index >= 0 && index < owner.Items.Count && owner.Items[index] is IInputPort outside)
                                 pending.Push(outside);
                         }
@@ -137,7 +154,8 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                         continue;
                     }
 
-                    if (node == null) continue;
+                    if (node == null)
+                        continue;
                     foreach (IInputPort next in node.EnumerateMembers().OfType<IInputPort>())
                         pending.Push(next);
                 }
@@ -171,11 +189,18 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
 
         // An edit raises this on the document thread while a render may be growing or trimming the list, so only the
         // render thread, which owns the list, marks the snapshots.
-        private void OnStepTopologyChanged(object? sender, EventArgs e) => Volatile.Write(ref _stepTopologyChanged, true);
+        private void OnStepTopologyChanged(object? sender, EventArgs e) =>
+            Volatile.Write(ref _stepTopologyChanged, true);
 
-        private GraphSnapshot StepSnapshot(GraphSnapshot first, int index, GraphGroup group, GraphCompositionContext context)
+        private GraphSnapshot StepSnapshot(
+            GraphSnapshot first,
+            int index,
+            GraphGroup group,
+            GraphCompositionContext context
+        )
         {
-            if (index == 0) return first;
+            if (index == 0)
+                return first;
             if (Interlocked.Exchange(ref _stepTopologyChanged, false))
             {
                 foreach (GraphSnapshot built in _stepSnapshots)
@@ -202,15 +227,16 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
         /// <summary>The iterations to evaluate, or null with a message for a request that cannot run.</summary>
         private protected abstract ShaderLoopStep[]? GetSteps(GraphCompositionContext context, out string? error);
 
-        private protected static string TooManySteps(long count)
-            => string.Format(NodeGraphStrings.ShaderError_TooManySteps, count, MaximumSteps);
+        private protected static string TooManySteps(long count) =>
+            string.Format(NodeGraphStrings.ShaderError_TooManySteps, count, MaximumSteps);
 
         private protected static bool IsTooMany(long count) => count > MaximumSteps;
 
         public override void Update(GraphCompositionContext context)
         {
             ShaderLoopNode node = RequireOriginal();
-            if (InnerSnapshot is not { } snapshot) return;
+            if (InnerSnapshot is not { } snapshot)
+                return;
 
             GraphGroup group = node.Group.Value;
             snapshot.Build(group, context);
@@ -241,7 +267,7 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                     {
                         Resource = this,
                         Snapshot = context.Snapshot,
-                        Outer = context.Outer
+                        Outer = context.Outer,
                     };
                     stepContext.Inherit(context);
                     // A pass can run at a time of its own, so the one on screen is pinned before it moves.
@@ -255,7 +281,8 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                         {
                             current = ownGraphs ? StepSnapshot(snapshot, index, group, context) : snapshot;
                             outputSlot = current.FindSlotIndex(outputNode);
-                            var inputResource = current.GetResource(current.FindSlotIndex(inputNode)) as GroupInput.Resource;
+                            var inputResource =
+                                current.GetResource(current.FindSlotIndex(inputNode)) as GroupInput.Resource;
                             inputResource?.OuterInputValues = states;
                         }
 
@@ -265,8 +292,10 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                         for (int i = 0; i < Math.Min(inputCount, outputCount); i++)
                         {
                             // A state nothing writes keeps its value.
-                            if (current.HasInputConnection(outputSlot, i)
-                                && current.GetItemValue(outputSlot, i) is { } next)
+                            if (
+                                current.HasInputConnection(outputSlot, i)
+                                && current.GetItemValue(outputSlot, i) is { } next
+                            )
                                 states[i].PropagateFrom(next);
                         }
 
@@ -275,7 +304,8 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                             // A state that reads the last one only through a picture records nothing of the iterations
                             // before it. Recording it early would draw its pictures once more and let the first one,
                             // not the last, decide what the result covers.
-                            if (ownGraphs && (i >= chained.Length || !chained[i])) continue;
+                            if (ownGraphs && (i >= chained.Length || !chained[i]))
+                                continue;
                             if (states[i].GetBoxed() is IShaderGraphValue value and not ShaderPictureValue)
                                 ordered.Add(value);
                         }
@@ -292,9 +322,12 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                 // stack to one iteration; a long replay would otherwise overflow it.
                 for (int i = 0; i < Math.Min(inputCount, outputCount); i++)
                 {
-                    ItemValues[i].PropagateFrom(states[i].GetBoxed() is IShaderGraphValue value && ordered.Count > 0
-                        ? (IItemValue)new ItemValue<object?> { Value = value.After(ordered) }
-                        : states[i]);
+                    ItemValues[i]
+                        .PropagateFrom(
+                            states[i].GetBoxed() is IShaderGraphValue value && ordered.Count > 0
+                                ? (IItemValue)new ItemValue<object?> { Value = value.After(ordered) }
+                                : states[i]
+                        );
                 }
             }
             finally
@@ -304,8 +337,11 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
             }
         }
 
-        private protected virtual MediaTime StepTime(ShaderLoopNode node, GraphCompositionContext context, ShaderLoopStep step)
-            => context.Time;
+        private protected virtual MediaTime StepTime(
+            ShaderLoopNode node,
+            GraphCompositionContext context,
+            ShaderLoopStep step
+        ) => context.Time;
     }
 }
 
@@ -385,8 +421,15 @@ public partial class ShaderReplayNode : ShaderLoopNode
                 return null;
             }
 
-            if (!(StepsPerSecond > 0) || !double.IsFinite(StepsPerSecond) || !double.IsFinite(target) || !double.IsFinite(ResetTime)
-                || Math.Abs(target) > MaximumSeconds || Math.Abs(ResetTime) > MaximumSeconds || 1 / StepsPerSecond > MaximumSeconds)
+            if (
+                !(StepsPerSecond > 0)
+                || !double.IsFinite(StepsPerSecond)
+                || !double.IsFinite(target)
+                || !double.IsFinite(ResetTime)
+                || Math.Abs(target) > MaximumSeconds
+                || Math.Abs(ResetTime) > MaximumSeconds
+                || 1 / StepsPerSecond > MaximumSeconds
+            )
             {
                 error = NodeGraphStrings.ShaderError_InvalidReplayTime;
                 return null;
@@ -416,8 +459,11 @@ public partial class ShaderReplayNode : ShaderLoopNode
         }
 
         // Inner animations read the time the step stands for, not the frame being rendered.
-        private protected override MediaTime StepTime(ShaderLoopNode node, GraphCompositionContext context, ShaderLoopStep step)
-            => node.Start + MediaTime.FromSeconds(step.Time);
+        private protected override MediaTime StepTime(
+            ShaderLoopNode node,
+            GraphCompositionContext context,
+            ShaderLoopStep step
+        ) => node.Start + MediaTime.FromSeconds(step.Time);
     }
 }
 
@@ -431,17 +477,23 @@ public partial class ShaderLoopInput : GroupInput
 
     public override bool AddNodePort(INodePort port, [NotNullWhen(true)] out Connection? connection)
     {
-        if (!base.AddNodePort(port, out connection)) return false;
-        if (this.FindHierarchicalParent<GraphGroup>()?.Output.Value is ShaderLoopOutput output
-            && Items[^1] is IOutputPort state)
+        if (!base.AddNodePort(port, out connection))
+            return false;
+        if (
+            this.FindHierarchicalParent<GraphGroup>()?.Output.Value is ShaderLoopOutput output
+            && Items[^1] is IOutputPort state
+        )
             ShaderLoopBoundary.AddPartner(output, state, typeof(GroupOutput.GroupOutputPort<>));
         return true;
     }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (e.Action == NotifyCollectionChangedAction.Remove && !HistoryReplay.IsActive
-            && this.FindHierarchicalParent<GraphGroup>() is { Output.Value: ShaderLoopOutput output } group)
+        if (
+            e.Action == NotifyCollectionChangedAction.Remove
+            && !HistoryReplay.IsActive
+            && this.FindHierarchicalParent<GraphGroup>() is { Output.Value: ShaderLoopOutput output } group
+        )
             ShaderLoopBoundary.RemovePartner(group, output, Items.Count, e.OldStartingIndex);
     }
 }
@@ -456,17 +508,23 @@ public partial class ShaderLoopOutput : GroupOutput
 
     public override bool AddNodePort(INodePort port, [NotNullWhen(true)] out Connection? connection)
     {
-        if (!base.AddNodePort(port, out connection)) return false;
-        if (this.FindHierarchicalParent<GraphGroup>()?.Input.Value is ShaderLoopInput input
-            && Items[^1] is IInputPort next)
+        if (!base.AddNodePort(port, out connection))
+            return false;
+        if (
+            this.FindHierarchicalParent<GraphGroup>()?.Input.Value is ShaderLoopInput input
+            && Items[^1] is IInputPort next
+        )
             ShaderLoopBoundary.AddPartner(input, next, typeof(GroupInput.GroupInputPort<>));
         return true;
     }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (e.Action == NotifyCollectionChangedAction.Remove && !HistoryReplay.IsActive
-            && this.FindHierarchicalParent<GraphGroup>() is { Input.Value: ShaderLoopInput input } group)
+        if (
+            e.Action == NotifyCollectionChangedAction.Remove
+            && !HistoryReplay.IsActive
+            && this.FindHierarchicalParent<GraphGroup>() is { Input.Value: ShaderLoopInput input } group
+        )
             ShaderLoopBoundary.RemovePartner(group, input, Items.Count, e.OldStartingIndex);
     }
 }
@@ -486,7 +544,8 @@ internal static class ShaderLoopBoundary
     // The partner holds one more port than the node that lost one, unless it is the partner following.
     public static void RemovePartner(GraphGroup group, GraphNode partner, int remaining, int index)
     {
-        if (partner.Items.Count != remaining + 1 || index >= partner.Items.Count) return;
+        if (partner.Items.Count != remaining + 1 || index >= partner.Items.Count)
+            return;
         INodeMember port = partner.Items[index];
         group.DisconnectPort(port);
         partner.Items.Remove(port);

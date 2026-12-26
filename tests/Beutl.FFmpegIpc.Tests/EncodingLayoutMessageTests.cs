@@ -48,10 +48,14 @@ public class EncodingLayoutMessageTests
             : BitmapColorSpaceMapping.BuildTargetColorSpace(BitmapColorTransfer.Bt709, BitmapColorPrimaries.Bt709);
         using var bitmap = new Bitmap(2, 1, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, colorSpace);
         using var stream = new MemoryStream();
-        await MessageSerializer.WriteMessageAsync(stream,
-            IpcMessage.Create(1, MessageType.ProvideFrame, FFmpegEncodingControllerProxy.CreateFrameMessage(bitmap)));
+        await MessageSerializer.WriteMessageAsync(
+            stream,
+            IpcMessage.Create(1, MessageType.ProvideFrame, FFmpegEncodingControllerProxy.CreateFrameMessage(bitmap))
+        );
         stream.Position = 0;
-        var received = (await MessageSerializer.ReadMessageAsync(stream))!.RequirePayload<ProvideFrameMessage>(MessageType.ProvideFrame);
+        var received = (await MessageSerializer.ReadMessageAsync(stream))!.RequirePayload<ProvideFrameMessage>(
+            MessageType.ProvideFrame
+        );
 
         Assert.That(IpcColorSpace.FromArrays(received.TransferFn!, received.ToXyzD50!), Is.EqualTo(colorSpace));
     }
@@ -63,8 +67,11 @@ public class EncodingLayoutMessageTests
         public long SampleRate => 48000;
         public long FrameCount => 0;
         public Rational FrameRate => new(30);
+
         public ValueTask<AudioBuffer?> ReadNextSamples(int length) => ValueTask.FromResult<AudioBuffer?>(null);
+
         public ValueTask<Bitmap?> ReadNextFrame() => ValueTask.FromResult<Bitmap?>(null);
+
         public void Dispose() { }
     }
 }

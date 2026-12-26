@@ -21,26 +21,34 @@ public sealed class PropertyEditorRegistry
     public void RegisterValue<TValue, TEdit>(
         Func<IPropertyAdapter<TValue>, IValueEditorContext<TEdit>> createContext,
         Func<IValueEditorControl<TEdit>> createControl,
-        PropertyEditorOptions? options = null)
+        PropertyEditorOptions? options = null
+    )
     {
         ArgumentNullException.ThrowIfNull(createContext);
         ArgumentNullException.ThrowIfNull(createControl);
-        Add(new PropertyEditorRegistration
-        {
-            ValueType = typeof(TValue),
-            Tier = options?.Match is null ? PropertyEditorTier.Type : PropertyEditorTier.Match,
-            Match = MatchFirst<TValue>(options?.Match),
-            CreateContext = properties => properties[0] is IPropertyAdapter<TValue> property ? createContext(property) : null,
-            CreateControl = (context, surface) => CreateSurfaceControl(options, context, surface) ?? (Control)createControl(),
-            Connect = static (context, control) =>
+        Add(
+            new PropertyEditorRegistration
             {
-                if (control is IValueEditorControl<TEdit> valueControl && context is IValueEditorContext<TEdit> valueContext)
-                    valueControl.Connect(valueContext);
-            },
-            IsStandard = true,
-            HasListItemControl = options?.CreateListItemControl is not null,
-            Owner = Owner,
-        });
+                ValueType = typeof(TValue),
+                Tier = options?.Match is null ? PropertyEditorTier.Type : PropertyEditorTier.Match,
+                Match = MatchFirst<TValue>(options?.Match),
+                CreateContext = properties =>
+                    properties[0] is IPropertyAdapter<TValue> property ? createContext(property) : null,
+                CreateControl = (context, surface) =>
+                    CreateSurfaceControl(options, context, surface) ?? (Control)createControl(),
+                Connect = static (context, control) =>
+                {
+                    if (
+                        control is IValueEditorControl<TEdit> valueControl
+                        && context is IValueEditorContext<TEdit> valueContext
+                    )
+                        valueControl.Connect(valueContext);
+                },
+                IsStandard = true,
+                HasListItemControl = options?.CreateListItemControl is not null,
+                Owner = Owner,
+            }
+        );
     }
 
     // An editor with its own context and control for properties whose value type is exactly TValue, in the panel and
@@ -48,43 +56,51 @@ public sealed class PropertyEditorRegistry
     public void Register<TValue, TContext>(
         Func<IPropertyAdapter<TValue>, TContext> createContext,
         Func<TContext, Control> createControl,
-        PropertyEditorOptions? options = null)
+        PropertyEditorOptions? options = null
+    )
         where TContext : IPropertyEditorContext
     {
         ArgumentNullException.ThrowIfNull(createContext);
         ArgumentNullException.ThrowIfNull(createControl);
-        Add(new PropertyEditorRegistration
-        {
-            ValueType = typeof(TValue),
-            Tier = options?.Match is null ? PropertyEditorTier.Type : PropertyEditorTier.Match,
-            Match = MatchFirst<TValue>(options?.Match),
-            CreateContext = properties => properties[0] is IPropertyAdapter<TValue> property ? createContext(property) : null,
-            CreateControl = (context, surface) => CreateSurfaceControl(options, context, surface) ?? createControl((TContext)context),
-            HasListItemControl = options?.CreateListItemControl is not null,
-            ShowsOn = surface => HasControl(options, surface),
-            Owner = Owner,
-        });
+        Add(
+            new PropertyEditorRegistration
+            {
+                ValueType = typeof(TValue),
+                Tier = options?.Match is null ? PropertyEditorTier.Type : PropertyEditorTier.Match,
+                Match = MatchFirst<TValue>(options?.Match),
+                CreateContext = properties =>
+                    properties[0] is IPropertyAdapter<TValue> property ? createContext(property) : null,
+                CreateControl = (context, surface) =>
+                    CreateSurfaceControl(options, context, surface) ?? createControl((TContext)context),
+                HasListItemControl = options?.CreateListItemControl is not null,
+                ShowsOn = surface => HasControl(options, surface),
+                Owner = Owner,
+            }
+        );
     }
 
     // An editor for several properties together, in the panel; match picks them from the properties not yet taken.
     public void RegisterGroup<TContext>(
         Func<IReadOnlyList<IPropertyAdapter>, IReadOnlyList<IPropertyAdapter>> match,
         Func<IReadOnlyList<IPropertyAdapter>, TContext> createContext,
-        Func<TContext, Control> createControl)
+        Func<TContext, Control> createControl
+    )
         where TContext : IPropertyEditorContext
     {
         ArgumentNullException.ThrowIfNull(match);
         ArgumentNullException.ThrowIfNull(createContext);
         ArgumentNullException.ThrowIfNull(createControl);
-        Add(new PropertyEditorRegistration
-        {
-            Tier = PropertyEditorTier.Match,
-            Match = match,
-            CreateContext = properties => createContext(properties),
-            CreateControl = (context, _) => createControl((TContext)context),
-            ShowsOn = surface => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field,
-            Owner = Owner,
-        });
+        Add(
+            new PropertyEditorRegistration
+            {
+                Tier = PropertyEditorTier.Match,
+                Match = match,
+                CreateContext = properties => createContext(properties),
+                CreateControl = (context, _) => createControl((TContext)context),
+                ShowsOn = surface => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field,
+                Owner = Owner,
+            }
+        );
     }
 
     // The built-in editor of property, for an editor that wraps it; TryCreateControl makes its control.
@@ -98,15 +114,17 @@ public sealed class PropertyEditorRegistry
     }
 
     // A new control for context, as the property panel shows it; each call makes another.
-    public bool TryCreateControl(IPropertyEditorContext context, [NotNullWhen(true)] out Control? control)
-        => PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Panel, out control);
+    public bool TryCreateControl(IPropertyEditorContext context, [NotNullWhen(true)] out Control? control) =>
+        PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Panel, out control);
 
     internal void Add(PropertyEditorRegistration registration) => _registrations.Add(registration);
 
     private static Func<IReadOnlyList<IPropertyAdapter>, IReadOnlyList<IPropertyAdapter>>? MatchFirst<TValue>(
-        Func<IPropertyAdapter, bool>? match)
+        Func<IPropertyAdapter, bool>? match
+    )
     {
-        if (match is null) return null;
+        if (match is null)
+            return null;
 
         return properties =>
         {
@@ -133,7 +151,10 @@ public sealed class PropertyEditorRegistry
     }
 
     private static Control? CreateSurfaceControl(
-        PropertyEditorOptions? options, IPropertyEditorContext context, PropertyEditorSurface surface)
+        PropertyEditorOptions? options,
+        IPropertyEditorContext context,
+        PropertyEditorSurface surface
+    )
     {
         return surface switch
         {

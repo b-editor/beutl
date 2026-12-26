@@ -7,12 +7,10 @@ namespace Beutl.Controls.PropertyEditors;
 // Shows and takes a time as TimeSpan text, as the editor of earlier versions did.
 public class MediaTimeEditor : ValueStringEditor<MediaTime>
 {
-    public static readonly DirectProperty<MediaTimeEditor, MediaTime> ValueProperty =
-        AvaloniaProperty.RegisterDirect<MediaTimeEditor, MediaTime>(
-            nameof(Value),
-            o => o.Value,
-            (o, v) => o.Value = v,
-            defaultBindingMode: BindingMode.TwoWay);
+    public static readonly DirectProperty<MediaTimeEditor, MediaTime> ValueProperty = AvaloniaProperty.RegisterDirect<
+        MediaTimeEditor,
+        MediaTime
+    >(nameof(Value), o => o.Value, (o, v) => o.Value = v, defaultBindingMode: BindingMode.TwoWay);
 
     public MediaTimeEditor()
         : base(default, canScrub: false)
@@ -56,14 +54,14 @@ public class MediaTimeEditor : ValueStringEditor<MediaTime>
         {
             < 0 => value - MediaTime.FromSeconds(60),
             > 0 => value + MediaTime.FromSeconds(60),
-            _ => value
+            _ => value,
         };
 
         return e.Delta.X switch
         {
             < 0 => value - MediaTime.FromSeconds(10),
             > 0 => value + MediaTime.FromSeconds(10),
-            _ => value
+            _ => value,
         };
     }
 }

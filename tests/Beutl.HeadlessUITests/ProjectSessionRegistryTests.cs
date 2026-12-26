@@ -160,8 +160,10 @@ public class ProjectSessionRegistryTests
     public void Only_a_loaded_session_can_be_activated()
     {
         var registry = new ProjectSessionRegistry(new BeutlApplication());
-        ProjectSession unloaded = new ProjectSessionRegistry(new BeutlApplication())
-            .Add(NewProject(), TestShell.FontManager.Fork());
+        ProjectSession unloaded = new ProjectSessionRegistry(new BeutlApplication()).Add(
+            NewProject(),
+            TestShell.FontManager.Fork()
+        );
 
         Assert.Throws<InvalidOperationException>(() => registry.Activate(unloaded));
         Assert.That(registry.ActiveSession.Value, Is.Null);
@@ -187,7 +189,11 @@ public class ProjectSessionRegistryTests
     {
         var registry = new ProjectSessionRegistry(new BeutlApplication());
         var service = new ProjectService(
-            new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, registry);
+            new Beutl.Configuration.ViewConfig(),
+            TestShell.FontManager,
+            TestShell.Notifications,
+            registry
+        );
         ProjectSession first = registry.Add(NewProject(), TestShell.FontManager.Fork());
         ProjectSession second = registry.Add(NewProject(), TestShell.FontManager.Fork());
 
@@ -237,7 +243,13 @@ public class ProjectSessionRegistryTests
         Assert.That(registry.Sessions, Is.Empty);
 
         Project? project = await TestShell.Project.CreateProject(
-            640, 480, new Rational(30), 44100, "session", TestShell.NewWorkspace("session"));
+            640,
+            480,
+            new Rational(30),
+            44100,
+            "session",
+            TestShell.NewWorkspace("session")
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(project, Is.Not.Null);
@@ -266,6 +278,11 @@ public class ProjectSessionRegistryTests
     }
 
     // A session holds a project that is in a file; nothing has to be there.
-    private static Project NewProject()
-        => new() { Uri = Beutl.Serialization.UriHelper.CreateFromPath(Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")) };
+    private static Project NewProject() =>
+        new()
+        {
+            Uri = Beutl.Serialization.UriHelper.CreateFromPath(
+                Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")
+            ),
+        };
 }

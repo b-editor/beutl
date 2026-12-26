@@ -30,7 +30,8 @@ public class StorageFileEditorTests
     [TearDown]
     public void TearDown()
     {
-        foreach (string path in Directory.GetFiles(_directory)) File.Delete(path);
+        foreach (string path in Directory.GetFiles(_directory))
+            File.Delete(path);
         Directory.Delete(_directory);
     }
 
@@ -43,10 +44,20 @@ public class StorageFileEditorTests
     {
         string oldPath = CreateFile("previous.txt");
         string path = CreateFile("dropped.txt");
-        var editor = new StorageFileEditor { Header = "File", EditorStyle = style, Value = new FileInfo(oldPath) };
+        var editor = new StorageFileEditor
+        {
+            Header = "File",
+            EditorStyle = style,
+            Value = new FileInfo(oldPath),
+        };
         var next = new Button { Content = "Next" };
         var panel = new StackPanel { Children = { editor, next } };
-        var window = new Window { Content = panel, Width = 760, Height = 200 };
+        var window = new Window
+        {
+            Content = panel,
+            Width = 760,
+            Height = 200,
+        };
         var confirmations = new List<PropertyEditorValueChangedEventArgs<FileInfo?>>();
         editor.ValueConfirmed += (_, e) => confirmations.Add((PropertyEditorValueChangedEventArgs<FileInfo?>)e);
         int parentDrops = 0;
@@ -82,7 +93,10 @@ public class StorageFileEditorTests
             Assert.That(confirmations[0].NewValue?.FullName, Is.EqualTo(path));
             Assert.That(parentDrops, Is.Zero);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -100,7 +114,12 @@ public class StorageFileEditorTests
         string path = CreateFile("dropped.png");
         var editor = new StorageFileEditor { Header = "File", Value = new FileInfo(oldPath) };
         var parent = new StackPanel { Children = { editor } };
-        var window = new Window { Content = parent, Width = 760, Height = 200 };
+        var window = new Window
+        {
+            Content = parent,
+            Width = 760,
+            Height = 200,
+        };
         int confirmations = 0;
         editor.ValueConfirmed += (_, _) => confirmations++;
         using var data = new DataTransfer();
@@ -127,10 +146,14 @@ public class StorageFileEditorTests
                 break;
         }
 
-        if (kind == "unsupported") editor.OpenOptions = Options("*.txt");
-        if (kind == "read-only") editor.IsReadOnly = true;
-        if (kind == "disabled") editor.IsEnabled = false;
-        if (kind == "disabled-parent") parent.IsEnabled = false;
+        if (kind == "unsupported")
+            editor.OpenOptions = Options("*.txt");
+        if (kind == "read-only")
+            editor.IsReadOnly = true;
+        if (kind == "disabled")
+            editor.IsEnabled = false;
+        if (kind == "disabled-parent")
+            parent.IsEnabled = false;
         try
         {
             window.Show();
@@ -151,7 +174,10 @@ public class StorageFileEditorTests
                 Assert.That(drop.DragEffects, Is.EqualTo(DragDropEffects.None));
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -175,13 +201,22 @@ public class StorageFileEditorTests
                     FileTypeFilter =
                     [
                         new FilePickerFileType("Audio") { Patterns = ["*.wav"] },
-                        new FilePickerFileType("Images") { Patterns = ["*.jpg", "*.png"] }
-                    ]
-                }
-            }
+                        new FilePickerFileType("Images") { Patterns = ["*.jpg", "*.png"] },
+                    ],
+                },
+            },
         };
-        var window = new Window { Content = editor, Width = 760, Height = 100 };
-        using var data = Transfer(StorageFile(Path.Combine(_directory, "missing.png")), StorageFile(path), StorageFile(CreateFile("second.PNG")));
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 100,
+        };
+        using var data = Transfer(
+            StorageFile(Path.Combine(_directory, "missing.png")),
+            StorageFile(path),
+            StorageFile(CreateFile("second.PNG"))
+        );
         try
         {
             window.Show();
@@ -192,7 +227,10 @@ public class StorageFileEditorTests
             RaiseDrag(input, DragDrop.DropEvent, data);
             Assert.That(editor.Value?.FullName, Is.EqualTo(path));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -265,7 +303,11 @@ public class StorageFileEditorTests
     [TestCase("mime:image/png uti:public.jpeg", "sample.gif", false)]
     [TestCase("pattern:*.png mime:image/* uti:public.image", "sample.png", true)]
     [TestCase("pattern:*.png mime:image/* uti:public.image", "sample.jpg", false)]
-    public void Drop_matches_mime_types_and_utis_only_when_the_filter_has_no_patterns(string filter, string name, bool accepted)
+    public void Drop_matches_mime_types_and_utis_only_when_the_filter_has_no_patterns(
+        string filter,
+        string name,
+        bool accepted
+    )
     {
         string path = CreateFile(name);
         var type = new FilePickerFileType("Files");
@@ -273,13 +315,28 @@ public class StorageFileEditorTests
         {
             switch (group.Key)
             {
-                case "pattern": type.Patterns = group.ToArray(); break;
-                case "mime": type.MimeTypes = group.ToArray(); break;
-                case "uti": type.AppleUniformTypeIdentifiers = group.ToArray(); break;
+                case "pattern":
+                    type.Patterns = group.ToArray();
+                    break;
+                case "mime":
+                    type.MimeTypes = group.ToArray();
+                    break;
+                case "uti":
+                    type.AppleUniformTypeIdentifiers = group.ToArray();
+                    break;
             }
         }
-        var editor = new StorageFileEditor { Header = "File", OpenOptions = new() { FileTypeFilter = [type] } };
-        var window = new Window { Content = editor, Width = 760, Height = 100 };
+        var editor = new StorageFileEditor
+        {
+            Header = "File",
+            OpenOptions = new() { FileTypeFilter = [type] },
+        };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 100,
+        };
         using var data = Transfer(StorageFile(path));
         try
         {
@@ -291,7 +348,10 @@ public class StorageFileEditorTests
             RaiseDrag(input, DragDrop.DropEvent, data);
             Assert.That(editor.Value?.FullName, Is.EqualTo(accepted ? path : null));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -300,7 +360,12 @@ public class StorageFileEditorTests
     public void Drop_revalidates_changes_since_drag_enter(bool readOnly)
     {
         var editor = new StorageFileEditor { Header = "File", OpenOptions = Options("*.png") };
-        var window = new Window { Content = editor, Width = 760, Height = 100 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 100,
+        };
         using var data = Transfer(StorageFile(CreateFile("dropped.png")));
         try
         {
@@ -308,21 +373,31 @@ public class StorageFileEditorTests
             HeadlessTestHelpers.Render();
             TextBox input = GetInput(editor);
             Assert.That(RaiseDrag(input, DragDrop.DragEnterEvent, data).DragEffects, Is.EqualTo(DragDropEffects.Copy));
-            if (readOnly) editor.IsReadOnly = true;
-            else editor.OpenOptions.FileTypeFilter = Options("*.txt").FileTypeFilter;
+            if (readOnly)
+                editor.IsReadOnly = true;
+            else
+                editor.OpenOptions.FileTypeFilter = Options("*.txt").FileTypeFilter;
             Assert.That(RaiseDrag(input, DragDrop.DragOverEvent, data).DragEffects, Is.EqualTo(DragDropEffects.None));
             RaiseDrag(input, DragDrop.DropEvent, data);
             Assert.That(editor.Value, Is.Null);
             Assert.That(input.Classes, Does.Not.Contain("dragover"));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
     public void Drag_leave_clears_the_highlight_without_selecting_the_file()
     {
         var editor = new StorageFileEditor { Header = "File" };
-        var window = new Window { Content = editor, Width = 760, Height = 100 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 100,
+        };
         using var data = Transfer(StorageFile(CreateFile("dropped.txt")));
         try
         {
@@ -335,21 +410,38 @@ public class StorageFileEditorTests
             Assert.That(GetInput(editor).Classes, Does.Not.Contain("dragover"));
             Assert.That(editor.Value, Is.Null);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
     public void Changing_templates_does_not_duplicate_drop_confirmations()
     {
         var editor = new StorageFileEditor { Header = "File" };
-        var window = new Window { Content = editor, Width = 760, Height = 100 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 760,
+            Height = 100,
+        };
         int confirmations = 0;
         editor.ValueConfirmed += (_, _) => confirmations++;
         using var data = Transfer(StorageFile(CreateFile("dropped.txt")));
         try
         {
             window.Show();
-            foreach (var style in new[] { PropertyEditorStyle.Normal, PropertyEditorStyle.Compact, PropertyEditorStyle.ListItem, PropertyEditorStyle.Settings, PropertyEditorStyle.Normal })
+            foreach (
+                var style in new[]
+                {
+                    PropertyEditorStyle.Normal,
+                    PropertyEditorStyle.Compact,
+                    PropertyEditorStyle.ListItem,
+                    PropertyEditorStyle.Settings,
+                    PropertyEditorStyle.Normal,
+                }
+            )
             {
                 editor.EditorStyle = style;
                 HeadlessTestHelpers.Render(3);
@@ -359,7 +451,10 @@ public class StorageFileEditorTests
             }
             Assert.That(confirmations, Is.EqualTo(5));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -368,7 +463,12 @@ public class StorageFileEditorTests
         string path = CreateFile("selected.txt");
         var editor = new StorageFileEditor { Header = "File" };
         var next = new Button { Content = "Next" };
-        var window = new Window { Content = new StackPanel { Children = { editor, next } }, Width = 760, Height = 200 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { editor, next } },
+            Width = 760,
+            Height = 200,
+        };
         var storage = new Mock<IStorageProvider>();
         storage.Setup(x => x.OpenFilePickerAsync(editor.OpenOptions)).ReturnsAsync(new[] { StorageFile(path) });
         TestStorageProviderFactory.SetProvider(window, storage.Object);
@@ -379,7 +479,10 @@ public class StorageFileEditorTests
             window.Show();
             HeadlessTestHelpers.Render();
             GetInput(editor).Focus();
-            editor.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "PART_Button")
+            editor
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(x => x.Name == "PART_Button")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             next.Focus();
             HeadlessTestHelpers.Render();
@@ -387,7 +490,10 @@ public class StorageFileEditorTests
             Assert.That(confirmations, Is.EqualTo(1));
             storage.Verify(x => x.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()), Times.Once);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -401,35 +507,64 @@ public class StorageFileEditorTests
         Directory.CreateDirectory(output);
         using var theme = ThemeVariantScope.Use(light ? ThemeVariant.Light : ThemeVariant.Dark);
         var panel = new StackPanel { Spacing = 12, Margin = new Thickness(16) };
-        var editors = new[] { PropertyEditorStyle.Normal, PropertyEditorStyle.Compact, PropertyEditorStyle.ListItem, PropertyEditorStyle.Settings }
-            .Select(style => new StorageFileEditor { Header = $"{style} file", EditorStyle = style, OpenOptions = Options("*.png") }).ToArray();
-        foreach (var editor in editors) panel.Children.Add(editor);
-        var window = new Window { Content = panel, Width = 760, Height = 310 };
+        var editors = new[]
+        {
+            PropertyEditorStyle.Normal,
+            PropertyEditorStyle.Compact,
+            PropertyEditorStyle.ListItem,
+            PropertyEditorStyle.Settings,
+        }
+            .Select(style => new StorageFileEditor
+            {
+                Header = $"{style} file",
+                EditorStyle = style,
+                OpenOptions = Options("*.png"),
+            })
+            .ToArray();
+        foreach (var editor in editors)
+            panel.Children.Add(editor);
+        var window = new Window
+        {
+            Content = panel,
+            Width = 760,
+            Height = 310,
+        };
         using var data = Transfer(StorageFile(CreateFile("sample.png")));
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             Capture("before");
-            foreach (var editor in editors) RaiseDrag(GetInput(editor), DragDrop.DragEnterEvent, data);
+            foreach (var editor in editors)
+                RaiseDrag(GetInput(editor), DragDrop.DragEnterEvent, data);
             HeadlessTestHelpers.Render(3);
             Capture("hover");
             foreach (var editor in editors)
             {
-                Assert.That(GetInput(editor).BorderBrush,
-                    Is.SameAs(editor.FindResource(editor.ActualThemeVariant, "TextControlBorderBrushFocused")), editor.EditorStyle.ToString());
+                Assert.That(
+                    GetInput(editor).BorderBrush,
+                    Is.SameAs(editor.FindResource(editor.ActualThemeVariant, "TextControlBorderBrushFocused")),
+                    editor.EditorStyle.ToString()
+                );
             }
-            foreach (var editor in editors) RaiseDrag(GetInput(editor), DragDrop.DropEvent, data);
+            foreach (var editor in editors)
+                RaiseDrag(GetInput(editor), DragDrop.DropEvent, data);
             HeadlessTestHelpers.Render(3);
             Capture("after");
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void Capture(string state)
         {
             using var image = window.CaptureRenderedFrame();
             Assert.That(image, Is.Not.Null);
-            image!.Save(Path.Combine(output, $"{(light ? "light" : "dark")}-{state}.png"), PngBitmapEncoderOptions.Default);
+            image!.Save(
+                Path.Combine(output, $"{(light ? "light" : "dark")}-{state}.png"),
+                PngBitmapEncoderOptions.Default
+            );
         }
     }
 
@@ -448,18 +583,19 @@ public class StorageFileEditorTests
         return file.Object;
     }
 
-    private static FilePickerOpenOptions Options(params string[] patterns)
-        => new() { FileTypeFilter = [new FilePickerFileType("Files") { Patterns = patterns }] };
+    private static FilePickerOpenOptions Options(params string[] patterns) =>
+        new() { FileTypeFilter = [new FilePickerFileType("Files") { Patterns = patterns }] };
 
     private static DataTransfer Transfer(params IStorageItem[] items)
     {
         var data = new DataTransfer();
-        foreach (var item in items) data.Add(DataTransferItem.CreateFile(item));
+        foreach (var item in items)
+            data.Add(DataTransferItem.CreateFile(item));
         return data;
     }
 
-    private static TextBox GetInput(StorageFileEditor editor)
-        => editor.GetVisualDescendants().OfType<TextBox>().Single(x => x.Name == "PART_InnerTextBox");
+    private static TextBox GetInput(StorageFileEditor editor) =>
+        editor.GetVisualDescendants().OfType<TextBox>().Single(x => x.Name == "PART_InnerTextBox");
 
     private static Point GetDropPoint(Window window, StorageFileEditor editor)
     {
@@ -471,7 +607,7 @@ public class StorageFileEditorTests
     {
         var args = new DragEventArgs(routedEvent, data, input, new Point(10, 10), KeyModifiers.None)
         {
-            DragEffects = DragDropEffects.Copy
+            DragEffects = DragDropEffects.Copy,
         };
         input.RaiseEvent(args);
         return args;

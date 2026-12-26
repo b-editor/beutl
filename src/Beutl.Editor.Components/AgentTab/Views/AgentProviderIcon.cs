@@ -17,8 +17,10 @@ internal sealed class AgentProviderIcon : UserControl
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
     private readonly PathIcon _fallback = new() { Data = Geometry.Parse(AcpGeometry) };
 
-    public static readonly StyledProperty<AgentProviderBrand> BrandProperty =
-        AvaloniaProperty.Register<AgentProviderIcon, AgentProviderBrand>(nameof(Brand), AgentProviderBrand.Acp);
+    public static readonly StyledProperty<AgentProviderBrand> BrandProperty = AvaloniaProperty.Register<
+        AgentProviderIcon,
+        AgentProviderBrand
+    >(nameof(Brand), AgentProviderBrand.Acp);
 
     public AgentProviderIcon()
     {
@@ -72,8 +74,9 @@ internal sealed class AgentProviderIcon : UserControl
         Bitmap? bitmap = null;
         try
         {
-            using Stream stream = AssetLoader.Open(new Uri(
-                $"avares://Beutl.Editor.Components/Assets/ProviderIcons/{slug}-{(dark ? "dark" : "light")}.png"));
+            using Stream stream = AssetLoader.Open(
+                new Uri($"avares://Beutl.Editor.Components/Assets/ProviderIcons/{slug}-{(dark ? "dark" : "light")}.png")
+            );
             bitmap = new Bitmap(stream);
         }
         catch (Exception)
@@ -85,25 +88,26 @@ internal sealed class AgentProviderIcon : UserControl
         return bitmap;
     }
 
-    private static string? Slug(AgentProviderBrand brand) => brand switch
-    {
-        AgentProviderBrand.ClaudeCode => "claude",
-        AgentProviderBrand.Codex => "codex",
-        AgentProviderBrand.Gemini => "gemini",
-        AgentProviderBrand.Antigravity => "antigravity",
-        AgentProviderBrand.GitHubCopilot => "copilot",
-        AgentProviderBrand.Cursor => "cursor",
-        AgentProviderBrand.OpenCode => "opencode",
-        AgentProviderBrand.QwenCode => "qwen",
-        AgentProviderBrand.Cline => "cline",
-        AgentProviderBrand.Kimi => "kimi",
-        AgentProviderBrand.MistralVibe => "mistral",
-        _ => null
-    };
+    private static string? Slug(AgentProviderBrand brand) =>
+        brand switch
+        {
+            AgentProviderBrand.ClaudeCode => "claude",
+            AgentProviderBrand.Codex => "codex",
+            AgentProviderBrand.Gemini => "gemini",
+            AgentProviderBrand.Antigravity => "antigravity",
+            AgentProviderBrand.GitHubCopilot => "copilot",
+            AgentProviderBrand.Cursor => "cursor",
+            AgentProviderBrand.OpenCode => "opencode",
+            AgentProviderBrand.QwenCode => "qwen",
+            AgentProviderBrand.Cline => "cline",
+            AgentProviderBrand.Kimi => "kimi",
+            AgentProviderBrand.MistralVibe => "mistral",
+            _ => null,
+        };
 
     private const string AcpGeometry =
-        "F1 M7.5,2 C8,2 8.4,2.4 8.4,2.9 L8.4,7 L15.6,7 L15.6,2.9 C15.6,2.4 16,2 16.5,2 " +
-        "C17,2 17.4,2.4 17.4,2.9 L17.4,7 L19,7 A1,1 0 0 1 19,9 L18,9 L18,12 A6,6 0 0 1 13,17.9 " +
-        "L13,21 A1,1 0 0 1 11,21 L11,17.9 A6,6 0 0 1 6,12 L6,9 L5,9 A1,1 0 0 1 5,7 L6.6,7 " +
-        "L6.6,2.9 C6.6,2.4 7,2 7.5,2 Z M8,9 L8,12 A4,4 0 0 0 16,12 L16,9 Z";
+        "F1 M7.5,2 C8,2 8.4,2.4 8.4,2.9 L8.4,7 L15.6,7 L15.6,2.9 C15.6,2.4 16,2 16.5,2 "
+        + "C17,2 17.4,2.4 17.4,2.9 L17.4,7 L19,7 A1,1 0 0 1 19,9 L18,9 L18,12 A6,6 0 0 1 13,17.9 "
+        + "L13,21 A1,1 0 0 1 11,21 L11,17.9 A6,6 0 0 1 6,12 L6,9 L5,9 A1,1 0 0 1 5,7 L6.6,7 "
+        + "L6.6,2.9 C6.6,2.4 7,2 7.5,2 Z M8,9 L8,12 A4,4 0 0 0 16,12 L16,9 Z";
 }

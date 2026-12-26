@@ -15,7 +15,9 @@ internal sealed partial class TransformHandlesOverlay
 {
     private static readonly IPen s_editingHandleStroke = new ImmutablePen(Brushes.White, 1.5);
     private static readonly IPen s_editingGuideStroke = new ImmutablePen(
-        new ImmutableSolidColorBrush(Color.FromArgb(0xD0, 0x48, 0xA9, 0xFF)), 1);
+        new ImmutableSolidColorBrush(Color.FromArgb(0xD0, 0x48, 0xA9, 0xFF)),
+        1
+    );
     private static readonly IBrush s_pinFill = new ImmutableSolidColorBrush(Color.FromRgb(26, 51, 84));
     private static readonly Typeface s_pinTypeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
 
@@ -30,13 +32,15 @@ internal sealed partial class TransformHandlesOverlay
 
     // While the handles of an object inside the drawable show, such as an effect's, they are what is edited, so the
     // drawable's own handles are neither drawn nor pressed. A drawable's own editing handles show with them.
-    private bool ShowsTransformHandles => _editingHandleProvider is not Puppet
+    private bool ShowsTransformHandles =>
+        _editingHandleProvider is not Puppet
         && (_editingHandles.Count == 0 || ReferenceEquals(_editingHandleProvider, _drawable));
 
     public void UpdateEditingHandles(IEditingHandleProvider? provider, MediaTime time, BtlMatrix? downstreamTransform)
     {
         BtlMatrix matrix = downstreamTransform.GetValueOrDefault(BtlMatrix.Identity) * _userMatrix;
-        if (downstreamTransform is null || !matrix.HasInverse) provider = null;
+        if (downstreamTransform is null || !matrix.HasInverse)
+            provider = null;
 
         // The drawable's bounds already include the downstream transforms. Only use them as a fallback
         // when the handles and the drawable share a coordinate space.
@@ -44,8 +48,13 @@ internal sealed partial class TransformHandlesOverlay
         var query = new EditingHandleQuery(time) { FallbackBounds = EditingHandleBounds };
         EditingHandle[] handles = provider?.GetEditingHandles(query).ToArray() ?? [];
         EditingGuideLine[] guides = provider?.GetEditingGuides(query).ToArray() ?? [];
-        if (ReferenceEquals(_editingHandleProvider, provider) && _editingHandles.SequenceEqual(handles)
-            && _editingGuides.SequenceEqual(guides) && EditingHandleMatrix == matrix) return;
+        if (
+            ReferenceEquals(_editingHandleProvider, provider)
+            && _editingHandles.SequenceEqual(handles)
+            && _editingGuides.SequenceEqual(guides)
+            && EditingHandleMatrix == matrix
+        )
+            return;
         EditingHandleMatrix = matrix;
         _editingHandleProvider = provider;
         _editingHandles = handles;
@@ -66,19 +75,23 @@ internal sealed partial class TransformHandlesOverlay
 
     public void SetSelectedPuppetPin(string? id)
     {
-        if (_selectedPuppetPinId == id) return;
+        if (_selectedPuppetPinId == id)
+            return;
 
         _selectedPuppetPinId = id;
-        if (_editingHandleProvider is Puppet) HdrOverlay.InvalidateVisual(this);
+        if (_editingHandleProvider is Puppet)
+            HdrOverlay.InvalidateVisual(this);
     }
 
     public void SetEditingHandleZoom(double scale)
     {
         double zoom = double.IsFinite(scale) && scale > 0 ? scale : 1;
-        if (_editingHandleZoom == zoom) return;
+        if (_editingHandleZoom == zoom)
+            return;
 
         _editingHandleZoom = zoom;
-        if (_editingHandleProvider is Puppet) HdrOverlay.InvalidateVisual(this);
+        if (_editingHandleProvider is Puppet)
+            HdrOverlay.InvalidateVisual(this);
     }
 
     private void ClearEditingHandles()
@@ -93,7 +106,8 @@ internal sealed partial class TransformHandlesOverlay
 
     public (IEditingHandleProvider Provider, EditingHandle Handle)? HitTestEditingHandle(Point point)
     {
-        if (!HasShape || _editingHandleProvider is null) return null;
+        if (!HasShape || _editingHandleProvider is null)
+            return null;
         EditingHandle? nearest = null;
         bool puppet = _editingHandleProvider is Puppet;
         double unit = 1 / _editingHandleZoom;
@@ -102,8 +116,11 @@ internal sealed partial class TransformHandlesOverlay
         {
             EditingHandle handle = _editingHandles[i];
             double candidate = Point.Distance(point, EditingPointToImage(handle.Position));
-            if (puppet && handle.Id == _selectedPuppetPinId
-                && candidate <= PinRadius(PinLabel(i, true, unit), true, unit) + 1.75 * unit)
+            if (
+                puppet
+                && handle.Id == _selectedPuppetPinId
+                && candidate <= PinRadius(PinLabel(i, true, unit), true, unit) + 1.75 * unit
+            )
                 return (_editingHandleProvider, handle);
 
             if (candidate <= distance)
@@ -147,7 +164,8 @@ internal sealed partial class TransformHandlesOverlay
             else
                 DrawPin(i, false);
         }
-        if (selected >= 0) DrawPin(selected, true);
+        if (selected >= 0)
+            DrawPin(selected, true);
 
         void DrawPin(int index, bool active)
         {
@@ -157,19 +175,30 @@ internal sealed partial class TransformHandlesOverlay
             double radius = PinRadius(text, active, unit);
             if (active)
                 context.DrawEllipse(Brushes.Black, null, position, radius + 1.75 * unit, radius + 1.75 * unit);
-            context.DrawEllipse(active ? Brushes.White : s_pinFill, active ? selectedStroke : normalStroke,
-                position, radius, radius);
+            context.DrawEllipse(
+                active ? Brushes.White : s_pinFill,
+                active ? selectedStroke : normalStroke,
+                position,
+                radius,
+                radius
+            );
             context.DrawText(text, new Point(position.X - text.Width / 2, position.Y - text.Height / 2));
         }
     }
 
-    private Point EditingPointToImage(BtlPoint point)
-        => _viewport!.ToPreview(EditingHandleMatrix.Transform(point).ToAvaPoint());
+    private Point EditingPointToImage(BtlPoint point) =>
+        _viewport!.ToPreview(EditingHandleMatrix.Transform(point).ToAvaPoint());
 
-    private FormattedText PinLabel(int index, bool active, double unit)
-        => new(_pinNumbers[index].ToString(CultureInfo.CurrentCulture), CultureInfo.CurrentCulture,
-            FlowDirection.LeftToRight, s_pinTypeface, 10 * unit, active ? s_pinFill : Brushes.White);
+    private FormattedText PinLabel(int index, bool active, double unit) =>
+        new(
+            _pinNumbers[index].ToString(CultureInfo.CurrentCulture),
+            CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            s_pinTypeface,
+            10 * unit,
+            active ? s_pinFill : Brushes.White
+        );
 
-    private static double PinRadius(FormattedText text, bool active, double unit)
-        => Math.Max((active ? 10 : 8.5) * unit, text.Width / 2 + 2.5 * unit);
+    private static double PinRadius(FormattedText text, bool active, double unit) =>
+        Math.Max((active ? 10 : 8.5) * unit, text.Width / 2 + 2.5 * unit);
 }

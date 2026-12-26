@@ -11,7 +11,8 @@ public sealed class RemoteRelayClientTests
         var deadline = DateTime.UtcNow + s_timeout;
         while (!condition())
         {
-            if (DateTime.UtcNow > deadline) Assert.Fail("Timed out waiting for the condition.");
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail("Timed out waiting for the condition.");
             await Task.Delay(10);
         }
     }
@@ -22,7 +23,9 @@ public sealed class RemoteRelayClientTests
         await using var relay = new FakeRelay();
         using var desktopKey = RemoteIdentity.Create();
         using var phoneKey = RemoteIdentity.Create();
-        await using var desktop = new RemoteRelayClient(await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop"));
+        await using var desktop = new RemoteRelayClient(
+            await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop")
+        );
         var opened = RemotePair.NewSource<RemoteRelayTransport>();
         desktop.TransportOpened += transport => opened.TrySetResult(transport);
         desktop.Start();
@@ -107,7 +110,9 @@ public sealed class RemoteRelayClientTests
         phone.Start();
         var transport = phone.Open(phoneKey.PublicKey.Fingerprint);
 
-        await Assert.ThrowsAsync<IOException>(async () => await transport.SendAsync(new string('x', 600 * 1024), default));
+        await Assert.ThrowsAsync<IOException>(async () =>
+            await transport.SendAsync(new string('x', 600 * 1024), default)
+        );
         Assert.That(phone.Completion.IsCompleted, Is.False, "the socket stays open");
     }
 

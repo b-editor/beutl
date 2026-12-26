@@ -22,8 +22,8 @@ public sealed partial class FilterEffectGroup : FilterEffect
     {
         private ContinuationSuffix? _continuationSuffix;
 
-        public override bool ControlsContinuation
-            => Children.Any(static child => child.IsEnabled && child.ControlsContinuation);
+        public override bool ControlsContinuation =>
+            Children.Any(static child => child.IsEnabled && child.ControlsContinuation);
 
         public override bool MayAccessTarget => Children.Any(static child => child.MayAccessTarget);
 
@@ -58,7 +58,8 @@ public sealed partial class FilterEffectGroup : FilterEffect
         {
             // A disabled group stays one node, which passes its input through; its children never get nodes of
             // their own, which would apply them.
-            if (!IsEnabled) return Push(context);
+            if (!IsEnabled)
+                return Push(context);
 
             // The returned scope closes every node the group pushes, and none outside it when it has no children.
             int level = context.Depth + 1;
@@ -115,9 +116,8 @@ public sealed partial class FilterEffectGroup : FilterEffect
         {
             int start = Children.FindIndex(static child => child.IsEnabled && child.ControlsContinuation);
             // Children reconcile first, so a nested group has already decided whether it splits.
-            Resource? nested = start >= 0 && Children[start] is Resource { _continuationSuffix: not null } group
-                ? group
-                : null;
+            Resource? nested =
+                start >= 0 && Children[start] is Resource { _continuationSuffix: not null } group ? group : null;
             if (start < 0 || (start == 0 && nested == null))
             {
                 _continuationSuffix?.Dispose();
@@ -152,10 +152,10 @@ public sealed partial class FilterEffectGroup : FilterEffect
                 {
                     for (int i = Start; i < owner.Children.Count; i++)
                     {
-                        FilterEffect.Resource applied = i == Start && Nested?._continuationSuffix is { } nested
-                            ? nested
-                            : owner.Children[i];
-                        if (applied.MayAccessTarget) return true;
+                        FilterEffect.Resource applied =
+                            i == Start && Nested?._continuationSuffix is { } nested ? nested : owner.Children[i];
+                        if (applied.MayAccessTarget)
+                            return true;
                     }
 
                     return false;

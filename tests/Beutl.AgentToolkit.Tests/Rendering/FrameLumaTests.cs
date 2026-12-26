@@ -46,7 +46,8 @@ public sealed class FrameLumaTests
 
         Assert.That(
             StillRenderer.AnalyzeFrameVisibility(transparent).MeanLuma,
-            Is.EqualTo(StillRenderer.AnalyzeFrameVisibility(opaque).MeanLuma).Within(0.001));
+            Is.EqualTo(StillRenderer.AnalyzeFrameVisibility(opaque).MeanLuma).Within(0.001)
+        );
     }
 
     [Test]
@@ -104,12 +105,13 @@ public sealed class FrameLumaTests
             Assert.That(
                 analysis.Warnings,
                 Has.None.Contains("very low visual contrast"),
-                "A white foreground over sRGB 188 has substantial contrast.");
+                "A white foreground over sRGB 188 has substantial contrast."
+            );
         });
     }
 
-    private static Bitmap CreateHalfFloatBitmap(int width, int height)
-        => new(width, height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+    private static Bitmap CreateHalfFloatBitmap(int width, int height) =>
+        new(width, height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
 
     private static Bitmap CreateUniformHalf(float r, float g, float b, float a)
     {
@@ -134,8 +136,6 @@ public sealed class FrameLumaTests
         }
     }
 
-    private static float SrgbToLinear(float value)
-        => value <= 0.04045f
-            ? value / 12.92f
-            : MathF.Pow((value + 0.055f) / 1.055f, 2.4f);
+    private static float SrgbToLinear(float value) =>
+        value <= 0.04045f ? value / 12.92f : MathF.Pow((value + 0.055f) / 1.055f, 2.4f);
 }

@@ -4,8 +4,7 @@ public static class SimplePropertyExtensions
 {
     public static IExpressionProperty<T> ToAnimatable<T>(this SimpleProperty<T> simpleProperty)
     {
-        var animatableProperty = Property.CreateAnimatable(
-            simpleProperty.DefaultValue);
+        var animatableProperty = Property.CreateAnimatable(simpleProperty.DefaultValue);
 
         if (simpleProperty.IsValueSet)
         {

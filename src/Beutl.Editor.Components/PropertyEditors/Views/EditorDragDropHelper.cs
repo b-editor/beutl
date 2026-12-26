@@ -12,14 +12,19 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 internal static class EditorDragDropHelper
 {
     public static bool TryHandleEditorDrop<TItem>(
-        ObjectTemplateService templates, DragEventArgs e,
+        ObjectTemplateService templates,
+        DragEventArgs e,
         DataFormat<string> dataFormat,
         Func<string, bool> tryPasteJson,
         Action<TItem> onTemplateInstance,
-        Func<Type, string?, bool> onTypePayload) where TItem : class
+        Func<Type, string?, bool> onTypePayload
+    )
+        where TItem : class
     {
-        if (TryLoadDroppedTemplate(templates, e, out ObjectTemplateItem? template)
-            && template.CreateInstance() is TItem instance)
+        if (
+            TryLoadDroppedTemplate(templates, e, out ObjectTemplateItem? template)
+            && template.CreateInstance() is TItem instance
+        )
         {
             onTemplateInstance(instance);
             return true;
@@ -47,9 +52,11 @@ internal static class EditorDragDropHelper
     // Adds what is dropped on the editor of a list of objects to the list.
     public static void HandleEditorDrop(DragEventArgs e, IObjectListEditorViewModel viewModel)
     {
-        if (viewModel.PasteFormat is { } format
+        if (
+            viewModel.PasteFormat is { } format
             && TryHandleEditorDrop<object>(
-                ((IServiceProvider)viewModel).GetRequiredService<ObjectTemplateService>(), e,
+                ((IServiceProvider)viewModel).GetRequiredService<ObjectTemplateService>(),
+                e,
                 format,
                 tryPasteJson: viewModel.TryPasteJson,
                 onTemplateInstance: instance => viewModel.TryAddItem(instance),
@@ -57,17 +64,25 @@ internal static class EditorDragDropHelper
                 {
                     viewModel.AddItem(type, libraryItemId);
                     return true;
-                }))
+                }
+            )
+        )
         {
             e.Handled = true;
         }
     }
 
-    public static bool TryLoadDroppedTemplate(ObjectTemplateService templates, DragEventArgs e, [NotNullWhen(true)] out ObjectTemplateItem? template)
+    public static bool TryLoadDroppedTemplate(
+        ObjectTemplateService templates,
+        DragEventArgs e,
+        [NotNullWhen(true)] out ObjectTemplateItem? template
+    )
     {
-        if (e.DataTransfer.TryGetFile()?.TryGetLocalPath() is { } droppedFile
+        if (
+            e.DataTransfer.TryGetFile()?.TryGetLocalPath() is { } droppedFile
             && string.Equals(Path.GetExtension(droppedFile), ".json", StringComparison.OrdinalIgnoreCase)
-            && templates.TryLoadFromFile(droppedFile) is { } loaded)
+            && templates.TryLoadFromFile(droppedFile) is { } loaded
+        )
         {
             template = loaded;
             return true;
@@ -95,8 +110,7 @@ internal static class EditorDragDropHelper
 
     public static void HandleEditorDragOver(DragEventArgs e, DataFormat<string> dataFormat)
     {
-        if (e.DataTransfer.Contains(dataFormat)
-            || e.DataTransfer.Contains(DataFormat.File))
+        if (e.DataTransfer.Contains(dataFormat) || e.DataTransfer.Contains(DataFormat.File))
         {
             e.DragEffects = DragDropEffects.Copy | DragDropEffects.Link;
             e.Handled = true;

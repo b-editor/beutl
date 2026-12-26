@@ -9,7 +9,8 @@ internal sealed class TestToolExtension(
     IReadOnlyList<McpToolDefinition> tools,
     Func<McpToolCall, ValueTask<McpToolResult>> invoke,
     string? capabilities = null,
-    string? name = null) : McpToolExtension
+    string? name = null
+) : McpToolExtension
 {
     public override string Name => name ?? base.Name;
 
@@ -17,8 +18,8 @@ internal sealed class TestToolExtension(
 
     public override IReadOnlyList<McpToolDefinition> Tools => tools;
 
-    public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
-        => invoke(call);
+    public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken) =>
+        invoke(call);
 }
 
 internal static class TestExtensionProviders

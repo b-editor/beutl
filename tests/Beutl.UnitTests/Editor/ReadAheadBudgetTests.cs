@@ -39,7 +39,9 @@ public class ReadAheadBudgetTests
     public void FullHdFrames_KeepTwoSecondsOfLeadAt30Fps()
     {
         int frames = ReadAheadBudget.FrameCount(
-            ReadAheadBudget.SnapshotBytes(new PixelSize(1920, 1080)), PlaybackMaxFrames);
+            ReadAheadBudget.SnapshotBytes(new PixelSize(1920, 1080)),
+            PlaybackMaxFrames
+        );
 
         Assert.That(frames, Is.EqualTo(64).And.GreaterThanOrEqualTo(2 * 30));
     }
@@ -48,7 +50,9 @@ public class ReadAheadBudgetTests
     public void SmallFrames_KeepTheMaximumLead()
     {
         int frames = ReadAheadBudget.FrameCount(
-            ReadAheadBudget.SnapshotBytes(new PixelSize(1280, 720)), PlaybackMaxFrames);
+            ReadAheadBudget.SnapshotBytes(new PixelSize(1280, 720)),
+            PlaybackMaxFrames
+        );
 
         Assert.That(frames, Is.EqualTo(PlaybackMaxFrames));
     }
@@ -58,7 +62,9 @@ public class ReadAheadBudgetTests
     {
         // One 16K frame takes almost the whole budget.
         int frames = ReadAheadBudget.FrameCount(
-            ReadAheadBudget.SnapshotBytes(new PixelSize(15360, 8640)), PlaybackMaxFrames);
+            ReadAheadBudget.SnapshotBytes(new PixelSize(15360, 8640)),
+            PlaybackMaxFrames
+        );
 
         Assert.That(frames, Is.EqualTo(ReadAheadBudget.MinFrames));
     }

@@ -33,7 +33,10 @@ public class MFEncodingTests
     {
         var controller = CreateController();
         controller.VideoSettings.UseHardwareAcceleration.Value = hardware;
-        controller.VideoSettings.SourceSize.Value = new PixelSize(ColorBarsFrameProvider.Width, ColorBarsFrameProvider.Height);
+        controller.VideoSettings.SourceSize.Value = new PixelSize(
+            ColorBarsFrameProvider.Width,
+            ColorBarsFrameProvider.Height
+        );
         controller.VideoSettings.DestinationSize.Value = new PixelSize(width, ColorBarsFrameProvider.Height);
         using var frames = new ColorBarsFrameProvider();
         using var samples = new TrackedSamples(0, 0);
@@ -56,12 +59,25 @@ public class MFEncodingTests
             using var current = source.GetCurrentMediaType(stream);
             ulong frameSize = current.GetUInt64(MediaTypeAttributeKeys.FrameSize);
             int decodedHeight = (int)(uint)frameSize;
-            int stride = (int)MediaFactory.MFGetAttributeUInt32(current, MediaTypeAttributeKeys.DefaultStride, (uint)(frameSize >> 32));
+            int stride = (int)
+                MediaFactory.MFGetAttributeUInt32(
+                    current,
+                    MediaTypeAttributeKeys.DefaultStride,
+                    (uint)(frameSize >> 32)
+                );
             using var buffer = sample.ConvertToContiguousBuffer();
             byte[] bytes = CopyBuffer(buffer);
 
             // Red/green/blue, sRGB gray 128 converted to BT.709, black and white.
-            int[][] expected = [[63, 102, 240], [173, 42, 26], [32, 240, 118], [116, 128, 128], [16, 128, 128], [235, 128, 128]];
+            int[][] expected =
+            [
+                [63, 102, 240],
+                [173, 42, 26],
+                [32, 240, 118],
+                [116, 128, 128],
+                [16, 128, 128],
+                [235, 128, 128],
+            ];
             Assert.Multiple(() =>
             {
                 for (int patch = 0; patch < expected.Length; patch++)
@@ -81,19 +97,26 @@ public class MFEncodingTests
     public async Task Encode_H264ReadsBackThroughMFReaderAsRendered()
     {
         var controller = CreateController();
-        controller.VideoSettings.SourceSize.Value = controller.VideoSettings.DestinationSize.Value =
-            new PixelSize(ColorBarsFrameProvider.Width, ColorBarsFrameProvider.Height);
+        controller.VideoSettings.SourceSize.Value = controller.VideoSettings.DestinationSize.Value = new PixelSize(
+            ColorBarsFrameProvider.Width,
+            ColorBarsFrameProvider.Height
+        );
         using var frames = new ColorBarsFrameProvider();
         using var samples = new TrackedSamples(0, 0);
         await controller.Encode(frames, samples, CancellationToken.None);
 
-        using var reader = new MFDecoderInfo(new MFDecodingExtension())
-            .Open(controller.OutputFile, new MediaOptions(MediaMode.Video));
+        using var reader = new MFDecoderInfo(new MFDecodingExtension()).Open(
+            controller.OutputFile,
+            new MediaOptions(MediaMode.Video)
+        );
         Assert.That(reader!.ReadVideo(0, out var decoded), Is.True);
         using (decoded)
         {
             Bitmap actual = decoded!.Value;
-            var colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(BitmapColorTransfer.Bt709, BitmapColorPrimaries.Bt709);
+            var colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(
+                BitmapColorTransfer.Bt709,
+                BitmapColorPrimaries.Bt709
+            );
             Assert.That(actual.ColorSpace, Is.EqualTo(colorSpace));
             using Bitmap source = ColorBarsFrameProvider.CreateFrame();
             using Bitmap expected = source.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, colorSpace);
@@ -104,8 +127,11 @@ public class MFEncodingTests
                     for (int channel = 0; channel < 3; channel++)
                     {
                         int offset = (patch * 32 + 16) * 4 + channel;
-                        Assert.That(actual.GetRow(32)[offset], Is.EqualTo(expected.GetRow(32)[offset]).Within(5),
-                            $"Patch {patch}, channel {channel}");
+                        Assert.That(
+                            actual.GetRow(32)[offset],
+                            Is.EqualTo(expected.GetRow(32)[offset]).Within(5),
+                            $"Patch {patch}, channel {channel}"
+                        );
                     }
                 }
             });
@@ -138,16 +164,24 @@ public class MFEncodingTests
             using var audio = source.GetNativeMediaType((int)SourceReaderIndex.FirstAudioStream, 0);
             Assert.That(video.GetGUID(MediaTypeAttributeKeys.Subtype), Is.EqualTo(VideoFormatGuids.H264));
             Assert.That(video.GetUInt32(MediaTypeAttributeKeys.VideoPrimaries), Is.EqualTo((uint)VideoPrimaries.Bt709));
-            Assert.That(video.GetUInt32(MediaTypeAttributeKeys.TransferFunction), Is.EqualTo((uint)VideoTransferFunction.Func709));
+            Assert.That(
+                video.GetUInt32(MediaTypeAttributeKeys.TransferFunction),
+                Is.EqualTo((uint)VideoTransferFunction.Func709)
+            );
             Assert.That(video.GetUInt32(MediaTypeAttributeKeys.YuvMatrix), Is.EqualTo((uint)VideoTransferMatrix.Bt709));
-            Assert.That(video.GetUInt32(MediaTypeAttributeKeys.VideoNominalRange), Is.EqualTo((uint)NominalRange.Range16_235));
+            Assert.That(
+                video.GetUInt32(MediaTypeAttributeKeys.VideoNominalRange),
+                Is.EqualTo((uint)NominalRange.Range16_235)
+            );
             Assert.That(audio.GetGUID(MediaTypeAttributeKeys.Subtype), Is.EqualTo(AudioFormatGuids.Aac));
             Assert.That(audio.GetUInt32(MediaTypeAttributeKeys.AudioNumChannels), Is.EqualTo(channels));
             Assert.That(audio.GetUInt32(MediaTypeAttributeKeys.AudioSamplesPerSecond), Is.EqualTo(sampleRate));
         });
 
-        using var reader = new MFDecoderInfo(new MFDecodingExtension())
-            .Open(controller.OutputFile, new MediaOptions(MediaMode.AudioVideo));
+        using var reader = new MFDecoderInfo(new MFDecodingExtension()).Open(
+            controller.OutputFile,
+            new MediaOptions(MediaMode.AudioVideo)
+        );
         Assert.That(reader, Is.Not.Null);
         Assert.That(reader!.VideoInfo.FrameSize, Is.EqualTo(new PixelSize(128, 96)));
         Assert.That(reader.VideoInfo.FrameRate.ToDouble(), Is.EqualTo(30).Within(0.001));
@@ -228,8 +262,10 @@ public class MFEncodingTests
         using var frames = new GradientFrameProvider(30, controller.VideoSettings.FrameRate.Value, 64, 48);
         using var samples = new TrackedSamples(0, 0);
         await controller.Encode(frames, samples, CancellationToken.None);
-        using var reader = new MFDecoderInfo(new MFDecodingExtension())
-            .Open(controller.OutputFile, new MediaOptions(MediaMode.Video));
+        using var reader = new MFDecoderInfo(new MFDecodingExtension()).Open(
+            controller.OutputFile,
+            new MediaOptions(MediaMode.Video)
+        );
         Assert.That(reader, Is.Not.Null);
         Assert.That(reader!.HasAudio, Is.False);
         Assert.That(reader.VideoInfo.FrameRate.ToDouble(), Is.EqualTo(30000d / 1001).Within(0.001));
@@ -254,7 +290,11 @@ public class MFEncodingTests
     [TestCase(".aac", MFAudioCodec.Auto, MFAudioCodec.AAC, MFAudioBitDepth.Bit16)]
     [TestCase(".adts", MFAudioCodec.Auto, MFAudioCodec.AAC, MFAudioBitDepth.Bit16)]
     public async Task Encode_AudioContainers_SkipVideoAndRoundTripSignal(
-        string extension, MFAudioCodec codec, MFAudioCodec expected, MFAudioBitDepth bitDepth)
+        string extension,
+        MFAudioCodec codec,
+        MFAudioCodec expected,
+        MFAudioBitDepth bitDepth
+    )
     {
         var controller = CreateController(extension);
         controller.AudioSettings.Codec.Value = codec;
@@ -276,8 +316,10 @@ public class MFEncodingTests
             Assert.That(audio.GetUInt32(MediaTypeAttributeKeys.AudioSamplesPerSecond), Is.EqualTo(44100));
             Assert.That(audio.GetUInt32(MediaTypeAttributeKeys.AudioNumChannels), Is.EqualTo(2));
             if (expected is MFAudioCodec.PCM or MFAudioCodec.FLAC or MFAudioCodec.ALAC or MFAudioCodec.Float)
-                Assert.That(audio.GetUInt32(MediaTypeAttributeKeys.AudioBitsPerSample),
-                    Is.EqualTo(expected == MFAudioCodec.Float ? 32 : (int)bitDepth));
+                Assert.That(
+                    audio.GetUInt32(MediaTypeAttributeKeys.AudioBitsPerSample),
+                    Is.EqualTo(expected == MFAudioCodec.Float ? 32 : (int)bitDepth)
+                );
         });
         AssertAudioSignal(controller.OutputFile, expected, samples, controller.AudioSettings.SampleRate.Value);
     }
@@ -296,19 +338,28 @@ public class MFEncodingTests
     [TestCase(".3g2", MFVideoCodec.Auto, MFVideoCodec.H264, MFAudioCodec.Auto, MFAudioCodec.AAC)]
     [TestCase(".3gp2", MFVideoCodec.Auto, MFVideoCodec.H264, MFAudioCodec.Auto, MFAudioCodec.AAC)]
     public async Task Encode_VideoContainers_RoundTripBothStreams(
-        string extension, MFVideoCodec codec, MFVideoCodec expectedVideo, MFAudioCodec audioCodec, MFAudioCodec expectedAudio)
+        string extension,
+        MFVideoCodec codec,
+        MFVideoCodec expectedVideo,
+        MFAudioCodec audioCodec,
+        MFAudioCodec expectedAudio
+    )
     {
-        if (expectedVideo == MFVideoCodec.HEVC
-            && !MFThread.Dispatcher.Invoke(() => MFEncodingController.IsVideoEncoderAvailable(expectedVideo, true)))
+        if (
+            expectedVideo == MFVideoCodec.HEVC
+            && !MFThread.Dispatcher.Invoke(() => MFEncodingController.IsVideoEncoderAvailable(expectedVideo, true))
+        )
             Assert.Ignore("No HEVC encoder is installed on this system.");
 
         async Task<(MFEncodingController, TrackedSamples)> Encode()
         {
             // Two tries fit in CI's two-minute hang limit.
-            var created = Configure(new MFEncodingController(Path.Combine(_directory, "output" + extension))
-            {
-                FinalizeStallLimit = TimeSpan.FromSeconds(30),
-            });
+            var created = Configure(
+                new MFEncodingController(Path.Combine(_directory, "output" + extension))
+                {
+                    FinalizeStallLimit = TimeSpan.FromSeconds(30),
+                }
+            );
             created.VideoSettings.Codec.Value = codec;
             created.VideoSettings.UseHardwareAcceleration.Value = expectedVideo == MFVideoCodec.HEVC;
             created.VideoSettings.DestinationSize.Value = new PixelSize(320, 240);
@@ -339,7 +390,10 @@ public class MFEncodingTests
             using var source = MediaFactory.MFCreateSourceReaderFromURL(controller.OutputFile, null);
             using var video = source.GetNativeMediaType((int)SourceReaderIndex.FirstVideoStream, 0);
             using var audio = source.GetNativeMediaType((int)SourceReaderIndex.FirstAudioStream, 0);
-            Assert.That(video.GetGUID(MediaTypeAttributeKeys.Subtype), Is.EqualTo(MFEncodingFormat.VideoSubtype(expectedVideo)));
+            Assert.That(
+                video.GetGUID(MediaTypeAttributeKeys.Subtype),
+                Is.EqualTo(MFEncodingFormat.VideoSubtype(expectedVideo))
+            );
             Assert.That(audio.GetGUID(MediaTypeAttributeKeys.Subtype), Is.EqualTo(AudioSourceSubtype(expectedAudio)));
         });
         MFThread.Dispatcher.Invoke(() =>
@@ -362,15 +416,20 @@ public class MFEncodingTests
             var data = CopyBuffer(buffer);
             int stride = unchecked((int)current.GetUInt32(MediaTypeAttributeKeys.DefaultStride));
             int top = stride < 0 ? 239 * -stride : 0;
-            Assert.That(data[top + 200 * stride + 40 * 4 + 1], Is.GreaterThan(data[top + 40 * stride + 40 * 4 + 1] + 80));
+            Assert.That(
+                data[top + 200 * stride + 40 * 4 + 1],
+                Is.GreaterThan(data[top + 40 * stride + 40 * 4 + 1] + 80)
+            );
             Assert.That(data[top + 40 * stride + 250 * 4], Is.GreaterThan(data[top + 40 * stride + 40 * 4] + 100));
         });
         AssertAudioSignal(controller.OutputFile, expectedAudio, samples, controller.AudioSettings.SampleRate.Value);
     }
 
     // The MP4 source reports ALAC using its sample-entry FourCC rather than the WAVEFORMAT GUID.
-    private static Guid AudioSourceSubtype(MFAudioCodec codec) => codec == MFAudioCodec.ALAC
-        ? new Guid("616c6163-767a-494d-b478-f29d25dc9037") : MFEncodingFormat.AudioSubtype(codec);
+    private static Guid AudioSourceSubtype(MFAudioCodec codec) =>
+        codec == MFAudioCodec.ALAC
+            ? new Guid("616c6163-767a-494d-b478-f29d25dc9037")
+            : MFEncodingFormat.AudioSubtype(codec);
 
     private static void AssertAudioSignal(string file, MFAudioCodec codec, ISampleProvider input, int sampleRate)
     {
@@ -380,7 +439,12 @@ public class MFEncodingTests
             int stream = (int)SourceReaderIndex.FirstAudioStream;
             source.SetStreamSelection((int)SourceReaderIndex.AllStreams, false);
             source.SetStreamSelection(stream, true);
-            using var type = MFEncodingController.CreatePcm(AudioFormatGuids.Float, sampleRate, AudioChannelLayout.Stereo, 32);
+            using var type = MFEncodingController.CreatePcm(
+                AudioFormatGuids.Float,
+                sampleRate,
+                AudioChannelLayout.Stereo,
+                32
+            );
             source.SetCurrentMediaType(stream, type);
             bool signal = false;
             long sampleCount = 0;
@@ -412,10 +476,16 @@ public class MFEncodingTests
             };
             // Budget three MP3 frames for priming/trimming and 5 ms for AVI timestamp rounding.
             // Other paths permit only a single sample of resampling rounding.
-            int trimming = codec == MFAudioCodec.MP3 ? 3 * 1152
-                : Path.GetExtension(file) == ".avi" ? sampleRate / 200 : input.SampleRate == sampleRate ? 0 : 1;
-            Assert.That(sampleCount, Is.InRange(expectedSamples - trimming, expectedSamples + padding),
-                $"{codec} must preserve the input duration within codec framing and container rounding limits.");
+            int trimming =
+                codec == MFAudioCodec.MP3 ? 3 * 1152
+                : Path.GetExtension(file) == ".avi" ? sampleRate / 200
+                : input.SampleRate == sampleRate ? 0
+                : 1;
+            Assert.That(
+                sampleCount,
+                Is.InRange(expectedSamples - trimming, expectedSamples + padding),
+                $"{codec} must preserve the input duration within codec framing and container rounding limits."
+            );
         });
     }
 
@@ -442,8 +512,10 @@ public class MFEncodingTests
         using var frames = new FailingFrames();
         using var samples = new TrackedSamples(44100, 44100);
         await controller.Encode(frames, samples, CancellationToken.None);
-        using var reader = new MFDecoderInfo(new MFDecodingExtension())
-            .Open(controller.OutputFile, new MediaOptions(MediaMode.Audio));
+        using var reader = new MFDecoderInfo(new MFDecodingExtension()).Open(
+            controller.OutputFile,
+            new MediaOptions(MediaMode.Audio)
+        );
         Assert.That(reader, Is.Not.Null);
         Assert.That(reader!.HasVideo, Is.False);
     }
@@ -457,8 +529,10 @@ public class MFEncodingTests
         using var samples = new TrackedSamples(44100, 0);
         await controller.Encode(frames, samples, CancellationToken.None);
         Assert.That(samples.RequestedSamples, Is.Zero);
-        using var reader = new MFDecoderInfo(new MFDecodingExtension())
-            .Open(controller.OutputFile, new MediaOptions(MediaMode.Video));
+        using var reader = new MFDecoderInfo(new MFDecodingExtension()).Open(
+            controller.OutputFile,
+            new MediaOptions(MediaMode.Video)
+        );
         Assert.That(reader, Is.Not.Null);
         Assert.That(reader!.HasAudio, Is.False);
     }
@@ -469,7 +543,10 @@ public class MFEncodingTests
     [TestCase(".mp3", MFVideoCodec.Auto, MFAudioCodec.None)]
     [TestCase(".avi", MFVideoCodec.None, MFAudioCodec.Auto)]
     public void Encode_InvalidCodecCombination_DoesNotTruncateExistingFile(
-        string extension, MFVideoCodec videoCodec, MFAudioCodec audioCodec)
+        string extension,
+        MFVideoCodec videoCodec,
+        MFAudioCodec audioCodec
+    )
     {
         var controller = CreateController(extension);
         controller.VideoSettings.Codec.Value = videoCodec;
@@ -477,7 +554,10 @@ public class MFEncodingTests
         File.WriteAllText(controller.OutputFile, "keep existing file");
         using var frames = new FailingFrames();
         using var samples = new TrackedSamples(44100, 44100);
-        Assert.That(async () => await controller.Encode(frames, samples, CancellationToken.None), Throws.ArgumentException);
+        Assert.That(
+            async () => await controller.Encode(frames, samples, CancellationToken.None),
+            Throws.ArgumentException
+        );
         Assert.That(File.ReadAllText(controller.OutputFile), Is.EqualTo("keep existing file"));
     }
 
@@ -489,8 +569,10 @@ public class MFEncodingTests
         File.WriteAllText(controller.OutputFile, "keep existing file");
         using var frames = new FailingFrames();
         using var samples = new TrackedSamples(44100, 44100);
-        Assert.That(async () => await controller.Encode(frames, samples, CancellationToken.None),
-            Throws.TypeOf<NotSupportedException>().With.Message.Contains("12345"));
+        Assert.That(
+            async () => await controller.Encode(frames, samples, CancellationToken.None),
+            Throws.TypeOf<NotSupportedException>().With.Message.Contains("12345")
+        );
         Assert.That(File.ReadAllText(controller.OutputFile), Is.EqualTo("keep existing file"));
     }
 
@@ -501,14 +583,18 @@ public class MFEncodingTests
     public void Encode_CancellationThrowsAndReleasesOutput(bool beforeStart, bool existingFile)
     {
         var controller = CreateController();
-        if (existingFile) File.WriteAllText(controller.OutputFile, "keep existing file");
+        if (existingFile)
+            File.WriteAllText(controller.OutputFile, "keep existing file");
         using var cancellation = new CancellationTokenSource();
         using var frames = new CancelAfterFirstFrameProvider(cancellation, 30, new Rational(30, 1), 64, 48);
         using var samples = new TrackedSamples(44100, 44100);
-        if (beforeStart) cancellation.Cancel();
+        if (beforeStart)
+            cancellation.Cancel();
 
-        Assert.That(async () => await controller.Encode(frames, samples, cancellation.Token),
-            Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(
+            async () => await controller.Encode(frames, samples, cancellation.Token),
+            Throws.InstanceOf<OperationCanceledException>()
+        );
         Assert.That(samples.WasDisposed, Is.False);
         Assert.That(Directory.GetDirectories(_directory), Is.Empty);
         if (existingFile)
@@ -527,8 +613,10 @@ public class MFEncodingTests
         File.WriteAllText(controller.OutputFile, "keep existing file");
         using var frames = new FailingFrames();
         using var samples = new TrackedSamples(0, 0);
-        Assert.That(async () => await controller.Encode(frames, samples, CancellationToken.None),
-            Throws.TypeOf<SharpGen.Runtime.SharpGenException>());
+        Assert.That(
+            async () => await controller.Encode(frames, samples, CancellationToken.None),
+            Throws.TypeOf<SharpGen.Runtime.SharpGenException>()
+        );
         Assert.That(File.ReadAllText(controller.OutputFile), Is.EqualTo("keep existing file"));
         Assert.That(Directory.GetDirectories(_directory), Is.Empty);
     }
@@ -541,8 +629,10 @@ public class MFEncodingTests
         File.WriteAllText(controller.OutputFile, "keep existing file");
         using var frames = new GradientFrameProvider(1, new Rational(30, 1), 64, 48);
         using var samples = new TrackedSamples(0, 0);
-        Assert.That(async () => await controller.Encode(frames, samples, CancellationToken.None),
-            Throws.ArgumentException.With.Message.Contains("even"));
+        Assert.That(
+            async () => await controller.Encode(frames, samples, CancellationToken.None),
+            Throws.ArgumentException.With.Message.Contains("even")
+        );
         Assert.That(File.ReadAllText(controller.OutputFile), Is.EqualTo("keep existing file"));
     }
 
@@ -551,11 +641,14 @@ public class MFEncodingTests
     public void Encode_AsynchronousProviderFailurePropagatesAndReleasesOutput(bool existingFile)
     {
         var controller = CreateController();
-        if (existingFile) File.WriteAllText(controller.OutputFile, "keep existing file");
+        if (existingFile)
+            File.WriteAllText(controller.OutputFile, "keep existing file");
         using var frames = new FailingFrames();
         using var samples = new TrackedSamples(44100, 44100);
-        Assert.That(async () => await controller.Encode(frames, samples, CancellationToken.None),
-            Throws.InvalidOperationException.With.Message.EqualTo("Render failed."));
+        Assert.That(
+            async () => await controller.Encode(frames, samples, CancellationToken.None),
+            Throws.InvalidOperationException.With.Message.EqualTo("Render failed.")
+        );
         Assert.That(frames.WasDisposed, Is.False);
         Assert.That(samples.WasDisposed, Is.False);
         Assert.That(Directory.GetDirectories(_directory), Is.Empty);
@@ -568,11 +661,13 @@ public class MFEncodingTests
     public async Task A_stalled_finalize_fails_the_export_without_holding_the_media_foundation_thread()
     {
         using var stall = new StalledFinalize();
-        var controller = Configure(new MFEncodingController(Path.Combine(_directory, "output.avi"))
-        {
-            FinalizeStallLimit = TimeSpan.FromSeconds(1),
-            FinalizeWriter = stall.Run,
-        });
+        var controller = Configure(
+            new MFEncodingController(Path.Combine(_directory, "output.avi"))
+            {
+                FinalizeStallLimit = TimeSpan.FromSeconds(1),
+                FinalizeWriter = stall.Run,
+            }
+        );
         using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 48);
         using var samples = new TrackedSamples(0, 0);
 
@@ -593,10 +688,9 @@ public class MFEncodingTests
     {
         using var stall = new StalledFinalize();
         using var cancellation = new CancellationTokenSource();
-        var controller = Configure(new MFEncodingController(Path.Combine(_directory, "output.avi"))
-        {
-            FinalizeWriter = stall.Run,
-        });
+        var controller = Configure(
+            new MFEncodingController(Path.Combine(_directory, "output.avi")) { FinalizeWriter = stall.Run }
+        );
         using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 48);
         using var samples = new TrackedSamples(0, 0);
 
@@ -628,8 +722,8 @@ public class MFEncodingTests
         }
     }
 
-    private MFEncodingController CreateController(string extension = ".mp4")
-        => Configure(new MFEncodingController(Path.Combine(_directory, "output" + extension)));
+    private MFEncodingController CreateController(string extension = ".mp4") =>
+        Configure(new MFEncodingController(Path.Combine(_directory, "output" + extension)));
 
     private static MFEncodingController Configure(MFEncodingController controller)
     {
@@ -712,11 +806,17 @@ public class MFFinalizeWaitTests
         long length = 0;
         var elapsed = Stopwatch.StartNew();
 
-        await MFEncodingController.WaitForFinalize(finalizing.Task, () =>
-        {
-            if (elapsed.Elapsed >= s_limit * 3) finalizing.TrySetResult();
-            return ++length;
-        }, s_limit, CancellationToken.None);
+        await MFEncodingController.WaitForFinalize(
+            finalizing.Task,
+            () =>
+            {
+                if (elapsed.Elapsed >= s_limit * 3)
+                    finalizing.TrySetResult();
+                return ++length;
+            },
+            s_limit,
+            CancellationToken.None
+        );
 
         Assert.That(finalizing.Task.IsCompleted, Is.True);
     }
@@ -726,8 +826,14 @@ public class MFFinalizeWaitTests
     {
         var elapsed = Stopwatch.StartNew();
 
-        await Assert.ThrowsAsync<TimeoutException>(() => MFEncodingController.WaitForFinalize(
-            new TaskCompletionSource().Task, () => 0, s_limit, CancellationToken.None));
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            MFEncodingController.WaitForFinalize(
+                new TaskCompletionSource().Task,
+                () => 0,
+                s_limit,
+                CancellationToken.None
+            )
+        );
 
         Assert.That(elapsed.Elapsed, Is.GreaterThanOrEqualTo(s_limit));
     }
@@ -735,8 +841,14 @@ public class MFFinalizeWaitTests
     [Test]
     public async Task A_failed_call_reports_its_failure()
     {
-        await Assert.ThrowsAsync<InvalidOperationException>(() => MFEncodingController.WaitForFinalize(
-            Task.FromException(new InvalidOperationException()), () => 0, s_limit, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            MFEncodingController.WaitForFinalize(
+                Task.FromException(new InvalidOperationException()),
+                () => 0,
+                s_limit,
+                CancellationToken.None
+            )
+        );
     }
 
     [Test]
@@ -745,8 +857,14 @@ public class MFFinalizeWaitTests
         using var cancellation = new CancellationTokenSource();
         cancellation.CancelAfter(s_limit);
 
-        await Assert.CatchAsync<OperationCanceledException>(() => MFEncodingController.WaitForFinalize(
-            new TaskCompletionSource().Task, () => 0, TimeSpan.FromHours(1), cancellation.Token));
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            MFEncodingController.WaitForFinalize(
+                new TaskCompletionSource().Task,
+                () => 0,
+                TimeSpan.FromHours(1),
+                cancellation.Token
+            )
+        );
     }
 
     [Test]
@@ -756,9 +874,16 @@ public class MFFinalizeWaitTests
         cancellation.Cancel();
         long length = 0;
 
-        await Assert.CatchAsync<OperationCanceledException>(() => MFEncodingController.WaitForFinalize(
-                new TaskCompletionSource().Task, () => ++length, TimeSpan.FromHours(1), cancellation.Token)
-            .WaitAsync(TimeSpan.FromSeconds(30)));
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            MFEncodingController
+                .WaitForFinalize(
+                    new TaskCompletionSource().Task,
+                    () => ++length,
+                    TimeSpan.FromHours(1),
+                    cancellation.Token
+                )
+                .WaitAsync(TimeSpan.FromSeconds(30))
+        );
     }
 
     [Test]
@@ -769,8 +894,9 @@ public class MFFinalizeWaitTests
         cancellation.Cancel();
         _ = Task.Delay(s_limit).ContinueWith(_ => finalizing.SetResult(), TaskScheduler.Default);
 
-        await Assert.CatchAsync<OperationCanceledException>(() => MFEncodingController.WaitForFinalize(
-            finalizing.Task, () => 0, TimeSpan.FromHours(1), cancellation.Token));
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            MFEncodingController.WaitForFinalize(finalizing.Task, () => 0, TimeSpan.FromHours(1), cancellation.Token)
+        );
 
         Assert.That(finalizing.Task.IsCompleted, Is.True);
     }

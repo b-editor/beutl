@@ -70,8 +70,9 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
             return null;
         }
 
-        await using ProjectService.ProjectTransitionScope transition =
-            await projectService.BeginRenameTransitionAsync(this);
+        await using ProjectService.ProjectTransitionScope transition = await projectService.BeginRenameTransitionAsync(
+            this
+        );
 
         // Until the project is open again under its new name, no other window opens it under either one, or any project
         // that uses its files, and none replaces files around it.
@@ -88,8 +89,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
         }
 
         ProjectSession? session = projectService.Sessions.Find(projectFile);
-        bool wasActive = session is not null
-            && ReferenceEquals(projectService.Sessions.ActiveSession.Value, session);
+        bool wasActive = session is not null && ReferenceEquals(projectService.Sessions.ActiveSession.Value, session);
 
         IDisposable? lifecycleActivity = wasActive
             ? ownWorkspace.BeginLifecycleActivity(ProjectLifecycleActivity.RenamingProject)
@@ -161,10 +161,15 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
             }
 
             DocumentRenameHelpers.UpdateRecentPathsForProjectRename(
-                ViewConfig, target.ProjectFile, newProjectFile, target.IsFolder);
+                ViewConfig,
+                target.ProjectFile,
+                newProjectFile,
+                target.IsFolder
+            );
             // The windows of its scenes wait for them under their new paths.
             editorService.MoveDetachedScenes(
-                DocumentRenameHelpers.CreatePathMap(target.ProjectFile, newProjectFile, target.IsFolder));
+                DocumentRenameHelpers.CreatePathMap(target.ProjectFile, newProjectFile, target.IsFolder)
+            );
 
             // Release workspace reservations before reopening the renamed project.
             reservation.Dispose();
@@ -183,22 +188,30 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
     // The project's own folder is found as a deletion finds it.
     internal static ProjectDiskRenameTarget? Resolve(
         string projectFile,
-        IReadOnlyCollection<string> protectedFolders)
-        => ProjectDiskDeletion.Resolve(projectFile, protectedFolders, s_logger) is { } found
+        IReadOnlyCollection<string> protectedFolders
+    ) =>
+        ProjectDiskDeletion.Resolve(projectFile, protectedFolders, s_logger) is { } found
             ? new ProjectDiskRenameTarget(found.ProjectFile, found.Path, found.IsFolder)
             : null;
 
     internal static (string NewProjectFile, string NewPath) ComputeDestination(
         ProjectDiskRenameTarget target,
-        string newName)
-        => DocumentRenameHelpers.ComputeDestination(
-            target.ProjectFile, target.Path, target.IsFolder, newName, EditorConstants.ProjectFileExtension);
+        string newName
+    ) =>
+        DocumentRenameHelpers.ComputeDestination(
+            target.ProjectFile,
+            target.Path,
+            target.IsFolder,
+            newName,
+            EditorConstants.ProjectFileExtension
+        );
 
     internal static DocumentRenameOutcome RenameIfUnchanged(
         string projectFile,
         ProjectDiskRenameTarget confirmed,
         string newName,
-        IReadOnlyCollection<string> protectedFolders)
+        IReadOnlyCollection<string> protectedFolders
+    )
     {
         if (!DocumentRenameHelpers.IsValidFileSystemName(newName))
             throw new ArgumentException(MessageStrings.InvalidString, nameof(newName));
@@ -211,8 +224,15 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
             return DocumentRenameOutcome.Changed;
 
         (string newProjectFile, string newPath) = ComputeDestination(current, newName);
-        if (DocumentRenameHelpers.HasRenameConflict(
-                current.ProjectFile, current.Path, current.IsFolder, newProjectFile, newPath))
+        if (
+            DocumentRenameHelpers.HasRenameConflict(
+                current.ProjectFile,
+                current.Path,
+                current.IsFolder,
+                newProjectFile,
+                newPath
+            )
+        )
         {
             return DocumentRenameOutcome.Conflict;
         }
@@ -240,7 +260,12 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 }
                 catch (Exception rollbackEx)
                 {
-                    s_logger.LogError(rollbackEx, "Failed to roll back project folder rename from {NewPath} to {OldPath}.", newPath, target.Path);
+                    s_logger.LogError(
+                        rollbackEx,
+                        "Failed to roll back project folder rename from {NewPath} to {OldPath}.",
+                        newPath,
+                        target.Path
+                    );
                 }
 
                 throw;
@@ -257,8 +282,14 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
 
     private static void MoveProjectSidecars(string oldProjectFile, string newProjectFile)
     {
-        TryMoveSidecar(ProjectColorPaletteFile.GetPath(oldProjectFile), ProjectColorPaletteFile.GetPath(newProjectFile));
-        TryMoveSidecar(ProjectThumbnailService.GetPath(oldProjectFile), ProjectThumbnailService.GetPath(newProjectFile));
+        TryMoveSidecar(
+            ProjectColorPaletteFile.GetPath(oldProjectFile),
+            ProjectColorPaletteFile.GetPath(newProjectFile)
+        );
+        TryMoveSidecar(
+            ProjectThumbnailService.GetPath(oldProjectFile),
+            ProjectThumbnailService.GetPath(newProjectFile)
+        );
         TryMoveSidecar(ProjectViewState.GetPath(oldProjectFile), ProjectViewState.GetPath(newProjectFile));
     }
 
@@ -270,7 +301,12 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            s_logger.LogWarning(ex, "Failed to move project sidecar from {Source} to {Destination}.", source, destination);
+            s_logger.LogWarning(
+                ex,
+                "Failed to move project sidecar from {Source} to {Destination}.",
+                source,
+                destination
+            );
         }
     }
 
@@ -289,7 +325,8 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
             sourcePath: target.Path,
             destinationFor: name => ComputeDestination(target, name).NewPath,
             previewPathFor: name => ComputeDestination(target, name).NewProjectFile,
-            out TextBox nameBox);
+            out TextBox nameBox
+        );
 
         FAContentDialogResult result = ConfirmAsync is { } confirm
             ? await confirm(dialog)

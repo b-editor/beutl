@@ -22,5 +22,5 @@ public enum AudioSpeakers : uint
     TopFrontRight = 0x4000,
     TopBackLeft = 0x8000,
     TopBackCenter = 0x10000,
-    TopBackRight = 0x20000
+    TopBackRight = 0x20000,
 }

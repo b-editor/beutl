@@ -1,5 +1,4 @@
 ﻿using Avalonia.Media;
-
 using Beutl.Configuration;
 using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 
@@ -19,7 +18,10 @@ public sealed class PreviewGuideSettingsViewModelTests
 
         Assert.That(vm.IsGridEnabled.Value, Is.False);
         grid.IsChecked.Value = true;
-        Assert.That(config.PreviewGuideKinds.Value, Is.EqualTo(PreviewGuideKinds.TitleSafe | PreviewGuideKinds.CustomGrid));
+        Assert.That(
+            config.PreviewGuideKinds.Value,
+            Is.EqualTo(PreviewGuideKinds.TitleSafe | PreviewGuideKinds.CustomGrid)
+        );
         Assert.That(vm.IsGridEnabled.Value, Is.True);
 
         grid.IsChecked.Value = false;
@@ -33,7 +35,8 @@ public sealed class PreviewGuideSettingsViewModelTests
         using var vm = new PreviewGuideSettingsViewModel(config);
 
         PreviewGuideKinds all = vm.Kinds.Aggregate(PreviewGuideKinds.None, (kinds, item) => kinds | item.Kind);
-        PreviewGuideKinds expected = Enum.GetValues<PreviewGuideKinds>().Aggregate(PreviewGuideKinds.None, (kinds, kind) => kinds | kind);
+        PreviewGuideKinds expected = Enum.GetValues<PreviewGuideKinds>()
+            .Aggregate(PreviewGuideKinds.None, (kinds, kind) => kinds | kind);
         Assert.That(all, Is.EqualTo(expected));
     }
 
@@ -76,7 +79,11 @@ public sealed class PreviewGuideSettingsViewModelTests
         using var vm = new PreviewGuideSettingsViewModel(config);
 
         Assert.That(vm.Color.Value, Is.EqualTo(Colors.White));
-        Assert.That(config.PreviewGuideColor.Value, Is.EqualTo("not a color"), "reading the setting does not rewrite it");
+        Assert.That(
+            config.PreviewGuideColor.Value,
+            Is.EqualTo("not a color"),
+            "reading the setting does not rewrite it"
+        );
     }
 
     [Test]
@@ -136,7 +143,11 @@ public sealed class PreviewGuideSettingsViewModelTests
     {
         foreach (PreviewGuideAspectRatioPreset preset in PreviewGuideAspectRatioPreset.All)
         {
-            Assert.That(PreviewGuideAspectRatio.TryParseList(preset.AspectRatios, out PreviewGuideAspectRatio[] ratios), Is.True, preset.Name);
+            Assert.That(
+                PreviewGuideAspectRatio.TryParseList(preset.AspectRatios, out PreviewGuideAspectRatio[] ratios),
+                Is.True,
+                preset.Name
+            );
             Assert.That(ratios, Is.Not.Empty, preset.Name);
         }
     }

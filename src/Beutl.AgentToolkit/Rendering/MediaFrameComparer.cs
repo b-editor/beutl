@@ -8,7 +8,8 @@ internal sealed record MediaFrameMeasurement(
     double MeanAbsoluteDelta,
     double ChangedPixelRatio,
     StillFrameVisibilityAnalysis SceneVisibility,
-    StillFrameVisibilityAnalysis ReferenceVisibility);
+    StillFrameVisibilityAnalysis ReferenceVisibility
+);
 
 internal static class MediaFrameComparer
 {
@@ -38,12 +39,15 @@ internal static class MediaFrameComparer
     internal static Bitmap ToMeasurable(Bitmap source, PixelRect sourceRect, PixelSize size)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var skBitmap = new SKBitmap(new SKImageInfo(
-            size.Width,
-            size.Height,
-            SKColorType.RgbaF16,
-            SKAlphaType.Premul,
-            BitmapColorSpace.LinearSrgb.SKColorSpace));
+        var skBitmap = new SKBitmap(
+            new SKImageInfo(
+                size.Width,
+                size.Height,
+                SKColorType.RgbaF16,
+                SKAlphaType.Premul,
+                BitmapColorSpace.LinearSrgb.SKColorSpace
+            )
+        );
         try
         {
             using var canvas = new SKCanvas(skBitmap);
@@ -52,9 +56,10 @@ internal static class MediaFrameComparer
             using var paint = new SKPaint { BlendMode = SKBlendMode.Src };
             var sourceBounds = new SKRect(sourceRect.X, sourceRect.Y, sourceRect.Right, sourceRect.Bottom);
             var destinationBounds = new SKRect(0, 0, size.Width, size.Height);
-            SKSamplingOptions sampling = sourceRect.Width == size.Width && sourceRect.Height == size.Height
-                ? SKSamplingOptions.Default
-                : new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+            SKSamplingOptions sampling =
+                sourceRect.Width == size.Width && sourceRect.Height == size.Height
+                    ? SKSamplingOptions.Default
+                    : new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
             canvas.DrawImage(image, sourceBounds, destinationBounds, sampling, paint);
             return new Bitmap(skBitmap);
         }
@@ -79,7 +84,8 @@ internal static class MediaFrameComparer
             scene,
             MediaTime.Zero,
             reference,
-            pixelDeltaThreshold);
+            pixelDeltaThreshold
+        );
         double structuralSimilarity = MeasureStructuralSimilarity(scene, reference);
         StillFrameVisibilityAnalysis sceneVisibility = StillRenderer.AnalyzeFrameVisibility(scene);
         StillFrameVisibilityAnalysis referenceVisibility = StillRenderer.AnalyzeFrameVisibility(reference);
@@ -88,7 +94,8 @@ internal static class MediaFrameComparer
             difference.MeanAbsoluteDelta,
             difference.ChangedPixelRatio,
             sceneVisibility,
-            referenceVisibility);
+            referenceVisibility
+        );
     }
 
     internal static double MeasureStructuralSimilarity(Bitmap first, Bitmap second)
@@ -126,7 +133,13 @@ internal static class MediaFrameComparer
                     {
                         int column = blockX + x;
                         firstReader.Read(firstRow, column * first.BytesPerPixel, out byte r1, out byte g1, out byte b1);
-                        secondReader.Read(secondRow, column * second.BytesPerPixel, out byte r2, out byte g2, out byte b2);
+                        secondReader.Read(
+                            secondRow,
+                            column * second.BytesPerPixel,
+                            out byte r2,
+                            out byte g2,
+                            out byte b2
+                        );
                         int lumaFirst = StillRenderer.Rec709Luma(r1, g1, b1);
                         int lumaSecond = StillRenderer.Rec709Luma(r2, g2, b2);
                         sumFirst += lumaFirst;
@@ -143,8 +156,8 @@ internal static class MediaFrameComparer
                 double varianceSecond = sumSecondSquared / pixelCount - (meanSecond * meanSecond);
                 double covariance = sumProduct / pixelCount - (meanFirst * meanSecond);
                 double numerator = ((2 * meanFirst * meanSecond) + c1) * ((2 * covariance) + c2);
-                double denominator = ((meanFirst * meanFirst) + (meanSecond * meanSecond) + c1)
-                                     * (varianceFirst + varianceSecond + c2);
+                double denominator =
+                    ((meanFirst * meanFirst) + (meanSecond * meanSecond) + c1) * (varianceFirst + varianceSecond + c2);
                 // Blocks at the right and bottom edge can be smaller, so each counts by its pixels.
                 totalSimilarity += pixelCount * (numerator / denominator);
             }

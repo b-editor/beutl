@@ -11,7 +11,8 @@ internal sealed partial class AgentUsageNoticeBar : UserControl
 
     private AgentTabView? Tab => this.FindAncestorOfType<AgentTabView>();
 
-    private void OnClose(object? sender, RoutedEventArgs e) => (Tab?.DataContext as AgentTabViewModel)?.CloseUsageNotice();
+    private void OnClose(object? sender, RoutedEventArgs e) =>
+        (Tab?.DataContext as AgentTabViewModel)?.CloseUsageNotice();
 
     private void OnChooseModel(object? sender, RoutedEventArgs e) => Tab?.OpenModelPicker();
 

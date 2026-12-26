@@ -18,8 +18,12 @@ public sealed class ExtensionGuardTests
         using var logs = new CapturingLoggerProvider(category => category == typeof(ExtensionGuard).FullName);
         Log.LoggerFactory.AddProvider(logs);
 
-        string? first = ExtensionGuard.Call<string>(extension, notifications, () => throw new InvalidOperationException("broken"));
-        bool second = ExtensionGuard.Call(extension, notifications, () => throw new InvalidOperationException("broken again"));
+        string? first = ExtensionGuard.Call<string>(extension, notifications, () =>
+            throw new InvalidOperationException("broken")
+        );
+        bool second = ExtensionGuard.Call(extension, notifications, () =>
+            throw new InvalidOperationException("broken again")
+        );
         string? third = ExtensionGuard.Call(extension, notifications, () => "works");
 
         using (Assert.EnterMultipleScope())
@@ -28,10 +32,15 @@ public sealed class ExtensionGuardTests
             Assert.That(second, Is.False);
             Assert.That(third, Is.EqualTo("works"));
             Assert.That(ExtensionGuard.IsTurnedOff(extension), Is.False);
-            Assert.That(notifications.All.Select(n => (n.Title, n.Message)), Is.EqualTo(new[]
-            {
-                (string.Format(ExtensionsStrings.ExtensionFailed, "Named"), MessageStrings.OperationFailed),
-            }));
+            Assert.That(
+                notifications.All.Select(n => (n.Title, n.Message)),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (string.Format(ExtensionsStrings.ExtensionFailed, "Named"), MessageStrings.OperationFailed),
+                    }
+                )
+            );
             Assert.That(logs.Entries.Select(entry => entry.Exception?.Message), Is.EqualTo(new[] { "broken" }));
         }
     }
@@ -40,13 +49,18 @@ public sealed class ExtensionGuardTests
     public async Task A_failing_package_extension_is_turned_off_until_restart()
     {
         var extension = new NamedExtension();
-        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Broken.Package", DisplayName = "Broken package" });
+        ExtensionGuard.SetPackage(
+            extension,
+            new LocalPackage { Name = "Broken.Package", DisplayName = "Broken package" }
+        );
         using var notifications = new NotificationCapture();
         using var logs = new CapturingLoggerProvider(category => category == typeof(ExtensionGuard).FullName);
         Log.LoggerFactory.AddProvider(logs);
         int calls = 0;
 
-        await ExtensionGuard.CallAsync(extension, notifications, () => Task.FromException(new InvalidOperationException("command failed")));
+        await ExtensionGuard.CallAsync(extension, notifications, () =>
+            Task.FromException(new InvalidOperationException("command failed"))
+        );
         string? factory = ExtensionGuard.Call(extension, notifications, () => (++calls).ToString());
         await ExtensionGuard.CallAsync(extension, notifications, () => Task.FromResult(++calls));
 
@@ -55,10 +69,18 @@ public sealed class ExtensionGuardTests
             Assert.That(factory, Is.Null);
             Assert.That(calls, Is.Zero);
             Assert.That(ExtensionGuard.IsTurnedOff(extension), Is.True);
-            Assert.That(notifications.All.Select(n => (n.Title, n.Message)), Is.EqualTo(new[]
-            {
-                (string.Format(ExtensionsStrings.ExtensionFailed, "Named"), string.Format(ExtensionsStrings.ExtensionTurnedOff, "Broken package")),
-            }));
+            Assert.That(
+                notifications.All.Select(n => (n.Title, n.Message)),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (
+                            string.Format(ExtensionsStrings.ExtensionFailed, "Named"),
+                            string.Format(ExtensionsStrings.ExtensionTurnedOff, "Broken package")
+                        ),
+                    }
+                )
+            );
             // The user reads the name, and whoever looks into the log needs the ID.
             Assert.That(logs.Messages.Single(), Does.Contain("Broken.Package"));
         }
@@ -71,7 +93,12 @@ public sealed class ExtensionGuardTests
         using var notifications = new NotificationCapture();
 
         ExtensionGuard.Call<string>(extension, notifications, () => null, out bool nullResult);
-        ExtensionGuard.Call<string>(extension, notifications, () => throw new InvalidOperationException("broken"), out bool failure);
+        ExtensionGuard.Call<string>(
+            extension,
+            notifications,
+            () => throw new InvalidOperationException("broken"),
+            out bool failure
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -87,8 +114,11 @@ public sealed class ExtensionGuardTests
         ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Canceling.Package" });
         using var notifications = new NotificationCapture();
 
-        await Assert.CatchAsync<OperationCanceledException>(
-            () => ExtensionGuard.CallAsync(extension, notifications, () => Task.FromCanceled(new CancellationToken(canceled: true))));
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            ExtensionGuard.CallAsync(extension, notifications, () =>
+                Task.FromCanceled(new CancellationToken(canceled: true))
+            )
+        );
 
         using (Assert.EnterMultipleScope())
         {

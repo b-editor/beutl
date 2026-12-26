@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-
 using Avalonia.Controls;
 using Beutl.ProjectSystem;
 using Beutl.ViewModels;
@@ -16,9 +15,7 @@ public sealed class SceneOutputExtension : OutputExtension
 
     public override string DisplayName => "Scene Output";
 
-    public override bool TryCreateContext(
-        IEditorContext editorContext,
-        [NotNullWhen(true)] out IOutputContext? context)
+    public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IOutputContext? context)
     {
         if (editorContext is EditViewModel editViewModel)
         {
@@ -38,7 +35,8 @@ public sealed class SceneOutputExtension : OutputExtension
         IEditorContext editorContext,
         IOutputContext context,
         IOutputExecutionController execution,
-        [NotNullWhen(true)] out Control? control)
+        [NotNullWhen(true)] out Control? control
+    )
     {
         if (editorContext is EditViewModel && context is OutputViewModel)
         {

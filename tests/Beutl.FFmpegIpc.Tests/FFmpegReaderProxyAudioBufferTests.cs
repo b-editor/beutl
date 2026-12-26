@@ -48,6 +48,10 @@ public class FFmpegReaderProxyAudioBufferTests
         Assert.That(audio.ChannelCount, Is.EqualTo(1));
         float[] samples = audio.GetChannelData(0).ToArray();
         for (int i = 0; i < count; i += 97)
-            Assert.That(samples[i], Is.EqualTo(TestWav.SineSample(start + i, SampleRate)).Within(1e-4f), $"sample {start + i}");
+            Assert.That(
+                samples[i],
+                Is.EqualTo(TestWav.SineSample(start + i, SampleRate)).Within(1e-4f),
+                $"sample {start + i}"
+            );
     }
 }

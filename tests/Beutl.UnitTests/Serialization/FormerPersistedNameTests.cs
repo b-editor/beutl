@@ -53,7 +53,8 @@ public class FormerPersistedNameTests
                 Assert.That(
                     (string?)resaved[nameof(Element.Objects)]![0]!["$type"],
                     Is.EqualTo(TypeFormat.ToString(typeof(RenamedLeaf))),
-                    "It is written under its current name.");
+                    "It is written under its current name."
+                );
             });
         }
         finally
@@ -68,7 +69,8 @@ public class FormerPersistedNameTests
     public void A_former_name_resolves_in_either_namespace_form_and_as_a_type_argument()
     {
         string absolute = "[Beutl.UnitTests]Beutl.UnitTests.Serialization:FormerPersistedNameTests:FormerLeaf";
-        string optional = TypeFormat.ToString(typeof(Optional<RenamedLeaf>))
+        string optional = TypeFormat
+            .ToString(typeof(Optional<RenamedLeaf>))
             .Replace(TypeFormat.ToString(typeof(RenamedLeaf)), FormerLeafName);
 
         Assert.Multiple(() =>
@@ -104,14 +106,20 @@ public class FormerPersistedNameTests
     {
         IReadOnlyList<FormerTypeName> names = TypeFormat.GetFormerNames(typeof(BadlyNamed));
 
-        Assert.That(names, Is.EqualTo(new[]
-        {
-            new FormerTypeName(
-                "Beutl.UnitTests",
-                "Beutl.UnitTests.Former",
-                "BadlyNamed",
-                "Beutl.UnitTests.Former.Outer+BadlyNamed"),
-        }));
+        Assert.That(
+            names,
+            Is.EqualTo(
+                new[]
+                {
+                    new FormerTypeName(
+                        "Beutl.UnitTests",
+                        "Beutl.UnitTests.Former",
+                        "BadlyNamed",
+                        "Beutl.UnitTests.Former.Outer+BadlyNamed"
+                    ),
+                }
+            )
+        );
     }
 
     // A plugin's types are announced through TypeUnloadNotifier before its load context is unloaded, and the context
@@ -168,7 +176,8 @@ public class FormerPersistedNameTests
     [Test]
     public void A_type_that_loads_later_under_a_former_name_takes_the_name_over()
     {
-        string argument = TypeFormat.ToString(typeof(Optional<RenamedLater>))
+        string argument = TypeFormat
+            .ToString(typeof(Optional<RenamedLater>))
             .Replace(TypeFormat.ToString(typeof(RenamedLater)), LaterName);
         Type? before = TypeFormat.ToType(LaterName);
         Type? argumentBefore = TypeFormat.ToType(argument);
@@ -207,11 +216,18 @@ public class FormerPersistedNameTests
         {
             Assert.That(restored.Width.Value, Is.EqualTo(3));
             Assert.That(
-                (restored.Width.GetKeyFrameAnimation() as KeyFrameAnimation<float>)?.KeyFrames.Select(keyFrame => keyFrame.Value),
-                Is.EqualTo(new[] { 32f }));
+                (restored.Width.GetKeyFrameAnimation() as KeyFrameAnimation<float>)?.KeyFrames.Select(keyFrame =>
+                    keyFrame.Value
+                ),
+                Is.EqualTo(new[] { 32f })
+            );
             Assert.That(restored.Width.Expression?.ExpressionString, Is.EqualTo("5"));
             Assert.That(restored.Tags, Is.EqualTo(new[] { "a" }));
-            Assert.That(resaved.ContainsKey(nameof(MemberHolder.Width)), Is.True, "It is written under its current key.");
+            Assert.That(
+                resaved.ContainsKey(nameof(MemberHolder.Width)),
+                Is.True,
+                "It is written under its current key."
+            );
             Assert.That(resaved.ContainsKey("FormerWidth"), Is.False);
             Assert.That(resaved["Animations"]?.AsObject().ContainsKey(nameof(MemberHolder.Width)), Is.True);
             Assert.That(resaved.ContainsKey("FormerTags"), Is.False);
@@ -235,7 +251,10 @@ public class FormerPersistedNameTests
     public void A_core_property_reads_a_former_key_from_its_builder_or_its_attribute()
     {
         JsonObject json = CoreSerializer.SerializeToJsonObject(new RenamedSettings());
-        Assert.That(json.ContainsKey(nameof(RenamedSettings.Title)) && json.ContainsKey(nameof(RenamedSettings.Count)), Is.True);
+        Assert.That(
+            json.ContainsKey(nameof(RenamedSettings.Title)) && json.ContainsKey(nameof(RenamedSettings.Count)),
+            Is.True
+        );
         json.Remove(nameof(RenamedSettings.Title));
         json.Remove(nameof(RenamedSettings.Count));
         json["FormerTitle"] = "kept";
@@ -258,7 +277,9 @@ public class FormerPersistedNameTests
     private static Type LoadTypeNamedLater()
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
-            new AssemblyName(LaterAssemblyName), AssemblyBuilderAccess.Run);
+            new AssemblyName(LaterAssemblyName),
+            AssemblyBuilderAccess.Run
+        );
         ModuleBuilder module = assembly.DefineDynamicModule(LaterAssemblyName);
         return module.DefineType("Probe.Later", TypeAttributes.Public | TypeAttributes.Class).CreateType();
     }
@@ -267,14 +288,20 @@ public class FormerPersistedNameTests
     private static Type DefineRebuiltType()
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
-            new AssemblyName(RebuiltAssemblyName), AssemblyBuilderAccess.RunAndCollect);
+            new AssemblyName(RebuiltAssemblyName),
+            AssemblyBuilderAccess.RunAndCollect
+        );
         ModuleBuilder module = assembly.DefineDynamicModule(RebuiltAssemblyName);
         return module.DefineType("Probe.Rebuilt", TypeAttributes.Public | TypeAttributes.Class).CreateType();
     }
 
     private static void RenameKey(JsonObject json, string name, string newName)
     {
-        Assert.That(json.Remove(name, out JsonNode? value), Is.True, $"{name} must have been written, or the test proves nothing.");
+        Assert.That(
+            json.Remove(name, out JsonNode? value),
+            Is.True,
+            $"{name} must have been written, or the test proves nothing."
+        );
         json[newName] = value;
     }
 

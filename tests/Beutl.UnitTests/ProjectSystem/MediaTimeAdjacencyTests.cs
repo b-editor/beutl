@@ -19,7 +19,11 @@ public sealed class MediaTimeAdjacencyTests
         Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
         using var harness = new SceneHistoryHarness("beutl_adjacency", duration: MediaTime.FromSeconds(600));
         harness.Scene.FrameRate.Value = Rational.Parse(rateText, CultureInfo.InvariantCulture);
-        var service = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        var service = new ElementResizeService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
         var mismatches = new List<string>();
         for (int first = 0; first < 60; first++)
         {
@@ -29,7 +33,11 @@ public sealed class MediaTimeAdjacencyTests
 
             bool meet = outgoing.Range.End == incoming.Start.Value;
             bool adjacent = ElementTransitions.AreAdjacent(outgoing, incoming);
-            bool rolled = service.Roll(harness.Scene, [new ElementTrimPair(outgoing, incoming)], MediaTime.FromFrames(1, rate));
+            bool rolled = service.Roll(
+                harness.Scene,
+                [new ElementTrimPair(outgoing, incoming)],
+                MediaTime.FromFrames(1, rate)
+            );
             if (!meet || !adjacent || !rolled)
                 mismatches.Add($"frames {first} + {count}: meet {meet}, adjacent {adjacent}, rolled {rolled}");
 
@@ -41,6 +49,6 @@ public sealed class MediaTimeAdjacencyTests
     }
 
     // A pointer position a third of a frame off, snapped to the nearest frame as the timeline does.
-    private static MediaTime Snap(int frames, Rational rate)
-        => MediaTime.FromSeconds((frames + 0.3) / rate.ToDouble()).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+    private static MediaTime Snap(int frames, Rational rate) =>
+        MediaTime.FromSeconds((frames + 0.3) / rate.ToDouble()).RoundToFrame(rate, MidpointRounding.AwayFromZero);
 }

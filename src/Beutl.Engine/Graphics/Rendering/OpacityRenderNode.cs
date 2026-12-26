@@ -6,8 +6,7 @@ namespace Beutl.Graphics.Rendering;
 
 public sealed class OpacityRenderNode(float opacity) : ContainerRenderNode
 {
-    private const string FusionSource =
-        "uniform float opacity; half4 apply(half4 color) { return color * opacity; }";
+    private const string FusionSource = "uniform float opacity; half4 apply(half4 color) { return color * opacity; }";
 
     private const int MaximumCachedDescriptions = 256;
 
@@ -33,12 +32,11 @@ public sealed class OpacityRenderNode(float opacity) : ContainerRenderNode
     {
         float opacity = Opacity;
         // Full opacity can pass through a stream of parts without compositing it into one value.
-        context.PublishMappedInputs(
-            opacity,
-            static (context, input, value) =>
-                value == 1f && input.CanBeUsedAsValueInput && !input.ValueCardinality.Equals(RenderValueCardinality.Single)
-                    ? input
-                    : context.Opacity(input, value));
+        context.PublishMappedInputs(opacity, static (context, input, value) =>
+            value == 1f && input.CanBeUsedAsValueInput && !input.ValueCardinality.Equals(RenderValueCardinality.Single)
+                ? input
+                : context.Opacity(input, value)
+        );
     }
 
     /// <summary>Returns the shared immutable fusion description for one normalized opacity.</summary>
@@ -55,9 +53,9 @@ public sealed class OpacityRenderNode(float opacity) : ContainerRenderNode
         if (s_fusionDescriptions.TryGetValue(key, out ShaderDescription? cached))
             return cached;
 
-        ShaderDescription created = ShaderDescription.CurrentPixel(
-            s_fusionSource,
-            bindings => bindings.Uniform("opacity", opacity));
+        ShaderDescription created = ShaderDescription.CurrentPixel(s_fusionSource, bindings =>
+            bindings.Uniform("opacity", opacity)
+        );
 
         // An animated opacity mints a new key every frame, so the memo is bounded rather than evicted per entry.
         if (s_fusionDescriptions.Count >= MaximumCachedDescriptions)

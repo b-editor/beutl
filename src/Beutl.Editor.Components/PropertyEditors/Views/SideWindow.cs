@@ -14,10 +14,12 @@ internal static class SideWindow
     public static void Show(PopupFlyoutBase window, Control field)
     {
         // The field can be in either column, and the window starts at the panel's edge.
-        if (field.FindAncestorOfType<ElementPropertyTabView>() is { } panel
+        if (
+            field.FindAncestorOfType<ElementPropertyTabView>() is { } panel
             && field.TranslatePoint(default, panel) is { } inPanel
             && TopLevel.GetTopLevel(panel) is { } topLevel
-            && panel.TranslatePoint(default, topLevel) is { } place)
+            && panel.TranslatePoint(default, topLevel) is { } place
+        )
         {
             bool opensLeft = place.X >= topLevel.Bounds.Width - place.X - panel.Bounds.Width;
             window.Placement = opensLeft ? PlacementMode.LeftEdgeAlignedTop : PlacementMode.RightEdgeAlignedTop;

@@ -8,21 +8,24 @@ namespace Beutl.ViewModels;
 
 public partial class MenuBarViewModel
 {
-    [MemberNotNull(nameof(ResetDockLayout), nameof(ApplyDockLayout), nameof(ApplyBuiltInDockLayout), nameof(OpenDockLayoutTab))]
+    [MemberNotNull(
+        nameof(ResetDockLayout),
+        nameof(ApplyDockLayout),
+        nameof(ApplyBuiltInDockLayout),
+        nameof(OpenDockLayoutTab)
+    )]
     private void InitializeViewCommands(IObservable<bool> isSceneOpened)
     {
-        ResetDockLayout = new ReactiveCommandSlim(isSceneOpened)
-            .WithSubscribe(OnResetDockLayout);
+        ResetDockLayout = new ReactiveCommandSlim(isSceneOpened).WithSubscribe(OnResetDockLayout);
 
-        ApplyDockLayout = new ReactiveCommandSlim<DockLayoutPresetItem>(isSceneOpened)
-            .WithSubscribe(OnApplyDockLayout);
+        ApplyDockLayout = new ReactiveCommandSlim<DockLayoutPresetItem>(isSceneOpened).WithSubscribe(OnApplyDockLayout);
 
-        ApplyBuiltInDockLayout = new ReactiveCommandSlim<BuiltInDockLayoutItem>(isSceneOpened)
-            .WithSubscribe(OnApplyBuiltInDockLayout);
+        ApplyBuiltInDockLayout = new ReactiveCommandSlim<BuiltInDockLayoutItem>(isSceneOpened).WithSubscribe(
+            OnApplyBuiltInDockLayout
+        );
 
         // Saving, renaming and deleting live in the dock layout tool tab.
-        OpenDockLayoutTab = new ReactiveCommandSlim(isSceneOpened)
-            .WithSubscribe(OnOpenDockLayoutTab);
+        OpenDockLayoutTab = new ReactiveCommandSlim(isSceneOpened).WithSubscribe(OnOpenDockLayoutTab);
     }
 
     public ReactiveCommandSlim ResetDockLayout { get; private set; }
@@ -45,7 +48,8 @@ public partial class MenuBarViewModel
 
     private void OnOpenDockLayoutTab()
     {
-        if (!TryGetSelectedEditViewModel(out EditViewModel? viewModel)) return;
+        if (!TryGetSelectedEditViewModel(out EditViewModel? viewModel))
+            return;
 
         if (viewModel.DockHost.FindToolContext(typeof(DockLayoutTabExtension)) is { } existing)
         {
@@ -53,8 +57,10 @@ public partial class MenuBarViewModel
             return;
         }
 
-        if (DockLayoutTabExtension.Instance.TryCreateContext(viewModel, out IToolContext? context)
-            && !viewModel.OpenToolTab(context))
+        if (
+            DockLayoutTabExtension.Instance.TryCreateContext(viewModel, out IToolContext? context)
+            && !viewModel.OpenToolTab(context)
+        )
         {
             context.Dispose();
         }
@@ -62,8 +68,10 @@ public partial class MenuBarViewModel
 
     private void OnApplyDockLayout(DockLayoutPresetItem? preset)
     {
-        if (preset is null) return;
-        if (!TryGetSelectedEditViewModel(out EditViewModel? viewModel)) return;
+        if (preset is null)
+            return;
+        if (!TryGetSelectedEditViewModel(out EditViewModel? viewModel))
+            return;
 
         if (viewModel.DockHost.ApplyLayout(preset.Layout))
         {
@@ -78,8 +86,10 @@ public partial class MenuBarViewModel
 
     private void OnApplyBuiltInDockLayout(BuiltInDockLayoutItem? item)
     {
-        if (item is null) return;
-        if (!TryGetSelectedEditViewModel(out EditViewModel? viewModel)) return;
+        if (item is null)
+            return;
+        if (!TryGetSelectedEditViewModel(out EditViewModel? viewModel))
+            return;
 
         viewModel.DockHost.ApplyBuiltInLayout(item.Layout);
         _logger.LogInformation("Applied built-in dock layout {Layout}.", item.Layout);

@@ -27,8 +27,10 @@ internal sealed class AgentEasingCard : AgentLiveCard
     private readonly AgentUiEasingNode _node;
     private readonly Action<AgentUiAction, Control> _invokeAction;
     private readonly StackPanel _content = new() { Spacing = AgentCardChrome.SectionSpacing };
+
     // What the target last resolved to, so that undoing the removal of the keyframe or its object brings the editor back.
     private IHierarchical[] _lastKnown = [];
+
     // The keyframe the card edits once it has found it, so that removing a keyframe before it does not move the card on to
     // another one. It lives only as long as the card; a card shown again for a reopened thread finds it by the target.
     private KeyFrame? _pinned;
@@ -42,10 +44,12 @@ internal sealed class AgentEasingCard : AgentLiveCard
         Child = _content;
         // Each section already names its keyframe, so the embedded editor's own "Easing" header would only repeat it.
         // The style is scoped to this card, so the Object Property tab keeps its header.
-        Styles.Add(new Style(x => x.OfType<EasingEditor>().Template().OfType<TextBlock>().Name("PART_HeaderTextBlock"))
-        {
-            Setters = { new Setter(Visual.IsVisibleProperty, false) }
-        });
+        Styles.Add(
+            new Style(x => x.OfType<EasingEditor>().Template().OfType<TextBlock>().Name("PART_HeaderTextBlock"))
+            {
+                Setters = { new Setter(Visual.IsVisibleProperty, false) },
+            }
+        );
     }
 
     internal AgentLiveKeyFrameEasing? Live => _live;
@@ -68,12 +72,13 @@ internal sealed class AgentEasingCard : AgentLiveCard
             : new LinearEasing();
     }
 
-    internal static Type? FindPresetType(string? preset)
-        => AgentUiEasingPresets.IsKnown(preset)
-            && typeof(Easing).Assembly.GetType($"{typeof(Easing).Namespace}.{preset}") is { } type
-            && type.IsAssignableTo(typeof(Easing)) && !type.IsAbstract
-                ? type
-                : null;
+    internal static Type? FindPresetType(string? preset) =>
+        AgentUiEasingPresets.IsKnown(preset)
+        && typeof(Easing).Assembly.GetType($"{typeof(Easing).Namespace}.{preset}") is { } type
+        && type.IsAssignableTo(typeof(Easing))
+        && !type.IsAbstract
+            ? type
+            : null;
 
     protected override void Build(AgentTabViewModel? owner)
     {
@@ -97,7 +102,10 @@ internal sealed class AgentEasingCard : AgentLiveCard
             if (_lastKnown.Length == 0 && _node.Target is { } missing && owner is not null)
             {
                 AgentUiEasingTarget sought = owner.FindElementId(missing) is { } element
-                    ? missing with { ElementId = element }
+                    ? missing with
+                    {
+                        ElementId = element,
+                    }
                     : missing;
                 if (owner.RetryChangesFor(sought) is { } changes)
                     RetryOn(changes, () => FindOwner() is { } now && now.CanResolveEasingTarget(sought));
@@ -118,18 +126,30 @@ internal sealed class AgentEasingCard : AgentLiveCard
 
     private void BuildLive(AgentLiveKeyFrameEasing live)
     {
-        string title = _node.Label ?? $"{CoreObjectHelper.GetObjectName(live.Object)} · {Property.GetLocalizedName(live.Property)}";
-        MediaTime sceneStart = (live.Object as IHierarchical)?.FindHierarchicalParent<Scene>()?.Start.Value ?? MediaTime.Zero;
+        string title = _node.Label
+            ?? $"{CoreObjectHelper.GetObjectName(live.Object)} · {Property.GetLocalizedName(live.Property)}";
+        MediaTime sceneStart = (live.Object as IHierarchical)?.FindHierarchicalParent<Scene>()?.Start.Value
+            ?? MediaTime.Zero;
         string keyFrame = string.Format(
-            CultureInfo.CurrentCulture, AgentStrings.SurfaceEasingKeyFrameAt, (live.SceneTime - sceneStart).ToSeconds());
+            CultureInfo.CurrentCulture,
+            AgentStrings.SurfaceEasingKeyFrameAt,
+            (live.SceneTime - sceneStart).ToSeconds()
+        );
         Button jump = AgentCardChrome.IconButton("EasingJumpButton", Icon.ArrowForward, AgentStrings.SurfaceJump);
         // Where the keyframe is shows on the jump to it rather than under the title.
         ToolTip.SetTip(jump, $"{AgentStrings.SurfaceJump} · {keyFrame}");
-        string jumpUri = AgentMarkdownLink.FormatObject(live.KeyFrame.Id.Value, live.Element?.Id.Value, _node.Target!.SceneId);
+        string jumpUri = AgentMarkdownLink.FormatObject(
+            live.KeyFrame.Id.Value,
+            live.Element?.Id.Value,
+            _node.Target!.SceneId
+        );
         jump.Click += (_, _) => _invokeAction(new AgentUiNavigateAction(AgentStrings.SurfaceJump, jumpUri), jump);
 
         Button graphEditor = AgentCardChrome.IconButton(
-            "EasingGraphEditorButton", Icon.Open, AgentStrings.SurfaceEasingOpenGraphEditor);
+            "EasingGraphEditorButton",
+            Icon.Open,
+            AgentStrings.SurfaceEasingOpenGraphEditor
+        );
         graphEditor.Click += (_, _) =>
         {
             if (_live is { } current)
@@ -139,8 +159,15 @@ internal sealed class AgentEasingCard : AgentLiveCard
 
         foreach (IPropertyEditorContext context in live.Editor.Editors)
         {
-            if (PropertyEditorContextToViewConverter.HideMenu.Convert(context, typeof(Control), null, CultureInfo.CurrentCulture)
-                is Control control)
+            if (
+                PropertyEditorContextToViewConverter.HideMenu.Convert(
+                    context,
+                    typeof(Control),
+                    null,
+                    CultureInfo.CurrentCulture
+                )
+                is Control control
+            )
             {
                 // The preset list takes the card's width under its label, so a narrow card never squeezes the preset's name.
                 if (AgentCardChrome.FitEditor(control) is { } editor)
@@ -159,17 +186,26 @@ internal sealed class AgentEasingCard : AgentLiveCard
         string title = _node.Label ?? _node.Target?.PropertyName ?? curve;
         // A snapshot that should have been live says so beside its title; why is the note's tooltip.
         Control header = AgentCardChrome.SectionHeader(title);
-        _content.Children.Add(_node.Target is null
-            ? header
-            : AgentCardChrome.HeaderRow(header, AgentCardChrome.Note(
-                "EasingNotLiveNote", Icon.PlugDisconnected, AgentStrings.SurfaceNotEditable, AgentStrings.SurfaceEasingNotLive)));
+        _content.Children.Add(
+            _node.Target is null
+                ? header
+                : AgentCardChrome.HeaderRow(
+                    header,
+                    AgentCardChrome.Note(
+                        "EasingNotLiveNote",
+                        Icon.PlugDisconnected,
+                        AgentStrings.SurfaceNotEditable,
+                        AgentStrings.SurfaceEasingNotLive
+                    )
+                )
+        );
         var curveEditor = new EasingCurveEditor
         {
             Name = "EasingSnapshot",
             Easing = snapshot,
             IsReadOnly = true,
             Height = SnapshotHeight,
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         // The curve's name and control points are its tooltip.
         ToolTip.SetTip(curveEditor, curve);
@@ -183,10 +219,19 @@ internal sealed class AgentEasingCard : AgentLiveCard
     {
         if (node.Spline is [var x1, var y1, var x2, var y2])
         {
-            return string.Format(CultureInfo.InvariantCulture, "{0} ({1:0.##}, {2:0.##}, {3:0.##}, {4:0.##})",
-                TypeDisplayHelpers.GetLocalizedName(typeof(SplineEasing)), x1, y1, x2, y2);
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} ({1:0.##}, {2:0.##}, {3:0.##}, {4:0.##})",
+                TypeDisplayHelpers.GetLocalizedName(typeof(SplineEasing)),
+                x1,
+                y1,
+                x2,
+                y2
+            );
         }
 
-        return FindPresetType(node.Preset) is { } type ? TypeDisplayHelpers.GetLocalizedName(type) : node.Preset ?? string.Empty;
+        return FindPresetType(node.Preset) is { } type
+            ? TypeDisplayHelpers.GetLocalizedName(type)
+            : node.Preset ?? string.Empty;
     }
 }

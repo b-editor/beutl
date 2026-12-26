@@ -14,7 +14,8 @@ internal static class HtmlCompositionFiles
     public static bool IsHtml(string path)
     {
         string extension = Path.GetExtension(path);
-        return extension.Equals(".html", StringComparison.OrdinalIgnoreCase) || extension.Equals(".htm", StringComparison.OrdinalIgnoreCase);
+        return extension.Equals(".html", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".htm", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -68,7 +69,8 @@ internal static class HtmlCompositionFiles
 
             return size.Width > 0 && size.Height > 0 ? (size.Width, size.Height) : null;
         }
-        catch (Exception ex) when (ex is IOException or UnsupportedMediaException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnsupportedMediaException or InvalidOperationException or NotSupportedException)
         {
             // A file that cannot be read has no size to lay it out by; the browser's own is used, or none is.
             return null;
@@ -110,7 +112,8 @@ internal static class HtmlCompositionFiles
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnsupportedMediaException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnsupportedMediaException or InvalidOperationException or NotSupportedException)
         {
             // A file that cannot be read has no length that the composition could use; the planner says so and picks one.
         }

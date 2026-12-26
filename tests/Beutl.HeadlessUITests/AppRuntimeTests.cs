@@ -50,7 +50,8 @@ public sealed class AppRuntimeTests
     {
         await TestReset.ResetShellAsync();
         AppRuntime app = CreateRuntime();
-        MainViewModel first = new(app), second = new(app);
+        MainViewModel first = new(app),
+            second = new(app);
         try
         {
             using (Assert.EnterMultipleScope())
@@ -64,7 +65,10 @@ public sealed class AppRuntimeTests
                 Assert.That(first.ToolWindowExtensions, Is.Not.Empty);
             }
         }
-        finally { await DisposeAsync(first, second); }
+        finally
+        {
+            await DisposeAsync(first, second);
+        }
     }
 
     [AvaloniaTest]
@@ -72,7 +76,8 @@ public sealed class AppRuntimeTests
     {
         await TestReset.ResetShellAsync();
         AppRuntime app = CreateRuntime();
-        MainViewModel first = new(app), second = new(app);
+        MainViewModel first = new(app),
+            second = new(app);
         try
         {
             using (Assert.EnterMultipleScope())
@@ -81,12 +86,16 @@ public sealed class AppRuntimeTests
                     Assert.That(read(second), Is.Not.Null.And.Not.SameAs(read(first)), name);
             }
         }
-        finally { await DisposeAsync(first, second); }
+        finally
+        {
+            await DisposeAsync(first, second);
+        }
     }
 
     private static AppRuntime CreateRuntime()
     {
-        var app = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, static _ => { });
+        var app = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, static _ =>
+        { });
         app.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
         return app;
     }

@@ -12,9 +12,16 @@ internal static class CollectibleTypes
     public static WeakReference Use(Action<Type> use)
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
-            new AssemblyName("CollectibleTypes"), AssemblyBuilderAccess.RunAndCollect);
-        Type type = assembly.DefineDynamicModule("CollectibleTypes")
-            .DefineType("Value", TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.SequentialLayout, typeof(ValueType))
+            new AssemblyName("CollectibleTypes"),
+            AssemblyBuilderAccess.RunAndCollect
+        );
+        Type type = assembly
+            .DefineDynamicModule("CollectibleTypes")
+            .DefineType(
+                "Value",
+                TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.SequentialLayout,
+                typeof(ValueType)
+            )
             .CreateType();
         use(type);
         return new WeakReference(type);

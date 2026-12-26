@@ -30,8 +30,13 @@ public sealed class FrameCacheOfSeveralWindowsTests
     {
         FrameCacheManager manager = editor.FrameCacheManager.Value;
         manager.IsEnabled = true;
-        var info = new SKImageInfo(Side, Side, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(
+            Side,
+            Side,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgbLinear()
+        );
         using var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
             canvas.Clear(SKColors.Gray);
@@ -52,8 +57,7 @@ public sealed class FrameCacheOfSeveralWindowsTests
         return true;
     }
 
-    private static int CachedFrames(FrameCacheManager manager)
-        => manager.CalculateBlocks().Sum(block => block.Length);
+    private static int CachedFrames(FrameCacheManager manager) => manager.CalculateBlocks().Sum(block => block.Length);
 
     [AvaloniaTest]
     public async Task Every_window_shares_the_budget_and_the_title_bar_counts_all_windows()
@@ -86,12 +90,17 @@ public sealed class FrameCacheOfSeveralWindowsTests
             string expected = string.Format(
                 StatusStrings.FrameCacheUsage,
                 StringFormats.ToHumanReadableSize(used),
-                StringFormats.ToHumanReadableSize(config.FrameCacheMaxSize.Value * 1024 * 1024));
+                StringFormats.ToHumanReadableSize(config.FrameCacheMaxSize.Value * 1024 * 1024)
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(used, Is.EqualTo(
-                    first.FrameCacheManager.Value.CalculateByteCount(int.MinValue, int.MaxValue)
-                    + second.FrameCacheManager.Value.CalculateByteCount(int.MinValue, int.MaxValue)));
+                Assert.That(
+                    used,
+                    Is.EqualTo(
+                        first.FrameCacheManager.Value.CalculateByteCount(int.MinValue, int.MaxValue)
+                            + second.FrameCacheManager.Value.CalculateByteCount(int.MinValue, int.MaxValue)
+                    )
+                );
                 Assert.That(windows.First.Status.FrameCacheText.Value, Is.EqualTo(expected));
             });
         }
@@ -109,7 +118,9 @@ public sealed class FrameCacheOfSeveralWindowsTests
         Assert.That(Contains(first.FrameCacheManager.Value, 0), Is.True);
 
         Scene secondScene = ProjectOperations.AddScene(
-            project, new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second"));
+            project,
+            new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second")
+        );
         ProjectOperations.Save(project);
         TestShell.Editor.ActivateTabItem(secondScene);
         HeadlessTestHelpers.Settle();
@@ -119,8 +130,11 @@ public sealed class FrameCacheOfSeveralWindowsTests
         await first.Player.Pause();
         HeadlessTestHelpers.Render(3);
         HeadlessTestHelpers.Settle();
-        Assert.That(CachedFrames(first.FrameCacheManager.Value), Is.Zero,
-            "The post-pause preview must not refill an inactive tab's cache.");
+        Assert.That(
+            CachedFrames(first.FrameCacheManager.Value),
+            Is.Zero,
+            "The post-pause preview must not refill an inactive tab's cache."
+        );
 
         AddCachedFrame(second, 0);
         Assert.That(Contains(second.FrameCacheManager.Value, 0), Is.True);
@@ -142,10 +156,16 @@ public sealed class FrameCacheOfSeveralWindowsTests
         await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.WriteProject("second"));
 
         Assert.That(CachedFrames(first.FrameCacheManager.Value), Is.Zero, "A tab put aside is no longer on screen.");
-        Assert.That(windows.First.EditorService.TabItems.Any(tab => ReferenceEquals(tab.Context.Value, first)),
-            Is.False, "Its tab is not open.");
-        Assert.That(windows.First.EditorService.InactiveTabItems.Any(tab => ReferenceEquals(tab.Context.Value, first)),
-            Is.True, "Its tab was put aside.");
+        Assert.That(
+            windows.First.EditorService.TabItems.Any(tab => ReferenceEquals(tab.Context.Value, first)),
+            Is.False,
+            "Its tab is not open."
+        );
+        Assert.That(
+            windows.First.EditorService.InactiveTabItems.Any(tab => ReferenceEquals(tab.Context.Value, first)),
+            Is.True,
+            "Its tab was put aside."
+        );
     }
 
     [AvaloniaTest]
@@ -186,8 +206,9 @@ public sealed class FrameCacheOfSeveralWindowsTests
         await Task.Run(() =>
         {
             using IObservedExport export = new AgentOutputHost(
-                    windows.First.EditorService, new AgentSessionManager())
-                .Begin(first.Scene, "movie.mp4");
+                windows.First.EditorService,
+                new AgentSessionManager()
+            ).Begin(first.Scene, "movie.mp4");
         });
 
         using (Assert.EnterMultipleScope())
@@ -204,7 +225,9 @@ public sealed class FrameCacheOfSeveralWindowsTests
         var editorService = new EditorService(
             new Beutl.Api.Services.ExtensionProvider(new ExtensionConfig()),
             (_, _) => { },
-            TestShell.CreateEditorServices().Add<GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+            TestShell.CreateEditorServices().Add<GlobalConfiguration>(() => TestShell.Configuration),
+            TestShell.Sessions
+        );
 
         FrameCacheBudget budget = editorService.FrameCacheBudget;
 

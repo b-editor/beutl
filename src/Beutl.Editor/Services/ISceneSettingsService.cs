@@ -18,15 +18,27 @@ public interface ISceneSettingsService
 
 /// <summary>The scene-level values that <see cref="ISceneSettingsService"/> applies.</summary>
 public sealed record SceneSettings(
-    PixelSize FrameSize, MediaTime Start, MediaTime Duration,
-    Rational FrameRate, int SampleRate, SpeakerLayout ChannelLayout, float MasterVolume)
+    PixelSize FrameSize,
+    MediaTime Start,
+    MediaTime Duration,
+    Rational FrameRate,
+    int SampleRate,
+    SpeakerLayout ChannelLayout,
+    float MasterVolume
+)
 {
     /// <summary>The values <paramref name="scene"/> has now, to change some of them with a <c>with</c> expression.</summary>
     public static SceneSettings From(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
         return new SceneSettings(
-            scene.FrameSize.Value, scene.Start.Value, scene.Duration.Value,
-            scene.FrameRate.Value, scene.SampleRate.Value, scene.ChannelLayout.Value, scene.MasterVolume.Value);
+            scene.FrameSize.Value,
+            scene.Start.Value,
+            scene.Duration.Value,
+            scene.FrameRate.Value,
+            scene.SampleRate.Value,
+            scene.ChannelLayout.Value,
+            scene.MasterVolume.Value
+        );
     }
 }

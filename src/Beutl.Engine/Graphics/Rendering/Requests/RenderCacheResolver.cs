@@ -7,7 +7,8 @@ namespace Beutl.Graphics.Rendering.Requests;
 
 internal sealed record RenderMaterializationDemandResolution(
     IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> Demands,
-    IReadOnlySet<RenderFragmentReference> PreviewDropEligibleMaterializations);
+    IReadOnlySet<RenderFragmentReference> PreviewDropEligibleMaterializations
+);
 
 /// <summary>
 /// Resolves cache candidates only after target dependencies, metadata, and required regions are known. It does
@@ -31,7 +32,8 @@ internal sealed partial class RenderCacheResolver
         IReadOnlyList<RenderFragmentReference> roots,
         RenderCacheResolutionContext context,
         IRenderCacheLookup? lookup,
-        IReadOnlySet<RenderFragmentReference>? depthRequiredFragments = null)
+        IReadOnlySet<RenderFragmentReference>? depthRequiredFragments = null
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(graph);
@@ -41,28 +43,30 @@ internal sealed partial class RenderCacheResolver
 
         // Fast path: when caching is inactive or there are no candidates, every candidate (if any) bypasses.
         // Skip ResolverIndex construction and fixed-point iteration completely.
-        if (graph.CacheCandidates.IsDefaultOrEmpty
+        if (
+            graph.CacheCandidates.IsDefaultOrEmpty
             || !request.Options.CachePolicy.IsEnabled
             || request.Options.Purpose is RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest
-            || (!context.AllowPersistentLookup && !context.AllowCapturePublication))
+            || (!context.AllowPersistentLookup && !context.AllowCapturePublication)
+        )
         {
-            RenderMaterializationDemandResolution demandResolution =
-                RenderMaterializationDemandResolver.Resolve(
-                    roots,
-                    request.Options.OutputScale,
-                    request.Options.MaxWorkingScale,
-                    RenderMaterializationDemandResolver.EmptyReferences,
-                    graph);
+            RenderMaterializationDemandResolution demandResolution = RenderMaterializationDemandResolver.Resolve(
+                roots,
+                request.Options.OutputScale,
+                request.Options.MaxWorkingScale,
+                RenderMaterializationDemandResolver.EmptyReferences,
+                graph
+            );
             return new RenderCachePlanningResult(
                 CreateBypassResolution(graph),
                 demandResolution.Demands,
-                demandResolution.PreviewDropEligibleMaterializations);
+                demandResolution.PreviewDropEligibleMaterializations
+            );
         }
 
         var index = new ResolverIndex(graph);
         var lookupMemo = new LookupMemo(lookup, depthRequiredFragments, graph);
-        var planningBoundaries = new HashSet<RenderFragmentReference>(
-            ReferenceEqualityComparer.Instance);
+        var planningBoundaries = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
         RenderMaterializationDemandResolution? uncachedDemandResolution = null;
         // Selecting a hit or miss changes a fragment from target replay to value
         // materialization, which can change descendant density and therefore identity.
@@ -71,23 +75,23 @@ internal sealed partial class RenderCacheResolver
         // planning before the ancestor identity that selected the hit is stable.
         for (int pass = 1; pass <= MaximumResolutionPasses; pass++)
         {
-            RenderMaterializationDemandResolution demandResolution =
-                RenderMaterializationDemandResolver.Resolve(
-                    roots,
-                    request.Options.OutputScale,
-                    request.Options.MaxWorkingScale,
-                    planningBoundaries,
-                    graph);
+            RenderMaterializationDemandResolution demandResolution = RenderMaterializationDemandResolver.Resolve(
+                roots,
+                request.Options.OutputScale,
+                request.Options.MaxWorkingScale,
+                planningBoundaries,
+                graph
+            );
             IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands = demandResolution.Demands;
             uncachedDemandResolution ??= demandResolution;
-            HashSet<RenderFragmentReference> nextPlanningBoundaries =
-                ResolvePlanningBoundaries(
-                    request,
-                    index,
-                    regions,
-                    demands,
-                    context,
-                    lookupMemo);
+            HashSet<RenderFragmentReference> nextPlanningBoundaries = ResolvePlanningBoundaries(
+                request,
+                index,
+                regions,
+                demands,
+                context,
+                lookupMemo
+            );
             if (nextPlanningBoundaries.SetEquals(planningBoundaries))
             {
                 // A candidate that could capture or hit is a planning boundary, so with none every one bypasses,
@@ -97,21 +101,17 @@ internal sealed partial class RenderCacheResolver
                     return new RenderCachePlanningResult(
                         CreateBypassResolution(graph),
                         demands,
-                        demandResolution.PreviewDropEligibleMaterializations);
+                        demandResolution.PreviewDropEligibleMaterializations
+                    );
                 }
 
                 FinalResolutionCount++;
-                RenderCacheResolution resolution = ResolveFinal(
-                    request,
-                    index,
-                    regions,
-                    demands,
-                    context,
-                    lookupMemo);
+                RenderCacheResolution resolution = ResolveFinal(request, index, regions, demands, context, lookupMemo);
                 return new RenderCachePlanningResult(
                     resolution,
                     demands,
-                    demandResolution.PreviewDropEligibleMaterializations);
+                    demandResolution.PreviewDropEligibleMaterializations
+                );
             }
 
             planningBoundaries = nextPlanningBoundaries;
@@ -126,14 +126,12 @@ internal sealed partial class RenderCacheResolver
         RegionAnalysis regions,
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
         RenderCacheResolutionContext context,
-        LookupMemo lookupMemo)
+        LookupMemo lookupMemo
+    )
     {
-        var result = new HashSet<RenderFragmentReference>(
-            ReferenceEqualityComparer.Instance);
+        var result = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
         Dictionary<RenderFragmentReference, RenderFragmentOutputIdentity>? identityMemo =
-            context.AllowCapturePublication
-                ? null
-                : new(ReferenceEqualityComparer.Instance);
+            context.AllowCapturePublication ? null : new(ReferenceEqualityComparer.Instance);
         foreach (RenderCacheCandidate candidate in index.Graph.CacheCandidates)
         {
             RenderFragmentReference reference = index.Graph.GetFragment(candidate.FragmentId);
@@ -143,7 +141,8 @@ internal sealed partial class RenderCacheResolver
                 regions,
                 context,
                 materializationDemands,
-                index);
+                index
+            );
             if (!evaluation.IsEligible)
                 continue;
 
@@ -160,9 +159,9 @@ internal sealed partial class RenderCacheResolver
                 evaluation,
                 context,
                 materializationDemands,
-                identityMemo!);
-            if (context.AllowPersistentLookup
-                && lookupMemo.TryGet(candidate, identity, out _))
+                identityMemo!
+            );
+            if (context.AllowPersistentLookup && lookupMemo.TryGet(candidate, identity, out _))
             {
                 result.Add(reference);
             }
@@ -177,19 +176,19 @@ internal sealed partial class RenderCacheResolver
         RegionAnalysis regions,
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
         RenderCacheResolutionContext context,
-        LookupMemo lookupMemo)
+        LookupMemo lookupMemo
+    )
     {
         CandidateTopology? topology =
-            context.AllowPersistentLookup
-            && lookupMemo.HasLookup
-            && index.Graph.CacheCandidates.Length > 1
+            context.AllowPersistentLookup && lookupMemo.HasLookup && index.Graph.CacheCandidates.Length > 1
                 ? index.GetTopology()
                 : null;
         IReadOnlyList<RenderCacheCandidate> candidates = topology is null
             ? index.Graph.CacheCandidates
             : topology.ParentFirst;
         var identityMemo = new Dictionary<RenderFragmentReference, RenderFragmentOutputIdentity>(
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         var decisions = new RenderCacheDecision[index.Graph.CacheCandidates.Length];
         var selectedHits = new List<RenderCacheCandidateId>();
         foreach (RenderCacheCandidate candidate in candidates)
@@ -222,7 +221,8 @@ internal sealed partial class RenderCacheResolver
                 materializationDemands,
                 lookupMemo,
                 identityMemo,
-                index);
+                index
+            );
             decisions[GetCandidateIndex(candidate.Id)] = decision;
             if (decision.Kind == RenderCacheResolutionKind.Hit)
                 selectedHits.Add(candidate.Id);
@@ -231,20 +231,17 @@ internal sealed partial class RenderCacheResolver
         return new RenderCacheResolution(ImmutableCollectionsMarshal.AsImmutableArray(decisions));
     }
 
-    private static void ValidateRequest(
-        RenderRequest request,
-        RecordedRenderGraph graph)
+    private static void ValidateRequest(RenderRequest request, RecordedRenderGraph graph)
     {
         if (request.Id != graph.RequestId)
         {
-            throw new ArgumentException(
-                "The recorded graph belongs to a different render request.",
-                nameof(graph));
+            throw new ArgumentException("The recorded graph belongs to a different render request.", nameof(graph));
         }
         if (request.State != RenderRequestState.RegionsResolved)
         {
             throw new InvalidOperationException(
-                "Render-cache resolution requires completed graph, target-dependency, metadata, and region discovery.");
+                "Render-cache resolution requires completed graph, target-dependency, metadata, and region discovery."
+            );
         }
     }
 
@@ -263,23 +260,20 @@ internal sealed partial class RenderCacheResolver
 
     private static RenderCachePlanningResult CreateUnstableBoundaryFallback(
         RecordedRenderGraph graph,
-        RenderMaterializationDemandResolution uncachedDemandResolution)
+        RenderMaterializationDemandResolution uncachedDemandResolution
+    )
     {
         return new RenderCachePlanningResult(
             CreateBypassResolution(graph),
             uncachedDemandResolution.Demands,
-            uncachedDemandResolution.PreviewDropEligibleMaterializations);
+            uncachedDemandResolution.PreviewDropEligibleMaterializations
+        );
     }
 
-    private static RenderCacheDecision Superseded(RenderCacheCandidate candidate)
-        => new(
-            candidate,
-            RenderCacheResolutionKind.Superseded,
-            null,
-            null);
+    private static RenderCacheDecision Superseded(RenderCacheCandidate candidate) =>
+        new(candidate, RenderCacheResolutionKind.Superseded, null, null);
 
-    private static int GetCandidateIndex(RenderCacheCandidateId id)
-        => checked((int)id.Value - 1);
+    private static int GetCandidateIndex(RenderCacheCandidateId id) => checked((int)id.Value - 1);
 
     private static RenderCacheDecision ResolveCandidate(
         RenderRequest request,
@@ -290,7 +284,8 @@ internal sealed partial class RenderCacheResolver
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
         LookupMemo lookupMemo,
         IDictionary<RenderFragmentReference, RenderFragmentOutputIdentity> identityMemo,
-        ResolverIndex index)
+        ResolverIndex index
+    )
     {
         CandidateEvaluation evaluation = EvaluateCandidate(
             request,
@@ -298,7 +293,8 @@ internal sealed partial class RenderCacheResolver
             regions,
             context,
             materializationDemands,
-            index);
+            index
+        );
         if (!evaluation.IsEligible)
             return Bypass(candidate);
 
@@ -309,26 +305,18 @@ internal sealed partial class RenderCacheResolver
             evaluation,
             context,
             materializationDemands,
-            identityMemo);
+            identityMemo
+        );
 
-        if (context.AllowPersistentLookup
-            && lookupMemo.TryGet(candidate, identity, out RenderCacheEntry? entry))
+        if (context.AllowPersistentLookup && lookupMemo.TryGet(candidate, identity, out RenderCacheEntry? entry))
         {
-            return new RenderCacheDecision(
-                candidate,
-                RenderCacheResolutionKind.Hit,
-                null,
-                entry);
+            return new RenderCacheDecision(candidate, RenderCacheResolutionKind.Hit, null, entry);
         }
 
         if (!context.AllowCapturePublication)
             return Bypass(candidate);
 
-        return new RenderCacheDecision(
-            candidate,
-            RenderCacheResolutionKind.MissCapture,
-            identity,
-            null);
+        return new RenderCacheDecision(candidate, RenderCacheResolutionKind.MissCapture, identity, null);
     }
 
     private static RenderOutputCacheIdentity CreateIdentity(
@@ -338,8 +326,9 @@ internal sealed partial class RenderCacheResolver
         CandidateEvaluation evaluation,
         RenderCacheResolutionContext context,
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
-        IDictionary<RenderFragmentReference, RenderFragmentOutputIdentity> identityMemo)
-        => new(
+        IDictionary<RenderFragmentReference, RenderFragmentOutputIdentity> identityMemo
+    ) =>
+        new(
             candidate.CacheKey,
             RenderFragmentOutputIdentity.Create(
                 reference,
@@ -347,7 +336,8 @@ internal sealed partial class RenderCacheResolver
                 materializationDemands,
                 identityMemo,
                 request.Options.OutputScale,
-                request.Options.MaxWorkingScale),
+                request.Options.MaxWorkingScale
+            ),
             evaluation.Metadata.Bounds,
             evaluation.Coverage,
             evaluation.Density,
@@ -356,7 +346,8 @@ internal sealed partial class RenderCacheResolver
             request.Options.Purpose,
             request.Options.FusionMode,
             context.DeviceContext,
-            evaluation.DeviceGridOffset);
+            evaluation.DeviceGridOffset
+        );
 
     private static CandidateEvaluation EvaluateCandidate(
         RenderRequest request,
@@ -364,7 +355,8 @@ internal sealed partial class RenderCacheResolver
         RegionAnalysis regions,
         RenderCacheResolutionContext context,
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
-        ResolverIndex index)
+        ResolverIndex index
+    )
     {
         if (!request.Options.CachePolicy.IsEnabled || request.HasCacheDisabledInput(reference))
             return CandidateEvaluation.Bypass;
@@ -374,9 +366,11 @@ internal sealed partial class RenderCacheResolver
             return CandidateEvaluation.Bypass;
         if (!reference.CanBeUsedAsValueInput || reference.ValueCardinality.Maximum == 0)
             return CandidateEvaluation.Bypass;
-        if (reference.Kind == RenderFragmentKind.MaterializedInput
+        if (
+            reference.Kind == RenderFragmentKind.MaterializedInput
             && reference.Payload is MaterializedInputRenderFragmentPayload input
-            && !BufferDimensionBudget.EngineCeiling.Fits(input.Description.Placement.DeviceBounds.Size))
+            && !BufferDimensionBudget.EngineCeiling.Fits(input.Description.Placement.DeviceBounds.Size)
+        )
         {
             return CandidateEvaluation.Bypass;
         }
@@ -388,33 +382,29 @@ internal sealed partial class RenderCacheResolver
             return CandidateEvaluation.Bypass;
         if (index.HasExternalTargetDependency(fragmentIndex))
             return CandidateEvaluation.Bypass;
-        if (!regions.FragmentRequirements.TryGetValue(fragmentId, out RequiredRegion requirement)
-            || !regions.Metadata.TryGetValue(fragmentId, out ResolvedFragmentMetadata metadata))
+        if (
+            !regions.FragmentRequirements.TryGetValue(fragmentId, out RequiredRegion requirement)
+            || !regions.Metadata.TryGetValue(fragmentId, out ResolvedFragmentMetadata metadata)
+        )
         {
             return CandidateEvaluation.Bypass;
         }
         if (requirement.IsEmpty)
             return CandidateEvaluation.Bypass;
 
-        float density = ResolveMaterializationDensity(
-            reference,
-            materializationDemands,
-            regions);
+        float density = ResolveMaterializationDensity(reference, materializationDemands, regions);
         bool isDeviceGridAffected = index.IsDeviceGridAffected(fragmentIndex);
-        if (index.IsTransformDependent(fragmentIndex)
-            || (isDeviceGridAffected
-                && DeviceGridAlignment.NormalizePhase(context.DeviceGridOffset, density) != default))
+        if (
+            index.IsTransformDependent(fragmentIndex)
+            || (
+                isDeviceGridAffected && DeviceGridAlignment.NormalizePhase(context.DeviceGridOffset, density) != default
+            )
+        )
         {
             return CandidateEvaluation.Bypass;
         }
 
-        if (!TryResolveCacheCaptureSize(
-                reference,
-                regions,
-                metadata,
-                requirement,
-                density,
-                out PixelSize captureSize))
+        if (!TryResolveCacheCaptureSize(reference, regions, metadata, requirement, density, out PixelSize captureSize))
         {
             return CandidateEvaluation.Bypass;
         }
@@ -427,9 +417,8 @@ internal sealed partial class RenderCacheResolver
             metadata,
             requirement,
             density,
-            isDeviceGridAffected
-                ? context.DeviceGridOffset
-                : default);
+            isDeviceGridAffected ? context.DeviceGridOffset : default
+        );
     }
 
     private static bool TryResolveCacheCaptureSize(
@@ -438,15 +427,17 @@ internal sealed partial class RenderCacheResolver
         ResolvedFragmentMetadata metadata,
         RequiredRegion requirement,
         float density,
-        out PixelSize result)
+        out PixelSize result
+    )
     {
-        if (reference.Kind == RenderFragmentKind.ContributeValues
-            && !reference.Inputs.IsDefaultOrEmpty)
+        if (reference.Kind == RenderFragmentKind.ContributeValues && !reference.Inputs.IsDefaultOrEmpty)
         {
-            if (reference.Inputs.Length != 1
+            if (
+                reference.Inputs.Length != 1
                 || reference.Inputs[0].Id is not { } inputId
                 || !regions.Metadata.TryGetValue(inputId, out ResolvedFragmentMetadata inputMetadata)
-                || !regions.FragmentRequirements.TryGetValue(inputId, out RequiredRegion inputRequirement))
+                || !regions.FragmentRequirements.TryGetValue(inputId, out RequiredRegion inputRequirement)
+            )
             {
                 result = default;
                 return false;
@@ -459,31 +450,34 @@ internal sealed partial class RenderCacheResolver
                 inputMetadata,
                 inputRequirement,
                 RenderMaterializationDensityPolicy.Clamp(input, density, regions),
-                out result);
+                out result
+            );
         }
 
-        if (reference.Kind == RenderFragmentKind.MaterializedInput
-            && reference.Payload is MaterializedInputRenderFragmentPayload materializedInput)
+        if (
+            reference.Kind == RenderFragmentKind.MaterializedInput
+            && reference.Payload is MaterializedInputRenderFragmentPayload materializedInput
+        )
         {
             result = materializedInput.Description.Placement.DeviceBounds.Size;
             return true;
         }
 
-        Rect captureBounds = reference.Kind == RenderFragmentKind.Layer
-                             && reference.Payload is LayerRenderFragmentPayload layer
-            ? layer.Domain ?? reference.Bounds
-            : reference.Kind is RenderFragmentKind.Opacity
-                or RenderFragmentKind.OpacityMask
-                or RenderFragmentKind.OpaqueSource
-                or RenderFragmentKind.OpaqueMap
-                or RenderFragmentKind.OpaqueCombine
-                or RenderFragmentKind.OpaqueExpand
-                or RenderFragmentKind.TargetCapture
-                or RenderFragmentKind.BuiltInBackdropCapture
+        Rect captureBounds =
+            reference.Kind == RenderFragmentKind.Layer && reference.Payload is LayerRenderFragmentPayload layer
+                ? layer.Domain ?? reference.Bounds
+            : reference.Kind
+                is RenderFragmentKind.Opacity
+                    or RenderFragmentKind.OpacityMask
+                    or RenderFragmentKind.OpaqueSource
+                    or RenderFragmentKind.OpaqueMap
+                    or RenderFragmentKind.OpaqueCombine
+                    or RenderFragmentKind.OpaqueExpand
+                    or RenderFragmentKind.TargetCapture
+                    or RenderFragmentKind.BuiltInBackdropCapture
                 ? reference.Bounds
-                : requirement.IsFull
-                    ? metadata.Bounds
-                    : requirement.Value;
+            : requirement.IsFull ? metadata.Bounds
+            : requirement.Value;
         PixelRect deviceBounds = PixelRect.FromRect(captureBounds, density);
         if (RenderMaterializationDensityPolicy.RequiresRasterApron(reference))
         {
@@ -497,31 +491,30 @@ internal sealed partial class RenderCacheResolver
     private static float ResolveMaterializationDensity(
         RenderFragmentReference reference,
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
-        RegionAnalysis regions)
+        RegionAnalysis regions
+    )
     {
         if (!materializationDemands.TryGetValue(reference, out EffectiveScale demand))
         {
             throw new InvalidOperationException(
-                "A cache candidate is not reachable from the request publication roots.");
+                "A cache candidate is not reachable from the request publication roots."
+            );
         }
 
         float density = demand.Value;
         return RenderMaterializationDensityPolicy.Clamp(reference, density, regions);
     }
 
-    private static RenderCacheDecision Bypass(RenderCacheCandidate candidate)
-        => new(
-            candidate,
-            RenderCacheResolutionKind.Bypass,
-            null,
-            null);
+    private static RenderCacheDecision Bypass(RenderCacheCandidate candidate) =>
+        new(candidate, RenderCacheResolutionKind.Bypass, null, null);
 
     private readonly record struct CandidateEvaluation(
         bool IsEligible,
         ResolvedFragmentMetadata Metadata,
         RequiredRegion Coverage,
         float Density,
-        Vector DeviceGridOffset)
+        Vector DeviceGridOffset
+    )
     {
         public static CandidateEvaluation Bypass => default;
 
@@ -529,28 +522,33 @@ internal sealed partial class RenderCacheResolver
             ResolvedFragmentMetadata metadata,
             RequiredRegion coverage,
             float density,
-            Vector deviceGridOffset = default)
-            => new(true, metadata, coverage, density, deviceGridOffset);
+            Vector deviceGridOffset = default
+        ) => new(true, metadata, coverage, density, deviceGridOffset);
     }
 
     internal sealed record CandidateTopology(
         Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> Descendants,
-        RenderCacheCandidate[] ParentFirst);
+        RenderCacheCandidate[] ParentFirst
+    );
 
     private sealed class LookupMemo(
         IRenderCacheLookup? lookup,
         IReadOnlySet<RenderFragmentReference>? depthRequiredFragments,
-        RecordedRenderGraph graph)
+        RecordedRenderGraph graph
+    )
     {
-        private readonly Dictionary<RenderCacheCandidateId,
-            Dictionary<RenderOutputCacheIdentity, RenderCacheEntry?>> _entries = [];
+        private readonly Dictionary<
+            RenderCacheCandidateId,
+            Dictionary<RenderOutputCacheIdentity, RenderCacheEntry?>
+        > _entries = [];
 
         public bool HasLookup => lookup is not null;
 
         public bool TryGet(
             RenderCacheCandidate candidate,
             RenderOutputCacheIdentity identity,
-            out RenderCacheEntry? entry)
+            out RenderCacheEntry? entry
+        )
         {
             if (lookup is null)
             {
@@ -568,17 +566,22 @@ internal sealed partial class RenderCacheResolver
                 return entry is not null;
             }
 
-            bool found = lookup.TryGet(candidate, identity, out RenderCacheEntry? candidateEntry)
-                         && candidateEntry is not null
-                         && candidateEntry.Identity.Equals(identity);
-            if (found
+            bool found =
+                lookup.TryGet(candidate, identity, out RenderCacheEntry? candidateEntry)
+                && candidateEntry is not null
+                && candidateEntry.Identity.Equals(identity);
+            if (
+                found
                 && depthRequiredFragments is { Count: > 0 }
-                && candidateEntry!.Payload is Cache.RenderNodeCachedOutput cachedOutput)
+                && candidateEntry!.Payload is Cache.RenderNodeCachedOutput cachedOutput
+            )
             {
                 int fragIdx = checked((int)candidate.FragmentId.Value - 1);
-                if ((uint)fragIdx < (uint)graph.Fragments.Length
+                if (
+                    (uint)fragIdx < (uint)graph.Fragments.Length
                     && depthRequiredFragments.Contains(graph.Fragments[fragIdx])
-                    && cachedOutput.Values.Any(static v => v.Depth is null))
+                    && cachedOutput.Values.Any(static v => v.Depth is null)
+                )
                 {
                     found = false;
                 }
@@ -592,13 +595,10 @@ internal sealed partial class RenderCacheResolver
 
     private const int MaxDenseTopologyBitsetWords = 65_536;
 
-    internal static CandidateTopology BuildCandidateTopology(
-        RecordedRenderGraph graph)
-        => BuildCandidateTopology(graph, MaxDenseTopologyBitsetWords);
+    internal static CandidateTopology BuildCandidateTopology(RecordedRenderGraph graph) =>
+        BuildCandidateTopology(graph, MaxDenseTopologyBitsetWords);
 
-    internal static CandidateTopology BuildCandidateTopology(
-        RecordedRenderGraph graph,
-        int maxDenseBitsetWords)
+    internal static CandidateTopology BuildCandidateTopology(RecordedRenderGraph graph, int maxDenseBitsetWords)
     {
         ImmutableArray<RenderCacheCandidate> candidates = graph.CacheCandidates;
         int candidateCount = candidates.Length;
@@ -650,7 +650,8 @@ internal sealed partial class RenderCacheResolver
                 firstCandidateAtFragment,
                 sameFragmentGroups,
                 words,
-                result);
+                result
+            );
         }
         else
         {
@@ -660,7 +661,8 @@ internal sealed partial class RenderCacheResolver
                 candidateFragIndices,
                 firstCandidateAtFragment,
                 sameFragmentGroups,
-                result);
+                result
+            );
         }
 
         var parentFirst = new RenderCacheCandidate[candidateCount];
@@ -680,7 +682,8 @@ internal sealed partial class RenderCacheResolver
         int[] firstCandidateAtFragment,
         Dictionary<int, List<int>>? sameFragmentGroups,
         int words,
-        Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> result)
+        Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> result
+    )
     {
         int fragmentCount = fragments.Length;
         int candidateCount = candidates.Length;
@@ -710,7 +713,10 @@ internal sealed partial class RenderCacheResolver
                 if (first >= 0)
                 {
                     strictDescBits[dstBase + (first >> 6)] |= 1UL << (first & 63);
-                    if (sameFragmentGroups is not null && sameFragmentGroups.TryGetValue(srcIdx, out List<int>? srcGroup))
+                    if (
+                        sameFragmentGroups is not null
+                        && sameFragmentGroups.TryGetValue(srcIdx, out List<int>? srcGroup)
+                    )
                     {
                         for (int g = 1; g < srcGroup.Count; g++)
                         {
@@ -751,7 +757,8 @@ internal sealed partial class RenderCacheResolver
         int[] candidateFragIndices,
         int[] firstCandidateAtFragment,
         Dictionary<int, List<int>>? sameFragmentGroups,
-        Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> result)
+        Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> result
+    )
     {
         int fragmentCount = fragments.Length;
         int candidateCount = candidates.Length;
@@ -791,7 +798,10 @@ internal sealed partial class RenderCacheResolver
                     if (first >= 0)
                     {
                         descendants.Add(candidates[first].Id);
-                        if (sameFragmentGroups is not null && sameFragmentGroups.TryGetValue(cur, out List<int>? curGroup))
+                        if (
+                            sameFragmentGroups is not null
+                            && sameFragmentGroups.TryGetValue(cur, out List<int>? curGroup)
+                        )
                         {
                             for (int g = 1; g < curGroup.Count; g++)
                             {
@@ -824,7 +834,8 @@ internal sealed partial class RenderCacheResolver
         int fragIdx,
         ImmutableArray<RenderCacheCandidate> candidates,
         Dictionary<int, List<int>>? sameFragmentGroups,
-        HashSet<RenderCacheCandidateId> descendants)
+        HashSet<RenderCacheCandidateId> descendants
+    )
     {
         if (sameFragmentGroups is not null && sameFragmentGroups.TryGetValue(fragIdx, out List<int>? group))
         {

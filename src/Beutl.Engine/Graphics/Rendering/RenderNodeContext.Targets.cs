@@ -18,22 +18,21 @@ public sealed partial class RenderNodeContext
         ValidateDescriptionResources(description.Resources, nameof(description));
         EffectiveScale scale = description.Scale.PreservesTargetSupply
             ? EffectiveScale.Unbounded
-            : description.Scale.ResolveDeclared(
+            : description.Scale.ResolveDeclared(description.Bounds, OutputScale, MaxWorkingScale);
+        return GetTransaction()
+            .CreateFragment(
+                RenderFragmentKind.TargetCapture,
                 description.Bounds,
-                OutputScale,
-                MaxWorkingScale);
-        return GetTransaction().CreateFragment(
-            RenderFragmentKind.TargetCapture,
-            description.Bounds,
-            scale,
-            RenderValueCardinality.Single,
-            contributesValuesToTarget: false,
-            canBeUsedAsValueInput: true,
-            hasTargetEffects: true,
-            hasOpaqueExternalWork: false,
-            inputs: [],
-            new TargetCaptureRenderFragmentPayload(description),
-            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources));
+                scale,
+                RenderValueCardinality.Single,
+                contributesValuesToTarget: false,
+                canBeUsedAsValueInput: true,
+                hasTargetEffects: true,
+                hasOpaqueExternalWork: false,
+                inputs: [],
+                new TargetCaptureRenderFragmentPayload(description),
+                RenderFragmentHitTest.FromContract(description.HitTest, description.Resources)
+            );
     }
 
     internal RenderFragmentHandle BuiltInBackdropCapture(IBuiltInBackdropCaptureSink identity)
@@ -45,7 +44,8 @@ public sealed partial class RenderNodeContext
             TargetRegion.Full,
             placeholder,
             RenderHitTestContract.None,
-            TargetCaptureScaleContract.PreserveTargetSupply);
+            TargetCaptureScaleContract.PreserveTargetSupply
+        );
         RenderFragmentHandle handle = transaction.CreateFragment(
             RenderFragmentKind.BuiltInBackdropCapture,
             placeholder,
@@ -58,15 +58,14 @@ public sealed partial class RenderNodeContext
             inputs: [],
             new BuiltInBackdropCaptureRenderFragmentPayload(description, identity),
             RenderFragmentHitTest.FromContract(description.HitTest, description.Resources),
-            boundsRequirement: RenderFragmentBoundsRequirement.OwningTargetDomain);
+            boundsRequirement: RenderFragmentBoundsRequirement.OwningTargetDomain
+        );
         transaction.BindBuiltInBackdrop(identity, handle);
         return handle;
     }
 
-    internal bool TryBuiltInBackdrop(
-        object identity,
-        out RenderFragmentHandle? capture)
-        => GetTransaction().TryGetBuiltInBackdrop(identity, out capture);
+    internal bool TryBuiltInBackdrop(object identity, out RenderFragmentHandle? capture) =>
+        GetTransaction().TryGetBuiltInBackdrop(identity, out capture);
 
     /// <summary>Records a finite off-screen layer and returns its composited value.</summary>
     /// <param name="inputs">A non-null ordered list of non-null fragments replayed inside the layer.</param>
@@ -88,31 +87,32 @@ public sealed partial class RenderNodeContext
     public RenderFragmentHandle Layer(
         IReadOnlyList<RenderFragmentHandle> inputs,
         Rect domain,
-        bool domainIsQueryFootprint = false)
-        => LayerCore(inputs, domain, domainIsQueryFootprint, null);
+        bool domainIsQueryFootprint = false
+    ) => LayerCore(inputs, domain, domainIsQueryFootprint, null);
 
     // Compositors can exclude auxiliary inputs, such as a matte, from selection while retaining
     // those inputs in the rendered layer. The contract also survives symbolic metadata resolution.
     internal RenderFragmentHandle Layer(
-        IReadOnlyList<RenderFragmentHandle> inputs, Rect domain, RenderHitTestContract hitTest)
-        => LayerCore(inputs, domain, false, hitTest);
+        IReadOnlyList<RenderFragmentHandle> inputs,
+        Rect domain,
+        RenderHitTestContract hitTest
+    ) => LayerCore(inputs, domain, false, hitTest);
 
     private RenderFragmentHandle LayerCore(
-        IReadOnlyList<RenderFragmentHandle> inputs, Rect domain, bool domainIsQueryFootprint,
-        RenderHitTestContract? hitTestOverride)
+        IReadOnlyList<RenderFragmentHandle> inputs,
+        Rect domain,
+        bool domainIsQueryFootprint,
+        RenderHitTestContract? hitTestOverride
+    )
     {
-        if (!RenderRectValidation.IsFiniteNonNegative(domain)
-            || domain.Width == 0
-            || domain.Height == 0)
+        if (!RenderRectValidation.IsFiniteNonNegative(domain) || domain.Width == 0 || domain.Height == 0)
         {
             throw new ArgumentException("A finite Layer domain must be finite and non-empty.", nameof(domain));
         }
 
         NodeRecordingTransaction transaction = GetTransaction();
-        ImmutableArray<RenderFragmentReference> references =
-            transaction.GetReferences(inputs, nameof(inputs));
-        bool hasConcreteInputMetadata = references.All(
-            static reference => reference.HasConcreteRecordingMetadata);
+        ImmutableArray<RenderFragmentReference> references = transaction.GetReferences(inputs, nameof(inputs));
+        bool hasConcreteInputMetadata = references.All(static reference => reference.HasConcreteRecordingMetadata);
         bool contributes = false;
         Rect bounds = default;
         foreach (RenderFragmentReference reference in references)
@@ -129,15 +129,12 @@ public sealed partial class RenderNodeContext
                 bounds = bounds.Union(affected);
             }
         }
-        bounds = hasConcreteInputMetadata
-            ? bounds.Intersect(domain)
-            : domain;
+        bounds = hasConcreteInputMetadata ? bounds.Intersect(domain) : domain;
         // The layer's own bounds are clipped to the domain above, so a point the domain excludes names
         // content the layer cannot render however far an input's geometry reaches.
-        RenderFragmentHitTest hitTest = hitTestOverride is { } contract
-            ? RenderFragmentHitTest.FromContract(contract, null)
-            : hasConcreteInputMetadata
-            ? RenderFragmentHitTest.RegionAndInputs(domain)
+        RenderFragmentHitTest hitTest =
+            hitTestOverride is { } contract ? RenderFragmentHitTest.FromContract(contract, null)
+            : hasConcreteInputMetadata ? RenderFragmentHitTest.RegionAndInputs(domain)
             : RenderFragmentHitTest.Region(domain);
         return transaction.CreateFragment(
             RenderFragmentKind.Layer,
@@ -150,7 +147,8 @@ public sealed partial class RenderNodeContext
             hasOpaqueExternalWork: references.Any(static item => item.HasOpaqueExternalWork),
             references,
             new LayerRenderFragmentPayload(domain, domainIsQueryFootprint, hitTestOverride),
-            hitTest);
+            hitTest
+        );
     }
 
     /// <summary>
@@ -167,12 +165,10 @@ public sealed partial class RenderNodeContext
     /// during recording. Graph finalization rejects the fragment unless an enclosing scope or request supplies a
     /// finite owning target domain.
     /// </remarks>
-    public RenderFragmentHandle OwningTargetLayer(
-        IReadOnlyList<RenderFragmentHandle> inputs)
+    public RenderFragmentHandle OwningTargetLayer(IReadOnlyList<RenderFragmentHandle> inputs)
     {
         NodeRecordingTransaction transaction = GetTransaction();
-        ImmutableArray<RenderFragmentReference> references =
-            transaction.GetReferences(inputs, nameof(inputs));
+        ImmutableArray<RenderFragmentReference> references = transaction.GetReferences(inputs, nameof(inputs));
         Rect recordedBounds = CalculateReferenceBounds(references);
         return transaction.CreateFragment(
             RenderFragmentKind.Layer,
@@ -180,14 +176,16 @@ public sealed partial class RenderNodeContext
             EffectiveScale.Unbounded,
             RenderValueCardinality.Single,
             references.Any(static reference =>
-                reference.ContributesValuesToTarget || reference.PotentiallyWritesTarget),
+                reference.ContributesValuesToTarget || reference.PotentiallyWritesTarget
+            ),
             canBeUsedAsValueInput: true,
             hasTargetEffects: true,
             hasOpaqueExternalWork: references.Any(static item => item.HasOpaqueExternalWork),
             references,
             new LayerRenderFragmentPayload(Domain: null),
             RenderFragmentHitTest.Inputs,
-            boundsRequirement: RenderFragmentBoundsRequirement.OwningTargetDomain);
+            boundsRequirement: RenderFragmentBoundsRequirement.OwningTargetDomain
+        );
     }
 
     /// <summary>Records ordered target work scoped to a symbolic target region.</summary>
@@ -197,22 +195,20 @@ public sealed partial class RenderNodeContext
     /// A new transaction-scoped, non-value-eligible target-effect fragment. The result is not published
     /// automatically.
     /// </returns>
-    public RenderFragmentHandle TargetLayerScope(
-        IReadOnlyList<RenderFragmentHandle> inputs,
-        TargetRegion region)
-        => TargetLayerScope(inputs, region, contributesToBackdrop: true);
+    public RenderFragmentHandle TargetLayerScope(IReadOnlyList<RenderFragmentHandle> inputs, TargetRegion region) =>
+        TargetLayerScope(inputs, region, contributesToBackdrop: true);
 
     // An effect's combined output must not become the backdrop of its later input samples.
     internal RenderFragmentHandle TargetLayerScope(
         IReadOnlyList<RenderFragmentHandle> inputs,
         TargetRegion region,
         bool contributesToBackdrop,
-        bool preservesTargetClear = false)
+        bool preservesTargetClear = false
+    )
     {
         region.ThrowIfUninitialized(nameof(region));
         NodeRecordingTransaction transaction = GetTransaction();
-        ImmutableArray<RenderFragmentReference> references =
-            transaction.GetReferences(inputs, nameof(inputs));
+        ImmutableArray<RenderFragmentReference> references = transaction.GetReferences(inputs, nameof(inputs));
         return transaction.CreateFragment(
             RenderFragmentKind.TargetLayerScope,
             CalculateReferenceBounds(references),
@@ -225,15 +221,16 @@ public sealed partial class RenderNodeContext
             references,
             new TargetLayerScopeRenderFragmentPayload(region, contributesToBackdrop, preservesTargetClear),
             CreateTargetLayerScopeHitTest(region),
-            hasDirectSymbolicBoundsDependency: region.Kind == TargetRegionKind.Full);
+            hasDirectSymbolicBoundsDependency: region.Kind == TargetRegionKind.Full
+        );
     }
 
     // A finite region bounds what the scope can put on its target the same way it bounds rasterization, so a
     // point outside it names content this scope cannot render however far an input's geometry reaches. A Full
     // region has no recording-time extent to test against and defers to its inputs, and an Empty one renders
     // nothing at all.
-    private static RenderFragmentHitTest CreateTargetLayerScopeHitTest(TargetRegion region)
-        => region.Kind switch
+    private static RenderFragmentHitTest CreateTargetLayerScopeHitTest(TargetRegion region) =>
+        region.Kind switch
         {
             TargetRegionKind.Empty => RenderFragmentHitTest.None,
             TargetRegionKind.Region => RenderFragmentHitTest.RegionAndInputs(region.Value),
@@ -246,9 +243,7 @@ public sealed partial class RenderNodeContext
     /// The non-null caller-owned guarded scope contract. Every declared resource must belong to this request family.
     /// </param>
     /// <returns>A new transaction-scoped target scope. The result is not published automatically.</returns>
-    public RenderFragmentHandle TargetScope(
-        RenderFragmentHandle input,
-        TargetScopeDescription description)
+    public RenderFragmentHandle TargetScope(RenderFragmentHandle input, TargetScopeDescription description)
     {
         ArgumentNullException.ThrowIfNull(description);
         return RecordTargetScope(input, description, raw: false);
@@ -260,9 +255,7 @@ public sealed partial class RenderNodeContext
     /// The non-null caller-owned raw scope contract. Every declared resource must belong to this request family.
     /// </param>
     /// <returns>A new transaction-scoped external-work boundary. The result is not published automatically.</returns>
-    public RenderFragmentHandle RawTargetScope(
-        RenderFragmentHandle input,
-        RawTargetScopeDescription description)
+    public RenderFragmentHandle RawTargetScope(RenderFragmentHandle input, RawTargetScopeDescription description)
     {
         ArgumentNullException.ThrowIfNull(description);
         return RecordTargetScope(input, description, raw: true);
@@ -277,18 +270,20 @@ public sealed partial class RenderNodeContext
     {
         ArgumentNullException.ThrowIfNull(description);
         ValidateDescriptionResources(description.Resources, nameof(description));
-        return GetTransaction().CreateFragment(
-            RenderFragmentKind.RawTargetCommand,
-            description.QueryBounds,
-            EffectiveScale.Unbounded,
-            RenderValueCardinality.None,
-            contributesValuesToTarget: false,
-            canBeUsedAsValueInput: false,
-            hasTargetEffects: true,
-            hasOpaqueExternalWork: true,
-            inputs: [],
-            new RawTargetCommandRenderFragmentPayload(description),
-            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources));
+        return GetTransaction()
+            .CreateFragment(
+                RenderFragmentKind.RawTargetCommand,
+                description.QueryBounds,
+                EffectiveScale.Unbounded,
+                RenderValueCardinality.None,
+                contributesValuesToTarget: false,
+                canBeUsedAsValueInput: false,
+                hasTargetEffects: true,
+                hasOpaqueExternalWork: true,
+                inputs: [],
+                new RawTargetCommandRenderFragmentPayload(description),
+                RenderFragmentHitTest.FromContract(description.HitTest, description.Resources)
+            );
     }
 
     /// <summary>Records a guarded command that consumes declared values and accesses the active target.</summary>
@@ -303,23 +298,24 @@ public sealed partial class RenderNodeContext
     /// <returns>A new transaction-scoped target command. The result is not published automatically.</returns>
     public RenderFragmentHandle TargetCommand(
         IReadOnlyList<RenderFragmentHandle> inputs,
-        TargetCommandDescription description)
-        => TargetCommand(inputs, description, clearsTarget: false);
+        TargetCommandDescription description
+    ) => TargetCommand(inputs, description, clearsTarget: false);
 
     internal RenderFragmentHandle TargetCommand(
         IReadOnlyList<RenderFragmentHandle> inputs,
         TargetCommandDescription description,
-        bool clearsTarget)
+        bool clearsTarget
+    )
     {
         ArgumentNullException.ThrowIfNull(description);
         NodeRecordingTransaction transaction = GetTransaction();
-        ImmutableArray<RenderFragmentReference> references =
-            transaction.GetReferences(inputs, nameof(inputs));
+        ImmutableArray<RenderFragmentReference> references = transaction.GetReferences(inputs, nameof(inputs));
         foreach (RenderFragmentReference reference in references)
             EnsureValueInput(reference, nameof(inputs));
         IReadOnlyList<RenderInputReadback> inputReadbacks = description.ResolveInputReadbacks(
             references.Length,
-            nameof(description));
+            nameof(description)
+        );
         ValidateDescriptionResources(description.Resources, nameof(description));
 
         return transaction.CreateFragment(
@@ -333,13 +329,11 @@ public sealed partial class RenderNodeContext
             hasOpaqueExternalWork: false,
             references,
             new TargetCommandRenderFragmentPayload(description, inputReadbacks, clearsTarget),
-            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources));
+            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources)
+        );
     }
 
-    private RenderFragmentHandle RecordTargetScope(
-        RenderFragmentHandle input,
-        object description,
-        bool raw)
+    private RenderFragmentHandle RecordTargetScope(RenderFragmentHandle input, object description, bool raw)
     {
         NodeRecordingTransaction transaction = GetTransaction();
         RenderFragmentReference reference = transaction.GetReference(input);
@@ -368,13 +362,8 @@ public sealed partial class RenderNodeContext
 
         ValidateDescriptionResources(resourceBindings, nameof(description));
         Rect bounds = boundsContract.TransformBounds(reference.Bounds);
-        EffectiveScale scale = scaleContract.Resolve(
-            [reference.EffectiveScale],
-            bounds,
-            OutputScale,
-            MaxWorkingScale);
-        bool isValueReplayMap = !raw
-            && ((TargetScopeDescription)description).IsValueReplayMap;
+        EffectiveScale scale = scaleContract.Resolve([reference.EffectiveScale], bounds, OutputScale, MaxWorkingScale);
+        bool isValueReplayMap = !raw && ((TargetScopeDescription)description).IsValueReplayMap;
         return transaction.CreateFragment(
             raw ? RenderFragmentKind.RawTargetScope : RenderFragmentKind.TargetScope,
             bounds,
@@ -394,12 +383,12 @@ public sealed partial class RenderNodeContext
             RenderFragmentHitTest.FromContract(hitTestContract, resourceBindings),
             // A scope whose transform composes against the ambient is recorded over the matrix as declared and
             // rewritten once the graph exists, so the bounds recorded here are provisional by construction.
-            hasDirectSymbolicBoundsDependency:
-                description is TargetScopeDescription { AmbientTransform.DependsOnAmbient: true });
+            hasDirectSymbolicBoundsDependency: description
+                is TargetScopeDescription { AmbientTransform.DependsOnAmbient: true }
+        );
     }
 
-    private static Rect CalculateReferenceBounds(
-        IEnumerable<RenderFragmentReference> references)
+    private static Rect CalculateReferenceBounds(IEnumerable<RenderFragmentReference> references)
     {
         Rect result = default;
         foreach (RenderFragmentReference reference in references)
@@ -410,17 +399,17 @@ public sealed partial class RenderNodeContext
         return result;
     }
 
-    private static RenderValueCardinality AggregateCardinality(
-        IEnumerable<RenderFragmentReference> references)
+    private static RenderValueCardinality AggregateCardinality(IEnumerable<RenderFragmentReference> references)
     {
         int minimum = 0;
         int? maximum = 0;
         foreach (RenderFragmentReference reference in references)
         {
             minimum = checked(minimum + reference.ValueCardinality.Minimum);
-            maximum = maximum is null || reference.ValueCardinality.Maximum is null
-                ? null
-                : checked(maximum.Value + reference.ValueCardinality.Maximum.Value);
+            maximum =
+                maximum is null || reference.ValueCardinality.Maximum is null
+                    ? null
+                    : checked(maximum.Value + reference.ValueCardinality.Maximum.Value);
         }
 
         return RenderValueCardinality.Range(minimum, maximum);

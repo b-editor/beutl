@@ -42,7 +42,8 @@ internal sealed record LibraryThumbnailLayout(int FrameCount, int StillIndex)
             index % Columns * FrameSize.Width,
             index / Columns * FrameSize.Height,
             FrameSize.Width,
-            FrameSize.Height);
+            FrameSize.Height
+        );
     }
 }
 
@@ -73,23 +74,22 @@ internal static class LibraryThumbnailRenderer
     internal static readonly MediaTime TransitionLength = MediaTime.FromSeconds(1);
 
     // The lengths above in frames at the thumbnail's frame rate, each a whole number of them.
-    private static readonly int s_effectLengthFrames =
-        (int)EffectLength.ToFrame(LibraryThumbnailLayout.FrameRate, MidpointRounding.ToEven);
-    private static readonly int s_transitionHoldFrames =
-        (int)TransitionHold.ToFrame(LibraryThumbnailLayout.FrameRate, MidpointRounding.ToEven);
-    private static readonly int s_transitionLengthFrames =
-        (int)TransitionLength.ToFrame(LibraryThumbnailLayout.FrameRate, MidpointRounding.ToEven);
+    private static readonly int s_effectLengthFrames = (int)
+        EffectLength.ToFrame(LibraryThumbnailLayout.FrameRate, MidpointRounding.ToEven);
+    private static readonly int s_transitionHoldFrames = (int)
+        TransitionHold.ToFrame(LibraryThumbnailLayout.FrameRate, MidpointRounding.ToEven);
+    private static readonly int s_transitionLengthFrames = (int)
+        TransitionLength.ToFrame(LibraryThumbnailLayout.FrameRate, MidpointRounding.ToEven);
 
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(LibraryThumbnailRenderer));
 
-    public static bool CanRender(Type type)
-        => CanRender(type, hasInstanceFactory: false);
+    public static bool CanRender(Type type) => CanRender(type, hasInstanceFactory: false);
 
     public static bool CanRender(Type type, bool hasInstanceFactory)
     {
         return type is { IsAbstract: false, ContainsGenericParameters: false }
-               && (type.IsAssignableTo(typeof(FilterEffect)) || type.IsAssignableTo(typeof(ClipTransition)))
-               && (hasInstanceFactory || type.GetConstructor(Type.EmptyTypes) != null);
+            && (type.IsAssignableTo(typeof(FilterEffect)) || type.IsAssignableTo(typeof(ClipTransition)))
+            && (hasInstanceFactory || type.GetConstructor(Type.EmptyTypes) != null);
     }
 
     // Whether the types a picker lists under baseType have thumbnails.
@@ -100,8 +100,7 @@ internal static class LibraryThumbnailRenderer
 
     // A transition rests a third of the way through going out, where a dip or a fade still shows the side it hides by
     // half way.
-    public static LibraryThumbnailLayout? GetLayout(Type type)
-        => GetLayout(type, hasInstanceFactory: false);
+    public static LibraryThumbnailLayout? GetLayout(Type type) => GetLayout(type, hasInstanceFactory: false);
 
     public static LibraryThumbnailLayout? GetLayout(Type type, bool hasInstanceFactory)
     {
@@ -146,7 +145,8 @@ internal static class LibraryThumbnailRenderer
         bool stillOnly = false,
         Action<FilterEffect>? configureEffect = null,
         CancellationToken cancellationToken = default,
-        Func<object>? createInstance = null)
+        Func<object>? createInstance = null
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -156,7 +156,8 @@ internal static class LibraryThumbnailRenderer
         Session? session = await RenderThread.Dispatcher.InvokeAsync(
             () => Session.TryCreate(services, type, layout, subject, stillOnly, configureEffect, createInstance),
             DispatchPriority.Low,
-            cancellationToken);
+            cancellationToken
+        );
         if (session == null)
             return null;
 
@@ -167,7 +168,8 @@ internal static class LibraryThumbnailRenderer
                 bool drawn = await RenderThread.Dispatcher.InvokeAsync(
                     () => session.TryRenderFrame(layout.StillIndex, new PixelRect(LibraryThumbnailLayout.FrameSize)),
                     DispatchPriority.Low,
-                    cancellationToken);
+                    cancellationToken
+                );
                 return drawn && session.TakeSheet() is { } still ? new LibraryThumbnailSheet(still, layout) : null;
             }
 
@@ -175,7 +177,10 @@ internal static class LibraryThumbnailRenderer
             {
                 int index = i;
                 bool drawn = await RenderThread.Dispatcher.InvokeAsync(
-                    () => session.TryRenderFrame(index, layout.GetFrameRect(index)), DispatchPriority.Low, cancellationToken);
+                    () => session.TryRenderFrame(index, layout.GetFrameRect(index)),
+                    DispatchPriority.Low,
+                    cancellationToken
+                );
                 if (!drawn)
                     return null;
             }
@@ -192,11 +197,12 @@ internal static class LibraryThumbnailRenderer
         Type type,
         LibraryThumbnailSubject? subject,
         Action<FilterEffect>? configure,
-        Func<object>? createInstance)
+        Func<object>? createInstance
+    )
     {
         object created = createInstance?.Invoke()
-                         ?? Activator.CreateInstance(type)
-                         ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
+            ?? Activator.CreateInstance(type)
+            ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
         var effect = (FilterEffect)created;
         LibraryThumbnailRecipes.Recipe? recipe = LibraryThumbnailRecipes.Find(type);
         // The effect goes on a group around the picture, so a recipe can move the picture as a whole.
@@ -226,7 +232,8 @@ internal static class LibraryThumbnailRenderer
             frame,
             EffectLength,
             CreateElement(LibraryThumbnailSamples.CreateBackdrop(frame), MediaTime.Zero, EffectLength, 0),
-            CreateElement(target, MediaTime.Zero, EffectLength, 1));
+            CreateElement(target, MediaTime.Zero, EffectLength, 1)
+        );
     }
 
     // Out, in and out again. Two sides go back and forth: the first goes out to the other by the transition, which
@@ -234,13 +241,17 @@ internal static class LibraryThumbnailRenderer
     // back the returning side's enter transition, so no element transitions at both ends, which would halve both
     // transitions. Returns the time of the scene each frame of the thumbnail shows, or null for frame by frame.
     private static (Scene Scene, Func<int, MediaTime>? TimeOf) CreateTransitionScene(
-        Type type, LibraryThumbnailSubject? subject, Func<object>? createInstance)
+        Type type,
+        LibraryThumbnailSubject? subject,
+        Func<object>? createInstance
+    )
     {
         MediaTime loop = TransitionHold + TransitionLength + TransitionHold + TransitionLength;
         if (subject is { HasTransitionSides: true } && (subject.TransitionFrom == null || subject.TransitionTo == null))
             return CreateOneSideScene(type, subject, loop, createInstance);
 
-        Func<Drawable> createFirst, createOther;
+        Func<Drawable> createFirst,
+            createOther;
         PixelSize frame;
         if (subject is { TransitionFrom: { } from, TransitionTo: { } to })
         {
@@ -265,7 +276,8 @@ internal static class LibraryThumbnailRenderer
             CreateElement(LibraryThumbnailSamples.CreateBackdrop(frame), MediaTime.Zero, loop, 0),
             outgoing,
             CreateElement(createOther(), TransitionHold + TransitionLength, TransitionHold, 1),
-            returning);
+            returning
+        );
         return (scene, null);
     }
 
@@ -273,7 +285,11 @@ internal static class LibraryThumbnailRenderer
     // nothing at its end, and that is played backwards for the other way. Going out to nothing by a slide, which moves
     // the incoming side over a still outgoing one, the side would otherwise only vanish.
     private static (Scene Scene, Func<int, MediaTime>? TimeOf) CreateOneSideScene(
-        Type type, LibraryThumbnailSubject subject, MediaTime loop, Func<object>? createInstance)
+        Type type,
+        LibraryThumbnailSubject subject,
+        MediaTime loop,
+        Func<object>? createInstance
+    )
     {
         bool entering = subject.TransitionFrom == null;
         LibraryThumbnailSubject.Picture side = (subject.TransitionFrom ?? subject.TransitionTo)!;
@@ -295,7 +311,8 @@ internal static class LibraryThumbnailRenderer
             frame,
             duration,
             CreateElement(LibraryThumbnailSamples.CreateBackdrop(frame), MediaTime.Zero, duration, 0),
-            element);
+            element
+        );
 
         int hold = s_transitionHoldFrames;
         int length = s_transitionLengthFrames;
@@ -320,14 +337,20 @@ internal static class LibraryThumbnailRenderer
 
     // One of a thumbnail's two transitions; an element holds only its own.
     private static ClipTransition CreateTransition(
-        Type type, MediaTime loop, PixelSize frame, Func<object>? createInstance)
+        Type type,
+        MediaTime loop,
+        PixelSize frame,
+        Func<object>? createInstance
+    )
     {
         object created = createInstance?.Invoke()
-                         ?? Activator.CreateInstance(type)
-                         ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
+            ?? Activator.CreateInstance(type)
+            ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
         var transition = (ClipTransition)created;
         if (createInstance == null)
-            LibraryThumbnailRecipes.Find(type)?.Apply(transition, new LibraryThumbnailContext(null, loop, frame.ToSize(1)));
+            LibraryThumbnailRecipes
+                .Find(type)
+                ?.Apply(transition, new LibraryThumbnailContext(null, loop, frame.ToSize(1)));
         // The frames are laid out for this length, whatever a recipe set.
         transition.Duration.Value = TransitionLength;
         return transition;
@@ -339,7 +362,8 @@ internal static class LibraryThumbnailRenderer
         return CreateImage(
             picture.Source,
             100 * picture.Size.Width / picture.Pixels.Width,
-            100 * picture.Size.Height / picture.Pixels.Height);
+            100 * picture.Size.Height / picture.Pixels.Height
+        );
     }
 
     // An image of source scaled by scaleX and scaleY percent, centred. The source comes through an expression, which
@@ -351,11 +375,7 @@ internal static class LibraryThumbnailRenderer
             Source = { Expression = new SharedValueExpression<ImageSource?>(source) },
             Transform =
             {
-                Value = new ScaleTransform
-                {
-                    ScaleX = { Value = scaleX },
-                    ScaleY = { Value = scaleY },
-                }
+                Value = new ScaleTransform { ScaleX = { Value = scaleX }, ScaleY = { Value = scaleY } },
             },
         };
     }
@@ -372,18 +392,20 @@ internal static class LibraryThumbnailRenderer
         return element;
     }
 
-    internal static Scene CreateScene(PixelSize frameSize, MediaTime duration, params ReadOnlySpan<Element> elements)
-        => DetachedScene.Create("beutl-library-thumbnail", "thumbnail.scene", frameSize, duration, elements);
+    internal static Scene CreateScene(PixelSize frameSize, MediaTime duration, params ReadOnlySpan<Element> elements) =>
+        DetachedScene.Create("beutl-library-thumbnail", "thumbnail.scene", frameSize, duration, elements);
 
     // Thumbnails and the content they show are drawn at preview quality, sharing resources, without a render cache.
     internal static SceneRenderer CreateRenderer(Scene scene, SceneRenderServices services, float scale)
     {
         var renderer = new SceneRenderer(
-            scene, services,
+            scene,
+            services,
             RenderIntent.Preview,
             scale,
             disableResourceShare: false,
-            maxWorkingScale: WorkingScaleCeiling.Preview(scale));
+            maxWorkingScale: WorkingScaleCeiling.Preview(scale)
+        );
         try
         {
             renderer.CacheOptions = RenderCacheOptions.Disabled;
@@ -409,7 +431,13 @@ internal static class LibraryThumbnailRenderer
         // The scene is drawn at the scale that makes its frame a thumbnail's width. Resources are shared, so the
         // captured pictures, which stay decoded, are not decoded again, and a sample picture is decoded once for the
         // thumbnails drawing it; nothing else in the scene is shared.
-        private Session(SceneRenderServices services, Type type, Scene scene, Func<int, MediaTime>? timeOf, PixelSize sheetSize)
+        private Session(
+            SceneRenderServices services,
+            Type type,
+            Scene scene,
+            Func<int, MediaTime>? timeOf,
+            PixelSize sheetSize
+        )
         {
             _type = type;
             _timeOf = timeOf;
@@ -418,7 +446,12 @@ internal static class LibraryThumbnailRenderer
             try
             {
                 _sheet = new Bitmap(
-                    sheetSize.Width, sheetSize.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                    sheetSize.Width,
+                    sheetSize.Height,
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Premul,
+                    BitmapColorSpace.Srgb
+                );
             }
             catch
             {
@@ -434,14 +467,21 @@ internal static class LibraryThumbnailRenderer
             LibraryThumbnailSubject? subject,
             bool stillOnly,
             Action<FilterEffect>? configureEffect,
-            Func<object>? createInstance)
+            Func<object>? createInstance
+        )
         {
             try
             {
                 (Scene scene, Func<int, MediaTime>? timeOf) = type.IsAssignableTo(typeof(ClipTransition))
                     ? CreateTransitionScene(type, subject, createInstance)
                     : (CreateEffectScene(type, subject, configureEffect, createInstance), null);
-                return new Session(services, type, scene, timeOf, stillOnly ? LibraryThumbnailLayout.FrameSize : layout.SheetSize);
+                return new Session(
+                    services,
+                    type,
+                    scene,
+                    timeOf,
+                    stillOnly ? LibraryThumbnailLayout.FrameSize : layout.SheetSize
+                );
             }
             catch (Exception ex)
             {
@@ -460,14 +500,18 @@ internal static class LibraryThumbnailRenderer
 
             try
             {
-                MediaTime time = _timeOf?.Invoke(index) ?? MediaTime.FromFrames(index, LibraryThumbnailLayout.FrameRate);
+                MediaTime time = _timeOf?.Invoke(index)
+                    ?? MediaTime.FromFrames(index, LibraryThumbnailLayout.FrameRate);
                 CompositionFrame frame = _renderer.Compositor.EvaluateGraphics(time, LibraryThumbnailLayout.FrameRate);
                 _renderer.Render(frame);
                 // Every frame is read into the same bitmap.
                 _snapshot ??= _renderer.CreateSnapshotBitmap();
                 _renderer.SnapshotInto(_snapshot);
                 using Bitmap converted = _snapshot.Convert(
-                    BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Premul,
+                    BitmapColorSpace.Srgb
+                );
                 _sheet.CopyFrom(converted, cell);
                 return true;
             }

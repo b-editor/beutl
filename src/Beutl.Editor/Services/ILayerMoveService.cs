@@ -12,18 +12,15 @@ namespace Beutl.Editor.Services;
 /// </summary>
 public interface ILayerMoveService
 {
-    LayerMovePlan ApplyMove(
-        Scene scene,
-        int oldLayer,
-        int newLayer,
-        IReadOnlyList<Element> directElements);
+    LayerMovePlan ApplyMove(Scene scene, int oldLayer, int newLayer, IReadOnlyList<Element> directElements);
 }
 
 public sealed record LayerMovePlan(
     int Old,
     int New,
     IReadOnlyList<Element> DirectElements,
-    IReadOnlyList<Element> ShiftedElements)
+    IReadOnlyList<Element> ShiftedElements
+)
 {
     public static readonly LayerMovePlan Noop = new(0, 0, [], []);
 

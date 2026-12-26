@@ -30,18 +30,32 @@ public partial class PlayerViewModel
             // state mismatch so it is visible in telemetry.
             _logger.LogWarning(
                 "TryParseTimecode invoked with no scene loaded. ({SceneId}, Input={Input})",
-                _editViewModel.SceneId, input);
+                _editViewModel.SceneId,
+                input
+            );
             error = GotoTimecodeError.NoScene;
             return false;
         }
 
         Rational rate = GetFrameRate();
-        if (!GotoTimecodeParser.TryParse(
-                input, rate, _editorClock.CurrentTime.Value, Scene.Markers, TimeDisplayFormat.Value, out MediaTime parsed, out error))
+        if (
+            !GotoTimecodeParser.TryParse(
+                input,
+                rate,
+                _editorClock.CurrentTime.Value,
+                Scene.Markers,
+                TimeDisplayFormat.Value,
+                out MediaTime parsed,
+                out error
+            )
+        )
         {
             _logger.LogDebug(
                 "Goto-timecode parse failed. ({SceneId}, Input={Input}, Error={Error})",
-                _editViewModel.SceneId, input, error);
+                _editViewModel.SceneId,
+                input,
+                error
+            );
             return false;
         }
 
@@ -52,9 +66,13 @@ public partial class PlayerViewModel
         }
         catch (OverflowException ex)
         {
-            _logger.LogWarning(ex,
+            _logger.LogWarning(
+                ex,
                 "RoundToFrame overflowed for goto-timecode target. ({SceneId}, Parsed={Parsed}, Rate={Rate})",
-                _editViewModel.SceneId, parsed, rate);
+                _editViewModel.SceneId,
+                parsed,
+                rate
+            );
             error = GotoTimecodeError.OutOfRange;
             return false;
         }
@@ -64,7 +82,11 @@ public partial class PlayerViewModel
         {
             _logger.LogDebug(
                 "Goto-timecode target out of scene range. ({SceneId}, Target={Target}, Range=[{Start}, {End}])",
-                _editViewModel.SceneId, target, Scene.Start.Value, endTime);
+                _editViewModel.SceneId,
+                target,
+                Scene.Start.Value,
+                endTime
+            );
             error = GotoTimecodeError.OutOfRange;
             return false;
         }
@@ -72,14 +94,15 @@ public partial class PlayerViewModel
         return true;
     }
 
-    public static string GetTimecodeErrorMessage(GotoTimecodeError error) => error switch
-    {
-        GotoTimecodeError.InvalidFormat => Strings.GotoTimecode_InvalidFormat,
-        GotoTimecodeError.MarkerNotFound => Strings.GotoTimecode_MarkerNotFound,
-        GotoTimecodeError.NoScene => Strings.GotoTimecode_NoScene,
-        GotoTimecodeError.OutOfRange => Strings.GotoTimecode_OutOfRange,
-        _ => Strings.GotoTimecode_InvalidFormat,
-    };
+    public static string GetTimecodeErrorMessage(GotoTimecodeError error) =>
+        error switch
+        {
+            GotoTimecodeError.InvalidFormat => Strings.GotoTimecode_InvalidFormat,
+            GotoTimecodeError.MarkerNotFound => Strings.GotoTimecode_MarkerNotFound,
+            GotoTimecodeError.NoScene => Strings.GotoTimecode_NoScene,
+            GotoTimecodeError.OutOfRange => Strings.GotoTimecode_OutOfRange,
+            _ => Strings.GotoTimecode_InvalidFormat,
+        };
 
     public void ApplyTimecodeSeek(MediaTime target)
     {

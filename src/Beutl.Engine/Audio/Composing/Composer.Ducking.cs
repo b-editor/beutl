@@ -34,8 +34,13 @@ public partial class Composer
     }
 
     private void ProcessDucking(
-        AudioProcessContext context, Func<int, Guid> layerId, IReadOnlyList<AudioNodeEntry> liveEntries,
-        IEnumerable<AudioNodeEntry> tails, List<MixInput> buffers, bool isPlayback)
+        AudioProcessContext context,
+        Func<int, Guid> layerId,
+        IReadOnlyList<AudioNodeEntry> liveEntries,
+        IEnumerable<AudioNodeEntry> tails,
+        List<MixInput> buffers,
+        bool isPlayback
+    )
     {
         AudioNodeEntry[] entries = [.. liveEntries, .. tails];
         var layers = new Dictionary<Guid, DuckingLayer>();
@@ -57,7 +62,8 @@ public partial class Composer
         var providers = new Dictionary<Guid, DuckingLayer>();
         foreach (AudioNodeEntry entry in entries)
         {
-            if (entry.LevelTaps.Length == 0) continue;
+            if (entry.LevelTaps.Length == 0)
+                continue;
 
             DuckingLayer layer = layers[layerId(entry.Sound.ZIndex.Value)];
             foreach (LevelTapNode tap in entry.LevelTaps)
@@ -120,9 +126,14 @@ public partial class Composer
         {
             while (ready.TryDequeue(out DuckingLayer? layer))
             {
-                var sidechain = layer.SourcePeaks.Count == 0
-                    ? null
-                    : new DuckingNode.SidechainBlock(context.TimeRange.Start, context.SampleRate, layer.SourcePeaks);
+                var sidechain =
+                    layer.SourcePeaks.Count == 0
+                        ? null
+                        : new DuckingNode.SidechainBlock(
+                            context.TimeRange.Start,
+                            context.SampleRate,
+                            layer.SourcePeaks
+                        );
                 var layerBuffers = layer.Dependents.Count > 0 ? new List<MixInput>() : null;
                 foreach (int index in layer.EntryIndices)
                 {
@@ -146,7 +157,8 @@ public partial class Composer
                     layerBuffers?.AddRange(entryBuffers);
                 }
 
-                if (layerBuffers is null) continue;
+                if (layerBuffers is null)
+                    continue;
 
                 layer.Peaks = GetLayerPeaks(layerBuffers);
                 foreach (DuckingLayer dependent in layer.Dependents)
@@ -155,9 +167,10 @@ public partial class Composer
                     {
                         foreach (Guid sourceId in sourceIds)
                         {
-                            AudioBuffer? peaks = sourceId == layer.Id
-                                ? layer.Peaks
-                                : GetTapPeaks(layer, entries, layerId, sourceId, context, sampleCount);
+                            AudioBuffer? peaks =
+                                sourceId == layer.Id
+                                    ? layer.Peaks
+                                    : GetTapPeaks(layer, entries, layerId, sourceId, context, sampleCount);
                             if (peaks is not null)
                                 dependent.SourcePeaks.Add(sourceId, peaks);
                         }
@@ -171,7 +184,8 @@ public partial class Composer
             // Render in dependency order, then add the outputs in the original mix order.
             foreach (List<MixInput>? output in outputs)
             {
-                if (output is null) continue;
+                if (output is null)
+                    continue;
                 buffers.AddRange(output);
                 output.Clear();
             }
@@ -187,7 +201,8 @@ public partial class Composer
 
             foreach (List<MixInput>? output in outputs)
             {
-                if (output is null) continue;
+                if (output is null)
+                    continue;
                 foreach (MixInput input in output)
                     input.Buffer?.Dispose();
             }
@@ -198,9 +213,11 @@ public partial class Composer
     {
         // Detect on the layer's own output. The scene alignment delay is applied when the outputs are mixed,
         // so the delay lines must not advance here.
-        List<MixInput> buffers = inputs.FindAll(input => input.Buffer is not null)
+        List<MixInput> buffers = inputs
+            .FindAll(input => input.Buffer is not null)
             .ConvertAll(input => new MixInput(input.Buffer, null, input.TrailingSilence));
-        if (buffers.Count == 0) return null;
+        if (buffers.Count == 0)
+            return null;
         using var mixed = buffers.Count > 1 ? MixBuffers(buffers, buffers[0].Buffer!.SampleCount) : null;
         AudioBuffer layer = mixed ?? buffers[0].Buffer!;
         var buffer = new AudioBuffer(layer.SampleRate, 1, layer.SampleCount);
@@ -218,12 +235,18 @@ public partial class Composer
 
     // Builds the peaks of a layer that a SoundGroup mixes, from the taps placed on its child branches.
     private AudioBuffer? GetTapPeaks(
-        DuckingLayer layer, AudioNodeEntry[] entries, Func<int, Guid> layerId, Guid sourceId,
-        AudioProcessContext context, int sampleCount)
+        DuckingLayer layer,
+        AudioNodeEntry[] entries,
+        Func<int, Guid> layerId,
+        Guid sourceId,
+        AudioProcessContext context,
+        int sampleCount
+    )
     {
         if (layer.TapPeaks.TryGetValue(sourceId, out AudioBuffer? cached))
             return cached;
-        if (sampleCount == 0) return null;
+        if (sampleCount == 0)
+            return null;
 
         AudioBuffer? peaks = null;
         try
@@ -232,11 +255,13 @@ public partial class Composer
             {
                 foreach (LevelTapNode tap in entries[index].LevelTaps)
                 {
-                    if (layerId(tap.ZIndex) != sourceId) continue;
+                    if (layerId(tap.ZIndex) != sourceId)
+                        continue;
 
                     foreach (LevelTapNode.PeakSegment segment in tap.Segments)
                     {
-                        if (segment.Count == 0) continue;
+                        if (segment.Count == 0)
+                            continue;
 
                         MediaTime segmentEnd = segment.Start + MediaTime.FromSamples(segment.Count, segment.SampleRate);
                         if (segmentEnd <= context.TimeRange.Start || segment.Start >= context.TimeRange.End)
@@ -244,8 +269,13 @@ public partial class Composer
 
                         peaks ??= new AudioBuffer(context.SampleRate, 1, sampleCount);
                         AudioMath.MaxPeaksByTime(
-                            segment.Buffer.GetChannelData(0)[..segment.Count], segment.Start, segment.SampleRate,
-                            peaks.GetChannelData(0), context.TimeRange.Start, context.SampleRate);
+                            segment.Buffer.GetChannelData(0)[..segment.Count],
+                            segment.Start,
+                            segment.SampleRate,
+                            peaks.GetChannelData(0),
+                            context.TimeRange.Start,
+                            context.SampleRate
+                        );
                     }
                 }
             }
@@ -264,7 +294,8 @@ public partial class Composer
     // Discard each edge that leads back to its destination, preserving all other sources of cyclic layers.
     private static bool ReachesLayer(DuckingLayer source, Guid destination, Dictionary<Guid, DuckingLayer> layers)
     {
-        if (source.Sources.Count == 0) return false;
+        if (source.Sources.Count == 0)
+            return false;
         var visited = new HashSet<Guid> { source.Id };
         var pending = new Stack<DuckingLayer>();
         pending.Push(source);
@@ -272,7 +303,8 @@ public partial class Composer
         {
             foreach (Guid id in layer.Sources)
             {
-                if (id == destination) return true;
+                if (id == destination)
+                    return true;
                 if (visited.Add(id) && layers.TryGetValue(id, out DuckingLayer? next))
                     pending.Push(next);
             }

@@ -53,8 +53,8 @@ public class HtmlWorkerProcessTests
     }
 
     [Test]
-    public void Nothing_is_found_where_nothing_is_deployed()
-        => Assert.That(HtmlWorkerProcess.ResolveWorkerExecutable(Path.GetTempPath(), _ => false), Is.Null);
+    public void Nothing_is_found_where_nothing_is_deployed() =>
+        Assert.That(HtmlWorkerProcess.ResolveWorkerExecutable(Path.GetTempPath(), _ => false), Is.Null);
 
     [Test]
     public async Task Starting_without_cef_says_that_it_is_not_installed()
@@ -99,7 +99,11 @@ public class HtmlWorkerProcessTests
 
             Assert.That(secondLink, Is.Not.EqualTo(firstLink), "two workers took the same link");
             Assert.That(Path.GetDirectoryName(firstLink), Is.EqualTo(cef), "the link is inside the CEF folder");
-            Assert.That(new FileInfo(firstLink).LinkTarget, Is.EqualTo(first), "the second worker took over the first one's link");
+            Assert.That(
+                new FileInfo(firstLink).LinkTarget,
+                Is.EqualTo(first),
+                "the second worker took over the first one's link"
+            );
             Assert.That(new FileInfo(secondLink).LinkTarget, Is.EqualTo(second));
 
             Assert.That(HtmlWorkerProcess.TryLinkLauncher(cef, first, out string again), Is.True);
@@ -143,7 +147,11 @@ public class HtmlWorkerProcessTests
 
             Assert.That(new FileInfo(goneLink).LinkTarget, Is.Null, "the link of a worker that is gone was left");
             Assert.That(File.Exists(goneLink), Is.False);
-            Assert.That(new FileInfo(keptLink).LinkTarget, Is.EqualTo(kept), "the link of a worker that is there was taken away");
+            Assert.That(
+                new FileInfo(keptLink).LinkTarget,
+                Is.EqualTo(kept),
+                "the link of a worker that is there was taken away"
+            );
             Assert.That(new FileInfo(currentLink).LinkTarget, Is.EqualTo(current));
             Assert.That(File.ReadAllText(unrelated), Is.EqualTo("not a link"), "a file that is not a link was touched");
         }
@@ -178,15 +186,30 @@ public class HtmlWorkerProcessTests
         string app = MakeFolder();
         try
         {
-            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "host dll"), out string host), Is.True);
+            Assert.That(
+                HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "host dll"), out string host),
+                Is.True
+            );
 
             string release = Path.Combine(cef, "Release");
             string stem = Path.GetFileNameWithoutExtension(host);
             Assert.That(Path.GetDirectoryName(host), Is.EqualTo(release), "next to chrome_elf.dll");
-            Assert.That(stem, Does.Match("^BeutlCefHost-[0-9a-f]{12}$"), "no dot, which the bootstrap cuts the module's name at");
+            Assert.That(
+                stem,
+                Does.Match("^BeutlCefHost-[0-9a-f]{12}$"),
+                "no dot, which the bootstrap cuts the module's name at"
+            );
             Assert.That(File.ReadAllText(host), Is.EqualTo("bootstrap"));
-            Assert.That(File.ReadAllText(Path.Combine(release, stem + ".dll")), Is.EqualTo("host dll"), "the DLL has the executable's name");
-            Assert.That(Directory.GetFiles(release, "*.tmp"), Is.Empty, "what was written beside the file was moved or removed");
+            Assert.That(
+                File.ReadAllText(Path.Combine(release, stem + ".dll")),
+                Is.EqualTo("host dll"),
+                "the DLL has the executable's name"
+            );
+            Assert.That(
+                Directory.GetFiles(release, "*.tmp"),
+                Is.Empty,
+                "what was written beside the file was moved or removed"
+            );
         }
         finally
         {
@@ -230,8 +253,14 @@ public class HtmlWorkerProcessTests
         try
         {
             string release = Path.Combine(cef, "Release");
-            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 1"), out string old), Is.True);
-            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 2"), out string recent), Is.True);
+            Assert.That(
+                HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 1"), out string old),
+                Is.True
+            );
+            Assert.That(
+                HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 2"), out string recent),
+                Is.True
+            );
             string unrelated = Path.Combine(release, "BeutlCefHost-notes.txt");
             File.WriteAllText(unrelated, "not a copy");
             foreach (string path in new[] { old, Path.ChangeExtension(old, ".dll"), unrelated })
@@ -239,7 +268,10 @@ public class HtmlWorkerProcessTests
                 File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
             }
 
-            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 3"), out string current), Is.True);
+            Assert.That(
+                HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 3"), out string current),
+                Is.True
+            );
 
             Assert.That(File.Exists(old), Is.False, "an old copy was left");
             Assert.That(File.Exists(Path.ChangeExtension(old, ".dll")), Is.False);
@@ -263,13 +295,24 @@ public class HtmlWorkerProcessTests
         try
         {
             string library = MakeHostLibrary(app, "host dll");
-            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out _), Is.False, "there is no bootstrap in the CEF folder");
+            Assert.That(
+                HtmlWorkerProcess.TryDeployBootstrap(cef, library, out _),
+                Is.False,
+                "there is no bootstrap in the CEF folder"
+            );
 
             string withBootstrap = MakeCefWithBootstrap();
             try
             {
-                Assert.That(HtmlWorkerProcess.TryDeployBootstrap(withBootstrap, Path.Combine(app, "missing.dll"), out _), Is.False);
-                Assert.That(Directory.GetFiles(Path.Combine(withBootstrap, "Release")), Has.Length.EqualTo(1), "something was left behind");
+                Assert.That(
+                    HtmlWorkerProcess.TryDeployBootstrap(withBootstrap, Path.Combine(app, "missing.dll"), out _),
+                    Is.False
+                );
+                Assert.That(
+                    Directory.GetFiles(Path.Combine(withBootstrap, "Release")),
+                    Has.Length.EqualTo(1),
+                    "something was left behind"
+                );
             }
             finally
             {
@@ -300,9 +343,18 @@ public class HtmlWorkerProcessTests
 
             // A process that runs a file holds it open for reading, with sharing that lets nothing write or delete it.
             using var executable = new FileStream(host, FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var dll = new FileStream(Path.ChangeExtension(host, ".dll"), FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var dll = new FileStream(
+                Path.ChangeExtension(host, ".dll"),
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read
+            );
 
-            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out string again), Is.True, "a second editor could not start its worker");
+            Assert.That(
+                HtmlWorkerProcess.TryDeployBootstrap(cef, library, out string again),
+                Is.True,
+                "a second editor could not start its worker"
+            );
             Assert.That(again, Is.EqualTo(host));
 
             // A copy of another version that is old and in use is left, and does not fail the deploy of this one.
@@ -323,7 +375,13 @@ public class HtmlWorkerProcessTests
     private static (NamedPipeServerStream Host, NamedPipeClientStream Worker) ConnectPair()
     {
         string name = "bt-html-test-" + Guid.NewGuid().ToString("N")[..8];
-        var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var server = new NamedPipeServerStream(
+            name,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous
+        );
         var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
         Task accepted = server.WaitForConnectionAsync();
         client.Connect(TimeSpan.FromSeconds(5));
@@ -343,7 +401,10 @@ public class HtmlWorkerProcessTests
         var closed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         process.AbandonedPageClosed += closed.SetResult;
 
-        process.OnDroppedResponse(host, IpcMessage.Create(5, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse { PageId = 7 }));
+        process.OnDroppedResponse(
+            host,
+            IpcMessage.Create(5, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse { PageId = 7 })
+        );
 
         IpcMessage? request = await worker.ReceiveAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.That(request, Is.Not.Null);
@@ -363,10 +424,18 @@ public class HtmlWorkerProcessTests
         using var process = new HtmlWorkerProcess(() => null, AppContext.BaseDirectory);
 
         process.OnDroppedResponse(host, IpcMessage.CreateError(5, "The page could not be loaded."));
-        process.OnDroppedResponse(host, IpcMessage.Create(6, MessageType.RenderHtmlFrameResult, new HtmlRenderFrameResponse { PageId = 3 }));
-        process.OnDroppedResponse(host, IpcMessage.Create(7, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse { PageId = 0 }));
+        process.OnDroppedResponse(
+            host,
+            IpcMessage.Create(6, MessageType.RenderHtmlFrameResult, new HtmlRenderFrameResponse { PageId = 3 })
+        );
+        process.OnDroppedResponse(
+            host,
+            IpcMessage.Create(7, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse { PageId = 0 })
+        );
 
-        await Assert.ThrowsAsync<TimeoutException>(() => worker.ReceiveAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(400)));
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            worker.ReceiveAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(400))
+        );
     }
 
     [TestCase("[cef:Information] CEF started", LogLevel.Information, "CEF started")]
@@ -380,6 +449,9 @@ public class HtmlWorkerProcessTests
     }
 
     [Test]
-    public void Output_that_is_not_the_worker_log_is_passed_through()
-        => Assert.That(HtmlWorkerLogPump.TryParse("[1219/153825.125023:WARNING:cef/x.cc:83] something", out _, out _), Is.False);
+    public void Output_that_is_not_the_worker_log_is_passed_through() =>
+        Assert.That(
+            HtmlWorkerLogPump.TryParse("[1219/153825.125023:WARNING:cef/x.cc:83] something", out _, out _),
+            Is.False
+        );
 }

@@ -14,11 +14,11 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         string[] lines = CaptionTextUtilities.GetLines(content);
         if (!IsHeader(lines[0]))
         {
-            return CaptionImportResult.Failure(
-            [
+            return CaptionImportResult.Failure([
                 new CaptionDiagnostic(
                     CaptionDiagnosticKinds.InvalidHeader,
-                    "A WebVTT document must begin with WEBVTT."),
+                    "A WebVTT document must begin with WEBVTT."
+                ),
             ]);
         }
 
@@ -48,9 +48,12 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
             }
             if (IsBlock(lines[index], "STYLE") || IsBlock(lines[index], "REGION"))
             {
-                errors.Add(new CaptionDiagnostic(
-                    CaptionDiagnosticKinds.UnsupportedMarkup,
-                    "WebVTT STYLE and REGION blocks cannot be represented and were removed."));
+                errors.Add(
+                    new CaptionDiagnostic(
+                        CaptionDiagnosticKinds.UnsupportedMarkup,
+                        "WebVTT STYLE and REGION blocks cannot be represented and were removed."
+                    )
+                );
                 SkipBlock(lines, ref index);
                 continue;
             }
@@ -60,9 +63,12 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
                 index++;
                 if (index >= lines.Length || !lines[index].Contains("-->", StringComparison.Ordinal))
                 {
-                    errors.Add(new CaptionDiagnostic(
-                        CaptionDiagnosticKinds.InvalidStructure,
-                        "The WebVTT cue identifier is not followed by a timing line."));
+                    errors.Add(
+                        new CaptionDiagnostic(
+                            CaptionDiagnosticKinds.InvalidStructure,
+                            "The WebVTT cue identifier is not followed by a timing line."
+                        )
+                    );
                     SkipBlock(lines, ref index);
                     continue;
                 }
@@ -70,11 +76,7 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
 
             string timingLine = lines[index];
             index++;
-            bool timingIsValid = TryParseTiming(
-                timingLine,
-                errors,
-                out TimeSpan start,
-                out TimeSpan end);
+            bool timingIsValid = TryParseTiming(timingLine, errors, out TimeSpan start, out TimeSpan end);
 
             int textStart = index;
             while (index < lines.Length && lines[index].Length > 0)
@@ -88,19 +90,12 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
                 CaptionMetadata metadata = parsed.Classes is null
                     ? CaptionMetadata.Empty
                     : CaptionMetadata.Empty.Set(CaptionMetadataKeys.WebVttClasses, parsed.Classes);
-                cues.Add(new CaptionCue(
-                    start,
-                    end,
-                    parsed.Text,
-                    parsed.Speaker,
-                    parsed.Language,
-                    metadata));
+                cues.Add(new CaptionCue(start, end, parsed.Text, parsed.Speaker, parsed.Language, metadata));
             }
         }
 
         var document = new CaptionDocument(cues);
-        return cues.Count > 0
-            || errors.All(error => error.Kind == CaptionDiagnosticKinds.UnsupportedMarkup)
+        return cues.Count > 0 || errors.All(error => error.Kind == CaptionDiagnosticKinds.UnsupportedMarkup)
             ? CaptionImportResult.Imported(document, errors)
             : CaptionImportResult.Failure(errors);
     }
@@ -116,10 +111,7 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
             CaptionCodecUtilities.EnsureCueCanExport(cue, i);
             CaptionCodecUtilities.EnsureNoBlankCueLines(cue.Text, i, Format);
             ValidateMetadata(cue, i);
-            (TimeSpan start, TimeSpan end) = CaptionCodecUtilities.QuantizeCue(
-                cue,
-                i,
-                TimeSpan.TicksPerMillisecond);
+            (TimeSpan start, TimeSpan end) = CaptionCodecUtilities.QuantizeCue(cue, i, TimeSpan.TicksPerMillisecond);
 
             builder.Append(CaptionCodecUtilities.FormatWebVttTime(start));
             builder.Append(" --> ");
@@ -132,38 +124,52 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         return builder.ToString();
     }
 
-    private static void AddUnsupportedTextDiagnostics(
-        ParsedWebVttText parsed, List<CaptionDiagnostic> errors)
+    private static void AddUnsupportedTextDiagnostics(ParsedWebVttText parsed, List<CaptionDiagnostic> errors)
     {
         if (parsed.HasMultipleVoiceSpans)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.UnsupportedMarkup,
-                "A WebVTT cue with multiple voice spans cannot be represented by one caption speaker."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.UnsupportedMarkup,
+                    "A WebVTT cue with multiple voice spans cannot be represented by one caption speaker."
+                )
+            );
         }
         else if (parsed.HasPartialVoiceSpan)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.UnsupportedMarkup,
-                "A WebVTT voice span that does not cover the whole cue cannot be represented by one caption speaker."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.UnsupportedMarkup,
+                    "A WebVTT voice span that does not cover the whole cue cannot be represented by one caption speaker."
+                )
+            );
         }
         if (parsed.HasMultipleLanguageSpans)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.UnsupportedMarkup,
-                "A WebVTT cue with multiple language spans cannot be represented by one caption language."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.UnsupportedMarkup,
+                    "A WebVTT cue with multiple language spans cannot be represented by one caption language."
+                )
+            );
         }
         else if (parsed.HasPartialLanguageSpan)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.UnsupportedMarkup,
-                "A WebVTT language span that does not cover the whole cue cannot be represented by one caption language."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.UnsupportedMarkup,
+                    "A WebVTT language span that does not cover the whole cue cannot be represented by one caption language."
+                )
+            );
         }
         if (parsed.HasUnsupportedInlineMarkup)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.UnsupportedMarkup,
-                "WebVTT inline formatting, ruby, and timestamp tags cannot be represented by a plain caption cue."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.UnsupportedMarkup,
+                    "WebVTT inline formatting, ruby, and timestamp tags cannot be represented by a plain caption cue."
+                )
+            );
         }
     }
 
@@ -184,9 +190,7 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
             if (payload[i] == '<')
             {
                 int close = payload.IndexOf('>', i + 1);
-                ReadOnlySpan<char> tagSpan = close >= 0
-                    ? payload.AsSpan(i + 1, close - i - 1)
-                    : [];
+                ReadOnlySpan<char> tagSpan = close >= 0 ? payload.AsSpan(i + 1, close - i - 1) : [];
                 if (close >= 0 && IsRecognizedCueTag(tagSpan))
                 {
                     hasUnsupportedInlineMarkup |= IsUnsupportedInlineCueTag(tagSpan);
@@ -196,8 +200,7 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
                         voiceSpanCount++;
                         if (voiceSpanCount == 1 && !hasTextOutsideVoiceSpan && speaker is null)
                         {
-                            speaker = CanonicalizeVoiceAnnotation(
-                                WebUtility.HtmlDecode(voiceAnnotation));
+                            speaker = CanonicalizeVoiceAnnotation(WebUtility.HtmlDecode(voiceAnnotation));
                         }
                         voiceDepth++;
                     }
@@ -208,12 +211,9 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
                     else if (TryGetAnnotation(tag, "lang", out string languageAnnotation))
                     {
                         languageSpanCount++;
-                        if (languageSpanCount == 1
-                            && !hasTextOutsideLanguageSpan
-                            && language is null)
+                        if (languageSpanCount == 1 && !hasTextOutsideLanguageSpan && language is null)
                         {
-                            language = WebUtility.HtmlDecode(
-                                TrimWebVttWhitespace(languageAnnotation));
+                            language = WebUtility.HtmlDecode(TrimWebVttWhitespace(languageAnnotation));
                         }
                         languageDepth++;
                     }
@@ -239,18 +239,21 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
             EmptyToNull(language),
             EmptyToNull(style),
             voiceSpanCount > 1,
-            voiceSpanCount > 0
-                && (string.IsNullOrEmpty(speaker) || hasTextOutsideVoiceSpan),
+            voiceSpanCount > 0 && (string.IsNullOrEmpty(speaker) || hasTextOutsideVoiceSpan),
             languageSpanCount > 1,
-            languageSpanCount > 0
-                && (string.IsNullOrEmpty(language) || hasTextOutsideLanguageSpan),
-            hasUnsupportedInlineMarkup);
+            languageSpanCount > 0 && (string.IsNullOrEmpty(language) || hasTextOutsideLanguageSpan),
+            hasUnsupportedInlineMarkup
+        );
     }
 
     // Only the annotations before the first text or unknown tag are read here; the caller
     // rescans the whole payload, so the cursor is not returned.
     private static void ReadLeadingAnnotations(
-        string payload, out string? speaker, out string? language, out string? style)
+        string payload,
+        out string? speaker,
+        out string? language,
+        out string? style
+    )
     {
         speaker = null;
         language = null;
@@ -312,12 +315,12 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         if (cue.Speaker is { } speaker)
         {
             string canonical = CanonicalizeVoiceAnnotation(speaker);
-            if (canonical.Length == 0
-                || !string.Equals(speaker, canonical, StringComparison.Ordinal))
+            if (canonical.Length == 0 || !string.Equals(speaker, canonical, StringComparison.Ordinal))
             {
                 throw new CaptionExportException(
                     cueIndex,
-                    "A WebVTT voice annotation must use canonical single-space separation without surrounding whitespace.");
+                    "A WebVTT voice annotation must use canonical single-space separation without surrounding whitespace."
+                );
             }
         }
 
@@ -325,14 +328,16 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         {
             throw new CaptionExportException(
                 cueIndex,
-                "A WebVTT language annotation may contain only ASCII letters, digits, and hyphens.");
+                "A WebVTT language annotation may contain only ASCII letters, digits, and hyphens."
+            );
         }
 
         if (classes is not null && !classes.All(IsClassCharacter))
         {
             throw new CaptionExportException(
                 cueIndex,
-                "A WebVTT class annotation may contain only letters, digits, periods, underscores, and hyphens.");
+                "A WebVTT class annotation may contain only letters, digits, periods, underscores, and hyphens."
+            );
         }
     }
 
@@ -340,26 +345,35 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         string line,
         List<CaptionDiagnostic> errors,
         out TimeSpan start,
-        out TimeSpan end)
+        out TimeSpan end
+    )
     {
         start = default;
         end = default;
-        if (!CaptionCodecUtilities.TrySplitTimingLine(line, out string startText, out string endText)
+        if (
+            !CaptionCodecUtilities.TrySplitTimingLine(line, out string startText, out string endText)
             || !CaptionCodecUtilities.TryParseWebVttTime(startText, out start)
             || !CaptionCodecUtilities.TryParseWebVttTime(endText, out end)
-            || end <= start)
+            || end <= start
+        )
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.InvalidTiming,
-                "The WebVTT timing is malformed or does not end after it starts."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.InvalidTiming,
+                    "The WebVTT timing is malformed or does not end after it starts."
+                )
+            );
             return false;
         }
 
         if (HasCueSettings(line))
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.UnsupportedMarkup,
-                "WebVTT cue settings cannot be represented and were removed."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.UnsupportedMarkup,
+                    "WebVTT cue settings cannot be represented and were removed."
+                )
+            );
         }
 
         return true;
@@ -376,17 +390,17 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         return whitespace >= 0 && !right[(whitespace + 1)..].Trim().IsEmpty;
     }
 
-    private static bool IsHeader(string value)
-        => value.Equals("WEBVTT", StringComparison.Ordinal)
-           || (value.StartsWith("WEBVTT", StringComparison.Ordinal)
-               && value.Length > 6
-               && char.IsWhiteSpace(value[6]));
+    private static bool IsHeader(string value) =>
+        value.Equals("WEBVTT", StringComparison.Ordinal)
+        || (value.StartsWith("WEBVTT", StringComparison.Ordinal) && value.Length > 6 && char.IsWhiteSpace(value[6]));
 
-    private static bool IsBlock(string value, string name)
-        => value.Equals(name, StringComparison.Ordinal)
-           || (value.StartsWith(name, StringComparison.Ordinal)
-               && value.Length > name.Length
-               && char.IsWhiteSpace(value[name.Length]));
+    private static bool IsBlock(string value, string name) =>
+        value.Equals(name, StringComparison.Ordinal)
+        || (
+            value.StartsWith(name, StringComparison.Ordinal)
+            && value.Length > name.Length
+            && char.IsWhiteSpace(value[name.Length])
+        );
 
     private static void SkipBlock(string[] lines, ref int index)
     {
@@ -398,10 +412,12 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
     {
         ReadOnlySpan<char> tag = StripClosingSlash(rawTag);
         ReadOnlySpan<char> name = GetTagName(tag);
-        if (IsInlineFormattingTagName(name)
+        if (
+            IsInlineFormattingTagName(name)
             || name.Equals("v", StringComparison.OrdinalIgnoreCase)
             || name.Equals("lang", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("c", StringComparison.OrdinalIgnoreCase))
+            || name.Equals("c", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return true;
         }
@@ -432,26 +448,20 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         return annotation >= 0 ? tag[..annotation] : tag;
     }
 
-    private static bool IsInlineFormattingTagName(ReadOnlySpan<char> name)
-        => name.Equals("b", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("i", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("u", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("ruby", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("rt", StringComparison.OrdinalIgnoreCase);
+    private static bool IsInlineFormattingTagName(ReadOnlySpan<char> name) =>
+        name.Equals("b", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("i", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("u", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("ruby", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("rt", StringComparison.OrdinalIgnoreCase);
 
-    private static bool HasTagClasses(ReadOnlySpan<char> tag, string name)
-        => tag.Length > name.Length
-            && tag.StartsWith(name, StringComparison.OrdinalIgnoreCase)
-            && tag[name.Length] == '.';
+    private static bool HasTagClasses(ReadOnlySpan<char> tag, string name) =>
+        tag.Length > name.Length && tag.StartsWith(name, StringComparison.OrdinalIgnoreCase) && tag[name.Length] == '.';
 
-    private static bool IsLanguageCharacter(char value)
-        => value is >= 'a' and <= 'z'
-           or >= 'A' and <= 'Z'
-           or >= '0' and <= '9'
-           or '-';
+    private static bool IsLanguageCharacter(char value) =>
+        value is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '-';
 
-    private static bool IsClassCharacter(char value)
-        => char.IsLetterOrDigit(value) || value is '.' or '_' or '-';
+    private static bool IsClassCharacter(char value) => char.IsLetterOrDigit(value) || value is '.' or '_' or '-';
 
     private static int IndexOfAnnotationSeparator(ReadOnlySpan<char> value)
     {
@@ -498,13 +508,9 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         return value[start..end];
     }
 
-    private static bool TryGetAnnotation(
-        string tag,
-        string name,
-        out string annotation)
+    private static bool TryGetAnnotation(string tag, string name, out string annotation)
     {
-        if (tag.Length <= name.Length
-            || !tag.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+        if (tag.Length <= name.Length || !tag.StartsWith(name, StringComparison.OrdinalIgnoreCase))
         {
             annotation = string.Empty;
             return false;
@@ -535,15 +541,12 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         return true;
     }
 
-    private static bool IsClosingTag(string tag, string name)
-        => tag.Length > 1
-           && tag[0] == '/'
-           && TrimWebVttWhitespace(tag[1..]).Equals(
-               name,
-               StringComparison.OrdinalIgnoreCase);
+    private static bool IsClosingTag(string tag, string name) =>
+        tag.Length > 1
+        && tag[0] == '/'
+        && TrimWebVttWhitespace(tag[1..]).Equals(name, StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsWebVttWhitespace(char value)
-        => value is '\t' or '\n' or '\f' or '\r' or ' ';
+    private static bool IsWebVttWhitespace(char value) => value is '\t' or '\n' or '\f' or '\r' or ' ';
 
     private static string? EmptyToNull(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
@@ -556,5 +559,6 @@ public sealed class WebVttCaptionCodec : ICaptionDecoder, ICaptionEncoder
         bool HasPartialVoiceSpan,
         bool HasMultipleLanguageSpans,
         bool HasPartialLanguageSpan,
-        bool HasUnsupportedInlineMarkup);
+        bool HasUnsupportedInlineMarkup
+    );
 }

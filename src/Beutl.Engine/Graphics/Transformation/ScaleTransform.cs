@@ -13,14 +13,16 @@ public sealed partial class ScaleTransform : Transform
         ScanProperties<ScaleTransform>();
     }
 
-    public ScaleTransform(Vector vector, float scale = 100) : this()
+    public ScaleTransform(Vector vector, float scale = 100)
+        : this()
     {
         Scale.Value = scale;
         ScaleX.Value = vector.X;
         ScaleY.Value = vector.Y;
     }
 
-    public ScaleTransform(float x, float y, float scale = 100) : this()
+    public ScaleTransform(float x, float y, float scale = 100)
+        : this()
     {
         Scale.Value = scale;
         ScaleX.Value = x;
@@ -33,7 +35,11 @@ public sealed partial class ScaleTransform : Transform
 
     [Display(Name = nameof(GraphicsStrings.ScaleTransform_ScaleX), ResourceType = typeof(GraphicsStrings))]
     [Unit(PropertyUnit.Percent)]
-    [CombinedEditor(nameof(ScaleY), Name = nameof(GraphicsStrings.ScaleTransform_ScaleXY), ResourceType = typeof(GraphicsStrings))]
+    [CombinedEditor(
+        nameof(ScaleY),
+        Name = nameof(GraphicsStrings.ScaleTransform_ScaleXY),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<float> ScaleX { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.ScaleTransform_ScaleY), ResourceType = typeof(GraphicsStrings))]

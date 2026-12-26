@@ -77,7 +77,11 @@ public class ThemeCaptureTests
         {
             Items =
             {
-                new TabItem { Header = "Timeline", Content = new Avalonia.Controls.TextBlock { Text = "Timeline content", Margin = new Thickness(8) } },
+                new TabItem
+                {
+                    Header = "Timeline",
+                    Content = new Avalonia.Controls.TextBlock { Text = "Timeline content", Margin = new Thickness(8) },
+                },
                 new TabItem { Header = "Library" },
                 new TabItem { Header = "Element Property" },
             },
@@ -124,7 +128,12 @@ public class ThemeCaptureTests
                         Spacing = 10,
                         Children =
                         {
-                            new TextBox { Width = 200, Text = "Disabled", IsEnabled = false },
+                            new TextBox
+                            {
+                                Width = 200,
+                                Text = "Disabled",
+                                IsEnabled = false,
+                            },
                             new ComboBox
                             {
                                 Width = 200,
@@ -154,7 +163,11 @@ public class ThemeCaptureTests
                                         new FluentAvalonia.UI.Controls.FAMenuFlyoutItem { Text = "Cut" },
                                         new FluentAvalonia.UI.Controls.FAMenuFlyoutItem { Text = "Copy" },
                                         new FluentAvalonia.UI.Controls.FAMenuFlyoutSeparator(),
-                                        new FluentAvalonia.UI.Controls.FAToggleMenuFlyoutItem { Text = "Snap to grid", IsChecked = true },
+                                        new FluentAvalonia.UI.Controls.FAToggleMenuFlyoutItem
+                                        {
+                                            Text = "Snap to grid",
+                                            IsChecked = true,
+                                        },
                                     },
                                 },
                             },
@@ -172,11 +185,34 @@ public class ThemeCaptureTests
                             new ToggleSwitch { IsChecked = false },
                         },
                     },
-                    new Slider { Width = 240, Minimum = 0, Maximum = 100, Value = 60, HorizontalAlignment = HorizontalAlignment.Left },
-                    new ProgressBar { Width = 240, Minimum = 0, Maximum = 100, Value = 45, HorizontalAlignment = HorizontalAlignment.Left },
+                    new Slider
+                    {
+                        Width = 240,
+                        Minimum = 0,
+                        Maximum = 100,
+                        Value = 60,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                    },
+                    new ProgressBar
+                    {
+                        Width = 240,
+                        Minimum = 0,
+                        Maximum = 100,
+                        Value = 45,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                    },
                     tabs,
                     listBox,
-                    new Expander { Header = "Expander", IsExpanded = true, Content = new Avalonia.Controls.TextBlock { Text = "Nested content", Margin = new Thickness(8) } },
+                    new Expander
+                    {
+                        Header = "Expander",
+                        IsExpanded = true,
+                        Content = new Avalonia.Controls.TextBlock
+                        {
+                            Text = "Nested content",
+                            Margin = new Thickness(8),
+                        },
+                    },
                 },
             },
         };
@@ -191,14 +227,19 @@ public class ThemeCaptureTests
         for (int layer = 0; layer < 3; layer++)
         {
             await TestShell.AddElementAsync(
-                editor, () => new RectShape(), MediaTime.FromSeconds(layer * 0.5), MediaTime.FromSeconds(2), layer);
+                editor,
+                () => new RectShape(),
+                MediaTime.FromSeconds(layer * 0.5),
+                MediaTime.FromSeconds(2),
+                layer
+            );
         }
 
         var window = new Window
         {
             Content = new EditView { DataContext = editor },
             Width = 1500,
-            Height = 960
+            Height = 960,
         };
         try
         {
@@ -235,7 +276,8 @@ public class ThemeCaptureTests
         {
             foreach (IPropertyEditorContext? context in contexts)
             {
-                if (context == null) continue;
+                if (context == null)
+                    continue;
                 yield return context;
                 if (context is PropertyEditorGroupContext group)
                 {
@@ -249,7 +291,9 @@ public class ThemeCaptureTests
 
         foreach (EngineObjectPropertyViewModel item in tab.Items)
         {
-            foreach (FilterEffectEditorViewModel editor in Flatten(item.Properties).OfType<FilterEffectEditorViewModel>())
+            foreach (
+                FilterEffectEditorViewModel editor in Flatten(item.Properties).OfType<FilterEffectEditorViewModel>()
+            )
             {
                 editor.IsExpanded.Value = true;
             }
@@ -264,12 +308,17 @@ public class ThemeCaptureTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("inspectorcapture");
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(2),
-            Layer: 0,
-            Source: new ElementSource.EngineObject(CreateDecoratedRect))],
-            CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(2),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(CreateDecoratedRect)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
         Element element = editor.Scene.Children.First();
@@ -286,7 +335,7 @@ public class ThemeCaptureTests
         {
             Content = new EditView { DataContext = editor },
             Width = 1600,
-            Height = 1000
+            Height = 1000,
         };
         try
         {
@@ -307,7 +356,7 @@ public class ThemeCaptureTests
         {
             Content = new ElementPropertyTabView { DataContext = closeUpVm },
             Width = 380,
-            Height = 900
+            Height = 900,
         };
         try
         {
@@ -322,10 +371,13 @@ public class ThemeCaptureTests
         }
     }
 
-    private static void ExpandAndSelectLibraryItems(Window window, LibraryItemViewModel group, LibraryItemViewModel selected)
+    private static void ExpandAndSelectLibraryItems(
+        Window window,
+        LibraryItemViewModel group,
+        LibraryItemViewModel selected
+    )
     {
-        TreeView tree = window.GetVisualDescendants().OfType<TreeView>()
-            .First(t => t.Name == "LibraryTree");
+        TreeView tree = window.GetVisualDescendants().OfType<TreeView>().First(t => t.Name == "LibraryTree");
         tree.SelectedItem = selected;
         if (tree.ContainerFromItem(group) is TreeViewItem container)
         {
@@ -350,7 +402,7 @@ public class ThemeCaptureTests
         {
             Content = new EditView { DataContext = editor },
             Width = 1600,
-            Height = 1000
+            Height = 1000,
         };
         try
         {
@@ -370,7 +422,7 @@ public class ThemeCaptureTests
         {
             Content = new LibraryTabView { DataContext = library },
             Width = 380,
-            Height = 900
+            Height = 900,
         };
         try
         {
@@ -418,8 +470,11 @@ public class ThemeCaptureTests
 
         void SelectFileInTree(Window window)
         {
-            if (file == null) return;
-            TreeView tree = window.GetVisualDescendants().OfType<TreeView>()
+            if (file == null)
+                return;
+            TreeView tree = window
+                .GetVisualDescendants()
+                .OfType<TreeView>()
                 .First(t => ReferenceEquals(t.ItemsSource, browser.TreeRootItems));
             tree.SelectedItem = file;
         }
@@ -428,7 +483,7 @@ public class ThemeCaptureTests
         {
             Content = new EditView { DataContext = editor },
             Width = 1600,
-            Height = 1000
+            Height = 1000,
         };
         try
         {
@@ -448,7 +503,7 @@ public class ThemeCaptureTests
         {
             Content = new FileBrowserTabView { DataContext = browser },
             Width = 380,
-            Height = 900
+            Height = 900,
         };
         try
         {
@@ -469,14 +524,18 @@ public class ThemeCaptureTests
     public void Capture_control_gallery_dark()
     {
         UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
-        var window = new Window { Content = BuildGallery(), Width = 860, Height = 940 };
+        var window = new Window
+        {
+            Content = BuildGallery(),
+            Width = 860,
+            Height = 940,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
 
-            var menuButton = window.GetVisualDescendants().OfType<Button>()
-                .First(b => b.Name == "GalleryMenuButton");
+            var menuButton = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "GalleryMenuButton");
             menuButton.Flyout!.ShowAt(menuButton);
             HeadlessTestHelpers.Render(3);
 
@@ -502,9 +561,26 @@ public class ThemeCaptureTests
                 Margin = new Thickness(12),
                 Children =
                 {
-                    new TextBox { Text = "1920", Width = 110, VerticalAlignment = VerticalAlignment.Top },
-                    new ComboBox { ItemsSource = new[] { "Spectrum" }, SelectedIndex = 0, Width = 120, VerticalAlignment = VerticalAlignment.Top },
-                    new ComboBox { ItemsSource = new[] { "Spectrum" }, PlaceholderText = "Select...", Width = 120, VerticalAlignment = VerticalAlignment.Top },
+                    new TextBox
+                    {
+                        Text = "1920",
+                        Width = 110,
+                        VerticalAlignment = VerticalAlignment.Top,
+                    },
+                    new ComboBox
+                    {
+                        ItemsSource = new[] { "Spectrum" },
+                        SelectedIndex = 0,
+                        Width = 120,
+                        VerticalAlignment = VerticalAlignment.Top,
+                    },
+                    new ComboBox
+                    {
+                        ItemsSource = new[] { "Spectrum" },
+                        PlaceholderText = "Select...",
+                        Width = 120,
+                        VerticalAlignment = VerticalAlignment.Top,
+                    },
                 },
             },
             Width = 400,
@@ -528,18 +604,21 @@ public class ThemeCaptureTests
     {
         UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
 
-        var presenter = new BrushEditorFlyoutPresenter
+        var presenter = new BrushEditorFlyoutPresenter { Width = 240, Content = new SimpleColorPicker() };
+        var window = new Window
         {
-            Width = 240,
-            Content = new SimpleColorPicker(),
+            Content = presenter,
+            Width = 320,
+            Height = 520,
         };
-        var window = new Window { Content = presenter, Width = 320, Height = 520 };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
 
-            ToggleButton solidTab = window.GetVisualDescendants().OfType<ToggleButton>()
+            ToggleButton solidTab = window
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
                 .First(b => b.Name == "SolidBrushTabButton");
             solidTab.IsChecked = true;
             HeadlessTestHelpers.Render(3);
@@ -590,7 +669,12 @@ public class ThemeCaptureTests
     public void Capture_control_gallery_light()
     {
         UseCaptureTheme(ThemeVariant.Light, designAccent: null);
-        var window = new Window { Content = BuildGallery(), Width = 860, Height = 940 };
+        var window = new Window
+        {
+            Content = BuildGallery(),
+            Width = 860,
+            Height = 940,
+        };
         try
         {
             window.Show();

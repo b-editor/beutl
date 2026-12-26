@@ -47,7 +47,8 @@ public sealed class EqualizerPropertiesViewModel : IPropertyEditorContext, IServ
 
     public EqualizerEffect? TryGetEqualizerEffect()
     {
-        if (_props.Count == 0) return null;
+        if (_props.Count == 0)
+            return null;
         return _props[0].GetEngineProperty()?.GetOwnerObject() as EqualizerEffect;
     }
 
@@ -79,7 +80,8 @@ public sealed class EqualizerPropertiesViewModel : IPropertyEditorContext, IServ
         Scene? scene = _element?.FindHierarchicalParent<Scene>() ?? serviceProvider.GetService<Scene>();
         if (scene is not null)
         {
-            _sampleRateSubscription = scene.SampleRate.GetObservable()
+            _sampleRateSubscription = scene
+                .SampleRate.GetObservable()
                 .Subscribe(_ => SampleRate.Value = scene.GetSampleRate());
         }
         else
@@ -97,13 +99,9 @@ public sealed class EqualizerPropertiesViewModel : IPropertyEditorContext, IServ
         }
     }
 
-    public void ReadFromJson(JsonObject json)
-    {
-    }
+    public void ReadFromJson(JsonObject json) { }
 
-    public void WriteToJson(JsonObject json)
-    {
-    }
+    public void WriteToJson(JsonObject json) { }
 
     public void Dispose()
     {
@@ -128,16 +126,21 @@ public sealed class EqualizerPropertiesViewModel : IPropertyEditorContext, IServ
 
     private void CreateEditors()
     {
-        if (_editorsCreated) return;
+        if (_editorsCreated)
+            return;
         _editorsCreated = true;
 
         var factory = _parentServices?.GetService<IPropertyEditorFactory>();
-        if (factory == null) return;
+        if (factory == null)
+            return;
 
         var equalizer = TryGetEqualizerEffect();
-        if (equalizer == null) return;
+        if (equalizer == null)
+            return;
 
-        _bandCountAdapter = _props.FirstOrDefault(p => ReferenceEquals(p.GetEngineProperty(), equalizer.BandCountOption));
+        _bandCountAdapter = _props.FirstOrDefault(p =>
+            ReferenceEquals(p.GetEngineProperty(), equalizer.BandCountOption)
+        );
         if (_bandCountAdapter != null)
         {
             BandCountEditor.Value = factory.CreateEditor(_bandCountAdapter);
@@ -168,7 +171,8 @@ public sealed class EqualizerPropertiesViewModel : IPropertyEditorContext, IServ
     {
         var equalizer = TryGetEqualizerEffect();
         var factory = _parentServices?.GetService<IPropertyEditorFactory>();
-        if (equalizer == null || factory == null) return;
+        if (equalizer == null || factory == null)
+            return;
         RebuildBands(equalizer, factory);
     }
 

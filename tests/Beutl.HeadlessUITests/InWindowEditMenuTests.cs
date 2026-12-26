@@ -42,7 +42,11 @@ public sealed class InWindowEditMenuTests
         SelectText();
         host.OpenEdit(keyboard);
         if (!keyboard)
-            HeadlessCapture.SaveIfRequested(host.FindEditItem(Strings.Copy), nameof(InWindowEditMenuTests), "edit-menu-after");
+            HeadlessCapture.SaveIfRequested(
+                host.FindEditItem(Strings.Copy),
+                nameof(InWindowEditMenuTests),
+                "edit-menu-after"
+            );
         host.InvokeEdit(Strings.Copy, keyboard);
         Assert.That(await host.Clipboard.TryGetTextAsync(), Is.EqualTo("selected"));
         Assert.That(host.Box.SelectedText, Is.EqualTo("selected"));
@@ -86,7 +90,12 @@ public sealed class InWindowEditMenuTests
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("timeline-edit-menu");
         await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(1));
-        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.FromSeconds(2), MediaTime.FromSeconds(1));
+        await TestShell.AddElementAsync(
+            editor,
+            () => new RectShape(),
+            MediaTime.FromSeconds(2),
+            MediaTime.FromSeconds(1)
+        );
         Element first = scene.Children[0];
         Element second = scene.Children[1];
         string firstJson = CoreSerializer.SerializeToJsonString(first);
@@ -257,7 +266,12 @@ public sealed class InWindowEditMenuTests
             input ??= Box;
             Grid.SetRow(input, 2);
             ((Grid)_view.Content!).Children.Add(input);
-            Window = new Window { Content = _view, Width = 1000, Height = 680 };
+            Window = new Window
+            {
+                Content = _view,
+                Width = 1000,
+                Height = 680,
+            };
             Window.Show();
             ClipboardHelper.OverrideClipboard = Clipboard;
             Menu = _view.FindControl<Menu>("MenuBar")!;
@@ -269,10 +283,11 @@ public sealed class InWindowEditMenuTests
         public Window Window { get; }
         public IClipboard Clipboard => Window.Clipboard!;
         public Menu Menu { get; }
-        public TextBox Box { get; } = new() { Text = "Before selected after", VerticalAlignment = VerticalAlignment.Bottom };
+        public TextBox Box { get; } =
+            new() { Text = "Before selected after", VerticalAlignment = VerticalAlignment.Bottom };
 
-        public MenuItem FindEditItem(string header)
-            => _edit.Items.OfType<MenuItem>().Single(item => Equals(item.Header, header));
+        public MenuItem FindEditItem(string header) =>
+            _edit.Items.OfType<MenuItem>().Single(item => Equals(item.Header, header));
 
         public void RunEdit(string header, bool keyboard)
         {

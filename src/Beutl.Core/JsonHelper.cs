@@ -21,33 +21,36 @@ public static class JsonHelper
     // switch to the real application logger.
     private static ILogger Logger => Log.GetLoggerOnceConfigured(ref s_logger, typeof(JsonHelper));
 
-    public static JsonWriterOptions WriterOptions { get; } = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Indented = true,
-        NewLine = "\n",
-    };
-
-    public static JsonSerializerOptions SerializerOptions { get; } = new()
-    {
-        WriteIndented = true,
-        NewLine = "\n",
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        TypeInfoResolver = null,
-        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals | JsonNumberHandling.AllowReadingFromString,
-        Converters =
+    public static JsonWriterOptions WriterOptions { get; } =
+        new()
         {
-            new OptionalJsonConverter(),
-            new CultureInfoConverter(),
-            new DirectoryInfoConverter(),
-            new FileInfoConverter(),
-            new CoreSerializableJsonConverter(),
-            new Vector2JsonConverter(),
-            new Vector3JsonConverter(),
-            new Vector4JsonConverter(),
-            new QuaternionJsonConverter()
-        }
-    };
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            Indented = true,
+            NewLine = "\n",
+        };
+
+    public static JsonSerializerOptions SerializerOptions { get; } =
+        new()
+        {
+            WriteIndented = true,
+            NewLine = "\n",
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            TypeInfoResolver = null,
+            NumberHandling =
+                JsonNumberHandling.AllowNamedFloatingPointLiterals | JsonNumberHandling.AllowReadingFromString,
+            Converters =
+            {
+                new OptionalJsonConverter(),
+                new CultureInfoConverter(),
+                new DirectoryInfoConverter(),
+                new FileInfoConverter(),
+                new CoreSerializableJsonConverter(),
+                new Vector2JsonConverter(),
+                new Vector3JsonConverter(),
+                new Vector4JsonConverter(),
+                new QuaternionJsonConverter(),
+            },
+        };
 
     public static JsonConverter GetOrCreateConverterInstance(Type converterType)
     {
@@ -63,8 +66,7 @@ public static class JsonHelper
         }
     }
 
-    public static void JsonSave(this JsonNode node, string filename)
-        => JsonSave(node, filename, unixFileMode: null);
+    public static void JsonSave(this JsonNode node, string filename) => JsonSave(node, filename, unixFileMode: null);
 
     internal static void JsonSave(this JsonNode node, string filename, UnixFileMode? unixFileMode)
     {
@@ -80,21 +82,29 @@ public static class JsonHelper
         bool journal,
         UnixFileMode? unixFileMode = null,
         bool isCompatibilityGate = false,
-        ProjectFileGuard? projectGuard = null)
+        ProjectFileGuard? projectGuard = null
+    )
     {
         string tmp = $"{path}.{Guid.NewGuid():N}.tmp";
         // The gate is written before the files it covers, so it never waits for the end of a batch.
         StorageWriteTransaction? batch = journal && !isCompatibilityGate ? StorageWriteTransaction.CurrentBatch : null;
         try
         {
-            using (var stream = StorageWriteTransaction.CreateTemporaryFile(
-                       tmp, path, privateContents: unixFileMode.HasValue))
+            using (
+                var stream = StorageWriteTransaction.CreateTemporaryFile(
+                    tmp,
+                    path,
+                    privateContents: unixFileMode.HasValue
+                )
+            )
             using (var writer = new Utf8JsonWriter(stream, WriterOptions))
             {
                 write(writer);
                 writer.Flush();
-                if (batch is null) stream.Flush(flushToDisk: true);
-                else StorageWriteTransaction.FlushAheadOfBatch(stream);
+                if (batch is null)
+                    stream.Flush(flushToDisk: true);
+                else
+                    StorageWriteTransaction.FlushAheadOfBatch(stream);
             }
 
             if (batch is not null)
@@ -136,7 +146,8 @@ public static class JsonHelper
         {
             try
             {
-                if (File.Exists(tmp)) File.Delete(tmp);
+                if (File.Exists(tmp))
+                    File.Delete(tmp);
             }
             catch
             {
@@ -148,7 +159,8 @@ public static class JsonHelper
 
     public static JsonNode? JsonRestore(string filename)
     {
-        if (!File.Exists(filename)) return null;
+        if (!File.Exists(filename))
+            return null;
         using var stream = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
@@ -200,9 +212,11 @@ public static class JsonHelper
         {
             obj.TryGetPropertyValue("$type", out JsonNode? typeNode);
 
-            if (typeNode is JsonValue typeValue
+            if (
+                typeNode is JsonValue typeValue
                 && typeValue.TryGetValue(out string? typeStr)
-                && !string.IsNullOrWhiteSpace(typeStr))
+                && !string.IsNullOrWhiteSpace(typeStr)
+            )
             {
                 result = typeStr;
             }
@@ -216,7 +230,11 @@ public static class JsonHelper
         obj["$type"] = TypeFormat.ToString(type);
     }
 
-    public static bool TryGetPropertyValueAsJsonValue<T>(this JsonObject obj, string propertyName, [NotNullWhen(true)] out T? value)
+    public static bool TryGetPropertyValueAsJsonValue<T>(
+        this JsonObject obj,
+        string propertyName,
+        [NotNullWhen(true)] out T? value
+    )
     {
         value = default;
         return obj.TryGetPropertyValue(propertyName, out JsonNode? node)

@@ -43,8 +43,7 @@ public static class CaptionTextWrapper
                     output.Add(segment);
 
                     int nextElement = breakElement;
-                    while (nextElement < boundaries.Length
-                           && IsWhiteSpace(remaining, boundaries, nextElement))
+                    while (nextElement < boundaries.Length && IsWhiteSpace(remaining, boundaries, nextElement))
                     {
                         nextElement++;
                     }

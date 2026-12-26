@@ -28,6 +28,7 @@ internal sealed class SettingsSyncExtensionSettingsDocument : SettingsSyncScoped
     private readonly ICoreReadOnlyList<Extension> _extensions;
     private readonly ExtensionRules _rules;
     private readonly object _gate = new();
+
     // What the loaded extensions sync. Replaced as a whole when an extension comes or goes, never changed, so a cycle
     // on another thread walks the one it took. Nothing of an extension is kept once it has gone, by type or otherwise:
     // its assembly must be free to unload.
@@ -57,10 +58,16 @@ internal sealed class SettingsSyncExtensionSettingsDocument : SettingsSyncScoped
     // setting was PerEnvironment in an earlier version of the extension, and it would hide the edit from that
     // environment, where nothing shows that it has a value of its own.
     public override IEnumerable<SettingsSyncWrite> ToWrites(
-        SettingsSyncLocalChange change, SettingsSyncEditScope scope, IReadOnlySet<string> splitKeys)
+        SettingsSyncLocalChange change,
+        SettingsSyncEditScope scope,
+        IReadOnlySet<string> splitKeys
+    )
     {
-        if (!change.Removed && _rules.IsSynced(change.Key, out SettingSyncScope keyScope)
-            && keyScope == SettingSyncScope.Shared)
+        if (
+            !change.Removed
+            && _rules.IsSynced(change.Key, out SettingSyncScope keyScope)
+            && keyScope == SettingSyncScope.Shared
+        )
         {
             return [new SettingsSyncWrite(change.Key, SettingsSyncSlot.Every, change.Value)];
         }
@@ -161,8 +168,11 @@ internal sealed class SettingsSyncExtensionSettingsDocument : SettingsSyncScoped
     // already: extensionsSettings.json keeps one set of settings per type.
     private Entry? TryJoin(Extension extension, List<Entry> entries)
     {
-        if (extension.Settings is not { } settings || extension.GetType().FullName is not { } name
-            || entries.Exists(entry => entry.Section.Name == name))
+        if (
+            extension.Settings is not { } settings
+            || extension.GetType().FullName is not { } name
+            || entries.Exists(entry => entry.Section.Name == name)
+        )
         {
             return null;
         }
@@ -192,7 +202,11 @@ internal sealed class SettingsSyncExtensionSettingsDocument : SettingsSyncScoped
     }
 
     private sealed record Entry(
-        Extension Extension, Section Section, EventHandler Handler, Dictionary<string, SettingSyncScope> Scopes);
+        Extension Extension,
+        Section Section,
+        EventHandler Handler,
+        Dictionary<string, SettingSyncScope> Scopes
+    );
 
     private sealed class State(Entry[] entries)
     {
@@ -212,8 +226,8 @@ internal sealed class SettingsSyncExtensionSettingsDocument : SettingsSyncScoped
 
     private sealed class ExtensionRules(SettingsSyncExtensionSettingsDocument document) : SettingsSyncKeyRules
     {
-        public override bool IsSynced(string key, out SettingSyncScope scope)
-            => document._state.Scopes.TryGetValue(key, out scope);
+        public override bool IsSynced(string key, out SettingSyncScope scope) =>
+            document._state.Scopes.TryGetValue(key, out scope);
 
         // An edit of an extension that is not loaded now was recorded while it was, and is written as it was recorded:
         // its scope cannot be asked for, and dropping the edit would lose it. That happens at startup, when a cycle
@@ -229,7 +243,8 @@ internal sealed class SettingsSyncExtensionSettingsDocument : SettingsSyncScoped
             if (dot <= 0 || state.Names.Contains(entry.Key[..dot]))
                 return false;
 
-            scope = entry.Slot == SettingsSyncSlot.Environment ? SettingSyncScope.PerEnvironment : SettingSyncScope.Shared;
+            scope =
+                entry.Slot == SettingsSyncSlot.Environment ? SettingSyncScope.PerEnvironment : SettingSyncScope.Shared;
             return true;
         }
     }

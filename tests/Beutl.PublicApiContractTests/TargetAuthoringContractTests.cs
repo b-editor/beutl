@@ -9,8 +9,9 @@ public sealed class TargetAuthoringContractTests
 {
     private static readonly Rect s_bounds = new(0, 0, 8, 6);
     private static readonly RenderResourceSlot<CommandPayload> s_payloadSlot = new();
-    private static OpaqueRenderDescription SourceDescription(Color color)
-        => OpaqueRenderDescription.Create(
+
+    private static OpaqueRenderDescription SourceDescription(Color color) =>
+        OpaqueRenderDescription.Create(
             color,
             static (session, current) =>
             {
@@ -21,23 +22,23 @@ public sealed class TargetAuthoringContractTests
             OpaqueRenderBoundsContract.Source(s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
 
-    private static TargetCommandDescription SlotReadingCommand(
-        CommandState state,
-        RenderResourceBinding payload)
-        => TargetCommandDescription.Create(
+    private static TargetCommandDescription SlotReadingCommand(CommandState state, RenderResourceBinding payload) =>
+        TargetCommandDescription.Create(
             state,
             static (session, current) => session.UseResource(s_payloadSlot, payload =>
-            {
-                payload.Uses++;
-                current.Executions++;
-                session.ReplaceAffectedRegion(current.Color);
-            }),
+                {
+                    payload.Uses++;
+                    current.Executions++;
+                    session.ReplaceAffectedRegion(current.Color);
+                }),
             TargetRegion.Region(s_bounds),
             s_bounds,
             RenderHitTestContract.OutputBounds,
-            resources: [payload]);
+            resources: [payload]
+        );
 
     [Test]
     public void ATargetCommand_UsesTheResourceBoundToItsDeclaredSlot()
@@ -47,9 +48,7 @@ public sealed class TargetAuthoringContractTests
         using var node = new DelegateNode(context =>
         {
             RenderResource<CommandPayload> token = context.Borrow(payload);
-            context.Publish(context.TargetCommand(
-                [],
-                SlotReadingCommand(state, s_payloadSlot.Bind(token))));
+            context.Publish(context.TargetCommand([], SlotReadingCommand(state, s_payloadSlot.Bind(token))));
         });
 
         using RenderNodeRasterization rasterization = Rasterize(node);
@@ -66,13 +65,16 @@ public sealed class TargetAuthoringContractTests
     public void ATargetCommand_RejectsAHitTestForAnEmptyQueryRegion()
     {
         Assert.That(
-            () => TargetCommandDescription.Create(
-                (byte)0,
-                static (_, _) => { },
-                TargetRegion.Region(s_bounds),
-                Rect.Empty,
-                RenderHitTestContract.OutputBounds),
-            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("hitTest"));
+            () =>
+                TargetCommandDescription.Create(
+                    (byte)0,
+                    static (_, _) => { },
+                    TargetRegion.Region(s_bounds),
+                    Rect.Empty,
+                    RenderHitTestContract.OutputBounds
+                ),
+            Throws.TypeOf<ArgumentException>().With.Property("ParamName").EqualTo("hitTest")
+        );
     }
 
     [Test]
@@ -80,14 +82,19 @@ public sealed class TargetAuthoringContractTests
     {
         int snapshots = 0;
         using var node = new DelegateNode(context =>
-            context.Publish(context.TargetCommand(
-                [],
-                RenderDescriptionFactory.TargetCommand(
-                    session => session.UseSnapshot(_ => snapshots++),
-                    TargetRegion.Region(s_bounds),
-                    Rect.Empty,
-                    RenderHitTestContract.None,
-                    access: TargetAccess.Readback))));
+            context.Publish(
+                context.TargetCommand(
+                    [],
+                    RenderDescriptionFactory.TargetCommand(
+                        session => session.UseSnapshot(_ => snapshots++),
+                        TargetRegion.Region(s_bounds),
+                        Rect.Empty,
+                        RenderHitTestContract.None,
+                        access: TargetAccess.Readback
+                    )
+                )
+            )
+        );
 
         using RenderNodeRasterization rasterization = Rasterize(node);
 
@@ -99,12 +106,17 @@ public sealed class TargetAuthoringContractTests
     {
         int executions = 0;
         using var node = new DelegateNode(context =>
-            context.Publish(context.RawTargetCommand(
-                RawTargetCommandDescription.Create<Action<RawTargetCommandSession>>(
-                    _ => executions++,
-                    static (session, action) => action(session),
-                    Rect.Empty,
-                    RenderHitTestContract.None))));
+            context.Publish(
+                context.RawTargetCommand(
+                    RawTargetCommandDescription.Create<Action<RawTargetCommandSession>>(
+                        _ => executions++,
+                        static (session, action) => action(session),
+                        Rect.Empty,
+                        RenderHitTestContract.None
+                    )
+                )
+            )
+        );
 
         using RenderNodeRasterization rasterization = Rasterize(node);
 
@@ -146,11 +158,13 @@ public sealed class TargetAuthoringContractTests
             RenderHitTestContract.AnyInput,
             RenderScaleContract.MapInputSupply(
                 static supply => supply,
-                static demand => EffectiveScale.At(demand.Value * 2)),
-            transformSpace: RenderScopeTransformSpace.InputLogical);
-        using var node = new DelegateNode(context => context.Publish(context.TargetScope(
-            context.OpaqueSource(SourceDescription(Colors.White)),
-            inputLogical)));
+                static demand => EffectiveScale.At(demand.Value * 2)
+            ),
+            transformSpace: RenderScopeTransformSpace.InputLogical
+        );
+        using var node = new DelegateNode(context =>
+            context.Publish(context.TargetScope(context.OpaqueSource(SourceDescription(Colors.White)), inputLogical))
+        );
 
         using RenderNodeRasterization rasterization = Rasterize(node);
 
@@ -161,13 +175,19 @@ public sealed class TargetAuthoringContractTests
     public void ARawCommandAddressesItsResourceByTheSlotItDeclared()
     {
         var payload = new CommandPayload();
-        using var node = new DelegateNode(context => context.Publish(context.RawTargetCommand(
-            RawTargetCommandDescription.Create(
-                (byte)0,
-                static (session, _) => session.UseResource(s_payloadSlot, static bound => bound.Uses++),
-                Rect.Empty,
-                RenderHitTestContract.None,
-                resources: [s_payloadSlot.Bind(context.Borrow(payload))]))));
+        using var node = new DelegateNode(context =>
+            context.Publish(
+                context.RawTargetCommand(
+                    RawTargetCommandDescription.Create(
+                        (byte)0,
+                        static (session, _) => session.UseResource(s_payloadSlot, static bound => bound.Uses++),
+                        Rect.Empty,
+                        RenderHitTestContract.None,
+                        resources: [s_payloadSlot.Bind(context.Borrow(payload))]
+                    )
+                )
+            )
+        );
 
         using RenderNodeRasterization rasterization = Rasterize(node);
 
@@ -180,15 +200,16 @@ public sealed class TargetAuthoringContractTests
         return renderer.Rasterize();
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
             node,
             new RenderNodeRenderRequest
             {
                 Intent = RenderIntent.Preview,
                 TargetDomain = s_bounds,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
     private sealed class PreparationCountingNode : RenderNode
     {

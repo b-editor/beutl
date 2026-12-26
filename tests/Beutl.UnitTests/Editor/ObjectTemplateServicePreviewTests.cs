@@ -14,8 +14,11 @@ public class ObjectTemplateServicePreviewTests
     private ObjectTemplateService _templates = null!;
 
     [SetUp]
-    public void SetUpTemplates() => _templates = new ObjectTemplateService(TestFonts.RenderServices,
-        Path.Combine(Path.GetTempPath(), $"beutl-templates-{Guid.NewGuid():N}"));
+    public void SetUpTemplates() =>
+        _templates = new ObjectTemplateService(
+            TestFonts.RenderServices,
+            Path.Combine(Path.GetTempPath(), $"beutl-templates-{Guid.NewGuid():N}")
+        );
 
     [TearDown]
     public void DisposeTemplates()
@@ -53,8 +56,10 @@ public class ObjectTemplateServicePreviewTests
         }
         finally
         {
-            if (Directory.Exists(staging)) Directory.Delete(staging, true);
-            if (Directory.Exists(destination)) Directory.Delete(destination, true);
+            if (Directory.Exists(staging))
+                Directory.Delete(staging, true);
+            if (Directory.Exists(destination))
+                Directory.Delete(destination, true);
         }
     }
 
@@ -65,11 +70,10 @@ public class ObjectTemplateServicePreviewTests
         {
             Width = { Value = 100 },
             Height = { Value = 100 },
-            Fill = { Value = new SolidColorBrush(Colors.Red) }
+            Fill = { Value = new SolidColorBrush(Colors.Red) },
         };
 
-        ObjectTemplateItem? item = await _templates
-            .AddFromInstanceAsync(shape, $"preview-{Guid.NewGuid():N}");
+        ObjectTemplateItem? item = await _templates.AddFromInstanceAsync(shape, $"preview-{Guid.NewGuid():N}");
 
         Assert.That(item, Is.Not.Null);
         Assert.That(item!.Preview, Is.Not.Null.And.Not.Empty);
@@ -82,8 +86,10 @@ public class ObjectTemplateServicePreviewTests
     [Test]
     public async Task AddFromInstanceAsync_SavesTheTemplateEvenWithoutAPreview()
     {
-        ObjectTemplateItem? item = await _templates
-            .AddFromInstanceAsync(new Audio.Effects.AudioEffectGroup(), $"silent-{Guid.NewGuid():N}");
+        ObjectTemplateItem? item = await _templates.AddFromInstanceAsync(
+            new Audio.Effects.AudioEffectGroup(),
+            $"silent-{Guid.NewGuid():N}"
+        );
 
         Assert.That(item, Is.Not.Null);
         Assert.That(item!.Preview, Is.Null);
@@ -93,10 +99,10 @@ public class ObjectTemplateServicePreviewTests
     [Test]
     public async Task TryLoadFromFile_ReturnsNullForMalformedPathWhenItemsAreCached()
     {
-        ObjectTemplateItem? item = await _templates
-            .AddFromInstanceAsync(
-                new Audio.Effects.AudioEffectGroup(),
-                $"malformed-path-{Guid.NewGuid():N}");
+        ObjectTemplateItem? item = await _templates.AddFromInstanceAsync(
+            new Audio.Effects.AudioEffectGroup(),
+            $"malformed-path-{Guid.NewGuid():N}"
+        );
         Assert.That(item, Is.Not.Null);
 
         ObjectTemplateItem? result = _templates.TryLoadFromFile("\0");
@@ -109,9 +115,7 @@ public class ObjectTemplateServicePreviewTests
     {
         ObjectTemplateService service = _templates;
         string name = $"DisplayName-{Guid.NewGuid():N}";
-        ObjectTemplateItem? item = await service.AddFromInstanceAsync(
-            new Audio.Effects.AudioEffectGroup(),
-            name);
+        ObjectTemplateItem? item = await service.AddFromInstanceAsync(new Audio.Effects.AudioEffectGroup(), name);
         Assert.That(item, Is.Not.Null);
 
         string alternateCase = name.ToLowerInvariant();
@@ -124,15 +128,14 @@ public class ObjectTemplateServicePreviewTests
     {
         ObjectTemplateService service = _templates;
         string name = $"CaseSensitive-{Guid.NewGuid():N}";
-        ObjectTemplateItem? item = await service.AddFromInstanceAsync(
-            new Audio.Effects.AudioEffectGroup(),
-            name);
+        ObjectTemplateItem? item = await service.AddFromInstanceAsync(new Audio.Effects.AudioEffectGroup(), name);
         Assert.That(item, Is.Not.Null);
 
         string originalPath = item!.FilePath!;
         string alternatePath = Path.Combine(
             Path.GetDirectoryName(originalPath)!,
-            Path.GetFileName(originalPath).ToLowerInvariant());
+            Path.GetFileName(originalPath).ToLowerInvariant()
+        );
         try
         {
             if (File.Exists(alternatePath))
@@ -143,9 +146,7 @@ public class ObjectTemplateServicePreviewTests
             File.Copy(originalPath, alternatePath);
             service.RefreshFromFileSystem();
 
-            string?[] loadedPaths = service.FindByBaseType(item.BaseType)
-                .Select(x => x.FilePath)
-                .ToArray();
+            string?[] loadedPaths = service.FindByBaseType(item.BaseType).Select(x => x.FilePath).ToArray();
             Assert.Multiple(() =>
             {
                 Assert.That(loadedPaths, Does.Contain(originalPath));
@@ -155,9 +156,7 @@ public class ObjectTemplateServicePreviewTests
             File.Delete(originalPath);
             service.RefreshFromFileSystem();
 
-            loadedPaths = service.FindByBaseType(item.BaseType)
-                .Select(x => x.FilePath)
-                .ToArray();
+            loadedPaths = service.FindByBaseType(item.BaseType).Select(x => x.FilePath).ToArray();
             Assert.Multiple(() =>
             {
                 Assert.That(loadedPaths, Does.Not.Contain(originalPath));
@@ -169,9 +168,7 @@ public class ObjectTemplateServicePreviewTests
             File.Delete(alternatePath);
             service.RefreshFromFileSystem();
 
-            loadedPaths = service.FindByBaseType(item.BaseType)
-                .Select(x => x.FilePath)
-                .ToArray();
+            loadedPaths = service.FindByBaseType(item.BaseType).Select(x => x.FilePath).ToArray();
             Assert.Multiple(() =>
             {
                 Assert.That(loadedPaths, Does.Contain(originalPath));
@@ -192,12 +189,11 @@ public class ObjectTemplateServicePreviewTests
         ObjectTemplateService service = _templates;
         ObjectTemplateItem? item = await service.AddFromInstanceAsync(
             new Audio.Effects.AudioEffectGroup(),
-            $"Dangling-{Guid.NewGuid():N}");
+            $"Dangling-{Guid.NewGuid():N}"
+        );
         Assert.That(item, Is.Not.Null);
         string originalPath = item!.FilePath!;
-        string aliasPath = Path.Combine(
-            Path.GetDirectoryName(originalPath)!,
-            $"dangling-{Guid.NewGuid():N}.json");
+        string aliasPath = Path.Combine(Path.GetDirectoryName(originalPath)!, $"dangling-{Guid.NewGuid():N}.json");
         try
         {
             SymbolicLinks.CreateOrIgnore(aliasPath, originalPath);
@@ -207,7 +203,8 @@ public class ObjectTemplateServicePreviewTests
 
             Assert.That(
                 service.FindByBaseType(item.BaseType).Select(template => template.FilePath),
-                Does.Not.Contain(originalPath));
+                Does.Not.Contain(originalPath)
+            );
         }
         finally
         {
@@ -222,20 +219,17 @@ public class ObjectTemplateServicePreviewTests
     {
         ObjectTemplateService service = _templates;
         string templates = service.DirectoryPath;
-        string tempRoot = Path.Combine(
-            Path.GetTempPath(),
-            $"template-retarget-{Guid.NewGuid():N}");
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"template-retarget-{Guid.NewGuid():N}");
         string firstTarget = Path.Combine(tempRoot, "first.json");
         string secondTarget = Path.Combine(tempRoot, "second.json");
         string alias = Path.Combine(templates, $"retarget-{Guid.NewGuid():N}.json");
         Directory.CreateDirectory(tempRoot);
         Directory.CreateDirectory(templates);
-        ObjectTemplateItem first = ObjectTemplateItem.CreateFromInstance(
-            new Audio.Effects.AudioEffectGroup(),
-            "first");
+        ObjectTemplateItem first = ObjectTemplateItem.CreateFromInstance(new Audio.Effects.AudioEffectGroup(), "first");
         ObjectTemplateItem second = ObjectTemplateItem.CreateFromInstance(
             new Audio.Effects.AudioEffectGroup(),
-            "second");
+            "second"
+        );
         File.WriteAllText(firstTarget, ObjectTemplateItem.ToJson(first).ToJsonString());
         File.WriteAllText(secondTarget, ObjectTemplateItem.ToJson(second).ToJsonString());
         File.SetLastWriteTimeUtc(firstTarget, DateTime.UtcNow);
@@ -245,7 +239,8 @@ public class ObjectTemplateServicePreviewTests
             SymbolicLinks.CreateOrIgnore(alias, firstTarget);
 
             service.RestoreItems();
-            ObjectTemplateItem loadedFirst = service.FindByBaseType(first.BaseType)
+            ObjectTemplateItem loadedFirst = service
+                .FindByBaseType(first.BaseType)
                 .Single(item => string.Equals(item.FilePath, alias, StringComparison.Ordinal));
             Assert.That(loadedFirst.Id, Is.EqualTo(first.Id));
 
@@ -253,7 +248,8 @@ public class ObjectTemplateServicePreviewTests
             File.CreateSymbolicLink(alias, secondTarget);
             service.RefreshFromFileSystem();
 
-            ObjectTemplateItem loadedSecond = service.FindByBaseType(first.BaseType)
+            ObjectTemplateItem loadedSecond = service
+                .FindByBaseType(first.BaseType)
                 .Single(item => string.Equals(item.FilePath, alias, StringComparison.Ordinal));
             Assert.That(loadedSecond.Id, Is.EqualTo(second.Id));
         }
@@ -271,19 +267,19 @@ public class ObjectTemplateServicePreviewTests
         ObjectTemplateService service = _templates;
         ObjectTemplateItem? item = await service.AddFromInstanceAsync(
             new Audio.Effects.AudioEffectGroup(),
-            $"deduplicate-{Guid.NewGuid():N}");
+            $"deduplicate-{Guid.NewGuid():N}"
+        );
         Assert.That(item, Is.Not.Null);
         string originalPath = item!.FilePath!;
-        string aliasPath = Path.Combine(
-            Path.GetDirectoryName(originalPath)!,
-            $"alias-{Guid.NewGuid():N}.json");
+        string aliasPath = Path.Combine(Path.GetDirectoryName(originalPath)!, $"alias-{Guid.NewGuid():N}.json");
         try
         {
             SymbolicLinks.CreateOrIgnore(aliasPath, originalPath);
 
             service.RestoreItems();
 
-            string?[] matchingPaths = service.FindByBaseType(item.BaseType)
+            string?[] matchingPaths = service
+                .FindByBaseType(item.BaseType)
                 .Select(template => template.FilePath)
                 .Where(path => path == originalPath || path == aliasPath)
                 .ToArray();
@@ -301,18 +297,15 @@ public class ObjectTemplateServicePreviewTests
     public void RefreshFromFileSystem_removes_an_alias_whose_target_was_deleted()
     {
         ObjectTemplateService service = _templates;
-        string targetRoot = Path.Combine(
-            Path.GetTempPath(),
-            $"template-dangling-target-{Guid.NewGuid():N}");
+        string targetRoot = Path.Combine(Path.GetTempPath(), $"template-dangling-target-{Guid.NewGuid():N}");
         string targetPath = Path.Combine(targetRoot, "target.json");
-        string aliasPath = Path.Combine(
-            service.DirectoryPath,
-            $"dangling-alias-{Guid.NewGuid():N}.json");
+        string aliasPath = Path.Combine(service.DirectoryPath, $"dangling-alias-{Guid.NewGuid():N}.json");
         Directory.CreateDirectory(targetRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(aliasPath)!);
         ObjectTemplateItem template = ObjectTemplateItem.CreateFromInstance(
             new Audio.Effects.AudioEffectGroup(),
-            "dangling-alias");
+            "dangling-alias"
+        );
         File.WriteAllText(targetPath, ObjectTemplateItem.ToJson(template).ToJsonString());
         try
         {
@@ -321,19 +314,22 @@ public class ObjectTemplateServicePreviewTests
             service.RestoreItems();
             Assert.That(
                 service.FindByBaseType(template.BaseType).Select(item => item.FilePath),
-                Does.Contain(aliasPath));
+                Does.Contain(aliasPath)
+            );
 
             File.Delete(targetPath);
             service.RefreshFromFileSystem();
 
             Assert.That(
                 service.FindByBaseType(template.BaseType).Select(item => item.FilePath),
-                Does.Not.Contain(aliasPath));
+                Does.Not.Contain(aliasPath)
+            );
         }
         finally
         {
             File.Delete(aliasPath);
-            if (Directory.Exists(targetRoot)) Directory.Delete(targetRoot, recursive: true);
+            if (Directory.Exists(targetRoot))
+                Directory.Delete(targetRoot, recursive: true);
             service.RestoreItems();
         }
     }
@@ -344,10 +340,12 @@ public class ObjectTemplateServicePreviewTests
         ObjectTemplateService service = _templates;
         ObjectTemplateItem? first = await service.AddFromInstanceAsync(
             new Audio.Effects.AudioEffectGroup(),
-            $"converging-first-{Guid.NewGuid():N}");
+            $"converging-first-{Guid.NewGuid():N}"
+        );
         ObjectTemplateItem? second = await service.AddFromInstanceAsync(
             new Audio.Effects.AudioEffectGroup(),
-            $"converging-second-{Guid.NewGuid():N}");
+            $"converging-second-{Guid.NewGuid():N}"
+        );
         Assert.That(first, Is.Not.Null);
         Assert.That(second, Is.Not.Null);
         string firstPath = first!.FilePath!;
@@ -359,7 +357,8 @@ public class ObjectTemplateServicePreviewTests
 
             service.RefreshFromFileSystem();
 
-            string?[] matchingPaths = service.FindByBaseType(first.BaseType)
+            string?[] matchingPaths = service
+                .FindByBaseType(first.BaseType)
                 .Select(item => item.FilePath)
                 .Where(path => path == firstPath || path == secondPath)
                 .ToArray();

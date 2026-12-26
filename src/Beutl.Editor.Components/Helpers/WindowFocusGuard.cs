@@ -16,6 +16,7 @@ internal static class WindowFocusGuard
 {
     private static readonly ConditionalWeakTable<WindowBase, object> s_guarded = [];
     private static readonly ConditionalWeakTable<Window, State> s_states = [];
+
     // Not active any more while the user is in another app.
     private static WeakReference<Window>? s_lastActive;
     private static bool s_isInstalled;
@@ -29,20 +30,24 @@ internal static class WindowFocusGuard
             return;
 
         s_isInstalled = true;
-        WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>(static (changed, e) =>
-        {
-            if (e.GetNewValue<bool>())
-                s_lastActive = new(changed);
-        });
+        WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>(
+            static (changed, e) =>
+            {
+                if (e.GetNewValue<bool>())
+                    s_lastActive = new(changed);
+            }
+        );
         InputElement.GettingFocusEvent.AddClassHandler<InputElement>(OnGettingFocus);
     }
 
     // A dialog in window has closed, and would have given the focus back to the window that the user came from.
     public static void ReturnFocus(Window window)
     {
-        if (!window.IsActive
+        if (
+            !window.IsActive
             || window.FocusManager?.GetFocusedElement() is not null
-            || !s_states.TryGetValue(window, out State? state))
+            || !s_states.TryGetValue(window, out State? state)
+        )
         {
             return;
         }
@@ -63,13 +68,13 @@ internal static class WindowFocusGuard
             KeepForLater(window, e);
     }
 
-    private static bool IsUserInAnotherOne(Window window)
-        => s_lastActive is { } reference
-           && reference.TryGetTarget(out Window? user)
-           && user is { IsActive: true, IsVisible: true }
-           && FindGuarded(user) is { } used
-           && FindGuarded(window) is { } guarded
-           && used != guarded;
+    private static bool IsUserInAnotherOne(Window window) =>
+        s_lastActive is { } reference
+        && reference.TryGetTarget(out Window? user)
+        && user is { IsActive: true, IsVisible: true }
+        && FindGuarded(user) is { } used
+        && FindGuarded(window) is { } guarded
+        && used != guarded;
 
     private static void KeepForLater(Window window, FocusChangingEventArgs e)
     {
@@ -86,9 +91,11 @@ internal static class WindowFocusGuard
     // The user has come, and the window gives the focus to what had it there before.
     private static void GiveToWhatWantedIt(Window window, FocusChangingEventArgs e)
     {
-        if (!s_states.TryGetValue(window, out State? state)
+        if (
+            !s_states.TryGetValue(window, out State? state)
             || Take(window, state) is not { } wanted
-            || wanted == e.NewFocusedElement)
+            || wanted == e.NewFocusedElement
+        )
         {
             return;
         }
@@ -104,9 +111,11 @@ internal static class WindowFocusGuard
         var window = (Window)sender!;
         Dispatcher.UIThread.Post(() =>
         {
-            if (s_states.TryGetValue(window, out State? state)
+            if (
+                s_states.TryGetValue(window, out State? state)
                 && Take(window, state) is { } wanted
-                && window.FocusManager?.GetFocusedElement() is null)
+                && window.FocusManager?.GetFocusedElement() is null
+            )
             {
                 wanted.Focus();
             }
@@ -121,9 +130,11 @@ internal static class WindowFocusGuard
         return wanted;
     }
 
-    private static bool CanFocus(IInputElement element)
-        => element is Visual { IsEffectivelyVisible: true } visual and IInputElement { Focusable: true, IsEffectivelyEnabled: true }
-           && visual.IsAttachedToVisualTree();
+    private static bool CanFocus(IInputElement element) =>
+        element
+            is Visual { IsEffectivelyVisible: true } visual
+                and IInputElement { Focusable: true, IsEffectivelyEnabled: true }
+        && visual.IsAttachedToVisualTree();
 
     // The one added here that window is, or belongs to.
     private static WindowBase? FindGuarded(WindowBase? window)

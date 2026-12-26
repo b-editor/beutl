@@ -11,7 +11,9 @@ namespace Beutl.UnitTests.Editor.VersionControl;
 [TestFixture]
 public class VersionControlCombineModeTests
 {
-    private readonly Dictionary<string, Queue<TaskCompletionSource<CombineHistoryPreview>>> _previews = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Queue<TaskCompletionSource<CombineHistoryPreview>>> _previews = new(
+        StringComparer.Ordinal
+    );
     private Mock<IProjectVersionControlCoordinator> _coordinator = null!;
     private ReactivePropertySlim<IProjectVersionControlService?> _source = null!;
     private VersionControlTabViewModel _viewModel = null!;
@@ -25,27 +27,41 @@ public class VersionControlCombineModeTests
         var service = new Mock<IProjectVersionControlService>();
         string root = Path.Combine(Path.GetTempPath(), "beutl-version-control-combine-mode");
         service.SetupGet(x => x.Repository).Returns(new RepositoryInfo(root, root));
-        service.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50, 0), LfsInstalled: false));
-        service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
+        service
+            .Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50, 0), LfsInstalled: false)
+            );
+        service
+            .Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new WorkspaceStatus("main", 0, 0, [], false));
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        service
+            .Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(commits);
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _coordinator = new Mock<IProjectVersionControlCoordinator>();
-        _coordinator.Setup(x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .Returns((string sha, bool _, CancellationToken token) =>
-            {
-                _lastPreviewToken = token;
-                return NextPreview(sha).Task;
-            });
+        _coordinator
+            .Setup(x =>
+                x.PreviewCombineHistoryAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(
+                (string sha, bool _, CancellationToken token) =>
+                {
+                    _lastPreviewToken = token;
+                    return NextPreview(sha).Task;
+                }
+            );
         _source = new ReactivePropertySlim<IProjectVersionControlService?>(service.Object);
         _viewModel = new VersionControlTabViewModel(
             Mock.Of<ToolTabExtension>(),
-            Mock.Of<IEditorContext>(context => context.GetService(typeof(Beutl.Services.INotificationService)) == new Beutl.Services.NotificationService()),
+            Mock.Of<IEditorContext>(context =>
+                context.GetService(typeof(Beutl.Services.INotificationService))
+                == new Beutl.Services.NotificationService()
+            ),
             _source,
             _coordinator.Object,
-            action => action());
+            action => action()
+        );
         await _viewModel.Initialization;
         Assert.That(_viewModel.Commits, Has.Count.EqualTo(5));
         Assert.That(_viewModel.CanCombineHistory.Value, Is.True);
@@ -72,26 +88,47 @@ public class VersionControlCombineModeTests
             Assert.That(_viewModel.IsCombining.Value, Is.True);
             Assert.That(_viewModel.CombineBoundary.Value, Is.SameAs(picked));
             Assert.That(_viewModel.ShowLoadMore.Value, Is.False);
-            Assert.That(_viewModel.Commits.Select(row => row.IsInCombineRange.Value), Is.EqualTo(new[] { false, false, true, true, true }));
-            Assert.That(_viewModel.Commits.Select(row => row.CombineContentOpacity.Value), Is.EqualTo(new[] { 1, 1, 1, 0.4, 0.4 }));
-            Assert.That(_viewModel.Commits.Select(row => row.IsCombineBoundary.Value), Is.EqualTo(new[] { false, false, true, false, false }));
-            Assert.That(_viewModel.Commits.Select(row => row.IsCombineRangeEnd.Value), Is.EqualTo(new[] { false, false, false, false, true }));
+            Assert.That(
+                _viewModel.Commits.Select(row => row.IsInCombineRange.Value),
+                Is.EqualTo(new[] { false, false, true, true, true })
+            );
+            Assert.That(
+                _viewModel.Commits.Select(row => row.CombineContentOpacity.Value),
+                Is.EqualTo(new[] { 1, 1, 1, 0.4, 0.4 })
+            );
+            Assert.That(
+                _viewModel.Commits.Select(row => row.IsCombineBoundary.Value),
+                Is.EqualTo(new[] { false, false, true, false, false })
+            );
+            Assert.That(
+                _viewModel.Commits.Select(row => row.IsCombineRangeEnd.Value),
+                Is.EqualTo(new[] { false, false, false, false, true })
+            );
             Assert.That(picked.ShowsCombineHeader.Value, Is.True);
             Assert.That(
                 _viewModel.CombineHeaderText.Value,
-                Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryHeaderFormat, 128)));
+                Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryHeaderFormat, 128))
+            );
             Assert.That(
                 _viewModel.CombineSummaryText.Value,
-                Is.EqualTo(string.Format(
-                    Strings.VersionControl_CombineHistoryFreedFormat,
-                    MediaFileInfo.FormatFileSize(1_288_490_189))));
+                Is.EqualTo(
+                    string.Format(
+                        Strings.VersionControl_CombineHistoryFreedFormat,
+                        MediaFileInfo.FormatFileSize(1_288_490_189)
+                    )
+                )
+            );
             Assert.That(
                 _viewModel.CombineTagsText.Value,
-                Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryRemovedTagsFormat, "v0.9, beta-2")));
+                Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryRemovedTagsFormat, "v0.9, beta-2"))
+            );
             Assert.That(_viewModel.IsCombinePreviewLoading.Value, Is.False);
             Assert.That(_viewModel.ConfirmCombineCommand.CanExecute(), Is.True);
         });
-        _coordinator.Verify(x => x.PreviewCombineHistoryAsync(picked.Commit.Sha, true, It.IsAny<CancellationToken>()), Times.Once);
+        _coordinator.Verify(
+            x => x.PreviewCombineHistoryAsync(picked.Commit.Sha, true, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
     }
 
     [Test]
@@ -108,9 +145,15 @@ public class VersionControlCombineModeTests
         {
             // The previous numbers stay while the new preview runs.
             Assert.That(_viewModel.IsCombinePreviewLoading.Value, Is.True);
-            Assert.That(_viewModel.CombineHeaderText.Value, Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryHeaderFormat, 4)));
+            Assert.That(
+                _viewModel.CombineHeaderText.Value,
+                Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryHeaderFormat, 4))
+            );
             Assert.That(_viewModel.ConfirmCombineCommand.CanExecute(), Is.False);
-            Assert.That(_viewModel.Commits.Select(row => row.IsInCombineRange.Value), Is.EqualTo(new[] { false, false, false, true, true }));
+            Assert.That(
+                _viewModel.Commits.Select(row => row.IsInCombineRange.Value),
+                Is.EqualTo(new[] { false, false, false, true, true })
+            );
         });
 
         _viewModel.MoveCombineBoundary(third);
@@ -121,15 +164,24 @@ public class VersionControlCombineModeTests
         {
             Assert.That(_viewModel.CombineBoundary.Value, Is.SameAs(third));
             Assert.That(_viewModel.IsCombinePreviewLoading.Value, Is.False);
-            Assert.That(_viewModel.CombineSummaryText.Value, Is.EqualTo(Strings.VersionControl_CombineHistoryNothingToCombine));
+            Assert.That(
+                _viewModel.CombineSummaryText.Value,
+                Is.EqualTo(Strings.VersionControl_CombineHistoryNothingToCombine)
+            );
             Assert.That(_viewModel.CombineHeaderText.Value, Is.Empty);
             Assert.That(third.ShowsCombineHeader.Value, Is.False);
             // Nothing to combine: Combine stays disabled.
             Assert.That(_viewModel.ConfirmCombineCommand.CanExecute(), Is.False);
         });
         // Only the first preview fetches.
-        _coordinator.Verify(x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Once);
-        _coordinator.Verify(x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), false, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _coordinator.Verify(
+            x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), true, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        _coordinator.Verify(
+            x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), false, It.IsAny<CancellationToken>()),
+            Times.Exactly(2)
+        );
     }
 
     [Test]
@@ -143,10 +195,16 @@ public class VersionControlCombineModeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(_viewModel.CombineHeaderText.Value, Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryHeaderFormat, 3)));
+            Assert.That(
+                _viewModel.CombineHeaderText.Value,
+                Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryHeaderFormat, 3))
+            );
             Assert.That(_viewModel.ConfirmCombineCommand.CanExecute(), Is.True);
         });
-        _coordinator.Verify(x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
+        _coordinator.Verify(
+            x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
     }
 
     [Test]
@@ -211,7 +269,10 @@ public class VersionControlCombineModeTests
     {
         VersionControlCommitViewModel picked = _viewModel.Commits[2];
         var cycle = new TaskCompletionSource<RemoteOpResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _coordinator.Setup(x => x.CombineHistoryAsync(picked.Commit.Sha, It.IsAny<IProgress<string>?>(), It.IsAny<CancellationToken>()))
+        _coordinator
+            .Setup(x =>
+                x.CombineHistoryAsync(picked.Commit.Sha, It.IsAny<IProgress<string>?>(), It.IsAny<CancellationToken>())
+            )
             .Returns(cycle.Task);
         picked.CombineHistoryCommand.Execute();
         Complete(picked, Preview(3, 2048));
@@ -235,8 +296,10 @@ public class VersionControlCombineModeTests
             Assert.That(_viewModel.IsCombineRunning.Value, Is.False);
         });
         _coordinator.Verify(
-            x => x.CombineHistoryAsync(picked.Commit.Sha, It.IsAny<IProgress<string>?>(), It.IsAny<CancellationToken>()),
-            Times.Once);
+            x =>
+                x.CombineHistoryAsync(picked.Commit.Sha, It.IsAny<IProgress<string>?>(), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
     }
 
     private TaskCompletionSource<CombineHistoryPreview> NextPreview(string sha)
@@ -251,18 +314,25 @@ public class VersionControlCombineModeTests
         return completion;
     }
 
-    private void Complete(VersionControlCommitViewModel row, CombineHistoryPreview preview)
-        => _previews[row.Commit.Sha].Dequeue().SetResult(preview);
+    private void Complete(VersionControlCommitViewModel row, CombineHistoryPreview preview) =>
+        _previews[row.Commit.Sha].Dequeue().SetResult(preview);
 
-    private static CombineHistoryPreview Preview(int count, long freed, params string[] tags)
-        => Preview(count, freed, hasChanges: true, tags);
+    private static CombineHistoryPreview Preview(int count, long freed, params string[] tags) =>
+        Preview(count, freed, hasChanges: true, tags);
 
-    private static CombineHistoryPreview Preview(int count, long freed, bool hasChanges, params string[] tags)
-        => new(new string('a', 40), DateTimeOffset.UnixEpoch, count, freed, tags, hasChanges, ResumesPendingPush: false);
+    private static CombineHistoryPreview Preview(int count, long freed, bool hasChanges, params string[] tags) =>
+        new(new string('a', 40), DateTimeOffset.UnixEpoch, count, freed, tags, hasChanges, ResumesPendingPush: false);
 
     private static CommitInfo CreateCommit(int index)
     {
         string sha = index.ToString("x40", System.Globalization.CultureInfo.InvariantCulture);
-        return new CommitInfo(sha, sha[..7], $"commit {index}", "Beutl Test", new DateTimeOffset(2026, 1, index, 0, 0, 0, TimeSpan.Zero), SnapshotKind.Save);
+        return new CommitInfo(
+            sha,
+            sha[..7],
+            $"commit {index}",
+            "Beutl Test",
+            new DateTimeOffset(2026, 1, index, 0, 0, 0, TimeSpan.Zero),
+            SnapshotKind.Save
+        );
     }
 }

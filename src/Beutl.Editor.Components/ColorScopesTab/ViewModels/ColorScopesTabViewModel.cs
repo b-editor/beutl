@@ -23,24 +23,28 @@ public sealed class ColorScopesTabViewModel : IToolContext
         _player = editorContext.GetRequiredService<IPreviewPlayer>();
         SourceBitmap.Value = _player.PreviewImage.Value;
 
-        _player.AfterRendered.CombineLatest(IsSelected)
+        _player
+            .AfterRendered.CombineLatest(IsSelected)
             .Subscribe(_ =>
             {
-                if (!IsSelected.Value) return;
+                if (!IsSelected.Value)
+                    return;
 
                 SourceBitmap.Value = _player.PreviewImage.Value;
                 RefreshRequested?.Invoke(this, EventArgs.Empty);
             })
             .DisposeWith(_disposables);
 
-        SelectedScopeType.Skip(1)
+        SelectedScopeType
+            .Skip(1)
             .Subscribe(_ => RefreshRequested?.Invoke(this, EventArgs.Empty))
             .DisposeWith(_disposables);
 
         Header = SelectedScopeType
             .Select(t => ToolTabHeaderHelper.Compose(Strings.ColorScopes, LocalizeScopeType(t)))
             .ToReadOnlyReactivePropertySlim(
-                ToolTabHeaderHelper.Compose(Strings.ColorScopes, LocalizeScopeType(SelectedScopeType.Value)))
+                ToolTabHeaderHelper.Compose(Strings.ColorScopes, LocalizeScopeType(SelectedScopeType.Value))
+            )
             .DisposeWith(_disposables)!;
     }
 
@@ -79,15 +83,16 @@ public sealed class ColorScopesTabViewModel : IToolContext
         _disposables.Dispose();
     }
 
-    internal static string LocalizeScopeType(ColorScopeType type) => type switch
-    {
-        ColorScopeType.Waveform => Strings.Waveform,
-        ColorScopeType.Histogram => Strings.Histogram,
-        ColorScopeType.Vectorscope => Strings.Vectorscope,
-        ColorScopeType.FalseColor => Strings.FalseColor,
-        ColorScopeType.Zebra => Strings.Zebra,
-        _ => Strings.ColorScopes,
-    };
+    internal static string LocalizeScopeType(ColorScopeType type) =>
+        type switch
+        {
+            ColorScopeType.Waveform => Strings.Waveform,
+            ColorScopeType.Histogram => Strings.Histogram,
+            ColorScopeType.Vectorscope => Strings.Vectorscope,
+            ColorScopeType.FalseColor => Strings.FalseColor,
+            ColorScopeType.Zebra => Strings.Zebra,
+            _ => Strings.ColorScopes,
+        };
 
     public object? GetService(Type serviceType)
     {
@@ -96,35 +101,50 @@ public sealed class ColorScopesTabViewModel : IToolContext
 
     public void ReadFromJson(JsonObject json)
     {
-        if (json.TryGetPropertyValueAsJsonValue("scopeType", out int scopeType)
-            && Enum.IsDefined(typeof(ColorScopeType), scopeType))
+        if (
+            json.TryGetPropertyValueAsJsonValue("scopeType", out int scopeType)
+            && Enum.IsDefined(typeof(ColorScopeType), scopeType)
+        )
         {
             SelectedScopeType.Value = (ColorScopeType)scopeType;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("waveformMode", out int mode)
-            && Enum.IsDefined(typeof(WaveformMode), mode))
+        if (
+            json.TryGetPropertyValueAsJsonValue("waveformMode", out int mode)
+            && Enum.IsDefined(typeof(WaveformMode), mode)
+        )
         {
             WaveformMode.Value = (WaveformMode)mode;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("waveformHdrRange", out float waveformHdr) && waveformHdr >= MinHdrRange)
+        if (
+            json.TryGetPropertyValueAsJsonValue("waveformHdrRange", out float waveformHdr)
+            && waveformHdr >= MinHdrRange
+        )
         {
             WaveformHdrRange.Value = waveformHdr;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("histogramMode", out int histogramMode)
-            && Enum.IsDefined(typeof(HistogramMode), histogramMode))
+        if (
+            json.TryGetPropertyValueAsJsonValue("histogramMode", out int histogramMode)
+            && Enum.IsDefined(typeof(HistogramMode), histogramMode)
+        )
         {
             HistogramMode.Value = (HistogramMode)histogramMode;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("histogramHdrRange", out float histogramHdr) && histogramHdr >= MinHdrRange)
+        if (
+            json.TryGetPropertyValueAsJsonValue("histogramHdrRange", out float histogramHdr)
+            && histogramHdr >= MinHdrRange
+        )
         {
             HistogramHdrRange.Value = histogramHdr;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("falseColorHdrRange", out float falseColorHdr) && falseColorHdr >= MinHdrRange)
+        if (
+            json.TryGetPropertyValueAsJsonValue("falseColorHdrRange", out float falseColorHdr)
+            && falseColorHdr >= MinHdrRange
+        )
         {
             FalseColorHdrRange.Value = falseColorHdr;
         }
@@ -144,8 +164,10 @@ public sealed class ColorScopesTabViewModel : IToolContext
             ZebraHdrRange.Value = zebraHdr;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("colorSpace", out int colorSpace)
-            && Enum.IsDefined(typeof(ScopeColorSpace), colorSpace))
+        if (
+            json.TryGetPropertyValueAsJsonValue("colorSpace", out int colorSpace)
+            && Enum.IsDefined(typeof(ScopeColorSpace), colorSpace)
+        )
         {
             ColorSpace.Value = (ScopeColorSpace)colorSpace;
         }

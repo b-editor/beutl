@@ -33,7 +33,8 @@ internal sealed partial class ClipTransitionPresenter : Drawable
 
         protected override void RenderCore(GraphicsContext2D context)
         {
-            if (TransitionResource is not { IsDisposed: false } transition) return;
+            if (TransitionResource is not { IsDisposed: false } transition)
+                return;
 
             transition.Draw(new ClipTransitionContext(context, From, To, Progress));
         }
@@ -43,21 +44,19 @@ internal sealed partial class ClipTransitionPresenter : Drawable
             return Size.Empty;
         }
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
         // The drawable a click on the transition selects: the incoming element's topmost drawable, or the
         // outgoing element's when the incoming side draws nothing. A transition can draw its own fill where
         // neither side's geometry is hit, so this names document content even when that content is wrapped in
         // another presenter.
-        public Drawable? GetHitTestTarget()
-            => IContentPresenter.RepresentativeOf(To.LastOrDefault())
-               ?? IContentPresenter.RepresentativeOf(From.LastOrDefault());
+        public Drawable? GetHitTestTarget() =>
+            IContentPresenter.RepresentativeOf(To.LastOrDefault())
+            ?? IContentPresenter.RepresentativeOf(From.LastOrDefault());
 
         // The incoming side is tried first.
-        IReadOnlyList<IReadOnlyList<Drawable.Resource>> IContentPresenter.PresentedSides
-            => _presentedSides ??= [To, From];
+        IReadOnlyList<IReadOnlyList<Drawable.Resource>> IContentPresenter.PresentedSides =>
+            _presentedSides ??= [To, From];
 
         Drawable? IContentPresenter.UnhitTarget => GetHitTestTarget();
 
@@ -69,7 +68,8 @@ internal sealed partial class ClipTransitionPresenter : Drawable
             ClipTransition.Resource transition,
             ReadOnlySpan<EngineObject.Resource> from,
             ReadOnlySpan<EngineObject.Resource> to,
-            float progress)
+            float progress
+        )
         {
             bool changed = false;
             if (!ReferenceEquals(_transition, transition) || transition.Version != _transitionVersion)

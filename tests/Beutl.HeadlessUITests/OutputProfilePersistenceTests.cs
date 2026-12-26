@@ -26,8 +26,7 @@ public sealed class OutputProfilePersistenceTests
     [TestCase(true)]
     public async Task MovingAndRenamingProject_RestoresProfilesAndMigratesLegacyPaths(bool legacy)
     {
-        (Project project, var scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("output-move", 320, 180);
+        (Project project, var scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-move", 320, 180);
         const int packageId = 1938202;
         var encoder = new TestEncoder();
         TestShell.Extensions.AddExtensions(packageId, [encoder]);
@@ -79,8 +78,10 @@ public sealed class OutputProfilePersistenceTests
             EditViewModel reopened = await TestShell.ReopenAsync(movedProjectPath);
             using var restored = new OutputTabViewModel(reopened);
             Assert.That(reopened.Scene.Id.Value, Is.EqualTo(sceneId));
-            Assert.That(restored.Items.Select(item => item.Context.Name.Value),
-                Is.EqualTo(new[] { "Delivery", "Preview" }));
+            Assert.That(
+                restored.Items.Select(item => item.Context.Name.Value),
+                Is.EqualTo(new[] { "Delivery", "Preview" })
+            );
             Assert.That(restored.SelectedItem.Value, Is.SameAs(restored.Items[0]));
             var restoredOutput = (OutputViewModel)restored.Items[0].Context;
             Assert.That(restoredOutput.Object, Is.SameAs(reopened.Scene));
@@ -91,7 +92,10 @@ public sealed class OutputProfilePersistenceTests
                 Assert.That(restoredOutput.DestinationFile.Value, Is.EqualTo(destination));
                 Assert.That(restoredOutput.SelectedEncoder.Value, Is.SameAs(encoder));
                 Assert.That(restoredOutput.SupersampleFactor.Value, Is.EqualTo(2));
-                Assert.That(restoredController.VideoSettings.DestinationSize.Value, Is.EqualTo(new PixelSize(1280, 720)));
+                Assert.That(
+                    restoredController.VideoSettings.DestinationSize.Value,
+                    Is.EqualTo(new PixelSize(1280, 720))
+                );
                 Assert.That(restoredController.VideoSettings.FrameRate.Value, Is.EqualTo(new Rational(24000, 1001)));
                 Assert.That(restoredController.VideoSettings.Bitrate.Value, Is.EqualTo(12_000_000));
                 Assert.That(restoredController.AudioSettings.SampleRate.Value, Is.EqualTo(48000));
@@ -112,13 +116,17 @@ public sealed class OutputProfilePersistenceTests
                 {
                     Content = new OutputTabView { DataContext = restored },
                     Width = 720,
-                    Height = 800
+                    Height = 800,
                 };
                 try
                 {
                     window.Show();
                     HeadlessTestHelpers.Settle();
-                    HeadlessCapture.SaveIfRequested(window, nameof(OutputProfilePersistenceTests), $"moved-legacy-{legacy}");
+                    HeadlessCapture.SaveIfRequested(
+                        window,
+                        nameof(OutputProfilePersistenceTests),
+                        $"moved-legacy-{legacy}"
+                    );
                 }
                 finally
                 {
@@ -139,8 +147,11 @@ public sealed class OutputProfilePersistenceTests
     [TestCase(true, true)]
     public async Task SharedDirectory_RestoresOnlyTheOwningSceneAndPreservesOtherProfiles(bool legacy, bool move)
     {
-        (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("output-identity", 320, 180);
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "output-identity",
+            320,
+            180
+        );
         string projectPath = project.Uri!.LocalPath;
         string scenePath = scene.Uri!.LocalPath;
         Guid sceneId = scene.Id.Value;
@@ -181,7 +192,10 @@ public sealed class OutputProfilePersistenceTests
             service.RestoreItems();
             Assert.That(service.Items, Is.Empty);
             service.SaveItems();
-            Assert.That(JsonNode.DeepEquals(profile, JsonNode.Parse(File.ReadAllText(ProfilePath(otherEditor)))![0]), Is.True);
+            Assert.That(
+                JsonNode.DeepEquals(profile, JsonNode.Parse(File.ReadAllText(ProfilePath(otherEditor)))![0]),
+                Is.True
+            );
         }
 
         TestShell.Editor.ActivateTabItem(reopened.Items.Single(item => item.Id.Value == sceneId));
@@ -222,7 +236,11 @@ public sealed class OutputProfilePersistenceTests
                     Assert.That(notice.Type, Is.EqualTo(NotificationType.Warning));
                     Assert.That(notice.Expiration, Is.EqualTo(Timeout.InfiniteTimeSpan));
                     Assert.That(notice.Actions!.Select(action => action.Text), Is.EqualTo(new[] { Strings.Reset }));
-                    Assert.That(notice.Actions![0].DismissOnInvoke, Is.False, "A reset that fails leaves the notice to try again.");
+                    Assert.That(
+                        notice.Actions![0].DismissOnInvoke,
+                        Is.False,
+                        "A reset that fails leaves the notice to try again."
+                    );
                     Assert.That(notice.CancellationToken.IsCancellationRequested, Is.False);
                 });
 
@@ -240,9 +258,15 @@ public sealed class OutputProfilePersistenceTests
                 {
                     Assert.That(kept, Has.Length.EqualTo(1));
                     Assert.That(File.ReadAllText(kept[0]), Is.EqualTo(Broken));
-                    Assert.That(notice.CancellationToken.IsCancellationRequested, Is.True, "The reset dismisses the notice.");
-                    Assert.That(notifications.All.Count(n => n.Type == NotificationType.Success && n.Message.Contains(kept[0])),
-                        Is.EqualTo(1));
+                    Assert.That(
+                        notice.CancellationToken.IsCancellationRequested,
+                        Is.True,
+                        "The reset dismisses the notice."
+                    );
+                    Assert.That(
+                        notifications.All.Count(n => n.Type == NotificationType.Success && n.Message.Contains(kept[0])),
+                        Is.EqualTo(1)
+                    );
                 });
             }
 
@@ -298,6 +322,6 @@ public sealed class OutputProfilePersistenceTests
         }
     }
 
-    private static string ProfilePath(EditViewModel editor)
-        => Path.Combine(TestShell.ProjectRoot(editor), EditorConstants.BeutlFolder, "output-profile.json");
+    private static string ProfilePath(EditViewModel editor) =>
+        Path.Combine(TestShell.ProjectRoot(editor), EditorConstants.BeutlFolder, "output-profile.json");
 }

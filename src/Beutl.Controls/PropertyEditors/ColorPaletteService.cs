@@ -16,7 +16,7 @@ namespace Beutl.Controls.PropertyEditors;
 internal enum PaletteScope
 {
     Project,
-    User
+    User,
 }
 
 // The open project's palettes, which the app reads and writes for the controls, which cannot write the
@@ -158,7 +158,8 @@ internal sealed partial class ColorPaletteService
     public bool MovePalette(PaletteScope scope, int index, int newIndex)
     {
         ImmutableArray<ColorPalette> palettes = GetPalettes(scope);
-        return IsIndex(index, palettes.Length) && IsIndex(newIndex, palettes.Length)
+        return IsIndex(index, palettes.Length)
+            && IsIndex(newIndex, palettes.Length)
             && SetPalettes(scope, palettes.RemoveAt(index).Insert(newIndex, palettes[index]));
     }
 
@@ -172,32 +173,31 @@ internal sealed partial class ColorPaletteService
         }
 
         ColorPalette palette = palettes[index];
-        return Transfer(
-            scope, list => list.RemoveAt(index),
-            newScope, list => list.Add(palette));
+        return Transfer(scope, list => list.RemoveAt(index), newScope, list => list.Add(palette));
     }
 
     // Moves a color to the end of another palette, in either scope.
     public bool MoveColor(PaletteScope scope, int palette, int index, PaletteScope newScope, int newPalette)
     {
         ImmutableArray<ColorPalette> source = GetPalettes(scope);
-        if (!IsIndex(palette, source.Length) || !IsIndex(index, source[palette].Colors.Length)
+        if (
+            !IsIndex(palette, source.Length)
+            || !IsIndex(index, source[palette].Colors.Length)
             || !IsIndex(newPalette, GetPalettes(newScope).Length)
-            || (scope == newScope && palette == newPalette))
+            || (scope == newScope && palette == newPalette)
+        )
         {
             return false;
         }
 
         PaletteColor color = source[palette].Colors[index];
-        return scope == newScope
-            ? SetPalettes(scope, Add(Remove(source)))
-            : Transfer(scope, Remove, newScope, Add);
+        return scope == newScope ? SetPalettes(scope, Add(Remove(source))) : Transfer(scope, Remove, newScope, Add);
 
-        ImmutableArray<ColorPalette> Remove(ImmutableArray<ColorPalette> palettes)
-            => palettes.SetItem(palette, palettes[palette].RemoveColor(index));
+        ImmutableArray<ColorPalette> Remove(ImmutableArray<ColorPalette> palettes) =>
+            palettes.SetItem(palette, palettes[palette].RemoveColor(index));
 
-        ImmutableArray<ColorPalette> Add(ImmutableArray<ColorPalette> palettes)
-            => palettes.SetItem(newPalette, palettes[newPalette].AddColor(color));
+        ImmutableArray<ColorPalette> Add(ImmutableArray<ColorPalette> palettes) =>
+            palettes.SetItem(newPalette, palettes[newPalette].AddColor(color));
     }
 
     // "Palette 1", "Palette 2" and so on: the first such name that no palette has.
@@ -256,8 +256,11 @@ internal sealed partial class ColorPaletteService
     // fail too, the moved part is in both scopes rather than in neither. While the user's palettes last this session
     // only, nothing moves out of the project, which would lose it on the next start.
     private bool Transfer(
-        PaletteScope from, Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editFrom,
-        PaletteScope to, Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editTo)
+        PaletteScope from,
+        Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editFrom,
+        PaletteScope to,
+        Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editTo
+    )
     {
         if (from == PaletteScope.Project && !_canSave)
         {
@@ -317,9 +320,12 @@ internal sealed partial class ColorPaletteService
         ImmutableArray<Color>.Builder colors = ImmutableArray.CreateBuilder<Color>();
         foreach (JsonNode? item in array)
         {
-            if (item is JsonValue value && value.TryGetValue(out string? s)
+            if (
+                item is JsonValue value
+                && value.TryGetValue(out string? s)
                 && ColorPalette.TryParseArgb(s, out uint argb)
-                && colors.Count < MaxRecentColors)
+                && colors.Count < MaxRecentColors
+            )
             {
                 colors.Add(Color.FromUInt32(argb));
             }
@@ -371,9 +377,7 @@ internal sealed partial class ColorPaletteService
                 // Writing it fails too, most likely, but the value is back by then.
                 _preferences.Set(key, previous);
             }
-            catch (Exception)
-            {
-            }
+            catch (Exception) { }
 
             return false;
         }

@@ -17,19 +17,20 @@ public partial class PlayerViewModel
     /// <summary>
     /// Measures the logical pixel size <paramref name="drawable"/> renders into at unit scale.
     /// </summary>
-    public Task<PixelSize> MeasureSelectedDrawable(Drawable drawable)
-        => RenderSelectedDrawable(
+    public Task<PixelSize> MeasureSelectedDrawable(Drawable drawable) =>
+        RenderSelectedDrawable(
             drawable,
             RenderIntent.Preview,
             outputScale: 1,
             maxWorkingScale: float.PositiveInfinity,
-            (renderer, request) => PixelRect.FromRect(renderer.Measure(request).OutputBounds).Size);
+            (renderer, request) => PixelRect.FromRect(renderer.Measure(request).OutputBounds).Size
+        );
 
     /// <summary>
     /// Renders <paramref name="drawable"/> on its own at the given <paramref name="outputScale"/>.
     /// </summary>
-    public Task<Bitmap> DrawSelectedDrawable(Drawable drawable, float outputScale = 1f)
-        => RenderSelectedDrawable(
+    public Task<Bitmap> DrawSelectedDrawable(Drawable drawable, float outputScale = 1f) =>
+        RenderSelectedDrawable(
             drawable,
             RenderIntent.Delivery,
             outputScale,
@@ -37,13 +38,16 @@ public partial class PlayerViewModel
             (renderer, request) =>
             {
                 Rect outputBounds = renderer.Measure(request).OutputBounds;
-                using RenderNodeRasterization rasterization = renderer.Rasterize(request with
-                {
-                    RequestedRegion = outputBounds,
-                });
+                using RenderNodeRasterization rasterization = renderer.Rasterize(
+                    request with
+                    {
+                        RequestedRegion = outputBounds,
+                    }
+                );
                 return rasterization.Bitmap?.Clone()
                     ?? throw new InvalidOperationException("The selected drawable produced no raster output.");
-            });
+            }
+        );
 
     // Records drawable on its own on the render thread and passes the renderer and the request, with the
     // domain resolved for the drawable, to finish.
@@ -52,13 +56,15 @@ public partial class PlayerViewModel
         RenderIntent intent,
         float outputScale,
         float maxWorkingScale,
-        Func<RenderNodeRenderer, RenderNodeRenderRequest, T> finish)
+        Func<RenderNodeRenderer, RenderNodeRenderRequest, T> finish
+    )
     {
         await Pause();
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
-            if (Scene == null) throw new Exception("Scene is null.");
+            if (Scene == null)
+                throw new Exception("Scene is null.");
             SceneRenderer sceneRenderer = EditViewModel.Renderer.Value;
             PixelSize frameSize = sceneRenderer.FrameSize;
             var compositionContext = new CompositionContext(CurrentFrame.Value)
@@ -83,13 +89,13 @@ public partial class PlayerViewModel
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
             };
             using var renderer = new RenderNodeRenderer(root, request);
-            return finish(renderer, request with
-            {
-                TargetDomain = ResolveSelectedDrawableDomain(
-                    renderer,
-                    request,
-                    compositionContext.TargetDomain),
-            });
+            return finish(
+                renderer,
+                request with
+                {
+                    TargetDomain = ResolveSelectedDrawableDomain(renderer, request, compositionContext.TargetDomain),
+                }
+            );
         });
     }
 
@@ -104,7 +110,8 @@ public partial class PlayerViewModel
     internal static Rect? ResolveSelectedDrawableDomain(
         RenderNodeRenderer renderer,
         RenderNodeRenderRequest request,
-        Rect? frameDomain)
+        Rect? frameDomain
+    )
     {
         try
         {
@@ -139,8 +146,10 @@ public partial class PlayerViewModel
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
-            if (Scene is not { } scene
-                || EditViewModel.Renderer.Value is not { IsDisposed: false, IsGraphicsRendering: false } renderer)
+            if (
+                Scene is not { } scene
+                || EditViewModel.Renderer.Value is not { IsDisposed: false, IsGraphicsRendering: false } renderer
+            )
                 return null;
 
             MediaTime playhead = CurrentFrame.Value;
@@ -165,9 +174,11 @@ public partial class PlayerViewModel
     {
         FrameCacheManager cache = EditViewModel.FrameCacheManager.Value;
         int frame = (int)time.ToFrame(GetFrameRate(), MidpointRounding.AwayFromZero);
-        if (cache.IsDisposed
+        if (
+            cache.IsDisposed
             || cache.Options.ColorType == FrameCacheColorType.YUV
-            || !cache.TryGet(frame, out Ref<Bitmap>? cached))
+            || !cache.TryGet(frame, out Ref<Bitmap>? cached)
+        )
             return null;
 
         using (cached)
@@ -225,7 +236,8 @@ public partial class PlayerViewModel
             new TimeRange(time, MediaTime.Zero),
             frameRate: null,
             EditViewModel.GetRequiredService<DecoderRegistry>(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
@@ -233,20 +245,31 @@ public partial class PlayerViewModel
             // proxy when the original is missing; without this check the render resource path
             // swallows the open failure and the user saves a blank frame with no error. Match the
             // export preflight before spending the render.
-            IReadOnlySet<string> referencedSources =
-                Beutl.Editor.ExportSourceValidator.CollectRenderableSources(scene, time);
-            IReadOnlyList<string> missingSources =
-                Beutl.Editor.ExportSourceValidator.GetMissingPaths(referencedSources);
+            IReadOnlySet<string> referencedSources = Beutl.Editor.ExportSourceValidator.CollectRenderableSources(
+                scene,
+                time
+            );
+            IReadOnlyList<string> missingSources = Beutl.Editor.ExportSourceValidator.GetMissingPaths(
+                referencedSources
+            );
             if (missingSources.Count > 0)
             {
-                throw new InvalidOperationException(string.Format(
-                    CultureInfo.CurrentCulture,
-                    Language.MessageStrings.SaveFrameMissingSourceFile,
-                    missingSources[0],
-                    missingSources.Count));
+                throw new InvalidOperationException(
+                    string.Format(
+                        CultureInfo.CurrentCulture,
+                        Language.MessageStrings.SaveFrameMissingSourceFile,
+                        missingSources[0],
+                        missingSources.Count
+                    )
+                );
             }
 
-            using var renderer = ExportRendererFactory.Create(scene, EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), EditViewModel.GetRequiredService<DecoderRegistry>(), outputScale);
+            using var renderer = ExportRendererFactory.Create(
+                scene,
+                EditViewModel.GetRequiredService<Beutl.Media.FontManager>(),
+                EditViewModel.GetRequiredService<DecoderRegistry>(),
+                outputScale
+            );
 
             var compositionFrame = renderer.Compositor.EvaluateGraphics(time);
             renderer.Render(compositionFrame);

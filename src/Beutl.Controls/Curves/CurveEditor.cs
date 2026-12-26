@@ -1,12 +1,9 @@
 ﻿using System.Collections.Specialized;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-
 using Beutl.Graphics;
-
 using AvaPoint = Avalonia.Point;
 using AvaRect = Avalonia.Rect;
 using BtlPoint = Beutl.Graphics.Point;
@@ -15,17 +12,42 @@ namespace Beutl.Controls.Curves;
 
 public partial class CurveEditor : Control
 {
-    private static readonly IPen s_curvePen = new Pen(new SolidColorBrush(Color.FromArgb(200, 0, 122, 204)), 2).ToImmutable();
-    private static readonly IPen s_axisPen = new Pen(new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)), 1).ToImmutable();
-    private static readonly IPen s_handleLinePen = new Pen(new SolidColorBrush(Color.FromArgb(150, 255, 200, 100)), 1).ToImmutable();
-    private static readonly IBrush s_handleBrush = new SolidColorBrush(Color.FromArgb(200, 255, 200, 100)).ToImmutable();
-    private static readonly IBrush s_markerRangeBrush = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)).ToImmutable();
-    private static readonly IPen s_markerRangeEdgePen =
-        new Pen(new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)), 1, new DashStyle([3, 3], 0)).ToImmutable();
-    private static readonly IPen s_markerShadowPen = new Pen(new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)), 3).ToImmutable();
-    private static readonly IPen s_markerPen = new Pen(new SolidColorBrush(Color.FromArgb(235, 255, 255, 255)), 1.5).ToImmutable();
-    private static readonly IPen s_hoverPen =
-        new Pen(new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)), 1, new DashStyle([2, 2], 0)).ToImmutable();
+    private static readonly IPen s_curvePen = new Pen(
+        new SolidColorBrush(Color.FromArgb(200, 0, 122, 204)),
+        2
+    ).ToImmutable();
+    private static readonly IPen s_axisPen = new Pen(
+        new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)),
+        1
+    ).ToImmutable();
+    private static readonly IPen s_handleLinePen = new Pen(
+        new SolidColorBrush(Color.FromArgb(150, 255, 200, 100)),
+        1
+    ).ToImmutable();
+    private static readonly IBrush s_handleBrush = new SolidColorBrush(
+        Color.FromArgb(200, 255, 200, 100)
+    ).ToImmutable();
+    private static readonly IBrush s_markerRangeBrush = new SolidColorBrush(
+        Color.FromArgb(36, 255, 255, 255)
+    ).ToImmutable();
+    private static readonly IPen s_markerRangeEdgePen = new Pen(
+        new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)),
+        1,
+        new DashStyle([3, 3], 0)
+    ).ToImmutable();
+    private static readonly IPen s_markerShadowPen = new Pen(
+        new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)),
+        3
+    ).ToImmutable();
+    private static readonly IPen s_markerPen = new Pen(
+        new SolidColorBrush(Color.FromArgb(235, 255, 255, 255)),
+        1.5
+    ).ToImmutable();
+    private static readonly IPen s_hoverPen = new Pen(
+        new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)),
+        1,
+        new DashStyle([2, 2], 0)
+    ).ToImmutable();
 
     private int _draggingIndex = -1;
     private DragTarget _dragTarget = DragTarget.None;
@@ -36,7 +58,7 @@ public partial class CurveEditor : Control
         None,
         Point,
         LeftHandle,
-        RightHandle
+        RightHandle,
     }
 
     public event EventHandler? DragStarted;
@@ -46,7 +68,12 @@ public partial class CurveEditor : Control
     static CurveEditor()
     {
         AffectsRender<CurveEditor>(
-            PointsProperty, VisualizationProperty, MarkerPositionProperty, MarkerRangeProperty, HoverPositionProperty);
+            PointsProperty,
+            VisualizationProperty,
+            MarkerPositionProperty,
+            MarkerRangeProperty,
+            HoverPositionProperty
+        );
     }
 
     [GeneratedStyledProperty]
@@ -135,7 +162,8 @@ public partial class CurveEditor : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (Points is null || IsReadOnly) return;
+        if (Points is null || IsReadOnly)
+            return;
 
         var pos = e.GetPosition(this);
         var norm = Normalize(pos);
@@ -150,16 +178,16 @@ public partial class CurveEditor : Control
                 if (target == DragTarget.LeftHandle || target == DragTarget.RightHandle)
                 {
                     var point = Points[index];
-                    bool isHandleDefault = target == DragTarget.LeftHandle
-                        ? point.LeftHandle == default
-                        : point.RightHandle == default;
+                    bool isHandleDefault =
+                        target == DragTarget.LeftHandle ? point.LeftHandle == default : point.RightHandle == default;
 
                     if (!isHandleDefault)
                     {
                         DragStarted?.Invoke(this, EventArgs.Empty);
-                        Points[index] = target == DragTarget.LeftHandle
-                            ? point.WithLeftHandle(default)
-                            : point.WithRightHandle(default);
+                        Points[index] =
+                            target == DragTarget.LeftHandle
+                                ? point.WithLeftHandle(default)
+                                : point.WithRightHandle(default);
                         DragCompleted?.Invoke(this, EventArgs.Empty);
                         InvalidateVisual();
                         return;
@@ -204,7 +232,8 @@ public partial class CurveEditor : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (Points is null || IsReadOnly) return;
+        if (Points is null || IsReadOnly)
+            return;
 
         if (_draggingIndex >= 0 && _dragTarget != DragTarget.None)
         {
@@ -276,7 +305,8 @@ public partial class CurveEditor : Control
 
     private (int Index, DragTarget Target) HitTest(AvaPoint screenPos)
     {
-        if (Points is null) return (-1, DragTarget.None);
+        if (Points is null)
+            return (-1, DragTarget.None);
 
         const double pointRadius = 6;
         const double handleRadius = 3;
@@ -287,15 +317,13 @@ public partial class CurveEditor : Control
             var selectedPoint = Points[_selectedIndex];
 
             var leftHandlePos = Denormalize(selectedPoint.AbsoluteLeftHandle);
-            if (IsWithin(leftHandlePos, screenPos, handleRadius) &&
-                _selectedIndex != 0)
+            if (IsWithin(leftHandlePos, screenPos, handleRadius) && _selectedIndex != 0)
             {
                 return (_selectedIndex, DragTarget.LeftHandle);
             }
 
             var rightHandlePos = Denormalize(selectedPoint.AbsoluteRightHandle);
-            if (IsWithin(rightHandlePos, screenPos, handleRadius) &&
-                _selectedIndex != Points.Count - 1)
+            if (IsWithin(rightHandlePos, screenPos, handleRadius) && _selectedIndex != Points.Count - 1)
             {
                 return (_selectedIndex, DragTarget.RightHandle);
             }
@@ -320,7 +348,8 @@ public partial class CurveEditor : Control
 
     private int InsertPoint(BtlPoint norm)
     {
-        if (Points is null) return -1;
+        if (Points is null)
+            return -1;
 
         int index = 0;
         while (index < Points.Count && Points[index].Point.X < norm.X)
@@ -366,7 +395,8 @@ public partial class CurveEditor : Control
 
     private void SortPoints()
     {
-        if (Points is null) return;
+        if (Points is null)
+            return;
 
         // Sort the indices, so the dragged point is found again after it passes a neighbor.
         int[] order = Enumerable.Range(0, Points.Count).OrderBy(i => Points[i].Point.X).ToArray();
@@ -454,8 +484,11 @@ public partial class CurveEditor : Control
 
         static void DrawSpan(DrawingContext context, AvaRect bounds, double from, double to)
         {
-            context.DrawRectangle(s_markerRangeBrush, null,
-                new AvaRect(from * bounds.Width, 0, Math.Max(0, to - from) * bounds.Width, bounds.Height));
+            context.DrawRectangle(
+                s_markerRangeBrush,
+                null,
+                new AvaRect(from * bounds.Width, 0, Math.Max(0, to - from) * bounds.Width, bounds.Height)
+            );
         }
 
         static void DrawVertical(DrawingContext context, AvaRect bounds, IPen pen, double x)
@@ -529,7 +562,8 @@ public partial class CurveEditor : Control
 
     private BtlPoint Normalize(AvaPoint pos)
     {
-        if (Bounds.Width <= 0 || Bounds.Height <= 0) return default;
+        if (Bounds.Width <= 0 || Bounds.Height <= 0)
+            return default;
         return new BtlPoint((float)(pos.X / Bounds.Width), (float)(1 - (pos.Y / Bounds.Height)));
     }
 

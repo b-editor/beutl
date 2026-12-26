@@ -65,34 +65,38 @@ public sealed partial class UnlitMaterial : Material3D
 
         internal TextureSource.Resource? ExportColorMap => EffectiveColorMap;
 
-        internal float ExportAlphaMultiplier => AlphaMode == Materials.AlphaMode.Opaque ? 1f : (Color.A / 255f) * Opacity;
+        internal float ExportAlphaMultiplier =>
+            AlphaMode == Materials.AlphaMode.Opaque ? 1f : (Color.A / 255f) * Opacity;
 
         public override bool IsTransparent => true;
 
         protected internal override bool IsDoubleSided => ContentMap != null;
 
-        protected internal override bool WritesDepth => AlphaMode switch
-        {
-            Materials.AlphaMode.Opaque or Materials.AlphaMode.Mask => true,
-            Materials.AlphaMode.Blend => false,
-            // A card shows see-through 2D content, so it writes no depth. A mesh with an opaque tint does even when
-            // textured, so a concave model hides its own far side; texels with no alpha are discarded and write
-            // nothing. Translucent texels of a self-overlapping mesh then depend on triangle order, the usual cost
-            // of not sorting within a mesh.
-            _ => ContentMap == null && Opacity >= 1 && Color.A == 255,
-        };
+        protected internal override bool WritesDepth =>
+            AlphaMode switch
+            {
+                Materials.AlphaMode.Opaque or Materials.AlphaMode.Mask => true,
+                Materials.AlphaMode.Blend => false,
+                // A card shows see-through 2D content, so it writes no depth. A mesh with an opaque tint does even when
+                // textured, so a concave model hides its own far side; texels with no alpha are discarded and write
+                // nothing. Translucent texels of a self-overlapping mesh then depend on triangle order, the usual cost
+                // of not sorting within a mesh.
+                _ => ContentMap == null && Opacity >= 1 && Color.A == 255,
+            };
 
         // The fragment shader discards every pixel once the color's alpha or the opacity falls below what it keeps.
-        protected internal override bool IsInvisible => AlphaMode switch
-        {
-            Materials.AlphaMode.Opaque => false,
-            Materials.AlphaMode.Mask => Opacity * Color.A / 255f < AlphaCutoff,
-            _ => Opacity <= 0 || Color.A == 0,
-        };
+        protected internal override bool IsInvisible =>
+            AlphaMode switch
+            {
+                Materials.AlphaMode.Opaque => false,
+                Materials.AlphaMode.Mask => Opacity * Color.A / 255f < AlphaCutoff,
+                _ => Opacity <= 0 || Color.A == 0,
+            };
 
-        internal override AlphaCutout? Cutout => AlphaMode == Materials.AlphaMode.Mask && EffectiveColorMap is { } map
-            ? new AlphaCutout(map, Opacity * Color.A / 255f, AlphaCutoff)
-            : null;
+        internal override AlphaCutout? Cutout =>
+            AlphaMode == Materials.AlphaMode.Mask && EffectiveColorMap is { } map
+                ? new AlphaCutout(map, Opacity * Color.A / 255f, AlphaCutoff)
+                : null;
 
         protected internal override IEnumerable<TextureSource.Resource> EnumerateTextureSources()
         {
@@ -131,7 +135,8 @@ public sealed partial class UnlitMaterial : Material3D
                     fragmentSpirv,
                     descriptorBindings,
                     Vertex3D.GetVertexInputDescription(),
-                    options);
+                    options
+                );
                 _pipelines[variant] = pipeline;
                 _drawBindings[variant] = MaterialDrawBindingPool.Create<UnlitMaterialUBO>(graphicsContext, pipeline, 1);
             }
@@ -149,9 +154,15 @@ public sealed partial class UnlitMaterial : Material3D
                 return;
 
             bool straight = false;
-            ITexture2D? colorTex = AlphaMode == Materials.AlphaMode.Opaque
-                ? MaterialGpuResources.ResolveOpaqueColorMap(context, EffectiveColorMap, out bool colorFromPart, out straight)
-                : MaterialGpuResources.ResolveColorMap(context, EffectiveColorMap, out colorFromPart);
+            ITexture2D? colorTex =
+                AlphaMode == Materials.AlphaMode.Opaque
+                    ? MaterialGpuResources.ResolveOpaqueColorMap(
+                        context,
+                        EffectiveColorMap,
+                        out bool colorFromPart,
+                        out straight
+                    )
+                    : MaterialGpuResources.ResolveColorMap(context, EffectiveColorMap, out colorFromPart);
             float coverage = colorFromPart ? 1f : 0f;
             float alwaysCovered = context.ReadsPartColorMapWhereCovered ? 1f : 0f;
             int sampleCount = context.RenderPass.SampleCount;
@@ -166,13 +177,19 @@ public sealed partial class UnlitMaterial : Material3D
                 View = context.ViewMatrix,
                 Projection = context.ProjectionMatrix,
                 // Alpha means nothing to an opaque material, whose map's alpha is ignored in the shader as well.
-                BaseColor = AlphaMode == Materials.AlphaMode.Opaque
-                    ? new Color(255, Color.R, Color.G, Color.B).ToLinearPremultiplied()
-                    : Color.ToLinearPremultiplied() * Opacity,
+                BaseColor =
+                    AlphaMode == Materials.AlphaMode.Opaque
+                        ? new Color(255, Color.R, Color.G, Color.B).ToLinearPremultiplied()
+                        : Color.ToLinearPremultiplied() * Opacity,
                 Alpha = AlphaMode switch
                 {
                     Materials.AlphaMode.Opaque => new Vector4(0f, straight ? 2f : 1f, coverage, alwaysCovered),
-                    Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, sampleCount > 1 ? 3f : 1f, coverage, alwaysCovered),
+                    Materials.AlphaMode.Mask => new Vector4(
+                        AlphaCutoff,
+                        sampleCount > 1 ? 3f : 1f,
+                        coverage,
+                        alwaysCovered
+                    ),
                     _ => new Vector4(1f / 255f, 0f, coverage, alwaysCovered),
                 },
                 SampleCount = new Vector4(sampleCount, 0f, 0f, 0f),

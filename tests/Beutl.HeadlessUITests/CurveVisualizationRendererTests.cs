@@ -14,7 +14,9 @@ public class CurveVisualizationRendererTests
     public async Task A_thin_area_counts_with_every_one_of_its_pixels()
     {
         var renderer = new CurveVisualizationRenderer();
-        using Ref<Bitmap> frame = CreateFrame(1024, 1024, (x, _) => x == 1 ? new Bgra8888(255, 0, 0, 255) : new Bgra8888(0, 0, 0, 255));
+        using Ref<Bitmap> frame = CreateFrame(1024, 1024, (x, _) =>
+            x == 1 ? new Bgra8888(255, 0, 0, 255) : new Bgra8888(0, 0, 0, 255)
+        );
 
         await UpdateAsync(renderer, frame, HistogramCategory.Rgb);
 
@@ -30,9 +32,15 @@ public class CurveVisualizationRendererTests
     public async Task The_other_categories_count_every_pixel_as_well()
     {
         var renderer = new CurveVisualizationRenderer();
-        using Ref<Bitmap> frame = CreateFrame(1024, 1024, (x, _) => x == 1 ? new Bgra8888(255, 0, 0, 255) : new Bgra8888(0, 0, 0, 255));
+        using Ref<Bitmap> frame = CreateFrame(1024, 1024, (x, _) =>
+            x == 1 ? new Bgra8888(255, 0, 0, 255) : new Bgra8888(0, 0, 0, 255)
+        );
 
-        await UpdateAsync(renderer, frame, HistogramCategory.Hue | HistogramCategory.Luminance | HistogramCategory.Saturation);
+        await UpdateAsync(
+            renderer,
+            frame,
+            HistogramCategory.Hue | HistogramCategory.Luminance | HistogramCategory.Saturation
+        );
 
         Assert.Multiple(() =>
         {
@@ -64,7 +72,9 @@ public class CurveVisualizationRendererTests
         var renderer = new CurveVisualizationRenderer();
         Ref<Bitmap>[] frames =
         [
-            .. Enumerable.Range(0, 5).Select(i => CreateFrame(16, 16, (_, _) => new Bgra8888((byte)(i * 10), 0, 0, 255)))
+            .. Enumerable
+                .Range(0, 5)
+                .Select(i => CreateFrame(16, 16, (_, _) => new Bgra8888((byte)(i * 10), 0, 0, 255))),
         ];
         int updates = 0;
         renderer.Updated += (_, _) => updates++;
@@ -90,7 +100,11 @@ public class CurveVisualizationRendererTests
         }
     }
 
-    private static async Task UpdateAsync(CurveVisualizationRenderer renderer, Ref<Bitmap> frame, HistogramCategory categories)
+    private static async Task UpdateAsync(
+        CurveVisualizationRenderer renderer,
+        Ref<Bitmap> frame,
+        HistogramCategory categories
+    )
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         renderer.Updated += (_, _) => done.TrySetResult();

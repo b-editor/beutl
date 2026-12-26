@@ -12,10 +12,7 @@ public class FilterEffectRenderNodeTest
     private static FilterEffectRenderNode CreateNode(FilterEffect.Resource resource)
     {
         var node = new FilterEffectRenderNode(resource);
-        node.AddChild(new EllipseRenderNode(
-            new Rect(0, 0, 100, 100),
-            Brushes.Resource.White,
-            null));
+        node.AddChild(new EllipseRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null));
         return node;
     }
 
@@ -54,12 +51,8 @@ public class FilterEffectRenderNodeTest
     [Test]
     public void CurrentPixelBuiltIns_ExecuteAsOneFusedShaderRun()
     {
-        using Bitmap disabled = RenderCurrentPixelBuiltIns(
-            FusionMode.Disabled,
-            out _);
-        using Bitmap enabled = RenderCurrentPixelBuiltIns(
-            FusionMode.Enabled,
-            out RenderExecutionStatistics statistics);
+        using Bitmap disabled = RenderCurrentPixelBuiltIns(FusionMode.Disabled, out _);
+        using Bitmap enabled = RenderCurrentPixelBuiltIns(FusionMode.Enabled, out RenderExecutionStatistics statistics);
 
         Assert.Multiple(() =>
         {
@@ -113,36 +106,34 @@ public class FilterEffectRenderNodeTest
         Assert.That(result, Is.True);
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
-
-    private static Bitmap RenderCurrentPixelBuiltIns(
-        FusionMode fusionMode,
-        out RenderExecutionStatistics statistics)
-    {
-        var group = new FilterEffectGroup
-        {
-            Children =
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
             {
-                new Gamma(),
-                new Invert(),
-            },
-        };
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
+
+    private static Bitmap RenderCurrentPixelBuiltIns(FusionMode fusionMode, out RenderExecutionStatistics statistics)
+    {
+        var group = new FilterEffectGroup { Children = { new Gamma(), new Invert() } };
         using var node = CreateNode(group.ToResource(CompositionContext.Default));
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            FusionMode = fusionMode,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                FusionMode = fusionMode,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         statistics = renderer.LastExecutionStatistics;
         return rasterization.Bitmap?.Clone()
-               ?? throw new InvalidOperationException("The filter-effect render produced no bitmap.");
+            ?? throw new InvalidOperationException("The filter-effect render produced no bitmap.");
     }
 }

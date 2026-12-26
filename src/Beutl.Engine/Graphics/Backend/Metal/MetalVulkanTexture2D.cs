@@ -24,7 +24,8 @@ internal sealed unsafe class MetalVulkanTexture2D : VulkanTexture2D
         int height,
         TextureFormat format,
         ImageUsageFlags usage,
-        ExportMetalObjectCreateInfoEXT* exportInfo)
+        ExportMetalObjectCreateInfoEXT* exportInfo
+    )
         : base(vulkanContext, width, height, format, usage, exportInfo)
     {
         _metalContext = metalContext;
@@ -41,7 +42,8 @@ internal sealed unsafe class MetalVulkanTexture2D : VulkanTexture2D
         VulkanContext vulkanContext,
         int width,
         int height,
-        TextureFormat format)
+        TextureFormat format
+    )
     {
         // Only vkCreateImage reads the export request, inside the base constructor, so it lives on this frame
         // and nothing is left to free when construction throws.
@@ -52,7 +54,15 @@ internal sealed unsafe class MetalVulkanTexture2D : VulkanTexture2D
             PNext = null,
         };
         return new MetalVulkanTexture2D(
-            metalContext, timeline, vulkanContext, width, height, format, ColorTextureUsage, &exportInfo);
+            metalContext,
+            timeline,
+            vulkanContext,
+            width,
+            height,
+            format,
+            ColorTextureUsage,
+            &exportInfo
+        );
     }
 
     public override SKSurface CreateSkiaSurface()
@@ -74,7 +84,8 @@ internal sealed unsafe class MetalVulkanTexture2D : VulkanTexture2D
             GRSurfaceOrigin.TopLeft,
             1,
             _format.ToSkiaColorType(),
-            SKColorSpace.CreateSrgbLinear());
+            SKColorSpace.CreateSrgbLinear()
+        );
         return surface;
     }
 
@@ -129,13 +140,13 @@ internal sealed unsafe class MetalVulkanTexture2D : VulkanTexture2D
             Image = _image,
             ImageView = _imageView,
             BufferView = default,
-            Plane = ImageAspectFlags.ColorBit
+            Plane = ImageAspectFlags.ColorBit,
         };
 
         var exportInfo = new ExportMetalObjectsInfoEXT
         {
             SType = StructureType.ExportMetalObjectsInfoExt,
-            PNext = &exportTextureInfo
+            PNext = &exportTextureInfo,
         };
 
         metalObjects.ExportMetalObjects(_context.Device, &exportInfo);

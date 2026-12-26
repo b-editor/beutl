@@ -6,5 +6,6 @@ public interface IElementAdder
 {
     ValueTask<ElementAddResult> AddAsync(
         IReadOnlyList<ElementDescription> descriptions,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 }

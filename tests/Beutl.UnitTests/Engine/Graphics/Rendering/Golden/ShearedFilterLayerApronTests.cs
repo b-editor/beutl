@@ -24,12 +24,12 @@ public class ShearedFilterLayerApronTests
         yield return new TestCaseData(Matrix.CreateSkew(MathF.PI / 4, 0f)).SetName("skew x by 45 degrees");
         yield return new TestCaseData(Matrix.CreateSkew(0f, -1.4f)).SetName("steep negative skew in y");
         yield return new TestCaseData(s_replayedSkew).SetName("replayed 80 degree skew at output scale 2");
-        yield return new TestCaseData(
-                Matrix.CreateSkew(1.3f, 0f).Append(Matrix.CreateScale(3f, 0.25f)))
-            .SetName("skew under an anisotropic scale");
-        yield return new TestCaseData(
-                Matrix.CreateSkew(0.9f, 0.4f).Append(Matrix.CreateRotation(0.7f)))
-            .SetName("skew under a rotation");
+        yield return new TestCaseData(Matrix.CreateSkew(1.3f, 0f).Append(Matrix.CreateScale(3f, 0.25f))).SetName(
+            "skew under an anisotropic scale"
+        );
+        yield return new TestCaseData(Matrix.CreateSkew(0.9f, 0.4f).Append(Matrix.CreateRotation(0.7f))).SetName(
+            "skew under a rotation"
+        );
     }
 
     public static IEnumerable<TestCaseData> UnshearedTransforms()
@@ -39,10 +39,12 @@ public class ShearedFilterLayerApronTests
         yield return new TestCaseData(Matrix.CreateScale(10f, 0.1f)).SetName("anisotropic scale");
         yield return new TestCaseData(Matrix.CreateScale(0.333f, 0.333f)).SetName("fractional scale");
         yield return new TestCaseData(Matrix.CreateRotation(0.7f)).SetName("rotation");
-        yield return new TestCaseData(Matrix.CreateRotation(0.7f).Append(Matrix.CreateScale(3f, 3f)))
-            .SetName("rotation under a uniform scale");
-        yield return new TestCaseData(Matrix.CreateTranslation(31f, -12f).Prepend(Matrix.CreateScale(1.5f, 4f)))
-            .SetName("translated scale");
+        yield return new TestCaseData(Matrix.CreateRotation(0.7f).Append(Matrix.CreateScale(3f, 3f))).SetName(
+            "rotation under a uniform scale"
+        );
+        yield return new TestCaseData(
+            Matrix.CreateTranslation(31f, -12f).Prepend(Matrix.CreateScale(1.5f, 4f))
+        ).SetName("translated scale");
     }
 
     [TestCaseSource(nameof(ShearedTransforms))]
@@ -56,19 +58,33 @@ public class ShearedFilterLayerApronTests
             Assert.That(
                 EdgeMargin(s_content.TopLeft, s_content.BottomLeft, new Point(inflated.X, s_content.Y), transform),
                 Is.EqualTo(1d).Within(1e-4),
-                "left edge");
+                "left edge"
+            );
             Assert.That(
-                EdgeMargin(s_content.TopRight, s_content.BottomRight, new Point(inflated.Right, s_content.Y), transform),
+                EdgeMargin(
+                    s_content.TopRight,
+                    s_content.BottomRight,
+                    new Point(inflated.Right, s_content.Y),
+                    transform
+                ),
                 Is.EqualTo(1d).Within(1e-4),
-                "right edge");
+                "right edge"
+            );
             Assert.That(
                 EdgeMargin(s_content.TopLeft, s_content.TopRight, new Point(s_content.X, inflated.Y), transform),
                 Is.EqualTo(1d).Within(1e-4),
-                "top edge");
+                "top edge"
+            );
             Assert.That(
-                EdgeMargin(s_content.BottomLeft, s_content.BottomRight, new Point(s_content.X, inflated.Bottom), transform),
+                EdgeMargin(
+                    s_content.BottomLeft,
+                    s_content.BottomRight,
+                    new Point(s_content.X, inflated.Bottom),
+                    transform
+                ),
                 Is.EqualTo(1d).Within(1e-4),
-                "bottom edge");
+                "bottom edge"
+            );
         });
     }
 
@@ -80,7 +96,8 @@ public class ShearedFilterLayerApronTests
 
         Assert.That(
             ImmediateCanvas.InflateByOneDevicePixel(s_content, transform),
-            Is.EqualTo(s_content.Inflate(new Thickness(1f / devicePerX, 1f / devicePerY))));
+            Is.EqualTo(s_content.Inflate(new Thickness(1f / devicePerX, 1f / devicePerY)))
+        );
     }
 
     [TestCase(1f, 1f, 1f, 1f, TestName = "collapsed onto a line")]
@@ -91,7 +108,8 @@ public class ShearedFilterLayerApronTests
     {
         Assert.That(
             ImmediateCanvas.InflateByOneDevicePixel(s_content, new Matrix(m11, m12, m21, m22, 0f, 0f)),
-            Is.EqualTo(s_content));
+            Is.EqualTo(s_content)
+        );
     }
 
     [TestCase(0f, TestName = "unsheared control")]
@@ -115,8 +133,9 @@ public class ShearedFilterLayerApronTests
                 filtered / unfiltered,
                 Is.EqualTo(1d).Within(InkTolerance),
                 $"a blur of sigma 0.01 at skew {skewX} painted {filtered:F2} of ink where the same content "
-                + $"without it paints {unfiltered:F2}; a filter that moves no pixel must not cost the "
-                + "content the coverage its layer failed to make room for.");
+                    + $"without it paints {unfiltered:F2}; a filter that moves no pixel must not cost the "
+                    + "content the coverage its layer failed to make room for."
+            );
         });
     }
 
@@ -177,7 +196,8 @@ public class ShearedFilterLayerApronTests
             new PixelSize(640, 360),
             2f,
             4f,
-            MediaTime.Zero);
+            MediaTime.Zero
+        );
         return SceneRenderHarness.SumAlpha(bitmap);
     }
 }

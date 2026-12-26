@@ -4,16 +4,26 @@ namespace Beutl.Editor.Components.AgentTab;
 
 internal sealed record AgentMarkdownLocalPath(string FullPath, bool IsDirectory)
 {
-    internal static string? Decode(string? destination, bool allowAbsolutePath = false, bool allowQueryOrFragment = false)
+    internal static string? Decode(
+        string? destination,
+        bool allowAbsolutePath = false,
+        bool allowQueryOrFragment = false
+    )
     {
         if (string.IsNullOrWhiteSpace(destination))
             return null;
 
         if (destination.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
         {
-            if (!Uri.TryCreate(destination, UriKind.Absolute, out var uri) || !uri.IsFile || uri.IsUnc
-                || uri.Host.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0
-                || !Path.IsPathFullyQualified(uri.LocalPath))
+            if (
+                !Uri.TryCreate(destination, UriKind.Absolute, out var uri)
+                || !uri.IsFile
+                || uri.IsUnc
+                || uri.Host.Length != 0
+                || uri.Query.Length != 0
+                || uri.Fragment.Length != 0
+                || !Path.IsPathFullyQualified(uri.LocalPath)
+            )
                 return null;
             return HasNetworkPrefix(uri.LocalPath) ? null : uri.LocalPath;
         }
@@ -39,10 +49,13 @@ internal sealed record AgentMarkdownLocalPath(string FullPath, bool IsDirectory)
                 return null;
 
             string fullPath = Path.GetFullPath(path, projectDirectory);
-            return IsWithinDirectory(projectDirectory, fullPath)
+            return
+                IsWithinDirectory(projectDirectory, fullPath)
                 && ResolveLocalPath(projectDirectory) is { IsDirectory: true } localDirectory
                 && ResolveLocalPath(fullPath) is { } localTarget
-                && IsWithinDirectory(localDirectory.FullPath, localTarget.FullPath) ? localTarget : null;
+                && IsWithinDirectory(localDirectory.FullPath, localTarget.FullPath)
+                ? localTarget
+                : null;
         }
         catch (Exception ex) when (IsPathException(ex))
         {
@@ -67,14 +80,16 @@ internal sealed record AgentMarkdownLocalPath(string FullPath, bool IsDirectory)
     private static bool IsPathException(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
 
-    private static bool HasNetworkPrefix(string path)
-        => path.StartsWith('\\') || path.StartsWith("//", StringComparison.Ordinal)
-            || path.StartsWith("/\\", StringComparison.Ordinal);
+    private static bool HasNetworkPrefix(string path) =>
+        path.StartsWith('\\')
+        || path.StartsWith("//", StringComparison.Ordinal)
+        || path.StartsWith("/\\", StringComparison.Ordinal);
 
     private static bool IsWithinDirectory(string directory, string path)
     {
         string relative = Path.GetRelativePath(directory, path);
-        return relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+        return relative != ".."
+            && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             && !Path.IsPathRooted(relative);
     }
 
@@ -82,13 +97,24 @@ internal sealed record AgentMarkdownLocalPath(string FullPath, bool IsDirectory)
     {
         if (HasNetworkPrefix(path) || Path.GetPathRoot(path) is not { } root)
             return null;
-        if (OperatingSystem.IsWindows()
-            && (root.Length != 3 || root[1] != ':' || path.AsSpan(2).Contains(':')
-                || new DriveInfo(root).DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Ram or DriveType.CDRom)))
+        if (
+            OperatingSystem.IsWindows()
+            && (
+                root.Length != 3
+                || root[1] != ':'
+                || path.AsSpan(2).Contains(':')
+                || new DriveInfo(root).DriveType
+                    is not (DriveType.Fixed or DriveType.Removable or DriveType.Ram or DriveType.CDRom)
+            )
+        )
             return null;
 
         // Check parents before touching children. Windows reparse points can redirect to UNC shares.
-        for (int end = path.IndexOf(Path.DirectorySeparatorChar, root.Length); ; end = path.IndexOf(Path.DirectorySeparatorChar, end + 1))
+        for (
+            int end = path.IndexOf(Path.DirectorySeparatorChar, root.Length);
+            ;
+            end = path.IndexOf(Path.DirectorySeparatorChar, end + 1)
+        )
         {
             string component = end < 0 ? path : path[..end];
             var attributes = File.GetAttributes(component);

@@ -5,7 +5,7 @@ public enum HistoryOriginKind
     User,
     AgentTurn,
     ExternalMcp,
-    FileSession
+    FileSession,
 }
 
 // Who authored a history transaction. The user, an agent thread, an external MCP client and a file
@@ -16,18 +16,19 @@ public sealed record HistoryOrigin(
     Guid? TurnId = null,
     string? ClientId = null,
     string? ClientName = null,
-    string? SessionId = null)
+    string? SessionId = null
+)
 {
     public static HistoryOrigin User { get; } = new(HistoryOriginKind.User);
 
-    public static HistoryOrigin ForAgentTurn(Guid threadId, Guid? turnId = null)
-        => new(HistoryOriginKind.AgentTurn, threadId, turnId);
+    public static HistoryOrigin ForAgentTurn(Guid threadId, Guid? turnId = null) =>
+        new(HistoryOriginKind.AgentTurn, threadId, turnId);
 
-    public static HistoryOrigin ForExternalMcp(string? clientId = null, string? clientName = null)
-        => new(HistoryOriginKind.ExternalMcp, ClientId: clientId, ClientName: clientName);
+    public static HistoryOrigin ForExternalMcp(string? clientId = null, string? clientName = null) =>
+        new(HistoryOriginKind.ExternalMcp, ClientId: clientId, ClientName: clientName);
 
-    public static HistoryOrigin ForFileSession(string sessionId, string? clientId = null, string? clientName = null)
-        => new(HistoryOriginKind.FileSession, ClientId: clientId, ClientName: clientName, SessionId: sessionId);
+    public static HistoryOrigin ForFileSession(string sessionId, string? clientId = null, string? clientName = null) =>
+        new(HistoryOriginKind.FileSession, ClientId: clientId, ClientName: clientName, SessionId: sessionId);
 
     // Whether both origins come from the same author. A thread stays the same actor across its turns,
     // so a later turn still recognizes the edits its earlier turns made.
@@ -43,9 +44,9 @@ public sealed record HistoryOrigin(
             HistoryOriginKind.ExternalMcp => IsSameExternalMcp(other),
             // A file session is one actor per client that reaches it, so two MCP clients sharing a
             // session still see each other's edits as outside work.
-            HistoryOriginKind.FileSession =>
-                StringComparer.Ordinal.Equals(SessionId, other.SessionId) && IsSameExternalMcp(other),
-            _ => false
+            HistoryOriginKind.FileSession => StringComparer.Ordinal.Equals(SessionId, other.SessionId)
+                && IsSameExternalMcp(other),
+            _ => false,
         };
     }
 
@@ -78,7 +79,8 @@ internal sealed record HistoryOutsideEditsSnapshot(
     HistoryTransactionSnapshot[] OutsideEdits,
     int LastSelfUndoIndex,
     long? LastCommittedSelfSequence,
-    int UndoneSelfEditsCount);
+    int UndoneSelfEditsCount
+);
 
 // The origin of the edit the current async call is making. It flows across awaits, so a tool call
 // that dispatches onto the editor's UI thread still records its edits as its own.

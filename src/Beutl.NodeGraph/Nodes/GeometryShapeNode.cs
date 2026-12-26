@@ -59,7 +59,11 @@ public sealed partial class GeometryShapeNode : GraphNode
             Output = _cachedOutput;
 
             // Rebuilds the resource when the input object changed or went away, and reconciles it otherwise.
-            static TResource? Reuse<TObject, TResource>(TObject? value, TResource? current, GraphCompositionContext context)
+            static TResource? Reuse<TObject, TResource>(
+                TObject? value,
+                TResource? current,
+                GraphCompositionContext context
+            )
                 where TObject : EngineObject
                 where TResource : EngineObject.Resource
             {

@@ -6,7 +6,7 @@ public sealed class FFmpegHeadlessEncodingExtension : ControllableEncodingExtens
 {
     // Shared with FFmpegControlledEncodingExtension, the encoder the app registers.
     public static IReadOnlyList<string> SupportedExtensions { get; } =
-        [".mp4", ".wav", ".mp3", ".wmv", ".avi", ".webm", ".3gp", ".3g2", ".flv", ".mkv", ".mov", ".ogv"];
+    [".mp4", ".wav", ".mp3", ".wmv", ".avi", ".webm", ".3gp", ".3g2", ".flv", ".mkv", ".mov", ".ogv"];
 
     public override FFmpegEncodingSettings Settings { get; } = new();
 

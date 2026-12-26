@@ -18,21 +18,16 @@ public sealed partial class RenderTools
         return CreateSceneSnapshot(session);
     }
 
-    internal Scene RequireSceneSnapshot(
-        out Media.FontManager fonts,
-        out UnloadedObjectSceneCapture unloadedObjects)
+    internal Scene RequireSceneSnapshot(out Media.FontManager fonts, out UnloadedObjectSceneCapture unloadedObjects)
     {
         IEditingSession session = sessions.RequireSession();
         fonts = session.Fonts;
         return CreateSceneSnapshot(session, out unloadedObjects);
     }
 
-    internal static Scene CreateSceneSnapshot(IEditingSession session)
-        => CreateSceneSnapshot(session, out _);
+    internal static Scene CreateSceneSnapshot(IEditingSession session) => CreateSceneSnapshot(session, out _);
 
-    internal static Scene CreateSceneSnapshot(
-        IEditingSession session,
-        out UnloadedObjectSceneCapture unloadedObjects)
+    internal static Scene CreateSceneSnapshot(IEditingSession session, out UnloadedObjectSceneCapture unloadedObjects)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -40,9 +35,12 @@ public sealed partial class RenderTools
         {
             if (session.Root is not Scene scene)
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    "The current editing session is not attached to a scene."));
+                throw new ReconcileException(
+                    new ToolError(
+                        ErrorCode.ValidationRejected,
+                        "The current editing session is not attached to a scene."
+                    )
+                );
             }
 
             // Read the unloaded objects before making the clone: SuppressedStorageSource is not part of the snapshot, and

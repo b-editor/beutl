@@ -14,7 +14,8 @@ public sealed class RemoteSessionTests
         var deadline = DateTime.UtcNow + s_timeout;
         while (!condition())
         {
-            if (DateTime.UtcNow > deadline) Assert.Fail("Timed out waiting for the condition.");
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail("Timed out waiting for the condition.");
             await Task.Delay(10);
         }
     }
@@ -25,7 +26,9 @@ public sealed class RemoteSessionTests
         await using var pair = new RemotePair();
         var (connection, _, _) = await pair.ConnectAsync();
 
-        JsonElement result = await connection.Session.RequestAsync("echo", Json(new { text = "こんにちは" })).WaitAsync(s_timeout);
+        JsonElement result = await connection
+            .Session.RequestAsync("echo", Json(new { text = "こんにちは" }))
+            .WaitAsync(s_timeout);
 
         Assert.That(connection.Resumed, Is.False);
         Assert.That(result.GetProperty("text").GetString(), Is.EqualTo("こんにちは"));
@@ -45,7 +48,8 @@ public sealed class RemoteSessionTests
                 SessionInitialized = options.SessionInitialized,
                 ProtocolVersion = 3,
                 MinProtocolVersion = 1,
-            });
+            }
+        );
         var (connection, _, _) = await pair.ConnectAsync();
         pair.InitializedSessions.TryPeek(out var hostSession);
 
@@ -91,7 +95,11 @@ public sealed class RemoteSessionTests
             ProtocolVersion = 4,
             MinProtocolVersion = 3,
         });
-        var client = pair.CreateClient(configure: options => new RemoteClientOptions { Info = options.Info, ProtocolVersion = 2 });
+        var client = pair.CreateClient(configure: options => new RemoteClientOptions
+        {
+            Info = options.Info,
+            ProtocolVersion = 2,
+        });
 
         var error = await Assert.ThrowsAsync<RemoteRpcException>(() => pair.ConnectAsync(client));
         Assert.That(error!.Code, Is.EqualTo(RemoteErrorCodes.UnsupportedProtocolVersion));
@@ -122,9 +130,15 @@ public sealed class RemoteSessionTests
         await using var pair = new RemotePair();
         var (connection, _, _) = await pair.ConnectAsync();
 
-        var refused = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("fail", null).WaitAsync(s_timeout));
-        var crashed = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("crash", null).WaitAsync(s_timeout));
-        var unknown = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("nothing", null).WaitAsync(s_timeout));
+        var refused = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+            connection.Session.RequestAsync("fail", null).WaitAsync(s_timeout)
+        );
+        var crashed = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+            connection.Session.RequestAsync("crash", null).WaitAsync(s_timeout)
+        );
+        var unknown = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+            connection.Session.RequestAsync("nothing", null).WaitAsync(s_timeout)
+        );
 
         Assert.That(refused!.Code, Is.EqualTo(-1));
         Assert.That(refused.ErrorData!.Value.GetProperty("why").GetString(), Is.EqualTo("test"));
@@ -140,12 +154,18 @@ public sealed class RemoteSessionTests
         var (connection, _, _) = await pair.ConnectAsync();
         string big = new('x', RemoteProtocol.MaxMessageBytes);
 
-        await Assert.ThrowsAsync<RemoteMessageTooLargeException>(() => connection.Session.RequestAsync("echo", Json(new { big })));
-        var tooLarge = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("repeat",
-            Json(new { length = RemoteProtocol.MaxMessageBytes })).WaitAsync(s_timeout));
+        await Assert.ThrowsAsync<RemoteMessageTooLargeException>(() =>
+            connection.Session.RequestAsync("echo", Json(new { big }))
+        );
+        var tooLarge = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+            connection
+                .Session.RequestAsync("repeat", Json(new { length = RemoteProtocol.MaxMessageBytes }))
+                .WaitAsync(s_timeout)
+        );
 
         var largeError = await Assert.ThrowsAsync<RemoteRpcException>(() =>
-            connection.Session.RequestAsync("fail-large", null).WaitAsync(s_timeout));
+            connection.Session.RequestAsync("fail-large", null).WaitAsync(s_timeout)
+        );
         Assert.That(largeError!.Code, Is.EqualTo(RemoteErrorCodes.InternalError));
 
         // The result does not fit, so the host answers with an error instead, and the session goes on.
@@ -174,7 +194,9 @@ public sealed class RemoteSessionTests
         await using var pair = new RemotePair();
         using var stranger = RemoteIdentity.Create();
 
-        var error = await Assert.ThrowsAsync<RemoteRejectedException>(() => pair.ConnectAsync(pair.CreateClient(identity: stranger)));
+        var error = await Assert.ThrowsAsync<RemoteRejectedException>(() =>
+            pair.ConnectAsync(pair.CreateClient(identity: stranger))
+        );
 
         Assert.That(error!.Reason, Is.EqualTo(RemoteRejectReason.Untrusted));
         Assert.That(pair.Host.Sessions, Is.Empty);
@@ -200,7 +222,11 @@ public sealed class RemoteSessionTests
     {
         await using var pair = new RemotePair();
         using var other = RemoteIdentity.Create();
-        var client = new RemoteClient(pair.ClientIdentity, other.PublicKey, new RemoteClientOptions { Info = new("x", "1") });
+        var client = new RemoteClient(
+            pair.ClientIdentity,
+            other.PublicKey,
+            new RemoteClientOptions { Info = new("x", "1") }
+        );
 
         var error = await Assert.ThrowsAsync<RemoteRejectedException>(() => pair.ConnectAsync(client));
 
@@ -218,11 +244,13 @@ public sealed class RemoteSessionTests
         pair.InitializedSessions.TryPeek(out var hostSession);
 
         // Some events arrive, then the connection drops with more in flight and more sent while it is down.
-        for (int i = 1; i <= 50; i++) hostSession!.Notify("event", Json(new { n = i }));
+        for (int i = 1; i <= 50; i++)
+            hostSession!.Notify("event", Json(new { n = i }));
         await WaitUntilAsync(() => pair.ClientEvents.Count >= 10);
         clientEnd.Drop();
         await disconnected.Task.WaitAsync(s_timeout);
-        for (int i = 51; i <= 100; i++) hostSession!.Notify("event", Json(new { n = i }));
+        for (int i = 51; i <= 100; i++)
+            hostSession!.Notify("event", Json(new { n = i }));
         Task<JsonElement> pending = session.RequestAsync("echo", Json(new { text = "after" }));
 
         var (resumed, _, _) = await pair.ConnectAsync();
@@ -246,7 +274,8 @@ public sealed class RemoteSessionTests
             for (int i = 1; i <= 300; i++)
             {
                 hostSession!.Notify("event", Json(new { n = i }));
-                if (i % 50 == 0) await Task.Delay(5);
+                if (i % 50 == 0)
+                    await Task.Delay(5);
             }
         });
 
@@ -327,10 +356,26 @@ public sealed class RemoteSessionTests
         _ = await link.ReceiveAsync().AsTask().WaitAsync(s_timeout);
         await accept.WaitAsync(s_timeout);
 
-        link.Post(new RemoteDataMessage(1, 0, Json(new { jsonrpc = "2.0", id = 1, method = "echo" })));
+        link.Post(
+            new RemoteDataMessage(
+                1,
+                0,
+                Json(
+                    new
+                    {
+                        jsonrpc = "2.0",
+                        id = 1,
+                        method = "echo",
+                    }
+                )
+            )
+        );
         var reply = (RemoteDataMessage)(await link.ReceiveAsync().AsTask().WaitAsync(s_timeout))!;
 
-        Assert.That(reply.Body.GetProperty("error").GetProperty("code").GetInt32(), Is.EqualTo(RemoteErrorCodes.NotInitialized));
+        Assert.That(
+            reply.Body.GetProperty("error").GetProperty("code").GetInt32(),
+            Is.EqualTo(RemoteErrorCodes.NotInitialized)
+        );
     }
 
     [Test]
@@ -346,8 +391,11 @@ public sealed class RemoteSessionTests
         Assert.That(await closed.Task.WaitAsync(s_timeout), Is.EqualTo("The device was revoked."));
         Assert.That(pair.Host.Sessions, Is.Empty);
         var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => pair.ConnectAsync());
-        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.Untrusted),
-            "revoking refuses the key even while the trust check still lists it");
+        Assert.That(
+            refused!.Reason,
+            Is.EqualTo(RemoteRejectReason.Untrusted),
+            "revoking refuses the key even while the trust check still lists it"
+        );
 
         pair.Host.Allow(pair.ClientIdentity.PublicKey);
         var (reconnected, _, _) = await pair.ConnectAsync();
@@ -386,7 +434,8 @@ public sealed class RemoteSessionTests
         clientEnd.Drop();
         await WaitUntilAsync(() => !hostSession!.IsConnected);
 
-        for (int i = 0; i <= 20; i++) hostSession!.Notify("event", Json(new { n = i }));
+        for (int i = 0; i <= 20; i++)
+            hostSession!.Notify("event", Json(new { n = i }));
 
         Assert.That(hostSession!.IsClosed, Is.True);
         var (fresh, _, _) = await pair.ConnectAsync();
@@ -407,7 +456,8 @@ public sealed class RemoteSessionTests
         var (connection, _, _) = await pair.ConnectAsync();
         var hostSession = pair.Host.Sessions.Single();
 
-        for (int i = 0; i < 25; i++) connection.Session.Notify("event", Json(new { n = i }));
+        for (int i = 0; i < 25; i++)
+            connection.Session.Notify("event", Json(new { n = i }));
 
         await WaitUntilAsync(() => hostSession!.IsClosed);
         await WaitUntilAsync(() => connection.Session.IsClosed);

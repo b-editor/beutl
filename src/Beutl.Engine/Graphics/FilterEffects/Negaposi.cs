@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Numerics;
-
 using Beutl.Engine;
 using Beutl.Graphics.Shaders;
 using Beutl.Language;
@@ -11,8 +10,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.Negaposi), ResourceType = typeof(GraphicsStrings))]
 public partial class Negaposi : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform float3 negaColor;
         uniform float strength;
 
@@ -28,8 +26,7 @@ public partial class Negaposi : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
 
     public Negaposi()
     {
@@ -53,16 +50,16 @@ public partial class Negaposi : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.Shader(ShaderDescription.CurrentPixel(
-                s_shaderSource,
-                bindings =>
+            context.Shader(ShaderDescription.CurrentPixel(s_shaderSource, bindings =>
                 {
                     bindings.Uniform(
                         "negaColor",
                         new Vector3(
                             Color.SrgbToLinear(Red / 255f),
                             Color.SrgbToLinear(Green / 255f),
-                            Color.SrgbToLinear(Blue / 255f)));
+                            Color.SrgbToLinear(Blue / 255f)
+                        )
+                    );
                     bindings.Uniform("strength", Strength / 100f);
                 }));
         }

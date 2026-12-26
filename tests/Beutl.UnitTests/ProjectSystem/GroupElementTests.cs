@@ -10,15 +10,21 @@ namespace Beutl.UnitTests.ProjectSystem;
 [TestFixture]
 public class GroupElementTests
 {
-    private static string Names(IEnumerable<Element> elements)
-        => string.Join(" ", elements.OrderBy(element => element.ZIndex.Value).ThenBy(element => element.Start.Value)
-            .Select(element => element.Name.Value));
+    private static string Names(IEnumerable<Element> elements) =>
+        string.Join(
+            " ",
+            elements
+                .OrderBy(element => element.ZIndex.Value)
+                .ThenBy(element => element.Start.Value)
+                .Select(element => element.Name.Value)
+        );
 
     [Test]
     public void AGroupHoldsWhatOverlapsItOnTheRowsBelow()
     {
         using var timeline = new GroupTestTimeline(
-            "above@0 0-5, g@1+2 2-6, first@2 0-3, second@3 5-9, before@2 0-2, after@3 6-9, below@4 2-6, beside@1 0-2");
+            "above@0 0-5, g@1+2 2-6, first@2 0-3, second@3 5-9, before@2 0-2, after@3 6-9, below@4 2-6, beside@1 0-2"
+        );
         // One that ends where the group starts, or starts where it ends, has no time in it.
         GroupElement group = timeline.Scene.GroupElements.Single();
 
@@ -109,11 +115,19 @@ public class GroupElementTests
         timeline["a"].AddObject(new DrawableDecorator());
         PortalObject second = timeline["a"].Objects.OfType<PortalObject>().Last();
         second.Count.Value = 2;
-        Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g" }), "two portals take rows");
+        Assert.That(
+            scene.GroupElements.Select(group => group.Element.Name.Value),
+            Is.EqualTo(new[] { "g" }),
+            "two portals take rows"
+        );
         second.Count.Value = 0;
         Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g", "a" }));
         second.Count.Expression = new StringExpression<int>("2");
-        Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g" }), "an expression can take rows");
+        Assert.That(
+            scene.GroupElements.Select(group => group.Element.Name.Value),
+            Is.EqualTo(new[] { "g" }),
+            "an expression can take rows"
+        );
         second.Count.Expression = null;
         Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g", "a" }));
 
@@ -146,10 +160,18 @@ public class GroupElementTests
         Element group = timeline["g"];
         switch (change)
         {
-            case "move": group.Start.Value = MediaTime.FromSeconds(1); break;
-            case "row": group.ZIndex.Value = 3; break;
-            case "rows": group.Objects.OfType<PortalObject>().Single().Count.Value = 2; break;
-            case "lock": group.IsLocked.Value = true; break;
+            case "move":
+                group.Start.Value = MediaTime.FromSeconds(1);
+                break;
+            case "row":
+                group.ZIndex.Value = 3;
+                break;
+            case "rows":
+                group.Objects.OfType<PortalObject>().Single().Count.Value = 2;
+                break;
+            case "lock":
+                group.IsLocked.Value = true;
+                break;
         }
 
         Assert.That(changes, Is.EqualTo(1));
@@ -158,7 +180,9 @@ public class GroupElementTests
     [Test]
     public void ALockedGroupLocksEverythingInItAndNothingElse()
     {
-        using var timeline = new GroupTestTimeline("outer@0+3 0-10, inner@1+1 0-5, deep@2 0-5, a@3 0-5, late@3 12-15, out@4 0-5");
+        using var timeline = new GroupTestTimeline(
+            "outer@0+3 0-10, inner@1+1 0-5, deep@2 0-5, a@3 0-5, late@3 12-15, out@4 0-5"
+        );
         Scene scene = timeline.Scene;
         string Locked() => Names(scene.Children.Where(scene.IsElementLocked));
 
@@ -171,9 +195,21 @@ public class GroupElementTests
         Assert.Multiple(() =>
         {
             Element element = timeline["out"];
-            Assert.That(scene.IsPlaceLocked(element, 3, new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))), Is.True, "in the group");
-            Assert.That(scene.IsPlaceLocked(element, 3, new(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1))), Is.False, "after it");
-            Assert.That(scene.IsPlaceLocked(element, 4, new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))), Is.False, "below it");
+            Assert.That(
+                scene.IsPlaceLocked(element, 3, new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))),
+                Is.True,
+                "in the group"
+            );
+            Assert.That(
+                scene.IsPlaceLocked(element, 3, new(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1))),
+                Is.False,
+                "after it"
+            );
+            Assert.That(
+                scene.IsPlaceLocked(element, 4, new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))),
+                Is.False,
+                "below it"
+            );
         });
     }
 

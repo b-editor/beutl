@@ -38,7 +38,11 @@ internal interface IComponentKeyFrames<T>
 {
     // Each component's value in the keyframe that pick gives of its animation, or what its keyframes make at the time that
     // toKeyTime gives on their clock where pick gives none. time is that of the timeline, for expressions.
-    T GetEditingValue(MediaTime time, Func<IKeyFrameAnimation, MediaTime> toKeyTime, Func<IKeyFrameAnimation, IKeyFrame?> pick);
+    T GetEditingValue(
+        MediaTime time,
+        Func<IKeyFrameAnimation, MediaTime> toKeyTime,
+        Func<IKeyFrameAnimation, IKeyFrame?> pick
+    );
 
     // Writes the components in which value differs from shown, each to the keyframe that pick gives of its animation.
     void SetValue(T value, T shown, Func<IKeyFrameAnimation, IKeyFrame?> pick);
@@ -46,7 +50,15 @@ internal interface IComponentKeyFrames<T>
 
 internal interface IComponentInterpolator<T>
 {
-    T Interpolate(KeyFrameAnimation<T> animation, float progress, T previous, T next, MediaTime previousTime, MediaTime nextTime, MediaTime time);
+    T Interpolate(
+        KeyFrameAnimation<T> animation,
+        float progress,
+        T previous,
+        T next,
+        MediaTime previousTime,
+        MediaTime nextTime,
+        MediaTime time
+    );
 
     // Whether Interpolate is the track's own linear interpolation, so arithmetic on the keys extends it exactly.
     bool InterpolatesLinearly => false;

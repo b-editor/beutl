@@ -19,7 +19,12 @@ public class NodePortLocalizationTests
     [TestCase("ja-JP", "値", "最大値", "最小値", "左上")]
     [TestCase("en-US", "Value", "Maximum", "Minimum", "Top left")]
     public void BuiltInPortDisplayIsLocalizedWithoutChangingConnectionNames(
-        string cultureName, string value, string maximum, string minimum, string topLeft)
+        string cultureName,
+        string value,
+        string maximum,
+        string minimum,
+        string topLeft
+    )
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
@@ -95,7 +100,7 @@ public class NodePortLocalizationTests
             ((NodeMember)innerOutput.Items.Single()).Display.Value = new DisplayAttribute
             {
                 Name = nameof(NodeGraphStrings.Port_Maximum),
-                ResourceType = typeof(NodeGraphStrings)
+                ResourceType = typeof(NodeGraphStrings),
             };
             Assert.That(outerPort.Display.Value?.GetName(), Is.EqualTo("最大値"));
 
@@ -109,7 +114,7 @@ public class NodePortLocalizationTests
             ((NodeMember)innerInput.Items.Single()).Display.Value = new DisplayAttribute
             {
                 Name = nameof(NodeGraphStrings.Port_Minimum),
-                ResourceType = typeof(NodeGraphStrings)
+                ResourceType = typeof(NodeGraphStrings),
             };
             Assert.That(outerInput.Display.Value?.GetName(), Is.EqualTo("最小値"));
         }
@@ -145,23 +150,34 @@ public class NodePortLocalizationTests
         if (GraphNodeRegistry.FindItem(typeof(RandomSingleNode)) == null)
             NodesRegistrar.RegisterAll();
 
-        string[] missing = GraphNodeRegistry.GetRegistered()
+        string[] missing = GraphNodeRegistry
+            .GetRegistered()
             .SelectMany(Leaves)
             .Where(item => item.Type.Assembly == typeof(NodesRegistrar).Assembly)
-            .SelectMany(item => ((GraphNode)Activator.CreateInstance(item.Type)!).EnumerateMembers()
-                // A shader's ports show the names in its code, which no translation applies to.
-                .Where(member => !(item.Type.IsAssignableTo(typeof(ShaderPassNode))
-                    && (member.Name.Value.StartsWith("In.") || member.Name.Value.StartsWith("Out."))))
-                .Where(member => member.Display.Value is not { ResourceType: not null } display
-                    || string.IsNullOrWhiteSpace(display.GetName()))
-                .Select(member => $"{item.Type.Name}.{member.Name.Value}"))
+            .SelectMany(item =>
+                ((GraphNode)Activator.CreateInstance(item.Type)!)
+                    .EnumerateMembers()
+                    // A shader's ports show the names in its code, which no translation applies to.
+                    .Where(member =>
+                        !(
+                            item.Type.IsAssignableTo(typeof(ShaderPassNode))
+                            && (member.Name.Value.StartsWith("In.") || member.Name.Value.StartsWith("Out."))
+                        )
+                    )
+                    .Where(member =>
+                        member.Display.Value is not { ResourceType: not null } display
+                        || string.IsNullOrWhiteSpace(display.GetName())
+                    )
+                    .Select(member => $"{item.Type.Name}.{member.Name.Value}")
+            )
             .ToArray();
 
         Assert.That(missing, Is.Empty, string.Join(", ", missing));
 
         static IEnumerable<GraphNodeRegistry.RegistryItem> Leaves(GraphNodeRegistry.BaseRegistryItem item)
         {
-            if (item is GraphNodeRegistry.RegistryItem leaf) yield return leaf;
+            if (item is GraphNodeRegistry.RegistryItem leaf)
+                yield return leaf;
             else if (item is GraphNodeRegistry.GroupableRegistryItem group)
             {
                 foreach (GraphNodeRegistry.RegistryItem child in group.Items.SelectMany(Leaves))

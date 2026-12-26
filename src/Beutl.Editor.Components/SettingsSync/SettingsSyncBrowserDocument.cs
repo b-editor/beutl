@@ -71,8 +71,11 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
     }
 
     public override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
+        JsonObject? cloud,
+        JsonObject local,
+        IReadOnlyList<SettingsSyncOutboxEntry> pending,
+        SettingsSyncMergeContext context
+    )
     {
         JsonObject content = CopyOrCreate(cloud);
         JsonObject entries = GetOrAddObject(content, EntriesProperty);
@@ -91,7 +94,10 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
     }
 
     public override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
+        JsonObject content,
+        SettingsSyncMergeContext context,
+        IReadOnlySet<string> keep
+    )
     {
         try
         {
@@ -149,7 +155,9 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
 
         // Kept and not here: the outbox has its removal.
         BrowserBookmark[] arrived =
-            [.. cloud.Where(bookmark => !here.Contains(bookmark.Url) && !keep.Contains(BookmarkKey(bookmark.Url)))];
+        [
+            .. cloud.Where(bookmark => !here.Contains(bookmark.Url) && !keep.Contains(BookmarkKey(bookmark.Url))),
+        ];
         // The list takes as many as it has room for, the newest of them, and the others wait in the cloud. Taking
         // them all and dropping the last ones here would bring those back on the next sync, and drop others.
         int room = Math.Max(0, BrowserProfile.MaxEntries - target.Count);
@@ -159,8 +167,13 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
         if (target.SequenceEqual(current) || !_profile.ReplaceBookmarks(target))
             return;
 
-        applied.AddRange(current.Except(target).Concat(target.Except(current))
-            .Select(bookmark => BookmarkKey(bookmark.Url)).Distinct(StringComparer.Ordinal));
+        applied.AddRange(
+            current
+                .Except(target)
+                .Concat(target.Except(current))
+                .Select(bookmark => BookmarkKey(bookmark.Url))
+                .Distinct(StringComparer.Ordinal)
+        );
     }
 
     private void ApplySettings(JsonObject entries, IReadOnlySet<string> keep, List<string> applied)
@@ -182,21 +195,24 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
             bool differs = name switch
             {
                 nameof(BrowserProfile.Engine) => TryReadEngine(value, out BrowserSearchEngine read)
-                                                 && Change(ref engine, read),
+                    && Change(ref engine, read),
                 nameof(BrowserProfile.SuggestionsEnabled) => TryReadBoolean(value, out bool read)
-                                                             && Change(ref suggestionsEnabled, read),
+                    && Change(ref suggestionsEnabled, read),
                 nameof(BrowserProfile.RecordDownloads) => TryReadBoolean(value, out bool read)
-                                                          && Change(ref recordDownloads, read),
+                    && Change(ref recordDownloads, read),
                 nameof(BrowserProfile.BlockAds) => TryReadBoolean(value, out bool read) && Change(ref blockAds, read),
-                _ => TryReadListUrls(value, out string[]? read) && !read.SequenceEqual(adBlockListUrls)
-                                                               && Change(ref adBlockListUrls, read),
+                _ => TryReadListUrls(value, out string[]? read)
+                    && !read.SequenceEqual(adBlockListUrls)
+                    && Change(ref adBlockListUrls, read),
             };
             if (differs)
                 changed.Add(key);
         }
 
-        if (changed.Count > 0
-            && _profile.ReplaceSettings(engine, suggestionsEnabled, recordDownloads, blockAds, adBlockListUrls))
+        if (
+            changed.Count > 0
+            && _profile.ReplaceSettings(engine, suggestionsEnabled, recordDownloads, blockAds, adBlockListUrls)
+        )
         {
             applied.AddRange(changed);
         }
@@ -212,7 +228,10 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
     // The file's bookmarks are added to those here, and one whose address is here takes the file's name. None here is
     // removed, also not to make room: of the new ones the list takes as many as it has room for. The settings take
     // the file's values. An entry this build cannot read is skipped.
-    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(
+        JsonObject part,
+        SettingsSyncFileImportContext context
+    )
     {
         JsonObject entries = part[EntriesProperty] as JsonObject ?? [];
         var changes = new List<SettingsSyncLocalChange>();
@@ -222,16 +241,18 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
         var byUrl = new Dictionary<string, BrowserBookmark>(StringComparer.Ordinal);
         foreach ((string key, JsonNode? value) in entries)
         {
-            if (key.StartsWith(BookmarkPrefix, StringComparison.Ordinal)
-                && TryReadBookmark(key, value, out BrowserBookmark? bookmark) && byUrl.TryAdd(bookmark.Url, bookmark))
+            if (
+                key.StartsWith(BookmarkPrefix, StringComparison.Ordinal)
+                && TryReadBookmark(key, value, out BrowserBookmark? bookmark)
+                && byUrl.TryAdd(bookmark.Url, bookmark)
+            )
             {
                 imported.Add(bookmark);
             }
         }
 
         BrowserBookmark[] current = [.. _profile.Bookmarks];
-        List<BrowserBookmark> target =
-            [.. current.Select(bookmark => byUrl.GetValueOrDefault(bookmark.Url, bookmark))];
+        List<BrowserBookmark> target = [.. current.Select(bookmark => byUrl.GetValueOrDefault(bookmark.Url, bookmark))];
         HashSet<string> here = [.. current.Select(bookmark => bookmark.Url)];
         int room = Math.Max(0, BrowserProfile.MaxEntries - target.Count);
         // Each goes above the ones before it, as a bookmark that is added does.
@@ -245,13 +266,18 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
             if (!_profile.ReplaceBookmarks(target))
                 return null;
 
-            changes.AddRange(target.Except(current)
-                .Select(bookmark => new SettingsSyncLocalChange(BookmarkKey(bookmark.Url), ToValue(bookmark))));
+            changes.AddRange(
+                target
+                    .Except(current)
+                    .Select(bookmark => new SettingsSyncLocalChange(BookmarkKey(bookmark.Url), ToValue(bookmark)))
+            );
         }
 
         List<string> settings = [];
         ApplySettings(entries, new HashSet<string>(), settings);
-        changes.AddRange(settings.Select(key => new SettingsSyncLocalChange(key, SettingValue(key[SettingPrefix.Length..]))));
+        changes.AddRange(
+            settings.Select(key => new SettingsSyncLocalChange(key, SettingValue(key[SettingPrefix.Length..])))
+        );
         return changes;
     }
 
@@ -269,11 +295,18 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
     {
         try
         {
-            OnLocalChanged(
-            [
-                .. edit.Bookmarks.Select(bookmark => new SettingsSyncLocalChange(BookmarkKey(bookmark.Url), ToValue(bookmark))),
-                .. edit.RemovedBookmarks.Select(url => new SettingsSyncLocalChange(BookmarkKey(url), null, Removed: true)),
-                .. edit.Settings.Where(name => Array.IndexOf(s_settings, name) >= 0)
+            OnLocalChanged([
+                .. edit.Bookmarks.Select(bookmark => new SettingsSyncLocalChange(
+                    BookmarkKey(bookmark.Url),
+                    ToValue(bookmark)
+                )),
+                .. edit.RemovedBookmarks.Select(url => new SettingsSyncLocalChange(
+                    BookmarkKey(url),
+                    null,
+                    Removed: true
+                )),
+                .. edit
+                    .Settings.Where(name => Array.IndexOf(s_settings, name) >= 0)
                     .Select(name => new SettingsSyncLocalChange(SettingKey(name), SettingValue(name))),
             ]);
         }
@@ -288,8 +321,8 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
 
     // A setting as the document writes it. The search engine goes by its name: the number profile.json keeps may mean
     // another engine in another build.
-    private JsonNode SettingValue(string name)
-        => name switch
+    private JsonNode SettingValue(string name) =>
+        name switch
         {
             nameof(BrowserProfile.Engine) => _profile.Engine.ToString(),
             nameof(BrowserProfile.SuggestionsEnabled) => _profile.SuggestionsEnabled,
@@ -299,11 +332,11 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
         };
 
     // A key as this build writes it. Any other, such as a kind a newer build added, stays in the document as it is.
-    private static bool IsKnownKey(string key)
-        => key.StartsWith(BookmarkPrefix, StringComparison.Ordinal)
+    private static bool IsKnownKey(string key) =>
+        key.StartsWith(BookmarkPrefix, StringComparison.Ordinal)
             ? key.Length > BookmarkPrefix.Length
             : key.StartsWith(SettingPrefix, StringComparison.Ordinal)
-              && Array.IndexOf(s_settings, key[SettingPrefix.Length..]) >= 0;
+                && Array.IndexOf(s_settings, key[SettingPrefix.Length..]) >= 0;
 
     // A bookmark the browser can keep: an http(s) address, and a name that is text or missing.
     private static bool TryReadBookmark(string key, JsonNode? value, [NotNullWhen(true)] out BrowserBookmark? bookmark)
@@ -326,9 +359,10 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
     private static bool TryReadEngine(JsonNode value, out BrowserSearchEngine engine)
     {
         engine = default;
-        return value is JsonValue text && text.TryGetValue(out string? name)
-               && Array.IndexOf(Enum.GetNames<BrowserSearchEngine>(), name) >= 0
-               && Enum.TryParse(name, out engine);
+        return value is JsonValue text
+            && text.TryGetValue(out string? name)
+            && Array.IndexOf(Enum.GetNames<BrowserSearchEngine>(), name) >= 0
+            && Enum.TryParse(name, out engine);
     }
 
     private static bool TryReadBoolean(JsonNode value, out bool result)

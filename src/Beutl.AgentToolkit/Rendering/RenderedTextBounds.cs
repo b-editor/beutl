@@ -4,7 +4,4 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Rendering;
 
-public sealed record RenderedTextBounds(
-    Element Element,
-    TextBlock TextBlock,
-    Rect Bounds);
+public sealed record RenderedTextBounds(Element Element, TextBlock TextBlock, Rect Bounds);

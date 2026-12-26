@@ -43,7 +43,9 @@ public sealed class RuntimeInstallationTests
     public void SetUp()
     {
         _home = Directory.CreateTempSubdirectory("beutl-installation-").FullName;
-        _components = new RuntimeComponentManager(_home, () => new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
+        _components = new RuntimeComponentManager(_home, () =>
+            new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded."))
+        );
     }
 
     [TearDown]
@@ -62,10 +64,17 @@ public sealed class RuntimeInstallationTests
         await using (endpoint)
         {
             using var status = new TitleBarStatusViewModel(
-                Observable.Return(false), editorService, endpoint, Observable.Return<AuthenticatedUser?>(null), components: _components);
+                Observable.Return(false),
+                editorService,
+                endpoint,
+                Observable.Return<AuthenticatedUser?>(null),
+                components: _components
+            );
             Dispatcher.UIThread.RunJobs();
-            Assert.That((status.Activities.Value, status.HasInstallations.Value, status.ToolTip.Value),
-                Is.EqualTo((TitleBarActivities.None, false, StatusStrings.Title)));
+            Assert.That(
+                (status.Activities.Value, status.HasInstallations.Value, status.ToolTip.Value),
+                Is.EqualTo((TitleBarActivities.None, false, StatusStrings.Title))
+            );
 
             installer.Start();
             await installation.ReportAsync(75 * Megabyte, 300 * Megabyte);
@@ -80,14 +89,28 @@ public sealed class RuntimeInstallationTests
                 Assert.That(status.ToolTip.Value, Does.Contain($"FFmpeg: {row.Text.Value}"));
             }
 
-            installation.Fail(new RuntimeComponentException("503") { Kind = RuntimeComponentFailureKind.ServerError, Host = "example.com", StatusCode = System.Net.HttpStatusCode.ServiceUnavailable });
+            installation.Fail(
+                new RuntimeComponentException("503")
+                {
+                    Kind = RuntimeComponentFailureKind.ServerError,
+                    Host = "example.com",
+                    StatusCode = System.Net.HttpStatusCode.ServiceUnavailable,
+                }
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => row.IsFailed.Value);
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.None), "Nothing runs, so nothing moves.");
+                Assert.That(
+                    status.Activities.Value,
+                    Is.EqualTo(TitleBarActivities.None),
+                    "Nothing runs, so nothing moves."
+                );
                 Assert.That(status.InstallProgress.Value, Is.Null);
                 Assert.That(status.Installations.Single(), Is.SameAs(row));
-                Assert.That(row.Text.Value, Is.EqualTo(string.Format(ComponentStrings.FailureServer, "example.com", 503)));
+                Assert.That(
+                    row.Text.Value,
+                    Is.EqualTo(string.Format(ComponentStrings.FailureServer, "example.com", 503))
+                );
                 Assert.That(status.InstallationsText.Value, Is.EqualTo(ComponentStrings.Failed));
             }
 
@@ -109,49 +132,93 @@ public sealed class RuntimeInstallationTests
         first.Start();
         await downloading.ReportAsync(48 * Megabyte, 87 * Megabyte);
         second.Start();
-        failing.Fail(new RuntimeComponentException("No luck.") { Kind = RuntimeComponentFailureKind.Offline, Host = "api.nuget.org" });
+        failing.Fail(
+            new RuntimeComponentException("No luck.")
+            {
+                Kind = RuntimeComponentFailureKind.Offline,
+                Host = "api.nuget.org",
+            }
+        );
         (EditorService editorService, AgentHostEndpoint endpoint) = CreateServices();
         await using (endpoint)
         {
             using var status = new TitleBarStatusViewModel(
-                Observable.Return(false), editorService, endpoint, Observable.Return<AuthenticatedUser?>(null), components: _components);
+                Observable.Return(false),
+                editorService,
+                endpoint,
+                Observable.Return<AuthenticatedUser?>(null),
+                components: _components
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => status.Installations is [_, { IsFailed.Value: true }]);
-            var view = new TitleBarStatusView { DataContext = status, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
-            var window = new Window { Width = 420, Height = 740, Content = view };
+            var view = new TitleBarStatusView
+            {
+                DataContext = status,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
+            var window = new Window
+            {
+                Width = 420,
+                Height = 740,
+                Content = view,
+            };
             using var host = new ControlHost(window);
             var button = view.FindControl<Button>("StatusButton")!;
             var flyout = (Flyout)button.Flyout!;
             flyout.ShowAt(button);
             HeadlessTestHelpers.Render(3);
             Control presenter = flyout.Popup.Child!;
-            presenter.GetVisualDescendants().OfType<ScrollViewer>().First(viewer => viewer.MaxHeight == 640).ScrollToEnd();
+            presenter
+                .GetVisualDescendants()
+                .OfType<ScrollViewer>()
+                .First(viewer => viewer.MaxHeight == 640)
+                .ScrollToEnd();
             HeadlessTestHelpers.Render(3);
 
-            ProgressBar[] bars = [.. presenter.GetVisualDescendants().OfType<ProgressBar>().Where(bar => bar.IsEffectivelyVisible)];
+            ProgressBar[] bars =
+            [
+                .. presenter.GetVisualDescendants().OfType<ProgressBar>().Where(bar => bar.IsEffectivelyVisible),
+            ];
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(bars, Has.Length.EqualTo(1), "A failed installation has no progress to show.");
                 Assert.That(bars[0].Value, Is.EqualTo(48d / 87).Within(1e-9));
-                Assert.That(VisibleText(presenter), Is.SupersetOf(new[]
-                {
-                    "FFmpeg", "Node.js", ComponentStrings.Status_Label, string.Format(ComponentStrings.FailureOffline, "api.nuget.org"),
-                }));
+                Assert.That(
+                    VisibleText(presenter),
+                    Is.SupersetOf(
+                        new[]
+                        {
+                            "FFmpeg",
+                            "Node.js",
+                            ComponentStrings.Status_Label,
+                            string.Format(ComponentStrings.FailureOffline, "api.nuget.org"),
+                        }
+                    )
+                );
             }
 
             HeadlessCapture.SaveIfRequested(presenter, "RuntimeInstallation", "status");
 
-            Button cancel = presenter.GetVisualDescendants().OfType<Button>()
+            Button cancel = presenter
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(item => item.IsEffectivelyVisible && ToolTip.GetTip(item) as string == Strings.Cancel);
             HeadlessTestHelpers.Click(cancel);
             await HeadlessTestHelpers.WaitUntilAsync(() => status.Installations.Count == 1);
             Assert.That(first.Start().Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Declined));
-            Button retry = presenter.GetVisualDescendants().OfType<HyperlinkButton>()
+            Button retry = presenter
+                .GetVisualDescendants()
+                .OfType<HyperlinkButton>()
                 .Single(item => item.IsEffectivelyVisible && item.Content as string == ComponentStrings.Retry);
             failing.Finish();
             HeadlessTestHelpers.Click(retry);
             await HeadlessTestHelpers.WaitUntilAsync(() => status.Installations.Count == 0);
             HeadlessTestHelpers.Render(3);
-            Assert.That(VisibleText(presenter), Has.None.EqualTo(ComponentStrings.Status_Label), "Without an installation the rows are not there.");
+            Assert.That(
+                VisibleText(presenter),
+                Has.None.EqualTo(ComponentStrings.Status_Label),
+                "Without an installation the rows are not there."
+            );
             flyout.Hide();
         }
     }
@@ -198,7 +265,11 @@ public sealed class RuntimeInstallationTests
     [AvaloniaTest]
     public async Task What_the_start_installed_is_told_and_what_was_there_is_not()
     {
-        var component = new FakeComponent(Path.Combine(_home, "ffmpeg")) { Name = "FFmpeg", When = RuntimeComponentAutoInstall.AtStartup };
+        var component = new FakeComponent(Path.Combine(_home, "ffmpeg"))
+        {
+            Name = "FFmpeg",
+            When = RuntimeComponentAutoInstall.AtStartup,
+        };
         RuntimeComponentInstaller installer = _components.Register(component);
         using var notifications = new NotificationCapture();
         using var notifier = new RuntimeComponentNotifier(_components, notifications);
@@ -211,7 +282,10 @@ public sealed class RuntimeInstallationTests
         await installer.EnsureInstalledAsync(CancellationToken.None);
         await Task.Delay(50);
 
-        Assert.That((told.Type, told.Title, told.Message), Is.EqualTo((NotificationType.Success, "FFmpeg", ComponentStrings.InstallSucceeded)));
+        Assert.That(
+            (told.Type, told.Title, told.Message),
+            Is.EqualTo((NotificationType.Success, "FFmpeg", ComponentStrings.InstallSucceeded))
+        );
         Assert.That(notifications.All, Has.Count.EqualTo(1));
     }
 
@@ -259,12 +333,19 @@ public sealed class RuntimeInstallationTests
         {
             EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("installation-import");
             var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-            var description = new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(file));
+            var description = new ElementDescription(
+                MediaTime.Zero,
+                MediaTime.FromSeconds(1),
+                0,
+                new ElementSource.File(file)
+            );
             installer.Start();
             await installation.ReportAsync(0, Megabyte);
 
             Task<ElementAddResult> adding = adder.AddAsync([description], CancellationToken.None).AsTask();
-            await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Any(item => item.Message == ComponentStrings.ImportWaits));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                notifications.All.Any(item => item.Message == ComponentStrings.ImportWaits)
+            );
             bool wasAddedMeanwhile = adding.IsCompleted;
             decoder.CanOpen = true;
             installation.End();
@@ -310,9 +391,15 @@ public sealed class RuntimeInstallationTests
             await installation.ReportAsync(0, Megabyte);
 
             ElementAddResult added = await adder.AddAsync(
-                [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(file))], CancellationToken.None);
+                [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(file))],
+                CancellationToken.None
+            );
 
-            Assert.That(hasEnded, Is.True, "The installation has to end before the file is known to be one that nothing can open.");
+            Assert.That(
+                hasEnded,
+                Is.True,
+                "The installation has to end before the file is known to be one that nothing can open."
+            );
             Assert.That(added.IsSuccess, Is.True, added.Failure?.ToString());
         }
         finally
@@ -335,7 +422,11 @@ public sealed class RuntimeInstallationTests
 
             change();
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Exists(), TimeSpan.FromSeconds(5), "The frames drawn without it are kept.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !Exists(),
+                TimeSpan.FromSeconds(5),
+                "The frames drawn without it are kept."
+            );
         }
         finally
         {
@@ -352,17 +443,28 @@ public sealed class RuntimeInstallationTests
         }
     }
 
-    private static string[] VisibleText(Control root)
-        => [.. root.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];
+    private static string[] VisibleText(Control root) =>
+        [
+            .. root.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Where(text => text.IsEffectivelyVisible)
+                .Select(text => text.Text ?? ""),
+        ];
 
     // An installation that goes on and ends as the test has it.
     private sealed class Installation
     {
-        private readonly TaskCompletionSource<RuntimeComponentInstallContext> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<RuntimeComponentInstallContext> _started = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private TaskCompletionSource _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public FakeComponent Of(string home, string name, RuntimeComponentRefresh affects = RuntimeComponentRefresh.None)
-            => new(Path.Combine(home, name), name)
+        public FakeComponent Of(
+            string home,
+            string name,
+            RuntimeComponentRefresh affects = RuntimeComponentRefresh.None
+        ) =>
+            new(Path.Combine(home, name), name)
             {
                 Name = name,
                 Affects = affects,
@@ -373,9 +475,10 @@ public sealed class RuntimeInstallationTests
                 },
             };
 
-        public async Task ReportAsync(long done, long total)
-            => (await _started.Task.WaitAsync(TimeSpan.FromSeconds(10)))
-                .Report(new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, done, total));
+        public async Task ReportAsync(long done, long total) =>
+            (await _started.Task.WaitAsync(TimeSpan.FromSeconds(10))).Report(
+                new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, done, total)
+            );
 
         public void Fail(Exception exception)
         {
@@ -427,7 +530,8 @@ public sealed class RuntimeInstallationTests
 
     private sealed class Reader : MediaReader
     {
-        public override VideoStreamInfo VideoInfo { get; } = new("test", 30, new PixelSize(16, 16), new Rational(30, 1));
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("test", 30, new PixelSize(16, 16), new Rational(30, 1));
 
         public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
 
@@ -453,12 +557,22 @@ public sealed class RuntimeInstallationTests
         var editorService = new EditorService(
             new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
             (_, _) => { },
-            TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+            TestShell
+                .CreateEditorServices()
+                .Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration),
+            TestShell.Sessions
+        );
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
+            new ProjectService(
+                new Beutl.Configuration.ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
             editorService,
             AgentHostEndpoint.DefaultPort,
-            "test-token");
+            "test-token"
+        );
         return (editorService, endpoint);
     }
 }

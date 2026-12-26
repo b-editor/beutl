@@ -9,8 +9,10 @@ namespace Beutl.Api.Services.SettingsSync;
 // setting gets a decision in its own PR.
 internal static class SettingsSyncScopes
 {
-    private static readonly (FrozenDictionary<string, SettingSyncScope> Scopes, FrozenSet<string> OwnEnvironmentOnly) s_settings =
-        ReadAttributes();
+    private static readonly (
+        FrozenDictionary<string, SettingSyncScope> Scopes,
+        FrozenSet<string> OwnEnvironmentOnly
+    ) s_settings = ReadAttributes();
 
     // Keyed by "Section.Key": the top-level key of settings.json, then a member of it.
     public static readonly FrozenDictionary<string, SettingSyncScope> All = s_settings.Scopes;
@@ -19,19 +21,19 @@ internal static class SettingsSyncScopes
     public static readonly FrozenSet<string> OwnEnvironmentOnly = s_settings.OwnEnvironmentOnly;
 
     // False for a key this build does not know, such as one a newer build wrote.
-    public static bool TryGetScope(string section, string key, out SettingSyncScope scope)
-        => All.TryGetValue($"{section}.{key}", out scope);
+    public static bool TryGetScope(string section, string key, out SettingSyncScope scope) =>
+        All.TryGetValue($"{section}.{key}", out scope);
 
     // The scope of a synced setting, by its "Section.Key". False for a key this build does not know and for a NotSynced
     // one.
-    public static bool IsSynced(string key, out SettingSyncScope scope)
-        => All.TryGetValue(key, out scope) && scope != SettingSyncScope.NotSynced;
+    public static bool IsSynced(string key, out SettingSyncScope scope) =>
+        All.TryGetValue(key, out scope) && scope != SettingSyncScope.NotSynced;
 
     public static bool IsSynced(string key) => IsSynced(key, out _);
 
     // Whether the setting is a Shared one: the only kind an environment can split from the default and put back on it.
-    public static bool IsShared(string key)
-        => All.TryGetValue(key, out SettingSyncScope scope) && scope == SettingSyncScope.Shared;
+    public static bool IsShared(string key) =>
+        All.TryGetValue(key, out SettingSyncScope scope) && scope == SettingSyncScope.Shared;
 
     // Whether another environment may only show the setting. Every place that writes for another environment asks here.
     public static bool IsOwnEnvironmentOnly(string key) => OwnEnvironmentOnly.Contains(key);
@@ -45,18 +47,26 @@ internal static class SettingsSyncScopes
         for (Type? type = settingsType; type is not null && type != typeof(object); type = type.BaseType)
         {
             SyncScopeAttribute? classAttribute = type.GetCustomAttribute<SyncScopeAttribute>(inherit: false);
-            foreach (PropertyInfo property in type.GetProperties(
-                         BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            foreach (
+                PropertyInfo property in type.GetProperties(
+                    BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
+                )
+            )
             {
                 // A property a derived class declares again hides this one.
-                if (!seen.Add(property.Name)
-                    || (property.GetCustomAttribute<SyncScopeAttribute>() ?? classAttribute) is not { } attribute)
+                if (
+                    !seen.Add(property.Name)
+                    || (property.GetCustomAttribute<SyncScopeAttribute>() ?? classAttribute) is not { } attribute
+                )
                 {
                     continue;
                 }
 
                 yield return (
-                    property.Name, attribute.Scope, property.GetCustomAttribute<SyncOwnEnvironmentOnlyAttribute>() is not null);
+                    property.Name,
+                    attribute.Scope,
+                    property.GetCustomAttribute<SyncOwnEnvironmentOnlyAttribute>() is not null
+                );
             }
         }
     }
@@ -76,6 +86,9 @@ internal static class SettingsSyncScopes
             }
         }
 
-        return (scopes.ToFrozenDictionary(StringComparer.Ordinal), ownEnvironmentOnly.ToFrozenSet(StringComparer.Ordinal));
+        return (
+            scopes.ToFrozenDictionary(StringComparer.Ordinal),
+            ownEnvironmentOnly.ToFrozenSet(StringComparer.Ordinal)
+        );
     }
 }

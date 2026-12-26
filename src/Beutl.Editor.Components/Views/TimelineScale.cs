@@ -24,11 +24,15 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private static readonly Geometry _rangeMarker;
     private static readonly Geometry _pointMarker;
     private static readonly ImmutablePen s_notePen = new(new ImmutableSolidColorBrush(AgentReviewSession.MarkColor), 2);
-    private static readonly IImmutableSolidColorBrush s_noteFill = new ImmutableSolidColorBrush(AgentReviewSession.MarkColor, 0.35);
+    private static readonly IImmutableSolidColorBrush s_noteFill = new ImmutableSolidColorBrush(
+        AgentReviewSession.MarkColor,
+        0.35
+    );
     private INotifyCollectionChanged? _trackedMarkers;
     private FrameSelectionRange? _frameSelection;
     private IReadOnlyList<TimelineNoteRange> _noteRanges = [];
     private readonly Dictionary<SceneMarker, IDisposable> _markerSubscriptions = new();
+
     // The ruler is drawn again on every frame of playback, since it draws the seek bar, while its texts stay the same.
     private readonly TextLayoutCache _tickLabels = new(13);
     private readonly TextLayoutCache _markerLabels = new(11);
@@ -53,7 +57,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
             MarkerLabelBackgroundProperty,
             MarkerLabelForegroundProperty,
             FrameRateProperty,
-            TimeDisplayFormatProperty);
+            TimeDisplayFormatProperty
+        );
     }
 
     public TimelineScale()
@@ -119,7 +124,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     internal void SetNoteRanges(IReadOnlyList<TimelineNoteRange> ranges)
     {
-        if (_noteRanges.SequenceEqual(ranges)) return;
+        if (_noteRanges.SequenceEqual(ranges))
+            return;
         _noteRanges = ranges;
         InvalidateVisual();
     }
@@ -208,8 +214,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
         {
             foreach (object? item in e.OldItems)
             {
-                if (item is SceneMarker marker
-                    && _markerSubscriptions.Remove(marker, out IDisposable? sub))
+                if (item is SceneMarker marker && _markerSubscriptions.Remove(marker, out IDisposable? sub))
                 {
                     sub.Dispose();
                 }
@@ -242,13 +247,15 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     private void SubscribeMarker(SceneMarker marker)
     {
-        if (_markerSubscriptions.ContainsKey(marker)) return;
+        if (_markerSubscriptions.ContainsKey(marker))
+            return;
 
         // The values DrawMarkers draws.
         _markerSubscriptions[marker] = new CompositeDisposable(
             marker.Time.GetObservable().Subscribe(_ => InvalidateVisual()),
             marker.Color.GetObservable().Subscribe(_ => InvalidateVisual()),
-            marker.Name.GetObservable().Subscribe(_ => InvalidateVisual()));
+            marker.Name.GetObservable().Subscribe(_ => InvalidateVisual())
+        );
     }
 
     public override void Render(DrawingContext context)
@@ -272,7 +279,11 @@ public sealed partial class TimelineScale : TimelineBarsControl
                 double left = selection.Start.TimeToPixel(Scale);
                 double right = selection.End.TimeToPixel(Scale);
                 var bounds = new Rect(left, 0, right - left, height);
-                context.DrawRectangle(TimelineSharedObject.SelectionFillBrush, TimelineSharedObject.SelectionPen, bounds);
+                context.DrawRectangle(
+                    TimelineSharedObject.SelectionFillBrush,
+                    TimelineSharedObject.SelectionPen,
+                    bounds
+                );
             }
             foreach (TimelineNoteRange range in _noteRanges)
                 context.DrawRectangle(s_noteFill, null, NoteBounds(range, height));
@@ -311,7 +322,14 @@ public sealed partial class TimelineScale : TimelineBarsControl
         _noteLabels.EndRender();
     }
 
-    private void DrawTimeTicks(DrawingContext context, IPen pen, Rect viewport, double height, double originX, double viewportRight)
+    private void DrawTimeTicks(
+        DrawingContext context,
+        IPen pen,
+        Rect viewport,
+        double height,
+        double originX,
+        double viewportRight
+    )
     {
         const int top = 16;
 
@@ -327,7 +345,10 @@ public sealed partial class TimelineScale : TimelineBarsControl
                 context.DrawLine(pen, new(x, 5), new(x, height));
             }
 
-            TextLayout text = _tickLabels.Get(TimeDisplayFormatter.Format(time, FrameRate, TimeDisplayFormat), ScaleBrush);
+            TextLayout text = _tickLabels.Get(
+                TimeDisplayFormatter.Format(time, FrameRate, TimeDisplayFormat),
+                ScaleBrush
+            );
             var textbounds = new Rect(x + 8, 0, text.Width, text.Height);
 
             if (viewport.Intersects(textbounds) && (recentPix == 0d || (x + 8) > recentPix))
@@ -339,7 +360,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
             double ll = x + inc;
             for (double xx = x + wf; xx < ll; xx += wf)
             {
-                if (!viewport.Contains(new Point(xx, height))) continue;
+                if (!viewport.Contains(new Point(xx, height)))
+                    continue;
 
                 context.DrawLine(pen, new(xx, top), new(xx, height));
             }
@@ -351,8 +373,10 @@ public sealed partial class TimelineScale : TimelineBarsControl
         if (BufferEnd != BufferStart)
         {
             context.DrawRectangle(
-                BufferBrush, null,
-                new RoundedRect(new Rect(BufferStart, Height - 4, BufferEnd - BufferStart, 4)));
+                BufferBrush,
+                null,
+                new RoundedRect(new Rect(BufferStart, Height - 4, BufferEnd - BufferStart, 4))
+            );
         }
 
         if (CacheBlocks != null)
@@ -369,17 +393,24 @@ public sealed partial class TimelineScale : TimelineBarsControl
                 }
 
                 context.DrawRectangle(
-                    item.IsLocked ? LockedCacheBlockBrush : CacheBlockBrush, null,
-                    new RoundedRect(new Rect(item.Start.TimeToPixel(Scale), Height - 4, item.Length.TimeToPixel(Scale),
-                        4)));
+                    item.IsLocked ? LockedCacheBlockBrush : CacheBlockBrush,
+                    null,
+                    new RoundedRect(
+                        new Rect(item.Start.TimeToPixel(Scale), Height - 4, item.Length.TimeToPixel(Scale), 4)
+                    )
+                );
             }
         }
 
         if (HoveredCacheBlock is { } hover)
         {
             context.DrawRectangle(
-                hover.IsLocked ? LockedCacheBlockBrush : CacheBlockBrush, null,
-                new RoundedRect(new Rect(hover.Start.TimeToPixel(Scale), Height - 6, hover.Length.TimeToPixel(Scale), 6)));
+                hover.IsLocked ? LockedCacheBlockBrush : CacheBlockBrush,
+                null,
+                new RoundedRect(
+                    new Rect(hover.Start.TimeToPixel(Scale), Height - 6, hover.Length.TimeToPixel(Scale), 6)
+                )
+            );
         }
     }
 
@@ -406,14 +437,17 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     private void DrawMarkers(DrawingContext context, Rect viewport)
     {
-        if (Markers == null) return;
+        if (Markers == null)
+            return;
 
         foreach (object? obj in Markers)
         {
-            if (obj is not SceneMarker marker) continue;
+            if (obj is not SceneMarker marker)
+                continue;
 
             double x = marker.Time.Value.TimeToPixel(Scale);
-            if (x < viewport.X - 8 || x > viewport.X + viewport.Width + 8) continue;
+            if (x < viewport.X - 8 || x > viewport.X + viewport.Width + 8)
+                continue;
 
             var fillBrush = new ImmutableSolidColorBrush(marker.Color.Value.ToAvaColor());
             using (context.PushTransform(Matrix.CreateTranslation(x, 0)))
@@ -430,7 +464,12 @@ public sealed partial class TimelineScale : TimelineBarsControl
                 {
                     const double padX = 4;
                     const double padY = 1;
-                    var bgRect = new Rect(origin.X - padX, origin.Y - padY, text.Width + padX * 2, text.Height + padY * 2);
+                    var bgRect = new Rect(
+                        origin.X - padX,
+                        origin.Y - padY,
+                        text.Width + padX * 2,
+                        text.Height + padY * 2
+                    );
                     context.DrawRectangle(bg, null, new RoundedRect(bgRect, 3));
                 }
                 text.Draw(context, origin);
@@ -440,14 +479,17 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     public SceneMarker? HitTestMarker(double x, double y)
     {
-        if (Markers == null) return null;
-        if (y < 0 || y > 16) return null;
+        if (Markers == null)
+            return null;
+        if (y < 0 || y > 16)
+            return null;
 
         SceneMarker? best = null;
         double bestDist = double.PositiveInfinity;
         foreach (object? obj in Markers)
         {
-            if (obj is not SceneMarker marker) continue;
+            if (obj is not SceneMarker marker)
+                continue;
             double mx = marker.Time.Value.TimeToPixel(Scale);
             double dist = Math.Abs(mx - x);
             if (dist <= 6 && dist < bestDist)

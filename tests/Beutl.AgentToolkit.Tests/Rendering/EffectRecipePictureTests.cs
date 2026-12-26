@@ -37,7 +37,8 @@ public sealed class EffectRecipePictureTests
     private static IEnumerable<TestCaseData> Recipes()
     {
         using var library = TypeRegistration.CreateLibraryService();
-        return new SchemaGenerator(library).ListEffectRecipes()
+        return new SchemaGenerator(library)
+            .ListEffectRecipes()
             .Where(recipe => recipe.Name.StartsWith("effect-", StringComparison.Ordinal))
             .Select(recipe => new TestCaseData(recipe.Name).SetArgDisplayNames(recipe.Name))
             .ToArray();
@@ -65,31 +66,42 @@ public sealed class EffectRecipePictureTests
         int changed = 0;
         for (int i = 0; i < plain.Length; i += 4)
         {
-            if (Math.Abs(plain[i] - filtered[i]) > 2
+            if (
+                Math.Abs(plain[i] - filtered[i]) > 2
                 || Math.Abs(plain[i + 1] - filtered[i + 1]) > 2
                 || Math.Abs(plain[i + 2] - filtered[i + 2]) > 2
-                || Math.Abs(plain[i + 3] - filtered[i + 3]) > 2)
+                || Math.Abs(plain[i + 3] - filtered[i + 3]) > 2
+            )
             {
                 changed++;
             }
         }
 
-        Assert.That(changed, Is.GreaterThan(20),
+        Assert.That(
+            changed,
+            Is.GreaterThan(20),
             "The recipe leaves the shape as it was. Give the effect sample values that show it, or list it in "
-            + "s_leaveAShape with the reason.");
+                + "s_leaveAShape with the reason."
+        );
     }
 
     // The frame's pixels, with a shape on whole pixels in the middle so that resampling alone changes nothing.
     // Colors that cycle across it, pure white and green among them, give a warp, a key or a filter something to show.
-    private static byte[] Render(FilterEffect? effect)
-        => RenderThread.Dispatcher.Invoke(() =>
+    private static byte[] Render(FilterEffect? effect) =>
+        RenderThread.Dispatcher.Invoke(() =>
         {
             var fill = new LinearGradientBrush
             {
                 StartPoint = { Value = new RelativePoint(0, 0, RelativeUnit.Relative) },
                 EndPoint = { Value = new RelativePoint(1, 1, RelativeUnit.Relative) },
             };
-            Color[] bands = [Color.Parse("#ffffffff"), Color.Parse("#ff00ff00"), Color.Parse("#ffdc5028"), Color.Parse("#a01e78e6")];
+            Color[] bands =
+            [
+                Color.Parse("#ffffffff"),
+                Color.Parse("#ff00ff00"),
+                Color.Parse("#ffdc5028"),
+                Color.Parse("#a01e78e6"),
+            ];
             // Smooth runs for a sort to reorder, and hard steps for an edge to be found at.
             for (int i = 0; i < 12; i++)
             {
@@ -108,11 +120,9 @@ public sealed class EffectRecipePictureTests
 
             using var resource = (EngineObject.Resource)shape.ToResource(CompositionContext.Default);
             using var renderer = new Renderer(s_frame.Width, s_frame.Height, RenderIntent.Delivery);
-            renderer.Render(new CompositionFrame(
-                [resource],
-                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
-                s_frame,
-                null));
+            renderer.Render(
+                new CompositionFrame([resource], new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), s_frame, null)
+            );
             using Bitmap snapshot = renderer.Snapshot();
             using Bitmap bytes = snapshot.Convert(BitmapColorType.Bgra8888);
             return bytes.GetPixelSpan().ToArray();

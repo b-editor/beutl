@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel;
-
 using Beutl.Media;
 using Beutl.Validation;
 
@@ -8,11 +7,12 @@ namespace Beutl.Animation;
 public sealed partial class KeyFrame<T> : KeyFrame, IKeyFrame
 {
     internal static readonly Animator<T> s_animator = AnimatorRegistry.CreateAnimator<T>();
+
     // Shared by every key frame of T, so that none allocates handlers of its own.
-    private static readonly EventHandler<PropertyValueChangedEventArgs<T?>> s_valueChanged =
-        static (_, e) => ((KeyFrame<T>)e.Property.GetOwnerObject()!).OnValueChanged(e);
-    private static readonly Func<IProperty<T?>, T?, T?> s_coerceValue =
-        static (property, value) => property.GetOwnerObject() is KeyFrame<T> keyFrame ? keyFrame.CoerceValue(value) : value;
+    private static readonly EventHandler<PropertyValueChangedEventArgs<T?>> s_valueChanged = static (_, e) =>
+        ((KeyFrame<T>)e.Property.GetOwnerObject()!).OnValueChanged(e);
+    private static readonly Func<IProperty<T?>, T?, T?> s_coerceValue = static (property, value) =>
+        property.GetOwnerObject() is KeyFrame<T> keyFrame ? keyFrame.CoerceValue(value) : value;
 
     public KeyFrame()
     {
@@ -47,8 +47,7 @@ public sealed partial class KeyFrame<T> : KeyFrame, IKeyFrame
             {
                 Value.Value = t;
             }
-            else if (value is null
-                     && (!typeof(T).IsValueType || Nullable.GetUnderlyingType(typeof(T)) is not null))
+            else if (value is null && (!typeof(T).IsValueType || Nullable.GetUnderlyingType(typeof(T)) is not null))
             {
                 Value.Value = default;
             }

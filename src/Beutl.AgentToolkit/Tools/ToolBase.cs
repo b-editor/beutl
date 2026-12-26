@@ -35,7 +35,8 @@ public abstract class ToolBase
 
     // For a tool whose result carries an image next to its values.
     protected static async ValueTask<CallToolResult> ExecuteMcpAsync<T>(
-        Func<ValueTask<(T Value, ImageContentBlock? Image)>> action)
+        Func<ValueTask<(T Value, ImageContentBlock? Image)>> action
+    )
     {
         try
         {
@@ -52,10 +53,13 @@ public abstract class ToolBase
     {
         if (session.Root is not Scene scene)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Current root '{session.Root.GetType().FullName}' is not a Scene.",
-                session.Root.Id.Value.ToString()));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Current root '{session.Root.GetType().FullName}' is not a Scene.",
+                    session.Root.Id.Value.ToString()
+                )
+            );
         }
 
         return scene;
@@ -64,8 +68,11 @@ public abstract class ToolBase
     protected static Action? CaptureLockedTransitionValidation(Scene scene)
     {
         Func<Scene, ToolError?>? check = Reconciler.CaptureLockedTransitionCheck(
-            scene, [.. scene.Children.Where(scene.IsElementLockedByUser)]);
-        if (check is null) return null;
+            scene,
+            [.. scene.Children.Where(scene.IsElementLockedByUser)]
+        );
+        if (check is null)
+            return null;
 
         return () =>
         {
@@ -78,18 +85,26 @@ public abstract class ToolBase
     {
         using IEnumerator<Element> candidates = matches.GetEnumerator();
         if (!candidates.MoveNext())
-            throw new ReconcileException(new ToolError(ErrorCode.StaleHandle,
-                $"Element '{id}' was not found in the target scene.", id.ToString()));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.StaleHandle,
+                    $"Element '{id}' was not found in the target scene.",
+                    id.ToString()
+                )
+            );
 
         Element element = candidates.Current;
         if (candidates.MoveNext())
-            throw ReconcileException.Rejected($"More than one element has ID '{id}' in the target scene.", id.ToString());
+            throw ReconcileException.Rejected(
+                $"More than one element has ID '{id}' in the target scene.",
+                id.ToString()
+            );
 
         return element;
     }
 
-    protected static Guid ReadElementId(string value)
-        => Guid.TryParse(value, out Guid id) && id != Guid.Empty
+    protected static Guid ReadElementId(string value) =>
+        Guid.TryParse(value, out Guid id) && id != Guid.Empty
             ? id
             : throw ReconcileException.Rejected("Supply a valid element ID from read_document_summary.", value);
 
@@ -97,28 +112,33 @@ public abstract class ToolBase
     protected static Element[] ReadElements(Scene scene, string[]? elementIds)
     {
         if (elementIds is not { Length: > 0 })
-            throw ReconcileException.Rejected("Supply at least one element ID from read_document_summary.", nameof(elementIds));
+            throw ReconcileException.Rejected(
+                "Supply at least one element ID from read_document_summary.",
+                nameof(elementIds)
+            );
 
         Guid[] ids = elementIds.Select(ReadElementId).Distinct().ToArray();
         var byId = scene.Children.ToLookup(element => element.Id.Value);
         return ids.Select(id => RequireElement(byId[id], id)).ToArray();
     }
 
-    protected static string[] ElementIds(IEnumerable<Element> elements)
-        => elements.Select(element => element.Id.Value.ToString()).ToArray();
+    protected static string[] ElementIds(IEnumerable<Element> elements) =>
+        elements.Select(element => element.Id.Value.ToString()).ToArray();
 
-    protected static ReconcileException LockedEdit(Scene scene, Element element)
-        => new(Reconciler.CreateLockedElementError(scene, element, element.Id.Value.ToString()));
+    protected static ReconcileException LockedEdit(Scene scene, Element element) =>
+        new(Reconciler.CreateLockedElementError(scene, element, element.Id.Value.ToString()));
 
     protected static MediaTime ReadFrameTime(Scene scene, double seconds, string target, bool signed = false)
     {
         if (!double.IsFinite(seconds) || (!signed && seconds < 0))
-            throw ReconcileException.Rejected(signed ? "Supply a finite number of seconds." : "Supply finite, non-negative seconds.", target);
+            throw ReconcileException.Rejected(
+                signed ? "Supply a finite number of seconds." : "Supply finite, non-negative seconds.",
+                target
+            );
 
         try
         {
-            return MediaTime.FromSeconds(seconds).RoundToFrame(
-                scene.GetFrameRate(), MidpointRounding.AwayFromZero);
+            return MediaTime.FromSeconds(seconds).RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
         }
         catch (OverflowException)
         {
@@ -128,20 +148,26 @@ public abstract class ToolBase
 
     // Runs mutate on the session's scene through its history, and marks a file session dirty when mutate reports a change.
     protected static async ValueTask<T> MutateSceneAsync<T>(
-        IEditingSession session, Func<Scene, HistoryManager, (bool Changed, T Response)> mutate,
-        CancellationToken cancellationToken)
+        IEditingSession session,
+        Func<Scene, HistoryManager, (bool Changed, T Response)> mutate,
+        CancellationToken cancellationToken
+    )
     {
         if (session is LiveEditingSession live)
         {
             return await live.ExecuteHistoryMutationAsync(
-                static _ => true,
-                history =>
-                {
-                    // The user can start another gesture while playback drains.
-                    if (history.IsEditing) throw new UserEditingException();
-                    return Run(history);
-                },
-                cancellationToken, waitForEditSession: true).ConfigureAwait(false);
+                    static _ => true,
+                    history =>
+                    {
+                        // The user can start another gesture while playback drains.
+                        if (history.IsEditing)
+                            throw new UserEditingException();
+                        return Run(history);
+                    },
+                    cancellationToken,
+                    waitForEditSession: true
+                )
+                .ConfigureAwait(false);
         }
 
         return session.EditOnSession(() => Run(session.History), cancellationToken);
@@ -149,7 +175,8 @@ public abstract class ToolBase
         T Run(HistoryManager history)
         {
             (bool changed, T response) = mutate(RequireSceneRoot(session), history);
-            if (changed) session.MarkDirtyIfFileSession();
+            if (changed)
+                session.MarkDirtyIfFileSession();
             return response;
         }
     }
@@ -166,10 +193,9 @@ public abstract class ToolBase
             return id;
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
-            $"{parameterName} must be a GUID.",
-            value));
+        throw new ReconcileException(
+            new ToolError(ErrorCode.ValidationRejected, $"{parameterName} must be a GUID.", value)
+        );
     }
 
     protected static MediaTime ParseMeasurementTime(double? timeSeconds, MediaTime sceneStart)
@@ -181,10 +207,13 @@ public abstract class ToolBase
 
         if (!double.IsFinite(seconds) || seconds < 0)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "timeSeconds must be a finite non-negative number.",
-                seconds.ToString("R")));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    "timeSeconds must be a finite non-negative number.",
+                    seconds.ToString("R")
+                )
+            );
         }
 
         try
@@ -195,10 +224,13 @@ public abstract class ToolBase
         }
         catch (OverflowException)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "timeSeconds is outside the supported timeline range.",
-                "timeSeconds"));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    "timeSeconds is outside the supported timeline range.",
+                    "timeSeconds"
+                )
+            );
         }
     }
 

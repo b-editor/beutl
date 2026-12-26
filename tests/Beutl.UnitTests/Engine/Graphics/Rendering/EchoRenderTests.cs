@@ -167,12 +167,23 @@ public class EchoRenderTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(ImageMetrics.ReadPixel(defaults, 88, 32).Red, Is.EqualTo(1).Within(0.003), "the bar now");
-                Assert.That(ImageMetrics.ReadPixel(defaults, 76, 32).Red, Is.EqualTo(0.7).Within(0.003), "the bar 0.1 s earlier");
-                Assert.That(ImageMetrics.ReadPixel(defaults, 64, 32).Red, Is.EqualTo(0.49).Within(0.003), "the bar 0.2 s earlier");
+                Assert.That(
+                    ImageMetrics.ReadPixel(defaults, 76, 32).Red,
+                    Is.EqualTo(0.7).Within(0.003),
+                    "the bar 0.1 s earlier"
+                );
+                Assert.That(
+                    ImageMetrics.ReadPixel(defaults, 64, 32).Red,
+                    Is.EqualTo(0.49).Within(0.003),
+                    "the bar 0.2 s earlier"
+                );
                 Assert.That(ImageMetrics.ReadPixel(defaults, 20, 32).Red, Is.Zero.Within(0.003), "the background");
                 Assert.That(ImageMetrics.ReadPixel(defaults, 76, 32).Alpha, Is.EqualTo(1).Within(0.003));
-                Assert.That(ImageMetrics.ReadPixel(newestOnTop, 76, 32).Red, Is.Zero.Within(0.003),
-                    "drawn over its echoes, the opaque picture now hides them");
+                Assert.That(
+                    ImageMetrics.ReadPixel(newestOnTop, 76, 32).Red,
+                    Is.Zero.Within(0.003),
+                    "drawn over its echoes, the opaque picture now hides them"
+                );
             }
         });
     }
@@ -187,7 +198,12 @@ public class EchoRenderTests
             FilterEffect = { Value = echo },
             Children =
             {
-                new RectShape { Width = { Value = 96 }, Height = { Value = 64 }, Fill = { Value = new SolidColorBrush(Colors.Black) } },
+                new RectShape
+                {
+                    Width = { Value = 96 },
+                    Height = { Value = 64 },
+                    Fill = { Value = new SolidColorBrush(Colors.Black) },
+                },
                 new RectShape
                 {
                     Width = { Value = 8 },
@@ -202,14 +218,24 @@ public class EchoRenderTests
     private static RectShape TimeColoredShape(Echo echo)
     {
         var fill = new SolidColorBrush();
-        fill.Color.SetKeyFrameAnimation(new KeyFrameAnimation<Color>
-        {
-            KeyFrames =
+        fill.Color.SetKeyFrameAnimation(
+            new KeyFrameAnimation<Color>
             {
-                new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Colors.Red } },
-                new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = Colors.Blue } },
-            },
-        });
+                KeyFrames =
+                {
+                    new KeyFrame<Color>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1) },
+                        Value = { Value = Colors.Red },
+                    },
+                    new KeyFrame<Color>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(2) },
+                        Value = { Value = Colors.Blue },
+                    },
+                },
+            }
+        );
         return new RectShape
         {
             Width = { Value = 60 },
@@ -219,8 +245,12 @@ public class EchoRenderTests
         };
     }
 
-    private SceneRenderer CreateRenderer(Drawable drawable)
-        => new(MotionBlurTests.SceneWith(drawable), new SceneRenderServices(TestFonts.Manager, _decoders), RenderIntent.Delivery);
+    private SceneRenderer CreateRenderer(Drawable drawable) =>
+        new(
+            MotionBlurTests.SceneWith(drawable),
+            new SceneRenderServices(TestFonts.Manager, _decoders),
+            RenderIntent.Delivery
+        );
 
     private static Rgba ReadCenter(SceneRenderer renderer, double time)
     {

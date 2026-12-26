@@ -26,12 +26,14 @@ internal sealed partial class FFmpegWorkerLogPump : IDisposable
 
     public FFmpegWorkerLogPump()
     {
-        _channel = Channel.CreateBounded<(string, string)>(new BoundedChannelOptions(DefaultCapacity)
-        {
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = true,
-            SingleWriter = false,
-        });
+        _channel = Channel.CreateBounded<(string, string)>(
+            new BoundedChannelOptions(DefaultCapacity)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = true,
+                SingleWriter = false,
+            }
+        );
         _consumer = Task.Run(ConsumeAsync);
     }
 
@@ -63,9 +65,7 @@ internal sealed partial class FFmpegWorkerLogPump : IDisposable
             }
             _channel.Writer.TryWrite((channel, data));
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     public string GetStandardErrorTail()
@@ -83,12 +83,13 @@ internal sealed partial class FFmpegWorkerLogPump : IDisposable
                 Dispatch(channel, data);
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            try { Console.Error.WriteLine($"[FFmpegWorker] log pump terminated unexpectedly: {ex}"); }
+            try
+            {
+                Console.Error.WriteLine($"[FFmpegWorker] log pump terminated unexpectedly: {ex}");
+            }
             catch { }
         }
     }
@@ -102,7 +103,10 @@ internal sealed partial class FFmpegWorkerLogPump : IDisposable
         }
         catch (Exception ex)
         {
-            try { Console.Error.WriteLine($"[FFmpegWorker:{channel}] log dispatch failed: {ex}"); }
+            try
+            {
+                Console.Error.WriteLine($"[FFmpegWorker:{channel}] log dispatch failed: {ex}");
+            }
             catch { }
         }
     }
@@ -140,7 +144,8 @@ internal sealed partial class FFmpegWorkerLogPump : IDisposable
             while (remaining.StartsWith("[", StringComparison.Ordinal))
             {
                 int end = remaining.IndexOf(']');
-                if (end < 0) break;
+                if (end < 0)
+                    break;
                 LogLevel level = remaining[1..end] switch
                 {
                     "trace" or "verbose" => LogLevel.Trace,
@@ -152,7 +157,8 @@ internal sealed partial class FFmpegWorkerLogPump : IDisposable
                     "fatal" or "panic" => LogLevel.Critical,
                     _ => LogLevel.None,
                 };
-                if (level != LogLevel.None) return (level, normalized);
+                if (level != LogLevel.None)
+                    return (level, normalized);
                 remaining = remaining[(end + 1)..].TrimStart();
             }
 
@@ -183,10 +189,18 @@ internal sealed partial class FFmpegWorkerLogPump : IDisposable
                 char next = encoded[++i];
                 switch (next)
                 {
-                    case 'n': sb.Append('\n'); break;
-                    case 'r': sb.Append('\r'); break;
-                    case '\\': sb.Append('\\'); break;
-                    default: sb.Append('\\').Append(next); break;
+                    case 'n':
+                        sb.Append('\n');
+                        break;
+                    case 'r':
+                        sb.Append('\r');
+                        break;
+                    case '\\':
+                        sb.Append('\\');
+                        break;
+                    default:
+                        sb.Append('\\').Append(next);
+                        break;
                 }
             }
             else
@@ -203,7 +217,10 @@ internal sealed partial class FFmpegWorkerLogPump : IDisposable
             return;
 
         _channel.Writer.TryComplete();
-        try { _consumer.Wait(TimeSpan.FromSeconds(2)); }
+        try
+        {
+            _consumer.Wait(TimeSpan.FromSeconds(2));
+        }
         catch { }
 
         _cts.Cancel();

@@ -19,7 +19,7 @@ internal sealed class LutLibraryStore
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
-        WriteIndented = true
+        WriteIndented = true,
     };
 
     private static readonly ConcurrentDictionary<string, LutLibraryStore> s_shared = new(s_pathComparer);
@@ -102,11 +102,13 @@ internal sealed class LutLibraryStore
             files.Add(new LutLibraryFile(path, Path.GetFileName(path), favorites.Contains(path), IsUnreadable(path)));
         }
 
-        files.Sort(static (x, y) =>
-        {
-            int byName = string.Compare(x.Name, y.Name, StringComparison.OrdinalIgnoreCase);
-            return byName != 0 ? byName : string.CompareOrdinal(x.Path, y.Path);
-        });
+        files.Sort(
+            static (x, y) =>
+            {
+                int byName = string.Compare(x.Name, y.Name, StringComparison.OrdinalIgnoreCase);
+                return byName != 0 ? byName : string.CompareOrdinal(x.Path, y.Path);
+            }
+        );
 
         return files;
     }
@@ -119,8 +121,10 @@ internal sealed class LutLibraryStore
 
         lock (_gate)
         {
-            if (s_pathComparer.Equals(full, LibraryFolder)
-                || _extraFolders.Any(folder => s_pathComparer.Equals(folder, full)))
+            if (
+                s_pathComparer.Equals(full, LibraryFolder)
+                || _extraFolders.Any(folder => s_pathComparer.Equals(folder, full))
+            )
             {
                 return false;
             }
@@ -270,9 +274,11 @@ internal sealed class LutLibraryStore
             {
                 foreach (string folder in settings.ExtraFolders ?? [])
                 {
-                    if (NormalizeOrNull(folder) is { } full
+                    if (
+                        NormalizeOrNull(folder) is { } full
                         && !s_pathComparer.Equals(full, LibraryFolder)
-                        && !_extraFolders.Any(existing => s_pathComparer.Equals(existing, full)))
+                        && !_extraFolders.Any(existing => s_pathComparer.Equals(existing, full))
+                    )
                     {
                         _extraFolders.Add(full);
                     }
@@ -287,7 +293,14 @@ internal sealed class LutLibraryStore
                 }
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or ArgumentException)
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or NotSupportedException
+                        or ArgumentException
+            )
         {
             // A corrupt or unreadable file starts an empty library instead of failing the picker.
         }
@@ -302,15 +315,14 @@ internal sealed class LutLibraryStore
             LibrarySettings settings;
             lock (_gate)
             {
-                settings = new LibrarySettings
-                {
-                    ExtraFolders = [.. _extraFolders],
-                    Favorites = [.. _favorites]
-                };
+                settings = new LibrarySettings { ExtraFolders = [.. _extraFolders], Favorites = [.. _favorites] };
             }
 
             JsonHelper.WriteAtomically(
-                SettingsPath, writer => JsonSerializer.Serialize(writer, settings, s_jsonOptions), journal: false);
+                SettingsPath,
+                writer => JsonSerializer.Serialize(writer, settings, s_jsonOptions),
+                journal: false
+            );
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {

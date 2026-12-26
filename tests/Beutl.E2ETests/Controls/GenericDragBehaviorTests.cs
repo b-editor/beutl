@@ -20,8 +20,18 @@ public class GenericDragBehaviorTests
     [AvaloniaTest]
     public void Changing_drag_control_moves_handlers_and_null_detaches_them()
     {
-        var first = new Border { Width = 80, Height = 40, Background = Brushes.White };
-        var second = new Border { Width = 80, Height = 40, Background = Brushes.White };
+        var first = new Border
+        {
+            Width = 80,
+            Height = 40,
+            Background = Brushes.White,
+        };
+        var second = new Border
+        {
+            Width = 80,
+            Height = 40,
+            Background = Brushes.White,
+        };
         var item = new Border { Width = 80, Height = 40 };
         var items = new ItemsControl { Items = { item } };
         var behavior = new ProbeDragBehavior { DragControl = first };
@@ -55,7 +65,9 @@ public class GenericDragBehaviorTests
 
         void Click(Control control)
         {
-            Point point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+            Point point = control
+                .TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!
+                .Value;
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
             HeadlessTestHelpers.Settle();
@@ -65,31 +77,59 @@ public class GenericDragBehaviorTests
     [AvaloniaTest]
     public void Changing_drag_control_while_pressed_releases_capture_and_cancels_drag()
     {
-        var first = new Border { Width = 80, Height = 40, Background = Brushes.White };
-        var second = new Border { Width = 80, Height = 40, Background = Brushes.White };
+        var first = new Border
+        {
+            Width = 80,
+            Height = 40,
+            Background = Brushes.White,
+        };
+        var second = new Border
+        {
+            Width = 80,
+            Height = 40,
+            Background = Brushes.White,
+        };
         var item = new Border { Width = 80, Height = 40 };
         var behavior = new ProbeDragBehavior { DragControl = first };
         Interaction.GetBehaviors(item).Add(behavior);
         IPointer? pointer = null;
-        first.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-            RoutingStrategies.Bubble, handledEventsToo: true);
+        first.AddHandler(
+            InputElement.PointerPressedEvent,
+            (_, e) => pointer = e.Pointer,
+            RoutingStrategies.Bubble,
+            handledEventsToo: true
+        );
         var host = new ControlHost(
-            new StackPanel { Children = { first, second, new ItemsControl { Items = { item } } } }, 200, 200);
+            new StackPanel
+            {
+                Children =
+                {
+                    first,
+                    second,
+                    new ItemsControl { Items = { item } },
+                },
+            },
+            200,
+            200
+        );
         Window window = host.Window;
 
         try
         {
             HeadlessTestHelpers.Render();
-            Point point = first.TranslatePoint(new Point(first.Bounds.Width / 2, first.Bounds.Height / 2), window)!.Value;
+            Point point = first
+                .TranslatePoint(new Point(first.Bounds.Width / 2, first.Bounds.Height / 2), window)!
+                .Value;
 
             window.MouseDown(point, MouseButton.Left);
             Assert.That(pointer?.Captured, Is.SameAs(first));
 
             behavior.DragControl = second;
             Assert.That(pointer?.Captured, Is.Null);
-            bool active = (bool)typeof(GenericDragBehavior)
-                .GetField("_enableDrag", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .GetValue(behavior)!;
+            bool active = (bool)
+                typeof(GenericDragBehavior)
+                    .GetField("_enableDrag", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .GetValue(behavior)!;
             Assert.That(active, Is.False);
         }
         finally

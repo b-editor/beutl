@@ -85,19 +85,23 @@ public sealed partial class ElementViewModel
         action();
     }
 
-    private static string? GetChangedSourceKey(ProxyStoreChangedEventArgs e)
-        => e.Kind == ProxyStoreChangeKind.Reset ? null : e.Source.AbsolutePath;
+    private static string? GetChangedSourceKey(ProxyStoreChangedEventArgs e) =>
+        e.Kind == ProxyStoreChangeKind.Reset ? null : e.Source.AbsolutePath;
 
-    private IReadOnlyList<(ProxyFingerprint Fingerprint, VideoDeinterlaceOptions Deinterlace)> ResolveProxyFingerprints(bool invalidateCache)
+    private IReadOnlyList<(ProxyFingerprint Fingerprint, VideoDeinterlaceOptions Deinterlace)> ResolveProxyFingerprints(
+        bool invalidateCache
+    )
     {
         // Keep separate entries for the same file used with different decode settings.
         List<(Uri Uri, VideoDeinterlaceOptions Deinterlace)> sources = [];
         var seen = new HashSet<(string, VideoDeinterlaceOptions)>();
         foreach (var (source, deinterlace) in ProxySourceEnumerator.EnumerateVideoSourceUses(Model))
         {
-            if (source is { HasUri: true }
+            if (
+                source is { HasUri: true }
                 && source.Uri is { IsFile: true } uri
-                && seen.Add((uri.LocalPath, deinterlace)))
+                && seen.Add((uri.LocalPath, deinterlace))
+            )
             {
                 sources.Add((uri, deinterlace));
             }
@@ -108,11 +112,11 @@ public sealed partial class ElementViewModel
             invalidateCache,
             ref _proxySourceKey,
             ref _proxyFingerprints,
-            StatOrProxyFallback);
+            StatOrProxyFallback
+        );
     }
 
-    private ProxyFingerprint? StatOrProxyFallback(Uri uri)
-        => ResolveSourceFingerprint(_proxyStore, uri);
+    private ProxyFingerprint? StatOrProxyFallback(Uri uri) => ResolveSourceFingerprint(_proxyStore, uri);
 
     // A Ready proxy still opens when the original is gone, so when TryFromFile fails this uses the fingerprint
     // of the newest same-path entry, or the path key when there is none.
@@ -126,8 +130,10 @@ public sealed partial class ElementViewModel
         {
             // Only the newest same-path source counts, so an older Ready proxy does not show as Ready. Its exact
             // fingerprint is returned, since a path key would read as Stale and hide a failed generation.
-            List<ProxyEntry> pathEntries = [.. store.Enumerate()
-                .Where(e => string.Equals(e.Source.AbsolutePath, key, StringComparison.Ordinal))];
+            List<ProxyEntry> pathEntries =
+            [
+                .. store.Enumerate().Where(e => string.Equals(e.Source.AbsolutePath, key, StringComparison.Ordinal)),
+            ];
             if (pathEntries.Count > 0)
             {
                 Dictionary<ProxyFingerprint, DateTime> newestBySource = pathEntries
@@ -136,7 +142,8 @@ public sealed partial class ElementViewModel
                 ProxyFingerprint newest = pathEntries
                     .OrderByDescending(e => newestBySource[e.Source])
                     .ThenByDescending(e => e.Source.MtimeUtc)
-                    .First().Source;
+                    .First()
+                    .Source;
                 return newest;
             }
         }
@@ -146,12 +153,16 @@ public sealed partial class ElementViewModel
 
     // A source edit keeps the same URI when its file changes on disk. Invalidation re-stats it;
     // otherwise reuse the cached fingerprints until the set of sources or their settings changes.
-    internal static IReadOnlyList<(ProxyFingerprint Fingerprint, VideoDeinterlaceOptions Deinterlace)> ResolveCachedFingerprints(
+    internal static IReadOnlyList<(
+        ProxyFingerprint Fingerprint,
+        VideoDeinterlaceOptions Deinterlace
+    )> ResolveCachedFingerprints(
         IReadOnlyList<(Uri Uri, VideoDeinterlaceOptions Deinterlace)> sources,
         bool invalidateCache,
         ref IReadOnlyList<(Uri Uri, VideoDeinterlaceOptions Deinterlace)>? cachedKey,
         ref IReadOnlyList<(ProxyFingerprint Fingerprint, VideoDeinterlaceOptions Deinterlace)> cachedFingerprints,
-        Func<Uri, ProxyFingerprint?> stat)
+        Func<Uri, ProxyFingerprint?> stat
+    )
     {
         if (!invalidateCache && cachedKey?.SequenceEqual(sources) == true)
             return cachedFingerprints;
@@ -202,7 +213,10 @@ public sealed partial class ElementViewModel
     }
 
     internal static ProxyState AggregateProxyState(
-        IProxyStore store, IProxyJobQueue? queue, IReadOnlyList<(ProxyFingerprint Fingerprint, VideoDeinterlaceOptions Deinterlace)> fingerprints)
+        IProxyStore store,
+        IProxyJobQueue? queue,
+        IReadOnlyList<(ProxyFingerprint Fingerprint, VideoDeinterlaceOptions Deinterlace)> fingerprints
+    )
     {
         ArgumentNullException.ThrowIfNull(store);
 
@@ -236,11 +250,18 @@ public sealed partial class ElementViewModel
     }
 
     private static ProxyState ResolveProxyState(
-        IReadOnlyList<ProxyEntry> entries, IReadOnlyList<ProxyJob> pending, ProxyFingerprint fingerprint, VideoDeinterlaceOptions deinterlace)
+        IReadOnlyList<ProxyEntry> entries,
+        IReadOnlyList<ProxyJob> pending,
+        ProxyFingerprint fingerprint,
+        VideoDeinterlaceOptions deinterlace
+    )
     {
         foreach (ProxyJob job in pending)
         {
-            if (job.Deinterlace == deinterlace && string.Equals(job.Source.AbsolutePath, fingerprint.AbsolutePath, StringComparison.Ordinal))
+            if (
+                job.Deinterlace == deinterlace
+                && string.Equals(job.Source.AbsolutePath, fingerprint.AbsolutePath, StringComparison.Ordinal)
+            )
                 return ProxyState.Generating;
         }
 
@@ -248,7 +269,10 @@ public sealed partial class ElementViewModel
         bool bestIsExact = false;
         foreach (ProxyEntry entry in entries)
         {
-            if (entry.Deinterlace != deinterlace || !string.Equals(entry.Source.AbsolutePath, fingerprint.AbsolutePath, StringComparison.Ordinal))
+            if (
+                entry.Deinterlace != deinterlace
+                || !string.Equals(entry.Source.AbsolutePath, fingerprint.AbsolutePath, StringComparison.Ordinal)
+            )
                 continue;
 
             bool isExact = entry.Source == fingerprint;
@@ -263,9 +287,7 @@ public sealed partial class ElementViewModel
 
             // An exact entry is the current source and beats an old one, which would otherwise hide a Failed
             // state as Stale. Among equally exact entries, the higher rank wins.
-            bool takeNew = isExact != bestIsExact
-                ? isExact
-                : ProxyStateRank(effective) > ProxyStateRank(current);
+            bool takeNew = isExact != bestIsExact ? isExact : ProxyStateRank(effective) > ProxyStateRank(current);
             if (takeNew)
             {
                 best = effective;
@@ -281,38 +303,42 @@ public sealed partial class ElementViewModel
 
     // Touched is an LRU bump on reader-open, not a state change; excluding it avoids a badge re-walk
     // per clip per reader-open during bulk generate.
-    internal static bool AffectsProxyBadge(ProxyStoreChangeKind kind)
-        => kind is ProxyStoreChangeKind.Registered
-            or ProxyStoreChangeKind.StateChanged
-            or ProxyStoreChangeKind.Deleted
-            or ProxyStoreChangeKind.Reset;
+    internal static bool AffectsProxyBadge(ProxyStoreChangeKind kind) =>
+        kind
+            is ProxyStoreChangeKind.Registered
+                or ProxyStoreChangeKind.StateChanged
+                or ProxyStoreChangeKind.Deleted
+                or ProxyStoreChangeKind.Reset;
 
-    private static int ProxyStateRank(ProxyState state) => state switch
-    {
-        ProxyState.Ready => 5,
-        ProxyState.Generating => 4,
-        ProxyState.Stale => 3,
-        ProxyState.Partial => 2,
-        ProxyState.Failed => 1,
-        _ => 0,
-    };
+    private static int ProxyStateRank(ProxyState state) =>
+        state switch
+        {
+            ProxyState.Ready => 5,
+            ProxyState.Generating => 4,
+            ProxyState.Stale => 3,
+            ProxyState.Partial => 2,
+            ProxyState.Failed => 1,
+            _ => 0,
+        };
 
-    private static IBrush GetProxyStateBrush(ProxyState state) => state switch
-    {
-        ProxyState.Ready => s_proxyReadyBrush,
-        ProxyState.Generating => s_proxyGeneratingBrush,
-        ProxyState.Stale or ProxyState.Partial => s_proxyStaleBrush,
-        ProxyState.Failed => s_proxyFailedBrush,
-        _ => s_proxyNoneBrush,
-    };
+    private static IBrush GetProxyStateBrush(ProxyState state) =>
+        state switch
+        {
+            ProxyState.Ready => s_proxyReadyBrush,
+            ProxyState.Generating => s_proxyGeneratingBrush,
+            ProxyState.Stale or ProxyState.Partial => s_proxyStaleBrush,
+            ProxyState.Failed => s_proxyFailedBrush,
+            _ => s_proxyNoneBrush,
+        };
 
-    private static string GetProxyStateText(ProxyState state) => state switch
-    {
-        ProxyState.Ready => Strings.ProxyReady,
-        ProxyState.Generating => Strings.ProxyGenerating,
-        ProxyState.Stale => Strings.ProxyStale,
-        ProxyState.Partial => Strings.ProxyPartial,
-        ProxyState.Failed => Strings.ProxyFailed,
-        _ => Strings.ProxyMissing,
-    };
+    private static string GetProxyStateText(ProxyState state) =>
+        state switch
+        {
+            ProxyState.Ready => Strings.ProxyReady,
+            ProxyState.Generating => Strings.ProxyGenerating,
+            ProxyState.Stale => Strings.ProxyStale,
+            ProxyState.Partial => Strings.ProxyPartial,
+            ProxyState.Failed => Strings.ProxyFailed,
+            _ => Strings.ProxyMissing,
+        };
 }

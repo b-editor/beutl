@@ -27,7 +27,11 @@ public sealed partial class NodeGraphBackground : ZoomBorderBoundControl
         double amariX = offsetX % DotSize;
         double amariY = offsetY % DotSize;
 
-        using (context.PushTransform(Matrix.CreateTranslation(amariX, amariY) * Matrix.CreateScale(zoomBorder.ZoomX, zoomBorder.ZoomY)))
+        using (
+            context.PushTransform(
+                Matrix.CreateTranslation(amariX, amariY) * Matrix.CreateScale(zoomBorder.ZoomX, zoomBorder.ZoomY)
+            )
+        )
         {
             IBrush brush = BorderBrush ?? Brushes.Gray;
             for (int i = -1; i < hsplit; i++)

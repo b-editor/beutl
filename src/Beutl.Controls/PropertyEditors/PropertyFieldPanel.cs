@@ -14,6 +14,7 @@ public sealed partial class PropertyFieldPanel : Panel
     internal const double ColumnGap = 8;
 
     private const double ValueShare = 0.6;
+
     // How much of the room behind a name a long value may take before the name is cut short.
     private const double NameMarginSlack = 4;
 
@@ -36,18 +37,24 @@ public sealed partial class PropertyFieldPanel : Panel
     [GeneratedStyledProperty]
     public partial bool StretchesValue { get; set; }
 
-    private bool ShowsMixedText => GetMixedText(this) is { Length: > 0 } && !IsKeyboardFocusWithin && Children.Count > 1;
+    private bool ShowsMixedText =>
+        GetMixedText(this) is { Length: > 0 } && !IsKeyboardFocusWithin && Children.Count > 1;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == MixedTextProperty || change.Property == GripWidthProperty || change.Property == IsKeyboardFocusWithinProperty)
+        if (
+            change.Property == MixedTextProperty
+            || change.Property == GripWidthProperty
+            || change.Property == IsKeyboardFocusWithinProperty
+        )
             InvalidateMeasure();
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (Children.Count == 0) return default;
+        if (Children.Count == 0)
+            return default;
 
         UpdateMixedText();
         double start = GetGripWidth(this);
@@ -68,7 +75,8 @@ public sealed partial class PropertyFieldPanel : Panel
         {
             // Without a limit it is not known yet how much room the name gets, as in the first pass of a field with several
             // numbers, where the name is all there is in here.
-            if (double.IsFinite(availableSize.Width)) TellNameCut(needed > availableSize.Width + NameMarginSlack);
+            if (double.IsFinite(availableSize.Width))
+                TellNameCut(needed > availableSize.Width + NameMarginSlack);
             return new Size(start + Math.Min(needed, availableSize.Width), height);
         }
 
@@ -81,7 +89,8 @@ public sealed partial class PropertyFieldPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (Children.Count == 0) return finalSize;
+        if (Children.Count == 0)
+            return finalSize;
 
         double x = GetGripWidth(this);
         if (Children.Count == 1)
@@ -111,8 +120,8 @@ public sealed partial class PropertyFieldPanel : Panel
             editor.IsNameCut = isCut;
     }
 
-    private double ValueNeeds
-        => _mixedText is { IsVisible: true } mixed
+    private double ValueNeeds =>
+        _mixedText is { IsVisible: true } mixed
             ? Math.Max(mixed.DesiredSize.Width, Children[^1].DesiredSize.Width)
             : Children[^1].DesiredSize.Width;
 
@@ -126,7 +135,8 @@ public sealed partial class PropertyFieldPanel : Panel
         free = Math.Max(free, 0);
         double name = Children[0].DesiredSize.Width;
         double value = ValueNeeds;
-        if (name + value <= free + NameMarginSlack) return (name, value);
+        if (name + value <= free + NameMarginSlack)
+            return (name, value);
 
         value = Math.Min(value, Math.Max(free - name, free * ValueShare));
         return (free - value, value);

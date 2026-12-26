@@ -54,21 +54,22 @@ public sealed partial class LimiterTailSound : Sound
 
     private AudioNode ConnectLimiter(AudioContext context, AudioNode input)
     {
-        var limiter = context.AddNode(new LimiterNode
-        {
-            Threshold = Property.CreateAnimatable(LimiterParameters.MaxThresholdDb),
-            Release = Property.CreateAnimatable(LimiterParameters.DefaultReleaseMs),
-            Lookahead = Property.CreateAnimatable(LookaheadMs),
-            MakeupGain = Property.CreateAnimatable(0f),
-        });
+        var limiter = context.AddNode(
+            new LimiterNode
+            {
+                Threshold = Property.CreateAnimatable(LimiterParameters.MaxThresholdDb),
+                Release = Property.CreateAnimatable(LimiterParameters.DefaultReleaseMs),
+                Lookahead = Property.CreateAnimatable(LookaheadMs),
+                MakeupGain = Property.CreateAnimatable(0f),
+            }
+        );
         context.Connect(input, limiter);
         return limiter;
     }
 
     private sealed class RecordingWrapperNode : AudioNode
     {
-        public override AudioBuffer Process(AudioProcessContext context)
-            => Inputs[0].Process(context);
+        public override AudioBuffer Process(AudioProcessContext context) => Inputs[0].Process(context);
 
         public override AudioBuffer Flush(AudioProcessContext context)
         {

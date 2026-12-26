@@ -11,21 +11,23 @@ public static class ToolPaths
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"'{target}' is required.",
-                target));
+            throw new ReconcileException(
+                new ToolError(ErrorCode.ValidationRejected, $"'{target}' is required.", target)
+            );
         }
 
         // Windows treats "\dir" and "C:dir" as rooted, yet both still depend on the current drive
         // or directory, so only a fully qualified path is accepted.
         if (!Path.IsPathFullyQualified(path))
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"'{path}' is not an absolute path.",
-                target,
-                "Pass an absolute path, for example the project's folder joined with the file name."));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"'{path}' is not an absolute path.",
+                    target,
+                    "Pass an absolute path, for example the project's folder joined with the file name."
+                )
+            );
         }
 
         return Path.GetFullPath(path);
@@ -33,6 +35,6 @@ public static class ToolPaths
 
     // The file a write lands on, after following links and taking the on-disk spelling, so that
     // overwrite checks and same-file comparisons look at the file that is actually written.
-    public static string ResolveForWrite(string? path, string target)
-        => FilePathComparison.ResolveCanonicalPath(RequireAbsolute(path, target));
+    public static string ResolveForWrite(string? path, string target) =>
+        FilePathComparison.ResolveCanonicalPath(RequireAbsolute(path, target));
 }

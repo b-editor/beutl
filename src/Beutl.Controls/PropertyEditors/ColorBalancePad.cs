@@ -15,21 +15,30 @@ namespace Beutl.Controls.PropertyEditors;
 // cursor and shows it again where the drag began, so that the cursor does not wander off the puck it moves.
 public partial class ColorBalancePad : Control
 {
-    public static readonly RoutedEvent<VectorEventArgs> DragStartedEvent =
-        RoutedEvent.Register<ColorBalancePad, VectorEventArgs>(nameof(DragStarted), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<VectorEventArgs> DragStartedEvent = RoutedEvent.Register<
+        ColorBalancePad,
+        VectorEventArgs
+    >(nameof(DragStarted), RoutingStrategies.Bubble);
 
     // Vector is the move since the last one, in units of the radius, with Y up.
-    public static readonly RoutedEvent<VectorEventArgs> DragDeltaEvent =
-        RoutedEvent.Register<ColorBalancePad, VectorEventArgs>(nameof(DragDelta), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<VectorEventArgs> DragDeltaEvent = RoutedEvent.Register<
+        ColorBalancePad,
+        VectorEventArgs
+    >(nameof(DragDelta), RoutingStrategies.Bubble);
 
-    public static readonly RoutedEvent<VectorEventArgs> DragCompletedEvent =
-        RoutedEvent.Register<ColorBalancePad, VectorEventArgs>(nameof(DragCompleted), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<VectorEventArgs> DragCompletedEvent = RoutedEvent.Register<
+        ColorBalancePad,
+        VectorEventArgs
+    >(nameof(DragCompleted), RoutingStrategies.Bubble);
 
-    public static readonly RoutedEvent<RoutedEventArgs> ResetRequestedEvent =
-        RoutedEvent.Register<ColorBalancePad, RoutedEventArgs>(nameof(ResetRequested), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<RoutedEventArgs> ResetRequestedEvent = RoutedEvent.Register<
+        ColorBalancePad,
+        RoutedEventArgs
+    >(nameof(ResetRequested), RoutingStrategies.Bubble);
 
     private const double PuckRadius = 5;
     private static readonly IPen s_puckShadow = new ImmutablePen(new ImmutableSolidColorBrush(Colors.Black, 0.45), 3);
+
     // Pads of one size, center color and scaling draw the same disk, as the wheels of a row do, so they share it and
     // fill it once; the last pad to let go of a disk disposes it.
     private static readonly Dictionary<DiskKey, SharedDisk> s_disks = [];
@@ -238,7 +247,12 @@ public partial class ColorBalancePad : Control
         {
             // At 96 DPI the bitmap's size is its pixel size, which DrawImage maps whole onto the disk; a scaled DPI
             // would shrink the source rectangle to a corner of it.
-            var bitmap = new WriteableBitmap(new PixelSize(pixels, pixels), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            var bitmap = new WriteableBitmap(
+                new PixelSize(pixels, pixels),
+                new Vector(96, 96),
+                PixelFormat.Bgra8888,
+                AlphaFormat.Premul
+            );
             using (ILockedFramebuffer buffer = bitmap.Lock())
             {
                 FillDisk(buffer, pixels, center, scaling);
@@ -302,7 +316,8 @@ public partial class ColorBalancePad : Control
             255,
             (byte)Math.Round(from.R + ((to.R - from.R) * amount)),
             (byte)Math.Round(from.G + ((to.G - from.G) * amount)),
-            (byte)Math.Round(from.B + ((to.B - from.B) * amount)));
+            (byte)Math.Round(from.B + ((to.B - from.B) * amount))
+        );
     }
 
     private static uint Premultiply(Color color, double alpha)

@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel;
 using System.Globalization;
-
 using Beutl.Media;
 
 namespace Beutl.Converters;

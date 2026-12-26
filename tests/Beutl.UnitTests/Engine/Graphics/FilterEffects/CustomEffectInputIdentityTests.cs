@@ -25,8 +25,8 @@ public sealed class CustomEffectInputIdentityTests
     private sealed record Observation(object? Identity, byte[] Pixels);
 
     // Reads what the renderer says each target holds, and what each one does hold.
-    private static Action<int, CustomFilterEffectContext> Observe(List<Observation> observations)
-        => (_, custom) =>
+    private static Action<int, CustomFilterEffectContext> Observe(List<Observation> observations) =>
+        (_, custom) =>
         {
             for (int i = 0; i < custom.Targets.Count; i++)
             {
@@ -38,23 +38,27 @@ public sealed class CustomEffectInputIdentityTests
 
     private static EffectItemSuffixCallbackFilterEffect Observer(
         List<Observation> observations,
-        CustomFilterEffectOptions options = CustomFilterEffectOptions.ReusesWorkForUnchangedInput)
-        => new((context, _) => context.CustomEffect(0, Observe(observations), static (_, bounds) => bounds, options));
+        CustomFilterEffectOptions options = CustomFilterEffectOptions.ReusesWorkForUnchangedInput
+    ) => new((context, _) => context.CustomEffect(0, Observe(observations), static (_, bounds) => bounds, options));
 
-    private static RectShape Rectangle(FilterEffect effect) => new()
-    {
-        Width = { Value = 20 },
-        Height = { Value = 12 },
-        Fill = { Value = Brushes.White },
-        FilterEffect = { Value = effect },
-    };
+    private static RectShape Rectangle(FilterEffect effect) =>
+        new()
+        {
+            Width = { Value = 20 },
+            Height = { Value = 12 },
+            Fill = { Value = Brushes.White },
+            FilterEffect = { Value = effect },
+        };
 
-    private static void Render(Renderer renderer, Drawable.Resource resource)
-        => renderer.Render(new CompositionFrame(
-            [resource],
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
-            new PixelSize(Size, Size),
-            null));
+    private static void Render(Renderer renderer, Drawable.Resource resource) =>
+        renderer.Render(
+            new CompositionFrame(
+                [resource],
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
+                new PixelSize(Size, Size),
+                null
+            )
+        );
 
     private static Renderer CreateRenderer(bool cacheEnabled)
     {
@@ -76,7 +80,8 @@ public sealed class CustomEffectInputIdentityTests
     [TestCase(false, true, TestName = "Frames_that_change_nothing_repeat_the_identity_of_content_that_keeps_placement")]
     public void Frames_that_change_nothing_repeat_the_identity_and_equal_identities_hold_equal_pixels(
         bool cacheEnabled,
-        bool keepsPlacement)
+        bool keepsPlacement
+    )
     {
         var observations = new List<Observation>();
         var translate = new TranslateTransform();
@@ -144,8 +149,11 @@ public sealed class CustomEffectInputIdentityTests
                 {
                     if (Equals(observations[i].Identity, observations[j].Identity))
                     {
-                        Assert.That(observations[j].Pixels, Is.EqualTo(observations[i].Pixels),
-                            $"frames {i} and {j} have one identity over different pixels");
+                        Assert.That(
+                            observations[j].Pixels,
+                            Is.EqualTo(observations[i].Pixels),
+                            $"frames {i} and {j} have one identity over different pixels"
+                        );
                     }
                 }
             }
@@ -159,13 +167,15 @@ public sealed class CustomEffectInputIdentityTests
     {
         var observations = new List<Observation>();
         var group = new DrawableGroup();
-        group.Children.Add(new RectShape
-        {
-            Width = { Value = 20 },
-            Height = { Value = 12 },
-            Fill = { Value = Brushes.White },
-            BlendMode = { Value = BlendMode.Multiply },
-        });
+        group.Children.Add(
+            new RectShape
+            {
+                Width = { Value = 20 },
+                Height = { Value = 12 },
+                Fill = { Value = Brushes.White },
+                BlendMode = { Value = BlendMode.Multiply },
+            }
+        );
         group.FilterEffect.Value = Observer(observations);
         using var resource = (Drawable.Resource)group.ToResource(CompositionContext.Default);
 
@@ -191,11 +201,11 @@ public sealed class CustomEffectInputIdentityTests
             : CustomFilterEffectOptions.None;
         var observations = new List<Observation>();
         var effects = new FilterEffectGroup();
-        effects.Children.Add(new EffectItemSuffixCallbackFilterEffect((context, _) => context.CustomEffect(
-            0,
-            static (_, _) => { },
-            static (_, bounds) => bounds,
-            before)));
+        effects.Children.Add(
+            new EffectItemSuffixCallbackFilterEffect(
+                (context, _) => context.CustomEffect(0, static (_, _) => { }, static (_, bounds) => bounds, before)
+            )
+        );
         effects.Children.Add(Observer(observations));
         var shape = new RectShape
         {
@@ -225,15 +235,20 @@ public sealed class CustomEffectInputIdentityTests
             ? CustomFilterEffectOptions.ReusesWorkForUnchangedInput
             : CustomFilterEffectOptions.None;
         var observations = new List<Observation>();
-        RectShape shape = Rectangle(new EffectItemSuffixCallbackFilterEffect((context, _) =>
-        {
-            context.CustomEffect(0, static (_, _) => { }, static (_, bounds) => bounds, before);
-            context.CustomEffect(
-                0,
-                Observe(observations),
-                static (_, bounds) => bounds,
-                CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
-        }));
+        RectShape shape = Rectangle(
+            new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                {
+                    context.CustomEffect(0, static (_, _) => { }, static (_, bounds) => bounds, before);
+                    context.CustomEffect(
+                        0,
+                        Observe(observations),
+                        static (_, bounds) => bounds,
+                        CustomFilterEffectOptions.ReusesWorkForUnchangedInput
+                    );
+                }
+            )
+        );
         using var resource = (Drawable.Resource)shape.ToResource(CompositionContext.Default);
 
         RenderThread.Dispatcher.Invoke(() =>
@@ -298,8 +313,11 @@ public sealed class CustomEffectInputIdentityTests
         {
             Assert.That(observations.Select(observation => observation.Identity), Is.All.Not.Null);
             Assert.That(observations[1].Identity, Is.EqualTo(observations[0].Identity), "an unchanged frame");
-            Assert.That(observations[2].Pixels, Is.Not.EqualTo(observations[1].Pixels),
-                "the deeper fade changed nothing");
+            Assert.That(
+                observations[2].Pixels,
+                Is.Not.EqualTo(observations[1].Pixels),
+                "the deeper fade changed nothing"
+            );
             Assert.That(observations[2].Identity, Is.Not.EqualTo(observations[1].Identity), "a deeper fade");
             Assert.That(observations[3].Identity, Is.EqualTo(observations[2].Identity), "unchanged after the fade");
         });
@@ -343,7 +361,8 @@ internal sealed partial class FadeThenObserveEffect : FilterEffect
                     Amount,
                     Fade,
                     static (_, bounds) => bounds,
-                    CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
+                    CustomFilterEffectOptions.ReusesWorkForUnchangedInput
+                );
             }
             else
             {
@@ -356,7 +375,8 @@ internal sealed partial class FadeThenObserveEffect : FilterEffect
                     0,
                     observe,
                     static (_, bounds) => bounds,
-                    CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
+                    CustomFilterEffectOptions.ReusesWorkForUnchangedInput
+                );
             }
         }
     }

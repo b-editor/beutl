@@ -26,12 +26,14 @@ public partial class CurvesTabView : UserControl
             RangeWidthEditor,
             vm => vm.RangeWidth.Value,
             (vm, value) => vm.PreviewRangeWidth(value),
-            (vm, value) => vm.ConfirmRangeWidth(value));
+            (vm, value) => vm.ConfirmRangeWidth(value)
+        );
         WireRangeBox(
             RangeValueEditor,
             vm => vm.RangeValue.Value,
             (vm, value) => vm.PreviewRangeValue(value),
-            (vm, value) => vm.ConfirmRangeValue(value));
+            (vm, value) => vm.ConfirmRangeValue(value)
+        );
     }
 
     // A box confirms its typing only when the value ends away from where it started, yet each step has already shaped
@@ -41,7 +43,8 @@ public partial class CurvesTabView : UserControl
         NumberEditor<float> box,
         Func<CurvesTabViewModel, float> shown,
         Action<CurvesTabViewModel, float> preview,
-        Action<CurvesTabViewModel, float> confirm)
+        Action<CurvesTabViewModel, float> confirm
+    )
     {
         bool previewed = false;
         DragSession? scrub = null;
@@ -60,7 +63,13 @@ public partial class CurvesTabView : UserControl
                     restore();
             }
 
-            return scrub = DragSession.Begin(viewModel, owner, CommandNames.EditProperty, () => End(false), () => End(true));
+            return scrub = DragSession.Begin(
+                viewModel,
+                owner,
+                CommandNames.EditProperty,
+                () => End(false),
+                () => End(true)
+            );
         };
         box.ValueChanged += (_, e) =>
         {
@@ -73,7 +82,12 @@ public partial class CurvesTabView : UserControl
             using (scrub?.Enter())
                 WithFloat(e, scrub is null ? confirm : preview);
         };
-        box.AddHandler(PointerReleasedEvent, (_, _) => EndUnconfirmed(), RoutingStrategies.Bubble, handledEventsToo: true);
+        box.AddHandler(
+            PointerReleasedEvent,
+            (_, _) => EndUnconfirmed(),
+            RoutingStrategies.Bubble,
+            handledEventsToo: true
+        );
         box.LostFocus += (_, _) =>
         {
             EndUnconfirmed();
@@ -112,16 +126,10 @@ public partial class CurvesTabView : UserControl
         _subscriptions.Clear();
         if (DataContext is CurvesTabViewModel viewModel)
         {
-            viewModel.IsPickingColor
-                .Subscribe(OnPickingColorChanged)
-                .DisposeWith(_subscriptions);
+            viewModel.IsPickingColor.Subscribe(OnPickingColorChanged).DisposeWith(_subscriptions);
             // NumberEditor<float> takes no binding from XAML.
-            viewModel.RangeWidth
-                .Subscribe(width => ShowValue(RangeWidthEditor, width))
-                .DisposeWith(_subscriptions);
-            viewModel.RangeValue
-                .Subscribe(value => ShowValue(RangeValueEditor, value))
-                .DisposeWith(_subscriptions);
+            viewModel.RangeWidth.Subscribe(width => ShowValue(RangeWidthEditor, width)).DisposeWith(_subscriptions);
+            viewModel.RangeValue.Subscribe(value => ShowValue(RangeValueEditor, value)).DisposeWith(_subscriptions);
         }
         else
         {
@@ -147,14 +155,18 @@ public partial class CurvesTabView : UserControl
             ? InputElement.KeyDownEvent.AddClassHandler<InputElement>(
                 (_, e) =>
                 {
-                    if (e.Key == Key.Escape && DataContext is CurvesTabViewModel { IsPickingColor.Value: true } viewModel)
+                    if (
+                        e.Key == Key.Escape
+                        && DataContext is CurvesTabViewModel { IsPickingColor.Value: true } viewModel
+                    )
                     {
                         e.Handled = true;
                         viewModel.IsPickingColor.Value = false;
                     }
                 },
                 RoutingStrategies.Tunnel,
-                handledEventsToo: true)
+                handledEventsToo: true
+            )
             : null;
     }
 
@@ -183,11 +195,18 @@ public partial class CurvesTabView : UserControl
 
     private void CurveEditor_DragStarted(object? sender, EventArgs e)
     {
-        if (sender is CurveEditor editor
-            && DataContext is CurvesTabViewModel { SelectedCurve.Value: { } presenter } viewModel)
+        if (
+            sender is CurveEditor editor
+            && DataContext is CurvesTabViewModel { SelectedCurve.Value: { } presenter } viewModel
+        )
         {
             _drag = DragSession.Begin(
-                viewModel, editor, CommandNames.EditProperty, () => EndDrag(editor, presenter), () => EndDrag(editor, presenter));
+                viewModel,
+                editor,
+                CommandNames.EditProperty,
+                () => EndDrag(editor, presenter),
+                () => EndDrag(editor, presenter)
+            );
             presenter.Drag = _drag;
         }
     }

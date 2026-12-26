@@ -32,7 +32,9 @@ public class StrokeEffectStyleMigrationTests
         {
             Assert.That(written.ContainsKey("Style"), Is.False);
             Assert.That(
-                written["Pen"]![nameof(Pen.StrokeOrder)]!.GetValue<int>(), Is.EqualTo((int)StrokeOrder.BelowFill));
+                written["Pen"]![nameof(Pen.StrokeOrder)]!.GetValue<int>(),
+                Is.EqualTo((int)StrokeOrder.BelowFill)
+            );
         });
     }
 

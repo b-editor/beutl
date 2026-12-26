@@ -41,13 +41,22 @@ public sealed class ShaderGraphExportTests
             ushort[] actual = Render(preview, time, scale);
             Assert.That(actual, Is.EqualTo(expected), $"Saved scene at frame {index}");
             if (frames.TryGetValue(index, out ushort[]? previous))
-                Assert.That(actual, Is.EqualTo(previous), "Seeking backward and forward must not retain earlier frame state.");
+                Assert.That(
+                    actual,
+                    Is.EqualTo(previous),
+                    "Seeking backward and forward must not retain earlier frame state."
+                );
             frames[index] = actual;
         }
         Assert.That(frames[0], Is.Not.EqualTo(frames[2]), "The saved animations must actually change the image.");
         Assert.That(frames[0], Has.Some.Not.EqualTo((ushort)0), "An empty frame is not a valid parity result.");
 
-        using SceneRenderer export = ExportRendererFactory.Create(restored, TestFonts.Manager, new DecoderRegistry(new()), scale);
+        using SceneRenderer export = ExportRendererFactory.Create(
+            restored,
+            TestFonts.Manager,
+            new DecoderRegistry(new()),
+            scale
+        );
         using var progress = new Subject<MediaTime>();
         using var provider = new FrameProviderImpl(restored, new Rational(4), export, progress);
         for (int index = 0; index < 4; index++)
@@ -69,8 +78,11 @@ public sealed class ShaderGraphExportTests
                 {
                     float a = (float)BitConverter.UInt16BitsToHalf(actualPixels[i]);
                     float e = (float)BitConverter.UInt16BitsToHalf(frames[index][i]);
-                    Assert.That(float.IsFinite(a) && float.IsFinite(e), Is.True,
-                        $"Exported frame {index} had non-finite channel at index {i} (actual={a}, expected={e})");
+                    Assert.That(
+                        float.IsFinite(a) && float.IsFinite(e),
+                        Is.True,
+                        $"Exported frame {index} had non-finite channel at index {i} (actual={a}, expected={e})"
+                    );
                     float diff = MathF.Abs(a - e);
                     if (diff > maxDiff)
                     {
@@ -79,14 +91,20 @@ public sealed class ShaderGraphExportTests
                     }
                 }
 
-                Assert.That(maxDiff, Is.LessThanOrEqualTo(1e-3f),
-                    $"Exported frame {index} differed at channel index {worstIndex} (actual={BitConverter.UInt16BitsToHalf(actualPixels[Math.Max(0, worstIndex)])}, expected={BitConverter.UInt16BitsToHalf(frames[index][Math.Max(0, worstIndex)])})");
+                Assert.That(
+                    maxDiff,
+                    Is.LessThanOrEqualTo(1e-3f),
+                    $"Exported frame {index} differed at channel index {worstIndex} (actual={BitConverter.UInt16BitsToHalf(actualPixels[Math.Max(0, worstIndex)])}, expected={BitConverter.UInt16BitsToHalf(frames[index][Math.Max(0, worstIndex)])})"
+                );
             }
             if (index == 2)
             {
                 string directory = Path.Combine(TestContext.CurrentContext.TestDirectory, "Artifacts");
                 Directory.CreateDirectory(directory);
-                string path = Path.Combine(directory, $"shader-graph-{(lightRays ? "light-rays" : "effects")}-{scale}x.png");
+                string path = Path.Combine(
+                    directory,
+                    $"shader-graph-{(lightRays ? "light-rays" : "effects")}-{scale}x.png"
+                );
                 Assert.That(bitmap.Save(path), Is.True);
                 TestContext.AddTestAttachment(path);
             }
@@ -117,7 +135,9 @@ public sealed class ShaderGraphExportTests
         VulkanTestEnvironment.EnsureAvailable();
         using var files = new SceneHistoryHarness("shader-graph-cancel", duration: MediaTime.FromSeconds(20));
         Scene scene = Populate(files);
-        using (SceneRenderer renderer = ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())))
+        using (
+            SceneRenderer renderer = ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()))
+        )
         using (var progress = new Subject<MediaTime>())
         {
             var provider = new FrameProviderImpl(scene, new Rational(30), renderer, progress);
@@ -163,34 +183,45 @@ public sealed class ShaderGraphExportTests
         {
             Width = { Value = 20 },
             Height = { Value = 12 },
-            Fill = { Value = new LinearGradientBrush
+            Fill =
             {
-                StartPoint = { Value = RelativePoint.TopLeft },
-                EndPoint = { Value = RelativePoint.BottomRight },
-                GradientStops = { new GradientStop(Colors.White, 0), new GradientStop(Colors.Red, 1) },
-            } },
+                Value = new LinearGradientBrush
+                {
+                    StartPoint = { Value = RelativePoint.TopLeft },
+                    EndPoint = { Value = RelativePoint.BottomRight },
+                    GradientStops = { new GradientStop(Colors.White, 0), new GradientStop(Colors.Red, 1) },
+                },
+            },
             FilterEffect = { Value = effects },
         };
         files.AddElement(MediaTime.Zero, scene.Duration.Value).AddObject(shape);
         return scene;
     }
 
-    private static KeyFrameAnimation<float> Animation(float start, float end) => new()
-    {
-        KeyFrames =
+    private static KeyFrameAnimation<float> Animation(float start, float end) =>
+        new()
         {
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = start } },
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = end } },
-        },
-    };
+            KeyFrames =
+            {
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = start } },
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = end } },
+            },
+        };
 
-    private static ushort[] Render(SceneRenderer renderer, MediaTime time, float scale)
-        => VulkanTestEnvironment.InvokeOnRenderThread(() =>
+    private static ushort[] Render(SceneRenderer renderer, MediaTime time, float scale) =>
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             renderer.Render(renderer.Compositor.EvaluateGraphics(time));
             using Bitmap original = renderer.Snapshot();
             Bitmap delivered = SupersampleDownscaler.ToFrameSize(original, renderer.FrameSize, scale);
-            try { return delivered.GetPixelSpan<ushort>().ToArray(); }
-            finally { if (!ReferenceEquals(original, delivered)) delivered.Dispose(); }
+            try
+            {
+                return delivered.GetPixelSpan<ushort>().ToArray();
+            }
+            finally
+            {
+                if (!ReferenceEquals(original, delivered))
+                    delivered.Dispose();
+            }
         });
 }

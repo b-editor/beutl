@@ -14,10 +14,12 @@ public sealed class SoundSource : MediaSource
 {
     public override void ReadFrom(Uri uri)
     {
-        if (!uri.IsFile) throw new NotSupportedException("Only file URIs are supported.");
+        if (!uri.IsFile)
+            throw new NotSupportedException("Only file URIs are supported.");
         // A relink can switch back to a file that was replaced since other sources opened it, so read the
         // file switched to afresh instead of joining their readers.
-        if (HasUri && Uri != uri) SharedMediaReaders.Shared.Invalidate(uri);
+        if (HasUri && Uri != uri)
+            SharedMediaReaders.Shared.Invalidate(uri);
         Uri = uri;
     }
 
@@ -32,7 +34,8 @@ public sealed class SoundSource : MediaSource
     internal override void InvalidateResourceCache()
     {
         // The file may have changed on disk, so reloading resources must not join readers opened before.
-        if (HasUri) SharedMediaReaders.Shared.Invalidate(Uri);
+        if (HasUri)
+            SharedMediaReaders.Shared.Invalidate(Uri);
         base.InvalidateResourceCache();
     }
 
@@ -52,8 +55,8 @@ public sealed class SoundSource : MediaSource
         public AudioChannelLayout ChannelLayout => MediaReader?.AudioInfo.ChannelLayout ?? AudioChannelLayout.Stereo;
 
         // Null for a source without readable audio, whose ChannelLayout only falls back to stereo.
-        internal AudioChannelLayout? ReadableChannelLayout
-            => MediaReader is not null && SampleRate > 0 && NumChannels > 0 ? ChannelLayout : null;
+        internal AudioChannelLayout? ReadableChannelLayout =>
+            MediaReader is not null && SampleRate > 0 && NumChannels > 0 ? ChannelLayout : null;
 
         public MediaReader? MediaReader => _reader;
 
@@ -115,10 +118,18 @@ public sealed class SoundSource : MediaSource
             var soundSource = (SoundSource)obj;
 
             // A relink can restore the file at its original URI, and another decoder may be able to open what none could before.
-            if (soundSource.HasUri && (_loadedUri != soundSource.Uri || _loadedDecoders != context.Decoders || ReloadRequested
-                || (_reader is null && _loadedDecodersVersion != context.Decoders?.Version)))
+            if (
+                soundSource.HasUri
+                && (
+                    _loadedUri != soundSource.Uri
+                    || _loadedDecoders != context.Decoders
+                    || ReloadRequested
+                    || (_reader is null && _loadedDecodersVersion != context.Decoders?.Version)
+                )
+            )
             {
-                var decoders = context.Decoders ?? throw new InvalidOperationException("Opening audio requires a decoder registry.");
+                var decoders = context.Decoders
+                    ?? throw new InvalidOperationException("Opening audio requires a decoder registry.");
                 _reader?.Dispose();
                 _reader = null;
 
@@ -129,12 +140,18 @@ public sealed class SoundSource : MediaSource
                     string path = soundSource.Uri.LocalPath;
                     // Encoding keeps its own reader; other resources share the file's readers. A media without an
                     // audio stream never serves others, which would give them a silent source.
-                    _reader = context.DisableResourceShare || context.IsThumbnail
-                        ? MediaReader.Open(path, new(MediaMode.Audio) { IsBackground = context.IsThumbnail }, decoders)
-                        : SharedMediaReaders.Shared.Open(
-                            SharedMediaReaders.Key.ForFile(decoders, path, MediaMode.Audio),
-                            () => MediaReader.Open(path, new(MediaMode.Audio), decoders),
-                            opened => opened.HasAudio);
+                    _reader =
+                        context.DisableResourceShare || context.IsThumbnail
+                            ? MediaReader.Open(
+                                path,
+                                new(MediaMode.Audio) { IsBackground = context.IsThumbnail },
+                                decoders
+                            )
+                            : SharedMediaReaders.Shared.Open(
+                                SharedMediaReaders.Key.ForFile(decoders, path, MediaMode.Audio),
+                                () => MediaReader.Open(path, new(MediaMode.Audio), decoders),
+                                opened => opened.HasAudio
+                            );
                 }
                 catch
                 {

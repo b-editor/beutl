@@ -47,7 +47,11 @@ public sealed class AgentReviewNotesTests
         await WriteAsync(player.NoteFlyout!, "Too close to the edge. Give it more room");
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Length == 1);
         AgentTabViewModel tab = ui.Editor.FindToolTab<AgentTabViewModel>()!;
-        Assert.That((tab.IsSelected.Value, player.framePanel.IsFocused), Is.EqualTo((true, true)), "The tab comes into sight without the focus.");
+        Assert.That(
+            (tab.IsSelected.Value, player.framePanel.IsFocused),
+            Is.EqualTo((true, true)),
+            "The tab comes into sight without the focus."
+        );
 
         ui.Drag(ui.OnFrame(400, 150), ui.OnFrame(600, 350));
         await WaitForEditorAsync(() => player.NoteFlyout);
@@ -56,7 +60,11 @@ public sealed class AgentReviewNotesTests
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Length == 2);
 
         HeadlessTestHelpers.Click(player.notePenButton, move: true, ticks: 3);
-        ui.Drag([.. Enumerable.Range(0, 40).Select(i => ui.OnFrame(320 + 60 * Math.Cos(i * 0.16), 200 + 40 * Math.Sin(i * 0.16)))]);
+        ui.Drag([
+            .. Enumerable
+                .Range(0, 40)
+                .Select(i => ui.OnFrame(320 + 60 * Math.Cos(i * 0.16), 200 + 40 * Math.Sin(i * 0.16))),
+        ]);
         await WaitForEditorAsync(() => player.NoteFlyout);
         ui.Capture("3-drawing");
         await WriteAsync(player.NoteFlyout!, "Something should happen here");
@@ -72,15 +80,26 @@ public sealed class AgentReviewNotesTests
         ui.Capture("5-composer");
         Assert.Multiple(() =>
         {
-            Assert.That(tab.Notes.Select(item => (item.Number, item.Text, item.Detail)), Is.EqualTo(new[]
-            {
-                (1, "Too close to the edge. Give it more room", "0:02.4 · Title"),
-                (2, "Make this blue", "0:02.4 · Sphere"),
-                (3, "Something should happen here", "0:02.4 · Backdrop"),
-                (4, "Speed this up", "0:00.3–0:01.3")
-            }));
-            Assert.That(tab.Notes.Select(item => item.Picture?.HasThumbnail), Is.EqualTo(new bool?[] { true, true, true, null }));
-            Assert.That(ui.Ruler.NoteRanges.Select(range => (range.Number, (range.End - range.Start).ToSeconds())), Is.EqualTo(new[] { (4, 1.0) }));
+            Assert.That(
+                tab.Notes.Select(item => (item.Number, item.Text, item.Detail)),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (1, "Too close to the edge. Give it more room", "0:02.4 · Title"),
+                        (2, "Make this blue", "0:02.4 · Sphere"),
+                        (3, "Something should happen here", "0:02.4 · Backdrop"),
+                        (4, "Speed this up", "0:00.3–0:01.3"),
+                    }
+                )
+            );
+            Assert.That(
+                tab.Notes.Select(item => item.Picture?.HasThumbnail),
+                Is.EqualTo(new bool?[] { true, true, true, null })
+            );
+            Assert.That(
+                ui.Ruler.NoteRanges.Select(range => (range.Number, (range.End - range.Start).ToSeconds())),
+                Is.EqualTo(new[] { (4, 1.0) })
+            );
             Assert.That(tab.CanSend, Is.True, "The notes are enough for a message.");
         });
 
@@ -97,17 +116,33 @@ public sealed class AgentReviewNotesTests
         string Id(Element element) => element.Id.Value.ToString("D");
         Assert.Multiple(() =>
         {
-            Assert.That(notes.Select(note => (note.StartSeconds, note.EndSeconds)),
-                Is.EqualTo(new (double, double?)[] { (2.4, null), (2.4, null), (2.4, null), (0.333, 1.333) }), "Times count from the scene's start.");
-            Assert.That(notes.Select(note => (note.SceneId, note.SceneName)), Is.All.EqualTo((ui.Scene.Id.Value.ToString("D"), "Teaser")));
-            Assert.That(notes.Take(2).Select(note => note.Region), Is.EqualTo(new[] { new AgentNoteRegion(20, 20, 260, 40), new(400, 150, 200, 200) })
-                .Using<AgentNoteRegion>((a, b) => Near(a, b)), "A click takes the whole element.");
+            Assert.That(
+                notes.Select(note => (note.StartSeconds, note.EndSeconds)),
+                Is.EqualTo(new (double, double?)[] { (2.4, null), (2.4, null), (2.4, null), (0.333, 1.333) }),
+                "Times count from the scene's start."
+            );
+            Assert.That(
+                notes.Select(note => (note.SceneId, note.SceneName)),
+                Is.All.EqualTo((ui.Scene.Id.Value.ToString("D"), "Teaser"))
+            );
+            Assert.That(
+                notes.Take(2).Select(note => note.Region),
+                Is.EqualTo(new[] { new AgentNoteRegion(20, 20, 260, 40), new(400, 150, 200, 200) })
+                    .Using<AgentNoteRegion>((a, b) => Near(a, b)),
+                "A click takes the whole element."
+            );
             Assert.That(notes[2].Region!.Path, Has.Count.EqualTo(80));
-            Assert.That(Near(notes[2].Region! with { Path = null }, new(260, 160, 120, 80)), Is.True, notes[2].Region!.ToString());
-            Assert.That(notes.Select(note => note.Elements?.Select(element => element.Id)), Is.EqualTo(new string[]?[]
-            {
-                [Id(ui.Title)], [Id(ui.Sphere), Id(ui.Backdrop)], [Id(ui.Backdrop)], null
-            }));
+            Assert.That(
+                Near(notes[2].Region! with { Path = null }, new(260, 160, 120, 80)),
+                Is.True,
+                notes[2].Region!.ToString()
+            );
+            Assert.That(
+                notes.Select(note => note.Elements?.Select(element => element.Id)),
+                Is.EqualTo(
+                    new string[]?[] { [Id(ui.Title)], [Id(ui.Sphere), Id(ui.Backdrop)], [Id(ui.Backdrop)], null }
+                )
+            );
             Assert.That(ui.Notes, Is.Empty);
             Assert.That(player.noteOverlay.ShownNotes, Is.Empty);
             Assert.That(ui.Ruler.NoteRanges, Is.Empty);
@@ -117,7 +152,11 @@ public sealed class AgentReviewNotesTests
         {
             Assert.That((picture.Width, picture.Height), Is.EqualTo((640, 360)));
             foreach (var (x, y) in new[] { (150, 20), (150, 60), (20, 40) })
-                Assert.That(IsMark(picture, x, y), Is.True, $"The mark goes around the title: {PixelAt(picture, x, y)} at {x}, {y}.");
+                Assert.That(
+                    IsMark(picture, x, y),
+                    Is.True,
+                    $"The mark goes around the title: {PixelAt(picture, x, y)} at {x}, {y}."
+                );
             Assert.That(IsMark(picture, 460, 240) || IsMark(picture, 150, 40), Is.False);
         });
     }
@@ -133,7 +172,10 @@ public sealed class AgentReviewNotesTests
         await WaitForEditorAsync(() => player.NoteFlyout);
         Press(player.NoteFlyout!, "Never mind", PhysicalKey.Escape);
         await HeadlessTestHelpers.WaitUntilAsync(() => player.NoteFlyout is null && Pictures(ui).Length == 0);
-        Assert.That((player.noteOverlay.Pending, ui.Notes.Length, ui.Editor.FindToolTab<AgentTabViewModel>()), Is.EqualTo(((AgentNoteRegion?)null, 0, (AgentTabViewModel?)null)));
+        Assert.That(
+            (player.noteOverlay.Pending, ui.Notes.Length, ui.Editor.FindToolTab<AgentTabViewModel>()),
+            Is.EqualTo(((AgentNoteRegion?)null, 0, (AgentTabViewModel?)null))
+        );
 
         // The press that closes the editor keeps what was typed, and makes the next mark.
         ui.Click(ui.OnFrame(80, 40));
@@ -146,7 +188,9 @@ public sealed class AgentReviewNotesTests
         Assert.That((first.IsOpen, ui.Notes.Length), Is.EqualTo((true, 0)));
         Compose(first.Editor.NoteBox, null);
         ui.Click(ui.OnFrame(490, 240));
-        await HeadlessTestHelpers.WaitUntilAsync(() => player.NoteFlyout is { } next && next != first && next.Editor.NoteBox.IsFocused && ui.Notes.Length == 1);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            player.NoteFlyout is { } next && next != first && next.Editor.NoteBox.IsFocused && ui.Notes.Length == 1
+        );
         // Nothing was typed, so going on elsewhere drops the mark.
         ui.Click(ui.OnRuler(400));
         await HeadlessTestHelpers.WaitUntilAsync(() => player.NoteFlyout is null && Pictures(ui).Length == 1);
@@ -156,15 +200,26 @@ public sealed class AgentReviewNotesTests
         await ui.RenderPreviewAsync();
         await EditAsync("Bigger", box => Press(box, " and bolder", PhysicalKey.Enter));
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Single().Text == "Bigger and bolder");
-        await EditAsync("Bigger and bolder", box => HeadlessTestHelpers.Click(box.Editor.RemoveButton, move: true, ticks: 3));
+        await EditAsync("Bigger and bolder", box =>
+            HeadlessTestHelpers.Click(box.Editor.RemoveButton, move: true, ticks: 3)
+        );
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Length == 0 && Pictures(ui).Length == 0);
 
         async Task EditAsync(string text, Action<AgentNoteFlyout> edit)
         {
             Assert.That(player.noteOverlay.ShownNotes, Has.Count.EqualTo(1));
             AgentNoteFlyout? before = player.NoteFlyout;
-            ui.Click(player.noteOverlay.TranslatePoint(player.noteOverlay.GetBadgeBounds(player.noteOverlay.ShownNotes[0].Note)!.Value.Center, ui.Window)!.Value);
-            await HeadlessTestHelpers.WaitUntilAsync(() => player.NoteFlyout is { } flyout && flyout != before && flyout.Editor.NoteBox.IsFocused);
+            ui.Click(
+                player
+                    .noteOverlay.TranslatePoint(
+                        player.noteOverlay.GetBadgeBounds(player.noteOverlay.ShownNotes[0].Note)!.Value.Center,
+                        ui.Window
+                    )!
+                    .Value
+            );
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                player.NoteFlyout is { } flyout && flyout != before && flyout.Editor.NoteBox.IsFocused
+            );
             Assert.That(player.NoteFlyout!.Editor.Text, Is.EqualTo(text));
             edit(player.NoteFlyout);
         }
@@ -197,7 +252,8 @@ public sealed class AgentReviewNotesTests
         await WriteAsync(ui.Timeline.NoteFlyout!, "Faster");
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Length == 1 && ui.Ruler.NoteRanges.Count == 1);
         // Its times count from the start of the scene, which can move.
-        MediaTime from = ui.Ruler.NoteRanges[0].Start, later = MediaTime.FromSeconds(1);
+        MediaTime from = ui.Ruler.NoteRanges[0].Start,
+            later = MediaTime.FromSeconds(1);
         ui.Scene.Start.Value += later;
         Assert.That(ui.Ruler.NoteRanges[0].Start, Is.EqualTo(from + later));
         ui.Editor.GetRequiredService<AgentReviewSession>().Remove(ui.Notes[0].Id);
@@ -221,11 +277,14 @@ public sealed class AgentReviewNotesTests
         await session.AddAsync(session.Create(ui.Time, text: "Here"));
         await session.AddAsync(session.Create(MediaTime.FromSeconds(6), MediaTime.FromSeconds(8)));
         AgentReviewNotesBar bar = null!;
-        await HeadlessTestHelpers.WaitUntilAsync(() => ui.Window.GetVisualDescendants().OfType<AgentReviewNotesBar>().SingleOrDefault() is { } found
-            && (bar = found).GetVisualDescendants().OfType<Button>().Count(button => button.Name == "GoToNote") == 2);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            ui.Window.GetVisualDescendants().OfType<AgentReviewNotesBar>().SingleOrDefault() is { } found
+            && (bar = found).GetVisualDescendants().OfType<Button>().Count(button => button.Name == "GoToNote") == 2
+        );
         await SettleAsync();
-        T Row<T>(int index, string name) where T : Control
-            => bar.GetVisualDescendants().OfType<T>().Where(control => control.Name == name).ElementAt(index);
+        T Row<T>(int index, string name)
+            where T : Control =>
+            bar.GetVisualDescendants().OfType<T>().Where(control => control.Name == name).ElementAt(index);
 
         ui.Clock.Seek(MediaTime.FromSeconds(1));
         HeadlessTestHelpers.Click(Row<Button>(1, "GoToNote"), move: true, ticks: 3);
@@ -252,7 +311,11 @@ public sealed class AgentReviewNotesTests
         ui.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         HeadlessTestHelpers.Render(3);
         Assert.That(ui.Notes.Select(note => note.Text), Is.EqualTo(new[] { "Here", "Shorter" }));
-        Assert.That((tab.Notes[0].IsEditing, tab.ShowEscapeStopHint), Is.EqualTo((false, false)), "The key ends the edit and does not ask to stop the turn.");
+        Assert.That(
+            (tab.Notes[0].IsEditing, tab.ShowEscapeStopHint),
+            Is.EqualTo((false, false)),
+            "The key ends the edit and does not ask to stop the turn."
+        );
 
         HeadlessTestHelpers.Click(Row<Button>(0, "RemoveNote"), move: true, ticks: 3);
         Assert.That(tab.Notes.Select(item => (item.Number, item.Text)), Is.EqualTo(new[] { (1, "Shorter") }));
@@ -279,7 +342,10 @@ public sealed class AgentReviewNotesTests
         var picture = new TaskCompletionSource<AgentAttachedFile?>();
         _ = session.AddAsync(session.Create(ui.Time, text: "Second"), picture.Task);
         _ = session.AddAsync(session.Create(ui.Time, text: "Third"));
-        _ = session.AddAsync(session.Create(ui.Time, text: "Fourth"), ui.Workspace.Host.SaveFrameImageAsync([1], default)!);
+        _ = session.AddAsync(
+            session.Create(ui.Time, text: "Fourth"),
+            ui.Workspace.Host.SaveFrameImageAsync([1], default)!
+        );
         Assert.That((ui.Notes.Length, tab.Notes.Count), Is.EqualTo((4, 1)), "The preview shows them at once.");
         Task sending = tab.SendAsync();
         HeadlessTestHelpers.Render(5);
@@ -291,7 +357,10 @@ public sealed class AgentReviewNotesTests
         Assert.That(ui.Notes.Select(note => note.Text), Is.EqualTo(new[] { "First", "Second", "Third, but later" }));
         picture.SetResult(null);
         await sending;
-        Assert.That(sent!.Notes!.Select(note => note.Text), Is.EqualTo(new[] { "First", "Second", "Third, but later" }));
+        Assert.That(
+            sent!.Notes!.Select(note => note.Text),
+            Is.EqualTo(new[] { "First", "Second", "Third, but later" })
+        );
         Assert.That(Pictures(ui), Is.Empty);
 
         // Another thread that the user turns to meanwhile is not sent in its place.
@@ -304,14 +373,21 @@ public sealed class AgentReviewNotesTests
         tab.Prompt = "Not yet";
         picture.SetResult(null);
         await sending;
-        Assert.That((sent, tab.Prompt, tab.Notes.Single().Text), Is.EqualTo(((AgentTurnRequest?)null, "Not yet", "Fifth")));
+        Assert.That(
+            (sent, tab.Prompt, tab.Notes.Single().Text),
+            Is.EqualTo(((AgentTurnRequest?)null, "Not yet", "Fifth"))
+        );
     }
 
     [AvaloniaTest]
     public async Task AMarkerGoesToTheAgentAsANoteOnItsPoint()
     {
         await using var ui = await EditorWindow.OpenAsync("Markers");
-        var pin = new SceneMarker(ui.Time, "Look") { Position = { Value = new(460, 240) }, Note = { Value = "Slower" } };
+        var pin = new SceneMarker(ui.Time, "Look")
+        {
+            Position = { Value = new(460, 240) },
+            Note = { Value = "Slower" },
+        };
         ui.Scene.Markers.Add(pin);
         var onTitle = new ElementMarker(MediaTime.FromSeconds(2), "Beat");
         ui.Title.Markers.Add(onTitle);
@@ -320,7 +396,9 @@ public sealed class AgentReviewNotesTests
         Rect head = ui.Player.markerOverlay.GetHeadBounds(pin)!.Value;
         ui.Click(ui.Player.markerOverlay.TranslatePoint(head.Center, ui.Window)!.Value);
         Button? send = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() => (send = ui.Popups<Button>().FirstOrDefault(button => button.Name == "SendToAgentButton")) is not null);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            (send = ui.Popups<Button>().FirstOrDefault(button => button.Name == "SendToAgentButton")) is not null
+        );
         ui.Capture("8-marker");
         HeadlessTestHelpers.Click(send!, move: true, ticks: 3);
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Length == 1);
@@ -329,9 +407,15 @@ public sealed class AgentReviewNotesTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(ui.Notes.Select(note => (note.StartSeconds, note.Text, note.Elements![0].Name)),
-                Is.EqualTo(new[] { (2.4, "Slower", "Sphere"), (1.0, "Beat", "Title") }));
-            Assert.That(ui.Notes[0].Region, Is.EqualTo(new AgentNoteRegion(460, 240, 0, 0)), "The point stays, which the marker was put on.");
+            Assert.That(
+                ui.Notes.Select(note => (note.StartSeconds, note.Text, note.Elements![0].Name)),
+                Is.EqualTo(new[] { (2.4, "Slower", "Sphere"), (1.0, "Beat", "Title") })
+            );
+            Assert.That(
+                ui.Notes[0].Region,
+                Is.EqualTo(new AgentNoteRegion(460, 240, 0, 0)),
+                "The point stays, which the marker was put on."
+            );
             Assert.That(ui.Scene.Markers, Has.Count.EqualTo(1));
         });
         TestShell.Editor.AgentWorkspaceHost = null;
@@ -345,8 +429,11 @@ public sealed class AgentReviewNotesTests
         HeadlessTestHelpers.Render(10);
     }
 
-    private static bool Near(AgentNoteRegion a, AgentNoteRegion b)
-        => Math.Abs(a.X - b.X) < 1.5 && Math.Abs(a.Y - b.Y) < 1.5 && Math.Abs(a.Width - b.Width) < 1.5 && Math.Abs(a.Height - b.Height) < 1.5;
+    private static bool Near(AgentNoteRegion a, AgentNoteRegion b) =>
+        Math.Abs(a.X - b.X) < 1.5
+        && Math.Abs(a.Y - b.Y) < 1.5
+        && Math.Abs(a.Width - b.Width) < 1.5
+        && Math.Abs(a.Height - b.Height) < 1.5;
 
     private static (int R, int G, int B) PixelAt(Bitmap picture, int x, int y)
     {
@@ -358,11 +445,14 @@ public sealed class AgentReviewNotesTests
     // The blue of the marks, which JPEG changes a little.
     private static bool IsMark(Bitmap picture, int x, int y) => PixelAt(picture, x, y) is { R: < 90, B: > 180 };
 
-    private static string[] Pictures(EditorWindow ui)
-        => Directory.GetFiles(ui.Workspace.Root, "frame-*", SearchOption.AllDirectories);
+    private static string[] Pictures(EditorWindow ui) =>
+        Directory.GetFiles(ui.Workspace.Root, "frame-*", SearchOption.AllDirectories);
 
-    private static Task WaitForEditorAsync(Func<AgentNoteFlyout?> flyout)
-        => HeadlessTestHelpers.WaitUntilAsync(() => flyout()?.Editor.NoteBox.IsFocused == true, message: "The note's editor did not open.");
+    private static Task WaitForEditorAsync(Func<AgentNoteFlyout?> flyout) =>
+        HeadlessTestHelpers.WaitUntilAsync(
+            () => flyout()?.Editor.NoteBox.IsFocused == true,
+            message: "The note's editor did not open."
+        );
 
     private static async Task WriteAsync(AgentNoteFlyout flyout, string text)
     {
@@ -371,13 +461,14 @@ public sealed class AgentReviewNotesTests
     }
 
     // What an input method has not put into the text yet.
-    private static void Compose(TextBox box, string? text)
-        => box.GetVisualDescendants().OfType<TextPresenter>().Single().PreeditText = text;
+    private static void Compose(TextBox box, string? text) =>
+        box.GetVisualDescendants().OfType<TextPresenter>().Single().PreeditText = text;
 
     private static void Press(AgentNoteFlyout flyout, string text, PhysicalKey key)
     {
         TopLevel top = TopLevel.GetTopLevel(flyout.Editor)!;
-        if (text.Length > 0) top.KeyTextInput(text);
+        if (text.Length > 0)
+            top.KeyTextInput(text);
         top.KeyPressQwerty(key, RawInputModifiers.None);
     }
 
@@ -396,12 +487,18 @@ public sealed class AgentReviewNotesTests
         public PlayerView Player => Window.GetVisualDescendants().OfType<PlayerView>().Single();
         public TimelineTabView Timeline => Window.GetVisualDescendants().OfType<TimelineTabView>().Single();
         public TimelineScale Ruler => Timeline.FindControl<TimelineScale>("Scale")!;
-        public System.Collections.Immutable.ImmutableArray<AgentReviewNote> Notes => Editor.GetRequiredService<AgentReviewSession>().Notes.Value;
+        public System.Collections.Immutable.ImmutableArray<AgentReviewNote> Notes =>
+            Editor.GetRequiredService<AgentReviewSession>().Notes.Value;
 
         public static async Task<EditorWindow> OpenAsync(string name)
         {
             TestGpu.RequireAnyDevice();
-            var (_, scene, editor) = await TestShell.OpenNewSceneAsync(name, 640, 360, duration: MediaTime.FromSeconds(12));
+            var (_, scene, editor) = await TestShell.OpenNewSceneAsync(
+                name,
+                640,
+                360,
+                duration: MediaTime.FromSeconds(12)
+            );
             var workspace = new AgentEditorTestWorkspace("agent-notes");
             scene.Start.Value = MediaTime.FromSeconds(1);
             var ui = new EditorWindow
@@ -409,10 +506,37 @@ public sealed class AgentReviewNotesTests
                 Workspace = workspace,
                 Scene = scene,
                 Editor = editor,
-                Backdrop = Add(scene, "Backdrop", new RectShape { Width = { Value = 640 }, Height = { Value = 360 } }, "#1D2540", 0, 0),
-                Sphere = Add(scene, "Sphere", new EllipseShape { Width = { Value = 120 }, Height = { Value = 120 } }, "#E5855D", 170, 60),
-                Title = Add(scene, "Title", new RectShape { Width = { Value = 260 }, Height = { Value = 40 } }, "#F4F6FB", -170, -140),
-                Window = new Window { Content = new EditView { DataContext = editor }, Width = 1440, Height = 900, RequestedThemeVariant = ThemeVariant.Dark }
+                Backdrop = Add(
+                    scene,
+                    "Backdrop",
+                    new RectShape { Width = { Value = 640 }, Height = { Value = 360 } },
+                    "#1D2540",
+                    0,
+                    0
+                ),
+                Sphere = Add(
+                    scene,
+                    "Sphere",
+                    new EllipseShape { Width = { Value = 120 }, Height = { Value = 120 } },
+                    "#E5855D",
+                    170,
+                    60
+                ),
+                Title = Add(
+                    scene,
+                    "Title",
+                    new RectShape { Width = { Value = 260 }, Height = { Value = 40 } },
+                    "#F4F6FB",
+                    -170,
+                    -140
+                ),
+                Window = new Window
+                {
+                    Content = new EditView { DataContext = editor },
+                    Width = 1440,
+                    Height = 900,
+                    RequestedThemeVariant = ThemeVariant.Dark,
+                },
             };
             ui.Clock.Seek(ui.Time);
             ui.Window.Show();
@@ -431,7 +555,7 @@ public sealed class AgentReviewNotesTests
                 Name = { Value = name },
                 Length = { Value = MediaTime.FromSeconds(13) },
                 ZIndex = { Value = scene.Children.Count },
-                Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm"))
+                Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm")),
             };
             element.AddObject(shape);
             scene.Children.Add(element);
@@ -441,13 +565,19 @@ public sealed class AgentReviewNotesTests
         public Point OnFrame(double x, double y)
         {
             Control image = Player.image;
-            return image.TranslatePoint(new Point(x * image.Bounds.Width / 640, y * image.Bounds.Height / 360), Window)!.Value;
+            return image
+                .TranslatePoint(new Point(x * image.Bounds.Width / 640, y * image.Bounds.Height / 360), Window)!
+                .Value;
         }
 
         public Point OnRuler(double x) => Ruler.TranslatePoint(new Point(x, 12), Window)!.Value;
 
-        public IEnumerable<T> Popups<T>() where T : Control
-            => Window.OpenedPopups.Select(popup => popup.Child).OfType<Visual>().SelectMany(child => child.GetVisualDescendants().OfType<T>());
+        public IEnumerable<T> Popups<T>()
+            where T : Control =>
+            Window
+                .OpenedPopups.Select(popup => popup.Child)
+                .OfType<Visual>()
+                .SelectMany(child => child.GetVisualDescendants().OfType<T>());
 
         public void Click(Point at) => Drag(at);
 
@@ -464,17 +594,21 @@ public sealed class AgentReviewNotesTests
         public async Task RenderPreviewAsync()
         {
             var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = Editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
+            using IDisposable subscription = Editor
+                .Player.AfterRendered.Take(1)
+                .Subscribe(_ => rendered.TrySetResult());
             Editor.Player.QueuePreviewRender();
             await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
             HeadlessTestHelpers.Render(3);
         }
 
-        public void Capture(string name) => HeadlessCapture.SaveIfRequested(Window, nameof(AgentReviewNotesTests), name);
+        public void Capture(string name) =>
+            HeadlessCapture.SaveIfRequested(Window, nameof(AgentReviewNotesTests), name);
 
         public async ValueTask DisposeAsync()
         {
-            foreach (var popup in Window.OpenedPopups.ToArray()) popup.Close();
+            foreach (var popup in Window.OpenedPopups.ToArray())
+                popup.Close();
             Window.Close();
             await Workspace.DisposeAsync();
         }

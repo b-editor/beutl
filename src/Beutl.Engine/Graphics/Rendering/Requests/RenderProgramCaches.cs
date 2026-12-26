@@ -16,7 +16,8 @@ internal sealed class RenderProgramCaches(
     ProgramCache<GLSLFilterPipeline> spirv,
     ProgramCache<ShaderGraphPipeline> shaderGraph,
     ShaderGraphImagePool? shaderGraphImages = null,
-    bool ownsPrograms = true) : IDisposable
+    bool ownsPrograms = true
+) : IDisposable
 {
     /// <summary>Every family with owned programs or images, so context teardown can reach what they retain.</summary>
     private static readonly HashSet<RenderProgramCaches> s_owning = new(ReferenceEqualityComparer.Instance);
@@ -34,14 +35,17 @@ internal sealed class RenderProgramCaches(
     /// <summary>The images shader graphs return for later executions, or null to allocate them every time.</summary>
     public ShaderGraphImagePool? ShaderGraphImages { get; } = shaderGraphImages;
 
-    public ProgramCacheStatistics Statistics
-        => Combine(Combine(Sksl.Statistics, Spirv.Statistics), ShaderGraph.Statistics);
+    public ProgramCacheStatistics Statistics =>
+        Combine(Combine(Sksl.Statistics, Spirv.Statistics), ShaderGraph.Statistics);
 
     public static RenderProgramCaches Create()
     {
         var caches = new RenderProgramCaches(
-            SkRuntimeEffectProgramCache.Create(), SpirvShaderProgramCache.Create(), ShaderGraphPipeline.CreateCache(),
-            new ShaderGraphImagePool());
+            SkRuntimeEffectProgramCache.Create(),
+            SpirvShaderProgramCache.Create(),
+            ShaderGraphPipeline.CreateCache(),
+            new ShaderGraphImagePool()
+        );
         lock (s_owning)
             s_owning.Add(caches);
         return caches;
@@ -50,8 +54,13 @@ internal sealed class RenderProgramCaches(
     public static RenderProgramCaches CreateWithSharedPrograms()
     {
         RenderProgramCaches shared = s_sharedPrograms.Value;
-        var caches = new RenderProgramCaches(shared.Sksl, shared.Spirv, shared.ShaderGraph,
-            new ShaderGraphImagePool(), ownsPrograms: false);
+        var caches = new RenderProgramCaches(
+            shared.Sksl,
+            shared.Spirv,
+            shared.ShaderGraph,
+            new ShaderGraphImagePool(),
+            ownsPrograms: false
+        );
         lock (s_owning)
             s_owning.Add(caches);
         return caches;
@@ -64,16 +73,20 @@ internal sealed class RenderProgramCaches(
     internal static void RetireRetainedBeforeContextTeardown()
     {
         DepthTransformPasses.RetireAllBeforeContextTeardown();
-        CleanupFailures.RetireLive(s_owning, static family =>
-        {
-            if (family.OwnsPrograms)
+        CleanupFailures.RetireLive(
+            s_owning,
+            static family =>
             {
-                family.Sksl.EvictAll();
-                family.Spirv.EvictAll();
-                family.ShaderGraph.EvictAll();
-            }
-            family.ShaderGraphImages?.Clear();
-        }, "One or more program caches failed to release what they retain.");
+                if (family.OwnsPrograms)
+                {
+                    family.Sksl.EvictAll();
+                    family.Spirv.EvictAll();
+                    family.ShaderGraph.EvictAll();
+                }
+                family.ShaderGraphImages?.Clear();
+            },
+            "One or more program caches failed to release what they retain."
+        );
     }
 
     /// <summary>
@@ -88,18 +101,22 @@ internal sealed class RenderProgramCaches(
     internal static void RetireContextBeforeTeardown(GRRecordingContext graphicsContext)
     {
         object identity = SkRuntimeEffectProgramCache.GetDestinationContextIdentity(graphicsContext);
-        CleanupFailures.RetireLive(s_owning, family =>
-        {
-            family.ShaderGraphImages?.Clear();
-            if (!family.OwnsPrograms)
-                return;
+        CleanupFailures.RetireLive(
+            s_owning,
+            family =>
+            {
+                family.ShaderGraphImages?.Clear();
+                if (!family.OwnsPrograms)
+                    return;
 
-            family.Sksl.EvictContext(identity, identity);
-            // A standalone program keys its device half by the cache that holds it.
-            family.Sksl.EvictContext(family.Sksl, identity);
-            family.Spirv.EvictContext(identity, identity);
-            family.ShaderGraph.EvictContext(identity, identity);
-        }, "One or more program caches failed to release a torn-down context's programs.");
+                family.Sksl.EvictContext(identity, identity);
+                // A standalone program keys its device half by the cache that holds it.
+                family.Sksl.EvictContext(family.Sksl, identity);
+                family.Spirv.EvictContext(identity, identity);
+                family.ShaderGraph.EvictContext(identity, identity);
+            },
+            "One or more program caches failed to release a torn-down context's programs."
+        );
     }
 
     /// <summary>Releases this family's state when its renderer changes context.</summary>
@@ -129,12 +146,13 @@ internal sealed class RenderProgramCaches(
         ShaderGraphImages?.Dispose();
     }
 
-    private static ProgramCacheStatistics Combine(ProgramCacheStatistics first, ProgramCacheStatistics second)
-        => new(
+    private static ProgramCacheStatistics Combine(ProgramCacheStatistics first, ProgramCacheStatistics second) =>
+        new(
             first.Hits + second.Hits,
             first.Misses + second.Misses,
             first.Creations + second.Creations,
             first.Evictions + second.Evictions,
             first.RetainedPrograms + second.RetainedPrograms,
-            first.RetainedBytes + second.RetainedBytes);
+            first.RetainedBytes + second.RetainedBytes
+        );
 }

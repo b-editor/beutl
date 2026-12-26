@@ -17,9 +17,7 @@ public sealed partial class FallbackDrawable : Drawable, IFallback
         // A drawable whose type did not load takes no space and draws nothing.
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
@@ -37,29 +35,54 @@ public abstract partial class Drawable : EngineObject
 
     public override CompositionTarget GetCompositionTarget() => CompositionTarget.Graphics;
 
-    [Display(Name = nameof(GraphicsStrings.Transform), ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Transform))]
+    [Display(
+        Name = nameof(GraphicsStrings.Transform),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Transform)
+    )]
     public IExpressionProperty<Transform?> Transform { get; } = Property.CreateExpression<Transform?>();
 
-    [Display(Name = nameof(GraphicsStrings.Drawable_AlignmentX), ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Transform))]
+    [Display(
+        Name = nameof(GraphicsStrings.Drawable_AlignmentX),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Transform)
+    )]
     public IExpressionProperty<AlignmentX> AlignmentX { get; } = Property.CreateAnimatable(Media.AlignmentX.Center);
 
-    [Display(Name = nameof(GraphicsStrings.Drawable_AlignmentY), ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Transform))]
+    [Display(
+        Name = nameof(GraphicsStrings.Drawable_AlignmentY),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Transform)
+    )]
     public IExpressionProperty<AlignmentY> AlignmentY { get; } = Property.CreateAnimatable(Media.AlignmentY.Center);
 
-    [Display(Name = nameof(GraphicsStrings.TransformOrigin), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.Transform))]
-    public IExpressionProperty<RelativePoint> TransformOrigin { get; } = Property.CreateAnimatable(RelativePoint.Center);
+    [Display(
+        Name = nameof(GraphicsStrings.TransformOrigin),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Transform)
+    )]
+    public IExpressionProperty<RelativePoint> TransformOrigin { get; } =
+        Property.CreateAnimatable(RelativePoint.Center);
 
-    [Display(Name = nameof(GraphicsStrings.FilterEffect), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.FilterEffect))]
+    [Display(
+        Name = nameof(GraphicsStrings.FilterEffect),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.FilterEffect)
+    )]
     public IExpressionProperty<FilterEffect?> FilterEffect { get; } = Property.CreateExpression<FilterEffect?>();
 
-    [Display(Name = nameof(GraphicsStrings.Drawable_BlendMode), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.Appearance))]
+    [Display(
+        Name = nameof(GraphicsStrings.Drawable_BlendMode),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Appearance)
+    )]
     public IExpressionProperty<BlendMode> BlendMode { get; } = Property.CreateAnimatable(Graphics.BlendMode.SrcOver);
 
-    [Display(Name = nameof(GraphicsStrings.Opacity), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.Appearance))]
+    [Display(
+        Name = nameof(GraphicsStrings.Opacity),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Appearance)
+    )]
     [Range(0, 100)]
     [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Opacity { get; } = Property.CreateAnimatable(100f);
@@ -91,32 +114,47 @@ public abstract partial class Drawable : EngineObject
         /// <remarks>Generated resources call this automatically. Hand-written resources call it last in Reconcile.</remarks>
         protected void CompleteReconciliation(CompositionContext context)
         {
-            if (ReferenceEquals(context.SampledDrawable, GetOriginal())) return;
+            if (ReferenceEquals(context.SampledDrawable, GetOriginal()))
+                return;
             PrepareFilterEffectInput(context, null);
         }
 
         // The drawable an input sample evaluates holds only the effects ahead of the sampling one.
-        internal override bool TryReconcileSampledChild(IProperty property, CompositionContext context,
-            ref EngineObject.Resource? field)
+        internal override bool TryReconcileSampledChild(
+            IProperty property,
+            CompositionContext context,
+            ref EngineObject.Resource? field
+        )
         {
-            if (context.SampledDrawable is not { } sampledDrawable
+            if (
+                context.SampledDrawable is not { } sampledDrawable
                 || !ReferenceEquals(sampledDrawable, GetOriginal())
-                || !ReferenceEquals(property, sampledDrawable.FilterEffect))
+                || !ReferenceEquals(property, sampledDrawable.FilterEffect)
+            )
             {
                 return false;
             }
 
-            var prefix = FilterEffectInputChain.EvaluatePrefix(this, context.Get(sampledDrawable.FilterEffect), context, field);
-            if (!ReferenceEquals(field, prefix)) field?.Dispose();
+            var prefix = FilterEffectInputChain.EvaluatePrefix(
+                this,
+                context.Get(sampledDrawable.FilterEffect),
+                context,
+                field
+            );
+            if (!ReferenceEquals(field, prefix))
+                field?.Dispose();
             field = prefix;
             return true;
         }
 
-        internal void PrepareFilterEffectInput(CompositionContext context,
-            IReadOnlyList<FilterEffectInputChain.Entry>? chain)
+        internal void PrepareFilterEffectInput(
+            CompositionContext context,
+            IReadOnlyList<FilterEffectInputChain.Entry>? chain
+        )
         {
             bool evaluatesInput = IsEnabled && FilterEffectInputChain.HasInputEvaluation(FilterEffect);
-            if (_input == null && !evaluatesInput) return;
+            if (_input == null && !evaluatesInput)
+                return;
             // The previous samples are reevaluated in place where the new ones claim them; failures discard them.
             var recycled = new List<FilterEffectInputSlot>();
             if (_input != null)
@@ -127,11 +165,13 @@ public abstract partial class Drawable : EngineObject
             }
             try
             {
-                if (!evaluatesInput) return;
+                if (!evaluatesInput)
+                    return;
                 chain ??= FilterEffectInputChain.Capture(FilterEffect);
                 for (int i = chain.Count - 1; i >= 0; i--)
                 {
-                    if (!chain[i].Enabled || !chain[i].Resource.UsesInputEvaluation) continue;
+                    if (!chain[i].Enabled || !chain[i].Resource.UsesInputEvaluation)
+                        continue;
                     context.CancellationToken.ThrowIfCancellationRequested();
                     var input = new FilterEffectInputContext(this, context, chain, i, recycled);
                     try
@@ -168,9 +208,12 @@ public abstract partial class Drawable : EngineObject
         /// <summary>Records this evaluated drawable, including effects that replace its time-sampled input.</summary>
         public void Render(GraphicsContext2D context)
         {
-            if (!IsEnabled) return;
-            if (_input != null) _input.Render(context);
-            else RenderCore(context);
+            if (!IsEnabled)
+                return;
+            if (_input != null)
+                _input.Render(context);
+            else
+                RenderCore(context);
         }
 
         /// <summary>Measures this drawable's content from its evaluated values.</summary>
@@ -223,7 +266,6 @@ public abstract partial class Drawable : EngineObject
         }
     }
 
-
     /// <summary>
     /// Places <paramref name="bounds"/> inside <paramref name="canvasSize"/> by the given alignment; an axis whose
     /// canvas extent is unbounded stays at zero.
@@ -232,7 +274,8 @@ public abstract partial class Drawable : EngineObject
         Media.AlignmentX alignmentX,
         Media.AlignmentY alignmentY,
         Size bounds,
-        Size canvasSize)
+        Size canvasSize
+    )
     {
         float x = 0;
         float y = 0;

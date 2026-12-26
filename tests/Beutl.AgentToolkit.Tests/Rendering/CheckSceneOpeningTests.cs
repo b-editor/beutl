@@ -61,7 +61,12 @@ public sealed class CheckSceneOpeningTests
 
         CheckSceneResponse response = await AnalyzeAsync(
             scene,
-            OpeningOptions() with { RenderScale = 1, OpeningChangedPixelRatioThreshold = 0.0011 });
+            OpeningOptions() with
+            {
+                RenderScale = 1,
+                OpeningChangedPixelRatioThreshold = 0.0011,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -79,13 +84,12 @@ public sealed class CheckSceneOpeningTests
         {
             Width = { Value = 30 },
             Height = { Value = 30 },
-            Fill = { Value = new SolidColorBrush(Colors.White) }
+            Fill = { Value = new SolidColorBrush(Colors.White) },
         };
         var translate = new TranslateTransform();
-        translate.X.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
-            false,
-            (0, -60, new LinearEasing()),
-            (2, 60, new LinearEasing())));
+        translate.X.SetKeyFrameAnimation(
+            CheckSceneTestHelpers.FloatAnimation(false, (0, -60, new LinearEasing()), (2, 60, new LinearEasing()))
+        );
         rect.Transform.Value = translate;
         element.AddObject(rect);
 
@@ -183,20 +187,22 @@ public sealed class CheckSceneOpeningTests
         Element element = CheckSceneTestHelpers.AddElement(scene, 0, 4);
         element.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White));
 
-        CheckSceneResponse openingOnly = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.OpeningMotion]
-        });
-        CheckSceneResponse staticOnly = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.StaticStretches],
-            SampleIntervalSeconds = 1
-        });
-        CheckSceneResponse both = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.StaticStretches, SceneCheckCategories.OpeningMotion],
-            SampleIntervalSeconds = 1
-        });
+        CheckSceneResponse openingOnly = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.OpeningMotion] }
+        );
+        CheckSceneResponse staticOnly = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.StaticStretches], SampleIntervalSeconds = 1 }
+        );
+        CheckSceneResponse both = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions
+            {
+                Checks = [SceneCheckCategories.StaticStretches, SceneCheckCategories.OpeningMotion],
+                SampleIntervalSeconds = 1,
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -205,8 +211,12 @@ public sealed class CheckSceneOpeningTests
             Assert.That(
                 both.Findings.Where(f => f.Code == SceneCheckCodes.StaticStretch)
                     .Select(f => (f.Code, f.TimeRange, f.Measured, f.Reference)),
-                Is.EqualTo(staticOnly.Findings.Where(f => f.Code == SceneCheckCodes.StaticStretch)
-                    .Select(f => (f.Code, f.TimeRange, f.Measured, f.Reference))));
+                Is.EqualTo(
+                    staticOnly
+                        .Findings.Where(f => f.Code == SceneCheckCodes.StaticStretch)
+                        .Select(f => (f.Code, f.TimeRange, f.Measured, f.Reference))
+                )
+            );
         });
     }
 
@@ -228,13 +238,9 @@ public sealed class CheckSceneOpeningTests
         });
     }
 
-    private static SceneCheckOptions OpeningOptions(double start = 0)
-        => new()
-        {
-            Checks = [SceneCheckCategories.OpeningMotion],
-            StartSeconds = start
-        };
+    private static SceneCheckOptions OpeningOptions(double start = 0) =>
+        new() { Checks = [SceneCheckCategories.OpeningMotion], StartSeconds = start };
 
-    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options)
-        => await CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
+    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options) =>
+        await CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options);
 }

@@ -19,7 +19,10 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.AgentHost;
 
 public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentEditFollower? follower = null)
-    : ILiveSessionBinding, ILiveElementBinding, ILiveMediaRepairBinding, ILiveDiskReadBinding
+    : ILiveSessionBinding,
+        ILiveElementBinding,
+        ILiveMediaRepairBinding,
+        ILiveDiskReadBinding
 {
     private static readonly ILogger s_logger = Log.CreateLogger<EditViewModelLiveBinding>();
 
@@ -41,8 +44,7 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
 
             try
             {
-                return editViewModel.IsEnabled.Value
-                       && !editViewModel.IsDisposingOrDisposed;
+                return editViewModel.IsEnabled.Value && !editViewModel.IsDisposingOrDisposed;
             }
             catch (ObjectDisposedException)
             {
@@ -53,12 +55,15 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         }
     }
 
-    IReadOnlyList<Element> ILiveElementBinding.GetSelectedElements()
-        => editViewModel.GetRequiredService<IEditorSelection>().GetTargetElements(editViewModel.Scene);
+    IReadOnlyList<Element> ILiveElementBinding.GetSelectedElements() =>
+        editViewModel.GetRequiredService<IEditorSelection>().GetTargetElements(editViewModel.Scene);
 
     async ValueTask<ElementAddResult> ILiveElementBinding.AddElementsAsync(
-        Scene scene, IReadOnlyList<ElementDescription> descriptions,
-        Func<Scene, Action?> captureValidation, CancellationToken cancellationToken)
+        Scene scene,
+        IReadOnlyList<ElementDescription> descriptions,
+        Func<Scene, Action?> captureValidation,
+        CancellationToken cancellationToken
+    )
     {
         var turn = AgentTurnHistoryTracker.RequestTurn;
         // The queued edit runs after this call may return; keep who asked for it.
@@ -67,20 +72,29 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         {
             using (HistoryOriginScope.Enter(origin))
             {
-                if (!IsAlive || !ReferenceEquals(scene, ActiveScene)) throw new SessionUnavailableException();
+                if (!IsAlive || !ReferenceEquals(scene, ActiveScene))
+                    throw new SessionUnavailableException();
                 var adder = (ElementAdderImpl)editViewModel.GetRequiredService<IElementAdder>();
-                return await adder.AddAsync(descriptions, cancellationToken,
-                    (commit, token) => ExecuteHistoryMutationAsync(
-                        turn,
-                        _ => IsAlive,
-                        history =>
-                        {
-                            if (!IsAlive) throw new SessionUnavailableException();
-                            if (history.IsEditing) throw new UserEditingException();
-                            return commit();
-                        },
-                        token, LiveEditingSession.EditSessionWait),
-                    captureValidation);
+                return await adder.AddAsync(
+                    descriptions,
+                    cancellationToken,
+                    (commit, token) =>
+                        ExecuteHistoryMutationAsync(
+                            turn,
+                            _ => IsAlive,
+                            history =>
+                            {
+                                if (!IsAlive)
+                                    throw new SessionUnavailableException();
+                                if (history.IsEditing)
+                                    throw new UserEditingException();
+                                return commit();
+                            },
+                            token,
+                            LiveEditingSession.EditSessionWait
+                        ),
+                    captureValidation
+                );
             }
         });
     }
@@ -133,8 +147,8 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
             return;
         }
 
-        Dispatcher.UIThread.InvokeAsync(
-                () => RunAfterEditSessionAsync(Edit, sessionWait, cancellationToken))
+        Dispatcher
+            .UIThread.InvokeAsync(() => RunAfterEditSessionAsync(Edit, sessionWait, cancellationToken))
             .GetAwaiter()
             .GetResult();
     }
@@ -148,7 +162,8 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         {
             await editViewModel.HistoryManager.RunAfterEditAsync(edit, deadline.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
         {
             throw new UserEditingException();
         }
@@ -165,8 +180,8 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         return result;
     }
 
-    private void InvokeAndFollow(Action action)
-        => InvokeAndFollow(() =>
+    private void InvokeAndFollow(Action action) =>
+        InvokeAndFollow(() =>
         {
             action();
             return 0;
@@ -176,8 +191,15 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         Func<HistoryManager, bool> shouldPause,
         Func<HistoryManager, TResult> operation,
         CancellationToken cancellationToken = default,
-        TimeSpan? sessionWait = null)
-        => ExecuteHistoryMutationAsync(AgentTurnHistoryTracker.RequestTurn, shouldPause, operation, cancellationToken, sessionWait);
+        TimeSpan? sessionWait = null
+    ) =>
+        ExecuteHistoryMutationAsync(
+            AgentTurnHistoryTracker.RequestTurn,
+            shouldPause,
+            operation,
+            cancellationToken,
+            sessionWait
+        );
 
     // Takes the request's turn before the UI thread runs the mutation, so every agent mutation reaches the turn's history.
     private async ValueTask<TResult> ExecuteHistoryMutationAsync<TResult>(
@@ -185,7 +207,8 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         Func<HistoryManager, bool> shouldPause,
         Func<HistoryManager, TResult> operation,
         CancellationToken cancellationToken,
-        TimeSpan? sessionWait)
+        TimeSpan? sessionWait
+    )
     {
         ArgumentNullException.ThrowIfNull(shouldPause);
         ArgumentNullException.ThrowIfNull(operation);
@@ -205,7 +228,8 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
                 return await editViewModel.ExecuteGuardedHistoryMutationAsync(
                     () => shouldPause(history),
                     () => RunTracked(turn, () => operation(history)),
-                    cancellationToken);
+                    cancellationToken
+                );
             }
         }
 
@@ -243,19 +267,30 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         }
     }
 
-    MissingMediaService ILiveMediaRepairBinding.MissingMediaDetector => ((IMediaRepairHost)editViewModel).MissingMediaDetector;
+    MissingMediaService ILiveMediaRepairBinding.MissingMediaDetector =>
+        ((IMediaRepairHost)editViewModel).MissingMediaDetector;
 
-    IReadOnlyList<MediaReference> ILiveMediaRepairBinding.MediaReferencesForRepair
-        => ((IMediaRepairHost)editViewModel).GetMediaReferencesForRepair();
+    IReadOnlyList<MediaReference> ILiveMediaRepairBinding.MediaReferencesForRepair =>
+        ((IMediaRepairHost)editViewModel).GetMediaReferencesForRepair();
 
-    async ValueTask<(MediaRepairSelection[] Applied, IReadOnlyList<MissingMedia> Remaining)> ILiveMediaRepairBinding.ApplyMediaRepairsAsync(
-        Scene scene, IReadOnlyList<MediaRepairSelection> selections, TimeSpan editWait, CancellationToken cancellationToken)
+    async ValueTask<(
+        MediaRepairSelection[] Applied,
+        IReadOnlyList<MissingMedia> Remaining
+    )> ILiveMediaRepairBinding.ApplyMediaRepairsAsync(
+        Scene scene,
+        IReadOnlyList<MediaRepairSelection> selections,
+        TimeSpan editWait,
+        CancellationToken cancellationToken
+    )
     {
         async Task<(MediaRepairSelection[], IReadOnlyList<MissingMedia>)> ApplyAsync()
         {
             CheckScene();
             IMediaRepairHost host = editViewModel;
-            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, host.RepairCancellationToken);
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                host.RepairCancellationToken
+            );
             CancellationToken token = cancellation.Token;
             await RunAfterEditSessionAsync(static () => { }, editWait, token);
             using var write = await editViewModel.Workspace.BeginProjectFileWriteAsync(token);
@@ -263,24 +298,38 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
             MediaRepairSelection[] applied;
             IReadOnlyList<MissingMedia> remaining;
             // Suspend inside the playback guard, in the same turn that drains the player and pending edits.
-            using (await editViewModel.ExecuteGuardedHistoryMutationAsync(
-                () => { CheckScene(); return true; },
-                () =>
-                {
-                    CheckScene();
-                    token.ThrowIfCancellationRequested();
-                    if (editViewModel.HistoryManager.IsEditing) throw new UserEditingException();
-                    return host.SuspendEditor();
-                }, token))
+            using (
+                await editViewModel.ExecuteGuardedHistoryMutationAsync(
+                    () =>
+                    {
+                        CheckScene();
+                        return true;
+                    },
+                    () =>
+                    {
+                        CheckScene();
+                        token.ThrowIfCancellationRequested();
+                        if (editViewModel.HistoryManager.IsEditing)
+                            throw new UserEditingException();
+                        return host.SuspendEditor();
+                    },
+                    token
+                )
+            )
             {
                 var detector = host.MissingMediaDetector;
                 var validated = new List<MissingMediaRepair.Item>();
                 foreach (var selection in selections)
                     validated.Add(await MissingMediaRepair.ValidateAsync(detector, selection, token));
 
-                var repair = MissingMediaRepair.Create(scene, editViewModel.HistoryManager,
-                    editViewModel.GetRequiredService<FontManager>(), host.ReloadBundledFonts,
-                    host.GetMediaReferencesForRepair(), validated) ?? throw MissingMediaTools.SceneChanged();
+                var repair = MissingMediaRepair.Create(
+                    scene,
+                    editViewModel.HistoryManager,
+                    editViewModel.GetRequiredService<FontManager>(),
+                    host.ReloadBundledFonts,
+                    host.GetMediaReferencesForRepair(),
+                    validated
+                ) ?? throw MissingMediaTools.SceneChanged();
                 applied = repair.Applied;
                 if (applied.Length > 0)
                 {
@@ -292,7 +341,8 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
                             await repair.ApplyAsync(token);
                             token.ThrowIfCancellationRequested();
                             host.HasMediaRepairs = true;
-                            if (!await host.SaveRepairsAsync()) throw new IOException(MessageStrings.UnableToSaveFile);
+                            if (!await host.SaveRepairsAsync())
+                                throw new IOException(MessageStrings.UnableToSaveFile);
                             repair.Commit();
                         }
                     }
@@ -303,12 +353,17 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
                     }
                     finally
                     {
-                        if (!editViewModel.IsDisposingOrDisposed) host.ClearRenderCaches();
+                        if (!editViewModel.IsDisposingOrDisposed)
+                            host.ClearRenderCaches();
                     }
                 }
 
-                remaining = await detector.FindMissingAsync(scene, host.GetMediaReferencesForRepair(), host.RepairCancellationToken,
-                    revalidateExisting: true);
+                remaining = await detector.FindMissingAsync(
+                    scene,
+                    host.GetMediaReferencesForRepair(),
+                    host.RepairCancellationToken,
+                    revalidateExisting: true
+                );
                 if (!editViewModel.IsDisposingOrDisposed)
                 {
                     editViewModel.NotifyMissingMedia();
@@ -317,7 +372,11 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
                 }
             }
 
-            if (applied.Length > 0 && editViewModel.GetService(typeof(IProjectVersionControlCoordinator)) is IProjectVersionControlSession projectSession)
+            if (
+                applied.Length > 0
+                && editViewModel.GetService(typeof(IProjectVersionControlCoordinator))
+                    is IProjectVersionControlSession projectSession
+            )
             {
                 try
                 {
@@ -335,9 +394,12 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
 
         void CheckScene()
         {
-            if (!IsAlive || !ReferenceEquals(scene, ActiveScene)) throw new SessionUnavailableException();
+            if (!IsAlive || !ReferenceEquals(scene, ActiveScene))
+                throw new SessionUnavailableException();
         }
 
-        return Dispatcher.UIThread.CheckAccess() ? await ApplyAsync() : await Dispatcher.UIThread.InvokeAsync(ApplyAsync);
+        return Dispatcher.UIThread.CheckAccess()
+            ? await ApplyAsync()
+            : await Dispatcher.UIThread.InvokeAsync(ApplyAsync);
     }
 }

@@ -44,7 +44,11 @@ public sealed class DockPaneMotionTests
             if (scene.Closing is [{ Edges.Rect: { Width: > 40 } place }])
             {
                 sawPicture = true;
-                Assert.That(scene.PixelAt(place.Center), Is.EqualTo(((int)color.R, (int)color.G, (int)color.B)), "The picture shows the tool.");
+                Assert.That(
+                    scene.PixelAt(place.Center),
+                    Is.EqualTo(((int)color.R, (int)color.G, (int)color.B)),
+                    "The picture shows the tool."
+                );
             }
         });
 
@@ -87,8 +91,15 @@ public sealed class DockPaneMotionTests
         scene.Factory.PinDockable(hidden);
         scene.Factory.PreviewPinnedDockable(hidden);
         scene.Clock.Advance(Settled);
-        Rect tool = scene.PlaceOf(scene.Dock.GetVisualDescendants().OfType<PinnedDockSlide>().Single()
-            .GetVisualDescendants().OfType<ToolControl>().Single());
+        Rect tool = scene.PlaceOf(
+            scene
+                .Dock.GetVisualDescendants()
+                .OfType<PinnedDockSlide>()
+                .Single()
+                .GetVisualDescendants()
+                .OfType<ToolControl>()
+                .Single()
+        );
         content = tool.WithY(tool.Y + 40).WithHeight(tool.Height - 40);
         before = PixelsLaidOut(scene.Window, content);
         scene.Factory.HidePreviewingDockables(scene.Root);
@@ -102,7 +113,11 @@ public sealed class DockPaneMotionTests
             ToolPinItemControl item = scene.Dock.GetVisualDescendants().OfType<ToolPinItemControl>().First();
             Rect place = scene.PlaceOf(item);
             before = PixelsLaidOut(scene.Window, place);
-            Assert.That(MemoryMarshal.Cast<byte, int>(before).ToArray().Distinct().Count(), Is.GreaterThan(4), "Its name is there.");
+            Assert.That(
+                MemoryMarshal.Cast<byte, int>(before).ToArray().Distinct().Count(),
+                Is.GreaterThan(4),
+                "Its name is there."
+            );
             scene.Factory.PinDockable((ColoredTool)item.DataContext!);
             Assert.That(Differ(before, PixelsLaidOut(scene.Window, place)), Is.LessThan(16), which);
             scene.Clock.Advance(Settled);
@@ -114,7 +129,12 @@ public sealed class DockPaneMotionTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-floating-picture");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
         HostWindow? floating = null;
         try
@@ -128,12 +148,20 @@ public sealed class DockPaneMotionTests
             HeadlessTestHelpers.Render(3);
             floating = factory.HostWindows.OfType<HostWindow>().Single();
             floating.RequestedThemeVariant = ThemeVariant.Dark;
-            bool isSplit = new DockManager(new DockService())
-                .ValidateTool((ITool)closed, kept.Owner!, DragAction.Move, DockOperation.Right, bExecute: true);
+            bool isSplit = new DockManager(new DockService()).ValidateTool(
+                (ITool)closed,
+                kept.Owner!,
+                DragAction.Move,
+                DockOperation.Right,
+                bExecute: true
+            );
             Assert.That(isSplit, Is.True);
             using var clock = new FrameClock(floating);
             clock.Advance(Settled);
-            ToolControl tool = floating.GetVisualDescendants().OfType<ToolControl>().Single(tool => ReferenceEquals(tool.DataContext, closed.Owner));
+            ToolControl tool = floating
+                .GetVisualDescendants()
+                .OfType<ToolControl>()
+                .Single(tool => ReferenceEquals(tool.DataContext, closed.Owner));
             var place = new Rect(tool.TranslatePoint(default, floating)!.Value, tool.Bounds.Size);
             byte[] before = PixelsLaidOut(floating, place);
 
@@ -245,7 +273,16 @@ public sealed class DockPaneMotionTests
     {
         using var scene = new DockMotionScene();
         IDockable outermost = scene.Root.VisibleDockables!.Single();
-        foreach (DockOperation side in new[] { DockOperation.Top, DockOperation.Right, DockOperation.Bottom, DockOperation.Left, DockOperation.Top })
+        foreach (
+            DockOperation side in new[]
+            {
+                DockOperation.Top,
+                DockOperation.Right,
+                DockOperation.Bottom,
+                DockOperation.Left,
+                DockOperation.Top,
+            }
+        )
         {
             ColoredTool tool = scene.Open(scene.Left);
             Assert.That(scene.Drop(tool, outermost, side), Is.True);
@@ -280,7 +317,11 @@ public sealed class DockPaneMotionTests
     public void Where_motion_is_reduced_a_pane_that_opens_fades_in_its_place()
     {
         using var scene = new DockMotionScene(reduceMotion: true);
-        Assert.That(scene.Panes().Select(pane => pane.Opacity), Is.All.EqualTo(1), "What the dock starts with is there at once.");
+        Assert.That(
+            scene.Panes().Select(pane => pane.Opacity),
+            Is.All.EqualTo(1),
+            "What the dock starts with is there at once."
+        );
 
         var tool = (ColoredTool)scene.Center.VisibleDockables![1];
         Assert.That(scene.Drop(tool, scene.Center, DockOperation.Right), Is.True);
@@ -351,7 +392,12 @@ public sealed class DockPaneMotionTests
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-layout-fade");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         bool reducedBefore = TestShell.Configuration.ViewConfig.ReduceMotion.Value;
         TestShell.Configuration.ViewConfig.ReduceMotion.Value = reduceMotion;
         ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
@@ -378,7 +424,10 @@ public sealed class DockPaneMotionTests
                 clock.NextFrame();
                 opacities.Add(dock.Opacity);
                 Assert.That(Places(), Is.EqualTo(places));
-                Assert.That(dock.GetVisualDescendants().OfType<DockPane>().Select(pane => pane.Opacity), Is.All.EqualTo(1));
+                Assert.That(
+                    dock.GetVisualDescendants().OfType<DockPane>().Select(pane => pane.Opacity),
+                    Is.All.EqualTo(1)
+                );
             }
 
             Assert.Multiple(() =>
@@ -389,8 +438,13 @@ public sealed class DockPaneMotionTests
                 Assert.That(opacities[^1], Is.EqualTo(1));
             });
 
-            Rect[] Places() => [.. dock.GetVisualDescendants().OfType<DockPane>().Where(pane => pane.TakesRoom)
-                .Select(pane => new Rect(pane.TranslatePoint(default, dock)!.Value, pane.Bounds.Size))];
+            Rect[] Places() =>
+                [
+                    .. dock.GetVisualDescendants()
+                        .OfType<DockPane>()
+                        .Where(pane => pane.TakesRoom)
+                        .Select(pane => new Rect(pane.TranslatePoint(default, dock)!.Value, pane.Bounds.Size)),
+                ];
         }
         finally
         {
@@ -423,12 +477,18 @@ public sealed class DockPaneMotionTests
             foreach (DockPane pane in scene.Panes().Where(pane => !pane.IsSplitter))
             {
                 Assert.That(pane.IsMoving, Is.False, $"{pane.Model!.Id} moves after {after}");
-                Assert.That(((Control)pane.GetVisualChildren().Single()).Bounds.Size, Is.EqualTo(pane.Bounds.Size), after);
+                Assert.That(
+                    ((Control)pane.GetVisualChildren().Single()).Bounds.Size,
+                    Is.EqualTo(pane.Bounds.Size),
+                    after
+                );
             }
         });
     }
 
-    private static bool IsNear(Rect one, Rect other)
-        => Math.Abs(one.X - other.X) <= 1 && Math.Abs(one.Y - other.Y) <= 1
-            && Math.Abs(one.Width - other.Width) <= 1 && Math.Abs(one.Height - other.Height) <= 1;
+    private static bool IsNear(Rect one, Rect other) =>
+        Math.Abs(one.X - other.X) <= 1
+        && Math.Abs(one.Y - other.Y) <= 1
+        && Math.Abs(one.Width - other.Width) <= 1
+        && Math.Abs(one.Height - other.Height) <= 1;
 }

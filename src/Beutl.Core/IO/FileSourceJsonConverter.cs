@@ -15,8 +15,8 @@ public class FileSourceJsonConverter : JsonConverter<IFileSource>
     public virtual IFileSource? CreateInstance(Type typeToConvert)
     {
         return typeToConvert == typeof(IFileSource)
-                ? new BlobFileSource()
-                : Activator.CreateInstance(typeToConvert) as IFileSource;
+            ? new BlobFileSource()
+            : Activator.CreateInstance(typeToConvert) as IFileSource;
     }
 
     public override IFileSource? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -47,7 +47,8 @@ public class FileSourceJsonConverter : JsonConverter<IFileSource>
     public override void Write(Utf8JsonWriter writer, IFileSource value, JsonSerializerOptions options)
     {
         var parentContext = ThreadLocalSerializationContext.Current;
-        if (parentContext == null) throw new JsonException("Cannot serialize IFileSource without a parent context.");
+        if (parentContext == null)
+            throw new JsonException("Cannot serialize IFileSource without a parent context.");
 
         var serializedUri = UriHelper.ToSerializedUri(value.Uri, parentContext.BaseUri);
 

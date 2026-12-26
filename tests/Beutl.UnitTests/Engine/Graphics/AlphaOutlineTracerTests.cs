@@ -33,7 +33,8 @@ public class AlphaOutlineTracerTests
 
     private static List<Vector2[]> Trace(Bitmap bitmap)
     {
-        return AlphaOutlineTracer.Trace(bitmap)
+        return AlphaOutlineTracer
+            .Trace(bitmap)
             .Select(polygon => polygon.Select(point => new Vector2(point.X, point.Y)).ToArray())
             .ToList();
     }
@@ -137,7 +138,12 @@ public class AlphaOutlineTracerTests
     {
         var center = new Vector2(32.3f, 31.7f);
         const float Radius = 20.4f;
-        using Bitmap bitmap = Draw(64, 64, (canvas, paint) => canvas.DrawCircle(center.X, center.Y, Radius, paint), alpha);
+        using Bitmap bitmap = Draw(
+            64,
+            64,
+            (canvas, paint) => canvas.DrawCircle(center.X, center.Y, Radius, paint),
+            alpha
+        );
 
         List<Vector2[]> contours = Trace(bitmap);
 
@@ -176,8 +182,11 @@ public class AlphaOutlineTracerTests
         foreach (Vector2 corner in corners)
         {
             float nearest = contours[0].Min(p => Vector2.Distance(p, corner));
-            Assert.That(nearest, Is.LessThan(0.2f),
-                $"corner {corner} was rounded off by {nearest} px in {string.Join(", ", contours[0])}");
+            Assert.That(
+                nearest,
+                Is.LessThan(0.2f),
+                $"corner {corner} was rounded off by {nearest} px in {string.Join(", ", contours[0])}"
+            );
         }
     }
 
@@ -187,9 +196,16 @@ public class AlphaOutlineTracerTests
         // Half coverage cuts a 36 degree point back by more than two pixels, and a mitered pen draws the point far
         // beyond that, so the outline must put it back.
         var centre = new Vector2(50.3f, 52.6f);
-        Vector2[] star = Enumerable.Range(0, 10)
-            .Select(k => centre + (k % 2 == 0 ? 40f : 16f) * new Vector2(
-                MathF.Cos((-90 + 36 * k) * MathF.PI / 180), MathF.Sin((-90 + 36 * k) * MathF.PI / 180)))
+        Vector2[] star = Enumerable
+            .Range(0, 10)
+            .Select(k =>
+                centre
+                + (k % 2 == 0 ? 40f : 16f)
+                    * new Vector2(
+                        MathF.Cos((-90 + 36 * k) * MathF.PI / 180),
+                        MathF.Sin((-90 + 36 * k) * MathF.PI / 180)
+                    )
+            )
             .ToArray();
         using Bitmap bitmap = Draw(100, 100, (canvas, paint) =>
         {
@@ -208,8 +224,11 @@ public class AlphaOutlineTracerTests
         for (int k = 0; k < star.Length; k += 2)
         {
             float nearest = contours[0].Min(p => Vector2.Distance(p, star[k]));
-            Assert.That(nearest, Is.LessThan(0.3f),
-                $"point {star[k]} was cut back by {nearest} px in {string.Join(", ", contours[0])}");
+            Assert.That(
+                nearest,
+                Is.LessThan(0.3f),
+                $"point {star[k]} was cut back by {nearest} px in {string.Join(", ", contours[0])}"
+            );
         }
     }
 
@@ -224,7 +243,15 @@ public class AlphaOutlineTracerTests
 
         Assert.That(contours, Has.Count.EqualTo(1));
         // A sharpened corner would have a vertex where the sides meet, 0.41 of the radius from the arc.
-        foreach (var corner in new Vector2[] { new(box.Left, box.Top), new(box.Right, box.Top), new(box.Right, box.Bottom), new(box.Left, box.Bottom) })
+        foreach (
+            var corner in new Vector2[]
+            {
+                new(box.Left, box.Top),
+                new(box.Right, box.Top),
+                new(box.Right, box.Bottom),
+                new(box.Left, box.Bottom),
+            }
+        )
         {
             float nearest = contours[0].Min(p => Vector2.Distance(p, corner));
             Assert.That(nearest, Is.GreaterThan(1.5f), $"the corner at {corner} was sharpened");

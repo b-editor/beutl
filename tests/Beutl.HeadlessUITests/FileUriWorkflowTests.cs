@@ -32,9 +32,10 @@ public class FileUriWorkflowTests
         try
         {
             var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-            ElementAddResult result = await adder.AddAsync([
-                new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(path))
-            ], CancellationToken.None);
+            ElementAddResult result = await adder.AddAsync(
+                [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(path))],
+                CancellationToken.None
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.That(result.IsSuccess, Is.True, result.Failure?.ToString());
@@ -66,9 +67,10 @@ public class FileUriWorkflowTests
         try
         {
             var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-            ElementAddResult result = await adder.AddAsync([
-                new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(path))
-            ], CancellationToken.None);
+            ElementAddResult result = await adder.AddAsync(
+                [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(path))],
+                CancellationToken.None
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.That(result.IsSuccess, Is.True, result.Failure?.ToString());
@@ -91,8 +93,12 @@ public class FileUriWorkflowTests
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("file-uri-proxy");
         string directory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
         var source = VideoSource.Open(Path.Combine(directory, "missing.gif"));
-        await TestShell.AddElementAsync(editor, () => new SourceVideo { Source = { Value = source } },
-            MediaTime.Zero, MediaTime.FromSeconds(1));
+        await TestShell.AddElementAsync(
+            editor,
+            () => new SourceVideo { Source = { Value = source } },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1)
+        );
         string path = Path.Combine(directory, name + ".gif");
         File.WriteAllBytes(path, CreateGif());
         var store = new ProxyStore(Path.Combine(directory, "proxy #1 %41 store"));
@@ -100,8 +106,20 @@ public class FileUriWorkflowTests
         string proxyPath = Path.Combine(store.StoreRootPath, proxyName);
         File.WriteAllBytes(proxyPath, CreateGif());
         DateTime now = DateTime.UtcNow;
-        store.Register(new ProxyEntry(ProxyFingerprint.FromFile(path), ProxyPreset.Quarter, ProxyState.Ready,
-            proxyName, new FileInfo(proxyPath).Length, new PixelSize(1, 1), new PixelSize(1, 1), now, now, null));
+        store.Register(
+            new ProxyEntry(
+                ProxyFingerprint.FromFile(path),
+                ProxyPreset.Quarter,
+                ProxyState.Ready,
+                proxyName,
+                new FileInfo(proxyPath).Length,
+                new PixelSize(1, 1),
+                new PixelSize(1, 1),
+                now,
+                now,
+                null
+            )
+        );
         IProxyResolver? previous = TestShell.Decoders.ProxyResolver;
         TestShell.Decoders.ProxyResolver = new ProxyResolver(store);
         try
@@ -135,22 +153,27 @@ public class FileUriWorkflowTests
 
     private static void AssertDecodes(VideoSource source, bool preferProxy, string? proxyPath = null)
     {
-        using var resource = source.ToResource(new CompositionContext(MediaTime.Zero)
-        {
-            Decoders = TestShell.Decoders,
-            PreferProxy = preferProxy,
-            DisableResourceShare = true,
-        });
+        using var resource = source.ToResource(
+            new CompositionContext(MediaTime.Zero)
+            {
+                Decoders = TestShell.Decoders,
+                PreferProxy = preferProxy,
+                DisableResourceShare = true,
+            }
+        );
         Assert.That(resource.IsOffline, Is.False);
         Assert.That(resource.ProxyResolution is not null, Is.EqualTo(preferProxy));
         if (preferProxy)
         {
             Assert.That(resource.ProxyResolution!.AbsoluteProxyFilePath, Is.EqualTo(proxyPath));
-            Assert.That(resource.ProxyResolution.Source.AbsolutePath,
-                Is.EqualTo(ProxyFingerprint.FromFile(source.Uri.LocalPath).AbsolutePath));
+            Assert.That(
+                resource.ProxyResolution.Source.AbsolutePath,
+                Is.EqualTo(ProxyFingerprint.FromFile(source.Uri.LocalPath).AbsolutePath)
+            );
         }
         Assert.That(resource.Read(0, out var frame), Is.True);
-        using (frame) Assert.That((frame!.Value.Width, frame.Value.Height), Is.EqualTo((1, 1)));
+        using (frame)
+            Assert.That((frame!.Value.Width, frame.Value.Height), Is.EqualTo((1, 1)));
     }
 
     private static byte[] CreateGif()

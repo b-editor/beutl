@@ -64,7 +64,7 @@ public class PresentationWindowTests
             var sourceTab = TestShell.Editor.SelectedTabItem.Value!;
             var secondScene = new Scene(320, 240, "Second")
             {
-                Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "Second.scene"))
+                Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "Second.scene")),
             };
             CoreSerializer.StoreToUri(secondScene, secondScene.Uri);
             TestShell.Editor.ActivateTabItem(secondScene);
@@ -91,7 +91,10 @@ public class PresentationWindowTests
             await TestShell.Editor.CloseTabItem(sourceTab, saveChanges: false);
             Assert.That(view.Presentation, Is.Null);
         }
-        finally { owner.Close(); }
+        finally
+        {
+            owner.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -105,7 +108,10 @@ public class PresentationWindowTests
             MediaTime before = editor.Player.CurrentFrame.Value;
             Press(output, Key.Right);
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.Player.CurrentFrame.Value > before);
-            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(before + MediaTime.FromFrames(1, editor.Player.GetFrameRate())));
+            Assert.That(
+                editor.Player.CurrentFrame.Value,
+                Is.EqualTo(before + MediaTime.FromFrames(1, editor.Player.GetFrameRate()))
+            );
             Press(output, Key.Left);
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.Player.CurrentFrame.Value == before);
 
@@ -133,7 +139,8 @@ public class PresentationWindowTests
         var (_, view, owner) = await OpenView();
         try
         {
-            Button button = view.GetVisualDescendants().OfType<Button>()
+            Button button = view.GetVisualDescendants()
+                .OfType<Button>()
                 .Single(b => AutomationProperties.GetName(b) == Language.Strings.PresentationWindow);
             void ClickItem(int index)
             {
@@ -159,14 +166,20 @@ public class PresentationWindowTests
                 Assert.That(output.IsVisible, Is.False);
             }
         }
-        finally { owner.Close(); }
+        finally
+        {
+            owner.Close();
+        }
     }
 
     [AvaloniaTest]
     [TestCase(false, false)]
     [TestCase(false, true)]
     [TestCase(true, true)]
-    public async Task Playback_shares_the_current_frame_and_frame_step_pauses_the_shared_player(bool cache, bool effects)
+    public async Task Playback_shares_the_current_frame_and_frame_step_pauses_the_shared_player(
+        bool cache,
+        bool effects
+    )
     {
         TestGpu.RequireAnyDevice();
         var (editor, view, owner) = await OpenView();
@@ -178,24 +191,32 @@ public class PresentationWindowTests
                 Height = { Value = 50 },
                 Fill = { Value = new SolidColorBrush(Colors.Red) },
             };
-            await TestShell.AddElementAsync(editor, () => effects
-                ? new RectShape
-                {
-                    Width = { Value = 60 },
-                    Height = { Value = 50 },
-                    Fill = { Value = new DrawableBrush(shape) },
-                    FilterEffect = { Value = new Blur { Sigma = { Value = new Size(2, 2) } } },
-                }
-                : shape, MediaTime.Zero, MediaTime.FromSeconds(10));
+            await TestShell.AddElementAsync(
+                editor,
+                () =>
+                    effects
+                        ? new RectShape
+                        {
+                            Width = { Value = 60 },
+                            Height = { Value = 50 },
+                            Fill = { Value = new DrawableBrush(shape) },
+                            FilterEffect = { Value = new Blur { Sigma = { Value = new Size(2, 2) } } },
+                        }
+                        : shape,
+                MediaTime.Zero,
+                MediaTime.FromSeconds(10)
+            );
             view.OpenPresentation(null, false);
             editor.FrameCacheManager.Value.IsEnabled = cache;
             editor.Player.QueuePreviewRender();
             RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
             PresentationWindow output = view.Presentation!;
             Press(output, Key.Space);
-            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Player.IsPlaying.Value
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                editor.Player.IsPlaying.Value
                 && editor.Player.CleanPreviewImage.Value is { } clean
-                && ReferenceEquals(clean.Value, editor.Player.PreviewImage.Value?.Value));
+                && ReferenceEquals(clean.Value, editor.Player.PreviewImage.Value?.Value)
+            );
 
             Press(output, Key.Right);
             await HeadlessTestHelpers.WaitUntilAsync(() => !editor.Player.IsPlaybackActive);
@@ -232,18 +253,30 @@ public class PresentationWindowTests
             config.OnionSkinPrevOpacity.Value = 0.5f;
             MediaTime now = MediaTime.FromSeconds(1);
             MediaTime frame = MediaTime.FromFrames(1, editor.Player.GetFrameRate());
-            await TestShell.AddElementAsync(editor, () => new RectShape
-            {
-                Width = { Value = 120 },
-                Height = { Value = 100 },
-                Fill = { Value = new SolidColorBrush(Colors.Blue) }
-            }, now - frame, frame);
-            await TestShell.AddElementAsync(editor, () => new RectShape
-            {
-                Width = { Value = 60 },
-                Height = { Value = 50 },
-                Fill = { Value = new SolidColorBrush(Colors.Red) }
-            }, now, frame);
+            await TestShell.AddElementAsync(
+                editor,
+                () =>
+                    new RectShape
+                    {
+                        Width = { Value = 120 },
+                        Height = { Value = 100 },
+                        Fill = { Value = new SolidColorBrush(Colors.Blue) },
+                    },
+                now - frame,
+                frame
+            );
+            await TestShell.AddElementAsync(
+                editor,
+                () =>
+                    new RectShape
+                    {
+                        Width = { Value = 60 },
+                        Height = { Value = 50 },
+                        Fill = { Value = new SolidColorBrush(Colors.Red) },
+                    },
+                now,
+                frame
+            );
             editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Last());
             editor.Player.ApplyTimecodeSeek(now);
             view.OpenPresentation(null, false);
@@ -265,16 +298,24 @@ public class PresentationWindowTests
                     Assert.That(cleanPixels.White, Is.Zero);
                     Assert.That(cleanPixels.Blue, Is.Zero);
                     Assert.That(editorPixels.White, Is.Zero, "the editor draws no selection outline (#4608)");
-                    if (onion) Assert.That(editorPixels.Blue, Is.GreaterThan(0));
+                    if (onion)
+                        Assert.That(editorPixels.Blue, Is.GreaterThan(0));
                 });
             }
 
             HeadlessTestHelpers.Render();
             using var screenshot = view.Presentation!.CaptureRenderedFrame();
             Assert.That(screenshot, Is.Not.Null);
-            Assert.That(HeadlessTestHelpers.ReadPixel(screenshot!, new Avalonia.PixelPoint(1, 1)), Is.EqualTo((0, 0, 0)));
+            Assert.That(
+                HeadlessTestHelpers.ReadPixel(screenshot!, new Avalonia.PixelPoint(1, 1)),
+                Is.EqualTo((0, 0, 0))
+            );
             HeadlessCapture.SaveIfRequested(owner, nameof(PresentationWindowTests), $"editor-{cache}-{onion}");
-            HeadlessCapture.SaveIfRequested(view.Presentation!, nameof(PresentationWindowTests), $"output-{cache}-{onion}");
+            HeadlessCapture.SaveIfRequested(
+                view.Presentation!,
+                nameof(PresentationWindowTests),
+                $"output-{cache}-{onion}"
+            );
 
             view.Presentation!.Close();
             editor.Player.QueuePreviewRender();
@@ -310,29 +351,34 @@ public class PresentationWindowTests
             config.IsOnionSkinEnabled.Value = onion;
             config.UseHdrPreview.Value = false;
             var cube = new Cube3D();
-            var scene3D = new Scene3D
-            {
-                RenderWidth = { Value = 320 },
-                RenderHeight = { Value = 240 },
-            };
+            var scene3D = new Scene3D { RenderWidth = { Value = 320 }, RenderHeight = { Value = 240 } };
             scene3D.Objects.Add(cube);
-            await TestShell.AddElementAsync(editor, () => nesting switch
-            {
-                1 => new RectShape
-                {
-                    Width = { Value = 320 },
-                    Height = { Value = 240 },
-                    Fill = { Value = new DrawableBrush(scene3D) },
-                },
-                2 => new RectShape
-                {
-                    Width = { Value = 320 },
-                    Height = { Value = 240 },
-                    Fill = { Value = new SolidColorBrush(Colors.White) },
-                    FilterEffect = { Value = new BlendEffect { Brush = { Value = new DrawableBrush(scene3D) } } },
-                },
-                _ => scene3D,
-            }, MediaTime.Zero, MediaTime.FromSeconds(10));
+            await TestShell.AddElementAsync(
+                editor,
+                () =>
+                    nesting switch
+                    {
+                        1 => new RectShape
+                        {
+                            Width = { Value = 320 },
+                            Height = { Value = 240 },
+                            Fill = { Value = new DrawableBrush(scene3D) },
+                        },
+                        2 => new RectShape
+                        {
+                            Width = { Value = 320 },
+                            Height = { Value = 240 },
+                            Fill = { Value = new SolidColorBrush(Colors.White) },
+                            FilterEffect =
+                            {
+                                Value = new BlendEffect { Brush = { Value = new DrawableBrush(scene3D) } },
+                            },
+                        },
+                        _ => scene3D,
+                    },
+                MediaTime.Zero,
+                MediaTime.FromSeconds(10)
+            );
             editor.PreviewScale.Value = RenderScale.Full;
             editor.Player.IsCameraMode.Value = true;
             editor.Player.ApplyTimecodeSeek(MediaTime.FromSeconds(1));
@@ -355,8 +401,16 @@ public class PresentationWindowTests
                 Assert.That(HashPixels(editor.Player.PreviewImage.Value!.Value), Is.Not.EqualTo(editorWithoutGizmo));
             }
             HeadlessTestHelpers.Render();
-            HeadlessCapture.SaveIfRequested(owner, nameof(PresentationWindowTests), $"editor-3d-{cache}-{onion}-{nesting}");
-            HeadlessCapture.SaveIfRequested(view.Presentation!, nameof(PresentationWindowTests), $"output-3d-{cache}-{onion}-{nesting}");
+            HeadlessCapture.SaveIfRequested(
+                owner,
+                nameof(PresentationWindowTests),
+                $"editor-3d-{cache}-{onion}-{nesting}"
+            );
+            HeadlessCapture.SaveIfRequested(
+                view.Presentation!,
+                nameof(PresentationWindowTests),
+                $"output-3d-{cache}-{onion}-{nesting}"
+            );
 
             // Opening output during playback must replace read-ahead made without a clean image,
             // including cached frames, without ever publishing the editor's baked-in handle.
@@ -416,14 +470,22 @@ public class PresentationWindowTests
             Assert.That(editor.PreviewSurfaceSize.Value, Is.EqualTo(new Size(80, 60)));
             Assert.That(editor.PreviewScale.Value, Is.EqualTo(RenderScale.FitToPreviewer));
         }
-        finally { await editor.Player.Pause(); }
+        finally
+        {
+            await editor.Player.Pause();
+        }
     }
 
     private static async Task<(EditViewModel Editor, PlayerView View, Window Owner)> OpenView()
     {
         EditViewModel editor = (await TestShell.OpenNewSceneAsync("presentation", 320, 240)).Editor;
         var view = new PlayerView { DataContext = editor.Player };
-        var owner = new Window { Content = view, Width = 640, Height = 480 };
+        var owner = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
         owner.Show();
         HeadlessTestHelpers.Render();
         return (editor, view, owner);
@@ -440,13 +502,19 @@ public class PresentationWindowTests
     private static (int Red, int Blue, int White) CountPixels(Bitmap bitmap)
     {
         using var bgra = bitmap.Convert(BitmapColorType.Bgra8888);
-        int red = 0, blue = 0, white = 0;
+        int red = 0,
+            blue = 0,
+            white = 0;
         foreach (Bgra8888 pixel in bgra.GetPixelSpan<Bgra8888>())
         {
-            if (pixel.A == 0) continue;
-            if (pixel.R > 200 && pixel.G < 60 && pixel.B < 60) red++;
-            if (pixel.B > 100 && pixel.G < 60 && pixel.R < 60) blue++;
-            if (pixel.R > 240 && pixel.G > 240 && pixel.B > 240) white++;
+            if (pixel.A == 0)
+                continue;
+            if (pixel.R > 200 && pixel.G < 60 && pixel.B < 60)
+                red++;
+            if (pixel.B > 100 && pixel.G < 60 && pixel.R < 60)
+                blue++;
+            if (pixel.R > 240 && pixel.G > 240 && pixel.B > 240)
+                white++;
         }
         return (red, blue, white);
     }

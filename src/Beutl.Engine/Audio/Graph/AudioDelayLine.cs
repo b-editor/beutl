@@ -11,9 +11,11 @@ internal sealed class AudioDelayLine(int sampleRate, int channelCount, int delay
     public int PendingSamples { get; private set; }
 
     // latency plus what the line holds back: all of it after a node with latency of its own, else what is not out yet.
-    public int AddHeldSamples(int latency, int sampleRate)
-        => AudioLatency.SaturatingAdd(latency,
-            AudioLatency.ScaleSampleCount(latency > 0 ? DelaySamples : PendingSamples, SampleRate, sampleRate));
+    public int AddHeldSamples(int latency, int sampleRate) =>
+        AudioLatency.SaturatingAdd(
+            latency,
+            AudioLatency.ScaleSampleCount(latency > 0 ? DelaySamples : PendingSamples, SampleRate, sampleRate)
+        );
 
     // Mixes the first inputSamples of input, or silence, into output through the line, then moves the line on.
     public void MixInto(AudioBuffer? input, int inputSamples, AudioBuffer output, float gain, int trailingSilence)
@@ -35,9 +37,10 @@ internal sealed class AudioDelayLine(int sampleRate, int channelCount, int delay
 
         int sampleCount = output.SampleCount;
         _position = (int)(((long)_position + sampleCount) % DelaySamples);
-        PendingSamples = trailingSilence < sampleCount
-            ? Math.Max(0, DelaySamples - trailingSilence)
-            : Math.Max(0, PendingSamples - sampleCount);
+        PendingSamples =
+            trailingSilence < sampleCount
+                ? Math.Max(0, DelaySamples - trailingSilence)
+                : Math.Max(0, PendingSamples - sampleCount);
     }
 
     // A raw composer can discover a slower sound after its first block. Insert the new delay

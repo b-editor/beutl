@@ -13,19 +13,22 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 internal sealed partial class AgentSurfaceView : UserControl
 {
-    public static readonly StyledProperty<AgentUiSurface?> SurfaceProperty =
-        AvaloniaProperty.Register<AgentSurfaceView, AgentUiSurface?>(nameof(Surface));
+    public static readonly StyledProperty<AgentUiSurface?> SurfaceProperty = AvaloniaProperty.Register<
+        AgentSurfaceView,
+        AgentUiSurface?
+    >(nameof(Surface));
 
     private static readonly ILogger s_logger = Log.CreateLogger<AgentSurfaceView>();
     private readonly AgentUiSurfaceChoices _localChoices = new();
 
     // A promoted card keeps its choices in the thread and a tool row's card in its tool; only a bare view keeps its own.
-    private AgentUiSurfaceChoices CurrentChoices => DataContext switch
-    {
-        AgentSurfaceItem item => item.Choices,
-        AgentToolItem tool => tool.SurfaceChoices,
-        _ => _localChoices
-    };
+    private AgentUiSurfaceChoices CurrentChoices =>
+        DataContext switch
+        {
+            AgentSurfaceItem item => item.Choices,
+            AgentToolItem tool => tool.SurfaceChoices,
+            _ => _localChoices,
+        };
 
     public AgentSurfaceView()
     {
@@ -84,8 +87,14 @@ internal sealed partial class AgentSurfaceView : UserControl
         var item = DataContext as AgentSurfaceItem;
         // A card inside a tool row has the tool as its DataContext; it resolves images against the same project.
         string? projectDirectory = item?.ProjectDirectory ?? (DataContext as AgentToolItem)?.ProjectDirectory;
-        var services = new AgentUiSurfaceServices(CurrentChoices, projectDirectory, ApplyOptionAsync,
-            CompleteFormAsync, GetFrameRate, surface.Title);
+        var services = new AgentUiSurfaceServices(
+            CurrentChoices,
+            projectDirectory,
+            ApplyOptionAsync,
+            CompleteFormAsync,
+            GetFrameRate,
+            surface.Title
+        );
         BodyHost.Content = AgentUiNodeRenderer.Render(surface.Body, OnActionInvoked, services);
 
         ActionsPanel.Children.Clear();
@@ -109,10 +118,24 @@ internal sealed partial class AgentSurfaceView : UserControl
                 return false;
 
             // Without its own action an option goes back to the agent as the user's selection.
-            AgentUiAction action = option.Action ?? new AgentUiPromptAction(option.Title, string.Format(
-                CultureInfo.CurrentCulture, AgentStrings.SurfaceOptionPrompt, option.Title, option.Id, Surface?.Title));
+            AgentUiAction action = option.Action
+                ?? new AgentUiPromptAction(
+                    option.Title,
+                    string.Format(
+                        CultureInfo.CurrentCulture,
+                        AgentStrings.SurfaceOptionPrompt,
+                        option.Title,
+                        option.Id,
+                        Surface?.Title
+                    )
+                );
             AgentUiSurfaceChoices choices = CurrentChoices;
-            bool applied = await vm.ApplySurfaceOptionAsync(DataContext as AgentTimelineItemViewModel, choices, option, action);
+            bool applied = await vm.ApplySurfaceOptionAsync(
+                DataContext as AgentTimelineItemViewModel,
+                choices,
+                option,
+                action
+            );
             if (applied && action is AgentUiPromptAction)
                 this.FindAncestorOfType<AgentTabView>()?.FocusComposer();
             return applied;
@@ -132,7 +155,13 @@ internal sealed partial class AgentSurfaceView : UserControl
                 return false;
 
             AgentUiSurfaceChoices choices = CurrentChoices;
-            bool sent = await vm.CompleteSurfaceFormAsync(DataContext as AgentSurfaceItem, choices, result, label, prompt);
+            bool sent = await vm.CompleteSurfaceFormAsync(
+                DataContext as AgentSurfaceItem,
+                choices,
+                result,
+                label,
+                prompt
+            );
             if (sent)
                 this.FindAncestorOfType<AgentTabView>()?.FocusComposer();
             return sent;
@@ -144,8 +173,7 @@ internal sealed partial class AgentSurfaceView : UserControl
         }
     }
 
-    private Rational GetFrameRate()
-        => AgentLiveCard.FindOwner(this)?.SurfaceFrameRate ?? new Rational(30, 1);
+    private Rational GetFrameRate() => AgentLiveCard.FindOwner(this)?.SurfaceFrameRate ?? new Rational(30, 1);
 
     private async void OnActionInvoked(AgentUiAction action, Control source)
     {
@@ -153,15 +181,25 @@ internal sealed partial class AgentSurfaceView : UserControl
         {
             if (action is AgentUiCopyAction copy)
             {
-                if (!await AgentClipboardHelper.TryCopyTextAsync(source, copy.Text, s_logger, "Could not copy Generative UI text."))
+                if (
+                    !await AgentClipboardHelper.TryCopyTextAsync(
+                        source,
+                        copy.Text,
+                        s_logger,
+                        "Could not copy Generative UI text."
+                    )
+                )
                     return;
 
-                if ((source as Button)?.Content switch
-                {
-                    FluentIcon only => only,
-                    Panel panel => panel.Children.OfType<FluentIcon>().FirstOrDefault(),
-                    _ => null
-                } is { Icon: Icon.Copy } icon)
+                if (
+                    (source as Button)?.Content switch
+                    {
+                        FluentIcon only => only,
+                        Panel panel => panel.Children.OfType<FluentIcon>().FirstOrDefault(),
+                        _ => null,
+                    } is
+                    { Icon: Icon.Copy } icon
+                )
                 {
                     await AgentClipboardHelper.ShowCopiedAsync(icon);
                 }

@@ -46,7 +46,8 @@ public partial class BeutlApiApplication
     // no longer accepts.
     private async Task SaveRestoredUserAsync(AuthenticatedUser user, CancellationToken token)
     {
-        using FileStream userFileLock = await PackageFileLock.AcquireAsync(UserFilePath + ".lock", token)
+        using FileStream userFileLock = await PackageFileLock
+            .AcquireAsync(UserFilePath + ".lock", token)
             .ConfigureAwait(false);
         (AuthResponse response, DateTime writeTime) = user.GetAuthenticationState();
         (AuthResponse saved, DateTime savedTime) = await ReconcileWithUserFileAsync(user, response, writeTime, token)
@@ -75,9 +76,7 @@ public partial class BeutlApiApplication
         string fileName = UserFilePath;
         string directory = Path.GetDirectoryName(fileName)!;
         Directory.CreateDirectory(directory);
-        string temporaryPath = Path.Combine(
-            directory,
-            $".{Path.GetFileName(fileName)}.{Guid.NewGuid():N}.tmp");
+        string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fileName)}.{Guid.NewGuid():N}.tmp");
         try
         {
             var obj = new JsonObject
@@ -145,9 +144,7 @@ public partial class BeutlApiApplication
                 }
                 // Signed out by another process while this one started: as at a start after that sign-out, nobody is
                 // signed in and nothing has failed.
-                catch (AuthenticationRequiredException) when (user.SignedOutElsewhere)
-                {
-                }
+                catch (AuthenticationRequiredException) when (user.SignedOutElsewhere) { }
                 catch
                 {
                     SignOutIfCurrent(user);
@@ -171,8 +168,18 @@ public partial class BeutlApiApplication
             JsonNode? node;
             // Share delete too: without it, Windows refuses this read during a save, and the save while this reads.
             // Read as text, which follows a byte order mark: from the stream, the parser takes UTF-8 only.
-            using (var reader = new StreamReader(new FileStream(fileName, FileMode.Open, FileAccess.Read,
-                       FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous)))
+            using (
+                var reader = new StreamReader(
+                    new FileStream(
+                        fileName,
+                        FileMode.Open,
+                        FileAccess.Read,
+                        FileShare.Read | FileShare.Delete,
+                        bufferSize: 4096,
+                        FileOptions.Asynchronous
+                    )
+                )
+            )
             {
                 node = JsonNode.Parse(await reader.ReadToEndAsync(token));
             }
@@ -187,10 +194,7 @@ public partial class BeutlApiApplication
                 string? savedKey = (string?)node["dpop_private_key"];
                 var expiration = (DateTime?)node["expiration"];
 
-                if (profile != null
-                    && persistedToken != null
-                    && refreshToken != null
-                    && expiration.HasValue)
+                if (profile != null && persistedToken != null && refreshToken != null && expiration.HasValue)
                 {
                     // On another thread, and without waiting for it at shutdown, as the system may be asking the user.
                     string? privateKey = savedKey is null
@@ -206,7 +210,8 @@ public partial class BeutlApiApplication
                             DpopPrivateKey = privateKey,
                         },
                         this,
-                        lastWriteTime)
+                        lastWriteTime
+                    )
                     {
                         HasSavedFile = true,
                     };

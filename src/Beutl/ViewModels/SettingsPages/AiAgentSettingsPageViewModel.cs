@@ -18,15 +18,17 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
 
     // refreshAgentProviders has the open Agent tabs probe their providers again when the page rechecks its own.
     public AiAgentSettingsPageViewModel(AiAgentConfig config, Action? refreshAgentProviders = null)
-        : this(config, refreshAgentProviders, probesProviders: true)
-    {
-    }
+        : this(config, refreshAgentProviders, probesProviders: true) { }
 
     // probesProviders is false for the settings of another environment (#5192): its providers are not this PC's CLIs,
     // so none is probed here. The Settings dialog hides what the page has for installing and for this PC's providers.
     internal AiAgentSettingsPageViewModel(
-        AiAgentConfig config, Action? refreshAgentProviders, bool probesProviders, AgentRuntimeManager? runtime = null,
-        AgentToolkitInstallationManager? installations = null)
+        AiAgentConfig config,
+        Action? refreshAgentProviders,
+        bool probesProviders,
+        AgentRuntimeManager? runtime = null,
+        AgentToolkitInstallationManager? installations = null
+    )
     {
         _config = config;
         (string mcpCommand, string mcpArguments) = GetMcpServerText(config);
@@ -38,31 +40,44 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         ];
         ScopeChoices =
         [
-            new InstallScopeItem(AgentInstallScope.Global, SettingsStrings.AiAgents_Scope_Global,
-                SettingsStrings.AiAgents_Scope_Global_Description),
-            new InstallScopeItem(AgentInstallScope.Project, SettingsStrings.AiAgents_Scope_Project,
-                SettingsStrings.AiAgents_Scope_Project_Description),
+            new InstallScopeItem(
+                AgentInstallScope.Global,
+                SettingsStrings.AiAgents_Scope_Global,
+                SettingsStrings.AiAgents_Scope_Global_Description
+            ),
+            new InstallScopeItem(
+                AgentInstallScope.Project,
+                SettingsStrings.AiAgents_Scope_Project,
+                SettingsStrings.AiAgents_Scope_Project_Description
+            ),
         ];
 
         AgentChoiceItem initialAgent = AgentChoices.FirstOrDefault(a => a.Id == _config.AgentId.Value)
-                                       ?? AgentChoices[0];
-        InstallScopeItem initialScope = ScopeChoices.FirstOrDefault(s => s.Scope.ToString() == _config.InstallScope.Value)
-                                        ?? ScopeChoices[0];
+            ?? AgentChoices[0];
+        InstallScopeItem initialScope = ScopeChoices.FirstOrDefault(s =>
+            s.Scope.ToString() == _config.InstallScope.Value
+        ) ?? ScopeChoices[0];
 
         SelectedAgent = new ReactivePropertySlim<AgentChoiceItem>(initialAgent).DisposeWith(_disposables);
         SelectedScope = new ReactivePropertySlim<InstallScopeItem>(initialScope).DisposeWith(_disposables);
         ProjectRoot = new ReactivePropertySlim<string>(_config.ProjectRoot.Value).DisposeWith(_disposables);
         SkillsDirectory = new ReactivePropertySlim<string>(_config.SkillsDirectory.Value).DisposeWith(_disposables);
-        SubagentsDirectory = new ReactivePropertySlim<string>(_config.SubagentsDirectory.Value).DisposeWith(_disposables);
+        SubagentsDirectory = new ReactivePropertySlim<string>(_config.SubagentsDirectory.Value).DisposeWith(
+            _disposables
+        );
         McpConfigFileName = new ReactivePropertySlim<string>(_config.McpConfigFileName.Value).DisposeWith(_disposables);
-        McpServersPropertyName = new ReactivePropertySlim<string>(_config.McpServersPropertyName.Value).DisposeWith(_disposables);
+        McpServersPropertyName = new ReactivePropertySlim<string>(_config.McpServersPropertyName.Value).DisposeWith(
+            _disposables
+        );
         McpCommand = new ReactivePropertySlim<string>(mcpCommand).DisposeWith(_disposables);
         McpArguments = new ReactivePropertySlim<string>(mcpArguments).DisposeWith(_disposables);
         InstallSkills = new ReactivePropertySlim<bool>(_config.InstallSkills.Value).DisposeWith(_disposables);
         InstallSubagents = new ReactivePropertySlim<bool>(_config.InstallSubagents.Value).DisposeWith(_disposables);
         InstallMcp = new ReactivePropertySlim<bool>(_config.InstallMcp.Value).DisposeWith(_disposables);
         FollowLiveMcpEdits = new ReactivePropertySlim<bool>(_config.FollowLiveMcpEdits.Value).DisposeWith(_disposables);
-        EnableFilmCraftSkill = new ReactivePropertySlim<bool>(_config.EnableFilmCraftSkill.Value).DisposeWith(_disposables);
+        EnableFilmCraftSkill = new ReactivePropertySlim<bool>(_config.EnableFilmCraftSkill.Value).DisposeWith(
+            _disposables
+        );
         IsScopeSelectable = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         IsProjectFolderVisible = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         CanInstallSubagents = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
@@ -80,18 +95,20 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         IsInstalling = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         HasInstalledFiles = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
 
-        RuntimeSettings = new AiAgentRuntimeSettingsViewModel(config, refreshAgentProviders, probesProviders, runtime)
-            .DisposeWith(_disposables);
+        RuntimeSettings = new AiAgentRuntimeSettingsViewModel(
+            config,
+            refreshAgentProviders,
+            probesProviders,
+            runtime
+        ).DisposeWith(_disposables);
         _installations = installations
-                         ?? ExternalAgentInstallations.Create(config, RuntimeSettings.Locator, command => RunMcpCli(command));
+            ?? ExternalAgentInstallations.Create(config, RuntimeSettings.Locator, command => RunMcpCli(command));
 
         RecomputeTargets();
         SubscribeRecompute();
         PersistOnChange();
 
-        Install = new AsyncReactiveCommand()
-            .WithSubscribe(InstallAsync)
-            .DisposeWith(_disposables);
+        Install = new AsyncReactiveCommand().WithSubscribe(InstallAsync).DisposeWith(_disposables);
         ExternalAgentsStatus = new ReactivePropertySlim<string>("").DisposeWith(_disposables);
         HasSeveralUpdates = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         _listsExternalAgents = probesProviders;
@@ -176,9 +193,18 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
 
     public AsyncReactiveCommand Install { get; }
 
-    private AgentToolkitTarget Resolve() => _installations.Resolve(
-        SelectedAgent.Value.Id, SelectedScope.Value.Scope, ProjectRoot.Value,
-        new AgentToolkitOverrides(SkillsDirectory.Value, SubagentsDirectory.Value, McpConfigFileName.Value, McpServersPropertyName.Value));
+    private AgentToolkitTarget Resolve() =>
+        _installations.Resolve(
+            SelectedAgent.Value.Id,
+            SelectedScope.Value.Scope,
+            ProjectRoot.Value,
+            new AgentToolkitOverrides(
+                SkillsDirectory.Value,
+                SubagentsDirectory.Value,
+                McpConfigFileName.Value,
+                McpServersPropertyName.Value
+            )
+        );
 
     // The optional skills the settings turn on (AgentToolkitOptionalGroups): an install writes them with the other
     // skills and names them to the MCP server.
@@ -198,12 +224,17 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
     private static (string Command, string Arguments) GetMcpServerText(AiAgentConfig config)
     {
         AgentToolkitMcpServerCommand? found = AgentToolkitMcpServerLocator.ResolveDefault();
-        return (FirstNonEmpty(config.StdioCommand.Value, found?.Command ?? ""),
-            FirstNonEmpty(config.StdioArguments.Value, found is null ? "" : string.Join(Environment.NewLine, found.Arguments)));
+        return (
+            FirstNonEmpty(config.StdioCommand.Value, found?.Command ?? ""),
+            FirstNonEmpty(
+                config.StdioArguments.Value,
+                found is null ? "" : string.Join(Environment.NewLine, found.Arguments)
+            )
+        );
     }
 
-    private static AgentToolkitMcpServerCommand? ParseMcpServer(string command, string arguments)
-        => string.IsNullOrWhiteSpace(command)
+    private static AgentToolkitMcpServerCommand? ParseMcpServer(string command, string arguments) =>
+        string.IsNullOrWhiteSpace(command)
             ? null
             : new AgentToolkitMcpServerCommand(command, AgentToolkitMcpServerCommand.ParseArguments(arguments));
 
@@ -233,7 +264,8 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         CanInstallMcp.Value = target.CanRegisterMcp;
         CanCustomizeMcpConfig.Value = target.McpConfigFormat != McpConfigFormat.CodexToml;
         McpUnavailableMessage.Value = target.HasRelativeCodexHome
-            ? SettingsStrings.AiAgents_CodexHomeMustBeAbsolute : SettingsStrings.AiAgents_McpManual;
+            ? SettingsStrings.AiAgents_CodexHomeMustBeAbsolute
+            : SettingsStrings.AiAgents_McpManual;
         CanInstallMcpServer.Value = CanInstallMcp.Value && commandAvailable;
         IsMcpCommandMissing.Value = !commandAvailable;
 
@@ -241,19 +273,26 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         ResolvedSubagentsPath.Value = target.SubagentsDirectory is null
             ? SettingsStrings.AiAgents_NotSupported
             : DisplayPath(target.Root, target.SubagentsDirectory);
-        ResolvedMcpConfigPath.Value = target.HasRelativeCodexHome
-            ? SettingsStrings.AiAgents_CodexHomeMustBeAbsolute
-            : target.McpConfigFileName is not null
-                ? DisplayPath(target.McpConfigRoot, target.McpConfigFileName)
-                : target.UseCliForMcp ? "—" : SettingsStrings.AiAgents_NotSupported;
+        ResolvedMcpConfigPath.Value =
+            target.HasRelativeCodexHome ? SettingsStrings.AiAgents_CodexHomeMustBeAbsolute
+            : target.McpConfigFileName is not null ? DisplayPath(target.McpConfigRoot, target.McpConfigFileName)
+            : target.UseCliForMcp ? "—"
+            : SettingsStrings.AiAgents_NotSupported;
         McpDestination.Value = ResolvedMcpConfigPath.Value;
-        if (InstallMcp.Value && target.UseCliForMcp && McpServer is { } server
-            && AgentToolkitInstallationManager.BuildRegistration(target, server, OptionalSkillGroups()) is { } registration)
+        if (
+            InstallMcp.Value
+            && target.UseCliForMcp
+            && McpServer is { } server
+            && AgentToolkitInstallationManager.BuildRegistration(target, server, OptionalSkillGroups())
+                is { } registration
+        )
         {
             ResolvedMcpConfigPath.Value = "$ " + registration.ToDisplayString();
             // As in "claude mcp add", without what is added.
             McpDestination.Value = string.Format(
-                SettingsStrings.AiAgents_McpThroughCli, string.Join(' ', registration.Arguments.Take(2).Prepend(registration.Executable)));
+                SettingsStrings.AiAgents_McpThroughCli,
+                string.Join(' ', registration.Arguments.Take(2).Prepend(registration.Executable))
+            );
         }
     }
 
@@ -270,19 +309,25 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         SkillsDirectory.Skip(1).Subscribe(v => _config.SkillsDirectory.Value = v).DisposeWith(_disposables);
         SubagentsDirectory.Skip(1).Subscribe(v => _config.SubagentsDirectory.Value = v).DisposeWith(_disposables);
         McpConfigFileName.Skip(1).Subscribe(v => _config.McpConfigFileName.Value = v).DisposeWith(_disposables);
-        McpServersPropertyName.Skip(1).Subscribe(v => _config.McpServersPropertyName.Value = v).DisposeWith(_disposables);
+        McpServersPropertyName
+            .Skip(1)
+            .Subscribe(v => _config.McpServersPropertyName.Value = v)
+            .DisposeWith(_disposables);
         InstallSkills.Skip(1).Subscribe(v => _config.InstallSkills.Value = v).DisposeWith(_disposables);
         InstallSubagents.Skip(1).Subscribe(v => _config.InstallSubagents.Value = v).DisposeWith(_disposables);
         InstallMcp.Skip(1).Subscribe(v => _config.InstallMcp.Value = v).DisposeWith(_disposables);
         FollowLiveMcpEdits.Skip(1).Subscribe(v => _config.FollowLiveMcpEdits.Value = v).DisposeWith(_disposables);
         // Written through before the targets are recomputed: the MCP command the page shows names the optional skills.
-        EnableFilmCraftSkill.Skip(1).Subscribe(v =>
-        {
-            _config.EnableFilmCraftSkill.Value = v;
-            RecomputeTargets();
-            // The installed skills now differ from the setting, or no longer do.
-            _ = RefreshExternalAgentsAsync();
-        }).DisposeWith(_disposables);
+        EnableFilmCraftSkill
+            .Skip(1)
+            .Subscribe(v =>
+            {
+                _config.EnableFilmCraftSkill.Value = v;
+                RecomputeTargets();
+                // The installed skills now differ from the setting, or no longer do.
+                _ = RefreshExternalAgentsAsync();
+            })
+            .DisposeWith(_disposables);
         McpCommand.Skip(1).Subscribe(v => _config.StdioCommand.Value = v).DisposeWith(_disposables);
         McpArguments.Skip(1).Subscribe(v => _config.StdioArguments.Value = v).DisposeWith(_disposables);
     }
@@ -302,8 +347,15 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
             RecomputeTargets();
 
             AgentToolkitTarget target = Resolve();
-            string? mcpError = InstallMcp.Value && target.HasRelativeCodexHome ? SettingsStrings.AiAgents_CodexHomeMustBeAbsolute : null;
-            if (mcpError is not null && !InstallSkills.Value && !(InstallSubagents.Value && target.SubagentsDirectory is not null))
+            string? mcpError =
+                InstallMcp.Value && target.HasRelativeCodexHome
+                    ? SettingsStrings.AiAgents_CodexHomeMustBeAbsolute
+                    : null;
+            if (
+                mcpError is not null
+                && !InstallSkills.Value
+                && !(InstallSubagents.Value && target.SubagentsDirectory is not null)
+            )
             {
                 Status.Value = mcpError;
                 return;
@@ -315,25 +367,29 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
                 return;
             }
 
-            AgentToolkitInstallReport report = await _installations.InstallAsync(new AgentToolkitInstallRequest(target)
-            {
-                InstallSkills = InstallSkills.Value,
-                InstallSubagents = InstallSubagents.Value,
-                InstallMcp = InstallMcp.Value,
-                McpServer = McpServer,
-                OptionalGroups = OptionalSkillGroups(),
-            });
+            AgentToolkitInstallReport report = await _installations.InstallAsync(
+                new AgentToolkitInstallRequest(target)
+                {
+                    InstallSkills = InstallSkills.Value,
+                    InstallSubagents = InstallSubagents.Value,
+                    InstallMcp = InstallMcp.Value,
+                    McpServer = McpServer,
+                    OptionalGroups = OptionalSkillGroups(),
+                }
+            );
             foreach (string file in ListFiles(report))
                 InstalledFiles.Add(file);
 
             HasInstalledFiles.Value = InstalledFiles.Count > 0;
             ManualMcpSnippet.Value = report.ManualMcpEdit?.Snippet ?? "";
-            Status.Value = string.Join(Environment.NewLine,
+            Status.Value = string.Join(
+                Environment.NewLine,
                 [
                     string.Format(SettingsStrings.AiAgents_InstallCompleted, report.InstalledFiles.Count),
                     .. DescribeRemarks(report),
-                    .. mcpError is null ? Array.Empty<string>() : [mcpError]
-                ]);
+                    .. mcpError is null ? Array.Empty<string>() : [mcpError],
+                ]
+            );
         }
         catch (Exception ex)
         {
@@ -346,14 +402,14 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         }
     }
 
-    private static IEnumerable<string> ListFiles(AgentToolkitInstallReport report)
-        => report.InstalledFiles
-            .Concat(report.BackedUpFiles.Select(file => "backed up: " + file.BackupPath))
+    private static IEnumerable<string> ListFiles(AgentToolkitInstallReport report) =>
+        report
+            .InstalledFiles.Concat(report.BackedUpFiles.Select(file => "backed up: " + file.BackupPath))
             .Concat(report.RemovedFiles.Select(file => "removed: " + file));
 
     // The MCP server is still to be registered, by hand or once what stopped the agent's CLI is out of the way.
-    internal static bool NeedsAttention(AgentToolkitInstallReport report)
-        => report.ManualMcpEdit is not null || report.CliErrors.Count > 0;
+    internal static bool NeedsAttention(AgentToolkitInstallReport report) =>
+        report.ManualMcpEdit is not null || report.CliErrors.Count > 0;
 
     // What an install leaves for the user to know or to do, a line each; none when it just went through.
     internal static IEnumerable<string> DescribeRemarks(AgentToolkitInstallReport report)
@@ -367,18 +423,22 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
             {
                 yield return string.Format(
                     SettingsStrings.AiAgents_McpConfigObsoleteEntries,
-                    string.Join(", ", manual.ObsoleteEntries.Select(name => $"\"{name}\"")));
+                    string.Join(", ", manual.ObsoleteEntries.Select(name => $"\"{name}\""))
+                );
             }
         }
 
         if (report.CliErrors.Count > 0)
         {
             yield return string.Format(
-                SettingsStrings.AiAgents_CliFailed, string.Join(Environment.NewLine, report.CliErrors));
+                SettingsStrings.AiAgents_CliFailed,
+                string.Join(Environment.NewLine, report.CliErrors)
+            );
         }
     }
 
-    internal Func<McpCliCommand, Task<McpCliResult>> RunMcpCli { get; init; } = command => McpCliRunner.RunAsync(command);
+    internal Func<McpCliCommand, Task<McpCliResult>> RunMcpCli { get; init; } =
+        command => McpCliRunner.RunAsync(command);
 
     private static string FirstNonEmpty(string configured, string fallback)
     {

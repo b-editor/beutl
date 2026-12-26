@@ -12,7 +12,8 @@ internal sealed class HistoryMutationPlaybackGuard : IDisposable
         Action drainPendingMutations,
         Func<bool> shouldPause,
         Func<TResult> mutate,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(drainPendingMutations);
         ArgumentNullException.ThrowIfNull(shouldPause);

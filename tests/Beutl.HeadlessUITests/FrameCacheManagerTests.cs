@@ -4,7 +4,6 @@ using Beutl.Media;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.Models;
-
 using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
@@ -20,19 +19,20 @@ public class FrameCacheManagerTests
     private static readonly PixelSize FrameSize = new(Side, Side);
     private const long EntryBytes = Side * Side * 4;
 
-    private static FrameCacheManager NewManager(
-        FrameCacheOptions options, long maxSizeBytes = long.MaxValue)
+    private static FrameCacheManager NewManager(FrameCacheOptions options, long maxSizeBytes = long.MaxValue)
     {
-        return new FrameCacheManager(FrameSize, options, Observable.Return(maxSizeBytes))
-        {
-            IsEnabled = true
-        };
+        return new FrameCacheManager(FrameSize, options, Observable.Return(maxSizeBytes)) { IsEnabled = true };
     }
 
     private static Bitmap CreateFrame()
     {
-        var info = new SKImageInfo(Side, Side, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(
+            Side,
+            Side,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgbLinear()
+        );
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
         {
@@ -76,7 +76,8 @@ public class FrameCacheManagerTests
     {
         using FrameCacheManager manager = NewManager(
             new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA),
-            maxSizeBytes: EntryBytes * 4);
+            maxSizeBytes: EntryBytes * 4
+        );
 
         const int AddedFrames = 24;
         using var evicted = new ManualResetEventSlim();
@@ -85,7 +86,8 @@ public class FrameCacheManagerTests
         {
             // Raised under the manager's lock, so handlers never overlap; keep the first payload
             // to pair with the Set/Wait barrier below.
-            if (evicted.IsSet) return;
+            if (evicted.IsSet)
+                return;
 
             reported = blocks;
             evicted.Set();
@@ -96,15 +98,20 @@ public class FrameCacheManagerTests
             Add(manager, i);
         }
 
-        Assert.That(evicted.Wait(TimeSpan.FromSeconds(10)), Is.True,
-            "eviction must report the surviving blocks; the timeline has no other source for them.");
+        Assert.That(
+            evicted.Wait(TimeSpan.FromSeconds(10)),
+            Is.True,
+            "eviction must report the surviving blocks; the timeline has no other source for them."
+        );
         Assert.That(TotalCachedFrames(reported), Is.LessThan(AddedFrames));
     }
 
     [Test]
     public void ChangingOnlyTheDeletionStrategy_KeepsTheEntries()
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
 
         Add(manager, 0);
 
@@ -118,7 +125,9 @@ public class FrameCacheManagerTests
     [TestCase(FrameCacheScale.Manual, Side / 2)]
     public void ChangingTheStoredResolution_DropsTheEntries(FrameCacheScale scale, int? manualSide)
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
 
         Add(manager, 0);
         Assert.That(Contains(manager, 0), Is.True);
@@ -126,17 +135,22 @@ public class FrameCacheManagerTests
         manager.Options = manager.Options with
         {
             Scale = scale,
-            Size = manualSide is { } side ? new PixelSize(side, side) : null
+            Size = manualSide is { } side ? new PixelSize(side, side) : null,
         };
 
-        Assert.That(Contains(manager, 0), Is.False,
-            "entries encoded at the previous resolution must not be mixed with new ones.");
+        Assert.That(
+            Contains(manager, 0),
+            Is.False,
+            "entries encoded at the previous resolution must not be mixed with new ones."
+        );
     }
 
     [Test]
     public void ChangingTheColorType_DropsTheEntries()
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
 
         Add(manager, 0);
 
@@ -152,20 +166,29 @@ public class FrameCacheManagerTests
     [Test]
     public void RoundTrip_TranslucentFrame_PreservesTheRenderedColors()
     {
-        var info = new SKImageInfo(Side, Side, SKColorType.RgbaF16, SKAlphaType.Premul,
-            SKColorSpace.CreateSrgbLinear());
+        var info = new SKImageInfo(
+            Side,
+            Side,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            SKColorSpace.CreateSrgbLinear()
+        );
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
         {
             canvas.Clear(SKColors.Transparent);
-            canvas.DrawRect(new SKRect(0, 0, Side, Side),
-                new SKPaint { Color = new SKColor(255, 255, 255, 128), BlendMode = SKBlendMode.Src });
+            canvas.DrawRect(
+                new SKRect(0, 0, Side, Side),
+                new SKPaint { Color = new SKColor(255, 255, 255, 128), BlendMode = SKBlendMode.Src }
+            );
         }
 
         using var source = new Bitmap(skBitmap);
         using Bitmap expected = source.Convert(BitmapColorType.Bgra8888, colorSpace: BitmapColorSpace.Srgb);
 
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
 
         using (Ref<Bitmap> reference = Ref<Bitmap>.Create(source.Clone()))
         {
@@ -201,11 +224,11 @@ public class FrameCacheManagerTests
         var translucent = new Bgra8888(40, 80, 200, 128);
         source.GetPixelSpan<Bgra8888>().Fill(translucent);
 
-        using Bitmap expected = source.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        using Bitmap expected = source.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
 
         using FrameCacheManager manager = NewManager(
-            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
 
         using (Ref<Bitmap> reference = Ref<Bitmap>.Create(source.Clone()))
         {
@@ -232,7 +255,9 @@ public class FrameCacheManagerTests
     public void AnEntryThatExactlyFitsTheBudget_IsKept()
     {
         using FrameCacheManager manager = NewManager(
-            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA), EntryBytes);
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA),
+            EntryBytes
+        );
 
         Add(manager, 0);
         Thread.Sleep(200);
@@ -244,7 +269,8 @@ public class FrameCacheManagerTests
     public void ReRenderingALockedFrame_RefreshesThePicture([Values] bool invalidate)
     {
         using FrameCacheManager manager = NewManager(
-            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
 
         Add(manager, 0);
         Add(manager, 1);
@@ -269,15 +295,20 @@ public class FrameCacheManagerTests
         using (cached)
         {
             Bgra8888 pixel = cached!.Value.GetPixelSpan<Bgra8888>()[Side / 2 * Side + Side / 2];
-            Assert.That((int)pixel.R, Is.EqualTo(200).Within(2),
-                "a locked entry is pinned against deletion, not frozen");
+            Assert.That(
+                (int)pixel.R,
+                Is.EqualTo(200).Within(2),
+                "a locked entry is pinned against deletion, not frozen"
+            );
         }
     }
 
     [Test]
     public void ReassigningTheSameOptions_KeepsTheEntries()
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
 
         Add(manager, 0);
 
@@ -289,7 +320,9 @@ public class FrameCacheManagerTests
     [Test]
     public void SwitchingScaleMode_DropsTheEntries_EvenWhenTheLogicalSizesAgree()
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
 
         Add(manager, 0);
 
@@ -306,9 +339,16 @@ public class FrameCacheManagerTests
     [TestCase(0, 120, 30, false)]
     [TestCase(30, 60, 30, false)]
     [TestCase(0, 30, 30, true)]
-    public void AFrameEvaluatedAcrossADelete_IsAddedUnlessTheDeletedRangeHoldsIt(int start, int end, int frame, bool added)
+    public void AFrameEvaluatedAcrossADelete_IsAddedUnlessTheDeletedRangeHoldsIt(
+        int start,
+        int end,
+        int frame,
+        bool added
+    )
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
         int invalidations = manager.Invalidations;
 
         manager.DeleteAndUpdateBlocks([(start, end)]);
@@ -320,7 +360,9 @@ public class FrameCacheManagerTests
     [Test]
     public void AFrameEvaluatedAcrossAClear_IsNotAdded()
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
         int invalidations = manager.Invalidations;
 
         manager.Clear();
@@ -332,7 +374,9 @@ public class FrameCacheManagerTests
     [Test]
     public void AFrameEvaluatedAcrossAnOptionsChangeThatDropsTheEntries_IsNotAdded()
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
         int invalidations = manager.Invalidations;
 
         manager.Options = manager.Options with { ColorType = FrameCacheColorType.YUV };
@@ -345,7 +389,9 @@ public class FrameCacheManagerTests
     [TestCase(FrameCacheManager.RecentInvalidationCount + 1, false)]
     public void AFrameEvaluatedAcrossDeletesOfOtherFrames_IsAddedWhileTheCacheRemembersThemAll(int deletes, bool added)
     {
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
         int invalidations = manager.Invalidations;
 
         for (int i = 0; i < deletes; i++)
@@ -364,7 +410,9 @@ public class FrameCacheManagerTests
     {
         // Declared first, so it is still alive when disposing the manager raises BlocksUpdated.
         using var drained = new ManualResetEventSlim();
-        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA)
+        );
         int invalidations = manager.Invalidations;
         manager.DeleteAndUpdateBlocks([(0, 120)]);
         // The worker publishes the blocks once its queue is empty, whether it added the frame or not.

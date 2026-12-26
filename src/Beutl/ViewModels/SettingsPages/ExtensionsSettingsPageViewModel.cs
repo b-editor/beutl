@@ -20,19 +20,21 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
 
     private readonly GlobalConfiguration _configuration;
     private readonly DecoderRegistry _decoders;
+
     // Removes the development builds of this PC. Null for another environment's settings, which shows none.
     private readonly DevelopmentExtensionReloader? _developmentBuilds;
     private readonly INotificationService? _notifications;
 
     public ExtensionsSettingsPageViewModel(ExtensionProvider extensionProvider, IServiceProvider services)
-        : this(extensionProvider, services, services.GetRequiredService<GlobalConfiguration>())
-    {
-    }
+        : this(extensionProvider, services, services.GetRequiredService<GlobalConfiguration>()) { }
 
     // Over a configuration other than the app's: the copy that holds another environment's settings (#5192).
     internal ExtensionsSettingsPageViewModel(
-        ExtensionProvider extensionProvider, IServiceProvider services, GlobalConfiguration configuration,
-        DevelopmentExtensionReloader? developmentBuilds = null)
+        ExtensionProvider extensionProvider,
+        IServiceProvider services,
+        GlobalConfiguration configuration,
+        DevelopmentExtensionReloader? developmentBuilds = null
+    )
     {
         _decoders = services.GetRequiredService<DecoderRegistry>();
         _configuration = configuration;
@@ -44,9 +46,7 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
             .WithSubscribe(async () =>
             {
                 INavigationProvider nav = await GetNavigation();
-                await nav.NavigateAsync(
-                    x => x is not null,
-                    () => EditorPriority);
+                await nav.NavigateAsync(x => x is not null, () => EditorPriority);
             })
             .DisposeWith(_disposables);
 
@@ -54,9 +54,7 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
             .WithSubscribe(async () =>
             {
                 INavigationProvider nav = await GetNavigation();
-                await nav.NavigateAsync(
-                    x => x is not null,
-                    () => DecoderPriority);
+                await nav.NavigateAsync(x => x is not null, () => DecoderPriority);
             })
             .DisposeWith(_disposables);
 
@@ -66,13 +64,15 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
                 INavigationProvider nav = await GetNavigation();
                 await nav.NavigateAsync(
                     x => x?.Extension == e,
-                    () => new AnExtensionSettingsPageViewModel(e, extensionProvider, services));
+                    () => new AnExtensionSettingsPageViewModel(e, extensionProvider, services)
+                );
             })
             .DisposeWith(_disposables);
 
         ICoreReadOnlyList<Extension> allExtension = extensionProvider.AllExtensions;
         var comparer = SortExpressionComparer<Extension>.Ascending(i => i.Name);
-        allExtension.ToObservableChangeSet<ICoreReadOnlyList<Extension>, Extension>()
+        allExtension
+            .ToObservableChangeSet<ICoreReadOnlyList<Extension>, Extension>()
             .Filter(v => v.Settings != null)
             .Sort(comparer)
             .Bind(out ReadOnlyObservableCollection<Extension>? extensions)
@@ -86,9 +86,11 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
             DevelopmentExtensionReloader.BuildsChanged += RefreshDevelopmentBuilds;
     }
 
-    public EditorExtensionPriorityPageViewModel EditorPriority => _editorPriority ??= new(_extensionProvider, _configuration.ExtensionConfig);
+    public EditorExtensionPriorityPageViewModel EditorPriority =>
+        _editorPriority ??= new(_extensionProvider, _configuration.ExtensionConfig);
 
-    public DecoderPriorityPageViewModel DecoderPriority => _decoderPriority ??= new(_configuration.ExtensionConfig, _decoders);
+    public DecoderPriorityPageViewModel DecoderPriority =>
+        _decoderPriority ??= new(_configuration.ExtensionConfig, _decoders);
 
     public IProperty<ExtensionUpdateMode> ExtensionUpdates => _configuration.UpdateConfig.ExtensionUpdates;
 
@@ -126,7 +128,9 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
         catch (DevelopmentReloadException ex)
         {
             _notifications?.ShowWarning(
-                ExtensionsStrings.PackageInstaller, string.Format(ExtensionsStrings.DevelopmentBuild_RemoveFailed, name, ex.Message));
+                ExtensionsStrings.PackageInstaller,
+                string.Format(ExtensionsStrings.DevelopmentBuild_RemoveFailed, name, ex.Message)
+            );
         }
         finally
         {

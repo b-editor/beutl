@@ -28,7 +28,8 @@ public class DuplicateIdsTests
     public void TearDown()
     {
         _logs.Dispose();
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     [Test]
@@ -40,7 +41,9 @@ public class DuplicateIdsTests
         var width = new KeyFrameAnimation<float>();
         var key = new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero } };
         width.KeyFrames.Add(key);
-        width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Id = { Value = key.Id.Value } });
+        width.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Id = { Value = key.Id.Value } }
+        );
         second.Width.SetKeyFrameAnimation(width);
         element.AddObject(first);
         element.AddObject(second);
@@ -78,8 +81,10 @@ public class DuplicateIdsTests
             Assert.That(elements[1].Id.Value, Is.EqualTo(elements[0].Id.Value), "a duplicate is not given a new Id");
             Assert.That(elements[1].Objects[0].Id.Value, Is.EqualTo(elements[0].Objects[0].Id.Value));
             Assert.That(_logs.Messages, Has.Count.EqualTo(1), "the same duplicates are reported once");
-            Assert.That(_logs.Messages.Single(), Does.Contain("on load: 2 object(s)")
-                .And.Contain(nameof(Element)).And.Contain(nameof(PortalObject)));
+            Assert.That(
+                _logs.Messages.Single(),
+                Does.Contain("on load: 2 object(s)").And.Contain(nameof(Element)).And.Contain(nameof(PortalObject))
+            );
         });
     }
 
@@ -88,13 +93,15 @@ public class DuplicateIdsTests
     {
         Project project = CreateProject(out Element element);
         var scene = (Scene)project.Items.Single();
-        scene.Children.Add(new Element
-        {
-            Id = { Value = element.Id.Value },
-            Start = { Value = MediaTime.FromSeconds(1) },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(_root, "scene", "second.belm")),
-        });
+        scene.Children.Add(
+            new Element
+            {
+                Id = { Value = element.Id.Value },
+                Start = { Value = MediaTime.FromSeconds(1) },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(Path.Combine(_root, "scene", "second.belm")),
+            }
+        );
 
         // An auto-save stores the project file this way after every edit.
         CoreSerializer.StoreToUri(project, project.Uri!, CoreSerializationMode.Write);
@@ -120,7 +127,11 @@ public class DuplicateIdsTests
     {
         var project = new Project { Uri = new Uri(Path.Combine(_root, "project.bep")) };
         var scene = new Scene(64, 64, "Scene") { Uri = new Uri(Path.Combine(_root, "scene", "scene.scene")) };
-        element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(_root, "scene", "element.belm")) };
+        element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(_root, "scene", "element.belm")),
+        };
         element.AddObject(new PortalObject());
         scene.Children.Add(element);
         project.Items.Add(scene);

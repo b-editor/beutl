@@ -52,7 +52,10 @@ public class GraphEditorTreeTests
         Assert.Multiple(() =>
         {
             Assert.That(scope.Shape.Width.Expression?.ExpressionString, Is.EqualTo(expression.ExpressionString));
-            Assert.That(((KeyFrame<float>)scope.Shape.Width.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value, Is.EqualTo(100));
+            Assert.That(
+                ((KeyFrame<float>)scope.Shape.Width.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value,
+                Is.EqualTo(100)
+            );
             Assert.That(scope.Shape.Width.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(150));
         });
         scope.Base.Model.HistoryManager.Undo();
@@ -72,7 +75,10 @@ public class GraphEditorTreeTests
         var widthItem = scope.Find(scope.Shape.Width);
         var fillItem = scope.Find(scope.Shape.Fill);
         var widthButton = scope.AnimationButton(widthItem);
-        var widthBadge = widthButton.GetVisualDescendants().OfType<FluentIcon>().Single(x => x.Name == "expressionBadge");
+        var widthBadge = widthButton
+            .GetVisualDescendants()
+            .OfType<FluentIcon>()
+            .Single(x => x.Name == "expressionBadge");
 
         Assert.Multiple(() =>
         {
@@ -124,7 +130,10 @@ public class GraphEditorTreeTests
         Assert.That(fill.Parent, Is.SameAs(root));
         Assert.That(color.Parent, Is.SameAs(fill));
         Assert.That(color.Children.Select(x => x.ChannelName), Is.EqualTo(new[] { "Red", "Green", "Blue", "Alpha" }));
-        Assert.That(color.Children.Select(x => x.Name.Value), Is.EqualTo(new[] { Strings.Red, Strings.Green, Strings.Blue, Strings.GraphAlpha }));
+        Assert.That(
+            color.Children.Select(x => x.Name.Value),
+            Is.EqualTo(new[] { Strings.Red, Strings.Green, Strings.Blue, Strings.GraphAlpha })
+        );
         Assert.That(widthItem.CanAnimate.Value, Is.True);
         Assert.That(widthItem.HasAnimation.Value, Is.False);
         Assert.That(fill.CanAnimate.Value, Is.False);
@@ -134,30 +143,43 @@ public class GraphEditorTreeTests
         HeadlessTestHelpers.Render(3);
         var tree = scope.View.FindControl<TreeView>("PropertiesTree")!;
         // The children of the nodes just opened move into place before the rows are measured.
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return tree.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ItemsPresenter>()
-                .All(presenter => presenter.RenderTransform is null);
-        }, message: "The children of the opened nodes did not settle.");
-        var headers = tree.GetVisualDescendants().OfType<Border>()
-            .Where(x => x.Name == "PART_LayoutRoot" && x.IsEffectivelyVisible).ToArray();
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return tree.GetVisualDescendants()
+                    .OfType<Avalonia.Controls.Presenters.ItemsPresenter>()
+                    .All(presenter => presenter.RenderTransform is null);
+            },
+            message: "The children of the opened nodes did not settle."
+        );
+        var headers = tree.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(x => x.Name == "PART_LayoutRoot" && x.IsEffectivelyVisible)
+            .ToArray();
         Assert.That(headers.Length, Is.GreaterThan(8));
         Assert.That(scope.View.TryFindResource("LayerHeight", out object? height), Is.True);
         foreach (var header in headers)
             Assert.That(header.Bounds.Height, Is.EqualTo((double)height!).Within(0.01));
         var tops = headers.Select(x => x.TranslatePoint(default, tree)!.Value.Y).Order().ToArray();
         for (int i = 1; i < tops.Length; i++)
-            Assert.That(tops[i] - tops[i - 1], Is.EqualTo((double)height!).Within(0.01),
-                "Margins between tree headers must not make rows taller than the timeline headers.");
-        var labels = tree.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
+            Assert.That(
+                tops[i] - tops[i - 1],
+                Is.EqualTo((double)height!).Within(0.01),
+                "Margins between tree headers must not make rows taller than the timeline headers."
+            );
+        var labels = tree.GetVisualDescendants()
+            .OfType<Avalonia.Controls.TextBlock>()
             .Where(x => x.Name == "PropertyNameText" && x.IsEffectivelyVisible)
             .GroupBy(x => ((GraphEditorTreeItemViewModel)x.DataContext!).Parent);
         foreach (var siblings in labels)
         {
             var positions = siblings.Select(x => x.TranslatePoint(default, tree)!.Value.X).ToArray();
-            Assert.That(positions.Max() - positions.Min(), Is.LessThan(0.01),
-                "Sibling labels must align whether or not they have an expand/collapse arrow.");
+            Assert.That(
+                positions.Max() - positions.Min(),
+                Is.LessThan(0.01),
+                "Sibling labels must align whether or not they have an expand/collapse arrow."
+            );
         }
         var previous = color.Children.ToArray();
         scope.Model.Refresh();
@@ -171,7 +193,14 @@ public class GraphEditorTreeTests
     public async Task Unsupported_property_types_do_not_offer_animation_controls()
     {
         using var scope = await TreeScope.CreateAsync();
-        foreach (IProperty property in new IProperty[] { scope.Shape.BlendMode, scope.Shape.AlignmentX, scope.Shape.AlignmentY })
+        foreach (
+            IProperty property in new IProperty[]
+            {
+                scope.Shape.BlendMode,
+                scope.Shape.AlignmentX,
+                scope.Shape.AlignmentY,
+            }
+        )
         {
             var item = scope.Find(property);
             Assert.That(item.CanAnimate.Value, Is.False, property.Name);
@@ -188,7 +217,11 @@ public class GraphEditorTreeTests
     [TestCase("ja", 640, 180, false)]
     [TestCase("en", 960, 260, true)]
     public async Task Separation_button_sits_left_of_the_timer_and_unseparates_at_the_playhead(
-        string language, int width, int treeWidth, bool light)
+        string language,
+        int width,
+        int treeWidth,
+        bool light
+    )
     {
         CultureInfo previousCulture = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
@@ -200,8 +233,12 @@ public class GraphEditorTreeTests
                 KeyFrames =
                 {
                     new KeyFrame<Color> { Value = { Value = Color.FromArgb(0, 20, 40, 60) } },
-                    new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = Color.FromArgb(200, 20, 40, 60) } }
-                }
+                    new KeyFrame<Color>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(2) },
+                        Value = { Value = Color.FromArgb(200, 20, 40, 60) },
+                    },
+                },
             };
             scope.Brush.Color.SetKeyFrameAnimation(animation);
             var history = scope.Base.Model.HistoryManager;
@@ -219,12 +256,18 @@ public class GraphEditorTreeTests
             Assert.That(button.IsVisible, Is.True);
             Assert.That(icon.Icon, Is.EqualTo(Icon.ArrowSplit));
             Assert.That(ToolTip.GetTip(button), Is.EqualTo(Strings.SeparateComponents));
-            Assert.That(button.TranslatePoint(default, scope.View)!.Value.X + button.Bounds.Width,
-                Is.EqualTo(timer.TranslatePoint(default, scope.View)!.Value.X).Within(0.01));
+            Assert.That(
+                button.TranslatePoint(default, scope.View)!.Value.X + button.Bounds.Width,
+                Is.EqualTo(timer.TranslatePoint(default, scope.View)!.Value.X).Within(0.01)
+            );
             Capture("before");
 
             int undoCount = history.UndoCount;
-            scope.Base.Click(button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), scope.Base.Window)!.Value);
+            scope.Base.Click(
+                button
+                    .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), scope.Base.Window)!
+                    .Value
+            );
             var split = (IComponentAnimation)scope.Brush.Color.GetPropertyAnimation()!;
             Assert.That(history.UndoCount, Is.EqualTo(undoCount + 1));
             Assert.That(color.Children.Select(x => x.Property!.Name), Is.EqualTo(new[] { "R", "G", "B", "A" }));
@@ -232,7 +275,10 @@ public class GraphEditorTreeTests
             Assert.That(timer.IsVisible, Is.False);
             Assert.That(icon.Icon, Is.EqualTo(Icon.ArrowJoin));
             Assert.That(ToolTip.GetTip(button), Does.StartWith(Strings.UnseparateComponents));
-            Assert.That(scope.Model.SelectedAnimation.Value!.Animation, Is.SameAs(split.Components[0].GetKeyFrameAnimation()));
+            Assert.That(
+                scope.Model.SelectedAnimation.Value!.Animation,
+                Is.SameAs(split.Components[0].GetKeyFrameAnimation())
+            );
             foreach (var component in color.Children)
             {
                 Assert.That(scope.SeparationButton(component).IsVisible, Is.False);
@@ -280,10 +326,14 @@ public class GraphEditorTreeTests
 
             void Capture(string state)
             {
-                if (Environment.GetEnvironmentVariable("BEUTL_GRAPH_COMPONENT_CAPTURE") is not { } directory) return;
+                if (Environment.GetEnvironmentVariable("BEUTL_GRAPH_COMPONENT_CAPTURE") is not { } directory)
+                    return;
                 Directory.CreateDirectory(directory);
                 using var frame = scope.Base.Window.CaptureRenderedFrame();
-                frame!.Save(System.IO.Path.Combine(directory, $"graph-components-{state}-{language}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                frame!.Save(
+                    System.IO.Path.Combine(directory, $"graph-components-{state}-{language}.png"),
+                    Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default
+                );
             }
         }
         finally
@@ -359,7 +409,9 @@ public class GraphEditorTreeTests
         HeadlessTestHelpers.Render(3);
         Assert.That(scope.Shape.AlignmentX.GetKeyFrameAnimation(), Is.SameAs(animation));
         Assert.That(button.IsVisible, Is.True);
-        Point point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), scope.Base.Window)!.Value;
+        Point point = button
+            .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), scope.Base.Window)!
+            .Value;
         scope.Base.RightClick(point);
         Assert.That(menu.IsOpen, Is.True);
         menu.Hide();
@@ -400,28 +452,45 @@ public class GraphEditorTreeTests
         int undo = old.HistoryManager.UndoCount;
         var clipboard = new Mock<IClipboard>();
         bool switched = false;
-        clipboard.Setup(x => x.TryGetDataAsync()).Returns(() =>
-        {
-            Switch();
-            string format = entry.EndsWith("key") ? "key" : entry.EndsWith("animation") ? "animation" : "selection";
-            return Task.FromResult<IAsyncDataTransfer?>(GraphEditorEditingTests.CreatePasteData(format));
-        });
+        clipboard
+            .Setup(x => x.TryGetDataAsync())
+            .Returns(() =>
+            {
+                Switch();
+                string format =
+                    entry.EndsWith("key") ? "key"
+                    : entry.EndsWith("animation") ? "animation"
+                    : "selection";
+                return Task.FromResult<IAsyncDataTransfer?>(GraphEditorEditingTests.CreatePasteData(format));
+            });
         IAsyncDataTransfer? copied = null;
-        clipboard.Setup(x => x.SetDataAsync(It.IsAny<IAsyncDataTransfer?>())).Callback<IAsyncDataTransfer?>(data =>
-        {
-            copied = data;
-            Switch();
-        }).Returns(Task.CompletedTask);
+        clipboard
+            .Setup(x => x.SetDataAsync(It.IsAny<IAsyncDataTransfer?>()))
+            .Callback<IAsyncDataTransfer?>(data =>
+            {
+                copied = data;
+                Switch();
+            })
+            .Returns(Task.CompletedTask);
         try
         {
             Task operation = entry switch
             {
                 "cut" => view.CutSelectionAsync(new AvaloniaClipboardGateway(clipboard.Object)),
-                "key" => old.SelectedView.Value!.KeyFrames[0].PasteAsync(new AvaloniaClipboardGateway(clipboard.Object)),
+                "key" => old
+                    .SelectedView.Value!.KeyFrames[0]
+                    .PasteAsync(new AvaloniaClipboardGateway(clipboard.Object)),
                 "selection" => old.PasteSelectionAsync(new AvaloniaClipboardGateway(clipboard.Object)),
-                _ => old.PasteKeyFrameAtPositionAsync(MediaTime.FromSeconds(3), new AvaloniaClipboardGateway(clipboard.Object))
+                _ => old.PasteKeyFrameAtPositionAsync(
+                    MediaTime.FromSeconds(3),
+                    new AvaloniaClipboardGateway(clipboard.Object)
+                ),
             };
-            Assert.That(operation.IsCompleted, Is.True, "The continuation must run before dispatching the queued disposal.");
+            Assert.That(
+                operation.IsCompleted,
+                Is.True,
+                "The continuation must run before dispatching the queued disposal."
+            );
             await operation;
             Assert.That(switched, Is.True);
             Assert.That(old.IsDisposed, Is.False, "Disposal alone cannot protect this destination.");
@@ -429,11 +498,16 @@ public class GraphEditorTreeTests
             Assert.That(GraphScope.Snapshot(scope.Shape.Height.GetKeyFrameAnimation()!), Is.EqualTo(otherBefore));
             Assert.That(old.HistoryManager.UndoCount, Is.EqualTo(undo));
         }
-        finally { copied?.Dispose(); view.DataContext = null; }
+        finally
+        {
+            copied?.Dispose();
+            view.DataContext = null;
+        }
 
         void Switch()
         {
-            if (switched) return;
+            if (switched)
+                return;
             switched = true;
             scope.Model.SelectedTreeItem.Value = height;
             Assert.That(scope.Model.SelectedAnimation.Value, Is.Not.SameAs(old));
@@ -471,7 +545,11 @@ public class GraphEditorTreeTests
         Assert.That(scope.Model.SelectedAnimation.Value!.Animation, Is.SameAs(animation));
         Assert.That(item.HasAnimation.Value, Is.True);
         scope.Model.EnableAnimation(scope.Find(scope.Shape.Fill));
-        Assert.That(scope.Shape.Fill.GetKeyFrameAnimation(), Is.Null, "An object-valued non-animatable property must remain unchanged.");
+        Assert.That(
+            scope.Shape.Fill.GetKeyFrameAnimation(),
+            Is.Null,
+            "An object-valued non-animatable property must remain unchanged."
+        );
     }
 
     [AvaloniaTest]
@@ -490,13 +568,17 @@ public class GraphEditorTreeTests
         scope.Base.Model.Element!.Start.Value = MediaTime.FromSeconds(2);
         double origin = globalClock ? 2 : 0;
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = globalClock } };
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(origin) }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(origin + 2) },
-            Value = { Value = 500 },
-            Easing = { Value = new SplineEasing(1f / 3, 0, 2f / 3, 1) }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(origin) }, Value = { Value = 100 } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(origin + 2) },
+                Value = { Value = 500 },
+                Easing = { Value = new SplineEasing(1f / 3, 0, 2f / 3, 1) },
+            }
+        );
         scope.Shape.Width.SetKeyFrameAnimation(animation);
         scope.Base.Model.Seek(MediaTime.FromSeconds(3.007));
         scope.Base.Model.HistoryManager.Commit();
@@ -505,8 +587,12 @@ public class GraphEditorTreeTests
         Assert.That(icon.IconVariant, Is.EqualTo(IconVariant.Regular));
         Assert.That((string)ToolTip.GetTip(button)!, Does.StartWith(CommandNames.InsertKeyFrame));
         MediaTime keyTime = MediaTime.FromSeconds(origin + 1);
-        float[] samples = [animation.Interpolate(MediaTime.FromSeconds(origin + 0.5)), animation.Interpolate(keyTime),
-            animation.Interpolate(MediaTime.FromSeconds(origin + 1.5))];
+        float[] samples =
+        [
+            animation.Interpolate(MediaTime.FromSeconds(origin + 0.5)),
+            animation.Interpolate(keyTime),
+            animation.Interpolate(MediaTime.FromSeconds(origin + 1.5)),
+        ];
         int undo = scope.Base.Model.HistoryManager.UndoCount;
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);
@@ -524,7 +610,11 @@ public class GraphEditorTreeTests
         Assert.That(icon.IconVariant, Is.EqualTo(IconVariant.Regular));
         scope.Base.Model.Seek(MediaTime.FromSeconds(3.015));
         HeadlessTestHelpers.Render();
-        Assert.That(icon.IconVariant, Is.EqualTo(IconVariant.Filled), "The indicator must use the same frame rounding as key insertion.");
+        Assert.That(
+            icon.IconVariant,
+            Is.EqualTo(IconVariant.Filled),
+            "The indicator must use the same frame rounding as key insertion."
+        );
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);
         Assert.That(animation.KeyFrames, Has.Count.EqualTo(2));
@@ -553,7 +643,9 @@ public class GraphEditorTreeTests
         HeadlessTestHelpers.Render(3);
         var animation = scope.Shape.Width.GetKeyFrameAnimation();
         int undo = scope.Base.Model.HistoryManager.UndoCount;
-        Point point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), scope.Base.Window)!.Value;
+        Point point = button
+            .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), scope.Base.Window)!
+            .Value;
         scope.Base.RightClick(point);
         var menu = (FAMenuFlyout)button.ContextFlyout!;
         Assert.That(menu.IsOpen, Is.True);
@@ -570,7 +662,10 @@ public class GraphEditorTreeTests
         Assert.That(scope.Shape.Width.Value, Is.EqualTo(240));
         Assert.That(item.HasAnimation.Value, Is.False);
         Assert.That(ToolTip.GetTip(button), Is.EqualTo(Strings.EnableAnimation));
-        Assert.That(button.GetVisualDescendants().OfType<FluentIcon>().Single(x => x.Name == "symbolIcon").Icon, Is.EqualTo(Icon.Timer));
+        Assert.That(
+            button.GetVisualDescendants().OfType<FluentIcon>().Single(x => x.Name == "symbolIcon").Icon,
+            Is.EqualTo(Icon.Timer)
+        );
         Assert.That(scope.Model.SelectedAnimation.Value, Is.Null);
         Assert.That(scope.Model.SelectedTreeItem.Value, Is.SameAs(item));
         Assert.That(scope.Base.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
@@ -641,7 +736,10 @@ public class GraphEditorTreeTests
         scope.Model.EnableAnimation(color);
         scope.Model.SelectedTreeItem.Value = color.Children[0];
         var replacement = new SolidColorBrush(Colors.Blue);
-        scope.Base.Model.HistoryManager.ExecuteInTransaction(() => scope.Shape.Fill.Value = replacement, "Replace fill");
+        scope.Base.Model.HistoryManager.ExecuteInTransaction(
+            () => scope.Shape.Fill.Value = replacement,
+            "Replace fill"
+        );
         HeadlessTestHelpers.Render(3);
         Assert.That(scope.Find(replacement.Color), Is.SameAs(color));
         Assert.That(color.HasAnimation.Value, Is.False);
@@ -650,7 +748,10 @@ public class GraphEditorTreeTests
         scope.Base.Model.HistoryManager.Undo();
         HeadlessTestHelpers.Render(3);
         Assert.That(scope.Find(scope.Brush.Color), Is.SameAs(color));
-        Assert.That(scope.Model.SelectedAnimation.Value!.Animation, Is.SameAs(scope.Brush.Color.GetKeyFrameAnimation()));
+        Assert.That(
+            scope.Model.SelectedAnimation.Value!.Animation,
+            Is.SameAs(scope.Brush.Color.GetKeyFrameAnimation())
+        );
         Assert.That(scope.Model.SelectedAnimation.Value.SelectedView.Value!.Name, Is.EqualTo("Red"));
     }
 
@@ -712,8 +813,16 @@ public class GraphEditorTreeTests
         Assert.That(scaleRow.Parent!.Parent, Is.SameAs(transformRow));
         Assert.That(blurRow.Parent, Is.SameAs(effectRow));
         Assert.That(nestedBlurRow.Parent!.Parent, Is.SameAs(effectRow));
-        Assert.That(Flatten(scope.Model.TreeItems).Any(x => ReferenceEquals(x.Property, transforms.Children)
-            || ReferenceEquals(x.Property, nestedTransform.Children) || ReferenceEquals(x.Property, effects.Children) || ReferenceEquals(x.Property, nestedEffect.Children)), Is.False);
+        Assert.That(
+            Flatten(scope.Model.TreeItems)
+                .Any(x =>
+                    ReferenceEquals(x.Property, transforms.Children)
+                    || ReferenceEquals(x.Property, nestedTransform.Children)
+                    || ReferenceEquals(x.Property, effects.Children)
+                    || ReferenceEquals(x.Property, nestedEffect.Children)
+                ),
+            Is.False
+        );
         transformRow.IsExpanded.Value = true;
         effectRow.IsExpanded.Value = true;
         scaleRow.Parent.IsExpanded.Value = true;
@@ -778,7 +887,8 @@ public class GraphEditorTreeTests
         foreach (var item in items)
         {
             yield return item;
-            foreach (var child in Flatten(item.Children)) yield return child;
+            foreach (var child in Flatten(item.Children))
+                yield return child;
         }
     }
 
@@ -789,7 +899,8 @@ public class GraphEditorTreeTests
     {
         using var scope = await TreeScope.CreateAsync();
         var color = scope.Find(scope.Brush.Color);
-        if (animated) scope.Model.EnableAnimation(color);
+        if (animated)
+            scope.Model.EnableAnimation(color);
         scope.Model.SelectedTreeItem.Value = color.Children[2];
         var json = new JsonObject();
         scope.Model.WriteToJson(json);
@@ -836,7 +947,14 @@ public class GraphEditorTreeTests
             graph.Window.Width = width;
             graph.Window.Height = 680;
             HeadlessTestHelpers.Render(3);
-            var scope = new TreeScope { Base = graph, Model = model, View = view, Shape = shape, Brush = brush };
+            var scope = new TreeScope
+            {
+                Base = graph,
+                Model = model,
+                View = view,
+                Shape = shape,
+                Brush = brush,
+            };
             // These tests are about a row of one property; PropertyPairAnimationTests has the row of the two as one.
             PropertyPair.Find(shape.Width)!.SetKeepsSeparated(true);
             model.Refresh();
@@ -845,16 +963,21 @@ public class GraphEditorTreeTests
             return scope;
         }
 
-        public GraphEditorTreeItemViewModel Find(IProperty property) => Flatten(Model.TreeItems).Single(x => ReferenceEquals(x.Property, property));
+        public GraphEditorTreeItemViewModel Find(IProperty property) =>
+            Flatten(Model.TreeItems).Single(x => ReferenceEquals(x.Property, property));
 
-        public GraphEditorTreeItemViewModel FindPair(IProperty property)
-            => Flatten(Model.TreeItems).Single(x => ReferenceEquals(x.Adapter, PropertyPair.Find(property)));
+        public GraphEditorTreeItemViewModel FindPair(IProperty property) =>
+            Flatten(Model.TreeItems).Single(x => ReferenceEquals(x.Adapter, PropertyPair.Find(property)));
 
-        public Button AnimationButton(GraphEditorTreeItemViewModel item) => View.GetVisualDescendants().OfType<Button>()
-            .Single(x => ReferenceEquals(x.DataContext, item) && x.Classes.Contains("graph-animation"));
+        public Button AnimationButton(GraphEditorTreeItemViewModel item) =>
+            View.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(x => ReferenceEquals(x.DataContext, item) && x.Classes.Contains("graph-animation"));
 
-        public Button SeparationButton(GraphEditorTreeItemViewModel item) => View.GetVisualDescendants().OfType<Button>()
-            .Single(x => ReferenceEquals(x.DataContext, item) && x.Classes.Contains("graph-separation"));
+        public Button SeparationButton(GraphEditorTreeItemViewModel item) =>
+            View.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(x => ReferenceEquals(x.DataContext, item) && x.Classes.Contains("graph-separation"));
 
         public void Dispose()
         {

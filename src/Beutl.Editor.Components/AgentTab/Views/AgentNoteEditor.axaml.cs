@@ -7,7 +7,8 @@ internal sealed partial class AgentNoteEditor : UserControl
 {
     public AgentNoteEditor() => InitializeComponent();
 
-    public AgentNoteEditor(int number, string detail, string? text, bool isNew) : this()
+    public AgentNoteEditor(int number, string detail, string? text, bool isNew)
+        : this()
     {
         NumberText.Text = number.ToString(CultureInfo.CurrentCulture);
         DetailText.Text = detail;

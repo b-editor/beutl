@@ -7,15 +7,14 @@ using Beutl.Serialization;
 
 namespace Beutl.Editor.Services;
 
-internal sealed record AudioRhythmWindow(
-    double StartSeconds,
-    double DurationSeconds);
+internal sealed record AudioRhythmWindow(double StartSeconds, double DurationSeconds);
 
 internal sealed record AudioRhythmFile(
     SoundSource.Resource Resource,
     string FullPath,
     int SampleRate,
-    double DurationSeconds) : IDisposable
+    double DurationSeconds
+) : IDisposable
 {
     public void Dispose() => Resource.Dispose();
 }
@@ -26,7 +25,8 @@ internal sealed record AudioRhythmAnalysis(
     double EstimatedBpm,
     double Confidence,
     IReadOnlyList<double> BeatTimesSeconds,
-    IReadOnlyList<double> StrongOnsetTimesSeconds);
+    IReadOnlyList<double> StrongOnsetTimesSeconds
+);
 
 // The estimator both the timeline and the agent toolkit use, kept here because the toolkit references the editor.
 internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
@@ -51,7 +51,10 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
 
     // Analyzes decoded PCM samples, as the timeline's BPM estimate and the tests do.
     internal AudioRhythmAnalysis AnalyzePcm(
-        ReadOnlySpan<float> monoSamples, int sampleRate, CancellationToken cancellationToken = default)
+        ReadOnlySpan<float> monoSamples,
+        int sampleRate,
+        CancellationToken cancellationToken = default
+    )
     {
         return AnalyzePcm(monoSamples, sampleRate, DefaultMinBpm, DefaultMaxBpm, 0, cancellationToken);
     }
@@ -62,13 +65,18 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double? durationSeconds,
         double? expectedBpmMin,
         double? expectedBpmMax,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         // Decoding and analysis take as long as the recording is long, so they leave the caller's thread.
-        return new ValueTask<AudioRhythmAnalysis>(Task.Run(
-            () => AnalyzeFile(path, startSeconds, durationSeconds, expectedBpmMin, expectedBpmMax, cancellationToken),
-            cancellationToken));
+        return new ValueTask<AudioRhythmAnalysis>(
+            Task.Run(
+                () =>
+                    AnalyzeFile(path, startSeconds, durationSeconds, expectedBpmMin, expectedBpmMax, cancellationToken),
+                cancellationToken
+            )
+        );
     }
 
     private AudioRhythmAnalysis AnalyzeFile(
@@ -77,7 +85,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double? durationSeconds,
         double? expectedBpmMin,
         double? expectedBpmMax,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using AudioRhythmFile file = OpenAudioFile(path);
         SoundSource.Resource resource = file.Resource;
@@ -99,7 +108,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
                 AudioRhythmError.ValidationRejected,
                 "The requested analysis window is too long for a single PCM read.",
                 path,
-                "Pass durationSeconds to analyze a shorter window.");
+                "Pass durationSeconds to analyze a shorter window."
+            );
         }
 
         if (sampleLength <= 0)
@@ -112,24 +122,23 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         {
             throw new AudioRhythmException(
                 AudioRhythmError.CodecUnavailable,
-                $"Audio samples could not be read from '{file.FullPath}'.");
+                $"Audio samples could not be read from '{file.FullPath}'."
+            );
         }
 
         using (audio)
         {
-            using var converted = AudioChannelMatrix.ConvertOrNull(audio, resource.ChannelLayout, AudioChannelLayout.Stereo);
+            using var converted = AudioChannelMatrix.ConvertOrNull(
+                audio,
+                resource.ChannelLayout,
+                AudioChannelLayout.Stereo
+            );
             AudioBuffer stereo = converted ?? audio;
             // The analysis has always used the left channel only.
             float[] samples = stereo.GetChannelData(0).ToArray();
 
             cancellationToken.ThrowIfCancellationRequested();
-            return AnalyzePcm(
-                samples,
-                audio.SampleRate,
-                minBpm,
-                maxBpm,
-                normalizedStartSeconds,
-                cancellationToken);
+            return AnalyzePcm(samples, audio.SampleRate, minBpm, maxBpm, normalizedStartSeconds, cancellationToken);
         }
     }
 
@@ -142,16 +151,16 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             throw new AudioRhythmException(
                 AudioRhythmError.MediaNotFound,
                 $"Media file not found: {fullPath}",
-                fullPath);
+                fullPath
+            );
         }
 
         var source = new SoundSource();
         source.ReadFrom(UriHelper.CreateFromPath(fullPath));
-        var resource = (SoundSource.Resource)source.ToResource(new CompositionContext(MediaTime.Zero)
-        {
-            Decoders = decoders,
-            DisableResourceShare = true
-        });
+        var resource = (SoundSource.Resource)
+            source.ToResource(
+                new CompositionContext(MediaTime.Zero) { Decoders = decoders, DisableResourceShare = true }
+            );
 
         try
         {
@@ -159,18 +168,21 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             {
                 throw new AudioRhythmException(
                     AudioRhythmError.CodecUnavailable,
-                    $"No audio decoder could open '{fullPath}'.");
+                    $"No audio decoder could open '{fullPath}'."
+                );
             }
 
             int sampleRate = resource.SampleRate;
-            double durationSeconds = resource.Duration > MediaTime.Zero
-                ? resource.Duration.ToSeconds()
-                : resource.MediaReader.AudioInfo.NumSamples.ToDouble() / Math.Max(1, sampleRate);
+            double durationSeconds =
+                resource.Duration > MediaTime.Zero
+                    ? resource.Duration.ToSeconds()
+                    : resource.MediaReader.AudioInfo.NumSamples.ToDouble() / Math.Max(1, sampleRate);
             if (durationSeconds <= 0)
             {
                 throw new AudioRhythmException(
                     AudioRhythmError.CodecUnavailable,
-                    $"Audio duration could not be read from '{fullPath}'.");
+                    $"Audio duration could not be read from '{fullPath}'."
+                );
             }
 
             return new AudioRhythmFile(resource, fullPath, sampleRate, durationSeconds);
@@ -188,7 +200,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double expectedBpmMin,
         double expectedBpmMax,
         double timeOffsetSeconds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (sampleRate <= 0)
         {
@@ -258,33 +271,30 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             maxBpm,
             timeOffsetSeconds,
             hopSeconds,
-            cancellationToken);
-        double[] strongOnsets = onsets
-            .Select(onset => RoundSeconds(onset.TimeSeconds))
-            .ToArray();
+            cancellationToken
+        );
+        double[] strongOnsets = onsets.Select(onset => RoundSeconds(onset.TimeSeconds)).ToArray();
 
         return new AudioRhythmAnalysis(
             sampleRate,
-            new AudioRhythmWindow(
-                RoundSeconds(timeOffsetSeconds),
-                RoundSeconds(durationSeconds)),
+            new AudioRhythmWindow(RoundSeconds(timeOffsetSeconds), RoundSeconds(durationSeconds)),
             RoundBpm(estimate.Bpm),
             Math.Round(estimate.Confidence, 3, MidpointRounding.AwayFromZero),
             estimate.BeatTimesSeconds.Select(RoundSeconds).ToArray(),
-            strongOnsets);
+            strongOnsets
+        );
     }
 
     private static AudioRhythmAnalysis Empty(int sampleRate, double timeOffsetSeconds, double durationSeconds)
     {
         return new AudioRhythmAnalysis(
             sampleRate,
-            new AudioRhythmWindow(
-                RoundSeconds(timeOffsetSeconds),
-                RoundSeconds(durationSeconds)),
+            new AudioRhythmWindow(RoundSeconds(timeOffsetSeconds), RoundSeconds(durationSeconds)),
             0,
             0,
             [],
-            []);
+            []
+        );
     }
 
     private static double[] CombineNovelty(double[] energyNovelty, double[] fluxNovelty)
@@ -324,10 +334,12 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             double previous = i == 0 ? double.NegativeInfinity : novelty[i - 1];
             double next = i == novelty.Length - 1 ? double.NegativeInfinity : novelty[i + 1];
             bool localMaximum = novelty[i] >= previous && novelty[i] > next;
-            if (!localMaximum
+            if (
+                !localMaximum
                 || novelty[i] < threshold
                 || novelty[i] < MinimumPeakNovelty
-                || i - lastPeak < refractoryFrames)
+                || i - lastPeak < refractoryFrames
+            )
             {
                 continue;
             }
@@ -366,7 +378,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double maxBpm,
         double timeOffsetSeconds,
         double hopSeconds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (onsets.Count < 2)
         {
@@ -435,15 +448,27 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
 
         double refinedBpm = RefineTempo(onsets, bpmEstimate, minBpm, maxBpm, hopSeconds, cancellationToken);
         double beatIntervalSeconds = 60d / refinedBpm;
-        double phase = SelectBeatPhase(onsets, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds, cancellationToken);
+        double phase = SelectBeatPhase(
+            onsets,
+            beatIntervalSeconds,
+            timeOffsetSeconds,
+            windowDurationSeconds,
+            cancellationToken
+        );
         phase = RefineBeatPhase(onsets, phase, beatIntervalSeconds);
         double[] beatTimes = BuildBeatGrid(
-            phase, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds, hopSeconds);
+            phase,
+            beatIntervalSeconds,
+            timeOffsetSeconds,
+            windowDurationSeconds,
+            hopSeconds
+        );
         double alignment = BeatAlignmentScore(onsets, beatTimes);
         double confidence = Math.Clamp(
             (0.45 * Math.Min(1, onsets.Count / 8d)) + (0.35 * concentration) + (0.20 * alignment),
             0,
-            1);
+            1
+        );
         return new RhythmEstimate(refinedBpm, confidence, beatTimes);
     }
 
@@ -454,7 +479,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double minBpm,
         double maxBpm,
         double hopSeconds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         double firstTimeSeconds = onsets[0].TimeSeconds;
         double span = onsets[^1].TimeSeconds - firstTimeSeconds;
@@ -466,8 +492,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double minFrequency = minBpm / 60d;
         double maxFrequency = maxBpm / 60d;
         double center = Math.Clamp(bpm / 60d, minFrequency, maxFrequency);
-        double reach = (center * Math.Min(TempoReachFractionCap, hopSeconds * center))
-                       + (HistogramBinWidthBpm / 2d / 60d);
+        double reach =
+            (center * Math.Min(TempoReachFractionCap, hopSeconds * center)) + (HistogramBinWidthBpm / 2d / 60d);
 
         double[] times = new double[onsets.Count];
         double[] strengths = new double[onsets.Count];
@@ -500,7 +526,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
                 maxFrequency,
                 blockReal,
                 blockImag,
-                cancellationToken);
+                cancellationToken
+            );
             if (blockSeconds >= span)
             {
                 break;
@@ -521,7 +548,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             maxFrequency,
             blockReal,
             blockImag,
-            cancellationToken);
+            cancellationToken
+        );
         return 60d * center;
     }
 
@@ -536,7 +564,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double maxFrequency,
         double[] blockReal,
         double[] blockImag,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         double bestFrequency = Math.Clamp(center, minFrequency, maxFrequency);
         double bestScore = double.NegativeInfinity;
@@ -561,7 +590,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double frequency,
         double blockSeconds,
         double[] blockReal,
-        double[] blockImag)
+        double[] blockImag
+    )
     {
         int blockCount = Math.Max(1, (int)Math.Ceiling(times[^1] / blockSeconds));
         double total = 0;
@@ -594,7 +624,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double beatIntervalSeconds,
         double timeOffsetSeconds,
         double windowDurationSeconds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // The onsets come in time order, so each beat finds its nearest one by binary search.
         double[] onsetTimes = [.. onsets.Select(onset => onset.TimeSeconds)];
@@ -603,7 +634,13 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         foreach (OnsetPeak onset in onsets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            double score = ScoreBeatPhase(onsetTimes, onset.TimeSeconds, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds);
+            double score = ScoreBeatPhase(
+                onsetTimes,
+                onset.TimeSeconds,
+                beatIntervalSeconds,
+                timeOffsetSeconds,
+                windowDurationSeconds
+            );
             if (score > bestScore)
             {
                 bestScore = score;
@@ -639,7 +676,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double phase,
         double beatIntervalSeconds,
         double timeOffsetSeconds,
-        double windowDurationSeconds)
+        double windowDurationSeconds
+    )
     {
         double score = 0;
         double windowEnd = timeOffsetSeconds + windowDurationSeconds;
@@ -677,7 +715,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double beatIntervalSeconds,
         double timeOffsetSeconds,
         double windowDurationSeconds,
-        double hopSeconds)
+        double hopSeconds
+    )
     {
         var beats = new List<double>();
         double windowEnd = timeOffsetSeconds + windowDurationSeconds;
@@ -746,7 +785,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             throw new AudioRhythmException(
                 AudioRhythmError.ValidationRejected,
                 "startSeconds must be a finite non-negative number.",
-                seconds.Value.ToString("R"));
+                seconds.Value.ToString("R")
+            );
         }
 
         return seconds.Value;
@@ -764,7 +804,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             throw new AudioRhythmException(
                 AudioRhythmError.ValidationRejected,
                 "durationSeconds must be a finite positive number.",
-                seconds.Value.ToString("R"));
+                seconds.Value.ToString("R")
+            );
         }
 
         return Math.Min(seconds.Value, availableDurationSeconds);
@@ -778,7 +819,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         {
             throw new AudioRhythmException(
                 AudioRhythmError.ValidationRejected,
-                "expectedBpmMin and expectedBpmMax must be finite numbers.");
+                "expectedBpmMin and expectedBpmMax must be finite numbers."
+            );
         }
 
         normalizedMin = Math.Max(DefaultMinBpm, normalizedMin);
@@ -787,22 +829,18 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         {
             throw new AudioRhythmException(
                 AudioRhythmError.ValidationRejected,
-                "The BPM constraint must overlap the supported 60-200 BPM range.");
+                "The BPM constraint must overlap the supported 60-200 BPM range."
+            );
         }
 
         return (normalizedMin, normalizedMax);
     }
 
-    private static double RoundSeconds(double seconds)
-        => Math.Round(seconds, 4, MidpointRounding.AwayFromZero);
+    private static double RoundSeconds(double seconds) => Math.Round(seconds, 4, MidpointRounding.AwayFromZero);
 
-    private static double RoundBpm(double bpm)
-        => Math.Round(bpm, 2, MidpointRounding.AwayFromZero);
+    private static double RoundBpm(double bpm) => Math.Round(bpm, 2, MidpointRounding.AwayFromZero);
 
     private readonly record struct OnsetPeak(double TimeSeconds, double Strength);
 
-    private sealed record RhythmEstimate(
-        double Bpm,
-        double Confidence,
-        IReadOnlyList<double> BeatTimesSeconds);
+    private sealed record RhythmEstimate(double Bpm, double Confidence, IReadOnlyList<double> BeatTimesSeconds);
 }

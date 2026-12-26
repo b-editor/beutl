@@ -64,8 +64,16 @@ public class RenderTargetSnapshotAsyncTests
             using Bitmap current = VulkanTestEnvironment.InvokeOnRenderThread(target.Snapshot);
             Assert.Multiple(() =>
             {
-                Assert.That(ReadRed(requested, 8, 8), Is.EqualTo(1f).Within(1e-3f), "the read must keep the white it was queued behind");
-                Assert.That(ReadRed(current, 8, 8), Is.EqualTo(0f).Within(1e-3f), "the target itself must hold the later black");
+                Assert.That(
+                    ReadRed(requested, 8, 8),
+                    Is.EqualTo(1f).Within(1e-3f),
+                    "the read must keep the white it was queued behind"
+                );
+                Assert.That(
+                    ReadRed(current, 8, 8),
+                    Is.EqualTo(0f).Within(1e-3f),
+                    "the target itself must hold the later black"
+                );
             });
         }
         finally
@@ -96,9 +104,11 @@ public class RenderTargetSnapshotAsyncTests
         try
         {
             using Bitmap snapshot = await pending;
-            Assert.That(flushes,
+            Assert.That(
+                flushes,
                 Is.EqualTo(new[] { ImmediateCanvasFlushKind.PrepareForSamplingSubmit }),
-                "An asynchronous readback must submit the surface without waiting for the GPU to finish it.");
+                "An asynchronous readback must submit the surface without waiting for the GPU to finish it."
+            );
         }
         finally
         {
@@ -152,7 +162,13 @@ public class RenderTargetSnapshotAsyncTests
     public async Task SurfaceReadback_FailsWhenItsDispatcherShutsDownBeforeTheReadCompletes()
     {
         Dispatcher dispatcher = Dispatcher.Spawn();
-        var destination = new Bitmap(4, 4, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        var destination = new Bitmap(
+            4,
+            4,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         var readback = new RenderTarget.SurfaceReadback(destination);
         var polled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -169,7 +185,8 @@ public class RenderTargetSnapshotAsyncTests
 
         Assert.That(
             async () => await readback.Completion.WaitAsync(TimeSpan.FromSeconds(5)),
-            Throws.InstanceOf<OperationCanceledException>());
+            Throws.InstanceOf<OperationCanceledException>()
+        );
         Assert.That(destination.IsDisposed, Is.True);
     }
 
@@ -178,7 +195,7 @@ public class RenderTargetSnapshotAsyncTests
     {
         // Off the render thread, RenderTarget.Create rasters on the CPU, where Skia reads synchronously.
         using RenderTarget target = RenderTarget.Create(16, 16)
-                                    ?? throw new InvalidOperationException("Could not create a raster render target.");
+            ?? throw new InvalidOperationException("Could not create a raster render target.");
         target.Value.Canvas.Clear(SKColors.White);
 
         Task<Bitmap> pending = target.SnapshotAsync();
@@ -196,8 +213,9 @@ public class RenderTargetSnapshotAsyncTests
             SKSurface.Create(
                 graphics.SkiaContext,
                 false,
-                new SKImageInfo(8, 8, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear()))
-            ?? throw new InvalidOperationException("Could not create a GPU surface."));
+                new SKImageInfo(8, 8, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())
+            ) ?? throw new InvalidOperationException("Could not create a GPU surface.")
+        );
         // Built on a thread pool thread, as a caller-supplied surface can be, so no dispatcher owns the target and
         // nothing says which thread its context belongs to.
         RenderTarget target = await Task.Run(() => (RenderTarget)new DispatcherlessRenderTarget(surface, 8, 8));
@@ -214,7 +232,11 @@ public class RenderTargetSnapshotAsyncTests
             using Bitmap snapshot = await pending;
             Assert.Multiple(() =>
             {
-                Assert.That(completedOnReturn, Is.True, "Only the calling thread is known to own the context, so the read must not wait for a poll elsewhere.");
+                Assert.That(
+                    completedOnReturn,
+                    Is.True,
+                    "Only the calling thread is known to own the context, so the read must not wait for a poll elsewhere."
+                );
                 Assert.That(ReadRed(snapshot, 4, 4), Is.EqualTo(1f).Within(1e-3f));
             });
         }
@@ -287,7 +309,8 @@ public class RenderTargetSnapshotAsyncTests
 
             Assert.That(
                 async () => await readback.Completion.WaitAsync(TimeSpan.FromSeconds(5)),
-                Throws.InstanceOf<ObjectDisposedException>());
+                Throws.InstanceOf<ObjectDisposedException>()
+            );
             Assert.That(destination.IsDisposed, Is.True);
         }
         finally
@@ -308,11 +331,13 @@ public class RenderTargetSnapshotAsyncTests
             readback.PollUntilComplete(
                 dispatcher,
                 () => throw new InvalidOperationException("The context could not be polled."),
-                () => false);
+                () => false
+            );
 
             Assert.That(
                 async () => await readback.Completion.WaitAsync(TimeSpan.FromSeconds(5)),
-                Throws.InstanceOf<InvalidOperationException>().With.Message.EqualTo("The context could not be polled."));
+                Throws.InstanceOf<InvalidOperationException>().With.Message.EqualTo("The context could not be polled.")
+            );
             Assert.That(destination.IsDisposed, Is.True);
         }
         finally
@@ -365,7 +390,8 @@ public class RenderTargetSnapshotAsyncTests
             Assert.That(
                 polled.Task.Wait(TimeSpan.FromSeconds(5)),
                 Is.True,
-                "A poll has to get its turn behind work that never lets the queue empty.");
+                "A poll has to get its turn behind work that never lets the queue empty."
+            );
         }
         finally
         {
@@ -374,8 +400,8 @@ public class RenderTargetSnapshotAsyncTests
         }
     }
 
-    private static Bitmap CreateReadbackBitmap()
-        => new(4, 4, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+    private static Bitmap CreateReadbackBitmap() =>
+        new(4, 4, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
 
     private sealed class DispatcherlessRenderTarget(SKSurface surface, int width, int height)
         : RenderTarget(surface, width, height);
@@ -383,7 +409,7 @@ public class RenderTargetSnapshotAsyncTests
     private static RenderTarget CreateGpuTarget(int width, int height)
     {
         return RenderTarget.Create(width, height)
-               ?? throw new InvalidOperationException("Could not create a GPU render target.");
+            ?? throw new InvalidOperationException("Could not create a GPU render target.");
     }
 
     private static float ReadRed(Bitmap bitmap, int x, int y)

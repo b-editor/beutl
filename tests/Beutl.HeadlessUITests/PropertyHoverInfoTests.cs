@@ -39,33 +39,39 @@ public class PropertyHoverInfoTests
         {
             Header = "Enabled",
             Description = "Enable rendering",
-            HoverInfo = "Enable rendering\nType: bool"
+            HoverInfo = "Enable rendering\nType: bool",
         };
         var reference = new ReferenceEditor
         {
             Header = "Brush",
             Description = "Fill brush",
-            HoverInfo = "Fill brush\nType: Brush"
+            HoverInfo = "Fill brush\nType: Brush",
         };
         var standalone = new StringEditor { Header = "Standalone", Description = "Plain help" };
         var window = new Window
         {
             Content = new StackPanel { Children = { normal, settings, boolean, reference, standalone } },
             Width = 520,
-            Height = 380
+            Height = 380,
         };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             string rich = model.HoverInfo.Value!;
-            TextBlock normalHeader = normal.GetVisualDescendants().OfType<TextBlock>()
+            TextBlock normalHeader = normal
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Single(text => text.Name == "PART_HeaderTextBlock");
             OptionsDisplayItem settingsItem = settings.GetVisualDescendants().OfType<OptionsDisplayItem>().Single();
             CheckBox booleanHeader = boolean.GetVisualDescendants().OfType<CheckBox>().Single();
-            TextBlock referenceHeader = reference.GetVisualDescendants().OfType<TextBlock>()
+            TextBlock referenceHeader = reference
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Single(text => text.Text == "Brush");
-            TextBlock standaloneHeader = standalone.GetVisualDescendants().OfType<TextBlock>()
+            TextBlock standaloneHeader = standalone
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Single(text => text.Name == "PART_HeaderTextBlock");
 
             Assert.Multiple(() =>
@@ -104,22 +110,33 @@ public class PropertyHoverInfoTests
         var factory = new FactoryNode<RectShape>();
         graph.Nodes.Add(factory);
         var services = TestShell.CreateEditorContextMock();
-        services.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+        services
+            .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+            .Returns(TestShell.Configuration);
         services.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
         services.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         services.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
-        services.Setup(x => x.GetService(typeof(IPropertyEditorFactory)))
+        services
+            .Setup(x => x.GetService(typeof(IPropertyEditorFactory)))
             .Returns(new Mock<IPropertyEditorFactory>().Object);
         using var graphModel = new NodeGraphViewModel(graph, services.Object);
-        InputPortViewModel opacity = graphModel.Nodes.Single().Items.OfType<InputPortViewModel>()
+        InputPortViewModel opacity = graphModel
+            .Nodes.Single()
+            .Items.OfType<InputPortViewModel>()
             .Single(item => item.Model?.Name.Value == nameof(Drawable.Opacity));
         var row = new NodePortView { DataContext = opacity };
-        var window = new Window { Content = row, Width = 300, Height = 90 };
+        var window = new Window
+        {
+            Content = row,
+            Width = 300,
+            Height = 90,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            TextBlock label = row.GetVisualDescendants().OfType<TextBlock>()
+            TextBlock label = row.GetVisualDescendants()
+                .OfType<TextBlock>()
                 .Single(text => text.Text == opacity.Name.Value);
             string? tip = ToolTip.GetTip(label) as string;
 
@@ -139,7 +156,8 @@ public class PropertyHoverInfoTests
 
     private static void Capture(Window window, string name)
     {
-        if (Environment.GetEnvironmentVariable("BEUTL_PROPERTY_HOVER_CAPTURE") is not { Length: > 0 } directory) return;
+        if (Environment.GetEnvironmentVariable("BEUTL_PROPERTY_HOVER_CAPTURE") is not { Length: > 0 } directory)
+            return;
         Directory.CreateDirectory(directory);
         using var image = window.CaptureRenderedFrame();
         image?.Save(Path.Combine(directory, $"{name}.png"), PngBitmapEncoderOptions.Default);

@@ -15,15 +15,21 @@ public readonly record struct CefInstallResult(bool Installed, string? Failure, 
     internal const string DownloadingMessage =
         "CEF, which draws HTML pages, is being downloaded; the page is drawn when it is installed.";
 
-    internal static CefInstallResult From(RuntimeComponentResult result) => result switch
-    {
-        { IsInstalled: true } => new CefInstallResult(true, null),
-        { IsInstalling: true } => new CefInstallResult(false, DownloadingMessage, Installing: true),
-        // These say it all.
-        { Failure: { Kind: RuntimeComponentFailureKind.Unsupported or RuntimeComponentFailureKind.Declined } failure }
-            => new CefInstallResult(false, failure.Message),
-        _ => new CefInstallResult(false, $"CEF, which draws HTML pages, could not be downloaded: {result.Failure?.Message}"),
-    };
+    internal static CefInstallResult From(RuntimeComponentResult result) =>
+        result switch
+        {
+            { IsInstalled: true } => new CefInstallResult(true, null),
+            { IsInstalling: true } => new CefInstallResult(false, DownloadingMessage, Installing: true),
+            // These say it all.
+            {
+                Failure:
+                { Kind: RuntimeComponentFailureKind.Unsupported or RuntimeComponentFailureKind.Declined } failure
+            } => new CefInstallResult(false, failure.Message),
+            _ => new CefInstallResult(
+                false,
+                $"CEF, which draws HTML pages, could not be downloaded: {result.Failure?.Message}"
+            ),
+        };
 }
 
 /// <summary>
@@ -59,8 +65,8 @@ public interface ICefInstallPolicy
     /// drawn do, through <see cref="TryEnsureInstalled"/>. The default asks that on a thread of the pool.
     /// </summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
-    Task WaitForInstallAsync(CancellationToken cancellationToken)
-        => Task.Run(() => TryEnsureInstalled(cancellationToken, out _), cancellationToken);
+    Task WaitForInstallAsync(CancellationToken cancellationToken) =>
+        Task.Run(() => TryEnsureInstalled(cancellationToken, out _), cancellationToken);
 
     /// <summary>
     /// Says, once, what the policy did to install CEF while a page or a render waited for it, so that what a render or an export reports can

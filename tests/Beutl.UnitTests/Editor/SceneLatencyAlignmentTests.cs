@@ -95,8 +95,11 @@ public class SceneLatencyAlignmentTests
         const int rate = 48001;
         const int frames = rate + 520;
         int[] impulses = [0, Latency - 1, Latency, rate - 1, rate, frames - 1];
-        AudioTestWaves.WithTemporaryWave(rate, frames,
-            i => impulses.Contains(i) ? (0.125f, -0.0625f) : (0f, 0f), source =>
+        AudioTestWaves.WithTemporaryWave(
+            rate,
+            frames,
+            i => impulses.Contains(i) ? (0.125f, -0.0625f) : (0f, 0f),
+            source =>
             {
                 Scene scene = CreateScene(frames, rate: rate);
                 AddSound(scene, source, 0, frames, rate: rate);
@@ -110,7 +113,8 @@ public class SceneLatencyAlignmentTests
                 AssertImpulses(first, 0, rate, peaks);
                 AssertImpulses(last, rate, frames - rate, peaks);
                 AssertExportMatches(scene, first, last);
-            });
+            }
+        );
     }
 
     [Test]
@@ -216,25 +220,30 @@ public class SceneLatencyAlignmentTests
     public void AnEditIsHeardFromTheStartOfTheNextBlock(bool inNestedScene)
     {
         const int frames = 2 * Rate;
-        AudioTestWaves.WithTemporaryWave(Rate, frames, _ => (0.125f, 0.125f), source =>
-        {
-            Scene nested = CreateScene(frames);
-            AddSound(nested, source, 0, frames);
-            Scene parent = CreateScene(frames);
-            AddSound(parent, source, 0, frames, CreateLimiter());
-            var embed = new Element { Length = { Value = SampleTime(frames) }, ZIndex = { Value = 1 } };
-            embed.AddObject(new SceneSound { ReferencedScene = { Value = nested } });
-            parent.Children.Add(embed);
-            using var preview = CreateComposer(parent);
-            MediaTime end = parent.Duration.Value;
+        AudioTestWaves.WithTemporaryWave(
+            Rate,
+            frames,
+            _ => (0.125f, 0.125f),
+            source =>
+            {
+                Scene nested = CreateScene(frames);
+                AddSound(nested, source, 0, frames);
+                Scene parent = CreateScene(frames);
+                AddSound(parent, source, 0, frames, CreateLimiter());
+                var embed = new Element { Length = { Value = SampleTime(frames) }, ZIndex = { Value = 1 } };
+                embed.AddObject(new SceneSound { ReferencedScene = { Value = nested } });
+                parent.Children.Add(embed);
+                using var preview = CreateComposer(parent);
+                MediaTime end = parent.Duration.Value;
 
-            using var first = preview.ComposePlayback(SampleRange(0, Rate), end)!;
-            ((Sound)(inNestedScene ? nested : parent).Children[0].Objects[0]).Gain.Value = 50;
-            using var second = preview.ComposePlayback(SampleRange(Rate, Rate), end)!;
+                using var first = preview.ComposePlayback(SampleRange(0, Rate), end)!;
+                ((Sound)(inNestedScene ? nested : parent).Children[0].Objects[0]).Gain.Value = 50;
+                using var second = preview.ComposePlayback(SampleRange(Rate, Rate), end)!;
 
-            Assert.That(first.GetChannelData(0).ToArray(), Is.All.EqualTo(0.25f));
-            Assert.That(second.GetChannelData(0).ToArray(), Is.All.EqualTo(0.1875f));
-        });
+                Assert.That(first.GetChannelData(0).ToArray(), Is.All.EqualTo(0.25f));
+                Assert.That(second.GetChannelData(0).ToArray(), Is.All.EqualTo(0.1875f));
+            }
+        );
     }
 
     [TestCase(false)]
@@ -278,7 +287,10 @@ public class SceneLatencyAlignmentTests
                     float sample = Sample(ch, i);
                     expected[i] = BitConverter.SingleToInt32Bits(0f + sample + sample);
                 }
-                Assert.That(audio.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits), Is.EqualTo(expected));
+                Assert.That(
+                    audio.GetChannelData(ch).ToArray().Select(BitConverter.SingleToInt32Bits),
+                    Is.EqualTo(expected)
+                );
             }
             AssertExportMatches(scene, audio);
         });
@@ -293,14 +305,16 @@ public class SceneLatencyAlignmentTests
         {
             Scene scene = CreateScene(frames);
             LimiterEffect animated = CreateLimiter(10f);
-            animated.Lookahead.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-            {
-                KeyFrames =
+            animated.Lookahead.SetKeyFrameAnimation(
+                new KeyFrameAnimation<float>
                 {
-                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 10f } },
-                    new KeyFrame<float> { KeyTime = { Value = SampleTime(frames) }, Value = { Value = 10f } },
-                },
-            });
+                    KeyFrames =
+                    {
+                        new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 10f } },
+                        new KeyFrame<float> { KeyTime = { Value = SampleTime(frames) }, Value = { Value = 10f } },
+                    },
+                }
+            );
 
             AddSound(scene, source, 0, frames);
             AddSound(scene, source, 0, frames, CreateLimiter());
@@ -319,7 +333,11 @@ public class SceneLatencyAlignmentTests
         using var progress = new Subject<MediaTime>();
         using var export = new SampleProviderImpl(scene, composer, rate, progress);
         int remaining = (int)export.SampleCount;
-        List<int>[] actual = [[], []];
+        List<int>[] actual =
+        [
+            [],
+            [],
+        ];
         while (remaining > 0)
         {
             int count = Math.Min(1024, remaining);
@@ -332,21 +350,28 @@ public class SceneLatencyAlignmentTests
         for (int ch = 0; ch < actual.Length; ch++)
         {
             int channel = ch;
-            var expected = previewBlocks.SelectMany(buffer => buffer.GetChannelData(channel).ToArray())
+            var expected = previewBlocks
+                .SelectMany(buffer => buffer.GetChannelData(channel).ToArray())
                 .Select(BitConverter.SingleToInt32Bits);
             Assert.That(actual[ch], Is.EqualTo(expected), $"Export channel {ch}");
         }
     }
 
-    private static Scene CreateScene(int frames, int start = 0, int rate = Rate)
-        => new(32, 32, "audio-alignment")
+    private static Scene CreateScene(int frames, int start = 0, int rate = Rate) =>
+        new(32, 32, "audio-alignment")
         {
             Start = { Value = SampleTime(start, rate) },
             Duration = { Value = AudioProcessContext.GetDurationForSampleCount(frames, rate) },
         };
 
-    private static void AddSound(Scene scene, SoundSource source, int start, int frames, AudioEffect? effect = null,
-        int rate = Rate)
+    private static void AddSound(
+        Scene scene,
+        SoundSource source,
+        int start,
+        int frames,
+        AudioEffect? effect = null,
+        int rate = Rate
+    )
     {
         var element = new Element
         {
@@ -354,32 +379,44 @@ public class SceneLatencyAlignmentTests
             Length = { Value = AudioProcessContext.GetDurationForSampleCount(frames, rate) },
             ZIndex = { Value = scene.Children.Count },
         };
-        element.AddObject(new SourceSound
-        {
-            Source = { Value = source },
-            OffsetPosition = { Value = SampleTime(start, rate) },
-            Effect = { Value = effect },
-        });
+        element.AddObject(
+            new SourceSound
+            {
+                Source = { Value = source },
+                OffsetPosition = { Value = SampleTime(start, rate) },
+                Effect = { Value = effect },
+            }
+        );
         scene.Children.Add(element);
     }
 
-    private static SceneComposer CreateComposer(Scene scene, int rate = Rate)
-        => new(scene, new SceneRenderServices(TestFonts.Manager, TestMediaHelper.CreateRegistry()),
-            disableResourceShare: true, forceOriginalSource: true)
-        { SampleRate = rate };
+    private static SceneComposer CreateComposer(Scene scene, int rate = Rate) =>
+        new(
+            scene,
+            new SceneRenderServices(TestFonts.Manager, TestMediaHelper.CreateRegistry()),
+            disableResourceShare: true,
+            forceOriginalSource: true
+        )
+        {
+            SampleRate = rate,
+        };
 
-    private static LimiterEffect CreateLimiter(float lookahead = 5f)
-        => new() { Lookahead = { Value = lookahead }, Threshold = { Value = 0f } };
+    private static LimiterEffect CreateLimiter(float lookahead = 5f) =>
+        new() { Lookahead = { Value = lookahead }, Threshold = { Value = 0f } };
 
     private static MediaTime SampleTime(int sample, int rate = Rate) => MediaTime.FromSamples(sample, rate);
 
     private static TimeRange SampleRange(int start, int count) => new(SampleTime(start), SampleTime(count));
 
-    private static void WithImpulseWave(int frames, int[] impulses, Action<SoundSource> body)
-        => AudioTestWaves.WithTemporaryWave(Rate, frames,
-            i => impulses.Contains(i) ? (0.125f, -0.0625f) : (0f, 0f), body);
+    private static void WithImpulseWave(int frames, int[] impulses, Action<SoundSource> body) =>
+        AudioTestWaves.WithTemporaryWave(Rate, frames, i => impulses.Contains(i) ? (0.125f, -0.0625f) : (0f, 0f), body);
 
-    private static void AssertImpulses(AudioBuffer buffer, int start, int length, params (int Position, int Count)[] peaks)
+    private static void AssertImpulses(
+        AudioBuffer buffer,
+        int start,
+        int length,
+        params (int Position, int Count)[] peaks
+    )
     {
         Assert.That(buffer.SampleCount, Is.EqualTo(length));
         Assert.That(buffer.ChannelCount, Is.EqualTo(2));
@@ -392,7 +429,11 @@ public class SceneLatencyAlignmentTests
                     expected[position - start] = (ch == 0 ? 0.125f : -0.0625f) * count;
             }
 
-            Assert.That(buffer.GetChannelData(ch).ToArray(), Is.EqualTo(expected), $"Channel {ch}, start sample {start}");
+            Assert.That(
+                buffer.GetChannelData(ch).ToArray(),
+                Is.EqualTo(expected),
+                $"Channel {ch}, start sample {start}"
+            );
         }
     }
 }

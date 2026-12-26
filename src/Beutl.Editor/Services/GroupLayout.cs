@@ -23,7 +23,9 @@ internal sealed class GroupLayout
     public static readonly GroupLayout None = new([], []);
 
     private GroupLayout(
-        Dictionary<Element, GroupBoxLayout> boxes, Dictionary<Element, (double Start, double End)[]> timeOutside)
+        Dictionary<Element, GroupBoxLayout> boxes,
+        Dictionary<Element, (double Start, double End)[]> timeOutside
+    )
     {
         Boxes = boxes;
         TimeOutside = timeOutside;
@@ -41,37 +43,47 @@ internal sealed class GroupLayout
     /// Whether an edit that the scene reports can change its groups: an element that moves, or comes or goes, a portal, or
     /// what the object of a group holds itself. Other edits of what an element shows leave the groups as they are.
     /// </summary>
-    public static bool IsAffectedBy(object? sender)
-        => sender is Element or Scene || (sender is IProperty property && IsAffectedBy(property));
+    public static bool IsAffectedBy(object? sender) =>
+        sender is Element or Scene || (sender is IProperty property && IsAffectedBy(property));
 
-    private static bool IsAffectedBy(IProperty property) => property.GetOwnerObject() switch
-    {
-        PortalObject => true,
-        IFlowInputOperator => property is IListProperty || property.ValueType.IsAssignableTo(typeof(EngineObject)),
-        // One of the objects in there is turned on or off, such as the sky of a 3D scene.
-        EngineObject { HierarchicalParent: IFlowInputOperator } obj => property == obj.IsEnabled,
-        _ => false,
-    };
+    private static bool IsAffectedBy(IProperty property) =>
+        property.GetOwnerObject() switch
+        {
+            PortalObject => true,
+            IFlowInputOperator => property is IListProperty || property.ValueType.IsAssignableTo(typeof(EngineObject)),
+            // One of the objects in there is turned on or off, such as the sky of a 3D scene.
+            EngineObject { HierarchicalParent: IFlowInputOperator } obj => property == obj.IsEnabled,
+            _ => false,
+        };
 
     public static GroupLayout Create(Scene scene, GroupDrag? drag = null)
     {
-        if (scene.GroupElements.Count == 0) return None;
+        if (scene.GroupElements.Count == 0)
+            return None;
 
         GroupSpan[] spans = [.. scene.GroupElements.Select(group => drag?.GetSpan(group) ?? group.Span)];
         Dictionary<Element, List<Element>> members = spans.ToDictionary(
-            span => span.Group.Element, span => GetMembers(scene, span, drag));
+            span => span.Group.Element,
+            span => GetMembers(scene, span, drag)
+        );
         var boxes = new Dictionary<Element, GroupBoxLayout>();
         foreach (GroupSpan span in spans)
         {
             Element element = span.Group.Element;
             bool isEmpty = members[element].Count == 0 && !span.Group.HasContentOfItsOwn;
             long rows = span.LastLayer - span.Layer;
-            if (rows == 0 && isEmpty && !scene.ElementIndex.Intersects(span.Layer + 1, span.Range, drag?.Elements)) rows = 1;
+            if (rows == 0 && isEmpty && !scene.ElementIndex.Intersects(span.Layer + 1, span.Range, drag?.Elements))
+                rows = 1;
             // An empty group shows one row in any case.
-            bool hasSpareRows = drag is null && span.Group.CanResize && !span.Group.Fits(members[element]) && !(isEmpty && rows == 1);
+            bool hasSpareRows =
+                drag is null && span.Group.CanResize && !span.Group.Fits(members[element]) && !(isEmpty && rows == 1);
             boxes[element] = new GroupBoxLayout(
-                span.Layer, (int)Math.Min(rows, int.MaxValue), (int)(span.Group.GetContentEnd(members[element]) - span.Group.Layer),
-                isEmpty, hasSpareRows);
+                span.Layer,
+                (int)Math.Min(rows, int.MaxValue),
+                (int)(span.Group.GetContentEnd(members[element]) - span.Group.Layer),
+                isEmpty,
+                hasSpareRows
+            );
         }
 
         return new GroupLayout(boxes, GetTimeOutside(spans, members, drag));
@@ -83,28 +95,38 @@ internal sealed class GroupLayout
         scene.ElementIndex.Query(span.Range.Start, span.Range.End, candidates);
         List<Element> members =
         [
-            .. candidates.Where(candidate => drag?.Elements.Contains(candidate) != true
-                                             && span.Holds(candidate, candidate.ZIndex.Value, candidate.Range))
+            .. candidates.Where(candidate =>
+                drag?.Elements.Contains(candidate) != true
+                && span.Holds(candidate, candidate.ZIndex.Value, candidate.Range)
+            ),
         ];
         if (drag is not null)
         {
-            members.AddRange(drag.Elements.Where(element =>
-                element != span.Group.Element && drag.GetPlace(element) is var place
-                && (drag.Target == span.Group.Element || span.Holds(element, place.Layer, place.Range))));
+            members.AddRange(
+                drag.Elements.Where(element =>
+                    element != span.Group.Element
+                    && drag.GetPlace(element) is var place
+                    && (drag.Target == span.Group.Element || span.Holds(element, place.Layer, place.Range))
+                )
+            );
         }
 
         return members;
     }
 
     private static Dictionary<Element, (double Start, double End)[]> GetTimeOutside(
-        GroupSpan[] spans, Dictionary<Element, List<Element>> members, GroupDrag? drag)
+        GroupSpan[] spans,
+        Dictionary<Element, List<Element>> members,
+        GroupDrag? drag
+    )
     {
         var holders = new Dictionary<Element, List<GroupSpan>>();
         foreach (GroupSpan span in spans)
         {
             foreach (Element member in members[span.Group.Element])
             {
-                if (!holders.TryGetValue(member, out List<GroupSpan>? list)) holders.Add(member, list = []);
+                if (!holders.TryGetValue(member, out List<GroupSpan>? list))
+                    holders.Add(member, list = []);
                 list.Add(span);
             }
         }
@@ -117,7 +139,8 @@ internal sealed class GroupLayout
             IEnumerable<TimeRange> covered = groups
                 .Where(group => !groups.Any(inner => members[group.Group.Element].Contains(inner.Group.Element)))
                 .Select(group => drag?.GetShownRange(group.Group.Element) ?? group.Range);
-            if (Subtract(range, covered) is { Length: > 0 } parts) outside.Add(element, parts);
+            if (Subtract(range, covered) is { Length: > 0 } parts)
+                outside.Add(element, parts);
         }
 
         return outside;
@@ -130,12 +153,16 @@ internal sealed class GroupLayout
         MediaTime time = range.Start;
         foreach (TimeRange cover in covered.OrderBy(cover => cover.Start))
         {
-            if (cover.Start >= range.End) break;
-            if (cover.Start > time) Add(time, cover.Start);
-            if (cover.End > time) time = cover.End;
+            if (cover.Start >= range.End)
+                break;
+            if (cover.Start > time)
+                Add(time, cover.Start);
+            if (cover.End > time)
+                time = cover.End;
         }
 
-        if (time < range.End) Add(time, range.End);
+        if (time < range.End)
+            Add(time, range.End);
         return [.. parts];
 
         void Add(MediaTime start, MediaTime end)

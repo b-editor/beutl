@@ -161,10 +161,12 @@ public class ContourTracerTests
         // With ApproxSimple, a rectangle contour should have significantly fewer
         // points than its perimeter (roughly 4 corners instead of ~20 perimeter pixels)
         var outerContour = contours[0];
-        Assert.That(outerContour.Length, Is.LessThanOrEqualTo(8),
-            "ApproxSimple should compress straight edges of a rectangle");
-        Assert.That(outerContour.Length, Is.GreaterThanOrEqualTo(4),
-            "Rectangle contour should have at least 4 points");
+        Assert.That(
+            outerContour.Length,
+            Is.LessThanOrEqualTo(8),
+            "ApproxSimple should compress straight edges of a rectangle"
+        );
+        Assert.That(outerContour.Length, Is.GreaterThanOrEqualTo(4), "Rectangle contour should have at least 4 points");
     }
 
     [Test]
@@ -178,10 +180,8 @@ public class ContourTracerTests
         {
             foreach (var point in contour)
             {
-                Assert.That(point.X, Is.InRange(0, bitmap.Width - 1),
-                    $"X coordinate {point.X} out of bounds");
-                Assert.That(point.Y, Is.InRange(0, bitmap.Height - 1),
-                    $"Y coordinate {point.Y} out of bounds");
+                Assert.That(point.X, Is.InRange(0, bitmap.Width - 1), $"X coordinate {point.X} out of bounds");
+                Assert.That(point.Y, Is.InRange(0, bitmap.Height - 1), $"Y coordinate {point.Y} out of bounds");
             }
         }
     }
@@ -219,8 +219,7 @@ public class ContourTracerTests
         Assert.That(contours.List, Has.Count.GreaterThanOrEqualTo(1));
 
         var contour = contours[0];
-        Assert.That(contour.Length, Is.GreaterThanOrEqualTo(6),
-            "L-shape should have at least 6 corner points");
+        Assert.That(contour.Length, Is.GreaterThanOrEqualTo(6), "L-shape should have at least 6 corner points");
     }
 
     [Test]
@@ -271,8 +270,11 @@ public class ContourTracerTests
                 if (parentIndices[i] >= 0)
                 {
                     hasHoleWithParent = true;
-                    Assert.That(parentIndices[i], Is.LessThan(contours.Count),
-                        $"Parent index {parentIndices[i]} must be within contours range");
+                    Assert.That(
+                        parentIndices[i],
+                        Is.LessThan(contours.Count),
+                        $"Parent index {parentIndices[i]} must be within contours range"
+                    );
                     break;
                 }
             }
@@ -297,8 +299,11 @@ public class ContourTracerTests
 
             for (int i = 0; i < parentIndices.Count; i++)
             {
-                Assert.That(parentIndices[i], Is.EqualTo(-1),
-                    $"Contour {i} should have no parent (separate filled rects have no holes)");
+                Assert.That(
+                    parentIndices[i],
+                    Is.EqualTo(-1),
+                    $"Contour {i} should have no parent (separate filled rects have no holes)"
+                );
             }
         }
     }
@@ -340,8 +345,11 @@ public class ContourTracerTests
                 int p = parentIndices[i];
                 if (p >= 0)
                 {
-                    Assert.That(parentIndices[p], Is.EqualTo(-1),
-                        $"Hole contour {i}'s parent ({p}) should itself be a top-level contour");
+                    Assert.That(
+                        parentIndices[p],
+                        Is.EqualTo(-1),
+                        $"Hole contour {i}'s parent ({p}) should itself be a top-level contour"
+                    );
                 }
             }
         }
@@ -367,8 +375,11 @@ public class ContourTracerTests
         using (contours)
         using (parentIndices)
         {
-            Assert.That(contours.Count, Is.EqualTo(3),
-                "Should have exactly 3 contours: outer ring, its hole, and the inner shape");
+            Assert.That(
+                contours.Count,
+                Is.EqualTo(3),
+                "Should have exactly 3 contours: outer ring, its hole, and the inner shape"
+            );
 
             int topLevelCount = 0;
             int holeCount = 0;
@@ -380,7 +391,11 @@ public class ContourTracerTests
                     holeCount++;
             }
 
-            Assert.That(topLevelCount, Is.EqualTo(2), "Should have 2 top-level outer contours (outer ring + inner shape)");
+            Assert.That(
+                topLevelCount,
+                Is.EqualTo(2),
+                "Should have 2 top-level outer contours (outer ring + inner shape)"
+            );
             Assert.That(holeCount, Is.EqualTo(1), "Should have exactly 1 hole contour (inner boundary of outer ring)");
         }
     }

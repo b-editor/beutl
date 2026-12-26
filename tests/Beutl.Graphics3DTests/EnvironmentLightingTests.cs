@@ -47,48 +47,60 @@ public sealed class EnvironmentLightingTests
     public void SixWorldDirections_ReflectTheSkyboxInTheExpectedFaces()
     {
         GpuTestEnvironment.EnsureAvailable();
-        WithImage(96, 48, (x, y) => y < 12 ? SKColors.Red
-            : y >= 36 ? SKColors.Blue
-            : x < 12 || x >= 84 ? SKColors.Magenta
-            : x < 36 ? SKColors.Lime : x < 60 ? SKColors.Cyan : SKColors.Yellow, image =>
-        {
-            GpuTestEnvironment.InvokeOnRenderThread(() =>
+        WithImage(
+            96,
+            48,
+            (x, y) =>
+                y < 12 ? SKColors.Red
+                : y >= 36 ? SKColors.Blue
+                : x < 12 || x >= 84 ? SKColors.Magenta
+                : x < 36 ? SKColors.Lime
+                : x < 60 ? SKColors.Cyan
+                : SKColors.Yellow,
+            image =>
             {
-                var skybox = new EquirectangularSkybox
+                GpuTestEnvironment.InvokeOnRenderThread(() =>
                 {
-                    Texture = { Value = image },
-                    LightsScene = { Value = true },
-                    ShowBackground = { Value = false },
-                };
-                using var scene = new TestScene(skybox);
-                var sphere = new Sphere3D
-                {
-                    Radius = { Value = 100f },
-                    Material = { Value = Metal(Colors.White, 0.04f) },
-                };
-                scene.Scene.Objects.Add(sphere);
+                    var skybox = new EquirectangularSkybox
+                    {
+                        Texture = { Value = image },
+                        LightsScene = { Value = true },
+                        ShowBackground = { Value = false },
+                    };
+                    using var scene = new TestScene(skybox);
+                    var sphere = new Sphere3D
+                    {
+                        Radius = { Value = 100f },
+                        Material = { Value = Metal(Colors.White, 0.04f) },
+                    };
+                    scene.Scene.Objects.Add(sphere);
 
-                (Vector3 Direction, Color Expected)[] directions =
-                [
-                    (Vector3.UnitX, Colors.Cyan),
-                    (-Vector3.UnitX, Colors.Magenta),
-                    (Vector3.UnitY, Colors.Blue),
-                    (-Vector3.UnitY, Colors.Red),
-                    (Vector3.UnitZ, Colors.Lime),
-                    (-Vector3.UnitZ, Colors.Yellow),
-                ];
-                foreach ((Vector3 direction, Color expected) in directions)
-                {
-                    Look(scene.Camera, direction);
-                    Vector4 actual = scene.Render().Center;
-                    Vector4 expectedLinear = expected.ToLinear();
-                    Assert.That(Vector3.Distance(new Vector3(actual.X, actual.Y, actual.Z),
-                        new Vector3(expectedLinear.X, expectedLinear.Y, expectedLinear.Z)),
-                        Is.LessThan(0.06f),
-                        $"{direction}: expected {expected}, got {actual}");
-                }
-            });
-        });
+                    (Vector3 Direction, Color Expected)[] directions =
+                    [
+                        (Vector3.UnitX, Colors.Cyan),
+                        (-Vector3.UnitX, Colors.Magenta),
+                        (Vector3.UnitY, Colors.Blue),
+                        (-Vector3.UnitY, Colors.Red),
+                        (Vector3.UnitZ, Colors.Lime),
+                        (-Vector3.UnitZ, Colors.Yellow),
+                    ];
+                    foreach ((Vector3 direction, Color expected) in directions)
+                    {
+                        Look(scene.Camera, direction);
+                        Vector4 actual = scene.Render().Center;
+                        Vector4 expectedLinear = expected.ToLinear();
+                        Assert.That(
+                            Vector3.Distance(
+                                new Vector3(actual.X, actual.Y, actual.Z),
+                                new Vector3(expectedLinear.X, expectedLinear.Y, expectedLinear.Z)
+                            ),
+                            Is.LessThan(0.06f),
+                            $"{direction}: expected {expected}, got {actual}"
+                        );
+                    }
+                });
+            }
+        );
     }
 
     private const int OffCenterImageWidth = 96;
@@ -110,65 +122,74 @@ public sealed class EnvironmentLightingTests
     public void OffCenterReflections_FollowTheFaceDirectionMapping()
     {
         GpuTestEnvironment.EnsureAvailable();
-        WithImage(OffCenterImageWidth, OffCenterImageHeight,
-            (x, y) => BlockColor(x * OffCenterColumns / OffCenterImageWidth,
-                y * OffCenterRows / OffCenterImageHeight), image =>
-        {
-            GpuTestEnvironment.InvokeOnRenderThread(() =>
+        WithImage(
+            OffCenterImageWidth,
+            OffCenterImageHeight,
+            (x, y) => BlockColor(x * OffCenterColumns / OffCenterImageWidth, y * OffCenterRows / OffCenterImageHeight),
+            image =>
             {
-                var skybox = new EquirectangularSkybox
+                GpuTestEnvironment.InvokeOnRenderThread(() =>
                 {
-                    Texture = { Value = image },
-                    LightsScene = { Value = true },
-                    ShowBackground = { Value = false },
-                };
-                using var scene = new TestScene(skybox);
-                scene.Scene.Objects.Add(new Sphere3D
-                {
-                    Radius = { Value = 100f },
-                    Material = { Value = Metal(Colors.White, 0.04f) },
-                });
-
-                var coveredFaces = new HashSet<int>();
-                for (int row = 0; row < OffCenterRows; row++)
-                {
-                    for (int column = 0; column < OffCenterColumns; column++)
+                    var skybox = new EquirectangularSkybox
                     {
-                        // Aim at each color block center so filtering stays inside one block.
-                        float u = (column + 0.5f) / OffCenterColumns;
-                        float v = (row + 0.5f) / OffCenterRows;
-                        float longitude = (u - 0.5f) * MathF.PI * 2f;
-                        float theta = v * MathF.PI;
-                        float sinTheta = MathF.Sin(theta);
-                        Vector3 environment = new(
-                            MathF.Cos(longitude) * sinTheta,
-                            MathF.Cos(theta),
-                            MathF.Sin(longitude) * sinTheta);
-                        Vector3 world = Vector3.Normalize(new Vector3(environment.X, -environment.Y, -environment.Z));
+                        Texture = { Value = image },
+                        LightsScene = { Value = true },
+                        ShowBackground = { Value = false },
+                    };
+                    using var scene = new TestScene(skybox);
+                    scene.Scene.Objects.Add(
+                        new Sphere3D { Radius = { Value = 100f }, Material = { Value = Metal(Colors.White, 0.04f) } }
+                    );
 
-                        float ax = MathF.Abs(world.X);
-                        float ay = MathF.Abs(world.Y);
-                        float az = MathF.Abs(world.Z);
-                        int face = ax >= ay && ax >= az ? (world.X > 0 ? 0 : 1)
-                            : ay >= az ? (world.Y > 0 ? 2 : 3)
-                            : (world.Z > 0 ? 4 : 5);
-                        coveredFaces.Add(face);
+                    var coveredFaces = new HashSet<int>();
+                    for (int row = 0; row < OffCenterRows; row++)
+                    {
+                        for (int column = 0; column < OffCenterColumns; column++)
+                        {
+                            // Aim at each color block center so filtering stays inside one block.
+                            float u = (column + 0.5f) / OffCenterColumns;
+                            float v = (row + 0.5f) / OffCenterRows;
+                            float longitude = (u - 0.5f) * MathF.PI * 2f;
+                            float theta = v * MathF.PI;
+                            float sinTheta = MathF.Sin(theta);
+                            Vector3 environment = new(
+                                MathF.Cos(longitude) * sinTheta,
+                                MathF.Cos(theta),
+                                MathF.Sin(longitude) * sinTheta
+                            );
+                            Vector3 world = Vector3.Normalize(
+                                new Vector3(environment.X, -environment.Y, -environment.Z)
+                            );
 
-                        SKColor block = BlockColor(column, row);
-                        Vector4 expected = Color.FromRgb(block.Red, block.Green, block.Blue).ToLinear();
+                            float ax = MathF.Abs(world.X);
+                            float ay = MathF.Abs(world.Y);
+                            float az = MathF.Abs(world.Z);
+                            int face =
+                                ax >= ay && ax >= az ? (world.X > 0 ? 0 : 1)
+                                : ay >= az ? (world.Y > 0 ? 2 : 3)
+                                : (world.Z > 0 ? 4 : 5);
+                            coveredFaces.Add(face);
 
-                        Look(scene.Camera, world);
-                        Vector4 actual = scene.Render().Center;
-                        Assert.That(Vector3.Distance(new Vector3(actual.X, actual.Y, actual.Z),
-                            new Vector3(expected.X, expected.Y, expected.Z)),
-                            Is.LessThan(0.05f),
-                            $"block ({column}, {row}) face {face} world {world}: expected {expected}, got {actual}");
+                            SKColor block = BlockColor(column, row);
+                            Vector4 expected = Color.FromRgb(block.Red, block.Green, block.Blue).ToLinear();
+
+                            Look(scene.Camera, world);
+                            Vector4 actual = scene.Render().Center;
+                            Assert.That(
+                                Vector3.Distance(
+                                    new Vector3(actual.X, actual.Y, actual.Z),
+                                    new Vector3(expected.X, expected.Y, expected.Z)
+                                ),
+                                Is.LessThan(0.05f),
+                                $"block ({column}, {row}) face {face} world {world}: expected {expected}, got {actual}"
+                            );
+                        }
                     }
-                }
 
-                Assert.That(coveredFaces, Is.EquivalentTo(new[] { 0, 1, 2, 3, 4, 5 }));
-            });
-        });
+                    Assert.That(coveredFaces, Is.EquivalentTo(new[] { 0, 1, 2, 3, 4, 5 }));
+                });
+            }
+        );
     }
 
     // Reflections pass through the face matrices twice, once for the capture and once for the filtered maps, so a wrong
@@ -177,52 +198,66 @@ public sealed class EnvironmentLightingTests
     public void DiffuseLight_MatchesAnIntegralOverTheEnvironment()
     {
         GpuTestEnvironment.EnsureAvailable();
-        WithImage(OffCenterImageWidth, OffCenterImageHeight,
-            (x, y) => DiffuseBlockColor(x * OffCenterColumns / OffCenterImageWidth,
-                y * OffCenterRows / OffCenterImageHeight), image =>
-        {
-            GpuTestEnvironment.InvokeOnRenderThread(() =>
+        WithImage(
+            OffCenterImageWidth,
+            OffCenterImageHeight,
+            (x, y) =>
+                DiffuseBlockColor(x * OffCenterColumns / OffCenterImageWidth, y * OffCenterRows / OffCenterImageHeight),
+            image =>
             {
-                var skybox = new EquirectangularSkybox
+                GpuTestEnvironment.InvokeOnRenderThread(() =>
                 {
-                    Texture = { Value = image },
-                    LightsScene = { Value = true },
-                    ShowBackground = { Value = false },
-                };
-                using var scene = new TestScene(skybox);
-                scene.Scene.Objects.Add(new Sphere3D
-                {
-                    Radius = { Value = 100f },
-                    Material = { Value = Dielectric(Colors.White, 1f) },
-                });
-
-                // Every axis leads once, so that each cube face is also read away from its center. The lengths differ
-                // because SwiftShader picks a wrong face exactly at a cube corner.
-                foreach (Vector3 scale in (Vector3[])[new(1f, 0.8f, 0.6f), new(0.6f, 1f, 0.8f), new(0.8f, 0.6f, 1f)])
-                {
-                    for (int corner = 0; corner < 8; corner++)
+                    var skybox = new EquirectangularSkybox
                     {
-                        Vector3 normal = Vector3.Normalize(scale * new Vector3(
-                            (corner & 1) == 0 ? 1 : -1, (corner & 2) == 0 ? 1 : -1, (corner & 4) == 0 ? 1 : -1));
-                        Look(scene.Camera, normal);
-                        Vector4 actual = scene.Render().Center;
-                        // 4% is reflected instead of scattered.
-                        Vector3 expected = IntegrateDiffuse(normal) * 0.96f;
-                        Assert.That(Vector3.Distance(new Vector3(actual.X, actual.Y, actual.Z), expected),
-                            Is.LessThan(0.01f), $"normal {normal}: expected {expected}, got {actual}");
+                        Texture = { Value = image },
+                        LightsScene = { Value = true },
+                        ShowBackground = { Value = false },
+                    };
+                    using var scene = new TestScene(skybox);
+                    scene.Scene.Objects.Add(
+                        new Sphere3D { Radius = { Value = 100f }, Material = { Value = Dielectric(Colors.White, 1f) } }
+                    );
+
+                    // Every axis leads once, so that each cube face is also read away from its center. The lengths differ
+                    // because SwiftShader picks a wrong face exactly at a cube corner.
+                    foreach (
+                        Vector3 scale in (Vector3[])[new(1f, 0.8f, 0.6f), new(0.6f, 1f, 0.8f), new(0.8f, 0.6f, 1f)]
+                    )
+                    {
+                        for (int corner = 0; corner < 8; corner++)
+                        {
+                            Vector3 normal = Vector3.Normalize(
+                                scale
+                                    * new Vector3(
+                                        (corner & 1) == 0 ? 1 : -1,
+                                        (corner & 2) == 0 ? 1 : -1,
+                                        (corner & 4) == 0 ? 1 : -1
+                                    )
+                            );
+                            Look(scene.Camera, normal);
+                            Vector4 actual = scene.Render().Center;
+                            // 4% is reflected instead of scattered.
+                            Vector3 expected = IntegrateDiffuse(normal) * 0.96f;
+                            Assert.That(
+                                Vector3.Distance(new Vector3(actual.X, actual.Y, actual.Z), expected),
+                                Is.LessThan(0.01f),
+                                $"normal {normal}: expected {expected}, got {actual}"
+                            );
+                        }
                     }
-                }
-            });
-        });
+                });
+            }
+        );
 
         // Three separate bright patches, none of them symmetric to another.
-        static SKColor DiffuseBlockColor(int column, int row) => (column, row) switch
-        {
-            (1, 1) => SKColors.Red,
-            (4, 2) => SKColors.Lime,
-            (6, 1) or (7, 3) => SKColors.Blue,
-            _ => SKColors.Black,
-        };
+        static SKColor DiffuseBlockColor(int column, int row) =>
+            (column, row) switch
+            {
+                (1, 1) => SKColors.Red,
+                (4, 2) => SKColors.Lime,
+                (6, 1) or (7, 3) => SKColors.Blue,
+                _ => SKColors.Black,
+            };
 
         static Vector3 IntegrateDiffuse(Vector3 normal)
         {
@@ -240,7 +275,8 @@ public sealed class EnvironmentLightingTests
                     var world = new Vector3(
                         MathF.Cos(longitude) * MathF.Sin(theta),
                         -MathF.Cos(theta),
-                        -MathF.Sin(longitude) * MathF.Sin(theta));
+                        -MathF.Sin(longitude) * MathF.Sin(theta)
+                    );
                     float weight = MathF.Max(Vector3.Dot(normal, world), 0f) * MathF.Sin(theta);
                     SKColor color = DiffuseBlockColor(x * OffCenterColumns / Width, y * OffCenterRows / Height);
                     sum += new Vector3(color.Red, color.Green, color.Blue) / 255f * weight;
@@ -267,21 +303,21 @@ public sealed class EnvironmentLightingTests
             foreach (float roughness in (float[])[0f, 0.3f, 0.5f, 0.7f, 1f])
             {
                 scene.Scene.Objects.Clear();
-                scene.Scene.Objects.Add(new Sphere3D
-                {
-                    Radius = { Value = 100f },
-                    Material = { Value = Metal(Colors.White, roughness) },
-                });
+                scene.Scene.Objects.Add(
+                    new Sphere3D { Radius = { Value = 100f }, Material = { Value = Metal(Colors.White, roughness) } }
+                );
                 Vector4 metal = scene.Render().Center;
-                Assert.That(Vector4.Distance(metal, Vector4.One), Is.LessThan(0.05f), $"metal roughness {roughness}: {metal}");
+                Assert.That(
+                    Vector4.Distance(metal, Vector4.One),
+                    Is.LessThan(0.05f),
+                    $"metal roughness {roughness}: {metal}"
+                );
             }
 
             scene.Scene.Objects.Clear();
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Dielectric(Colors.White, 1f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D { Radius = { Value = 100f }, Material = { Value = Dielectric(Colors.White, 1f) } }
+            );
             Vector4 dielectric = scene.Render().Center;
             Assert.That(dielectric.X, Is.InRange(0.9f, 1.05f), "dielectric red");
             Assert.That(dielectric.Y, Is.InRange(0.9f, 1.05f), "dielectric green");
@@ -293,47 +329,55 @@ public sealed class EnvironmentLightingTests
     public void RoughnessBlursTheReflectionAcrossTheHorizon()
     {
         GpuTestEnvironment.EnsureAvailable();
-        WithImage(32, 16, (_, y) => y < 8 ? SKColors.Red : SKColors.Blue, image =>
-        {
-            GpuTestEnvironment.InvokeOnRenderThread(() =>
+        WithImage(
+            32,
+            16,
+            (_, y) => y < 8 ? SKColors.Red : SKColors.Blue,
+            image =>
             {
-                var skybox = new EquirectangularSkybox
+                GpuTestEnvironment.InvokeOnRenderThread(() =>
                 {
-                    Texture = { Value = image },
-                    LightsScene = { Value = true },
-                    ShowBackground = { Value = false },
-                };
-                using var scene = new TestScene(skybox, width: 128, height: 128);
-                var sphere = new Sphere3D
-                {
-                    Radius = { Value = 100f },
-                    Material = { Value = Metal(Colors.White, 0.1f) },
-                };
-                scene.Scene.Objects.Add(sphere);
-                Look(scene.Camera, -Vector3.UnitZ);
-
-                int sharpMixed = CountMixedPixels(scene.Render());
-                sphere.Material.Value = Metal(Colors.White, 0.8f);
-                int blurredMixed = CountMixedPixels(scene.Render());
-
-                Assert.That(sharpMixed, Is.GreaterThan(0));
-                Assert.That(blurredMixed, Is.GreaterThan(sharpMixed * 2),
-                    $"Transition should be wider at roughness 0.8 ({blurredMixed}) than 0.1 ({sharpMixed}).");
-
-                static int CountMixedPixels(Frame frame)
-                {
-                    int mixed = 0;
-                    for (int y = 0; y < frame.Size.Height; y++)
+                    var skybox = new EquirectangularSkybox
                     {
-                        Vector4 pixel = frame.Pixel(frame.Size.Width / 2, y);
-                        if (MathF.Min(pixel.X, pixel.Z) > 0.03f && MathF.Max(pixel.X, pixel.Z) > 0.1f)
-                            mixed++;
-                    }
+                        Texture = { Value = image },
+                        LightsScene = { Value = true },
+                        ShowBackground = { Value = false },
+                    };
+                    using var scene = new TestScene(skybox, width: 128, height: 128);
+                    var sphere = new Sphere3D
+                    {
+                        Radius = { Value = 100f },
+                        Material = { Value = Metal(Colors.White, 0.1f) },
+                    };
+                    scene.Scene.Objects.Add(sphere);
+                    Look(scene.Camera, -Vector3.UnitZ);
 
-                    return mixed;
-                }
-            });
-        });
+                    int sharpMixed = CountMixedPixels(scene.Render());
+                    sphere.Material.Value = Metal(Colors.White, 0.8f);
+                    int blurredMixed = CountMixedPixels(scene.Render());
+
+                    Assert.That(sharpMixed, Is.GreaterThan(0));
+                    Assert.That(
+                        blurredMixed,
+                        Is.GreaterThan(sharpMixed * 2),
+                        $"Transition should be wider at roughness 0.8 ({blurredMixed}) than 0.1 ({sharpMixed})."
+                    );
+
+                    static int CountMixedPixels(Frame frame)
+                    {
+                        int mixed = 0;
+                        for (int y = 0; y < frame.Size.Height; y++)
+                        {
+                            Vector4 pixel = frame.Pixel(frame.Size.Width / 2, y);
+                            if (MathF.Min(pixel.X, pixel.Z) > 0.03f && MathF.Max(pixel.X, pixel.Z) > 0.1f)
+                                mixed++;
+                        }
+
+                        return mixed;
+                    }
+                });
+            }
+        );
     }
 
     [Test]
@@ -347,11 +391,9 @@ public sealed class EnvironmentLightingTests
             skybox.LightsScene.Value = true;
             using var scene = new TestScene(skybox);
             scene.Scene.BackgroundColor.Value = Colors.Transparent;
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Dielectric(Colors.White, 1f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D { Radius = { Value = 100f }, Material = { Value = Dielectric(Colors.White, 1f) } }
+            );
             Look(scene.Camera, -Vector3.UnitZ);
 
             Frame frame = scene.Render();
@@ -377,19 +419,24 @@ public sealed class EnvironmentLightingTests
             ProceduralSkybox skybox = SolidSky(Color.FromRgb(160, 160, 160));
             skybox.LightsScene.Value = true;
             using var scene = new TestScene(skybox);
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Dielectric(Color.FromRgb(160, 160, 160), 0.8f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D
+                {
+                    Radius = { Value = 100f },
+                    Material = { Value = Dielectric(Color.FromRgb(160, 160, 160), 0.8f) },
+                }
+            );
             Look(scene.Camera, -Vector3.UnitZ);
 
             Frame single = scene.Render();
             skybox.LightingIntensity.Value = 2f;
             Frame doubled = scene.Render();
 
-            Assert.That(Vector4.Distance(doubled.Pixel(2, 2), single.Pixel(2, 2)), Is.LessThan(0.005f),
-                "Background should not change with LightingIntensity.");
+            Assert.That(
+                Vector4.Distance(doubled.Pixel(2, 2), single.Pixel(2, 2)),
+                Is.LessThan(0.005f),
+                "Background should not change with LightingIntensity."
+            );
             for (int channel = 0; channel < 3; channel++)
             {
                 float before = single.Center[channel];
@@ -409,11 +456,9 @@ public sealed class EnvironmentLightingTests
             ProceduralSkybox skybox = SolidSky(Colors.White);
             skybox.LightsScene.Value = true;
             using var scene = new TestScene(skybox, ambientIntensity: 1f);
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Dielectric(Colors.White, 1f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D { Radius = { Value = 100f }, Material = { Value = Dielectric(Colors.White, 1f) } }
+            );
             Look(scene.Camera, -Vector3.UnitZ);
 
             foreach (float intensity in (float[])[1f, 0.5f, 0.01f, 0f])
@@ -444,11 +489,9 @@ public sealed class EnvironmentLightingTests
             skybox.ShowBackground.Value = false;
             using var scene = new TestScene(skybox, ambientIntensity: 1f);
             scene.Scene.AmbientColor.Value = Colors.Red;
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Dielectric(Colors.White, 1f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D { Radius = { Value = 100f }, Material = { Value = Dielectric(Colors.White, 1f) } }
+            );
             Look(scene.Camera, -Vector3.UnitZ);
 
             Frame full = scene.Render();
@@ -487,11 +530,9 @@ public sealed class EnvironmentLightingTests
                 ShowBackground = { Value = false },
             };
             using var scene = new TestScene(skybox);
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Metal(Colors.White, 0.04f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D { Radius = { Value = 100f }, Material = { Value = Metal(Colors.White, 0.04f) } }
+            );
             Look(scene.Camera, -Vector3.UnitY);
 
             Vector4 before = scene.Render().Center;
@@ -512,11 +553,9 @@ public sealed class EnvironmentLightingTests
             ProceduralSkybox skybox = SolidSky(Colors.Red);
             skybox.LightsScene.Value = true;
             using var scene = new TestScene(skybox);
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Dielectric(Colors.White, 0.8f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D { Radius = { Value = 100f }, Material = { Value = Dielectric(Colors.White, 0.8f) } }
+            );
             Look(scene.Camera, -Vector3.UnitZ);
             scene.Render();
             Assert.That(scene.CaptureCount, Is.EqualTo(1));
@@ -548,11 +587,9 @@ public sealed class EnvironmentLightingTests
                 ShowBackground = { Value = false },
             };
             using var scene = new TestScene(skybox);
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Dielectric(Colors.White, 1f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D { Radius = { Value = 100f }, Material = { Value = Dielectric(Colors.White, 1f) } }
+            );
             Look(scene.Camera, -Vector3.UnitZ);
             scene.Render();
             int before = scene.CaptureCount;
@@ -560,8 +597,11 @@ public sealed class EnvironmentLightingTests
 
             rectangle.Fill.Value = new SolidColorBrush(Colors.Lime);
             scene.Render();
-            Assert.That(scene.CaptureCount, Is.GreaterThan(before),
-                "Changing the drawable must capture the changed environment.");
+            Assert.That(
+                scene.CaptureCount,
+                Is.GreaterThan(before),
+                "Changing the drawable must capture the changed environment."
+            );
         });
     }
 
@@ -575,11 +615,9 @@ public sealed class EnvironmentLightingTests
             ProceduralSkybox skybox = SolidSky(Colors.White);
             skybox.LightsScene.Value = true;
             using var scene = new TestScene(skybox, antiAliasing: antiAliasing);
-            scene.Scene.Objects.Add(new Sphere3D
-            {
-                Radius = { Value = 100f },
-                Material = { Value = Dielectric(Colors.White, 1f) },
-            });
+            scene.Scene.Objects.Add(
+                new Sphere3D { Radius = { Value = 100f }, Material = { Value = Dielectric(Colors.White, 1f) } }
+            );
             Look(scene.Camera, -Vector3.UnitZ);
 
             Frame initial = scene.Render();
@@ -595,8 +633,8 @@ public sealed class EnvironmentLightingTests
         });
     }
 
-    private static ProceduralSkybox SolidSky(Color color)
-        => new()
+    private static ProceduralSkybox SolidSky(Color color) =>
+        new()
         {
             SkyColor = { Value = color },
             HorizonColor = { Value = color },
@@ -606,24 +644,24 @@ public sealed class EnvironmentLightingTests
             LightsScene = { Value = false },
         };
 
-    private static PBRMaterial Metal(Color albedo, float roughness)
-        => new()
+    private static PBRMaterial Metal(Color albedo, float roughness) =>
+        new()
         {
             Albedo = { Value = albedo },
             Metallic = { Value = 1f },
             Roughness = { Value = roughness },
         };
 
-    private static PBRMaterial Dielectric(Color albedo, float roughness)
-        => new()
+    private static PBRMaterial Dielectric(Color albedo, float roughness) =>
+        new()
         {
             Albedo = { Value = albedo },
             Metallic = { Value = 0f },
             Roughness = { Value = roughness },
         };
 
-    private static DrawableTextureSource MakeDrawableTexture(Color color)
-        => new()
+    private static DrawableTextureSource MakeDrawableTexture(Color color) =>
+        new()
         {
             Drawable =
             {
@@ -680,6 +718,7 @@ public sealed class EnvironmentLightingTests
     private sealed record Frame(Half[] Color, PixelSize Size, int SampleCount)
     {
         public Vector4 Center => Pixel(Size.Width / 2, Size.Height / 2);
+
         public Vector4 Pixel(int x, int y) => ReadPixel(Color, Size.Width, x, y);
     }
 
@@ -694,7 +733,8 @@ public sealed class EnvironmentLightingTests
             int width = Size,
             int height = Size,
             AntiAliasingMode antiAliasing = AntiAliasingMode.Off,
-            float ambientIntensity = 0f)
+            float ambientIntensity = 0f
+        )
         {
             Scene = new Scene3D
             {
@@ -720,14 +760,17 @@ public sealed class EnvironmentLightingTests
             _resource.Reconcile(Scene, _context, ref changed);
             _node.Update(_resource);
             var size = new PixelSize((int)_resource.RenderWidth, (int)_resource.RenderHeight);
-            using var renderer = new RenderNodeRenderer(_node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, size.Width, size.Height),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                _node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, size.Width, size.Height),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using var raster = renderer.Rasterize();
             var depth = new float[size.Width * size.Height];
             Assert.That(_resource.TryCopyDepth(depth, out PixelSize actual), Is.True);

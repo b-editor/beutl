@@ -6,8 +6,13 @@ public sealed class PathBoundaryTests
     public void IsPathInsideRoot_DoesNotFoldNonexistentPathComponents()
     {
         string parent = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        Assert.That(FilePathComparison.IsSameOrDescendant(Path.Combine(parent, "Project"),
-            Path.Combine(parent, "project", "sidecar.json")), Is.False);
+        Assert.That(
+            FilePathComparison.IsSameOrDescendant(
+                Path.Combine(parent, "Project"),
+                Path.Combine(parent, "project", "sidecar.json")
+            ),
+            Is.False
+        );
     }
 
     [Test]
@@ -22,7 +27,10 @@ public sealed class PathBoundaryTests
             bool sameDirectory = Directory.Exists(alternate);
             if (!sameDirectory)
                 Directory.CreateDirectory(alternate);
-            Assert.That(FilePathComparison.IsSameOrDescendant(root, Path.Combine(alternate, "sidecar.json")), Is.EqualTo(sameDirectory));
+            Assert.That(
+                FilePathComparison.IsSameOrDescendant(root, Path.Combine(alternate, "sidecar.json")),
+                Is.EqualTo(sameDirectory)
+            );
         }
         finally
         {
@@ -45,9 +53,15 @@ public sealed class PathBoundaryTests
             Directory.CreateSymbolicLink(alias, root);
             Assert.Multiple(() =>
             {
-                Assert.That(FilePathComparison.IsSameOrDescendant(root, Path.Combine(root, "escape", "new.json")), Is.False);
+                Assert.That(
+                    FilePathComparison.IsSameOrDescendant(root, Path.Combine(root, "escape", "new.json")),
+                    Is.False
+                );
                 Assert.That(FilePathComparison.IsSameOrDescendant(root, Path.Combine(alias, "new.json")), Is.True);
-                Assert.That(FilePathComparison.ResolveCanonicalPath(alias), Is.EqualTo(FilePathComparison.ResolveCanonicalPath(root)));
+                Assert.That(
+                    FilePathComparison.ResolveCanonicalPath(alias),
+                    Is.EqualTo(FilePathComparison.ResolveCanonicalPath(root))
+                );
             });
         }
         catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows())

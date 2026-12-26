@@ -21,8 +21,13 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
     public const string Account = "user-1";
 
     public SettingsSyncTestEnvironment(
-        FakeSettingsSyncServer server, FakeTimeProvider time, string machineName, OSPlatform? platform = null,
-        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null, ISettingsSyncPackageSource? packages = null)
+        FakeSettingsSyncServer server,
+        FakeTimeProvider time,
+        string machineName,
+        OSPlatform? platform = null,
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null,
+        ISettingsSyncPackageSource? packages = null
+    )
     {
         Server = server;
         Home = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-{Guid.NewGuid():N}");
@@ -33,14 +38,18 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
         Service = new SettingsSyncService(
             Store,
             Configuration,
-            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(Home, "keymap.json")), new NotificationService()),
+            new ContextCommandManager(
+                new ContextCommandSettingsStore(Path.Combine(Home, "keymap.json")),
+                new NotificationService()
+            ),
             Accounts,
             RunOnUiThread,
             time,
             SettingsSyncEnvironmentIdentity.Create(machineName, (platform ?? OSPlatform.Windows).ToString(), Home),
             "1.0.0-test",
             additionalDocuments,
-            packages);
+            packages
+        );
         Service.Start();
         SignIn();
     }
@@ -115,7 +124,11 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
         }
 
         public async Task<long> PutAsync(
-            string name, long? baseRevision, JsonObject content, CancellationToken cancellationToken)
+            string name,
+            long? baseRevision,
+            JsonObject content,
+            CancellationToken cancellationToken
+        )
         {
             await HoldAsync().ConfigureAwait(false);
             return await inner.PutAsync(name, baseRevision, content, cancellationToken).ConfigureAwait(false);

@@ -7,4 +7,5 @@ internal readonly record struct RenderExecutionStatistics(
     int SpirvShaderRunExecutions,
     int IntermediateTargetAcquisitions,
     int ProgramCacheHits,
-    int Synchronizations);
+    int Synchronizations
+);

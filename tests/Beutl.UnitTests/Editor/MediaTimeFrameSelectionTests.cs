@@ -36,10 +36,14 @@ public sealed class MediaTimeFrameSelectionTests
         for (int frame = 1; frame <= 600; frame++)
         {
             MediaTime time = MediaTime.FromFrames(frame, rate);
-            if (Saved(time).RoundToFrame(rate, MidpointRounding.AwayFromZero) != time
+            if (
+                Saved(time).RoundToFrame(rate, MidpointRounding.AwayFromZero) != time
                 || time.RoundToFrame(rate, MidpointRounding.ToNegativeInfinity) != time
-                || (time - one).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity) != MediaTime.FromFrames(frame - 1, rate)
-                || (time + one).RoundToFrame(rate, MidpointRounding.ToPositiveInfinity) != MediaTime.FromFrames(frame + 1, rate))
+                || (time - one).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity)
+                    != MediaTime.FromFrames(frame - 1, rate)
+                || (time + one).RoundToFrame(rate, MidpointRounding.ToPositiveInfinity)
+                    != MediaTime.FromFrames(frame + 1, rate)
+            )
             {
                 mismatches.Add($"frame {frame}");
             }
@@ -54,11 +58,20 @@ public sealed class MediaTimeFrameSelectionTests
         Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
 
         IReadOnlyList<OnionSkinSample> samples = OnionSkinHelper.EnumerateOnionSkinTimes(
-            100, MediaTime.Zero, MediaTime.FromSeconds(60), rate, 3, 3, 0.6f, 0.6f);
+            100,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(60),
+            rate,
+            3,
+            3,
+            0.6f,
+            0.6f
+        );
 
         Assert.That(
             samples.Select(sample => sample.Time),
-            Is.EqualTo(new[] { 97, 98, 99, 101, 102, 103 }.Select(frame => MediaTime.FromFrames(frame, rate))));
+            Is.EqualTo(new[] { 97, 98, 99, 101, 102, 103 }.Select(frame => MediaTime.FromFrames(frame, rate)))
+        );
     }
 
     // A playhead read back from a file falls just short of its frame, and still shows that frame and its neighbours.
@@ -68,9 +81,19 @@ public sealed class MediaTimeFrameSelectionTests
         Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
         MediaTime playhead = Saved(MediaTime.FromFrames(100, rate));
 
-        bool Affects(int frame) => OnionSkinHelper.IsEditAffectingPreview(
-            [new TimeRange(MediaTime.FromFrames(frame, rate), MediaTime.FromFrames(1, rate))],
-            playhead, true, 1, 0.5f, 1, 0.5f, rate, MediaTime.Zero, MediaTime.FromSeconds(60));
+        bool Affects(int frame) =>
+            OnionSkinHelper.IsEditAffectingPreview(
+                [new TimeRange(MediaTime.FromFrames(frame, rate), MediaTime.FromFrames(1, rate))],
+                playhead,
+                true,
+                1,
+                0.5f,
+                1,
+                0.5f,
+                rate,
+                MediaTime.Zero,
+                MediaTime.FromSeconds(60)
+            );
 
         Assert.Multiple(() =>
         {
@@ -81,6 +104,6 @@ public sealed class MediaTimeFrameSelectionTests
         });
     }
 
-    private static MediaTime Saved(MediaTime time)
-        => MediaTime.FromTicks(time.ToTicks(MidpointRounding.ToNegativeInfinity), MidpointRounding.ToPositiveInfinity);
+    private static MediaTime Saved(MediaTime time) =>
+        MediaTime.FromTicks(time.ToTicks(MidpointRounding.ToNegativeInfinity), MidpointRounding.ToPositiveInfinity);
 }

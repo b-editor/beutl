@@ -19,8 +19,10 @@ public sealed class LoadedProjectsTests
     public void Every_registry_of_an_application_is_on_one_ledger()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry first = new(app), second = new(app);
-        ProjectSession a = Add(first), b = Add(second);
+        ProjectSessionRegistry first = new(app),
+            second = new(app);
+        ProjectSession a = Add(first),
+            b = Add(second);
 
         Assert.Multiple(() =>
         {
@@ -40,8 +42,11 @@ public sealed class LoadedProjectsTests
     public void The_active_project_is_that_of_the_window_that_activated_last()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry first = new(app), second = new(app);
-        ProjectSession a = Add(first), b = Add(second), background = Add(second);
+        ProjectSessionRegistry first = new(app),
+            second = new(app);
+        ProjectSession a = Add(first),
+            b = Add(second),
+            background = Add(second);
 
         first.Activate(a);
         Assert.That(app.ActiveProject.Value, Is.SameAs(a.Project));
@@ -70,8 +75,11 @@ public sealed class LoadedProjectsTests
     public void The_active_project_is_never_that_of_a_window_that_is_not_current()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry first = new(app), second = new(app);
-        ProjectSession elsewhere = Add(first), from = Add(second), to = Add(second);
+        ProjectSessionRegistry first = new(app),
+            second = new(app);
+        ProjectSession elsewhere = Add(first),
+            from = Add(second),
+            to = Add(second);
         first.Activate(elsewhere);
         second.Activate(from);
         var seen = new List<Project?>();
@@ -92,8 +100,11 @@ public sealed class LoadedProjectsTests
     public void Once_told_the_ledger_follows_the_window_the_user_is_in()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry first = new(app), second = new(app);
-        ProjectSession a = Add(first), next = Add(first), b = Add(second);
+        ProjectSessionRegistry first = new(app),
+            second = new(app);
+        ProjectSession a = Add(first),
+            next = Add(first),
+            b = Add(second);
         first.Activate(a);
         second.Activate(b);
 
@@ -110,7 +121,9 @@ public sealed class LoadedProjectsTests
 
         second.Ledger.MakeCurrent(second);
         Assert.That(app.ActiveProject.Value, Is.SameAs(b.Project));
-        Assert.Throws<InvalidOperationException>(() => first.Ledger.MakeCurrent(new ProjectSessionRegistry(new BeutlApplication())));
+        Assert.Throws<InvalidOperationException>(() =>
+            first.Ledger.MakeCurrent(new ProjectSessionRegistry(new BeutlApplication()))
+        );
 
         // The window the user was in has gone, and nobody has said yet where the user is now.
         var third = new ProjectSessionRegistry(app);
@@ -125,8 +138,12 @@ public sealed class LoadedProjectsTests
     public void When_the_current_window_goes_the_one_before_it_takes_over()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry first = new(app), second = new(app), third = new(app);
-        ProjectSession a = Add(first), b = Add(second), c = Add(third);
+        ProjectSessionRegistry first = new(app),
+            second = new(app),
+            third = new(app);
+        ProjectSession a = Add(first),
+            b = Add(second),
+            c = Add(third);
         first.Activate(a);
         third.Activate(c);
         second.Activate(b);
@@ -157,7 +174,8 @@ public sealed class LoadedProjectsTests
     public void A_project_file_belongs_to_one_window_from_the_reservation_on()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry first = new(app), second = new(app);
+        ProjectSessionRegistry first = new(app),
+            second = new(app);
         string file = TwoMainWindows.WriteProject("reserved");
         // Another spelling of the same path.
         string alias = Path.Combine(Path.GetDirectoryName(file)!, "reserved", "..", Path.GetFileName(file));
@@ -165,7 +183,11 @@ public sealed class LoadedProjectsTests
         ProjectFileReservation reservation = first.TryReserve(file)!;
         using (ProjectFileReservation? again = first.TryReserve(alias))
         {
-            Assert.That(again, Is.Not.Null, "A newer request of the same window has the file beside the one it replaces.");
+            Assert.That(
+                again,
+                Is.Not.Null,
+                "A newer request of the same window has the file beside the one it replaces."
+            );
         }
 
         Assert.Multiple(() =>
@@ -198,7 +220,8 @@ public sealed class LoadedProjectsTests
     public async Task A_change_of_files_waits_for_the_openings_of_other_windows_and_holds_new_ones_back()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry changing = new(app), opening = new(app);
+        ProjectSessionRegistry changing = new(app),
+            opening = new(app);
         LoadedProjects ledger = changing.Ledger;
         IDisposable running = ledger.TryBeginOpening(opening)!;
         // Its own window is kept as it is by the project transition, so what runs there is not waited for.
@@ -227,7 +250,9 @@ public sealed class LoadedProjectsTests
     public async Task Changes_of_files_in_two_windows_take_turns()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry first = new(app), second = new(app), third = new(app);
+        ProjectSessionRegistry first = new(app),
+            second = new(app),
+            third = new(app);
         LoadedProjects ledger = first.Ledger;
         IDisposable turn = await ledger.HoldOpeningsAsync(first, CancellationToken.None);
         Task<IDisposable> next = ledger.HoldOpeningsAsync(second, CancellationToken.None).AsTask();
@@ -236,7 +261,12 @@ public sealed class LoadedProjectsTests
         HeadlessTestHelpers.Settle();
         Assert.That(next.IsCompleted, Is.False);
 
-        using (IDisposable own = await ledger.BeginOpeningAsync(first, CancellationToken.None).AsTask().WaitAsync(s_timeout))
+        using (
+            IDisposable own = await ledger
+                .BeginOpeningAsync(first, CancellationToken.None)
+                .AsTask()
+                .WaitAsync(s_timeout)
+        )
         {
             turn.Dispose();
             HeadlessTestHelpers.Settle();
@@ -254,7 +284,8 @@ public sealed class LoadedProjectsTests
     public async Task A_window_that_goes_gives_back_what_it_held()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry gone = new(app), left = new(app);
+        ProjectSessionRegistry gone = new(app),
+            left = new(app);
         LoadedProjects ledger = left.Ledger;
         string file = TwoMainWindows.WriteProject("left-behind");
         Assert.That(gone.TryReserve(file), Is.Not.Null);
@@ -351,7 +382,12 @@ public sealed class LoadedProjectsTests
         var app = new BeutlApplication();
         (ProjectSessionRegistry first, EditorService firstEditors) = CreateWindow(app);
         (ProjectSessionRegistry second, EditorService secondEditors) = CreateWindow(app);
-        var projects = new ProjectService(new ViewConfig(), TestShell.FontManager, TestShell.Notifications, secondEditors);
+        var projects = new ProjectService(
+            new ViewConfig(),
+            TestShell.FontManager,
+            TestShell.Notifications,
+            secondEditors
+        );
         using IDisposable services = second.AddServices(projects, secondEditors);
         EditorWorkspace own = firstEditors.WorkspaceFor(Add(first, TwoMainWindows.WriteProject("changed")));
 
@@ -387,7 +423,8 @@ public sealed class LoadedProjectsTests
     public void The_ledger_keeps_no_editor_service_alive()
     {
         var app = new BeutlApplication();
-        ProjectSessionRegistry registry = new(app), other = new(app);
+        ProjectSessionRegistry registry = new(app),
+            other = new(app);
         string file = TwoMainWindows.WriteProject("collected");
         ProjectSession session = Add(registry, file);
         registry.Activate(session);
@@ -405,10 +442,17 @@ public sealed class LoadedProjectsTests
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         static (WeakReference Editors, WeakReference Workspace) CreateAndForget(
-            ProjectSessionRegistry registry, ProjectSession session)
+            ProjectSessionRegistry registry,
+            ProjectSession session
+        )
         {
             EditorService editors = CreateEditors(registry);
-            var projects = new ProjectService(new ViewConfig(), TestShell.FontManager, TestShell.Notifications, editors);
+            var projects = new ProjectService(
+                new ViewConfig(),
+                TestShell.FontManager,
+                TestShell.Notifications,
+                editors
+            );
             registry.AddServices(projects, editors);
             return (new WeakReference(editors), new WeakReference(editors.WorkspaceFor(session)));
         }
@@ -458,15 +502,18 @@ public sealed class LoadedProjectsTests
         return (registry, CreateEditors(registry));
     }
 
-    private static EditorService CreateEditors(ProjectSessionRegistry registry)
-        => new(new ExtensionProvider(new ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), registry);
+    private static EditorService CreateEditors(ProjectSessionRegistry registry) =>
+        new(new ExtensionProvider(new ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), registry);
 
-    private static ProjectSession Add(ProjectSessionRegistry registry, string? file = null)
-        => registry.Add(
+    private static ProjectSession Add(ProjectSessionRegistry registry, string? file = null) =>
+        registry.Add(
             new Project
             {
                 // A session holds a project that is in a file; nothing has to be there.
-                Uri = UriHelper.CreateFromPath(file ?? Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")),
+                Uri = UriHelper.CreateFromPath(
+                    file ?? Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")
+                ),
             },
-            TestShell.FontManager.Fork());
+            TestShell.FontManager.Fork()
+        );
 }

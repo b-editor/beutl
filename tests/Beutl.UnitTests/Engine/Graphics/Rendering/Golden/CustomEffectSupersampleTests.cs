@@ -42,9 +42,7 @@ public class CustomEffectSupersampleTests
         };
         for (int index = 0; index <= 10; index++)
         {
-            gradient.GradientStops.Add(new GradientStop(
-                index % 2 == 0 ? Colors.Red : Colors.Blue,
-                index / 10f));
+            gradient.GradientStops.Add(new GradientStop(index % 2 == 0 ? Colors.Red : Colors.Blue, index / 10f));
         }
 
         var shape = new RectShape
@@ -55,10 +53,7 @@ public class CustomEffectSupersampleTests
             Height = { Value = 160 },
             Fill = { Value = gradient },
         };
-        shape.FilterEffect.Value = new MosaicEffect
-        {
-            TileSize = { Value = new Size(14, 14) },
-        };
+        shape.FilterEffect.Value = new MosaicEffect { TileSize = { Value = new Size(14, 14) } };
         return shape.ToResource(CompositionContext.Default);
     }
 
@@ -83,15 +78,21 @@ public class CustomEffectSupersampleTests
             //    as 1:1 because tileSize scaled by the working density. Unscaled tileSize would give the 2x
             //    render 2x-finer tiles -> a structurally different image -> low SSIM.
             double ssimVs11 = ImageMetrics.Ssim(oneToOne, delivered);
-            Assert.That(ssimVs11, Is.GreaterThan(0.95),
-                "supersampled mosaic diverged from 1:1 — tileSize did not scale with the working density");
+            Assert.That(
+                ssimVs11,
+                Is.GreaterThan(0.95),
+                "supersampled mosaic diverged from 1:1 — tileSize did not scale with the working density"
+            );
 
             // 2) REAL density gain: the supersampled mosaic's tile edges are at least as close to ground
             //    truth as 1:1 — buffer activation actually raised the internal density.
             double maeSS = ImageMetrics.MeanAbsoluteError(delivered, truth);
             double mae11 = ImageMetrics.MeanAbsoluteError(oneToOne, truth);
-            Assert.That(maeSS, Is.LessThan(mae11),
-                "supersampled mosaic not strictly closer to ground truth than 1:1 — buffer activation gave no density");
+            Assert.That(
+                maeSS,
+                Is.LessThan(mae11),
+                "supersampled mosaic not strictly closer to ground truth than 1:1 — buffer activation gave no density"
+            );
         });
     }
 
@@ -104,17 +105,9 @@ public class CustomEffectSupersampleTests
             var requestedRegion = new Rect(30, 40, 60, 50);
             PixelRect requestedPixels = PixelRect.FromRect(requestedRegion, 1);
             using Drawable.Resource fullResource = MakeMosaicRoiShape();
-            using Bitmap full = GoldenImageHarness.RenderAtScale(
-                fullResource,
-                Frame,
-                1,
-                requestedRegion: null);
+            using Bitmap full = GoldenImageHarness.RenderAtScale(fullResource, Frame, 1, requestedRegion: null);
             using Drawable.Resource croppedResource = MakeMosaicRoiShape();
-            using Bitmap cropped = GoldenImageHarness.RenderAtScale(
-                croppedResource,
-                Frame,
-                1,
-                requestedRegion);
+            using Bitmap cropped = GoldenImageHarness.RenderAtScale(croppedResource, Frame, 1, requestedRegion);
             using Bitmap expected = full.ExtractSubset(requestedPixels);
             using Bitmap actual = cropped.ExtractSubset(requestedPixels);
 
@@ -125,15 +118,18 @@ public class CustomEffectSupersampleTests
                 Assert.That(
                     HasNonBlackRgb(expected),
                     Is.True,
-                    "the requested-region fixture must contain visible gradient pixels");
+                    "the requested-region fixture must contain visible gradient pixels"
+                );
                 Assert.That(
                     ssim,
                     Is.GreaterThanOrEqualTo(GoldenThresholds.ExactSsimMin),
-                    "ROI execution must preserve the complete-frame relative mosaic origin");
+                    "ROI execution must preserve the complete-frame relative mosaic origin"
+                );
                 Assert.That(
                     mae,
                     Is.LessThanOrEqualTo(GoldenThresholds.ExactMaeMax),
-                    "ROI execution must keep the full-render tile phase");
+                    "ROI execution must keep the full-render tile phase"
+                );
             });
         });
     }
@@ -156,7 +152,7 @@ public class CustomEffectSupersampleTests
         rotation.Rotation.Value = 21f;
         shape.Transform.Value = rotation;
 
-        var effect = new DisplacementMapEffect();          // default DisplacementMap = RadialGradientBrush (spatially varying)
+        var effect = new DisplacementMapEffect(); // default DisplacementMap = RadialGradientBrush (spatially varying)
         effect.Transform.Value = transform;
         shape.FilterEffect.Value = effect;
         return shape.ToResource(CompositionContext.Default);
@@ -167,7 +163,7 @@ public class CustomEffectSupersampleTests
         var t = new DisplacementMapScaleTransform();
         t.ScaleX.Value = 160f;
         t.ScaleY.Value = 70f;
-        t.CenterX.Value = 35f;   // device-space pivot -> × w
+        t.CenterX.Value = 35f; // device-space pivot -> × w
         t.CenterY.Value = 20f;
         return t;
     }
@@ -176,7 +172,7 @@ public class CustomEffectSupersampleTests
     {
         var t = new DisplacementMapRotationTransform();
         t.Rotation.Value = 35f;
-        t.CenterX.Value = 35f;   // device-space pivot -> × w
+        t.CenterX.Value = 35f; // device-space pivot -> × w
         t.CenterY.Value = 20f;
         return t;
     }
@@ -197,14 +193,18 @@ public class CustomEffectSupersampleTests
             // displacement map shares the base texture's coord space. The map-vs-base sampling-space bug
             // drops this well below 0.95 (empirically ~0.84) for a spatially-varying map.
             double ssim = ImageMetrics.Ssim(oneToOne, delivered);
-            Assert.That(ssim, Is.GreaterThan(0.95),
-                "supersampled displacement warp diverged from 1:1 — the map or its pivot is sampled in the wrong space at w != 1");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(0.95),
+                "supersampled displacement warp diverged from 1:1 — the map or its pivot is sampled in the wrong space at w != 1"
+            );
         });
     }
 
     [TestCaseSource(nameof(DisplacementTransforms))]
     public void DisplacementMap_CroppedExecution_MatchesFullRenderInsideRequestedRegion(
-        Func<DisplacementMapTransform> transformFactory)
+        Func<DisplacementMapTransform> transformFactory
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -212,17 +212,9 @@ public class CustomEffectSupersampleTests
             var requestedRegion = new Rect(80, 60, 40, 80);
             PixelRect requestedPixels = PixelRect.FromRect(requestedRegion, 1);
             using Drawable.Resource fullResource = MakeDisplacedShape(transformFactory());
-            using Bitmap full = GoldenImageHarness.RenderAtScale(
-                fullResource,
-                Frame,
-                1,
-                requestedRegion: null);
+            using Bitmap full = GoldenImageHarness.RenderAtScale(fullResource, Frame, 1, requestedRegion: null);
             using Drawable.Resource croppedResource = MakeDisplacedShape(transformFactory());
-            using Bitmap cropped = GoldenImageHarness.RenderAtScale(
-                croppedResource,
-                Frame,
-                1,
-                requestedRegion);
+            using Bitmap cropped = GoldenImageHarness.RenderAtScale(croppedResource, Frame, 1, requestedRegion);
             using Bitmap expected = full.ExtractSubset(requestedPixels);
             using Bitmap actual = cropped.ExtractSubset(requestedPixels);
 
@@ -233,31 +225,33 @@ public class CustomEffectSupersampleTests
                 Assert.That(
                     HasNonBlackRgb(expected),
                     Is.True,
-                    "the requested-region fixture must contain visible displaced pixels");
+                    "the requested-region fixture must contain visible displaced pixels"
+                );
                 Assert.That(
                     ssim,
                     Is.GreaterThanOrEqualTo(GoldenThresholds.ExactSsimMin),
-                    "ROI execution must preserve the complete displacement-map layout and pivot");
+                    "ROI execution must preserve the complete displacement-map layout and pivot"
+                );
                 Assert.That(
                     mae,
                     Is.LessThanOrEqualTo(GoldenThresholds.ExactMaeMax),
-                    "ROI execution must match the full render inside the requested region");
+                    "ROI execution must match the full render inside the requested region"
+                );
             });
         });
     }
 
     private static IEnumerable<TestCaseData> DisplacementTransforms()
     {
-        yield return new TestCaseData((Func<DisplacementMapTransform>)(() =>
-            new DisplacementMapTranslateTransform
-            {
-                X = { Value = 40 },
-                Y = { Value = 40 },
-            })).SetArgDisplayNames("Translate");
-        yield return new TestCaseData((Func<DisplacementMapTransform>)MakeScaleTransform)
-            .SetArgDisplayNames("Scale");
-        yield return new TestCaseData((Func<DisplacementMapTransform>)MakeRotationTransform)
-            .SetArgDisplayNames("Rotation");
+        yield return new TestCaseData(
+            (Func<DisplacementMapTransform>)(
+                () => new DisplacementMapTranslateTransform { X = { Value = 40 }, Y = { Value = 40 } }
+            )
+        ).SetArgDisplayNames("Translate");
+        yield return new TestCaseData((Func<DisplacementMapTransform>)MakeScaleTransform).SetArgDisplayNames("Scale");
+        yield return new TestCaseData((Func<DisplacementMapTransform>)MakeRotationTransform).SetArgDisplayNames(
+            "Rotation"
+        );
     }
 
     private static bool HasNonBlackRgb(Bitmap bitmap)

@@ -24,15 +24,22 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = MockDevice();
         using var renderer = new Renderer3D(device.Object);
 
-        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(
-            () => renderer.Initialize(width, height));
+        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(() =>
+            renderer.Initialize(width, height)
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(refusal!.Message, Does.Contain(AttachmentBudget.ToString()),
-                "the refusal must report the limit it could not fit");
-            Assert.That((renderer.Width, renderer.Height), Is.EqualTo((0, 0)),
-                "a refused initialization must not commit an extent");
+            Assert.That(
+                refusal!.Message,
+                Does.Contain(AttachmentBudget.ToString()),
+                "the refusal must report the limit it could not fit"
+            );
+            Assert.That(
+                (renderer.Width, renderer.Height),
+                Is.EqualTo((0, 0)),
+                "a refused initialization must not commit an extent"
+            );
             AssertNeverAllocated(device);
         });
     }
@@ -46,14 +53,18 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = LooseDevice(attachment: belowTheShadowMap, cube: CubeBudget);
         using var renderer = new Renderer3D(device.Object);
 
-        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(
-            () => renderer.Initialize(64, 64));
+        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(() =>
+            renderer.Initialize(64, 64)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(refusal!.Message, Does.Contain(belowTheShadowMap.ToString()));
-            Assert.That((renderer.Width, renderer.Height), Is.EqualTo((0, 0)),
-                "a refused initialization must stay retryable");
+            Assert.That(
+                (renderer.Width, renderer.Height),
+                Is.EqualTo((0, 0)),
+                "a refused initialization must stay retryable"
+            );
         });
     }
 
@@ -61,23 +72,45 @@ public class DeviceExtentLimitTests
     // carries. That answer is only worth acting on if it is the same answer Initialize gives, so this runs
     // both over one mock device: once for the extent the caller sizes, and once for each fixed shadow extent
     // that refuses every scene on a small device, however small the scene is.
-    [TestCase(AttachmentBudget, CubeBudget, 64, 64, true,
-        TestName = "ThePreflight_AcceptsWhatInitializeAccepts")]
-    [TestCase(AttachmentBudget, CubeBudget, AttachmentBudget + 1, 64, false,
-        TestName = "ThePreflight_RefusesAnOutputTextureTheDeviceCannotAttach")]
-    [TestCase(ShadowPass.DefaultShadowMapSize - 1, CubeBudget, 64, 64, false,
-        TestName = "ThePreflight_RefusesASmallSceneWhoseShadowMapsTheDeviceCannotAttach")]
-    [TestCase(AttachmentBudget, PointShadowPass.DefaultCubeFaceSize - 1, 64, 64, false,
-        TestName = "ThePreflight_RefusesASmallSceneWhoseShadowCubeTheDeviceCannotBuild")]
-    [TestCase(0, 0, 64, 64, true,
-        TestName = "ThePreflight_RefusesNothingWhenTheDeviceReportedNoLimits")]
+    [TestCase(AttachmentBudget, CubeBudget, 64, 64, true, TestName = "ThePreflight_AcceptsWhatInitializeAccepts")]
+    [TestCase(
+        AttachmentBudget,
+        CubeBudget,
+        AttachmentBudget + 1,
+        64,
+        false,
+        TestName = "ThePreflight_RefusesAnOutputTextureTheDeviceCannotAttach"
+    )]
+    [TestCase(
+        ShadowPass.DefaultShadowMapSize - 1,
+        CubeBudget,
+        64,
+        64,
+        false,
+        TestName = "ThePreflight_RefusesASmallSceneWhoseShadowMapsTheDeviceCannotAttach"
+    )]
+    [TestCase(
+        AttachmentBudget,
+        PointShadowPass.DefaultCubeFaceSize - 1,
+        64,
+        64,
+        false,
+        TestName = "ThePreflight_RefusesASmallSceneWhoseShadowCubeTheDeviceCannotBuild"
+    )]
+    [TestCase(0, 0, 64, 64, true, TestName = "ThePreflight_RefusesNothingWhenTheDeviceReportedNoLimits")]
     public void TheRecordTimePreflight_AgreesWithInitialize(
-        int attachment, int cube, int width, int height, bool expected)
+        int attachment,
+        int cube,
+        int width,
+        int height,
+        bool expected
+    )
     {
         Mock<IGraphicsContext> device = LooseDevice(attachment: attachment, cube: cube);
         using var renderer = new Renderer3D(device.Object);
 
-        bool preflight = Renderer3D.FindExceededExtentLimit(new Device3DExtentBudget(attachment, cube), width, height) is null;
+        bool preflight =
+            Renderer3D.FindExceededExtentLimit(new Device3DExtentBudget(attachment, cube), width, height) is null;
         bool initializeAccepts = true;
         try
         {
@@ -91,8 +124,11 @@ public class DeviceExtentLimitTests
         Assert.Multiple(() =>
         {
             Assert.That(preflight, Is.EqualTo(expected));
-            Assert.That(preflight, Is.EqualTo(initializeAccepts),
-                "a recording must refuse exactly the extents the allocation refuses");
+            Assert.That(
+                preflight,
+                Is.EqualTo(initializeAccepts),
+                "a recording must refuse exactly the extents the allocation refuses"
+            );
         });
     }
 
@@ -106,8 +142,14 @@ public class DeviceExtentLimitTests
         renderer.Initialize(64, 64);
 
         device.Verify(
-            c => c.CreateTextureCubeArray(PointShadowPass.DefaultCubeFaceSize, It.IsAny<uint>(), It.IsAny<TextureFormat>()),
-            Times.AtLeastOnce);
+            c =>
+                c.CreateTextureCubeArray(
+                    PointShadowPass.DefaultCubeFaceSize,
+                    It.IsAny<uint>(),
+                    It.IsAny<TextureFormat>()
+                ),
+            Times.AtLeastOnce
+        );
     }
 
     [Test]
@@ -119,9 +161,14 @@ public class DeviceExtentLimitTests
         manager.Initialize();
 
         device.Verify(
-            c => c.CreateTexture2D(
-                ShadowPass.DefaultShadowMapSize, ShadowPass.DefaultShadowMapSize, TextureFormat.Depth32Float),
-            Times.Once);
+            c =>
+                c.CreateTexture2D(
+                    ShadowPass.DefaultShadowMapSize,
+                    ShadowPass.DefaultShadowMapSize,
+                    TextureFormat.Depth32Float
+                ),
+            Times.Once
+        );
     }
 
     [Test]
@@ -137,9 +184,14 @@ public class DeviceExtentLimitTests
             Assert.That(pass.ShadowCubeTexture, Is.Null);
             device.Verify(c => c.CreateTextureCube(It.IsAny<int>(), It.IsAny<TextureFormat>()), Times.Never);
             device.Verify(
-                c => c.CreateTexture2D(
-                    PointShadowPass.DefaultCubeFaceSize, PointShadowPass.DefaultCubeFaceSize, TextureFormat.Depth32Float),
-                Times.Exactly(6));
+                c =>
+                    c.CreateTexture2D(
+                        PointShadowPass.DefaultCubeFaceSize,
+                        PointShadowPass.DefaultCubeFaceSize,
+                        TextureFormat.Depth32Float
+                    ),
+                Times.Exactly(6)
+            );
         });
     }
 
@@ -158,32 +210,52 @@ public class DeviceExtentLimitTests
     {
         // Every pass that allocates the extent it is handed. GizmoPass borrows its colour and depth
         // textures, and the shadow passes allocate a fixed size, so they are bounded by the context alone.
-        yield return new TestCaseData(new Func<IGraphicsContext, RenderNode3D>(
-            c => new GeometryPass(c, Mock.Of<IShaderCompiler>()))).SetName("{m}(GeometryPass)");
-        yield return new TestCaseData(new Func<IGraphicsContext, RenderNode3D>(
-            c => new LightingPass(c, Mock.Of<IShaderCompiler>(), Mock.Of<ITexture2D>()))).SetName("{m}(LightingPass)");
-        yield return new TestCaseData(new Func<IGraphicsContext, RenderNode3D>(
-            c => new TransparentPass(c, Mock.Of<IShaderCompiler>(), Mock.Of<ITexture2D>()))).SetName("{m}(TransparentPass)");
-        yield return new TestCaseData(new Func<IGraphicsContext, RenderNode3D>(
-            c => new FlipPass(c, Mock.Of<IShaderCompiler>()))).SetName("{m}(FlipPass)");
+        yield return new TestCaseData(
+            new Func<IGraphicsContext, RenderNode3D>(c => new GeometryPass(c, Mock.Of<IShaderCompiler>()))
+        ).SetName("{m}(GeometryPass)");
+        yield return new TestCaseData(
+            new Func<IGraphicsContext, RenderNode3D>(c => new LightingPass(
+                c,
+                Mock.Of<IShaderCompiler>(),
+                Mock.Of<ITexture2D>()
+            ))
+        ).SetName("{m}(LightingPass)");
+        yield return new TestCaseData(
+            new Func<IGraphicsContext, RenderNode3D>(c => new TransparentPass(
+                c,
+                Mock.Of<IShaderCompiler>(),
+                Mock.Of<ITexture2D>()
+            ))
+        ).SetName("{m}(TransparentPass)");
+        yield return new TestCaseData(
+            new Func<IGraphicsContext, RenderNode3D>(c => new FlipPass(c, Mock.Of<IShaderCompiler>()))
+        ).SetName("{m}(FlipPass)");
     }
 
     [TestCaseSource(nameof(ExtentAllocatingPasses))]
     public void PassInitialize_PastWhatTheDeviceCanAttach_IsRefusedBeforeTheAllocator(
-        Func<IGraphicsContext, RenderNode3D> create)
+        Func<IGraphicsContext, RenderNode3D> create
+    )
     {
         Mock<IGraphicsContext> device = MockDevice();
         using RenderNode3D pass = create(device.Object);
 
-        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(
-            () => pass.Initialize(AttachmentBudget + 1, 1));
+        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(() =>
+            pass.Initialize(AttachmentBudget + 1, 1)
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(refusal!.Message, Does.Contain(AttachmentBudget.ToString()),
-                "the refusal must report the limit it could not fit");
-            Assert.That((pass.Width, pass.Height), Is.EqualTo((0, 0)),
-                "a refused initialization must not commit an extent");
+            Assert.That(
+                refusal!.Message,
+                Does.Contain(AttachmentBudget.ToString()),
+                "the refusal must report the limit it could not fit"
+            );
+            Assert.That(
+                (pass.Width, pass.Height),
+                Is.EqualTo((0, 0)),
+                "a refused initialization must not commit an extent"
+            );
             AssertNeverAllocated(device);
         });
     }
@@ -202,7 +274,8 @@ public class DeviceExtentLimitTests
         {
             device.Verify(
                 c => c.CreateTexture2D(AttachmentBudget, AttachmentBudget, It.IsAny<TextureFormat>()),
-                Times.AtLeastOnce);
+                Times.AtLeastOnce
+            );
             Assert.That((pass.Width, pass.Height), Is.EqualTo((AttachmentBudget, AttachmentBudget)));
         });
     }
@@ -219,12 +292,13 @@ public class DeviceExtentLimitTests
 
         Assert.Multiple(() =>
         {
-            Assert.That((pass.Width, pass.Height), Is.EqualTo((16, 16)),
-                "a refused resize must leave the extent the pass still holds resources for");
+            Assert.That(
+                (pass.Width, pass.Height),
+                Is.EqualTo((16, 16)),
+                "a refused resize must leave the extent the pass still holds resources for"
+            );
             Assert.That(pass.OutputTexture, Is.SameAs(before), "a refused resize must not dispose or reallocate");
-            device.Verify(
-                c => c.CreateTexture2D(1, AttachmentBudget + 1, It.IsAny<TextureFormat>()),
-                Times.Never);
+            device.Verify(c => c.CreateTexture2D(1, AttachmentBudget + 1, It.IsAny<TextureFormat>()), Times.Never);
         });
     }
 
@@ -237,14 +311,18 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = LooseDevice(AttachmentBudget, CubeBudget);
         using var pass = new FlipPass(device.Object, Mock.Of<IShaderCompiler>());
         pass.Initialize(16, 16);
-        device.Setup(c => c.CreateTexture2D(32, 32, TextureFormat.RGBA16Float))
+        device
+            .Setup(c => c.CreateTexture2D(32, 32, TextureFormat.RGBA16Float))
             .Throws(new InvalidOperationException("the device declined"));
 
         Assert.Throws<InvalidOperationException>(() => pass.Resize(32, 32));
         pass.Resize(16, 16);
 
-        device.Verify(c => c.CreateTexture2D(16, 16, TextureFormat.RGBA16Float), Times.Exactly(2),
-            "returning to the old size after a failed replacement must reallocate it");
+        device.Verify(
+            c => c.CreateTexture2D(16, 16, TextureFormat.RGBA16Float),
+            Times.Exactly(2),
+            "returning to the old size after a failed replacement must reallocate it"
+        );
     }
 
     [Test]
@@ -262,15 +340,27 @@ public class DeviceExtentLimitTests
         Assert.Multiple(() =>
         {
             device.Verify(
-                c => c.CreateTexture2D(ShadowPass.DefaultShadowMapSize, ShadowPass.DefaultShadowMapSize, It.IsAny<TextureFormat>()),
-                Times.AtLeastOnce);
+                c =>
+                    c.CreateTexture2D(
+                        ShadowPass.DefaultShadowMapSize,
+                        ShadowPass.DefaultShadowMapSize,
+                        It.IsAny<TextureFormat>()
+                    ),
+                Times.AtLeastOnce
+            );
             device.Verify(
-                c => c.CreateTexture2D(
-                    PointShadowPass.DefaultCubeFaceSize, PointShadowPass.DefaultCubeFaceSize, TextureFormat.Depth32Float),
-                Times.Exactly(6));
+                c =>
+                    c.CreateTexture2D(
+                        PointShadowPass.DefaultCubeFaceSize,
+                        PointShadowPass.DefaultCubeFaceSize,
+                        TextureFormat.Depth32Float
+                    ),
+                Times.Exactly(6)
+            );
             device.Verify(
                 c => c.CreateTexture2D(AttachmentBudget + 1, AttachmentBudget + 1, It.IsAny<TextureFormat>()),
-                Times.Never);
+                Times.Never
+            );
         });
     }
 
@@ -293,13 +383,17 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = MockDevice(attachment: AttachmentBudget, cube: CubeBudget);
         using var pass = new PointShadowPass(device.Object, Mock.Of<IShaderCompiler>());
 
-        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(
-            () => pass.ResizeShadowMap(CubeBudget + 1));
+        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(() =>
+            pass.ResizeShadowMap(CubeBudget + 1)
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(refusal!.Message, Does.Contain(CubeBudget.ToString()),
-                "a cube face is bounded by the cube limit, not the attachment one");
+            Assert.That(
+                refusal!.Message,
+                Does.Contain(CubeBudget.ToString()),
+                "a cube face is bounded by the cube limit, not the attachment one"
+            );
             AssertNeverAllocated(device);
         });
     }
@@ -313,8 +407,9 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = MockDevice(attachment: smallAttachment, cube: CubeBudget);
         using var pass = new PointShadowPass(device.Object, Mock.Of<IShaderCompiler>());
 
-        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(
-            () => pass.ResizeShadowMap(CubeBudget));
+        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(() =>
+            pass.ResizeShadowMap(CubeBudget)
+        );
 
         Assert.Multiple(() =>
         {
@@ -346,8 +441,9 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = MockDevice();
         using var pass = new ShadowPass(device.Object, Mock.Of<IShaderCompiler>());
 
-        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(
-            () => pass.ResizeShadowMap(AttachmentBudget + 1));
+        InvalidOperationException? refusal = Assert.Throws<InvalidOperationException>(() =>
+            pass.ResizeShadowMap(AttachmentBudget + 1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -378,10 +474,14 @@ public class DeviceExtentLimitTests
             Assert.Throws<ArgumentOutOfRangeException>(() => fixedSize.Resize(width, height));
             Assert.Throws<ArgumentOutOfRangeException>(() => renderer.Initialize(width, height));
             Assert.Throws<ArgumentOutOfRangeException>(() => renderer.Resize(width, height));
-            Assert.That((fixedSize.Width, fixedSize.Height), Is.EqualTo((0, 0)),
-                "a fixed-size node must not commit an extent it was refused");
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => DeviceExtentLimits.ThrowIfCannotAttachCubeFaces(device.Object, 0));
+            Assert.That(
+                (fixedSize.Width, fixedSize.Height),
+                Is.EqualTo((0, 0)),
+                "a fixed-size node must not commit an extent it was refused"
+            );
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                DeviceExtentLimits.ThrowIfCannotAttachCubeFaces(device.Object, 0)
+            );
             AssertNeverAllocated(device);
         });
     }
@@ -394,7 +494,8 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = LooseDevice(AttachmentBudget, CubeBudget);
         using var pass = new FlipPass(device.Object, Mock.Of<IShaderCompiler>());
         pass.Initialize(16, 16);
-        device.Setup(c => c.CreateTexture2D(32, 32, TextureFormat.RGBA16Float))
+        device
+            .Setup(c => c.CreateTexture2D(32, 32, TextureFormat.RGBA16Float))
             .Throws(new InvalidOperationException("the device declined"));
         Assert.Throws<InvalidOperationException>(() => pass.Resize(32, 32));
 
@@ -411,23 +512,33 @@ public class DeviceExtentLimitTests
         const int tall = 8192;
         Assert.Multiple(() =>
         {
-            Assert.That(() => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(image, wide, tall, wide, tall), Throws.Nothing);
+            Assert.That(
+                () => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(image, wide, tall, wide, tall),
+                Throws.Nothing
+            );
             Assert.That(
                 () => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(image, wide, tall, 1, tall + 1),
                 Throws.InvalidOperationException.With.Message.Contains(tall.ToString()),
-                "a sampled-only texture is still held to the framebuffer limit it was created attachable under");
+                "a sampled-only texture is still held to the framebuffer limit it was created attachable under"
+            );
             Assert.That(
                 () => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(image, wide, tall, tall + 1, 1),
                 Throws.Nothing,
-                "wider than the height limit is within the width limit");
+                "wider than the height limit is within the width limit"
+            );
             Assert.That(
                 () => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(image, 0, 0, image + 1, 1),
-                Throws.InvalidOperationException.With.Message.Contains(image.ToString()));
-            Assert.That(() => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(0, 0, 0, 100_000, 1), Throws.Nothing,
-                "a device that did not answer leaves the extent to the allocator");
+                Throws.InvalidOperationException.With.Message.Contains(image.ToString())
+            );
+            Assert.That(
+                () => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(0, 0, 0, 100_000, 1),
+                Throws.Nothing,
+                "a device that did not answer leaves the extent to the allocator"
+            );
             Assert.That(
                 () => DeviceExtentLimits.ThrowIfCannotMakeAttachableImage(image, wide, tall, -1, 1),
-                Throws.InstanceOf<ArgumentOutOfRangeException>());
+                Throws.InstanceOf<ArgumentOutOfRangeException>()
+            );
         });
     }
 
@@ -441,19 +552,28 @@ public class DeviceExtentLimitTests
         Assert.Multiple(() =>
         {
             Assert.That(() => DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(wide, tall, wide, tall), Throws.Nothing);
-            Assert.That(() => DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(wide, tall, tall + 1, 1), Throws.Nothing,
-                "wider than the height limit is still within the width limit");
+            Assert.That(
+                () => DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(wide, tall, tall + 1, 1),
+                Throws.Nothing,
+                "wider than the height limit is still within the width limit"
+            );
             Assert.That(
                 () => DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(wide, tall, 1, tall + 1),
-                Throws.InvalidOperationException.With.Message.Contains(tall.ToString()));
+                Throws.InvalidOperationException.With.Message.Contains(tall.ToString())
+            );
             Assert.That(
                 () => DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(wide, tall, wide + 1, 1),
-                Throws.InvalidOperationException.With.Message.Contains(wide.ToString()));
-            Assert.That(() => DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(0, 0, 100_000, 100_000), Throws.Nothing,
-                "a device that did not answer leaves the extent to the allocator");
+                Throws.InvalidOperationException.With.Message.Contains(wide.ToString())
+            );
+            Assert.That(
+                () => DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(0, 0, 100_000, 100_000),
+                Throws.Nothing,
+                "a device that did not answer leaves the extent to the allocator"
+            );
             Assert.That(
                 () => DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(wide, tall, -1, 1),
-                Throws.InstanceOf<ArgumentOutOfRangeException>());
+                Throws.InstanceOf<ArgumentOutOfRangeException>()
+            );
         });
     }
 
@@ -463,21 +583,29 @@ public class DeviceExtentLimitTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                Device3DExtentBudget.FromContext(MockDevice(attachment: 4096, cube: 2048).Object)
+                Device3DExtentBudget
+                    .FromContext(MockDevice(attachment: 4096, cube: 2048).Object)
                     .ResolveCubeFaceAttachmentBudget(),
-                Is.EqualTo(2048));
+                Is.EqualTo(2048)
+            );
             Assert.That(
-                Device3DExtentBudget.FromContext(MockDevice(attachment: 1024, cube: 2048).Object)
+                Device3DExtentBudget
+                    .FromContext(MockDevice(attachment: 1024, cube: 2048).Object)
                     .ResolveCubeFaceAttachmentBudget(),
-                Is.EqualTo(1024));
+                Is.EqualTo(1024)
+            );
             Assert.That(
-                Device3DExtentBudget.FromContext(MockDevice(attachment: 0, cube: 2048).Object)
+                Device3DExtentBudget
+                    .FromContext(MockDevice(attachment: 0, cube: 2048).Object)
                     .ResolveCubeFaceAttachmentBudget(),
-                Is.EqualTo(2048));
+                Is.EqualTo(2048)
+            );
             Assert.That(
-                Device3DExtentBudget.FromContext(MockDevice(attachment: 1024, cube: 0).Object)
+                Device3DExtentBudget
+                    .FromContext(MockDevice(attachment: 1024, cube: 0).Object)
                     .ResolveCubeFaceAttachmentBudget(),
-                Is.EqualTo(1024));
+                Is.EqualTo(1024)
+            );
         });
     }
 
@@ -496,10 +624,12 @@ public class DeviceExtentLimitTests
         device.Verify(
             c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()),
             Times.Never,
-            "an attachment the device cannot make must never reach the allocator");
+            "an attachment the device cannot make must never reach the allocator"
+        );
         device.Verify(
             c => c.CreateTextureCube(It.IsAny<int>(), It.IsAny<TextureFormat>()),
             Times.Never,
-            "a cube the device cannot make must never reach the allocator");
+            "a cube the device cannot make must never reach the allocator"
+        );
     }
 }

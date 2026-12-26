@@ -12,7 +12,8 @@ internal static class HeadlessAppWindow
         .GetSetMethod(nonPublic: true)!
         .CreateDelegate<Action<bool>>();
 
-    public static T Create<T>(Func<T> factory) where T : FAAppWindow
+    public static T Create<T>(Func<T> factory)
+        where T : FAAppWindow
     {
         Dispatcher.UIThread.VerifyAccess();
         T CreateWindow()

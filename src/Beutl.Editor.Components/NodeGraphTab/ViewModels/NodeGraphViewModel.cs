@@ -24,11 +24,13 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
         NodeGraph = graph;
         EditorContext = editorContext;
         // Set before the node view models, which read it.
-        ElementEditability.Observe(graph.FindHierarchicalParent<Element>())
+        ElementEditability
+            .Observe(graph.FindHierarchicalParent<Element>())
             .Subscribe(editable => _canEdit.Value = editable)
             .DisposeWith(_disposables);
         _canEdit.DisposeWith(_disposables);
-        graph.Nodes.ForEachItem(
+        graph
+            .Nodes.ForEachItem(
                 (idx, item) =>
                 {
                     var viewModel = new GraphNodeViewModel(item, this);
@@ -48,14 +50,17 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
                     }
 
                     Nodes.Clear();
-                })
+                }
+            )
             .DisposeWith(_disposables);
 
-        graph.AllConnections.ForEachItem(
+        graph
+            .AllConnections.ForEachItem(
                 item =>
                 {
                     // NodePortViewModel側が既に追加している場合はスキップする
-                    if (AllConnections.Any(i => i.Connection.Id.Value == item.Id.Value)) return;
+                    if (AllConnections.Any(i => i.Connection.Id.Value == item.Id.Value))
+                        return;
 
                     var viewModel = new ConnectionViewModel(this, item);
                     AllConnections.Add(viewModel);
@@ -77,7 +82,8 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
                     }
 
                     AllConnections.Clear();
-                })
+                }
+            )
             .DisposeWith(_disposables);
     }
 
@@ -94,7 +100,8 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
     internal bool DeleteNodes(GraphNodeViewModel[] nodes)
     {
         GraphNodeViewModel[] removable = [.. nodes.Where(node => node.Delete.CanExecute())];
-        if (removable.Length == 0) return false;
+        if (removable.Length == 0)
+            return false;
 
         // As Undo does. The delete takes the dragged node off the screen, which would confirm its move halfway through.
         EditorContext.GetService<HistoryManager>()?.TryCancelGesture();
@@ -102,7 +109,8 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
         if (removable.Length == 1)
             removable[0].Delete.Execute();
         else
-            EditorContext.GetRequiredService<INodeGraphMutationService>()
+            EditorContext
+                .GetRequiredService<INodeGraphMutationService>()
                 .RemoveNode(NodeGraph, removable.Select(node => node.GraphNode).ToArray());
         return true;
     }
@@ -117,7 +125,8 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
 
     internal void RevealNode(GraphNode node)
     {
-        if (Nodes.FirstOrDefault(item => item.GraphNode == node) is not { } target) return;
+        if (Nodes.FirstOrDefault(item => item.GraphNode == node) is not { } target)
+            return;
         foreach (GraphNodeViewModel item in Nodes)
             item.IsSelected.Value = item == target;
         PendingReveal.Value = target;
@@ -153,40 +162,51 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
         }
 
         TemplateError.Value = null;
-        return EditorContext.GetRequiredService<INodeGraphMutationService>()
+        return EditorContext
+            .GetRequiredService<INodeGraphMutationService>()
             .AddNode(NodeGraph, group, point.X, point.Y);
     }
 
-    public void AddNodePort(Type type, Point point)
-        => AddNode((GraphNode)Activator.CreateInstance(type)!, point);
+    public void AddNodePort(Type type, Point point) => AddNode((GraphNode)Activator.CreateInstance(type)!, point);
 
     /// <summary>Adds a node with the middle of its top edge under the pointer, whatever its width.</summary>
-    public void AddNodeUnderPointer(Type type, Point pointer)
-        => AddNodeUnderPointer(type, pointer, null);
+    public void AddNodeUnderPointer(Type type, Point pointer) => AddNodeUnderPointer(type, pointer, null);
 
     public void AddNodeUnderPointer(Type type, Point pointer, string? libraryItemId)
     {
-        var node = (GraphNode)LibraryItemFactory.CreateInstance(
-            EditorContext.GetService<LibraryService>(), libraryItemId, type);
+        var node = (GraphNode)
+            LibraryItemFactory.CreateInstance(EditorContext.GetService<LibraryService>(), libraryItemId, type);
         AddNode(node, UnderPointer(node, pointer));
     }
 
-    private void AddNode(GraphNode node, Point point)
-        => EditorContext.GetRequiredService<INodeGraphMutationService>()
-            .AddNode(NodeGraph, node, point.X, point.Y);
+    private void AddNode(GraphNode node, Point point) =>
+        EditorContext.GetRequiredService<INodeGraphMutationService>().AddNode(NodeGraph, node, point.X, point.Y);
 
-    private static Point UnderPointer(GraphNode node, Point pointer)
-        => new(pointer.X - (node.EditorSize.Value.Width ?? node.EditorWidth) / 2, pointer.Y);
+    private static Point UnderPointer(GraphNode node, Point pointer) =>
+        new(pointer.X - (node.EditorSize.Value.Width ?? node.EditorWidth) / 2, pointer.Y);
 
-    public bool AddNodeAndConnect(GraphNode node, Point point, INodePort existingPort, INodePort? newPort)
-        => EditorContext.GetRequiredService<INodeGraphMutationService>()
+    public bool AddNodeAndConnect(GraphNode node, Point point, INodePort existingPort, INodePort? newPort) =>
+        EditorContext
+            .GetRequiredService<INodeGraphMutationService>()
             .AddNodeAndConnect(NodeGraph, node, point.X, point.Y, existingPort, newPort);
 
-    internal bool TryAddSuggestedNode(CompatibleNodeFinder.Candidate candidate,
-        CompatibleNodeFinder.PortChoice? choice, INodePort source, Point pointer)
+    internal bool TryAddSuggestedNode(
+        CompatibleNodeFinder.Candidate candidate,
+        CompatibleNodeFinder.PortChoice? choice,
+        INodePort source,
+        Point pointer
+    )
     {
-        if (!CompatibleNodeFinder.TryCreateSelection(candidate, choice, source,
-                out GraphNode? node, out INodePort? port) || node == null)
+        if (
+            !CompatibleNodeFinder.TryCreateSelection(
+                candidate,
+                choice,
+                source,
+                out GraphNode? node,
+                out INodePort? port
+            )
+            || node == null
+        )
             return false;
 
         bool added = false;

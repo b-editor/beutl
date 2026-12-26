@@ -66,18 +66,23 @@ public sealed class CustomEffectPlacementContractTests
             context.CustomEffectKeepingPlacement(0, (_, execution) =>
             {
                 EffectTarget source = execution.Targets.Single();
-                Rect content = source.ContentBounds ?? throw new AssertionException("Expected fractional content bounds.");
+                Rect content = source.ContentBounds
+                    ?? throw new AssertionException("Expected fractional content bounds.");
                 Rect crop = source.Bounds.WithWidth(source.Bounds.Width - 1 / source.Placement.Scale.Value);
                 Rect output = content.Intersect(crop);
                 Replace(execution, source, output, crop.Size);
                 croppedBounds = output;
             });
-            context.Transform(0, (_, bounds) =>
-            {
-                transformInput = bounds;
-                Matrix origin = Matrix.CreateTranslation(bounds.Center.X, bounds.Center.Y);
-                return -origin * Matrix.CreateScale(1.25f, 1.25f) * origin;
-            }, BitmapInterpolationMode.Default);
+            context.Transform(
+                0,
+                (_, bounds) =>
+                {
+                    transformInput = bounds;
+                    Matrix origin = Matrix.CreateTranslation(bounds.Center.X, bounds.Center.Y);
+                    return -origin * Matrix.CreateScale(1.25f, 1.25f) * origin;
+                },
+                BitmapInterpolationMode.Default
+            );
         });
 
         using Bitmap rendered = Render(1, effect);
@@ -112,13 +117,15 @@ public sealed class CustomEffectPlacementContractTests
         using RenderNode root = effectNode ?? source;
         effectNode?.AddChild(source);
 
-        using var target = new CpuRenderTarget(new PixelSize((int)s_frameSize.Width * scale, (int)s_frameSize.Height * scale));
+        using var target = new CpuRenderTarget(
+            new PixelSize((int)s_frameSize.Width * scale, (int)s_frameSize.Height * scale)
+        );
         using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery, density: scale, logicalSize: s_frameSize);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            CacheOptions = RenderCacheOptions.Disabled,
-        }, new CpuTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Delivery, CacheOptions = RenderCacheOptions.Disabled },
+            new CpuTargetFactory()
+        );
         canvas.Clear();
         renderer.Render(canvas);
         return target.Snapshot();

@@ -33,7 +33,12 @@ public sealed class OutputProjectRateTests
         editor.ExtensionProvider.AddExtensions(packageId, [encoder]);
         using var output = CreateOutput(editor, encoder);
         var view = new OutputView { DataContext = output };
-        var window = new Window { Content = view, Width = 650, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 650,
+            Height = 720,
+        };
         try
         {
             Assert.That(output.Controller.Value!.AudioSettings.Channels.Value, Is.EqualTo(6));
@@ -43,10 +48,14 @@ public sealed class OutputProjectRateTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(view.GetVisualDescendants().OfType<RationalEditor>().Single().Value,
-                    Is.EqualTo(new Rational(60, 1)));
-                Assert.That(view.GetVisualDescendants().OfType<NumberEditor<int>>().Select(control => control.Value),
-                    Does.Contain(48000));
+                Assert.That(
+                    view.GetVisualDescendants().OfType<RationalEditor>().Single().Value,
+                    Is.EqualTo(new Rational(60, 1))
+                );
+                Assert.That(
+                    view.GetVisualDescendants().OfType<NumberEditor<int>>().Select(control => control.Value),
+                    Does.Contain(48000)
+                );
             });
         }
         finally
@@ -131,19 +140,26 @@ public sealed class OutputProjectRateTests
         EditViewModel editor = await OpenEditor();
         Scene scene = editor.Scene;
         bool? playingAtSwap = null;
-        using var composerSubscription = editor.Composer.Skip(1).Subscribe(_ => playingAtSwap = editor.Player.IsPlaying.Value);
+        using var composerSubscription = editor
+            .Composer.Skip(1)
+            .Subscribe(_ => playingAtSwap = editor.Player.IsPlaying.Value);
         editor.Player.IsPlaying.Value = true;
         scene.ChannelLayout.Value = SpeakerLayout.Mono;
         scene.ChannelLayout.Value = SpeakerLayout.Surround51;
         HeadlessTestHelpers.Settle();
-        for (int attempt = 0; attempt < 200 && editor.Composer.Value.ChannelLayout != AudioChannelLayout.Surround51; attempt++)
+        for (
+            int attempt = 0;
+            attempt < 200 && editor.Composer.Value.ChannelLayout != AudioChannelLayout.Surround51;
+            attempt++
+        )
             await Task.Delay(10);
         Assert.That(editor.Composer.Value.ChannelLayout, Is.EqualTo(AudioChannelLayout.Surround51));
         Assert.That(playingAtSwap, Is.False, "Playback must stop before the composer is replaced.");
         var snapshots = new List<Beutl.Editor.Models.AudioFrameSnapshot>();
         using var subscription = ((IPreviewPlayer)editor.Player).AudioFramePushed.Subscribe(snapshots.Add);
         using var audio = new AudioBuffer(48000, 6, 32);
-        for (int ch = 0; ch < 6; ch++) audio.GetChannelData(ch).Fill(ch / 16f);
+        for (int ch = 0; ch < 6; ch++)
+            audio.GetChannelData(ch).Fill(ch / 16f);
         editor.Player.PublishAudioSnapshot(audio, MediaTime.Zero);
         Assert.That(snapshots.Single().ChannelCount, Is.EqualTo(6));
         Assert.That(snapshots.Single().Interleaved.Length, Is.EqualTo(192));
@@ -157,7 +173,12 @@ public sealed class OutputProjectRateTests
         Assert.That(encoder.Channels, Is.EqualTo(6));
         Assert.That(encoder.Layout, Is.EqualTo(AudioChannelLayout.Surround51));
         Assert.That(output.Controller.Value!.AudioSettings.Channels.Value, Is.EqualTo(6));
-        using var composer = ExportRendererFactory.CreateComposer(editor.Scene, TestShell.FontManager, new DecoderRegistry(new()), 48000);
+        using var composer = ExportRendererFactory.CreateComposer(
+            editor.Scene,
+            TestShell.FontManager,
+            new DecoderRegistry(new()),
+            48000
+        );
         Assert.That(composer.ChannelLayout, Is.EqualTo(AudioChannelLayout.Surround51));
     }
 
@@ -165,7 +186,9 @@ public sealed class OutputProjectRateTests
     {
         public int Channels;
         public AudioChannelLayout Layout;
+
         public override IEnumerable<string> SupportExtensions() => [".mp4"];
+
         public override EncodingController CreateController(string file) => new LayoutController(file, this);
     }
 
@@ -174,6 +197,7 @@ public sealed class OutputProjectRateTests
         public override bool IsVideoEnabled => false;
         public override VideoEncoderSettings VideoSettings { get; } = new();
         public override AudioEncoderSettings AudioSettings { get; } = new();
+
         public override async ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token)
         {
             using var audio = await samples.ReadNextSamples(32);
@@ -183,8 +207,8 @@ public sealed class OutputProjectRateTests
         }
     }
 
-    private static async Task<EditViewModel> OpenEditor()
-        => (await TestShell.OpenNewSceneAsync("rates", 320, 180, frameRate: 60, sampleRate: 48000)).Editor;
+    private static async Task<EditViewModel> OpenEditor() =>
+        (await TestShell.OpenNewSceneAsync("rates", 320, 180, frameRate: 60, sampleRate: 48000)).Editor;
 
     private static OutputViewModel CreateOutput(EditViewModel editor, ControllableEncodingExtension encoder)
     {

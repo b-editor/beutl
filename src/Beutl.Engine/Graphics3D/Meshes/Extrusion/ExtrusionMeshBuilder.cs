@@ -147,8 +147,12 @@ internal static class ExtrusionMeshBuilder
     /// </para>
     /// </remarks>
     public static ExtrusionMeshPart BuildFaces(
-        ExtrusionOutline outline, ExtrusionBevel? bevel, float bevelDepth, Rect? paintBounds = null,
-        ExtrusionBevelProfile profile = ExtrusionBevelProfile.Chamfer)
+        ExtrusionOutline outline,
+        ExtrusionBevel? bevel,
+        float bevelDepth,
+        Rect? paintBounds = null,
+        ExtrusionBevelProfile profile = ExtrusionBevelProfile.Chamfer
+    )
     {
         ArgumentNullException.ThrowIfNull(outline);
         bevelDepth = ClampBevelDepth(bevelDepth);
@@ -170,12 +174,22 @@ internal static class ExtrusionMeshBuilder
 
         var band = new BandBuilder(bevel, bevelDepth, mapping);
         band.Write(front: true, vertices, flatPoints * 2, indices, flatCorners * 2);
-        band.Write(front: false, vertices, (flatPoints * 2) + corners.Vertices.Length, indices, (flatCorners * 2) + corners.Corners.Length);
+        band.Write(
+            front: false,
+            vertices,
+            (flatPoints * 2) + corners.Vertices.Length,
+            indices,
+            (flatCorners * 2) + corners.Corners.Length
+        );
         return new ExtrusionMeshPart(vertices, indices);
     }
 
     private static ExtrusionMeshPart BuildRoundedFaces(
-        ExtrusionOutline outline, ExtrusionBevel bevel, float bevelDepth, Rect? paintBounds)
+        ExtrusionOutline outline,
+        ExtrusionBevel bevel,
+        float bevelDepth,
+        Rect? paintBounds
+    )
     {
         var mapping = new FaceMapping(outline, paintBounds);
         ExtrusionBandSteps steps = bevel.BandSteps;
@@ -188,7 +202,13 @@ internal static class ExtrusionMeshBuilder
 
         var band = new RoundBandBuilder(steps, bevelDepth, mapping);
         band.Write(front: true, vertices, flatPoints * 2, indices, flatCorners * 2);
-        band.Write(front: false, vertices, (flatPoints * 2) + steps.Vertices.Length, indices, (flatCorners * 2) + steps.Corners.Length);
+        band.Write(
+            front: false,
+            vertices,
+            (flatPoints * 2) + steps.Vertices.Length,
+            indices,
+            (flatCorners * 2) + steps.Corners.Length
+        );
         return new ExtrusionMeshPart(vertices, indices);
     }
 
@@ -262,7 +282,13 @@ internal static class ExtrusionMeshBuilder
 
     // Both sides of the outline's area, flat at FrontZ and at BackZ, from firstVertex and firstIndex on.
     private static void WriteFlatFaces(
-        ExtrusionOutline outline, FaceMapping mapping, Vertex3D[] vertices, int firstVertex, uint[] indices, int firstIndex)
+        ExtrusionOutline outline,
+        FaceMapping mapping,
+        Vertex3D[] vertices,
+        int firstVertex,
+        uint[] indices,
+        int firstIndex
+    )
     {
         Vector2[] points = outline.Points;
         int[] triangles = outline.Triangles;
@@ -270,7 +296,11 @@ internal static class ExtrusionMeshBuilder
         {
             Vector2 point = points[i];
             vertices[firstVertex + i] = new Vertex3D(
-                new Vector3(point.X, point.Y, FrontZ), -Vector3.UnitZ, mapping.Front(point), FaceMapping.FrontTangent);
+                new Vector3(point.X, point.Y, FrontZ),
+                -Vector3.UnitZ,
+                mapping.Front(point),
+                FaceMapping.FrontTangent
+            );
         }
 
         int backVertex = firstVertex + points.Length;
@@ -278,7 +308,11 @@ internal static class ExtrusionMeshBuilder
         {
             Vector2 point = points[i];
             vertices[backVertex + i] = new Vertex3D(
-                new Vector3(point.X, point.Y, BackZ), Vector3.UnitZ, mapping.Back(point), mapping.BackTangent);
+                new Vector3(point.X, point.Y, BackZ),
+                Vector3.UnitZ,
+                mapping.Back(point),
+                mapping.BackTangent
+            );
         }
 
         // The outline's triangles run counter-clockwise on the canvas, so their winding points toward -Z: into the
@@ -302,8 +336,13 @@ internal static class ExtrusionMeshBuilder
     }
 
     private static void AppendRing(
-        ReadOnlySpan<Vector2> points, float frontZ, float backZ, Rect? paintBounds,
-        List<Vertex3D> vertices, List<uint> indices)
+        ReadOnlySpan<Vector2> points,
+        float frontZ,
+        float backZ,
+        Rect? paintBounds,
+        List<Vertex3D> vertices,
+        List<uint> indices
+    )
     {
         int count = points.Length;
         // Edge i runs from point i to point i + 1; its direction and length are in double.
@@ -329,9 +368,10 @@ internal static class ExtrusionMeshBuilder
             if (i == 0 || !ExtrusionVector.IsSmooth(directions[i - 1], direction))
             {
                 startFront = (uint)vertices.Count;
-                ExtrusionVector start = i == 0 && ExtrusionVector.IsSmooth(directions[count - 1], direction)
-                    ? ExtrusionVector.Average(directions[count - 1], direction)
-                    : direction;
+                ExtrusionVector start =
+                    i == 0 && ExtrusionVector.IsSmooth(directions[count - 1], direction)
+                        ? ExtrusionVector.Average(directions[count - 1], direction)
+                        : direction;
                 AppendPair(vertices, points[i], frontZ, backZ, start, distances[i] / perimeter, paint?[i]);
             }
 
@@ -342,7 +382,14 @@ internal static class ExtrusionMeshBuilder
             uint endFront = (uint)vertices.Count;
             // The last edge ends at U = 1 on its own pair, where the first edge started at U = 0.
             AppendPair(
-                vertices, points[next], frontZ, backZ, end, i == count - 1 ? 1 : distances[i + 1] / perimeter, paint?[next]);
+                vertices,
+                points[next],
+                frontZ,
+                backZ,
+                end,
+                i == count - 1 ? 1 : distances[i + 1] / perimeter,
+                paint?[next]
+            );
 
             // Front-start, front-end, back-end and front-start, back-end, back-start: the winding points away from
             // the edge's outward normal, into the solid.
@@ -374,7 +421,8 @@ internal static class ExtrusionMeshBuilder
             double scale = length > 0 ? PaintInset / length : 0;
             mapped[i] = new Vector2(
                 (float)((points[i].X + (x * scale) - bounds.Left) / bounds.Width),
-                (float)((points[i].Y + (y * scale) - bounds.Top) / bounds.Height));
+                (float)((points[i].Y + (y * scale) - bounds.Top) / bounds.Height)
+            );
         }
 
         return mapped;
@@ -384,7 +432,14 @@ internal static class ExtrusionMeshBuilder
     // so the outward normal is the direction turned to its right: (-dy, dx) with +Y down. Both vertices read the
     // paint at the same place, where the walls show it.
     private static void AppendPair(
-        List<Vertex3D> vertices, Vector2 point, float frontZ, float backZ, ExtrusionVector direction, double u, Vector2? paint)
+        List<Vertex3D> vertices,
+        Vector2 point,
+        float frontZ,
+        float backZ,
+        ExtrusionVector direction,
+        double u,
+        Vector2? paint
+    )
     {
         var normal = new Vector3((float)-direction.Y, (float)direction.X, 0);
         var tangent = new Vector4((float)direction.X, (float)direction.Y, 0, 1);
@@ -489,13 +544,15 @@ internal static class ExtrusionMeshBuilder
                 (float)(sign * towardFace / tangentLength),
                 0,
                 (float)(-sign * x / tangentLength),
-                front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W);
+                front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W
+            );
 
             return new Vertex3D(
                 new Vector3(position.X, position.Y, z),
                 new Vector3((float)x, (float)y, (float)towardFace),
                 front ? mapping.Front(position) : mapping.Back(position),
-                tangent);
+                tangent
+            );
         }
     }
 
@@ -569,19 +626,22 @@ internal static class ExtrusionMeshBuilder
             float alongU = front || !mapping.MirrorsBack ? 1 : -1;
             double sign = front ? -alongU : alongU;
             double tangentLength = Math.Sqrt(x * x + towardFace * towardFace);
-            Vector4 tangent = tangentLength > 0
-                ? new Vector4(
-                    (float)(sign * towardFace / tangentLength),
-                    0,
-                    (float)(-sign * x / tangentLength),
-                    front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W)
-                : new Vector4(alongU, 0, 0, front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W);
+            Vector4 tangent =
+                tangentLength > 0
+                    ? new Vector4(
+                        (float)(sign * towardFace / tangentLength),
+                        0,
+                        (float)(-sign * x / tangentLength),
+                        front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W
+                    )
+                    : new Vector4(alongU, 0, 0, front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W);
 
             return new Vertex3D(
                 new Vector3(vertex.Position.X, vertex.Position.Y, z),
                 new Vector3((float)x, (float)y, (float)towardFace),
                 front ? mapping.Front(vertex.Position) : mapping.Back(vertex.Position),
-                tangent);
+                tangent
+            );
         }
     }
 }

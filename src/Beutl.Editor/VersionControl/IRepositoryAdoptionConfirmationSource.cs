@@ -9,8 +9,7 @@ internal interface IRepositoryAdoptionConfirmationSource
 
 internal sealed class RepositoryAdoptionRequest(RepositoryInfo repository)
 {
-    private readonly TaskCompletionSource<bool> _completion =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<bool> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public RepositoryInfo Repository { get; } = repository;
 
@@ -18,6 +17,5 @@ internal sealed class RepositoryAdoptionRequest(RepositoryInfo repository)
 
     public bool Respond(bool accepted) => _completion.TrySetResult(accepted);
 
-    internal void Cancel(CancellationToken cancellationToken)
-        => _completion.TrySetCanceled(cancellationToken);
+    internal void Cancel(CancellationToken cancellationToken) => _completion.TrySetCanceled(cancellationToken);
 }

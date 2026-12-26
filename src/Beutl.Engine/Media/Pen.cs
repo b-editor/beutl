@@ -17,7 +17,8 @@ public sealed partial class Pen : EngineObject
     public IExpressionProperty<Brush?> Brush { get; } = Property.CreateExpression<Brush?>();
 
     [Display(Name = nameof(GraphicsStrings.Pen_DashArray), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<Beutl.Collections.CoreList<float>?> DashArray { get; } = Property.CreateExpression<CoreList<float>?>();
+    public IExpressionProperty<Beutl.Collections.CoreList<float>?> DashArray { get; } =
+        Property.CreateExpression<CoreList<float>?>();
 
     [Display(Name = nameof(GraphicsStrings.Pen_DashOffset), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> DashOffset { get; } = Property.CreateAnimatable<float>(0);
@@ -36,10 +37,12 @@ public sealed partial class Pen : EngineObject
     public IExpressionProperty<StrokeJoin> StrokeJoin { get; } = Property.CreateExpression(Media.StrokeJoin.Miter);
 
     [Display(Name = nameof(GraphicsStrings.Pen_StrokeAlignment), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<StrokeAlignment> StrokeAlignment { get; } = Property.CreateExpression(Media.StrokeAlignment.Center);
+    public IExpressionProperty<StrokeAlignment> StrokeAlignment { get; } =
+        Property.CreateExpression(Media.StrokeAlignment.Center);
 
     [Display(Name = nameof(GraphicsStrings.Pen_StrokeOrder), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<StrokeOrder> StrokeOrder { get; } = Property.CreateExpression(Media.StrokeOrder.AboveFill);
+    public IExpressionProperty<StrokeOrder> StrokeOrder { get; } =
+        Property.CreateExpression(Media.StrokeOrder.AboveFill);
 
     [Display(Name = nameof(GraphicsStrings.Pen_TrimStart), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> TrimStart { get; } = Property.CreateAnimatable<float>(0);

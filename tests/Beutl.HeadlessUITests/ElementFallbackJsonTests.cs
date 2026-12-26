@@ -65,7 +65,12 @@ public class ElementFallbackJsonTests
         editor.Scene.Children.Add(element);
         using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         model.Element.Value = element;
-        var window = new Window { Content = new ElementPropertyTabView { DataContext = model }, Width = 400, Height = 800 };
+        var window = new Window
+        {
+            Content = new ElementPropertyTabView { DataContext = model },
+            Width = 400,
+            Height = 800,
+        };
         try
         {
             window.Show();
@@ -79,7 +84,8 @@ public class ElementFallbackJsonTests
                 Assert.That(rows.Bounds.Height, Is.GreaterThan(0));
                 Assert.That(
                     message.TranslatePoint(new Avalonia.Point(0, message.Bounds.Height), entry)!.Value.Y,
-                    Is.LessThanOrEqualTo(rows.TranslatePoint(default, entry)!.Value.Y));
+                    Is.LessThanOrEqualTo(rows.TranslatePoint(default, entry)!.Value.Y)
+                );
             });
         }
         finally
@@ -109,7 +115,12 @@ public class ElementFallbackJsonTests
         editor.Scene.Children.Add(element);
         using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         model.Element.Value = element;
-        var window = new Window { Content = new ElementPropertyTabView { DataContext = model }, Width = 400, Height = 800 };
+        var window = new Window
+        {
+            Content = new ElementPropertyTabView { DataContext = model },
+            Width = 400,
+            Height = 800,
+        };
         try
         {
             window.Show();
@@ -130,20 +141,32 @@ public class ElementFallbackJsonTests
             {
                 Assert.That(box.IsVisible, Is.True);
                 Assert.That(save.IsVisible, Is.True);
-                Assert.That(box.RenderTransform, Is.TypeOf<Avalonia.Media.TranslateTransform>(), "The JSON editor did not move into place.");
+                Assert.That(
+                    box.RenderTransform,
+                    Is.TypeOf<Avalonia.Media.TranslateTransform>(),
+                    "The JSON editor did not move into place."
+                );
             });
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return box.Opacity == 1 && box.RenderTransform is null && box.Text?.Contains("Missing.Extension.Drawable") == true;
-            }, message: "The JSON editor did not settle open with the JSON.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return box.Opacity == 1
+                        && box.RenderTransform is null
+                        && box.Text?.Contains("Missing.Extension.Drawable") == true;
+                },
+                message: "The JSON editor did not settle open with the JSON."
+            );
 
             toggle.IsChecked = false;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return !box.IsVisible && !save.IsVisible;
-            }, message: "The JSON editor did not close.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return !box.IsVisible && !save.IsVisible;
+                },
+                message: "The JSON editor did not close."
+            );
             Assert.That(box.Opacity, Is.EqualTo(1), "The JSON editor was left part way through a fade.");
         }
         finally

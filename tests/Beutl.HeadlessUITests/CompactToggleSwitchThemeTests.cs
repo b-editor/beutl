@@ -13,7 +13,10 @@ public sealed class CompactToggleSwitchThemeTests
     [AvaloniaTest]
     public void Compact_toggle_switch_takes_the_knob_transitions()
     {
-        var toggle = new ToggleSwitch { Theme = (ControlTheme)Application.Current!.FindResource("CompactToggleSwitchStyle")! };
+        var toggle = new ToggleSwitch
+        {
+            Theme = (ControlTheme)Application.Current!.FindResource("CompactToggleSwitchStyle")!,
+        };
         var window = new Window { Content = toggle };
         try
         {

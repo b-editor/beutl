@@ -13,6 +13,7 @@ public abstract class AnalysisTabExtension : ToolTabExtension
     public override string? Header => null;
     public override bool CanMultiple => false;
     public override DockAnchor DefaultAnchor => DockAnchor.Right;
+
     public override FAIconSource? GetIcon() => new FluentIconSource { Icon = Icon.Cut };
 
     public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
@@ -25,9 +26,11 @@ public abstract class AnalysisTabExtension : ToolTabExtension
 
     public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
     {
-        if (editorContext.GetService(typeof(Scene)) is Scene
+        if (
+            editorContext.GetService(typeof(Scene)) is Scene
             && editorContext.GetService(typeof(HistoryManager)) is HistoryManager
-            && HasRequiredServices(editorContext))
+            && HasRequiredServices(editorContext)
+        )
         {
             context = CreateContext(editorContext);
             return true;

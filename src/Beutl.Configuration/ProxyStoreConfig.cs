@@ -24,10 +24,11 @@ public sealed partial class ProxyStoreConfig : ConfigurationBase
 
     // Each value set, also when read, is made absolute, and a blank path is the default one.
     [SyncScope(SettingSyncScope.NotSynced)]
-    public IProperty<string> StoreRootPath { get; } = new ValueOnlyProperty<string>(DefaultStoreRootPath)
-    {
-        Coerce = static (_, value) => NormalizeStoreRootPath(value)
-    };
+    public IProperty<string> StoreRootPath { get; } =
+        new ValueOnlyProperty<string>(DefaultStoreRootPath)
+        {
+            Coerce = static (_, value) => NormalizeStoreRootPath(value),
+        };
 
     // The ranges clamp each value set, also when read.
     [Range(MinTotalBytes, MaxTotalBytesLimit)]
@@ -69,7 +70,13 @@ public sealed partial class ProxyStoreConfig : ConfigurationBase
         {
             return Path.GetFullPath(value);
         }
-        catch (Exception ex) when (ex is ArgumentException or System.Security.SecurityException or NotSupportedException or PathTooLongException)
+        catch (Exception ex)
+            when (ex
+                    is ArgumentException
+                        or System.Security.SecurityException
+                        or NotSupportedException
+                        or PathTooLongException
+            )
         {
             // A malformed persisted value (invalid characters, a bad root) must not throw on every access;
             // degrade to the default so proxy-store init can proceed and the caller can repair the setting.

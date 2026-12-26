@@ -38,7 +38,10 @@ public sealed class DispatcherTimeProviderTests
     [Test]
     public async Task Schedule_WhenClockReachesDeadlineWhileArmingWait_DoesNotRemainBlocked()
     {
-        var time = new TrackingTimeProvider(DateTimeOffset.Parse("2026-01-01T00:00:00Z"), advanceBeforeFirstTimer: true);
+        var time = new TrackingTimeProvider(
+            DateTimeOffset.Parse("2026-01-01T00:00:00Z"),
+            advanceBeforeFirstTimer: true
+        );
         var dispatcher = Dispatcher.Spawn(time);
         dispatcher.Thread.IsBackground = true;
         var executed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -103,8 +106,11 @@ public sealed class DispatcherTimeProviderTests
     {
         TimeSpan advance = TimeSpan.FromSeconds(30);
         TimeSpan rearmAdvance = advanceWhileRearming ? TimeSpan.FromSeconds(10) : TimeSpan.Zero;
-        var time = new TrackingTimeProvider(DateTimeOffset.Parse("2026-01-01T00:00:00Z"),
-            partialAdvanceBeforeFirstTimer: advance, advanceBeforeFirstChange: rearmAdvance);
+        var time = new TrackingTimeProvider(
+            DateTimeOffset.Parse("2026-01-01T00:00:00Z"),
+            partialAdvanceBeforeFirstTimer: advance,
+            advanceBeforeFirstChange: rearmAdvance
+        );
         var dispatcher = Dispatcher.Spawn(time);
         dispatcher.Thread.IsBackground = true;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -147,11 +153,14 @@ public sealed class DispatcherTimeProviderTests
         DateTimeOffset start,
         bool advanceBeforeFirstTimer = false,
         TimeSpan? partialAdvanceBeforeFirstTimer = null,
-        TimeSpan? advanceBeforeFirstChange = null) : TimeProvider
+        TimeSpan? advanceBeforeFirstChange = null
+    ) : TimeProvider
     {
         private readonly FakeTimeProvider _time = new(start);
         private readonly Channel<TimeSpan> _timersCreated = Channel.CreateUnbounded<TimeSpan>();
-        private readonly TaskCompletionSource _clockCheckedAfterTimer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _clockCheckedAfterTimer = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private int _timerCount;
 
         public Task<TimeSpan> TimerCreated => _timersCreated.Reader.ReadAsync().AsTask();
@@ -183,8 +192,11 @@ public sealed class DispatcherTimeProviderTests
         public void Advance(TimeSpan amount) => _time.Advance(amount);
 
         private sealed class TrackingTimer(
-            ITimer timer, ChannelWriter<TimeSpan> notifications,
-            FakeTimeProvider time, TimeSpan? advanceBeforeFirstChange) : ITimer
+            ITimer timer,
+            ChannelWriter<TimeSpan> notifications,
+            FakeTimeProvider time,
+            TimeSpan? advanceBeforeFirstChange
+        ) : ITimer
         {
             private int _changeCount;
 

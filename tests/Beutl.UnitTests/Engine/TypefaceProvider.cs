@@ -48,7 +48,7 @@ public static class TypefaceProvider
             Weight = typeface.Weight,
             Size = size,
             Spacing = spacing,
-            Text = text
+            Text = text,
         };
     }
 }

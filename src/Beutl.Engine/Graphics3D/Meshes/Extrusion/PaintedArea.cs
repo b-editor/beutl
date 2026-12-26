@@ -93,12 +93,13 @@ internal static class PaintedArea
     }
 
     // What nodes that paint the same shape have in common.
-    private static object GetShape(BrushRenderNode node) => node switch
-    {
-        GeometryRenderNode { Geometry: { } geometry } => geometry.Resource,
-        TextRenderNode text => text.Text,
-        _ => node,
-    };
+    private static object GetShape(BrushRenderNode node) =>
+        node switch
+        {
+            GeometryRenderNode { Geometry: { } geometry } => geometry.Resource,
+            TextRenderNode text => text.Text,
+            _ => node,
+        };
 
     // Lists the nodes that paint an area, with the transform each paints under.
     private static void Walk(RenderNode node, Matrix transform, List<(BrushRenderNode Node, Matrix Transform)> painted)
@@ -115,7 +116,10 @@ internal static class PaintedArea
                 };
                 break;
 
-            case GeometryRenderNode or TextRenderNode or RectangleRenderNode or EllipseRenderNode:
+            case GeometryRenderNode
+            or TextRenderNode
+            or RectangleRenderNode
+            or EllipseRenderNode:
                 painted.Add(((BrushRenderNode)node, transform));
                 return;
 
@@ -148,7 +152,13 @@ internal static class PaintedArea
             Add(geometry.GetCachedStrokePath(pen), transform, paths);
     }
 
-    private static void AddText(TextRenderNode node, Matrix transform, bool isFilled, bool addStroke, List<SKPath> paths)
+    private static void AddText(
+        TextRenderNode node,
+        Matrix transform,
+        bool isFilled,
+        bool addStroke,
+        List<SKPath> paths
+    )
     {
         // Glyphs without an outline are missing from the fill path, so they add nothing.
         SKPath fill = node.Text.GetFillPath();
@@ -167,7 +177,14 @@ internal static class PaintedArea
     }
 
     // Rectangles and ellipses are stroked as ImmediateCanvas strokes them, through PenHelper over the shape's path.
-    private static void AddPrimitive(Rect rect, bool oval, bool isFilled, Pen.Resource? pen, Matrix transform, List<SKPath> paths)
+    private static void AddPrimitive(
+        Rect rect,
+        bool oval,
+        bool isFilled,
+        Pen.Resource? pen,
+        Matrix transform,
+        List<SKPath> paths
+    )
     {
         using var builder = new SKPathBuilder();
         if (oval)
@@ -204,7 +221,13 @@ internal static class PaintedArea
     // Adds what such a stroke paints beyond the fill, which is among the paths too. Uniting two paths along an edge they
     // share is slow, and for text it often leaves out areas or fails. So a stroke outside is added as the whole band,
     // which covers the same area together with the fill, and one inside, which lies within the fill, is not added.
-    private static void AddStrokeOverFill(SKPath fill, Pen.Resource pen, Rect bounds, Matrix transform, List<SKPath> paths)
+    private static void AddStrokeOverFill(
+        SKPath fill,
+        Pen.Resource pen,
+        Rect bounds,
+        Matrix transform,
+        List<SKPath> paths
+    )
     {
         if (pen.StrokeAlignment == StrokeAlignment.Inside)
             return;

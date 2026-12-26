@@ -39,7 +39,10 @@ public sealed class TextAnimationUnitRenderingTests
         Render(CreateText("ABC de\nF gh", Chain(before.Effect, range, after.Effect)));
 
         Assert.That(before.Parts, Has.Length.EqualTo(8));
-        Assert.That(YOffsets(before, after), Is.EqualTo(Enumerable.Range(0, 8).Select(i => i < moved ? 30f : 0f)).Within(0.001));
+        Assert.That(
+            YOffsets(before, after),
+            Is.EqualTo(Enumerable.Range(0, 8).Select(i => i < moved ? 30f : 0f)).Within(0.001)
+        );
     }
 
     [TestCase(TextAnimationUnit.Characters)]
@@ -69,8 +72,11 @@ public sealed class TextAnimationUnitRenderingTests
         Render(block);
 
         Assert.That(before.Parts.Select(part => part.Tag?.Indices.Character), Is.EqualTo(new[] { 0, 1, 0, 1 }));
-        Assert.That(before.Parts[0].Bounds.Center, Is.Not.EqualTo(before.Parts[2].Bounds.Center),
-            "the trim must give the stroke its own bounds");
+        Assert.That(
+            before.Parts[0].Bounds.Center,
+            Is.Not.EqualTo(before.Parts[2].Bounds.Center),
+            "the trim must give the stroke its own bounds"
+        );
         Assert.That(after.Parts, Has.Length.EqualTo(4));
         for (int i = 0; i < after.Parts.Length; i++)
         {
@@ -79,9 +85,15 @@ public sealed class TextAnimationUnitRenderingTests
             bool selected = character == 0 || unit != TextAnimationUnit.Characters;
             Rect original = before.Parts[i].Bounds;
             Rect actual = after.Parts[i].Bounds;
-            Assert.That(actual.X, Is.EqualTo(selected ? union.Left + union.Right - original.Right : original.X).Within(0.002),
-                $"Part {i} started at {original} with character bounds {union} and ended at {actual}.");
-            Assert.That(actual.Y, Is.EqualTo(selected ? union.Top + union.Bottom - original.Bottom : original.Y).Within(0.002));
+            Assert.That(
+                actual.X,
+                Is.EqualTo(selected ? union.Left + union.Right - original.Right : original.X).Within(0.002),
+                $"Part {i} started at {original} with character bounds {union} and ended at {actual}."
+            );
+            Assert.That(
+                actual.Y,
+                Is.EqualTo(selected ? union.Top + union.Bottom - original.Bottom : original.Y).Within(0.002)
+            );
             Assert.That(actual.Width, Is.EqualTo(original.Width).Within(0.002));
             Assert.That(actual.Height, Is.EqualTo(original.Height).Within(0.002));
         }
@@ -121,13 +133,19 @@ public sealed class TextAnimationUnitRenderingTests
 
         int[] words = [0, 0, 0, 1, 1, 2, 3, 3];
         Assert.That(probe.Parts.Select(part => part.Tag?.Indices.Word), Is.EqualTo(words));
-        Assert.That(probe.Parts.Select(part => part.PeakAlpha),
-            Is.EqualTo(words.Select(word => 0.8f - step * word)).Within(0.004));
+        Assert.That(
+            probe.Parts.Select(part => part.PeakAlpha),
+            Is.EqualTo(words.Select(word => 0.8f - step * word)).Within(0.004)
+        );
     }
 
     [TestCase(WritingMode.HorizontalTb, DelayAnimationOrder.TopToBottom, "xh,\nZ")]
     [TestCase(WritingMode.VerticalRl, DelayAnimationOrder.RightToLeft, "Ai,\nZ")]
-    public void PositionDelayStartsTheWholeLineOrColumnTogether(WritingMode writing, DelayAnimationOrder order, string content)
+    public void PositionDelayStartsTheWholeLineOrColumnTogether(
+        WritingMode writing,
+        DelayAnimationOrder order,
+        string content
+    )
     {
         var probe = new Probe(readAlpha: true);
         DelayAnimationEffect delay = FadeDelay(400, DelayAnimationMode.Total);
@@ -138,7 +156,10 @@ public sealed class TextAnimationUnitRenderingTests
         Render(block, 0.7);
 
         Assert.That(probe.Parts.Select(part => part.Tag?.Indices.Line), Is.EqualTo(new[] { 0, 0, 0, 1 }));
-        Assert.That(probe.Parts.Select(part => part.PeakAlpha), Is.EqualTo(new[] { 0.7f, 0.7f, 0.7f, 0.3f }).Within(0.004));
+        Assert.That(
+            probe.Parts.Select(part => part.PeakAlpha),
+            Is.EqualTo(new[] { 0.7f, 0.7f, 0.7f, 0.3f }).Within(0.004)
+        );
     }
 
     [Test]
@@ -163,7 +184,11 @@ public sealed class TextAnimationUnitRenderingTests
         Assert.That(cropped.Bounds, Is.EqualTo(region));
         var subset = PixelRect.FromRect(region.Translate(new Vector(-full.Bounds.X, -full.Bounds.Y)), 1);
         using Bitmap expected = full.Bitmap!.ExtractSubset(subset);
-        Assert.That(expected.GetPixelSpan().ToArray(), Has.Some.Not.Zero, "the crop should show a word from outside its region");
+        Assert.That(
+            expected.GetPixelSpan().ToArray(),
+            Has.Some.Not.Zero,
+            "the crop should show a word from outside its region"
+        );
         Assert.That(cropped.Bitmap!.GetPixelSpan().ToArray(), Is.EqualTo(expected.GetPixelSpan().ToArray()));
     }
 
@@ -212,22 +237,29 @@ public sealed class TextAnimationUnitRenderingTests
         Render(block);
 
         // The initial control point is directly below the start, so the tangent is +Y.
-        Matrix expected = Matrix.CreateTranslation(-placement.Anchor.X, -placement.Anchor.Y)
-            * Matrix.CreateRotation(followRotation ? MathF.PI / 2 : 0) * Matrix.CreateTranslation(80, 60);
+        Matrix expected =
+            Matrix.CreateTranslation(-placement.Anchor.X, -placement.Anchor.Y)
+            * Matrix.CreateRotation(followRotation ? MathF.PI / 2 : 0)
+            * Matrix.CreateTranslation(80, 60);
         AssertBounds(after.Parts.Single().Bounds, before.Parts.Single().Bounds.TransformToAABB(expected));
     }
 
     [TestCase(TextAnimationUnit.Characters, DelayAnimationOrder.Forward, 25)]
     [TestCase(TextAnimationUnit.Words, DelayAnimationOrder.Reverse, 50)]
     public void RangeSelectionKeepsItsSourceSlotWhenOffsetMovesTextPastAnEndpoint(
-        TextAnimationUnit unit, DelayAnimationOrder order, float start)
+        TextAnimationUnit unit,
+        DelayAnimationOrder order,
+        float start
+    )
     {
         TextBlock block = CreateText("A A A A", new FilterEffectGroup());
         using var resource = block.ToResource(AtTime(0));
         var characters = resource.GetTextPartLayout().Positions.Characters;
         TextOnPathEffect path = AlongLine((characters[1].Distance + characters[2].Distance) / 2);
         float shift = characters[0].Distance - characters[1].Distance;
-        path.PathOffset.SetKeyFrameAnimation(TestAnimations.Linear(0f, shift, MediaTime.FromSeconds(1), useGlobalClock: true));
+        path.PathOffset.SetKeyFrameAnimation(
+            TestAnimations.Linear(0f, shift, MediaTime.FromSeconds(1), useGlobalClock: true)
+        );
         var before = new Probe();
         var after = new Probe();
         var range = new RangeAnimatorEffect
@@ -253,7 +285,9 @@ public sealed class TextAnimationUnitRenderingTests
     [TestCase(DelayAnimationMode.PerStep, 180f)]
     [TestCase(DelayAnimationMode.Total, 540f)]
     public void DelayTimingUsesOriginalCharacterSlotsWhenTextCrossesPathEndpoints(
-        DelayAnimationMode mode, float milliseconds)
+        DelayAnimationMode mode,
+        float milliseconds
+    )
     {
         TextBlock block = CreateText("A A A A", new FilterEffectGroup());
         using var resource = block.ToResource(AtTime(0));
@@ -274,10 +308,17 @@ public sealed class TextAnimationUnitRenderingTests
             path.PathOffset.Value = offset;
             Render(block, 0.8);
 
-            Assert.That(probe.Parts.Select(part => part.Tag?.Indices.Character), Is.EqualTo(visibleCharacters), $"Offset {offset} px");
+            Assert.That(
+                probe.Parts.Select(part => part.Tag?.Indices.Character),
+                Is.EqualTo(visibleCharacters),
+                $"Offset {offset} px"
+            );
             // 180 ms per step across the original four characters, even when the last one is hidden.
-            Assert.That(probe.Parts.Select(part => part.PeakAlpha),
-                Is.EqualTo(visibleCharacters.Select(character => 0.8f - 0.18f * character)).Within(0.004), $"Offset {offset} px");
+            Assert.That(
+                probe.Parts.Select(part => part.PeakAlpha),
+                Is.EqualTo(visibleCharacters.Select(character => 0.8f - 0.18f * character)).Within(0.004),
+                $"Offset {offset} px"
+            );
         }
     }
 
@@ -285,7 +326,10 @@ public sealed class TextAnimationUnitRenderingTests
     [TestCase(TextAnimationUnit.Words, 0.7f, 0.7f)]
     [TestCase(TextAnimationUnit.Lines, 0.7f, 0.7f)]
     public void GroupDelayKeepsRanksWhenAWholeTextBlockLeavesAndReentersItsPath(
-        TextAnimationUnit unit, float alphaC, float alphaD)
+        TextAnimationUnit unit,
+        float alphaC,
+        float alphaD
+    )
     {
         var probe = new Probe(readAlpha: true);
         DelayAnimationEffect delay = FadeDelay(100, DelayAnimationMode.PerStep);
@@ -299,8 +343,11 @@ public sealed class TextAnimationUnitRenderingTests
             Render(group, 0.8);
 
             Assert.That(probe.Parts, Has.Length.EqualTo(offset == 0 ? 4 : 2));
-            Assert.That(probe.Parts[^2..].Select(part => part.PeakAlpha),
-                Is.EqualTo(new[] { alphaC, alphaD }).Within(0.004), $"Offset {offset} px");
+            Assert.That(
+                probe.Parts[^2..].Select(part => part.PeakAlpha),
+                Is.EqualTo(new[] { alphaC, alphaD }).Within(0.004),
+                $"Offset {offset} px"
+            );
         }
     }
 
@@ -310,7 +357,10 @@ public sealed class TextAnimationUnitRenderingTests
         var probe = new Probe(readAlpha: true);
         TextOnPathEffect path = AlongLine(120);
         DrawableGroup group = CreatePathGroup(
-            path, Chain(FadeDelay(150, DelayAnimationMode.PerStep), probe.Effect), pathOpacity: 70);
+            path,
+            Chain(FadeDelay(150, DelayAnimationMode.PerStep), probe.Effect),
+            pathOpacity: 70
+        );
         var onPath = (TextBlock)group.Children[0];
         onPath.Pen.Value = new Pen
         {
@@ -326,7 +376,11 @@ public sealed class TextAnimationUnitRenderingTests
 
             // The overlapping stroke and fill get 70% opacity together, then the parent's 80% fade.
             float[] expected = [offset == 121 ? 0f : 0.56f, 0.65f, 0.5f];
-            Assert.That(probe.Parts.Select(part => part.PeakAlpha), Is.EqualTo(expected).Within(0.004), $"Offset {offset} px");
+            Assert.That(
+                probe.Parts.Select(part => part.PeakAlpha),
+                Is.EqualTo(expected).Within(0.004),
+                $"Offset {offset} px"
+            );
             int? visibleCharacter = offset == 100 ? 0 : null;
             Assert.That(probe.Parts[0].Tag?.Indices.Character, Is.EqualTo(visibleCharacter));
         }
@@ -352,7 +406,11 @@ public sealed class TextAnimationUnitRenderingTests
             path.PathOffset.Value = offset;
             Render(group);
 
-            Assert.That(YOffsets(before, after), Is.EqualTo(new[] { 0f, 24f, 0f }).Within(0.001), $"Offset {offset} px");
+            Assert.That(
+                YOffsets(before, after),
+                Is.EqualTo(new[] { 0f, 24f, 0f }).Within(0.001),
+                $"Offset {offset} px"
+            );
         }
     }
 
@@ -365,7 +423,14 @@ public sealed class TextAnimationUnitRenderingTests
         {
             FilterEffect = { Value = Chain(split, FadeDelay(100, DelayAnimationMode.PerStep), probe.Effect) },
         };
-        group.Children.Add(new RectShape { Width = { Value = 48 }, Height = { Value = 24 }, Fill = { Value = Brushes.White } });
+        group.Children.Add(
+            new RectShape
+            {
+                Width = { Value = 48 },
+                Height = { Value = 24 },
+                Fill = { Value = Brushes.White },
+            }
+        );
         TextOnPathEffect path = AlongLine(120);
         group.Children.Add(CreateText("AB", path));
 
@@ -375,8 +440,11 @@ public sealed class TextAnimationUnitRenderingTests
             Render(group, 0.8);
 
             Assert.That(probe.Parts, Has.Length.EqualTo(offset == 0 ? 6 : 2));
-            Assert.That(probe.Parts.Take(2).Select(part => part.PeakAlpha),
-                Is.EqualTo(new[] { 0.8f, 0.7f }).Within(0.004), $"Offset {offset} px");
+            Assert.That(
+                probe.Parts.Take(2).Select(part => part.PeakAlpha),
+                Is.EqualTo(new[] { 0.8f, 0.7f }).Within(0.004),
+                $"Offset {offset} px"
+            );
         }
     }
 
@@ -388,7 +456,10 @@ public sealed class TextAnimationUnitRenderingTests
         var pin = new CornerPin { TopLeft = { Value = new RelativePoint(0.05f, 0.05f, RelativeUnit.Relative) } };
         TextOnPathEffect path = AlongLine(120);
         path.PathOffset.Value = 121;
-        DrawableGroup group = CreatePathGroup(path, Chain(pin, FadeDelay(100, DelayAnimationMode.PerStep), probe.Effect));
+        DrawableGroup group = CreatePathGroup(
+            path,
+            Chain(pin, FadeDelay(100, DelayAnimationMode.PerStep), probe.Effect)
+        );
 
         Render(group, 0.8);
 
@@ -402,11 +473,7 @@ public sealed class TextAnimationUnitRenderingTests
     {
         var probe = new Probe(readAlpha: true);
         TextOnPathEffect path = AlongLine(120);
-        var split = new SplitEffect
-        {
-            HorizontalDivisions = { Value = 1 },
-            VerticalDivisions = { Value = 1 },
-        };
+        var split = new SplitEffect { HorizontalDivisions = { Value = 1 }, VerticalDivisions = { Value = 1 } };
         var group = new DrawableGroup
         {
             FilterEffect = { Value = Chain(FadeDelay(100, DelayAnimationMode.PerStep), probe.Effect) },
@@ -457,8 +524,10 @@ public sealed class TextAnimationUnitRenderingTests
             int middle = alpha.Width / 2;
             return [LastInkRow(0, middle), LastInkRow(middle, alpha.Width - middle)];
 
-            int LastInkRow(int x, int width) => Enumerable.Range(0, alpha.Height).Last(y =>
-                alpha.GetPixelSpan().Slice(y * alpha.RowBytes + x, width).ContainsAnyExcept((byte)0));
+            int LastInkRow(int x, int width) =>
+                Enumerable
+                    .Range(0, alpha.Height)
+                    .Last(y => alpha.GetPixelSpan().Slice(y * alpha.RowBytes + x, width).ContainsAnyExcept((byte)0));
         }
     }
 
@@ -466,7 +535,10 @@ public sealed class TextAnimationUnitRenderingTests
     [TestCase(TextAnimationUnit.Characters, false)]
     [TestCase(TextAnimationUnit.Words, true)]
     [TestCase(TextAnimationUnit.Lines, true)]
-    public void GroupRangeKeepsItsSelectionWhenAWholeTextBlockLeavesAndReentersItsPath(TextAnimationUnit unit, bool pathFirst)
+    public void GroupRangeKeepsItsSelectionWhenAWholeTextBlockLeavesAndReentersItsPath(
+        TextAnimationUnit unit,
+        bool pathFirst
+    )
     {
         var before = new Probe();
         var after = new Probe();
@@ -517,7 +589,12 @@ public sealed class TextAnimationUnitRenderingTests
         {
             ReadOnlySpan<Geometry.Resource> geometry = run.Text.ToGeometries();
             for (int i = 0; i < geometry.Length; i++)
-                graphics.DrawGeometry(geometry[i], Brushes.Resource.White, null, layout.CreateTag(long.MaxValue, run.Glyphs[i]));
+                graphics.DrawGeometry(
+                    geometry[i],
+                    Brushes.Resource.White,
+                    null,
+                    layout.CreateTag(long.MaxValue, run.Glyphs[i])
+                );
         }
 
         var request = s_request with
@@ -628,10 +705,13 @@ public sealed class TextAnimationUnitRenderingTests
     {
         TextOnPathEffect path = AlongLine(123);
         path.FollowRotation.Value = false;
-        path.PathOffset.SetKeyFrameAnimation(TestAnimations.Linear(0f, -20f, MediaTime.FromSeconds(1), useGlobalClock: true));
+        path.PathOffset.SetKeyFrameAnimation(
+            TestAnimations.Linear(0f, -20f, MediaTime.FromSeconds(1), useGlobalClock: true)
+        );
         TextBlock block = CreateText("AB", path);
 
-        var restored = (TextBlock)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(block), typeof(TextBlock));
+        var restored = (TextBlock)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(block), typeof(TextBlock));
         Assert.That(restored.FilterEffect.Value, Is.TypeOf<TextOnPathEffect>());
         using var resource = restored.ToResource(AtTime(0.5));
         var restoredPath = (TextOnPathEffect.Resource)resource.FilterEffect!;
@@ -666,12 +746,23 @@ public sealed class TextAnimationUnitRenderingTests
     private static DelayAnimationEffect FadeDelay(float milliseconds, DelayAnimationMode mode)
     {
         var fade = new OpacityEffect();
-        fade.Opacity.SetKeyFrameAnimation(TestAnimations.Linear(0f, 100f, MediaTime.FromSeconds(1), useGlobalClock: true));
-        return new DelayAnimationEffect { Delay = { Value = milliseconds }, DelayMode = { Value = mode }, Effect = { Value = fade } };
+        fade.Opacity.SetKeyFrameAnimation(
+            TestAnimations.Linear(0f, 100f, MediaTime.FromSeconds(1), useGlobalClock: true)
+        );
+        return new DelayAnimationEffect
+        {
+            Delay = { Value = milliseconds },
+            DelayMode = { Value = mode },
+            Effect = { Value = fade },
+        };
     }
 
-    private static DrawableGroup CreatePathGroup(TextOnPathEffect path, FilterEffect effect, bool pathFirst = true,
-        float pathOpacity = 100)
+    private static DrawableGroup CreatePathGroup(
+        TextOnPathEffect path,
+        FilterEffect effect,
+        bool pathFirst = true,
+        float pathOpacity = 100
+    )
     {
         var group = new DrawableGroup { FilterEffect = { Value = effect } };
         TextBlock onPath = CreateText("AB", path);
@@ -683,16 +774,17 @@ public sealed class TextAnimationUnitRenderingTests
         return group;
     }
 
-    private static TextBlock CreateText(string content, FilterEffect? effect = null) => new()
-    {
-        Text = { Value = content },
-        FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
-        Size = { Value = 36 },
-        SplitByCharacters = { Value = true },
-        AlignmentX = { Value = AlignmentX.Left },
-        AlignmentY = { Value = AlignmentY.Top },
-        FilterEffect = { Value = effect },
-    };
+    private static TextBlock CreateText(string content, FilterEffect? effect = null) =>
+        new()
+        {
+            Text = { Value = content },
+            FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
+            Size = { Value = 36 },
+            SplitByCharacters = { Value = true },
+            AlignmentX = { Value = AlignmentX.Left },
+            AlignmentY = { Value = AlignmentY.Top },
+            FilterEffect = { Value = effect },
+        };
 
     private static FilterEffectGroup Chain(params FilterEffect[] effects)
     {
@@ -702,7 +794,8 @@ public sealed class TextAnimationUnitRenderingTests
         return group;
     }
 
-    private static CompositionContext AtTime(double seconds) => new(MediaTime.FromSeconds(seconds)) { Fonts = TestFonts.Manager };
+    private static CompositionContext AtTime(double seconds) =>
+        new(MediaTime.FromSeconds(seconds)) { Fonts = TestFonts.Manager };
 
     private static void Render(Drawable drawable, double seconds = 0)
     {
@@ -721,8 +814,8 @@ public sealed class TextAnimationUnitRenderingTests
         return root;
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root)
-        => new(root, s_request, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode root) =>
+        new(root, s_request, new CpuRenderTargetFactory());
 
     private readonly record struct Part(TextPartTag? Tag, Rect Bounds, float PeakAlpha);
 
@@ -730,10 +823,18 @@ public sealed class TextAnimationUnitRenderingTests
     {
         public Probe(bool readAlpha = false)
         {
-            Effect = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-                context.CustomEffect((Probe: this, ReadAlpha: readAlpha), static (data, execution) =>
-                    data.Probe.Parts = execution.Targets.Select(target => new Part(
-                        target.TextPart, target.Bounds, data.ReadAlpha ? PeakAlpha(target) : 0)).ToArray()));
+            Effect = new EffectItemSuffixCallbackFilterEffect(
+                (context, _) =>
+                    context.CustomEffect((Probe: this, ReadAlpha: readAlpha), static (data, execution) =>
+                        data.Probe.Parts = execution
+                            .Targets.Select(target => new Part(
+                                target.TextPart,
+                                target.Bounds,
+                                data.ReadAlpha ? PeakAlpha(target) : 0
+                            ))
+                            .ToArray()
+                    )
+            );
         }
 
         public FilterEffect Effect { get; }

@@ -35,8 +35,11 @@ public class FFmpegWorkerCodecCacheTests
             if (!notificationEntered.IsSet)
                 Assert.Ignore("FFmpeg libraries are available; missing-codec notification was not raised.");
 
-            Assert.That(Volatile.Read(ref nestedTimedOut), Is.Zero,
-                "availability callbacks must not hold the codec-cache lock");
+            Assert.That(
+                Volatile.Read(ref nestedTimedOut),
+                Is.Zero,
+                "availability callbacks must not hold the codec-cache lock"
+            );
         }
         finally
         {

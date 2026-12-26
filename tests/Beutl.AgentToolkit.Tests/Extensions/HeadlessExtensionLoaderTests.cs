@@ -28,7 +28,11 @@ public sealed class HeadlessExtensionLoaderTests
     [Test]
     public async Task A_tool_whose_base_class_is_in_another_assembly_of_its_package_is_offered()
     {
-        string toolBase = TestExtensionPackages.Install(_profile, "Test.SplitTools", "SplitToolBase", """
+        string toolBase = TestExtensionPackages.Install(
+            _profile,
+            "Test.SplitTools",
+            "SplitToolBase",
+            """
             using System.Collections.Generic;
             using System.Threading;
             using System.Threading.Tasks;
@@ -41,16 +45,26 @@ public sealed class HeadlessExtensionLoaderTests
                 public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
                     => new(McpToolResult.Text("split"));
             }
-            """);
-        string tool = TestExtensionPackages.Compile(Path.GetDirectoryName(toolBase)!, "SplitTools", """
+            """
+        );
+        string tool = TestExtensionPackages.Compile(
+            Path.GetDirectoryName(toolBase)!,
+            "SplitTools",
+            """
             using Beutl.Extensibility;
 
             [Export]
             public sealed class SplitTool : SplitToolBase
             {
             }
-            """, toolBase);
-        Assert.That(NamesType(tool, "McpToolExtension"), Is.False, "the tool's own assembly must not name McpToolExtension");
+            """,
+            toolBase
+        );
+        Assert.That(
+            NamesType(tool, "McpToolExtension"),
+            Is.False,
+            "the tool's own assembly must not name McpToolExtension"
+        );
 
         string[] listed;
         await using (InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile))
@@ -65,7 +79,11 @@ public sealed class HeadlessExtensionLoaderTests
     [Test]
     public async Task A_tool_finds_the_software_that_its_package_registers()
     {
-        TestExtensionPackages.Install(_profile, "Test.Software", "SoftwareTools", """
+        TestExtensionPackages.Install(
+            _profile,
+            "Test.Software",
+            "SoftwareTools",
+            """
             using System.Collections.Generic;
             using System.Threading;
             using System.Threading.Tasks;
@@ -104,7 +122,9 @@ public sealed class HeadlessExtensionLoaderTests
                 public override Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
                     => Task.CompletedTask;
             }
-            """, typeof(RuntimeComponent).Assembly.Location);
+            """,
+            typeof(RuntimeComponent).Assembly.Location
+        );
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
         CallToolResult result = await server.Client.CallToolAsync("Test.Software.find");
@@ -124,7 +144,11 @@ public sealed class HeadlessExtensionLoaderTests
     public async Task Installed_packages_offer_their_tools_and_one_that_cannot_load_does_not_stop_the_others()
     {
         // A voice package, as an extension author ships it.
-        TestExtensionPackages.Install(_profile, "Test.Voice", "VoiceExtension", $$"""
+        TestExtensionPackages.Install(
+            _profile,
+            "Test.Voice",
+            "VoiceExtension",
+            $$"""
             using System.Collections.Generic;
             using System.IO;
             using System.Text.Json;
@@ -144,7 +168,9 @@ public sealed class HeadlessExtensionLoaderTests
                 };
 
                 public override void Load(IExtensionContext context)
-                    => File.AppendAllText({{Literal(Markers)}}, "load " + (context.Services.GetService(typeof(IExtensionProvider)) is not null) + "\n");
+                    => File.AppendAllText({{Literal(
+                Markers
+            )}}, "load " + (context.Services.GetService(typeof(IExtensionProvider)) is not null) + "\n");
 
                 public override void Unload(IExtensionContext context)
                     => File.AppendAllText({{Literal(Markers)}}, "unload\n");
@@ -163,11 +189,20 @@ public sealed class HeadlessExtensionLoaderTests
                 public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
                     => new(McpToolResult.Text("hidden"));
             }
-            """);
+            """
+        );
 
         // One extension of a package needs a type of the editor that this host does not have; its sibling does not.
-        string missing = TestExtensionPackages.Compile(Path.Combine(_profile, "stubs"), "EditorOnly", "public interface IEditorOnly { }");
-        TestExtensionPackages.Install(_profile, "Test.NeedsEditor", "NeedsEditorExtension", """
+        string missing = TestExtensionPackages.Compile(
+            Path.Combine(_profile, "stubs"),
+            "EditorOnly",
+            "public interface IEditorOnly { }"
+        );
+        TestExtensionPackages.Install(
+            _profile,
+            "Test.NeedsEditor",
+            "NeedsEditorExtension",
+            """
             using System.Collections.Generic;
             using System.Threading;
             using System.Threading.Tasks;
@@ -190,10 +225,16 @@ public sealed class HeadlessExtensionLoaderTests
                 public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
                     => new(McpToolResult.Text("sibling"));
             }
-            """, missing);
+            """,
+            missing
+        );
 
         // Extensions that throw as they are created or loaded, beside one that works.
-        TestExtensionPackages.Install(_profile, "Test.Throws", "ThrowsExtension", $$"""
+        TestExtensionPackages.Install(
+            _profile,
+            "Test.Throws",
+            "ThrowsExtension",
+            $$"""
             using System;
             using System.Collections.Generic;
             using System.IO;
@@ -234,11 +275,16 @@ public sealed class HeadlessExtensionLoaderTests
                 public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
                     => new(McpToolResult.Text("works"));
             }
-            """);
+            """
+        );
 
         // A package for the editor alone, which never mentions McpToolExtension: its assembly loads, so that the types of a
         // project it adds resolve (HeadlessExtensionTypesTests), and nothing of it is created.
-        TestExtensionPackages.Install(_profile, "Test.EditorOnly", "EditorOnlyPackage", $$"""
+        TestExtensionPackages.Install(
+            _profile,
+            "Test.EditorOnly",
+            "EditorOnlyPackage",
+            $$"""
             using System.IO;
             using Beutl.Extensibility;
 
@@ -250,38 +296,65 @@ public sealed class HeadlessExtensionLoaderTests
                 public override void Load(IExtensionContext context)
                     => File.AppendAllText({{Literal(Markers)}}, "plain load\n");
             }
-            """);
+            """
+        );
         TestExtensionPackages.InstallCorrupt(_profile, "Test.Corrupt", "CorruptExtension");
         TestExtensionPackages.RegisterOnly(_profile, "Test.Gone");
 
         var logs = new ListLoggerProvider();
         string[] extensionTools;
-        CallToolResult speak, fail;
+        CallToolResult speak,
+            fail;
         GettingStartedResponse guide;
-        await using (InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
-                         _profile, services => services.AddLogging(builder => builder.AddProvider(logs))))
+        await using (
+            InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile, services =>
+                services.AddLogging(builder => builder.AddProvider(logs))
+            )
+        )
         {
             IList<McpClientTool> tools = await server.Client.ListToolsAsync();
-            extensionTools = [.. tools.Select(tool => tool.Name).Where(name => name.StartsWith("Test.", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
-            speak = await server.Client.CallToolAsync("Test.Voice.speak", new Dictionary<string, object?> { ["text"] = "hello" });
+            extensionTools =
+            [
+                .. tools
+                    .Select(tool => tool.Name)
+                    .Where(name => name.StartsWith("Test.", StringComparison.Ordinal))
+                    .Order(StringComparer.Ordinal),
+            ];
+            speak = await server.Client.CallToolAsync(
+                "Test.Voice.speak",
+                new Dictionary<string, object?> { ["text"] = "hello" }
+            );
             fail = await server.Client.CallToolAsync("Test.Voice.fail");
-            guide = ToolResultReader.Read<GettingStartedResponse>(await server.Client.CallToolAsync("get_started")).Value!;
+            guide = ToolResultReader
+                .Read<GettingStartedResponse>(await server.Client.CallToolAsync("get_started"))
+                .Value!;
         }
 
         string[] markers = File.Exists(Markers) ? File.ReadAllLines(Markers) : [];
         Assert.Multiple(() =>
         {
-            Assert.That(extensionTools, Is.EqualTo(new[]
-            {
-                "Test.NeedsEditor.sibling", "Test.Throws.works", "Test.Voice.fail", "Test.Voice.speak"
-            }), () => string.Join(Environment.NewLine, logs.Messages));
+            Assert.That(
+                extensionTools,
+                Is.EqualTo(
+                    new[] { "Test.NeedsEditor.sibling", "Test.Throws.works", "Test.Voice.fail", "Test.Voice.speak" }
+                ),
+                () => string.Join(Environment.NewLine, logs.Messages)
+            );
             // The call reaches the extension in the package, with its arguments and without an editor.
             Assert.That(Text(speak), Is.EqualTo("speak:True:hello"));
             Assert.That(fail.IsError, Is.True);
             Assert.That(Text(fail), Is.EqualTo("no voice"));
-            Assert.That(guide.Extensions!.Select(extension => extension.Extension), Is.EqualTo(new[] { "Test.NeedsEditor", "Test.Throws", "Test.Voice" }));
-            Beutl.AgentToolkit.Extensions.ExtensionCapability voice = guide.Extensions!.Single(extension => extension.Extension == "Test.Voice");
-            Assert.That(voice.Capabilities, Is.EqualTo("Synthesizes speech and writes WAV audio and WebVTT cue timings."));
+            Assert.That(
+                guide.Extensions!.Select(extension => extension.Extension),
+                Is.EqualTo(new[] { "Test.NeedsEditor", "Test.Throws", "Test.Voice" })
+            );
+            Beutl.AgentToolkit.Extensions.ExtensionCapability voice = guide.Extensions!.Single(extension =>
+                extension.Extension == "Test.Voice"
+            );
+            Assert.That(
+                voice.Capabilities,
+                Is.EqualTo("Synthesizes speech and writes WAV audio and WebVTT cue timings.")
+            );
             Assert.That(voice.Tools, Is.EqualTo(new[] { "Test.Voice.speak", "Test.Voice.fail" }));
             // Loaded in the order of the package names, with the host's extensions to look up, and unloaded when the server
             // ends; an extension whose load failed is rolled back.
@@ -292,8 +365,12 @@ public sealed class HeadlessExtensionLoaderTests
             Assert.That(logs.Messages, Has.Some.Contain("ThrowsOnCreate"));
             Assert.That(logs.Messages, Has.Some.Contain("ThrowsOnLoad").And.Contain("cannot load"));
             Assert.That(logs.Messages, Has.Some.Contain("Test.Corrupt"));
-            Assert.That(AssemblyLoadContext.All.SelectMany(context => context.Assemblies).Select(assembly => assembly.GetName().Name),
-                Does.Contain("EditorOnlyPackage"));
+            Assert.That(
+                AssemblyLoadContext
+                    .All.SelectMany(context => context.Assemblies)
+                    .Select(assembly => assembly.GetName().Name),
+                Does.Contain("EditorOnlyPackage")
+            );
         });
     }
 
@@ -303,7 +380,9 @@ public sealed class HeadlessExtensionLoaderTests
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
 
         IList<McpClientTool> tools = await server.Client.ListToolsAsync();
-        GettingStartedResponse guide = ToolResultReader.Read<GettingStartedResponse>(await server.Client.CallToolAsync("get_started")).Value!;
+        GettingStartedResponse guide = ToolResultReader
+            .Read<GettingStartedResponse>(await server.Client.CallToolAsync("get_started"))
+            .Value!;
 
         Assert.Multiple(() =>
         {
@@ -314,6 +393,6 @@ public sealed class HeadlessExtensionLoaderTests
 
     private static string Literal(string value) => System.Text.Json.JsonSerializer.Serialize(value);
 
-    private static string Text(CallToolResult result)
-        => string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+    private static string Text(CallToolResult result) =>
+        string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
 }

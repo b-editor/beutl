@@ -13,7 +13,12 @@ public class PackageDiscoveryLayoutTests
     public void Package_grid_realizes_and_wraps_items_with_the_current_items_repeater()
     {
         ItemsRepeater repeater = CreateRepeater();
-        var window = new Window { Content = repeater, Width = 740, Height = 300 };
+        var window = new Window
+        {
+            Content = repeater,
+            Width = 740,
+            Height = 300,
+        };
 
         try
         {
@@ -43,7 +48,12 @@ public class PackageDiscoveryLayoutTests
     public void Resizing_the_window_reflows_items_into_one_column()
     {
         ItemsRepeater repeater = CreateRepeater();
-        var window = new Window { Content = repeater, Width = 740, Height = 300 };
+        var window = new Window
+        {
+            Content = repeater,
+            Width = 740,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -72,7 +82,12 @@ public class PackageDiscoveryLayoutTests
     public void Changing_spacing_updates_existing_items()
     {
         ItemsRepeater repeater = CreateRepeater();
-        var window = new Window { Content = repeater, Width = 740, Height = 300 };
+        var window = new Window
+        {
+            Content = repeater,
+            Width = 740,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -103,7 +118,12 @@ public class PackageDiscoveryLayoutTests
     public void Removing_all_items_clears_the_measured_height()
     {
         ItemsRepeater repeater = CreateRepeater();
-        var window = new Window { Content = repeater, Width = 740, Height = 300 };
+        var window = new Window
+        {
+            Content = repeater,
+            Width = 740,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -132,7 +152,12 @@ public class PackageDiscoveryLayoutTests
     {
         ItemsRepeater repeater = CreateRepeater();
         var carousel = new Carousel { ItemsSource = new Control[] { repeater }, SelectedIndex = 0 };
-        var window = new Window { Content = carousel, Width = 740, Height = 300 };
+        var window = new Window
+        {
+            Content = carousel,
+            Width = 740,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -155,10 +180,16 @@ public class PackageDiscoveryLayoutTests
     }
 
     // Four items in the layout from Beutl.Controls that the discovery pages use.
-    private static ItemsRepeater CreateRepeater() => new()
-    {
-        ItemsSource = new[] { "one", "two", "three", "four" },
-        ItemTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, Height = 40 }),
-        Layout = new HorizontalGridLayout { MinItemWidth = 345, ColumnSpacing = 16, RowSpacing = 16 },
-    };
+    private static ItemsRepeater CreateRepeater() =>
+        new()
+        {
+            ItemsSource = new[] { "one", "two", "three", "four" },
+            ItemTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, Height = 40 }),
+            Layout = new HorizontalGridLayout
+            {
+                MinItemWidth = 345,
+                ColumnSpacing = 16,
+                RowSpacing = 16,
+            },
+        };
 }

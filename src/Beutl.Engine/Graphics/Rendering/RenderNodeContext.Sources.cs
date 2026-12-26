@@ -58,16 +58,15 @@ public sealed partial class RenderNodeContext
         IReadOnlyList<RenderResource>? resources = null,
         Thickness rasterOutset = default,
         TextPartTag? textPart = null,
-        bool supportsDirectOpacity = false)
+        bool supportsDirectOpacity = false
+    )
     {
         ThrowIfPaintedSourceInvalid(draw, hitTest, scale, outputBounds);
 
         // The result is sized from the declaration rather than grown into by a projection. Declaring none is
         // what every painted primitive that only fills and strokes does, so that case shares the empty array.
         IReadOnlyList<RenderResource> declared = resources ?? Array.Empty<RenderResource>();
-        RenderResourceBinding[] engineBindings = declared.Count == 0
-            ? []
-            : new RenderResourceBinding[declared.Count];
+        RenderResourceBinding[] engineBindings = declared.Count == 0 ? [] : new RenderResourceBinding[declared.Count];
         for (int index = 0; index < engineBindings.Length; index++)
             engineBindings[index] = RenderResourceBinding.CreateEngineBinding(declared[index]);
 
@@ -85,9 +84,9 @@ public sealed partial class RenderNodeContext
             supportsDirectDstOut,
             supportsDirectOpacity,
             engineBindings,
-            textPart);
+            textPart
+        );
     }
-
 
     /// <summary>
     /// Records a source fragment that paints itself with a fill brush and a stroke pen through an
@@ -148,10 +147,23 @@ public sealed partial class RenderNodeContext
         RenderDeviceGridSensitivity deviceGridSensitivity = RenderDeviceGridSensitivity.PhaseDependent,
         bool supportsDirectDstOut = true,
         IReadOnlyList<RenderResourceBinding>? bindings = null,
-        Thickness rasterOutset = default)
-        where TState : notnull
-        => PaintedSourceWithBindings(null, state, draw, fill, pen, outputBounds, hitTest, scale,
-            deviceGridSensitivity, supportsDirectDstOut, bindings, rasterOutset);
+        Thickness rasterOutset = default
+    )
+        where TState : notnull =>
+        PaintedSourceWithBindings(
+            null,
+            state,
+            draw,
+            fill,
+            pen,
+            outputBounds,
+            hitTest,
+            scale,
+            deviceGridSensitivity,
+            supportsDirectDstOut,
+            bindings,
+            rasterOutset
+        );
 
     internal RenderFragmentHandle PaintedSourceWithBindings<TState>(
         TextPartTag? textPart,
@@ -166,7 +178,8 @@ public sealed partial class RenderNodeContext
         bool supportsDirectDstOut = true,
         IReadOnlyList<RenderResourceBinding>? bindings = null,
         Thickness rasterOutset = default,
-        bool supportsDirectOpacity = false)
+        bool supportsDirectOpacity = false
+    )
         where TState : notnull
     {
         ThrowIfPaintedSourceInvalid(draw, hitTest, scale, outputBounds);
@@ -187,7 +200,8 @@ public sealed partial class RenderNodeContext
             supportsDirectDstOut,
             supportsDirectOpacity,
             declaredBindings,
-            textPart);
+            textPart
+        );
     }
 
     // Both overloads check these first, so a bad declaration is reported before their own resource checks.
@@ -195,7 +209,8 @@ public sealed partial class RenderNodeContext
         PaintedSourceDraw<TState> draw,
         RenderHitTestContract hitTest,
         RenderScaleContract scale,
-        Rect outputBounds)
+        Rect outputBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(draw);
         hitTest.ThrowIfUninitialized(nameof(hitTest));
@@ -217,7 +232,8 @@ public sealed partial class RenderNodeContext
         bool supportsDirectDstOut,
         bool supportsDirectOpacity,
         IReadOnlyList<RenderResourceBinding> declaredBindings,
-        TextPartTag? textPart)
+        TextPartTag? textPart
+    )
     {
         OpaqueRenderBoundsContract bounds = OpaqueRenderBoundsContract.Source(outputBounds, rasterOutset);
         GetTransaction();
@@ -225,7 +241,8 @@ public sealed partial class RenderNodeContext
         // Sized for what goes in it: the declared bindings, then the fill and the pen where present. A
         // list sized to the declaration alone reallocates on the first of those two appends.
         var bindings = new RenderResourceBinding[
-            declaredBindings.Count + (fill is null ? 0 : 1) + (pen is null ? 0 : 1)];
+            declaredBindings.Count + (fill is null ? 0 : 1) + (pen is null ? 0 : 1)
+        ];
         for (int index = 0; index < declaredBindings.Count; index++)
             bindings[index] = declaredBindings[index];
 
@@ -235,18 +252,12 @@ public sealed partial class RenderNodeContext
         if (pen is not null)
             bindings[appended++] = RenderResourceBinding.CreateEngineBinding(Borrow(pen));
 
-        var source = new PlainPaintedSource<TState>(
-            state,
-            draw,
-            fill,
-            pen,
-            DistinctResources(bindings));
+        var source = new PlainPaintedSource<TState>(state, draw, fill, pen, DistinctResources(bindings));
         // Both callbacks are static, so the description's identity is the pair of declarations rather than
         // this frame's helper instance, which a method group over `source` would have made it.
-        Action<EngineDirectRenderSession, PlainPaintedSource<TState>>? directReplay =
-            ContainsDrawableBrush(fill, pen)
-                ? null
-                : static (session, source) => source.ExecuteDirect(session);
+        Action<EngineDirectRenderSession, PlainPaintedSource<TState>>? directReplay = ContainsDrawableBrush(fill, pen)
+            ? null
+            : static (session, source) => source.ExecuteDirect(session);
         OpaqueRenderDescription description = OpaqueRenderDescription.CreateEngineSource(
             state: source,
             execute: static (session, source) => source.Execute(session),
@@ -258,7 +269,8 @@ public sealed partial class RenderNodeContext
             deviceGridSensitivity: deviceGridSensitivity,
             supportsDirectDstOut: supportsDirectDstOut,
             supportsDirectOpacity: supportsDirectOpacity,
-            resources: bindings);
+            resources: bindings
+        );
         return OpaqueSource(description, textPart);
     }
 
@@ -288,8 +300,8 @@ public sealed partial class RenderNodeContext
         return count == distinct.Length ? distinct : distinct[..count];
     }
 
-    private static bool ContainsDrawableBrush(Brush.Resource? fill, Pen.Resource? pen)
-        => ContainsDrawableBrush(fill) || ContainsDrawableBrush(pen?.Brush);
+    private static bool ContainsDrawableBrush(Brush.Resource? fill, Pen.Resource? pen) =>
+        ContainsDrawableBrush(fill) || ContainsDrawableBrush(pen?.Brush);
 
     private static bool ContainsDrawableBrush(Brush.Resource? brush)
     {
@@ -313,8 +325,7 @@ public sealed partial class RenderNodeContext
     /// A non-null caller-owned source-topology description whose declared resources belong to this request family.
     /// </param>
     /// <returns>A new transaction-scoped source fragment. The result is not published automatically.</returns>
-    public RenderFragmentHandle OpaqueSource(OpaqueRenderDescription description)
-        => OpaqueSource(description, null);
+    public RenderFragmentHandle OpaqueSource(OpaqueRenderDescription description) => OpaqueSource(description, null);
 
     private RenderFragmentHandle OpaqueSource(OpaqueRenderDescription description, TextPartTag? textPart)
     {
@@ -322,23 +333,26 @@ public sealed partial class RenderNodeContext
         description.ThrowIfIncompatible(OpaqueRenderTopology.Source, nameof(description));
         IReadOnlyList<RenderInputReadback> inputReadbacks = description.ResolveInputReadbacks(
             inputCount: 0,
-            parameterName: nameof(description));
+            parameterName: nameof(description)
+        );
         ValidateDescriptionResources(description.Resources, nameof(description));
 
         Rect bounds = description.Bounds.TransformBounds([]);
         EffectiveScale scale = description.Scale.Resolve([], bounds, OutputScale, MaxWorkingScale);
-        return GetTransaction().CreateFragment(
-            RenderFragmentKind.OpaqueSource,
-            bounds,
-            scale,
-            description.ValueCardinality,
-            contributesValuesToTarget: true,
-            canBeUsedAsValueInput: true,
-            hasTargetEffects: false,
-            hasOpaqueExternalWork: !description.HasDirectReplayMaterializationContract,
-            inputs: [],
-            new OpaqueRenderFragmentPayload(OpaqueRenderTopology.Source, description, inputReadbacks, textPart),
-            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources));
+        return GetTransaction()
+            .CreateFragment(
+                RenderFragmentKind.OpaqueSource,
+                bounds,
+                scale,
+                description.ValueCardinality,
+                contributesValuesToTarget: true,
+                canBeUsedAsValueInput: true,
+                hasTargetEffects: false,
+                hasOpaqueExternalWork: !description.HasDirectReplayMaterializationContract,
+                inputs: [],
+                new OpaqueRenderFragmentPayload(OpaqueRenderTopology.Source, description, inputReadbacks, textPart),
+                RenderFragmentHitTest.FromContract(description.HitTest, description.Resources)
+            );
     }
 
     /// <summary>Records an opaque one-input value transformation.</summary>
@@ -347,9 +361,7 @@ public sealed partial class RenderNodeContext
     /// A non-null caller-owned map-topology description whose declared resources belong to this request family.
     /// </param>
     /// <returns>A new transaction-scoped opaque fragment. The result is not published automatically.</returns>
-    public RenderFragmentHandle OpaqueMap(
-        RenderFragmentHandle input,
-        OpaqueRenderDescription description)
+    public RenderFragmentHandle OpaqueMap(RenderFragmentHandle input, OpaqueRenderDescription description)
     {
         ArgumentNullException.ThrowIfNull(description);
         NodeRecordingTransaction transaction = GetTransaction();
@@ -358,7 +370,8 @@ public sealed partial class RenderNodeContext
         description.ThrowIfIncompatible(OpaqueRenderTopology.Map, nameof(description));
         IReadOnlyList<RenderInputReadback> inputReadbacks = description.ResolveInputReadbacks(
             inputCount: 1,
-            parameterName: nameof(description));
+            parameterName: nameof(description)
+        );
         ValidateDescriptionResources(description.Resources, nameof(description));
 
         Rect bounds = description.Bounds.TransformBounds([reference.Bounds]);
@@ -366,7 +379,8 @@ public sealed partial class RenderNodeContext
             [reference.EffectiveScale],
             bounds,
             OutputScale,
-            MaxWorkingScale);
+            MaxWorkingScale
+        );
         RenderValueCardinality cardinality = description.ValueCardinality.Equals(RenderValueCardinality.Single)
             ? reference.ValueCardinality
             : RenderValueCardinality.Range(0, reference.ValueCardinality.Maximum);
@@ -381,7 +395,8 @@ public sealed partial class RenderNodeContext
             hasOpaqueExternalWork: true,
             [reference],
             new OpaqueRenderFragmentPayload(OpaqueRenderTopology.Map, description, inputReadbacks),
-            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources));
+            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources)
+        );
     }
 
     /// <summary>Records an opaque many-input combination.</summary>
@@ -394,8 +409,8 @@ public sealed partial class RenderNodeContext
     /// <returns>A new transaction-scoped opaque fragment. The result is not published automatically.</returns>
     public RenderFragmentHandle OpaqueCombine(
         IReadOnlyList<RenderFragmentHandle> inputs,
-        OpaqueRenderDescription description)
-        => RecordOpaqueMany(inputs, description, OpaqueRenderTopology.Combine);
+        OpaqueRenderDescription description
+    ) => RecordOpaqueMany(inputs, description, OpaqueRenderTopology.Combine);
 
     /// <summary>Records an opaque many-input fragment that may expand value cardinality.</summary>
     /// <param name="inputs">
@@ -407,8 +422,8 @@ public sealed partial class RenderNodeContext
     /// <returns>A new transaction-scoped opaque fragment. The result is not published automatically.</returns>
     public RenderFragmentHandle OpaqueExpand(
         IReadOnlyList<RenderFragmentHandle> inputs,
-        OpaqueRenderDescription description)
-        => RecordOpaqueMany(inputs, description, OpaqueRenderTopology.Expand);
+        OpaqueRenderDescription description
+    ) => RecordOpaqueMany(inputs, description, OpaqueRenderTopology.Expand);
 
     internal RenderFragmentHandle FilterEffectSegment(
         IReadOnlyList<RenderFragmentHandle> inputs,
@@ -416,12 +431,12 @@ public sealed partial class RenderNodeContext
         Rect outputBounds,
         bool requiresOwningTargetDomain,
         IReadOnlyList<IFEItem> boundsItems,
-        FilterEffectWorkingScalePolicy? workingScalePolicy)
+        FilterEffectWorkingScalePolicy? workingScalePolicy
+    )
     {
         ArgumentNullException.ThrowIfNull(effectContext);
         NodeRecordingTransaction transaction = GetTransaction();
-        ImmutableArray<RenderFragmentReference> references =
-            transaction.GetReferences(inputs, nameof(inputs));
+        ImmutableArray<RenderFragmentReference> references = transaction.GetReferences(inputs, nameof(inputs));
         foreach (RenderFragmentReference reference in references)
             EnsureValueInput(reference, nameof(inputs));
         ValidateDescriptionResources([effectContext], nameof(effectContext));
@@ -430,7 +445,8 @@ public sealed partial class RenderNodeContext
         Rect[] bufferBounds = FilterEffectWorkingScalePolicy.CalculateEffectItemBufferBounds(
             references.SelectToArray(static item => item.Bounds),
             boundsItems,
-            outputBounds);
+            outputBounds
+        );
         EffectiveScale scale;
         if (workingScalePolicy is { } policy)
         {
@@ -439,7 +455,8 @@ public sealed partial class RenderNodeContext
                 references.SelectToArray(static item => item.Bounds),
                 bufferBounds,
                 OutputScale,
-                MaxWorkingScale);
+                MaxWorkingScale
+            );
         }
         else
         {
@@ -447,14 +464,16 @@ public sealed partial class RenderNodeContext
                 references.SelectToArray(static item => item.EffectiveScale),
                 bufferBounds,
                 OutputScale,
-                MaxWorkingScale);
+                MaxWorkingScale
+            );
         }
 
         RenderValueCardinality cardinality = ResolveFilterEffectSegmentCardinality(
             references,
             boundsItems,
             outputBounds,
-            requiresOwningTargetDomain);
+            requiresOwningTargetDomain
+        );
 
         return transaction.CreateFragment(
             RenderFragmentKind.FilterEffectSegment,
@@ -470,11 +489,13 @@ public sealed partial class RenderNodeContext
                 effectContext,
                 [.. boundsItems],
                 workingScalePolicy,
-                references.Length),
+                references.Length
+            ),
             RenderFragmentHitTest.Bounds,
             requiresOwningTargetDomain
                 ? RenderFragmentBoundsRequirement.OwningTargetDomain
-                : RenderFragmentBoundsRequirement.Finite);
+                : RenderFragmentBoundsRequirement.Finite
+        );
     }
 
     /// <summary>Records a declared render target as an existing materialized value without copying it.</summary>
@@ -488,44 +509,47 @@ public sealed partial class RenderNodeContext
         ArgumentNullException.ThrowIfNull(description);
         ValidateDescriptionResources([description.Target], nameof(description));
         ValidateDescriptionResources(description.Resources, nameof(description));
-        return GetTransaction().CreateFragment(
-            RenderFragmentKind.MaterializedInput,
-            description.Placement.LogicalBounds,
-            description.Placement.Scale,
-            RenderValueCardinality.Single,
-            contributesValuesToTarget: true,
-            canBeUsedAsValueInput: true,
-            hasTargetEffects: false,
-            hasOpaqueExternalWork: false,
-            inputs: [],
-            new MaterializedInputRenderFragmentPayload(description),
-            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources));
+        return GetTransaction()
+            .CreateFragment(
+                RenderFragmentKind.MaterializedInput,
+                description.Placement.LogicalBounds,
+                description.Placement.Scale,
+                RenderValueCardinality.Single,
+                contributesValuesToTarget: true,
+                canBeUsedAsValueInput: true,
+                hasTargetEffects: false,
+                hasOpaqueExternalWork: false,
+                inputs: [],
+                new MaterializedInputRenderFragmentPayload(description),
+                RenderFragmentHitTest.FromContract(description.HitTest, description.Resources)
+            );
     }
 
     private RenderFragmentHandle RecordOpaqueMany(
         IReadOnlyList<RenderFragmentHandle> inputs,
         OpaqueRenderDescription description,
-        OpaqueRenderTopology topology)
+        OpaqueRenderTopology topology
+    )
     {
         ArgumentNullException.ThrowIfNull(description);
         NodeRecordingTransaction transaction = GetTransaction();
-        ImmutableArray<RenderFragmentReference> references =
-            transaction.GetReferences(inputs, nameof(inputs));
+        ImmutableArray<RenderFragmentReference> references = transaction.GetReferences(inputs, nameof(inputs));
         foreach (RenderFragmentReference reference in references)
             EnsureValueInput(reference, nameof(inputs));
 
         description.ThrowIfIncompatible(topology, nameof(description));
         IReadOnlyList<RenderInputReadback> inputReadbacks = description.ResolveInputReadbacks(
             references.Length,
-            nameof(description));
+            nameof(description)
+        );
         ValidateDescriptionResources(description.Resources, nameof(description));
-        Rect bounds = description.Bounds.TransformBounds(
-            references.SelectToArray(static item => item.Bounds));
+        Rect bounds = description.Bounds.TransformBounds(references.SelectToArray(static item => item.Bounds));
         EffectiveScale scale = description.Scale.Resolve(
             references.SelectToArray(static item => item.EffectiveScale),
             bounds,
             OutputScale,
-            MaxWorkingScale);
+            MaxWorkingScale
+        );
         return transaction.CreateFragment(
             topology == OpaqueRenderTopology.Combine
                 ? RenderFragmentKind.OpaqueCombine
@@ -539,14 +563,16 @@ public sealed partial class RenderNodeContext
             hasOpaqueExternalWork: true,
             references,
             new OpaqueRenderFragmentPayload(topology, description, inputReadbacks),
-            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources));
+            RenderFragmentHitTest.FromContract(description.HitTest, description.Resources)
+        );
     }
 
     private static RenderValueCardinality ResolveFilterEffectSegmentCardinality(
         IReadOnlyList<RenderFragmentReference> inputs,
         IReadOnlyList<IFEItem> items,
         Rect outputBounds,
-        bool requiresOwningTargetDomain)
+        bool requiresOwningTargetDomain
+    )
     {
         if (items.Count == 0 || items.Any(static item => item is not IFEItem_Skia))
             return RenderValueCardinality.Dynamic;
@@ -554,13 +580,12 @@ public sealed partial class RenderNodeContext
         RenderValueCardinality inputCardinality = AggregateCardinality(inputs);
         if (inputCardinality.Equals(RenderValueCardinality.Single))
         {
-            bool outputMayBeEmpty = requiresOwningTargetDomain
-                                    || outputBounds.Width == 0
-                                    || outputBounds.Height == 0
-                                    || items.Any(static item => item is IFEItem_DeferredBounds);
-            return outputMayBeEmpty
-                ? RenderValueCardinality.ZeroOrOne
-                : RenderValueCardinality.Single;
+            bool outputMayBeEmpty =
+                requiresOwningTargetDomain
+                || outputBounds.Width == 0
+                || outputBounds.Height == 0
+                || items.Any(static item => item is IFEItem_DeferredBounds);
+            return outputMayBeEmpty ? RenderValueCardinality.ZeroOrOne : RenderValueCardinality.Single;
         }
 
         return inputCardinality.Equals(RenderValueCardinality.ZeroOrOne)
@@ -573,7 +598,8 @@ public sealed partial class RenderNodeContext
         PaintedSourceDraw<TState> draw,
         Brush.Resource? fill,
         Pen.Resource? pen,
-        IReadOnlyList<RenderResource> declaredResources)
+        IReadOnlyList<RenderResource> declaredResources
+    )
     {
         public void Execute(OpaqueRenderSession session)
         {
@@ -582,12 +608,9 @@ public sealed partial class RenderNodeContext
             session.Publish(output);
         }
 
-        public void ExecuteDirect(EngineDirectRenderSession session)
-            => Draw(session.Token, session.Canvas);
+        public void ExecuteDirect(EngineDirectRenderSession session) => Draw(session.Token, session.Canvas);
 
-        private void Draw(RenderExecutionSessionToken token, ImmediateCanvas canvas)
-            => token.UseResources(
-                declaredResources,
-                () => draw(canvas, fill, pen, state));
+        private void Draw(RenderExecutionSessionToken token, ImmediateCanvas canvas) =>
+            token.UseResources(declaredResources, () => draw(canvas, fill, pen, state));
     }
 }

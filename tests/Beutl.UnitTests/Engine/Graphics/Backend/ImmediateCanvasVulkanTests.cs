@@ -79,7 +79,12 @@ public class ImmediateCanvasVulkanTests
         });
     }
 
-    private static void AssertEveryPixelMatches(Bitmap snapshot, float expectedRed, float expectedGreen, float expectedBlue)
+    private static void AssertEveryPixelMatches(
+        Bitmap snapshot,
+        float expectedRed,
+        float expectedGreen,
+        float expectedBlue
+    )
     {
         Assert.That(snapshot.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
         Assert.That(snapshot.ColorSpace, Is.EqualTo(BitmapColorSpace.LinearSrgb));
@@ -97,7 +102,14 @@ public class ImmediateCanvasVulkanTests
         }
     }
 
-    private static void AssertHalfPixelMatches(Bitmap snapshot, int x, int y, float expectedRed, float expectedGreen, float expectedBlue)
+    private static void AssertHalfPixelMatches(
+        Bitmap snapshot,
+        int x,
+        int y,
+        float expectedRed,
+        float expectedGreen,
+        float expectedBlue
+    )
     {
         var row = snapshot.GetRow(y);
         int offset = x * 8;

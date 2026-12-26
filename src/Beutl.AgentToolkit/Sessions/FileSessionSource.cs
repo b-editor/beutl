@@ -38,14 +38,15 @@ public sealed class FileSessionSource : ISessionSource, IDisposable
         using (SharedMediaFolders.Use(CurrentSharedMediaFolders()))
             project = CoreSerializer.RestoreFromUri<Project>(CreateFileUri(fullPath));
         Scene scene = project.Items.OfType<Scene>().FirstOrDefault()
-                      ?? throw new InvalidOperationException("The project does not contain a scene.");
+            ?? throw new InvalidOperationException("The project does not contain a scene.");
 
         var session = new FileEditingSession(
             _fonts,
             Guid.NewGuid().ToString("N"),
             project,
             scene,
-            File.Exists(fullPath) ? File.GetLastWriteTimeUtc(fullPath) : DateTime.MinValue);
+            File.Exists(fullPath) ? File.GetLastWriteTimeUtc(fullPath) : DateTime.MinValue
+        );
         SetCurrent(session);
         return session;
     }
@@ -112,6 +113,6 @@ public sealed class FileSessionSource : ISessionSource, IDisposable
         return UriHelper.CreateFromPath(Path.GetFullPath(path));
     }
 
-    private SharedMediaFolders CurrentSharedMediaFolders()
-        => _configuration?.EditorConfig.CreateSharedMediaFolders() ?? SharedMediaFolders.Default;
+    private SharedMediaFolders CurrentSharedMediaFolders() =>
+        _configuration?.EditorConfig.CreateSharedMediaFolders() ?? SharedMediaFolders.Default;
 }

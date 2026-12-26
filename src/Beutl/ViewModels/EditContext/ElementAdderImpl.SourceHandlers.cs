@@ -21,19 +21,15 @@ internal sealed partial class ElementAdderImpl
 {
     private DecoderRegistry Decoders => _context.GetRequiredService<DecoderRegistry>();
 
-    private static Element CreateElementFor<TValue>(
-        ElementDescription description,
-        string fileName,
-        out TValue value)
+    private static Element CreateElementFor<TValue>(ElementDescription description, string fileName, out TValue value)
         where TValue : EngineObject, new()
     {
         value = new TValue();
         return ElementDescriptionMaterializer.CreateElementFor(
             description,
             value,
-            string.IsNullOrWhiteSpace(description.Name)
-                ? Path.GetFileName(fileName)
-                : description.Name);
+            string.IsNullOrWhiteSpace(description.Name) ? Path.GetFileName(fileName) : description.Name
+        );
     }
 
     private static T? TrySetDuration<T>(Element element, Func<T> initialize, Func<T, MediaTime?> getDuration)
@@ -63,8 +59,7 @@ internal sealed partial class ElementAdderImpl
     {
         return resource is null
             ? null
-            : Disposable.Create(() =>
-                RenderThread.Dispatcher.Dispatch(resource.Dispose, DispatchPriority.Low));
+            : Disposable.Create(() => RenderThread.Dispatcher.Dispatch(resource.Dispose, DispatchPriority.Low));
     }
 
     // Sets the element's length from the resource and keeps the resource until the batch is released.
@@ -72,7 +67,8 @@ internal sealed partial class ElementAdderImpl
         Element element,
         Func<TResource> initialize,
         Func<TResource, MediaTime?> getDuration,
-        List<ElementMaterializationResource> resources)
+        List<ElementMaterializationResource> resources
+    )
         where TResource : class, IDisposable
     {
         TResource? resource = TrySetDuration(element, initialize, getDuration);
@@ -100,7 +96,8 @@ internal sealed partial class ElementAdderImpl
                 _logger.LogWarning(
                     ex,
                     "The file '{File}' is temporarily unreadable; importing it as offline media.",
-                    filePath);
+                    filePath
+                );
                 return new MediaProbe(MediaProbeState.Unavailable, false, false);
             }
 
@@ -117,20 +114,33 @@ internal sealed partial class ElementAdderImpl
     }
 
     // The software that opens media and is being installed now.
-    private RuntimeComponentInstaller[] FindMediaComponentsBeingInstalled()
-        => _context.GetService<RuntimeComponentManager>() is { } components
-            ? [.. components.Installers.Where(installer => installer
-                is { Component.Refresh: RuntimeComponentRefresh.Media, Status.State: RuntimeComponentState.Installing })]
+    private RuntimeComponentInstaller[] FindMediaComponentsBeingInstalled() =>
+        _context.GetService<RuntimeComponentManager>() is { } components
+            ?
+            [
+                .. components.Installers.Where(installer =>
+                    installer
+                        is {
+                            Component.Refresh: RuntimeComponentRefresh.Media,
+                            Status.State: RuntimeComponentState.Installing
+                        }
+                ),
+            ]
             : [];
 
     // Whether one of them is there in the end, so that a file that nothing could open is worth another try.
-    private async Task<bool> WaitForMediaComponentsAsync(RuntimeComponentInstaller[] installers, CancellationToken cancellationToken)
+    private async Task<bool> WaitForMediaComponentsAsync(
+        RuntimeComponentInstaller[] installers,
+        CancellationToken cancellationToken
+    )
     {
         bool isInstalled = false;
         foreach (RuntimeComponentInstaller installer in installers)
         {
             if (installer.Status.IsBusy)
-                _context.GetRequiredService<INotificationService>().ShowInformation(installer.Component.DisplayName, ComponentStrings.ImportWaits);
+                _context
+                    .GetRequiredService<INotificationService>()
+                    .ShowInformation(installer.Component.DisplayName, ComponentStrings.ImportWaits);
             isInstalled |= (await installer.EnsureInstalledAsync(cancellationToken)).IsInstalled;
         }
 
@@ -142,7 +152,11 @@ internal sealed partial class ElementAdderImpl
         try
         {
             using var stream = new FileStream(
-                filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete
+            );
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
@@ -157,25 +171,31 @@ internal sealed partial class ElementAdderImpl
 
         public ValueTask<ElementSourcePreflightResult> PreflightAsync(
             ElementSourcePreflightContext context,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (context.Description.Length is null)
             {
-                return ValueTask.FromResult(ElementSourcePreflightResult.Rejected(
-                    new ElementSourcePreflightFailure(
-                        "An engine-object element source requires a requested length.")));
+                return ValueTask.FromResult(
+                    ElementSourcePreflightResult.Rejected(
+                        new ElementSourcePreflightFailure(
+                            "An engine-object element source requires a requested length."
+                        )
+                    )
+                );
             }
 
-            return ValueTask.FromResult(ElementSourcePreflightResult.Ready(
-                StatelessPreflight.Instance,
-                [context.Description.Layer]));
+            return ValueTask.FromResult(
+                ElementSourcePreflightResult.Ready(StatelessPreflight.Instance, [context.Description.Layer])
+            );
         }
 
         public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
             ElementSourceMaterializationContext context,
             IElementSourcePreflight preflight,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             var source = (ElementSource.EngineObject)context.Description.Source;
@@ -187,16 +207,21 @@ internal sealed partial class ElementAdderImpl
             }
             catch (Exception ex)
             {
-                return ValueTask.FromResult(ElementSourceMaterializationResult.Rejected(
-                    new ElementMaterializationFailure("The engine-object factory failed.", ex)));
+                return ValueTask.FromResult(
+                    ElementSourceMaterializationResult.Rejected(
+                        new ElementMaterializationFailure("The engine-object factory failed.", ex)
+                    )
+                );
             }
 
             Element element = ElementDescriptionMaterializer.CreateElementFor(
                 context.Description,
                 engineObject,
-                context.Description.ResolveName(engineObject.GetType()));
-            return ValueTask.FromResult(ElementSourceMaterializationResult.Materialized(
-                new ElementMaterialization(element)));
+                context.Description.ResolveName(engineObject.GetType())
+            );
+            return ValueTask.FromResult(
+                ElementSourceMaterializationResult.Materialized(new ElementMaterialization(element))
+            );
         }
     }
 
@@ -206,18 +231,20 @@ internal sealed partial class ElementAdderImpl
 
         public ValueTask<ElementSourcePreflightResult> PreflightAsync(
             ElementSourcePreflightContext context,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult(ElementSourcePreflightResult.Ready(
-                StatelessPreflight.Instance,
-                [context.Description.Layer]));
+            return ValueTask.FromResult(
+                ElementSourcePreflightResult.Ready(StatelessPreflight.Instance, [context.Description.Layer])
+            );
         }
 
         public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
             ElementSourceMaterializationContext context,
             IElementSourcePreflight preflight,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             var source = (ElementSource.ElementTemplate)context.Description.Source;
@@ -229,13 +256,17 @@ internal sealed partial class ElementAdderImpl
             }
             catch (Exception ex)
             {
-                return ValueTask.FromResult(ElementSourceMaterializationResult.Rejected(
-                    new ElementMaterializationFailure("The element-template factory failed.", ex)));
+                return ValueTask.FromResult(
+                    ElementSourceMaterializationResult.Rejected(
+                        new ElementMaterializationFailure("The element-template factory failed.", ex)
+                    )
+                );
             }
 
             ElementDescriptionMaterializer.ApplyTemplatePlacement(element, context.Description);
-            return ValueTask.FromResult(ElementSourceMaterializationResult.Materialized(
-                new ElementMaterialization(element)));
+            return ValueTask.FromResult(
+                ElementSourceMaterializationResult.Materialized(new ElementMaterialization(element))
+            );
         }
     }
 
@@ -246,24 +277,32 @@ internal sealed partial class ElementAdderImpl
 
         public ValueTask<ElementSourcePreflightResult> PreflightAsync(
             ElementSourcePreflightContext context,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             ElementDescription description = context.Description;
-            if (description.Length is not null
+            if (
+                description.Length is not null
                 || description.Position is not null
-                || !string.IsNullOrWhiteSpace(description.Name))
+                || !string.IsNullOrWhiteSpace(description.Name)
+            )
             {
-                return ValueTask.FromResult(ElementSourcePreflightResult.Rejected(
-                    new ElementSourcePreflightFailure(
-                        "An element-set template keeps the names, lengths and positions of its elements.")));
+                return ValueTask.FromResult(
+                    ElementSourcePreflightResult.Rejected(
+                        new ElementSourcePreflightFailure(
+                            "An element-set template keeps the names, lengths and positions of its elements."
+                        )
+                    )
+                );
             }
 
             // Refused as a paste onto a locked layer is, rather than moved off it by the search.
             if (FindLockedTargetLayer(context.Scene, description, [description.Layer]) is { } lockedLayer)
             {
-                return ValueTask.FromResult(ElementSourcePreflightResult.Rejected(
-                    new LockedElementLayerFailure(lockedLayer)));
+                return ValueTask.FromResult(
+                    ElementSourcePreflightResult.Rejected(new LockedElementLayerFailure(lockedLayer))
+                );
             }
 
             ElementSet set;
@@ -274,43 +313,64 @@ internal sealed partial class ElementAdderImpl
             }
             catch (Exception ex)
             {
-                return ValueTask.FromResult(ElementSourcePreflightResult.Rejected(
-                    new ElementSourcePreflightFailure("The element-set template factory failed.", ex)));
+                return ValueTask.FromResult(
+                    ElementSourcePreflightResult.Rejected(
+                        new ElementSourcePreflightFailure("The element-set template factory failed.", ex)
+                    )
+                );
             }
 
             if (set.Elements.Count == 0)
             {
-                return ValueTask.FromResult(ElementSourcePreflightResult.Rejected(
-                    new ElementSourcePreflightFailure("The element-set template holds no elements.")));
+                return ValueTask.FromResult(
+                    ElementSourcePreflightResult.Rejected(
+                        new ElementSourcePreflightFailure("The element-set template holds no elements.")
+                    )
+                );
             }
 
             // A request that stacks above the scene has nothing to avoid, and its layers are final only once it goes in.
             GroupPlacement? found = description.StacksAboveScene
                 ? ElementPlacementHelper.PlaceAt([.. set.Elements], description.Start, description.Layer)
                 : ElementPlacementHelper.FindFreePlacement(
-                    context.Scene, [.. set.Elements], description.Start, description.Layer);
+                    context.Scene,
+                    [.. set.Elements],
+                    description.Start,
+                    description.Layer
+                );
             if (found is not { } placement)
             {
-                return ValueTask.FromResult(ElementSourcePreflightResult.Rejected(
-                    new ElementSourcePreflightFailure("No free place was found for the element-set template.")));
+                return ValueTask.FromResult(
+                    ElementSourcePreflightResult.Rejected(
+                        new ElementSourcePreflightFailure("No free place was found for the element-set template.")
+                    )
+                );
             }
 
-            return ValueTask.FromResult(ElementSourcePreflightResult.Ready(
-                new ElementSetPreflight(set, placement.StartDelta, placement.LayerDelta),
-                placement.RowOffsets.Select(offset => placement.ZIndex + offset)));
+            return ValueTask.FromResult(
+                ElementSourcePreflightResult.Ready(
+                    new ElementSetPreflight(set, placement.StartDelta, placement.LayerDelta),
+                    placement.RowOffsets.Select(offset => placement.ZIndex + offset)
+                )
+            );
         }
 
         public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
             ElementSourceMaterializationContext context,
             IElementSourcePreflight preflight,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (preflight is not ElementSetPreflight setPreflight)
             {
-                return ValueTask.FromResult(ElementSourceMaterializationResult.Rejected(
-                    new InvalidElementMaterializationFailure(
-                        "The element-set template handler received preflight state from another handler.")));
+                return ValueTask.FromResult(
+                    ElementSourceMaterializationResult.Rejected(
+                        new InvalidElementMaterializationFailure(
+                            "The element-set template handler received preflight state from another handler."
+                        )
+                    )
+                );
             }
 
             Element[] elements = [.. setPreflight.Set.Elements];
@@ -322,14 +382,18 @@ internal sealed partial class ElementAdderImpl
                 .ThenBy(element => element.ZIndex.Value)
                 .First();
             // Kept together, so clips that overlap on one layer stay overlapped instead of being fitted apart.
-            return ValueTask.FromResult(ElementSourceMaterializationResult.Materialized(
-                new ElementMaterialization(
-                    primary,
-                    elements.Where(element => element != primary),
-                    setPreflight.Set.Groups)
-                {
-                    KeepsArrangement = true
-                }));
+            return ValueTask.FromResult(
+                ElementSourceMaterializationResult.Materialized(
+                    new ElementMaterialization(
+                        primary,
+                        elements.Where(element => element != primary),
+                        setPreflight.Set.Groups
+                    )
+                    {
+                        KeepsArrangement = true,
+                    }
+                )
+            );
         }
     }
 
@@ -339,7 +403,8 @@ internal sealed partial class ElementAdderImpl
 
         public async ValueTask<ElementSourcePreflightResult> PreflightAsync(
             ElementSourcePreflightContext context,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             string fileName = ((ElementSource.File)context.Description.Source).FileName;
@@ -352,31 +417,37 @@ internal sealed partial class ElementAdderImpl
             if (context.Description.Length is null)
             {
                 return ElementSourcePreflightResult.Rejected(
-                    new ElementSourcePreflightFailure(
-                        "A file element source requires a requested length."));
+                    new ElementSourcePreflightFailure("A file element source requires a requested length.")
+                );
             }
 
-            FileSourceKind kind = MediaFileMatcher.IsImage(fileName)
-                ? FileSourceKind.Image
+            FileSourceKind kind =
+                MediaFileMatcher.IsImage(fileName) ? FileSourceKind.Image
                 : MediaFileMatcher.Matches(fileName, owner.Decoders.FileExtensions.RegisteredVideo)
                     ? FileSourceKind.Video
-                    : MediaFileMatcher.Matches(fileName, owner.Decoders.FileExtensions.RegisteredAudio)
-                        ? FileSourceKind.Audio
-                        : FileSourceKind.Unsupported;
+                : MediaFileMatcher.Matches(fileName, owner.Decoders.FileExtensions.RegisteredAudio)
+                    ? FileSourceKind.Audio
+                : FileSourceKind.Unsupported;
             if (kind == FileSourceKind.Unsupported)
             {
                 return ElementSourcePreflightResult.Rejected(
                     new UnsupportedElementSourceFailure(
                         typeof(ElementSource.File),
-                        $"The file '{fileName}' is not supported by a registered media decoder."));
+                        $"The file '{fileName}' is not supported by a registered media decoder."
+                    )
+                );
             }
 
             // Before the file is looked at, as the installation can end while it is.
             RuntimeComponentInstaller[] beingInstalled = owner.FindMediaComponentsBeingInstalled();
-            MediaProbe probe = kind == FileSourceKind.Image
-                ? new MediaProbe(MediaProbeState.Opened, true, false)
-                : await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
-            if (probe.State == MediaProbeState.Unsupported && await owner.WaitForMediaComponentsAsync(beingInstalled, cancellationToken))
+            MediaProbe probe =
+                kind == FileSourceKind.Image
+                    ? new MediaProbe(MediaProbeState.Opened, true, false)
+                    : await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
+            if (
+                probe.State == MediaProbeState.Unsupported
+                && await owner.WaitForMediaComponentsAsync(beingInstalled, cancellationToken)
+            )
                 probe = await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
             bool reject = probe.State == MediaProbeState.Unsupported;
             if (probe.State == MediaProbeState.Opened)
@@ -402,7 +473,9 @@ internal sealed partial class ElementAdderImpl
                 return ElementSourcePreflightResult.Rejected(
                     new UnsupportedElementSourceFailure(
                         typeof(ElementSource.File),
-                        $"The file '{fileName}' exists but no registered media decoder could read its stream."));
+                        $"The file '{fileName}' exists but no registered media decoder could read its stream."
+                    )
+                );
             }
 
             bool hasAudio = kind == FileSourceKind.Video && probe.HasAudio;
@@ -415,7 +488,8 @@ internal sealed partial class ElementAdderImpl
         public async ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
             ElementSourceMaterializationContext context,
             IElementSourcePreflight preflight,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (preflight is CompositionPreflight composition)
@@ -423,20 +497,20 @@ internal sealed partial class ElementAdderImpl
                 // Its elements stay where the composition puts them: it is the page of the scene's own time.
                 HtmlCompositionImport import = composition.Import;
                 return ElementSourceMaterializationResult.Materialized(
-                    new ElementMaterialization(
-                        import.Elements[0],
-                        import.Elements.Skip(1),
-                        import.Groups)
+                    new ElementMaterialization(import.Elements[0], import.Elements.Skip(1), import.Groups)
                     {
-                        KeepsArrangement = true
-                    });
+                        KeepsArrangement = true,
+                    }
+                );
             }
 
             if (preflight is not FilePreflight filePreflight)
             {
                 return ElementSourceMaterializationResult.Rejected(
                     new InvalidElementMaterializationFailure(
-                        "The file source handler received preflight state from another handler."));
+                        "The file source handler received preflight state from another handler."
+                    )
+                );
             }
 
             string fileName = ((ElementSource.File)context.Description.Source).FileName;
@@ -449,71 +523,86 @@ internal sealed partial class ElementAdderImpl
                         Element imageElement = CreateElementFor<SourceImage>(
                             context.Description,
                             fileName,
-                            out SourceImage sourceImage);
+                            out SourceImage sourceImage
+                        );
                         sourceImage.Source.Value = ImageSource.Open(fileName);
                         return ElementSourceMaterializationResult.Materialized(
-                            new ElementMaterialization(imageElement));
+                            new ElementMaterialization(imageElement)
+                        );
 
                     case FileSourceKind.Video:
                         Element videoElement = CreateElementFor<SourceVideo>(
                             context.Description,
                             fileName,
-                            out SourceVideo sourceVideo);
+                            out SourceVideo sourceVideo
+                        );
                         VideoSource video = VideoSource.Open(fileName);
                         sourceVideo.Source.Value = video;
                         TrackDurationResource(
                             videoElement,
-                            () => video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
-                            resource => !resource.IsOffline && resource.Duration > MediaTime.Zero
-                                ? resource.Duration
-                                : null,
-                            resources);
+                            () =>
+                                video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
+                            resource =>
+                                !resource.IsOffline && resource.Duration > MediaTime.Zero ? resource.Duration : null,
+                            resources
+                        );
 
                         if (!filePreflight.HasAudio)
                         {
                             return ElementSourceMaterializationResult.Materialized(
-                                new ElementMaterialization(videoElement, resources: resources));
+                                new ElementMaterialization(videoElement, resources: resources)
+                            );
                         }
 
                         Element soundElement = CreateElementFor<SourceSound>(
                             context.Description,
                             fileName,
-                            out SourceSound sourceSound);
+                            out SourceSound sourceSound
+                        );
                         soundElement.ZIndex.Value++;
                         owner.BeforeCompanionAudioMaterialization?.Invoke();
                         SoundSource sound = SoundSource.Open(fileName);
                         sourceSound.Source.Value = sound;
                         TrackDurationResource(
                             soundElement,
-                            () => sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
+                            () =>
+                                sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
                             resource => resource.Duration > MediaTime.Zero ? resource.Duration : null,
-                            resources);
+                            resources
+                        );
 
                         return ElementSourceMaterializationResult.Materialized(
                             new ElementMaterialization(
                                 videoElement,
                                 [soundElement],
                                 [ImmutableHashSet.Create(videoElement.Id.Value, soundElement.Id.Value)],
-                                resources));
+                                resources
+                            )
+                        );
 
                     case FileSourceKind.Audio:
                         Element audioElement = CreateElementFor<SourceSound>(
                             context.Description,
                             fileName,
-                            out SourceSound sourceAudio);
+                            out SourceSound sourceAudio
+                        );
                         SoundSource audio = SoundSource.Open(fileName);
                         sourceAudio.Source.Value = audio;
                         TrackDurationResource(
                             audioElement,
-                            () => audio.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
+                            () =>
+                                audio.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
                             resource => resource.Duration > MediaTime.Zero ? resource.Duration : null,
-                            resources);
+                            resources
+                        );
                         return ElementSourceMaterializationResult.Materialized(
-                            new ElementMaterialization(audioElement, resources: resources));
+                            new ElementMaterialization(audioElement, resources: resources)
+                        );
 
                     default:
                         return ElementSourceMaterializationResult.Rejected(
-                            new UnsupportedElementSourceFailure(typeof(ElementSource.File)));
+                            new UnsupportedElementSourceFailure(typeof(ElementSource.File))
+                        );
                 }
             }
             catch (Exception materializationFailure)
@@ -540,7 +629,9 @@ internal sealed partial class ElementAdderImpl
 
     // Reads the composition and makes its elements, which can be done off the UI thread: nothing of them is in a scene yet.
     private async ValueTask<ElementSourcePreflightResult> PreflightCompositionAsync(
-        string fileName, CancellationToken cancellationToken)
+        string fileName,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -551,16 +642,20 @@ internal sealed partial class ElementAdderImpl
                 (path, kind) => HtmlCompositionFiles.GetMediaSize(Decoders, path, kind),
                 Decoders.HtmlPages,
                 (_context.Scene.FrameSize.Value.Width, _context.Scene.FrameSize.Value.Height),
-                HtmlCompositionFiles.IsAnimatedImage);
+                HtmlCompositionFiles.IsAnimatedImage
+            );
             HtmlCompositionImport import = await Task.Run(
                 () => HtmlCompositionImporter.Prepare(fileName, services, cancellationToken),
-                cancellationToken);
+                cancellationToken
+            );
             if (import.Plan.Composition.Clips.Count == 0)
             {
                 return ElementSourcePreflightResult.Rejected(
                     new UnsupportedElementSourceFailure(
                         typeof(ElementSource.File),
-                        $"The HTML file '{fileName}' has no timed clips; add it as an HTML page."));
+                        $"The HTML file '{fileName}' has no timed clips; add it as an HTML page."
+                    )
+                );
             }
 
             if (import.Plan.LayoutNotes is { Count: > 0 } layoutNotes)
@@ -568,18 +663,21 @@ internal sealed partial class ElementAdderImpl
                 // What of the page's own layout an image or a video does not keep, which the person would otherwise find out by looking.
                 string title = Path.GetFileName(fileName);
                 string message = string.Format(Strings.HtmlCompositionLayoutNotesFormat, string.Join(" ", layoutNotes));
-                Avalonia.Threading.Dispatcher.UIThread.Post(
-                    () => _context.GetRequiredService<INotificationService>().ShowInformation(title, message));
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    _context.GetRequiredService<INotificationService>().ShowInformation(title, message)
+                );
             }
 
             return ElementSourcePreflightResult.Ready(
                 new CompositionPreflight(import),
-                import.Elements.Select(element => element.ZIndex.Value).Distinct());
+                import.Elements.Select(element => element.ZIndex.Value).Distinct()
+            );
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return ElementSourcePreflightResult.Rejected(
-                new ElementSourcePreflightFailure($"The HTML file '{fileName}' could not be read.", ex));
+                new ElementSourcePreflightFailure($"The HTML file '{fileName}' could not be read.", ex)
+            );
         }
     }
 
@@ -613,18 +711,14 @@ internal sealed partial class ElementAdderImpl
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed record FilePreflight(
-        FileSourceKind Kind,
-        bool HasAudio) : IElementSourcePreflight
+    private sealed record FilePreflight(FileSourceKind Kind, bool HasAudio) : IElementSourcePreflight
     {
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     // The set the template created, and how far its elements move to the place found for them.
-    private sealed record ElementSetPreflight(
-        ElementSet Set,
-        MediaTime StartOffset,
-        int LayerOffset) : IElementSourcePreflight
+    private sealed record ElementSetPreflight(ElementSet Set, MediaTime StartOffset, int LayerOffset)
+        : IElementSourcePreflight
     {
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

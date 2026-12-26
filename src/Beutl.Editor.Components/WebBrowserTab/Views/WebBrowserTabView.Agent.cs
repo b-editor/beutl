@@ -1,6 +1,5 @@
 ﻿using Avalonia.Interactivity;
 using Avalonia.Platform;
-
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 
 namespace Beutl.Editor.Components.WebBrowserTab.Views;
@@ -10,10 +9,12 @@ namespace Beutl.Editor.Components.WebBrowserTab.Views;
 internal partial class WebBrowserTabView : IBrowserTabAgentPage
 {
     private IDisposable? _agentSubscription;
+
     // Set while the native web view exists; a page script has nothing to run in before that.
     private bool _hasAdapter;
 
-    bool IBrowserTabAgentPage.CanRunScripts => !_disposed && (PageScriptRunner != null || (_webView != null && _hasAdapter));
+    bool IBrowserTabAgentPage.CanRunScripts =>
+        !_disposed && (PageScriptRunner != null || (_webView != null && _hasAdapter));
 
     Task<string?> IBrowserTabAgentPage.RunScriptAsync(string script) => RunPageScriptAsync(script);
 
@@ -24,34 +25,38 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
 
     internal Func<Task<byte[]>>? PageCapturer { get; set; }
 
-    Task<byte[]> IBrowserTabAgentPage.CaptureAsync()
-        => PageCapturer?.Invoke() ?? BrowserPageCapture.CaptureAsync(_webView?.TryGetPlatformHandle());
+    Task<byte[]> IBrowserTabAgentPage.CaptureAsync() =>
+        PageCapturer?.Invoke() ?? BrowserPageCapture.CaptureAsync(_webView?.TryGetPlatformHandle());
 
     // The address bar's own path, so a media address becomes a download the user confirms, as it does for them.
     void IBrowserTabAgentPage.Navigate(Uri uri)
     {
-        if (_viewModel == null) return;
+        if (_viewModel == null)
+            return;
         _viewModel.Address.Value = uri.AbsoluteUri;
         NavigateFromAddress();
     }
 
     bool IBrowserTabAgentPage.GoBack()
     {
-        if (_webView == null || _viewModel?.CanGoBack.Value != true) return false;
+        if (_webView == null || _viewModel?.CanGoBack.Value != true)
+            return false;
         OnBackClick(this, new RoutedEventArgs());
         return true;
     }
 
     bool IBrowserTabAgentPage.GoForward()
     {
-        if (_webView == null || _viewModel?.CanGoForward.Value != true) return false;
+        if (_webView == null || _viewModel?.CanGoForward.Value != true)
+            return false;
         OnForwardClick(this, new RoutedEventArgs());
         return true;
     }
 
     bool IBrowserTabAgentPage.Reload()
     {
-        if (_webView == null || _viewModel?.HasWebAddress.Value != true) return false;
+        if (_webView == null || _viewModel?.HasWebAddress.Value != true)
+            return false;
         OnRefreshClick(this, new RoutedEventArgs());
         return true;
     }
@@ -68,14 +73,16 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
                 UpdateAgentPanel(agent);
                 KeepFocusFromPage(_webView?.TryGetPlatformHandle(), active);
             }),
-            agent.IsAsking.Subscribe(_ => UpdateAgentPanel(agent)));
+            agent.IsAsking.Subscribe(_ => UpdateAgentPanel(agent))
+        );
     }
 
     private void DetachAgent(WebBrowserTabViewModel viewModel)
     {
         _agentSubscription?.Dispose();
         _agentSubscription = null;
-        if (ReferenceEquals(viewModel.Agent.Page, this)) viewModel.Agent.Page = null;
+        if (ReferenceEquals(viewModel.Agent.Page, this))
+            viewModel.Agent.Page = null;
         AgentPanel.IsVisible = false;
         KeepFocusFromPage(_webView?.TryGetPlatformHandle(), false);
     }
@@ -84,7 +91,8 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
     // is active, since a page can focus a field some time after the click that opened it.
     private static void KeepFocusFromPage(IPlatformHandle? handle, bool keep)
     {
-        if (OperatingSystem.IsMacOS() && handle is IAppleWKWebViewPlatformHandle apple) MacOSWebViewFocus.SetUserOnly(apple, keep);
+        if (OperatingSystem.IsMacOS() && handle is IAppleWKWebViewPlatformHandle apple)
+            MacOSWebViewFocus.SetUserOnly(apple, keep);
     }
 
     private void UpdateAgentPanel(BrowserTabAgent agent)
@@ -92,9 +100,12 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
         bool asking = agent.IsAsking.Value;
         AgentPanel.IsVisible = asking || agent.IsActive.Value;
         BrowserAgentUpload? upload = asking ? agent.AskedUpload : null;
-        AgentStatusText.Text = upload != null ? string.Format(Strings.BrowserAgentUpload, upload.Site)
-            : asking ? Strings.BrowserAgentAllow : Strings.BrowserAgentOperating;
-        AgentDetailText.Text = upload != null ? string.Join('\n', upload.Paths.Select(ShowPath)) : Strings.BrowserAgentAllowDetail;
+        AgentStatusText.Text =
+            upload != null ? string.Format(Strings.BrowserAgentUpload, upload.Site)
+            : asking ? Strings.BrowserAgentAllow
+            : Strings.BrowserAgentOperating;
+        AgentDetailText.Text =
+            upload != null ? string.Join('\n', upload.Paths.Select(ShowPath)) : Strings.BrowserAgentAllowDetail;
         AgentDetailText.IsVisible = asking;
         AgentAllowOnceButton.IsVisible = AgentAllowAlwaysButton.IsVisible = upload == null;
         AgentSendFilesButton.IsVisible = upload != null;
@@ -104,16 +115,22 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
     }
 
     // A name can hold line breaks and marks that turn the text around, which would make it look like another.
-    private static string ShowPath(string path)
-        => string.Concat(path.Select(c => char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format ? '\uFFFD' : c));
+    private static string ShowPath(string path) =>
+        string.Concat(
+            path.Select(c => char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format ? '\uFFFD' : c)
+        );
 
-    private void OnAgentSendFilesClick(object? sender, RoutedEventArgs e) => _viewModel?.Agent.Answer(BrowserAgentAnswer.Once);
+    private void OnAgentSendFilesClick(object? sender, RoutedEventArgs e) =>
+        _viewModel?.Agent.Answer(BrowserAgentAnswer.Once);
 
     private void OnAgentStopClick(object? sender, RoutedEventArgs e) => _viewModel?.Agent.Stop();
 
-    private void OnAgentAllowAlwaysClick(object? sender, RoutedEventArgs e) => _viewModel?.Agent.Answer(BrowserAgentAnswer.Always);
+    private void OnAgentAllowAlwaysClick(object? sender, RoutedEventArgs e) =>
+        _viewModel?.Agent.Answer(BrowserAgentAnswer.Always);
 
-    private void OnAgentAllowOnceClick(object? sender, RoutedEventArgs e) => _viewModel?.Agent.Answer(BrowserAgentAnswer.Once);
+    private void OnAgentAllowOnceClick(object? sender, RoutedEventArgs e) =>
+        _viewModel?.Agent.Answer(BrowserAgentAnswer.Once);
 
-    private void OnAgentDenyClick(object? sender, RoutedEventArgs e) => _viewModel?.Agent.Answer(BrowserAgentAnswer.Deny);
+    private void OnAgentDenyClick(object? sender, RoutedEventArgs e) =>
+        _viewModel?.Agent.Answer(BrowserAgentAnswer.Deny);
 }

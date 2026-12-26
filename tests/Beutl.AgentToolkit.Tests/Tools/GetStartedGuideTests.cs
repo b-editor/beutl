@@ -61,8 +61,14 @@ public sealed class GetStartedGuideTests
     {
         var scene = new Scene(1920, 1080, "Brand teaser");
         Element title = AddElement(scene, "Title", 1, 3, 4, new TextBlock { Text = { Value = "Arkor\nteaser" } });
-        Element backdrop = AddElement(scene, "Backdrop", 0, 8, 0,
-            new HtmlClip { Source = { Value = HtmlSource.Open("/tmp/intro.html") }, ClipId = { Value = "intro" } });
+        Element backdrop = AddElement(
+            scene,
+            "Backdrop",
+            0,
+            8,
+            0,
+            new HtmlClip { Source = { Value = HtmlSource.Open("/tmp/intro.html") }, ClipId = { Value = "intro" } }
+        );
         scene.Inputs.Add(new SceneInput { Name = { Value = "Accent" } });
         using var session = new AgentToolkitTestSession(scene);
 
@@ -77,12 +83,21 @@ public sealed class GetStartedGuideTests
             Assert.That(response.Project.OmittedElements, Is.Zero);
             Assert.That(response.Project.SceneInputs, Is.EqualTo(new[] { "Accent" }));
             // By start time, with what each holds and the Id an Id-based patch needs.
-            Assert.That(response.Project.Elements[0], Does.StartWith("Backdrop | 0-8 s | row 0 | HtmlClip intro.html#intro | Id " + backdrop.Id.Value));
-            Assert.That(response.Project.Elements[1], Is.EqualTo($"Title | 1-4 s | row 4 | TextBlock \"Arkor teaser\" | Id {title.Id.Value}"));
+            Assert.That(
+                response.Project.Elements[0],
+                Does.StartWith("Backdrop | 0-8 s | row 0 | HtmlClip intro.html#intro | Id " + backdrop.Id.Value)
+            );
+            Assert.That(
+                response.Project.Elements[1],
+                Is.EqualTo($"Title | 1-4 s | row 4 | TextBlock \"Arkor teaser\" | Id {title.Id.Value}")
+            );
             Assert.That(essentials.Take(opening.Length), Is.EqualTo(opening));
             Assert.That(mechanics, Is.GreaterThan(1));
-            Assert.That(essentials.IndexOf(GettingStartedGuide.HtmlClips[0]), Is.GreaterThan(mechanics),
-                "the HTML clip workflow is still there, after the mechanics");
+            Assert.That(
+                essentials.IndexOf(GettingStartedGuide.HtmlClips[0]),
+                Is.GreaterThan(mechanics),
+                "the HTML clip workflow is still there, after the mechanics"
+            );
         });
     }
 
@@ -108,7 +123,9 @@ public sealed class GetStartedGuideTests
         var query = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager);
 
         ToolResult<GettingStartedResponse> result = query.GetStarted();
-        JsonObject json = JsonSerializer.SerializeToNode(result, ToolResultExtensions.ToolSerializerOptions)!["value"]!.AsObject();
+        JsonObject json = JsonSerializer.SerializeToNode(result, ToolResultExtensions.ToolSerializerOptions)![
+            "value"
+        ]!.AsObject();
 
         List<string> essentials = [.. result.Value!.Essentials];
         Assert.Multiple(() =>
@@ -140,8 +157,14 @@ public sealed class GetStartedGuideTests
         var scene = new Scene(1920, 1080, "Big");
         for (int i = 0; i < 500; i++)
         {
-            AddElement(scene, $"Element number {i} with a name of some length", i * 0.01, 1, i % 40,
-                new TextBlock { Text = { Value = $"A caption of some length, number {i}, for the line" } });
+            AddElement(
+                scene,
+                $"Element number {i} with a name of some length",
+                i * 0.01,
+                1,
+                i % 40,
+                new TextBlock { Text = { Value = $"A caption of some length, number {i}, for the line" } }
+            );
         }
 
         using var session = new AgentToolkitTestSession(scene);
@@ -178,7 +201,10 @@ public sealed class GetStartedGuideTests
             Assert.That(starts, Is.Ordered);
             Assert.That(starts[0], Is.EqualTo(all.Min()).Within(stretch));
             Assert.That(starts[^1], Is.EqualTo(all.Max()).Within(stretch));
-            Assert.That(all.Max(start => starts.Min(listed => Math.Abs(listed - start))), Is.LessThanOrEqualTo(stretch + 1e-6));
+            Assert.That(
+                all.Max(start => starts.Min(listed => Math.Abs(listed - start))),
+                Is.LessThanOrEqualTo(stretch + 1e-6)
+            );
         });
     }
 
@@ -211,7 +237,9 @@ public sealed class GetStartedGuideTests
 
         string[] lines = [.. GetStarted(session).Project!.Elements];
 
-        string? line = lines.SingleOrDefault(candidate => candidate.EndsWith($"| Id {title.Id.Value}", StringComparison.Ordinal));
+        string? line = lines.SingleOrDefault(candidate =>
+            candidate.EndsWith($"| Id {title.Id.Value}", StringComparison.Ordinal)
+        );
         Assert.Multiple(() =>
         {
             Assert.That(line, Is.Not.Null, "the title is one of the lines");
@@ -293,13 +321,21 @@ public sealed class GetStartedGuideTests
     [Test]
     public void The_description_says_how_many_elements_are_listed_and_that_a_long_project_is_spread()
     {
-        string description = typeof(QueryTools).GetMethod(nameof(QueryTools.GetStarted))!
-            .GetCustomAttribute<DescriptionAttribute>()!.Description;
+        string description = typeof(QueryTools)
+            .GetMethod(nameof(QueryTools.GetStarted))!
+            .GetCustomAttribute<DescriptionAttribute>()!
+            .Description;
 
         Assert.Multiple(() =>
         {
-            Assert.That(GettingStartedGuide.MaxElementsText, Is.EqualTo(GettingStartedGuide.MaxElements.ToString(CultureInfo.InvariantCulture)));
-            Assert.That(description, Does.Contain($"up to {GettingStartedGuide.MaxElementsText}, spread over its timeline"));
+            Assert.That(
+                GettingStartedGuide.MaxElementsText,
+                Is.EqualTo(GettingStartedGuide.MaxElements.ToString(CultureInfo.InvariantCulture))
+            );
+            Assert.That(
+                description,
+                Does.Contain($"up to {GettingStartedGuide.MaxElementsText}, spread over its timeline")
+            );
         });
     }
 
@@ -309,10 +345,14 @@ public sealed class GetStartedGuideTests
         ExtensionCapability[] installed =
         [
             new("Test.Voice", "Synthesizes speech and writes WAV audio and WebVTT cue timings.", ["Test.Voice.speak"]),
-            new("Test.Sprite", null, ["Test.Sprite.pose"])
+            new("Test.Sprite", null, ["Test.Sprite.pose"]),
         ];
-        var with = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager,
-            extensionCapabilities: new FixedCapabilities(installed));
+        var with = new QueryTools(
+            new AgentSessionManager(),
+            new SchemaGenerator(_library),
+            TestFonts.Manager,
+            extensionCapabilities: new FixedCapabilities(installed)
+        );
         var without = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager);
 
         GettingStartedResponse listed = with.GetStarted().Value!;
@@ -320,7 +360,10 @@ public sealed class GetStartedGuideTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(listed.Extensions!.Select(extension => extension.Extension), Is.EqualTo(new[] { "Test.Voice", "Test.Sprite" }));
+            Assert.That(
+                listed.Extensions!.Select(extension => extension.Extension),
+                Is.EqualTo(new[] { "Test.Voice", "Test.Sprite" })
+            );
             Assert.That(listed.Extensions![0].Capabilities, Does.Contain("WebVTT"));
             Assert.That(listed.Essentials[^1], Is.EqualTo(GettingStartedGuide.ExtensionsPresent));
             Assert.That(none.Extensions, Is.Null);
@@ -345,7 +388,9 @@ public sealed class GetStartedGuideTests
         Assert.That(end, Is.GreaterThan(start));
         var patch = (JsonObject)JsonNode.Parse(text[start..end].Replace("<element id>", title.Id.Value.ToString()))!;
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(title.Start.Value.ToSeconds(), Is.EqualTo(3.5).Within(1e-6));
@@ -366,15 +411,32 @@ public sealed class GetStartedGuideTests
             Assert.That(essentials, Does.Contain("A Beutl project is what a person keeps editing after the export"));
             Assert.That(essentials, Does.Contain("move, trim, restack and adjust Elements on the timeline"));
             Assert.That(essentials, Does.Contain("What a person can edit there is what is an Element"));
-            Assert.That(essentials, Does.Contain("A page is one Element, so what it draws inside changes only when someone edits the HTML or its variables"));
+            Assert.That(
+                essentials,
+                Does.Contain(
+                    "A page is one Element, so what it draws inside changes only when someone edits the HTML or its variables"
+                )
+            );
             Assert.That(essentials, Does.Contain("can be moved, trimmed and restacked only as a whole"));
-            Assert.That(essentials, Does.Contain("such as a title, a logo, a caption or a diagram, can be edited on the timeline when it is a clip of its own"));
+            Assert.That(
+                essentials,
+                Does.Contain(
+                    "such as a title, a logo, a caption or a diagram, can be edited on the timeline when it is a clip of its own"
+                )
+            );
             Assert.That(essentials, Does.Contain("moves, trims, layer changes and variable values back into the HTML"));
-            Assert.That(essentials, Does.Contain("get_examples(name: \"insert-html-composition\")"), "and where the single step is shown");
+            Assert.That(
+                essentials,
+                Does.Contain("get_examples(name: \"insert-html-composition\")"),
+                "and where the single step is shown"
+            );
             // The old routine is not described any more.
             Assert.That(essentials, Does.Not.Contain("empty ClipId"));
             // Facts, not rules: no word that orders, and no way named as the one to use.
-            Assert.That(Regex.IsMatch(ways, @"\b(must|should|always|never|prefer|ought)\b", RegexOptions.IgnoreCase), Is.False);
+            Assert.That(
+                Regex.IsMatch(ways, @"\b(must|should|always|never|prefer|ought)\b", RegexOptions.IgnoreCase),
+                Is.False
+            );
             Assert.That(ways, Does.Not.Contain("use compositions").IgnoreCase);
             Assert.That(ways, Does.Not.Contain("use a composition").IgnoreCase);
         });
@@ -391,7 +453,9 @@ public sealed class GetStartedGuideTests
         var scene = new Scene(1280, 720, "Scene");
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Element added = scene.Children.Single();
@@ -401,13 +465,23 @@ public sealed class GetStartedGuideTests
             Assert.That(clip.Source.Value!.Uri.LocalPath, Is.EqualTo(page));
             Assert.That(clip.ClipId.Value, Is.Null);
             Assert.That(added.Length.Value.ToSeconds(), Is.EqualTo(4));
-            Assert.That(clip.Variables.Select(variable => variable.Name.Value), Is.EqualTo(new[] { "title", "titleSize", "accent", "showBar" }));
+            Assert.That(
+                clip.Variables.Select(variable => variable.Name.Value),
+                Is.EqualTo(new[] { "title", "titleSize", "accent", "showBar" })
+            );
             Assert.That(clip.Variables.OfType<HtmlTextVariable>().Single().Value.Value, Is.EqualTo("Launch day"));
             Assert.That(clip.Variables.OfType<HtmlNumberVariable>().Single().Value.Value, Is.EqualTo(96f));
-            Assert.That(clip.Variables.OfType<HtmlColorVariable>().Single().Value.Value.ToString(), Is.EqualTo("#ff3f34f0"));
+            Assert.That(
+                clip.Variables.OfType<HtmlColorVariable>().Single().Value.Value.ToString(),
+                Is.EqualTo("#ff3f34f0")
+            );
             Assert.That(clip.Variables.OfType<HtmlBooleanVariable>().Single().Value.Value, Is.True);
-            Assert.That(new SchemaGenerator(_library).ListExamples(typeFilter: nameof(HtmlClip)).Select(summary => summary.Name),
-                Does.Contain("insert-html-clip"));
+            Assert.That(
+                new SchemaGenerator(_library)
+                    .ListExamples(typeFilter: nameof(HtmlClip))
+                    .Select(summary => summary.Name),
+                Does.Contain("insert-html-clip")
+            );
         });
     }
 
@@ -453,8 +527,12 @@ public sealed class GetStartedGuideTests
     {
         var forbids = new Regex(@"(?i)\b(never|do not|don't|must not|avoid)\b[^.\n]*\b(HTML|GSAP)\b");
 
-        AgentToolkitAsset[] guidance = BundledAgentToolkitAssets.Load()
-            .Where(asset => asset.RelativePath.EndsWith("SKILL.md", StringComparison.Ordinal) || asset.Kind == AgentToolkitAssetKind.Subagent)
+        AgentToolkitAsset[] guidance = BundledAgentToolkitAssets
+            .Load()
+            .Where(asset =>
+                asset.RelativePath.EndsWith("SKILL.md", StringComparison.Ordinal)
+                || asset.Kind == AgentToolkitAssetKind.Subagent
+            )
             .ToArray();
 
         Assert.That(guidance, Is.Not.Empty);
@@ -467,14 +545,21 @@ public sealed class GetStartedGuideTests
         });
     }
 
-    private static Element AddElement(Scene scene, string name, double start, double length, int row, params EngineObject[] objects)
+    private static Element AddElement(
+        Scene scene,
+        string name,
+        double start,
+        double length,
+        int row,
+        params EngineObject[] objects
+    )
     {
         var element = new Element
         {
             Name = { Value = name },
             Start = { Value = MediaTime.FromSeconds(start) },
             Length = { Value = MediaTime.FromSeconds(length) },
-            ZIndex = { Value = row }
+            ZIndex = { Value = row },
         };
         foreach (EngineObject obj in objects)
         {
@@ -506,9 +591,27 @@ public sealed class GetStartedGuideTests
         for (int i = 0; i < 140; i++)
             elements.Add(CreateElement(elements.Count, $"Narration {i}", 0.3 + i * 2.5, 2.2, 10, new EllipseShape()));
         for (int i = 0; i < 271; i++)
-            elements.Add(CreateElement(elements.Count, $"Caption {i}", 0.3 + i * 1.3, 1.2, 11, new TextBlock { Text = { Value = $"Caption number {i}" } }));
+            elements.Add(
+                CreateElement(
+                    elements.Count,
+                    $"Caption {i}",
+                    0.3 + i * 1.3,
+                    1.2,
+                    11,
+                    new TextBlock { Text = { Value = $"Caption number {i}" } }
+                )
+            );
 
-        elements.Add(CreateElement(elements.Count, "Ending title", titleStart, 18.8, 7, new TextBlock { Text = { Value = "The end" } }));
+        elements.Add(
+            CreateElement(
+                elements.Count,
+                "Ending title",
+                titleStart,
+                18.8,
+                7,
+                new TextBlock { Text = { Value = "The end" } }
+            )
+        );
 
         var scene = new Scene(1920, 1080, "Narrated");
         foreach (Element element in reversed ? Enumerable.Reverse(elements) : elements)
@@ -519,7 +622,14 @@ public sealed class GetStartedGuideTests
         return scene;
     }
 
-    private static Element CreateElement(int number, string name, double start, double length, int row, params EngineObject[] objects)
+    private static Element CreateElement(
+        int number,
+        string name,
+        double start,
+        double length,
+        int row,
+        params EngineObject[] objects
+    )
     {
         var element = new Element
         {
@@ -528,7 +638,7 @@ public sealed class GetStartedGuideTests
             Name = { Value = name },
             Start = { Value = MediaTime.FromSeconds(start) },
             Length = { Value = MediaTime.FromSeconds(length) },
-            ZIndex = { Value = row }
+            ZIndex = { Value = row },
         };
         foreach (EngineObject obj in objects)
         {
@@ -539,11 +649,14 @@ public sealed class GetStartedGuideTests
     }
 
     // The second a line of the list starts at: "name | 12.5-14 s | row 3 | ...".
-    private static double StartOf(string line)
-        => double.Parse(Regex.Match(line, @" \| (?<start>[0-9.]+)-[0-9.]+ s \| row ").Groups["start"].Value, CultureInfo.InvariantCulture);
+    private static double StartOf(string line) =>
+        double.Parse(
+            Regex.Match(line, @" \| (?<start>[0-9.]+)-[0-9.]+ s \| row ").Groups["start"].Value,
+            CultureInfo.InvariantCulture
+        );
 
-    private QueryTools CreateQuery(AgentToolkitTestSession session)
-        => new(session.CreateManager(), new SchemaGenerator(_library), TestFonts.Manager);
+    private QueryTools CreateQuery(AgentToolkitTestSession session) =>
+        new(session.CreateManager(), new SchemaGenerator(_library), TestFonts.Manager);
 
     private GettingStartedResponse GetStarted(AgentToolkitTestSession session)
     {

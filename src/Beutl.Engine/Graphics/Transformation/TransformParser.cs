@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-
 using Beutl.Utilities;
 
 namespace Beutl.Graphics.Transformation;
@@ -18,7 +17,7 @@ internal static class TransformParser
         ("skewX", TransformFunction.SkewX),
         ("skewY", TransformFunction.SkewY),
         ("rotate", TransformFunction.Rotate),
-        ("matrix", TransformFunction.Matrix)
+        ("matrix", TransformFunction.Matrix),
     ];
 
     private static readonly (string, Unit)[] s_unitMapping =
@@ -87,10 +86,7 @@ internal static class TransformParser
         return result;
     }
 
-    private static void ParseFunction(
-        in ReadOnlySpan<char> functionPart,
-        TransformFunction function,
-        ref Matrix result)
+    private static void ParseFunction(in ReadOnlySpan<char> functionPart, TransformFunction function, ref Matrix result)
     {
         switch (function)
         {
@@ -121,7 +117,8 @@ internal static class TransformParser
     private static void ParseScaleFunction(
         in ReadOnlySpan<char> functionPart,
         TransformFunction function,
-        ref Matrix result)
+        ref Matrix result
+    )
     {
         UnitValue scaleX = UnitValue.One;
         UnitValue scaleY = UnitValue.One;
@@ -152,7 +149,8 @@ internal static class TransformParser
     private static void ParseSkewFunction(
         in ReadOnlySpan<char> functionPart,
         TransformFunction function,
-        ref Matrix result)
+        ref Matrix result
+    )
     {
         UnitValue skewX = UnitValue.Zero;
         UnitValue skewY = UnitValue.Zero;
@@ -179,7 +177,8 @@ internal static class TransformParser
     private static void ParseRotateFunction(
         in ReadOnlySpan<char> functionPart,
         TransformFunction function,
-        ref Matrix result)
+        ref Matrix result
+    )
     {
         UnitValue angle = UnitValue.Zero;
         UnitValue _ = default;
@@ -199,7 +198,8 @@ internal static class TransformParser
     private static void ParseTranslateFunction(
         in ReadOnlySpan<char> functionPart,
         TransformFunction function,
-        ref Matrix result)
+        ref Matrix result
+    )
     {
         UnitValue translateX = UnitValue.Zero;
         UnitValue translateY = UnitValue.Zero;
@@ -226,7 +226,8 @@ internal static class TransformParser
     private static void ParseMatrixFunction(
         in ReadOnlySpan<char> functionPart,
         TransformFunction function,
-        ref Matrix result)
+        ref Matrix result
+    )
     {
         Span<UnitValue> values = stackalloc UnitValue[9];
 
@@ -245,18 +246,29 @@ internal static class TransformParser
         if (count == 6)
         {
             var matrix = new Matrix(
-                values[0].Value, values[1].Value,
-                values[2].Value, values[3].Value,
-                values[4].Value, values[5].Value);
+                values[0].Value,
+                values[1].Value,
+                values[2].Value,
+                values[3].Value,
+                values[4].Value,
+                values[5].Value
+            );
 
             result = matrix * result;
         }
         else
         {
             var matrix = new Matrix(
-                values[0].Value, values[1].Value, values[2].Value,
-                values[3].Value, values[4].Value, values[5].Value,
-                values[6].Value, values[7].Value, values[8].Value);
+                values[0].Value,
+                values[1].Value,
+                values[2].Value,
+                values[3].Value,
+                values[4].Value,
+                values[5].Value,
+                values[6].Value,
+                values[7].Value,
+                values[8].Value
+            );
 
             result = matrix * result;
         }
@@ -295,10 +307,7 @@ internal static class TransformParser
         return new UnitValue(unit, value);
     }
 
-    private static int ParseValuePair(
-        in ReadOnlySpan<char> part,
-        ref UnitValue leftValue,
-        ref UnitValue rightValue)
+    private static int ParseValuePair(in ReadOnlySpan<char> part, ref UnitValue leftValue, ref UnitValue rightValue)
     {
         int commaIndex = part.IndexOf(',');
 
@@ -431,7 +440,7 @@ internal static class TransformParser
             Unit.Gradian => MathUtilities.Grad2Rad(value.Value),
             Unit.Degree => MathUtilities.Deg2Rad(value.Value),
             Unit.Turn => MathUtilities.Turn2Rad(value.Value),
-            _ => value.Value
+            _ => value.Value,
         };
     }
 
@@ -441,7 +450,7 @@ internal static class TransformParser
         {
             Unit.None => value.Value,
             Unit.Relative => value.Value / 100,
-            _ => value.Value
+            _ => value.Value,
         };
     }
 
@@ -453,7 +462,7 @@ internal static class TransformParser
         Gradian,
         Degree,
         Turn,
-        Relative
+        Relative,
     }
 
     private readonly struct UnitValue(Unit unit, float value)
@@ -479,6 +488,6 @@ internal static class TransformParser
         SkewX,
         SkewY,
         Rotate,
-        Matrix
+        Matrix,
     }
 }

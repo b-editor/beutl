@@ -1,7 +1,9 @@
 ﻿#if BEUTL_FFMPEG_WORKER
 namespace Beutl.FFmpegWorker.Decoding;
+
 #else
 namespace Beutl.Extensions.FFmpeg.Decoding;
+
 #endif
 
 internal static class FFmpegVideoSlotSizing
@@ -13,6 +15,6 @@ internal static class FFmpegVideoSlotSizing
 
     // Ring buffer slots are allocated up front and Windows commits the whole mapping at creation, so a
     // slot must be sized for the reader's actual pixel format rather than the HDR worst case.
-    public static long GetSlotSize(int width, int height, bool isHdr)
-        => (long)width * height * GetBytesPerPixel(isHdr) + SlotPadding;
+    public static long GetSlotSize(int width, int height, bool isHdr) =>
+        (long)width * height * GetBytesPerPixel(isHdr) + SlotPadding;
 }

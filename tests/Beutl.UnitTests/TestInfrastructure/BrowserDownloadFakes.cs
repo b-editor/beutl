@@ -15,12 +15,17 @@ public sealed class CancelProgress(CancellationTokenSource cancellation) : IProg
 // back at most 7 bytes at a time, so content inspection has to work across read boundaries.
 public sealed class BodyHandler(byte[] body, string? mediaType, string? charset = null) : HttpMessageHandler
 {
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken
+    )
     {
         var content = new StreamContent(new SmallReadStream(body));
         if (mediaType != null)
             content.Headers.ContentType = new MediaTypeHeaderValue(mediaType) { CharSet = charset };
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = content });
+        return Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = content }
+        );
     }
 
     private sealed class SmallReadStream(byte[] body) : MemoryStream(body)
@@ -55,7 +60,11 @@ public sealed class LoopbackServer : IAsyncDisposable
     {
         _timeout.Cancel();
         _listener.Stop();
-        try { await _serving; } catch (Exception) when (_timeout.IsCancellationRequested) { }
+        try
+        {
+            await _serving;
+        }
+        catch (Exception) when (_timeout.IsCancellationRequested) { }
         _timeout.Dispose();
     }
 }

@@ -11,7 +11,13 @@ public sealed class VulkanPipelineConstructionReleaseTests
         DirectoryInfo directory = FindRepositoryRoot();
         string path = Path.Combine(
             directory.FullName,
-            "src", "Beutl.Engine", "Graphics", "Backend", "Vulkan", "VulkanShaderCompiler.cs");
+            "src",
+            "Beutl.Engine",
+            "Graphics",
+            "Backend",
+            "Vulkan",
+            "VulkanShaderCompiler.cs"
+        );
         string source = File.ReadAllText(path);
 
         Assert.Multiple(() =>

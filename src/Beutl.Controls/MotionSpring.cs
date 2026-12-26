@@ -35,7 +35,8 @@ public struct MotionSpring
         double left = Math.Exp(-Rate * time);
         Value = target + ((distance + pull) * left);
         Velocity = (Velocity - (Rate * pull)) * left;
-        if (Math.Abs(Value - target) >= 0.3 || Math.Abs(Velocity) >= 10) return false;
+        if (Math.Abs(Value - target) >= 0.3 || Math.Abs(Velocity) >= 10)
+            return false;
 
         Set(target);
         return true;

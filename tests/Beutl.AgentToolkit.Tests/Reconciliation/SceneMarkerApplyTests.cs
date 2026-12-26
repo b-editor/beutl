@@ -22,13 +22,9 @@ public sealed class SceneMarkerApplyTests
         manager.UseSource(source);
         var tools = new EditTools(manager);
 
-        JsonObject markerJson = DocumentJson.Serialize(
-            new SceneMarker(MediaTime.FromSeconds(2), "beat", note: "drop"));
+        JsonObject markerJson = DocumentJson.Serialize(new SceneMarker(MediaTime.FromSeconds(2), "beat", note: "drop"));
         markerJson.Remove(nameof(CoreObject.Id));
-        JsonObject patch = new()
-        {
-            [nameof(Scene.Markers)] = new JsonArray(markerJson)
-        };
+        JsonObject patch = new() { [nameof(Scene.Markers)] = new JsonArray(markerJson) };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
@@ -52,10 +48,7 @@ public sealed class SceneMarkerApplyTests
         manager.UseSource(source);
         var tools = new EditTools(manager);
 
-        JsonObject patch = new()
-        {
-            [nameof(Scene.Markers)] = new JsonArray((JsonNode?)null)
-        };
+        JsonObject patch = new() { [nameof(Scene.Markers)] = new JsonArray((JsonNode?)null) };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
@@ -79,10 +72,7 @@ public sealed class SceneMarkerApplyTests
         manager.UseSource(source);
         var tools = new EditTools(manager);
 
-        JsonObject patch = new()
-        {
-            [nameof(Scene.Markers)] = new JsonArray((JsonNode?)null)
-        };
+        JsonObject patch = new() { [nameof(Scene.Markers)] = new JsonArray((JsonNode?)null) };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
@@ -107,9 +97,7 @@ public sealed class SceneMarkerApplyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => session.Documents.Write(session.Scene, desired),
-                Throws.InstanceOf<ReconcileException>());
+            Assert.That(() => session.Documents.Write(session.Scene, desired), Throws.InstanceOf<ReconcileException>());
             Assert.That(session.Scene.Markers, Has.Count.EqualTo(1));
             Assert.That(session.Scene.Markers[0].Name.Value, Is.EqualTo("keep"));
         });
@@ -167,11 +155,13 @@ public sealed class SceneMarkerApplyTests
         JsonObject patch = new()
         {
             ["Width"] = originalWidth + 100,
-            [nameof(Scene.Markers)] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
-                [nameof(SceneMarker.Time)] = "not-a-timespan"
-            })
+            [nameof(Scene.Markers)] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
+                    [nameof(SceneMarker.Time)] = "not-a-timespan",
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -201,9 +191,7 @@ public sealed class SceneMarkerApplyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => session.Documents.Write(session.Scene, desired),
-                Throws.InstanceOf<ReconcileException>());
+            Assert.That(() => session.Documents.Write(session.Scene, desired), Throws.InstanceOf<ReconcileException>());
             Assert.That(session.Scene.FrameSize.Value.Width, Is.EqualTo(originalWidth));
             Assert.That(session.Scene.Markers, Has.Count.EqualTo(1));
         });
@@ -221,34 +209,43 @@ public sealed class SceneMarkerApplyTests
         ToolResult<ApplyEditResponse> add = tools.ApplyEdit(
             patch: new JsonObject
             {
-                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
-                {
-                    [nameof(Marker.Time)] = "00:00:02",
-                    [nameof(CoreObject.Name)] = "pin",
-                    [nameof(SceneMarker.Position)] = "120, 64"
-                })
+                [nameof(Scene.Markers)] = new JsonArray(
+                    new JsonObject
+                    {
+                        [nameof(Marker.Time)] = "00:00:02",
+                        [nameof(CoreObject.Name)] = "pin",
+                        [nameof(SceneMarker.Position)] = "120, 64",
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(add.IsSuccess, Is.True, add.Error?.Message);
             Assert.That(session.Scene.Markers, Has.Count.EqualTo(1));
             Assert.That(session.Scene.Markers[0].IsPinned, Is.True);
-            Assert.That(add.Value!.CreatedIds.Select(entry => entry.Id), Does.Contain(session.Scene.Markers[0].Id.Value.ToString()));
+            Assert.That(
+                add.Value!.CreatedIds.Select(entry => entry.Id),
+                Does.Contain(session.Scene.Markers[0].Id.Value.ToString())
+            );
         });
 
         SceneMarker marker = session.Scene.Markers[0];
         ToolResult<ApplyEditResponse> unpin = tools.ApplyEdit(
             patch: new JsonObject
             {
-                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
-                    [nameof(SceneMarker.Position)] = null
-                })
+                [nameof(Scene.Markers)] = new JsonArray(
+                    new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
+                        [nameof(SceneMarker.Position)] = null,
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -271,39 +268,47 @@ public sealed class SceneMarkerApplyTests
         ToolResult<ApplyEditResponse> offFrameNew = tools.ApplyEdit(
             patch: new JsonObject
             {
-                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
-                {
-                    [nameof(Marker.Time)] = "00:00:01",
-                    [nameof(SceneMarker.Position)] = "700, 100"
-                })
+                [nameof(Scene.Markers)] = new JsonArray(
+                    new JsonObject { [nameof(Marker.Time)] = "00:00:01", [nameof(SceneMarker.Position)] = "700, 100" }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         // An existing pin left off-frame after a frame resize can still have its note edited or be unpinned.
-        var existing = new SceneMarker(MediaTime.FromSeconds(1), "resized") { Position = { Value = new Beutl.Graphics.Point(700, 100) } };
+        var existing = new SceneMarker(MediaTime.FromSeconds(1), "resized")
+        {
+            Position = { Value = new Beutl.Graphics.Point(700, 100) },
+        };
         session.Scene.Markers.Add(existing);
 
         ToolResult<ApplyEditResponse> editNote = tools.ApplyEdit(
             patch: new JsonObject
             {
-                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = existing.Id.Value.ToString(),
-                    [nameof(Marker.Note)] = "still editable"
-                })
+                [nameof(Scene.Markers)] = new JsonArray(
+                    new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = existing.Id.Value.ToString(),
+                        [nameof(Marker.Note)] = "still editable",
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         ToolResult<ApplyEditResponse> unpin = tools.ApplyEdit(
             patch: new JsonObject
             {
-                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = existing.Id.Value.ToString(),
-                    [nameof(SceneMarker.Position)] = null
-                })
+                [nameof(Scene.Markers)] = new JsonArray(
+                    new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = existing.Id.Value.ToString(),
+                        [nameof(SceneMarker.Position)] = null,
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -318,7 +323,15 @@ public sealed class SceneMarkerApplyTests
     private static FileEditingSession CreateSession(FileSessionSource source)
     {
         string root = TestWorkspace.CreateDirectory();
-        return TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(6)));
+        return TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(6)
+            )
+        );
     }
 }

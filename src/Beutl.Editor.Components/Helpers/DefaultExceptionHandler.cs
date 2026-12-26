@@ -10,10 +10,14 @@ public static class DefaultExceptionHandler
 {
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(DefaultExceptionHandler));
 
-    public static ValueTask Handle(this Exception exception, INotificationService notifications)
-        => HandleCore(exception, notifications, s_logger);
+    public static ValueTask Handle(this Exception exception, INotificationService notifications) =>
+        HandleCore(exception, notifications, s_logger);
 
-    internal static async ValueTask HandleCore(this Exception exception, INotificationService notifications, ILogger logger)
+    internal static async ValueTask HandleCore(
+        this Exception exception,
+        INotificationService notifications,
+        ILogger logger
+    )
     {
         if (exception is ApiException apiError)
         {
@@ -31,7 +35,8 @@ public static class DefaultExceptionHandler
         else if (exception is ApiRequestException apiRequest)
         {
             // Keep foreground request timeouts visible (HttpClient wraps TimeoutException in TaskCanceledException).
-            bool isUserCancellation = apiRequest.InnerException is OperationCanceledException oce
+            bool isUserCancellation =
+                apiRequest.InnerException is OperationCanceledException oce
                 && oce.InnerException is not TimeoutException;
             if (!isUserCancellation)
             {
@@ -39,8 +44,9 @@ public static class DefaultExceptionHandler
                 notifications.ShowError(
                     Strings.APIError,
                     apiRequest.InnerException?.InnerException?.Message
-                    ?? apiRequest.InnerException?.Message
-                    ?? apiRequest.Message);
+                        ?? apiRequest.InnerException?.Message
+                        ?? apiRequest.Message
+                );
             }
         }
         else if (exception is ProjectStateDivergedException diverged)

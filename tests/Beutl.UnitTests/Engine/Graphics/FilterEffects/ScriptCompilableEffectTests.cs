@@ -51,11 +51,21 @@ public sealed class ScriptCompilableEffectTests
     [TestCase("await System.Threading.Tasks.Task.Delay(-1);")]
     [TestCase("await System.Threading.Tasks.Task.Yield();")]
     [TestCase("async System.Threading.Tasks.Task Run() { await System.Threading.Tasks.Task.Delay(1); } Run();")]
-    [TestCase("System.Func<System.Threading.Tasks.Task> run = async () => { await System.Threading.Tasks.Task.Delay(1); }; run();")]
-    [TestCase("await foreach (var x in Values()) { } async System.Collections.Generic.IAsyncEnumerable<int> Values() { yield return 1; }")]
-    [TestCase("await foreach (var (x, y) in Values()) { } async System.Collections.Generic.IAsyncEnumerable<(int, int)> Values() { yield return (1, 2); }")]
-    [TestCase("{ await using var x = new Resource(); } class Resource : System.IAsyncDisposable { public System.Threading.Tasks.ValueTask DisposeAsync() => default; }")]
-    [TestCase("await using (var x = new Resource()) { } class Resource : System.IAsyncDisposable { public System.Threading.Tasks.ValueTask DisposeAsync() => default; }")]
+    [TestCase(
+        "System.Func<System.Threading.Tasks.Task> run = async () => { await System.Threading.Tasks.Task.Delay(1); }; run();"
+    )]
+    [TestCase(
+        "await foreach (var x in Values()) { } async System.Collections.Generic.IAsyncEnumerable<int> Values() { yield return 1; }"
+    )]
+    [TestCase(
+        "await foreach (var (x, y) in Values()) { } async System.Collections.Generic.IAsyncEnumerable<(int, int)> Values() { yield return (1, 2); }"
+    )]
+    [TestCase(
+        "{ await using var x = new Resource(); } class Resource : System.IAsyncDisposable { public System.Threading.Tasks.ValueTask DisposeAsync() => default; }"
+    )]
+    [TestCase(
+        "await using (var x = new Resource()) { } class Resource : System.IAsyncDisposable { public System.Threading.Tasks.ValueTask DisposeAsync() => default; }"
+    )]
     public void CSharp_all_await_forms_are_rejected(string script)
     {
         var effect = new CSharpScriptEffect();
@@ -84,24 +94,27 @@ public sealed class ScriptCompilableEffectTests
         dispatcher.Thread.IsBackground = true;
         try
         {
-            await dispatcher.InvokeAsync(() =>
-            {
-                var effect = new CSharpScriptEffect();
-                effect.Script.Value = $"Context.Blur(new Size(2, 2)); await System.Threading.Tasks.Task.Delay({delay});";
-                using var resource = effect.ToResource(CompositionContext.Default);
-                using var context = new FilterEffectContext(new Rect(0, 0, 10, 10));
+            await dispatcher
+                .InvokeAsync(() =>
+                {
+                    var effect = new CSharpScriptEffect();
+                    effect.Script.Value =
+                        $"Context.Blur(new Size(2, 2)); await System.Threading.Tasks.Task.Delay({delay});";
+                    using var resource = effect.ToResource(CompositionContext.Default);
+                    using var context = new FilterEffectContext(new Rect(0, 0, 10, 10));
 
-                Assert.That(resource._scriptRunner, Is.Null);
-                context.ApplyTransactional(resource);
-                Assert.That(context._items, Is.Empty, "Rejected scripts must not apply a partial effect.");
+                    Assert.That(resource._scriptRunner, Is.Null);
+                    context.ApplyTransactional(resource);
+                    Assert.That(context._items, Is.Empty, "Rejected scripts must not apply a partial effect.");
 
-                effect.Script.Value = "Context.Blur(new Size(2, 2));";
-                bool versionBumped = false;
-                resource.Reconcile(effect, CompositionContext.Default, ref versionBumped);
-                Assert.That(resource._scriptRunner, Is.Not.Null);
-                context.ApplyTransactional(resource);
-                Assert.That(context._items, Has.Count.EqualTo(1));
-            }).WaitAsync(TimeSpan.FromSeconds(10));
+                    effect.Script.Value = "Context.Blur(new Size(2, 2));";
+                    bool versionBumped = false;
+                    resource.Reconcile(effect, CompositionContext.Default, ref versionBumped);
+                    Assert.That(resource._scriptRunner, Is.Not.Null);
+                    context.ApplyTransactional(resource);
+                    Assert.That(context._items, Has.Count.EqualTo(1));
+                })
+                .WaitAsync(TimeSpan.FromSeconds(10));
 
             await dispatcher.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
         }
@@ -117,7 +130,8 @@ public sealed class ScriptCompilableEffectTests
     public void Glsl_validates_without_a_graphics_context()
     {
         using var scope = InstalledGraphicsScope.Install(
-            new InstalledGraphics(null, null, null, FailedToInitialize: false));
+            new InstalledGraphics(null, null, null, FailedToInitialize: false)
+        );
         var effect = new GLSLScriptEffect();
 
         ScriptCompilationResult broken = effect.ValidateScript("void main() { this does not compile }");
@@ -133,8 +147,11 @@ public sealed class ScriptCompilableEffectTests
 
     // Valid GLSL that the effect's pass cannot bind: an unbound sampler slot (beyond optional depth at binding = 1), or more push constants than it provides.
     [TestCase("layout(set = 0, binding = 2) uniform sampler2D mask;", "texture(mask, fragCoord)")]
-    [TestCase("layout(push_constant) uniform PushConstants { float progress; float duration; float time; "
-        + "float width; float height; float scale; float extra; } pc;", "pc.extra")]
+    [TestCase(
+        "layout(push_constant) uniform PushConstants { float progress; float duration; float time; "
+            + "float width; float height; float scale; float extra; } pc;",
+        "pc.extra"
+    )]
     public void Glsl_validation_fails_for_a_script_the_effect_cannot_run(string declaration, string factor)
     {
         string script = $$"""
@@ -180,9 +197,11 @@ public sealed class ScriptCompilableEffectTests
         var effect = new SKSLScriptEffect();
         effect.Script.Value = "half4 apply(half4 color) { return color; } /* forgot to close";
 
-        Assert.DoesNotThrow(() => effect.ToResource(CompositionContext.Default).Dispose(),
+        Assert.DoesNotThrow(
+            () => effect.ToResource(CompositionContext.Default).Dispose(),
             "The resource update runs on the render path, where a lexer throw tears down the frame "
-            + "instead of surfacing the mistake on the effect.");
+                + "instead of surfacing the mistake on the effect."
+        );
     }
 
     [Test]
@@ -195,7 +214,8 @@ public sealed class ScriptCompilableEffectTests
             half4 apply(half4 color) {
                 return half4(color.rgb * 0.5, color.a);
             }
-            """);
+            """
+        );
 
         Assert.Multiple(() =>
         {

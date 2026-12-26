@@ -20,7 +20,8 @@ public class TileBrushCalculatorTests
             FullRect,
             destinationRel,
             new Size(100, 100),
-            new Size(200, 200));
+            new Size(200, 200)
+        );
 
         // destinationRel.ToPixels(target) = (50, 100, 100, 100)
         Assert.Multiple(() =>
@@ -45,7 +46,8 @@ public class TileBrushCalculatorTests
             FullRect,
             FullRect,
             new Size(50, 50),
-            new Size(200, 200));
+            new Size(200, 200)
+        );
 
         Assert.Multiple(() =>
         {
@@ -56,7 +58,12 @@ public class TileBrushCalculatorTests
     }
 
     [TestCase(AlignmentX.Left, AlignmentY.Top, 0f, TestName = "CalculateTranslate_LeftTop_ReturnsZero")]
-    [TestCase(AlignmentX.Center, AlignmentY.Center, 50f, TestName = "CalculateTranslate_CenterCenter_CentersInDestination")]
+    [TestCase(
+        AlignmentX.Center,
+        AlignmentY.Center,
+        50f,
+        TestName = "CalculateTranslate_CenterCenter_CentersInDestination"
+    )]
     [TestCase(AlignmentX.Right, AlignmentY.Bottom, 100f, TestName = "CalculateTranslate_RightBottom_AlignsToFarEdges")]
     public void CalculateTranslate_AlignsTheSourceInTheDestination(AlignmentX x, AlignmentY y, float expected)
     {
@@ -65,7 +72,8 @@ public class TileBrushCalculatorTests
             y,
             sourceRect: new Rect(0, 0, 100, 100),
             destinationRect: new Rect(0, 0, 200, 200),
-            scale: new Vector(1f, 1f));
+            scale: new Vector(1f, 1f)
+        );
 
         Assert.That(v, Is.EqualTo(new Vector(expected, expected)));
     }
@@ -79,7 +87,8 @@ public class TileBrushCalculatorTests
             destinationRect: new Rect(20, 20, 100, 100),
             scale: new Vector(1f, 1f),
             translate: new Vector(0f, 0f),
-            out Rect drawRect);
+            out Rect drawRect
+        );
 
         Assert.Multiple(() =>
         {
@@ -97,7 +106,8 @@ public class TileBrushCalculatorTests
             destinationRect: new Rect(20, 30, 100, 100),
             scale: new Vector(1f, 1f),
             translate: new Vector(0f, 0f),
-            out Rect drawRect);
+            out Rect drawRect
+        );
 
         Assert.That(drawRect, Is.EqualTo(new Rect(20, 30, 100, 100)));
     }

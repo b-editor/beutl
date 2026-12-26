@@ -32,29 +32,59 @@ internal static class BuiltInPropertyEditors
 {
     public static void Register(PropertyEditorRegistry registry)
     {
-        registry.Add(new PropertyEditorRegistration
-        {
-            Tier = PropertyEditorTier.Match,
-            Match = properties => [.. properties.Where(p => p.GetEngineProperty() is IExpressionProperty { IsReference: true }
-                && p.PropertyType.IsAssignableTo(typeof(CoreObject))).Take(1)],
-            CreateContext = properties => Create(typeof(ReferencePropertyEditorViewModel<>), properties[0].PropertyType, properties[0]),
-            CreateControl = (_, _) => new ReferencePropertyEditor(),
-            IsStandard = true,
-            Owner = registry.Owner,
-        });
+        registry.Add(
+            new PropertyEditorRegistration
+            {
+                Tier = PropertyEditorTier.Match,
+                Match = properties =>
+                    [
+                        .. properties
+                            .Where(p =>
+                                p.GetEngineProperty() is IExpressionProperty { IsReference: true }
+                                && p.PropertyType.IsAssignableTo(typeof(CoreObject))
+                            )
+                            .Take(1),
+                    ],
+                CreateContext = properties =>
+                    Create(typeof(ReferencePropertyEditorViewModel<>), properties[0].PropertyType, properties[0]),
+                CreateControl = (_, _) => new ReferencePropertyEditor(),
+                IsStandard = true,
+                Owner = registry.Owner,
+            }
+        );
 
         // PropertyPair says which value the properties make: two float or int properties a point or a size, and three
         // float properties a Vector3.
-        Combined<float, Graphics.Point, (float, float)>(registry,
-            v => (v.X, v.Y), e => new(e.Item1, e.Item2), () => new Vector2Editor<float>());
-        Combined<float, Graphics.Size, (float, float)>(registry,
-            v => (v.Width, v.Height), e => new(e.Item1, e.Item2), () => new Vector2Editor<float>());
-        Combined<int, PixelPoint, (int, int)>(registry,
-            v => (v.X, v.Y), e => new(e.Item1, e.Item2), () => new Vector2Editor<int>());
-        Combined<int, PixelSize, (int, int)>(registry,
-            v => (v.Width, v.Height), e => new(e.Item1, e.Item2), () => new Vector2Editor<int>());
-        Combined<float, System.Numerics.Vector3, (float, float, float)>(registry,
-            v => (v.X, v.Y, v.Z), e => new(e.Item1, e.Item2, e.Item3), () => new Vector3Editor<float>());
+        Combined<float, Graphics.Point, (float, float)>(
+            registry,
+            v => (v.X, v.Y),
+            e => new(e.Item1, e.Item2),
+            () => new Vector2Editor<float>()
+        );
+        Combined<float, Graphics.Size, (float, float)>(
+            registry,
+            v => (v.Width, v.Height),
+            e => new(e.Item1, e.Item2),
+            () => new Vector2Editor<float>()
+        );
+        Combined<int, PixelPoint, (int, int)>(
+            registry,
+            v => (v.X, v.Y),
+            e => new(e.Item1, e.Item2),
+            () => new Vector2Editor<int>()
+        );
+        Combined<int, PixelSize, (int, int)>(
+            registry,
+            v => (v.Width, v.Height),
+            e => new(e.Item1, e.Item2),
+            () => new Vector2Editor<int>()
+        );
+        Combined<float, System.Numerics.Vector3, (float, float, float)>(
+            registry,
+            v => (v.X, v.Y, v.Z),
+            e => new(e.Item1, e.Item2, e.Item3),
+            () => new Vector3Editor<float>()
+        );
 
         Number<byte>(registry);
         Number<decimal>(registry);
@@ -72,16 +102,39 @@ internal static class BuiltInPropertyEditors
         registry.RegisterValue<bool, bool>(p => new BooleanEditorViewModel(p), () => new BooleanEditor());
         registry.RegisterValue<string?, string>(p => new StringEditorViewModel(p), () => new StringEditor());
 
-        registry.RegisterValue<AlignmentX, AlignmentX>(p => new AlignmentXEditorViewModel(p), () => new AlignmentXEditor());
-        registry.RegisterValue<AlignmentY, AlignmentY>(p => new AlignmentYEditorViewModel(p), () => new AlignmentYEditor());
-        registry.RegisterValue<TextAlignment, TextAlignment>(p => new TextAlignmentEditorViewModel(p), () => new TextAlignmentEditor());
-        Add(registry, typeof(Enum), p => Create(typeof(EnumEditorViewModel<>), p.PropertyType, p), _ => new EnumEditor());
-        registry.RegisterValue<FontFamily?, FontFamily?>(p => new FontFamilyEditorViewModel(p), () => new FontFamilyEditor());
-        registry.RegisterValue<FileInfo, FileInfo?>(p => new StorageFileEditorViewModel(p), () => new StorageFileEditor());
+        registry.RegisterValue<AlignmentX, AlignmentX>(
+            p => new AlignmentXEditorViewModel(p),
+            () => new AlignmentXEditor()
+        );
+        registry.RegisterValue<AlignmentY, AlignmentY>(
+            p => new AlignmentYEditorViewModel(p),
+            () => new AlignmentYEditor()
+        );
+        registry.RegisterValue<TextAlignment, TextAlignment>(
+            p => new TextAlignmentEditorViewModel(p),
+            () => new TextAlignmentEditor()
+        );
+        Add(
+            registry,
+            typeof(Enum),
+            p => Create(typeof(EnumEditorViewModel<>), p.PropertyType, p),
+            _ => new EnumEditor()
+        );
+        registry.RegisterValue<FontFamily?, FontFamily?>(
+            p => new FontFamilyEditorViewModel(p),
+            () => new FontFamilyEditor()
+        );
+        registry.RegisterValue<FileInfo, FileInfo?>(
+            p => new StorageFileEditorViewModel(p),
+            () => new StorageFileEditor()
+        );
         Add(registry, typeof(IFileSource), CreateFileSourceEditor, _ => new StorageFileEditor());
 
         registry.RegisterValue<Color, AColor>(p => new ColorEditorViewModel(p), () => new ColorEditor());
-        registry.RegisterValue<GradingColor, GradingColor>(p => new GradingColorEditorViewModel(p), () => new GradingColorEditor());
+        registry.RegisterValue<GradingColor, GradingColor>(
+            p => new GradingColorEditorViewModel(p),
+            () => new GradingColorEditor()
+        );
 
         registry.RegisterValue<Point, (float, float)>(VectorEditors.Point, () => new Vector2Editor<float>());
         registry.RegisterValue<Size, (float, float)>(VectorEditors.Size, () => new Vector2Editor<float>());
@@ -89,19 +142,38 @@ internal static class BuiltInPropertyEditors
         registry.RegisterValue<Graphics.Vector, (float, float)>(VectorEditors.Vector, () => new Vector2Editor<float>());
         registry.RegisterValue<PixelPoint, (int, int)>(VectorEditors.PixelPoint, () => new Vector2Editor<int>());
         registry.RegisterValue<PixelSize, (int, int)>(VectorEditors.PixelSize, () => new Vector2Editor<int>());
-        registry.RegisterValue<RelativePoint, RelativePoint>(p => new RelativePointEditorViewModel(p), () => new RelativePointEditor());
-        registry.RegisterValue<RelativeRect, RelativeRect>(p => new RelativeRectEditorViewModel(p), () => new RelativeRectEditor());
+        registry.RegisterValue<RelativePoint, RelativePoint>(
+            p => new RelativePointEditorViewModel(p),
+            () => new RelativePointEditor()
+        );
+        registry.RegisterValue<RelativeRect, RelativeRect>(
+            p => new RelativeRectEditorViewModel(p),
+            () => new RelativeRectEditor()
+        );
         registry.RegisterValue<Vector3, (float, float, float)>(VectorEditors.Vector3, () => new Vector3Editor<float>());
-        registry.RegisterValue<Vector4, (float, float, float, float)>(VectorEditors.Vector4, () => new Vector4Editor<float>());
-        registry.RegisterValue<Thickness, (float, float, float, float)>(
-            VectorEditors.Thickness, () => new Vector4Editor<float> { Theme = FindTheme("ThicknessEditorStyle") });
-        registry.RegisterValue<Rect, (float, float, float, float)>(VectorEditors.Rect, () => new Vector4Editor<float>());
-        registry.RegisterValue<PixelRect, (int, int, int, int)>(VectorEditors.PixelRect, () => new Vector4Editor<int>());
-        registry.RegisterValue<CornerRadius, (float, float, float, float)>(
-            VectorEditors.CornerRadius, () => new Vector4Editor<float> { Theme = FindTheme("CornerRadiusEditorStyle") });
+        registry.RegisterValue<Vector4, (float, float, float, float)>(VectorEditors.Vector4, () =>
+            new Vector4Editor<float>()
+        );
+        registry.RegisterValue<Thickness, (float, float, float, float)>(VectorEditors.Thickness, () =>
+            new Vector4Editor<float> { Theme = FindTheme("ThicknessEditorStyle") }
+        );
+        registry.RegisterValue<Rect, (float, float, float, float)>(VectorEditors.Rect, () =>
+            new Vector4Editor<float>()
+        );
+        registry.RegisterValue<PixelRect, (int, int, int, int)>(VectorEditors.PixelRect, () =>
+            new Vector4Editor<int>()
+        );
+        registry.RegisterValue<CornerRadius, (float, float, float, float)>(VectorEditors.CornerRadius, () =>
+            new Vector4Editor<float> { Theme = FindTheme("CornerRadiusEditorStyle") }
+        );
 
         registry.RegisterValue<MediaTime, MediaTime>(p => new MediaTimeEditorViewModel(p), () => new MediaTimeEditor());
-        Add(registry, typeof(Easing), p => Create(typeof(EasingEditorViewModel<>), p.PropertyType, p), _ => new EasingEditor());
+        Add(
+            registry,
+            typeof(Easing),
+            p => Create(typeof(EasingEditorViewModel<>), p.PropertyType, p),
+            _ => new EasingEditor()
+        );
 
         Add<ImageSource?>(registry, p => new ImageSourceEditorViewModel(p), () => new ImageSourceEditor());
         Add<VideoSource?>(registry, p => new VideoSourceEditorViewModel(p), () => new VideoSourceEditor());
@@ -111,7 +183,12 @@ internal static class BuiltInPropertyEditors
         Add<CubeSource?>(registry, p => new CubeSourceEditorViewModel(p), () => new CubeSourceEditor());
         Add<HtmlSource?>(registry, p => new HtmlSourceEditorViewModel(p), () => new HtmlSourceEditor());
 
-        AddWithField<Brush?>(registry, p => new BrushEditorViewModel(p), () => new BrushEditor(), () => new BrushEditor(isField: true));
+        AddWithField<Brush?>(
+            registry,
+            p => new BrushEditorViewModel(p),
+            () => new BrushEditor(),
+            () => new BrushEditor(isField: true)
+        );
         AddWithField<Pen?>(registry, p => new PenEditorViewModel(p), () => new PenEditor(), () => new PenField());
         Add<FilterEffect?>(registry, p => new FilterEffectEditorViewModel(p), () => new FilterEffectEditor());
         Add<Geometry?>(registry, p => new GeometryEditorViewModel(p), () => new GeometryEditor());
@@ -119,60 +196,112 @@ internal static class BuiltInPropertyEditors
         Add<Transform?>(registry, p => new TransformEditorViewModel(p), () => new TransformEditor());
         Add<CurveMap>(registry, p => new CurveMapEditorViewModel(p), () => new CurveMapEditor());
         Add<MeshWarpGrid>(registry, p => new MeshWarpGridEditorViewModel(p), () => new MeshWarpGridEditor());
-        Add<ICoreList<GradientStop>>(registry, p => new GradientStopsEditorViewModel(p), () => new GradientStopsEditor());
+        Add<ICoreList<GradientStop>>(
+            registry,
+            p => new GradientStopsEditorViewModel(p),
+            () => new GradientStopsEditor()
+        );
         Add<ICoreList<PuppetPin>>(registry, p => new ListEditorViewModel<PuppetPin>(p), () => new PuppetPinsEditor());
-        Add(registry, typeof(ICoreList<Reference<TimelineLayer>>),
-            p => p.GetEngineProperty() is IListProperty<Reference<TimelineLayer>> sources
-                ? new DuckingSourceLayersEditorViewModel(p, sources)
-                : null,
-            _ => new DuckingSourceLayersEditor());
-        Add<DisplacementMapTransform?>(registry, p => new DisplacementMapTransformEditorViewModel(p), () => new DisplacementMapTransformEditor());
+        Add(
+            registry,
+            typeof(ICoreList<Reference<TimelineLayer>>),
+            p =>
+                p.GetEngineProperty() is IListProperty<Reference<TimelineLayer>> sources
+                    ? new DuckingSourceLayersEditorViewModel(p, sources)
+                    : null,
+            _ => new DuckingSourceLayersEditor()
+        );
+        Add<DisplacementMapTransform?>(
+            registry,
+            p => new DisplacementMapTransformEditorViewModel(p),
+            () => new DisplacementMapTransformEditor()
+        );
         Add(registry, typeof(IList), CreateListEditor, _ => new ListEditor());
         Add<GraphModel?>(registry, p => new GraphModelEditorViewModel(p), () => new GraphModelEditor());
-        Add(registry, typeof(CoreObject), p => Create(typeof(CoreObjectEditorViewModel<>), p.PropertyType, p), _ => new CoreObjectEditor());
+        Add(
+            registry,
+            typeof(CoreObject),
+            p => Create(typeof(CoreObjectEditorViewModel<>), p.PropertyType, p),
+            _ => new CoreObjectEditor()
+        );
 
-        registry.Add(new PropertyEditorRegistration
-        {
-            Tier = PropertyEditorTier.Choices,
-            CreateContext = properties => properties[0].GetAttributes().OfType<ChoicesProviderAttribute>().FirstOrDefault() is { } choices
-                ? Create(typeof(ProvidedChoiceEditorViewModel<,>), properties[0].PropertyType, choices.ProviderType, properties[0])
-                : null,
-            CreateControl = (_, _) => new EnumEditor(),
-            Connect = Connect,
-            IsStandard = true,
-            Owner = registry.Owner,
-        });
+        registry.Add(
+            new PropertyEditorRegistration
+            {
+                Tier = PropertyEditorTier.Choices,
+                CreateContext = properties =>
+                    properties[0].GetAttributes().OfType<ChoicesProviderAttribute>().FirstOrDefault() is { } choices
+                        ? Create(
+                            typeof(ProvidedChoiceEditorViewModel<,>),
+                            properties[0].PropertyType,
+                            choices.ProviderType,
+                            properties[0]
+                        )
+                        : null,
+                CreateControl = (_, _) => new EnumEditor(),
+                Connect = Connect,
+                IsStandard = true,
+                Owner = registry.Owner,
+            }
+        );
 
         // The editors of list items, which take the place of the ones above in a list.
         AddListItem<PuppetPin?>(registry, p => new PuppetPinItemViewModel(p), () => new PuppetPinItemEditor());
-        AddListItem<FilterEffect?>(registry, p => new FilterEffectEditorViewModel(p), () => new FilterEffectListItemEditor());
-        AddListItem<PathSegment?>(registry, p => new PathSegmentEditorViewModel(p), () => new PathOperationListItemEditor());
+        AddListItem<FilterEffect?>(
+            registry,
+            p => new FilterEffectEditorViewModel(p),
+            () => new FilterEffectListItemEditor()
+        );
+        AddListItem<PathSegment?>(
+            registry,
+            p => new PathSegmentEditorViewModel(p),
+            () => new PathOperationListItemEditor()
+        );
         AddListItem<PathFigure>(registry, p => new PathFigureEditorViewModel(p), () => new PathFigureListItemEditor());
-        AddListItem<AudioEffect?>(registry, p => new AudioEffectEditorViewModel(p), () => new AudioEffectListItemEditor());
+        AddListItem<AudioEffect?>(
+            registry,
+            p => new AudioEffectEditorViewModel(p),
+            () => new AudioEffectListItemEditor()
+        );
         AddListItem<Transform?>(registry, p => new TransformEditorViewModel(p), () => new TransformListItemEditor());
         Add(registry, typeof(IFileSource), CreateFileSourceEditor, _ => new StorageFileEditor(), listItemOnly: true);
-        Add(registry, typeof(CoreObject), p => Create(typeof(CoreObjectEditorViewModel<>), p.PropertyType, p), _ => new CoreObjectListItemEditor(), listItemOnly: true);
+        Add(
+            registry,
+            typeof(CoreObject),
+            p => Create(typeof(CoreObjectEditorViewModel<>), p.PropertyType, p),
+            _ => new CoreObjectListItemEditor(),
+            listItemOnly: true
+        );
     }
 
     // The row of the properties that make a TValue, which toEdit and fromEdit turn into the editor's value and back.
-    private static void Combined<T, TValue, TEdit>(PropertyEditorRegistry registry,
-        Func<TValue, TEdit> toEdit, Func<TEdit, TValue> fromEdit, Func<Control> createControl)
+    private static void Combined<T, TValue, TEdit>(
+        PropertyEditorRegistry registry,
+        Func<TValue, TEdit> toEdit,
+        Func<TEdit, TValue> fromEdit,
+        Func<Control> createControl
+    )
         where T : struct, INumber<T>
         where TValue : struct
         where TEdit : struct
     {
-        registry.Add(new PropertyEditorRegistration
-        {
-            Tier = PropertyEditorTier.Match,
-            Match = MatchCombined<T, TValue>,
-            CreateContext = properties => new CombinedEditorViewModel<T, TValue, TEdit>(
-                [.. properties.Cast<IAnimatablePropertyAdapter<T>>()], toEdit, fromEdit),
-            CreateControl = (_, _) => createControl(),
-            Connect = Connect,
-            IsStandard = true,
-            ShowsOn = surface => surface == PropertyEditorSurface.Panel,
-            Owner = registry.Owner,
-        });
+        registry.Add(
+            new PropertyEditorRegistration
+            {
+                Tier = PropertyEditorTier.Match,
+                Match = MatchCombined<T, TValue>,
+                CreateContext = properties => new CombinedEditorViewModel<T, TValue, TEdit>(
+                    [.. properties.Cast<IAnimatablePropertyAdapter<T>>()],
+                    toEdit,
+                    fromEdit
+                ),
+                CreateControl = (_, _) => createControl(),
+                Connect = Connect,
+                IsStandard = true,
+                ShowsOn = surface => surface == PropertyEditorSurface.Panel,
+                Owner = registry.Owner,
+            }
+        );
     }
 
     // Waits until the panel reaches the first property, so that the row takes its place. The row is a view of the
@@ -181,11 +310,13 @@ internal static class BuiltInPropertyEditors
         where T : struct
         where TValue : struct
     {
-        if (properties.FirstOrDefault() is not IAnimatablePropertyAdapter<T> first
+        if (
+            properties.FirstOrDefault() is not IAnimatablePropertyAdapter<T> first
             || !first.GetAttributes().OfType<CombinedEditorAttribute>().Any()
             || first.GetEngineProperty() is not { } property
             || PropertyPair.Find(property) is not PropertyPair<T, TValue> pair
-            || !ReferenceEquals(pair.Properties[0], property))
+            || !ReferenceEquals(pair.Properties[0], property)
+        )
         {
             return [];
         }
@@ -195,8 +326,12 @@ internal static class BuiltInPropertyEditors
         for (int i = 1; i < count; i++)
         {
             IProperty member = pair.Properties[i];
-            if (properties.FirstOrDefault(p => p is IAnimatablePropertyAdapter<T> && ReferenceEquals(p.GetEngineProperty(), member))
-                is not { } other)
+            if (
+                properties.FirstOrDefault(p =>
+                    p is IAnimatablePropertyAdapter<T> && ReferenceEquals(p.GetEngineProperty(), member)
+                )
+                is not { } other
+            )
             {
                 return [];
             }
@@ -211,75 +346,110 @@ internal static class BuiltInPropertyEditors
     private static void Number<T>(PropertyEditorRegistry registry)
         where T : struct, INumber<T>
     {
-        registry.Add(new PropertyEditorRegistration
-        {
-            ValueType = typeof(T),
-            CreateContext = properties => properties[0] is IPropertyAdapter<T> property
-                ? new NumberEditorViewModel<T>(property)
-                : null,
-            CreateControl = (_, surface) => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field
-                ? new NumberSliderEditor<T> { Theme = FindTheme("NumberSliderFieldEditorTheme") }
-                : new NumberEditor<T>(),
-            Connect = Connect,
-            IsStandard = true,
-            Owner = registry.Owner,
-        });
+        registry.Add(
+            new PropertyEditorRegistration
+            {
+                ValueType = typeof(T),
+                CreateContext = properties =>
+                    properties[0] is IPropertyAdapter<T> property ? new NumberEditorViewModel<T>(property) : null,
+                CreateControl = (_, surface) =>
+                    surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field
+                        ? new NumberSliderEditor<T> { Theme = FindTheme("NumberSliderFieldEditorTheme") }
+                        : new NumberEditor<T>(),
+                Connect = Connect,
+                IsStandard = true,
+                Owner = registry.Owner,
+            }
+        );
     }
 
-    private static void Add<T>(PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext, Func<Control> createControl)
-        => Add(registry, typeof(T), p => p is IPropertyAdapter<T> typed ? createContext(typed) : null, _ => createControl());
+    private static void Add<T>(
+        PropertyEditorRegistry registry,
+        Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext,
+        Func<Control> createControl
+    ) =>
+        Add(
+            registry,
+            typeof(T),
+            p => p is IPropertyAdapter<T> typed ? createContext(typed) : null,
+            _ => createControl()
+        );
 
     // For an editor that has a control of its own in the element panel, which shows a swatch.
     private static void AddWithField<T>(
-        PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext,
-        Func<Control> createControl, Func<Control> createField)
+        PropertyEditorRegistry registry,
+        Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext,
+        Func<Control> createControl,
+        Func<Control> createField
+    )
     {
-        registry.Add(new PropertyEditorRegistration
-        {
-            ValueType = typeof(T),
-            CreateContext = properties => properties[0] is IPropertyAdapter<T> typed ? createContext(typed) : null,
-            CreateControl = (context, surface) =>
+        registry.Add(
+            new PropertyEditorRegistration
             {
-                if (surface != PropertyEditorSurface.Field) return createControl();
+                ValueType = typeof(T),
+                CreateContext = properties => properties[0] is IPropertyAdapter<T> typed ? createContext(typed) : null,
+                CreateControl = (context, surface) =>
+                {
+                    if (surface != PropertyEditorSurface.Field)
+                        return createControl();
 
-                Control field = createField();
-                PropertyFieldsPanel.SetSharedRow(
-                    field, new SharedRowField((context as PropertyEditorViewModel)?.HeaderWithoutUnit, ValueWidth: 60));
-                return field;
-            },
-            Connect = Connect,
-            IsStandard = true,
-            Owner = registry.Owner,
-        });
+                    Control field = createField();
+                    PropertyFieldsPanel.SetSharedRow(
+                        field,
+                        new SharedRowField((context as PropertyEditorViewModel)?.HeaderWithoutUnit, ValueWidth: 60)
+                    );
+                    return field;
+                },
+                Connect = Connect,
+                IsStandard = true,
+                Owner = registry.Owner,
+            }
+        );
     }
 
-    private static void AddListItem<T>(PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext, Func<Control> createControl)
-        => Add(registry, typeof(T), p => p is IPropertyAdapter<T> typed ? createContext(typed) : null, _ => createControl(), listItemOnly: true);
+    private static void AddListItem<T>(
+        PropertyEditorRegistry registry,
+        Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext,
+        Func<Control> createControl
+    ) =>
+        Add(
+            registry,
+            typeof(T),
+            p => p is IPropertyAdapter<T> typed ? createContext(typed) : null,
+            _ => createControl(),
+            listItemOnly: true
+        );
 
     private static void Add(
         PropertyEditorRegistry registry,
         Type valueType,
         Func<IPropertyAdapter, IPropertyEditorContext?> createContext,
         Func<IPropertyEditorContext, Control?> createControl,
-        bool listItemOnly = false)
+        bool listItemOnly = false
+    )
     {
-        registry.Add(new PropertyEditorRegistration
-        {
-            ValueType = valueType,
-            CreateContext = properties => createContext(properties[0]),
-            CreateControl = (context, _) => createControl(context),
-            Connect = Connect,
-            IsStandard = true,
-            HasListItemControl = listItemOnly,
-            IsListItemOnly = listItemOnly,
-            Owner = registry.Owner,
-        });
+        registry.Add(
+            new PropertyEditorRegistration
+            {
+                ValueType = valueType,
+                CreateContext = properties => createContext(properties[0]),
+                CreateControl = (context, _) => createControl(context),
+                Connect = Connect,
+                IsStandard = true,
+                HasListItemControl = listItemOnly,
+                IsListItemOnly = listItemOnly,
+                Owner = registry.Owner,
+            }
+        );
     }
 
-    private static void Connect(IPropertyEditorContext context, Control control)
-        => (context as PropertyEditorViewModel)?.TryConnect(control);
+    private static void Connect(IPropertyEditorContext context, Control control) =>
+        (context as PropertyEditorViewModel)?.TryConnect(control);
 
-    private static readonly ConcurrentDictionary<(Type GenericDef, Type Arg1, Type? Arg2), Func<IPropertyAdapter, IPropertyEditorContext?>> s_contextFactories = [];
+    private static readonly ConcurrentDictionary<
+        (Type GenericDef, Type Arg1, Type? Arg2),
+        Func<IPropertyAdapter, IPropertyEditorContext?>
+    > s_contextFactories = [];
 
     static BuiltInPropertyEditors()
     {
@@ -290,63 +460,85 @@ internal static class BuiltInPropertyEditors
     {
         foreach (var key in s_contextFactories.Keys)
         {
-            if (Array.Exists(types, t =>
+            if (
+                Array.Exists(types, t =>
                     TypeUnloadNotifier.ContainsTypeRecursive(key.GenericDef, t)
                     || TypeUnloadNotifier.ContainsTypeRecursive(key.Arg1, t)
-                    || (key.Arg2 is not null && TypeUnloadNotifier.ContainsTypeRecursive(key.Arg2, t))))
+                    || (key.Arg2 is not null && TypeUnloadNotifier.ContainsTypeRecursive(key.Arg2, t))
+                )
+            )
             {
                 s_contextFactories.TryRemove(key, out _);
             }
         }
     }
 
-    private static IPropertyEditorContext? Create(Type viewModelType, Type typeArgument, IPropertyAdapter property)
-        => CreateCached(viewModelType, typeArgument, null, property);
+    private static IPropertyEditorContext? Create(Type viewModelType, Type typeArgument, IPropertyAdapter property) =>
+        CreateCached(viewModelType, typeArgument, null, property);
 
-    private static IPropertyEditorContext? Create(Type viewModelType, Type typeArgument1, Type typeArgument2, IPropertyAdapter property)
-        => CreateCached(viewModelType, typeArgument1, typeArgument2, property);
+    private static IPropertyEditorContext? Create(
+        Type viewModelType,
+        Type typeArgument1,
+        Type typeArgument2,
+        IPropertyAdapter property
+    ) => CreateCached(viewModelType, typeArgument1, typeArgument2, property);
 
-    private static IPropertyEditorContext? CreateCached(Type viewModelType, Type arg1, Type? arg2, IPropertyAdapter property)
+    private static IPropertyEditorContext? CreateCached(
+        Type viewModelType,
+        Type arg1,
+        Type? arg2,
+        IPropertyAdapter property
+    )
     {
         var factory = s_contextFactories.GetOrAdd((viewModelType, arg1, arg2), static key =>
         {
             Type concrete = key.Arg2 is null
                 ? key.GenericDef.MakeGenericType(key.Arg1)
                 : key.GenericDef.MakeGenericType(key.Arg1, key.Arg2);
-            ConstructorInfo? ctor = concrete.GetConstructors()
-                .FirstOrDefault(c => c.GetParameters().Length == 1);
+            ConstructorInfo? ctor = concrete.GetConstructors().FirstOrDefault(c => c.GetParameters().Length == 1);
             if (ctor is null)
                 return p => Activator.CreateInstance(concrete, p) as IPropertyEditorContext;
 
             ParameterExpression param = Expression.Parameter(typeof(IPropertyAdapter), "property");
-            NewExpression call = Expression.New(
-                ctor,
-                Expression.Convert(param, ctor.GetParameters()[0].ParameterType));
-            return Expression.Lambda<Func<IPropertyAdapter, IPropertyEditorContext?>>(
-                Expression.Convert(call, typeof(IPropertyEditorContext)), param).Compile();
+            NewExpression call = Expression.New(ctor, Expression.Convert(param, ctor.GetParameters()[0].ParameterType));
+            return Expression
+                .Lambda<Func<IPropertyAdapter, IPropertyEditorContext?>>(
+                    Expression.Convert(call, typeof(IPropertyEditorContext)),
+                    param
+                )
+                .Compile();
         });
         return factory(property);
     }
 
     private static bool CanCreateFileSource(Type type)
     {
-        return type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters
-            && type.IsAssignableTo(typeof(IFileSource)) && type.GetConstructor(Type.EmptyTypes) != null;
+        return type.IsClass
+            && !type.IsAbstract
+            && !type.ContainsGenericParameters
+            && type.IsAssignableTo(typeof(IFileSource))
+            && type.GetConstructor(Type.EmptyTypes) != null;
     }
 
-    private static IPropertyEditorContext? CreateFileSourceEditor(IPropertyAdapter property)
-        => CanCreateFileSource(property.PropertyType) ? Create(typeof(FileSourceEditorViewModel<>), property.PropertyType, property) : null;
+    private static IPropertyEditorContext? CreateFileSourceEditor(IPropertyAdapter property) =>
+        CanCreateFileSource(property.PropertyType)
+            ? Create(typeof(FileSourceEditorViewModel<>), property.PropertyType, property)
+            : null;
 
     private static IPropertyEditorContext? CreateListEditor(IPropertyAdapter property)
     {
-        Type? interfaceType = Array.Find(
-            property.PropertyType.GetInterfaces(), x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IList<>));
+        Type? interfaceType = Array.Find(property.PropertyType.GetInterfaces(), x =>
+            x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IList<>)
+        );
         return interfaceType?.GenericTypeArguments.FirstOrDefault() is { } itemType
             ? Create(typeof(ListEditorViewModel<>), itemType, property)
             : null;
     }
 
-    private static readonly ConditionalWeakTable<Avalonia.Application, ConcurrentDictionary<string, ControlTheme>> s_themeCache = new();
+    private static readonly ConditionalWeakTable<
+        Avalonia.Application,
+        ConcurrentDictionary<string, ControlTheme>
+    > s_themeCache = new();
 
     private static ControlTheme FindTheme(string key)
     {

@@ -20,6 +20,7 @@ internal static class TestSessions
             new FileProjectSessionGateway(source, manager),
             manager,
             new DestructiveGuard(),
-            new RenderJobManager());
+            new RenderJobManager()
+        );
     }
 }

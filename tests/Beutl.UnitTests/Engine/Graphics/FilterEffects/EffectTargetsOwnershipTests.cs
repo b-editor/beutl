@@ -329,11 +329,13 @@ public sealed class EffectTargetsOwnershipTests
 
         RunCustomEffect(targets, execution =>
         {
-            execution.ForEach((_, clone) =>
-            {
-                clone.Dispose();
-                return new EffectTargets { firstPart, secondPart };
-            });
+            execution.ForEach(
+                (_, clone) =>
+                {
+                    clone.Dispose();
+                    return new EffectTargets { firstPart, secondPart };
+                }
+            );
             observed = (original.IsEmpty, !firstPart.IsEmpty && !secondPart.IsEmpty, execution.Targets.Count);
         });
 
@@ -382,13 +384,17 @@ public sealed class EffectTargetsOwnershipTests
         {
             // A context target cannot even be put into the callback's own list, so the refusal happens before
             // the original is removed and the context is left as it was.
-            Assert.Throws<InvalidOperationException>(() => execution.ForEach((_, clone) =>
-            {
-                using (clone)
-                {
-                    return new EffectTargets { second };
-                }
-            }));
+            Assert.Throws<InvalidOperationException>(() =>
+                execution.ForEach(
+                    (_, clone) =>
+                    {
+                        using (clone)
+                        {
+                            return new EffectTargets { second };
+                        }
+                    }
+                )
+            );
             observed = (execution.Targets.Count, !first.IsEmpty && !second.IsEmpty);
         });
 
@@ -408,16 +414,13 @@ public sealed class EffectTargetsOwnershipTests
             builder,
             RenderIntent.Delivery,
             RenderRequestPurpose.Frame,
-            drawableBrushMaterializer: null);
+            drawableBrushMaterializer: null
+        );
         using var context = new FilterEffectContext(s_bounds);
-        context.CustomEffect(
-            0,
-            (_, execution) => effect(execution),
-            static (_, bounds) => bounds);
+        context.CustomEffect(0, (_, execution) => effect(execution), static (_, bounds) => bounds);
 
         executor.Apply(context);
     }
 
-    private static EffectTarget CreateTarget()
-        => new(CpuRenderTargets.Create(4, 4), s_bounds, EffectiveScale.At(1));
+    private static EffectTarget CreateTarget() => new(CpuRenderTargets.Create(4, 4), s_bounds, EffectiveScale.At(1));
 }

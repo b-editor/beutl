@@ -20,7 +20,9 @@ public sealed class ParticlePrewarmTests
         var emitter = CreateEmitter();
         // As a file reads the text: the last case is past the range of MediaTime and clamps to its maximum.
         emitter.PrewarmDuration.Value = MediaTime.FromTicks(
-            TimeSpan.Parse(text, CultureInfo.InvariantCulture).Ticks, MidpointRounding.ToPositiveInfinity);
+            TimeSpan.Parse(text, CultureInfo.InvariantCulture).Ticks,
+            MidpointRounding.ToPositiveInfinity
+        );
 
         // Assert before evaluating the resource so the regression cannot run days of simulation.
         Assert.That(emitter.PrewarmDuration.Value, Is.EqualTo(MediaTime.Zero));
@@ -135,8 +137,11 @@ public sealed class ParticlePrewarmTests
             var time = MediaTime.FromSeconds(seconds);
             Update(reused, emitter, time);
             using var cold = emitter.ToResource(new CompositionContext(time));
-            Assert.That(reused.GetAliveParticles().ToArray(), Is.EqualTo(cold.GetAliveParticles().ToArray()),
-                $"Seek to {seconds}s must not depend on cached frames.");
+            Assert.That(
+                reused.GetAliveParticles().ToArray(),
+                Is.EqualTo(cold.GetAliveParticles().ToArray()),
+                $"Seek to {seconds}s must not depend on cached frames."
+            );
         }
     }
 
@@ -182,14 +187,16 @@ public sealed class ParticlePrewarmTests
     {
         var emitter = CreateEmitter();
         emitter.PrewarmDuration.Value = MediaTime.FromSeconds(2);
-        emitter.Speed.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        emitter.Speed.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 20 } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 200 } },
-            },
-        });
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 20 } },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 200 } },
+                },
+            }
+        );
         var context = new CompositionContext(MediaTime.Zero);
         using var actual = emitter.ToResource(context);
         using var expected = CreateEmitter().ToResource(new CompositionContext(MediaTime.FromSeconds(2)));

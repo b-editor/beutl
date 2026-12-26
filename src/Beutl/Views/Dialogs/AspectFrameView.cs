@@ -36,7 +36,13 @@ public sealed partial class AspectFrameView : Control
     static AspectFrameView()
     {
         AffectsRender<AspectFrameView>(
-            FrameWidthProperty, FrameHeightProperty, LabelProperty, StrokeProperty, FillProperty, ForegroundProperty);
+            FrameWidthProperty,
+            FrameHeightProperty,
+            LabelProperty,
+            StrokeProperty,
+            FillProperty,
+            ForegroundProperty
+        );
     }
 
     public override void Render(DrawingContext context)
@@ -82,10 +88,9 @@ public sealed partial class AspectFrameView : Control
                 FlowDirection.LeftToRight,
                 new Typeface(TextElement.GetFontFamily(this)),
                 12,
-                foreground);
-            context.DrawText(text, new Point(
-                (size.Width - text.Width) / 2,
-                (size.Height - text.Height) / 2));
+                foreground
+            );
+            context.DrawText(text, new Point((size.Width - text.Width) / 2, (size.Height - text.Height) / 2));
         }
     }
 

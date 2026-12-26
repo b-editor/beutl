@@ -52,10 +52,17 @@ public class GroupNodeTests
 
     [Test]
     public void ReplacingPortsWithResetRebuildsMirrorsAndSubscriptions(
-        [Values] bool outputSide, [Values(0, 2)] int oldCount, [Values(0, 1, 2, 5)] int newCount)
+        [Values] bool outputSide,
+        [Values(0, 2)] int oldCount,
+        [Values(0, 1, 2, 5)] int newCount
+    )
     {
-        GroupNode group = CreateGroupWithPorts(outputSide ? oldCount : 2, outputSide ? 2 : oldCount,
-            out GroupOutput output, out GroupInput input);
+        GroupNode group = CreateGroupWithPorts(
+            outputSide ? oldCount : 2,
+            outputSide ? 2 : oldCount,
+            out GroupOutput output,
+            out GroupInput input
+        );
         var ports = (CoreList<INodeMember>)(outputSide ? output.Items : input.Items).Value;
         ports.ResetBehavior = ResetBehavior.Reset;
         INodeMember[] oldPorts = [.. ports];
@@ -177,7 +184,9 @@ public class GroupNodeTests
 
     [Test]
     public void PortEditsPreserveMirrorIdentityThroughUndoAndRedo(
-        [Values] bool outputSide, [Values("Add", "Move", "Replace", "Reset")] string edit)
+        [Values] bool outputSide,
+        [Values("Add", "Move", "Replace", "Reset")] string edit
+    )
     {
         GroupNode group = CreateGroupWithPorts(2, 2, out GroupOutput output, out GroupInput input);
         var ports = (CoreList<INodeMember>)(outputSide ? output.Items : input.Items).Value;
@@ -197,8 +206,11 @@ public class GroupNodeTests
                 ports[0] = CreatePort(outputSide, "Replacement");
                 break;
             case "Reset":
-                ports.Replace([CreatePort(outputSide, "Reset0"), CreatePort(outputSide, "Reset1"),
-                    CreatePort(outputSide, "Reset2")]);
+                ports.Replace([
+                    CreatePort(outputSide, "Reset0"),
+                    CreatePort(outputSide, "Reset1"),
+                    CreatePort(outputSide, "Reset2"),
+                ]);
                 break;
         }
 
@@ -241,7 +253,10 @@ public class GroupNodeTests
         GroupNode group = CreateGroupWithPorts(2, 2, out GroupOutput output, out GroupInput input);
         GraphNode owner = outputSide ? output : input;
         INodeMember[] originalMirrors = [.. group.Items];
-        INodeMember[] oppositeMirrors = [.. group.Items.Where(port => outputSide ? port is IInputPort : port is IOutputPort)];
+        INodeMember[] oppositeMirrors =
+        [
+            .. group.Items.Where(port => outputSide ? port is IInputPort : port is IOutputPort),
+        ];
         using var harness = new HistoryHarness(group);
         var service = new NodeGraphMutationService(harness.History);
 
@@ -269,16 +284,22 @@ public class GroupNodeTests
         AssertMirrors(group, output, input);
     }
 
-    private static GroupNode CreateGroupWithPorts(int outputCount, int inputCount,
-        out GroupOutput output, out GroupInput input)
+    private static GroupNode CreateGroupWithPorts(
+        int outputCount,
+        int inputCount,
+        out GroupOutput output,
+        out GroupInput input
+    )
     {
         GroupNode group = CreateAttachedGroup();
         output = new GroupOutput();
         input = new GroupInput();
         group.Group.Value.Nodes.Add(output);
         group.Group.Value.Nodes.Add(input);
-        for (int i = 0; i < outputCount; i++) output.Items.Add(CreatePort(true, $"Out{i}"));
-        for (int i = 0; i < inputCount; i++) input.Items.Add(CreatePort(false, $"In{i}"));
+        for (int i = 0; i < outputCount; i++)
+            output.Items.Add(CreatePort(true, $"Out{i}"));
+        for (int i = 0; i < inputCount; i++)
+            input.Items.Add(CreatePort(false, $"In{i}"));
         return group;
     }
 

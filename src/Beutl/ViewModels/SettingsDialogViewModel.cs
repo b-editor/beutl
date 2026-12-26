@@ -20,6 +20,7 @@ public sealed class SettingsDialogViewModel : IDisposable
     private readonly ExtensionProvider _extensionProvider;
     private readonly Action? _refreshAgentProviders;
     private readonly Func<CancellationToken, Task<GitIdentity?>>? _requestIdentity;
+
     // Removes the development builds of this PC from the extension settings; null without an editor (b-editor/beutl#5431).
     private readonly DevelopmentExtensionReloader? _developmentBuilds;
 
@@ -30,31 +31,35 @@ public sealed class SettingsDialogViewModel : IDisposable
     private readonly Lazy<KeyMapSettingsPageViewModel> _keyMap;
     private readonly Lazy<ComponentsSettingsPageViewModel> _components;
     private readonly Lazy<BrowserSettingsPageViewModel> _browser = new(() => new BrowserSettingsPageViewModel());
+
     // The pages with synced settings, which are built again when the scope selector changes whose settings they show.
     private SyncedPages _pages;
     private bool _disposed;
 
-    public SettingsDialogViewModel(IServiceProvider services,
+    public SettingsDialogViewModel(
+        IServiceProvider services,
         BeutlApiApplication clients,
         ExtensionProvider extensionProvider,
         Action? refreshAgentProviders = null,
-        EditorService? editors = null)
+        EditorService? editors = null
+    )
         : this(
             services,
             clients,
             extensionProvider,
             requestIdentity: null,
             refreshAgentProviders: refreshAgentProviders,
-            editors: editors)
-    {
-    }
+            editors: editors
+        ) { }
 
-    internal SettingsDialogViewModel(IServiceProvider services,
+    internal SettingsDialogViewModel(
+        IServiceProvider services,
         BeutlApiApplication clients,
         ExtensionProvider extensionProvider,
         Func<CancellationToken, Task<GitIdentity?>>? requestIdentity,
         Action? refreshAgentProviders = null,
-        EditorService? editors = null)
+        EditorService? editors = null
+    )
     {
         _services = services;
         _clients = clients;
@@ -64,20 +69,34 @@ public sealed class SettingsDialogViewModel : IDisposable
         _notifications = services.GetRequiredService<INotificationService>();
         _developmentBuilds = editors is null
             ? null
-            : new DevelopmentExtensionReloader(clients.GetResource<PackageManager>(),
-                clients.GetResource<InstalledPackageRepository>(), editors, _notifications);
+            : new DevelopmentExtensionReloader(
+                clients.GetResource<PackageManager>(),
+                clients.GetResource<InstalledPackageRepository>(),
+                editors,
+                _notifications
+            );
         var configuration = services.GetRequiredService<GlobalConfiguration>();
         // The pages without synced settings always act on this PC.
-        _account = new(() => new AccountSettingsPageViewModel(
-            _notifications, clients, services.GetService<SettingsSyncService>(),
-            services.GetService<RemoteControlService>()));
+        _account = new(() =>
+            new AccountSettingsPageViewModel(
+                _notifications,
+                clients,
+                services.GetService<SettingsSyncService>(),
+                services.GetService<RemoteControlService>()
+            )
+        );
         _privacy = new(() => new PrivacySettingsPageViewModel(configuration.TelemetryConfig));
         _font = new(() => new FontSettingsPageViewModel(configuration.FontConfig));
-        _keyMap = new(() => new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider));
-        _components = new(() => new ComponentsSettingsPageViewModel(
-            services.GetRequiredService<RuntimeComponentManager>(),
-            clients.GetResource<InstalledPackageRepository>().ExistsPackage,
-            services.GetService<RuntimeComponentNotifier>()));
+        _keyMap = new(() =>
+            new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider)
+        );
+        _components = new(() =>
+            new ComponentsSettingsPageViewModel(
+                services.GetRequiredService<RuntimeComponentManager>(),
+                clients.GetResource<InstalledPackageRepository>().ExistsPackage,
+                services.GetService<RuntimeComponentNotifier>()
+            )
+        );
         SettingsSync = new SettingsSyncScopeViewModel(services.GetService<SettingsSyncService>(), configuration);
         _pages = new SyncedPages(this);
         SettingsSync.EditedConfigurationChanged += OnEditedConfigurationChanged;
@@ -121,7 +140,9 @@ public sealed class SettingsDialogViewModel : IDisposable
     public ComponentsSettingsPageViewModel Components => _components.Value;
 
     public void GoToBrowserSettingsPage() => _navigateRequested.OnNext(Browser);
+
     public void GoToComponentsSettingsPage() => _navigateRequested.OnNext(Components);
+
     public void GoToAiAgentSettingsPage() => _navigateRequested.OnNext(AiAgent);
 
     public IObservable<object> NavigateRequested => _navigateRequested;
@@ -146,7 +167,8 @@ public sealed class SettingsDialogViewModel : IDisposable
         SettingsSync.StopRecording();
         SettingsSync.EditedConfigurationChanged -= OnEditedConfigurationChanged;
         _navigateRequested.Dispose();
-        if (_browser.IsValueCreated) _browser.Value.Dispose();
+        if (_browser.IsValueCreated)
+            _browser.Value.Dispose();
         if (_account.IsValueCreated)
             _account.Value.Dispose();
 
@@ -170,8 +192,8 @@ public sealed class SettingsDialogViewModel : IDisposable
 
     // The selector's choice changes inside its box's own event, and the page that holds the box is about to be replaced,
     // so the pages are swapped once that event is over. Ahead of the next frame, so that no frame shows the old page.
-    private void OnEditedConfigurationChanged(object? sender, EventArgs e)
-        => Dispatcher.UIThread.Post(ReplaceSyncedPages, DispatcherPriority.Send);
+    private void OnEditedConfigurationChanged(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(ReplaceSyncedPages, DispatcherPriority.Send);
 
     private void ReplaceSyncedPages()
     {
@@ -205,26 +227,47 @@ public sealed class SettingsDialogViewModel : IDisposable
             bool thisPC = !_settingsSync.IsEditingOtherEnvironment;
             AppRuntime? runtime = thisPC ? owner._services.GetService<AppRuntime>() : null;
             Configuration = configuration;
-            View = Page(() => new ViewSettingsPageViewModel(
-                configuration.ViewConfig,
-                runtime is not null ? runtime.RelaunchAsync : null,
-                promptsRestartOnLanguageChange: runtime is not null));
-            SharedMediaFolderService? sharedMediaFolders =
-                thisPC ? owner._services.GetService<SharedMediaFolderService>() : null;
-            Editor = Page(() => new EditorSettingsPageViewModel(
-                configuration,
-                sharedMediaFolders,
-                thisPC ? owner._clients : null,
-                thisPC ? owner._requestIdentity : null,
-                thisPC ? owner._notifications : null));
-            Preview = Page(() => new PreviewSettingsPageViewModel(configuration.EditorConfig) { ShowsReportedDisplay = thisPC });
+            View = Page(() =>
+                new ViewSettingsPageViewModel(
+                    configuration.ViewConfig,
+                    runtime is not null ? runtime.RelaunchAsync : null,
+                    promptsRestartOnLanguageChange: runtime is not null
+                )
+            );
+            SharedMediaFolderService? sharedMediaFolders = thisPC
+                ? owner._services.GetService<SharedMediaFolderService>()
+                : null;
+            Editor = Page(() =>
+                new EditorSettingsPageViewModel(
+                    configuration,
+                    sharedMediaFolders,
+                    thisPC ? owner._clients : null,
+                    thisPC ? owner._requestIdentity : null,
+                    thisPC ? owner._notifications : null
+                )
+            );
+            Preview = Page(() =>
+                new PreviewSettingsPageViewModel(configuration.EditorConfig) { ShowsReportedDisplay = thisPC }
+            );
             Performance = Page(() => new PerformanceSettingsPageViewModel(configuration));
             VersionControl = Page(() => new VersionControlSettingsPageViewModel(configuration.VersionControlConfig));
             Terminal = Page(() => new TerminalSettingsPageViewModel(configuration.TerminalConfig));
-            AiAgent = Page(() => new AiAgentSettingsPageViewModel(
-                configuration.AiAgentConfig, owner._refreshAgentProviders, probesProviders: thisPC, runtime?.AgentRuntimeManager));
-            Extensions = Page(() => new ExtensionsSettingsPageViewModel(owner._extensionProvider, owner._services, configuration,
-                thisPC ? owner._developmentBuilds : null));
+            AiAgent = Page(() =>
+                new AiAgentSettingsPageViewModel(
+                    configuration.AiAgentConfig,
+                    owner._refreshAgentProviders,
+                    probesProviders: thisPC,
+                    runtime?.AgentRuntimeManager
+                )
+            );
+            Extensions = Page(() =>
+                new ExtensionsSettingsPageViewModel(
+                    owner._extensionProvider,
+                    owner._services,
+                    configuration,
+                    thisPC ? owner._developmentBuilds : null
+                )
+            );
             Information = Page(() => new InformationPageViewModel(configuration.UpdateConfig));
         }
 
@@ -263,8 +306,8 @@ public sealed class SettingsDialogViewModel : IDisposable
         // A page's view model writes while it is created: the first GPU of this PC's list for a name the list does not
         // have, a number put back into its range. Over another environment's configuration none of that is recorded, and
         // the result is how that configuration is from there on.
-        private Lazy<T> Page<T>(Func<T> create)
-            => new(() =>
+        private Lazy<T> Page<T>(Func<T> create) =>
+            new(() =>
             {
                 using (_settingsSync.SuspendRecording())
                     return create();

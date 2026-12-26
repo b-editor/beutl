@@ -27,8 +27,8 @@ internal static class SurfaceSnapshot
     /// Takes a snapshot of <paramref name="surface"/> for draws recorded before the returned lease is disposed.
     /// Disposing it disposes the image and then releases the surface's cached snapshot.
     /// </summary>
-    public static Lease Take(SKSurface surface)
-        => TryTake(surface) ?? throw new InvalidOperationException("The surface could not be snapshotted.");
+    public static Lease Take(SKSurface surface) =>
+        TryTake(surface) ?? throw new InvalidOperationException("The surface could not be snapshotted.");
 
     /// <summary><see cref="Take"/>, or <see langword="null"/> when the surface yields no image.</summary>
     public static Lease? TryTake(SKSurface surface)
@@ -92,9 +92,11 @@ internal static class SurfaceSnapshot
         {
             lock (s_snapshots)
             {
-                if (_snapshot is not { } snapshot) return;
+                if (_snapshot is not { } snapshot)
+                    return;
                 _snapshot = null;
-                if (--snapshot.References != 0) return;
+                if (--snapshot.References != 0)
+                    return;
                 s_snapshots.Remove(snapshot.Image);
                 snapshot.Image.Dispose();
                 Release(snapshot.Surface);
@@ -102,7 +104,10 @@ internal static class SurfaceSnapshot
         }
     }
 
-    [DllImport("libSkiaSharp", CallingConvention = CallingConvention.Cdecl,
-        EntryPoint = "sk_beutl_surface_notify_content_will_change")]
+    [DllImport(
+        "libSkiaSharp",
+        CallingConvention = CallingConvention.Cdecl,
+        EntryPoint = "sk_beutl_surface_notify_content_will_change"
+    )]
     private static extern void NotifyContentWillChange(nint surface, [MarshalAs(UnmanagedType.I1)] bool retain);
 }

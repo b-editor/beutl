@@ -10,16 +10,20 @@ namespace Beutl.Controls;
 // other changes and appear at once.
 public static partial class ItemsMotion
 {
-    private static readonly AttachedProperty<Tracker?> TrackerProperty =
-        AvaloniaProperty.RegisterAttached<ItemsControl, Tracker?>("Tracker", typeof(ItemsMotion));
+    private static readonly AttachedProperty<Tracker?> TrackerProperty = AvaloniaProperty.RegisterAttached<
+        ItemsControl,
+        Tracker?
+    >("Tracker", typeof(ItemsMotion));
 
     static ItemsMotion()
     {
-        RevealsAddedItemsProperty.Changed.AddClassHandler<ItemsControl>((itemsControl, e) =>
-        {
-            itemsControl.GetValue(TrackerProperty)?.Dispose();
-            itemsControl.SetValue(TrackerProperty, e.GetNewValue<bool>() ? new Tracker(itemsControl) : null);
-        });
+        RevealsAddedItemsProperty.Changed.AddClassHandler<ItemsControl>(
+            (itemsControl, e) =>
+            {
+                itemsControl.GetValue(TrackerProperty)?.Dispose();
+                itemsControl.SetValue(TrackerProperty, e.GetNewValue<bool>() ? new Tracker(itemsControl) : null);
+            }
+        );
     }
 
     [GeneratedAttachedProperty]
@@ -29,6 +33,7 @@ public static partial class ItemsMotion
     {
         private readonly ItemsControl _owner;
         private INotifyCollectionChanged? _source;
+
         // The changes since the last frame, and where the one added row went if that was all of them.
         private int _changes;
         private int _addedIndex = -1;
@@ -40,7 +45,8 @@ public static partial class ItemsMotion
             _owner.PropertyChanged += OnOwnerPropertyChanged;
             _owner.AttachedToVisualTree += OnAttached;
             _owner.DetachedFromVisualTree += OnDetached;
-            if (TopLevel.GetTopLevel(_owner) is not null) Subscribe();
+            if (TopLevel.GetTopLevel(_owner) is not null)
+                Subscribe();
         }
 
         public void Dispose()
@@ -67,12 +73,14 @@ public static partial class ItemsMotion
         {
             Unsubscribe();
             _source = _owner.ItemsSource as INotifyCollectionChanged;
-            if (_source is not null) _source.CollectionChanged += OnSourceChanged;
+            if (_source is not null)
+                _source.CollectionChanged += OnSourceChanged;
         }
 
         private void Unsubscribe()
         {
-            if (_source is not null) _source.CollectionChanged -= OnSourceChanged;
+            if (_source is not null)
+                _source.CollectionChanged -= OnSourceChanged;
             _source = null;
             _changes = 0;
             _addedIndex = -1;
@@ -80,14 +88,16 @@ public static partial class ItemsMotion
 
         private void OnSourceChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            if (!Dispatcher.UIThread.CheckAccess() || TopLevel.GetTopLevel(_owner) is not { } topLevel) return;
+            if (!Dispatcher.UIThread.CheckAccess() || TopLevel.GetTopLevel(_owner) is not { } topLevel)
+                return;
 
             _changes++;
             // A row added while the list is hidden (a list editor fills its rows just before it opens) appears with the
             // list, even if the list shows by the next frame.
-            _addedIndex = e is { Action: NotifyCollectionChangedAction.Add, NewItems.Count: 1 } && _owner.IsEffectivelyVisible
-                ? e.NewStartingIndex
-                : -1;
+            _addedIndex =
+                e is { Action: NotifyCollectionChangedAction.Add, NewItems.Count: 1 } && _owner.IsEffectivelyVisible
+                    ? e.NewStartingIndex
+                    : -1;
             // Decided at the start of the next frame, before it draws the new row, once every change made with this
             // one is known.
             if (!_scheduled)
@@ -103,7 +113,8 @@ public static partial class ItemsMotion
             _scheduled = false;
             _changes = 0;
             _addedIndex = -1;
-            if (index < 0 || !_owner.IsEffectivelyVisible) return;
+            if (index < 0 || !_owner.IsEffectivelyVisible)
+                return;
 
             if (_owner.ContainerFromIndex(index) is { } container)
             {

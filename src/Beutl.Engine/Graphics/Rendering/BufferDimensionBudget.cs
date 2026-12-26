@@ -54,8 +54,8 @@ public readonly record struct BufferDimensionBudget
     /// The context whose device limit applies, or <see langword="null"/> when there is no device, in which
     /// case the ceiling stands in for one.
     /// </param>
-    public static BufferDimensionBudget ForDevice(IGraphicsContext? context)
-        => context?.MaxAttachmentDimension is int deviceLimit and > 0
+    public static BufferDimensionBudget ForDevice(IGraphicsContext? context) =>
+        context?.MaxAttachmentDimension is int deviceLimit and > 0
             ? new BufferDimensionBudget(Math.Min(EngineCeilingDimension, deviceLimit))
             : EngineCeiling;
 
@@ -70,7 +70,10 @@ public readonly record struct BufferDimensionBudget
         if (maxDimension <= 0)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(maxDimension), maxDimension, "The maximum buffer dimension must be positive.");
+                nameof(maxDimension),
+                maxDimension,
+                "The maximum buffer dimension must be positive."
+            );
         }
 
         return new BufferDimensionBudget(maxDimension);
@@ -82,13 +85,12 @@ public readonly record struct BufferDimensionBudget
     /// answers, and until it does the engine ceiling stands in for the device's own limit.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="scope"/> is not a defined scope.</exception>
-    public static BufferDimensionBudget Resolve(BufferBudgetScope scope)
-        => scope switch
+    public static BufferDimensionBudget Resolve(BufferBudgetScope scope) =>
+        scope switch
         {
             BufferBudgetScope.Allocation => ForDevice(RenderTarget.ResolveCreationContextForAllocation()),
             BufferBudgetScope.Prediction => ForDevice(GraphicsContextFactory.SharedContext),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(scope), scope, "The buffer budget scope is invalid."),
+            _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "The buffer budget scope is invalid."),
         };
 
     /// <summary>
@@ -104,7 +106,10 @@ public readonly record struct BufferDimensionBudget
         if (budget is { _maxDimension: <= 0 })
         {
             throw new ArgumentOutOfRangeException(
-                paramName, budget, "The buffer budget must name a positive dimension.");
+                paramName,
+                budget,
+                "The buffer budget must name a positive dimension."
+            );
         }
     }
 
@@ -144,28 +149,27 @@ public readonly record struct BufferDimensionBudget
     /// <summary>
     /// <see cref="ClampWorkingScale"/> that leaves a footprint already within the budget exactly as it is.
     /// </summary>
-    internal float ClampWorkingScaleToExactFootprint(Rect logicalBounds, float workingScale)
-        => ClampWorkingScaleToExactFootprintBudget(logicalBounds, workingScale, apronPixels: 0);
+    internal float ClampWorkingScaleToExactFootprint(Rect logicalBounds, float workingScale) =>
+        ClampWorkingScaleToExactFootprintBudget(logicalBounds, workingScale, apronPixels: 0);
 
     /// <summary>
     /// <see cref="ClampWorkingScaleToExactFootprint"/> with room kept for the apron
     /// <see cref="RenderScaleUtilities.AddRasterApron"/> adds.
     /// </summary>
-    internal float ClampWorkingScaleToRasterApron(Rect logicalBounds, float workingScale)
-        => ClampWorkingScaleToExactFootprintBudget(logicalBounds, workingScale, RasterApronPixels);
+    internal float ClampWorkingScaleToRasterApron(Rect logicalBounds, float workingScale) =>
+        ClampWorkingScaleToExactFootprintBudget(logicalBounds, workingScale, RasterApronPixels);
 
-    private float ClampWorkingScaleToExactFootprintBudget(
-        Rect logicalBounds,
-        float workingScale,
-        int apronPixels)
+    private float ClampWorkingScaleToExactFootprintBudget(Rect logicalBounds, float workingScale, int apronPixels)
     {
         ThrowIfUninitialized();
 
         if (!float.IsFinite(workingScale) || workingScale <= 0f)
             return workingScale;
 
-        if (HasFiniteBounds(logicalBounds)
-            && FitsDeviceFootprint(logicalBounds, workingScale, _maxDimension, apronPixels))
+        if (
+            HasFiniteBounds(logicalBounds)
+            && FitsDeviceFootprint(logicalBounds, workingScale, _maxDimension, apronPixels)
+        )
         {
             return workingScale;
         }
@@ -177,7 +181,8 @@ public readonly record struct BufferDimensionBudget
         Rect logicalBounds,
         float workingScale,
         int maxDimension,
-        int apronPixels)
+        int apronPixels
+    )
     {
         double maxAxis = MaxLogicalAxis(logicalBounds);
 
@@ -220,11 +225,7 @@ public readonly record struct BufferDimensionBudget
         return MathF.Max(MathF.Min(workingScale, fit), 0f);
     }
 
-    private static bool FitsDeviceFootprint(
-        Rect logicalBounds,
-        float workingScale,
-        int maxDimension,
-        int apronPixels)
+    private static bool FitsDeviceFootprint(Rect logicalBounds, float workingScale, int maxDimension, int apronPixels)
     {
         int budget = maxDimension - apronPixels;
         double left = Math.Floor((double)logicalBounds.Left * workingScale);
@@ -242,19 +243,19 @@ public readonly record struct BufferDimensionBudget
             && height <= budget;
     }
 
-    private static double MaxLogicalAxis(Rect bounds)
-        => Math.Max(Math.Abs((double)bounds.Width), Math.Abs((double)bounds.Height));
+    private static double MaxLogicalAxis(Rect bounds) =>
+        Math.Max(Math.Abs((double)bounds.Width), Math.Abs((double)bounds.Height));
 
-    private static bool HasFiniteBounds(Rect bounds)
-        => !bounds.IsInvalid
-            && float.IsFinite(bounds.X)
-            && float.IsFinite(bounds.Y)
-            && float.IsFinite(bounds.Width)
-            && float.IsFinite(bounds.Height);
+    private static bool HasFiniteBounds(Rect bounds) =>
+        !bounds.IsInvalid
+        && float.IsFinite(bounds.X)
+        && float.IsFinite(bounds.Y)
+        && float.IsFinite(bounds.Width)
+        && float.IsFinite(bounds.Height);
 
     /// <summary>Renders the budget without reading <see cref="MaxDimension"/>, which a default one refuses.</summary>
-    public override string ToString()
-        => _maxDimension > 0
+    public override string ToString() =>
+        _maxDimension > 0
             ? $"BufferDimensionBudget {{ MaxDimension = {_maxDimension} }}"
             : "BufferDimensionBudget { uninitialized }";
 
@@ -263,7 +264,8 @@ public readonly record struct BufferDimensionBudget
         if (_maxDimension <= 0)
         {
             throw new InvalidOperationException(
-                "default(BufferDimensionBudget) names no budget; use EngineCeiling, ForDevice, Named or Resolve.");
+                "default(BufferDimensionBudget) names no budget; use EngineCeiling, ForDevice, Named or Resolve."
+            );
         }
     }
 }

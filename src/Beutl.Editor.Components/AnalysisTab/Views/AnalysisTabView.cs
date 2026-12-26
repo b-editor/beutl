@@ -80,7 +80,8 @@ public abstract class AnalysisTabView : UserControl
     {
         base.OnSizeChanged(e);
         bool wide = e.NewSize.Width >= 800;
-        if (_wide == wide) return;
+        if (_wide == wide)
+            return;
         _wide = wide;
         _contentLayout!.ColumnDefinitions = new(wide ? "*,360" : "*");
         _contentLayout.RowDefinitions = new(wide ? "*" : "Auto,Auto");
@@ -122,7 +123,8 @@ public abstract class AnalysisTabView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_attached) ObserveAnalysis();
+        if (_attached)
+            ObserveAnalysis();
     }
 
     private void ObserveAnalysis()
@@ -139,9 +141,11 @@ public abstract class AnalysisTabView : UserControl
 
     private void SetAnalysis(IAnalysisPreview? analysis)
     {
-        if (_analysis != null) _analysis.PreviewChanged -= OnPreviewChanged;
+        if (_analysis != null)
+            _analysis.PreviewChanged -= OnPreviewChanged;
         _analysis = analysis;
-        if (_analysis != null) _analysis.PreviewChanged += OnPreviewChanged;
+        if (_analysis != null)
+            _analysis.PreviewChanged += OnPreviewChanged;
         OnPreviewChanged(this, EventArgs.Empty);
     }
 
@@ -153,7 +157,10 @@ public abstract class AnalysisTabView : UserControl
         _previewStartTime!.Text = FormatTime(window.Start.ToSeconds());
         _previewEndTime!.Text = FormatTime(window.End.ToSeconds());
         _zoomInButton!.IsEnabled = _analysis?.CanZoomIn == true;
-        _zoomOutButton!.IsEnabled = _resetZoomButton!.IsEnabled = _previewScroll!.IsEnabled = _analysis?.CanZoomOut == true;
+        _zoomOutButton!.IsEnabled =
+            _resetZoomButton!.IsEnabled =
+            _previewScroll!.IsEnabled =
+                _analysis?.CanZoomOut == true;
         double total = _analysis?.ClipRange.Duration.ToSeconds() ?? 0;
         _zoomLevel!.Text = $"{(duration > 0 ? total / duration : 1):0.#}×";
         _updatingPreview = true;
@@ -176,11 +183,13 @@ public abstract class AnalysisTabView : UserControl
     {
         MediaTime? time = (DataContext as AnalysisTabViewModel)?.CurrentTime?.Value;
         var window = _analysis?.PreviewRange ?? default;
-        double position = time is { } current && _analysis != null && window.Duration > MediaTime.Zero
-            ? (current - _analysis.ClipRange.Start - window.Start).ToSeconds() / window.Duration.ToSeconds()
-            : double.NaN;
+        double position =
+            time is { } current && _analysis != null && window.Duration > MediaTime.Zero
+                ? (current - _analysis.ClipRange.Start - window.Start).ToSeconds() / window.Duration.ToSeconds()
+                : double.NaN;
         _playhead!.IsVisible = position is >= 0 and <= 1;
-        if (!_playhead.IsVisible) return;
+        if (!_playhead.IsVisible)
+            return;
         double width = PreviewControl.Bounds.Width;
         _playhead.Height = PreviewControl.Bounds.Height;
         Canvas.SetLeft(_playhead, Math.Clamp(position * width, 0, Math.Max(0, width - _playhead.Width)));
@@ -194,19 +203,26 @@ public abstract class AnalysisTabView : UserControl
 
     protected void OnPreviewScrollChangedCore(RangeBaseValueChangedEventArgs e)
     {
-        if (!_updatingPreview) _analysis?.PanPreview(e.NewValue);
+        if (!_updatingPreview)
+            _analysis?.PanPreview(e.NewValue);
     }
 
     protected void ZoomIn() => _analysis?.ZoomPreview(true);
+
     protected void ZoomOut() => _analysis?.ZoomPreview(false);
+
     protected void ResetZoom() => _analysis?.ResetPreview();
+
     protected void RefreshAnalysis() => (DataContext as AnalysisTabViewModel)?.Refresh();
-    protected Task ApplyChangesAsync() => DataContext is AnalysisTabViewModel model ? model.ApplyAsync() : Task.CompletedTask;
+
+    protected Task ApplyChangesAsync() =>
+        DataContext is AnalysisTabViewModel model ? model.ApplyAsync() : Task.CompletedTask;
 
     private void OnPreviewWheelChanged(object? sender, PointerWheelEventArgs e)
     {
         double width = PreviewControl.Bounds.Width;
-        if (_analysis == null || width <= 0 || DataContext is not AnalysisTabViewModel vm) return;
+        if (_analysis == null || width <= 0 || DataContext is not AnalysisTabViewModel vm)
+            return;
         if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
         {
             double anchor = e.GetPosition(PreviewControl).X / width;
@@ -214,7 +230,11 @@ public abstract class AnalysisTabView : UserControl
         }
         else
         {
-            Vector delta = TimelineHelper.GetScrollOffsetDelta(e, _usesGestureAxes(e), vm.GetRequiredService<GlobalConfiguration>().EditorConfig);
+            Vector delta = TimelineHelper.GetScrollOffsetDelta(
+                e,
+                _usesGestureAxes(e),
+                vm.GetRequiredService<GlobalConfiguration>().EditorConfig
+            );
             var range = _analysis.PreviewRange;
             _analysis.ScrollPreview(delta.X * range.Duration.ToSeconds() / width);
             _bodyScroll!.Offset = _bodyScroll.Offset.WithY(_bodyScroll.Offset.Y + delta.Y);
@@ -225,7 +245,8 @@ public abstract class AnalysisTabView : UserControl
     private void OnPreviewMagnify(object? sender, PointerDeltaEventArgs e)
     {
         double width = PreviewControl.Bounds.Width;
-        if (_analysis == null || width <= 0) return;
+        if (_analysis == null || width <= 0)
+            return;
         if (NativeScrollInput.TryGetMagnifyFactor(e, out double factor))
             _analysis.ZoomPreview(factor, e.GetPosition(PreviewControl).X / width);
         e.Handled = true;

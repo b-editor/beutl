@@ -22,7 +22,10 @@ public class ConfigurationOwnershipTests
         {
             Assert.That(RenderCacheOptions.CreateFromConfiguration(first.EditorConfig).IsEnabled, Is.True);
             Assert.That(RenderCacheOptions.CreateFromConfiguration(second.EditorConfig).IsEnabled, Is.False);
-            Assert.That(second.EditorConfig.NodeCacheMinPixels.Value, Is.EqualTo(new EditorConfig().NodeCacheMinPixels.Value));
+            Assert.That(
+                second.EditorConfig.NodeCacheMinPixels.Value,
+                Is.EqualTo(new EditorConfig().NodeCacheMinPixels.Value)
+            );
         });
     }
 
@@ -42,7 +45,8 @@ public class ConfigurationOwnershipTests
         Assert.That(b.FileExtensions.IsVideo("clip.second"), Is.False);
         b.Register(bSecond);
         b.Register(bFirst);
-        int changesA = 0, changesB = 0;
+        int changesA = 0,
+            changesB = 0;
         a.DecodersChanged += (_, _) => changesA++;
         b.DecodersChanged += (_, _) => changesB++;
 
@@ -63,8 +67,11 @@ public class ConfigurationOwnershipTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public Task HostsCanUseDefaultsOrInitializeTheirSectionsBeforeFirstUse(bool explicitInitialization)
-        => TestWorkerProgram.RunAsync(TestWorkerProgram.ConfigurationInitializationWorkerArgument, explicitInitialization.ToString());
+    public Task HostsCanUseDefaultsOrInitializeTheirSectionsBeforeFirstUse(bool explicitInitialization) =>
+        TestWorkerProgram.RunAsync(
+            TestWorkerProgram.ConfigurationInitializationWorkerArgument,
+            explicitInitialization.ToString()
+        );
 
     internal static void RunInitializationWorker(bool explicitInitialization)
     {
@@ -83,26 +90,36 @@ public class ConfigurationOwnershipTests
             FontFamily[] families = fonts.FontFamilies.ToArray();
             Assert.That(families, Does.Contain(FontFamily.Default));
             Assert.That(fonts.IsRegistered(FontFamily.Default), Is.True);
-            string[] expectedDirectories = [.. (explicitInitialization ? fontConfig : new FontConfig()).FontDirectories,
-                BeutlEnvironment.GetMaterialsDirectoryPath()];
+            string[] expectedDirectories =
+            [
+                .. (explicitInitialization ? fontConfig : new FontConfig()).FontDirectories,
+                BeutlEnvironment.GetMaterialsDirectoryPath(),
+            ];
             Assert.That(fonts.FontDirectories, Is.EqualTo(expectedDirectories));
 
             var first = new FirstDecoder();
             var second = new SecondDecoder();
             decoders.Register(first);
             decoders.Register(second);
-            Assert.That(decoders.EnumerateDecoder(), Is.EqualTo(explicitInitialization
-                ? new IDecoderInfo[] { second, first } : [first, second]));
-
+            Assert.That(
+                decoders.EnumerateDecoder(),
+                Is.EqualTo(explicitInitialization ? new IDecoderInfo[] { second, first } : [first, second])
+            );
         }
-        finally { BeutlHomeIsolation.End(); }
+        finally
+        {
+            BeutlHomeIsolation.End();
+        }
     }
 
     private class FirstDecoder : IDecoderInfo
     {
         public string Name => GetType().Name;
+
         public MediaReader? Open(string file, MediaOptions options) => null;
+
         public virtual IEnumerable<string> VideoExtensions() => [];
+
         public IEnumerable<string> AudioExtensions() => [];
     }
 

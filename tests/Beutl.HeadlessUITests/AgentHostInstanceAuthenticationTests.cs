@@ -36,7 +36,10 @@ public sealed class AgentHostInstanceAuthenticationTests
         {
             Assert.That(first.VerifyProof(secondId, challenge, proof), Is.True);
             Assert.That(first.VerifyProof(firstId, challenge, proof), Is.False);
-            Assert.That(first.VerifyProof(secondId, AgentHostInstanceAuthentication.CreateChallenge(), proof), Is.False);
+            Assert.That(
+                first.VerifyProof(secondId, AgentHostInstanceAuthentication.CreateChallenge(), proof),
+                Is.False
+            );
             Assert.That(differentProfile.VerifyProof(secondId, challenge, proof), Is.False);
             Assert.That(second.IsForwardToken(credential), Is.True);
             Assert.That(first.IsForwardToken(credential), Is.False);
@@ -64,7 +67,10 @@ public sealed class AgentHostInstanceAuthenticationTests
             string stale = File.ReadAllText(path);
             await target.StopAsync();
             var observed = new ConcurrentQueue<string>();
-            var authentication = new AgentHostInstanceAuthentication(AgentHostInstanceTestWorker.Token, target.InstanceId);
+            var authentication = new AgentHostInstanceAuthentication(
+                AgentHostInstanceTestWorker.Token,
+                target.InstanceId
+            );
             WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
             builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
@@ -76,8 +82,9 @@ public sealed class AgentHostInstanceAuthenticationTests
                 {
                     // A valid proof followed by a hostile response models a listener replaced
                     // between the proof and the next request. The credential must remain scoped.
-                    await context.Response.WriteAsJsonAsync(authentication.CreateProof(
-                        context.Request.Query["challenge"].ToString()));
+                    await context.Response.WriteAsJsonAsync(
+                        authentication.CreateProof(context.Request.Query["challenge"].ToString())
+                    );
                 }
                 else
                     context.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -90,10 +97,13 @@ public sealed class AgentHostInstanceAuthenticationTests
                 CallToolResult discovery = await client.CallToolAsync("list_instances");
                 JsonObject result = Payload(discovery);
                 Assert.That(result["value"]!["instances"]!.AsArray(), Has.Count.EqualTo(1));
-                if (!proveIdentity) Assert.That(File.Exists(path), Is.False);
+                if (!proveIdentity)
+                    Assert.That(File.Exists(path), Is.False);
                 File.WriteAllText(path, stale); // Exercise forwarding independently of discovery cleanup.
-                CallToolResult forwarded = await client.CallToolAsync("read_operation_status",
-                    new Dictionary<string, object?> { ["instanceId"] = target.InstanceId });
+                CallToolResult forwarded = await client.CallToolAsync(
+                    "read_operation_status",
+                    new Dictionary<string, object?> { ["instanceId"] = target.InstanceId }
+                );
                 JsonObject failure = Payload(forwarded);
                 Assert.That(failure["error"]!["code"]!.GetValue<string>(), Is.EqualTo("instance_unavailable"));
                 Assert.That(observed, Does.Not.Contain("Bearer " + source.Token));
@@ -105,13 +115,19 @@ public sealed class AgentHostInstanceAuthenticationTests
                     using var http = new HttpClient();
                     http.DefaultRequestHeaders.Authorization = AuthenticationHeaderValue.Parse(credentials[0]);
                     using HttpResponseMessage replay = await http.GetAsync(source.EndpointUri);
-                    Assert.That(replay.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized),
-                        "A credential captured after port replacement cannot authorize another host.");
+                    Assert.That(
+                        replay.StatusCode,
+                        Is.EqualTo(HttpStatusCode.Unauthorized),
+                        "A credential captured after port replacement cannot authorize another host."
+                    );
                 }
                 else
                     Assert.That(credentials, Is.Empty);
             }
-            finally { await replacement.StopAsync(); }
+            finally
+            {
+                await replacement.StopAsync();
+            }
         }
         finally
         {
@@ -125,7 +141,10 @@ public sealed class AgentHostInstanceAuthenticationTests
     public async Task A_failed_registration_keeps_direct_MCP_and_local_discovery_available()
     {
         await TestReset.ResetShellAsync();
-        string directory = Path.Combine(Path.GetTempPath(), "beutl-registration-failure-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            "beutl-registration-failure-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
         string blocked = Path.Combine(directory, "agent-hosts");
         File.WriteAllText(blocked, "A file prevents creation of the discovery directory.");
@@ -150,7 +169,17 @@ public sealed class AgentHostInstanceAuthenticationTests
 
     private static AgentHostEndpoint CreateHost(string directory)
     {
-        return new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions),
-            AvailablePort(), AgentHostInstanceTestWorker.Token, registryDirectory: directory);
+        return new AgentHostEndpoint(
+            new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            ),
+            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions),
+            AvailablePort(),
+            AgentHostInstanceTestWorker.Token,
+            registryDirectory: directory
+        );
     }
 }

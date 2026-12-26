@@ -8,16 +8,15 @@ internal readonly struct TileBrushCalculator
 
     public TileBrushCalculator(TileBrush.Resource brush, Size contentSize, Size targetSize)
         : this(
-              brush.TileMode,
-              brush.Stretch,
-              brush.AlignmentX,
-              brush.AlignmentY,
-              brush.SourceRect,
-              brush.DestinationRect,
-              contentSize,
-              targetSize)
-    {
-    }
+            brush.TileMode,
+            brush.Stretch,
+            brush.AlignmentX,
+            brush.AlignmentY,
+            brush.SourceRect,
+            brush.DestinationRect,
+            contentSize,
+            targetSize
+        ) { }
 
     public TileBrushCalculator(
         TileMode tileMode,
@@ -27,7 +26,8 @@ internal readonly struct TileBrushCalculator
         RelativeRect sourceRect,
         RelativeRect destinationRect,
         Size contentSize,
-        Size targetSize)
+        Size targetSize
+    )
     {
         Rect source = sourceRect.ToPixels(contentSize);
         DestinationRect = destinationRect.ToPixels(targetSize);
@@ -42,7 +42,8 @@ internal readonly struct TileBrushCalculator
             DestinationRect,
             scale,
             translate,
-            out _drawRect);
+            out _drawRect
+        );
     }
 
     public Rect DestinationRect { get; }
@@ -58,7 +59,8 @@ internal readonly struct TileBrushCalculator
         AlignmentY alignmentY,
         Rect sourceRect,
         Rect destinationRect,
-        Vector scale)
+        Vector scale
+    )
     {
         float x = 0.0f;
         float y = 0.0f;
@@ -93,11 +95,13 @@ internal readonly struct TileBrushCalculator
         Rect destinationRect,
         Vector scale,
         Vector translate,
-        out Rect drawRect)
+        out Rect drawRect
+    )
     {
-        Matrix transform = Matrix.CreateTranslation(-sourceRect.Position) *
-                           Matrix.CreateScale(scale) *
-                           Matrix.CreateTranslation(translate);
+        Matrix transform =
+            Matrix.CreateTranslation(-sourceRect.Position)
+            * Matrix.CreateScale(scale)
+            * Matrix.CreateTranslation(translate);
         Rect dr;
 
         if (tileMode == TileMode.None)

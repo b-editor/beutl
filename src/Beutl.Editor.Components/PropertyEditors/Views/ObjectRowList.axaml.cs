@@ -22,10 +22,12 @@ internal sealed class ObjectRowHost() : ListItemEditor(ContextToRowConverter.Ins
     {
         public static readonly ContextToRowConverter Instance = new();
 
-        public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-            => value is IPropertyEditorContext context ? new ObjectRow { DataContext = context } : BindingNotification.Null;
+        public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+            value is IPropertyEditorContext context
+                ? new ObjectRow { DataContext = context }
+                : BindingNotification.Null;
 
-        public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-            => BindingNotification.Null;
+        public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+            BindingNotification.Null;
     }
 }

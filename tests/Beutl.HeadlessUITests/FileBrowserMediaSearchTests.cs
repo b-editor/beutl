@@ -38,18 +38,21 @@ public class FileBrowserMediaSearchTests
         var decoder = new RecordingDecoderInfo();
         TestShell.Decoders.Register(decoder);
         var context = TestShell.CreateEditorContextMock();
-        context.Setup(x => x.GetService(typeof(Scene)))
+        context
+            .Setup(x => x.GetService(typeof(Scene)))
             .Returns(new Scene { Uri = new Uri(Path.Combine(root, "main.scene")) });
         var browser = new FileBrowserTabViewModel(context.Object);
         var window = new Window
         {
             Content = new FileBrowserTabView { DataContext = browser },
             Width = 600,
-            Height = 600
+            Height = 600,
         };
         try
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() => !browser.IsLoadingMediaFiles.Value && decoder.OpenedPaths.Contains(source));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !browser.IsLoadingMediaFiles.Value && decoder.OpenedPaths.Contains(source)
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(browser.MediaFileItems.Select(item => item.FullPath), Is.EqualTo(new[] { source }));
@@ -60,10 +63,15 @@ public class FileBrowserMediaSearchTests
             File.WriteAllText(staged, "complete");
             File.Move(staged, published);
             browser.Refresh();
-            await HeadlessTestHelpers.WaitUntilAsync(() => !browser.IsLoadingMediaFiles.Value && decoder.OpenedPaths.Contains(published));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !browser.IsLoadingMediaFiles.Value && decoder.OpenedPaths.Contains(published)
+            );
             Assert.Multiple(() =>
             {
-                Assert.That(browser.MediaFileItems.Select(item => item.FullPath), Is.EquivalentTo(new[] { source, published }));
+                Assert.That(
+                    browser.MediaFileItems.Select(item => item.FullPath),
+                    Is.EquivalentTo(new[] { source, published })
+                );
                 Assert.That(decoder.OpenedPaths, Does.Not.Contain(partial));
                 Assert.That(decoder.OpenedPaths, Does.Not.Contain(staged));
             });

@@ -16,13 +16,22 @@ internal static partial class NativeScrollInput
     public static IDisposable? Attach(TopLevel root)
     {
         IDisposable gestureTracking = AttachWheelGestureTracking(root);
-        IDisposable? windows = OperatingSystem.IsWindows() && root.TryGetPlatformHandle()?.HandleDescriptor == "HWND"
-            ? Windows.Attach(root) : null;
-        if (windows == null) return gestureTracking;
+        IDisposable? windows =
+            OperatingSystem.IsWindows() && root.TryGetPlatformHandle()?.HandleDescriptor == "HWND"
+                ? Windows.Attach(root)
+                : null;
+        if (windows == null)
+            return gestureTracking;
         return System.Reactive.Disposables.Disposable.Create(() =>
         {
-            try { windows.Dispose(); }
-            finally { gestureTracking.Dispose(); }
+            try
+            {
+                windows.Dispose();
+            }
+            finally
+            {
+                gestureTracking.Dispose();
+            }
         });
     }
 
@@ -36,7 +45,8 @@ internal static partial class NativeScrollInput
         control.AttachedToVisualTree += (_, _) =>
         {
             Detach();
-            if (TopLevel.GetTopLevel(control) is not { } shownIn) return;
+            if (TopLevel.GetTopLevel(control) is not { } shownIn)
+                return;
             registration = attach(shownIn);
             root = shownIn;
             root.Closed += OnRootClosed;
@@ -47,7 +57,8 @@ internal static partial class NativeScrollInput
 
         void Detach()
         {
-            if (root != null) root.Closed -= OnRootClosed;
+            if (root != null)
+                root.Closed -= OnRootClosed;
             root = null;
             registration?.Dispose();
             registration = null;
@@ -58,20 +69,23 @@ internal static partial class NativeScrollInput
     // Windows' current input message all describe the event currently being dispatched.
     public static bool UsesGestureAxes(PointerWheelEventArgs e)
     {
-        if (e.Source is not Visual source
-            || TopLevel.GetTopLevel(source) is not { PlatformImpl: not null } root)
+        if (e.Source is not Visual source || TopLevel.GetTopLevel(source) is not { PlatformImpl: not null } root)
         {
             return false;
         }
 
-        if (e.PlatformDeltaInfo.Format == KnownPointerWheelPlatformDeltaFormats.MacOS
-            && e.PlatformDeltaInfo.Unit == PointerWheelPlatformDeltaUnit.Lines)
+        if (
+            e.PlatformDeltaInfo.Format == KnownPointerWheelPlatformDeltaFormats.MacOS
+            && e.PlatformDeltaInfo.Unit == PointerWheelPlatformDeltaUnit.Lines
+        )
         {
             return false;
         }
 
-        if (e.IsInertial
-            || (s_wheelGestures.TryGetValue(root, out WheelGestureTracker? tracker) && tracker.IsGestureActive(e)))
+        if (
+            e.IsInertial
+            || (s_wheelGestures.TryGetValue(root, out WheelGestureTracker? tracker) && tracker.IsGestureActive(e))
+        )
         {
             return true;
         }
@@ -91,16 +105,26 @@ internal static partial class NativeScrollInput
 
     internal static bool IsContinuousLinuxScroll(PointerWheelPlatformDeltaInfo deltaInfo)
     {
-        return (deltaInfo.Format == KnownPointerWheelPlatformDeltaFormats.X11
-                && deltaInfo.Unit == PointerWheelPlatformDeltaUnit.DeviceUnits)
-            || (deltaInfo.Format == KnownPointerWheelPlatformDeltaFormats.Wayland
-                && deltaInfo.Unit == PointerWheelPlatformDeltaUnit.Pixels);
+        return (
+                deltaInfo.Format == KnownPointerWheelPlatformDeltaFormats.X11
+                && deltaInfo.Unit == PointerWheelPlatformDeltaUnit.DeviceUnits
+            )
+            || (
+                deltaInfo.Format == KnownPointerWheelPlatformDeltaFormats.Wayland
+                && deltaInfo.Unit == PointerWheelPlatformDeltaUnit.Pixels
+            );
     }
 
     // Delivers a pinch as Avalonia delivers a native trackpad magnification on macOS, so the views
     // that zoom on a Mac pinch zoom by the same handlers. The element under the pointer, or its first
     // enabled ancestor, receives the event; pointer capture is not consulted.
-    internal static bool RaiseMagnify(TopLevel root, Point position, double magnification, KeyModifiers modifiers, ulong timestamp)
+    internal static bool RaiseMagnify(
+        TopLevel root,
+        Point position,
+        double magnification,
+        KeyModifiers modifiers,
+        ulong timestamp
+    )
     {
         IInputElement? source = root.InputHitTest(position, enabledElementsOnly: false);
         while (source is { IsEffectivelyEnabled: false })
@@ -108,10 +132,20 @@ internal static partial class NativeScrollInput
             source = (source as Visual)?.GetVisualParent() as IInputElement;
         }
 
-        if (source == null) return false;
+        if (source == null)
+            return false;
         s_gesturePointer ??= new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
-        var e = new PointerDeltaEventArgs(InputElement.PointerTouchPadGestureMagnifyEvent, source, s_gesturePointer,
-            root, position, timestamp, PointerPointProperties.None, modifiers, new Vector(magnification, magnification));
+        var e = new PointerDeltaEventArgs(
+            InputElement.PointerTouchPadGestureMagnifyEvent,
+            source,
+            s_gesturePointer,
+            root,
+            position,
+            timestamp,
+            PointerPointProperties.None,
+            modifiers,
+            new Vector(magnification, magnification)
+        );
         source.RaiseEvent(e);
         return e.Handled;
     }
@@ -152,8 +186,18 @@ internal static partial class NativeScrollInput
         {
             _root = root;
             _onReleased = onReleased;
-            _root.AddHandler(InputElement.PointerTouchPadWheelGestureStartedEvent, OnStarted, RoutingStrategies.Bubble, handledEventsToo: true);
-            _root.AddHandler(InputElement.PointerTouchPadWheelGestureEndedEvent, OnEnded, RoutingStrategies.Bubble, handledEventsToo: true);
+            _root.AddHandler(
+                InputElement.PointerTouchPadWheelGestureStartedEvent,
+                OnStarted,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            _root.AddHandler(
+                InputElement.PointerTouchPadWheelGestureEndedEvent,
+                OnEnded,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
             _root.Closed += OnClosed;
         }
 
@@ -164,15 +208,18 @@ internal static partial class NativeScrollInput
             return System.Reactive.Disposables.Disposable.Create(() =>
             {
                 Dispatcher.UIThread.VerifyAccess();
-                if (disposed) return;
+                if (disposed)
+                    return;
                 disposed = true;
-                if (--_owners == 0) Detach();
+                if (--_owners == 0)
+                    Detach();
             });
         }
 
         public bool IsGestureActive(PointerWheelEventArgs e)
         {
-            if (_activeSource == null) return false;
+            if (_activeSource == null)
+                return false;
             if (_activeVisual != null && TopLevel.GetTopLevel(_activeVisual) != _root)
             {
                 ClearActive();
@@ -220,7 +267,8 @@ internal static partial class NativeScrollInput
 
         private void Detach()
         {
-            if (_detached) return;
+            if (_detached)
+                return;
             _detached = true;
             ClearActive();
             _root.RemoveHandler(InputElement.PointerTouchPadWheelGestureStartedEvent, OnStarted);

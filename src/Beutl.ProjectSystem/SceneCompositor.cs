@@ -20,9 +20,11 @@ public sealed partial class SceneCompositor : ICompositor
     private readonly ConditionalWeakTable<EngineObject, ResourceEntry> _resourceCache = new();
     private readonly ConcurrentQueue<EngineObject.Resource> _detachedResources = new();
     private readonly object _resourceCacheLock = new();
+
     // Sample sessions retain only resources used by their current evaluation. Ordinary frame caches
     // keep their existing lifetime; the session owns this set and releases unused entries afterward.
     private HashSet<EngineObject.Resource>? _usedSampleResources;
+
     // One presenter per transition draws it for this compositor; it lives as long as the transition does.
     private readonly ConditionalWeakTable<ClipTransition, ClipTransitionPresenter> _transitionPresenters = new();
 
@@ -33,6 +35,7 @@ public sealed partial class SceneCompositor : ICompositor
     // Mute flags are read live from the layers inside the snapshot, so only the
     // lookup shape (membership, ZIndex) and HasSolo require invalidation.
     private volatile SceneLayerSnapshot? _layerSnapshot;
+
     // The elements that can take part in a transition, kept until the scene is edited. The version moves
     // on every edit, so a set built while an edit lands is not kept past it.
     private volatile ParticipantSnapshot? _participants;
@@ -41,9 +44,7 @@ public sealed partial class SceneCompositor : ICompositor
     private int _audioEligibilityVersion;
 
     public SceneCompositor(Scene scene, SceneRenderServices services)
-        : this(scene, services, null)
-    {
-    }
+        : this(scene, services, null) { }
 
     private SceneCompositor(Scene scene, SceneRenderServices services, OuterScene? outer)
     {
@@ -110,10 +111,12 @@ public sealed partial class SceneCompositor : ICompositor
             Decoders = context.Decoders,
         };
         bool forceOriginalSource = !context.PreferProxy;
-        if (field?.Scene != scene
+        if (
+            field?.Scene != scene
             || field?.DisableResourceShare != context.DisableResourceShare
             || field?.ForceOriginalSource != forceOriginalSource
-            || field?.Services != services)
+            || field?.Services != services
+        )
         {
             field?.Dispose();
             field = null;
@@ -131,15 +134,19 @@ public sealed partial class SceneCompositor : ICompositor
     }
 
     // The compositor whose frame context is part of: its own context, or the services a graph's context takes from it.
-    private static SceneCompositor? FindCompositor(CompositionContext context)
-        => (context as CompositorContext)?.Compositor ?? context.EvaluationServices?.SessionIdentity as SceneCompositor;
+    private static SceneCompositor? FindCompositor(CompositionContext context) =>
+        (context as CompositorContext)?.Compositor ?? context.EvaluationServices?.SessionIdentity as SceneCompositor;
 
     // The scene that context draws, or for Audio mixes, so a scene reference evaluated in it knows the scene that holds
     // it. A sound evaluated with a frame's pictures, such as an audio visualizer's source, is in no mix.
-    internal static Scene? FindHolder(CompositionContext context, CompositionTarget target)
-        => context is CompositorContext own
-            ? own.Target == target ? own.Compositor.Scene : null
-            : target == CompositionTarget.Graphics ? FindCompositor(context)?.Scene : null;
+    internal static Scene? FindHolder(CompositionContext context, CompositionTarget target) =>
+        context is CompositorContext own
+            ? own.Target == target
+                ? own.Compositor.Scene
+                : null
+            : target == CompositionTarget.Graphics
+                ? FindCompositor(context)?.Scene
+                : null;
 
     private sealed class CompositorContext : CompositionContext, ISceneCompositionContext
     {
@@ -147,11 +154,15 @@ public sealed partial class SceneCompositor : ICompositor
 
         public SceneCompositor Compositor => _compositor;
 
-        public CompositorContext(MediaTime time,
+        public CompositorContext(
+            MediaTime time,
             SceneCompositor compositor,
             IList<EngineObject.Resource> flow,
             IList<Element> currentElements,
-            CompositionTarget target, EvaluationServices? services = null) : base(time)
+            CompositionTarget target,
+            EvaluationServices? services = null
+        )
+            : base(time)
         {
             _compositor = compositor;
             CurrentElements = currentElements;
@@ -163,9 +174,13 @@ public sealed partial class SceneCompositor : ICompositor
             {
                 Fonts = compositor.Fonts,
                 Decoders = compositor.Decoders,
-                PreferProxy = !compositor.ForceOriginalSource
-                    && (compositor.Services.EditorConfig?.PreviewSourceMode.Value ?? PreviewSourceMode.PreferProxy) == PreviewSourceMode.PreferProxy,
-                PreferredProxyPreset = ProxyPresetDefinitions.FromConfigValue(compositor.Services.ProxyConfig?.DefaultPreset.Value ?? ProxyStoreConfig.DefaultPresetValue),
+                PreferProxy =
+                    !compositor.ForceOriginalSource
+                    && (compositor.Services.EditorConfig?.PreviewSourceMode.Value ?? PreviewSourceMode.PreferProxy)
+                        == PreviewSourceMode.PreferProxy,
+                PreferredProxyPreset = ProxyPresetDefinitions.FromConfigValue(
+                    compositor.Services.ProxyConfig?.DefaultPreset.Value ?? ProxyStoreConfig.DefaultPresetValue
+                ),
                 TargetDomain = new Rect(default, compositor.Scene.FrameSize.Value.ToSize(1)),
                 OutputScale = compositor.OutputScale,
                 FrameRate = compositor.Scene.GetFrameRate(),
@@ -175,15 +190,19 @@ public sealed partial class SceneCompositor : ICompositor
             };
         }
 
-        public override CompositionEvaluationSession CreateEvaluationSession()
-            => new SceneEvaluationSession(_compositor, Target,
-                (EvaluationServices)EvaluationServices!);
+        public override CompositionEvaluationSession CreateEvaluationSession() =>
+            new SceneEvaluationSession(_compositor, Target, (EvaluationServices)EvaluationServices!);
 
         public void InheritConditions(CompositionContext? conditions)
         {
-            if (conditions is null) return;
+            if (conditions is null)
+                return;
             // A nested scene keeps its own frame domain and query services.
-            Conditions = conditions.Conditions with { TargetDomain = TargetDomain, EvaluationServices = EvaluationServices };
+            Conditions = conditions.Conditions with
+            {
+                TargetDomain = TargetDomain,
+                EvaluationServices = EvaluationServices,
+            };
             DisableResourceShare |= conditions.DisableResourceShare;
             InputBoundaries = conditions.InputBoundaries;
         }
@@ -222,7 +241,8 @@ public sealed partial class SceneCompositor : ICompositor
         public TrackMatteContent ResolveMatte(Element element)
         {
             TrackMatteContent source = element.GetMatteSourceZIndex(_compositor.Scene, GraphicsState!.Time) is { } z
-                ? _compositor.GetMatteSource(z, this) : _compositor._emptyMatteSource;
+                ? _compositor.GetMatteSource(z, this)
+                : _compositor._emptyMatteSource;
             ContainsScene3D |= GraphicsState.ContainsScene3D;
             return source;
         }
@@ -247,33 +267,48 @@ public sealed partial class SceneCompositor : ICompositor
     public CompositionFrame EvaluateGraphics(MediaTime time) => EvaluateGraphics(time, null, null);
 
     /// <summary>Evaluates a frame with the output's actual rate and cancellation policy.</summary>
-    public CompositionFrame EvaluateGraphics(MediaTime time, Rational? frameRate, CancellationToken cancellationToken = default)
-        => EvaluateGraphics(time, null, null, null, cancellationToken, frameRate);
+    public CompositionFrame EvaluateGraphics(
+        MediaTime time,
+        Rational? frameRate,
+        CancellationToken cancellationToken = default
+    ) => EvaluateGraphics(time, null, null, null, cancellationToken, frameRate);
 
     /// <summary>
     /// Evaluates a frame with optional sequential HTML frame lookahead for callers advancing frame by frame
     /// (such as export and forward playback).
     /// </summary>
-    internal CompositionFrame EvaluateGraphics(MediaTime time, Rational? frameRate, CancellationToken cancellationToken, int htmlPrefetchAhead)
-        => EvaluateGraphics(time, null, null, null, cancellationToken, frameRate, htmlPrefetchAhead: htmlPrefetchAhead);
+    internal CompositionFrame EvaluateGraphics(
+        MediaTime time,
+        Rational? frameRate,
+        CancellationToken cancellationToken,
+        int htmlPrefetchAhead
+    ) => EvaluateGraphics(time, null, null, null, cancellationToken, frameRate, htmlPrefetchAhead: htmlPrefetchAhead);
 
     /// <summary>Evaluates a nested scene while inheriting its caller's evaluation conditions.</summary>
-    internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions)
-        => EvaluateGraphics(time, null, null, conditions);
+    internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions) =>
+        EvaluateGraphics(time, null, null, conditions);
 
-    internal CompositionFrame EvaluateGraphicsWithBypassedFilterEffect(MediaTime time, FilterEffect effect)
-        => EvaluateGraphics(time, null, null, bypassedFilterEffect: effect);
+    internal CompositionFrame EvaluateGraphicsWithBypassedFilterEffect(MediaTime time, FilterEffect effect) =>
+        EvaluateGraphics(time, null, null, bypassedFilterEffect: effect);
 
     // Inherited conditions bring their own cancellation and frame rate; cancellationToken and frameRate apply
     // only without them.
-    private CompositionFrame EvaluateGraphics(MediaTime time, int? layer, EvaluationServices? services,
-        CompositionContext? conditions = null, CancellationToken cancellationToken = default, Rational? frameRate = null,
-        FilterEffect? bypassedFilterEffect = null, int htmlPrefetchAhead = 0)
+    private CompositionFrame EvaluateGraphics(
+        MediaTime time,
+        int? layer,
+        EvaluationServices? services,
+        CompositionContext? conditions = null,
+        CancellationToken cancellationToken = default,
+        Rational? frameRate = null,
+        FilterEffect? bypassedFilterEffect = null,
+        int htmlPrefetchAhead = 0
+    )
     {
         CancellationToken token = conditions?.CancellationToken ?? cancellationToken;
         token.ThrowIfCancellationRequested();
         // A layer query evaluates the requester's frame, not one of this compositor's own.
-        if (services is null) BeginQueryGeneration();
+        if (services is null)
+            BeginQueryGeneration();
         DisposeDetachedResources();
         using var currentElements = new PooledList<Element>();
         SortLayers(time, currentElements, CompositionTarget.Graphics);
@@ -294,7 +329,8 @@ public sealed partial class SceneCompositor : ICompositor
         if (conditions is null)
         {
             ctx.CancellationToken = cancellationToken;
-            if (frameRate.HasValue) ctx.FrameRate = frameRate.Value;
+            if (frameRate.HasValue)
+                ctx.FrameRate = frameRate.Value;
         }
         if (services is not null)
             ctx.EvaluationServices = services;
@@ -303,14 +339,16 @@ public sealed partial class SceneCompositor : ICompositor
         // frame's own evaluation, not a query for one layer, records what each element added.
         FrameBeneath? beneath = layer is null && Scene.HasTransitions ? new FrameBeneath(allResources, flow) : null;
         ctx.FrameBeneath = beneath;
-        if (beneath is not null) ctx.GraphicsState!.Evaluated = [];
+        if (beneath is not null)
+            ctx.GraphicsState!.Evaluated = [];
 
         // 途中でcurrentElementsが変わる可能性があるのでforループで回す
         for (int index = 0; index < currentElements.Count; index++)
         {
             token.ThrowIfCancellationRequested();
             Element element = currentElements[index];
-            if (layer.HasValue && element.ZIndex.Value != layer.Value) continue;
+            if (layer.HasValue && element.ZIndex.Value != layer.Value)
+                continue;
             flow.Clear();
             CollectResourcesFromElement(element, ctx, tmpObjects);
 
@@ -321,11 +359,7 @@ public sealed partial class SceneCompositor : ICompositor
         // The clips of HTML compositions that are next to each other in what the frame draws are drawn together.
         ctx.HtmlGroups?.Plan(allResources.Span, htmlPrefetchAhead);
 
-        var frame = new CompositionFrame(
-            [.. allResources],
-            new(time, new MediaTime(1)),
-            Scene.FrameSize.Value,
-            null)
+        var frame = new CompositionFrame([.. allResources], new(time, new MediaTime(1)), Scene.FrameSize.Value, null)
         {
             ContainsScene3D = ctx.ContainsScene3D || ctx.GraphicsState?.ContainsScene3D == true,
             CancellationToken = token,
@@ -361,8 +395,14 @@ public sealed partial class SceneCompositor : ICompositor
         using var tmpObjects = new PooledList<EngineObject>();
         using var flow = new PooledList<EngineObject.Resource>();
         using var allResources = new PooledList<EngineObject.Resource>();
-        var ctx = new CompositorContext(timeRange.Start, this, flow, currentElements, CompositionTarget.Audio,
-            conditions?.EvaluationServices as EvaluationServices);
+        var ctx = new CompositorContext(
+            timeRange.Start,
+            this,
+            flow,
+            currentElements,
+            CompositionTarget.Audio,
+            conditions?.EvaluationServices as EvaluationServices
+        );
         ctx.InheritConditions(conditions);
 
         // 途中でcurrentElementsが変わる可能性があるのでforループで回す
@@ -382,9 +422,10 @@ public sealed partial class SceneCompositor : ICompositor
             [.. allResources],
             timeRange,
             Scene.FrameSize.Value,
-            eligibility.Objects.WithChanges(activeObjects, eligibleObjects))
+            eligibility.Objects.WithChanges(activeObjects, eligibleObjects)
+        )
         {
-            AudioLayerId = GetLayerSnapshot().GetLayerId
+            AudioLayerId = GetLayerSnapshot().GetLayerId,
         };
     }
 
@@ -399,14 +440,19 @@ public sealed partial class SceneCompositor : ICompositor
         using var flow = new PooledList<EngineObject.Resource>();
         var context = new CompositorContext(timeRange.Start, this, flow, currentElements, CompositionTarget.Audio);
         CollectResourcesFromElement(element, context, objects);
-        return new CompositionFrame([.. flow], timeRange, Scene.FrameSize.Value,
-            new CompositionEligibility(flow.Select(resource => resource.RequireOriginal())));
+        return new CompositionFrame(
+            [.. flow],
+            timeRange,
+            Scene.FrameSize.Value,
+            new CompositionEligibility(flow.Select(resource => resource.RequireOriginal()))
+        );
     }
 
     private AudioEligibilitySnapshot GetAudioEligibility()
     {
         int version = AudioEligibilityVersion;
-        if (_audioEligibility is { } cached && cached.Version == version) return cached;
+        if (_audioEligibility is { } cached && cached.Version == version)
+            return cached;
 
         SceneLayerSnapshot layers = GetLayerSnapshot();
         var byElement = new Dictionary<Element, EngineObject[]>(ReferenceEqualityComparer.Instance);
@@ -414,25 +460,39 @@ public sealed partial class SceneCompositor : ICompositor
         using var allObjects = new PooledList<EngineObject>();
         foreach (Element element in Scene.Children)
         {
-            if (!element.IsEnabled.Value || layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Audio)) continue;
+            if (!element.IsEnabled.Value || layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Audio))
+                continue;
             objects.Clear();
             element.CollectObjects(CompositionTarget.Audio, objects);
-            if (objects.Count == 0) continue;
+            if (objects.Count == 0)
+                continue;
             byElement.Add(element, objects.ToArray());
             allObjects.AddRange(objects.Span);
         }
-        return _audioEligibility = new AudioEligibilitySnapshot(version, new CompositionEligibility(allObjects), byElement);
+        return _audioEligibility = new AudioEligibilitySnapshot(
+            version,
+            new CompositionEligibility(allObjects),
+            byElement
+        );
     }
 
-    private sealed record AudioEligibilitySnapshot(int Version, CompositionEligibility Objects,
-        Dictionary<Element, EngineObject[]> ByElement);
+    private sealed record AudioEligibilitySnapshot(
+        int Version,
+        CompositionEligibility Objects,
+        Dictionary<Element, EngineObject[]> ByElement
+    );
 
     private void CollectResourcesFromElement(
-        Element element, CompositorContext context, PooledList<EngineObject> tmpObjects)
+        Element element,
+        CompositorContext context,
+        PooledList<EngineObject> tmpObjects
+    )
     {
-        if (context.Target == CompositionTarget.Graphics
+        if (
+            context.Target == CompositionTarget.Graphics
             && GetTransitionParticipants().Contains(element)
-            && ElementTransitions.TryGetActive(element, context.Time, out TransitionBoundary boundary))
+            && ElementTransitions.TryGetActive(element, context.Time, out TransitionBoundary boundary)
+        )
         {
             if (context.IsMatteSource || boundary.HasVisibleSide)
             {
@@ -463,12 +523,30 @@ public sealed partial class SceneCompositor : ICompositor
         {
             if (boundary.Outgoing is { } outgoing)
             {
-                CollectTransitionSide(outgoing, boundary.GetOutgoingTime(time), time, inputs, elements, from, context, tmpObjects);
+                CollectTransitionSide(
+                    outgoing,
+                    boundary.GetOutgoingTime(time),
+                    time,
+                    inputs,
+                    elements,
+                    from,
+                    context,
+                    tmpObjects
+                );
             }
 
             if (boundary.Incoming is { } incoming)
             {
-                CollectTransitionSide(incoming, boundary.GetIncomingTime(time), time, inputs, elements, to, context, tmpObjects);
+                CollectTransitionSide(
+                    incoming,
+                    boundary.GetIncomingTime(time),
+                    time,
+                    inputs,
+                    elements,
+                    to,
+                    context,
+                    tmpObjects
+                );
             }
         }
         finally
@@ -482,15 +560,19 @@ public sealed partial class SceneCompositor : ICompositor
         var transitionResource = (ClipTransition.Resource)GetOrCreateResource(boundary.Transition, context);
         ClipTransitionPresenter presenter = _transitionPresenters.GetValue(
             boundary.Transition,
-            static _ => new ClipTransitionPresenter());
+            static _ => new ClipTransitionPresenter()
+        );
         int zIndex = (boundary.Incoming ?? boundary.Outgoing)!.ZIndex.Value;
         if (presenter.ZIndex.Value != zIndex)
         {
             presenter.ZIndex.Value = zIndex;
         }
 
-        if (context.FrameBeneath is { } beneath && ReferenceEquals(oldFlow, beneath.TopFlow)
-            && ElementTransitions.IsSceneChange(boundary))
+        if (
+            context.FrameBeneath is { } beneath
+            && ReferenceEquals(oldFlow, beneath.TopFlow)
+            && ElementTransitions.IsSceneChange(boundary)
+        )
         {
             TakeBeneath(boundary, zIndex, beneath, from, to, context, tmpObjects);
         }
@@ -506,23 +588,48 @@ public sealed partial class SceneCompositor : ICompositor
     // only through the transition. A side at the frame's time takes them as the frame evaluated them. A held
     // side shares those its time also covers, and evaluates at its time those only its time covers.
     private void TakeBeneath(
-        in TransitionBoundary boundary, int layer, FrameBeneath beneath, PooledList<EngineObject.Resource> from,
-        PooledList<EngineObject.Resource> to, CompositorContext context, PooledList<EngineObject> tmpObjects)
+        in TransitionBoundary boundary,
+        int layer,
+        FrameBeneath beneath,
+        PooledList<EngineObject.Resource> from,
+        PooledList<EngineObject.Resource> to,
+        CompositorContext context,
+        PooledList<EngineObject> tmpObjects
+    )
     {
         MediaTime frameTime = context.Time;
         // The frame draws its layers in order, so those beneath the boundary's layer lead it.
         int ranges = 0;
-        while (ranges < beneath.Ranges.Count && beneath.Ranges[ranges].Element.ZIndex.Value < layer) ranges++;
+        while (ranges < beneath.Ranges.Count && beneath.Ranges[ranges].Element.ZIndex.Value < layer)
+            ranges++;
         int count = ranges == 0 ? 0 : beneath.Ranges[ranges - 1].End;
 
-        using (PooledList<EngineObject.Resource> outgoing = CollectBeneath(
-                   boundary.GetOutgoingTime(frameTime), layer, beneath, ranges, count, context, tmpObjects))
+        using (
+            PooledList<EngineObject.Resource> outgoing = CollectBeneath(
+                boundary.GetOutgoingTime(frameTime),
+                layer,
+                beneath,
+                ranges,
+                count,
+                context,
+                tmpObjects
+            )
+        )
         {
             from.InsertRange(0, outgoing.Span);
         }
 
-        using (PooledList<EngineObject.Resource> incoming = CollectBeneath(
-                   boundary.GetIncomingTime(frameTime), layer, beneath, ranges, count, context, tmpObjects))
+        using (
+            PooledList<EngineObject.Resource> incoming = CollectBeneath(
+                boundary.GetIncomingTime(frameTime),
+                layer,
+                beneath,
+                ranges,
+                count,
+                context,
+                tmpObjects
+            )
+        )
         {
             to.InsertRange(0, incoming.Span);
         }
@@ -538,8 +645,14 @@ public sealed partial class SceneCompositor : ICompositor
 
     // The layers beneath one side of a scene change at sideTime, in drawing order.
     private PooledList<EngineObject.Resource> CollectBeneath(
-        MediaTime sideTime, int layer, FrameBeneath beneath, int ranges, int count, CompositorContext context,
-        PooledList<EngineObject> tmpObjects)
+        MediaTime sideTime,
+        int layer,
+        FrameBeneath beneath,
+        int ranges,
+        int count,
+        CompositorContext context,
+        PooledList<EngineObject> tmpObjects
+    )
     {
         MediaTime frameTime = context.Time;
         var result = new PooledList<EngineObject.Resource>(count);
@@ -557,7 +670,8 @@ public sealed partial class SceneCompositor : ICompositor
         for (int i = 0; i < ranges; i++)
         {
             FrameRange range = beneath.Ranges[i];
-            if (!IsShared(range.Element, sideTime, frameTime, participants)) continue;
+            if (!IsShared(range.Element, sideTime, frameTime, participants))
+                continue;
 
             entries[range.Element] = (range.Start, range.Count);
             AddPortalSpans(range.Element, frameTime, context, portalled);
@@ -592,10 +706,14 @@ public sealed partial class SceneCompositor : ICompositor
         foreach (Element element in atSideTime)
         {
             int z = element.ZIndex.Value;
-            if (z >= layer || element.CoversGraphicsTime(frameTime)) continue;
-            if (RunsTransitionInto(element, sideTime, frameTime, participants)) continue;
-            if (context.GraphicsState?.Evaluated?.Contains(element) == true) continue;
-            if (portalled.Exists(span => z >= span.Start && z <= span.End)) continue;
+            if (z >= layer || element.CoversGraphicsTime(frameTime))
+                continue;
+            if (RunsTransitionInto(element, sideTime, frameTime, participants))
+                continue;
+            if (context.GraphicsState?.Evaluated?.Contains(element) == true)
+                continue;
+            if (portalled.Exists(span => z >= span.Start && z <= span.End))
+                continue;
 
             held.Add(element);
         }
@@ -654,9 +772,15 @@ public sealed partial class SceneCompositor : ICompositor
 
     // The layers element's enabled portals draw at time, as PortalObject takes them. An element hidden from the
     // output is not evaluated, so its portals take nothing.
-    private static void AddPortalSpans(Element element, MediaTime time, CompositorContext context, List<(int Start, int End)> spans)
+    private static void AddPortalSpans(
+        Element element,
+        MediaTime time,
+        CompositorContext context,
+        List<(int Start, int End)> spans
+    )
     {
-        if (!element.IsVisibleInOutput.Value) return;
+        if (!element.IsVisibleInOutput.Value)
+            return;
 
         MediaTime previous = context.Time;
         context.Time = time;
@@ -701,13 +825,23 @@ public sealed partial class SceneCompositor : ICompositor
     // results would share one resource. A side whose portals reach a shared flow operator keeps the frame's
     // elements instead, as before. The frame's elements the side took are removed from elements.
     private void CollectTransitionSide(
-        Element side, MediaTime sideTime, MediaTime frameTime, Element[] inputs, IList<Element> elements,
-        PooledList<EngineObject.Resource> flow, CompositorContext context, PooledList<EngineObject> tmpObjects)
+        Element side,
+        MediaTime sideTime,
+        MediaTime frameTime,
+        Element[] inputs,
+        IList<Element> elements,
+        PooledList<EngineObject.Resource> flow,
+        CompositorContext context,
+        PooledList<EngineObject> tmpObjects
+    )
     {
         using var sideInputs = new PooledList<Element>(inputs.Length);
         HashSet<Element> participants = GetTransitionParticipants();
-        if (sideTime == frameTime || !HasPortal(side)
-            || ReachesSharedFlowOperator(side, sideTime, frameTime, inputs, participants, context))
+        if (
+            sideTime == frameTime
+            || !HasPortal(side)
+            || ReachesSharedFlowOperator(side, sideTime, frameTime, inputs, participants, context)
+        )
         {
             sideInputs.AddRange(inputs);
         }
@@ -715,7 +849,15 @@ public sealed partial class SceneCompositor : ICompositor
         {
             using var atSideTime = new PooledList<Element>();
             SortLayers(sideTime, atSideTime, CompositionTarget.Graphics, ignoreSolo: context.IsMatteSource);
-            CollectHeldSideInputs(Scene.ElementIndex, sideTime, frameTime, inputs, atSideTime, participants, sideInputs);
+            CollectHeldSideInputs(
+                Scene.ElementIndex,
+                sideTime,
+                frameTime,
+                inputs,
+                atSideTime,
+                participants,
+                sideInputs
+            );
         }
 
         using var offered = new PooledList<Element>(sideInputs.Count);
@@ -738,22 +880,41 @@ public sealed partial class SceneCompositor : ICompositor
         RemoveConsumedSideInputs(elements, sideInputs, offered.Span);
     }
 
-    internal static MediaTime GetPortalInputTime(Element element, MediaTime time, MediaTime? frameTime, MediaTime? sideTime)
-        => frameTime is { } frame ? element.CoversGraphicsTime(frame) ? frame : sideTime ?? time : time;
+    internal static MediaTime GetPortalInputTime(
+        Element element,
+        MediaTime time,
+        MediaTime? frameTime,
+        MediaTime? sideTime
+    ) =>
+        frameTime is { } frame
+            ? element.CoversGraphicsTime(frame)
+                ? frame
+                : sideTime ?? time
+            : time;
 
-    internal static void CollectHeldSideInputs(SceneElementIndex index, MediaTime sideTime, MediaTime frameTime,
-        ReadOnlySpan<Element> inputs, PooledList<Element> atSideTime, HashSet<Element> participants, PooledList<Element> sideInputs)
+    internal static void CollectHeldSideInputs(
+        SceneElementIndex index,
+        MediaTime sideTime,
+        MediaTime frameTime,
+        ReadOnlySpan<Element> inputs,
+        PooledList<Element> atSideTime,
+        HashSet<Element> participants,
+        PooledList<Element> sideInputs
+    )
     {
         foreach (Element input in inputs)
         {
-            if (IsShared(input, sideTime, frameTime, participants)) sideInputs.Add(input);
+            if (IsShared(input, sideTime, frameTime, participants))
+                sideInputs.Add(input);
         }
 
         foreach (Element element in atSideTime)
         {
             // A transition the frame runs into this time reaches the side through its frame element.
-            if (!element.CoversGraphicsTime(frameTime)
-                && !RunsTransitionInto(element, sideTime, frameTime, participants))
+            if (
+                !element.CoversGraphicsTime(frameTime)
+                && !RunsTransitionInto(element, sideTime, frameTime, participants)
+            )
             {
                 sideInputs.Add(element);
             }
@@ -762,15 +923,20 @@ public sealed partial class SceneCompositor : ICompositor
         index.Sort(sideInputs);
     }
 
-    internal static void RemoveConsumedSideInputs(IList<Element> elements, PooledList<Element> sideInputs,
-        ReadOnlySpan<Element> offered)
+    internal static void RemoveConsumedSideInputs(
+        IList<Element> elements,
+        PooledList<Element> sideInputs,
+        ReadOnlySpan<Element> offered
+    )
     {
-        if (sideInputs.Count == offered.Length) return;
+        if (sideInputs.Count == offered.Length)
+            return;
 
         var remaining = new HashSet<Element>(sideInputs, ReferenceEqualityComparer.Instance);
         foreach (Element element in offered)
         {
-            if (!remaining.Contains(element)) elements.Remove(element);
+            if (!remaining.Contains(element))
+                elements.Remove(element);
         }
     }
 
@@ -778,8 +944,13 @@ public sealed partial class SceneCompositor : ICompositor
     // operator, such as a group, through a portal of its own. Both sides evaluate that input into one
     // shared resource, so its portal must see the same inputs on both, and the side keeps the frame's.
     private static bool ReachesSharedFlowOperator(
-        Element side, MediaTime sideTime, MediaTime frameTime, Element[] inputs, HashSet<Element> participants,
-        CompositorContext context)
+        Element side,
+        MediaTime sideTime,
+        MediaTime frameTime,
+        Element[] inputs,
+        HashSet<Element> participants,
+        CompositorContext context
+    )
     {
         MediaTime time = context.Time;
         context.Time = sideTime;
@@ -787,10 +958,19 @@ public sealed partial class SceneCompositor : ICompositor
         {
             foreach (EngineObject obj in side.Objects)
             {
-                if (obj is not PortalObject { IsEnabled.Value: true } portal) continue;
+                if (obj is not PortalObject { IsEnabled.Value: true } portal)
+                    continue;
 
-                if (ReachesSharedFlowOperator(portal.GetInputLayerSpan(context.Get(portal.Count)), inputs,
-                        sideTime, frameTime, participants)) return true;
+                if (
+                    ReachesSharedFlowOperator(
+                        portal.GetInputLayerSpan(context.Get(portal.Count)),
+                        inputs,
+                        sideTime,
+                        frameTime,
+                        participants
+                    )
+                )
+                    return true;
             }
 
             return false;
@@ -801,14 +981,23 @@ public sealed partial class SceneCompositor : ICompositor
         }
     }
 
-    internal static bool ReachesSharedFlowOperator((int First, int Last) span, ReadOnlySpan<Element> inputs,
-        MediaTime sideTime, MediaTime frameTime, HashSet<Element> participants)
+    internal static bool ReachesSharedFlowOperator(
+        (int First, int Last) span,
+        ReadOnlySpan<Element> inputs,
+        MediaTime sideTime,
+        MediaTime frameTime,
+        HashSet<Element> participants
+    )
     {
         foreach (Element input in inputs)
         {
-            if (input.ZIndex.Value >= span.First && input.ZIndex.Value <= span.Last
-                && HasPortal(input) && FeedsGraphicsFlowOperator(input)
-                && IsShared(input, sideTime, frameTime, participants))
+            if (
+                input.ZIndex.Value >= span.First
+                && input.ZIndex.Value <= span.Last
+                && HasPortal(input)
+                && FeedsGraphicsFlowOperator(input)
+                && IsShared(input, sideTime, frameTime, participants)
+            )
             {
                 return true;
             }
@@ -825,11 +1014,16 @@ public sealed partial class SceneCompositor : ICompositor
     }
 
     // Whether a transition that element runs at frameTime reaches sideTime.
-    private static bool RunsTransitionInto(Element element, MediaTime sideTime, MediaTime frameTime, HashSet<Element> participants)
+    private static bool RunsTransitionInto(
+        Element element,
+        MediaTime sideTime,
+        MediaTime frameTime,
+        HashSet<Element> participants
+    )
     {
         return participants.Contains(element)
-               && ElementTransitions.TryGetActive(element, frameTime, out TransitionBoundary running)
-               && running.Region.Contains(sideTime);
+            && ElementTransitions.TryGetActive(element, frameTime, out TransitionBoundary running)
+            && running.Region.Contains(sideTime);
     }
 
     // Whether element draws through a flow operator in the graphics pass, selected as Element.CollectObjects
@@ -838,8 +1032,11 @@ public sealed partial class SceneCompositor : ICompositor
     {
         foreach (EngineObject obj in element.Objects)
         {
-            if (obj is IFlowOperator && obj.IsEnabled.Value
-                && obj.GetCompositionTarget() is CompositionTarget.Unknown or CompositionTarget.Graphics)
+            if (
+                obj is IFlowOperator
+                && obj.IsEnabled.Value
+                && obj.GetCompositionTarget() is CompositionTarget.Unknown or CompositionTarget.Graphics
+            )
             {
                 return true;
             }
@@ -852,21 +1049,22 @@ public sealed partial class SceneCompositor : ICompositor
     {
         foreach (EngineObject obj in element.Objects)
         {
-            if (obj is PortalObject { IsEnabled.Value: true }) return true;
+            if (obj is PortalObject { IsEnabled.Value: true })
+                return true;
         }
 
         return false;
     }
 
-    private void CollectElementObjects(
-        Element element, CompositorContext context, PooledList<EngineObject> tmpObjects)
+    private void CollectElementObjects(Element element, CompositorContext context, PooledList<EngineObject> tmpObjects)
     {
         // Check at the element, including transition sides and portal inputs. A matte evaluates the
         // same layer independently of its output visibility.
-        if (context.Target == CompositionTarget.Graphics && !context.IsMatteSource
-            && !element.IsVisibleInOutput.Value) return;
+        if (context.Target == CompositionTarget.Graphics && !context.IsMatteSource && !element.IsVisibleInOutput.Value)
+            return;
         // Cyclic matte references have no source contribution at the repeated element.
-        if (context.GraphicsState is { } state && !state.Evaluating.Add(element)) return;
+        if (context.GraphicsState is { } state && !state.Evaluating.Add(element))
+            return;
         context.GraphicsState?.Evaluated?.Add(element);
         using var flow = new PooledList<EngineObject.Resource>();
         var oldFlow = context.Flow;
@@ -899,7 +1097,10 @@ public sealed partial class SceneCompositor : ICompositor
         }
     }
 
-    private sealed class ResourceEntry(EngineObject.Resource resource, EventHandler<HierarchyAttachmentEventArgs> detached)
+    private sealed class ResourceEntry(
+        EngineObject.Resource resource,
+        EventHandler<HierarchyAttachmentEventArgs> detached
+    )
     {
         public EngineObject.Resource Resource { get; set; } = resource;
         public EventHandler<HierarchyAttachmentEventArgs> Detached { get; } = detached;
@@ -950,7 +1151,8 @@ public sealed partial class SceneCompositor : ICompositor
 
         void Handler(object? sender, HierarchyAttachmentEventArgs e)
         {
-            if (sender is not EngineObject senderObj) return;
+            if (sender is not EngineObject senderObj)
+                return;
 
             if (weakRef.TryGetTarget(out SceneCompositor? compositor))
             {
@@ -990,7 +1192,8 @@ public sealed partial class SceneCompositor : ICompositor
             {
                 foreach (var pair in cache)
                 {
-                    if (retained?.Contains(pair.Value.Resource) == true) continue;
+                    if (retained?.Contains(pair.Value.Resource) == true)
+                        continue;
                     pair.Key.DetachedFromHierarchy -= pair.Value.Detached;
                     cache.Remove(pair.Key);
                     _detachedResources.Enqueue(pair.Value.Resource);
@@ -1003,12 +1206,31 @@ public sealed partial class SceneCompositor : ICompositor
     }
 
     // timeに掛かるElementを、solo/muteでフィルタしつつZIndex順に振り分ける
-    private void SortLayers(MediaTime time, PooledList<Element> currentElements, CompositionTarget target, bool ignoreSolo = false)
-        => CollectFrameElements(Scene, time, currentElements, target,
-            target == CompositionTarget.Graphics ? GetTransitionParticipants() : null, GetLayerSnapshot(), ignoreSolo);
+    private void SortLayers(
+        MediaTime time,
+        PooledList<Element> currentElements,
+        CompositionTarget target,
+        bool ignoreSolo = false
+    ) =>
+        CollectFrameElements(
+            Scene,
+            time,
+            currentElements,
+            target,
+            target == CompositionTarget.Graphics ? GetTransitionParticipants() : null,
+            GetLayerSnapshot(),
+            ignoreSolo
+        );
 
-    internal static void CollectFrameElements(Scene scene, MediaTime time, PooledList<Element> currentElements,
-        CompositionTarget target, HashSet<Element>? participants, SceneLayerSnapshot? layers = null, bool ignoreSolo = false)
+    internal static void CollectFrameElements(
+        Scene scene,
+        MediaTime time,
+        PooledList<Element> currentElements,
+        CompositionTarget target,
+        HashSet<Element>? participants,
+        SceneLayerSnapshot? layers = null,
+        bool ignoreSolo = false
+    )
     {
         bool graphics = target == CompositionTarget.Graphics;
         SceneElementIndex index = scene.ElementIndex;
@@ -1017,8 +1239,10 @@ public sealed partial class SceneCompositor : ICompositor
         index.Query(time - tolerance, time + tolerance, candidates);
         foreach (Element item in candidates)
         {
-            if (!item.IsEnabled.Value || !(graphics ? item.CoversGraphicsTime(time) : item.Range.Contains(time))) continue;
-            if (layers?.ShouldSkip(item.ZIndex.Value, target, ignoreSolo) == true) continue;
+            if (!item.IsEnabled.Value || !(graphics ? item.CoversGraphicsTime(time) : item.Range.Contains(time)))
+                continue;
+            if (layers?.ShouldSkip(item.ZIndex.Value, target, ignoreSolo) == true)
+                continue;
             currentElements.Add(item);
         }
         index.Sort(currentElements);
@@ -1033,17 +1257,24 @@ public sealed partial class SceneCompositor : ICompositor
     // overlap, or touch within the tolerance) only the first stays in the list to collect it. Past the
     // transition the incoming element has taken over, so an outgoing element that runs on beyond it (the
     // two overlap and the span stops at the incoming element's middle) stays hidden.
-    private static void KeepOneElementPerTransition(MediaTime time, PooledList<Element> currentElements, HashSet<Element> participants)
+    private static void KeepOneElementPerTransition(
+        MediaTime time,
+        PooledList<Element> currentElements,
+        HashSet<Element> participants
+    )
     {
-        if (participants.Count == 0) return;
+        if (participants.Count == 0)
+            return;
 
         for (int i = currentElements.Count - 1; i >= 0; i--)
         {
             Element element = currentElements[i];
-            if (participants.Contains(element)
+            if (
+                participants.Contains(element)
                 && ElementTransitions.GetBoundaryAtEnd(element) is { Incoming: { } next } end
                 && time >= end.Region.End
-                && currentElements.Contains(next))
+                && currentElements.Contains(next)
+            )
             {
                 currentElements.RemoveAt(i);
             }
@@ -1051,9 +1282,11 @@ public sealed partial class SceneCompositor : ICompositor
 
         for (int i = 0; i < currentElements.Count; i++)
         {
-            if (participants.Contains(currentElements[i])
+            if (
+                participants.Contains(currentElements[i])
                 && ElementTransitions.TryGetActive(currentElements[i], time, out TransitionBoundary boundary)
-                && boundary is { Outgoing: { } outgoing, Incoming: { } incoming })
+                && boundary is { Outgoing: { } outgoing, Incoming: { } incoming }
+            )
             {
                 Element partner = ReferenceEquals(currentElements[i], outgoing) ? incoming : outgoing;
                 int index = currentElements.IndexOf(partner);
@@ -1074,8 +1307,10 @@ public sealed partial class SceneCompositor : ICompositor
         index.Query(timeRange.Start, timeRange.End, candidates);
         foreach (Element item in candidates)
         {
-            if (!item.IsEnabled.Value || !item.Range.Intersects(timeRange)) continue;
-            if (snapshot.ShouldSkip(item.ZIndex.Value, target)) continue;
+            if (!item.IsEnabled.Value || !item.Range.Intersects(timeRange))
+                continue;
+            if (snapshot.ShouldSkip(item.ZIndex.Value, target))
+                continue;
             currentElements.Add(item);
         }
         index.Sort(currentElements);
@@ -1094,7 +1329,8 @@ public sealed partial class SceneCompositor : ICompositor
     private HashSet<Element> GetTransitionParticipants()
     {
         int version = Volatile.Read(ref _participantsVersion);
-        if (_participants is { } snapshot && snapshot.Version == version) return snapshot.Elements;
+        if (_participants is { } snapshot && snapshot.Version == version)
+            return snapshot.Elements;
 
         HashSet<Element> elements = ElementTransitions.GetParticipants(Scene);
         _participants = new ParticipantSnapshot(version, elements);
@@ -1108,8 +1344,8 @@ public sealed partial class SceneCompositor : ICompositor
     }
 
     // The scene raises Edited for this change as well.
-    private void OnChildrenCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        => ResetElementSnapshots();
+    private void OnChildrenCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        ResetElementSnapshots();
 
     private void ResetElementSnapshots()
     {
@@ -1158,8 +1394,8 @@ public sealed partial class SceneCompositor : ICompositor
         Interlocked.Increment(ref _audioEligibilityVersion);
     }
 
-    private void OnLayerAudioMutedChanged(object? sender, PropertyValueChangedEventArgs<bool> e)
-        => Interlocked.Increment(ref _audioEligibilityVersion);
+    private void OnLayerAudioMutedChanged(object? sender, PropertyValueChangedEventArgs<bool> e) =>
+        Interlocked.Increment(ref _audioEligibilityVersion);
 
     public void Dispose()
     {

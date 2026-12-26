@@ -17,8 +17,8 @@ internal partial class VersionControlCoordinator
         public CombinedHistoryAdoption? Adopted { get; set; }
     }
 
-    private static RemoteOpResult NotAdoptable(PullPreflightResult preflight)
-        => preflight.Result is RemoteOpResult.Success ? new RemoteOpResult.Diverged(string.Empty) : preflight.Result;
+    private static RemoteOpResult NotAdoptable(PullPreflightResult preflight) =>
+        preflight.Result is RemoteOpResult.Success ? new RemoteOpResult.Diverged(string.Empty) : preflight.Result;
 
     // The tab that started the pull or push does not outlive the close, so from there on this reports
     // the outcome itself and returns a failure the tab shows nothing for.
@@ -29,14 +29,16 @@ internal partial class VersionControlCoordinator
         ProjectService.ProjectTransitionScope transition,
         IProgress<string>? progress,
         PushAdoption? pushAdoption,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // The move runs uncancellable with the project closed, so the new tip's LFS objects come first.
         await service.PrefetchCommitLfsObjectsAsync(
             adoption.RemoteTip,
             LfsPrefetchScope.RepositoryWide,
             cancellationToken,
-            progress);
+            progress
+        );
         using IDisposable presentation = Workspace.BeginLifecycleActivity(ProjectLifecycleActivity.ApplyingPull);
         try
         {
@@ -69,10 +71,14 @@ internal partial class VersionControlCoordinator
             PublishRemoteFailureAfterReopen(
                 result is RemoteOpResult.Success
                     ? new RemoteOpResult.Failed(GetErrorText(ex))
-                    : new RemoteOpResult.Failed(string.Format(
-                        Strings.VersionControl_RecoveryFailed,
-                        VersionControlTabViewModel.GetRemoteResultMessage(result),
-                        GetErrorText(ex))));
+                    : new RemoteOpResult.Failed(
+                        string.Format(
+                            Strings.VersionControl_RecoveryFailed,
+                            VersionControlTabViewModel.GetRemoteResultMessage(result),
+                            GetErrorText(ex)
+                        )
+                    )
+            );
             return new RemoteOpResult.Failed(string.Empty);
         }
 
@@ -96,12 +102,14 @@ internal partial class VersionControlCoordinator
 
     private void PublishCombinedHistoryAdoptedNotice(CombinedHistoryAdoption adoption)
     {
-        string message = adoption.UnpushedSnapshots.Count == 0
-            ? Strings.VersionControl_CombinedHistoryAdopted
-            : string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat,
-                adoption.UnpushedSnapshots.Count);
+        string message =
+            adoption.UnpushedSnapshots.Count == 0
+                ? Strings.VersionControl_CombinedHistoryAdopted
+                : string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat,
+                    adoption.UnpushedSnapshots.Count
+                );
         PublishNotification(() => _notifications.ShowSuccess(Strings.VersionControl, message));
     }
 
@@ -121,13 +129,15 @@ internal partial class VersionControlCoordinator
     // confirmation included, and then pushes the snapshots this copy still has to send.
     private async Task<RemoteOpResult> RunPushCycleAsync(
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        (SharedMediaRepositoryService? sharedMediaService,
+        (
+            SharedMediaRepositoryService? sharedMediaService,
             string? projectName,
             string? projectRepositoryRoot,
-            IReadOnlyList<SharedMediaPushFailure> sharedMediaFailures)
-            = await PublishSharedMediaAsync(progress, cancellationToken);
+            IReadOnlyList<SharedMediaPushFailure> sharedMediaFailures
+        ) = await PublishSharedMediaAsync(progress, cancellationToken);
         RemoteOpResult result;
         try
         {
@@ -139,11 +149,7 @@ internal partial class VersionControlCoordinator
             {
                 foreach (SharedMediaPushFailure failure in sharedMediaFailures)
                 {
-                    PublishSharedMediaPushFailure(
-                        sharedMediaService,
-                        failure,
-                        projectName,
-                        projectRepositoryRoot);
+                    PublishSharedMediaPushFailure(sharedMediaService, failure, projectName, projectRepositoryRoot);
                 }
             }
         }
@@ -155,12 +161,13 @@ internal partial class VersionControlCoordinator
         SharedMediaRepositoryService? Service,
         string? ProjectName,
         string? ProjectRepositoryRoot,
-        IReadOnlyList<SharedMediaPushFailure> Failures)> PublishSharedMediaAsync(
-        IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        IReadOnlyList<SharedMediaPushFailure> Failures
+    )> PublishSharedMediaAsync(IProgress<string>? progress, CancellationToken cancellationToken)
     {
-        if (_editorService.AppServices.GetService<SharedMediaRepositoryService>() is not { } service
-            || TrackedProject is not { } project)
+        if (
+            _editorService.AppServices.GetService<SharedMediaRepositoryService>() is not { } service
+            || TrackedProject is not { } project
+        )
         {
             return (null, null, null, []);
         }
@@ -180,7 +187,8 @@ internal partial class VersionControlCoordinator
                 projectRepositoryRoot,
                 progress,
                 cancellationToken,
-                projectName);
+                projectName
+            );
             return (service, projectName, projectRepositoryRoot, failures);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -195,39 +203,41 @@ internal partial class VersionControlCoordinator
         SharedMediaRepositoryService service,
         SharedMediaPushFailure failure,
         string? projectName,
-        string? projectRepositoryRoot)
+        string? projectRepositoryRoot
+    )
     {
         string files = FormatSharedMediaFailureFiles(failure.Files);
         string message = string.Format(
             CultureInfo.CurrentCulture,
             Strings.SharedMediaFolder_PushFailed,
             failure.Name,
-            files);
+            files
+        );
         if (!string.IsNullOrWhiteSpace(failure.Reason))
         {
             message = $"{message}\n{failure.Reason.Trim()}";
         }
 
-        PublishNotification(() => _notifications.ShowWarning(
-            Strings.SharedMediaFolder,
-            message,
-            actions:
-            [
-                new NotificationAction(
-                    Strings.SharedMediaFolder_Retry,
-                    () => _ = RetrySharedMediaPushAsync(
-                        service,
-                        failure,
-                        projectName,
-                        projectRepositoryRoot))
-            ]));
+        PublishNotification(() =>
+            _notifications.ShowWarning(
+                Strings.SharedMediaFolder,
+                message,
+                actions:
+                [
+                    new NotificationAction(Strings.SharedMediaFolder_Retry, () =>
+                        _ = RetrySharedMediaPushAsync(service, failure, projectName, projectRepositoryRoot)
+                    ),
+                ]
+            )
+        );
     }
 
     private async Task RetrySharedMediaPushAsync(
         SharedMediaRepositoryService service,
         SharedMediaPushFailure failure,
         string? projectName,
-        string? projectRepositoryRoot)
+        string? projectRepositoryRoot
+    )
     {
         try
         {
@@ -236,14 +246,11 @@ internal partial class VersionControlCoordinator
                 projectRepositoryRoot,
                 progress: null,
                 CancellationToken.None,
-                projectName);
+                projectName
+            );
             foreach (SharedMediaPushFailure result in failures)
             {
-                PublishSharedMediaPushFailure(
-                    service,
-                    result,
-                    projectName,
-                    projectRepositoryRoot);
+                PublishSharedMediaPushFailure(service, result, projectName, projectRepositoryRoot);
             }
         }
         catch (Exception ex)
@@ -255,12 +262,11 @@ internal partial class VersionControlCoordinator
     private static string FormatSharedMediaFailureFiles(IReadOnlyList<string> files)
     {
         const int ShownFiles = 3;
-        string listed = string.Join(
-            ", ",
-            files.Take(ShownFiles).Select(file => Path.GetFileName(file)));
+        string listed = string.Join(", ", files.Take(ShownFiles).Select(file => Path.GetFileName(file)));
         if (files.Count > ShownFiles)
         {
-            listed = $"{listed}, {string.Format(
+            listed =
+                $"{listed}, {string.Format(
                 CultureInfo.CurrentCulture,
                 Strings.SharedMediaFolder_MoreFiles,
                 files.Count - ShownFiles)}";
@@ -271,7 +277,8 @@ internal partial class VersionControlCoordinator
 
     private async Task<RemoteOpResult> RunProjectPushCycleAsync(
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         RemoteOpResult result = await PushOnceAsync(progress, cancellationToken);
         if (result is not RemoteOpResult.Diverged)
@@ -298,7 +305,10 @@ internal partial class VersionControlCoordinator
         }
         catch (Exception ex) when (ex is ObjectDisposedException or VersionControlLifecycleUnavailableException)
         {
-            _logger.LogInformation(ex, "The push after taking over the combined history stopped because the project changed.");
+            _logger.LogInformation(
+                ex,
+                "The push after taking over the combined history stopped because the project changed."
+            );
             return new RemoteOpResult.Failed(string.Empty);
         }
         catch (InvalidOperationException ex) when (ex is not VersionControlConflictedException)
@@ -323,9 +333,7 @@ internal partial class VersionControlCoordinator
         return new RemoteOpResult.Failed(string.Empty);
     }
 
-    private async Task<RemoteOpResult> PushOnceAsync(
-        IProgress<string>? progress,
-        CancellationToken cancellationToken)
+    private async Task<RemoteOpResult> PushOnceAsync(IProgress<string>? progress, CancellationToken cancellationToken)
     {
         RemoteOpResult result;
         using (OperationLease operation = await BeginOperationAsync(cancellationToken))

@@ -31,12 +31,23 @@ public sealed class SettingsSyncFileTests
 
     // Every document that takes part, in the order a file has them.
     private static readonly string[] s_documents =
-        [Settings, Keymap, ColorPalettes, PickerPins, Browser, DockLayouts, ExtensionSettings];
+    [
+        Settings,
+        Keymap,
+        ColorPalettes,
+        PickerPins,
+        Browser,
+        DockLayouts,
+        ExtensionSettings,
+    ];
 
     private static readonly string s_windowsKey = $"{OSPlatform.Windows}/{SettingsSyncTestCommands.CommandId}";
     private static readonly string s_macKey = $"{OSPlatform.OSX}/{SettingsSyncTestCommands.CommandId}";
 
-    private static readonly ColorPalette s_brand = new("Brand", [new PaletteColor(0xFF112233, "Ink"), new PaletteColor(0xFF445566)]);
+    private static readonly ColorPalette s_brand = new(
+        "Brand",
+        [new PaletteColor(0xFF112233, "Ink"), new PaletteColor(0xFF445566)]
+    );
     private static readonly ColorPalette s_skin = new("Skin tones", [new PaletteColor(0xFFE0AC69)]);
     private static readonly ColorPalette s_neon = new("Neon", [new PaletteColor(0xFF39FF14, "Green")]);
 
@@ -136,7 +147,11 @@ public sealed class SettingsSyncFileTests
     public async Task An_import_adds_to_the_lists_here_takes_the_files_version_of_what_both_have_and_removes_nothing()
     {
         SettingsSyncFileTestProcess source = _world.Launch("PC-1");
-        source.Process.Commands.ChangeKeyGesture(source.Process.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
+        source.Process.Commands.ChangeKeyGesture(
+            source.Process.Command,
+            KeyGesture.Parse("Ctrl+J"),
+            OSPlatform.Windows
+        );
         source.Palettes.SetPalettes(PaletteScope.User, [s_brand, s_neon]);
         source.SetPins(FontPins, "Inter", "Noto Sans");
         source.Profile.AddBookmark(s_docs, "Docs");
@@ -147,7 +162,10 @@ public sealed class SettingsSyncFileTests
 
         SettingsSyncFileTestProcess target = _world.Launch("PC-2");
         target.Process.Commands.SettingsStore.Save("other.command", [KeyGesture.Parse("Ctrl+O")], OSPlatform.Windows);
-        target.Palettes.SetPalettes(PaletteScope.User, [s_skin, new ColorPalette("Brand", [new PaletteColor(0xFF000000)])]);
+        target.Palettes.SetPalettes(
+            PaletteScope.User,
+            [s_skin, new ColorPalette("Brand", [new PaletteColor(0xFF000000)])]
+        );
         target.SetPins(FontPins, "Roboto", "Inter");
         target.Profile.AddBookmark(s_docs, "My docs");
         target.Profile.AddBookmark(s_forum, "Forum");
@@ -162,26 +180,35 @@ public sealed class SettingsSyncFileTests
             Assert.That(target.Process.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+J") }));
             Assert.That(
                 target.Process.Commands.SettingsStore.GetSyncedOverrides().Keys,
-                Is.EquivalentTo(new[] { s_windowsKey, $"{OSPlatform.Windows}/other.command" }));
+                Is.EquivalentTo(new[] { s_windowsKey, $"{OSPlatform.Windows}/other.command" })
+            );
 
             // A palette here with the name of one in the file takes the file's colors, in its place.
             Assert.That(target.UserPalettes, Is.EqualTo(new[] { s_skin, s_brand, s_neon }));
             // The pins keep their order, and the file's new ones follow.
             Assert.That(target.Pins(FontPins), Is.EqualTo(new[] { "Roboto", "Inter", "Noto Sans" }));
             // A bookmark both have takes the file's title in its place. A new one arrives at the top, as one added here.
-            Assert.That(target.Profile.Bookmarks, Is.EqualTo(new[]
-            {
-                new BrowserBookmark(s_github.AbsoluteUri, "GitHub"),
-                new BrowserBookmark(s_forum.AbsoluteUri, "Forum"),
-                new BrowserBookmark(s_docs.AbsoluteUri, "Docs"),
-            }));
+            Assert.That(
+                target.Profile.Bookmarks,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new BrowserBookmark(s_github.AbsoluteUri, "GitHub"),
+                        new BrowserBookmark(s_forum.AbsoluteUri, "Forum"),
+                        new BrowserBookmark(s_docs.AbsoluteUri, "Docs"),
+                    }
+                )
+            );
             // A layout whose name the store takes for the same takes the file's name and layout, in its place.
             Assert.That(target.LayoutNames, Is.EqualTo(new[] { "Audio", "Editing", "Grading" }));
             Assert.That(JsonNode.DeepEquals(target.Layouts.Find("Editing")!.Layout, Layout("editing")), Is.True);
         });
 
         // A palette the file brought, changed here since: the file's version comes back in its place.
-        target.Palettes.SetPalettes(PaletteScope.User, [s_skin, new ColorPalette("Brand", [new PaletteColor(0xFF000000)]), s_neon]);
+        target.Palettes.SetPalettes(
+            PaletteScope.User,
+            [s_skin, new ColorPalette("Brand", [new PaletteColor(0xFF000000)]), s_neon]
+        );
         await target.ImportAsync(file);
 
         Assert.That(target.UserPalettes, Is.EqualTo(new[] { s_skin, s_brand, s_neon }));
@@ -196,7 +223,10 @@ public sealed class SettingsSyncFileTests
         Customize(source);
         byte[] file = await source.ExportAsync();
 
-        SettingsSyncFileTestProcess first = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess first = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         SettingsSyncFileTestProcess second = await _world.LaunchSyncedAsync("PC-2", SettingsSyncEnableChoice.UseCloud);
 
         await first.ImportAsync(file);
@@ -207,7 +237,8 @@ public sealed class SettingsSyncFileTests
             // Recorded as edits are, and not yet in the cloud.
             Assert.That(
                 first.Outbox.Select(entry => entry.Document).Distinct(),
-                Is.EquivalentTo(new[] { Settings, Keymap, ColorPalettes, PickerPins, Browser, DockLayouts }));
+                Is.EquivalentTo(new[] { Settings, Keymap, ColorPalettes, PickerPins, Browser, DockLayouts })
+            );
             Assert.That(_world.CloudDefault(Settings, SeekKey)!.GetValue<bool>(), Is.True);
         });
 
@@ -219,7 +250,9 @@ public sealed class SettingsSyncFileTests
             Assert.That(first.Outbox, Is.Empty);
             Assert.That(_world.CloudDefault(Settings, SeekKey)!.GetValue<bool>(), Is.False);
             Assert.That(
-                SettingsSyncTestCommands.Gestures(_world.Cloud(Keymap)["entries"]![s_windowsKey]), Is.EqualTo(new[] { "Ctrl+J" }));
+                SettingsSyncTestCommands.Gestures(_world.Cloud(Keymap)["entries"]![s_windowsKey]),
+                Is.EqualTo(new[] { "Ctrl+J" })
+            );
         });
 
         await second.SyncAsync();
@@ -257,7 +290,10 @@ public sealed class SettingsSyncFileTests
         SettingsSyncFileTestProcess source = _world.Launch("PC-0");
         Customize(source);
         byte[] file = await source.ExportAsync();
-        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         await target.Service.DisableAsync([Keymap]);
 
         await target.ImportAsync(file);
@@ -285,7 +321,10 @@ public sealed class SettingsSyncFileTests
         SettingsSyncFileTestProcess source = _world.Launch("PC-0");
         source.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
         byte[] file = await source.ExportAsync();
-        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         target.Process.SignOut();
 
         await target.ImportAsync(file);
@@ -295,7 +334,9 @@ public sealed class SettingsSyncFileTests
         {
             Assert.That(target.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
             Assert.That(
-                target.Outbox.Any(entry => entry.Key == SeekKey), Is.EqualTo(target.Outbox.Any(entry => entry.Key == ClampKey)));
+                target.Outbox.Any(entry => entry.Key == SeekKey),
+                Is.EqualTo(target.Outbox.Any(entry => entry.Key == ClampKey))
+            );
         });
     }
 
@@ -309,7 +350,10 @@ public sealed class SettingsSyncFileTests
         source.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
         byte[] file = await source.ExportAsync();
 
-        SettingsSyncFileTestProcess first = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess first = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         SettingsSyncFileTestProcess second = await _world.LaunchSyncedAsync("PC-2", SettingsSyncEnableChoice.UseCloud);
         // Both PCs keep a value of their own for one of the settings.
         await second.Service.SplitForThisEnvironmentAsync(SeekKey);
@@ -321,11 +365,14 @@ public sealed class SettingsSyncFileTests
 
         Assert.That(
             first.Outbox.Select(entry => (entry.Key, entry.Slot, entry.EnvironmentId)),
-            Is.EquivalentTo(new[]
-            {
-                (SeekKey, SettingsSyncSlot.Environment, (string?)null),
-                (ClampKey, SettingsSyncSlot.Default, null),
-            }));
+            Is.EquivalentTo(
+                new[]
+                {
+                    (SeekKey, SettingsSyncSlot.Environment, (string?)null),
+                    (ClampKey, SettingsSyncSlot.Default, null),
+                }
+            )
+        );
 
         await first.DebouncedSyncAsync();
         await second.SyncAsync();
@@ -346,7 +393,10 @@ public sealed class SettingsSyncFileTests
     [Test]
     public async Task A_value_of_this_PC_taken_back_on_a_synced_PC_goes_up_as_its_own()
     {
-        SettingsSyncFileTestProcess process = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess process = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         process.Configuration.EditorConfig.FrameCacheMaxSize.Value = 1234;
         byte[] file = await process.ExportAsync();
         process.Configuration.EditorConfig.FrameCacheMaxSize.Value = 555;
@@ -356,14 +406,18 @@ public sealed class SettingsSyncFileTests
 
         Assert.That(
             process.Outbox.Select(entry => (entry.Key, entry.Slot, entry.EnvironmentId)),
-            Is.EqualTo(new[] { (CacheKey, SettingsSyncSlot.Environment, (string?)null) }));
+            Is.EqualTo(new[] { (CacheKey, SettingsSyncSlot.Environment, (string?)null) })
+        );
 
         await process.DebouncedSyncAsync();
 
         Assert.Multiple(() =>
         {
             Assert.That(process.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(1234));
-            Assert.That(_world.CloudOwn(Settings, CacheKey, process.EnvironmentId)!.GetValue<double>(), Is.EqualTo(1234));
+            Assert.That(
+                _world.CloudOwn(Settings, CacheKey, process.EnvironmentId)!.GetValue<double>(),
+                Is.EqualTo(1234)
+            );
         });
     }
 
@@ -377,7 +431,10 @@ public sealed class SettingsSyncFileTests
         source.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
         byte[] file = await source.ExportAsync();
 
-        SettingsSyncFileTestProcess process = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess process = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         using var stream = new MemoryStream(file);
         SettingsSyncFileImport import = await process.Service.ReadImportAsync(stream);
         Task<SettingsSyncFileImportResult>? importing = null;
@@ -417,7 +474,10 @@ public sealed class SettingsSyncFileTests
         SettingsSyncFileTestProcess source = _world.Launch("PC-0");
         Customize(source);
         byte[] file = await source.ExportAsync();
-        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         await target.ImportAsync(file);
         await target.DebouncedSyncAsync();
         string before = await DocumentsAsync(target);
@@ -453,11 +513,17 @@ public sealed class SettingsSyncFileTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(text, Does.StartWith("{\n  \"type\": \"beutl-settings\",").Or.StartWith("{\r\n  \"type\": \"beutl-settings\","));
+            Assert.That(
+                text,
+                Does.StartWith("{\n  \"type\": \"beutl-settings\",")
+                    .Or.StartWith("{\r\n  \"type\": \"beutl-settings\",")
+            );
             Assert.That(file["format"]!.GetValue<int>(), Is.EqualTo(1));
             Assert.That(file["beutlVersion"]!.GetValue<string>(), Is.EqualTo("1.0.0-test"));
             Assert.That(
-                DateTimeOffset.Parse(file["exportedAt"]!.GetValue<string>()), Is.EqualTo(process.Process.Time.GetUtcNow()));
+                DateTimeOffset.Parse(file["exportedAt"]!.GetValue<string>()),
+                Is.EqualTo(process.Process.Time.GetUtcNow())
+            );
             Assert.That(file["environment"]!["id"]!.GetValue<string>(), Is.EqualTo(process.EnvironmentId));
             Assert.That(file["environment"]!["name"]!.GetValue<string>(), Is.Not.Empty);
             Assert.That(file["environment"]!["os"]!.GetValue<string>(), Is.EqualTo(OSPlatform.Windows.ToString()));
@@ -503,14 +569,22 @@ public sealed class SettingsSyncFileTests
 
             Assert.That(values.Select(pair => pair.Key), Is.SubsetOf(SettingsSyncScopes.All.Keys));
             Assert.That(values.ContainsKey("Editor.TimelineLayerSize") && values.ContainsKey(CacheKey), Is.True);
-            Assert.That(documents[ExtensionSettings]!["values"]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[]
-            {
-                SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"),
-                SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ThreadCount"),
-                SettingsSyncExtensionTestProcess.Key<ClassScopedTestExtension>("BufferSize"),
-                SettingsSyncExtensionTestProcess.Key<ClassScopedTestExtension>("Label"),
-            }));
-            Assert.That(text, Does.Not.Contain("a-secret-token").And.Not.Contain("a-private").And.Not.Contain("an-extension"));
+            Assert.That(
+                documents[ExtensionSettings]!["values"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"),
+                        SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ThreadCount"),
+                        SettingsSyncExtensionTestProcess.Key<ClassScopedTestExtension>("BufferSize"),
+                        SettingsSyncExtensionTestProcess.Key<ClassScopedTestExtension>("Label"),
+                    }
+                )
+            );
+            Assert.That(
+                text,
+                Does.Not.Contain("a-secret-token").And.Not.Contain("a-private").And.Not.Contain("an-extension")
+            );
         });
     }
 
@@ -533,7 +607,10 @@ public sealed class SettingsSyncFileTests
         file.Remove("exportedAt");
         file["environment"]!.AsObject().Remove("name");
 
-        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(file.ToJsonString()));
         SettingsSyncFileImport import = await target.Service.ReadImportAsync(stream);
         SettingsSyncFileImportResult result = await target.Service.ImportAsync(import);
@@ -557,12 +634,16 @@ public sealed class SettingsSyncFileTests
         Customize(source);
         string text = write(await source.ExportJsonAsync());
 
-        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync(
+            "PC-1",
+            SettingsSyncEnableChoice.ReplaceCloud
+        );
         string before = await DocumentsAsync(target);
         int puts = _world.Server.PutCount;
 
-        SettingsSyncFileException? refused = await Assert.ThrowsAsync<SettingsSyncFileException>(
-            async () => await target.ImportAsync(Encoding.UTF8.GetBytes(text)));
+        SettingsSyncFileException? refused = await Assert.ThrowsAsync<SettingsSyncFileException>(async () =>
+            await target.ImportAsync(Encoding.UTF8.GetBytes(text))
+        );
         await target.DebouncedSyncAsync();
         string after = await DocumentsAsync(target);
 
@@ -587,10 +668,16 @@ public sealed class SettingsSyncFileTests
         yield return RefusedText("a list", _ => "[]", NotSettingsFile);
         yield return RefusedText("nothing", _ => "", NotSettingsFile);
         yield return RefusedText(
-            "a name twice", text => text.Replace("\"documents\":{", "\"documents\":{\"settings\":1,"), NotSettingsFile);
+            "a name twice",
+            text => text.Replace("\"documents\":{", "\"documents\":{\"settings\":1,"),
+            NotSettingsFile
+        );
         yield return Refused("a newer format", file => file["format"] = 2, NewerFormat);
         yield return RefusedText(
-            "a format far ahead", text => text.Replace("\"format\":1,", "\"format\":99999999999999999999,"), NewerFormat);
+            "a format far ahead",
+            text => text.Replace("\"format\":1,", "\"format\":99999999999999999999,"),
+            NewerFormat
+        );
         yield return Refused("a format as text", file => file["format"] = "1", Malformed);
         yield return Refused("no format", file => file.Remove("format"), Malformed);
         yield return Refused("format zero", file => file["format"] = 0, Malformed);
@@ -603,11 +690,14 @@ public sealed class SettingsSyncFileTests
         yield return Refused("a document as a number", file => file["documents"]![Keymap] = 5, Malformed);
         // The documents before it are sound, and are not taken either.
         yield return Refused(
-            "a later document in another form", file => file["documents"]![DockLayouts] = new JsonObject(), Malformed);
+            "a later document in another form",
+            file => file["documents"]![DockLayouts] = new JsonObject(),
+            Malformed
+        );
     }
 
-    private static TestCaseData Refused(string name, Action<JsonObject> change, string error)
-        => RefusedText(
+    private static TestCaseData Refused(string name, Action<JsonObject> change, string error) =>
+        RefusedText(
             name,
             text =>
             {
@@ -615,10 +705,13 @@ public sealed class SettingsSyncFileTests
                 change(file);
                 return file.ToJsonString();
             },
-            error);
+            error
+        );
 
-    private static TestCaseData RefusedText(string name, Func<string, string> change, string error)
-        => new TestCaseData((Func<JsonObject, string>)(file => change(file.ToJsonString())), error).SetArgDisplayNames(name);
+    private static TestCaseData RefusedText(string name, Func<string, string> change, string error) =>
+        new TestCaseData((Func<JsonObject, string>)(file => change(file.ToJsonString())), error).SetArgDisplayNames(
+            name
+        );
 
     // An editor that saves the file again may put a byte order mark before it.
     [Test]
@@ -636,7 +729,9 @@ public sealed class SettingsSyncFileTests
         {
             // The parser itself takes the mark for content, so the file is read without it.
             Assert.That(
-                () => JsonNode.Parse((ReadOnlySpan<byte>)file), Throws.InstanceOf<System.Text.Json.JsonException>());
+                () => JsonNode.Parse((ReadOnlySpan<byte>)file),
+                Throws.InstanceOf<System.Text.Json.JsonException>()
+            );
             Assert.That(result.Failed, Is.Empty);
             Assert.That(target.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
         });
@@ -650,8 +745,9 @@ public sealed class SettingsSyncFileTests
         string before = await DocumentsAsync(target);
         using var endless = new EndlessStream();
 
-        SettingsSyncFileException? refused = await Assert.ThrowsAsync<SettingsSyncFileException>(
-            async () => await target.Service.ReadImportAsync(endless));
+        SettingsSyncFileException? refused = await Assert.ThrowsAsync<SettingsSyncFileException>(async () =>
+            await target.Service.ReadImportAsync(endless)
+        );
         string after = await DocumentsAsync(target);
 
         Assert.Multiple(() =>
@@ -704,10 +800,17 @@ public sealed class SettingsSyncFileTests
     public async Task Shortcuts_are_exported_for_this_OS_and_taken_only_on_the_same_OS()
     {
         SettingsSyncFileTestProcess source = _world.Launch("PC-1");
-        source.Process.Commands.ChangeKeyGesture(source.Process.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
+        source.Process.Commands.ChangeKeyGesture(
+            source.Process.Command,
+            KeyGesture.Parse("Ctrl+J"),
+            OSPlatform.Windows
+        );
         // A shortcut of another OS that the home's keymap.json carries, as after a sync with a Mac.
         source.Process.Commands.SettingsStore.Save(
-            SettingsSyncTestCommands.CommandId, [KeyGesture.Parse("Ctrl+M")], OSPlatform.OSX);
+            SettingsSyncTestCommands.CommandId,
+            [KeyGesture.Parse("Ctrl+M")],
+            OSPlatform.OSX
+        );
 
         JsonObject file = await source.ExportJsonAsync();
         JsonObject entries = file["documents"]![Keymap]!["entries"]!.AsObject();
@@ -732,7 +835,10 @@ public sealed class SettingsSyncFileTests
             Assert.That(mac.Process.Commands.SettingsStore.GetSyncedOverrides(), Is.Empty);
             Assert.That(mac.Process.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+K") }));
             Assert.That(windows.Process.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+J") }));
-            Assert.That(windows.Process.Commands.SettingsStore.GetSyncedOverrides().Keys, Is.EqualTo(new[] { s_windowsKey }));
+            Assert.That(
+                windows.Process.Commands.SettingsStore.GetSyncedOverrides().Keys,
+                Is.EqualTo(new[] { s_windowsKey })
+            );
         });
     }
 
@@ -749,7 +855,10 @@ public sealed class SettingsSyncFileTests
 
         var targetExtension = new SyncTestExtension();
         SettingsSyncFileTestProcess target = await _world.LaunchSyncedAsync(
-            "PC-2", SettingsSyncEnableChoice.ReplaceCloud, targetExtension);
+            "PC-2",
+            SettingsSyncEnableChoice.ReplaceCloud,
+            targetExtension
+        );
 
         SettingsSyncFileImportResult result = await target.ImportAsync(file);
 
@@ -761,24 +870,36 @@ public sealed class SettingsSyncFileTests
             // As an edit on the extension's settings page is recorded: for every PC, over any value of its own that one
             // has. The settings of the extension that is not loaded here are not recorded at all.
             Assert.That(
-                target.Outbox.Where(entry => entry.Document == ExtensionSettings)
+                target
+                    .Outbox.Where(entry => entry.Document == ExtensionSettings)
                     .Select(entry => (entry.Key, entry.Slot, entry.Removed)),
-                Is.EqualTo(new[]
-                {
-                    (SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"), SettingsSyncSlot.Every, false),
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        (
+                            SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"),
+                            SettingsSyncSlot.Every,
+                            false
+                        ),
+                    }
+                )
+            );
             // Saved for the next start, as an apply saves it.
             Assert.That(
-                JsonHelper.JsonRestore(SettingsSyncExtensionTestProcess.SettingsPath(target.Process.Home))
+                JsonHelper
+                    .JsonRestore(SettingsSyncExtensionTestProcess.SettingsPath(target.Process.Home))
                     ?[typeof(SyncTestExtension).FullName!]?["ShowHints"]?.GetValue<bool>(),
-                Is.False);
+                Is.False
+            );
         });
 
         await target.DebouncedSyncAsync();
         Assert.That(
-            _world.CloudDefault(ExtensionSettings, SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"))!
+            _world
+                .CloudDefault(ExtensionSettings, SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"))!
                 .GetValue<bool>(),
-            Is.False);
+            Is.False
+        );
 
         // On the PC the file comes from, the extension's value of that PC comes back too.
         sourceExtension.Settings.ThreadCount.Value = 2;
@@ -793,7 +914,8 @@ public sealed class SettingsSyncFileTests
         SettingsSyncFileTestProcess source = _world.Launch("PC-0");
         SettingsSyncFileTestProcess target = _world.Launch("PC-1");
         CultureInfo other = CultureInfo.GetCultureInfo(
-            target.Configuration.ViewConfig.UICulture.Value.Name == "ja-JP" ? "en-US" : "ja-JP");
+            target.Configuration.ViewConfig.UICulture.Value.Name == "ja-JP" ? "en-US" : "ja-JP"
+        );
         source.Configuration.ViewConfig.UICulture.Value = other;
         byte[] file = await source.ExportAsync();
 
@@ -816,7 +938,11 @@ public sealed class SettingsSyncFileTests
         editor.SeekOnTimelineClick.Value = false;
         editor.FrameCacheMaxSize.Value = 1234;
         source.Configuration.AiAgentConfig.DefaultPermissionMode.Value = "FullAccess";
-        source.Process.Commands.ChangeKeyGesture(source.Process.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
+        source.Process.Commands.ChangeKeyGesture(
+            source.Process.Command,
+            KeyGesture.Parse("Ctrl+J"),
+            OSPlatform.Windows
+        );
         source.Palettes.AddPalette(PaletteScope.User, s_brand);
         source.SetPins(FontPins, "Noto Sans", "Inter");
         source.Profile.AddBookmark(s_docs, "Docs");
@@ -839,16 +965,21 @@ public sealed class SettingsSyncFileTests
         Assert.That(JsonNode.DeepEquals(process.Layouts.Find("Editing")?.Layout, Layout("editing")), Is.True);
     }
 
-    private static JsonObject Layout(string id)
-        => new() { ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = id } };
+    private static JsonObject Layout(string id) =>
+        new()
+        {
+            ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = id },
+        };
 
     // Everything a file would hold of the PC now, without the header, which has the time.
-    private static async Task<string> DocumentsAsync(SettingsSyncFileTestProcess process)
-        => (await process.ExportJsonAsync())["documents"]!.ToJsonString();
+    private static async Task<string> DocumentsAsync(SettingsSyncFileTestProcess process) =>
+        (await process.ExportJsonAsync())["documents"]!.ToJsonString();
 
     // A section of the settings as settings.json writes it.
-    private static JsonObject SavedSection(SettingsSyncFileTestProcess process, string name)
-        => CoreSerializer.SerializeToJsonObject(process.Configuration.Sections.Single(section => section.Key == name).Config);
+    private static JsonObject SavedSection(SettingsSyncFileTestProcess process, string name) =>
+        CoreSerializer.SerializeToJsonObject(
+            process.Configuration.Sections.Single(section => section.Key == name).Config
+        );
 
     private static void CopyDirectory(string source, string destination)
     {
@@ -873,8 +1004,11 @@ public sealed class SettingsSyncFileTests
         public override JsonObject CaptureLocal() => (JsonObject)Local.DeepClone();
 
         public override JsonObject Merge(
-            JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-            SettingsSyncMergeContext context)
+            JsonObject? cloud,
+            JsonObject local,
+            IReadOnlyList<SettingsSyncOutboxEntry> pending,
+            SettingsSyncMergeContext context
+        )
         {
             JsonObject content = CopyOrCreate(cloud);
             content["values"] = local.DeepClone();
@@ -882,7 +1016,10 @@ public sealed class SettingsSyncFileTests
         }
 
         public override SettingsSyncApplyResult Apply(
-            JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
+            JsonObject content,
+            SettingsSyncMergeContext context,
+            IReadOnlySet<string> keep
+        )
         {
             Applies++;
             return SettingsSyncApplyResult.None;
@@ -915,9 +1052,7 @@ public sealed class SettingsSyncFileTests
             return count;
         }
 
-        public override void Flush()
-        {
-        }
+        public override void Flush() { }
 
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 

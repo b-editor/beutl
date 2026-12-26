@@ -64,7 +64,9 @@ public class HtmlWorkerTemporaryFolderTests
         using var scope = new TemporaryFolderScope(temporaryFolder);
         using var process = new HtmlWorkerProcess(() => _cef, _app);
 
-        HtmlWorkerExitedException? error = await Assert.ThrowsAsync<HtmlWorkerExitedException>(() => process.EnsureStartedAsync());
+        HtmlWorkerExitedException? error = await Assert.ThrowsAsync<HtmlWorkerExitedException>(() =>
+            process.EnsureStartedAsync()
+        );
 
         Assert.That(error!.ExitCode, Is.EqualTo(7));
         Match told = Regex.Match(error.Message, @"exited with code 7 while starting\. TMPDIR=(\S*)");
@@ -94,7 +96,8 @@ public class HtmlWorkerTemporaryFolderTests
             Assert.That(
                 File.GetUnixFileMode(got),
                 Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute),
-                "others can open the folder");
+                "others can open the folder"
+            );
         }
         else
         {

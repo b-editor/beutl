@@ -24,9 +24,12 @@ internal static class TestWorkerProgram
             switch (args)
             {
                 case [ConfigurationInitializationWorkerArgument, var explicitInitialization]:
-                    Configuration.ConfigurationOwnershipTests.RunInitializationWorker(bool.Parse(explicitInitialization));
+                    Configuration.ConfigurationOwnershipTests.RunInitializationWorker(
+                        bool.Parse(explicitInitialization)
+                    );
                     break;
-                case [DefaultFontWorkerArgument, var familyFirst, var expectedFont, var calls] when OperatingSystem.IsLinux():
+                case [DefaultFontWorkerArgument, var familyFirst, var expectedFont, var calls]
+                    when OperatingSystem.IsLinux():
                     Engine.Media.LinuxDefaultFontTests.RunWorker(bool.Parse(familyFirst), expectedFont, calls);
                     break;
                 case [LiveMcpTokenWorkerArgument, var directory, var legacyToken, var readyPath, var resultPath]:
@@ -60,7 +63,9 @@ internal static class TestWorkerProgram
                     await Extensions.FFmpeg.FFmpegWorkerProcessLifetimeTests.RunWorkerAsync(workerArguments);
                     break;
                 default:
-                    Console.Error.WriteLine("Run tests with dotnet test. Direct execution requires a supported worker argument.");
+                    Console.Error.WriteLine(
+                        "Run tests with dotnet test. Direct execution requires a supported worker argument."
+                    );
                     return 2;
             }
             return 0;
@@ -72,25 +77,26 @@ internal static class TestWorkerProgram
         }
     }
 
-    internal static Task RunAsync(params string[] arguments)
-        => RunAsync(null, arguments);
+    internal static Task RunAsync(params string[] arguments) => RunAsync(null, arguments);
 
     internal static Task RunAsync(
         Action<System.Diagnostics.ProcessStartInfo>? configureStartInfo,
-        params string[] arguments)
-        => RunAsync(configureStartInfo, expectSuccess: true, TimeSpan.FromSeconds(30), arguments);
+        params string[] arguments
+    ) => RunAsync(configureStartInfo, expectSuccess: true, TimeSpan.FromSeconds(30), arguments);
 
     // Returns the worker's output. A worker that is expected to fail, or to be killed, must exit non-zero.
     internal static async Task<string> RunAsync(
         Action<System.Diagnostics.ProcessStartInfo>? configureStartInfo,
         bool expectSuccess,
         TimeSpan timeout,
-        params string[] arguments)
+        params string[] arguments
+    )
     {
         var start = new System.Diagnostics.ProcessStartInfo("dotnet");
         start.ArgumentList.Add("exec");
         start.ArgumentList.Add(typeof(TestWorkerProgram).Assembly.Location);
-        foreach (string argument in arguments) start.ArgumentList.Add(argument);
+        foreach (string argument in arguments)
+            start.ArgumentList.Add(argument);
         configureStartInfo?.Invoke(start);
         (int exitCode, string stdout, string stderr) = await TestProcesses.RunAsync(start, timeout);
         string output = stdout + stderr;

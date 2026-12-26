@@ -142,7 +142,8 @@ public class AVFReaderTests
             Assert.That(reader.HasVideo, Is.False);
             Assert.That(
                 () => new AVFReader(_file, new MediaOptions(MediaMode.Video), new AVFDecodingExtension()),
-                Throws.InvalidOperationException);
+                Throws.InvalidOperationException
+            );
         });
     }
 
@@ -191,7 +192,7 @@ public class AVFReaderTests
             (48000, 12000, 12000),
             (LongFrameCount - 12000, 24000, 12000),
             (LongFrameCount, 128, 0),
-            (0, 0, 0)
+            (0, 0, 0),
         ];
         foreach (var read in reads)
         {
@@ -256,8 +257,11 @@ public class AVFReaderTests
                     imaginary += samples[i] * Math.Sin(step * i);
                 }
                 double amplitude = 2 * Math.Sqrt(real * real + imaginary * imaginary) / samples.Length;
-                Assert.That(amplitude, Is.EqualTo(channel == tone ? 0.25 : 0).Within(0.025),
-                    $"Channel {channel}, {s_frequencies[tone]} Hz: channels must retain WAVE order without mixing.");
+                Assert.That(
+                    amplitude,
+                    Is.EqualTo(channel == tone ? 0.25 : 0).Within(0.025),
+                    $"Channel {channel}, {s_frequencies[tone]} Hz: channels must retain WAVE order without mixing."
+                );
             }
         }
     }
@@ -286,14 +290,18 @@ public class AVFReaderTests
         for (int frame = 0; frame < LongFrameCount; frame++)
         {
             for (int channel = 0; channel < channels; channel++)
-                writer.Write((short)Math.Round(8192 * Math.Sin(2 * Math.PI * s_frequencies[channel] * frame / SampleRate)));
+                writer.Write(
+                    (short)Math.Round(8192 * Math.Sin(2 * Math.PI * s_frequencies[channel] * frame / SampleRate))
+                );
         }
     }
 
     private static void EncodeAac(string source, string destination, int channels)
     {
-        string? ffmpeg = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Select(directory => Path.Combine(directory, "ffmpeg")).FirstOrDefault(File.Exists);
+        string? ffmpeg = (Environment.GetEnvironmentVariable("PATH") ?? "")
+            .Split(Path.PathSeparator)
+            .Select(directory => Path.Combine(directory, "ffmpeg"))
+            .FirstOrDefault(File.Exists);
         string? encoder = ffmpeg ?? (File.Exists("/usr/bin/afconvert") ? "/usr/bin/afconvert" : null);
         if (encoder == null)
             Assert.Ignore("AAC fixture generation requires ffmpeg or afconvert.");
@@ -302,12 +310,26 @@ public class AVFReaderTests
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardError = true,
         };
         string bitrate = channels == 1 ? "128000" : "384000";
-        string[] arguments = ffmpeg != null
-            ? ["-hide_banner", "-loglevel", "error", "-y", "-i", source, "-c:a", "aac", "-b:a", bitrate, destination]
-            : [source, destination, "-f", "m4af", "-d", "aac ", "-b", bitrate];
+        string[] arguments =
+            ffmpeg != null
+                ?
+                [
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-i",
+                    source,
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    bitrate,
+                    destination,
+                ]
+                : [source, destination, "-f", "m4af", "-d", "aac ", "-b", bitrate];
         foreach (string argument in arguments)
             info.ArgumentList.Add(argument);
         if (ffmpeg == null && channels == 6)
@@ -324,7 +346,11 @@ public class AVFReaderTests
             process.Kill(entireProcessTree: true);
             Assert.Fail("AAC fixture generation timed out.");
         }
-        Assert.That(process.ExitCode, Is.Zero, $"AAC fixture generation failed: {output.GetAwaiter().GetResult()} {error.GetAwaiter().GetResult()}");
+        Assert.That(
+            process.ExitCode,
+            Is.Zero,
+            $"AAC fixture generation failed: {output.GetAwaiter().GetResult()} {error.GetAwaiter().GetResult()}"
+        );
     }
 
     private static AVFReader OpenReader(string file)

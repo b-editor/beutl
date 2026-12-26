@@ -34,26 +34,48 @@ public sealed partial class ElementPanelTests
     public async Task The_eye_of_the_head_covers_the_only_object_of_an_element()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
-        ToggleButton eye = panel.View.GetVisualDescendants().OfType<ElementHeadView>().Single().FindControl<ToggleButton>("visibilityButton")!;
+        ToggleButton eye = panel
+            .View.GetVisualDescendants()
+            .OfType<ElementHeadView>()
+            .Single()
+            .FindControl<ToggleButton>("visibilityButton")!;
         panel.Object.IsEnabled.Value = false;
         HeadlessTestHelpers.Render(2);
         Assert.That(eye.IsChecked, Is.False, "Nothing of the element shows.");
 
         HeadlessTestHelpers.Click(eye);
-        Assert.That((panel.Element.IsEnabled.Value, panel.Object.IsEnabled.Value, eye.IsChecked), Is.EqualTo((true, true, (bool?)true)));
+        Assert.That(
+            (panel.Element.IsEnabled.Value, panel.Object.IsEnabled.Value, eye.IsChecked),
+            Is.EqualTo((true, true, (bool?)true))
+        );
 
         HeadlessTestHelpers.Click(eye);
-        Assert.That((panel.Element.IsEnabled.Value, panel.Object.IsEnabled.Value, eye.IsChecked), Is.EqualTo((false, true, (bool?)false)));
+        Assert.That(
+            (panel.Element.IsEnabled.Value, panel.Object.IsEnabled.Value, eye.IsChecked),
+            Is.EqualTo((false, true, (bool?)false))
+        );
     }
 
     [AvaloniaTest]
     public async Task A_reset_covers_an_editor_of_several_properties_and_is_not_offered_for_a_group()
     {
         var grading = new ColorGrading { Contrast = { Value = 30 } };
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
-        {
-            FilterEffect = { Value = new FilterEffectGroup { Children = { grading, new FilterEffectGroup { Children = { new Blur() } } } } },
-        });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape
+            {
+                FilterEffect =
+                {
+                    Value = new FilterEffectGroup
+                    {
+                        Children =
+                        {
+                            grading,
+                            new FilterEffectGroup { Children = { new Blur() } },
+                        },
+                    },
+                },
+            }
+        );
         ObjectRow[] rows = [panel.EffectRows[0], panel.EffectRows[1]];
         foreach (ObjectRow row in rows)
             ((FilterEffectEditorViewModel)row.DataContext!).IsExpanded.Value = true;
@@ -70,18 +92,22 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task An_opened_effect_is_still_open_after_the_element_was_not_shown()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
-        {
-            FilterEffect = { Value = new FilterEffectGroup { Children = { new DropShadow(), new Blur() } } },
-        });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape
+            {
+                FilterEffect = { Value = new FilterEffectGroup { Children = { new DropShadow(), new Blur() } } },
+            }
+        );
         ((FilterEffectEditorViewModel)panel.EffectRows[1].DataContext!).IsExpanded.Value = true;
 
         panel.Tab.Element.Value = null;
         HeadlessTestHelpers.Render(2);
         panel.Tab.Element.Value = panel.Element;
         HeadlessTestHelpers.Render(4);
-        Assert.That(panel.EffectRows.Select(row => ((FilterEffectEditorViewModel)row.DataContext!).IsExpanded.Value),
-            Is.EqualTo(new[] { false, true }));
+        Assert.That(
+            panel.EffectRows.Select(row => ((FilterEffectEditorViewModel)row.DataContext!).IsExpanded.Value),
+            Is.EqualTo(new[] { false, true })
+        );
     }
 
     [AvaloniaTest]
@@ -91,7 +117,10 @@ public sealed partial class ElementPanelTests
         ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
         HeadlessTestHelpers.Render(4);
         MeshWarpGridEditor field = panel.View.GetVisualDescendants().OfType<MeshWarpGridEditor>().Single();
-        PropertyEditorMenu menu = field.GetVisualDescendants().OfType<PropertyEditorMenu>().Single(part => part.IsField);
+        PropertyEditorMenu menu = field
+            .GetVisualDescendants()
+            .OfType<PropertyEditorMenu>()
+            .Single(part => part.IsField);
         Assert.That(menu.DataContext, Is.InstanceOf<PropertyEditorViewModel>().And.SameAs(field.DataContext));
     }
 
@@ -117,15 +146,18 @@ public sealed partial class ElementPanelTests
         Assert.That(selection.CanLinkTo(ScaleField()), Is.True, "The first edit has put it into the scene.");
         selection.CancelLinkSelection();
 
-        PropertyEditorViewModel ScaleField()
-            => panel.Placement.Fields.OfType<PropertyEditorViewModel>()
+        PropertyEditorViewModel ScaleField() =>
+            panel
+                .Placement.Fields.OfType<PropertyEditorViewModel>()
                 .Single(field => field.EngineProperties is [{ Name: nameof(ScaleTransform.Scale) }]);
     }
 
     [AvaloniaTest]
     public async Task A_stroke_is_as_thick_in_its_field_as_at_the_playhead()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { Pen = { Value = new Pen { Thickness = { Value = 1 } } } });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape { Pen = { Value = new Pen { Thickness = { Value = 1 } } } }
+        );
         var shape = (RectShape)panel.Object;
         Animate(shape.Pen.Value!.Thickness, (0, 2), (2, 10));
         panel.Clock.Seek(MediaTime.FromSeconds(1));
@@ -148,7 +180,12 @@ public sealed partial class ElementPanelTests
     public async Task Files_that_differ_are_mixed_and_an_object_only_one_element_has_is_left_out()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new SourceImage(), () => new SourceImage());
-        ImageSource?[] sources = [Read<ImageSource>(FilePath("a.png")), Read<ImageSource>(FilePath("a.png")), Read<ImageSource>(FilePath("b.png"))];
+        ImageSource?[] sources =
+        [
+            Read<ImageSource>(FilePath("a.png")),
+            Read<ImageSource>(FilePath("a.png")),
+            Read<ImageSource>(FilePath("b.png")),
+        ];
         for (int i = 0; i < 2; i++)
             ((SourceImage)panel.Elements[i].Objects[0]).Source.Value = sources[i];
         panel.Tab.MultipleElements.Value!.Refresh();
@@ -159,12 +196,21 @@ public sealed partial class ElementPanelTests
         ((SourceImage)panel.Elements[1].Objects[0]).Source.Value = sources[2];
         panel.Tab.MultipleElements.Value!.Refresh();
         HeadlessTestHelpers.Render(2);
-        Assert.That(PropertyFieldPanel.GetMixedText(panel.Field(((SourceImage)panel.Object).Source)), Is.EqualTo(Strings.PropertyPanel_Mixed));
+        Assert.That(
+            PropertyFieldPanel.GetMixedText(panel.Field(((SourceImage)panel.Object).Source)),
+            Is.EqualTo(Strings.PropertyPanel_Mixed)
+        );
 
         panel.Elements[0].AddObject(new RectShape());
         panel.Tab.MultipleElements.Value!.Refresh();
         HeadlessTestHelpers.Render(4);
-        Assert.That(panel.View.GetVisualDescendants().OfType<ObjectFieldsView>().Count(view => ((Control)view.Content!).IsEffectivelyVisible), Is.EqualTo(1));
+        Assert.That(
+            panel
+                .View.GetVisualDescendants()
+                .OfType<ObjectFieldsView>()
+                .Count(view => ((Control)view.Content!).IsEffectivelyVisible),
+            Is.EqualTo(1)
+        );
 
         static string FilePath(string name) => Path.Combine(Path.GetTempPath(), name);
     }
@@ -172,13 +218,17 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task A_section_whose_objects_are_all_off_says_so_and_turns_them_on()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur() } } } });
+        using Panel_ panel = await Panel_.OpenAsync(() =>
+            new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur() } } } }
+        );
         var shape = (RectShape)panel.Object;
-        foreach ((Control section, EngineObject group) in new (Control, EngineObject)[]
-                 {
-                     (panel.View.GetVisualDescendants().OfType<PlacementSection>().Single(), shape.Transform.Value!),
-                     (panel.View.GetVisualDescendants().OfType<ObjectListSection>().Single(), shape.FilterEffect.Value!),
-                 })
+        foreach (
+            (Control section, EngineObject group) in new (Control, EngineObject)[]
+            {
+                (panel.View.GetVisualDescendants().OfType<PlacementSection>().Single(), shape.Transform.Value!),
+                (panel.View.GetVisualDescendants().OfType<ObjectListSection>().Single(), shape.FilterEffect.Value!),
+            }
+        )
         {
             ToggleButton button = section.FindControl<ToggleButton>("groupVisibilityButton")!;
             Assert.That(button.IsVisible, Is.False);
@@ -203,11 +253,20 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var followed = new FilterEffectGroup { Children = { new Blur() }, IsEnabled = { Value = false } };
         await TestShell.AddElementAsync(
-            panel.EditorContext, () => new RectShape { FilterEffect = { Value = followed } }, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+            panel.EditorContext,
+            () => new RectShape { FilterEffect = { Value = followed } },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            1
+        );
         Element other = panel.EditorContext.Scene.Children.Single(element => element != panel.Element);
         ((RectShape)panel.Object).FilterEffect.Expression = new ReferenceExpression<FilterEffect?>(followed.Id.Value);
         HeadlessTestHelpers.Render(2);
-        ToggleButton button = panel.View.GetVisualDescendants().OfType<ObjectListSection>().Single().FindControl<ToggleButton>("groupVisibilityButton")!;
+        ToggleButton button = panel
+            .View.GetVisualDescendants()
+            .OfType<ObjectListSection>()
+            .Single()
+            .FindControl<ToggleButton>("groupVisibilityButton")!;
         Assert.That((button.IsVisible, button.IsEnabled), Is.EqualTo((true, true)));
 
         other.IsLocked.Value = true;
@@ -226,7 +285,10 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     [TestCase(8, false)]
     [TestCase(4, true)]
-    public async Task A_size_that_differs_between_elements_is_one_number_where_both_of_its_numbers_differ(float width, bool isOne)
+    public async Task A_size_that_differs_between_elements_is_one_number_where_both_of_its_numbers_differ(
+        float width,
+        bool isOne
+    )
     {
         using Panel_ panel = await Panel_.OpenAsync(() => Shape(8, 8), () => Shape(width, 4));
         ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
@@ -234,8 +296,11 @@ public sealed partial class ElementPanelTests
         var sigma = (VectorEditorBase)panel.Field(((Blur)((RectShape)panel.Object).FilterEffect.Value!).Sigma);
         Assert.That(sigma.IsUniformValue, Is.EqualTo(isOne));
 
-        static RectShape Shape(float width, float height)
-            => new() { FilterEffect = { Value = new Blur { Sigma = { Value = new Beutl.Graphics.Size(width, height) } } } };
+        static RectShape Shape(float width, float height) =>
+            new()
+            {
+                FilterEffect = { Value = new Blur { Sigma = { Value = new Beutl.Graphics.Size(width, height) } } },
+            };
     }
 
     [AvaloniaTest]
@@ -264,7 +329,12 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var followed = new TranslateTransform(30, 40);
         await TestShell.AddElementAsync(
-            panel.EditorContext, () => new RectShape { Transform = { Value = followed } }, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+            panel.EditorContext,
+            () => new RectShape { Transform = { Value = followed } },
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            1
+        );
         Element other = panel.EditorContext.Scene.Children.Single(element => element != panel.Element);
         Transform[] own = [.. panel.Transforms];
         Assert.That(Shown(), Is.EquivalentTo(own));
@@ -288,10 +358,15 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(2);
         Assert.That(Shown(), Is.EquivalentTo(own));
 
-        bool CanEdit() => panel.Placement.CanEditFields.Value && ((PropertyEditorViewModel)panel.Placement.Fields[0]).CanEdit.Value;
+        bool CanEdit() =>
+            panel.Placement.CanEditFields.Value && ((PropertyEditorViewModel)panel.Placement.Fields[0]).CanEdit.Value;
 
-        IEnumerable<CoreObject?> Shown()
-            => panel.Placement.Fields.Cast<PropertyEditorViewModel>().SelectMany(field => field.EngineProperties).Select(property => property.GetOwnerObject()).Distinct();
+        IEnumerable<CoreObject?> Shown() =>
+            panel
+                .Placement.Fields.Cast<PropertyEditorViewModel>()
+                .SelectMany(field => field.EngineProperties)
+                .Select(property => property.GetOwnerObject())
+                .Distinct();
     }
 
     [AvaloniaTest]
@@ -299,7 +374,10 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new SourceSound());
         EngineObjectPropertyViewModel item = panel.Tab.Items[0];
-        Assert.That(item.FindRows(AudioStrings.Sound_SurroundPan), Is.EqualTo(new[] { item.Properties.OfType<SoundPannerViewModel>().Single() }));
+        Assert.That(
+            item.FindRows(AudioStrings.Sound_SurroundPan),
+            Is.EqualTo(new[] { item.Properties.OfType<SoundPannerViewModel>().Single() })
+        );
     }
 
     private static T Read<T>(string path)

@@ -49,7 +49,9 @@ public sealed class TitleBreadcrumbButtonLabelTests
             flyout.ShowAt(breadcrumb);
             HeadlessTestHelpers.Render();
             var content = (Control)flyout.Content!;
-            Button button = content.GetVisualDescendants().OfType<Button>()
+            Button button = content
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Concat(content.GetLogicalDescendants().OfType<Button>())
                 .First(item => ReferenceEquals(item.Command, TestShell.MainViewModel.MenuBar.CloseFileCore));
             string expected = inProject ? Strings.RemoveSceneFromProjectMenu : Strings.CloseTab;

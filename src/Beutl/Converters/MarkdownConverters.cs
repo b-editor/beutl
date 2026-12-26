@@ -19,12 +19,14 @@ public static class MarkdownConverters
         {
             Pipeline = s_packagePipeline,
             MarkdownBuilder = new ObservableStringBuilder(text),
-        });
+        }
+    );
 
-    public static readonly IValueConverter CodeBlockTheme = new FuncValueConverter<ThemeVariant?, ThemeName>(
-        theme => theme == ThemeVariant.Light || theme == FluentAvaloniaTheme.HighContrastTheme
+    public static readonly IValueConverter CodeBlockTheme = new FuncValueConverter<ThemeVariant?, ThemeName>(theme =>
+        theme == ThemeVariant.Light || theme == FluentAvaloniaTheme.HighContrastTheme
             ? ThemeName.LightPlus
-            : ThemeName.DarkPlus);
+            : ThemeName.DarkPlus
+    );
 
     private static MarkdownPipeline CreatePackagePipeline()
     {

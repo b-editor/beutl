@@ -36,17 +36,25 @@ public class BrowserSettingsPageTests
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"), adBlockFilters: filters);
         using var vm = new BrowserSettingsPageViewModel(profile, () => null);
         var notifications = new List<bool>();
-        using var subscription = vm.FilterStatus.Skip(1).Subscribe(_ => notifications.Add(Dispatcher.UIThread.CheckAccess()));
+        using var subscription = vm
+            .FilterStatus.Skip(1)
+            .Subscribe(_ => notifications.Add(Dispatcher.UIThread.CheckAccess()));
         try
         {
-            await Task.Run(() => loadCache
-                ? filters.GetAsync([BrowserAdBlockFilterStore.EasyListUrl])
-                : filters.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None));
+            await Task.Run(() =>
+                loadCache
+                    ? filters.GetAsync([BrowserAdBlockFilterStore.EasyListUrl])
+                    : filters.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None)
+            );
             Dispatcher.UIThread.RunJobs();
             Assert.That(notifications, Is.EqualTo(new[] { true }));
             Assert.That(vm.FilterStatus.Value, Does.Contain("1"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -62,13 +70,19 @@ public class BrowserSettingsPageTests
         try
         {
             // Hold the UI thread until the worker has queued its notification, then close the page.
-            Task update = Task.Run(() => filters.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None));
+            Task update = Task.Run(() =>
+                filters.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None)
+            );
             Assert.That(update.Wait(TimeSpan.FromSeconds(10)), Is.True);
             vm.Dispose();
             Dispatcher.UIThread.RunJobs();
             Assert.That(notifications, Is.Zero);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -88,7 +102,10 @@ public class BrowserSettingsPageTests
             dialog.Close();
             await pending;
         }
-        finally { owner.Close(); }
+        finally
+        {
+            owner.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -101,7 +118,13 @@ public class BrowserSettingsPageTests
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"), adBlockFilters: filters);
         using var vm = new BrowserSettingsPageViewModel(profile, () => null);
         var page = new BrowserSettingsPage { DataContext = vm };
-        var window = new Window { Content = page, Width = 640, Height = 840, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 640,
+            Height = 840,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -125,7 +148,12 @@ public class BrowserSettingsPageTests
             Assert.That(saved.BlockAds, Is.True);
             Assert.That(vm.CanClearCookies, Is.False);
         }
-        finally { window.Close(); if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            window.Close();
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     // Settings sync (#5190) replaces the profile's settings while the page is open. A box left on the old filter lists
@@ -147,17 +175,32 @@ public class BrowserSettingsPageTests
 
             int edits = 0;
             profile.Edited += _ => edits++;
-            profile.ReplaceSettings(BrowserSearchEngine.Bing, true, false, false,
-                ["https://lists.example/synced.txt", BrowserAdBlockFilterStore.EasyListUrl]);
+            profile.ReplaceSettings(
+                BrowserSearchEngine.Bing,
+                true,
+                false,
+                false,
+                ["https://lists.example/synced.txt", BrowserAdBlockFilterStore.EasyListUrl]
+            );
 
-            Assert.That(vm.FilterListUrls.Value,
-                Is.EqualTo("https://lists.example/synced.txt" + Environment.NewLine + BrowserAdBlockFilterStore.EasyListUrl));
-            Assert.That((vm.SelectedEngineIndex.Value, vm.SuggestionsEnabled.Value, vm.RecordDownloads.Value),
-                Is.EqualTo((1, true, false)));
+            Assert.That(
+                vm.FilterListUrls.Value,
+                Is.EqualTo(
+                    "https://lists.example/synced.txt" + Environment.NewLine + BrowserAdBlockFilterStore.EasyListUrl
+                )
+            );
+            Assert.That(
+                (vm.SelectedEngineIndex.Value, vm.SuggestionsEnabled.Value, vm.RecordDownloads.Value),
+                Is.EqualTo((1, true, false))
+            );
             // Showing the replacement does not save it again as an edit.
             Assert.That(edits, Is.Zero);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -177,7 +220,10 @@ public class BrowserSettingsPageTests
             var nav = dialog.FindControl<FANavigationView>("nav")!;
             Assert.That(((FANavigationViewItem)nav.SelectedItem!).Tag, Is.EqualTo(typeof(BrowserSettingsPage)));
         }
-        finally { dialog.Close(); }
+        finally
+        {
+            dialog.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -186,7 +232,13 @@ public class BrowserSettingsPageTests
         string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "profile.json");
         var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int requests = 0;
-        var vm = new BrowserSettingsPageViewModel(new BrowserProfile(file), () => () => { requests++; return pending.Task; });
+        var vm = new BrowserSettingsPageViewModel(new BrowserProfile(file), () =>
+            () =>
+            {
+                requests++;
+                return pending.Task;
+            }
+        );
         await vm.ClearCookiesAsync();
         Assert.That(requests, Is.Zero);
         vm.CookieDeletionConfirmed.Value = true;
@@ -214,8 +266,10 @@ public class BrowserSettingsPageTests
         Assert.That(vm.Feedback.Value, Is.Null);
 
         var error = new InvalidOperationException("Cookie store could not be cleared.");
-        if (succeeds) pending.SetResult();
-        else pending.SetException(error);
+        if (succeeds)
+            pending.SetResult();
+        else
+            pending.SetException(error);
         await operation;
 
         Assert.That(vm.IsClearingCookies.Value, Is.False);

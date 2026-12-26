@@ -15,6 +15,7 @@ public sealed partial class ColorWheelsPanel : Panel
     private const double MinPadSize = 32;
     private const double MaxPadSize = 240;
     private const double Spacing = 8;
+
     // Beside the pad, the controls stand apart from the other wheels' pads, so that layout has to be clearly larger;
     // so does one that breaks the row.
     private const double SidePreference = 1.15;
@@ -37,7 +38,8 @@ public sealed partial class ColorWheelsPanel : Panel
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
             field = value;
             InvalidateMeasure();
         }
@@ -120,7 +122,8 @@ public sealed partial class ColorWheelsPanel : Panel
         return finalSize;
     }
 
-    private ColorGradingWheel[] VisibleWheels() => [.. Children.OfType<ColorGradingWheel>().Where(wheel => wheel.IsVisible)];
+    private ColorGradingWheel[] VisibleWheels() =>
+        [.. Children.OfType<ColorGradingWheel>().Where(wheel => wheel.IsVisible)];
 
     private static int RowCount(int count, int columns) => (count + columns - 1) / columns;
 
@@ -130,8 +133,8 @@ public sealed partial class ColorWheelsPanel : Panel
         return (rows * WheelSize(arrangement).Height) + ((rows - 1) * Spacing);
     }
 
-    private double CellWidth(double width)
-        => Math.Max((width - (Spacing * (_arrangement.Columns - 1))) / _arrangement.Columns, 0);
+    private double CellWidth(double width) =>
+        Math.Max((width - (Spacing * (_arrangement.Columns - 1))) / _arrangement.Columns, 0);
 
     private Size WheelSize(Arrangement arrangement)
     {
@@ -163,8 +166,8 @@ public sealed partial class ColorWheelsPanel : Panel
         return best ?? ShortestArrangement(count, width, MinPadSize);
     }
 
-    private Arrangement ShortestArrangement(int count, double width, double pad)
-        => Arrangements(count, width, double.PositiveInfinity, pad)
+    private Arrangement ShortestArrangement(int count, double width, double pad) =>
+        Arrangements(count, width, double.PositiveInfinity, pad)
             .Where(candidate => candidate.Pad >= pad)
             .DefaultIfEmpty(new Arrangement(1, pad, false))
             .MinBy(candidate => HeightFor(count, candidate));
@@ -181,7 +184,11 @@ public sealed partial class ColorWheelsPanel : Panel
 
             // A wheel narrower than its controls would cut them, so only one column may be that narrow.
             if (cellWidth >= _chromeWidth || columns == 1)
-                yield return new Arrangement(columns, Math.Min(Math.Min(cellWidth, cellHeight - _chromeHeight), maxPad), false);
+                yield return new Arrangement(
+                    columns,
+                    Math.Min(Math.Min(cellWidth, cellHeight - _chromeHeight), maxPad),
+                    false
+                );
 
             if (cellHeight >= _chromeHeight)
             {

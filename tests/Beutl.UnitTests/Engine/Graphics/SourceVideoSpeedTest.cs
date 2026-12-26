@@ -60,7 +60,9 @@ public class SourceVideoSpeedTest
         // Arrange: 0秒で速度100、2秒で速度200の線形アニメーション
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(2) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(2) } }
+        );
         _sourceVideo!.Speed.SetKeyFrameAnimation(animation);
 
         SourceVideo.Resource resource = EvaluateAt(MediaTime.FromSeconds(1));
@@ -75,7 +77,9 @@ public class SourceVideoSpeedTest
         // Arrange: 0秒で速度100、4秒で速度300の線形アニメーション
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 300f }, KeyTime = { Value = MediaTime.FromSeconds(4) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 300f }, KeyTime = { Value = MediaTime.FromSeconds(4) } }
+        );
         _sourceVideo!.Speed.SetKeyFrameAnimation(animation);
 
         SourceVideo.Resource resource = EvaluateAt(MediaTime.FromSeconds(2));
@@ -87,21 +91,40 @@ public class SourceVideoSpeedTest
     }
 
     // 一定の速度のアニメーションでも、映像時刻 = 再生時刻 × 速度 / 100
-    [TestCase(150f, true, 2000.0, 3000.0, 100.0,
-        TestName = "CalculateVideoTime_WithConstantSpeedAnimation_ShouldMatchStaticSpeed")]
-    [TestCase(200f, false, 1000.0, 2000.0, 100.0,
-        TestName = "CalculateVideoTime_WithSingleKeyframe_ShouldUseKeyframeValue")]
-    [TestCase(200f, false, 1.0, 2.0, 0.5,
-        TestName = "CalculateVideoTime_WithVerySmallTimeSpan_ShouldHandleCorrectly")]
-    [TestCase(5f, false, 2000.0, 100.0, 20.0,
-        TestName = "CalculateVideoTime_WithVerySlowSpeed_ShouldHandleCorrectly")]
+    [TestCase(
+        150f,
+        true,
+        2000.0,
+        3000.0,
+        100.0,
+        TestName = "CalculateVideoTime_WithConstantSpeedAnimation_ShouldMatchStaticSpeed"
+    )]
+    [TestCase(
+        200f,
+        false,
+        1000.0,
+        2000.0,
+        100.0,
+        TestName = "CalculateVideoTime_WithSingleKeyframe_ShouldUseKeyframeValue"
+    )]
+    [TestCase(200f, false, 1.0, 2.0, 0.5, TestName = "CalculateVideoTime_WithVerySmallTimeSpan_ShouldHandleCorrectly")]
+    [TestCase(5f, false, 2000.0, 100.0, 20.0, TestName = "CalculateVideoTime_WithVerySlowSpeed_ShouldHandleCorrectly")]
     public void CalculateVideoTime_WithConstantSpeedAnimation(
-        float speed, bool keepUntilTheEnd, double milliseconds, double expectedMilliseconds, double tolerance)
+        float speed,
+        bool keepUntilTheEnd,
+        double milliseconds,
+        double expectedMilliseconds,
+        double tolerance
+    )
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = speed }, KeyTime = { Value = MediaTime.Zero } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = speed }, KeyTime = { Value = MediaTime.Zero } }
+        );
         if (keepUntilTheEnd)
-            animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = speed }, KeyTime = { Value = MediaTime.FromSeconds(10) } });
+            animation.KeyFrames.Add(
+                new KeyFrame<float> { Value = { Value = speed }, KeyTime = { Value = MediaTime.FromSeconds(10) } }
+            );
         _sourceVideo!.Speed.SetKeyFrameAnimation(animation);
 
         SourceVideo.Resource resource = EvaluateAt(MediaTime.FromSeconds(milliseconds / 1000d));
@@ -114,14 +137,18 @@ public class SourceVideoSpeedTest
     {
         // Arrange: 最初のアニメーション（速度200）
         var animation1 = new KeyFrameAnimation<float>();
-        animation1.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.Zero } });
+        animation1.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.Zero } }
+        );
         _sourceVideo!.Speed.SetKeyFrameAnimation(animation1);
 
         var firstPosition = EvaluateAt(MediaTime.FromSeconds(1)).RequestedPosition;
 
         // Act: アニメーションを変更（速度100）
         var animation2 = new KeyFrameAnimation<float>();
-        animation2.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
+        animation2.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } }
+        );
         _sourceVideo.Speed.SetKeyFrameAnimation(animation2);
 
         // 同じ時点で再度更新
@@ -138,10 +165,13 @@ public class SourceVideoSpeedTest
         // Arrange: 線形アニメーション
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(10) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(10) } }
+        );
         _sourceVideo!.Speed.SetKeyFrameAnimation(animation);
 
-        _sourceVideoResource = (SourceVideo.Resource)_sourceVideo.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        _sourceVideoResource = (SourceVideo.Resource)
+            _sourceVideo.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
         // 連続した時間での更新: ∫₀ᵗ(1 + τ/10)dτ = t + t²/20
         for (int t = 0; t <= 5; t++)
@@ -149,7 +179,8 @@ public class SourceVideoSpeedTest
             Assert.That(
                 ReconcileAt(MediaTime.FromSeconds(t)).RequestedPosition.ToSeconds(),
                 Is.EqualTo(t + t * t / 20.0).Within(1.0 / 60),
-                $"Position at {t}s");
+                $"Position at {t}s"
+            );
         }
     }
 
@@ -172,7 +203,9 @@ public class SourceVideoSpeedTest
         // Arrange: 線形アニメーション
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(10) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(10) } }
+        );
         _sourceVideo!.Speed.SetKeyFrameAnimation(animation);
 
         SourceVideo.Resource resource = EvaluateAt(MediaTime.Zero);
@@ -190,12 +223,11 @@ public class SourceVideoSpeedTest
         // Arrange: 要素を 5s 開始、UseGlobalClock=true で speed=100% 一定。
         // 期待: 要素ローカル 1s 時点でビデオ時刻も 1s になること (要素開始前の積分は引かれる)。
         _sourceVideo!.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(10));
-        var animation = new KeyFrameAnimation<float>
-        {
-            UseGlobalClock = { Value = true }
-        };
+        var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.FromSeconds(15) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.FromSeconds(15) } }
+        );
         _sourceVideo.Speed.SetKeyFrameAnimation(animation);
 
         // グローバル 6s = 要素ローカル 1s
@@ -211,12 +243,11 @@ public class SourceVideoSpeedTest
         // 速度は global 0s..15s で 100% → 200% に線形補間。
         // s(t) = 100 + (100/15)*t [%] を要素開始 (5s) ～ 要素ローカル 1s (=global 6s) で積分。
         _sourceVideo!.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(10));
-        var animation = new KeyFrameAnimation<float>
-        {
-            UseGlobalClock = { Value = true }
-        };
+        var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(15) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(15) } }
+        );
         _sourceVideo.Speed.SetKeyFrameAnimation(animation);
 
         SourceVideo.Resource resource = EvaluateAt(MediaTime.FromSeconds(6));
@@ -230,23 +261,30 @@ public class SourceVideoSpeedTest
     [TestCase(true, 50f, 20.0)]
     [TestCase(false, 200f, 10.0)]
     public void TryGetOriginalDuration_WithOffsetClip_ReachesTheSourceEnd(
-        bool useGlobalClock, float speedAfterStart, double expectedDuration)
+        bool useGlobalClock,
+        float speedAfterStart,
+        double expectedDuration
+    )
     {
         MediaTime start = MediaTime.FromSeconds(10);
         _sourceVideo!.TimeRange.Value = new TimeRange(start, MediaTime.FromSeconds(30));
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = useGlobalClock } };
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = start },
-            Value = { Value = speedAfterStart },
-            Easing = { Value = new HoldEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = start },
+                Value = { Value = speedAfterStart },
+                Easing = { Value = new HoldEasing() },
+            }
+        );
         _sourceVideo.Speed.SetKeyFrameAnimation(animation);
 
         Assert.That(_sourceVideo.TryGetOriginalDuration(out MediaTime duration, _decoders), Is.True);
         SourceVideo.Resource resource = EvaluateAt(start + duration);
-        TestContext.Out.WriteLine($"Fitted duration: {duration.ToSeconds():F6}s; playback endpoint: {resource.RequestedPosition.ToSeconds():F6}s");
+        TestContext.Out.WriteLine(
+            $"Fitted duration: {duration.ToSeconds():F6}s; playback endpoint: {resource.RequestedPosition.ToSeconds():F6}s"
+        );
 
         Assert.Multiple(() =>
         {
@@ -277,23 +315,28 @@ public class SourceVideoSpeedTest
     {
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(6) },
-            Value = { Value = 100f },
-            Easing = { Value = new HoldEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(6) },
+                Value = { Value = 100f },
+                Easing = { Value = new HoldEasing() },
+            }
+        );
         _sourceVideo!.Speed.SetKeyFrameAnimation(animation);
         MediaTime time = MediaTime.FromSeconds(3.5);
         SourceVideo.Resource resource = EvaluateAt(time);
         Assert.That(resource.RequestedPosition, Is.EqualTo(time));
 
-        animation.KeyFrames.Insert(1, new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = 300f },
-            Easing = { Value = new HoldEasing() }
-        });
+        animation.KeyFrames.Insert(
+            1,
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = 300f },
+                Easing = { Value = new HoldEasing() },
+            }
+        );
         ReconcileAt(time);
 
         Assert.That(resource.RequestedPosition.ToSeconds(), Is.EqualTo(6.5).Within(1e-8));
@@ -316,14 +359,19 @@ public class SourceVideoSpeedTest
     // リソースを作り、time の時点で更新する
     private SourceVideo.Resource EvaluateAt(MediaTime time)
     {
-        _sourceVideoResource = (SourceVideo.Resource)_sourceVideo!.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        _sourceVideoResource = (SourceVideo.Resource)
+            _sourceVideo!.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
         return ReconcileAt(time);
     }
 
     private SourceVideo.Resource ReconcileAt(MediaTime time)
     {
         var versionBumped = false;
-        _sourceVideoResource!.Reconcile(_sourceVideo!, new CompositionContext(time) { Decoders = _decoders }, ref versionBumped);
+        _sourceVideoResource!.Reconcile(
+            _sourceVideo!,
+            new CompositionContext(time) { Decoders = _decoders },
+            ref versionBumped
+        );
         return _sourceVideoResource;
     }
 }

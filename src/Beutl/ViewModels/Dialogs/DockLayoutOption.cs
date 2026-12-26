@@ -30,18 +30,17 @@ public sealed class DockLayoutOption
     /// Gets whether the project list is open beside the editor in the layout, as in the agent layout, or null when
     /// the layout does not say.
     /// </summary>
-    public bool? ShowsProjectList => BuiltIn is { } builtIn
-        ? BuiltInDockLayouts.ShowsProjectList(builtIn)
-        : DockLayoutProjectList.Find(Layout!);
+    public bool? ShowsProjectList =>
+        BuiltIn is { } builtIn ? BuiltInDockLayouts.ShowsProjectList(builtIn) : DockLayoutProjectList.Find(Layout!);
 
-    public static DockLayoutOption ForBuiltIn(BuiltInDockLayout layout, double agentShare)
-        => new(BuiltInDockLayouts.GetDisplayName(layout), DockLayoutSketch.For(layout, agentShare), layout, null);
+    public static DockLayoutOption ForBuiltIn(BuiltInDockLayout layout, double agentShare) =>
+        new(BuiltInDockLayouts.GetDisplayName(layout), DockLayoutSketch.For(layout, agentShare), layout, null);
 
-    public static DockLayoutOption ForPreset(DockLayoutPresetItem preset)
-        => new(preset.Name.Value, DockLayoutSketch.FromLayout(preset.Layout), null, preset.Layout);
+    public static DockLayoutOption ForPreset(DockLayoutPresetItem preset) =>
+        new(preset.Name.Value, DockLayoutSketch.FromLayout(preset.Layout), null, preset.Layout);
 
-    public static DockLayoutOption ForTemplate(JsonObject layout)
-        => new(Strings.DockLayout_Template, DockLayoutSketch.FromLayout(layout), null, layout);
+    public static DockLayoutOption ForTemplate(JsonObject layout) =>
+        new(Strings.DockLayout_Template, DockLayoutSketch.FromLayout(layout), null, layout);
 
     /// <summary>A view state that opens a new scene in this layout.</summary>
     public JsonObject CreateSceneViewState()

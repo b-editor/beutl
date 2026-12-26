@@ -18,10 +18,12 @@ public sealed partial class WipeTransition : ClipTransition
     }
 
     [Display(Name = nameof(GraphicsStrings.WipeTransition_Shape), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<WipeTransitionShape> Shape { get; } = Property.CreateExpression(WipeTransitionShape.Linear);
+    public IExpressionProperty<WipeTransitionShape> Shape { get; } =
+        Property.CreateExpression(WipeTransitionShape.Linear);
 
     [Display(Name = nameof(GraphicsStrings.WipeTransition_LinearDirection), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<ClipTransitionDirection> Direction { get; } = Property.CreateExpression(ClipTransitionDirection.LeftToRight);
+    public IExpressionProperty<ClipTransitionDirection> Direction { get; } =
+        Property.CreateExpression(ClipTransitionDirection.LeftToRight);
 
     [Display(Name = nameof(GraphicsStrings.WipeTransition_Clockwise), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> Clockwise { get; } = Property.CreateExpression(true);
@@ -41,7 +43,8 @@ public sealed partial class WipeTransition : ClipTransition
                 return;
             }
 
-            if (context.DrawSettledSide()) return;
+            if (context.DrawSettledSide())
+                return;
 
             using var path = new GeometryContext();
             Size size = context.Graphics.Size;
@@ -50,9 +53,15 @@ public sealed partial class WipeTransition : ClipTransition
             switch (Shape)
             {
                 case WipeTransitionShape.Box:
-                    GeometryMask.AddRectangle(path, new Rect(
-                        size.Width * (1 - amount) / 2, size.Height * (1 - amount) / 2,
-                        size.Width * amount, size.Height * amount));
+                    GeometryMask.AddRectangle(
+                        path,
+                        new Rect(
+                            size.Width * (1 - amount) / 2,
+                            size.Height * (1 - amount) / 2,
+                            size.Width * amount,
+                            size.Height * amount
+                        )
+                    );
                     break;
 
                 case WipeTransitionShape.Diamond:
@@ -69,7 +78,8 @@ public sealed partial class WipeTransition : ClipTransition
                     float angle = amount * MathF.Tau;
                     var end = new Point(
                         center.X + MathF.Sin(angle) * clockRadius * (Clockwise ? 1 : -1),
-                        center.Y - MathF.Cos(angle) * clockRadius);
+                        center.Y - MathF.Cos(angle) * clockRadius
+                    );
                     path.MoveTo(center);
                     path.LineTo(new Point(center.X, center.Y - clockRadius));
                     path.ArcTo(new Size(clockRadius, clockRadius), 0, amount > 0.5f, Clockwise, end);
@@ -92,9 +102,15 @@ public sealed partial class WipeTransition : ClipTransition
             }
 
             _brush.StartPoint.Value = new RelativePoint(
-                0.5f - direction.X / 2, 0.5f - direction.Y / 2, RelativeUnit.Relative);
+                0.5f - direction.X / 2,
+                0.5f - direction.Y / 2,
+                RelativeUnit.Relative
+            );
             _brush.EndPoint.Value = new RelativePoint(
-                0.5f + direction.X / 2, 0.5f + direction.Y / 2, RelativeUnit.Relative);
+                0.5f + direction.X / 2,
+                0.5f + direction.Y / 2,
+                RelativeUnit.Relative
+            );
             Reconcile(_brush, ref _mask, context);
         }
 

@@ -26,8 +26,10 @@ public sealed class SharedMediaFolderFileSessionSourceTests
         Assert.Multiple(() =>
         {
             Assert.That(File.ReadAllText(element.Uri!.LocalPath), Does.Contain("beutl-media:footage/logo.png"));
-            Assert.That(opened.Project.SharedMediaFolders.GetLocation("footage"),
-                Is.EqualTo(Path.TrimEndingDirectorySeparator(footage)));
+            Assert.That(
+                opened.Project.SharedMediaFolders.GetLocation("footage"),
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(footage))
+            );
             Assert.That(image.Source.Value!.Uri.LocalPath, Is.EqualTo(media));
         });
     }
@@ -62,7 +64,11 @@ public sealed class SharedMediaFolderFileSessionSourceTests
         Assert.That(image.Source.Value.Uri.LocalPath, Is.EqualTo(media));
 
         ReconcileResult fromCurrentInternal = reconciler.ApplyFromCurrent(
-            session, () => (Desired(), null), "test", CancellationToken.None);
+            session,
+            () => (Desired(), null),
+            "test",
+            CancellationToken.None
+        );
         Assert.That(image.Source.Value.Uri.LocalPath, Is.EqualTo(media));
 
         ReconcileResult validated = reconciler.ApplyValidated(session, _ => (Desired(), null), _ => null);
@@ -71,8 +77,10 @@ public sealed class SharedMediaFolderFileSessionSourceTests
         ReconcilePlan plan = reconciler.PlanFromCurrent(session, _ => (Desired(), null));
         Assert.Multiple(() =>
         {
-            Assert.That(session.Project.SharedMediaFolders.GetLocation("footage"),
-                Is.EqualTo(Path.TrimEndingDirectorySeparator(footage)));
+            Assert.That(
+                session.Project.SharedMediaFolders.GetLocation("footage"),
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(footage))
+            );
             Assert.That(fromCurrent.Document.ToJsonString(), Does.Not.Contain("beutl-media:"));
             Assert.That(fromCurrentInternal.Document.ToJsonString(), Does.Not.Contain("beutl-media:"));
             Assert.That(validated.Document.ToJsonString(), Does.Not.Contain("beutl-media:"));
@@ -102,8 +110,13 @@ public sealed class SharedMediaFolderFileSessionSourceTests
         });
     }
 
-    private static (GlobalConfiguration Configuration, string Footage, string ProjectPath, string Media, Element Element)
-        CreateSavedProject()
+    private static (
+        GlobalConfiguration Configuration,
+        string Footage,
+        string ProjectPath,
+        string Media,
+        Element Element
+    ) CreateSavedProject()
     {
         string work = TestWorkspace.CreateDirectory();
         string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
@@ -115,7 +128,8 @@ public sealed class SharedMediaFolderFileSessionSourceTests
         string projectPath = Path.Combine(projectDir, "Video.bep");
         using var creator = new FileSessionSource(TestFonts.Manager, configuration);
         FileEditingSession created = creator.CreateProjectSession(
-            new ProjectCreateOptions(projectPath, 64, 64, new Rational(30), TimeSpan.FromSeconds(1)));
+            new ProjectCreateOptions(projectPath, 64, 64, new Rational(30), TimeSpan.FromSeconds(1))
+        );
         string elementPath = Path.Combine(Path.GetDirectoryName(created.Scene.Uri!.LocalPath)!, "clip.belm");
         var element = new Element
         {

@@ -44,11 +44,15 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
 
     // False when the user keeps Beutl open, which leaves the outputs running. closesWindowOnly asks about closing the window,
     // which leaves Beutl running.
-    internal Task<bool> TryStopOutputsAsync(bool closesWindowOnly = false)
-        => TryStopOutputsAsync([editorService], editorService.Window, closesWindowOnly);
+    internal Task<bool> TryStopOutputsAsync(bool closesWindowOnly = false) =>
+        TryStopOutputsAsync([editorService], editorService.Window, closesWindowOnly);
 
     // The same for the outputs of several windows, asking in window.
-    internal async Task<bool> TryStopOutputsAsync(EditorService[] editors, Window? window, bool closesWindowOnly = false)
+    internal async Task<bool> TryStopOutputsAsync(
+        EditorService[] editors,
+        Window? window,
+        bool closesWindowOnly = false
+    )
     {
         WasDeclined = false;
         if (Array.TrueForAll(editors, static service => service.RunningOutputs.Value.IsEmpty))
@@ -64,16 +68,25 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         return true;
     }
 
-    private async Task<bool> AskAsync(EditorService[] editors, Window? window, bool closesWindowOnly, CancellationToken skipped)
+    private async Task<bool> AskAsync(
+        EditorService[] editors,
+        Window? window,
+        bool closesWindowOnly,
+        CancellationToken skipped
+    )
     {
         // The taskbar and the Dock can close a window while it is minimized, or while the user is in another one.
         if (window is not null)
             MainWindows.BringToFront(window);
 
-        FAContentDialog dialog = CreateDialog(GetRunningOutputs(editors).Select(static output => output.Title), closesWindowOnly);
+        FAContentDialog dialog = CreateDialog(
+            GetRunningOutputs(editors).Select(static output => output.Title),
+            closesWindowOnly
+        );
         try
         {
-            Task<FAContentDialogResult> answer = ConfirmAsync?.Invoke(dialog, skipped) ?? ShowAsync(dialog, window, skipped);
+            Task<FAContentDialogResult> answer = ConfirmAsync?.Invoke(dialog, skipped)
+                ?? ShowAsync(dialog, window, skipped);
             return await answer.WaitAsync(skipped) == FAContentDialogResult.Primary;
         }
         catch (OperationCanceledException) when (skipped.IsCancellationRequested)
@@ -82,15 +95,19 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         }
     }
 
-    private static async Task<FAContentDialogResult> ShowAsync(FAContentDialog dialog, Window? window, CancellationToken skipped)
+    private static async Task<FAContentDialogResult> ShowAsync(
+        FAContentDialog dialog,
+        Window? window,
+        CancellationToken skipped
+    )
     {
         Task<FAContentDialogResult> shown = window is null ? dialog.ShowAsync() : dialog.ShowForAsync(window);
         using CancellationTokenRegistration registration = dialog.HideWhenCanceled(skipped);
         return await shown;
     }
 
-    private static IRunningOutput[] GetRunningOutputs(EditorService[] editors)
-        => [.. editors.SelectMany(static service => service.RunningOutputs.Value)];
+    private static IRunningOutput[] GetRunningOutputs(EditorService[] editors) =>
+        [.. editors.SelectMany(static service => service.RunningOutputs.Value)];
 
     private async Task StopOutputsAsync(EditorService[] editors)
     {
@@ -101,8 +118,11 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
 
         try
         {
-            await Task.WhenAll(editors.Select(static service
-                    => service.RunningOutputs.Where(static outputs => outputs.IsEmpty).FirstAsync().ToTask()))
+            await Task.WhenAll(
+                    editors.Select(static service =>
+                        service.RunningOutputs.Where(static outputs => outputs.IsEmpty).FirstAsync().ToTask()
+                    )
+                )
                 .WaitAsync(s_stopTimeout);
         }
         catch (TimeoutException ex)

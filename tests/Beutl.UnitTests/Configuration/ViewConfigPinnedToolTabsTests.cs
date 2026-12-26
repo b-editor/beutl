@@ -1,7 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Configuration;
 using Beutl.Serialization;
-
 using NUnit.Framework;
 
 namespace Beutl.UnitTests.Configuration;
@@ -22,11 +21,14 @@ public class ViewConfigPinnedToolTabsTests
 
         Assert.That(
             restored.PinnedToolTabs,
-            Is.EqualTo(new[]
-            {
-                "Beutl.Services.PrimitiveImpls.HistoryTabExtension",
-                "Beutl.Editor.Components.TerminalTab.TerminalTabExtension",
-            }));
+            Is.EqualTo(
+                new[]
+                {
+                    "Beutl.Services.PrimitiveImpls.HistoryTabExtension",
+                    "Beutl.Editor.Components.TerminalTab.TerminalTabExtension",
+                }
+            )
+        );
     }
 
     [Test]

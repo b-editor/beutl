@@ -20,10 +20,12 @@ public sealed class AsyncOperationLifetimeTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(abandoned.CancellationToken.IsCancellationRequested, Is.True);
-            Assert.That(kept.CancellationToken.IsCancellationRequested, Is.False,
-                "Leaving one long request must not shut down everything else the tab is doing.");
-            Assert.That(next, Is.Not.Null,
-                "And the tab still admits the next request.");
+            Assert.That(
+                kept.CancellationToken.IsCancellationRequested,
+                Is.False,
+                "Leaving one long request must not shut down everything else the tab is doing."
+            );
+            Assert.That(next, Is.Not.Null, "And the tab still admits the next request.");
         }
     }
 
@@ -35,8 +37,11 @@ public sealed class AsyncOperationLifetimeTests
 
         operation.Cancel();
 
-        Assert.That(operation.TryPublish(() => { }), Is.True,
-            "Cancelling is not shutdown, so the finally block can still clear the running flag.");
+        Assert.That(
+            operation.TryPublish(() => { }),
+            Is.True,
+            "Cancelling is not shutdown, so the finally block can still clear the running flag."
+        );
     }
 
     [Test]
@@ -46,21 +51,26 @@ public sealed class AsyncOperationLifetimeTests
         using AsyncOperationLifetime.Operation operation = lifetime.TryEnter()!;
         int active = 0;
         int maximum = 0;
-        Task<bool>[] publications = Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
-            operation.TryPublish(() =>
-            {
-                int current = Interlocked.Increment(ref active);
-                int observed;
-                do
-                {
-                    observed = Volatile.Read(ref maximum);
-                    if (observed >= current)
-                        break;
-                }
-                while (Interlocked.CompareExchange(ref maximum, current, observed) != observed);
-                Thread.Sleep(10);
-                Interlocked.Decrement(ref active);
-            }))).ToArray();
+        Task<bool>[] publications = Enumerable
+            .Range(0, 8)
+            .Select(_ =>
+                Task.Run(() =>
+                    operation.TryPublish(() =>
+                    {
+                        int current = Interlocked.Increment(ref active);
+                        int observed;
+                        do
+                        {
+                            observed = Volatile.Read(ref maximum);
+                            if (observed >= current)
+                                break;
+                        } while (Interlocked.CompareExchange(ref maximum, current, observed) != observed);
+                        Thread.Sleep(10);
+                        Interlocked.Decrement(ref active);
+                    })
+                )
+            )
+            .ToArray();
 
         Assert.That(await Task.WhenAll(publications), Has.All.True);
         Assert.That(maximum, Is.EqualTo(1));
@@ -94,23 +104,24 @@ public sealed class AsyncOperationLifetimeTests
     {
         var lifetime = new AsyncOperationLifetime();
         AsyncOperationLifetime.Operation operation = lifetime.TryEnter()!;
-        var publicationEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePublication = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var publicationEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePublication = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Task<bool> publication = Task.Run(() => operation.TryPublish(() =>
-        {
-            publicationEntered.TrySetResult();
-            releasePublication.Task.GetAwaiter().GetResult();
-        }));
+        Task<bool> publication = Task.Run(() =>
+            operation.TryPublish(() =>
+            {
+                publicationEntered.TrySetResult();
+                releasePublication.Task.GetAwaiter().GetResult();
+            })
+        );
         await publicationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Task<Task> disposeInvocation = Task.Factory.StartNew(
             () => lifetime.DisposeAsync().AsTask(),
             CancellationToken.None,
             TaskCreationOptions.DenyChildAttach,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
         Task disposal = await disposeInvocation.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.That(disposal.IsCompleted, Is.False);
 
@@ -143,16 +154,17 @@ public sealed class AsyncOperationLifetimeTests
     {
         var lifetime = new AsyncOperationLifetime(TimeSpan.FromMilliseconds(100));
         using AsyncOperationLifetime.Operation operation = lifetime.TryEnter()!;
-        var callbackReturned = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackReturned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Task<bool> publication = Task.Run(() => operation.TryPublish(() =>
-        {
-            // DisposeAsync must publish its task before waiting for this admitted callback,
-            // otherwise a callback that re-enters shutdown would deadlock the lifetime gate.
-            lifetime.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            callbackReturned.TrySetResult();
-        }));
+        Task<bool> publication = Task.Run(() =>
+            operation.TryPublish(() =>
+            {
+                // DisposeAsync must publish its task before waiting for this admitted callback,
+                // otherwise a callback that re-enters shutdown would deadlock the lifetime gate.
+                lifetime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                callbackReturned.TrySetResult();
+            })
+        );
 
         Assert.That(await publication.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
         await callbackReturned.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -165,17 +177,17 @@ public sealed class AsyncOperationLifetimeTests
     {
         var lifetime = new AsyncOperationLifetime(TimeSpan.FromSeconds(1));
         using AsyncOperationLifetime.Operation operation = lifetime.TryEnter()!;
-        var callbackEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseCallback = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCallback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Task publication = Task.Run(() => operation.TryPublish(() =>
-        {
-            callbackEntered.TrySetResult();
-            releaseCallback.Task.GetAwaiter().GetResult();
-            throw new InvalidOperationException("publication failed");
-        }));
+        Task publication = Task.Run(() =>
+            operation.TryPublish(() =>
+            {
+                callbackEntered.TrySetResult();
+                releaseCallback.Task.GetAwaiter().GetResult();
+                throw new InvalidOperationException("publication failed");
+            })
+        );
         await callbackEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Task disposal = lifetime.DisposeAsync().AsTask();
@@ -184,7 +196,8 @@ public sealed class AsyncOperationLifetimeTests
 
         Assert.That(
             async () => await publication.WaitAsync(TimeSpan.FromSeconds(5)),
-            Throws.InstanceOf<InvalidOperationException>());
+            Throws.InstanceOf<InvalidOperationException>()
+        );
         await disposal.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
@@ -193,15 +206,16 @@ public sealed class AsyncOperationLifetimeTests
     {
         var lifetime = new AsyncOperationLifetime(TimeSpan.FromMilliseconds(100));
         AsyncOperationLifetime.Operation operation = lifetime.TryEnter()!;
-        var resourcesDisposed = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var resourcesDisposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var stopwatch = Stopwatch.StartNew();
-        Task disposal = lifetime.DisposeAsync(() =>
-        {
-            resourcesDisposed.TrySetResult();
-            return ValueTask.CompletedTask;
-        }).AsTask();
+        Task disposal = lifetime
+            .DisposeAsync(() =>
+            {
+                resourcesDisposed.TrySetResult();
+                return ValueTask.CompletedTask;
+            })
+            .AsTask();
         await disposal.WaitAsync(TimeSpan.FromSeconds(5));
         stopwatch.Stop();
 
@@ -209,8 +223,11 @@ public sealed class AsyncOperationLifetimeTests
         {
             Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
             Assert.That(disposal.IsCompletedSuccessfully, Is.True);
-            Assert.That(resourcesDisposed.Task.IsCompleted, Is.False,
-                "The deadline only releases the caller; the actual operation drain must continue.");
+            Assert.That(
+                resourcesDisposed.Task.IsCompleted,
+                Is.False,
+                "The deadline only releases the caller; the actual operation drain must continue."
+            );
         });
 
         operation.Dispose();
@@ -233,26 +250,25 @@ public sealed class AsyncOperationLifetimeTests
         var lifetime = new AsyncOperationLifetime();
         AsyncOperationLifetime.Operation operation = lifetime.TryEnter()!;
         bool healthyCallbackRan = false;
-        using CancellationTokenRegistration healthy = operation.CancellationToken.Register(
-            () => healthyCallbackRan = true);
-        using CancellationTokenRegistration failing = operation.CancellationToken.Register(
-            static () => throw new InvalidOperationException("callback failed"));
+        using CancellationTokenRegistration healthy = operation.CancellationToken.Register(() =>
+            healthyCallbackRan = true
+        );
+        using CancellationTokenRegistration failing = operation.CancellationToken.Register(static () =>
+            throw new InvalidOperationException("callback failed")
+        );
 
         Assert.DoesNotThrow(operation.Cancel);
         Assert.That(healthyCallbackRan, Is.True);
 
         operation.Dispose();
         Task disposal = lifetime.DisposeAsync().AsTask();
-        Assert.That(
-            async () => await disposal.WaitAsync(TimeSpan.FromSeconds(5)),
-            Throws.InstanceOf<Exception>());
+        Assert.That(async () => await disposal.WaitAsync(TimeSpan.FromSeconds(5)), Throws.InstanceOf<Exception>());
     }
 
     [Test]
     public async Task Dispose_PublishesTaskBeforeCancellationCallbacksCanReenter()
     {
-        var callbackReturned = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackReturned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lifetime = new AsyncOperationLifetime(TimeSpan.FromMilliseconds(100));
         AsyncOperationLifetime.Operation operation = lifetime.TryEnter()!;
         using CancellationTokenRegistration registration = operation.CancellationToken.Register(() =>
@@ -277,24 +293,30 @@ public sealed class AsyncOperationLifetimeTests
         var lifetime = new AsyncOperationLifetime();
         AsyncOperationLifetime.Operation operation = lifetime.TryEnter()!;
         int disposeCount = 0;
-        using CancellationTokenRegistration registration = operation.CancellationToken.Register(
-            static () => throw new InvalidOperationException("callback failed"));
+        using CancellationTokenRegistration registration = operation.CancellationToken.Register(static () =>
+            throw new InvalidOperationException("callback failed")
+        );
 
-        Task first = lifetime.DisposeAsync(() =>
-        {
-            Interlocked.Increment(ref disposeCount);
-            return ValueTask.CompletedTask;
-        }).AsTask();
-        Task second = lifetime.DisposeAsync(() =>
-        {
-            Interlocked.Increment(ref disposeCount);
-            return ValueTask.CompletedTask;
-        }).AsTask();
+        Task first = lifetime
+            .DisposeAsync(() =>
+            {
+                Interlocked.Increment(ref disposeCount);
+                return ValueTask.CompletedTask;
+            })
+            .AsTask();
+        Task second = lifetime
+            .DisposeAsync(() =>
+            {
+                Interlocked.Increment(ref disposeCount);
+                return ValueTask.CompletedTask;
+            })
+            .AsTask();
         Assert.That(second, Is.SameAs(first));
         operation.Dispose();
         Assert.That(
             async () => await first.WaitAsync(TimeSpan.FromSeconds(5)),
-            Throws.InstanceOf<InvalidOperationException>());
+            Throws.InstanceOf<InvalidOperationException>()
+        );
         Assert.That(lifetime.TryEnter(), Is.Null);
         Assert.That(disposeCount, Is.EqualTo(1));
     }
@@ -303,8 +325,7 @@ public sealed class AsyncOperationLifetimeTests
     public async Task Dispose_AdditionalCancellationUsesTheSharedDeadlineAndDefersCleanup()
     {
         var releaseCancellation = new ManualResetEventSlim();
-        var resourcesDisposed = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var resourcesDisposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lifetime = new AsyncOperationLifetime(TimeSpan.FromMilliseconds(100));
 
         var stopwatch = Stopwatch.StartNew();
@@ -314,16 +335,23 @@ public sealed class AsyncOperationLifetimeTests
             {
                 resourcesDisposed.TrySetResult();
                 return ValueTask.CompletedTask;
-            });
+            }
+        );
         stopwatch.Stop();
 
         Assert.Multiple(() =>
         {
             Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
-            Assert.That(resourcesDisposed.Task.IsCompleted, Is.False,
-                "Resources must remain alive until a blocking cancellation callback returns.");
-            Assert.That(lifetime.TryEnter(), Is.Null,
-                "Disposal must close admission before a blocking cancellation callback starts.");
+            Assert.That(
+                resourcesDisposed.Task.IsCompleted,
+                Is.False,
+                "Resources must remain alive until a blocking cancellation callback returns."
+            );
+            Assert.That(
+                lifetime.TryEnter(),
+                Is.Null,
+                "Disposal must close admission before a blocking cancellation callback starts."
+            );
         });
 
         releaseCancellation.Set();
@@ -337,17 +365,21 @@ public sealed class AsyncOperationLifetimeTests
         int disposeCount = 0;
         var lifetime = new AsyncOperationLifetime();
 
-        Task disposal = lifetime.DisposeAsync(
-            static () => throw new InvalidOperationException("callback failed"),
-            () =>
-            {
-                Interlocked.Increment(ref disposeCount);
-                return ValueTask.CompletedTask;
-            }).AsTask();
+        Task disposal = lifetime
+            .DisposeAsync(
+                static () => throw new InvalidOperationException("callback failed"),
+                () =>
+                {
+                    Interlocked.Increment(ref disposeCount);
+                    return ValueTask.CompletedTask;
+                }
+            )
+            .AsTask();
 
         Assert.That(
             async () => await disposal.WaitAsync(TimeSpan.FromSeconds(5)),
-            Throws.InstanceOf<InvalidOperationException>());
+            Throws.InstanceOf<InvalidOperationException>()
+        );
         Assert.That(disposeCount, Is.EqualTo(1));
     }
 }

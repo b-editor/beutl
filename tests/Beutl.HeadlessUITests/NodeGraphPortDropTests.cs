@@ -47,7 +47,12 @@ public class NodeGraphPortDropTests
         var service = new NodeGraphMutationService(history);
         using var vm = CreateViewModel(graph, service);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 800, Height = 550 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 550,
+        };
         try
         {
             window.Show();
@@ -56,7 +61,8 @@ public class NodeGraphPortDropTests
             zoom.EnableAnimations = false;
             zoom.SetMatrix(new Matrix(scale, 0, 0, scale, 0, 0), true);
             HeadlessTestHelpers.Render(3);
-            var socket = view.GetVisualDescendants().OfType<NodePortPoint>()
+            var socket = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => p.DataContext is OutputPortViewModel output && output.Model == source.Output);
             Point from = socket.TranslatePoint(new Point(5, 5), window)!.Value;
             Point to = new(440, 210);
@@ -74,20 +80,29 @@ public class NodeGraphPortDropTests
             Assert.That(menu.IsOpen, Is.True);
             Assert.That(graph.Nodes, Has.Count.EqualTo(1));
             Assert.That(feedback.Pulses, Is.Empty);
-            FAMenuFlyoutSubItem brushes = menu.Items.OfType<FAMenuFlyoutSubItem>()
+            FAMenuFlyoutSubItem brushes = menu
+                .Items.OfType<FAMenuFlyoutSubItem>()
                 .Single(item => Equals(item.Text, GraphicsStrings.Brush));
-            Assert.That(brushes.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
-                Does.Contain(GraphicsStrings.DrawableBrushNode));
-            FAMenuFlyoutSubItem utilities = menu.Items.OfType<FAMenuFlyoutSubItem>()
+            Assert.That(
+                brushes.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+                Does.Contain(GraphicsStrings.DrawableBrushNode)
+            );
+            FAMenuFlyoutSubItem utilities = menu
+                .Items.OfType<FAMenuFlyoutSubItem>()
                 .Single(item => Equals(item.Text, NodeGraphStrings.ToolsAndValues));
-            FAMenuFlyoutSubItem math = utilities.Items.OfType<FAMenuFlyoutSubItem>()
+            FAMenuFlyoutSubItem math = utilities
+                .Items.OfType<FAMenuFlyoutSubItem>()
                 .Single(item => Equals(item.Text, NodeGraphStrings.Math));
-            FAMenuFlyoutSubItem selector = math.Items.OfType<FAMenuFlyoutSubItem>()
+            FAMenuFlyoutSubItem selector = math
+                .Items.OfType<FAMenuFlyoutSubItem>()
                 .Single(item => Equals(item.Text, NodeGraphStrings.ConditionalSwitch));
-            Assert.That(selector.Items.Cast<FAMenuFlyoutItem>().Select(item => item.Text),
-                Is.EquivalentTo(new[] { NodeGraphStrings.Port_True, NodeGraphStrings.Port_False }));
+            Assert.That(
+                selector.Items.Cast<FAMenuFlyoutItem>().Select(item => item.Text),
+                Is.EquivalentTo(new[] { NodeGraphStrings.Port_True, NodeGraphStrings.Port_False })
+            );
             FAMenuFlyoutSubItem inputAndOutput = OpenInputAndOutput(menu);
-            FAMenuFlyoutItem outputItem = inputAndOutput.Items.OfType<FAMenuFlyoutItem>()
+            FAMenuFlyoutItem outputItem = inputAndOutput
+                .Items.OfType<FAMenuFlyoutItem>()
                 .Single(item => Equals(item.Text, GraphNodeRegistry.FindItem(typeof(OutputNode))!.DisplayName));
             HeadlessTestHelpers.Click(outputItem, move: true, ticks: 3);
             Assert.That(feedback.Pulses, Is.Empty, "Adding a suggested node is not a port hover.");
@@ -115,8 +130,11 @@ public class NodeGraphPortDropTests
             window.MouseMove(body, RawInputModifiers.LeftMouseButton);
             window.MouseUp(body, MouseButton.Left);
             HeadlessTestHelpers.Render(3);
-            Assert.That(view.PortDropMenu?.IsOpen, Is.Not.True,
-                "Dropping on a node body should cancel the wire without opening suggestions.");
+            Assert.That(
+                view.PortDropMenu?.IsOpen,
+                Is.Not.True,
+                "Dropping on a node body should cancel the wire without opening suggestions."
+            );
         }
         finally
         {
@@ -144,7 +162,10 @@ public class NodeGraphPortDropTests
         var item = new GraphNodeRegistry.RegistryItem("Pass", Colors.Teal, typeof(ShaderFullscreenPassNode));
         var found = CompatibleNodeFinder.Find(graph, source.Output, [item]);
 
-        Assert.That(vm.TryAddSuggestedNode(found[item], found[item].Ports[0], source.Output, new Point(500, 100)), Is.True);
+        Assert.That(
+            vm.TryAddSuggestedNode(found[item], found[item].Ports[0], source.Output, new Point(500, 100)),
+            Is.True
+        );
         vm.AddNodeUnderPointer(typeof(ShaderFullscreenPassNode), new Point(900, 200));
 
         ShaderFullscreenPassNode[] added = [.. graph.Nodes.OfType<ShaderFullscreenPassNode>()];
@@ -177,12 +198,18 @@ public class NodeGraphPortDropTests
         editor.Setup(x => x.GetService(typeof(IPreviewPlayer))).Returns(player.Object);
         using var vm = new NodeGraphViewModel(graph, editor.Object);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 800, Height = 550 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 550,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            var socket = view.GetVisualDescendants().OfType<NodePortPoint>()
+            var socket = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => p.DataContext is OutputPortViewModel output && output.Model == color);
             Point from = socket.TranslatePoint(new Point(5, 5), window)!.Value;
             Point to = new(700, 300);
@@ -197,7 +224,8 @@ public class NodeGraphPortDropTests
             Assert.That(menu, Is.Not.Null);
             Assert.That(menu.IsOpen, Is.True);
             FAMenuFlyoutSubItem inputAndOutput = OpenInputAndOutput(menu);
-            FAMenuFlyoutItem outputItem = inputAndOutput.Items.OfType<FAMenuFlyoutItem>()
+            FAMenuFlyoutItem outputItem = inputAndOutput
+                .Items.OfType<FAMenuFlyoutItem>()
                 .Single(item => Equals(item.Text, GraphNodeRegistry.FindItem(typeof(OutputNode))!.DisplayName));
             HeadlessTestHelpers.Click(outputItem, move: true, ticks: 3);
 
@@ -226,16 +254,25 @@ public class NodeGraphPortDropTests
         var service = new NodeGraphMutationService(history);
         using var vm = CreateViewModel(graph, service);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 800, Height = 550 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 550,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             string?[] labels = view.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text).ToArray();
-            Assert.That(labels, Does.Contain(NodeGraphStrings.Port_Value)
-                .And.Contain(NodeGraphStrings.Port_Maximum)
-                .And.Contain(NodeGraphStrings.Port_Minimum));
-            var socket = view.GetVisualDescendants().OfType<NodePortPoint>()
+            Assert.That(
+                labels,
+                Does.Contain(NodeGraphStrings.Port_Value)
+                    .And.Contain(NodeGraphStrings.Port_Maximum)
+                    .And.Contain(NodeGraphStrings.Port_Minimum)
+            );
+            var socket = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => p.DataContext is InputPortViewModel input && input.Model == target.Maximum);
             Point from = socket.TranslatePoint(new Point(5, 5), window)!.Value;
             Point to = new(440, 210);
@@ -249,9 +286,14 @@ public class NodeGraphPortDropTests
             Assert.That(menu, Is.Not.Null);
             Assert.That(menu.IsOpen, Is.True);
             FAMenuFlyoutSubItem inputAndOutput = OpenInputAndOutput(menu);
-            Assert.That(inputAndOutput.Items.OfType<FAMenuFlyoutItem>().Any(item =>
-                Equals(item.Text, GraphNodeRegistry.FindItem(typeof(OutputNode))!.DisplayName)), Is.False);
-            FAMenuFlyoutItem inputItem = inputAndOutput.Items.OfType<FAMenuFlyoutItem>()
+            Assert.That(
+                inputAndOutput
+                    .Items.OfType<FAMenuFlyoutItem>()
+                    .Any(item => Equals(item.Text, GraphNodeRegistry.FindItem(typeof(OutputNode))!.DisplayName)),
+                Is.False
+            );
+            FAMenuFlyoutItem inputItem = inputAndOutput
+                .Items.OfType<FAMenuFlyoutItem>()
                 .Single(item => Equals(item.Text, GraphNodeRegistry.FindItem(typeof(LayerInputNode))!.DisplayName));
             HeadlessTestHelpers.Click(inputItem, move: true, ticks: 3);
 
@@ -286,7 +328,12 @@ public class NodeGraphPortDropTests
         graph.Nodes.Add(source);
         using var vm = CreateViewModel(graph, new Mock<INodeGraphMutationService>().Object);
         var view = new NodeGraphView { DataContext = vm };
-        var window = new Window { Content = view, Width = 800, Height = 550 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 550,
+        };
         try
         {
             window.Show();
@@ -295,7 +342,8 @@ public class NodeGraphPortDropTests
             zoom.EnableAnimations = false;
             zoom.SetMatrix(new Matrix(scale, 0, 0, scale, 0, 0), true);
             HeadlessTestHelpers.Render(3);
-            var socket = view.GetVisualDescendants().OfType<NodePortPoint>()
+            var socket = view.GetVisualDescendants()
+                .OfType<NodePortPoint>()
                 .Single(p => p.DataContext is OutputPortViewModel output && output.Model == source.Output);
             Point from = socket.TranslatePoint(new Point(5, 5), window)!.Value;
             Point to = from + new Vector(4, 0);
@@ -324,13 +372,11 @@ public class NodeGraphPortDropTests
         graph.Nodes.Add(source);
         var mutation = new Mock<INodeGraphMutationService>();
         using var vm = CreateViewModel(graph, mutation.Object);
-        var item = new GraphNodeRegistry.RegistryItem("Disposable node", Colors.Teal,
-            typeof(DisposableCandidateNode));
+        var item = new GraphNodeRegistry.RegistryItem("Disposable node", Colors.Teal, typeof(DisposableCandidateNode));
         var found = CompatibleNodeFinder.Find(graph, source.Value, [item]);
         int probeDisposals = DisposableCandidateNode.Disposals;
 
-        bool added = vm.TryAddSuggestedNode(found[item], found[item].Ports.Single(), source.Value,
-            new Point(120, 80));
+        bool added = vm.TryAddSuggestedNode(found[item], found[item].Ports.Single(), source.Value, new Point(120, 80));
 
         Assert.Multiple(() =>
         {
@@ -339,13 +385,24 @@ public class NodeGraphPortDropTests
             Assert.That(graph.Nodes, Has.Count.EqualTo(1));
             Assert.That(graph.AllConnections, Is.Empty);
         });
-        mutation.Verify(s => s.AddNodeAndConnect(graph, It.IsAny<GraphNode>(), 120 - 215 / 2d, 80,
-            source.Value, It.IsAny<INodePort>()), Times.Once);
+        mutation.Verify(
+            s =>
+                s.AddNodeAndConnect(
+                    graph,
+                    It.IsAny<GraphNode>(),
+                    120 - 215 / 2d,
+                    80,
+                    source.Value,
+                    It.IsAny<INodePort>()
+                ),
+            Times.Once
+        );
     }
 
     private static FAMenuFlyoutSubItem OpenInputAndOutput(FAMenuFlyout menu)
     {
-        var submenu = menu.Items.OfType<FAMenuFlyoutSubItem>()
+        var submenu = menu
+            .Items.OfType<FAMenuFlyoutSubItem>()
             .Single(item => Equals(item.Text, NodeGraphStrings.InputAndOutput));
         Assert.That(submenu.Focus(), Is.True);
         TopLevel topLevel = TopLevel.GetTopLevel(submenu)!;
@@ -355,8 +412,8 @@ public class NodeGraphPortDropTests
         return submenu;
     }
 
-    private static NodeGraphViewModel CreateViewModel(GraphModel graph, INodeGraphMutationService mutation)
-        => new(graph, NodeGraphTestContext.Create(mutation).Object);
+    private static NodeGraphViewModel CreateViewModel(GraphModel graph, INodeGraphMutationService mutation) =>
+        new(graph, NodeGraphTestContext.Create(mutation).Object);
 }
 
 public sealed partial class DisposableCandidateNode : GraphNode, IDisposable
@@ -374,8 +431,6 @@ public sealed partial class DisposableCandidateNode : GraphNode, IDisposable
 
     public partial class Resource
     {
-        public override void Update(GraphCompositionContext context)
-        {
-        }
+        public override void Update(GraphCompositionContext context) { }
     }
 }

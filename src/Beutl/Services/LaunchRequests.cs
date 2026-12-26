@@ -16,6 +16,7 @@ internal sealed class LaunchRequests
     private readonly Task _startup;
     private readonly Action<string> _openLink;
     private readonly CancellationTokenSource _stopped = new();
+
     // Starts that come together, such as several files opened at once, each find the windows as the one before has left them.
     private readonly SemaphoreSlim _projectGate = new(1, 1);
 
@@ -42,8 +43,8 @@ internal sealed class LaunchRequests
 
     // What the broker tells a start when the UI thread has not answered in time. While the startup tasks run, the UI thread
     // can be busy for a while, and the start asks again. Later the start goes on by itself.
-    public LaunchAnswer AnswerLate()
-        => !_stopped.IsCancellationRequested && !_startup.IsCompleted ? LaunchAnswer.Starting : LaunchAnswer.Refused;
+    public LaunchAnswer AnswerLate() =>
+        !_stopped.IsCancellationRequested && !_startup.IsCompleted ? LaunchAnswer.Starting : LaunchAnswer.Refused;
 
     // A window without a project opens here, before the answer, so that a window that cannot open leaves the start to go on by
     // itself. Projects are shown after the answer, once the startup tasks are over.
@@ -118,9 +119,7 @@ internal sealed class LaunchRequests
                 await _windows.OpenProjectAsync(file);
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to open the projects that Beutl was started with.");

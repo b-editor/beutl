@@ -32,8 +32,8 @@ internal sealed partial class TwoPartTestObject3D : Object3D
 
         internal override Mesh.Resource? GetPartMesh(int index) => index == 0 ? FirstMesh : SecondMesh;
 
-        internal override Material3D.Resource? GetPartMaterial(int index)
-            => index == 0 ? Material : SecondMaterial ?? Material;
+        internal override Material3D.Resource? GetPartMaterial(int index) =>
+            index == 0 ? Material : SecondMaterial ?? Material;
 
         internal override TextureSource.Resource? GetPartColorMap(int index) => index == 0 ? FirstColorMap : null;
 

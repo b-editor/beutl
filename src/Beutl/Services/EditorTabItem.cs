@@ -9,12 +9,9 @@ public sealed class EditorTabItem : IAsyncDisposable
     public EditorTabItem(IEditorContext context)
     {
         Context = new ReactiveProperty<IEditorContext>(context);
-        FilePath = Context.Select(ctxt => ctxt?.Object.Uri?.LocalPath)
-            .ToReadOnlyReactivePropertySlim()!;
-        FileName = FilePath.Select(Path.GetFileName)
-            .ToReadOnlyReactivePropertySlim()!;
-        Extension = Context.Select(ctxt => ctxt?.Extension!)
-            .ToReadOnlyReactivePropertySlim()!;
+        FilePath = Context.Select(ctxt => ctxt?.Object.Uri?.LocalPath).ToReadOnlyReactivePropertySlim()!;
+        FileName = FilePath.Select(Path.GetFileName).ToReadOnlyReactivePropertySlim()!;
+        Extension = Context.Select(ctxt => ctxt?.Extension!).ToReadOnlyReactivePropertySlim()!;
     }
 
     public IReactiveProperty<IEditorContext> Context { get; }
@@ -32,14 +29,21 @@ public sealed class EditorTabItem : IAsyncDisposable
         Exception? firstFailure = null;
         void Cleanup(Action action)
         {
-            try { action(); }
+            try
+            {
+                action();
+            }
             catch (Exception error)
             {
                 if (firstFailure is null)
                     firstFailure = error;
                 else
                 {
-                    try { Log.CreateLogger<EditorTabItem>().LogWarning(error, "An additional editor tab cleanup step failed."); }
+                    try
+                    {
+                        Log.CreateLogger<EditorTabItem>()
+                            .LogWarning(error, "An additional editor tab cleanup step failed.");
+                    }
                     catch { } // Preserve the original context disposal error.
                 }
             }

@@ -8,7 +8,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor;
 
-public readonly record struct AutoSaveProgress(IReadOnlyCollection<ChangeOperation> Operations, int Percentage, Exception? Error);
+public readonly record struct AutoSaveProgress(
+    IReadOnlyCollection<ChangeOperation> Operations,
+    int Percentage,
+    Exception? Error
+);
 
 public sealed class AutoSaveService : IDisposable
 {
@@ -29,7 +33,10 @@ public sealed class AutoSaveService : IDisposable
 
     // Capture the complete batch before yielding. The writer only receives serialized JSON and
     // paths, so edits made while I/O is pending belong to the next save, not half of this one.
-    public async Task AutoSaveAsync(IEnumerable<ChangeOperation> operations, CancellationToken cancellationToken = default)
+    public async Task AutoSaveAsync(
+        IEnumerable<ChangeOperation> operations,
+        CancellationToken cancellationToken = default
+    )
     {
         ThrowIfDisposed();
         ChangeOperation[] batch = operations.ToArray();
@@ -38,8 +45,9 @@ public sealed class AutoSaveService : IDisposable
         Exception? captureError = null;
         var progressSync = new object();
         bool hasDocumentContext = SynchronizationContext.Current != null;
-        IProgress<(int Percentage, Exception? Error)> progress =
-            new Progress<(int Percentage, Exception? Error)>(value => Report(value.Percentage, value.Error));
+        IProgress<(int Percentage, Exception? Error)> progress = new Progress<(int Percentage, Exception? Error)>(
+            value => Report(value.Percentage, value.Error)
+        );
         Report(0, null);
         var writes = new List<Action>();
         var pendingFiles = new HashSet<string>(StringComparer.Ordinal);
@@ -65,9 +73,15 @@ public sealed class AutoSaveService : IDisposable
                 }
                 else
                 {
-                    writes.Add(CoreSerializer.PrepareStoreToUri(obj, pendingFiles, obj is Scene
-                        ? (json, uri) => Scene.RemoveDeletedElementExclusions(json, uri, deletedFiles)
-                        : null));
+                    writes.Add(
+                        CoreSerializer.PrepareStoreToUri(
+                            obj,
+                            pendingFiles,
+                            obj is Scene
+                                ? (json, uri) => Scene.RemoveDeletedElementExclusions(json, uri, deletedFiles)
+                                : null
+                        )
+                    );
                     pendingFiles.Add(obj.Uri!.LocalPath);
                 }
             }
@@ -81,29 +95,42 @@ public sealed class AutoSaveService : IDisposable
         var errors = new List<Exception>();
         try
         {
-            await Task.Run(() =>
-            {
-                int completed = 0, lastPercentage = 0;
-                foreach (Action write in writes)
+            await Task.Run(
+                () =>
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    try { write(); }
-                    catch (Exception ex) { errors.Add(ex); }
-                    int percentage = (int)((long)++completed * 100 / writes.Count);
-                    // At most one notification per percentage; completion is published after awaiting I/O.
-                    if (percentage < 100 && percentage != lastPercentage)
+                    int completed = 0,
+                        lastPercentage = 0;
+                    foreach (Action write in writes)
                     {
-                        lastPercentage = percentage;
-                        Exception? error = errors.LastOrDefault() ?? captureError;
-                        if (hasDocumentContext) progress.Report((percentage, error));
-                        else Report(percentage, error);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        try
+                        {
+                            write();
+                        }
+                        catch (Exception ex)
+                        {
+                            errors.Add(ex);
+                        }
+                        int percentage = (int)((long)++completed * 100 / writes.Count);
+                        // At most one notification per percentage; completion is published after awaiting I/O.
+                        if (percentage < 100 && percentage != lastPercentage)
+                        {
+                            lastPercentage = percentage;
+                            Exception? error = errors.LastOrDefault() ?? captureError;
+                            if (hasDocumentContext)
+                                progress.Report((percentage, error));
+                            else
+                                Report(percentage, error);
+                        }
                     }
-                }
-            }, cancellationToken);
+                },
+                cancellationToken
+            );
         }
         finally
         {
-            foreach (Exception error in errors) ReportError(error);
+            foreach (Exception error in errors)
+                ReportError(error);
         }
         Report(100, errors.LastOrDefault() ?? captureError);
 
@@ -112,7 +139,8 @@ public sealed class AutoSaveService : IDisposable
             lock (progressSync)
             {
                 // A posted update may arrive after the completion continuation or after disposal.
-                if (_isDisposed || percentage <= reported) return;
+                if (_isDisposed || percentage <= reported)
+                    return;
                 reported = percentage;
                 _saveProgress.OnNext(new(batch, percentage, error));
             }
@@ -123,14 +151,22 @@ public sealed class AutoSaveService : IDisposable
     internal static IReadOnlyList<string> FilesToWrite(IEnumerable<ChangeOperation> operations)
     {
         var (objects, detached) = CollectSaveObjects(operations);
-        return [.. objects.Concat(detached).Select(obj => obj.Uri).OfType<Uri>().Where(uri => uri.IsFile)
-            .Select(uri => uri.LocalPath).Distinct()];
+        return
+        [
+            .. objects
+                .Concat(detached)
+                .Select(obj => obj.Uri)
+                .OfType<Uri>()
+                .Where(uri => uri.IsFile)
+                .Select(uri => uri.LocalPath)
+                .Distinct(),
+        ];
     }
 
     private static (HashSet<CoreObject> Objects, HashSet<CoreObject> Detached) CollectSaveObjects(
-        IEnumerable<ChangeOperation> operations)
+        IEnumerable<ChangeOperation> operations
+    )
     {
-
         HashSet<CoreObject> objectsToSave = [];
         HashSet<CoreObject> detachedCollectionItems = [];
 
@@ -171,7 +207,8 @@ public sealed class AutoSaveService : IDisposable
                 _logger.LogTrace(
                     "Auto-saving object ({TypeName}, {ObjectId}).",
                     TypeFormat.ToString(obj.GetType()),
-                    obj.Id.Value);
+                    obj.Id.Value
+                );
                 CoreSerializer.StoreToUri(obj, obj.Uri!, CoreSerializationMode.Write);
             }
             catch (Exception ex)
@@ -184,12 +221,13 @@ public sealed class AutoSaveService : IDisposable
     private void ReportError(Exception error)
     {
         _logger.LogError(error, "An exception occurred while auto-saving the file.");
-        if (!_isDisposed) _saveError.OnNext(error);
+        if (!_isDisposed)
+            _saveError.OnNext(error);
     }
 
-    private static bool IsDetachedFromProject(CoreObject obj, IReadOnlySet<CoreObject>? detachedCollectionItems)
-        => obj is IHierarchical { HierarchicalParent: null }
-           && (obj is Element || detachedCollectionItems?.Contains(obj) == true);
+    private static bool IsDetachedFromProject(CoreObject obj, IReadOnlySet<CoreObject>? detachedCollectionItems) =>
+        obj is IHierarchical { HierarchicalParent: null }
+        && (obj is Element || detachedCollectionItems?.Contains(obj) == true);
 
     private static void DeleteStoredFile(CoreObject obj)
     {
@@ -236,7 +274,8 @@ public sealed class AutoSaveService : IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+            return;
 
         _saveError.Dispose();
         _saveProgress.Dispose();

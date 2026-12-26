@@ -36,8 +36,7 @@ internal static unsafe class CefObjects
 
     /// <summary>The managed object that implements the native object <paramref name="self"/>.</summary>
     public static T Owner<T>(void* self)
-        where T : class
-        => (T)GCHandle.FromIntPtr(*(nint*)Trailer(self)).Target!;
+        where T : class => (T)GCHandle.FromIntPtr(*(nint*)Trailer(self)).Target!;
 
     public static void AddRef(void* obj)
     {
@@ -62,8 +61,8 @@ internal static unsafe class CefObjects
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void AddRefThunk(cef_base_ref_counted_t* self)
-        => Interlocked.Increment(ref *(int*)(Trailer(self) + 8));
+    private static void AddRefThunk(cef_base_ref_counted_t* self) =>
+        Interlocked.Increment(ref *(int*)(Trailer(self) + 8));
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int ReleaseThunk(cef_base_ref_counted_t* self)
@@ -80,18 +79,18 @@ internal static unsafe class CefObjects
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int HasOneRefThunk(cef_base_ref_counted_t* self)
-        => Volatile.Read(ref *(int*)(Trailer(self) + 8)) == 1 ? 1 : 0;
+    private static int HasOneRefThunk(cef_base_ref_counted_t* self) =>
+        Volatile.Read(ref *(int*)(Trailer(self) + 8)) == 1 ? 1 : 0;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int HasAtLeastOneRefThunk(cef_base_ref_counted_t* self)
-        => Volatile.Read(ref *(int*)(Trailer(self) + 8)) >= 1 ? 1 : 0;
+    private static int HasAtLeastOneRefThunk(cef_base_ref_counted_t* self) =>
+        Volatile.Read(ref *(int*)(Trailer(self) + 8)) >= 1 ? 1 : 0;
 
     // ---- strings ----
 
     /// <summary>The text of a string CEF lends for the duration of a call.</summary>
-    public static string? ToManaged(cef_string_t* value)
-        => value == null || value->str == null ? null : new string(value->str, 0, (int)value->length);
+    public static string? ToManaged(cef_string_t* value) =>
+        value == null || value->str == null ? null : new string(value->str, 0, (int)value->length);
 
     /// <summary>The text of a string CEF handed over, which is freed here.</summary>
     public static string? Consume(cef_string_t* userFree)
@@ -174,6 +173,5 @@ internal abstract unsafe class CefHandler<TNative>
     protected abstract void Fill(TNative* native);
 
     protected static T Of<T>(void* self)
-        where T : class
-        => CefObjects.Owner<T>(self);
+        where T : class => CefObjects.Owner<T>(self);
 }

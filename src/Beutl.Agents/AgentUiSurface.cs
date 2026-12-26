@@ -25,6 +25,7 @@ public static class AgentUiSurfaceLimits
     public const int MaxGalleryOptions = 8;
     public const int MaxKeyFrameIndex = 9999;
     public const double MaxKeyTimeSeconds = 86400;
+
     // The control points of an easing spline may overshoot, but not so far that the curve leaves any useful plot.
     public const double MaxEasingSplineMagnitude = 10;
     public const int MinFormFields = 1;
@@ -36,13 +37,17 @@ public static class AgentUiSurfaceLimits
     public const int MaxFormTextLength = 1000;
     public const int MaxFormUnitLength = 16;
     public const int MaxFormLabelLength = 100;
+
     // Slider bounds beyond this lose the precision a step needs.
     public const double MaxFormNumberMagnitude = 1e9;
+
     // An aspect-ratio chip wider or taller than this is not a picture shape.
     public const double MaxFormAspectRatio = 10;
+
     // Embedded tool tabs are live and costly, so a card holds at most two of them, such as scopes beside color grading.
     public const int MaxToolNodes = 2;
     public const int MaxToolConfigProperties = 16;
+
     // The config of a tool node as JSON text; it only picks a few modes and numbers.
     public const int MaxToolConfigLength = 1024;
 }
@@ -55,7 +60,12 @@ public static class AgentUiEmbeddableTools
     public const string AudioVisualizer = "audio_visualizer";
     public const string ColorGrading = "color_grading";
 
-    private static readonly HashSet<string> s_ids = new(StringComparer.Ordinal) { ColorScopes, AudioVisualizer, ColorGrading };
+    private static readonly HashSet<string> s_ids = new(StringComparer.Ordinal)
+    {
+        ColorScopes,
+        AudioVisualizer,
+        ColorGrading,
+    };
     private static readonly HashSet<string> s_targetBound = new(StringComparer.Ordinal) { ColorGrading };
 
     public static IReadOnlyCollection<string> Ids => s_ids;
@@ -73,16 +83,36 @@ public static class AgentUiEasingPresets
     {
         "LinearEasing",
         "HoldEasing",
-        "SineEaseIn", "SineEaseOut", "SineEaseInOut",
-        "QuadraticEaseIn", "QuadraticEaseOut", "QuadraticEaseInOut",
-        "CubicEaseIn", "CubicEaseOut", "CubicEaseInOut",
-        "QuarticEaseIn", "QuarticEaseOut", "QuarticEaseInOut",
-        "QuinticEaseIn", "QuinticEaseOut", "QuinticEaseInOut",
-        "ExponentialEaseIn", "ExponentialEaseOut", "ExponentialEaseInOut",
-        "CircularEaseIn", "CircularEaseOut", "CircularEaseInOut",
-        "BackEaseIn", "BackEaseOut", "BackEaseInOut",
-        "ElasticEaseIn", "ElasticEaseOut", "ElasticEaseInOut",
-        "BounceEaseIn", "BounceEaseOut", "BounceEaseInOut",
+        "SineEaseIn",
+        "SineEaseOut",
+        "SineEaseInOut",
+        "QuadraticEaseIn",
+        "QuadraticEaseOut",
+        "QuadraticEaseInOut",
+        "CubicEaseIn",
+        "CubicEaseOut",
+        "CubicEaseInOut",
+        "QuarticEaseIn",
+        "QuarticEaseOut",
+        "QuarticEaseInOut",
+        "QuinticEaseIn",
+        "QuinticEaseOut",
+        "QuinticEaseInOut",
+        "ExponentialEaseIn",
+        "ExponentialEaseOut",
+        "ExponentialEaseInOut",
+        "CircularEaseIn",
+        "CircularEaseOut",
+        "CircularEaseInOut",
+        "BackEaseIn",
+        "BackEaseOut",
+        "BackEaseInOut",
+        "ElasticEaseIn",
+        "ElasticEaseOut",
+        "ElasticEaseInOut",
+        "BounceEaseIn",
+        "BounceEaseOut",
+        "BounceEaseInOut",
         "SpringEasing",
     };
 
@@ -94,7 +124,7 @@ public static class AgentUiEasingPresets
 public enum AgentUiOrientation
 {
     Vertical,
-    Horizontal
+    Horizontal,
 }
 
 public enum AgentUiTextTone
@@ -102,7 +132,7 @@ public enum AgentUiTextTone
     Default,
     Secondary,
     Caption,
-    Heading
+    Heading,
 }
 
 public enum AgentUiSeverity
@@ -110,13 +140,13 @@ public enum AgentUiSeverity
     Info,
     Success,
     Warning,
-    Error
+    Error,
 }
 
 public enum AgentUiCompareMode
 {
     Split,
-    SideBySide
+    SideBySide,
 }
 
 public sealed record AgentUiSurface(
@@ -126,7 +156,8 @@ public sealed record AgentUiSurface(
     string? Subtitle = null,
     string? Badge = null,
     IReadOnlyList<AgentUiAction>? Actions = null,
-    int Version = AgentUiSurfaceLimits.CurrentSchemaVersion);
+    int Version = AgentUiSurfaceLimits.CurrentSchemaVersion
+);
 
 // New node kinds register a JsonDerivedType here and a renderer in AgentUiNodeRenderer.
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
@@ -147,33 +178,29 @@ public abstract record AgentUiNode;
 public sealed record AgentUiStackNode(
     IReadOnlyList<AgentUiNode> Children,
     AgentUiOrientation Orientation = AgentUiOrientation.Vertical,
-    double Spacing = 8) : AgentUiNode;
+    double Spacing = 8
+) : AgentUiNode;
 
-public sealed record AgentUiTextNode(
-    string Text,
-    AgentUiTextTone Tone = AgentUiTextTone.Default) : AgentUiNode;
+public sealed record AgentUiTextNode(string Text, AgentUiTextTone Tone = AgentUiTextTone.Default) : AgentUiNode;
 
-public sealed record AgentUiMetricItem(
-    string Label,
-    string Value,
-    string? Detail = null);
+public sealed record AgentUiMetricItem(string Label, string Value, string? Detail = null);
 
-public sealed record AgentUiMetricListNode(
-    IReadOnlyList<AgentUiMetricItem> Items) : AgentUiNode;
+public sealed record AgentUiMetricListNode(IReadOnlyList<AgentUiMetricItem> Items) : AgentUiNode;
 
 public sealed record AgentUiCalloutNode(
     string Message,
     AgentUiSeverity Severity = AgentUiSeverity.Info,
-    string? Title = null) : AgentUiNode;
+    string? Title = null
+) : AgentUiNode;
 
 public sealed record AgentUiActionListItem(
     string Title,
     string? Detail = null,
     string? Badge = null,
-    AgentUiAction? Action = null);
+    AgentUiAction? Action = null
+);
 
-public sealed record AgentUiActionListNode(
-    IReadOnlyList<AgentUiActionListItem> Items) : AgentUiNode;
+public sealed record AgentUiActionListNode(IReadOnlyList<AgentUiActionListItem> Items) : AgentUiNode;
 
 public sealed record AgentUiDividerNode() : AgentUiNode;
 
@@ -192,11 +219,11 @@ public sealed record AgentUiPropertyTarget(
     string PropertyName,
     string? ElementId = null,
     string? SceneId = null,
-    string? Label = null) : IAgentUiObjectTarget;
+    string? Label = null
+) : IAgentUiObjectTarget;
 
 // Embeds Beutl's own property editors for a few properties of objects in the open scene.
-public sealed record AgentUiPropertyEditorNode(
-    IReadOnlyList<AgentUiPropertyTarget> Targets) : AgentUiNode;
+public sealed record AgentUiPropertyEditorNode(IReadOnlyList<AgentUiPropertyTarget> Targets) : AgentUiNode;
 
 // One candidate of an optionGallery. Image is a local image file, such as a PNG that render_still wrote: an absolute path,
 // a file:// URI, or a path relative to the project directory. Id is unique within the surface and is what the thread
@@ -208,21 +235,20 @@ public sealed record AgentUiOption(
     string Image,
     string? Detail = null,
     string? Badge = null,
-    AgentUiAction? Action = null);
+    AgentUiAction? Action = null
+);
 
 // Two to eight visual candidates side by side, each with its own Apply button. The applied option stays marked.
-public sealed record AgentUiOptionGalleryNode(
-    IReadOnlyList<AgentUiOption> Options) : AgentUiNode;
+public sealed record AgentUiOptionGalleryNode(IReadOnlyList<AgentUiOption> Options) : AgentUiNode;
 
-public sealed record AgentUiCompareImage(
-    string Image,
-    string? Label = null);
+public sealed record AgentUiCompareImage(string Image, string? Label = null);
 
 // Before/after comparison of two local images, with a draggable split or the two images side by side.
 public sealed record AgentUiCompareNode(
     AgentUiCompareImage Before,
     AgentUiCompareImage After,
-    AgentUiCompareMode Mode = AgentUiCompareMode.Split) : AgentUiNode;
+    AgentUiCompareMode Mode = AgentUiCompareMode.Split
+) : AgentUiNode;
 
 // The keyframe of an animated property whose easing an easing card edits, found by its position in the property's keyframes
 // or by its key time as the document reports it. Only these ids, the name and the number are stored.
@@ -232,7 +258,8 @@ public sealed record AgentUiEasingTarget(
     string? ElementId = null,
     string? SceneId = null,
     int? KeyFrameIndex = null,
-    double? KeyTimeSeconds = null) : IAgentUiObjectTarget;
+    double? KeyTimeSeconds = null
+) : IAgentUiObjectTarget;
 
 // An easing curve: a preset name or the control points [x1, y1, x2, y2] of a spline. The curve is what the card draws
 // whenever it cannot edit the target's keyframe live, so it should be the easing that keyframe had when the card was made.
@@ -240,14 +267,13 @@ public sealed record AgentUiEasingNode(
     string? Preset = null,
     IReadOnlyList<double>? Spline = null,
     AgentUiEasingTarget? Target = null,
-    string? Label = null) : AgentUiNode;
+    string? Label = null
+) : AgentUiNode;
 
 // The object a target-bound tool node edits, such as the ColorGrading effect a color_grading card adjusts, or an element
 // or drawable whose effects hold one. Only these ids are stored.
-public sealed record AgentUiToolTarget(
-    string ObjectId,
-    string? ElementId = null,
-    string? SceneId = null) : IAgentUiObjectTarget;
+public sealed record AgentUiToolTarget(string ObjectId, string? ElementId = null, string? SceneId = null)
+    : IAgentUiObjectTarget;
 
 // One of Beutl's tool tabs embedded in the card, keyed by an AgentUiEmbeddableTools id. Config holds the tab's settings
 // (modes as names or numbers, and numbers), applied when the card is shown. A target-bound tool stays on Target unless
@@ -257,7 +283,8 @@ public sealed record AgentUiToolNode(
     JsonElement? Config = null,
     AgentUiToolTarget? Target = null,
     bool FollowSelection = false,
-    string? Label = null) : AgentUiNode;
+    string? Label = null
+) : AgentUiNode;
 
 // Structured input for the agent: up to eight fields with a Submit and a Skip button. Submitting sends the answers back
 // to the agent as the user's next message, a short summary and a JSON block keyed by field id; skipping sends a short
@@ -265,7 +292,8 @@ public sealed record AgentUiToolNode(
 public sealed record AgentUiFormNode(
     IReadOnlyList<AgentUiFormField> Fields,
     string? SubmitLabel = null,
-    string? SkipLabel = null) : AgentUiNode;
+    string? SkipLabel = null
+) : AgentUiNode;
 
 // Id names the field in the answers. Required fields must be answered before the form can be submitted; a number or a
 // toggle always has a value.
@@ -288,7 +316,8 @@ public sealed record AgentUiChoiceOption(
     string? Detail = null,
     string? Image = null,
     string? Color = null,
-    string? Aspect = null);
+    string? Aspect = null
+);
 
 // Single or multiple choice. Default lists the ids selected at first; a single id may be given as a string.
 public sealed record AgentUiChoiceField(
@@ -298,7 +327,8 @@ public sealed record AgentUiChoiceField(
     bool Multiple = false,
     [property: JsonConverter(typeof(AgentUiStringListConverter))] IReadOnlyList<string>? Default = null,
     string? Help = null,
-    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+    bool Required = false
+) : AgentUiFormField(Id, Label, Help, Required);
 
 // A slider from Min to Max, snapped to Step when given. Unit is shown after the value, such as dB, ms or %.
 public sealed record AgentUiNumberField(
@@ -310,7 +340,8 @@ public sealed record AgentUiNumberField(
     string? Unit = null,
     double? Default = null,
     string? Help = null,
-    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+    bool Required = false
+) : AgentUiFormField(Id, Label, Help, Required);
 
 // One color, answered as #AARRGGBB.
 public sealed record AgentUiColorField(
@@ -318,7 +349,8 @@ public sealed record AgentUiColorField(
     string Label,
     string? Default = null,
     string? Help = null,
-    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+    bool Required = false
+) : AgentUiFormField(Id, Label, Help, Required);
 
 // Up to MaxColors colors, answered as an array of #AARRGGBB.
 public sealed record AgentUiPaletteField(
@@ -327,7 +359,8 @@ public sealed record AgentUiPaletteField(
     IReadOnlyList<string>? Default = null,
     int MaxColors = 5,
     string? Help = null,
-    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+    bool Required = false
+) : AgentUiFormField(Id, Label, Help, Required);
 
 // A time typed as Beutl's timecodes are (00:00:02.50, 00:00:02:15, 75f, 2.5s), answered in seconds. Min, Max and Default
 // are seconds.
@@ -338,7 +371,8 @@ public sealed record AgentUiDurationField(
     double? Min = null,
     double? Max = null,
     string? Help = null,
-    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+    bool Required = false
+) : AgentUiFormField(Id, Label, Help, Required);
 
 // A font family out of Options, each shown in its own font when it is installed, answered as the family name.
 public sealed record AgentUiFontField(
@@ -347,14 +381,16 @@ public sealed record AgentUiFontField(
     IReadOnlyList<string> Options,
     string? Default = null,
     string? Help = null,
-    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+    bool Required = false
+) : AgentUiFormField(Id, Label, Help, Required);
 
 public sealed record AgentUiToggleField(
     string Id,
     string Label,
     bool Default = false,
     string? Help = null,
-    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+    bool Required = false
+) : AgentUiFormField(Id, Label, Help, Required);
 
 // One line of text, answered as a string.
 public sealed record AgentUiTextField(
@@ -364,13 +400,18 @@ public sealed record AgentUiTextField(
     string? Placeholder = null,
     int MaxLength = 200,
     string? Help = null,
-    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+    bool Required = false
+) : AgentUiFormField(Id, Label, Help, Required);
 
 // Reads a list of strings or a single string as a one-item list, and always writes a list.
 internal sealed class AgentUiStringListConverter : JsonConverter<IReadOnlyList<string>>
 {
-    public override IReadOnlyList<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-        => reader.TokenType == JsonTokenType.String
+    public override IReadOnlyList<string>? Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options
+    ) =>
+        reader.TokenType == JsonTokenType.String
             ? [reader.GetString()!]
             : JsonSerializer.Deserialize<List<string>>(ref reader, options);
 
@@ -391,8 +432,14 @@ public static class AgentUiFormValues
         argb = 0;
         if (value is not { Length: 7 or 9 } || value[0] != '#')
             return false;
-        if (!uint.TryParse(value.AsSpan(1), System.Globalization.NumberStyles.AllowHexSpecifier,
-                System.Globalization.CultureInfo.InvariantCulture, out uint parsed))
+        if (
+            !uint.TryParse(
+                value.AsSpan(1),
+                System.Globalization.NumberStyles.AllowHexSpecifier,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out uint parsed
+            )
+        )
             return false;
         argb = value.Length == 7 ? 0xFF000000 | parsed : parsed;
         return true;
@@ -411,9 +458,22 @@ public static class AgentUiFormValues
         if (colon <= 0 || colon != value.LastIndexOf(':'))
             return false;
         const System.Globalization.NumberStyles style = System.Globalization.NumberStyles.AllowDecimalPoint;
-        if (!double.TryParse(value.AsSpan(0, colon), style, System.Globalization.CultureInfo.InvariantCulture, out double width)
-            || !double.TryParse(value.AsSpan(colon + 1), style, System.Globalization.CultureInfo.InvariantCulture, out double height)
-            || width <= 0 || height <= 0)
+        if (
+            !double.TryParse(
+                value.AsSpan(0, colon),
+                style,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out double width
+            )
+            || !double.TryParse(
+                value.AsSpan(colon + 1),
+                style,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out double height
+            )
+            || width <= 0
+            || height <= 0
+        )
             return false;
         ratio = width / height;
         return ratio is >= 1 / AgentUiSurfaceLimits.MaxFormAspectRatio and <= AgentUiSurfaceLimits.MaxFormAspectRatio;
@@ -432,8 +492,7 @@ public sealed record AgentUiNavigateAction(string Label, string Uri, bool Primar
 public sealed record AgentUiPromptAction(string Label, string Prompt, bool Primary = false)
     : AgentUiAction(Label, Primary);
 
-public sealed record AgentUiCopyAction(string Label, string Text, bool Primary = false)
-    : AgentUiAction(Label, Primary);
+public sealed record AgentUiCopyAction(string Label, string Text, bool Primary = false) : AgentUiAction(Label, Primary);
 
 public static class AgentUiSurfaceValidator
 {
@@ -447,7 +506,9 @@ public static class AgentUiSurfaceValidator
         }
 
         if (surface.Version != AgentUiSurfaceLimits.CurrentSchemaVersion)
-            errors.Add($"Unsupported uiVersion '{surface.Version}'. Expected {AgentUiSurfaceLimits.CurrentSchemaVersion}.");
+            errors.Add(
+                $"Unsupported uiVersion '{surface.Version}'. Expected {AgentUiSurfaceLimits.CurrentSchemaVersion}."
+            );
 
         ValidateRequiredText(surface.SurfaceId, "surfaceId", AgentUiSurfaceLimits.MaxTitleLength, errors);
         ValidateRequiredText(surface.Title, "title", AgentUiSurfaceLimits.MaxTitleLength, errors);
@@ -488,7 +549,13 @@ public static class AgentUiSurfaceValidator
         return uri.Host is "time" or "element" or "object" or "scene";
     }
 
-    private static void ValidateNode(AgentUiNode? node, string path, int depth, ValidationState state, List<string> errors)
+    private static void ValidateNode(
+        AgentUiNode? node,
+        string path,
+        int depth,
+        ValidationState state,
+        List<string> errors
+    )
     {
         if (node is null)
         {
@@ -547,10 +614,22 @@ public static class AgentUiSurfaceValidator
                         errors.Add($"{path}.items[{i}] must not be null.");
                         continue;
                     }
-                    ValidateRequiredText(item.Label, $"{path}.items[{i}].label", AgentUiSurfaceLimits.MaxTitleLength, errors);
-                    ValidateRequiredText(item.Value, $"{path}.items[{i}].value", AgentUiSurfaceLimits.MaxTextLength, errors);
+                    ValidateRequiredText(
+                        item.Label,
+                        $"{path}.items[{i}].label",
+                        AgentUiSurfaceLimits.MaxTitleLength,
+                        errors
+                    );
+                    ValidateRequiredText(
+                        item.Value,
+                        $"{path}.items[{i}].value",
+                        AgentUiSurfaceLimits.MaxTextLength,
+                        errors
+                    );
                     if (item.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
-                        errors.Add($"{path}.items[{i}].detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                        errors.Add(
+                            $"{path}.items[{i}].detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters."
+                        );
                 }
                 break;
 
@@ -576,11 +655,20 @@ public static class AgentUiSurfaceValidator
                         errors.Add($"{path}.items[{i}] must not be null.");
                         continue;
                     }
-                    ValidateRequiredText(item.Title, $"{path}.items[{i}].title", AgentUiSurfaceLimits.MaxTitleLength, errors);
+                    ValidateRequiredText(
+                        item.Title,
+                        $"{path}.items[{i}].title",
+                        AgentUiSurfaceLimits.MaxTitleLength,
+                        errors
+                    );
                     if (item.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
-                        errors.Add($"{path}.items[{i}].detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                        errors.Add(
+                            $"{path}.items[{i}].detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters."
+                        );
                     if (item.Badge is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
-                        errors.Add($"{path}.items[{i}].badge exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+                        errors.Add(
+                            $"{path}.items[{i}].badge exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters."
+                        );
                     if (item.Action is { } itemAction)
                         ValidateAction(itemAction, $"{path}.items[{i}].action", state, errors);
                 }
@@ -614,7 +702,9 @@ public static class AgentUiSurfaceValidator
 
             case AgentUiToolNode tool:
                 if (++state.ToolCount > AgentUiSurfaceLimits.MaxToolNodes)
-                    errors.Add($"{path} exceeds the maximum of {AgentUiSurfaceLimits.MaxToolNodes} tool nodes per surface.");
+                    errors.Add(
+                        $"{path} exceeds the maximum of {AgentUiSurfaceLimits.MaxToolNodes} tool nodes per surface."
+                    );
                 ValidateTool(tool, path, errors);
                 break;
 
@@ -650,7 +740,12 @@ public static class AgentUiSurfaceValidator
         }
     }
 
-    private static void ValidateOptionGallery(AgentUiOptionGalleryNode gallery, string path, ValidationState state, List<string> errors)
+    private static void ValidateOptionGallery(
+        AgentUiOptionGalleryNode gallery,
+        string path,
+        ValidationState state,
+        List<string> errors
+    )
     {
         if (gallery.Options is null || gallery.Options.Count < AgentUiSurfaceLimits.MinGalleryOptions)
         {
@@ -670,8 +765,13 @@ public static class AgentUiSurfaceValidator
                 continue;
             }
 
-            if (ValidateRequiredText(option.Id, $"{itemPath}.id", AgentUiSurfaceLimits.MaxTitleLength, errors) && !state.OptionIds.Add(option.Id))
-                errors.Add($"{itemPath}.id '{option.Id}' is used by another option; option ids must be unique within the surface.");
+            if (
+                ValidateRequiredText(option.Id, $"{itemPath}.id", AgentUiSurfaceLimits.MaxTitleLength, errors)
+                && !state.OptionIds.Add(option.Id)
+            )
+                errors.Add(
+                    $"{itemPath}.id '{option.Id}' is used by another option; option ids must be unique within the surface."
+                );
 
             ValidateRequiredText(option.Title, $"{itemPath}.title", AgentUiSurfaceLimits.MaxTitleLength, errors);
             if (option.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
@@ -697,8 +797,10 @@ public static class AgentUiSurfaceValidator
 
         if (easing.Preset is { } preset && !AgentUiEasingPresets.IsKnown(preset))
         {
-            errors.Add($"{path}.preset '{(preset.Length > 64 ? preset[..64] : preset)}' is not a Beutl easing. Use a bare name such as "
-                       + "LinearEasing, SineEaseOut, CubicEaseInOut, BackEaseOut, or BounceEaseOut, or give a spline.");
+            errors.Add(
+                $"{path}.preset '{(preset.Length > 64 ? preset[..64] : preset)}' is not a Beutl easing. Use a bare name such as "
+                    + "LinearEasing, SineEaseOut, CubicEaseInOut, BackEaseOut, or BounceEaseOut, or give a spline."
+            );
         }
 
         if (easing.Spline is { } spline)
@@ -717,7 +819,9 @@ public static class AgentUiSurfaceValidator
                     else if (i % 2 == 0 && value is < 0 or > 1)
                         errors.Add($"{path}.spline[{i}] is an x coordinate and must be between 0 and 1.");
                     else if (Math.Abs(value) > AgentUiSurfaceLimits.MaxEasingSplineMagnitude)
-                        errors.Add($"{path}.spline[{i}] must be between -{AgentUiSurfaceLimits.MaxEasingSplineMagnitude} and {AgentUiSurfaceLimits.MaxEasingSplineMagnitude}.");
+                        errors.Add(
+                            $"{path}.spline[{i}] must be between -{AgentUiSurfaceLimits.MaxEasingSplineMagnitude} and {AgentUiSurfaceLimits.MaxEasingSplineMagnitude}."
+                        );
                 }
             }
         }
@@ -738,10 +842,14 @@ public static class AgentUiSurfaceValidator
 
         if (target.KeyFrameIndex is { } index && index is < 0 or > AgentUiSurfaceLimits.MaxKeyFrameIndex)
             errors.Add($"{targetPath}.keyFrameIndex must be between 0 and {AgentUiSurfaceLimits.MaxKeyFrameIndex}.");
-        if (target.KeyTimeSeconds is { } seconds
-            && (!double.IsFinite(seconds) || Math.Abs(seconds) > AgentUiSurfaceLimits.MaxKeyTimeSeconds))
+        if (
+            target.KeyTimeSeconds is { } seconds
+            && (!double.IsFinite(seconds) || Math.Abs(seconds) > AgentUiSurfaceLimits.MaxKeyTimeSeconds)
+        )
         {
-            errors.Add($"{targetPath}.keyTimeSeconds must be a finite number of seconds within ±{AgentUiSurfaceLimits.MaxKeyTimeSeconds}.");
+            errors.Add(
+                $"{targetPath}.keyTimeSeconds must be a finite number of seconds within ±{AgentUiSurfaceLimits.MaxKeyTimeSeconds}."
+            );
         }
     }
 
@@ -754,7 +862,9 @@ public static class AgentUiSurfaceValidator
         else if (!AgentUiEmbeddableTools.IsKnown(tool.ToolId))
         {
             string id = tool.ToolId.Length > 64 ? tool.ToolId[..64] : tool.ToolId;
-            errors.Add($"{path}.toolId '{id}' is not an embeddable tool. Use one of {string.Join(", ", AgentUiEmbeddableTools.Ids)}.");
+            errors.Add(
+                $"{path}.toolId '{id}' is not an embeddable tool. Use one of {string.Join(", ", AgentUiEmbeddableTools.Ids)}."
+            );
         }
 
         if (tool.Config is { } config)
@@ -798,7 +908,10 @@ public static class AgentUiSurfaceValidator
                 errors.Add($"{path} exceeds the maximum of {AgentUiSurfaceLimits.MaxToolConfigProperties} settings.");
                 break;
             }
-            if (property.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False))
+            if (
+                property.Value.ValueKind
+                is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
+            )
             {
                 string name = property.Name.Length > 64 ? property.Name[..64] : property.Name;
                 errors.Add($"{path}.{name} must be a string, a number or a boolean.");
@@ -831,9 +944,13 @@ public static class AgentUiSurfaceValidator
             }
 
             if (!IsFieldId(field.Id))
-                errors.Add($"{fieldPath}.id must be 1 to {AgentUiSurfaceLimits.MaxFormFieldIdLength} letters, digits, '_', '-' or '.', starting with a letter or '_'.");
+                errors.Add(
+                    $"{fieldPath}.id must be 1 to {AgentUiSurfaceLimits.MaxFormFieldIdLength} letters, digits, '_', '-' or '.', starting with a letter or '_'."
+                );
             else if (!ids.Add(field.Id))
-                errors.Add($"{fieldPath}.id '{field.Id}' is used by another field; field ids must be unique within the form.");
+                errors.Add(
+                    $"{fieldPath}.id '{field.Id}' is used by another field; field ids must be unique within the form."
+                );
 
             ValidateRequiredText(field.Label, $"{fieldPath}.label", AgentUiSurfaceLimits.MaxTitleLength, errors);
             if (field.Help is not null && string.IsNullOrWhiteSpace(field.Help))
@@ -855,7 +972,9 @@ public static class AgentUiSurfaceValidator
                     break;
                 case AgentUiPaletteField palette:
                     if (palette.MaxColors is < 1 or > AgentUiSurfaceLimits.MaxFormPaletteColors)
-                        errors.Add($"{fieldPath}.maxColors must be between 1 and {AgentUiSurfaceLimits.MaxFormPaletteColors}.");
+                        errors.Add(
+                            $"{fieldPath}.maxColors must be between 1 and {AgentUiSurfaceLimits.MaxFormPaletteColors}."
+                        );
                     if (palette.Default is { } colors)
                     {
                         if (colors.Count > palette.MaxColors)
@@ -877,11 +996,15 @@ public static class AgentUiSurfaceValidator
                     break;
                 case AgentUiTextField text:
                     if (text.MaxLength is < 1 or > AgentUiSurfaceLimits.MaxFormTextLength)
-                        errors.Add($"{fieldPath}.maxLength must be between 1 and {AgentUiSurfaceLimits.MaxFormTextLength}.");
+                        errors.Add(
+                            $"{fieldPath}.maxLength must be between 1 and {AgentUiSurfaceLimits.MaxFormTextLength}."
+                        );
                     else if (text.Default is { } defaultText && defaultText.Length > text.MaxLength)
                         errors.Add($"{fieldPath}.default is longer than maxLength ({text.MaxLength}).");
                     if (text.Placeholder is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
-                        errors.Add($"{fieldPath}.placeholder exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+                        errors.Add(
+                            $"{fieldPath}.placeholder exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters."
+                        );
                     break;
                 default:
                     errors.Add($"{fieldPath} uses an unsupported field type '{field.GetType().Name}'.");
@@ -911,14 +1034,18 @@ public static class AgentUiSurfaceValidator
                 continue;
             }
 
-            if (ValidateRequiredText(option.Id, $"{optionPath}.id", AgentUiSurfaceLimits.MaxTitleLength, errors) && !ids.Add(option.Id))
+            if (
+                ValidateRequiredText(option.Id, $"{optionPath}.id", AgentUiSurfaceLimits.MaxTitleLength, errors)
+                && !ids.Add(option.Id)
+            )
                 errors.Add($"{optionPath}.id '{option.Id}' is used by another option of this field.");
 
             ValidateRequiredText(option.Label, $"{optionPath}.label", AgentUiSurfaceLimits.MaxTitleLength, errors);
             if (option.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
                 errors.Add($"{optionPath}.detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
 
-            int visuals = (option.Image is null ? 0 : 1) + (option.Color is null ? 0 : 1) + (option.Aspect is null ? 0 : 1);
+            int visuals =
+                (option.Image is null ? 0 : 1) + (option.Color is null ? 0 : 1) + (option.Aspect is null ? 0 : 1);
             if (visuals > 1)
                 errors.Add($"{optionPath} may show only one of image, color and aspect.");
             if (option.Image is not null)
@@ -927,8 +1054,10 @@ public static class AgentUiSurfaceValidator
                 errors.Add($"{optionPath}.color must be a color as #RRGGBB or #AARRGGBB.");
             if (option.Aspect is not null && !AgentUiFormValues.TryParseAspect(option.Aspect, out _))
             {
-                errors.Add($"{optionPath}.aspect must be a ratio such as 16:9, 9:16, 1:1 or 2.39:1, no wider or taller than "
-                           + $"{AgentUiSurfaceLimits.MaxFormAspectRatio}:1.");
+                errors.Add(
+                    $"{optionPath}.aspect must be a ratio such as 16:9, 9:16, 1:1 or 2.39:1, no wider or taller than "
+                        + $"{AgentUiSurfaceLimits.MaxFormAspectRatio}:1."
+                );
             }
         }
 
@@ -972,7 +1101,10 @@ public static class AgentUiSurfaceValidator
         else if (boundsValid && number.Step is { } validStep && validStep > number.Max - number.Min)
             errors.Add($"{path}.step must not be larger than max - min.");
 
-        if (number.Default is { } value && (!double.IsFinite(value) || (boundsValid && (value < number.Min || value > number.Max))))
+        if (
+            number.Default is { } value
+            && (!double.IsFinite(value) || (boundsValid && (value < number.Min || value > number.Max)))
+        )
             errors.Add($"{path}.default must be between min and max.");
 
         if (number.Unit is not null && string.IsNullOrWhiteSpace(number.Unit))
@@ -983,8 +1115,9 @@ public static class AgentUiSurfaceValidator
 
     private static void ValidateDurationField(AgentUiDurationField duration, string path, List<string> errors)
     {
-        static bool IsSeconds(double? value)
-            => value is not { } seconds || (double.IsFinite(seconds) && seconds is >= 0 and <= AgentUiSurfaceLimits.MaxKeyTimeSeconds);
+        static bool IsSeconds(double? value) =>
+            value is not { } seconds
+            || (double.IsFinite(seconds) && seconds is >= 0 and <= AgentUiSurfaceLimits.MaxKeyTimeSeconds);
 
         string range = $"a number of seconds from 0 to {AgentUiSurfaceLimits.MaxKeyTimeSeconds}";
         bool valid = true;
@@ -1005,7 +1138,11 @@ public static class AgentUiSurfaceValidator
         }
         if (!IsSeconds(duration.Default))
             errors.Add($"{path}.default must be {range}.");
-        else if (valid && duration.Default is { } value && (value < (duration.Min ?? 0) || value > (duration.Max ?? double.MaxValue)))
+        else if (
+            valid
+            && duration.Default is { } value
+            && (value < (duration.Min ?? 0) || value > (duration.Max ?? double.MaxValue))
+        )
             errors.Add($"{path}.default must be between min and max.");
     }
 
@@ -1013,7 +1150,9 @@ public static class AgentUiSurfaceValidator
     {
         if (font.Options is null || font.Options.Count < AgentUiSurfaceLimits.MinFormChoiceOptions)
         {
-            errors.Add($"{path}.options must contain at least {AgentUiSurfaceLimits.MinFormChoiceOptions} font family names.");
+            errors.Add(
+                $"{path}.options must contain at least {AgentUiSurfaceLimits.MinFormChoiceOptions} font family names."
+            );
             return;
         }
         if (font.Options.Count > AgentUiSurfaceLimits.MaxFormChoiceOptions)
@@ -1023,7 +1162,10 @@ public static class AgentUiSurfaceValidator
         for (int i = 0; i < font.Options.Count; i++)
         {
             string? name = font.Options[i];
-            if (ValidateRequiredText(name, $"{path}.options[{i}]", AgentUiSurfaceLimits.MaxTitleLength, errors) && !names.Add(name))
+            if (
+                ValidateRequiredText(name, $"{path}.options[{i}]", AgentUiSurfaceLimits.MaxTitleLength, errors)
+                && !names.Add(name)
+            )
                 errors.Add($"{path}.options[{i}] names '{name}' twice.");
         }
 
@@ -1043,12 +1185,20 @@ public static class AgentUiSurfaceValidator
 
     private static void ValidatePropertyName(string? name, string path, List<string> errors)
     {
-        if (ValidateRequiredText(name, $"{path}.propertyName", AgentUiSurfaceLimits.MaxTitleLength, errors) && !IsPropertyName(name))
+        if (
+            ValidateRequiredText(name, $"{path}.propertyName", AgentUiSurfaceLimits.MaxTitleLength, errors)
+            && !IsPropertyName(name)
+        )
             errors.Add($"{path}.propertyName must be a property name such as \"Opacity\".");
     }
 
     // A required text must not be blank and holds at most maxLength characters; false when it added an error.
-    private static bool ValidateRequiredText([NotNullWhen(true)] string? value, string path, int maxLength, List<string> errors)
+    private static bool ValidateRequiredText(
+        [NotNullWhen(true)] string? value,
+        string path,
+        int maxLength,
+        List<string> errors
+    )
     {
         if (string.IsNullOrWhiteSpace(value))
             errors.Add($"{path} must not be empty.");
@@ -1097,8 +1247,13 @@ public static class AgentUiSurfaceValidator
     // values that can never be a local file.
     private static void ValidateImage(string? image, string path, List<string> errors)
     {
-        if (ValidateRequiredText(image, path, AgentUiSurfaceLimits.MaxTextLength, errors) && !IsLocalImageReference(image))
-            errors.Add($"{path} must be a local image file path (absolute, file://, or relative to the project), not a URL or data URI.");
+        if (
+            ValidateRequiredText(image, path, AgentUiSurfaceLimits.MaxTextLength, errors)
+            && !IsLocalImageReference(image)
+        )
+            errors.Add(
+                $"{path} must be a local image file path (absolute, file://, or relative to the project), not a URL or data URI."
+            );
     }
 
     private static bool IsLocalImageReference(string? value)
@@ -1112,8 +1267,7 @@ public static class AgentUiSurfaceValidator
         return true;
     }
 
-    private static bool IsId(string? value)
-        => Guid.TryParse(value, out Guid id) && id != Guid.Empty;
+    private static bool IsId(string? value) => Guid.TryParse(value, out Guid id) && id != Guid.Empty;
 
     private static bool IsPropertyName(string value)
     {
@@ -1152,7 +1306,9 @@ public static class AgentUiSurfaceValidator
         {
             case AgentUiNavigateAction navigate:
                 if (!IsSafeNavigationUri(navigate.Uri))
-                    errors.Add($"{path}.uri must be a valid beutl://time, beutl://element, beutl://object, or beutl://scene URI.");
+                    errors.Add(
+                        $"{path}.uri must be a valid beutl://time, beutl://element, beutl://object, or beutl://scene URI."
+                    );
                 break;
             case AgentUiPromptAction prompt:
                 ValidateRequiredText(prompt.Prompt, $"{path}.prompt", AgentUiSurfaceLimits.MaxPromptLength, errors);
@@ -1191,7 +1347,11 @@ internal static class AgentUiSurfaceMigrations
 
     // Returns null when a step between the two versions is missing.
     internal static JsonObject? Upgrade(
-        JsonObject surface, int fromVersion, int toVersion, IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> steps)
+        JsonObject surface,
+        int fromVersion,
+        int toVersion,
+        IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> steps
+    )
     {
         for (int version = fromVersion; version < toVersion; version++)
         {
@@ -1207,14 +1367,14 @@ internal static class AgentUiSurfaceMigrations
 
 public static class AgentUiSurfaceCodec
 {
-    public static JsonElement ToJsonElement(AgentUiSurface surface)
-        => JsonSerializer.SerializeToElement(surface, AgentJson.StoredOptions);
+    public static JsonElement ToJsonElement(AgentUiSurface surface) =>
+        JsonSerializer.SerializeToElement(surface, AgentJson.StoredOptions);
 
-    public static AgentUiNode? DeserializeNode(JsonElement element)
-        => element.Deserialize<AgentUiNode>(AgentJson.StoredOptions);
+    public static AgentUiNode? DeserializeNode(JsonElement element) =>
+        element.Deserialize<AgentUiNode>(AgentJson.StoredOptions);
 
-    public static IReadOnlyList<AgentUiAction>? DeserializeActions(JsonElement element)
-        => element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.StoredOptions);
+    public static IReadOnlyList<AgentUiAction>? DeserializeActions(JsonElement element) =>
+        element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.StoredOptions);
 
     // For tests: reads a surface from its JSON text as TryDeserialize(JsonElement) does.
     internal static bool TryDeserialize(string json, out AgentUiSurface? surface)
@@ -1255,7 +1415,11 @@ public static class AgentUiSurfaceCodec
         try
         {
             JsonObject? upgraded = AgentUiSurfaceMigrations.Upgrade(
-                JsonObject.Create(element.Clone())!, from, AgentUiSurfaceLimits.CurrentSchemaVersion, AgentUiSurfaceMigrations.Steps);
+                JsonObject.Create(element.Clone())!,
+                from,
+                AgentUiSurfaceLimits.CurrentSchemaVersion,
+                AgentUiSurfaceMigrations.Steps
+            );
             return upgraded is not null
                 && TryDeserialize(JsonSerializer.SerializeToElement(upgraded, AgentJson.StoredOptions), out surface);
         }
@@ -1311,8 +1475,7 @@ public static class AgentUiSurfaceCodec
 
         // The envelope's uiVersion must be readable too; the surface's own version picks the migration steps.
         hasSurfacePayload = true;
-        if (hasUiVersion
-            && (ReadVersion(root, "uiVersion") is not { } uiVersion || !IsSupportedVersion(uiVersion)))
+        if (hasUiVersion && (ReadVersion(root, "uiVersion") is not { } uiVersion || !IsSupportedVersion(uiVersion)))
             return false;
 
         return hasSurface && TryReadPersisted(wrapped, out surface);
@@ -1329,8 +1492,13 @@ public static class AgentUiSurfaceCodec
         {
             using var doc = JsonDocument.Parse(text);
             JsonElement root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || (root.TryGetProperty("isSuccess", out JsonElement isSuccess) && isSuccess.ValueKind == JsonValueKind.False))
+            if (
+                root.ValueKind != JsonValueKind.Object
+                || (
+                    root.TryGetProperty("isSuccess", out JsonElement isSuccess)
+                    && isSuccess.ValueKind == JsonValueKind.False
+                )
+            )
                 return false;
 
             if (root.TryGetProperty("value", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object)
@@ -1344,11 +1512,14 @@ public static class AgentUiSurfaceCodec
         }
     }
 
-    private static bool IsSupportedVersion(int version)
-        => version is >= AgentUiSurfaceLimits.MinSupportedSchemaVersion and <= AgentUiSurfaceLimits.CurrentSchemaVersion;
+    private static bool IsSupportedVersion(int version) =>
+        version is >= AgentUiSurfaceLimits.MinSupportedSchemaVersion and <= AgentUiSurfaceLimits.CurrentSchemaVersion;
 
     // Every build writes the version, so a surface without one, or with one that is no integer, is not read.
-    private static int? ReadVersion(JsonElement obj, string propertyName)
-        => obj.TryGetProperty(propertyName, out JsonElement value)
-            && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int version) ? version : null;
+    private static int? ReadVersion(JsonElement obj, string propertyName) =>
+        obj.TryGetProperty(propertyName, out JsonElement value)
+        && value.ValueKind == JsonValueKind.Number
+        && value.TryGetInt32(out int version)
+            ? version
+            : null;
 }

@@ -30,7 +30,8 @@ public class UnknownTypeElementTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     // The scenario of b-editor/beutl#2855: an element holds an object from a plugin that is not installed, and a
@@ -59,10 +60,23 @@ public class UnknownTypeElementTests
         Element restoredElement = restored.Children.Single();
         var shape = (RectShape)restoredElement.Objects[0];
         using var harness = new HistoryHarness(restored);
-        var resize = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
-        resize.Resize(restored,
-            [new ElementResizeRequest(restoredElement, MediaTime.FromSeconds(2), restoredElement.Length.Value, restoredElement.ZIndex.Value)],
-            ripple: false);
+        var resize = new ElementResizeService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
+        resize.Resize(
+            restored,
+            [
+                new ElementResizeRequest(
+                    restoredElement,
+                    MediaTime.FromSeconds(2),
+                    restoredElement.Length.Value,
+                    restoredElement.ZIndex.Value
+                ),
+            ],
+            ripple: false
+        );
         shape.Width.Value = 20;
         harness.History.Commit("Edit around the unavailable object");
         CoreSerializer.StoreToUri(restored, sceneUri);
@@ -80,8 +94,11 @@ public class UnknownTypeElementTests
             Assert.That(ElementEditability.IsEditable(restoredElement), Is.True);
             Assert.That(reopened.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
             Assert.That(((RectShape)reopened.Objects[0]).Width.Value, Is.EqualTo(20));
-            Assert.That(JsonNode.DeepEquals(savedObjects[1], unavailableJson), Is.True,
-                "The rest of the object whose type is missing is saved as it was read.");
+            Assert.That(
+                JsonNode.DeepEquals(savedObjects[1], unavailableJson),
+                Is.True,
+                "The rest of the object whose type is missing is saved as it was read."
+            );
             Assert.That(JsonNode.DeepEquals(saved["FutureClip"], json["FutureClip"]), Is.True);
             Assert.That(savedObjects[0]!["FutureShape"]!.GetValue<int>(), Is.EqualTo(3));
             Assert.That(reopened.Objects[1], Is.InstanceOf<IFallback>());
@@ -94,7 +111,15 @@ public class UnknownTypeElementTests
     {
         var sceneUri = new Uri(Path.Combine(_root, "scene.scene"));
         var scene = new Scene(64, 64, "Scene") { Uri = sceneUri };
-        string[] names = ["missing-type", "unreadable-easing", "unparsable", "dropped-fallback", "node-tree", "unknown-operator"];
+        string[] names =
+        [
+            "missing-type",
+            "unreadable-easing",
+            "unparsable",
+            "dropped-fallback",
+            "node-tree",
+            "unknown-operator",
+        ];
         foreach (string name in names)
         {
             var element = new Element
@@ -110,36 +135,60 @@ public class UnknownTypeElementTests
         CoreSerializer.StoreToUri(scene, sceneUri);
         RewriteElement("missing-type", json => json[nameof(Element.Objects)]![0]!["$type"] = MissingShapeType);
         RewriteElement("unreadable-easing", json =>
-            RecoveryBlockers.AddUnreadableEasing(json[nameof(Element.Objects)]![0]!.AsObject()));
+            RecoveryBlockers.AddUnreadableEasing(json[nameof(Element.Objects)]![0]!.AsObject())
+        );
         File.WriteAllText(Path.Combine(_root, "unparsable.belm"), "{ this is not JSON");
         RewriteElement("dropped-fallback", json =>
-            json[nameof(Element.Objects)]![0]![DroppingHolder.LostKey] = new JsonObject { ["$type"] = MissingShapeType });
-        File.WriteAllText(Path.Combine(_root, "node-tree.belm"), LegacyElement(
-            useNode: true,
-            operators: new JsonArray(),
-            nodes: new JsonArray(new JsonObject { ["Id"] = Guid.NewGuid().ToString(), ["Name"] = "" })).ToJsonString());
-        File.WriteAllText(Path.Combine(_root, "unknown-operator.belm"), LegacyElement(
-            useNode: false,
-            operators: new JsonArray(new JsonObject
-            {
-                ["$type"] = "[Missing.Plugin].Source:MissingOperator",
-                ["Value"] = new JsonObject { ["$type"] = MissingShapeType, ["Size"] = 4 },
-            }),
-            nodes: new JsonArray()).ToJsonString());
+            json[nameof(Element.Objects)]![0]![DroppingHolder.LostKey] = new JsonObject { ["$type"] = MissingShapeType }
+        );
+        File.WriteAllText(
+            Path.Combine(_root, "node-tree.belm"),
+            LegacyElement(
+                    useNode: true,
+                    operators: new JsonArray(),
+                    nodes: new JsonArray(new JsonObject { ["Id"] = Guid.NewGuid().ToString(), ["Name"] = "" })
+                )
+                .ToJsonString()
+        );
+        File.WriteAllText(
+            Path.Combine(_root, "unknown-operator.belm"),
+            LegacyElement(
+                    useNode: false,
+                    operators: new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = "[Missing.Plugin].Source:MissingOperator",
+                            ["Value"] = new JsonObject { ["$type"] = MissingShapeType, ["Size"] = 4 },
+                        }
+                    ),
+                    nodes: new JsonArray()
+                )
+                .ToJsonString()
+        );
 
         Scene restored = CoreSerializer.RestoreFromUri<Scene>(sceneUri);
-        bool Kept(string name) => restored.Children
-            .Single(element => Path.GetFileNameWithoutExtension(element.Uri!.LocalPath) == name)
-            .SuppressedStorageSource is not null;
+        bool Kept(string name) =>
+            restored
+                .Children.Single(element => Path.GetFileNameWithoutExtension(element.Uri!.LocalPath) == name)
+                .SuppressedStorageSource
+                is not null;
 
         Assert.Multiple(() =>
         {
             Assert.That(Kept("missing-type"), Is.False, "A fallback saves the JSON it was read from.");
-            Assert.That(Kept("unreadable-easing"), Is.True, "An incident without a fallback has nothing to save it again.");
+            Assert.That(
+                Kept("unreadable-easing"),
+                Is.True,
+                "An incident without a fallback has nothing to save it again."
+            );
             Assert.That(Kept("unparsable"), Is.True);
             Assert.That(Kept("dropped-fallback"), Is.True, "A fallback that saving does not write would be lost.");
             Assert.That(Kept("node-tree"), Is.True, "A Beutl 1.x node tree was not migrated.");
-            Assert.That(Kept("unknown-operator"), Is.True, "The migration keeps only the Value of an operator it does not know.");
+            Assert.That(
+                Kept("unknown-operator"),
+                Is.True,
+                "The migration keeps only the Value of an operator it does not know."
+            );
         });
     }
 
@@ -176,15 +225,24 @@ public class UnknownTypeElementTests
         Assert.Multiple(() =>
         {
             Assert.That(((CoreObject)copiedFallback).Id.Value, Is.Not.EqualTo(((CoreObject)originalFallback).Id.Value));
-            Assert.That(copiedFallback.Json![nameof(CoreObject.Id)]!.GetValue<string>(),
-                Is.EqualTo(((CoreObject)copiedFallback).Id.Value.ToString()));
+            Assert.That(
+                copiedFallback.Json![nameof(CoreObject.Id)]!.GetValue<string>(),
+                Is.EqualTo(((CoreObject)copiedFallback).Id.Value.ToString())
+            );
             Assert.That(copiedNestedId, Is.Not.EqualTo(nestedId.ToString()));
-            Assert.That(copiedFallback.Json!["Target"]!.GetValue<string>(), Is.EqualTo(copiedNestedId),
-                "A reference inside the copy follows the Id it was given.");
-            Assert.That(copiedJson["FutureClip"]![nameof(CoreObject.Id)]!.GetValue<string>(),
-                Is.Not.EqualTo(unknownId.ToString()));
-            Assert.That(originalFallback.Json!["Child"]![nameof(CoreObject.Id)]!.GetValue<string>(),
-                Is.EqualTo(nestedId.ToString()));
+            Assert.That(
+                copiedFallback.Json!["Target"]!.GetValue<string>(),
+                Is.EqualTo(copiedNestedId),
+                "A reference inside the copy follows the Id it was given."
+            );
+            Assert.That(
+                copiedJson["FutureClip"]![nameof(CoreObject.Id)]!.GetValue<string>(),
+                Is.Not.EqualTo(unknownId.ToString())
+            );
+            Assert.That(
+                originalFallback.Json!["Child"]![nameof(CoreObject.Id)]!.GetValue<string>(),
+                Is.EqualTo(nestedId.ToString())
+            );
         });
     }
 
@@ -197,17 +255,18 @@ public class UnknownTypeElementTests
     }
 
     // An element as Beutl 1.x wrote it: operators under Operation, and a node tree drawn when UseNode is on.
-    private static JsonObject LegacyElement(bool useNode, JsonArray operators, JsonArray nodes) => new()
-    {
-        [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
-        [nameof(CoreObject.Name)] = "",
-        [nameof(Element.Start)] = "00:00:02",
-        [nameof(Element.Length)] = "00:00:01",
-        [nameof(Element.ZIndex)] = 1,
-        ["UseNode"] = useNode,
-        ["Operation"] = new JsonObject { ["Children"] = operators },
-        ["NodeTree"] = new JsonObject { ["Nodes"] = nodes },
-    };
+    private static JsonObject LegacyElement(bool useNode, JsonArray operators, JsonArray nodes) =>
+        new()
+        {
+            [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
+            [nameof(CoreObject.Name)] = "",
+            [nameof(Element.Start)] = "00:00:02",
+            [nameof(Element.Length)] = "00:00:01",
+            [nameof(Element.ZIndex)] = 1,
+            ["UseNode"] = useNode,
+            ["Operation"] = new JsonObject { ["Children"] = operators },
+            ["NodeTree"] = new JsonObject { ["Nodes"] = nodes },
+        };
 
     // Reads a transform it then drops, as a type might that reads a value it does not keep. A fallback for that
     // transform would not be saved.

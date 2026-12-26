@@ -6,29 +6,66 @@ public sealed partial class SkslSource
 {
     private sealed class CurrentPixelValidator
     {
-        private static readonly HashSet<string> s_precisionQualifiers =
-            new(StringComparer.Ordinal) { "lowp", "mediump", "highp" };
+        private static readonly HashSet<string> s_precisionQualifiers = new(StringComparer.Ordinal)
+        {
+            "lowp",
+            "mediump",
+            "highp",
+        };
 
         private static readonly HashSet<string> s_valueTypes = new(StringComparer.Ordinal)
         {
             "bool",
-            "int", "int2", "int3", "int4",
-            "uint", "uint2", "uint3", "uint4",
-            "half", "half2", "half3", "half4",
-            "float", "float2", "float3", "float4",
-            "half2x2", "half3x3", "half4x4",
-            "float2x2", "float3x3", "float4x4",
-            "mat2", "mat3", "mat4",
+            "int",
+            "int2",
+            "int3",
+            "int4",
+            "uint",
+            "uint2",
+            "uint3",
+            "uint4",
+            "half",
+            "half2",
+            "half3",
+            "half4",
+            "float",
+            "float2",
+            "float3",
+            "float4",
+            "half2x2",
+            "half3x3",
+            "half4x4",
+            "float2x2",
+            "float3x3",
+            "float4x4",
+            "mat2",
+            "mat3",
+            "mat4",
         };
 
         private static readonly HashSet<string> s_uniformTypes = new(StringComparer.Ordinal)
         {
-            "int", "int2", "int3", "int4",
-            "half", "half2", "half3", "half4",
-            "float", "float2", "float3", "float4",
-            "half2x2", "half3x3", "half4x4",
-            "float2x2", "float3x3", "float4x4",
-            "mat2", "mat3", "mat4",
+            "int",
+            "int2",
+            "int3",
+            "int4",
+            "half",
+            "half2",
+            "half3",
+            "half4",
+            "float",
+            "float2",
+            "float3",
+            "float4",
+            "half2x2",
+            "half3x3",
+            "half4x4",
+            "float2x2",
+            "float3x3",
+            "float4x4",
+            "mat2",
+            "mat3",
+            "mat4",
             "shader",
         };
 
@@ -36,26 +73,88 @@ public sealed partial class SkslSource
         // accepted. In particular, derivative, sample, coordinate and stage-interface built-ins are absent.
         private static readonly HashSet<string> s_valueBuiltins = new(StringComparer.Ordinal)
         {
-            "abs", "acos", "all", "any", "asin", "atan", "atan2",
-            "ceil", "clamp", "cos", "cross", "degrees", "determinant", "distance", "dot",
-            "equal", "exp", "exp2", "faceforward", "floor", "fract", "frexp",
-            "fromLinearSrgb", "inverse", "inversesqrt", "length",
-            "lessThan", "lessThanEqual", "log", "log2", "matrixCompMult", "max", "min", "mix", "mod",
-            "normalize", "not", "notEqual", "pow", "premul", "radians", "reflect", "refract", "round",
-            "saturate", "sign", "sin", "smoothstep", "sqrt", "step", "tan", "toLinearSrgb", "transpose",
-            "trunc", "unpremul",
+            "abs",
+            "acos",
+            "all",
+            "any",
+            "asin",
+            "atan",
+            "atan2",
+            "ceil",
+            "clamp",
+            "cos",
+            "cross",
+            "degrees",
+            "determinant",
+            "distance",
+            "dot",
+            "equal",
+            "exp",
+            "exp2",
+            "faceforward",
+            "floor",
+            "fract",
+            "frexp",
+            "fromLinearSrgb",
+            "inverse",
+            "inversesqrt",
+            "length",
+            "lessThan",
+            "lessThanEqual",
+            "log",
+            "log2",
+            "matrixCompMult",
+            "max",
+            "min",
+            "mix",
+            "mod",
+            "normalize",
+            "not",
+            "notEqual",
+            "pow",
+            "premul",
+            "radians",
+            "reflect",
+            "refract",
+            "round",
+            "saturate",
+            "sign",
+            "sin",
+            "smoothstep",
+            "sqrt",
+            "step",
+            "tan",
+            "toLinearSrgb",
+            "transpose",
+            "trunc",
+            "unpremul",
         };
 
         private static readonly HashSet<string> s_languageKeywords = new(StringComparer.Ordinal)
         {
-            "break", "const", "continue", "do", "else", "false", "for", "if", "return", "true",
-            "uniform", "while",
+            "break",
+            "const",
+            "continue",
+            "do",
+            "else",
+            "false",
+            "for",
+            "if",
+            "return",
+            "true",
+            "uniform",
+            "while",
         };
 
         private static readonly HashSet<string> s_forbiddenIdentifiers = new(StringComparer.Ordinal)
         {
-            "dFdx", "dFdy", "fwidth",
-            "fragCoord", "deviceCoord", "sampleCoord", "sampleCoords",
+            "dFdx",
+            "dFdy",
+            "fwidth",
+            "fragCoord",
+            "deviceCoord",
+            "sampleCoord",
+            "sampleCoords",
         };
 
         private readonly IReadOnlyList<SkslToken> _tokens;
@@ -77,7 +176,8 @@ public sealed partial class SkslSource
             if (_applyCount != 1)
             {
                 throw ValidationError(
-                    "A CurrentPixel shader must define exactly one 'half4 apply(half4 color)' entry point.");
+                    "A CurrentPixel shader must define exactly one 'half4 apply(half4 color)' entry point."
+                );
             }
 
             foreach (ExpressionRange initializer in _globalInitializers)
@@ -90,7 +190,8 @@ public sealed partial class SkslSource
 
             return new CurrentPixelValidationResult(
                 new ReadOnlyDictionary<string, SkslUniformDeclaration>(_uniforms),
-                new HashSet<string>(_globals.Keys, StringComparer.Ordinal));
+                new HashSet<string>(_globals.Keys, StringComparer.Ordinal)
+            );
         }
 
         private void ParseTopLevel()
@@ -161,7 +262,10 @@ public sealed partial class SkslSource
         {
             int index = start;
             SkipPrecision(ref index);
-            string returnType = ReadIdentifier(ref index, "CurrentPixel supports only value-returning helper functions.");
+            string returnType = ReadIdentifier(
+                ref index,
+                "CurrentPixel supports only value-returning helper functions."
+            );
             if (!s_valueTypes.Contains(returnType))
                 throw ValidationError($"CurrentPixel function return type '{returnType}' is not supported.");
 
@@ -180,12 +284,13 @@ public sealed partial class SkslSource
             if (name == "apply")
             {
                 _applyCount++;
-                if (returnType != "half4"
+                if (
+                    returnType != "half4"
                     || parameters.Count != 1
-                    || parameters[0] != new ParameterDeclaration("half4", "color", null))
+                    || parameters[0] != new ParameterDeclaration("half4", "color", null)
+                )
                 {
-                    throw ValidationError(
-                        "The CurrentPixel entry point must be exactly 'half4 apply(half4 color)'.");
+                    throw ValidationError("The CurrentPixel entry point must be exactly 'half4 apply(half4 color)'.");
                 }
             }
             else if (name == "main")
@@ -199,10 +304,7 @@ public sealed partial class SkslSource
             return closeBody + 1;
         }
 
-        private List<ParameterDeclaration> ParseParameters(
-            int start,
-            int end,
-            HashSet<string> locals)
+        private List<ParameterDeclaration> ParseParameters(int start, int end, HashSet<string> locals)
         {
             var result = new List<ParameterDeclaration>();
             if (start == end)
@@ -217,16 +319,20 @@ public sealed partial class SkslSource
                 string type = ReadIdentifier(
                     ref index,
                     "CurrentPixel function parameters require an unqualified value type.",
-                    segmentEnd);
+                    segmentEnd
+                );
                 if (!s_valueTypes.Contains(type))
                     throw ValidationError($"CurrentPixel function parameter type '{type}' is not supported.");
                 string name = ReadIdentifier(
                     ref index,
                     "Each CurrentPixel function parameter requires one name.",
-                    segmentEnd);
+                    segmentEnd
+                );
                 int? extent = ParseOptionalFixedArray(ref index, segmentEnd);
                 if (index != segmentEnd)
-                    throw ValidationError("CurrentPixel function parameters cannot use qualifiers or multi-declarators.");
+                    throw ValidationError(
+                        "CurrentPixel function parameters cannot use qualifiers or multi-declarators."
+                    );
 
                 AddLocal(name, locals);
                 result.Add(new ParameterDeclaration(type, name, extent));
@@ -261,11 +367,15 @@ public sealed partial class SkslSource
                 if (cursor == statementEnd || _tokens[cursor].Text != "=")
                 {
                     throw ValidationError(
-                        "CurrentPixel locals require a value-derived initializer and support only fixed array extents.");
+                        "CurrentPixel locals require a value-derived initializer and support only fixed array extents."
+                    );
                 }
 
                 ValidateDeclaredName(name, allowApply: false);
-                if (_globals.ContainsKey(name) || activeDeclarations.Any(local => local.Name == name && local.End > nameIndex))
+                if (
+                    _globals.ContainsKey(name)
+                    || activeDeclarations.Any(local => local.Name == name && local.End > nameIndex)
+                )
                     throw ValidationError($"CurrentPixel local '{name}' shadows another declaration.");
                 int scopeEnd = end;
                 for (int token = start; token < nameIndex; token++)
@@ -273,15 +383,18 @@ public sealed partial class SkslSource
                     if (_tokens[token].Text == "{")
                     {
                         int close = FindMatching(token, "{", "}");
-                        if (close > nameIndex) scopeEnd = Math.Min(scopeEnd, close);
+                        if (close > nameIndex)
+                            scopeEnd = Math.Min(scopeEnd, close);
                     }
                     if (_tokens[token].Text == "for" && _tokens[token + 1].Text == "(")
                     {
                         int close = FindMatching(token + 1, "(", ")");
-                        int loopEnd = _tokens[close + 1].Text == "{"
-                            ? FindMatching(close + 1, "{", "}")
-                            : FindStatementEnd(close + 1, end);
-                        if (loopEnd > nameIndex) scopeEnd = Math.Min(scopeEnd, loopEnd);
+                        int loopEnd =
+                            _tokens[close + 1].Text == "{"
+                                ? FindMatching(close + 1, "{", "}")
+                                : FindStatementEnd(close + 1, end);
+                        if (loopEnd > nameIndex)
+                            scopeEnd = Math.Min(scopeEnd, loopEnd);
                     }
                 }
                 activeDeclarations.Add((name, scopeEnd));
@@ -302,10 +415,12 @@ public sealed partial class SkslSource
                 typeIndex++;
             if (typeIndex < _tokens.Count && s_precisionQualifiers.Contains(_tokens[typeIndex].Text))
                 typeIndex++;
-            if (typeIndex + 1 >= _tokens.Count
+            if (
+                typeIndex + 1 >= _tokens.Count
                 || !_tokens[typeIndex].IsIdentifier
                 || !s_valueTypes.Contains(_tokens[typeIndex].Text)
-                || !_tokens[typeIndex + 1].IsIdentifier)
+                || !_tokens[typeIndex + 1].IsIdentifier
+            )
             {
                 return false;
             }
@@ -321,9 +436,7 @@ public sealed partial class SkslSource
             string previous = _tokens[index - 1].Text;
             if (previous is "{" or ";" or "}")
                 return true;
-            return previous == "("
-                   && index >= 2
-                   && _tokens[index - 2].Text == "for";
+            return previous == "(" && index >= 2 && _tokens[index - 2].Text == "for";
         }
 
         private void ValidateFunction(FunctionDeclaration function)
@@ -332,23 +445,23 @@ public sealed partial class SkslSource
             ValidateResourceSampling(function.BodyStart, function.BodyEnd, function.Locals);
         }
 
-        private void ValidateResourceSampling(
-            int start,
-            int end,
-            HashSet<string>? locals)
+        private void ValidateResourceSampling(int start, int end, HashSet<string>? locals)
         {
             for (int index = start; index + 2 < end; index++)
             {
                 if (_tokens[index].Text != "." || _tokens[index + 1].Text != "eval")
                     continue;
 
-                if (index == start
+                if (
+                    index == start
                     || !_tokens[index - 1].IsIdentifier
                     || Resolve(_tokens[index - 1].Text, locals) != SymbolKind.Shader
-                    || _tokens[index + 2].Text != "(")
+                    || _tokens[index + 2].Text != "("
+                )
                 {
                     throw ValidationError(
-                        "CurrentPixel resource sampling must use a directly declared shader binding followed by '.eval(...)'.");
+                        "CurrentPixel resource sampling must use a directly declared shader binding followed by '.eval(...)'."
+                    );
                 }
 
                 int close = FindMatching(index + 2, "(", ")");
@@ -358,7 +471,8 @@ public sealed partial class SkslSource
                 if (argumentStart == close || ContainsTopLevelComma(argumentStart, close))
                 {
                     throw ValidationError(
-                        "CurrentPixel resource eval requires exactly one value-coordinate expression.");
+                        "CurrentPixel resource eval requires exactly one value-coordinate expression."
+                    );
                 }
             }
         }
@@ -372,11 +486,11 @@ public sealed partial class SkslSource
                     continue;
 
                 string name = token.Text;
-                if (name.StartsWith("sk_", StringComparison.Ordinal)
-                    || s_forbiddenIdentifiers.Contains(name))
+                if (name.StartsWith("sk_", StringComparison.Ordinal) || s_forbiddenIdentifiers.Contains(name))
                 {
                     throw ValidationError(
-                        $"CurrentPixel cannot use coordinate, derivative, or stage built-in '{name}'.");
+                        $"CurrentPixel cannot use coordinate, derivative, or stage built-in '{name}'."
+                    );
                 }
 
                 if (index > start && _tokens[index - 1].Text == ".")
@@ -384,14 +498,17 @@ public sealed partial class SkslSource
                     if (name != "eval" && !IsSwizzle(name))
                     {
                         throw ValidationError(
-                            $"CurrentPixel member '{name}' is not a value swizzle or restricted resource eval.");
+                            $"CurrentPixel member '{name}' is not a value swizzle or restricted resource eval."
+                        );
                     }
                     continue;
                 }
 
-                if (s_languageKeywords.Contains(name)
+                if (
+                    s_languageKeywords.Contains(name)
                     || s_precisionQualifiers.Contains(name)
-                    || s_valueTypes.Contains(name))
+                    || s_valueTypes.Contains(name)
+                )
                 {
                     continue;
                 }
@@ -413,18 +530,22 @@ public sealed partial class SkslSource
                             throw ValidationError("CurrentPixel helper functions cannot be retained as values.");
                         break;
                     case SymbolKind.Shader:
-                        if (index + 3 >= end
+                        if (
+                            index + 3 >= end
                             || _tokens[index + 1].Text != "."
                             || _tokens[index + 2].Text != "eval"
-                            || _tokens[index + 3].Text != "(")
+                            || _tokens[index + 3].Text != "("
+                        )
                         {
                             throw ValidationError(
-                                $"CurrentPixel shader resource '{name}' may be used only through restricted '.eval(...)'.");
+                                $"CurrentPixel shader resource '{name}' may be used only through restricted '.eval(...)'."
+                            );
                         }
                         break;
                     default:
                         throw ValidationError(
-                            $"CurrentPixel identifier '{name}' is not a declared value or an allowed deterministic built-in.");
+                            $"CurrentPixel identifier '{name}' is not a declared value or an allowed deterministic built-in."
+                        );
                 }
             }
         }
@@ -456,14 +577,16 @@ public sealed partial class SkslSource
             {
                 throw ValidationError($"CurrentPixel declaration name '{name}' is reserved by the renderer.");
             }
-            if (name.StartsWith("__beutl", StringComparison.Ordinal)
+            if (
+                name.StartsWith("__beutl", StringComparison.Ordinal)
                 || IsFilterEffectBindingName(name)
                 || name.StartsWith("sk_", StringComparison.Ordinal)
                 || s_languageKeywords.Contains(name)
                 || s_precisionQualifiers.Contains(name)
                 || s_valueTypes.Contains(name)
                 || s_valueBuiltins.Contains(name)
-                || s_forbiddenIdentifiers.Contains(name))
+                || s_forbiddenIdentifiers.Contains(name)
+            )
             {
                 throw ValidationError($"CurrentPixel declaration name '{name}' cannot be renamed safely.");
             }
@@ -489,19 +612,25 @@ public sealed partial class SkslSource
             {
                 switch (_tokens[index].Text)
                 {
-                    case "(": parentheses++; break;
+                    case "(":
+                        parentheses++;
+                        break;
                     case ")":
                         if (parentheses == 0)
                             throw ValidationError("A CurrentPixel declaration crosses its containing scope.");
                         parentheses--;
                         break;
-                    case "[": brackets++; break;
+                    case "[":
+                        brackets++;
+                        break;
                     case "]":
                         if (brackets == 0)
                             throw ValidationError("A CurrentPixel declaration has an invalid array expression.");
                         brackets--;
                         break;
-                    case "{": braces++; break;
+                    case "{":
+                        braces++;
+                        break;
                     case "}":
                         if (braces == 0)
                             throw ValidationError("A CurrentPixel declaration crosses its containing block.");
@@ -524,12 +653,24 @@ public sealed partial class SkslSource
             {
                 switch (_tokens[index].Text)
                 {
-                    case "(": parentheses++; break;
-                    case ")": parentheses--; break;
-                    case "[": brackets++; break;
-                    case "]": brackets--; break;
-                    case "{": braces++; break;
-                    case "}": braces--; break;
+                    case "(":
+                        parentheses++;
+                        break;
+                    case ")":
+                        parentheses--;
+                        break;
+                    case "[":
+                        brackets++;
+                        break;
+                    case "]":
+                        brackets--;
+                        break;
+                    case "{":
+                        braces++;
+                        break;
+                    case "}":
+                        braces--;
+                        break;
                     case "," when parentheses == 0 && brackets == 0 && braces == 0:
                         return true;
                 }
@@ -545,10 +686,18 @@ public sealed partial class SkslSource
             {
                 switch (_tokens[index].Text)
                 {
-                    case "(": parentheses++; break;
-                    case ")": parentheses--; break;
-                    case "[": brackets++; break;
-                    case "]": brackets--; break;
+                    case "(":
+                        parentheses++;
+                        break;
+                    case ")":
+                        parentheses--;
+                        break;
+                    case "[":
+                        brackets++;
+                        break;
+                    case "]":
+                        brackets--;
+                        break;
                     case "," when parentheses == 0 && brackets == 0:
                         return index;
                 }
@@ -575,10 +724,12 @@ public sealed partial class SkslSource
             int end = Math.Min(limit, _tokens.Count);
             if (index >= end || _tokens[index].Text != "[")
                 return null;
-            if (index + 2 >= end
+            if (
+                index + 2 >= end
                 || !int.TryParse(_tokens[index + 1].Text, out int extent)
                 || extent <= 0
-                || _tokens[index + 2].Text != "]")
+                || _tokens[index + 2].Text != "]"
+            )
             {
                 throw ValidationError("CurrentPixel arrays require one positive fixed integer extent.");
             }
@@ -610,8 +761,8 @@ public sealed partial class SkslSource
             if (name.Length is < 1 or > 4)
                 return false;
             return IsSwizzleAlphabet(name, "xyzw")
-                   || IsSwizzleAlphabet(name, "rgba")
-                   || IsSwizzleAlphabet(name, "stpq");
+                || IsSwizzleAlphabet(name, "rgba")
+                || IsSwizzleAlphabet(name, "stpq");
         }
 
         private static bool IsSwizzleAlphabet(string value, string alphabet)
@@ -624,8 +775,7 @@ public sealed partial class SkslSource
             return true;
         }
 
-        private static ArgumentException ValidationError(string message)
-            => new(message, "source");
+        private static ArgumentException ValidationError(string message) => new(message, "source");
 
         private enum SymbolKind
         {
@@ -643,5 +793,6 @@ public sealed partial class SkslSource
 
     private sealed record CurrentPixelValidationResult(
         IReadOnlyDictionary<string, SkslUniformDeclaration> Uniforms,
-        IReadOnlySet<string> TopLevelSymbols);
+        IReadOnlySet<string> TopLevelSymbols
+    );
 }

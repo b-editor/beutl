@@ -24,20 +24,33 @@ public sealed class UiMotionTests
     // Every frame changes the opacity, so headless frames keep coming while the test waits.
     private static Task WaitUntil(Func<bool> condition, string message)
     {
-        return HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return condition();
-        }, message: message);
+        return HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return condition();
+            },
+            message: message
+        );
     }
 
     [AvaloniaTest]
     public async Task An_overlay_fades_in_with_its_surface_growing_and_hides_at_once()
     {
-        var surface = new Border { Width = 100, Height = 60, Background = Brushes.Gray };
+        var surface = new Border
+        {
+            Width = 100,
+            Height = 60,
+            Background = Brushes.Gray,
+        };
         var overlay = new Panel { IsVisible = false, Children = { surface } };
         OverlayMotion.SetSurface(overlay, surface);
-        var window = new Window { Content = overlay, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = overlay,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -47,7 +60,10 @@ public sealed class UiMotionTests
             Assert.That(overlay.IsVisible, Is.True);
             Assert.That(overlay.Opacity, Is.EqualTo(0));
             Assert.That(surface.RenderTransform, Is.TypeOf<ScaleTransform>());
-            await WaitUntil(() => overlay.Opacity == 1 && surface.RenderTransform is null, "The overlay did not settle open.");
+            await WaitUntil(
+                () => overlay.Opacity == 1 && surface.RenderTransform is null,
+                "The overlay did not settle open."
+            );
 
             // The overlays empty their lists as they close, so a fade out would show an empty card.
             OverlayMotion.SetIsOpen(overlay, false);
@@ -86,7 +102,12 @@ public sealed class UiMotionTests
         var items = new ObservableCollection<string> { "a", "b" };
         var list = new ItemsControl { ItemsSource = items };
         ItemsMotion.SetRevealsAddedItems(list, true);
-        var window = new Window { Content = list, Width = 200, Height = 200 };
+        var window = new Window
+        {
+            Content = list,
+            Width = 200,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -97,7 +118,11 @@ public sealed class UiMotionTests
             items.Add("a");
             HeadlessTestHelpers.Render();
             Control added = list.ContainerFromIndex(2)!;
-            Assert.That(list.ContainerFromIndex(0)!.Opacity, Is.EqualTo(1), "The earlier row with the same value was revealed.");
+            Assert.That(
+                list.ContainerFromIndex(0)!.Opacity,
+                Is.EqualTo(1),
+                "The earlier row with the same value was revealed."
+            );
             Assert.That(added.Opacity, Is.EqualTo(0));
             Assert.That(added.RenderTransform, Is.TypeOf<TranslateTransform>());
             await WaitUntil(() => added.Opacity == 1 && added.RenderTransform is null, "The added row did not settle.");
@@ -111,7 +136,11 @@ public sealed class UiMotionTests
             items.RemoveAt(0);
             items.Insert(1, moved);
             HeadlessTestHelpers.Render();
-            Assert.That(list.ContainerFromIndex(1)!.Opacity, Is.EqualTo(1), "A row inserted again by a reorder was revealed.");
+            Assert.That(
+                list.ContainerFromIndex(1)!.Opacity,
+                Is.EqualTo(1),
+                "A row inserted again by a reorder was revealed."
+            );
 
             // The same source filled again, as a list editor does when its list is replaced or first opened.
             items.Clear();
@@ -153,7 +182,12 @@ public sealed class UiMotionTests
         content.Bind(Visual.IsVisibleProperty, new Binding(nameof(Shown.IsShown)));
         ExpandTransitionHelper.Attach(toggle, content);
         content.DataContext = new Shown();
-        var window = new Window { Content = new StackPanel { Children = { toggle, content } }, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { toggle, content } },
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -193,7 +227,12 @@ public sealed class UiMotionTests
         content.Bind(Visual.IsVisibleProperty, new Binding(nameof(Presenter.IsShown)));
         content.DataContext = presenter;
         ExpandTransitionHelper.Attach(toggle, content);
-        var window = new Window { Content = new StackPanel { Children = { toggle, content } }, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { toggle, content } },
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -222,7 +261,12 @@ public sealed class UiMotionTests
         ExpandTransitionHelper.Attach(toggle, content);
         var host = new StackPanel { Children = { toggle, content } };
         UiMotion.SetSlides(host, false);
-        var window = new Window { Content = host, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = host,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -246,7 +290,12 @@ public sealed class UiMotionTests
         var content = new Border { Height = 40 };
         ExpandTransitionHelper.Attach(toggle, content).Dispose();
         content.IsVisible = true;
-        var window = new Window { Content = new StackPanel { Children = { toggle, content } }, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { toggle, content } },
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -266,7 +315,12 @@ public sealed class UiMotionTests
         var content = new Border { Height = 40, Background = Brushes.Gray };
         ExpandTransitionHelper.Attach(toggle, content);
         Assert.That(content.IsVisible, Is.False, "Collapsed content showed before the window opened.");
-        var window = new Window { Content = new StackPanel { Children = { toggle, content } }, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { toggle, content } },
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -275,7 +329,10 @@ public sealed class UiMotionTests
             toggle.IsChecked = true;
             Assert.That(content.IsVisible, Is.True);
             Assert.That(content.RenderTransform, Is.TypeOf<TranslateTransform>());
-            await WaitUntil(() => content.Opacity == 1 && content.RenderTransform is null, "The content did not settle open.");
+            await WaitUntil(
+                () => content.Opacity == 1 && content.RenderTransform is null,
+                "The content did not settle open."
+            );
 
             toggle.IsChecked = false;
             await WaitUntil(() => !content.IsVisible, "The content did not hide.");
@@ -290,8 +347,18 @@ public sealed class UiMotionTests
     [AvaloniaTest]
     public async Task Pop_scales_and_fades_target_then_clears_its_transform()
     {
-        var badge = new Border { Width = 60, Height = 24, Background = Brushes.Gray };
-        var window = new Window { Content = badge, Width = 200, Height = 120 };
+        var badge = new Border
+        {
+            Width = 60,
+            Height = 24,
+            Background = Brushes.Gray,
+        };
+        var window = new Window
+        {
+            Content = badge,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -300,7 +367,10 @@ public sealed class UiMotionTests
             UiMotion.Pop(badge, UiMotion.Fast);
             Assert.That(badge.Opacity, Is.EqualTo(0));
             Assert.That(badge.RenderTransform, Is.TypeOf<ScaleTransform>());
-            await WaitUntil(() => badge.Opacity == 1 && badge.RenderTransform is null, "The popped visual did not settle.");
+            await WaitUntil(
+                () => badge.Opacity == 1 && badge.RenderTransform is null,
+                "The popped visual did not settle."
+            );
         }
         finally
         {
@@ -311,13 +381,37 @@ public sealed class UiMotionTests
     [AvaloniaTest]
     public async Task RevealMotion_animates_only_when_visibility_turns_on_in_a_window()
     {
-        var initiallyShown = new Border { Width = 60, Height = 24, Background = Brushes.Gray, IsVisible = true };
+        var initiallyShown = new Border
+        {
+            Width = 60,
+            Height = 24,
+            Background = Brushes.Gray,
+            IsVisible = true,
+        };
         RevealMotion.SetMode(initiallyShown, RevealMotionMode.Pop);
-        var popTarget = new Border { Width = 60, Height = 24, Background = Brushes.Gray, IsVisible = false };
+        var popTarget = new Border
+        {
+            Width = 60,
+            Height = 24,
+            Background = Brushes.Gray,
+            IsVisible = false,
+        };
         RevealMotion.SetMode(popTarget, RevealMotionMode.Pop);
-        var slideTarget = new Border { Width = 60, Height = 24, Background = Brushes.Gray, IsVisible = false };
+        var slideTarget = new Border
+        {
+            Width = 60,
+            Height = 24,
+            Background = Brushes.Gray,
+            IsVisible = false,
+        };
         RevealMotion.SetMode(slideTarget, RevealMotionMode.Slide);
-        var fadeTarget = new Border { Width = 60, Height = 24, Background = Brushes.Gray, IsVisible = false };
+        var fadeTarget = new Border
+        {
+            Width = 60,
+            Height = 24,
+            Background = Brushes.Gray,
+            IsVisible = false,
+        };
         RevealMotion.SetMode(fadeTarget, RevealMotionMode.Fade);
 
         var window = new Window
@@ -336,12 +430,18 @@ public sealed class UiMotionTests
             popTarget.IsVisible = true;
             Assert.That(popTarget.Opacity, Is.EqualTo(0));
             Assert.That(popTarget.RenderTransform, Is.TypeOf<ScaleTransform>());
-            await WaitUntil(() => popTarget.Opacity == 1 && popTarget.RenderTransform is null, "Pop target did not settle.");
+            await WaitUntil(
+                () => popTarget.Opacity == 1 && popTarget.RenderTransform is null,
+                "Pop target did not settle."
+            );
 
             slideTarget.IsVisible = true;
             Assert.That(slideTarget.Opacity, Is.EqualTo(0));
             Assert.That(slideTarget.RenderTransform, Is.TypeOf<TranslateTransform>());
-            await WaitUntil(() => slideTarget.Opacity == 1 && slideTarget.RenderTransform is null, "Slide target did not settle.");
+            await WaitUntil(
+                () => slideTarget.Opacity == 1 && slideTarget.RenderTransform is null,
+                "Slide target did not settle."
+            );
 
             fadeTarget.IsVisible = true;
             Assert.That(fadeTarget.Opacity, Is.EqualTo(0));
@@ -366,12 +466,22 @@ public sealed class UiMotionTests
     [AvaloniaTest]
     public void RevealMotion_IsShown_leaves_the_way_it_came()
     {
-        var card = new Border { Width = 60, Height = 24, Background = Brushes.Gray };
+        var card = new Border
+        {
+            Width = 60,
+            Height = 24,
+            Background = Brushes.Gray,
+        };
         RevealMotion.SetMode(card, RevealMotionMode.Slide);
         RevealMotion.SetFrom(card, new Vector(0, 12));
         RevealMotion.SetIsShown(card, false);
         Assert.That(card.IsVisible, Is.False, "It did not hide at once outside a window.");
-        var window = new Window { Content = card, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = card,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -383,24 +493,38 @@ public sealed class UiMotionTests
             RevealMotion.SetIsShown(card, true);
             clock.Advance(underWay);
             (double opacity, double offset) = State();
-            Assert.That((card.IsVisible, opacity > 0, opacity < 1, offset > 0, offset < 12), Is.EqualTo((true, true, true, true, true)));
+            Assert.That(
+                (card.IsVisible, opacity > 0, opacity < 1, offset > 0, offset < 12),
+                Is.EqualTo((true, true, true, true, true))
+            );
             clock.Advance(UiMotion.Normal);
             Assert.That(State(), Is.EqualTo((1, 0)));
 
             RevealMotion.SetIsShown(card, false);
-            Assert.That((card.IsVisible, card.IsHitTestVisible), Is.EqualTo((true, false)), "It went at once, or can still be clicked.");
+            Assert.That(
+                (card.IsVisible, card.IsHitTestVisible),
+                Is.EqualTo((true, false)),
+                "It went at once, or can still be clicked."
+            );
             clock.Advance(underWay);
             (opacity, offset) = State();
             Assert.That((opacity > 0, opacity < 1, offset > 0, offset < 12), Is.EqualTo((true, true, true, true)));
 
             RevealMotion.SetIsShown(card, true);
-            Assert.That((State(), card.IsHitTestVisible), Is.EqualTo(((opacity, offset), true)), "It jumped as it turned back.");
+            Assert.That(
+                (State(), card.IsHitTestVisible),
+                Is.EqualTo(((opacity, offset), true)),
+                "It jumped as it turned back."
+            );
             clock.Advance(underWay + UiMotion.Normal);
             Assert.That(State(), Is.EqualTo((1, 0)));
 
             RevealMotion.SetIsShown(card, false);
             clock.Advance(underWay + UiMotion.Fast);
-            Assert.That((card.IsVisible, card.Opacity, card.RenderTransform), Is.EqualTo((false, 1d, (ITransform?)null)));
+            Assert.That(
+                (card.IsVisible, card.Opacity, card.RenderTransform),
+                Is.EqualTo((false, 1d, (ITransform?)null))
+            );
 
             // One that its window leaves while it is on its way out is gone when it comes back.
             RevealMotion.SetIsShown(card, true);
@@ -437,7 +561,13 @@ public sealed class UiMotionTests
     public async Task RevealMotion_waits_for_slow_layout_before_starting_the_clock()
     {
         var slow = new SlowMeasureControl { IsVisible = false };
-        var fadeTarget = new Border { Width = 60, Height = 24, Background = Brushes.Gray, IsVisible = false };
+        var fadeTarget = new Border
+        {
+            Width = 60,
+            Height = 24,
+            Background = Brushes.Gray,
+            IsVisible = false,
+        };
         RevealMotion.SetMode(fadeTarget, RevealMotionMode.Fade);
 
         var window = new Window
@@ -477,9 +607,20 @@ public sealed class UiMotionTests
     [AvaloniaTest]
     public void Clearing_RevealMotion_mode_mid_reveal_restores_opacity_and_transform()
     {
-        var target = new Border { Width = 60, Height = 24, Background = Brushes.Gray, IsVisible = false };
+        var target = new Border
+        {
+            Width = 60,
+            Height = 24,
+            Background = Brushes.Gray,
+            IsVisible = false,
+        };
         RevealMotion.SetMode(target, RevealMotionMode.Pop);
-        var window = new Window { Content = target, Width = 200, Height = 120 };
+        var window = new Window
+        {
+            Content = target,
+            Width = 200,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -507,7 +648,12 @@ public sealed class UiMotionTests
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var window = new Window { Content = port, Width = 120, Height = 120 };
+        var window = new Window
+        {
+            Content = port,
+            Width = 120,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -542,7 +688,12 @@ public sealed class UiMotionTests
         int clicks = 0;
         swatch.Click += (_, _) => clicks++;
 
-        var window = new Window { Content = swatch, Width = 120, Height = 120 };
+        var window = new Window
+        {
+            Content = swatch,
+            Width = 120,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -580,12 +731,18 @@ public sealed class UiMotionTests
             IsExpanded = true,
             Content = new TextBlock { Text = "Body" },
         };
-        var window = new Window { Width = 480, Height = 320, Content = card };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 320,
+            Content = card,
+        };
         window.Show();
         try
         {
             HeadlessTestHelpers.Render(2);
-            var presenter = card.GetVisualDescendants().OfType<ContentPresenter>()
+            var presenter = card.GetVisualDescendants()
+                .OfType<ContentPresenter>()
                 .Single(p => p.Name == "ExpandedContentPresenter");
             Assert.That(presenter.IsVisible, Is.True);
 

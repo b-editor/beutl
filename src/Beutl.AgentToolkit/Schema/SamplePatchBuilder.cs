@@ -27,8 +27,8 @@ internal static class SamplePatchBuilder
             GradientStops =
             {
                 new GradientStop(Color.Parse(startColor), 0),
-                new GradientStop(Color.Parse(endColor), 1)
-            }
+                new GradientStop(Color.Parse(endColor), 1),
+            },
         };
     }
 
@@ -37,7 +37,7 @@ internal static class SamplePatchBuilder
         return new Pen
         {
             Brush = { Value = new SolidColorBrush(Color.Parse(color)) },
-            Thickness = { Value = thickness }
+            Thickness = { Value = thickness },
         };
     }
 
@@ -48,7 +48,7 @@ internal static class SamplePatchBuilder
             Name = { Value = name },
             Start = { Value = MediaTime.Zero },
             Length = { Value = MediaTime.FromTimeSpan(length) },
-            ZIndex = { Value = zIndex }
+            ZIndex = { Value = zIndex },
         };
         element.AddObject(obj);
         return element;
@@ -147,17 +147,27 @@ internal static class SamplePatchBuilder
         JsonArray children = (JsonArray)drawable[nameof(Drawable.Transform)]![nameof(TransformGroup.Children)]!;
         return children
             .OfType<JsonObject>()
-            .Single(child => string.Equals(child["$type"]?.GetValue<string>(), discriminator, StringComparison.Ordinal));
+            .Single(child =>
+                string.Equals(child["$type"]?.GetValue<string>(), discriminator, StringComparison.Ordinal)
+            );
     }
 
-    public static void AddFloatAnimation(JsonObject target, string property, params (double Seconds, float Value, Type Easing)[] keyframes)
+    public static void AddFloatAnimation(
+        JsonObject target,
+        string property,
+        params (double Seconds, float Value, Type Easing)[] keyframes
+    )
     {
         JsonObject animations = target["Animations"] as JsonObject ?? [];
         animations[property] = CreateFloatAnimation(keyframes);
         target["Animations"] = animations;
     }
 
-    public static void AddVector3Animation(JsonObject target, string property, params (double Seconds, Vector3 Value, Type Easing)[] keyframes)
+    public static void AddVector3Animation(
+        JsonObject target,
+        string property,
+        params (double Seconds, Vector3 Value, Type Easing)[] keyframes
+    )
     {
         JsonObject animations = target["Animations"] as JsonObject ?? [];
         animations[property] = CreateVector3Animation(keyframes);
@@ -172,15 +182,19 @@ internal static class SamplePatchBuilder
         {
             ["$type"] = animationType,
             [nameof(IKeyFrameAnimation.UseGlobalClock)] = false,
-            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(keyframes
-                .Select(keyframe => new JsonObject
-                {
-                    ["$type"] = keyFrameType,
-                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
-                    [nameof(KeyFrame<Vector3>.Value)] = JsonSerializer.SerializeToElement(keyframe.Value, JsonHelper.SerializerOptions).GetString(),
-                    [nameof(KeyFrame.Easing)] = IdentityHelper.WriteDiscriminator(keyframe.Easing)
-                })
-                .ToArray<JsonNode?>())
+            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
+                keyframes
+                    .Select(keyframe => new JsonObject
+                    {
+                        ["$type"] = keyFrameType,
+                        [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
+                        [nameof(KeyFrame<Vector3>.Value)] = JsonSerializer
+                            .SerializeToElement(keyframe.Value, JsonHelper.SerializerOptions)
+                            .GetString(),
+                        [nameof(KeyFrame.Easing)] = IdentityHelper.WriteDiscriminator(keyframe.Easing),
+                    })
+                    .ToArray<JsonNode?>()
+            ),
         };
     }
 
@@ -191,15 +205,17 @@ internal static class SamplePatchBuilder
         return new JsonObject
         {
             ["$type"] = animationType,
-            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(keyframes
-                .Select(keyframe => new JsonObject
-                {
-                    ["$type"] = keyFrameType,
-                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
-                    [nameof(KeyFrame<float>.Value)] = keyframe.Value,
-                    [nameof(KeyFrame.Easing)] = IdentityHelper.WriteDiscriminator(keyframe.Easing)
-                })
-                .ToArray<JsonNode?>())
+            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
+                keyframes
+                    .Select(keyframe => new JsonObject
+                    {
+                        ["$type"] = keyFrameType,
+                        [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
+                        [nameof(KeyFrame<float>.Value)] = keyframe.Value,
+                        [nameof(KeyFrame.Easing)] = IdentityHelper.WriteDiscriminator(keyframe.Easing),
+                    })
+                    .ToArray<JsonNode?>()
+            ),
         };
     }
 
@@ -210,15 +226,17 @@ internal static class SamplePatchBuilder
         return new JsonObject
         {
             ["$type"] = animationType,
-            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(keyframes
-                .Select(keyframe => new JsonObject
-                {
-                    ["$type"] = keyFrameType,
-                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
-                    [nameof(KeyFrame<float>.Value)] = keyframe.Value,
-                    [nameof(KeyFrame.Easing)] = CreateEasingNode(keyframe.Easing)
-                })
-                .ToArray<JsonNode?>())
+            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(
+                keyframes
+                    .Select(keyframe => new JsonObject
+                    {
+                        ["$type"] = keyFrameType,
+                        [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
+                        [nameof(KeyFrame<float>.Value)] = keyframe.Value,
+                        [nameof(KeyFrame.Easing)] = CreateEasingNode(keyframe.Easing),
+                    })
+                    .ToArray<JsonNode?>()
+            ),
         };
     }
 
@@ -232,7 +250,7 @@ internal static class SamplePatchBuilder
                 [nameof(SpringEasing.Mass)] = spring.Mass,
                 [nameof(SpringEasing.Stiffness)] = spring.Stiffness,
                 [nameof(SpringEasing.Damping)] = spring.Damping,
-                [nameof(SpringEasing.InitialVelocity)] = spring.InitialVelocity
+                [nameof(SpringEasing.InitialVelocity)] = spring.InitialVelocity,
             };
         }
 
@@ -247,7 +265,10 @@ internal static class SamplePatchBuilder
         }
 
         return query
-            .Split([' ', '-', '_', '/', ',', ';', ':', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Split(
+                [' ', '-', '_', '/', ',', ';', ':', '\t', '\r', '\n'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }

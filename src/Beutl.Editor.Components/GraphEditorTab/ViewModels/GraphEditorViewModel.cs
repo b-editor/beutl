@@ -38,12 +38,14 @@ public sealed partial class GraphEditorViewModel : IDisposable
     private MediaTime _pointerPosition;
 
     public GraphEditorViewModel(IEditorContext editorContext, IKeyFrameAnimation animation, Element? element)
-        : this(editorContext, animation, element, null)
-    {
-    }
+        : this(editorContext, animation, element, null) { }
 
-    internal GraphEditorViewModel(IEditorContext editorContext, IKeyFrameAnimation animation, Element? element,
-        EngineObject? animationOwner)
+    internal GraphEditorViewModel(
+        IEditorContext editorContext,
+        IKeyFrameAnimation animation,
+        Element? element,
+        EngineObject? animationOwner
+    )
     {
         _springSelectionRefresh = (_, _) => RefreshCanEditSpringSelection();
         _logger.LogInformation("Initializing GraphEditorViewModel");
@@ -58,12 +60,14 @@ public sealed partial class GraphEditorViewModel : IDisposable
         Scene = timelineOptions.Scene;
         HistoryManager = editorContext.GetRequiredService<HistoryManager>();
         // Set before the channel and keyframe view models, which read it.
-        ElementEditability.Observe(element, Scene)
+        ElementEditability
+            .Observe(element, Scene)
             .Subscribe(editable => _canEdit.Value = editable)
             .DisposeWith(_disposables);
         _canEdit.DisposeWith(_disposables);
 
-        UseGlobalClock = animation.UseGlobalClock.GetObservable()
+        UseGlobalClock = animation
+            .UseGlobalClock.GetObservable()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -79,13 +83,13 @@ public sealed partial class GraphEditorViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        ElementColor = (Element?.AccentColor.GetObservable() ??
-                        Observable.ReturnThenNever(Media.Colors.Transparent))
+        ElementColor = (Element?.AccentColor.GetObservable() ?? Observable.ReturnThenNever(Media.Colors.Transparent))
             .Select(v => (IBrush)new ImmutableSolidColorBrush(v.ToAvaColor()))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        TimeOrigin = AnimationOperations.ObserveTimeOrigin(animation, animationOwner)
+        TimeOrigin = AnimationOperations
+            .ObserveTimeOrigin(animation, animationOwner)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -95,18 +99,26 @@ public sealed partial class GraphEditorViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        SeekBarMargin = _editorClock.CurrentTime
-            .CombineLatest(timelineOptions.Scale)
+        SeekBarMargin = _editorClock
+            .CurrentTime.CombineLatest(timelineOptions.Scale)
             .Select(item => new Thickness(item.First.TimeToPixel(item.Second), 0, 0, 0))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         ViewportWidth = new ReactivePropertySlim<double>().DisposeWith(_disposables);
         (StartingBarMargin, EndingBarMargin, PanelWidth) = TimelineHelper.CreateSceneBarMargins(
-            Scene, _editorClock, timelineOptions.Scale, ViewportWidth, _disposables);
+            Scene,
+            _editorClock,
+            timelineOptions.Scale,
+            ViewportWidth,
+            _disposables
+        );
 
         FrameRate = TimelineHelper.ObserveFrameRate(Scene, _disposables);
-        TimeDisplayFormat = TimelineHelper.ObserveTimeDisplayFormat(editorContext.GetRequiredService<GlobalConfiguration>().EditorConfig, _disposables);
+        TimeDisplayFormat = TimelineHelper.ObserveTimeDisplayFormat(
+            editorContext.GetRequiredService<GlobalConfiguration>().EditorConfig,
+            _disposables
+        );
 
         Factory = GraphEditorViewViewModelFactory.GetFactory(this);
         Views = GraphEditorViewViewModelFactory.CreateViews(this, Factory);
@@ -118,14 +130,25 @@ public sealed partial class GraphEditorViewModel : IDisposable
 
         SelectedView.Value = Views.FirstOrDefault();
         SelectedView.Skip(1).Subscribe(_ => _clipboardContextVersion++).DisposeWith(_disposables);
-        var selectionCount = SelectedView.Select(view => (IObservable<int>?)view?.SelectionCount ?? Observable.ReturnThenNever(0)).Switch();
-        HasSelection = selectionCount.Select(count => count > 0).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        CanEditSelection = selectionCount.CombineLatest(_canEdit, (count, editable) => count > 0 && editable)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        CanDistributeSelection = selectionCount.CombineLatest(_canEdit, (count, editable) => count >= 3 && editable)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        CanReverseSelection = selectionCount.CombineLatest(_canEdit, (count, editable) => count >= 2 && editable)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        var selectionCount = SelectedView
+            .Select(view => (IObservable<int>?)view?.SelectionCount ?? Observable.ReturnThenNever(0))
+            .Switch();
+        HasSelection = selectionCount
+            .Select(count => count > 0)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        CanEditSelection = selectionCount
+            .CombineLatest(_canEdit, (count, editable) => count > 0 && editable)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        CanDistributeSelection = selectionCount
+            .CombineLatest(_canEdit, (count, editable) => count >= 3 && editable)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        CanReverseSelection = selectionCount
+            .CombineLatest(_canEdit, (count, editable) => count >= 2 && editable)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         _canEditSpringSelection.DisposeWith(_disposables);
         _canEdit.Subscribe(_ => RefreshCanEditSpringSelection()).DisposeWith(_disposables);
         selectionCount.Subscribe(_ => RefreshCanEditSpringSelection()).DisposeWith(_disposables);
@@ -138,7 +161,8 @@ public sealed partial class GraphEditorViewModel : IDisposable
 
         CalculateMaxHeight();
 
-        timelineOptions.Offset.Subscribe(v => ScrollOffset.Value = ScrollOffset.Value.WithX(v.X))
+        timelineOptions
+            .Offset.Subscribe(v => ScrollOffset.Value = ScrollOffset.Value.WithX(v.X))
             .DisposeWith(_disposables);
 
         CopyAllKeyFramesCommand = new AsyncReactiveCommand()
@@ -210,8 +234,10 @@ public sealed partial class GraphEditorViewModel : IDisposable
 
     private void RefreshCanEditSpringSelection()
     {
-        if (_disposed) return;
-        bool hasSpring = SelectedView.Value is { } view
+        if (_disposed)
+            return;
+        bool hasSpring =
+            SelectedView.Value is { } view
             && view.KeyFrames.Any(x => x.IsSelected.Value && x.Model.Easing.Value is SpringEasing);
         bool value = hasSpring && _canEdit.Value;
         if (_canEditSpringSelection.Value != value)
@@ -263,30 +289,47 @@ public sealed partial class GraphEditorViewModel : IDisposable
     }
 
     // On a recovery-protected clip only keys whose easing could not be read may go, as removing each repairs it.
-    internal bool CanDeleteKeyFrames(IEnumerable<IKeyFrame> keyFrames)
-        => keyFrames.All(key => ElementEditability.CanRepair(Element, key, Scene));
+    internal bool CanDeleteKeyFrames(IEnumerable<IKeyFrame> keyFrames) =>
+        keyFrames.All(key => ElementEditability.CanRepair(Element, key, Scene));
 
     internal bool DeleteKeyFrames(IEnumerable<IKeyFrame> keyFrames)
     {
         var selected = keyFrames.Where(Animation.KeyFrames.Contains).ToArray();
-        if (selected.Length == 0 || !CanDeleteKeyFrames(selected)) return false;
-        var selection = Views.Select(view => (view.Name, Keys: view.KeyFrames.Where(key => key.IsSelected.Value)
-            .Select(key => key.Model).ToArray())).ToArray();
+        if (selected.Length == 0 || !CanDeleteKeyFrames(selected))
+            return false;
+        var selection = Views
+            .Select(view =>
+                (view.Name, Keys: view.KeyFrames.Where(key => key.IsSelected.Value).Select(key => key.Model).ToArray())
+            )
+            .ToArray();
         var owner = new WeakReference<GraphEditorViewModel>(this);
-        HistoryManager.ExecuteInTransaction(() =>
-        {
-            // Recorded first so Undo restores the selection after reinstating the removed keys.
-            HistoryManager.Record(new CustomOperation(() => { }, () =>
+        HistoryManager.ExecuteInTransaction(
+            () =>
             {
-                if (!owner.TryGetTarget(out var model) || model._disposed) return;
-                foreach (var (name, keys) in selection)
-                    model.Views.FirstOrDefault(view => view.Name == name)?.SetSelection(keys);
-            })
-            { RetainsNoValues = true, SequenceNumber = HistoryManager.GetNextSequenceNumber() });
-            foreach (var key in selected.Reverse())
-                AnimationOperations.RemoveKeyFrame(Animation, key, _logger);
-            if (Element != null) ElementRecoveryService.TryCompleteRepair(Element, HistoryManager);
-        }, CommandNames.RemoveKeyFrame);
+                // Recorded first so Undo restores the selection after reinstating the removed keys.
+                HistoryManager.Record(
+                    new CustomOperation(
+                        () => { },
+                        () =>
+                        {
+                            if (!owner.TryGetTarget(out var model) || model._disposed)
+                                return;
+                            foreach (var (name, keys) in selection)
+                                model.Views.FirstOrDefault(view => view.Name == name)?.SetSelection(keys);
+                        }
+                    )
+                    {
+                        RetainsNoValues = true,
+                        SequenceNumber = HistoryManager.GetNextSequenceNumber(),
+                    }
+                );
+                foreach (var key in selected.Reverse())
+                    AnimationOperations.RemoveKeyFrame(Animation, key, _logger);
+                if (Element != null)
+                    ElementRecoveryService.TryCompleteRepair(Element, HistoryManager);
+            },
+            CommandNames.RemoveKeyFrame
+        );
         return true;
     }
 
@@ -306,7 +349,8 @@ public sealed partial class GraphEditorViewModel : IDisposable
 
     public void ToggleUseGlobalClock()
     {
-        if (!CanEdit.Value) return;
+        if (!CanEdit.Value)
+            return;
         var newValue = !UseGlobalClock.Value;
         _logger.LogInformation("Updating UseGlobalClock to {Value}", newValue);
         ((IKeyFrameAnimation)Animation).UseGlobalClock.Value = newValue;
@@ -315,12 +359,14 @@ public sealed partial class GraphEditorViewModel : IDisposable
 
     private void OnItemVerticalRangeChanged(object? sender, EventArgs e)
     {
-        if (_rangeUpdatePending || _disposed) return;
+        if (_rangeUpdatePending || _disposed)
+            return;
         _rangeUpdatePending = true;
         Dispatcher.UIThread.Post(() =>
         {
             _rangeUpdatePending = false;
-            if (!_disposed) CalculateMaxHeight();
+            if (!_disposed)
+                CalculateMaxHeight();
         });
     }
 
@@ -334,12 +380,14 @@ public sealed partial class GraphEditorViewModel : IDisposable
         {
             if (IsSpeedGraph.Value)
             {
-                double low = 0, high = 0;
+                double low = 0,
+                    high = 0;
                 view.GetGraphRange(ref low, ref high);
                 min = Math.Min(min, low * ScaleY.Value);
                 max = Math.Max(max, high * ScaleY.Value);
             }
-            else view.GetVerticalRange(ref min, ref max);
+            else
+                view.GetVerticalRange(ref min, ref max);
         }
 
         double oldbase = Baseline.Value;
@@ -368,25 +416,38 @@ public sealed partial class GraphEditorViewModel : IDisposable
     {
         MediaTime converted = ConvertKeyTime(keyTime);
         // Replacing an easing that could not be read repairs a recovery-protected clip, so it stays allowed there.
-        if (KeyFrameClipboardCommands.FindEasingDropTarget(Animation, converted, Scene) is { } target
+        if (
+            KeyFrameClipboardCommands.FindEasingDropTarget(Animation, converted, Scene) is { } target
                 ? !ElementEditability.CanRepair(Element, target, Scene)
-                : !CanEdit.Value)
+                : !CanEdit.Value
+        )
             return;
 
         _logger.LogInformation("Dropping easing at key time {KeyTime}", keyTime);
         KeyFrameClipboardCommands.DropEasing(
-            Animation, Scene, HistoryManager, easing, keyTime, converted, InsertKeyFrame, _logger, Element);
+            Animation,
+            Scene,
+            HistoryManager,
+            easing,
+            keyTime,
+            converted,
+            InsertKeyFrame,
+            _logger,
+            Element
+        );
     }
 
     public void InsertKeyFrame(Easing easing, MediaTime keyTime)
     {
-        if (!CanEdit.Value) return;
+        if (!CanEdit.Value)
+            return;
         AnimationOperations.InsertKeyFrame(
             animation: Animation,
             easing: easing,
             keyTime: keyTime,
             logger: _logger,
-            fallbackOwner: _animationOwner);
+            fallbackOwner: _animationOwner
+        );
         HistoryManager.Commit(CommandNames.InsertKeyFrame);
     }
 
@@ -408,22 +469,26 @@ public sealed partial class GraphEditorViewModel : IDisposable
         Element = null;
     }
 
-    private Task CopyAllKeyFramesAsync() => KeyFrameClipboardCommands.CopyAnimationAsync(EditorContext, Animation, _logger);
+    private Task CopyAllKeyFramesAsync() =>
+        KeyFrameClipboardCommands.CopyAnimationAsync(EditorContext, Animation, _logger);
 
     internal async Task PasteKeyFrameAtPositionAsync(MediaTime pointerPosition, IClipboardGateway? clipboard = null)
     {
         clipboard ??= AvaloniaClipboardGateway.Resolve(EditorContext);
-        if (!IsClipboardContextActive || clipboard == null || SelectedView.Value == null) return;
+        if (!IsClipboardContextActive || clipboard == null || SelectedView.Value == null)
+            return;
         var canPaste = CapturePasteContext();
 
-        await KeyFrameClipboardCommands.PasteAtPositionAsync(EditorContext.GetRequiredService<INotificationService>(),
+        await KeyFrameClipboardCommands.PasteAtPositionAsync(
+            EditorContext.GetRequiredService<INotificationService>(),
             clipboard,
             canPaste,
             canPaste,
             json => PasteKeyFrame(json, pointerPosition),
             json => PasteSelection(json, ConvertKeyTime(pointerPosition)),
             PasteAnimation,
-            _logger);
+            _logger
+        );
     }
 
     private void PasteAnimation(string json)
@@ -434,7 +499,12 @@ public sealed partial class GraphEditorViewModel : IDisposable
     private void PasteKeyFrame(string json, MediaTime pointerPosition)
     {
         KeyFrameClipboardCommands.PasteKeyFrame(
-            EditorContext, Animation, json, _ => ConvertKeyTime(pointerPosition),
-            easing => InsertKeyFrame(easing, pointerPosition), _logger);
+            EditorContext,
+            Animation,
+            json,
+            _ => ConvertKeyTime(pointerPosition),
+            easing => InsertKeyFrame(easing, pointerPosition),
+            _logger
+        );
     }
 }

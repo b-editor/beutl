@@ -11,10 +11,13 @@ public static class RemoteExportMethods
 
     // Request: RemoteExportStartParams; result: RemoteExport.
     public const string Start = "exports/start";
+
     // Request: RemoteExportParams; result: RemoteExport.
     public const string Status = "exports/status";
+
     // Request: RemoteExportParams; result: RemoteExport.
     public const string Cancel = "exports/cancel";
+
     // Notification from the host: RemoteExport.
     public const string Changed = "exports/changed";
 }
@@ -22,20 +25,28 @@ public static class RemoteExportMethods
 [JsonConverter(typeof(JsonStringEnumConverter<RemoteExportState>))]
 public enum RemoteExportState
 {
-    [JsonStringEnumMemberName("running")] Running,
-    [JsonStringEnumMemberName("completed")] Completed,
-    [JsonStringEnumMemberName("failed")] Failed,
-    [JsonStringEnumMemberName("cancelled")] Cancelled,
+    [JsonStringEnumMemberName("running")]
+    Running,
+
+    [JsonStringEnumMemberName("completed")]
+    Completed,
+
+    [JsonStringEnumMemberName("failed")]
+    Failed,
+
+    [JsonStringEnumMemberName("cancelled")]
+    Cancelled,
 }
 
 [Description("The parameters of exports/start: export a scene of a loaded project on the host.")]
 public sealed record RemoteExportStartParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
-    [property: Description("The scene file path from projects/open; the project's opening scene when absent.")] string? Scene = null);
+    [property: Description("The scene file path from projects/open; the project's opening scene when absent.")]
+        string? Scene = null
+);
 
 [Description("The parameters of exports/status and exports/cancel.")]
-public sealed record RemoteExportParams(
-    [property: Description("The export's ID from exports/start.")] string ExportId);
+public sealed record RemoteExportParams([property: Description("The export's ID from exports/start.")] string ExportId);
 
 [Description("An export of a project scene, as the host reports its progress.")]
 public sealed record RemoteExport(
@@ -48,4 +59,5 @@ public sealed record RemoteExport(
     [property: Description("The finished file's name, once completed.")] string? FileName = null,
     [property: Description("The finished file's media type, once completed.")] string? MediaType = null,
     [property: Description("The offer ID for files/downloadBegin, once completed.")] string? OfferId = null,
-    [property: Description("Why the export failed or was cancelled; absent otherwise.")] string? Message = null);
+    [property: Description("Why the export failed or was cancelled; absent otherwise.")] string? Message = null
+);

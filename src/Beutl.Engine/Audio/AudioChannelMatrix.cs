@@ -9,7 +9,10 @@ public sealed class AudioChannelMatrix
     private const float SurroundGain = 0.70710677f;
 
     // A matrix never changes once built, so one is shared and a caller can ask for it for every block.
-    private static readonly ConcurrentDictionary<(AudioChannelLayout Input, AudioChannelLayout Output), AudioChannelMatrix> s_matrices = new();
+    private static readonly ConcurrentDictionary<
+        (AudioChannelLayout Input, AudioChannelLayout Output),
+        AudioChannelMatrix
+    > s_matrices = new();
 
     private readonly float[,] _coefficients;
     private readonly int[] _copyInputs;
@@ -65,7 +68,11 @@ public sealed class AudioChannelMatrix
     /// Converts a decoded buffer to <paramref name="output"/> from the layout its reader declares.
     /// Returns <see langword="null"/> when the buffer already is in that layout.
     /// </summary>
-    public static AudioBuffer? ConvertOrNull(AudioBuffer decoded, AudioChannelLayout declared, AudioChannelLayout output)
+    public static AudioBuffer? ConvertOrNull(
+        AudioBuffer decoded,
+        AudioChannelLayout declared,
+        AudioChannelLayout output
+    )
     {
         ArgumentNullException.ThrowIfNull(decoded);
         AudioChannelMatrix matrix = Create(AudioChannelLayout.ForChannelCount(declared, decoded.ChannelCount), output);
@@ -95,8 +102,8 @@ public sealed class AudioChannelMatrix
             return new AudioChannelMatrix(coefficients);
         }
 
-        static bool HasPair(AudioChannelLayout layout, AudioSpeakers left, AudioSpeakers right)
-            => IndexOf(layout, left) >= 0 && IndexOf(layout, right) >= 0;
+        static bool HasPair(AudioChannelLayout layout, AudioSpeakers left, AudioSpeakers right) =>
+            IndexOf(layout, left) >= 0 && IndexOf(layout, right) >= 0;
 
         bool Add(int channel, AudioSpeakers speaker, float gain)
         {
@@ -118,7 +125,16 @@ public sealed class AudioChannelMatrix
             if (HasPair(output, FrontLeft, FrontRight))
                 AddPair(0, FrontLeft, FrontRight, 1);
             else
-                foreach (AudioSpeakers speaker in new[] { FrontLeft, FrontRight, FrontCenter, FrontLeftOfCenter, FrontRightOfCenter })
+                foreach (
+                    AudioSpeakers speaker in new[]
+                    {
+                        FrontLeft,
+                        FrontRight,
+                        FrontCenter,
+                        FrontLeftOfCenter,
+                        FrontRightOfCenter,
+                    }
+                )
                     Add(0, speaker, 1);
             return new AudioChannelMatrix(coefficients);
         }
@@ -129,12 +145,14 @@ public sealed class AudioChannelMatrix
         bool inputSide = HasPair(input, SideLeft, SideRight);
         for (int i = 0; i < input.ChannelCount; i++)
         {
-            AudioSpeakers speaker = input.HasPositions ? input.GetSpeaker(i) : i switch
-            {
-                0 => FrontLeft,
-                1 => FrontRight,
-                _ => None
-            };
+            AudioSpeakers speaker = input.HasPositions
+                ? input.GetSpeaker(i)
+                : i switch
+                {
+                    0 => FrontLeft,
+                    1 => FrontRight,
+                    _ => None,
+                };
             if (speaker == None || Add(i, speaker, 1))
                 continue;
 
@@ -164,8 +182,11 @@ public sealed class AudioChannelMatrix
                     Add(i, FrontRight, SurroundGain);
                     break;
                 case FrontLeftOfCenter or FrontRightOfCenter:
-                    if (!Add(i, speaker == FrontLeftOfCenter ? FrontLeft : FrontRight, 1)
-                        && IndexOf(output, FrontLeft) < 0 && IndexOf(output, FrontRight) < 0)
+                    if (
+                        !Add(i, speaker == FrontLeftOfCenter ? FrontLeft : FrontRight, 1)
+                        && IndexOf(output, FrontLeft) < 0
+                        && IndexOf(output, FrontRight) < 0
+                    )
                         Add(i, FrontCenter, SurroundGain);
                     break;
                 case TopFrontLeft:
@@ -205,13 +226,15 @@ public sealed class AudioChannelMatrix
         return new AudioChannelMatrix(coefficients);
     }
 
-    private static int IndexOf(AudioChannelLayout layout, AudioSpeakers speaker)
-        => layout.HasPositions ? layout.IndexOf(speaker) : speaker switch
-        {
-            FrontLeft => 0,
-            FrontRight => 1,
-            _ => -1
-        };
+    private static int IndexOf(AudioChannelLayout layout, AudioSpeakers speaker) =>
+        layout.HasPositions
+            ? layout.IndexOf(speaker)
+            : speaker switch
+            {
+                FrontLeft => 0,
+                FrontRight => 1,
+                _ => -1,
+            };
 
     public AudioBuffer Apply(AudioBuffer input)
     {
@@ -235,7 +258,11 @@ public sealed class AudioChannelMatrix
         ArgumentNullException.ThrowIfNull(output);
         if (input.ChannelCount != InputChannelCount)
             throw new ArgumentException("Input channel count does not match the matrix.", nameof(input));
-        if (output.ChannelCount != OutputChannelCount || output.SampleRate != input.SampleRate || output.SampleCount != input.SampleCount)
+        if (
+            output.ChannelCount != OutputChannelCount
+            || output.SampleRate != input.SampleRate
+            || output.SampleCount != input.SampleCount
+        )
             throw new ArgumentException("Output format and length must match the conversion.", nameof(output));
 
         // Mixing into the input could overwrite a channel still needed by a later row.

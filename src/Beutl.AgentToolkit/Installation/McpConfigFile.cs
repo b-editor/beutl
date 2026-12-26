@@ -10,7 +10,8 @@ internal static class McpConfigFile
         string text,
         Func<Stream, string, CancellationToken, Task>? writeContents,
         CancellationToken cancellationToken,
-        string? expectedText = null)
+        string? expectedText = null
+    )
     {
         string directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
@@ -49,8 +50,10 @@ internal static class McpConfigFile
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (expectedText is not null
-                && await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false) != expectedText)
+            if (
+                expectedText is not null
+                && await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false) != expectedText
+            )
             {
                 throw new IOException($"MCP configuration changed during removal. Retry the operation. {path}");
             }

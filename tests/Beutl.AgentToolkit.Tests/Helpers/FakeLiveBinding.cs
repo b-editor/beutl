@@ -26,7 +26,8 @@ internal sealed class FakeLiveBinding(Scene? scene, HistoryManager? history) : I
         Func<HistoryManager, bool> shouldPause,
         Func<HistoryManager, TResult> operation,
         CancellationToken cancellationToken = default,
-        TimeSpan? sessionWait = null)
+        TimeSpan? sessionWait = null
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         TResult result = default!;

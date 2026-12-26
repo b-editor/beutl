@@ -27,7 +27,10 @@ public sealed class ExtractMediaStoryboardOutputTests
     [TestCase(1280, 1280, 720)]
     [TestCase(0, 1920, 1080)]
     public async Task Stills_hold_the_pixels_Bitmap_Save_wrote_for_the_same_frame(
-        int maxLongEdge, int expectedWidth, int expectedHeight)
+        int maxLongEdge,
+        int expectedWidth,
+        int expectedHeight
+    )
     {
         string workspace = TestWorkspace.CreateDirectory();
         var decoder = new PatternMediaDecoderInfo(s_fullHd);
@@ -40,7 +43,9 @@ public sealed class ExtractMediaStoryboardOutputTests
                 timeSeconds: [0.5, 1.5, 2.5],
                 basename: "pixels",
                 maxLongEdge: maxLongEdge,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(result.Value!.Frames, Has.Count.EqualTo(3));
@@ -48,7 +53,11 @@ public sealed class ExtractMediaStoryboardOutputTests
         {
             string expectedPath = Path.Combine(workspace, $"expected-{frame.FrameIndex}.png");
             SaveAsTheToolSavedBefore(
-                decoder, (int)frame.FrameIndex, new PixelSize(expectedWidth, expectedHeight), expectedPath);
+                decoder,
+                (int)frame.FrameIndex,
+                new PixelSize(expectedWidth, expectedHeight),
+                expectedPath
+            );
 
             using SKBitmap expected = SKBitmap.Decode(expectedPath);
             using SKBitmap actual = SKBitmap.Decode(frame.StillPath);
@@ -59,8 +68,10 @@ public sealed class ExtractMediaStoryboardOutputTests
                 Assert.That(actual.AlphaType, Is.EqualTo(expected.AlphaType));
                 Assert.That(SKColorSpace.Equal(actual.ColorSpace, expected.ColorSpace), Is.True);
                 Assert.That(
-                    actual.GetPixelSpan().ToArray(), Is.EqualTo(expected.GetPixelSpan().ToArray()),
-                    $"The still of frame {frame.FrameIndex}.");
+                    actual.GetPixelSpan().ToArray(),
+                    Is.EqualTo(expected.GetPixelSpan().ToArray()),
+                    $"The still of frame {frame.FrameIndex}."
+                );
             });
         }
     }
@@ -77,16 +88,21 @@ public sealed class ExtractMediaStoryboardOutputTests
                 Path.Combine(workspace, "storyboard"),
                 sampleCount: 3,
                 basename: "level",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
             Assert.That(
                 result.Value!.Frames.Select(frame => PngInspector.ZlibLevelFlag(frame.StillPath)),
-                Has.All.EqualTo(PngInspector.FastestZlibLevelFlag));
+                Has.All.EqualTo(PngInspector.FastestZlibLevelFlag)
+            );
             Assert.That(
-                PngInspector.ZlibLevelFlag(result.Value.ContactSheetPath), Is.EqualTo(PngInspector.FastestZlibLevelFlag));
+                PngInspector.ZlibLevelFlag(result.Value.ContactSheetPath),
+                Is.EqualTo(PngInspector.FastestZlibLevelFlag)
+            );
         });
     }
 
@@ -95,7 +111,10 @@ public sealed class ExtractMediaStoryboardOutputTests
     [TestCase(1280, 1280, 720)]
     [TestCase(0, 1920, 1080)]
     public async Task The_sheet_is_drawn_from_cells_of_at_most_960_px_whatever_the_size_of_the_stills(
-        int maxLongEdge, int stillWidth, int stillHeight)
+        int maxLongEdge,
+        int stillWidth,
+        int stillHeight
+    )
     {
         string workspace = TestWorkspace.CreateDirectory();
         RenderTools tools = CreateTools(new PatternMediaDecoderInfo(s_fullHd));
@@ -107,7 +126,9 @@ public sealed class ExtractMediaStoryboardOutputTests
                 sampleCount: 7,
                 basename: "cells",
                 maxLongEdge: maxLongEdge,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         StoryboardContactSheetLayout layout = StoryboardRenderer.CalculateLayout(7, 960, 540);
@@ -135,7 +156,9 @@ public sealed class ExtractMediaStoryboardOutputTests
                 Path.Combine(workspace, "storyboard"),
                 sampleCount: 4,
                 basename: "scaled",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         StoryboardContactSheetLayout layout = StoryboardRenderer.CalculateLayout(4, 960, 540);
@@ -144,9 +167,12 @@ public sealed class ExtractMediaStoryboardOutputTests
         {
             using SKBitmap still = SKBitmap.Decode(result.Value.Frames[i].StillPath);
             using SKBitmap expected = StoryboardRenderer.CreateCell(still);
-            int left = StoryboardRenderer.Padding + (i % layout.ColumnCount) * (layout.CellWidth + StoryboardRenderer.CellGap);
-            int top = StoryboardRenderer.Padding
-                + (i / layout.ColumnCount) * (layout.ImageHeight + StoryboardRenderer.LabelHeight + StoryboardRenderer.CellGap);
+            int left =
+                StoryboardRenderer.Padding + (i % layout.ColumnCount) * (layout.CellWidth + StoryboardRenderer.CellGap);
+            int top =
+                StoryboardRenderer.Padding
+                + (i / layout.ColumnCount)
+                    * (layout.ImageHeight + StoryboardRenderer.LabelHeight + StoryboardRenderer.CellGap);
 
             int largestDifference = LargestChannelDifference(sheet, left, top, expected);
 
@@ -169,14 +195,23 @@ public sealed class ExtractMediaStoryboardOutputTests
                 Path.Combine(workspace, "storyboard"),
                 sampleCount: 5,
                 basename: "same",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         string fromFiles = Path.Combine(workspace, "sheet-from-files.png");
         new StoryboardRenderer().RenderContactSheet(
-            [.. result.Value!.Frames.Select(frame =>
-                new RenderStoryboardShot(frame.Name, frame.TimeSeconds, frame.StillPath, VisibilityAnalysis: null))],
-            fromFiles);
+            [
+                .. result.Value!.Frames.Select(frame => new RenderStoryboardShot(
+                    frame.Name,
+                    frame.TimeSeconds,
+                    frame.StillPath,
+                    VisibilityAnalysis: null
+                )),
+            ],
+            fromFiles
+        );
 
         using SKBitmap expected = SKBitmap.Decode(fromFiles);
         using SKBitmap actual = SKBitmap.Decode(result.Value.ContactSheetPath);
@@ -206,14 +241,18 @@ public sealed class ExtractMediaStoryboardOutputTests
                 sampleCount: 8,
                 basename: "reuse",
                 maxLongEdge: 0,
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(result.Value!.Frames, Has.Count.EqualTo(8));
         foreach (MediaStoryboardFrame frame in result.Value.Frames)
         {
             string expectedPath = Path.Combine(workspace, $"expected-{frame.FrameIndex}.png");
-            using (Bitmap expectedFrame = PatternMediaReader.CreateFrame(new PixelSize(640, 360), (int)frame.FrameIndex))
+            using (
+                Bitmap expectedFrame = PatternMediaReader.CreateFrame(new PixelSize(640, 360), (int)frame.FrameIndex)
+            )
             {
                 Assert.That(expectedFrame.Save(expectedPath, EncodedImageFormat.Png), Is.True);
             }
@@ -221,8 +260,10 @@ public sealed class ExtractMediaStoryboardOutputTests
             using SKBitmap expected = SKBitmap.Decode(expectedPath);
             using SKBitmap actual = SKBitmap.Decode(frame.StillPath);
             Assert.That(
-                actual.GetPixelSpan().ToArray(), Is.EqualTo(expected.GetPixelSpan().ToArray()),
-                $"The still of frame {frame.FrameIndex}.");
+                actual.GetPixelSpan().ToArray(),
+                Is.EqualTo(expected.GetPixelSpan().ToArray()),
+                $"The still of frame {frame.FrameIndex}."
+            );
         }
     }
 
@@ -241,7 +282,9 @@ public sealed class ExtractMediaStoryboardOutputTests
                 outputDirectory,
                 sampleCount: 3,
                 basename: "broken",
-                cancellationToken: CancellationToken.None));
+                cancellationToken: CancellationToken.None
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -284,7 +327,9 @@ public sealed class ExtractMediaStoryboardOutputTests
                 outputDirectory,
                 sampleCount: 3,
                 basename: "cancelled",
-                cancellationToken: cancellation.Token));
+                cancellationToken: cancellation.Token
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -325,7 +370,8 @@ public sealed class ExtractMediaStoryboardOutputTests
             sampleCount: sampleCount,
             basename: "preview",
             returnImageContent: true,
-            cancellationToken: CancellationToken.None);
+            cancellationToken: CancellationToken.None
+        );
 
         ToolResult<MediaStoryboardResponse> result = ToolResultReader.Read<MediaStoryboardResponse>(call);
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
@@ -348,11 +394,21 @@ public sealed class ExtractMediaStoryboardOutputTests
             for (int i = 0; i < response.Frames.Count; i++)
             {
                 (byte red, byte green, byte blue) = shotColors[(int)(response.Frames[i].FrameIndex % 4)];
-                int x = (int)((StoryboardRenderer.Padding
-                    + (i % layout.ColumnCount) * (layout.CellWidth + StoryboardRenderer.CellGap) + layout.CellWidth / 2) * scaleX);
-                int y = (int)((StoryboardRenderer.Padding
-                    + (i / layout.ColumnCount) * (layout.ImageHeight + StoryboardRenderer.LabelHeight + StoryboardRenderer.CellGap)
-                    + layout.ImageHeight / 2) * scaleY);
+                int x = (int)(
+                    (
+                        StoryboardRenderer.Padding
+                        + (i % layout.ColumnCount) * (layout.CellWidth + StoryboardRenderer.CellGap)
+                        + layout.CellWidth / 2
+                    ) * scaleX
+                );
+                int y = (int)(
+                    (
+                        StoryboardRenderer.Padding
+                        + (i / layout.ColumnCount)
+                            * (layout.ImageHeight + StoryboardRenderer.LabelHeight + StoryboardRenderer.CellGap)
+                        + layout.ImageHeight / 2
+                    ) * scaleY
+                );
                 SKColor cell = preview.GetPixel(x, y);
                 Assert.That(cell.Red, Is.EqualTo(red).Within(6), $"Red of cell {i}.");
                 Assert.That(cell.Green, Is.EqualTo(green).Within(6), $"Green of cell {i}.");
@@ -382,7 +438,12 @@ public sealed class ExtractMediaStoryboardOutputTests
         return largest;
     }
 
-    private static void SaveAsTheToolSavedBefore(PatternMediaDecoderInfo decoder, int frameIndex, PixelSize stillSize, string path)
+    private static void SaveAsTheToolSavedBefore(
+        PatternMediaDecoderInfo decoder,
+        int frameIndex,
+        PixelSize stillSize,
+        string path
+    )
     {
         using MediaReader reader = decoder.Open("pattern.patternmedia", new MediaOptions(MediaMode.Video))!;
         Assert.That(reader.ReadVideo(frameIndex, out Ref<Bitmap>? frame), Is.True);
@@ -395,7 +456,10 @@ public sealed class ExtractMediaStoryboardOutputTests
                 if (stillSize.Width != source.Width || stillSize.Height != source.Height)
                 {
                     scaled = MediaFrameComparer.ToMeasurable(
-                        source, new PixelRect(0, 0, source.Width, source.Height), stillSize);
+                        source,
+                        new PixelRect(0, 0, source.Width, source.Height),
+                        stillSize
+                    );
                 }
 
                 Assert.That((scaled ?? source).Save(path, EncodedImageFormat.Png), Is.True);
@@ -423,7 +487,9 @@ public sealed class ExtractMediaStoryboardOutputTests
 
     // A video of 90 frames at 30 fps, of frames that differ from each other and hold detail in every pixel, so that a scale
     // by another filter, a skipped conversion or a frame read from the wrong place changes pixels.
-    private sealed class PatternMediaDecoderInfo(PixelSize frameSize, bool reuseOneBuffer = false) : IDecoderInfo, IDisposable
+    private sealed class PatternMediaDecoderInfo(PixelSize frameSize, bool reuseOneBuffer = false)
+        : IDecoderInfo,
+            IDisposable
     {
         private PatternMediaReader? _reader;
         private int _readFrames;
@@ -454,7 +520,8 @@ public sealed class ExtractMediaStoryboardOutputTests
                 FailAtFrame,
                 frame => OnRead?.Invoke(frame),
                 () => Interlocked.Increment(ref _readFrames),
-                () => Interlocked.Increment(ref _releasedFrames));
+                () => Interlocked.Increment(ref _releasedFrames)
+            );
         }
 
         public IEnumerable<string> VideoExtensions() => [".patternmedia"];
@@ -483,7 +550,8 @@ public sealed class ExtractMediaStoryboardOutputTests
             int? failAtFrame,
             Action<int> onRead,
             Action onFrameRead,
-            Action onFrameReleased)
+            Action onFrameReleased
+        )
         {
             _frameSize = frameSize;
             _failAtFrame = failAtFrame;
@@ -507,7 +575,13 @@ public sealed class ExtractMediaStoryboardOutputTests
 
         public static Bitmap CreateFrame(PixelSize size, int frame)
         {
-            var bitmap = new Bitmap(size.Width, size.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            var bitmap = new Bitmap(
+                size.Width,
+                size.Height,
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             Fill(bitmap.GetPixelSpan(), size, frame);
             return bitmap;
         }
@@ -532,7 +606,12 @@ public sealed class ExtractMediaStoryboardOutputTests
             int byteCount = _frameSize.Width * _frameSize.Height * 4;
             Fill(new Span<byte>((void*)_buffer, byteCount), _frameSize, frame);
             var info = new SKImageInfo(
-                _frameSize.Width, _frameSize.Height, SKColorType.Bgra8888, SKAlphaType.Unpremul, BitmapColorSpace.Srgb.SKColorSpace);
+                _frameSize.Width,
+                _frameSize.Height,
+                SKColorType.Bgra8888,
+                SKAlphaType.Unpremul,
+                BitmapColorSpace.Srgb.SKColorSpace
+            );
             var skBitmap = new SKBitmap();
             if (!skBitmap.InstallPixels(info, _buffer, _frameSize.Width * 4))
             {

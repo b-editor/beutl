@@ -106,8 +106,13 @@ public static class AudioMath
     // Raises each of target, sampled at targetRate from targetStart, to the source peak at the same time. A source
     // may have been read over a shifted window, so its samples are placed by time rather than by index.
     internal static void MaxPeaksByTime(
-        ReadOnlySpan<float> source, MediaTime sourceStart, int sourceRate,
-        Span<float> target, MediaTime targetStart, int targetRate)
+        ReadOnlySpan<float> source,
+        MediaTime sourceStart,
+        int sourceRate,
+        Span<float> target,
+        MediaTime targetStart,
+        int targetRate
+    )
     {
         long firstSample = (targetStart - sourceStart).ToSamples(sourceRate, MidpointRounding.ToZero);
         double step = (double)sourceRate / targetRate;

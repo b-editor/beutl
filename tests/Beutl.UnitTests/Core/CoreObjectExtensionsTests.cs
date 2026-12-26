@@ -5,9 +5,7 @@ public class CoreObjectExtensionsTests
     [Test]
     public void GetObservable_NullProperty_Throws()
     {
-        Assert.That(
-            () => CoreObjectExtensions.GetObservable<string>(null!),
-            Throws.ArgumentNullException);
+        Assert.That(() => CoreObjectExtensions.GetObservable<string>(null!), Throws.ArgumentNullException);
     }
 
     [Test]

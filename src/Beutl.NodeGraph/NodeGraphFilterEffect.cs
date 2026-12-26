@@ -65,7 +65,8 @@ public sealed partial class NodeGraphFilterEffect : FilterEffect, INodeGraphHost
             return context.PushNode(
                 this,
                 resource => new NodeGraphFilterEffectRenderNode(resource),
-                (node, resource) => node.Update(resource));
+                (node, resource) => node.Update(resource)
+            );
         }
 
         public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
@@ -110,7 +111,8 @@ public sealed partial class NodeGraphFilterEffect : FilterEffect, INodeGraphHost
         {
             Model?.TopologyChanged -= OnModelTopologyChanged;
             Model = null;
-            if (disposing) Snapshot.Dispose();
+            if (disposing)
+                Snapshot.Dispose();
             base.Dispose(disposing);
         }
 
@@ -120,8 +122,9 @@ public sealed partial class NodeGraphFilterEffect : FilterEffect, INodeGraphHost
             // continuation-controlling effect in the same group, or inside another effect's recording.
             throw new NotSupportedException(
                 $"{nameof(NodeGraphFilterEffect)} renders only through its own render node, so it cannot follow "
-                + "an effect that controls its continuation in the same group, or be applied by another effect. "
-                + "Move it before that effect.");
+                    + "an effect that controls its continuation in the same group, or be applied by another effect. "
+                    + "Move it before that effect."
+            );
         }
     }
 }

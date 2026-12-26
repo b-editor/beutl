@@ -7,8 +7,8 @@ public class FFmpegReaderIdleTrackerTests
 {
     private const long Now = 100_000;
 
-    private static FFmpegReaderIdleTracker CreateTracker(int maxIdleReaders = 1)
-        => new(new FFmpegReaderIdlePolicy.Limits(5000, maxIdleReaders, long.MaxValue), sweepInterval: null);
+    private static FFmpegReaderIdleTracker CreateTracker(int maxIdleReaders = 1) =>
+        new(new FFmpegReaderIdlePolicy.Limits(5000, maxIdleReaders, long.MaxValue), sweepInterval: null);
 
     private static readonly FFmpegReaderIdlePolicy.Limits s_suspendImmediately = new(0, 0, 0);
 
@@ -214,10 +214,10 @@ public class FFmpegReaderIdleTrackerTests
         private static void InterlockedMax(ref int target, int value)
         {
             int current;
-            while ((current = Volatile.Read(ref target)) < value
-                   && Interlocked.CompareExchange(ref target, value, current) != current)
-            {
-            }
+            while (
+                (current = Volatile.Read(ref target)) < value
+                && Interlocked.CompareExchange(ref target, value, current) != current
+            ) { }
         }
     }
 }

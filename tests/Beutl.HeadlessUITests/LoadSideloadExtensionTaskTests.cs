@@ -46,7 +46,8 @@ public sealed class LoadSideloadExtensionTaskTests
                 return Task.FromResult(false);
             },
             _ => { },
-            NullLogger.Instance);
+            NullLogger.Instance
+        );
 
         await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -77,7 +78,8 @@ public sealed class LoadSideloadExtensionTaskTests
 
         Assert.That(
             async () => await task.WaitForAcceptedLoadingAsync().WaitAsync(TimeSpan.FromSeconds(5)),
-            Throws.Nothing);
+            Throws.Nothing
+        );
 
         confirmation.SetResult(false);
         await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5));
@@ -123,7 +125,8 @@ public sealed class LoadSideloadExtensionTaskTests
             _ => throw new InvalidOperationException("boom"),
             _ => Task.FromResult(true),
             failures => reported = failures,
-            NullLogger.Instance);
+            NullLogger.Instance
+        );
 
         await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5));
@@ -142,16 +145,11 @@ public sealed class LoadSideloadExtensionTaskTests
     {
         var package = new LocalPackage { Name = "Sideload" };
         var loaded = new List<LocalPackage>();
-        var task = CreateTask(
-            [package],
-            Task.FromException<bool>(new InvalidOperationException("boom")),
-            loaded.Add);
+        var task = CreateTask([package], Task.FromException<bool>(new InvalidOperationException("boom")), loaded.Add);
 
         await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.That(
-            async () => await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5)),
-            Throws.Nothing);
+        Assert.That(async () => await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5)), Throws.Nothing);
         Assert.That(loaded, Is.Empty);
     }
 
@@ -162,13 +160,20 @@ public sealed class LoadSideloadExtensionTaskTests
         LocalPackage broken = new() { Name = "Broken" };
         var loaded = new List<string>();
         var task = new LoadSideloadExtensionTask(
-            () => [new LocalPackage { Name = "b" }, broken, new LocalPackage { Name = "A" }, new LocalPackage { Name = "c" }],
+            () =>
+                [
+                    new LocalPackage { Name = "b" },
+                    broken,
+                    new LocalPackage { Name = "A" },
+                    new LocalPackage { Name = "c" },
+                ],
             package => package == broken ? throw new InvalidOperationException("boom") : Prepare(package),
             () => installed.Task,
             prepared => loaded.Add(prepared.Package.Name),
             _ => Task.FromResult(true),
             _ => { },
-            NullLogger.Instance);
+            NullLogger.Instance
+        );
 
         await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.That(loaded, Is.Empty);
@@ -188,7 +193,8 @@ public sealed class LoadSideloadExtensionTaskTests
     private static LoadSideloadExtensionTask CreateTask(
         IReadOnlyList<LocalPackage> packages,
         Task<bool> confirmation,
-        Action<LocalPackage> load)
+        Action<LocalPackage> load
+    )
     {
         return new LoadSideloadExtensionTask(
             () => packages,
@@ -197,6 +203,7 @@ public sealed class LoadSideloadExtensionTaskTests
             prepared => load(prepared.Package),
             _ => confirmation,
             _ => { },
-            NullLogger.Instance);
+            NullLogger.Instance
+        );
     }
 }

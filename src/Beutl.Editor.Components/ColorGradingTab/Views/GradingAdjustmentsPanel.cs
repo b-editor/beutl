@@ -27,7 +27,8 @@ public sealed class GradingAdjustmentsPanel : Panel
         UsedColumns = columns;
         double width = double.IsFinite(availableSize.Width)
             ? availableSize.Width
-            : (columns * items.Select(item => item.DesiredSize.Width).DefaultIfEmpty().Max()) + ((columns - 1) * ColumnSpacing);
+            : (columns * items.Select(item => item.DesiredSize.Width).DefaultIfEmpty().Max())
+                + ((columns - 1) * ColumnSpacing);
         return new Size(width, HeightOf(items, columns));
     }
 
@@ -71,6 +72,8 @@ public sealed class GradingAdjustmentsPanel : Panel
         return columns;
     }
 
-    private double CellWidth(double width, int columns)
-        => double.IsFinite(width) ? Math.Max((width - (ColumnSpacing * (columns - 1))) / columns, 0) : double.PositiveInfinity;
+    private double CellWidth(double width, int columns) =>
+        double.IsFinite(width)
+            ? Math.Max((width - (ColumnSpacing * (columns - 1))) / columns, 0)
+            : double.PositiveInfinity;
 }

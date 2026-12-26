@@ -10,6 +10,7 @@ internal sealed class FontWatcher : IDisposable
 {
     // Long enough for a file being written to be read once, when it is complete.
     private static readonly TimeSpan s_debounceInterval = TimeSpan.FromMilliseconds(300);
+
     // A watcher that fails as soon as it starts is not started forever.
     private const int MaxFailures = 3;
 
@@ -18,18 +19,18 @@ internal sealed class FontWatcher : IDisposable
     private readonly FontConfig? _configuration;
     private readonly TimeSpan _debounceInterval;
     private readonly Timer _timer;
+
     // Held by the update that is running. Starting watchers and reading fonts takes a while, so _gate is not.
     private readonly Lock _updateGate = new();
     private readonly Lock _gate = new();
+
     // By font folder.
     private readonly Dictionary<string, FolderWatch> _watches = new(StringComparer.Ordinal);
     private volatile bool _disposed;
 
     // With a configuration, fonts follows its folders, which change on the UI thread.
     public FontWatcher(FontManager fonts, FontConfig? configuration = null)
-        : this(fonts, configuration, s_debounceInterval)
-    {
-    }
+        : this(fonts, configuration, s_debounceInterval) { }
 
     internal FontWatcher(FontManager fonts, FontConfig? configuration, TimeSpan debounceInterval)
     {
@@ -48,7 +49,8 @@ internal sealed class FontWatcher : IDisposable
         FolderWatch[] watches;
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
             watches = [.. _watches.Values];
             _watches.Clear();
@@ -129,7 +131,11 @@ internal sealed class FontWatcher : IDisposable
                 watcher = new FileSystemWatcher(path)
                 {
                     IncludeSubdirectories = missing is null,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                    NotifyFilter =
+                        NotifyFilters.FileName
+                        | NotifyFilters.DirectoryName
+                        | NotifyFilters.LastWrite
+                        | NotifyFilters.Size,
                 };
                 var watch = new FolderWatch(folder, watcher) { Failures = current?.Failures ?? 0 };
                 watcher.Created += OnChanged;
@@ -141,7 +147,8 @@ internal sealed class FontWatcher : IDisposable
 
                 lock (_gate)
                 {
-                    if (_disposed) return;
+                    if (_disposed)
+                        return;
                     _watches[folder] = watch;
                 }
 
@@ -150,12 +157,14 @@ internal sealed class FontWatcher : IDisposable
 
                 void OnChanged(object sender, FileSystemEventArgs e)
                 {
-                    if (missing is not null && !Directory.Exists(missing)) return;
+                    if (missing is not null && !Directory.Exists(missing))
+                        return;
                     watch.Failures = 0;
                     ScheduleUpdate(_debounceInterval);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            catch (Exception ex)
+                when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
                 _logger.LogWarning(ex, "Changes in the font folder {Folder} will not be noticed.", folder);
                 return;
@@ -183,7 +192,8 @@ internal sealed class FontWatcher : IDisposable
         string? missing = null;
         for (string? path = Path.GetFullPath(folder); path is not null; path = Path.GetDirectoryName(path))
         {
-            if (Directory.Exists(path)) return (path, missing);
+            if (Directory.Exists(path))
+                return (path, missing);
             missing = path;
         }
 

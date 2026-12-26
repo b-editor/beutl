@@ -15,9 +15,10 @@ public sealed record ReloadFromDiskResponse(
     int ChangeCount,
     IReadOnlyDictionary<string, int> Operations,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<ChangeSetEntry>? Changes = null,
+        IReadOnlyList<ChangeSetEntry>? Changes = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<ReloadedComposition>? Compositions = null);
+        IReadOnlyList<ReloadedComposition>? Compositions = null
+);
 
 // What reading an HTML composition again changed in the scene: the clips of the file by their ids, and the clips that left it with
 // something of Beutl's own on their elements, which went with them.
@@ -29,7 +30,8 @@ public sealed record ReloadedComposition(
     IReadOnlyList<LostClipAdditions> Lost,
     IReadOnlyList<string> Notes,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<CopiedClipElement>? Copies = null);
+        IReadOnlyList<CopiedClipElement>? Copies = null
+);
 
 public sealed record LostClipAdditions(string ClipId, string ElementName, IReadOnlyList<string> Additions);
 
@@ -44,22 +46,29 @@ public sealed partial class EditTools
     // edit like any other: the scene read from its files becomes the desired document, so only what differs changes, and
     // undo brings back what the reload replaced.
     [McpServerTool(Name = ReloadFromDiskToolName)]
-    [Description("Reads the scene again from its files on disk, with its elements, after they were written outside this session: by your own tools, a file session, git or another program. The open copy becomes what the files hold through Beutl history as one edit, so undo brings back what it replaced, unsaved edits included. In live MCP, pass sceneId; a scene of a project kept in the background is reloaded there without being shown. Call it after writing the files of a project that a running Beutl has loaded. The project's list of scenes is not read again. It also reads the HTML compositions of the scene again: new clips get elements, removed clips lose theirs, and the others follow the file. The result lists that under compositions, including clips that left the file with something of Beutl's own on their elements (an effect, a transition, markers), which went with them, and, under copies, elements that are copies of a clip (duplicated or pasted), which stay as they are and do not follow the file; each is told once. Beutl writes moves, trims and layer changes of those elements to the file itself.")]
+    [Description(
+        "Reads the scene again from its files on disk, with its elements, after they were written outside this session: by your own tools, a file session, git or another program. The open copy becomes what the files hold through Beutl history as one edit, so undo brings back what it replaced, unsaved edits included. In live MCP, pass sceneId; a scene of a project kept in the background is reloaded there without being shown. Call it after writing the files of a project that a running Beutl has loaded. The project's list of scenes is not read again. It also reads the HTML compositions of the scene again: new clips get elements, removed clips lose theirs, and the others follow the file. The result lists that under compositions, including clips that left the file with something of Beutl's own on their elements (an effect, a transition, markers), which went with them, and, under copies, elements that are copies of a clip (duplicated or pasted), which stay as they are and do not follow the file; each is told once. Beutl writes moves, trims and layer changes of those elements to the file itself."
+    )]
     public ToolResult<ReloadFromDiskResponse> ReloadFromDisk(
-        [Description("When false, the response also lists each change the reload made.")]
-        bool quiet = true,
-        CancellationToken cancellationToken = default)
+        [Description("When false, the response also lists each change the reload made.")] bool quiet = true,
+        CancellationToken cancellationToken = default
+    )
     {
         return Execute(() =>
         {
             IEditingSession session = sessions.RequireSession();
-            (string sceneId, Uri file) = session.ReadOnSession(() => session.Root is Scene { Uri: { IsFile: true } uri } scene
-                ? (scene.Id.Value.ToString(), uri)
-                : throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    "The scene has no file to read again.",
-                    null,
-                    "Save the scene to a file first; reload_from_disk reads what is on disk.")));
+            (string sceneId, Uri file) = session.ReadOnSession(() =>
+                session.Root is Scene { Uri: { IsFile: true } uri } scene
+                    ? (scene.Id.Value.ToString(), uri)
+                    : throw new ReconcileException(
+                        new ToolError(
+                            ErrorCode.ValidationRejected,
+                            "The scene has no file to read again.",
+                            null,
+                            "Save the scene to a file first; reload_from_disk reads what is on disk."
+                        )
+                    )
+            );
 
             HtmlCompositionSync? sync = session.Root is Scene current ? HtmlCompositionSync.For(current) : null;
             // Where the page puts the images and the videos the files have gained is asked of the browser before the scene is changed.
@@ -75,12 +84,21 @@ public sealed partial class EditTools
             }
 
             return new ReloadFromDiskResponse(
-                sceneId, file.LocalPath, result.Plan.ChangeCount, result.Plan.Operations, quiet ? null : result.Plan.Changes, compositions);
+                sceneId,
+                file.LocalPath,
+                result.Plan.ChangeCount,
+                result.Plan.Operations,
+                quiet ? null : result.Plan.Changes,
+                compositions
+            );
         });
     }
 
     // The files of HTML compositions are read again, and what the editor already did to the scene since the last call is told too.
-    private static IReadOnlyList<ReloadedComposition>? ReloadCompositions(IEditingSession session, HtmlCompositionSync? sync)
+    private static IReadOnlyList<ReloadedComposition>? ReloadCompositions(
+        IEditingSession session,
+        HtmlCompositionSync? sync
+    )
     {
         if (sync is null)
         {
@@ -107,9 +125,18 @@ public sealed partial class EditTools
                 changes.Added,
                 changes.Removed,
                 changes.Updated,
-                [.. changes.LostAdditions.Select(lost => new LostClipAdditions(lost.ClipId, lost.Name, lost.Additions))],
+                [
+                    .. changes.LostAdditions.Select(lost => new LostClipAdditions(
+                        lost.ClipId,
+                        lost.Name,
+                        lost.Additions
+                    )),
+                ],
                 changes.Notes,
-                changes.Copies.Count == 0 ? null : [.. changes.Copies.Select(copy => new CopiedClipElement(copy.ClipId, copy.Name))])),
+                changes.Copies.Count == 0
+                    ? null
+                    : [.. changes.Copies.Select(copy => new CopiedClipElement(copy.ClipId, copy.Name))]
+            )),
         ];
     }
 }

@@ -12,7 +12,8 @@ internal sealed class VulkanDescriptorSetRecycler(
     VulkanContext context,
     DescriptorSetLayout layout,
     VulkanDescriptorBindingTable bindings,
-    Silk.NET.Vulkan.DescriptorPoolSize[] poolSizes) : IDisposable
+    Silk.NET.Vulkan.DescriptorPoolSize[] poolSizes
+) : IDisposable
 {
     // More sets than the passes a frame keeps in flight; past this, a returned set is released instead.
     private const int MaximumRetained = 32;
@@ -25,7 +26,8 @@ internal sealed class VulkanDescriptorSetRecycler(
     public Lease Rent()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        VulkanDescriptorSet set = _returned.TryPeek(out (VulkanDescriptorSet Set, ulong Serial) oldest)
+        VulkanDescriptorSet set =
+            _returned.TryPeek(out (VulkanDescriptorSet Set, ulong Serial) oldest)
             && oldest.Serial <= context.CollectCompletedSubmissionSerial()
                 ? _returned.Dequeue().Set
                 : new VulkanDescriptorSet(context, layout, bindings, poolSizes);

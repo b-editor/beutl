@@ -17,12 +17,15 @@ public class ProjectChangeDetectorKeyFrameTests
 {
     // The element starts at 2 s; the rectangle's Width has key frames at 0 s and 1 s.
     private static (Element Element, RectShape Shape, KeyFrameAnimation<float> Animation) CreateAnimatedElement(
-        bool useGlobalClock = false)
+        bool useGlobalClock = false
+    )
     {
         (Element element, RectShape shape) = CreateElement();
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = useGlobalClock } };
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 10 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 20 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 20 } }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         return (element, shape, animation);
     }
@@ -137,7 +140,10 @@ public class ProjectChangeDetectorKeyFrameTests
             Assert.That(toSine[0].Kind, Is.EqualTo(ProjectChangeKind.KeyFrameEasingChanged));
             Assert.That(toSine[0].KeyFrameId, Is.EqualTo(keyFrame.Id.Value));
             Assert.That(toSine[0].Time, Is.EqualTo(MediaTime.FromSeconds(3)));
-            Assert.That(toSine[0].OldValue?.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(LinearEasing))));
+            Assert.That(
+                toSine[0].OldValue?.Text,
+                Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(LinearEasing)))
+            );
             Assert.That(toSine[0].NewValue?.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(SineEaseIn))));
             Assert.That(toSpline[0].NewValue?.Text, Does.StartWith(Strings.VersionChange_Custom + " ("));
         });
@@ -156,8 +162,8 @@ public class ProjectChangeDetectorKeyFrameTests
         IReadOnlyList<ProjectChange> items = DetectItems(before, ToBytes(element));
 
         string separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ";
-        string Points(params float[] points)
-            => $"{Strings.VersionChange_Custom} ({string.Join(separator, points.Select(point => point.ToString(CultureInfo.CurrentCulture)))})";
+        string Points(params float[] points) =>
+            $"{Strings.VersionChange_Custom} ({string.Join(separator, points.Select(point => point.ToString(CultureInfo.CurrentCulture)))})";
         Assert.That(items, Has.Count.EqualTo(1));
         Assert.Multiple(() =>
         {

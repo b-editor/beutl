@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Globalization;
-
 using Beutl.Animation;
 using Beutl.Animation.Animators;
 using Beutl.Editor;
@@ -40,16 +39,21 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
     public IExpressionProperty<float> Strength { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.MeshWarp_Interpolation), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<MeshWarpInterpolation> Interpolation { get; } = Property.CreateAnimatable(MeshWarpInterpolation.Smooth);
+    public IExpressionProperty<MeshWarpInterpolation> Interpolation { get; } =
+        Property.CreateAnimatable(MeshWarpInterpolation.Smooth);
 
-    [Display(Name = nameof(GraphicsStrings.MeshWarp_Mesh), ResourceType = typeof(GraphicsStrings),
-        Description = nameof(GraphicsStrings.MeshWarp_Mesh_Description))]
+    [Display(
+        Name = nameof(GraphicsStrings.MeshWarp_Mesh),
+        ResourceType = typeof(GraphicsStrings),
+        Description = nameof(GraphicsStrings.MeshWarp_Mesh_Description)
+    )]
     public IExpressionProperty<MeshWarpGrid> Mesh { get; } = Property.CreateAnimatable(MeshWarpGrid.Default);
 
     private void OnGridDimensionsChanged(object? sender, PropertyValueChangedEventArgs<int> e)
     {
         // History already holds the original meshes, including any detail a smaller grid discarded.
-        if (HistoryReplay.IsActive) return;
+        if (HistoryReplay.IsActive)
+            return;
 
         int rows = Rows.Value;
         int columns = Columns.Value;
@@ -61,8 +65,8 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
                 key.Value.Value = Resize(key.Value.Value);
         }
 
-        MeshWarpGrid Resize(MeshWarpGrid? grid)
-            => grid?.Resample(rows, columns, interpolation) ?? MeshWarpGrid.CreateIdentity(rows, columns);
+        MeshWarpGrid Resize(MeshWarpGrid? grid) =>
+            grid?.Resample(rows, columns, interpolation) ?? MeshWarpGrid.CreateIdentity(rows, columns);
     }
 
     public override void Deserialize(ICoreSerializationContext context)
@@ -81,13 +85,14 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
     }
 
     /// <summary>Resets the base mesh or the mesh keyframe on the current frame to its rest grid.</summary>
-    internal void ResetMesh(MediaTime time)
-        => EditMesh(ResolveEvaluationTime(time), grid => MeshWarpGrid.CreateIdentity(grid.Rows, grid.Columns));
+    internal void ResetMesh(MediaTime time) =>
+        EditMesh(ResolveEvaluationTime(time), grid => MeshWarpGrid.CreateIdentity(grid.Rows, grid.Columns));
 
     public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
         (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
-        if (!HasArea(bounds)) return [];
+        if (!HasArea(bounds))
+            return [];
 
         MeshWarpGrid grid = GetEditingGrid(new EvaluationContext(evaluationTime));
         string labelFormat = GraphicsStrings.MeshWarp_Point;
@@ -98,14 +103,20 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
             {
                 int index = row * (grid.Columns + 1) + column;
                 Point position = MapPoint(bounds, grid.Points[index]);
-                if (!MeshWarpGrid.IsFinite(position)) continue;
+                if (!MeshWarpGrid.IsFinite(position))
+                    continue;
 
                 bool isCorner = (row == 0 || row == grid.Rows) && (column == 0 || column == grid.Columns);
-                handles.Add(new EditingHandle(index.ToString(CultureInfo.InvariantCulture), position,
-                    string.Format(labelFormat, row + 1, column + 1))
-                {
-                    Color = isCorner ? s_cornerColor : null,
-                });
+                handles.Add(
+                    new EditingHandle(
+                        index.ToString(CultureInfo.InvariantCulture),
+                        position,
+                        string.Format(labelFormat, row + 1, column + 1)
+                    )
+                    {
+                        Color = isCorner ? s_cornerColor : null,
+                    }
+                );
             }
         }
 
@@ -115,7 +126,8 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
     public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query)
     {
         (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
-        if (!HasArea(bounds)) return [];
+        if (!HasArea(bounds))
+            return [];
 
         MeshWarpGrid grid = GetEditingGrid(new EvaluationContext(evaluationTime));
         int stride = grid.Columns + 1;
@@ -129,8 +141,10 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
             for (int column = 0; column <= grid.Columns; column++)
             {
                 int index = row * stride + column;
-                if (column < grid.Columns) AddLine(index, index + 1);
-                if (row < grid.Rows) AddLine(index, index + stride);
+                if (column < grid.Columns)
+                    AddLine(index, index + 1);
+                if (row < grid.Rows)
+                    AddLine(index, index + stride);
             }
         }
 
@@ -160,7 +174,8 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
 
     private void EditMesh(MediaTime time, Func<MeshWarpGrid, MeshWarpGrid> edit)
     {
-        if (Mesh.HasExpression) return;
+        if (Mesh.HasExpression)
+            return;
 
         var evaluation = new EvaluationContext(time);
         if (Mesh.GetKeyFrameAnimation() is not KeyFrameAnimation<MeshWarpGrid> animation)
@@ -171,10 +186,13 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
 
         Rational rate = IFrameRateSource.ReadFromHierarchy(this);
         MediaTime localTime = animation.ToLocal(time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        var key = animation.KeyFrames.OfType<KeyFrame<MeshWarpGrid>>().FindKeyFrameOnFrame(localTime, rate) as KeyFrame<MeshWarpGrid>;
+        var key =
+            animation.KeyFrames.OfType<KeyFrame<MeshWarpGrid>>().FindKeyFrameOnFrame(localTime, rate)
+            as KeyFrame<MeshWarpGrid>;
         MeshWarpGrid current = GetEditingGrid(evaluation, key?.Value.Value);
         MeshWarpGrid updated = edit(current);
-        if (current.Equals(updated)) return;
+        if (current.Equals(updated))
+            return;
 
         EffectEditingFrames.WriteKeyFrame(animation, key, localTime, updated);
     }
@@ -196,13 +214,20 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         MeshWarpGrid newValue,
         MediaTime previousTime,
         MediaTime nextTime,
-        MediaTime time)
+        MediaTime time
+    )
     {
         HashSet<MeshWarp> active = s_interpolating ??= [];
         if (!active.Add(this))
         {
             return MeshWarpGridAnimator.Interpolate(
-                progress, oldValue, newValue, Rows.Value, Columns.Value, Interpolation.Value);
+                progress,
+                oldValue,
+                newValue,
+                Rows.Value,
+                Columns.Value,
+                Interpolation.Value
+            );
         }
 
         try
@@ -219,10 +244,8 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         }
     }
 
-    private MediaTime ResolveEvaluationTime(MediaTime time)
-        => IsEnabled.Value && _editingFrames.TryGet(time, out var captured)
-            ? captured.Time
-            : time;
+    private MediaTime ResolveEvaluationTime(MediaTime time) =>
+        IsEnabled.Value && _editingFrames.TryGet(time, out var captured) ? captured.Time : time;
 
     protected override void OnDetachedFromHierarchy(in HierarchyAttachmentEventArgs args)
     {

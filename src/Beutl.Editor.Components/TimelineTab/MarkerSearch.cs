@@ -12,10 +12,12 @@ internal static class MarkerSearch
             time = default;
             if (Owner is { } owner)
             {
-                if (Marker is not ElementMarker marker
+                if (
+                    Marker is not ElementMarker marker
                     || !scene.Children.Contains(owner)
                     || !owner.Markers.Contains(marker)
-                    || !IsInClip(marker, owner))
+                    || !IsInClip(marker, owner)
+                )
                 {
                     return false;
                 }
@@ -55,6 +57,6 @@ internal static class MarkerSearch
         return results.OrderBy(result => result.SceneTime).ToArray();
     }
 
-    private static bool IsInClip(ElementMarker marker, Element element)
-        => marker.Time.Value >= MediaTime.Zero && marker.Time.Value <= element.Length.Value;
+    private static bool IsInClip(ElementMarker marker, Element element) =>
+        marker.Time.Value >= MediaTime.Zero && marker.Time.Value <= element.Length.Value;
 }

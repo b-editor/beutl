@@ -16,8 +16,8 @@ public static partial class FilePathComparison
     private const int MaxSymbolicLinkHops = 64;
 
     /// <summary>Determines whether two paths have the same canonical spelling.</summary>
-    public static bool AreSameCanonicalPath(string left, string right)
-        => AreSameCanonicalPath(CreateResolutionContext(), left, right);
+    public static bool AreSameCanonicalPath(string left, string right) =>
+        AreSameCanonicalPath(CreateResolutionContext(), left, right);
 
     // Shares a caller's resolution context, so repeated comparisons can reuse its listing cache.
     internal static bool AreSameCanonicalPath(ResolutionContext context, string left, string right)
@@ -28,7 +28,8 @@ public static partial class FilePathComparison
         return string.Equals(
             context.ResolveCanonicalPath(left),
             context.ResolveCanonicalPath(right),
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     /// <summary>Determines whether a path is the root itself or one of its descendants.</summary>
@@ -38,10 +39,8 @@ public static partial class FilePathComparison
         ValidatePath(path, nameof(path));
 
         ResolutionContext context = CreateResolutionContext();
-        string canonicalRoot = Path.TrimEndingDirectorySeparator(
-            context.ResolveCanonicalPath(root));
-        string canonicalPath = Path.TrimEndingDirectorySeparator(
-            context.ResolveCanonicalPath(path));
+        string canonicalRoot = Path.TrimEndingDirectorySeparator(context.ResolveCanonicalPath(root));
+        string canonicalPath = Path.TrimEndingDirectorySeparator(context.ResolveCanonicalPath(path));
         return IsSameOrDescendantCanonicalPath(canonicalRoot, canonicalPath);
     }
 
@@ -68,24 +67,16 @@ public static partial class FilePathComparison
     /// only a snapshot; callers that mutate either path still need an operation-specific ownership
     /// mechanism.
     /// </remarks>
-    public static bool TryAreSameChildPath(
-        string parentPath,
-        string leftName,
-        string rightName,
-        out bool areSame)
-        => TryAreSameChildPath(
-            CreateResolutionContext(),
-            parentPath,
-            leftName,
-            rightName,
-            out areSame);
+    public static bool TryAreSameChildPath(string parentPath, string leftName, string rightName, out bool areSame) =>
+        TryAreSameChildPath(CreateResolutionContext(), parentPath, leftName, rightName, out areSame);
 
     internal static bool TryAreSameChildPath(
         ResolutionContext context,
         string parentPath,
         string leftName,
         string rightName,
-        out bool areSame)
+        out bool areSame
+    )
     {
         ValidatePath(parentPath, nameof(parentPath));
         ValidateChildName(leftName, nameof(leftName));
@@ -111,20 +102,24 @@ public static partial class FilePathComparison
         {
             // Distinct non-link sibling names cannot converge through their common parent.
             // Keep the full lookup for case/normalization aliases and Windows short names.
-            if (!OperatingSystem.IsWindows()
-                && !string.Equals(leftName.Normalize(NormalizationForm.FormC), rightName.Normalize(NormalizationForm.FormC), StringComparison.OrdinalIgnoreCase)
+            if (
+                !OperatingSystem.IsWindows()
+                && !string.Equals(
+                    leftName.Normalize(NormalizationForm.FormC),
+                    rightName.Normalize(NormalizationForm.FormC),
+                    StringComparison.OrdinalIgnoreCase
+                )
                 && TryGetLinkTarget(leftPath) is null
-                && TryGetLinkTarget(rightPath) is null)
+                && TryGetLinkTarget(rightPath) is null
+            )
             {
                 return true;
             }
             areSame = AreSameCanonicalPath(context, leftPath, rightPath);
             return true;
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -148,12 +143,12 @@ public static partial class FilePathComparison
         string path,
         ResolutionContext context,
         bool requireListing,
-        string? canonicalRoot = null)
+        string? canonicalRoot = null
+    )
     {
         ValidatePath(path, nameof(path));
 
-        (string root, IEnumerable<string> unresolvedComponents) =
-            GetUnresolvedAbsolutePath(path, canonicalRoot);
+        (string root, IEnumerable<string> unresolvedComponents) = GetUnresolvedAbsolutePath(path, canonicalRoot);
         var components = new Queue<string>(unresolvedComponents);
         string resolved = root;
         int linkHops = 0;
@@ -173,12 +168,7 @@ public static partial class FilePathComparison
 
             string candidate = Path.GetFullPath(Path.Combine(resolved, component));
             context.RecordProbe(candidate);
-            candidate = NormalizeExistingEntrySpelling(
-                resolved,
-                component,
-                candidate,
-                context,
-                requireListing);
+            candidate = NormalizeExistingEntrySpelling(resolved, component, candidate, context, requireListing);
             string? target = TryGetLinkTarget(candidate);
             if (target is null)
             {
@@ -189,8 +179,7 @@ public static partial class FilePathComparison
             linkHops++;
             if (linkHops > MaxSymbolicLinkHops)
             {
-                throw new IOException(
-                    $"The path '{path}' exceeds the symbolic-link resolution limit.");
+                throw new IOException($"The path '{path}' exceeds the symbolic-link resolution limit.");
             }
 
             string targetRoot = NormalizeRoot(Path.GetPathRoot(target) ?? string.Empty);
@@ -200,18 +189,14 @@ public static partial class FilePathComparison
             }
             else if (Path.IsPathRooted(target))
             {
-                if (!OperatingSystem.IsWindows()
-                    || targetRoot.Length != 1
-                    || targetRoot[0] is not ('\\' or '/'))
+                if (!OperatingSystem.IsWindows() || targetRoot.Length != 1 || targetRoot[0] is not ('\\' or '/'))
                 {
-                    throw new IOException(
-                        $"The symbolic link '{candidate}' has an unsupported rooted target.");
+                    throw new IOException($"The symbolic link '{candidate}' has an unsupported rooted target.");
                 }
 
                 resolved = NormalizeRoot(
-                    Path.GetPathRoot(resolved)
-                    ?? throw new IOException(
-                        $"The path '{path}' has no drive root."));
+                    Path.GetPathRoot(resolved) ?? throw new IOException($"The path '{path}' has no drive root.")
+                );
             }
 
             IEnumerable<string> targetComponents = SplitComponents(target, targetRoot);
@@ -223,17 +208,18 @@ public static partial class FilePathComparison
 
     private static (string Root, IEnumerable<string> Components) GetUnresolvedAbsolutePath(
         string path,
-        string? canonicalRoot = null)
+        string? canonicalRoot = null
+    )
     {
         // A root whose canonical spelling is already known needs no ancestor probes: resolving
         // that root once verified every existing ancestor's spelling. Only paths whose prefix
         // matches exactly take this path; aliases, relative paths and other spellings fall back
         // to the full resolution below, so the answer stays exact.
-        if (canonicalRoot is not null
+        if (
+            canonicalRoot is not null
             && Path.IsPathFullyQualified(path)
-            && IsSameOrDescendantCanonicalPath(
-                canonicalRoot,
-                Path.TrimEndingDirectorySeparator(path)))
+            && IsSameOrDescendantCanonicalPath(canonicalRoot, Path.TrimEndingDirectorySeparator(path))
+        )
         {
             return (canonicalRoot, SplitComponents(path, canonicalRoot));
         }
@@ -241,16 +227,13 @@ public static partial class FilePathComparison
         string? suppliedRoot = Path.GetPathRoot(path);
         if (Path.IsPathFullyQualified(path))
         {
-            string root = suppliedRoot
-                          ?? throw new IOException($"The path '{path}' has no root.");
+            string root = suppliedRoot ?? throw new IOException($"The path '{path}' has no root.");
             return (NormalizeRoot(root), SplitComponents(path, root));
         }
 
         string basePath;
         string suffix;
-        if (OperatingSystem.IsWindows()
-            && suppliedRoot is { Length: 2 }
-            && suppliedRoot[1] == Path.VolumeSeparatorChar)
+        if (OperatingSystem.IsWindows() && suppliedRoot is { Length: 2 } && suppliedRoot[1] == Path.VolumeSeparatorChar)
         {
             basePath = Path.GetFullPath(suppliedRoot + ".");
             suffix = path[suppliedRoot.Length..];
@@ -258,11 +241,8 @@ public static partial class FilePathComparison
         else if (Path.IsPathRooted(path))
         {
             string fullPath = Path.GetFullPath(path);
-            string root = Path.GetPathRoot(fullPath)
-                          ?? throw new IOException($"The path '{path}' has no root.");
-            return (
-                NormalizeRoot(root),
-                SplitComponents(path, suppliedRoot ?? string.Empty));
+            string root = Path.GetPathRoot(fullPath) ?? throw new IOException($"The path '{path}' has no root.");
+            return (NormalizeRoot(root), SplitComponents(path, suppliedRoot ?? string.Empty));
         }
         else
         {
@@ -270,35 +250,31 @@ public static partial class FilePathComparison
             suffix = path;
         }
 
-        string baseRoot = Path.GetPathRoot(basePath)
-                          ?? throw new IOException($"The path '{path}' has no root.");
+        string baseRoot = Path.GetPathRoot(basePath) ?? throw new IOException($"The path '{path}' has no root.");
         return (
             NormalizeRoot(baseRoot),
-            SplitComponents(basePath, baseRoot)
-                .Concat(SplitComponents(suffix, string.Empty)));
+            SplitComponents(basePath, baseRoot).Concat(SplitComponents(suffix, string.Empty))
+        );
     }
 
     private static void ValidateChildName(string name, string paramName)
     {
         ValidatePath(name, paramName);
-        if (name is "." or ".."
+        if (
+            name is "." or ".."
             || Path.IsPathRooted(name)
-            || name.AsSpan().IndexOfAny(
-                Path.DirectorySeparatorChar,
-                Path.AltDirectorySeparatorChar) >= 0
-            || OperatingSystem.IsWindows() && name.Contains(Path.VolumeSeparatorChar))
+            || name.AsSpan().IndexOfAny(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) >= 0
+            || OperatingSystem.IsWindows() && name.Contains(Path.VolumeSeparatorChar)
+        )
         {
-            throw new ArgumentException(
-                "A child name must contain exactly one path component.",
-                paramName);
+            throw new ArgumentException("A child name must contain exactly one path component.", paramName);
         }
     }
 
     private static void ValidatePath(string path, string paramName)
     {
         ArgumentNullException.ThrowIfNull(path, paramName);
-        if (path.Length == 0
-            || OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(path))
+        if (path.Length == 0 || OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(path))
         {
             throw new ArgumentException("The path must not be empty.", paramName);
         }
@@ -311,9 +287,11 @@ public static partial class FilePathComparison
 
     private static IEnumerable<string> SplitComponents(string path, string root)
     {
-        return path[root.Length..].Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries);
+        return path[root.Length..]
+            .Split(
+                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                StringSplitOptions.RemoveEmptyEntries
+            );
     }
 
     private static string? TryGetLinkTarget(string path)
@@ -324,22 +302,15 @@ public static partial class FilePathComparison
             return info.LinkTarget;
         }
         catch (Exception ex)
-            when (ex is IOException
-                  or UnauthorizedAccessException
-                  or NotSupportedException
-                  or ArgumentException)
+            when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            throw new IOException(
-                $"Could not inspect symbolic-link metadata for '{path}'.",
-                ex);
+            throw new IOException($"Could not inspect symbolic-link metadata for '{path}'.", ex);
         }
     }
 
     private static FileSystemInfo GetFileSystemInfo(string path)
     {
-        return Directory.Exists(path)
-            ? new DirectoryInfo(path)
-            : new FileInfo(path);
+        return Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
     }
 
     private static string NormalizeExistingEntrySpelling(
@@ -347,15 +318,15 @@ public static partial class FilePathComparison
         string component,
         string candidate,
         ResolutionContext context,
-        bool requireListing)
+        bool requireListing
+    )
     {
         if (!Path.Exists(candidate))
         {
             return candidate;
         }
 
-        if (OperatingSystem.IsWindows()
-            && TryGetWindowsLongPath(candidate) is { } longPath)
+        if (OperatingSystem.IsWindows() && TryGetWindowsLongPath(candidate) is { } longPath)
         {
             candidate = longPath;
             component = Path.GetFileName(longPath);
@@ -365,21 +336,13 @@ public static partial class FilePathComparison
         {
             return context.SelectEntry(parent, component, candidate, requireListing);
         }
-        catch (Exception ex)
-            when (ex is IOException
-                  or UnauthorizedAccessException
-                  or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            throw new IOException(
-                $"Could not normalize the on-disk spelling of '{candidate}'.",
-                ex);
+            throw new IOException($"Could not normalize the on-disk spelling of '{candidate}'.", ex);
         }
     }
 
-    internal static string SelectCanonicalExistingEntry(
-        string component,
-        string candidate,
-        IEnumerable<string> entries)
+    internal static string SelectCanonicalExistingEntry(string component, string candidate, IEnumerable<string> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
 
@@ -397,10 +360,7 @@ public static partial class FilePathComparison
 
             if (IsEquivalentEntryName(entryName, component, normalizedComponent))
             {
-                TrackUniqueMatch(
-                    entry,
-                    ref equivalentMatch,
-                    ref equivalentMatchAmbiguous);
+                TrackUniqueMatch(entry, ref equivalentMatch, ref equivalentMatchAmbiguous);
             }
         }
 
@@ -412,16 +372,14 @@ public static partial class FilePathComparison
     private static bool IsEquivalentEntryName(string entryName, string component, string normalizedComponent)
     {
         return string.Equals(entryName, component, StringComparison.OrdinalIgnoreCase)
-               || string.Equals(
-                   entryName.Normalize(NormalizationForm.FormC),
-                   normalizedComponent,
-                   StringComparison.OrdinalIgnoreCase);
+            || string.Equals(
+                entryName.Normalize(NormalizationForm.FormC),
+                normalizedComponent,
+                StringComparison.OrdinalIgnoreCase
+            );
     }
 
-    private static void TrackUniqueMatch(
-        string entry,
-        ref string? match,
-        ref bool ambiguous)
+    private static void TrackUniqueMatch(string entry, ref string? match, ref bool ambiguous)
     {
         if (match is null)
         {

@@ -23,7 +23,13 @@ public enum HtmlSharedTextureKind
 /// <param name="Width">The width of the frame in pixels.</param>
 /// <param name="Height">The height of the frame in pixels.</param>
 /// <param name="RowBytes">The distance between two rows of the texture in bytes, where the texture has rows.</param>
-public readonly record struct HtmlSharedTexture(HtmlSharedTextureKind Kind, ulong Handle, int Width, int Height, int RowBytes);
+public readonly record struct HtmlSharedTexture(
+    HtmlSharedTextureKind Kind,
+    ulong Handle,
+    int Width,
+    int Height,
+    int RowBytes
+);
 
 /// <summary>
 /// A frame of an HTML page: pixels in memory, or a texture of the GPU that the browser drew into and shared with this process.
@@ -152,13 +158,14 @@ internal abstract class HtmlTexture : IDisposable
 
     public abstract void Dispose();
 
-    public static bool CanOpen(HtmlSharedTextureKind kind) => kind switch
-    {
-        HtmlSharedTextureKind.IOSurface => OperatingSystem.IsMacOS(),
-        HtmlSharedTextureKind.Win32Handle => OperatingSystem.IsWindows()
-            && global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.CanOpenOnThisThread(),
-        _ => false,
-    };
+    public static bool CanOpen(HtmlSharedTextureKind kind) =>
+        kind switch
+        {
+            HtmlSharedTextureKind.IOSurface => OperatingSystem.IsMacOS(),
+            HtmlSharedTextureKind.Win32Handle => OperatingSystem.IsWindows()
+                && global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.CanOpenOnThisThread(),
+            _ => false,
+        };
 
     public static HtmlTexture? TryOpen(in HtmlSharedTexture texture)
     {
@@ -169,10 +176,10 @@ internal abstract class HtmlTexture : IDisposable
 
         return texture.Kind switch
         {
-            HtmlSharedTextureKind.IOSurface when OperatingSystem.IsMacOS()
-                => global::Beutl.Graphics.Backend.Metal.MetalIOSurfaceTexture.TryOpenSurface(texture),
-            HtmlSharedTextureKind.Win32Handle when OperatingSystem.IsWindows()
-                => global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.TryOpenHandle(texture),
+            HtmlSharedTextureKind.IOSurface when OperatingSystem.IsMacOS() =>
+                global::Beutl.Graphics.Backend.Metal.MetalIOSurfaceTexture.TryOpenSurface(texture),
+            HtmlSharedTextureKind.Win32Handle when OperatingSystem.IsWindows() =>
+                global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.TryOpenHandle(texture),
             _ => null,
         };
     }

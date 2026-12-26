@@ -15,7 +15,9 @@ public class SimpleTemplateRenderer(string template, Type[] types)
             string[] parts = expression.Split('.');
             if (parts.Length != 2)
             {
-                throw new FormatException($"Template expression must be in the format 'TypeName.PropertyName': {expression}");
+                throw new FormatException(
+                    $"Template expression must be in the format 'TypeName.PropertyName': {expression}"
+                );
             }
 
             string typeName = parts[0];

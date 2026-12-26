@@ -26,11 +26,13 @@ public sealed class DeclaredResourceOrderTests
         {
             Assert.That(
                 straightResources,
-                Is.EqualTo(new[] { typeof(TwoResourceNode.FirstPayload), typeof(TwoResourceNode.SecondPayload) }));
+                Is.EqualTo(new[] { typeof(TwoResourceNode.FirstPayload), typeof(TwoResourceNode.SecondPayload) })
+            );
             Assert.That(
                 reversedResources,
                 Is.EqualTo(new[] { typeof(TwoResourceNode.SecondPayload), typeof(TwoResourceNode.FirstPayload) }),
-                "Recording must preserve the authored binding order.");
+                "Recording must preserve the authored binding order."
+            );
         });
     }
 
@@ -38,13 +40,17 @@ public sealed class DeclaredResourceOrderTests
     public void SwappingResourceOrder_CompilesASeparateStructuralPlan()
     {
         using var node = new TwoResourceNode(reversed: false);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         long afterAuthoredOrder = CompilationsAfterFrame(renderer);
         long afterUnchangedFrame = CompilationsAfterFrame(renderer);
@@ -54,10 +60,12 @@ public sealed class DeclaredResourceOrderTests
         Assert.Multiple(() =>
         {
             Assert.That(afterAuthoredOrder, Is.EqualTo(1));
-            Assert.That(afterUnchangedFrame, Is.EqualTo(1),
-                "An unchanged frame must reuse its compiled plan.");
-            Assert.That(afterSwap, Is.EqualTo(2),
-                "Changing declaration order changes the resource-type sequence and requires a distinct plan.");
+            Assert.That(afterUnchangedFrame, Is.EqualTo(1), "An unchanged frame must reuse its compiled plan.");
+            Assert.That(
+                afterSwap,
+                Is.EqualTo(2),
+                "Changing declaration order changes the resource-type sequence and requires a distinct plan."
+            );
         });
     }
 
@@ -67,8 +75,8 @@ public sealed class DeclaredResourceOrderTests
         return renderer.StructuralPlanCacheStatistics.Compilations;
     }
 
-    private static Type[] ResourceTypesOf(OpaqueRenderFragmentPayload payload)
-        => [.. payload.Description.Resources.Select(static binding => binding.Resource.ValueType)];
+    private static Type[] ResourceTypesOf(OpaqueRenderFragmentPayload payload) =>
+        [.. payload.Description.Resources.Select(static binding => binding.Resource.ValueType)];
 
     private static void WithOpaqueRoot(RenderNode node, Action<OpaqueRenderFragmentPayload> assert)
     {
@@ -112,7 +120,8 @@ public sealed class DeclaredResourceOrderTests
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
                 RenderScaleContract.MaterializeAtWorkingScale,
-                resources: bindings);
+                resources: bindings
+            );
             context.Publish(context.OpaqueSource(description));
         }
 

@@ -24,7 +24,11 @@ public sealed class CrashRecoveryTests
 
     // A test writes the list of the windows' projects as a crash leaves it, which the windows it opens keep.
     [SetUp]
-    public void KeepSettings() => (_oldWindowProjects, _oldLastOpened) = ([.. ViewConfig.WindowProjectFiles], ViewConfig.LastOpenedProjectFile.Value);
+    public void KeepSettings() =>
+        (_oldWindowProjects, _oldLastOpened) = (
+            [.. ViewConfig.WindowProjectFiles],
+            ViewConfig.LastOpenedProjectFile.Value
+        );
 
     [TearDown]
     public void PutSettingsBack()
@@ -43,15 +47,22 @@ public sealed class CrashRecoveryTests
 
     // Runs the prompt after a crash, answering it with what answer does to its boxes, and returns what it showed.
     private static async Task<(CrashRecoveryPromptTask Prompt, Prompt? Shown)> RunAsync(
-        ViewConfig configuration, Action<Prompt>? answer = null, bool crashed = true)
+        ViewConfig configuration,
+        Action<Prompt>? answer = null,
+        bool crashed = true
+    )
     {
         Prompt? shown = null;
-        var prompt = new CrashRecoveryPromptTask(configuration, () => crashed, dialog =>
-        {
-            shown = new Prompt(dialog);
-            answer?.Invoke(shown);
-            return Task.CompletedTask;
-        });
+        var prompt = new CrashRecoveryPromptTask(
+            configuration,
+            () => crashed,
+            dialog =>
+            {
+                shown = new Prompt(dialog);
+                answer?.Invoke(shown);
+                return Task.CompletedTask;
+            }
+        );
         await prompt.Task.WaitAsync(s_timeout);
         return (prompt, shown);
     }
@@ -83,7 +94,10 @@ public sealed class CrashRecoveryTests
         Assert.Multiple(() =>
         {
             Assert.That(shown!.Description, Is.EqualTo(MessageStrings.CrashRecoveryDescription));
-            Assert.That(shown.RestoreTexts, Is.EqualTo(new[] { string.Format(MessageStrings.CrashRecoveryRestoreOption, "single.bep") }));
+            Assert.That(
+                shown.RestoreTexts,
+                Is.EqualTo(new[] { string.Format(MessageStrings.CrashRecoveryRestoreOption, "single.bep") })
+            );
             Assert.That(shown.Restore.Single().IsChecked, Is.True);
             Assert.That(shown.RestrictedMode.IsChecked, Is.False);
             Assert.That(prompt.RestoreLastProject, Is.True);
@@ -134,7 +148,8 @@ public sealed class CrashRecoveryTests
     [AvaloniaTest]
     public async Task After_a_crash_with_two_windows_each_project_comes_back_in_a_window_of_its_own()
     {
-        string first = TwoMainWindows.WriteProject("crash-first"), second = TwoMainWindows.WriteProject("crash-second");
+        string first = TwoMainWindows.WriteProject("crash-first"),
+            second = TwoMainWindows.WriteProject("crash-second");
         string[] remembered;
         await using (ShownMainWindows before = await ShownMainWindows.StartAsync(2))
         {
@@ -153,26 +168,38 @@ public sealed class CrashRecoveryTests
         (CrashRecoveryPromptTask prompt, Prompt? shown) = await RunAsync(ViewConfig);
         Assert.Multiple(() =>
         {
-            Assert.That(shown!.RestoreTexts, Is.EqualTo(new[]
-            {
-                string.Format(MessageStrings.CrashRecoveryRestoreOption, "crash-first.bep"),
-                string.Format(MessageStrings.CrashRecoveryRestoreOption, "crash-second.bep"),
-            }));
+            Assert.That(
+                shown!.RestoreTexts,
+                Is.EqualTo(
+                    new[]
+                    {
+                        string.Format(MessageStrings.CrashRecoveryRestoreOption, "crash-first.bep"),
+                        string.Format(MessageStrings.CrashRecoveryRestoreOption, "crash-second.bep"),
+                    }
+                )
+            );
             Assert.That(prompt.ProjectFilesToRestore, Is.EqualTo(remembered));
             Assert.That(prompt.LastProjectFile, Is.EqualTo(first));
         });
 
         MainViewModel existing = after[0];
         string[]? whileRestoring = null;
-        await RestoreLastProjectTask.RestoreAsync(
-            prompt.ProjectFilesToRestore, existing.ProjectService, () => after.Runtime.IsOpen(existing),
-            // What the startup of the application is given. The first project is open by then, and the second one waits.
-            () =>
-            {
-                whileRestoring = [.. ViewConfig.WindowProjectFiles];
-                return after.Runtime.OpenWindowBeside(existing) is { } opened ? after.Adopt(opened).ProjectService : null;
-            },
-            NullLogger.Instance).WaitAsync(s_timeout);
+        await RestoreLastProjectTask
+            .RestoreAsync(
+                prompt.ProjectFilesToRestore,
+                existing.ProjectService,
+                () => after.Runtime.IsOpen(existing),
+                // What the startup of the application is given. The first project is open by then, and the second one waits.
+                () =>
+                {
+                    whileRestoring = [.. ViewConfig.WindowProjectFiles];
+                    return after.Runtime.OpenWindowBeside(existing) is { } opened
+                        ? after.Adopt(opened).ProjectService
+                        : null;
+                },
+                NullLogger.Instance
+            )
+            .WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -193,10 +220,12 @@ public sealed class CrashRecoveryTests
     [AvaloniaTest]
     public async Task Closing_a_window_forgets_its_project_and_closing_the_last_one_forgets_them_all()
     {
-        string first = TwoMainWindows.WriteProject("closed-first"), second = TwoMainWindows.WriteProject("closed-second");
+        string first = TwoMainWindows.WriteProject("closed-first"),
+            second = TwoMainWindows.WriteProject("closed-second");
         string background = TwoMainWindows.WriteProject("closed-background");
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
-        MainViewModel kept = windows[0], closed = windows[1];
+        MainViewModel kept = windows[0],
+            closed = windows[1];
         await TwoMainWindows.OpenProjectAsync(kept, first);
         // A project in the background of a window is not one it shows.
         await TwoMainWindows.OpenProjectAsync(closed, background);
@@ -215,7 +244,8 @@ public sealed class CrashRecoveryTests
     public async Task A_shown_project_that_is_renamed_is_remembered_under_its_new_name()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        string kept = TwoMainWindows.WriteProject("rename-kept"), renamed = TwoMainWindows.WriteProject("rename-before");
+        string kept = TwoMainWindows.WriteProject("rename-kept"),
+            renamed = TwoMainWindows.WriteProject("rename-before");
         await TwoMainWindows.OpenProjectAsync(windows.First, kept);
         await TwoMainWindows.OpenProjectAsync(windows.Second, renamed);
         Assert.That(ViewConfig.WindowProjectFiles, Is.EquivalentTo(new[] { kept, renamed }));
@@ -241,7 +271,8 @@ public sealed class CrashRecoveryTests
     public async Task A_remembered_project_that_is_renamed_while_closed_is_remembered_under_its_new_name()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        string other = TwoMainWindows.WriteProject("closed-other"), renamed = TwoMainWindows.WriteProject("closed-before");
+        string other = TwoMainWindows.WriteProject("closed-other"),
+            renamed = TwoMainWindows.WriteProject("closed-before");
         ViewConfig.WindowProjectFiles.Replace([renamed, other]);
 
         windows.First.ProjectDiskRename.ConfirmAsync = dialog =>
@@ -259,14 +290,18 @@ public sealed class CrashRecoveryTests
     public async Task A_shown_project_that_is_deleted_is_forgotten()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        string kept = TwoMainWindows.WriteProject("delete-kept"), deleted = TwoMainWindows.WriteProject("delete-gone");
+        string kept = TwoMainWindows.WriteProject("delete-kept"),
+            deleted = TwoMainWindows.WriteProject("delete-gone");
         await TwoMainWindows.OpenProjectAsync(windows.First, kept);
         ProjectSession session = await TwoMainWindows.OpenProjectAsync(windows.Second, deleted);
 
         ProjectService projects = windows.Second.ProjectService;
         windows.Second.ProjectDiskDeletion.ConfirmAsync = _ => Task.FromResult(FAContentDialogResult.Primary);
-        await windows.Second.ProjectDiskDeletion.DeleteAsync(deleted, () => projects.TryCloseProjectAsync(
-            session.Project, ProjectService.ProjectCloseIntent.DiscardChanges)).WaitAsync(s_timeout);
+        await windows
+            .Second.ProjectDiskDeletion.DeleteAsync(deleted, () =>
+                projects.TryCloseProjectAsync(session.Project, ProjectService.ProjectCloseIntent.DiscardChanges)
+            )
+            .WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -280,7 +315,8 @@ public sealed class CrashRecoveryTests
     [AvaloniaTest]
     public async Task Projects_that_are_gone_are_not_offered()
     {
-        string kept = WriteFile("kept.bep"), gone = Path.Combine(Path.GetDirectoryName(kept)!, "gone.bep");
+        string kept = WriteFile("kept.bep"),
+            gone = Path.Combine(Path.GetDirectoryName(kept)!, "gone.bep");
         var configuration = new ViewConfig
         {
             WindowProjectFiles = { gone, kept },
@@ -289,23 +325,18 @@ public sealed class CrashRecoveryTests
         (CrashRecoveryPromptTask prompt, Prompt? shown) = await RunAsync(configuration);
         Assert.Multiple(() =>
         {
-            Assert.That(shown!.RestoreTexts, Is.EqualTo(new[] { string.Format(MessageStrings.CrashRecoveryRestoreOption, "kept.bep") }));
+            Assert.That(
+                shown!.RestoreTexts,
+                Is.EqualTo(new[] { string.Format(MessageStrings.CrashRecoveryRestoreOption, "kept.bep") })
+            );
             Assert.That(prompt.ProjectFilesToRestore, Is.EqualTo(new[] { kept }));
         });
 
-        configuration = new ViewConfig
-        {
-            WindowProjectFiles = { gone },
-            LastOpenedProjectFile = { Value = kept },
-        };
+        configuration = new ViewConfig { WindowProjectFiles = { gone }, LastOpenedProjectFile = { Value = kept } };
         (prompt, _) = await RunAsync(configuration);
         Assert.That(prompt.ProjectFilesToRestore, Is.EqualTo(new[] { kept }), "The one project remembered as before.");
 
-        configuration = new ViewConfig
-        {
-            WindowProjectFiles = { gone },
-            LastOpenedProjectFile = { Value = gone },
-        };
+        configuration = new ViewConfig { WindowProjectFiles = { gone }, LastOpenedProjectFile = { Value = gone } };
         (prompt, shown) = await RunAsync(configuration);
         Assert.Multiple(() =>
         {
@@ -319,14 +350,17 @@ public sealed class CrashRecoveryTests
     [AvaloniaTest]
     public async Task A_project_left_out_is_forgotten_and_the_others_come_back()
     {
-        string first = WriteFile("first.bep"), second = WriteFile("second.bep");
+        string first = WriteFile("first.bep"),
+            second = WriteFile("second.bep");
         var configuration = new ViewConfig
         {
             WindowProjectFiles = { first, second },
             LastOpenedProjectFile = { Value = second },
         };
 
-        (CrashRecoveryPromptTask prompt, _) = await RunAsync(configuration, shown => shown.Restore[1].IsChecked = false);
+        (CrashRecoveryPromptTask prompt, _) = await RunAsync(configuration, shown =>
+            shown.Restore[1].IsChecked = false
+        );
 
         Assert.Multiple(() =>
         {
@@ -346,8 +380,10 @@ public sealed class CrashRecoveryTests
 
         public string? Description => Content.Children.OfType<TextBlock>().First().Text;
 
-        public CheckBox RestrictedMode
-            => Content.Children.OfType<CheckBox>().Single(box => Equals(box.Content, MessageStrings.CrashRecoveryRestrictedModeOption));
+        public CheckBox RestrictedMode =>
+            Content
+                .Children.OfType<CheckBox>()
+                .Single(box => Equals(box.Content, MessageStrings.CrashRecoveryRestrictedModeOption));
 
         public CheckBox[] Restore => [.. Content.Children.OfType<CheckBox>().Where(box => box != RestrictedMode)];
 

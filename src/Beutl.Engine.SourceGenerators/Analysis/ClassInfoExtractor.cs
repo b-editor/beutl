@@ -1,7 +1,5 @@
 ﻿using System.Collections.Immutable;
-
 using Beutl.Engine.SourceGenerators.Models;
-
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -32,7 +30,8 @@ public static class ClassInfoExtractor
             return null;
         }
 
-        bool isEngineObject = types.EngineObject is { } engineObject && TypeAnalysisHelpers.InheritsFrom(symbol, engineObject);
+        bool isEngineObject =
+            types.EngineObject is { } engineObject && TypeAnalysisHelpers.InheritsFrom(symbol, engineObject);
 
         // The generated declaration is top-level, so a nested CoreObject keeps the reflection scan.
         if (!isEngineObject && symbol.ContainingType is not null)
@@ -40,7 +39,8 @@ public static class ClassInfoExtractor
             return null;
         }
 
-        bool suppressedResourceClassGeneration = isEngineObject
+        bool suppressedResourceClassGeneration =
+            isEngineObject
             && TypeAnalysisHelpers.HasSuppressResourceClassGenerationAttribute(symbol, types.SuppressAttribute!);
         bool isPartial = classDeclaration.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword));
 
@@ -48,10 +48,19 @@ public static class ClassInfoExtractor
         var objectProperties = ImmutableArray.CreateBuilder<ObjectPropertyInfo>();
         var listProperties = ImmutableArray.CreateBuilder<ListPropertyInfo>();
         var orderedProperties = ImmutableArray.CreateBuilder<object>();
-        CollectResourceProperties(symbol, types, isEngineObject, valueProperties, objectProperties, listProperties, orderedProperties);
+        CollectResourceProperties(
+            symbol,
+            types,
+            isEngineObject,
+            valueProperties,
+            objectProperties,
+            listProperties,
+            orderedProperties
+        );
 
         var portProperties = ImmutableArray.CreateBuilder<NodePortPropertyInfo>();
-        bool isNodeSubclass = isEngineObject && types.Node != null && TypeAnalysisHelpers.InheritsFrom(symbol, types.Node);
+        bool isNodeSubclass =
+            isEngineObject && types.Node != null && TypeAnalysisHelpers.InheritsFrom(symbol, types.Node);
 
         if (isNodeSubclass && types.InputPort != null && types.OutputPort != null && types.NodeMember != null)
         {
@@ -59,9 +68,11 @@ public static class ClassInfoExtractor
         }
 
         INamedTypeSymbol? baseResourceOwner = null;
-        if (isEngineObject
+        if (
+            isEngineObject
             && symbol.BaseType is INamedTypeSymbol baseType
-            && TypeAnalysisHelpers.InheritsFrom(baseType, types.EngineObject!))
+            && TypeAnalysisHelpers.InheritsFrom(baseType, types.EngineObject!)
+        )
         {
             baseResourceOwner = baseType;
         }
@@ -76,7 +87,8 @@ public static class ClassInfoExtractor
             listProperties.ToImmutable(),
             portProperties.ToImmutable(),
             orderedProperties.ToImmutable(),
-            suppressedResourceClassGeneration);
+            suppressedResourceClassGeneration
+        );
     }
 
     private static void CollectResourceProperties(
@@ -86,23 +98,38 @@ public static class ClassInfoExtractor
         ImmutableArray<ValuePropertyInfo>.Builder valueProperties,
         ImmutableArray<ObjectPropertyInfo>.Builder objectProperties,
         ImmutableArray<ListPropertyInfo>.Builder listProperties,
-        ImmutableArray<object>.Builder orderedProperties)
+        ImmutableArray<object>.Builder orderedProperties
+    )
     {
         foreach (ISymbol member in symbol.GetMembers())
         {
             // The members CoreObject.ScanPropertiesCore reads: public instance properties typed as IProperty.
-            if (!TryGetOwnInstanceProperty(member, symbol, out IPropertySymbol propertySymbol, out INamedTypeSymbol namedType)
+            if (
+                !TryGetOwnInstanceProperty(
+                    member,
+                    symbol,
+                    out IPropertySymbol propertySymbol,
+                    out INamedTypeSymbol namedType
+                )
                 || propertySymbol.DeclaredAccessibility != Accessibility.Public
                 || propertySymbol.IsIndexer
-                || !(SymbolEqualityComparer.Default.Equals(namedType, types.IPropertyBase)
-                     || namedType.AllInterfaces.Contains(types.IPropertyBase, SymbolEqualityComparer.Default)))
+                || !(
+                    SymbolEqualityComparer.Default.Equals(namedType, types.IPropertyBase)
+                    || namedType.AllInterfaces.Contains(types.IPropertyBase, SymbolEqualityComparer.Default)
+                )
+            )
             {
                 continue;
             }
 
             if (!isEngineObject)
             {
-                var scannedOnly = new ValuePropertyInfo(propertySymbol.Name, namedType, propertySymbol.GetAttributes(), true);
+                var scannedOnly = new ValuePropertyInfo(
+                    propertySymbol.Name,
+                    namedType,
+                    propertySymbol.GetAttributes(),
+                    true
+                );
                 valueProperties.Add(scannedOnly);
                 orderedProperties.Add(scannedOnly);
                 continue;
@@ -110,15 +137,27 @@ public static class ClassInfoExtractor
 
             var excludeResource = TypeAnalysisHelpers.HasAttribute(propertySymbol, types.SuppressAttribute!);
 
-            if (namedType.IsGenericType
-                && (SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IProperty)
-                    || SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IExpressionProperty)))
+            if (
+                namedType.IsGenericType
+                && (
+                    SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IProperty)
+                    || SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IExpressionProperty)
+                )
+            )
             {
                 ITypeSymbol valueType = namedType.TypeArguments[0];
                 ImmutableArray<AttributeData> propAttrs = propertySymbol.GetAttributes();
-                if (TypeAnalysisHelpers.IsEngineObjectType(valueType, types.EngineObject!) && valueType is INamedTypeSymbol engineObjectType)
+                if (
+                    TypeAnalysisHelpers.IsEngineObjectType(valueType, types.EngineObject!)
+                    && valueType is INamedTypeSymbol engineObjectType
+                )
                 {
-                    var propInfo = new ObjectPropertyInfo(propertySymbol.Name, engineObjectType, propAttrs, excludeResource);
+                    var propInfo = new ObjectPropertyInfo(
+                        propertySymbol.Name,
+                        engineObjectType,
+                        propAttrs,
+                        excludeResource
+                    );
                     objectProperties.Add(propInfo);
                     orderedProperties.Add(propInfo);
                 }
@@ -132,7 +171,10 @@ public static class ClassInfoExtractor
                 continue;
             }
 
-            if (namedType.IsGenericType && SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IListProperty))
+            if (
+                namedType.IsGenericType
+                && SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IListProperty)
+            )
             {
                 ITypeSymbol elementType = namedType.TypeArguments[0];
                 ImmutableArray<AttributeData> listAttrs = propertySymbol.GetAttributes();
@@ -161,12 +203,19 @@ public static class ClassInfoExtractor
     private static void CollectNodePortProperties(
         INamedTypeSymbol symbol,
         KnownTypes types,
-        ImmutableArray<NodePortPropertyInfo>.Builder portProperties)
+        ImmutableArray<NodePortPropertyInfo>.Builder portProperties
+    )
     {
         foreach (ISymbol member in symbol.GetMembers())
         {
-            if (!TryGetOwnInstanceProperty(member, symbol, out IPropertySymbol propertySymbol, out INamedTypeSymbol namedType)
-                || !namedType.IsGenericType)
+            if (
+                !TryGetOwnInstanceProperty(
+                    member,
+                    symbol,
+                    out IPropertySymbol propertySymbol,
+                    out INamedTypeSymbol namedType
+                ) || !namedType.IsGenericType
+            )
                 continue;
             if (TypeAnalysisHelpers.HasAttribute(propertySymbol, types.SuppressAttribute!))
                 continue;
@@ -194,7 +243,11 @@ public static class ClassInfoExtractor
     }
 
     private static bool TryGetOwnInstanceProperty(
-        ISymbol member, INamedTypeSymbol owner, out IPropertySymbol propertySymbol, out INamedTypeSymbol namedType)
+        ISymbol member,
+        INamedTypeSymbol owner,
+        out IPropertySymbol propertySymbol,
+        out INamedTypeSymbol namedType
+    )
     {
         propertySymbol = null!;
         namedType = null!;
@@ -236,22 +289,32 @@ public static class ClassInfoExtractor
         INamedTypeSymbol? InputPort,
         INamedTypeSymbol? OutputPort,
         INamedTypeSymbol? NodeMember,
-        INamedTypeSymbol? Node)
+        INamedTypeSymbol? Node
+    )
     {
         public static KnownTypes? Resolve(Compilation compilation)
         {
             INamedTypeSymbol? coreObjectSymbol = compilation.GetTypeByMetadataName("Beutl.CoreObject");
             INamedTypeSymbol? iPropertyBaseSymbol = compilation.GetTypeByMetadataName("Beutl.IProperty");
             INamedTypeSymbol? iPropertySymbol = compilation.GetTypeByMetadataName("Beutl.IProperty`1");
-            INamedTypeSymbol? iExpressionPropertySymbol = compilation.GetTypeByMetadataName("Beutl.IExpressionProperty`1");
+            INamedTypeSymbol? iExpressionPropertySymbol = compilation.GetTypeByMetadataName(
+                "Beutl.IExpressionProperty`1"
+            );
             INamedTypeSymbol? iListPropertySymbol = compilation.GetTypeByMetadataName("Beutl.IListProperty`1");
-            if (coreObjectSymbol is null || iPropertyBaseSymbol is null || iPropertySymbol is null || iListPropertySymbol is null)
+            if (
+                coreObjectSymbol is null
+                || iPropertyBaseSymbol is null
+                || iPropertySymbol is null
+                || iListPropertySymbol is null
+            )
             {
                 return null;
             }
 
             INamedTypeSymbol? engineObjectSymbol = compilation.GetTypeByMetadataName("Beutl.Engine.EngineObject");
-            INamedTypeSymbol? suppressAttribute = compilation.GetTypeByMetadataName("Beutl.Engine.SuppressResourceClassGenerationAttribute");
+            INamedTypeSymbol? suppressAttribute = compilation.GetTypeByMetadataName(
+                "Beutl.Engine.SuppressResourceClassGenerationAttribute"
+            );
             if (engineObjectSymbol is not null && suppressAttribute is null)
             {
                 return null;
@@ -259,7 +322,9 @@ public static class ClassInfoExtractor
 
             INamedTypeSymbol? inputNodePortSymbol = compilation.GetTypeByMetadataName("Beutl.NodeGraph.InputPort`1");
             INamedTypeSymbol? outputNodePortSymbol = compilation.GetTypeByMetadataName("Beutl.NodeGraph.OutputPort`1");
-            INamedTypeSymbol? nodeMemberGenericSymbol = compilation.GetTypeByMetadataName("Beutl.NodeGraph.NodeMember`1");
+            INamedTypeSymbol? nodeMemberGenericSymbol = compilation.GetTypeByMetadataName(
+                "Beutl.NodeGraph.NodeMember`1"
+            );
             INamedTypeSymbol? nodeSymbol = compilation.GetTypeByMetadataName("Beutl.NodeGraph.GraphNode");
 
             return new KnownTypes(
@@ -273,7 +338,8 @@ public static class ClassInfoExtractor
                 inputNodePortSymbol,
                 outputNodePortSymbol,
                 nodeMemberGenericSymbol,
-                nodeSymbol);
+                nodeSymbol
+            );
         }
     }
 }

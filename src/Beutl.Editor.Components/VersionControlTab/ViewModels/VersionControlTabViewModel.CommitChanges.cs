@@ -19,6 +19,7 @@ internal partial class VersionControlTabViewModel
     private CancellationTokenSource? _commitChangesCancellation;
     private int _commitChangesRevision;
     private bool _commitChangesStale;
+
     // The version and the mode the list holds changes for. They stay while no version is selected, so the version
     // selected again, as when a save reloads the history, keeps its rows.
     private string? _commitChangesSha;
@@ -40,22 +41,12 @@ internal partial class VersionControlTabViewModel
     [MemberNotNull(nameof(CommitChangesMode), nameof(CommitChanges), nameof(IsHeadCommitNoteVisible))]
     private void InitializeCommitChanges()
     {
-        CommitChangesMode = new ReactivePropertySlim<VersionCommitChangesMode>()
-            .DisposeWith(_disposables);
-        CommitChanges = new VersionChangeListViewModel(LocateChange, LoadChangeDiffAsync)
-            .DisposeWith(_disposables);
-        IsHeadCommitNoteVisible = new ReactivePropertySlim<bool>()
-            .DisposeWith(_disposables);
-        CommitChangesMode
-            .Skip(1)
-            .Subscribe(_ => OnCommitChangesModeChanged())
-            .DisposeWith(_disposables);
-        SelectedCommit
-            .Subscribe(_ => UpdateHeadCommitNote())
-            .DisposeWith(_disposables);
-        IsSelected
-            .Subscribe(OnCommitChangesVisibilityChanged)
-            .DisposeWith(_disposables);
+        CommitChangesMode = new ReactivePropertySlim<VersionCommitChangesMode>().DisposeWith(_disposables);
+        CommitChanges = new VersionChangeListViewModel(LocateChange, LoadChangeDiffAsync).DisposeWith(_disposables);
+        IsHeadCommitNoteVisible = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        CommitChangesMode.Skip(1).Subscribe(_ => OnCommitChangesModeChanged()).DisposeWith(_disposables);
+        SelectedCommit.Subscribe(_ => UpdateHeadCommitNote()).DisposeWith(_disposables);
+        IsSelected.Subscribe(OnCommitChangesVisibilityChanged).DisposeWith(_disposables);
     }
 
     // Another version, or another mode, empties the list and reads the version at once. The same version selected again,
@@ -69,8 +60,10 @@ internal partial class VersionControlTabViewModel
             return;
         }
 
-        if (!string.Equals(commit.Commit.Sha, _commitChangesSha, StringComparison.Ordinal)
-            || _commitChangesMode != CommitChangesMode.Value)
+        if (
+            !string.Equals(commit.Commit.Sha, _commitChangesSha, StringComparison.Ordinal)
+            || _commitChangesMode != CommitChangesMode.Value
+        )
         {
             CancelCommitChanges();
             CommitChanges.Clear();
@@ -81,9 +74,12 @@ internal partial class VersionControlTabViewModel
             return;
         }
 
-        if (_commitChangesCancellation is null
-            && (CommitChanges.Content is null
-                || (_commitChangesStale && IsSelected.Value && !HasBlockingGuidance.Value)))
+        if (
+            _commitChangesCancellation is null
+            && (
+                CommitChanges.Content is null || (_commitChangesStale && IsSelected.Value && !HasBlockingGuidance.Value)
+            )
+        )
         {
             RefreshCommitChanges();
         }
@@ -150,9 +146,10 @@ internal partial class VersionControlTabViewModel
 
     private void UpdateHeadCommitNote()
     {
-        IsHeadCommitNoteVisible.Value = CommitChangesMode.Value == VersionCommitChangesMode.FromNow
-                                        && SelectedCommit.Value is { } commit
-                                        && string.Equals(commit.Commit.Sha, _lastStatusHead, StringComparison.Ordinal);
+        IsHeadCommitNoteVisible.Value =
+            CommitChangesMode.Value == VersionCommitChangesMode.FromNow
+            && SelectedCommit.Value is { } commit
+            && string.Equals(commit.Commit.Sha, _lastStatusHead, StringComparison.Ordinal);
     }
 
     private void ResetCommitChanges()
@@ -168,10 +165,12 @@ internal partial class VersionControlTabViewModel
 
     private void RefreshCommitChanges()
     {
-        if (_disposed
+        if (
+            _disposed
             || _commitChangesSha is not { } sha
             || _service is not { Repository: { } repository } service
-            || _serviceBindingCancellation is null)
+            || _serviceBindingCancellation is null
+        )
         {
             return;
         }
@@ -191,7 +190,14 @@ internal partial class VersionControlTabViewModel
         int revision = ++_commitChangesRevision;
         CommitChanges.IsComputing.Value = true;
         CommitChangesComputation = ComputeCommitChangesAsync(
-            service, repository, sha, mode, context, revision, cancellation);
+            service,
+            repository,
+            sha,
+            mode,
+            context,
+            revision,
+            cancellation
+        );
     }
 
     private void CancelCommitChanges()
@@ -203,9 +209,7 @@ internal partial class VersionControlTabViewModel
         {
             cancellation?.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
 
         CommitChanges.IsComputing.Value = false;
     }
@@ -218,7 +222,8 @@ internal partial class VersionControlTabViewModel
         VersionCommitChangesMode mode,
         ProjectChangeContext context,
         int revision,
-        CancellationTokenSource cancellation)
+        CancellationTokenSource cancellation
+    )
     {
         CancellationToken cancellationToken = cancellation.Token;
         try
@@ -226,9 +231,10 @@ internal partial class VersionControlTabViewModel
             VersionChangeListContent content;
             try
             {
-                content = mode == VersionCommitChangesMode.InThisVersion
-                    ? await ComputeOwnChangesAsync(service, sha, context, cancellationToken)
-                    : await ComputeChangesFromNowAsync(service, repository, sha, context, cancellationToken);
+                content =
+                    mode == VersionCommitChangesMode.InThisVersion
+                        ? await ComputeOwnChangesAsync(service, sha, context, cancellationToken)
+                        : await ComputeChangesFromNowAsync(service, repository, sha, context, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -241,7 +247,8 @@ internal partial class VersionControlTabViewModel
                     [],
                     mode == VersionCommitChangesMode.InThisVersion
                         ? new ProjectRevision.ParentOf(sha)
-                        : new ProjectRevision.Commit(sha));
+                        : new ProjectRevision.Commit(sha)
+                );
             }
 
             if (_disposed || revision != _commitChangesRevision || !ReferenceEquals(service, _service))
@@ -272,7 +279,8 @@ internal partial class VersionControlTabViewModel
         IProjectVersionControlService service,
         string sha,
         ProjectChangeContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (service is IProjectRevisionReader reader)
         {
@@ -298,8 +306,9 @@ internal partial class VersionControlTabViewModel
         RepositoryInfo repository,
         string sha,
         ProjectChangeContext context,
-        CancellationToken cancellationToken)
-        => service is IProjectRevisionReader reader
+        CancellationToken cancellationToken
+    ) =>
+        service is IProjectRevisionReader reader
             ? _commitTreeSource.ComputeAsync(reader, repository.RepoRoot, sha, context, [], cancellationToken)
             : Task.FromResult(VersionChangeWorkingTreeSource.ListFilesOnly([], new ProjectRevision.Commit(sha)));
 
@@ -331,5 +340,6 @@ internal partial class VersionControlTabViewModel
     private sealed record CachedCommitChanges(
         string Sha,
         ProjectChangeContext Context,
-        VersionChangeListContent Content);
+        VersionChangeListContent Content
+    );
 }

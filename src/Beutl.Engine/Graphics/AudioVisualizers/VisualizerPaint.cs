@@ -22,7 +22,12 @@ internal static class VisualizerPaint
     /// <paramref name="thickness"/>, rounding the caps and joins so a polyline reads as one curve.
     /// </summary>
     public static void ConfigureStroke(
-        SKPaint paint, ImmediateCanvas canvas, in Rect bounds, Brush.Resource fill, float thickness)
+        SKPaint paint,
+        ImmediateCanvas canvas,
+        in Rect bounds,
+        Brush.Resource fill,
+        float thickness
+    )
     {
         canvas.CreateBrushConstructor(bounds, fill, BlendMode.SrcOver).ConfigurePaint(paint);
         paint.Style = SKPaintStyle.Stroke;

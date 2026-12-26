@@ -35,7 +35,8 @@ public sealed class CurvePresenterViewModel : IDisposable
     // Viewからの変更を反映
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_isUpdating) return;
+        if (_isUpdating)
+            return;
 
         _isUpdating = true;
         try
@@ -55,7 +56,8 @@ public sealed class CurvePresenterViewModel : IDisposable
     // Modelからの変更を反映
     private void OnPropertyChanged(object? sender, PropertyValueChangedEventArgs<CurveMap> e)
     {
-        if (_isUpdating) return;
+        if (_isUpdating)
+            return;
 
         _isUpdating = true;
         try

@@ -50,9 +50,9 @@ internal class TypeNameParser
     public Type? Parse()
     {
         Token[] asmTokens = TakeAssemblyTokens(_tokens).ToArray();
-        _assemblyName = string.Concat(asmTokens
-            .Where(x => x.Type is not (TokenType.BeginAssembly or TokenType.EndAssembly))
-            .Select(x => x.Text));
+        _assemblyName = string.Concat(
+            asmTokens.Where(x => x.Type is not (TokenType.BeginAssembly or TokenType.EndAssembly)).Select(x => x.Text)
+        );
         _assembly = DefaultAssemblyResolver(_assemblyName);
 
         Token[] nsTokens = TakeNamespaceTokens(_tokens.Skip(asmTokens.Length)).ToArray();
@@ -129,8 +129,7 @@ internal class TypeNameParser
 
         if (tokens.Length >= 2)
         {
-            if (tokens[^1].Type == TokenType.Colon
-                && tokens[^2] is { Text: "global" })
+            if (tokens[^1].Type == TokenType.Colon && tokens[^2] is { Text: "global" })
             {
                 if (tokens.Length > 2)
                     throw new InvalidOperationException($"Invalid Tokens: {ConcatTokens(tokens)}");
@@ -195,11 +194,14 @@ internal class TypeNameParser
 
         var list = new List<Type?>();
 
-        if (tokens is [{ Type: TokenType.BeginGenericArguments }, .. var generics, { Type: TokenType.EndGenericArguments }])
+        if (
+            tokens
+            is [{ Type: TokenType.BeginGenericArguments }, .. var generics, { Type: TokenType.EndGenericArguments }]
+        )
         {
             int start = 0;
             int innerGenericCount = 0;
-            for (int i = 0; i < generics.Length;)
+            for (int i = 0; i < generics.Length; )
             {
                 Token item = generics[i];
                 TokenType type = item.Type;
@@ -218,8 +220,13 @@ internal class TypeNameParser
                     Span<Token> genericType = generics[start..end];
                     start = i;
                     var parser = new TypeNameParser(
-                        [.. genericType.ToArray().Where(t => t.Type != TokenType.Part || !string.IsNullOrWhiteSpace(t.Text))],
-                        _aliasResolver);
+                        [
+                            .. genericType
+                                .ToArray()
+                                .Where(t => t.Type != TokenType.Part || !string.IsNullOrWhiteSpace(t.Text)),
+                        ],
+                        _aliasResolver
+                    );
                     list.Add(parser.Parse());
                     UsedFormerName |= parser.UsedFormerName;
                 }
@@ -239,7 +246,10 @@ internal class TypeNameParser
 
         Span<Token> nokoriToken = tokens.Slice(0, tokens.Length - genericTokens.Length);
 
-        if (nokoriToken is [.. var parentTokens, { Type: TokenType.Colon }, { Type: TokenType.Part, Text: string typeName }])
+        if (
+            nokoriToken
+            is [.. var parentTokens, { Type: TokenType.Colon }, { Type: TokenType.Part, Text: string typeName }]
+        )
         {
             parents = parentTokens;
             return typeName;
@@ -269,7 +279,8 @@ internal class TypeNameParser
         {
             Type? parent = ParseNestedType(parents, out string parentName);
             definitionName = $"{parentName}+{typeName}{suffix}";
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            const BindingFlags flags =
+                BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
             type = parent?.GetNestedType($"{typeName}{suffix}", flags)!;
         }
         else
@@ -309,10 +320,13 @@ internal class TypeNameParser
             var parser = new TypeNameParser(tokens, static (_, _) => null);
             return parser.ParseFormerName(aritySuffix);
         }
-        catch (Exception ex) when (ex is IndexOutOfRangeException
-                                       or ArgumentOutOfRangeException
-                                       or ArgumentException
-                                       or InvalidOperationException)
+        catch (Exception ex)
+            when (ex
+                    is IndexOutOfRangeException
+                        or ArgumentOutOfRangeException
+                        or ArgumentException
+                        or InvalidOperationException
+            )
         {
             return null;
         }
@@ -322,11 +336,14 @@ internal class TypeNameParser
     {
         // The assembly comes first, and only names and periods follow: no type arguments.
         int endAssembly = _tokens.FindIndex(token => token.Type == TokenType.EndAssembly);
-        if (_tokens is not [{ Type: TokenType.BeginAssembly }, ..]
+        if (
+            _tokens is not [{ Type: TokenType.BeginAssembly }, ..]
             || endAssembly < 2
             || _tokens.Take(endAssembly).Skip(1).Any(token => token.Type is not (TokenType.Part or TokenType.Period))
-            || _tokens.Skip(endAssembly + 1)
-                .Any(token => token.Type is not (TokenType.Part or TokenType.Period or TokenType.Colon)))
+            || _tokens
+                .Skip(endAssembly + 1)
+                .Any(token => token.Type is not (TokenType.Part or TokenType.Period or TokenType.Colon))
+        )
         {
             return null;
         }
@@ -347,7 +364,8 @@ internal class TypeNameParser
             _assemblyName,
             _namespace,
             names[^1],
-            _namespace == null ? path : $"{_namespace}.{path}");
+            _namespace == null ? path : $"{_namespace}.{path}"
+        );
     }
 
     // ":Outer:Inner" -> [Outer, Inner]

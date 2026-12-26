@@ -30,7 +30,8 @@ internal sealed record CombineHistoryPreview(
     long FreedLfsBytes,
     IReadOnlyList<string> RemovedTags,
     bool HasChanges,
-    bool ResumesPendingPush);
+    bool ResumesPendingPush
+);
 
 /// <summary>
 /// How the checked-out branch takes over a history another copy of the repository combined and sent
@@ -53,4 +54,5 @@ internal sealed record CombinedHistoryAdoption(
     string LocalTip,
     string RemoteTip,
     IReadOnlyList<string> UnpushedSnapshots,
-    bool ChangesFiles);
+    bool ChangesFiles
+);

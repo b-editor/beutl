@@ -33,11 +33,12 @@ public sealed class SettingsSyncRulesTests
     {
         JsonObject cloud = Document((Shared, Slots(@default: true, own: (Here, true))));
 
-        JsonObject merged = _document.Merge(cloud, Local((Shared, true)),
-        [
-            Entry(Shared, SettingsSyncSlot.Default, false),
-            Entry(Shared, SettingsSyncSlot.Environment, false),
-        ], new SettingsSyncMergeContext(Here));
+        JsonObject merged = _document.Merge(
+            cloud,
+            Local((Shared, true)),
+            [Entry(Shared, SettingsSyncSlot.Default, false), Entry(Shared, SettingsSyncSlot.Environment, false)],
+            new SettingsSyncMergeContext(Here)
+        );
 
         Assert.Multiple(() =>
         {
@@ -51,7 +52,8 @@ public sealed class SettingsSyncRulesTests
     {
         JsonObject cloud = Document(
             (Shared, Slots(@default: false, own: (Other, true))),
-            ("Editor.ClampResizeToOriginalLength", Slots(@default: true, own: (Here, false))));
+            ("Editor.ClampResizeToOriginalLength", Slots(@default: true, own: (Here, false)))
+        );
 
         _document.Apply(cloud, new SettingsSyncMergeContext(Here), new HashSet<string>());
 
@@ -71,16 +73,28 @@ public sealed class SettingsSyncRulesTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Slots(change, SettingsSyncEditScope.Auto, splitKeys: []), Is.EqualTo(new[] { SettingsSyncSlot.Default }));
-            Assert.That(Slots(change, SettingsSyncEditScope.Auto, splitKeys: [Shared]),
-                Is.EqualTo(new[] { SettingsSyncSlot.Environment }));
-            Assert.That(Slots(change, SettingsSyncEditScope.ThisEnvironment, splitKeys: []),
-                Is.EqualTo(new[] { SettingsSyncSlot.Environment }));
+            Assert.That(
+                Slots(change, SettingsSyncEditScope.Auto, splitKeys: []),
+                Is.EqualTo(new[] { SettingsSyncSlot.Default })
+            );
+            Assert.That(
+                Slots(change, SettingsSyncEditScope.Auto, splitKeys: [Shared]),
+                Is.EqualTo(new[] { SettingsSyncSlot.Environment })
+            );
+            Assert.That(
+                Slots(change, SettingsSyncEditScope.ThisEnvironment, splitKeys: []),
+                Is.EqualTo(new[] { SettingsSyncSlot.Environment })
+            );
 
             // All environments: the default, and this environment's own value goes, so the edit applies here too.
-            SettingsSyncWrite[] all = [.. _document.ToWrites(change, SettingsSyncEditScope.AllEnvironments, new HashSet<string> { Shared })];
-            Assert.That(all.Select(write => (write.Slot, write.Removed)),
-                Is.EqualTo(new[] { (SettingsSyncSlot.Default, false), (SettingsSyncSlot.Environment, true) }));
+            SettingsSyncWrite[] all =
+            [
+                .. _document.ToWrites(change, SettingsSyncEditScope.AllEnvironments, new HashSet<string> { Shared }),
+            ];
+            Assert.That(
+                all.Select(write => (write.Slot, write.Removed)),
+                Is.EqualTo(new[] { (SettingsSyncSlot.Default, false), (SettingsSyncSlot.Environment, true) })
+            );
         });
     }
 
@@ -91,7 +105,11 @@ public sealed class SettingsSyncRulesTests
 
         foreach (SettingsSyncEditScope scope in Enum.GetValues<SettingsSyncEditScope>())
         {
-            Assert.That(Slots(change, scope, splitKeys: []), Is.EqualTo(new[] { SettingsSyncSlot.Environment }), scope.ToString());
+            Assert.That(
+                Slots(change, scope, splitKeys: []),
+                Is.EqualTo(new[] { SettingsSyncSlot.Environment }),
+                scope.ToString()
+            );
         }
     }
 
@@ -101,12 +119,16 @@ public sealed class SettingsSyncRulesTests
         JsonObject cloud = Document((PerEnvironment, Slots(own: (Here, 512))));
 
         // Whatever the other environment's outbox holds, it reaches only its own value.
-        JsonObject merged = _document.Merge(cloud, Local((PerEnvironment, 2048)),
-        [
-            Entry(PerEnvironment, SettingsSyncSlot.Default, 1),
-            Entry(PerEnvironment, SettingsSyncSlot.Every, 2),
-            Entry(PerEnvironment, SettingsSyncSlot.Environment, 3),
-        ], new SettingsSyncMergeContext(Other));
+        JsonObject merged = _document.Merge(
+            cloud,
+            Local((PerEnvironment, 2048)),
+            [
+                Entry(PerEnvironment, SettingsSyncSlot.Default, 1),
+                Entry(PerEnvironment, SettingsSyncSlot.Every, 2),
+                Entry(PerEnvironment, SettingsSyncSlot.Environment, 3),
+            ],
+            new SettingsSyncMergeContext(Other)
+        );
 
         Assert.Multiple(() =>
         {
@@ -122,17 +144,27 @@ public sealed class SettingsSyncRulesTests
         JsonObject cloud = Document(
             ("View.SettingOfANewerBuild", Slots(@default: "kept", own: (Other, "kept too"))),
             ("Editor.TimelineLayerSize", JsonValue.Create("a form this build cannot read")),
-            (Shared, new JsonObject { ["default"] = true, ["locked"] = true }));
+            (Shared, new JsonObject { ["default"] = true, ["locked"] = true })
+        );
         cloud["documentOfANewerBuild"] = new JsonObject { ["x"] = 1 };
 
-        JsonObject merged = _document.Merge(cloud, _document.CaptureLocal(),
-            [Entry(Shared, SettingsSyncSlot.Default, false)], new SettingsSyncMergeContext(Here));
+        JsonObject merged = _document.Merge(
+            cloud,
+            _document.CaptureLocal(),
+            [Entry(Shared, SettingsSyncSlot.Default, false)],
+            new SettingsSyncMergeContext(Here)
+        );
 
         JsonObject values = merged["values"]!.AsObject();
         Assert.Multiple(() =>
         {
-            Assert.That(JsonNode.DeepEquals(values["View.SettingOfANewerBuild"], cloud["values"]!["View.SettingOfANewerBuild"]));
-            Assert.That(values["Editor.TimelineLayerSize"]!.GetValue<string>(), Is.EqualTo("a form this build cannot read"));
+            Assert.That(
+                JsonNode.DeepEquals(values["View.SettingOfANewerBuild"], cloud["values"]!["View.SettingOfANewerBuild"])
+            );
+            Assert.That(
+                values["Editor.TimelineLayerSize"]!.GetValue<string>(),
+                Is.EqualTo("a form this build cannot read")
+            );
             Assert.That(values[Shared]!["locked"]!.GetValue<bool>(), Is.True);
             Assert.That(values[Shared]!["default"]!.GetValue<bool>(), Is.False);
             Assert.That(merged["documentOfANewerBuild"]!["x"]!.GetValue<int>(), Is.EqualTo(1));
@@ -147,9 +179,12 @@ public sealed class SettingsSyncRulesTests
     {
         JsonObject cloud = Document(("Editor.ClampResizeToOriginalLength", Slots(own: (Other, false))));
 
-        JsonObject merged = _document.Merge(cloud, Local(
-            (Shared, false), ("Editor.ClampResizeToOriginalLength", true), (PerEnvironment, 300)), [],
-            new SettingsSyncMergeContext(Here));
+        JsonObject merged = _document.Merge(
+            cloud,
+            Local((Shared, false), ("Editor.ClampResizeToOriginalLength", true), (PerEnvironment, 300)),
+            [],
+            new SettingsSyncMergeContext(Here)
+        );
 
         Assert.Multiple(() =>
         {
@@ -167,8 +202,12 @@ public sealed class SettingsSyncRulesTests
     {
         JsonObject cloud = Document((Shared, Slots(@default: true, own: (Other, true))));
 
-        JsonObject merged = _document.Merge(cloud, Local((Shared, true)),
-            [Entry(Shared, SettingsSyncSlot.Every, false)], new SettingsSyncMergeContext(Here));
+        JsonObject merged = _document.Merge(
+            cloud,
+            Local((Shared, true)),
+            [Entry(Shared, SettingsSyncSlot.Every, false)],
+            new SettingsSyncMergeContext(Here)
+        );
 
         Assert.Multiple(() =>
         {
@@ -182,11 +221,22 @@ public sealed class SettingsSyncRulesTests
     {
         JsonObject cloud = Document(
             (Shared, Slots(@default: true, own: (Other, true))),
-            (PerEnvironment, Slots(own: (Other, 64))));
+            (PerEnvironment, Slots(own: (Other, 64)))
+        );
         JsonObject local = Local((Shared, false), (PerEnvironment, 128));
 
-        JsonObject useCloud = _document.Merge(cloud, local, [], new SettingsSyncMergeContext(Here, SettingsSyncEnableChoice.UseCloud));
-        JsonObject replaceCloud = _document.Merge(cloud, local, [], new SettingsSyncMergeContext(Here, SettingsSyncEnableChoice.ReplaceCloud));
+        JsonObject useCloud = _document.Merge(
+            cloud,
+            local,
+            [],
+            new SettingsSyncMergeContext(Here, SettingsSyncEnableChoice.UseCloud)
+        );
+        JsonObject replaceCloud = _document.Merge(
+            cloud,
+            local,
+            [],
+            new SettingsSyncMergeContext(Here, SettingsSyncEnableChoice.ReplaceCloud)
+        );
 
         Assert.Multiple(() =>
         {
@@ -209,10 +259,9 @@ public sealed class SettingsSyncRulesTests
         view.WindowSize.Value = (800, 600);
         view.WindowPosition.Value = (10, 20);
 
-        SettingsSyncApplyResult result = _document.ApplyValues(new Dictionary<string, JsonNode?>
-        {
-            ["View.UseCustomAccentColor"] = true,
-        });
+        SettingsSyncApplyResult result = _document.ApplyValues(
+            new Dictionary<string, JsonNode?> { ["View.UseCustomAccentColor"] = true }
+        );
 
         Assert.Multiple(() =>
         {
@@ -241,11 +290,14 @@ public sealed class SettingsSyncRulesTests
         });
     }
 
-    private SettingsSyncSlot[] Slots(SettingsSyncLocalChange change, SettingsSyncEditScope scope, HashSet<string> splitKeys)
-        => [.. _document.ToWrites(change, scope, splitKeys).Select(write => write.Slot)];
+    private SettingsSyncSlot[] Slots(
+        SettingsSyncLocalChange change,
+        SettingsSyncEditScope scope,
+        HashSet<string> splitKeys
+    ) => [.. _document.ToWrites(change, scope, splitKeys).Select(write => write.Slot)];
 
-    private SettingsSyncOutboxEntry Entry(string key, SettingsSyncSlot slot, JsonNode? value)
-        => new(SettingsSyncSettingsDocument.DocumentName, key, slot, value, Removed: false, ++_sequence);
+    private SettingsSyncOutboxEntry Entry(string key, SettingsSyncSlot slot, JsonNode? value) =>
+        new(SettingsSyncSettingsDocument.DocumentName, key, slot, value, Removed: false, ++_sequence);
 
     private static JsonObject Local(params (string Key, JsonNode? Value)[] values)
     {
@@ -273,26 +325,28 @@ public sealed class SettingsSyncRulesTests
         return slots;
     }
 
-    private static object? Slot(JsonObject content, string key, string slot)
-        => Scalar(content["values"]![key]![slot]);
+    private static object? Slot(JsonObject content, string key, string slot) => Scalar(content["values"]![key]![slot]);
 
-    private static object? OwnValue(JsonObject content, string key, string environmentId)
-        => Scalar(content["values"]![key]!["environments"]?[environmentId]);
+    private static object? OwnValue(JsonObject content, string key, string environmentId) =>
+        Scalar(content["values"]![key]!["environments"]?[environmentId]);
 
-    private static bool HasSlot(JsonObject content, string key, string slot)
-        => content["values"]![key]!.AsObject().ContainsKey(slot);
+    private static bool HasSlot(JsonObject content, string key, string slot) =>
+        content["values"]![key]!.AsObject().ContainsKey(slot);
 
     // A number is read from its text: a value made from an int does not read as a double.
-    private static object? Scalar(JsonNode? node)
-        => node?.GetValueKind() switch
+    private static object? Scalar(JsonNode? node) =>
+        node?.GetValueKind() switch
         {
             System.Text.Json.JsonValueKind.True => true,
             System.Text.Json.JsonValueKind.False => false,
-            System.Text.Json.JsonValueKind.Number
-                => double.Parse(node.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) is var number
-                   && number == Math.Floor(number)
-                    ? (object)(int)number
-                    : number,
+            System.Text.Json.JsonValueKind.Number => double.Parse(
+                node.ToJsonString(),
+                System.Globalization.CultureInfo.InvariantCulture
+            )
+                is var number
+            && number == Math.Floor(number)
+                ? (object)(int)number
+                : number,
             System.Text.Json.JsonValueKind.String => node.GetValue<string>(),
             _ => node?.ToJsonString(),
         };

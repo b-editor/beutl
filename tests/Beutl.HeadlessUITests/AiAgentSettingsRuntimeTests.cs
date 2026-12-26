@@ -25,7 +25,7 @@ public sealed class AiAgentSettingsRuntimeTests
         var config = new AiAgentConfig
         {
             ClaudeCodeExecutablePath = { Value = Path.Combine(BeutlHomeIsolation.CurrentHome!, "missing-claude") },
-            CodexExecutablePath = { Value = Environment.ProcessPath! }
+            CodexExecutablePath = { Value = Environment.ProcessPath! },
         };
         using var viewModel = new AiAgentSettingsPageViewModel(config);
         var settings = viewModel.RuntimeSettings;
@@ -36,7 +36,13 @@ public sealed class AiAgentSettingsRuntimeTests
         await settings.PendingProbe;
 
         var page = new AiAgentSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 780, Height = 860, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 780,
+            Height = 860,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -45,11 +51,18 @@ public sealed class AiAgentSettingsRuntimeTests
             var sendKey = page.FindControl<ComboBox>("RuntimeComposerSendKey")!;
             var sendAction = page.FindControl<ComboBox>("RuntimeSendAction")!;
             Assert.That(permission.ItemCount, Is.EqualTo(4));
-            Assert.That(((AgentComposerSendKeyOption)sendKey.SelectedItem!).Key, Is.EqualTo(AgentComposerSendKey.Enter));
+            Assert.That(
+                ((AgentComposerSendKeyOption)sendKey.SelectedItem!).Key,
+                Is.EqualTo(AgentComposerSendKey.Enter)
+            );
             Assert.That(sendKey.ItemCount, Is.EqualTo(2));
             Assert.That(((AgentRuntimeSendOption)sendAction.SelectedItem!).Steer, Is.False);
-            permission.SelectedItem = settings.PermissionChoices.Single(option => option.Mode == AgentPermissionMode.Supervised);
-            sendKey.SelectedItem = settings.ComposerSendKeys.Single(option => option.Key == AgentComposerSendKey.CtrlEnter);
+            permission.SelectedItem = settings.PermissionChoices.Single(option =>
+                option.Mode == AgentPermissionMode.Supervised
+            );
+            sendKey.SelectedItem = settings.ComposerSendKeys.Single(option =>
+                option.Key == AgentComposerSendKey.CtrlEnter
+            );
             sendAction.SelectedItem = settings.SendActions.Single(option => option.Steer);
             Assert.That(config.SuggestNextMessage.Value, Is.False, "It takes a little of the user's plan.");
             page.FindControl<ToggleSwitch>("SuggestNextMessage")!.IsChecked = true;
@@ -63,8 +76,13 @@ public sealed class AiAgentSettingsRuntimeTests
                 Assert.That(config.SuggestNextMessage.Value, Is.True);
                 // The rows say what the choice does.
                 object?[] descriptions =
-                    [.. page.GetVisualDescendants().OfType<OptionsDisplayItem>().Select(row => row.Description)];
-                Assert.That(descriptions, Does.Contain(((AgentPermissionChoiceItem)permission.SelectedItem!).Description));
+                [
+                    .. page.GetVisualDescendants().OfType<OptionsDisplayItem>().Select(row => row.Description),
+                ];
+                Assert.That(
+                    descriptions,
+                    Does.Contain(((AgentPermissionChoiceItem)permission.SelectedItem!).Description)
+                );
                 Assert.That(descriptions, Does.Contain(SettingsStrings.AiAgents_SendKey_CommandDescription));
                 Assert.That(descriptions, Does.Contain(SettingsStrings.AiAgents_SendWhileRunning_Steer));
             });
@@ -97,8 +115,10 @@ public sealed class AiAgentSettingsRuntimeTests
             config.DefaultReasoningEffort.Value = "high";
             ClickRowMenuItem(page, "editing-agent", SettingsStrings.AiAgents_RuntimeRemove);
             Assert.That(settings.CustomProviders.Value, Is.Empty);
-            Assert.That((config.DefaultRuntimeProviderId.Value, config.DefaultModel.Value, config.DefaultReasoningEffort.Value),
-                Is.EqualTo(("", "", "")));
+            Assert.That(
+                (config.DefaultRuntimeProviderId.Value, config.DefaultModel.Value, config.DefaultReasoningEffort.Value),
+                Is.EqualTo(("", "", ""))
+            );
         }
         finally
         {
@@ -112,8 +132,14 @@ public sealed class AiAgentSettingsRuntimeTests
         {
             Assert.That(restored.RuntimeSettings.DefaultModel.Brand, Is.EqualTo(AgentProviderBrand.Codex));
             Assert.That(restored.RuntimeSettings.DefaultModel.Label, Is.EqualTo("example-model"));
-            Assert.That(restored.RuntimeSettings.DefaultPermission.Value!.Mode, Is.EqualTo(AgentPermissionMode.Supervised));
-            Assert.That(restored.RuntimeSettings.ComposerSendKey.Value!.Key, Is.EqualTo(AgentComposerSendKey.CtrlEnter));
+            Assert.That(
+                restored.RuntimeSettings.DefaultPermission.Value!.Mode,
+                Is.EqualTo(AgentPermissionMode.Supervised)
+            );
+            Assert.That(
+                restored.RuntimeSettings.ComposerSendKey.Value!.Key,
+                Is.EqualTo(AgentComposerSendKey.CtrlEnter)
+            );
             Assert.That(restored.RuntimeSettings.SendAction.Value!.Steer, Is.True);
         });
         config.ComposerSendKey.Value = AgentComposerSendKey.Enter;
@@ -143,7 +169,10 @@ public sealed class AiAgentSettingsRuntimeTests
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         settings.RecheckProviders.Execute();
         await settings.PendingProbe;
-        Assert.That(settings.ClaudeCodeStatus.Value, Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailable, path)));
+        Assert.That(
+            settings.ClaudeCodeStatus.Value,
+            Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailable, path))
+        );
     }
 
     // Recheck probes the version again, which a runtime missing from the old PATH may have failed (#4941).
@@ -170,8 +199,10 @@ public sealed class AiAgentSettingsRuntimeTests
         Assert.Multiple(() =>
         {
             Assert.That(failed, Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailable, path)));
-            Assert.That(settings.ClaudeCodeStatus.Value,
-                Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailableVersion, "2.1.355", path)));
+            Assert.That(
+                settings.ClaudeCodeStatus.Value,
+                Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailableVersion, "2.1.355", path))
+            );
         });
     }
 
@@ -201,8 +232,10 @@ public sealed class AiAgentSettingsRuntimeTests
             Assert.That(saved[0]!.Arguments, Is.EqualTo(new[] { "--acp" }));
             Assert.That(settings.ProviderPresets.Value.Any(item => item.Id == "gemini-cli"), Is.False);
             Assert.That(settings.CustomProviders.Value.Single().Brand, Is.EqualTo(AgentProviderBrand.Gemini));
-            Assert.That(settings.ProviderRows.Any(row => row.Kind == AgentProviderRowKind.Custom && row.Id == "gemini-cli"),
-                Is.True);
+            Assert.That(
+                settings.ProviderRows.Any(row => row.Kind == AgentProviderRowKind.Custom && row.Id == "gemini-cli"),
+                Is.True
+            );
             Assert.That(settings.ProviderRows.Take(2).Select(row => row.Id), Is.EqualTo(new[] { "claude", "codex" }));
         });
     }
@@ -219,12 +252,20 @@ public sealed class AiAgentSettingsRuntimeTests
             // The list has what this PC can use; a preset whose CLI is not found waits under adding a provider.
             Assert.That(settings.ProviderRows.Where(row => row.IsPreset).All(row => row.IsAvailable), Is.True);
             Assert.That(settings.InstallableProviderRows.All(row => row.IsPreset && !row.IsAvailable), Is.True);
-            Assert.That(settings.ProviderRows.Concat(settings.InstallableProviderRows).Count(row => row.IsPreset),
-                Is.EqualTo(AgentProviderPresets.All.Count));
+            Assert.That(
+                settings.ProviderRows.Concat(settings.InstallableProviderRows).Count(row => row.IsPreset),
+                Is.EqualTo(AgentProviderPresets.All.Count)
+            );
         });
 
         var page = new AiAgentSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 780, Height = 860, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 780,
+            Height = 860,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -238,9 +279,12 @@ public sealed class AiAgentSettingsRuntimeTests
             HeadlessCapture.SaveIfRequested(page, "ai-agent-settings", "provider-presets");
 
             // Gemini CLI is in either list, by whether this PC has it.
-            Button add = page.GetVisualDescendants().OfType<Button>()
-                .First(button => Equals(button.Content, SettingsStrings.AiAgents_RuntimeProviderAdd)
-                                 && button.DataContext is AgentProviderRow { Kind: AgentProviderRowKind.Preset, Id: "gemini-cli" });
+            Button add = page.GetVisualDescendants()
+                .OfType<Button>()
+                .First(button =>
+                    Equals(button.Content, SettingsStrings.AiAgents_RuntimeProviderAdd)
+                    && button.DataContext is AgentProviderRow { Kind: AgentProviderRowKind.Preset, Id: "gemini-cli" }
+                );
             add.BringIntoView();
             HeadlessTestHelpers.Render(3);
 
@@ -252,12 +296,18 @@ public sealed class AiAgentSettingsRuntimeTests
                 Assert.That(saved.Single()!.Id, Is.EqualTo("gemini-cli"));
                 Assert.That(saved.Single()!.Command, Is.EqualTo("gemini"));
                 Assert.That(saved.Single()!.Arguments, Is.EqualTo(new[] { "--acp" }));
-                Assert.That(viewModel.RuntimeSettings.ProviderPresets.Value.Any(item => item.Id == "gemini-cli"), Is.False);
+                Assert.That(
+                    viewModel.RuntimeSettings.ProviderPresets.Value.Any(item => item.Id == "gemini-cli"),
+                    Is.False
+                );
             });
 
             HeadlessTestHelpers.Render(3);
-            page.GetVisualDescendants().OfType<Button>()
-                .First(button => button.DataContext is AgentProviderRow { Kind: AgentProviderRowKind.Preset, Id: "mistral-vibe" })
+            page.GetVisualDescendants()
+                .OfType<Button>()
+                .First(button =>
+                    button.DataContext is AgentProviderRow { Kind: AgentProviderRowKind.Preset, Id: "mistral-vibe" }
+                )
                 .BringIntoView();
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(page, "ai-agent-settings", "provider-presets-all");
@@ -280,7 +330,13 @@ public sealed class AiAgentSettingsRuntimeTests
         var settings = viewModel.RuntimeSettings;
         await settings.PendingProbe;
         var page = new AiAgentSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 780, Height = 860, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 780,
+            Height = 860,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -296,10 +352,16 @@ public sealed class AiAgentSettingsRuntimeTests
 
             FAMenuFlyout menu = OpenRowMenu(page, "claude");
             HeadlessCapture.SaveIfRequested(window, "ai-agent-settings", "provider-menu");
-            Assert.That(VisibleItems(menu), Is.EqualTo(new[]
-            {
-                SettingsStrings.AiAgents_RuntimeChooseExecutable, SettingsStrings.AiAgents_RuntimeUseDetectedExecutable
-            }));
+            Assert.That(
+                VisibleItems(menu),
+                Is.EqualTo(
+                    new[]
+                    {
+                        SettingsStrings.AiAgents_RuntimeChooseExecutable,
+                        SettingsStrings.AiAgents_RuntimeUseDetectedExecutable,
+                    }
+                )
+            );
             ClickMenuItem(menu, SettingsStrings.AiAgents_RuntimeUseDetectedExecutable);
             await settings.PendingProbe;
             HeadlessTestHelpers.Render(3);
@@ -320,9 +382,15 @@ public sealed class AiAgentSettingsRuntimeTests
         }
     }
 
-    private static Button RowMenuButton(Control page, string id) => page.GetVisualDescendants().OfType<Button>()
-        .Single(button => button.IsEffectivelyVisible && button.Flyout is FAMenuFlyout
-                          && button.DataContext is AgentProviderRow row && row.Id == id);
+    private static Button RowMenuButton(Control page, string id) =>
+        page.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button =>
+                button.IsEffectivelyVisible
+                && button.Flyout is FAMenuFlyout
+                && button.DataContext is AgentProviderRow row
+                && row.Id == id
+            );
 
     private static FAMenuFlyout OpenRowMenu(Control page, string id)
     {
@@ -336,10 +404,8 @@ public sealed class AiAgentSettingsRuntimeTests
         return menu;
     }
 
-    private static string[] VisibleItems(FAMenuFlyout menu) => menu.Items.OfType<FAMenuFlyoutItem>()
-        .Where(item => item.IsVisible)
-        .Select(item => item.Text ?? "")
-        .ToArray();
+    private static string[] VisibleItems(FAMenuFlyout menu) =>
+        menu.Items.OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible).Select(item => item.Text ?? "").ToArray();
 
     private static void ClickMenuItem(FAMenuFlyout menu, string text)
     {
@@ -349,12 +415,14 @@ public sealed class AiAgentSettingsRuntimeTests
         Assert.That(menu.IsOpen, Is.False);
     }
 
-    private static void ClickRowMenuItem(Control page, string id, string text) => ClickMenuItem(OpenRowMenu(page, id), text);
+    private static void ClickRowMenuItem(Control page, string id, string text) =>
+        ClickMenuItem(OpenRowMenu(page, id), text);
 
     [AvaloniaTest]
     public async Task Custom_providers_validate_and_round_trip_arguments_and_existing_options()
     {
-        const string original = """[{"id":"existing","displayName":"Existing","command":"acp","arguments":[],"environment":{"FLAG":"on"},"permissionModes":{"supervised":"interactive"}}]""";
+        const string original =
+            """[{"id":"existing","displayName":"Existing","command":"acp","arguments":[],"environment":{"FLAG":"on"},"permissionModes":{"supervised":"interactive"}}]""";
         var config = new AiAgentConfig { CustomRuntimeProvidersJson = { Value = original } };
         using var viewModel = new AiAgentSettingsPageViewModel(config);
         var settings = viewModel.RuntimeSettings;
@@ -376,8 +444,10 @@ public sealed class AiAgentSettingsRuntimeTests
             Assert.That(saved[1]!.Id, Is.EqualTo("local-agent"));
             Assert.That(saved[1]!.DisplayName, Is.EqualTo("Local agent"));
             Assert.That(saved[1]!.Arguments, Is.EqualTo(new[] { "serve", "file with spaces", "--stdio" }));
-            Assert.That(settings.CustomProviders.Value.Single(item => item.Id == "local-agent").Status,
-                Does.Contain(Environment.ProcessPath));
+            Assert.That(
+                settings.CustomProviders.Value.Single(item => item.Id == "local-agent").Status,
+                Does.Contain(Environment.ProcessPath)
+            );
         });
 
         config.CustomRuntimeProvidersJson.Value = "{";
@@ -399,7 +469,7 @@ public sealed class AiAgentSettingsRuntimeTests
     {
         var config = new AiAgentConfig
         {
-            CustomRuntimeProvidersJson = { Value = """[{"id":"existing","displayName":"Existing","command":"acp"}]""" }
+            CustomRuntimeProvidersJson = { Value = """[{"id":"existing","displayName":"Existing","command":"acp"}]""" },
         };
         using var viewModel = new AiAgentSettingsPageViewModel(config);
         AgentProviderForm form = viewModel.RuntimeSettings.NewProvider;
@@ -415,26 +485,35 @@ public sealed class AiAgentSettingsRuntimeTests
     [AvaloniaTest]
     public async Task A_provider_added_by_command_is_edited_in_its_row()
     {
-        const string original = """[{"id":"mine","displayName":"Mine","command":"acp-edit","arguments":["serve"],"environment":{"FLAG":"on"}}]""";
+        const string original =
+            """[{"id":"mine","displayName":"Mine","command":"acp-edit","arguments":["serve"],"environment":{"FLAG":"on"}}]""";
         var config = new AiAgentConfig { CustomRuntimeProvidersJson = { Value = original } };
         using var viewModel = new AiAgentSettingsPageViewModel(config);
         var settings = viewModel.RuntimeSettings;
         await settings.PendingProbe;
         var page = new AiAgentSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 780, Height = 1000, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 780,
+            Height = 1000,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             AgentProviderRow row = settings.ProviderRows.Single(row => row.Id == "mine");
-            Assert.That(VisibleItems(OpenRowMenu(page, "mine")), Is.EqualTo(new[]
-            {
-                SettingsStrings.AiAgents_RuntimeEdit, SettingsStrings.AiAgents_RuntimeRemove
-            }));
+            Assert.That(
+                VisibleItems(OpenRowMenu(page, "mine")),
+                Is.EqualTo(new[] { SettingsStrings.AiAgents_RuntimeEdit, SettingsStrings.AiAgents_RuntimeRemove })
+            );
             ClickMenuItem((FAMenuFlyout)RowMenuButton(page, "mine").Flyout!, SettingsStrings.AiAgents_RuntimeEdit);
             HeadlessTestHelpers.Render(3);
-            Assert.That((row.Form!.Name.Value, row.Form.Command.Value, row.Form.Arguments.Value),
-                Is.EqualTo(("Mine", "acp-edit", "serve")));
+            Assert.That(
+                (row.Form!.Name.Value, row.Form.Command.Value, row.Form.Arguments.Value),
+                Is.EqualTo(("Mine", "acp-edit", "serve"))
+            );
 
             row.Form.Command.Value = " ";
             HeadlessTestHelpers.Click(RowButton(page, row, Strings.Save));
@@ -451,7 +530,9 @@ public sealed class AiAgentSettingsRuntimeTests
             HeadlessTestHelpers.Click(RowButton(page, row, Strings.Save));
             await settings.PendingProbe;
 
-            var saved = AgentRuntimeConfiguration.ReadCustomProviders(config.CustomRuntimeProvidersJson.Value).Single()!;
+            var saved = AgentRuntimeConfiguration
+                .ReadCustomProviders(config.CustomRuntimeProvidersJson.Value)
+                .Single()!;
             Assert.Multiple(() =>
             {
                 Assert.That((saved.Id, saved.DisplayName, saved.Command), Is.EqualTo(("mine", "Renamed", "acp-other")));
@@ -469,8 +550,11 @@ public sealed class AiAgentSettingsRuntimeTests
 
         static Button RowButton(Control page, AgentProviderRow row, string text)
         {
-            Button button = page.GetVisualDescendants().OfType<Button>()
-                .Single(button => button.IsEffectivelyVisible && button.DataContext == row && Equals(button.Content, text));
+            Button button = page.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button =>
+                    button.IsEffectivelyVisible && button.DataContext == row && Equals(button.Content, text)
+                );
             button.BringIntoView();
             HeadlessTestHelpers.Render(3);
             return button;
@@ -485,8 +569,14 @@ public sealed class AiAgentSettingsRuntimeTests
         string answer = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"signed-in-{Guid.NewGuid():N}");
         var config = new AiAgentConfig
         {
-            ClaudeCodeExecutablePath = { Value = Cli("claude", "[ \"$1\" = auth ] && exit 1; echo '2.0.9 (Claude Code)'") },
-            CodexExecutablePath = { Value = Cli("codex", $"[ \"$1\" != login ] || [ -f '{answer}' ] || exit 1; echo 'codex-cli 9.9.9'") }
+            ClaudeCodeExecutablePath =
+            {
+                Value = Cli("claude", "[ \"$1\" = auth ] && exit 1; echo '2.0.9 (Claude Code)'"),
+            },
+            CodexExecutablePath =
+            {
+                Value = Cli("codex", $"[ \"$1\" != login ] || [ -f '{answer}' ] || exit 1; echo 'codex-cli 9.9.9'"),
+            },
         };
         using var viewModel = new AiAgentSettingsPageViewModel(config);
         var settings = viewModel.RuntimeSettings;
@@ -515,7 +605,11 @@ public sealed class AiAgentSettingsRuntimeTests
         static string Cli(string name, string body)
         {
             string path = Path.Combine(
-                Directory.CreateDirectory(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"cli-{Guid.NewGuid():N}")).FullName, name);
+                Directory
+                    .CreateDirectory(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"cli-{Guid.NewGuid():N}"))
+                    .FullName,
+                name
+            );
             File.WriteAllText(path, "#!/bin/sh\n" + body + "\n");
             if (!OperatingSystem.IsWindows())
                 File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -523,8 +617,8 @@ public sealed class AiAgentSettingsRuntimeTests
         }
     }
 
-    private static AgentProviderChoice Choice(AgentProviderDescriptor provider, bool isAvailable = true)
-        => new(provider, isAvailable, null, null);
+    private static AgentProviderChoice Choice(AgentProviderDescriptor provider, bool isAvailable = true) =>
+        new(provider, isAvailable, null, null);
 
     [AvaloniaTest]
     public async Task The_default_model_is_chosen_with_its_provider_and_effort()
@@ -534,7 +628,10 @@ public sealed class AiAgentSettingsRuntimeTests
         AgentProviderChoice claude = Choice(AgentProviderDescriptor.ClaudeCode, isAvailable: false);
         AgentProviderChoice codex = Choice(AgentProviderDescriptor.Codex);
 
-        await model.SetProvidersAsync([claude with { IsAvailable = false }, codex with { IsAvailable = false }], isProbed: true);
+        await model.SetProvidersAsync(
+            [claude with { IsAvailable = false }, codex with { IsAvailable = false }],
+            isProbed: true
+        );
         string nobody = model.Description;
         await model.SetProvidersAsync([claude, codex], isProbed: true);
         Assert.Multiple(() =>
@@ -542,7 +639,10 @@ public sealed class AiAgentSettingsRuntimeTests
             Assert.That(nobody, Is.EqualTo(SettingsStrings.AiAgents_DefaultModel_NoProvider));
             Assert.That(model.Label, Is.EqualTo(SettingsStrings.AiAgents_RuntimeAuto));
             // It is the first provider that is there, not the first in the list.
-            Assert.That(model.Description, Is.EqualTo(string.Format(SettingsStrings.AiAgents_DefaultModel_Automatic, "Codex")));
+            Assert.That(
+                model.Description,
+                Is.EqualTo(string.Format(SettingsStrings.AiAgents_DefaultModel_Automatic, "Codex"))
+            );
             Assert.That(model.ModelRows[0].IsAutomatic && model.ModelRows[0].IsSelected, Is.True);
             Assert.That(model.ModelEfforts, Is.Empty);
             Assert.That(model.EffortHint, Is.EqualTo(SettingsStrings.AiAgents_DefaultModel_EffortHint));
@@ -568,7 +668,10 @@ public sealed class AiAgentSettingsRuntimeTests
 
         await model.OpenAsync();
         await model.ChooseModelAsync(model.ModelRows[0]);
-        Assert.That((config.DefaultRuntimeProviderId.Value, config.DefaultModel.Value, model.IsAutomatic), Is.EqualTo(("", "", true)));
+        Assert.That(
+            (config.DefaultRuntimeProviderId.Value, config.DefaultModel.Value, model.IsAutomatic),
+            Is.EqualTo(("", "", true))
+        );
     }
 
     [AvaloniaTest]
@@ -576,20 +679,30 @@ public sealed class AiAgentSettingsRuntimeTests
     {
         var bridge = new AgentTabTestBridge
         {
-            ModelCatalog = request => [new AgentModelDescriptor(request.Arguments![0], request.Arguments[0], "", request.ProviderId, [])],
+            ModelCatalog = request =>
+                [new AgentModelDescriptor(request.Arguments![0], request.Arguments[0], "", request.ProviderId, [])],
         };
         await using var runtime = new AgentRuntimeManager(
-            bridge, new AgentThreadStore(BeutlHomeIsolation.CurrentHome!), new AgentBinaryLocator(probeVersions: false));
+            bridge,
+            new AgentThreadStore(BeutlHomeIsolation.CurrentHome!),
+            new AgentBinaryLocator(probeVersions: false)
+        );
         using var model = new AgentDefaultModelViewModel(new AiAgentConfig(), runtime);
 
-        string[] first = await OpenWithAsync("first"), edited = await OpenWithAsync("edited");
+        string[] first = await OpenWithAsync("first"),
+            edited = await OpenWithAsync("edited");
 
         Assert.That((first, edited), Is.EqualTo((new[] { "first" }, new[] { "edited" })));
 
         async Task<string[]> OpenWithAsync(string argument)
         {
             var provider = new AgentProviderDescriptor(
-                "local", AgentProviderKind.Acp, "Local agent", Environment.ProcessPath!, [argument]);
+                "local",
+                AgentProviderKind.Acp,
+                "Local agent",
+                Environment.ProcessPath!,
+                [argument]
+            );
             await model.SetProvidersAsync([Choice(provider)], isProbed: true);
             await model.OpenAsync();
             // The rows that leave the model open have no ID.
@@ -606,9 +719,17 @@ public sealed class AiAgentSettingsRuntimeTests
         await settings.PendingProbe;
         // Whatever this PC has.
         await settings.DefaultModel.SetProvidersAsync(
-            [Choice(AgentProviderDescriptor.ClaudeCode), Choice(AgentProviderDescriptor.Codex)], isProbed: true);
+            [Choice(AgentProviderDescriptor.ClaudeCode), Choice(AgentProviderDescriptor.Codex)],
+            isProbed: true
+        );
         var page = new AiAgentSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 780, Height = 900, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 780,
+            Height = 900,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -632,10 +753,16 @@ public sealed class AiAgentSettingsRuntimeTests
             var rows = picker.FindControl<ListBox>("ModelRows")!;
             AgentModelRow sonnet = settings.DefaultModel.ModelRows.First(row => row.Model.Id == "sonnet");
             HeadlessTestHelpers.Click(rows.ContainerFromItem(sonnet)!, move: true, ticks: 3);
-            Assert.That((config.DefaultRuntimeProviderId.Value, config.DefaultModel.Value), Is.EqualTo(("claude", "sonnet")));
+            Assert.That(
+                (config.DefaultRuntimeProviderId.Value, config.DefaultModel.Value),
+                Is.EqualTo(("claude", "sonnet"))
+            );
             button.Flyout!.Hide();
             HeadlessTestHelpers.Render(3);
-            Assert.That(button.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text), Does.Contain(sonnet.Model.ShortName));
+            Assert.That(
+                button.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                Does.Contain(sonnet.Model.ShortName)
+            );
         }
         finally
         {

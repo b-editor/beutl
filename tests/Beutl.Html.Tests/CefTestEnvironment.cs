@@ -18,7 +18,8 @@ internal static class CefTestEnvironment
 
             Assert.Ignore(
                 "The HTML renderer's CEF is not installed on this machine. Set BEUTL_CEF_DIR to a CEF folder, "
-                + "or install it from the application, to run the tests that draw real pages.");
+                    + "or install it from the application, to run the tests that draw real pages."
+            );
         }
 
         if (!HtmlWorkerProcess.IsWorkerAvailable(AppContext.BaseDirectory))
@@ -86,7 +87,11 @@ internal static class FrameAssert
     {
         (byte pb, byte pg, byte pr, byte pa) = Pixel(frame, x, y);
         Assert.That(
-            Math.Abs(pb - b) <= tolerance && Math.Abs(pg - g) <= tolerance && Math.Abs(pr - r) <= tolerance && Math.Abs(pa - a) <= tolerance,
-            $"pixel ({x},{y}) is B{pb} G{pg} R{pr} A{pa}, expected B{b} G{g} R{r} A{a}");
+            Math.Abs(pb - b) <= tolerance
+                && Math.Abs(pg - g) <= tolerance
+                && Math.Abs(pr - r) <= tolerance
+                && Math.Abs(pa - a) <= tolerance,
+            $"pixel ({x},{y}) is B{pb} G{pg} R{pr} A{pa}, expected B{b} G{g} R{r} A{a}"
+        );
     }
 }

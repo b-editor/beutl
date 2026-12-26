@@ -14,8 +14,12 @@ public class BindingHelperTests
         {
             object property = Activator.CreateInstance(
                 typeof(ReactivePropertySlim<>).MakeGenericType(valueType),
-                Activator.CreateInstance(valueType), ReactivePropertyMode.Default, null)!;
-            typeof(BindingHelper).GetMethod(nameof(BindingHelper.ToPropertyBinding))!
+                Activator.CreateInstance(valueType),
+                ReactivePropertyMode.Default,
+                null
+            )!;
+            typeof(BindingHelper)
+                .GetMethod(nameof(BindingHelper.ToPropertyBinding))!
                 .MakeGenericMethod(valueType)
                 .Invoke(null, [property, BindingMode.Default]);
         });

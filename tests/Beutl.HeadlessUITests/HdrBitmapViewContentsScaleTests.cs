@@ -47,7 +47,8 @@ public class HdrBitmapViewContentsScaleTests
         IntPtr view = objc_msgSend_NSRect(
             objc_msgSend(objc_getClass("NSView"), sel_getUid("alloc")),
             sel_getUid("initWithFrame:"),
-            new NSRect(0, 0, 64, 36));
+            new NSRect(0, 0, 64, 36)
+        );
         try
         {
             using var renderer = new VulkanSwapchainRenderer();

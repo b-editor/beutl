@@ -11,7 +11,8 @@ public interface IDecoderInfo
     bool IsSupported(string file)
     {
         string extension = Path.GetExtension(file);
-        return VideoExtensions().Concat(AudioExtensions())
+        return VideoExtensions()
+            .Concat(AudioExtensions())
             .Select(DecoderFileExtensions.Normalize)
             .Contains(extension, StringComparer.OrdinalIgnoreCase);
     }

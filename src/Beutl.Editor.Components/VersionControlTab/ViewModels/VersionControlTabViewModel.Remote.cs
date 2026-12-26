@@ -16,9 +16,12 @@ internal partial class VersionControlTabViewModel
     private string? _currentBranch;
 
     internal Dictionary<(string Owner, string Name), Guid> RepositoryCreationIds { get; } = [];
-    internal Func<ConnectRemoteContext, Func<GitRemoteUrl, CancellationToken, Task>, CancellationToken, Task<bool>>?
-        RequestRemoteConnectionAsync
-    { get; set; }
+    internal Func<
+        ConnectRemoteContext,
+        Func<GitRemoteUrl, CancellationToken, Task>,
+        CancellationToken,
+        Task<bool>
+    >? RequestRemoteConnectionAsync { get; set; }
 
     public async Task SetRemoteAsync()
     {
@@ -44,20 +47,18 @@ internal partial class VersionControlTabViewModel
             return;
         }
 
-        TaskCompletionSource publishCompletion = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource publishCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _remoteOperationCompletion = publishCompletion;
         try
         {
             if (await ConfigureRemoteAsync(publish: true))
             {
                 await RunRemoteOperationAsync(
-                    (progress, cancellationToken) => _versionControlCoordinator!.PushAsync(
-                        progress,
-                        cancellationToken),
+                    (progress, cancellationToken) => _versionControlCoordinator!.PushAsync(progress, cancellationToken),
                     Strings.VersionControl_Pushing,
                     lease,
-                    publishCompletion);
+                    publishCompletion
+                );
             }
         }
         finally
@@ -70,18 +71,19 @@ internal partial class VersionControlTabViewModel
     private RemoteMutationLease? TryAcquireRemoteMutation()
     {
         var lease = new RemoteMutationLease(this);
-        return Interlocked.CompareExchange(ref _remoteMutationOwner, lease, null) is null
-            ? lease
-            : null;
+        return Interlocked.CompareExchange(ref _remoteMutationOwner, lease, null) is null ? lease : null;
     }
 
     private async Task<bool> ConfigureRemoteAsync(bool publish)
     {
-        if (!TryCaptureServiceContext(
+        if (
+            !TryCaptureServiceContext(
                 out IProjectVersionControlCoordinator? coordinator,
                 out IProjectVersionControlService? service,
                 out int revision,
-                out CancellationToken cancellationToken))
+                out CancellationToken cancellationToken
+            )
+        )
         {
             return false;
         }
@@ -113,8 +115,12 @@ internal partial class VersionControlTabViewModel
                     ? Path.GetFileNameWithoutExtension(projectUri.LocalPath)
                     : Path.GetFileName(service.Repository?.ProjectRoot) ?? string.Empty;
             }
-            var context = new ConnectRemoteContext(projectName, expectedOrigin is not null,
-                GetRemoteUrlForPresentation(expectedOrigin), publish);
+            var context = new ConnectRemoteContext(
+                projectName,
+                expectedOrigin is not null,
+                GetRemoteUrlForPresentation(expectedOrigin),
+                publish
+            );
             string? normalizedUrl = null;
             if (!await showDialog(context, ApplyRemoteAsync, cancellationToken))
                 return false;
@@ -129,11 +135,9 @@ internal partial class VersionControlTabViewModel
             if (!IsCurrentService(service, revision, cancellationToken))
                 return false;
 
-            await RefreshRemotesAsync(
-                service,
-                cancellationToken,
-                serviceRevision: revision,
-                freshness: () => IsCurrentService(service, revision, cancellationToken));
+            await RefreshRemotesAsync(service, cancellationToken, serviceRevision: revision, freshness: () =>
+                IsCurrentService(service, revision, cancellationToken)
+            );
             if (!IsCurrentService(service, revision, cancellationToken))
             {
                 return false;
@@ -170,7 +174,8 @@ internal partial class VersionControlTabViewModel
                 _logger.LogError(ex, "Failed to configure the remote.");
                 Notifications.ShowError(
                     Strings.VersionControl_ErrorTitle,
-                    string.Format(Strings.VersionControl_RemoteConnectFailedFormat, ex.Message));
+                    string.Format(Strings.VersionControl_RemoteConnectFailedFormat, ex.Message)
+                );
             }
             return false;
         }
@@ -179,11 +184,10 @@ internal partial class VersionControlTabViewModel
     public Task PushAsync()
     {
         return RunRemoteOperationAsync(
-            (progress, cancellationToken) => _versionControlCoordinator!.PushAsync(
-                progress,
-                cancellationToken),
+            (progress, cancellationToken) => _versionControlCoordinator!.PushAsync(progress, cancellationToken),
             Strings.VersionControl_Pushing,
-            lease: null);
+            lease: null
+        );
     }
 
     // Test seam: tests await these after starting an operation through a command.
@@ -194,24 +198,25 @@ internal partial class VersionControlTabViewModel
     {
         return RunRemoteOperationAsync(
             (progress, cancellationToken) => _versionControlCoordinator!.PullAsync(progress, cancellationToken),
-            Strings.VersionControl_Pulling);
+            Strings.VersionControl_Pulling
+        );
     }
 
-    private Task PruneLocalLfsAsync()
-        => RunRemoteOperationAsync(
+    private Task PruneLocalLfsAsync() =>
+        RunRemoteOperationAsync(
             (_, cancellationToken) => _versionControlCoordinator!.PruneLocalLfsAsync(cancellationToken),
             Strings.VersionControl_PruneLocalLfsChecking,
-            successMessage: Strings.VersionControl_PruneLocalLfsDone);
+            successMessage: Strings.VersionControl_PruneLocalLfsDone
+        );
 
     // The coordinator reports a finished combine: this tab is closed with the project on the way.
     internal Task CombineHistoryAsync(CommitInfo commit)
     {
         return RunRemoteOperationAsync(
-            (progress, cancellationToken) => _versionControlCoordinator!.CombineHistoryAsync(
-                commit.Sha,
-                progress,
-                cancellationToken),
-            Strings.VersionControl_CombiningHistory);
+            (progress, cancellationToken) =>
+                _versionControlCoordinator!.CombineHistoryAsync(commit.Sha, progress, cancellationToken),
+            Strings.VersionControl_CombiningHistory
+        );
     }
 
     private async Task RefreshRemotesAsync(
@@ -219,18 +224,17 @@ internal partial class VersionControlTabViewModel
         CancellationToken cancellationToken,
         int? statusRefreshRevision = null,
         int? serviceRevision = null,
-        Func<bool>? freshness = null)
+        Func<bool>? freshness = null
+    )
     {
-        RemoteInfo? remote = (await service.GetRemotesAsync(cancellationToken))
-            .FirstOrDefault();
-        if (cancellationToken.IsCancellationRequested
+        RemoteInfo? remote = (await service.GetRemotesAsync(cancellationToken)).FirstOrDefault();
+        if (
+            cancellationToken.IsCancellationRequested
             || !ReferenceEquals(service, _service)
-            || serviceRevision is { } bindingRevision
-            && bindingRevision != Volatile.Read(ref _serviceRevision)
-            || statusRefreshRevision is { } revision
-            && !IsCurrentStatusRefresh(service, revision, cancellationToken)
-            || freshness is not null
-            && !freshness())
+            || serviceRevision is { } bindingRevision && bindingRevision != Volatile.Read(ref _serviceRevision)
+            || statusRefreshRevision is { } revision && !IsCurrentStatusRefresh(service, revision, cancellationToken)
+            || freshness is not null && !freshness()
+        )
         {
             return;
         }
@@ -246,8 +250,13 @@ internal partial class VersionControlTabViewModel
         HasRemote.Value = origin is not null;
         RemoteUrl.Value = GetRemoteUrlForPresentation(origin);
         BeutlApiApplication? api = origin is null ? null : _editorContext.GetService<BeutlApiApplication>();
-        _hostedLookup.Update(origin, api, _serviceBindingCancellation?.Token ?? CancellationToken.None, _postToUi,
-            hosted => HostedRepositoryId.Value = hosted?.RepositoryId);
+        _hostedLookup.Update(
+            origin,
+            api,
+            _serviceBindingCancellation?.Token ?? CancellationToken.None,
+            _postToUi,
+            hosted => HostedRepositoryId.Value = hosted?.RepositoryId
+        );
     }
 
     internal async Task OpenOnWebAsync(string? commit = null)
@@ -256,14 +265,25 @@ internal partial class VersionControlTabViewModel
             await LaunchUriAsync(uri);
     }
 
-    private async Task ReconnectHostedRemoteAsync(IProjectVersionControlService expectedService, string id, AuthenticatedUser owner)
+    private async Task ReconnectHostedRemoteAsync(
+        IProjectVersionControlService expectedService,
+        string id,
+        AuthenticatedUser owner
+    )
     {
-        if (HostedRepositoryId.Value != id
-            || !TryCaptureServiceContext(out var coordinator, out var service, out int revision, out CancellationToken token)
+        if (
+            HostedRepositoryId.Value != id
+            || !TryCaptureServiceContext(
+                out var coordinator,
+                out var service,
+                out int revision,
+                out CancellationToken token
+            )
             || !ReferenceEquals(service, expectedService)
             || _editorContext.GetService<BeutlApiApplication>() is not { } api
             || !ReferenceEquals(api.AuthenticatedUser.Value, owner)
-            || TryAcquireRemoteMutation() is not { } lease)
+            || TryAcquireRemoteMutation() is not { } lease
+        )
             return;
 
         using IDisposable configuring = BeginRemoteConfiguration();
@@ -272,8 +292,13 @@ internal partial class VersionControlTabViewModel
         {
             var hosted = api.GetResource<HostedGitRepositoryService>();
             var repository = await hosted.GetAsync(Guid.Parse(id), token, owner);
-            await HostedGitRepositoryConnection.ConfigureAsync(hosted, owner, repository,
-                (remote, ct) => coordinator.SetRemoteAsync(remote, origin, ct), token);
+            await HostedGitRepositoryConnection.ConfigureAsync(
+                hosted,
+                owner,
+                repository,
+                (remote, ct) => coordinator.SetRemoteAsync(remote, origin, ct),
+                token
+            );
             if (IsCurrentService(service, revision, token))
             {
                 await RefreshRemotesAsync(service, token, serviceRevision: revision);
@@ -281,9 +306,7 @@ internal partial class VersionControlTabViewModel
                     StatusMessage.Value = Strings.HostedGit_Reconnected;
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             if (IsCurrentService(service, revision, token))
@@ -323,8 +346,7 @@ internal partial class VersionControlTabViewModel
             return url;
         }
 
-        if (!string.IsNullOrEmpty(uri.Query)
-            || !string.IsNullOrEmpty(uri.Fragment))
+        if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
         {
             return string.Empty;
         }
@@ -346,11 +368,10 @@ internal partial class VersionControlTabViewModel
         string initialProgress,
         RemoteMutationLease? lease = null,
         TaskCompletionSource? completionOverride = null,
-        string? successMessage = null)
+        string? successMessage = null
+    )
     {
-        if (_versionControlCoordinator is null
-            || _service is null
-            || _disposed)
+        if (_versionControlCoordinator is null || _service is null || _disposed)
         {
             return;
         }
@@ -365,8 +386,8 @@ internal partial class VersionControlTabViewModel
         CancellationTokenSource operationCancellation = new();
         IProjectVersionControlService operationService = _service;
         int operationRevision = _serviceRevision;
-        TaskCompletionSource operationCompletion = completionOverride ?? new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource operationCompletion = completionOverride
+            ?? new(TaskCreationOptions.RunContinuationsAsynchronously);
         if (completionOverride is null)
         {
             _remoteOperationCompletion = operationCompletion;
@@ -385,8 +406,10 @@ internal partial class VersionControlTabViewModel
             && IsCurrentService(operationService, operationRevision, serviceBindingToken);
         void ReportUserCancellation()
         {
-            if (Volatile.Read(ref _remoteOperationUserCancellation) != 0
-                && IsCurrentService(operationService, operationRevision, serviceBindingToken))
+            if (
+                Volatile.Read(ref _remoteOperationUserCancellation) != 0
+                && IsCurrentService(operationService, operationRevision, serviceBindingToken)
+            )
             {
                 StatusMessage.Value = Strings.VersionControl_RemoteOperationCanceled;
             }
@@ -406,9 +429,7 @@ internal partial class VersionControlTabViewModel
         });
         try
         {
-            RemoteOpResult result = await operation(
-                progress,
-                operationCancellation.Token);
+            RemoteOpResult result = await operation(progress, operationCancellation.Token);
             if (!IsCurrentOperation())
             {
                 return;
@@ -419,7 +440,8 @@ internal partial class VersionControlTabViewModel
                     operationService,
                     operationCancellation.Token,
                     serviceRevision: operationRevision,
-                    freshness: IsCurrentOperation);
+                    freshness: IsCurrentOperation
+                );
                 if (!IsCurrentOperation())
                 {
                     if (operationCancellation.IsCancellationRequested)
@@ -450,9 +472,7 @@ internal partial class VersionControlTabViewModel
         {
             ReportUserCancellation();
         }
-        catch (OperationCanceledException) when (serviceBindingToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (serviceBindingToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
             if (!IsCurrentOperation())
@@ -464,7 +484,8 @@ internal partial class VersionControlTabViewModel
             _logger.LogError(ex, "The remote operation command failed.");
             Notifications.ShowError(
                 Strings.VersionControl_ErrorTitle,
-                string.Format(Strings.VersionControl_RemoteOperationFailedFormat, ex.Message));
+                string.Format(Strings.VersionControl_RemoteOperationFailedFormat, ex.Message)
+            );
         }
         finally
         {
@@ -508,29 +529,35 @@ internal partial class VersionControlTabViewModel
     }
 
     // Git's own error says what failed, so the guidance never hides it.
-    private static string WithStderr(string guidance, string stderr)
-        => string.IsNullOrWhiteSpace(stderr) ? guidance : $"{guidance}\n{stderr.Trim()}";
+    private static string WithStderr(string guidance, string stderr) =>
+        string.IsNullOrWhiteSpace(stderr) ? guidance : $"{guidance}\n{stderr.Trim()}";
 
     private Task ShowRemoteResultNotificationAsync(RemoteOpResult result)
     {
-        if (result is RemoteOpResult.AuthFailed authFailed && _service is { } service
+        if (
+            result is RemoteOpResult.AuthFailed authFailed
+            && _service is { } service
             && HostedRepositoryId.Value is { } id
-            && _editorContext.GetService<BeutlApiApplication>()?.AuthenticatedUser.Value is { } owner)
+            && _editorContext.GetService<BeutlApiApplication>()?.AuthenticatedUser.Value is { } owner
+        )
         {
             Notifications.ShowError(
                 Strings.VersionControl_ErrorTitle,
                 WithStderr($"{authFailed.Guidance} {Strings.HostedGit_ReconnectHint}", authFailed.Stderr),
-                actions: [new NotificationAction(Strings.HostedGit_Reconnect,
-                    () => _ = ReconnectHostedRemoteAsync(service, id, owner))]);
+                actions:
+                [
+                    new NotificationAction(Strings.HostedGit_Reconnect, () =>
+                        _ = ReconnectHostedRemoteAsync(service, id, owner)
+                    ),
+                ]
+            );
             return Task.CompletedTask;
         }
 
         string message = GetRemoteResultMessage(result);
         if (!string.IsNullOrWhiteSpace(message))
         {
-            Notifications.ShowError(
-                Strings.VersionControl_ErrorTitle,
-                message);
+            Notifications.ShowError(Strings.VersionControl_ErrorTitle, message);
         }
 
         return Task.CompletedTask;

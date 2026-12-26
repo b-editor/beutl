@@ -27,11 +27,10 @@ public class TupleRangeDataAnnotationValidaterTests
         var attr = new RangeAttribute(typeof(Vector), "0,0", "10,10")
         {
             MinimumIsExclusive = minimumIsExclusive,
-            MaximumIsExclusive = maximumIsExclusive
+            MaximumIsExclusive = maximumIsExclusive,
         };
 
-        Assert.Throws<NotSupportedException>(
-            () => new TupleRangeDataAnnotationValidater<Vector, float>(attr));
+        Assert.Throws<NotSupportedException>(() => new TupleRangeDataAnnotationValidater<Vector, float>(attr));
     }
 
     [Test]

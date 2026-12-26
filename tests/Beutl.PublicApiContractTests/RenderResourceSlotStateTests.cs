@@ -14,18 +14,22 @@ public sealed class RenderResourceSlotStateTests
             Assert.That(
                 typeof(RenderResourceSlot<>).IsSealed,
                 Is.True,
-                "unsealed, a subclass could add the state the fields below are checked for");
+                "unsealed, a subclass could add the state the fields below are checked for"
+            );
 
-            for (Type? type = typeof(RenderResourceSlot<>);
+            for (
+                Type? type = typeof(RenderResourceSlot<>);
                 type is not null && type != typeof(object);
-                type = type.BaseType)
+                type = type.BaseType
+            )
             {
                 Assert.That(
                     type.GetFields(
-                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
-                        | BindingFlags.DeclaredOnly),
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
+                    ),
                     Is.Empty,
-                    $"'{type}' carries instance state BESG004 accepts a slot for not having");
+                    $"'{type}' carries instance state BESG004 accepts a slot for not having"
+                );
             }
         });
     }

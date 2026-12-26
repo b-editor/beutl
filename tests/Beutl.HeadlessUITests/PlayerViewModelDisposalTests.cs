@@ -29,8 +29,7 @@ public class PlayerViewModelDisposalTests
 
         bool completed = false;
         ((IPreviewPlayer)player).AudioFramePushed.Subscribe(_ => { }, () => completed = true);
-        Assert.That(completed, Is.True,
-            "AudioFramePushed must be completed, not disposed, after DisposeAsync");
+        Assert.That(completed, Is.True, "AudioFramePushed must be completed, not disposed, after DisposeAsync");
     }
 
     // GPU-gated: the playback loop renders preview frames through SceneRenderer.
@@ -44,8 +43,7 @@ public class PlayerViewModelDisposalTests
         await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(4));
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
 
-        var frameApplied = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var frameApplied = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnPreviewInvalidated(object? sender, EventArgs e) => frameApplied.TrySetResult(true);
         player.PreviewInvalidated += OnPreviewInvalidated;
 
@@ -60,15 +58,21 @@ public class PlayerViewModelDisposalTests
             try
             {
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => clock.CurrentTime.Value > MediaTime.Zero, TimeSpan.FromSeconds(5), pump: false);
+                    () => clock.CurrentTime.Value > MediaTime.Zero,
+                    TimeSpan.FromSeconds(5),
+                    pump: false
+                );
             }
             catch (TimeoutException)
             {
                 Assert.Fail($"the playback timer must advance the editor clock; {Diagnostics()}");
             }
 
-            Assert.That(player.IsPlaying.Value, Is.True,
-                $"playback must still be running before the mid-playback disposal; {Diagnostics()}");
+            Assert.That(
+                player.IsPlaying.Value,
+                Is.True,
+                $"playback must still be running before the mid-playback disposal; {Diagnostics()}"
+            );
 
             await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!);
             HeadlessTestHelpers.Settle();
@@ -76,8 +80,7 @@ public class PlayerViewModelDisposalTests
             Assert.Multiple(() =>
             {
                 Assert.That(player.IsPlaying.Value, Is.False);
-                Assert.That(player.PreviewImage.Value, Is.Null,
-                    "teardown must leave no preview frame behind");
+                Assert.That(player.PreviewImage.Value, Is.Null, "teardown must leave no preview frame behind");
             });
         }
         finally
@@ -86,7 +89,7 @@ public class PlayerViewModelDisposalTests
         }
 
         string Diagnostics() =>
-            $"renderError={player.PreviewRenderError.Value}, clock={clock.CurrentTime.Value}, " +
-            $"notifications=[{string.Join(" | ", notifications.All.Select(static n => n.Message))}]";
+            $"renderError={player.PreviewRenderError.Value}, clock={clock.CurrentTime.Value}, "
+            + $"notifications=[{string.Join(" | ", notifications.All.Select(static n => n.Message))}]";
     }
 }

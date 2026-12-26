@@ -39,7 +39,10 @@ public sealed class FFmpegWorkerProbeTests
         try
         {
             WriteCompleteDeployment(dir);
-            File.WriteAllText(Path.Combine(dir, "Beutl.FFmpegWorker" + (OperatingSystem.IsWindows() ? ".exe" : "")), "stub");
+            File.WriteAllText(
+                Path.Combine(dir, "Beutl.FFmpegWorker" + (OperatingSystem.IsWindows() ? ".exe" : "")),
+                "stub"
+            );
             File.Delete(Path.Combine(dir, "Beutl.FFmpegWorker" + missingExtension));
 
             Assert.That(FFmpegWorkerProcess.IsWorkerAvailable(dir), Is.False);

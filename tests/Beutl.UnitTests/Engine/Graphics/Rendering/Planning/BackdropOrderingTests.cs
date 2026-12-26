@@ -28,7 +28,8 @@ public sealed class BackdropOrderingTests
             RenderIntent.Preview,
             RenderRequestPurpose.Frame,
             targetDomain: s_domain,
-            owner: owner);
+            owner: owner
+        );
         var request = new RenderRequest(options);
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);
         using CompiledRenderRequest compiled = new RenderRequestCompiler().Compile(request, graph);
@@ -36,21 +37,22 @@ public sealed class BackdropOrderingTests
         IReadOnlyDictionary<RenderFragmentId, RenderFragmentReference> references = References(graph);
         TargetDependencyStep[] steps = compiled.TargetDependencies.Steps.ToArray();
 
-        RenderFragmentReference[] captures = references.Values
-            .Where(static reference => reference.Kind == RenderFragmentKind.BuiltInBackdropCapture)
+        RenderFragmentReference[] captures = references
+            .Values.Where(static reference => reference.Kind == RenderFragmentKind.BuiltInBackdropCapture)
             .ToArray();
-        Assert.That(captures, Has.Length.EqualTo(1),
-            "SnapshotBackdrop must create one request-local target capture.");
+        Assert.That(captures, Has.Length.EqualTo(1), "SnapshotBackdrop must create one request-local target capture.");
 
         RenderFragmentReference capture = captures[0];
         TargetDependencyStep captureStep = steps.Single(step =>
-            references[step.FragmentId].Kind == RenderFragmentKind.BuiltInBackdropCapture);
-        TargetDependencyStep[] commandSteps = steps.Where(step =>
-            references[step.FragmentId].Kind == RenderFragmentKind.TargetCommand).ToArray();
+            references[step.FragmentId].Kind == RenderFragmentKind.BuiltInBackdropCapture
+        );
+        TargetDependencyStep[] commandSteps = steps
+            .Where(step => references[step.FragmentId].Kind == RenderFragmentKind.TargetCommand)
+            .ToArray();
         TargetDependencyStep drawStep = commandSteps.Single(step =>
-            references[step.FragmentId].Inputs.Any(input => ReferenceEquals(input, capture)));
-        TargetDependencyStep clearStep = commandSteps.Single(step =>
-            step.FragmentId != drawStep.FragmentId);
+            references[step.FragmentId].Inputs.Any(input => ReferenceEquals(input, capture))
+        );
+        TargetDependencyStep clearStep = commandSteps.Single(step => step.FragmentId != drawStep.FragmentId);
         RenderFragmentReference draw = references[drawStep.FragmentId];
 
         int captureIndex = Array.IndexOf(steps, captureStep);
@@ -60,12 +62,18 @@ public sealed class BackdropOrderingTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(capture.ContributesValuesToTarget, Is.False,
-                "A target capture anchors pixels but must not redraw them implicitly.");
+            Assert.That(
+                capture.ContributesValuesToTarget,
+                Is.False,
+                "A target capture anchors pixels but must not redraw them implicitly."
+            );
             Assert.That(captureIndex, Is.LessThan(clearIndex));
             Assert.That(clearIndex, Is.LessThan(drawIndex));
-            Assert.That(captureUses, Is.EqualTo(1),
-                "DrawBackdrop must consume exactly this capture through the semantic fragment DAG.");
+            Assert.That(
+                captureUses,
+                Is.EqualTo(1),
+                "DrawBackdrop must consume exactly this capture through the semantic fragment DAG."
+            );
             Assert.That(clearStep.ScopeId, Is.EqualTo(captureStep.ScopeId));
         });
 
@@ -80,28 +88,35 @@ public sealed class BackdropOrderingTests
         }
         else
         {
-            Assert.That(drawStep.ScopeId, Is.Not.EqualTo(captureStep.ScopeId),
-                "The nested draw must consume the capture from inside its own authored scope.");
+            Assert.That(
+                drawStep.ScopeId,
+                Is.Not.EqualTo(captureStep.ScopeId),
+                "The nested draw must consume the capture from inside its own authored scope."
+            );
 
             if (scope == BackdropScope.Filter)
             {
-                RenderFragmentReference isolation = references.Values
-                    .Single(static reference => reference.Kind == RenderFragmentKind.Layer);
+                RenderFragmentReference isolation = references.Values.Single(static reference =>
+                    reference.Kind == RenderFragmentKind.Layer
+                );
                 var payload = (LayerRenderFragmentPayload)isolation.Payload!;
                 Assert.Multiple(() =>
                 {
-                    Assert.That(payload.Domain, Is.EqualTo(s_drawBounds),
-                        "A finite target write must use its affected region rather than a symbolic capture hint.");
-                    Assert.That(isolation.BoundsRequirement,
-                        Is.EqualTo(RenderFragmentBoundsRequirement.Finite));
-                    Assert.That(references.Values.Any(static reference =>
+                    Assert.That(
+                        payload.Domain,
+                        Is.EqualTo(s_drawBounds),
+                        "A finite target write must use its affected region rather than a symbolic capture hint."
+                    );
+                    Assert.That(isolation.BoundsRequirement, Is.EqualTo(RenderFragmentBoundsRequirement.Finite));
+                    Assert.That(
+                        references.Values.Any(static reference =>
                             reference.Kind == RenderFragmentKind.Shader
-                            && reference.Payload is ShaderRenderFragmentPayload
-                            {
-                                Description.Kind: ShaderDescriptionKind.WholeSource,
-                            }),
+                            && reference.Payload
+                                is ShaderRenderFragmentPayload { Description.Kind: ShaderDescriptionKind.WholeSource }
+                        ),
                         Is.True,
-                        "The filter must remain present after target-dependent input isolation.");
+                        "The filter must remain present after target-dependent input isolation."
+                    );
                 });
             }
         }
@@ -115,12 +130,15 @@ public sealed class BackdropOrderingTests
         fallback.GetPixelSpan().Fill(byte.MaxValue);
         ((IBuiltInBackdropCaptureSink)snapshot).TryCommitBackdropCapture(fallback, density: 1f);
         using var draw = new DrawBackdropRenderNode(snapshot, s_drawBounds);
-        using var renderer = new RenderNodeRenderer(draw, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            draw,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap
@@ -131,13 +149,19 @@ public sealed class BackdropOrderingTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(rasterization.Bounds.Contains(s_drawBounds), Is.True,
-                "The raw fallback may conservatively retain the full target domain.");
+            Assert.That(
+                rasterization.Bounds.Contains(s_drawBounds),
+                Is.True,
+                "The raw fallback may conservatively retain the full target domain."
+            );
             Assert.That(sample.Red, Is.EqualTo(byte.MaxValue));
             Assert.That(sample.Green, Is.EqualTo(byte.MaxValue));
             Assert.That(sample.Blue, Is.EqualTo(byte.MaxValue));
-            Assert.That(sample.Alpha, Is.EqualTo(byte.MaxValue),
-                "A point inside the draw bounds must contain the committed opaque-white fallback.");
+            Assert.That(
+                sample.Alpha,
+                Is.EqualTo(byte.MaxValue),
+                "A point inside the draw bounds must contain the committed opaque-white fallback."
+            );
         });
     }
 
@@ -148,22 +172,26 @@ public sealed class BackdropOrderingTests
         var snapshot = new DerivedSnapshotBackdropRenderNode();
         root.AddChild(snapshot);
         root.AddChild(new DrawBackdropRenderNode(snapshot, s_drawBounds));
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain: s_domain));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(RenderIntent.Preview, RenderRequestPurpose.Frame, targetDomain: s_domain)
+        );
 
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);
         RenderFragmentReference[] references = graph.Fragments.ToArray();
 
         Assert.Multiple(() =>
         {
-            Assert.That(references.Count(static item => item.Kind == RenderFragmentKind.BuiltInBackdropCapture),
-                Is.EqualTo(1));
-            Assert.That(references.Count(static item => item.Kind == RenderFragmentKind.TargetCommand),
-                Is.EqualTo(1));
-            Assert.That(references, Has.None.Matches<RenderFragmentReference>(
-                static item => item is { Kind: RenderFragmentKind.RawTargetCommand }));
+            Assert.That(
+                references.Count(static item => item.Kind == RenderFragmentKind.BuiltInBackdropCapture),
+                Is.EqualTo(1)
+            );
+            Assert.That(references.Count(static item => item.Kind == RenderFragmentKind.TargetCommand), Is.EqualTo(1));
+            Assert.That(
+                references,
+                Has.None.Matches<RenderFragmentReference>(static item =>
+                    item is { Kind: RenderFragmentKind.RawTargetCommand }
+                )
+            );
         });
     }
 
@@ -174,8 +202,7 @@ public sealed class BackdropOrderingTests
         snapshot.Dispose();
         using var fallback = new Bitmap((int)s_domain.Width, (int)s_domain.Height);
 
-        bool accepted = ((IBuiltInBackdropCaptureSink)snapshot)
-            .TryCommitBackdropCapture(fallback, density: 1f);
+        bool accepted = ((IBuiltInBackdropCaptureSink)snapshot).TryCommitBackdropCapture(fallback, density: 1f);
 
         Assert.Multiple(() =>
         {
@@ -188,18 +215,24 @@ public sealed class BackdropOrderingTests
     public void TemporaryBackdropSubtree_CanBeDisposedAfterRecording()
     {
         using var root = new TemporaryBackdropSubtreeNode();
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap
             ?? throw new AssertionException("The recorded temporary backdrop produced no bitmap.");
-        Assert.That(rasterization.Bounds.Contains(s_drawBounds.Center), Is.True,
-            "The temporary backdrop rasterization must contain the requested draw sample.");
+        Assert.That(
+            rasterization.Bounds.Contains(s_drawBounds.Center),
+            Is.True,
+            "The temporary backdrop rasterization must contain the requested draw sample."
+        );
         int sampleX = (int)(s_drawBounds.Center.X - rasterization.Bounds.X);
         int sampleY = (int)(s_drawBounds.Center.Y - rasterization.Bounds.Y);
         var sample = bitmap.SKBitmap.GetPixel(sampleX, sampleY);
@@ -209,8 +242,11 @@ public sealed class BackdropOrderingTests
             Assert.That(sample.Red, Is.EqualTo(byte.MaxValue));
             Assert.That(sample.Green, Is.EqualTo(byte.MaxValue));
             Assert.That(sample.Blue, Is.EqualTo(byte.MaxValue));
-            Assert.That(sample.Alpha, Is.EqualTo(byte.MaxValue),
-                "The draw must retain the opaque-white backdrop captured before the contrasting clear.");
+            Assert.That(
+                sample.Alpha,
+                Is.EqualTo(byte.MaxValue),
+                "The draw must retain the opaque-white backdrop captured before the contrasting clear."
+            );
         });
     }
 
@@ -235,7 +271,8 @@ public sealed class BackdropOrderingTests
             BackdropScope.Blend => new BlendModeRenderNode(BlendMode.Multiply),
             BackdropScope.Transform => new TransformRenderNode(
                 Matrix.CreateTranslation(7, 11),
-                TransformOperator.Prepend),
+                TransformOperator.Prepend
+            ),
             BackdropScope.Filter => CreateFilterScope(),
             _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, null),
         };
@@ -270,9 +307,7 @@ public sealed class BackdropOrderingTests
         }
     }
 
-    private sealed class DerivedSnapshotBackdropRenderNode : SnapshotBackdropRenderNode
-    {
-    }
+    private sealed class DerivedSnapshotBackdropRenderNode : SnapshotBackdropRenderNode { }
 
     public enum BackdropScope
     {

@@ -18,7 +18,12 @@ public sealed class BeutlApiApplicationTests
     public async Task Resource_admission_keeps_the_application_cancellation_token_with_the_resource()
     {
         using var http = new HttpClient();
-        var app = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var (resource, lifetime) = app.GetResourceWithLifetime<DiscoverService>(CancellationToken.None);
         using (lifetime)
         {
@@ -26,7 +31,8 @@ public sealed class BeutlApiApplicationTests
             await app.DisposeAsync();
             Assert.That(lifetime.IsCancellationRequested, Is.True);
             Assert.Throws<ObjectDisposedException>(() =>
-                app.GetResourceWithLifetime<DiscoverService>(CancellationToken.None));
+                app.GetResourceWithLifetime<DiscoverService>(CancellationToken.None)
+            );
         }
     }
 
@@ -35,7 +41,12 @@ public sealed class BeutlApiApplicationTests
     {
         using var httpClient = new HttpClient();
         var extensionProvider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
-        await using var app = new BeutlApiApplication(httpClient, extensionProvider, new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            extensionProvider,
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
 
         ExtensionProvider registeredProvider = app.GetResource<ExtensionProvider>();
         PackageManager packageManager = app.GetResource<PackageManager>();
@@ -44,8 +55,8 @@ public sealed class BeutlApiApplicationTests
         Assert.That(packageManager.ExtensionRegistry, Is.SameAs(extensionProvider));
         Assert.That(
             app.AuthenticatedUser,
-            Is.Not.InstanceOf<global::Reactive.Bindings.ReactivePropertySlim<
-                Beutl.Api.Objects.AuthenticatedUser?>>());
+            Is.Not.InstanceOf<global::Reactive.Bindings.ReactivePropertySlim<Beutl.Api.Objects.AuthenticatedUser?>>()
+        );
     }
 
     [Test]
@@ -55,8 +66,11 @@ public sealed class BeutlApiApplicationTests
         var packageHandler = new DisposalTrackingHandler();
         var app = new BeutlApiApplication(
             apiHttpClient,
-            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig(),
-            () => new HttpClient(packageHandler));
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig(),
+            () => new HttpClient(packageHandler)
+        );
         _ = app.GetResource<PackageInstaller>();
 
         await app.DisposeAsync();
@@ -71,7 +85,12 @@ public sealed class BeutlApiApplicationTests
         Assume.That(Environment.GetEnvironmentVariable("BEUTL_API_BASE_URL"), Is.Null);
         using var httpClient = new HttpClient();
 
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -85,7 +104,14 @@ public sealed class BeutlApiApplicationTests
     {
         var extensionProvider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
 
-        Assert.Throws<ArgumentNullException>(() => _ = new BeutlApiApplication(null!, extensionProvider, new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig()));
+        Assert.Throws<ArgumentNullException>(() =>
+            _ = new BeutlApiApplication(
+                null!,
+                extensionProvider,
+                new Beutl.Configuration.ViewConfig(),
+                new Beutl.Configuration.UpdateConfig()
+            )
+        );
     }
 
     [Test]
@@ -93,7 +119,14 @@ public sealed class BeutlApiApplicationTests
     {
         using var httpClient = new HttpClient();
 
-        Assert.Throws<ArgumentNullException>(() => _ = new BeutlApiApplication(httpClient, null!, new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig()));
+        Assert.Throws<ArgumentNullException>(() =>
+            _ = new BeutlApiApplication(
+                httpClient,
+                null!,
+                new Beutl.Configuration.ViewConfig(),
+                new Beutl.Configuration.UpdateConfig()
+            )
+        );
     }
 
     [Test]
@@ -102,7 +135,9 @@ public sealed class BeutlApiApplicationTests
         string metadataPath = Path.Combine(AppContext.BaseDirectory, "asset_metadata.json");
         try
         {
-            await File.WriteAllTextAsync(metadataPath, """
+            await File.WriteAllTextAsync(
+                metadataPath,
+                """
                 {
                   "id": "test-id",
                   "os": "linux",
@@ -111,10 +146,16 @@ public sealed class BeutlApiApplicationTests
                   "standalone": "true",
                   "type": "flatpak"
                 }
-                """);
+                """
+            );
             var handler = new CapturingHandler();
             using var httpClient = new HttpClient(handler);
-            await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+            await using var app = new BeutlApiApplication(
+                httpClient,
+                new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+                new Beutl.Configuration.ViewConfig(),
+                new Beutl.Configuration.UpdateConfig()
+            );
 
             var (v1, v3) = await app.CheckForUpdatesAsync("2.0.0-preview.6", CancellationToken.None);
 
@@ -128,7 +169,10 @@ public sealed class BeutlApiApplicationTests
                 Assert.That(handler.LastRequestUri.Query, Does.Contain("arch=x64"));
                 Assert.That(handler.LastRequestUri.Query, Does.Contain("standalone=true"));
                 Assert.That(v1, Is.Null);
-                Assert.That(v3?.DownloadUrl, Is.EqualTo("https://downloads.example.test/assets/registered-build?token=opaque"));
+                Assert.That(
+                    v3?.DownloadUrl,
+                    Is.EqualTo("https://downloads.example.test/assets/registered-build?token=opaque")
+                );
                 Assert.That(v3?.Sha256, Is.EqualTo("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
             }
         }
@@ -156,19 +200,30 @@ public sealed class BeutlApiApplicationTests
     public async Task ReadUserAsync_PreCanceledRequestStopsBeforeFileAccess()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         using var cancellationTokenSource = new CancellationTokenSource();
         cancellationTokenSource.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await app.ReadUserAsync(cancellationTokenSource.Token));
+            await app.ReadUserAsync(cancellationTokenSource.Token)
+        );
     }
 
     [Test]
     public async Task Dispose_IsIdempotentAndRejectsFurtherResourceResolution()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         _ = app.GetResource<DiscoverService>();
 
         await Assert.DoesNotThrowAsync(async () => await app.DisposeAsync());
@@ -180,14 +235,19 @@ public sealed class BeutlApiApplicationTests
     public async Task DisposeAsync_PublishesOneTaskBeforeLifetimeCancellationCanReenter()
     {
         using var httpClient = new HttpClient();
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var resource = new ProbeResource();
         RegisterResource(app, resource);
-        using CancellationTokenSource lifetime =
-            app.CreateLifetimeLinkedTokenSource(CancellationToken.None);
+        using CancellationTokenSource lifetime = app.CreateLifetimeLinkedTokenSource(CancellationToken.None);
         Task? reentrantDisposal = null;
         using CancellationTokenRegistration registration = lifetime.Token.Register(() =>
-            reentrantDisposal = app.DisposeAsync().AsTask());
+            reentrantDisposal = app.DisposeAsync().AsTask()
+        );
 
         Task disposal = app.DisposeAsync().AsTask();
         await disposal.WaitAsync(TimeSpan.FromSeconds(5));
@@ -203,14 +263,18 @@ public sealed class BeutlApiApplicationTests
     public async Task DisposeAsync_SynchronousLifetimeCallbackWaitCompletesAtTheSharedDeadline()
     {
         using var httpClient = new HttpClient();
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig())
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        )
         {
             DisposalDeadline = TimeSpan.FromMilliseconds(100),
         };
         var resource = new ProbeResource();
         RegisterResource(app, resource);
-        using CancellationTokenSource lifetime =
-            app.CreateLifetimeLinkedTokenSource(CancellationToken.None);
+        using CancellationTokenSource lifetime = app.CreateLifetimeLinkedTokenSource(CancellationToken.None);
         var callbackReturned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using CancellationTokenRegistration registration = lifetime.Token.Register(() =>
         {
@@ -235,16 +299,22 @@ public sealed class BeutlApiApplicationTests
     public async Task DisposeAsync_CancellationCallbackFailureCannotSkipResources()
     {
         using var httpClient = new HttpClient();
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var resource = new ProbeResource();
         RegisterResource(app, resource);
-        using CancellationTokenSource lifetime =
-            app.CreateLifetimeLinkedTokenSource(CancellationToken.None);
+        using CancellationTokenSource lifetime = app.CreateLifetimeLinkedTokenSource(CancellationToken.None);
         using CancellationTokenRegistration registration = lifetime.Token.Register(static () =>
-            throw new InvalidOperationException("callback failed"));
+            throw new InvalidOperationException("callback failed")
+        );
 
         await Assert.CatchAsync<Exception>(async () =>
-            await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+            await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))
+        );
 
         Assert.That(resource.DisposeCount, Is.EqualTo(1));
     }
@@ -253,7 +323,12 @@ public sealed class BeutlApiApplicationTests
     public async Task DisposeAsync_DeadlineLeavesAnActiveResourceAliveUntilItsLeaseDrains()
     {
         using var httpClient = new HttpClient();
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig())
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        )
         {
             DisposalDeadline = TimeSpan.FromMilliseconds(100),
         };
@@ -264,8 +339,11 @@ public sealed class BeutlApiApplicationTests
         await resource.DisposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await disposal.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.That(resource.DisposeCompleted, Is.False,
-            "The shutdown deadline must not tear down a resource while its lease is active.");
+        Assert.That(
+            resource.DisposeCompleted,
+            Is.False,
+            "The shutdown deadline must not tear down a resource while its lease is active."
+        );
 
         resource.Release.TrySetResult();
         await resource.Disposed.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -276,7 +354,12 @@ public sealed class BeutlApiApplicationTests
     public async Task AuthenticatedRequest_KeepsCapturedBearerAndEndsWithItsSession()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         ApiTestAuthentication.SignIn(app, "first-user", "first-token");
         var requestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         string? authorization = null;
@@ -289,7 +372,8 @@ public sealed class BeutlApiApplicationTests
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
                 return 1;
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         ApiTestAuthentication.SignIn(app, "second-user", "second-token");
@@ -302,7 +386,12 @@ public sealed class BeutlApiApplicationTests
     public async Task AuthenticatedRequest_ForASwitchedAwayAccountIsNotDispatched()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         AuthenticatedUser first = ApiTestAuthentication.SignIn(app, "first-user", "first-token");
         ApiTestAuthentication.SignIn(app, "second-user", "second-token");
         bool invoked = false;
@@ -315,7 +404,9 @@ public sealed class BeutlApiApplicationTests
                     return Task.FromResult(1);
                 },
                 CancellationToken.None,
-                first));
+                first
+            )
+        );
         Assert.That(invoked, Is.False);
     }
 
@@ -323,7 +414,12 @@ public sealed class BeutlApiApplicationTests
     public async Task AuthenticatedRequest_AccountSwitchAfterSendDiscardsTheResult()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         ApiTestAuthentication.SignIn(app, "first-user", "first-token");
 
         await Assert.ThrowsAsync<AuthenticationRequiredException>(() =>
@@ -333,14 +429,21 @@ public sealed class BeutlApiApplicationTests
                     ApiTestAuthentication.SignIn(app, "second-user", "second-token");
                     return Task.FromResult(1);
                 },
-                CancellationToken.None));
+                CancellationToken.None
+            )
+        );
     }
 
     [Test]
     public async Task Dispose_CancelsActiveAuthenticatedRequest()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         ApiTestAuthentication.SignIn(app, "test-user", "token");
         var requestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -351,7 +454,8 @@ public sealed class BeutlApiApplicationTests
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
                 return 1;
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
         await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await app.DisposeAsync();
@@ -363,7 +467,12 @@ public sealed class BeutlApiApplicationTests
     public async Task SignOut_ForgetsTheUserAndDeletesTheSavedSignIn()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         ApiTestAuthentication.SignIn(app, "test-user", "token");
         string userFile = IsolatedUserFile();
         try
@@ -390,7 +499,12 @@ public sealed class BeutlApiApplicationTests
     public async Task SignOut_KeepingTheFile_ForgetsTheUserAndLeavesTheSavedSignInAsItWas()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         ApiTestAuthentication.SignIn(app, "test-user", "token");
         string userFile = IsolatedUserFile();
         const string saved = """{"token":"token","refresh_token":"token-refresh"}""";
@@ -420,7 +534,12 @@ public sealed class BeutlApiApplicationTests
     public async Task SignOut_WithoutASavedSignIn_LeavesTheApplicationReadyToSignInAgain()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         ApiTestAuthentication.SignIn(app, "first-user", "first-token");
         string userFile = IsolatedUserFile();
         try
@@ -432,7 +551,8 @@ public sealed class BeutlApiApplicationTests
             AuthenticatedUser second = ApiTestAuthentication.SignIn(app, "second-user", "second-token");
             var request = await app.SendAuthenticatedAsync(
                 (authorization, _) => Task.FromResult(authorization),
-                CancellationToken.None);
+                CancellationToken.None
+            );
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(app.AuthenticatedUser.Value, Is.SameAs(second));
@@ -449,7 +569,12 @@ public sealed class BeutlApiApplicationTests
     public async Task GetResource_FindsAResourceByAnInterfaceItImplements()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
 
         IExtensionRegistry registry = app.GetResource<IExtensionRegistry>();
 
@@ -460,7 +585,12 @@ public sealed class BeutlApiApplicationTests
     public async Task GetResource_ThrowsForATypeThatNothingImplements()
     {
         using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
 
         Assert.That(() => app.GetResource<IUnimplementedResource>(), Throws.Exception);
     }
@@ -469,7 +599,12 @@ public sealed class BeutlApiApplicationTests
     public async Task DisposeAsync_DisposesEachResourceOnceAndGoesOnPastOneThatThrows()
     {
         using var httpClient = new HttpClient();
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         var synchronous = new SynchronousResource();
         var throwing = new ThrowingResource();
         var asynchronous = new ProbeResource();
@@ -496,7 +631,12 @@ public sealed class BeutlApiApplicationTests
     public async Task DisposeAsync_DoesNotCreateAResourceThatNobodyAskedFor()
     {
         using var httpClient = new HttpClient();
-        var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig()
+        );
         bool created = false;
         RegisterUnrequestedResource(app, () =>
         {
@@ -523,7 +663,8 @@ public sealed class BeutlApiApplicationTests
     {
         FieldInfo field = typeof(BeutlApiApplication).GetField(
             "_services",
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+            BindingFlags.NonPublic | BindingFlags.Instance
+        )!;
         var services = (Dictionary<Type, Lazy<object>>)field.GetValue(app)!;
         services.Add(typeof(T), new Lazy<object>(factory));
     }
@@ -533,7 +674,8 @@ public sealed class BeutlApiApplicationTests
     {
         FieldInfo field = typeof(BeutlApiApplication).GetField(
             "_services",
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
+            BindingFlags.NonPublic | BindingFlags.Instance
+        )!;
         var services = (Dictionary<Type, Lazy<object>>)field.GetValue(app)!;
         services.Add(typeof(T), new Lazy<object>(() => resource));
         _ = app.GetResource<T>();
@@ -545,18 +687,22 @@ public sealed class BeutlApiApplicationTests
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             LastRequestUri = request.RequestUri;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(
-                    """
-                    {"latestVersion":"2.0.0-preview.7","url":"https://example.test/release","downloadUrl":"https://downloads.example.test/assets/registered-build?token=opaque","sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","isLatest":false,"mustLatest":false}
-                    """,
-                    Encoding.UTF8,
-                    "application/json"),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        """
+                        {"latestVersion":"2.0.0-preview.7","url":"https://example.test/release","downloadUrl":"https://downloads.example.test/assets/registered-build?token=opaque","sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","isLatest":false,"mustLatest":false}
+                        """,
+                        Encoding.UTF8,
+                        "application/json"
+                    ),
+                }
+            );
         }
     }
 
@@ -566,8 +712,8 @@ public sealed class BeutlApiApplicationTests
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
         protected override void Dispose(bool disposing)
         {
@@ -624,14 +770,11 @@ public sealed class BeutlApiApplicationTests
 
     private sealed class BlockingResource : IBeutlApiResource, IAsyncDisposable
     {
-        public TaskCompletionSource DisposeStarted { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource DisposeStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public TaskCompletionSource Release { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public TaskCompletionSource Disposed { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public bool DisposeCompleted { get; private set; }
 
@@ -643,5 +786,4 @@ public sealed class BeutlApiApplicationTests
             Disposed.TrySetResult();
         }
     }
-
 }

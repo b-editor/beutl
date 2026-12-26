@@ -7,12 +7,14 @@ public sealed class RemoteDeviceStoreTests
     private string _directory = null!;
 
     [SetUp]
-    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-tests", Guid.NewGuid().ToString("N"));
+    public void SetUp() =>
+        _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-tests", Guid.NewGuid().ToString("N"));
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
     }
 
     [Test]
@@ -24,8 +26,10 @@ public sealed class RemoteDeviceStoreTests
         Assert.That(second.PublicKey, Is.EqualTo(first.PublicKey));
         if (!OperatingSystem.IsWindows())
         {
-            Assert.That(File.GetUnixFileMode(Path.Combine(_directory, "identity.key")),
-                Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
+            Assert.That(
+                File.GetUnixFileMode(Path.Combine(_directory, "identity.key")),
+                Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite)
+            );
         }
     }
 
@@ -46,10 +50,12 @@ public sealed class RemoteDeviceStoreTests
 
         var restored = new RemoteDeviceStore(_directory);
         Assert.That(restored.AllowControl, Is.True);
-        Assert.That(restored.Devices, Is.EqualTo(new[]
-        {
-            new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS 26", DateTimeOffset.UnixEpoch)
-        }));
+        Assert.That(
+            restored.Devices,
+            Is.EqualTo(
+                new[] { new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS 26", DateTimeOffset.UnixEpoch) }
+            )
+        );
         Assert.That(restored.IsTrusted(phone.PublicKey), Is.True);
         Assert.That(restored.IsTrusted(other.PublicKey), Is.False);
         Assert.That(changes, Is.EqualTo(4));
@@ -102,7 +108,8 @@ public sealed class RemoteDeviceStoreTests
     [Test]
     public void AFailedAccountSwitchDoesNotReenterFromChanged()
     {
-        if (OperatingSystem.IsWindows()) Assert.Ignore("Directory write permissions differ on Windows.");
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Directory write permissions differ on Windows.");
         var store = new RemoteDeviceStore(_directory);
         using var phone = RemoteIdentity.Create();
         store.SetAccount("alice");
@@ -125,10 +132,16 @@ public sealed class RemoteDeviceStoreTests
                     store.SetAccount("bob");
                 }
             };
-            Assert.That(() => store.SetAccount("bob"),
-                Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+            Assert.That(
+                () => store.SetAccount("bob"),
+                Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>()
+            );
             Assert.That(changes, Is.EqualTo(1));
-            Assert.That(store.Devices, Is.Empty, "the new account's in-memory list is clear even when the write failed");
+            Assert.That(
+                store.Devices,
+                Is.Empty,
+                "the new account's in-memory list is clear even when the write failed"
+            );
             Assert.That(() => store.SetAccount("bob"), Throws.Nothing, "the failed account is remembered in memory");
         }
         finally

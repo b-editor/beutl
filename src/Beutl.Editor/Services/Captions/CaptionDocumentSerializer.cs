@@ -26,11 +26,11 @@ public sealed class CaptionDocumentSerializer
         }
         catch (DecoderFallbackException ex)
         {
-            return CaptionImportResult.Failure(
-            [
+            return CaptionImportResult.Failure([
                 new CaptionDiagnostic(
                     CaptionDiagnosticKinds.InvalidUtf8,
-                    $"The input is not valid UTF-8: {ex.Message}"),
+                    $"The input is not valid UTF-8: {ex.Message}"
+                ),
             ]);
         }
 
@@ -47,7 +47,10 @@ public sealed class CaptionDocumentSerializer
         if (bytes is [0xFF, 0xFE, ..])
             return Import(Encoding.Convert(Encoding.Unicode, Encoding.UTF8, bytes, 2, bytes.Length - 2), format);
         if (bytes is [0xFE, 0xFF, ..])
-            return Import(Encoding.Convert(Encoding.BigEndianUnicode, Encoding.UTF8, bytes, 2, bytes.Length - 2), format);
+            return Import(
+                Encoding.Convert(Encoding.BigEndianUnicode, Encoding.UTF8, bytes, 2, bytes.Length - 2),
+                format
+            );
 
         CaptionImportResult result = Import(bytes, format);
         if (result.IsSuccess || result.Diagnostics.All(item => item.Kind != CaptionDiagnosticKinds.InvalidUtf8))
@@ -75,7 +78,8 @@ public sealed class CaptionDocumentSerializer
             throw new CaptionExportException(
                 null,
                 "The document contains invalid UTF-16 and cannot be encoded as UTF-8.",
-                ex);
+                ex
+            );
         }
     }
 }

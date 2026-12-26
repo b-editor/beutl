@@ -21,13 +21,19 @@ public sealed class FilterEffectInputContext
     private readonly FilterEffectInputBoundary _boundary;
     private readonly FilterEffectInputChain _suffix;
     private readonly Dictionary<MediaTime, FilterEffectInputSample> _samples = [];
+
     // The previous reconciliation's sessions and sources. Reusing them keeps each sample's media readers
     // and caches open across frames instead of reopening them for every sample of every frame.
     private readonly List<FilterEffectInputSlot>? _recycled;
     private bool _disposed;
 
-    internal FilterEffectInputContext(Drawable.Resource source, CompositionContext context,
-        IReadOnlyList<FilterEffectInputChain.Entry> chain, int index, List<FilterEffectInputSlot>? recycled = null)
+    internal FilterEffectInputContext(
+        Drawable.Resource source,
+        CompositionContext context,
+        IReadOnlyList<FilterEffectInputChain.Entry> chain,
+        int index,
+        List<FilterEffectInputSlot>? recycled = null
+    )
     {
         _source = source;
         _flow = FlowNode.Capture(source)!;
@@ -61,7 +67,8 @@ public sealed class FilterEffectInputContext
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EvaluationContext.CancellationToken.ThrowIfCancellationRequested();
-        if (_samples.TryGetValue(time, out var ready) && !ready.IsDisposed) return ready;
+        if (_samples.TryGetValue(time, out var ready) && !ready.IsDisposed)
+            return ready;
 
         MediaTime offset = time - EvaluationContext.Time;
         FilterEffectInputSlot slot = ClaimSlot(offset)
@@ -101,8 +108,10 @@ public sealed class FilterEffectInputContext
         }
         catch
         {
-            if (sample != null) sample.Dispose();
-            else slot.Dispose();
+            if (sample != null)
+                sample.Dispose();
+            else
+                slot.Dispose();
             throw;
         }
     }
@@ -111,11 +120,13 @@ public sealed class FilterEffectInputContext
     // reader position instead of seeking another sample's.
     private FilterEffectInputSlot? ClaimSlot(MediaTime offset)
     {
-        if (_recycled is not { Count: > 0 } pool) return null;
+        if (_recycled is not { Count: > 0 } pool)
+            return null;
         int best = 0;
         for (int i = 1; i < pool.Count; i++)
         {
-            if (Distance(pool[i].Offset, offset) < Distance(pool[best].Offset, offset)) best = i;
+            if (Distance(pool[i].Offset, offset) < Distance(pool[best].Offset, offset))
+                best = i;
         }
         FilterEffectInputSlot slot = pool[best];
         pool.RemoveAt(best);
@@ -127,11 +138,13 @@ public sealed class FilterEffectInputContext
     /// <summary>Ends this context and its samples, handing what they evaluated to the next reconciliation.</summary>
     internal void Recycle(List<FilterEffectInputSlot> pool)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         foreach (var sample in _samples.Values)
         {
-            if (!sample.IsDisposed) pool.Add(sample.Detach());
+            if (!sample.IsDisposed)
+                pool.Add(sample.Detach());
         }
         _samples.Clear();
         _suffix.Dispose();
@@ -141,8 +154,13 @@ public sealed class FilterEffectInputContext
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EvaluationContext.CancellationToken.ThrowIfCancellationRequested();
-        using (context.PushNode(_source.ClearsTargetBeforeEffects,
-                   static value => new FilterEffectInputCompositeRenderNode(value), static (node, value) => node.Update(value)))
+        using (
+            context.PushNode(
+                _source.ClearsTargetBeforeEffects,
+                static value => new FilterEffectInputCompositeRenderNode(value),
+                static (node, value) => node.Update(value)
+            )
+        )
         using (context.PushBlendMode(_source.BlendMode))
         using (context.PushFilterEffect(_suffix.Resource))
         using (ContentIsolationRenderNode.Push(context, contributesToBackdrop: false, preservesTargetClear: true))
@@ -153,13 +171,20 @@ public sealed class FilterEffectInputContext
 
     internal void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         List<Exception>? failures = null;
         foreach (var sample in _samples.Values)
         {
-            try { sample.Dispose(); }
-            catch (Exception ex) { CleanupFailures.Append(failures ??= [], ex); }
+            try
+            {
+                sample.Dispose();
+            }
+            catch (Exception ex)
+            {
+                CleanupFailures.Append(failures ??= [], ex);
+            }
         }
         _samples.Clear();
         _suffix.Dispose();
@@ -204,7 +229,8 @@ public sealed class FilterEffectInputSample
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         _slot.Session.Context.CancellationToken.ThrowIfCancellationRequested();
-        if (_source == null) return;
+        if (_source == null)
+            return;
         using (ContentIsolationRenderNode.Push(context, preservesTargetClear: true))
             context.DrawDrawable(_source);
     }
@@ -229,7 +255,8 @@ public sealed class FilterEffectInputSample
 
     internal void Dispose()
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
         IsDisposed = true;
         _slot.Dispose();
     }
@@ -259,8 +286,14 @@ internal sealed class FilterEffectInputSlot(CompositionEvaluationSession session
         List<Exception>? failures = null;
         foreach (var slot in slots)
         {
-            try { slot.Dispose(); }
-            catch (Exception ex) { CleanupFailures.Append(failures ??= [], ex); }
+            try
+            {
+                slot.Dispose();
+            }
+            catch (Exception ex)
+            {
+                CleanupFailures.Append(failures ??= [], ex);
+            }
         }
         slots.Clear();
         CleanupFailures.ThrowIfAny(failures, "Failed to release evaluated effect inputs.");
@@ -268,7 +301,10 @@ internal sealed class FilterEffectInputSlot(CompositionEvaluationSession session
 
     public void Dispose()
     {
-        try { Source?.Dispose(); }
+        try
+        {
+            Source?.Dispose();
+        }
         finally
         {
             Source = null;

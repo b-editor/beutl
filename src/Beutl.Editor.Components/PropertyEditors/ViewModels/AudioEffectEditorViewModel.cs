@@ -7,12 +7,14 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-public sealed class AudioEffectEditorViewModel : GroupableEditorViewModel<AudioEffect, AudioEffectGroup, FallbackAudioEffect>
+public sealed class AudioEffectEditorViewModel
+    : GroupableEditorViewModel<AudioEffect, AudioEffectGroup, FallbackAudioEffect>
 {
     public AudioEffectEditorViewModel(IPropertyAdapter<AudioEffect?> property)
         : base(property)
     {
-        FilterName = Value.Select(v => v != null ? TypeDisplayHelpers.GetLocalizedName(v.GetType()) : "Null")
+        FilterName = Value
+            .Select(v => v != null ? TypeDisplayHelpers.GetLocalizedName(v.GetType()) : "Null")
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
     }

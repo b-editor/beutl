@@ -12,8 +12,12 @@ namespace Beutl.Views;
 
 public partial class PlayerView
 {
-    private sealed class MouseControlEditingHandle(PlayerView view, PlayerViewModel model,
-        IEditingHandleProvider provider, EditingHandle handle) : IEditingInteraction
+    private sealed class MouseControlEditingHandle(
+        PlayerView view,
+        PlayerViewModel model,
+        IEditingHandleProvider provider,
+        EditingHandle handle
+    ) : IEditingInteraction
     {
         private IPointer? _pointer;
         private Beutl.Graphics.Matrix _inverse;
@@ -36,9 +40,13 @@ public partial class PlayerView
 
         public void OnPressed(PointerPressedEventArgs e)
         {
-            if (model.IsPlaybackActive || !e.GetCurrentPoint(view.image).Properties.IsLeftButtonPressed
+            if (
+                model.IsPlaybackActive
+                || !e.GetCurrentPoint(view.image).Properties.IsLeftButtonPressed
                 || view.transformHandlesOverlay.Viewport is not { } viewport
-                || !view.transformHandlesOverlay.EditingHandleMatrix.TryInvert(out _inverse)) return;
+                || !view.transformHandlesOverlay.EditingHandleMatrix.TryInvert(out _inverse)
+            )
+                return;
             _viewport = viewport;
             IEditorClock clock = model.EditViewModel.GetRequiredService<IEditorClock>();
             _time = clock.CurrentTime.Value;
@@ -55,13 +63,18 @@ public partial class PlayerView
                     _keyFrames = FindKeyFramePair(edited, clock, model.EditViewModel.Scene);
                     _valueStart = edited.Value;
                     _keyFrameStart = KeyFrameDeltaHelper.CaptureStartValues(
-                        _keyFrames?.Previous, _keyFrames?.Next, _valueStart);
+                        _keyFrames?.Previous,
+                        _keyFrames?.Next,
+                        _valueStart
+                    );
                 }
             }
             else
             {
-                _moveUnbound = provider.BeginEditingHandleDrag(handle.Id,
-                    new EditingHandleQuery(_time) { FallbackBounds = view.transformHandlesOverlay.EditingHandleBounds });
+                _moveUnbound = provider.BeginEditingHandleDrag(
+                    handle.Id,
+                    new EditingHandleQuery(_time) { FallbackBounds = view.transformHandlesOverlay.EditingHandleBounds }
+                );
             }
             _pointer = e.Pointer;
             _pointer.Capture(view.framePanel);
@@ -70,7 +83,8 @@ public partial class PlayerView
 
         public void OnMoved(PointerEventArgs e)
         {
-            if (_pointer is null) return;
+            if (_pointer is null)
+                return;
             if (model.IsPlaybackActive)
             {
                 EndInteraction();
@@ -82,10 +96,19 @@ public partial class PlayerView
                 return;
             }
             BtlPoint current = Local(e);
-            var position = new BtlPoint(handle.Position.X + current.X - _start.X, handle.Position.Y + current.Y - _start.Y);
-            if (position == handle.Position && _drag is null) return;
-            _drag ??= DragSession.Begin(model.EditViewModel, view.framePanel, CommandNames.TransformElement,
-                Reset, Reset);
+            var position = new BtlPoint(
+                handle.Position.X + current.X - _start.X,
+                handle.Position.Y + current.Y - _start.Y
+            );
+            if (position == handle.Position && _drag is null)
+                return;
+            _drag ??= DragSession.Begin(
+                model.EditViewModel,
+                view.framePanel,
+                CommandNames.TransformElement,
+                Reset,
+                Reset
+            );
             if (_drag is null)
             {
                 Reset();
@@ -106,8 +129,10 @@ public partial class PlayerView
                 return;
             }
 
-            if (_editedProperty is not { } property) return;
-            if (view.RefusesEdit(property.GetOwnerObject() as IHierarchical)) return;
+            if (_editedProperty is not { } property)
+                return;
+            if (view.RefusesEdit(property.GetOwnerObject() as IHierarchical))
+                return;
             BtlPoint delta = position - handle.Position;
             if (_keyFrames?.Components is { } components)
             {
@@ -115,8 +140,15 @@ public partial class PlayerView
                 components.TransformValues(value => value + offset, _time);
                 _appliedDelta = delta;
             }
-            else if (!KeyFrameDeltaHelper.ApplyDelta(_keyFrames?.Previous, _keyFrames?.Next,
-                    _keyFrameStart.Previous, _keyFrameStart.Next, delta))
+            else if (
+                !KeyFrameDeltaHelper.ApplyDelta(
+                    _keyFrames?.Previous,
+                    _keyFrames?.Next,
+                    _keyFrameStart.Previous,
+                    _keyFrameStart.Next,
+                    delta
+                )
+            )
                 property.Value = _valueStart + delta;
         }
 
@@ -130,8 +162,10 @@ public partial class PlayerView
 
         public void EndInteraction()
         {
-            if (_drag is { } drag) drag.Confirm();
-            else Reset();
+            if (_drag is { } drag)
+                drag.Confirm();
+            else
+                Reset();
         }
 
         private void Reset()

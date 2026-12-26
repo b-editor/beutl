@@ -20,7 +20,8 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
 
     private readonly string _runningToolFormat;
 
-    public AgentToolItem(AgentToolCallStarted entry, string? runningToolFormat = null) : base(entry.TurnId)
+    public AgentToolItem(AgentToolCallStarted entry, string? runningToolFormat = null)
+        : base(entry.TurnId)
     {
         _runningToolFormat = runningToolFormat ?? AgentStrings.RunningTool;
         ToolCallId = entry.ToolCallId;
@@ -31,16 +32,20 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     public ObservableCollection<AgentTimelineItemViewModel> Children { get; } = [];
     public string ToolCallId { get; }
     internal AgentToolItem? Parent { get; set; }
+
     // Where relative image paths in this tool's inline card resolve, like a promoted card's.
     internal string? ProjectDirectory { get; init; }
+
     // Choices belong to this tool call, not to a view that may be reused for another tool.
     internal AgentUiSurfaceChoices SurfaceChoices { get; } = new();
     internal AgentToolGroupItem? Group { get; set; }
     public int ChildToolCount => Children.Count(item => item is AgentToolItem);
-    public string ChildToolCountLabel => string.Format(CultureInfo.CurrentCulture, AgentStrings.SubagentToolCount, ChildToolCount);
+    public string ChildToolCountLabel =>
+        string.Format(CultureInfo.CurrentCulture, AgentStrings.SubagentToolCount, ChildToolCount);
     public bool HasChildTools => ChildToolCount > 0;
     public bool IsBackground => _isBackground;
-    public bool IsSubagent => _subagent is not null || ToolName is "Agent" or "Task" || (!IsBackground && Children.Count > 0);
+    public bool IsSubagent =>
+        _subagent is not null || ToolName is "Agent" or "Task" || (!IsBackground && Children.Count > 0);
     public bool IsBackgroundWork => IsSubagent || IsBackground;
     public bool ShowStop => StopAction is not null && IsBackgroundWork && IsInProgress;
     public bool CanStop => ShowStop && !_stopping;
@@ -53,17 +58,30 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
                 NotifyStop();
         }
     }
-    public string Title => _subagent?.Description ?? _backgroundTitle ?? _subagent?.Role ?? (IsSubagent ? AgentStrings.Subagent : ToolName);
-    public string WorkKindLabel => IsSubagent ? _subagent?.Role ?? AgentStrings.Subagent : AgentStrings.BackgroundCommand;
+    public string Title =>
+        _subagent?.Description
+        ?? _backgroundTitle
+        ?? _subagent?.Role
+        ?? (IsSubagent ? AgentStrings.Subagent : ToolName);
+    public string WorkKindLabel =>
+        IsSubagent ? _subagent?.Role ?? AgentStrings.Subagent : AgentStrings.BackgroundCommand;
     public string WorkPreview => _scopedActivity ?? ActivitySummary ?? Status;
     public bool CanExpand => HasDetails || IsBackgroundWork || Children.Count > 0;
-    public bool CanGroup => TurnId.HasValue && Parent is null && !IsInProgress && !IsBackgroundWork && !_hasImageOutput && !HasRichSurface;
+    public bool CanGroup =>
+        TurnId.HasValue && Parent is null && !IsInProgress && !IsBackgroundWork && !_hasImageOutput && !HasRichSurface;
     public bool IsCommand => ToolName is "Codex command" or "Bash" or "PowerShell" or "Terminal";
-    public bool IsInspection => ToolName is "Read" or "Glob" or "Grep" or "LS" or "WebSearch" or "WebFetch"
-        || (string.Equals(ServerName, "beutl", StringComparison.OrdinalIgnoreCase)
-            && (ToolName.StartsWith("get_", StringComparison.Ordinal) || ToolName.StartsWith("list_", StringComparison.Ordinal)
-                || ToolName.StartsWith("inspect_", StringComparison.Ordinal)));
-    public Icon ToolIcon => IsSubagent ? Icon.People
+    public bool IsInspection =>
+        ToolName is "Read" or "Glob" or "Grep" or "LS" or "WebSearch" or "WebFetch"
+        || (
+            string.Equals(ServerName, "beutl", StringComparison.OrdinalIgnoreCase)
+            && (
+                ToolName.StartsWith("get_", StringComparison.Ordinal)
+                || ToolName.StartsWith("list_", StringComparison.Ordinal)
+                || ToolName.StartsWith("inspect_", StringComparison.Ordinal)
+            )
+        );
+    public Icon ToolIcon =>
+        IsSubagent ? Icon.People
         : IsCommand ? Icon.WindowConsole
         : HasRichSurface ? Icon.Apps
         : IsInspection ? Icon.Search
@@ -82,9 +100,8 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     } = "";
 
     // What the row of the call says: that the tool runs, while it does, as the live status said before it, and then its name.
-    public string Heading => IsInProgress
-        ? string.Format(CultureInfo.CurrentCulture, _runningToolFormat, ToolName)
-        : ToolName;
+    public string Heading =>
+        IsInProgress ? string.Format(CultureInfo.CurrentCulture, _runningToolFormat, ToolName) : ToolName;
 
     public string? ServerName
     {
@@ -168,7 +185,10 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
         if (entry.Input is { } input)
             Input = input.ValueKind == JsonValueKind.String ? input.GetString() : ReadableJsonEncoder.Write(input);
         if (entry.Subagent is { } subagent)
-            _subagent = new AgentSubagent(subagent.Role ?? _subagent?.Role, subagent.Description ?? _subagent?.Description);
+            _subagent = new AgentSubagent(
+                subagent.Role ?? _subagent?.Role,
+                subagent.Description ?? _subagent?.Description
+            );
         _isBackground |= entry.IsBackground;
         _backgroundTitle = entry.BackgroundTitle ?? _backgroundTitle;
         NotifyHierarchy();
@@ -186,7 +206,8 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
             nameof(HasChildTools),
             nameof(ChildToolCount),
             nameof(ChildToolCountLabel),
-            nameof(ToolIcon));
+            nameof(ToolIcon)
+        );
     }
 
     public void UpdateScopedActivity(string text)
@@ -222,7 +243,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
             AgentToolStatus.Running => AgentStrings.Running,
             AgentToolStatus.Completed => AgentStrings.Completed,
             AgentToolStatus.Failed => AgentStrings.Failed,
-            _ => AgentStrings.Stopped
+            _ => AgentStrings.Stopped,
         };
         if (!string.IsNullOrEmpty(message))
             Output = message;
@@ -267,8 +288,10 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
 
         var match = IsSuccessful ? AgentToolSurfaces.TryAdapt(ToolName, ServerName, Output) : null;
         // A nested call (for example present_ui inside a subagent) is never promoted, so keep its card inline.
-        AgentUiSurface? promoted = match is { PromoteToTimeline: true }
-            && completed.ParentToolCallId is null && Parent is null ? match.Surface : null;
+        AgentUiSurface? promoted =
+            match is { PromoteToTimeline: true } && completed.ParentToolCallId is null && Parent is null
+                ? match.Surface
+                : null;
         RichSurface = promoted is null ? match?.Surface : null;
         return promoted;
     }
@@ -286,7 +309,8 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
             nameof(ShowsServerName),
             nameof(IsSuccessful),
             nameof(IsFailed),
-            nameof(ToolIcon));
+            nameof(ToolIcon)
+        );
     }
 
     private void NotifyStop() => Notify(nameof(ShowStop), nameof(CanStop));
@@ -304,7 +328,11 @@ internal sealed class AgentToolGroupItem(Guid? turnId) : AgentTimelineItemViewMo
 {
     public ObservableCollection<AgentTimelineItemViewModel> Items { get; } = [];
     public IEnumerable<AgentToolItem> Tools => Items.OfType<AgentToolItem>();
-    public bool IsExpanded { get; set => Set(ref field, value); }
+    public bool IsExpanded
+    {
+        get;
+        set => Set(ref field, value);
+    }
 
     public bool HasFailure => Tools.Any(tool => tool.IsFailed);
     public int ThoughtCount => Items.Count(item => item is AgentReasoningItem);
@@ -314,18 +342,26 @@ internal sealed class AgentToolGroupItem(Guid? turnId) : AgentTimelineItemViewMo
         {
             AgentToolItem[] tools = [.. Tools];
             int commands = tools.Count(tool => tool.IsCommand);
-            string format = commands == tools.Length ? AgentStrings.ToolGroupCommands
+            string format =
+                commands == tools.Length ? AgentStrings.ToolGroupCommands
                 : commands > 0 ? AgentStrings.ToolGroupMixed
                 : tools.All(tool => tool.IsInspection) ? AgentStrings.ToolGroupChecks
                 : AgentStrings.ToolGroupTools;
-            string summary = string.Format(CultureInfo.CurrentCulture, format,
-                commands > 0 ? commands : tools.Length, tools.Length - commands);
+            string summary = string.Format(
+                CultureInfo.CurrentCulture,
+                format,
+                commands > 0 ? commands : tools.Length,
+                tools.Length - commands
+            );
             int thoughts = ThoughtCount;
             if (thoughts == 0)
                 return summary;
-            return string.Format(CultureInfo.CurrentCulture,
+            return string.Format(
+                CultureInfo.CurrentCulture,
                 thoughts == 1 ? AgentStrings.ToolGroupWithThought : AgentStrings.ToolGroupWithThoughts,
-                summary, thoughts);
+                summary,
+                thoughts
+            );
         }
     }
 

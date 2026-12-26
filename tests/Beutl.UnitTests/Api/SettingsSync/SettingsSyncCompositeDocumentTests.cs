@@ -51,8 +51,12 @@ public sealed class SettingsSyncCompositeDocumentTests
     {
         Assert.Multiple(() =>
         {
-            Assert.Throws<ArgumentException>(() => Launch(new ProbeDocument(Probe, "p-"), new ProbeDocument("other", "p-x-")));
-            Assert.Throws<ArgumentException>(() => Launch(new ProbeDocument(Probe, "p-x-"), new ProbeDocument("other", "p-")));
+            Assert.Throws<ArgumentException>(() =>
+                Launch(new ProbeDocument(Probe, "p-"), new ProbeDocument("other", "p-x-"))
+            );
+            Assert.Throws<ArgumentException>(() =>
+                Launch(new ProbeDocument(Probe, "p-x-"), new ProbeDocument("other", "p-"))
+            );
         });
     }
 
@@ -109,11 +113,22 @@ public sealed class SettingsSyncCompositeDocumentTests
         Assert.Multiple(() =>
         {
             Assert.That(refused, Has.Count.EqualTo(21));
-            Assert.That(_server.Requests.Skip(mark), Is.EqualTo(new[]
-            {
-                "GET environments", "PUT environments",
-                $"GET {Probe}", $"PUT {Probe}", "PUT p-x", "GET p-x", "PUT p-y", "DELETE p-x",
-            }));
+            Assert.That(
+                _server.Requests.Skip(mark),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "GET environments",
+                        "PUT environments",
+                        $"GET {Probe}",
+                        $"PUT {Probe}",
+                        "PUT p-x",
+                        "GET p-x",
+                        "PUT p-y",
+                        "DELETE p-x",
+                    }
+                )
+            );
             Assert.That(_server.NamesOf(Account), Is.EqualTo(new[] { "environments", "p-y", Probe }));
             Assert.That(process.Status.EnabledDocuments, Is.EqualTo(new[] { Probe }));
         });
@@ -150,7 +165,10 @@ public sealed class SettingsSyncCompositeDocumentTests
         await ActivateAsync(process);
         await ActivateAsync(process);
 
-        Assert.That(_server.Requests.Skip(mark), Is.EqualTo(new[] { List, $"GET {Probe}", List, $"GET {Probe}", List }));
+        Assert.That(
+            _server.Requests.Skip(mark),
+            Is.EqualTo(new[] { List, $"GET {Probe}", List, $"GET {Probe}", List })
+        );
     }
 
     [Test]
@@ -240,11 +258,13 @@ public sealed class SettingsSyncCompositeDocumentTests
         public void Suspect() => OnLocalChangeSuspected();
 
         public override async Task<SettingsSyncCompositeResult> SyncAsync(
-            SettingsSyncCompositeSession session, CancellationToken cancellationToken)
+            SettingsSyncCompositeSession session,
+            CancellationToken cancellationToken
+        )
         {
             SettingsSyncRemoteDocument? remote = await session.ReadAsync(cancellationToken);
             long revision = remote?.Revision
-                            ?? await session.WriteAsync(null, new JsonObject { ["schema"] = Schema }, cancellationToken);
+                ?? await session.WriteAsync(null, new JsonObject { ["schema"] = Schema }, cancellationToken);
             if (OnSync is not null)
                 await OnSync(session, cancellationToken);
 

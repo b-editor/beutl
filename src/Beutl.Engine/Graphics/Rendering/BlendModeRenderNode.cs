@@ -22,21 +22,20 @@ public sealed class BlendModeRenderNode(BlendMode blendMode) : ContainerRenderNo
         if (blendMode != BlendMode.SrcOver)
             context.DisableRenderCache();
 
-        context.PublishMappedInputs(
-            blendMode,
-            static (context, input, value) => value == BlendMode.SrcOver
-                ? input
-                : context.Blend(input, value));
+        context.PublishMappedInputs(blendMode, static (context, input, value) =>
+            value == BlendMode.SrcOver ? input : context.Blend(input, value)
+        );
     }
 
     internal static bool RequiresFullTargetRegion(BlendMode blendMode)
     {
-        return blendMode is BlendMode.Clear
-            or BlendMode.Src
-            or BlendMode.SrcIn
-            or BlendMode.DstIn
-            or BlendMode.SrcOut
-            or BlendMode.DstATop
-            or BlendMode.Modulate;
+        return blendMode
+            is BlendMode.Clear
+                or BlendMode.Src
+                or BlendMode.SrcIn
+                or BlendMode.DstIn
+                or BlendMode.SrcOut
+                or BlendMode.DstATop
+                or BlendMode.Modulate;
     }
 }

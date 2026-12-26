@@ -22,13 +22,15 @@ public sealed class FFmpegDecoderInfo : IDecoderInfo
     private readonly TimeSpan _requestTimeout;
 
     public FFmpegDecoderInfo(FFmpegDecodingSettings settings)
-        : this(settings, options => SelectWorker(options).EnsureStarted(), FFmpegReaderIdleTracker.Shared)
-    {
-    }
+        : this(settings, options => SelectWorker(options).EnsureStarted(), FFmpegReaderIdleTracker.Shared) { }
 
     internal FFmpegDecoderInfo(
-        FFmpegDecodingSettings settings, Func<MediaOptions, IpcConnection> connectToWorker,
-        FFmpegReaderIdleTracker idleTracker, TimeSpan? requestTimeout = null, ILogger? logger = null)
+        FFmpegDecodingSettings settings,
+        Func<MediaOptions, IpcConnection> connectToWorker,
+        FFmpegReaderIdleTracker idleTracker,
+        TimeSpan? requestTimeout = null,
+        ILogger? logger = null
+    )
     {
         _logger = logger ?? Log.CreateLogger<FFmpegDecoderInfo>();
         _settings = settings;
@@ -40,9 +42,12 @@ public sealed class FFmpegDecoderInfo : IDecoderInfo
     public string Name => "FFmpeg Decoder";
 
     public DecoderCapabilities Capabilities =>
-        DecoderCapabilities.DeinterlaceAuto | DecoderCapabilities.DeinterlaceExplicit
-        | DecoderCapabilities.DeinterlaceFieldOrderOverride | DecoderCapabilities.DeinterlaceDoubleRate
-        | DecoderCapabilities.DeinterlaceYadif | DecoderCapabilities.DeinterlaceBwdif;
+        DecoderCapabilities.DeinterlaceAuto
+        | DecoderCapabilities.DeinterlaceExplicit
+        | DecoderCapabilities.DeinterlaceFieldOrderOverride
+        | DecoderCapabilities.DeinterlaceDoubleRate
+        | DecoderCapabilities.DeinterlaceYadif
+        | DecoderCapabilities.DeinterlaceBwdif;
 
     public IEnumerable<string> AudioExtensions()
     {
@@ -71,9 +76,12 @@ public sealed class FFmpegDecoderInfo : IDecoderInfo
             }
 
             return new FFmpegReaderProxy(
-                connection, response.ReaderId, response,
+                connection,
+                response.ReaderId,
+                response,
                 () => OpenOnWorker(file, options),
-                _idleTracker)
+                _idleTracker
+            )
             {
                 RequestTimeout = _requestTimeout,
             };
@@ -93,8 +101,8 @@ public sealed class FFmpegDecoderInfo : IDecoderInfo
     }
 
     // A file that crashes the background worker leaves the editor's readers running.
-    internal static FFmpegWorkerProcess SelectWorker(MediaOptions options)
-        => options.IsBackground ? FFmpegWorkerProcess.BackgroundDecodingInstance : FFmpegWorkerProcess.DecodingInstance;
+    internal static FFmpegWorkerProcess SelectWorker(MediaOptions options) =>
+        options.IsBackground ? FFmpegWorkerProcess.BackgroundDecodingInstance : FFmpegWorkerProcess.DecodingInstance;
 
     // Also used to reopen a suspended reader, so it reads the current decoding settings.
     private (IpcConnection Connection, OpenFileResponse Response) OpenOnWorker(string file, MediaOptions options)
@@ -114,8 +122,13 @@ public sealed class FFmpegDecoderInfo : IDecoderInfo
         // Nothing uses a reader the worker opens after the time limit, so close it rather than leave its decoder
         // in the worker.
         var response = FFmpegWorkerRequests.Send<OpenFileRequest, OpenFileResponse>(
-            connection, MessageType.OpenFile, MessageType.OpenFileResult, request, _requestTimeout,
-            late => FFmpegWorkerRequests.CloseReader(connection, late.ReaderId, _requestTimeout));
+            connection,
+            MessageType.OpenFile,
+            MessageType.OpenFileResult,
+            request,
+            _requestTimeout,
+            late => FFmpegWorkerRequests.CloseReader(connection, late.ReaderId, _requestTimeout)
+        );
 
         return (connection, response);
     }

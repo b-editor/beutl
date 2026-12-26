@@ -24,8 +24,13 @@ public sealed class OutputPresetMergeOnSaveTests
     // is one a load neither adds to nor updates, whether or not FFmpeg is installed here.
     private static readonly string[] s_platformKeys =
     [
-        "Platform.YouTube_1080p60", "Platform.YouTube_4K60", "Platform.Twitter_1080p", "Platform.Instagram_Reels",
-        "Platform.Instagram_Feed", "Platform.TikTok", "Platform.Discord_8MB",
+        "Platform.YouTube_1080p60",
+        "Platform.YouTube_4K60",
+        "Platform.Twitter_1080p",
+        "Platform.Instagram_Reels",
+        "Platform.Instagram_Feed",
+        "Platform.TikTok",
+        "Platform.Discord_8MB",
     ];
 
     private static readonly string s_sceneOutput = TypeFormat.ToString(typeof(SceneOutputExtension));
@@ -60,7 +65,8 @@ public sealed class OutputPresetMergeOnSaveTests
 
         Assert.That(
             UserPresets(Start()),
-            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") }));
+            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") })
+        );
     }
 
     // Taking the other's presets in would change the list under the user, and settings sync, which reads the presets
@@ -115,7 +121,8 @@ public sealed class OutputPresetMergeOnSaveTests
 
         Assert.That(
             UserPresets(Start()),
-            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive 4K", "archive") }));
+            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive 4K", "archive") })
+        );
     }
 
     [Test]
@@ -154,15 +161,19 @@ public sealed class OutputPresetMergeOnSaveTests
     [Test]
     public void A_preset_renamed_in_one_instance_keeps_its_place_among_what_the_other_saved()
     {
-        (OutputPresetService a, OutputPresetService b) =
-            StartTwo(Entry("Web", "web"), Entry("Archive", "archive"), Entry("Master", "master"));
+        (OutputPresetService a, OutputPresetService b) = StartTwo(
+            Entry("Web", "web"),
+            Entry("Archive", "archive"),
+            Entry("Master", "master")
+        );
 
         Add(a, "Mobile", "mobile");
         Rename(b, Find(b, "Archive"), "Archive 4K");
 
         Assert.That(
             UserEntries(),
-            Is.EqualTo(new[] { ("Web", "web"), ("Archive 4K", "archive"), ("Master", "master"), ("Mobile", "mobile") }));
+            Is.EqualTo(new[] { ("Web", "web"), ("Archive 4K", "archive"), ("Master", "master"), ("Mobile", "mobile") })
+        );
     }
 
     // The file no longer has the preset as B knows it, so B's rename has to find what A made of it. It is the entry
@@ -236,7 +247,10 @@ public sealed class OutputPresetMergeOnSaveTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(added, Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Copy", "copy"), ("Copy", "copy") }));
+            Assert.That(
+                added,
+                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Copy", "copy"), ("Copy", "copy") })
+            );
             Assert.That(UserEntries(), Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Copy", "copy") }));
         });
     }
@@ -258,8 +272,10 @@ public sealed class OutputPresetMergeOnSaveTests
     [Test]
     public void An_entry_that_did_not_load_survives_the_saves_of_both_instances()
     {
-        (OutputPresetService a, OutputPresetService b) =
-            StartTwo(Entry("Fancy", "fancy", extension: NotInstalled), Entry("Web", "web"));
+        (OutputPresetService a, OutputPresetService b) = StartTwo(
+            Entry("Fancy", "fancy", extension: NotInstalled),
+            Entry("Web", "web")
+        );
 
         Add(a, "Mobile", "mobile");
         Add(b, "Archive", "archive");
@@ -270,8 +286,14 @@ public sealed class OutputPresetMergeOnSaveTests
         {
             Assert.That(
                 UserEntries(),
-                Is.EqualTo(new[] { ("Fancy", "fancy"), ("Mobile", "mobile"), ("Archive", "archive"), ("Master", "master") }));
-            Assert.That(FileEntries()[s_platformKeys.Length]!["Extension"]!.GetValue<string>(), Is.EqualTo(NotInstalled));
+                Is.EqualTo(
+                    new[] { ("Fancy", "fancy"), ("Mobile", "mobile"), ("Archive", "archive"), ("Master", "master") }
+                )
+            );
+            Assert.That(
+                FileEntries()[s_platformKeys.Length]!["Extension"]!.GetValue<string>(),
+                Is.EqualTo(NotInstalled)
+            );
         });
     }
 
@@ -326,7 +348,8 @@ public sealed class OutputPresetMergeOnSaveTests
 
         Assert.That(
             UserPresets(Start()),
-            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") }));
+            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") })
+        );
     }
 
     // A save can run on the UI thread, so it waits for the lock only so long.
@@ -347,7 +370,8 @@ public sealed class OutputPresetMergeOnSaveTests
         {
             Assert.That(
                 UserPresets(Start()),
-                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") }));
+                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") })
+            );
             Assert.That(waited, Is.GreaterThan(TimeSpan.FromMilliseconds(500)), "it waits for the lock first");
             Assert.That(waited, Is.LessThan(TimeSpan.FromSeconds(10)), "but not for as long as the lock is held");
         });
@@ -365,7 +389,8 @@ public sealed class OutputPresetMergeOnSaveTests
 
         Assert.That(
             UserPresets(Start()),
-            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") }));
+            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") })
+        );
     }
 
     // Deleting it would let an instance that waits for it and one that creates it anew each hold a lock.
@@ -377,8 +402,9 @@ public sealed class OutputPresetMergeOnSaveTests
         Add(Start(), "Mobile", "mobile");
 
         Assert.That(File.Exists(LockPath), Is.True);
-        Assert.DoesNotThrow(
-            () => new FileStream(LockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose());
+        Assert.DoesNotThrow(() =>
+            new FileStream(LockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose()
+        );
     }
 
     // Without the lock, a save can read the file before the other instance's save and replace it after.
@@ -398,17 +424,20 @@ public sealed class OutputPresetMergeOnSaveTests
             {
                 for (int i = 1; i <= 10; i++)
                     Add(b, $"B {i}", "b");
-            });
+            }
+        );
 
         (string Name, string Marker)[] saved = UserPresets(Start());
         Assert.Multiple(() =>
         {
             Assert.That(
                 saved.Where(preset => preset.Marker == "a").Select(preset => preset.Name),
-                Is.EqualTo(Enumerable.Range(1, 10).Select(i => $"A {i}")));
+                Is.EqualTo(Enumerable.Range(1, 10).Select(i => $"A {i}"))
+            );
             Assert.That(
                 saved.Where(preset => preset.Marker == "b").Select(preset => preset.Name),
-                Is.EqualTo(Enumerable.Range(1, 10).Select(i => $"B {i}")));
+                Is.EqualTo(Enumerable.Range(1, 10).Select(i => $"B {i}"))
+            );
         });
     }
 
@@ -430,7 +459,8 @@ public sealed class OutputPresetMergeOnSaveTests
             Assert.That(replaced, Is.True);
             Assert.That(
                 UserPresets(Start()),
-                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Synced", "synced") }));
+                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Synced", "synced") })
+            );
             Assert.That(UserPresets(b), Is.EqualTo(new[] { ("Web", "web"), ("Synced", "synced") }));
             Assert.That(saved, Is.Zero, "what sync applies is no edit of the user's");
         });
@@ -478,10 +508,13 @@ public sealed class OutputPresetMergeOnSaveTests
     public void A_preset_that_comes_from_the_cloud_without_its_destination_file_is_the_one_the_file_has()
     {
         (OutputPresetService a, OutputPresetService b) = StartTwo(Entry("Web", "web"));
-        a.Items.Add(new OutputPresetItem(
-            SceneOutputExtension.Instance,
-            new JsonObject { ["Marker"] = "mobile", ["DestinationFile"] = "/home/me/mobile.mp4" },
-            "Mobile"));
+        a.Items.Add(
+            new OutputPresetItem(
+                SceneOutputExtension.Instance,
+                new JsonObject { ["Marker"] = "mobile", ["DestinationFile"] = "/home/me/mobile.mp4" },
+                "Mobile"
+            )
+        );
         a.SaveItems();
 
         JsonArray entries = b.ReadEntries()!;
@@ -493,7 +526,10 @@ public sealed class OutputPresetMergeOnSaveTests
         Assert.Multiple(() =>
         {
             Assert.That(UserEntries(applied), Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile") }));
-            Assert.That(applied[^1]!["Json"]!["DestinationFile"]!.GetValue<string>(), Is.EqualTo("/home/me/mobile.mp4"));
+            Assert.That(
+                applied[^1]!["Json"]!["DestinationFile"]!.GetValue<string>(),
+                Is.EqualTo("/home/me/mobile.mp4")
+            );
             Assert.That(UserEntries(), Is.EqualTo(new[] { ("Web", "web"), ("Phone", "mobile") }));
         });
     }
@@ -504,11 +540,14 @@ public sealed class OutputPresetMergeOnSaveTests
     public void Two_instances_that_start_on_a_home_without_presets_save_one_copy_of_each_preset()
     {
         OutputPresetService? a = null;
-        var b = new OutputPresetService(FilePath, new InterruptingPreferences(() =>
-        {
-            a = new OutputPresetService(FilePath, new SettingsSyncOutputPresetsTests.MemoryPreferences());
-            Add(a, "Mobile", "mobile");
-        }));
+        var b = new OutputPresetService(
+            FilePath,
+            new InterruptingPreferences(() =>
+            {
+                a = new OutputPresetService(FilePath, new SettingsSyncOutputPresetsTests.MemoryPreferences());
+                Add(a, "Mobile", "mobile");
+            })
+        );
 
         Add(b, "Archive", "archive");
 
@@ -517,8 +556,14 @@ public sealed class OutputPresetMergeOnSaveTests
         {
             Assert.That(next.Items.Select(item => item.Name.Value), Is.Unique);
             Assert.That(next.Items, Has.Count.EqualTo(a!.Items.Count + 1), "A's presets, and the one B added");
-            Assert.That(next.Items.Select(item => item.Name.Value), Is.SupersetOf(new[] { "High Quality", "Mobile", "Archive" }));
-            Assert.That(b.Items.Select(item => item.Name.Value), Does.Contain("High Quality").And.Not.Contain("Mobile"));
+            Assert.That(
+                next.Items.Select(item => item.Name.Value),
+                Is.SupersetOf(new[] { "High Quality", "Mobile", "Archive" })
+            );
+            Assert.That(
+                b.Items.Select(item => item.Name.Value),
+                Does.Contain("High Quality").And.Not.Contain("Mobile")
+            );
         });
     }
 
@@ -527,15 +572,18 @@ public sealed class OutputPresetMergeOnSaveTests
     [Test]
     public void Two_instances_that_update_a_platform_preset_at_their_start_save_it_once()
     {
-        new JsonArray(
-        [
+        new JsonArray([
             Entry(Strings.Preset_YouTube_1080p60, "platform"),
             .. PlatformEntries().Skip(1),
             Entry("Web", "web"),
         ]).JsonSave(FilePath);
         OutputPresetService? a = null;
-        var b = new OutputPresetService(FilePath, new InterruptingPreferences(
-            () => a = new OutputPresetService(FilePath, new SettingsSyncOutputPresetsTests.MemoryPreferences())));
+        var b = new OutputPresetService(
+            FilePath,
+            new InterruptingPreferences(() =>
+                a = new OutputPresetService(FilePath, new SettingsSyncOutputPresetsTests.MemoryPreferences())
+            )
+        );
 
         Add(b, "Archive", "archive");
 
@@ -544,8 +592,10 @@ public sealed class OutputPresetMergeOnSaveTests
         {
             Assert.That(a!.Items[0].PresetKey, Is.EqualTo(s_platformKeys[0]), "A updated the preset first");
             Assert.That(b.Items[0].PresetKey, Is.EqualTo(s_platformKeys[0]), "and so did B");
-            Assert.That(file.Select(entry => entry!["PresetKey"]?.GetValue<string>()).Where(key => key is not null),
-                Is.EqualTo(s_platformKeys));
+            Assert.That(
+                file.Select(entry => entry!["PresetKey"]?.GetValue<string>()).Where(key => key is not null),
+                Is.EqualTo(s_platformKeys)
+            );
             Assert.That(UserEntries(file), Is.EqualTo(new[] { ("Web", "web"), ("Archive", "archive") }));
         });
     }
@@ -560,11 +610,10 @@ public sealed class OutputPresetMergeOnSaveTests
         JsonArray merged = OutputPresetFileMerge.Apply(
             file: [Entry("Web", "web"), theirs.DeepClone()],
             baseline: [Entry("Web", "web")],
-            memory: [Entry("Web", "web"), Entry("YouTube", "the-ids-of-this-instance", presetKey: s_platformKeys[0])]);
+            memory: [Entry("Web", "web"), Entry("YouTube", "the-ids-of-this-instance", presetKey: s_platformKeys[0])]
+        );
 
-        Assert.That(
-            merged.ToJsonString(),
-            Is.EqualTo(new JsonArray(Entry("Web", "web"), theirs).ToJsonString()));
+        Assert.That(merged.ToJsonString(), Is.EqualTo(new JsonArray(Entry("Web", "web"), theirs).ToJsonString()));
     }
 
     [Test]
@@ -588,7 +637,8 @@ public sealed class OutputPresetMergeOnSaveTests
             Assert.That(savedByTheFailure, Is.Zero);
             Assert.That(
                 UserPresets(Start()),
-                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive"), ("Master", "master") }));
+                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive"), ("Master", "master") })
+            );
         });
     }
 
@@ -611,7 +661,8 @@ public sealed class OutputPresetMergeOnSaveTests
             Assert.That(kept, Is.EqualTo(new[] { ("Web", "web") }));
             Assert.That(
                 UserPresets(Start()),
-                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") }));
+                Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") })
+            );
         });
     }
 
@@ -664,7 +715,8 @@ public sealed class OutputPresetMergeOnSaveTests
 
             Assert.That(
                 UserPresets(Start()),
-                Is.EqualTo(new[] { ("Synced", "synced"), ("Web 1080p", "web"), ("Mobile", "mobile") }));
+                Is.EqualTo(new[] { ("Synced", "synced"), ("Web 1080p", "web"), ("Mobile", "mobile") })
+            );
         });
     }
 
@@ -710,11 +762,11 @@ public sealed class OutputPresetMergeOnSaveTests
         return (Start(), Start());
     }
 
-    private void Seed(params JsonObject[] entries)
-        => new JsonArray([.. PlatformEntries(), .. entries]).JsonSave(FilePath);
+    private void Seed(params JsonObject[] entries) =>
+        new JsonArray([.. PlatformEntries(), .. entries]).JsonSave(FilePath);
 
-    private static JsonObject[] PlatformEntries()
-        => [.. s_platformKeys.Select(key => Entry(key, "platform", presetKey: key))];
+    private static JsonObject[] PlatformEntries() =>
+        [.. s_platformKeys.Select(key => Entry(key, "platform", presetKey: key))];
 
     // The preferences of a home whose platform presets were matched by name already, as after its first start.
     private static SettingsSyncOutputPresetsTests.MemoryPreferences Matched()
@@ -727,7 +779,12 @@ public sealed class OutputPresetMergeOnSaveTests
     private static JsonObject Entry(string name, string marker, string? presetKey = null, string? extension = null)
     {
         var json = new JsonObject { ["Marker"] = marker };
-        var entry = new JsonObject { ["Extension"] = extension ?? s_sceneOutput, ["Json"] = json, ["Name"] = name };
+        var entry = new JsonObject
+        {
+            ["Extension"] = extension ?? s_sceneOutput,
+            ["Json"] = json,
+            ["Name"] = name,
+        };
         if (presetKey != null)
         {
             // As a platform preset is saved: it applies the frame size and rates it is named after.
@@ -738,8 +795,8 @@ public sealed class OutputPresetMergeOnSaveTests
         return entry;
     }
 
-    private static OutputPresetItem NewItem(string name, string marker)
-        => new(SceneOutputExtension.Instance, new JsonObject { ["Marker"] = marker }, name);
+    private static OutputPresetItem NewItem(string name, string marker) =>
+        new(SceneOutputExtension.Instance, new JsonObject { ["Marker"] = marker }, name);
 
     // The three edits of the view: each changes Items and then saves.
     private static void Add(OutputPresetService service, string name, string marker)
@@ -795,24 +852,24 @@ public sealed class OutputPresetMergeOnSaveTests
         }
     }
 
-    private static OutputPresetItem Find(OutputPresetService service, string name)
-        => service.Items.First(item => item.PresetKey == null && item.Name.Value == name);
+    private static OutputPresetItem Find(OutputPresetService service, string name) =>
+        service.Items.First(item => item.PresetKey == null && item.Name.Value == name);
 
     private static string Marker(OutputPresetItem item) => item.Json["Marker"]!.GetValue<string>();
 
     // The user's presets in an instance's list, each with what tells it apart.
-    private static (string Name, string Marker)[] UserPresets(OutputPresetService service)
-        => [.. service.Items.Where(item => item.PresetKey == null).Select(item => (item.Name.Value, Marker(item)))];
+    private static (string Name, string Marker)[] UserPresets(OutputPresetService service) =>
+        [.. service.Items.Where(item => item.PresetKey == null).Select(item => (item.Name.Value, Marker(item)))];
 
     private JsonArray FileEntries() => JsonNode.Parse(File.ReadAllText(FilePath))!.AsArray();
 
     private (string Name, string Marker)[] UserEntries() => UserEntries(FileEntries());
 
     // The entries that are the user's, each with what tells it apart.
-    private static (string Name, string Marker)[] UserEntries(JsonArray entries)
-        =>
+    private static (string Name, string Marker)[] UserEntries(JsonArray entries) =>
         [
-            .. entries.Where(entry => entry is not null && entry["PresetKey"] is null)
+            .. entries
+                .Where(entry => entry is not null && entry["PresetKey"] is null)
                 .Select(entry => (entry!["Name"]!.GetValue<string>(), entry["Json"]!["Marker"]!.GetValue<string>())),
         ];
 

@@ -30,7 +30,14 @@ internal interface ISharedTextureExporter : IDisposable
     /// Reads the frame in <paramref name="info"/> into memory, as <c>OnPaint</c> would have given it: BGRA, premultiplied, with
     /// <c>width * 4</c> bytes to a row. For a frame that could not be exported, and for a host that asked for pixels.
     /// </summary>
-    unsafe bool TryReadPixels(void* info, void* destination, long capacity, out int width, out int height, out string? failure);
+    unsafe bool TryReadPixels(
+        void* info,
+        void* destination,
+        long capacity,
+        out int width,
+        out int height,
+        out string? failure
+    );
 }
 
 internal static class SharedTextureExporters
@@ -70,7 +77,8 @@ internal static class SharedTextureExporters
         }
         else
         {
-            note = "CEF draws without the GPU on this system (the worker starts it with a software compositor), so it gives no textures.";
+            note =
+                "CEF draws without the GPU on this system (the worker starts it with a software compositor), so it gives no textures.";
             return null;
         }
 
@@ -90,7 +98,9 @@ internal static class SharedTextureExporters
     {
         string? mode = Environment.GetEnvironmentVariable(TestFailureVariable);
         string? log = Environment.GetEnvironmentVariable(TestExportLogVariable);
-        return mode is { Length: > 0 } || log is { Length: > 0 } ? new TestExporter(exporter, mode ?? "", log) : exporter;
+        return mode is { Length: > 0 } || log is { Length: > 0 }
+            ? new TestExporter(exporter, mode ?? "", log)
+            : exporter;
     }
 
     private sealed class TestExporter(ISharedTextureExporter inner, string mode, string? log) : ISharedTextureExporter
@@ -117,7 +127,14 @@ internal static class SharedTextureExporters
             return exported;
         }
 
-        public unsafe bool TryReadPixels(void* info, void* destination, long capacity, out int width, out int height, out string? failure)
+        public unsafe bool TryReadPixels(
+            void* info,
+            void* destination,
+            long capacity,
+            out int width,
+            out int height,
+            out string? failure
+        )
         {
             Note("read");
             return inner.TryReadPixels(info, destination, capacity, out width, out height, out failure);

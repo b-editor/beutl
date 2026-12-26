@@ -7,8 +7,10 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 // A property row whose button opens the property's own tool tab.
 public partial class OpenInTabEditor : UserControl, IFieldView
 {
-    public static readonly RoutedEvent<RoutedEventArgs> ClickEvent =
-        RoutedEvent.Register<OpenInTabEditor, RoutedEventArgs>(nameof(Click), RoutingStrategies.Bubble);
+    public static readonly RoutedEvent<RoutedEventArgs> ClickEvent = RoutedEvent.Register<
+        OpenInTabEditor,
+        RoutedEventArgs
+    >(nameof(Click), RoutingStrategies.Bubble);
 
     public OpenInTabEditor()
     {

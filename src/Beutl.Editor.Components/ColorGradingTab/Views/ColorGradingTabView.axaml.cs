@@ -16,14 +16,30 @@ public partial class ColorGradingTabView : UserControl
     public ColorGradingTabView()
     {
         InitializeComponent();
-        ContentPanel.SliderRows = [TemperatureEditor, TintEditor, ExposureEditor, ContrastEditor, ContrastPivotEditor, SaturationEditor, VibranceEditor, HueEditor];
+        ContentPanel.SliderRows =
+        [
+            TemperatureEditor,
+            TintEditor,
+            ExposureEditor,
+            ContrastEditor,
+            ContrastPivotEditor,
+            SaturationEditor,
+            VibranceEditor,
+            HueEditor,
+        ];
 
         DataContextChanged += OnDataContextChanged;
         // The tonal range slider shows the two editors' values and edits through them, so that its drags preview,
         // confirm and undo as a scrub of either header does. Both ranges step alike.
-        LowRangeEditor.GetObservable(NumberEditor<float>.ValueProperty).Subscribe(value => TonalRangeSlider.Low = value);
-        HighRangeEditor.GetObservable(NumberEditor<float>.ValueProperty).Subscribe(value => TonalRangeSlider.High = value);
-        LowRangeEditor.GetObservable(NumberEditor<float>.SmallChangeProperty).Subscribe(step => TonalRangeSlider.Step = step);
+        LowRangeEditor
+            .GetObservable(NumberEditor<float>.ValueProperty)
+            .Subscribe(value => TonalRangeSlider.Low = value);
+        HighRangeEditor
+            .GetObservable(NumberEditor<float>.ValueProperty)
+            .Subscribe(value => TonalRangeSlider.High = value);
+        LowRangeEditor
+            .GetObservable(NumberEditor<float>.SmallChangeProperty)
+            .Subscribe(step => TonalRangeSlider.Step = step);
         TonalRangeSlider.DragStarted += OnRangeDragStarted;
         TonalRangeSlider.DragDelta += OnRangeDragDelta;
         TonalRangeSlider.DragCompleted += OnRangeDragCompleted;
@@ -56,7 +72,9 @@ public partial class ColorGradingTabView : UserControl
             _subscriptions.Add(vm.ExposureEditor.Subscribe(v => BindEditor(ExposureEditor, v)));
             _subscriptions.Add(vm.ContrastEditor.Subscribe(v => BindEditor(ContrastEditor, v)));
             // Beside Contrast in the tone group, the pivot needs no more than its own name.
-            _subscriptions.Add(vm.ContrastPivotEditor.Subscribe(v => BindEditor(ContrastPivotEditor, v, Strings.ColorGrading_Pivot)));
+            _subscriptions.Add(
+                vm.ContrastPivotEditor.Subscribe(v => BindEditor(ContrastPivotEditor, v, Strings.ColorGrading_Pivot))
+            );
             _subscriptions.Add(vm.SaturationEditor.Subscribe(v => BindEditor(SaturationEditor, v)));
             _subscriptions.Add(vm.VibranceEditor.Subscribe(v => BindEditor(VibranceEditor, v)));
             _subscriptions.Add(vm.HueEditor.Subscribe(v => BindEditor(HueEditor, v)));
@@ -90,8 +108,8 @@ public partial class ColorGradingTabView : UserControl
         (DataContext as ColorGradingTabViewModel)?.ResetAll();
     }
 
-    private NumberEditor<float> RangeEditor(TonalRangeHandle handle)
-        => handle == TonalRangeHandle.Low ? LowRangeEditor : HighRangeEditor;
+    private NumberEditor<float> RangeEditor(TonalRangeHandle handle) =>
+        handle == TonalRangeHandle.Low ? LowRangeEditor : HighRangeEditor;
 
     private void OnRangeDragStarted(object? sender, TonalRangeEventArgs e)
     {

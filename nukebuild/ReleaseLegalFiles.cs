@@ -19,7 +19,8 @@
             File.Copy(
                 Path.Combine(repositoryRoot, sourcePath),
                 Path.Combine(destinationDirectory, outputName),
-                overwrite: true);
+                overwrite: true
+            );
         }
     }
 }

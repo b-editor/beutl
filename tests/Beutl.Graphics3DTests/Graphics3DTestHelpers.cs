@@ -68,7 +68,8 @@ internal static class Graphics3DTestHelpers
         float maxWorkingScale,
         bool translateToTarget = false,
         Func<RenderTargetLeaseSession, RenderRequestExecutor>? createExecutor = null,
-        Func<IDisposable>? observeExecution = null)
+        Func<IDisposable>? observeExecution = null
+    )
     {
         using RenderTargetLeaseSession targets = pool.BeginSession(RenderIntent.Preview);
         using RenderTargetLease output = targets.Acquire(PixelRect.FromRect(targetBounds, density).Size);
@@ -77,10 +78,13 @@ internal static class Graphics3DTestHelpers
             RenderIntent.Preview,
             density,
             maxWorkingScale,
-            targetBounds.Size);
-        using (translateToTarget
-                   ? canvas.PushTransform(Matrix.CreateTranslation(-targetBounds.X, -targetBounds.Y))
-                   : default)
+            targetBounds.Size
+        );
+        using (
+            translateToTarget
+                ? canvas.PushTransform(Matrix.CreateTranslation(-targetBounds.X, -targetBounds.Y))
+                : default
+        )
         {
             canvas.Clear();
             RenderRequestExecutor executor = createExecutor?.Invoke(targets) ?? new RenderRequestExecutor(targets);

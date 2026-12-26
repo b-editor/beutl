@@ -7,9 +7,7 @@ internal readonly struct RenderTargetSamplingIntent
     private readonly RenderTargetSamplingIntentKind _kind;
     private readonly GRRecordingContext? _consumerContext;
 
-    private RenderTargetSamplingIntent(
-        RenderTargetSamplingIntentKind kind,
-        GRRecordingContext? consumerContext = null)
+    private RenderTargetSamplingIntent(RenderTargetSamplingIntentKind kind, GRRecordingContext? consumerContext = null)
     {
         _kind = kind;
         _consumerContext = consumerContext;
@@ -17,15 +15,15 @@ internal readonly struct RenderTargetSamplingIntent
 
     public static RenderTargetSamplingIntent CpuReadback => default;
 
-    public static RenderTargetSamplingIntent BackendInterop { get; }
-        = new(RenderTargetSamplingIntentKind.BackendInterop);
+    public static RenderTargetSamplingIntent BackendInterop { get; } =
+        new(RenderTargetSamplingIntentKind.BackendInterop);
 
-    public static RenderTargetSamplingIntent SameContextTextureSampling(GRRecordingContext? consumerContext)
-        => new(RenderTargetSamplingIntentKind.SameContextTextureSampling, consumerContext);
+    public static RenderTargetSamplingIntent SameContextTextureSampling(GRRecordingContext? consumerContext) =>
+        new(RenderTargetSamplingIntentKind.SameContextTextureSampling, consumerContext);
 
     // Skia queues the read behind the submitted work and reports it once finished, so nothing waits here.
-    public static RenderTargetSamplingIntent AsyncCpuReadback { get; }
-        = new(RenderTargetSamplingIntentKind.AsyncCpuReadback);
+    public static RenderTargetSamplingIntent AsyncCpuReadback { get; } =
+        new(RenderTargetSamplingIntentKind.AsyncCpuReadback);
 
     internal bool RequiresBackendInterop => _kind == RenderTargetSamplingIntentKind.BackendInterop;
 

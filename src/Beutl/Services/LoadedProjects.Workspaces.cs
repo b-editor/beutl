@@ -38,7 +38,8 @@ internal sealed partial class LoadedProjects
         lock (WorkspaceSync)
         {
             _workspaces.RemoveAll(reference =>
-                !reference.TryGetTarget(out EditorWorkspace? target) || ReferenceEquals(target, workspace));
+                !reference.TryGetTarget(out EditorWorkspace? target) || ReferenceEquals(target, workspace)
+            );
         }
     }
 }

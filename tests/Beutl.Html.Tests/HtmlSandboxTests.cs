@@ -32,7 +32,9 @@ public class HtmlSandboxTests
         if (!probe.Usable)
         {
             // The check below is of the sandbox itself, which a system that refuses its namespaces cannot run.
-            Assert.Ignore($"This system does not let a program without privileges make the namespaces of Chromium's sandbox: {probe.Reason}");
+            Assert.Ignore(
+                $"This system does not let a program without privileges make the namespaces of Chromium's sandbox: {probe.Reason}"
+            );
         }
 
         using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
@@ -55,7 +57,8 @@ public class HtmlSandboxTests
         Assert.That(
             zygotes.Any(zygote => zygote.CommandLine.Contains(LinuxSandbox.HelperName, StringComparison.Ordinal)),
             Is.True,
-            string.Join(Environment.NewLine, zygotes.Select(zygote => zygote.CommandLine)));
+            string.Join(Environment.NewLine, zygotes.Select(zygote => zygote.CommandLine))
+        );
     }
 
     // The proof that the check above can fail: the same page in a worker that runs without the sandbox, which is what a worker
@@ -102,12 +105,18 @@ public class HtmlSandboxTests
         bool possible = !root && LinuxSandbox.RunProbe(LinuxSandbox.HelperPath).Usable;
 
         using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
-        Beutl.FFmpegIpc.Protocol.Messages.HtmlWorkerInfoResponse info = await new HtmlWorkerClient(process).QueryAsync();
+        Beutl.FFmpegIpc.Protocol.Messages.HtmlWorkerInfoResponse info = await new HtmlWorkerClient(
+            process
+        ).QueryAsync();
 
         Assert.That(info.SandboxEnabled, Is.EqualTo(possible), info.SandboxNote);
         if (!possible)
         {
-            Assert.That(info.SandboxNote, Does.Contain(root ? "root user" : "user namespaces"), "a missing sandbox is explained");
+            Assert.That(
+                info.SandboxNote,
+                Does.Contain(root ? "root user" : "user namespaces"),
+                "a missing sandbox is explained"
+            );
         }
     }
 
@@ -135,7 +144,12 @@ public class HtmlSandboxTests
         var modes = new List<(string Name, string? Sandbox, string? HostLibrary, bool Expected)>
         {
             ("sandbox", null, null, true),
-            ("as before (no sandbox)", OperatingSystem.IsLinux() ? "0" : null, OperatingSystem.IsLinux() ? null : "no-such-library.dll", false),
+            (
+                "as before (no sandbox)",
+                OperatingSystem.IsLinux() ? "0" : null,
+                OperatingSystem.IsLinux() ? null : "no-such-library.dll",
+                false
+            ),
         };
         if (OperatingSystem.IsWindows())
         {
@@ -152,7 +166,11 @@ public class HtmlSandboxTests
                 {
                     Environment.SetEnvironmentVariable("BEUTL_CEF_SANDBOX", sandbox);
                     var clock = Stopwatch.StartNew();
-                    using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory, hostLibrary);
+                    using var process = new HtmlWorkerProcess(
+                        () => CefTestEnvironment.Root,
+                        AppContext.BaseDirectory,
+                        hostLibrary
+                    );
                     var client = new HtmlWorkerClient(process);
                     await using HtmlPage page = await OpenPage(client);
                     using HtmlPageFrame frame = await page.RenderAsync(0.5);
@@ -170,7 +188,9 @@ public class HtmlSandboxTests
         foreach ((string mode, List<double> list) in times)
         {
             list.Sort();
-            TestContext.Out.WriteLine($"{mode}: median {list[list.Count / 2]:0} ms over {Runs} starts (min {list[0]:0}, max {list[^1]:0})");
+            TestContext.Out.WriteLine(
+                $"{mode}: median {list[list.Count / 2]:0} ms over {Runs} starts (min {list[0]:0}, max {list[^1]:0})"
+            );
         }
     }
 
@@ -188,7 +208,11 @@ public class HtmlSandboxTests
         Assert.That(info.SandboxEnabled, Is.True, info.SandboxNote);
 
         WindowsProcess browser = WindowsProcess.Read(process.ProcessId);
-        Assert.That(Path.GetFileName(browser.Image), Does.StartWith("BeutlCefHost-"), "the worker runs inside CEF's bootstrap");
+        Assert.That(
+            Path.GetFileName(browser.Image),
+            Does.StartWith("BeutlCefHost-"),
+            "the worker runs inside CEF's bootstrap"
+        );
         WindowsProcess[] renderers = WindowsProcess.DescendantsOf(process.ProcessId, "--type=renderer");
         Assert.That(renderers, Is.Not.Empty, "a renderer process of the page");
         TestContext.Out.WriteLine("browser: " + browser.Describe(browser));
@@ -198,7 +222,11 @@ public class HtmlSandboxTests
             Assert.That(renderer.IsSandboxedFrom(browser), Is.True, renderer.Describe(browser));
             // A renderer is the most restricted process of a page: Untrusted, not merely lower than the browser process's (a token at
             // Low would pass the general check above), with a restricted token, in a job.
-            Assert.That(renderer.IntegrityLevel, Is.EqualTo(WindowsProcess.UntrustedIntegrityLevel), renderer.Describe(browser));
+            Assert.That(
+                renderer.IntegrityLevel,
+                Is.EqualTo(WindowsProcess.UntrustedIntegrityLevel),
+                renderer.Describe(browser)
+            );
             Assert.That(renderer.Restricted, Is.True, renderer.Describe(browser));
             Assert.That(renderer.InJob, Is.True, renderer.Describe(browser));
             // The same program as the browser process, which runs CEF's entry point itself: no .NET host starts for a page's process.
@@ -237,7 +265,11 @@ public class HtmlSandboxTests
             {
                 TestContext.Out.WriteLine(renderer.Describe(browser));
                 Assert.That(renderer.IsSandboxedFrom(browser), Is.False, renderer.Describe(browser));
-                Assert.That(renderer.IntegrityLevel, Is.EqualTo(browser.IntegrityLevel), "no integrity level of its own");
+                Assert.That(
+                    renderer.IntegrityLevel,
+                    Is.EqualTo(browser.IntegrityLevel),
+                    "no integrity level of its own"
+                );
                 Assert.That(renderer.Restricted, Is.False, "no restricted token");
             }
         }
@@ -268,8 +300,15 @@ public class HtmlSandboxTests
             process.Kill();
             var client = new HtmlWorkerClient(process);
             await using HtmlPage again = await OpenPage(client);
-            Assert.That(DeployedCopies(broken).Where(File.Exists), Is.Empty, "the bootstrap was set up again for the next start");
-            Assert.That(Path.GetFileName(WindowsProcess.Read(process.ProcessId).Image), Is.EqualTo("Beutl.CefWorker.exe").IgnoreCase);
+            Assert.That(
+                DeployedCopies(broken).Where(File.Exists),
+                Is.Empty,
+                "the bootstrap was set up again for the next start"
+            );
+            Assert.That(
+                Path.GetFileName(WindowsProcess.Read(process.ProcessId).Image),
+                Is.EqualTo("Beutl.CefWorker.exe").IgnoreCase
+            );
         }
         finally
         {
@@ -284,15 +323,26 @@ public class HtmlSandboxTests
     public async Task On_Windows_a_worker_that_does_not_start_inside_the_bootstrap_is_started_again_without_it()
     {
         RequireWindows();
-        string missing = Path.Combine(Path.GetTempPath(), "bt-sandbox-" + Guid.NewGuid().ToString("N")[..8], "Beutl.CefWorker.dll");
-        using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory, hostedWorker: missing);
+        string missing = Path.Combine(
+            Path.GetTempPath(),
+            "bt-sandbox-" + Guid.NewGuid().ToString("N")[..8],
+            "Beutl.CefWorker.dll"
+        );
+        using var process = new HtmlWorkerProcess(
+            () => CefTestEnvironment.Root,
+            AppContext.BaseDirectory,
+            hostedWorker: missing
+        );
         await AssertDrawsFromTheWorkersOwnExecutable(process);
 
         // The next start of this host process goes straight to the worker's own executable.
         process.Kill();
         var client = new HtmlWorkerClient(process);
         await using HtmlPage again = await OpenPage(client);
-        Assert.That(Path.GetFileName(WindowsProcess.Read(process.ProcessId).Image), Is.EqualTo("Beutl.CefWorker.exe").IgnoreCase);
+        Assert.That(
+            Path.GetFileName(WindowsProcess.Read(process.ProcessId).Image),
+            Is.EqualTo("Beutl.CefWorker.exe").IgnoreCase
+        );
     }
 
     private static async Task AssertDrawsFromTheWorkersOwnExecutable(HtmlWorkerProcess process)
@@ -304,14 +354,19 @@ public class HtmlSandboxTests
         Beutl.FFmpegIpc.Protocol.Messages.HtmlWorkerInfoResponse info = await client.QueryAsync();
         Assert.That(info.SandboxEnabled, Is.False);
         Assert.That(info.SandboxNote, Does.Contain("without the sandbox"), "a missing sandbox is explained");
-        Assert.That(Path.GetFileName(WindowsProcess.Read(process.ProcessId).Image), Is.EqualTo("Beutl.CefWorker.exe").IgnoreCase, "the worker runs from its own executable");
+        Assert.That(
+            Path.GetFileName(WindowsProcess.Read(process.ProcessId).Image),
+            Is.EqualTo("Beutl.CefWorker.exe").IgnoreCase,
+            "the worker runs from its own executable"
+        );
     }
 
     // What a start leaves in the CEF folder: the copy of the bootstrap and of the library, named after the library's hash.
     private static string[] DeployedCopies(string library)
     {
         string release = Path.Combine(CefTestEnvironment.Root!, "Release");
-        string stem = "BeutlCefHost-" + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(library)).AsSpan(0, 6));
+        string stem =
+            "BeutlCefHost-" + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(library)).AsSpan(0, 6));
         return [Path.Combine(release, stem + ".exe"), Path.Combine(release, stem + ".dll")];
     }
 
@@ -329,9 +384,7 @@ public class HtmlSandboxTests
         {
             File.Delete(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private static void RequireWindows()
@@ -345,17 +398,25 @@ public class HtmlSandboxTests
     }
 
     /// <summary>What Windows says about a process: where it runs from, and the integrity level and the restrictions of its token.</summary>
-    private sealed record WindowsProcess(int Pid, string Image, string CommandLine, int IntegrityLevel, bool Restricted, bool InJob)
+    private sealed record WindowsProcess(
+        int Pid,
+        string Image,
+        string CommandLine,
+        int IntegrityLevel,
+        bool Restricted,
+        bool InJob
+    )
     {
         // SECURITY_MANDATORY_UNTRUSTED_RID: the integrity level of Chromium's renderers.
         public const int UntrustedIntegrityLevel = 0x0000;
 
         // Chromium's sandbox: a token of a lower integrity level than the browser process's, with restricting SIDs, in a job.
-        public bool IsSandboxedFrom(WindowsProcess browser) => IntegrityLevel < browser.IntegrityLevel && Restricted && InJob;
+        public bool IsSandboxedFrom(WindowsProcess browser) =>
+            IntegrityLevel < browser.IntegrityLevel && Restricted && InJob;
 
-        public string Describe(WindowsProcess browser)
-            => $"pid {Pid} ({Path.GetFileName(Image)} {CommandLine.Split(' ').FirstOrDefault(a => a.StartsWith("--type=", StringComparison.Ordinal))}): " +
-               $"integrity {IntegrityLevel:x4}, restricted token {Restricted}, in a job {InJob}; the browser process's: integrity {browser.IntegrityLevel:x4}";
+        public string Describe(WindowsProcess browser) =>
+            $"pid {Pid} ({Path.GetFileName(Image)} {CommandLine.Split(' ').FirstOrDefault(a => a.StartsWith("--type=", StringComparison.Ordinal))}): "
+            + $"integrity {IntegrityLevel:x4}, restricted token {Restricted}, in a job {InJob}; the browser process's: integrity {browser.IntegrityLevel:x4}";
 
         public static WindowsProcess Read(int pid)
         {
@@ -379,7 +440,14 @@ public class HtmlSandboxTests
                 try
                 {
                     IsProcessInJob(process, 0, out bool inJob);
-                    return new WindowsProcess(pid, image.ToString(), CommandLineOf(process), IntegrityLevelOf(token), IsTokenRestricted(token), inJob);
+                    return new WindowsProcess(
+                        pid,
+                        image.ToString(),
+                        CommandLineOf(process),
+                        IntegrityLevelOf(token),
+                        IsTokenRestricted(token),
+                        inJob
+                    );
                 }
                 finally
                 {
@@ -507,6 +575,7 @@ public class HtmlSandboxTests
             public uint ParentProcessId;
             public int PriorityClassBase;
             public uint Flags;
+
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
             public string ExeFile;
         }
@@ -518,7 +587,12 @@ public class HtmlSandboxTests
         private static extern bool CloseHandle(nint handle);
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-        private static extern bool QueryFullProcessImageNameW(nint process, uint flags, StringBuilder name, ref int size);
+        private static extern bool QueryFullProcessImageNameW(
+            nint process,
+            uint flags,
+            StringBuilder name,
+            ref int size
+        );
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool IsProcessInJob(nint process, nint job, out bool result);
@@ -536,7 +610,13 @@ public class HtmlSandboxTests
         private static extern bool OpenProcessToken(nint process, uint access, out nint token);
 
         [DllImport("advapi32.dll", SetLastError = true)]
-        private static extern bool GetTokenInformation(nint token, int information, nint buffer, int length, out int returned);
+        private static extern bool GetTokenInformation(
+            nint token,
+            int information,
+            nint buffer,
+            int length,
+            out int returned
+        );
 
         [DllImport("advapi32.dll")]
         private static extern bool IsTokenRestricted(nint token);
@@ -548,7 +628,13 @@ public class HtmlSandboxTests
         private static extern nint GetSidSubAuthority(nint sid, uint index);
 
         [DllImport("ntdll.dll")]
-        private static extern int NtQueryInformationProcess(nint process, int information, nint buffer, int length, out int returned);
+        private static extern int NtQueryInformationProcess(
+            nint process,
+            int information,
+            nint buffer,
+            int length,
+            out int returned
+        );
     }
 
     // Chromium does not run its sandbox for the root user, and the worker does not ask for it there.
@@ -568,36 +654,53 @@ public class HtmlSandboxTests
         }
     }
 
-    private static Task<HtmlPage> OpenPage(HtmlWorkerClient client)
-        => client.OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
-            Width = 320,
-            Height = 180,
-            ReadyTimeout = TimeSpan.FromSeconds(30),
-            FrameTimeout = TimeSpan.FromSeconds(30),
-        });
+    private static Task<HtmlPage> OpenPage(HtmlWorkerClient client) =>
+        client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
+                Width = 320,
+                Height = 180,
+                ReadyTimeout = TimeSpan.FromSeconds(30),
+                FrameTimeout = TimeSpan.FromSeconds(30),
+            }
+        );
 
     /// <summary>What /proc says about a process: the filter on its system calls, its privileges and its namespaces.</summary>
     private sealed record LinuxProcess(
-        int Pid, string CommandLine, string Seccomp, string SeccompFilters, string NoNewPrivs, string CapEff,
-        string UserNamespace, string PidNamespace, string NetworkNamespace)
+        int Pid,
+        string CommandLine,
+        string Seccomp,
+        string SeccompFilters,
+        string NoNewPrivs,
+        string CapEff,
+        string UserNamespace,
+        string PidNamespace,
+        string NetworkNamespace
+    )
     {
         // Chromium's sandbox: a seccomp filter of its own on the process, no capabilities, privileges it can no longer gain, and a
         // user, a pid and a network namespace of its own.
-        public bool IsSandboxedFrom(LinuxProcess worker)
-            => Seccomp == "2" && NoNewPrivs == "1" && CapEff.All(c => c == '0') && HasMoreFiltersThan(worker)
-                && UserNamespace != worker.UserNamespace && PidNamespace != worker.PidNamespace && NetworkNamespace != worker.NetworkNamespace;
+        public bool IsSandboxedFrom(LinuxProcess worker) =>
+            Seccomp == "2"
+            && NoNewPrivs == "1"
+            && CapEff.All(c => c == '0')
+            && HasMoreFiltersThan(worker)
+            && UserNamespace != worker.UserNamespace
+            && PidNamespace != worker.PidNamespace
+            && NetworkNamespace != worker.NetworkNamespace;
 
         // The kernel counts the filters of a process from version 5.9 (a container's own profile is one of them).
-        private bool HasMoreFiltersThan(LinuxProcess worker)
-            => !int.TryParse(SeccompFilters, out int mine) || !int.TryParse(worker.SeccompFilters, out int theirs) || mine > theirs;
+        private bool HasMoreFiltersThan(LinuxProcess worker) =>
+            !int.TryParse(SeccompFilters, out int mine)
+            || !int.TryParse(worker.SeccompFilters, out int theirs)
+            || mine > theirs;
 
-        public string Describe(LinuxProcess worker)
-            => $"pid {Pid} ({CommandLine.Split(' ')[0]} {CommandLine.Split(' ').FirstOrDefault(a => a.StartsWith("--type="))}): " +
-               $"Seccomp {Seccomp} ({SeccompFilters} filters), NoNewPrivs {NoNewPrivs}, CapEff {CapEff}, " +
-               $"namespaces user {UserNamespace} pid {PidNamespace} net {NetworkNamespace}; " +
-               $"the worker's: Seccomp {worker.Seccomp} ({worker.SeccompFilters} filters), user {worker.UserNamespace} pid {worker.PidNamespace} net {worker.NetworkNamespace}";
+        public string Describe(LinuxProcess worker) =>
+            $"pid {Pid} ({CommandLine.Split(' ')[0]} {CommandLine.Split(' ').FirstOrDefault(a => a.StartsWith("--type="))}): "
+            + $"Seccomp {Seccomp} ({SeccompFilters} filters), NoNewPrivs {NoNewPrivs}, CapEff {CapEff}, "
+            + $"namespaces user {UserNamespace} pid {PidNamespace} net {NetworkNamespace}; "
+            + $"the worker's: Seccomp {worker.Seccomp} ({worker.SeccompFilters} filters), user {worker.UserNamespace} pid {worker.PidNamespace} net {worker.NetworkNamespace}";
 
         public static LinuxProcess Read(int pid)
         {
@@ -617,8 +720,16 @@ public class HtmlSandboxTests
             string Namespace(string name) => new FileInfo($"/proc/{pid}/ns/{name}").LinkTarget ?? "";
             string commandLine = File.ReadAllText($"/proc/{pid}/cmdline").Replace('\0', ' ').Trim();
             return new LinuxProcess(
-                pid, commandLine, Field("Seccomp"), Field("Seccomp_filters"), Field("NoNewPrivs"), Field("CapEff"),
-                Namespace("user"), Namespace("pid"), Namespace("net"));
+                pid,
+                commandLine,
+                Field("Seccomp"),
+                Field("Seccomp_filters"),
+                Field("NoNewPrivs"),
+                Field("CapEff"),
+                Namespace("user"),
+                Namespace("pid"),
+                Namespace("net")
+            );
         }
 
         // The processes below one, at any depth (the renderers are the zygote's children, which are the worker's grandchildren).
@@ -634,7 +745,8 @@ public class HtmlSandboxTests
 
                 try
                 {
-                    string? line = File.ReadLines(Path.Combine(directory, "status")).FirstOrDefault(l => l.StartsWith("PPid:", StringComparison.Ordinal));
+                    string? line = File.ReadLines(Path.Combine(directory, "status"))
+                        .FirstOrDefault(l => l.StartsWith("PPid:", StringComparison.Ordinal));
                     if (line is not null && int.TryParse(line[5..].Trim(), out int parent))
                     {
                         if (!children.TryGetValue(parent, out List<int>? list))
@@ -666,9 +778,7 @@ public class HtmlSandboxTests
                             found.Add(process);
                         }
                     }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
             }
 

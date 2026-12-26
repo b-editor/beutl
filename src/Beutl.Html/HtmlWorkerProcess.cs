@@ -34,7 +34,9 @@ internal sealed class HtmlWorkerExitedException(int exitCode, string message) : 
 /// that pages are drawn side by side. A crash of Chromium ends the worker and nothing else; the pages it held are
 /// gone, and the next call that needs a worker starts a new one.
 /// </remarks>
-[ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
+[ExcludeFromCodeCoverage(
+    Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF."
+)]
 public sealed class HtmlWorkerProcess : IDisposable
 {
     // The socket that Chromium makes for the lock on its profile, in a folder it names after itself in the temporary folder
@@ -67,13 +69,16 @@ public sealed class HtmlWorkerProcess : IDisposable
     public static HtmlWorkerProcess Shared => s_shared.Value;
 
     public HtmlWorkerProcess()
-        : this(CefInstallation.FindInstalledRoot, AppContext.BaseDirectory)
-    {
-    }
+        : this(CefInstallation.FindInstalledRoot, AppContext.BaseDirectory) { }
 
     /// <param name="hostLibrary">The DLL that CEF's bootstrap loads on Windows instead of the one next to the worker; for tests.</param>
     /// <param name="hostedWorker">The assembly that the bootstrap's DLL is told to run on Windows instead of the worker's; for tests.</param>
-    internal HtmlWorkerProcess(Func<string?> cefRoot, string baseDirectory, string? hostLibrary = null, string? hostedWorker = null)
+    internal HtmlWorkerProcess(
+        Func<string?> cefRoot,
+        string baseDirectory,
+        string? hostLibrary = null,
+        string? hostedWorker = null
+    )
     {
         _cefRoot = cefRoot;
         _baseDirectory = baseDirectory;
@@ -114,8 +119,8 @@ public sealed class HtmlWorkerProcess : IDisposable
     }
 
     /// <summary>Whether a worker is deployed in <paramref name="baseDirectory"/>.</summary>
-    public static bool IsWorkerAvailable(string baseDirectory)
-        => ResolveWorkerExecutable(baseDirectory, File.Exists) is not null;
+    public static bool IsWorkerAvailable(string baseDirectory) =>
+        ResolveWorkerExecutable(baseDirectory, File.Exists) is not null;
 
     /// <summary>
     /// Finds the worker's executable: the <c>CefWorker/</c> folder of a development build first, then the application folder itself.
@@ -127,13 +132,20 @@ public sealed class HtmlWorkerProcess : IDisposable
     internal static string? ResolveWorkerExecutable(string baseDirectory, Func<string, bool> fileExists)
     {
         string suffix = OperatingSystem.IsWindows() ? ".exe" : "";
-        foreach (string stem in new[]
-                 {
-                     Path.Combine(baseDirectory, "CefWorker", "Beutl.CefWorker"),
-                     Path.Combine(baseDirectory, "Beutl.CefWorker"),
-                 })
+        foreach (
+            string stem in new[]
+            {
+                Path.Combine(baseDirectory, "CefWorker", "Beutl.CefWorker"),
+                Path.Combine(baseDirectory, "Beutl.CefWorker"),
+            }
+        )
         {
-            if (fileExists(stem + suffix) && fileExists(stem + ".dll") && fileExists(stem + ".runtimeconfig.json") && fileExists(stem + ".deps.json"))
+            if (
+                fileExists(stem + suffix)
+                && fileExists(stem + ".dll")
+                && fileExists(stem + ".runtimeconfig.json")
+                && fileExists(stem + ".deps.json")
+            )
             {
                 return stem + suffix;
             }
@@ -164,7 +176,9 @@ public sealed class HtmlWorkerProcess : IDisposable
             if (_lastStartupFailure is not null && Environment.TickCount64 < _retryAfter)
             {
                 throw new HtmlWorkerException(
-                    $"The HTML renderer failed to start recently ({_lastStartupFailure.Message}); it is tried again shortly.", _lastStartupFailure);
+                    $"The HTML renderer failed to start recently ({_lastStartupFailure.Message}); it is tried again shortly.",
+                    _lastStartupFailure
+                );
             }
 
             try
@@ -179,7 +193,8 @@ public sealed class HtmlWorkerProcess : IDisposable
                 throw;
             }
 
-            return TryGetConnection() ?? throw new HtmlWorkerException("The HTML renderer stopped right after it started.");
+            return TryGetConnection()
+                ?? throw new HtmlWorkerException("The HTML renderer stopped right after it started.");
         }
         finally
         {
@@ -227,7 +242,9 @@ public sealed class HtmlWorkerProcess : IDisposable
         // Versions that nothing uses are deleted after a while.
         RuntimeComponentFiles.MarkUsed(Path.Combine(root, CefComponent.MarkerName));
         string worker = ResolveWorkerExecutable(_baseDirectory, File.Exists)
-            ?? throw new HtmlWorkerException("The HTML renderer (Beutl.CefWorker) is not deployed next to the application.");
+            ?? throw new HtmlWorkerException(
+                "The HTML renderer (Beutl.CefWorker) is not deployed next to the application."
+            );
 
         string launcher = worker;
         string? hostedWorker = null;
@@ -250,7 +267,11 @@ public sealed class HtmlWorkerProcess : IDisposable
         {
             // Chromium's sandbox on Windows is set up by CEF's bootstrap, which hosts the worker (see TryDeployBootstrap).
             string hostLibrary = _hostLibrary ?? Path.Combine(Path.GetDirectoryName(worker)!, HostLibraryName);
-            if (!_bootstrapDisabled && TryDeployBootstrap(root, hostLibrary, out string? bootstrap) && CanLoad(Path.ChangeExtension(bootstrap, ".dll")))
+            if (
+                !_bootstrapDisabled
+                && TryDeployBootstrap(root, hostLibrary, out string? bootstrap)
+                && CanLoad(Path.ChangeExtension(bootstrap, ".dll"))
+            )
             {
                 launcher = bootstrap;
                 hostedWorker = _hostedWorker ?? Path.ChangeExtension(worker, ".dll");
@@ -268,17 +289,28 @@ public sealed class HtmlWorkerProcess : IDisposable
         {
             await StartWorkerAsync(worker, launcher, hostedWorker, root, sandbox, ct);
         }
-        catch (Exception ex) when (hostedWorker is not null && ex is HtmlWorkerExitedException or System.ComponentModel.Win32Exception)
+        catch (Exception ex)
+            when (hostedWorker is not null && ex is HtmlWorkerExitedException or System.ComponentModel.Win32Exception)
         {
             // Nothing that draws a page is lost by running without the sandbox, as it ran before there was one; a system that does
             // not let the bootstrap start is not asked again by this process.
             _bootstrapDisabled = true;
-            s_logger.LogWarning(ex, "The HTML renderer did not start through CEF's sandbox bootstrap; it starts without the sandbox");
+            s_logger.LogWarning(
+                ex,
+                "The HTML renderer did not start through CEF's sandbox bootstrap; it starts without the sandbox"
+            );
             await StartWorkerAsync(worker, worker, null, root, sandbox: false, ct);
         }
     }
 
-    private async Task StartWorkerAsync(string worker, string launcher, string? hostedWorker, string root, bool sandbox, CancellationToken ct)
+    private async Task StartWorkerAsync(
+        string worker,
+        string launcher,
+        string? hostedWorker,
+        string root,
+        bool sandbox,
+        CancellationToken ct
+    )
     {
         // The pipe is a socket whose path is limited, so a temporary folder that is too long for it gets a short folder of its own
         // (#5822). The worker is given the result, a name or a path, and connects with it as it is.
@@ -288,9 +320,16 @@ public sealed class HtmlWorkerProcess : IDisposable
         // too long, so the worker is given a short folder instead (#5822). It and what it starts make everything of theirs there,
         // the profile folder included. On macOS Chromium makes that socket in the system's folder for the user's temporary files,
         // whatever TMPDIR is, and Windows has no such socket.
-        string? workerTemporaryFolder = OperatingSystem.IsLinux() ? PipeNames.ShortTemporaryFolderFor(ChromiumLockSocket) : null;
+        string? workerTemporaryFolder = OperatingSystem.IsLinux()
+            ? PipeNames.ShortTemporaryFolderFor(ChromiumLockSocket)
+            : null;
         var server = new NamedPipeServerStream(
-            pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            pipeName,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
         var logPump = new HtmlWorkerLogPump();
         Process? process = null;
         try
@@ -345,9 +384,16 @@ public sealed class HtmlWorkerProcess : IDisposable
                 await Task.Run(() => process.WaitForExit(2000), CancellationToken.None);
                 throw code switch
                 {
-                    2 => new HtmlRuntimeMissingException("CEF is not installed, or is incomplete, so HTML pages cannot be drawn."),
-                    5 => new HtmlWorkerException("The installed CEF is not the build the renderer was made for; install it again."),
-                    _ => new HtmlWorkerExitedException(code, $"The HTML renderer exited with code {code} while starting. {logPump.GetTail()}".Trim()),
+                    2 => new HtmlRuntimeMissingException(
+                        "CEF is not installed, or is incomplete, so HTML pages cannot be drawn."
+                    ),
+                    5 => new HtmlWorkerException(
+                        "The installed CEF is not the build the renderer was made for; install it again."
+                    ),
+                    _ => new HtmlWorkerExitedException(
+                        code,
+                        $"The HTML renderer exited with code {code} while starting. {logPump.GetTail()}".Trim()
+                    ),
                 };
             }
 
@@ -366,13 +412,19 @@ public sealed class HtmlWorkerProcess : IDisposable
                 ?? throw new HtmlWorkerException("The HTML renderer closed the connection while starting.");
             if (handshake.Type != MessageType.HandshakeAck)
             {
-                throw new HtmlWorkerException($"The HTML renderer answered with {handshake.Type} instead of a handshake.");
+                throw new HtmlWorkerException(
+                    $"The HTML renderer answered with {handshake.Type} instead of a handshake."
+                );
             }
 
-            if (handshake.GetPayload<HandshakeMessage>() is { } hello && hello.ProtocolVersion != ProtocolConstants.CurrentVersion)
+            if (
+                handshake.GetPayload<HandshakeMessage>() is { } hello
+                && hello.ProtocolVersion != ProtocolConstants.CurrentVersion
+            )
             {
                 throw new HtmlWorkerException(
-                    $"The HTML renderer speaks protocol {hello.ProtocolVersion}, this application {ProtocolConstants.CurrentVersion}.");
+                    $"The HTML renderer speaks protocol {hello.ProtocolVersion}, this application {ProtocolConstants.CurrentVersion}."
+                );
             }
 
             connection.StartMultiplexedReceive();
@@ -393,7 +445,12 @@ public sealed class HtmlWorkerProcess : IDisposable
                 OnExited(generation);
             }
 
-            s_logger.LogInformation("HTML renderer started (process {Pid}, generation {Generation}, sandbox {Sandbox})", process.Id, generation, sandbox ? "on" : "off");
+            s_logger.LogInformation(
+                "HTML renderer started (process {Pid}, generation {Generation}, sandbox {Sandbox})",
+                process.Id,
+                generation,
+                sandbox ? "on" : "off"
+            );
         }
         catch
         {
@@ -442,17 +499,21 @@ public sealed class HtmlWorkerProcess : IDisposable
     internal void OnDroppedResponse(IpcConnection connection, IpcMessage message)
     {
         s_logger.LogWarning("Dropped IPC response {Id} {Type}", message.Id, message.Type);
-        if (message.Type == MessageType.OpenHtmlPageResult
+        if (
+            message.Type == MessageType.OpenHtmlPageResult
             && message.Error is null
-            && message.GetPayload<HtmlOpenPageResponse>() is { PageId: > 0 } opened)
+            && message.GetPayload<HtmlOpenPageResponse>() is { PageId: > 0 } opened
+        )
         {
             // This runs on the connection's receive loop, which has to go on to read the answer to the close.
             _ = CloseAbandonedPageAsync(connection, opened.PageId);
         }
-        else if (OperatingSystem.IsWindows()
+        else if (
+            OperatingSystem.IsWindows()
             && message.Type == MessageType.RenderHtmlFrameResult
             && message.Error is null
-            && message.GetPayload<HtmlRenderFrameResponse>() is { SharedTexture.Handle: not 0 } rendered)
+            && message.GetPayload<HtmlRenderFrameResponse>() is { SharedTexture.Handle: not 0 } rendered
+        )
         {
             // Only Windows gives this process a handle of its own; a macOS surface is looked up by its id and holds nothing here.
             HtmlPageFrame.CloseHandle((nint)rendered.SharedTexture.Handle);
@@ -465,12 +526,18 @@ public sealed class HtmlWorkerProcess : IDisposable
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             await connection.SendAndReceiveAsync(
-                IpcMessage.Create(connection.NextId(), MessageType.CloseHtmlPage, new HtmlClosePageRequest { PageId = pageId }),
-                limit.Token);
+                IpcMessage.Create(
+                    connection.NextId(),
+                    MessageType.CloseHtmlPage,
+                    new HtmlClosePageRequest { PageId = pageId }
+                ),
+                limit.Token
+            );
             s_logger.LogInformation("Closed page {PageId}, whose open was cancelled", pageId);
             AbandonedPageClosed?.Invoke(pageId);
         }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or FFmpegWorkerException)
+        catch (Exception ex)
+            when (ex is IOException or OperationCanceledException or ObjectDisposedException or FFmpegWorkerException)
         {
             // The worker is gone, and the page with it.
         }
@@ -479,7 +546,9 @@ public sealed class HtmlWorkerProcess : IDisposable
     private const string HostLibraryName = "Beutl.CefWorker.Host.dll";
     private const string HostPrefix = "BeutlCefHost-";
     private static readonly TimeSpan s_staleHostAge = TimeSpan.FromMinutes(10);
-    private static readonly System.Text.RegularExpressions.Regex s_hostFileName = new(@"^BeutlCefHost-[0-9a-f]{12}\.(exe|dll)(\.[0-9a-f]{32}\.tmp)?$");
+    private static readonly System.Text.RegularExpressions.Regex s_hostFileName = new(
+        @"^BeutlCefHost-[0-9a-f]{12}\.(exe|dll)(\.[0-9a-f]{32}\.tmp)?$"
+    );
 
     /// <summary>
     /// Makes the executable that a worker is started through on Windows, where Chromium's sandbox is set up by CEF's bootstrap:
@@ -499,14 +568,18 @@ public sealed class HtmlWorkerProcess : IDisposable
         if (!File.Exists(bootstrap) || !File.Exists(hostLibrary))
         {
             s_logger.LogWarning(
-                "CEF's sandbox bootstrap ({Bootstrap}) or its client DLL ({Library}) is missing; the renderer runs without the sandbox", bootstrap, hostLibrary);
+                "CEF's sandbox bootstrap ({Bootstrap}) or its client DLL ({Library}) is missing; the renderer runs without the sandbox",
+                bootstrap,
+                hostLibrary
+            );
             return false;
         }
 
         try
         {
             string release = CefLayout.ReleaseDirectory(root);
-            string stem = HostPrefix + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(hostLibrary)).AsSpan(0, 6));
+            string stem =
+                HostPrefix + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(hostLibrary)).AsSpan(0, 6));
             PlaceCopy(hostLibrary, Path.Combine(release, stem + ".dll"));
             PlaceCopy(bootstrap, Path.Combine(release, stem + ".exe"));
             RemoveStaleHosts(release, stem);
@@ -515,7 +588,11 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            s_logger.LogWarning(ex, "The sandbox's bootstrap could not be placed in {Root}; the renderer runs without the sandbox", root);
+            s_logger.LogWarning(
+                ex,
+                "The sandbox's bootstrap could not be placed in {Root}; the renderer runs without the sandbox",
+                root
+            );
             return false;
         }
     }
@@ -530,7 +607,10 @@ public sealed class HtmlWorkerProcess : IDisposable
             return true;
         }
 
-        s_logger.LogWarning("{Library} cannot be loaded, so CEF's bootstrap could not load it either; the renderer runs without the sandbox", library);
+        s_logger.LogWarning(
+            "{Library} cannot be loaded, so CEF's bootstrap could not load it either; the renderer runs without the sandbox",
+            library
+        );
         return false;
     }
 
@@ -557,9 +637,7 @@ public sealed class HtmlWorkerProcess : IDisposable
             {
                 File.Delete(temporary);
             }
-            catch (Exception inner) when (inner is IOException or UnauthorizedAccessException)
-            {
-            }
+            catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
 
             // Another process placed the same file first, and is running it.
             if (!SameContent(source, destination))
@@ -589,7 +667,10 @@ public sealed class HtmlWorkerProcess : IDisposable
         {
             var first = new FileInfo(a);
             var second = new FileInfo(b);
-            return first.Exists && second.Exists && first.Length == second.Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
+            return first.Exists
+                && second.Exists
+                && first.Length == second.Length
+                && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -632,12 +713,18 @@ public sealed class HtmlWorkerProcess : IDisposable
     internal static bool TryLinkLauncher(string root, string worker, out string link)
     {
         string target = Path.GetFullPath(worker);
-        link = Path.Combine(root, LauncherPrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(target)).AsSpan(0, 4)));
+        link = Path.Combine(
+            root,
+            LauncherPrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(target)).AsSpan(0, 4))
+        );
         try
         {
             RemoveStaleLaunchers(root, link);
             var existing = new FileInfo(link);
-            if (existing.LinkTarget is { } current && string.Equals(Path.GetFullPath(current, root), target, StringComparison.Ordinal))
+            if (
+                existing.LinkTarget is { } current
+                && string.Equals(Path.GetFullPath(current, root), target, StringComparison.Ordinal)
+            )
             {
                 return true;
             }
@@ -652,7 +739,11 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            s_logger.LogWarning(ex, "The renderer could not be linked into {Root}; its processes run without the macOS sandbox", root);
+            s_logger.LogWarning(
+                ex,
+                "The renderer could not be linked into {Root}; its processes run without the macOS sandbox",
+                root
+            );
             return false;
         }
     }
@@ -683,8 +774,13 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
-    private static void ObserveFault(Task task)
-        => _ = task.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    private static void ObserveFault(Task task) =>
+        _ = task.ContinueWith(
+            static t => _ = t.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default
+        );
 
     private static void KillQuietly(Process process)
     {
@@ -695,9 +791,7 @@ public sealed class HtmlWorkerProcess : IDisposable
                 process.Kill(entireProcessTree: true);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
     }
 
     /// <summary>Ends the worker at once, as when it does not answer. The next call that needs it starts another.</summary>
@@ -736,9 +830,7 @@ public sealed class HtmlWorkerProcess : IDisposable
                 // Keep both ends of the pipe alive while the worker closes pages, shuts down CEF and removes its profile.
                 process.WaitForExit(2000);
             }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-            {
-            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         }
 
         connection?.Dispose();
@@ -775,9 +867,7 @@ public sealed class HtmlWorkerProcess : IDisposable
             {
                 connection.SendAsync(IpcMessage.CreateSimple(0, MessageType.Shutdown)).AsTask().Wait(2000);
             }
-            catch (Exception ex) when (ex is IOException or AggregateException or ObjectDisposedException)
-            {
-            }
+            catch (Exception ex) when (ex is IOException or AggregateException or ObjectDisposedException) { }
         }
     }
 }

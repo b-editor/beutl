@@ -24,12 +24,14 @@ public partial class Scene
         GroupElement? group = isInScene ? GroupElement.Of(element) : null;
         if (index < 0)
         {
-            if (group is not { } added) return;
+            if (group is not { } added)
+                return;
             _groupElements = [.. groups, added];
         }
         else if (group is { } changed)
         {
-            if (changed == groups[index]) return;
+            if (changed == groups[index])
+                return;
             _groupElements = [.. groups[..index], changed, .. groups[(index + 1)..]];
         }
         else
@@ -54,15 +56,16 @@ public partial class Scene
     }
 
     // Whether the element may not be put there: the layer is locked, or a group that it would join.
-    internal bool IsPlaceLocked(Element element, int layer, TimeRange range)
-        => IsLayerLocked(layer) || IsInLockedGroup(element, layer, range);
+    internal bool IsPlaceLocked(Element element, int layer, TimeRange range) =>
+        IsLayerLocked(layer) || IsInLockedGroup(element, layer, range);
 
     internal bool IsInLockedGroup(Element element) => IsInLockedGroup(element, element.ZIndex.Value, element.Range);
 
     // Whether a locked group holds the element at that place. It locks everything in it, down through the groups in it.
     private bool IsInLockedGroup(Element element, int layer, TimeRange range)
     {
-        if (!_hasLockedGroup) return false;
+        if (!_hasLockedGroup)
+            return false;
 
         // Groups that are in one another all hold it, so each is asked only once.
         var holders = new List<GroupElement>();
@@ -70,36 +73,46 @@ public partial class Scene
         for (int i = 0; i < holders.Count; i++)
         {
             Element holder = holders[i].Element;
-            if (holder.IsLocked.Value) return true;
+            if (holder.IsLocked.Value)
+                return true;
             AddHolders(holder, holder.ZIndex.Value, holder.Range);
         }
 
         return false;
 
-        void AddHolders(Element held, int row, TimeRange time)
-            => holders.AddRange(_groupElements.Where(group => group.Span.Holds(held, row, time) && !holders.Contains(group)));
+        void AddHolders(Element held, int row, TimeRange time) =>
+            holders.AddRange(
+                _groupElements.Where(group => group.Span.Holds(held, row, time) && !holders.Contains(group))
+            );
     }
 
     // Whether the row is one of a locked group for a part of that time, whatever is to go there.
-    internal bool IsInLockedGroup(int layer, TimeRange range)
-        => _hasLockedGroup && Array.Exists(_groupElements, group =>
-            layer > group.Layer && layer <= group.LastLayer && group.Element.Range.Intersects(range)
-            && (group.Element.IsLocked.Value || IsInLockedGroup(group.Element)));
+    internal bool IsInLockedGroup(int layer, TimeRange range) =>
+        _hasLockedGroup
+        && Array.Exists(_groupElements, group =>
+            layer > group.Layer
+            && layer <= group.LastLayer
+            && group.Element.Range.Intersects(range)
+            && (group.Element.IsLocked.Value || IsInLockedGroup(group.Element))
+        );
 
     // The elements and everything in the groups among them.
     internal HashSet<Element> IncludeGroupContents(IEnumerable<Element> elements)
     {
         var included = new HashSet<Element>(elements);
-        if (_groupElements.Length == 0) return included;
+        if (_groupElements.Length == 0)
+            return included;
 
         var open = new Queue<Element>(included);
         while (open.TryDequeue(out Element? element))
         {
-            if (!ReferenceEquals(element.HierarchicalParent, this) || GroupElement.Of(element) is not { } group) continue;
+            if (!ReferenceEquals(element.HierarchicalParent, this) || GroupElement.Of(element) is not { } group)
+                continue;
 
             foreach (Element member in group.GetMembers(this))
             {
-                if (included.Add(member)) open.Enqueue(member);
+                if (included.Add(member))
+                    open.Enqueue(member);
             }
         }
 
@@ -113,20 +126,27 @@ public partial class Scene
         HashSet<Element> asked = [.. elements];
         SceneElementIndex index = ElementIndex;
         HashSet<Element>[] contents =
-            [.. asked.Where(element => GroupElement.Of(element) is not null).Select(element => IncludeGroupContents([element]))];
+        [
+            .. asked
+                .Where(element => GroupElement.Of(element) is not null)
+                .Select(element => IncludeGroupContents([element])),
+        ];
         while (true)
         {
             HashSet<Element> moving = [.. asked, .. contents.SelectMany(content => content)];
             // What stays can be in the way of the content of another group.
             HashSet<Element>[] withRoom = [.. contents.Where(content => content.All(HasRoom))];
-            if (withRoom.Length == contents.Length) return moving;
+            if (withRoom.Length == contents.Length)
+                return moving;
             contents = withRoom;
 
-            bool HasRoom(Element element)
-                => asked.Contains(element)
-                   || (!IsElementLocked(element)
-                       && element.Start.Value + delta >= MediaTime.Zero
-                       && !index.Intersects(element.ZIndex.Value, element.Range.AddStart(delta), moving));
+            bool HasRoom(Element element) =>
+                asked.Contains(element)
+                || (
+                    !IsElementLocked(element)
+                    && element.Start.Value + delta >= MediaTime.Zero
+                    && !index.Intersects(element.ZIndex.Value, element.Range.AddStart(delta), moving)
+                );
         }
     }
 }

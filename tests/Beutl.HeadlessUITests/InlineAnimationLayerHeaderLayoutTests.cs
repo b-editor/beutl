@@ -27,7 +27,9 @@ public sealed class InlineAnimationLayerHeaderLayoutTests
     [TestCase(100, InlineAnimationLayerHeaderLayout.Name)]
     [TestCase(14, InlineAnimationLayerHeaderLayout.HandleOnly)]
     public async Task A_narrow_inline_header_hides_its_buttons_and_offers_them_on_the_handle(
-        double width, InlineAnimationLayerHeaderLayout expected)
+        double width,
+        InlineAnimationLayerHeaderLayout expected
+    )
     {
         await TestReset.ResetShellAsync();
         using TimelineTestHost host = await CreateHostAsync("inline-header-layout");
@@ -43,12 +45,27 @@ public sealed class InlineAnimationLayerHeaderLayoutTests
         Assert.Multiple(() =>
         {
             Assert.That(header.HeaderLayout, Is.EqualTo(expected));
-            Assert.That(root.ColumnDefinitions[0].Width.Value, Is.EqualTo(expected == InlineAnimationLayerHeaderLayout.Full ? 14 : 0));
-            Assert.That(header.FindControl<TextBox>("NameTextBox")!.IsVisible, Is.EqualTo(expected >= InlineAnimationLayerHeaderLayout.Name));
-            Assert.That(header.FindControl<Button>("CloseButton")!.IsVisible, Is.EqualTo(expected >= InlineAnimationLayerHeaderLayout.CloseOnly));
-            Assert.That(header.FindControl<Button>("OpenButton")!.IsVisible, Is.EqualTo(expected >= InlineAnimationLayerHeaderLayout.Compact));
+            Assert.That(
+                root.ColumnDefinitions[0].Width.Value,
+                Is.EqualTo(expected == InlineAnimationLayerHeaderLayout.Full ? 14 : 0)
+            );
+            Assert.That(
+                header.FindControl<TextBox>("NameTextBox")!.IsVisible,
+                Is.EqualTo(expected >= InlineAnimationLayerHeaderLayout.Name)
+            );
+            Assert.That(
+                header.FindControl<Button>("CloseButton")!.IsVisible,
+                Is.EqualTo(expected >= InlineAnimationLayerHeaderLayout.CloseOnly)
+            );
+            Assert.That(
+                header.FindControl<Button>("OpenButton")!.IsVisible,
+                Is.EqualTo(expected >= InlineAnimationLayerHeaderLayout.Compact)
+            );
             Assert.That(handle.IsEffectivelyVisible && handle.Bounds.Width > 0, Is.True);
-            Assert.That(handle.Bounds.X, Is.EqualTo(expected == InlineAnimationLayerHeaderLayout.Full ? 14 : 0).Within(0.5));
+            Assert.That(
+                handle.Bounds.X,
+                Is.EqualTo(expected == InlineAnimationLayerHeaderLayout.Full ? 14 : 0).Within(0.5)
+            );
         });
 
         // Compact hides only the indent, which no menu item stands for, so the handle has no menu there.
@@ -62,14 +79,20 @@ public sealed class InlineAnimationLayerHeaderLayoutTests
         var menu = (FAMenuFlyout)handle.ContextFlyout!;
         menu.ShowAt(handle);
         HeadlessTestHelpers.Render(2);
-        HeadlessCapture.SaveIfRequested(menu.Popup.Child!, nameof(InlineAnimationLayerHeaderLayoutTests), $"menu-{width}");
-        string[] shown = menu.Items.OfType<FAMenuFlyoutItem>()
+        HeadlessCapture.SaveIfRequested(
+            menu.Popup.Child!,
+            nameof(InlineAnimationLayerHeaderLayoutTests),
+            $"menu-{width}"
+        );
+        string[] shown = menu
+            .Items.OfType<FAMenuFlyoutItem>()
             .Where(item => item.IsVisible)
             .Select(item => item.Text!)
             .ToArray();
-        string[] expectedItems = expected == InlineAnimationLayerHeaderLayout.CloseOnly
-            ? [Strings.OpenInTab]
-            : [Strings.Close, Strings.OpenInTab];
+        string[] expectedItems =
+            expected == InlineAnimationLayerHeaderLayout.CloseOnly
+                ? [Strings.OpenInTab]
+                : [Strings.Close, Strings.OpenInTab];
         Assert.That(shown, Is.EqualTo(expectedItems));
         menu.Hide();
     }
@@ -137,7 +160,9 @@ public sealed class InlineAnimationLayerHeaderLayoutTests
     [TestCase(80, InlineAnimationLayerHeaderLayout.Name)]
     [TestCase(79, InlineAnimationLayerHeaderLayout.HandleOnly)]
     public void The_inline_layout_steps_where_its_controls_stop_fitting(
-        double width, InlineAnimationLayerHeaderLayout expected)
+        double width,
+        InlineAnimationLayerHeaderLayout expected
+    )
     {
         Assert.That(InlineAnimationLayerHeader.GetLayout(width), Is.EqualTo(expected));
     }
@@ -146,23 +171,28 @@ public sealed class InlineAnimationLayerHeaderLayoutTests
     {
         var shape = new RectShape();
         TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            name, MediaTime.FromSeconds(10),
+            name,
+            MediaTime.FromSeconds(10),
             [
-                new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                    new ElementSource.EngineObject(() => shape))
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => shape)
+                ),
             ],
-            theme: ThemeVariant.Dark);
+            theme: ThemeVariant.Dark
+        );
 
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(0.5) },
-            Value = { Value = 100 }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         host.Model.AttachInline(
             new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape),
-            host.Scene.Children.Single());
+            host.Scene.Children.Single()
+        );
         HeadlessTestHelpers.Render(3);
         return host;
     }
@@ -186,7 +216,8 @@ public sealed class InlineAnimationLayerHeaderLayoutTests
         var menu = (FAMenuFlyout)handle.ContextFlyout!;
         menu.ShowAt(handle);
         HeadlessTestHelpers.Render(2);
-        FAMenuFlyoutItem item = menu.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem item = menu
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(candidate => candidate.IsVisible && candidate.Text == itemText);
         HeadlessTestHelpers.Click(item, move: true);
         HeadlessTestHelpers.Render(2);

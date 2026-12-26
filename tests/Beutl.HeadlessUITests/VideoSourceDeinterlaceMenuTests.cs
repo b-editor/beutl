@@ -34,10 +34,33 @@ public sealed class VideoSourceDeinterlaceMenuTests
     private static readonly TimeSpan s_statusTimeout = TimeSpan.FromSeconds(30);
 
     [AvaloniaTest]
-    [TestCase("en", "Deinterlace", "Off", "Auto", "On", "Decoder does not support deinterlacing", "Checking each frame")]
-    [TestCase("ja", "インターレース解除", "無効", "自動", "有効", "デコーダーがインターレース解除に非対応", "フレームごとに自動判定")]
+    [TestCase(
+        "en",
+        "Deinterlace",
+        "Off",
+        "Auto",
+        "On",
+        "Decoder does not support deinterlacing",
+        "Checking each frame"
+    )]
+    [TestCase(
+        "ja",
+        "インターレース解除",
+        "無効",
+        "自動",
+        "有効",
+        "デコーダーがインターレース解除に非対応",
+        "フレームごとに自動判定"
+    )]
     public async Task SourceMenuAppliesSettingsAndReportsUnsupportedDecoder(
-        string culture, string label, string offLabel, string autoLabel, string onLabel, string warning, string autoStatus)
+        string culture,
+        string label,
+        string offLabel,
+        string autoLabel,
+        string onLabel,
+        string warning,
+        string autoStatus
+    )
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
@@ -51,19 +74,26 @@ public sealed class VideoSourceDeinterlaceMenuTests
         var decoders = new DecoderRegistry(new());
         var decoder = new TestDecoder();
         decoders.Register(decoder);
-        var (model, control) = PropertyEditorTestHost.CreateControl(PropertyAdapterFactory.CreateAdapter(video.Source, video));
+        var (model, control) = PropertyEditorTestHost.CreateControl(
+            PropertyAdapterFactory.CreateAdapter(video.Source, video)
+        );
         using var vm = (VideoSourceEditorViewModel)model;
         FAMenuFlyout? observedFlyout = null;
         var openStatesDuringProbe = new List<bool>();
-        vm.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(HistoryManager), history.History), (typeof(Element), element), (typeof(DecoderRegistry), decoders))
-        {
-            OnServiceRequested = type =>
+        vm.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(Element), element),
+                (typeof(DecoderRegistry), decoders)
+            )
             {
-                if (type == typeof(DecoderRegistry) && observedFlyout is { } currentFlyout)
-                    openStatesDuringProbe.Add(currentFlyout.IsOpen);
+                OnServiceRequested = type =>
+                {
+                    if (type == typeof(DecoderRegistry) && observedFlyout is { } currentFlyout)
+                        openStatesDuringProbe.Add(currentFlyout.IsOpen);
+                },
             }
-        });
+        );
         var window = CreateWindow(control);
         try
         {
@@ -96,16 +126,22 @@ public sealed class VideoSourceDeinterlaceMenuTests
 
             OpenMenu(button);
             var status = submenu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "deinterlaceStatusItem");
-            await WaitForStatusAsync(flyout, status, warning,
-                "The unsupported decoder's status did not appear after choosing On and opening the menu.");
+            await WaitForStatusAsync(
+                flyout,
+                status,
+                warning,
+                "The unsupported decoder's status did not appear after choosing On and opening the menu."
+            );
             OpenSubmenu(submenu);
             Assert.That(status.IsEffectivelyVisible, Is.True);
             Assert.That(status.IsEnabled, Is.False);
             Assert.That(children.Select(child => child.IsEnabled), Is.All.True);
             Capture(TopLevel.GetTopLevel(status)!, $"deinterlace-unsupported-{culture}.png");
             OpenSubmenu(children[0]);
-            Capture(TopLevel.GetTopLevel(children[0].Items.OfType<FARadioMenuFlyoutItem>().First())!,
-                $"deinterlace-field-order-{culture}.png");
+            Capture(
+                TopLevel.GetTopLevel(children[0].Items.OfType<FARadioMenuFlyoutItem>().First())!,
+                $"deinterlace-field-order-{culture}.png"
+            );
             ClickRadio(children[0], DeinterlaceFieldOrder.BottomFieldFirst);
             Assert.That(video.DeinterlaceFieldOrder.Value, Is.EqualTo(DeinterlaceFieldOrder.BottomFieldFirst));
 
@@ -117,19 +153,29 @@ public sealed class VideoSourceDeinterlaceMenuTests
             OpenSubmenu(submenu);
             OpenSubmenu(children[2]);
             ClickRadio(children[2], DeinterlaceFrameRateMode.Field);
-            var edited = new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.BottomFieldFirst,
-                DeinterlaceMethod.Yadif, DeinterlaceFrameRateMode.Field);
+            var edited = new VideoDeinterlaceOptions(
+                DeinterlaceMode.On,
+                DeinterlaceFieldOrder.BottomFieldFirst,
+                DeinterlaceMethod.Yadif,
+                DeinterlaceFrameRateMode.Field
+            );
             Assert.That(video.GetDeinterlaceOptions(), Is.EqualTo(edited));
             Assert.That(history.History.UndoCount, Is.EqualTo(4));
 
             var json = CoreSerializer.SerializeToJsonObject(video);
-            Assert.That(((SourceVideo)CoreSerializer.DeserializeFromJsonObject(json, typeof(SourceVideo))).GetDeinterlaceOptions(),
-                Is.EqualTo(edited));
+            Assert.That(
+                (
+                    (SourceVideo)CoreSerializer.DeserializeFromJsonObject(json, typeof(SourceVideo))
+                ).GetDeinterlaceOptions(),
+                Is.EqualTo(edited)
+            );
 
             history.History.Undo();
             OpenMenu(button);
-            Assert.That(children[2].Items.OfType<FARadioMenuFlyoutItem>().Single(item => item.IsChecked).Tag,
-                Is.EqualTo(DeinterlaceFrameRateMode.Frame));
+            Assert.That(
+                children[2].Items.OfType<FARadioMenuFlyoutItem>().Single(item => item.IsChecked).Tag,
+                Is.EqualTo(DeinterlaceFrameRateMode.Frame)
+            );
             flyout.Hide();
             history.History.Redo();
             Assert.That(video.GetDeinterlaceOptions(), Is.EqualTo(edited));
@@ -146,10 +192,17 @@ public sealed class VideoSourceDeinterlaceMenuTests
             video.DeinterlaceMode.Value = DeinterlaceMode.Auto;
             openStatesDuringProbe.Clear();
             OpenMenu(button);
-            Assert.That(openStatesDuringProbe, Is.EqualTo(new[] { true }),
-                "A fast probe must not finish before the flyout is open.");
-            await WaitForStatusAsync(flyout, status, autoStatus,
-                "The automatic status did not appear after setting the mode to Auto and opening the menu again.");
+            Assert.That(
+                openStatesDuringProbe,
+                Is.EqualTo(new[] { true }),
+                "A fast probe must not finish before the flyout is open."
+            );
+            await WaitForStatusAsync(
+                flyout,
+                status,
+                autoStatus,
+                "The automatic status did not appear after setting the mode to Auto and opening the menu again."
+            );
             OpenSubmenu(submenu);
             Capture(TopLevel.GetTopLevel(status)!, $"deinterlace-auto-{culture}.png");
             flyout.Hide();
@@ -183,16 +236,22 @@ public sealed class VideoSourceDeinterlaceMenuTests
         }
     }
 
-    internal static Window CreateWindow(Control control) => new()
-    {
-        Content = new Border { Child = control, Padding = new Avalonia.Thickness(12) },
-        Width = 420,
-        Height = 360,
-    };
+    internal static Window CreateWindow(Control control) =>
+        new()
+        {
+            Content = new Border { Child = control, Padding = new Avalonia.Thickness(12) },
+            Width = 420,
+            Height = 360,
+        };
 
-    internal static Button MenuButton(Control editor)
-        => editor.GetVisualDescendants().OfType<PropertyEditorMenu>().Single()
-            .GetVisualDescendants().OfType<Button>().Single();
+    internal static Button MenuButton(Control editor) =>
+        editor
+            .GetVisualDescendants()
+            .OfType<PropertyEditorMenu>()
+            .Single()
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .Single();
 
     internal static FAMenuFlyout OpenMenu(Button button)
     {
@@ -202,8 +261,8 @@ public sealed class VideoSourceDeinterlaceMenuTests
         return flyout;
     }
 
-    internal static FAMenuFlyoutSubItem DeinterlaceSubmenu(FAMenuFlyout flyout)
-        => flyout.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == "deinterlaceMenu");
+    internal static FAMenuFlyoutSubItem DeinterlaceSubmenu(FAMenuFlyout flyout) =>
+        flyout.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == "deinterlaceMenu");
 
     internal static void OpenSubmenu(FAMenuFlyoutSubItem submenu)
     {
@@ -219,20 +278,27 @@ public sealed class VideoSourceDeinterlaceMenuTests
         HeadlessTestHelpers.Click(item, move: true, ticks: 3);
     }
 
-    private static async Task WaitForStatusAsync(FAMenuFlyout flyout, FAMenuFlyoutItem status, string expected, string step)
+    private static async Task WaitForStatusAsync(
+        FAMenuFlyout flyout,
+        FAMenuFlyoutItem status,
+        string expected,
+        string step
+    )
     {
         try
         {
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => status.IsVisible && status.Text == expected,
-                s_statusTimeout);
+                s_statusTimeout
+            );
         }
         catch (TimeoutException ex)
         {
             throw new TimeoutException(
-                $"{step} The menu is open: {flyout.IsOpen}; the status item is visible: {status.IsVisible}; " +
-                $"its text is '{status.Text ?? "<null>"}' instead of '{expected}'.",
-                ex);
+                $"{step} The menu is open: {flyout.IsOpen}; the status item is visible: {status.IsVisible}; "
+                    + $"its text is '{status.Text ?? "<null>"}' instead of '{expected}'.",
+                ex
+            );
         }
     }
 
@@ -251,28 +317,45 @@ public sealed class VideoSourceDeinterlaceMenuTests
     {
         public string Name => "Test decoder";
         public bool SupportsAuto { get; set; }
-        public DecoderCapabilities Capabilities => SupportsAuto
-            ? DecoderCapabilities.DeinterlaceAuto | DecoderCapabilities.DeinterlaceYadif
-                | DecoderCapabilities.DeinterlaceFieldOrderOverride | DecoderCapabilities.DeinterlaceDoubleRate
-            : DecoderCapabilities.None;
+        public DecoderCapabilities Capabilities =>
+            SupportsAuto
+                ? DecoderCapabilities.DeinterlaceAuto
+                    | DecoderCapabilities.DeinterlaceYadif
+                    | DecoderCapabilities.DeinterlaceFieldOrderOverride
+                    | DecoderCapabilities.DeinterlaceDoubleRate
+                : DecoderCapabilities.None;
+
         public IEnumerable<string> VideoExtensions() => [".mp4"];
+
         public IEnumerable<string> AudioExtensions() => [];
-        public MediaReader Open(string file, MediaOptions options)
-            => new TestReader(SupportsAuto && options.Deinterlace.Mode == DeinterlaceMode.Auto);
+
+        public MediaReader Open(string file, MediaOptions options) =>
+            new TestReader(SupportsAuto && options.Deinterlace.Mode == DeinterlaceMode.Auto);
     }
 
     private sealed class TestReader(bool automatic) : MediaReader
     {
-        public override VideoStreamInfo VideoInfo { get; } = new("test", 60, new PixelSize(64, 32), new Rational(30, 1))
-        {
-            DetectedFieldOrder = automatic ? VideoFieldOrder.Progressive : VideoFieldOrder.TopFieldFirst,
-            DeinterlaceStatus = automatic ? DeinterlaceApplicationStatus.Applied : DeinterlaceApplicationStatus.Off,
-        };
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("test", 60, new PixelSize(64, 32), new Rational(30, 1))
+            {
+                DetectedFieldOrder = automatic ? VideoFieldOrder.Progressive : VideoFieldOrder.TopFieldFirst,
+                DeinterlaceStatus = automatic ? DeinterlaceApplicationStatus.Applied : DeinterlaceApplicationStatus.Off,
+            };
 
         public override bool HasVideo => true;
         public override bool HasAudio => false;
         public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
-        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) { image = null; return false; }
-        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) { sound = null; return false; }
+
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
+        {
+            image = null;
+            return false;
+        }
+
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+        {
+            sound = null;
+            return false;
+        }
     }
 }

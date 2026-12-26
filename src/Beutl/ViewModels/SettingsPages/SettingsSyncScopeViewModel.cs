@@ -34,6 +34,7 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
     private readonly SettingsSyncService? _service;
     private readonly GlobalConfiguration _configuration;
     private readonly CompositeDisposable _disposables = [];
+
     // The rows of synced settings the page shown has, and its rows of settings that are not synced.
     private readonly List<SettingsSyncRowViewModel> _rows = [];
     private readonly List<SettingsSyncRowViewModel> _otherRows = [];
@@ -42,8 +43,10 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
     private readonly SettingsSyncScopeOption _thisEnvironment;
     private SettingsSyncScopeOption _selected;
     private DispatcherTimer? _editRefreshTimer;
+
     // The environments as the last refresh read them, for the rows that attach before the next one.
     private IReadOnlyList<SettingsSyncEnvironmentInfo>? _environments;
+
     // The other environment being edited, while one is chosen.
     private SettingsSyncEnvironmentEditSession? _session;
     private bool _isOpen;
@@ -55,7 +58,9 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         _service = service;
         _configuration = configuration;
         _allEnvironments = new SettingsSyncScopeOption(
-            SettingsSyncEditScope.AllEnvironments, SettingsStrings.SettingsScope_AllEnvironments);
+            SettingsSyncEditScope.AllEnvironments,
+            SettingsStrings.SettingsScope_AllEnvironments
+        );
         _thisEnvironment = new SettingsSyncScopeOption(SettingsSyncEditScope.ThisEnvironment, ThisEnvironmentLabel());
         _options = [_allEnvironments, _thisEnvironment];
         Options = new ReadOnlyObservableCollection<SettingsSyncScopeOption>(_options);
@@ -231,19 +236,20 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
     }
 
     // For the environment the row is shown for: the chosen one, or else this one.
-    internal Task UseDefaultAsync(string key)
-        => RunAsync(service => _session is { } session ? session.UseDefaultAsync(key) : service.UseDefaultAsync(key));
+    internal Task UseDefaultAsync(string key) =>
+        RunAsync(service => _session is { } session ? session.UseDefaultAsync(key) : service.UseDefaultAsync(key));
 
-    internal Task SetEveryEnvironmentAsync(string key, JsonNode? value)
-        => RunAsync(service => service.SetEveryEnvironmentAsync(key, value?.DeepClone()));
+    internal Task SetEveryEnvironmentAsync(string key, JsonNode? value) =>
+        RunAsync(service => service.SetEveryEnvironmentAsync(key, value?.DeepClone()));
 
     private static bool IsOn(SettingsSyncStatus status)
         // Stopped still lists its documents, but nothing is recorded until sync is turned on again.
-        => status.Kind is not (SettingsSyncStatusKind.Off or SettingsSyncStatusKind.Stopped)
-           && status.EnabledDocuments?.Contains(SettingsSyncSettingsDocument.DocumentName) == true;
+        =>
+        status.Kind is not (SettingsSyncStatusKind.Off or SettingsSyncStatusKind.Stopped)
+        && status.EnabledDocuments?.Contains(SettingsSyncSettingsDocument.DocumentName) == true;
 
-    private string ThisEnvironmentLabel()
-        => _service is null
+    private string ThisEnvironmentLabel() =>
+        _service is null
             ? SettingsStrings.SettingsScope_AllEnvironments
             : string.Format(SettingsStrings.SettingsScope_ThisEnvironment, _service.EnvironmentName);
 
@@ -274,7 +280,8 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         UpdatePresentations();
     }
 
-    private string FormatSentence() => string.Format(SettingsStrings.SettingsScope_ApplyChangesTo, _selected.Label.Value);
+    private string FormatSentence() =>
+        string.Format(SettingsStrings.SettingsScope_ApplyChangesTo, _selected.Label.Value);
 
     private void OnSelectionChanged(SettingsSyncScopeOption? option)
     {
@@ -298,8 +305,9 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         if (_service is null)
             return;
 
-        SettingsSyncScopeViewModel? holder = s_open.FindLast(
-            open => ReferenceEquals(open._service, _service) && open.IsSyncOn.Value);
+        SettingsSyncScopeViewModel? holder = s_open.FindLast(open =>
+            ReferenceEquals(open._service, _service) && open.IsSyncOn.Value
+        );
         _service.EditScope = holder?.SelectedScope ?? SettingsSyncEditScope.Auto;
     }
 
@@ -354,8 +362,8 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
 
     // The environment was removed, or sync turned off for settings. Raised inside a cycle's apply or a setter of the
     // session's configuration, so the pages are swapped later.
-    private void OnSessionEnded(object? sender, EventArgs e)
-        => Dispatcher.UIThread.Post(() =>
+    private void OnSessionEnded(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() =>
         {
             if (ReferenceEquals(_session, sender) && !_disposed)
                 SelectedOption.Value = _allEnvironments;
@@ -385,11 +393,14 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         if (!row.Keys.Any(SettingsSyncScopes.IsOwnEnvironmentOnly))
             return SettingsSyncRowPresentation.Editable;
 
-        string text = SettingsSyncValueFormatter.Format(
-            row.Keys, key => session.TryGetValue(key, out JsonNode? value) ? value : null);
+        string text = SettingsSyncValueFormatter.Format(row.Keys, key =>
+            session.TryGetValue(key, out JsonNode? value) ? value : null
+        );
         return new SettingsSyncRowPresentation(
-            SettingsSyncRowMode.ReadOnly, text,
-            string.Format(SettingsStrings.SettingsScope_OnlyOnItsEnvironment, _selected.Label.Value));
+            SettingsSyncRowMode.ReadOnly,
+            text,
+            string.Format(SettingsStrings.SettingsScope_OnlyOnItsEnvironment, _selected.Label.Value)
+        );
     }
 
     // An edit is in the outbox before the cycle that pushes it starts, so the rows show it without waiting for the cycle.
@@ -439,8 +450,9 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
                 : null;
             // The rows' settings are read together: each read takes the home's state lock and parses its files, here
             // on the UI thread, and a page has a dozen settings (#5166).
-            IReadOnlyDictionary<string, SettingsSyncKeyValues> values =
-                _service.GetKeyValues([.. rows.SelectMany(row => row.Keys)]);
+            IReadOnlyDictionary<string, SettingsSyncKeyValues> values = _service.GetKeyValues([
+                .. rows.SelectMany(row => row.Keys),
+            ]);
             foreach (SettingsSyncRowViewModel row in rows)
                 row.Update(_environments, values, edited);
         }
@@ -460,7 +472,7 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
             .. environments
                 .Where(environment => !environment.IsThisEnvironment)
                 .OrderBy(environment => environment.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(environment => environment.Id, StringComparer.Ordinal)
+                .ThenBy(environment => environment.Id, StringComparer.Ordinal),
         ];
 
         // The chosen environment is gone: back to "All environments" before its entry leaves the list, so that the box
@@ -490,7 +502,10 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
 
             if (current < 0)
             {
-                _options.Insert(target, new SettingsSyncScopeOption(SettingsSyncEditScope.Auto, others[i].Name, others[i].Id));
+                _options.Insert(
+                    target,
+                    new SettingsSyncScopeOption(SettingsSyncEditScope.Auto, others[i].Name, others[i].Id)
+                );
                 continue;
             }
 

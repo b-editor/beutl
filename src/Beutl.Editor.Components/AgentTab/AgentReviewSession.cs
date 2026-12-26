@@ -20,6 +20,7 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
 
     private static readonly ILogger s_logger = Log.CreateLogger<AgentReviewSession>();
     private readonly ReactivePropertySlim<ImmutableArray<AgentReviewNote>> _notes = new([]);
+
     // Notes that wait for their picture, or for the tab to load.
     private ImmutableArray<AgentReviewNote> _adding = [];
     private Task _work = Task.CompletedTask;
@@ -35,23 +36,37 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
     public bool IsAvailable => AgentComposerLauncher.IsAvailable(editor);
 
     // A note on the editor's scene. Region is a mark on the frame at start; a stretch of the timeline has an end instead.
-    public AgentReviewNote Create(MediaTime start, MediaTime? end = null, AgentNoteRegion? region = null,
-        IReadOnlyList<AgentNoteElement>? elements = null, string? text = null)
+    public AgentReviewNote Create(
+        MediaTime start,
+        MediaTime? end = null,
+        AgentNoteRegion? region = null,
+        IReadOnlyList<AgentNoteElement>? elements = null,
+        string? text = null
+    )
     {
         var scene = (Scene)editor.Object;
-        return new AgentReviewNote(Guid.NewGuid(), Seconds(start), text, end is { } last ? Seconds(last) : null,
-            scene.Id.Value.ToString("D"), scene.Name.Value, region, elements is { Count: > 0 } ? elements : null);
+        return new AgentReviewNote(
+            Guid.NewGuid(),
+            Seconds(start),
+            text,
+            end is { } last ? Seconds(last) : null,
+            scene.Id.Value.ToString("D"),
+            scene.Name.Value,
+            region,
+            elements is { Count: > 0 } ? elements : null
+        );
 
         double Seconds(MediaTime time) => Math.Round((time - scene.Start.Value).ToSeconds(), 3);
     }
 
     // The scene time of a note, or null for one of another scene.
-    public MediaTime? TimeOf(AgentReviewNote note, double seconds)
-        => editor.Object is Scene scene && note.SceneId == scene.Id.Value.ToString("D")
-            ? scene.Start.Value + MediaTime.FromSeconds(seconds) : null;
+    public MediaTime? TimeOf(AgentReviewNote note, double seconds) =>
+        editor.Object is Scene scene && note.SceneId == scene.Id.Value.ToString("D")
+            ? scene.Start.Value + MediaTime.FromSeconds(seconds)
+            : null;
 
-    public Task<AgentMarkedElements> FindMarkedElementsAsync(MediaTime time, AgentNoteRegion mark)
-        => Host.FindMarkedElementsAsync(editor, time, mark, CancellationToken.None);
+    public Task<AgentMarkedElements> FindMarkedElementsAsync(MediaTime time, AgentNoteRegion mark) =>
+        Host.FindMarkedElementsAsync(editor, time, mark, CancellationToken.None);
 
     // The frame shown with the mark on it, or null when it cannot be drawn: the note then goes without a picture.
     public async Task<AgentAttachedFile?> CapturePictureAsync(AgentNoteRegion mark)
@@ -120,8 +135,10 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
     private AgentReviewNote? FindAdding(Guid id) => _adding.FirstOrDefault(note => note.Id == id);
 
     // What sends a marker to the agent as a note, or null where no agent can take one.
-    public static Action? SenderOf(IEditorContext? editor, Marker marker)
-        => editor?.GetService<AgentReviewSession>() is { IsAvailable: true } session ? () => _ = session.AddMarkerAsync(marker) : null;
+    public static Action? SenderOf(IEditorContext? editor, Marker marker) =>
+        editor?.GetService<AgentReviewSession>() is { IsAvailable: true } session
+            ? () => _ = session.AddMarkerAsync(marker)
+            : null;
 
     private async Task AddMarkerAsync(Marker marker)
     {
@@ -143,7 +160,13 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
         {
             if (MarkerEditing.DescribeTarget(onElement, element) is { } target)
                 text = $"{target}: {text}";
-            await AddAsync(Create(time + element.Start.Value, text: text, elements: [AgentComposerLauncher.CreateNoteElement(element)]));
+            await AddAsync(
+                Create(
+                    time + element.Start.Value,
+                    text: text,
+                    elements: [AgentComposerLauncher.CreateNoteElement(element)]
+                )
+            );
         }
         else if (marker is SceneMarker { Position.Value: { } point })
         {
@@ -151,7 +174,10 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
             var marked = await FindMarkedElementsAsync(time, pin);
             // Only the frame shown can be drawn without moving the playhead.
             bool isShown = editor.GetService<IEditorClock>()?.CurrentTime.Value == time;
-            await AddAsync(Create(time, region: pin, elements: marked.Elements, text: text), isShown ? CapturePictureAsync(pin) : null);
+            await AddAsync(
+                Create(time, region: pin, elements: marked.Elements, text: text),
+                isShown ? CapturePictureAsync(pin) : null
+            );
         }
         else
         {
@@ -185,7 +211,8 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
         }
     }
 
-    private AgentTabViewModel? TabWith(Guid id) => editor.FindToolTab<AgentTabViewModel>(tab => tab.Notes.Any(item => item.Note.Id == id));
+    private AgentTabViewModel? TabWith(Guid id) =>
+        editor.FindToolTab<AgentTabViewModel>(tab => tab.Notes.Any(item => item.Note.Id == id));
 
     // Called as the tabs change what they hold. closing is one that is about to leave.
     public void Update(AgentTabViewModel? closing = null)
@@ -193,7 +220,8 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
         if (_notes.IsDisposed)
             return;
         AgentTabViewModel? tab = AgentComposerLauncher.FindTab(editor);
-        var waiting = tab is null || ReferenceEquals(tab, closing) ? [] : tab.Notes.Select(item => item.Note).ToImmutableArray();
+        var waiting =
+            tab is null || ReferenceEquals(tab, closing) ? [] : tab.Notes.Select(item => item.Note).ToImmutableArray();
         var notes = waiting.AddRange(_adding.Where(note => waiting.All(other => other.Id != note.Id)));
         if (!notes.SequenceEqual(_notes.Value))
             _notes.Value = notes;

@@ -19,11 +19,24 @@ namespace Beutl.UnitTests.Editor;
 [TestFixture]
 public class FileReferenceWalkerParityTests
 {
-    public enum Place { Property, KeyFrameValue, NodePort, NodePortKeyFrame, Transition, ReferencedScene, SerializedMember }
+    public enum Place
+    {
+        Property,
+        KeyFrameValue,
+        NodePort,
+        NodePortKeyFrame,
+        Transition,
+        ReferencedScene,
+        SerializedMember,
+    }
 
     public enum Walker
     {
-        ExternalResourceCollector, MissingMediaFileUris, ProjectAssetReferences, SerializedGraphTraversal, SerializedGraphPaths
+        ExternalResourceCollector,
+        MissingMediaFileUris,
+        ProjectAssetReferences,
+        SerializedGraphTraversal,
+        SerializedGraphPaths,
     }
 
     private string _projectDir = null!;
@@ -56,7 +69,10 @@ public class FileReferenceWalkerParityTests
             // Project assets are listed for the whole project, which holds both scenes.
             if (walker != Walker.ProjectAssetReferences)
                 Assert.That(Find(walker, scene), Is.Empty);
-            scene = scene.FindRequiredHierarchicalParent<Project>().Items.OfType<Scene>().Single(s => !ReferenceEquals(s, scene));
+            scene = scene
+                .FindRequiredHierarchicalParent<Project>()
+                .Items.OfType<Scene>()
+                .Single(s => !ReferenceEquals(s, scene));
         }
 
         Assert.That(Find(walker, scene).Distinct(), Is.EqualTo(new[] { expected }));
@@ -85,8 +101,11 @@ public class FileReferenceWalkerParityTests
         project.Items.Add(scene);
         var collected = ExternalResourceCollector.Collect(project, _projectDir);
 
-        RelocationResult result = await new ResourceRelocationService()
-            .RelocateFileSourcesAsync(collected.FileSources, project, _projectDir);
+        RelocationResult result = await new ResourceRelocationService().RelocateFileSourcesAsync(
+            collected.FileSources,
+            project,
+            _projectDir
+        );
         Uri relocated = MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()).Single();
 
         Assert.Multiple(() =>
@@ -98,18 +117,26 @@ public class FileReferenceWalkerParityTests
         });
     }
 
-    private IEnumerable<Uri> Find(Walker walker, Scene scene) => walker switch
-    {
-        // Lists only files outside the project folder, where the media of this test are.
-        Walker.ExternalResourceCollector => ExternalResourceCollector.Collect(scene, _projectDir).FileSources
-            .Select(source => source.OriginalUri),
-        Walker.MissingMediaFileUris => MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()),
-        Walker.ProjectAssetReferences => ProjectAssetReferences
-            .Capture(ProjectOf(scene), [], [], CancellationToken.None).Sources.Keys.Select(source => source.Uri),
-        Walker.SerializedGraphPaths => scene.Children.SelectMany(SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths)
-            .Select(item => item.Object).OfType<IFileSource>().Select(source => source.Uri),
-        _ => SerializedGraphTraversal.Enumerate(scene).OfType<IFileSource>().Select(source => source.Uri),
-    };
+    private IEnumerable<Uri> Find(Walker walker, Scene scene) =>
+        walker switch
+        {
+            // Lists only files outside the project folder, where the media of this test are.
+            Walker.ExternalResourceCollector => ExternalResourceCollector
+                .Collect(scene, _projectDir)
+                .FileSources.Select(source => source.OriginalUri),
+            Walker.MissingMediaFileUris => MissingMediaService.GetFileUris(
+                new MediaReferenceIndex(scene).GetReferences()
+            ),
+            Walker.ProjectAssetReferences => ProjectAssetReferences
+                .Capture(ProjectOf(scene), [], [], CancellationToken.None)
+                .Sources.Keys.Select(source => source.Uri),
+            Walker.SerializedGraphPaths => scene
+                .Children.SelectMany(SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths)
+                .Select(item => item.Object)
+                .OfType<IFileSource>()
+                .Select(source => source.Uri),
+            _ => SerializedGraphTraversal.Enumerate(scene).OfType<IFileSource>().Select(source => source.Uri),
+        };
 
     private static Project ProjectOf(Scene scene)
     {
@@ -123,7 +150,9 @@ public class FileReferenceWalkerParityTests
 
     private Uri AddFileIn(Scene scene, Place place)
     {
-        var uri = new Uri(Path.Combine(_mediaDir, place is Place.Property or Place.Transition ? "image.png" : "clip.mov"));
+        var uri = new Uri(
+            Path.Combine(_mediaDir, place is Place.Property or Place.Transition ? "image.png" : "clip.mov")
+        );
         Element element;
         switch (place)
         {
@@ -135,7 +164,13 @@ public class FileReferenceWalkerParityTests
             case Place.KeyFrameValue:
                 var video = new SourceVideo();
                 var animation = new KeyFrameAnimation<VideoSource?>();
-                animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Open<VideoSource>(uri) } });
+                animation.KeyFrames.Add(
+                    new KeyFrame<VideoSource?>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1) },
+                        Value = { Value = Open<VideoSource>(uri) },
+                    }
+                );
                 video.Source.SetKeyFrameAnimation(animation);
                 element = ElementWith(video);
                 break;
@@ -149,7 +184,13 @@ public class FileReferenceWalkerParityTests
             case Place.NodePortKeyFrame:
                 var animatedNode = new VideoSourceNode();
                 var portAnimation = new KeyFrameAnimation<VideoSource?>();
-                portAnimation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Open<VideoSource>(uri) } });
+                portAnimation.KeyFrames.Add(
+                    new KeyFrame<VideoSource?>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1) },
+                        Value = { Value = Open<VideoSource>(uri) },
+                    }
+                );
                 ((IAnimatablePropertyAdapter)animatedNode.Source.Property!).Animation = portAnimation;
                 var animatedGraph = new NodeGraphDrawable();
                 animatedGraph.Model.Value!.Nodes.Add(animatedNode);
@@ -162,10 +203,15 @@ public class FileReferenceWalkerParityTests
                 element.EnterTransition.Value = transition;
                 break;
             case Place.SerializedMember:
-                element = ElementWith(new SavedMemberHolder
-                {
-                    Saved = new Dictionary<string, object> { ["wrapped"] = new SavedWrapper(Open<VideoSource>(uri)) },
-                });
+                element = ElementWith(
+                    new SavedMemberHolder
+                    {
+                        Saved = new Dictionary<string, object>
+                        {
+                            ["wrapped"] = new SavedWrapper(Open<VideoSource>(uri)),
+                        },
+                    }
+                );
                 break;
             default:
                 Scene referenced = CreateScene("referenced.scene");
@@ -185,7 +231,8 @@ public class FileReferenceWalkerParityTests
         return uri;
     }
 
-    private static T Open<T>(Uri uri) where T : IFileSource, new()
+    private static T Open<T>(Uri uri)
+        where T : IFileSource, new()
     {
         var source = new T();
         source.ReadFrom(uri);
@@ -203,8 +250,8 @@ public class FileReferenceWalkerParityTests
         return element;
     }
 
-    private Scene CreateScene(string name)
-        => new(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_projectDir, name)) };
+    private Scene CreateScene(string name) =>
+        new(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_projectDir, name)) };
 
     internal sealed record SavedWrapper(VideoSource Source);
 

@@ -31,30 +31,37 @@ public class VerticalTextTests
     public void SetFallbacks()
     {
         (_previousFamilies, _previousEmoji) = TestFonts.Manager.GetFallbackFamilies();
-        TestFonts.Manager.SetFallbackFonts([TypefaceProvider.Typeface().FontFamily], new FontFamily("Noto Color Emoji"));
+        TestFonts.Manager.SetFallbackFonts(
+            [TypefaceProvider.Typeface().FontFamily],
+            new FontFamily("Noto Color Emoji")
+        );
     }
 
     [TearDown]
     public void RestoreFallbacks() => TestFonts.Manager.SetFallbackFonts(_previousFamilies, _previousEmoji);
 
-    private static TextBlock Create(string text) => new()
-    {
-        Text = { Value = text },
-        FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
-        Size = { Value = 40 },
-        WritingMode = { Value = WritingMode.VerticalRl },
-    };
+    private static TextBlock Create(string text) =>
+        new()
+        {
+            Text = { Value = text },
+            FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
+            Size = { Value = 40 },
+            WritingMode = { Value = WritingMode.VerticalRl },
+        };
 
     [Test]
     public void Columns_PreserveEmptyLinesAndRotateLatinRuns()
     {
-        using var resource = Create("日本ABC123。\n\n語\n").ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using var resource = Create("日本ABC123。\n\n語\n")
+            .ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
         VerticalTextLayout layout = resource.GetVerticalLayout();
         Assert.That(layout.Columns, Has.Count.EqualTo(4));
         Assert.That(layout.Columns[1].Runs, Is.Empty);
         Assert.That(layout.Columns[3].Runs, Is.Empty);
-        Assert.That(layout.Columns[0].Runs.Select(r => (r.Text.Text.ToString(), r.Sideways)),
-            Is.EqualTo(new[] { ("日本", false), ("ABC123", true), ("。", false) }));
+        Assert.That(
+            layout.Columns[0].Runs.Select(r => (r.Text.Text.ToString(), r.Sideways)),
+            Is.EqualTo(new[] { ("日本", false), ("ABC123", true), ("。", false) })
+        );
         Assert.That(layout.Columns[0].Height, Is.GreaterThan(layout.Columns[2].Height));
         Assert.That(layout.Size.Width, Is.EqualTo(layout.Columns.Sum(c => c.Width)));
     }
@@ -64,7 +71,8 @@ public class VerticalTextTests
     [TestCase("12", true)]
     public void ClusterOrientation_UsesEnclosingMarksAndKeepsOrdinaryDigitsSideways(string cluster, bool sideways)
     {
-        using var resource = Create(cluster).ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using var resource = Create(cluster)
+            .ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
         var run = resource.GetVerticalLayout().Columns.Single().Runs.Single();
         Assert.That(run.Sideways, Is.EqualTo(sideways));
     }
@@ -75,21 +83,33 @@ public class VerticalTextTests
         TextBlock block = Create("x\u0301x\u0301");
         using var resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
         float before = resource.GetVerticalLayout().Size.Height;
-        Rect[] unspaced = resource.GetVerticalLayout().Columns.Single().Runs.Single().Text.ToGeometries()
-            .ToArray().Select(glyph => glyph.Bounds).ToArray();
+        Rect[] unspaced = resource
+            .GetVerticalLayout()
+            .Columns.Single()
+            .Runs.Single()
+            .Text.ToGeometries()
+            .ToArray()
+            .Select(glyph => glyph.Bounds)
+            .ToArray();
         block.Spacing.Value = 10;
         bool changed = false;
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
         var layout = resource.GetVerticalLayout();
         Assert.That(layout.Columns.Single().Runs.Single().Sideways, Is.True);
-        Assert.That(layout.Size.Height - before, Is.EqualTo(20).Within(0.01),
-            "two grapheme clusters have two spacing cells; their combining marks must not add spacing");
+        Assert.That(
+            layout.Size.Height - before,
+            Is.EqualTo(20).Within(0.01),
+            "two grapheme clusters have two spacing cells; their combining marks must not add spacing"
+        );
         var spaced = layout.Columns.Single().Runs.Single().Text.ToGeometries();
         Assert.That(spaced.Length, Is.EqualTo(4), "each x and its accent must be separate glyphs in this fixture");
         for (int i = 0; i < spaced.Length; i++)
         {
-            Assert.That(spaced[i].Bounds.X - unspaced[i].X, Is.EqualTo(i < 2 ? 0 : 10).Within(0.01),
-                "the base and its accent must move together");
+            Assert.That(
+                spaced[i].Bounds.X - unspaced[i].X,
+                Is.EqualTo(i < 2 ? 0 : 10).Within(0.01),
+                "the base and its accent must move together"
+            );
         }
     }
 
@@ -137,10 +157,15 @@ public class VerticalTextTests
         TextBlock block = Create("ーーー");
         block.FontFamily.Value = new FontFamily("Roboto");
         using var resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
-        Assert.That(resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways, Is.False,
-            "the Japanese fallback supplies a vertical alternate");
-        var cache = (IDictionary)typeof(TextBlock.Resource)
-            .GetField("_verticalAlternates", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(resource)!;
+        Assert.That(
+            resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways,
+            Is.False,
+            "the Japanese fallback supplies a vertical alternate"
+        );
+        var cache = (IDictionary)
+            typeof(TextBlock.Resource)
+                .GetField("_verticalAlternates", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(resource)!;
         Assert.That(cache.Count, Is.EqualTo(1), "repeated punctuation shares the resolved typeface/cluster entry");
 
         block.Size.Value = 60;
@@ -160,8 +185,11 @@ public class VerticalTextTests
         TestFonts.Manager.SetFallbackFonts([], null);
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
         Assert.That(cache.Count, Is.Zero, "font revisions invalidate cached selections");
-        Assert.That(resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways, Is.True,
-            "Roboto alone has no vertical alternate for this character");
+        Assert.That(
+            resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways,
+            Is.True,
+            "Roboto alone has no vertical alternate for this character"
+        );
         Assert.That(cache.Count, Is.EqualTo(1), "negative results are cached too");
 
         block.FontFamily.Value = TypefaceProvider.Typeface().FontFamily;
@@ -174,7 +202,8 @@ public class VerticalTextTests
     [TestCase("<size=20>日\r\n\r\n日\r\n</size>")]
     public void BlankColumns_UseTheSameFontMetricsAsOccupiedColumns(string content)
     {
-        using var resource = Create(content).ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        using var resource = Create(content)
+            .ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
         var columns = resource.GetVerticalLayout().Columns;
         Assert.That(columns, Has.Count.EqualTo(4));
         Assert.That(columns.Select(column => column.Width), Is.All.EqualTo(columns[0].Width).Within(0.01));
@@ -240,7 +269,10 @@ public class VerticalTextTests
         var old = resource.GetVerticalLayout();
         var text = old.Columns[0].Runs[0].Text;
         Assert.That(old.Columns[0].Width, Is.GreaterThanOrEqualTo(60));
-        Assert.That(string.Concat(old.Columns[0].Runs.Select(r => r.Text.Text.ToString())), Is.EqualTo("日本ABCか\u3099👩‍💻"));
+        Assert.That(
+            string.Concat(old.Columns[0].Runs.Select(r => r.Text.Text.ToString())),
+            Is.EqualTo("日本ABCか\u3099👩‍💻")
+        );
         block.Spacing.Value = 5;
         bool changed = false;
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
@@ -269,19 +301,42 @@ public class VerticalTextTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            var block = Create("「日本語」の縦書き。\n文字とABC123、長ー音。\n<size=55>大きな</size><#e04040>文字</#>\n\n<cspace=10>x\u0301x\u0301</cspace>・1\uFE0F\u20E3😀\n<font='Roboto'><cspace=10>ffi</cspace></font>");
+            var block = Create(
+                "「日本語」の縦書き。\n文字とABC123、長ー音。\n<size=55>大きな</size><#e04040>文字</#>\n\n<cspace=10>x\u0301x\u0301</cspace>・1\uFE0F\u20E3😀\n<font='Roboto'><cspace=10>ffi</cspace></font>"
+            );
             block.Fill.Value = Brushes.Black;
             block.Pen.Value = new Pen { Brush = { Value = Brushes.Black }, Thickness = { Value = 1 } };
             using var resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
-            using Bitmap grouped = GoldenImageHarness.RenderAtScale(resource, new PixelSize(650, 650), scale, clearColor: Colors.White);
+            using Bitmap grouped = GoldenImageHarness.RenderAtScale(
+                resource,
+                new PixelSize(650, 650),
+                scale,
+                clearColor: Colors.White
+            );
             block.SplitByCharacters.Value = true;
             bool changed = false;
-            resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
-            using Bitmap split = GoldenImageHarness.RenderAtScale(resource, new PixelSize(650, 650), scale, clearColor: Colors.White);
+            resource.Reconcile(
+                block,
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager },
+                ref changed
+            );
+            using Bitmap split = GoldenImageHarness.RenderAtScale(
+                resource,
+                new PixelSize(650, 650),
+                scale,
+                clearColor: Colors.White
+            );
 
-            Assert.That(ImageMetrics.MeanAbsoluteError(grouped, split), Is.LessThan(0.002),
-                "grouped and split rendering must preserve the same glyph placement, colors and strokes");
-            using Bitmap pixels = grouped.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            Assert.That(
+                ImageMetrics.MeanAbsoluteError(grouped, split),
+                Is.LessThan(0.002),
+                "grouped and split rendering must preserve the same glyph placement, colors and strokes"
+            );
+            using Bitmap pixels = grouped.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             Assert.That(pixels.SKBitmap.Pixels.Count(p => p.Red < 128), Is.GreaterThan(1000));
             if (Environment.GetEnvironmentVariable("BEUTL_VERTICAL_CAPTURE_DIR") is { } directory)
             {

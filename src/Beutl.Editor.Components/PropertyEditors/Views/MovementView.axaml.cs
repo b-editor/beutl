@@ -57,7 +57,12 @@ internal sealed partial class MovementView : UserControl
                         StrokeThickness = 1.6,
                         [!BorderBrushProperty] = new DynamicResourceExtension("SystemFillColorCautionBrush"),
                     },
-                    new TextBlock { Text = name, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
+                    new TextBlock
+                    {
+                        Text = name,
+                        FontSize = 12,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                    },
                 },
             },
         };
@@ -72,7 +77,8 @@ internal sealed partial class MovementView : UserControl
 
     private async void PlayClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is { } viewModel) await viewModel.PlayAsync();
+        if (ViewModel is { } viewModel)
+            await viewModel.PlayAsync();
     }
 
     private void RemoveClick(object? sender, RoutedEventArgs e) => ViewModel?.Remove();

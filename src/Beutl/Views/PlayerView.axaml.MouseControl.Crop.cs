@@ -72,11 +72,18 @@ public partial class PlayerView
                 PixelRect intersect = bounds.Intersect(pxRect);
                 using Bitmap intersectBitmap = frame.ExtractSubset(intersect);
                 var result = new Bitmap(
-                    pxRect.Width, pxRect.Height,
-                    intersectBitmap.ColorType, intersectBitmap.AlphaType, intersectBitmap.ColorSpace);
+                    pxRect.Width,
+                    pxRect.Height,
+                    intersectBitmap.ColorType,
+                    intersectBitmap.AlphaType,
+                    intersectBitmap.ColorSpace
+                );
 
                 PixelPoint leftTop = intersect.Position - pxRect.Position;
-                result.CopyFrom(intersectBitmap, new PixelRect(leftTop.X, leftTop.Y, intersect.Width, intersect.Height));
+                result.CopyFrom(
+                    intersectBitmap,
+                    new PixelRect(leftTop.X, leftTop.Y, intersect.Width, intersect.Height)
+                );
 
                 return result;
             }
@@ -103,7 +110,9 @@ public partial class PlayerView
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to save image.");
-                ViewModel.EditViewModel.GetRequiredService<INotificationService>().ShowError(MessageStrings.FailedToSaveImage, ex.Message);
+                ViewModel
+                    .EditViewModel.GetRequiredService<INotificationService>()
+                    .ShowError(MessageStrings.FailedToSaveImage, ex.Message);
             }
         }
 
@@ -112,12 +121,12 @@ public partial class PlayerView
             var copyAsString = new FAMenuFlyoutItem()
             {
                 Text = Strings.Copy,
-                IconSource = new FluentIconSource() { Icon = Icon.Copy }
+                IconSource = new FluentIconSource() { Icon = Icon.Copy },
             };
             var saveAsImage = new FAMenuFlyoutItem()
             {
                 Text = Strings.SaveAsImage,
-                IconSource = new FluentIconSource() { Icon = Icon.SaveImage }
+                IconSource = new FluentIconSource() { Icon = Icon.SaveImage },
             };
             copyAsString.Click += (s, e) =>
             {
@@ -147,7 +156,9 @@ public partial class PlayerView
                     catch (Exception ex)
                     {
                         _logger.LogError(ex, "Failed to save image.");
-                        ViewModel.EditViewModel.GetRequiredService<INotificationService>().ShowError(MessageStrings.FailedToSaveImage, ex.Message);
+                        ViewModel
+                            .EditViewModel.GetRequiredService<INotificationService>()
+                            .ShowError(MessageStrings.FailedToSaveImage, ex.Message);
                     }
                 }
             };
@@ -155,7 +166,7 @@ public partial class PlayerView
             var copyAsImage = new FAMenuFlyoutItem()
             {
                 Text = Strings.CopyAsImage,
-                IconSource = new FluentIconSource() { Icon = Icon.ImageCopy }
+                IconSource = new FluentIconSource() { Icon = Icon.ImageCopy },
             };
             copyAsImage.Click += (s, e) => OnCopyAsImageClicked(rect);
 
@@ -170,7 +181,10 @@ public partial class PlayerView
             {
                 if (View.ViewportTransform is { } viewport)
                 {
-                    Rect rect = new Rect(viewport.ToFrame(_start).ToBtlPoint(), viewport.ToFrame(_position).ToBtlPoint()).Normalize();
+                    Rect rect = new Rect(
+                        viewport.ToFrame(_start).ToBtlPoint(),
+                        viewport.ToFrame(_position).ToBtlPoint()
+                    ).Normalize();
                     ShowCropResultMenu(rect);
                 }
 
@@ -203,7 +217,7 @@ public partial class PlayerView
                         BorderThickness = new(0.5),
                         Background = TimelineSharedObject.SelectionFillBrush,
                         HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
-                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
                     };
                     panel.Children.Add(_border);
                 }

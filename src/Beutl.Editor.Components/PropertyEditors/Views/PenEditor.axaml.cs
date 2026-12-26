@@ -25,7 +25,8 @@ public sealed partial class PenEditor : UserControl
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not PenEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not PenEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         if (EditorDragDropHelper.TryApplyDroppedTemplate(e, viewModel))
         {

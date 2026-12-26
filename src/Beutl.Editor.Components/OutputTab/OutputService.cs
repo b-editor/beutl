@@ -26,6 +26,7 @@ public sealed class OutputService : IDisposable
     private readonly ReactivePropertySlim<OutputBatchRun?> _checkedRun = new();
     private bool _isRestored;
     private bool _disposed;
+
     // Dismisses the notice that the file could not be read, once the file is read or reset, or the editor closes.
     private CancellationTokenSource? _unreadableNotice;
 
@@ -36,7 +37,9 @@ public sealed class OutputService : IDisposable
         _extensionProvider = editorContext.GetRequiredService<ExtensionProvider>();
         _filePath = Path.Combine(
             Path.GetDirectoryName(editorContext.GetRequiredService<Scene>().Uri!.LocalPath)!,
-            EditorConstants.BeutlFolder, "output-profile.json");
+            EditorConstants.BeutlFolder,
+            "output-profile.json"
+        );
         _items.Attached += OnItemAttached;
         _items.Detached += OnItemDetached;
     }
@@ -56,11 +59,15 @@ public sealed class OutputService : IDisposable
 
     public void AddItem(string file, OutputExtension extension)
     {
-        if (ExtensionGuard.Call(
-                extension, _editorContext.GetService<INotificationService>(),
+        if (
+            ExtensionGuard.Call(
+                extension,
+                _editorContext.GetService<INotificationService>(),
                 () => extension.TryCreateContext(_editorContext, out IOutputContext? created) ? created : null,
-                out bool declined)
-            is not { } context)
+                out bool declined
+            )
+            is not { } context
+        )
         {
             // The guard has already reported an extension that threw or is turned off.
             if (!declined)
@@ -79,9 +86,7 @@ public sealed class OutputService : IDisposable
 
     public OutputExtension[] GetExtensions(Type type)
     {
-        return _extensionProvider
-            .GetExtensions<OutputExtension>()
-            .Where(x => x.IsSupported(type)).ToArray();
+        return _extensionProvider.GetExtensions<OutputExtension>().Where(x => x.IsSupported(type)).ToArray();
     }
 
     // Exports the checked profiles in the order the picker lists them. While a run is going, that run is returned
@@ -174,7 +179,8 @@ public sealed class OutputService : IDisposable
     // False when nothing was written: saving is stopped, or the profiles of other scenes in the file could not be read.
     private bool TrySaveItems()
     {
-        if (!_isRestored) return false;
+        if (!_isRestored)
+            return false;
 
         var array = new JsonArray();
         var current = _items.ToHashSet();
@@ -204,14 +210,17 @@ public sealed class OutputService : IDisposable
         // New profiles append after the old trailing hidden entries.
         OutputProfileItem? lastRestored = _items.LastOrDefault(before.ContainsKey);
         if (lastRestored is null)
-            foreach (JsonNode unavailable in pending) array.Add(unavailable.DeepClone());
+            foreach (JsonNode unavailable in pending)
+                array.Add(unavailable.DeepClone());
         foreach (OutputProfileItem item in _items.AsSpan())
         {
             if (before.TryGetValue(item, out List<JsonNode>? hidden))
-                foreach (JsonNode unavailable in hidden) array.Add(unavailable.DeepClone());
+                foreach (JsonNode unavailable in hidden)
+                    array.Add(unavailable.DeepClone());
             array.Add(OutputProfileItem.ToJson(item));
             if (ReferenceEquals(item, lastRestored))
-                foreach (JsonNode unavailable in pending) array.Add(unavailable.DeepClone());
+                foreach (JsonNode unavailable in pending)
+                    array.Add(unavailable.DeepClone());
         }
         if (diskSiblingEntries != null)
         {
@@ -236,7 +245,10 @@ public sealed class OutputService : IDisposable
             using FileStream stream = File.OpenRead(_filePath);
             if (JsonNode.Parse(stream) is not JsonArray diskArray)
             {
-                _logger.LogWarning("Could not re-read sibling scene output profiles from {FilePath}: expected JSON array", _filePath);
+                _logger.LogWarning(
+                    "Could not re-read sibling scene output profiles from {FilePath}: expected JSON array",
+                    _filePath
+                );
                 siblings = null;
                 return false;
             }
@@ -259,10 +271,10 @@ public sealed class OutputService : IDisposable
     }
 
     // A profile of another scene that keeps its profiles in the same file.
-    private bool IsOtherSceneEntry(JsonNode entry)
-        => entry is JsonObject obj
-           && OutputProfileItem.TryClassifyObject(_editorContext, obj, out bool matchesCurrent)
-           && !matchesCurrent;
+    private bool IsOtherSceneEntry(JsonNode entry) =>
+        entry is JsonObject obj
+        && OutputProfileItem.TryClassifyObject(_editorContext, obj, out bool matchesCurrent)
+        && !matchesCurrent;
 
     public void RestoreItems()
     {
@@ -301,7 +313,8 @@ public sealed class OutputService : IDisposable
 
             foreach (JsonNode? jsonItem in jsonArray)
             {
-                if (jsonItem == null) continue;
+                if (jsonItem == null)
+                    continue;
 
                 var item = OutputProfileItem.FromJson(_editorContext, jsonItem, _logger, _extensionProvider, _runHost);
                 if (item != null)
@@ -319,11 +332,19 @@ public sealed class OutputService : IDisposable
             // try 冒頭で true にすると、IO 失敗や JSON 破損時に後続の SaveItems が
             // 空の _items を書き込み、ユーザーの保存済みプロファイルが消える。
             _isRestored = true;
-            _logger.LogInformation("Restored {Count} OutputProfileItems from file: {FilePath}", _items.Count, _filePath);
+            _logger.LogInformation(
+                "Restored {Count} OutputProfileItems from file: {FilePath}",
+                _items.Count,
+                _filePath
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "An exception has occurred while restoring output profile file: {FilePath}", _filePath);
+            _logger.LogError(
+                ex,
+                "An exception has occurred while restoring output profile file: {FilePath}",
+                _filePath
+            );
             ShowUnreadableNotice();
         }
     }
@@ -339,21 +360,23 @@ public sealed class OutputService : IDisposable
         DismissUnreadableNotice();
         var notice = new CancellationTokenSource();
         _unreadableNotice = notice;
-        notifications.Show(new Beutl.Services.Notification(
-            Strings.Output,
-            string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesUnreadable, _filePath),
-            NotificationType.Warning,
-            Expiration: Timeout.InfiniteTimeSpan,
-            // The notice stays when the reset fails, so that it can be tried again; a reset that works dismisses it.
-            Actions: [new NotificationAction(Strings.Reset, ResetUnreadableFile, DismissOnInvoke: false)])
-        {
-            CancellationToken = notice.Token,
-        });
+        notifications.Show(
+            new Beutl.Services.Notification(
+                Strings.Output,
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesUnreadable, _filePath),
+                NotificationType.Warning,
+                Expiration: Timeout.InfiniteTimeSpan,
+                // The notice stays when the reset fails, so that it can be tried again; a reset that works dismisses it.
+                Actions: [new NotificationAction(Strings.Reset, ResetUnreadableFile, DismissOnInvoke: false)]
+            )
+            {
+                CancellationToken = notice.Token,
+            }
+        );
     }
 
     // Readable as the save reads it: an array whose profiles of other scenes can be told apart.
-    private bool IsReadableFile()
-        => TryReadSiblingSceneEntries(out List<JsonNode>? siblings) && siblings is not null;
+    private bool IsReadableFile() => TryReadSiblingSceneEntries(out List<JsonNode>? siblings) && siblings is not null;
 
     private void DismissUnreadableNotice()
     {
@@ -374,7 +397,8 @@ public sealed class OutputService : IDisposable
         INotificationService? notifications = _editorContext.GetService<INotificationService>();
         string kept = string.Create(
             CultureInfo.InvariantCulture,
-            $"{_filePath}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..8]}");
+            $"{_filePath}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..8]}"
+        );
         bool moved;
         try
         {
@@ -400,7 +424,8 @@ public sealed class OutputService : IDisposable
             _logger.LogError(ex, "Could not move the unreadable output profile file aside: {FilePath}", _filePath);
             notifications?.ShowError(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message));
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message)
+            );
             return;
         }
 
@@ -420,7 +445,8 @@ public sealed class OutputService : IDisposable
                 _logger.LogInformation("The unreadable output profile file was kept as {Kept}", kept);
             notifications?.ShowError(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message));
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message)
+            );
             return;
         }
 
@@ -437,10 +463,15 @@ public sealed class OutputService : IDisposable
         DismissUnreadableNotice();
         if (moved)
         {
-            _logger.LogInformation("Reset the unreadable output profile file: {FilePath}, kept as {Kept}", _filePath, kept);
+            _logger.LogInformation(
+                "Reset the unreadable output profile file: {FilePath}, kept as {Kept}",
+                _filePath,
+                kept
+            );
             notifications?.ShowSuccess(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesReset, kept));
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesReset, kept)
+            );
         }
     }
 

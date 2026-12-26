@@ -7,4 +7,5 @@ public sealed record RenderStillResponse(
     string Time,
     IReadOnlyList<string> Warnings,
     StillFrameVisibilityAnalysis? VisibilityAnalysis = null,
-    IReadOnlyList<RenderStillActiveElement>? ActiveElements = null);
+    IReadOnlyList<RenderStillActiveElement>? ActiveElements = null
+);

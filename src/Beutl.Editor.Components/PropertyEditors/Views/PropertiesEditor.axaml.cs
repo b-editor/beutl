@@ -18,9 +18,10 @@ public partial class PropertiesEditor : UserControl
     public bool HideMenu
     {
         get => ReferenceEquals(items.ItemTemplate, PropertyEditorContextToViewConverter.HideMenu);
-        set => items.ItemTemplate = value
-            ? PropertyEditorContextToViewConverter.HideMenu
-            : PropertyEditorContextToViewConverter.Instance;
+        set =>
+            items.ItemTemplate = value
+                ? PropertyEditorContextToViewConverter.HideMenu
+                : PropertyEditorContextToViewConverter.Instance;
     }
 
     protected override void OnDataContextChanged(EventArgs e)

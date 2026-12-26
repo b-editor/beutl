@@ -5,8 +5,8 @@ namespace Beutl.UnitTests.Engine.Expressions;
 
 public static class TestHelper
 {
-    public static ExpressionContext CreateExpressionContext(MediaTime time)
-        => CreateExpressionContext(time, Property.CreateExpression(0.0));
+    public static ExpressionContext CreateExpressionContext(MediaTime time) =>
+        CreateExpressionContext(time, Property.CreateExpression(0.0));
 
     public static ExpressionContext CreateExpressionContext(MediaTime time, IProperty property)
     {
@@ -16,9 +16,7 @@ public static class TestHelper
     }
 }
 
-public class TestCoreObject : CoreObject
-{
-}
+public class TestCoreObject : CoreObject { }
 
 public partial class TestEngineObject : EngineObject
 {

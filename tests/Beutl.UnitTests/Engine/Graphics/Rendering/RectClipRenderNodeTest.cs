@@ -92,10 +92,7 @@ public class RectClipRenderNodeTest
     public void Measure_WithChild_ShouldReportScopedFragment()
     {
         using var node = new RectClipRenderNode(new Rect(0, 0, 100, 100), ClipOperation.Intersect);
-        node.AddChild(new RectangleRenderNode(
-            new Rect(10, 20, 30, 40),
-            Brushes.Resource.White,
-            null));
+        node.AddChild(new RectangleRenderNode(new Rect(10, 20, 30, 40), Brushes.Resource.White, null));
         using var renderer = CreateRenderer(node);
         RenderNodeMeasurement measurement = renderer.Measure();
 
@@ -112,10 +109,7 @@ public class RectClipRenderNodeTest
     {
         var clip = new Rect(20, 10, 30, 40);
         using var node = new RectClipRenderNode(clip, ClipOperation.Intersect);
-        node.AddChild(new RectangleRenderNode(
-            new Rect(0, 0, 100, 100),
-            Brushes.Resource.White,
-            null));
+        node.AddChild(new RectangleRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null));
         using var renderer = CreateRenderer(node);
 
         RenderNodeMeasurement measurement = renderer.Measure();
@@ -133,17 +127,10 @@ public class RectClipRenderNodeTest
     public void ClipStateChanges_ReuseTheStructuralPlan()
     {
         using var cache = new StructuralPlanCache();
-        using var node = new RectClipRenderNode(
-            new Rect(10, 10, 40, 40),
-            ClipOperation.Intersect);
-        node.AddChild(new RectangleRenderNode(
-            new Rect(0, 0, 100, 100),
-            Brushes.Resource.White,
-            null));
+        using var node = new RectClipRenderNode(new Rect(10, 10, 40, 40), ClipOperation.Intersect);
+        node.AddChild(new RectangleRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null));
 
-        using (Compile(cache, node))
-        {
-        }
+        using (Compile(cache, node)) { }
 
         node.Update(new Rect(20, 20, 30, 30), ClipOperation.Difference);
         using CompiledRenderRequest compiled = Compile(cache, node);
@@ -161,17 +148,10 @@ public class RectClipRenderNodeTest
     {
         using var cache = new StructuralPlanCache();
         using var node = new ContractChangingScopeDefinitionNode();
-        node.AddChild(new RectangleRenderNode(
-            new Rect(0, 0, 100, 100),
-            Brushes.Resource.White,
-            null));
+        node.AddChild(new RectangleRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null));
 
-        using (Compile(cache, node))
-        {
-        }
-        using (Compile(cache, node))
-        {
-        }
+        using (Compile(cache, node)) { }
+        using (Compile(cache, node)) { }
 
         Assert.Multiple(() =>
         {
@@ -186,19 +166,12 @@ public class RectClipRenderNodeTest
     {
         using var cache = new StructuralPlanCache();
         using var node = new ContractChangingScopeDefinitionNode();
-        node.AddChild(new RectangleRenderNode(
-            new Rect(0, 0, 100, 100),
-            Brushes.Resource.White,
-            null));
+        node.AddChild(new RectangleRenderNode(new Rect(0, 0, 100, 100), Brushes.Resource.White, null));
 
-        using (Compile(cache, node))
-        {
-        }
+        using (Compile(cache, node)) { }
 
         node.SwitchToFullInputContract();
-        using (Compile(cache, node))
-        {
-        }
+        using (Compile(cache, node)) { }
 
         Assert.Multiple(() =>
         {
@@ -208,19 +181,25 @@ public class RectClipRenderNodeTest
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
 
     private static CompiledRenderRequest Compile(StructuralPlanCache cache, RenderNode node)
     {
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            cachePolicy: RenderCacheOptions.Disabled));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
         try
         {
             RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
@@ -253,21 +232,23 @@ public class RectClipRenderNodeTest
                 : RenderBoundsContract.Identity;
             TargetScopeDescription description = TargetScopeDescription.Create(
                 default(ScopeState),
-                static (session, _) => session.Canvas.Use(canvas =>
-                {
-                    using (canvas.Push())
+                static (session, _) =>
+                    session.Canvas.Use(canvas =>
                     {
-                        session.ReplayInput();
-                    }
-                }),
+                        using (canvas.Push())
+                        {
+                            session.ReplayInput();
+                        }
+                    }),
                 bounds,
                 RenderHitTestContract.AnyInput,
                 RenderScaleContract.PreserveInputSupply,
                 deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
-                deviceGridMapping: RenderDeviceGridMapping.Preserved);
-            context.PublishMappedInputs(
-                description,
-                static (current, input, scope) => current.TargetScope(input, scope));
+                deviceGridMapping: RenderDeviceGridMapping.Preserved
+            );
+            context.PublishMappedInputs(description, static (current, input, scope) =>
+                current.TargetScope(input, scope)
+            );
         }
 
         private readonly record struct ScopeState;

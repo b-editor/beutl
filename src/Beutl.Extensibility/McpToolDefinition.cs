@@ -7,8 +7,9 @@ public sealed class McpToolDefinition
 {
     private const int MaxNameLength = 128;
 
-    private static readonly JsonElement s_emptyObjectSchema =
-        JsonDocument.Parse("""{"type":"object","properties":{}}""").RootElement.Clone();
+    private static readonly JsonElement s_emptyObjectSchema = JsonDocument
+        .Parse("""{"type":"object","properties":{}}""")
+        .RootElement.Clone();
 
     /// <param name="name">
     /// The tool name the agent calls: 1 to 128 ASCII letters, digits, <c>_</c>, <c>-</c>, or <c>.</c>.
@@ -30,18 +31,22 @@ public sealed class McpToolDefinition
         {
             throw new ArgumentException(
                 $"'{name}' is not a valid MCP tool name. Use 1 to {MaxNameLength} ASCII letters, digits, '_', '-', or '.'.",
-                nameof(name));
+                nameof(name)
+            );
         }
 
         JsonElement schema = inputSchema ?? s_emptyObjectSchema;
-        if (schema.ValueKind != JsonValueKind.Object
+        if (
+            schema.ValueKind != JsonValueKind.Object
             || !schema.TryGetProperty("type", out JsonElement type)
             || type.ValueKind != JsonValueKind.String
-            || !type.ValueEquals("object"))
+            || !type.ValueEquals("object")
+        )
         {
             throw new ArgumentException(
                 "An MCP tool input schema must be a JSON object with \"type\": \"object\".",
-                nameof(inputSchema));
+                nameof(inputSchema)
+            );
         }
 
         Name = name;

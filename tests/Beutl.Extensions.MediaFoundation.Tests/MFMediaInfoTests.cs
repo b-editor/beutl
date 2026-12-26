@@ -1,8 +1,6 @@
 ﻿using Beutl.Embedding.MediaFoundation.Decoding;
 using Beutl.Media;
-
 using Vortice.MediaFoundation;
-
 using Windows.Win32.Media.MediaFoundation;
 
 namespace Beutl.Extensions.MediaFoundation.Tests;
@@ -44,10 +42,13 @@ public class MFMediaInfoTests
         VideoColorTags color = MFThread.Dispatcher.Invoke(() =>
         {
             using IMFMediaType type = MediaFactory.MFCreateMediaType();
-            type.Set(MediaTypeAttributeKeys.TransferFunction,
-                (uint)(hdr ? VideoTransferFunction.Func2084 : VideoTransferFunction.Func709)).CheckError();
-            type.Set(MediaTypeAttributeKeys.VideoPrimaries,
-                (uint)(hdr ? VideoPrimaries.Bt2020 : VideoPrimaries.Bt709)).CheckError();
+            type.Set(
+                    MediaTypeAttributeKeys.TransferFunction,
+                    (uint)(hdr ? VideoTransferFunction.Func2084 : VideoTransferFunction.Func709)
+                )
+                .CheckError();
+            type.Set(MediaTypeAttributeKeys.VideoPrimaries, (uint)(hdr ? VideoPrimaries.Bt2020 : VideoPrimaries.Bt709))
+                .CheckError();
             type.Set(MediaTypeAttributeKeys.YuvMatrix, (uint)VideoTransferMatrix.Bt709).CheckError();
             type.Set(MediaTypeAttributeKeys.VideoNominalRange, (uint)NominalRange.Range0_255).CheckError();
             return MFColorTags.Read(type);

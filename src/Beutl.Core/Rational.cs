@@ -1,24 +1,21 @@
 ﻿using System.Globalization;
 using System.Numerics;
 using System.Text;
-
 using static Beutl.Utilities.MathUtilities;
 
 namespace Beutl;
 
 public readonly partial struct Rational(long numerator, long denominator)
     : IEquatable<Rational>,
-      IEqualityOperators<Rational, Rational, bool>,
-      IMultiplyOperators<Rational, Rational, Rational>,
-      IDivisionOperators<Rational, Rational, Rational>,
-      IUnaryNegationOperators<Rational, Rational>,
-      IAdditionOperators<Rational, Rational, Rational>,
-      ISubtractionOperators<Rational, Rational, Rational>
+        IEqualityOperators<Rational, Rational, bool>,
+        IMultiplyOperators<Rational, Rational, Rational>,
+        IDivisionOperators<Rational, Rational, Rational>,
+        IUnaryNegationOperators<Rational, Rational>,
+        IAdditionOperators<Rational, Rational, Rational>,
+        ISubtractionOperators<Rational, Rational, Rational>
 {
     public Rational(long value)
-      : this(value, 1)
-    {
-    }
+        : this(value, 1) { }
 
     public long Numerator { get; } = numerator;
 
@@ -31,8 +28,7 @@ public readonly partial struct Rational(long numerator, long denominator)
 
     public bool Equals(Rational other)
     {
-        return (Numerator == other.Numerator && Denominator == other.Denominator)
-            || (ToDouble() == other.ToDouble());
+        return (Numerator == other.Numerator && Denominator == other.Denominator) || (ToDouble() == other.ToDouble());
     }
 
     public override int GetHashCode()
@@ -90,7 +86,12 @@ public readonly partial struct Rational(long numerator, long denominator)
         return ToString(formatProvider);
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format,
+        IFormatProvider? provider
+    )
     {
         if (IsNaN(this))
         {
@@ -126,10 +127,10 @@ public readonly partial struct Rational(long numerator, long denominator)
     }
 
     // Whether the numerator is a multiple of the denominator, leaving out long.MinValue / -1, which overflows.
-    private static bool IsWhole(Rational value)
-        => value.Denominator != 0
-           && (value.Denominator != -1 || value.Numerator != long.MinValue)
-           && value.Numerator % value.Denominator == 0;
+    private static bool IsWhole(Rational value) =>
+        value.Denominator != 0
+        && (value.Denominator != -1 || value.Numerator != long.MinValue)
+        && value.Numerator % value.Denominator == 0;
 
     public decimal ToDecimal()
     {
@@ -206,11 +207,7 @@ public readonly partial struct Rational(long numerator, long denominator)
 
     public Rational Simplify()
     {
-        if (IsNaN(this) ||
-            IsNegativeInfinity(this) ||
-            IsPositiveInfinity(this) ||
-            IsInteger(this) ||
-            IsZero(this))
+        if (IsNaN(this) || IsNegativeInfinity(this) || IsPositiveInfinity(this) || IsInteger(this) || IsZero(this))
         {
             return this;
         }

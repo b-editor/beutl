@@ -32,8 +32,11 @@ public sealed class BrushSourceBoundsIdentityTests
         Assert.Multiple(() =>
         {
             Assert.That(afterFirstSize, Is.EqualTo(1));
-            Assert.That(afterResize, Is.EqualTo(1),
-                "Geometry is request data; a resize must re-run the compiled plan, not compile a second one.");
+            Assert.That(
+                afterResize,
+                Is.EqualTo(1),
+                "Geometry is request data; a resize must re-run the compiled plan, not compile a second one."
+            );
             Assert.That(renderer.StructuralPlanCacheStatistics.Hits, Is.GreaterThan(0));
         });
     }
@@ -56,25 +59,33 @@ public sealed class BrushSourceBoundsIdentityTests
         Assert.Multiple(() =>
         {
             Assert.That(beforeEffect, Is.EqualTo(1));
-            Assert.That(afterEffect, Is.EqualTo(2),
-                "A new boundary changes the shape of the graph, which the plan key must separate.");
+            Assert.That(
+                afterEffect,
+                Is.EqualTo(2),
+                "A new boundary changes the shape of the graph, which the plan key must separate."
+            );
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(DrawableRenderNode root)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(DrawableRenderNode root) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static long RecordAndRasterize(
         Drawable shape,
         Drawable.Resource resource,
         DrawableRenderNode root,
-        RenderNodeRenderer renderer)
+        RenderNodeRenderer renderer
+    )
     {
         bool versionBumped = false;
         resource.Reconcile(shape, CompositionContext.Default, ref versionBumped);

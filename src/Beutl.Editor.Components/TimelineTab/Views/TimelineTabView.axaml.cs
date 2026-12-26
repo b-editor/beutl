@@ -41,12 +41,12 @@ public sealed partial class TimelineTabView : UserControl
     private ElementView? _dragReadoutOwner;
 
     public TimelineTabView()
-        : this(NativeScrollInput.UsesGestureAxes)
-    {
-    }
+        : this(NativeScrollInput.UsesGestureAxes) { }
 
-    internal TimelineTabView(Func<PointerWheelEventArgs, bool> usesGestureAxes,
-        Func<TopLevel, IDisposable?>? attachNativeInput = null)
+    internal TimelineTabView(
+        Func<PointerWheelEventArgs, bool> usesGestureAxes,
+        Func<TopLevel, IDisposable?>? attachNativeInput = null
+    )
     {
         _usesGestureAxes = usesGestureAxes;
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
@@ -68,7 +68,8 @@ public sealed partial class TimelineTabView : UserControl
         };
         // Keep the six editing controls available at their original width. The search button needs more room,
         // but the ruler context menu still opens search when the button is hidden.
-        PaneScroll.GetObservable(BoundsProperty)
+        PaneScroll
+            .GetObservable(BoundsProperty)
             .Subscribe(bounds =>
             {
                 ToolBar.IsVisible = bounds.Width >= ToolBarMinWidth;
@@ -86,8 +87,18 @@ public sealed partial class TimelineTabView : UserControl
         ContentScroll.AddHandler(PinchEndedEvent, OnPinchEnded);
         RulerBar.AddHandler(PinchEndedEvent, OnPinchEnded);
         ContentScroll.ScrollChanged += ContentScroll_ScrollChanged;
-        TimelinePanel.AddHandler(PointerReleasedEvent, (_, _) => InvalidateElementViewport(), RoutingStrategies.Tunnel, true);
-        TimelinePanel.AddHandler(PointerCaptureLostEvent, (_, _) => InvalidateElementViewport(), RoutingStrategies.Bubble, true);
+        TimelinePanel.AddHandler(
+            PointerReleasedEvent,
+            (_, _) => InvalidateElementViewport(),
+            RoutingStrategies.Tunnel,
+            true
+        );
+        TimelinePanel.AddHandler(
+            PointerCaptureLostEvent,
+            (_, _) => InvalidateElementViewport(),
+            RoutingStrategies.Bubble,
+            true
+        );
         // The range gesture captures the pointer to the panel, and capture loss routes directly.
         TimelinePanel.AddHandler(PointerCaptureLostEvent, RangeSelectionCaptureLost, RoutingStrategies.Direct, true);
         TimelinePanel.AddHandler(PointerMovedEvent, OnElementPointerMoved, RoutingStrategies.Tunnel, true);
@@ -109,9 +120,12 @@ public sealed partial class TimelineTabView : UserControl
                 PopulateAddFromTemplateSubMenu();
                 if (ViewModel is { } timeline)
                 {
-                    TimelineSelectionMenu.Populate(BulkSelectionMenu, timeline,
+                    TimelineSelectionMenu.Populate(
+                        BulkSelectionMenu,
+                        timeline,
                         timeline.ClickedPosition.X.PixelToTime(timeline.Options.Value.Scale),
-                        timeline.CalculateClickedLayer());
+                        timeline.CalculateClickedLayer()
+                    );
                 }
             };
         }
@@ -134,7 +148,8 @@ public sealed partial class TimelineTabView : UserControl
 
     internal void ClearDragReadout(ElementView? owner = null)
     {
-        if (owner != null && _dragReadoutOwner != owner) return;
+        if (owner != null && _dragReadoutOwner != owner)
+            return;
 
         _dragReadoutOwner = null;
         overlay.SetDragReadout(null);
@@ -150,15 +165,24 @@ public sealed partial class TimelineTabView : UserControl
         }
 
         const double Gap = 10;
-        overlay.SetDragHint((
-            new Point(group.BorderMargin.Value.Left + group.Width.Value + Gap, group.Margin.Value.Top + 1), change.Text));
+        overlay.SetDragHint(
+            (
+                new Point(group.BorderMargin.Value.Left + group.Width.Value + Gap, group.Margin.Value.Top + 1),
+                change.Text
+            )
+        );
     }
 
     internal (double Offset, double Width)? ReadVisibleViewport(TimelineTabViewModel model)
     {
-        if (!ReferenceEquals(ViewModel, model) || !this.IsAttachedToVisualTree() || !IsEffectivelyVisible
-            || !ContentScroll.IsEffectivelyVisible || ContentScroll.Viewport.Width is not (> 0 and < double.PositiveInfinity)
-            || !double.IsFinite(ContentScroll.Offset.X))
+        if (
+            !ReferenceEquals(ViewModel, model)
+            || !this.IsAttachedToVisualTree()
+            || !IsEffectivelyVisible
+            || !ContentScroll.IsEffectivelyVisible
+            || ContentScroll.Viewport.Width is not (> 0 and < double.PositiveInfinity)
+            || !double.IsFinite(ContentScroll.Offset.X)
+        )
         {
             return null;
         }
@@ -198,13 +222,10 @@ public sealed partial class TimelineTabView : UserControl
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
         // The saved width can arrive after the view attaches, when the tab's state is read.
-        vm.HeaderWidth
-            .Subscribe(_ => ApplyHeaderWidth())
-            .DisposeWith(_disposables);
-        grid.GetObservable(BoundsProperty)
-            .Subscribe(_ => ApplyHeaderWidth())
-            .DisposeWith(_disposables);
-        ContentScroll.GetObservable(ScrollViewer.ViewportProperty)
+        vm.HeaderWidth.Subscribe(_ => ApplyHeaderWidth()).DisposeWith(_disposables);
+        grid.GetObservable(BoundsProperty).Subscribe(_ => ApplyHeaderWidth()).DisposeWith(_disposables);
+        ContentScroll
+            .GetObservable(ScrollViewer.ViewportProperty)
             .Subscribe(viewport => vm.ViewportWidth.Value = viewport.Width)
             .DisposeWith(_disposables);
         PopulateAddElementSubMenu();
@@ -228,7 +249,8 @@ public sealed partial class TimelineTabView : UserControl
         vm.ElementReleased += RemoveElement;
         vm.FlowInputWarningsInvalidated += InvalidateElementViewport;
         vm.Scene.Edited += OnSceneEdited;
-        Disposable.Create(() =>
+        Disposable
+            .Create(() =>
             {
                 vm.ElementRealized -= AddElement;
                 vm.ElementReleased -= RemoveElement;
@@ -237,19 +259,23 @@ public sealed partial class TimelineTabView : UserControl
             })
             .DisposeWith(_disposables);
         // A clip painted from its element has nothing else to report a new color or lock through.
-        vm.EditorContext.GetService<HistoryManager>()?.StateChanged
-            .Subscribe(_ =>
+        vm.EditorContext.GetService<HistoryManager>()
+            ?.StateChanged.Subscribe(_ =>
             {
-                if (_showsUnrealizedClips) InvalidateElementViewport();
+                if (_showsUnrealizedClips)
+                    InvalidateElementViewport();
             })
             .DisposeWith(_disposables);
         vm.GroupChange.Subscribe(ShowGroupChange).DisposeWith(_disposables);
         vm.RunFoldMotion = move =>
         {
-            if (UiMotion.IsReduced(this)) move(1);
-            else UiMotion.Run(TimelinePanel, UiMotion.Normal, move);
+            if (UiMotion.IsReduced(this))
+                move(1);
+            else
+                UiMotion.Run(TimelinePanel, UiMotion.Normal, move);
         };
-        Disposable.Create(() =>
+        Disposable
+            .Create(() =>
             {
                 UiMotion.Cancel(TimelinePanel);
                 vm.RunFoldMotion = null;
@@ -259,46 +285,54 @@ public sealed partial class TimelineTabView : UserControl
         vm.Scale.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
         vm.LayerHeightChanged.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
 
-        vm.Inlines.TrackCollectionChanged(
-                OnAddedInline,
-                OnRemovedInline,
-                () => { })
-            .DisposeWith(_disposables);
+        vm.Inlines.TrackCollectionChanged(OnAddedInline, OnRemovedInline, () => { }).DisposeWith(_disposables);
 
-        ViewModel.ScrollTo.Subscribe(v => _scrollTask = ScrollTimelinePosition(v.Range, v.ZIndex))
+        ViewModel
+            .ScrollTo.Subscribe(v => _scrollTask = ScrollTimelinePosition(v.Range, v.ZIndex))
             .DisposeWith(_disposables);
         // A fit asked for while no view showed the timeline arrives here as soon as this view attaches.
-        ViewModel.PendingFit.Subscribe(fit =>
+        ViewModel
+            .PendingFit.Subscribe(fit =>
             {
-                if (fit is { } v) _scrollTask = ZoomTimelineTo(vm, v.Range, v.ZIndex);
+                if (fit is { } v)
+                    _scrollTask = ZoomTimelineTo(vm, v.Range, v.ZIndex);
             })
             .DisposeWith(_disposables);
 
         // Scrolling realizes distant clips. Wait for it before looking up the target's control.
-        ViewModel.HighlightElement
-            .Subscribe(async element =>
+        ViewModel
+            .HighlightElement.Subscribe(async element =>
             {
                 Task scrolling = _scrollTask;
                 await scrolling;
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (ViewModel != vm || _scrollTask != scrolling) return;
-                    UpdateElementViewport();
-                    if (FindElementView(vm.Folding.GetShown(element)) is { } view) EditFlash.Run(view.border);
-                }, DispatcherPriority.Background);
+                await Dispatcher.UIThread.InvokeAsync(
+                    () =>
+                    {
+                        if (ViewModel != vm || _scrollTask != scrolling)
+                            return;
+                        UpdateElementViewport();
+                        if (FindElementView(vm.Folding.GetShown(element)) is { } view)
+                            EditFlash.Run(view.border);
+                    },
+                    DispatcherPriority.Background
+                );
             })
             .DisposeWith(_disposables);
         // A span flashes once the scroll has stopped, so the pulse plays where the span ends up.
-        ViewModel.HighlightRange
-            .Subscribe(async span =>
+        ViewModel
+            .HighlightRange.Subscribe(async span =>
             {
                 Task scrolling = _scrollTask;
                 await scrolling;
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (ViewModel != vm || _scrollTask != scrolling) return;
-                    FlashSpan(vm, span.Range, span.Layer);
-                }, DispatcherPriority.Background);
+                await Dispatcher.UIThread.InvokeAsync(
+                    () =>
+                    {
+                        if (ViewModel != vm || _scrollTask != scrolling)
+                            return;
+                        FlashSpan(vm, span.Range, span.Layer);
+                    },
+                    DispatcherPriority.Background
+                );
             })
             .DisposeWith(_disposables);
 
@@ -306,13 +340,9 @@ public sealed partial class TimelineTabView : UserControl
             .Subscribe(_ => TryScrollToPendingLocation(vm))
             .DisposeWith(_disposables);
 
-        vm.CurrentTime
-            .ObserveOnUIDispatcher()
-            .Subscribe(OnCurrentTimeChangedForAutoScroll)
-            .DisposeWith(_disposables);
+        vm.CurrentTime.ObserveOnUIDispatcher().Subscribe(OnCurrentTimeChangedForAutoScroll).DisposeWith(_disposables);
 
-        vm.IsRazorMode
-            .ObserveOnUIDispatcher()
+        vm.IsRazorMode.ObserveOnUIDispatcher()
             .Subscribe(isRazor =>
             {
                 Cursor cursor = isRazor ? Cursors.Cross : Cursors.Arrow;
@@ -331,12 +361,17 @@ public sealed partial class TimelineTabView : UserControl
         }
 
         TimelineTabViewModel viewModel = ViewModel;
-        viewModel.Options.Subscribe(options =>
+        viewModel
+            .Options.Subscribe(options =>
             {
-                Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (ViewModel == viewModel) ApplyScrollOffset(options.Offset);
-                }, DispatcherPriority.MaxValue);
+                Dispatcher.UIThread.InvokeAsync(
+                    () =>
+                    {
+                        if (ViewModel == viewModel)
+                            ApplyScrollOffset(options.Offset);
+                    },
+                    DispatcherPriority.MaxValue
+                );
             })
             .DisposeWith(_disposables);
 
@@ -346,8 +381,12 @@ public sealed partial class TimelineTabView : UserControl
 
     private void TryScrollToPendingLocation(TimelineTabViewModel viewModel)
     {
-        if (ViewModel != viewModel || !IsEffectivelyVisible || ContentScroll.Viewport.Width <= 0
-            || viewModel.PendingLocate.Value is not { } location)
+        if (
+            ViewModel != viewModel
+            || !IsEffectivelyVisible
+            || ContentScroll.Viewport.Width <= 0
+            || viewModel.PendingLocate.Value is not { } location
+        )
             return;
 
         viewModel.PendingLocate.Value = null;
@@ -386,13 +425,15 @@ public sealed partial class TimelineTabView : UserControl
     internal const double HeaderMinWidth = 14;
     internal const double ToolBarMinWidth = 200;
     private const double SearchMarkersMinHeaderWidth = 236;
+
     // What a saved header width leaves for the splitter and the timeline when the tab is narrower than it was.
     internal const double TimelineMinWidth = 100;
 
     // Shows the saved width, narrowed to leave the timeline on screen; the saved value itself stays.
     private void ApplyHeaderWidth()
     {
-        if (ViewModel is not { } vm) return;
+        if (ViewModel is not { } vm)
+            return;
 
         double width = Math.Max(vm.HeaderWidth.Value, HeaderMinWidth);
         if (grid.Bounds.Width > 0)
@@ -428,8 +469,9 @@ public sealed partial class TimelineTabView : UserControl
     private static void ShowToolTip(Control control, string name, string description, string? commandId)
     {
         ToolTip.SetTip(control, CreateToolTip(name, description, commandId));
-        ToolTip.AddToolTipOpeningHandler(control,
-            (_, _) => ToolTip.SetTip(control, CreateToolTip(name, description, commandId)));
+        ToolTip.AddToolTipOpeningHandler(control, (_, _) =>
+            ToolTip.SetTip(control, CreateToolTip(name, description, commandId))
+        );
     }
 
     private static StackPanel CreateToolTip(string name, string description, string? commandId)
@@ -438,8 +480,10 @@ public sealed partial class TimelineTabView : UserControl
             ? null
             : GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), commandId);
         var descriptionBlock = new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap };
-        descriptionBlock.Bind(TextBlock.ForegroundProperty,
-            descriptionBlock.GetResourceObservable("TextFillColorSecondaryBrush"));
+        descriptionBlock.Bind(
+            TextBlock.ForegroundProperty,
+            descriptionBlock.GetResourceObservable("TextFillColorSecondaryBrush")
+        );
         return new StackPanel
         {
             MaxWidth = 300,
@@ -447,8 +491,8 @@ public sealed partial class TimelineTabView : UserControl
             Children =
             {
                 new TextBlock { Text = gesture is null ? name : $"{name} ({gesture.ToString("p", null)})" },
-                descriptionBlock
-            }
+                descriptionBlock,
+            },
         };
     }
 
@@ -475,9 +519,11 @@ public sealed partial class TimelineTabView : UserControl
 
     private ElementView? FindElementView(Element element)
     {
-        if (ViewModel?.GetViewModelFor(element) is null) return null;
+        if (ViewModel?.GetViewModelFor(element) is null)
+            return null;
         ViewportElement? entry = _viewportEntries.GetValueOrDefault(element);
-        if (entry is { ShowView: false }) UpdateElementViewport();
+        if (entry is { ShowView: false })
+            UpdateElementViewport();
         return entry is null ? null : entry.View ?? RealizeCompactElement(entry);
     }
 }

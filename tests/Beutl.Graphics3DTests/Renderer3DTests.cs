@@ -44,7 +44,11 @@ public class Renderer3DTests
     {
         byte[] shared = RenderPair(true, kind);
         byte[] independent = RenderPair(false, kind);
-        Assert.That(shared, Is.EqualTo(independent), "Sharing a material must not move both meshes to the last draw's transform.");
+        Assert.That(
+            shared,
+            Is.EqualTo(independent),
+            "Sharing a material must not move both meshes to the last draw's transform."
+        );
     }
 
     [TestCase(0)]
@@ -59,8 +63,16 @@ public class Renderer3DTests
         {
             // Each mesh binds its own material resource once a frame. A completed frame frees the bindings it retired,
             // so each resource settles on two: the one it binds and the one its previous frame bound.
-            Assert.That(rendered.CreatedBindings, Is.LessThanOrEqualTo(2 * meshes), "Draws must not create bindings every frame.");
-            Assert.That(rendered.LastFrame, Is.EqualTo(rendered.FirstFrame), "Reused bindings must draw what fresh ones drew.");
+            Assert.That(
+                rendered.CreatedBindings,
+                Is.LessThanOrEqualTo(2 * meshes),
+                "Draws must not create bindings every frame."
+            );
+            Assert.That(
+                rendered.LastFrame,
+                Is.EqualTo(rendered.FirstFrame),
+                "Reused bindings must draw what fresh ones drew."
+            );
         }
     }
 
@@ -72,7 +84,11 @@ public class Renderer3DTests
         FramesRendered shared = RenderFrames(static () => null, meshes: 4, frames: 6);
         FramesRendered own = RenderFrames(static () => new BasicMaterial(), meshes: 4, frames: 6);
 
-        Assert.That(shared.LastFrame, Is.EqualTo(own.LastFrame), "A draw must not take another draw's transform from reused bindings.");
+        Assert.That(
+            shared.LastFrame,
+            Is.EqualTo(own.LastFrame),
+            "A draw must not take another draw's transform from reused bindings."
+        );
     }
 
     // A white unlit sphere in front of a red one, with the green channel telling how much white reaches the pixel.
@@ -85,7 +101,10 @@ public class Renderer3DTests
     [TestCase(AlphaMode.Mask, 0.4f, 0f)]
     public void AlphaMode_DecidesHowAnUnlitSphereCoversWhatIsBehindIt(AlphaMode mode, float opacity, float green)
     {
-        AssertWhatReachesTheMiddle(new UnlitMaterial { AlphaMode = { Value = mode }, Opacity = { Value = opacity } }, green);
+        AssertWhatReachesTheMiddle(
+            new UnlitMaterial { AlphaMode = { Value = mode }, Opacity = { Value = opacity } },
+            green
+        );
     }
 
     // An opaque material ignores the map's alpha, so what the map stores under alpha 0 shows, not black.
@@ -93,7 +112,11 @@ public class Renderer3DTests
     public void AlphaMode_Opaque_ShowsTheColorsUnderATransparentMap()
     {
         WithMapFile([255, 255, 255, 0], 1, 1, map =>
-            AssertWhatReachesTheMiddle(new UnlitMaterial { AlphaMode = { Value = AlphaMode.Opaque }, ColorMap = { Value = map } }, 1f));
+            AssertWhatReachesTheMiddle(
+                new UnlitMaterial { AlphaMode = { Value = AlphaMode.Opaque }, ColorMap = { Value = map } },
+                1f
+            )
+        );
     }
 
     // A cut-out lets light through where it hides the surface. Compares what a caster with each map darkens.
@@ -183,7 +206,9 @@ public class Renderer3DTests
         try
         {
             string path = Path.Combine(directory.FullName, "map.png");
-            using (var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
+            using (
+                var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul))
+            )
             {
                 rgba.CopyTo(bitmap.GetPixelSpan());
                 using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
@@ -205,7 +230,11 @@ public class Renderer3DTests
 
     // A flat box over a ground that receives its shadow.
     private byte[] RenderCutoutCaster(
-        Action<List<Light3D>> configureLights, UnlitMaterial material, bool castShadows, bool casterFirst = false)
+        Action<List<Light3D>> configureLights,
+        UnlitMaterial material,
+        bool castShadows,
+        bool casterFirst = false
+    )
     {
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
@@ -233,7 +262,11 @@ public class Renderer3DTests
                 ground.Depth.Value = 20f;
                 ground.Position.Value = new Vector3(0, -1.05f, 0);
                 ground.ReceiveShadows.Value = true;
-                ground.Material.Value = new PBRMaterial { Albedo = { Value = new Color(255, 180, 180, 180) }, Roughness = { Value = 0.8f } };
+                ground.Material.Value = new PBRMaterial
+                {
+                    Albedo = { Value = new Color(255, 180, 180, 180) },
+                    Roughness = { Value = 0.8f },
+                };
                 objects.Add((Object3D.Resource)ground.ToResource(renderContext));
 
                 var caster = new Cube3D();
@@ -253,7 +286,15 @@ public class Renderer3DTests
                 var lights = lightModels.Select(l => (Light3D.Resource)l.ToResource(renderContext)).ToList();
                 sceneResources.AddRange(lights);
 
-                renderer.Render(renderContext, cameraResource, objects, lights, new Color(255, 40, 50, 60), Colors.White, 0.15f);
+                renderer.Render(
+                    renderContext,
+                    cameraResource,
+                    objects,
+                    lights,
+                    new Color(255, 40, 50, 60),
+                    Colors.White,
+                    0.15f
+                );
                 return renderer.DownloadPixels();
             }
             finally
@@ -298,7 +339,10 @@ public class Renderer3DTests
             var map = new ImageTextureSource();
             map.Source.Value = image;
 
-            AssertWhatReachesTheMiddle(new UnlitMaterial { AlphaMode = { Value = AlphaMode.Mask }, ColorMap = { Value = map } }, green);
+            AssertWhatReachesTheMiddle(
+                new UnlitMaterial { AlphaMode = { Value = AlphaMode.Mask }, ColorMap = { Value = map } },
+                green
+            );
         }
         finally
         {
@@ -326,7 +370,9 @@ public class Renderer3DTests
 
             renderer.Render(composition, camera, [nearResource, farResource], [], Colors.Black, Colors.White, 1f);
 
-            ReadOnlySpan<Half> values = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Half>(renderer.DownloadPixels());
+            ReadOnlySpan<Half> values = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Half>(
+                renderer.DownloadPixels()
+            );
             int center = (32 * 64 + 32) * 4;
             float red = (float)values[center];
             float centerGreen = (float)values[center + 1];
@@ -408,20 +454,22 @@ public class Renderer3DTests
 
     private readonly record struct FramesRendered(byte[] FirstFrame, byte[] LastFrame, int CreatedBindings);
 
-    private static int CreatedDrawBindings(Material3D.Resource material) => material switch
-    {
-        BasicMaterial.Resource basic => basic.DrawBindings!.CreatedCount,
-        PBRMaterial.Resource pbr => pbr.DrawBindings!.CreatedCount,
-        TransparentMaterial.Resource transparent => transparent.DrawBindings!.CreatedCount,
-        _ => throw new ArgumentOutOfRangeException(nameof(material)),
-    };
+    private static int CreatedDrawBindings(Material3D.Resource material) =>
+        material switch
+        {
+            BasicMaterial.Resource basic => basic.DrawBindings!.CreatedCount,
+            PBRMaterial.Resource pbr => pbr.DrawBindings!.CreatedCount,
+            TransparentMaterial.Resource transparent => transparent.DrawBindings!.CreatedCount,
+            _ => throw new ArgumentOutOfRangeException(nameof(material)),
+        };
 
-    private static Material3D CreateMaterial(int kind) => kind switch
-    {
-        0 => new BasicMaterial(),
-        1 => new PBRMaterial(),
-        _ => new TransparentMaterial(),
-    };
+    private static Material3D CreateMaterial(int kind) =>
+        kind switch
+        {
+            0 => new BasicMaterial(),
+            1 => new PBRMaterial(),
+            _ => new TransparentMaterial(),
+        };
 
     private byte[] RenderPair(bool shared, int kind, bool grouped = false)
     {
@@ -443,10 +491,13 @@ public class Renderer3DTests
                     sphere.Position.Value = new Vector3((i == 0 ? -0.75f : 0.75f) - (grouped ? 1 : 0), 0, 0);
                     sphere.Radius.Value = 0.4f;
                     sphere.Material.Value = shared ? material : CreateMaterial(kind);
-                    if (grouped) group.Children.Add(sphere);
-                    else objects.Add((Object3D.Resource)sphere.ToResource(composition));
+                    if (grouped)
+                        group.Children.Add(sphere);
+                    else
+                        objects.Add((Object3D.Resource)sphere.ToResource(composition));
                 }
-                if (grouped) objects.Add((Object3D.Resource)group.ToResource(composition));
+                if (grouped)
+                    objects.Add((Object3D.Resource)group.ToResource(composition));
                 renderer.Render(composition, cameraResource, objects, [], Colors.Black, Colors.White, 1f);
                 renderer.Resize(96, 96);
                 renderer.Render(composition, cameraResource, objects, [], Colors.Black, Colors.White, 1f);
@@ -541,7 +592,8 @@ public class Renderer3DTests
                     lights,
                     new Color(255, 25, 25, 30),
                     Colors.White,
-                    0.08f);
+                    0.08f
+                );
 
                 return renderer.DownloadPixels();
             }
@@ -583,8 +635,11 @@ public class Renderer3DTests
         byte[] nonCastingParent = RenderShadowScene(Configure, parentCastShadows: false);
         byte[] unshadowed = RenderShadowScene(Configure, castShadows: false, parentCastShadows: false);
         AssertShadowsDarkenReceiver(reference, unshadowed);
-        Assert.That(nonCastingParent, Is.EqualTo(reference),
-            "CastShadows belongs to the current object and must not prune its children.");
+        Assert.That(
+            nonCastingParent,
+            Is.EqualTo(reference),
+            "CastShadows belongs to the current object and must not prune its children."
+        );
     }
 
     [Test]
@@ -722,34 +777,38 @@ public class Renderer3DTests
     [TestCase(true)]
     public void AZeroLightDirection_RendersLikeOnePointingUp(bool spot)
     {
-        Action<List<Light3D>> Pointing(Vector3 direction) => lights =>
-        {
-            if (spot)
+        Action<List<Light3D>> Pointing(Vector3 direction) =>
+            lights =>
             {
-                var light = new SpotLight3D();
-                light.Position.Value = new Vector3(0, -0.75f, 1.5f);
-                light.Direction.Value = direction;
-                light.Intensity.Value = 30f;
-                light.Range.Value = 15f;
-                light.OuterConeAngle.Value = 50f;
-                light.CastsShadow.Value = true;
-                lights.Add(light);
-            }
-            else
-            {
-                var light = new DirectionalLight3D();
-                light.Direction.Value = direction;
-                light.Intensity.Value = 2f;
-                light.CastsShadow.Value = true;
-                light.ShadowDistance.Value = 30f;
-                light.ShadowMapSize.Value = 15f;
-                lights.Add(light);
-            }
-        };
+                if (spot)
+                {
+                    var light = new SpotLight3D();
+                    light.Position.Value = new Vector3(0, -0.75f, 1.5f);
+                    light.Direction.Value = direction;
+                    light.Intensity.Value = 30f;
+                    light.Range.Value = 15f;
+                    light.OuterConeAngle.Value = 50f;
+                    light.CastsShadow.Value = true;
+                    lights.Add(light);
+                }
+                else
+                {
+                    var light = new DirectionalLight3D();
+                    light.Direction.Value = direction;
+                    light.Intensity.Value = 2f;
+                    light.CastsShadow.Value = true;
+                    light.ShadowDistance.Value = 30f;
+                    light.ShadowMapSize.Value = 15f;
+                    lights.Add(light);
+                }
+            };
 
         byte[] pointingUp = RenderShadowScene(Pointing(Vector3.UnitY));
-        Assert.That(pointingUp.SequenceEqual(RenderShadowScene(static _ => { })), Is.False,
-            "The reference light must illuminate visible pixels.");
+        Assert.That(
+            pointingUp.SequenceEqual(RenderShadowScene(static _ => { })),
+            Is.False,
+            "The reference light must illuminate visible pixels."
+        );
         Assert.That(RenderShadowScene(Pointing(Vector3.Zero)).SequenceEqual(pointingUp), Is.True);
     }
 
@@ -785,7 +844,12 @@ public class Renderer3DTests
     /// Renders the shared shadow scene (ground plane + three shadow-casting spheres) with a
     /// caller-supplied light rig, and returns the downloaded RGBA16Float framebuffer.
     /// </summary>
-    private byte[] RenderShadowScene(Action<List<Light3D>> configureLights, bool castShadows = true, bool receiveShadows = true, bool? parentCastShadows = null)
+    private byte[] RenderShadowScene(
+        Action<List<Light3D>> configureLights,
+        bool castShadows = true,
+        bool receiveShadows = true,
+        bool? parentCastShadows = null
+    )
     {
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
@@ -821,9 +885,36 @@ public class Renderer3DTests
                 ground.Material.Value = groundMaterial;
                 objects.Add((Cube3D.Resource)ground.ToResource(renderContext));
 
-                objects.Add(CreateShadowSphere(renderContext, new Vector3(0, 0.5f, 0), 1.0f, new Color(255, 220, 80, 80), 0.3f, 0.1f));
-                objects.Add(CreateShadowSphere(renderContext, new Vector3(-3, 0.3f, 1), 0.7f, new Color(255, 80, 200, 80), 0.5f, 0.8f));
-                objects.Add(CreateShadowSphere(renderContext, new Vector3(2.5f, 0.4f, -1), 0.8f, new Color(255, 80, 120, 220), 0.2f, 0.9f));
+                objects.Add(
+                    CreateShadowSphere(
+                        renderContext,
+                        new Vector3(0, 0.5f, 0),
+                        1.0f,
+                        new Color(255, 220, 80, 80),
+                        0.3f,
+                        0.1f
+                    )
+                );
+                objects.Add(
+                    CreateShadowSphere(
+                        renderContext,
+                        new Vector3(-3, 0.3f, 1),
+                        0.7f,
+                        new Color(255, 80, 200, 80),
+                        0.5f,
+                        0.8f
+                    )
+                );
+                objects.Add(
+                    CreateShadowSphere(
+                        renderContext,
+                        new Vector3(2.5f, 0.4f, -1),
+                        0.8f,
+                        new Color(255, 80, 120, 220),
+                        0.2f,
+                        0.9f
+                    )
+                );
 
                 if (!receiveShadows)
                 {
@@ -858,9 +949,7 @@ public class Renderer3DTests
                         light.CastsShadow.Value = false;
                     }
                 }
-                var lights = lightModels
-                    .Select(l => (Light3D.Resource)l.ToResource(renderContext))
-                    .ToList();
+                var lights = lightModels.Select(l => (Light3D.Resource)l.ToResource(renderContext)).ToList();
                 sceneResources.AddRange(lights);
 
                 renderer.Render(
@@ -870,7 +959,8 @@ public class Renderer3DTests
                     lights,
                     new Color(255, 40, 50, 60),
                     Colors.White,
-                    0.15f);
+                    0.15f
+                );
 
                 return renderer.DownloadPixels();
             }
@@ -882,7 +972,13 @@ public class Renderer3DTests
     }
 
     private static Sphere3D.Resource CreateShadowSphere(
-        CompositionContext renderContext, Vector3 position, float radius, Color albedo, float roughness, float metallic)
+        CompositionContext renderContext,
+        Vector3 position,
+        float radius,
+        Color albedo,
+        float roughness,
+        float metallic
+    )
     {
         var sphere = new Sphere3D();
         sphere.Position.Value = position;
@@ -906,7 +1002,10 @@ public class Renderer3DTests
     /// into later tests that share the same graphics context.
     /// </summary>
     private static void DisposeAll(
-        List<Object3D.Resource> objects, List<IDisposable> sceneResources, Renderer3D renderer)
+        List<Object3D.Resource> objects,
+        List<IDisposable> sceneResources,
+        Renderer3D renderer
+    )
     {
         foreach (var obj in objects)
         {
@@ -930,8 +1029,11 @@ public class Renderer3DTests
         const int bytesPerPixel = 8; // 4 × Half (RGBA16Float)
         int pixelCount = Width * Height;
 
-        Assert.That(pixels.Length, Is.EqualTo(pixelCount * bytesPerPixel),
-            "Framebuffer must be the full RGBA16Float surface.");
+        Assert.That(
+            pixels.Length,
+            Is.EqualTo(pixelCount * bytesPerPixel),
+            "Framebuffer must be the full RGBA16Float surface."
+        );
 
         float maxLuma = 0f;
         long litPixels = 0;
@@ -942,10 +1044,12 @@ public class Renderer3DTests
         {
             int off = i * bytesPerPixel;
             float luma = Luma(pixels, off);
-            if (luma > maxLuma) maxLuma = luma;
+            if (luma > maxLuma)
+                maxLuma = luma;
 
             // Above the dark clear color: counts as a "lit" (foreground/shaded) pixel.
-            if (luma > 0.05f) litPixels++;
+            if (luma > 0.05f)
+                litPixels++;
 
             if (float.IsNaN(firstLuma))
             {
@@ -961,13 +1065,22 @@ public class Renderer3DTests
         // far above the dark clear color. Discriminate it from a corrupt frame (mostly-black with a few
         // stray lit/noise pixels) by requiring a meaningful lit FRACTION and a high peak luma, not just
         // a single lit pixel or any two pixels differing.
-        Assert.That(maxLuma, Is.GreaterThan(0.5f),
-            $"Framebuffer peak luma {maxLuma:F3} is too dark: nothing appears to have been brightly lit/rendered.");
-        Assert.That(litPixels, Is.GreaterThan(pixelCount / 10),
+        Assert.That(
+            maxLuma,
+            Is.GreaterThan(0.5f),
+            $"Framebuffer peak luma {maxLuma:F3} is too dark: nothing appears to have been brightly lit/rendered."
+        );
+        Assert.That(
+            litPixels,
+            Is.GreaterThan(pixelCount / 10),
             $"Only {litPixels} of {pixelCount} pixels are above background (< 10%): the rendered geometry "
-            + "does not cover enough of the surface to be a real scene.");
-        Assert.That(sawVariation, Is.True,
-            "Framebuffer is uniform: the scene did not render distinct geometry against the background.");
+                + "does not cover enough of the surface to be a real scene."
+        );
+        Assert.That(
+            sawVariation,
+            Is.True,
+            "Framebuffer is uniform: the scene did not render distinct geometry against the background."
+        );
     }
 
     /// <summary>
@@ -979,8 +1092,11 @@ public class Renderer3DTests
         const int bytesPerPixel = 8; // 4 × Half (RGBA16Float)
         int pixelCount = Width * Height;
 
-        Assert.That(shadowed.Length, Is.EqualTo(unshadowed.Length),
-            "Shadowed and shadow-disabled frames must be the same surface size to diff.");
+        Assert.That(
+            shadowed.Length,
+            Is.EqualTo(unshadowed.Length),
+            "Shadowed and shadow-disabled frames must be the same surface size to diff."
+        );
 
         long darkenedPixels = 0;
         double totalLumaDelta = 0;
@@ -990,18 +1106,25 @@ public class Renderer3DTests
             int off = i * bytesPerPixel;
             float delta = Luma(unshadowed, off) - Luma(shadowed, off); // positive => shadow darkened it
             totalLumaDelta += delta;
-            if (delta > 0.05f) darkenedPixels++;
+            if (delta > 0.05f)
+                darkenedPixels++;
         }
 
         // A working shadow map darkens a contiguous receiver region (the ground under the spheres) —
         // thousands of pixels here — whereas a scene that ignores shadows differs only by GPU noise.
         // Require both a darker aggregate and a sizeable darkened area to separate the two.
-        Assert.That(totalLumaDelta, Is.GreaterThan(0.0),
+        Assert.That(
+            totalLumaDelta,
+            Is.GreaterThan(0.0),
             "The shadow-enabled frame is not darker overall than the shadow-disabled frame: "
-            + "shadow casting appears to have no effect.");
-        Assert.That(darkenedPixels, Is.GreaterThan(pixelCount / 500),
+                + "shadow casting appears to have no effect."
+        );
+        Assert.That(
+            darkenedPixels,
+            Is.GreaterThan(pixelCount / 500),
             $"Only {darkenedPixels} of {pixelCount} pixels were darkened by enabling shadows: the shadow map "
-            + "appears to be ignored or never sampled.");
+                + "appears to be ignored or never sampled."
+        );
     }
 
     /// <summary>
@@ -1014,8 +1137,11 @@ public class Renderer3DTests
         const int bytesPerPixel = 8; // 4 × Half (RGBA16Float)
         int pixelCount = Width * Height;
 
-        Assert.That(varied.Length, Is.EqualTo(uniform.Length),
-            "Varying- and uniform-material frames must be the same surface size to diff.");
+        Assert.That(
+            varied.Length,
+            Is.EqualTo(uniform.Length),
+            "Varying- and uniform-material frames must be the same surface size to diff."
+        );
 
         long differingPixels = 0;
         for (int i = 0; i < pixelCount; i++)
@@ -1027,9 +1153,12 @@ public class Renderer3DTests
             }
         }
 
-        Assert.That(differingPixels, Is.GreaterThan(pixelCount / 500),
+        Assert.That(
+            differingPixels,
+            Is.GreaterThan(pixelCount / 500),
             $"Only {differingPixels} of {pixelCount} pixels differ between the varying- and uniform-material "
-            + "grids: Metallic/Roughness appear not to affect the render.");
+                + "grids: Metallic/Roughness appear not to affect the render."
+        );
     }
 
     private static float Luma(byte[] pixels, int byteOffset)

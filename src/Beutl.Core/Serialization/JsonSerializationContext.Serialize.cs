@@ -9,8 +9,7 @@ namespace Beutl.Serialization;
 
 public partial class JsonSerializationContext
 {
-    private static JsonNode? Serialize(
-        object value, Type actualType, Type baseType, ICoreSerializationContext? parent)
+    private static JsonNode? Serialize(object value, Type actualType, Type baseType, ICoreSerializationContext? parent)
     {
         switch (value)
         {
@@ -41,11 +40,15 @@ public partial class JsonSerializationContext
     internal static bool HasOwnJsonConverter(Type type)
     {
         return JsonHelper.SerializerOptions.Converters.Any(converter => converter.CanConvert(type))
-               || type.IsDefined(typeof(JsonConverterAttribute), inherit: false);
+            || type.IsDefined(typeof(JsonConverterAttribute), inherit: false);
     }
 
     private static JsonNode? SerializeCoreSerializable(
-        ICoreSerializable coreSerializable, Type actualType, Type baseType, ICoreSerializationContext? parent)
+        ICoreSerializable coreSerializable,
+        Type actualType,
+        Type baseType,
+        ICoreSerializationContext? parent
+    )
     {
         SerializedObjectCapture.Record(coreSerializable);
         if (coreSerializable is CoreObject { Uri: not null } coreObject && parent != null)
@@ -76,7 +79,11 @@ public partial class JsonSerializationContext
     }
 
     private static JsonNode? SerializeEnumerable(
-        IEnumerable enumerable, Type actualType, Type baseType, ICoreSerializationContext? parent)
+        IEnumerable enumerable,
+        Type actualType,
+        Type baseType,
+        ICoreSerializationContext? parent
+    )
     {
         Type elementType = ArrayTypeHelpers.GetElementType(actualType) ?? typeof(object);
 
@@ -93,7 +100,8 @@ public partial class JsonSerializationContext
         Type actualType,
         Type baseType,
         ICoreSerializationContext? parent,
-        out JsonNode? result)
+        out JsonNode? result
+    )
     {
         result = null;
 
@@ -128,8 +136,7 @@ public partial class JsonSerializationContext
         return true;
     }
 
-    private static JsonArray SerializeArray(
-        IEnumerable enumerable, Type elementType, ICoreSerializationContext? parent)
+    private static JsonArray SerializeArray(IEnumerable enumerable, Type elementType, ICoreSerializationContext? parent)
     {
         var jarray = new JsonArray();
 
@@ -145,14 +152,19 @@ public partial class JsonSerializationContext
     {
         if (parent.Mode.HasFlag(CoreSerializationMode.SaveReferencedObjects))
         {
-            CoreSerializer.StoreToUri(value, value.Uri!,
-                CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects);
+            CoreSerializer.StoreToUri(
+                value,
+                value.Uri!,
+                CoreSerializationMode.Write | CoreSerializationMode.SaveReferencedObjects
+            );
         }
 
         Uri serializedUri = UriHelper.ToSerializedUri(value.Uri!, parent.BaseUri);
 
-        if (parent.Mode.HasFlag(CoreSerializationMode.EmbedReferencedObjects)
-            && CoreSerializer.SerializeEmbeddedReference(value, serializedUri, parent) is { } node)
+        if (
+            parent.Mode.HasFlag(CoreSerializationMode.EmbedReferencedObjects)
+            && CoreSerializer.SerializeEmbeddedReference(value, serializedUri, parent) is { } node
+        )
         {
             return node;
         }

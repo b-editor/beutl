@@ -24,17 +24,18 @@ internal sealed class NestedInputPortManager(GraphNode node)
 
     public bool IsSynchronizing => _synchronizing;
 
-    public bool HasOverridingAncestor(INestedInputPort port)
-        => _overriddenTargets.Contains(PortKey.Of(port));
+    public bool HasOverridingAncestor(INestedInputPort port) => _overriddenTargets.Contains(PortKey.Of(port));
 
     public void EnsureSynchronized(bool force = false)
     {
-        if (_pending) Synchronize(force);
+        if (_pending)
+            Synchronize(force);
     }
 
     public void Synchronize(bool force = false)
     {
-        if (_synchronizing) return;
+        if (_synchronizing)
+            return;
         // A derived node restores its object after GraphNode.Deserialize returns. Keep the saved
         // ports intact until the entire object (including its list items) has been populated.
         if (!force && ThreadLocalSerializationContext.Current != null)
@@ -68,10 +69,18 @@ internal sealed class NestedInputPortManager(GraphNode node)
     {
         foreach (INodeMember member in node.Items)
         {
-            if (member is not NodeMember root || member.Property is not { } adapter) continue;
+            if (member is not NodeMember root || member.Property is not { } adapter)
+                continue;
             Watch(adapter);
-            Visit(adapter.GetValue(), root, [], new HashSet<EngineObject>(ReferenceEqualityComparer.Instance),
-                targets, unresolved, IsValueOverridden(adapter));
+            Visit(
+                adapter.GetValue(),
+                root,
+                [],
+                new HashSet<EngineObject>(ReferenceEqualityComparer.Instance),
+                targets,
+                unresolved,
+                IsValueOverridden(adapter)
+            );
         }
     }
 
@@ -95,8 +104,8 @@ internal sealed class NestedInputPortManager(GraphNode node)
             else if (!HistoryReplay.IsActive)
             {
                 var portType = typeof(NestedInputPort<>).MakeGenericType(target.Property.ValueType);
-                port = (INestedInputPort)Activator.CreateInstance(portType,
-                    target.Root, target.Path, target.Owner, target.Property)!;
+                port = (INestedInputPort)
+                    Activator.CreateInstance(portType, target.Root, target.Path, target.Owner, target.Property)!;
                 added.Add(port);
             }
         }
@@ -108,8 +117,12 @@ internal sealed class NestedInputPortManager(GraphNode node)
     {
         foreach (INestedInputPort port in remaining.ToArray())
         {
-            if (unresolved.Any(subtree => subtree.Root.Id.Value == port.RootMember.Id
-                && GraphNode.IsPathPrefix(subtree.Path, port.PropertyPath)))
+            if (
+                unresolved.Any(subtree =>
+                    subtree.Root.Id.Value == port.RootMember.Id
+                    && GraphNode.IsPathPrefix(subtree.Path, port.PropertyPath)
+                )
+            )
             {
                 // A missing plugin cannot tell us which of its properties still exist. Keep
                 // the serialized endpoint and connection, but stop writing to the old target.
@@ -127,8 +140,10 @@ internal sealed class NestedInputPortManager(GraphNode node)
         {
             foreach (INestedInputPort port in remaining)
             {
-                if (port.Connection.Value.Value is { } connection
-                    && node.FindHierarchicalParent<GraphModel>() is { } graph)
+                if (
+                    port.Connection.Value.Value is { } connection
+                    && node.FindHierarchicalParent<GraphModel>() is { } graph
+                )
                     graph.Disconnect(connection);
             }
             node.RemoveNestedInputPorts(remaining);
@@ -155,8 +170,11 @@ internal sealed class NestedInputPortManager(GraphNode node)
                 property = obj.Properties.FirstOrDefault(p => p.Name == segment[2..]);
                 value = property?.Value;
             }
-            else if (segment.StartsWith("i:", StringComparison.Ordinal) && value is IList list
-                     && Guid.TryParse(segment.AsSpan(2), out Guid id))
+            else if (
+                segment.StartsWith("i:", StringComparison.Ordinal)
+                && value is IList list
+                && Guid.TryParse(segment.AsSpan(2), out Guid id)
+            )
             {
                 value = list.OfType<EngineObject>().FirstOrDefault(item => GetItemId(item) == id);
                 property = null;
@@ -177,9 +195,12 @@ internal sealed class NestedInputPortManager(GraphNode node)
     private void Watch(IPropertyAdapter adapter)
     {
         object? value = adapter.GetValue();
-        if (value is not EngineObject and not IList
+        if (
+            value is not EngineObject and not IList
             && !typeof(EngineObject).IsAssignableFrom(adapter.PropertyType)
-            && !typeof(IEnumerable).IsAssignableFrom(adapter.PropertyType)) return;
+            && !typeof(IEnumerable).IsAssignableFrom(adapter.PropertyType)
+        )
+            return;
         adapter.GetObservable().Skip(1).Subscribe(_ => Synchronize()).DisposeWith(_subscriptions);
         if (adapter.GetEngineProperty() is IExpressionProperty property)
         {
@@ -187,7 +208,8 @@ internal sealed class NestedInputPortManager(GraphNode node)
             IExpression? previousExpression = property.Expression;
             EventHandler handler = (_, _) =>
             {
-                if (ReferenceEquals(previousExpression, property.Expression)) return;
+                if (ReferenceEquals(previousExpression, property.Expression))
+                    return;
                 previousExpression = property.Expression;
                 Synchronize();
             };
@@ -203,13 +225,20 @@ internal sealed class NestedInputPortManager(GraphNode node)
         }
     }
 
-    private static bool IsValueOverridden(IPropertyAdapter adapter)
-        => (adapter as IAnimatablePropertyAdapter)?.Animation != null
-           || (adapter as IExpressionPropertyAdapter)?.Expression != null
-           || adapter.GetEngineProperty() is IExpressionProperty { Expression: not null };
+    private static bool IsValueOverridden(IPropertyAdapter adapter) =>
+        (adapter as IAnimatablePropertyAdapter)?.Animation != null
+        || (adapter as IExpressionPropertyAdapter)?.Expression != null
+        || adapter.GetEngineProperty() is IExpressionProperty { Expression: not null };
 
-    private void Visit(object? value, NodeMember root, string[] path,
-        HashSet<EngineObject> ancestors, List<Target> targets, List<UnresolvedSubtree> unresolved, bool hasOverridingAncestor)
+    private void Visit(
+        object? value,
+        NodeMember root,
+        string[] path,
+        HashSet<EngineObject> ancestors,
+        List<Target> targets,
+        List<UnresolvedSubtree> unresolved,
+        bool hasOverridingAncestor
+    )
     {
         if (value is IFallback)
         {
@@ -217,17 +246,29 @@ internal sealed class NestedInputPortManager(GraphNode node)
         }
         else if (value is EngineObject obj)
         {
-            if (!ancestors.Add(obj)) return;
+            if (!ancestors.Add(obj))
+                return;
             foreach (IProperty property in obj.GetDisplayProperties())
             {
                 string[] childPath = [.. path, "p:" + property.Name];
                 if (property is IExpressionProperty)
                     targets.Add(new Target(root, childPath, obj, property, hasOverridingAncestor));
-                var adapter = (IPropertyAdapter)Activator.CreateInstance(
-                    typeof(EnginePropertyAdapter<>).MakeGenericType(property.ValueType), property, obj)!;
+                var adapter = (IPropertyAdapter)
+                    Activator.CreateInstance(
+                        typeof(EnginePropertyAdapter<>).MakeGenericType(property.ValueType),
+                        property,
+                        obj
+                    )!;
                 Watch(adapter);
-                Visit(property.Value, root, childPath, ancestors, targets, unresolved,
-                    hasOverridingAncestor || property is IExpressionProperty { Expression: not null });
+                Visit(
+                    property.Value,
+                    root,
+                    childPath,
+                    ancestors,
+                    targets,
+                    unresolved,
+                    hasOverridingAncestor || property is IExpressionProperty { Expression: not null }
+                );
             }
             ancestors.Remove(obj);
         }
@@ -241,34 +282,52 @@ internal sealed class NestedInputPortManager(GraphNode node)
             }
             // Duplicate occurrences of an object still refer to the same property, not two inputs.
             foreach (EngineObject item in list.OfType<EngineObject>().DistinctBy(GetItemId))
-                Visit(item, root, [.. path, "i:" + GetItemId(item)], ancestors, targets, unresolved, hasOverridingAncestor);
+                Visit(
+                    item,
+                    root,
+                    [.. path, "i:" + GetItemId(item)],
+                    ancestors,
+                    targets,
+                    unresolved,
+                    hasOverridingAncestor
+                );
         }
     }
 
-    private static Guid GetItemId(EngineObject item)
-        => item is IFallback { Json: { } json } && json[nameof(CoreObject.Id)] is JsonValue value
-            && value.TryGetValue<Guid>(out Guid id) ? id : item.Id.Value;
+    private static Guid GetItemId(EngineObject item) =>
+        item is IFallback { Json: { } json }
+        && json[nameof(CoreObject.Id)] is JsonValue value
+        && value.TryGetValue<Guid>(out Guid id)
+            ? id
+            : item.Id.Value;
 
-    private sealed record Target(NodeMember Root, string[] Path, EngineObject Owner, IProperty Property, bool HasOverridingAncestor);
+    private sealed record Target(
+        NodeMember Root,
+        string[] Path,
+        EngineObject Owner,
+        IProperty Property,
+        bool HasOverridingAncestor
+    );
+
     private sealed record UnresolvedSubtree(NodeMember Root, string[] Path);
 
     private readonly record struct PortKey(Guid RootId, IReadOnlyList<string> Path, Type? Type)
     {
-        public static PortKey Of(INestedInputPort port)
-            => new(port.RootMember.Id, port.PropertyPath, port.AssociatedType);
+        public static PortKey Of(INestedInputPort port) =>
+            new(port.RootMember.Id, port.PropertyPath, port.AssociatedType);
 
-        public static PortKey Of(Target target)
-            => new(target.Root.Id.Value, target.Path, target.Property.ValueType);
+        public static PortKey Of(Target target) => new(target.Root.Id.Value, target.Path, target.Property.ValueType);
 
-        public bool Equals(PortKey other)
-            => RootId == other.RootId && Type == other.Type && Path.SequenceEqual(other.Path);
+        public bool Equals(PortKey other) =>
+            RootId == other.RootId && Type == other.Type && Path.SequenceEqual(other.Path);
 
         public override int GetHashCode()
         {
             var hash = new HashCode();
             hash.Add(RootId);
             hash.Add(Type);
-            foreach (string segment in Path) hash.Add(segment, StringComparer.Ordinal);
+            foreach (string segment in Path)
+                hash.Add(segment, StringComparer.Ordinal);
             return hash.ToHashCode();
         }
     }

@@ -7,24 +7,26 @@ internal sealed partial class GitCliVersionControlService
     private async Task RaiseLfsInstallFailedNoticeIfNeededAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await PresentOneTimeNoticeAsync(
                 repository,
                 runner,
                 GetNoticeAcknowledgementKey(LfsInstallFailedNoticeConfigKeyPrefix, repository),
                 new VersionControlPolicyNotice.LfsInstallFailed(),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
     private async Task RaiseLfsQuotaNoticeIfNeededAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        IReadOnlyList<RemoteInfo> remotes = await GetRemotesCoreAsync(cancellationToken)
-            .ConfigureAwait(false);
+        IReadOnlyList<RemoteInfo> remotes = await GetRemotesCoreAsync(cancellationToken).ConfigureAwait(false);
         string? remoteUrl = remotes.FirstOrDefault()?.Url;
         if (remoteUrl is null)
         {
@@ -41,7 +43,8 @@ internal sealed partial class GitCliVersionControlService
                 runner,
                 GetNoticeAcknowledgementKey(LfsQuotaNoticeConfigKeyPrefix, repository),
                 new VersionControlPolicyNotice.LfsRemoteQuota(),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
@@ -49,31 +52,28 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         WorkspaceStatus status,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string acknowledgementKey = GetNoticeAcknowledgementKey(LargeMediaNoticeConfigKeyPrefix, repository);
-        (GitAvailability availability, _) = await GetGitRuntimeCoreAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (await GetLocalBooleanConfigAsync(
-                repository,
-                runner,
-                acknowledgementKey,
-                cancellationToken).ConfigureAwait(false))
+        (GitAvailability availability, _) = await GetGitRuntimeCoreAsync(cancellationToken).ConfigureAwait(false);
+        if (
+            await GetLocalBooleanConfigAsync(repository, runner, acknowledgementKey, cancellationToken)
+                .ConfigureAwait(false)
+        )
         {
             return;
         }
 
         long thresholdBytes = Math.Max(
             0L,
-            (long)_installationLocator.Config.LargeMediaWarningThresholdMb.Value * 1024 * 1024);
+            (long)_installationLocator.Config.LargeMediaWarningThresholdMb.Value * 1024 * 1024
+        );
         var candidates = new List<(FileChange Change, string Path)>();
         foreach (FileChange change in status.Changes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string? path = GetLargeMediaPath(
-                repository,
-                change.Path,
-                thresholdBytes);
+            string? path = GetLargeMediaPath(repository, change.Path, thresholdBytes);
             if (path is not null)
             {
                 candidates.Add((change, path));
@@ -85,7 +85,8 @@ internal sealed partial class GitCliVersionControlService
                     repository,
                     runner,
                     candidates.Select(static candidate => candidate.Change.Path).ToArray(),
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false)
             : [];
         foreach ((FileChange change, string path) in candidates)
@@ -100,23 +101,24 @@ internal sealed partial class GitCliVersionControlService
                 continue;
             }
 
-            if (!await PresentPolicyNoticeAsync(
-                new VersionControlPolicyNotice.LargeMediaWithoutLfs(
-                        NormalizeGitPath(Path.GetRelativePath(repository.ProjectRoot, path)),
-                        sizeBytes),
-                    cancellationToken).ConfigureAwait(false))
+            if (
+                !await PresentPolicyNoticeAsync(
+                        new VersionControlPolicyNotice.LargeMediaWithoutLfs(
+                            NormalizeGitPath(Path.GetRelativePath(repository.ProjectRoot, path)),
+                            sizeBytes
+                        ),
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false)
+            )
             {
                 return;
             }
 
             try
             {
-                await SetLocalConfigValueAsync(
-                    repository,
-                    runner,
-                    acknowledgementKey,
-                    "true",
-                    cancellationToken).ConfigureAwait(false);
+                await SetLocalConfigValueAsync(repository, runner, acknowledgementKey, "true", cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -124,9 +126,7 @@ internal sealed partial class GitCliVersionControlService
             }
             catch (Exception ex)
             {
-                LogWarningBestEffort(
-                    ex,
-                    "Failed to persist the large-media notice acknowledgement.");
+                LogWarningBestEffort(ex, "Failed to persist the large-media notice acknowledgement.");
             }
 
             return;
@@ -139,25 +139,22 @@ internal sealed partial class GitCliVersionControlService
     private async Task<bool> TryRequestMissingIdentityAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string acknowledgementKey = GetNoticeAcknowledgementKey(MissingIdentityNoticeConfigKeyPrefix, repository);
-        if (_identityRequest is not null
-            && !await GetLocalBooleanConfigAsync(
-                    repository,
-                    runner,
-                    acknowledgementKey,
-                    cancellationToken)
+        if (
+            _identityRequest is not null
+            && !await GetLocalBooleanConfigAsync(repository, runner, acknowledgementKey, cancellationToken)
                 .ConfigureAwait(false)
-            && await _identityRequest(cancellationToken).ConfigureAwait(false) is { } identity)
+            && await _identityRequest(cancellationToken).ConfigureAwait(false) is { } identity
+        )
         {
-            await SetLocalIdentityCoreAsync(repository, runner, identity, cancellationToken)
-                .ConfigureAwait(false);
+            await SetLocalIdentityCoreAsync(repository, runner, identity, cancellationToken).ConfigureAwait(false);
             return true;
         }
 
-        await RaiseMissingIdentityNoticeIfNeededAsync(repository, runner, cancellationToken)
-            .ConfigureAwait(false);
+        await RaiseMissingIdentityNoticeIfNeededAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         return false;
     }
 
@@ -166,21 +163,19 @@ internal sealed partial class GitCliVersionControlService
     private async Task RaiseIgnoredProjectFilesNoticeIfNeededAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_ignoredProjectFilesListedEmpty)
         {
             return;
         }
 
-        string acknowledgementKey = GetNoticeAcknowledgementKey(
-            IgnoredProjectFilesNoticeConfigKeyPrefix,
-            repository);
-        if (await GetLocalBooleanConfigAsync(
-                repository,
-                runner,
-                acknowledgementKey,
-                cancellationToken).ConfigureAwait(false))
+        string acknowledgementKey = GetNoticeAcknowledgementKey(IgnoredProjectFilesNoticeConfigKeyPrefix, repository);
+        if (
+            await GetLocalBooleanConfigAsync(repository, runner, acknowledgementKey, cancellationToken)
+                .ConfigureAwait(false)
+        )
         {
             return;
         }
@@ -208,7 +203,8 @@ internal sealed partial class GitCliVersionControlService
                 runner,
                 acknowledgementKey,
                 new VersionControlPolicyNotice.IgnoredProjectFiles(ignoredPaths),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
@@ -217,9 +213,11 @@ internal sealed partial class GitCliVersionControlService
     private static async Task<IReadOnlyList<string>> FindIgnoredProjectFilesAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        GitCommandResult result = await runner.RunAsync(
+        GitCommandResult result = await runner
+            .RunAsync(
                 repository,
                 [
                     "ls-files",
@@ -235,8 +233,10 @@ internal sealed partial class GitCliVersionControlService
                 new GitCommandOptions(
                     GitCommandExecutionKind.Local,
                     MaxStdoutBytes: MaxIgnoredProjectFileOutputBytes,
-                    UseLiteralPathspecs: false),
-                cancellationToken)
+                    UseLiteralPathspecs: false
+                ),
+                cancellationToken
+            )
             .ConfigureAwait(false);
         string prefix = GetProjectPathPrefix(repository);
         var paths = new List<string>();
@@ -270,23 +270,26 @@ internal sealed partial class GitCliVersionControlService
 
         // Git can also list the untracked folder that holds an ignored file; the file says more.
         return paths
-            .Where(path => !path.EndsWith('/')
-                           || !paths.Any(other => other.Length > path.Length
-                                                  && other.StartsWith(path, StringComparison.Ordinal)))
+            .Where(path =>
+                !path.EndsWith('/')
+                || !paths.Any(other => other.Length > path.Length && other.StartsWith(path, StringComparison.Ordinal))
+            )
             .ToArray();
     }
 
     private async Task RaiseMissingIdentityNoticeIfNeededAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await PresentOneTimeNoticeAsync(
                 repository,
                 runner,
                 GetNoticeAcknowledgementKey(MissingIdentityNoticeConfigKeyPrefix, repository),
                 new VersionControlPolicyNotice.MissingIdentity(),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
@@ -296,35 +299,30 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         string acknowledgementKey,
         VersionControlPolicyNotice notice,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (await GetLocalBooleanConfigAsync(
-                repository,
-                runner,
-                acknowledgementKey,
-                cancellationToken).ConfigureAwait(false))
+        if (
+            await GetLocalBooleanConfigAsync(repository, runner, acknowledgementKey, cancellationToken)
+                .ConfigureAwait(false)
+        )
         {
             return;
         }
 
-        if (!await PresentPolicyNoticeAsync(
-                notice,
-                cancellationToken).ConfigureAwait(false))
+        if (!await PresentPolicyNoticeAsync(notice, cancellationToken).ConfigureAwait(false))
         {
             return;
         }
 
-        await SetLocalConfigValueAsync(
-            repository,
-            runner,
-            acknowledgementKey,
-            "true",
-            cancellationToken).ConfigureAwait(false);
+        await SetLocalConfigValueAsync(repository, runner, acknowledgementKey, "true", cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<bool> PresentPolicyNoticeAsync(
         VersionControlPolicyNotice notice,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_policyNoticeSink is null)
         {
@@ -353,15 +351,11 @@ internal sealed partial class GitCliVersionControlService
 
     private static string GetConfigKeyHash(string value)
     {
-        byte[] hash = System.Security.Cryptography.SHA256.HashData(
-            Encoding.UTF8.GetBytes(value));
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(value));
         return Convert.ToHexString(hash.AsSpan(0, 8)).ToLowerInvariant();
     }
 
-    private static string? GetLargeMediaPath(
-        RepositoryInfo repository,
-        string repoRelativePath,
-        long thresholdBytes)
+    private static string? GetLargeMediaPath(RepositoryInfo repository, string repoRelativePath, long thresholdBytes)
     {
         string normalizedPath = NormalizeGitPath(repoRelativePath);
         string projectRelativePath;
@@ -383,9 +377,9 @@ internal sealed partial class GitCliVersionControlService
             return null;
         }
 
-        string path = Path.GetFullPath(Path.Combine(
-            repository.ProjectRoot,
-            projectRelativePath.Replace('/', Path.DirectorySeparatorChar)));
+        string path = Path.GetFullPath(
+            Path.Combine(repository.ProjectRoot, projectRelativePath.Replace('/', Path.DirectorySeparatorChar))
+        );
         if (!TryGetFileLength(path, out long length) || length <= thresholdBytes)
         {
             return null;
@@ -408,31 +402,23 @@ internal sealed partial class GitCliVersionControlService
             length = file.Length;
             return true;
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or System.Security.SecurityException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             length = 0;
             return false;
         }
     }
 
-    private async Task TryRaiseLfsQuotaNoticeIfNeededAsync(
-        RepositoryInfo repository,
-        IGitCliRunner runner)
+    private async Task TryRaiseLfsQuotaNoticeIfNeededAsync(RepositoryInfo repository, IGitCliRunner runner)
     {
         try
         {
-            await RaiseLfsQuotaNoticeIfNeededAsync(
-                repository,
-                runner,
-                CancellationToken.None).ConfigureAwait(false);
+            await RaiseLfsQuotaNoticeIfNeededAsync(repository, runner, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            LogWarningBestEffort(
-                ex,
-                "Failed to publish the Git LFS quota notice after configuring the remote.");
+            LogWarningBestEffort(ex, "Failed to publish the Git LFS quota notice after configuring the remote.");
         }
     }
 }

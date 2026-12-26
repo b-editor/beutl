@@ -1,11 +1,9 @@
 ﻿using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-
 using Beutl.Audio;
 using Beutl.Embedding.MediaFoundation.Decoding;
 using Beutl.Media;
 using Beutl.Media.Decoding;
-
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Extensions.MediaFoundation.Tests;
@@ -57,10 +55,15 @@ public class MFAudioVideoSyncTests
         extension.Settings.MaxVideoBufferSize.Value = cacheSize;
         var logger = new SeekLogger();
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
-        using var video = MFThread.Dispatcher.Invoke(() => new MFReader(
-            path, new MediaOptions(MediaMode.Video), extension,
-            (file, settings) => new MFDecoder(file, settings, logger),
-            (_, _) => throw new InvalidOperationException("Unexpected audio reader creation.")));
+        using var video = MFThread.Dispatcher.Invoke(() =>
+            new MFReader(
+                path,
+                new MediaOptions(MediaMode.Video),
+                extension,
+                (file, settings) => new MFDecoder(file, settings, logger),
+                (_, _) => throw new InvalidOperationException("Unexpected audio reader creation.")
+            )
+        );
 
         int frameToEvict = firstBlueFrame - cacheSize;
         int frameBeforeSeek = frameToEvict - threshold - 1;
@@ -199,8 +202,11 @@ public class MFAudioVideoSyncTests
         using (pcm)
         {
             Assert.That(pcm!.SampleCount, Is.EqualTo(rate / 20));
-            Assert.That(EstimateFrequency(pcm),
-                Is.EqualTo(expectedFrequency).Within(60), $"wrong audio content at {seconds}s");
+            Assert.That(
+                EstimateFrequency(pcm),
+                Is.EqualTo(expectedFrequency).Within(60),
+                $"wrong audio content at {seconds}s"
+            );
         }
     }
 
@@ -220,14 +226,23 @@ public class MFAudioVideoSyncTests
     {
         public int SeekCount { get; private set; }
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Debug;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
         {
-            if (IsEnabled(logLevel) && formatter(state, exception).StartsWith("ReadFrame Seek ", StringComparison.Ordinal))
+            if (
+                IsEnabled(logLevel)
+                && formatter(state, exception).StartsWith("ReadFrame Seek ", StringComparison.Ordinal)
+            )
                 SeekCount++;
         }
     }

@@ -16,8 +16,8 @@ public sealed class TargetAnalysisCacheTests
         public void Dispose() => IsDisposed = true;
     }
 
-    private static Func<Found> NotAnalysed
-        => static () => throw new AssertionException("the target was analysed again");
+    private static Func<Found> NotAnalysed =>
+        static () => throw new AssertionException("the target was analysed again");
 
     // The renderer makes a new identity for every frame, so an equal one is the one the target had.
     [Test]

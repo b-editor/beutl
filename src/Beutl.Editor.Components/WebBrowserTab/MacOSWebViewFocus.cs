@@ -1,7 +1,5 @@
 ﻿using System.Runtime.Versioning;
-
 using Avalonia.Platform;
-
 using static Beutl.Controls.ObjCRuntime;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
@@ -16,13 +14,18 @@ internal static class MacOSWebViewFocus
     internal static void SetUserOnly(IAppleWKWebViewPlatformHandle handle, bool userOnly)
     {
         nint webView = handle.GetWKWebViewRetained();
-        if (webView == 0) return;
+        if (webView == 0)
+            return;
         try
         {
             // WebKit has no public way to say this.
             nint setter = Selector("_setShouldSuppressFirstResponderChanges:");
-            if (SendBool(webView, Selector("respondsToSelector:"), setter)) SendVoid(webView, setter, userOnly ? 1 : 0);
+            if (SendBool(webView, Selector("respondsToSelector:"), setter))
+                SendVoid(webView, setter, userOnly ? 1 : 0);
         }
-        finally { SendVoid(webView, Selector("release")); }
+        finally
+        {
+            SendVoid(webView, Selector("release"));
+        }
     }
 }

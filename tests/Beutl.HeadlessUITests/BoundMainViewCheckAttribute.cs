@@ -17,14 +17,16 @@ public sealed class BoundMainViewCheckAttribute : Attribute, ITestAction
     public ActionTargets Targets => ActionTargets.Test;
 
     // Hears of a view bound through its window too, as the property is inherited.
-    public static void Start()
-        => StyledElement.DataContextProperty.Changed.AddClassHandler<MainView>(static (view, e) =>
-        {
-            if (ReferenceEquals(e.NewValue, TestShell.MainViewModel))
-                s_bound.Add(view);
-            else
-                s_bound.Remove(view);
-        });
+    public static void Start() =>
+        StyledElement.DataContextProperty.Changed.AddClassHandler<MainView>(
+            static (view, e) =>
+            {
+                if (ReferenceEquals(e.NewValue, TestShell.MainViewModel))
+                    s_bound.Add(view);
+                else
+                    s_bound.Remove(view);
+            }
+        );
 
     // Avalonia runs no AfterTest when a test throws. What such a test left must not count against this one.
     public void BeforeTest(ITest test) => ReleaseViews();
@@ -34,7 +36,8 @@ public sealed class BoundMainViewCheckAttribute : Attribute, ITestAction
         if (ReleaseViews())
         {
             Assert.Fail(
-                "The test left a MainView bound to TestShell.MainViewModel. Set its DataContext to null before closing its window.");
+                "The test left a MainView bound to TestShell.MainViewModel. Set its DataContext to null before closing its window."
+            );
         }
     }
 

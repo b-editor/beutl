@@ -14,7 +14,8 @@ internal static partial class BeutlAVFNative
         if (version != ExpectedAbiVersion)
         {
             throw new NotSupportedException(
-                $"BeutlAVF ABI version {version} is incompatible; expected {ExpectedAbiVersion}.");
+                $"BeutlAVF ABI version {version} is incompatible; expected {ExpectedAbiVersion}."
+            );
         }
     }
 
@@ -46,7 +47,8 @@ internal static partial class BeutlAVFNative
         string path,
         int modeFlags,
         ref BeutlReaderOptions options,
-        out AVFReaderSafeHandle outHandle);
+        out AVFReaderSafeHandle outHandle
+    );
 
     [LibraryImport(DllName)]
     internal static partial int beutl_avf_reader_has_video(AVFReaderSafeHandle handle, out int outHasVideo);
@@ -66,7 +68,8 @@ internal static partial class BeutlAVFNative
         long frameIndex,
         IntPtr outBuffer,
         int capacityBytes,
-        int rowBytes);
+        int rowBytes
+    );
 
     [LibraryImport(DllName)]
     internal static partial int beutl_avf_reader_read_audio(
@@ -75,7 +78,8 @@ internal static partial class BeutlAVFNative
         int lengthSamples,
         IntPtr outBuffer,
         int capacityBytes,
-        out int outDecodedSamples);
+        out int outDecodedSamples
+    );
 
     // Used by SafeHandle.ReleaseHandle; operates on the raw IntPtr after the SafeHandle has flipped to invalid.
     [LibraryImport(DllName)]
@@ -88,7 +92,8 @@ internal static partial class BeutlAVFNative
         string path,
         ref BeutlVideoEncoderConfig videoConfig,
         ref BeutlAudioEncoderConfig audioConfig,
-        out AVFWriterSafeHandle outHandle);
+        out AVFWriterSafeHandle outHandle
+    );
 
     [LibraryImport(DllName)]
     internal static partial int beutl_avf_writer_audio_bitrate(AVFWriterSafeHandle handle);
@@ -104,7 +109,8 @@ internal static partial class BeutlAVFNative
         int height,
         int rowBytes,
         long ptsNum,
-        int ptsDen);
+        int ptsDen
+    );
 
     [LibraryImport(DllName)]
     internal static partial int beutl_avf_writer_append_audio(
@@ -112,7 +118,8 @@ internal static partial class BeutlAVFNative
         IntPtr pcm,
         int numSamples,
         long ptsSamples,
-        int sampleRate);
+        int sampleRate
+    );
 
     [LibraryImport(DllName)]
     internal static partial int beutl_avf_writer_finish(AVFWriterSafeHandle handle);
@@ -122,7 +129,8 @@ internal static partial class BeutlAVFNative
 
     internal static string FourCCToString(int fourCC)
     {
-        if (fourCC == 0) return string.Empty;
+        if (fourCC == 0)
+            return string.Empty;
         Span<byte> bytes = stackalloc byte[4];
         bytes[0] = (byte)((fourCC >> 24) & 0xFF);
         bytes[1] = (byte)((fourCC >> 16) & 0xFF);

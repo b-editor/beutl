@@ -13,7 +13,8 @@ internal sealed class VulkanSpecializationData
 
     public VulkanSpecializationData(ImmutableArray<SpecializationConstant> constants)
     {
-        if (constants.IsDefault) constants = [];
+        if (constants.IsDefault)
+            constants = [];
         Data = new byte[constants.Sum(c => c.SizeInBytes)];
         var offsets = new int[constants.Length];
         int offset = 0;
@@ -25,20 +26,32 @@ internal sealed class VulkanSpecializationData
         }
 
         var entries = new List<SpecializationMapEntry>();
-        foreach (ShaderStage stage in new[] { ShaderStage.Vertex, ShaderStage.Fragment, ShaderStage.Compute,
-                     ShaderStage.Geometry, ShaderStage.TessellationControl, ShaderStage.TessellationEvaluation })
+        foreach (
+            ShaderStage stage in new[]
+            {
+                ShaderStage.Vertex,
+                ShaderStage.Fragment,
+                ShaderStage.Compute,
+                ShaderStage.Geometry,
+                ShaderStage.TessellationControl,
+                ShaderStage.TessellationEvaluation,
+            }
+        )
         {
             int start = entries.Count;
             for (int i = 0; i < constants.Length; i++)
             {
                 SpecializationConstant constant = constants[i];
-                if ((constant.Stages & stage) == 0) continue;
-                entries.Add(new SpecializationMapEntry
-                {
-                    ConstantID = constant.ConstantId,
-                    Offset = (uint)offsets[i],
-                    Size = (nuint)constant.SizeInBytes,
-                });
+                if ((constant.Stages & stage) == 0)
+                    continue;
+                entries.Add(
+                    new SpecializationMapEntry
+                    {
+                        ConstantID = constant.ConstantId,
+                        Offset = (uint)offsets[i],
+                        Size = (nuint)constant.SizeInBytes,
+                    }
+                );
             }
             _ranges.Add(stage, (start, entries.Count - start));
         }

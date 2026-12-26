@@ -40,11 +40,16 @@ public sealed class NamedBufferBudgetReachTests
     public void TypedGeometryStage_ClampsToTheNamedBudget()
     {
         using EffectTargets targets = CreateSolidTargets(s_bounds);
-        var effect = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-            context.Geometry(GeometryDescription.CreateRequestLocal(
-                static session => session.Canvas.Use(session.Input.Draw),
-                RenderBoundsContract.Identity,
-                RenderHitTestContract.AnyInput)));
+        var effect = new EffectItemSuffixCallbackFilterEffect(
+            (context, _) =>
+                context.Geometry(
+                    GeometryDescription.CreateRequestLocal(
+                        static session => session.Canvas.Use(session.Input.Draw),
+                        RenderBoundsContract.Identity,
+                        RenderHitTestContract.AnyInput
+                    )
+                )
+        );
 
         Apply(effect, targets, BufferDimensionBudget.Named(TestBufferDimension));
 
@@ -71,7 +76,8 @@ public sealed class NamedBufferBudgetReachTests
                 bounds,
                 EffectiveScale.At(1),
                 new PixelRect(-1, 0, 65, 4),
-                new Vector(-0.1f, 0))
+                new Vector(-0.1f, 0)
+            )
             {
                 Bounds = bounds.Translate(new Vector(1, 0)),
             },
@@ -85,7 +91,8 @@ public sealed class NamedBufferBudgetReachTests
             GeometryDescription.CreateRequestLocal(
                 static session => session.Canvas.Use(session.Input.Draw),
                 RenderBoundsContract.Identity,
-                RenderHitTestContract.AnyInput),
+                RenderHitTestContract.AnyInput
+            ),
             new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)
             {
                 OutputScale = 1,
@@ -93,14 +100,18 @@ public sealed class NamedBufferBudgetReachTests
                 MaxWorkingScale = 1,
                 RenderTargetLeaseSession = leases,
                 Budget = BufferDimensionBudget.Named(TestBufferDimension),
-            });
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(targets, Has.Count.EqualTo(1));
             Assert.That(factory.Targets, Is.Not.Empty, "The stage did not allocate through the factory.");
             Assert.That(factory.Targets.Select(target => target.Width), Has.All.LessThanOrEqualTo(TestBufferDimension));
-            Assert.That(factory.Targets.Select(target => target.Height), Has.All.LessThanOrEqualTo(TestBufferDimension));
+            Assert.That(
+                factory.Targets.Select(target => target.Height),
+                Has.All.LessThanOrEqualTo(TestBufferDimension)
+            );
         });
     }
 
@@ -108,8 +119,9 @@ public sealed class NamedBufferBudgetReachTests
     public void NestedActivation_ClampsToTheNamedBudget()
     {
         PixelSize observed = default;
-        var effect = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-            context.Shader(CreateObservingShader(size => observed = size)));
+        var effect = new EffectItemSuffixCallbackFilterEffect(
+            (context, _) => context.Shader(CreateObservingShader(size => observed = size))
+        );
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var context = new FilterEffectContext(s_bounds);
         context.ApplyTransactional(resource);
@@ -130,8 +142,9 @@ public sealed class NamedBufferBudgetReachTests
     {
         PixelSize observed = default;
         using EffectTargets targets = CreateSolidTargets(s_bounds);
-        var effect = new EffectItemSuffixCallbackFilterEffect((context, _) =>
-            context.Shader(CreateObservingShader(size => observed = size)));
+        var effect = new EffectItemSuffixCallbackFilterEffect(
+            (context, _) => context.Shader(CreateObservingShader(size => observed = size))
+        );
 
         Apply(effect, targets, budget);
 
@@ -139,17 +152,15 @@ public sealed class NamedBufferBudgetReachTests
         return observed;
     }
 
-    private static ShaderDescription CreateObservingShader(Action<PixelSize> observe)
-        => ShaderDescription.CurrentPixel(
+    private static ShaderDescription CreateObservingShader(Action<PixelSize> observe) =>
+        ShaderDescription.CurrentPixel(
             "uniform float marker; half4 apply(half4 color) { return color * marker; }",
-            bindings => bindings.Uniform(
-                "marker",
-                1f,
-                (writer, value, execution) =>
+            bindings => bindings.Uniform("marker", 1f, (writer, value, execution) =>
                 {
                     observe(execution.OutputPlacement.DeviceSize);
                     writer.Set(value);
-                }));
+                })
+        );
 
     private static void Apply(FilterEffect effect, EffectTargets targets, BufferDimensionBudget? budget)
     {
@@ -165,8 +176,9 @@ public sealed class NamedBufferBudgetReachTests
     private static FilterEffectExecutor CreateExecutor(
         EffectTargets targets,
         SKImageFilterBuilder builder,
-        BufferDimensionBudget? budget)
-        => new(
+        BufferDimensionBudget? budget
+    ) =>
+        new(
             targets,
             builder,
             new FilterEffectExecutionSettings(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)
@@ -176,25 +188,26 @@ public sealed class NamedBufferBudgetReachTests
                 MaxWorkingScale = 1,
                 DeviceGridOffset = default(Vector),
                 Budget = budget,
-            });
+            }
+        );
 
     private static EffectTargets CreateSolidTargets(Rect bounds)
     {
         using RenderTarget renderTarget = RenderTarget.Create((int)bounds.Width, (int)bounds.Height)
             ?? throw new InvalidOperationException("A CPU render target is required for this test.");
-        using (var canvas = new ImmediateCanvas(
-                   renderTarget,
-                   RenderIntent.Preview,
-                   density: 1,
-                   maxWorkingScale: 1,
-                   logicalSize: bounds.Size))
+        using (
+            var canvas = new ImmediateCanvas(
+                renderTarget,
+                RenderIntent.Preview,
+                density: 1,
+                maxWorkingScale: 1,
+                logicalSize: bounds.Size
+            )
+        )
         {
             canvas.Clear(Colors.Red);
         }
 
-        return new EffectTargets
-        {
-            new EffectTarget(renderTarget, bounds, EffectiveScale.At(1)),
-        };
+        return new EffectTargets { new EffectTarget(renderTarget, bounds, EffectiveScale.At(1)) };
     }
 }

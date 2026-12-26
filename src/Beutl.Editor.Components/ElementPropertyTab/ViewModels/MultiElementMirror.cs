@@ -36,15 +36,22 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     private readonly IServiceProvider _services;
     private readonly IEditorClock? _clock;
     private readonly Scene? _scene;
+
     // The editors of the other elements a dragged value goes through, until it is set.
-    private readonly Dictionary<PropertyEditorViewModel, TargetEditor[]> _targets = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PropertyEditorViewModel, TargetEditor[]> _targets = new(
+        ReferenceEqualityComparer.Instance
+    );
     private bool _running;
     private static readonly ILogger s_logger = Log.CreateLogger<MultiElementMirror>();
 
     // compared are the elements whose values the editors compare with the one they show.
     public MultiElementMirror(
-        MultiElementReplicator replicator, MultiElementCorrespondence correspondence, IReadOnlyList<Element> compared,
-        IObservable<Unit> valuesChanged, IServiceProvider services)
+        MultiElementReplicator replicator,
+        MultiElementCorrespondence correspondence,
+        IReadOnlyList<Element> compared,
+        IObservable<Unit> valuesChanged,
+        IServiceProvider services
+    )
     {
         _replicator = replicator;
         _correspondence = correspondence;
@@ -56,10 +63,14 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     }
 
     public bool Run(
-        PropertyEditorViewModel editor, Action<PropertyEditorViewModel, MediaTime> command, bool commit = true,
-        string? commitName = null)
+        PropertyEditorViewModel editor,
+        Action<PropertyEditorViewModel, MediaTime> command,
+        bool commit = true,
+        string? commitName = null
+    )
     {
-        if (_running || editor.IsDisposed) return false;
+        if (_running || editor.IsDisposed)
+            return false;
 
         _running = true;
         bool defers = editor.DefersCommit;
@@ -100,11 +111,8 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
     public object? CopyValue(object? value) => _replicator.CopyValue(value, exact: false);
 
-    public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor)
-        => _valuesChanged
-            .StartWith(Unit.Default)
-            .Select(_ => FindDifference(editor))
-            .DistinctUntilChanged();
+    public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor) =>
+        _valuesChanged.StartWith(Unit.Default).Select(_ => FindDifference(editor)).DistinctUntilChanged();
 
     // Lets go of the editors of the other elements, after the elements or the playhead changed.
     public void Forget()
@@ -122,27 +130,35 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
     private TargetEditor[] TargetsOf(PropertyEditorViewModel editor)
     {
-        if (_targets.TryGetValue(editor, out TargetEditor[]? targets)) return targets;
+        if (_targets.TryGetValue(editor, out TargetEditor[]? targets))
+            return targets;
 
-        targets = [.. _replicator.EditableOthers()
-            .Select(target => TargetEditor.Create(editor, target, _correspondence, _replicator.Copy, _services))
-            .OfType<TargetEditor>()];
+        targets =
+        [
+            .. _replicator
+                .EditableOthers()
+                .Select(target => TargetEditor.Create(editor, target, _correspondence, _replicator.Copy, _services))
+                .OfType<TargetEditor>(),
+        ];
         _targets[editor] = targets;
         return targets;
     }
 
     private ElementValueDifference? FindDifference(PropertyEditorViewModel editor)
     {
-        if (editor.IsDisposed || _compared.Count == 0) return null;
+        if (editor.IsDisposed || _compared.Count == 0)
+            return null;
 
         var properties = new List<IProperty>(editor.EditedProperties.Count);
         foreach (IPropertyAdapter adapter in editor.EditedProperties)
         {
-            if (adapter.GetEngineProperty() is not { } property || property.GetOwnerObject() is null) return null;
+            if (adapter.GetEngineProperty() is not { } property || property.GetOwnerObject() is null)
+                return null;
             properties.Add(property);
         }
 
-        if (properties.Count == 0) return null;
+        if (properties.Count == 0)
+            return null;
 
         object?[] shown = [.. properties.Select(property => ShownValue(property, MediaTime.Zero))];
         List<(Element Element, object?[] Values)>? differing = null;
@@ -154,7 +170,8 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
                 (differing ??= []).Add((element, values));
         }
 
-        if (differing is null) return null;
+        if (differing is null)
+            return null;
 
         var text = new StringBuilder(MessageStrings.MultipleElements_ValuesDiffer);
         AppendValues(text, _replicator.Shown, shown);
@@ -163,12 +180,20 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
         if (differing.Count > MaxListedElements - 1)
         {
-            text.AppendLine().Append(string.Format(
-                CultureInfo.CurrentCulture, MessageStrings.MultipleElements_MoreValues, differing.Count - (MaxListedElements - 1)));
+            text.AppendLine()
+                .Append(
+                    string.Format(
+                        CultureInfo.CurrentCulture,
+                        MessageStrings.MultipleElements_MoreValues,
+                        differing.Count - (MaxListedElements - 1)
+                    )
+                );
         }
 
         return new ElementValueDifference(
-            text.ToString(), differing.Aggregate(0, (components, other) => components | DifferingComponents(shown, other.Values)));
+            text.ToString(),
+            differing.Aggregate(0, (components, other) => components | DifferingComponents(shown, other.Values))
+        );
     }
 
     // One value has its components; several of them, such as an X and a Y, are the components.
@@ -178,19 +203,25 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         {
             return (value, values[0]) switch
             {
-                (ExpressionValue a, ExpressionValue b) when a.Source == b.Source => ComponentAnimations.FindDifferingComponents(a.Value, b.Value),
+                (ExpressionValue a, ExpressionValue b) when a.Source == b.Source =>
+                    ComponentAnimations.FindDifferingComponents(a.Value, b.Value),
                 var (a, b) => ComponentAnimations.FindDifferingComponents(a, b),
             };
         }
 
-        return shown.Index().Where(part => !ValueComparer.Instance.Equals(part.Item, values[part.Index])).Sum(part => 1 << part.Index);
+        return shown
+            .Index()
+            .Where(part => !ValueComparer.Instance.Equals(part.Item, values[part.Index]))
+            .Sum(part => 1 << part.Index);
     }
 
     private object? OtherValue(IProperty property, Element element, MediaTime shift)
     {
-        if (property.GetOwnerObject() is not { } owner
+        if (
+            property.GetOwnerObject() is not { } owner
             || _correspondence.Find(owner, element) is not { } targetOwner
-            || MultiElementCorrespondence.FindProperty(targetOwner, property) is not { } targetProperty)
+            || MultiElementCorrespondence.FindProperty(targetOwner, property) is not { } targetProperty
+        )
         {
             return s_missing;
         }
@@ -218,8 +249,8 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         return value;
     }
 
-    private static string? DescribeExpression(JsonNode? node)
-        => node is JsonValue value && value.TryGetValue(out string? source) ? source : node?.ToJsonString();
+    private static string? DescribeExpression(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue(out string? source) ? source : node?.ToJsonString();
 
     private static void AppendValues(StringBuilder text, Element element, object?[] values)
     {
@@ -230,22 +261,23 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             .Append(string.Join(", ", values.Select(Format)));
     }
 
-    private static string Format(object? value) => value switch
-    {
-        null => "-",
-        ExpressionValue expression => $"= {expression.Source} ({Format(expression.Value)})",
-        IFileSource file => FindFile(file) is { } uri ? Path.GetFileName(uri.LocalPath) : "-",
-        CoreObject obj => TypeDisplayHelpers.GetLocalizedName(obj.GetType()),
-        float number => number.ToString("0.###", CultureInfo.CurrentCulture),
-        double number => number.ToString("0.###", CultureInfo.CurrentCulture),
-        IFormattable formattable => formattable.ToString(null, CultureInfo.CurrentCulture),
-        _ when ReferenceEquals(value, s_missing) => "-",
-        _ => value.ToString() ?? "-",
-    };
+    private static string Format(object? value) =>
+        value switch
+        {
+            null => "-",
+            ExpressionValue expression => $"= {expression.Source} ({Format(expression.Value)})",
+            IFileSource file => FindFile(file) is { } uri ? Path.GetFileName(uri.LocalPath) : "-",
+            CoreObject obj => TypeDisplayHelpers.GetLocalizedName(obj.GetType()),
+            float number => number.ToString("0.###", CultureInfo.CurrentCulture),
+            double number => number.ToString("0.###", CultureInfo.CurrentCulture),
+            IFormattable formattable => formattable.ToString(null, CultureInfo.CurrentCulture),
+            _ when ReferenceEquals(value, s_missing) => "-",
+            _ => value.ToString() ?? "-",
+        };
 
     // Where the file is, or null for a source that has none yet.
-    private static Uri? FindFile(IFileSource source)
-        => source is MediaSource { HasUri: false } or ModelSource { HasUri: false } ? null : source.Uri;
+    private static Uri? FindFile(IFileSource source) =>
+        source is MediaSource { HasUri: false } or ModelSource { HasUri: false } ? null : source.Uri;
 
     // An expression and the editable value below it: two properties show the same when both match.
     private readonly record struct ExpressionValue(string? Source, object? Value);
@@ -257,22 +289,25 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     {
         public static readonly ValueComparer Instance = new();
 
-        public new bool Equals(object? x, object? y) => (x, y) switch
-        {
-            (ExpressionValue a, ExpressionValue b) => a.Source == b.Source && Equals(a.Value, b.Value),
-            (IFileSource a, _) => y is IFileSource b && a.GetType() == b.GetType() && FindFile(a) == FindFile(b),
-            (CoreObject a, _) => y is CoreObject b && a.GetType() == b.GetType(),
-            (IEnumerable a, IEnumerable b) when x is not string => a.Cast<object?>().SequenceEqual(b.Cast<object?>(), this),
-            _ => object.Equals(x, y),
-        };
+        public new bool Equals(object? x, object? y) =>
+            (x, y) switch
+            {
+                (ExpressionValue a, ExpressionValue b) => a.Source == b.Source && Equals(a.Value, b.Value),
+                (IFileSource a, _) => y is IFileSource b && a.GetType() == b.GetType() && FindFile(a) == FindFile(b),
+                (CoreObject a, _) => y is CoreObject b && a.GetType() == b.GetType(),
+                (IEnumerable a, IEnumerable b) when x is not string => a.Cast<object?>()
+                    .SequenceEqual(b.Cast<object?>(), this),
+                _ => object.Equals(x, y),
+            };
 
-        public int GetHashCode(object? obj) => obj switch
-        {
-            ExpressionValue e => HashCode.Combine(e.Source, GetHashCode(e.Value)),
-            IFileSource file => HashCode.Combine(file.GetType(), FindFile(file)),
-            CoreObject => obj.GetType().GetHashCode(),
-            _ => obj?.GetHashCode() ?? 0,
-        };
+        public int GetHashCode(object? obj) =>
+            obj switch
+            {
+                ExpressionValue e => HashCode.Combine(e.Source, GetHashCode(e.Value)),
+                IFileSource file => HashCode.Combine(file.GetType(), FindFile(file)),
+                CoreObject => obj.GetType().GetHashCode(),
+                _ => obj?.GetHashCode() ?? 0,
+            };
     }
 
     // An editor of one element's properties that are at the places of the copy's, which no control shows.
@@ -282,8 +317,12 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         private readonly ShiftedClock _clock;
 
         private TargetEditor(
-            Element target, PropertyEditorViewModel editor, MediaTime shift, IReadOnlyList<IPropertyEditorContext?> contexts,
-            ShiftedClock clock)
+            Element target,
+            PropertyEditorViewModel editor,
+            MediaTime shift,
+            IReadOnlyList<IPropertyEditorContext?> contexts,
+            ShiftedClock clock
+        )
         {
             Target = target;
             Editor = editor;
@@ -299,17 +338,23 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         public MediaTime Shift { get; }
 
         public static TargetEditor? Create(
-            PropertyEditorViewModel editor, Element target, MultiElementCorrespondence correspondence, Element copy,
-            IServiceProvider services)
+            PropertyEditorViewModel editor,
+            Element target,
+            MultiElementCorrespondence correspondence,
+            Element copy,
+            IServiceProvider services
+        )
         {
             var adapters = new List<IPropertyAdapter>(editor.EditedProperties.Count);
             IKeyFrameAnimation? targetAnimation = null;
             foreach (IPropertyAdapter source in editor.EditedProperties)
             {
-                if (source.GetEngineProperty() is not { } property
+                if (
+                    source.GetEngineProperty() is not { } property
                     || property.GetOwnerObject() is not { } owner
                     || correspondence.Find(owner, target) is not { } targetOwner
-                    || MultiElementCorrespondence.FindProperty(targetOwner, property) is not { } targetProperty)
+                    || MultiElementCorrespondence.FindProperty(targetOwner, property) is not { } targetProperty
+                )
                 {
                     return null;
                 }
@@ -324,14 +369,19 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
                 : target.Start.Value - copy.Start.Value;
             var clock = new ShiftedClock(services.GetService<IEditorClock>(), shift);
             var targetServices = new TargetServices(services, target, clock);
-            IReadOnlyList<IPropertyEditorContext?> contexts = services.GetRequiredService<IPropertyEditorFactory>()
+            IReadOnlyList<IPropertyEditorContext?> contexts = services
+                .GetRequiredService<IPropertyEditorFactory>()
                 .CreatePropertyEditorContexts(adapters, targetServices);
-            if (Flatten(contexts).FirstOrDefault(context => context.GetType() == editor.GetType())
-                is not PropertyEditorViewModel found)
+            if (
+                Flatten(contexts).FirstOrDefault(context => context.GetType() == editor.GetType())
+                is not PropertyEditorViewModel found
+            )
             {
                 s_logger.LogWarning(
                     "No {EditorType} was made for element {ElementId}; it receives a copy of the edit instead.",
-                    editor.GetType().Name, target.Id.Value);
+                    editor.GetType().Name,
+                    target.Id.Value
+                );
                 Dispose(contexts);
                 clock.Dispose();
                 return null;
@@ -378,15 +428,20 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     // The services of an element's hidden editor: its element, the playhead moved by how much later the element
     // starts, and no tool tab to open or edit to repeat.
     private sealed class TargetServices(IServiceProvider services, Element element, IEditorClock clock)
-        : IServiceProvider, IPropertyEditorContextVisitor
+        : IServiceProvider,
+            IPropertyEditorContextVisitor
     {
         public object? GetService(Type serviceType)
         {
-            if (serviceType == typeof(Element)) return element;
-            if (serviceType == typeof(IEditorClock)) return clock;
-            if (serviceType == typeof(IPropertyEditorMirror)
+            if (serviceType == typeof(Element))
+                return element;
+            if (serviceType == typeof(IEditorClock))
+                return clock;
+            if (
+                serviceType == typeof(IPropertyEditorMirror)
                 || serviceType == typeof(IPropertyEditorControlHost)
-                || serviceType == typeof(IEditorContext))
+                || serviceType == typeof(IEditorContext)
+            )
             {
                 return null;
             }
@@ -394,9 +449,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             return services.GetService(serviceType);
         }
 
-        public void Visit(IPropertyEditorContext context)
-        {
-        }
+        public void Visit(IPropertyEditorContext context) { }
     }
 
     // The playhead as an element that starts shift later sees it. A hidden editor never moves it.
@@ -417,9 +470,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
         public IReadOnlyReactiveProperty<MediaTime> MaximumTime => _maximumTime;
 
-        public void Seek(MediaTime time)
-        {
-        }
+        public void Seek(MediaTime time) { }
 
         public void Dispose()
         {

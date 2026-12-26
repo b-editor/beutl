@@ -9,7 +9,6 @@ namespace Beutl.UnitTests.Editor;
 
 public class CollectionChangeOperationTests
 {
-
     [SetUp]
     public void Setup()
     {
@@ -50,14 +49,18 @@ public class CollectionChangeOperationTests
     private readonly struct EqualValue(int id) : IEquatable<EqualValue>
     {
         public int Id => id;
+
         public bool Equals(EqualValue other) => true;
+
         public override bool Equals(object? obj) => obj is EqualValue;
+
         public override int GetHashCode() => 0;
     }
 
     private sealed class TestValueListOwner : CoreObject
     {
         public TestValueListOwner() => ScanProperties<TestValueListOwner>();
+
         public IProperty<CoreList<EqualValue>> Items { get; } = new ValueOnlyProperty<CoreList<EqualValue>>([]);
     }
 
@@ -67,7 +70,15 @@ public class CollectionChangeOperationTests
     {
         var owner = new TestCoreObjectWithList();
         owner.Items.Value.AddRange(["A", "B", "C"]);
-        var operation = new MoveCollectionRangeOperation<string> { Object = owner, PropertyPath = "Items", OldIndex = 5, NewIndex = 0, Count = count, SequenceNumber = 1 };
+        var operation = new MoveCollectionRangeOperation<string>
+        {
+            Object = owner,
+            PropertyPath = "Items",
+            OldIndex = 5,
+            NewIndex = 0,
+            Count = count,
+            SequenceNumber = 1,
+        };
         using var history = new Beutl.Editor.HistoryManager(new Beutl.Editor.OperationSequenceGenerator());
         history.Record(operation);
         history.Commit("stale move");
@@ -125,7 +136,7 @@ public class CollectionChangeOperationTests
             PropertyPath = propertyPath,
             Items = ["B", "C"],
             Index = 1,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Apply();
@@ -144,7 +155,7 @@ public class CollectionChangeOperationTests
             PropertyPath = propertyPath,
             Items = ["B", "C"],
             Index = 1,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Revert();
@@ -164,7 +175,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Items",
             Items = ["X", "Y"],
             Index = -1,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Apply();
@@ -184,7 +195,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Items",
             Items = ["X", "Y"],
             Index = 100,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Apply();
@@ -203,7 +214,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Items",
             Items = items,
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         var opItems = ((ICollectionChangeOperation)operation).Items;
@@ -226,7 +237,7 @@ public class CollectionChangeOperationTests
             PropertyPath = propertyPath,
             Items = ["B", "C"],
             Index = 1,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Apply();
@@ -245,7 +256,7 @@ public class CollectionChangeOperationTests
             PropertyPath = propertyPath,
             Items = ["B", "C"],
             Index = 1,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Revert();
@@ -264,7 +275,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Items",
             Items = items,
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         var opItems = ((ICollectionChangeOperation)operation).Items;
@@ -288,7 +299,7 @@ public class CollectionChangeOperationTests
             OldIndex = 0,
             NewIndex = 3,
             Count = 2,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Apply();
@@ -308,7 +319,7 @@ public class CollectionChangeOperationTests
             OldIndex = 0,
             NewIndex = 3,
             Count = 2,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Revert();
@@ -329,7 +340,7 @@ public class CollectionChangeOperationTests
             OldIndex = 3,
             NewIndex = 1,
             Count = 2,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Apply();
@@ -348,7 +359,7 @@ public class CollectionChangeOperationTests
             OldIndex = 0,
             NewIndex = 3,
             Count = 2,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         var items = ((ICollectionChangeOperation)operation).Items;
@@ -371,7 +382,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Title",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         Assert.Throws<InvalidOperationException>(() => operation.Apply());
@@ -389,7 +400,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "NonExistentProperty",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         Assert.DoesNotThrow(() => operation.Apply());
@@ -406,7 +417,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Title",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         Assert.Throws<InvalidOperationException>(() => operation.Revert());
@@ -423,7 +434,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Title",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         Assert.Throws<InvalidOperationException>(() => operation.Apply());
@@ -440,7 +451,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "NonExistentProperty",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         Assert.Throws<InvalidOperationException>(() => operation.Apply());
@@ -456,7 +467,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Items",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         var propertyPath = ((IPropertyPathProvider)operation).PropertyPath;
@@ -479,7 +490,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Property",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         Assert.Throws<InvalidOperationException>(() => operation.Apply());
@@ -498,7 +509,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "Property",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         Assert.Throws<InvalidOperationException>(() => operation.Apply());
@@ -519,7 +530,7 @@ public class CollectionChangeOperationTests
             PropertyPath = "OtherProperty",
             Items = ["X"],
             Index = 0,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         // Act & Assert
@@ -541,7 +552,7 @@ public class CollectionChangeOperationTests
             PropertyPath = propertyPath,
             Items = ["X"],
             Index = 1,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Revert();
@@ -559,7 +570,7 @@ public class CollectionChangeOperationTests
             PropertyPath = propertyPath,
             Items = ["B", "C"],
             Index = 1,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Apply();
@@ -579,7 +590,7 @@ public class CollectionChangeOperationTests
             NewIndex = 2,
             Count = 1,
             MovedItems = ["A"],
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Revert();
@@ -605,7 +616,8 @@ public class CollectionChangeOperationTests
             (owner, list) = (coreOwner, coreOwner.Items.Value);
         }
 
-        foreach (string item in new[] { "X", "A", "B", "C", "D" }) list.Add(item);
+        foreach (string item in new[] { "X", "A", "B", "C", "D" })
+            list.Add(item);
         using var harness = new HistoryHarness(owner);
         list.Move(1, 4);
         harness.History.Commit("Move");
@@ -631,7 +643,7 @@ public class CollectionChangeOperationTests
             NewIndex = 1,
             Count = 1,
             MovedItems = ["A"],
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         operation.Revert();
@@ -649,7 +661,7 @@ public class CollectionChangeOperationTests
             PropertyPath = propertyPath,
             Items = ["B"],
             Index = 1,
-            SequenceNumber = 1
+            SequenceNumber = 1,
         };
 
         Assert.Throws<InvalidOperationException>(operation.Apply);
@@ -667,31 +679,37 @@ public class CollectionChangeOperationTests
     // ListProperty of an EngineObject, and the NodePropertyAdapter of a DefaultNodeMember.
     private static IEnumerable<TestCaseData> ListOwners()
     {
-        yield return new TestCaseData(new CreateListOwner(items =>
-        {
-            var owner = new TestCoreObjectWithList();
-            owner.Items.Value.AddRange(items);
-            return (owner, "Items", owner.Items.Value);
-        })).SetArgDisplayNames("CoreObject");
-
-        yield return new TestCaseData(new CreateListOwner(items =>
-        {
-            var owner = new TestEngineObjectWithList();
-            foreach (string item in items)
+        yield return new TestCaseData(
+            new CreateListOwner(items =>
             {
-                owner.Items.Add(item);
-            }
+                var owner = new TestCoreObjectWithList();
+                owner.Items.Value.AddRange(items);
+                return (owner, "Items", owner.Items.Value);
+            })
+        ).SetArgDisplayNames("CoreObject");
 
-            return (owner, "Items", owner.Items);
-        })).SetArgDisplayNames("EngineObject");
+        yield return new TestCaseData(
+            new CreateListOwner(items =>
+            {
+                var owner = new TestEngineObjectWithList();
+                foreach (string item in items)
+                {
+                    owner.Items.Add(item);
+                }
 
-        yield return new TestCaseData(new CreateListOwner(items =>
-        {
-            var list = new CoreList<string>(items);
-            var owner = new DefaultNodeMember<CoreList<string>>();
-            owner.SetProperty(new NodePropertyAdapter<CoreList<string>>("Property", list, null));
-            return (owner, "Property", list);
-        })).SetArgDisplayNames("NodeMember");
+                return (owner, "Items", owner.Items);
+            })
+        ).SetArgDisplayNames("EngineObject");
+
+        yield return new TestCaseData(
+            new CreateListOwner(items =>
+            {
+                var list = new CoreList<string>(items);
+                var owner = new DefaultNodeMember<CoreList<string>>();
+                owner.SetProperty(new NodePropertyAdapter<CoreList<string>>("Property", list, null));
+                return (owner, "Property", list);
+            })
+        ).SetArgDisplayNames("NodeMember");
     }
 
     private class TestCoreObjectWithList : CoreObject

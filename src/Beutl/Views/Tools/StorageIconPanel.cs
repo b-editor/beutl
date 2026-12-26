@@ -36,7 +36,8 @@ public sealed class StorageIconPanel : VirtualizingPanel, ILogicalScrollable
         set
         {
             var offset = new Vector(0, Math.Clamp(value.Y, 0, Math.Max(0, Extent.Height - Viewport.Height)));
-            if (_offset == offset) return;
+            if (_offset == offset)
+                return;
             _offset = offset;
             InvalidateMeasure();
             RaiseScrollInvalidated(EventArgs.Empty);
@@ -61,15 +62,17 @@ public sealed class StorageIconPanel : VirtualizingPanel, ILogicalScrollable
         RealizeViewport();
         foreach (var container in _realized.Values)
             container.Measure(new Size(TileWidth, TileHeight));
-        if (changed) RaiseScrollInvalidated(EventArgs.Empty);
+        if (changed)
+            RaiseScrollInvalidated(EventArgs.Empty);
         return new Size(width, Math.Min(height, viewport.Height));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         foreach (var (index, container) in _realized)
-            container.Arrange(new Rect(index % _columns * TileWidth,
-                index / _columns * TileHeight - Offset.Y, TileWidth, TileHeight));
+            container.Arrange(
+                new Rect(index % _columns * TileWidth, index / _columns * TileHeight - Offset.Y, TileWidth, TileHeight)
+            );
         return finalSize;
     }
 
@@ -79,18 +82,24 @@ public sealed class StorageIconPanel : VirtualizingPanel, ILogicalScrollable
         int end = Math.Min(Items.Count, ((int)Math.Ceiling((Offset.Y + Viewport.Height) / TileHeight) + 1) * _columns);
         foreach (var (index, container) in _realized.ToArray())
         {
-            if (index >= first && index < end) continue;
+            if (index >= first && index < end)
+                continue;
             // Keep focus/Tab navigation intact when the user scrolls the selected tile off screen.
-            if (container.IsKeyboardFocusWithin || KeyboardNavigation.GetTabOnceActiveElement(ItemsControl!) == container)
+            if (
+                container.IsKeyboardFocusWithin
+                || KeyboardNavigation.GetTabOnceActiveElement(ItemsControl!) == container
+            )
                 continue;
             RemoveContainer(index, container);
         }
-        for (int i = first; i < end; i++) GetOrCreateContainer(i);
+        for (int i = first; i < end; i++)
+            GetOrCreateContainer(i);
     }
 
     private Control GetOrCreateContainer(int index)
     {
-        if (_realized.TryGetValue(index, out var container)) return container;
+        if (_realized.TryGetValue(index, out var container))
+            return container;
         var generator = ItemContainerGenerator!;
         var item = Items[index];
         // This panel belongs to the storage ListBox, whose items are data records, never controls.
@@ -116,9 +125,11 @@ public sealed class StorageIconPanel : VirtualizingPanel, ILogicalScrollable
         // navigation, refresh, account changes) must release containers for the old listing.
         if (e.Action != NotifyCollectionChangedAction.Add || e.NewStartingIndex != items.Count - e.NewItems!.Count)
         {
-            foreach (var (index, container) in _realized.ToArray()) RemoveContainer(index, container);
+            foreach (var (index, container) in _realized.ToArray())
+                RemoveContainer(index, container);
         }
-        if (e.Action == NotifyCollectionChangedAction.Reset) Offset = default;
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+            Offset = default;
         InvalidateMeasure();
     }
 
@@ -126,14 +137,16 @@ public sealed class StorageIconPanel : VirtualizingPanel, ILogicalScrollable
     {
         var containers = _realized.Values.ToArray();
         _realized.Clear();
-        foreach (var container in containers) oldValue?.ItemContainerGenerator.ClearItemContainer(container);
+        foreach (var container in containers)
+            oldValue?.ItemContainerGenerator.ClearItemContainer(container);
         base.OnItemsControlChanged(oldValue);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         // Release the owner's logical children while it is still available during panel detach.
-        foreach (var (index, container) in _realized.ToArray()) RemoveContainer(index, container);
+        foreach (var (index, container) in _realized.ToArray())
+            RemoveContainer(index, container);
         InvalidateMeasure();
         base.OnDetachedFromVisualTree(e);
     }
@@ -143,17 +156,21 @@ public sealed class StorageIconPanel : VirtualizingPanel, ILogicalScrollable
     protected override int IndexFromContainer(Control container)
     {
         foreach (var (index, candidate) in _realized)
-            if (ReferenceEquals(candidate, container)) return index;
+            if (ReferenceEquals(candidate, container))
+                return index;
         return -1;
     }
 
-    protected override IEnumerable<Control> GetRealizedContainers() => _realized.OrderBy(x => x.Key).Select(x => x.Value);
+    protected override IEnumerable<Control> GetRealizedContainers() =>
+        _realized.OrderBy(x => x.Key).Select(x => x.Value);
 
     protected override Control? ScrollIntoView(int index)
     {
-        if (index < 0 || index >= Items.Count) return null;
+        if (index < 0 || index >= Items.Count)
+            return null;
         double top = index / _columns * TileHeight;
-        if (top < Offset.Y) Offset = new Vector(0, top);
+        if (top < Offset.Y)
+            Offset = new Vector(0, top);
         else if (top + TileHeight > Offset.Y + Viewport.Height)
             Offset = new Vector(0, top + TileHeight - Viewport.Height);
         var container = GetOrCreateContainer(index);
@@ -163,7 +180,9 @@ public sealed class StorageIconPanel : VirtualizingPanel, ILogicalScrollable
 
     public bool BringIntoView(Control target, Rect targetRect)
     {
-        var container = target.GetSelfAndVisualAncestors().OfType<Control>()
+        var container = target
+            .GetSelfAndVisualAncestors()
+            .OfType<Control>()
             .FirstOrDefault(x => x.GetVisualParent() == this);
         int index = container != null ? IndexFromContainer(container) : -1;
         var previous = Offset;
@@ -185,13 +204,18 @@ public sealed class StorageIconPanel : VirtualizingPanel, ILogicalScrollable
             NavigationDirection.Previous or NavigationDirection.Left => index - 1,
             NavigationDirection.Down => index + _columns,
             NavigationDirection.Up => index - _columns,
-            NavigationDirection.PageDown => Math.Min(Items.Count - 1,
-                index + Math.Max(1, (int)(Viewport.Height / TileHeight)) * _columns),
-            NavigationDirection.PageUp => Math.Max(0,
-                index - Math.Max(1, (int)(Viewport.Height / TileHeight)) * _columns),
+            NavigationDirection.PageDown => Math.Min(
+                Items.Count - 1,
+                index + Math.Max(1, (int)(Viewport.Height / TileHeight)) * _columns
+            ),
+            NavigationDirection.PageUp => Math.Max(
+                0,
+                index - Math.Max(1, (int)(Viewport.Height / TileHeight)) * _columns
+            ),
             _ => -1,
         };
-        if (wrap && Items.Count > 0) next = (next % Items.Count + Items.Count) % Items.Count;
+        if (wrap && Items.Count > 0)
+            next = (next % Items.Count + Items.Count) % Items.Count;
         return ScrollIntoView(next);
     }
 }

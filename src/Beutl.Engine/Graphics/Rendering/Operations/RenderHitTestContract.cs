@@ -9,6 +9,7 @@ internal interface IRenderHitTestMap
 public readonly struct RenderHitTestContract
 {
     private readonly RenderHitTestContractKind _kind;
+
     // A Func<RenderHitTestContext, Point, bool> or an IRenderHitTestMap.
     private readonly object? _hitTest;
     private readonly object? _structuralIdentity;
@@ -20,9 +21,7 @@ public readonly struct RenderHitTestContract
         _structuralIdentity = structuralIdentity;
     }
 
-    private RenderHitTestContract(
-        Func<RenderHitTestContext, Point, bool> hitTest,
-        object structuralIdentity)
+    private RenderHitTestContract(Func<RenderHitTestContext, Point, bool> hitTest, object structuralIdentity)
     {
         _kind = RenderHitTestContractKind.Custom;
         _hitTest = hitTest;
@@ -36,26 +35,20 @@ public readonly struct RenderHitTestContract
         _structuralIdentity = structuralIdentity;
     }
 
-    public static RenderHitTestContract None { get; } = new(
-        RenderHitTestContractKind.None,
-        RenderHitTestContractKind.None);
+    public static RenderHitTestContract None { get; } =
+        new(RenderHitTestContractKind.None, RenderHitTestContractKind.None);
 
-    public static RenderHitTestContract OutputBounds { get; } = new(
-        RenderHitTestContractKind.OutputBounds,
-        RenderHitTestContractKind.OutputBounds);
+    public static RenderHitTestContract OutputBounds { get; } =
+        new(RenderHitTestContractKind.OutputBounds, RenderHitTestContractKind.OutputBounds);
 
-    public static RenderHitTestContract AnyInput { get; } = new(
-        RenderHitTestContractKind.AnyInput,
-        RenderHitTestContractKind.AnyInput);
+    public static RenderHitTestContract AnyInput { get; } =
+        new(RenderHitTestContractKind.AnyInput, RenderHitTestContractKind.AnyInput);
 
-    public static RenderHitTestContract Custom(
-        Func<RenderHitTestContext, Point, bool> hitTest)
+    public static RenderHitTestContract Custom(Func<RenderHitTestContext, Point, bool> hitTest)
     {
         ArgumentNullException.ThrowIfNull(hitTest);
         RenderDescriptionValidation.ValidatePureMetadataCallback(hitTest, nameof(hitTest));
-        return new RenderHitTestContract(
-            hitTest,
-            RenderDescriptionValidation.StructuralIdentityOf(hitTest));
+        return new RenderHitTestContract(hitTest, RenderDescriptionValidation.StructuralIdentityOf(hitTest));
     }
 
     /// <summary>
@@ -72,14 +65,13 @@ public readonly struct RenderHitTestContract
     /// </param>
     public static RenderHitTestContract Custom<TState>(
         TState state,
-        Func<TState, RenderHitTestContext, Point, bool> hitTest)
+        Func<TState, RenderHitTestContext, Point, bool> hitTest
+    )
     {
         ArgumentNullException.ThrowIfNull(hitTest);
         RenderDescriptionValidation.ValidatePureMetadataCallback(hitTest, nameof(hitTest));
         var binding = new HitTestBinding<TState>(state, hitTest);
-        return new RenderHitTestContract(
-            binding.HitTest,
-            RenderDescriptionValidation.StructuralIdentityOf(hitTest));
+        return new RenderHitTestContract(binding.HitTest, RenderDescriptionValidation.StructuralIdentityOf(hitTest));
     }
 
     /// <summary>
@@ -103,9 +95,7 @@ public readonly struct RenderHitTestContract
     /// resolved against the bindings of the description being tested, so one hit test can be reused across
     /// recordings that bind different resources.
     /// </param>
-    public static RenderHitTestContract FromSlot<T>(
-        RenderResourceSlot<T> slot,
-        Func<T, Point, bool> hitTest)
+    public static RenderHitTestContract FromSlot<T>(RenderResourceSlot<T> slot, Func<T, Point, bool> hitTest)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(slot);
@@ -113,7 +103,8 @@ public readonly struct RenderHitTestContract
         RenderDescriptionValidation.ValidatePureMetadataCallback(hitTest, nameof(hitTest));
         return new RenderHitTestContract(
             (context, point) => context.UseResource(slot, value => hitTest(value, point)),
-            RenderDescriptionValidation.StructuralIdentityOf(hitTest));
+            RenderDescriptionValidation.StructuralIdentityOf(hitTest)
+        );
     }
 
     /// <summary>
@@ -128,7 +119,8 @@ public readonly struct RenderHitTestContract
     /// </param>
     public static RenderHitTestContract FromSlot<T>(
         RenderResourceSlot<T> slot,
-        Func<T, RenderHitTestContext, Point, bool> hitTest)
+        Func<T, RenderHitTestContext, Point, bool> hitTest
+    )
         where T : class
     {
         ArgumentNullException.ThrowIfNull(slot);
@@ -136,28 +128,26 @@ public readonly struct RenderHitTestContract
         RenderDescriptionValidation.ValidatePureMetadataCallback(hitTest, nameof(hitTest));
         return new RenderHitTestContract(
             (context, point) => context.UseResource(slot, value => hitTest(value, context, point)),
-            RenderDescriptionValidation.StructuralIdentityOf(hitTest));
+            RenderDescriptionValidation.StructuralIdentityOf(hitTest)
+        );
     }
 
     internal static RenderHitTestContract FromResource<T, TState>(
         RenderResource<T> resource,
         TState state,
-        Func<T, TState, RenderHitTestContext, Point, bool> hitTest)
+        Func<T, TState, RenderHitTestContext, Point, bool> hitTest
+    )
         where T : class
     {
         ArgumentNullException.ThrowIfNull(resource);
         ArgumentNullException.ThrowIfNull(hitTest);
         RenderDescriptionValidation.ValidatePureMetadataCallback(hitTest, nameof(hitTest));
         var binding = new ResourceHitTestBinding<T, TState>(resource, state, hitTest);
-        return new RenderHitTestContract(
-            binding.HitTest,
-            RenderDescriptionValidation.StructuralIdentityOf(hitTest));
+        return new RenderHitTestContract(binding.HitTest, RenderDescriptionValidation.StructuralIdentityOf(hitTest));
     }
 
     /// <summary>Holds one recording's state so the test itself stays static.</summary>
-    private sealed class HitTestBinding<TState>(
-        TState state,
-        Func<TState, RenderHitTestContext, Point, bool> hitTest)
+    private sealed class HitTestBinding<TState>(TState state, Func<TState, RenderHitTestContext, Point, bool> hitTest)
     {
         public bool HitTest(RenderHitTestContext context, Point point) => hitTest(state, context, point);
     }
@@ -166,11 +156,12 @@ public readonly struct RenderHitTestContract
     private sealed class ResourceHitTestBinding<T, TState>(
         RenderResource<T> resource,
         TState state,
-        Func<T, TState, RenderHitTestContext, Point, bool> hitTest)
+        Func<T, TState, RenderHitTestContext, Point, bool> hitTest
+    )
         where T : class
     {
-        public bool HitTest(RenderHitTestContext context, Point point)
-            => resource.Registry.Use(resource, value => hitTest(value, state, context, point));
+        public bool HitTest(RenderHitTestContext context, Point point) =>
+            resource.Registry.Use(resource, value => hitTest(value, state, context, point));
     }
 
     internal RenderHitTestContractKind Kind => _kind;
@@ -188,7 +179,8 @@ public readonly struct RenderHitTestContract
         Rect outputBounds,
         IReadOnlyList<RenderHitTestInput> inputs,
         IReadOnlyList<RenderResourceBinding> resources,
-        Point point)
+        Point point
+    )
     {
         ThrowIfNotInitialized();
         RenderRectValidation.ThrowIfInvalidInput(outputBounds, nameof(outputBounds));
@@ -204,7 +196,8 @@ public readonly struct RenderHitTestContract
                 ? map.HitTest(new RenderHitTestContext(outputBounds, inputs, resources), point)
                 : ((Func<RenderHitTestContext, Point, bool>)_hitTest!)(
                     new RenderHitTestContext(outputBounds, inputs, resources),
-                    point),
+                    point
+                ),
             _ => throw new InvalidOperationException("The hit-test contract is invalid."),
         };
     }
@@ -228,7 +221,8 @@ public readonly struct RenderHitTestContract
         {
             throw new ArgumentException(
                 "default(RenderHitTestContract) is uninitialized; use None, OutputBounds, AnyInput, or Custom.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
@@ -237,7 +231,8 @@ public readonly struct RenderHitTestContract
         if (_kind == RenderHitTestContractKind.Uninitialized || _structuralIdentity is null)
         {
             throw new InvalidOperationException(
-                "default(RenderHitTestContract) is uninitialized; use None, OutputBounds, AnyInput, or Custom.");
+                "default(RenderHitTestContract) is uninitialized; use None, OutputBounds, AnyInput, or Custom."
+            );
         }
     }
 }

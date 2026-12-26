@@ -64,23 +64,29 @@ public sealed class PaintedSourceAuthoringContractTests
 
         using var node = new DelegateNode(context =>
         {
-            uninitialized = Assert.Catch(() => context.PaintedSource(
-                rect,
-                static (canvas, fill, pen, current) => canvas.DrawRectangle(current, fill, pen),
-                null,
-                null,
-                rect,
-                RenderHitTestContract.OutputBounds,
-                RenderScaleContract.Vector,
-                bindings: [default]));
-            empty = Assert.Catch(() => context.PaintedSource(
-                rect,
-                static (canvas, fill, pen, current) => canvas.DrawRectangle(current, fill, pen),
-                null,
-                null,
-                Rect.Empty,
-                RenderHitTestContract.OutputBounds,
-                RenderScaleContract.Vector));
+            uninitialized = Assert.Catch(() =>
+                context.PaintedSource(
+                    rect,
+                    static (canvas, fill, pen, current) => canvas.DrawRectangle(current, fill, pen),
+                    null,
+                    null,
+                    rect,
+                    RenderHitTestContract.OutputBounds,
+                    RenderScaleContract.Vector,
+                    bindings: [default]
+                )
+            );
+            empty = Assert.Catch(() =>
+                context.PaintedSource(
+                    rect,
+                    static (canvas, fill, pen, current) => canvas.DrawRectangle(current, fill, pen),
+                    null,
+                    null,
+                    Rect.Empty,
+                    RenderHitTestContract.OutputBounds,
+                    RenderScaleContract.Vector
+                )
+            );
         });
 
         Measure(node);
@@ -100,7 +106,8 @@ public sealed class PaintedSourceAuthoringContractTests
     public void PenHelperBounds_AgreeWithTheEngineShapeNodeStrokeBounds(
         StrokeAlignment alignment,
         float thickness,
-        float offset)
+        float offset
+    )
     {
         // Far enough inside the render request's target domain that no inflation this case applies can reach
         // its edge, so a measured bound is the node's own declaration rather than a clipped one.
@@ -182,8 +189,8 @@ public sealed class PaintedSourceAuthoringContractTests
         }
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode node, Rect targetDomain)
-        => new(
+    private static RenderNodeRenderer CreateRenderer(RenderNode node, Rect targetDomain) =>
+        new(
             node,
             new RenderNodeRenderRequest
             {
@@ -192,7 +199,8 @@ public sealed class PaintedSourceAuthoringContractTests
                 TargetDomain = targetDomain,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
             },
-            new CpuTargetFactory());
+            new CpuTargetFactory()
+        );
 
     private static RenderNodeMeasurement Measure(RenderNode node)
     {
@@ -225,7 +233,8 @@ public sealed class PaintedSourceAuthoringContractTests
 
         private static readonly RenderHitTestContract s_hitTest = RenderHitTestContract.FromSlot(
             s_recordSlot,
-            static (state, point) => state.Rect.ContainsExclusive(point));
+            static (state, point) => state.Rect.ContainsExclusive(point)
+        );
 
         public Rect DeclaredBounds { get; private set; }
 
@@ -233,19 +242,22 @@ public sealed class PaintedSourceAuthoringContractTests
         {
             Rect bounds = PenHelper.GetBounds(record.Rect, pen);
             DeclaredBounds = bounds;
-            context.Publish(context.PaintedSource(
-                record,
-                static (canvas, currentFill, currentPen, state) =>
-                {
-                    state.Record(currentFill, currentPen);
-                    canvas.DrawRectangle(state.Rect, currentFill, currentPen);
-                },
-                fill,
-                pen,
-                bounds,
-                s_hitTest,
-                RenderScaleContract.Vector,
-                bindings: [s_recordSlot.Bind(context.Borrow(record))]));
+            context.Publish(
+                context.PaintedSource(
+                    record,
+                    static (canvas, currentFill, currentPen, state) =>
+                    {
+                        state.Record(currentFill, currentPen);
+                        canvas.DrawRectangle(state.Rect, currentFill, currentPen);
+                    },
+                    fill,
+                    pen,
+                    bounds,
+                    s_hitTest,
+                    RenderScaleContract.Vector,
+                    bindings: [s_recordSlot.Bind(context.Borrow(record))]
+                )
+            );
         }
     }
 
@@ -253,8 +265,8 @@ public sealed class PaintedSourceAuthoringContractTests
         Brush.Resource fill,
         Rect first,
         Rect second,
-        TargetRegion? targetWrite)
-        : RenderNode
+        TargetRegion? targetWrite
+    ) : RenderNode
     {
         public bool ExtentIsFinite { get; private set; }
 
@@ -262,21 +274,21 @@ public sealed class PaintedSourceAuthoringContractTests
 
         public override void Process(RenderNodeContext context)
         {
-            var recorded = new List<RenderFragmentHandle>
-            {
-                Paint(context, first),
-                Paint(context, second),
-            };
+            var recorded = new List<RenderFragmentHandle> { Paint(context, first), Paint(context, second) };
 
             if (targetWrite is { } region)
             {
-                recorded.Add(context.TargetCommand(
-                    [],
-                    RenderDescriptionFactory.TargetCommand(
-                        static _ => { },
-                        region,
-                        Rect.Empty,
-                        RenderHitTestContract.None)));
+                recorded.Add(
+                    context.TargetCommand(
+                        [],
+                        RenderDescriptionFactory.TargetCommand(
+                            static _ => { },
+                            region,
+                            Rect.Empty,
+                            RenderHitTestContract.None
+                        )
+                    )
+                );
             }
 
             ExtentIsFinite = context.TryCalculateRecordedOutputExtent(recorded, out Rect extent);
@@ -284,8 +296,8 @@ public sealed class PaintedSourceAuthoringContractTests
             context.PublishRange(recorded);
         }
 
-        private RenderFragmentHandle Paint(RenderNodeContext context, Rect rect)
-            => context.PaintedSource(
+        private RenderFragmentHandle Paint(RenderNodeContext context, Rect rect) =>
+            context.PaintedSource(
                 rect,
                 static (canvas, currentFill, currentPen, current) =>
                     canvas.DrawRectangle(current, currentFill, currentPen),
@@ -293,6 +305,7 @@ public sealed class PaintedSourceAuthoringContractTests
                 null,
                 rect,
                 RenderHitTestContract.OutputBounds,
-                RenderScaleContract.Vector);
+                RenderScaleContract.Vector
+            );
     }
 }

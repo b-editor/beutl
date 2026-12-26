@@ -60,8 +60,10 @@ public sealed class ExternalReviewRegressionTests
             await browser.DeleteItemAsync(item);
             Assert.That(File.Exists(path), Is.True);
             // A failed check also keeps the file, so the refusal must say the file is in use.
-            Assert.That(notifications.All.Select(n => n.Message),
-                Is.EqualTo(new[] { Beutl.Language.MessageStrings.FileInUse, Beutl.Language.MessageStrings.FileInUse }));
+            Assert.That(
+                notifications.All.Select(n => n.Message),
+                Is.EqualTo(new[] { Beutl.Language.MessageStrings.FileInUse, Beutl.Language.MessageStrings.FileInUse })
+            );
         }
         finally
         {
@@ -104,8 +106,10 @@ public sealed class ExternalReviewRegressionTests
             EditViewModel.IsAutoSaveSuppressedForTesting = true;
             editor.Scene.Duration.Value = MediaTime.FromSeconds(73);
             await TestShell.Project.OpenProject(project.Uri!.LocalPath);
-            Assert.That(TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().First().Duration.Value,
-                Is.EqualTo(MediaTime.FromSeconds(73)));
+            Assert.That(
+                TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().First().Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(73))
+            );
         }
         finally
         {
@@ -120,10 +124,15 @@ public sealed class ExternalReviewRegressionTests
         // Configs written before auto save became mandatory may still carry the old opt-out.
         CoreSerializer.PopulateFromJsonObject(
             TestShell.Configuration.EditorConfig,
-            new JsonObject { ["IsAutoSaveEnabled"] = false });
+            new JsonObject { ["IsAutoSaveEnabled"] = false }
+        );
 
         ElementAddResult result = await TestShell.AddElementAsync(
-            editor, () => new Beutl.Graphics.Shapes.RectShape(), MediaTime.Zero, MediaTime.FromSeconds(1));
+            editor,
+            () => new Beutl.Graphics.Shapes.RectShape(),
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1)
+        );
         Assert.That(result.IsSuccess, Is.True, result.Failure?.Message);
         Element element = editor.Scene.Children.Single();
         // Let the save queued by the add finish, so only the rename's own save can write the name and no auto-save
@@ -154,19 +163,31 @@ public sealed class ExternalReviewRegressionTests
     public async Task UnavailableReadOnlyOutputProfile_SurvivesARewrite()
     {
         EditViewModel editor = (await TestShell.OpenNewSceneAsync("output-profile-review", 320, 180)).Editor;
-        string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, EditorConstants.BeutlFolder, "output-profile.json");
+        string path = Path.Combine(
+            Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!,
+            EditorConstants.BeutlFolder,
+            "output-profile.json"
+        );
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var original = new JsonArray(new JsonObject
-        {
-            ["Extension"] = "[Missing.Plugin]Missing:Output",
-            ["File"] = editor.Scene.Uri.LocalPath,
-            ["Context"] = new JsonObject { ["Name"] = "retained", ["PluginSetting"] = 42 },
-        });
+        var original = new JsonArray(
+            new JsonObject
+            {
+                ["Extension"] = "[Missing.Plugin]Missing:Output",
+                ["File"] = editor.Scene.Uri.LocalPath,
+                ["Context"] = new JsonObject { ["Name"] = "retained", ["PluginSetting"] = 42 },
+            }
+        );
         File.WriteAllText(path, original.ToJsonString());
         using var service = new OutputService(editor);
         File.SetAttributes(path, FileAttributes.ReadOnly);
-        try { service.RestoreItems(); }
-        finally { File.SetAttributes(path, FileAttributes.Normal); }
+        try
+        {
+            service.RestoreItems();
+        }
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
         File.Delete(path);
         service.SaveItems();
         Assert.That(File.Exists(path), Is.True, "Read-only input must not disable later saves.");

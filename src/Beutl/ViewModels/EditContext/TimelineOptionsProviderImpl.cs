@@ -9,7 +9,9 @@ internal sealed class TimelineOptionsProviderImpl : ITimelineOptionsProvider, ID
     public TimelineOptionsProviderImpl(Scene scene)
     {
         Scene = scene;
-        Options = new ReactiveProperty<TimelineOptions>(new TimelineOptions { BpmGrid = WithSceneBeatGrid(new BpmGridOptions()) });
+        Options = new ReactiveProperty<TimelineOptions>(
+            new TimelineOptions { BpmGrid = WithSceneBeatGrid(new BpmGridOptions()) }
+        );
         Scale = Options.Select(o => o.Scale).DistinctUntilChanged();
         Offset = Options.Select(o => o.Offset).DistinctUntilChanged();
         scene.Bpm.ValueChanged += OnBpmChanged;
@@ -28,8 +30,13 @@ internal sealed class TimelineOptionsProviderImpl : ITimelineOptionsProvider, ID
     IReactiveProperty<TimelineOptions> ITimelineOptionsProvider.Options => Options;
 
     // The grid's tempo, subdivisions and offset belong to the scene; whether the grid shows stays with this editor.
-    internal BpmGridOptions WithSceneBeatGrid(BpmGridOptions grid)
-        => grid with { Bpm = Scene.Bpm.Value, Subdivisions = Scene.BeatSubdivisions.Value, Offset = Scene.BeatOffset.Value };
+    internal BpmGridOptions WithSceneBeatGrid(BpmGridOptions grid) =>
+        grid with
+        {
+            Bpm = Scene.Bpm.Value,
+            Subdivisions = Scene.BeatSubdivisions.Value,
+            Offset = Scene.BeatOffset.Value,
+        };
 
     private void OnBpmChanged(object? sender, PropertyValueChangedEventArgs<double> e) => FollowScene();
 

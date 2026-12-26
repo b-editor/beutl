@@ -17,11 +17,13 @@ internal static class VersionChangeCommitSource
         IProjectRevisionReader reader,
         string commit,
         ProjectChangeContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var parent = new ProjectRevision.ParentOf(commit);
         var version = new ProjectRevision.Commit(commit);
-        IReadOnlyList<FileChange> changes = await reader.GetChangesBetweenAsync(parent, version, cancellationToken)
+        IReadOnlyList<FileChange> changes = await reader
+            .GetChangesBetweenAsync(parent, version, cancellationToken)
             .ConfigureAwait(false);
         var documents = new List<FileChange>();
         var others = new List<FileChange>();
@@ -31,10 +33,12 @@ internal static class VersionChangeCommitSource
         IReadOnlyDictionary<string, byte[]?> after;
         try
         {
-            before = await reader.ReadFilesAsync(
-                parent, PathsExcept(documents, FileChangeStatus.Added), cancellationToken).ConfigureAwait(false);
-            after = await reader.ReadFilesAsync(
-                version, PathsExcept(documents, FileChangeStatus.Deleted), cancellationToken).ConfigureAwait(false);
+            before = await reader
+                .ReadFilesAsync(parent, PathsExcept(documents, FileChangeStatus.Added), cancellationToken)
+                .ConfigureAwait(false);
+            after = await reader
+                .ReadFilesAsync(version, PathsExcept(documents, FileChangeStatus.Deleted), cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -51,13 +55,23 @@ internal static class VersionChangeCommitSource
         }
 
         ProjectChangeSet detected = await Task.Run(
-            () => new ProjectChangeDetector().Detect(
-                new ProjectFileSnapshot(oldSide), new ProjectFileSnapshot(newSide), context, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+                () =>
+                    new ProjectChangeDetector().Detect(
+                        new ProjectFileSnapshot(oldSide),
+                        new ProjectFileSnapshot(newSide),
+                        context,
+                        cancellationToken
+                    ),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         return new VersionChangeListContent(
-            VersionChangeWorkingTreeSource.WithOtherFiles(detected, others), parent, omitted);
+            VersionChangeWorkingTreeSource.WithOtherFiles(detected, others),
+            parent,
+            omitted
+        );
     }
 
-    private static string[] PathsExcept(List<FileChange> documents, FileChangeStatus status)
-        => [.. documents.Where(document => document.Status != status).Select(document => document.Path)];
+    private static string[] PathsExcept(List<FileChange> documents, FileChangeStatus status) =>
+        [.. documents.Where(document => document.Status != status).Select(document => document.Path)];
 }

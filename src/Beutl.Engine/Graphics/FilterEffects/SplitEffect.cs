@@ -33,7 +33,8 @@ public partial class SplitEffect : FilterEffect
     /// </summary>
     private static void SplitTargets(
         (int HorizontalDivisions, int VerticalDivisions, float HorizontalSpacing, float VerticalSpacing) d,
-        CustomFilterEffectContext effectContext)
+        CustomFilterEffectContext effectContext
+    )
     {
         for (int i = 0; i < effectContext.Targets.Count; i++)
         {
@@ -56,7 +57,8 @@ public partial class SplitEffect : FilterEffect
                     0,
                     0,
                     t.Bounds.Width + (d.HorizontalSpacing * (d.HorizontalDivisions - 1)),
-                    t.Bounds.Height + (d.VerticalSpacing * (d.VerticalDivisions - 1)));
+                    t.Bounds.Height + (d.VerticalSpacing * (d.VerticalDivisions - 1))
+                );
                 newBounds = t.Bounds.CenterRect(newBounds);
 
                 var newTargets = new EffectTargets();
@@ -71,7 +73,9 @@ public partial class SplitEffect : FilterEffect
                                 newBounds.X + (divWidth + d.HorizontalSpacing) * h,
                                 newBounds.Y + (divHeight + d.VerticalSpacing) * v,
                                 divWidth,
-                                divHeight));
+                                divHeight
+                            )
+                        );
                         if (newTarget.IsEmpty)
                         {
                             newTarget.Dispose();
@@ -109,7 +113,8 @@ public partial class SplitEffect : FilterEffect
 
     private static Rect TransformBounds(
         (int HorizontalDivisions, int VerticalDivisions, float HorizontalSpacing, float VerticalSpacing) d,
-        Rect bounds)
+        Rect bounds
+    )
     {
         // Negative spacing walks a tile back past the layout box by a distance that depends on the
         // individual target's width, which the aggregate rectangle cannot bound.
@@ -124,7 +129,9 @@ public partial class SplitEffect : FilterEffect
                 0,
                 0,
                 bounds.Width + (d.HorizontalSpacing * (d.HorizontalDivisions - 1)),
-                bounds.Height + (d.VerticalSpacing * (d.VerticalDivisions - 1))));
+                bounds.Height + (d.VerticalSpacing * (d.VerticalDivisions - 1))
+            )
+        );
     }
 
     public new partial class Resource
@@ -137,7 +144,8 @@ public partial class SplitEffect : FilterEffect
             context.CustomEffect(
                 (HorizontalDivisions, VerticalDivisions, HorizontalSpacing, VerticalSpacing),
                 SplitTargets,
-                TransformBounds);
+                TransformBounds
+            );
         }
     }
 }

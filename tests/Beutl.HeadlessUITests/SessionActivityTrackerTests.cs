@@ -82,7 +82,11 @@ public sealed class SessionActivityTrackerTests
         Assert.Multiple(() =>
         {
             Assert.That(tracker.HasActiveLeases, Is.False);
-            Assert.That(tracker.LastIdleSince, Is.EqualTo(time.GetTimestamp()), "The idle time starts when the last lease ends.");
+            Assert.That(
+                tracker.LastIdleSince,
+                Is.EqualTo(time.GetTimestamp()),
+                "The idle time starts when the last lease ends."
+            );
             Assert.That(idled, Is.EqualTo(1));
         });
         Assert.Throws<ArgumentOutOfRangeException>(() => tracker.Begin((SessionActivityKind)int.MaxValue));
@@ -131,7 +135,11 @@ public sealed class SessionActivityTrackerTests
                 Assert.That(activity.CountOf(SessionActivityKind.ProjectFileWrite), Is.Zero);
             }
 
-            Assert.That(activity.LastIdleSince, Is.Not.EqualTo(idleSince), "The mutation's end makes the session idle.");
+            Assert.That(
+                activity.LastIdleSince,
+                Is.Not.EqualTo(idleSince),
+                "The mutation's end makes the session idle."
+            );
 
             // A mutation refused while an output runs leaves no lease behind either.
             using (workspace.TryBeginOutputOperation())
@@ -161,8 +169,11 @@ public sealed class SessionActivityTrackerTests
             using var output = new OutputProfileItem(context, editor, workspace);
             Assert.That(output.TryStart(out Task? execution), Is.True);
             await context.Started.Task.WaitAsync(s_timeout);
-            Assert.That(workspace.Activity.CountOf(SessionActivityKind.Output), Is.EqualTo(2),
-                "The output reserves the project's files and counts among its running outputs.");
+            Assert.That(
+                workspace.Activity.CountOf(SessionActivityKind.Output),
+                Is.EqualTo(2),
+                "The output reserves the project's files and counts among its running outputs."
+            );
 
             if (fails)
                 context.Fail();
@@ -172,9 +183,7 @@ public sealed class SessionActivityTrackerTests
             {
                 await execution!.WaitAsync(s_timeout);
             }
-            catch (InvalidOperationException) when (fails)
-            {
-            }
+            catch (InvalidOperationException) when (fails) { }
 
             await HeadlessTestHelpers.WaitUntilAsync(() => !workspace.Activity.HasActiveLeases, s_timeout);
         }
@@ -198,8 +207,11 @@ public sealed class SessionActivityTrackerTests
             scene.Duration.Value += MediaTime.FromSeconds(1);
             editor.HistoryManager.Commit();
             HeadlessTestHelpers.Settle();
-            Assert.That(activity.CountOf(SessionActivityKind.AutoSave), Is.EqualTo(1),
-                "A save waiting for the project's files keeps the session busy.");
+            Assert.That(
+                activity.CountOf(SessionActivityKind.AutoSave),
+                Is.EqualTo(1),
+                "A save waiting for the project's files keeps the session busy."
+            );
             held.Dispose();
 
             await HeadlessTestHelpers.WaitUntilAsync(() => !activity.HasActiveLeases, s_timeout);
@@ -216,7 +228,9 @@ public sealed class SessionActivityTrackerTests
     {
         try
         {
-            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("activity-unsaved");
+            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                "activity-unsaved"
+            );
             EditorWorkspace workspace = editor.Workspace;
             Assert.That(workspace.HasUnsavedChanges, Is.False);
 
@@ -226,7 +240,13 @@ public sealed class SessionActivityTrackerTests
 
             // Put aside while another project is active, the editor still counts.
             await TestShell.Project.CreateProject(
-                320, 180, new Rational(30), 44100, "activity-unsaved-other", TestShell.NewWorkspace("activity-unsaved-other"));
+                320,
+                180,
+                new Rational(30),
+                44100,
+                "activity-unsaved-other",
+                TestShell.NewWorkspace("activity-unsaved-other")
+            );
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -253,16 +273,26 @@ public sealed class SessionActivityTrackerTests
             string file = project.Uri!.LocalPath;
             EditorWorkspace workspace = TestShell.Editor.ActiveWorkspace.Value;
             IDisposable lease = TestShell.Editor.ActivityOfFile(file).Begin(SessionActivityKind.AgentThread);
-            Assert.That(workspace.Activity.CountOf(SessionActivityKind.AgentThread), Is.EqualTo(1),
-                "Work keyed by the project file leases the workspace of the loaded project.");
+            Assert.That(
+                workspace.Activity.CountOf(SessionActivityKind.AgentThread),
+                Is.EqualTo(1),
+                "Work keyed by the project file leases the workspace of the loaded project."
+            );
 
-            Assert.That(await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+            Assert.That(
+                await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges),
+                Is.True
+            );
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
                 Assert.That(workspace.Project.Value, Is.Null);
                 Assert.That(workspace.IsIdle, Is.False);
-                Assert.That(TestShell.Editor.Workspaces, Does.Contain(workspace), "A project reloaded meanwhile finds its lease.");
+                Assert.That(
+                    TestShell.Editor.Workspaces,
+                    Does.Contain(workspace),
+                    "A project reloaded meanwhile finds its lease."
+                );
             });
 
             lease.Dispose();
@@ -284,15 +314,22 @@ public sealed class SessionActivityTrackerTests
         var probe = new GatedGitInstallationProbe();
         var config = new VersionControlConfig();
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
-        var editorService = new EditorService(new Beutl.Api.Services.ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var editorService = new EditorService(
+            new Beutl.Api.Services.ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
         SessionActivityTracker activity = editorService.ShellWorkspace.Activity;
         var coordinator = new VersionControlCoordinator(TestShell.Project, editorService, config, locator);
         try
         {
             Task<GitAvailability> availability = coordinator.GetAvailabilityAsync();
             await probe.Started.Task.WaitAsync(s_timeout);
-            Assert.That(activity.CountOf(SessionActivityKind.VersionControl), Is.EqualTo(1),
-                "The coordinator's running work holds one lease, on the workspace it works for.");
+            Assert.That(
+                activity.CountOf(SessionActivityKind.VersionControl),
+                Is.EqualTo(1),
+                "The coordinator's running work holds one lease, on the workspace it works for."
+            );
 
             if (disposeFirst)
             {
@@ -305,7 +342,10 @@ public sealed class SessionActivityTrackerTests
                 await availability.WaitAsync(s_timeout);
             }
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => activity.CountOf(SessionActivityKind.VersionControl) == 0, s_timeout);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => activity.CountOf(SessionActivityKind.VersionControl) == 0,
+                s_timeout
+            );
         }
         finally
         {
@@ -380,7 +420,11 @@ public sealed class SessionActivityTrackerTests
         try
         {
             (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-                "activity-playback", 160, 90, duration: MediaTime.FromSeconds(1));
+                "activity-playback",
+                160,
+                90,
+                duration: MediaTime.FromSeconds(1)
+            );
             SessionActivityTracker activity = editor.Workspace.Activity;
             editor.Player.Play();
             Assert.That(editor.Player.IsPlaying.Value, Is.True);
@@ -394,7 +438,9 @@ public sealed class SessionActivityTrackerTests
             editor.Player.Play();
             AssertBusyWith(activity, SessionActivityKind.Playback);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => !editor.Player.IsPlaying.Value && activity.CountOf(SessionActivityKind.Playback) == 0, s_timeout);
+                () => !editor.Player.IsPlaying.Value && activity.CountOf(SessionActivityKind.Playback) == 0,
+                s_timeout
+            );
         }
         finally
         {
@@ -415,8 +461,11 @@ public sealed class SessionActivityTrackerTests
             editor.CaptureMediaFingerprints = (_, token) => hashing.Task.WaitAsync(token);
 
             editor.ScheduleMediaFingerprints();
-            Assert.That(activity.CountOf(SessionActivityKind.MediaFingerprints), Is.EqualTo(1),
-                "The scan keeps the session busy from the moment it is queued.");
+            Assert.That(
+                activity.CountOf(SessionActivityKind.MediaFingerprints),
+                Is.EqualTo(1),
+                "The scan keeps the session busy from the moment it is queued."
+            );
 
             // Once hashed, the scan waits for the project's files and stays busy meanwhile.
             IProjectFileWriteLease held = editor.Workspace.TryBeginProjectFileWrite()!;
@@ -424,8 +473,11 @@ public sealed class SessionActivityTrackerTests
             HeadlessTestHelpers.Settle();
             await Task.Delay(50);
             HeadlessTestHelpers.Settle();
-            Assert.That(activity.CountOf(SessionActivityKind.MediaFingerprints), Is.EqualTo(1),
-                "A scan waiting for the project's files keeps the session busy.");
+            Assert.That(
+                activity.CountOf(SessionActivityKind.MediaFingerprints),
+                Is.EqualTo(1),
+                "A scan waiting for the project's files keeps the session busy."
+            );
             held.Dispose();
 
             await editor.WaitForMediaFingerprintsAsync().WaitAsync(s_timeout);
@@ -454,7 +506,11 @@ public sealed class SessionActivityTrackerTests
 
             await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false);
             await scan.WaitAsync(s_timeout);
-            Assert.That(activity.CountOf(SessionActivityKind.MediaFingerprints), Is.Zero, "A canceled scan ends its lease.");
+            Assert.That(
+                activity.CountOf(SessionActivityKind.MediaFingerprints),
+                Is.Zero,
+                "A canceled scan ends its lease."
+            );
         }
         finally
         {
@@ -493,17 +549,11 @@ public sealed class SessionActivityTrackerTests
 
         public void Fail() => _finish.TrySetException(new InvalidOperationException("The output failed."));
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
-        public void WriteToJson(System.Text.Json.Nodes.JsonObject json)
-        {
-        }
+        public void WriteToJson(System.Text.Json.Nodes.JsonObject json) { }
 
-        public void ReadFromJson(System.Text.Json.Nodes.JsonObject json)
-        {
-        }
+        public void ReadFromJson(System.Text.Json.Nodes.JsonObject json) { }
     }
 
     // Finds no Git until released, so the availability probe stays running until the test lets it end.
@@ -515,7 +565,10 @@ public sealed class SessionActivityTrackerTests
 
         public void Release() => _release.TrySetResult();
 
-        public async Task<IReadOnlyList<string>> FindOnPathAsync(string executableName, CancellationToken cancellationToken)
+        public async Task<IReadOnlyList<string>> FindOnPathAsync(
+            string executableName,
+            CancellationToken cancellationToken
+        )
         {
             Started.TrySetResult();
             await _release.Task.WaitAsync(cancellationToken);
@@ -524,8 +577,11 @@ public sealed class SessionActivityTrackerTests
 
         public Task<bool> HasMacCommandLineToolsAsync(CancellationToken cancellationToken) => Task.FromResult(false);
 
-        public Task<GitProbeResult> RunAsync(string executablePath, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
-            => throw new InvalidOperationException("The gated probe must not execute Git.");
+        public Task<GitProbeResult> RunAsync(
+            string executablePath,
+            IReadOnlyList<string> arguments,
+            CancellationToken cancellationToken
+        ) => throw new InvalidOperationException("The gated probe must not execute Git.");
 
         public bool FileExists(string path) => false;
 

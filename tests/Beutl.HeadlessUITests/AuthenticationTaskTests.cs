@@ -25,7 +25,9 @@ public sealed class AuthenticationTaskTests
             // Encrypted on another system.
             ["dpop_private_key"] = "elsewhere:AAAA",
             ["expiration"] = DateTime.UtcNow.AddMinutes(10),
-            ["profile"] = JsonSerializer.SerializeToNode(AccountTestSupport.CreateUser(scope.Clients).Profile.Response.Value),
+            ["profile"] = JsonSerializer.SerializeToNode(
+                AccountTestSupport.CreateUser(scope.Clients).Profile.Response.Value
+            ),
         }.ToJsonString();
         await File.WriteAllTextAsync(file, saved);
         try

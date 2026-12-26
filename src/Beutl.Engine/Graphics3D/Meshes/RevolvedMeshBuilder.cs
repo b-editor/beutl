@@ -54,7 +54,11 @@ internal static class RevolvedMeshBuilder
     /// middle of the segment, so the triangles that meet at an apex or a pole keep their area.
     /// </remarks>
     public static void AddRevolvedSurface(
-        List<Vertex3D> vertices, List<uint> indices, ReadOnlySpan<ProfileRow> rows, int segments)
+        List<Vertex3D> vertices,
+        List<uint> indices,
+        ReadOnlySpan<ProfileRow> rows,
+        int segments
+    )
     {
         (float Sin, float Cos)[] columns = SampleCircle(segments);
         int previousStart = 0;
@@ -69,8 +73,9 @@ internal static class RevolvedMeshBuilder
                 for (int i = 0; i < segments; i++)
                 {
                     double angle = 2 * Math.PI * (i + 0.5) / segments;
-                    vertices.Add(RevolvedVertex(
-                        row, (float)Math.Sin(angle), (float)Math.Cos(angle), (i + 0.5f) / segments));
+                    vertices.Add(
+                        RevolvedVertex(row, (float)Math.Sin(angle), (float)Math.Cos(angle), (i + 0.5f) / segments)
+                    );
                 }
             }
             else
@@ -120,7 +125,13 @@ internal static class RevolvedMeshBuilder
     /// exactly the positions of the side's columns.
     /// </remarks>
     public static void AddDisk(
-        List<Vertex3D> vertices, List<uint> indices, float radius, float y, bool facesUp, int segments)
+        List<Vertex3D> vertices,
+        List<uint> indices,
+        float radius,
+        float y,
+        bool facesUp,
+        int segments
+    )
     {
         (float Sin, float Cos)[] rim = SampleCircle(segments);
         var normal = new Vector3(0, facesUp ? 1 : -1, 0);
@@ -132,11 +143,14 @@ internal static class RevolvedMeshBuilder
         for (int i = 0; i < segments; i++)
         {
             (float sin, float cos) = rim[i];
-            vertices.Add(new Vertex3D(
-                RimPosition(radius, y, sin, cos),
-                normal,
-                new Vector2(0.5f - (0.5f * sin), 0.5f - (0.5f * vDirection * cos)),
-                tangent));
+            vertices.Add(
+                new Vertex3D(
+                    RimPosition(radius, y, sin, cos),
+                    normal,
+                    new Vector2(0.5f - (0.5f * sin), 0.5f - (0.5f * vDirection * cos)),
+                    tangent
+                )
+            );
         }
 
         for (int i = 0; i < segments; i++)
@@ -167,11 +181,14 @@ internal static class RevolvedMeshBuilder
         for (int i = firstVertex; i < vertexEnd; i++)
         {
             Vertex3D outer = vertices[i];
-            vertices.Add(new Vertex3D(
-                outer.Position,
-                -outer.Normal,
-                new Vector2(1 - outer.TexCoord.X, outer.TexCoord.Y),
-                new Vector4(-outer.Tangent.X, -outer.Tangent.Y, -outer.Tangent.Z, outer.Tangent.W)));
+            vertices.Add(
+                new Vertex3D(
+                    outer.Position,
+                    -outer.Normal,
+                    new Vector2(1 - outer.TexCoord.X, outer.TexCoord.Y),
+                    new Vector4(-outer.Tangent.X, -outer.Tangent.Y, -outer.Tangent.Z, outer.Tangent.W)
+                )
+            );
         }
 
         for (int i = firstIndex; i < indexEnd; i += 3)
@@ -199,7 +216,11 @@ internal static class RevolvedMeshBuilder
     /// Hands the mesh out in Beutl's frame.
     /// </summary>
     public static void Finish(
-        List<Vertex3D> vertexList, List<uint> indexList, out Vertex3D[] vertices, out uint[] indices)
+        List<Vertex3D> vertexList,
+        List<uint> indexList,
+        out Vertex3D[] vertices,
+        out uint[] indices
+    )
     {
         vertices = vertexList.ToArray();
         indices = indexList.ToArray();
@@ -212,11 +233,12 @@ internal static class RevolvedMeshBuilder
             RimPosition(row.Radius, row.Y, sin, cos),
             new Vector3(-row.NormalRadial * sin, row.NormalY, -row.NormalRadial * cos),
             new Vector2(u, row.V),
-            new Vector4(-cos, 0, sin, 1));
+            new Vector4(-cos, 0, sin, 1)
+        );
     }
 
-    private static Vector3 RimPosition(float radius, float y, float sin, float cos)
-        => new(-radius * sin, y, -radius * cos);
+    private static Vector3 RimPosition(float radius, float y, float sin, float cos) =>
+        new(-radius * sin, y, -radius * cos);
 
     // Two triangles per cell between an upper and a lower row, clockwise seen from the front when U grows to the
     // right and V downward.

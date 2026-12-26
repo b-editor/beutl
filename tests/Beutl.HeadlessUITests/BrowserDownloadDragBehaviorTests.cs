@@ -37,9 +37,15 @@ public class BrowserDownloadDragBehaviorTests
         var file = new Mock<IStorageFile>();
         var fileSource = new TaskCompletionSource<IStorageFile?>();
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        storage.Setup(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))))
+        storage
+            .Setup(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))))
             .Returns(fileSource.Task);
-        var window = new Window { Content = control, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = control,
+            Width = 300,
+            Height = 200,
+        };
         TestStorageProviderFactory.SetProvider(window, storage.Object);
         try
         {
@@ -49,15 +55,13 @@ public class BrowserDownloadDragBehaviorTests
             window.MouseDown(new Point(20, 20), MouseButton.Left);
             window.MouseMove(new Point(22, 22), RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Settle();
-            Assert.That(behavior.IsDragging, Is.False,
-                "Moving below the threshold must not start a drag.");
+            Assert.That(behavior.IsDragging, Is.False, "Moving below the threshold must not start a drag.");
             storage.Verify(provider => provider.TryGetFileFromPathAsync(It.IsAny<Uri>()), Times.Never());
 
             window.MouseMove(new Point(40, 40), RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Settle();
             Assert.That(behavior.IsDragging, Is.True);
-            storage.Verify(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))),
-                Times.Once());
+            storage.Verify(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))), Times.Once());
 
             fileSource.SetResult(file.Object);
             HeadlessTestHelpers.Settle();
@@ -68,7 +72,8 @@ public class BrowserDownloadDragBehaviorTests
             window.MouseUp(new Point(40, 40), MouseButton.Left);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !behavior.IsDragging,
-                message: "Completing or cancelling the drag must clear the drag state.");
+                message: "Completing or cancelling the drag must clear the drag state."
+            );
         }
         finally
         {
@@ -88,7 +93,12 @@ public class BrowserDownloadDragBehaviorTests
         var item = CreateItem(path);
         var (control, behavior) = CreateCard(item);
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        var window = new Window { Content = control, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = control,
+            Width = 300,
+            Height = 200,
+        };
         TestStorageProviderFactory.SetProvider(window, storage.Object);
         try
         {
@@ -124,13 +134,19 @@ public class BrowserDownloadDragBehaviorTests
             Height = 40,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Content = "Open"
+            Content = "Open",
         };
         var file = new Mock<IStorageFile>();
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        storage.Setup(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))))
+        storage
+            .Setup(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))))
             .ReturnsAsync(file.Object);
-        var window = new Window { Content = control, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = control,
+            Width = 300,
+            Height = 200,
+        };
         TestStorageProviderFactory.SetProvider(window, storage.Object);
         try
         {
@@ -144,7 +160,8 @@ public class BrowserDownloadDragBehaviorTests
             window.MouseUp(new Point(40, 40), MouseButton.Left);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !behavior.IsDragging,
-                message: "Completing or cancelling the drag must clear the drag state.");
+                message: "Completing or cancelling the drag must clear the drag state."
+            );
         }
         finally
         {
@@ -171,9 +188,15 @@ public class BrowserDownloadDragBehaviorTests
         var file = new Mock<IStorageFile>();
         var fileSource = new TaskCompletionSource<IStorageFile?>();
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        storage.Setup(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))))
+        storage
+            .Setup(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))))
             .Returns(fileSource.Task);
-        var window = new Window { Content = control, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = control,
+            Width = 300,
+            Height = 200,
+        };
         TestStorageProviderFactory.SetProvider(window, storage.Object);
         try
         {
@@ -189,7 +212,8 @@ public class BrowserDownloadDragBehaviorTests
             HeadlessTestHelpers.Settle();
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !behavior.IsDragging,
-                message: "The drag state must clear after the released lookup returns.");
+                message: "The drag state must clear after the released lookup returns."
+            );
             Assert.That(drags, Is.Zero, "A released press must not start a drag.");
         }
         finally
@@ -211,16 +235,28 @@ public class BrowserDownloadDragBehaviorTests
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) };
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(scene), uri, profile);
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { DataContext = vm };
-        var window = new Window { Content = view, Width = 640, Height = 640 };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            DataContext = vm,
+        };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 640,
+        };
         try
         {
             window.Show();
-            Task<WebBrowserTabView.BrowserDownloadOptions?> pending =
-                view.ChooseDownloadOptionsAsync(uri, default, "clip.mp4");
+            Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(
+                uri,
+                default,
+                "clip.mp4"
+            );
             HeadlessTestHelpers.Render();
 
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
+            var options = (BrowserDownloadOptionsView)
+                view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
             Func<string, BrowserDownloadDragData?> create = options.DragDataFactory!;
             BrowserDownloadDragData? payload = null;
             options.DragDataFactory = directory => payload = create(directory);
@@ -235,10 +271,16 @@ public class BrowserDownloadDragBehaviorTests
             // The dialog grows in on showing; drag it at rest, as a user would.
             var card = view.FindControl<Border>("DownloadOptionsCard")!;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => { HeadlessTestHelpers.Render(); return card.Opacity == 1 && card.RenderTransform is null; },
-                message: "The download options did not settle open.");
-            Point point = confirm.TranslatePoint(
-                new Point(confirm.Bounds.Width / 2, confirm.Bounds.Height / 2), window)!.Value;
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return card.Opacity == 1 && card.RenderTransform is null;
+                },
+                message: "The download options did not settle open."
+            );
+            Point point = confirm
+                .TranslatePoint(new Point(confirm.Bounds.Width / 2, confirm.Bounds.Height / 2), window)!
+                .Value;
 
             window.MouseDown(point, MouseButton.Left);
             window.MouseMove(point + new Point(10, 10), RawInputModifiers.LeftMouseButton);
@@ -284,10 +326,13 @@ public class BrowserDownloadDragBehaviorTests
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) };
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(scene), uri, profile);
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { DataContext = vm };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            DataContext = vm,
+        };
         var dragged = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(
-            new(root, false) { DraggedFile = dragged });
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false) { DraggedFile = dragged });
 
         await view.DownloadMediaAsync(uri, "clip.mp4", source: new MemoryDownloadSource("clip.mp4", [1, 2, 3]));
 
@@ -300,17 +345,15 @@ public class BrowserDownloadDragBehaviorTests
         }
     }
 
-    private static BrowserDownloadHistoryItem CreateItem(string path)
-        => new(new BrowserDownloadRecord("https://files.example/download.mp4", path,
-            DateTimeOffset.UtcNow), canImport: true);
+    private static BrowserDownloadHistoryItem CreateItem(string path) =>
+        new(
+            new BrowserDownloadRecord("https://files.example/download.mp4", path, DateTimeOffset.UtcNow),
+            canImport: true
+        );
 
     private static (Border Control, BrowserDownloadDragBehavior Behavior) CreateCard(BrowserDownloadHistoryItem item)
     {
-        var control = new Border
-        {
-            Background = Brushes.White,
-            DataContext = item
-        };
+        var control = new Border { Background = Brushes.White, DataContext = item };
         var behavior = new BrowserDownloadDragBehavior();
         Interaction.GetBehaviors(control).Add(behavior);
         return (control, behavior);
@@ -318,15 +361,23 @@ public class BrowserDownloadDragBehaviorTests
 
     private sealed class MemoryDownloadSource(string name, byte[] content) : IBrowserDownloadSource
     {
-        public async Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress,
-            CancellationToken cancellationToken)
+        public async Task<string> SaveAsync(
+            string directory,
+            IProgress<(long Received, long? Total)>? progress,
+            CancellationToken cancellationToken
+        )
         {
             using var input = new MemoryStream(content);
-            return await BrowserMediaDownload.SaveAsync(input, directory, name, progress, cancellationToken, content.Length);
+            return await BrowserMediaDownload.SaveAsync(
+                input,
+                directory,
+                name,
+                progress,
+                cancellationToken,
+                content.Length
+            );
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

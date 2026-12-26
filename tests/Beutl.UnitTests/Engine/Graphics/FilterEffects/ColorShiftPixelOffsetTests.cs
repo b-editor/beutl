@@ -31,8 +31,8 @@ public sealed class ColorShiftPixelOffsetTests
     ];
 
     [TestCaseSource(nameof(s_cases))]
-    public void A_channel_moves_by_whole_pixels_on_the_cpu(int x, int y, float scale, int movedX, int movedY)
-        => AssertRedMovesBy(new PixelPoint(x, y), scale, movedX, movedY, static () => new CpuRenderTargetFactory());
+    public void A_channel_moves_by_whole_pixels_on_the_cpu(int x, int y, float scale, int movedX, int movedY) =>
+        AssertRedMovesBy(new PixelPoint(x, y), scale, movedX, movedY, static () => new CpuRenderTargetFactory());
 
     [TestCaseSource(nameof(s_cases))]
     public void A_channel_moves_by_whole_pixels_on_the_gpu(int x, int y, float scale, int movedX, int movedY)
@@ -42,7 +42,12 @@ public sealed class ColorShiftPixelOffsetTests
     }
 
     private static void AssertRedMovesBy(
-        PixelPoint offset, float scale, int movedX, int movedY, Func<IRenderTargetFactory?> createFactory)
+        PixelPoint offset,
+        float scale,
+        int movedX,
+        int movedY,
+        Func<IRenderTargetFactory?> createFactory
+    )
     {
         float[,] plain = Red(null, scale, createFactory);
         float[,] shifted = Red(new ColorShift { RedOffset = { Value = offset } }, scale, createFactory);
@@ -54,9 +59,10 @@ public sealed class ColorShiftPixelOffsetTests
             {
                 int fromX = x - movedX;
                 int fromY = y - movedY;
-                float expected = fromX >= 0 && fromX < plain.GetLength(0) && fromY >= 0 && fromY < plain.GetLength(1)
-                    ? plain[fromX, fromY]
-                    : 0;
+                float expected =
+                    fromX >= 0 && fromX < plain.GetLength(0) && fromY >= 0 && fromY < plain.GetLength(1)
+                        ? plain[fromX, fromY]
+                        : 0;
                 largest = Math.Max(largest, Math.Abs(shifted[x, y] - expected));
             }
         }
@@ -65,8 +71,8 @@ public sealed class ColorShiftPixelOffsetTests
     }
 
     // Red of two gradient rectangles in a group, so that neighbouring columns differ, where they lie on the frame.
-    private static float[,] Red(FilterEffect? effect, float scale, Func<IRenderTargetFactory?> createFactory)
-        => RenderThread.Dispatcher.Invoke(() =>
+    private static float[,] Red(FilterEffect? effect, float scale, Func<IRenderTargetFactory?> createFactory) =>
+        RenderThread.Dispatcher.Invoke(() =>
         {
             var group = new DrawableGroup();
             foreach (float x in new[] { -9.3f, 7.7f })
@@ -78,13 +84,15 @@ public sealed class ColorShiftPixelOffsetTests
                 };
                 fill.GradientStops.Add(new GradientStop(Color.FromArgb(255, 250, 80, 40), 0));
                 fill.GradientStops.Add(new GradientStop(Color.FromArgb(255, 20, 120, 230), 1));
-                group.Children.Add(new RectShape
-                {
-                    Width = { Value = 9.4f },
-                    Height = { Value = 11.7f },
-                    Fill = { Value = fill },
-                    Transform = { Value = new TranslateTransform(x, 0.2f) },
-                });
+                group.Children.Add(
+                    new RectShape
+                    {
+                        Width = { Value = 9.4f },
+                        Height = { Value = 11.7f },
+                        Fill = { Value = fill },
+                        Transform = { Value = new TranslateTransform(x, 0.2f) },
+                    }
+                );
             }
 
             if (effect is not null)
@@ -92,18 +100,24 @@ public sealed class ColorShiftPixelOffsetTests
 
             using Drawable.Resource resource = group.ToResource(CompositionContext.Default);
             using var node = new DrawableRenderNode(resource);
-            using (var context = new GraphicsContext2D(node, new Size(s_frame.Width, s_frame.Height), outputScale: scale))
+            using (
+                var context = new GraphicsContext2D(node, new Size(s_frame.Width, s_frame.Height), outputScale: scale)
+            )
             {
                 resource.Render(context);
             }
 
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Delivery,
-                OutputScale = scale,
-                TargetDomain = new Rect(0, 0, s_frame.Width, s_frame.Height),
-                CacheOptions = RenderCacheOptions.Disabled,
-            }, createFactory());
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Delivery,
+                    OutputScale = scale,
+                    TargetDomain = new Rect(0, 0, s_frame.Width, s_frame.Height),
+                    CacheOptions = RenderCacheOptions.Disabled,
+                },
+                createFactory()
+            );
             using RenderNodeRasterization rasterization = renderer.Rasterize();
             Bitmap bitmap = rasterization.Bitmap!;
             int left = (int)MathF.Round(rasterization.Bounds.X * scale);

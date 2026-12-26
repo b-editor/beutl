@@ -6,7 +6,9 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 internal sealed partial class AgentTabViewModel : IAgentModelPicker
 {
     // The stored models of each provider, until it answers this tab and joins _refreshedCatalogs.
-    private readonly Dictionary<string, IReadOnlyList<AgentModelDescriptor>> _modelCatalogs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<AgentModelDescriptor>> _modelCatalogs = new(
+        StringComparer.Ordinal
+    );
     private readonly HashSet<string> _refreshedCatalogs = new(StringComparer.Ordinal);
     private readonly HashSet<string> _loadingCatalogs = new(StringComparer.Ordinal);
     private int _catalogRevision;
@@ -14,9 +16,10 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
     private string? _pickerProviderId;
     private bool _showSecondaryModels;
 
-    private AgentModelOption EffectiveModel => _selectedThread is { } thread
-        ? new(thread.Model, thread.ReasoningEffort)
-        : _draftModel ?? new AgentModelOption(_host.DefaultModel, _host.DefaultReasoningEffort);
+    private AgentModelOption EffectiveModel =>
+        _selectedThread is { } thread
+            ? new(thread.Model, thread.ReasoningEffort)
+            : _draftModel ?? new AgentModelOption(_host.DefaultModel, _host.DefaultReasoningEffort);
 
     public AgentProviderKind ProviderKind => SelectedProvider?.Descriptor.Kind ?? AgentProviderKind.Acp;
     public AgentProviderBrand ProviderBrand => SelectedProvider?.Descriptor.Brand ?? AgentProviderBrand.Acp;
@@ -32,14 +35,39 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
         }
     }
 
-    public string? ReasoningEffortLabel => EffectiveModel.Effort is { } effort ? AgentModelPickerRows.EffortLabel(effort) : null;
+    public string? ReasoningEffortLabel =>
+        EffectiveModel.Effort is { } effort ? AgentModelPickerRows.EffortLabel(effort) : null;
     public string ModelButtonLabel => string.Join(" ", new[] { ShortModelName, ReasoningEffortLabel }.OfType<string>());
-    public bool ShowMoreModels { get; private set => Set(ref field, value); }
-    public IReadOnlyList<AgentModelProviderRow> ModelProviders { get; private set => Set(ref field, value); } = [];
-    public IReadOnlyList<AgentModelRow> ModelRows { get; private set => Set(ref field, value); } = [];
-    public AgentModelRow? SelectedModelRow { get; private set => Set(ref field, value); }
-    public IReadOnlyList<AgentEffortRow> ModelEfforts { get; private set => Set(ref field, value); } = [];
-    public AgentEffortRow? SelectedEffortRow { get; private set => Set(ref field, value); }
+    public bool ShowMoreModels
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public IReadOnlyList<AgentModelProviderRow> ModelProviders
+    {
+        get;
+        private set => Set(ref field, value);
+    } = [];
+    public IReadOnlyList<AgentModelRow> ModelRows
+    {
+        get;
+        private set => Set(ref field, value);
+    } = [];
+    public AgentModelRow? SelectedModelRow
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public IReadOnlyList<AgentEffortRow> ModelEfforts
+    {
+        get;
+        private set => Set(ref field, value);
+    } = [];
+    public AgentEffortRow? SelectedEffortRow
+    {
+        get;
+        private set => Set(ref field, value);
+    }
     public string EffortHint => AgentStrings.EffortUnavailable;
 
     public string? ModelSearch
@@ -98,7 +126,9 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
         }
         else
         {
-            await ConfigureThreadAsync((controller, ct) => controller.SetProviderAsync(row.Provider.Descriptor, modelId, ct));
+            await ConfigureThreadAsync(
+                (controller, ct) => controller.SetProviderAsync(row.Provider.Descriptor, modelId, ct)
+            );
         }
     }
 
@@ -118,10 +148,12 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
         }
     }
 
-    private Task SaveThreadModelAsync(string? model, string? effort)
-        => ConfigureThreadAsync((controller, ct) => controller.SetModelAsync(model, effort, ct));
+    private Task SaveThreadModelAsync(string? model, string? effort) =>
+        ConfigureThreadAsync((controller, ct) => controller.SetModelAsync(model, effort, ct));
 
-    private void ResetModelCatalogs(IEnumerable<(AgentProviderDescriptor Provider, IReadOnlyList<AgentModelDescriptor> Models)> known)
+    private void ResetModelCatalogs(
+        IEnumerable<(AgentProviderDescriptor Provider, IReadOnlyList<AgentModelDescriptor> Models)> known
+    )
     {
         _catalogRevision++;
         _modelCatalogs.Clear();
@@ -161,9 +193,7 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
                 }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         finally
         {
             if (revision == _catalogRevision)
@@ -172,13 +202,20 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
     }
 
     // The efforts are compared on their own because a record compares a list by reference.
-    private static bool AreSameModels(IReadOnlyList<AgentModelDescriptor> first, IReadOnlyList<AgentModelDescriptor> second)
-        => first.Count == second.Count && first.Zip(second).All(pair =>
-            pair.First.ReasoningEfforts.SequenceEqual(pair.Second.ReasoningEfforts)
-            && pair.First == pair.Second with { ReasoningEfforts = pair.First.ReasoningEfforts });
+    private static bool AreSameModels(
+        IReadOnlyList<AgentModelDescriptor> first,
+        IReadOnlyList<AgentModelDescriptor> second
+    ) =>
+        first.Count == second.Count
+        && first
+            .Zip(second)
+            .All(pair =>
+                pair.First.ReasoningEfforts.SequenceEqual(pair.Second.ReasoningEfforts)
+                && pair.First == pair.Second with { ReasoningEfforts = pair.First.ReasoningEfforts }
+            );
 
-    private IReadOnlyList<AgentModelDescriptor> Catalog(AgentProviderChoice provider)
-        => _modelCatalogs.GetValueOrDefault(provider.Descriptor.Id) ?? [];
+    private IReadOnlyList<AgentModelDescriptor> Catalog(AgentProviderChoice provider) =>
+        _modelCatalogs.GetValueOrDefault(provider.Descriptor.Id) ?? [];
 
     private AgentModelDescriptor? CurrentModel()
     {
@@ -189,8 +226,12 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
 
     private AgentTimelineDividerItem BindModelChange(AgentThreadModelChanged change)
     {
-        string oldEffort = change.PreviousEffort is { } previous ? AgentModelPickerRows.EffortLabel(previous) : AgentStrings.EffortDefault;
-        string newEffort = change.Effort is { } effort ? AgentModelPickerRows.EffortLabel(effort) : AgentStrings.EffortDefault;
+        string oldEffort = change.PreviousEffort is { } previous
+            ? AgentModelPickerRows.EffortLabel(previous)
+            : AgentStrings.EffortDefault;
+        string newEffort = change.Effort is { } effort
+            ? AgentModelPickerRows.EffortLabel(effort)
+            : AgentStrings.EffortDefault;
         string format = AgentStrings.EffortChangeNotice;
         string from = oldEffort;
         string to = newEffort;
@@ -198,8 +239,12 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
         {
             var provider = _detectedProviders.FirstOrDefault(item => item.Descriptor.Id == change.ProviderId);
             var catalog = provider is not null ? Catalog(provider) : [];
-            from = AgentModelPickerRows.Find(catalog, change.PreviousModel)?.ShortName ?? change.PreviousModel ?? AgentStrings.EffortDefault;
-            to = AgentModelPickerRows.Find(catalog, change.Model)?.ShortName ?? change.Model ?? AgentStrings.EffortDefault;
+            from = AgentModelPickerRows.Find(catalog, change.PreviousModel)?.ShortName
+                ?? change.PreviousModel
+                ?? AgentStrings.EffortDefault;
+            to = AgentModelPickerRows.Find(catalog, change.Model)?.ShortName
+                ?? change.Model
+                ?? AgentStrings.EffortDefault;
             if (change.PreviousEffort != change.Effort)
             {
                 from = $"{from} / {oldEffort}";
@@ -207,17 +252,29 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
             }
             format = AgentStrings.ModelChangeNotice;
         }
-        return new AgentTimelineDividerItem(change.TurnId, string.Format(CultureInfo.CurrentCulture, format, from, to), Icon.ArrowSwap);
+        return new AgentTimelineDividerItem(
+            change.TurnId,
+            string.Format(CultureInfo.CurrentCulture, format, from, to),
+            Icon.ArrowSwap
+        );
     }
 
     private void RefreshModelSelection()
     {
-        Notify(nameof(ProviderKind), nameof(ProviderBrand), nameof(ShortModelName), nameof(ReasoningEffortLabel),
-            nameof(ModelButtonLabel));
+        Notify(
+            nameof(ProviderKind),
+            nameof(ProviderBrand),
+            nameof(ShortModelName),
+            nameof(ReasoningEffortLabel),
+            nameof(ModelButtonLabel)
+        );
         NotifyContextMeter();
         UpdateUsage();
 
-        ModelProviders = AgentModelPickerRows.CreateProviders(Providers, _pickerProviderId ?? SelectedProvider?.Descriptor.Id);
+        ModelProviders = AgentModelPickerRows.CreateProviders(
+            Providers,
+            _pickerProviderId ?? SelectedProvider?.Descriptor.Id
+        );
         ModelEfforts = AgentModelPickerRows.CreateEfforts(CurrentModel(), EffectiveModel.Effort);
         SelectedEffortRow = ModelEfforts.FirstOrDefault(row => row.IsSelected);
         RefreshModelRows();
@@ -227,15 +284,20 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
     {
         var provider = Providers.FirstOrDefault(item => item.Descriptor.Id == _pickerProviderId) ?? SelectedProvider;
         (ModelRows, ShowMoreModels) = AgentModelPickerRows.CreateModels(
-            provider, provider is null ? [] : Catalog(provider), ModelSearch, _showSecondaryModels,
-            model => CreateModelRow(provider!, model));
+            provider,
+            provider is null ? [] : Catalog(provider),
+            ModelSearch,
+            _showSecondaryModels,
+            model => CreateModelRow(provider!, model)
+        );
         SelectedModelRow = ModelRows.FirstOrDefault(row => row.IsSelected);
     }
 
     private AgentModelRow CreateModelRow(AgentProviderChoice provider, AgentModelDescriptor model)
     {
         string? modelId = EffectiveModel.Id;
-        bool isSelected = provider.Descriptor.Id == SelectedProvider?.Descriptor.Id
+        bool isSelected =
+            provider.Descriptor.Id == SelectedProvider?.Descriptor.Id
             && (model.Id == (modelId ?? "") || (modelId is not null && modelId == model.ResolvedModelId));
         return new AgentModelRow(provider, model, isSelected, provider.IsAvailable);
     }

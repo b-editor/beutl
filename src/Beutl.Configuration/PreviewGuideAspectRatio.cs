@@ -7,8 +7,10 @@ public readonly record struct PreviewGuideAspectRatio
 {
     public PreviewGuideAspectRatio(double width, double height)
     {
-        if (!IsSide(width)) throw new ArgumentOutOfRangeException(nameof(width));
-        if (!IsSide(height)) throw new ArgumentOutOfRangeException(nameof(height));
+        if (!IsSide(width))
+            throw new ArgumentOutOfRangeException(nameof(width));
+        if (!IsSide(height))
+            throw new ArgumentOutOfRangeException(nameof(height));
 
         Width = width;
         Height = height;
@@ -20,8 +22,8 @@ public readonly record struct PreviewGuideAspectRatio
 
     public double Value => Width / Height;
 
-    public override string ToString()
-        => $"{Width.ToString(CultureInfo.InvariantCulture)}:{Height.ToString(CultureInfo.InvariantCulture)}";
+    public override string ToString() =>
+        $"{Width.ToString(CultureInfo.InvariantCulture)}:{Height.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>Reads <c>W:H</c>, such as <c>2.39:1</c>, or a lone <c>W</c> meaning <c>W:1</c>.</summary>
     /// <remarks>Numbers are read in the invariant culture: a comma separates ratios in a list.</remarks>
@@ -49,7 +51,12 @@ public readonly record struct PreviewGuideAspectRatio
     {
         var list = new List<PreviewGuideAspectRatio>();
         bool valid = true;
-        foreach (string entry in (text ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        foreach (
+            string entry in (text ?? "").Split(
+                ',',
+                StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries
+            )
+        )
         {
             if (TryParse(entry, out PreviewGuideAspectRatio ratio))
                 list.Add(ratio);
@@ -61,9 +68,9 @@ public readonly record struct PreviewGuideAspectRatio
         return valid;
     }
 
-    private static bool TryParseSide(ReadOnlySpan<char> text, out double value)
-        => double.TryParse(text.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
-           && IsSide(value);
+    private static bool TryParseSide(ReadOnlySpan<char> text, out double value) =>
+        double.TryParse(text.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
+        && IsSide(value);
 
     private static bool IsSide(double value) => value > 0 && double.IsFinite(value);
 }

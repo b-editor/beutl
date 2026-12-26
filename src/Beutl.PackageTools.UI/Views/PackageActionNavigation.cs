@@ -2,9 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-
 using Beutl.PackageTools.UI.ViewModels;
-
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Navigation;
 
@@ -17,51 +15,58 @@ internal static class PackageActionNavigation
     public static void HandleNavigatedTo<TViewModel>(
         PackageToolPage page,
         ScrollViewer scroll,
-        Func<TViewModel, CancellationToken, Task> operation)
+        Func<TViewModel, CancellationToken, Task> operation
+    )
         where TViewModel : ActionViewModel
     {
         CancellationTokenSource? cts = null;
         var buttons = new Lazy<Control>(() => TaskDialogButtons.CreateBackPanel(page));
         var cancelButton = new Lazy<Control>(() => TaskDialogButtons.CreatePanel(Strings.Cancel, (_, _) =>
-        {
-            cts?.Cancel();
-        }));
-
-        page.AddHandler(FAFrame.NavigatedToEvent, async (object? _, FANavigationEventArgs e) =>
-        {
-            scroll.SetCurrentValue(ScrollViewer.OffsetProperty, new Vector(0, 0));
-            if (e.Parameter is TViewModel)
             {
-                page.DataContext = e.Parameter;
-            }
+                cts?.Cancel();
+            }));
 
-            if (page.DataContext is TViewModel viewModel)
+        page.AddHandler(
+            FAFrame.NavigatedToEvent,
+            async (object? _, FANavigationEventArgs e) =>
             {
-                if (viewModel.Finished.Value)
+                scroll.SetCurrentValue(ScrollViewer.OffsetProperty, new Vector(0, 0));
+                if (e.Parameter is TViewModel)
                 {
-                    page.ButtonsContainer = buttons.Value;
+                    page.DataContext = e.Parameter;
                 }
-                else
+
+                if (page.DataContext is TViewModel viewModel)
                 {
-                    page.ButtonsContainer = cancelButton.Value;
-                    cts?.Cancel();
-                    cts = new CancellationTokenSource();
-                    CancellationToken token = cts.Token;
-                    await RunThenNavigateAsync(
-                        page,
-                        viewModel,
-                        operationToken => operation(viewModel, operationToken),
-                        token);
+                    if (viewModel.Finished.Value)
+                    {
+                        page.ButtonsContainer = buttons.Value;
+                    }
+                    else
+                    {
+                        page.ButtonsContainer = cancelButton.Value;
+                        cts?.Cancel();
+                        cts = new CancellationTokenSource();
+                        CancellationToken token = cts.Token;
+                        await RunThenNavigateAsync(
+                            page,
+                            viewModel,
+                            operationToken => operation(viewModel, operationToken),
+                            token
+                        );
+                    }
                 }
-            }
-        }, RoutingStrategies.Direct);
+            },
+            RoutingStrategies.Direct
+        );
     }
 
     public static async Task RunThenNavigateAsync(
         Visual page,
         ActionViewModel viewModel,
         Func<CancellationToken, Task> operation,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
         FAFrame? frame = page.FindAncestorOfType<FAFrame>();
         if (frame is not { DataContext: MainViewModel main })
@@ -76,7 +81,8 @@ internal static class PackageActionNavigation
                     object? nextViewModel = main.Next(viewModel, token);
                     frame.NavigateFromObject(nextViewModel);
                 },
-                token);
+                token
+            );
         }
         catch (OperationCanceledException)
         {

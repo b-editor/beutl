@@ -129,9 +129,8 @@ public class ViewFrustumTests
     public void RotatedAndScaledWorldMatrix_BoxMovedIntoView_IsVisible()
     {
         var localBox = Box(Vector3.Zero, 1f);
-        Matrix4x4 world = Matrix4x4.CreateScale(3f)
-            * Matrix4x4.CreateRotationY(0.6f)
-            * Matrix4x4.CreateTranslation(0f, 0f, 50f);
+        Matrix4x4 world =
+            Matrix4x4.CreateScale(3f) * Matrix4x4.CreateRotationY(0.6f) * Matrix4x4.CreateTranslation(0f, 0f, 50f);
 
         Assert.That(MayContain(CreatePerspectiveCamera(), localBox, world), Is.True);
     }
@@ -140,9 +139,8 @@ public class ViewFrustumTests
     public void RotatedAndScaledWorldMatrix_BoxMovedOutOfView_IsCulled()
     {
         var localBox = Box(Vector3.Zero, 1f);
-        Matrix4x4 world = Matrix4x4.CreateScale(3f)
-            * Matrix4x4.CreateRotationY(0.6f)
-            * Matrix4x4.CreateTranslation(200f, 0f, 50f);
+        Matrix4x4 world =
+            Matrix4x4.CreateScale(3f) * Matrix4x4.CreateRotationY(0.6f) * Matrix4x4.CreateTranslation(200f, 0f, 50f);
 
         Assert.That(MayContain(CreatePerspectiveCamera(), localBox, world), Is.False);
     }
@@ -167,26 +165,28 @@ public class ViewFrustumTests
         return frustum.MayContain(box, world ?? Matrix4x4.Identity);
     }
 
-    private static PerspectiveCamera CreatePerspectiveCamera() => new()
-    {
-        Position = { Value = new Vector3(0, 0, -10) },
-        Target = { Value = Vector3.Zero },
-        Up = { Value = -Vector3.UnitY },
-        FieldOfView = { Value = 90f },
-        NearPlane = { Value = 1f },
-        FarPlane = { Value = 100f },
-    };
+    private static PerspectiveCamera CreatePerspectiveCamera() =>
+        new()
+        {
+            Position = { Value = new Vector3(0, 0, -10) },
+            Target = { Value = Vector3.Zero },
+            Up = { Value = -Vector3.UnitY },
+            FieldOfView = { Value = 90f },
+            NearPlane = { Value = 1f },
+            FarPlane = { Value = 100f },
+        };
 
-    private static OrthographicCamera CreateOrthographicCamera() => new()
-    {
-        Position = { Value = new Vector3(0, 0, -10) },
-        Target = { Value = Vector3.Zero },
-        Up = { Value = -Vector3.UnitY },
-        Width = { Value = 20f },
-        NearPlane = { Value = 1f },
-        FarPlane = { Value = 100f },
-    };
+    private static OrthographicCamera CreateOrthographicCamera() =>
+        new()
+        {
+            Position = { Value = new Vector3(0, 0, -10) },
+            Target = { Value = Vector3.Zero },
+            Up = { Value = -Vector3.UnitY },
+            Width = { Value = 20f },
+            NearPlane = { Value = 1f },
+            FarPlane = { Value = 100f },
+        };
 
-    private static BoundingBox Box(Vector3 center, float halfSize)
-        => new(center - new Vector3(halfSize), center + new Vector3(halfSize));
+    private static BoundingBox Box(Vector3 center, float halfSize) =>
+        new(center - new Vector3(halfSize), center + new Vector3(halfSize));
 }

@@ -15,12 +15,17 @@ public class DelayAnimationVisibilityTests
     [TestCase(0.5, 0, 240)]
     [TestCase(1.5, 240, 960)]
     public void ZeroScaleRemovesTheDelayedTargetWithoutSkippingTheNextTarget(
-        double seconds, int leftArea, int rightArea)
+        double seconds,
+        int leftArea,
+        int rightArea
+    )
     {
         var scale = new ScaleTransform();
         var keyframes = new KeyFrameAnimation<float>();
         keyframes.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 0 } });
-        keyframes.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } });
+        keyframes.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } }
+        );
         scale.Scale.SetKeyFrameAnimation(keyframes);
         var delay = new DelayAnimationEffect
         {

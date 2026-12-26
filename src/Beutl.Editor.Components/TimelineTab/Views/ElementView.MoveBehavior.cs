@@ -22,7 +22,10 @@ public sealed partial class ElementView
 {
     private sealed class _MoveBehavior : Behavior<ElementView>
     {
-        private readonly record struct SlipPreviewEntry(ElementViewModel ViewModel, SlippableMedia.Target? ResampleTarget);
+        private readonly record struct SlipPreviewEntry(
+            ElementViewModel ViewModel,
+            SlippableMedia.Target? ResampleTarget
+        );
 
         private bool _pressed;
         private bool _dragPassedThreshold;
@@ -43,7 +46,8 @@ public sealed partial class ElementView
         protected override void OnAttached()
         {
             base.OnAttached();
-            if (AssociatedObject == null) return;
+            if (AssociatedObject == null)
+                return;
 
             AssociatedObject.AddHandler(PointerMovedEvent, OnPointerMoved);
             AssociatedObject.border.AddHandler(PointerPressedEvent, OnBorderPointerPressed);
@@ -54,10 +58,12 @@ public sealed partial class ElementView
         protected override void OnDetaching()
         {
             base.OnDetaching();
-            if (AssociatedObject == null) return;
+            if (AssociatedObject == null)
+                return;
 
             _drag?.Confirm();
-            if (AssociatedObject._timeline is { } timeline) RemoveGhosts(timeline);
+            if (AssociatedObject._timeline is { } timeline)
+                RemoveGhosts(timeline);
             _relatedElements = [];
 
             AssociatedObject.RemoveHandler(PointerMovedEvent, OnPointerMoved);
@@ -94,7 +100,8 @@ public sealed partial class ElementView
             IReadOnlyList<ElementViewModel> relatedElements = _relatedElements;
             _relatedElements = [];
             SetDragged(relatedElements, false);
-            if (AssociatedObject?._timeline is { } timeline) RemoveGhosts(timeline);
+            if (AssociatedObject?._timeline is { } timeline)
+                RemoveGhosts(timeline);
             ForceRestoreVisualToModel(relatedElements);
             if (AssociatedObject is { ViewModel: { } viewModel })
             {
@@ -108,10 +115,16 @@ public sealed partial class ElementView
         // The first move opens the DragSession; null means another gesture holds history.
         private bool EnsureDrag(ElementView view, ElementViewModel viewModel)
         {
-            if (_drag != null) return true;
+            if (_drag != null)
+                return true;
 
             _drag = DragSession.Begin(
-                viewModel.Timeline.EditorContext, view.border, CommandNames.MoveElement, ConfirmDrag, CancelDrag);
+                viewModel.Timeline.EditorContext,
+                view.border,
+                CommandNames.MoveElement,
+                ConfirmDrag,
+                CancelDrag
+            );
             if (_drag is not null)
             {
                 if (_isSlipDrag)
@@ -154,7 +167,12 @@ public sealed partial class ElementView
                 {
                     SnapResult slipSnap = view.SnapTime(pointerFrame, scale, _lastAlt);
                     MediaTime requestedDelta = view.GetSnappedDragDelta(
-                        _start.X, slipSnap.Time, scale, _lastAlt, viewModel.Timeline.FrameRate.Value);
+                        _start.X,
+                        slipSnap.Time,
+                        scale,
+                        _lastAlt,
+                        viewModel.Timeline.FrameRate.Value
+                    );
                     var slipPlan = ElementSlipService.PlanSlip(_slipMediaTargets, requestedDelta);
                     MediaTime previewDelta = slipPlan?.Delta ?? MediaTime.Zero;
                     double offsetX = -previewDelta.TimeToPixel(scale);
@@ -166,9 +184,16 @@ public sealed partial class ElementView
                         entry.ViewModel.UpdateMediaPreview(offsetX, mapping);
                     }
 
-                    view.UpdateSnapFeedback(slipSnap.DidSnap && previewDelta == requestedDelta ? slipSnap.Time : null, scale, e.Timestamp);
+                    view.UpdateSnapFeedback(
+                        slipSnap.DidSnap && previewDelta == requestedDelta ? slipSnap.Time : null,
+                        scale,
+                        e.Timestamp
+                    );
                     string offset = _slipReadoutTarget is { } source
-                        ? view.FormatDragTime(source.InitialOffset + (slipPlan?.Changes.GetValueOrDefault(source.Offset) ?? MediaTime.Zero))
+                        ? view.FormatDragTime(
+                            source.InitialOffset
+                                + (slipPlan?.Changes.GetValueOrDefault(source.Offset) ?? MediaTime.Zero)
+                        )
                         : "—";
                     view.ShowDragReadout(e, previewDelta, string.Format(Strings.TimelineDrag_MediaOffset, offset));
                     e.Handled = true;
@@ -177,12 +202,20 @@ public sealed partial class ElementView
 
                 Rational rate = viewModel.Scene.GetFrameRate();
                 // Snap the clip's start after removing the grab offset and rounding to the commit frame grid.
-                MediaTime newStart = (pointerFrame - _start.X.PixelToTime(scale))
-                    .RoundToFrame(rate, MidpointRounding.AwayFromZero);
+                MediaTime newStart = (pointerFrame - _start.X.PixelToTime(scale)).RoundToFrame(
+                    rate,
+                    MidpointRounding.AwayFromZero
+                );
 
-                if (newStart < MediaTime.Zero) newStart = MediaTime.Zero;
+                if (newStart < MediaTime.Zero)
+                    newStart = MediaTime.Zero;
                 // A duplicate leaves the originals where they are, so their edges still count.
-                SnapResult snap = view.SnapTime(newStart, scale, _lastAlt, moving: _duplicateMode ? null : _relatedElements);
+                SnapResult snap = view.SnapTime(
+                    newStart,
+                    scale,
+                    _lastAlt,
+                    moving: _duplicateMode ? null : _relatedElements
+                );
                 newStart = snap.Time;
 
                 var newTop = Math.Max(e.GetPosition(timeline.TimelinePanel).Y - _start.Y, 0);
@@ -195,7 +228,8 @@ public sealed partial class ElementView
 
                 foreach (ElementViewModel item in _relatedElements)
                 {
-                    if (item == viewModel) continue;
+                    if (item == viewModel)
+                        continue;
                     item.Margin.Value = new(0, item.Margin.Value.Top + deltaTop, 0, 0);
                     item.BorderMargin.Value = new(item.BorderMargin.Value.Left + deltaLeft, 0, 0, 0);
                 }
@@ -209,9 +243,12 @@ public sealed partial class ElementView
                 if (_duplicateMode && _ghosts.Count == 0)
                 {
                     MediaTime minFrame = SceneTimeRangeService.GetFrameDuration(viewModel.Scene);
-                    MediaTime modelStart = viewModel.BorderMargin.Value.Left.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+                    MediaTime modelStart = viewModel
+                        .BorderMargin.Value.Left.PixelToTime(scale)
+                        .RoundToFrame(rate, MidpointRounding.AwayFromZero);
                     // A start within a tick of a frame, as one written by hand can be, counts from that frame.
-                    MediaTime deltaStart = modelStart - MediaTimeJsonConverter.SnapToFrame(viewModel.Model.Start.Value, rate);
+                    MediaTime deltaStart =
+                        modelStart - MediaTimeJsonConverter.SnapToFrame(viewModel.Model.Start.Value, rate);
                     int modelIndex = viewModel.GetShownLayer();
                     int deltaIndex = modelIndex - viewModel.Model.ZIndex.Value;
                     if (Math.Abs(deltaStart.Flicks) >= minFrame.Flicks || deltaIndex != 0)
@@ -233,17 +270,30 @@ public sealed partial class ElementView
 
         private void EndGroupDrag() => (AssociatedObject?.DataContext as ElementViewModel)?.Timeline.EndGroupDrag();
 
-        private void ShowMoveReadout(ElementView view, ElementViewModel viewModel, PointerEventArgs e, float scale, Rational rate)
+        private void ShowMoveReadout(
+            ElementView view,
+            ElementViewModel viewModel,
+            PointerEventArgs e,
+            float scale,
+            Rational rate
+        )
         {
             Element anchor = _relatedElements.Contains(viewModel) ? viewModel.Model : _relatedElements[0].Model;
-            ElementResizeRequest request = viewModel.GetResizeRequest(ripple: false, leftEdge: false, scale, rate, addHeaders: false);
+            ElementResizeRequest request = viewModel.GetResizeRequest(
+                ripple: false,
+                leftEdge: false,
+                scale,
+                rate,
+                addHeaders: false
+            );
             int deltaLayer = request.ZIndex - viewModel.Model.ZIndex.Value;
             MediaTime resultStart = anchor.Start.Value;
             int resultLayer = anchor.ZIndex.Value;
             Element[] elements = [.. _relatedElements.Select(item => item.Model)];
-            Element? target = anchor == viewModel.Model
-                ? viewModel.Timeline.FindGroupWithRoom(elements, anchor, request.NewStart, request.ZIndex)?.Group
-                : null;
+            Element? target =
+                anchor == viewModel.Model
+                    ? viewModel.Timeline.FindGroupWithRoom(elements, anchor, request.NewStart, request.ZIndex)?.Group
+                    : null;
             if (target is not null)
             {
                 resultStart = request.NewStart;
@@ -259,25 +309,51 @@ public sealed partial class ElementView
             }
             else
             {
-                (resultStart, resultLayer) = ElementMoveService.PreviewMove(viewModel.Scene, elements, anchor,
-                    request.NewStart - viewModel.Model.Start.Value, deltaLayer);
+                (resultStart, resultLayer) = ElementMoveService.PreviewMove(
+                    viewModel.Scene,
+                    elements,
+                    anchor,
+                    request.NewStart - viewModel.Model.Start.Value,
+                    deltaLayer
+                );
             }
 
-            viewModel.Timeline.DragGroups(elements, anchor, resultStart - anchor.Start.Value, resultLayer - anchor.ZIndex.Value,
-                target, request.NewStart - viewModel.Model.Start.Value);
+            viewModel.Timeline.DragGroups(
+                elements,
+                anchor,
+                resultStart - anchor.Start.Value,
+                resultLayer - anchor.ZIndex.Value,
+                target,
+                request.NewStart - viewModel.Model.Start.Value
+            );
 
             string? layerName = viewModel.Timeline.LayerHeaders.ElementAtOrDefault(resultLayer)?.Name.Value;
-            view.ShowDragReadout(e, resultStart - anchor.Start.Value, string.Format(Strings.TimelineDrag_StartLayer,
-                view.FormatDragTime(resultStart), string.IsNullOrWhiteSpace(layerName) ? resultLayer.ToString() : layerName));
+            view.ShowDragReadout(
+                e,
+                resultStart - anchor.Start.Value,
+                string.Format(
+                    Strings.TimelineDrag_StartLayer,
+                    view.FormatDragTime(resultStart),
+                    string.IsNullOrWhiteSpace(layerName) ? resultLayer.ToString() : layerName
+                )
+            );
         }
 
         // Whether the one dragged element cannot go there, or not where it is fitted in beside what is in the way.
-        private static bool IsPlaceLocked(ElementViewModel viewModel, ElementResizeRequest request, out (TimeRange Range, int Layer)? placement)
+        private static bool IsPlaceLocked(
+            ElementViewModel viewModel,
+            ElementResizeRequest request,
+            out (TimeRange Range, int Layer)? placement
+        )
         {
             placement = null;
             Scene scene = viewModel.Scene;
-            if (scene.IsPlaceLocked(request.Element, request.ZIndex, new TimeRange(request.NewStart, request.NewLength))) return true;
-            if (viewModel.Timeline.EditorContext.GetService<IElementResizeService>() is not ElementResizeService resize) return false;
+            if (
+                scene.IsPlaceLocked(request.Element, request.ZIndex, new TimeRange(request.NewStart, request.NewLength))
+            )
+                return true;
+            if (viewModel.Timeline.EditorContext.GetService<IElementResizeService>() is not ElementResizeService resize)
+                return false;
 
             var fitted = resize.PreviewResize(scene, [request], ripple: false, request.Element);
             placement = fitted;
@@ -346,7 +422,8 @@ public sealed partial class ElementView
                     _isSlipDrag = false;
                     _slipTargets = [];
                     _duplicateMode = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
-                    _relatedElements = viewModel.GetGroupOrSelectedElements()
+                    _relatedElements = viewModel
+                        .GetGroupOrSelectedElements()
                         .Where(el => el.IsEditable.Value)
                         .ToArray();
                     // Defensive: clear any ghosts orphaned by a prior Released early-return.
@@ -367,18 +444,25 @@ public sealed partial class ElementView
             var previewElements = new List<SlipPreviewEntry>();
             foreach (Element element in targets)
             {
-                if (!seen.Add(element)) continue;
-                if (!scene.Children.Contains(element)) continue;
-                if (scene.IsElementLocked(element)) continue;
+                if (!seen.Add(element))
+                    continue;
+                if (!scene.Children.Contains(element))
+                    continue;
+                if (scene.IsElementLocked(element))
+                    continue;
 
                 List<SlippableMedia.Target> collected = SlippableMedia.Collect(element, decoders);
-                if (collected.Count == 0) continue;
+                if (collected.Count == 0)
+                    continue;
 
                 mediaTargets.AddRange(collected);
-                if (element == viewModel.Model) _slipReadoutTarget = collected[0];
+                if (element == viewModel.Model)
+                    _slipReadoutTarget = collected[0];
                 if (viewModel.Timeline.GetViewModelFor(element) is { } vm)
                 {
-                    previewElements.Add(new SlipPreviewEntry(vm, vm.FindResampledThumbnailTarget(collected, trim: false)));
+                    previewElements.Add(
+                        new SlipPreviewEntry(vm, vm.FindResampledThumbnailTarget(collected, trim: false))
+                    );
                 }
             }
 
@@ -405,8 +489,8 @@ public sealed partial class ElementView
             bool applied = false;
             if (delta != MediaTime.Zero && targets.Length > 0)
             {
-                applied = viewModel.Timeline.EditorContext
-                    .GetRequiredService<IElementSlipService>()
+                applied = viewModel
+                    .Timeline.EditorContext.GetRequiredService<IElementSlipService>()
                     .Slip(viewModel.Scene, targets, delta);
             }
 
@@ -422,7 +506,8 @@ public sealed partial class ElementView
 
         private void OnBorderPointerReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (!_pressed) return;
+            if (!_pressed)
+                return;
 
             e.Handled = true;
             if (AssociatedObject is { } view)
@@ -460,7 +545,8 @@ public sealed partial class ElementView
             _relatedElements = [];
             SetDragged(relatedElements, false);
 
-            if (AssociatedObject is not { ViewModel: { } viewModel, _timeline: { } timeline } view) return;
+            if (AssociatedObject is not { ViewModel: { } viewModel, _timeline: { } timeline } view)
+                return;
 
             RemoveGhosts(timeline);
 
@@ -475,7 +561,9 @@ public sealed partial class ElementView
 
             float scale = viewModel.Timeline.Options.Value.Scale;
             Rational rate = viewModel.Scene.GetFrameRate();
-            MediaTime newStart = viewModel.BorderMargin.Value.Left.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+            MediaTime newStart = viewModel
+                .BorderMargin.Value.Left.PixelToTime(scale)
+                .RoundToFrame(rate, MidpointRounding.AwayFromZero);
             MediaTime deltaStart = newStart - viewModel.Model.Start.Value;
             int newIndex = viewModel.GetShownLayer();
             int deltaIndex = newIndex - viewModel.Model.ZIndex.Value;
@@ -489,13 +577,18 @@ public sealed partial class ElementView
                 // PointerMoved may have shifted the visual already; snap it back.
                 s_logger.LogDebug(
                     "Alt+drag duplicate cancelled below threshold (deltaStart={DeltaStart}, deltaIndex={DeltaIndex}).",
-                    deltaStart, deltaIndex);
+                    deltaStart,
+                    deltaIndex
+                );
                 ForceRestoreVisualToModel(relatedElements);
                 return;
             }
 
-            if (!duplicate && pressedMoves
-                && viewModel.Timeline.FindGroupWithRoom(elems, viewModel.Model, newStart, newIndex) is { } place)
+            if (
+                !duplicate
+                && pressedMoves
+                && viewModel.Timeline.FindGroupWithRoom(elems, viewModel.Model, newStart, newIndex) is { } place
+            )
             {
                 await PutIntoGroupAsync(viewModel, relatedElements, elems, place.Group, place.Row, deltaStart);
                 return;
@@ -504,7 +597,13 @@ public sealed partial class ElementView
             if (!duplicate && elems.Length == 1 && pressedMoves)
             {
                 // IElementResizeService.Resize does not check the locks of the destination, so check them here.
-                if (IsPlaceLocked(viewModel, viewModel.GetResizeRequest(ripple: false, leftEdge: false, scale, rate, addHeaders: true), out _))
+                if (
+                    IsPlaceLocked(
+                        viewModel,
+                        viewModel.GetResizeRequest(ripple: false, leftEdge: false, scale, rate, addHeaders: true),
+                        out _
+                    )
+                )
                 {
                     ForceRestoreVisualToModel(relatedElements);
                     return;
@@ -514,28 +613,39 @@ public sealed partial class ElementView
                 return;
             }
 
-            if (elems.Length == 0) return;
+            if (elems.Length == 0)
+                return;
 
             await CommitGroupMoveAsync(viewModel, relatedElements, elems, duplicate, deltaStart, deltaIndex);
         }
 
         // What is dropped on the bar of a folded group, or on a row of a group that is taken at that time.
         private static async Task PutIntoGroupAsync(
-            ElementViewModel viewModel, IReadOnlyList<ElementViewModel> relatedElements, Element[] elements, Element group, int? row,
-            MediaTime deltaStart)
+            ElementViewModel viewModel,
+            IReadOnlyList<ElementViewModel> relatedElements,
+            Element[] elements,
+            Element group,
+            int? row,
+            MediaTime deltaStart
+        )
         {
-            var animations = relatedElements
-                .Select(x => (ViewModel: x, Context: x.PrepareAnimation()))
-                .ToArray();
-            if (!viewModel.Timeline.EditorContext.GetRequiredService<IElementGroupService>()
-                    .PutInto(viewModel.Scene, group, elements, deltaStart, row))
+            var animations = relatedElements.Select(x => (ViewModel: x, Context: x.PrepareAnimation())).ToArray();
+            if (
+                !viewModel
+                    .Timeline.EditorContext.GetRequiredService<IElementGroupService>()
+                    .PutInto(viewModel.Scene, group, elements, deltaStart, row)
+            )
             {
                 ForceRestoreVisualToModel(relatedElements);
                 return;
             }
 
-            await AnimateToModelAsync(
-                animations, ex => s_logger.LogWarning(ex, "Animation failed after an element went into a group; snapping visuals to model."));
+            await AnimateToModelAsync(animations, ex =>
+                s_logger.LogWarning(
+                    ex,
+                    "Animation failed after an element went into a group; snapping visuals to model."
+                )
+            );
         }
 
         private static async Task CommitGroupMoveAsync(
@@ -544,14 +654,13 @@ public sealed partial class ElementView
             Element[] elems,
             bool duplicate,
             MediaTime deltaStart,
-            int deltaIndex)
+            int deltaIndex
+        )
         {
-            var animations = relatedElements
-                .Select(x => (ViewModel: x, Context: x.PrepareAnimation()))
-                .ToArray();
+            var animations = relatedElements.Select(x => (ViewModel: x, Context: x.PrepareAnimation())).ToArray();
 
-            IElementMoveService moveService = viewModel.Timeline.EditorContext
-                .GetRequiredService<IElementMoveService>();
+            IElementMoveService moveService =
+                viewModel.Timeline.EditorContext.GetRequiredService<IElementMoveService>();
             ElementMoveOutcome outcome;
             try
             {
@@ -563,7 +672,9 @@ public sealed partial class ElementView
             {
                 ForceRestoreVisualToModel(relatedElements);
                 s_logger.LogError(ex, "Element move/duplicate failed.");
-                viewModel.Timeline.EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.Duplicate_Failed, Strings.Duplicate_FallbackFailed);
+                viewModel
+                    .Timeline.EditorContext.GetRequiredService<INotificationService>()
+                    .ShowError(Strings.Duplicate_Failed, Strings.Duplicate_FallbackFailed);
                 return;
             }
 
@@ -573,7 +684,9 @@ public sealed partial class ElementView
                     ForceRestoreVisualToModel(relatedElements);
                     return;
                 case ElementMoveOutcome.FellBackToMove:
-                    viewModel.Timeline.EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Duplicate_Failed, Strings.Duplicate_FallbackToMove);
+                    viewModel
+                        .Timeline.EditorContext.GetRequiredService<INotificationService>()
+                        .ShowWarning(Strings.Duplicate_Failed, Strings.Duplicate_FallbackToMove);
                     break;
                 case ElementMoveOutcome.None:
                     // Zero net delta (sub-frame drag), but OnPointerMoved already shifted
@@ -582,14 +695,12 @@ public sealed partial class ElementView
                     return;
             }
 
-            await AnimateToModelAsync(
-                animations,
-                ex => s_logger.LogWarning(ex, "Animation failed after duplicate/move; snapping visuals to model."));
+            await AnimateToModelAsync(animations, ex =>
+                s_logger.LogWarning(ex, "Animation failed after duplicate/move; snapping visuals to model.")
+            );
         }
 
-        private void SpawnGhostsForRelatedElements(
-            IReadOnlyList<ElementViewModel> related,
-            TimelineTabView timeline)
+        private void SpawnGhostsForRelatedElements(IReadOnlyList<ElementViewModel> related, TimelineTabView timeline)
         {
             foreach (ElementViewModel vm in related.Where(vm => !vm.IsFoldedAway.Value))
             {
@@ -617,7 +728,8 @@ public sealed partial class ElementView
 
         private void RemoveGhosts(TimelineTabView timeline)
         {
-            if (_ghosts.Count == 0) return;
+            if (_ghosts.Count == 0)
+                return;
             foreach (Control ghost in _ghosts)
             {
                 timeline.TimelinePanel.Children.Remove(ghost);

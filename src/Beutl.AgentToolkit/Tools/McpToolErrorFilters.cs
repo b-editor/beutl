@@ -13,37 +13,48 @@ public static class McpToolErrorFilters
     private static readonly TimeSpan s_patternTimeout = TimeSpan.FromMilliseconds(100);
 
     private static readonly string[] s_compositionKeywords =
-        ["allOf", "anyOf", "oneOf", "if", "then", "else", "dependentSchemas", "$ref", "$dynamicRef"];
+    [
+        "allOf",
+        "anyOf",
+        "oneOf",
+        "if",
+        "then",
+        "else",
+        "dependentSchemas",
+        "$ref",
+        "$dynamicRef",
+    ];
 
     public static IMcpRequestFilterBuilder AddToolkitCallToolErrorFilter(this IMcpRequestFilterBuilder filters)
     {
-        return filters.AddCallToolFilter(next => async (context, cancellationToken) =>
-        {
-            // ToolBase catches the tool's exception before this filter sees it, so the request's token has to reach
-            // ToolErrorMapper through the call's async flow.
-            using IDisposable requestScope = ToolCallCancellationContext.Begin(cancellationToken);
-            CallToolResult? unknownArgumentsResult = CreateUnknownArgumentsResultOrNull(context);
-            if (unknownArgumentsResult is not null)
+        return filters.AddCallToolFilter(next =>
+            async (context, cancellationToken) =>
             {
-                return unknownArgumentsResult;
-            }
+                // ToolBase catches the tool's exception before this filter sees it, so the request's token has to reach
+                // ToolErrorMapper through the call's async flow.
+                using IDisposable requestScope = ToolCallCancellationContext.Begin(cancellationToken);
+                CallToolResult? unknownArgumentsResult = CreateUnknownArgumentsResultOrNull(context);
+                if (unknownArgumentsResult is not null)
+                {
+                    return unknownArgumentsResult;
+                }
 
-            try
-            {
-                CallToolResult result = await next(context, cancellationToken).ConfigureAwait(false);
-                return IsGenericInvocationError(result, context.Params?.Name)
-                    ? CreateValidationRejectedResult(context.Params?.Name)
-                    : result;
+                try
+                {
+                    CallToolResult result = await next(context, cancellationToken).ConfigureAwait(false);
+                    return IsGenericInvocationError(result, context.Params?.Name)
+                        ? CreateValidationRejectedResult(context.Params?.Name)
+                        : result;
+                }
+                catch (Exception ex) when (IsBindingException(ex))
+                {
+                    return CreateValidationRejectedResult(context.Params?.Name, ex.Message);
+                }
             }
-            catch (Exception ex) when (IsBindingException(ex))
-            {
-                return CreateValidationRejectedResult(context.Params?.Name, ex.Message);
-            }
-        });
+        );
     }
 
-    private static CallToolResult? CreateUnknownArgumentsResultOrNull(
-        RequestContext<CallToolRequestParams> context)
+    private static CallToolResult? CreateUnknownArgumentsResultOrNull(RequestContext<CallToolRequestParams> context)
     {
         if (context.Params?.Arguments is not { Count: > 0 } arguments)
         {
@@ -62,7 +73,8 @@ public static class McpToolErrorFilters
     internal static CallToolResult? CreateUnknownArgumentsResultOrNull(
         string? toolName,
         IEnumerable<string> argumentNames,
-        JsonElement inputSchema)
+        JsonElement inputSchema
+    )
     {
         if (!TryGetAcceptedArguments(inputSchema, out HashSet<string>? accepted, out List<string>? patterns))
         {
@@ -74,8 +86,12 @@ public static class McpToolErrorFilters
         {
             // JSON Schema patterns follow ECMAScript, where \d and \w match only ASCII characters.
             unknown = argumentNames
-                .Where(argument => !accepted.Contains(argument)
-                                   && !patterns.Any(pattern => Regex.IsMatch(argument, pattern, RegexOptions.ECMAScript, s_patternTimeout)))
+                .Where(argument =>
+                    !accepted.Contains(argument)
+                    && !patterns.Any(pattern =>
+                        Regex.IsMatch(argument, pattern, RegexOptions.ECMAScript, s_patternTimeout)
+                    )
+                )
                 .Order(StringComparer.Ordinal)
                 .ToArray();
         }
@@ -85,9 +101,7 @@ public static class McpToolErrorFilters
             return null;
         }
 
-        return unknown.Length == 0
-            ? null
-            : CreateUnknownArgumentsResult(toolName, unknown, accepted, patterns);
+        return unknown.Length == 0 ? null : CreateUnknownArgumentsResult(toolName, unknown, accepted, patterns);
     }
 
     private static McpServerTool? ResolveTool(RequestContext<CallToolRequestParams> context)
@@ -98,8 +112,7 @@ public static class McpToolErrorFilters
         }
 
         string? toolName = context.Params?.Name;
-        if (string.IsNullOrWhiteSpace(toolName)
-            || context.Server?.ServerOptions.ToolCollection is not { } tools)
+        if (string.IsNullOrWhiteSpace(toolName) || context.Server?.ServerOptions.ToolCollection is not { } tools)
         {
             return null;
         }
@@ -110,7 +123,8 @@ public static class McpToolErrorFilters
     private static bool TryGetAcceptedArguments(
         JsonElement inputSchema,
         out HashSet<string> accepted,
-        out List<string> patterns)
+        out List<string> patterns
+    )
     {
         accepted = new HashSet<string>(StringComparer.Ordinal);
         patterns = [];
@@ -120,8 +134,10 @@ public static class McpToolErrorFilters
         }
 
         // A schema that admits arguments beyond its named properties has no fixed name set to enforce.
-        if (inputSchema.TryGetProperty("additionalProperties", out JsonElement additional)
-            && additional.ValueKind != JsonValueKind.False)
+        if (
+            inputSchema.TryGetProperty("additionalProperties", out JsonElement additional)
+            && additional.ValueKind != JsonValueKind.False
+        )
         {
             return false;
         }
@@ -176,8 +192,8 @@ public static class McpToolErrorFilters
         }
 
         string expected = $"An error occurred invoking '{toolName}'.";
-        return result.Content
-            .OfType<TextContentBlock>()
+        return result
+            .Content.OfType<TextContentBlock>()
             .Any(block => string.Equals(block.Text, expected, StringComparison.Ordinal));
     }
 
@@ -186,21 +202,21 @@ public static class McpToolErrorFilters
         string target = ResolveTarget(toolName);
         // This filter wraps the whole downstream pipeline, so it cannot tell argument binding, the
         // tool body, and result serialization apart. Do not name a cause the caller cannot trust.
-        string message = detail is null
-            ? $"Call to '{target}' failed."
-            : $"Call to '{target}' failed: {detail}";
+        string message = detail is null ? $"Call to '{target}' failed." : $"Call to '{target}' failed: {detail}";
         return LiveToolResults.Error(
             ErrorCode.ValidationRejected,
             message,
             target,
-            "If the message names a missing or mistyped argument, call tools/list for the current schema and pass the documented JSON shapes. Otherwise the tool may have already applied its changes, so read back the current state before retrying to avoid applying the same edit twice.");
+            "If the message names a missing or mistyped argument, call tools/list for the current schema and pass the documented JSON shapes. Otherwise the tool may have already applied its changes, so read back the current state before retrying to avoid applying the same edit twice."
+        );
     }
 
     private static CallToolResult CreateUnknownArgumentsResult(
         string? toolName,
         IReadOnlyList<string> unknown,
         IReadOnlySet<string> accepted,
-        IReadOnlyList<string> patterns)
+        IReadOnlyList<string> patterns
+    )
     {
         string target = ResolveTarget(toolName);
         string unknownList = string.Join(", ", unknown);
@@ -215,7 +231,8 @@ public static class McpToolErrorFilters
             ErrorCode.ValidationRejected,
             $"Unknown argument(s) for '{target}': {unknownList}. Accepted parameters: {acceptedList}.",
             target,
-            "Remove unknown arguments, or call tools/list for the current schema and pass only documented argument names.");
+            "Remove unknown arguments, or call tools/list for the current schema and pass only documented argument names."
+        );
     }
 
     private static string ResolveTarget(string? toolName)

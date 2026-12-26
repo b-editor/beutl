@@ -27,18 +27,13 @@ public sealed class RenderNodeDrawable : Drawable
             return Size.Empty;
         }
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
         protected override void RenderCore(GraphicsContext2D context)
         {
             if (GraphNode != null)
             {
-                context.DrawNode(
-                    GraphNode,
-                    n => new ReferencesChildRenderNode(n),
-                    (refNode, n) => refNode.Update(n));
+                context.DrawNode(GraphNode, n => new ReferencesChildRenderNode(n), (refNode, n) => refNode.Update(n));
             }
         }
 

@@ -23,7 +23,8 @@ internal static partial class SleepInhibitor
 
         internal static MacOSPowerAssertion Create(string reason)
         {
-            nint type = 0, name = 0;
+            nint type = 0,
+                name = 0;
             try
             {
                 type = CreateString("PreventUserIdleSystemSleep");
@@ -35,8 +36,10 @@ internal static partial class SleepInhibitor
             }
             finally
             {
-                if (name != 0) CFRelease(name);
-                if (type != 0) CFRelease(type);
+                if (name != 0)
+                    CFRelease(name);
+                if (type != 0)
+                    CFRelease(type);
             }
         }
 
@@ -46,8 +49,8 @@ internal static partial class SleepInhibitor
                 _ = IOPMAssertionRelease(_id);
         }
 
-        private static nint CreateString(string value)
-            => CFStringCreateWithCString(0, value, Utf8) is var text and not 0
+        private static nint CreateString(string value) =>
+            CFStringCreateWithCString(0, value, Utf8) is var text and not 0
                 ? text
                 : throw new InvalidOperationException("CFStringCreateWithCString failed.");
 

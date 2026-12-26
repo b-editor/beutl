@@ -21,27 +21,38 @@ public sealed class ChannelMapEditorViewModel : ValueEditorViewModel<AudioChanne
     private bool _refreshing;
     private EnumItem[] _sourceChannels = [];
 
-    public ChannelMapEditorViewModel(IPropertyAdapter<AudioChannelMap> property) : base(property)
+    public ChannelMapEditorViewModel(IPropertyAdapter<AudioChannelMap> property)
+        : base(property)
     {
         _hasSource.AddTo(Disposables);
-        CanEditMap = CanEdit.CombineLatest(_hasSource, (canEdit, hasSource) => canEdit && hasSource)
-            .ToReadOnlyReactivePropertySlim().AddTo(Disposables);
+        CanEditMap = CanEdit
+            .CombineLatest(_hasSource, (canEdit, hasSource) => canEdit && hasSource)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(Disposables);
         _sound = property.GetEngineProperty()?.GetOwnerObject() as SourceSound;
         if (_sound != null)
         {
-            Observable.FromEventPattern(h => _sound.Source.Edited += h, h => _sound.Source.Edited -= h)
-                .Subscribe(_ => RefreshSource()).AddTo(Disposables);
+            Observable
+                .FromEventPattern(h => _sound.Source.Edited += h, h => _sound.Source.Edited -= h)
+                .Subscribe(_ => RefreshSource())
+                .AddTo(Disposables);
         }
 
         RefreshSource();
         Value.Subscribe(_ => RefreshMap()).AddTo(Disposables);
-        SelectedFormatIndex.Skip(1).Subscribe(index =>
-        {
-            if (_refreshing || !CanEdit.Value || index < 0 || index >= Formats.Count) return;
-            AudioChannelMap map = index == 0 || _sourceLayout is not { } layout
-                ? AudioChannelMap.Auto : AudioChannelMap.CreateDefault((AudioChannelFormat)index, layout);
-            SetValue(Value.Value, map);
-        }).AddTo(Disposables);
+        SelectedFormatIndex
+            .Skip(1)
+            .Subscribe(index =>
+            {
+                if (_refreshing || !CanEdit.Value || index < 0 || index >= Formats.Count)
+                    return;
+                AudioChannelMap map =
+                    index == 0 || _sourceLayout is not { } layout
+                        ? AudioChannelMap.Auto
+                        : AudioChannelMap.CreateDefault((AudioChannelFormat)index, layout);
+                SetValue(Value.Value, map);
+            })
+            .AddTo(Disposables);
     }
 
     public ObservableCollection<EnumItem> Formats { get; } = [];
@@ -63,7 +74,10 @@ public sealed class ChannelMapEditorViewModel : ValueEditorViewModel<AudioChanne
     private void RefreshSource()
     {
         var decoders = ExtensionGuard.FindService<DecoderRegistry>(this);
-        using var source = decoders == null ? null : _sound?.Source.Value?.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
+        using var source =
+            decoders == null
+                ? null
+                : _sound?.Source.Value?.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
         _sourceLayout = source?.ReadableChannelLayout;
         _hasSource.Value = _sourceLayout != null;
 
@@ -78,8 +92,17 @@ public sealed class ChannelMapEditorViewModel : ValueEditorViewModel<AudioChanne
                 Formats.Add(new EnumItem(Strings.SpeakerLayout_Stereo, null, AudioChannelFormat.Stereo));
                 Formats.Add(new EnumItem(AudioStrings.ChannelMap_Surround51, null, AudioChannelFormat.Surround51));
                 Formats.Add(new EnumItem(AudioStrings.ChannelMap_Surround71, null, AudioChannelFormat.Surround71));
-                _sourceChannels = [new EnumItem(AudioStrings.ChannelMap_None, null, -1), .. Enumerable.Range(0, layout.ChannelCount)
-                    .Select(channel => new EnumItem(AudioChannelMap.DescribeSourceChannel(layout, channel), null, channel))];
+                _sourceChannels =
+                [
+                    new EnumItem(AudioStrings.ChannelMap_None, null, -1),
+                    .. Enumerable
+                        .Range(0, layout.ChannelCount)
+                        .Select(channel => new EnumItem(
+                            AudioChannelMap.DescribeSourceChannel(layout, channel),
+                            null,
+                            channel
+                        )),
+                ];
             }
             else
             {
@@ -110,15 +133,21 @@ public sealed class ChannelMapEditorViewModel : ValueEditorViewModel<AudioChanne
             ClearChannels();
             _rowFormat = map.Format;
             _rowSourceLayout = _sourceLayout;
-            if (map.Format == AudioChannelFormat.Auto) return;
+            if (map.Format == AudioChannelFormat.Auto)
+                return;
 
             AudioChannelLayout clipLayout = map.ResolveClipLayout(_sourceLayout!.Value);
             for (int channel = 0; channel < map.Sources.Length; channel++)
             {
                 int index = channel;
-                Channels.Add(new ChannelAssignmentViewModel(
-                    AudioChannelMap.GetChannelName(clipLayout, channel), _sourceChannels, map.Sources[channel] + 1,
-                    selected => SetSource(index, selected - 1)));
+                Channels.Add(
+                    new ChannelAssignmentViewModel(
+                        AudioChannelMap.GetChannelName(clipLayout, channel),
+                        _sourceChannels,
+                        map.Sources[channel] + 1,
+                        selected => SetSource(index, selected - 1)
+                    )
+                );
             }
         }
         finally
@@ -129,15 +158,18 @@ public sealed class ChannelMapEditorViewModel : ValueEditorViewModel<AudioChanne
 
     private void SetSource(int channel, int source)
     {
-        if (_refreshing || !CanEdit.Value || _sourceLayout is not { } layout) return;
+        if (_refreshing || !CanEdit.Value || _sourceLayout is not { } layout)
+            return;
         AudioChannelMap map = Value.Value.Resolve(layout);
-        if (map.Format == AudioChannelFormat.Auto) return;
+        if (map.Format == AudioChannelFormat.Auto)
+            return;
         SetValue(Value.Value, map.WithSources(map.Sources.SetItem(channel, source)));
     }
 
     private void ClearChannels()
     {
-        foreach (var channel in Channels) channel.Dispose();
+        foreach (var channel in Channels)
+            channel.Dispose();
         Channels.Clear();
     }
 

@@ -178,7 +178,8 @@ public class ElementFollowTests
         source.Children.Add(original);
         Assert.That(original.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
 
-        var copy = (Element)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(original), typeof(Element));
+        var copy = (Element)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(original), typeof(Element));
         var target = new Scene { Bpm = { Value = 60 } };
         target.Children.Add(copy);
         Assert.Multiple(() =>
@@ -196,15 +197,23 @@ public class ElementFollowTests
     {
         var scene = new Scene { Bpm = { Value = 90 }, BeatOffset = { Value = new MediaTime(53) } };
         scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(2), "hit"));
-        var markerFollower = new Element { FollowMarker = { Value = "hit" }, FollowOffset = { Value = new MediaTime(17) } };
+        var markerFollower = new Element
+        {
+            FollowMarker = { Value = "hit" },
+            FollowOffset = { Value = new MediaTime(17) },
+        };
         var beatFollower = new Element { FollowBeat = { Value = 4.5 }, FollowOffset = { Value = new MediaTime(-29) } };
-        var waitingFollower = new Element { FollowMarker = { Value = "missing" }, Start = { Value = MediaTime.FromSeconds(10) } };
+        var waitingFollower = new Element
+        {
+            FollowMarker = { Value = "missing" },
+            Start = { Value = MediaTime.FromSeconds(10) },
+        };
         scene.Children.AddRange([markerFollower, beatFollower, waitingFollower]);
 
-        var json = CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions
-        {
-            Mode = CoreSerializationMode.EmbedReferencedObjects,
-        });
+        var json = CoreSerializer.SerializeToJsonObject(
+            scene,
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
         var loaded = (Scene)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene));
 
         Assert.Multiple(() =>

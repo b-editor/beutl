@@ -62,7 +62,7 @@ internal static class VulkanFlagConverter
             Backend.DescriptorType.UniformBufferDynamic => Silk.NET.Vulkan.DescriptorType.UniformBufferDynamic,
             Backend.DescriptorType.StorageBufferDynamic => Silk.NET.Vulkan.DescriptorType.StorageBufferDynamic,
             Backend.DescriptorType.InputAttachment => Silk.NET.Vulkan.DescriptorType.InputAttachment,
-            _ => throw new ArgumentOutOfRangeException(nameof(type))
+            _ => throw new ArgumentOutOfRangeException(nameof(type)),
         };
     }
 
@@ -93,7 +93,7 @@ internal static class VulkanFlagConverter
             Binding = binding.Binding,
             DescriptorType = ToVulkan(binding.Type),
             DescriptorCount = binding.Count,
-            StageFlags = ToVulkan(binding.Stages)
+            StageFlags = ToVulkan(binding.Stages),
         };
     }
 
@@ -103,7 +103,7 @@ internal static class VulkanFlagConverter
         {
             Backend.FrontFace.CounterClockwise => Silk.NET.Vulkan.FrontFace.CounterClockwise,
             Backend.FrontFace.Clockwise => Silk.NET.Vulkan.FrontFace.Clockwise,
-            _ => Silk.NET.Vulkan.FrontFace.CounterClockwise
+            _ => Silk.NET.Vulkan.FrontFace.CounterClockwise,
         };
     }
 
@@ -112,7 +112,7 @@ internal static class VulkanFlagConverter
         return new Silk.NET.Vulkan.DescriptorPoolSize
         {
             Type = ToVulkan(poolSize.Type),
-            DescriptorCount = poolSize.Count
+            DescriptorCount = poolSize.Count,
         };
     }
 
@@ -123,7 +123,7 @@ internal static class VulkanFlagConverter
             CullMode.None => CullModeFlags.None,
             CullMode.Front => CullModeFlags.FrontBit,
             CullMode.Back => CullModeFlags.BackBit,
-            _ => CullModeFlags.BackBit
+            _ => CullModeFlags.BackBit,
         };
     }
 
@@ -143,62 +143,72 @@ internal static class VulkanFlagConverter
             VertexFormat.UInt2 => Format.R32G32Uint,
             VertexFormat.UInt3 => Format.R32G32B32Uint,
             VertexFormat.UInt4 => Format.R32G32B32A32Uint,
-            _ => Format.R32G32B32Sfloat
+            _ => Format.R32G32B32Sfloat,
         };
     }
 
-    public static CompareOp ToVulkan(CompareFunction value) => value switch
-    {
-        CompareFunction.Less => CompareOp.Less,
-        CompareFunction.LessOrEqual => CompareOp.LessOrEqual,
-        CompareFunction.Equal => CompareOp.Equal,
-        CompareFunction.GreaterOrEqual => CompareOp.GreaterOrEqual,
-        CompareFunction.Greater => CompareOp.Greater,
-        CompareFunction.NotEqual => CompareOp.NotEqual,
-        CompareFunction.Always => CompareOp.Always,
-        CompareFunction.Never => CompareOp.Never,
-        _ => throw new ArgumentOutOfRangeException(nameof(value)),
-    };
+    public static CompareOp ToVulkan(CompareFunction value) =>
+        value switch
+        {
+            CompareFunction.Less => CompareOp.Less,
+            CompareFunction.LessOrEqual => CompareOp.LessOrEqual,
+            CompareFunction.Equal => CompareOp.Equal,
+            CompareFunction.GreaterOrEqual => CompareOp.GreaterOrEqual,
+            CompareFunction.Greater => CompareOp.Greater,
+            CompareFunction.NotEqual => CompareOp.NotEqual,
+            CompareFunction.Always => CompareOp.Always,
+            CompareFunction.Never => CompareOp.Never,
+            _ => throw new ArgumentOutOfRangeException(nameof(value)),
+        };
 
-    public static StencilOpState ToVulkan(StencilFaceState value) => new()
-    {
-        CompareOp = ToVulkan(value.Compare),
-        CompareMask = value.CompareMask,
-        WriteMask = value.WriteMask,
-        Reference = value.Reference,
-        FailOp = ToVulkan(value.Fail),
-        DepthFailOp = ToVulkan(value.DepthFail),
-        PassOp = ToVulkan(value.Pass),
-    };
+    public static StencilOpState ToVulkan(StencilFaceState value) =>
+        new()
+        {
+            CompareOp = ToVulkan(value.Compare),
+            CompareMask = value.CompareMask,
+            WriteMask = value.WriteMask,
+            Reference = value.Reference,
+            FailOp = ToVulkan(value.Fail),
+            DepthFailOp = ToVulkan(value.DepthFail),
+            PassOp = ToVulkan(value.Pass),
+        };
 
-    private static StencilOp ToVulkan(StencilOperation value) => value switch
-    {
-        StencilOperation.Keep => StencilOp.Keep,
-        StencilOperation.Zero => StencilOp.Zero,
-        StencilOperation.Replace => StencilOp.Replace,
-        StencilOperation.IncrementClamp => StencilOp.IncrementAndClamp,
-        StencilOperation.DecrementClamp => StencilOp.DecrementAndClamp,
-        StencilOperation.Invert => StencilOp.Invert,
-        StencilOperation.IncrementWrap => StencilOp.IncrementAndWrap,
-        StencilOperation.DecrementWrap => StencilOp.DecrementAndWrap,
-        _ => throw new ArgumentOutOfRangeException(nameof(value)),
-    };
+    private static StencilOp ToVulkan(StencilOperation value) =>
+        value switch
+        {
+            StencilOperation.Keep => StencilOp.Keep,
+            StencilOperation.Zero => StencilOp.Zero,
+            StencilOperation.Replace => StencilOp.Replace,
+            StencilOperation.IncrementClamp => StencilOp.IncrementAndClamp,
+            StencilOperation.DecrementClamp => StencilOp.DecrementAndClamp,
+            StencilOperation.Invert => StencilOp.Invert,
+            StencilOperation.IncrementWrap => StencilOp.IncrementAndWrap,
+            StencilOperation.DecrementWrap => StencilOp.DecrementAndWrap,
+            _ => throw new ArgumentOutOfRangeException(nameof(value)),
+        };
 
-    public static Silk.NET.Vulkan.PrimitiveTopology ToVulkan(Backend.PrimitiveTopology topology) => topology switch
-    {
-        Backend.PrimitiveTopology.TriangleList => Silk.NET.Vulkan.PrimitiveTopology.TriangleList,
-        Backend.PrimitiveTopology.TriangleStrip => Silk.NET.Vulkan.PrimitiveTopology.TriangleStrip,
-        Backend.PrimitiveTopology.TriangleFan => Silk.NET.Vulkan.PrimitiveTopology.TriangleFan,
-        Backend.PrimitiveTopology.LineList => Silk.NET.Vulkan.PrimitiveTopology.LineList,
-        Backend.PrimitiveTopology.LineStrip => Silk.NET.Vulkan.PrimitiveTopology.LineStrip,
-        Backend.PrimitiveTopology.PatchList => Silk.NET.Vulkan.PrimitiveTopology.PatchList,
-        Backend.PrimitiveTopology.LineListAdjacency => Silk.NET.Vulkan.PrimitiveTopology.LineListWithAdjacency,
-        Backend.PrimitiveTopology.LineStripAdjacency => Silk.NET.Vulkan.PrimitiveTopology.LineStripWithAdjacency,
-        Backend.PrimitiveTopology.TriangleListAdjacency => Silk.NET.Vulkan.PrimitiveTopology.TriangleListWithAdjacency,
-        Backend.PrimitiveTopology.TriangleStripAdjacency => Silk.NET.Vulkan.PrimitiveTopology.TriangleStripWithAdjacency,
-        Backend.PrimitiveTopology.PointList => Silk.NET.Vulkan.PrimitiveTopology.PointList,
-        _ => throw new ArgumentOutOfRangeException(nameof(topology)),
-    };
+    public static Silk.NET.Vulkan.PrimitiveTopology ToVulkan(Backend.PrimitiveTopology topology) =>
+        topology switch
+        {
+            Backend.PrimitiveTopology.TriangleList => Silk.NET.Vulkan.PrimitiveTopology.TriangleList,
+            Backend.PrimitiveTopology.TriangleStrip => Silk.NET.Vulkan.PrimitiveTopology.TriangleStrip,
+            Backend.PrimitiveTopology.TriangleFan => Silk.NET.Vulkan.PrimitiveTopology.TriangleFan,
+            Backend.PrimitiveTopology.LineList => Silk.NET.Vulkan.PrimitiveTopology.LineList,
+            Backend.PrimitiveTopology.LineStrip => Silk.NET.Vulkan.PrimitiveTopology.LineStrip,
+            Backend.PrimitiveTopology.PatchList => Silk.NET.Vulkan.PrimitiveTopology.PatchList,
+            Backend.PrimitiveTopology.LineListAdjacency => Silk.NET.Vulkan.PrimitiveTopology.LineListWithAdjacency,
+            Backend.PrimitiveTopology.LineStripAdjacency => Silk.NET.Vulkan.PrimitiveTopology.LineStripWithAdjacency,
+            Backend.PrimitiveTopology.TriangleListAdjacency => Silk.NET
+                .Vulkan
+                .PrimitiveTopology
+                .TriangleListWithAdjacency,
+            Backend.PrimitiveTopology.TriangleStripAdjacency => Silk.NET
+                .Vulkan
+                .PrimitiveTopology
+                .TriangleStripWithAdjacency,
+            Backend.PrimitiveTopology.PointList => Silk.NET.Vulkan.PrimitiveTopology.PointList,
+            _ => throw new ArgumentOutOfRangeException(nameof(topology)),
+        };
 
     public static Silk.NET.Vulkan.VertexInputRate ToVulkan(Backend.VertexInputRate inputRate)
     {
@@ -206,7 +216,7 @@ internal static class VulkanFlagConverter
         {
             Backend.VertexInputRate.Vertex => Silk.NET.Vulkan.VertexInputRate.Vertex,
             Backend.VertexInputRate.Instance => Silk.NET.Vulkan.VertexInputRate.Instance,
-            _ => Silk.NET.Vulkan.VertexInputRate.Vertex
+            _ => Silk.NET.Vulkan.VertexInputRate.Vertex,
         };
     }
 
@@ -222,7 +232,7 @@ internal static class VulkanFlagConverter
             {
                 Binding = binding.Binding,
                 Stride = binding.Stride,
-                InputRate = ToVulkan(binding.InputRate)
+                InputRate = ToVulkan(binding.InputRate),
             };
         }
 
@@ -234,15 +244,11 @@ internal static class VulkanFlagConverter
                 Location = attr.Location,
                 Binding = attr.Binding,
                 Format = ToVulkan(attr.Format),
-                Offset = attr.Offset
+                Offset = attr.Offset,
             };
         }
 
-        return new VulkanVertexInputDescription
-        {
-            Bindings = bindings,
-            Attributes = attributes
-        };
+        return new VulkanVertexInputDescription { Bindings = bindings, Attributes = attributes };
     }
 
     public static Silk.NET.Vulkan.BlendFactor ToVulkan(BlendFactor blendFactor)
@@ -259,7 +265,7 @@ internal static class VulkanFlagConverter
             BlendFactor.OneMinusSrcAlpha => Silk.NET.Vulkan.BlendFactor.OneMinusSrcAlpha,
             BlendFactor.DstAlpha => Silk.NET.Vulkan.BlendFactor.DstAlpha,
             BlendFactor.OneMinusDstAlpha => Silk.NET.Vulkan.BlendFactor.OneMinusDstAlpha,
-            _ => Silk.NET.Vulkan.BlendFactor.One
+            _ => Silk.NET.Vulkan.BlendFactor.One,
         };
     }
 
@@ -272,7 +278,7 @@ internal static class VulkanFlagConverter
             BlendOp.ReverseSubtract => Silk.NET.Vulkan.BlendOp.ReverseSubtract,
             BlendOp.Min => Silk.NET.Vulkan.BlendOp.Min,
             BlendOp.Max => Silk.NET.Vulkan.BlendOp.Max,
-            _ => Silk.NET.Vulkan.BlendOp.Add
+            _ => Silk.NET.Vulkan.BlendOp.Add,
         };
     }
 }

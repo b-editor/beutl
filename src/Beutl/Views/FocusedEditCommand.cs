@@ -16,7 +16,12 @@ namespace Beutl.Views;
 
 // Routes Edit entries to the focused input or the editor. AppKit can give a key equivalent to the native menu
 // before the focused control sees the key, so native entries also forward those gestures to other controls.
-internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fallback, Control owner, KeyGesture? shownGesture = null) : ICommand
+internal sealed class FocusedEditCommand(
+    StandardEditAction action,
+    ICommand fallback,
+    Control owner,
+    KeyGesture? shownGesture = null
+) : ICommand
 {
     private EventHandler? _focusChanged;
 
@@ -39,29 +44,39 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
 
     private TopLevel? Window => owner as TopLevel ?? TopLevel.GetTopLevel(owner);
 
-    private Interactive? FocusedElement
-        => InWindowFocus?.Target ?? Window?.FocusManager?.GetFocusedElement() as Interactive;
+    private Interactive? FocusedElement =>
+        InWindowFocus?.Target ?? Window?.FocusManager?.GetFocusedElement() as Interactive;
 
     // The key the entry shows, which the key map can move.
     internal KeyGesture? ShownGesture { get; set; } = shownGesture;
 
     // Test seam: the Headless platform has no AppKit event to look at.
-    internal Func<bool> IsKeyEquivalent { get; init; } = () => owner is TopLevel window && IsCurrentEventKeyDown(window);
+    internal Func<bool> IsKeyEquivalent { get; init; } =
+        () => owner is TopLevel window && IsCurrentEventKeyDown(window);
 
     internal InWindowEditMenuFocus? InWindowFocus { get; init; }
 
     internal (Func<bool> IsEnabled, IObservable<Unit> Changed)? Availability { get; init; }
 
     // A text input takes the action whether or not the fallback, which may need a scene, is available.
-    public bool CanExecute(object? parameter)
-        => Availability?.IsEnabled() != false
-            && (fallback.CanExecute(parameter) || IsTextInput(FocusedElement));
+    public bool CanExecute(object? parameter) =>
+        Availability?.IsEnabled() != false && (fallback.CanExecute(parameter) || IsTextInput(FocusedElement));
 
     // Keeps the entry's state with the focus and its availability until disposed.
-    internal IDisposable FollowFocus() => new CompositeDisposable(
-        owner.AddDisposableHandler(InputElement.GotFocusEvent, (_, _) => _focusChanged?.Invoke(this, EventArgs.Empty), handledEventsToo: true),
-        owner.AddDisposableHandler(InputElement.LostFocusEvent, (_, _) => _focusChanged?.Invoke(this, EventArgs.Empty), handledEventsToo: true),
-        Availability?.Changed.Subscribe(_ => _focusChanged?.Invoke(this, EventArgs.Empty)) ?? Disposable.Empty);
+    internal IDisposable FollowFocus() =>
+        new CompositeDisposable(
+            owner.AddDisposableHandler(
+                InputElement.GotFocusEvent,
+                (_, _) => _focusChanged?.Invoke(this, EventArgs.Empty),
+                handledEventsToo: true
+            ),
+            owner.AddDisposableHandler(
+                InputElement.LostFocusEvent,
+                (_, _) => _focusChanged?.Invoke(this, EventArgs.Empty),
+                handledEventsToo: true
+            ),
+            Availability?.Changed.Subscribe(_ => _focusChanged?.Invoke(this, EventArgs.Empty)) ?? Disposable.Empty
+        );
 
     public void Execute(object? parameter)
     {
@@ -78,8 +93,10 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
         {
             if (menuFocus.Target is not null || IsTextInput(target))
             {
-                if (target is InputElement { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }
-                    && TopLevel.GetTopLevel(target) == window)
+                if (
+                    target is InputElement { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }
+                    && TopLevel.GetTopLevel(target) == window
+                )
                 {
                     menuFocus.RestoreSelection();
                     ExecuteTextAction(target);
@@ -112,11 +129,11 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
     }
 
     // The macOS menu bar stays reachable while a dialog covers the window, unlike keys that bubble to the main view.
-    internal static bool IsDialogOpen(TopLevel window)
-        => OverlayLayer.GetOverlayLayer(window)?.GetVisualDescendants().OfType<FAContentDialog>().Any() == true;
+    internal static bool IsDialogOpen(TopLevel window) =>
+        OverlayLayer.GetOverlayLayer(window)?.GetVisualDescendants().OfType<FAContentDialog>().Any() == true;
 
-    internal static bool IsTextInput(object? element)
-        => ContextCommandInput.IsFromTextInput(new KeyEventArgs { Source = element });
+    internal static bool IsTextInput(object? element) =>
+        ContextCommandInput.IsFromTextInput(new KeyEventArgs { Source = element });
 
     private void ExecuteTextAction(Interactive target)
     {
@@ -125,13 +142,16 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
             switch (action)
             {
                 case StandardEditAction.Cut:
-                    if (box.CanCut) box.Cut();
+                    if (box.CanCut)
+                        box.Cut();
                     return;
                 case StandardEditAction.Copy:
-                    if (box.CanCopy) box.Copy();
+                    if (box.CanCopy)
+                        box.Copy();
                     return;
                 case StandardEditAction.Paste:
-                    if (box.CanPaste) box.Paste();
+                    if (box.CanPaste)
+                        box.Paste();
                     return;
                 case StandardEditAction.SelectAll:
                     box.SelectAll();
@@ -146,7 +166,7 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
                 StandardEditAction.Cut => terminal.CutSelectionAsync,
                 StandardEditAction.Copy => terminal.CopySelectionAsync,
                 StandardEditAction.Paste => terminal.PasteAsync,
-                _ => null
+                _ => null,
             };
             if (clipboardAction is not null)
             {
@@ -172,7 +192,7 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
             RoutedEvent = InputElement.KeyDownEvent,
             Key = gesture.Key,
             KeyModifiers = gesture.KeyModifiers,
-            Source = target
+            Source = target,
         };
         target.RaiseEvent(args);
         return args.Handled;
@@ -189,7 +209,7 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
             StandardEditAction.Copy => new KeyGesture(Key.C, command),
             StandardEditAction.Paste => new KeyGesture(Key.V, command),
             StandardEditAction.Delete => new KeyGesture(Key.Delete),
-            _ => new KeyGesture(Key.A, command)
+            _ => new KeyGesture(Key.A, command),
         };
     }
 
@@ -211,11 +231,16 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
             StandardEditAction.Copy => "copy:",
             StandardEditAction.Paste => "paste:",
             StandardEditAction.Delete => "delete:",
-            _ => "selectAll:"
+            _ => "selectAll:",
         };
         // No target: AppKit walks the responder chain from the key window's first responder, as for any Edit menu.
         return ObjCRuntime.SendBool(
-            SharedApplication(), ObjCRuntime.Selector("sendAction:to:from:"), ObjCRuntime.Selector(selector), 0, 0);
+            SharedApplication(),
+            ObjCRuntime.Selector("sendAction:to:from:"),
+            ObjCRuntime.Selector(selector),
+            0,
+            0
+        );
     }
 
     internal static bool IsCurrentEventKeyDown(TopLevel window)
@@ -228,6 +253,6 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
         return currentEvent != 0 && ObjCRuntime.Send(currentEvent, ObjCRuntime.Selector("type")) == NSEventTypeKeyDown;
     }
 
-    private static nint SharedApplication()
-        => ObjCRuntime.Send(ObjCRuntime.GetClass("NSApplication"), ObjCRuntime.Selector("sharedApplication"));
+    private static nint SharedApplication() =>
+        ObjCRuntime.Send(ObjCRuntime.GetClass("NSApplication"), ObjCRuntime.Selector("sharedApplication"));
 }

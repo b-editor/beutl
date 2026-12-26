@@ -14,19 +14,19 @@ public sealed class CreateNewSceneViewModel : NewDocumentViewModel
     private readonly EditorService _editorService;
 
     public CreateNewSceneViewModel(ProjectService projectService, EditorService editorService)
-        : this(projectService, editorService, directoryExists: null)
-    {
-    }
+        : this(projectService, editorService, directoryExists: null) { }
 
     internal CreateNewSceneViewModel(
-        ProjectService projectService, EditorService editorService, Func<string, bool>? directoryExists = null)
+        ProjectService projectService,
+        EditorService editorService,
+        Func<string, bool>? directoryExists = null
+    )
         : this(
             projectService.CurrentProject.Value
                 ?? throw new InvalidOperationException("A scene can be created only in an open project."),
             editorService,
-            directoryExists)
-    {
-    }
+            directoryExists
+        ) { }
 
     private CreateNewSceneViewModel(Project project, EditorService editorService, Func<string, bool>? directoryExists)
         : base(Path.GetDirectoryName(project.Uri!.LocalPath)!, "Scene", directoryExists)
@@ -41,14 +41,17 @@ public sealed class CreateNewSceneViewModel : NewDocumentViewModel
             using IDisposable? open = _editorService.TryBeginEditorFileOpen();
             if (open is null)
             {
-                _editorService.AppServices.GetRequiredService<INotificationService>().ShowWarning(Strings.CreateNewScene, MessageStrings.ProjectFilesBeingChanged);
+                _editorService
+                    .AppServices.GetRequiredService<INotificationService>()
+                    .ShowWarning(Strings.CreateNewScene, MessageStrings.ProjectFilesBeingChanged);
                 return;
             }
 
             Scene scene;
             try
             {
-                if (_proj.FileGuard?.Check() == false) return;
+                if (_proj.FileGuard?.Check() == false)
+                    return;
 
                 scene = new Scene(Size.Value.Width, Size.Value.Height, Name.Value)
                 {
@@ -56,9 +59,12 @@ public sealed class CreateNewSceneViewModel : NewDocumentViewModel
                     SampleRate = { Value = SampleRate.Value },
                     ChannelLayout = { Value = ChannelLayout.Value },
                 };
-                CoreSerializer.StoreToUri(scene,
-                    UriHelper.CreateFromPath(Path.Combine(Location.Value, Name.Value,
-                        $"{Name.Value}.{EditorConstants.SceneFileExtension}")));
+                CoreSerializer.StoreToUri(
+                    scene,
+                    UriHelper.CreateFromPath(
+                        Path.Combine(Location.Value, Name.Value, $"{Name.Value}.{EditorConstants.SceneFileExtension}")
+                    )
+                );
 
                 // Keep the source tab selected until the new editor can inherit its layout.
                 using (_editorService.SuppressProjectItemActivation())

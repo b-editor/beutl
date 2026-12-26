@@ -5,4 +5,5 @@ internal readonly record struct TargetDependencyStep(
     TargetScopeId ScopeId,
     TargetTokenId InputToken,
     TargetTokenId OutputToken,
-    TargetDependencyKind Kind);
+    TargetDependencyKind Kind
+);

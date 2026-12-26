@@ -33,11 +33,11 @@ internal sealed class CodecSearchQuery
 
     public static CodecSearchQuery Parse(string? text)
     {
-        return new CodecSearchQuery(
-        [
-            .. (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        return new CodecSearchQuery([
+            .. (text ?? string.Empty)
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
                 .Select(Fold)
-                .Where(word => word.Length > 0)
+                .Where(word => word.Length > 0),
         ]);
     }
 
@@ -47,8 +47,10 @@ internal sealed class CodecSearchQuery
     {
         foreach (string word in _words)
         {
-            if (!key.Name.Contains(word, StringComparison.Ordinal)
-                && !key.LongName.Contains(word, StringComparison.Ordinal))
+            if (
+                !key.Name.Contains(word, StringComparison.Ordinal)
+                && !key.LongName.Contains(word, StringComparison.Ordinal)
+            )
             {
                 return null;
             }

@@ -5,10 +5,7 @@ using Beutl.Serialization;
 
 namespace Beutl.Services;
 
-internal sealed record SharedMediaFileGroup(
-    string Name,
-    string Location,
-    IReadOnlyList<string> Files);
+internal sealed record SharedMediaFileGroup(string Name, string Location, IReadOnlyList<string> Files);
 
 // Collects the media files a loaded project references in its shared media folders, grouped by folder. It walks the
 // model and must run on the UI thread, where the model lives.
@@ -49,12 +46,14 @@ internal static class SharedMediaFiles
 
         return
         [
-            .. groups.OrderBy(pair => pair.Key.Name, StringComparer.Ordinal)
+            .. groups
+                .OrderBy(pair => pair.Key.Name, StringComparer.Ordinal)
                 .ThenBy(pair => pair.Key.Location, StringComparer.Ordinal)
                 .Select(pair => new SharedMediaFileGroup(
                     pair.Key.Name,
                     pair.Key.Location,
-                    [.. pair.Value.Order(StringComparer.Ordinal)]))
+                    [.. pair.Value.Order(StringComparer.Ordinal)]
+                )),
         ];
     }
 

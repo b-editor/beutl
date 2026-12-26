@@ -17,25 +17,33 @@ internal sealed class PackageLicenseRequiredException(PackageIdentity package)
 internal sealed class PackageTargetMismatchException(string message) : InvalidOperationException(message);
 
 internal sealed class PackageArchiveConflictException(PackageIdentity package)
-    : InvalidOperationException($"The cached archive for '{package.Id}' {package.Version} differs from the requested archive.");
+    : InvalidOperationException(
+        $"The cached archive for '{package.Id}' {package.Version} differs from the requested archive."
+    );
 
 public partial class PackageInstaller
 {
     private static string PackageFileChangesLockPath => Path.Combine(Helper.AppRoot, ".package-file-changes.lock");
 
     // Avoid pruning the extracted files while the extension is still being activated and registered.
-    internal static Task<FileStream> LockExtensionInstallAsync(CancellationToken cancellationToken)
-        => PackageFileLock.AcquireAsync(PackageFileChangesLockPath, cancellationToken);
+    internal static Task<FileStream> LockExtensionInstallAsync(CancellationToken cancellationToken) =>
+        PackageFileLock.AcquireAsync(PackageFileChangesLockPath, cancellationToken);
 
     internal Task<ExtensionInstallArchive> PrepareExtensionArchiveAsync(
-        string directory, Release? release, string? path, Uri? url, CancellationToken cancellationToken)
-        => TrackAsync(async () =>
+        string directory,
+        Release? release,
+        string? path,
+        Uri? url,
+        CancellationToken cancellationToken
+    ) =>
+        TrackAsync(async () =>
         {
             string temporaryPath = Path.Combine(directory, "download.nupkg");
             if (release is not null)
             {
                 var identity = new PackageIdentity(release.Package.Name, NuGetVersion.Parse(release.Version.Value));
-                await DownloadExtensionArchiveAsync(identity, release, temporaryPath, cancellationToken).ConfigureAwait(false);
+                await DownloadExtensionArchiveAsync(identity, release, temporaryPath, cancellationToken)
+                    .ConfigureAwait(false);
             }
             else
             {
@@ -47,7 +55,8 @@ public partial class PackageInstaller
                 }
                 else
                 {
-                    await Download(url!.AbsoluteUri, output, null, cancellationToken, authorizeApiOrigin: false).ConfigureAwait(false);
+                    await Download(url!.AbsoluteUri, output, null, cancellationToken, authorizeApiOrigin: false)
+                        .ConfigureAwait(false);
                 }
             }
 
@@ -62,7 +71,9 @@ public partial class PackageInstaller
                 if (local.Tags.GetPackageKind() != PackageKind.Extension)
                     throw new InvalidDataException("The archive must be a Beutl extension package.");
                 if (!PackageCompatibility.SupportsCurrentBeutlVersion(local.TargetVersion))
-                    throw new PackageTargetMismatchException($"'{package.Id}' {package.Version} requires Beutl {local.TargetVersion}.");
+                    throw new PackageTargetMismatchException(
+                        $"'{package.Id}' {package.Version} requires Beutl {local.TargetVersion}."
+                    );
                 RequireAcceptedLicense(package, reader.NuspecReader);
             }
             cancellationToken.ThrowIfCancellationRequested();
@@ -77,42 +88,69 @@ public partial class PackageInstaller
     {
         var context = new PackageInstallContext(archive.Identity.Id, archive.Identity.Version.ToString(), "")
         {
-            Phase = PackageInstallPhase.Downloaded
+            Phase = PackageInstallPhase.Downloaded,
         };
-        return TrackAsync(() => ResolveDependenciesCoreAsync(context, useSavedSelection: false, logger: null,
-            cancellationToken, selectedArchive: archive));
+        return TrackAsync(() =>
+            ResolveDependenciesCoreAsync(
+                context,
+                useSavedSelection: false,
+                logger: null,
+                cancellationToken,
+                selectedArchive: archive
+            )
+        );
     }
 
     private void RequireAcceptedLicense(PackageIdentity package, NuspecReader nuspec)
     {
-        if (nuspec.GetRequireLicenseAcceptance()
-            && !_apiApplication.GetResource<AcceptedLicenseManager>().Accepted.ContainsKey(package))
+        if (
+            nuspec.GetRequireLicenseAcceptance()
+            && !_apiApplication.GetResource<AcceptedLicenseManager>().Accepted.ContainsKey(package)
+        )
             throw new PackageLicenseRequiredException(package);
     }
 
     private static async Task InstallSelectedArchiveAsync(
-        ExtensionInstallArchive archive, PackageExtractionContext extractionContext, CancellationToken cancellationToken)
+        ExtensionInstallArchive archive,
+        PackageExtractionContext extractionContext,
+        CancellationToken cancellationToken
+    )
     {
         using var lease = await LockPackageExtractionAsync(cancellationToken).ConfigureAwait(false);
         if (Helper.PackagePathResolver.GetInstalledPath(archive.Identity) is null)
         {
             using var input = File.OpenRead(archive.Path);
-            await PackageExtractor.ExtractPackageAsync(Path.GetDirectoryName(archive.Path)!, input,
-                Helper.PackagePathResolver, extractionContext, cancellationToken).ConfigureAwait(false);
+            await PackageExtractor
+                .ExtractPackageAsync(
+                    Path.GetDirectoryName(archive.Path)!,
+                    input,
+                    Helper.PackagePathResolver,
+                    extractionContext,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
         }
         await VerifyExtensionArchiveAsync(archive, cancellationToken).ConfigureAwait(false);
     }
 
-    internal static async Task VerifyExtensionArchiveAsync(ExtensionInstallArchive archive, CancellationToken cancellationToken)
+    internal static async Task VerifyExtensionArchiveAsync(
+        ExtensionInstallArchive archive,
+        CancellationToken cancellationToken
+    )
     {
         string? installedPath = Helper.PackagePathResolver.GetInstalledPackageFilePath(archive.Identity);
         if (installedPath is null)
-            throw new InvalidDataException($"The archive for '{archive.Identity}' is missing from the install directory.");
+            throw new InvalidDataException(
+                $"The archive for '{archive.Identity}' is missing from the install directory."
+            );
         using var selected = File.OpenRead(archive.Path);
         using var installed = File.OpenRead(installedPath);
         byte[] expected = await SHA256.HashDataAsync(selected, cancellationToken).ConfigureAwait(false);
-        if (selected.Length != installed.Length ||
-            !await VerifySha256Async(installed, Convert.ToHexString(expected), null, cancellationToken).ConfigureAwait(false))
+        if (
+            selected.Length != installed.Length
+            || !await VerifySha256Async(installed, Convert.ToHexString(expected), null, cancellationToken)
+                .ConfigureAwait(false)
+        )
             throw new PackageArchiveConflictException(archive.Identity);
     }
 }

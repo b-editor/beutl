@@ -17,9 +17,16 @@ public sealed class AssemblySetUp
         // Plain NUnit tests can construct services that access Dispatcher.UIThread.
         // Initialize the shared headless application before any such test can pin
         // that singleton to NullDispatcherImpl (which cannot run PushFrame).
-        await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(AssemblySetUp).Assembly)
+        await HeadlessUnitTestSession
+            .GetOrStartForAssembly(typeof(AssemblySetUp).Assembly)
             // A frame of a 3D scene takes SwiftShader seconds, more than the app waits for when other tests use the cores too.
-            .Dispatch(() => { PlayerView.RenderThreadWait = TimeSpan.FromMinutes(1); }, CancellationToken.None);
+            .Dispatch(
+                () =>
+                {
+                    PlayerView.RenderThreadWait = TimeSpan.FromMinutes(1);
+                },
+                CancellationToken.None
+            );
         OffUiThreadWriteCheckAttribute.Start();
         BoundMainViewCheckAttribute.Start();
     }

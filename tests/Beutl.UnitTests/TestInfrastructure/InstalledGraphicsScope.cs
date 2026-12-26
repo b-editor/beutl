@@ -21,8 +21,8 @@ internal sealed class InstalledGraphicsScope : IDisposable
     public static InstalledGraphicsScope Install(InstalledGraphics graphics) => new(graphics, false, false);
 
     /// <summary>Installs <paramref name="context"/> as the shared context of a state that initialized.</summary>
-    public static InstalledGraphicsScope Install(IGraphicsContext? context)
-        => Install(new InstalledGraphics(context, null, null, FailedToInitialize: false));
+    public static InstalledGraphicsScope Install(IGraphicsContext? context) =>
+        Install(new InstalledGraphics(context, null, null, FailedToInitialize: false));
 
     /// <summary>
     /// Installs <paramref name="graphics"/> and, on dispose, releases the context and the instance the test left

@@ -91,17 +91,17 @@ internal sealed partial class EditorWorkspace
             return false;
 
         return Contains(_repositoryRoot ?? _projectDirectory, other._projectDirectory)
-               || Contains(other._repositoryRoot ?? other._projectDirectory, _projectDirectory);
+            || Contains(other._repositoryRoot ?? other._projectDirectory, _projectDirectory);
     }
 
-    private static bool Contains(string scope, string directory)
-        => FilePathComparison.IsSameOrDescendantCanonicalPath(scope, directory);
+    private static bool Contains(string scope, string directory) =>
+        FilePathComparison.IsSameOrDescendantCanonicalPath(scope, directory);
 
     // Whether a mutation of this workspace can replace files of a project in directory, which is canonical, or the
     // other way round. The project is not loaded, so nothing is known of its repository. Called holding the lock.
-    internal bool OverlapsDirectory(string directory)
-        => _projectDirectory is not null
-           && (Contains(_repositoryRoot ?? _projectDirectory, directory) || Contains(directory, _projectDirectory));
+    internal bool OverlapsDirectory(string directory) =>
+        _projectDirectory is not null
+        && (Contains(_repositoryRoot ?? _projectDirectory, directory) || Contains(directory, _projectDirectory));
 
     // Whether a mutation of this workspace that runs can replace such files. Called holding the lock.
     internal bool HasMutationAround(string directory) => _worktreeMutationActive && OverlapsDirectory(directory);
@@ -112,9 +112,10 @@ internal sealed partial class EditorWorkspace
     // The workspaces this one is checked against: those of its window and of the other windows. A second editor service
     // on the registry of the same window, as a test makes one, stands beside this one and is no other window. Called
     // holding the lock.
-    private IEnumerable<EditorWorkspace> Neighbors
-        => Owner.Sessions.Ledger.Workspaces.Where(other =>
-            ReferenceEquals(other.Owner, Owner) || !ReferenceEquals(other.Owner.Sessions, Owner.Sessions));
+    private IEnumerable<EditorWorkspace> Neighbors =>
+        Owner.Sessions.Ledger.Workspaces.Where(other =>
+            ReferenceEquals(other.Owner, Owner) || !ReferenceEquals(other.Owner.Sessions, Owner.Sessions)
+        );
 
     // Another loaded project whose files a mutation of this workspace can replace, in this window or another one, or
     // null.
@@ -272,13 +273,11 @@ internal sealed partial class EditorWorkspace
         }
     }
 
-    internal IDisposable BeginObservedOutputOperation()
-        => TryBeginOutputOperation()
-           ?? throw new InvalidOperationException(
-               "Output cannot start while the project workspace is being replaced.");
+    internal IDisposable BeginObservedOutputOperation() =>
+        TryBeginOutputOperation()
+        ?? throw new InvalidOperationException("Output cannot start while the project workspace is being replaced.");
 
-    internal async ValueTask<IProjectFileWriteLease> BeginProjectFileWriteAsync(
-        CancellationToken cancellationToken)
+    internal async ValueTask<IProjectFileWriteLease> BeginProjectFileWriteAsync(CancellationToken cancellationToken)
     {
         while (true)
         {
@@ -313,15 +312,16 @@ internal sealed partial class EditorWorkspace
     IProjectFileWriteLease? IProjectFileWriteAdmission.TryBeginProjectFileWrite() => TryBeginProjectFileWrite();
 
     ValueTask<IProjectFileWriteLease> IProjectFileWriteAdmission.BeginProjectFileWriteAsync(
-        CancellationToken cancellationToken)
-        => BeginProjectFileWriteAsync(cancellationToken);
+        CancellationToken cancellationToken
+    ) => BeginProjectFileWriteAsync(cancellationToken);
 
     // Clipboard edits can wait behind auto-save, but must not enter a replacement worktree.
     internal async ValueTask<IProjectFileWriteLease?> TryBeginProjectFileWriteAsync(CancellationToken cancellationToken)
     {
         lock (_workspaceOperationSync)
         {
-            if (FindBlockingMutation() is not null) return null;
+            if (FindBlockingMutation() is not null)
+                return null;
         }
 
         await _projectFileWriteGate.WaitAsync(cancellationToken);
@@ -338,10 +338,7 @@ internal sealed partial class EditorWorkspace
             if (FindBlockingMutation() is null && !cancellationToken.IsCancellationRequested)
             {
                 _activeProjectFileWrites++;
-                return new WorkspaceOperationLease(
-                    this,
-                    WorkspaceOperationKind.ProjectFileWrite,
-                    activity);
+                return new WorkspaceOperationLease(this, WorkspaceOperationKind.ProjectFileWrite, activity);
             }
         }
 
@@ -364,15 +361,15 @@ internal sealed partial class EditorWorkspace
         WorkspaceOperationLease? handoff = null;
         if (completedWrite is not null)
         {
-            if (completedWrite is not WorkspaceOperationLease
-                {
-                    Kind: WorkspaceOperationKind.ProjectFileWrite
-                } lease
-                || !ReferenceEquals(lease.Owner, this))
+            if (
+                completedWrite is not WorkspaceOperationLease { Kind: WorkspaceOperationKind.ProjectFileWrite } lease
+                || !ReferenceEquals(lease.Owner, this)
+            )
             {
                 throw new ArgumentException(
                     "The lease was not issued by this workspace for a project-file write.",
-                    nameof(completedWrite));
+                    nameof(completedWrite)
+                );
             }
 
             handoff = lease;
@@ -393,18 +390,18 @@ internal sealed partial class EditorWorkspace
                 _projectFileWriteGate.Release();
             }
 
-            if (FindBlockingMutation() is null
+            if (
+                FindBlockingMutation() is null
                 && !HasReservations
                 && !Neighbors.Any(other => Overlaps(other) && other.HasReservations)
-                && !Owner.Sessions.Ledger.AreFilesKeptByOthers(this))
+                && !Owner.Sessions.Ledger.AreFilesKeptByOthers(this)
+            )
             {
                 _worktreeMutationActive = true;
                 _worktreeMutationCompletion = new TaskCompletionSource(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
-                mutation = new WorkspaceOperationLease(
-                    this,
-                    WorkspaceOperationKind.WorktreeMutation,
-                    activity);
+                    TaskCreationOptions.RunContinuationsAsynchronously
+                );
+                mutation = new WorkspaceOperationLease(this, WorkspaceOperationKind.WorktreeMutation, activity);
             }
         }
 
@@ -416,14 +413,14 @@ internal sealed partial class EditorWorkspace
     }
 
     // The workspace whose files a project-file write reserves, or null for a lease of another kind.
-    internal static EditorWorkspace? OwnerOf(IProjectFileWriteLease lease)
-        => lease is WorkspaceOperationLease { Kind: WorkspaceOperationKind.ProjectFileWrite } workspaceLease
+    internal static EditorWorkspace? OwnerOf(IProjectFileWriteLease lease) =>
+        lease is WorkspaceOperationLease { Kind: WorkspaceOperationKind.ProjectFileWrite } workspaceLease
             ? workspaceLease.Owner
             : null;
 
     // Outputs, project-file writes or editor file opens are running. Called holding the lock.
-    private bool HasReservations
-        => _activeOutputOperations != 0 || _activeProjectFileWrites != 0 || _activeEditorFileOpens != 0;
+    private bool HasReservations =>
+        _activeOutputOperations != 0 || _activeProjectFileWrites != 0 || _activeEditorFileOpens != 0;
 
     private void EndWorkspaceOperation(WorkspaceOperationKind kind)
     {
@@ -466,7 +463,8 @@ internal sealed partial class EditorWorkspace
     private sealed class WorkspaceOperationLease(
         EditorWorkspace owner,
         WorkspaceOperationKind kind,
-        IDisposable activity) : IProjectFileWriteLease
+        IDisposable activity
+    ) : IProjectFileWriteLease
     {
         private int _disposed;
 

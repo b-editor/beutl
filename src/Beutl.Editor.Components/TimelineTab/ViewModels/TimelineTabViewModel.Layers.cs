@@ -18,7 +18,8 @@ public sealed partial class TimelineTabViewModel
 
     private void AddLayerHeaders(int count)
     {
-        if (count <= LayerHeaders.Count) return;
+        if (count <= LayerHeaders.Count)
+            return;
 
         _logger.LogDebug("Adding layer headers up to count {Count}.", count);
 
@@ -87,7 +88,8 @@ public sealed partial class TimelineTabViewModel
                 tracked.Remove(layer);
                 ResyncLayerHeaderModels();
             },
-            Untrack);
+            Untrack
+        );
 
         return Disposable.Create(() =>
         {
@@ -142,9 +144,11 @@ public sealed partial class TimelineTabViewModel
         }
     }
 
-    private bool HasFlaggedLayerModel(int zIndex)
-        => Scene.Layers.Any(l => l.ZIndex.Value == zIndex
-                                 && (l.IsLocked.Value || l.IsAudioMuted.Value || l.IsVideoMuted.Value || l.IsSolo.Value));
+    private bool HasFlaggedLayerModel(int zIndex) =>
+        Scene.Layers.Any(l =>
+            l.ZIndex.Value == zIndex
+            && (l.IsLocked.Value || l.IsAudioMuted.Value || l.IsVideoMuted.Value || l.IsSolo.Value)
+        );
 
     public IObservable<double> GetTrackedLayerTopObservable(IObservable<int> layer)
     {
@@ -184,11 +188,16 @@ public sealed partial class TimelineTabViewModel
         double top = 0;
         foreach (LayerHeaderViewModel header in LayerHeaders)
         {
-            if (!header.TakesRoom.Value) continue;
+            if (!header.TakesRoom.Value)
+                continue;
 
             yield return top;
             double bottom = top + header.Height.Value;
-            for (double y = top + LayerRowHeight.Value + header.FoldedHeight.Value; y < bottom; y += LayerRowHeight.Value)
+            for (
+                double y = top + LayerRowHeight.Value + header.FoldedHeight.Value;
+                y < bottom;
+                y += LayerRowHeight.Value
+            )
                 yield return y;
             top = bottom;
         }
@@ -202,18 +211,18 @@ public sealed partial class TimelineTabViewModel
 
     // A clip's margin is hit-tested at the clip's vertical centre, while rows past the last
     // header are counted from its top.
-    public int ToLayerNumber(Thickness thickness)
-        => ToLayerNumber(thickness, addHeaders: true);
+    public int ToLayerNumber(Thickness thickness) => ToLayerNumber(thickness, addHeaders: true);
 
-    internal int ToLayerNumber(Thickness thickness, bool addHeaders)
-        => FindLayerNumber(thickness.Top + (LayerRowHeight.Value / 2), thickness.Top, addHeaders);
+    internal int ToLayerNumber(Thickness thickness, bool addHeaders) =>
+        FindLayerNumber(thickness.Top + (LayerRowHeight.Value / 2), thickness.Top, addHeaders);
 
     // The rows a band of the timeline covers, with those that a folded group at its end hides. Unlike ToLayerNumber, this
     // adds none.
     internal (int First, int Last) FindLayerRange(double top, double bottom)
     {
         int last = Math.Min(FindRow(bottom), LayerHeaders.Count - 1);
-        while (last + 1 < LayerHeaders.Count && LayerHeaders[last + 1].IsHidden.Value) last++;
+        while (last + 1 < LayerHeaders.Count && LayerHeaders[last + 1].IsHidden.Value)
+            last++;
         return (FindRow(top), last);
     }
 
@@ -226,8 +235,10 @@ public sealed partial class TimelineTabViewModel
         while (low < high)
         {
             int mid = low + (high - low) / 2;
-            if (_layerTops[mid + 1] < y) low = mid + 1;
-            else high = mid;
+            if (_layerTops[mid + 1] < y)
+                low = mid + 1;
+            else
+                high = mid;
         }
 
         return low;
@@ -236,19 +247,22 @@ public sealed partial class TimelineTabViewModel
     private int FindLayerNumber(double hitY, double overflowY, bool addHeaders = true)
     {
         int low = FindRow(hitY);
-        if (low < LayerHeaders.Count && hitY >= 0) return low;
+        if (low < LayerHeaders.Count && hitY >= 0)
+            return low;
 
         double delta = overflowY - _layerTops[^1];
         int addCount = (int)Math.Ceiling(delta / LayerRowHeight.Value);
         int zIndex = addCount + LayerHeaders.Count;
-        if (addHeaders) AddLayerHeaders(zIndex + 1);
+        if (addHeaders)
+            AddLayerHeaders(zIndex + 1);
 
         return zIndex;
     }
 
     internal void RaiseLayerHeightChanged(LayerHeaderViewModel value)
     {
-        if (_updatingLayerRowHeight) return;
+        if (_updatingLayerRowHeight)
+            return;
 
         InvalidateLayerTops(value.Number);
         _layerHeightChanged.OnNext(value);
@@ -292,7 +306,8 @@ public sealed partial class TimelineTabViewModel
     }
 
     private sealed class TrackedLayerTopObservable(int layerNum, TimelineTabViewModel timeline)
-        : LightweightObservableBase<double>, IDisposable
+        : LightweightObservableBase<double>,
+            IDisposable
     {
         private IDisposable? _disposable2;
 

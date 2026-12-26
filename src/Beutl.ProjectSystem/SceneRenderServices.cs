@@ -15,7 +15,8 @@ public sealed record SceneRenderServices(
     FontManager? Fonts = null,
     DecoderRegistry? Decoders = null,
     EditorConfig? EditorConfig = null,
-    ProxyStoreConfig? ProxyConfig = null)
+    ProxyStoreConfig? ProxyConfig = null
+)
 {
     /// <summary>
     /// Gets the shared instance with no services or configuration.

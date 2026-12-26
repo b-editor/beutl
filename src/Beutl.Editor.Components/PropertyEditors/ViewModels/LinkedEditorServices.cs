@@ -7,7 +7,8 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 // The services of an editor that takes the place of viewModel, or of a part of it, to edit what belongs elsewhere: those of
 // viewModel, with the element that holds the object it edits. A row sits in the host's wrapper, so this editor gets none.
 internal sealed class LinkedEditorServices(PropertyEditorViewModel viewModel, CoreObject owner)
-    : IServiceProvider, IPropertyEditorContextVisitor
+    : IServiceProvider,
+        IPropertyEditorContextVisitor
 {
     public object? GetService(Type serviceType)
     {
@@ -21,7 +22,5 @@ internal sealed class LinkedEditorServices(PropertyEditorViewModel viewModel, Co
         return viewModel.GetService(serviceType);
     }
 
-    public void Visit(IPropertyEditorContext context)
-    {
-    }
+    public void Visit(IPropertyEditorContext context) { }
 }

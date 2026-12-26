@@ -28,8 +28,12 @@ public class GraphEditorLockTests
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         Element element = graph.Model.Element!;
-        if (lockLayer) graph.Model.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = element.ZIndex.Value }, IsLocked = { Value = true } });
-        else element.IsLocked.Value = true;
+        if (lockLayer)
+            graph.Model.Scene.Layers.Add(
+                new TimelineLayer { ZIndex = { Value = element.ZIndex.Value }, IsLocked = { Value = true } }
+            );
+        else
+            element.IsLocked.Value = true;
         graph.Model.HistoryManager.Commit();
         int undoCount = graph.Model.HistoryManager.UndoCount;
         string before = GraphScope.Snapshot(graph.Animation);
@@ -47,14 +51,20 @@ public class GraphEditorLockTests
         graph.Model.InsertKeyFrame(new HoldEasing(), MediaTime.FromSeconds(1));
         graph.Model.ToggleUseGlobalClock();
         bool deleted = graph.Model.DeleteKeyFrames([graph.First]);
-        GraphEditorKeyFrameViewModel second = graph.Model.SelectedView.Value!.KeyFrames.Single(x => x.Model == graph.Second);
+        GraphEditorKeyFrameViewModel second = graph.Model.SelectedView.Value!.KeyFrames.Single(x =>
+            x.Model == graph.Second
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(GraphScope.Snapshot(graph.Animation), Is.EqualTo(before));
             Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undoCount));
             Assert.That(deleted, Is.False);
-            Assert.That(graph.Model.CanEditSelection.Value, Is.False, "The easing, velocity and scale buttons are disabled.");
+            Assert.That(
+                graph.Model.CanEditSelection.Value,
+                Is.False,
+                "The easing, velocity and scale buttons are disabled."
+            );
             Assert.That(graph.Model.CanReverseSelection.Value, Is.False);
             Assert.That(((ICommand)graph.Model.PasteKeyFrameAtCurrentPositionCommand).CanExecute(null), Is.False);
             Assert.That(((ICommand)second.RemoveCommand).CanExecute(null), Is.False);
@@ -68,7 +78,9 @@ public class GraphEditorLockTests
     [TestCase("delete")]
     [TestCase("menu")]
     [TestCase("tree")]
-    public async Task On_a_protected_clip_only_the_unreadable_easing_is_replaced_or_removed_and_that_repairs_it(string action)
+    public async Task On_a_protected_clip_only_the_unreadable_easing_is_replaced_or_removed_and_that_repairs_it(
+        string action
+    )
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         Element element = graph.Model.Element!;
@@ -80,16 +92,24 @@ public class GraphEditorLockTests
         graph.Animation.KeyFrames.Insert(1, unreadable);
         graph.Model.SelectedView.Value!.SetSelection([]);
         element.SuppressedStorageSource = new SuppressedStorageSource(
-            [], element.Uri ?? new Uri(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.belm")));
+            [],
+            element.Uri ?? new Uri(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.belm"))
+        );
         graph.Model.HistoryManager.Commit();
         int undoCount = graph.Model.HistoryManager.UndoCount;
         string first = GraphScope.Snapshot(graph.First);
         using var tab = new GraphEditorTabViewModel(graph.Model.EditorContext);
         tab.Element.Value = element;
-        GraphEditorTreeItemViewModel widthItem = Flatten(tab.TreeItems).Single(x => ReferenceEquals(x.Property, shape.Width));
-        GraphEditorTreeItemViewModel heightItem = Flatten(tab.TreeItems).Single(x => ReferenceEquals(x.Property, shape.Height));
-        GraphEditorKeyFrameViewModel firstItem = graph.Model.SelectedView.Value.KeyFrames.Single(x => x.Model == graph.First);
-        GraphEditorKeyFrameViewModel unreadableItem = graph.Model.SelectedView.Value.KeyFrames.Single(x => x.Model == unreadable);
+        GraphEditorTreeItemViewModel widthItem = Flatten(tab.TreeItems)
+            .Single(x => ReferenceEquals(x.Property, shape.Width));
+        GraphEditorTreeItemViewModel heightItem = Flatten(tab.TreeItems)
+            .Single(x => ReferenceEquals(x.Property, shape.Height));
+        GraphEditorKeyFrameViewModel firstItem = graph.Model.SelectedView.Value.KeyFrames.Single(x =>
+            x.Model == graph.First
+        );
+        GraphEditorKeyFrameViewModel unreadableItem = graph.Model.SelectedView.Value.KeyFrames.Single(x =>
+            x.Model == unreadable
+        );
         Assert.That(SceneRecovery.HoldsRecoveryBlocker(unreadable), Is.True);
 
         // What loaded stays as it is, also when selected with the unreadable keyframe.
@@ -143,11 +163,13 @@ public class GraphEditorLockTests
     // A keyframe read back from JSON whose easing names a type that is not loaded.
     private static KeyFrame<float> CreateUnreadableKeyFrame(MediaTime keyTime, float value)
     {
-        JsonObject json = CoreSerializer.SerializeToJsonObject(new KeyFrame<float> { KeyTime = { Value = keyTime }, Value = { Value = value } });
+        JsonObject json = CoreSerializer.SerializeToJsonObject(
+            new KeyFrame<float> { KeyTime = { Value = keyTime }, Value = { Value = value } }
+        );
         json[nameof(KeyFrame.Easing)] = "[Missing.Plugin]Missing.Namespace:MissingEasing";
         return (KeyFrame<float>)CoreSerializer.DeserializeFromJsonObject(json, typeof(KeyFrame<float>));
     }
 
-    private static IEnumerable<GraphEditorTreeItemViewModel> Flatten(IEnumerable<GraphEditorTreeItemViewModel> items)
-        => items.SelectMany(item => Flatten(item.Children).Prepend(item));
+    private static IEnumerable<GraphEditorTreeItemViewModel> Flatten(IEnumerable<GraphEditorTreeItemViewModel> items) =>
+        items.SelectMany(item => Flatten(item.Children).Prepend(item));
 }

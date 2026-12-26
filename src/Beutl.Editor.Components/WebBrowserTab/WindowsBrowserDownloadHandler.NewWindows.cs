@@ -2,7 +2,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text.Json;
-
 using static Beutl.Editor.Components.WebBrowserTab.WebView2Vtable;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
@@ -10,30 +9,46 @@ namespace Beutl.Editor.Components.WebBrowserTab;
 internal sealed partial class WindowsBrowserDownloadHandler
 {
     private readonly string _windowTarget = Guid.NewGuid().ToString("N");
-    private long _windowToken, _responseToken, _contentToken, _windowMessageToken;
-    private bool _observingResponses, _observingContent, _observingWindowMessages;
+    private long _windowToken,
+        _responseToken,
+        _contentToken,
+        _windowMessageToken;
+    private bool _observingResponses,
+        _observingContent,
+        _observingWindowMessages;
     private readonly List<WindowDecision> _windowDecisions = [];
     private readonly List<WindowDecision> _unmatchedWindows = [];
     private string? _scriptId;
-    private Document? _pendingDocument, _committedDocument;
+    private Document? _pendingDocument,
+        _committedDocument;
     internal bool HandlesNewWindows { get; private set; }
 
     private void AttachNewWindowHandlers(Func<Uri, Uri?, BrowserReferrerPolicy, bool> open)
     {
         // ICoreWebView2_2::add_WebResourceResponseReceived and ICoreWebView2::add_NewWindowRequested.
-        _observingResponses = Subscribe<IDocumentResponseHandler>(_webView, 61, new DocumentResponseHandler(this), out _responseToken) >= 0;
+        _observingResponses =
+            Subscribe<IDocumentResponseHandler>(_webView, 61, new DocumentResponseHandler(this), out _responseToken)
+            >= 0;
         // ContentLoading precedes page scripts and only fires for a new document, including on reload.
-        _observingContent = Subscribe<IContentLoadingHandler>(_webView, 9, new ContentLoadingHandler(this), out _contentToken) >= 0;
-        _observingWindowMessages = Subscribe<IWindowMessageHandler>(_webView, 34, new WindowMessageHandler(this), out _windowMessageToken) >= 0;
-        HandlesNewWindows = Subscribe<INewWindowHandler>(_webView, 44, new NewWindowHandler(this, open), out _windowToken) >= 0;
+        _observingContent =
+            Subscribe<IContentLoadingHandler>(_webView, 9, new ContentLoadingHandler(this), out _contentToken) >= 0;
+        _observingWindowMessages =
+            Subscribe<IWindowMessageHandler>(_webView, 34, new WindowMessageHandler(this), out _windowMessageToken)
+            >= 0;
+        HandlesNewWindows =
+            Subscribe<INewWindowHandler>(_webView, 44, new NewWindowHandler(this, open), out _windowToken) >= 0;
     }
 
     private unsafe void DetachNewWindowHandlers()
     {
-        if (HandlesNewWindows) Unsubscribe(_webView, 45, _windowToken);
-        if (_observingResponses) Unsubscribe(_webView, 62, _responseToken);
-        if (_observingContent) Unsubscribe(_webView, 10, _contentToken);
-        if (_observingWindowMessages) Unsubscribe(_webView, 35, _windowMessageToken);
+        if (HandlesNewWindows)
+            Unsubscribe(_webView, 45, _windowToken);
+        if (_observingResponses)
+            Unsubscribe(_webView, 62, _responseToken);
+        if (_observingContent)
+            Unsubscribe(_webView, 10, _contentToken);
+        if (_observingWindowMessages)
+            Unsubscribe(_webView, 35, _windowMessageToken);
         _windowDecisions.Clear();
         _unmatchedWindows.Clear();
         if (_scriptId != null)
@@ -51,31 +66,45 @@ internal sealed partial class WindowsBrowserDownloadHandler
         {
             fixed (char* script = WindowScript(_windowTarget))
             {
-                int hr = ((delegate* unmanaged[Stdcall]<nint, char*, void*, int>)Method(_webView, 27))(_webView, script, callback);
-                if (hr < 0) handler.Invoke(hr, 0);
+                int hr = ((delegate* unmanaged[Stdcall]<nint, char*, void*, int>)Method(_webView, 27))(
+                    _webView,
+                    script,
+                    callback
+                );
+                if (hr < 0)
+                    handler.Invoke(hr, 0);
             }
             return handler.Ready.Task;
         }
-        finally { ComInterfaceMarshaller<IScriptInstalledHandler>.Free(callback); }
+        finally
+        {
+            ComInterfaceMarshaller<IScriptInstalledHandler>.Free(callback);
+        }
     }
 
     [GeneratedComClass]
     private sealed partial class ScriptInstalled(WindowsBrowserDownloadHandler owner) : IScriptInstalledHandler
     {
         internal readonly TaskCompletionSource Ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public void Invoke(int hr, nint id)
         {
-            if (hr >= 0) owner._scriptId = Marshal.PtrToStringUni(id);
+            if (hr >= 0)
+                owner._scriptId = Marshal.PtrToStringUni(id);
             Ready.TrySetResult();
         }
     }
 
     [GeneratedComClass]
-    private sealed partial class NewWindowHandler(WindowsBrowserDownloadHandler owner, Func<Uri, Uri?, BrowserReferrerPolicy, bool> open) : INewWindowHandler
+    private sealed partial class NewWindowHandler(
+        WindowsBrowserDownloadHandler owner,
+        Func<Uri, Uri?, BrowserReferrerPolicy, bool> open
+    ) : INewWindowHandler
     {
         public unsafe void Invoke(nint sender, nint args)
         {
-            if (!Uri.TryCreate(GetString(args, 3), UriKind.Absolute, out Uri? uri)) return;
+            if (!Uri.TryCreate(GetString(args, 3), UriKind.Absolute, out Uri? uri))
+                return;
             (Uri Source, BrowserReferrerPolicy Policy)? referrer = null;
             nint named = 0;
             try
@@ -96,8 +125,15 @@ internal sealed partial class WindowsBrowserDownloadHandler
                     referrer = owner.ReadWindowReferrer(named, decision);
                 }
             }
-            catch (Exception ex) { ReportWindowReferrerError(ex); }
-            finally { if (named != 0) Marshal.Release(named); }
+            catch (Exception ex)
+            {
+                ReportWindowReferrerError(ex);
+            }
+            finally
+            {
+                if (named != 0)
+                    Marshal.Release(named);
+            }
             if (open(uri, referrer?.Source, referrer?.Policy ?? BrowserReferrerPolicy.NoReferrer))
                 _ = ((delegate* unmanaged[Stdcall]<nint, int, int>)Method(args, 6))(args, 1); // put_Handled
         }
@@ -110,7 +146,8 @@ internal sealed partial class WindowsBrowserDownloadHandler
         records.RemoveAll(record => Environment.TickCount64 - record.Time > 2000);
         int index = records.FindIndex(record => record.Name == name && record.Url == uri.AbsoluteUri);
         decision = index < 0 ? null : records[index].Decision;
-        if (index < 0) return false;
+        if (index < 0)
+            return false;
         records.RemoveAt(index);
         return true;
     }
@@ -118,7 +155,8 @@ internal sealed partial class WindowsBrowserDownloadHandler
     private static void RememberWindowDecision(List<WindowDecision> records, string name, Uri uri, string? decision)
     {
         records.RemoveAll(record => Environment.TickCount64 - record.Time > 2000);
-        if (records.Count >= 16) records.RemoveAt(0);
+        if (records.Count >= 16)
+            records.RemoveAt(0);
         records.Add(new WindowDecision(name, uri.AbsoluteUri, decision, Environment.TickCount64));
     }
 
@@ -131,18 +169,27 @@ internal sealed partial class WindowsBrowserDownloadHandler
             {
                 using JsonDocument document = JsonDocument.Parse(GetString(args, 4) ?? "null");
                 JsonElement root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object
-                    || !root.TryGetProperty("beutlWindow", out var marker) || marker.ValueKind != JsonValueKind.String
+                if (
+                    root.ValueKind != JsonValueKind.Object
+                    || !root.TryGetProperty("beutlWindow", out var marker)
+                    || marker.ValueKind != JsonValueKind.String
                     || marker.GetString() != owner._windowTarget
-                    || !Uri.TryCreate(GetString(args, 3), UriKind.Absolute, out Uri? source) || source != owner.GetDocument()
-                    || !root.TryGetProperty("name", out var target) || target.ValueKind != JsonValueKind.String
+                    || !Uri.TryCreate(GetString(args, 3), UriKind.Absolute, out Uri? source)
+                    || source != owner.GetDocument()
+                    || !root.TryGetProperty("name", out var target)
+                    || target.ValueKind != JsonValueKind.String
                     || !IsPageWindowName(target.GetString())
-                    || !root.TryGetProperty("url", out var address) || address.ValueKind != JsonValueKind.String
+                    || !root.TryGetProperty("url", out var address)
+                    || address.ValueKind != JsonValueKind.String
                     || !Uri.TryCreate(address.GetString(), UriKind.Absolute, out Uri? uri)
-                    || !root.TryGetProperty("decision", out var value) || value.ValueKind is not (JsonValueKind.Null or JsonValueKind.String)) return;
+                    || !root.TryGetProperty("decision", out var value)
+                    || value.ValueKind is not (JsonValueKind.Null or JsonValueKind.String)
+                )
+                    return;
                 string name = target.GetString()!;
                 string? decision = value.GetString();
-                if (decision != null && !owner.IsWindowTarget(decision)) return;
+                if (decision != null && !owner.IsWindowTarget(decision))
+                    return;
                 // A late message belongs to the window already handled without a referrer, not the next one.
                 if (!TakeWindowDecision(owner._unmatchedWindows, name, uri, out _))
                 {
@@ -151,7 +198,10 @@ internal sealed partial class WindowsBrowserDownloadHandler
                     RememberWindowDecision(owner._windowDecisions, name, uri, decision);
                 }
             }
-            catch (Exception ex) { ReportWindowReferrerError(ex); }
+            catch (Exception ex)
+            {
+                ReportWindowReferrerError(ex);
+            }
         }
     }
 
@@ -165,37 +215,50 @@ internal sealed partial class WindowsBrowserDownloadHandler
 
     private (Uri Source, BrowserReferrerPolicy Policy)? ReadWindowReferrer(nint named, string? decision)
     {
-        if (!IsWindowTarget(decision)) return null;
+        if (!IsWindowTarget(decision))
+            return null;
         bool inherit = decision == _windowTarget + "-document";
         bool sameOrigin = decision == _windowTarget + "-same-origin";
         nint frame = GetObject(named, 12);
-        if (frame == 0) return null;
+        if (frame == 0)
+            return null;
         try
         {
-            if (!Uri.TryCreate(GetString(frame, 4), UriKind.Absolute, out Uri? source)) return null;
-            if (!inherit) return (source, sameOrigin ? BrowserReferrerPolicy.SameOrigin : BrowserReferrerPolicy.Origin);
+            if (!Uri.TryCreate(GetString(frame, 4), UriKind.Absolute, out Uri? source))
+                return null;
+            if (!inherit)
+                return (source, sameOrigin ? BrowserReferrerPolicy.SameOrigin : BrowserReferrerPolicy.Origin);
             // History changes the displayed URL, but the committed document keeps its HTTP response policy.
-            if (source != GetDocument() || DocumentReferrerPolicy is not { } policy) return null;
+            if (source != GetDocument() || DocumentReferrerPolicy is not { } policy)
+                return null;
             return (source, policy);
         }
-        finally { Marshal.Release(frame); }
+        finally
+        {
+            Marshal.Release(frame);
+        }
     }
 
     private static bool IsMainFrame(nint named)
     {
-        nint frame = 0, info = 0;
+        nint frame = 0,
+            info = 0;
         try
         {
             frame = GetObject(named, 12);
-            if (frame == 0) return false;
+            if (frame == 0)
+                return false;
             var iid = new Guid("56F85CFA-72C4-11EE-B962-0242AC120002"); // ICoreWebView2FrameInfo2
-            if (Marshal.QueryInterface(frame, in iid, out info) < 0) return false;
+            if (Marshal.QueryInterface(frame, in iid, out info) < 0)
+                return false;
             return GetValue<int>(info, 7) == 1; // COREWEBVIEW2_FRAME_KIND_MAIN_FRAME
         }
         finally
         {
-            if (info != 0) Marshal.Release(info);
-            if (frame != 0) Marshal.Release(frame);
+            if (info != 0)
+                Marshal.Release(info);
+            if (frame != 0)
+                Marshal.Release(frame);
         }
     }
 
@@ -213,7 +276,8 @@ internal sealed partial class WindowsBrowserDownloadHandler
         {
             owner._windowDecisions.Clear();
             owner._unmatchedWindows.Clear();
-            owner._committedDocument = owner._pendingDocument is { } pending && pending.Address == owner.GetDocument() ? pending : null;
+            owner._committedDocument =
+                owner._pendingDocument is { } pending && pending.Address == owner.GetDocument() ? pending : null;
         }
     }
 
@@ -223,15 +287,24 @@ internal sealed partial class WindowsBrowserDownloadHandler
         public unsafe void Invoke(nint sender, nint args)
         {
             owner.RecordDownloadResponse(args);
-            nint request = 0, requestHeaders = 0, response = 0, responseHeaders = 0;
+            nint request = 0,
+                requestHeaders = 0,
+                response = 0,
+                responseHeaders = 0;
             try
             {
-                if (owner._pendingDocument is not { Policy: null } pending) return;
+                if (owner._pendingDocument is not { Policy: null } pending)
+                    return;
                 request = GetObject(args, 3);
-                if (!Uri.TryCreate(GetString(request, 3), UriKind.Absolute, out Uri? page) || page != pending.Address) return;
+                if (!Uri.TryCreate(GetString(request, 3), UriKind.Absolute, out Uri? page) || page != pending.Address)
+                    return;
                 // Subresources and inline frames can have different policies, even at the same URL.
                 requestHeaders = GetObject(request, 9);
-                if (GetDestination(requestHeaders) is not { } destination || owner.ResolveDestination(destination, page) != "document") return;
+                if (
+                    GetDestination(requestHeaders) is not { } destination
+                    || owner.ResolveDestination(destination, page) != "document"
+                )
+                    return;
                 response = GetObject(args, 4);
                 responseHeaders = GetObject(response, 3);
                 pending.Policy = ReadDocumentPolicy(responseHeaders);
@@ -243,10 +316,14 @@ internal sealed partial class WindowsBrowserDownloadHandler
             }
             finally
             {
-                if (responseHeaders != 0) Marshal.Release(responseHeaders);
-                if (response != 0) Marshal.Release(response);
-                if (requestHeaders != 0) Marshal.Release(requestHeaders);
-                if (request != 0) Marshal.Release(request);
+                if (responseHeaders != 0)
+                    Marshal.Release(responseHeaders);
+                if (response != 0)
+                    Marshal.Release(response);
+                if (requestHeaders != 0)
+                    Marshal.Release(requestHeaders);
+                if (request != 0)
+                    Marshal.Release(request);
             }
         }
 
@@ -255,127 +332,151 @@ internal sealed partial class WindowsBrowserDownloadHandler
             // GetHeader returns only the first value. Chromium applies the last recognized token across all lines.
             nint iterator = 0;
             fixed (char* key = "Referrer-Policy")
-                Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, char*, nint*, int>)Method(headers, 6))(headers, key, &iterator));
+                Marshal.ThrowExceptionForHR(
+                    ((delegate* unmanaged[Stdcall]<nint, char*, nint*, int>)Method(headers, 6))(headers, key, &iterator)
+                );
             try
             {
                 BrowserReferrerPolicy policy = BrowserReferrerPolicy.Origin;
                 int more;
-                Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, int*, int>)Method(iterator, 4))(iterator, &more));
+                Marshal.ThrowExceptionForHR(
+                    ((delegate* unmanaged[Stdcall]<nint, int*, int>)Method(iterator, 4))(iterator, &more)
+                );
                 while (more != 0)
                 {
-                    nint name = 0, value = 0;
+                    nint name = 0,
+                        value = 0;
                     try
                     {
-                        Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint*, nint*, int>)Method(iterator, 3))(iterator, &name, &value));
-                        policy = BrowserMediaDownload.ParseReferrerPolicyHeader(Marshal.PtrToStringUni(value), policy) ?? policy;
+                        Marshal.ThrowExceptionForHR(
+                            ((delegate* unmanaged[Stdcall]<nint, nint*, nint*, int>)Method(iterator, 3))(
+                                iterator,
+                                &name,
+                                &value
+                            )
+                        );
+                        policy = BrowserMediaDownload.ParseReferrerPolicyHeader(Marshal.PtrToStringUni(value), policy)
+                            ?? policy;
                     }
-                    finally { Marshal.FreeCoTaskMem(name); Marshal.FreeCoTaskMem(value); }
-                    Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, int*, int>)Method(iterator, 5))(iterator, &more));
+                    finally
+                    {
+                        Marshal.FreeCoTaskMem(name);
+                        Marshal.FreeCoTaskMem(value);
+                    }
+                    Marshal.ThrowExceptionForHR(
+                        ((delegate* unmanaged[Stdcall]<nint, int*, int>)Method(iterator, 5))(iterator, &more)
+                    );
                 }
                 return policy;
             }
-            finally { Marshal.Release(iterator); }
+            finally
+            {
+                Marshal.Release(iterator);
+            }
         }
     }
 
     // WebView2 omits Referer from NewWindowRequested. Carry the decision in the native request's
     // target name when safe, or post it before a name that might belong to an existing frame is used.
-    private static string WindowScript(string target) => BrowserReferrerPolicyScript.Source + "\n" + $$"""
-        (() => {
-            if (!['https:', 'http:'].includes(location.protocol) || self.origin === 'null') return;
-            const allowed = '{{target}}';
+    private static string WindowScript(string target) =>
+        BrowserReferrerPolicyScript.Source
+        + "\n"
+        + $$"""
+            (() => {
+                if (!['https:', 'http:'].includes(location.protocol) || self.origin === 'null') return;
+                const allowed = '{{target}}';
 
-            function windowTarget(url, link) {
-                if (!['https:', 'http:'].includes(url.protocol) || link?.rel.toLowerCase().split(/\s+/).includes('noreferrer')) return null;
-                const policy = link?.referrerPolicy || window.__beutlReferrerPolicy();
-                if (!policy) return self === top ? allowed + '-document' : null;
-                if (policy === 'same-origin') return url.origin === self.origin ? allowed + '-same-origin' : null;
-                return policy === 'no-referrer' ? null : allowed;
-            }
-            function opensNewContext(target, noopener) {
-                if (!target) return false;
-                if (target.toLowerCase() === '_blank') return true;
-                if (target.startsWith('_')) return false;
-                if (noopener) return true;
-                // Beutl opens popups in independent WebViews. Keep the native name if a frame might already own it.
-                try {
-                    if (top.opener) return null;
-                    const frames = [top];
-                    while (frames.length) {
-                        const frame = frames.pop();
-                        if (frame.name === target) return false;
-                        for (let i = 0; i < frame.length; i++) frames.push(frame[i]);
+                function windowTarget(url, link) {
+                    if (!['https:', 'http:'].includes(url.protocol) || link?.rel.toLowerCase().split(/\s+/).includes('noreferrer')) return null;
+                    const policy = link?.referrerPolicy || window.__beutlReferrerPolicy();
+                    if (!policy) return self === top ? allowed + '-document' : null;
+                    if (policy === 'same-origin') return url.origin === self.origin ? allowed + '-same-origin' : null;
+                    return policy === 'no-referrer' ? null : allowed;
+                }
+                function opensNewContext(target, noopener) {
+                    if (!target) return false;
+                    if (target.toLowerCase() === '_blank') return true;
+                    if (target.startsWith('_')) return false;
+                    if (noopener) return true;
+                    // Beutl opens popups in independent WebViews. Keep the native name if a frame might already own it.
+                    try {
+                        if (top.opener) return null;
+                        const frames = [top];
+                        while (frames.length) {
+                            const frame = frames.pop();
+                            if (frame.name === target) return false;
+                            for (let i = 0; i < frame.length; i++) frames.push(frame[i]);
+                        }
+                        return true;
+                    } catch { return null; } // A cross-origin frame can hide a named target.
+                }
+                function postWindow(name, url, decision) {
+                    // Frames without the host bridge keep the native name and the host's no-referrer fallback.
+                    if (name && !name.startsWith('_')) window.chrome?.webview?.postMessage({beutlWindow: allowed, name, url, decision});
+                }
+                const open = window.open;
+                window.open = function(url, target, features) {
+                    if (this && this !== window || !url) return Reflect.apply(open, this, arguments);
+                    let destination;
+                    try { destination = new URL(url, document.baseURI); } catch { return Reflect.apply(open, this, arguments); }
+                    const flags = new Map();
+                    const tokens = /([^\t\n\f\r ,=]+)(?:[\t\n\f\r ]*=[\t\n\f\r =]*([^\t\n\f\r ,=]*))?/g;
+                    for (const [, key, value] of String(features ?? '').toLowerCase().matchAll(tokens)) {
+                        if (key === 'noopener' || key === 'noreferrer')
+                            flags.set(key, !value || value === 'yes' || value === 'true' || !!parseInt(value, 10));
                     }
-                    return true;
-                } catch { return null; } // A cross-origin frame can hide a named target.
-            }
-            function postWindow(name, url, decision) {
-                // Frames without the host bridge keep the native name and the host's no-referrer fallback.
-                if (name && !name.startsWith('_')) window.chrome?.webview?.postMessage({beutlWindow: allowed, name, url, decision});
-            }
-            const open = window.open;
-            window.open = function(url, target, features) {
-                if (this && this !== window || !url) return Reflect.apply(open, this, arguments);
-                let destination;
-                try { destination = new URL(url, document.baseURI); } catch { return Reflect.apply(open, this, arguments); }
-                const flags = new Map();
-                const tokens = /([^\t\n\f\r ,=]+)(?:[\t\n\f\r ]*=[\t\n\f\r =]*([^\t\n\f\r ,=]*))?/g;
-                for (const [, key, value] of String(features ?? '').toLowerCase().matchAll(tokens)) {
-                    if (key === 'noopener' || key === 'noreferrer')
-                        flags.set(key, !value || value === 'yes' || value === 'true' || !!parseInt(value, 10));
-                }
-                const destinationTarget = target === undefined || target === '' ? '_blank' : String(target);
-                const context = opensNewContext(destinationTarget, flags.get('noopener'));
-                const decision = !flags.get('noreferrer') ? windowTarget(destination) : null;
-                const name = context === true && decision;
-                if (!name && context !== false) postWindow(destinationTarget, destination.href, decision);
-                return name ? open.call(window, destination.href, name, features) : Reflect.apply(open, this, arguments);
-            };
-            const pendingTargets = new WeakMap();
-            function markLink(link) {
-                const pending = pendingTargets.get(link);
-                const target = link.getAttribute('target');
-                const original = pending?.assigned === target ? pending.original : target;
-                const effectiveTarget = original ?? document.querySelector('base[target]')?.target ?? '';
-                const noopener = link.rel.toLowerCase().split(/[\t\n\f\r ]+/).includes('noopener');
-                const context = opensNewContext(effectiveTarget, noopener);
-                const decision = windowTarget(new URL(link.href), link);
-                const name = context === true && decision;
-                if (!name && context !== false) postWindow(effectiveTarget, link.href, decision);
-                if (!name && !pending) return;
-                const mark = {original, assigned: name || effectiveTarget};
-                pendingTargets.set(link, mark);
-                link.target = mark.assigned;
-                setTimeout(() => {
-                    if (pendingTargets.get(link) !== mark) return;
-                    pendingTargets.delete(link);
-                    if (link.target !== mark.assigned) return;
-                    if (original === null) link.removeAttribute('target');
-                    else link.target = original;
-                }, 0);
-            }
-            window.addEventListener('click', event => {
-                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                const path = event.composedPath();
-                const link = path.find(node => node instanceof HTMLAnchorElement || node instanceof HTMLAreaElement);
-                if (!link) return;
-                // stopPropagation still activates the link. Read after the page's handlers on the node where dispatch ends.
-                const listeners = new AbortController();
-                const afterPage = current => {
-                    if (current !== event) return;
-                    if (!event.cancelBubble && (event.currentTarget !== window || event.eventPhase !== Event.BUBBLING_PHASE)) return;
-                    listeners.abort();
-                    if (!event.defaultPrevented && link.hasAttribute('href') && !link.hasAttribute('download'))
-                        markLink(link);
+                    const destinationTarget = target === undefined || target === '' ? '_blank' : String(target);
+                    const context = opensNewContext(destinationTarget, flags.get('noopener'));
+                    const decision = !flags.get('noreferrer') ? windowTarget(destination) : null;
+                    const name = context === true && decision;
+                    if (!name && context !== false) postWindow(destinationTarget, destination.href, decision);
+                    return name ? open.call(window, destination.href, name, features) : Reflect.apply(open, this, arguments);
                 };
-                for (const node of path) {
-                    node.addEventListener('click', afterPage, {capture:true, signal:listeners.signal});
-                    node.addEventListener('click', afterPage, {signal:listeners.signal});
+                const pendingTargets = new WeakMap();
+                function markLink(link) {
+                    const pending = pendingTargets.get(link);
+                    const target = link.getAttribute('target');
+                    const original = pending?.assigned === target ? pending.original : target;
+                    const effectiveTarget = original ?? document.querySelector('base[target]')?.target ?? '';
+                    const noopener = link.rel.toLowerCase().split(/[\t\n\f\r ]+/).includes('noopener');
+                    const context = opensNewContext(effectiveTarget, noopener);
+                    const decision = windowTarget(new URL(link.href), link);
+                    const name = context === true && decision;
+                    if (!name && context !== false) postWindow(effectiveTarget, link.href, decision);
+                    if (!name && !pending) return;
+                    const mark = {original, assigned: name || effectiveTarget};
+                    pendingTargets.set(link, mark);
+                    link.target = mark.assigned;
+                    setTimeout(() => {
+                        if (pendingTargets.get(link) !== mark) return;
+                        pendingTargets.delete(link);
+                        if (link.target !== mark.assigned) return;
+                        if (original === null) link.removeAttribute('target');
+                        else link.target = original;
+                    }, 0);
                 }
-                setTimeout(() => listeners.abort(), 0);
-            }, true);
-        })()
-        """;
+                window.addEventListener('click', event => {
+                    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    const path = event.composedPath();
+                    const link = path.find(node => node instanceof HTMLAnchorElement || node instanceof HTMLAreaElement);
+                    if (!link) return;
+                    // stopPropagation still activates the link. Read after the page's handlers on the node where dispatch ends.
+                    const listeners = new AbortController();
+                    const afterPage = current => {
+                        if (current !== event) return;
+                        if (!event.cancelBubble && (event.currentTarget !== window || event.eventPhase !== Event.BUBBLING_PHASE)) return;
+                        listeners.abort();
+                        if (!event.defaultPrevented && link.hasAttribute('href') && !link.hasAttribute('download'))
+                            markLink(link);
+                    };
+                    for (const node of path) {
+                        node.addEventListener('click', afterPage, {capture:true, signal:listeners.signal});
+                        node.addEventListener('click', afterPage, {signal:listeners.signal});
+                    }
+                    setTimeout(() => listeners.abort(), 0);
+                }, true);
+            })()
+            """;
 }
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ManagedObjectWrapper)]

@@ -21,21 +21,21 @@ public static class EditFlash
             new KeyFrame { Cue = new Cue(0.12), Setters = { new Setter(Visual.OpacityProperty, 1d) } },
             new KeyFrame { Cue = new Cue(0.65), Setters = { new Setter(Visual.OpacityProperty, 1d) } },
             new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Visual.OpacityProperty, 0d) } },
-        }
+        },
     };
 
     public static void Run(Control target)
     {
-        if (AdornerLayer.GetAdornerLayer(target) is not { } layer
-            || TopLevel.GetTopLevel(target) is not { } topLevel)
+        if (AdornerLayer.GetAdornerLayer(target) is not { } layer || TopLevel.GetTopLevel(target) is not { } topLevel)
         {
             return;
         }
 
-        Color color = target.TryFindResource("SystemAccentColor", target.ActualThemeVariant, out object? resource)
-                      && resource is Color accent
-            ? accent
-            : Colors.DodgerBlue;
+        Color color =
+            target.TryFindResource("SystemAccentColor", target.ActualThemeVariant, out object? resource)
+            && resource is Color accent
+                ? accent
+                : Colors.DodgerBlue;
         var outline = new Border
         {
             BorderBrush = new SolidColorBrush(color),
@@ -43,7 +43,7 @@ public static class EditFlash
             Background = new SolidColorBrush(color, 0.2),
             CornerRadius = new CornerRadius(4),
             IsHitTestVisible = false,
-            Opacity = 0
+            Opacity = 0,
         };
         AdornerLayer.SetAdornedElement(outline, target);
         layer.Children.Add(outline);

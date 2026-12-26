@@ -49,6 +49,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     // Menu items constructed lazily on first Menu_Opening so creating property rows does not build 35+ flyout items.
     private FAMenuFlyoutItem? resetItem;
+
     // These four are only in the menu of a field.
     private FAMenuFlyoutItem? startMovementItem;
     private FAMenuFlyoutItem? hostCommandItem;
@@ -118,46 +119,64 @@ public sealed partial class PropertyEditorMenu : UserControl
     internal void OpenFrom(Control field)
     {
         field.ContextFlyout = MenuFlyout;
-        field.AddHandler(PointerPressedEvent, (_, e) =>
-        {
-            if (e.GetCurrentPoint(field).Properties.IsRightButtonPressed && !field.IsKeyboardFocusWithin)
-                e.Handled = true;
-        }, RoutingStrategies.Tunnel);
+        field.AddHandler(
+            PointerPressedEvent,
+            (_, e) =>
+            {
+                if (e.GetCurrentPoint(field).Properties.IsRightButtonPressed && !field.IsKeyboardFocusWithin)
+                    e.Handled = true;
+            },
+            RoutingStrategies.Tunnel
+        );
     }
 
     public PropertyEditorMenu()
     {
         InitializeComponent();
-        Bind(ToolTip.TipProperty, this.GetObservable(DataContextProperty)
-            .Select(v => v is PropertyEditorViewModel viewModel
-                ? ObserveTipState(viewModel)
-                : Observable.ReturnThenNever<string?>(null))
-            .Switch()
-            .CombineLatest(_markerTip, JoinTips));
+        Bind(
+            ToolTip.TipProperty,
+            this.GetObservable(DataContextProperty)
+                .Select(v =>
+                    v is PropertyEditorViewModel viewModel
+                        ? ObserveTipState(viewModel)
+                        : Observable.ReturnThenNever<string?>(null)
+                )
+                .Switch()
+                .CombineLatest(_markerTip, JoinTips)
+        );
     }
 
     // The editor of the row's own property: the one the menu's DataContext belongs to, or the row's own when the row
     // shows another property's editor.
     private static PropertyEditorViewModel RowEditor(PropertyEditorViewModel model) => model.LinkedFrom ?? model;
 
-    private IObservable<string?> ObserveTipState(PropertyEditorViewModel viewModel)
-        => IsField ? ObserveFieldTip(viewModel) : ObserveRowTip(viewModel);
+    private IObservable<string?> ObserveTipState(PropertyEditorViewModel viewModel) =>
+        IsField ? ObserveFieldTip(viewModel) : ObserveRowTip(viewModel);
 
     // Says what a click does: the menu is a right click away on every field, so the tip leaves that out.
-    private static IObservable<string?> ObserveFieldTip(PropertyEditorViewModel viewModel)
-        => viewModel.IsAtKeyFrame.CombineLatest(viewModel.HasAnimation, ObserveExpressionState(viewModel),
-            (atKeyFrame, hasAnimation, expression) => hasAnimation || expression is null
-                ? atKeyFrame ? CommandNames.RemoveKeyFrame : CommandNames.InsertKeyFrame
-                : expression);
+    private static IObservable<string?> ObserveFieldTip(PropertyEditorViewModel viewModel) =>
+        viewModel.IsAtKeyFrame.CombineLatest(
+            viewModel.HasAnimation,
+            ObserveExpressionState(viewModel),
+            (atKeyFrame, hasAnimation, expression) =>
+                hasAnimation || expression is null
+                    ? atKeyFrame
+                        ? CommandNames.RemoveKeyFrame
+                        : CommandNames.InsertKeyFrame
+                    : expression
+        );
 
-    private static IObservable<string?> ObserveRowTip(PropertyEditorViewModel viewModel)
-        => viewModel.HasAnimation.CombineLatest(ObserveExpressionState(viewModel), (hasAnimation, expression) =>
+    private static IObservable<string?> ObserveRowTip(PropertyEditorViewModel viewModel) =>
+        viewModel.HasAnimation.CombineLatest(ObserveExpressionState(viewModel), (hasAnimation, expression) =>
         {
-            if (!hasAnimation && expression is null) return null;
+            if (!hasAnimation && expression is null)
+                return null;
 
             string tip = $"- {MessageStrings.RightClickToShowMenu}";
-            if (hasAnimation) tip += $"\n- {MessageStrings.AnimationIsEnabled}";
-            if (expression is not null) tip += $"\n- {expression}";
+            if (hasAnimation)
+                tip += $"\n- {MessageStrings.AnimationIsEnabled}";
+            if (expression is not null)
+                tip += $"\n- {expression}";
             return tip;
         });
 
@@ -168,30 +187,42 @@ public sealed partial class PropertyEditorMenu : UserControl
         if (viewModel.LinkedFrom is not null)
             return DescribeLink(viewModel.EngineProperties.FirstOrDefault());
 
-        return viewModel.HasExpression
-            .CombineLatest(viewModel.HasLink, (hasExpression, hasLink) => (hasExpression, hasLink))
-            .Select(state => state.hasLink && viewModel.EngineProperties.FirstOrDefault() is { } property
-                ? PropertyLinks.ObserveEdited(property).Select(DescribeLink).Switch()
-                : Observable.ReturnThenNever(state.hasExpression ? MessageStrings.ExpressionIsSet : null))
+        return viewModel
+            .HasExpression.CombineLatest(viewModel.HasLink, (hasExpression, hasLink) => (hasExpression, hasLink))
+            .Select(state =>
+                state.hasLink && viewModel.EngineProperties.FirstOrDefault() is { } property
+                    ? PropertyLinks.ObserveEdited(property).Select(DescribeLink).Switch()
+                    : Observable.ReturnThenNever(state.hasExpression ? MessageStrings.ExpressionIsSet : null)
+            )
             .Switch();
     }
 
     // The properties that a row joins follow those of one object, so the first says what they follow.
     private static IObservable<string?> DescribeLink(IProperty? followed)
     {
-        if (followed is null) return Observable.ReturnThenNever<string?>(MessageStrings.LinkedPropertyNotInScene);
+        if (followed is null)
+            return Observable.ReturnThenNever<string?>(MessageStrings.LinkedPropertyNotInScene);
 
         if (SceneInput.Find(followed) is { } input)
         {
-            return input.Name.GetObservable()
+            return input
+                .Name.GetObservable()
                 .Select(name => string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToSceneInput, name));
         }
 
         string property = Property.GetLocalizedName(followed);
         return ToolTabHeaderHelper
-            .ObserveElementLabel((followed.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true))
-            .Select(label => string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty,
-                property, string.IsNullOrWhiteSpace(label) ? Strings.Element : label));
+            .ObserveElementLabel(
+                (followed.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
+            )
+            .Select(label =>
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    MessageStrings.LinkedToProperty,
+                    property,
+                    string.IsNullOrWhiteSpace(label) ? Strings.Element : label
+                )
+            );
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -214,8 +245,8 @@ public sealed partial class PropertyEditorMenu : UserControl
             PropertyEditorViewModel own = RowEditor(model);
             if (own.GetService<IPropertyLinkSelection>() is { } linkSelection)
             {
-                _linkFailureSubscription = linkSelection.Failure
-                    .Where(failure => failure.Source.Matches(own))
+                _linkFailureSubscription = linkSelection
+                    .Failure.Where(failure => failure.Source.Matches(own))
                     .Subscribe(failure => ShowLinkFailure(own, failure.Error));
                 model.Own(_linkFailureSubscription);
             }
@@ -235,12 +266,18 @@ public sealed partial class PropertyEditorMenu : UserControl
     {
         _fieldSubscription?.Dispose();
         _fieldSubscription = null;
-        if (!IsField || model is null) return;
+        if (!IsField || model is null)
+            return;
 
         bool animates = model.PropertyAdapter is IAnimatablePropertyAdapter;
-        _fieldSubscription = model.HasAnimation
-            .CombineLatest(model.HasExpression, model.IsLinked, _markerTip,
-                (hasAnimation, hasExpression, linked, markers) => hasAnimation || hasExpression || linked || markers is not null)
+        _fieldSubscription = model
+            .HasAnimation.CombineLatest(
+                model.HasExpression,
+                model.IsLinked,
+                _markerTip,
+                (hasAnimation, hasExpression, linked, markers) =>
+                    hasAnimation || hasExpression || linked || markers is not null
+            )
             .Subscribe(says => IsVisible = says || (ShowsAtRest && animates));
         model.Own(_fieldSubscription);
     }
@@ -249,7 +286,8 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     internal void EnsureMenuInitialized()
     {
-        if (_menuInitialized) return;
+        if (_menuInitialized)
+            return;
         _menuInitialized = true;
 
         resetItem = new FAMenuFlyoutItem
@@ -260,12 +298,8 @@ public sealed partial class PropertyEditorMenu : UserControl
             [!InputElement.IsEnabledProperty] = new MultiBinding
             {
                 Converter = BoolConverters.And,
-                Bindings =
-                {
-                    new ReflectionBinding("CanEdit.Value"),
-                    new ReflectionBinding("CanReset")
-                }
-            }
+                Bindings = { new ReflectionBinding("CanEdit.Value"), new ReflectionBinding("CanReset") },
+            },
         };
 
         matchOtherElementsItem = new FAMenuFlyoutItem
@@ -280,9 +314,9 @@ public sealed partial class PropertyEditorMenu : UserControl
                 Bindings =
                 {
                     new ReflectionBinding("ValueDifference.Value") { Converter = ObjectConverters.IsNotNull },
-                    new ReflectionBinding("CanMatchOtherElements")
-                }
-            }
+                    new ReflectionBinding("CanMatchOtherElements"),
+                },
+            },
         };
 
         separateComponentsItem = new FAMenuFlyoutItem
@@ -290,7 +324,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(separateComponentsItem),
             IsVisible = false,
             Text = Strings.SeparateComponents,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
         separateComponentsItem.Click += SeparateComponents_Click;
 
@@ -300,7 +334,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             IsVisible = false,
             Text = Strings.UnseparateComponents,
             [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanUnseparateComponents.Value"),
-            [!ToolTip.TipProperty] = new ReflectionBinding("UnseparateComponentsDescription")
+            [!ToolTip.TipProperty] = new ReflectionBinding("UnseparateComponentsDescription"),
         };
         ToolTip.SetShowOnDisabled(unseparateComponentsItem, true);
         unseparateComponentsItem.Click += UnseparateComponents_Click;
@@ -309,7 +343,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(editAnimationItem),
             Text = Strings.EditAnimation,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
         editAnimationItem.Click += EditAnimation_Click;
 
@@ -317,7 +351,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(editInlineAnimationItem),
             Text = Strings.EditAnimationInInlineView,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
         editInlineAnimationItem.Click += EditInlineAnimation_Click;
 
@@ -325,7 +359,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(removeAnimationItem),
             Text = CommandNames.DeleteAnimation,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanRemoveAnimation.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanRemoveAnimation.Value"),
         };
         removeAnimationItem.Click += RemoveAnimation_Click;
 
@@ -334,7 +368,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(lutFoldersMenu),
             IsVisible = false,
-            Text = Strings.LutLibraryFolders
+            Text = Strings.LutLibraryFolders,
         };
 
         toggleLivePreview = new FAToggleMenuFlyoutItem
@@ -342,7 +376,10 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(toggleLivePreview),
             IsVisible = false,
             Text = Strings.EnableLivePreview,
-            [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsLivePreviewEnabled.Value") { Mode = BindingMode.TwoWay }
+            [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsLivePreviewEnabled.Value")
+            {
+                Mode = BindingMode.TwoWay,
+            },
         };
 
         uniformEditorToggle = new FAToggleMenuFlyoutItem
@@ -350,7 +387,10 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(uniformEditorToggle),
             IsVisible = false,
             Text = IsField ? Strings.SameValueForAll : Strings.UniformValue,
-            [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsUniformEditorEnabled.Value") { Mode = BindingMode.TwoWay }
+            [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsUniformEditorEnabled.Value")
+            {
+                Mode = BindingMode.TwoWay,
+            },
         };
 
         expressionSeparator = new FAMenuFlyoutSeparator { Name = nameof(expressionSeparator), IsVisible = false };
@@ -359,7 +399,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(editExpressionItem),
             IsVisible = false,
             Text = Strings.EditExpression,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
         editExpressionItem.Click += EditExpression_Click;
 
@@ -374,9 +414,9 @@ public sealed partial class PropertyEditorMenu : UserControl
                 Bindings =
                 {
                     new ReflectionBinding("CanEditProperty.Value"),
-                    new ReflectionBinding("HasExpression.Value")
-                }
-            }
+                    new ReflectionBinding("HasExpression.Value"),
+                },
+            },
         };
         removeExpressionItem.Click += RemoveExpression_Click;
 
@@ -385,7 +425,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(linkToAnotherPropertyItem),
             IsVisible = false,
             Text = Strings.LinkToAnotherProperty,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
         linkToAnotherPropertyItem.Click += LinkToAnotherProperty_Click;
 
@@ -394,7 +434,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(linkToSceneInputMenu),
             IsVisible = false,
             Text = Strings.LinkToSceneInput,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
 
         unlinkSceneInputItem = new FAMenuFlyoutItem
@@ -402,7 +442,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(unlinkSceneInputItem),
             IsVisible = false,
             Text = Strings.Unlink,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
         unlinkSceneInputItem.Click += UnlinkSceneInput_Click;
 
@@ -411,7 +451,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(showConnectedPropertiesItem),
             IsVisible = false,
-            Text = Strings.ShowConnectedProperties
+            Text = Strings.ShowConnectedProperties,
         };
         showConnectedPropertiesItem.Click += ShowConnectedProperties_Click;
 
@@ -419,7 +459,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(renameSceneInputItem),
             IsVisible = false,
-            Text = Strings.Rename
+            Text = Strings.Rename,
         };
         renameSceneInputItem.Click += RenameSceneInput_Click;
 
@@ -428,7 +468,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(deleteSceneInputItem),
             IsVisible = false,
             Text = Strings.Delete,
-            IconSource = new FluentIconSource { Icon = Icon.Delete }
+            IconSource = new FluentIconSource { Icon = Icon.Delete },
         };
         deleteSceneInputItem.Click += DeleteSceneInput_Click;
 
@@ -437,7 +477,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(renameHtmlVariableItem),
             IsVisible = false,
-            Text = Strings.Rename
+            Text = Strings.Rename,
         };
         renameHtmlVariableItem.Click += RenameHtmlVariable_Click;
 
@@ -446,7 +486,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(deleteHtmlVariableItem),
             IsVisible = false,
             Text = Strings.Delete,
-            IconSource = new FluentIconSource { Icon = Icon.Delete }
+            IconSource = new FluentIconSource { Icon = Icon.Delete },
         };
         deleteHtmlVariableItem.Click += DeleteHtmlVariable_Click;
 
@@ -456,16 +496,20 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(addMarkerItem),
             IsVisible = false,
             Text = Strings.AddMarker,
-            IconSource = new FluentIconSource { Icon = Icon.Flag }
+            IconSource = new FluentIconSource { Icon = Icon.Flag },
         };
         addMarkerItem.Click += AddMarker_Click;
 
-        copyPropertyPathSeparator = new FAMenuFlyoutSeparator { Name = nameof(copyPropertyPathSeparator), IsVisible = false };
+        copyPropertyPathSeparator = new FAMenuFlyoutSeparator
+        {
+            Name = nameof(copyPropertyPathSeparator),
+            IsVisible = false,
+        };
         copyPropertyPathItem = new FAMenuFlyoutItem
         {
             Name = nameof(copyPropertyPathItem),
             IsVisible = false,
-            Text = Strings.CopyPropertyPath
+            Text = Strings.CopyPropertyPath,
         };
         copyPropertyPathItem.Click += CopyPropertyPath_Click;
 
@@ -473,7 +517,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(copyGetPropertyCodeItem),
             IsVisible = false,
-            Text = Strings.CopyGetPropertyCode
+            Text = Strings.CopyGetPropertyCode,
         };
         copyGetPropertyCodeItem.Click += CopyGetPropertyCode_Click;
 
@@ -481,14 +525,14 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(copyPropertyPathSubItem),
             IsVisible = false,
-            Text = Strings.CopyPropertyPath
+            Text = Strings.CopyPropertyPath,
         };
 
         copyGetPropertyCodeSubItem = new FAMenuFlyoutSubItem
         {
             Name = nameof(copyGetPropertyCodeSubItem),
             IsVisible = false,
-            Text = Strings.CopyGetPropertyCode
+            Text = Strings.CopyGetPropertyCode,
         };
 
         MenuFlyout.Items.Add(resetItem);
@@ -522,7 +566,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(copyGetPropertyCodeItem);
         MenuFlyout.Items.Add(copyPropertyPathSubItem);
         MenuFlyout.Items.Add(copyGetPropertyCodeSubItem);
-        if (IsField) ArrangeFieldMenu();
+        if (IsField)
+            ArrangeFieldMenu();
 
         SyncMenuForDataContext();
     }
@@ -536,11 +581,14 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(startMovementItem),
             Text = Strings.PropertyPanel_StartMovement,
             IconSource = new FluentIconSource { Icon = Icon.Diamond },
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEdit.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEdit.Value"),
         };
         startMovementItem.Click += (_, _) =>
         {
-            if (DataContext is PropertyEditorViewModel { IsDisposed: false } model && model.GetService<IEditorClock>() is { } clock)
+            if (
+                DataContext is PropertyEditorViewModel { IsDisposed: false } model
+                && model.GetService<IEditorClock>() is { } clock
+            )
                 model.StartAnimation(clock.CurrentTime.Value);
         };
         hostCommandItem = new FAMenuFlyoutItem { Name = nameof(hostCommandItem) };
@@ -551,7 +599,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         allPropertiesItem = new FAMenuFlyoutItem
         {
             Name = nameof(allPropertiesItem),
-            Text = Strings.PropertyPanel_ShowAllProperties
+            Text = Strings.PropertyPanel_ShowAllProperties,
         };
         allPropertiesItem.Click += (_, _) =>
         {
@@ -573,7 +621,8 @@ public sealed partial class PropertyEditorMenu : UserControl
     // What the field menu offers now.
     private void RefreshFieldMenu()
     {
-        if (startMovementItem is null) return;
+        if (startMovementItem is null)
+            return;
 
         var model = DataContext as PropertyEditorViewModel;
         bool moves = model?.HasAnimation.Value == true;
@@ -581,7 +630,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         editAnimationItem.IsVisible &= moves;
         editInlineAnimationItem!.IsVisible &= moves;
         removeAnimationItem!.IsVisible &= moves;
-        PropertyEditorHostCommand? command = model?.HostCommand is { } offered && offered.IsAvailable() ? offered : null;
+        PropertyEditorHostCommand? command =
+            model?.HostCommand is { } offered && offered.IsAvailable() ? offered : null;
         hostCommandItem!.IsVisible = command is not null;
         hostCommandItem.Text = command?.Text ?? "";
         hostCommandItem.IsEnabled = model?.CanEditProperty.Value == true;
@@ -598,7 +648,8 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void EnsureVideoMenusInitialized()
     {
-        if (transferInterpretationMenu is not null) return;
+        if (transferInterpretationMenu is not null)
+            return;
 
         FARadioMenuFlyoutItem TransferItem(VideoTransferInterpretation tag, string text)
         {
@@ -606,7 +657,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             {
                 GroupName = "TransferInterpretation",
                 Tag = tag,
-                Text = text
+                Text = text,
             };
             item.Click += TransferInterpretation_Click;
             return item;
@@ -617,13 +668,23 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = nameof(transferInterpretationMenu),
             IsVisible = false,
             Text = GraphicsStrings.SourceVideo_TransferInterpretation,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
-        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.Auto, GraphicsStrings.VideoTransfer_Auto));
-        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.QuickTime, GraphicsStrings.VideoTransfer_QuickTime));
-        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.Bt1886, GraphicsStrings.VideoTransfer_Bt1886));
-        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.Srgb, GraphicsStrings.VideoTransfer_Srgb));
-        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.Bt709Scene, GraphicsStrings.VideoTransfer_Bt709Scene));
+        transferInterpretationMenu.Items.Add(
+            TransferItem(VideoTransferInterpretation.Auto, GraphicsStrings.VideoTransfer_Auto)
+        );
+        transferInterpretationMenu.Items.Add(
+            TransferItem(VideoTransferInterpretation.QuickTime, GraphicsStrings.VideoTransfer_QuickTime)
+        );
+        transferInterpretationMenu.Items.Add(
+            TransferItem(VideoTransferInterpretation.Bt1886, GraphicsStrings.VideoTransfer_Bt1886)
+        );
+        transferInterpretationMenu.Items.Add(
+            TransferItem(VideoTransferInterpretation.Srgb, GraphicsStrings.VideoTransfer_Srgb)
+        );
+        transferInterpretationMenu.Items.Add(
+            TransferItem(VideoTransferInterpretation.Bt709Scene, GraphicsStrings.VideoTransfer_Bt709Scene)
+        );
 
         FARadioMenuFlyoutItem DeinterlaceItem(string groupName, object tag, string text)
         {
@@ -631,7 +692,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             {
                 GroupName = groupName,
                 Tag = tag,
-                Text = text
+                Text = text,
             };
             item.Click += DeinterlaceOption_Click;
             return item;
@@ -641,45 +702,81 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(deinterlaceStatusItem),
             IsEnabled = false,
-            IsVisible = false
+            IsVisible = false,
         };
 
         deinterlaceFieldOrderMenu = new FAMenuFlyoutSubItem
         {
             Name = nameof(deinterlaceFieldOrderMenu),
-            Text = GraphicsStrings.SourceVideo_DeinterlaceFieldOrder
+            Text = GraphicsStrings.SourceVideo_DeinterlaceFieldOrder,
         };
-        deinterlaceFieldOrderMenu.Items.Add(DeinterlaceItem("DeinterlaceFieldOrder", DeinterlaceFieldOrder.Auto, GraphicsStrings.VideoDeinterlace_Auto));
-        deinterlaceFieldOrderMenu.Items.Add(DeinterlaceItem("DeinterlaceFieldOrder", DeinterlaceFieldOrder.TopFieldFirst, GraphicsStrings.VideoDeinterlace_TopFieldFirst));
-        deinterlaceFieldOrderMenu.Items.Add(DeinterlaceItem("DeinterlaceFieldOrder", DeinterlaceFieldOrder.BottomFieldFirst, GraphicsStrings.VideoDeinterlace_BottomFieldFirst));
+        deinterlaceFieldOrderMenu.Items.Add(
+            DeinterlaceItem("DeinterlaceFieldOrder", DeinterlaceFieldOrder.Auto, GraphicsStrings.VideoDeinterlace_Auto)
+        );
+        deinterlaceFieldOrderMenu.Items.Add(
+            DeinterlaceItem(
+                "DeinterlaceFieldOrder",
+                DeinterlaceFieldOrder.TopFieldFirst,
+                GraphicsStrings.VideoDeinterlace_TopFieldFirst
+            )
+        );
+        deinterlaceFieldOrderMenu.Items.Add(
+            DeinterlaceItem(
+                "DeinterlaceFieldOrder",
+                DeinterlaceFieldOrder.BottomFieldFirst,
+                GraphicsStrings.VideoDeinterlace_BottomFieldFirst
+            )
+        );
 
         deinterlaceMethodMenu = new FAMenuFlyoutSubItem
         {
             Name = nameof(deinterlaceMethodMenu),
-            Text = GraphicsStrings.SourceVideo_DeinterlaceMethod
+            Text = GraphicsStrings.SourceVideo_DeinterlaceMethod,
         };
-        deinterlaceMethodMenu.Items.Add(DeinterlaceItem("DeinterlaceMethod", DeinterlaceMethod.Bwdif, GraphicsStrings.VideoDeinterlace_Bwdif));
-        deinterlaceMethodMenu.Items.Add(DeinterlaceItem("DeinterlaceMethod", DeinterlaceMethod.Yadif, GraphicsStrings.VideoDeinterlace_Yadif));
+        deinterlaceMethodMenu.Items.Add(
+            DeinterlaceItem("DeinterlaceMethod", DeinterlaceMethod.Bwdif, GraphicsStrings.VideoDeinterlace_Bwdif)
+        );
+        deinterlaceMethodMenu.Items.Add(
+            DeinterlaceItem("DeinterlaceMethod", DeinterlaceMethod.Yadif, GraphicsStrings.VideoDeinterlace_Yadif)
+        );
 
         deinterlaceFrameRateMenu = new FAMenuFlyoutSubItem
         {
             Name = nameof(deinterlaceFrameRateMenu),
-            Text = GraphicsStrings.SourceVideo_DeinterlaceFrameRate
+            Text = GraphicsStrings.SourceVideo_DeinterlaceFrameRate,
         };
-        deinterlaceFrameRateMenu.Items.Add(DeinterlaceItem("DeinterlaceFrameRateMode", DeinterlaceFrameRateMode.Frame, GraphicsStrings.VideoDeinterlace_Frame));
-        deinterlaceFrameRateMenu.Items.Add(DeinterlaceItem("DeinterlaceFrameRateMode", DeinterlaceFrameRateMode.Field, GraphicsStrings.VideoDeinterlace_Field));
+        deinterlaceFrameRateMenu.Items.Add(
+            DeinterlaceItem(
+                "DeinterlaceFrameRateMode",
+                DeinterlaceFrameRateMode.Frame,
+                GraphicsStrings.VideoDeinterlace_Frame
+            )
+        );
+        deinterlaceFrameRateMenu.Items.Add(
+            DeinterlaceItem(
+                "DeinterlaceFrameRateMode",
+                DeinterlaceFrameRateMode.Field,
+                GraphicsStrings.VideoDeinterlace_Field
+            )
+        );
 
         deinterlaceMenu = new FAMenuFlyoutSubItem
         {
             Name = nameof(deinterlaceMenu),
             IsVisible = false,
             Text = GraphicsStrings.SourceVideo_Deinterlace,
-            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value"),
         };
         deinterlaceMenu.Items.Add(deinterlaceStatusItem);
-        deinterlaceMenu.Items.Add(DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.Off, GraphicsStrings.VideoDeinterlace_Off));
-        deinterlaceMenu.Items.Add(DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.Auto, GraphicsStrings.VideoDeinterlace_Auto));
-        deinterlaceMenu.Items.Add(DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.On, GraphicsStrings.VideoDeinterlace_On));
+        deinterlaceMenu.Items.Add(
+            DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.Off, GraphicsStrings.VideoDeinterlace_Off)
+        );
+        deinterlaceMenu.Items.Add(
+            DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.Auto, GraphicsStrings.VideoDeinterlace_Auto)
+        );
+        deinterlaceMenu.Items.Add(
+            DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.On, GraphicsStrings.VideoDeinterlace_On)
+        );
         deinterlaceMenu.Items.Add(new FAMenuFlyoutSeparator());
         deinterlaceMenu.Items.Add(deinterlaceFieldOrderMenu);
         deinterlaceMenu.Items.Add(deinterlaceMethodMenu);
@@ -707,9 +804,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         bool isLutEditor = DataContext is CubeSourceEditorViewModel;
         lutFoldersMenu!.IsVisible = isLutEditor;
         lutFoldersSeparator!.IsVisible = isLutEditor;
-        PropertyEditorViewModel? own = DataContext is PropertyEditorViewModel dataModel
-            ? RowEditor(dataModel)
-            : null;
+        PropertyEditorViewModel? own = DataContext is PropertyEditorViewModel dataModel ? RowEditor(dataModel) : null;
         FillCopySubItem(copyPropertyPathSubItem!, own, CopyPropertyPath_Click);
         FillCopySubItem(copyGetPropertyCodeSubItem!, own, CopyGetPropertyCode_Click);
 
@@ -717,7 +812,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         _componentSubscription = null;
         if (DataContext is PropertyEditorViewModel model)
         {
-            _componentSubscription = model.SeparatedProperties.CombineLatest(model.HasExpression)
+            _componentSubscription = model
+                .SeparatedProperties.CombineLatest(model.HasExpression)
                 .Subscribe(state => UpdateActionVisibility(model, state.First != null));
             model.Own(_componentSubscription);
         }
@@ -734,7 +830,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             UpdateActionVisibility(
                 DataContext as PropertyEditorViewModel,
-                (DataContext as PropertyEditorViewModel)?.SeparatedComponents.Value is not null);
+                (DataContext as PropertyEditorViewModel)?.SeparatedComponents.Value is not null
+            );
             RefreshFieldMenu();
         }
 
@@ -772,17 +869,22 @@ public sealed partial class PropertyEditorMenu : UserControl
     private async void Menu_Opened(object? sender, EventArgs e)
     {
         // A quick decoder probe can complete inline. Start it after IsOpen is set, not during Opening.
-        if (sender is not FAMenuFlyout { IsOpen: true } flyout
-            || DataContext is not VideoSourceEditorViewModel { HasDeinterlace: true } model)
+        if (
+            sender is not FAMenuFlyout { IsOpen: true } flyout
+            || DataContext is not VideoSourceEditorViewModel { HasDeinterlace: true } model
+        )
             return;
 
         int probeVersion = _deinterlaceProbeVersion;
         var decoders = ExtensionGuard.FindService<DecoderRegistry>(model) ?? ControlDecoders.GetDecoders(this);
-        if (decoders == null) return;
+        if (decoders == null)
+            return;
 
         var config = ExtensionGuard.FindService<GlobalConfiguration>(model);
         bool preferProxy = config?.EditorConfig.PreviewSourceMode.Value == PreviewSourceMode.PreferProxy;
-        var preset = ProxyPresetDefinitions.FromConfigValue(config?.ProxyStoreConfig.DefaultPreset.Value ?? (int)ProxyPreset.Quarter);
+        var preset = ProxyPresetDefinitions.FromConfigValue(
+            config?.ProxyStoreConfig.DefaultPreset.Value ?? (int)ProxyPreset.Quarter
+        );
 
         var info = await model.ProbeDeinterlaceStatusAsync(decoders, preferProxy, preset);
         if (probeVersion != _deinterlaceProbeVersion || !flyout.IsOpen || info == null)
@@ -793,10 +895,12 @@ public sealed partial class PropertyEditorMenu : UserControl
         deinterlaceStatusItem.IsVisible = status != null;
     }
 
-    private static void SetCheckedItem<T>(FAMenuFlyoutSubItem menu, T? selected) where T : struct, Enum
+    private static void SetCheckedItem<T>(FAMenuFlyoutSubItem menu, T? selected)
+        where T : struct, Enum
     {
         foreach (var item in menu.Items.OfType<FARadioMenuFlyoutItem>())
-            item.IsChecked = item.Tag is T value && selected is { } choice && EqualityComparer<T>.Default.Equals(choice, value);
+            item.IsChecked =
+                item.Tag is T value && selected is { } choice && EqualityComparer<T>.Default.Equals(choice, value);
     }
 
     private static string? FormatDeinterlaceStatus(VideoStreamInfo info, bool auto)
@@ -812,9 +916,11 @@ public sealed partial class PropertyEditorMenu : UserControl
         return info.DeinterlaceStatus switch
         {
             DeinterlaceApplicationStatus.Applied when auto => GraphicsStrings.VideoDeinterlace_Automatic,
-            DeinterlaceApplicationStatus.Applied when order != null => $"{order} · {GraphicsStrings.VideoDeinterlace_Applied}",
+            DeinterlaceApplicationStatus.Applied when order != null =>
+                $"{order} · {GraphicsStrings.VideoDeinterlace_Applied}",
             DeinterlaceApplicationStatus.Applied => GraphicsStrings.VideoDeinterlace_Applied,
-            DeinterlaceApplicationStatus.NotNeededProgressive => GraphicsStrings.VideoDeinterlace_ProgressiveNoProcessing,
+            DeinterlaceApplicationStatus.NotNeededProgressive =>
+                GraphicsStrings.VideoDeinterlace_ProgressiveNoProcessing,
             DeinterlaceApplicationStatus.UnsupportedByBackend => GraphicsStrings.VideoDeinterlace_Unsupported,
             _ => order,
         };
@@ -822,7 +928,8 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void RefreshLutFoldersMenu()
     {
-        if (lutFoldersMenu is null) return;
+        if (lutFoldersMenu is null)
+            return;
         lutFoldersMenu.Items.Clear();
         if (DataContext is not CubeSourceEditorViewModel { IsDisposed: false } viewModel)
             return;
@@ -833,7 +940,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             var removeItem = new FAMenuFlyoutItem
             {
                 Text = Strings.LutLibraryRemoveFolder,
-                IconSource = new FluentIconSource { Icon = Icon.Delete }
+                IconSource = new FluentIconSource { Icon = Icon.Delete },
             };
             removeItem.Click += (_, _) =>
             {
@@ -844,7 +951,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             var folderItem = new FAMenuFlyoutSubItem
             {
                 Text = folder,
-                IconSource = new FluentIconSource { Icon = Icon.Folder }
+                IconSource = new FluentIconSource { Icon = Icon.Folder },
             };
             folderItem.Items.Add(removeItem);
             lutFoldersMenu.Items.Add(folderItem);
@@ -853,7 +960,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         var addItem = new FAMenuFlyoutItem
         {
             Text = Strings.LutLibraryAddFolder,
-            IconSource = new FluentIconSource { Icon = Icon.FolderAdd }
+            IconSource = new FluentIconSource { Icon = Icon.FolderAdd },
         };
         addItem.Click += async (_, _) => await AddLutFolderAsync(store);
         lutFoldersMenu.Items.Add(addItem);
@@ -861,11 +968,14 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void RefreshSceneInputMenu()
     {
-        if (linkToSceneInputMenu is null) return;
+        if (linkToSceneInputMenu is null)
+            return;
         linkToSceneInputMenu.Items.Clear();
-        if (DataContext is not PropertyEditorViewModel model) return;
+        if (DataContext is not PropertyEditorViewModel model)
+            return;
         PropertyEditorViewModel own = RowEditor(model);
-        if (!own.CanLinkToSceneInput() || own.GetService<Scene>() is not { } scene) return;
+        if (!own.CanLinkToSceneInput() || own.GetService<Scene>() is not { } scene)
+            return;
 
         IReadOnlyList<IProperty> properties = own.EngineProperties;
 
@@ -878,7 +988,7 @@ public sealed partial class PropertyEditorMenu : UserControl
                 GroupName = _sceneInputGroupName,
                 IsChecked = ReferenceEquals(input, followed),
                 Tag = input,
-                Text = input.Name.Value
+                Text = input.Name.Value,
             };
             item.Click += LinkToSceneInput_Click;
             linkToSceneInputMenu.Items.Add(item);
@@ -893,7 +1003,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             Name = "newSceneInputItem",
             Text = Strings.NewSceneInput,
             IconSource = new FluentIconSource { Icon = Icon.Add },
-            IsEnabled = own.CanEditProperty.Value && SceneInputOperations.CanCreate(properties)
+            IsEnabled = own.CanEditProperty.Value && SceneInputOperations.CanCreate(properties),
         };
         newItem.Click += NewSceneInput_Click;
         linkToSceneInputMenu.Items.Add(newItem);
@@ -916,8 +1026,10 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void TransferInterpretation_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is FARadioMenuFlyoutItem { Tag: VideoTransferInterpretation value }
-            && DataContext is VideoSourceEditorViewModel model)
+        if (
+            sender is FARadioMenuFlyoutItem { Tag: VideoTransferInterpretation value }
+            && DataContext is VideoSourceEditorViewModel model
+        )
         {
             model.SetTransferInterpretation(value);
         }
@@ -925,7 +1037,10 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     // A path names one property, so a row that properties share asks which one. Each has a row of its own once separated.
     private void FillCopySubItem(
-        FAMenuFlyoutSubItem subItem, PropertyEditorViewModel? model, EventHandler<RoutedEventArgs> click)
+        FAMenuFlyoutSubItem subItem,
+        PropertyEditorViewModel? model,
+        EventHandler<RoutedEventArgs> click
+    )
     {
         subItem.Items.Clear();
         if (model is { EditedProperties: { Count: > 1 } properties })
@@ -941,14 +1056,14 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void UpdateActionVisibility(PropertyEditorViewModel? model, bool separated)
     {
-        if (!_menuInitialized) return;
+        if (!_menuInitialized)
+            return;
 
         bool supportsAnimation = model?.PropertyAdapter is IAnimatablePropertyAdapter && !separated;
         editAnimationItem!.IsVisible = supportsAnimation;
         // The inline view lies on the timeline track of an element; a copy that stands for several or an input has none.
-        editInlineAnimationItem!.IsVisible = supportsAnimation
-            && model?.EditsSeveralElements != true
-            && model?.GetService<Element>() != null;
+        editInlineAnimationItem!.IsVisible =
+            supportsAnimation && model?.EditsSeveralElements != true && model?.GetService<Element>() != null;
         removeAnimationItem!.IsVisible = supportsAnimation;
         separateComponentsItem!.IsVisible = model?.CanSeparateComponents == true && !separated;
         // The item's state and command are those of the editor it unseparates, which can be the one this one came from.
@@ -961,22 +1076,28 @@ public sealed partial class PropertyEditorMenu : UserControl
         IReadOnlyList<IProperty> ownProperties = own?.EngineProperties ?? [];
         bool isSceneInput = SceneInputCommandsOf(own) is not null;
         bool holdsInputValue = ownProperties.Any(property => SceneInput.Find(property) is not null);
-        bool followsInput = own is not null && ownProperties.Count > 0
-            && (SceneInputOperations.FindFollowed(ownProperties) is not null
-                || ownProperties.All(property => property is IExpressionProperty
-                {
-                    Expression: IReferenceExpression { HasPropertyPath: true }
-                }));
+        bool followsInput =
+            own is not null
+            && ownProperties.Count > 0
+            && (
+                SceneInputOperations.FindFollowed(ownProperties) is not null
+                || ownProperties.All(property =>
+                    property is IExpressionProperty { Expression: IReferenceExpression { HasPropertyPath: true } }
+                )
+            );
         // The components of a followed property do not separate the row's own property, which keeps its expression items.
         bool supportsExpression = own != null && (!separated || own != model) && SupportsTextExpression(own);
         editExpressionItem!.IsVisible = supportsExpression && !followsInput;
         // Separation keeps an existing aggregate expression; let users remove it without discarding the tracks.
-        removeExpressionItem!.IsVisible = (supportsExpression || separated && own?.HasExpression.Value == true) && !followsInput;
+        removeExpressionItem!.IsVisible =
+            (supportsExpression || separated && own?.HasExpression.Value == true) && !followsInput;
         editExpressionItem.DataContext = own;
         removeExpressionItem.DataContext = own;
 
         bool isEngineProperty = own?.PropertyAdapter.GetEngineProperty() != null;
-        linkToAnotherPropertyItem!.IsVisible = supportsExpression && isEngineProperty
+        linkToAnotherPropertyItem!.IsVisible =
+            supportsExpression
+            && isEngineProperty
             && own is { EditsSeveralElements: false }
             && own.GetService<IPropertyLinkSelection>() != null
             && !holdsInputValue;
@@ -987,8 +1108,12 @@ public sealed partial class PropertyEditorMenu : UserControl
         linkToSceneInputMenu.DataContext = own;
         unlinkSceneInputItem!.IsVisible = supportsExpression && followsInput && own is { EditsSeveralElements: false };
         unlinkSceneInputItem.DataContext = own;
-        expressionSeparator!.IsVisible = editExpressionItem.IsVisible || removeExpressionItem.IsVisible
-            || linkToAnotherPropertyItem.IsVisible || linkToSceneInputMenu.IsVisible || unlinkSceneInputItem.IsVisible;
+        expressionSeparator!.IsVisible =
+            editExpressionItem.IsVisible
+            || removeExpressionItem.IsVisible
+            || linkToAnotherPropertyItem.IsVisible
+            || linkToSceneInputMenu.IsVisible
+            || unlinkSceneInputItem.IsVisible;
         sceneInputSeparator!.IsVisible = isSceneInput;
         showConnectedPropertiesItem!.IsVisible = isSceneInput;
         renameSceneInputItem!.IsVisible = isSceneInput;
@@ -1006,7 +1131,8 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void SeparateComponents_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel model) return;
+        if (DataContext is not PropertyEditorViewModel model)
+            return;
 
         model.SeparateComponents();
         if (EditComponentsInFlyout)
@@ -1015,7 +1141,8 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void UnseparateComponents_Click(object? sender, RoutedEventArgs e)
     {
-        if (unseparateComponentsItem?.DataContext is PropertyEditorViewModel model) model.UnseparateComponents();
+        if (unseparateComponentsItem?.DataContext is PropertyEditorViewModel model)
+            model.UnseparateComponents();
     }
 
     private void Button_Click(object? sender, RoutedEventArgs e)
@@ -1034,9 +1161,14 @@ public sealed partial class PropertyEditorMenu : UserControl
             {
                 ShowComponentEditors(viewModel);
             }
-            else if (IsField && !viewModel.HasAnimation.Value && !viewModel.HasExpression.Value && !viewModel.IsLinked.Value
+            else if (
+                IsField
+                && !viewModel.HasAnimation.Value
+                && !viewModel.HasExpression.Value
+                && !viewModel.IsLinked.Value
                 && viewModel.PropertyAdapter is IAnimatablePropertyAdapter
-                && viewModel.GetService<IEditorClock>() is { } clock)
+                && viewModel.GetService<IEditorClock>() is { } clock
+            )
             {
                 viewModel.StartAnimation(clock.CurrentTime.Value);
             }
@@ -1052,8 +1184,12 @@ public sealed partial class PropertyEditorMenu : UserControl
                     viewModel.InsertKeyFrame(keyTime);
                 }
             }
-            else if (!viewModel.HasAnimation.Value && !viewModel.IsLinked.Value
-                && viewModel.HasExpression.Value && SupportsTextExpression(viewModel))
+            else if (
+                !viewModel.HasAnimation.Value
+                && !viewModel.IsLinked.Value
+                && viewModel.HasExpression.Value
+                && SupportsTextExpression(viewModel)
+            )
             {
                 // The editor does not light-dismiss, so a second click on the button closes it and drops
                 // the unconfirmed edit, as × does.
@@ -1075,12 +1211,18 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void ShowComponentEditors(PropertyEditorViewModel model)
     {
-        if (model.IsDisposed || !ReferenceEquals(DataContext, model) || !this.IsAttachedToVisualTree()
-            || model.SeparatedComponents.Value is null) return;
+        if (
+            model.IsDisposed
+            || !ReferenceEquals(DataContext, model)
+            || !this.IsAttachedToVisualTree()
+            || model.SeparatedComponents.Value is null
+        )
+            return;
 
         var editors = new ComponentEditors(model, combined: null) { MinWidth = 240 };
         var flyout = new Flyout { Content = editors, Placement = PlacementMode.BottomEdgeAlignedRight };
-        IDisposable closeWhenCombined = model.SeparatedComponents.Where(components => components is null)
+        IDisposable closeWhenCombined = model
+            .SeparatedComponents.Where(components => components is null)
             .Subscribe(_ => flyout.Hide());
         flyout.Closed += (_, _) =>
         {
@@ -1092,9 +1234,11 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void EditAnimation_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PropertyEditorViewModel { IsDisposed: false, CanEditProperty.Value: true } viewModel
+        if (
+            DataContext is PropertyEditorViewModel { IsDisposed: false, CanEditProperty.Value: true } viewModel
             && viewModel.PropertyAdapter is IAnimatablePropertyAdapter animatableProperty
-            && viewModel.GetService<IEditorContext>() is { } editorContext)
+            && viewModel.GetService<IEditorContext>() is { } editorContext
+        )
         {
             viewModel.PrepareToEditAnimation();
 
@@ -1105,9 +1249,11 @@ public sealed partial class PropertyEditorMenu : UserControl
                 ? (property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<SceneInput>()
                 : null;
             Element? element = input is null ? viewModel.GetService<Element>() : null;
-            GraphEditorTabViewModel graphEditorTab =
-                GraphEditorTabViewModel.FindReusable(editorContext, (Hierarchical?)input ?? element, animation)
-                ?? new GraphEditorTabViewModel(editorContext);
+            GraphEditorTabViewModel graphEditorTab = GraphEditorTabViewModel.FindReusable(
+                editorContext,
+                (Hierarchical?)input ?? element,
+                animation
+            ) ?? new GraphEditorTabViewModel(editorContext);
             graphEditorTab.Element.Value = element;
             graphEditorTab.Input.Value = input;
             graphEditorTab.Select(animation);
@@ -1126,16 +1272,20 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void EditInlineAnimation_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PropertyEditorViewModel { IsDisposed: false, CanEditProperty.Value: true } viewModel
+        if (
+            DataContext is PropertyEditorViewModel { IsDisposed: false, CanEditProperty.Value: true } viewModel
             && viewModel.PropertyAdapter is IAnimatablePropertyAdapter animatableProperty
             && viewModel.GetService<IEditorContext>() is { } editorContext
-            && viewModel.GetService<Element>() is { } element)
+            && viewModel.GetService<Element>() is { } element
+        )
         {
             viewModel.PrepareToEditAnimation();
 
-            if (animatableProperty.Animation is IKeyFrameAnimation
+            if (
+                animatableProperty.Animation is IKeyFrameAnimation
                 && viewModel.InlineProperty is { } inlineProperty
-                && FindOrOpenTimeline(editorContext) is { } timeline)
+                && FindOrOpenTimeline(editorContext) is { } timeline
+            )
             {
                 timeline.AttachInline(inlineProperty, element);
             }
@@ -1160,7 +1310,8 @@ public sealed partial class PropertyEditorMenu : UserControl
     private void EditExpression_Click(object? sender, RoutedEventArgs e)
     {
         // Opening the editor again would stack a second one over it; the open one keeps its edit.
-        if (_expressionFlyout is { IsOpen: true }) return;
+        if (_expressionFlyout is { IsOpen: true })
+            return;
 
         if (DataContext is PropertyEditorViewModel model)
         {
@@ -1208,7 +1359,8 @@ public sealed partial class PropertyEditorMenu : UserControl
     // A link failed, so show its error the way the expression editor does, over the old expression.
     private void ShowLinkFailure(PropertyEditorViewModel viewModel, string error)
     {
-        if (_expressionFlyout is { IsOpen: true }) return;
+        if (_expressionFlyout is { IsOpen: true })
+            return;
 
         if (!viewModel.IsDisposed && viewModel.CanEditProperty.Value && SupportsTextExpression(viewModel))
         {
@@ -1218,10 +1370,13 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void LinkToAnotherProperty_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel model) return;
+        if (DataContext is not PropertyEditorViewModel model)
+            return;
         PropertyEditorViewModel viewModel = RowEditor(model);
-        if (viewModel is not { IsDisposed: false, CanEditProperty.Value: true }
-            || viewModel.GetService<IPropertyLinkSelection>() is not { } linkSelection)
+        if (
+            viewModel is not { IsDisposed: false, CanEditProperty.Value: true }
+            || viewModel.GetService<IPropertyLinkSelection>() is not { } linkSelection
+        )
         {
             return;
         }
@@ -1233,28 +1388,33 @@ public sealed partial class PropertyEditorMenu : UserControl
             linkSelection.BeginLinkSelection(viewModel);
     }
 
-    private static bool SupportsTextExpression(PropertyEditorViewModel viewModel)
-        => viewModel.SeparatedComponents.Value == null
-           && viewModel.PropertyAdapter is IExpressionPropertyAdapter
-           && viewModel.PropertyAdapter.GetEngineProperty() is not IExpressionProperty { IsReference: true };
+    private static bool SupportsTextExpression(PropertyEditorViewModel viewModel) =>
+        viewModel.SeparatedComponents.Value == null
+        && viewModel.PropertyAdapter is IExpressionPropertyAdapter
+        && viewModel.PropertyAdapter.GetEngineProperty() is not IExpressionProperty { IsReference: true };
 
     private void LinkToSceneInput_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not FARadioMenuFlyoutItem { Tag: SceneInput input }
-            || DataContext is not PropertyEditorViewModel model)
+        if (
+            sender is not FARadioMenuFlyoutItem { Tag: SceneInput input }
+            || DataContext is not PropertyEditorViewModel model
+        )
         {
             return;
         }
 
         PropertyEditorViewModel viewModel = RowEditor(model);
-        if (viewModel is not { IsDisposed: false, CanEditProperty.Value: true }) return;
-        if (ReferenceEquals(SceneInputOperations.FindFollowed(viewModel.EngineProperties), input)) return;
+        if (viewModel is not { IsDisposed: false, CanEditProperty.Value: true })
+            return;
+        if (ReferenceEquals(SceneInputOperations.FindFollowed(viewModel.EngineProperties), input))
+            return;
         viewModel.LinkToSceneInput(input);
     }
 
     private void NewSceneInput_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel model) return;
+        if (DataContext is not PropertyEditorViewModel model)
+            return;
         PropertyEditorViewModel viewModel = RowEditor(model);
         if (viewModel is { IsDisposed: false, CanEditProperty.Value: true })
             viewModel.LinkToNewSceneInput();
@@ -1262,7 +1422,8 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void UnlinkSceneInput_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel model) return;
+        if (DataContext is not PropertyEditorViewModel model)
+            return;
         PropertyEditorViewModel viewModel = RowEditor(model);
         if (viewModel is { IsDisposed: false, CanEditProperty.Value: true })
             viewModel.UnlinkFromSceneInput();
@@ -1270,14 +1431,14 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     // The commands of the input whose whole value the row edits. A row of a part of it, such as one of two separated
     // properties, has none, as the input's own row lies above it.
-    private static ISceneInputCommands? SceneInputCommandsOf(PropertyEditorViewModel? own)
-        => own is { IsDisposed: false, EngineProperties: [var first, ..] properties }
-           && SceneInput.Find(first)?.GetValueProperties().SequenceEqual(properties) == true
+    private static ISceneInputCommands? SceneInputCommandsOf(PropertyEditorViewModel? own) =>
+        own is { IsDisposed: false, EngineProperties: [var first, ..] properties }
+        && SceneInput.Find(first)?.GetValueProperties().SequenceEqual(properties) == true
             ? own.GetService<ISceneInputCommands>()
             : null;
 
-    private ISceneInputCommands? SceneInputCommands
-        => DataContext is PropertyEditorViewModel model ? SceneInputCommandsOf(RowEditor(model)) : null;
+    private ISceneInputCommands? SceneInputCommands =>
+        DataContext is PropertyEditorViewModel model ? SceneInputCommandsOf(RowEditor(model)) : null;
 
     private void ShowConnectedProperties_Click(object? sender, RoutedEventArgs e)
     {
@@ -1288,7 +1449,8 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void ShowConnectedProperties(ISceneInputCommands commands)
     {
-        if (!this.IsAttachedToVisualTree()) return;
+        if (!this.IsAttachedToVisualTree())
+            return;
 
         SceneInputConnectionsViewModel connections = commands.CreateConnections();
         var view = new SceneInputConnectionsView { DataContext = connections };
@@ -1300,7 +1462,8 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void RenameSceneInput_Click(object? sender, RoutedEventArgs e)
     {
-        if (SceneInputCommands is not { } commands) return;
+        if (SceneInputCommands is not { } commands)
+            return;
 
         var flyout = new RenameFlyout { Text = commands.Name };
         flyout.Confirmed += (_, text) => commands.Rename(text);
@@ -1309,18 +1472,18 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void DeleteSceneInput_Click(object? sender, RoutedEventArgs e) => SceneInputCommands?.Delete();
 
-    private static IHtmlVariableCommands? HtmlVariableCommandsOf(PropertyEditorViewModel? own)
-        => own is { IsDisposed: false, EngineProperties: [var first] }
-           && first.GetOwnerObject() is HtmlVariable
+    private static IHtmlVariableCommands? HtmlVariableCommandsOf(PropertyEditorViewModel? own) =>
+        own is { IsDisposed: false, EngineProperties: [var first] } && first.GetOwnerObject() is HtmlVariable
             ? own.GetService<IHtmlVariableCommands>()
             : null;
 
-    private void RefreshHtmlVariableMenu()
-        => RefreshHtmlVariableMenu(DataContext is PropertyEditorViewModel model ? RowEditor(model) : null);
+    private void RefreshHtmlVariableMenu() =>
+        RefreshHtmlVariableMenu(DataContext is PropertyEditorViewModel model ? RowEditor(model) : null);
 
     private void RefreshHtmlVariableMenu(PropertyEditorViewModel? own)
     {
-        if (!_menuInitialized) return;
+        if (!_menuInitialized)
+            return;
 
         IHtmlVariableCommands? htmlVarCommands = HtmlVariableCommandsOf(own);
         bool canRenameHtmlVar = htmlVarCommands?.CanRename == true;
@@ -1330,12 +1493,13 @@ public sealed partial class PropertyEditorMenu : UserControl
         deleteHtmlVariableItem!.IsVisible = canDeleteHtmlVar;
     }
 
-    private IHtmlVariableCommands? HtmlVariableCommands
-        => DataContext is PropertyEditorViewModel model ? HtmlVariableCommandsOf(RowEditor(model)) : null;
+    private IHtmlVariableCommands? HtmlVariableCommands =>
+        DataContext is PropertyEditorViewModel model ? HtmlVariableCommandsOf(RowEditor(model)) : null;
 
     private void RenameHtmlVariable_Click(object? sender, RoutedEventArgs e)
     {
-        if (HtmlVariableCommands is not { CanRename: true } commands) return;
+        if (HtmlVariableCommands is not { CanRename: true } commands)
+            return;
 
         var flyout = new RenameFlyout { Text = commands.Name };
         flyout.Confirmed += (_, text) => commands.Rename(text);
@@ -1360,11 +1524,13 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private async void CopyPropertyPath_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PropertyEditorViewModel model
+        if (
+            DataContext is PropertyEditorViewModel model
             && RowEditor(model) is { IsDisposed: false } viewModel
             && PropertyToCopy(sender, viewModel).GetEngineProperty() is { } engineProperty
             && engineProperty.GetOwnerObject() is { } engineObject
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard
+        )
         {
             await clipboard.SetTextAsync(PropertyPaths.Path(engineObject, engineProperty));
         }
@@ -1372,16 +1538,18 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private async void CopyGetPropertyCode_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PropertyEditorViewModel model
+        if (
+            DataContext is PropertyEditorViewModel model
             && RowEditor(model) is { IsDisposed: false } viewModel
             && PropertyToCopy(sender, viewModel).GetEngineProperty() is { } engineProperty
             && engineProperty.GetOwnerObject() is { } engineObject
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard
+        )
         {
             await clipboard.SetTextAsync(PropertyPaths.GetPropertyCode(engineObject, engineProperty));
         }
     }
 
-    private static IPropertyAdapter PropertyToCopy(object? sender, PropertyEditorViewModel viewModel)
-        => (sender as Control)?.Tag as IPropertyAdapter ?? viewModel.PropertyAdapter;
+    private static IPropertyAdapter PropertyToCopy(object? sender, PropertyEditorViewModel viewModel) =>
+        (sender as Control)?.Tag as IPropertyAdapter ?? viewModel.PropertyAdapter;
 }

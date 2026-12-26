@@ -67,10 +67,12 @@ public class ToolTabReuseTests
         {
             Assert.That(
                 Find(new TestEditorContext(new FakeTab("b"), exact), target: "a", retargetAnyOpen: false),
-                Is.SameAs(exact));
+                Is.SameAs(exact)
+            );
             Assert.That(
                 Find(new TestEditorContext(new FakeTab("b"), idle), target: "a", retargetAnyOpen: false),
-                Is.SameAs(idle));
+                Is.SameAs(idle)
+            );
         });
     }
 
@@ -104,11 +106,7 @@ public class ToolTabReuseTests
 
     private static FakeTab? Find(TestEditorContext context, string target, bool retargetAnyOpen)
     {
-        return ToolTabReuse.Find<FakeTab>(
-            context,
-            t => t.Target == target,
-            t => t.Target is null,
-            retargetAnyOpen);
+        return ToolTabReuse.Find<FakeTab>(context, t => t.Target == target, t => t.Target is null, retargetAnyOpen);
     }
 
     private sealed class FakeTab(string? target, bool pinned = false) : IPinnableToolContext
@@ -128,19 +126,17 @@ public class ToolTabReuseTests
 
         public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>("fake");
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? _notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestFonts.Manager : serviceType == typeof(DecoderRegistry) ? _decoders : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? _notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestFonts.Manager
+            : serviceType == typeof(DecoderRegistry) ? _decoders
+            : null;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 
     private sealed class TestEditorContext(params FakeTab[] tabs) : IEditorContext
@@ -154,7 +150,11 @@ public class ToolTabReuseTests
 
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? _notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestFonts.Manager : serviceType == typeof(DecoderRegistry) ? _decoders : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? _notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestFonts.Manager
+            : serviceType == typeof(DecoderRegistry) ? _decoders
+            : null;
 
         public T? FindToolTab<T>(Func<T, bool> condition)
             where T : IToolContext
@@ -170,8 +170,6 @@ public class ToolTabReuseTests
 
         public bool OpenToolTab(IToolContext item) => true;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
     }
 }

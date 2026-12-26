@@ -1,11 +1,9 @@
 ﻿using System.ComponentModel;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Xaml.Interactivity;
-
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 
@@ -16,9 +14,7 @@ public partial class ListItemEditor : UserControl
     private readonly ListEditorDragBehavior _behavior = new();
 
     public ListItemEditor()
-        : this(ViewModelToViewConverter.Instance)
-    {
-    }
+        : this(ViewModelToViewConverter.Instance) { }
 
     // rows makes the control of an item, an IListItemEditor, from the item's editor context.
     private protected ListItemEditor(IValueConverter rows)
@@ -35,21 +31,27 @@ public partial class ListItemEditor : UserControl
         {
             if (value is IPropertyEditorContext viewModel)
             {
-                bool isField = viewModel is IServiceProvider services
+                bool isField =
+                    viewModel is IServiceProvider services
                     && PropertiesEditorViewModel.SurfaceOf(services) == PropertyEditorSurface.Field;
-                if (isField
+                if (
+                    isField
                     && PropertyEditorResolver.RegistrationOf(viewModel)?.Registration is { HasListItemControl: false }
-                    && FieldListItem.TryCreate(viewModel) is { } row)
+                    && FieldListItem.TryCreate(viewModel) is { } row
+                )
                 {
                     row.DataContext = viewModel;
                     return row;
                 }
 
-                if (PropertyEditorHost.TryCreateControl(viewModel, PropertyEditorSurface.ListItem, out Control? control)
-                    && control is IListItemEditor)
+                if (
+                    PropertyEditorHost.TryCreateControl(viewModel, PropertyEditorSurface.ListItem, out Control? control)
+                    && control is IListItemEditor
+                )
                 {
                     control.DataContext = viewModel;
-                    if (isField) (control as IFieldView)?.ShowAsField();
+                    if (isField)
+                        (control as IFieldView)?.ShowAsField();
                     return control;
                 }
                 else
@@ -58,7 +60,7 @@ public partial class ListItemEditor : UserControl
                     {
                         Height = 24,
                         Margin = new Thickness(0, 4),
-                        Content = viewModel.Extension.DisplayName
+                        Content = viewModel.Extension.DisplayName,
                     };
                 }
             }
@@ -103,8 +105,7 @@ public partial class ListItemEditor : UserControl
 
     private void OnInnerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(IListItemEditor.ReorderHandle)
-            && sender is IListItemEditor typedSender)
+        if (e.PropertyName is nameof(IListItemEditor.ReorderHandle) && sender is IListItemEditor typedSender)
         {
             _behavior.CancelPendingGesture();
             BehaviorCollection behaviors = Interaction.GetBehaviors(this);

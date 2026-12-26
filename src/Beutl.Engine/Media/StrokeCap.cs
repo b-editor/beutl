@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
 using Beutl.Language;
 
 namespace Beutl.Media;
@@ -13,5 +12,5 @@ public enum StrokeCap
     Round = 1,
 
     [Display(Name = nameof(GraphicsStrings.StrokeCap_Square), ResourceType = typeof(GraphicsStrings))]
-    Square = 2
+    Square = 2,
 }

@@ -5,7 +5,6 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-
 using Beutl.Controls;
 using Beutl.Controls.Styling.Themes;
 using Beutl.Editor.Services;
@@ -17,7 +16,6 @@ using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
-
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
@@ -44,10 +42,12 @@ public class PreviewTabCaptureTests
         Control footer = view.Player.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "PART_FooterPanel");
         Control seekBar = view.Player.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "PART_Slider");
         Directory.CreateDirectory(OutputDirectory);
-        File.AppendAllText(Path.Combine(OutputDirectory, "sizes.txt"),
+        File.AppendAllText(
+            Path.Combine(OutputDirectory, "sizes.txt"),
             $"{name}: player {view.Bounds.Width:0}x{view.Bounds.Height:0}, frame {view.image.Bounds.Width:0.#}x{view.image.Bounds.Height:0.#}, "
-            + $"seek bar height {seekBar.Bounds.Height:0.#}, footer {footer.Bounds.Width:0}x{footer.Bounds.Height:0.#}, "
-            + $"below frame {view.Bounds.Height - Avalonia.VisualExtensions.TranslatePoint(view.image, new Avalonia.Point(0, view.image.Bounds.Height), view)!.Value.Y:0.#}\n");
+                + $"seek bar height {seekBar.Bounds.Height:0.#}, footer {footer.Bounds.Width:0}x{footer.Bounds.Height:0.#}, "
+                + $"below frame {view.Bounds.Height - Avalonia.VisualExtensions.TranslatePoint(view.image, new Avalonia.Point(0, view.image.Bounds.Height), view)!.Value.Y:0.#}\n"
+        );
     }
 
     private static async Task<EditViewModel> OpenSampleScene(ThemeVariant? theme = null)
@@ -66,8 +66,19 @@ public class PreviewTabCaptureTests
         rect.Width.Value = 800;
         rect.Height.Value = 500;
         rect.Fill.Value = new SolidColorBrush(0xFF3B82F6);
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(8), 0, new ElementSource.EngineObject(() => rect))], CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(8),
+                        0,
+                        new ElementSource.EngineObject(() => rect)
+                    ),
+                ],
+                CancellationToken.None
+            );
         HeadlessTestHelpers.Settle();
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2.5));
         HeadlessTestHelpers.Settle();
@@ -87,7 +98,12 @@ public class PreviewTabCaptureTests
     public async Task Capture_shell()
     {
         EditViewModel editor = await OpenSampleScene();
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1600, Height = 1000 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1600,
+            Height = 1000,
+        };
         try
         {
             await Prepare(window);
@@ -114,7 +130,12 @@ public class PreviewTabCaptureTests
     {
         EditViewModel editor = await OpenSampleScene();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = width, Height = height };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = height,
+        };
         try
         {
             await Prepare(window);
@@ -138,7 +159,12 @@ public class PreviewTabCaptureTests
     {
         EditViewModel editor = await OpenSampleScene();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = width, Height = height };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = height,
+        };
         try
         {
             await Prepare(window);
@@ -159,7 +185,12 @@ public class PreviewTabCaptureTests
     {
         EditViewModel editor = await OpenSampleScene(ThemeVariant.Light);
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 960, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 600,
+        };
         try
         {
             await Prepare(window);
@@ -179,7 +210,12 @@ public class PreviewTabCaptureTests
         EditViewModel editor = await OpenSampleScene();
         PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
-        var window = new Window { Content = view, Width = 960, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 600,
+        };
         bool guides = player.IsPreviewGuideEnabled.Value;
         try
         {
@@ -235,7 +271,12 @@ public class PreviewTabCaptureTests
         editor.Scene.Markers.Add(chorus);
         editor.Scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(250), "Outro"));
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 960, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 600,
+        };
         try
         {
             window.SetRenderScaling(scaling);
@@ -273,7 +314,12 @@ public class PreviewTabCaptureTests
     {
         EditViewModel editor = await OpenSampleScene();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 960, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 960,
+            Height = 600,
+        };
         try
         {
             await Prepare(window);

@@ -19,6 +19,7 @@ internal static class SpectrumBands
         double hi = Math.Pow(bins, (band + 1) / (double)bands);
         start = Math.Max(1, (int)Math.Floor(lo));
         end = Math.Min(bins, (int)Math.Ceiling(hi));
-        if (end <= start) end = Math.Min(bins, start + 1);
+        if (end <= start)
+            end = Math.Min(bins, start + 1);
     }
 }

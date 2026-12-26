@@ -9,16 +9,29 @@ namespace Beutl.Editor.Components.WebBrowserTab;
 // a user data folder that its running browser process already opened with different options.
 internal static partial class BrowserWebViewEnvironment
 {
-    private static readonly Lazy<string> s_webView2UserDataFolder = new(() => PrepareWebView2UserDataFolder(
-        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "WebView2"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Beutl", "WebView2"),
-        // A moved folder keeps its permissions. Only an elevated process can move one from under Program Files,
-        // and those permissions would deny the user's later unelevated runs.
-        Environment.IsPrivilegedProcess ? null : Environment.ProcessPath));
+    private static readonly Lazy<string> s_webView2UserDataFolder = new(() =>
+        PrepareWebView2UserDataFolder(
+            Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "WebView2"),
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Beutl",
+                "WebView2"
+            ),
+            // A moved folder keeps its permissions. Only an elevated process can move one from under Program Files,
+            // and those permissions would deny the user's later unelevated runs.
+            Environment.IsPrivilegedProcess
+                ? null
+                : Environment.ProcessPath
+        )
+    );
 
     // Safari updates replace the system WebKit, so the installed Safari names the engine that WKWebView runs.
-    private static readonly Lazy<string> s_safariApplicationName = new(() => GetSafariApplicationName(
-        OperatingSystem.IsMacOS() ? ReadBundleVersion("/Applications/Safari.app") : null, Environment.OSVersion.Version));
+    private static readonly Lazy<string> s_safariApplicationName = new(() =>
+        GetSafariApplicationName(
+            OperatingSystem.IsMacOS() ? ReadBundleVersion("/Applications/Safari.app") : null,
+            Environment.OSVersion.Version
+        )
+    );
 
     internal static void Configure(object? sender, WebViewEnvironmentRequestedEventArgs e)
     {
@@ -40,8 +53,12 @@ internal static partial class BrowserWebViewEnvironment
     }
 
     // Earlier versions left the profile in WebView2's default folder; moving it keeps the user's sign-ins.
-    internal static string PrepareWebView2UserDataFolder(string folder, string fallbackFolder, string? processPath,
-        Action<string, string>? moveDirectory = null)
+    internal static string PrepareWebView2UserDataFolder(
+        string folder,
+        string fallbackFolder,
+        string? processPath,
+        Action<string, string>? moveDirectory = null
+    )
     {
         string? legacyFolder = processPath == null ? null : processPath + ".WebView2";
         try
@@ -56,8 +73,13 @@ internal static partial class BrowserWebViewEnvironment
         {
             // A running instance still holds it, it is on another volume, or the installation directory
             // is read-only. The browser starts with a new profile instead.
-            Log.CreateLogger(typeof(BrowserWebViewEnvironment)).LogWarning(ex,
-                "Could not move the WebView2 user data folder from {LegacyFolder} to {Folder}.", legacyFolder, folder);
+            Log.CreateLogger(typeof(BrowserWebViewEnvironment))
+                .LogWarning(
+                    ex,
+                    "Could not move the WebView2 user data folder from {LegacyFolder} to {Folder}.",
+                    legacyFolder,
+                    folder
+                );
         }
 
         try
@@ -68,9 +90,13 @@ internal static partial class BrowserWebViewEnvironment
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // WebView2 could not create the profile there either, and that failure would end the application.
-            Log.CreateLogger(typeof(BrowserWebViewEnvironment)).LogWarning(ex,
-                "Could not create the WebView2 user data folder {Folder}; using {FallbackFolder} instead.",
-                folder, fallbackFolder);
+            Log.CreateLogger(typeof(BrowserWebViewEnvironment))
+                .LogWarning(
+                    ex,
+                    "Could not create the WebView2 user data folder {Folder}; using {FallbackFolder} instead.",
+                    folder,
+                    fallbackFolder
+                );
             return fallbackFolder;
         }
     }

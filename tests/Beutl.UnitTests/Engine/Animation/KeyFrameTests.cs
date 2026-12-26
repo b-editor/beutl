@@ -27,30 +27,36 @@ public class KeyFrameTests
         JsonNode? original = JsonNode.Parse(easingJson);
         KeyFrame<int> keyFrame = Deserialize(original);
         Easing fallback = keyFrame.Easing.Value;
-        if (original is JsonObject sourceObject) sourceObject["X1"] = "mutated";
+        if (original is JsonObject sourceObject)
+            sourceObject["X1"] = "mutated";
 
         JsonObject serialized = CoreSerializer.SerializeToJsonObject(keyFrame);
         Assert.That(serialized.ContainsKey("Easing"), Is.True);
         Assert.That(JsonNode.DeepEquals(serialized["Easing"], JsonNode.Parse(easingJson)), Is.True);
-        if (serialized["Easing"] is JsonObject serializedObject) serializedObject["X1"] = "mutated again";
-        Assert.That(JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(keyFrame)["Easing"], JsonNode.Parse(easingJson)), Is.True);
+        if (serialized["Easing"] is JsonObject serializedObject)
+            serializedObject["X1"] = "mutated again";
+        Assert.That(
+            JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(keyFrame)["Easing"], JsonNode.Parse(easingJson)),
+            Is.True
+        );
 
         keyFrame.Easing.Value = new LinearEasing();
-        Assert.That(CoreSerializer.SerializeToJsonObject(keyFrame)["Easing"]!.GetValue<string>(),
-            Is.EqualTo(TypeFormat.ToString(typeof(LinearEasing))));
+        Assert.That(
+            CoreSerializer.SerializeToJsonObject(keyFrame)["Easing"]!.GetValue<string>(),
+            Is.EqualTo(TypeFormat.ToString(typeof(LinearEasing)))
+        );
         keyFrame.Easing.Value = fallback;
-        Assert.That(JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(keyFrame)["Easing"], JsonNode.Parse(easingJson)), Is.True);
+        Assert.That(
+            JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(keyFrame)["Easing"], JsonNode.Parse(easingJson)),
+            Is.True
+        );
     }
 
-    public abstract class AbstractTestEasing : Easing
-    {
-    }
+    public abstract class AbstractTestEasing : Easing { }
 
     public sealed class PrivateConstructorTestEasing : Easing
     {
-        private PrivateConstructorTestEasing()
-        {
-        }
+        private PrivateConstructorTestEasing() { }
 
         public override float Ease(float progress) => progress;
     }
@@ -75,7 +81,8 @@ public class KeyFrameTests
         public override float Ease(float progress) => progress;
     }
 
-    public sealed class FatalConstructorTestEasing<T> : Easing where T : Exception, new()
+    public sealed class FatalConstructorTestEasing<T> : Easing
+        where T : Exception, new()
     {
         public FatalConstructorTestEasing()
         {
@@ -100,17 +107,24 @@ public class KeyFrameTests
     [Test]
     public void Serialize_ShouldCorrectlySerializeLinearEasing()
     {
-        var keyFrame = new KeyFrame<int> { Easing = { Value = new LinearEasing() }, KeyTime = { Value = MediaTime.FromSeconds(1) } };
+        var keyFrame = new KeyFrame<int>
+        {
+            Easing = { Value = new LinearEasing() },
+            KeyTime = { Value = MediaTime.FromSeconds(1) },
+        };
         var context = new Mock<ICoreSerializationContext>();
         var jsonObject = new JsonObject();
 
-        context.Setup(c => c.SetValue(It.IsAny<string>(), It.IsAny<object>()))
+        context
+            .Setup(c => c.SetValue(It.IsAny<string>(), It.IsAny<object>()))
             .Callback<string, object>((key, value) => jsonObject[key] = JsonValue.Create(value));
 
         keyFrame.Serialize(context.Object);
 
-        Assert.That(jsonObject["Easing"]?.GetValue<string>(),
-            Is.EqualTo("[Beutl.Engine]Beutl.Animation.Easings:LinearEasing"));
+        Assert.That(
+            jsonObject["Easing"]?.GetValue<string>(),
+            Is.EqualTo("[Beutl.Engine]Beutl.Animation.Easings:LinearEasing")
+        );
     }
 
     [Test]
@@ -119,12 +133,13 @@ public class KeyFrameTests
         var keyFrame = new KeyFrame<int>
         {
             Easing = { Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f) },
-            KeyTime = { Value = MediaTime.FromSeconds(1) }
+            KeyTime = { Value = MediaTime.FromSeconds(1) },
         };
         var context = new Mock<ICoreSerializationContext>();
         var jsonObject = new JsonObject();
 
-        context.Setup(c => c.SetValue(It.IsAny<string>(), It.IsAny<object>()))
+        context
+            .Setup(c => c.SetValue(It.IsAny<string>(), It.IsAny<object>()))
             .Callback<string, object>((key, value) => jsonObject[key] = value as JsonNode ?? JsonValue.Create(value));
 
         keyFrame.Serialize(context.Object);
@@ -160,7 +175,13 @@ public class KeyFrameTests
         var context = new Mock<ICoreSerializationContext>();
         var jsonObject = new JsonObject
         {
-            ["Easing"] = new JsonObject { ["X1"] = 0.1f, ["Y1"] = 0.2f, ["X2"] = 0.3f, ["Y2"] = 0.4f }
+            ["Easing"] = new JsonObject
+            {
+                ["X1"] = 0.1f,
+                ["Y1"] = 0.2f,
+                ["X2"] = 0.3f,
+                ["Y2"] = 0.4f,
+            },
         };
 
         context.Setup(c => c.GetValue<JsonNode>(It.IsAny<string>())).Returns(jsonObject["Easing"]);
@@ -333,11 +354,7 @@ public class KeyFrameTests
     public void Deserialize_ObjectEasingWithPartialSplineCoordinates_UsesLegacyDefaults()
     {
         using DeserializationIncidents.Capture incidents = DeserializationIncidents.BeginCapture();
-        var easingObject = new JsonObject
-        {
-            ["X1"] = 0.1f,
-            ["Y1"] = 0.2f,
-        };
+        var easingObject = new JsonObject { ["X1"] = 0.1f, ["Y1"] = 0.2f };
 
         KeyFrame<int> keyFrame = Deserialize(easingObject);
 

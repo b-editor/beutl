@@ -21,7 +21,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         "Elements",
         "Objects",
         "Children",
-        "KeyFrames"
+        "KeyFrames",
     };
 
     private static readonly HashSet<string> s_metadataPropertyNames = new(StringComparer.Ordinal)
@@ -38,7 +38,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         nameof(EngineObject.Duration),
         "Expressions",
         nameof(EngineObject.Start),
-        "Uri"
+        "Uri",
     };
 
     // Set for an edit that an agent wrote: a time it writes as a number is seconds, as in any document an agent wrote. An
@@ -46,8 +46,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     // and is not read so.
     internal bool ReadsNumbersAsSeconds { get; init; }
 
-    private IDisposable? ReadAgentTimes()
-        => ReadsNumbersAsSeconds ? MediaTimeJsonConverter.ReadNumbersAsSeconds() : null;
+    private IDisposable? ReadAgentTimes() =>
+        ReadsNumbersAsSeconds ? MediaTimeJsonConverter.ReadNumbersAsSeconds() : null;
 
     // Set for the full desired document of an agent, which a script may rebuild from scratch: an entry of a list that omits Id
     // takes the Id of the sibling with its type and Name (see NameIdMatcher), so what holds the old Ids still finds its
@@ -60,17 +60,21 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         IReadOnlySet<Guid>? knownNewIds,
         bool honorLocks = true,
         bool keepIdsByName = false,
-        bool splitsCompositions = false)
+        bool splitsCompositions = false
+    )
     {
         JsonObject currentDocument = session.Documents.Read(session.Root);
         // Before any Id is minted: what is matched is not new.
-        NameIdMatches matches = keepIdsByName ? NameIdMatcher.Match(currentDocument, desiredDocument) : NameIdMatches.None;
+        NameIdMatches matches = keepIdsByName
+            ? NameIdMatcher.Match(currentDocument, desiredDocument)
+            : NameIdMatches.None;
         PrepareNewObjectAnimations(desiredDocument);
         ThrowIfMalformedTypedObjects(desiredDocument, currentDocument);
 
         HashSet<Guid> newIds = CollectionReconciler.MintMissingIds(
             desiredDocument,
-            CollectionReconciler.CollectIds(currentDocument));
+            CollectionReconciler.CollectIds(currentDocument)
+        );
         if (knownNewIds is not null)
         {
             newIds.UnionWith(knownNewIds);
@@ -82,9 +86,9 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         var sandbox = new ObjectLookup(BuildValidationSandbox(session, currentDocument, desiredDocument));
         if (ExpandAnimationShorthand(sandbox, desiredDocument))
         {
-            newIds.UnionWith(CollectionReconciler.MintMissingIds(
-                desiredDocument,
-                CollectionReconciler.CollectIds(currentDocument)));
+            newIds.UnionWith(
+                CollectionReconciler.MintMissingIds(desiredDocument, CollectionReconciler.CollectIds(currentDocument))
+            );
             ThrowIfMalformedTypedObjects(desiredDocument, currentDocument);
             ThrowIfIdentityConflicts(currentDocument, desiredDocument, newIds);
 
@@ -96,8 +100,18 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ValidateChangedAnimationValues(sandbox, currentDocument, desiredDocument, validation);
 
         var changes = new List<ChangeSetEntry>();
-        var appliedObjects = new Lazy<Dictionary<Guid, JsonObject>>(() => IndexObjectsById(session.Documents.Read(sandbox.Root)));
-        CompareObject(new ObjectLookup(session.Root), appliedObjects, currentDocument, desiredDocument, "$", changes, validation);
+        var appliedObjects = new Lazy<Dictionary<Guid, JsonObject>>(() =>
+            IndexObjectsById(session.Documents.Read(sandbox.Root))
+        );
+        CompareObject(
+            new ObjectLookup(session.Root),
+            appliedObjects,
+            currentDocument,
+            desiredDocument,
+            "$",
+            changes,
+            validation
+        );
         if (honorLocks)
         {
             ThrowIfLockedChanges(session, sandbox.Root, currentDocument);
@@ -117,25 +131,37 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         if (validation.FirstOrDefault(item => item.Status == ValidationStatus.Rejected) is { } rejected)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                rejected.Message ?? "Validation rejected the requested value.",
-                null,
-                rejected.Hint));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    rejected.Message ?? "Validation rejected the requested value.",
+                    null,
+                    rejected.Hint
+                )
+            );
         }
 
         return new ReconcilePlan(changes, validation) { KeptIds = matches.Kept };
     }
 
-    private static void WarnAboutRemovedInputs(CoreObject root, ObjectLookup sandbox, List<ValidationOutcome> validation)
+    private static void WarnAboutRemovedInputs(
+        CoreObject root,
+        ObjectLookup sandbox,
+        List<ValidationOutcome> validation
+    )
     {
-        if (root is not Scene scene || scene.Inputs.Count == 0) return;
+        if (root is not Scene scene || scene.Inputs.Count == 0)
+            return;
 
         // Check the final graph so an edit can remove the input and retarget its followers together.
-        HashSet<Guid> removed = scene.Inputs.Select(input => input.Holder.Value)
-            .OfType<EngineObject>().Select(holder => holder.Id.Value)
-            .Where(id => sandbox.Find(id) is null).ToHashSet();
-        if (removed.Count == 0) return;
+        HashSet<Guid> removed = scene
+            .Inputs.Select(input => input.Holder.Value)
+            .OfType<EngineObject>()
+            .Select(holder => holder.Id.Value)
+            .Where(id => sandbox.Find(id) is null)
+            .ToHashSet();
+        if (removed.Count == 0)
+            return;
 
         foreach (CoreObject owner in ChildObjects.Walk(sandbox.Root).OfType<CoreObject>())
         {
@@ -149,13 +175,23 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                 Guid holderId;
                 bool follows = expression is IReferenceExpression link
                     ? removed.Contains(holderId = link.ObjectId)
-                    : PropertyPaths.TryParseGetPropertyCode(expression.ExpressionString, property.ValueType, out holderId, out _)
-                      && removed.Contains(holderId);
-                if (!follows) continue;
+                    : PropertyPaths.TryParseGetPropertyCode(
+                        expression.ExpressionString,
+                        property.ValueType,
+                        out holderId,
+                        out _
+                    ) && removed.Contains(holderId);
+                if (!follows)
+                    continue;
 
-                validation.Add(ValidationOutcome.Warning(holderId,
-                    $"Property {owner.Id.Value}.{property.Name} still follows removed scene input holder {holderId}.",
-                    options: null, "Remove or replace this property's expression to restore its value."));
+                validation.Add(
+                    ValidationOutcome.Warning(
+                        holderId,
+                        $"Property {owner.Id.Value}.{property.Name} still follows removed scene input holder {holderId}.",
+                        options: null,
+                        "Remove or replace this property's expression to restore its value."
+                    )
+                );
             }
         }
     }
@@ -167,24 +203,37 @@ public sealed partial class Reconciler(Media.FontManager fonts)
             throw new ReconcileException(discriminatorError);
         }
 
-        if (ValidateEngineObjectProperties(desiredDocument, "$", IndexObjectsById(currentDocument)) is { } propertyError)
+        if (
+            ValidateEngineObjectProperties(desiredDocument, "$", IndexObjectsById(currentDocument)) is { } propertyError
+        )
         {
             throw new ReconcileException(propertyError);
         }
     }
 
-    private static void ThrowIfIdentityConflicts(JsonObject currentDocument, JsonObject desiredDocument, HashSet<Guid> newIds)
+    private static void ThrowIfIdentityConflicts(
+        JsonObject currentDocument,
+        JsonObject desiredDocument,
+        HashSet<Guid> newIds
+    )
     {
         // Ids already duplicated in the current document are tolerated so a
         // previously corrupted project stays editable and repairable.
-        if (CollectionReconciler.ValidateNoDuplicateIdsInIdentityArrays(
+        if (
+            CollectionReconciler.ValidateNoDuplicateIdsInIdentityArrays(
                 desiredDocument,
-                CollectionReconciler.CollectDuplicatedIds(currentDocument)) is { } duplicateError)
+                CollectionReconciler.CollectDuplicatedIds(currentDocument)
+            ) is
+            { } duplicateError
+        )
         {
             throw new ReconcileException(duplicateError);
         }
 
-        if (CollectionReconciler.ValidateIdentityReferences(currentDocument, desiredDocument, newIds) is { } referenceError)
+        if (
+            CollectionReconciler.ValidateIdentityReferences(currentDocument, desiredDocument, newIds) is
+            { } referenceError
+        )
         {
             throw new ReconcileException(referenceError);
         }
@@ -194,28 +243,38 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         IEditingSession session,
         JsonObject desired,
         IReadOnlySet<Guid>? knownNewIds = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(desired);
 
-        return session.EditOnSession(() =>
-        {
-            using (ReadSharedMediaFolders(session))
-                return ApplyCore(session, desired, knownNewIds, keepIdsByName: KeepsIdsByName);
-        }, cancellationToken);
+        return session.EditOnSession(
+            () =>
+            {
+                using (ReadSharedMediaFolders(session))
+                    return ApplyCore(session, desired, knownNewIds, keepIdsByName: KeepsIdsByName);
+            },
+            cancellationToken
+        );
     }
 
     // Read, merge, plan and mutate in one dispatch, so the live scene cannot change in between.
     public ReconcileResult ApplyFromCurrent(
         IEditingSession session,
         Func<JsonObject, (JsonObject Desired, IReadOnlySet<Guid>? KnownNewIds)> resolve,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(resolve);
 
-        return ApplyFromCurrent(session, () => resolve(session.Documents.Read(session.Root)), DefaultHistoryName, cancellationToken);
+        return ApplyFromCurrent(
+            session,
+            () => resolve(session.Documents.Read(session.Root)),
+            DefaultHistoryName,
+            cancellationToken
+        );
     }
 
     // readFromFiles says the desired document was read from the scene's own files; see DocumentAdapter.Write. honorLocks false
@@ -228,18 +287,28 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         CancellationToken cancellationToken,
         bool readFromFiles = false,
         bool honorLocks = true,
-        Action<ReconcilePlan>? written = null)
+        Action<ReconcilePlan>? written = null
+    )
     {
-        return session.EditOnSession(() =>
-        {
-            using (ReadSharedMediaFolders(session))
+        return session.EditOnSession(
+            () =>
             {
-                (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
-                return ApplyCore(
-                    session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles, honorLocks: honorLocks,
-                    written: written);
-            }
-        }, cancellationToken);
+                using (ReadSharedMediaFolders(session))
+                {
+                    (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
+                    return ApplyCore(
+                        session,
+                        desired,
+                        knownNewIds,
+                        historyName: historyName,
+                        readFromFiles: readFromFiles,
+                        honorLocks: honorLocks,
+                        written: written
+                    );
+                }
+            },
+            cancellationToken
+        );
     }
 
     // Resolve, validate the change set and mutate in one dispatch, so a UI edit cannot slip between
@@ -248,20 +317,26 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         IEditingSession session,
         Func<JsonObject, (JsonObject Desired, IReadOnlySet<Guid>? KnownNewIds)> resolve,
         Func<ReconcilePlan, ToolError?> validate,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(resolve);
         ArgumentNullException.ThrowIfNull(validate);
 
-        return session.EditOnSession(() =>
-        {
-            using (ReadSharedMediaFolders(session))
+        return session.EditOnSession(
+            () =>
             {
-                (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
-                return ApplyCore(session, desired, knownNewIds, validate);
-            }
-        }, cancellationToken);
+                using (ReadSharedMediaFolders(session))
+                {
+                    (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(
+                        session.Documents.Read(session.Root)
+                    );
+                    return ApplyCore(session, desired, knownNewIds, validate);
+                }
+            },
+            cancellationToken
+        );
     }
 
     private ReconcileResult ApplyCore(
@@ -273,7 +348,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         bool readFromFiles = false,
         bool honorLocks = true,
         bool keepIdsByName = false,
-        Action<ReconcilePlan>? written = null)
+        Action<ReconcilePlan>? written = null
+    )
     {
         JsonObject desiredDocument;
         ReconcilePlan plan;
@@ -294,7 +370,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         Element[] affectedSuppressedElements = GetAffectedSuppressedElements(session.Root, plan);
         CompositionSplits splits = CompositionSplits.None;
         // Looked at before the write, to tell which pages the edit places.
-        Dictionary<Guid, ClipBefore> clipsBefore = splitsCompositions && session.Root is Scene open ? ReadClips(open, plan) : [];
+        Dictionary<Guid, ClipBefore> clipsBefore =
+            splitsCompositions && session.Root is Scene open ? ReadClips(open, plan) : [];
         List<DeclaredVariables> declared = [];
         session.History.ExecuteInTransaction(
             () =>
@@ -325,7 +402,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                     Beutl.Editor.Services.ElementRecoveryService.TryCompleteRepair(element, session.History);
                 }
             },
-            historyName);
+            historyName
+        );
 
         session.MarkDirtyIfFileSession();
 
@@ -346,8 +424,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         }
 
         HashSet<Guid> affectedIds = GetAffectedIds(plan);
-        return scene.Children
-            .Where(static child => child.SuppressedStorageSource is not null)
+        return scene
+            .Children.Where(static child => child.SuppressedStorageSource is not null)
             .Where(child => affectedIds.Contains(child.Id.Value))
             .ToArray();
     }
@@ -367,8 +445,10 @@ public sealed partial class Reconciler(Media.FontManager fonts)
             if (change.Path.StartsWith(pathPrefix, StringComparison.Ordinal))
             {
                 int end = change.Path.IndexOf(']', pathPrefix.Length);
-                if (end >= 0
-                    && Guid.TryParse(change.Path.AsSpan(pathPrefix.Length, end - pathPrefix.Length), out Guid pathId))
+                if (
+                    end >= 0
+                    && Guid.TryParse(change.Path.AsSpan(pathPrefix.Length, end - pathPrefix.Length), out Guid pathId)
+                )
                 {
                     affectedIds.Add(pathId);
                 }
@@ -380,7 +460,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
     public ReconcilePlan PlanFromCurrent(
         IEditingSession session,
-        Func<JsonObject, (JsonObject Desired, IReadOnlySet<Guid>? KnownNewIds)> resolve)
+        Func<JsonObject, (JsonObject Desired, IReadOnlySet<Guid>? KnownNewIds)> resolve
+    )
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(resolve);
@@ -400,9 +481,10 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
     // An agent's document holds file paths, as the documents it reads do; a shared media reference it copied from a saved
     // file resolves through the project's folders. The documents read meanwhile keep their paths, so they compare equal.
-    private static SharedMediaFolders.Scope ReadSharedMediaFolders(IEditingSession session)
-        => (session.Root as Project ?? (session.Root as IHierarchical)?.FindHierarchicalParent<Project>())
-            ?.ReadWithSharedMediaFolders() ?? default;
+    private static SharedMediaFolders.Scope ReadSharedMediaFolders(IEditingSession session) =>
+        (
+            session.Root as Project ?? (session.Root as IHierarchical)?.FindHierarchicalParent<Project>()
+        )?.ReadWithSharedMediaFolders() ?? default;
 
     private static ToolError? ValidateNewTypedObjectDiscriminators(JsonNode? node, string path)
     {
@@ -415,7 +497,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                 {
                     for (int i = 0; i < array.Count; i++)
                     {
-                        if (array[i] is not JsonObject item || IsDeletionMarker(item) || CollectionReconciler.TryGetId(item, out _))
+                        if (
+                            array[i] is not JsonObject item
+                            || IsDeletionMarker(item)
+                            || CollectionReconciler.TryGetId(item, out _)
+                        )
                         {
                             continue;
                         }
@@ -423,14 +509,16 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                         if (!item.ContainsKey("$type"))
                         {
                             string itemPath = $"{childPath}[{i}]";
-                            string hint = pair.Key == "Elements"
-                                ? "Add '$type': '[Beutl.ProjectSystem]:Element' for new timeline elements. Existing elements keep their Id; genuinely new Elements omit Id so the toolkit can mint one."
-                                : "Add the concrete '$type' discriminator returned by get_schema for new objects in polymorphic arrays such as Objects, Children, and KeyFrames.";
+                            string hint =
+                                pair.Key == "Elements"
+                                    ? "Add '$type': '[Beutl.ProjectSystem]:Element' for new timeline elements. Existing elements keep their Id; genuinely new Elements omit Id so the toolkit can mint one."
+                                    : "Add the concrete '$type' discriminator returned by get_schema for new objects in polymorphic arrays such as Objects, Children, and KeyFrames.";
                             return new ToolError(
                                 ErrorCode.ValidationRejected,
                                 $"New typed object at '{itemPath}' is missing the '$type' discriminator.",
                                 itemPath,
-                                hint);
+                                hint
+                            );
                         }
                     }
                 }
@@ -457,13 +545,16 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
     // template is what a new instance of the owner writes in this place, such as a port that a new node creates.
     private static ToolError? ValidateEngineObjectProperties(
-        JsonNode? node, string path, Dictionary<Guid, JsonObject> current, JsonNode? template = null)
+        JsonNode? node,
+        string path,
+        Dictionary<Guid, JsonObject> current,
+        JsonNode? template = null
+    )
     {
         if (node is JsonObject obj)
         {
-            JsonObject? created = template is JsonObject candidate && Discriminator(candidate) == Discriminator(obj)
-                ? candidate
-                : null;
+            JsonObject? created =
+                template is JsonObject candidate && Discriminator(candidate) == Discriminator(obj) ? candidate : null;
             if (obj.TryGetDiscriminator(out Type? type) && typeof(EngineObject).IsAssignableFrom(type))
             {
                 (HashSet<string> Names, JsonObject Json)? instance = CreateNewInstanceMembers(type);
@@ -473,9 +564,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                 {
                     foreach (KeyValuePair<string, JsonNode?> pair in obj.ToArray())
                     {
-                        if (s_metadataPropertyNames.Contains(pair.Key)
+                        if (
+                            s_metadataPropertyNames.Contains(pair.Key)
                             || instance?.Names.Contains(pair.Key) == true
-                            || same?.ContainsKey(pair.Key) == true)
+                            || same?.ContainsKey(pair.Key) == true
+                        )
                         {
                             continue;
                         }
@@ -485,7 +578,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                             ErrorCode.ValidationRejected,
                             $"Property '{pair.Key}' is not supported by '{type.Name}'.",
                             propertyPath,
-                            $"Call get_schema for '{type.Name}' and use only the returned PascalCase property names.");
+                            $"Call get_schema for '{type.Name}' and use only the returned PascalCase property names."
+                        );
                     }
                 }
 
@@ -494,7 +588,10 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
             foreach (KeyValuePair<string, JsonNode?> pair in obj.ToArray())
             {
-                if (ValidateEngineObjectProperties(pair.Value, $"{path}/{pair.Key}", current, created?[pair.Key]) is { } childError)
+                if (
+                    ValidateEngineObjectProperties(pair.Value, $"{path}/{pair.Key}", current, created?[pair.Key]) is
+                    { } childError
+                )
                 {
                     return childError;
                 }
@@ -504,8 +601,15 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         {
             for (int i = 0; i < array.Count; i++)
             {
-                if (ValidateEngineObjectProperties(array[i], $"{path}[{i}]", current, FindNamedItem(template as JsonArray, array[i]))
-                    is { } childError)
+                if (
+                    ValidateEngineObjectProperties(
+                        array[i],
+                        $"{path}[{i}]",
+                        current,
+                        FindNamedItem(template as JsonArray, array[i])
+                    ) is
+                    { } childError
+                )
                 {
                     return childError;
                 }
@@ -518,14 +622,22 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     // The members of a new instance, and its JSON; null for a type without a public parameterless constructor.
     private static (HashSet<string> Names, JsonObject Json)? CreateNewInstanceMembers(Type type)
     {
-        if (type.GetConstructor(Type.EmptyTypes) is null || Activator.CreateInstance(type) is not EngineObject engineObject)
+        if (
+            type.GetConstructor(Type.EmptyTypes) is null
+            || Activator.CreateInstance(type) is not EngineObject engineObject
+        )
         {
             return null;
         }
 
         JsonObject json = CoreSerializer.SerializeToJsonObject(
-            engineObject, new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects });
-        var names = new HashSet<string>(engineObject.Properties.Select(property => property.Name), StringComparer.Ordinal);
+            engineObject,
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
+        var names = new HashSet<string>(
+            engineObject.Properties.Select(property => property.Name),
+            StringComparer.Ordinal
+        );
         names.UnionWith(json.Select(pair => pair.Key));
         return (names, json);
     }
@@ -540,7 +652,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         return templates.OfType<JsonObject>().FirstOrDefault(candidate => Name(candidate) == name);
 
-        static string? Name(JsonObject obj) => obj["Name"] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+        static string? Name(JsonObject obj) =>
+            obj["Name"] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
     }
 
     // The objects of the document by Id, the first one where an Id is written twice.
@@ -577,20 +690,21 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     // The object of the current document with the Id and type of obj.
     private static JsonObject? FindCurrentObject(JsonObject obj, Dictionary<Guid, JsonObject> current)
     {
-        return CollectionReconciler.TryGetId(obj, out Guid id)
-               && current.TryGetValue(id, out JsonObject? found)
-               && Discriminator(found) == Discriminator(obj)
+        return
+            CollectionReconciler.TryGetId(obj, out Guid id)
+            && current.TryGetValue(id, out JsonObject? found)
+            && Discriminator(found) == Discriminator(obj)
             ? found
             : null;
     }
 
-    private static string? Discriminator(JsonObject obj)
-        => obj["$type"] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+    private static string? Discriminator(JsonObject obj) =>
+        obj["$type"] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
     private static bool IsDeletionMarker(JsonObject obj)
     {
         return obj.TryGetPropertyValue("$delete", out JsonNode? deleteNode)
-               && deleteNode?.GetValueKind() == JsonValueKind.True;
+            && deleteNode?.GetValueKind() == JsonValueKind.True;
     }
 
     // A document read from the scene's files takes their references as opening the files would, whether or not the open

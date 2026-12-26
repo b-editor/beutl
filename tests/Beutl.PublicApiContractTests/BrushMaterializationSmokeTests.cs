@@ -23,7 +23,8 @@ public sealed class BrushMaterializationSmokeTests
             {
                 Intent = RenderIntent.Preview,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         using RenderNodeRasterization rasterization = renderer.Rasterize();
@@ -51,7 +52,8 @@ public sealed class BrushMaterializationSmokeTests
             {
                 Intent = RenderIntent.Preview,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         RenderNodeMeasurement measurement = renderer.Measure();
         using RenderNodeRasterization rasterization = renderer.Rasterize();
@@ -77,10 +79,7 @@ public sealed class BrushMaterializationSmokeTests
             Fill = { Value = Brushes.White },
         };
         var drawableBrush = new DrawableBrush(content);
-        var presenter = new BrushPresenter
-        {
-            Target = { Value = drawableBrush },
-        };
+        var presenter = new BrushPresenter { Target = { Value = drawableBrush } };
         using BrushPresenter.Resource presenterResource = presenter.ToResource(CompositionContext.Default);
         using var node = new RectangleRenderNode(new Rect(0, 0, 64, 36), presenterResource, null);
         using var renderer = new RenderNodeRenderer(
@@ -89,7 +88,8 @@ public sealed class BrushMaterializationSmokeTests
             {
                 Intent = RenderIntent.Preview,
                 CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
+            }
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap!;
@@ -120,11 +120,13 @@ public sealed class BrushMaterializationSmokeTests
                 firstResource,
                 BlendMode.SrcOver,
                 RenderIntent.Preview,
-                drawableBrushMaterializer: null);
+                drawableBrushMaterializer: null
+            );
 
             Assert.That(
                 () => constructor.ConfigurePaint(paint),
-                Throws.InvalidOperationException.With.Message.Contains("BrushPresenter target cycle"));
+                Throws.InvalidOperationException.With.Message.Contains("BrushPresenter target cycle")
+            );
         }
         finally
         {
@@ -141,15 +143,23 @@ public sealed class BrushMaterializationSmokeTests
         using DrawableBrush.Resource brushResource = CreateDrawableBrushResource();
 
         var bounds = new Rect(0, 0, 64, 36);
-        DrawableBrushMaterializer materializer =
-            (_, _, _) => new MaterializedDrawableBrush(CreateOpaqueImage(20, 12), new Rect(0, 0, 20, 12));
+        DrawableBrushMaterializer materializer = (_, _, _) =>
+            new MaterializedDrawableBrush(CreateOpaqueImage(20, 12), new Rect(0, 0, 20, 12));
 
         using var withMaterializer = new SKPaint();
-        new BrushConstructor(bounds, brushResource, BlendMode.SrcOver, RenderIntent.Preview, materializer)
-            .ConfigurePaint(withMaterializer);
+        new BrushConstructor(
+            bounds,
+            brushResource,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            materializer
+        ).ConfigurePaint(withMaterializer);
 
-        Assert.That(withMaterializer.Shader, Is.Not.Null,
-            "a supplied materializer must let the public path paint drawable content");
+        Assert.That(
+            withMaterializer.Shader,
+            Is.Not.Null,
+            "a supplied materializer must let the public path paint drawable content"
+        );
     }
 
     [Test]
@@ -158,20 +168,23 @@ public sealed class BrushMaterializationSmokeTests
         using DrawableBrush.Resource brushResource = CreateDrawableBrushResource();
 
         SKImage handedOff = CreateOpaqueImage(20, 12);
-        DrawableBrushMaterializer materializer =
-            (_, _, _) => new MaterializedDrawableBrush(handedOff, new Rect(0, 0, 20, 12));
+        DrawableBrushMaterializer materializer = (_, _, _) =>
+            new MaterializedDrawableBrush(handedOff, new Rect(0, 0, 20, 12));
 
         using var paint = new SKPaint();
         new BrushConstructor(
-                new Rect(0, 0, 64, 36),
-                brushResource,
-                BlendMode.SrcOver,
-                RenderIntent.Preview,
-                materializer)
-            .ConfigurePaint(paint);
+            new Rect(0, 0, 64, 36),
+            brushResource,
+            BlendMode.SrcOver,
+            RenderIntent.Preview,
+            materializer
+        ).ConfigurePaint(paint);
 
-        Assert.That(handedOff.Handle, Is.EqualTo(IntPtr.Zero),
-            "BrushConstructor takes ownership of the materialized image and disposes it before returning");
+        Assert.That(
+            handedOff.Handle,
+            Is.EqualTo(IntPtr.Zero),
+            "BrushConstructor takes ownership of the materialized image and disposes it before returning"
+        );
     }
 
     [Test]
@@ -188,27 +201,31 @@ public sealed class BrushMaterializationSmokeTests
 
         var bounds = new Rect(0, 0, 32, 32);
         using RenderTarget backing = RenderTarget.Create(32, 32)
-                                     ?? throw new InvalidOperationException("Could not create the backing target.");
+            ?? throw new InvalidOperationException("Could not create the backing target.");
         using var targets = new EffectTargets { new EffectTarget(backing, bounds, EffectiveScale.At(1)) };
         using var builder = new SKImageFilterBuilder();
         using var context = new FilterEffectContext(bounds);
         context.Apply(resource);
 
-        DrawableBrushMaterializer materializer =
-            (_, _, _) => new MaterializedDrawableBrush(CreateOpaqueImage(32, 32), bounds);
+        DrawableBrushMaterializer materializer = (_, _, _) =>
+            new MaterializedDrawableBrush(CreateOpaqueImage(32, 32), bounds);
         using var executor = new FilterEffectExecutor(
             targets,
             builder,
             RenderIntent.Preview,
             RenderRequestPurpose.Auxiliary,
-            drawableBrushMaterializer: materializer);
+            drawableBrushMaterializer: materializer
+        );
         executor.Apply(context);
         executor.Flush(false);
 
         using Bitmap bitmap = targets[0].RenderTarget!.Snapshot();
 
-        Assert.That(AlphaAt(bitmap, 16, 16), Is.GreaterThan(0.9f),
-            "a materializer supplied to the public executor must reach the custom-effect brush constructor");
+        Assert.That(
+            AlphaAt(bitmap, 16, 16),
+            Is.GreaterThan(0.9f),
+            "a materializer supplied to the public executor must reach the custom-effect brush constructor"
+        );
     }
 
     // The absent hook is the failure, not the brush: a delivery frame that painted the fill transparent would
@@ -224,11 +241,13 @@ public sealed class BrushMaterializationSmokeTests
             brushResource,
             BlendMode.SrcOver,
             RenderIntent.Delivery,
-            drawableBrushMaterializer: null);
+            drawableBrushMaterializer: null
+        );
 
         Assert.That(
             () => constructor.ConfigurePaint(paint),
-            Throws.InvalidOperationException.With.Message.Contains("no runtime materializer"));
+            Throws.InvalidOperationException.With.Message.Contains("no runtime materializer")
+        );
     }
 
     [Test]
@@ -242,7 +261,8 @@ public sealed class BrushMaterializationSmokeTests
             brushResource,
             BlendMode.SrcOver,
             RenderIntent.Preview,
-            drawableBrushMaterializer: null);
+            drawableBrushMaterializer: null
+        );
 
         Assert.That(() => constructor.ConfigurePaint(paint), Throws.Nothing);
         Assert.That(paint.Shader, Is.Null);
@@ -252,27 +272,24 @@ public sealed class BrushMaterializationSmokeTests
     [Test]
     public void APublicCanvas_TakesAMaterializerAndHandsItToItsBrushes()
     {
-        DrawableBrushMaterializer materializer =
-            (_, _, _) => new MaterializedDrawableBrush(CreateOpaqueImage(20, 12), new Rect(0, 0, 20, 12));
+        DrawableBrushMaterializer materializer = (_, _, _) =>
+            new MaterializedDrawableBrush(CreateOpaqueImage(20, 12), new Rect(0, 0, 20, 12));
         using RenderTarget target = RenderTarget.Create(64, 36)
-                                    ?? throw new InvalidOperationException("Could not create the canvas target.");
-        using var canvas = new ImmediateCanvas(
-            target,
-            RenderIntent.Delivery,
-            drawableBrushMaterializer: materializer);
+            ?? throw new InvalidOperationException("Could not create the canvas target.");
+        using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery, drawableBrushMaterializer: materializer);
 
         Assert.That(canvas.DrawableBrushMaterializer, Is.SameAs(materializer));
         Assert.That(
-            canvas.CreateBrushConstructor(new Rect(0, 0, 64, 36), Brushes.Resource.White, BlendMode.SrcOver)
-                .Intent,
-            Is.EqualTo(RenderIntent.Delivery));
+            canvas.CreateBrushConstructor(new Rect(0, 0, 64, 36), Brushes.Resource.White, BlendMode.SrcOver).Intent,
+            Is.EqualTo(RenderIntent.Delivery)
+        );
     }
 
     private static SKImage CreateOpaqueImage(int width, int height)
     {
         var info = new SKImageInfo(width, height, SKColorType.RgbaF16, SKAlphaType.Premul);
         using SKSurface surface = SKSurface.Create(info)
-                                  ?? throw new InvalidOperationException("Could not create the source surface.");
+            ?? throw new InvalidOperationException("Could not create the source surface.");
         surface.Canvas.Clear(SKColors.White);
         return surface.Snapshot();
     }

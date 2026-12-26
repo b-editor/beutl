@@ -7,32 +7,60 @@ using Beutl.Editor.Observers;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
-using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
-using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
-using Vector3Row = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, System.Numerics.Vector3, (float, float, float)>;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    Beutl.Graphics.Point,
+    (float, float)
+>;
+using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    Beutl.Graphics.Size,
+    (float, float)
+>;
+using Vector3Row = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    System.Numerics.Vector3,
+    (float, float, float)
+>;
 
 namespace Beutl.HeadlessUITests;
 
-public enum EditorSurface { Property, Node, Settings, ListItem }
+public enum EditorSurface
+{
+    Property,
+    Node,
+    Settings,
+    ListItem,
+}
 
 // Shared setup for the property editor tests.
 internal static class PropertyEditorTestHost
 {
     // Creates the built-in editor the way the surface does.
-    public static (PropertyEditorViewModel Vm, Control Control) CreateControl(IPropertyAdapter adapter, EditorSurface surface = EditorSurface.Property)
+    public static (PropertyEditorViewModel Vm, Control Control) CreateControl(
+        IPropertyAdapter adapter,
+        EditorSurface surface = EditorSurface.Property
+    )
     {
         PropertyEditorSurface place = surface switch
         {
             EditorSurface.Node => PropertyEditorSurface.Node,
             EditorSurface.Settings => PropertyEditorSurface.Settings,
             EditorSurface.ListItem => PropertyEditorSurface.ListItem,
-            _ => PropertyEditorSurface.Panel
+            _ => PropertyEditorSurface.Panel,
         };
-        IPropertyEditorContext? context = PropertyEditorResolver.CreateContext(adapter, [PropertyEditorExtension.Instance], place);
+        IPropertyEditorContext? context = PropertyEditorResolver.CreateContext(
+            adapter,
+            [PropertyEditorExtension.Instance],
+            place
+        );
         Assert.That(context, Is.Not.Null);
-        context!.Accept(new ServiceVisitor(
-            (typeof(Beutl.Services.LibraryService), TestShell.Library),
-            (typeof(Beutl.Editor.Services.ObjectTemplateService), TestShell.Templates)));
+        context!.Accept(
+            new ServiceVisitor(
+                (typeof(Beutl.Services.LibraryService), TestShell.Library),
+                (typeof(Beutl.Editor.Services.ObjectTemplateService), TestShell.Templates)
+            )
+        );
         Assert.That(PropertyEditorHost.TryCreateControl(context!, place, out Control? control), Is.True);
         if (control is PropertyLinkRow linkRow)
         {
@@ -44,7 +72,10 @@ internal static class PropertyEditorTestHost
     }
 
     // The contexts and those nested in their groups, depth first, with the groups themselves when includeGroups is true.
-    public static IEnumerable<IPropertyEditorContext> Flatten(IEnumerable<IPropertyEditorContext?> contexts, bool includeGroups)
+    public static IEnumerable<IPropertyEditorContext> Flatten(
+        IEnumerable<IPropertyEditorContext?> contexts,
+        bool includeGroups
+    )
     {
         foreach (IPropertyEditorContext? context in contexts)
         {
@@ -63,15 +94,20 @@ internal static class PropertyEditorTestHost
     }
 
     // The editor that reads and writes a float property, which the row it shares with other properties holds.
-    public static NumberEditorViewModel<float> FindNumberEditor(IEnumerable<IPropertyEditorContext?> contexts, IProperty property)
-        => Flatten(contexts, includeGroups: false)
-            .SelectMany<IPropertyEditorContext?, IPropertyEditorContext?>(context => context switch
-            {
-                PointRow combined => combined.Components,
-                SizeRow combined => combined.Components,
-                Vector3Row combined => combined.Components,
-                _ => [context]
-            })
+    public static NumberEditorViewModel<float> FindNumberEditor(
+        IEnumerable<IPropertyEditorContext?> contexts,
+        IProperty property
+    ) =>
+        Flatten(contexts, includeGroups: false)
+            .SelectMany<IPropertyEditorContext?, IPropertyEditorContext?>(context =>
+                context switch
+                {
+                    PointRow combined => combined.Components,
+                    SizeRow combined => combined.Components,
+                    Vector3Row combined => combined.Components,
+                    _ => [context],
+                }
+            )
             .OfType<NumberEditorViewModel<float>>()
             .Single(editor => ReferenceEquals(editor.PropertyAdapter.GetEngineProperty(), property));
 
@@ -100,11 +136,13 @@ internal static class PropertyEditorTestHost
 
     // A visitor whose GetService answers with the services it was given, by type, and with the test shell's
     // library and templates when they are not given.
-    public sealed class ServiceVisitor(params (Type Type, object? Service)[] services) : IServiceProvider, IPropertyEditorContextVisitor
+    public sealed class ServiceVisitor(params (Type Type, object? Service)[] services)
+        : IServiceProvider,
+            IPropertyEditorContextVisitor
     {
         // The history and, when given, the element that the property editors ask for.
-        public static ServiceVisitor For(HistoryManager history, Element? element = null)
-            => new((typeof(HistoryManager), history), (typeof(Element), element));
+        public static ServiceVisitor For(HistoryManager history, Element? element = null) =>
+            new((typeof(HistoryManager), history), (typeof(Element), element));
 
         public Action<Type>? OnServiceRequested { get; init; }
 
@@ -114,7 +152,8 @@ internal static class PropertyEditorTestHost
             int index = Array.FindIndex(services, service => service.Type == type);
             if (index >= 0)
                 return services[index].Service;
-            if (type == typeof(Beutl.Services.INotificationService)) return TestShell.Notifications;
+            if (type == typeof(Beutl.Services.INotificationService))
+                return TestShell.Notifications;
             if (type == typeof(Beutl.Media.Decoding.DecoderRegistry))
                 return TestShell.Decoders;
             if (type == typeof(Beutl.Media.FontManager))

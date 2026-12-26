@@ -9,8 +9,15 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
 {
     internal readonly record struct Estimate(double Seconds, double Error);
 
-    private sealed record Segment(long Start, long Count, double First, double Step,
-        double ErrorPerSample, double PrefixSum, double PrefixError)
+    private sealed record Segment(
+        long Start,
+        long Count,
+        double First,
+        double Step,
+        double ErrorPerSample,
+        double PrefixSum,
+        double PrefixError
+    )
     {
         public double Sum(long count) => count * First + Step * count * (count - 1d) / 2;
     }
@@ -21,17 +28,18 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
     private double _error;
     private long _first;
     private long _end;
-    private readonly bool _customInterpolation
-        = animation.KeyFrames.Any(k => k.Easing.Value.GetType().Assembly != typeof(Easing).Assembly);
+    private readonly bool _customInterpolation = animation.KeyFrames.Any(k =>
+        k.Easing.Value.GetType().Assembly != typeof(Easing).Assembly
+    );
 
     public bool HasCustomInterpolation => _customInterpolation;
 
-    public Estimate Integrate(MediaTime time)
-        => Integrate(MediaTime.Zero, time);
+    public Estimate Integrate(MediaTime time) => Integrate(MediaTime.Zero, time);
 
     public Estimate Integrate(MediaTime start, MediaTime end)
     {
-        if (start == end) return default;
+        if (start == end)
+            return default;
         double startSamples = start.ToSeconds() * sampleRate;
         double endSamples = end.ToSeconds() * sampleRate;
         long startWhole = (long)startSamples;
@@ -52,7 +60,8 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
 
     private void EnsureTable(long target)
     {
-        if (_segments.Count > 0 && target >= _first && target <= _end) return;
+        if (_segments.Count > 0 && target >= _first && target <= _end)
+            return;
         var boundaries = new SortedSet<long> { Math.Min(0, target), Math.Max(1, target) };
         if (_segments.Count > 0)
         {
@@ -88,7 +97,8 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
         long count = end - first;
         if (count <= 16)
         {
-            for (long i = first; i < end; i++) Add(i, 1, Sample(i), 0, 0);
+            for (long i = first; i < end; i++)
+                Add(i, 1, Sample(i), 0, 0);
             return;
         }
         double a = Sample(first);
@@ -118,8 +128,10 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
             // Black-box easings can hide arbitrarily narrow peaks between probes.
             // Only their declared range, never sampled smoothness, bounds the error.
             allowance = animation.TryGetOutputRange(out float minimum, out float maximum)
-                ? Math.Max(Math.Max(Math.Abs(a - minimum), Math.Abs(b - minimum)),
-                    Math.Max(Math.Abs(a - maximum), Math.Abs(b - maximum))) + floatRounding
+                ? Math.Max(
+                    Math.Max(Math.Abs(a - minimum), Math.Abs(b - minimum)),
+                    Math.Max(Math.Abs(a - maximum), Math.Abs(b - maximum))
+                ) + floatRounding
                 : double.PositiveInfinity;
         }
         Add(first, count, a, step, allowance);
@@ -135,14 +147,17 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
 
     private (double Sum, double Error) Prefix(long index)
     {
-        if (index == _end) return (_total, _error);
+        if (index == _end)
+            return (_total, _error);
         int low = 0;
         int high = _segments.Count - 1;
         while (low < high)
         {
             int middle = low + (high - low + 1) / 2;
-            if (_segments[middle].Start <= index) low = middle;
-            else high = middle - 1;
+            if (_segments[middle].Start <= index)
+                low = middle;
+            else
+                high = middle - 1;
         }
         Segment segment = _segments[low];
         long count = index - segment.Start;

@@ -10,7 +10,8 @@ public sealed class RawTargetScopeDescription
         RenderHitTestContract hitTest,
         RenderScaleContract scale,
         object definitionFingerprint,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         _execution = execution;
         Bounds = bounds;
@@ -48,19 +49,17 @@ public sealed class RawTargetScopeDescription
         RenderBoundsContract bounds,
         RenderHitTestContract hitTest,
         RenderScaleContract scale,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        where TState : notnull
-        => CreateCore(
-            RenderDescriptionValidation.CreateStateChannel(
-                state,
-                execute,
-                nameof(state),
-                nameof(execute)),
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    )
+        where TState : notnull =>
+        CreateCore(
+            RenderDescriptionValidation.CreateStateChannel(state, execute, nameof(state), nameof(execute)),
             bounds,
             hitTest,
             scale,
             RenderDescriptionValidation.StructuralIdentityOfExecution(execute),
-            resources);
+            resources
+        );
 
     /// <summary>
     /// Creates a raw scope whose recorded work can never satisfy a later request's plan lookup.
@@ -76,14 +75,16 @@ public sealed class RawTargetScopeDescription
         RenderBoundsContract bounds,
         RenderHitTestContract hitTest,
         RenderScaleContract scale,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        => CreateCore(
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    ) =>
+        CreateCore(
             RenderDescriptionValidation.CreateRequestLocalChannel(execute, nameof(execute)),
             bounds,
             hitTest,
             scale,
             execute,
-            resources);
+            resources
+        );
 
     internal static RawTargetScopeDescription CreateCore(
         RenderExecutionChannel<RawTargetScopeSession> execution,
@@ -91,7 +92,8 @@ public sealed class RawTargetScopeDescription
         RenderHitTestContract hitTest,
         RenderScaleContract scale,
         object definitionFingerprint,
-        IReadOnlyList<RenderResourceBinding>? resources)
+        IReadOnlyList<RenderResourceBinding>? resources
+    )
     {
         bounds.ThrowIfUninitialized(nameof(bounds));
         hitTest.ThrowIfUninitialized(nameof(hitTest));
@@ -104,6 +106,7 @@ public sealed class RawTargetScopeDescription
             hitTest,
             scale,
             definitionFingerprint,
-            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources)));
+            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources))
+        );
     }
 }

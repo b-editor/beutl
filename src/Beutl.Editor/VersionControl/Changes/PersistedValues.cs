@@ -29,14 +29,19 @@ internal static class PersistedValues
         Type? type = valueType is null ? null : Nullable.GetUnderlyingType(valueType) ?? valueType;
         if (type == typeof(MediaTime) || type == typeof(TimeSpan))
         {
-            return ReadTime(a, type) is { } x && ReadTime(b, type) is { } y
-                   && Within(x, y, PersistedJson.IsString(a) || PersistedJson.IsString(b) ? StringTimeTolerance : MediaTime.Zero);
+            return ReadTime(a, type) is { } x
+                && ReadTime(b, type) is { } y
+                && Within(
+                    x,
+                    y,
+                    PersistedJson.IsString(a) || PersistedJson.IsString(b) ? StringTimeTolerance : MediaTime.Zero
+                );
         }
 
         return type is not null
-               && PersistedJson.TryReadValue(a, type, out object? first)
-               && PersistedJson.TryReadValue(b, type, out object? second)
-               && Equals(first, second);
+            && PersistedJson.TryReadValue(a, type, out object? first)
+            && PersistedJson.TryReadValue(b, type, out object? second)
+            && Equals(first, second);
     }
 
     public static bool TimesMatch(JsonNode? a, JsonNode? b) => Match(a, b, typeof(MediaTime));
@@ -50,30 +55,32 @@ internal static class PersistedValues
         MediaTime start = PersistedJson.ReadTime(startNode) ?? MediaTime.Zero;
         bool startFromString = PersistedJson.IsString(startNode);
         bool lengthFromString = PersistedJson.IsString(lengthNode);
-        MediaTime end = startFromString && lengthFromString
-                        && TryReadTicks(startNode, out long startTicks) && TryReadTicks(lengthNode, out long lengthTicks)
-            ? MediaTime.FromTicks(startTicks + lengthTicks, MidpointRounding.ToPositiveInfinity)
-            : start + (PersistedJson.ReadTime(lengthNode) ?? MediaTime.Zero);
+        MediaTime end =
+            startFromString
+            && lengthFromString
+            && TryReadTicks(startNode, out long startTicks)
+            && TryReadTicks(lengthNode, out long lengthTicks)
+                ? MediaTime.FromTicks(startTicks + lengthTicks, MidpointRounding.ToPositiveInfinity)
+                : start + (PersistedJson.ReadTime(lengthNode) ?? MediaTime.Zero);
         return new PersistedRange(start, end, startFromString, startFromString || lengthFromString);
     }
 
     // A length read from strings carries the error of its start and of its end.
     public static RangeChange Compare(PersistedRange oldRange, PersistedRange newRange)
     {
-        MediaTime startTolerance = oldRange.StartFromString || newRange.StartFromString
-            ? StringTimeTolerance
-            : MediaTime.Zero;
-        MediaTime endTolerance = oldRange.EndFromString || newRange.EndFromString
-            ? StringTimeTolerance
-            : MediaTime.Zero;
+        MediaTime startTolerance =
+            oldRange.StartFromString || newRange.StartFromString ? StringTimeTolerance : MediaTime.Zero;
+        MediaTime endTolerance =
+            oldRange.EndFromString || newRange.EndFromString ? StringTimeTolerance : MediaTime.Zero;
         return new RangeChange(
             !Within(oldRange.Start, newRange.Start, startTolerance),
             !Within(oldRange.End, newRange.End, endTolerance),
-            !Within(oldRange.Length, newRange.Length, startTolerance + endTolerance));
+            !Within(oldRange.Length, newRange.Length, startTolerance + endTolerance)
+        );
     }
 
-    private static bool Within(MediaTime a, MediaTime b, MediaTime tolerance)
-        => Int128.Abs((Int128)a.Flicks - b.Flicks) <= tolerance.Flicks;
+    private static bool Within(MediaTime a, MediaTime b, MediaTime tolerance) =>
+        Int128.Abs((Int128)a.Flicks - b.Flicks) <= tolerance.Flicks;
 
     private static MediaTime? ReadTime(JsonNode? node, Type type)
     {
@@ -97,9 +104,10 @@ internal static class PersistedValues
 
     private static bool TryReadTicks(JsonNode? node, out long ticks)
     {
-        ticks = PersistedJson.TryReadValue(node, typeof(TimeSpan), out object? value) && value is TimeSpan span
-            ? span.Ticks
-            : 0;
+        ticks =
+            PersistedJson.TryReadValue(node, typeof(TimeSpan), out object? value) && value is TimeSpan span
+                ? span.Ticks
+                : 0;
         return value is TimeSpan;
     }
 }

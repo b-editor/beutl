@@ -31,7 +31,10 @@ public sealed class FileBrowserFolderCopyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shown.Select(dialog => dialog.Content), Is.EqualTo(new[] { string.Format(Strings.FileBrowser_FolderExists, "footage") }));
+            Assert.That(
+                shown.Select(dialog => dialog.Content),
+                Is.EqualTo(new[] { string.Format(Strings.FileBrowser_FolderExists, "footage") })
+            );
             Assert.That(File.ReadAllText(Path.Combine(partial, "a.txt")), Is.EqualTo("old a"));
             Assert.That(File.ReadAllText(Path.Combine(partial, "b.txt")), Is.EqualTo("b"));
         });
@@ -81,7 +84,9 @@ public sealed class FileBrowserFolderCopyTests
         IgnoreUnlessLinksCanBeCreated();
         (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync("link");
         using var _ = browser;
-        string elsewhere = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(target)!, "elsewhere")).FullName;
+        string elsewhere = Directory
+            .CreateDirectory(Path.Combine(Path.GetDirectoryName(target)!, "elsewhere"))
+            .FullName;
         WriteFile(elsewhere, "far.txt", "far");
         Directory.CreateSymbolicLink(Path.Combine(footage, "linked"), elsewhere);
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -141,7 +146,9 @@ public sealed class FileBrowserFolderCopyTests
     public async Task Merging_writes_nothing_through_a_destination_link(bool linkedSubfolder)
     {
         IgnoreUnlessLinksCanBeCreated();
-        (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync(linkedSubfolder ? "sub-link" : "dest-link");
+        (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync(
+            linkedSubfolder ? "sub-link" : "dest-link"
+        );
         using var _ = browser;
         // Stands for a folder outside the project, such as ~/.ssh.
         string outside = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(target)!, "outside")).FullName;
@@ -166,7 +173,11 @@ public sealed class FileBrowserFolderCopyTests
         {
             Assert.That(shown, Has.Count.EqualTo(1));
             Assert.That(Directory.EnumerateFileSystemEntries(outside), Is.Empty);
-            Assert.That(File.Exists(Path.Combine(destination, "b.txt")), Is.EqualTo(linkedSubfolder), "a real folder still merges");
+            Assert.That(
+                File.Exists(Path.Combine(destination, "b.txt")),
+                Is.EqualTo(linkedSubfolder),
+                "a real folder still merges"
+            );
             Assert.That(notifications.Single().Message, Is.EqualTo(MessageStrings.OperationFailed));
         });
     }
@@ -176,13 +187,20 @@ public sealed class FileBrowserFolderCopyTests
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public async Task A_destination_with_a_linked_parent_is_skipped_and_reported(bool nestedTarget, bool existingDestination)
+    public async Task A_destination_with_a_linked_parent_is_skipped_and_reported(
+        bool nestedTarget,
+        bool existingDestination
+    )
     {
         IgnoreUnlessLinksCanBeCreated();
-        (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync($"parent-link-{nestedTarget}-{existingDestination}");
+        (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync(
+            $"parent-link-{nestedTarget}-{existingDestination}"
+        );
         using var _ = browser;
         string outside = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(target)!, "outside")).FullName;
-        string outsideTarget = nestedTarget ? Directory.CreateDirectory(Path.Combine(outside, "nested")).FullName : outside;
+        string outsideTarget = nestedTarget
+            ? Directory.CreateDirectory(Path.Combine(outside, "nested")).FullName
+            : outside;
         if (existingDestination)
         {
             WriteFile(Directory.CreateDirectory(Path.Combine(outsideTarget, "footage")).FullName, "a.txt", "old a");
@@ -207,7 +225,10 @@ public sealed class FileBrowserFolderCopyTests
         {
             Assert.That(shown, Has.Count.EqualTo(existingDestination ? 1 : 0));
             Assert.That(copies, Is.Zero);
-            Assert.That(Directory.GetFileSystemEntries(outside, "*", SearchOption.AllDirectories), Is.EquivalentTo(originalEntries));
+            Assert.That(
+                Directory.GetFileSystemEntries(outside, "*", SearchOption.AllDirectories),
+                Is.EquivalentTo(originalEntries)
+            );
             Assert.That(notifications.Single().Message, Is.EqualTo(MessageStrings.OperationFailed));
         });
     }
@@ -265,7 +286,9 @@ public sealed class FileBrowserFolderCopyTests
     {
         if (resolvesOutside)
             IgnoreUnlessLinksCanBeCreated();
-        (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync($"outside-root-{resolvesOutside}");
+        (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync(
+            $"outside-root-{resolvesOutside}"
+        );
         using var _ = browser;
         string outside = Directory.CreateDirectory(target + "-outside").FullName;
         string dropTarget = outside;
@@ -283,7 +306,10 @@ public sealed class FileBrowserFolderCopyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Directory.GetFileSystemEntries(outside, "*", SearchOption.AllDirectories), Is.EquivalentTo(originalEntries));
+            Assert.That(
+                Directory.GetFileSystemEntries(outside, "*", SearchOption.AllDirectories),
+                Is.EquivalentTo(originalEntries)
+            );
             Assert.That(Directory.Exists(Path.Combine(target, "new")), Is.False);
             Assert.That(notifications.Single().Message, Is.EqualTo(MessageStrings.OperationFailed));
         });
@@ -296,7 +322,9 @@ public sealed class FileBrowserFolderCopyTests
     {
         if (linkedResources)
             IgnoreUnlessLinksCanBeCreated();
-        (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync($"resources-{linkedResources}");
+        (FileBrowserTabViewModel browser, string footage, string target) = await OpenAsync(
+            $"resources-{linkedResources}"
+        );
         using var _ = browser;
         browser.IsHomeView.Value = true;
         string resources = Path.Combine(browser.ProjectDirectory!, "resources");
@@ -339,7 +367,10 @@ public sealed class FileBrowserFolderCopyTests
             Assert.That(File.Exists(Path.Combine(footage, "b.txt")), Is.True);
             Assert.That(
                 notifications.All.Select(n => (n.Type, n.Message)),
-                Is.EqualTo(new[] { (NotificationType.Warning, string.Format(Strings.FileBrowser_FolderNotMoved, "footage")) }));
+                Is.EqualTo(
+                    new[] { (NotificationType.Warning, string.Format(Strings.FileBrowser_FolderNotMoved, "footage")) }
+                )
+            );
         });
     }
 
@@ -349,23 +380,43 @@ public sealed class FileBrowserFolderCopyTests
     public async Task The_folder_conflict_dialog_shows_its_three_answers(bool light)
     {
         FAContentDialog dialog = FileBrowserTabViewModel.CreateFolderConflictDialog("footage");
-        var window = new Window { Width = 640, Height = 360, RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark };
+        var window = new Window
+        {
+            Width = 640,
+            Height = 360,
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
+        };
         window.Show();
         Task closed = dialog.ShowAsync(window);
         try
         {
             // Past the dialog's opening animation.
             HeadlessTestHelpers.Render(ticks: 30);
-            string[] buttons = [.. dialog.GetVisualDescendants().OfType<Button>()
-                .Where(button => button.IsEffectivelyVisible && button.Content is string)
-                .Select(button => (string)button.Content!)];
+            string[] buttons =
+            [
+                .. dialog
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Where(button => button.IsEffectivelyVisible && button.Content is string)
+                    .Select(button => (string)button.Content!),
+            ];
             using WriteableBitmap? frame = window.CaptureRenderedFrame();
-            frame?.Save(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"folder-conflict-dialog-{(light ? "light" : "dark")}.png"),
-                PngBitmapEncoderOptions.Default);
+            frame?.Save(
+                Path.Combine(
+                    TestContext.CurrentContext.WorkDirectory,
+                    $"folder-conflict-dialog-{(light ? "light" : "dark")}.png"
+                ),
+                PngBitmapEncoderOptions.Default
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(buttons, Is.EquivalentTo(new[] { Strings.FileBrowser_MergeFolder, Strings.FileBrowser_SkipFolder, Strings.Cancel }));
+                Assert.That(
+                    buttons,
+                    Is.EquivalentTo(
+                        new[] { Strings.FileBrowser_MergeFolder, Strings.FileBrowser_SkipFolder, Strings.Cancel }
+                    )
+                );
                 Assert.That(frame, Is.Not.Null);
             });
         }
@@ -410,8 +461,9 @@ public sealed class FileBrowserFolderCopyTests
 
     private static void IgnoreUnlessLinksCanBeCreated()
     {
-        string probe = Directory.CreateDirectory(
-            Path.Combine(BeutlHomeIsolation.CurrentHome!, $"link-probe-{Guid.NewGuid():N}")).FullName;
+        string probe = Directory
+            .CreateDirectory(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"link-probe-{Guid.NewGuid():N}"))
+            .FullName;
         try
         {
             Directory.CreateSymbolicLink(Path.Combine(probe, "link"), "missing");

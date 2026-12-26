@@ -1,5 +1,4 @@
 ﻿using System.Text;
-
 using Microsoft.CodeAnalysis;
 
 namespace Beutl.Engine.SourceGenerators.Emit;
@@ -12,7 +11,8 @@ public static class EmitHelpers
         genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes
             | SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers
-            | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+            | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier
+    );
 
     public static string GetAccessibility(Accessibility accessibility)
     {
@@ -127,8 +127,7 @@ public static class EmitHelpers
         return name + ".Resource";
     }
 
-    public static string GetHintName(INamedTypeSymbol symbol)
-        => BuildHintName(symbol, "_Resource.g.cs");
+    public static string GetHintName(INamedTypeSymbol symbol) => BuildHintName(symbol, "_Resource.g.cs");
 
     internal static string BuildHintName(INamedTypeSymbol symbol, string suffix)
     {
@@ -136,19 +135,19 @@ public static class EmitHelpers
         var sb = new StringBuilder(name.Length + 32);
         foreach (char c in name)
         {
-            sb.Append(c switch
-            {
-                '<' or '>' or ',' or '.' or ' ' or ':' => '_',
-                _ => c,
-            });
+            sb.Append(
+                c switch
+                {
+                    '<' or '>' or ',' or '.' or ' ' or ':' => '_',
+                    _ => c,
+                }
+            );
         }
 
         sb.Append(suffix);
         return sb.ToString();
     }
 
-    internal static string? GetNamespaceName(INamedTypeSymbol symbol)
-        => symbol.ContainingNamespace is { IsGlobalNamespace: false } ns
-            ? ns.ToDisplayString()
-            : null;
+    internal static string? GetNamespaceName(INamedTypeSymbol symbol) =>
+        symbol.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() : null;
 }

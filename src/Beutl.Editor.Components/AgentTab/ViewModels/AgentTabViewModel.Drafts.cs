@@ -7,7 +7,7 @@ internal sealed partial class AgentTabViewModel
 {
     private readonly DispatcherTimer _draftTimer = new(DispatcherPriority.Background, Dispatcher.UIThread)
     {
-        Interval = TimeSpan.FromMilliseconds(350)
+        Interval = TimeSpan.FromMilliseconds(350),
     };
     private bool _draftLoaded;
     private bool _draftDirty;
@@ -19,9 +19,10 @@ internal sealed partial class AgentTabViewModel
     private string? _savedPrompt;
     private bool _recallingPrompt;
 
-    private string CurrentDraftKey => _selectedThread is { } thread
-        ? AgentDraftStore.Key(thread.Id)
-        : _newThreadDraftKey ?? AgentDraftStore.DefaultDraftKey;
+    private string CurrentDraftKey =>
+        _selectedThread is { } thread
+            ? AgentDraftStore.Key(thread.Id)
+            : _newThreadDraftKey ?? AgentDraftStore.DefaultDraftKey;
 
     private void MarkDraftChanged()
     {
@@ -46,14 +47,21 @@ internal sealed partial class AgentTabViewModel
     private AgentDraft? CreateDraftSnapshot()
     {
         string? text = _browsedHistory is null ? Prompt : _savedPrompt;
-        var files = _attachments.Select(item => item.File).Concat(_pendingSyncedAttachments)
+        var files = _attachments
+            .Select(item => item.File)
+            .Concat(_pendingSyncedAttachments)
             .DistinctBy(file => file.Path, s_pathComparer)
             .ToArray();
 
         return string.IsNullOrEmpty(text) && files.Length == 0 && _notes.Count == 0 && IncludeSceneContext
             ? null
-            : new AgentDraft(text, files, IncludeSceneContext, GetAcceptedMentions(text),
-                _notes.Count > 0 ? [.. _notes.Select(item => item.Note)] : null);
+            : new AgentDraft(
+                text,
+                files,
+                IncludeSceneContext,
+                GetAcceptedMentions(text),
+                _notes.Count > 0 ? [.. _notes.Select(item => item.Note)] : null
+            );
     }
 
     private async Task SaveDraftAsync()
@@ -130,13 +138,18 @@ internal sealed partial class AgentTabViewModel
         if (missing.Length > 0)
         {
             _pendingSyncedAttachments.AddRange(missing);
-            var cancellation = _draftSyncCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            var cancellation = _draftSyncCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                _lifetime.Token
+            );
             _ = SyncMissingAttachmentsAsync(draftKey, missing, cancellation);
         }
     }
 
     private async Task SyncMissingAttachmentsAsync(
-        string draftKey, AgentAttachedFile[] files, CancellationTokenSource cancellation)
+        string draftKey,
+        AgentAttachedFile[] files,
+        CancellationTokenSource cancellation
+    )
     {
         var ct = cancellation.Token;
         try
@@ -145,7 +158,12 @@ internal sealed partial class AgentTabViewModel
             {
                 ct.ThrowIfCancellationRequested();
                 var attachment = await Task.Run(() => AgentAttachment.CreateFile(file, RemoveAttachment), ct);
-                if (ct.IsCancellationRequested || _draftSyncCancellation != cancellation || _disposed || draftKey != CurrentDraftKey)
+                if (
+                    ct.IsCancellationRequested
+                    || _draftSyncCancellation != cancellation
+                    || _disposed
+                    || draftKey != CurrentDraftKey
+                )
                 {
                     attachment.Dispose();
                     return;
@@ -168,9 +186,7 @@ internal sealed partial class AgentTabViewModel
                 }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
             ReportError(ex);
@@ -209,8 +225,15 @@ internal sealed partial class AgentTabViewModel
         _restoringDraft = true;
         try
         {
-            await ApplyComposerDraftAsync(draft?.Prompt, draft?.Mentions, draft?.IncludeSceneContext ?? true,
-                draft?.Attachments ?? [], draft?.Notes, ct, clearExisting: true);
+            await ApplyComposerDraftAsync(
+                draft?.Prompt,
+                draft?.Mentions,
+                draft?.IncludeSceneContext ?? true,
+                draft?.Attachments ?? [],
+                draft?.Notes,
+                ct,
+                clearExisting: true
+            );
             _draftLoaded = true;
             _draftDirty = false;
         }
@@ -227,7 +250,8 @@ internal sealed partial class AgentTabViewModel
         IEnumerable<AgentAttachedFile> attachments,
         IReadOnlyList<AgentReviewNote>? notes,
         CancellationToken ct,
-        bool clearExisting = false)
+        bool clearExisting = false
+    )
     {
         if (clearExisting)
         {
@@ -251,7 +275,11 @@ internal sealed partial class AgentTabViewModel
             return false;
         if (_browsedHistory is null)
         {
-            if (direction > 0 || !string.IsNullOrEmpty(Prompt) || _controller is not { PromptHistory.Count: > 0 } controller)
+            if (
+                direction > 0
+                || !string.IsNullOrEmpty(Prompt)
+                || _controller is not { PromptHistory.Count: > 0 } controller
+            )
                 return false;
             _browsedHistory = controller.PromptHistory;
             _historyIndex = _browsedHistory.Count;

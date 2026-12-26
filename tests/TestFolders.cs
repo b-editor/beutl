@@ -45,8 +45,8 @@ internal static class TestFolders
                 delete();
                 return;
             }
-            catch (IOException) when (OperatingSystem.IsWindows()
-                && Environment.TickCount64 - start < s_timeout.TotalMilliseconds)
+            catch (IOException)
+                when (OperatingSystem.IsWindows() && Environment.TickCount64 - start < s_timeout.TotalMilliseconds)
             {
                 Thread.Sleep(50);
             }

@@ -22,10 +22,14 @@ internal sealed class AgentEditorTestWorkspace : IAsyncDisposable
         {
             StdioCommand = { Value = "test-mcp" },
             CodexExecutablePath = { Value = Environment.ProcessPath! },
-            DefaultRuntimeProviderId = { Value = "codex" }
+            DefaultRuntimeProviderId = { Value = "codex" },
         };
         _endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, config, home);
-        _runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
+        _runtime = new AgentRuntimeManager(
+            Bridge,
+            new AgentThreadStore(home),
+            new AgentBinaryLocator(probeVersions: false)
+        );
         Host = new BeutlAgentWorkspaceHost(_runtime, _endpoint, config, home);
         _previous = TestShell.Editor.AgentWorkspaceHost;
         TestShell.Editor.AgentWorkspaceHost = Host;
@@ -39,18 +43,23 @@ internal sealed class AgentEditorTestWorkspace : IAsyncDisposable
     public AgentTabTestBridge Bridge { get; } = new();
 
     // What the agent's tools do to the scene in the turn that the request began, each edit as a transaction of its own.
-    public Task EditAsync(AgentTurnRequest request, EditViewModel editor, params Action[] edits)
-        => _endpoint.TurnHistory.RunRequestAsync(request.ThreadId, async () =>
+    public Task EditAsync(AgentTurnRequest request, EditViewModel editor, params Action[] edits) =>
+        _endpoint.TurnHistory.RunRequestAsync(request.ThreadId, async () =>
         {
             var binding = new EditViewModelLiveBinding(editor);
-            using var origin = HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(request.ThreadId, AgentTurnHistoryTracker.RequestTurn?.Id));
+            using var origin = HistoryOriginScope.Enter(
+                HistoryOrigin.ForAgentTurn(request.ThreadId, AgentTurnHistoryTracker.RequestTurn?.Id)
+            );
             foreach (Action edit in edits)
             {
-                await binding.ExecuteHistoryMutationAsync(static _ => false, history =>
-                {
-                    history.ExecuteInTransaction(edit, "Agent edit");
-                    return true;
-                });
+                await binding.ExecuteHistoryMutationAsync(
+                    static _ => false,
+                    history =>
+                    {
+                        history.ExecuteInTransaction(edit, "Agent edit");
+                        return true;
+                    }
+                );
             }
         });
 

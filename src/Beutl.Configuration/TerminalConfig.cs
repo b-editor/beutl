@@ -7,7 +7,7 @@ public enum TerminalColorScheme
 {
     FollowApplication,
     Dark,
-    Light
+    Light,
 }
 
 public sealed partial class TerminalConfig : ConfigurationBase
@@ -22,7 +22,8 @@ public sealed partial class TerminalConfig : ConfigurationBase
     }
 
     [SyncScope(SettingSyncScope.Shared)]
-    public IProperty<TerminalColorScheme> ColorScheme { get; } = Property.CreateValue(TerminalColorScheme.FollowApplication);
+    public IProperty<TerminalColorScheme> ColorScheme { get; } =
+        Property.CreateValue(TerminalColorScheme.FollowApplication);
 
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string> FontFamily { get; } = Property.CreateValue(string.Empty);

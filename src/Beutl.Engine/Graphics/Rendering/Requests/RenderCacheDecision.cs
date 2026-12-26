@@ -4,7 +4,8 @@ internal readonly record struct RenderCacheDecision(
     RenderCacheCandidate Candidate,
     RenderCacheResolutionKind Kind,
     RenderOutputCacheIdentity? MissIdentity,
-    RenderCacheEntry? HitEntry)
+    RenderCacheEntry? HitEntry
+)
 {
     public RenderOutputCacheIdentity? Identity => HitEntry?.Identity ?? MissIdentity;
 }

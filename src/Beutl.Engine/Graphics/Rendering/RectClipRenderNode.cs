@@ -34,24 +34,26 @@ public sealed class RectClipRenderNode(Rect clip, ClipOperation operation) : Con
         context.PublishMappedInputs(
             TargetScopeDescription.Create(
                 new RectClipMetadata(Clip, Operation),
-                static (session, state) => session.Canvas.Use(canvas =>
-                {
-                    using (canvas.PushClip(state.Clip, state.Operation))
+                static (session, state) =>
+                    session.Canvas.Use(canvas =>
                     {
-                        session.ReplayInput();
-                    }
-                }),
+                        using (canvas.PushClip(state.Clip, state.Operation))
+                        {
+                            session.ReplayInput();
+                        }
+                    }),
                 RenderBoundsContract.Create(ClipBounds, ClipBounds),
                 RenderHitTestContract.Custom(HitTest),
                 RenderScaleContract.PreserveInputSupply,
                 deviceGridSensitivity: RenderDeviceGridSensitivity.PhaseDependent,
-                deviceGridMapping: RenderDeviceGridMapping.Preserved),
-            static (context, input, value) => context.TargetScope(input, value));
+                deviceGridMapping: RenderDeviceGridMapping.Preserved
+            ),
+            static (context, input, value) => context.TargetScope(input, value)
+        );
     }
 
     // Both directions of the bounds mapping keep only what the clip lets through.
-    private Rect ClipBounds(Rect value)
-        => Operation == ClipOperation.Intersect ? value.Intersect(Clip) : value;
+    private Rect ClipBounds(Rect value) => Operation == ClipOperation.Intersect ? value.Intersect(Clip) : value;
 
     private bool HitTest(RenderHitTestContext context, Point point)
     {

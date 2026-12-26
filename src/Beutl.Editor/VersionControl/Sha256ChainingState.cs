@@ -28,7 +28,17 @@ internal sealed class Sha256ChainingState
         0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
     ];
 
-    private readonly uint[] _state = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    private readonly uint[] _state =
+    [
+        0x6a09e667,
+        0xbb67ae85,
+        0x3c6ef372,
+        0xa54ff53a,
+        0x510e527f,
+        0x9b05688c,
+        0x1f83d9ab,
+        0x5be0cd19,
+    ];
     private readonly uint[] _schedule = new uint[64];
 
     /// <summary>The number of bytes hashed so far, always a whole number of blocks.</summary>
@@ -41,7 +51,11 @@ internal sealed class Sha256ChainingState
             throw new FormatException("Invalid SHA-256 chaining state");
         var resumed = new Sha256ChainingState { Length = length };
         for (int i = 0; i < 8; i++)
-            resumed._state[i] = uint.Parse(state.AsSpan(i * 8, 8), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+            resumed._state[i] = uint.Parse(
+                state.AsSpan(i * 8, 8),
+                NumberStyles.AllowHexSpecifier,
+                CultureInfo.InvariantCulture
+            );
         return resumed;
     }
 
@@ -49,15 +63,18 @@ internal sealed class Sha256ChainingState
     public override string ToString()
     {
         Span<byte> bytes = stackalloc byte[32];
-        for (int i = 0; i < 8; i++) BinaryPrimitives.WriteUInt32BigEndian(bytes[(i * 4)..], _state[i]);
+        for (int i = 0; i < 8; i++)
+            BinaryPrimitives.WriteUInt32BigEndian(bytes[(i * 4)..], _state[i]);
         return Convert.ToHexStringLower(bytes);
     }
 
     /// <summary>Hashes whole blocks; the length must be a multiple of 64 bytes.</summary>
     public void Append(ReadOnlySpan<byte> blocks)
     {
-        if (blocks.Length % BlockSize != 0) throw new ArgumentException("SHA-256 input must be whole blocks", nameof(blocks));
-        for (int offset = 0; offset < blocks.Length; offset += BlockSize) Compress(blocks.Slice(offset, BlockSize));
+        if (blocks.Length % BlockSize != 0)
+            throw new ArgumentException("SHA-256 input must be whole blocks", nameof(blocks));
+        for (int offset = 0; offset < blocks.Length; offset += BlockSize)
+            Compress(blocks.Slice(offset, BlockSize));
         Length += blocks.Length;
     }
 
@@ -73,29 +90,48 @@ internal sealed class Sha256ChainingState
         padding[tail.Length] = 0x80;
         int blocks = tail.Length < BlockSize - 8 ? 1 : 2;
         BinaryPrimitives.WriteUInt64BigEndian(padding[(blocks * BlockSize - 8)..], (ulong)(Length + tail.Length) * 8);
-        for (int i = 0; i < blocks; i++) Compress(padding.Slice(i * BlockSize, BlockSize));
+        for (int i = 0; i < blocks; i++)
+            Compress(padding.Slice(i * BlockSize, BlockSize));
         return ToString();
     }
 
     private void Compress(ReadOnlySpan<byte> block)
     {
         Span<uint> w = _schedule;
-        for (int i = 0; i < 16; i++) w[i] = BinaryPrimitives.ReadUInt32BigEndian(block[(i * 4)..]);
+        for (int i = 0; i < 16; i++)
+            w[i] = BinaryPrimitives.ReadUInt32BigEndian(block[(i * 4)..]);
         for (int i = 16; i < 64; i++)
         {
-            uint s0 = BitOperations.RotateRight(w[i - 15], 7) ^ BitOperations.RotateRight(w[i - 15], 18) ^ (w[i - 15] >> 3);
-            uint s1 = BitOperations.RotateRight(w[i - 2], 17) ^ BitOperations.RotateRight(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            uint s0 =
+                BitOperations.RotateRight(w[i - 15], 7) ^ BitOperations.RotateRight(w[i - 15], 18) ^ (w[i - 15] >> 3);
+            uint s1 =
+                BitOperations.RotateRight(w[i - 2], 17) ^ BitOperations.RotateRight(w[i - 2], 19) ^ (w[i - 2] >> 10);
             w[i] = w[i - 16] + s0 + w[i - 7] + s1;
         }
 
-        uint a = _state[0], b = _state[1], c = _state[2], d = _state[3];
-        uint e = _state[4], f = _state[5], g = _state[6], h = _state[7];
+        uint a = _state[0],
+            b = _state[1],
+            c = _state[2],
+            d = _state[3];
+        uint e = _state[4],
+            f = _state[5],
+            g = _state[6],
+            h = _state[7];
         ReadOnlySpan<uint> k = K;
         for (int i = 0; i < 64; i++)
         {
-            uint t1 = h + (BitOperations.RotateRight(e, 6) ^ BitOperations.RotateRight(e, 11) ^ BitOperations.RotateRight(e, 25))
-                + ((e & f) ^ (~e & g)) + k[i] + w[i];
-            uint t2 = (BitOperations.RotateRight(a, 2) ^ BitOperations.RotateRight(a, 13) ^ BitOperations.RotateRight(a, 22))
+            uint t1 =
+                h
+                + (
+                    BitOperations.RotateRight(e, 6)
+                    ^ BitOperations.RotateRight(e, 11)
+                    ^ BitOperations.RotateRight(e, 25)
+                )
+                + ((e & f) ^ (~e & g))
+                + k[i]
+                + w[i];
+            uint t2 =
+                (BitOperations.RotateRight(a, 2) ^ BitOperations.RotateRight(a, 13) ^ BitOperations.RotateRight(a, 22))
                 + ((a & b) ^ (a & c) ^ (b & c));
             h = g;
             g = f;

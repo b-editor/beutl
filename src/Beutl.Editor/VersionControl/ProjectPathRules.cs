@@ -18,16 +18,11 @@ internal static class ProjectPathRules
 
     // Git matches the folder name as written and the extension in any case.
     public static IReadOnlyList<string> GitIgnoreLines { get; } =
-    [
-        $"**/{EditorConstants.BeutlFolder}/",
-        $"*{CreateCaseInsensitiveGlob(TemporaryFileExtension)}",
-    ];
+    [$"**/{EditorConstants.BeutlFolder}/", $"*{CreateCaseInsensitiveGlob(TemporaryFileExtension)}"];
 
     // These match the extension in any case.
     public static IReadOnlyList<string> DocumentAttributeLines { get; } =
-        DocumentExtensions
-            .Select(static extension => $"*{CreateCaseInsensitiveGlob(extension)} text eol=lf")
-            .ToArray();
+        DocumentExtensions.Select(static extension => $"*{CreateCaseInsensitiveGlob(extension)} text eol=lf").ToArray();
 
     // Relative to the project; broad staging leaves these out.
     public static IReadOnlyList<string> ExcludedPathspecSuffixes { get; } =
@@ -36,16 +31,15 @@ internal static class ProjectPathRules
         $"**/*{CreateCaseInsensitiveGlob(TemporaryFileExtension)}",
     ];
 
-    public static bool IsTemporaryFile(string path)
-        => path.EndsWith(TemporaryFileExtension, StringComparison.OrdinalIgnoreCase);
+    public static bool IsTemporaryFile(string path) =>
+        path.EndsWith(TemporaryFileExtension, StringComparison.OrdinalIgnoreCase);
 
-    public static bool IsStateFolderName(string name)
-        => string.Equals(name, EditorConstants.BeutlFolder, StringComparison.OrdinalIgnoreCase);
+    public static bool IsStateFolderName(string name) =>
+        string.Equals(name, EditorConstants.BeutlFolder, StringComparison.OrdinalIgnoreCase);
 
     // Whether a slash-separated path relative to the project is in the state folder or a scratch file.
-    public static bool IsReserved(string projectRelativePath)
-        => IsTemporaryFile(projectRelativePath)
-           || projectRelativePath.Split('/').Any(IsStateFolderName);
+    public static bool IsReserved(string projectRelativePath) =>
+        IsTemporaryFile(projectRelativePath) || projectRelativePath.Split('/').Any(IsStateFolderName);
 
     public static string CreateCaseInsensitiveGlob(string value)
     {
@@ -54,10 +48,7 @@ internal static class ProjectPathRules
         {
             if (character is >= 'a' and <= 'z')
             {
-                builder.Append('[')
-                    .Append(character)
-                    .Append(char.ToUpperInvariant(character))
-                    .Append(']');
+                builder.Append('[').Append(character).Append(char.ToUpperInvariant(character)).Append(']');
             }
             else
             {

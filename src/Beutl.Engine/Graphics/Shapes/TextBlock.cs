@@ -27,7 +27,8 @@ public partial class TextBlock : Drawable
 
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_FontFamily), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<FontFamily?> FontFamily { get; } = Property.CreateExpression<FontFamily?>(Media.FontFamily.Default);
+    public IExpressionProperty<FontFamily?> FontFamily { get; } =
+        Property.CreateExpression<FontFamily?>(Media.FontFamily.Default);
 
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_FontStyle), ResourceType = typeof(GraphicsStrings))]
@@ -42,10 +43,12 @@ public partial class TextBlock : Drawable
     public IExpressionProperty<float> Spacing { get; } = Property.CreateAnimatable<float>(0);
 
     [Display(Name = nameof(GraphicsStrings.TextBlock_TextAlignment), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<TextAlignment> TextAlignment { get; } = Property.CreateAnimatable(Media.TextAlignment.Start);
+    public IExpressionProperty<TextAlignment> TextAlignment { get; } =
+        Property.CreateAnimatable(Media.TextAlignment.Start);
 
     [Display(Name = nameof(GraphicsStrings.TextBlock_WritingMode), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<WritingMode> WritingMode { get; } = Property.CreateExpression(Media.WritingMode.HorizontalTb);
+    public IExpressionProperty<WritingMode> WritingMode { get; } =
+        Property.CreateExpression(Media.WritingMode.HorizontalTb);
 
     [Display(Name = nameof(GraphicsStrings.TextBlock_SplitByCharacters), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> SplitByCharacters { get; } = Property.CreateAnimatable<bool>(false);
@@ -56,10 +59,18 @@ public partial class TextBlock : Drawable
     public IExpressionProperty<string?> Text { get; } = Property.CreateExpression<string?>(string.Empty);
 
     [SuppressResourceClassGeneration]
-    [Display(Name = nameof(GraphicsStrings.Stroke), GroupName = nameof(GraphicsStrings.Stroke), ResourceType = typeof(GraphicsStrings))]
+    [Display(
+        Name = nameof(GraphicsStrings.Stroke),
+        GroupName = nameof(GraphicsStrings.Stroke),
+        ResourceType = typeof(GraphicsStrings)
+    )]
     public IExpressionProperty<Pen?> Pen { get; } = Property.CreateExpression<Pen?>();
 
-    [Display(Name = nameof(GraphicsStrings.Fill), ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Fill))]
+    [Display(
+        Name = nameof(GraphicsStrings.Fill),
+        ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Fill)
+    )]
     public IExpressionProperty<Brush?> Fill { get; } = Property.CreateExpression<Brush?>();
 
     private static void DrawVertical(GraphicsContext2D context, Resource resource, bool strokesBelowFill)
@@ -73,8 +84,15 @@ public partial class TextBlock : Drawable
             foreach (var run in column.Runs)
             {
                 FormattedText text = run.Text;
-                if (!TrySelectPaint(strokesBelowFill, text.Brush ?? resource.Fill, text.Pen ?? resource.Pen,
-                        out Brush.Resource? fill, out Pen.Resource? pen))
+                if (
+                    !TrySelectPaint(
+                        strokesBelowFill,
+                        text.Brush ?? resource.Fill,
+                        text.Pen ?? resource.Pen,
+                        out Brush.Resource? fill,
+                        out Pen.Resource? pen
+                    )
+                )
                 {
                     continue;
                 }
@@ -107,8 +125,15 @@ public partial class TextBlock : Drawable
                         {
                             Rect elementBounds = item.Bounds;
 
-                            if (TrySelectPaint(strokesBelowFill, item.Brush ?? resource.Fill, item.Pen ?? resource.Pen,
-                                    out Brush.Resource? fill, out Pen.Resource? pen))
+                            if (
+                                TrySelectPaint(
+                                    strokesBelowFill,
+                                    item.Brush ?? resource.Fill,
+                                    item.Pen ?? resource.Pen,
+                                    out Brush.Resource? fill,
+                                    out Pen.Resource? pen
+                                )
+                            )
                             {
                                 using (context.PushTransform(Matrix.CreateTranslation(prevRight + item.Spacing / 2, 0)))
                                 {
@@ -126,14 +151,26 @@ public partial class TextBlock : Drawable
         }
     }
 
-    private static void DrawSplit(GraphicsContext2D context, Resource resource, bool strokesBelowFill,
-        TextPartLayout parts, long occurrence)
+    private static void DrawSplit(
+        GraphicsContext2D context,
+        Resource resource,
+        bool strokesBelowFill,
+        TextPartLayout parts,
+        long occurrence
+    )
     {
         foreach (TextPartLayout.Run run in parts.Runs)
         {
             FormattedText text = run.Text;
-            if (!TrySelectPaint(strokesBelowFill, text.Brush ?? resource.Fill, text.Pen ?? resource.Pen,
-                    out Brush.Resource? fill, out Pen.Resource? pen))
+            if (
+                !TrySelectPaint(
+                    strokesBelowFill,
+                    text.Brush ?? resource.Fill,
+                    text.Pen ?? resource.Pen,
+                    out Brush.Resource? fill,
+                    out Pen.Resource? pen
+                )
+            )
             {
                 continue;
             }
@@ -147,8 +184,15 @@ public partial class TextBlock : Drawable
         }
     }
 
-    private static void DrawSplitGlyph(GraphicsContext2D context, FormattedText text, Geometry.Resource geometry,
-        int index, Brush.Resource? fill, Pen.Resource? pen, TextPartTag tag)
+    private static void DrawSplitGlyph(
+        GraphicsContext2D context,
+        FormattedText text,
+        Geometry.Resource geometry,
+        int index,
+        Brush.Resource? fill,
+        Pen.Resource? pen,
+        TextPartTag tag
+    )
     {
         if (text.GetNonOutlineGlyph(index) is { } glyph)
             context.DrawText(glyph, fill, pen, tag);
@@ -168,7 +212,8 @@ public partial class TextBlock : Drawable
         Brush.Resource? fill,
         Pen.Resource? pen,
         out Brush.Resource? passFill,
-        out Pen.Resource? passPen)
+        out Pen.Resource? passPen
+    )
     {
         bool below = IsStrokeBelowFill(pen);
         passFill = strokesBelowFill ? null : fill;
@@ -242,16 +287,27 @@ public partial class TextBlock : Drawable
             ObjectDisposedException.ThrowIf(IsDisposed, this);
             long fontRevision = _fonts?.Revision ?? 0;
             // FormattedText can reshape on a font revision before the drawable reconciles again.
-            if (_textPartLayout is { } layout && layout.WritingMode == WritingMode
-                && layout.Positions.Alignment == TextAlignment && _textPartFontRevision == fontRevision)
+            if (
+                _textPartLayout is { } layout
+                && layout.WritingMode == WritingMode
+                && layout.Positions.Alignment == TextAlignment
+                && _textPartFontRevision == fontRevision
+            )
                 return layout;
 
             VerticalTextLayout? vertical = WritingMode == Media.WritingMode.VerticalRl ? GetVerticalLayout() : null;
-            float width = vertical is null && TextAlignment != Media.TextAlignment.Start
-                ? MeasureCore(Graphics.Size.Infinity).Width
-                : 0;
+            float width =
+                vertical is null && TextAlignment != Media.TextAlignment.Start
+                    ? MeasureCore(Graphics.Size.Infinity).Width
+                    : 0;
             layout = TextPartLayout.Create(
-                GetTextElements(), vertical, WritingMode, TextAlignment, width, ++_textPartLayoutRevision);
+                GetTextElements(),
+                vertical,
+                WritingMode,
+                TextAlignment,
+                width,
+                ++_textPartLayoutRevision
+            );
             _textPartFontRevision = fontRevision;
             return _textPartLayout = layout;
         }
@@ -333,7 +389,8 @@ public partial class TextBlock : Drawable
             ObjectDisposedException.ThrowIf(IsDisposed, this);
             if (_elements == null)
             {
-                FontManager fonts = _fonts ?? throw new InvalidOperationException("Text layout requires CompositionContext.Fonts.");
+                FontManager fonts = _fonts
+                    ?? throw new InvalidOperationException("Text layout requires CompositionContext.Fonts.");
                 if (string.IsNullOrEmpty(Text))
                 {
                     _elements = new TextElements(fonts, []);
@@ -347,7 +404,8 @@ public partial class TextBlock : Drawable
                         Size: Size,
                         Brush: Fill,
                         Space: Spacing,
-                        Pen: Pen);
+                        Pen: Pen
+                    );
 
                     var builder = new TextElementsBuilder(fonts, options);
                     builder.AppendTokens(CollectionsMarshal.AsSpan(tokenizer.Result));

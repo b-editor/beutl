@@ -9,8 +9,7 @@ public sealed class HueRangeCurveTests
     private static readonly CurveMap s_flat = new([new CurveControlPoint(0, 0.5f), new CurveControlPoint(1, 0.5f)]);
 
     // A curve already edited by hand, with a straight piece and a bent one on either side of the range.
-    private static readonly CurveMap s_edited = new(
-    [
+    private static readonly CurveMap s_edited = new([
         new CurveControlPoint(0, 0.5f),
         new CurveControlPoint(0.2f, 0.3f),
         new CurveControlPoint(new Point(0.45f, 0.7f), new Point(-0.05f, 0.02f), new Point(0.05f, -0.02f)),
@@ -44,7 +43,11 @@ public sealed class HueRangeCurveTests
 
         Assert.That(shaped.Points, Does.Contain(s_edited.Points[3]));
         Assert.That(shaped.Points, Does.Contain(s_edited.Points[4]));
-        Assert.That(shaped.Points.Count(p => p.Point.X > 0.25f && p.Point.X < 0.35f), Is.EqualTo(1), "Only the center lies inside.");
+        Assert.That(
+            shaped.Points.Count(p => p.Point.X > 0.25f && p.Point.X < 0.35f),
+            Is.EqualTo(1),
+            "Only the center lies inside."
+        );
     }
 
     // An edge inside a curved piece is cut where CurveMap.Evaluate reads the curve. Next to an upright handle x moves
@@ -52,8 +55,7 @@ public sealed class HueRangeCurveTests
     [Test]
     public void An_edge_inside_a_curved_piece_lies_where_Evaluate_reads_the_curve()
     {
-        var curve = new CurveMap(
-        [
+        var curve = new CurveMap([
             new CurveControlPoint(0, 0.2f),
             new CurveControlPoint(new Point(0.2f, 0.2f), default, new Point(0, 0.6f)),
             new CurveControlPoint(0.8f, 0.8f),
@@ -103,10 +105,18 @@ public sealed class HueRangeCurveTests
             Assert.That(shaped.Evaluate(Wrap(center)), Is.EqualTo(0.8f).Within(1e-3f));
             for (float d = 0.005f; d < width / 2; d += 0.005f)
             {
-                Assert.That(shaped.Evaluate(Wrap(center - d)), Is.EqualTo(shaped.Evaluate(Wrap(center + d))).Within(1e-3f), $"d = {d}");
+                Assert.That(
+                    shaped.Evaluate(Wrap(center - d)),
+                    Is.EqualTo(shaped.Evaluate(Wrap(center + d))).Within(1e-3f),
+                    $"d = {d}"
+                );
             }
 
-            Assert.That(shaped.Evaluate(Wrap(center + 0.5f)), Is.EqualTo(0.5f).Within(1e-6f), "The opposite hue does not change.");
+            Assert.That(
+                shaped.Evaluate(Wrap(center + 0.5f)),
+                Is.EqualTo(0.5f).Within(1e-6f),
+                "The opposite hue does not change."
+            );
         });
     }
 
@@ -144,8 +154,7 @@ public sealed class HueRangeCurveTests
     [TestCase(0.95f, 0.2f)]
     public void An_edge_where_x_goes_back_and_forth_leaves_the_curve_as_it_is(float center, float width)
     {
-        var crossing = new CurveMap(
-        [
+        var crossing = new CurveMap([
             new CurveControlPoint(new Point(0, 0.4f), default, new Point(2, 0)),
             new CurveControlPoint(new Point(1, 0.6f), new Point(-2, 0), default),
         ]);
@@ -156,8 +165,7 @@ public sealed class HueRangeCurveTests
     [Test]
     public void A_piece_where_x_goes_back_and_forth_away_from_the_range_stays_as_it_was()
     {
-        var curve = new CurveMap(
-        [
+        var curve = new CurveMap([
             new CurveControlPoint(0, 0.5f),
             new CurveControlPoint(new Point(0.6f, 0.4f), default, new Point(0.4f, 0)),
             new CurveControlPoint(new Point(0.8f, 0.6f), new Point(-0.4f, 0), default),
@@ -199,14 +207,16 @@ public sealed class HueRangeCurveTests
         });
     }
 
-    private static readonly CurveMap s_threeWithoutEnds = new(
-        [new CurveControlPoint(0.2f, 0.3f), new CurveControlPoint(0.4f, 0.5f), new CurveControlPoint(0.8f, 0.7f)]);
+    private static readonly CurveMap s_threeWithoutEnds = new([
+        new CurveControlPoint(0.2f, 0.3f),
+        new CurveControlPoint(0.4f, 0.5f),
+        new CurveControlPoint(0.8f, 0.7f),
+    ]);
 
     private static IEnumerable<TestCaseData> CurvesWithoutEnds()
     {
         var straight = new CurveMap([new CurveControlPoint(0.2f, 0.3f), new CurveControlPoint(0.8f, 0.7f)]);
-        var bent = new CurveMap(
-        [
+        var bent = new CurveMap([
             new CurveControlPoint(new Point(0.2f, 0.3f), new Point(-0.1f, 0.2f), new Point(0.1f, 0)),
             new CurveControlPoint(new Point(0.8f, 0.7f), new Point(-0.1f, 0), new Point(0.1f, 0.2f)),
         ]);
@@ -215,8 +225,14 @@ public sealed class HueRangeCurveTests
         yield return new TestCaseData(straight, 0.1f, 0.4f).SetArgDisplayNames("straight", "across the ends");
         yield return new TestCaseData(bent, 0.5f, 0.2f).SetArgDisplayNames("bent", "inside");
         yield return new TestCaseData(bent, 0.9f, 0.1f).SetArgDisplayNames("bent", "past the last point");
-        yield return new TestCaseData(s_threeWithoutEnds, 0.5f, 0.2f).SetArgDisplayNames("three", "edge at the second point");
-        yield return new TestCaseData(s_threeWithoutEnds, 0.65f, 0.1f).SetArgDisplayNames("three", "past the second point");
+        yield return new TestCaseData(s_threeWithoutEnds, 0.5f, 0.2f).SetArgDisplayNames(
+            "three",
+            "edge at the second point"
+        );
+        yield return new TestCaseData(s_threeWithoutEnds, 0.65f, 0.1f).SetArgDisplayNames(
+            "three",
+            "past the second point"
+        );
     }
 
     // A range past the second point leaves the first piece straight, so the curve keeps its start, hue 0 included.
@@ -238,8 +254,7 @@ public sealed class HueRangeCurveTests
     [Test]
     public void A_first_piece_turning_back_before_its_point_leaves_a_curve_without_ends_as_it_is()
     {
-        var turning = new CurveMap(
-        [
+        var turning = new CurveMap([
             new CurveControlPoint(new Point(0.2f, 0.3f), default, new Point(-1, 0)),
             new CurveControlPoint(new Point(0.8f, 0.7f), new Point(-0.1f, 0), default),
         ]);
@@ -261,8 +276,9 @@ public sealed class HueRangeCurveTests
     }
 
     // The other curves here have no piece whose x goes back and forth, so each range shapes them.
-    private static CurveMap Shape(CurveMap curve, float center, float width, float value)
-        => HueRangeCurve.Shape(curve, center, width, value) ?? throw new AssertionException("The range left the curve as it was.");
+    private static CurveMap Shape(CurveMap curve, float center, float width, float value) =>
+        HueRangeCurve.Shape(curve, center, width, value)
+        ?? throw new AssertionException("The range left the curve as it was.");
 
     private static float Wrap(float x) => x - MathF.Floor(x);
 

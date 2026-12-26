@@ -30,8 +30,17 @@ public sealed class EdgeDetectionTests
             shape.FilterEffect.Value = effect;
             using var resource = (Drawable.Resource)shape.ToResource(CompositionContext.Default);
             using Bitmap rendered = GoldenImageHarness.RenderAtScale(
-                resource, new PixelSize(Width, Height), scale, region, Colors.Transparent);
-            using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+                resource,
+                new PixelSize(Width, Height),
+                scale,
+                region,
+                Colors.Transparent
+            );
+            using Bitmap bytes = rendered.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             row = bytes.GetRow(bytes.Height / 2).ToArray();
         });
         return row;
@@ -75,8 +84,8 @@ public sealed class EdgeDetectionTests
 
     private static int AlphaAt(byte[] row, int x) => row[x * 4 + 3];
 
-    private static int[] Covered(byte[] row)
-        => [.. Enumerable.Range(0, row.Length / 4).Where(x => AlphaAt(row, x) > 127)];
+    private static int[] Covered(byte[] row) =>
+        [.. Enumerable.Range(0, row.Length / 4).Where(x => AlphaAt(row, x) > 127)];
 
     [SetUp]
     public void SetUp() => VulkanTestEnvironment.EnsureAvailable();
@@ -152,15 +161,21 @@ public sealed class EdgeDetectionTests
             Assert.That(Enumerable.Range(0, Width).Select(x => AlphaAt(lightness, x)), Is.All.Zero);
             Assert.That(AlphaAt(color, Width / 2 - 1), Is.EqualTo(255));
             Assert.That(AlphaAt(color, Width / 2), Is.EqualTo(255));
-            Assert.That(Enumerable.Range(0, Width).Where(x => x is not (Width / 2 - 1 or Width / 2)).Select(x => AlphaAt(color, x)),
-                Is.All.Zero);
+            Assert.That(
+                Enumerable
+                    .Range(0, Width)
+                    .Where(x => x is not (Width / 2 - 1 or Width / 2))
+                    .Select(x => AlphaAt(color, x)),
+                Is.All.Zero
+            );
         });
     }
 
     [Test]
     public void The_threshold_decides_which_changes_in_color_draw_a_line()
     {
-        EdgeDetection Detect(float threshold) => new() { Target = { Value = EdgeDetectionTarget.Color }, Threshold = { Value = threshold } };
+        EdgeDetection Detect(float threshold) =>
+            new() { Target = { Value = EdgeDetectionTarget.Color }, Threshold = { Value = threshold } };
 
         byte[] drawn = Render(Edge(s_red, s_blue), Detect(15));
         byte[] kept = Render(Edge(s_red, s_blue), Detect(35));
@@ -178,15 +193,19 @@ public sealed class EdgeDetectionTests
     {
         Color gray = Color.FromRgb(100, 100, 100);
         Color lighter = Color.FromRgb(140, 140, 140);
-        int Line(Color left, Color right, float strength)
-            => AlphaAt(Render(Edge(left, right), new EdgeDetection { Strength = { Value = strength } }), Width / 2);
+        int Line(Color left, Color right, float strength) =>
+            AlphaAt(Render(Edge(left, right), new EdgeDetection { Strength = { Value = strength } }), Width / 2);
 
         int large = Line(s_dark, s_bright, 20);
         int small = Line(gray, lighter, 20);
 
         Assert.Multiple(() =>
         {
-            Assert.That(Line(s_dark, s_bright, 100), Is.EqualTo(255), "at 100% a change past the threshold draws a solid line");
+            Assert.That(
+                Line(s_dark, s_bright, 100),
+                Is.EqualTo(255),
+                "at 100% a change past the threshold draws a solid line"
+            );
             Assert.That(large, Is.InRange(150, 250));
             Assert.That(small, Is.InRange(1, 60));
             Assert.That(small, Is.LessThan(large));
@@ -201,7 +220,10 @@ public sealed class EdgeDetectionTests
         RectShape Shape() => target == EdgeDetectionTarget.Color ? Box(s_red, s_blue) : Box();
 
         byte[] full = Render(Shape(), new EdgeDetection { Target = { Value = target } });
-        byte[] faint = Render(Shape(), new EdgeDetection { Target = { Value = target }, Strength = { Value = strength } });
+        byte[] faint = Render(
+            Shape(),
+            new EdgeDetection { Target = { Value = target }, Strength = { Value = strength } }
+        );
 
         Assert.Multiple(() =>
         {
@@ -215,7 +237,10 @@ public sealed class EdgeDetectionTests
     public void The_strength_leaves_the_thickness_alone()
     {
         byte[] full = Render(Edge(s_dark, s_bright), new EdgeDetection { Thickness = { Value = 4 } });
-        byte[] faint = Render(Edge(s_dark, s_bright), new EdgeDetection { Thickness = { Value = 4 }, Strength = { Value = 20 } });
+        byte[] faint = Render(
+            Edge(s_dark, s_bright),
+            new EdgeDetection { Thickness = { Value = 4 }, Strength = { Value = 20 } }
+        );
         double ratio = (double)Peak(faint) / Peak(full);
 
         Assert.Multiple(() =>
@@ -231,7 +256,11 @@ public sealed class EdgeDetectionTests
     [TestCase(4f, 1f, 8)]
     [TestCase(12f, 1f, 24)]
     [TestCase(4f, 2f, 16)]
-    public void The_thickness_widens_the_line_without_gaps_and_follows_the_output_scale(float thickness, float scale, int width)
+    public void The_thickness_widens_the_line_without_gaps_and_follows_the_output_scale(
+        float thickness,
+        float scale,
+        int width
+    )
     {
         byte[] row = Render(Edge(s_dark, s_bright), new EdgeDetection { Thickness = { Value = thickness } }, scale);
 
@@ -251,25 +280,48 @@ public sealed class EdgeDetectionTests
         const float Thickness = 120;
         var dot = new EllipseShape { Width = { Value = 16 }, Height = { Value = 16 } };
         dot.Fill.Value = new SolidColorBrush(s_bright);
-        dot.FilterEffect.Value = new EdgeDetection { Target = { Value = EdgeDetectionTarget.Alpha }, Thickness = { Value = Thickness } };
+        dot.FilterEffect.Value = new EdgeDetection
+        {
+            Target = { Value = EdgeDetectionTarget.Alpha },
+            Thickness = { Value = Thickness },
+        };
         double[] reach = [];
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             using var resource = (Drawable.Resource)dot.ToResource(CompositionContext.Default);
-            using Bitmap rendered = GoldenImageHarness.RenderAtScale(resource, new PixelSize(Size, Size), 1f, null, Colors.Transparent);
-            using Bitmap bytes = rendered.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
-            reach = [.. Enumerable.Range(0, 64).Select(step =>
-            {
-                double angle = step * Math.PI / 32;
-                double radius = Size / 2.0 - 1;
-                while (radius > 0
-                    && bytes.GetRow((int)(Size / 2.0 + radius * Math.Sin(angle)))[(int)(Size / 2.0 + radius * Math.Cos(angle)) * 4 + 3] <= 127)
-                {
-                    radius -= 0.25;
-                }
+            using Bitmap rendered = GoldenImageHarness.RenderAtScale(
+                resource,
+                new PixelSize(Size, Size),
+                1f,
+                null,
+                Colors.Transparent
+            );
+            using Bitmap bytes = rendered.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
+            reach =
+            [
+                .. Enumerable
+                    .Range(0, 64)
+                    .Select(step =>
+                    {
+                        double angle = step * Math.PI / 32;
+                        double radius = Size / 2.0 - 1;
+                        while (
+                            radius > 0
+                            && bytes.GetRow((int)(Size / 2.0 + radius * Math.Sin(angle)))[
+                                (int)(Size / 2.0 + radius * Math.Cos(angle)) * 4 + 3
+                            ] <= 127
+                        )
+                        {
+                            radius -= 0.25;
+                        }
 
-                return radius;
-            })];
+                        return radius;
+                    }),
+            ];
         });
 
         // The dot's own radius, and the line's reach to each side of its outline.
@@ -288,16 +340,28 @@ public sealed class EdgeDetectionTests
     }
 
     // The peak alpha of the line along a step from black, in the full render, at half its size and at a quarter.
-    private static int[] PeaksAtEachScale(EdgeDetectionTarget target, byte gray)
-        => [.. new[] { 1f, 0.5f, 0.25f }.Select(scale => Peak(Render(Edge(Colors.Black, Color.FromRgb(gray, gray, gray)),
-            new EdgeDetection { Target = { Value = target } }, scale)))];
+    private static int[] PeaksAtEachScale(EdgeDetectionTarget target, byte gray) =>
+        [
+            .. new[] { 1f, 0.5f, 0.25f }.Select(scale =>
+                Peak(
+                    Render(
+                        Edge(Colors.Black, Color.FromRgb(gray, gray, gray)),
+                        new EdgeDetection { Target = { Value = target } },
+                        scale
+                    )
+                )
+            ),
+        ];
 
     // A small preview reads between its pixels. Neither measure is linear in the color, and near black half of two colors
     // blended measures as far more than half of their difference, so a change just below the threshold drew a line there.
     [TestCase(EdgeDetectionTarget.Luminance, 14)]
     [TestCase(EdgeDetectionTarget.Color, 2)]
     [TestCase(EdgeDetectionTarget.Color, 3)]
-    public void A_change_below_the_threshold_draws_no_line_in_a_small_preview_either(EdgeDetectionTarget target, byte gray)
+    public void A_change_below_the_threshold_draws_no_line_in_a_small_preview_either(
+        EdgeDetectionTarget target,
+        byte gray
+    )
     {
         int[] peaks = PeaksAtEachScale(target, gray);
 
@@ -306,7 +370,10 @@ public sealed class EdgeDetectionTests
 
     [TestCase(EdgeDetectionTarget.Luminance, 30)]
     [TestCase(EdgeDetectionTarget.Color, 8)]
-    public void A_change_past_the_threshold_draws_as_dark_a_line_in_a_small_preview(EdgeDetectionTarget target, byte gray)
+    public void A_change_past_the_threshold_draws_as_dark_a_line_in_a_small_preview(
+        EdgeDetectionTarget target,
+        byte gray
+    )
     {
         int[] peaks = PeaksAtEachScale(target, gray);
 
@@ -330,7 +397,10 @@ public sealed class EdgeDetectionTests
     {
         byte[] before = Render(Edge(s_dark, s_bright), null);
 
-        byte[] row = Render(Edge(s_dark, s_bright), new EdgeDetection { Color = { Value = Colors.Red }, Original = { Value = EdgeDetectionOriginal.Behind } });
+        byte[] row = Render(
+            Edge(s_dark, s_bright),
+            new EdgeDetection { Color = { Value = Colors.Red }, Original = { Value = EdgeDetectionOriginal.Behind } }
+        );
 
         int line = Width / 2 * 4;
         int picture = (Width / 2 + 8) * 4;
@@ -348,12 +418,15 @@ public sealed class EdgeDetectionTests
         byte[] before = Render(Box(), null);
         int first = Enumerable.Range(0, Width).First(x => AlphaAt(before, x) == 255);
 
-        byte[] row = Render(Box(), new EdgeDetection
-        {
-            Target = { Value = EdgeDetectionTarget.Alpha },
-            Color = { Value = Colors.Red },
-            Original = { Value = EdgeDetectionOriginal.InFront },
-        });
+        byte[] row = Render(
+            Box(),
+            new EdgeDetection
+            {
+                Target = { Value = EdgeDetectionTarget.Alpha },
+                Color = { Value = Colors.Red },
+                Original = { Value = EdgeDetectionOriginal.InFront },
+            }
+        );
 
         int outside = (first - 1) * 4;
         int inside = first * 4;
@@ -388,7 +461,12 @@ public sealed class EdgeDetectionTests
     public void A_value_that_is_not_finite_records_nothing(float thickness, float threshold, float strength)
     {
         var bounds = new Rect(10, 20, 100, 60);
-        using var resource = new EdgeDetection.Resource { Thickness = thickness, Threshold = threshold, Strength = strength };
+        using var resource = new EdgeDetection.Resource
+        {
+            Thickness = thickness,
+            Threshold = threshold,
+            Strength = strength,
+        };
         using var context = new FilterEffectContext(bounds);
 
         context.ApplyTransactional(resource);
@@ -404,7 +482,9 @@ public sealed class EdgeDetectionTests
     public void The_bounds_grow_as_far_as_the_line_can_reach()
     {
         var bounds = new Rect(10, 20, 100, 60);
-        using FilterEffect.Resource resource = new EdgeDetection { Thickness = { Value = 3 } }.ToResource(CompositionContext.Default);
+        using FilterEffect.Resource resource = new EdgeDetection { Thickness = { Value = 3 } }.ToResource(
+            CompositionContext.Default
+        );
         using var context = new FilterEffectContext(bounds);
 
         context.ApplyTransactional(resource);

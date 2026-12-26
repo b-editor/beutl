@@ -39,9 +39,7 @@ internal sealed class CpuRenderTarget : RenderTarget
     private static readonly SKColorSpace s_colorSpace = SKColorSpace.CreateSrgbLinear();
 
     public CpuRenderTarget(PixelSize size, SKColorType colorType = SKColorType.RgbaF16)
-        : base(CreateSurface(size, colorType), size.Width, size.Height)
-    {
-    }
+        : base(CreateSurface(size, colorType), size.Width, size.Height) { }
 
     public int DisposeCalls { get; private set; }
 
@@ -57,20 +55,15 @@ internal sealed class CpuRenderTarget : RenderTarget
 
     private static SKSurface CreateSurface(PixelSize size, SKColorType colorType)
     {
-        return SKSurface.Create(new SKImageInfo(
-                   size.Width,
-                   size.Height,
-                   colorType,
-                   SKAlphaType.Premul,
-                   s_colorSpace))
-               ?? throw new InvalidOperationException("Could not create a CPU contract-test surface.");
+        return SKSurface.Create(new SKImageInfo(size.Width, size.Height, colorType, SKAlphaType.Premul, s_colorSpace))
+            ?? throw new InvalidOperationException("Could not create a CPU contract-test surface.");
     }
 }
 
 internal sealed class CpuTargetFactory : IRenderTargetFactory
 {
-    public RenderTarget Create(RenderTargetAllocationDescriptor allocation)
-        => new CpuRenderTarget(allocation.DeviceSize);
+    public RenderTarget Create(RenderTargetAllocationDescriptor allocation) =>
+        new CpuRenderTarget(allocation.DeviceSize);
 }
 
 internal sealed class DelegateNode(Action<RenderNodeContext> process) : RenderNode
@@ -98,7 +91,8 @@ internal sealed class SolidSourceNode(Rect bounds, Color color) : RenderNode
             OpaqueRenderBoundsContract.Source(bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
         context.Publish(context.OpaqueSource(description));
     }
 }

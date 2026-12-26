@@ -38,7 +38,8 @@ internal sealed class MainWindows : IDisposable
         IClassicDesktopStyleApplicationLifetime? lifetime,
         Func<Window>? createWindow = null,
         Func<EditorService, IDisposable>? keepAwake = null,
-        Func<SceneWindow>? createSceneWindow = null)
+        Func<SceneWindow>? createSceneWindow = null
+    )
     {
         _runtime = runtime;
         _lifetime = lifetime;
@@ -85,7 +86,10 @@ internal sealed class MainWindows : IDisposable
             if (opener is not null)
             {
                 WindowPlacement.PlaceBeside(
-                    window, opener, _windows.Select(static entry => entry.Window).Where(other => other != window));
+                    window,
+                    opener,
+                    _windows.Select(static entry => entry.Window).Where(other => other != window)
+                );
             }
 
             window.Show();
@@ -109,8 +113,8 @@ internal sealed class MainWindows : IDisposable
 
     // What the user asks for in a main window, which is the opener: the window that shows viewModel, and never a tool window
     // of it, which would give the new one its size.
-    private MainViewModel? OpenBeside(MainViewModel viewModel)
-        => Find(viewModel) is { } opener && TryOpen(opener, out MainViewModel? opened) ? opened : null;
+    private MainViewModel? OpenBeside(MainViewModel viewModel) =>
+        Find(viewModel) is { } opener && TryOpen(opener, out MainViewModel? opened) ? opened : null;
 
     // The three steps of a main window. App takes them one by one for the first window, between its own: the view model
     // beside the other slow parts of the startup, its start after the startup tasks, and the window once the theme is there.
@@ -150,11 +154,12 @@ internal sealed class MainWindows : IDisposable
         return window;
     }
 
-    private static IDisposable KeepAwakeWhileOutputsRun(EditorService editors)
-        => new OutputSleepBlocker(
+    private static IDisposable KeepAwakeWhileOutputsRun(EditorService editors) =>
+        new OutputSleepBlocker(
             editors.RunningOutputs,
             static () => SleepInhibitor.AcquireAsync(Strings.Output_KeepAwakeReason),
-            OutputSleepBlocker.DefaultReleaseDelay);
+            OutputSleepBlocker.DefaultReleaseDelay
+        );
 
     private void OnClosed(MainWindowEntry entry)
     {
@@ -204,7 +209,10 @@ internal sealed class MainWindows : IDisposable
             viewModel.Dispose();
         };
         // One that opens again with its project goes where it was, and any other beside the main window.
-        IEnumerable<Window> others = _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window);
+        IEnumerable<Window> others = _windows
+            .Select(static other => other.Window)
+            .Concat(entry.SceneWindows)
+            .Where(other => other != window);
         SavedWindowBounds? saved = scene.Saved?.Bounds;
         if (scene.Saved is not null)
             WindowPlacement.PlaceSaved(window, saved, entry.Window, others);
@@ -231,8 +239,8 @@ internal sealed class MainWindows : IDisposable
     // The window that shows viewModel, or null before it is made and once it has closed.
     public Window? Find(MainViewModel viewModel) => FindEntry(viewModel)?.Window;
 
-    private MainWindowEntry? FindEntry(MainViewModel viewModel)
-        => _windows.Find(entry => ReferenceEquals(entry.ViewModel, viewModel));
+    private MainWindowEntry? FindEntry(MainViewModel viewModel) =>
+        _windows.Find(entry => ReferenceEquals(entry.ViewModel, viewModel));
 
     // The view of a main window that shows its notifications and its tutorials. Null for a window without one, as in a test.
     public static MainView? FindMainView(Window window) => window.Content as MainView;
@@ -335,7 +343,9 @@ internal sealed class MainWindows : IDisposable
     {
         // What its editors would show or ask from here on would go with it. Find still has it.
         viewModel.EditorService.Window = null;
-        await disposal.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await disposal.ConfigureAwait(
+            ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext
+        );
         // For a window that is closing itself, this is one more request to do so.
         Find(viewModel)?.Close();
     }
@@ -378,15 +388,22 @@ internal sealed class MainWindows : IDisposable
                 items = session.Project.Items;
             }
 
-            if (items.FirstOrDefault(item => item?.Uri is { IsFile: true } uri
-                                             && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, file)) is { } found)
+            if (
+                items.FirstOrDefault(item =>
+                    item?.Uri is { IsFile: true } uri && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, file)
+                ) is
+                { } found
+            )
             {
                 // A scene in a window of its own brings that one to the front.
                 editors.ShowTabItem(found);
             }
             else
             {
-                _logger.LogInformation("The window no longer has the file that it was asked to show. File: {File}", file);
+                _logger.LogInformation(
+                    "The window no longer has the file that it was asked to show. File: {File}",
+                    file
+                );
             }
         }
         catch (Exception ex)
@@ -400,8 +417,10 @@ internal sealed class MainWindows : IDisposable
     // it opened meanwhile would only be closed again.
     private MainWindowEntry? BringHolderToFront(ProjectSessionRegistry holder)
     {
-        if (_windows.Find(entry => ReferenceEquals(entry.ViewModel.ProjectService.Sessions, holder)) is not { } entry
-            || !_runtime.IsOpen(entry.ViewModel))
+        if (
+            _windows.Find(entry => ReferenceEquals(entry.ViewModel.ProjectService.Sessions, holder)) is not { } entry
+            || !_runtime.IsOpen(entry.ViewModel)
+        )
         {
             return null;
         }
@@ -441,19 +460,27 @@ internal sealed class MainWindows : IDisposable
     // asks it to (LoadedProjects.RequestedElsewhere).
     private MainWindowEntry? FindWindowFor(string file)
     {
-        MainWindowEntry[] open = [.. _windows.Where(entry => _runtime.IsOpen(entry.ViewModel) && !entry.ViewModel.IsClosing)];
+        MainWindowEntry[] open =
+        [
+            .. _windows.Where(entry => _runtime.IsOpen(entry.ViewModel) && !entry.ViewModel.IsClosing),
+        ];
         return Array.Find(open, entry => entry.ViewModel.ProjectService.Sessions.Find(file) is not null)
-               ?? Array.Find(open, entry => ReferenceEquals(entry.ViewModel, _runtime.LastUsedWindow) && ShowsStartScreen(entry))
-               ?? Array.Find(open, ShowsStartScreen);
+            ?? Array.Find(open, entry =>
+                ReferenceEquals(entry.ViewModel, _runtime.LastUsedWindow) && ShowsStartScreen(entry)
+            )
+            ?? Array.Find(open, ShowsStartScreen);
 
         static bool ShowsStartScreen(MainWindowEntry entry) => entry.ViewModel.ProjectList.ShowsStartScreen.Value;
     }
 
     // Opens what a beutl:// link asks for, in the window used last.
-    public async Task OpenLinkAsync(BeutlLinkRequest request, BeutlApiApplication clients, CancellationToken cancellationToken)
+    public async Task OpenLinkAsync(
+        BeutlLinkRequest request,
+        BeutlApiApplication clients,
+        CancellationToken cancellationToken
+    )
     {
-        if (_runtime.LastUsedWindow is not { } viewModel
-            || FindEntry(viewModel) is not { } entry)
+        if (_runtime.LastUsedWindow is not { } viewModel || FindEntry(viewModel) is not { } entry)
         {
             return;
         }
@@ -464,10 +491,19 @@ internal sealed class MainWindows : IDisposable
         {
             Task opening = request switch
             {
-                RepositoryOpenRequest repository
-                    => viewModel.RepositoryClone.OpenAsync(entry.Window, repository, untilClosed.Token),
-                PackageInstallRequest package
-                    => App.OpenPackageAsync(package, WindowsOf(entry), entry.Window, viewModel, clients, untilClosed.Token),
+                RepositoryOpenRequest repository => viewModel.RepositoryClone.OpenAsync(
+                    entry.Window,
+                    repository,
+                    untilClosed.Token
+                ),
+                PackageInstallRequest package => App.OpenPackageAsync(
+                    package,
+                    WindowsOf(entry),
+                    entry.Window,
+                    viewModel,
+                    clients,
+                    untilClosed.Token
+                ),
                 _ => Task.CompletedTask,
             };
             // Nobody can answer a question in a window that has closed, and the links after this one wait for it.
@@ -480,8 +516,8 @@ internal sealed class MainWindows : IDisposable
     }
 
     // Those that belong to main whenever they are looked at, as the user can open one meanwhile.
-    private IEnumerable<Window> WindowsOf(MainWindowEntry main)
-        => _lifetime?.Windows.Where(window => ReferenceEquals(FindMainWindow(window), main)) ?? [];
+    private IEnumerable<Window> WindowsOf(MainWindowEntry main) =>
+        _lifetime?.Windows.Where(window => ReferenceEquals(FindMainWindow(window), main)) ?? [];
 
     public void Dispose()
     {

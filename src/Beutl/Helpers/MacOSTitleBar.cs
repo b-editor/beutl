@@ -27,9 +27,11 @@ internal sealed partial class MacOSTitleBar : IDisposable
     public static MacOSTitleBar? TryAttach(Window window)
     {
         window.VerifyAccess();
-        if (!OperatingSystem.IsMacOS()
+        if (
+            !OperatingSystem.IsMacOS()
             || !window.ExtendClientAreaToDecorationsHint
-            || window.TryGetPlatformHandle() is not { HandleDescriptor: "NSWindow", Handle: not 0 } handle)
+            || window.TryGetPlatformHandle() is not { HandleDescriptor: "NSWindow", Handle: not 0 } handle
+        )
         {
             return null;
         }
@@ -46,12 +48,15 @@ internal sealed partial class MacOSTitleBar : IDisposable
         // Avalonia updates the native titlebar during fullscreen transitions. Apply afterward,
         // using the latest state if more than one transition arrives before the callback runs.
         _updateQueued = true;
-        _window.Dispatcher.Post(() =>
-        {
-            _updateQueued = false;
-            if (!_disposed)
-                Update();
-        }, DispatcherPriority.Background);
+        _window.Dispatcher.Post(
+            () =>
+            {
+                _updateQueued = false;
+                if (!_disposed)
+                    Update();
+            },
+            DispatcherPriority.Background
+        );
     }
 
     private void Update() => _toolbar.Update(_window.WindowState == WindowState.FullScreen);

@@ -45,14 +45,43 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         await cloner.CloneAsync(remote, destination, requested, progress);
 
         var workingCopy = new RepositoryInfo(destination, destination);
-        Assert.That((await Runner.RunAsync(workingCopy, ["rev-parse", "HEAD"], GitCommandOptions.Local, CancellationToken.None)).Stdout.Trim(),
-            Is.EqualTo(initial));
-        string branchName = revision.StartsWith("refs/heads/", StringComparison.Ordinal) ? revision["refs/heads/".Length..] : revision;
-        Assert.That((await Runner.RunAsync(workingCopy, ["branch", "--show-current"], GitCommandOptions.Local, CancellationToken.None)).Stdout.Trim(),
-            Is.EqualTo(branch ? branchName : string.Empty));
+        Assert.That(
+            (
+                await Runner.RunAsync(
+                    workingCopy,
+                    ["rev-parse", "HEAD"],
+                    GitCommandOptions.Local,
+                    CancellationToken.None
+                )
+            ).Stdout.Trim(),
+            Is.EqualTo(initial)
+        );
+        string branchName = revision.StartsWith("refs/heads/", StringComparison.Ordinal)
+            ? revision["refs/heads/".Length..]
+            : revision;
+        Assert.That(
+            (
+                await Runner.RunAsync(
+                    workingCopy,
+                    ["branch", "--show-current"],
+                    GitCommandOptions.Local,
+                    CancellationToken.None
+                )
+            ).Stdout.Trim(),
+            Is.EqualTo(branch ? branchName : string.Empty)
+        );
         if (branch)
-            Assert.That((await Runner.RunAsync(workingCopy, ["rev-parse", "--abbrev-ref", "@{upstream}"],
-                GitCommandOptions.Local, CancellationToken.None)).Stdout.Trim(), Is.EqualTo($"origin/{branchName}"));
+            Assert.That(
+                (
+                    await Runner.RunAsync(
+                        workingCopy,
+                        ["rev-parse", "--abbrev-ref", "@{upstream}"],
+                        GitCommandOptions.Local,
+                        CancellationToken.None
+                    )
+                ).Stdout.Trim(),
+                Is.EqualTo($"origin/{branchName}")
+            );
         Assert.That(progress.Messages, Is.Not.Empty);
 
         Directory.CreateDirectory(Path.Combine(destination, ".hidden"));
@@ -62,8 +91,10 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         await File.WriteAllTextAsync(Path.Combine(destination, "Scenes", "Nested.BEP"), string.Empty);
         await File.WriteAllTextAsync(Path.Combine(destination, "Notes.bproj"), string.Empty);
 
-        Assert.That(GitRepositoryCloner.FindProjectFiles(destination).Select(Path.GetFileName),
-            Is.EqualTo(new[] { "Root.bep", "Nested.BEP" }));
+        Assert.That(
+            GitRepositoryCloner.FindProjectFiles(destination).Select(Path.GetFileName),
+            Is.EqualTo(new[] { "Root.bep", "Nested.BEP" })
+        );
     }
 
     [Test]
@@ -77,7 +108,9 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         var cloner = new GitRepositoryCloner(CreateInstalledLocator(), _ => Runner);
 
         const string branchRef = "refs/heads/release";
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => cloner.CloneAsync(Root, destination, branchRef));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            cloner.CloneAsync(Root, destination, branchRef)
+        );
         Assert.That(failure!.Message, Is.EqualTo(Strings.HostedGit_InvalidRevision));
         Assert.That(Directory.GetFileSystemEntries(destination), Is.Empty);
         Assert.That(Directory.EnumerateDirectories(output), Is.EqualTo(new[] { destination }));
@@ -100,7 +133,10 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         string config = Path.Combine(folder, "gitconfig");
         // Git sees the clean HTTPS origin, while the transport reads a real local bare repo.
         string fileUrl = new Uri(remote + Path.DirectorySeparatorChar).AbsoluteUri.TrimEnd('/');
-        await File.WriteAllTextAsync(config, $"[url \"{fileUrl}\"]\n\tinsteadOf = {Url}\n[clone]\n\tdefaultRemoteName = upstream\n");
+        await File.WriteAllTextAsync(
+            config,
+            $"[url \"{fileUrl}\"]\n\tinsteadOf = {Url}\n[clone]\n\tdefaultRemoteName = upstream\n"
+        );
         var environment = new Dictionary<string, string?>(IsolatedGitEnvironment) { ["GIT_CONFIG_GLOBAL"] = config };
         var runner = new CredentialProbeRunner(new GitCliRunner(GitPath, TimeSpan.FromSeconds(15), environment));
         var recorder = new RecordingGitCliRunner(runner);
@@ -118,7 +154,10 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         Assert.That(commands[approve].Options.StandardInput, Does.Contain($"password={Secret}\n"));
         Assert.That(commands[clone].Arguments, Does.Contain(Url));
         Assert.That(commands[clone].Arguments, Does.Contain($"credential.{Url}.helper=libsecret"));
-        Assert.That(commands.SelectMany(call => call.Arguments).Any(arg => arg.Contains(Secret, StringComparison.Ordinal)), Is.False);
+        Assert.That(
+            commands.SelectMany(call => call.Arguments).Any(arg => arg.Contains(Secret, StringComparison.Ordinal)),
+            Is.False
+        );
         Assert.That(progress.Messages.Any(line => line.Contains(Secret, StringComparison.Ordinal)), Is.False);
         Assert.That(progress.Messages, Does.Contain("Diagnostic ***"));
 
@@ -131,13 +170,21 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
 
         GitRemoteUrl secondCredential = GitRemoteUrl.WithHostedCredentials(new Uri(Url), "another-example-token");
         await Assert.ThrowsAsync<GitOperationException>(() =>
-            cloner.CloneAsync(secondCredential, Path.Combine(folder, "failed"), "missing-branch"));
+            cloner.CloneAsync(secondCredential, Path.Combine(folder, "failed"), "missing-branch")
+        );
         Assert.That(secondCredential.Username, Is.Not.EqualTo(firstCredential.Username));
         Assert.That(runner.Credentials[firstCredential.Username!], Is.EqualTo(Secret));
         Assert.That(await GetLocalAsync($"credential.{Url}.username"), Is.EqualTo(firstCredential.Username));
 
-        async Task<string> GetLocalAsync(string key)
-            => (await Runner.RunAsync(local, ["config", "--local", "--get", key], GitCommandOptions.Local, CancellationToken.None)).Stdout.Trim();
+        async Task<string> GetLocalAsync(string key) =>
+            (
+                await Runner.RunAsync(
+                    local,
+                    ["config", "--local", "--get", key],
+                    GitCommandOptions.Local,
+                    CancellationToken.None
+                )
+            ).Stdout.Trim();
     }
 
     [TestCase(false)]
@@ -244,9 +291,14 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         string target = Path.Combine(output, "existing");
         Directory.CreateDirectory(target);
         using var cancellation = new CancellationTokenSource();
-        var cloner = new GitRepositoryCloner(CreateInstalledLocator(), _ => new CancelCloneRunner(Runner, cancellation));
+        var cloner = new GitRepositoryCloner(CreateInstalledLocator(), _ => new CancelCloneRunner(
+            Runner,
+            cancellation
+        ));
 
-        await Assert.CatchAsync<OperationCanceledException>(() => cloner.CloneAsync(remote, target, cancellationToken: cancellation.Token));
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            cloner.CloneAsync(remote, target, cancellationToken: cancellation.Token)
+        );
         Assert.That(Directory.GetFileSystemEntries(output), Is.EqualTo(new[] { target }));
         Assert.That(Directory.GetFileSystemEntries(target), Is.Empty);
     }
@@ -276,8 +328,14 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         view.RecentProjects.Add(project);
         var locator = new LocalRepositoryLocator(CreateInstalledLocator());
 
-        Assert.That(await locator.FindProjectAsync(view.RecentProjects.ToArray(), Guid.Parse(RepoId), CancellationToken.None), Is.EqualTo(project));
-        Assert.That(await locator.FindProjectAsync(view.RecentProjects.ToArray(), Guid.NewGuid(), CancellationToken.None), Is.Null);
+        Assert.That(
+            await locator.FindProjectAsync(view.RecentProjects.ToArray(), Guid.Parse(RepoId), CancellationToken.None),
+            Is.EqualTo(project)
+        );
+        Assert.That(
+            await locator.FindProjectAsync(view.RecentProjects.ToArray(), Guid.NewGuid(), CancellationToken.None),
+            Is.Null
+        );
     }
 
     [Test]
@@ -296,7 +354,10 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         Assert.That(matching.Keys, Is.EquivalentTo(new[] { first, second }));
         Assert.That(matching.Values, Is.All.EqualTo(Guid.Parse(RepoId)));
 
-        repository = repository with { Url = Url.Replace("example.invalid", "another.invalid", StringComparison.Ordinal) };
+        repository = repository with
+        {
+            Url = Url.Replace("example.invalid", "another.invalid", StringComparison.Ordinal),
+        };
         Assert.That(await locator.FindProjectRepositoriesAsync(paths, [repository], CancellationToken.None), Is.Empty);
     }
 
@@ -309,7 +370,10 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         File.WriteAllText(project, string.Empty);
         var locator = new LocalRepositoryLocator(CreateInstalledLocator());
         GitRepositorySummary repository = new(RepoId, "Production", Url, default, default);
-        Assert.That(await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None), Is.EqualTo(project));
+        Assert.That(
+            await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None),
+            Is.EqualTo(project)
+        );
 
         var matching = await locator.FindProjectRepositoriesAsync([project], [repository], CancellationToken.None);
 
@@ -334,27 +398,39 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         var locator = new LocalRepositoryLocator(CreateInstalledLocator());
         string project = Path.Combine(Root, "Project.bep");
 
-        Assert.That(await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, "another-branch"),
-            Is.Null);
-        Assert.That(await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, branch),
-            Is.EqualTo(project));
-        Assert.That(await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, commit[..8]),
-            Is.EqualTo(project));
+        Assert.That(
+            await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, "another-branch"),
+            Is.Null
+        );
+        Assert.That(
+            await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, branch),
+            Is.EqualTo(project)
+        );
+        Assert.That(
+            await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, commit[..8]),
+            Is.EqualTo(project)
+        );
         await CommitFileAsync("Project.bep", "new version", "Advance the project");
         string advanced = (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
         string abbreviated = commit[..8];
         await RunGitAsync("switch", "-c", abbreviated);
-        Assert.That(await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, abbreviated),
-            Is.Null);
+        Assert.That(
+            await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, abbreviated),
+            Is.Null
+        );
         await RunGitAsync("switch", "--detach", commit);
-        Assert.That(await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, abbreviated),
-            Is.EqualTo(project));
+        Assert.That(
+            await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, abbreviated),
+            Is.EqualTo(project)
+        );
 
         string originBranch = $"refs/remotes/origin/{abbreviated}";
         await RunGitAsync("update-ref", originBranch, advanced);
         await RunGitAsync("switch", "-C", abbreviated, "--track", "--", originBranch);
-        Assert.That(await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, abbreviated),
-            Is.EqualTo(project));
+        Assert.That(
+            await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None, abbreviated),
+            Is.EqualTo(project)
+        );
     }
 
     [Test]
@@ -369,25 +445,41 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         string project = Path.Combine(Root, "Project.bep");
         var repositoryId = Guid.Parse(RepoId);
 
-        Assert.That(await locator.FindProjectAsync([project], repositoryId, CancellationToken.None, "release"), Is.Null);
-        Assert.That(await locator.FindProjectAsync([project], repositoryId, CancellationToken.None, "refs/heads/release"),
-            Is.EqualTo(project));
+        Assert.That(
+            await locator.FindProjectAsync([project], repositoryId, CancellationToken.None, "release"),
+            Is.Null
+        );
+        Assert.That(
+            await locator.FindProjectAsync([project], repositoryId, CancellationToken.None, "refs/heads/release"),
+            Is.EqualTo(project)
+        );
 
         const string originRelease = "refs/remotes/origin/release";
         await RunGitAsync("update-ref", originRelease, "HEAD");
-        Assert.That(await locator.FindProjectAsync([project], repositoryId, CancellationToken.None, "release"), Is.EqualTo(project));
+        Assert.That(
+            await locator.FindProjectAsync([project], repositoryId, CancellationToken.None, "release"),
+            Is.EqualTo(project)
+        );
 
         await RunGitAsync("update-ref", "-d", originRelease);
         await RunGitAsync("switch", "--detach", "refs/tags/release");
-        Assert.That(await locator.FindProjectAsync([project], repositoryId, CancellationToken.None, "release"), Is.EqualTo(project));
+        Assert.That(
+            await locator.FindProjectAsync([project], repositoryId, CancellationToken.None, "release"),
+            Is.EqualTo(project)
+        );
     }
 
     private sealed class CredentialProbeRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
     {
         public Dictionary<string, string> Credentials { get; } = new(StringComparer.Ordinal);
 
-        public override Task<GitCommandResult> RunAsync(RepositoryInfo repo, IReadOnlyList<string> arguments,
-            GitCommandOptions options, CancellationToken token, IProgress<string>? progress = null)
+        public override Task<GitCommandResult> RunAsync(
+            RepositoryInfo repo,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken token,
+            IProgress<string>? progress = null
+        )
         {
             if (arguments.Contains("--get-urlmatch"))
                 return Task.FromResult(new GitCommandResult(0, "store --file=/tmp/cache\0", ""));
@@ -398,15 +490,19 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
             if (GetGitSubcommand(arguments) == "credential")
             {
                 string usernameKey = $"credential.{Url}.username=";
-                string username = arguments.Single(arg => arg.StartsWith(usernameKey, StringComparison.Ordinal))[usernameKey.Length..];
+                string username = arguments.Single(arg => arg.StartsWith(usernameKey, StringComparison.Ordinal))[
+                    usernameKey.Length..
+                ];
                 if (arguments[^1] == "approve")
                 {
                     const string passwordKey = "password=";
-                    string password = options.StandardInput!.Split('\n')
+                    string password = options
+                        .StandardInput!.Split('\n')
                         .Single(line => line.StartsWith(passwordKey, StringComparison.Ordinal))[passwordKey.Length..];
                     Credentials[username] = password;
                 }
-                string output = arguments[^1] == "fill" ? $"username={username}\npassword={Credentials[username]}\n" : "";
+                string output =
+                    arguments[^1] == "fill" ? $"username={username}\npassword={Credentials[username]}\n" : "";
                 return Task.FromResult(new GitCommandResult(0, output, ""));
             }
             if (GetGitSubcommand(arguments) == "clone")
@@ -415,10 +511,16 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         }
     }
 
-    private sealed class CancelCloneRunner(IGitCliRunner inner, CancellationTokenSource cancellation) : DelegatingGitCliRunner(inner)
+    private sealed class CancelCloneRunner(IGitCliRunner inner, CancellationTokenSource cancellation)
+        : DelegatingGitCliRunner(inner)
     {
-        public override async Task<GitCommandResult> RunAsync(RepositoryInfo repo, IReadOnlyList<string> arguments,
-            GitCommandOptions options, CancellationToken token, IProgress<string>? progress = null)
+        public override async Task<GitCommandResult> RunAsync(
+            RepositoryInfo repo,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken token,
+            IProgress<string>? progress = null
+        )
         {
             var result = await base.RunAsync(repo, arguments, options, token, progress);
             if (GetGitSubcommand(arguments) == "clone")

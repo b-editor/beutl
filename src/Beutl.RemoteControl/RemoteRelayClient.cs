@@ -12,7 +12,8 @@ public sealed record RemoteRelayPeer(
     [property: JsonPropertyName("fingerprint")] string Fingerprint,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("platform")] string Platform,
-    [property: JsonPropertyName("version")] string Version);
+    [property: JsonPropertyName("version")] string Version
+);
 
 // This device's socket to the Beutl Web relay. The relay forwards frames between the devices of one account and lists
 // which of them are online (docs/remote-control/README.md, "Beutl Web relay"). Each (peer, connection ID) pair is one
@@ -21,15 +22,19 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 {
     // Above this the relay closes the socket.
     internal const int MaxMessageBytes = 512 * 1024;
+
     // The relay closes an older socket with this when the same device key connects again.
     public const int ReplacedCloseCode = 4000;
 
     private readonly object _gate = new();
     private readonly WebSocket _socket;
-    private readonly Channel<byte[]> _outgoing = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<byte[]> _outgoing = Channel.CreateUnbounded<byte[]>(
+        new UnboundedChannelOptions { SingleReader = true }
+    );
     private readonly Dictionary<(string Peer, string Connection), RemoteRelayTransport> _transports = [];
     private readonly CancellationTokenSource _stop = new();
     private IReadOnlyList<RemoteRelayPeer> _peers = [];
+
     // Messages posted and not yet handed to the socket.
     private int _unsent;
     private Task? _completion;
@@ -40,13 +45,34 @@ public sealed class RemoteRelayClient : IAsyncDisposable
         _socket = socket;
     }
 
-    public IReadOnlyList<RemoteRelayPeer> Peers { get { lock (_gate) return _peers; } }
+    public IReadOnlyList<RemoteRelayPeer> Peers
+    {
+        get
+        {
+            lock (_gate)
+                return _peers;
+        }
+    }
 
     // Completes when the socket has closed, for whatever reason; a socket that has not been started is complete.
-    public Task Completion { get { lock (_gate) return _completion ?? Task.CompletedTask; } }
+    public Task Completion
+    {
+        get
+        {
+            lock (_gate)
+                return _completion ?? Task.CompletedTask;
+        }
+    }
 
     // The close code the relay sent, such as ReplacedCloseCode, or null when the socket was dropped.
-    public int? CloseStatus { get { lock (_gate) return _closeStatus; } }
+    public int? CloseStatus
+    {
+        get
+        {
+            lock (_gate)
+                return _closeStatus;
+        }
+    }
 
     // Starts receiving and sending. Subscribe to the events first; a socket that is not started receives nothing.
     public Task Start()
@@ -66,7 +92,8 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     public RemoteRelayTransport Open(string peerFingerprint)
     {
         var transport = new RemoteRelayTransport(this, peerFingerprint, RemoteSession.NewId());
-        lock (_gate) _transports[(transport.Peer, transport.Connection)] = transport;
+        lock (_gate)
+            _transports[(transport.Peer, transport.Connection)] = transport;
         return transport;
     }
 
@@ -74,17 +101,18 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     public async Task FlushAsync(TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
-        while (Volatile.Read(ref _unsent) > 0 && !Completion.IsCompleted
-            && DateTime.UtcNow < deadline)
+        while (Volatile.Read(ref _unsent) > 0 && !Completion.IsCompleted && DateTime.UtcNow < deadline)
             await Task.Delay(10).ConfigureAwait(false);
     }
 
     internal bool Post(object envelope)
     {
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(envelope);
-        if (bytes.Length > MaxMessageBytes) return false;
+        if (bytes.Length > MaxMessageBytes)
+            return false;
         Interlocked.Increment(ref _unsent);
-        if (_outgoing.Writer.TryWrite(bytes)) return true;
+        if (_outgoing.Writer.TryWrite(bytes))
+            return true;
         Interlocked.Decrement(ref _unsent);
         return false;
     }
@@ -92,8 +120,18 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     internal void Forget(RemoteRelayTransport transport, bool notifyPeer)
     {
         bool removed;
-        lock (_gate) removed = _transports.Remove((transport.Peer, transport.Connection), out var current) && current == transport;
-        if (removed && notifyPeer) Post(new { type = "close", to = transport.Peer, connection = transport.Connection });
+        lock (_gate)
+            removed =
+                _transports.Remove((transport.Peer, transport.Connection), out var current) && current == transport;
+        if (removed && notifyPeer)
+            Post(
+                new
+                {
+                    type = "close",
+                    to = transport.Peer,
+                    connection = transport.Connection,
+                }
+            );
     }
 
     private async Task RunAsync()
@@ -111,7 +149,10 @@ public sealed class RemoteRelayClient : IAsyncDisposable
         {
             _stop.Cancel();
             _outgoing.Writer.TryComplete();
-            try { await send.ConfigureAwait(false); }
+            try
+            {
+                await send.ConfigureAwait(false);
+            }
             catch (Exception) { }
             RemoteRelayTransport[] transports;
             lock (_gate)
@@ -120,7 +161,8 @@ public sealed class RemoteRelayClient : IAsyncDisposable
                 _transports.Clear();
                 _peers = [];
             }
-            foreach (var transport in transports) transport.Complete();
+            foreach (var transport in transports)
+                transport.Complete();
             _socket.Abort();
             _socket.Dispose();
         }
@@ -157,13 +199,16 @@ public sealed class RemoteRelayClient : IAsyncDisposable
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
                     int? status = _socket.CloseStatus is { } closeStatus ? (int)closeStatus : null;
-                    lock (_gate) _closeStatus = status;
+                    lock (_gate)
+                        _closeStatus = status;
                     return;
                 }
                 message.Write(buffer, 0, result.Count);
-                if (message.Length > MaxMessageBytes * 2) throw new InvalidDataException("A relay message is too large.");
+                if (message.Length > MaxMessageBytes * 2)
+                    throw new InvalidDataException("A relay message is too large.");
             } while (!result.EndOfMessage);
-            if (result.MessageType != WebSocketMessageType.Text) continue;
+            if (result.MessageType != WebSocketMessageType.Text)
+                continue;
             using JsonDocument document = JsonDocument.Parse(message.GetBuffer().AsMemory(0, (int)message.Length));
             Handle(document.RootElement);
         }
@@ -171,15 +216,18 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 
     private void Handle(JsonElement envelope)
     {
-        if (envelope.ValueKind != JsonValueKind.Object || !envelope.TryGetProperty("type", out var typeElement)) return;
+        if (envelope.ValueKind != JsonValueKind.Object || !envelope.TryGetProperty("type", out var typeElement))
+            return;
         string? type = typeElement.ValueKind == JsonValueKind.String ? typeElement.GetString() : null;
         switch (type)
         {
             case "peers":
                 OnPeers(envelope.GetProperty("peers").Deserialize<RemoteRelayPeer[]>() ?? []);
                 break;
-            case "frame" when Read(envelope, "from") is { } from && Read(envelope, "connection") is { } connection
-                && Read(envelope, "frame") is { } frame:
+            case "frame"
+                when Read(envelope, "from") is { } from
+                    && Read(envelope, "connection") is { } connection
+                    && Read(envelope, "frame") is { } frame:
                 RemoteRelayTransport? transport;
                 bool opened = false;
                 lock (_gate)
@@ -194,8 +242,10 @@ public sealed class RemoteRelayClient : IAsyncDisposable
                 transport.Deliver(frame);
                 if (opened)
                 {
-                    if (TransportOpened is { } handler) handler(transport);
-                    else _ = transport.DisposeAsync().AsTask();
+                    if (TransportOpened is { } handler)
+                        handler(transport);
+                    else
+                        _ = transport.DisposeAsync().AsTask();
                 }
                 break;
             case "close" when Read(envelope, "from") is { } from && Read(envelope, "connection") is { } connection:
@@ -215,22 +265,27 @@ public sealed class RemoteRelayClient : IAsyncDisposable
             _peers = peers;
             var online = peers.Select(peer => peer.Fingerprint).ToHashSet(StringComparer.Ordinal);
             gone = _transports.Values.Where(transport => !online.Contains(transport.Peer)).ToArray();
-            foreach (var transport in gone) _transports.Remove((transport.Peer, transport.Connection));
+            foreach (var transport in gone)
+                _transports.Remove((transport.Peer, transport.Connection));
         }
         // A peer that left cannot answer on its connections any more.
-        foreach (var transport in gone) transport.Complete();
+        foreach (var transport in gone)
+            transport.Complete();
         PeersChanged?.Invoke();
     }
 
     private void End(string peer, string connection)
     {
         RemoteRelayTransport? transport;
-        lock (_gate) _transports.Remove((peer, connection), out transport);
+        lock (_gate)
+            _transports.Remove((peer, connection), out transport);
         transport?.Complete();
     }
 
-    private static string? Read(JsonElement envelope, string name)
-        => envelope.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    private static string? Read(JsonElement envelope, string name) =>
+        envelope.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     public async ValueTask DisposeAsync()
     {
@@ -244,7 +299,9 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 public sealed class RemoteRelayTransport : IRemoteTransport
 {
     private readonly RemoteRelayClient _owner;
-    private readonly Channel<string> _incoming = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleWriter = true });
+    private readonly Channel<string> _incoming = Channel.CreateUnbounded<string>(
+        new UnboundedChannelOptions { SingleWriter = true }
+    );
     private int _closed;
 
     internal RemoteRelayTransport(RemoteRelayClient owner, string peer, string connection)
@@ -261,16 +318,33 @@ public sealed class RemoteRelayTransport : IRemoteTransport
 
     public ValueTask SendAsync(string frame, CancellationToken cancellationToken)
     {
-        if (Volatile.Read(ref _closed) != 0) throw new IOException("The relay connection is closed.");
-        if (!_owner.Post(new { type = "frame", to = Peer, connection = Connection, frame }))
+        if (Volatile.Read(ref _closed) != 0)
+            throw new IOException("The relay connection is closed.");
+        if (
+            !_owner.Post(
+                new
+                {
+                    type = "frame",
+                    to = Peer,
+                    connection = Connection,
+                    frame,
+                }
+            )
+        )
             throw new IOException("The relay connection cannot carry this frame.");
         return ValueTask.CompletedTask;
     }
 
     public async ValueTask<string?> ReceiveAsync(CancellationToken cancellationToken)
     {
-        try { return await _incoming.Reader.ReadAsync(cancellationToken).ConfigureAwait(false); }
-        catch (ChannelClosedException) { return null; }
+        try
+        {
+            return await _incoming.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (ChannelClosedException)
+        {
+            return null;
+        }
     }
 
     internal void Deliver(string frame) => _incoming.Writer.TryWrite(frame);

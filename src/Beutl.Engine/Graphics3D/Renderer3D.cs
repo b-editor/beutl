@@ -21,7 +21,11 @@ namespace Beutl.Graphics3D;
 internal sealed class Renderer3D : IRenderer3D
 {
     private static readonly TextureFormat[] s_sampledAttachmentFormats =
-        [.. GeometryPass.GBufferFormats, TextureFormat.RGBA16Float, TextureFormat.Depth32Float];
+    [
+        .. GeometryPass.GBufferFormats,
+        TextureFormat.RGBA16Float,
+        TextureFormat.Depth32Float,
+    ];
 
     private readonly IGraphicsContext _context;
     private readonly IShaderCompiler _shaderCompiler;
@@ -70,15 +74,18 @@ internal sealed class Renderer3D : IRenderer3D
     internal float AmbientOcclusion { get; set; }
     internal float AmbientOcclusionRadius { get; set; } = 50f;
 
-    internal static bool IsAmbientOcclusionEnabled(float strength, float radius)
-        => float.IsFinite(strength) && strength > 0f && float.IsFinite(radius) && radius > 0f;
+    internal static bool IsAmbientOcclusionEnabled(float strength, float radius) =>
+        float.IsFinite(strength) && strength > 0f && float.IsFinite(radius) && radius > 0f;
 
     /// <summary>
     /// Finds the first required attachment that exceeds a reported device limit, in allocation order.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A dimension is zero or negative.</exception>
     internal static (int Width, int Height, int Limit)? FindExceededExtentLimit(
-        Device3DExtentBudget budget, int width, int height)
+        Device3DExtentBudget budget,
+        int width,
+        int height
+    )
     {
         if (!budget.CanAttach(width, height))
             return (width, height, budget.MaxAttachmentDimension);
@@ -101,8 +108,7 @@ internal sealed class Renderer3D : IRenderer3D
     /// The extent exceeds what the device can attach. Raised before any allocation, so nothing is left to
     /// clean up; <see cref="Scene3DRenderNode"/> drops the preview value or fails the delivery on it.
     /// </exception>
-    public void Initialize(int width, int height)
-        => Initialize(width, height, RequestedSampleCount);
+    public void Initialize(int width, int height) => Initialize(width, height, RequestedSampleCount);
 
     internal void Initialize(int width, int height, int sampleCount)
     {
@@ -123,8 +129,7 @@ internal sealed class Renderer3D : IRenderer3D
     /// The extent exceeds what the device can attach. The current extent and its resources are left as
     /// they were.
     /// </exception>
-    public void Resize(int width, int height)
-        => Resize(width, height, RequestedSampleCount);
+    public void Resize(int width, int height) => Resize(width, height, RequestedSampleCount);
 
     internal void Resize(int width, int height, int sampleCount)
     {
@@ -194,14 +199,14 @@ internal sealed class Renderer3D : IRenderer3D
         int? maxSampleCount = null,
         bool allocateDepthResolve = false,
         Exception? priorFailure = null,
-        bool releaseExistingFirst = false)
+        bool releaseExistingFirst = false
+    )
     {
-        int targetSampleCount = maxSampleCount is { } cap
-            ? Math.Max(1, Math.Min(requested, cap))
-            : requested;
-        int sampleCount = targetSampleCount > 1
-            ? Math.Max(1, _context.GetSupportedSampleCount(targetSampleCount, s_sampledAttachmentFormats))
-            : 1;
+        int targetSampleCount = maxSampleCount is { } cap ? Math.Max(1, Math.Min(requested, cap)) : requested;
+        int sampleCount =
+            targetSampleCount > 1
+                ? Math.Max(1, _context.GetSupportedSampleCount(targetSampleCount, s_sampledAttachmentFormats))
+                : 1;
 
         if (releaseExistingFirst && _viewport is { } existingViewport)
         {
@@ -286,7 +291,8 @@ internal sealed class Renderer3D : IRenderer3D
             maxSampleCount: maxSampleCount,
             allocateDepthResolve: true,
             priorFailure: failure,
-            releaseExistingFirst: true);
+            releaseExistingFirst: true
+        );
     }
 
     public void Render(
@@ -298,9 +304,20 @@ internal sealed class Renderer3D : IRenderer3D
         Color ambientColor,
         float ambientIntensity,
         Object3D.Resource? gizmoTarget = null,
-        GizmoMode gizmoMode = GizmoMode.None)
-        => Render(compositionContext, camera, objects, lights, backgroundColor, ambientColor,
-            ambientIntensity, gizmoTarget, gizmoMode, skybox: null);
+        GizmoMode gizmoMode = GizmoMode.None
+    ) =>
+        Render(
+            compositionContext,
+            camera,
+            objects,
+            lights,
+            backgroundColor,
+            ambientColor,
+            ambientIntensity,
+            gizmoTarget,
+            gizmoMode,
+            skybox: null
+        );
 
     public void Render(
         CompositionContext compositionContext,
@@ -312,9 +329,22 @@ internal sealed class Renderer3D : IRenderer3D
         float ambientIntensity,
         Object3D.Resource? gizmoTarget,
         GizmoMode gizmoMode,
-        Skybox3D.Resource? skybox)
-        => Render(compositionContext, camera, objects, lights, backgroundColor, ambientColor,
-            ambientIntensity, gizmoTarget, gizmoMode, skybox, exportDepth: false, separateGizmoOverlay: false);
+        Skybox3D.Resource? skybox
+    ) =>
+        Render(
+            compositionContext,
+            camera,
+            objects,
+            lights,
+            backgroundColor,
+            ambientColor,
+            ambientIntensity,
+            gizmoTarget,
+            gizmoMode,
+            skybox,
+            exportDepth: false,
+            separateGizmoOverlay: false
+        );
 
     public void Render(
         CompositionContext compositionContext,
@@ -330,8 +360,9 @@ internal sealed class Renderer3D : IRenderer3D
         bool exportDepth,
         bool separateGizmoOverlay = false,
         GizmoSpace? gizmoSpace = null,
-        IReadOnlyList<Object3D.Resource>? gizmoTargets = null)
-        => Render(
+        IReadOnlyList<Object3D.Resource>? gizmoTargets = null
+    ) =>
+        Render(
             compositionContext,
             camera,
             objects,
@@ -347,7 +378,8 @@ internal sealed class Renderer3D : IRenderer3D
             gizmoSpace,
             gizmoTargets,
             showLightMarkers: false,
-            selectedLightId: null);
+            selectedLightId: null
+        );
 
     internal void Render(
         CompositionContext compositionContext,
@@ -365,7 +397,8 @@ internal sealed class Renderer3D : IRenderer3D
         GizmoSpace? gizmoSpace,
         IReadOnlyList<Object3D.Resource>? gizmoTargets,
         bool showLightMarkers,
-        Guid? selectedLightId)
+        Guid? selectedLightId
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -405,7 +438,16 @@ internal sealed class Renderer3D : IRenderer3D
         using var lightDataList = new PooledList<LightData>();
         CollectLightData(lights, lightToShadowIndex, lightDataList);
 
-        viewport.Geometry.Execute(compositionContext, camera, opaqueObjects, aspectRatio, lightDataList, ambientColor, ambientIntensity, SurfaceDensity);
+        viewport.Geometry.Execute(
+            compositionContext,
+            camera,
+            opaqueObjects,
+            aspectRatio,
+            lightDataList,
+            ambientColor,
+            ambientIntensity,
+            SurfaceDensity
+        );
         viewport.Geometry.PrepareForSampling();
 
         bool ambientOcclusionEnabled = IsAmbientOcclusionEnabled(AmbientOcclusion, AmbientOcclusionRadius);
@@ -425,20 +467,38 @@ internal sealed class Renderer3D : IRenderer3D
             : null;
         viewport.Lighting.BindGBuffer(viewport.Geometry);
         viewport.Lighting.BindShadowMaps(_shadowManager);
-        viewport.Lighting.Execute(camera, lightDataList, backgroundColor, ambientColor, ambientIntensity, shadowUbo,
-            skyBackground, environment?.Prefiltered, environment?.Irradiance,
+        viewport.Lighting.Execute(
+            camera,
+            lightDataList,
+            backgroundColor,
+            ambientColor,
+            ambientIntensity,
+            shadowUbo,
+            skyBackground,
+            environment?.Prefiltered,
+            environment?.Irradiance,
             MathF.Max(skybox?.LightingIntensity ?? 0f, 0f),
             ambientOcclusionEnabled ? viewport.AmbientOcclusion!.OutputTexture : null,
-            ambientOcclusionEnabled ? AmbientOcclusion : 0f);
+            ambientOcclusionEnabled ? AmbientOcclusion : 0f
+        );
 
         if (transparentObjects.Count > 0)
         {
             // Transparent fragments blend per sample over averaged lighting. At an opaque silhouette,
             // a transparent object behind it can tint the opaque share of the pixel.
-            viewport.Transparent.Execute(compositionContext, camera, transparentObjects, lightDataList,
-                ambientColor, ambientIntensity, aspectRatio, SurfaceDensity,
-                environment?.Prefiltered, environment?.Irradiance,
-                MathF.Max(skybox?.LightingIntensity ?? 0f, 0f));
+            viewport.Transparent.Execute(
+                compositionContext,
+                camera,
+                transparentObjects,
+                lightDataList,
+                ambientColor,
+                ambientIntensity,
+                aspectRatio,
+                SurfaceDensity,
+                environment?.Prefiltered,
+                environment?.Irradiance,
+                MathF.Max(skybox?.LightingIntensity ?? 0f, 0f)
+            );
         }
 
         if (exportDepth)
@@ -467,14 +527,14 @@ internal sealed class Renderer3D : IRenderer3D
                     gizmoSpace,
                     gizmoTargets,
                     showLightMarkers,
-                    selectedLightId);
+                    selectedLightId
+                );
                 return;
             }
         }
 
-        List<LightMarker>? lightMarkers = showLightMarkers || selectedLightId.HasValue
-            ? LightGizmo.CreateMarkers(camera, lights, aspectRatio)
-            : null;
+        List<LightMarker>? lightMarkers =
+            showLightMarkers || selectedLightId.HasValue ? LightGizmo.CreateMarkers(camera, lights, aspectRatio) : null;
         LightMarker? selectedLightMarker = null;
         if (selectedLightId is { } selectedId && lightMarkers is not null)
         {
@@ -495,7 +555,8 @@ internal sealed class Renderer3D : IRenderer3D
         bool hasGizmo = hasObjectGizmo || hasLightGizmo;
         bool hasGizmoOrMarkers = hasGizmo || hasMarkers;
         Guid? gizmoLightId = hasLightGizmo ? selectedLightId : null;
-        GizmoSpace effectiveGizmoSpace = gizmoSpace ?? (gizmoMode == GizmoMode.Translate ? GizmoSpace.World : GizmoSpace.Local);
+        GizmoSpace effectiveGizmoSpace = gizmoSpace
+            ?? (gizmoMode == GizmoMode.Translate ? GizmoSpace.World : GizmoSpace.Local);
         Vector3 gizmoPosition = Vector3.Zero;
         Quaternion gizmoOrientation = Quaternion.Identity;
         List<Vector3>? secondaryMarkerPositions = null;
@@ -562,7 +623,8 @@ internal sealed class Renderer3D : IRenderer3D
                     gizmoSpace,
                     gizmoTargets,
                     showLightMarkers,
-                    selectedLightId);
+                    selectedLightId
+                );
                 return;
             }
 
@@ -579,7 +641,8 @@ internal sealed class Renderer3D : IRenderer3D
                     clearColor: false,
                     secondaryMarkerPositions: secondaryMarkerPositions,
                     lightMarkers: markersToDraw,
-                    selectedLightId: gizmoLightId);
+                    selectedLightId: gizmoLightId
+                );
             }
         }
 
@@ -602,7 +665,8 @@ internal sealed class Renderer3D : IRenderer3D
                 clearColor: true,
                 secondaryMarkerPositions: secondaryMarkerPositions,
                 lightMarkers: markersToDraw,
-                selectedLightId: gizmoLightId);
+                selectedLightId: gizmoLightId
+            );
             viewport.Lighting.OutputTexture!.PrepareForSampling();
             viewport.Flip.Execute();
             viewport.Flip.PrepareForSampling();
@@ -621,7 +685,8 @@ internal sealed class Renderer3D : IRenderer3D
     private static void CollectLightData(
         IReadOnlyList<Light3D.Resource> lights,
         Dictionary<int, int> lightToShadowIndex,
-        PooledList<LightData> lightDataList)
+        PooledList<LightData> lightDataList
+    )
     {
         int lightIndex = 0;
         foreach (var light in lights)
@@ -654,8 +719,12 @@ internal sealed class Renderer3D : IRenderer3D
     /// so they keep their own order.
     /// </summary>
     private static void SeparateObjectsByTransparency(
-        IReadOnlyList<Object3D.Resource> objects, Camera3D.Resource camera, ViewFrustum frustum,
-        PooledList<Object3D.Resource> opaqueObjects, PooledList<TransparentObjectEntry> transparentEntries)
+        IReadOnlyList<Object3D.Resource> objects,
+        Camera3D.Resource camera,
+        ViewFrustum frustum,
+        PooledList<Object3D.Resource> opaqueObjects,
+        PooledList<TransparentObjectEntry> transparentEntries
+    )
     {
         foreach (var obj in objects)
         {
@@ -674,26 +743,31 @@ internal sealed class Renderer3D : IRenderer3D
                 if (mesh is { VertexCount: > 0 } && !frustum.MayContain(mesh.GetBoundingBox(), world))
                     continue;
 
-                transparentEntries.Add(new TransparentObjectEntry
-                {
-                    Object = obj,
-                    WorldMatrix = world,
-                    DistanceToCamera = GizmoHitTester.GetViewDepth(
-                        camera.Position,
-                        camera.Target,
-                        float.NegativeInfinity,
-                        world.Translation),
-                    Order = transparentEntries.Count,
-                    Part = part,
-                });
+                transparentEntries.Add(
+                    new TransparentObjectEntry
+                    {
+                        Object = obj,
+                        WorldMatrix = world,
+                        DistanceToCamera = GizmoHitTester.GetViewDepth(
+                            camera.Position,
+                            camera.Target,
+                            float.NegativeInfinity,
+                            world.Translation
+                        ),
+                        Order = transparentEntries.Count,
+                        Part = part,
+                    }
+                );
             }
         });
 
-        transparentEntries.Sort(static (a, b) =>
-        {
-            int byDepth = b.DistanceToCamera.CompareTo(a.DistanceToCamera);
-            return byDepth != 0 ? byDepth : a.Order.CompareTo(b.Order);
-        });
+        transparentEntries.Sort(
+            static (a, b) =>
+            {
+                int byDepth = b.DistanceToCamera.CompareTo(a.DistanceToCamera);
+                return byDepth != 0 ? byDepth : a.Order.CompareTo(b.Order);
+            }
+        );
     }
 
     /// <summary>
@@ -711,7 +785,8 @@ internal sealed class Renderer3D : IRenderer3D
             {
                 // Only shadow casters and lit receivers need to be in the shadow map; a transparent surface such
                 // as a 2D card does not sample it.
-                bool takesPartInShadows = obj.PartCastsVisibleShadow(part)
+                bool takesPartInShadows =
+                    obj.PartCastsVisibleShadow(part)
                     || (obj.ReceiveShadows && obj.GetPartMaterial(part)?.IsTransparent != true);
                 if (takesPartInShadows && obj.GetPartMesh(part) is { VertexCount: > 0 } mesh)
                 {
@@ -721,7 +796,8 @@ internal sealed class Renderer3D : IRenderer3D
                         var corner = new Vector3(
                             (i & 1) == 0 ? box.Min.X : box.Max.X,
                             (i & 2) == 0 ? box.Min.Y : box.Max.Y,
-                            (i & 4) == 0 ? box.Min.Z : box.Max.Z);
+                            (i & 4) == 0 ? box.Min.Z : box.Max.Z
+                        );
                         Vector3 transformed = Vector3.Transform(corner, world);
                         min = Vector3.Min(min, transformed);
                         max = Vector3.Max(max, transformed);
@@ -755,7 +831,8 @@ internal sealed class Renderer3D : IRenderer3D
         Quaternion local = Quaternion.CreateFromYawPitchRoll(
             target.Rotation.Y * MathF.PI / 180f,
             target.Rotation.X * MathF.PI / 180f,
-            target.Rotation.Z * MathF.PI / 180f);
+            target.Rotation.Z * MathF.PI / 180f
+        );
         return Quaternion.Concatenate(local, GetRotation(GetParentWorldMatrix(roots, target)));
     }
 
@@ -774,11 +851,7 @@ internal sealed class Renderer3D : IRenderer3D
 
         y = Vector3.Normalize(y);
         Vector3 z = Vector3.Cross(x, y);
-        var rotation = new Matrix4x4(
-            x.X, x.Y, x.Z, 0,
-            y.X, y.Y, y.Z, 0,
-            z.X, z.Y, z.Z, 0,
-            0, 0, 0, 1);
+        var rotation = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
         return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(rotation));
     }
 
@@ -796,7 +869,8 @@ internal sealed class Renderer3D : IRenderer3D
             IReadOnlyList<Object3D.Resource> objects,
             Object3D.Resource target,
             Matrix4x4 parentMatrix,
-            out Matrix4x4 parent)
+            out Matrix4x4 parent
+        )
         {
             foreach (Object3D.Resource obj in objects)
             {
@@ -806,7 +880,14 @@ internal sealed class Renderer3D : IRenderer3D
                     return true;
                 }
 
-                if (TryFindParentMatrix(obj.GetChildResources(), target, obj.GetWorldMatrix() * parentMatrix, out parent))
+                if (
+                    TryFindParentMatrix(
+                        obj.GetChildResources(),
+                        target,
+                        obj.GetWorldMatrix() * parentMatrix,
+                        out parent
+                    )
+                )
                     return true;
             }
 
@@ -821,7 +902,8 @@ internal sealed class Renderer3D : IRenderer3D
     /// </summary>
     internal static List<Object3D.Resource> FilterTopmostSelected(
         IReadOnlyList<Object3D.Resource> roots,
-        IReadOnlyList<Object3D.Resource> selected)
+        IReadOnlyList<Object3D.Resource> selected
+    )
     {
         if (selected.Count <= 1)
             return [.. selected];
@@ -835,7 +917,8 @@ internal sealed class Renderer3D : IRenderer3D
             IReadOnlyList<Object3D.Resource> nodes,
             HashSet<Object3D.Resource> selectedSet,
             bool ancestorSelected,
-            List<Object3D.Resource> output)
+            List<Object3D.Resource> output
+        )
         {
             foreach (Object3D.Resource obj in nodes)
             {
@@ -856,7 +939,8 @@ internal sealed class Renderer3D : IRenderer3D
     /// </summary>
     internal static Vector3 ComputeSelectionPivot(
         IReadOnlyList<Object3D.Resource> roots,
-        IReadOnlyList<Object3D.Resource> selected)
+        IReadOnlyList<Object3D.Resource> selected
+    )
     {
         if (selected.Count == 0)
             return Vector3.Zero;
@@ -879,7 +963,8 @@ internal sealed class Renderer3D : IRenderer3D
     internal static bool TryComputeWorldBounds(
         IReadOnlyList<Object3D.Resource> roots,
         IReadOnlyList<Object3D.Resource>? targets,
-        out BoundingBox bounds)
+        out BoundingBox bounds
+    )
     {
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
@@ -889,7 +974,15 @@ internal sealed class Renderer3D : IRenderer3D
             ? new HashSet<Object3D.Resource>(targets, ReferenceEqualityComparer.Instance)
             : null;
 
-        AccumulateBounds(roots, Matrix4x4.Identity, targetSet, inTargetSubtree: targetSet is null, ref min, ref max, ref hasAnyPoint);
+        AccumulateBounds(
+            roots,
+            Matrix4x4.Identity,
+            targetSet,
+            inTargetSubtree: targetSet is null,
+            ref min,
+            ref max,
+            ref hasAnyPoint
+        );
 
         if (!hasAnyPoint)
         {
@@ -907,7 +1000,8 @@ internal sealed class Renderer3D : IRenderer3D
             bool inTargetSubtree,
             ref Vector3 min,
             ref Vector3 max,
-            ref bool hasAnyPoint)
+            ref bool hasAnyPoint
+        )
         {
             foreach (Object3D.Resource obj in nodes)
             {
@@ -930,7 +1024,8 @@ internal sealed class Renderer3D : IRenderer3D
                                 var corner = new Vector3(
                                     (i & 1) == 0 ? box.Min.X : box.Max.X,
                                     (i & 2) == 0 ? box.Min.Y : box.Max.Y,
-                                    (i & 4) == 0 ? box.Min.Z : box.Max.Z);
+                                    (i & 4) == 0 ? box.Min.Z : box.Max.Z
+                                );
                                 Vector3 transformed = Vector3.Transform(corner, world);
                                 min = Vector3.Min(min, transformed);
                                 max = Vector3.Max(max, transformed);
@@ -976,9 +1071,11 @@ internal sealed class Renderer3D : IRenderer3D
     internal bool TryCopyDepth(Span<float> destination, out PixelSize size)
     {
         size = default;
-        if (_disposed || !_hasRenderedDepth || _viewport is not { } viewport) return false;
+        if (_disposed || !_hasRenderedDepth || _viewport is not { } viewport)
+            return false;
         size = new PixelSize(Width, Height);
-        if (destination.Length < (long)size.Width * size.Height) return false;
+        if (destination.Length < (long)size.Width * size.Height)
+            return false;
 
         ITexture2D depth;
         if (_hasResolvedDepth)
@@ -1042,7 +1139,14 @@ internal sealed class Renderer3D : IRenderer3D
         if (_lastCamera == null || _lastObjects == null || _lastObjects.Count == 0)
             return [];
 
-        return HitTester3D.HitTestWithPath(ToDevice(screenPoint), Width, Height, _lastCamera, _lastObjects, SurfaceDensity);
+        return HitTester3D.HitTestWithPath(
+            ToDevice(screenPoint),
+            Width,
+            Height,
+            _lastCamera,
+            _lastObjects,
+            SurfaceDensity
+        );
     }
 
     public GizmoAxis GizmoHitTest(Point screenPoint, Object3D.Resource? gizmoTarget, GizmoMode gizmoMode)
@@ -1059,7 +1163,8 @@ internal sealed class Renderer3D : IRenderer3D
             _lastCamera,
             GetWorldPosition(_lastObjects ?? [], gizmoTarget),
             GetWorldOrientation(_lastObjects ?? [], gizmoTarget),
-            gizmoMode);
+            gizmoMode
+        );
     }
 
     public GizmoAxis GizmoHitTest(
@@ -1067,7 +1172,8 @@ internal sealed class Renderer3D : IRenderer3D
         Vector3 gizmoPosition,
         Quaternion gizmoOrientation,
         GizmoMode gizmoMode,
-        GizmoSpace gizmoSpace)
+        GizmoSpace gizmoSpace
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -1082,7 +1188,8 @@ internal sealed class Renderer3D : IRenderer3D
             gizmoPosition,
             gizmoOrientation,
             gizmoMode,
-            gizmoSpace);
+            gizmoSpace
+        );
     }
 
     internal GizmoAxis GizmoHitTest(Point screenPoint, LightMarker marker, GizmoMode gizmoMode, GizmoSpace gizmoSpace)
@@ -1101,7 +1208,8 @@ internal sealed class Renderer3D : IRenderer3D
             marker.Orientation,
             gizmoMode,
             gizmoSpace,
-            LightGizmo.HasRollRing(isLight: true, gizmoMode, gizmoSpace));
+            LightGizmo.HasRollRing(isLight: true, gizmoMode, gizmoSpace)
+        );
     }
 
     internal LightMarker? LightMarkerHitTest(Point screenPoint)
@@ -1135,12 +1243,12 @@ internal sealed class Renderer3D : IRenderer3D
     }
 
     // Logical input -> device px to match Width/Height (see SurfaceDensity).
-    private Point ToDevice(Point logicalPoint) =>
-        SurfaceDensity == 1f ? logicalPoint : logicalPoint * SurfaceDensity;
+    private Point ToDevice(Point logicalPoint) => SurfaceDensity == 1f ? logicalPoint : logicalPoint * SurfaceDensity;
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
 
         RenderNode3D.DisposeResources([_viewport, _shadowManager, _shaderCompiler as IDisposable]);
@@ -1174,7 +1282,12 @@ internal sealed class Renderer3D : IRenderer3D
             ITexture2D litColor = Lighting.OutputTexture!;
 
             Transparent = new TransparentPass(
-                context, compiler, depth, Geometry.PositionTexture!, EnsureBackgroundCaptureTarget);
+                context,
+                compiler,
+                depth,
+                Geometry.PositionTexture!,
+                EnsureBackgroundCaptureTarget
+            );
             Transparent.SetColorTexture(litColor);
             Transparent.Initialize(width, height);
 
@@ -1244,15 +1357,16 @@ internal sealed class Renderer3D : IRenderer3D
             float aspectRatio,
             IReadOnlyList<TransparentObjectEntry> transparentObjects,
             CompositionContext compositionContext,
-            float surfaceDensity)
+            float surfaceDensity
+        )
         {
             DepthExportPass pass = EnsureDepthExport();
             pass.Execute(camera, aspectRatio, transparentObjects, compositionContext, surfaceDensity);
             return pass.OutputTexture!;
         }
 
-        public ITexture2D EnsureGizmoOutput()
-            => GizmoOutput ??= context.CreateTexture2D(Output.Width, Output.Height, TextureFormat.RGBA16Float);
+        public ITexture2D EnsureGizmoOutput() =>
+            GizmoOutput ??= context.CreateTexture2D(Output.Width, Output.Height, TextureFormat.RGBA16Float);
 
         public bool HasSkyboxTarget => _skybox != null;
         public bool HasAmbientOcclusionTarget => _ambientOcclusion != null;
@@ -1266,7 +1380,11 @@ internal sealed class Renderer3D : IRenderer3D
                 return;
 
             var pass = new AmbientOcclusionPass(
-                context, compiler, Geometry.PositionTexture!, Geometry.NormalMetallicTexture!);
+                context,
+                compiler,
+                Geometry.PositionTexture!,
+                Geometry.NormalMetallicTexture!
+            );
             try
             {
                 pass.Initialize(Output.Width, Output.Height);
@@ -1348,7 +1466,9 @@ internal sealed class Renderer3D : IRenderer3D
         }
 
         public (ITextureCubeArray Prefiltered, ITextureCube Irradiance)? UpdateEnvironment(
-            Skybox3D.Resource skybox, float surfaceDensity)
+            Skybox3D.Resource skybox,
+            float surfaceDensity
+        )
         {
             EnsureSkyboxTarget();
             EnsureEnvironmentTarget();
@@ -1357,8 +1477,21 @@ internal sealed class Renderer3D : IRenderer3D
 
         public void Dispose()
         {
-            RenderNode3D.DisposeResources([Flip, DepthResolve, DepthExport, Gizmo, Transparent, Lighting,
-                _environment, _skybox, _ambientOcclusion, _backgroundCapture, Geometry, GizmoOutput, Output]);
+            RenderNode3D.DisposeResources([
+                Flip,
+                DepthResolve,
+                DepthExport,
+                Gizmo,
+                Transparent,
+                Lighting,
+                _environment,
+                _skybox,
+                _ambientOcclusion,
+                _backgroundCapture,
+                Geometry,
+                GizmoOutput,
+                Output,
+            ]);
         }
     }
 }

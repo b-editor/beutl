@@ -23,7 +23,12 @@ public class ScopeControlRenderFailureTests
         using var logs = new CapturingProvider();
         Log.LoggerFactory.AddProvider(logs);
         using var source = Ref<BtlBitmap>.Create(new BtlBitmap(8, 8));
-        var scope = new FailingScope { Width = 120, Height = 80, SourceBitmap = source };
+        var scope = new FailingScope
+        {
+            Width = 120,
+            Height = 80,
+            SourceBitmap = source,
+        };
         using var host = new ControlHost(scope);
 
         scope.Refresh();
@@ -39,8 +44,11 @@ public class ScopeControlRenderFailureTests
         protected override string[]? HorizontalAxisLabels => null;
 
         protected override WriteableBitmap? RenderScope(
-            BtlBitmap sourceBitmap, int targetWidth, int targetHeight, WriteableBitmap? existingBitmap)
-            => throw new InvalidOperationException("The scope could not be rendered.");
+            BtlBitmap sourceBitmap,
+            int targetWidth,
+            int targetHeight,
+            WriteableBitmap? existingBitmap
+        ) => throw new InvalidOperationException("The scope could not be rendered.");
     }
 
     // Records the exceptions the scope base logs at Warning or above, until disposed.
@@ -50,15 +58,23 @@ public class ScopeControlRenderFailureTests
 
         public ConcurrentQueue<Exception> Exceptions { get; } = new();
 
-        public ILogger CreateLogger(string categoryName)
-            => categoryName == typeof(ScopeControlBase).FullName ? this : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName == typeof(ScopeControlBase).FullName
+                ? this
+                : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => !_disposed && logLevel >= LogLevel.Warning;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
         {
             if (IsEnabled(logLevel) && exception != null)
                 Exceptions.Enqueue(exception);

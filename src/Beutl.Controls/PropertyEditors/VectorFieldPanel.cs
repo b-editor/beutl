@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -13,7 +12,13 @@ namespace Beutl.Controls.PropertyEditors;
 // Where a field with three or four numbers stands in the table that it makes with the rows around it: how far apart the columns
 // are and how far from the edge of the field the last one ends, whether the name lies above the numbers and the letters before
 // them for want of room, and which of its neighbors belong to the same table.
-internal sealed record TableRow(double Step, double End, bool IsNarrow = false, bool JoinsAbove = false, bool JoinsBelow = false);
+internal sealed record TableRow(
+    double Step,
+    double End,
+    bool IsNarrow = false,
+    bool JoinsAbove = false,
+    bool JoinsBelow = false
+);
 
 // The inside of a field with several numbers: its name, the numbers at its end and the menu behind them. Two numbers follow
 // each other, as in "0, 6"; three and four stand in the columns of a table, whose letters VectorLetters writes above its first
@@ -27,25 +32,32 @@ internal sealed partial class VectorFieldPanel : Panel
     // Between the outer edge of a field and its text.
     private const double Inset = 12;
     private const double Border = 1;
+
     // Of the button that adds and removes keyframes.
     private const double MenuWidth = 22;
+
     // Between the end of a number and the next, where the separator is.
     private const double NumberGap = 9;
+
     // Of the place that each of two numbers has, so that a single digit is not hard to hit.
     private const double LeastCell = 28;
     private const double LeastEditedCell = 24;
+
     // How much of the room behind a name the numbers may take before the name is cut short.
     private const double NameMarginSlack = 4;
     private const double NameMargin = 8;
     private const double LabelGap = 6;
     private const double ColumnGap = 6;
+
     // The same in a narrow table, where a letter follows.
     private const double NarrowColumnGap = 10;
+
     // Between a letter and the light of the number after it.
     private const double LetterGap = 1;
     private const double LightPadding = 4;
     private const double LightHeight = 21;
     private const double LightRadius = 5;
+
     // Of four digits and a sign, or two decimals.
     private const double NumberWidth = 43;
 
@@ -59,10 +71,13 @@ internal sealed partial class VectorFieldPanel : Panel
     private TextBlock? _label;
     private VectorLetters? _letters;
     private NumberPlace[] _places = [];
+
     // Where the text of the first number starts, which can be further in than its place.
     private double _firstNumber;
+
     // What the name needs with its margins, which it does not always get.
     private double _name;
+
     // What the numbers would take as they are, and what they have.
     private (double[] Cells, int Decimals) _natural = ([], 0);
     private (double[] Cells, int Decimals) _held = ([], 0);
@@ -73,9 +88,16 @@ internal sealed partial class VectorFieldPanel : Panel
     static VectorFieldPanel()
     {
         AffectsMeasure<VectorFieldPanel>(
-            TableRowProperty, ColumnsProperty, PropertyFieldPanel.MixedTextProperty, HighlightProperty, EditedBackgroundProperty, EditedBorderProperty);
-        ColumnsProperty.Changed.AddClassHandler<VectorFieldPanel>((panel, change) =>
-            (change.OldValue as NumberColumns)?.Remove(panel));
+            TableRowProperty,
+            ColumnsProperty,
+            PropertyFieldPanel.MixedTextProperty,
+            HighlightProperty,
+            EditedBackgroundProperty,
+            EditedBorderProperty
+        );
+        ColumnsProperty.Changed.AddClassHandler<VectorFieldPanel>(
+            (panel, change) => (change.OldValue as NumberColumns)?.Remove(panel)
+        );
     }
 
     // The same for the rows of a table, or null for a field on its own, which is a table of one row.
@@ -107,8 +129,8 @@ internal sealed partial class VectorFieldPanel : Panel
     private Control Menu => Children[^1];
 
     // A list separates its numbers by what cannot be the decimal separator of one.
-    internal static string Separator
-        => CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator == "," ? ";" : ",";
+    internal static string Separator =>
+        CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator == "," ? ";" : ",";
 
     // The columns of a table with count numbers in rows as wide as width, the longest name of which, with its margins, is name.
     // hasButton is whether any of the rows has one for keyframes.
@@ -124,8 +146,8 @@ internal sealed partial class VectorFieldPanel : Panel
     }
 
     // Where the numbers of a table row end, from the outer edge of a field that is as wide as width.
-    internal static double[] Ends(double width, int count, TableRow row)
-        => [.. Enumerable.Range(0, count).Select(i => width - row.End - (count - 1 - i) * row.Step)];
+    internal static double[] Ends(double width, int count, TableRow row) =>
+        [.. Enumerable.Range(0, count).Select(i => width - row.End - (count - 1 - i) * row.Step)];
 
     // After the pointer, the focus or the values have changed which numbers light up or how they read.
     internal void UpdateNumbers() => InvalidateMeasure();
@@ -151,7 +173,8 @@ internal sealed partial class VectorFieldPanel : Panel
                 box.Measure(unbounded);
             return new Size(
                 _name + cells.Sum() + (Count - 1) * NumberGap + Inset + Menu.DesiredSize.Width,
-                Children.Max(child => child.DesiredSize.Height));
+                Children.Max(child => child.DesiredSize.Height)
+            );
         }
 
         PlaceNumbers(availableSize.Width);
@@ -176,25 +199,53 @@ internal sealed partial class VectorFieldPanel : Panel
         double name = NameWidth();
         // In a narrow table the name is in the line of the letters, above the field, and they are before the numbers.
         double nameHeight = NamePart.DesiredSize.Height;
-        NamePart.Arrange(IsNarrow
-            ? new Rect(0, VectorLetters.CenterInLine(nameHeight) - VectorLetters.LineHeight - Border, name, nameHeight)
-            : new Rect(0, 0, name, height));
+        NamePart.Arrange(
+            IsNarrow
+                ? new Rect(
+                    0,
+                    VectorLetters.CenterInLine(nameHeight) - VectorLetters.LineHeight - Border,
+                    name,
+                    nameHeight
+                )
+                : new Rect(0, 0, name, height)
+        );
         _letters?.Arrange(new Rect(finalSize));
         for (int i = 0; i < Count; i++)
         {
             NumberPlace place = _places[i];
             // A box being edited has no more than its light, so that a long text stays off the number before.
-            double from = Editor?.EditedNumber == i ? Math.Max(place.Start, i > 0 ? place.From + NumberGap : place.From) : place.From;
+            double from =
+                Editor?.EditedNumber == i
+                    ? Math.Max(place.Start, i > 0 ? place.From + NumberGap : place.From)
+                    : place.From;
             Box(i).Arrange(new Rect(from, 0, Math.Max(place.End - from, 0), height));
             if (i < _mixedTexts.Count)
-                _mixedTexts[i].Arrange(new Rect(place.End - _mixedTexts[i].DesiredSize.Width, 0, _mixedTexts[i].DesiredSize.Width, height));
+                _mixedTexts[i]
+                    .Arrange(
+                        new Rect(
+                            place.End - _mixedTexts[i].DesiredSize.Width,
+                            0,
+                            _mixedTexts[i].DesiredSize.Width,
+                            height
+                        )
+                    );
             if (i < _separators.Count)
                 _separators[i].Arrange(new Rect(place.End, 0, _separators[i].DesiredSize.Width, height));
             if (i < _lights.Count)
             {
-                double left = Math.Max(Math.Max(place.Start, from) - LightPadding, i == 0 && _label is { IsVisible: true } ? LabelEnd() : 0);
-                _lights[i].Arrange(new Rect(
-                    left, Math.Round((height - LightHeight) / 2), place.End + LightPadding - left, LightHeight));
+                double left = Math.Max(
+                    Math.Max(place.Start, from) - LightPadding,
+                    i == 0 && _label is { IsVisible: true } ? LabelEnd() : 0
+                );
+                _lights[i]
+                    .Arrange(
+                        new Rect(
+                            left,
+                            Math.Round((height - LightHeight) / 2),
+                            place.End + LightPadding - left,
+                            LightHeight
+                        )
+                    );
             }
         }
 
@@ -222,37 +273,58 @@ internal sealed partial class VectorFieldPanel : Panel
     {
         bool hasButton = Menu.DesiredSize.Width > 0;
         TableRow row = GetTableRow(this) ?? FindTable(Count, width + 2 * Border, _name, hasButton);
-        if (hasButton && row.End < Inset + MenuWidth) row = row with { End = Inset + MenuWidth };
-        if (Editor is { } editor) editor.FieldRow = row;
+        if (hasButton && row.End < Inset + MenuWidth)
+            row = row with { End = Inset + MenuWidth };
+        if (Editor is { } editor)
+            editor.FieldRow = row;
 
         double[] ends = Ends(width + 2 * Border, Count, row);
         double column = row.Step - (row.IsNarrow ? NarrowColumnGap : ColumnGap);
         double[] letters = row.IsNarrow ? VectorLetters.Measure(Editor!) : [];
-        double[] cells = Fit(width, cells => cells.Index().All(cell =>
-            row.IsNarrow ? letters[cell.Index] + LetterGap + LightPadding + cell.Item <= column
-            : cell.Index > 0 ? cell.Item <= column
-            : cell.Item <= ends[0] - Border - _name + NameMarginSlack));
+        double[] cells = Fit(width, cells =>
+            cells
+                .Index()
+                .All(cell =>
+                    row.IsNarrow ? letters[cell.Index] + LetterGap + LightPadding + cell.Item <= column
+                    : cell.Index > 0 ? cell.Item <= column
+                    : cell.Item <= ends[0] - Border - _name + NameMarginSlack
+                )
+        );
         var places = new NumberPlace[Count];
         for (int i = 0; i < Count; i++)
         {
             double end = ends[i] - Border;
-            double from = i > 0 ? places[i - 1].End : row.IsNarrow ? 0 : Math.Min(_name, end - cells[0]);
+            double from =
+                i > 0 ? places[i - 1].End
+                : row.IsNarrow ? 0
+                : Math.Min(_name, end - cells[0]);
             places[i] = new NumberPlace(Math.Max(from, 0), end - cells[i], end);
         }
 
         _places = places;
         _firstNumber = places[0].Start;
         // In a wide table they are in the line above it.
-        if (_letters is not null) _letters.IsVisible = row.IsNarrow;
-        if (!row.IsNarrow) return;
+        if (_letters is not null)
+            _letters.IsVisible = row.IsNarrow;
+        if (!row.IsNarrow)
+            return;
 
-        _letters ??= Add(new VectorLetters
-        {
-            [!VectorLetters.ForegroundProperty] = new DynamicResourceExtension("TextFillColorTertiaryBrush"),
-        });
+        _letters ??= Add(
+            new VectorLetters
+            {
+                [!VectorLetters.ForegroundProperty] = new DynamicResourceExtension("TextFillColorTertiaryBrush"),
+            }
+        );
         // A letter gives way to a number that needs its place.
-        _letters.Starts = [.. letters.Select((letter, i) =>
-            places[i].End - column + letter + LetterGap + LightPadding <= places[i].Start ? places[i].End - column : double.NaN)];
+        _letters.Starts =
+        [
+            .. letters.Select(
+                (letter, i) =>
+                    places[i].End - column + letter + LetterGap + LightPadding <= places[i].Start
+                        ? places[i].End - column
+                        : double.NaN
+            ),
+        ];
     }
 
     private void PlaceInLine(double width)
@@ -291,7 +363,8 @@ internal sealed partial class VectorFieldPanel : Panel
     // moves to and fro.
     private double[] Fit(double width, Func<double[], bool> fits)
     {
-        if (Editor is not { } editor) return Cells();
+        if (Editor is not { } editor)
+            return Cells();
 
         int decimals = NumberEditorHelper.ShortDecimals;
         double[] cells = Cells(decimals);
@@ -312,9 +385,14 @@ internal sealed partial class VectorFieldPanel : Panel
             _changedAt = now;
             _natural = (cells, decimals);
             _held = isLive ? (widest, Math.Min(decimals, _held.Decimals)) : _natural;
-            _settle ??= new DispatcherTimer(TimeSpan.FromMilliseconds(SettleMilliseconds), DispatcherPriority.Background, Settle);
+            _settle ??= new DispatcherTimer(
+                TimeSpan.FromMilliseconds(SettleMilliseconds),
+                DispatcherPriority.Background,
+                Settle
+            );
             _settle.Stop();
-            if (isLive) _settle.Start();
+            if (isLive)
+                _settle.Start();
         }
 
         editor.DecimalsAtRest = _held.Decimals;
@@ -336,7 +414,8 @@ internal sealed partial class VectorFieldPanel : Panel
         {
             var box = (TextBox)Box(i);
             bool isEdited = box.IsKeyboardFocusWithin;
-            string? text = isEdited || Editor is not { } editor ? box.Text
+            string? text =
+                isEdited || Editor is not { } editor ? box.Text
                 : IsMixed(i) ? mixed
                 : editor.TextAtRest(i, decimals);
             cells[i] = Math.Max(Width(text, box), isEdited ? LeastEditedCell : 0);
@@ -347,25 +426,30 @@ internal sealed partial class VectorFieldPanel : Panel
 
     private static double Width(string? text, TextBox box)
     {
-        if (string.IsNullOrEmpty(text)) return 0;
+        if (string.IsNullOrEmpty(text))
+            return 0;
 
-        using var layout = new TextLayout(text, new Typeface(box.FontFamily, box.FontStyle, box.FontWeight), box.FontSize, null);
+        using var layout = new TextLayout(
+            text,
+            new Typeface(box.FontFamily, box.FontStyle, box.FontWeight),
+            box.FontSize,
+            null
+        );
         return Math.Ceiling(layout.Width);
     }
 
     // The room that the numbers leave for the name.
-    private double NameWidth()
-        => IsNarrow
-            ? _name
-            : Math.Max(Math.Min(_name, _places[0].Start), 0);
+    private double NameWidth() => IsNarrow ? _name : Math.Max(Math.Min(_name, _places[0].Start), 0);
 
     private double LabelStart() => _name - NameMargin + LabelGap;
 
     private double LabelEnd() => LabelStart() + Width(_label?.Text, (TextBox)Box(0)) + LabelGap;
 
-    private bool IsMixed(int index)
-        => Editor is { } editor && (editor.MixedNumbers & (1 << index)) != 0
-           && PropertyFieldPanel.GetMixedText(editor) is { Length: > 0 } && !Box(index).IsKeyboardFocusWithin;
+    private bool IsMixed(int index) =>
+        Editor is { } editor
+        && (editor.MixedNumbers & (1 << index)) != 0
+        && PropertyFieldPanel.GetMixedText(editor) is { Length: > 0 }
+        && !Box(index).IsKeyboardFocusWithin;
 
     private void UpdateLights()
     {
@@ -375,7 +459,8 @@ internal sealed partial class VectorFieldPanel : Panel
             bool isLit = isEdited || (Editor?.LitNumbers & (1 << i)) > 0;
             if (_lights.Count <= i)
             {
-                if (!isLit) continue;
+                if (!isLit)
+                    continue;
                 while (_lights.Count <= i)
                     _lights.Add(Add(new Border { CornerRadius = new CornerRadius(LightRadius), ZIndex = -1 }));
             }
@@ -392,9 +477,11 @@ internal sealed partial class VectorFieldPanel : Panel
     {
         for (int i = 0; !IsTable && i < Count - 1; i++)
         {
-            if (_separators.Count == i) _separators.Add(AddText("TextFillColorTertiaryBrush"));
+            if (_separators.Count == i)
+                _separators.Add(AddText("TextFillColorTertiaryBrush"));
             _separators[i].Text = Separator;
-            _separators[i].IsVisible = Editor is not { } editor || (editor.EditedNumber != i && (editor.LitNumbers & (1 << i)) == 0);
+            _separators[i].IsVisible =
+                Editor is not { } editor || (editor.EditedNumber != i && (editor.LitNumbers & (1 << i)) == 0);
         }
 
         for (int i = 0; i < Count; i++)
@@ -407,26 +494,30 @@ internal sealed partial class VectorFieldPanel : Panel
             }
 
             Box(i).Opacity = isMixed ? 0 : 1;
-            if (i >= _mixedTexts.Count) continue;
+            if (i >= _mixedTexts.Count)
+                continue;
 
             _mixedTexts[i].IsVisible = isMixed;
             _mixedTexts[i].Text = isMixed ? PropertyFieldPanel.GetMixedText(Editor!) : null;
         }
 
         string? names = IsTable ? null : Editor?.LitNames;
-        if (names is null && _label is null) return;
+        if (names is null && _label is null)
+            return;
 
         _label ??= AddText("TextFillColorPrimaryBrush");
         _label.Text = names;
         _label.IsVisible = names is not null && LabelEnd() <= _firstNumber - LightPadding;
     }
 
-    private TextBlock AddText(string brush)
-        => Add(new TextBlock
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension(brush),
-        });
+    private TextBlock AddText(string brush) =>
+        Add(
+            new TextBlock
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension(brush),
+            }
+        );
 
     // Lets the pointer through to the boxes.
     private T Add<T>(T part)
@@ -457,7 +548,8 @@ internal sealed class NumberColumns
 
     public void Set(VectorFieldPanel panel, double[] widths)
     {
-        if (_widths.TryGetValue(panel, out double[]? old) && old.AsSpan().SequenceEqual(widths)) return;
+        if (_widths.TryGetValue(panel, out double[]? old) && old.AsSpan().SequenceEqual(widths))
+            return;
 
         Change(() => _widths[panel] = widths, panel);
     }
@@ -468,14 +560,16 @@ internal sealed class NumberColumns
     {
         double[] before = Widest();
         change();
-        if (before.AsSpan().SequenceEqual(Widest())) return;
+        if (before.AsSpan().SequenceEqual(Widest()))
+            return;
 
         foreach (VectorFieldPanel panel in _widths.Keys)
         {
-            if (panel != by) panel.InvalidateMeasure();
+            if (panel != by)
+                panel.InvalidateMeasure();
         }
     }
 
-    private double[] Widest()
-        => _widths.Count == 0 ? [] : [.. Enumerable.Range(0, _widths.Values.First().Length).Select(i => this[i])];
+    private double[] Widest() =>
+        _widths.Count == 0 ? [] : [.. Enumerable.Range(0, _widths.Values.First().Length).Select(i => this[i])];
 }

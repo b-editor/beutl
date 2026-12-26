@@ -31,8 +31,8 @@ public sealed class VibratoNode : AudioNode
         return VibratoEffect.GetHeldSamples(Depth, sampleRate);
     }
 
-    internal override bool HasFixedLatency(int sampleRate)
-        => GetLatencySamples(sampleRate) == 0 && base.HasFixedLatency(sampleRate);
+    internal override bool HasFixedLatency(int sampleRate) =>
+        GetLatencySamples(sampleRate) == 0 && base.HasFixedLatency(sampleRate);
 
     protected override AudioBuffer ProcessTail(AudioBuffer input, AudioProcessContext context, bool draining)
     {
@@ -40,12 +40,18 @@ public sealed class VibratoNode : AudioNode
         var output = new AudioBuffer(input.SampleRate, input.ChannelCount, input.SampleCount);
         try
         {
-            if (_delayLines == null || _lastSampleRate != context.SampleRate || _delayLines.ChannelCount != input.ChannelCount)
+            if (
+                _delayLines == null
+                || _lastSampleRate != context.SampleRate
+                || _delayLines.ChannelCount != input.ChannelCount
+            )
             {
                 _delayLines?.Dispose();
                 // The delay reaches twice the depth.
                 _delayLines = new DelayLines(
-                    input.ChannelCount, (int)Math.Ceiling(VibratoEffect.DepthMax * 2 / 1000 * context.SampleRate));
+                    input.ChannelCount,
+                    (int)Math.Ceiling(VibratoEffect.DepthMax * 2 / 1000 * context.SampleRate)
+                );
                 _lastSampleRate = context.SampleRate;
                 _lastTimeRangeEnd = null;
             }

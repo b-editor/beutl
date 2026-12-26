@@ -28,9 +28,13 @@ public partial class DisplacementMapRotationTransform : DisplacementMapTransform
     public partial class Resource
     {
         public override void ApplyTo(
-            Brush.Resource displacementMap, GradientSpreadMethod spreadMethod,
-            DisplacementMapChannel channel, bool signed, FilterEffectContext context)
-            => ApplyCore(
+            Brush.Resource displacementMap,
+            GradientSpreadMethod spreadMethod,
+            DisplacementMapChannel channel,
+            bool signed,
+            FilterEffectContext context
+        ) =>
+            ApplyCore(
                 context,
                 displacementMap,
                 spreadMethod,
@@ -39,6 +43,7 @@ public partial class DisplacementMapRotationTransform : DisplacementMapTransform
                 DrawableMapTransformKind.Rotation,
                 vector: default,
                 angle: MathUtilities.Deg2Rad(Rotation),
-                center: new Vector2(CenterX, CenterY));
+                center: new Vector2(CenterX, CenterY)
+            );
     }
 }

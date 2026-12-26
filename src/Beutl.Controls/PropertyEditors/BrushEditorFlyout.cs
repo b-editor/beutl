@@ -23,7 +23,7 @@ public enum BrushType
 
     DrawableBrush,
 
-    Presenter
+    Presenter,
 }
 
 public sealed partial class BrushEditorFlyout : FAPickerFlyoutBase
@@ -51,7 +51,12 @@ public sealed partial class BrushEditorFlyout : FAPickerFlyoutBase
     public event EventHandler<(int OldIndex, int NewIndex, GradientStop Object)>? GradientStopChanged;
 
     // ドラッグ操作完了または、Colorプロパティの確定
-    public event EventHandler<(int OldIndex, int NewIndex, GradientStop Object, ImmutableGradientStop OldObject)>? GradientStopConfirmed;
+    public event EventHandler<(
+        int OldIndex,
+        int NewIndex,
+        GradientStop Object,
+        ImmutableGradientStop OldObject
+    )>? GradientStopConfirmed;
 
     public event EventHandler<(int Index, GradientStop Object)>? GradientStopDeleted;
 
@@ -69,10 +74,7 @@ public sealed partial class BrushEditorFlyout : FAPickerFlyoutBase
 
     protected override Control CreatePresenter()
     {
-        var pfp = new BrushEditorFlyoutPresenter()
-        {
-            Content = new SimpleColorPicker()
-        };
+        var pfp = new BrushEditorFlyoutPresenter() { Content = new SimpleColorPicker() };
         CopyStateTo(pfp);
         pfp.CloseClicked += (_, _) => Hide();
         pfp.KeyDown += (_, e) =>
@@ -104,8 +106,7 @@ public sealed partial class BrushEditorFlyout : FAPickerFlyoutBase
         pfp.BrushTypeChanged += (_, t) => BrushTypeChanged?.Invoke(this, t);
         pfp.ChangeDrawableClicked += (_, t) => ChangeDrawableClicked?.Invoke(this, t);
         pfp.EditDrawableClicked += (_, _) => EditDrawableClicked?.Invoke(this, EventArgs.Empty);
-        pfp.GetObservable(BrushEditorFlyoutPresenter.BrushProperty)
-            .Subscribe(b => Brush = b);
+        pfp.GetObservable(BrushEditorFlyoutPresenter.BrushProperty).Subscribe(b => Brush = b);
 
         return pfp;
     }

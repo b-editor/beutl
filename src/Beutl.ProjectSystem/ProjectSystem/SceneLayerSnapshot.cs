@@ -37,8 +37,10 @@ internal sealed class SceneLayerSnapshot
     public bool ShouldSkip(int zIndex, CompositionTarget target, bool ignoreSolo = false)
     {
         _byZIndex.TryGetValue(zIndex, out TimelineLayer? layer);
-        if (!ignoreSolo && _hasSolo && (layer is null || !layer.IsSolo.Value)) return true;
-        if (layer is null) return false;
+        if (!ignoreSolo && _hasSolo && (layer is null || !layer.IsSolo.Value))
+            return true;
+        if (layer is null)
+            return false;
         return target switch
         {
             CompositionTarget.Graphics => layer.IsVideoMuted.Value,

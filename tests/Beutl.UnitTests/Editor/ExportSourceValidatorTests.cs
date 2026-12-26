@@ -44,10 +44,7 @@ public sealed class ExportSourceValidatorTests
         string missingPath = Path.Combine(_root, "missing.mov");
         File.WriteAllBytes(existingPath, [1]);
 
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "test.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         scene.Children.Add(CreateVideoElement(_root, existingPath));
         scene.Children.Add(CreateVideoElement(_root, missingPath));
 
@@ -89,12 +86,16 @@ public sealed class ExportSourceValidatorTests
         var rate = new Rational(numerator, denominator);
         // Even an empty scene must reject an invalid video rate before portal sampling can begin.
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene, true, false, rate));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene, true, false, rate)
+        );
 
         string path = Path.Combine(_root, "audio-only.wav");
         scene.Children.Add(CreateSoundElement(_root, path));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene, false, true, rate),
-            Is.EquivalentTo(new[] { path }), "an unused video setting must not block audio-only output");
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene, false, true, rate),
+            Is.EquivalentTo(new[] { path }),
+            "an unused video setting must not block audio-only output"
+        );
     }
 
     [TestCase(4, 1)]
@@ -105,8 +106,16 @@ public sealed class ExportSourceValidatorTests
         var (scene, portal, path) = CreateMattePortalScene();
         portal.Count.Expression = new StringExpression<int>("1");
 
-        Assert.That(ExportSourceValidator.CollectRenderableSources(
-            scene, s_wholeScene, true, false, new Rational(numerator, denominator)), Is.EquivalentTo(new[] { path }));
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                s_wholeScene,
+                true,
+                false,
+                new Rational(numerator, denominator)
+            ),
+            Is.EquivalentTo(new[] { path })
+        );
     }
 
     [TestCase(false, false, MatteSourceKind.Layer)]
@@ -117,7 +126,11 @@ public sealed class ExportSourceValidatorTests
     [TestCase(false, true, MatteSourceKind.Below)]
     [TestCase(true, false, MatteSourceKind.Below)]
     [TestCase(true, true, MatteSourceKind.Above)]
-    public void MatteSources_FollowSoloTargets_AndSkipUnusedHiddenGraphics(bool nested, bool singleFrame, MatteSourceKind kind)
+    public void MatteSources_FollowSoloTargets_AndSkipUnusedHiddenGraphics(
+        bool nested,
+        bool singleFrame,
+        MatteSourceKind kind
+    )
     {
         string required = Path.Combine(_root, "matte.png");
         string unused = Path.Combine(_root, "unused.png");
@@ -144,16 +157,19 @@ public sealed class ExportSourceValidatorTests
             root.Children.Add(ElementWith(_root, embedded));
         }
 
-        IReadOnlySet<string> Collect() => singleFrame
-            ? ExportSourceValidator.CollectRenderableSources(root, MediaTime.Zero)
-            : ExportSourceValidator.CollectRenderableSources(root, s_wholeScene);
+        IReadOnlySet<string> Collect() =>
+            singleFrame
+                ? ExportSourceValidator.CollectRenderableSources(root, MediaTime.Zero)
+                : ExportSourceValidator.CollectRenderableSources(root, s_wholeScene);
 
         Assert.That(Collect(), Is.EquivalentTo(new[] { required }));
         scene.Layers[0].IsSolo.Value = false;
         target.MatteMode.Value = MatteMode.None;
         Assert.That(Collect(), Is.Empty, "unused hidden graphics do not block export or Save Frame");
         target.MatteMode.Value = MatteMode.Alpha;
-        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = matte.ZIndex.Value }, IsVideoMuted = { Value = true } });
+        scene.Layers.Add(
+            new TimelineLayer { ZIndex = { Value = matte.ZIndex.Value }, IsVideoMuted = { Value = true } }
+        );
         Assert.That(Collect(), Is.Empty, "matte sources still obey video mute");
     }
 
@@ -183,30 +199,59 @@ public sealed class ExportSourceValidatorTests
         Scene root = nested ? EmbedScene(scene) : scene;
 
         foreach (double time in new[] { 0, 1, 2 })
-            Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(time)),
-                Is.EquivalentTo(new[] { time == 1 ? nearPath : farPath }));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(1, 1)),
-            Is.EquivalentTo(new[] { nearPath }));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(0, 3)),
-            Is.EquivalentTo(new[] { nearPath, farPath }));
+            Assert.That(
+                ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(time)),
+                Is.EquivalentTo(new[] { time == 1 ? nearPath : farPath })
+            );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(1, 1)),
+            Is.EquivalentTo(new[] { nearPath })
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(0, 3)),
+            Is.EquivalentTo(new[] { nearPath, farPath })
+        );
 
         near.Start.Value = MediaTime.FromSeconds(0.125);
         near.Length.Value = MediaTime.FromSeconds(0.075);
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(0.125)),
-            Is.EquivalentTo(new[] { nearPath }));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(0, 1), true, false, new Rational(4)),
-            Is.EquivalentTo(new[] { farPath }), "the nearest clip exists only between output frames");
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(0.125)),
+            Is.EquivalentTo(new[] { nearPath })
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(
+                root,
+                TimeRange.FromSeconds(0, 1),
+                true,
+                false,
+                new Rational(4)
+            ),
+            Is.EquivalentTo(new[] { farPath }),
+            "the nearest clip exists only between output frames"
+        );
 
         if (nested)
         {
             var embedded = (SceneDrawable)root.Children[0].Objects[0];
-            root.Children[0].Objects.Add(new DrawableTimeController
-            {
-                Target = { Value = embedded },
-                OffsetPosition = { Value = MediaTime.FromSeconds(0.125) },
-            });
-            Assert.That(ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(0, 1), true, false, new Rational(4)),
-                Is.EquivalentTo(new[] { nearPath, farPath }), "a remapped full walk retains every reachable source interval");
+            root.Children[0]
+                .Objects.Add(
+                    new DrawableTimeController
+                    {
+                        Target = { Value = embedded },
+                        OffsetPosition = { Value = MediaTime.FromSeconds(0.125) },
+                    }
+                );
+            Assert.That(
+                ExportSourceValidator.CollectRenderableSources(
+                    root,
+                    TimeRange.FromSeconds(0, 1),
+                    true,
+                    false,
+                    new Rational(4)
+                ),
+                Is.EquivalentTo(new[] { nearPath, farPath }),
+                "a remapped full walk retains every reachable source interval"
+            );
         }
     }
 
@@ -248,9 +293,10 @@ public sealed class ExportSourceValidatorTests
             root.Children.Add(ElementWith(_root, embedded));
         }
 
-        IReadOnlySet<string> Collect() => singleFrame
-            ? ExportSourceValidator.CollectRenderableSources(root, MediaTime.Zero)
-            : ExportSourceValidator.CollectRenderableSources(root, s_wholeScene);
+        IReadOnlySet<string> Collect() =>
+            singleFrame
+                ? ExportSourceValidator.CollectRenderableSources(root, MediaTime.Zero)
+                : ExportSourceValidator.CollectRenderableSources(root, s_wholeScene);
 
         Assert.That(ExportSourceValidator.GetMissingPaths(Collect()), Is.EqualTo(new[] { required }));
         portal.Count.Value = 0;
@@ -285,14 +331,20 @@ public sealed class ExportSourceValidatorTests
     {
         var (scene, portal, path) = CreateMattePortalScene();
         portal.Count.Value = stored;
-        portal.Count.Expression = new StringExpression<int>(effective.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        portal.Count.Expression = new StringExpression<int>(
+            effective.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        );
         Scene root = nested ? EmbedScene(scene) : scene;
         string[] expected = effective == 0 ? [] : [path];
 
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(0.25)),
-            Is.EquivalentTo(expected));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(0, 1)),
-            Is.EquivalentTo(expected));
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(0.25)),
+            Is.EquivalentTo(expected)
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(0, 1)),
+            Is.EquivalentTo(expected)
+        );
     }
 
     [TestCase(false, false)]
@@ -310,8 +362,10 @@ public sealed class ExportSourceValidatorTests
         consumer.MatteSourceZIndex.Value = 1;
         consumer.MatteMode.Value = MatteMode.Alpha;
         var transition = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
-        if (incomingHeld) outgoing.ExitTransition.Value = transition;
-        else incoming.EnterTransition.Value = transition;
+        if (incomingHeld)
+            outgoing.ExitTransition.Value = transition;
+        else
+            incoming.EnterTransition.Value = transition;
         Element matte = CreateVideoElement(_root, path);
         matte.ZIndex.Value = 1;
         matte.Start.Value = MediaTime.FromSeconds(incomingHeld ? 0 : 2);
@@ -322,9 +376,18 @@ public sealed class ExportSourceValidatorTests
         Scene root = nested ? EmbedScene(scene) : scene;
         double time = incomingHeld ? 1.75 : 2.25;
 
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(time)), Is.EquivalentTo(new[] { path }));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(time, 0.25)), Is.EquivalentTo(new[] { path }));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(incomingHeld ? 0.75 : 3)), Is.Empty);
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(time)),
+            Is.EquivalentTo(new[] { path })
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, TimeRange.FromSeconds(time, 0.25)),
+            Is.EquivalentTo(new[] { path })
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(incomingHeld ? 0.75 : 3)),
+            Is.Empty
+        );
         consumer.IsVisibleInOutput.Value = false;
         Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(time)), Is.Empty);
     }
@@ -337,9 +400,11 @@ public sealed class ExportSourceValidatorTests
         var (scene, portal, path) = CreateMattePortalScene();
         double start = nested ? 3 : 1;
         scene.Start.Value = MediaTime.FromSeconds(start);
-        foreach (Element element in scene.Children) element.Start.Value = MediaTime.FromSeconds(start + offset + 0.01);
-        portal.Count.Expression = new StringExpression<int>(nested
-            ? "Time >= 0.10 && Time < 0.20 ? 1 : 0" : "Time >= 0.20 && Time < 0.30 ? 1 : 0");
+        foreach (Element element in scene.Children)
+            element.Start.Value = MediaTime.FromSeconds(start + offset + 0.01);
+        portal.Count.Expression = new StringExpression<int>(
+            nested ? "Time >= 0.10 && Time < 0.20 ? 1 : 0" : "Time >= 0.20 && Time < 0.30 ? 1 : 0"
+        );
         scene.Children[2].Start.Value = MediaTime.FromSeconds(start + offset + (nested ? 0.15 : 0.25));
         scene.Children[2].Length.Value = MediaTime.FromSeconds(0.01);
         Scene root = nested ? EmbedScene(scene) : scene;
@@ -350,18 +415,32 @@ public sealed class ExportSourceValidatorTests
         }
         TimeRange range = TimeRange.FromSeconds(nested ? 0 : 1, 1);
 
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, range, true, false, new Rational(4, 1)),
-            Is.EquivalentTo(new[] { path }), "the source is needed by the interior frame, not either range endpoint");
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, range, true, false, new Rational(2, 1)),
-            Is.Empty, "the lower export rate never samples the portal's active input");
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(nested ? 0.25 : 1.25)),
-            Is.EquivalentTo(new[] { path }));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(nested ? 0.5 : 1.5)), Is.Empty);
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, range, true, false, new Rational(4, 1)),
+            Is.EquivalentTo(new[] { path }),
+            "the source is needed by the interior frame, not either range endpoint"
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, range, true, false, new Rational(2, 1)),
+            Is.Empty,
+            "the lower export rate never samples the portal's active input"
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(nested ? 0.25 : 1.25)),
+            Is.EquivalentTo(new[] { path })
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, MediaTime.FromSeconds(nested ? 0.5 : 1.5)),
+            Is.Empty
+        );
 
         portal.Count.Expression = new StringExpression<int>("1");
         scene.Children[2].Start.Value = MediaTime.FromSeconds(start + offset + (nested ? 0.18 : 0.30));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, range, true, false, new Rational(4, 1)), Is.Empty,
-            "a missing input active only between output frames is unused even when successive counts are equal");
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, range, true, false, new Rational(4, 1)),
+            Is.Empty,
+            "a missing input active only between output frames is unused even when successive counts are equal"
+        );
     }
 
     [TestCase(false)]
@@ -385,25 +464,34 @@ public sealed class ExportSourceValidatorTests
         var controller = new DrawableTimeController
         {
             Target = { Value = embedded },
-            OffsetPosition = { Value = MediaTime.FromSeconds(0.125) }
+            OffsetPosition = { Value = MediaTime.FromSeconds(0.125) },
         };
         root.Children[0].Objects.Add(controller);
         TimeRange range = TimeRange.FromSeconds(0, 1);
 
         Assert.Multiple(() =>
         {
-            Assert.That(ExportSourceValidator.CollectRenderableSources(root, MediaTime.Zero), Is.EquivalentTo(new[] { path }));
+            Assert.That(
+                ExportSourceValidator.CollectRenderableSources(root, MediaTime.Zero),
+                Is.EquivalentTo(new[] { path })
+            );
             Assert.That(ExportSourceValidator.CollectRenderableSources(root, range), Is.EquivalentTo(new[] { path }));
         });
 
         controller.IsEnabled.Value = false;
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, range), Is.Empty,
-            "without the remap, the output's known frame grid never uses the input");
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, range),
+            Is.Empty,
+            "without the remap, the output's known frame grid never uses the input"
+        );
         controller.IsEnabled.Value = true;
         portal.Count.Expression = null;
         portal.Count.Value = 0;
-        Assert.That(ExportSourceValidator.CollectRenderableSources(root, range), Is.Empty,
-            "a stored count of zero imports nothing, including during a full walk");
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, range),
+            Is.Empty,
+            "a stored count of zero imports nothing, including during a full walk"
+        );
         portal.Count.Value = 1;
         Assert.That(ExportSourceValidator.CollectRenderableSources(root, range), Is.EquivalentTo(new[] { path }));
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsVideoMuted = { Value = true } });
@@ -431,7 +519,13 @@ public sealed class ExportSourceValidatorTests
         {
             var animation = new KeyFrameAnimation<VideoSource?>();
             foreach ((double time, string path) in new[] { (0.0, existing), (0.5, existing), (1.0, missing) })
-                animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(time) }, Value = { Value = MakeVideoSource(path) } });
+                animation.KeyFrames.Add(
+                    new KeyFrame<VideoSource?>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(time) },
+                        Value = { Value = MakeVideoSource(path) },
+                    }
+                );
             ((SourceVideo)far.Objects[0]).Source.SetKeyFrameAnimation(animation);
         }
         Element target = ElementWith(_root, new RectShape());
@@ -448,13 +542,25 @@ public sealed class ExportSourceValidatorTests
         Scene root = nested ? EmbedScene(scene) : scene;
         TimeRange range = TimeRange.FromSeconds(0, 0.25);
 
-        Assert.That(ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(root, MediaTime.Zero)), Is.EqualTo(new[] { missing }));
-        Assert.That(ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(root, range)), Is.EqualTo(new[] { missing }));
+        Assert.That(
+            ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(root, MediaTime.Zero)),
+            Is.EqualTo(new[] { missing })
+        );
+        Assert.That(
+            ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(root, range)),
+            Is.EqualTo(new[] { missing })
+        );
         controller.IsEnabled.Value = false;
-        Assert.That(ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(root, range)), Is.Empty);
+        Assert.That(
+            ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(root, range)),
+            Is.Empty
+        );
         controller.IsEnabled.Value = true;
         portal.Count.Value = 0;
-        Assert.That(ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(root, range)), Is.Empty);
+        Assert.That(
+            ExportSourceValidator.GetMissingPaths(ExportSourceValidator.CollectRenderableSources(root, range)),
+            Is.Empty
+        );
     }
 
     // The matte layer cuts at two seconds, and its outgoing side holds its last frame through the
@@ -478,11 +584,20 @@ public sealed class ExportSourceValidatorTests
         Element incoming = ElementWith(_root, new RectShape(), MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
         incoming.ZIndex.Value = 1;
         incoming.IsVisibleInOutput.Value = false;
-        incoming.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+        incoming.EnterTransition.Value = new CrossDissolveTransition
+        {
+            Duration = { Value = MediaTime.FromSeconds(1) },
+        };
         scene.Children.Add(incoming);
 
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(2.25)), Is.EquivalentTo(new[] { path }));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(2.25, 0.25)), Is.EquivalentTo(new[] { path }));
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(2.25)),
+            Is.EquivalentTo(new[] { path })
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(2.25, 0.25)),
+            Is.EquivalentTo(new[] { path })
+        );
         Assert.That(ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(3)), Is.Empty);
     }
 
@@ -494,16 +609,25 @@ public sealed class ExportSourceValidatorTests
     public void HeldPortalInputs_ResolveTheirMattesAtTheFramesTime()
     {
         var scene = new Scene(64, 32, string.Empty);
-        Element outgoing = ElementWith(_root, new PortalObject { Count = { Value = 2 } }, length: MediaTime.FromSeconds(2));
+        Element outgoing = ElementWith(
+            _root,
+            new PortalObject { Count = { Value = 2 } },
+            length: MediaTime.FromSeconds(2)
+        );
         Element incoming = ElementWith(_root, new RectShape(), MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
-        incoming.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+        incoming.EnterTransition.Value = new CrossDissolveTransition
+        {
+            Duration = { Value = MediaTime.FromSeconds(1) },
+        };
         scene.Children.AddRange([outgoing, incoming]);
         string[] required = [];
-        foreach ((string name, MediaTime length, int zIndex) in new[]
-                 {
-                     ("ended", MediaTime.FromSeconds(2), 1),
-                     ("spanning", MediaTime.FromSeconds(4), 2),
-                 })
+        foreach (
+            (string name, MediaTime length, int zIndex) in new[]
+            {
+                ("ended", MediaTime.FromSeconds(2), 1),
+                ("spanning", MediaTime.FromSeconds(4), 2),
+            }
+        )
         {
             Element input = ElementWith(_root, new RectShape(), length: length);
             input.ZIndex.Value = zIndex;
@@ -511,7 +635,9 @@ public sealed class ExportSourceValidatorTests
             input.MatteSourceZIndex.Value = zIndex + 4;
             input.MatteMode.Value = MatteMode.Alpha;
             scene.Children.Add(input);
-            foreach ((string clip, MediaTime start) in new[] { ("old", MediaTime.Zero), ("new", MediaTime.FromSeconds(2)) })
+            foreach (
+                (string clip, MediaTime start) in new[] { ("old", MediaTime.Zero), ("new", MediaTime.FromSeconds(2)) }
+            )
             {
                 string path = Path.Combine(_root, $"{name}-{clip}-matte.mov");
                 Element matte = CreateVideoElement(_root, path);
@@ -520,12 +646,19 @@ public sealed class ExportSourceValidatorTests
                 matte.Length.Value = MediaTime.FromSeconds(2);
                 matte.IsVisibleInOutput.Value = false;
                 scene.Children.Add(matte);
-                if (clip == "new") required = [.. required, path];
+                if (clip == "new")
+                    required = [.. required, path];
             }
         }
 
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(2.25)), Is.EquivalentTo(required));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(2.25, 0.25)), Is.EquivalentTo(required));
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(2.25)),
+            Is.EquivalentTo(required)
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(2.25, 0.25)),
+            Is.EquivalentTo(required)
+        );
     }
 
     // Two backdrops meet at the cut over a layer that cuts with them, so each side takes that layer at its own
@@ -544,28 +677,52 @@ public sealed class ExportSourceValidatorTests
         nextShot.Length.Value = MediaTime.FromSeconds(2);
         Element outgoing = ElementWith(_root, new SourceBackdrop(), length: MediaTime.FromSeconds(2));
         outgoing.ZIndex.Value = 1;
-        outgoing.ExitTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(0.5) } };
+        outgoing.ExitTransition.Value = new CrossDissolveTransition
+        {
+            Duration = { Value = MediaTime.FromSeconds(0.5) },
+        };
         Element incoming = ElementWith(_root, new SourceBackdrop(), MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
         incoming.ZIndex.Value = 1;
-        incoming.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(0.5) } };
+        incoming.EnterTransition.Value = new CrossDissolveTransition
+        {
+            Duration = { Value = MediaTime.FromSeconds(0.5) },
+        };
         scene.Children.AddRange([previousShot, nextShot, outgoing, incoming]);
 
         Assert.Multiple(() =>
         {
-            Assert.That(ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(1.9)), Is.EquivalentTo(new[] { previous, next }));
-            Assert.That(ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(1.75, 0.25)), Is.EquivalentTo(new[] { previous, next }));
-            Assert.That(ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(2, 0.25)), Is.EquivalentTo(new[] { previous, next }));
-            Assert.That(ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(2.5)), Is.EquivalentTo(new[] { next }));
+            Assert.That(
+                ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(1.9)),
+                Is.EquivalentTo(new[] { previous, next })
+            );
+            Assert.That(
+                ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(1.75, 0.25)),
+                Is.EquivalentTo(new[] { previous, next })
+            );
+            Assert.That(
+                ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(2, 0.25)),
+                Is.EquivalentTo(new[] { previous, next })
+            );
+            Assert.That(
+                ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(2.5)),
+                Is.EquivalentTo(new[] { next })
+            );
         });
 
         incoming.Objects[0].IsEnabled.Value = false;
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(1.9)), Is.EquivalentTo(new[] { previous }));
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(1.9)),
+            Is.EquivalentTo(new[] { previous })
+        );
 
         // Hidden from the output, the incoming backdrop draws nothing either, so past the cut the outgoing side
         // holds no shot of its own.
         incoming.Objects[0].IsEnabled.Value = true;
         incoming.IsVisibleInOutput.Value = false;
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(2, 0.25)), Is.EquivalentTo(new[] { next }));
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(2, 0.25)),
+            Is.EquivalentTo(new[] { next })
+        );
     }
 
     [Test]
@@ -575,14 +732,24 @@ public sealed class ExportSourceValidatorTests
         var shape = (RectShape)scene.Children[0].Objects[0];
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 1 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 1 } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0 } }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         portal.Count.Expression = new StringExpression<int>($"(int)GetProperty<float>(\"{shape.Id.Value}.Width\")");
 
         Assert.That(ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(0.25)), Is.Empty);
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(0.5)), Is.EquivalentTo(new[] { path }));
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(0, 1)), Is.EquivalentTo(new[] { path }));
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(0.5)),
+            Is.EquivalentTo(new[] { path })
+        );
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, TimeRange.FromSeconds(0, 1)),
+            Is.EquivalentTo(new[] { path })
+        );
     }
 
     private (Scene Scene, PortalObject Portal, string Path) CreateMattePortalScene()
@@ -622,18 +789,12 @@ public sealed class ExportSourceValidatorTests
         string missingImage = Path.Combine(_root, "missing.png");
         string missingSound = Path.Combine(_root, "missing.mp3");
 
-        var childScene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "child.scene")),
-        };
+        var childScene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "child.scene")) };
         childScene.Children.Add(CreateImageElement(_root, missingImage));
         childScene.Children.Add(CreateSoundElement(_root, missingSound));
 
         var sceneDrawable = new SceneDrawable();
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "root.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "root.scene")) };
         sceneDrawable.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, childScene);
         scene.Children.Add(ElementWith(_root, sceneDrawable));
 
@@ -671,8 +832,10 @@ public sealed class ExportSourceValidatorTests
         sound.ZIndex.Value = 2;
         sound.IsVisibleInOutput.Value = false;
         scene.Children.AddRange([early, late, target, sound]);
-        Assert.That(ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene),
-            Is.EquivalentTo(new[] { required, audio }));
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene),
+            Is.EquivalentTo(new[] { required, audio })
+        );
     }
 
     // An embed renders the referenced scene from its own window start, so a clip before that window is
@@ -694,15 +857,13 @@ public sealed class ExportSourceValidatorTests
         childScene.Children.Add(inside);
 
         var sceneDrawable = new SceneDrawable();
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "root.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "root.scene")) };
         sceneDrawable.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, childScene);
         scene.Children.Add(ElementWith(_root, sceneDrawable, length: MediaTime.FromSeconds(10)));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { insideWindow }));
     }
@@ -715,18 +876,12 @@ public sealed class ExportSourceValidatorTests
         string missingImage = Path.Combine(_root, "missing.png");
         string missingSound = Path.Combine(_root, "missing.mp3");
 
-        var childScene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "child.scene")),
-        };
+        var childScene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "child.scene")) };
         childScene.Children.Add(CreateImageElement(_root, missingImage));
         childScene.Children.Add(CreateSoundElement(_root, missingSound));
 
         var sceneSound = new SceneSound();
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "root.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "root.scene")) };
         sceneSound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, childScene);
         scene.Children.Add(ElementWith(_root, sceneSound));
 
@@ -755,15 +910,13 @@ public sealed class ExportSourceValidatorTests
         childScene.Children.Add(inside);
 
         var sceneSound = new SceneSound();
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "root.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "root.scene")) };
         sceneSound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, childScene);
         scene.Children.Add(ElementWith(_root, sceneSound, length: MediaTime.FromSeconds(10)));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { insideWindow }));
     }
@@ -775,10 +928,7 @@ public sealed class ExportSourceValidatorTests
     {
         string missingPath = Path.Combine(_root, "missing.mov");
 
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "test.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         Element disabled = CreateVideoElement(_root, missingPath);
         disabled.IsEnabled.Value = false;
         scene.Children.Add(disabled);
@@ -796,10 +946,7 @@ public sealed class ExportSourceValidatorTests
     {
         string missingPath = Path.Combine(_root, "missing.mov");
 
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "test.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         Element outOfRange = CreateVideoElement(_root, missingPath);
         outOfRange.Start.Value = MediaTime.FromSeconds(20);
         scene.Children.Add(outOfRange);
@@ -818,10 +965,7 @@ public sealed class ExportSourceValidatorTests
         string atFrame = Path.Combine(_root, "at-frame.mov");
         string laterOnly = Path.Combine(_root, "later-only.mov");
 
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "test.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         Element visible = CreateVideoElement(_root, atFrame);
         visible.Start.Value = MediaTime.Zero;
         visible.Length.Value = MediaTime.FromSeconds(2);
@@ -832,8 +976,10 @@ public sealed class ExportSourceValidatorTests
         later.Length.Value = MediaTime.FromSeconds(2);
         scene.Children.Add(later);
 
-        IReadOnlySet<string> referenced =
-            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(1));
+        IReadOnlySet<string> referenced = ExportSourceValidator.CollectRenderableSources(
+            scene,
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.That(referenced, Is.EquivalentTo(new[] { atFrame }));
     }
@@ -847,20 +993,14 @@ public sealed class ExportSourceValidatorTests
         string missingEnabled = Path.Combine(_root, "enabled.png");
         string missingDisabled = Path.Combine(_root, "disabled.png");
 
-        var childScene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "child.scene")),
-        };
+        var childScene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "child.scene")) };
         childScene.Children.Add(CreateImageElement(_root, missingEnabled));
         Element disabled = CreateImageElement(_root, missingDisabled);
         disabled.IsEnabled.Value = false;
         childScene.Children.Add(disabled);
 
         var sceneDrawable = new SceneDrawable();
-        var scene = new Scene(1920, 1080, string.Empty)
-        {
-            Uri = new Uri(Path.Combine(_root, "root.scene")),
-        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "root.scene")) };
         sceneDrawable.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, childScene);
         scene.Children.Add(ElementWith(_root, sceneDrawable));
 
@@ -907,9 +1047,11 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(CreateSoundElement(_root, missingSound));
 
         IReadOnlyList<string> frame = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.Zero));
+            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.Zero)
+        );
         IReadOnlyList<string> export = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.Multiple(() =>
         {
@@ -938,7 +1080,10 @@ public sealed class ExportSourceValidatorTests
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
             ExportSourceValidator.CollectRenderableSources(
-                scene, new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(5))));
+                scene,
+                new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(5))
+            )
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { inSegment }));
     }
@@ -957,9 +1102,27 @@ public sealed class ExportSourceValidatorTests
 
         var drawable = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(startExisting) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = MakeVideoSource(midMissing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = MakeVideoSource(endExisting) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(startExisting) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(5) },
+                Value = { Value = MakeVideoSource(midMissing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(10) },
+                Value = { Value = MakeVideoSource(endExisting) },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
 
         Element element = ElementWith(_root, drawable, length: MediaTime.FromSeconds(15));
@@ -968,10 +1131,18 @@ public sealed class ExportSourceValidatorTests
 
         // [0s, 3s) is inside the mid key's [0s, 5s) span → the missing mid file is required.
         IReadOnlyList<string> inMidSpan = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(3))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(3))
+            )
+        );
         // [6s, 10s) samples only the end key → the mid file is not required.
         IReadOnlyList<string> afterMid = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(4))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(4))
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -1002,7 +1173,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, sceneSound));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.EquivalentTo(new[] { missingImage, missingSound }));
     }
@@ -1020,7 +1192,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, group));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { missingSound }));
     }
@@ -1036,9 +1209,27 @@ public sealed class ExportSourceValidatorTests
 
         var drawable = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?> { UseGlobalClock = { Value = true } };
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(11) }, Value = { Value = MakeVideoSource(existing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(12) }, Value = { Value = MakeVideoSource(missingAtGlobal12) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(13) }, Value = { Value = MakeVideoSource(existing) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(11) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(12) },
+                Value = { Value = MakeVideoSource(missingAtGlobal12) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(13) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
 
         Element element = ElementWith(_root, drawable, MediaTime.FromSeconds(10), MediaTime.FromSeconds(10));
@@ -1046,7 +1237,11 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(element);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(10))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(10))
+            )
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { missingAtGlobal12 }));
     }
@@ -1063,7 +1258,13 @@ public sealed class ExportSourceValidatorTests
         var drawable = new SourceVideo();
         drawable.Source.Value = MakeVideoSource(missingBase);
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(keyframed) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(keyframed) },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
         Element element = ElementWith(_root, drawable);
         element.Length.Value = MediaTime.FromSeconds(10);
@@ -1071,7 +1272,11 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(element);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1087,8 +1292,20 @@ public sealed class ExportSourceValidatorTests
 
         var drawable = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(outgoingMissing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = MakeVideoSource(incoming) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(outgoingMissing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(5) },
+                Value = { Value = MakeVideoSource(incoming) },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
         Element element = ElementWith(_root, drawable);
         element.Length.Value = MediaTime.FromSeconds(10);
@@ -1097,7 +1314,11 @@ public sealed class ExportSourceValidatorTests
 
         // Export [5s, 10s): the outgoing key governs (-inf, 0s] and is not sampled, so it must be dropped.
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(5))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(5))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1113,8 +1334,20 @@ public sealed class ExportSourceValidatorTests
 
         var child = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(oldMissing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = MakeVideoSource(newExisting) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(oldMissing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(5) },
+                Value = { Value = MakeVideoSource(newExisting) },
+            }
+        );
         child.Source.SetKeyFrameAnimation(animation);
         var decorator = new DrawableDecorator();
         decorator.Children.Add(child);
@@ -1124,7 +1357,11 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(element);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(4))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(4))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1140,8 +1377,20 @@ public sealed class ExportSourceValidatorTests
 
         var node = new VideoSourceNode();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(oldMissing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = MakeVideoSource(newExisting) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(oldMissing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(5) },
+                Value = { Value = MakeVideoSource(newExisting) },
+            }
+        );
         ((IAnimatablePropertyAdapter<VideoSource?>)node.Source.Property!).Animation = animation;
         var drawable = new NodeGraphDrawable();
         drawable.Model.Value!.Nodes.Add(node);
@@ -1151,7 +1400,11 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(element);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(4))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(4))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1173,7 +1426,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, shape));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { missingImage }));
     }
@@ -1192,16 +1446,31 @@ public sealed class ExportSourceValidatorTests
 
         var drawable = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(a) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = MakeVideoSource(missingB) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = MakeVideoSource(c) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(a) } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(5) },
+                Value = { Value = MakeVideoSource(missingB) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(10) },
+                Value = { Value = MakeVideoSource(c) },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
         Element element = ElementWith(_root, drawable, length: MediaTime.FromSeconds(15));
         var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         scene.Children.Add(element);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(5)));
+            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(5))
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { missingB }));
     }
@@ -1216,7 +1485,9 @@ public sealed class ExportSourceValidatorTests
         var drawable = new SourceVideo();
         drawable.Source.Value = MakeVideoSource(missingBase);
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = null } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = null } }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
         Element element = ElementWith(_root, drawable);
         element.Length.Value = MediaTime.FromSeconds(10);
@@ -1224,7 +1495,11 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(element);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10))
+            )
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { missingBase }));
     }
@@ -1242,9 +1517,27 @@ public sealed class ExportSourceValidatorTests
 
         var childDrawable = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(existing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = MakeVideoSource(missingAt2s) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(8) }, Value = { Value = MakeVideoSource(existing) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = MakeVideoSource(missingAt2s) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(8) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
         childDrawable.Source.SetKeyFrameAnimation(animation);
         Element childElement = ElementWith(_root, childDrawable, length: MediaTime.FromSeconds(10));
         var childScene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "child.scene")) };
@@ -1257,7 +1550,11 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(outerElement);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(10))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(10))
+            )
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { missingAt2s }));
     }
@@ -1274,9 +1571,27 @@ public sealed class ExportSourceValidatorTests
 
         var drawable = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?> { UseGlobalClock = { Value = true } };
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = MakeVideoSource(existing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(20) }, Value = { Value = MakeVideoSource(existing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(30) }, Value = { Value = MakeVideoSource(missingAtGlobal30) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(10) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(20) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(30) },
+                Value = { Value = MakeVideoSource(missingAtGlobal30) },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
 
         Element element = ElementWith(_root, drawable, MediaTime.FromSeconds(5), MediaTime.FromSeconds(30));
@@ -1286,7 +1601,11 @@ public sealed class ExportSourceValidatorTests
         // Export [10s,12s]: the 30s global key governs (20s, +inf) — no exported frame samples it, so its
         // missing file must not block export.
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(2))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(2))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1306,16 +1625,38 @@ public sealed class ExportSourceValidatorTests
         // local-12s key holds from (3s, +inf). Only the last two are sampled inside local [5s, 10s].
         var drawable = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(missingEarly) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(3) }, Value = { Value = MakeVideoSource(existing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(12) }, Value = { Value = MakeVideoSource(existing) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(missingEarly) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(3) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(12) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
         Element element = ElementWith(_root, drawable, MediaTime.FromSeconds(10), MediaTime.FromSeconds(15));
         var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         scene.Children.Add(element);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(15), MediaTime.FromSeconds(5))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(15), MediaTime.FromSeconds(5))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1337,9 +1678,18 @@ public sealed class ExportSourceValidatorTests
         var drawable = new SourceVideo();
         drawable.Source.Value = MakeVideoSource(missingBase);
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(missingKey) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(missingKey) },
+            }
+        );
         drawable.Source.SetKeyFrameAnimation(animation);
-        drawable.Source.Expression = Beutl.Engine.Expressions.Expression.CreateReference<VideoSource>(referenced.Id.Value, "Source");
+        drawable.Source.Expression = Beutl.Engine.Expressions.Expression.CreateReference<VideoSource>(
+            referenced.Id.Value,
+            "Source"
+        );
 
         Element referencedElement = ElementWith(_root, referenced);
         Element element = ElementWith(_root, drawable);
@@ -1351,7 +1701,11 @@ public sealed class ExportSourceValidatorTests
         // Windowed export: the expression wins, so the missing base/key must not block; only the resolved
         // (existing) expression target is opened.
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1367,9 +1721,27 @@ public sealed class ExportSourceValidatorTests
 
         var node = new VideoSourceNode();
         var animation = new KeyFrameAnimation<VideoSource?> { UseGlobalClock = { Value = true } };
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = MakeVideoSource(existing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(20) }, Value = { Value = MakeVideoSource(existing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(30) }, Value = { Value = MakeVideoSource(missingLate) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(10) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(20) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(30) },
+                Value = { Value = MakeVideoSource(missingLate) },
+            }
+        );
         ((IAnimatablePropertyAdapter<VideoSource?>)node.Source.Property!).Animation = animation;
         var drawable = new NodeGraphDrawable();
         drawable.Model.Value!.Nodes.Add(node);
@@ -1380,7 +1752,11 @@ public sealed class ExportSourceValidatorTests
         // Export [10s, 12s]: the 30s global key governs scene (20s, +inf), never sampled, so its missing
         // file must not block export.
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(2))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(10), MediaTime.FromSeconds(2))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1407,7 +1783,11 @@ public sealed class ExportSourceValidatorTests
 
         // Export [0s, 5s]: the referenced-scene child at 30s never composes, so its missing image is dropped.
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(5))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(5))
+            )
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -1421,7 +1801,11 @@ public sealed class ExportSourceValidatorTests
     [TestCase(2, true, true)]
     public void SceneDrawableOffset_SelectsTheRenderedMediaWindow(int offset, bool missingActive, bool expression)
     {
-        var referenced = new Scene { Start = { Value = MediaTime.FromSeconds(5) }, Duration = { Value = MediaTime.FromSeconds(10) } };
+        var referenced = new Scene
+        {
+            Start = { Value = MediaTime.FromSeconds(5) },
+            Duration = { Value = MediaTime.FromSeconds(10) },
+        };
         var paths = new Dictionary<int, string>();
         foreach (int position in new[] { -2, 0, 2 })
         {
@@ -1431,9 +1815,11 @@ public sealed class ExportSourceValidatorTests
             child.Start.Value = referenced.Start.Value + MediaTime.FromSeconds(position);
             referenced.Children.Add(child);
         }
-        if (!missingActive) File.WriteAllBytes(paths[offset], [1]);
+        if (!missingActive)
+            File.WriteAllBytes(paths[offset], [1]);
         var drawable = new SceneDrawable { OffsetPosition = { Value = MediaTime.FromSeconds(offset) } };
-        if (expression) drawable.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(2)");
+        if (expression)
+            drawable.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(2)");
         var root = new Scene();
         Element element = ElementWith(_root, drawable, MediaTime.FromSeconds(10));
         root.Children.Add(element);
@@ -1445,15 +1831,28 @@ public sealed class ExportSourceValidatorTests
             var window = new TimeRange(element.Start.Value, duration);
             var sources = ExportSourceValidator.CollectRenderableSources(root, window, true, false);
             Assert.That(sources, Is.EquivalentTo(expected));
-            Assert.That(ExportSourceValidator.GetMissingPaths(sources),
-                Is.EquivalentTo(missingActive ? expected : Array.Empty<string>()));
-            Assert.That(ProxySourceEnumerator.EnumerateFileSources(element, skipDisabledElements: true,
-                renderTarget: CompositionTarget.Graphics, localRange: window.SubtractStart(element.Start.Value), sceneWindow: window)
-                .Select(source => source.Uri.LocalPath), Is.EquivalentTo(expected));
+            Assert.That(
+                ExportSourceValidator.GetMissingPaths(sources),
+                Is.EquivalentTo(missingActive ? expected : Array.Empty<string>())
+            );
+            Assert.That(
+                ProxySourceEnumerator
+                    .EnumerateFileSources(
+                        element,
+                        skipDisabledElements: true,
+                        renderTarget: CompositionTarget.Graphics,
+                        localRange: window.SubtractStart(element.Start.Value),
+                        sceneWindow: window
+                    )
+                    .Select(source => source.Uri.LocalPath),
+                Is.EquivalentTo(expected)
+            );
         }
         // The broad proxy scan still includes all authored sources when there is no render window.
-        Assert.That(ProxySourceEnumerator.EnumerateVideoSources(element).Select(source => source.Uri.LocalPath),
-            Is.EquivalentTo(paths.Values));
+        Assert.That(
+            ProxySourceEnumerator.EnumerateVideoSources(element).Select(source => source.Uri.LocalPath),
+            Is.EquivalentTo(paths.Values)
+        );
     }
 
     // A SceneSound with the identity audio map (OffsetPosition 0, Speed 100, unanimated) samples the
@@ -1466,7 +1865,10 @@ public sealed class ExportSourceValidatorTests
 
         Scene BuildRoot(bool animateSpeed)
         {
-            var childScene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, $"child-{Guid.NewGuid():N}.scene")) };
+            var childScene = new Scene(1920, 1080, string.Empty)
+            {
+                Uri = new Uri(Path.Combine(_root, $"child-{Guid.NewGuid():N}.scene")),
+            };
             Element lateChild = CreateSoundElement(_root, missingLate);
             lateChild.Start.Value = MediaTime.FromSeconds(30);
             lateChild.Length.Value = MediaTime.FromSeconds(5);
@@ -1476,12 +1878,19 @@ public sealed class ExportSourceValidatorTests
             if (animateSpeed)
             {
                 var speed = new KeyFrameAnimation<float>();
-                speed.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100f } });
-                speed.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = 200f } });
+                speed.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100f } }
+                );
+                speed.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = 200f } }
+                );
                 sceneSound.Speed.SetKeyFrameAnimation(speed);
             }
 
-            var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, $"root-{Guid.NewGuid():N}.scene")) };
+            var scene = new Scene(1920, 1080, string.Empty)
+            {
+                Uri = new Uri(Path.Combine(_root, $"root-{Guid.NewGuid():N}.scene")),
+            };
             sceneSound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, childScene);
             Element outer = ElementWith(_root, sceneSound);
             outer.Length.Value = MediaTime.FromSeconds(40);
@@ -1492,9 +1901,17 @@ public sealed class ExportSourceValidatorTests
         // Export [0s, 5s]: identity map windows the referenced scene, so the 30s child never composes and
         // its missing file is dropped; the animated-Speed map is a real remap and conservatively keeps it.
         IReadOnlyList<string> identityMissing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(BuildRoot(animateSpeed: false), new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(5))));
+            ExportSourceValidator.CollectRenderableSources(
+                BuildRoot(animateSpeed: false),
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(5))
+            )
+        );
         IReadOnlyList<string> remappedMissing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(BuildRoot(animateSpeed: true), new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(5))));
+            ExportSourceValidator.CollectRenderableSources(
+                BuildRoot(animateSpeed: true),
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(5))
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -1519,7 +1936,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, presenter));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Contain(missingVideo));
     }
@@ -1539,9 +1957,27 @@ public sealed class ExportSourceValidatorTests
 
         var target = new SourceVideo();
         var animation = new KeyFrameAnimation<VideoSource?>();
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = MakeVideoSource(existing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = MakeVideoSource(remappedMissing) } });
-        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = MakeVideoSource(existing) } });
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(5) },
+                Value = { Value = MakeVideoSource(remappedMissing) },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<VideoSource?>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(10) },
+                Value = { Value = MakeVideoSource(existing) },
+            }
+        );
         target.Source.SetKeyFrameAnimation(animation);
 
         // Both flow operators reference the same target instance (Target is a reference property, so
@@ -1561,7 +1997,11 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(groupElement);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(4))));
+            ExportSourceValidator.CollectRenderableSources(
+                scene,
+                new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(4))
+            )
+        );
 
         Assert.That(missing, Does.Contain(remappedMissing));
     }
@@ -1581,14 +2021,17 @@ public sealed class ExportSourceValidatorTests
         var expressionTarget = VideoDrawable(expressionVideo);
         var presenter = new DrawablePresenter();
         presenter.Target.Value = currentTarget;
-        presenter.Target.Expression = Beutl.Engine.Expressions.Expression.CreateReference<Drawable>(expressionTarget.Id.Value);
+        presenter.Target.Expression = Beutl.Engine.Expressions.Expression.CreateReference<Drawable>(
+            expressionTarget.Id.Value
+        );
 
         var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         scene.Children.Add(ElementWith(_root, expressionTarget));
         scene.Children.Add(ElementWith(_root, presenter));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Contain(expressionVideo));
     }
@@ -1606,7 +2049,10 @@ public sealed class ExportSourceValidatorTests
         // Value holds a missing file; the expression self-cycles back to the Target property. The
         // render evaluates the expression to DefaultValue (null) on cycle, so the missing file never opens.
         presenter.Target.Value = VideoDrawable(missingCurrent);
-        presenter.Target.Expression = Beutl.Engine.Expressions.Expression.CreateReference<Drawable>(presenter.Id.Value, "Target");
+        presenter.Target.Expression = Beutl.Engine.Expressions.Expression.CreateReference<Drawable>(
+            presenter.Id.Value,
+            "Target"
+        );
 
         var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         scene.Children.Add(ElementWith(_root, presenter));
@@ -1617,7 +2063,9 @@ public sealed class ExportSourceValidatorTests
         IReadOnlyList<string> missing = null!;
         Assert.DoesNotThrow(() =>
             missing = ExportSourceValidator.GetMissingPaths(
-                ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)));
+                ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+            )
+        );
         Assert.That(missing, Does.Not.Contain(missingCurrent));
     }
 
@@ -1640,7 +2088,8 @@ public sealed class ExportSourceValidatorTests
         hierarchyRoot.HierarchicalChildren.Add(scene);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Not.Contain(missingCurrent));
     }
@@ -1662,7 +2111,8 @@ public sealed class ExportSourceValidatorTests
         hierarchyRoot.HierarchicalChildren.Add(scene);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Not.Contain(missingCurrent));
     }
@@ -1695,7 +2145,8 @@ public sealed class ExportSourceValidatorTests
         hierarchyRoot.HierarchicalChildren.Add(scene);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Not.Contain(presenterMissing).And.Not.Contain(delayMissing));
     }
@@ -1714,11 +2165,15 @@ public sealed class ExportSourceValidatorTests
 
         var sceneDrawable = new SceneDrawable();
         sceneDrawable.ReferencedScene.Value = childScene;
-        sceneDrawable.ReferencedScene.Expression = Beutl.Engine.Expressions.Expression.CreateReference<Scene>(Guid.NewGuid());
+        sceneDrawable.ReferencedScene.Expression = Beutl.Engine.Expressions.Expression.CreateReference<Scene>(
+            Guid.NewGuid()
+        );
 
         var sceneSound = new SceneSound();
         sceneSound.ReferencedScene.Value = childScene;
-        sceneSound.ReferencedScene.Expression = Beutl.Engine.Expressions.Expression.CreateReference<Scene>(Guid.NewGuid());
+        sceneSound.ReferencedScene.Expression = Beutl.Engine.Expressions.Expression.CreateReference<Scene>(
+            Guid.NewGuid()
+        );
 
         var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "root.scene")) };
         scene.Children.Add(ElementWith(_root, sceneDrawable));
@@ -1727,7 +2182,8 @@ public sealed class ExportSourceValidatorTests
         hierarchyRoot.HierarchicalChildren.Add(scene);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Not.Contain(missingImage).And.Not.Contain(missingSound));
     }
@@ -1764,7 +2220,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(outer);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(1)));
+            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromSeconds(1))
+        );
 
         Assert.That(missing, Does.Contain(missingImage));
     }
@@ -1789,7 +2246,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, visualizer));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Contain(missingSound));
     }
@@ -1821,7 +2279,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, visualizer, length: MediaTime.FromSeconds(10)));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { insideWindow }));
     }
@@ -1842,7 +2301,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, shape));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Contain(missingVideo));
     }
@@ -1865,7 +2325,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, drawable));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Contain(missingVideo));
     }
@@ -1891,7 +2352,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, drawable));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Not.Contain(missingVideo));
     }
@@ -1919,7 +2381,8 @@ public sealed class ExportSourceValidatorTests
         hierarchyRoot.HierarchicalChildren.Add(holder);
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Does.Contain(missingVideo));
     }
@@ -1938,9 +2401,11 @@ public sealed class ExportSourceValidatorTests
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 3 }, IsVideoMuted = { Value = true } });
 
         IReadOnlyList<string> export = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
         IReadOnlyList<string> frame = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.Zero));
+            ExportSourceValidator.CollectRenderableSources(scene, MediaTime.Zero)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1963,7 +2428,8 @@ public sealed class ExportSourceValidatorTests
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsVideoMuted = { Value = true } });
 
         IReadOnlyList<string> export = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(export, Is.EqualTo(new[] { missingSound }));
     }
@@ -1981,7 +2447,8 @@ public sealed class ExportSourceValidatorTests
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsAudioMuted = { Value = true } });
 
         IReadOnlyList<string> export = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(export, Is.Empty);
     }
@@ -2005,7 +2472,8 @@ public sealed class ExportSourceValidatorTests
         scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 } });
 
         IReadOnlyList<string> export = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(export, Is.EqualTo(new[] { soloMissing }));
     }
@@ -2030,7 +2498,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, sceneDrawable));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -2059,7 +2528,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, sceneDrawable));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.EqualTo(new[] { soloMissing }));
     }
@@ -2085,7 +2555,8 @@ public sealed class ExportSourceValidatorTests
         scene.Children.Add(ElementWith(_root, sceneSound));
 
         IReadOnlyList<string> missing = ExportSourceValidator.GetMissingPaths(
-            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
+            ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene)
+        );
 
         Assert.That(missing, Is.Empty);
     }
@@ -2113,8 +2584,8 @@ public sealed class ExportSourceValidatorTests
         return drawable;
     }
 
-    private static Element CreateVideoElement(string root, string sourcePath)
-        => ElementWith(root, VideoDrawable(sourcePath));
+    private static Element CreateVideoElement(string root, string sourcePath) =>
+        ElementWith(root, VideoDrawable(sourcePath));
 
     private static Element CreateImageElement(string root, string sourcePath)
     {
@@ -2125,11 +2596,15 @@ public sealed class ExportSourceValidatorTests
         return ElementWith(root, drawable);
     }
 
-    private static Element CreateSoundElement(string root, string sourcePath)
-        => ElementWith(root, SoundDrawable(sourcePath));
+    private static Element CreateSoundElement(string root, string sourcePath) =>
+        ElementWith(root, SoundDrawable(sourcePath));
 
     private static Element ElementWith(
-        string root, Beutl.Engine.EngineObject obj, MediaTime? start = null, MediaTime? length = null)
+        string root,
+        Beutl.Engine.EngineObject obj,
+        MediaTime? start = null,
+        MediaTime? length = null
+    )
     {
         var element = new Element
         {

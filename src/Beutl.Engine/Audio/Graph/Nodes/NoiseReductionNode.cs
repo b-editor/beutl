@@ -47,8 +47,8 @@ public sealed class NoiseReductionNode : AudioNode
 
     public required IProperty<float> Adaptation { get; init; }
 
-    public override AudioBuffer Process(AudioProcessContext context)
-        => RecordProcessedOutput(ProcessCore(context, draining: false));
+    public override AudioBuffer Process(AudioProcessContext context) =>
+        RecordProcessedOutput(ProcessCore(context, draining: false));
 
     // Called when a graph update reuses this node. An update that changed this effect's own controls
     // left the upstream audio alone, so the buffered input and the learned noise floor stay valid,
@@ -59,8 +59,8 @@ public sealed class NoiseReductionNode : AudioNode
             _inputStale = true;
     }
 
-    public override AudioBuffer Flush(AudioProcessContext context)
-        => RecordProcessedOutput(ProcessCore(context, draining: true));
+    public override AudioBuffer Flush(AudioProcessContext context) =>
+        RecordProcessedOutput(ProcessCore(context, draining: true));
 
     private AudioBuffer ProcessCore(AudioProcessContext context, bool draining)
     {
@@ -174,29 +174,37 @@ public sealed class NoiseReductionNode : AudioNode
     {
         _sampler = context.AnimationSampler;
         _processedControls = ReadControls();
-        _animated = AnimationSampler.IsAnimated(Reduction)
-                    || AnimationSampler.IsAnimated(Sensitivity)
-                    || AnimationSampler.IsAnimated(Smoothing)
-                    || AnimationSampler.IsAnimated(Adaptation);
+        _animated =
+            AnimationSampler.IsAnimated(Reduction)
+            || AnimationSampler.IsAnimated(Sensitivity)
+            || AnimationSampler.IsAnimated(Smoothing)
+            || AnimationSampler.IsAnimated(Adaptation);
         _staticSettings = NoiseReductionParameters.Normalize(
             Reduction.Value,
             Sensitivity.Value,
             Smoothing.Value,
-            Adaptation.Value);
+            Adaptation.Value
+        );
     }
 
     // Animated controls are compared by their keyframes or expression; static ones by value.
     private Controls ReadControls()
     {
         return new Controls(
-            GetAnimation(Reduction), GetStaticValue(Reduction),
-            GetAnimation(Sensitivity), GetStaticValue(Sensitivity),
-            GetAnimation(Smoothing), GetStaticValue(Smoothing),
-            GetAnimation(Adaptation), GetStaticValue(Adaptation));
+            GetAnimation(Reduction),
+            GetStaticValue(Reduction),
+            GetAnimation(Sensitivity),
+            GetStaticValue(Sensitivity),
+            GetAnimation(Smoothing),
+            GetStaticValue(Smoothing),
+            GetAnimation(Adaptation),
+            GetStaticValue(Adaptation)
+        );
 
         static object? GetAnimation(IProperty<float> property) => (property as IExpressionProperty)?.Expression;
 
-        static float GetStaticValue(IProperty<float> property) => AnimationSampler.IsAnimated(property) ? 0 : property.Value;
+        static float GetStaticValue(IProperty<float> property) =>
+            AnimationSampler.IsAnimated(property) ? 0 : property.Value;
     }
 
     // Animated parameters are evaluated once per frame, at the frame's center.
@@ -210,11 +218,11 @@ public sealed class NoiseReductionNode : AudioNode
             _sampler!.SampleAt(Reduction, time, _sampleRate),
             _sampler!.SampleAt(Sensitivity, time, _sampleRate),
             _sampler!.SampleAt(Smoothing, time, _sampleRate),
-            _sampler!.SampleAt(Adaptation, time, _sampleRate));
+            _sampler!.SampleAt(Adaptation, time, _sampleRate)
+        );
     }
 
-    private long ToTerminalSample(MediaTime time)
-        => AudioSourceStream.ToEndSample(time.ToSeconds() * _sampleRate);
+    private long ToTerminalSample(MediaTime time) => AudioSourceStream.ToEndSample(time.ToSeconds() * _sampleRate);
 
     private readonly record struct Controls(
         object? ReductionAnimation,
@@ -224,7 +232,8 @@ public sealed class NoiseReductionNode : AudioNode
         object? SmoothingAnimation,
         float Smoothing,
         object? AdaptationAnimation,
-        float Adaptation);
+        float Adaptation
+    );
 
     protected override void Dispose(bool disposing)
     {

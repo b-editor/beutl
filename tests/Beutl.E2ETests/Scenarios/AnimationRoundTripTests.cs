@@ -22,24 +22,29 @@ public class AnimationRoundTripTests
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_baseDir)) Directory.Delete(_baseDir, recursive: true);
+        if (Directory.Exists(_baseDir))
+            Directory.Delete(_baseDir, recursive: true);
     }
 
     private static KeyFrameAnimation<float> BuildOpacityAnimation()
     {
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 0f },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
-            Value = { Value = 100f },
-            Easing = { Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f) },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 0f },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(2) },
+                Value = { Value = 100f },
+                Easing = { Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f) },
+            }
+        );
         return animation;
     }
 
@@ -101,7 +106,8 @@ public class AnimationRoundTripTests
         KeyFrameAnimation<float> animation = BuildOpacityAnimation();
 
         JsonObject json = CoreSerializer.SerializeToJsonObject(animation);
-        var restored = (KeyFrameAnimation<float>)CoreSerializer.DeserializeFromJsonObject(json, typeof(KeyFrameAnimation<float>));
+        var restored =
+            (KeyFrameAnimation<float>)CoreSerializer.DeserializeFromJsonObject(json, typeof(KeyFrameAnimation<float>));
 
         Assert.That(restored.KeyFrames, Has.Count.EqualTo(2));
         var first = (KeyFrame<float>)restored.KeyFrames[0];

@@ -15,23 +15,24 @@ namespace Beutl.UnitTests.NodeGraph;
 
 internal static class ShaderNodeTestHelpers
 {
-    public static T Add<T>(this GraphModel graph, T node) where T : GraphNode
+    public static T Add<T>(this GraphModel graph, T node)
+        where T : GraphNode
     {
         graph.Nodes.Add(node);
         return node;
     }
 
     /// <summary>The input a pass generated for what the code declares under <paramref name="name"/>.</summary>
-    public static IInputPort In(this GraphNode node, string name)
-        => (IInputPort)node.Items.Single(item => item is IInputPort && item.Name.Value == "In." + name);
+    public static IInputPort In(this GraphNode node, string name) =>
+        (IInputPort)node.Items.Single(item => item is IInputPort && item.Name.Value == "In." + name);
 
-    public static IOutputPort Out(this GraphNode node, string name)
-        => (IOutputPort)node.Items.Single(item => item is IOutputPort && item.Name.Value == "Out." + name);
+    public static IOutputPort Out(this GraphNode node, string name) =>
+        (IOutputPort)node.Items.Single(item => item is IOutputPort && item.Name.Value == "Out." + name);
 
     public static void Set(this GraphNode node, string name, object? value) => node.In(name).Property!.SetValue(value);
 
-    public static IInputPort NamedInput(this GraphNode node, string name)
-        => (IInputPort)node.Items.Single(item => item is IInputPort && item.Name.Value == name);
+    public static IInputPort NamedInput(this GraphNode node, string name) =>
+        (IInputPort)node.Items.Single(item => item is IInputPort && item.Name.Value == name);
 
     /// <summary>Records what the only graph output of <paramref name="graph"/> would hand to the renderer.</summary>
     public static ShaderGraphDescription Record(GraphModel graph)
@@ -57,8 +58,8 @@ internal static class ShaderNodeTestHelpers
             as ShaderGraphRenderNode;
     }
 
-    public static ushort[] Render(ShaderGraphDescription graph, float scale)
-        => VulkanTestEnvironment.InvokeOnRenderThread(() =>
+    public static ushort[] Render(ShaderGraphDescription graph, float scale) =>
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var bounds = new Rect(0, 0, 32, 24);
             using RenderTarget backing = RenderTarget.Create((int)(32 * scale), (int)(24 * scale))!;
@@ -69,14 +70,21 @@ internal static class ShaderNodeTestHelpers
             backing.Value.Canvas.Flush();
             using var targets = new EffectTargets
             {
-                new EffectTarget(backing, bounds, EffectiveScale.At(scale), PixelRect.FromRect(bounds, scale))
+                new EffectTarget(backing, bounds, EffectiveScale.At(scale), PixelRect.FromRect(bounds, scale)),
             };
             using var context = new FilterEffectContext(bounds);
             context.ShaderGraph(graph);
             using var builder = new SKImageFilterBuilder();
-            using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview,
-                RenderRequestPurpose.Auxiliary, drawableBrushMaterializer: null,
-                outputScale: scale, workingScale: scale, maxWorkingScale: scale);
+            using var executor = new FilterEffectExecutor(
+                targets,
+                builder,
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null,
+                outputScale: scale,
+                workingScale: scale,
+                maxWorkingScale: scale
+            );
             executor.Apply(context);
             executor.Flush(false);
             using Bitmap bitmap = targets.Single().RenderTarget!.Snapshot();

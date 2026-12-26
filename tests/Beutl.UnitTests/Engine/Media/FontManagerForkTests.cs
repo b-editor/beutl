@@ -54,11 +54,21 @@ public class FontManagerForkTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(scene.Revision, Is.Not.EqualTo(sceneRevision), "Loading into a parent changes what its forks resolve.");
+            Assert.That(
+                scene.Revision,
+                Is.Not.EqualTo(sceneRevision),
+                "Loading into a parent changes what its forks resolve."
+            );
             Assert.That(scene.IsRegistered(s_family), Is.True);
             Assert.That(FontRevision(scene), Is.EqualTo(0x00010000));
-            Assert.That(scene.ResolveSkia(new Typeface(s_family)), Is.SameAs(project.ResolveSkia(new Typeface(s_family))));
-            Assert.That(scene.ResolveSkia(host.DefaultTypeface).FamilyName, Is.EqualTo(host.DefaultTypeface.FontFamily.Name));
+            Assert.That(
+                scene.ResolveSkia(new Typeface(s_family)),
+                Is.SameAs(project.ResolveSkia(new Typeface(s_family)))
+            );
+            Assert.That(
+                scene.ResolveSkia(host.DefaultTypeface).FamilyName,
+                Is.EqualTo(host.DefaultTypeface.FontFamily.Name)
+            );
         });
 
         // Fonts loaded into the scene's fork go ahead of the project's, and stay with the scene.
@@ -137,18 +147,26 @@ public class FontManagerForkTests
             for (int i = 0; !stop.IsCancellationRequested; i++)
                 _ = projects[i % 2].Fork().IsRegistered(s_family);
         });
-        Task<uint[]>[] renders = [.. Enumerable.Range(0, 4).Select(index => Task.Run(() =>
-        {
-            FontManager scene = projects[index % 2].Fork();
-            var revisions = new List<uint>();
-            for (int frame = 0; frame < 20; frame++)
-            {
-                using var resource = CreateText().ToResource(new CompositionContext(MediaTime.Zero) { Fonts = scene });
-                resource.Measure(new Size(300, 200));
-                revisions.AddRange(LaidOutFontRevisions(resource));
-            }
-            return revisions.ToArray();
-        }))];
+        Task<uint[]>[] renders =
+        [
+            .. Enumerable
+                .Range(0, 4)
+                .Select(index =>
+                    Task.Run(() =>
+                    {
+                        FontManager scene = projects[index % 2].Fork();
+                        var revisions = new List<uint>();
+                        for (int frame = 0; frame < 20; frame++)
+                        {
+                            using var resource = CreateText()
+                                .ToResource(new CompositionContext(MediaTime.Zero) { Fonts = scene });
+                            resource.Measure(new Size(300, 200));
+                            revisions.AddRange(LaidOutFontRevisions(resource));
+                        }
+                        return revisions.ToArray();
+                    })
+                ),
+        ];
 
         try
         {
@@ -197,7 +215,11 @@ public class FontManagerForkTests
         int destroyed = TextShaperFaceCacheTests.DestroyedFaces;
         (WeakReference fork, WeakReference face) = ShapeWithAForkAndDropIt(host);
 
-        for (int i = 0; i < 10 && (fork.IsAlive || face.IsAlive || TextShaperFaceCacheTests.DestroyedFaces == destroyed); i++)
+        for (
+            int i = 0;
+            i < 10 && (fork.IsAlive || face.IsAlive || TextShaperFaceCacheTests.DestroyedFaces == destroyed);
+            i++
+        )
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
@@ -207,8 +229,11 @@ public class FontManagerForkTests
         {
             Assert.That(fork.IsAlive, Is.False);
             Assert.That(face.IsAlive, Is.False, "The shaped text's face must not keep the project's typeface alive.");
-            Assert.That(TextShaperFaceCacheTests.DestroyedFaces - destroyed, Is.EqualTo(1),
-                "The HarfBuzz face, and the copy of the font data it holds, must be destroyed with the fork.");
+            Assert.That(
+                TextShaperFaceCacheTests.DestroyedFaces - destroyed,
+                Is.EqualTo(1),
+                "The HarfBuzz face, and the copy of the font data it holds, must be destroyed with the fork."
+            );
         });
     }
 
@@ -217,7 +242,14 @@ public class FontManagerForkTests
     {
         FontManager fork = host.Fork();
         fork.LoadProjectFonts(CreateProject("closed", 0x00010000));
-        using (var text = new FormattedText(fork) { Font = s_family, Size = 32, Text = "IIII" })
+        using (
+            var text = new FormattedText(fork)
+            {
+                Font = s_family,
+                Size = 32,
+                Text = "IIII",
+            }
+        )
             Assert.That(text.Bounds.Width, Is.GreaterThan(0));
 
         SKTypeface face = fork.ResolveSkia(new Typeface(s_family));
@@ -236,8 +268,13 @@ public class FontManagerForkTests
         return (new WeakReference(fork), new WeakReference(face));
     }
 
-    private static TextBlock CreateText()
-        => new() { Text = { Value = "IIII" }, FontFamily = { Value = s_family }, Size = { Value = 32 } };
+    private static TextBlock CreateText() =>
+        new()
+        {
+            Text = { Value = "IIII" },
+            FontFamily = { Value = s_family },
+            Size = { Value = 32 },
+        };
 
     private static List<uint> LaidOutFontRevisions(TextBlock.Resource resource)
     {

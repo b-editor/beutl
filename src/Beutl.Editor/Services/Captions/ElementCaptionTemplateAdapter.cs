@@ -49,7 +49,11 @@ internal static class ElementCaptionTemplateAdapter
     {
         MediaTime origin = set.Elements.Min(element => element.Start.Value);
         HashSet<MediaTime> textLengths =
-            [.. set.Elements.Where(element => CaptionTextUtilities.FindTextBlocks(element).Any()).Select(element => element.Length.Value)];
+        [
+            .. set
+                .Elements.Where(element => CaptionTextUtilities.FindTextBlocks(element).Any())
+                .Select(element => element.Length.Value),
+        ];
         foreach (Element element in set.Elements.ToArray())
         {
             MediaTime available = cueLength - (element.Start.Value - origin);
@@ -94,7 +98,8 @@ internal static class ElementCaptionTemplateAdapter
                         Element element = ElementTemplateResolver.CreateElement(template);
                         ApplyCue(element, cue);
                         return element;
-                    })),
+                    })
+                ),
             ];
         }
     }
@@ -120,7 +125,8 @@ internal static class ElementCaptionTemplateAdapter
                     MediaTime.FromTimeSpan(cue.Start),
                     null,
                     context.Layer,
-                    new ElementSource.ElementSetTemplate(() => set)),
+                    new ElementSource.ElementSetTemplate(() => set)
+                ),
             ];
         }
     }

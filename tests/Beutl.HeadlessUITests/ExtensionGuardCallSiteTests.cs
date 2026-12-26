@@ -41,7 +41,10 @@ public sealed class ExtensionGuardCallSiteTests
         {
             Assert.That(dockable.Icon, Is.Null);
             Assert.That(content.Content, Is.TypeOf<TextBlock>());
-            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing tool")));
+            Assert.That(
+                notifications.Single().Title,
+                Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing tool"))
+            );
         }
     }
 
@@ -54,7 +57,10 @@ public sealed class ExtensionGuardCallSiteTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(host.Content, Is.TypeOf<TextBlock>());
-            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing editor")));
+            Assert.That(
+                notifications.Single().Title,
+                Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing editor"))
+            );
         }
     }
 
@@ -76,7 +82,10 @@ public sealed class ExtensionGuardCallSiteTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(tab.Context.Value, Is.SameAs(original));
-                Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing editor")));
+                Assert.That(
+                    notifications.Single().Title,
+                    Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing editor"))
+                );
             }
         }
         finally
@@ -114,7 +123,12 @@ public sealed class ExtensionGuardCallSiteTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
         using var model = new PropertiesEditorViewModel(new TestObject(), provider);
         var page = new Beutl.Editor.Components.PropertyEditors.Views.Settings.PropertiesEditor { DataContext = model };
-        var window = new Window { Content = page, Width = 400, Height = 300 };
+        var window = new Window
+        {
+            Content = page,
+            Width = 400,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -124,7 +138,10 @@ public sealed class ExtensionGuardCallSiteTests
             {
                 Assert.That(model.Properties.Single(), Is.TypeOf<ThrowingAcceptViewModel>());
                 Assert.That(page.GetVisualDescendants().OfType<StringEditor>(), Is.Empty);
-                Assert.That(page.GetVisualDescendants().OfType<Label>().Select(label => label.Content), Does.Contain("Throwing editor"));
+                Assert.That(
+                    page.GetVisualDescendants().OfType<Label>().Select(label => label.Content),
+                    Does.Contain("Throwing editor")
+                );
                 Assert.That(notifications.All, Has.Count.EqualTo(1));
                 Assert.That(ExtensionGuard.IsTurnedOff(extension), Is.True);
             }
@@ -138,7 +155,10 @@ public sealed class ExtensionGuardCallSiteTests
     [AvaloniaTest]
     public void A_package_extension_whose_command_throws_is_turned_off()
     {
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), TestShell.Notifications);
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore([], persist: false),
+            TestShell.Notifications
+        );
         var extension = new CommandExtension();
         ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
         manager.Register(extension);
@@ -147,13 +167,30 @@ public sealed class ExtensionGuardCallSiteTests
         manager.Attach(element, extension);
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
-        element.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = element, Key = Key.V });
-        element.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = element, Key = Key.V });
+        element.RaiseEvent(
+            new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Source = element,
+                Key = Key.V,
+            }
+        );
+        element.RaiseEvent(
+            new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Source = element,
+                Key = Key.V,
+            }
+        );
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(target.Executions, Is.EqualTo(1));
-            Assert.That(notifications.Single().Message, Is.EqualTo(string.Format(ExtensionsStrings.ExtensionTurnedOff, "Throwing.Package")));
+            Assert.That(
+                notifications.Single().Message,
+                Is.EqualTo(string.Format(ExtensionsStrings.ExtensionTurnedOff, "Throwing.Package"))
+            );
         }
     }
 
@@ -173,7 +210,10 @@ public sealed class ExtensionGuardCallSiteTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(model.Items, Has.Count.EqualTo(profiles));
-            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing output")));
+            Assert.That(
+                notifications.Single().Title,
+                Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing output"))
+            );
         }
     }
 
@@ -187,7 +227,12 @@ public sealed class ExtensionGuardCallSiteTests
         ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var view = new OutputTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 640, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 640,
+            Height = 480,
+        };
         try
         {
             window.Show();
@@ -203,7 +248,10 @@ public sealed class ExtensionGuardCallSiteTests
             {
                 Assert.That(view.FindControl<ContentControl>("contentControl")!.Presenter?.Child, Is.Null);
                 Assert.That(extension.ControlCalls, Is.EqualTo(1));
-                Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing output")));
+                Assert.That(
+                    notifications.Single().Title,
+                    Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing output"))
+                );
             }
         }
         finally
@@ -219,14 +267,20 @@ public sealed class ExtensionGuardCallSiteTests
         public override string DisplayName => "Throwing output";
 
         public override bool TryCreateControl(
-            IEditorContext editorContext, IOutputContext context, IOutputExecutionController execution,
-            [NotNullWhen(true)] out Control? control)
+            IEditorContext editorContext,
+            IOutputContext context,
+            IOutputExecutionController execution,
+            [NotNullWhen(true)] out Control? control
+        )
         {
             ControlCalls++;
             throw new InvalidOperationException("control");
         }
 
-        public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IOutputContext? context)
+        public override bool TryCreateContext(
+            IEditorContext editorContext,
+            [NotNullWhen(true)] out IOutputContext? context
+        )
         {
             if (throwOnContext)
                 throw new InvalidOperationException("context");
@@ -248,13 +302,9 @@ public sealed class ExtensionGuardCallSiteTests
 
         public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
 
         public void Dispose() => Name.Dispose();
     }
@@ -267,11 +317,13 @@ public sealed class ExtensionGuardCallSiteTests
 
         public override FAIconSource GetIcon() => throw new InvalidOperationException("icon");
 
-        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
-            => throw new InvalidOperationException("content");
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control) =>
+            throw new InvalidOperationException("content");
 
-        public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
-            => throw new InvalidOperationException("context");
+        public override bool TryCreateContext(
+            IEditorContext editorContext,
+            [NotNullWhen(true)] out IToolContext? context
+        ) => throw new InvalidOperationException("context");
     }
 
     private sealed class ToolContext(ToolTabExtension extension) : IToolContext
@@ -284,15 +336,16 @@ public sealed class ExtensionGuardCallSiteTests
 
         public void Dispose() => IsSelected.Dispose();
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 
     private sealed class ThrowingEditor : EditorExtension
@@ -303,12 +356,14 @@ public sealed class ExtensionGuardCallSiteTests
 
         public override FAIconSource? GetIcon() => null;
 
-        public override bool TryCreateEditor(CoreObject obj, [NotNullWhen(true)] out Control? editor)
-            => throw new InvalidOperationException("editor");
+        public override bool TryCreateEditor(CoreObject obj, [NotNullWhen(true)] out Control? editor) =>
+            throw new InvalidOperationException("editor");
 
         public override bool TryCreateContext(
-            CoreObject obj, IEditorContextServices services, [NotNullWhen(true)] out IEditorContext? context)
-            => throw new InvalidOperationException("context");
+            CoreObject obj,
+            IEditorContextServices services,
+            [NotNullWhen(true)] out IEditorContext? context
+        ) => throw new InvalidOperationException("context");
 
         public override bool MatchFileExtension(string ext) => false;
     }
@@ -321,17 +376,22 @@ public sealed class ExtensionGuardCallSiteTests
 
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
 
-        public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext => default;
+        public T? FindToolTab<T>(Func<T, bool> condition)
+            where T : IToolContext => default;
 
-        public T? FindToolTab<T>() where T : IToolContext => default;
+        public T? FindToolTab<T>()
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
         public void Dispose() => IsEnabled.Dispose();
     }
@@ -343,7 +403,8 @@ public sealed class ExtensionGuardCallSiteTests
             registry.RegisterGroup<IPropertyEditorContext>(
                 properties => throwOnMatch ? throw new InvalidOperationException("match") : properties,
                 _ => throw new InvalidOperationException("context"),
-                _ => throw new InvalidOperationException("control"));
+                _ => throw new InvalidOperationException("control")
+            );
         }
     }
 
@@ -353,13 +414,15 @@ public sealed class ExtensionGuardCallSiteTests
 
         public override string DisplayName => "Throwing editor";
 
-        protected internal override void RegisterEditors(PropertyEditorRegistry registry)
-            => registry.RegisterValue<string?, string>(p => new ThrowingAcceptViewModel(p), () => new StringEditor());
+        protected internal override void RegisterEditors(PropertyEditorRegistry registry) =>
+            registry.RegisterValue<string?, string>(p => new ThrowingAcceptViewModel(p), () => new StringEditor());
     }
 
-    private sealed class ThrowingAcceptViewModel(IPropertyAdapter<string?> property) : PropertyEditorViewModel<string?, string>(property)
+    private sealed class ThrowingAcceptViewModel(IPropertyAdapter<string?> property)
+        : PropertyEditorViewModel<string?, string>(property)
     {
-        public override void Accept(IPropertyEditorContextVisitor visitor) => throw new InvalidOperationException("accept");
+        public override void Accept(IPropertyEditorContextVisitor visitor) =>
+            throw new InvalidOperationException("accept");
 
         protected override string ToEdit(string? value) => value ?? string.Empty;
 
@@ -369,12 +432,17 @@ public sealed class ExtensionGuardCallSiteTests
     private sealed class CommandExtension : ViewExtension
     {
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            new ContextCommandDefinition<CommandTarget>("test.boom", "Boom", null, [new ContextCommandKeyGesture("V")])
-            {
-                ExecuteOnAsync = (target, _) => target.Execute()
-            }
-        ];
+            [
+                new ContextCommandDefinition<CommandTarget>(
+                    "test.boom",
+                    "Boom",
+                    null,
+                    [new ContextCommandKeyGesture("V")]
+                )
+                {
+                    ExecuteOnAsync = (target, _) => target.Execute(),
+                },
+            ];
     }
 
     private sealed class CommandTarget

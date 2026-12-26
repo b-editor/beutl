@@ -49,10 +49,9 @@ public sealed class ReconcilerIdIntegrityTests
         var unreadable = (EngineObject)recoveredElement.Objects.Single();
         using var session = new AgentToolkitTestSession(recovered);
         JsonObject desired = session.Documents.Read(recovered);
-        JsonObject repairedJson = CoreSerializer.SerializeToJsonObject(new RectShape
-        {
-            Name = { Value = "Repaired shape" },
-        });
+        JsonObject repairedJson = CoreSerializer.SerializeToJsonObject(
+            new RectShape { Name = { Value = "Repaired shape" } }
+        );
         // Omit the Id: the reconciler mints one for the inserted entity and treats the
         // subtree as new, which replaces the shape that holds the unreadable easing.
         repairedJson.Remove(nameof(CoreObject.Id));
@@ -83,7 +82,8 @@ public sealed class ReconcilerIdIntegrityTests
         var probe = (JsonObject)document.DeepClone();
         Guid defaultId = CollectionReconciler.CreateDeterministicId(
             mintPath,
-            (JsonObject)probe["Elements"]![0]!["Objects"]![0]!);
+            (JsonObject)probe["Elements"]![0]!["Objects"]![0]!
+        );
 
         HashSet<Guid> unreservedMint = CollectionReconciler.MintMissingIds(probe);
         Assert.That(unreservedMint, Does.Contain(defaultId));
@@ -103,16 +103,22 @@ public sealed class ReconcilerIdIntegrityTests
     {
         Scene scene = TestWorkspace.CreateScene();
         Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(4));
-        var rect = new RectShape { Name = { Value = "mark" }, Width = { Value = 100 }, Height = { Value = 100 } };
+        var rect = new RectShape
+        {
+            Name = { Value = "mark" },
+            Width = { Value = 100 },
+            Height = { Value = 100 },
+        };
         element.AddObject(rect);
 
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
         JsonObject desired = session.Documents.Read(session.Root);
-        var elementJson = (JsonObject)((JsonArray)desired["Elements"]!)
-            .OfType<JsonObject>()
-            .Single(item => item["Id"]!.GetValue<string>() == element.Id.Value.ToString());
+        var elementJson = (JsonObject)
+            ((JsonArray)desired["Elements"]!)
+                .OfType<JsonObject>()
+                .Single(item => item["Id"]!.GetValue<string>() == element.Id.Value.ToString());
         var objects = (JsonArray)elementJson["Objects"]!;
         objects.Add(objects.OfType<JsonObject>().Single().DeepClone());
 
@@ -135,10 +141,15 @@ public sealed class ReconcilerIdIntegrityTests
         {
             Start = { Value = MediaTime.FromSeconds(4) },
             Length = { Value = MediaTime.FromSeconds(4) },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "second.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "second.belm")),
         };
         scene.Children.Add(secondElement);
-        var rect = new RectShape { Name = { Value = "mark" }, Width = { Value = 100 }, Height = { Value = 100 } };
+        var rect = new RectShape
+        {
+            Name = { Value = "mark" },
+            Width = { Value = 100 },
+            Height = { Value = 100 },
+        };
         firstElement.AddObject(rect);
 
         using var session = new AgentToolkitTestSession(scene);
@@ -149,12 +160,14 @@ public sealed class ReconcilerIdIntegrityTests
         var secondElementJson = elements
             .OfType<JsonObject>()
             .Single(item => item["Id"]!.GetValue<string>() == secondElement.Id.Value.ToString());
-        secondElementJson["Objects"] = new JsonArray(new JsonObject
-        {
-            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-            ["Id"] = rect.Id.Value.ToString(),
-            ["Name"] = "duplicate mark"
-        });
+        secondElementJson["Objects"] = new JsonArray(
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                ["Id"] = rect.Id.Value.ToString(),
+                ["Name"] = "duplicate mark",
+            }
+        );
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
@@ -176,9 +189,10 @@ public sealed class ReconcilerIdIntegrityTests
         EditTools tools = session.CreateEditTools();
 
         JsonObject desired = session.Documents.Read(session.Root);
-        var elementJson = (JsonObject)((JsonArray)desired["Elements"]!)
-            .OfType<JsonObject>()
-            .Single(item => item["Id"]!.GetValue<string>() == element.Id.Value.ToString());
+        var elementJson = (JsonObject)
+            ((JsonArray)desired["Elements"]!)
+                .OfType<JsonObject>()
+                .Single(item => item["Id"]!.GetValue<string>() == element.Id.Value.ToString());
         elementJson["Id"] = scene.Id.Value.ToString();
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
@@ -206,11 +220,8 @@ public sealed class ReconcilerIdIntegrityTests
             Height = { Value = 100 },
             Transform =
             {
-                Value = new TransformGroup
-                {
-                    Children = { rotationA, new TranslateTransform(), rotationB }
-                }
-            }
+                Value = new TransformGroup { Children = { rotationA, new TranslateTransform(), rotationB } },
+            },
         };
         element.AddObject(rect);
 
@@ -219,14 +230,19 @@ public sealed class ReconcilerIdIntegrityTests
 
         JsonObject renamePatch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = element.Id.Value.ToString(),
-                ["Name"] = "[role:decorative] pane (converge sweep)"
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    ["Id"] = element.Id.Value.ToString(),
+                    ["Name"] = "[role:decorative] pane (converge sweep)",
+                }
+            ),
         };
 
-        ToolResult<ApplyEditResponse> renamed = tools.ApplyEdit(patch: renamePatch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> renamed = tools.ApplyEdit(
+            patch: renamePatch,
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -254,8 +270,9 @@ public sealed class ReconcilerIdIntegrityTests
         CoreSerializer.StoreToUri(scene, scene.Uri!);
 
         JsonObject carrierJson = JsonNode.Parse(File.ReadAllText(carrier.Uri.LocalPath))!.AsObject();
-        JsonObject valueJson = carrierJson[nameof(Element.Objects)]!.AsArray()[0]!
-            [nameof(NonHierarchicalValueHolder.Value)]!.AsObject();
+        JsonObject valueJson = carrierJson[nameof(Element.Objects)]!.AsArray()[0]![
+            nameof(NonHierarchicalValueHolder.Value)
+        ]!.AsObject();
         valueJson["$type"] = "[Beutl.Engine]Beutl.Engine:MissingPropertyValue";
         valueJson.Remove(nameof(CoreObject.Id));
         File.WriteAllText(carrier.Uri.LocalPath, carrierJson.ToJsonString());
@@ -267,16 +284,15 @@ public sealed class ReconcilerIdIntegrityTests
         EditTools tools = session.CreateEditTools();
         JsonObject renamePatch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = healthy.Id.Value.ToString(),
-                ["Name"] = "Renamed healthy element",
-            }),
+            ["Elements"] = new JsonArray(
+                new JsonObject { ["Id"] = healthy.Id.Value.ToString(), ["Name"] = "Renamed healthy element" }
+            ),
         };
 
         ToolResult<ApplyEditResponse> renamed = tools.ApplyEdit(
             patch: renamePatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -290,16 +306,20 @@ public sealed class ReconcilerIdIntegrityTests
         mintPath = "$/Elements[0]/Objects[0]";
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = Guid.NewGuid().ToString(),
-                ["Objects"] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                    ["Name"] = "pane rotation",
-                    ["Width"] = 100
-                })
-            })
+                    ["Id"] = Guid.NewGuid().ToString(),
+                    ["Objects"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                            ["Name"] = "pane rotation",
+                            ["Width"] = 100,
+                        }
+                    ),
+                }
+            ),
         };
     }
 

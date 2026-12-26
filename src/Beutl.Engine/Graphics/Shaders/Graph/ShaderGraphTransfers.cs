@@ -6,23 +6,36 @@ namespace Beutl.Graphics.Shaders;
 
 internal static unsafe class ShaderGraphTransfers
 {
-    internal static void Validate(VulkanContext context, ShaderTransfer transfer, IReadOnlyDictionary<int, ShaderImageFrame> frames)
+    internal static void Validate(
+        VulkanContext context,
+        ShaderTransfer transfer,
+        IReadOnlyDictionary<int, ShaderImageFrame> frames
+    )
     {
-        if (transfer.Kind == ShaderTransferKind.CopyImage
-            && frames[transfer.Source!.Id].PixelSize != frames[transfer.Destination.Id].PixelSize)
+        if (
+            transfer.Kind == ShaderTransferKind.CopyImage
+            && frames[transfer.Source!.Id].PixelSize != frames[transfer.Destination.Id].PixelSize
+        )
             throw new ArgumentException("Image copies require equal texel extents.");
         if (transfer.Kind == ShaderTransferKind.GenerateMipmaps)
         {
             var image = (ShaderImage)transfer.Destination;
             var required = FormatFeatureFlags.BlitSrcBit | FormatFeatureFlags.BlitDstBit;
-            if (transfer.Filter == SamplerFilter.Linear) required |= FormatFeatureFlags.SampledImageFilterLinearBit;
+            if (transfer.Filter == SamplerFilter.Linear)
+                required |= FormatFeatureFlags.SampledImageFilterLinearBit;
             if (!ShaderGraphPipeline.SupportsOptimalTiling(context, image.Format, required))
-                throw new NotSupportedException($"Format {image.Format} does not support mip generation with {transfer.Filter} filtering.");
+                throw new NotSupportedException(
+                    $"Format {image.Format} does not support mip generation with {transfer.Filter} filtering."
+                );
         }
     }
 
-    internal static void Execute(VulkanContext context, ShaderTransfer transfer,
-        IReadOnlyDictionary<int, ShaderGraphImage> images, IReadOnlyDictionary<int, IBuffer> buffers)
+    internal static void Execute(
+        VulkanContext context,
+        ShaderTransfer transfer,
+        IReadOnlyDictionary<int, ShaderGraphImage> images,
+        IReadOnlyDictionary<int, IBuffer> buffers
+    )
     {
         ShaderGraphPipeline.SynchronizeResources(context);
         CommandBuffer command = context.GetRecordingCommandBuffer();
@@ -46,21 +59,39 @@ internal static unsafe class ShaderGraphTransfers
         {
             for (int level = image.BaseMipLevel + 1; level < image.BaseMipLevel + image.MipLevels; level++)
             {
-                var previous = new ImageSubresourceRange(range.AspectMask, (uint)level - 1, 1, range.BaseArrayLayer, range.LayerCount);
+                var previous = new ImageSubresourceRange(
+                    range.AspectMask,
+                    (uint)level - 1,
+                    1,
+                    range.BaseArrayLayer,
+                    range.LayerCount
+                );
                 var next = previous with { BaseMipLevel = (uint)level };
                 owner.Transition(previous, ImageLayout.TransferSrcOptimal);
                 owner.Transition(next, ImageLayout.TransferDstOptimal);
-                Extent3D sourceExtent = owner.Extent(level - 1), destinationExtent = owner.Extent(level);
+                Extent3D sourceExtent = owner.Extent(level - 1),
+                    destinationExtent = owner.Extent(level);
                 var blit = new ImageBlit
                 {
                     SrcSubresource = Layers(image, level - 1, range.AspectMask),
                     DstSubresource = Layers(image, level, range.AspectMask),
                 };
                 blit.SrcOffsets[1] = new((int)sourceExtent.Width, (int)sourceExtent.Height, (int)sourceExtent.Depth);
-                blit.DstOffsets[1] = new((int)destinationExtent.Width, (int)destinationExtent.Height, (int)destinationExtent.Depth);
-                context.Vk.CmdBlitImage(command, owner.Handle, ImageLayout.TransferSrcOptimal,
-                    owner.Handle, ImageLayout.TransferDstOptimal, 1, &blit,
-                    transfer.Filter == SamplerFilter.Linear ? Filter.Linear : Filter.Nearest);
+                blit.DstOffsets[1] = new(
+                    (int)destinationExtent.Width,
+                    (int)destinationExtent.Height,
+                    (int)destinationExtent.Depth
+                );
+                context.Vk.CmdBlitImage(
+                    command,
+                    owner.Handle,
+                    ImageLayout.TransferSrcOptimal,
+                    owner.Handle,
+                    ImageLayout.TransferDstOptimal,
+                    1,
+                    &blit,
+                    transfer.Filter == SamplerFilter.Linear ? Filter.Linear : Filter.Nearest
+                );
             }
             return;
         }
@@ -79,15 +110,30 @@ internal static unsafe class ShaderGraphTransfers
                 break;
             case ShaderTransferKind.ClearDepth:
                 var depth = new ClearDepthStencilValue(transfer.Depth, transfer.Value);
-                context.Vk.CmdClearDepthStencilImage(command, owner.Handle, ImageLayout.TransferDstOptimal, &depth, 1, &range);
+                context.Vk.CmdClearDepthStencilImage(
+                    command,
+                    owner.Handle,
+                    ImageLayout.TransferDstOptimal,
+                    &depth,
+                    1,
+                    &range
+                );
                 break;
             case ShaderTransferKind.CopyImage:
                 var sourceImage = (ShaderImage)transfer.Source!;
                 ShaderGraphImage sourceOwner = images[sourceImage.Root.Id];
                 sourceOwner.Transition(sourceImage, ImageLayout.TransferSrcOptimal);
-                foreach (ImageAspectFlags aspect in new[] { ImageAspectFlags.ColorBit, ImageAspectFlags.DepthBit, ImageAspectFlags.StencilBit })
+                foreach (
+                    ImageAspectFlags aspect in new[]
+                    {
+                        ImageAspectFlags.ColorBit,
+                        ImageAspectFlags.DepthBit,
+                        ImageAspectFlags.StencilBit,
+                    }
+                )
                 {
-                    if ((range.AspectMask & aspect) == 0) continue;
+                    if ((range.AspectMask & aspect) == 0)
+                        continue;
                     for (int level = 0; level < image.MipLevels; level++)
                     {
                         var copy = new ImageCopy
@@ -96,14 +142,21 @@ internal static unsafe class ShaderGraphTransfers
                             DstSubresource = Layers(image, image.BaseMipLevel + level, aspect),
                             Extent = owner.Extent(image.BaseMipLevel + level),
                         };
-                        context.Vk.CmdCopyImage(command, sourceOwner.Handle, ImageLayout.TransferSrcOptimal,
-                            owner.Handle, ImageLayout.TransferDstOptimal, 1, &copy);
+                        context.Vk.CmdCopyImage(
+                            command,
+                            sourceOwner.Handle,
+                            ImageLayout.TransferSrcOptimal,
+                            owner.Handle,
+                            ImageLayout.TransferDstOptimal,
+                            1,
+                            &copy
+                        );
                     }
                 }
                 break;
         }
     }
 
-    private static ImageSubresourceLayers Layers(ShaderImage image, int mip, ImageAspectFlags aspect)
-        => new(aspect, (uint)mip, (uint)image.BaseArrayLayer, (uint)image.ArrayLayers);
+    private static ImageSubresourceLayers Layers(ShaderImage image, int mip, ImageAspectFlags aspect) =>
+        new(aspect, (uint)mip, (uint)image.BaseArrayLayer, (uint)image.ArrayLayers);
 }

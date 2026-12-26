@@ -23,7 +23,13 @@ namespace Beutl.HeadlessUITests;
 [Explicit("Produces PNG captures for manual design review; not a regression test.")]
 public class ColorGradingTabCaptureTests
 {
-    public enum Placement { Auto, Above, Beside, Compact }
+    public enum Placement
+    {
+        Auto,
+        Above,
+        Beside,
+        Compact,
+    }
 
     [AvaloniaTest]
     [TestCase(745, 409, 1, Placement.Auto, false, false)]
@@ -43,12 +49,22 @@ public class ColorGradingTabCaptureTests
     [TestCase(420, 560, 0, Placement.Auto, false, true)]
     [TestCase(800, 360, 1, Placement.Auto, false, true)]
     [TestCase(800, 360, 0, Placement.Auto, false, true)]
-    public async Task Capture_color_grading_tab(int width, int height, int mode, Placement placement, bool light, bool adjustments)
+    public async Task Capture_color_grading_tab(
+        int width,
+        int height,
+        int mode,
+        Placement placement,
+        bool light,
+        bool adjustments
+    )
     {
         ThemeCaptureTests.UseCaptureTheme(
             light ? ThemeVariant.Light : ThemeVariant.Dark,
-            light ? null : BeutlDarkBorderTheme.AccentColor);
-        (EditViewModel editor, ColorGrading grading) = await ColorGradingTabTests.OpenGradingAsync($"grading-capture-{width}-{height}-{mode}");
+            light ? null : BeutlDarkBorderTheme.AccentColor
+        );
+        (EditViewModel editor, ColorGrading grading) = await ColorGradingTabTests.OpenGradingAsync(
+            $"grading-capture-{width}-{height}-{mode}"
+        );
         // Shadows and Lift take the longest numbers a drag gives, as in a recording of one.
         grading.Shadows.Value = new GradingColor(-0.38806236f, 0.12035069f, -0.049484196f);
         grading.Highlights.Value = new GradingColor(0.1f, 0.06f, 0f);
@@ -72,20 +88,31 @@ public class ColorGradingTabCaptureTests
                 _ => null,
             },
         };
-        var window = new Window { Content = view, Width = width, Height = height };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = height,
+        };
         try
         {
             window.SetRenderScaling(2);
             window.Show();
             HeadlessTestHelpers.Render(5);
-            string suffix = $"{(placement == Placement.Auto ? "" : "-" + placement.ToString().ToLowerInvariant())}{(light ? "-light" : "")}{(adjustments ? "" : "-wheels")}";
+            string suffix =
+                $"{(placement == Placement.Auto ? "" : "-" + placement.ToString().ToLowerInvariant())}{(light ? "-light" : "")}{(adjustments ? "" : "-wheels")}";
             ThemeCaptureTests.Capture(window, $"color-grading-{width}x{height}-{mode}{suffix}.png");
-            ColorWheelsPanel wheels = view.GetVisualDescendants().OfType<ColorWheelsPanel>().Single(panel => panel.IsEffectivelyVisible);
+            ColorWheelsPanel wheels = view.GetVisualDescendants()
+                .OfType<ColorWheelsPanel>()
+                .Single(panel => panel.IsEffectivelyVisible);
             // Hidden sliders are never laid out, so their panel may not be in the tree.
-            GradingAdjustmentsPanel? groups = view.GetVisualDescendants().OfType<GradingAdjustmentsPanel>().SingleOrDefault();
+            GradingAdjustmentsPanel? groups = view.GetVisualDescendants()
+                .OfType<GradingAdjustmentsPanel>()
+                .SingleOrDefault();
             TestContext.Out.WriteLine(
-                $"{width}x{height} mode {mode} {placement}: placement={view.CurrentPlacement} wheels={wheels.Columns} " +
-                $"side={wheels.IsSideBySide} pad={wheels.PadSize:F0} groups={groups?.UsedColumns.ToString() ?? "-"}");
+                $"{width}x{height} mode {mode} {placement}: placement={view.CurrentPlacement} wheels={wheels.Columns} "
+                    + $"side={wheels.IsSideBySide} pad={wheels.PadSize:F0} groups={groups?.UsedColumns.ToString() ?? "-"}"
+            );
         }
         finally
         {
@@ -104,7 +131,9 @@ public class ColorGradingTabCaptureTests
     public async Task Capture_color_grading_tab_animated(int width, int height, int mode, bool atKeyFrame)
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
-        (EditViewModel editor, ColorGrading grading) = await ColorGradingTabTests.OpenGradingAsync($"grading-animated-{width}-{mode}-{atKeyFrame}");
+        (EditViewModel editor, ColorGrading grading) = await ColorGradingTabTests.OpenGradingAsync(
+            $"grading-animated-{width}-{mode}-{atKeyFrame}"
+        );
         grading.Temperature.SetKeyFrameAnimation(Animate(-30f, 20f));
         grading.Exposure.SetKeyFrameAnimation(Animate(0f, 0.6f));
         grading.Gain.SetKeyFrameAnimation(Animate(GradingColor.One, new GradingColor(1.15f, 1f, 0.9f)));
@@ -116,15 +145,26 @@ public class ColorGradingTabCaptureTests
         using var model = new ColorGradingTabViewModel(editor);
         model.Effect.Value = grading;
         model.WheelMode.Value = model.AvailableWheelModes[mode];
-        Assert.That(((PropertyEditorViewModel)model.HueEditor.Value!).SetExpression("Sin(Time * 3) * 30", out string? error), Is.True, error);
-        var window = new Window { Content = new ColorGradingTabView { DataContext = model }, Width = width, Height = height };
+        Assert.That(
+            ((PropertyEditorViewModel)model.HueEditor.Value!).SetExpression("Sin(Time * 3) * 30", out string? error),
+            Is.True,
+            error
+        );
+        var window = new Window
+        {
+            Content = new ColorGradingTabView { DataContext = model },
+            Width = width,
+            Height = height,
+        };
         try
         {
             window.SetRenderScaling(2);
             window.Show();
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(
-                window, $"color-grading-animated-{width}x{height}-{mode}{(atKeyFrame ? "-at-keyframe" : "")}.png");
+                window,
+                $"color-grading-animated-{width}x{height}-{mode}{(atKeyFrame ? "-at-keyframe" : "")}.png"
+            );
         }
         finally
         {
@@ -136,7 +176,9 @@ public class ColorGradingTabCaptureTests
         {
             var animation = new KeyFrameAnimation<T>();
             animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = from } });
-            animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = to } });
+            animation.KeyFrames.Add(
+                new KeyFrame<T> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = to } }
+            );
             return animation;
         }
     }

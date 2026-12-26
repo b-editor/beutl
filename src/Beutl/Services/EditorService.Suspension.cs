@@ -5,9 +5,8 @@ namespace Beutl.Services;
 public partial class EditorService
 {
     private readonly object _editorSuspensionSync = new();
-    private readonly Dictionary<IEditorContext, (int Count, bool WasEnabled, bool WasTrackedByTab)>
-        _editorSuspensions
-        = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<IEditorContext, (int Count, bool WasEnabled, bool WasTrackedByTab)> _editorSuspensions =
+        new(ReferenceEqualityComparer.Instance);
 
     internal IDisposable SuspendEditor(IEditorContext context)
     {
@@ -21,7 +20,8 @@ public partial class EditorService
                 _editorSuspensions[context] = (
                     state.Count + 1,
                     state.WasEnabled,
-                    state.WasTrackedByTab || isTrackedByTab);
+                    state.WasTrackedByTab || isTrackedByTab
+                );
             }
             else
             {
@@ -62,10 +62,7 @@ public partial class EditorService
 
             if (state.Count > 1)
             {
-                _editorSuspensions[context] = (
-                    state.Count - 1,
-                    state.WasEnabled,
-                    state.WasTrackedByTab);
+                _editorSuspensions[context] = (state.Count - 1, state.WasEnabled, state.WasTrackedByTab);
             }
             else
             {
@@ -80,16 +77,19 @@ public partial class EditorService
 
     // A tab put aside for an inactive session still owns its editor, so the editor gets its state back when the
     // suspension ends and is enabled again when the session returns.
-    private bool IsTrackedByTab(IEditorContext context)
-        => TabItems.Concat(InactiveTabItems).Any(item => ReferenceEquals(item.Context.Value, context));
+    private bool IsTrackedByTab(IEditorContext context) =>
+        TabItems.Concat(InactiveTabItems).Any(item => ReferenceEquals(item.Context.Value, context));
 
     internal static async Task WaitForEditSessionsAsync(IEnumerable<EditorTabItem> tabItems)
     {
-        Task[] waits = [.. tabItems
-            .Select(item => item.Context.Value?.GetService(typeof(HistoryManager)))
-            .OfType<HistoryManager>()
-            .Where(history => history.IsEditing)
-            .Select(history => history.RunAfterEditAsync(static () => { }))];
+        Task[] waits =
+        [
+            .. tabItems
+                .Select(item => item.Context.Value?.GetService(typeof(HistoryManager)))
+                .OfType<HistoryManager>()
+                .Where(history => history.IsEditing)
+                .Select(history => history.RunAfterEditAsync(static () => { })),
+        ];
         try
         {
             await Task.WhenAll(waits);
@@ -176,9 +176,7 @@ public partial class EditorService
         }
     }
 
-    private sealed class EditorContextSuspensionLease(
-        EditorService owner,
-        IEditorContext context) : IDisposable
+    private sealed class EditorContextSuspensionLease(EditorService owner, IEditorContext context) : IDisposable
     {
         private int _disposed;
 

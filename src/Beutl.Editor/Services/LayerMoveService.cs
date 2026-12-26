@@ -12,33 +12,34 @@ internal sealed class LayerMoveService : ILayerMoveService
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
     }
 
-    public LayerMovePlan ApplyMove(
-        Scene scene,
-        int oldLayer,
-        int newLayer,
-        IReadOnlyList<Element> directElements)
+    public LayerMovePlan ApplyMove(Scene scene, int oldLayer, int newLayer, IReadOnlyList<Element> directElements)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(directElements);
 
         // A layer with groups on it takes the layers that they hold along, so a drop on one of those moves nothing.
         var move = new Move(oldLayer, GetLastCarriedLayer(scene, oldLayer), newLayer);
-        if (newLayer >= move.First && newLayer <= move.Last) return LayerMovePlan.Noop;
+        if (newLayer >= move.First && newLayer <= move.Last)
+            return LayerMovePlan.Noop;
 
         // A layer move rewrites the ZIndex of the source layer and everything it
         // shifts past; refuse the whole move if any locked layer or clip sits there,
         // otherwise locked content moves indirectly.
-        if (AnyLockedInMoveRange(scene, move)) return LayerMovePlan.Noop;
+        if (AnyLockedInMoveRange(scene, move))
+            return LayerMovePlan.Noop;
 
         // Snapshot the shift-range before mutating, against the pre-write state.
         Element[] shifted =
         [
-            .. scene.Children.Where(child => child.ZIndex.Value != oldLayer && move.GetNewLayer(child.ZIndex.Value) != child.ZIndex.Value)
+            .. scene.Children.Where(child =>
+                child.ZIndex.Value != oldLayer && move.GetNewLayer(child.ZIndex.Value) != child.ZIndex.Value
+            ),
         ];
         (GroupElement Group, int Layers, bool Fits)[] groups =
         [
-            .. scene.GroupElements.Where(group => group.CanResize)
-                .Select(group => (group, move.GetHeldLayers(group), group.Fits(group.GetMembers(scene))))
+            .. scene
+                .GroupElements.Where(group => group.CanResize)
+                .Select(group => (group, move.GetHeldLayers(group), group.Fits(group.GetMembers(scene)))),
         ];
 
         int landing = move.GetNewLayer(oldLayer);
@@ -70,7 +71,8 @@ internal sealed class LayerMoveService : ILayerMoveService
         // From the last layer up, so that a group comes after the groups in it.
         foreach ((GroupElement group, int layers, bool fits) in groups.OrderByDescending(item => item.Group.Layer))
         {
-            if (layers != Math.Max(group.Portal.Count.Value, 0)) group.Portal.Count.Value = layers;
+            if (layers != Math.Max(group.Portal.Count.Value, 0))
+                group.Portal.Count.Value = layers;
             if (fits && group.GetMembers(scene) is var members && !group.Fits(members))
                 group.Portal.Count.Value = (int)(group.GetContentEnd(members) - group.Layer);
         }
@@ -87,19 +89,23 @@ internal sealed class LayerMoveService : ILayerMoveService
         {
             foreach (GroupElement group in scene.GroupElements)
             {
-                if (group.Layer == current) last = (int)Math.Max(last, Math.Min(group.LastLayer, lastUsed));
+                if (group.Layer == current)
+                    last = (int)Math.Max(last, Math.Min(group.LastLayer, lastUsed));
             }
         }
 
         return last;
     }
 
-    private static bool AnyLockedInMoveRange(Scene scene, Move move)
-        => scene.Children.Any(child => move.GetNewLayer(child.ZIndex.Value) != child.ZIndex.Value && scene.IsElementLocked(child))
-           || scene.Layers.Any(layer => move.GetNewLayer(layer.ZIndex.Value) != layer.ZIndex.Value && layer.IsLocked.Value)
-           // A locked group keeps its layers: one more would come in between them.
-           || scene.GroupElements.Any(group =>
-               scene.IsElementLocked(group.Element) && move.GetHeldLayers(group) != Math.Max(group.Portal.Count.Value, 0));
+    private static bool AnyLockedInMoveRange(Scene scene, Move move) =>
+        scene.Children.Any(child =>
+            move.GetNewLayer(child.ZIndex.Value) != child.ZIndex.Value && scene.IsElementLocked(child)
+        )
+        || scene.Layers.Any(layer => move.GetNewLayer(layer.ZIndex.Value) != layer.ZIndex.Value && layer.IsLocked.Value)
+        // A locked group keeps its layers: one more would come in between them.
+        || scene.GroupElements.Any(group =>
+            scene.IsElementLocked(group.Element) && move.GetHeldLayers(group) != Math.Max(group.Portal.Count.Value, 0)
+        );
 
     // The layers First to Last go to where Target is, and the layers they pass take their place.
     private readonly record struct Move(int First, int Last, int Target)
@@ -108,8 +114,10 @@ internal sealed class LayerMoveService : ILayerMoveService
 
         public int GetNewLayer(int layer)
         {
-            if (layer >= First && layer <= Last) return layer + (Target < First ? Target - First : Target - Last);
-            if (layer >= Target && layer < First) return layer + Count;
+            if (layer >= First && layer <= Last)
+                return layer + (Target < First ? Target - First : Target - Last);
+            if (layer >= Target && layer < First)
+                return layer + Count;
             return layer > Last && layer <= Target ? layer - Count : layer;
         }
 
@@ -117,13 +125,16 @@ internal sealed class LayerMoveService : ILayerMoveService
         // them, not when they are dropped above the first or below the last.
         public int GetHeldLayers(GroupElement group)
         {
-            if (group.Layer >= First && group.Layer <= Last) return Math.Max(group.Portal.Count.Value, 0);
+            if (group.Layer >= First && group.Layer <= Last)
+                return Math.Max(group.Portal.Count.Value, 0);
 
             bool held = First > group.Layer && Last <= group.LastLayer;
             long last = group.LastLayer;
-            if (last >= First && last <= Last) last = First - 1;
+            if (last >= First && last <= Last)
+                last = First - 1;
             long newLast = last <= int.MaxValue ? GetNewLayer((int)last) : last;
-            if (held && Target > group.Layer && Target <= group.LastLayer) newLast = Math.Max(newLast, GetNewLayer(Last));
+            if (held && Target > group.Layer && Target <= group.LastLayer)
+                newLast = Math.Max(newLast, GetNewLayer(Last));
             return (int)Math.Clamp(newLast - GetNewLayer(group.Layer), 0, int.MaxValue);
         }
     }

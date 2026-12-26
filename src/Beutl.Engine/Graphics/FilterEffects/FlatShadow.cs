@@ -30,8 +30,15 @@ public partial class FlatShadow : FilterEffect
     public IExpressionProperty<bool> ShadowOnly { get; } = Property.CreateAnimatable(false);
 
     private static Rect TransformBounds(
-        (float Angle, float Length, Brush.Resource? Brush, bool ShadowOnly, TargetAnalysisCache<TracedOutline> Outlines) data,
-        Rect rect)
+        (
+            float Angle,
+            float Length,
+            Brush.Resource? Brush,
+            bool ShadowOnly,
+            TargetAnalysisCache<TracedOutline> Outlines
+        ) data,
+        Rect rect
+    )
     {
         float length = data.Length;
         float radian = MathUtilities.Deg2Rad(data.Angle);
@@ -47,8 +54,15 @@ public partial class FlatShadow : FilterEffect
     }
 
     private static void Apply(
-        (float Angle, float Length, Brush.Resource? Brush, bool ShadowOnly, TargetAnalysisCache<TracedOutline> Outlines) data,
-        CustomFilterEffectContext context)
+        (
+            float Angle,
+            float Length,
+            Brush.Resource? Brush,
+            bool ShadowOnly,
+            TargetAnalysisCache<TracedOutline> Outlines
+        ) data,
+        CustomFilterEffectContext context
+    )
     {
         Brush.Resource? brush = data.Brush;
         float length = data.Length;
@@ -66,10 +80,14 @@ public partial class FlatShadow : FilterEffect
             float w = context.WorkingScale;
             // The output grows by whole device pixels, so the content is copied pixel for pixel and stays where it is.
             Rect bounds = CustomFilterEffectContext.GrowToWholePixels(
-                target.Bounds, TransformBounds(data, target.Bounds), w);
+                target.Bounds,
+                TransformBounds(data, target.Bounds),
+                w
+            );
             var contentOffset = new Point(
                 MathF.Round((target.Bounds.X - bounds.X) * w),
-                MathF.Round((target.Bounds.Y - bounds.Y) * w));
+                MathF.Round((target.Bounds.Y - bounds.Y) * w)
+            );
             EffectTarget newTarget = context.CreateTarget(bounds, target);
             if (newTarget.IsEmpty)
             {
@@ -78,10 +96,12 @@ public partial class FlatShadow : FilterEffect
             }
 
             float lenAbs = Math.Abs(length) * w;
-            SKPath? shadow = lenAbs > 0 && float.IsFinite(lenAbs)
-                ? data.Outlines.GetOrAnalyze(ii, identity, () => TracedOutline.Trace(target.RenderTarget!))
-                    .GetShadow(x1 * unit, y1 * unit, lenAbs)
-                : null;
+            SKPath? shadow =
+                lenAbs > 0 && float.IsFinite(lenAbs)
+                    ? data
+                        .Outlines.GetOrAnalyze(ii, identity, () => TracedOutline.Trace(target.RenderTarget!))
+                        .GetShadow(x1 * unit, y1 * unit, lenAbs)
+                    : null;
 
             using (var brushPaint = new SKPaint())
             using (ImmediateCanvas newCanvas = context.Open(newTarget))
@@ -92,7 +112,12 @@ public partial class FlatShadow : FilterEffect
 
                 if (shadow != null)
                 {
-                    using var paint = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.Fill };
+                    using var paint = new SKPaint
+                    {
+                        Color = SKColors.White,
+                        IsAntialias = true,
+                        Style = SKPaintStyle.Fill,
+                    };
                     using (newCanvas.PushDeviceSpace())
                     using (w == wOut ? default : newCanvas.PushTransform(Matrix.CreateScale(wOut / w, wOut / w)))
                     using (newCanvas.PushTransform(Matrix.CreateTranslation(contentOffset.X, contentOffset.Y)))
@@ -106,17 +131,20 @@ public partial class FlatShadow : FilterEffect
                 // pixels it touches.
                 Rect shadowBounds = TransformBounds(data, target.ContentBounds ?? target.Bounds)
                     .Translate(new Vector(-bounds.X, -bounds.Y));
-                context.CreateBrushConstructor(
-                    new Rect(shadowBounds.Size),
-                    brush,
-                    BlendMode.SrcIn,
-                    wOut).ConfigurePaint(brushPaint);
+                context
+                    .CreateBrushConstructor(new Rect(shadowBounds.Size), brush, BlendMode.SrcIn, wOut)
+                    .ConfigurePaint(brushPaint);
                 using (newCanvas.PushTransform(Matrix.CreateTranslation(shadowBounds.X, shadowBounds.Y)))
                 {
                     newCanvas.Canvas.DrawRect(
                         SKRect.Create(
-                            -shadowBounds.X, -shadowBounds.Y, newTarget.Bounds.Width, newTarget.Bounds.Height),
-                        brushPaint);
+                            -shadowBounds.X,
+                            -shadowBounds.Y,
+                            newTarget.Bounds.Width,
+                            newTarget.Bounds.Height
+                        ),
+                        brushPaint
+                    );
                 }
 
                 if (!data.ShadowOnly)
@@ -229,8 +257,7 @@ public partial class FlatShadow : FilterEffect
 
     // Outlines run clockwise on screen and holes counter-clockwise, so the content lies to the right of each edge, and
     // an edge faces the sweep when the sweep points to its left.
-    private static bool Faces(Point p, Point q, Vector sweep)
-        => (q.X - p.X) * sweep.Y - (q.Y - p.Y) * sweep.X < 0;
+    private static bool Faces(Point p, Point q, Vector sweep) => (q.X - p.X) * sweep.Y - (q.Y - p.Y) * sweep.X < 0;
 
     // The strip the outline's points from..to (indices wrapping past the end) pass over. Along a run the points advance
     // across the sweep in one direction, so the strip does not fold over itself, and it runs clockwise on screen like
@@ -268,7 +295,8 @@ public partial class FlatShadow : FilterEffect
                 (Angle, Length, Brush, ShadowOnly, _outlines),
                 Apply,
                 TransformBounds,
-                CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
+                CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.ReusesWorkForUnchangedInput
+            );
         }
 
         partial void PostDispose(bool disposing) => _outlines.Dispose();

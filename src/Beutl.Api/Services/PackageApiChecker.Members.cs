@@ -20,8 +20,8 @@ internal sealed partial class PackageApiChecker
             {
                 HandleKind.TypeReference => Resolve(reader, (TypeReferenceHandle)member.Parent),
                 HandleKind.TypeSpecification
-                    when Instantiation(reader, (TypeSpecificationHandle)member.Parent, null).Type is { Kind: HandleKind.TypeReference } generic
-                    => Resolve(reader, (TypeReferenceHandle)generic),
+                    when Instantiation(reader, (TypeSpecificationHandle)member.Parent, null).Type
+                        is { Kind: HandleKind.TypeReference } generic => Resolve(reader, (TypeReferenceHandle)generic),
                 _ => default,
             };
             if (parent.State != LookupState.Found)
@@ -34,13 +34,30 @@ internal sealed partial class PackageApiChecker
             {
                 MethodSignature<SigType> signature = member.DecodeMethodSignature(_provider, null);
                 // A vararg call site lists its extra arguments, so it never matches the definition.
-                if (signature.Header.CallingConvention != SignatureCallingConvention.VarArgs
-                    && !HasMember(parent, name, Key(signature), isMethod: true, assembly, publicKey))
+                if (
+                    signature.Header.CallingConvention != SignatureCallingConvention.VarArgs
+                    && !HasMember(parent, name, Key(signature), isMethod: true, assembly, publicKey)
+                )
                 {
-                    _problems.Add(new(PackageApiProblemKind.MissingMethod, parent.Assembly, $"{parent.FullName}.{name}{Display(signature)}"));
+                    _problems.Add(
+                        new(
+                            PackageApiProblemKind.MissingMethod,
+                            parent.Assembly,
+                            $"{parent.FullName}.{name}{Display(signature)}"
+                        )
+                    );
                 }
             }
-            else if (!HasMember(parent, name, member.DecodeFieldSignature(_provider, null).Key, isMethod: false, assembly, publicKey))
+            else if (
+                !HasMember(
+                    parent,
+                    name,
+                    member.DecodeFieldSignature(_provider, null).Key,
+                    isMethod: false,
+                    assembly,
+                    publicKey
+                )
+            )
             {
                 _problems.Add(new(PackageApiProblemKind.MissingField, parent.Assembly, $"{parent.FullName}.{name}"));
             }
@@ -83,7 +100,10 @@ internal sealed partial class PackageApiChecker
         foreach (MethodDefinitionHandle handle in type.Definition.GetMethods())
         {
             MethodDefinition method = type.Reader.GetMethodDefinition(handle);
-            if (type.Reader.StringComparer.Equals(method.Name, name) && Key(method.DecodeSignature(_provider, type.Context)) == key)
+            if (
+                type.Reader.StringComparer.Equals(method.Name, name)
+                && Key(method.DecodeSignature(_provider, type.Context)) == key
+            )
             {
                 return method;
             }
@@ -98,7 +118,10 @@ internal sealed partial class PackageApiChecker
         foreach (FieldDefinitionHandle handle in type.Definition.GetFields())
         {
             FieldDefinition field = type.Reader.GetFieldDefinition(handle);
-            if (type.Reader.StringComparer.Equals(field.Name, name) && field.DecodeSignature(_provider, type.Context).Key == key)
+            if (
+                type.Reader.StringComparer.Equals(field.Name, name)
+                && field.DecodeSignature(_provider, type.Context).Key == key
+            )
             {
                 return (MethodAttributes)(field.Attributes & FieldAttributes.FieldAccessMask);
             }
@@ -142,15 +165,24 @@ internal sealed partial class PackageApiChecker
         return handle.Kind switch
         {
             HandleKind.TypeDefinition => owner with { Handle = (TypeDefinitionHandle)handle, Context = context },
-            HandleKind.TypeReference when Resolve(owner.Reader, (TypeReferenceHandle)handle) is { State: LookupState.Found or LookupState.Package } found
-                => new ChainType(found.Module!.Reader, found.Handle, found.State == LookupState.Found ? found.Module : null, context),
+            HandleKind.TypeReference
+                when Resolve(owner.Reader, (TypeReferenceHandle)handle)
+                    is { State: LookupState.Found or LookupState.Package } found => new ChainType(
+                found.Module!.Reader,
+                found.Handle,
+                found.State == LookupState.Found ? found.Module : null,
+                context
+            ),
             _ => null,
         };
     }
 
     // The generic type that an instantiation names, with its type arguments decoded in context.
     private (EntityHandle Type, SigType[]? Arguments) Instantiation(
-        MetadataReader reader, TypeSpecificationHandle handle, SigType[]? context)
+        MetadataReader reader,
+        TypeSpecificationHandle handle,
+        SigType[]? context
+    )
     {
         BlobReader blob = reader.GetBlobReader(reader.GetTypeSpecification(handle).Signature);
         if (blob.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance)
@@ -182,12 +214,13 @@ internal sealed partial class PackageApiChecker
     private static string Key(MethodSignature<SigType> signature)
     {
         return $"{signature.Header.RawValue}`{signature.GenericParameterCount} {signature.ReturnType.Key}"
-               + $"({string.Join(",", signature.ParameterTypes.Select(type => type.Key))})";
+            + $"({string.Join(",", signature.ParameterTypes.Select(type => type.Key))})";
     }
 
     private static string Display(MethodSignature<SigType> signature)
     {
-        string arity = signature.GenericParameterCount > 0 ? $"<{new string(',', signature.GenericParameterCount - 1)}>" : "";
+        string arity =
+            signature.GenericParameterCount > 0 ? $"<{new string(',', signature.GenericParameterCount - 1)}>" : "";
         return $"{arity}({string.Join(", ", signature.ParameterTypes.Select(type => type.Display))})";
     }
 
@@ -195,7 +228,12 @@ internal sealed partial class PackageApiChecker
     private readonly record struct SigType(string Key, string Display);
 
     // A type in a base type walk. Module is null for a package type, and Context holds its generic arguments.
-    private readonly record struct ChainType(MetadataReader Reader, TypeDefinitionHandle Handle, HostModule? Module, SigType[]? Context)
+    private readonly record struct ChainType(
+        MetadataReader Reader,
+        TypeDefinitionHandle Handle,
+        HostModule? Module,
+        SigType[]? Context
+    )
     {
         public TypeDefinition Definition => Reader.GetTypeDefinition(Handle);
     }
@@ -204,18 +242,21 @@ internal sealed partial class PackageApiChecker
     {
         public SigType GetPrimitiveType(PrimitiveTypeCode typeCode)
         {
-            return new(typeCode.ToString(), typeCode switch
-            {
-                PrimitiveTypeCode.Boolean => "bool",
-                PrimitiveTypeCode.Int32 => "int",
-                PrimitiveTypeCode.Int64 => "long",
-                PrimitiveTypeCode.Single => "float",
-                PrimitiveTypeCode.Double => "double",
-                PrimitiveTypeCode.Object => "object",
-                PrimitiveTypeCode.String => "string",
-                PrimitiveTypeCode.Void => "void",
-                _ => $"System.{typeCode}",
-            });
+            return new(
+                typeCode.ToString(),
+                typeCode switch
+                {
+                    PrimitiveTypeCode.Boolean => "bool",
+                    PrimitiveTypeCode.Int32 => "int",
+                    PrimitiveTypeCode.Int64 => "long",
+                    PrimitiveTypeCode.Single => "float",
+                    PrimitiveTypeCode.Double => "double",
+                    PrimitiveTypeCode.Object => "object",
+                    PrimitiveTypeCode.String => "string",
+                    PrimitiveTypeCode.Void => "void",
+                    _ => $"System.{typeCode}",
+                }
+            );
         }
 
         public SigType GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind)
@@ -231,7 +272,11 @@ internal sealed partial class PackageApiChecker
         }
 
         public SigType GetTypeFromSpecification(
-            MetadataReader reader, SigType[]? genericContext, TypeSpecificationHandle handle, byte rawTypeKind)
+            MetadataReader reader,
+            SigType[]? genericContext,
+            TypeSpecificationHandle handle,
+            byte rawTypeKind
+        )
         {
             return reader.GetTypeSpecification(handle).DecodeSignature(this, genericContext);
         }
@@ -243,7 +288,8 @@ internal sealed partial class PackageApiChecker
             return new($"{elementType.Key}[{shape.Rank}]", $"{elementType.Display}[{new string(',', shape.Rank - 1)}]");
         }
 
-        public SigType GetByReferenceType(SigType elementType) => new($"{elementType.Key}&", $"ref {elementType.Display}");
+        public SigType GetByReferenceType(SigType elementType) =>
+            new($"{elementType.Key}&", $"ref {elementType.Display}");
 
         public SigType GetPointerType(SigType elementType) => new($"{elementType.Key}*", $"{elementType.Display}*");
 
@@ -253,15 +299,19 @@ internal sealed partial class PackageApiChecker
         {
             return new(
                 $"{genericType.Key}<{string.Join(",", typeArguments.Select(type => type.Key))}>",
-                $"{genericType.Display}<{string.Join(", ", typeArguments.Select(type => type.Display))}>");
+                $"{genericType.Display}<{string.Join(", ", typeArguments.Select(type => type.Display))}>"
+            );
         }
 
         public SigType GetGenericTypeParameter(SigType[]? genericContext, int index)
         {
-            return genericContext is { } arguments && index < arguments.Length ? arguments[index] : new($"!{index}", $"!{index}");
+            return genericContext is { } arguments && index < arguments.Length
+                ? arguments[index]
+                : new($"!{index}", $"!{index}");
         }
 
-        public SigType GetGenericMethodParameter(SigType[]? genericContext, int index) => new($"!!{index}", $"!!{index}");
+        public SigType GetGenericMethodParameter(SigType[]? genericContext, int index) =>
+            new($"!!{index}", $"!!{index}");
 
         public SigType GetFunctionPointerType(MethodSignature<SigType> signature)
         {
@@ -271,7 +321,10 @@ internal sealed partial class PackageApiChecker
         // The runtime compares custom modifiers too, so an `in` parameter or an `init` accessor has another signature.
         public SigType GetModifiedType(SigType modifier, SigType unmodifiedType, bool isRequired)
         {
-            return new($"{unmodifiedType.Key} {(isRequired ? "modreq" : "modopt")}({modifier.Key})", unmodifiedType.Display);
+            return new(
+                $"{unmodifiedType.Key} {(isRequired ? "modreq" : "modopt")}({modifier.Key})",
+                unmodifiedType.Display
+            );
         }
 
         private static SigType Named(byte rawTypeKind, string? assembly, string fullName)

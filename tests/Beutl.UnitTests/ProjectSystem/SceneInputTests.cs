@@ -28,11 +28,11 @@ public class SceneInputTests
         SceneInput numberInput = AddInput(scene, "Width", numberHolder, nameof(RectShape.Width));
         var first = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(numberHolder.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(numberHolder.Id.Value, nameof(RectShape.Width)) },
         };
         var second = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(numberHolder.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(numberHolder.Id.Value, nameof(RectShape.Width)) },
         };
         AddElement(scene, first);
         AddElement(scene, second);
@@ -41,7 +41,7 @@ public class SceneInputTests
         AddInput(scene, "Text", textHolder, nameof(TextBlock.Text));
         var text = new TextBlock
         {
-            Text = { Expression = new ReferenceExpression<string?>(textHolder.Id.Value, nameof(TextBlock.Text)) }
+            Text = { Expression = new ReferenceExpression<string?>(textHolder.Id.Value, nameof(TextBlock.Text)) },
         };
         AddElement(scene, text);
 
@@ -50,7 +50,10 @@ public class SceneInputTests
         AddInput(scene, "Image", imageHolder, nameof(SourceImage.Source));
         var imageSource = new SourceImage
         {
-            Source = { Expression = new ReferenceExpression<ImageSource?>(imageHolder.Id.Value, nameof(SourceImage.Source)) }
+            Source =
+            {
+                Expression = new ReferenceExpression<ImageSource?>(imageHolder.Id.Value, nameof(SourceImage.Source)),
+            },
         };
         AddElement(scene, imageSource);
 
@@ -83,14 +86,17 @@ public class SceneInputTests
         holder.Width.SetKeyFrameAnimation(CreateWidthAnimation(100, 1100, 10));
         var shape = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) },
         };
         Element element = AddElement(scene, shape, MediaTime.FromSeconds(5), MediaTime.FromSeconds(5));
 
         Assert.Multiple(() =>
         {
-            Assert.That(holder.TimeRange.Value, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.Zero)),
-                "A holder is not below an EngineObject, so its keyframes count in scene time.");
+            Assert.That(
+                holder.TimeRange.Value,
+                Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.Zero)),
+                "A holder is not below an EngineObject, so its keyframes count in scene time."
+            );
             Assert.That(shape.Width.Evaluate(new EvaluationContext(MediaTime.FromSeconds(5))), Is.EqualTo(600));
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
         });
@@ -113,7 +119,7 @@ public class SceneInputTests
         holder.Width.SetKeyFrameAnimation(CreateWidthAnimation(100, 1100, 10));
         var shape = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) },
         };
         AddElement(inner, shape, MediaTime.FromSeconds(5), MediaTime.FromSeconds(5));
 
@@ -124,13 +130,16 @@ public class SceneInputTests
             Duration = { Value = MediaTime.FromSeconds(10) },
         };
         project.Items.Add(outer);
-        var drawable = new SceneDrawable { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(outer, inner) } };
+        var drawable = new SceneDrawable
+        {
+            ReferencedScene = { Expression = SceneReferenceTestHelper.Create(outer, inner) },
+        };
         AddElement(outer, drawable, MediaTime.Zero, MediaTime.FromSeconds(10));
 
         using var compositor = new SceneCompositor(outer, TestFonts.RenderServices)
         {
             DisableResourceShare = true,
-            ForceOriginalSource = true
+            ForceOriginalSource = true,
         };
 
         CompositionFrame frame = compositor.EvaluateGraphics(MediaTime.FromSeconds(5));
@@ -174,10 +183,13 @@ public class SceneInputTests
         AddInput(inner, "Width", holder, nameof(RectShape.Width));
         var shape = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) },
         };
         AddElement(inner, shape, MediaTime.Zero, MediaTime.FromSeconds(10));
-        var drawable = new SceneDrawable { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(outer, inner) } };
+        var drawable = new SceneDrawable
+        {
+            ReferencedScene = { Expression = SceneReferenceTestHelper.Create(outer, inner) },
+        };
         Element outerElement = AddElement(outer, drawable, MediaTime.Zero, MediaTime.FromSeconds(1));
 
         using var compositor = new SceneCompositor(outer, TestFonts.RenderServices);
@@ -199,7 +211,7 @@ public class SceneInputTests
         SceneInput input = AddInput(scene, "Shared width", holder, nameof(RectShape.Width));
         var shape = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) },
         };
         AddElement(scene, shape);
 
@@ -213,10 +225,10 @@ public class SceneInputTests
         Assert.Multiple(() =>
         {
             Assert.That(json.ContainsKey(nameof(Scene.Inputs)), Is.True);
-            Assert.That(holderJson.Select(pair => pair.Key), Is.EquivalentTo(new[]
-            {
-                "Id", "Name", "Animations", "Expressions", nameof(RectShape.Width), "$type"
-            }));
+            Assert.That(
+                holderJson.Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "Id", "Name", "Animations", "Expressions", nameof(RectShape.Width), "$type" })
+            );
             Assert.That(holderJson.ContainsKey(nameof(EngineObject.IsEnabled)), Is.False);
             Assert.That(holderJson.ContainsKey(nameof(RectShape.Height)), Is.False);
             Assert.That(loadedInput.Name.Value, Is.EqualTo("Shared width"));
@@ -266,7 +278,7 @@ public class SceneInputTests
         SceneInput input = AddInput(scene, "Width", holder, nameof(RectShape.Width));
         var shape = new RectShape
         {
-            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) }
+            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) },
         };
         Element element = AddElement(scene, shape);
 
@@ -285,8 +297,10 @@ public class SceneInputTests
             Assert.That(copiedInput, Is.Not.SameAs(input));
             Assert.That(copiedInput.Id.Value, Is.Not.EqualTo(input.Id.Value));
             Assert.That(copiedInput.Holder.Value!.Id.Value, Is.Not.EqualTo(holder.Id.Value));
-            Assert.That(((IReferenceExpression)sceneCopyShape.Width.Expression!).ObjectId,
-                Is.EqualTo(copiedInput.Holder.Value!.Id.Value));
+            Assert.That(
+                ((IReferenceExpression)sceneCopyShape.Width.Expression!).ObjectId,
+                Is.EqualTo(copiedInput.Holder.Value!.Id.Value)
+            );
             Assert.That(sceneCopyShape.Width.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(12));
             Assert.That(((IReferenceExpression)shape.Width.Expression!).ObjectId, Is.EqualTo(holder.Id.Value));
         });
@@ -336,11 +350,7 @@ public class SceneInputTests
         return input;
     }
 
-    private static Element AddElement(
-        Scene scene,
-        EngineObject obj,
-        MediaTime? start = null,
-        MediaTime? length = null)
+    private static Element AddElement(Scene scene, EngineObject obj, MediaTime? start = null, MediaTime? length = null)
     {
         var element = new Element
         {
@@ -355,22 +365,22 @@ public class SceneInputTests
     private static KeyFrameAnimation<float> CreateWidthAnimation(float first, float last, double durationSeconds)
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = first },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(durationSeconds) },
-            Value = { Value = last },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(durationSeconds) },
+                Value = { Value = last },
+            }
+        );
         return animation;
     }
 
-    private static JsonObject SerializeScene(Scene scene)
-        => CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions
-        {
-            Mode = CoreSerializationMode.EmbedReferencedObjects,
-        });
+    private static JsonObject SerializeScene(Scene scene) =>
+        CoreSerializer.SerializeToJsonObject(
+            scene,
+            new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects }
+        );
 }

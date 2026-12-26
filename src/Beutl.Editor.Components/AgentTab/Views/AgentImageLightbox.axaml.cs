@@ -42,26 +42,28 @@ internal sealed partial class AgentImageLightbox : UserControl
         var image = await Task.Run(load);
         if (image is null)
             return false;
-        if (topLevel is Window { IsVisible: false }
+        if (
+            topLevel is Window { IsVisible: false }
             || TopLevel.GetTopLevel(source) != topLevel
             || OverlayLayer.GetOverlayLayer(topLevel) is not { } overlayLayer
-            || overlayLayer.Children.OfType<AgentImageLightbox>().Any())
+            || overlayLayer.Children.OfType<AgentImageLightbox>().Any()
+        )
         {
             image.Dispose();
             return true;
         }
 
-        var lightbox = new AgentImageLightbox
-        {
-            _image = image,
-            _path = path
-        };
+        var lightbox = new AgentImageLightbox { _image = image, _path = path };
         try
         {
             lightbox.ImageCaption.Text = caption;
             ToolTip.SetTip(lightbox.ImageCaption, path ?? caption);
-            lightbox.ImageDimensions.Text = string.Format(CultureInfo.CurrentCulture, AgentStrings.ImageDimensions,
-                image.PixelSize.Width, image.PixelSize.Height);
+            lightbox.ImageDimensions.Text = string.Format(
+                CultureInfo.CurrentCulture,
+                AgentStrings.ImageDimensions,
+                image.PixelSize.Width,
+                image.PixelSize.Height
+            );
             lightbox.CopyImagePathButton.IsVisible = path is not null;
             lightbox.FullImage.Source = image;
             lightbox.Attach(topLevel, overlayLayer);
@@ -94,7 +96,11 @@ internal sealed partial class AgentImageLightbox : UserControl
             _overlayLayer.PropertyChanged -= OnHostPropertyChanged;
             _overlayLayer.Children.Remove(this);
         }
-        if (_previousFocus is Visual previousVisual && previousVisual.IsAttachedToVisualTree() && _previousFocus.Focusable)
+        if (
+            _previousFocus is Visual previousVisual
+            && previousVisual.IsAttachedToVisualTree()
+            && _previousFocus.Focusable
+        )
             _previousFocus.Focus();
         _topLevel = null;
         _overlayLayer = null;
@@ -170,7 +176,9 @@ internal sealed partial class AgentImageLightbox : UserControl
     }
 
     private void OnZoomIn(object? sender, RoutedEventArgs e) => SetZoom(_zoom * ZoomStep);
+
     private void OnZoomOut(object? sender, RoutedEventArgs e) => SetZoom(_zoom / ZoomStep);
+
     private void OnActualSize(object? sender, RoutedEventArgs e) => SetZoom(1);
 
     private void OnFit(object? sender, RoutedEventArgs e)
@@ -217,20 +225,30 @@ internal sealed partial class AgentImageLightbox : UserControl
     {
         if (_image is not { } image)
             return;
-        await AgentClipboardHelper.TryCopyAsync(_topLevel ?? TopLevel.GetTopLevel(this), async clipboard =>
-        {
-            // Clipboard formats can be requested by another application after this overlay closes.
-            _imageOnClipboard = true;
-            await clipboard.SetBitmapAsync(image);
-            await clipboard.FlushAsync();
-        }, s_logger, "Could not copy the agent image.");
+        await AgentClipboardHelper.TryCopyAsync(
+            _topLevel ?? TopLevel.GetTopLevel(this),
+            async clipboard =>
+            {
+                // Clipboard formats can be requested by another application after this overlay closes.
+                _imageOnClipboard = true;
+                await clipboard.SetBitmapAsync(image);
+                await clipboard.FlushAsync();
+            },
+            s_logger,
+            "Could not copy the agent image."
+        );
     }
 
     private async void OnCopyPath(object? sender, RoutedEventArgs e)
     {
         if (_path is not { } path)
             return;
-        await AgentClipboardHelper.TryCopyTextAsync(_topLevel ?? TopLevel.GetTopLevel(this), path, s_logger, "Could not copy the agent image path.");
+        await AgentClipboardHelper.TryCopyTextAsync(
+            _topLevel ?? TopLevel.GetTopLevel(this),
+            path,
+            s_logger,
+            "Could not copy the agent image path."
+        );
     }
 
     private void OnClose(object? sender, RoutedEventArgs e) => Close();

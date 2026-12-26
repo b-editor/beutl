@@ -45,7 +45,10 @@ public class NewSceneEntryPointTests
         try
         {
             // Ctrl+N (Cmd+N on macOS) and the palette's "Create new scene" entry run this context command
-            await MainViewExtension.Instance.RunAsync(TestShell.MainViewModel, new ContextCommandExecution("main.createNewFile"));
+            await MainViewExtension.Instance.RunAsync(
+                TestShell.MainViewModel,
+                new ContextCommandExecution("main.createNewFile")
+            );
 
             Assert.Multiple(() =>
             {
@@ -53,7 +56,8 @@ public class NewSceneEntryPointTests
                 // The context command already lists "Create new scene" with its shortcut
                 Assert.That(
                     menuBar.EnumeratePaletteCommands().Select(command => command.Command),
-                    Has.None.SameAs(menuBar.NewScene));
+                    Has.None.SameAs(menuBar.NewScene)
+                );
             });
         }
         finally
@@ -86,7 +90,8 @@ public class NewSceneEntryPointTests
 
             await MainViewExtension.Instance.RunAsync(mainViewModel, new ContextCommandExecution("main.createNewFile"));
 
-            MenuItem fileNewScene = view.GetLogicalDescendants().OfType<MenuItem>()
+            MenuItem fileNewScene = view.GetLogicalDescendants()
+                .OfType<MenuItem>()
                 .Single(item => Equals(item.Header, Strings.CreateSceneMenu));
             NativeMenu macFileMenu = FindMenuItem(NativeMenu.GetMenu(macWindow)!, Strings.File).Menu!;
             NativeMenu macNewMenu = FindMenuItem(macFileMenu, Strings.CreateNew).Menu!;
@@ -95,7 +100,9 @@ public class NewSceneEntryPointTests
             var fileFlyout = (Flyout)breadcrumb.FindControl<Button>("FileButton")!.Flyout!;
             fileFlyout.ShowAt(breadcrumb);
             HeadlessTestHelpers.Render();
-            Button breadcrumbNewScene = ((Control)fileFlyout.Content!).GetVisualDescendants().OfType<Button>()
+            Button breadcrumbNewScene = ((Control)fileFlyout.Content!)
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Concat(((Control)fileFlyout.Content!).GetLogicalDescendants().OfType<Button>())
                 .First(button => Equals(button.Tag, "NewScene"));
 
@@ -103,8 +110,16 @@ public class NewSceneEntryPointTests
             {
                 Assert.That(runs, Is.Zero, "Ctrl+N and the command palette");
                 Assert.That(((ICommand)menuBar.NewScene).CanExecute(null), Is.False);
-                Assert.That(fileNewScene.Command, Is.SameAs(menuBar.NewScene), "File > New > Scene follows the command");
-                Assert.That(macNewScene.Command, Is.SameAs(menuBar.NewScene), "macOS File > New > Scene follows the command");
+                Assert.That(
+                    fileNewScene.Command,
+                    Is.SameAs(menuBar.NewScene),
+                    "File > New > Scene follows the command"
+                );
+                Assert.That(
+                    macNewScene.Command,
+                    Is.SameAs(menuBar.NewScene),
+                    "macOS File > New > Scene follows the command"
+                );
                 Assert.That(breadcrumbNewScene.IsEnabled, Is.False, "Title bar");
             });
             fileFlyout.Hide();
@@ -125,8 +140,9 @@ public class NewSceneEntryPointTests
     {
         await TestReset.ResetShellAsync();
 
-        Assert.Throws<InvalidOperationException>(
-            () => new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor));
+        Assert.Throws<InvalidOperationException>(() =>
+            new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor)
+        );
     }
 
     // #6170: the folder of the open project can be on a network drive that does not answer.
@@ -140,7 +156,12 @@ public class NewSceneEntryPointTests
         using var disk = new HeldDisk();
         // The control behind the dialog holds the focus as the editor would when the dialog is asked for.
         var behind = new Button();
-        var window = new Window { Width = 800, Height = 720, Content = behind };
+        var window = new Window
+        {
+            Width = 800,
+            Height = 720,
+            Content = behind,
+        };
         window.Show();
         behind.Focus();
         var viewModel = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, disk.Exists);
@@ -181,8 +202,10 @@ public class NewSceneEntryPointTests
             PressKey(window, PhysicalKey.Enter);
             await closed.WaitAsync(TimeSpan.FromSeconds(10));
             // One scene, though the dialog also saw the Enter that was pressed while the disk was asked.
-            Assert.That(project.Items.OfType<Scene>().Select(scene => scene.Name.Value),
-                Is.EqualTo(new[] { "new-scene-held-disk", "Scene2" }));
+            Assert.That(
+                project.Items.OfType<Scene>().Select(scene => scene.Name.Value),
+                Is.EqualTo(new[] { "new-scene-held-disk", "Scene2" })
+            );
         }
         finally
         {
@@ -267,7 +290,9 @@ public class NewSceneEntryPointTests
     {
         // The free name, Scene10, is longer than the proposed one.
         await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync(
-            "new-scene-selected", [.. Enumerable.Range(1, 9).Select(number => $"Scene{number}")]);
+            "new-scene-selected",
+            [.. Enumerable.Range(1, 9).Select(number => $"Scene{number}")]
+        );
         PressKey(scene.Window, PhysicalKey.Tab);
         Assert.That(scene.NameBox.SelectedText, Is.EqualTo("Scene1"));
 
@@ -288,7 +313,12 @@ public class NewSceneEntryPointTests
     {
         await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-other-window");
         var field = new TextBox();
-        var other = new Window { Width = 300, Height = 200, Content = field };
+        var other = new Window
+        {
+            Width = 300,
+            Height = 200,
+            Content = field,
+        };
         try
         {
             other.Show();
@@ -326,7 +356,8 @@ public class NewSceneEntryPointTests
             window.Content = view;
             HeadlessTestHelpers.Render();
 
-            MenuItem fileNewScene = view.GetLogicalDescendants().OfType<MenuItem>()
+            MenuItem fileNewScene = view.GetLogicalDescendants()
+                .OfType<MenuItem>()
                 .Single(item => Equals(item.Header, Strings.CreateSceneMenu));
             NativeMenu macFileMenu = FindMenuItem(NativeMenu.GetMenu(macWindow)!, Strings.File).Menu!;
             NativeMenu macNewMenu = FindMenuItem(macFileMenu, Strings.CreateNew).Menu!;
@@ -370,7 +401,9 @@ public class NewSceneEntryPointTests
             HeadlessTestHelpers.Settle();
 
             Scene created = project.Items.OfType<Scene>().Single(s => s.Name.Value == "CustomRates");
-            System.Text.Json.Nodes.JsonNode file = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(created.Uri!.LocalPath))!;
+            System.Text.Json.Nodes.JsonNode file = System.Text.Json.Nodes.JsonNode.Parse(
+                File.ReadAllText(created.Uri!.LocalPath)
+            )!;
             Assert.Multiple(() =>
             {
                 Assert.That(created.FrameRate.Value, Is.EqualTo(new Rational(30000, 1001)));
@@ -395,12 +428,19 @@ public class NewSceneEntryPointTests
     [TestCase(640, 360, 480, 480, true, false)]
     [TestCase(640, 360, 800, 450, true, true)]
     public async Task New_scene_inherits_the_current_dock_layout_for_the_same_orientation(
-        int width, int height, int newWidth, int newHeight, bool inheritsLayout, bool previewOnly)
+        int width,
+        int height,
+        int newWidth,
+        int newHeight,
+        bool inheritsLayout,
+        bool previewOnly
+    )
     {
         (_, _, EditViewModel source) = await TestShell.OpenNewSceneAsync("new-scene-layout", width, height);
         try
         {
-            var tabsToClose = source.DockHost.Factory.EnumerateTools()
+            var tabsToClose = source
+                .DockHost.Factory.EnumerateTools()
                 .Where(tool => previewOnly || tool.ToolContext.Extension is LibraryTabExtension)
                 .ToArray();
             foreach (var tool in tabsToClose)
@@ -426,13 +466,18 @@ public class NewSceneEntryPointTests
             var added = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             Assert.That(added.Scene.Name.Value, Is.EqualTo("AddedScene"));
             var addedLeft = added.DockHost.Factory.GetAnchoredDock(DockAnchor.Left)!;
-            var rootSplit = BeutlDockFactory.Traverse(added.DockHost.Layout.Value).OfType<IProportionalDock>()
+            var rootSplit = BeutlDockFactory
+                .Traverse(added.DockHost.Layout.Value)
+                .OfType<IProportionalDock>()
                 .Single(dock => dock.Id == DockIds.RootSplit);
             var player = BeutlDockFactory.Traverse(added.DockHost.Layout.Value).OfType<PlayerToolDockable>().Single();
             var addedTools = added.DockHost.Factory.EnumerateTools().ToArray();
             Assert.Multiple(() =>
             {
-                Assert.That(addedTools.Any(tool => tool.ToolContext.Extension is LibraryTabExtension), Is.EqualTo(!inheritsLayout));
+                Assert.That(
+                    addedTools.Any(tool => tool.ToolContext.Extension is LibraryTabExtension),
+                    Is.EqualTo(!inheritsLayout)
+                );
                 if (previewOnly)
                 {
                     Assert.That(addedTools, Is.Empty);
@@ -440,10 +485,15 @@ public class NewSceneEntryPointTests
                 else
                 {
                     Assert.That(addedLeft.Proportion, Is.EqualTo(inheritsLayout ? sourceProportion : 0.25));
-                    Assert.That(added.FindToolTab<TimelineTabViewModel>()!.HeaderWidth.Value,
-                        Is.EqualTo(inheritsLayout ? 120 : TimelineTabViewModel.DefaultHeaderWidth));
+                    Assert.That(
+                        added.FindToolTab<TimelineTabViewModel>()!.HeaderWidth.Value,
+                        Is.EqualTo(inheritsLayout ? 120 : TimelineTabViewModel.DefaultHeaderWidth)
+                    );
                 }
-                Assert.That(rootSplit.Orientation, Is.EqualTo(newHeight > newWidth ? Orientation.Horizontal : Orientation.Vertical));
+                Assert.That(
+                    rootSplit.Orientation,
+                    Is.EqualTo(newHeight > newWidth ? Orientation.Horizontal : Orientation.Vertical)
+                );
                 Assert.That(addedLeft, Is.Not.SameAs(sourceLeft));
                 Assert.That(player.Player, Is.SameAs(added.Player));
             });
@@ -457,10 +507,16 @@ public class NewSceneEntryPointTests
 
     private static void CaptureDockLayout(EditViewModel editor, string name)
     {
-        if (!HeadlessCapture.IsRequested) return;
+        if (!HeadlessCapture.IsRequested)
+            return;
 
         var view = new EditorHostView { DataContext = editor };
-        var window = new Window { Content = view, Width = 1280, Height = 800 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1280,
+            Height = 800,
+        };
         try
         {
             window.Show();
@@ -474,10 +530,14 @@ public class NewSceneEntryPointTests
         }
     }
 
-    private static NativeMenuItem FindMenuItem(NativeMenu menu, string header)
-        => menu.Items.OfType<NativeMenuItem>().First(item => item.Header == header);
+    private static NativeMenuItem FindMenuItem(NativeMenu menu, string header) =>
+        menu.Items.OfType<NativeMenuItem>().First(item => item.Header == header);
 
-    private static void PressKey(TopLevel topLevel, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    private static void PressKey(
+        TopLevel topLevel,
+        PhysicalKey key,
+        RawInputModifiers modifiers = RawInputModifiers.None
+    )
     {
         topLevel.KeyPressQwerty(key, modifiers);
         topLevel.KeyReleaseQwerty(key, modifiers);
@@ -498,7 +558,12 @@ public class NewSceneEntryPointTests
 
         private HeldSceneDialog(Project project)
         {
-            Window = new Window { Width = 800, Height = 720, Content = Behind };
+            Window = new Window
+            {
+                Width = 800,
+                Height = 720,
+                Content = Behind,
+            };
             Window.Show();
             Behind.Focus();
             ViewModel = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, _disk.Exists);
@@ -531,7 +596,9 @@ public class NewSceneEntryPointTests
 
             var scene = new HeldSceneDialog(project);
             await SettleDialogAsync();
-            scene.NameBox = scene.Dialog.GetVisualDescendants().OfType<TextBox>()
+            scene.NameBox = scene
+                .Dialog.GetVisualDescendants()
+                .OfType<TextBox>()
                 .Single(box => box.Text == scene.ViewModel.Name.Value);
             return scene;
         }
@@ -543,8 +610,8 @@ public class NewSceneEntryPointTests
             return ClickAsync(label, new Point(3, label.Bounds.Height / 2));
         }
 
-        public Task ClickNameBoxAsync()
-            => ClickAsync(NameBox, new Point(NameBox.Bounds.Width / 2, NameBox.Bounds.Height / 2));
+        public Task ClickNameBoxAsync() =>
+            ClickAsync(NameBox, new Point(NameBox.Bounds.Width / 2, NameBox.Bounds.Height / 2));
 
         // Lets the disk answer, and waits until the answer has been applied.
         public async Task AnswerAsync()
@@ -574,9 +641,10 @@ public class NewSceneEntryPointTests
                 {
                     HeadlessTestHelpers.Render();
                     return Window.InputHitTest(control.TranslatePoint(at, Window)!.Value) is Visual hit
-                           && (hit == control || control.IsVisualAncestorOf(hit));
+                        && (hit == control || control.IsVisualAncestorOf(hit));
                 },
-                message: $"The {control.GetType().Name} was never hit.");
+                message: $"The {control.GetType().Name} was never hit."
+            );
             HeadlessTestHelpers.Click(control, at);
         }
     }

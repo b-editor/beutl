@@ -26,7 +26,9 @@ public sealed class TimePropertyPortTests
         var graph = new GraphModel();
         var node = new FactoryNode<SourceVideo>();
         graph.Nodes.Add(node);
-        IInputPort input = node.Items.OfType<IInputPort>().Single(port => port.Name.Value == nameof(SourceVideo.OffsetPosition));
+        IInputPort input = node
+            .Items.OfType<IInputPort>()
+            .Single(port => port.Name.Value == nameof(SourceVideo.OffsetPosition));
         graph.Connect(input, Source(graph, 2.5f));
 
         Evaluate(graph);
@@ -34,7 +36,10 @@ public sealed class TimePropertyPortTests
         Assert.Multiple(() =>
         {
             Assert.That(graph.AllConnections.Single().Status.Value, Is.EqualTo(ConnectionStatus.Convert));
-            Assert.That(node.Object.Value.OffsetPosition.Evaluate(CompositionContext.Default), Is.EqualTo(MediaTime.FromSeconds(2.5)));
+            Assert.That(
+                node.Object.Value.OffsetPosition.Evaluate(CompositionContext.Default),
+                Is.EqualTo(MediaTime.FromSeconds(2.5))
+            );
         });
     }
 
@@ -53,7 +58,13 @@ public sealed class TimePropertyPortTests
         Connection connection = graph.Connect(port, Source(graph, 2f));
         var sceneNode = new SceneNode();
         var keyFrames = new KeyFrameAnimation<MediaTime>();
-        keyFrames.KeyFrames.Add(new KeyFrame<MediaTime> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = MediaTime.FromSeconds(4) } });
+        keyFrames.KeyFrames.Add(
+            new KeyFrame<MediaTime>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = MediaTime.FromSeconds(4) },
+            }
+        );
         ((IAnimatablePropertyAdapter<MediaTime>)sceneNode.Time.Property!).Animation = keyFrames;
         graph.Nodes.Add(sceneNode);
         string directory = Path.Combine(Path.GetTempPath(), $"beutl-time-ports-{Guid.NewGuid():N}");
@@ -64,10 +75,12 @@ public sealed class TimePropertyPortTests
             Element element = CoreSerializer.RestoreFromUri<Element>(uri);
             GraphModel restored = ((NodeGraphDrawable)element.Objects.Single()).Model.Value!;
             Evaluate(restored);
-            IExpressionProperty<MediaTime> offset = ((SourceVideo)restored.Nodes.OfType<FactoryNode<DrawableBrush>>().Single()
-                .Object.Value.Drawable.Value!).OffsetPosition;
-            var restoredKeyFrames = ((IAnimatablePropertyAdapter<MediaTime>)restored.Nodes.OfType<SceneNode>().Single()
-                .Time.Property!).Animation;
+            IExpressionProperty<MediaTime> offset = (
+                (SourceVideo)restored.Nodes.OfType<FactoryNode<DrawableBrush>>().Single().Object.Value.Drawable.Value!
+            ).OffsetPosition;
+            var restoredKeyFrames = (
+                (IAnimatablePropertyAdapter<MediaTime>)restored.Nodes.OfType<SceneNode>().Single().Time.Property!
+            ).Animation;
             string[] names = [.. TypeNames(CoreSerializer.SerializeToJsonObject(element))];
 
             Assert.Multiple(() =>
@@ -75,13 +88,22 @@ public sealed class TimePropertyPortTests
                 Assert.That(restored.AllConnections.Single().Id.Value, Is.EqualTo(connection.Id.Value));
                 Assert.That(restored.FindNodePort(port.Id.Value), Is.InstanceOf<NestedInputPort<MediaTime>>());
                 Assert.That(offset.Evaluate(CompositionContext.Default), Is.EqualTo(MediaTime.FromSeconds(2)));
-                Assert.That((offset.Expression as NodePortExpression<MediaTime>)?.Replaced?.ExpressionString,
-                    Is.EqualTo("TimeSpan.FromSeconds(3)"));
-                Assert.That(restoredKeyFrames?.KeyFrames.OfType<KeyFrame<MediaTime>>().Select(k => (k.KeyTime.Value, k.Value.Value)),
-                    Is.EqualTo(new[] { (MediaTime.FromSeconds(1), MediaTime.FromSeconds(4)) }));
-                Assert.That(names, Has.Member("[Beutl.NodeGraph]:NestedInputPort<[Beutl.Core]Beutl:MediaTime>")
-                    .And.Member("[Beutl.NodeGraph]:NodePortExpression<[Beutl.Core]Beutl:MediaTime>")
-                    .And.Member("[Beutl.NodeGraph]:DefaultInputPort<[Beutl.Core]Beutl:MediaTime>"));
+                Assert.That(
+                    (offset.Expression as NodePortExpression<MediaTime>)?.Replaced?.ExpressionString,
+                    Is.EqualTo("TimeSpan.FromSeconds(3)")
+                );
+                Assert.That(
+                    restoredKeyFrames
+                        ?.KeyFrames.OfType<KeyFrame<MediaTime>>()
+                        .Select(k => (k.KeyTime.Value, k.Value.Value)),
+                    Is.EqualTo(new[] { (MediaTime.FromSeconds(1), MediaTime.FromSeconds(4)) })
+                );
+                Assert.That(
+                    names,
+                    Has.Member("[Beutl.NodeGraph]:NestedInputPort<[Beutl.Core]Beutl:MediaTime>")
+                        .And.Member("[Beutl.NodeGraph]:NodePortExpression<[Beutl.Core]Beutl:MediaTime>")
+                        .And.Member("[Beutl.NodeGraph]:DefaultInputPort<[Beutl.Core]Beutl:MediaTime>")
+                );
                 Assert.That(names.Where(name => name.Contains(nameof(TimeSpan))), Is.Empty);
             });
         }
@@ -104,19 +126,22 @@ public sealed class TimePropertyPortTests
         string file = element.Uri.LocalPath;
         JsonObject json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
         json["minAppVersion"] = "2.0.0-preview.1";
-        string text = json.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })
+        string text = json.ToJsonString(
+                new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }
+            )
             .Replace("[Beutl.Core]Beutl:MediaTime", "[System.Private.CoreLib]System:TimeSpan");
         Assert.That(text, Does.Contain("DefaultInputPort<[System.Private.CoreLib]System:TimeSpan>"));
         File.WriteAllText(file, text);
         return element.Uri;
     }
 
-    private static IEnumerable<string> TypeNames(JsonNode? node) => node switch
-    {
-        JsonObject obj => obj.SelectMany(pair => pair is { Key: "$type", Value: JsonValue value }
-            ? [value.GetValue<string>()]
-            : TypeNames(pair.Value)),
-        JsonArray array => array.SelectMany(TypeNames),
-        _ => [],
-    };
+    private static IEnumerable<string> TypeNames(JsonNode? node) =>
+        node switch
+        {
+            JsonObject obj => obj.SelectMany(pair =>
+                pair is { Key: "$type", Value: JsonValue value } ? [value.GetValue<string>()] : TypeNames(pair.Value)
+            ),
+            JsonArray array => array.SelectMany(TypeNames),
+            _ => [],
+        };
 }

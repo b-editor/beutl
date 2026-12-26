@@ -34,9 +34,25 @@ public sealed class Viewport3DEditingTests
         var alongWorldY = new Point(width * 0.5f, height * 0.5f + height * 0.1f);
 
         GizmoAxis worldHit = GizmoHitTester.HitTest(
-            alongWorldY, width, height, camera, Vector3.Zero, rotated90Z, GizmoMode.Translate, GizmoSpace.World);
+            alongWorldY,
+            width,
+            height,
+            camera,
+            Vector3.Zero,
+            rotated90Z,
+            GizmoMode.Translate,
+            GizmoSpace.World
+        );
         GizmoAxis localHit = GizmoHitTester.HitTest(
-            alongWorldY, width, height, camera, Vector3.Zero, rotated90Z, GizmoMode.Translate, GizmoSpace.Local);
+            alongWorldY,
+            width,
+            height,
+            camera,
+            Vector3.Zero,
+            rotated90Z,
+            GizmoMode.Translate,
+            GizmoSpace.Local
+        );
 
         Assert.Multiple(() =>
         {
@@ -59,7 +75,8 @@ public sealed class Viewport3DEditingTests
 
         List<Object3D.Resource> topmost = Renderer3D.FilterTopmostSelected(
             [groupRes, siblingRes],
-            [groupRes, childRes, siblingRes]);
+            [groupRes, childRes, siblingRes]
+        );
 
         Assert.That(topmost, Is.EqualTo(new Object3D.Resource[] { groupRes, siblingRes }));
     }
@@ -122,12 +139,26 @@ public sealed class Viewport3DEditingTests
 
         // World grid snap: 13 + 14 = 27 -> snaps to 30 -> delta = +17.
         Vector3 worldDelta = Viewport3DTransformMath.ComputeTranslationDelta(
-            startPivot, rawMove, GizmoAxis.X, GizmoSpace.World, Quaternion.Identity, snapEnabled: true, snapStep: 10f);
+            startPivot,
+            rawMove,
+            GizmoAxis.X,
+            GizmoSpace.World,
+            Quaternion.Identity,
+            snapEnabled: true,
+            snapStep: 10f
+        );
 
         // Local step snap on 90-deg rotated X axis (= world +Y): rawMove (0, 26, 0) -> snaps to 30 along local X (= world +Y).
         Quaternion rotated90Z = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2f);
         Vector3 localDelta = Viewport3DTransformMath.ComputeTranslationDelta(
-            startPivot, new Vector3(0f, 26f, 0f), GizmoAxis.X, GizmoSpace.Local, rotated90Z, snapEnabled: true, snapStep: 10f);
+            startPivot,
+            new Vector3(0f, 26f, 0f),
+            GizmoAxis.X,
+            GizmoSpace.Local,
+            rotated90Z,
+            snapEnabled: true,
+            snapStep: 10f
+        );
 
         Assert.Multiple(() =>
         {
@@ -160,7 +191,11 @@ public sealed class Viewport3DEditingTests
 
             float dot = MathF.Abs(Quaternion.Dot(q, q2));
             Assert.That(dot, Is.EqualTo(1f).Within(1e-4f), $"Failed for euler={euler}, recovered={recovered}");
-            Assert.That(Vector3.Distance(recovered, euler), Is.LessThan(1e-2f), $"Discontinuous unwrap for euler={euler}");
+            Assert.That(
+                Vector3.Distance(recovered, euler),
+                Is.LessThan(1e-2f),
+                $"Discontinuous unwrap for euler={euler}"
+            );
         }
     }
 
@@ -179,7 +214,8 @@ public sealed class Viewport3DEditingTests
             Matrix4x4.Identity,
             Quaternion.Identity,
             pivot,
-            rot90Y);
+            rot90Y
+        );
 
         Vector3 expectedPos = Vector3.Transform(startPos, rot90Y);
         Assert.Multiple(() =>
@@ -204,7 +240,8 @@ public sealed class Viewport3DEditingTests
                 Matrix4x4.Identity,
                 Quaternion.Identity,
                 Vector3.Zero,
-                delta);
+                delta
+            );
             Assert.That(currentRot.Z, Is.EqualTo(angleDeg).Within(1e-2f));
         }
     }
@@ -215,9 +252,21 @@ public sealed class Viewport3DEditingTests
         var bounds = new BoundingBox(new Vector3(100, 200, 300), new Vector3(300, 400, 500));
 
         (Vector3 perspPos, Vector3 perspTarget) = Viewport3DTransformMath.ComputeFramedPerspectiveCamera(
-            bounds, Vector3.UnitZ, fieldOfViewDegrees: 60f, aspectRatio: 16f / 9f, nearPlane: 1f, farPlane: 10000f);
-        (Vector3 orthoPos, Vector3 orthoTarget, float orthoWidth) = Viewport3DTransformMath.ComputeFramedOrthographicCamera(
-            bounds, Vector3.UnitZ, -Vector3.UnitY, aspectRatio: 16f / 9f, nearPlane: 1f);
+            bounds,
+            Vector3.UnitZ,
+            fieldOfViewDegrees: 60f,
+            aspectRatio: 16f / 9f,
+            nearPlane: 1f,
+            farPlane: 10000f
+        );
+        (Vector3 orthoPos, Vector3 orthoTarget, float orthoWidth) =
+            Viewport3DTransformMath.ComputeFramedOrthographicCamera(
+                bounds,
+                Vector3.UnitZ,
+                -Vector3.UnitY,
+                aspectRatio: 16f / 9f,
+                nearPlane: 1f
+            );
 
         var expectedCenter = new Vector3(200, 300, 400);
         Assert.Multiple(() =>
@@ -238,7 +287,13 @@ public sealed class Viewport3DEditingTests
         const float far = 10000f;
 
         (Vector3 pos, Vector3 target, float width) = Viewport3DTransformMath.ComputeFramedOrthographicCamera(
-            largeBounds, Vector3.UnitZ, -Vector3.UnitY, aspectRatio: 16f / 9f, nearPlane: near, farPlane: far);
+            largeBounds,
+            Vector3.UnitZ,
+            -Vector3.UnitY,
+            aspectRatio: 16f / 9f,
+            nearPlane: near,
+            farPlane: far
+        );
 
         float dist = Vector3.Distance(pos, target);
         float halfDepth = 2000f;
@@ -271,7 +326,10 @@ public sealed class Viewport3DEditingTests
             Assert.That(json.ContainsKey(nameof(Scene3D.PreviewCameraOverride)), Is.False);
         });
 
-        json[nameof(Scene3D.GizmoSpace)] = JsonSerializer.SerializeToNode(GizmoSpace.Local, JsonHelper.SerializerOptions);
+        json[nameof(Scene3D.GizmoSpace)] = JsonSerializer.SerializeToNode(
+            GizmoSpace.Local,
+            JsonHelper.SerializerOptions
+        );
         var restored = (Scene3D)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene3D));
         Assert.Multiple(() =>
         {

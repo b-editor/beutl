@@ -24,8 +24,8 @@ public sealed class BackgroundCefInstallPolicy(RuntimeComponentInstaller install
     /// <summary>Starts the download, or joins the one that is under way, and says so, without waiting for it.</summary>
     public CefInstallResult Ensure(CancellationToken cancellationToken) => CefInstallResult.From(installer.Start());
 
-    public async Task WaitForInstallAsync(CancellationToken cancellationToken)
-        => _ = await installer.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
+    public async Task WaitForInstallAsync(CancellationToken cancellationToken) =>
+        _ = await installer.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
 
     public string? TakeInstallSummary() => installer.TakeSummary();
 }

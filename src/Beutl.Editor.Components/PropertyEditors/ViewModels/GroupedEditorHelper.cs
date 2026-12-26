@@ -12,15 +12,19 @@ internal static class GroupedEditorHelper
         string json,
         PropertyEditorViewModel<TItem?> vm,
         ReactivePropertySlim<bool> isExpanded,
-        IList<TItem>? groupChildren)
+        IList<TItem>? groupChildren
+    )
         where TItem : class, ICoreObject
     {
         // Adding to a group or inserting into a list is an ordinary edit. Replacing the value is how
         // content that could not be loaded is repaired, so SetValue checks the value it replaces.
-        bool inserts = groupChildren != null
-                       || (vm.EditingKeyFrame.Value is null && vm.PropertyAdapter is ListItemAccessorImpl<TItem>);
-        if (!(inserts ? vm.IsElementEditable : vm.CanReplaceContent)) return false;
-        if (!CoreObjectClipboard.TryDeserializeJson<TItem>(json, out var pasted)) return false;
+        bool inserts =
+            groupChildren != null
+            || (vm.EditingKeyFrame.Value is null && vm.PropertyAdapter is ListItemAccessorImpl<TItem>);
+        if (!(inserts ? vm.IsElementEditable : vm.CanReplaceContent))
+            return false;
+        if (!CoreObjectClipboard.TryDeserializeJson<TItem>(json, out var pasted))
+            return false;
 
         isExpanded.Value = true;
         if (groupChildren != null)
@@ -47,13 +51,16 @@ internal static class GroupedEditorHelper
         ReactivePropertySlim<bool> isExpanded,
         bool isGroup,
         Action<TItem, string?> addItem,
-        Action<TItem, string?> changeItem)
+        Action<TItem, string?> changeItem
+    )
         where TItem : class
     {
         // A group adds the template, an ordinary edit; otherwise changeItem replaces the value. Both commit the
         // edit under the name they are given.
-        if (!(isGroup ? vm.IsElementEditable : vm.CanReplaceContent)) return false;
-        if (template.CreateInstance() is not TItem instance) return false;
+        if (!(isGroup ? vm.IsElementEditable : vm.CanReplaceContent))
+            return false;
+        if (template.CreateInstance() is not TItem instance)
+            return false;
         isExpanded.Value = true;
         if (isGroup)
             addItem(instance, CommandNames.ApplyTemplate);

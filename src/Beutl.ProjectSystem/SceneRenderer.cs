@@ -16,11 +16,18 @@ public sealed class SceneRenderer : Renderer
         float renderScale = 1f,
         bool disableResourceShare = false,
         float maxWorkingScale = float.PositiveInfinity,
-        bool forceOriginalSource = false)
-        : base(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height, intent, renderScale, maxWorkingScale,
+        bool forceOriginalSource = false
+    )
+        : base(
+            scene.FrameSize.Value.Width,
+            scene.FrameSize.Value.Height,
+            intent,
+            renderScale,
+            maxWorkingScale,
             (services ?? throw new ArgumentNullException(nameof(services))).EditorConfig is { } editorConfig
                 ? RenderCacheOptions.CreateFromConfiguration(editorConfig)
-                : RenderCacheOptions.Default)
+                : RenderCacheOptions.Default
+        )
     {
         _compositor = new SceneCompositor(scene, services)
         {

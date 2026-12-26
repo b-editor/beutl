@@ -27,18 +27,25 @@ public sealed class ContributeValuesCacheHitExecutionTests
         var producer = new EmptyCombineContributionNode();
         producer.Cache.RecordStableRequests();
         using var node = new ValueConsumerNode(producer);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
-            Purpose = RenderRequestPurpose.Frame,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
+                Purpose = RenderRequestPurpose.Frame,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization miss = renderer.Rasterize();
-        Assert.That(producer.Cache.IsCached, Is.True,
-            "the first render must publish the ContributeValues cache candidate");
+        Assert.That(
+            producer.Cache.IsCached,
+            Is.True,
+            "the first render must publish the ContributeValues cache candidate"
+        );
 
         using RenderNodeRasterization hit = renderer.Rasterize();
 
@@ -46,8 +53,11 @@ public sealed class ContributeValuesCacheHitExecutionTests
         {
             Assert.That(miss.Bounds, Is.EqualTo(s_bounds));
             Assert.That(hit.Bounds, Is.EqualTo(s_bounds));
-            Assert.That(producer.ExecuteCount, Is.EqualTo(1),
-                "the ContributeValues cache hit must prune the producer callback");
+            Assert.That(
+                producer.ExecuteCount,
+                Is.EqualTo(1),
+                "the ContributeValues cache hit must prune the producer callback"
+            );
         });
     }
 
@@ -57,15 +67,19 @@ public sealed class ContributeValuesCacheHitExecutionTests
         var producer = new IndependentDensityProducerNode();
         producer.Cache.RecordStableRequests();
         using var node = new IndependentDensityObserverNode(producer);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            MaxWorkingScale = 4,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
-            Purpose = RenderRequestPurpose.Frame,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                MaxWorkingScale = 4,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Enabled,
+                Purpose = RenderRequestPurpose.Frame,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization miss = renderer.Rasterize();
         using RenderNodeRasterization hit = renderer.Rasterize();
@@ -76,11 +90,11 @@ public sealed class ContributeValuesCacheHitExecutionTests
             Assert.That(hit.IsEmpty, Is.False);
             Assert.That(producer.Cache.IsCached, Is.True);
             Assert.That(producer.ExecuteCount, Is.EqualTo(1));
-            Assert.That(node.ObservedScales, Is.EqualTo(new[]
-            {
-                new[] { 1f, 2f },
-                new[] { 1f, 2f },
-            }), "the cold values and cached replay must retain each output's independent density");
+            Assert.That(
+                node.ObservedScales,
+                Is.EqualTo(new[] { new[] { 1f, 2f }, new[] { 1f, 2f } }),
+                "the cold values and cached replay must retain each output's independent density"
+            );
         });
     }
 
@@ -89,17 +103,19 @@ public sealed class ContributeValuesCacheHitExecutionTests
     {
         using var node = new IndependentDensityProducerNode();
         node.Cache.RecordStableRequests();
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            MaxWorkingScale = 4,
-            CacheOptions = new RenderCacheOptions(
-                true,
-                new RenderCacheRules(MaxPixels: 200, MinPixels: 1)),
-            Purpose = RenderRequestPurpose.Frame,
-            FusionMode = FusionMode.Disabled,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                MaxWorkingScale = 4,
+                CacheOptions = new RenderCacheOptions(true, new RenderCacheRules(MaxPixels: 200, MinPixels: 1)),
+                Purpose = RenderRequestPurpose.Frame,
+                FusionMode = FusionMode.Disabled,
+            },
+            new CpuRenderTargetFactory()
+        );
 
         using RenderNodeRasterization first = renderer.Rasterize();
         using RenderNodeRasterization second = renderer.Rasterize();
@@ -121,21 +137,28 @@ public sealed class ContributeValuesCacheHitExecutionTests
             root.AddChild(new EmptyCombineContributionNode());
 
         var factory = new CountingTargetFactory();
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-            FusionMode = FusionMode.Disabled,
-        }, factory);
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+                FusionMode = FusionMode.Disabled,
+            },
+            factory
+        );
 
         renderer.Rasterize().Dispose();
 
         // Two: the frame's own target and the one intermediate the contributors take turns with. Holding
         // each contributor's target open instead cost one per link, measured at nine for the eight here.
-        Assert.That(factory.Creates, Is.EqualTo(2),
-            $"{Contributors} contributors of one size must share the pool, not hold one target each.");
+        Assert.That(
+            factory.Creates,
+            Is.EqualTo(2),
+            $"{Contributors} contributors of one size must share the pool, not hold one target each."
+        );
     }
 
     private sealed class CountingTargetFactory : IRenderTargetFactory
@@ -165,7 +188,8 @@ public sealed class ContributeValuesCacheHitExecutionTests
                 OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                 RenderHitTestContract.AnyInput,
                 RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
             context.Publish(context.OpaqueMap(input, description));
         }
 
@@ -185,21 +209,24 @@ public sealed class ContributeValuesCacheHitExecutionTests
         public override void Process(RenderNodeContext context)
         {
             RenderResource<ExecutionProbe> probeResource = context.Borrow(_probe);
-            RenderFragmentHandle combined = context.OpaqueCombine([], OpaqueRenderDescription.Create(
-                typeof(EmptyCombineContributionNode),
-                static (session, _) => session.UseResource(ContributeValuesCacheHitExecutionSlots.Probe, probe =>
-                {
-                    probe.Record();
-                    using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                    output.Canvas.Use(canvas => canvas.Clear(s_white));
-                    session.Publish(output);
-                }),
-                OpaqueRenderBoundsContract.FullInputs(
-                    static _ => s_bounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.ZeroOrOne,
-                RenderScaleContract.MaterializeAtWorkingScale,
-                resources: [ContributeValuesCacheHitExecutionSlots.Probe.Bind(probeResource)]));
+            RenderFragmentHandle combined = context.OpaqueCombine(
+                [],
+                OpaqueRenderDescription.Create(
+                    typeof(EmptyCombineContributionNode),
+                    static (session, _) => session.UseResource(ContributeValuesCacheHitExecutionSlots.Probe, probe =>
+                        {
+                            probe.Record();
+                            using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                            output.Canvas.Use(canvas => canvas.Clear(s_white));
+                            session.Publish(output);
+                        }),
+                    OpaqueRenderBoundsContract.FullInputs(static _ => s_bounds),
+                    RenderHitTestContract.OutputBounds,
+                    RenderValueCardinality.ZeroOrOne,
+                    RenderScaleContract.MaterializeAtWorkingScale,
+                    resources: [ContributeValuesCacheHitExecutionSlots.Probe.Bind(probeResource)]
+                )
+            );
             context.Publish(context.ContributeValues(combined));
         }
     }
@@ -216,20 +243,21 @@ public sealed class ContributeValuesCacheHitExecutionTests
             OpaqueRenderDescription description = OpaqueRenderDescription.Create(
                 typeof(IndependentDensityProducerNode),
                 static (session, _) => session.UseResource(ContributeValuesCacheHitExecutionSlots.Probe, probe =>
-                {
-                    probe.Record();
-                    using OpaqueRenderOutput left = session.CreateOutput(new Rect(0, 0, 8, 12), density: 1);
-                    using OpaqueRenderOutput right = session.CreateOutput(new Rect(8, 0, 8, 12), density: 2);
-                    left.Canvas.Use(canvas => canvas.Clear(s_red));
-                    right.Canvas.Use(canvas => canvas.Clear(s_blue));
-                    session.Publish(left);
-                    session.Publish(right);
-                }),
+                    {
+                        probe.Record();
+                        using OpaqueRenderOutput left = session.CreateOutput(new Rect(0, 0, 8, 12), density: 1);
+                        using OpaqueRenderOutput right = session.CreateOutput(new Rect(8, 0, 8, 12), density: 2);
+                        left.Canvas.Use(canvas => canvas.Clear(s_red));
+                        right.Canvas.Use(canvas => canvas.Clear(s_blue));
+                        session.Publish(left);
+                        session.Publish(right);
+                    }),
                 OpaqueRenderBoundsContract.FullInputs(static _ => s_bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Dynamic,
                 RenderScaleContract.MaterializeAtWorkingScale,
-                resources: [ContributeValuesCacheHitExecutionSlots.Probe.Bind(probeResource)]);
+                resources: [ContributeValuesCacheHitExecutionSlots.Probe.Bind(probeResource)]
+            );
             RenderFragmentHandle expanded = context.OpaqueExpand([], description);
             context.Publish(context.ContributeValues(expanded));
         }
@@ -248,23 +276,22 @@ public sealed class ContributeValuesCacheHitExecutionTests
             OpaqueRenderDescription description = OpaqueRenderDescription.Create(
                 typeof(IndependentDensityObserverNode),
                 static (session, _) => session.UseResource(ContributeValuesCacheHitExecutionSlots.ScaleProbe, probe =>
-                {
-                    probe.Record(session.Inputs
-                        .Select(static item => item.Placement.Scale.Value)
-                        .ToArray());
-                    using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                    output.Canvas.Use(canvas =>
                     {
-                        foreach (RenderExecutionInput item in session.Inputs)
-                            item.Draw(canvas);
-                    });
-                    session.Publish(output);
-                }),
+                        probe.Record(session.Inputs.Select(static item => item.Placement.Scale.Value).ToArray());
+                        using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                        output.Canvas.Use(canvas =>
+                        {
+                            foreach (RenderExecutionInput item in session.Inputs)
+                                item.Draw(canvas);
+                        });
+                        session.Publish(output);
+                    }),
                 OpaqueRenderBoundsContract.FullInputs(static _ => s_bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
                 RenderScaleContract.MaterializeAtWorkingScale,
-                resources: [ContributeValuesCacheHitExecutionSlots.ScaleProbe.Bind(probeResource)]);
+                resources: [ContributeValuesCacheHitExecutionSlots.ScaleProbe.Bind(probeResource)]
+            );
             context.Publish(context.OpaqueCombine([input], description));
         }
 

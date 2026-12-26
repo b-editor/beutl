@@ -2,17 +2,13 @@
 
 internal static class TargetWriteMetadataResolver
 {
-    public static bool TryResolveFinite(
-        RenderFragmentReference reference,
-        out Rect? affectedBounds)
+    public static bool TryResolveFinite(RenderFragmentReference reference, out Rect? affectedBounds)
     {
         ArgumentNullException.ThrowIfNull(reference);
         return TryResolve(reference, targetDomain: null, recorded: true, out affectedBounds);
     }
 
-    public static Rect? Resolve(
-        RenderFragmentReference reference,
-        Rect? targetDomain)
+    public static Rect? Resolve(RenderFragmentReference reference, Rect? targetDomain)
     {
         ArgumentNullException.ThrowIfNull(reference);
         TryResolve(reference, targetDomain, recorded: false, out Rect? affectedBounds);
@@ -25,7 +21,8 @@ internal static class TargetWriteMetadataResolver
         RenderFragmentReference reference,
         Rect? targetDomain,
         bool recorded,
-        out Rect? affectedBounds)
+        out Rect? affectedBounds
+    )
     {
         if (!reference.PotentiallyWritesTarget)
         {
@@ -40,7 +37,8 @@ internal static class TargetWriteMetadataResolver
                     ((TargetCommandRenderFragmentPayload)reference.Payload!).Description.AffectedRegion,
                     targetDomain,
                     recorded,
-                    out affectedBounds);
+                    out affectedBounds
+                );
             case RenderFragmentKind.RawTargetCommand:
             case RenderFragmentKind.RawTargetScope:
                 return TryResolveRegion(TargetRegion.Full, targetDomain, recorded, out affectedBounds);
@@ -49,7 +47,8 @@ internal static class TargetWriteMetadataResolver
                     ((TargetLayerScopeRenderFragmentPayload)reference.Payload!).Region,
                     targetDomain,
                     recorded,
-                    out affectedBounds);
+                    out affectedBounds
+                );
             case RenderFragmentKind.TargetScope:
                 return TryResolveTargetScope(reference, targetDomain, recorded, out affectedBounds);
             case RenderFragmentKind.Blend when RequiresFullTargetRegion(reference):
@@ -60,22 +59,21 @@ internal static class TargetWriteMetadataResolver
                 return TryResolveReplay(reference, targetDomain, recorded, out affectedBounds);
             default:
                 // Every other kind cannot write the target, so it returned at the guard above.
-                throw new InvalidOperationException(
-                    $"Fragment kind '{reference.Kind}' has no target-write rule.");
+                throw new InvalidOperationException($"Fragment kind '{reference.Kind}' has no target-write rule.");
         }
     }
 
     private static bool RequiresFullTargetRegion(RenderFragmentReference reference)
     {
-        return BlendModeRenderNode.RequiresFullTargetRegion(
-            ((BlendRenderFragmentPayload)reference.Payload!).BlendMode);
+        return BlendModeRenderNode.RequiresFullTargetRegion(((BlendRenderFragmentPayload)reference.Payload!).BlendMode);
     }
 
     private static bool TryResolveTargetScope(
         RenderFragmentReference reference,
         Rect? targetDomain,
         bool recorded,
-        out Rect? affectedBounds)
+        out Rect? affectedBounds
+    )
     {
         var payload = (TargetScopeRenderFragmentPayload)reference.Payload!;
         Rect? localDomain = targetDomain is { } domain
@@ -87,9 +85,7 @@ internal static class TargetWriteMetadataResolver
             return false;
         }
 
-        affectedBounds = replayBounds is { } bounds
-            ? payload.Description.Bounds.TransformBounds(bounds)
-            : null;
+        affectedBounds = replayBounds is { } bounds ? payload.Description.Bounds.TransformBounds(bounds) : null;
         return true;
     }
 
@@ -97,13 +93,15 @@ internal static class TargetWriteMetadataResolver
         RenderFragmentReference reference,
         Rect? targetDomain,
         bool recorded,
-        out Rect? affectedBounds)
+        out Rect? affectedBounds
+    )
     {
         Rect result = default;
         bool hasBounds = false;
-        int inputCount = reference.Kind == RenderFragmentKind.OpacityMask
-            ? Math.Min(1, reference.Inputs.Length)
-            : reference.Inputs.Length;
+        int inputCount =
+            reference.Kind == RenderFragmentKind.OpacityMask
+                ? Math.Min(1, reference.Inputs.Length)
+                : reference.Inputs.Length;
         for (int i = 0; i < inputCount; i++)
         {
             RenderFragmentReference input = reference.Inputs[i];
@@ -140,7 +138,8 @@ internal static class TargetWriteMetadataResolver
         TargetRegion region,
         Rect? targetDomain,
         bool recorded,
-        out Rect? affectedBounds)
+        out Rect? affectedBounds
+    )
     {
         switch (region.Kind)
         {
@@ -158,7 +157,8 @@ internal static class TargetWriteMetadataResolver
                 return false;
             case TargetRegionKind.Full:
                 throw new RenderTargetDomainRequiredException(
-                    "A target-less request with a Full target write requires a finite TargetDomain.");
+                    "A target-less request with a Full target write requires a finite TargetDomain."
+                );
             default:
                 throw new InvalidOperationException("The target region is uninitialized.");
         }

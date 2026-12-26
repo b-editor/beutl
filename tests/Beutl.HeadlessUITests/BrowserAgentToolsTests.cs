@@ -52,7 +52,13 @@ public sealed class BrowserAgentToolsTests
         var profile = new BrowserProfile(profilePath);
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), s_page, profile);
         using var view = CreateView(vm, _ => "{}");
-        var window = new Window { Content = view, Width = width, Height = 420, RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 420,
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -68,7 +74,14 @@ public sealed class BrowserAgentToolsTests
                 shown++;
                 return null;
             }
-            Task<BrowserTabAgentOperation> read = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, Shown, default);
+            Task<BrowserTabAgentOperation> read = vm.Agent.AcquireAsync(
+                BrowserAgentAccess.Read,
+                null,
+                false,
+                () => { },
+                Shown,
+                default
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
@@ -103,7 +116,13 @@ public sealed class BrowserAgentToolsTests
             using (await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, Shown, default))
                 Assert.That(vm.Agent.IsAsking.Value, Is.False);
             BrowserTabAgentOperation held = await vm.Agent.AcquireAsync(
-                BrowserAgentAccess.Read, new Uri("https://other.example/"), true, () => { }, Shown, default);
+                BrowserAgentAccess.Read,
+                new Uri("https://other.example/"),
+                true,
+                () => { },
+                Shown,
+                default
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(shown, Is.EqualTo(1));
@@ -124,10 +143,19 @@ public sealed class BrowserAgentToolsTests
             });
             held.Dispose();
 
-            Task<BrowserTabAgentOperation> refused = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, Shown, default);
+            Task<BrowserTabAgentOperation> refused = vm.Agent.AcquireAsync(
+                BrowserAgentAccess.Read,
+                null,
+                false,
+                () => { },
+                Shown,
+                default
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             Click(view, "AgentDenyButton");
-            BrowserAgentException denied = (await Assert.ThrowsAsync<BrowserAgentException>(async () => await refused))!;
+            BrowserAgentException denied = (
+                await Assert.ThrowsAsync<BrowserAgentException>(async () => await refused)
+            )!;
             Assert.Multiple(() =>
             {
                 Assert.That(denied.Refusal, Is.EqualTo(BrowserAgentRefusal.Denied));
@@ -137,14 +165,24 @@ public sealed class BrowserAgentToolsTests
             });
 
             // An answer lifts the stop, and what was saved counts again.
-            Task<BrowserTabAgentOperation> again = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, Shown, default);
+            Task<BrowserTabAgentOperation> again = vm.Agent.AcquireAsync(
+                BrowserAgentAccess.Read,
+                null,
+                false,
+                () => { },
+                Shown,
+                default
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             Click(view, "AgentAllowOnceButton");
             (await again).Dispose();
             BrowserAgentPermissions.Reset();
             Assert.That(BrowserAgentPermissions.IsAllowed(profile), Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -154,13 +192,31 @@ public sealed class BrowserAgentToolsTests
         Directory.CreateDirectory(root.Path);
         var profile = new BrowserProfile(Path.Combine(root.Path, "profile.json"));
         using var first = new WebBrowserTabViewModel(new BrowserEditorContext(), s_page, profile);
-        using var second = new WebBrowserTabViewModel(new BrowserEditorContext(), new Uri("https://other.example/"), profile);
+        using var second = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            new Uri("https://other.example/"),
+            profile
+        );
         using var firstView = CreateView(first, _ => "{}");
         using var secondView = CreateView(second, _ => "{}");
 
-        Task<BrowserTabAgentOperation> one = first.Agent.AcquireAsync(BrowserAgentAccess.Read, s_page, true, () => { }, () => null, default);
+        Task<BrowserTabAgentOperation> one = first.Agent.AcquireAsync(
+            BrowserAgentAccess.Read,
+            s_page,
+            true,
+            () => { },
+            () => null,
+            default
+        );
         await HeadlessTestHelpers.WaitUntilAsync(() => first.Agent.IsAsking.Value);
-        Task<BrowserTabAgentOperation> two = second.Agent.AcquireAsync(BrowserAgentAccess.Read, s_page, true, () => { }, () => null, default);
+        Task<BrowserTabAgentOperation> two = second.Agent.AcquireAsync(
+            BrowserAgentAccess.Read,
+            s_page,
+            true,
+            () => { },
+            () => null,
+            default
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(second.Agent.IsAsking.Value, Is.False);
         Assert.That(two.IsCompleted, Is.False);
@@ -243,26 +299,52 @@ public sealed class BrowserAgentToolsTests
     {
         using var root = new TemporaryDirectory();
         Directory.CreateDirectory(root.Path);
-        var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            WebBrowserTabViewModel.BlankPage,
+            new BrowserProfile(Path.Combine(root.Path, "profile.json"))
+        );
         using var view = CreateView(vm, _ => "{}");
-        var window = new Window { Content = view, Width = 400, Height = 300 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 400,
+            Height = 300,
+        };
         try
         {
             window.Show();
-            using (BrowserTabAgentOperation blank = await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default))
+            using (
+                BrowserTabAgentOperation blank = await vm.Agent.AcquireAsync(
+                    BrowserAgentAccess.Read,
+                    null,
+                    false,
+                    () => { },
+                    () => null,
+                    default
+                )
+            )
             {
                 Assert.That(vm.Agent.IsAsking.Value, Is.False);
                 Assert.That(blank.Host, Is.Empty);
             }
 
             // Nothing can be acted on in a tab with no page.
-            BrowserAgentException refused = await Assert.ThrowsAsync<BrowserAgentException>(
-                async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default));
+            BrowserAgentException refused = await Assert.ThrowsAsync<BrowserAgentException>(async () =>
+                await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default)
+            );
             Assert.That(refused.Refusal, Is.EqualTo(BrowserAgentRefusal.Unavailable));
 
             // The tab moves on while the user answers. The call stays with the site it was made for.
             vm.CompleteNavigation(s_page, true, false, false);
-            Task<BrowserTabAgentOperation> asked = vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default);
+            Task<BrowserTabAgentOperation> asked = vm.Agent.AcquireAsync(
+                BrowserAgentAccess.Act,
+                null,
+                false,
+                () => { },
+                () => null,
+                default
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             vm.CompleteNavigation(new Uri("https://elsewhere.example/"), true, false, false);
             vm.Agent.Answer(BrowserAgentAnswer.Once);
@@ -271,23 +353,43 @@ public sealed class BrowserAgentToolsTests
             BrowserAgentPermissions.Reset();
 
             // Stop right after an answer, before the call goes on, wins: the answer allows nothing.
-            Task<BrowserTabAgentOperation> answered = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default);
+            Task<BrowserTabAgentOperation> answered = vm.Agent.AcquireAsync(
+                BrowserAgentAccess.Read,
+                null,
+                false,
+                () => { },
+                () => null,
+                default
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             vm.Agent.Answer(BrowserAgentAnswer.Always);
             vm.Agent.Stop();
-            BrowserAgentException halted = (await Assert.ThrowsAsync<BrowserAgentException>(async () => await answered))!;
+            BrowserAgentException halted = (
+                await Assert.ThrowsAsync<BrowserAgentException>(async () => await answered)
+            )!;
             Assert.That(halted.Refusal, Is.EqualTo(BrowserAgentRefusal.Stopped));
             Assert.That(vm.Profile.AgentsAllowed, Is.False);
 
             // A call that waits for the user ends when the tab closes.
-            Task<BrowserTabAgentOperation> waiting = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default);
+            Task<BrowserTabAgentOperation> waiting = vm.Agent.AcquireAsync(
+                BrowserAgentAccess.Read,
+                null,
+                false,
+                () => { },
+                () => null,
+                default
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             vm.Dispose();
             await Assert.ThrowsAsync<ObjectDisposedException>(async () => await waiting);
-            await Assert.ThrowsAsync<ObjectDisposedException>(
-                async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default));
+            await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
+                await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default)
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // The page script compares the site with location.hostname, so both must write it the same way.
@@ -296,36 +398,54 @@ public sealed class BrowserAgentToolsTests
     [TestCase("http://127.0.0.1/", "127.0.0.1")]
     [TestCase("https://bücher.example/", "xn--bcher-kva.example")]
     [TestCase("about:blank", "")]
-    public void A_site_is_named_as_its_pages_name_it(string address, string host)
-        => Assert.That(BrowserTabAgent.HostOf(new Uri(address)), Is.EqualTo(host));
+    public void A_site_is_named_as_its_pages_name_it(string address, string host) =>
+        Assert.That(BrowserTabAgent.HostOf(new Uri(address)), Is.EqualTo(host));
 
     [AvaloniaTest]
     public async Task Stop_ends_a_wait_that_asks_the_page_nothing()
     {
         using var root = new TemporaryDirectory();
         Directory.CreateDirectory(root.Path);
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), s_page, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            s_page,
+            new BrowserProfile(Path.Combine(root.Path, "profile.json"))
+        );
         using var view = CreateView(vm, _ => "{}");
-        var window = new Window { Content = view, Width = 400, Height = 300 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 400,
+            Height = 300,
+        };
         try
         {
             window.Show();
             vm.CompleteNavigation(s_page, true, false, false);
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
             await using var page = new EditorBrowserPage(
-                vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default),
-                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true), () => null);
+                vm,
+                await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default),
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true),
+                () => null
+            );
 
             Task waiting = page.DelayAsync(TimeSpan.FromMinutes(1), default).AsTask();
             HeadlessTestHelpers.Settle();
             Assert.That(waiting.IsCompleted, Is.False);
             Click(view, "AgentStopButton");
 
-            ReconcileException stopped = (await Assert.ThrowsAsync<ReconcileException>(
-                async () => await waiting.WaitAsync(TimeSpan.FromSeconds(10))))!;
+            ReconcileException stopped = (
+                await Assert.ThrowsAsync<ReconcileException>(async () =>
+                    await waiting.WaitAsync(TimeSpan.FromSeconds(10))
+                )
+            )!;
             Assert.That(stopped.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -333,20 +453,34 @@ public sealed class BrowserAgentToolsTests
     {
         using var root = new TemporaryDirectory();
         Directory.CreateDirectory(root.Path);
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), s_page, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(),
+            s_page,
+            new BrowserProfile(Path.Combine(root.Path, "profile.json"))
+        );
         using var view = CreateView(vm, _ => "{}");
-        var window = new Window { Content = view, Width = 400, Height = 300 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 400,
+            Height = 300,
+        };
         try
         {
             window.Show();
             vm.CompleteNavigation(s_page, true, false, false);
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
             await using var page = new EditorBrowserPage(
-                vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default),
-                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true), () => null);
+                vm,
+                await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default),
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true),
+                () => null
+            );
 
             // The headless platform has no engine to ask.
-            ReconcileException none = (await Assert.ThrowsAsync<ReconcileException>(async () => await page.CaptureAsync(default)))!;
+            ReconcileException none = (
+                await Assert.ThrowsAsync<ReconcileException>(async () => await page.CaptureAsync(default))
+            )!;
             Assert.That(none.Error.Code, Is.EqualTo(ErrorCode.BrowserUnavailable));
 
             view.PageCapturer = () => Task.FromResult<byte[]>([1, 2]);
@@ -357,11 +491,17 @@ public sealed class BrowserAgentToolsTests
             Task waiting = page.CaptureAsync(default).AsTask();
             HeadlessTestHelpers.Settle();
             Click(view, "AgentStopButton");
-            ReconcileException stopped = (await Assert.ThrowsAsync<ReconcileException>(
-                async () => await waiting.WaitAsync(TimeSpan.FromSeconds(5))))!;
+            ReconcileException stopped = (
+                await Assert.ThrowsAsync<ReconcileException>(async () =>
+                    await waiting.WaitAsync(TimeSpan.FromSeconds(5))
+                )
+            )!;
             Assert.That(stopped.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -379,9 +519,19 @@ public sealed class BrowserAgentToolsTests
         var project = new Project { Uri = new Uri(Path.Combine(projectDirectory, "project.bep")) };
         var scene = new Scene { Uri = new Uri(Path.Combine(projectDirectory, "scene.scene")) };
         project.Items.Add(scene);
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(scene), s_page, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(scene),
+            s_page,
+            new BrowserProfile(Path.Combine(root.Path, "profile.json"))
+        );
         using var view = CreateView(vm, _ => "{}");
-        var window = new Window { Content = view, Width = width, Height = 420, RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = width,
+            Height = 420,
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
+        };
         int shown = 0;
         try
         {
@@ -389,13 +539,17 @@ public sealed class BrowserAgentToolsTests
             vm.CompleteNavigation(s_page, true, false, false);
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
             await using var page = new EditorBrowserPage(
-                vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
-                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true), () =>
+                vm,
+                await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true),
+                () =>
                 {
                     shown++;
                     return null;
-                });
-            Task<IReadOnlyList<BrowserUpload>> OpenAsync(params string[] paths) => page.OpenUploadsAsync(paths, "clips.example", 1000, default).AsTask();
+                }
+            );
+            Task<IReadOnlyList<BrowserUpload>> OpenAsync(params string[] paths) =>
+                page.OpenUploadsAsync(paths, "clips.example", 1000, default).AsTask();
 
             // The project's own files go without a question.
             using (BrowserUpload upload = (await OpenAsync(own)).Single())
@@ -409,7 +563,8 @@ public sealed class BrowserAgentToolsTests
 
             // All of the others are named, however many there are, and none can pass for two or for another.
             string[] many = Enumerable.Range(1, 12).Select(i => Path.Combine(root.Path, $"holiday {i}.jpg")).ToArray();
-            foreach (string file in many) File.WriteAllText(file, "x");
+            foreach (string file in many)
+                File.WriteAllText(file, "x");
             string odd = Path.Combine(root.Path, "a\u202Egpj.b");
             File.WriteAllText(odd, "x");
             Task<IReadOnlyList<BrowserUpload>> asking = OpenAsync([own, .. many, odd, outside]);
@@ -419,7 +574,10 @@ public sealed class BrowserAgentToolsTests
             {
                 Assert.That(shown, Is.EqualTo(1));
                 Assert.That(view.FindControl<TextBlock>("AgentStatusText")!.Text, Does.Contain("clips.example"));
-                Assert.That(view.FindControl<TextBlock>("AgentDetailText")!.Text, Does.Contain("passwords.txt").And.Contain("holiday 7.jpg").And.Not.Contain("own.png"));
+                Assert.That(
+                    view.FindControl<TextBlock>("AgentDetailText")!.Text,
+                    Does.Contain("passwords.txt").And.Contain("holiday 7.jpg").And.Not.Contain("own.png")
+                );
                 Assert.That(view.FindControl<TextBlock>("AgentDetailText")!.Text!.Contains('\u202E'), Is.False);
                 Assert.That(view.FindControl<Button>("AgentAllowAlwaysButton")!.IsVisible, Is.False);
                 Assert.That(view.FindControl<Button>("AgentAllowOnceButton")!.IsVisible, Is.False);
@@ -427,7 +585,8 @@ public sealed class BrowserAgentToolsTests
             });
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserAgentToolsTests), $"upload-{width}-{light}");
             Click(view, "AgentSendFilesButton");
-            foreach (BrowserUpload upload in await asking) upload.Dispose();
+            foreach (BrowserUpload upload in await asking)
+                upload.Dispose();
             Assert.That(view.FindControl<Button>("AgentSendFilesButton")!.IsVisible, Is.False);
 
             // The answer was for those files, that time. A refusal leaves the browser allowed.
@@ -439,9 +598,15 @@ public sealed class BrowserAgentToolsTests
             Assert.That(BrowserAgentPermissions.IsAllowed(vm.Profile), Is.True);
 
             foreach (string[] refused in new[] { new[] { Path.Combine(root.Path, "missing") }, [root.Path] })
-                Assert.That((await Assert.ThrowsAsync<ReconcileException>(async () => await OpenAsync(refused)))!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+                Assert.That(
+                    (await Assert.ThrowsAsync<ReconcileException>(async () => await OpenAsync(refused)))!.Error.Code,
+                    Is.EqualTo(ErrorCode.ValidationRejected)
+                );
             File.WriteAllBytes(own, new byte[1001]);
-            Assert.That((await Assert.ThrowsAsync<ReconcileException>(async () => await OpenAsync(own)))!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(
+                (await Assert.ThrowsAsync<ReconcileException>(async () => await OpenAsync(own)))!.Error.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected)
+            );
 
             // A link in the project leads outside of it.
             if (!OperatingSystem.IsWindows())
@@ -452,16 +617,24 @@ public sealed class BrowserAgentToolsTests
                 await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
                 Assert.That(view.FindControl<TextBlock>("AgentDetailText")!.Text, Does.Contain("passwords.txt"));
                 vm.Agent.Stop();
-                Assert.That((await Assert.ThrowsAsync<ReconcileException>(async () => await asking))!.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
+                Assert.That(
+                    (await Assert.ThrowsAsync<ReconcileException>(async () => await asking))!.Error.Code,
+                    Is.EqualTo(ErrorCode.BrowserPermissionDenied)
+                );
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [Test]
     public void Only_media_in_the_projects_resources_goes_without_a_question()
     {
-        string project = FilePathComparison.ResolveCanonicalPath(Path.Combine(Path.GetTempPath(), "beutl-test-project"));
+        string project = FilePathComparison.ResolveCanonicalPath(
+            Path.Combine(Path.GetTempPath(), "beutl-test-project")
+        );
         string At(params string[] parts) => Path.Combine([project, .. parts]);
         Assert.Multiple(() =>
         {
@@ -470,7 +643,10 @@ public sealed class BrowserAgentToolsTests
             Assert.That(BrowserAgentUpload.IsProjectMedia(At("resources", ".hidden", "b.png"), project), Is.False);
             Assert.That(BrowserAgentUpload.IsProjectMedia(At("b.png"), project), Is.False);
             Assert.That(BrowserAgentUpload.IsProjectMedia(At("..", "resources", "b.png"), project), Is.False);
-            Assert.That(BrowserAgentUpload.IsProjectMedia(project + "-other" + Path.DirectorySeparatorChar + "b.png", project), Is.False);
+            Assert.That(
+                BrowserAgentUpload.IsProjectMedia(project + "-other" + Path.DirectorySeparatorChar + "b.png", project),
+                Is.False
+            );
             Assert.That(BrowserAgentUpload.IsProjectMedia(At("resources", "b.png"), null), Is.False);
         });
     }
@@ -479,9 +655,14 @@ public sealed class BrowserAgentToolsTests
     public async Task The_browser_tools_drive_a_tab_of_the_open_scene_over_mcp()
     {
         await TestReset.ResetShellAsync();
-        string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "browser-tools-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            "browser-tools-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
-        Project project = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Browser", directory))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Browser", directory)
+        )!;
         Scene scene = project.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(scene);
         HeadlessTestHelpers.Settle();
@@ -494,29 +675,76 @@ public sealed class BrowserAgentToolsTests
         IList<McpClientTool> tools = await client.ListToolsAsync();
         string[] expected =
         [
-            "list_browser_tabs", "open_browser_tab", "close_browser_tab", "browser_navigate", "browser_read_page",
-            "browser_find", "browser_click", "browser_hover", "browser_type", "browser_press_key", "browser_scroll",
-            "browser_evaluate", "browser_wait_for", "browser_handle_dialog", "browser_download", "browser_screenshot",
-            "browser_network_requests", "browser_upload_file", "browser_fill_form", "browser_console_messages"
+            "list_browser_tabs",
+            "open_browser_tab",
+            "close_browser_tab",
+            "browser_navigate",
+            "browser_read_page",
+            "browser_find",
+            "browser_click",
+            "browser_hover",
+            "browser_type",
+            "browser_press_key",
+            "browser_scroll",
+            "browser_evaluate",
+            "browser_wait_for",
+            "browser_handle_dialog",
+            "browser_download",
+            "browser_screenshot",
+            "browser_network_requests",
+            "browser_upload_file",
+            "browser_fill_form",
+            "browser_console_messages",
         ];
         Assert.Multiple(() =>
         {
             Assert.That(tools.Select(tool => tool.Name), Is.SupersetOf(expected));
             foreach (McpClientTool tool in tools.Where(tool => expected.Contains(tool.Name)))
             {
-                Assert.That(tool.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _), Is.True, tool.Name);
-                Assert.That(tool.ProtocolTool.Annotations?.ReadOnlyHint ?? false,
-                    Is.EqualTo(tool.Name is "list_browser_tabs" or "browser_read_page" or "browser_find" or "browser_wait_for"
-                        or "browser_screenshot" or "browser_network_requests" or "browser_console_messages"), tool.Name);
+                Assert.That(
+                    tool.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _),
+                    Is.True,
+                    tool.Name
+                );
+                Assert.That(
+                    tool.ProtocolTool.Annotations?.ReadOnlyHint ?? false,
+                    Is.EqualTo(
+                        tool.Name
+                            is "list_browser_tabs"
+                                or "browser_read_page"
+                                or "browser_find"
+                                or "browser_wait_for"
+                                or "browser_screenshot"
+                                or "browser_network_requests"
+                                or "browser_console_messages"
+                    ),
+                    tool.Name
+                );
             }
         });
 
         // Each member of a field says what it is for.
-        JsonElement field = tools.Single(tool => tool.Name == "browser_fill_form").JsonSchema
-            .GetProperty("properties").GetProperty("fields").GetProperty("items");
-        Assert.That(field.GetProperty("properties").EnumerateObject().Select(member => member.Name), Is.EquivalentTo(new[] { "ref", "text", "options", "checked" }));
-        Assert.That(field.GetProperty("properties").EnumerateObject().All(member => member.Value.TryGetProperty("description", out _)), Is.True, field.ToString());
-        Assert.That(field.GetProperty("required").EnumerateArray().Select(name => name.GetString()), Is.EqualTo(new[] { "ref" }));
+        JsonElement field = tools
+            .Single(tool => tool.Name == "browser_fill_form")
+            .JsonSchema.GetProperty("properties")
+            .GetProperty("fields")
+            .GetProperty("items");
+        Assert.That(
+            field.GetProperty("properties").EnumerateObject().Select(member => member.Name),
+            Is.EquivalentTo(new[] { "ref", "text", "options", "checked" })
+        );
+        Assert.That(
+            field
+                .GetProperty("properties")
+                .EnumerateObject()
+                .All(member => member.Value.TryGetProperty("description", out _)),
+            Is.True,
+            field.ToString()
+        );
+        Assert.That(
+            field.GetProperty("required").EnumerateArray().Select(name => name.GetString()),
+            Is.EqualTo(new[] { "ref" })
+        );
 
         // With no tab, a page tool says how to get one.
         AssertError(await client.CallToolAsync("browser_read_page"), ErrorCode.BrowserUnavailable);
@@ -529,8 +757,11 @@ public sealed class BrowserAgentToolsTests
         var dock = (IDock)dockable.Owner!;
         IDockable front = dock.ActiveDockable!;
         Assert.That(front, Is.Not.SameAs(dockable));
-        WebBrowserTabViewModel vm = editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
-            .OfType<WebBrowserTabViewModel>().Single();
+        WebBrowserTabViewModel vm = editor
+            .DockHost.Factory.EnumerateTools()
+            .Select(tool => tool.ToolContext)
+            .OfType<WebBrowserTabViewModel>()
+            .Single();
         Assert.Multiple(() =>
         {
             Assert.That(vm.Agent.Id, Is.EqualTo(tabId));
@@ -543,30 +774,37 @@ public sealed class BrowserAgentToolsTests
         using var view = CreateView(vm, script =>
         {
             scripts.Add(script);
-            return JsonSerializer.Serialize(new JsonObject
-            {
-                ["page"] = new JsonObject
+            return JsonSerializer.Serialize(
+                new JsonObject
                 {
-                    ["url"] = s_page.AbsoluteUri,
-                    ["title"] = "Library",
-                    ["readyState"] = "complete",
-                    ["scrollX"] = 0,
-                    ["scrollY"] = 0,
-                    ["viewportWidth"] = 800,
-                    ["viewportHeight"] = 600,
-                    ["pageWidth"] = 800,
-                    ["pageHeight"] = 600
-                },
-                ["content"] = "link \"Rain\" [e1]",
-                ["cursor"] = 0,
-                ["nextCursor"] = null,
-                ["totalLines"] = 1,
-                ["truncated"] = false,
-                ["element"] = "link \"Rain\" [e1]",
-                ["obscuredBy"] = null
-            }.ToJsonString());
+                    ["page"] = new JsonObject
+                    {
+                        ["url"] = s_page.AbsoluteUri,
+                        ["title"] = "Library",
+                        ["readyState"] = "complete",
+                        ["scrollX"] = 0,
+                        ["scrollY"] = 0,
+                        ["viewportWidth"] = 800,
+                        ["viewportHeight"] = 600,
+                        ["pageWidth"] = 800,
+                        ["pageHeight"] = 600,
+                    },
+                    ["content"] = "link \"Rain\" [e1]",
+                    ["cursor"] = 0,
+                    ["nextCursor"] = null,
+                    ["totalLines"] = 1,
+                    ["truncated"] = false,
+                    ["element"] = "link \"Rain\" [e1]",
+                    ["obscuredBy"] = null,
+                }.ToJsonString()
+            );
         });
-        var window = new Window { Content = view, Width = 480, Height = 360 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 360,
+        };
         try
         {
             window.Show();
@@ -583,7 +821,9 @@ public sealed class BrowserAgentToolsTests
             });
 
             // The call waits for the user, who answers in the tab.
-            Task<ModelContextProtocol.Protocol.CallToolResult> reading = client.CallToolAsync("browser_read_page").AsTask();
+            Task<ModelContextProtocol.Protocol.CallToolResult> reading = client
+                .CallToolAsync("browser_read_page")
+                .AsTask();
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             Assert.That(scripts, Is.Empty);
             // The question comes to the front, and what was there comes back with the answer.
@@ -602,19 +842,27 @@ public sealed class BrowserAgentToolsTests
             });
 
             JsonObject listed = Success(await client.CallToolAsync("list_browser_tabs"));
-            Assert.That(listed["tabs"]!.AsArray().Select(tab => tab!["url"]!.GetValue<string>()), Is.EqualTo(new[] { address.AbsoluteUri }));
+            Assert.That(
+                listed["tabs"]!.AsArray().Select(tab => tab!["url"]!.GetValue<string>()),
+                Is.EqualTo(new[] { address.AbsoluteUri })
+            );
 
             // A tab the page opens while the agent holds this one stays behind as well.
             using (await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default))
                 Assert.That(vm.TryOpenNewTab(new Uri("https://popup.example/")), Is.True);
-            WebBrowserTabViewModel popup = editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
-                .OfType<WebBrowserTabViewModel>().Single(tab => !ReferenceEquals(tab, vm));
+            WebBrowserTabViewModel popup = editor
+                .DockHost.Factory.EnumerateTools()
+                .Select(tool => tool.ToolContext)
+                .OfType<WebBrowserTabViewModel>()
+                .Single(tab => !ReferenceEquals(tab, vm));
             Assert.That(dock.ActiveDockable, Is.SameAs(front));
             editor.CloseToolTab(popup);
 
             // The user has gone to another scene. The question brings the tab's own scene back, or they would not see it.
-            Scene second = ProjectOperations.AddScene(project, new SceneCreateOptions(
-                640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second"));
+            Scene second = ProjectOperations.AddScene(
+                project,
+                new SceneCreateOptions(640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second")
+            );
             ProjectOperations.Save(project);
             TestShell.Editor.ActivateTabItem(second);
             HeadlessTestHelpers.Settle();
@@ -622,8 +870,9 @@ public sealed class BrowserAgentToolsTests
 
             // After a stop the agent has to ask again. A refusal lets nothing reach the page.
             vm.Agent.Stop();
-            Task<ModelContextProtocol.Protocol.CallToolResult> clicking = client.CallToolAsync(
-                "browser_click", new Dictionary<string, object?> { ["ref"] = "e1", ["tabId"] = tabId }).AsTask();
+            Task<ModelContextProtocol.Protocol.CallToolResult> clicking = client
+                .CallToolAsync("browser_click", new Dictionary<string, object?> { ["ref"] = "e1", ["tabId"] = tabId })
+                .AsTask();
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             Assert.That(TestShell.Editor.SelectedTabItem.Value!.Context.Value, Is.SameAs(editor));
             Click(view, "AgentDenyButton");
@@ -634,10 +883,18 @@ public sealed class BrowserAgentToolsTests
             HeadlessTestHelpers.Settle();
 
             // A tab the user does not let the agent open is closed again, and the one used last stays the default.
-            Task<ModelContextProtocol.Protocol.CallToolResult> opening = client.CallToolAsync(
-                "open_browser_tab", new Dictionary<string, object?> { ["url"] = "https://refused.example/" }).AsTask();
-            WebBrowserTabViewModel[] Tabs() => editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
-                .OfType<WebBrowserTabViewModel>().ToArray();
+            Task<ModelContextProtocol.Protocol.CallToolResult> opening = client
+                .CallToolAsync(
+                    "open_browser_tab",
+                    new Dictionary<string, object?> { ["url"] = "https://refused.example/" }
+                )
+                .AsTask();
+            WebBrowserTabViewModel[] Tabs() =>
+                editor
+                    .DockHost.Factory.EnumerateTools()
+                    .Select(tool => tool.ToolContext)
+                    .OfType<WebBrowserTabViewModel>()
+                    .ToArray();
             await HeadlessTestHelpers.WaitUntilAsync(() => Tabs().Length == 2);
             WebBrowserTabViewModel refused = Tabs().Single(tab => !ReferenceEquals(tab, vm));
             using var refusedView = CreateView(refused, _ => null);
@@ -645,17 +902,29 @@ public sealed class BrowserAgentToolsTests
             refused.Agent.Answer(BrowserAgentAnswer.Deny);
             AssertError(await opening, ErrorCode.BrowserPermissionDenied);
             Assert.That(Tabs(), Is.EqualTo(new[] { vm }));
-            Task<ModelContextProtocol.Protocol.CallToolResult> rereading = client.CallToolAsync("browser_read_page").AsTask();
+            Task<ModelContextProtocol.Protocol.CallToolResult> rereading = client
+                .CallToolAsync("browser_read_page")
+                .AsTask();
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             vm.Agent.Answer(BrowserAgentAnswer.Once);
             Assert.That(Success(await rereading)["page"]!["tabId"]!.GetValue<string>(), Is.EqualTo(tabId));
 
-            JsonObject closed = Success(await client.CallToolAsync("close_browser_tab", new Dictionary<string, object?> { ["tabId"] = tabId }));
+            JsonObject closed = Success(
+                await client.CallToolAsync("close_browser_tab", new Dictionary<string, object?> { ["tabId"] = tabId })
+            );
             Assert.That(closed["tabs"]!.AsArray(), Is.Empty);
-            AssertError(await client.CallToolAsync("browser_find", new Dictionary<string, object?> { ["query"] = "x", ["tabId"] = tabId }),
-                ErrorCode.StaleHandle);
+            AssertError(
+                await client.CallToolAsync(
+                    "browser_find",
+                    new Dictionary<string, object?> { ["query"] = "x", ["tabId"] = tabId }
+                ),
+                ErrorCode.StaleHandle
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // An Agent tab thread's tab opens in the thread's own editor, of a project the window keeps in the background, and the
@@ -664,7 +933,10 @@ public sealed class BrowserAgentToolsTests
     public async Task A_threads_browser_tab_opens_in_its_own_project_kept_in_the_background()
     {
         await TestReset.ResetShellAsync();
-        string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "browser-thread-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            "browser-thread-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
         Project own = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Own", directory))!;
         Scene ownScene = own.Items.OfType<Scene>().Single();
@@ -679,30 +951,51 @@ public sealed class BrowserAgentToolsTests
         await using var host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, new AiAgentConfig());
         await host.StartAsync();
         Guid thread = Guid.NewGuid();
-        Assert.That(host.TurnHistory.TryBegin(thread, Guid.NewGuid(), ownEditor.HistoryManager, own.Uri!.LocalPath, ownEditor),
-            Is.Not.Null);
+        Assert.That(
+            host.TurnHistory.TryBegin(thread, Guid.NewGuid(), ownEditor.HistoryManager, own.Uri!.LocalPath, ownEditor),
+            Is.Not.Null
+        );
         await using McpClient client = await ConnectAsync(host, thread);
 
         JsonObject opened = Success(await client.CallToolAsync("open_browser_tab"));
         string tabId = opened["tabId"]!.GetValue<string>();
-        string[] listed = [.. Success(await client.CallToolAsync("list_browser_tabs"))["tabs"]!.AsArray()
-            .Select(tab => tab!["tabId"]!.GetValue<string>())];
-        WebBrowserTabViewModel[] ownTabs = [.. ownEditor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
-            .OfType<WebBrowserTabViewModel>()];
+        string[] listed =
+        [
+            .. Success(await client.CallToolAsync("list_browser_tabs"))["tabs"]!
+                .AsArray()
+                .Select(tab => tab!["tabId"]!.GetValue<string>()),
+        ];
+        WebBrowserTabViewModel[] ownTabs =
+        [
+            .. ownEditor
+                .DockHost.Factory.EnumerateTools()
+                .Select(tool => tool.ToolContext)
+                .OfType<WebBrowserTabViewModel>(),
+        ];
 
         Assert.Multiple(() =>
         {
             Assert.That(opened["sceneId"]!.GetValue<string>(), Is.EqualTo(ownScene.Id.Value.ToString()));
             Assert.That(ownTabs.Select(tab => tab.Agent.Id), Is.EqualTo(new[] { tabId }));
-            Assert.That(shownEditor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
-                .OfType<WebBrowserTabViewModel>(), Is.Empty);
+            Assert.That(
+                shownEditor
+                    .DockHost.Factory.EnumerateTools()
+                    .Select(tool => tool.ToolContext)
+                    .OfType<WebBrowserTabViewModel>(),
+                Is.Empty
+            );
             Assert.That(listed, Is.EqualTo(new[] { tabId }));
             Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(shown));
         });
 
         Success(await client.CallToolAsync("close_browser_tab", new Dictionary<string, object?> { ["tabId"] = tabId }));
-        Assert.That(ownEditor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
-            .OfType<WebBrowserTabViewModel>(), Is.Empty);
+        Assert.That(
+            ownEditor
+                .DockHost.Factory.EnumerateTools()
+                .Select(tool => tool.ToolContext)
+                .OfType<WebBrowserTabViewModel>(),
+            Is.Empty
+        );
     }
 
     [AvaloniaTest]
@@ -714,9 +1007,18 @@ public sealed class BrowserAgentToolsTests
         var scene = new Scene { Uri = new Uri(Path.Combine(root.Path, "scene.scene")) };
         project.Items.Add(scene);
         var editor = new BrowserEditorContext(scene);
-        using var vm = new WebBrowserTabViewModel(editor, s_page, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        using var vm = new WebBrowserTabViewModel(
+            editor,
+            s_page,
+            new BrowserProfile(Path.Combine(root.Path, "profile.json"))
+        );
         using var view = CreateView(vm, _ => "{}");
-        var window = new Window { Content = view, Width = 480, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 420,
+        };
         try
         {
             window.Show();
@@ -736,7 +1038,10 @@ public sealed class BrowserAgentToolsTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(saved.State, Is.EqualTo(BrowserDownloadState.Completed), saved.Error);
-                    Assert.That(saved.FilePath, Is.EqualTo(Path.Combine(root.Path, "resources", "downloads", "rain.mp3")));
+                    Assert.That(
+                        saved.FilePath,
+                        Is.EqualTo(Path.Combine(root.Path, "resources", "downloads", "rain.mp3"))
+                    );
                     Assert.That(File.Exists(saved.FilePath), Is.True);
                     Assert.That(saved.ReceivedBytes, Is.EqualTo(3));
                     Assert.That(saved.IsReported, Is.False);
@@ -751,8 +1056,14 @@ public sealed class BrowserAgentToolsTests
             await using (EditorBrowserPage page = await AcquireAsync())
             {
                 Assert.That(await page.ReadOfferedDownloadAsync(default), Is.EqualTo("wind.mp3"));
-                ReconcileException busy = (await Assert.ThrowsAsync<ReconcileException>(
-                    async () => await page.StartDownloadAsync(new BrowserDownloadRequest(new Uri("https://a.example/b.mp3")), default)))!;
+                ReconcileException busy = (
+                    await Assert.ThrowsAsync<ReconcileException>(async () =>
+                        await page.StartDownloadAsync(
+                            new BrowserDownloadRequest(new Uri("https://a.example/b.mp3")),
+                            default
+                        )
+                    )
+                )!;
                 Assert.That(busy.Error.Code, Is.EqualTo(ErrorCode.BrowserDownloadFailed));
                 await page.StartDownloadAsync(null, default);
                 BrowserDownload taken = await FinishAsync(page);
@@ -772,7 +1083,11 @@ public sealed class BrowserAgentToolsTests
             await using (EditorBrowserPage page = await AcquireAsync())
             {
                 await page.StartDownloadAsync(null, default);
-                view.OnGeneratedDownloadRequested(null, "slow.mp3", new MemoryDownloadSource("slow.mp3", endless: true));
+                view.OnGeneratedDownloadRequested(
+                    null,
+                    "slow.mp3",
+                    new MemoryDownloadSource("slow.mp3", endless: true)
+                );
                 await HeadlessTestHelpers.WaitUntilAsync(() => ((IBrowserTabAgentPage)view).Download!.IsRunning);
                 Assert.That((await page.ReadDownloadAsync(default)).State, Is.EqualTo(BrowserDownloadState.Running));
                 vm.Agent.Stop();
@@ -792,16 +1107,26 @@ public sealed class BrowserAgentToolsTests
             view.OnGeneratedDownloadRequested(null, "next.mp3", new MemoryDownloadSource("next.mp3"));
             await HeadlessTestHelpers.WaitUntilAsync(() => options.IsOpen);
 
-            Assert.That(Directory.GetFiles(Path.Combine(root.Path, "resources", "downloads")).Select(Path.GetFileName),
-                Is.EquivalentTo(new[] { "rain.mp3", "wind.mp3" }));
+            Assert.That(
+                Directory.GetFiles(Path.Combine(root.Path, "resources", "downloads")).Select(Path.GetFileName),
+                Is.EquivalentTo(new[] { "rain.mp3", "wind.mp3" })
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         async Task<EditorBrowserPage> AcquireAsync(bool allow = false)
         {
-            if (allow) BrowserAgentPermissions.Allow(vm.Profile, always: false);
-            return new(vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
-                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true), () => null);
+            if (allow)
+                BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            return new(
+                vm,
+                await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true),
+                () => null
+            );
         }
 
         static async Task<BrowserDownload> FinishAsync(EditorBrowserPage page)
@@ -810,7 +1135,8 @@ public sealed class BrowserAgentToolsTests
             for (int i = 0; i < 200; i++)
             {
                 download = await page.ReadDownloadAsync(default);
-                if (download.State is BrowserDownloadState.Completed or BrowserDownloadState.Failed) return download;
+                if (download.State is BrowserDownloadState.Completed or BrowserDownloadState.Failed)
+                    return download;
                 await Task.Delay(20);
             }
 
@@ -822,25 +1148,35 @@ public sealed class BrowserAgentToolsTests
     {
         public bool IsGenerated => true;
 
-        public async Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress, CancellationToken cancellationToken)
+        public async Task<string> SaveAsync(
+            string directory,
+            IProgress<(long Received, long? Total)>? progress,
+            CancellationToken cancellationToken
+        )
         {
-            if (endless) await Task.Delay(Timeout.Infinite, cancellationToken);
+            if (endless)
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             await using var input = new MemoryStream([1, 2, 3]);
-            return await BrowserMediaDownload.SaveAsync(input, directory, name, progress, cancellationToken, input.Length);
+            return await BrowserMediaDownload.SaveAsync(
+                input,
+                directory,
+                name,
+                progress,
+                cancellationToken,
+                input.Length
+            );
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 
-    private static WebBrowserTabView CreateView(WebBrowserTabViewModel vm, Func<string, string?> page)
-        => new(uri => new NativeWebView { Source = uri }, () => (true, null, false))
+    private static WebBrowserTabView CreateView(WebBrowserTabViewModel vm, Func<string, string?> page) =>
+        new(uri => new NativeWebView { Source = uri }, () => (true, null, false))
         {
             PageScriptRunner = script => Task.FromResult(page(script)),
-            DataContext = vm
+            DataContext = vm,
         };
 
-    private static void Click(WebBrowserTabView view, string name)
-        => view.FindControl<Button>(name)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(WebBrowserTabView view, string name) =>
+        view.FindControl<Button>(name)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 }

@@ -16,7 +16,10 @@ public sealed class ToolErrorMapperTests
         {
             Assert.That(error.Code, Is.EqualTo("internal_error"));
             Assert.That(error.Message, Does.Contain(nameof(ArgumentOutOfRangeException)));
-            Assert.That(error.Message, Does.Contain($"{nameof(ToolErrorMapperTests)}.{nameof(ThrowArgumentOutOfRange)}"));
+            Assert.That(
+                error.Message,
+                Does.Contain($"{nameof(ToolErrorMapperTests)}.{nameof(ThrowArgumentOutOfRange)}")
+            );
             Assert.That(error.Message, Does.Contain("parameter 'duration'"));
             Assert.That(error.Hint, Does.Contain("server log"));
         });
@@ -33,8 +36,9 @@ public sealed class ToolErrorMapperTests
     [Test]
     public void Unmapped_argument_exception_shows_the_parameter_name_as_given()
     {
-        ToolError error = ToolErrorMapper.Map(Catch(
-            () => throw new ArgumentException("Invalid argument.", "frames[0].duration")));
+        ToolError error = ToolErrorMapper.Map(
+            Catch(() => throw new ArgumentException("Invalid argument.", "frames[0].duration"))
+        );
 
         Assert.Multiple(() =>
         {
@@ -48,7 +52,9 @@ public sealed class ToolErrorMapperTests
     {
         string secret = Path.Combine(Path.GetTempPath(), "secret-project.bep");
 
-        ToolError error = ToolErrorMapper.Map(Catch(() => throw new InvalidOperationException($"Cannot open '{secret}'.")));
+        ToolError error = ToolErrorMapper.Map(
+            Catch(() => throw new InvalidOperationException($"Cannot open '{secret}'."))
+        );
 
         Assert.Multiple(() =>
         {
@@ -61,10 +67,17 @@ public sealed class ToolErrorMapperTests
     [TestCase(16384, true)]
     [TestCase(null, false)]
     [TestCase(null, true)]
-    public void Allocation_failure_exposes_the_device_size_and_limit_without_inner_exception_text(int? limit, bool wrapped)
+    public void Allocation_failure_exposes_the_device_size_and_limit_without_inner_exception_text(
+        int? limit,
+        bool wrapped
+    )
     {
         string secret = Path.Combine(Path.GetTempPath(), "secret-project.bep");
-        var allocation = new RenderTargetAllocationException(new PixelSize(16385, 9216), limit, new IOException(secret));
+        var allocation = new RenderTargetAllocationException(
+            new PixelSize(16385, 9216),
+            limit,
+            new IOException(secret)
+        );
         Exception exception = wrapped ? new AggregateException(secret, allocation) : allocation;
 
         ToolError error = ToolErrorMapper.Map(exception);
@@ -86,7 +99,8 @@ public sealed class ToolErrorMapperTests
         string kept = Path.Combine(Path.GetTempPath(), ".beutl-output-0", "movie.mp4");
 
         ToolError error = ToolErrorMapper.Map(
-            new Beutl.IO.StagedOutputFile.UnpublishedOutputException(kept, new IOException("in use")));
+            new Beutl.IO.StagedOutputFile.UnpublishedOutputException(kept, new IOException("in use"))
+        );
 
         Assert.Multiple(() =>
         {

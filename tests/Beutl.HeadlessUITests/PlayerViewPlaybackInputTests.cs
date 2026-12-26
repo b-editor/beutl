@@ -5,7 +5,6 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
-
 using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
@@ -24,9 +23,7 @@ using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using Bitmap = Beutl.Media.Bitmap;
 using Vector3 = System.Numerics.Vector3;
 
@@ -40,11 +37,19 @@ public partial class PlayerViewPlaybackInputTests
     [TestCase(MouseButton.Left, false)]
     [TestCase(MouseButton.Left, true)]
     [TestCase(MouseButton.Middle, false)]
-    public async Task Preview_input_during_playback_does_not_wait_for_the_render_thread(MouseButton button, bool handMode)
+    public async Task Preview_input_during_playback_does_not_wait_for_the_render_thread(
+        MouseButton button,
+        bool handMode
+    )
     {
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         using var release = new CancellationTokenSource();
         Task? render = null;
         try
@@ -68,17 +73,29 @@ public partial class PlayerViewPlaybackInputTests
             window.MouseDown(point, button);
             bool returnedWhileRendering = !release.IsCancellationRequested;
             if (handMode || button == MouseButton.Middle)
-                window.MouseMove(point + new Vector(20, 10), button == MouseButton.Middle
-                    ? RawInputModifiers.MiddleMouseButton : RawInputModifiers.LeftMouseButton);
+                window.MouseMove(
+                    point + new Vector(20, 10),
+                    button == MouseButton.Middle
+                        ? RawInputModifiers.MiddleMouseButton
+                        : RawInputModifiers.LeftMouseButton
+                );
             window.MouseUp(point + new Vector(20, 10), button);
 
             Assert.Multiple(() =>
             {
-                Assert.That(returnedWhileRendering, Is.True, "Preview input must return while the playback producer still owns the render thread.");
+                Assert.That(
+                    returnedWhileRendering,
+                    Is.True,
+                    "Preview input must return while the playback producer still owns the render thread."
+                );
                 Assert.That(editor.Player.IsPlaying.Value, Is.True);
                 Assert.That(selection.SelectedObject.Value, Is.SameAs(selected));
                 if (handMode || button == MouseButton.Middle)
-                    Assert.That(editor.Player.FrameMatrix.Value, Is.Not.EqualTo(startMatrix), "Panning must remain available during playback.");
+                    Assert.That(
+                        editor.Player.FrameMatrix.Value,
+                        Is.Not.EqualTo(startMatrix),
+                        "Panning must remain available during playback."
+                    );
             });
             Capture(window, $"playing-{button}-{handMode}");
         }
@@ -97,7 +114,10 @@ public partial class PlayerViewPlaybackInputTests
     [TestCase(MouseButton.Right, false)]
     [TestCase(MouseButton.Left, true)]
     [TestCase(MouseButton.Right, true)]
-    public async Task Camera_input_during_playback_does_not_wait_for_the_render_thread(MouseButton button, bool selectedScene)
+    public async Task Camera_input_during_playback_does_not_wait_for_the_render_thread(
+        MouseButton button,
+        bool selectedScene
+    )
     {
         EditViewModel editor = await OpenEditor();
         Scene3D? scene = selectedScene ? await Add3DScene(editor) : null;
@@ -109,7 +129,12 @@ public partial class PlayerViewPlaybackInputTests
             scene.GizmoMode.Value = GizmoMode.Translate;
         }
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         using var release = new CancellationTokenSource();
         Task? render = null;
         try
@@ -134,7 +159,11 @@ public partial class PlayerViewPlaybackInputTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(returnedWhileRendering, Is.True, "Camera input must not wait for playback to release the render thread.");
+                Assert.That(
+                    returnedWhileRendering,
+                    Is.True,
+                    "Camera input must not wait for playback to release the render thread."
+                );
                 Assert.That(selection.SelectedObject.Value, Is.SameAs(selected));
                 Assert.That(editor.Player.IsPlaying.Value, Is.True);
                 if (scene != null)
@@ -148,7 +177,8 @@ public partial class PlayerViewPlaybackInputTests
         finally
         {
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null)
+                await render.WaitAsync(TimeSpan.FromSeconds(5));
             await editor.Player.Pause();
             window.Close();
         }
@@ -165,7 +195,12 @@ public partial class PlayerViewPlaybackInputTests
         var camera = scene.Camera.Value!;
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         using var release = new CancellationTokenSource();
         Task? render = null;
         Point point = default;
@@ -183,8 +218,11 @@ public partial class PlayerViewPlaybackInputTests
             window.MouseMove(point + new Vector(12, 8), modifiers);
             Vector3 position = cube.Position.Value;
             Vector3 target = camera.Target.Value;
-            Assert.That(button == MouseButton.Left ? position != originalPosition : target != originalTarget,
-                Is.True, "The drag must actually edit the object or camera before playback starts.");
+            Assert.That(
+                button == MouseButton.Left ? position != originalPosition : target != originalTarget,
+                Is.True,
+                "The drag must actually edit the object or camera before playback starts."
+            );
 
             editor.Player.IsPlaying.Value = true;
             HeadlessTestHelpers.Settle();
@@ -195,7 +233,11 @@ public partial class PlayerViewPlaybackInputTests
             bool returnedWhileRendering = !release.IsCancellationRequested;
             Assert.Multiple(() =>
             {
-                Assert.That(returnedWhileRendering, Is.True, "An existing drag must not query the renderer during playback.");
+                Assert.That(
+                    returnedWhileRendering,
+                    Is.True,
+                    "An existing drag must not query the renderer during playback."
+                );
                 Assert.That(cube.Position.Value, Is.EqualTo(position));
                 Assert.That(camera.Target.Value, Is.EqualTo(target));
             });
@@ -208,7 +250,11 @@ public partial class PlayerViewPlaybackInputTests
             window.MouseUp(point, button);
             Assert.Multiple(() =>
             {
-                Assert.That(cube.Position.Value, Is.EqualTo(position), "The old drag must not resume after playback stops.");
+                Assert.That(
+                    cube.Position.Value,
+                    Is.EqualTo(position),
+                    "The old drag must not resume after playback stops."
+                );
                 Assert.That(camera.Target.Value, Is.EqualTo(target));
             });
 
@@ -216,13 +262,18 @@ public partial class PlayerViewPlaybackInputTests
             Assert.Multiple(() =>
             {
                 Assert.That(cube.Position.Value, Is.EqualTo(originalPosition));
-                Assert.That(camera.Target.Value, Is.EqualTo(originalTarget), "Playback must finish the edit as one undoable gesture.");
+                Assert.That(
+                    camera.Target.Value,
+                    Is.EqualTo(originalTarget),
+                    "Playback must finish the edit as one undoable gesture."
+                );
             });
         }
         finally
         {
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null)
+                await render.WaitAsync(TimeSpan.FromSeconds(5));
             window.MouseUp(point, button);
             await editor.Player.Pause();
             window.Close();
@@ -243,7 +294,12 @@ public partial class PlayerViewPlaybackInputTests
         var camera = scene.Camera.Value!;
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         Point point = default;
         try
         {
@@ -259,7 +315,11 @@ public partial class PlayerViewPlaybackInputTests
                 await Task.Delay(25);
                 HeadlessTestHelpers.Settle();
             }
-            Assert.That(camera.Position.Value, Is.Not.EqualTo(originalPosition), "The movement timer must be running before playback.");
+            Assert.That(
+                camera.Position.Value,
+                Is.Not.EqualTo(originalPosition),
+                "The movement timer must be running before playback."
+            );
 
             editor.Player.IsPlaying.Value = true;
             HeadlessTestHelpers.Settle();
@@ -272,7 +332,11 @@ public partial class PlayerViewPlaybackInputTests
             HeadlessTestHelpers.Settle();
             await Task.Delay(80);
             HeadlessTestHelpers.Settle();
-            Assert.That(camera.Position.Value, Is.EqualTo(position), "Held movement keys must not restart the old session after playback stops.");
+            Assert.That(
+                camera.Position.Value,
+                Is.EqualTo(position),
+                "Held movement keys must not restart the old session after playback stops."
+            );
         }
         finally
         {
@@ -294,7 +358,12 @@ public partial class PlayerViewPlaybackInputTests
         var camera = scene.Camera.Value!;
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         Point point = default;
         try
         {
@@ -312,8 +381,11 @@ public partial class PlayerViewPlaybackInputTests
             window.MouseMove(point + new Vector(20, 10), HeldButton(button));
             window.MouseUp(point, button);
 
-            Assert.That(button == MouseButton.Left ? cube.Position.Value != position : camera.Target.Value != target,
-                Is.True, "Object selection and camera control must be available while paused.");
+            Assert.That(
+                button == MouseButton.Left ? cube.Position.Value != position : camera.Target.Value != target,
+                Is.True,
+                "Object selection and camera control must be available while paused."
+            );
             Capture(window, $"camera-stopped-{button}");
         }
         finally
@@ -331,10 +403,14 @@ public partial class PlayerViewPlaybackInputTests
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
         var camera = scene.Camera.Value!;
-        editor.GetRequiredService<IEditorSelection>().Select(
-            selectedScene ? editor.Scene.Children.Single() : null);
+        editor.GetRequiredService<IEditorSelection>().Select(selectedScene ? editor.Scene.Children.Single() : null);
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -349,8 +425,11 @@ public partial class PlayerViewPlaybackInputTests
             Assert.Multiple(() =>
             {
                 Assert.That(movement, Is.Not.EqualTo(Vector3.Zero), "The wheel must move the camera.");
-                Assert.That(Vector3.Distance(camera.Target.Value - target, movement), Is.LessThan(1e-3f),
-                    "The target moves with the camera.");
+                Assert.That(
+                    Vector3.Distance(camera.Target.Value - target, movement),
+                    Is.LessThan(1e-3f),
+                    "The target moves with the camera."
+                );
             });
 
             editor.HistoryManager.Undo();
@@ -374,7 +453,12 @@ public partial class PlayerViewPlaybackInputTests
         var camera = scene.Camera.Value!;
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -412,7 +496,12 @@ public partial class PlayerViewPlaybackInputTests
             scene.Camera.Value = new OrthographicCamera();
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -461,7 +550,12 @@ public partial class PlayerViewPlaybackInputTests
         await Add3DScene(editor);
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         int entries;
         try
         {
@@ -488,7 +582,12 @@ public partial class PlayerViewPlaybackInputTests
         var camera = scene.Camera.Value!;
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         Point point = default;
         try
         {
@@ -502,8 +601,11 @@ public partial class PlayerViewPlaybackInputTests
             window.MouseMove(point + new Vector(20, 10), RawInputModifiers.RightMouseButton);
             window.MouseWheel(point + new Vector(20, 10), new Vector(0, 1), RawInputModifiers.RightMouseButton);
 
-            Assert.That(camera.Position.Value, Is.EqualTo(position),
-                "A wheel step during an orbit would be committed together with the unfinished orbit.");
+            Assert.That(
+                camera.Position.Value,
+                Is.EqualTo(position),
+                "A wheel step during an orbit would be committed together with the unfinished orbit."
+            );
 
             window.MouseUp(point + new Vector(20, 10), MouseButton.Right);
             window.MouseWheel(point, new Vector(0, 1));
@@ -524,7 +626,12 @@ public partial class PlayerViewPlaybackInputTests
         Object3D cube = scene.Objects.Single();
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         using var release = new CancellationTokenSource();
         Task? render = null;
         TimeSpan wait = PlayerView.RenderThreadWait;
@@ -548,13 +655,18 @@ public partial class PlayerViewPlaybackInputTests
             await render.WaitAsync(TimeSpan.FromMinutes(1));
             PlayerView.RenderThreadWait = wait;
             window.MouseMove(point + new Vector(60, 20), RawInputModifiers.LeftMouseButton);
-            Assert.That(cube.Position.Value, Is.Not.EqualTo(position), "A move the render thread answers goes through.");
+            Assert.That(
+                cube.Position.Value,
+                Is.Not.EqualTo(position),
+                "A move the render thread answers goes through."
+            );
         }
         finally
         {
             PlayerView.RenderThreadWait = wait;
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null)
+                await render.WaitAsync(TimeSpan.FromSeconds(5));
             window.MouseUp(point, MouseButton.Left);
             window.Close();
         }
@@ -565,20 +677,41 @@ public partial class PlayerViewPlaybackInputTests
     {
         EditViewModel editor = await OpenEditor();
         var shape = new RectShape();
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => shape))], CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.FromSeconds(1),
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => shape)
+                    ),
+                ],
+                CancellationToken.None
+            );
         Element element = editor.Scene.Children.Single();
         editor.GetRequiredService<IEditorSelection>().Select(element);
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2));
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         IPointer? captured = null;
         Point point = default;
         try
         {
             await PreparePreview(view, window);
-            view.FindControl<Panel>("framePanel")!.AddHandler(InputElement.PointerPressedEvent,
-                (_, e) => captured = e.Pointer, RoutingStrategies.Bubble, handledEventsToo: true);
+            view.FindControl<Panel>("framePanel")!
+                .AddHandler(
+                    InputElement.PointerPressedEvent,
+                    (_, e) => captured = e.Pointer,
+                    RoutingStrategies.Bubble,
+                    handledEventsToo: true
+                );
             int index = editor.HistoryManager.CurrentIndex;
             point = PreviewCenter(view, window);
 
@@ -586,7 +719,11 @@ public partial class PlayerViewPlaybackInputTests
             MediaTime nudged = element.Start.Value;
             window.MouseDown(point, MouseButton.Left);
             window.MouseMove(point + new Vector(20, 10), RawInputModifiers.LeftMouseButton);
-            Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(index + 1), "The move commits the nudge before it writes.");
+            Assert.That(
+                editor.HistoryManager.CurrentIndex,
+                Is.EqualTo(index + 1),
+                "The move commits the nudge before it writes."
+            );
             Assert.That(editor.HistoryManager.HasPendingOperations, Is.True, "The move must have changed the shape.");
             captured!.Capture(null);
             HeadlessTestHelpers.Render();
@@ -611,13 +748,29 @@ public partial class PlayerViewPlaybackInputTests
     {
         EditViewModel editor = await OpenEditor();
         var shape = new RectShape();
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => shape))], CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.FromSeconds(1),
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => shape)
+                    ),
+                ],
+                CancellationToken.None
+            );
         Element element = editor.Scene.Children.Single();
         editor.GetRequiredService<IEditorSelection>().Select(element);
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2));
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         Point point = default;
         try
         {
@@ -629,7 +782,11 @@ public partial class PlayerViewPlaybackInputTests
             window.MouseDown(point, MouseButton.Left);
             window.MouseMove(point + new Vector(20, 10), RawInputModifiers.LeftMouseButton);
             Assert.That(editor.HistoryManager.HasPendingOperations, Is.True);
-            Assert.That(CoreSerializer.SerializeToJsonString(shape), Is.Not.EqualTo(placed), "The move must have changed the shape.");
+            Assert.That(
+                CoreSerializer.SerializeToJsonString(shape),
+                Is.Not.EqualTo(placed),
+                "The move must have changed the shape."
+            );
 
             Assert.That(await editor.UndoAsync(), Is.True);
 
@@ -657,7 +814,12 @@ public partial class PlayerViewPlaybackInputTests
         Object3D cube = scene.Objects.Single();
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         using var release = new CancellationTokenSource();
         Task? render = null;
         TimeSpan wait = PlayerView.RenderThreadWait;
@@ -683,7 +845,8 @@ public partial class PlayerViewPlaybackInputTests
         {
             PlayerView.RenderThreadWait = wait;
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null)
+                await render.WaitAsync(TimeSpan.FromSeconds(5));
             window.Close();
         }
     }
@@ -733,7 +896,12 @@ public partial class PlayerViewPlaybackInputTests
 
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -763,13 +931,29 @@ public partial class PlayerViewPlaybackInputTests
         var clicked = new RectShape();
         clicked.Width.Value = 400;
         clicked.Height.Value = 300;
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => aside))], CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => aside)
+                    ),
+                ],
+                CancellationToken.None
+            );
         Element element = editor.Scene.Children.Single();
         element.Objects.Add(clicked);
         var selection = editor.GetRequiredService<IEditorSelection>();
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         using var release = new CancellationTokenSource();
         Task? render = null;
         TimeSpan wait = PlayerView.RenderThreadWait;
@@ -782,7 +966,11 @@ public partial class PlayerViewPlaybackInputTests
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
             UpdateHandles();
-            Assert.That(view.transformHandlesOverlay.Drawable, Is.SameAs(clicked), "The first press must put the handles on the drawable it hit.");
+            Assert.That(
+                view.transformHandlesOverlay.Drawable,
+                Is.SameAs(clicked),
+                "The first press must put the handles on the drawable it hit."
+            );
             PlayerView.RenderThreadWait = TimeSpan.FromMilliseconds(50);
             render = await BlockRenderThreadAsync(release);
 
@@ -800,7 +988,8 @@ public partial class PlayerViewPlaybackInputTests
         {
             PlayerView.RenderThreadWait = wait;
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null)
+                await render.WaitAsync(TimeSpan.FromSeconds(5));
             window.Close();
         }
 
@@ -858,8 +1047,19 @@ public partial class PlayerViewPlaybackInputTests
         scene.RenderWidth.Value = 640;
         scene.RenderHeight.Value = 480;
         scene.Objects.Add(new Cube3D());
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => scene))], CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(4),
+                        0,
+                        new ElementSource.EngineObject(() => scene)
+                    ),
+                ],
+                CancellationToken.None
+            );
         return scene;
     }
 
@@ -872,8 +1072,8 @@ public partial class PlayerViewPlaybackInputTests
         Assert.That(view.image.Bounds.Width, Is.GreaterThan(0), "The click must reach the preview hit-test path.");
     }
 
-    private static Point PreviewCenter(PlayerView view, Window window)
-        => view.image.TranslatePoint(new Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!.Value;
+    private static Point PreviewCenter(PlayerView view, Window window) =>
+        view.image.TranslatePoint(new Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!.Value;
 
     // Returns once a job holds the render thread. The job keeps it until release is canceled.
     private static async Task<Task> BlockRenderThreadAsync(CancellationTokenSource release)
@@ -892,15 +1092,28 @@ public partial class PlayerViewPlaybackInputTests
     public async Task Preview_selection_is_available_after_playback_stops()
     {
         EditViewModel editor = await OpenEditor();
-        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(4),
-            Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        await editor
+            .GetRequiredService<IElementAdder>()
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        Start: MediaTime.Zero,
+                        Length: MediaTime.FromSeconds(4),
+                        Layer: 0,
+                        Source: new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ],
+                CancellationToken.None
+            );
         var selection = editor.GetRequiredService<IEditorSelection>();
         selection.Select(null);
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 800, Height = 600 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 800,
+            Height = 600,
+        };
         try
         {
             await PreparePreview(view, window);
@@ -917,15 +1130,19 @@ public partial class PlayerViewPlaybackInputTests
             Assert.That(selection.SelectedObject.Value, Is.SameAs(editor.Scene.Children.Single()));
             Capture(window, "stopped-selection");
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
-    private static async Task<EditViewModel> OpenEditor()
-        => (await TestShell.OpenNewSceneAsync("preview-playback-input")).Editor;
+    private static async Task<EditViewModel> OpenEditor() =>
+        (await TestShell.OpenNewSceneAsync("preview-playback-input")).Editor;
 
     private static void Capture(Window window, string name)
     {
-        if (Environment.GetEnvironmentVariable("BEUTL_PLAYER_INPUT_CAPTURE") is not { Length: > 0 } directory) return;
+        if (Environment.GetEnvironmentVariable("BEUTL_PLAYER_INPUT_CAPTURE") is not { Length: > 0 } directory)
+            return;
         Directory.CreateDirectory(directory);
         using var image = window.CaptureRenderedFrame();
         image?.Save(Path.Combine(directory, $"{name}.png"), PngBitmapEncoderOptions.Default);

@@ -13,6 +13,7 @@ internal sealed class XAudio2AudioSink : IAudioSink, IDisposable
     private readonly AudioChannelMatrix? _outputMatrix;
     private readonly bool _useLayout;
     private readonly XAudioBuffer[] _buffers;
+
     // Buffers submitted to the voice, oldest first.
     private readonly Queue<XAudioBuffer> _submitted = new();
     private int _nextUnqueued;

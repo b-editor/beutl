@@ -11,15 +11,14 @@ public enum CaptionValidationIssueKind
 }
 
 /// <param name="CueIndex">The zero-based index of the cue containing the issue.</param>
-public sealed record CaptionValidationIssue(
-    CaptionValidationIssueKind Kind,
-    int CueIndex);
+public sealed record CaptionValidationIssue(CaptionValidationIssueKind Kind, int CueIndex);
 
 public static class CaptionDocumentValidator
 {
     public static IReadOnlyList<CaptionValidationIssue> Validate(
         CaptionDocument document,
-        CaptionTextConstraints? textConstraints = null)
+        CaptionTextConstraints? textConstraints = null
+    )
     {
         ArgumentNullException.ThrowIfNull(document);
 
@@ -33,42 +32,32 @@ public static class CaptionDocumentValidator
         return issues.AsReadOnly();
     }
 
-    private static void ValidateTimingAndOrder(
-        CaptionDocument document,
-        List<CaptionValidationIssue> issues)
+    private static void ValidateTimingAndOrder(CaptionDocument document, List<CaptionValidationIssue> issues)
     {
         for (int i = 0; i < document.Count; i++)
         {
             CaptionCue cue = document[i];
             if (cue.Start < TimeSpan.Zero)
             {
-                issues.Add(new CaptionValidationIssue(
-                    CaptionValidationIssueKind.NegativeStart,
-                    i));
+                issues.Add(new CaptionValidationIssue(CaptionValidationIssueKind.NegativeStart, i));
             }
 
             if (cue.End <= cue.Start)
             {
-                issues.Add(new CaptionValidationIssue(
-                    CaptionValidationIssueKind.EndNotAfterStart,
-                    i));
+                issues.Add(new CaptionValidationIssue(CaptionValidationIssueKind.EndNotAfterStart, i));
             }
 
             if (i > 0 && cue.Start < document[i - 1].Start)
             {
-                issues.Add(new CaptionValidationIssue(
-                    CaptionValidationIssueKind.OutOfOrder,
-                    i));
+                issues.Add(new CaptionValidationIssue(CaptionValidationIssueKind.OutOfOrder, i));
             }
         }
     }
 
-    private static void ValidateOverlaps(
-        CaptionDocument document,
-        List<CaptionValidationIssue> issues)
+    private static void ValidateOverlaps(CaptionDocument document, List<CaptionValidationIssue> issues)
     {
-        (CaptionCue Cue, int Index)[] ordered = document.Cues
-            .Select((cue, index) => (cue, index))
+        (CaptionCue Cue, int Index)[] ordered = document
+            .Cues.Select((cue, index) => (cue, index))
             .Where(item => item.cue.Start >= TimeSpan.Zero && item.cue.End > item.cue.Start)
             .OrderBy(item => item.cue.Start)
             .ThenBy(item => item.cue.End)
@@ -84,9 +73,7 @@ public static class CaptionDocumentValidator
             (CaptionCue cue, int index) = ordered[i];
             if (cue.Start < greatestEnd)
             {
-                issues.Add(new CaptionValidationIssue(
-                    CaptionValidationIssueKind.Overlap,
-                    index));
+                issues.Add(new CaptionValidationIssue(CaptionValidationIssueKind.Overlap, index));
             }
 
             if (cue.End > greatestEnd)
@@ -99,16 +86,15 @@ public static class CaptionDocumentValidator
     private static void ValidateText(
         CaptionDocument document,
         CaptionTextConstraints constraints,
-        List<CaptionValidationIssue> issues)
+        List<CaptionValidationIssue> issues
+    )
     {
         for (int cueIndex = 0; cueIndex < document.Count; cueIndex++)
         {
             string[] lines = CaptionTextUtilities.GetLines(document[cueIndex].Text);
             if (lines.Length > constraints.MaximumLineCount)
             {
-                issues.Add(new CaptionValidationIssue(
-                    CaptionValidationIssueKind.TooManyLines,
-                    cueIndex));
+                issues.Add(new CaptionValidationIssue(CaptionValidationIssueKind.TooManyLines, cueIndex));
             }
 
             for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
@@ -116,9 +102,7 @@ public static class CaptionDocumentValidator
                 int lineLength = CaptionTextUtilities.GetTextElementCount(lines[lineIndex]);
                 if (lineLength > constraints.MaximumLineLength)
                 {
-                    issues.Add(new CaptionValidationIssue(
-                        CaptionValidationIssueKind.LineTooLong,
-                        cueIndex));
+                    issues.Add(new CaptionValidationIssue(CaptionValidationIssueKind.LineTooLong, cueIndex));
                 }
             }
         }

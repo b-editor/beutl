@@ -1,5 +1,4 @@
 ﻿using System.Runtime.InteropServices;
-
 using Beutl.Graphics.Effects;
 using Beutl.Media;
 
@@ -8,6 +7,7 @@ namespace Beutl.Graphics.Particles;
 internal sealed class ParticleSimulator
 {
     private const float FixedDeltaTime = 1f / 60f;
+
     // One TimeSpan tick (100 ns) is at most 6e-6 of a 60 Hz step, so 8e-6 absorbs frame-grid
     // truncation while genuine near-boundary timestamps from off-60 rational rates (a 60001/1000
     // fps frame sits ~1.7e-5 steps early) are never snapped.
@@ -138,7 +138,8 @@ internal sealed class ParticleSimulator
             ref Particle p = ref _particles[_aliveCount];
             p.BirthTime = currentTime;
             p.Lifetime = settings.Lifetime + (rng.NextSingle() * 2f - 1f) * settings.LifetimeRandom;
-            if (p.Lifetime < 0.01f) p.Lifetime = 0.01f;
+            if (p.Lifetime < 0.01f)
+                p.Lifetime = 0.01f;
 
             SpawnPosition(rng, settings.EmitterShape, settings.EmitterWidth, settings.EmitterHeight, out p.X, out p.Y);
 
@@ -148,7 +149,8 @@ internal sealed class ParticleSimulator
             p.VelocityY = MathF.Sin(angle) * spd;
 
             p.BaseSize = settings.ParticleSize + (rng.NextSingle() * 2f - 1f) * settings.SizeRandom;
-            if (p.BaseSize < 0) p.BaseSize = 0;
+            if (p.BaseSize < 0)
+                p.BaseSize = 0;
 
             p.BaseOpacity = settings.ParticleOpacity;
             p.BaseColor = settings.ParticleColor;
@@ -185,7 +187,8 @@ internal sealed class ParticleSimulator
             if (settings.AirResistance > 0)
             {
                 float factor = 1f - settings.AirResistance * dt;
-                if (factor < 0) factor = 0;
+                if (factor < 0)
+                    factor = 0;
                 p.VelocityX *= factor;
                 p.VelocityY *= factor;
             }
@@ -194,10 +197,12 @@ internal sealed class ParticleSimulator
             {
                 float nx = _noise.Perlin(
                     p.X * settings.TurbulenceScale + currentTime * settings.TurbulenceSpeed,
-                    p.Y * settings.TurbulenceScale + settings.Seed);
+                    p.Y * settings.TurbulenceScale + settings.Seed
+                );
                 float ny = _noise.Perlin(
                     p.Y * settings.TurbulenceScale + settings.Seed,
-                    p.X * settings.TurbulenceScale + currentTime * settings.TurbulenceSpeed);
+                    p.X * settings.TurbulenceScale + currentTime * settings.TurbulenceSpeed
+                );
                 p.VelocityX += (nx - 0.5f) * 2f * settings.TurbulenceStrength * dt;
                 p.VelocityY += (ny - 0.5f) * 2f * settings.TurbulenceStrength * dt;
             }
@@ -210,7 +215,8 @@ internal sealed class ParticleSimulator
             float t = age / p.Lifetime;
             p.CurrentSize = p.BaseSize * (1f + (settings.EndSizeMultiplier - 1f) * t);
             p.CurrentOpacity = p.BaseOpacity * (1f + (settings.EndOpacityMultiplier - 1f) * t);
-            if (p.CurrentOpacity < 0) p.CurrentOpacity = 0;
+            if (p.CurrentOpacity < 0)
+                p.CurrentOpacity = 0;
 
             if (settings.UseEndColor)
             {
@@ -230,9 +236,7 @@ internal sealed class ParticleSimulator
 
     internal static int ResolveTargetStep(double time)
     {
-        double timeUlp = Math.Max(
-            Math.Abs(Math.BitIncrement(time) - time),
-            Math.Abs(time - Math.BitDecrement(time)));
+        double timeUlp = Math.Max(Math.Abs(Math.BitIncrement(time) - time), Math.Abs(time - Math.BitDecrement(time)));
         return SnapToStep(time * 60d, timeUlp, MaximumSnapTolerance);
     }
 
@@ -249,9 +253,8 @@ internal sealed class ParticleSimulator
         // the float-relative tolerance so early timestamps snap as reliably as later ones.
         double snapTolerance = Math.Min(
             maxTolerance,
-            Math.Max(
-                TickTruncationStepTolerance,
-                (timeUlp * 60d) + (arithmeticUlp * 2d)));
+            Math.Max(TickTruncationStepTolerance, (timeUlp * 60d) + (arithmeticUlp * 2d))
+        );
         if (Math.Abs(stepPosition - nearestStep) <= snapTolerance)
         {
             stepPosition = nearestStep;
@@ -274,12 +277,20 @@ internal sealed class ParticleSimulator
 
     private void EnsureCapacity(int required)
     {
-        if (_particles.Length >= required) return;
+        if (_particles.Length >= required)
+            return;
         int newSize = Math.Max(_particles.Length * 2, required);
         Array.Resize(ref _particles, newSize);
     }
 
-    private static void SpawnPosition(CountingRandom rng, EmitterShape shape, float width, float height, out float x, out float y)
+    private static void SpawnPosition(
+        CountingRandom rng,
+        EmitterShape shape,
+        float width,
+        float height,
+        out float x,
+        out float y
+    )
     {
         switch (shape)
         {
@@ -288,14 +299,14 @@ internal sealed class ParticleSimulator
                 y = 0;
                 break;
             case EmitterShape.Circle:
-                {
-                    float radius = width / 2f;
-                    float r = MathF.Sqrt(rng.NextSingle()) * radius;
-                    float angle = rng.NextSingle() * MathF.PI * 2f;
-                    x = MathF.Cos(angle) * r;
-                    y = MathF.Sin(angle) * r;
-                    break;
-                }
+            {
+                float radius = width / 2f;
+                float r = MathF.Sqrt(rng.NextSingle()) * radius;
+                float angle = rng.NextSingle() * MathF.PI * 2f;
+                x = MathF.Cos(angle) * r;
+                y = MathF.Sin(angle) * r;
+                break;
+            }
             case EmitterShape.Box:
                 x = (rng.NextSingle() - 0.5f) * width;
                 y = (rng.NextSingle() - 0.5f) * height;
@@ -313,7 +324,8 @@ internal sealed class ParticleSimulator
             (byte)(a.A + (b.A - a.A) * t),
             (byte)(a.R + (b.R - a.R) * t),
             (byte)(a.G + (b.G - a.G) * t),
-            (byte)(a.B + (b.B - a.B) * t));
+            (byte)(a.B + (b.B - a.B) * t)
+        );
     }
 
     private sealed class CountingRandom

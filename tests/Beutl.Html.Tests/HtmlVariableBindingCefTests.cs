@@ -54,9 +54,30 @@ public class HtmlVariableBindingCefTests
                 // what an inline script read; a src that the page wrote afterwards; a value that would add declarations.
                 AssertChecks(
                     defaults,
-                    s_green, s_blue, s_yellow, s_green, s_green, s_green, s_green, s_green, s_green, s_green, s_magenta, s_green, s_green,
-                    s_green, s_green, s_green);
-                AssertBoxes(defaults, picture: s_green, accent: s_magenta, pastSize: s_defaultPage, page: s_defaultPage);
+                    s_green,
+                    s_blue,
+                    s_yellow,
+                    s_green,
+                    s_green,
+                    s_green,
+                    s_green,
+                    s_green,
+                    s_green,
+                    s_green,
+                    s_magenta,
+                    s_green,
+                    s_green,
+                    s_green,
+                    s_green,
+                    s_green
+                );
+                AssertBoxes(
+                    defaults,
+                    picture: s_green,
+                    accent: s_magenta,
+                    pastSize: s_defaultPage,
+                    page: s_defaultPage
+                );
             }
         }
 
@@ -65,8 +86,23 @@ public class HtmlVariableBindingCefTests
         {
             AssertChecks(
                 changed,
-                s_blue, s_yellow, s_cyan, s_green, s_green, s_green, s_green, s_green, s_green, s_green, s_magenta, s_blue, s_blue,
-                s_green, s_green, s_green);
+                s_blue,
+                s_yellow,
+                s_cyan,
+                s_green,
+                s_green,
+                s_green,
+                s_green,
+                s_green,
+                s_green,
+                s_green,
+                s_magenta,
+                s_blue,
+                s_blue,
+                s_green,
+                s_green,
+                s_green
+            );
             AssertBoxes(changed, picture: s_blue, accent: s_cyan, pastSize: s_white, page: s_changedPage);
         }
     }
@@ -86,7 +122,10 @@ public class HtmlVariableBindingCefTests
             }
         }
 
-        using HtmlPageFrame changed = await page.RenderAsync(0, """{"text":"rgb(0, 0, 255)","picture":"blue.png","accent":"#00ffff"}""");
+        using HtmlPageFrame changed = await page.RenderAsync(
+            0,
+            """{"text":"rgb(0, 0, 255)","picture":"blue.png","accent":"#00ffff"}"""
+        );
         using (Assert.EnterMultipleScope())
         {
             AssertPixel(changed, 120, 120, s_blue);
@@ -102,9 +141,12 @@ public class HtmlVariableBindingCefTests
         // heading then would be followed by the rest of the heading.
         string html = Page(
             "Bound",
-            "<h1 id=\"cut\" data-var-text=\"v\" hidden>Authored " + new string('x', 4_000_000) + "</h1><div id=\"box\"></div>"
-            + "<script>window.__hf = { duration: 1, seek: function () {"
-            + " box.style.background = cut.textContent === 'Bound' ? 'rgb(0, 255, 0)' : 'rgb(255, 0, 0)'; } };</script>");
+            "<h1 id=\"cut\" data-var-text=\"v\" hidden>Authored "
+                + new string('x', 4_000_000)
+                + "</h1><div id=\"box\"></div>"
+                + "<script>window.__hf = { duration: 1, seek: function () {"
+                + " box.style.background = cut.textContent === 'Bound' ? 'rgb(0, 255, 0)' : 'rgb(255, 0, 0)'; } };</script>"
+        );
 
         await AssertBoxOfGeneratedPage(html);
     }
@@ -117,18 +159,23 @@ public class HtmlVariableBindingCefTests
         string html = Page(
             "rgb(0, 255, 0)",
             "<script type=\"module\">window.read = document.getElementById('last').textContent;</script><div id=\"box\"></div>"
-            + "<script>window.__hf = { duration: 1, seek: function () { box.style.background = window.read; } };</script>"
-            + "<p id=\"last\" data-var-text=\"v\" hidden>rgb(255, 0, 0)</p>");
+                + "<script>window.__hf = { duration: 1, seek: function () { box.style.background = window.read; } };</script>"
+                + "<p id=\"last\" data-var-text=\"v\" hidden>rgb(255, 0, 0)</p>"
+        );
 
         await AssertBoxOfGeneratedPage(html);
     }
 
     // A page that declares the variable v with the default, and ends with its body and no line break, which would follow the last
     // element of the body.
-    private static string Page(string value, string body)
-        => "<!doctype html><html data-composition-variables='[{\"id\":\"v\",\"type\":\"string\",\"default\":\"" + value + "\"}]'>"
-           + "<head><meta charset=\"utf-8\"><style>html, body { margin: 0; } #box { width: 100px; height: 100px; }</style></head>"
-           + "<body>" + body + "</body></html>";
+    private static string Page(string value, string body) =>
+        "<!doctype html><html data-composition-variables='[{\"id\":\"v\",\"type\":\"string\",\"default\":\""
+        + value
+        + "\"}]'>"
+        + "<head><meta charset=\"utf-8\"><style>html, body { margin: 0; } #box { width: 100px; height: 100px; }</style></head>"
+        + "<body>"
+        + body
+        + "</body></html>";
 
     private async Task AssertBoxOfGeneratedPage(string html)
     {
@@ -148,16 +195,18 @@ public class HtmlVariableBindingCefTests
         }
     }
 
-    private Task<HtmlPage> Open(string folder, string entry)
-        => _client.OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = folder,
-            EntryFile = entry,
-            Width = 640,
-            Height = 360,
-            ReadyTimeout = TimeSpan.FromSeconds(20),
-            FrameTimeout = TimeSpan.FromSeconds(20),
-        });
+    private Task<HtmlPage> Open(string folder, string entry) =>
+        _client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = folder,
+                EntryFile = entry,
+                Width = 640,
+                Height = 360,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            }
+        );
 
     // The boxes at the top of the fixture page, one for each check.
     private static void AssertChecks(HtmlPageFrame frame, params (byte B, byte G, byte R)[] colors)
@@ -171,8 +220,12 @@ public class HtmlVariableBindingCefTests
     // What the fixture page draws with its bindings: the pictures, the custom properties and the colors behind them. The second white
     // box is 20 pixels wide by default and 40 with the changed size, which pastSize, at 30 pixels from its left, tells.
     private static void AssertBoxes(
-        HtmlPageFrame frame, (byte B, byte G, byte R) picture, (byte B, byte G, byte R) accent, (byte B, byte G, byte R) pastSize,
-        (byte B, byte G, byte R) page)
+        HtmlPageFrame frame,
+        (byte B, byte G, byte R) picture,
+        (byte B, byte G, byte R) accent,
+        (byte B, byte G, byte R) pastSize,
+        (byte B, byte G, byte R) page
+    )
     {
         AssertPixel(frame, 120, 120, picture);
         AssertPixel(frame, 170, 120, s_green);
@@ -186,6 +239,6 @@ public class HtmlVariableBindingCefTests
         AssertPixel(frame, 600, 300, page);
     }
 
-    private static void AssertPixel(HtmlPageFrame frame, int x, int y, (byte B, byte G, byte R) color)
-        => FrameAssert.AssertPixel(frame, x, y, color.B, color.G, color.R, 255);
+    private static void AssertPixel(HtmlPageFrame frame, int x, int y, (byte B, byte G, byte R) color) =>
+        FrameAssert.AssertPixel(frame, x, y, color.B, color.G, color.R, 255);
 }

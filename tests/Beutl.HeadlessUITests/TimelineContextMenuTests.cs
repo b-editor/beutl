@@ -37,25 +37,59 @@ public sealed class TimelineContextMenuTests
         var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border, "element");
 
-        Assert.That(VisibleItemTexts(menu), Is.EqualTo(new string?[]
-        {
-            Strings.EnableElement, Strings.Lock, Strings.EditingMode, null,
-            Strings.Split, Strings.SplitByCurrentFrame, null,
-            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, Strings.RenameMenu, Strings.ChangeToOriginalLength,
-            Strings.AddMarker, Strings.Follow, null,
-            Strings.BulkSelection, Strings.GroupSelectedElements, Strings.UngroupSelectedElements,
-            Strings.LinkSelectedElements, Strings.UnlinkSelectedElements, null,
-            Strings.ChangeColor, Strings.DisableThumbnails, null,
-            Strings.TrackMatte, GraphicsStrings.ClipTransition, null,
-            Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent, null,
-            Strings.Animation,
-        }));
-        FAMenuFlyoutItem duplicate = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.Duplicate);
+        Assert.That(
+            VisibleItemTexts(menu),
+            Is.EqualTo(
+                new string?[]
+                {
+                    Strings.EnableElement,
+                    Strings.Lock,
+                    Strings.EditingMode,
+                    null,
+                    Strings.Split,
+                    Strings.SplitByCurrentFrame,
+                    null,
+                    Strings.Cut,
+                    Strings.Copy,
+                    Strings.Duplicate,
+                    Strings.Delete,
+                    Strings.RenameMenu,
+                    Strings.ChangeToOriginalLength,
+                    Strings.AddMarker,
+                    Strings.Follow,
+                    null,
+                    Strings.BulkSelection,
+                    Strings.GroupSelectedElements,
+                    Strings.UngroupSelectedElements,
+                    Strings.LinkSelectedElements,
+                    Strings.UnlinkSelectedElements,
+                    null,
+                    Strings.ChangeColor,
+                    Strings.DisableThumbnails,
+                    null,
+                    Strings.TrackMatte,
+                    GraphicsStrings.ClipTransition,
+                    null,
+                    Strings.SaveAsTemplateMenu,
+                    AgentStrings.SendToAgent,
+                    null,
+                    Strings.Animation,
+                }
+            )
+        );
+        FAMenuFlyoutItem duplicate = menu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Text == Strings.Duplicate);
         Assert.That(duplicate.InputGesture, Is.EqualTo(new KeyGesture(Key.D, KeyGestureHelper.GetCommandModifier())));
-        Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsVisible, Is.False,
-            "A clip with no audio has no tempo to estimate.");
-        Assert.That(FindItem(menu, Strings.GroupSelectedElements).InputGesture,
-            Is.EqualTo(new KeyGesture(Key.G, KeyGestureHelper.GetCommandModifier())));
+        Assert.That(
+            FindItem(menu, Strings.EstimateBpmMenu).IsVisible,
+            Is.False,
+            "A clip with no audio has no tempo to estimate."
+        );
+        Assert.That(
+            FindItem(menu, Strings.GroupSelectedElements).InputGesture,
+            Is.EqualTo(new KeyGesture(Key.G, KeyGestureHelper.GetCommandModifier()))
+        );
         Assert.That(FindItem(menu, Strings.UngroupSelectedElements).IsEffectivelyEnabled, Is.False);
         Assert.That(FindItem(menu, Strings.LinkSelectedElements).InputGesture, Is.Null);
         Assert.That(FindItem(menu, Strings.UnlinkSelectedElements).InputGesture, Is.Null);
@@ -79,12 +113,17 @@ public sealed class TimelineContextMenuTests
         var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border, "element");
 
-        FAMenuFlyoutSubItem follow = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.Follow);
+        FAMenuFlyoutSubItem follow = menu
+            .Items.OfType<FAMenuFlyoutSubItem>()
+            .Single(item => item.Text == Strings.Follow);
         FAMenuFlyoutItem[] choices = [.. follow.Items.OfType<FAMenuFlyoutItem>()];
         Assert.Multiple(() =>
         {
             Assert.That(follow.IsEnabled, Is.True);
-            Assert.That(choices.Select(item => item.Text), Is.EqualTo(new[] { Strings.FollowNearestBeat, Strings.StopFollowing }));
+            Assert.That(
+                choices.Select(item => item.Text),
+                Is.EqualTo(new[] { Strings.FollowNearestBeat, Strings.StopFollowing })
+            );
             Assert.That(choices.All(item => item.IsEnabled), Is.True);
         });
     }
@@ -107,13 +146,18 @@ public sealed class TimelineContextMenuTests
         host.Model.SelectElement(clips[1]);
         HeadlessTestHelpers.Render(3);
 
-        ElementView view = host.View.GetVisualDescendants().OfType<ElementView>()
+        ElementView view = host
+            .View.GetVisualDescendants()
+            .OfType<ElementView>()
             .Single(view => ReferenceEquals(view.DataContext, clips[0]));
         FAMenuFlyout menu = OpenMenu(view.FindControl<Border>("border")!);
         var follow = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.Follow);
         var choices = follow.Items.OfType<FAMenuFlyoutItem>().ToArray();
         Assert.That(follow.IsEffectivelyEnabled, Is.True);
-        Assert.That(choices.Select(item => item.Text), Is.EqualTo(new[] { "hit", "later", Strings.FollowNearestBeat, Strings.StopFollowing }));
+        Assert.That(
+            choices.Select(item => item.Text),
+            Is.EqualTo(new[] { "hit", "later", Strings.FollowNearestBeat, Strings.StopFollowing })
+        );
         Assert.That(choices[^1].IsEnabled, Is.False);
         choices[0].Command!.Execute(choices[0].CommandParameter);
         menu.Hide();
@@ -129,8 +173,17 @@ public sealed class TimelineContextMenuTests
             Assert.That(clips[0].Model.FollowOffset.Value, Is.EqualTo(MediaTime.FromSeconds(0.1)));
             Assert.That(clips[1].Model.FollowOffset.Value, Is.EqualTo(MediaTime.Zero));
             Assert.That(view.FindControl<TextBlock>("followIndicatorLabel")!.Text, Is.EqualTo("hit"));
-            Assert.That(ToolTip.GetTip(view.FindControl<StackPanel>("followIndicator")!), Is.EqualTo(string.Format(
-                CultureInfo.CurrentCulture, Strings.FollowsMarkerTooltip, "hit", 0.1.ToString("+0.00", CultureInfo.CurrentCulture))));
+            Assert.That(
+                ToolTip.GetTip(view.FindControl<StackPanel>("followIndicator")!),
+                Is.EqualTo(
+                    string.Format(
+                        CultureInfo.CurrentCulture,
+                        Strings.FollowsMarkerTooltip,
+                        "hit",
+                        0.1.ToString("+0.00", CultureInfo.CurrentCulture)
+                    )
+                )
+            );
             Assert.That(history.UndoCount, Is.EqualTo(before + 1));
             Assert.That(history.PeekUndo()!.DisplayName, Is.EqualTo(CommandNames.FollowMarker));
         });
@@ -170,7 +223,10 @@ public sealed class TimelineContextMenuTests
             Assert.That(clips[1].Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.6)));
             Assert.That(clips[0].Model.FollowOffset.Value, Is.EqualTo(MediaTime.FromSeconds(-0.005)));
             Assert.That(clips[1].Model.FollowOffset.Value, Is.EqualTo(MediaTime.FromSeconds(-0.025)));
-            Assert.That(clips[0].FollowIndicator.Value?.Label, Is.EqualTo($"♩ {4.5.ToString(CultureInfo.CurrentCulture)}"));
+            Assert.That(
+                clips[0].FollowIndicator.Value?.Label,
+                Is.EqualTo($"♩ {4.5.ToString(CultureInfo.CurrentCulture)}")
+            );
             Assert.That(history.UndoCount, Is.EqualTo(before + 1));
             Assert.That(history.PeekUndo()!.DisplayName, Is.EqualTo(CommandNames.FollowBeat));
         });
@@ -227,8 +283,11 @@ public sealed class TimelineContextMenuTests
         host.Model.SelectElement(clips[2]);
         HeadlessTestHelpers.Render(3);
 
-        var border = host.View.GetVisualDescendants().OfType<ElementView>()
-            .Single(view => ReferenceEquals(view.DataContext, clips[2])).FindControl<Border>("border")!;
+        var border = host
+            .View.GetVisualDescendants()
+            .OfType<ElementView>()
+            .Single(view => ReferenceEquals(view.DataContext, clips[2]))
+            .FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border, "toggle-link-mixed");
         FAMenuFlyoutItem link = FindItem(menu, Strings.LinkSelectedElements);
         FAMenuFlyoutItem unlink = FindItem(menu, Strings.UnlinkSelectedElements);
@@ -270,18 +329,24 @@ public sealed class TimelineContextMenuTests
         {
             var clips = new[]
             {
-                new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                    new ElementSource.EngineObject(() => new SourceSound
-                    {
-                        Source = { Value = SoundSource.Open(path) },
-                    })),
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() =>
+                        new SourceSound { Source = { Value = SoundSource.Open(path) } }
+                    )
+                ),
             };
             using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-                "timeline-context-menu-bpm", MediaTime.FromSeconds(10), clips, theme: ThemeVariant.Dark);
+                "timeline-context-menu-bpm",
+                MediaTime.FromSeconds(10),
+                clips,
+                theme: ThemeVariant.Dark
+            );
             host.Window.Height = 880;
             HeadlessTestHelpers.Render(5);
-            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-                .FindControl<Border>("border")!;
+            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
             FAMenuFlyout menu = OpenMenu(border);
 
             Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsEffectivelyEnabled, Is.True);
@@ -303,22 +368,28 @@ public sealed class TimelineContextMenuTests
 
         try
         {
-            using TimelineTestHost host = await CreateClipHostAsync(new ElementDescription(
-                MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => new SourceSound
-                {
-                    Source = { Value = SoundSource.Open(path) },
-                })));
-            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-                .FindControl<Border>("border")!;
+            using TimelineTestHost host = await CreateClipHostAsync(
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() =>
+                        new SourceSound { Source = { Value = SoundSource.Open(path) } }
+                    )
+                )
+            );
+            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
             FAMenuFlyout menu = OpenMenu(border, "audio-clip");
 
             Assert.Multiple(() =>
             {
                 Assert.That(FindItem(menu, Strings.AutoSplitBySilenceMenu).IsVisible, Is.True);
                 Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsVisible, Is.True);
-                Assert.That(FindItem(menu, Strings.DetectCutsMenu).IsVisible, Is.False,
-                    "A sound clip has no video to detect cuts in.");
+                Assert.That(
+                    FindItem(menu, Strings.DetectCutsMenu).IsVisible,
+                    Is.False,
+                    "A sound clip has no video to detect cuts in."
+                );
             });
         }
         finally
@@ -331,22 +402,29 @@ public sealed class TimelineContextMenuTests
     public async Task Only_cut_detection_is_offered_for_a_video_clip()
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "deinterlace-offset-tff.mp4");
-        using TimelineTestHost host = await CreateClipHostAsync(new ElementDescription(
-            MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-            new ElementSource.EngineObject(() => new SourceVideo
-            {
-                Source = { Value = VideoSource.Open(path) },
-            })));
-        var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-            .FindControl<Border>("border")!;
+        using TimelineTestHost host = await CreateClipHostAsync(
+            new ElementDescription(
+                MediaTime.FromSeconds(1),
+                MediaTime.FromSeconds(2),
+                0,
+                new ElementSource.EngineObject(() => new SourceVideo { Source = { Value = VideoSource.Open(path) } })
+            )
+        );
+        var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border, "video-clip");
 
         Assert.Multiple(() =>
         {
-            Assert.That(FindItem(menu, Strings.AutoSplitBySilenceMenu).IsVisible, Is.False,
-                "A video without sound has no audio to split by silence.");
-            Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsVisible, Is.False,
-                "A video without sound has no tempo to estimate.");
+            Assert.That(
+                FindItem(menu, Strings.AutoSplitBySilenceMenu).IsVisible,
+                Is.False,
+                "A video without sound has no audio to split by silence."
+            );
+            Assert.That(
+                FindItem(menu, Strings.EstimateBpmMenu).IsVisible,
+                Is.False,
+                "A video without sound has no tempo to estimate."
+            );
             Assert.That(FindItem(menu, Strings.DetectCutsMenu).IsVisible, Is.True);
         });
     }
@@ -355,8 +433,7 @@ public sealed class TimelineContextMenuTests
     public async Task Analysis_items_are_hidden_for_a_clip_with_neither_audio_nor_video()
     {
         using TimelineTestHost host = await CreateHostAsync();
-        var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-            .FindControl<Border>("border")!;
+        var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border);
 
         string?[] texts = [.. VisibleItemTexts(menu)];
@@ -384,16 +461,19 @@ public sealed class TimelineContextMenuTests
 
         try
         {
-            using TimelineTestHost host = await CreateClipHostAsync(new ElementDescription(
-                MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => new SourceSound
-                {
-                    Source = { Value = SoundSource.Open(path) },
-                })));
+            using TimelineTestHost host = await CreateClipHostAsync(
+                new ElementDescription(
+                    MediaTime.FromSeconds(1),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() =>
+                        new SourceSound { Source = { Value = SoundSource.Open(path) } }
+                    )
+                )
+            );
             host.Scene.Children.Single().IsLocked.Value = true;
             HeadlessTestHelpers.Render(3);
-            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-                .FindControl<Border>("border")!;
+            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
             FAMenuFlyout menu = OpenMenu(border);
 
             FAMenuFlyoutItem bpm = FindItem(menu, Strings.EstimateBpmMenu);
@@ -426,18 +506,29 @@ public sealed class TimelineContextMenuTests
         host.Model.SelectElement(host.Model.GetViewModelFor(alsoLocked)!);
         HeadlessTestHelpers.Render(3);
 
-        var border = host.View.GetVisualDescendants().OfType<ElementView>()
-            .Single(view => ReferenceEquals(view.DataContext, lockedViewModel)).FindControl<Border>("border")!;
+        var border = host
+            .View.GetVisualDescendants()
+            .OfType<ElementView>()
+            .Single(view => ReferenceEquals(view.DataContext, lockedViewModel))
+            .FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border);
-        FAMenuFlyoutItem duplicate = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.Duplicate);
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model), Is.EquivalentTo(new[] { locked, alsoLocked }));
+        FAMenuFlyoutItem duplicate = menu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Text == Strings.Duplicate);
+        Assert.That(
+            host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { locked, alsoLocked })
+        );
         Assert.That(duplicate.IsEffectivelyEnabled, Is.False);
         menu.Hide();
 
         host.Scene.Groups.Add([locked.Id.Value, editable.Id.Value]);
         HeadlessTestHelpers.Render(3);
         OpenMenu(border);
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model), Is.EquivalentTo(new[] { locked, alsoLocked }));
+        Assert.That(
+            host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { locked, alsoLocked })
+        );
         Assert.That(duplicate.IsEffectivelyEnabled, Is.True);
 
         HeadlessTestHelpers.Click(duplicate, move: true);
@@ -450,16 +541,35 @@ public sealed class TimelineContextMenuTests
         using TimelineTestHost host = await CreateHostAsync();
         FAMenuFlyout menu = OpenMenu(host.Timeline, "empty-area", new Point(600, 100));
 
-        Assert.That(VisibleItemTexts(menu), Is.EqualTo(new string?[]
-        {
-            Strings.AddElement, Strings.AddFromTemplate, Strings.AddHtmlComposition, Strings.AddAdjustmentLayer, null,
-            Strings.EditingMode, null,
-            Strings.Paste, Strings.SetStartTime, Strings.SetEndTime, Strings.Gaps, Strings.BulkSelection, null,
-            SettingsStrings.AutoAdjustSceneDuration, Strings.TimelineSnap, null,
-            Strings.SceneSettings, null,
-            Strings.BpmGrid, null,
-            Strings.TimelineZoom,
-        }));
+        Assert.That(
+            VisibleItemTexts(menu),
+            Is.EqualTo(
+                new string?[]
+                {
+                    Strings.AddElement,
+                    Strings.AddFromTemplate,
+                    Strings.AddHtmlComposition,
+                    Strings.AddAdjustmentLayer,
+                    null,
+                    Strings.EditingMode,
+                    null,
+                    Strings.Paste,
+                    Strings.SetStartTime,
+                    Strings.SetEndTime,
+                    Strings.Gaps,
+                    Strings.BulkSelection,
+                    null,
+                    SettingsStrings.AutoAdjustSceneDuration,
+                    Strings.TimelineSnap,
+                    null,
+                    Strings.SceneSettings,
+                    null,
+                    Strings.BpmGrid,
+                    null,
+                    Strings.TimelineZoom,
+                }
+            )
+        );
 
         var gaps = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.Gaps);
         var closeGap = gaps.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.CloseGap);
@@ -509,34 +619,46 @@ public sealed class TimelineContextMenuTests
         HeadlessTestHelpers.Settle();
         Assert.That(EditedFrame(), Is.EqualTo(playhead));
 
-        MediaTime EditedFrame() => isStart
-            ? host.Scene.Start.Value
-            : host.Scene.FromWindowTime(host.Scene.Duration.Value) - SceneTimeRangeService.GetFrameDuration(host.Scene);
+        MediaTime EditedFrame() =>
+            isStart
+                ? host.Scene.Start.Value
+                : host.Scene.FromWindowTime(host.Scene.Duration.Value)
+                    - SceneTimeRangeService.GetFrameDuration(host.Scene);
     }
 
-    private static FAMenuFlyoutItem FindItem(FAMenuFlyout menu, string text)
-        => menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == text);
+    private static FAMenuFlyoutItem FindItem(FAMenuFlyout menu, string text) =>
+        menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == text);
 
     // A hidden item is not part of the menu a user sees, so the list leaves it out.
-    private static IEnumerable<string?> VisibleItemTexts(FAMenuFlyout menu)
-        => menu.Items.Cast<object>().Where(item => item is not Control { IsVisible: false }).Select(ItemText);
+    private static IEnumerable<string?> VisibleItemTexts(FAMenuFlyout menu) =>
+        menu.Items.Cast<object>().Where(item => item is not Control { IsVisible: false }).Select(ItemText);
 
-    private static string? ItemText(object item) => item switch
-    {
-        FAMenuFlyoutItem command => command.Text,
-        FAMenuFlyoutSubItem submenu => submenu.Text,
-        FAMenuFlyoutSeparator => null,
-        _ => throw new InvalidOperationException($"Unexpected menu item type: {item.GetType().Name}"),
-    };
+    private static string? ItemText(object item) =>
+        item switch
+        {
+            FAMenuFlyoutItem command => command.Text,
+            FAMenuFlyoutSubItem submenu => submenu.Text,
+            FAMenuFlyoutSeparator => null,
+            _ => throw new InvalidOperationException($"Unexpected menu item type: {item.GetType().Name}"),
+        };
 
     private static async Task<TimelineTestHost> CreateHostAsync(int clipCount = 1)
     {
-        var clips = Enumerable.Range(0, clipCount)
-            .Select(layer => new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), layer,
-                new ElementSource.EngineObject(() => new RectShape())))
+        var clips = Enumerable
+            .Range(0, clipCount)
+            .Select(layer => new ElementDescription(
+                MediaTime.FromSeconds(1),
+                MediaTime.FromSeconds(2),
+                layer,
+                new ElementSource.EngineObject(() => new RectShape())
+            ))
             .ToArray();
-        var host = await TimelineTestHost.CreateAsync("timeline-context-menu", MediaTime.FromSeconds(10),
-            clips, theme: ThemeVariant.Dark);
+        var host = await TimelineTestHost.CreateAsync(
+            "timeline-context-menu",
+            MediaTime.FromSeconds(10),
+            clips,
+            theme: ThemeVariant.Dark
+        );
         host.Window.Height = 880;
         HeadlessTestHelpers.Render(5);
         return host;
@@ -544,8 +666,12 @@ public sealed class TimelineContextMenuTests
 
     private static async Task<TimelineTestHost> CreateClipHostAsync(ElementDescription clip)
     {
-        var host = await TimelineTestHost.CreateAsync("timeline-context-menu", MediaTime.FromSeconds(10),
-            [clip], theme: ThemeVariant.Dark);
+        var host = await TimelineTestHost.CreateAsync(
+            "timeline-context-menu",
+            MediaTime.FromSeconds(10),
+            [clip],
+            theme: ThemeVariant.Dark
+        );
         host.Window.Height = 880;
         HeadlessTestHelpers.Render(5);
         return host;
@@ -567,13 +693,18 @@ public sealed class TimelineContextMenuTests
         using TimelineTestHost host = await CreateHostAsync();
         FAMenuFlyout menu = OpenMenu(host.Ruler, "ruler");
 
-        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => (item.Text, item.Command)), Is.EqualTo(new (string, ICommand?)[]
-        {
-            (Strings.MarkerSearch_Title, null),
-            (Strings.DeleteAllCachedFrames, host.Model.DeleteAllFrameCache),
-            (Strings.DeleteCachedFrameRange, host.Model.DeleteFrameCache),
-            (Strings.LockCachedFrameRange, host.Model.LockFrameCache),
-            (Strings.UnlockCachedFrameRange, host.Model.UnlockFrameCache),
-        }));
+        Assert.That(
+            menu.Items.OfType<FAMenuFlyoutItem>().Select(item => (item.Text, item.Command)),
+            Is.EqualTo(
+                new (string, ICommand?)[]
+                {
+                    (Strings.MarkerSearch_Title, null),
+                    (Strings.DeleteAllCachedFrames, host.Model.DeleteAllFrameCache),
+                    (Strings.DeleteCachedFrameRange, host.Model.DeleteFrameCache),
+                    (Strings.LockCachedFrameRange, host.Model.LockFrameCache),
+                    (Strings.UnlockCachedFrameRange, host.Model.UnlockFrameCache),
+                }
+            )
+        );
     }
 }

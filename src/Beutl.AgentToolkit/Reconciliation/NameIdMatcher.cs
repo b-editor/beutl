@@ -63,7 +63,8 @@ internal sealed class NameIdMatcher
                 case (JsonArray desiredList, JsonArray currentList):
                     MatchList(currentList, desiredList, $"{path}/{name}");
                     break;
-                case (JsonObject desiredObject, JsonObject currentObject) when IsSameObject(currentObject, desiredObject):
+                case (JsonObject desiredObject, JsonObject currentObject)
+                    when IsSameObject(currentObject, desiredObject):
                     KeepHeldId(currentObject, desiredObject);
                     MatchMembers(currentObject, desiredObject, $"{path}/{name}");
                     break;
@@ -78,8 +79,8 @@ internal sealed class NameIdMatcher
         if (desired.ContainsKey(nameof(CoreObject.Id)))
         {
             return CollectionReconciler.TryGetId(desired, out Guid id)
-                   && CollectionReconciler.TryGetId(current, out Guid currentId)
-                   && id == currentId;
+                && CollectionReconciler.TryGetId(current, out Guid currentId)
+                && id == currentId;
         }
 
         return ReadType(current) == ReadType(desired);
@@ -90,9 +91,11 @@ internal sealed class NameIdMatcher
     // Without it a new object would replace it, and those entries would start from the defaults.
     private void KeepHeldId(JsonObject current, JsonObject desired)
     {
-        if (!desired.ContainsKey(nameof(CoreObject.Id))
+        if (
+            !desired.ContainsKey(nameof(CoreObject.Id))
             && CollectionReconciler.TryGetId(current, out Guid id)
-            && _named.Add(id))
+            && _named.Add(id)
+        )
         {
             desired[nameof(CoreObject.Id)] = id.ToString();
         }
@@ -137,7 +140,10 @@ internal sealed class NameIdMatcher
             if (entry.ContainsKey(nameof(CoreObject.Id)))
             {
                 // An entry with an Id is the sibling it names, whatever its name; the entries inside it are matched against that one.
-                if (CollectionReconciler.TryGetId(entry, out Guid named) && currentById.TryGetValue(named, out JsonObject? sibling))
+                if (
+                    CollectionReconciler.TryGetId(entry, out Guid named)
+                    && currentById.TryGetValue(named, out JsonObject? sibling)
+                )
                 {
                     MatchMembers(sibling, entry, $"{path}[Id={named}]");
                 }
@@ -182,7 +188,10 @@ internal sealed class NameIdMatcher
         // The same name held a different number of times: which entries the document means is a guess, so it is said.
         foreach (EntryKey key in wantedInOrder)
         {
-            if (candidates.TryGetValue(key, out List<(Guid Id, JsonObject Item)>? siblings) && siblings.Count != wanted[key])
+            if (
+                candidates.TryGetValue(key, out List<(Guid Id, JsonObject Item)>? siblings)
+                && siblings.Count != wanted[key]
+            )
             {
                 _warnings.Add(CreateWarning(path, key, wanted[key], siblings.Count));
             }
@@ -190,41 +199,45 @@ internal sealed class NameIdMatcher
     }
 
     // Scene.Layers holds TimelineLayer, so an entry that omits $type stands for TimelineLayer even though read_document writes $type.
-    private static string? DefaultTypeFor(string path)
-        => string.Equals(path, "$/Layers", StringComparison.Ordinal) ? s_timelineLayerType : null;
+    private static string? DefaultTypeFor(string path) =>
+        string.Equals(path, "$/Layers", StringComparison.Ordinal) ? s_timelineLayerType : null;
 
     private static ValidationOutcome CreateWarning(string path, EntryKey key, int inDocument, int inScene)
     {
         string subject = key.Type is null ? $"'{key.Name}'" : $"'{key.Name}' of type '{key.Type}'";
         int rest = Math.Abs(inScene - inDocument);
         string verb = rest == 1 ? "is" : "are";
-        string result = inDocument < inScene
-            ? $"they kept the Ids of the first {inDocument} in the scene, and the other {rest} in the scene {verb} removed"
-            : $"the first {inScene} kept their Ids, and the other {rest} {verb} inserted as new";
+        string result =
+            inDocument < inScene
+                ? $"they kept the Ids of the first {inDocument} in the scene, and the other {rest} in the scene {verb} removed"
+                : $"the first {inScene} kept their Ids, and the other {rest} {verb} inserted as new";
         return ValidationOutcome.Warning(
             key.Name,
             $"The document has {Entries(inDocument)} named {subject} at '{path}' and the scene has {inScene}, so they were matched in order: {result}.",
             options: null,
-            "Give the entries distinct Names, or carry the Id of each one so that none is matched by its place. read_document shows the Ids.");
+            "Give the entries distinct Names, or carry the Id of each one so that none is matched by its place. read_document shows the Ids."
+        );
 
         static string Entries(int count) => count == 1 ? "1 entry" : $"{count} entries";
     }
 
     private static string? ReadName(JsonObject obj)
     {
-        return obj.TryGetPropertyValue(nameof(CoreObject.Name), out JsonNode? node)
-               && node is JsonValue value
-               && value.TryGetValue(out string? name)
-               && name.Length > 0
+        return
+            obj.TryGetPropertyValue(nameof(CoreObject.Name), out JsonNode? node)
+            && node is JsonValue value
+            && value.TryGetValue(out string? name)
+            && name.Length > 0
             ? name
             : null;
     }
 
     private static string? ReadType(JsonObject obj)
     {
-        return obj.TryGetPropertyValue("$type", out JsonNode? node)
-               && node is JsonValue value
-               && value.TryGetValue(out string? type)
+        return
+            obj.TryGetPropertyValue("$type", out JsonNode? node)
+            && node is JsonValue value
+            && value.TryGetValue(out string? type)
             ? type
             : null;
     }

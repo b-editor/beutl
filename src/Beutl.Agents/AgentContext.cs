@@ -7,10 +7,18 @@ namespace Beutl.Agents;
 public abstract record McpServerSpec(string Name);
 
 public sealed record StdioMcpServerSpec(
-    string Name, string Command, IReadOnlyList<string>? Args = null, IReadOnlyDictionary<string, string>? Env = null)
-    : McpServerSpec(Name);
+    string Name,
+    string Command,
+    IReadOnlyList<string>? Args = null,
+    IReadOnlyDictionary<string, string>? Env = null
+) : McpServerSpec(Name);
 
-public sealed record AgentAttachedFile(string Path, string? MediaType = null, string? Label = null, string? Detail = null);
+public sealed record AgentAttachedFile(
+    string Path,
+    string? MediaType = null,
+    string? Label = null,
+    string? Detail = null
+);
 
 // One transaction that another actor authored after the agent thread's own last edit.
 public sealed record AgentManualEditSummary(
@@ -18,9 +26,16 @@ public sealed record AgentManualEditSummary(
     string? Name,
     string OriginKind,
     IReadOnlyList<string> Changes,
-    string? OriginDetail = null);
+    string? OriginDetail = null
+);
 
-public enum AgentContextMentionKind { Scene, Element, File, Object }
+public enum AgentContextMentionKind
+{
+    Scene,
+    Element,
+    File,
+    Object,
+}
 
 public sealed record AgentContextMention(
     AgentContextMentionKind Kind,
@@ -33,7 +48,8 @@ public sealed record AgentContextMention(
     string? ElementId = null,
     string? TypeName = null,
     double? StartSeconds = null,
-    double? EndSeconds = null);
+    double? EndSeconds = null
+);
 
 public sealed record AgentContextSnapshot(
     string InstanceId,
@@ -50,4 +66,5 @@ public sealed record AgentContextSnapshot(
     IReadOnlyList<AgentAttachedFile> AttachedFiles,
     IReadOnlyList<AgentContextMention>? Mentions = null,
     IReadOnlyList<AgentManualEditSummary>? EditsSinceLastTurn = null,
-    int? UndoneSelfEditsCount = null);
+    int? UndoneSelfEditsCount = null
+);

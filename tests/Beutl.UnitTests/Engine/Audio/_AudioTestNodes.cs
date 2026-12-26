@@ -92,13 +92,13 @@ internal sealed class AbsoluteSineNode(int sampleRate) : AudioNode
 /// </summary>
 internal sealed class FixedLatencyNode(int latencySamples, bool overrideTotal = false) : AudioNode
 {
-    public override AudioBuffer Process(AudioProcessContext context)
-        => new(context.SampleRate, 2, context.GetSampleCount());
+    public override AudioBuffer Process(AudioProcessContext context) =>
+        new(context.SampleRate, 2, context.GetSampleCount());
 
     public override int GetLatencySamples(int sampleRate) => latencySamples;
 
-    public override int GetTotalLatencySamples(int sampleRate)
-        => overrideTotal ? latencySamples : base.GetTotalLatencySamples(sampleRate);
+    public override int GetTotalLatencySamples(int sampleRate) =>
+        overrideTotal ? latencySamples : base.GetTotalLatencySamples(sampleRate);
 }
 
 /// <summary>
@@ -129,7 +129,8 @@ internal static class AudioTestBuffers
         int channelCount,
         int sampleCount,
         Func<int, int, float> generator,
-        int sampleRate = DefaultSampleRate)
+        int sampleRate = DefaultSampleRate
+    )
     {
         var buffer = new AudioBuffer(sampleRate, channelCount, sampleCount);
         for (int ch = 0; ch < channelCount; ch++)
@@ -148,7 +149,8 @@ internal static class AudioTestBuffers
         float amplitude,
         int sampleCount,
         int channels = 2,
-        int sampleRate = DefaultSampleRate)
+        int sampleRate = DefaultSampleRate
+    )
     {
         var buffer = new AudioBuffer(sampleRate, channels, sampleCount);
         for (int ch = 0; ch < channels; ch++)
@@ -164,7 +166,8 @@ internal static class AudioTestBuffers
         float frequencyHz,
         int sampleCount,
         int channels = 2,
-        int sampleRate = DefaultSampleRate)
+        int sampleRate = DefaultSampleRate
+    )
     {
         var buffer = new AudioBuffer(sampleRate, channels, sampleCount);
         for (int ch = 0; ch < channels; ch++)
@@ -186,8 +189,22 @@ internal static class AudioTestAnimations
     public static KeyFrameAnimation<float> Ramp(float from, float to, MediaTime end)
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { Easing = { Value = new LinearEasing() }, Value = { Value = from }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Easing = { Value = new LinearEasing() }, Value = { Value = to }, KeyTime = { Value = end } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                Easing = { Value = new LinearEasing() },
+                Value = { Value = from },
+                KeyTime = { Value = MediaTime.Zero },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                Easing = { Value = new LinearEasing() },
+                Value = { Value = to },
+                KeyTime = { Value = end },
+            }
+        );
         return animation;
     }
 }
@@ -198,16 +215,25 @@ internal static class AudioEffectAssertions
     // so out-of-range values are clamped at the engine layer, not just in the UI.
     public static void AssertNameAndRange(IProperty<float> property, string expectedName, float min, float max)
     {
-        Assert.That(property.Name, Is.EqualTo(expectedName),
-            $"ScanProperties must name the property '{expectedName}'.");
+        Assert.That(
+            property.Name,
+            Is.EqualTo(expectedName),
+            $"ScanProperties must name the property '{expectedName}'."
+        );
 
         property.Value = max + 1000f;
-        Assert.That(property.Value, Is.EqualTo(max),
-            $"{expectedName}: a value above the max must be coerced to {max}; validator appears unwired.");
+        Assert.That(
+            property.Value,
+            Is.EqualTo(max),
+            $"{expectedName}: a value above the max must be coerced to {max}; validator appears unwired."
+        );
 
         property.Value = min - 1000f;
-        Assert.That(property.Value, Is.EqualTo(min),
-            $"{expectedName}: a value below the min must be coerced to {min}; validator appears unwired.");
+        Assert.That(
+            property.Value,
+            Is.EqualTo(min),
+            $"{expectedName}: a value below the min must be coerced to {min}; validator appears unwired."
+        );
     }
 
     // Catches an edit that puts a default outside its range or inverts a min/max, at CI time.
@@ -236,7 +262,8 @@ internal static class AudioTestLevels
             for (int i = start; i < end; i++)
             {
                 float a = MathF.Abs(data[i]);
-                if (a > peak) peak = a;
+                if (a > peak)
+                    peak = a;
             }
         }
         return peak > 0f ? 20f * MathF.Log10(peak) : -100f;
@@ -271,32 +298,41 @@ internal sealed class UnknownRangeEasing : Easing
 internal static class AudioTestContexts
 {
     public static AudioProcessContext CreateContext(
-        MediaTime start, MediaTime duration, int sampleRate = AudioTestBuffers.DefaultSampleRate)
-        => new(new TimeRange(start, duration), sampleRate, new AnimationSampler(), null);
+        MediaTime start,
+        MediaTime duration,
+        int sampleRate = AudioTestBuffers.DefaultSampleRate
+    ) => new(new TimeRange(start, duration), sampleRate, new AnimationSampler(), null);
 
     /// <summary>Lasts exactly <paramref name="count"/> samples.</summary>
-    public static AudioProcessContext Exact(MediaTime start, int count, int sampleRate)
-        => CreateContext(start, ExactDuration(count, sampleRate), sampleRate);
+    public static AudioProcessContext Exact(MediaTime start, int count, int sampleRate) =>
+        CreateContext(start, ExactDuration(count, sampleRate), sampleRate);
 
-    public static MediaTime ExactDuration(int count, int sampleRate)
-        => AudioProcessContext.GetDurationForSampleCount(count, sampleRate);
+    public static MediaTime ExactDuration(int count, int sampleRate) =>
+        AudioProcessContext.GetDurationForSampleCount(count, sampleRate);
 
     /// <summary>
     /// Starts at the tick rounded up from sample <paramref name="startSample"/> and lasts exactly
     /// <paramref name="count"/> samples.
     /// </summary>
-    public static AudioProcessContext AtSample(int startSample, int count, int sampleRate, MediaTime? end = null)
-        => new(new TimeRange(
-                MediaTime.FromTimeSpan(TimeSpan.FromTicks((long)Math.Ceiling(startSample * (double)TimeSpan.TicksPerSecond / sampleRate))),
-                ExactDuration(count, sampleRate)),
-            sampleRate, new AnimationSampler(), null)
+    public static AudioProcessContext AtSample(int startSample, int count, int sampleRate, MediaTime? end = null) =>
+        new(
+            new TimeRange(
+                MediaTime.FromTimeSpan(
+                    TimeSpan.FromTicks((long)Math.Ceiling(startSample * (double)TimeSpan.TicksPerSecond / sampleRate))
+                ),
+                ExactDuration(count, sampleRate)
+            ),
+            sampleRate,
+            new AnimationSampler(),
+            null
+        )
         {
-            ProcessEndTime = end
+            ProcessEndTime = end,
         };
 
     /// <summary>Lasts <c>count / sampleRate</c> seconds.</summary>
-    public static AudioProcessContext Seconds(MediaTime start, int count, int sampleRate)
-        => CreateContext(start, MediaTime.FromSeconds((double)count / sampleRate), sampleRate);
+    public static AudioProcessContext Seconds(MediaTime start, int count, int sampleRate) =>
+        CreateContext(start, MediaTime.FromSeconds((double)count / sampleRate), sampleRate);
 }
 
 internal static class AudioTestWaves
@@ -306,20 +342,35 @@ internal static class AudioTestWaves
     /// <paramref name="body"/> with a source reading it while the WAV decoder is registered.
     /// </summary>
     public static void WithTemporaryWave(
-        int sampleRate, int frames, Func<int, (float Left, float Right)> frame, Action<SoundSource> body)
+        int sampleRate,
+        int frames,
+        Func<int, (float Left, float Right)> frame,
+        Action<SoundSource> body
+    )
     {
         (float Left, float Right) value = default;
-        WithTemporaryWave(sampleRate, frames, (ch, i) =>
-        {
-            if (ch == 0) value = frame(i);
-            return ch == 0 ? value.Left : value.Right;
-        }, body);
+        WithTemporaryWave(
+            sampleRate,
+            frames,
+            (ch, i) =>
+            {
+                if (ch == 0)
+                    value = frame(i);
+                return ch == 0 ? value.Left : value.Right;
+            },
+            body
+        );
     }
 
     /// <summary>Writes native float channels; a non-null mask selects WAVE_FORMAT_EXTENSIBLE.</summary>
     public static void WithTemporaryWave(
-        int sampleRate, int frames, Func<int, int, float> sample, Action<SoundSource> body,
-        int channelCount = 2, AudioSpeakers? mask = null)
+        int sampleRate,
+        int frames,
+        Func<int, int, float> sample,
+        Action<SoundSource> body,
+        int channelCount = 2,
+        AudioSpeakers? mask = null
+    )
     {
         string path = Path.Combine(Path.GetTempPath(), $"beutl-audio-test-{Guid.NewGuid():N}.wav");
         try
@@ -348,8 +399,8 @@ internal static class AudioTestWaves
                 writer.Write("data"u8);
                 writer.Write(dataSize);
                 for (int i = 0; i < frames; i++)
-                    for (int ch = 0; ch < channelCount; ch++)
-                        writer.Write(sample(ch, i));
+                for (int ch = 0; ch < channelCount; ch++)
+                    writer.Write(sample(ch, i));
             }
 
             var source = new SoundSource();
@@ -367,11 +418,11 @@ internal sealed class AudioTestReader(AudioBuffer samples, AudioChannelLayout la
 {
     public bool FailReads { get; set; }
 
-    public override AudioStreamInfo AudioInfo { get; } = new(
-        "test", new Rational(samples.SampleCount, samples.SampleRate), samples.SampleRate, samples.ChannelCount)
-    {
-        ChannelLayout = layout
-    };
+    public override AudioStreamInfo AudioInfo { get; } =
+        new("test", new Rational(samples.SampleCount, samples.SampleRate), samples.SampleRate, samples.ChannelCount)
+        {
+            ChannelLayout = layout,
+        };
 
     public override VideoStreamInfo VideoInfo => throw new NotSupportedException();
 
@@ -382,11 +433,15 @@ internal sealed class AudioTestReader(AudioBuffer samples, AudioChannelLayout la
     public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
     {
         sound = null;
-        if (FailReads) return false;
+        if (FailReads)
+            return false;
         int count = Math.Min(length, Math.Max(0, samples.SampleCount - start));
         sound = new AudioBuffer(samples.SampleRate, samples.ChannelCount, count);
         for (int ch = 0; ch < samples.ChannelCount; ch++)
-            samples.GetChannelData(ch).Slice(Math.Min(start, samples.SampleCount), count).CopyTo(sound.GetChannelData(ch));
+            samples
+                .GetChannelData(ch)
+                .Slice(Math.Min(start, samples.SampleCount), count)
+                .CopyTo(sound.GetChannelData(ch));
         return true;
     }
 

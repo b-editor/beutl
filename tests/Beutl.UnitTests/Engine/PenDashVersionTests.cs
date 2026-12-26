@@ -78,20 +78,24 @@ public sealed class PenDashVersionTests
         });
     }
 
-    private static RectShape Outlined(Pen pen) => new()
-    {
-        Width = { Value = 40 },
-        Height = { Value = 24 },
-        Pen = { Value = pen },
-        Transform = { Value = new TranslateTransform(12, 20) },
-    };
+    private static RectShape Outlined(Pen pen) =>
+        new()
+        {
+            Width = { Value = 40 },
+            Height = { Value = 24 },
+            Pen = { Value = pen },
+            Transform = { Value = new TranslateTransform(12, 20) },
+        };
 
-    private static void Render(Renderer renderer, Drawable.Resource resource)
-        => renderer.Render(new CompositionFrame(
-            [resource],
-            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
-            new PixelSize(Size, Size),
-            null));
+    private static void Render(Renderer renderer, Drawable.Resource resource) =>
+        renderer.Render(
+            new CompositionFrame(
+                [resource],
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
+                new PixelSize(Size, Size),
+                null
+            )
+        );
 
     [TestCase(false, TestName = "A_shape_stroke_follows_a_dash_changed_in_place_as_an_export_renders")]
     [TestCase(true, TestName = "A_shape_stroke_follows_a_dash_changed_in_place_with_the_render_cache")]
@@ -119,13 +123,15 @@ public sealed class PenDashVersionTests
 
         using var freshResource = (Drawable.Resource)Outlined(DashedPen(8, 2)).ToResource(CompositionContext.Default);
         using (changed)
-        using (Bitmap expected = RenderThread.Dispatcher.Invoke(() =>
-        {
-            using Renderer renderer = RendererTestSupport.CreateCpuRenderer(Size, Size);
-            renderer.CacheOptions = RenderCacheOptions.Disabled;
-            Render(renderer, freshResource);
-            return renderer.Snapshot();
-        }))
+        using (
+            Bitmap expected = RenderThread.Dispatcher.Invoke(() =>
+            {
+                using Renderer renderer = RendererTestSupport.CreateCpuRenderer(Size, Size);
+                renderer.CacheOptions = RenderCacheOptions.Disabled;
+                Render(renderer, freshResource);
+                return renderer.Snapshot();
+            })
+        )
         {
             GoldenImageHarness.AssertByteIdentical(expected, changed, "the new dashes", requireVisibleContent: true);
         }

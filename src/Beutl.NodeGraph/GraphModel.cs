@@ -48,17 +48,20 @@ public partial class GraphModel : EngineObject
 
     private void OnNodeDetached(GraphNode obj)
     {
-        if (obj is FallbackGraphNode fallback) _fallbackNodes?.Remove(fallback);
+        if (obj is FallbackGraphNode fallback)
+            _fallbackNodes?.Remove(fallback);
         obj.TopologyChanged -= OnTopologyChanged;
         obj.Edited -= OnNodeEdited;
         RaiseTopologyChanged();
-        if (obj is GroupNode group) group.Group.Value.RaiseTopologyChanged();
+        if (obj is GroupNode group)
+            group.Group.Value.RaiseTopologyChanged();
         RaiseEdited();
     }
 
     private void OnNodeAttached(GraphNode obj)
     {
-        if (obj is FallbackGraphNode fallback) (_fallbackNodes ??= []).Add(fallback);
+        if (obj is FallbackGraphNode fallback)
+            (_fallbackNodes ??= []).Add(fallback);
         obj.TopologyChanged += OnTopologyChanged;
         obj.Edited += OnNodeEdited;
         RaiseTopologyChanged();
@@ -80,8 +83,12 @@ public partial class GraphModel : EngineObject
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
-        if (_fallbackNodes is not { Count: > 0 } || context is not JsonSerializationContext json
-            || json.GetNode(Nodes.Name) is not JsonArray nodes) return;
+        if (
+            _fallbackNodes is not { Count: > 0 }
+            || context is not JsonSerializationContext json
+            || json.GetNode(Nodes.Name) is not JsonArray nodes
+        )
+            return;
 
         for (int i = 0; i < Nodes.Count; i++)
         {
@@ -92,33 +99,43 @@ public partial class GraphModel : EngineObject
 
     internal FallbackGraphNode.SavedPort? FindSavedFallbackPort(Connection connection, bool input)
     {
-        if (_fallbackNodes is not { Count: > 0 }) return null;
+        if (_fallbackNodes is not { Count: > 0 })
+            return null;
         Reference<NodeMember> endpoint = input ? connection.Input.Value : connection.Output.Value;
-        if (endpoint.IsNull || connection.Id.Value == Guid.Empty) return null;
+        if (endpoint.IsNull || connection.Id.Value == Guid.Empty)
+            return null;
 
         FallbackGraphNode.SavedPort? saved = null;
         foreach (FallbackGraphNode node in _fallbackNodes)
         {
             foreach (var candidate in node.FindSavedPorts(endpoint.Id, connection.Id.Value, input))
             {
-                if (saved != null) return null;
+                if (saved != null)
+                    return null;
                 saved = candidate;
             }
         }
 
-        if (saved == null) return null;
+        if (saved == null)
+            return null;
         // If an available port also claims the endpoint, leave the fallback data alone.
         // Matching the back-reference prevents a duplicated port Id from taking someone else's connection.
-        return Nodes.Where(node => node is not FallbackGraphNode).SelectMany(node => node.EnumerateMembers()).Any(member =>
-            member.Id.Value == endpoint.Id && (input ? member is IInputPort : member is IOutputPort)
-            && GetPortConnections(member).Any(r => r.Value == connection || r.Value == null && r.Id == connection.Id.Value))
-            ? null : saved;
+        return Nodes
+            .Where(node => node is not FallbackGraphNode)
+            .SelectMany(node => node.EnumerateMembers())
+            .Any(member =>
+                member.Id.Value == endpoint.Id
+                && (input ? member is IInputPort : member is IOutputPort)
+                && GetPortConnections(member)
+                    .Any(r => r.Value == connection || r.Value == null && r.Id == connection.Id.Value)
+            )
+            ? null
+            : saved;
     }
 
     public Connection Connect(IInputPort inputNodePort, IOutputPort outputNodePort)
     {
-        if (inputNodePort.FindHierarchicalParent<GraphNode>() is { } owner
-            && !owner.CanConnectInput(inputNodePort))
+        if (inputNodePort.FindHierarchicalParent<GraphNode>() is { } owner && !owner.CanConnectInput(inputNodePort))
             throw new InvalidOperationException("This input cannot be connected in the current graph state.");
         var connection = new Connection(inputNodePort, outputNodePort);
         connection.Connect();
@@ -140,13 +157,14 @@ public partial class GraphModel : EngineObject
         connection.Disconnect();
     }
 
-    internal static IEnumerable<Reference<Connection>> GetPortConnections(INodeMember port) => port switch
-    {
-        IOutputPort output => output.Connections,
-        IListPort list => list.Connections,
-        IInputPort input => [input.Connection.Value],
-        _ => [],
-    };
+    internal static IEnumerable<Reference<Connection>> GetPortConnections(INodeMember port) =>
+        port switch
+        {
+            IOutputPort output => output.Connections,
+            IListPort list => list.Connections,
+            IInputPort input => [input.Connection.Value],
+            _ => [],
+        };
 
     // Severs every connection of the port, and says whether there was any.
     internal bool DisconnectPort(INodeMember port)
@@ -171,16 +189,17 @@ public partial class GraphModel : EngineObject
         // Shared properties can invalidate connections in another group. Clear every cache
         // before notifying views and snapshots, including those in sibling groups.
         GraphModel[] graphs = GetRootGraph().EnumerateGraphs().ToArray();
-        foreach (GraphModel graph in graphs) graph._connectedInputProperties = null;
-        foreach (GraphModel graph in graphs) graph.TopologyChanged?.Invoke(graph, EventArgs.Empty);
+        foreach (GraphModel graph in graphs)
+            graph._connectedInputProperties = null;
+        foreach (GraphModel graph in graphs)
+            graph.TopologyChanged?.Invoke(graph, EventArgs.Empty);
     }
 
     private GraphModel GetRootGraph()
     {
         GraphModel root = this;
         var visited = new HashSet<GraphModel>(ReferenceEqualityComparer.Instance);
-        while (visited.Add(root)
-               && root.HierarchicalParent is GroupNode { HierarchicalParent: GraphModel parent })
+        while (visited.Add(root) && root.HierarchicalParent is GroupNode { HierarchicalParent: GraphModel parent })
             root = parent;
         return root;
     }
@@ -193,33 +212,45 @@ public partial class GraphModel : EngineObject
         pending.Push(this);
         while (pending.TryPop(out GraphModel? graph))
         {
-            if (!visited.Add(graph)) continue;
+            if (!visited.Add(graph))
+                continue;
             yield return graph;
             for (int i = graph.Nodes.Count - 1; i >= 0; i--)
             {
-                if (graph.Nodes[i] is GroupNode group) pending.Push(group.Group.Value);
+                if (graph.Nodes[i] is GroupNode group)
+                    pending.Push(group.Group.Value);
             }
         }
     }
 
-    internal IEnumerable<IInputPort> EnumerateConnectedInputs()
-        => GetRootGraph().EnumerateGraphs().SelectMany(graph => graph.Nodes)
-            .SelectMany(node => node.GetConnectedInputs()).Distinct<IInputPort>(ReferenceEqualityComparer.Instance);
+    internal IEnumerable<IInputPort> EnumerateConnectedInputs() =>
+        GetRootGraph()
+            .EnumerateGraphs()
+            .SelectMany(graph => graph.Nodes)
+            .SelectMany(node => node.GetConnectedInputs())
+            .Distinct<IInputPort>(ReferenceEqualityComparer.Instance);
 
     internal bool HasAliasedInput(IInputPort input, IProperty property)
     {
         GraphModel root = GetRootGraph();
-        if (root != this) return root.HasAliasedInput(input, property);
+        if (root != this)
+            return root.HasAliasedInput(input, property);
         if (_connectedInputProperties == null)
         {
-            var properties = new Dictionary<IProperty, (IInputPort Port, int Count)>(ReferenceEqualityComparer.Instance);
+            var properties = new Dictionary<IProperty, (IInputPort Port, int Count)>(
+                ReferenceEqualityComparer.Instance
+            );
             foreach (IInputPort connected in EnumerateConnectedInputs())
             {
-                if (connected.Property?.GetEngineProperty() is not { } target
+                if (
+                    connected.Property?.GetEngineProperty() is not { } target
                     || connected.FindHierarchicalParent<GraphNode>() is not { } owner
-                    || !owner.IsInputTargetAvailable(connected)) continue;
+                    || !owner.IsInputTargetAvailable(connected)
+                )
+                    continue;
                 properties[target] = properties.TryGetValue(target, out var previous)
-                    ? (previous.Port, previous.Count + 1) : (connected, 1);
+                    ? (previous.Port, previous.Count + 1)
+                    : (connected, 1);
             }
             _connectedInputProperties = properties;
         }
@@ -234,8 +265,7 @@ public partial class GraphModel : EngineObject
         {
             foreach (INodeMember item in node.EnumerateMembers())
             {
-                if (item is INodePort port
-                    && port.Id.Value == id)
+                if (item is INodePort port && port.Id.Value == id)
                 {
                     return port;
                 }

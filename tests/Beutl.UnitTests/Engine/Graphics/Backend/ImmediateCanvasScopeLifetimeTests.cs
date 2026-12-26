@@ -28,10 +28,16 @@ public class ImmediateCanvasScopeLifetimeTests
             Assert.Throws<InvalidOperationException>(outer.Dispose);
             Assert.Multiple(() =>
             {
-                Assert.That(canvas.DrawableBrushMaterializer, Is.SameAs(innerHook),
-                    "the live inner hook must survive an outer scope closed early");
-                Assert.That(AmbientMaterializerOfANewCanvas(), Is.SameAs(innerHook),
-                    "a canvas built afterwards must not inherit a hook whose scope has ended");
+                Assert.That(
+                    canvas.DrawableBrushMaterializer,
+                    Is.SameAs(innerHook),
+                    "the live inner hook must survive an outer scope closed early"
+                );
+                Assert.That(
+                    AmbientMaterializerOfANewCanvas(),
+                    Is.SameAs(innerHook),
+                    "a canvas built afterwards must not inherit a hook whose scope has ended"
+                );
             });
 
             inner.Dispose();
@@ -77,8 +83,11 @@ public class ImmediateCanvasScopeLifetimeTests
             Assert.Multiple(() =>
             {
                 Assert.That(canvas.DrawableBrushMaterializer, Is.SameAs(outerHook));
-                Assert.That(AmbientMaterializerOfANewCanvas(), Is.SameAs(outerHook),
-                    "a canvas created inside the outer scope adopts the outer hook");
+                Assert.That(
+                    AmbientMaterializerOfANewCanvas(),
+                    Is.SameAs(outerHook),
+                    "a canvas created inside the outer scope adopts the outer hook"
+                );
             });
 
             outer.Dispose();
@@ -113,8 +122,11 @@ public class ImmediateCanvasScopeLifetimeTests
             IDisposable inner = canvas.PushRenderTargetLeaseSession(innerSession);
 
             Assert.Throws<InvalidOperationException>(outer.Dispose);
-            Assert.That(canvas.RenderTargetLeaseSession, Is.SameAs(innerSession),
-                "the live inner session must survive an outer scope closed early");
+            Assert.That(
+                canvas.RenderTargetLeaseSession,
+                Is.SameAs(innerSession),
+                "the live inner session must survive an outer scope closed early"
+            );
 
             inner.Dispose();
         });

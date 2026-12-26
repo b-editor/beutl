@@ -9,20 +9,32 @@ namespace Beutl.Editor.Components.PathEditorTab.ViewModels;
 // Change only the visible label. The owner, property identity, expressions, animation,
 // defaults and notifications remain those of the real property, including across segments.
 internal class PathPointPropertyAdapter(IExpressionProperty<Point> property, EngineObject owner, string label)
-    : EnginePropertyAdapter<Point>(property, owner), IPropertyAdapter<Point>
+    : EnginePropertyAdapter<Point>(property, owner),
+        IPropertyAdapter<Point>
 {
     protected string Label { get; } = label;
     string IPropertyAdapter.DisplayName => Label;
 }
 
-internal sealed class AnimatedPathPointPropertyAdapter(AnimatableProperty<Point> property, EngineObject owner, string label)
-    : PathPointPropertyAdapter(property, owner, label), IAnimatablePropertyAdapter<Point>
+internal sealed class AnimatedPathPointPropertyAdapter(
+    AnimatableProperty<Point> property,
+    EngineObject owner,
+    string label
+) : PathPointPropertyAdapter(property, owner, label), IAnimatablePropertyAdapter<Point>
 {
     private readonly AnimatablePropertyAdapter<Point> _inner = new(property, owner);
 
-    public KeyFrameAnimation<Point>? Animation { get => _inner.Animation; set => _inner.Animation = value; }
+    public KeyFrameAnimation<Point>? Animation
+    {
+        get => _inner.Animation;
+        set => _inner.Animation = value;
+    }
     public IObservable<KeyFrameAnimation<Point>?> ObserveAnimation => _inner.ObserveAnimation;
-    public IExpression<Point>? Expression { get => _inner.Expression; set => _inner.Expression = value; }
+    public IExpression<Point>? Expression
+    {
+        get => _inner.Expression;
+        set => _inner.Expression = value;
+    }
     public bool HasExpression => _inner.HasExpression;
     public IObservable<IExpression<Point>?> ObserveExpression => _inner.ObserveExpression;
 }

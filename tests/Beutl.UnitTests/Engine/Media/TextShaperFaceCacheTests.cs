@@ -43,10 +43,12 @@ public unsafe class TextShaperFaceCacheTests
             for (int i = 0; i < 50; i++)
             {
                 TextShaper.Result result = Shape(typeface, text);
-                if (!result.Codepoints.AsSpan().SequenceEqual(expected.Codepoints)
+                if (
+                    !result.Codepoints.AsSpan().SequenceEqual(expected.Codepoints)
                     || !result.Clusters.AsSpan().SequenceEqual(expected.Clusters)
                     || !result.Points.AsSpan().SequenceEqual(expected.Points)
-                    || result.Advance != expected.Advance)
+                    || result.Advance != expected.Advance
+                )
                 {
                     Interlocked.Increment(ref mismatches);
                 }
@@ -71,8 +73,11 @@ public unsafe class TextShaperFaceCacheTests
         Assert.Multiple(() =>
         {
             Assert.That(typeface.IsAlive, Is.False, "The shared face must not keep its typeface alive.");
-            Assert.That(DestroyedFaces - before, Is.EqualTo(1),
-                "The face, and the font data it holds, must be destroyed once its typeface has gone.");
+            Assert.That(
+                DestroyedFaces - before,
+                Is.EqualTo(1),
+                "The face, and the font data it holds, must be destroyed once its typeface has gone."
+            );
         });
     }
 
@@ -90,8 +95,9 @@ public unsafe class TextShaperFaceCacheTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference ShapeWithATypefaceNothingKeeps()
     {
-        using Stream stream = typeof(TextShaperFaceCacheTests).Assembly
-            .GetManifestResourceStream("Beutl.UnitTests.Assets.Font.Roboto-Regular.ttf")!;
+        using Stream stream = typeof(TextShaperFaceCacheTests).Assembly.GetManifestResourceStream(
+            "Beutl.UnitTests.Assets.Font.Roboto-Regular.ttf"
+        )!;
         SKTypeface typeface = SKTypeface.FromStream(stream);
         TextShaper.Result result = Shape(typeface, "Shaped once");
         Assert.That(result.Codepoints, Is.Not.Empty);

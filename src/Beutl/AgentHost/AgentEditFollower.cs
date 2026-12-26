@@ -32,7 +32,8 @@ public sealed partial class AgentEditFollower(EditorService editorService, AiAge
         string? PropertyName,
         MediaTime? Time,
         TimeRange? RemovedRange = null,
-        int RemovedZIndex = 0);
+        int RemovedZIndex = 0
+    );
 
     internal HistoryMark? Capture(EditViewModel editor)
     {
@@ -87,69 +88,83 @@ public sealed partial class AgentEditFollower(EditorService editorService, AiAge
     // ahead of AgentHostSceneRouter, which strips sceneId from the arguments.
     internal static void AddFilters(IMcpRequestFilterBuilder filters)
     {
-        filters.AddCallToolFilter(next => async (context, cancellationToken) =>
-        {
-            if (context.Params is not { Name: "render_still", Arguments: { } arguments }
-                || !arguments.TryGetValue(AgentHostSceneRouting.SceneIdArgument, out JsonElement id)
-                || id.ValueKind != JsonValueKind.String
-                || !Guid.TryParse(id.GetString(), out Guid sceneId)
-                || context.Services?.GetService<AgentEditFollower>() is not { IsEnabled: true } follower)
+        filters.AddCallToolFilter(next =>
+            async (context, cancellationToken) =>
             {
-                return await next(context, cancellationToken);
+                if (
+                    context.Params is not { Name: "render_still", Arguments: { } arguments }
+                    || !arguments.TryGetValue(AgentHostSceneRouting.SceneIdArgument, out JsonElement id)
+                    || id.ValueKind != JsonValueKind.String
+                    || !Guid.TryParse(id.GetString(), out Guid sceneId)
+                    || context.Services?.GetService<AgentEditFollower>() is not { IsEnabled: true } follower
+                )
+                {
+                    return await next(context, cancellationToken);
+                }
+
+                double seconds = 0;
+                if (
+                    arguments.TryGetValue("timeSeconds", out JsonElement time)
+                    && !(time.TryGetDouble(out seconds) && seconds is >= 0 and < 1e9)
+                )
+                {
+                    return await next(context, cancellationToken);
+                }
+
+                // Seek before rendering when the scene already has a tab. A closed scene only gets
+                // its background tab while the call resolves its target, so seek after it instead.
+                if (await follower.ShowFrameAsync(sceneId, MediaTime.FromSeconds(seconds)))
+                    return await next(context, cancellationToken);
+
+                CallToolResult result = await next(context, cancellationToken);
+                await follower.ShowFrameAsync(sceneId, MediaTime.FromSeconds(seconds));
+                return result;
             }
-
-            double seconds = 0;
-            if (arguments.TryGetValue("timeSeconds", out JsonElement time)
-                && !(time.TryGetDouble(out seconds) && seconds is >= 0 and < 1e9))
-            {
-                return await next(context, cancellationToken);
-            }
-
-            // Seek before rendering when the scene already has a tab. A closed scene only gets
-            // its background tab while the call resolves its target, so seek after it instead.
-            if (await follower.ShowFrameAsync(sceneId, MediaTime.FromSeconds(seconds)))
-                return await next(context, cancellationToken);
-
-            CallToolResult result = await next(context, cancellationToken);
-            await follower.ShowFrameAsync(sceneId, MediaTime.FromSeconds(seconds));
-            return result;
-        });
+        );
     }
 
     // `sceneTime` is relative to the scene start, as in render_still. Returns false when the scene
     // has no editor tab yet.
     internal async Task<bool> ShowFrameAsync(Guid sceneId, MediaTime sceneTime)
     {
-        return await Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            if (FindEditor(sceneId) is not { } editor)
-                return false;
-            if (!CanNavigate(editor))
-                return true;
+        return await Dispatcher.UIThread.InvokeAsync(
+            () =>
+            {
+                if (FindEditor(sceneId) is not { } editor)
+                    return false;
+                if (!CanNavigate(editor))
+                    return true;
 
-            Activate(editor);
-            if (editor.Player.IsPlaying.Value)
-                return true;
+                Activate(editor);
+                if (editor.Player.IsPlaying.Value)
+                    return true;
 
-            Scene scene = editor.Scene;
-            Rational rate = editor.Player.GetFrameRate();
-            MediaTime last = (scene.Start.Value + scene.Duration.Value - new MediaTime(1)).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity);
-            MediaTime time = (scene.FromWindowTime(sceneTime)).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-            editor.SeekAndScroll(Clamp(time, scene.Start.Value, last));
-            return true;
-        }, DispatcherPriority.Normal);
+                Scene scene = editor.Scene;
+                Rational rate = editor.Player.GetFrameRate();
+                MediaTime last = (scene.Start.Value + scene.Duration.Value - new MediaTime(1)).RoundToFrame(
+                    rate,
+                    MidpointRounding.ToNegativeInfinity
+                );
+                MediaTime time = (scene.FromWindowTime(sceneTime)).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+                editor.SeekAndScroll(Clamp(time, scene.Start.Value, last));
+                return true;
+            },
+            DispatcherPriority.Normal
+        );
     }
 
     // Only an editor among the tabs the window shows is followed. One of a project kept in the background waits there
     // unseen, and following its edit would move what the user sees into that project, or leave its selection and playhead
     // changed for when the user switches to it.
-    private bool CanNavigate(EditViewModel editor)
-        => IsEnabled && !editor.IsDisposingOrDisposed && editor.IsEnabled.Value
-           && AgentRequestEditor.IsShown(editorService, editor);
+    private bool CanNavigate(EditViewModel editor) =>
+        IsEnabled
+        && !editor.IsDisposingOrDisposed
+        && editor.IsEnabled.Value
+        && AgentRequestEditor.IsShown(editorService, editor);
 
-    private EditViewModel? FindEditor(Guid sceneId)
-        => editorService.TabItems
-            .Select(item => item.Context.Value)
+    private EditViewModel? FindEditor(Guid sceneId) =>
+        editorService
+            .TabItems.Select(item => item.Context.Value)
             .OfType<EditViewModel>()
             .FirstOrDefault(editor => !editor.IsDisposingOrDisposed && editor.Scene?.Id.Value == sceneId);
 
@@ -186,7 +201,10 @@ public sealed partial class AgentEditFollower(EditorService editorService, AiAge
         {
             IEditorClock clock = editor.GetRequiredService<IEditorClock>();
             Rational rate = editor.Player.GetFrameRate();
-            MediaTime last = (element.Range.End - new MediaTime(1)).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity);
+            MediaTime last = (element.Range.End - new MediaTime(1)).RoundToFrame(
+                rate,
+                MidpointRounding.ToNegativeInfinity
+            );
             // Keep the playhead when it already shows the element; otherwise move it the least.
             MediaTime time = Clamp(target.Time ?? clock.CurrentTime.Value, element.Start.Value, last);
             if (clock.CurrentTime.Value != time)

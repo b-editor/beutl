@@ -33,7 +33,8 @@ internal sealed class DragSession : IPropertyEditorDragSession
         string? name,
         Action confirm,
         Action cancel,
-        [CallerArgumentExpression(nameof(name))] string? expression = null)
+        [CallerArgumentExpression(nameof(name))] string? expression = null
+    )
     {
         EditSession? session = null;
         // Without a history, as in a view hosted on its own, the gesture still ends the same ways.
@@ -67,7 +68,12 @@ internal sealed class DragSession : IPropertyEditorDragSession
         _watches.Add(clock.CurrentTime.Where(time => time != startTime).Subscribe(_ => Cancel()));
     }
 
-    public static void Connect(PropertyEditor control, IServiceProvider editor, Action<bool> endPreview, Action completeRepair)
+    public static void Connect(
+        PropertyEditor control,
+        IServiceProvider editor,
+        Action<bool> endPreview,
+        Action completeRepair
+    )
     {
         control.OpenDragSession = (owner, stop) =>
         {
@@ -75,15 +81,21 @@ internal sealed class DragSession : IPropertyEditorDragSession
                 return null;
 
             DragSession? drag = null;
-            drag = Begin(editor, owner, CommandNames.EditProperty, () =>
-            {
-                stop();
-                if (drag?._session?.Transaction.HasOperations == true)
+            drag = Begin(
+                editor,
+                owner,
+                CommandNames.EditProperty,
+                () =>
                 {
-                    using var scope = drag.Enter();
-                    completeRepair();
-                }
-            }, stop);
+                    stop();
+                    if (drag?._session?.Transaction.HasOperations == true)
+                    {
+                        using var scope = drag.Enter();
+                        completeRepair();
+                    }
+                },
+                stop
+            );
             if (drag is not null)
                 drag.EndPreview = endPreview;
             return drag;
@@ -97,15 +109,22 @@ internal sealed class DragSession : IPropertyEditorDragSession
 
         captureOwner.AddHandler(InputElement.PointerCaptureLostEvent, OnCaptureLost);
         captureOwner.DetachedFromVisualTree += OnDetached;
-        _watches.Add(Disposable.Create(() =>
-        {
-            captureOwner.RemoveHandler(InputElement.PointerCaptureLostEvent, OnCaptureLost);
-            captureOwner.DetachedFromVisualTree -= OnDetached;
-        }));
+        _watches.Add(
+            Disposable.Create(() =>
+            {
+                captureOwner.RemoveHandler(InputElement.PointerCaptureLostEvent, OnCaptureLost);
+                captureOwner.DetachedFromVisualTree -= OnDetached;
+            })
+        );
 
         // A class handler sees Escape wherever the focus is, also in a flyout whose events stop at its popup.
-        _watches.Add(InputElement.KeyDownEvent.AddClassHandler<InputElement>(
-            (_, e) => OnKeyDown(e), RoutingStrategies.Tunnel, handledEventsToo: true));
+        _watches.Add(
+            InputElement.KeyDownEvent.AddClassHandler<InputElement>(
+                (_, e) => OnKeyDown(e),
+                RoutingStrategies.Tunnel,
+                handledEventsToo: true
+            )
+        );
 
         if (editor.GetService<IPreviewPlayer>() is { } player)
         {

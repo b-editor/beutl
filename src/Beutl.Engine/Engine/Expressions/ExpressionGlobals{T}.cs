@@ -81,24 +81,42 @@ public class ExpressionGlobals<T>(ExpressionContext context, IExpression<T>? bel
         return mode switch
         {
             LoopMode.Cycle => ValueAt(wrapped),
-            LoopMode.PingPong => ValueAt(Int128.IsOddInteger(cycles) ? new MediaTime((long)(end.Flicks - phase)) : wrapped),
+            LoopMode.PingPong => ValueAt(
+                Int128.IsOddInteger(cycles) ? new MediaTime((long)(end.Flicks - phase)) : wrapped
+            ),
             // Each cycle carries the range's full displacement, including a jump between keys sharing its outer
             // boundary time: a continuation that has not yet moved gives the value held just outside the range,
             // read from the keys rather than by evaluating anything outside it.
             LoopMode.Offset => loopOut
-                ? ComponentAnimations.AddScaledDelta(ValueAt(wrapped), ValueAt(start), ContinueLoop(end, end, true), (double)cycles)
-                : ComponentAnimations.AddScaledDelta(ValueAt(wrapped), ContinueLoop(start, start, false), ValueAt(end), (double)cycles),
-            _ => throw new ExpressionException($"Unknown loop mode: {mode}.")
+                ? ComponentAnimations.AddScaledDelta(
+                    ValueAt(wrapped),
+                    ValueAt(start),
+                    ContinueLoop(end, end, true),
+                    (double)cycles
+                )
+                : ComponentAnimations.AddScaledDelta(
+                    ValueAt(wrapped),
+                    ContinueLoop(start, start, false),
+                    ValueAt(end),
+                    (double)cycles
+                ),
+            _ => throw new ExpressionException($"Unknown loop mode: {mode}."),
         };
     }
 
-    private T ContinueLoop(MediaTime time, MediaTime boundary, bool loopOut) => below switch
-    {
-        KeyFrameAnimation<T> animation => KeyFrameContinuation.Continue(
-            animation, ValueAt(boundary), time, Context.WithTime(boundary), loopOut),
-        ILoopContinuation<T> source => source.Continue(Context.WithTime(boundary), time, loopOut),
-        _ => ValueAt(boundary)
-    };
+    private T ContinueLoop(MediaTime time, MediaTime boundary, bool loopOut) =>
+        below switch
+        {
+            KeyFrameAnimation<T> animation => KeyFrameContinuation.Continue(
+                animation,
+                ValueAt(boundary),
+                time,
+                Context.WithTime(boundary),
+                loopOut
+            ),
+            ILoopContinuation<T> source => source.Continue(Context.WithTime(boundary), time, loopOut),
+            _ => ValueAt(boundary),
+        };
 
     private MediaTime[] GetLoopKeyTimes()
     {
@@ -107,17 +125,22 @@ public class ExpressionGlobals<T>(ExpressionContext context, IExpression<T>? bel
             IKeyFrameAnimation animation => GetSceneKeyTimes(animation),
             IComponentAnimation animation => GetComponentKeyTimes(animation.Components),
             ICombinedValueSource source => GetComponentKeyTimes(source.Components),
-            _ => []
+            _ => [],
         };
         return times.Distinct().Order().ToArray();
     }
 
-    private IEnumerable<MediaTime> GetComponentKeyTimes(IReadOnlyList<IProperty> components)
-        => components.Select(component => component.GetKeyFrameAnimation()).OfType<IKeyFrameAnimation>().SelectMany(GetSceneKeyTimes);
+    private IEnumerable<MediaTime> GetComponentKeyTimes(IReadOnlyList<IProperty> components) =>
+        components
+            .Select(component => component.GetKeyFrameAnimation())
+            .OfType<IKeyFrameAnimation>()
+            .SelectMany(GetSceneKeyTimes);
 
     private IEnumerable<MediaTime> GetSceneKeyTimes(IKeyFrameAnimation animation)
     {
-        MediaTime origin = animation is IKeyFrameTimeOrigin timed ? timed.GetTimeOrigin(Context) : animation.ToScene(MediaTime.Zero);
+        MediaTime origin = animation is IKeyFrameTimeOrigin timed
+            ? timed.GetTimeOrigin(Context)
+            : animation.ToScene(MediaTime.Zero);
         return animation.KeyFrames.Select(key => key.KeyTime.Value + origin);
     }
 

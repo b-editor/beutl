@@ -2,9 +2,7 @@
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
-
 using BenchmarkDotNet.Attributes;
-
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
@@ -32,8 +30,8 @@ public abstract class RepeatedRenderBenchmark
 {
     private RepeatedRenderSession? _session;
 
-    private protected RepeatedRenderSession Session
-        => _session ?? throw new InvalidOperationException("Benchmark setup did not create a render session.");
+    private protected RepeatedRenderSession Session =>
+        _session ?? throw new InvalidOperationException("Benchmark setup did not create a render session.");
 
     private protected abstract RepeatedRenderSession CreateSession();
 
@@ -61,9 +59,7 @@ public abstract class RepeatedRenderBenchmark
         OnCleanedUp();
     }
 
-    private protected virtual void OnCleanedUp()
-    {
-    }
+    private protected virtual void OnCleanedUp() { }
 }
 
 /// <summary>Planning cost as cache candidates nest: each level is a shader under a node ready to be captured.</summary>
@@ -83,7 +79,9 @@ public class NestedCacheCandidateBenchmarks : RepeatedRenderBenchmark
         for (int level = 0; level < Depth; level++)
         {
             current = RenderPipelineBenchmarkSession.WrapShader(
-                current, (level & 1) == 0 ? BenchmarkShader.Gamma : BenchmarkShader.Invert);
+                current,
+                (level & 1) == 0 ? BenchmarkShader.Gamma : BenchmarkShader.Invert
+            );
             var boundary = new BenchmarkCacheBoundaryNode();
             boundary.AddChild(current);
             for (int request = 0; request < RenderNodeCache.StableRequestCount; request++)
@@ -98,7 +96,8 @@ public class NestedCacheCandidateBenchmarks : RepeatedRenderBenchmark
             animated,
             RepeatedRenderSession.SmallDomain,
             CacheEnabled ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled,
-            animated);
+            animated
+        );
     }
 
     [Benchmark]
@@ -121,7 +120,9 @@ public class AlternatingRequestBenchmarks : RepeatedRenderBenchmark
         for (int level = 0; level < Depth; level++)
         {
             current = RenderPipelineBenchmarkSession.WrapShader(
-                current, (level & 1) == 0 ? BenchmarkShader.Gamma : BenchmarkShader.Invert);
+                current,
+                (level & 1) == 0 ? BenchmarkShader.Gamma : BenchmarkShader.Invert
+            );
         }
 
         return new RepeatedRenderSession(current, RepeatedRenderSession.SmallDomain, RenderCacheOptions.Enabled);
@@ -130,12 +131,14 @@ public class AlternatingRequestBenchmarks : RepeatedRenderBenchmark
     [Benchmark]
     public long Run()
     {
-        return RenderThread.Dispatcher.Invoke(() => Request switch
-        {
-            "Frame" => Session.Rasterize(),
-            "HitTest" => Session.HitTestCenter() ? 1 : -1,
-            _ => Session.Rasterize() + (Session.HitTestCenter() ? 1 : -1),
-        });
+        return RenderThread.Dispatcher.Invoke(() =>
+            Request switch
+            {
+                "Frame" => Session.Rasterize(),
+                "HitTest" => Session.HitTestCenter() ? 1 : -1,
+                _ => Session.Rasterize() + (Session.HitTestCenter() ? 1 : -1),
+            }
+        );
     }
 }
 
@@ -156,10 +159,14 @@ public class StaticColorLookupBenchmarks : RepeatedRenderBenchmark
         var source = new BenchmarkVideoSourceNode(
             RepeatedRenderSession.CreateSourceTarget(domain, 0),
             RepeatedRenderSession.CreateSourceTarget(domain, 1),
-            domain);
+            domain
+        );
         FilterEffect? effect = Effect switch
         {
-            "Curves" => new Curves { MasterCurve = { Value = new CurveMap([new(0, 0), new(0.25f, 0.2f), new(0.75f, 0.8f), new(1, 1)]) } },
+            "Curves" => new Curves
+            {
+                MasterCurve = { Value = new CurveMap([new(0, 0), new(0.25f, 0.2f), new(0.75f, 0.8f), new(1, 1)]) },
+            },
             "Lut" => CreateLut(),
             _ => null,
         };
@@ -253,7 +260,8 @@ public class DrawableTextureBenchmarks : RepeatedRenderBenchmark
             new Rect(0, 0, 256, 256),
             CacheEnabled ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled,
             null,
-            resource);
+            resource
+        );
     }
 
     [Benchmark]
@@ -278,7 +286,8 @@ internal sealed class RepeatedRenderSession : IDisposable
         Rect domain,
         RenderCacheOptions cacheOptions,
         IFrameStateConsumer? animated = null,
-        params IDisposable[] resources)
+        params IDisposable[] resources
+    )
     {
         RenderThread.Dispatcher.VerifyAccess();
         _ = GraphicsContextFactory.GetOrCreateShared()
@@ -287,23 +296,30 @@ internal sealed class RepeatedRenderSession : IDisposable
         _root = root;
         _animated = animated;
         _resources = resources;
-        _renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = domain,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = cacheOptions,
-            Purpose = RenderRequestPurpose.Frame,
-            FusionMode = RenderPipelineBenchmarkConfig.GetFusionMode(),
-        });
+        _renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = domain,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = cacheOptions,
+                Purpose = RenderRequestPurpose.Frame,
+                FusionMode = RenderPipelineBenchmarkConfig.GetFusionMode(),
+            }
+        );
     }
 
-    public static RenderTarget CreateSourceTarget(Rect bounds, int variant)
-        => RenderPipelineBenchmarkSession.CreateSourceTarget(RenderPipelineBenchmarkScenes.Get("NoEffectControl"), bounds, variant);
+    public static RenderTarget CreateSourceTarget(Rect bounds, int variant) =>
+        RenderPipelineBenchmarkSession.CreateSourceTarget(
+            RenderPipelineBenchmarkScenes.Get("NoEffectControl"),
+            bounds,
+            variant
+        );
 
-    public static RenderNode CreateSource(int variant)
-        => new BenchmarkMaterializedSourceNode(CreateSourceTarget(SmallDomain, variant), SmallDomain);
+    public static RenderNode CreateSource(int variant) =>
+        new BenchmarkMaterializedSourceNode(CreateSourceTarget(SmallDomain, variant), SmallDomain);
 
     public void Warm()
     {
@@ -331,13 +347,17 @@ internal sealed class RepeatedRenderSession : IDisposable
 
     public void WriteCounters(string caseName)
     {
-        SortedDictionary<string, long> counters = RenderPipelineInternalDiagnostics.CaptureLatestCounters(_renderer, out _);
+        SortedDictionary<string, long> counters = RenderPipelineInternalDiagnostics.CaptureLatestCounters(
+            _renderer,
+            out _
+        );
         counters["Rasterizations"] = _rasterizations;
         string directory = RenderPipelineBenchmarkConfig.GetCountersPath();
         Directory.CreateDirectory(directory);
         File.WriteAllText(
             Path.Combine(directory, caseName + ".json"),
-            JsonSerializer.Serialize(counters, RenderPipelineBenchmarkCounterRecord.JsonOptions) + "\n");
+            JsonSerializer.Serialize(counters, RenderPipelineBenchmarkCounterRecord.JsonOptions) + "\n"
+        );
     }
 
     public void Dispose()
@@ -352,7 +372,8 @@ internal sealed class RepeatedRenderSession : IDisposable
 
 /// <summary>A source with a new image each frame, like a decoded video, without the cost of decoding it.</summary>
 internal sealed class BenchmarkVideoSourceNode(RenderTarget first, RenderTarget second, Rect bounds)
-    : RenderNode, IFrameStateConsumer
+    : RenderNode,
+        IFrameStateConsumer
 {
     private bool _showSecond;
 
@@ -365,10 +386,15 @@ internal sealed class BenchmarkVideoSourceNode(RenderTarget first, RenderTarget 
     public override void Process(RenderNodeContext context)
     {
         RenderResource<RenderTarget> resource = context.Borrow(_showSecond ? second : first);
-        context.Publish(context.MaterializedInput(MaterializedInputDescription.FromRenderTarget(
-            resource,
-            new RenderPlacement(bounds, EffectiveScale.At(1)),
-            RenderHitTestContract.OutputBounds)));
+        context.Publish(
+            context.MaterializedInput(
+                MaterializedInputDescription.FromRenderTarget(
+                    resource,
+                    new RenderPlacement(bounds, EffectiveScale.At(1)),
+                    RenderHitTestContract.OutputBounds
+                )
+            )
+        );
     }
 
     protected override void OnDispose(bool disposing)

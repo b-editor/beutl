@@ -16,7 +16,8 @@ internal static class RenderCacheTestSupport
     public static RenderOutputCacheIdentity CreateCacheIdentity(
         Rect bounds,
         string name = "test-cache",
-        float density = 1)
+        float density = 1
+    )
     {
         var fragment = new RenderFragmentReference(
             RenderFragmentKind.Layer,
@@ -29,7 +30,8 @@ internal static class RenderCacheTestSupport
             hasOpaqueExternalWork: false,
             inputs: [],
             payload: null,
-            hitTest: RenderFragmentHitTest.None);
+            hitTest: RenderFragmentHitTest.None
+        );
         return new RenderOutputCacheIdentity(
             name,
             RenderFragmentOutputIdentity.Create(fragment, new RenderRequestId(1)),
@@ -40,7 +42,8 @@ internal static class RenderCacheTestSupport
             RenderIntent.Preview,
             RenderRequestPurpose.Frame,
             FusionMode.Enabled,
-            new RenderCacheDeviceContextIdentity("test-device", "test-context"));
+            new RenderCacheDeviceContextIdentity("test-device", "test-context")
+        );
     }
 
     /// <summary>
@@ -49,19 +52,22 @@ internal static class RenderCacheTestSupport
     public static RenderCacheDecision CreateDecision(
         RenderCacheCandidate candidate,
         RenderCacheResolutionKind kind,
-        Rect bounds)
-        => kind switch
+        Rect bounds
+    ) =>
+        kind switch
         {
             RenderCacheResolutionKind.Hit => new RenderCacheDecision(
                 candidate,
                 kind,
                 null,
-                new RenderCacheEntry(CreateCacheIdentity(bounds), new object())),
+                new RenderCacheEntry(CreateCacheIdentity(bounds), new object())
+            ),
             RenderCacheResolutionKind.MissCapture => new RenderCacheDecision(
                 candidate,
                 kind,
                 CreateCacheIdentity(bounds),
-                null),
+                null
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
 
@@ -69,12 +75,14 @@ internal static class RenderCacheTestSupport
         RenderNodeCache cache,
         RenderTarget target,
         Rect bounds,
-        string name = "test-cache")
+        string name = "test-cache"
+    )
     {
         return new RenderNodeCachePublication(
             cache,
             CreateCacheIdentity(bounds, name),
-            [new RenderNodeCachedValue(target, bounds, EffectiveScale.At(1), PixelRect.FromRect(bounds, 1))]);
+            [new RenderNodeCachedValue(target, bounds, EffectiveScale.At(1), PixelRect.FromRect(bounds, 1))]
+        );
     }
 
     /// <summary>
@@ -91,9 +99,7 @@ internal static class RenderCacheTestSupport
     }
 
     /// <summary>Drives a cache to the stable-request count at which it may capture.</summary>
-    public static void RecordStableRequests(
-        this RenderNodeCache cache,
-        int count = RenderNodeCache.StableRequestCount)
+    public static void RecordStableRequests(this RenderNodeCache cache, int count = RenderNodeCache.StableRequestCount)
     {
         for (int index = 0; index < count; index++)
             cache.RecordSuccessfulStableRequest();

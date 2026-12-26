@@ -10,7 +10,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 {
     private static (string Kind, string Reason)? DescribeUnprovenStaticState(
         SyntaxNodeAnalysisContext context,
-        ISymbol? symbol)
+        ISymbol? symbol
+    )
     {
         return symbol switch
         {
@@ -18,12 +19,16 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             // burned into every read of it.
             IFieldSymbol { IsStatic: true, IsConst: true } => null,
 
-            IFieldSymbol { IsStatic: true, IsReadOnly: false } =>
-                ("static field", "a static field that is neither const nor readonly can be assigned "
-                    + "between two recordings while the plan key stays the same"),
+            IFieldSymbol { IsStatic: true, IsReadOnly: false } => (
+                "static field",
+                "a static field that is neither const nor readonly can be assigned "
+                    + "between two recordings while the plan key stays the same"
+            ),
 
-            IFieldSymbol { IsStatic: true } field when !IsImmutableType(field.Type) =>
-                ("static field", DescribeUnprovableFieldType(field.Type)),
+            IFieldSymbol { IsStatic: true } field when !IsImmutableType(field.Type) => (
+                "static field",
+                DescribeUnprovableFieldType(field.Type)
+            ),
 
             IPropertySymbol { IsStatic: true } property => DescribeUnprovenGetter(context, property),
 
@@ -31,19 +36,23 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             // asked, so only these two reach here. Metadata says nothing about which of the two an event
             // declared elsewhere is, and reading its unread accessors as storing nothing would clear every
             // static event in every referenced assembly.
-            IEventSymbol { IsStatic: true, DeclaringSyntaxReferences.IsEmpty: true } =>
-                ("static event", "its accessors have no source in this compilation, so what a subscription "
+            IEventSymbol { IsStatic: true, DeclaringSyntaxReferences.IsEmpty: true } => (
+                "static event",
+                "its accessors have no source in this compilation, so what a subscription "
                     + "does with the handler cannot be seen, and an event that stores it holds a subscriber "
-                    + "list any += or -= anywhere rewrites"),
+                    + "list any += or -= anywhere rewrites"
+            ),
 
             // A field-like event is the delegate field its subscriber list lives in, and += and -= are that
             // field's assignments. Reading the list back is legal only inside the declaring type - where a
             // callback written beside the event, and any helper the walk follows into it, both sit - while
             // writing it binds from anywhere, so the one case covers both spellings.
-            IEventSymbol { IsStatic: true } =>
-                ("static event", "a field-like static event is the delegate field its subscriber list lives "
+            IEventSymbol { IsStatic: true } => (
+                "static event",
+                "a field-like static event is the delegate field its subscriber list lives "
                     + "in, and any += or -= anywhere rewrites that list, so what the callback reads off it, "
-                    + "or does to it, can differ between two recordings while the plan key stays the same"),
+                    + "or does to it, can differ between two recordings while the plan key stays the same"
+            ),
 
             _ => null,
         };
@@ -51,9 +60,11 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
     private static string DescribeUnprovableFieldType(ITypeSymbol type)
     {
-        if (type is INamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true } named
+        if (
+            type is INamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true } named
             && !HasCompleteFieldList(named)
-            && HasOnlyImmutableFields(named, MaxImmutableFieldDepth))
+            && HasOnlyImmutableFields(named, MaxImmutableFieldDepth)
+        )
         {
             return "readonly stops the field being assigned and not the value it holds being mutated, and "
                 + "this field's type is a class declared outside this compilation, which imports its public "
@@ -70,7 +81,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
     private static (string Kind, string Reason)? DescribeUnprovenGetter(
         SyntaxNodeAnalysisContext context,
-        IPropertySymbol property)
+        IPropertySymbol property
+    )
     {
         if (property.SetMethod is not null)
             return ("static property", "its setter can change what it answers");
@@ -78,23 +90,31 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         ImmutableArray<SyntaxReference> declarations = property.DeclaringSyntaxReferences;
         if (declarations.IsEmpty)
         {
-            return ("static property", "its getter has no source in this compilation, so what the getter "
-                + "reads cannot be seen, and having no setter is not on its own evidence that it answers "
-                + "the same way twice");
+            return (
+                "static property",
+                "its getter has no source in this compilation, so what the getter "
+                    + "reads cannot be seen, and having no setter is not on its own evidence that it answers "
+                    + "the same way twice"
+            );
         }
 
         foreach (SyntaxReference declaration in declarations)
         {
-            if (declaration.GetSyntax(context.CancellationToken) is PropertyDeclarationSyntax syntax
+            if (
+                declaration.GetSyntax(context.CancellationToken) is PropertyDeclarationSyntax syntax
                 && GetInvariantCandidate(syntax) is { } value
-                && IsProvenConstant(context, value))
+                && IsProvenConstant(context, value)
+            )
             {
                 return null;
             }
         }
 
-        return ("static property", "its getter is not a shape this rule can prove yields the same value "
-            + "on every read, and having no setter is not on its own evidence that it does");
+        return (
+            "static property",
+            "its getter is not a shape this rule can prove yields the same value "
+                + "on every read, and having no setter is not on its own evidence that it does"
+        );
     }
 
     private static ExpressionSyntax? GetInvariantCandidate(PropertyDeclarationSyntax syntax)
@@ -102,16 +122,19 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         if (syntax.ExpressionBody is { } propertyBody)
             return propertyBody.Expression;
 
-        AccessorDeclarationSyntax? getter = syntax.AccessorList?.Accessors
-            .FirstOrDefault(static accessor => accessor.IsKind(SyntaxKind.GetAccessorDeclaration));
+        AccessorDeclarationSyntax? getter = syntax.AccessorList?.Accessors.FirstOrDefault(static accessor =>
+            accessor.IsKind(SyntaxKind.GetAccessorDeclaration)
+        );
         if (getter is null)
             return null;
 
         if (getter.ExpressionBody is { } getterBody)
             return getterBody.Expression;
 
-        if (getter.Body is { Statements.Count: 1 } block
-            && block.Statements[0] is ReturnStatementSyntax { Expression: { } returned })
+        if (
+            getter.Body is { Statements.Count: 1 } block
+            && block.Statements[0] is ReturnStatementSyntax { Expression: { } returned }
+        )
         {
             return returned;
         }
@@ -132,9 +155,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         ExpressionSyntax value = Unwrap(expression);
 
         // default on a struct is not a constant value to the compiler and is still the same value each read.
-        if (value is DefaultExpressionSyntax
-            || (value is LiteralExpressionSyntax literal
-                && literal.IsKind(SyntaxKind.DefaultLiteralExpression)))
+        if (
+            value is DefaultExpressionSyntax
+            || (value is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.DefaultLiteralExpression))
+        )
         {
             return true;
         }
@@ -148,43 +172,55 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
     private const int MaxImmutableFieldDepth = 8;
 
-    private static bool IsImmutableType(ITypeSymbol type, int depth) => type switch
-    {
-        { TypeKind: TypeKind.Enum } => true,
-
-        // The framework types with no mutable state at all, decided before the walk below because the walk
-        // has nothing to tell about them: every primitive carries an instance of itself, string's own
-        // fields are not readonly, and IntPtr carries a pointer at memory the type says nothing about.
+    private static bool IsImmutableType(ITypeSymbol type, int depth) =>
+        type switch
         {
-            SpecialType: SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_SByte
-                or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_UInt16
-                or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64
-                or SpecialType.System_UInt64 or SpecialType.System_Single or SpecialType.System_Double
-                or SpecialType.System_Decimal or SpecialType.System_String or SpecialType.System_IntPtr
-                or SpecialType.System_UIntPtr or SpecialType.System_DateTime
-        } => true,
+            { TypeKind: TypeKind.Enum } => true,
 
-        // RenderResourceSlot is where the BESG004 message tells authors to move a per-recording value, so it
-        // is treated as immutable without the walk, which cannot read it outside Beutl.Engine.
-        INamedTypeSymbol { Name: "RenderResourceSlot", IsSealed: true } slot
-            when slot.ContainingNamespace.ToDisplayString() == "Beutl.Graphics.Rendering" => true,
+            // The framework types with no mutable state at all, decided before the walk below because the walk
+            // has nothing to tell about them: every primitive carries an instance of itself, string's own
+            // fields are not readonly, and IntPtr carries a pointer at memory the type says nothing about.
+            {
+                SpecialType: SpecialType.System_Boolean
+                    or SpecialType.System_Char
+                    or SpecialType.System_SByte
+                    or SpecialType.System_Byte
+                    or SpecialType.System_Int16
+                    or SpecialType.System_UInt16
+                    or SpecialType.System_Int32
+                    or SpecialType.System_UInt32
+                    or SpecialType.System_Int64
+                    or SpecialType.System_UInt64
+                    or SpecialType.System_Single
+                    or SpecialType.System_Double
+                    or SpecialType.System_Decimal
+                    or SpecialType.System_String
+                    or SpecialType.System_IntPtr
+                    or SpecialType.System_UIntPtr
+                    or SpecialType.System_DateTime
+            } => true,
 
-        // A readonly struct has no instance member that can write it and a sealed class has no derived
-        // instance that can add one, so in both the declared fields are the whole of what an instance
-        // carries - which is what makes the walk mean anything, once the fields can be read at all.
-        // Holding a reference is not itself an answer, so the fields are put the same question their type
-        // just was.
-        INamedTypeSymbol named when named is { IsValueType: true, IsReadOnly: true }
-                or { TypeKind: TypeKind.Class, IsSealed: true } =>
-            depth > 0 && HasCompleteFieldList(named) && HasOnlyImmutableFields(named, depth),
+            // RenderResourceSlot is where the BESG004 message tells authors to move a per-recording value, so it
+            // is treated as immutable without the walk, which cannot read it outside Beutl.Engine.
+            INamedTypeSymbol { Name: "RenderResourceSlot", IsSealed: true } slot
+                when slot.ContainingNamespace.ToDisplayString() == "Beutl.Graphics.Rendering" => true,
 
-        // Anything else is reported. A struct without the modifier can be written through an instance
-        // method; an unsealed class is a base a subclass can add state to; a delegate carries a target this
-        // rule can no more read than the static method it already says it cannot follow. A pointer, a type
-        // parameter, an array, and a type that failed to bind land here too, rather than in the walk, where
-        // having no fields to read would pass for having no state.
-        _ => false,
-    };
+            // A readonly struct has no instance member that can write it and a sealed class has no derived
+            // instance that can add one, so in both the declared fields are the whole of what an instance
+            // carries - which is what makes the walk mean anything, once the fields can be read at all.
+            // Holding a reference is not itself an answer, so the fields are put the same question their type
+            // just was.
+            INamedTypeSymbol named
+                when named is { IsValueType: true, IsReadOnly: true } or { TypeKind: TypeKind.Class, IsSealed: true } =>
+                depth > 0 && HasCompleteFieldList(named) && HasOnlyImmutableFields(named, depth),
+
+            // Anything else is reported. A struct without the modifier can be written through an instance
+            // method; an unsealed class is a base a subclass can add state to; a delegate carries a target this
+            // rule can no more read than the static method it already says it cannot follow. A pointer, a type
+            // parameter, an array, and a type that failed to bind land here too, rather than in the walk, where
+            // having no fields to read would pass for having no state.
+            _ => false,
+        };
 
     private static bool HasCompleteFieldList(INamedTypeSymbol type)
     {
@@ -197,11 +233,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         return true;
     }
 
-    private static bool IsFieldListReadable(INamedTypeSymbol type)
-        => type.IsValueType
-            || type.SpecialType is SpecialType.System_Object or SpecialType.System_ValueType
-                or SpecialType.System_Enum
-            || !type.DeclaringSyntaxReferences.IsEmpty;
+    private static bool IsFieldListReadable(INamedTypeSymbol type) =>
+        type.IsValueType
+        || type.SpecialType is SpecialType.System_Object or SpecialType.System_ValueType or SpecialType.System_Enum
+        || !type.DeclaringSyntaxReferences.IsEmpty;
 
     private static bool HasOnlyImmutableFields(INamedTypeSymbol type, int depth)
     {

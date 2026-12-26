@@ -1,5 +1,3 @@
 ﻿namespace Beutl.AgentToolkit.Rendering;
 
-public sealed record StoryboardShotInput(
-    string Name,
-    double TimeSeconds);
+public sealed record StoryboardShotInput(string Name, double TimeSeconds);

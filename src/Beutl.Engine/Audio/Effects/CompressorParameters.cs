@@ -61,6 +61,11 @@ internal static class CompressorParameters
 
     // The static transfer curve: the input level after gain reduction and makeup gain. The editor draws
     // this, so it is the one definition of the curve's shape.
-    internal static float ComputeOutputDb(float inputDb, float thresholdDb, float ratio, float kneeDb, float makeupDb)
-        => inputDb - ComputeGainReductionDb(inputDb, thresholdDb, ratio, kneeDb) + makeupDb;
+    internal static float ComputeOutputDb(
+        float inputDb,
+        float thresholdDb,
+        float ratio,
+        float kneeDb,
+        float makeupDb
+    ) => inputDb - ComputeGainReductionDb(inputDb, thresholdDb, ratio, kneeDb) + makeupDb;
 }

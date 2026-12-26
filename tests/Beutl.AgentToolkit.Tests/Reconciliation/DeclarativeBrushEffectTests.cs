@@ -29,12 +29,14 @@ public sealed class DeclarativeBrushEffectTests
             new JsonObject
             {
                 [nameof(Shape.Fill)] = SamplePatchBuilder.SerializeWithoutIds(CreateGradientBrush()),
-                [nameof(Drawable.FilterEffect)] = SamplePatchBuilder.SerializeWithoutIds(CreateEffectChain())
-            });
+                [nameof(Drawable.FilterEffect)] = SamplePatchBuilder.SerializeWithoutIds(CreateEffectChain()),
+            }
+        );
 
         ToolResult<ApplyEditResponse> createApply = tools.ApplyEdit(
             patch: createPatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         var fill = (LinearGradientBrush)rect.Fill.Value!;
         var effects = (FilterEffectGroup)rect.FilterEffect.Value!;
@@ -49,27 +51,35 @@ public sealed class DeclarativeBrushEffectTests
                 [nameof(Shape.Fill)] = new JsonObject
                 {
                     [nameof(CoreObject.Id)] = fill.Id.Value.ToString(),
-                    [nameof(GradientBrush.GradientStops)] = new JsonArray(new JsonObject
-                    {
-                        [nameof(CoreObject.Id)] = firstStop.Id.Value.ToString(),
-                        [nameof(GradientStop.Offset)] = 0.2,
-                        [nameof(GradientStop.Color)] = CoreSerializer.SerializeToJsonNode(Color.FromRgb(0x33, 0x66, 0xff))
-                    })
+                    [nameof(GradientBrush.GradientStops)] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = firstStop.Id.Value.ToString(),
+                            [nameof(GradientStop.Offset)] = 0.2,
+                            [nameof(GradientStop.Color)] = CoreSerializer.SerializeToJsonNode(
+                                Color.FromRgb(0x33, 0x66, 0xff)
+                            ),
+                        }
+                    ),
                 },
                 [nameof(Drawable.FilterEffect)] = new JsonObject
                 {
                     [nameof(CoreObject.Id)] = effects.Id.Value.ToString(),
-                    [nameof(FilterEffectGroup.Children)] = new JsonArray(new JsonObject
-                    {
-                        [nameof(CoreObject.Id)] = blur.Id.Value.ToString(),
-                        [nameof(Blur.Sigma)] = CoreSerializer.SerializeToJsonNode(new Size(12, 12))
-                    })
-                }
-            });
+                    [nameof(FilterEffectGroup.Children)] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = blur.Id.Value.ToString(),
+                            [nameof(Blur.Sigma)] = CoreSerializer.SerializeToJsonNode(new Size(12, 12)),
+                        }
+                    ),
+                },
+            }
+        );
 
         ToolResult<ApplyEditResponse> updateApply = tools.ApplyEdit(
             patch: updatePatch,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         fill = (LinearGradientBrush)rect.Fill.Value!;
         effects = (FilterEffectGroup)rect.FilterEffect.Value!;
@@ -79,7 +89,10 @@ public sealed class DeclarativeBrushEffectTests
         Assert.Multiple(() =>
         {
             Assert.That(createApply.IsSuccess, Is.True, createApply.Error?.Message);
-            Assert.That(createApply.Value!.Changes!.Select(change => change.Operation), Does.Contain(ChangeOperations.SetProperty));
+            Assert.That(
+                createApply.Value!.Changes!.Select(change => change.Operation),
+                Does.Contain(ChangeOperations.SetProperty)
+            );
             Assert.That(fill.GradientStops, Has.Count.EqualTo(2));
             Assert.That(effects.Children, Has.Count.EqualTo(2));
             Assert.That(effects.Children[1], Is.InstanceOf<Brightness>());
@@ -104,7 +117,8 @@ public sealed class DeclarativeBrushEffectTests
         EditTools tools = session.CreateEditTools();
 
         JsonObject desired = session.Documents.Read(session.Root);
-        JsonObject rectJson = (JsonObject)((JsonArray)((JsonObject)((JsonArray)desired["Elements"]!)[0]!)["Objects"]!)[0]!;
+        JsonObject rectJson = (JsonObject)
+            ((JsonArray)((JsonObject)((JsonArray)desired["Elements"]!)[0]!)["Objects"]!)[0]!;
         rectJson.Remove(nameof(Drawable.FilterEffect));
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
@@ -123,17 +137,21 @@ public sealed class DeclarativeBrushEffectTests
         // one inferred from its element type (which would be "Children"): the rejection Target must
         // name the real property, so agent clients can locate the failing field.
         new TestCaseData(
-                (Func<JsonArray, JsonArray>)(bands => new JsonArray(bands[0]!.DeepClone(), JsonValue.Create(42))),
-                "Bands[1]")
-            .SetName("Non_object_list_property_entry_reports_the_actual_field_name_in_the_error_target"),
+            (Func<JsonArray, JsonArray>)(bands => new JsonArray(bands[0]!.DeepClone(), JsonValue.Create(42))),
+            "Bands[1]"
+        ).SetName("Non_object_list_property_entry_reports_the_actual_field_name_in_the_error_target"),
         // No Id-bearing entries, so this is a wholesale replacement (not an identity merge): a null
         // member must be rejected rather than inserted for later rendering to dereference.
-        new TestCaseData((Func<JsonArray, JsonArray>)(_ => new JsonArray((JsonNode?)null)), "Bands[0]")
-            .SetName("Null_member_in_a_typed_replacement_list_is_rejected"),
+        new TestCaseData((Func<JsonArray, JsonArray>)(_ => new JsonArray((JsonNode?)null)), "Bands[0]").SetName(
+            "Null_member_in_a_typed_replacement_list_is_rejected"
+        ),
     ];
 
     [TestCaseSource(nameof(s_invalidBandLists))]
-    public void Invalid_equalizer_band_entries_are_rejected(Func<JsonArray, JsonArray> replaceBands, string expectedTarget)
+    public void Invalid_equalizer_band_entries_are_rejected(
+        Func<JsonArray, JsonArray> replaceBands,
+        string expectedTarget
+    )
     {
         Scene scene = CreateSceneWithRect(out Element element, out _);
         var equalizer = new EqualizerEffect();
@@ -143,10 +161,13 @@ public sealed class DeclarativeBrushEffectTests
 
         JsonObject desired = session.Documents.Read(session.Root);
         JsonArray objects = (JsonArray)((JsonObject)((JsonArray)desired["Elements"]!)[0]!)["Objects"]!;
-        JsonObject equalizerJson = (JsonObject)objects.Single(node =>
-            node is JsonObject obj && (string?)obj[nameof(CoreObject.Id)] == equalizer.Id.Value.ToString())!;
-        equalizerJson[nameof(EqualizerEffect.Bands)] =
-            replaceBands((JsonArray)equalizerJson[nameof(EqualizerEffect.Bands)]!);
+        JsonObject equalizerJson = (JsonObject)
+            objects.Single(node =>
+                node is JsonObject obj && (string?)obj[nameof(CoreObject.Id)] == equalizer.Id.Value.ToString()
+            )!;
+        equalizerJson[nameof(EqualizerEffect.Bands)] = replaceBands(
+            (JsonArray)equalizerJson[nameof(EqualizerEffect.Bands)]!
+        );
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
@@ -165,8 +186,8 @@ public sealed class DeclarativeBrushEffectTests
             GradientStops =
             {
                 new GradientStop(Color.FromRgb(0x1a, 0xd8, 0xff), 0),
-                new GradientStop(Color.FromRgb(0xff, 0x45, 0xb5), 1)
-            }
+                new GradientStop(Color.FromRgb(0xff, 0x45, 0xb5), 1),
+            },
         };
     }
 
@@ -177,14 +198,7 @@ public sealed class DeclarativeBrushEffectTests
         var brightness = new Brightness();
         brightness.Amount.Value = 115;
 
-        return new FilterEffectGroup
-        {
-            Children =
-            {
-                blur,
-                brightness
-            }
-        };
+        return new FilterEffectGroup { Children = { blur, brightness } };
     }
 
     private static JsonObject PatchRectObject(Element element, RectShape rect, JsonObject rectPatch)
@@ -192,11 +206,13 @@ public sealed class DeclarativeBrushEffectTests
         rectPatch[nameof(CoreObject.Id)] = rect.Id.Value.ToString();
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Objects)] = new JsonArray(rectPatch)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Objects)] = new JsonArray(rectPatch),
+                }
+            ),
         };
     }
 
@@ -204,11 +220,7 @@ public sealed class DeclarativeBrushEffectTests
     {
         Scene scene = TestWorkspace.CreateScene();
         element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(4));
-        rect = new RectShape
-        {
-            Width = { Value = 640 },
-            Height = { Value = 360 }
-        };
+        rect = new RectShape { Width = { Value = 640 }, Height = { Value = 360 } };
         element.AddObject(rect);
         return scene;
     }

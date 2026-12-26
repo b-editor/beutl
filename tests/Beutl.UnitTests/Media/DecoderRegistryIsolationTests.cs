@@ -27,8 +27,16 @@ public sealed class DecoderRegistryIsolationTests
             scene.Children.Add(element);
             VulkanTestEnvironment.InvokeOnRenderThread(() =>
             {
-                using var a = new SceneRenderer(scene, new SceneRenderServices(Decoders: CreateRegistry(40)), RenderIntent.Preview);
-                using var b = new SceneRenderer(scene, new SceneRenderServices(Decoders: CreateRegistry(80)), RenderIntent.Preview);
+                using var a = new SceneRenderer(
+                    scene,
+                    new SceneRenderServices(Decoders: CreateRegistry(40)),
+                    RenderIntent.Preview
+                );
+                using var b = new SceneRenderer(
+                    scene,
+                    new SceneRenderServices(Decoders: CreateRegistry(80)),
+                    RenderIntent.Preview
+                );
                 Assert.That(Render(a), Is.EqualTo(40));
                 Assert.That(Render(b), Is.EqualTo(80));
                 Assert.That(Render(a), Is.EqualTo(40));
@@ -45,7 +53,8 @@ public sealed class DecoderRegistryIsolationTests
             {
                 var decoder = new Mock<IDecoderInfo>();
                 decoder.Setup(x => x.IsSupported(file)).Returns(true);
-                decoder.Setup(x => x.Open(file, It.IsAny<MediaOptions>()))
+                decoder
+                    .Setup(x => x.Open(file, It.IsAny<MediaOptions>()))
                     .Returns(() => new TestMediaReader(new PixelSize(width, 10), new Rational(30), 30));
                 var registry = new DecoderRegistry(new());
                 registry.Register(decoder.Object);

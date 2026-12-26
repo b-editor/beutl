@@ -68,16 +68,20 @@ public class NodeGraphFilterEffectRenderNodeTests
     {
         AssertEffectNodeMatchesDirect<Puppet>(effect =>
         {
-            effect.Pins.Add(new PuppetPin
-            {
-                RestPosition = { Value = new Point(0.25f, 0.5f) },
-                Position = { Value = new Point(0.25f, 0.5f) },
-            });
-            effect.Pins.Add(new PuppetPin
-            {
-                RestPosition = { Value = new Point(0.75f, 0.4f) },
-                Position = { Value = new Point(0.8f, 0.65f) },
-            });
+            effect.Pins.Add(
+                new PuppetPin
+                {
+                    RestPosition = { Value = new Point(0.25f, 0.5f) },
+                    Position = { Value = new Point(0.25f, 0.5f) },
+                }
+            );
+            effect.Pins.Add(
+                new PuppetPin
+                {
+                    RestPosition = { Value = new Point(0.75f, 0.4f) },
+                    Position = { Value = new Point(0.8f, 0.65f) },
+                }
+            );
         });
     }
 
@@ -98,7 +102,11 @@ public class NodeGraphFilterEffectRenderNodeTests
             ConfigureDelay(directDelay);
             var direct = new FilterEffectGroup
             {
-                Children = { new SplitEffect { VerticalDivisions = { Value = 1 } }, directDelay },
+                Children =
+                {
+                    new SplitEffect { VerticalDivisions = { Value = 1 } },
+                    directDelay,
+                },
             };
 
             using var expected = RasterizeEffect(direct, context);
@@ -120,20 +128,23 @@ public class NodeGraphFilterEffectRenderNodeTests
         static void ConfigureDelay(DelayAnimationEffect effect)
         {
             var opacity = new OpacityEffect();
-            opacity.Opacity.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-            {
-                KeyFrames =
+            opacity.Opacity.SetKeyFrameAnimation(
+                new KeyFrameAnimation<float>
                 {
-                    new KeyFrame<float> { Value = { Value = 20 } },
-                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } },
-                },
-            });
+                    KeyFrames =
+                    {
+                        new KeyFrame<float> { Value = { Value = 20 } },
+                        new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 } },
+                    },
+                }
+            );
             effect.Delay.Value = 1000;
             effect.Effect.Value = opacity;
         }
     }
 
-    private static void AssertEffectNodeMatchesDirect<T>(Action<T> configure) where T : FilterEffect, new()
+    private static void AssertEffectNodeMatchesDirect<T>(Action<T> configure)
+        where T : FilterEffect, new()
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -149,9 +160,12 @@ public class NodeGraphFilterEffectRenderNodeTests
             using var actual = RasterizeEffect(graph, CompositionContext.Default);
             using var restored = RasterizeEffect(RestoreEffectGraph(graph), CompositionContext.Default);
             Assert.That(expected.Bitmap, Is.Not.Null);
-            Assert.That(expected.Bounds != input.Bounds
-                        || !expected.Bitmap!.GetPixelSpan<ushort>().SequenceEqual(input.Bitmap!.GetPixelSpan<ushort>()),
-                Is.True, "The configured effect must visibly change the source.");
+            Assert.That(
+                expected.Bounds != input.Bounds
+                    || !expected.Bitmap!.GetPixelSpan<ushort>().SequenceEqual(input.Bitmap!.GetPixelSpan<ushort>()),
+                Is.True,
+                "The configured effect must visibly change the source."
+            );
             AssertRasterizationMatches(expected, actual, "As authored");
             AssertRasterizationMatches(expected, restored, "After saving");
         });
@@ -191,18 +205,26 @@ public class NodeGraphFilterEffectRenderNodeTests
         using var fill = gradient.ToResource(CompositionContext.Default);
         using var resource = effect.ToResource(context);
         using var root = ScaleRecordingTestHelper.Pipeline(
-            new RectangleRenderNode(s_effectSourceBounds, fill, null), resource.CreateRenderNode());
+            new RectangleRenderNode(s_effectSourceBounds, fill, null),
+            resource.CreateRenderNode()
+        );
         using var renderer = CreatePreviewRenderer(root, new Rect(0, 0, 160, 120));
         return renderer.Rasterize();
     }
 
     private static void AssertRasterizationMatches(
-        RenderNodeRasterization expected, RenderNodeRasterization actual, string message)
+        RenderNodeRasterization expected,
+        RenderNodeRasterization actual,
+        string message
+    )
     {
         Assert.That(actual.Bounds, Is.EqualTo(expected.Bounds), message);
         Assert.That(actual.Bitmap, Is.Not.Null, message);
-        Assert.That(actual.Bitmap!.GetPixelSpan<ushort>().ToArray(),
-            Is.EqualTo(expected.Bitmap!.GetPixelSpan<ushort>().ToArray()), message);
+        Assert.That(
+            actual.Bitmap!.GetPixelSpan<ushort>().ToArray(),
+            Is.EqualTo(expected.Bitmap!.GetPixelSpan<ushort>().ToArray()),
+            message
+        );
     }
 
     // Graph: FilterEffectInputNode -> FilterEffectNode<ScaleProbeEffect> -> OutputNode.
@@ -238,11 +260,15 @@ public class NodeGraphFilterEffectRenderNodeTests
         RenderNodeMeasurement measurement = ScaleRecordingTestHelper.MeasureThrough(
             resource.CreateRenderNode(),
             EffectiveScale.At(1),
-            outputScale);
+            outputScale
+        );
 
         Assert.That(measurement.HasFragments, Is.True, "the graph dropped the input fragment");
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expectedW).Within(1e-4),
-            "the forwarded OutputScale did not drive the working scale inside the graph");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(expectedW).Within(1e-4),
+            "the forwarded OutputScale did not drive the working scale inside the graph"
+        );
     }
 
     // An At(4) source pushes supply above s_out, so only the forwarded MaxWorkingScale can cap it.
@@ -255,11 +281,15 @@ public class NodeGraphFilterEffectRenderNodeTests
             resource.CreateRenderNode(),
             EffectiveScale.At(4),
             outputScale: 1,
-            maxWorkingScale);
+            maxWorkingScale
+        );
 
         Assert.That(measurement.HasFragments, Is.True, "the graph dropped the input fragment");
-        Assert.That(measurement.EffectiveScale.Value, Is.EqualTo(expectedW).Within(1e-4),
-            "the forwarded MaxWorkingScale did not cap the working scale inside the graph");
+        Assert.That(
+            measurement.EffectiveScale.Value,
+            Is.EqualTo(expectedW).Within(1e-4),
+            "the forwarded MaxWorkingScale did not cap the working scale inside the graph"
+        );
     }
 
     [Test]
@@ -276,12 +306,21 @@ public class NodeGraphFilterEffectRenderNodeTests
         var source = new CountingOpaqueSourceRenderNode(new Rect(0, 0, 8, 8));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(source, resource.CreateRenderNode());
         var domain = new Rect(0, 0, 8, 8);
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview, RenderRequestPurpose.Frame, domain, domain,
-            cachePolicy: RenderCacheOptions.Disabled));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                domain,
+                domain,
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(pipeline);
-        Assert.That(graph.Fragments.Any(fragment => fragment.Payload is LayerRenderFragmentPayload), Is.False,
-            "A single-consumer graph must preserve the original recording without an intermediate raster layer.");
+        Assert.That(
+            graph.Fragments.Any(fragment => fragment.Payload is LayerRenderFragmentPayload),
+            Is.False,
+            "A single-consumer graph must preserve the original recording without an intermediate raster layer."
+        );
     }
 
     [Test]
@@ -303,7 +342,10 @@ public class NodeGraphFilterEffectRenderNodeTests
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         var source = new CountingOpaqueSourceRenderNode(new Rect(0, 0, 8, 8));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(source, resource.CreateRenderNode());
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest { Intent = RenderIntent.Preview });
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview }
+        );
         Assert.DoesNotThrow(() => renderer.Measure());
     }
 
@@ -347,8 +389,11 @@ public class NodeGraphFilterEffectRenderNodeTests
             node.Update(resource);
             RenderNodeCacheLifecycle.Create(node).CompleteSuccessfully(advanceWarmup: true);
 
-            Assert.That(node.Cache.CanCapture, Is.False,
-                "a build left the graph render node cacheable although its subtree is invisible to the cache pass");
+            Assert.That(
+                node.Cache.CanCapture,
+                Is.False,
+                "a build left the graph render node cacheable although its subtree is invisible to the cache pass"
+            );
         }
     }
 
@@ -383,8 +428,11 @@ public class NodeGraphFilterEffectRenderNodeTests
         {
             Assert.That(rasterization.Bounds, Is.EqualTo(bounds));
             Assert.That(source.ExecutionCount, Is.EqualTo(1));
-            Assert.That(graph.Shared.EvaluationCount, Is.Zero,
-                "A disabled NodeGraphFilterEffect resource must not evaluate its snapshot.");
+            Assert.That(
+                graph.Shared.EvaluationCount,
+                Is.Zero,
+                "A disabled NodeGraphFilterEffect resource must not evaluate its snapshot."
+            );
             Assert.That(graph.Shared.ProcessCount, Is.Zero);
             Assert.That(monitor.Value, Is.SameAs(previous));
             Assert.That(previous.Value.IsDisposed, Is.False);
@@ -411,12 +459,21 @@ public class NodeGraphFilterEffectRenderNodeTests
         Assert.Multiple(() =>
         {
             Assert.That(measurement.QueryBounds, Is.EqualTo(bounds));
-            Assert.That(graph.MeasureCapture.Value, Is.EqualTo(bounds),
-                "Measure must read the request-bound FilterEffect input metadata.");
-            Assert.That(graph.Shared.ProcessCount, Is.EqualTo(1),
-                "Measure, Preview, and Output must share one identity-cached subtree recording.");
-            Assert.That(source.ExecutionCount, Is.Zero,
-                "Preview readback must not execute while the request is only being recorded/measured.");
+            Assert.That(
+                graph.MeasureCapture.Value,
+                Is.EqualTo(bounds),
+                "Measure must read the request-bound FilterEffect input metadata."
+            );
+            Assert.That(
+                graph.Shared.ProcessCount,
+                Is.EqualTo(1),
+                "Measure, Preview, and Output must share one identity-cached subtree recording."
+            );
+            Assert.That(
+                source.ExecutionCount,
+                Is.Zero,
+                "Preview readback must not execute while the request is only being recorded/measured."
+            );
             Assert.That(monitor.Value, Is.SameAs(previous));
             Assert.That(previous.Value, Is.Not.Null);
         });
@@ -426,15 +483,24 @@ public class NodeGraphFilterEffectRenderNodeTests
         Ref<Bitmap>? replacement = monitor.Value;
         Assert.Multiple(() =>
         {
-            Assert.That(graph.Shared.ProcessCount, Is.EqualTo(2),
-                "The shared subtree should be recorded once in each request.");
-            Assert.That(source.ExecutionCount, Is.EqualTo(1),
-                "Fan-out to Output and Preview must not duplicate the deferred source side effect.");
+            Assert.That(
+                graph.Shared.ProcessCount,
+                Is.EqualTo(2),
+                "The shared subtree should be recorded once in each request."
+            );
+            Assert.That(
+                source.ExecutionCount,
+                Is.EqualTo(1),
+                "Fan-out to Output and Preview must not duplicate the deferred source side effect."
+            );
             Assert.That(replacement, Is.Not.Null.And.Not.SameAs(previous));
             Assert.That(replacement!.Value.Width, Is.EqualTo(48));
             Assert.That(replacement.Value.Height, Is.EqualTo(32));
-            Assert.That(previous.Value, Is.Null,
-                "Replacing the monitor value must release the previous Ref ownership.");
+            Assert.That(
+                previous.Value,
+                Is.Null,
+                "Replacing the monitor value must release the previous Ref ownership."
+            );
         });
 
         replacement?.Dispose();
@@ -455,15 +521,21 @@ public class NodeGraphFilterEffectRenderNodeTests
         using var renderer = CreatePreviewRenderer(pipeline);
 
         renderer.Measure();
-        Assert.That(monitor.Value, Is.SameAs(previous),
-            "An empty preview must not mutate its monitor during recording.");
+        Assert.That(
+            monitor.Value,
+            Is.SameAs(previous),
+            "An empty preview must not mutate its monitor during recording."
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Assert.Multiple(() =>
         {
             Assert.That(monitor.Value, Is.Null);
-            Assert.That(previous.Value, Is.Null,
-                "The deferred empty-preview command must release the previous monitor value.");
+            Assert.That(
+                previous.Value,
+                Is.Null,
+                "The deferred empty-preview command must release the previous monitor value."
+            );
         });
     }
 
@@ -497,10 +569,16 @@ public class NodeGraphFilterEffectRenderNodeTests
         Assert.Multiple(() =>
         {
             Assert.That(emptyRenderNode.ExecutionCount, Is.EqualTo(1));
-            Assert.That(source.ExecutionCount, Is.Zero,
-                "The optional graph source does not consume the FilterEffect input.");
-            Assert.That(monitor.Value, Is.Null,
-                "A readback command whose optional input produced no runtime value must clear the preview.");
+            Assert.That(
+                source.ExecutionCount,
+                Is.Zero,
+                "The optional graph source does not consume the FilterEffect input."
+            );
+            Assert.That(
+                monitor.Value,
+                Is.Null,
+                "A readback command whose optional input produced no runtime value must clear the preview."
+            );
             Assert.That(previous.Value, Is.Null);
         });
     }
@@ -573,14 +651,16 @@ public class NodeGraphFilterEffectRenderNodeTests
         Assert.Multiple(() =>
         {
             Assert.That(failure!.Message, Does.Contain("preview monitor notification failed"));
-            Assert.That(notifications, Is.EqualTo(2),
-                "The failed assignment must issue one restoration notification.");
+            Assert.That(notifications, Is.EqualTo(2), "The failed assignment must issue one restoration notification.");
             Assert.That(monitor.Value, Is.SameAs(previous));
             Assert.That(previous.Value, Is.SameAs(previousBitmap));
             Assert.That(previousBitmap.IsDisposed, Is.False);
             Assert.That(attempted, Is.Not.Null.And.Not.SameAs(previous));
-            Assert.That(attempted!.Value, Is.Null,
-                "The failed replacement Ref must be released exactly once by its caller.");
+            Assert.That(
+                attempted!.Value,
+                Is.Null,
+                "The failed replacement Ref must be released exactly once by its caller."
+            );
             Assert.That(attemptedBitmap, Is.Not.Null);
             Assert.That(attemptedBitmap!.IsDisposed, Is.True);
         });
@@ -617,10 +697,16 @@ public class NodeGraphFilterEffectRenderNodeTests
             Assert.That(monitor.Value, Is.Not.Null);
             Assert.That(monitor.Value!.Value.Width, Is.EqualTo(20));
             Assert.That(monitor.Value.Value.Height, Is.EqualTo(10));
-            Assert.That(source.ExecutionCount, Is.EqualTo(1),
-                "The normalized preview layer must be reused by the later graph output.");
-            Assert.That(mixedNode.CommandExecutionCount, Is.EqualTo(1),
-                "A mixed non-value output must stay ordered inside the normalized preview layer.");
+            Assert.That(
+                source.ExecutionCount,
+                Is.EqualTo(1),
+                "The normalized preview layer must be reused by the later graph output."
+            );
+            Assert.That(
+                mixedNode.CommandExecutionCount,
+                Is.EqualTo(1),
+                "A mixed non-value output must stay ordered inside the normalized preview layer."
+            );
         });
 
         monitor.Value?.Dispose();
@@ -660,12 +746,8 @@ public class NodeGraphFilterEffectRenderNodeTests
     [Test]
     public void InputFacadeFanOut_RendersByteIdenticallyToSingleOutputControl()
     {
-        using NodeGraphFilterEffect.Resource controlResource = BuildFanOutGraph(
-            transform: null,
-            outputCount: 1);
-        using NodeGraphFilterEffect.Resource fanOutResource = BuildFanOutGraph(
-            transform: null,
-            outputCount: 2);
+        using NodeGraphFilterEffect.Resource controlResource = BuildFanOutGraph(transform: null, outputCount: 1);
+        using NodeGraphFilterEffect.Resource fanOutResource = BuildFanOutGraph(transform: null, outputCount: 2);
         using Bitmap control = RasterizeGraph(controlResource, transformInputBeforeGraph: true);
         using Bitmap fanOut = RasterizeGraph(fanOutResource, transformInputBeforeGraph: true);
 
@@ -675,7 +757,8 @@ public class NodeGraphFilterEffectRenderNodeTests
             Assert.That(
                 fanOut.GetPixelSpan().SequenceEqual(control.GetPixelSpan()),
                 Is.True,
-                "Publishing the input facade twice must match the equivalent single-output graph.");
+                "Publishing the input facade twice must match the equivalent single-output graph."
+            );
         });
     }
 
@@ -694,7 +777,8 @@ public class NodeGraphFilterEffectRenderNodeTests
             Assert.That(
                 fanOut.GetPixelSpan().SequenceEqual(control.GetPixelSpan()),
                 Is.True,
-                "Publishing a shared TransformNode result twice must match the single-output control.");
+                "Publishing a shared TransformNode result twice must match the single-output control."
+            );
         });
     }
 
@@ -703,18 +787,22 @@ public class NodeGraphFilterEffectRenderNodeTests
     {
         using NodeGraphFilterEffect.Resource fanOutResource = BuildDivergentFilterGraph(
             includeBlur: true,
-            includeBrightness: true);
+            includeBrightness: true
+        );
         using Bitmap fanOut = RasterizeGraph(fanOutResource, transformInputBeforeGraph: true);
         using NodeGraphFilterEffect.Resource blurResource = BuildDivergentFilterGraph(
             includeBlur: true,
-            includeBrightness: false);
+            includeBrightness: false
+        );
         using NodeGraphFilterEffect.Resource brightnessResource = BuildDivergentFilterGraph(
             includeBlur: false,
-            includeBrightness: true);
+            includeBrightness: true
+        );
         using Bitmap control = RasterizeSeparateGraphs(
             blurResource,
             brightnessResource,
-            transformInputBeforeGraph: true);
+            transformInputBeforeGraph: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -722,7 +810,8 @@ public class NodeGraphFilterEffectRenderNodeTests
             Assert.That(
                 fanOut.GetPixelSpan().SequenceEqual(control.GetPixelSpan()),
                 Is.True,
-                "Divergent filter branches must match two equivalent non-fan-out graphs.");
+                "Divergent filter branches must match two equivalent non-fan-out graphs."
+            );
         });
     }
 
@@ -743,7 +832,8 @@ public class NodeGraphFilterEffectRenderNodeTests
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             source,
             new TransformRenderNode(Matrix.CreateTranslation(7, 4), TransformOperator.Prepend),
-            resource.CreateRenderNode());
+            resource.CreateRenderNode()
+        );
         using var renderer = CreatePreviewRenderer(pipeline);
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
@@ -809,15 +899,19 @@ public class NodeGraphFilterEffectRenderNodeTests
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             source,
             new LayerRenderNode(default),
-            resource.CreateRenderNode());
+            resource.CreateRenderNode()
+        );
         using var renderer = CreatePreviewRenderer(pipeline, new Rect(0, 0, 64, 48));
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 
         Assert.Multiple(() =>
         {
-            Assert.That(monitor.Value, Is.Not.Null,
-                "A symbolic-bounds subtree must not be previewed as an empty subtree.");
+            Assert.That(
+                monitor.Value,
+                Is.Not.Null,
+                "A symbolic-bounds subtree must not be previewed as an empty subtree."
+            );
             Assert.That(monitor.Value!.Value.Width, Is.EqualTo(64));
             Assert.That(monitor.Value.Value.Height, Is.EqualTo(48));
         });
@@ -846,19 +940,26 @@ public class NodeGraphFilterEffectRenderNodeTests
         monitor.IsEnabled.Value = true;
         var source = new CountingOpaqueSourceRenderNode(new Rect(0, 0, 16, 12));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(source, resource.CreateRenderNode());
-        using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = new Rect(0, 0, 64, 48),
-            CacheOptions = RenderCacheOptions.Disabled,
-        }, new CpuTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            pipeline,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, 64, 48),
+                CacheOptions = RenderCacheOptions.Disabled,
+            },
+            new CpuTargetFactory()
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 
         Assert.Multiple(() =>
         {
-            Assert.That(monitor.Value, Is.Not.Null,
-                "A Full target write must not be classified as empty from its zero-area query bounds.");
+            Assert.That(
+                monitor.Value,
+                Is.Not.Null,
+                "A Full target write must not be classified as empty from its zero-area query bounds."
+            );
             Assert.That(monitor.Value!.Value.Width, Is.EqualTo(64));
             Assert.That(monitor.Value.Value.Height, Is.EqualTo(48));
         });
@@ -871,8 +972,7 @@ public class NodeGraphFilterEffectRenderNodeTests
     // The child paints at local (-40,-40,80,80) and the enclosing translate maps it to root (60,60,80,80).
     [TestCase(true)]
     [TestCase(false)]
-    public void SymbolicNormalization_UnderATranslatedEnclosingScope_KeepsContentOutsideTheRootDomainRect(
-        bool preview)
+    public void SymbolicNormalization_UnderATranslatedEnclosingScope_KeepsContentOutsideTheRootDomainRect(bool preview)
     {
         var effect = new NodeGraphFilterEffect();
         GraphModel model = effect.Model.Value!;
@@ -904,22 +1004,30 @@ public class NodeGraphFilterEffectRenderNodeTests
             source,
             new LayerRenderNode(default),
             resource.CreateRenderNode(),
-            new TransformRenderNode(Matrix.CreateTranslation(100, 100), TransformOperator.Prepend));
+            new TransformRenderNode(Matrix.CreateTranslation(100, 100), TransformOperator.Prepend)
+        );
         using var renderer = CreatePreviewRenderer(pipeline, new Rect(0, 0, 200, 200));
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap
             ?? throw new AssertionException("The translated graph subtree produced no bitmap.");
-        Assert.That(rasterization.Bounds.Contains(content), Is.True,
+        Assert.That(
+            rasterization.Bounds.Contains(content),
+            Is.True,
             "Normalizing the graph subtree must not shrink the output extent to the root domain rect "
-            + "reinterpreted in the recording node's local space.");
+                + "reinterpreted in the recording node's local space."
+        );
 
         var sample = bitmap.SKBitmap.GetPixel(
             (int)(content.Center.X - rasterization.Bounds.X),
-            (int)(content.Center.Y - rasterization.Bounds.Y));
+            (int)(content.Center.Y - rasterization.Bounds.Y)
+        );
 
-        Assert.That(sample.Alpha, Is.EqualTo(byte.MaxValue),
-            "Content whose local coordinates fall outside the root domain rect must still be composited.");
+        Assert.That(
+            sample.Alpha,
+            Is.EqualTo(byte.MaxValue),
+            "Content whose local coordinates fall outside the root domain rect must still be composited."
+        );
 
         monitor?.Value?.Dispose();
     }
@@ -943,15 +1051,19 @@ public class NodeGraphFilterEffectRenderNodeTests
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             source,
             new LayerRenderNode(default),
-            resource.CreateRenderNode());
+            resource.CreateRenderNode()
+        );
         using var renderer = CreatePreviewRenderer(pipeline, new Rect(0, 0, 64, 48));
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 
         Assert.Multiple(() =>
         {
-            Assert.That(rasterization.Bitmap, Is.Not.Null,
-                "Two OutputNodes on one symbolic producer must still render.");
+            Assert.That(
+                rasterization.Bitmap,
+                Is.Not.Null,
+                "Two OutputNodes on one symbolic producer must still render."
+            );
             Assert.That(source.ExecutionCount, Is.EqualTo(1));
         });
     }
@@ -986,13 +1098,14 @@ public class NodeGraphFilterEffectRenderNodeTests
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             source,
             new LayerRenderNode(default),
-            resource.CreateRenderNode());
+            resource.CreateRenderNode()
+        );
         using var renderer = CreatePreviewRenderer(pipeline);
 
         Assert.That(
             () => renderer.Measure(),
-            Throws.TypeOf<RenderTargetDomainRequiredException>()
-                .And.Message.Contains("requires a finite TargetDomain"));
+            Throws.TypeOf<RenderTargetDomainRequiredException>().And.Message.Contains("requires a finite TargetDomain")
+        );
     }
 
     [Test]
@@ -1021,13 +1134,17 @@ public class NodeGraphFilterEffectRenderNodeTests
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
             source,
             new LayerRenderNode(default),
-            resource.CreateRenderNode());
+            resource.CreateRenderNode()
+        );
         using var renderer = CreatePreviewRenderer(pipeline, new Rect(0, 0, 64, 48));
 
         renderer.Measure();
 
-        Assert.That(captureNode.Value, Is.EqualTo(bounds),
-            "MeasureNode must report the recorded query bounds of a symbolic-bounds subtree, not zero.");
+        Assert.That(
+            captureNode.Value,
+            Is.EqualTo(bounds),
+            "MeasureNode must report the recorded query bounds of a symbolic-bounds subtree, not zero."
+        );
     }
 
     [Test]
@@ -1054,7 +1171,8 @@ public class NodeGraphFilterEffectRenderNodeTests
 
             Assert.That(
                 () => renderer.Measure(),
-                Throws.InvalidOperationException.And.Message.Contains("node-graph render cycle"));
+                Throws.InvalidOperationException.And.Message.Contains("node-graph render cycle")
+            );
         }
         finally
         {
@@ -1097,19 +1215,18 @@ public class NodeGraphFilterEffectRenderNodeTests
             Assert.That(secondCommands[1].DefinitionFingerprint, Is.SameAs(firstCommands[0].DefinitionFingerprint));
             foreach (TargetCommandDescription command in firstCommands)
             {
-                Assert.That(command.Resources, Has.Count.EqualTo(1),
+                Assert.That(
+                    command.Resources,
+                    Has.Count.EqualTo(1),
                     "The deferred callback reaches only the replacement sink, and reaches it as a declared "
-                    + "resource rather than a capture, so it can retain no transaction handle.");
+                        + "resource rather than a capture, so it can retain no transaction handle."
+                );
             }
         });
 
         using var renderer = CreatePreviewRenderer(pipeline);
-        using (RenderNodeRasterization first = renderer.Rasterize())
-        {
-        }
-        using (RenderNodeRasterization second = renderer.Rasterize())
-        {
-        }
+        using (RenderNodeRasterization first = renderer.Rasterize()) { }
+        using (RenderNodeRasterization second = renderer.Rasterize()) { }
 
         StructuralPlanCacheStatistics statistics = renderer.StructuralPlanCacheStatistics;
         Assert.Multiple(() =>
@@ -1144,18 +1261,18 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Connect(captureNode.Height, measureNode.Height);
         using var snapshot = new GraphSnapshot();
 
-        var context = new CompositionContext(MediaTime.Zero)
-        {
-            TargetDomain = new Rect(0, 0, 64, 48),
-        };
+        var context = new CompositionContext(MediaTime.Zero) { TargetDomain = new Rect(0, 0, 64, 48) };
         snapshot.Build(model, context);
         snapshot.Evaluate(context);
 
         Assert.Multiple(() =>
         {
             Assert.That(captureNode.Value, Is.EqualTo(bounds));
-            Assert.That(source.ExecutionCount, Is.Zero,
-                "Standalone Measure should resolve a Full target layer without executing deferred work.");
+            Assert.That(
+                source.ExecutionCount,
+                Is.Zero,
+                "Standalone Measure should resolve a Full target layer without executing deferred work."
+            );
         });
     }
 
@@ -1175,14 +1292,15 @@ public class NodeGraphFilterEffectRenderNodeTests
         monitor.IsEnabled.Value = true;
         using var snapshot = new GraphSnapshot();
 
-        var context = new CompositionContext(MediaTime.Zero)
-        {
-            TargetDomain = new Rect(0, 0, 64, 48),
-        };
+        var context = new CompositionContext(MediaTime.Zero) { TargetDomain = new Rect(0, 0, 64, 48) };
         snapshot.Build(model, context);
         renderNode.MarkChanged();
         snapshot.Evaluate(context);
-        Assert.That(renderNode.HasChanges, Is.True, "An auxiliary preview must not consume the main render's change flag.");
+        Assert.That(
+            renderNode.HasChanges,
+            Is.True,
+            "An auxiliary preview must not consume the main render's change flag."
+        );
 
         Assert.Multiple(() =>
         {
@@ -1212,18 +1330,20 @@ public class NodeGraphFilterEffectRenderNodeTests
         monitor.IsEnabled.Value = true;
         using var snapshot = new GraphSnapshot();
 
-        var context = new CompositionContext(MediaTime.Zero)
-        {
-            TargetDomain = new Rect(0, 0, 64, 48),
-        };
+        var context = new CompositionContext(MediaTime.Zero) { TargetDomain = new Rect(0, 0, 64, 48) };
         snapshot.Build(model, context);
-        using (var mainRenderer = new RenderNodeRenderer(renderNode, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = context.TargetDomain,
-            Purpose = RenderRequestPurpose.Frame,
-            CacheOptions = RenderCacheOptions.Enabled,
-        }))
+        using (
+            var mainRenderer = new RenderNodeRenderer(
+                renderNode,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = context.TargetDomain,
+                    Purpose = RenderRequestPurpose.Frame,
+                    CacheOptions = RenderCacheOptions.Enabled,
+                }
+            )
+        )
         {
             for (int i = 0; i < 8; i++)
             {
@@ -1235,7 +1355,11 @@ public class NodeGraphFilterEffectRenderNodeTests
         source.DrawColor = Colors.Red;
         renderNode.MarkChanged();
         snapshot.Evaluate(context);
-        Assert.That(renderNode.HasChanges, Is.True, "An auxiliary preview must not consume the main render's change flag.");
+        Assert.That(
+            renderNode.HasChanges,
+            Is.True,
+            "An auxiliary preview must not consume the main render's change flag."
+        );
 
         Assert.Multiple(() =>
         {
@@ -1272,17 +1396,18 @@ public class NodeGraphFilterEffectRenderNodeTests
         }
 
         using var snapshot = new GraphSnapshot();
-        var context = new CompositionContext(MediaTime.Zero)
-        {
-            TargetDomain = new Rect(0, 0, 64, 48),
-        };
+        var context = new CompositionContext(MediaTime.Zero) { TargetDomain = new Rect(0, 0, 64, 48) };
         snapshot.Build(model, context);
 
         Assert.That(
             () => snapshot.Evaluate(context),
-            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(ThrowingRenderNode.Message));
-        Assert.That(renderNode.ProcessCount, Is.EqualTo(1),
-            "An unrelated InvalidOperationException must propagate without a target-domain retry.");
+            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(ThrowingRenderNode.Message)
+        );
+        Assert.That(
+            renderNode.ProcessCount,
+            Is.EqualTo(1),
+            "An unrelated InvalidOperationException must propagate without a target-domain retry."
+        );
     }
 
     [Test]
@@ -1304,7 +1429,8 @@ public class NodeGraphFilterEffectRenderNodeTests
 
         Assert.That(
             () => renderer.Measure(),
-            Throws.InvalidOperationException.And.Message.Contains("used by more than one consumer"));
+            Throws.InvalidOperationException.And.Message.Contains("used by more than one consumer")
+        );
     }
 
     private static UtilityGraph BuildUtilityGraph(bool connectPreview)
@@ -1338,7 +1464,8 @@ public class NodeGraphFilterEffectRenderNodeTests
             (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default),
             shared,
             measureCapture,
-            preview);
+            preview
+        );
     }
 
     private static NodeGraphFilterEffect.Resource BuildFanOutGraph(Matrix? transform, int outputCount)
@@ -1368,9 +1495,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         return (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
     }
 
-    private static NodeGraphFilterEffect.Resource BuildDivergentFilterGraph(
-        bool includeBlur,
-        bool includeBrightness)
+    private static NodeGraphFilterEffect.Resource BuildDivergentFilterGraph(bool includeBlur, bool includeBrightness)
     {
         var effect = new NodeGraphFilterEffect();
         GraphModel model = effect.Model.Value!;
@@ -1404,7 +1529,8 @@ public class NodeGraphFilterEffectRenderNodeTests
 
     private static Bitmap RasterizeGraph(
         NodeGraphFilterEffect.Resource resource,
-        bool transformInputBeforeGraph = false)
+        bool transformInputBeforeGraph = false
+    )
     {
         var source = new CountingOpaqueSourceRenderNode(new Rect(3, 5, 24, 18));
         RenderNode graphInput = transformInputBeforeGraph
@@ -1422,18 +1548,22 @@ public class NodeGraphFilterEffectRenderNodeTests
     private static Bitmap RasterizeSeparateGraphs(
         NodeGraphFilterEffect.Resource first,
         NodeGraphFilterEffect.Resource second,
-        bool transformInputBeforeGraph)
+        bool transformInputBeforeGraph
+    )
     {
         using var root = new ContainerRenderNode();
         foreach (NodeGraphFilterEffect.Resource resource in new[] { first, second })
         {
             var source = new CountingOpaqueSourceRenderNode(new Rect(3, 5, 24, 18));
-            root.AddChild(transformInputBeforeGraph
-                ? ScaleRecordingTestHelper.Pipeline(
-                    source,
-                    new TransformRenderNode(Matrix.CreateTranslation(7, 4), TransformOperator.Prepend),
-                    resource.CreateRenderNode())
-                : ScaleRecordingTestHelper.Pipeline(source, resource.CreateRenderNode()));
+            root.AddChild(
+                transformInputBeforeGraph
+                    ? ScaleRecordingTestHelper.Pipeline(
+                        source,
+                        new TransformRenderNode(Matrix.CreateTranslation(7, 4), TransformOperator.Prepend),
+                        resource.CreateRenderNode()
+                    )
+                    : ScaleRecordingTestHelper.Pipeline(source, resource.CreateRenderNode())
+            );
         }
         using var renderer = CreatePreviewRenderer(root);
         using RenderNodeRasterization rasterization = renderer.Rasterize();
@@ -1441,28 +1571,34 @@ public class NodeGraphFilterEffectRenderNodeTests
             ?? throw new AssertionException("The separate graph control did not produce a bitmap.");
     }
 
-    private static NodeMonitor<Ref<Bitmap>?> GetPreviewMonitor(PreviewNode node)
-        => node.Items.OfType<NodeMonitor<Ref<Bitmap>?>>().Single();
+    private static NodeMonitor<Ref<Bitmap>?> GetPreviewMonitor(PreviewNode node) =>
+        node.Items.OfType<NodeMonitor<Ref<Bitmap>?>>().Single();
 
-    private static RenderNodeRenderer CreatePreviewRenderer(RenderNode root, Rect? targetDomain = null)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = targetDomain,
-            CacheOptions = RenderCacheOptions.Disabled,
-        });
+    private static RenderNodeRenderer CreatePreviewRenderer(RenderNode root, Rect? targetDomain = null) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = targetDomain,
+                CacheOptions = RenderCacheOptions.Disabled,
+            }
+        );
 
     private static TargetCommandDescription[] RecordTargetCommands(RenderNode root, Rect targetDomain)
     {
-        using var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain,
-            targetDomain,
-            cachePolicy: RenderCacheOptions.Disabled));
+        using var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain,
+                targetDomain,
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(root);
-        return graph.Fragments
-            .Select(static reference => reference.Payload)
+        return graph
+            .Fragments.Select(static reference => reference.Payload)
             .OfType<TargetCommandRenderFragmentPayload>()
             .Select(static payload => payload.Description)
             .ToArray();
@@ -1472,12 +1608,13 @@ public class NodeGraphFilterEffectRenderNodeTests
         NodeGraphFilterEffect.Resource Resource,
         CountingPassThroughGraphNode Shared,
         MeasureCaptureNode MeasureCapture,
-        PreviewNode Preview);
+        PreviewNode Preview
+    );
 
     private sealed class CpuTargetFactory : IRenderTargetFactory
     {
-        public RenderTarget Create(RenderTargetAllocationDescriptor allocation)
-            => CpuRenderTargets.Create(allocation.DeviceSize.Width, allocation.DeviceSize.Height);
+        public RenderTarget Create(RenderTargetAllocationDescriptor allocation) =>
+            CpuRenderTargets.Create(allocation.DeviceSize.Width, allocation.DeviceSize.Height);
     }
 }
 
@@ -1498,9 +1635,7 @@ internal sealed partial class ScaleProbeEffect : FilterEffect
     {
         public override FilterEffectRenderNode CreateRenderNode() => new ScaleProbeRenderNode(this);
 
-        protected override void ApplyTo(FilterEffectContext context)
-        {
-        }
+        protected override void ApplyTo(FilterEffectContext context) { }
     }
 }
 
@@ -1522,11 +1657,14 @@ internal sealed class ScaleProbeRenderNode(FilterEffect.Resource fe) : FilterEff
                 bounds: OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                 hitTest: RenderHitTestContract.AnyInput,
                 valueCardinality: RenderValueCardinality.Single,
-                scale: RenderScaleContract.Custom(
-                    static metadata => RenderScaleUtilities.ResolveWorkingScale(
+                scale: RenderScaleContract.Custom(static metadata =>
+                    RenderScaleUtilities.ResolveWorkingScale(
                         metadata.InputSupplies.ToArray(),
                         metadata.OutputScale,
-                        metadata.MaxWorkingScale)));
+                        metadata.MaxWorkingScale
+                    )
+                )
+            );
             context.Publish(context.OpaqueMap(input, description));
         }
     }
@@ -1666,8 +1804,7 @@ internal sealed partial class CountingPassThroughGraphNode : GraphNode
     }
 }
 
-internal sealed class NonOwningCountingContainerRenderNode(CountingPassThroughGraphNode owner)
-    : ContainerRenderNode
+internal sealed class NonOwningCountingContainerRenderNode(CountingPassThroughGraphNode owner) : ContainerRenderNode
 {
     private RenderNode? _input;
 
@@ -1775,11 +1912,17 @@ internal sealed class OrderOnlyCommandRenderNode(MixedPreviewGraphNode owner) : 
 {
     public override void Process(RenderNodeContext context)
     {
-        context.Publish(context.TargetCommand([], TargetCommandDescription.CreateRequestLocal(
-            _ => owner.CommandExecutionCount++,
-            TargetRegion.Empty,
-            Rect.Empty,
-            RenderHitTestContract.None)));
+        context.Publish(
+            context.TargetCommand(
+                [],
+                TargetCommandDescription.CreateRequestLocal(
+                    _ => owner.CommandExecutionCount++,
+                    TargetRegion.Empty,
+                    Rect.Empty,
+                    RenderHitTestContract.None
+                )
+            )
+        );
     }
 }
 
@@ -1789,18 +1932,23 @@ internal sealed class CountingOpaqueSourceRenderNode(Rect bounds) : RenderNode
 
     public override void Process(RenderNodeContext context)
     {
-        context.Publish(context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-            session =>
-            {
-                ExecutionCount++;
-                using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
-                output.Canvas.Use(canvas => canvas.Clear(Colors.CornflowerBlue));
-                session.Publish(output);
-            },
-            OpaqueRenderBoundsContract.Source(bounds),
-            RenderHitTestContract.OutputBounds,
-            RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale)));
+        context.Publish(
+            context.OpaqueSource(
+                OpaqueRenderDescription.CreateRequestLocal(
+                    session =>
+                    {
+                        ExecutionCount++;
+                        using OpaqueRenderOutput output = session.CreateOutput(session.OutputBounds);
+                        output.Canvas.Use(canvas => canvas.Clear(Colors.CornflowerBlue));
+                        session.Publish(output);
+                    },
+                    OpaqueRenderBoundsContract.Source(bounds),
+                    RenderHitTestContract.OutputBounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.MaterializeAtWorkingScale
+                )
+            )
+        );
     }
 }
 
@@ -1823,18 +1971,27 @@ internal sealed class EmptyZeroOrOneRenderNode(Rect bounds) : RenderNode
 
     public override void Process(RenderNodeContext context)
     {
-        context.Publish(context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-            _ => ExecutionCount++,
-            OpaqueRenderBoundsContract.Source(bounds),
-            RenderHitTestContract.OutputBounds,
-            RenderValueCardinality.ZeroOrOne,
-            RenderScaleContract.MaterializeAtWorkingScale)));
+        context.Publish(
+            context.OpaqueSource(
+                OpaqueRenderDescription.CreateRequestLocal(
+                    _ => ExecutionCount++,
+                    OpaqueRenderBoundsContract.Source(bounds),
+                    RenderHitTestContract.OutputBounds,
+                    RenderValueCardinality.ZeroOrOne,
+                    RenderScaleContract.MaterializeAtWorkingScale
+                )
+            )
+        );
     }
 }
 
 internal sealed class PreviewCacheableSourceRenderNode : RenderNode
 {
-    private sealed class Probe { public int Count; }
+    private sealed class Probe
+    {
+        public int Count;
+    }
+
     private static readonly RenderResourceSlot<Probe> s_probeSlot = new();
     private static readonly Rect s_bounds = new(0, 0, 14, 9);
     private readonly Probe _probe = new();
@@ -1843,24 +2000,33 @@ internal sealed class PreviewCacheableSourceRenderNode : RenderNode
     public Color DrawColor
     {
         get => _drawColor;
-        set { _drawColor = value; MarkChanged(); }
+        set
+        {
+            _drawColor = value;
+            MarkChanged();
+        }
     }
 
     public override void Process(RenderNodeContext context)
     {
-        context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-            DrawColor,
-            static (session, color) => session.UseResource(s_probeSlot, probe =>
-            {
-                probe.Count++;
-                using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                output.Canvas.Use(canvas => canvas.Clear(color));
-                session.Publish(output);
-            }),
-            OpaqueRenderBoundsContract.Source(s_bounds),
-            RenderHitTestContract.OutputBounds,
-            RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale,
-            resources: [s_probeSlot.Bind(context.Borrow(_probe))])));
+        context.Publish(
+            context.OpaqueSource(
+                OpaqueRenderDescription.Create(
+                    DrawColor,
+                    static (session, color) => session.UseResource(s_probeSlot, probe =>
+                        {
+                            probe.Count++;
+                            using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                            output.Canvas.Use(canvas => canvas.Clear(color));
+                            session.Publish(output);
+                        }),
+                    OpaqueRenderBoundsContract.Source(s_bounds),
+                    RenderHitTestContract.OutputBounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.MaterializeAtWorkingScale,
+                    resources: [s_probeSlot.Bind(context.Borrow(_probe))]
+                )
+            )
+        );
     }
 }

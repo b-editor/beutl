@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -131,8 +130,10 @@ public partial class GenericDragBehavior : Behavior<Control>
     private void Pressed(object? sender, PointerPressedEventArgs e)
     {
         PointerPointProperties properties = e.GetCurrentPoint(AssociatedObject).Properties;
-        if (properties.IsLeftButtonPressed
-            && AssociatedObject?.FindLogicalAncestorOfType<ItemsControl>() is { } itemsControl)
+        if (
+            properties.IsLeftButtonPressed
+            && AssociatedObject?.FindLogicalAncestorOfType<ItemsControl>() is { } itemsControl
+        )
         {
             _enableDrag = true;
             _dragStarted = false;
@@ -172,7 +173,7 @@ public partial class GenericDragBehavior : Behavior<Control>
         {
             DragEventHandling.Always => true,
             DragEventHandling.WhileDragging => _dragStarted,
-            _ => false
+            _ => false,
         };
     }
 
@@ -308,13 +309,14 @@ public partial class GenericDragBehavior : Behavior<Control>
     private void Moved(object? sender, PointerEventArgs e)
     {
         PointerPointProperties? properties = e.GetCurrentPoint(AssociatedObject).Properties;
-        if (IsDragPointer(e.Pointer)
-            && properties?.IsLeftButtonPressed == true)
+        if (IsDragPointer(e.Pointer) && properties?.IsLeftButtonPressed == true)
         {
-            if (_itemsControl is null
+            if (
+                _itemsControl is null
                 || GetItems(_itemsControl) is not { } items
                 || _draggedContainer?.RenderTransform is null
-                || !_enableDrag)
+                || !_enableDrag
+            )
             {
                 return;
             }
@@ -360,8 +362,13 @@ public partial class GenericDragBehavior : Behavior<Control>
                 }
 
                 ShiftTarget(
-                    _itemsControl, targetContainer, draggedBounds,
-                    draggedStart, draggedDeltaStart, draggedDeltaEnd);
+                    _itemsControl,
+                    targetContainer,
+                    draggedBounds,
+                    draggedStart,
+                    draggedDeltaStart,
+                    draggedDeltaEnd
+                );
 
                 i++;
             }
@@ -369,8 +376,13 @@ public partial class GenericDragBehavior : Behavior<Control>
     }
 
     private void ShiftTarget(
-        ItemsControl itemsControl, Control targetContainer, Rect draggedBounds,
-        double draggedStart, double draggedDeltaStart, double draggedDeltaEnd)
+        ItemsControl itemsControl,
+        Control targetContainer,
+        Rect draggedBounds,
+        double draggedStart,
+        double draggedDeltaStart,
+        double draggedDeltaEnd
+    )
     {
         Rect targetBounds = targetContainer.Bounds;
 
@@ -384,15 +396,19 @@ public partial class GenericDragBehavior : Behavior<Control>
         {
             SetTranslateTransform(targetContainer, 0, -draggedBounds.Height);
 
-            _targetIndex = _targetIndex == -1 ? targetIndex :
-                targetIndex > _targetIndex ? targetIndex : _targetIndex;
+            _targetIndex =
+                _targetIndex == -1 ? targetIndex
+                : targetIndex > _targetIndex ? targetIndex
+                : _targetIndex;
         }
         else if (targetStart < draggedStart && draggedDeltaStart <= targetMid)
         {
             SetTranslateTransform(targetContainer, 0, draggedBounds.Height);
 
-            _targetIndex = _targetIndex == -1 ? targetIndex :
-                targetIndex < _targetIndex ? targetIndex : _targetIndex;
+            _targetIndex =
+                _targetIndex == -1 ? targetIndex
+                : targetIndex < _targetIndex ? targetIndex
+                : _targetIndex;
         }
         else
         {

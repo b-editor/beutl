@@ -1,9 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
-
 using Avalonia.Controls;
 using Avalonia.Layout;
-
 using Beutl.Extensibility;
 using FluentAvalonia.UI.Controls;
 using Reactive.Bindings;
@@ -52,21 +50,15 @@ public sealed class SampleToolTabExtension : ToolTabExtension
         public IReadOnlyReactiveProperty<string> Header { get; } =
             new ReactivePropertySlim<string>($"Sample tab {Interlocked.Increment(ref s_lastInstanceNumber)}");
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
         public object? GetService(Type serviceType)
         {
             return null;
         }
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 }

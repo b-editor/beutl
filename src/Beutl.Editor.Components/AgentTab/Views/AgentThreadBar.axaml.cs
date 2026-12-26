@@ -83,7 +83,10 @@ internal sealed partial class AgentThreadBar : UserControl
 
     private async void OnEditInstructions(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not AgentTabViewModel viewModel || await viewModel.LoadInstructionsAsync() is not { } instructions)
+        if (
+            DataContext is not AgentTabViewModel viewModel
+            || await viewModel.LoadInstructionsAsync() is not { } instructions
+        )
             return;
         var dialog = new AgentInstructionsDialog { DataContext = instructions };
         if (await dialog.ShowForViewAsync(this) == FAContentDialogResult.Secondary)

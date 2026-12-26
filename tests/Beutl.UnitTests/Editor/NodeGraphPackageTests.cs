@@ -39,37 +39,58 @@ public class NodeGraphPackageTests
         string root = Directory.CreateTempSubdirectory("node-package-").FullName;
         try
         {
-            string projectDirectory = Path.Combine(root, "project"); Directory.CreateDirectory(projectDirectory);
+            string projectDirectory = Path.Combine(root, "project");
+            Directory.CreateDirectory(projectDirectory);
             string assetDirectory = external ? Path.Combine(root, "external") : projectDirectory;
             Directory.CreateDirectory(assetDirectory);
             ImageSource first = TestImages.WriteImage(Path.Combine(assetDirectory, "first.png"));
             ImageSource second = TestImages.WriteImage(Path.Combine(assetDirectory, "second.png"));
             var drawable = new NodeGraphDrawable();
             GraphModel graph = drawable.Model.Value!;
-            var output = new OutputNode(); graph.Nodes.Add(output);
+            var output = new OutputNode();
+            graph.Nodes.Add(output);
             if (kind == "brush")
             {
                 var node = new GeometryShapeNode();
                 node.Geometry.Property!.SetValue(new RectGeometry { Width = { Value = 4 }, Height = { Value = 4 } });
                 node.Fill.Property!.SetValue(new ImageBrush { Source = { Value = first } });
-                graph.Nodes.Add(node); graph.Connect(output.InputPort, node.Output);
+                graph.Nodes.Add(node);
+                graph.Connect(output.InputPort, node.Output);
             }
             else
             {
-                var node = new ImageSourceNode(); node.Source.Property!.SetValue(first);
+                var node = new ImageSourceNode();
+                node.Source.Property!.SetValue(first);
                 if (kind == "animated")
                 {
                     var animation = new KeyFrameAnimation<ImageSource?>();
-                    animation.KeyFrames.Add(new KeyFrame<ImageSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first } });
-                    animation.KeyFrames.Add(new KeyFrame<ImageSource?> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = second } });
+                    animation.KeyFrames.Add(
+                        new KeyFrame<ImageSource?> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = first } }
+                    );
+                    animation.KeyFrames.Add(
+                        new KeyFrame<ImageSource?>
+                        {
+                            KeyTime = { Value = MediaTime.FromSeconds(1) },
+                            Value = { Value = second },
+                        }
+                    );
                     ((IAnimatablePropertyAdapter<ImageSource?>)node.Source.Property).Animation = animation;
                 }
-                graph.Nodes.Add(node); graph.Connect(output.InputPort, node.Output);
+                graph.Nodes.Add(node);
+                graph.Connect(output.InputPort, node.Output);
             }
 
-            var element = new Element { Uri = new Uri(Path.Combine(projectDirectory, "image.belm")), Length = { Value = MediaTime.FromSeconds(2) } };
+            var element = new Element
+            {
+                Uri = new Uri(Path.Combine(projectDirectory, "image.belm")),
+                Length = { Value = MediaTime.FromSeconds(2) },
+            };
             element.Objects.Add(drawable);
-            var scene = new Scene(64, 64, "Nodes") { Uri = new Uri(Path.Combine(projectDirectory, "main.scene")), Duration = { Value = MediaTime.FromSeconds(2) } };
+            var scene = new Scene(64, 64, "Nodes")
+            {
+                Uri = new Uri(Path.Combine(projectDirectory, "main.scene")),
+                Duration = { Value = MediaTime.FromSeconds(2) },
+            };
             scene.Children.Add(element);
             var project = new Project { Uri = new Uri(Path.Combine(projectDirectory, "main.bep")) };
             project.Items.Add(scene);
@@ -78,7 +99,12 @@ public class NodeGraphPackageTests
             project = CoreSerializer.RestoreFromUri<Project>(project.Uri);
             string package = Path.Combine(root, "shared.beutl");
 
-            ExportResult exported = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+            ExportResult exported = await ProjectPackageService.Current.ExportAsync(
+                project,
+                TestFonts.Manager,
+                new Beutl.Media.Decoding.DecoderRegistry(new()),
+                package
+            );
 
             Assert.That(exported.Success, Is.True);
             Assert.That(exported.FailedResources, Is.Empty);
@@ -90,21 +116,40 @@ public class NodeGraphPackageTests
                     Assert.That(archive.Entries.Any(entry => entry.FullName.EndsWith("second.png")), Is.True);
             }
             Directory.Delete(projectDirectory, recursive: true);
-            if (external) Directory.Delete(assetDirectory, recursive: true);
-            Project? imported = await ProjectPackageService.Current.ImportAsync(package, Path.Combine(root, "imported"));
+            if (external)
+                Directory.Delete(assetDirectory, recursive: true);
+            Project? imported = await ProjectPackageService.Current.ImportAsync(
+                package,
+                Path.Combine(root, "imported")
+            );
             Assert.That(imported, Is.Not.Null);
             string importedDirectory = Path.GetDirectoryName(imported!.Uri!.LocalPath)!;
-            var restored = imported.Items.OfType<Scene>().Single().Children.Single().Objects.OfType<NodeGraphDrawable>().Single().Model.Value!;
+            var restored = imported
+                .Items.OfType<Scene>()
+                .Single()
+                .Children.Single()
+                .Objects.OfType<NodeGraphDrawable>()
+                .Single()
+                .Model.Value!;
             var sources = new List<ImageSource>();
             if (kind == "brush")
-                sources.Add(((ImageBrush)restored.Nodes.OfType<GeometryShapeNode>().Single().Fill.Property!.GetValue()!).Source.Value!);
+                sources.Add(
+                    ((ImageBrush)restored.Nodes.OfType<GeometryShapeNode>().Single().Fill.Property!.GetValue()!)
+                        .Source
+                        .Value!
+                );
             else
             {
-                IPropertyAdapter<ImageSource?> property = restored.Nodes.OfType<ImageSourceNode>().Single().Source.Property!;
+                IPropertyAdapter<ImageSource?> property = restored
+                    .Nodes.OfType<ImageSourceNode>()
+                    .Single()
+                    .Source.Property!;
                 sources.Add(property.GetValue()!);
                 if (kind == "animated")
                 {
-                    var animation = (KeyFrameAnimation<ImageSource?>)((IAnimatablePropertyAdapter<ImageSource?>)property).Animation!;
+                    var animation =
+                        (KeyFrameAnimation<ImageSource?>)
+                            ((IAnimatablePropertyAdapter<ImageSource?>)property).Animation!;
                     Assert.That(animation.KeyFrames, Has.Count.EqualTo(2));
                     sources.AddRange(animation.KeyFrames.Select(frame => (ImageSource)frame.Value!));
                 }
@@ -117,6 +162,9 @@ public class NodeGraphPackageTests
                 Assert.That((resource.Bitmap!.Width, resource.Bitmap.Height), Is.EqualTo((4, 4)));
             }
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 }

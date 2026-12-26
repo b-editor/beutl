@@ -50,9 +50,10 @@ public partial class PlayerViewPlaybackInputTests
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBefore + 1));
 
             editor.HistoryManager.Undo();
-            bool inList = kind == "Cube"
-                ? scene.Objects.Any(o => o.Id.Value == cube.Id.Value)
-                : scene.Lights.Any(l => l.Id.Value == light.Id.Value);
+            bool inList =
+                kind == "Cube"
+                    ? scene.Objects.Any(o => o.Id.Value == cube.Id.Value)
+                    : scene.Lights.Any(l => l.Id.Value == light.Id.Value);
             Assert.That(inList, Is.True);
             AssertSelectionCleared(editor, scene);
         }
@@ -222,7 +223,12 @@ public partial class PlayerViewPlaybackInputTests
         portal.Count.Value = 1;
         var light = new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } };
         ElementAddResult added = await TestShell.AddElementAsync(
-            editor, () => light, MediaTime.Zero, MediaTime.FromSeconds(1), layer: 1);
+            editor,
+            () => light,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            layer: 1
+        );
         Assert.That(added.Elements, Has.Count.EqualTo(1));
         Element lightElement = added.Elements.Single();
         editor.HistoryManager.Commit();
@@ -278,7 +284,12 @@ public partial class PlayerViewPlaybackInputTests
         portal.Count.Value = 1;
         var light = new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } };
         ElementAddResult added = await TestShell.AddElementAsync(
-            editor, () => light, MediaTime.Zero, MediaTime.FromSeconds(1), layer: 1);
+            editor,
+            () => light,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            layer: 1
+        );
         Assert.That(added.Elements, Has.Count.EqualTo(1));
         editor.HistoryManager.Commit();
         editor.HistoryManager.Clear();

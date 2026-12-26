@@ -59,8 +59,8 @@ public sealed partial class HistoryTabExtension : ToolTabExtension
         return false;
     }
 
-    private static bool SupportsHistory(IEditorContext editorContext)
-        => editorContext.GetService(typeof(HistoryManager)) is HistoryManager
-           && editorContext.GetService(typeof(IHistoryNavigator)) is IHistoryNavigator
-           && editorContext.GetService(typeof(IUndoRedoEditorContext)) is IUndoRedoEditorContext;
+    private static bool SupportsHistory(IEditorContext editorContext) =>
+        editorContext.GetService(typeof(HistoryManager)) is HistoryManager
+        && editorContext.GetService(typeof(IHistoryNavigator)) is IHistoryNavigator
+        && editorContext.GetService(typeof(IUndoRedoEditorContext)) is IUndoRedoEditorContext;
 }

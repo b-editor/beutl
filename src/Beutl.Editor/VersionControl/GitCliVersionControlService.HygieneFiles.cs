@@ -7,80 +7,90 @@ internal sealed partial class GitCliVersionControlService
     private async Task EnsureLinesAsync(
         string path,
         IReadOnlyList<string> requiredLines,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await UpdateHygieneFileAsync(
-            path,
-            lines =>
-            {
-                foreach (string requiredLine in requiredLines)
+                path,
+                lines =>
                 {
-                    if (!lines.Contains(requiredLine, StringComparer.Ordinal))
+                    foreach (string requiredLine in requiredLines)
                     {
-                        lines.Add(requiredLine);
+                        if (!lines.Contains(requiredLine, StringComparer.Ordinal))
+                        {
+                            lines.Add(requiredLine);
+                        }
                     }
-                }
 
-                return lines;
-            },
-            cancellationToken).ConfigureAwait(false);
+                    return lines;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
     private async Task EnsureAttributesAsync(
         string path,
         bool useLfs,
         bool removeManagedLfs,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await UpdateHygieneFileAsync(
-            path,
-            lines =>
-            {
-                // A machine that does not use LFS leaves a block another machine wrote alone.
-                if (removeManagedLfs)
+                path,
+                lines =>
                 {
-                    RemoveManagedLfsBlocks(lines);
-                }
-
-                foreach (string requiredLine in s_textAttributeLines)
-                {
-                    if (!lines.Contains(requiredLine, StringComparer.Ordinal))
+                    // A machine that does not use LFS leaves a block another machine wrote alone.
+                    if (removeManagedLfs)
                     {
-                        lines.Add(requiredLine);
+                        RemoveManagedLfsBlocks(lines);
                     }
-                }
 
-                if (useLfs)
-                {
-                    AddMissingManagedLfsLines(lines);
-                }
+                    foreach (string requiredLine in s_textAttributeLines)
+                    {
+                        if (!lines.Contains(requiredLine, StringComparer.Ordinal))
+                        {
+                            lines.Add(requiredLine);
+                        }
+                    }
 
-                return lines;
-            },
-            cancellationToken).ConfigureAwait(false);
+                    if (useLfs)
+                    {
+                        AddMissingManagedLfsLines(lines);
+                    }
+
+                    return lines;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
     private static async Task<bool> IsRepositoryHygieneAppliedCoreAsync(
         string projectRoot,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectRoot));
         return await HygieneFileContainsLinesAsync(
-                   Path.Combine(normalizedRoot, ".gitignore"),
-                   ProjectPathRules.GitIgnoreLines,
-                   cancellationToken)
-                   .ConfigureAwait(false)
-               && await HygieneFileContainsLinesAsync(
-                   Path.Combine(normalizedRoot, ".gitattributes"),
-                   s_textAttributeLines,
-                   cancellationToken)
-                   .ConfigureAwait(false);
+                    Path.Combine(normalizedRoot, ".gitignore"),
+                    ProjectPathRules.GitIgnoreLines,
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+            && await HygieneFileContainsLinesAsync(
+                    Path.Combine(normalizedRoot, ".gitattributes"),
+                    s_textAttributeLines,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
     }
 
     private static async Task<bool> HygieneFileContainsLinesAsync(
         string path,
         IReadOnlyList<string> requiredLines,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         HygieneFileSnapshot snapshot = await ReadHygieneFileSnapshotAsync(path, cancellationToken)
             .ConfigureAwait(false);
@@ -133,12 +143,9 @@ internal sealed partial class GitCliVersionControlService
                 continue;
             }
 
-            int end = lines.FindIndex(
-                index + 1,
-                static line => string.Equals(
-                    line,
-                    ManagedLfsEndMarker,
-                    StringComparison.Ordinal));
+            int end = lines.FindIndex(index + 1, static line =>
+                string.Equals(line, ManagedLfsEndMarker, StringComparison.Ordinal)
+            );
             if (end < 0)
             {
                 index++;
@@ -157,7 +164,8 @@ internal sealed partial class GitCliVersionControlService
     private static async Task UpdateHygieneFileAsync(
         string path,
         Func<List<string>, List<string>> updateLines,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         HygieneFileSnapshot snapshot = await ReadHygieneFileSnapshotAsync(path, cancellationToken)
             .ConfigureAwait(false);
@@ -168,8 +176,7 @@ internal sealed partial class GitCliVersionControlService
         }
 
         string directory = Path.GetDirectoryName(path)
-                           ?? throw new InvalidOperationException(
-                               $"The repository hygiene path '{path}' has no parent directory.");
+            ?? throw new InvalidOperationException($"The repository hygiene path '{path}' has no parent directory.");
         string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         try
         {
@@ -177,8 +184,11 @@ internal sealed partial class GitCliVersionControlService
             await File.WriteAllTextAsync(
                     temporaryPath,
                     contents,
-                    snapshot.IsLegacyEncoded ? Encoding.Latin1 : new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                    cancellationToken)
+                    snapshot.IsLegacyEncoded
+                        ? Encoding.Latin1
+                        : new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, path, overwrite: true);
@@ -192,7 +202,8 @@ internal sealed partial class GitCliVersionControlService
 
     private static async Task<HygieneFileSnapshot> ReadHygieneFileSnapshotAsync(
         string path,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         EnsureHygienePathIsSafe(path);
         try
@@ -202,11 +213,8 @@ internal sealed partial class GitCliVersionControlService
                 return new HygieneFileSnapshot(Exists: false, Contents: null);
             }
 
-            byte[] bytes = await File.ReadAllBytesAsync(path, cancellationToken)
-                .ConfigureAwait(false);
-            int offset = bytes.AsSpan().StartsWith(s_utf8Bom)
-                ? s_utf8Bom.Length
-                : 0;
+            byte[] bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+            int offset = bytes.AsSpan().StartsWith(s_utf8Bom) ? s_utf8Bom.Length : 0;
             string contents;
             bool isLegacyEncoded = false;
             try
@@ -226,7 +234,8 @@ internal sealed partial class GitCliVersionControlService
                 // Git matches these files line by line on raw bytes, which a UTF-16 file defeats, and
                 // appending Beutl's ASCII lines would corrupt it further.
                 throw new InvalidDataException(
-                    $"Repository hygiene cannot edit '{path}' because it contains NUL bytes.");
+                    $"Repository hygiene cannot edit '{path}' because it contains NUL bytes."
+                );
             }
 
             EnsureHygienePathIsSafe(path);
@@ -262,15 +271,10 @@ internal sealed partial class GitCliVersionControlService
         {
             File.Delete(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private sealed record HygieneFileSnapshot(
-        bool Exists,
-        string? Contents,
-        bool IsLegacyEncoded = false);
+    private sealed record HygieneFileSnapshot(bool Exists, string? Contents, bool IsLegacyEncoded = false);
 
     private static void EnsureHygienePathsAreSafe(RepositoryInfo repository)
     {
@@ -284,25 +288,25 @@ internal sealed partial class GitCliVersionControlService
         {
             var file = new FileInfo(path);
             file.Refresh();
-            if (file.LinkTarget is not null
+            if (
+                file.LinkTarget is not null
                 || (file.Exists && (file.Attributes & FileAttributes.ReparsePoint) != 0)
-                || Directory.Exists(path))
+                || Directory.Exists(path)
+            )
             {
-                throw new InvalidOperationException(
-                    $"Repository hygiene requires '{path}' to be a regular file.");
+                throw new InvalidOperationException($"Repository hygiene requires '{path}' to be a regular file.");
             }
         }
         catch (InvalidOperationException)
         {
             throw;
         }
-        catch (Exception ex) when (ex is IOException
-                                       or UnauthorizedAccessException
-                                       or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             throw new InvalidOperationException(
                 $"The repository hygiene path '{path}' could not be inspected safely.",
-                ex);
+                ex
+            );
         }
     }
 }

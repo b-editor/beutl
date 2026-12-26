@@ -77,9 +77,7 @@ internal sealed partial class EditorWorkspace
     {
         lock (_lifecycleActivitySync)
         {
-            return _lifecycleActivities.Count > 0
-                ? _lifecycleActivities[^1].Activity
-                : ProjectLifecycleActivity.None;
+            return _lifecycleActivities.Count > 0 ? _lifecycleActivities[^1].Activity : ProjectLifecycleActivity.None;
         }
     }
 
@@ -87,7 +85,8 @@ internal sealed partial class EditorWorkspace
     private sealed class LifecycleActivityLease(
         EditorWorkspace owner,
         ProjectLifecycleActivity activity,
-        IDisposable sessionActivity) : IDisposable
+        IDisposable sessionActivity
+    ) : IDisposable
     {
         private int _disposed;
 

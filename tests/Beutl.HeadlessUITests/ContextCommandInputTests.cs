@@ -2,7 +2,6 @@
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-
 using Beutl.Editor.Components.TerminalTab.ViewModels;
 using Beutl.Editor.Components.TerminalTab.Views;
 using Beutl.Extensibility;
@@ -10,7 +9,6 @@ using Beutl.ProjectSystem;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
-
 using RoyalTerminal.Avalonia.Controls;
 
 namespace Beutl.HeadlessUITests;
@@ -89,11 +87,17 @@ public class ContextCommandInputTests
 
                 // Typing "m" into the terminal must not toggle a marker. A command that cannot run leaves the key
                 // unhandled (ContextCommandHandlerTests), so Avalonia still delivers the TextInput to the shell.
-                var fromTerminal = new ContextCommandExecution("editor.toggleMarker") { KeyEventArgs = KeyDownFrom(control) };
+                var fromTerminal = new ContextCommandExecution("editor.toggleMarker")
+                {
+                    KeyEventArgs = KeyDownFrom(control),
+                };
                 Assert.That(SceneEditorExtension.Instance.CanRun(editor, fromTerminal), Is.False);
 
                 // Negative control: the same gesture from a non-text control still runs the shortcut.
-                var fromEditor = new ContextCommandExecution("editor.toggleMarker") { KeyEventArgs = KeyDownFrom(new Border()) };
+                var fromEditor = new ContextCommandExecution("editor.toggleMarker")
+                {
+                    KeyEventArgs = KeyDownFrom(new Border()),
+                };
                 Assert.That(SceneEditorExtension.Instance.CanRun(editor, fromEditor), Is.True);
                 await SceneEditorExtension.Instance.RunAsync(editor, fromEditor);
 

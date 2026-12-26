@@ -30,15 +30,18 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class EffectEditorAddTests
 {
-    private static ServiceVisitor WithExtensions(HistoryScope history) => new(
-        (typeof(HistoryManager), history.History),
-        (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-        (typeof(ExtensionProvider), TestShell.Extensions));
+    private static ServiceVisitor WithExtensions(HistoryScope history) =>
+        new(
+            (typeof(HistoryManager), history.History),
+            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+            (typeof(ExtensionProvider), TestShell.Extensions)
+        );
 
     private static TransformEditorViewModel TransformViewModel(RectShape shape, HistoryScope history)
     {
         var viewModel = new TransformEditorViewModel(
-            new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape));
+            new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape)
+        );
         viewModel.Accept(WithExtensions(history));
         return viewModel;
     }
@@ -46,7 +49,8 @@ public sealed class EffectEditorAddTests
     private static FilterEffectEditorViewModel FilterViewModel(RectShape shape, HistoryScope history)
     {
         var viewModel = new FilterEffectEditorViewModel(
-            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
+            new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape)
+        );
         viewModel.Accept(WithExtensions(history));
         return viewModel;
     }
@@ -60,7 +64,12 @@ public sealed class EffectEditorAddTests
 
     private static Window Show(Control editor)
     {
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         window.Show();
         HeadlessTestHelpers.Render(3);
         return window;
@@ -85,7 +94,10 @@ public sealed class EffectEditorAddTests
         var menu = (FAMenuFlyout)toggle.ContextFlyout!;
         menu.ShowAt(toggle);
         HeadlessTestHelpers.Render();
-        bool change = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.ReplaceEffectMenu).IsVisible;
+        bool change = menu
+            .Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Text == Strings.ReplaceEffectMenu)
+            .IsVisible;
         bool clear = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.ClearValue).IsVisible;
         menu.Hide();
         HeadlessTestHelpers.Render();
@@ -219,7 +231,10 @@ public sealed class EffectEditorAddTests
     [TestCase(true)]
     public void The_audio_effect_menu_offers_changing_and_clearing_only_for_a_repair(bool unreadable)
     {
-        var sound = new SourceSound { Effect = { Value = unreadable ? new FallbackAudioEffect() : new AudioEffectGroup() } };
+        var sound = new SourceSound
+        {
+            Effect = { Value = unreadable ? new FallbackAudioEffect() : new AudioEffectGroup() },
+        };
         using var history = new HistoryScope(sound);
         using AudioEffectEditorViewModel viewModel = AudioViewModel(sound, history);
         var editor = new AudioEffectEditor { DataContext = viewModel };

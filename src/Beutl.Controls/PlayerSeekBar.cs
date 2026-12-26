@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-
 using Beutl.Configuration;
 
 namespace Beutl.Controls;
@@ -17,9 +16,10 @@ namespace Beutl.Controls;
 /// </summary>
 public sealed partial class PlayerSeekBar : Slider
 {
-    public static readonly StyledProperty<Rational> FrameRateProperty =
-        AvaloniaProperty.Register<PlayerSeekBar, Rational>(
-            nameof(FrameRate), new Rational(30), validate: rate => rate is { Numerator: > 0, Denominator: > 0 });
+    public static readonly StyledProperty<Rational> FrameRateProperty = AvaloniaProperty.Register<
+        PlayerSeekBar,
+        Rational
+    >(nameof(FrameRate), new Rational(30), validate: rate => rate is { Numerator: > 0, Denominator: > 0 });
 
     private const double TrackThickness = 4;
     private const double MarkWidth = 2;
@@ -31,7 +31,10 @@ public sealed partial class PlayerSeekBar : Slider
     private const double MarkReach = 4;
 
     private readonly TextBlock _tipName = new() { FontWeight = FontWeight.SemiBold, IsVisible = false };
-    private readonly TextBlock _tipTime = new() { FontFeatures = new FontFeatureCollection { FontFeature.Parse("+tnum") } };
+    private readonly TextBlock _tipTime = new()
+    {
+        FontFeatures = new FontFeatureCollection { FontFeature.Parse("+tnum") },
+    };
     private Mark[] _marks = [];
     private PlayerMarkerEntry? _heldMarker;
     private PlayerMarkerEntry? _hoveredMarker;
@@ -41,7 +44,13 @@ public sealed partial class PlayerSeekBar : Slider
     static PlayerSeekBar()
     {
         AffectsRender<PlayerSeekBar>(
-            ValueProperty, MinimumProperty, MaximumProperty, MarkersProperty, BackgroundProperty, ForegroundProperty);
+            ValueProperty,
+            MinimumProperty,
+            MaximumProperty,
+            MarkersProperty,
+            BackgroundProperty,
+            ForegroundProperty
+        );
     }
 
     public PlayerSeekBar()
@@ -92,12 +101,17 @@ public sealed partial class PlayerSeekBar : Slider
         {
             if (TryGetMarkX(mark, out double x))
             {
-                bool emphasized = ReferenceEquals(mark.Entry, _hoveredMarker) || ReferenceEquals(mark.Entry, _heldMarker);
+                bool emphasized =
+                    ReferenceEquals(mark.Entry, _hoveredMarker) || ReferenceEquals(mark.Entry, _heldMarker);
                 double width = emphasized ? HoveredMarkWidth : MarkWidth;
                 double height = emphasized ? HoveredMarkHeight : MarkHeight;
                 double markTop = box.Center.Y - (height / 2);
                 double left = Math.Round((x - (width / 2)) * scaling) / scaling;
-                context.DrawRectangle(mark.Brush, null, new RoundedRect(new Rect(left, markTop, width, height), width / 2));
+                context.DrawRectangle(
+                    mark.Brush,
+                    null,
+                    new RoundedRect(new Rect(left, markTop, width, height), width / 2)
+                );
             }
         }
     }
@@ -108,16 +122,24 @@ public sealed partial class PlayerSeekBar : Slider
         if (change.Property == MarkersProperty)
         {
             IReadOnlyList<PlayerMarkerEntry> entries = change.GetNewValue<IReadOnlyList<PlayerMarkerEntry>?>() ?? [];
-            _marks = [.. entries
-                .Select(entry => new Mark(entry, entry.Time.ToSeconds(), new ImmutableSolidColorBrush(entry.Color)))];
+            _marks =
+            [
+                .. entries.Select(entry => new Mark(
+                    entry,
+                    entry.Time.ToSeconds(),
+                    new ImmutableSolidColorBrush(entry.Color)
+                )),
+            ];
             _heldMarker = null;
             _hoveredMarker = null;
             RefreshTip();
         }
-        else if (change.Property == MinimumProperty
+        else if (
+            change.Property == MinimumProperty
             || change.Property == MaximumProperty
             || change.Property == FrameRateProperty
-            || change.Property == TimeDisplayFormatProperty)
+            || change.Property == TimeDisplayFormatProperty
+        )
         {
             RefreshTip();
         }
@@ -227,7 +249,11 @@ public sealed partial class PlayerSeekBar : Slider
 
         _tipName.Text = marker?.Name;
         _tipName.IsVisible = !string.IsNullOrEmpty(marker?.Name);
-        _tipTime.Text = TimeDisplayFormatter.Format(marker?.Time ?? MediaTime.FromSeconds(value), FrameRate, TimeDisplayFormat);
+        _tipTime.Text = TimeDisplayFormatter.Format(
+            marker?.Time ?? MediaTime.FromSeconds(value),
+            FrameRate,
+            TimeDisplayFormat
+        );
         double anchor = marker != null && TryGetX(value, out double markX) ? markX : x;
         ToolTip.SetHorizontalOffset(this, anchor - (Bounds.Width / 2));
     }

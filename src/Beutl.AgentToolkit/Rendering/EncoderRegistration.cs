@@ -31,10 +31,7 @@ public sealed class EncoderRegistration
 
     private static IReadOnlyList<ControllableEncodingExtension> Register(IExtensionContext context)
     {
-        var encoders = new List<ControllableEncodingExtension>
-        {
-            new FFmpegHeadlessEncodingExtension()
-        };
+        var encoders = new List<ControllableEncodingExtension> { new FFmpegHeadlessEncodingExtension() };
 
         if (OperatingSystem.IsMacOS())
         {

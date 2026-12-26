@@ -15,8 +15,11 @@ namespace Beutl.AgentToolkit.Live;
 // with the shared live MCP token before any credential is sent to its port, then forwards MCP calls over
 // its loopback endpoint. Shared by the in-process instance router and by the stdio live MCP broker.
 public sealed class AgentHostPeerClient(
-    AgentHostInstanceRegistry registry, AgentHostInstanceAuthentication authentication, Guid? agentThreadId = null,
-    string? clientId = null)
+    AgentHostInstanceRegistry registry,
+    AgentHostInstanceAuthentication authentication,
+    Guid? agentThreadId = null,
+    string? clientId = null
+)
 {
     public const string InstanceHeader = "X-Beutl-Instance-Id";
     public const string AgentThreadHeader = "X-Beutl-Agent-Thread-Id";
@@ -26,11 +29,13 @@ public sealed class AgentHostPeerClient(
     private static readonly TimeSpan s_connectionTimeout = TimeSpan.FromSeconds(2);
     private const int MaxHeaderValueLength = 128;
 
-    public AgentHostInstanceRegistration? Find(string instanceId)
-        => registry.Read().FirstOrDefault(entry => entry.InstanceId == instanceId);
+    public AgentHostInstanceRegistration? Find(string instanceId) =>
+        registry.Read().FirstOrDefault(entry => entry.InstanceId == instanceId);
 
     public async Task<AgentHostInstanceInfo?> ReadInfoAsync(
-        AgentHostInstanceRegistration registration, CancellationToken cancellationToken)
+        AgentHostInstanceRegistration registration,
+        CancellationToken cancellationToken
+    )
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(s_connectionTimeout);
@@ -40,7 +45,11 @@ public sealed class AgentHostPeerClient(
             if (!await AuthenticateAsync(registration, http, timeout.Token).ConfigureAwait(false))
                 return null;
             var info = await http.GetFromJsonAsync<AgentHostInstanceInfo>(
-                new Uri(registration.EndpointUri, "/agent-host"), JsonSerializerOptions.Web, timeout.Token).ConfigureAwait(false);
+                    new Uri(registration.EndpointUri, "/agent-host"),
+                    JsonSerializerOptions.Web,
+                    timeout.Token
+                )
+                .ConfigureAwait(false);
             if (info?.InstanceId == registration.InstanceId)
                 return info;
             registry.RemoveIfUnchanged(registration);
@@ -54,7 +63,9 @@ public sealed class AgentHostPeerClient(
 
     // The protocol tools of a running instance, or null when it is gone or not ours.
     public async Task<IList<Tool>?> ListToolsAsync(
-        AgentHostInstanceRegistration registration, CancellationToken cancellationToken)
+        AgentHostInstanceRegistration registration,
+        CancellationToken cancellationToken
+    )
     {
         using HttpClient http = CreateHttpClient(registration.InstanceId);
         HttpClientTransport transport = CreateTransport(registration, http);
@@ -64,9 +75,12 @@ public sealed class AgentHostPeerClient(
             timeout.CancelAfter(s_connectionTimeout);
             if (!await AuthenticateAsync(registration, http, timeout.Token).ConfigureAwait(false))
                 return null;
-            await using McpClient client = await McpClient.CreateAsync(
-                transport, cancellationToken: timeout.Token).ConfigureAwait(false);
-            IList<McpClientTool> tools = await client.ListToolsAsync(cancellationToken: timeout.Token).ConfigureAwait(false);
+            await using McpClient client = await McpClient
+                .CreateAsync(transport, cancellationToken: timeout.Token)
+                .ConfigureAwait(false);
+            IList<McpClientTool> tools = await client
+                .ListToolsAsync(cancellationToken: timeout.Token)
+                .ConfigureAwait(false);
             return tools.Select(tool => tool.ProtocolTool).ToList();
         }
         catch (Exception ex) when (ex is McpException or IOException || IsTransportFailure(ex, cancellationToken))
@@ -80,7 +94,11 @@ public sealed class AgentHostPeerClient(
     }
 
     public async ValueTask<CallToolResult> ForwardAsync(
-        string instanceId, CallToolRequestParams parameters, McpServer server, CancellationToken cancellationToken)
+        string instanceId,
+        CallToolRequestParams parameters,
+        McpServer server,
+        CancellationToken cancellationToken
+    )
     {
         AgentHostInstanceRegistration? registration = Find(instanceId);
         return registration is null
@@ -89,8 +107,11 @@ public sealed class AgentHostPeerClient(
     }
 
     public async ValueTask<CallToolResult> ForwardAsync(
-        AgentHostInstanceRegistration registration, CallToolRequestParams parameters, McpServer server,
-        CancellationToken cancellationToken)
+        AgentHostInstanceRegistration registration,
+        CallToolRequestParams parameters,
+        McpServer server,
+        CancellationToken cancellationToken
+    )
     {
         string instanceId = registration.InstanceId;
         using HttpClient http = CreateHttpClient(instanceId);
@@ -102,17 +123,23 @@ public sealed class AgentHostPeerClient(
             if (!await AuthenticateAsync(registration, http, timeout.Token).ConfigureAwait(false))
                 return LiveToolResults.InstanceUnavailable(instanceId);
             AddOriginHeaders(http, server);
-            await using McpClient client = await McpClient.CreateAsync(
-                transport, cancellationToken: timeout.Token).ConfigureAwait(false);
+            await using McpClient client = await McpClient
+                .CreateAsync(transport, cancellationToken: timeout.Token)
+                .ConfigureAwait(false);
             await using IAsyncDisposable progress = client.RegisterNotificationHandler(
                 NotificationMethods.ProgressNotification,
-                (notification, ct) => new ValueTask(server.SendNotificationAsync(
-                    notification.Method, notification.Params, cancellationToken: ct)));
+                (notification, ct) =>
+                    new ValueTask(
+                        server.SendNotificationAsync(notification.Method, notification.Params, cancellationToken: ct)
+                    )
+            );
             // Never retry a failed call: an edit may already have reached the target process.
             return await client.CallToolAsync(parameters, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is HttpRequestException or McpException or IOException
-                                   || ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex)
+            when (ex is HttpRequestException or McpException or IOException
+                || ex is OperationCanceledException && !cancellationToken.IsCancellationRequested
+            )
         {
             return LiveToolResults.InstanceUnavailable(instanceId);
         }
@@ -122,12 +149,15 @@ public sealed class AgentHostPeerClient(
         }
     }
 
-    private static HttpClientTransport CreateTransport(AgentHostInstanceRegistration registration, HttpClient http)
-        => new(new HttpClientTransportOptions
-        {
-            Endpoint = registration.EndpointUri,
-            TransportMode = HttpTransportMode.StreamableHttp
-        }, http);
+    private static HttpClientTransport CreateTransport(AgentHostInstanceRegistration registration, HttpClient http) =>
+        new(
+            new HttpClientTransportOptions
+            {
+                Endpoint = registration.EndpointUri,
+                TransportMode = HttpTransportMode.StreamableHttp,
+            },
+            http
+        );
 
     // Tells the target who is editing: an agent thread keeps its thread identity across processes, and
     // an external MCP client keeps the identity the broker or the caller gave it.
@@ -136,9 +166,9 @@ public sealed class AgentHostPeerClient(
         HistoryOrigin? current = HistoryOriginScope.Current;
         HistoryOrigin? external = current is { Kind: HistoryOriginKind.ExternalMcp } ? current : null;
         Guid? threadId = agentThreadId
-                         ?? (current is { Kind: HistoryOriginKind.AgentTurn, ThreadId: { } ambientThreadId }
-                             ? ambientThreadId
-                             : null);
+            ?? (
+                current is { Kind: HistoryOriginKind.AgentTurn, ThreadId: { } ambientThreadId } ? ambientThreadId : null
+            );
         if (threadId is { } id)
         {
             http.DefaultRequestHeaders.TryAddWithoutValidation(AgentThreadHeader, id.ToString("D"));
@@ -175,8 +205,7 @@ public sealed class AgentHostPeerClient(
                 break;
             if (c is >= ' ' and <= '~')
                 builder.Append(c);
-            else if ((c is '\r' or '\n' or '\t' or '\f' or '\v')
-                     && builder.Length > 0 && builder[^1] != ' ')
+            else if ((c is '\r' or '\n' or '\t' or '\f' or '\v') && builder.Length > 0 && builder[^1] != ' ')
                 builder.Append(' ');
         }
 
@@ -189,21 +218,27 @@ public sealed class AgentHostPeerClient(
         // A profile registration must never send a credential through a proxy or redirect.
         var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
         {
-            Timeout = Timeout.InfiniteTimeSpan
+            Timeout = Timeout.InfiniteTimeSpan,
         };
         http.DefaultRequestHeaders.Add(InstanceHeader, instanceId);
         return http;
     }
 
     private async Task<bool> AuthenticateAsync(
-        AgentHostInstanceRegistration registration, HttpClient http, CancellationToken cancellationToken)
+        AgentHostInstanceRegistration registration,
+        HttpClient http,
+        CancellationToken cancellationToken
+    )
     {
         string challenge = AgentHostInstanceAuthentication.CreateChallenge();
         try
         {
             var proof = await http.GetFromJsonAsync<AgentHostIdentityProof>(
-                new Uri(registration.EndpointUri, "/agent-host/identity?challenge=" + challenge),
-                JsonSerializerOptions.Web, cancellationToken).ConfigureAwait(false);
+                    new Uri(registration.EndpointUri, "/agent-host/identity?challenge=" + challenge),
+                    JsonSerializerOptions.Web,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             if (!authentication.VerifyProof(registration.InstanceId, challenge, proof))
             {
                 // A different token does not prove that a host is dead. Prune only an identity
@@ -214,7 +249,9 @@ public sealed class AgentHostPeerClient(
             }
 
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-                "Bearer", authentication.CreateForwardToken(registration.InstanceId));
+                "Bearer",
+                authentication.CreateForwardToken(registration.InstanceId)
+            );
             return true;
         }
         catch (HttpRequestException ex) when (IsMissingIdentityEndpoint(ex))
@@ -241,7 +278,7 @@ public sealed class AgentHostPeerClient(
         return false;
     }
 
-    private static bool IsTransportFailure(Exception exception, CancellationToken cancellationToken)
-        => exception is HttpRequestException or JsonException
-           || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested;
+    private static bool IsTransportFailure(Exception exception, CancellationToken cancellationToken) =>
+        exception is HttpRequestException or JsonException
+        || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested;
 }

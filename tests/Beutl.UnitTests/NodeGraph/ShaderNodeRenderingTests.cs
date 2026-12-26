@@ -40,8 +40,16 @@ public partial class ShaderNodeRenderingTests
     {
         ushort[] expected = ShaderNodeTestHelpers.Render(reference, scale);
         Assert.That(expected, Has.Some.Not.EqualTo((ushort)0));
-        Assert.That(ShaderNodeTestHelpers.Render(ShaderNodeTestHelpers.Record(graph), scale), Is.EqualTo(expected), "As authored");
-        Assert.That(ShaderNodeTestHelpers.Render(ShaderNodeTestHelpers.Record(Restored(graph)), scale), Is.EqualTo(expected), "After saving");
+        Assert.That(
+            ShaderNodeTestHelpers.Render(ShaderNodeTestHelpers.Record(graph), scale),
+            Is.EqualTo(expected),
+            "As authored"
+        );
+        Assert.That(
+            ShaderNodeTestHelpers.Render(ShaderNodeTestHelpers.Record(Restored(graph)), scale),
+            Is.EqualTo(expected),
+            "After saving"
+        );
     }
 
     private const string ComputeCode = """
@@ -90,28 +98,28 @@ public partial class ShaderNodeRenderingTests
         graph.Connect(output.InputPort, combine.Out("color"));
 
         AssertMatches(graph, ShaderGraphBuilder.Build(0, static (builder, _) =>
-        {
-            ShaderImage mask = builder.Image2D("mask", builder.Source, resolutionScale: 0.5f);
-            ShaderBuffer parameters = builder.Buffer<float>("parameters", new[] { 0.75f, 0, 0, 0 });
-            builder.Compute("compute", ShaderProgram.Compute(new ShaderSource(ComputeCode)), pass =>
             {
-                pass.StorageImage(0, mask, ResourceAccess.Write);
-                pass.UniformBuffer(1, parameters);
-                pass.DispatchImage(mask);
-            });
-            ShaderImage output = builder.Image2D("output", builder.Source);
-            ShaderImage second = builder.Image2D("second", builder.Source);
-            output.RasterSource = builder.Source;
-            second.RasterSource = builder.Source;
-            builder.Fullscreen("combine", ShaderProgram.Fullscreen(new ShaderSource(CombineCode)), pass =>
-            {
-                pass.SampledImage(0, builder.Source);
-                pass.SampledImage(1, mask);
-                pass.ColorAttachment(0, output);
-                pass.ColorAttachment(1, second);
-            });
-            return builder.Output(output);
-        }), scale);
+                ShaderImage mask = builder.Image2D("mask", builder.Source, resolutionScale: 0.5f);
+                ShaderBuffer parameters = builder.Buffer<float>("parameters", new[] { 0.75f, 0, 0, 0 });
+                builder.Compute("compute", ShaderProgram.Compute(new ShaderSource(ComputeCode)), pass =>
+                {
+                    pass.StorageImage(0, mask, ResourceAccess.Write);
+                    pass.UniformBuffer(1, parameters);
+                    pass.DispatchImage(mask);
+                });
+                ShaderImage output = builder.Image2D("output", builder.Source);
+                ShaderImage second = builder.Image2D("second", builder.Source);
+                output.RasterSource = builder.Source;
+                second.RasterSource = builder.Source;
+                builder.Fullscreen("combine", ShaderProgram.Fullscreen(new ShaderSource(CombineCode)), pass =>
+                {
+                    pass.SampledImage(0, builder.Source);
+                    pass.SampledImage(1, mask);
+                    pass.ColorAttachment(0, output);
+                    pass.ColorAttachment(1, second);
+                });
+                return builder.Output(output);
+            }), scale);
     }
 
     [Test]
@@ -150,25 +158,30 @@ public partial class ShaderNodeRenderingTests
         graph.Connect(output.InputPort, pass.Out("color"));
 
         AssertMatches(graph, ShaderGraphBuilder.Build(0, (builder, _) =>
-        {
-            ShaderImage image = builder.Image2D("result", builder.Source);
-            byte[] data = new byte[128];
-            BitConverter.GetBytes(0.8f).CopyTo(data, 0);
-            BitConverter.GetBytes(1f).CopyTo(data, 16);
-            BitConverter.GetBytes(0.5f).CopyTo(data, 20);
-            BitConverter.GetBytes(0.25f).CopyTo(data, 24);
-            basis.CopyTo(data, 32);
-            weights.CopyTo(data, 64);
-            ShaderBuffer buffer = builder.Buffer("parameters", data, 1);
-            builder.Fullscreen("main", ShaderProgram.Fullscreen(new ShaderSource(code))
-                .Specialize([SpecializationConstant.Create(3, 4, ShaderStage.Fragment)]), pass =>
             {
-                pass.UniformBuffer(1, buffer);
-                pass.PushConstants(new Vector4(0.1f, 0, 0, 0));
-                pass.ColorAttachment(0, image);
-            });
-            return builder.Output(image);
-        }));
+                ShaderImage image = builder.Image2D("result", builder.Source);
+                byte[] data = new byte[128];
+                BitConverter.GetBytes(0.8f).CopyTo(data, 0);
+                BitConverter.GetBytes(1f).CopyTo(data, 16);
+                BitConverter.GetBytes(0.5f).CopyTo(data, 20);
+                BitConverter.GetBytes(0.25f).CopyTo(data, 24);
+                basis.CopyTo(data, 32);
+                weights.CopyTo(data, 64);
+                ShaderBuffer buffer = builder.Buffer("parameters", data, 1);
+                builder.Fullscreen(
+                    "main",
+                    ShaderProgram
+                        .Fullscreen(new ShaderSource(code))
+                        .Specialize([SpecializationConstant.Create(3, 4, ShaderStage.Fragment)]),
+                    pass =>
+                    {
+                        pass.UniformBuffer(1, buffer);
+                        pass.PushConstants(new Vector4(0.1f, 0, 0, 0));
+                        pass.ColorAttachment(0, image);
+                    }
+                );
+                return builder.Output(image);
+            }));
     }
 
     [Test]
@@ -197,7 +210,10 @@ public partial class ShaderNodeRenderingTests
         ushort[] pixels = ShaderNodeTestHelpers.Render(ShaderNodeTestHelpers.Record(graph), 1);
 
         float[] values = [.. pixels.Take(4).Select(texel => (float)BitConverter.UInt16BitsToHalf(texel))];
-        Assert.That(values, Is.EqualTo(new[] { expected.X / 32, expected.Y / 32, expected.X / 32, expected.Y / 32 }).Within(1e-3f));
+        Assert.That(
+            values,
+            Is.EqualTo(new[] { expected.X / 32, expected.Y / 32, expected.X / 32, expected.Y / 32 }).Within(1e-3f)
+        );
     }
 
     private const string GenerateCode = """
@@ -283,7 +299,9 @@ public partial class ShaderNodeRenderingTests
         draw.NamedInput("Offset").Property!.SetValue(16);
         graph.Connect(draw.NamedInput("Commands"), copy.Output);
 
-        var render = graph.Add(new ShaderRenderPassNode { Vertex = { Value = VertexCode }, Fragment = { Value = FragmentCode } });
+        var render = graph.Add(
+            new ShaderRenderPassNode { Vertex = { Value = VertexCode }, Fragment = { Value = FragmentCode } }
+        );
         Assert.That(render.Error.Value, Is.Null);
         graph.Connect(render.In("color"), color.Out("color"));
         foreach (IOutputPort setting in new IOutputPort[] { vertexBuffer.Output, indexBuffer.Output, draw.Output })
@@ -308,20 +326,28 @@ public partial class ShaderNodeRenderingTests
                 pass.DispatchIndirect(commandBuffer);
             });
             ShaderImage image = builder.Image2D("output", builder.Source);
-            ShaderBuffer vertexStorage = builder.Buffer<Vector2>("vertices", new Vector2[] { new(-1, -1), new(3, -1), new(-1, 3) });
+            ShaderBuffer vertexStorage = builder.Buffer<Vector2>(
+                "vertices",
+                new Vector2[] { new(-1, -1), new(3, -1), new(-1, 3) }
+            );
             ShaderBuffer indexStorage = builder.Buffer<ushort>("indices", new ushort[] { 0, 1, 2 });
             builder.Render("draw", ShaderProgram.Graphics(new(VertexCode), new(FragmentCode)), pass =>
             {
                 pass.StorageBuffer(0, colorBuffer, ResourceAccess.Read);
                 pass.ColorAttachment(0, image);
-                pass.VertexInput(new() { Bindings = [new() { Stride = 8 }], Attributes = [new() { Format = VertexFormat.Float2 }] });
+                pass.VertexInput(
+                    new() { Bindings = [new() { Stride = 8 }], Attributes = [new() { Format = VertexFormat.Float2 }] }
+                );
                 pass.VertexBuffer(0, vertexStorage);
                 pass.IndexBuffer(indexStorage, IndexFormat.UInt16);
                 pass.DrawIndexedIndirect(commandBuffer, offset: 16);
             });
             return builder.Output(image);
         });
-        Assert.That(ShaderNodeTestHelpers.Render(reference, 1)[0], Is.EqualTo(BitConverter.HalfToUInt16Bits((Half)0.25f)));
+        Assert.That(
+            ShaderNodeTestHelpers.Render(reference, 1)[0],
+            Is.EqualTo(BitConverter.HalfToUInt16Bits((Half)0.25f))
+        );
         AssertMatches(graph, reference);
     }
 
@@ -363,7 +389,9 @@ public partial class ShaderNodeRenderingTests
         colorImage.Height.Property!.SetValue(24);
         var depth = graph.Add(new ShaderDepthNode());
         graph.Connect(depth.Image, depthImage.Output);
-        var pass = graph.Add(new ShaderRenderPassNode { Vertex = { Value = DepthVertexCode }, Fragment = { Value = DepthFragmentCode } });
+        var pass = graph.Add(
+            new ShaderRenderPassNode { Vertex = { Value = DepthVertexCode }, Fragment = { Value = DepthFragmentCode } }
+        );
         Assert.That(pass.Error.Value, Is.Null);
         pass.Set("constants.depth", 0.25f);
         pass.Set("constants.size", 1f);
@@ -417,8 +445,8 @@ public partial class ShaderNodeRenderingTests
             KeyFrames =
             {
                 new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0.5f } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 1f } }
-            }
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 1f } },
+            },
         };
         body.Connect((IInputPort)body.Output.Value!.Items[0], pass.Out("color"));
         var output = graph.Add(new OutputNode());
@@ -426,30 +454,35 @@ public partial class ShaderNodeRenderingTests
         return graph;
     }
 
-    private static ShaderGraphDescription ReplayReference(double time) => ShaderGraphBuilder.Build(time, static (builder, requested) =>
-    {
-        ShaderImage image = builder.Replay(TimeSpan.FromSeconds(requested), TimeSpan.FromSeconds(0.1),
-            static b => b.Source,
-            static (b, previous, step) =>
-            {
-                ShaderImage next = b.Image2D($"image{step.Index}", previous);
-                next.RasterSource = previous;
-                byte[] bytes = new byte[16];
-                BitConverter.GetBytes((float)step.Time.TotalSeconds).CopyTo(bytes, 0);
-                BitConverter.GetBytes((float)step.Delta.TotalSeconds).CopyTo(bytes, 4);
-                BitConverter.GetBytes(step.Index).CopyTo(bytes, 8);
-                BitConverter.GetBytes(0.5f + 0.5f * (float)step.Time.TotalSeconds).CopyTo(bytes, 12);
-                ShaderBuffer parameters = b.Buffer($"step{step.Index}", bytes, 1);
-                b.Fullscreen($"update{step.Index}", ShaderProgram.Fullscreen(new ShaderSource(StepCode)), pass =>
+    private static ShaderGraphDescription ReplayReference(double time) =>
+        ShaderGraphBuilder.Build(time, static (builder, requested) =>
+        {
+            ShaderImage image = builder.Replay(
+                TimeSpan.FromSeconds(requested),
+                TimeSpan.FromSeconds(0.1),
+                static b => b.Source,
+                static (b, previous, step) =>
                 {
-                    pass.SampledImage(0, previous);
-                    pass.UniformBuffer(1, parameters);
-                    pass.ColorAttachment(0, next);
-                });
-                return next;
-            }, TimeSpan.FromSeconds(0.2));
-        return builder.Output(image);
-    });
+                    ShaderImage next = b.Image2D($"image{step.Index}", previous);
+                    next.RasterSource = previous;
+                    byte[] bytes = new byte[16];
+                    BitConverter.GetBytes((float)step.Time.TotalSeconds).CopyTo(bytes, 0);
+                    BitConverter.GetBytes((float)step.Delta.TotalSeconds).CopyTo(bytes, 4);
+                    BitConverter.GetBytes(step.Index).CopyTo(bytes, 8);
+                    BitConverter.GetBytes(0.5f + 0.5f * (float)step.Time.TotalSeconds).CopyTo(bytes, 12);
+                    ShaderBuffer parameters = b.Buffer($"step{step.Index}", bytes, 1);
+                    b.Fullscreen($"update{step.Index}", ShaderProgram.Fullscreen(new ShaderSource(StepCode)), pass =>
+                    {
+                        pass.SampledImage(0, previous);
+                        pass.UniformBuffer(1, parameters);
+                        pass.ColorAttachment(0, next);
+                    });
+                    return next;
+                },
+                TimeSpan.FromSeconds(0.2)
+            );
+            return builder.Output(image);
+        });
 
     [Test]
     public void AReplayGivesTheSamePictureForAnySeekOrderAfterSaving()
@@ -475,7 +508,11 @@ public partial class ShaderNodeRenderingTests
                 ShaderGraphDescription description = ShaderNodeTestHelpers.Record(candidate, snapshot);
                 ShaderGraphDescription reference = ReplayReference(time);
                 Assert.That(description.PassNames.Length, Is.EqualTo(reference.PassNames.Length));
-                Assert.That(ShaderNodeTestHelpers.Render(description, 1), Is.EqualTo(ShaderNodeTestHelpers.Render(reference, 1)), $"At {time}");
+                Assert.That(
+                    ShaderNodeTestHelpers.Render(description, 1),
+                    Is.EqualTo(ShaderNodeTestHelpers.Render(reference, 1)),
+                    $"At {time}"
+                );
             }
         }
     }
@@ -490,19 +527,21 @@ public partial class ShaderNodeRenderingTests
         replay.StepsPerSecond.Property!.SetValue((double)Steps);
         graph.Connect(replay.Time, NodeGraphTestHelpers.Source(graph, 1f));
         var body = replay.Group.Value;
-        var pass = body.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var pass = body.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location=0) in vec2 uv;
                     layout(location=0) out vec4 color;
                     layout(set=0,binding=0) uniform sampler2D previous;
                     void main() { color=vec4(texture(previous,uv).r+1.0/8192.0,0.0,0.0,1.0); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         pass.Format.Property!.SetValue(TextureFormat.RGBA32Float);
         body.Connect(pass.In("previous"), (IOutputPort)body.Input.Value!.Items[0]);
         body.Connect((IInputPort)body.Output.Value!.Items[0], pass.Out("color"));
@@ -540,18 +579,22 @@ public partial class ShaderNodeRenderingTests
         var output = graph.Add(new OutputNode());
         graph.Connect(output.InputPort, repeat.Items.OfType<IOutputPort>().First());
 
-        AssertMatches(graph, ShaderGraphBuilder.Build(0, static (builder, _) =>
-            builder.Output(builder.Repeat(4, builder.Source, static (b, previous, index) =>
-            {
-                ShaderImage next = b.Image2D($"step{index}", previous);
-                next.RasterSource = previous;
-                b.Fullscreen($"blur{index}", ShaderProgram.Fullscreen(new ShaderSource(BlurCode)), pass =>
-                {
-                    pass.SampledImage(0, previous);
-                    pass.ColorAttachment(0, next);
-                });
-                return next;
-            }))));
+        AssertMatches(
+            graph,
+            ShaderGraphBuilder.Build(0, static (builder, _) =>
+                builder.Output(builder.Repeat(4, builder.Source, static (b, previous, index) =>
+                    {
+                        ShaderImage next = b.Image2D($"step{index}", previous);
+                        next.RasterSource = previous;
+                        b.Fullscreen($"blur{index}", ShaderProgram.Fullscreen(new ShaderSource(BlurCode)), pass =>
+                        {
+                            pass.SampledImage(0, previous);
+                            pass.ColorAttachment(0, next);
+                        });
+                        return next;
+                    }))
+            )
+        );
     }
 
     [TestCase(0)]
@@ -580,11 +623,19 @@ public partial class ShaderNodeRenderingTests
         foreach (int frame in new[] { 3, 0, 2, 1, 3 })
         {
             frames[frame] = RenderScene(preview, MediaTime.FromFrames(start * 4 + frame, new Rational(4)), 1);
-            Assert.That(frames[frame], Is.EqualTo(RenderScene(reference, MediaTime.FromFrames(frame, new Rational(4)), 1)));
+            Assert.That(
+                frames[frame],
+                Is.EqualTo(RenderScene(reference, MediaTime.FromFrames(frame, new Rational(4)), 1))
+            );
         }
 
         Assert.That(frames[0], Is.Not.EqualTo(frames[3]));
-        using SceneRenderer exporter = ExportRendererFactory.Create(restored, TestFonts.Manager, new DecoderRegistry(new()), 1);
+        using SceneRenderer exporter = ExportRendererFactory.Create(
+            restored,
+            TestFonts.Manager,
+            new DecoderRegistry(new()),
+            1
+        );
         using var progress = new Subject<MediaTime>();
         using var provider = new FrameProviderImpl(restored, new Rational(4), exporter, progress);
         for (int frame = 0; frame < (start + 1) * 4; frame++)
@@ -606,41 +657,48 @@ public partial class ShaderNodeRenderingTests
     {
         VulkanTestEnvironment.EnsureAvailable();
         using var files = new SceneHistoryHarness("shader-nodes-export", duration: MediaTime.FromSeconds(1));
-        using var referenceFiles = new SceneHistoryHarness("shader-script-reference", duration: MediaTime.FromSeconds(1));
+        using var referenceFiles = new SceneHistoryHarness(
+            "shader-script-reference",
+            duration: MediaTime.FromSeconds(1)
+        );
         var effect = new NodeGraphFilterEffect();
         GraphModel graph = effect.Model.Value!;
         var input = graph.Add(new FilterEffectInputNode());
-        var pass = graph.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var pass = graph.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location=0) in vec2 uv;
                     layout(location=0) out vec4 color;
                     layout(set=0,binding=0) uniform sampler2D sourceImage;
                     layout(set=0,binding=1) uniform Parameters { float amount; } parameters;
                     void main() { color=texture(sourceImage,uv)*parameters.amount; }
-                    """
+                    """,
+                },
             }
-        });
+        );
         ((DefaultInputPort<float>)pass.In("parameters.amount")).GetProperty()!.Animation = new KeyFrameAnimation<float>
         {
             KeyFrames =
             {
                 new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0.25f } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 1f } }
-            }
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 1f } },
+            },
         };
         graph.Connect(pass.In("sourceImage"), input.Output);
         var output = graph.Add(new OutputNode());
         graph.Connect(output.InputPort, pass.Out("color"));
         Populate(files, effect);
-        Populate(referenceFiles, new GLSLScriptEffect
-        {
-            FragmentShader =
+        Populate(
+            referenceFiles,
+            new GLSLScriptEffect
             {
-                Value = """
+                FragmentShader =
+                {
+                    Value = """
                     #version 450
                     layout(location=0) in vec2 uv;
                     layout(location=0) out vec4 color;
@@ -648,14 +706,25 @@ public partial class ShaderNodeRenderingTests
                     layout(push_constant) uniform Timeline { float progress; float duration; float time;
                         float width; float height; float scale; } pc;
                     void main() { color=texture(sourceImage,uv)*(0.25+0.75*pc.time); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         CoreSerializer.StoreToUri(files.Scene, files.Scene.Uri!);
         Scene restored = CoreSerializer.RestoreFromUri<Scene>(files.Scene.Uri!);
-        using var originalRenderer = new SceneRenderer(files.Scene, TestFonts.RenderServices, RenderIntent.Preview, scale);
+        using var originalRenderer = new SceneRenderer(
+            files.Scene,
+            TestFonts.RenderServices,
+            RenderIntent.Preview,
+            scale
+        );
         using var restoredRenderer = new SceneRenderer(restored, TestFonts.RenderServices, RenderIntent.Preview, scale);
-        using var referenceRenderer = new SceneRenderer(referenceFiles.Scene, TestFonts.RenderServices, RenderIntent.Preview, scale);
+        using var referenceRenderer = new SceneRenderer(
+            referenceFiles.Scene,
+            TestFonts.RenderServices,
+            RenderIntent.Preview,
+            scale
+        );
         var frames = new Dictionary<int, ushort[]>();
         foreach (int frame in new[] { 2, 0, 3, 1, 2 })
         {
@@ -668,7 +737,12 @@ public partial class ShaderNodeRenderingTests
 
         Assert.That(frames[0], Has.Some.Not.EqualTo((ushort)0));
         Assert.That(frames[0], Is.Not.EqualTo(frames[2]));
-        using SceneRenderer exporter = ExportRendererFactory.Create(restored, TestFonts.Manager, new DecoderRegistry(new()), scale);
+        using SceneRenderer exporter = ExportRendererFactory.Create(
+            restored,
+            TestFonts.Manager,
+            new DecoderRegistry(new()),
+            scale
+        );
         using var progress = new Subject<MediaTime>();
         using var provider = new FrameProviderImpl(restored, new Rational(4), exporter, progress);
         for (int frame = 0; frame < 4; frame++)
@@ -690,8 +764,11 @@ public partial class ShaderNodeRenderingTests
                 {
                     float a = (float)BitConverter.UInt16BitsToHalf(actualPixels[i]);
                     float e = (float)BitConverter.UInt16BitsToHalf(frames[frame][i]);
-                    Assert.That(float.IsFinite(a) && float.IsFinite(e), Is.True,
-                        $"Export at {frame} had non-finite channel at index {i} (actual={a}, expected={e})");
+                    Assert.That(
+                        float.IsFinite(a) && float.IsFinite(e),
+                        Is.True,
+                        $"Export at {frame} had non-finite channel at index {i} (actual={a}, expected={e})"
+                    );
                     float diff = MathF.Abs(a - e);
                     if (diff > maxDiff)
                     {
@@ -700,8 +777,11 @@ public partial class ShaderNodeRenderingTests
                     }
                 }
 
-                Assert.That(maxDiff, Is.LessThanOrEqualTo(1e-3f),
-                    $"Export at {frame} differed at channel index {worstIndex}");
+                Assert.That(
+                    maxDiff,
+                    Is.LessThanOrEqualTo(1e-3f),
+                    $"Export at {frame} differed at channel index {worstIndex}"
+                );
             }
         }
 
@@ -751,18 +831,20 @@ public partial class ShaderNodeRenderingTests
         files.Scene.FrameSize.Value = new PixelSize(48, 40);
         var drawable = new NodeGraphDrawable();
         GraphModel graph = drawable.Model.Value!;
-        var pass = graph.Add(new ShaderFullscreenPassNode
-        {
-            Code =
+        var pass = graph.Add(
+            new ShaderFullscreenPassNode
             {
-                Value = """
+                Code =
+                {
+                    Value = """
                     #version 450
                     layout(location=0) in vec2 uv;
                     layout(location=0) out vec4 color;
                     void main() { color=vec4(uv,0,1); }
-                    """
+                    """,
+                },
             }
-        });
+        );
         var output = graph.Add(new OutputNode());
         graph.Connect(output.InputPort, pass.Out("color"));
         files.AddElement(MediaTime.Zero, MediaTime.FromSeconds(1)).AddObject(drawable);
@@ -772,8 +854,14 @@ public partial class ShaderNodeRenderingTests
 
         Assert.That(pass.Error.Value, Is.Null);
         Assert.That(pixels, Has.Length.EqualTo(48 * 40 * 4));
-        Assert.That(Enumerable.Range(0, 48 * 40).Select(i => (float)BitConverter.UInt16BitsToHalf(pixels[i * 4 + 3])), Is.All.EqualTo(1f));
-        Assert.That((float)BitConverter.UInt16BitsToHalf(pixels[47 * 4]), Is.GreaterThan((float)BitConverter.UInt16BitsToHalf(pixels[0])));
+        Assert.That(
+            Enumerable.Range(0, 48 * 40).Select(i => (float)BitConverter.UInt16BitsToHalf(pixels[i * 4 + 3])),
+            Is.All.EqualTo(1f)
+        );
+        Assert.That(
+            (float)BitConverter.UInt16BitsToHalf(pixels[47 * 4]),
+            Is.GreaterThan((float)BitConverter.UInt16BitsToHalf(pixels[0]))
+        );
     }
 
     [Test]
@@ -807,13 +895,20 @@ public partial class ShaderNodeRenderingTests
         Populate(files, effect);
         using var renderer = new SceneRenderer(files.Scene, TestFonts.RenderServices, RenderIntent.Preview, 1);
         const int frameWidth = 48;
-        float Alpha(ushort[] pixels, int x, int y) => (float)BitConverter.UInt16BitsToHalf(pixels[(y * frameWidth + x) * 4 + 3]);
+        float Alpha(ushort[] pixels, int x, int y) =>
+            (float)BitConverter.UInt16BitsToHalf(pixels[(y * frameWidth + x) * 4 + 3]);
 
         // With nothing connected the picture is the source itself, which shows where the source lies.
         ushort[] whole = RenderScene(renderer, MediaTime.Zero, 1);
         Assert.That(pass.Error.Value, Is.Null);
-        int[] columns = [.. Enumerable.Range(0, frameWidth).Where(x => Enumerable.Range(0, 40).Any(y => Alpha(whole, x, y) > 0.5f))];
-        int[] rows = [.. Enumerable.Range(0, 40).Where(y => Enumerable.Range(0, frameWidth).Any(x => Alpha(whole, x, y) > 0.5f))];
+        int[] columns =
+        [
+            .. Enumerable.Range(0, frameWidth).Where(x => Enumerable.Range(0, 40).Any(y => Alpha(whole, x, y) > 0.5f)),
+        ];
+        int[] rows =
+        [
+            .. Enumerable.Range(0, 40).Where(y => Enumerable.Range(0, frameWidth).Any(x => Alpha(whole, x, y) > 0.5f)),
+        ];
         Assert.That(columns, Has.Length.EqualTo(24));
         Assert.That(rows, Has.Length.EqualTo(16));
 
@@ -883,7 +978,10 @@ public partial class ShaderNodeRenderingTests
     {
         VulkanTestEnvironment.EnsureAvailable();
         using var files = new SceneHistoryHarness("shader-repeat-pictures", duration: MediaTime.FromSeconds(1));
-        using var referenceFiles = new SceneHistoryHarness("shader-repeat-pictures-reference", duration: MediaTime.FromSeconds(1));
+        using var referenceFiles = new SceneHistoryHarness(
+            "shader-repeat-pictures-reference",
+            duration: MediaTime.FromSeconds(1)
+        );
         GraphModel graph = Rectangle(files, out IOutputPort shape);
         var repeat = graph.Add(new ShaderRepeatNode());
         graph.Connect(repeat.Items.OfType<IInputPort>().First(), shape);
@@ -898,7 +996,12 @@ public partial class ShaderNodeRenderingTests
         var chain = new List<IOutputPort> { picture };
         Connection? shown = null;
         using var renderer = new SceneRenderer(files.Scene, TestFonts.RenderServices, RenderIntent.Preview, 1);
-        using var referenceRenderer = new SceneRenderer(referenceFiles.Scene, TestFonts.RenderServices, RenderIntent.Preview, 1);
+        using var referenceRenderer = new SceneRenderer(
+            referenceFiles.Scene,
+            TestFonts.RenderServices,
+            RenderIntent.Preview,
+            1
+        );
 
         // Fewer iterations after more must not keep reading the pictures of those left out.
         foreach (int count in new[] { 1, 2, 3, 1, 2 })
@@ -906,7 +1009,8 @@ public partial class ShaderNodeRenderingTests
             repeat.Count.Property!.SetValue(count);
             while (chain.Count <= count)
                 chain.Add(Body(reference, chain[^1]));
-            if (shown != null) reference.Disconnect(shown);
+            if (shown != null)
+                reference.Disconnect(shown);
             shown = reference.Connect(referenceOutput.InputPort, chain[count]);
             ushort[] expected = RenderScene(referenceRenderer, MediaTime.Zero, 1);
             ushort[] actual = RenderScene(renderer, MediaTime.Zero, 1);
@@ -914,7 +1018,11 @@ public partial class ShaderNodeRenderingTests
             Assert.That(repeat.Error.Value, Is.Null, $"{count} iterations");
             Assert.That(expected, Has.Some.Not.EqualTo((ushort)0));
             for (int index = 0; index < expected.Length; index++)
-                Assert.That(Channel(actual, index), Is.EqualTo(Channel(expected, index)).Within(1f / 256), $"{count} iterations, at {index}");
+                Assert.That(
+                    Channel(actual, index),
+                    Is.EqualTo(Channel(expected, index)).Within(1f / 256),
+                    $"{count} iterations, at {index}"
+                );
         }
 
         // An edit inside reaches every iteration's own graph: passed straight through, the state stays the rectangle.
@@ -922,7 +1030,10 @@ public partial class ShaderNodeRenderingTests
         group.Connect(loopNext, loopState);
         reference.Disconnect(shown!);
         reference.Connect(referenceOutput.InputPort, chain[0]);
-        Assert.That(RenderScene(renderer, MediaTime.Zero, 1), Is.EqualTo(RenderScene(referenceRenderer, MediaTime.Zero, 1)));
+        Assert.That(
+            RenderScene(renderer, MediaTime.Zero, 1),
+            Is.EqualTo(RenderScene(referenceRenderer, MediaTime.Zero, 1))
+        );
 
         IOutputPort Body(GraphModel target, IOutputPort state)
         {
@@ -933,10 +1044,12 @@ public partial class ShaderNodeRenderingTests
                 "PassThenBlur" => Blur(target, Pass(target, state)),
                 // The state also goes on without a picture between, so each iteration records the one before it.
                 "StateWithItsBlur" => Merge(target, state, Blur(target, state)),
-                "GroupedBlurThenPass" => Grouped(target, state, static (inner, input) => Pass(inner, Blur(inner, input))),
+                "GroupedBlurThenPass" => Grouped(target, state, static (inner, input) =>
+                    Pass(inner, Blur(inner, input))
+                ),
                 // The way back to the state goes into a group and out through its own input.
                 "GroupedPassMergedWithItsBlur" => Merge(target, Grouped(target, state, Pass), Blur(target, state)),
-                _ => Pass(target, state)
+                _ => Pass(target, state),
             };
         }
 
@@ -963,7 +1076,11 @@ public partial class ShaderNodeRenderingTests
             return merge.Out("color");
         }
 
-        static IOutputPort Grouped(GraphModel target, IOutputPort input, Func<GraphModel, IOutputPort, IOutputPort> content)
+        static IOutputPort Grouped(
+            GraphModel target,
+            IOutputPort input,
+            Func<GraphModel, IOutputPort, IOutputPort> content
+        )
         {
             var group = target.Add(new GroupNode());
             GraphGroup inner = group.Group.Value;
@@ -1031,36 +1148,51 @@ public partial class ShaderNodeRenderingTests
 
         // The pass that reads the source covers more than it does, and the pass after reads both of them.
         padded.Padding.Property!.SetValue(6f);
-        if (resolutionOfTheSecondPass > 0) merge.Padding.Property!.SetValue(10f);
+        if (resolutionOfTheSecondPass > 0)
+            merge.Padding.Property!.SetValue(10f);
         ushort[] aligned = RenderScene(renderer, MediaTime.Zero, 1);
 
         Assert.That(merge.Error.Value, Is.Null);
         // Read at another size, the coordinates round differently on a software device, which leaves traces of about
         // 1e-6 across the picture's edge. A move or a shrink shows at full strength.
         for (int index = 0; index < plain.Length; index++)
-            Assert.That(Channel(aligned, index), Is.EqualTo(Channel(plain, index)).Within(1f / 65536),
-                $"Space around a picture must not move or shrink it, at {index}.");
+            Assert.That(
+                Channel(aligned, index),
+                Is.EqualTo(Channel(plain, index)).Within(1f / 65536),
+                $"Space around a picture must not move or shrink it, at {index}."
+            );
     }
 
     private static void Populate(SceneHistoryHarness files, FilterEffect effect, MediaTime? start = null)
     {
         files.Scene.FrameSize.Value = new PixelSize(48, 40);
-        files.AddElement(start ?? MediaTime.Zero, files.Scene.Duration.Value - (start ?? MediaTime.Zero)).AddObject(new RectShape
-        {
-            Width = { Value = 24 },
-            Height = { Value = 16 },
-            Fill = { Value = new SolidColorBrush(Colors.White) },
-            FilterEffect = { Value = effect }
-        });
+        files
+            .AddElement(start ?? MediaTime.Zero, files.Scene.Duration.Value - (start ?? MediaTime.Zero))
+            .AddObject(
+                new RectShape
+                {
+                    Width = { Value = 24 },
+                    Height = { Value = 16 },
+                    Fill = { Value = new SolidColorBrush(Colors.White) },
+                    FilterEffect = { Value = effect },
+                }
+            );
     }
 
-    private static ushort[] RenderScene(SceneRenderer renderer, MediaTime time, float scale)
-        => VulkanTestEnvironment.InvokeOnRenderThread(() =>
+    private static ushort[] RenderScene(SceneRenderer renderer, MediaTime time, float scale) =>
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             renderer.Render(renderer.Compositor.EvaluateGraphics(time));
             using Bitmap original = renderer.Snapshot();
             Bitmap delivered = SupersampleDownscaler.ToFrameSize(original, renderer.FrameSize, scale);
-            try { return delivered.GetPixelSpan<ushort>().ToArray(); }
-            finally { if (!ReferenceEquals(original, delivered)) delivered.Dispose(); }
+            try
+            {
+                return delivered.GetPixelSpan<ushort>().ToArray();
+            }
+            finally
+            {
+                if (!ReferenceEquals(original, delivered))
+                    delivered.Dispose();
+            }
         });
 }

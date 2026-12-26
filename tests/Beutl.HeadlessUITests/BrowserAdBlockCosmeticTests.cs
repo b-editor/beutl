@@ -16,7 +16,10 @@ public class BrowserAdBlockCosmeticTests
         var rule = native.RootElement.EnumerateArray().Single();
         Assert.That(rule.GetProperty("action").GetProperty("selector").GetString(), Is.EqualTo(".ad"));
         var trigger = rule.GetProperty("trigger");
-        Assert.That(trigger.GetProperty("if-domain").EnumerateArray().Select(d => d.GetString()), Is.EqualTo(new[] { "*foo.test" }));
+        Assert.That(
+            trigger.GetProperty("if-domain").EnumerateArray().Select(d => d.GetString()),
+            Is.EqualTo(new[] { "*foo.test" })
+        );
         Assert.That(trigger.TryGetProperty("unless-domain", out _), Is.False);
     }
 
@@ -28,7 +31,10 @@ public class BrowserAdBlockCosmeticTests
         var rules = BrowserAdBlockRules.Parse($"{includes}##.ad\n{exception}#@#.ad");
         using var native = JsonDocument.Parse(rules.ToWebKitJson());
         var trigger = native.RootElement.EnumerateArray().Single().GetProperty("trigger");
-        Assert.That(trigger.GetProperty("if-domain").EnumerateArray().Select(d => d.GetString()), Is.EqualTo(new[] { remaining }));
+        Assert.That(
+            trigger.GetProperty("if-domain").EnumerateArray().Select(d => d.GetString()),
+            Is.EqualTo(new[] { remaining })
+        );
         Assert.That(trigger.TryGetProperty("unless-domain", out _), Is.False);
     }
 

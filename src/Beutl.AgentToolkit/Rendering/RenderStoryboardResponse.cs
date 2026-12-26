@@ -4,4 +4,5 @@ public sealed record RenderStoryboardResponse(
     string ContactSheetPath,
     IReadOnlyList<RenderStoryboardShot> Shots,
     IReadOnlyList<CutEyeTrace> CutEyeTrace,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings
+);

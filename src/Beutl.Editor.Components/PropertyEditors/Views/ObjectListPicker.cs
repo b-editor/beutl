@@ -11,7 +11,8 @@ internal static class ObjectListPicker
     public static async Task AddAsync(Control control, Control? button, IObjectListEditorViewModel viewModel)
     {
         object? picked = await PickAsync(control, button, viewModel);
-        if (viewModel.IsDisposed) return;
+        if (viewModel.IsDisposed)
+            return;
 
         try
         {
@@ -35,7 +36,15 @@ internal static class ObjectListPicker
     }
 
     // The type, library item or object that the user picked, or null for none.
-    public static Task<object?> PickAsync(Control control, Control? button, IObjectListEditorViewModel viewModel)
-        => PickerGuard.RunAsync(control, button, () => CoreObjectPickerHelper.ShowTypeOrReferenceAsync(
-            control, viewModel, viewModel.LibraryFormat, viewModel.ItemType, viewModel.ShowsThumbnails, viewModel.FindTargets));
+    public static Task<object?> PickAsync(Control control, Control? button, IObjectListEditorViewModel viewModel) =>
+        PickerGuard.RunAsync(control, button, () =>
+            CoreObjectPickerHelper.ShowTypeOrReferenceAsync(
+                control,
+                viewModel,
+                viewModel.LibraryFormat,
+                viewModel.ItemType,
+                viewModel.ShowsThumbnails,
+                viewModel.FindTargets
+            )
+        );
 }

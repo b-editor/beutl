@@ -23,8 +23,11 @@ public sealed class UnlistableProjectFolderTests
             File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
             try
             {
-                Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
-                    "This user can list every folder.");
+                Assume.That(
+                    () => Directory.GetFileSystemEntries(parent),
+                    Throws.TypeOf<UnauthorizedAccessException>(),
+                    "This user can list every folder."
+                );
 
                 Assert.That(editors.WorkspaceForFile(file).ProjectFile, Is.EqualTo(file));
             }
@@ -48,8 +51,11 @@ public sealed class UnlistableProjectFolderTests
             File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
             try
             {
-                Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
-                    "This user can list every folder.");
+                Assume.That(
+                    () => Directory.GetFileSystemEntries(parent),
+                    Throws.TypeOf<UnauthorizedAccessException>(),
+                    "This user can list every folder."
+                );
 
                 ProjectSession? session = await TestShell.Project.EnsureSessionAsync(file);
 
@@ -70,7 +76,9 @@ public sealed class UnlistableProjectFolderTests
         await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: false, autoCommitOnClose: false);
         // Git answers with the links followed, such as the one in macOS's temporary folder, which the fallback does not.
         string parent = Path.Combine(
-            Beutl.FilePathComparison.ResolveCanonicalPath(TestShell.NewWorkspace($"unlistable-{Guid.NewGuid():N}")), "parent");
+            Beutl.FilePathComparison.ResolveCanonicalPath(TestShell.NewWorkspace($"unlistable-{Guid.NewGuid():N}")),
+            "parent"
+        );
         Project project = await git.CreateProjectAsync(Path.Combine(parent, "inside"), "inside");
         string file = project.Uri!.LocalPath;
         string root = Path.GetDirectoryName(file)!;
@@ -81,14 +89,22 @@ public sealed class UnlistableProjectFolderTests
             File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
             try
             {
-                Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
-                    "This user can list every folder.");
+                Assume.That(
+                    () => Directory.GetFileSystemEntries(parent),
+                    Throws.TypeOf<UnauthorizedAccessException>(),
+                    "This user can list every folder."
+                );
                 await TestShell.Project.OpenProject(file);
-                await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.VersionControl.IsTracked.Value,
-                    message: "The repository was not found again.");
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => TestShell.VersionControl.IsTracked.Value,
+                    message: "The repository was not found again."
+                );
 
                 await File.WriteAllTextAsync(Path.Combine(root, "inside.palettes.json"), "{}\n");
-                CommitResult commit = await TestShell.VersionControl.CommitManualAsync("change", CancellationToken.None);
+                CommitResult commit = await TestShell.VersionControl.CommitManualAsync(
+                    "change",
+                    CancellationToken.None
+                );
 
                 string subject = await GitTestSupport.RunGitAsync(git.GitPath, root, "log", "-1", "--format=%s");
                 Assert.Multiple(() =>
@@ -99,7 +115,9 @@ public sealed class UnlistableProjectFolderTests
 
                 // Reopening checks that the project's file is inside the project, which cannot be told here. What would
                 // close the project for a moment is therefore refused while it is still open.
-                string branch = (await GitTestSupport.RunGitAsync(git.GitPath, root, "branch", "--show-current")).Trim();
+                string branch = (
+                    await GitTestSupport.RunGitAsync(git.GitPath, root, "branch", "--show-current")
+                ).Trim();
                 Assert.That(await TestShell.VersionControl.CreateBranchAsync("other"), Is.True);
                 TestShell.VersionControl.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
                 using var notifications = new NotificationCapture(TestShell.Notifications);

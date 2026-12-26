@@ -66,5 +66,5 @@ public enum FlowInputKind
     Object3D = 2,
     Light3D = 4,
     Sound = 8,
-    Any = Drawable | Object3D | Light3D | Sound
+    Any = Drawable | Object3D | Light3D | Sound,
 }

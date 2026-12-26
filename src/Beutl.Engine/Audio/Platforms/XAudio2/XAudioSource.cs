@@ -10,9 +10,8 @@ public sealed class XAudioSource : IDisposable
     private IXAudio2SourceVoice? _sourceVoice;
     private bool _isDisposed;
 
-    public XAudioSource(XAudioContext context) : this(format => context.Device.CreateSourceVoice(format))
-    {
-    }
+    public XAudioSource(XAudioContext context)
+        : this(format => context.Device.CreateSourceVoice(format)) { }
 
     internal XAudioSource(Func<WaveFormat, IXAudio2SourceVoice> createSourceVoice)
     {
@@ -21,19 +20,28 @@ public sealed class XAudioSource : IDisposable
 
     public int BuffersQueued
     {
-        get { lock (_lifetimeGate) return (int?)_sourceVoice?.State.BuffersQueued ?? -1; }
+        get
+        {
+            lock (_lifetimeGate)
+                return (int?)_sourceVoice?.State.BuffersQueued ?? -1;
+        }
     }
 
     public ulong SamplesPlayed
     {
-        get { lock (_lifetimeGate) return _sourceVoice?.State.SamplesPlayed ?? 0UL; }
+        get
+        {
+            lock (_lifetimeGate)
+                return _sourceVoice?.State.SamplesPlayed ?? 0UL;
+        }
     }
 
     public void Dispose()
     {
         lock (_lifetimeGate)
         {
-            if (_isDisposed) return;
+            if (_isDisposed)
+                return;
             _isDisposed = true;
             IXAudio2SourceVoice? sourceVoice = _sourceVoice;
             _sourceVoice = null;
@@ -43,8 +51,14 @@ public sealed class XAudioSource : IDisposable
 
     private static void DisposeVoice(IXAudio2SourceVoice? voice)
     {
-        try { voice?.DestroyVoice(); }
-        finally { voice?.Dispose(); }
+        try
+        {
+            voice?.DestroyVoice();
+        }
+        finally
+        {
+            voice?.Dispose();
+        }
     }
 
     public bool IsPlaying()

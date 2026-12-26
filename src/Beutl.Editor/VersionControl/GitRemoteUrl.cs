@@ -3,9 +3,7 @@
 namespace Beutl.Editor.VersionControl;
 
 internal sealed class GitCredentialStorageException()
-    : Exception(Strings.VersionControl_RemoteCredentialsSaveFailed)
-{
-}
+    : Exception(Strings.VersionControl_RemoteCredentialsSaveFailed) { }
 
 internal sealed class GitRemoteUrl
 {
@@ -14,8 +12,14 @@ internal sealed class GitRemoteUrl
     private readonly bool _usernameIsSecret;
     private readonly bool _hostedCredential;
 
-    private GitRemoteUrl(string url, string? username = null, string? password = null, bool usernameIsSecret = false,
-        bool hostedCredential = false, bool hostedConnection = false)
+    private GitRemoteUrl(
+        string url,
+        string? username = null,
+        string? password = null,
+        bool usernameIsSecret = false,
+        bool hostedCredential = false,
+        bool hostedConnection = false
+    )
     {
         Url = url;
         _username = username;
@@ -57,7 +61,8 @@ internal sealed class GitRemoteUrl
         {
             throw new ArgumentException(
                 "Remote URLs must not embed credentials in a query or fragment. Use user:password@host or a Git credential helper instead.",
-                nameof(url));
+                nameof(url)
+            );
         }
 
         if (string.IsNullOrEmpty(uri.UserInfo))
@@ -87,22 +92,29 @@ internal sealed class GitRemoteUrl
             }
 
             string clean = remote.Uri.AbsoluteUri;
-            return new GitRemoteUrl(clean, username, password, usernameIsSecret,
-                hostedCredential: HostedGitRemoteUrl.TryParse(clean, out _));
+            return new GitRemoteUrl(
+                clean,
+                username,
+                password,
+                usernameIsSecret,
+                hostedCredential: HostedGitRemoteUrl.TryParse(clean, out _)
+            );
         }
 
         if (Uri.UnescapeDataString(uri.UserInfo).Contains(':'))
         {
             throw new ArgumentException(
                 "Remote URLs must not embed credentials. Configure a Git credential helper instead.",
-                nameof(url));
+                nameof(url)
+            );
         }
 
         if (uri.Scheme is not ("ssh" or "git+ssh"))
         {
             throw new ArgumentException(
                 "Supply HTTP credentials as user:password@host, or configure a Git credential helper.",
-                nameof(url));
+                nameof(url)
+            );
         }
 
         return new GitRemoteUrl(url);
@@ -115,8 +127,13 @@ internal sealed class GitRemoteUrl
 
         // Git helpers share entries across clones. Give each token its own key
         // so revoking a failed setup cannot replace another checkout's token.
-        return new GitRemoteUrl(url.AbsoluteUri, $"beutl-{Guid.NewGuid():N}", token,
-            hostedCredential: true, hostedConnection: true);
+        return new GitRemoteUrl(
+            url.AbsoluteUri,
+            $"beutl-{Guid.NewGuid():N}",
+            token,
+            hostedCredential: true,
+            hostedConnection: true
+        );
     }
 
     public string RedactDiagnostics(string value)
@@ -156,7 +173,11 @@ internal sealed class GitRemoteUrl
     }
 
     public static async Task<Dictionary<string, string[]>> ReadLocalCredentialConfigAsync(
-        RepositoryInfo repository, IGitCliRunner runner, IEnumerable<string> keys, CancellationToken cancellationToken)
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IEnumerable<string> keys,
+        CancellationToken cancellationToken
+    )
     {
         var config = new Dictionary<string, string[]>();
         foreach (string key in keys)
@@ -166,8 +187,9 @@ internal sealed class GitRemoteUrl
                 : ["config", "--local", "--null", "--get-all", key];
             try
             {
-                GitCommandResult result = await runner.RunAsync(repository, arguments, GitCommandOptions.Local,
-                    cancellationToken).ConfigureAwait(false);
+                GitCommandResult result = await runner
+                    .RunAsync(repository, arguments, GitCommandOptions.Local, cancellationToken)
+                    .ConfigureAwait(false);
                 if (result.StdoutTruncated)
                     throw new GitCredentialStorageException();
 
@@ -183,8 +205,12 @@ internal sealed class GitRemoteUrl
     }
 
     public static async Task WriteLocalCredentialConfigAsync(
-        RepositoryInfo repository, IGitCliRunner runner, IReadOnlyDictionary<string, string[]> config,
-        CancellationToken cancellationToken, GitCommandOptions? options = null)
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyDictionary<string, string[]> config,
+        CancellationToken cancellationToken,
+        GitCommandOptions? options = null
+    )
     {
         foreach ((string key, string[] values) in config)
         {
@@ -216,7 +242,8 @@ internal sealed class GitRemoteUrl
         RepositoryInfo repository,
         IGitCliRunner runner,
         CancellationToken cancellationToken,
-        GitCommandOptions? context = null)
+        GitCommandOptions? context = null
+    )
     {
         if (!HasCredentials)
         {
@@ -225,13 +252,24 @@ internal sealed class GitRemoteUrl
 
         try
         {
-            IReadOnlyList<string?> helpers = await FindCredentialHelpersAsync(repository, runner, context ?? GitCommandOptions.Local, cancellationToken)
+            IReadOnlyList<string?> helpers = await FindCredentialHelpersAsync(
+                    repository,
+                    runner,
+                    context ?? GitCommandOptions.Local,
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             foreach (string? helper in helpers)
             {
                 try
                 {
-                    await StoreCredentialsWithHelperAsync(repository, runner, helper, context ?? GitCommandOptions.Local, cancellationToken)
+                    await StoreCredentialsWithHelperAsync(
+                            repository,
+                            runner,
+                            helper,
+                            context ?? GitCommandOptions.Local,
+                            cancellationToken
+                        )
                         .ConfigureAwait(false);
                     return helper;
                 }
@@ -257,7 +295,8 @@ internal sealed class GitRemoteUrl
         IGitCliRunner runner,
         string? helper,
         GitCommandOptions context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         List<string> arguments = ["-c", "credential.interactive=false", "-c", "core.askpass="];
         AddCredentialOptions(arguments, helper: null);
@@ -283,16 +322,15 @@ internal sealed class GitRemoteUrl
         // approve succeeds even when a helper fails to store anything. Check the same lookup
         // that the next push/fetch will use before reporting that the remote is configured.
         arguments[^1] = "fill";
-        GitCommandResult saved = await runner.RunAsync(
-            repository,
-            arguments,
-            options with { StandardInput = $"url={Url}\n\n" },
-            cancellationToken).ConfigureAwait(false);
-        string[] attributes = saved.Stdout.Split('\n')
-            .Select(static line => line.TrimEnd('\r')).ToArray();
-        if (saved.StdoutTruncated
+        GitCommandResult saved = await runner
+            .RunAsync(repository, arguments, options with { StandardInput = $"url={Url}\n\n" }, cancellationToken)
+            .ConfigureAwait(false);
+        string[] attributes = saved.Stdout.Split('\n').Select(static line => line.TrimEnd('\r')).ToArray();
+        if (
+            saved.StdoutTruncated
             || !attributes.Contains($"username={_username}", StringComparer.Ordinal)
-            || !attributes.Contains($"password={_password}", StringComparer.Ordinal))
+            || !attributes.Contains($"password={_password}", StringComparer.Ordinal)
+        )
         {
             throw new GitCredentialStorageException();
         }
@@ -302,17 +340,23 @@ internal sealed class GitRemoteUrl
         RepositoryInfo repository,
         IGitCliRunner runner,
         GitCommandOptions context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        bool allowManager = !_hostedCredential
-            || !await UsesPlaintextManagerStoreAsync(repository, runner, context, cancellationToken).ConfigureAwait(false);
+        bool allowManager =
+            !_hostedCredential
+            || !await UsesPlaintextManagerStoreAsync(repository, runner, context, cancellationToken)
+                .ConfigureAwait(false);
         try
         {
-            GitCommandResult configured = await runner.RunAsync(
-                repository,
-                ["config", "--null", "--get-urlmatch", "credential.helper", Url],
-                context,
-                cancellationToken).ConfigureAwait(false);
+            GitCommandResult configured = await runner
+                .RunAsync(
+                    repository,
+                    ["config", "--null", "--get-urlmatch", "credential.helper", Url],
+                    context,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             string configuredHelper = configured.Stdout.TrimEnd('\0');
             if (configuredHelper.Length > 0)
             {
@@ -325,24 +369,27 @@ internal sealed class GitRemoteUrl
                     return [configuredHelper];
             }
         }
-        catch (GitOperationException ex) when (ex.ExitCode == 1)
-        {
-        }
+        catch (GitOperationException ex) when (ex.ExitCode == 1) { }
 
-        GitCommandResult available = await runner.RunAsync(
-            repository, ["help", "-a"], context, cancellationToken).ConfigureAwait(false);
-        var commands = available.Stdout.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        GitCommandResult available = await runner
+            .RunAsync(repository, ["help", "-a"], context, cancellationToken)
+            .ConfigureAwait(false);
+        var commands = available
+            .Stdout.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .ToHashSet(StringComparer.Ordinal);
-        GitCommandResult execPath = await runner.RunAsync(
-            repository, ["--exec-path"], context, cancellationToken).ConfigureAwait(false);
+        GitCommandResult execPath = await runner
+            .RunAsync(repository, ["--exec-path"], context, cancellationToken)
+            .ConfigureAwait(false);
         string helperDirectory = execPath.Stdout.Trim();
         List<string?> helpers = [];
         foreach (string helper in new[] { "manager", "manager-core", "osxkeychain", "wincred", "libsecret" })
         {
             string executable = $"git-credential-{helper}{(OperatingSystem.IsWindows() ? ".exe" : "")}";
             // Apple's Git installs osxkeychain here without listing it in `git help -a`.
-            if (IsSecureHelper(helper, allowManager)
-                && (commands.Contains($"credential-{helper}") || File.Exists(Path.Combine(helperDirectory, executable))))
+            if (
+                IsSecureHelper(helper, allowManager)
+                && (commands.Contains($"credential-{helper}") || File.Exists(Path.Combine(helperDirectory, executable)))
+            )
             {
                 helpers.Add(helper);
             }
@@ -357,12 +404,17 @@ internal sealed class GitRemoteUrl
     }
 
     private async Task<bool> UsesPlaintextManagerStoreAsync(
-        RepositoryInfo repository, IGitCliRunner runner, GitCommandOptions context, CancellationToken cancellationToken)
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        GitCommandOptions context,
+        CancellationToken cancellationToken
+    )
     {
         const string variable = "GCM_CREDENTIAL_STORE";
-        string? store = context.EnvironmentOverrides?.TryGetValue(variable, out string? configured) == true
-            ? configured
-            : Environment.GetEnvironmentVariable(variable);
+        string? store =
+            context.EnvironmentOverrides?.TryGetValue(variable, out string? configured) == true
+                ? configured
+                : Environment.GetEnvironmentVariable(variable);
         if (store is not null)
             return IsPlaintext(store);
 
@@ -370,9 +422,14 @@ internal sealed class GitRemoteUrl
         var settings = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
-            GitCommandResult result = await runner.RunAsync(repository,
-                ["config", "--null", "--get-regexp", "^credential(\\..+)?\\.credentialstore$"],
-                context, cancellationToken).ConfigureAwait(false);
+            GitCommandResult result = await runner
+                .RunAsync(
+                    repository,
+                    ["config", "--null", "--get-regexp", "^credential(\\..+)?\\.credentialstore$"],
+                    context,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             if (result.StdoutTruncated)
                 throw new GitCredentialStorageException();
             foreach (string entry in GitCliRunner.SplitNullSeparated(result.Stdout))
@@ -390,7 +447,7 @@ internal sealed class GitRemoteUrl
         // GCM also matches scheme-less scopes and parent domains.
         var uri = new Uri(Url);
         string port = uri.IsDefaultPort ? "" : $":{uri.Port}";
-        for (string path = uri.AbsolutePath.Trim('/'); path.Length > 0;)
+        for (string path = uri.AbsolutePath.Trim('/'); path.Length > 0; )
         {
             if (TryGetScopedStore($"{uri.Host}{port}/{path}", out store))
                 return IsPlaintext(store);
@@ -398,7 +455,7 @@ internal sealed class GitRemoteUrl
             path = separator < 0 ? "" : path[..separator];
         }
 
-        for (string host = uri.Host; host.Length > 0;)
+        for (string host = uri.Host; host.Length > 0; )
         {
             if (TryGetScopedStore(host + port, out store))
                 return IsPlaintext(store);
@@ -410,12 +467,11 @@ internal sealed class GitRemoteUrl
 
         return IsPlaintext(settings.GetValueOrDefault($"credential.{property}"));
 
-        bool TryGetScopedStore(string scope, out string? value)
-            => settings.TryGetValue($"credential.{uri.Scheme}://{scope}.{property}", out value)
-                || settings.TryGetValue($"credential.{scope}.{property}", out value);
+        bool TryGetScopedStore(string scope, out string? value) =>
+            settings.TryGetValue($"credential.{uri.Scheme}://{scope}.{property}", out value)
+            || settings.TryGetValue($"credential.{scope}.{property}", out value);
 
-        static bool IsPlaintext(string? value)
-            => string.Equals(value, "plaintext", StringComparison.OrdinalIgnoreCase);
+        static bool IsPlaintext(string? value) => string.Equals(value, "plaintext", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsSecureHelper(string helper, bool allowManager)
@@ -447,6 +503,5 @@ internal sealed class GitRemoteUrl
             || allowManager && name is ("manager" or "manager-core");
     }
 
-    private static bool HasInvalidCredentialCharacters(string value)
-        => value.IndexOfAny(['\0', '\r', '\n']) >= 0;
+    private static bool HasInvalidCredentialCharacters(string value) => value.IndexOfAny(['\0', '\r', '\n']) >= 0;
 }

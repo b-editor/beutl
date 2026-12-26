@@ -13,52 +13,54 @@ internal sealed partial class RenderRequestExecutor
             MaterializedRenderValue input,
             MaterializedRenderValue output,
             Rect outputBounds,
-            Rect requiredRegion)
+            Rect requiredRegion
+        )
         {
             if (_shaderBackendPreference == ShaderBackendPreference.Sksl)
                 return false;
 
-            ShaderDescription? stageDescription = run.StageFragmentIndices.Length == 1
-                ? run.GetDescription(_graph, 0)
-                : null;
+            ShaderDescription? stageDescription =
+                run.StageFragmentIndices.Length == 1 ? run.GetDescription(_graph, 0) : null;
             SpirvShaderLowering? lowering = stageDescription?.SpirvLowering;
             if (lowering is null)
             {
                 if (_shaderBackendPreference == ShaderBackendPreference.Spirv)
                 {
                     throw new InvalidOperationException(
-                        "The compiled shader run cannot be lowered to the requested SPIR-V backend.");
+                        "The compiled shader run cannot be lowered to the requested SPIR-V backend."
+                    );
                 }
                 return false;
             }
             IGraphicsContext? graphicsContext = GraphicsContextFactory.SharedContext;
             ITexture2D? sourceTexture = input.Target.Texture;
             ITexture2D? destinationTexture = output.Target.Texture;
-            bool compatible = SpirvShaderProgramCache.SupportsExecution(graphicsContext)
-                              && sourceTexture is not null
-                              && destinationTexture is not null
-                              && sourceTexture.Format == TextureFormat.RGBA16Float
-                              && destinationTexture.Format == TextureFormat.RGBA16Float
-                              && input.EffectiveScale == output.EffectiveScale
-                              && input.DeviceBounds.Intersect(output.DeviceBounds) == output.DeviceBounds
-                              && input.Bounds == outputBounds
-                              && output.Bounds == requiredRegion;
+            bool compatible =
+                SpirvShaderProgramCache.SupportsExecution(graphicsContext)
+                && sourceTexture is not null
+                && destinationTexture is not null
+                && sourceTexture.Format == TextureFormat.RGBA16Float
+                && destinationTexture.Format == TextureFormat.RGBA16Float
+                && input.EffectiveScale == output.EffectiveScale
+                && input.DeviceBounds.Intersect(output.DeviceBounds) == output.DeviceBounds
+                && input.Bounds == outputBounds
+                && output.Bounds == requiredRegion;
             if (!compatible)
             {
                 if (_shaderBackendPreference == ShaderBackendPreference.Spirv)
                 {
                     throw new InvalidOperationException(
                         "The requested SPIR-V backend requires the engine Vulkan recording context and matching "
-                        + "RGBA16F input and output footprints. "
-                        + $"Source format/footprint: {sourceTexture?.Format} {input.DeviceBounds} {input.RasterBounds} {input.Bounds}; "
-                        + $"destination format/footprint: {destinationTexture?.Format} {output.DeviceBounds} {output.RasterBounds} {output.Bounds}; "
-                        + $"complete output/requirement: {outputBounds} {requiredRegion}.");
+                            + "RGBA16F input and output footprints. "
+                            + $"Source format/footprint: {sourceTexture?.Format} {input.DeviceBounds} {input.RasterBounds} {input.Bounds}; "
+                            + $"destination format/footprint: {destinationTexture?.Format} {output.DeviceBounds} {output.RasterBounds} {output.Bounds}; "
+                            + $"complete output/requirement: {outputBounds} {requiredRegion}."
+                    );
                 }
                 return false;
             }
 
-            ProgramCacheContextKey contextKey =
-                SpirvShaderProgramCache.CreateContextKey(_programCacheContext);
+            ProgramCacheContextKey contextKey = SpirvShaderProgramCache.CreateContextKey(_programCacheContext);
             ProgramCacheLease<GLSLFilterPipeline> lease;
             try
             {
@@ -67,7 +69,8 @@ internal sealed partial class RenderRequestExecutor
                     stageDescription!,
                     graphicsContext!,
                     contextKey,
-                    failureScope: _programCaches);
+                    failureScope: _programCaches
+                );
             }
             catch (InvalidOperationException) when (_shaderBackendPreference == ShaderBackendPreference.Auto)
             {
@@ -87,7 +90,8 @@ internal sealed partial class RenderRequestExecutor
                         requiredRegion,
                         lowering,
                         stageDescription,
-                        sourceTexelOffset)
+                        sourceTexelOffset
+                    )
                     : lowering.Bind(stageDescription, context: null, sourceTexelOffset);
 
                 input.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
@@ -113,42 +117,46 @@ internal sealed partial class RenderRequestExecutor
             Rect requiredRegion,
             SpirvShaderLowering lowering,
             ShaderDescription description,
-            PixelPoint sourceTexelOffset)
+            PixelPoint sourceTexelOffset
+        )
         {
             RenderExecutionSessionToken bindingToken = CreateExecutionSessionToken();
-            return bindingToken.RunAndComplete(
-                () =>
-                {
-                    ShaderExecutionContext context = CreateCompiledShaderStageContext(
-                        run,
-                        stageIndex: 0,
-                        bindingToken,
-                        input,
-                        outputBounds,
-                        requiredRegion,
-                        output.DeviceBounds,
-                        output.RasterBounds,
-                        output.EffectiveScale.Value);
-                    return lowering.Bind(description, context, sourceTexelOffset);
-                });
+            return bindingToken.RunAndComplete(() =>
+            {
+                ShaderExecutionContext context = CreateCompiledShaderStageContext(
+                    run,
+                    stageIndex: 0,
+                    bindingToken,
+                    input,
+                    outputBounds,
+                    requiredRegion,
+                    output.DeviceBounds,
+                    output.RasterBounds,
+                    output.EffectiveScale.Value
+                );
+                return lowering.Bind(description, context, sourceTexelOffset);
+            });
         }
 
         private bool ShouldMaterializeForSpirv(CompiledShaderRun run)
         {
-            if (_shaderBackendPreference == ShaderBackendPreference.Sksl
+            if (
+                _shaderBackendPreference == ShaderBackendPreference.Sksl
                 || run.StageFragmentIndices.Length != 1
-                || run.GetDescription(_graph, 0).SpirvLowering is null)
+                || run.GetDescription(_graph, 0).SpirvLowering is null
+            )
             {
                 return false;
             }
 
             return _shaderBackendPreference == ShaderBackendPreference.Spirv
-                   || SpirvShaderProgramCache.SupportsExecution(GraphicsContextFactory.SharedContext);
+                || SpirvShaderProgramCache.SupportsExecution(GraphicsContextFactory.SharedContext);
         }
 
-        private bool ShouldDeferDirectReplayToSpirv(CompiledShaderRun run)
-            => ShouldMaterializeForSpirv(run)
-               && (_shaderBackendPreference == ShaderBackendPreference.Spirv
-                   || run.GetInput(_graph).HasOpaqueExternalWork);
+        private bool ShouldDeferDirectReplayToSpirv(CompiledShaderRun run) =>
+            ShouldMaterializeForSpirv(run)
+            && (
+                _shaderBackendPreference == ShaderBackendPreference.Spirv || run.GetInput(_graph).HasOpaqueExternalWork
+            );
     }
 }

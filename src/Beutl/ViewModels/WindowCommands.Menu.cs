@@ -24,9 +24,7 @@ internal sealed partial class WindowCommands
     public IReadOnlyList<MainMenuItem> MenuItems { get; }
 
     internal EditViewModel? EnabledSceneEditor =>
-        ShownTab.Value?.Context.Value is EditViewModel { IsEnabled.Value: true } editor
-            ? editor
-            : null;
+        ShownTab.Value?.Context.Value is EditViewModel { IsEnabled.Value: true } editor ? editor : null;
 
     public IObservable<Unit> EditorAvailabilityChanges =>
         _editorAvailabilityChanges ??= ObserveSelectedEditor()
@@ -34,164 +32,228 @@ internal sealed partial class WindowCommands
             .Switch()
             .ObserveOnUIDispatcher();
 
-    private IObservable<IEditorContext?> ObserveSelectedEditor() => ShownTab
-        .Select(tab => tab?.Context.Select(context => (IEditorContext?)context) ?? Observable.Return<IEditorContext?>(null))
-        .Switch();
+    private IObservable<IEditorContext?> ObserveSelectedEditor() =>
+        ShownTab
+            .Select(tab =>
+                tab?.Context.Select(context => (IEditorContext?)context) ?? Observable.Return<IEditorContext?>(null)
+            )
+            .Switch();
 
     private MainMenuItem[] CreateMenuItems() =>
-    [
-        new(Strings.File)
-        {
-            Items =
-            [
-                new(Strings.CreateNew)
-                {
-                    Icon = Icon.New,
-                    Items =
-                    [
-                        new(Strings.CreateProjectMenu)
-                        {
-                            Command = MenuBar.CreateNewProject, GestureCommand = "main.createNewProject"
-                        },
-                        new(Strings.CreateSceneMenu) { Command = MenuBar.NewScene, GestureCommand = "main.createNewFile" },
-                    ]
-                },
-                new(Strings.NewWindow) { Command = MenuBar.NewWindow, Icon = Icon.WindowNew },
-                MainMenuItem.Separator,
-                new(Strings.Open)
-                {
-                    Icon = Icon.Open,
-                    Items =
-                    [
-                        new(Strings.OpenProjectMenu) { Command = MenuBar.OpenProject, GestureCommand = "main.openProject" },
-                        new(Strings.OpenFileMenu) { Command = MenuBar.OpenFile, GestureCommand = "main.openFile" },
-                    ]
-                },
-                new(Strings.ImportMedia) { Command = MenuBar.ImportMedia, Icon = Icon.ArrowImport },
-                new(Strings.HostedGit_CloneRepositoryMenu) { Command = MenuBar.CloneRepository },
-                MainMenuItem.Separator,
-                new(Strings.CloseTab) { Command = MenuBar.CloseTab, GestureCommand = MainViewExtension.CloseTabCommandId },
-                new(Strings.RemoveSceneFromProjectMenu) { Command = MenuBar.RemoveFromProject },
-                new(Strings.CloseProject) { Command = MenuBar.CloseProject, GestureCommand = "main.closeProject" },
-                MainMenuItem.Separator,
-                new(Strings.Save) { Command = MenuBar.Save, GestureCommand = "main.save", Icon = Icon.Save },
-                new(Strings.SaveAll) { Command = MenuBar.SaveAll, GestureCommand = "main.saveAll", Icon = Icon.SaveMultiple },
-                MainMenuItem.Separator,
-                new(Strings.RenameProjectMenu) { Command = MenuBar.RenameProject, Icon = Icon.Rename },
-                new(ProjectAssetsStrings.MenuLabel) { Command = MenuBar.OrganizeProjectAssets },
-                new(Strings.ExportProject) { Command = MenuBar.ExportProject, Icon = Icon.ArrowExport },
-                new(Strings.SaveAsTemplate) { Command = MenuBar.SaveAsProjectTemplate, Icon = Icon.DocumentAdd },
-                new(Strings.ImportProject) { Command = MenuBar.ImportProject, Icon = Icon.ArrowImport },
-                new(Strings.ExportSubtitlesMenu) { Command = MenuBar.ExportSubtitles, Icon = Icon.ArrowExport },
-                MainMenuItem.Separator,
-                new(Strings.RecentFiles)
-                {
-                    Items = CreateRecentItems(MenuBar.RecentFileItems, MenuBar.OpenRecentFile)
-                },
-                new(Strings.RecentProjects)
-                {
-                    Items = CreateRecentItems(MenuBar.RecentProjectItems, MenuBar.OpenRecentProject)
-                },
-                MainMenuItem.Separator,
-                new(Strings.OpenSettingsMenu)
-                {
-                    Command = MenuBar.ShowSettings, GestureCommand = MainViewExtension.ShowSettingsCommandId, IsInWindowOnly = true
-                },
-                new(null) { IsInWindowOnly = true },
-                new(Strings.CloseWindow) { Command = MenuBar.CloseWindow, GestureCommand = MainViewExtension.CloseWindowCommandId },
-                new(Strings.Exit) { Command = MenuBar.Exit, GestureCommand = MainViewExtension.ExitCommandId },
-            ]
-        },
-        new(Strings.Edit)
-        {
-            Items =
-            [
-                new(Strings.Undo)
-                {
-                    Command = MenuBar.Undo, GestureCommand = "main.undo", Icon = Icon.ArrowUndo, EditAction = StandardEditAction.Undo
-                },
-                new(Strings.Redo)
-                {
-                    Command = MenuBar.Redo, GestureCommand = "main.redo", Icon = Icon.ArrowRedo, EditAction = StandardEditAction.Redo
-                },
-                MainMenuItem.Separator,
-                new(Strings.Cut)
-                {
-                    Command = MenuBar.CutLayer, EditAction = StandardEditAction.Cut,
-                    GestureCommand = "timeline.cut", InWindowGestureExtensionType = typeof(TimelineTabExtension)
-                },
-                new(Strings.Copy)
-                {
-                    Command = MenuBar.CopyLayer, EditAction = StandardEditAction.Copy,
-                    GestureCommand = "timeline.copy", InWindowGestureExtensionType = typeof(TimelineTabExtension)
-                },
-                new(Strings.Paste)
-                {
-                    Command = MenuBar.PasteLayer, EditAction = StandardEditAction.Paste,
-                    GestureCommand = "timeline.paste", InWindowGestureExtensionType = typeof(TimelineTabExtension)
-                },
-                new(Strings.Delete)
-                {
-                    Command = MenuBar.DeleteLayer,
-                    EditAction = StandardEditAction.Delete,
-                    GestureCommand = "timeline.delete", InWindowGestureExtensionType = typeof(TimelineTabExtension),
-                    EditActionAvailability = (
-                        () => ShownTab.Value?.Context.Value is not { IsEnabled.Value: false },
-                        EditorAvailabilityChanges)
-                },
-                new(Strings.SelectAll)
-                {
-                    Command = MenuBar.SelectAll, EditAction = StandardEditAction.SelectAll,
-                    GestureCommand = "timeline.selectAll", InWindowGestureExtensionType = typeof(TimelineTabExtension)
-                },
-            ]
-        },
-        new(Strings.View) { Items = CreateViewMenuItems() },
-        new(Strings.Scene)
-        {
-            Items =
-            [
-                new(Strings.CreateNewSceneMenu) { Command = MenuBar.NewScene, GestureCommand = "main.createNewFile" },
-                new(Strings.RenameSceneMenu) { Command = MenuBar.RenameScene, Icon = Icon.Rename },
-                new(Strings.OpenInOwnWindow)
-                {
-                    // No default key, as for New Window. The palette and the key map have it.
-                    Command = MenuBar.OpenSceneInWindow,
-                    Icon = Icon.WindowArrowUp,
-                    IsVisible = Observable.Return(!KeepsToOneScene)
-                },
-                new(Strings.RemoveFromProjectMenu) { Command = MenuBar.RemoveFromProject },
-                new(Strings.SceneSettings) { Command = MenuBar.ShowSceneSettings },
-                new(MissingMediaStrings.Title) { Command = MenuBar.RelinkMedia },
-                new(UndisplayableDataStrings.Title) { Command = MenuBar.ShowUndisplayableData },
-                MainMenuItem.Separator,
-                .. CreateSceneMarkerAndPlaybackMenus(),
-            ]
-        },
-        new(Strings.Window)
-        {
-            IsInNativeMenuOnly = true,
-            Items =
-            [
-                new(Strings.MinimizeWindow) { Command = MenuBar.MinimizeWindow, GestureCommand = "main.minimizeWindow" },
-                new(Strings.ZoomWindow) { Command = MenuBar.ZoomWindow },
-            ]
-        },
-        new(Strings.Help)
-        {
-            Items =
-            [
-                new(Strings.TutorialsMenu) { Command = MenuBar.ShowTutorials, GestureCommand = "main.showTutorials" },
-                MainMenuItem.Separator,
-                new("Collect Garbage") { Command = MenuBar.CollectGarbage, IsVisible = UnderDebugger },
-                new("Monitor Key Modifiers") { Command = MenuBar.MonitorKeyModifiers, IsVisible = UnderDebugger },
-                new("Throw Unhandled Exception") { Command = MenuBar.ThrowUnhandledException, IsVisible = UnderDebugger },
-                new("Start Window Capture…") { Command = MenuBar.StartWindowCapture, IsVisible = UnderDebugger },
-                new("Stop Window Capture") { Command = MenuBar.StopWindowCapture, IsVisible = UnderDebugger },
-                new(Strings.AboutBeutl) { Command = MenuBar.ShowInformation, IsInWindowOnly = true },
-            ]
-        },
-    ];
+        [
+            new(Strings.File)
+            {
+                Items =
+                [
+                    new(Strings.CreateNew)
+                    {
+                        Icon = Icon.New,
+                        Items =
+                        [
+                            new(Strings.CreateProjectMenu)
+                            {
+                                Command = MenuBar.CreateNewProject,
+                                GestureCommand = "main.createNewProject",
+                            },
+                            new(Strings.CreateSceneMenu)
+                            {
+                                Command = MenuBar.NewScene,
+                                GestureCommand = "main.createNewFile",
+                            },
+                        ],
+                    },
+                    new(Strings.NewWindow) { Command = MenuBar.NewWindow, Icon = Icon.WindowNew },
+                    MainMenuItem.Separator,
+                    new(Strings.Open)
+                    {
+                        Icon = Icon.Open,
+                        Items =
+                        [
+                            new(Strings.OpenProjectMenu)
+                            {
+                                Command = MenuBar.OpenProject,
+                                GestureCommand = "main.openProject",
+                            },
+                            new(Strings.OpenFileMenu) { Command = MenuBar.OpenFile, GestureCommand = "main.openFile" },
+                        ],
+                    },
+                    new(Strings.ImportMedia) { Command = MenuBar.ImportMedia, Icon = Icon.ArrowImport },
+                    new(Strings.HostedGit_CloneRepositoryMenu) { Command = MenuBar.CloneRepository },
+                    MainMenuItem.Separator,
+                    new(Strings.CloseTab)
+                    {
+                        Command = MenuBar.CloseTab,
+                        GestureCommand = MainViewExtension.CloseTabCommandId,
+                    },
+                    new(Strings.RemoveSceneFromProjectMenu) { Command = MenuBar.RemoveFromProject },
+                    new(Strings.CloseProject) { Command = MenuBar.CloseProject, GestureCommand = "main.closeProject" },
+                    MainMenuItem.Separator,
+                    new(Strings.Save)
+                    {
+                        Command = MenuBar.Save,
+                        GestureCommand = "main.save",
+                        Icon = Icon.Save,
+                    },
+                    new(Strings.SaveAll)
+                    {
+                        Command = MenuBar.SaveAll,
+                        GestureCommand = "main.saveAll",
+                        Icon = Icon.SaveMultiple,
+                    },
+                    MainMenuItem.Separator,
+                    new(Strings.RenameProjectMenu) { Command = MenuBar.RenameProject, Icon = Icon.Rename },
+                    new(ProjectAssetsStrings.MenuLabel) { Command = MenuBar.OrganizeProjectAssets },
+                    new(Strings.ExportProject) { Command = MenuBar.ExportProject, Icon = Icon.ArrowExport },
+                    new(Strings.SaveAsTemplate) { Command = MenuBar.SaveAsProjectTemplate, Icon = Icon.DocumentAdd },
+                    new(Strings.ImportProject) { Command = MenuBar.ImportProject, Icon = Icon.ArrowImport },
+                    new(Strings.ExportSubtitlesMenu) { Command = MenuBar.ExportSubtitles, Icon = Icon.ArrowExport },
+                    MainMenuItem.Separator,
+                    new(Strings.RecentFiles)
+                    {
+                        Items = CreateRecentItems(MenuBar.RecentFileItems, MenuBar.OpenRecentFile),
+                    },
+                    new(Strings.RecentProjects)
+                    {
+                        Items = CreateRecentItems(MenuBar.RecentProjectItems, MenuBar.OpenRecentProject),
+                    },
+                    MainMenuItem.Separator,
+                    new(Strings.OpenSettingsMenu)
+                    {
+                        Command = MenuBar.ShowSettings,
+                        GestureCommand = MainViewExtension.ShowSettingsCommandId,
+                        IsInWindowOnly = true,
+                    },
+                    new(null) { IsInWindowOnly = true },
+                    new(Strings.CloseWindow)
+                    {
+                        Command = MenuBar.CloseWindow,
+                        GestureCommand = MainViewExtension.CloseWindowCommandId,
+                    },
+                    new(Strings.Exit) { Command = MenuBar.Exit, GestureCommand = MainViewExtension.ExitCommandId },
+                ],
+            },
+            new(Strings.Edit)
+            {
+                Items =
+                [
+                    new(Strings.Undo)
+                    {
+                        Command = MenuBar.Undo,
+                        GestureCommand = "main.undo",
+                        Icon = Icon.ArrowUndo,
+                        EditAction = StandardEditAction.Undo,
+                    },
+                    new(Strings.Redo)
+                    {
+                        Command = MenuBar.Redo,
+                        GestureCommand = "main.redo",
+                        Icon = Icon.ArrowRedo,
+                        EditAction = StandardEditAction.Redo,
+                    },
+                    MainMenuItem.Separator,
+                    new(Strings.Cut)
+                    {
+                        Command = MenuBar.CutLayer,
+                        EditAction = StandardEditAction.Cut,
+                        GestureCommand = "timeline.cut",
+                        InWindowGestureExtensionType = typeof(TimelineTabExtension),
+                    },
+                    new(Strings.Copy)
+                    {
+                        Command = MenuBar.CopyLayer,
+                        EditAction = StandardEditAction.Copy,
+                        GestureCommand = "timeline.copy",
+                        InWindowGestureExtensionType = typeof(TimelineTabExtension),
+                    },
+                    new(Strings.Paste)
+                    {
+                        Command = MenuBar.PasteLayer,
+                        EditAction = StandardEditAction.Paste,
+                        GestureCommand = "timeline.paste",
+                        InWindowGestureExtensionType = typeof(TimelineTabExtension),
+                    },
+                    new(Strings.Delete)
+                    {
+                        Command = MenuBar.DeleteLayer,
+                        EditAction = StandardEditAction.Delete,
+                        GestureCommand = "timeline.delete",
+                        InWindowGestureExtensionType = typeof(TimelineTabExtension),
+                        EditActionAvailability = (
+                            () => ShownTab.Value?.Context.Value is not { IsEnabled.Value: false },
+                            EditorAvailabilityChanges
+                        ),
+                    },
+                    new(Strings.SelectAll)
+                    {
+                        Command = MenuBar.SelectAll,
+                        EditAction = StandardEditAction.SelectAll,
+                        GestureCommand = "timeline.selectAll",
+                        InWindowGestureExtensionType = typeof(TimelineTabExtension),
+                    },
+                ],
+            },
+            new(Strings.View) { Items = CreateViewMenuItems() },
+            new(Strings.Scene)
+            {
+                Items =
+                [
+                    new(Strings.CreateNewSceneMenu)
+                    {
+                        Command = MenuBar.NewScene,
+                        GestureCommand = "main.createNewFile",
+                    },
+                    new(Strings.RenameSceneMenu) { Command = MenuBar.RenameScene, Icon = Icon.Rename },
+                    new(Strings.OpenInOwnWindow)
+                    {
+                        // No default key, as for New Window. The palette and the key map have it.
+                        Command = MenuBar.OpenSceneInWindow,
+                        Icon = Icon.WindowArrowUp,
+                        IsVisible = Observable.Return(!KeepsToOneScene),
+                    },
+                    new(Strings.RemoveFromProjectMenu) { Command = MenuBar.RemoveFromProject },
+                    new(Strings.SceneSettings) { Command = MenuBar.ShowSceneSettings },
+                    new(MissingMediaStrings.Title) { Command = MenuBar.RelinkMedia },
+                    new(UndisplayableDataStrings.Title) { Command = MenuBar.ShowUndisplayableData },
+                    MainMenuItem.Separator,
+                    .. CreateSceneMarkerAndPlaybackMenus(),
+                ],
+            },
+            new(Strings.Window)
+            {
+                IsInNativeMenuOnly = true,
+                Items =
+                [
+                    new(Strings.MinimizeWindow)
+                    {
+                        Command = MenuBar.MinimizeWindow,
+                        GestureCommand = "main.minimizeWindow",
+                    },
+                    new(Strings.ZoomWindow) { Command = MenuBar.ZoomWindow },
+                ],
+            },
+            new(Strings.Help)
+            {
+                Items =
+                [
+                    new(Strings.TutorialsMenu)
+                    {
+                        Command = MenuBar.ShowTutorials,
+                        GestureCommand = "main.showTutorials",
+                    },
+                    MainMenuItem.Separator,
+                    new("Collect Garbage") { Command = MenuBar.CollectGarbage, IsVisible = UnderDebugger },
+                    new("Monitor Key Modifiers") { Command = MenuBar.MonitorKeyModifiers, IsVisible = UnderDebugger },
+                    new("Throw Unhandled Exception")
+                    {
+                        Command = MenuBar.ThrowUnhandledException,
+                        IsVisible = UnderDebugger,
+                    },
+                    new("Start Window Capture…") { Command = MenuBar.StartWindowCapture, IsVisible = UnderDebugger },
+                    new("Stop Window Capture") { Command = MenuBar.StopWindowCapture, IsVisible = UnderDebugger },
+                    new(Strings.AboutBeutl) { Command = MenuBar.ShowInformation, IsInWindowOnly = true },
+                ],
+            },
+        ];
 
     // The entries for debugging need MainView, and the window of a scene leaves them out.
     private IObservable<bool> UnderDebugger => Observable.Return(IsDebuggerAttached && !KeepsToOneScene);
@@ -202,17 +264,21 @@ internal sealed partial class WindowCommands
         [
             new(Strings.Editors)
             {
-                Items = ToMenuItems(EditorExtensions.ToObservableChangeSet().ObserveOnUIDispatcher(), CreateEditorItem)
+                Items = ToMenuItems(EditorExtensions.ToObservableChangeSet().ObserveOnUIDispatcher(), CreateEditorItem),
             },
             new(Strings.Tools)
             {
                 Items = ToMenuItems(
-                    ToolTabExtensions.ToObservableChangeSet().ObserveOnUIDispatcher()
+                    ToolTabExtensions
+                        .ToObservableChangeSet()
+                        .ObserveOnUIDispatcher()
                         .Filter(extension => extension.Header != null),
                     extension => new MainMenuItem(extension.Header)
                     {
-                        Command = MenuBar.OpenToolTab, CommandParameter = extension
-                    })
+                        Command = MenuBar.OpenToolTab,
+                        CommandParameter = extension,
+                    }
+                ),
             },
         ];
         var toolWindowSeparator = new MainMenuItem(null);
@@ -224,39 +290,50 @@ internal sealed partial class WindowCommands
             new(Strings.ApplyDockLayout) { Items = CreateApplyDockLayoutMenuItems() },
             new(Strings.ManageDockLayouts) { Command = MenuBar.OpenDockLayoutTab },
             MainMenuItem.Separator,
-            new(Strings.ToggleFullScreen) { Command = MenuBar.ToggleFullScreen, GestureCommand = "main.toggleFullScreen" },
+            new(Strings.ToggleFullScreen)
+            {
+                Command = MenuBar.ToggleFullScreen,
+                GestureCommand = "main.toggleFullScreen",
+            },
         ];
 
         var items = new ObservableCollection<MainMenuItem>([.. leading, .. trailing]);
-        _menuSubscriptions.Add(ToolWindowExtensions.ToObservableChangeSet()
-            .ObserveOnUIDispatcher()
-            .Transform(extension => new MainMenuItem(extension.DisplayName)
-            {
-                Command = MenuBar.OpenToolWindow,
-                CommandParameter = extension,
-                IconSource = ExtensionGuard.Call(extension, Services.GetService<INotificationService>(), extension.GetIcon)
-            })
-            .ToCollection()
-            .Subscribe(toolWindows =>
-            {
-                MainMenuItem[] section = toolWindows.Count == 0 ? [] : [toolWindowSeparator, .. toolWindows];
-                // Update this section in place. The editors, tool tabs and layout controls keep their items.
-                for (int i = items.IndexOf(layoutSeparator) - 1; i >= leading.Length; i--)
+        _menuSubscriptions.Add(
+            ToolWindowExtensions
+                .ToObservableChangeSet()
+                .ObserveOnUIDispatcher()
+                .Transform(extension => new MainMenuItem(extension.DisplayName)
                 {
-                    if (!section.Contains(items[i]))
-                        items.RemoveAt(i);
-                }
+                    Command = MenuBar.OpenToolWindow,
+                    CommandParameter = extension,
+                    IconSource = ExtensionGuard.Call(
+                        extension,
+                        Services.GetService<INotificationService>(),
+                        extension.GetIcon
+                    ),
+                })
+                .ToCollection()
+                .Subscribe(toolWindows =>
+                {
+                    MainMenuItem[] section = toolWindows.Count == 0 ? [] : [toolWindowSeparator, .. toolWindows];
+                    // Update this section in place. The editors, tool tabs and layout controls keep their items.
+                    for (int i = items.IndexOf(layoutSeparator) - 1; i >= leading.Length; i--)
+                    {
+                        if (!section.Contains(items[i]))
+                            items.RemoveAt(i);
+                    }
 
-                for (int i = 0; i < section.Length; i++)
-                {
-                    int target = leading.Length + i;
-                    int current = items.IndexOf(section[i]);
-                    if (current < 0)
-                        items.Insert(target, section[i]);
-                    else if (current != target)
-                        items.Move(current, target);
-                }
-            }));
+                    for (int i = 0; i < section.Length; i++)
+                    {
+                        int target = leading.Length + i;
+                        int current = items.IndexOf(section[i]);
+                        if (current < 0)
+                            items.Insert(target, section[i]);
+                        else if (current != target)
+                            items.Move(current, target);
+                    }
+                })
+        );
         return new ReadOnlyObservableCollection<MainMenuItem>(items);
     }
 
@@ -270,42 +347,50 @@ internal sealed partial class WindowCommands
                 Command = MenuBar.ApplyBuiltInDockLayout,
                 CommandParameter = new BuiltInDockLayoutItem(layout, BuiltInDockLayouts.GetDisplayName(layout)),
                 // The native menu stays usable while a dialog is open, and the editor behind it is still selected.
-                BlockNativeCommandWhileDialogOpen = true
-            })
+                BlockNativeCommandWhileDialogOpen = true,
+            }),
         ];
         // Saved layouts follow under a separator. A rename replaces the entry.
         var presetSeparator = new MainMenuItem(null);
         var items = new ObservableCollection<MainMenuItem>(builtIns);
-        _menuSubscriptions.Add(MenuBar.DockLayoutPresets
-            .ToObservableChangeSet<ICoreReadOnlyList<DockLayoutPresetItem>, DockLayoutPresetItem>()
-            .AutoRefreshOnObservable(preset => preset.Name.Skip(1))
-            .ObserveOnUIDispatcher()
-            .Transform(preset => new MainMenuItem(preset.Name.Value)
-            {
-                Command = MenuBar.ApplyDockLayout,
-                CommandParameter = preset,
-                BlockNativeCommandWhileDialogOpen = true
-            }, transformOnRefresh: true)
-            .ToCollection()
-            .Subscribe(presets =>
-            {
-                MainMenuItem[] section = presets.Count == 0 ? [] : [presetSeparator, .. presets];
-                for (int i = items.Count - 1; i >= builtIns.Length; i--)
+        _menuSubscriptions.Add(
+            MenuBar
+                .DockLayoutPresets.ToObservableChangeSet<
+                    ICoreReadOnlyList<DockLayoutPresetItem>,
+                    DockLayoutPresetItem
+                >()
+                .AutoRefreshOnObservable(preset => preset.Name.Skip(1))
+                .ObserveOnUIDispatcher()
+                .Transform(
+                    preset => new MainMenuItem(preset.Name.Value)
+                    {
+                        Command = MenuBar.ApplyDockLayout,
+                        CommandParameter = preset,
+                        BlockNativeCommandWhileDialogOpen = true,
+                    },
+                    transformOnRefresh: true
+                )
+                .ToCollection()
+                .Subscribe(presets =>
                 {
-                    if (!section.Contains(items[i]))
-                        items.RemoveAt(i);
-                }
+                    MainMenuItem[] section = presets.Count == 0 ? [] : [presetSeparator, .. presets];
+                    for (int i = items.Count - 1; i >= builtIns.Length; i--)
+                    {
+                        if (!section.Contains(items[i]))
+                            items.RemoveAt(i);
+                    }
 
-                for (int i = 0; i < section.Length; i++)
-                {
-                    int target = builtIns.Length + i;
-                    int current = items.IndexOf(section[i]);
-                    if (current < 0)
-                        items.Insert(target, section[i]);
-                    else if (current != target)
-                        items.Move(current, target);
-                }
-            }));
+                    for (int i = 0; i < section.Length; i++)
+                    {
+                        int target = builtIns.Length + i;
+                        int current = items.IndexOf(section[i]);
+                        if (current < 0)
+                            items.Insert(target, section[i]);
+                        else if (current != target)
+                            items.Move(current, target);
+                    }
+                })
+        );
         return new ReadOnlyObservableCollection<MainMenuItem>(items);
     }
 
@@ -317,7 +402,12 @@ internal sealed partial class WindowCommands
         [
             new(Strings.Markers)
             {
-                Items = [CreateItem("editor.toggleMarker"), CreateItem("editor.previousMarker"), CreateItem("editor.nextMarker")]
+                Items =
+                [
+                    CreateItem("editor.toggleMarker"),
+                    CreateItem("editor.previousMarker"),
+                    CreateItem("editor.nextMarker"),
+                ],
             },
             new(Strings.Playback)
             {
@@ -336,7 +426,7 @@ internal sealed partial class WindowCommands
                     CreateItem("editor.shuttleStop"),
                     CreateItem("editor.shuttleForward"),
                     CreateItem("editor.shuttleForwardFine"),
-                ]
+                ],
             },
         ];
 
@@ -344,10 +434,16 @@ internal sealed partial class WindowCommands
         {
             ContextCommandDefinition definition = definitions[id];
             IObservable<bool> canExecute = selectedEditor
-                .Select(editor => editor is null
-                    ? Observable.Return(false)
-                    : editor.IsEnabled.CombineLatest(editor.CanExecuteChanged.StartWith(Unit.Default),
-                        (enabled, _) => enabled && definition.CanRun(editor, new ContextCommandExecution(id) { EditorContext = editor })))
+                .Select(editor =>
+                    editor is null
+                        ? Observable.Return(false)
+                        : editor.IsEnabled.CombineLatest(
+                            editor.CanExecuteChanged.StartWith(Unit.Default),
+                            (enabled, _) =>
+                                enabled
+                                && definition.CanRun(editor, new ContextCommandExecution(id) { EditorContext = editor })
+                        )
+                )
                 .Switch()
                 .DistinctUntilChanged()
                 .ObserveOnUIDispatcher();
@@ -358,7 +454,7 @@ internal sealed partial class WindowCommands
                 Command = command,
                 GestureCommand = id,
                 InWindowGestureExtensionType = typeof(SceneEditorExtension),
-                BlockNativeCommandWhileDialogOpen = true
+                BlockNativeCommandWhileDialogOpen = true,
             };
 
             Task Execute()
@@ -367,34 +463,45 @@ internal sealed partial class WindowCommands
                     return Task.CompletedTask;
 
                 var execution = new ContextCommandExecution(id) { EditorContext = editor };
-                return definition.CanRun(editor, execution) ? definition.RunAsync(editor, execution) : Task.CompletedTask;
+                return definition.CanRun(editor, execution)
+                    ? definition.RunAsync(editor, execution)
+                    : Task.CompletedTask;
             }
         }
     }
 
     // Shown only while the selected tab's file is one the editor can open.
-    private MainMenuItem CreateEditorItem(EditorExtension extension) => new(extension.DisplayName)
-    {
-        Command = MenuBar.SwitchEditor,
-        CommandParameter = extension,
-        IconSource = ExtensionGuard.Call(extension, Services.GetService<INotificationService>(), extension.GetIcon),
-        IsVisible = ShownTab
-            .Select(tab => tab?.FilePath.Select(path => extension.IsSupported(path)) ?? Observable.Return(false))
-            .Switch()
-    };
+    private MainMenuItem CreateEditorItem(EditorExtension extension) =>
+        new(extension.DisplayName)
+        {
+            Command = MenuBar.SwitchEditor,
+            CommandParameter = extension,
+            IconSource = ExtensionGuard.Call(extension, Services.GetService<INotificationService>(), extension.GetIcon),
+            IsVisible = ShownTab
+                .Select(tab => tab?.FilePath.Select(path => extension.IsSupported(path)) ?? Observable.Return(false))
+                .Switch(),
+        };
 
-    private ReadOnlyObservableCollection<MainMenuItem> CreateRecentItems(CoreList<string> paths, ICommand open)
-        => ToMenuItems(
-            paths.ToObservableChangeSet<CoreList<string>, string>(),
-            path => new MainMenuItem(path) { Command = open, CommandParameter = path });
+    private ReadOnlyObservableCollection<MainMenuItem> CreateRecentItems(CoreList<string> paths, ICommand open) =>
+        ToMenuItems(paths.ToObservableChangeSet<CoreList<string>, string>(), path => new MainMenuItem(path)
+        {
+            Command = open,
+            CommandParameter = path,
+        });
 
     private ReadOnlyObservableCollection<MainMenuItem> ToMenuItems<T>(
-        IObservable<IChangeSet<T>> source, Func<T, MainMenuItem> create, bool transformOnRefresh = false)
+        IObservable<IChangeSet<T>> source,
+        Func<T, MainMenuItem> create,
+        bool transformOnRefresh = false
+    )
         where T : notnull
     {
-        _menuSubscriptions.Add(source.Transform(create, transformOnRefresh)
-            .Bind(out ReadOnlyObservableCollection<MainMenuItem> items)
-            .Subscribe());
+        _menuSubscriptions.Add(
+            source
+                .Transform(create, transformOnRefresh)
+                .Bind(out ReadOnlyObservableCollection<MainMenuItem> items)
+                .Subscribe()
+        );
         return items;
     }
 
@@ -424,11 +531,14 @@ internal sealed partial class WindowCommands
 
     private void OpenToolTab(ToolTabExtension extension)
     {
-        if (ShownTab.Value?.Context.Value is IEditorContext editorContext
-            && ExtensionGuard.Call(extension, Services.GetService<INotificationService>(),
-                () => extension.TryCreateContext(editorContext, out IToolContext? created) ? created : null)
+        if (
+            ShownTab.Value?.Context.Value is IEditorContext editorContext
+            && ExtensionGuard.Call(extension, Services.GetService<INotificationService>(), () =>
+                extension.TryCreateContext(editorContext, out IToolContext? created) ? created : null
+            )
                 is { } toolContext
-            && !editorContext.OpenToolTab(toolContext))
+            && !editorContext.OpenToolTab(toolContext)
+        )
         {
             toolContext.Dispose();
         }
@@ -443,25 +553,40 @@ internal sealed partial class WindowCommands
     internal async Task SwitchEditorAsync(EditorTabItem selectedTab, EditorExtension editorExtension)
     {
         using var write = await _editorService.BeginProjectFileWriteAsync(CancellationToken.None);
-        if (!_editorService.TabItems.Contains(selectedTab)) return;
+        if (!_editorService.TabItems.Contains(selectedTab))
+            return;
         IEditorContext original = selectedTab.Context.Value;
         using var suspension = _editorService.SuspendEditor(original);
         if (original is EditViewModel sceneEditor)
             await sceneEditor.FlushMediaFingerprintsAsync();
-        if (original is ISavableEditorContext editor
-            && !await Beutl.Services.EditorService.SaveEditorInReservedWorkspaceAsync(editor))
+        if (
+            original is ISavableEditorContext editor
+            && !await Beutl.Services.EditorService.SaveEditorInReservedWorkspaceAsync(editor)
+        )
         {
             Notifications.ShowError(MessageStrings.UnableToSaveFile, selectedTab.FileName.Value);
             return;
         }
 
-        if (!ReferenceEquals(selectedTab.Context.Value, original)) return;
+        if (!ReferenceEquals(selectedTab.Context.Value, original))
+            return;
 
-        if (ExtensionGuard.Call(editorExtension, Services.GetService<INotificationService>(), () => editorExtension.TryCreateContext(
-                selectedTab.Context.Value.Object,
-                new EditorContextServices(_editorService, ExtensionProvider),
-                out IEditorContext? created) ? created : null, out bool declined)
-            is { } context)
+        if (
+            ExtensionGuard.Call(
+                editorExtension,
+                Services.GetService<INotificationService>(),
+                () =>
+                    editorExtension.TryCreateContext(
+                        selectedTab.Context.Value.Object,
+                        new EditorContextServices(_editorService, ExtensionProvider),
+                        out IEditorContext? created
+                    )
+                        ? created
+                        : null,
+                out bool declined
+            ) is
+            { } context
+        )
         {
             selectedTab.Context.Value.Dispose();
             selectedTab.Context.Value = context;
@@ -473,7 +598,9 @@ internal sealed partial class WindowCommands
                 message: string.Format(
                     format: MessageStrings.FailedToOpenFileWithExtension,
                     arg0: editorExtension.DisplayName,
-                    arg1: selectedTab.FileName.Value));
+                    arg1: selectedTab.FileName.Value
+                )
+            );
         }
     }
 }

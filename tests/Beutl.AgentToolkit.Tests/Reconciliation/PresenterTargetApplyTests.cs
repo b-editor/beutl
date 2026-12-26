@@ -13,7 +13,12 @@ namespace Beutl.AgentToolkit.Tests.Reconciliation;
 [TestFixture]
 public sealed class PresenterTargetApplyTests
 {
-    private static (AgentToolkitTestSession Session, Scene Scene, RectShape Target, DrawablePresenter Presenter) CreateSession()
+    private static (
+        AgentToolkitTestSession Session,
+        Scene Scene,
+        RectShape Target,
+        DrawablePresenter Presenter
+    ) CreateSession()
     {
         string dir = TestWorkspace.CreateDirectory();
         var scene = new Scene(1920, 1080, "scene") { Uri = new Uri(Path.Combine(dir, "scene.scene")) };
@@ -44,7 +49,8 @@ public sealed class PresenterTargetApplyTests
 
     private static JsonObject ObjectNode(JsonObject document, string elementName)
     {
-        JsonObject element = ((JsonArray)document["Elements"]!).OfType<JsonObject>()
+        JsonObject element = ((JsonArray)document["Elements"]!)
+            .OfType<JsonObject>()
             .Single(node => (string?)node["Name"] == elementName);
         return (JsonObject)((JsonArray)element["Objects"]!)[0]!;
     }
@@ -61,7 +67,9 @@ public sealed class PresenterTargetApplyTests
                 ["$type"] = ObjectNode(desired, "target")["$type"]!.DeepClone(),
             };
 
-            ReconcileException? ex = Assert.Throws<ReconcileException>(() => new Reconciler(TestFonts.Manager).Apply(session, desired));
+            ReconcileException? ex = Assert.Throws<ReconcileException>(() =>
+                new Reconciler(TestFonts.Manager).Apply(session, desired)
+            );
 
             using (Assert.EnterMultipleScope())
             {

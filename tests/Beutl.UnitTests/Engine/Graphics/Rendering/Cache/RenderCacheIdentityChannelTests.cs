@@ -62,31 +62,38 @@ public sealed class RenderCacheIdentityChannelTests
         node.Cache.RecordStableRequests();
         using RenderNodeRenderer renderer = CreateRenderer(node);
 
-        using (RenderNodeRasterization _ = renderer.Rasterize())
-        {
-        }
+        using (RenderNodeRasterization _ = renderer.Rasterize()) { }
 
         changeTheDrawnValue();
         using RenderNodeRasterization second = renderer.Rasterize();
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.ExecuteCount, Is.EqualTo(1),
-                "a cache hit serves the stored pixels without re-executing the producer");
-            Assert.That(TopLeft(second), Is.EqualTo(ToPremultipliedHalfBits(Colors.Red)),
-                "the second frame shows the first frame's colour");
+            Assert.That(
+                node.ExecuteCount,
+                Is.EqualTo(1),
+                "a cache hit serves the stored pixels without re-executing the producer"
+            );
+            Assert.That(
+                TopLeft(second),
+                Is.EqualTo(ToPremultipliedHalfBits(Colors.Red)),
+                "the second frame shows the first frame's colour"
+            );
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(
-        RenderNode node)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_bounds,
-            CacheOptions = RenderCacheOptions.Enabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode node) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_bounds,
+                CacheOptions = RenderCacheOptions.Enabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private static ulong TopLeft(RenderNodeRasterization rasterization)
     {
@@ -105,25 +112,24 @@ public sealed class RenderCacheIdentityChannelTests
     private static ulong ReadFirstPixel(Bitmap bitmap)
     {
         ReadOnlySpan<ushort> pixels = bitmap.GetPixelSpan<ushort>();
-        return ((ulong)pixels[0] << 48)
-               | ((ulong)pixels[1] << 32)
-               | ((ulong)pixels[2] << 16)
-               | pixels[3];
+        return ((ulong)pixels[0] << 48) | ((ulong)pixels[1] << 32) | ((ulong)pixels[2] << 16) | pixels[3];
     }
 
     private static OpaqueRenderDescription Describe<TState>(
         TState state,
         Action<OpaqueRenderSession, TState> execute,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
-        where TState : notnull
-        => OpaqueRenderDescription.Create(
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    )
+        where TState : notnull =>
+        OpaqueRenderDescription.Create(
             state,
             execute,
             OpaqueRenderBoundsContract.FullInputs(static _ => s_bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
             RenderScaleContract.MaterializeAtWorkingScale,
-            resources: resources);
+            resources: resources
+        );
 
     internal sealed class ColorBox
     {
@@ -136,8 +142,8 @@ public sealed class RenderCacheIdentityChannelTests
 
         public int ExecuteCount => Probe.Count;
 
-        protected RenderResourceBinding BindProbe(RenderNodeContext context)
-            => RenderCacheIdentityChannelSlots.Probe.Bind(context.Borrow(Probe));
+        protected RenderResourceBinding BindProbe(RenderNodeContext context) =>
+            RenderCacheIdentityChannelSlots.Probe.Bind(context.Borrow(Probe));
     }
 
     /// <summary>Channel 1: state holds a reference whose contents change between frames.</summary>
@@ -150,13 +156,14 @@ public sealed class RenderCacheIdentityChannelTests
             OpaqueRenderDescription description = Describe(
                 Box,
                 static (session, box) => session.UseResource(RenderCacheIdentityChannelSlots.Probe, probe =>
-                {
-                    probe.Record();
-                    using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                    output.Canvas.Use(canvas => canvas.Clear(box.Color));
-                    session.Publish(output);
-                }),
-                resources: [BindProbe(context)]);
+                    {
+                        probe.Record();
+                        using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                        output.Canvas.Use(canvas => canvas.Clear(box.Color));
+                        session.Publish(output);
+                    }),
+                resources: [BindProbe(context)]
+            );
             context.Publish(context.ContributeValues(context.OpaqueCombine([], description)));
         }
     }
@@ -171,13 +178,14 @@ public sealed class RenderCacheIdentityChannelTests
             OpaqueRenderDescription description = Describe(
                 typeof(StaticFieldNode),
                 static (session, _) => session.UseResource(RenderCacheIdentityChannelSlots.Probe, probe =>
-                {
-                    probe.Record();
-                    using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                    output.Canvas.Use(canvas => canvas.Clear(Color));
-                    session.Publish(output);
-                }),
-                resources: [BindProbe(context)]);
+                    {
+                        probe.Record();
+                        using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                        output.Canvas.Use(canvas => canvas.Clear(Color));
+                        session.Publish(output);
+                    }),
+                resources: [BindProbe(context)]
+            );
             context.Publish(context.ContributeValues(context.OpaqueCombine([], description)));
         }
     }
@@ -199,14 +207,15 @@ public sealed class RenderCacheIdentityChannelTests
             OpaqueRenderDescription description = Describe(
                 _source,
                 static (session, source) => session.UseResource(RenderCacheIdentityChannelSlots.Probe, probe =>
-                {
-                    probe.Record();
-                    Color color = source.Read();
-                    using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                    output.Canvas.Use(canvas => canvas.Clear(color));
-                    session.Publish(output);
-                }),
-                resources: [BindProbe(context)]);
+                    {
+                        probe.Record();
+                        Color color = source.Read();
+                        using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                        output.Canvas.Use(canvas => canvas.Clear(color));
+                        session.Publish(output);
+                    }),
+                resources: [BindProbe(context)]
+            );
             context.Publish(context.ContributeValues(context.OpaqueCombine([], description)));
         }
 
@@ -223,21 +232,21 @@ public sealed class RenderCacheIdentityChannelTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderResource<ColorBox> resource =
-                context.Borrow(Payload);
+            RenderResource<ColorBox> resource = context.Borrow(Payload);
             OpaqueRenderDescription description = Describe(
                 typeof(PinnedResourceNode),
                 static (session, _) => session.UseResource(RenderCacheIdentityChannelSlots.Probe, probe =>
-                {
-                    probe.Record();
-                    session.UseResource(RenderCacheIdentityChannelSlots.Payload, payload =>
                     {
-                        using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                        output.Canvas.Use(canvas => canvas.Clear(payload.Color));
-                        session.Publish(output);
-                    });
-                }),
-                resources: [RenderCacheIdentityChannelSlots.Payload.Bind(resource), BindProbe(context)]);
+                        probe.Record();
+                        session.UseResource(RenderCacheIdentityChannelSlots.Payload, payload =>
+                        {
+                            using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                            output.Canvas.Use(canvas => canvas.Clear(payload.Color));
+                            session.Publish(output);
+                        });
+                    }),
+                resources: [RenderCacheIdentityChannelSlots.Payload.Bind(resource), BindProbe(context)]
+            );
             context.Publish(context.ContributeValues(context.OpaqueCombine([], description)));
         }
     }
@@ -261,17 +270,18 @@ public sealed class RenderCacheIdentityChannelTests
             OpaqueRenderDescription description = Describe(
                 typeof(BorrowedDelegateNode),
                 static (session, _) => session.UseResource(RenderCacheIdentityChannelSlots.Probe, probe =>
-                {
-                    probe.Record();
-                    session.UseResource(RenderCacheIdentityChannelSlots.ReadColor, readColor =>
                     {
-                        Color color = readColor();
-                        using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                        output.Canvas.Use(canvas => canvas.Clear(color));
-                        session.Publish(output);
-                    });
-                }),
-                resources: [RenderCacheIdentityChannelSlots.ReadColor.Bind(sink), BindProbe(context)]);
+                        probe.Record();
+                        session.UseResource(RenderCacheIdentityChannelSlots.ReadColor, readColor =>
+                        {
+                            Color color = readColor();
+                            using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                            output.Canvas.Use(canvas => canvas.Clear(color));
+                            session.Publish(output);
+                        });
+                    }),
+                resources: [RenderCacheIdentityChannelSlots.ReadColor.Bind(sink), BindProbe(context)]
+            );
             context.Publish(context.ContributeValues(context.OpaqueCombine([], description)));
         }
     }

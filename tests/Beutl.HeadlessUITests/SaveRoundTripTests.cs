@@ -26,8 +26,16 @@ public class SaveRoundTripTests
     {
         await TestReset.ResetShellAsync();
 
-        Project project = (await TestShell.Project.CreateProject(
-            640, 480, new Rational(30), 44100, "saveroundtrip", TestShell.NewWorkspace("saveroundtrip")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                640,
+                480,
+                new Rational(30),
+                44100,
+                "saveroundtrip",
+                TestShell.NewWorkspace("saveroundtrip")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string projectFile = project.Uri!.LocalPath;
         Scene scene = project.Items.OfType<Scene>().First();
@@ -37,14 +45,18 @@ public class SaveRoundTripTests
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.FromSeconds(1),
-            Length: MediaTime.FromSeconds(3),
-            Layer: 2,
-            Source: new ElementSource.EngineObject(
-                () => new RectShape { Width = { Value = 321 } }),
-            Name: "RoundTripRect")],
-            CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.FromSeconds(1),
+                    Length: MediaTime.FromSeconds(3),
+                    Layer: 2,
+                    Source: new ElementSource.EngineObject(() => new RectShape { Width = { Value = 321 } }),
+                    Name: "RoundTripRect"
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
         Element element = editor.Scene.Children.Single();
@@ -84,9 +96,7 @@ public class SaveRoundTripTests
         Assert.Multiple(() =>
         {
             Assert.That((string?)savedProject["appVersion"], Is.EqualTo(BeutlApplication.Version));
-            Assert.That(
-                (string?)savedProject["minAppVersion"],
-                Is.EqualTo(FileFormat.Floor));
+            Assert.That((string?)savedProject["minAppVersion"], Is.EqualTo(FileFormat.Floor));
             Assert.That(ReadJson(migrated.ElementFile)["$type"], Is.Not.Null);
             Assert.That(migrated.ReadPersistedUnrelatedSceneName(), Is.EqualTo("unrelated-original"));
         });
@@ -104,11 +114,15 @@ public class SaveRoundTripTests
         TouchScene(migrated.Editor);
 
         Exception? failure;
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == failingFile)
-                       throw new IOException("Injected save failure.");
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == failingFile)
+                        throw new IOException("Injected save failure.");
+                }
+            )
+        )
         {
             failure = await CatchSaveFailureAsync(migrated.Editor);
         }
@@ -122,9 +136,7 @@ public class SaveRoundTripTests
         });
 
         Assert.That(await migrated.Editor.SaveAsync(), Is.True);
-        Assert.That(
-            (string?)ReadJson(migrated.ProjectFile)["minAppVersion"],
-            Is.EqualTo(FileFormat.Floor));
+        Assert.That((string?)ReadJson(migrated.ProjectFile)["minAppVersion"], Is.EqualTo(FileFormat.Floor));
     }
 
     [AvaloniaTest]
@@ -165,24 +177,28 @@ public class SaveRoundTripTests
     [AvaloniaTest]
     [TestCase(SaveStep.Element)]
     [TestCase(SaveStep.Project)]
-    public async Task A_file_the_rollback_cannot_restore_keeps_the_raised_compatibility_gate(
-        SaveStep unrestorableStep)
+    public async Task A_file_the_rollback_cannot_restore_keeps_the_raised_compatibility_gate(SaveStep unrestorableStep)
     {
-        MigratedProject migrated = await OpenMigratedProjectAsync(
-            $"migrated-save-unrestorable-{unrestorableStep}");
+        MigratedProject migrated = await OpenMigratedProjectAsync($"migrated-save-unrestorable-{unrestorableStep}");
         SavedFiles before = migrated.ReadFiles();
         string unrestorableFile = migrated.PathOf(unrestorableStep);
         TouchScene(migrated.Editor);
 
         Exception? failure;
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if ((step == StorageWriteStep.Replace && path == migrated.SceneFile)
-                       || (step == StorageWriteStep.Restore && path == unrestorableFile))
-                   {
-                       throw new IOException("Injected storage failure.");
-                   }
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (
+                        (step == StorageWriteStep.Replace && path == migrated.SceneFile)
+                        || (step == StorageWriteStep.Restore && path == unrestorableFile)
+                    )
+                    {
+                        throw new IOException("Injected storage failure.");
+                    }
+                }
+            )
+        )
         {
             failure = await CatchSaveFailureAsync(migrated.Editor);
         }
@@ -191,9 +207,7 @@ public class SaveRoundTripTests
         {
             Assert.That(failure, Is.Not.Null);
             // Migrated bytes may still be on disk, so older applications must keep refusing the project.
-            Assert.That(
-                (string?)ReadJson(migrated.ProjectFile)["minAppVersion"],
-                Is.EqualTo(FileFormat.Floor));
+            Assert.That((string?)ReadJson(migrated.ProjectFile)["minAppVersion"], Is.EqualTo(FileFormat.Floor));
             Assert.That(File.ReadAllBytes(migrated.SceneFile), Is.EqualTo(before.Scene));
             if (unrestorableStep == SaveStep.Element)
                 Assert.That(ReadJson(migrated.ElementFile)["$type"], Is.Not.Null);
@@ -221,37 +235,38 @@ public class SaveRoundTripTests
     {
         await TestReset.ResetShellAsync();
 
-        Project project = (await TestShell.Project.CreateProject(
-            640, 480, new Rational(30), 44100, name, TestShell.NewWorkspace(name)))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, name, TestShell.NewWorkspace(name))
+        )!;
         string projectFile = project.Uri!.LocalPath;
         Scene sourceScene = project.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(sourceScene);
         HeadlessTestHelpers.Settle();
         var sourceEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
         var adder = (IElementAdder)sourceEditor.GetService(typeof(IElementAdder))!;
-        await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(1),
-            Layer: 0,
-            Source: new ElementSource.EngineObject(() => new RectShape()))],
-            CancellationToken.None);
+        await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(1),
+                    Layer: 0,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(await sourceEditor.SaveAsync(), Is.True);
         string elementFile = sourceScene.Children.Single().Uri!.LocalPath;
         var unrelatedScene = new Scene
         {
             Name = { Value = "unrelated-original" },
-            Uri = new Uri(Path.Combine(
-                Path.GetDirectoryName(projectFile)!,
-                "unrelated.scene")),
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(projectFile)!, "unrelated.scene")),
         };
         Guid unrelatedSceneId = unrelatedScene.Id.Value;
         project.Items.Add(unrelatedScene);
         CoreSerializer.StoreToUri(unrelatedScene, unrelatedScene.Uri);
-        CoreSerializer.StoreToUri(
-            project,
-            project.Uri,
-            CoreSerializationMode.Write);
+        CoreSerializer.StoreToUri(project, project.Uri, CoreSerializationMode.Write);
         await TestReset.ResetShellAsync();
 
         JsonObject projectJson = ReadJson(projectFile);
@@ -264,12 +279,8 @@ public class SaveRoundTripTests
 
         await TestShell.Project.OpenProject(projectFile);
         Project reopened = TestShell.Project.CurrentProject.Value!;
-        Scene migratedScene = reopened.Items
-            .OfType<Scene>()
-            .Single(scene => scene.Id.Value == sourceScene.Id.Value);
-        Scene unrelated = reopened.Items
-            .OfType<Scene>()
-            .Single(scene => scene.Id.Value == unrelatedSceneId);
+        Scene migratedScene = reopened.Items.OfType<Scene>().Single(scene => scene.Id.Value == sourceScene.Id.Value);
+        Scene unrelated = reopened.Items.OfType<Scene>().Single(scene => scene.Id.Value == unrelatedSceneId);
         unrelated.Name.Value = "unrelated-unsaved";
         TestShell.Editor.ActivateTabItem(migratedScene);
         HeadlessTestHelpers.Settle();
@@ -280,7 +291,8 @@ public class SaveRoundTripTests
             Path.GetFullPath(migratedScene.Uri!.LocalPath),
             Path.GetFullPath(elementFile),
             unrelated.Uri!,
-            editor);
+            editor
+        );
     }
 
     private static async Task<Exception?> CatchSaveFailureAsync(EditViewModel editor)
@@ -312,26 +324,24 @@ public class SaveRoundTripTests
         string SceneFile,
         string ElementFile,
         Uri UnrelatedSceneUri,
-        EditViewModel Editor)
+        EditViewModel Editor
+    )
     {
-        public string PathOf(SaveStep step) => step switch
-        {
-            SaveStep.Project => ProjectFile,
-            SaveStep.Element => ElementFile,
-            _ => SceneFile,
-        };
+        public string PathOf(SaveStep step) =>
+            step switch
+            {
+                SaveStep.Project => ProjectFile,
+                SaveStep.Element => ElementFile,
+                _ => SceneFile,
+            };
 
-        public SavedFiles ReadFiles() => new(
-            File.ReadAllBytes(ProjectFile),
-            File.ReadAllBytes(SceneFile),
-            File.ReadAllBytes(ElementFile));
+        public SavedFiles ReadFiles() =>
+            new(File.ReadAllBytes(ProjectFile), File.ReadAllBytes(SceneFile), File.ReadAllBytes(ElementFile));
 
-        public string ReadPersistedUnrelatedSceneName()
-            => CoreSerializer.RestoreFromUri<Scene>(UnrelatedSceneUri).Name.Value;
+        public string ReadPersistedUnrelatedSceneName() =>
+            CoreSerializer.RestoreFromUri<Scene>(UnrelatedSceneUri).Name.Value;
 
-        public string[] FindTemporaryFiles() => Directory.GetFiles(
-            Path.GetDirectoryName(ProjectFile)!,
-            "*.tmp",
-            SearchOption.AllDirectories);
+        public string[] FindTemporaryFiles() =>
+            Directory.GetFiles(Path.GetDirectoryName(ProjectFile)!, "*.tmp", SearchOption.AllDirectories);
     }
 }

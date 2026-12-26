@@ -9,13 +9,17 @@ internal sealed class PuppetDeformer
 {
     // The iterations stop once no vertex moves further than this in one of them, in the input's units.
     private const float Tolerance = 1f / 64;
+
     // Bounds the work for a pose that converges slowly, such as one that folds the picture over itself.
     private const int MaxIterations = 100;
+
     // Amortize the two parallel loop dispatches over enough free vertices.
     private const int ParallelThreshold = 4096;
     private const int ParallelBlockSize = 512;
+
     // Preserve coupling for edges with nonpositive cotangent sums.
     private const float MinEdgeWeight = 0.25f;
+
     // Bound the influence of edges opposite very small angles.
     private const float MaxEdgeWeight = 64f;
     private readonly PuppetMesh _mesh;
@@ -28,9 +32,8 @@ internal sealed class PuppetDeformer
     private readonly int[] _free;
     private readonly LaplacianFactor _laplacian;
 
-    public PuppetDeformer(PuppetMesh mesh) : this(mesh, allowParallel: Environment.ProcessorCount > 1)
-    {
-    }
+    public PuppetDeformer(PuppetMesh mesh)
+        : this(mesh, allowParallel: Environment.ProcessorCount > 1) { }
 
     internal PuppetDeformer(PuppetMesh mesh, bool allowParallel)
     {
@@ -43,15 +46,18 @@ internal sealed class PuppetDeformer
         for (int pin = 0; pin < mesh.PinVertices.Length; pin++)
         {
             int vertex = mesh.PinVertices[pin];
-            if (vertex < 0 || _pinAtVertex[vertex] >= 0) continue;
+            if (vertex < 0 || _pinAtVertex[vertex] >= 0)
+                continue;
 
             _pinAtVertex[vertex] = pin;
             _componentPinCount[_component[vertex]]++;
         }
 
         _pinned = Enumerable.Range(0, mesh.Rest.Length).Where(vertex => _pinAtVertex[vertex] >= 0).ToArray();
-        _rotating = Enumerable.Range(0, mesh.Rest.Length)
-            .Where(vertex => _componentPinCount[_component[vertex]] >= 2).ToArray();
+        _rotating = Enumerable
+            .Range(0, mesh.Rest.Length)
+            .Where(vertex => _componentPinCount[_component[vertex]] >= 2)
+            .ToArray();
         _free = _rotating.Where(vertex => _pinAtVertex[vertex] < 0).ToArray();
         UsesParallelSteps = allowParallel && _free.Length >= ParallelThreshold;
         _laplacian = new LaplacianFactor(_neighbors, _free, _pinAtVertex);
@@ -71,13 +77,15 @@ internal sealed class PuppetDeformer
         {
             // A pin without a finite destination holds its vertex at rest.
             Vector2 target = PuppetMesh.ToLocal(size, targets[_pinAtVertex[vertex]]);
-            if (!float.IsFinite(target.X) || !float.IsFinite(target.Y)) continue;
+            if (!float.IsFinite(target.X) || !float.IsFinite(target.Y))
+                continue;
 
             Vector2 delta = target - rest[vertex];
             displacement[vertex] = delta;
             moved |= delta != Vector2.Zero;
         }
-        if (!moved) return rest;
+        if (!moved)
+            return rest;
 
         // Every solve starts from the pins alone, never from an earlier frame, so it is independent of playback order.
         StartFromRigidFit(rest, displacement);
@@ -112,7 +120,8 @@ internal sealed class PuppetDeformer
 
         for (int component = 0; component < count; component++)
         {
-            if (_componentPinCount[component] == 0) continue;
+            if (_componentPinCount[component] == 0)
+                continue;
 
             restCenters[component] /= _componentPinCount[component];
             targetCenters[component] /= _componentPinCount[component];
@@ -139,13 +148,15 @@ internal sealed class PuppetDeformer
         for (int vertex = 0; vertex < rest.Length; vertex++)
         {
             int component = _component[vertex];
-            if (_pinAtVertex[vertex] >= 0 || _componentPinCount[component] == 0) continue;
+            if (_pinAtVertex[vertex] >= 0 || _componentPinCount[component] == 0)
+                continue;
 
             (double cosine, double sine) = rotations[component];
             Vector2D offset = (Vector2D)rest[vertex] - restCenters[component];
-            Vector2D value = targetCenters[component] - restCenters[component] + new Vector2D(
-                (cosine - 1) * offset.X - sine * offset.Y,
-                sine * offset.X + (cosine - 1) * offset.Y);
+            Vector2D value =
+                targetCenters[component]
+                - restCenters[component]
+                + new Vector2D((cosine - 1) * offset.X - sine * offset.Y, sine * offset.X + (cosine - 1) * offset.Y);
             displacement[vertex] = new Vector2((float)value.X, (float)value.Y);
         }
     }
@@ -214,7 +225,12 @@ internal sealed class PuppetDeformer
         return energy;
     }
 
-    private double FitRotationsParallel(Vector2[] rest, Vector2[] displacement, Vector2[] rotations, double[] energyTerms)
+    private double FitRotationsParallel(
+        Vector2[] rest,
+        Vector2[] displacement,
+        Vector2[] rotations,
+        double[] energyTerms
+    )
     {
         Parallel.For(0, (_rotating.Length + ParallelBlockSize - 1) / ParallelBlockSize, block =>
         {
@@ -247,14 +263,18 @@ internal sealed class PuppetDeformer
             sine += weight * ((double)original.X * current.Y - (double)original.Y * current.X);
             // Squared in double: the energies compared to accept an accelerated step can differ by less than a float
             // squared length rounds away.
-            squares += weight * ((double)original.X * original.X + (double)original.Y * original.Y
-                + (double)current.X * current.X + (double)current.Y * current.Y);
+            squares +=
+                weight
+                * (
+                    (double)original.X * original.X
+                    + (double)original.Y * original.Y
+                    + (double)current.X * current.X
+                    + (double)current.Y * current.Y
+                );
         }
 
         double length = Math.Sqrt(cosine * cosine + sine * sine);
-        rotations[vertex] = length > 0
-            ? new Vector2((float)(cosine / length), (float)(sine / length))
-            : Vector2.UnitX;
+        rotations[vertex] = length > 0 ? new Vector2((float)(cosine / length), (float)(sine / length)) : Vector2.UnitX;
         return squares - 2 * length;
     }
 
@@ -276,7 +296,14 @@ internal sealed class PuppetDeformer
         });
     }
 
-    private void BuildRightRange(Vector2[] rest, Vector2[] displacement, Vector2[] rotations, Vector2[] right, int start, int end)
+    private void BuildRightRange(
+        Vector2[] rest,
+        Vector2[] displacement,
+        Vector2[] rotations,
+        Vector2[] right,
+        int start,
+        int end
+    )
     {
         // Solve for displacements from rest so small moves on a large image retain their precision.
         foreach (int vertex in _free.AsSpan(start, end - start))
@@ -288,8 +315,14 @@ internal sealed class PuppetDeformer
             {
                 Vector2 edge = restVertex - rest[other];
                 Vector2 rotation = (rotationVertex + rotations[other]) * 0.5f;
-                value += weight * (new Vector2(rotation.X * edge.X - rotation.Y * edge.Y,
-                    rotation.Y * edge.X + rotation.X * edge.Y) - edge);
+                value +=
+                    weight
+                    * (
+                        new Vector2(
+                            rotation.X * edge.X - rotation.Y * edge.Y,
+                            rotation.Y * edge.X + rotation.X * edge.Y
+                        ) - edge
+                    );
                 if (_pinAtVertex[other] >= 0)
                     value += weight * displacement[other];
             }
@@ -304,6 +337,7 @@ internal sealed class PuppetDeformer
     {
         private const int Depth = 5;
         private readonly int _length;
+
         // Depth changes of the residual, Depth changes of the solved displacement, then the last residual and solve.
         private readonly Vector2[] _history;
         private readonly double[] _gram = new double[Depth * Depth];
@@ -372,7 +406,8 @@ internal sealed class PuppetDeformer
                 _gram[slot * Depth + _next] = products[slot];
             }
             _next = (_next + 1) % Depth;
-            if (!SolveWeights(right[.._count])) return false;
+            if (!SolveWeights(right[.._count]))
+                return false;
 
             for (int i = 0; i < free.Length; i++)
             {
@@ -397,7 +432,8 @@ internal sealed class PuppetDeformer
             double scale = 0;
             for (int slot = 0; slot < count; slot++)
                 scale = Math.Max(scale, _gram[slot * Depth + slot]);
-            if (!(scale > 0)) return false;
+            if (!(scale > 0))
+                return false;
 
             // Cholesky with a small ridge, which keeps nearly parallel changes from blowing the weights up.
             for (int row = 0; row < count; row++)
@@ -414,7 +450,8 @@ internal sealed class PuppetDeformer
                     else
                     {
                         sum += scale * 1e-10;
-                        if (!(sum > 0)) return false;
+                        if (!(sum > 0))
+                            return false;
                         _factor[row * Depth + row] = Math.Sqrt(sum);
                     }
                 }
@@ -460,7 +497,8 @@ internal sealed class PuppetDeformer
         public LaplacianFactor(Neighbor[][] neighbors, int[] free, int[] pinAtVertex)
         {
             _columns = new Column[free.Length];
-            if (free.Length == 0) return;
+            if (free.Length == 0)
+                return;
 
             var right = new Dictionary<int, double>?[neighbors.Length];
             var diagonal = new double[neighbors.Length];
@@ -512,8 +550,12 @@ internal sealed class PuppetDeformer
                 }
 
                 right[vertex] = null;
-                _columns[columnIndex] = new Column(vertex, (float)inverse, rows,
-                    Array.ConvertAll(weights, static value => (float)value));
+                _columns[columnIndex] = new Column(
+                    vertex,
+                    (float)inverse,
+                    rows,
+                    Array.ConvertAll(weights, static value => (float)value)
+                );
             }
 
             void Enqueue(int vertex, int degree)
@@ -566,9 +608,13 @@ internal sealed class PuppetDeformer
         }
 
         // The opposite angles can contribute with different signs, so clamp their sum.
-        return neighbors.Select(list => list.OrderBy(edge => edge.Key)
-            .Select(edge => new Neighbor(edge.Key, (float)Math.Clamp(edge.Value, MinEdgeWeight, MaxEdgeWeight)))
-            .ToArray()).ToArray();
+        return neighbors
+            .Select(list =>
+                list.OrderBy(edge => edge.Key)
+                    .Select(edge => new Neighbor(edge.Key, (float)Math.Clamp(edge.Value, MinEdgeWeight, MaxEdgeWeight)))
+                    .ToArray()
+            )
+            .ToArray();
 
         void AddEdge(int a, int b, int opposite)
         {
@@ -592,7 +638,8 @@ internal sealed class PuppetDeformer
         count = 0;
         for (int start = 0; start < components.Length; start++)
         {
-            if (components[start] >= 0) continue;
+            if (components[start] >= 0)
+                continue;
 
             components[start] = count;
             pending.Push(start);
@@ -600,7 +647,8 @@ internal sealed class PuppetDeformer
             {
                 foreach (var (other, _) in neighbors[vertex])
                 {
-                    if (components[other] >= 0) continue;
+                    if (components[other] >= 0)
+                        continue;
 
                     components[other] = count;
                     pending.Push(other);

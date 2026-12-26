@@ -7,4 +7,5 @@ internal sealed record RenderCacheCandidate(
     RenderFragmentId FragmentId,
     object CacheKey,
     RenderNodeCache Cache,
-    int AuthoredOrder);
+    int AuthoredOrder
+);

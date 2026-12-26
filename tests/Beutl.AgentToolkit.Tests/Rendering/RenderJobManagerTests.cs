@@ -13,12 +13,20 @@ public sealed class RenderJobManagerTests
     public async Task CompletedJobs_HaveBoundedRetention()
     {
         using var manager = new RenderJobManager();
-        string oldest = manager.Enqueue("test", (_, _) => Task.FromResult<JsonNode>(new JsonObject()), new CountingLease());
+        string oldest = manager.Enqueue(
+            "test",
+            (_, _) => Task.FromResult<JsonNode>(new JsonObject()),
+            new CountingLease()
+        );
         await WaitForTerminalAsync(manager, oldest);
         string latest = oldest;
         for (int i = 0; i < 129; i++)
         {
-            latest = manager.Enqueue("test", (_, _) => Task.FromResult<JsonNode>(new JsonObject()), new CountingLease());
+            latest = manager.Enqueue(
+                "test",
+                (_, _) => Task.FromResult<JsonNode>(new JsonObject()),
+                new CountingLease()
+            );
             await WaitForTerminalAsync(manager, latest);
         }
         for (int i = 0; i < 50 && manager.Get(oldest) is not null; i++)
@@ -40,11 +48,15 @@ public sealed class RenderJobManagerTests
         using var manager = new RenderJobManager();
         var gate = new TaskCompletionSource();
 
-        string jobId = manager.Enqueue("test", async (_, _) =>
-        {
-            await gate.Task;
-            return new JsonObject { ["ok"] = true };
-        }, new CountingLease());
+        string jobId = manager.Enqueue(
+            "test",
+            async (_, _) =>
+            {
+                await gate.Task;
+                return new JsonObject { ["ok"] = true };
+            },
+            new CountingLease()
+        );
 
         Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.State == "running", 2000), Is.True);
         Assert.That(manager.Get(jobId)!.Result, Is.Null);
@@ -70,7 +82,8 @@ public sealed class RenderJobManagerTests
         string jobId = manager.Enqueue(
             "test",
             (_, _) => throw new InvalidOperationException("boom"),
-            new CountingLease());
+            new CountingLease()
+        );
 
         RenderJobSnapshot snapshot = await WaitForTerminalAsync(manager, jobId);
         Assert.Multiple(() =>
@@ -90,9 +103,11 @@ public sealed class RenderJobManagerTests
     public async Task Allocation_failure_keeps_its_size_and_limit_in_the_failed_job(string kind)
     {
         using var manager = new RenderJobManager();
-        string jobId = manager.Enqueue(kind,
+        string jobId = manager.Enqueue(
+            kind,
             (_, _) => throw new RenderTargetAllocationException(new PixelSize(16385, 9216), 16384),
-            new CountingLease());
+            new CountingLease()
+        );
 
         RenderJobSnapshot snapshot = await WaitForTerminalAsync(manager, jobId);
 
@@ -109,11 +124,15 @@ public sealed class RenderJobManagerTests
     {
         using var manager = new RenderJobManager();
 
-        string jobId = manager.Enqueue("test", async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return (JsonNode)new JsonObject();
-        }, new CountingLease());
+        string jobId = manager.Enqueue(
+            "test",
+            async (_, token) =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return (JsonNode)new JsonObject();
+            },
+            new CountingLease()
+        );
 
         Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.State == "running", 2000), Is.True);
         Assert.That(manager.Cancel(jobId), Is.True);
@@ -131,9 +150,9 @@ public sealed class RenderJobManagerTests
 
         string jobId = manager.Enqueue(
             "test",
-            (_, _) => Task.FromException<JsonNode>(
-                new OperationCanceledException(unrelatedCancellation.Token)),
-            new CountingLease());
+            (_, _) => Task.FromException<JsonNode>(new OperationCanceledException(unrelatedCancellation.Token)),
+            new CountingLease()
+        );
 
         RenderJobSnapshot snapshot = await WaitForTerminalAsync(manager, jobId);
         Assert.Multiple(() =>
@@ -161,20 +180,28 @@ public sealed class RenderJobManagerTests
         bool startedA = false;
         bool startedB = false;
 
-        string jobA = manager.Enqueue("test", async (_, _) =>
-        {
-            startedA = true;
-            await gateA.Task;
-            return (JsonNode)new JsonObject();
-        }, new CountingLease());
+        string jobA = manager.Enqueue(
+            "test",
+            async (_, _) =>
+            {
+                startedA = true;
+                await gateA.Task;
+                return (JsonNode)new JsonObject();
+            },
+            new CountingLease()
+        );
         Assert.That(SpinWait.SpinUntil(() => startedA, 2000), Is.True);
 
-        string jobB = manager.Enqueue("test", async (_, _) =>
-        {
-            startedB = true;
-            await gateB.Task;
-            return (JsonNode)new JsonObject();
-        }, new CountingLease());
+        string jobB = manager.Enqueue(
+            "test",
+            async (_, _) =>
+            {
+                startedB = true;
+                await gateB.Task;
+                return (JsonNode)new JsonObject();
+            },
+            new CountingLease()
+        );
 
         // B must wait for A to release the single-flight gate before its work runs.
         Assert.That(SpinWait.SpinUntil(() => startedB, 300), Is.False);
@@ -196,10 +223,9 @@ public sealed class RenderJobManagerTests
         manager.Dispose();
         var lease = new CountingLease();
 
-        Assert.Throws<ObjectDisposedException>(() => manager.Enqueue(
-            "test",
-            (_, _) => Task.FromResult<JsonNode>(new JsonObject()),
-            lease));
+        Assert.Throws<ObjectDisposedException>(() =>
+            manager.Enqueue("test", (_, _) => Task.FromResult<JsonNode>(new JsonObject()), lease)
+        );
 
         Assert.That(lease.DisposeCount, Is.EqualTo(0));
     }
@@ -215,19 +241,27 @@ public sealed class RenderJobManagerTests
         var cancelledLease = new CountingLease();
         var failedLease = new CountingLease();
 
-        string completedJob = manager.Enqueue("completed", async (_, _) =>
-        {
-            firstStarted.TrySetResult();
-            await releaseFirst.Task.ConfigureAwait(false);
-            return new JsonObject { ["completed"] = true };
-        }, completedLease);
+        string completedJob = manager.Enqueue(
+            "completed",
+            async (_, _) =>
+            {
+                firstStarted.TrySetResult();
+                await releaseFirst.Task.ConfigureAwait(false);
+                return new JsonObject { ["completed"] = true };
+            },
+            completedLease
+        );
         await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        string queuedCancelledJob = manager.Enqueue("cancelled", (_, _) =>
-        {
-            queuedWorkStarted = true;
-            return Task.FromResult<JsonNode>(new JsonObject());
-        }, cancelledLease);
+        string queuedCancelledJob = manager.Enqueue(
+            "cancelled",
+            (_, _) =>
+            {
+                queuedWorkStarted = true;
+                return Task.FromResult<JsonNode>(new JsonObject());
+            },
+            cancelledLease
+        );
 
         Assert.Multiple(() =>
         {
@@ -257,7 +291,8 @@ public sealed class RenderJobManagerTests
         string failedJob = manager.Enqueue(
             "failed",
             (_, _) => throw new InvalidOperationException("expected failure"),
-            failedLease);
+            failedLease
+        );
         RenderJobSnapshot failed = await WaitForTerminalAsync(manager, failedJob);
         Assert.Multiple(() =>
         {
@@ -292,18 +327,23 @@ public sealed class RenderJobManagerTests
         Assert.Fail($"Job '{jobId}' did not reach a terminal state in time.");
         throw new InvalidOperationException("unreachable");
     }
+
     [Test]
     public void A_running_job_reports_progress_so_slow_is_distinguishable_from_hung()
     {
         using var manager = new RenderJobManager();
         var gate = new TaskCompletionSource();
 
-        string jobId = manager.Enqueue("test", async (progress, _) =>
-        {
-            progress.Report(3, 12, "rendering shots");
-            await gate.Task;
-            return (JsonNode)new JsonObject();
-        }, new CountingLease());
+        string jobId = manager.Enqueue(
+            "test",
+            async (progress, _) =>
+            {
+                progress.Report(3, 12, "rendering shots");
+                await gate.Task;
+                return (JsonNode)new JsonObject();
+            },
+            new CountingLease()
+        );
 
         Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.Progress?.Completed == 3, 2000), Is.True);
         RenderJobSnapshot running = manager.Get(jobId)!;
@@ -328,18 +368,23 @@ public sealed class RenderJobManagerTests
         var gate = new TaskCompletionSource();
         bool startedFirst = false;
 
-        manager.Enqueue("test", async (_, _) =>
-        {
-            startedFirst = true;
-            await gate.Task;
-            return (JsonNode)new JsonObject();
-        }, new CountingLease());
+        manager.Enqueue(
+            "test",
+            async (_, _) =>
+            {
+                startedFirst = true;
+                await gate.Task;
+                return (JsonNode)new JsonObject();
+            },
+            new CountingLease()
+        );
         Assert.That(SpinWait.SpinUntil(() => startedFirst, 2000), Is.True);
 
         string queued = manager.Enqueue(
             "test",
             (_, _) => Task.FromResult((JsonNode)new JsonObject()),
-            new CountingLease());
+            new CountingLease()
+        );
 
         Assert.That(SpinWait.SpinUntil(() => manager.Get(queued)?.Progress?.Stage == "queued", 2000), Is.True);
         gate.SetResult();
@@ -353,7 +398,8 @@ public sealed class RenderJobManagerTests
         string jobId = manager.Enqueue(
             "test",
             (_, _) => Task.FromResult<JsonNode>(new JsonObject()),
-            new ThrowingLease(expected));
+            new ThrowingLease(expected)
+        );
 
         RenderJobSnapshot snapshot = await WaitForTerminalAsync(manager, jobId);
 
@@ -369,15 +415,10 @@ public sealed class RenderJobManagerTests
     public async Task Completed_work_rejects_cancellation_while_releasing_its_output_lease()
     {
         using var manager = new RenderJobManager();
-        var releaseStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseLease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseLease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lease = new BlockingLease(releaseStarted, releaseLease.Task);
-        string jobId = manager.Enqueue(
-            "test",
-            (_, _) => Task.FromResult<JsonNode>(new JsonObject()),
-            lease);
+        string jobId = manager.Enqueue("test", (_, _) => Task.FromResult<JsonNode>(new JsonObject()), lease);
 
         await releaseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Multiple(() =>
@@ -396,15 +437,13 @@ public sealed class RenderJobManagerTests
     public async Task The_terminal_state_is_published_once_after_the_output_lease_is_released()
     {
         using var manager = new RenderJobManager();
-        var releaseStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseLease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseLease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         string jobId = manager.Enqueue(
             "test",
-            (_, _) => Task.FromException<JsonNode>(
-                new InvalidOperationException("work failed")),
-            new BlockingLease(releaseStarted, releaseLease.Task));
+            (_, _) => Task.FromException<JsonNode>(new InvalidOperationException("work failed")),
+            new BlockingLease(releaseStarted, releaseLease.Task)
+        );
 
         try
         {
@@ -435,9 +474,7 @@ public sealed class RenderJobManagerTests
         }
     }
 
-    private sealed class BlockingLease(
-        TaskCompletionSource releaseStarted,
-        Task release) : IDisposable
+    private sealed class BlockingLease(TaskCompletionSource releaseStarted, Task release) : IDisposable
     {
         public void Dispose()
         {

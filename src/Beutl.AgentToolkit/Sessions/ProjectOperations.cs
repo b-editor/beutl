@@ -16,7 +16,8 @@ public sealed record ProjectCreateOptions(
     Rational FrameRate,
     TimeSpan Duration,
     int SampleRate = 48000,
-    string? Name = null);
+    string? Name = null
+);
 
 public sealed record SceneCreateOptions(
     int Width,
@@ -26,12 +27,14 @@ public sealed record SceneCreateOptions(
     string? Name = null,
     Rational? FrameRate = null,
     int? SampleRate = null,
-    SpeakerLayout? ChannelLayout = null);
+    SpeakerLayout? ChannelLayout = null
+);
 
 public sealed record ProjectUriState(
     Uri? ProjectUri,
     IReadOnlyList<(Scene Scene, Uri? Uri)> Scenes,
-    IReadOnlyList<(Element Element, Uri? Uri)> Elements);
+    IReadOnlyList<(Element Element, Uri? Uri)> Elements
+);
 
 public static class ProjectOperations
 {
@@ -44,11 +47,12 @@ public static class ProjectOperations
         string projectPath = Path.GetFullPath(options.ProjectPath);
         string projectName = options.Name ?? Path.GetFileNameWithoutExtension(projectPath);
         string projectDirectory = Path.GetDirectoryName(projectPath)
-                                  ?? throw new InvalidOperationException("Project path must have a directory.");
+            ?? throw new InvalidOperationException("Project path must have a directory.");
         string scenePath = ReserveUniqueScenePath(
             projectDirectory,
             projectName,
-            new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison)));
+            new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison))
+        );
 
         var scene = new Scene(options.Width, options.Height, projectName)
         {
@@ -58,11 +62,7 @@ public static class ProjectOperations
             SampleRate = { Value = options.SampleRate },
         };
 
-        var project = new Project
-        {
-            Uri = CreateFileUri(projectPath),
-            Items = { scene },
-        };
+        var project = new Project { Uri = CreateFileUri(projectPath), Items = { scene } };
 
         return project;
     }
@@ -104,10 +104,16 @@ public static class ProjectOperations
         return matches.Length switch
         {
             1 => matches[0],
-            0 => throw new ReconcileException(new ToolError(
-                ErrorCode.StaleHandle, "The scene is not in the project.", id.ToString())),
-            _ => throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected, "More than one scene in the project has this ID.", id.ToString()))
+            0 => throw new ReconcileException(
+                new ToolError(ErrorCode.StaleHandle, "The scene is not in the project.", id.ToString())
+            ),
+            _ => throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    "More than one scene in the project has this ID.",
+                    id.ToString()
+                )
+            ),
         };
     }
 
@@ -190,7 +196,9 @@ public static class ProjectOperations
         // A save that deleted files and then failed would leave the last saved project without them, so the deletions and
         // the writes are one transaction, the caller's if it runs one: a failure puts the deleted files back with the
         // files the save replaced. The elements are settled only once it commits, and stay pending for the next save.
-        using StorageWriteTransaction? owned = StorageWriteTransaction.Current is null ? StorageWriteTransaction.Begin() : null;
+        using StorageWriteTransaction? owned = StorageWriteTransaction.Current is null
+            ? StorageWriteTransaction.Begin()
+            : null;
         StorageWriteTransaction transaction = StorageWriteTransaction.Current!;
         List<Element> settled = DeleteFilesOfDetachedElements(project, projectDirectory, detachedElements);
         CoreSerializer.StoreToUri(project, project.Uri);
@@ -207,7 +215,8 @@ public static class ProjectOperations
     private static List<Element> DeleteFilesOfDetachedElements(
         Project project,
         string projectDirectory,
-        DetachedElementFiles detachedElements)
+        DetachedElementFiles detachedElements
+    )
     {
         var settled = new List<Element>();
         (Element Element, Scene Scene)[] pending = detachedElements.Pending();
@@ -239,7 +248,9 @@ public static class ProjectOperations
         }
 
         string canonicalProjectDirectory = ResolveDirectoryPath(projectDirectory);
-        foreach (IGrouping<Scene, Element> left in pending.GroupBy(static item => item.Scene, static item => item.Element))
+        foreach (
+            IGrouping<Scene, Element> left in pending.GroupBy(static item => item.Scene, static item => item.Element)
+        )
         {
             // The project does not save a scene that left it, so what its elements left behind is not this save's to
             // clean up. They stay pending in case the scene is added again.
@@ -275,7 +286,11 @@ public static class ProjectOperations
                 {
                     // The save goes on. The scene keeps the exclusion of a file that is still there, and the next save
                     // tries again.
-                    s_logger.LogWarning(ex, "The file of an element that left its scene could not be deleted: {Path}", path);
+                    s_logger.LogWarning(
+                        ex,
+                        "The file of an element that left its scene could not be deleted: {Path}",
+                        path
+                    );
                 }
             }
         }
@@ -289,7 +304,8 @@ public static class ProjectOperations
         Element element,
         string canonicalSceneDirectory,
         string canonicalProjectDirectory,
-        IReadOnlySet<string> inUse)
+        IReadOnlySet<string> inUse
+    )
     {
         // Back in a scene, or in another one.
         if (element.HierarchicalParent is not null)
@@ -304,9 +320,10 @@ public static class ProjectOperations
         }
 
         string canonicalPath = ResolveSidecarPath(uri);
-        return !inUse.Contains(canonicalPath)
-               && FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalSceneDirectory, canonicalPath)
-               && FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalProjectDirectory, canonicalPath)
+        return
+            !inUse.Contains(canonicalPath)
+            && FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalSceneDirectory, canonicalPath)
+            && FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalProjectDirectory, canonicalPath)
             ? uri.LocalPath
             : null;
     }
@@ -358,9 +375,10 @@ public static class ProjectOperations
         }
 
         string sceneDirectory = GetSceneDirectory(scene.Uri);
-        var usedPaths = scene.Children
-            .Where(element => element.Uri is not null
-                              && IsInsideDirectory(projectDirectory, element.Uri.LocalPath))
+        var usedPaths = scene
+            .Children.Where(element =>
+                element.Uri is not null && IsInsideDirectory(projectDirectory, element.Uri.LocalPath)
+            )
             .Select(element => ResolveSidecarPath(element.Uri!))
             .ToHashSet(StringComparer.FromComparison(PathBoundary.Comparison));
         foreach (Element element in scene.Children)
@@ -368,7 +386,14 @@ public static class ProjectOperations
             if (element.Uri is not null && !IsInsideDirectory(projectDirectory, element.Uri.LocalPath))
             {
                 element.Uri = CreateFileUri(
-                    ReserveRehomedElementPath(element.Uri, previousSceneDirectory, sceneDirectory, usedPaths, checkDisk: true));
+                    ReserveRehomedElementPath(
+                        element.Uri,
+                        previousSceneDirectory,
+                        sceneDirectory,
+                        usedPaths,
+                        checkDisk: true
+                    )
+                );
             }
         }
     }
@@ -380,7 +405,8 @@ public static class ProjectOperations
         string? previousSceneDirectory,
         string sceneDirectory,
         HashSet<string> usedPaths,
-        bool checkDisk)
+        bool checkDisk
+    )
     {
         string relativePath = previousSceneDirectory is not null
             ? Path.GetRelativePath(previousSceneDirectory, elementUri.LocalPath)
@@ -394,14 +420,14 @@ public static class ProjectOperations
         string uniqueCandidate = candidate;
         string name = Path.GetFileNameWithoutExtension(candidate);
         string extension = Path.GetExtension(candidate);
-        for (int suffix = 2;
-             (checkDisk && FileSystemEntryExists(uniqueCandidate))
-             || !usedPaths.Add(ResolveSidecarPath(UriHelper.CreateFromPath(uniqueCandidate)));
-             suffix++)
+        for (
+            int suffix = 2;
+            (checkDisk && FileSystemEntryExists(uniqueCandidate))
+                || !usedPaths.Add(ResolveSidecarPath(UriHelper.CreateFromPath(uniqueCandidate)));
+            suffix++
+        )
         {
-            uniqueCandidate = Path.Combine(
-                Path.GetDirectoryName(candidate)!,
-                $"{name}-{suffix}{extension}");
+            uniqueCandidate = Path.Combine(Path.GetDirectoryName(candidate)!, $"{name}-{suffix}{extension}");
         }
 
         return uniqueCandidate;
@@ -410,13 +436,13 @@ public static class ProjectOperations
     private static string GetProjectDirectory(Uri projectUri)
     {
         return Path.GetDirectoryName(projectUri.LocalPath)
-               ?? throw new InvalidOperationException("Project Uri must have a directory.");
+            ?? throw new InvalidOperationException("Project Uri must have a directory.");
     }
 
     private static string GetSceneDirectory(Uri sceneUri)
     {
         return Path.GetDirectoryName(sceneUri.LocalPath)
-               ?? throw new InvalidOperationException("Scene Uri must have a directory.");
+            ?? throw new InvalidOperationException("Scene Uri must have a directory.");
     }
 
     private static bool IsInsideDirectory(string directory, string candidate)
@@ -487,7 +513,9 @@ public static class ProjectOperations
         }
 
         string projectDirectory = GetProjectDirectory(project.Uri!);
-        string sceneName = string.IsNullOrWhiteSpace(scene.Name.Value) ? $"Scene{project.Items.IndexOf(scene) + 1}" : scene.Name.Value;
+        string sceneName = string.IsNullOrWhiteSpace(scene.Name.Value)
+            ? $"Scene{project.Items.IndexOf(scene) + 1}"
+            : scene.Name.Value;
         ValidateSceneName(sceneName);
         scene.Uri = DeriveUniqueSceneUri(project, projectDirectory, sceneName, exclude: scene);
     }
@@ -496,7 +524,8 @@ public static class ProjectOperations
     // and overwrite each other on save; disambiguate the directory when it is already taken.
     private static Uri DeriveUniqueSceneUri(Project project, string projectDirectory, string sceneName, Scene? exclude)
     {
-        var used = project.Items.OfType<Scene>()
+        var used = project
+            .Items.OfType<Scene>()
             .Where(item => !ReferenceEquals(item, exclude) && item.Uri is not null)
             .Select(item => Path.GetDirectoryName(item.Uri!.LocalPath))
             .Where(dir => dir is not null)
@@ -506,7 +535,11 @@ public static class ProjectOperations
         return CreateFileUri(ReserveUniqueScenePath(projectDirectory, sceneName, used));
     }
 
-    internal static string ReserveUniqueScenePath(string sidecarRootDirectory, string sceneName, ISet<string> usedDirectories)
+    internal static string ReserveUniqueScenePath(
+        string sidecarRootDirectory,
+        string sceneName,
+        ISet<string> usedDirectories
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sidecarRootDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(sceneName);
@@ -514,7 +547,11 @@ public static class ProjectOperations
 
         string candidateDir = Path.GetFullPath(Path.Combine(sidecarRootDirectory, sceneName));
         string? scenePath = null;
-        for (int suffix = 2; !TryReserveSceneDirectory(candidateDir, sceneName, usedDirectories, out scenePath); suffix++)
+        for (
+            int suffix = 2;
+            !TryReserveSceneDirectory(candidateDir, sceneName, usedDirectories, out scenePath);
+            suffix++
+        )
         {
             candidateDir = Path.GetFullPath(Path.Combine(sidecarRootDirectory, $"{sceneName}-{suffix}"));
         }
@@ -526,12 +563,15 @@ public static class ProjectOperations
         string candidateDir,
         string sceneName,
         ISet<string> usedDirectories,
-        out string? scenePath)
+        out string? scenePath
+    )
     {
         scenePath = Path.Combine(candidateDir, $"{sceneName}.{EditorConstants.SceneFileExtension}");
-        if (usedDirectories.Contains(candidateDir)
+        if (
+            usedDirectories.Contains(candidateDir)
             || FileSystemEntryExists(candidateDir)
-            || FileSystemEntryExists(scenePath))
+            || FileSystemEntryExists(scenePath)
+        )
         {
             scenePath = null;
             return false;
@@ -548,22 +588,25 @@ public static class ProjectOperations
 
     // The name becomes a directory/file segment under the project, so it must be a single path
     // component or the derived Uri could escape the project directory.
-    internal static bool IsValidSceneName(string name)
-        => !string.IsNullOrWhiteSpace(name)
-           && name is not ("." or "..")
-           && !Path.IsPathRooted(name)
-           && !name.Contains(Path.DirectorySeparatorChar)
-           && !name.Contains(Path.AltDirectorySeparatorChar)
-           && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+    internal static bool IsValidSceneName(string name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && name is not ("." or "..")
+        && !Path.IsPathRooted(name)
+        && !name.Contains(Path.DirectorySeparatorChar)
+        && !name.Contains(Path.AltDirectorySeparatorChar)
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
 
     private static void ValidateSceneName(string name)
     {
         if (!IsValidSceneName(name))
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                $"Invalid scene name '{name}'. Scene names must be a single path segment without separators or traversal.",
-                name));
+            throw new ReconcileException(
+                new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Invalid scene name '{name}'. Scene names must be a single path segment without separators or traversal.",
+                    name
+                )
+            );
         }
     }
 
@@ -573,8 +616,7 @@ public static class ProjectOperations
         do
         {
             path = Path.Combine(directory, $"{Guid.NewGuid():N}.{extension}");
-        }
-        while (File.Exists(path));
+        } while (File.Exists(path));
 
         return path;
     }

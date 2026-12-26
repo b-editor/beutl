@@ -1,9 +1,18 @@
 ﻿namespace Beutl.Agents;
 
-public enum AgentComposerSuggestionKind { Command, Skill }
+public enum AgentComposerSuggestionKind
+{
+    Command,
+    Skill,
+}
 
 public sealed record AgentComposerSuggestion(
-    string Name, string? Description, AgentComposerSuggestionKind Kind, string? ArgumentHint = null, string? Source = null);
+    string Name,
+    string? Description,
+    AgentComposerSuggestionKind Kind,
+    string? ArgumentHint = null,
+    string? Source = null
+);
 
 public sealed record AgentComposerSuggestionRequest(
     AgentProviderKind Provider,
@@ -11,7 +20,8 @@ public sealed record AgentComposerSuggestionRequest(
     string WorkingDirectory,
     IReadOnlyList<string>? Arguments = null,
     IReadOnlyDictionary<string, string>? Environment = null,
-    Guid? ThreadId = null);
+    Guid? ThreadId = null
+);
 
 public readonly record struct AgentComposerToken(int Start, int End, char Trigger, string Prefix)
 {
@@ -41,14 +51,19 @@ public readonly record struct AgentComposerToken(int Start, int End, char Trigge
     {
         for (int i = 0; i < text.Length; i++)
         {
-            if (text[i] is not ('/' or '$') || (i > 0 && !char.IsWhiteSpace(text[i - 1]))
-                || !TryFind(text, i + 1, out var token) || token.End == i + 1
-                || (token.End < text.Length && !char.IsWhiteSpace(text[token.End])))
+            if (
+                text[i] is not ('/' or '$')
+                || (i > 0 && !char.IsWhiteSpace(text[i - 1]))
+                || !TryFind(text, i + 1, out var token)
+                || token.End == i + 1
+                || (token.End < text.Length && !char.IsWhiteSpace(text[token.End]))
+            )
                 continue;
             yield return text[(i + 1)..token.End];
             i = token.End - 1;
         }
     }
 
-    public static bool IsNameCharacter(char character) => char.IsLetterOrDigit(character) || character is '-' or '_' or '.' or ':';
+    public static bool IsNameCharacter(char character) =>
+        char.IsLetterOrDigit(character) || character is '-' or '_' or '.' or ':';
 }

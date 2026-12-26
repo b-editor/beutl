@@ -31,7 +31,8 @@ public abstract partial class Object3D : EngineObject
         var rotationMatrix = Matrix4x4.CreateFromYawPitchRoll(
             MathUtilities.Deg2Rad(rotation.Y),
             MathUtilities.Deg2Rad(rotation.X),
-            MathUtilities.Deg2Rad(rotation.Z));
+            MathUtilities.Deg2Rad(rotation.Z)
+        );
         return scaleMatrix * rotationMatrix * Matrix4x4.CreateTranslation(position);
     }
 
@@ -106,9 +107,7 @@ public abstract partial class Object3D : EngineObject
         /// <param name="canvasSize">The logical size of the 3D scene, which is the size of the 2D canvas.</param>
         /// <param name="density">The density the scene is rendered at.</param>
         /// <remarks>The scene calls this for every enabled object before it renders or hit tests them.</remarks>
-        internal virtual void UpdateLayout(Size canvasSize, float density)
-        {
-        }
+        internal virtual void UpdateLayout(Size canvasSize, float density) { }
 
         /// <summary>
         /// How many parts the object draws, each a mesh with its own material. Most objects are one part:
@@ -152,8 +151,8 @@ public abstract partial class Object3D : EngineObject
         /// What cuts holes in part <paramref name="index"/>. A part that supplies its color map takes none from its
         /// material, whose own map is not shown there.
         /// </summary>
-        internal AlphaCutout? GetPartCutout(int index)
-            => GetPartColorMap(index) is null ? GetPartMaterial(index)?.Cutout : null;
+        internal AlphaCutout? GetPartCutout(int index) =>
+            GetPartColorMap(index) is null ? GetPartMaterial(index)?.Cutout : null;
 
         /// <summary>
         /// Whether the object casts shadows and part <paramref name="index"/> draws something that could cast them.

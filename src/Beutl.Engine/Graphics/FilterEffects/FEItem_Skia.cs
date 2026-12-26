@@ -3,8 +3,10 @@
 namespace Beutl.Graphics.Effects;
 
 internal record FEItem_Skia<T>(
-    T Data, Func<T, SKImageFilter?, FilterEffectExecutor, SKImageFilter?> Factory, Func<T, Rect, Rect> TransformBounds)
-    : FEItem<T>(Data, TransformBounds), IFEItem_Skia
+    T Data,
+    Func<T, SKImageFilter?, FilterEffectExecutor, SKImageFilter?> Factory,
+    Func<T, Rect, Rect> TransformBounds
+) : FEItem<T>(Data, TransformBounds), IFEItem_Skia
 {
     public Func<T, SKImageFilter?, SKImageFilter?>? DirectFactory { get; init; }
 

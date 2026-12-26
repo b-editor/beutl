@@ -18,9 +18,9 @@ public sealed class ShaderDescriptionTests
     public void CurrentPixel_NormalizesSourceAndRejectsUnsafeGrammar()
     {
         ShaderDescription first = ShaderDescription.CurrentPixel(
-            "\r\nhalf4 apply(half4 color) {\r\n    return color;\r\n}\r\n");
-        ShaderDescription second = ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) {\n    return color;\n}");
+            "\r\nhalf4 apply(half4 color) {\r\n    return color;\r\n}\r\n"
+        );
+        ShaderDescription second = ShaderDescription.CurrentPixel("half4 apply(half4 color) {\n    return color;\n}");
 
         Assert.Multiple(() =>
         {
@@ -43,10 +43,7 @@ public sealed class ShaderDescriptionTests
 
         foreach (string source in invalidSources)
         {
-            Assert.That(
-                () => ShaderDescription.CurrentPixel(source),
-                Throws.TypeOf<ArgumentException>(),
-                source);
+            Assert.That(() => ShaderDescription.CurrentPixel(source), Throws.TypeOf<ArgumentException>(), source);
         }
     }
 
@@ -54,17 +51,13 @@ public sealed class ShaderDescriptionTests
     public void CurrentPixel_SpirvProgramIdentityIncludesTheNativeSource()
     {
         const string sksl = "half4 apply(half4 color) { return color; }";
-        const string glsl =
-            "#version 450\nlayout(location=0) out vec4 color; void main() { color = vec4(1); }";
-        var firstLowering = new SpirvShaderLowering(
-            glsl,
-            []);
-        var equivalentLowering = new SpirvShaderLowering(
-            glsl,
-            []);
+        const string glsl = "#version 450\nlayout(location=0) out vec4 color; void main() { color = vec4(1); }";
+        var firstLowering = new SpirvShaderLowering(glsl, []);
+        var equivalentLowering = new SpirvShaderLowering(glsl, []);
         var differentLowering = new SpirvShaderLowering(
             "#version 450\nlayout(location=0) out vec4 color; void main() { color = vec4(0); }",
-            []);
+            []
+        );
         SkslSource source = new(sksl, ShaderDescriptionKind.CurrentPixel);
         ShaderDescription first = ShaderDescription.CurrentPixel(source, firstLowering, bindings: null);
         ShaderDescription equivalent = ShaderDescription.CurrentPixel(source, equivalentLowering, bindings: null);
@@ -72,10 +65,8 @@ public sealed class ShaderDescriptionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(first.SpirvLowering!.ProgramIdentity,
-                Is.EqualTo(equivalent.SpirvLowering!.ProgramIdentity));
-            Assert.That(first.SpirvLowering.ProgramIdentity,
-                Is.Not.EqualTo(different.SpirvLowering!.ProgramIdentity));
+            Assert.That(first.SpirvLowering!.ProgramIdentity, Is.EqualTo(equivalent.SpirvLowering!.ProgramIdentity));
+            Assert.That(first.SpirvLowering.ProgramIdentity, Is.Not.EqualTo(different.SpirvLowering!.ProgramIdentity));
         });
     }
 
@@ -95,46 +86,57 @@ public sealed class ShaderDescriptionTests
     [Test]
     public void SpirvLowering_RejectsDuplicateAndInvalidPushConstantOffsets()
     {
-        const string glsl =
-            "#version 450\nlayout(location=0) out vec4 color; void main() { color = vec4(1); }";
+        const string glsl = "#version 450\nlayout(location=0) out vec4 color; void main() { color = vec4(1); }";
 
         Assert.Multiple(() =>
         {
             Assert.That(
-                () => new SpirvShaderLowering(
-                    glsl,
-                    [new SpirvPushConstantBinding("value", 16), new SpirvPushConstantBinding("value", 20)]),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    new SpirvShaderLowering(
+                        glsl,
+                        [new SpirvPushConstantBinding("value", 16), new SpirvPushConstantBinding("value", 20)]
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(
-                () => new SpirvShaderLowering(
-                    glsl,
-                    [new SpirvPushConstantBinding("value", SpirvPushConstants.UserByteOffset - 4)]),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    new SpirvShaderLowering(
+                        glsl,
+                        [new SpirvPushConstantBinding("value", SpirvPushConstants.UserByteOffset - 4)]
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(
-                () => new SpirvShaderLowering(
-                    glsl,
-                    [new SpirvPushConstantBinding("value", SpirvPushConstants.UserByteOffset + 2)]),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    new SpirvShaderLowering(
+                        glsl,
+                        [new SpirvPushConstantBinding("value", SpirvPushConstants.UserByteOffset + 2)]
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
         });
     }
 
     [Test]
     public void CurrentPixel_SpirvLoweringRequiresOneMatchingMappingPerUniform()
     {
-        const string source =
-            "uniform float value; half4 apply(half4 color) { return color * value; }";
+        const string source = "uniform float value; half4 apply(half4 color) { return color * value; }";
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 () => CreateSpirvDescription(source, [], bindings => bindings.Uniform("value", 1f)),
-                Throws.TypeOf<ArgumentException>());
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(
-                () => CreateSpirvDescription(
-                    source,
-                    [new SpirvPushConstantBinding("other", SpirvPushConstants.UserByteOffset)],
-                    bindings => bindings.Uniform("value", 1f)),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    CreateSpirvDescription(
+                        source,
+                        [new SpirvPushConstantBinding("other", SpirvPushConstants.UserByteOffset)],
+                        bindings => bindings.Uniform("value", 1f)
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
         });
     }
 
@@ -144,31 +146,40 @@ public sealed class ShaderDescriptionTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                () => CreateSpirvDescription(
-                    "uniform float left; uniform float right; "
-                    + "half4 apply(half4 color) { return color * left * right; }",
-                    [
-                        new SpirvPushConstantBinding("left", SpirvPushConstants.UserByteOffset),
-                        new SpirvPushConstantBinding("right", SpirvPushConstants.UserByteOffset),
-                    ],
-                    bindings =>
-                    {
-                        bindings.Uniform("left", 1f);
-                        bindings.Uniform("right", 1f);
-                    }),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    CreateSpirvDescription(
+                        "uniform float left; uniform float right; "
+                            + "half4 apply(half4 color) { return color * left * right; }",
+                        [
+                            new SpirvPushConstantBinding("left", SpirvPushConstants.UserByteOffset),
+                            new SpirvPushConstantBinding("right", SpirvPushConstants.UserByteOffset),
+                        ],
+                        bindings =>
+                        {
+                            bindings.Uniform("left", 1f);
+                            bindings.Uniform("right", 1f);
+                        }
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(
-                () => CreateSpirvDescription(
-                    "uniform float value; half4 apply(half4 color) { return color * value; }",
-                    [new SpirvPushConstantBinding("value", SpirvPushConstants.ByteSize)],
-                    bindings => bindings.Uniform("value", 1f)),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    CreateSpirvDescription(
+                        "uniform float value; half4 apply(half4 color) { return color * value; }",
+                        [new SpirvPushConstantBinding("value", SpirvPushConstants.ByteSize)],
+                        bindings => bindings.Uniform("value", 1f)
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(
-                () => CreateSpirvDescription(
-                    "uniform float2 value; half4 apply(half4 color) { return color * value.x; }",
-                    [new SpirvPushConstantBinding("value", SpirvPushConstants.UserByteOffset + 4)],
-                    bindings => bindings.Uniform("value", Vector2.One)),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    CreateSpirvDescription(
+                        "uniform float2 value; half4 apply(half4 color) { return color * value.x; }",
+                        [new SpirvPushConstantBinding("value", SpirvPushConstants.UserByteOffset + 4)],
+                        bindings => bindings.Uniform("value", Vector2.One)
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
         });
     }
 
@@ -177,7 +188,7 @@ public sealed class ShaderDescriptionTests
     {
         ShaderDescription description = CreateSpirvDescription(
             "uniform float gain; uniform float2 offset; "
-            + "half4 apply(half4 color) { return color * gain + half4(offset, 0, 0); }",
+                + "half4 apply(half4 color) { return color * gain + half4(offset, 0, 0); }",
             [
                 new SpirvPushConstantBinding("gain", SpirvPushConstants.UserByteOffset),
                 new SpirvPushConstantBinding("offset", SpirvPushConstants.UserByteOffset + 8),
@@ -186,12 +197,14 @@ public sealed class ShaderDescriptionTests
             {
                 bindings.Uniform("gain", 0.5f);
                 bindings.Uniform("offset", new Vector2(1.25f, -2.5f));
-            });
+            }
+        );
 
         SpirvPushConstants constants = description.SpirvLowering!.Bind(
             description,
             context: null,
-            new PixelPoint(7, -3));
+            new PixelPoint(7, -3)
+        );
         ReadOnlySpan<byte> bytes = constants;
         int sourceX = BinaryPrimitives.ReadInt32LittleEndian(bytes);
         int sourceY = BinaryPrimitives.ReadInt32LittleEndian(bytes[sizeof(int)..]);
@@ -218,15 +231,13 @@ public sealed class ShaderDescriptionTests
         ShaderDescription description = CreateSpirvDescription(
             "uniform float gain; half4 apply(half4 color) { return color * gain; }",
             [new SpirvPushConstantBinding("gain", SpirvPushConstants.UserByteOffset)],
-            bindings => bindings.Uniform(
-                "gain",
-                0.5f,
-                (writer, value, execution) =>
+            bindings => bindings.Uniform("gain", 0.5f, (writer, value, execution) =>
                 {
                     retainedWriter = writer;
                     retainedContext = execution;
                     writer.Set(value * execution.OutputScale);
-                }));
+                })
+        );
         var token = new RenderExecutionSessionToken();
         var context = new ShaderExecutionContext(
             token,
@@ -240,13 +251,12 @@ public sealed class ShaderDescriptionTests
             workingScale: 1,
             maxWorkingScale: 3,
             intent: RenderIntent.Preview,
-            purpose: RenderRequestPurpose.Frame);
+            purpose: RenderRequestPurpose.Frame
+        );
 
-        SpirvPushConstants constants = token.RunAndComplete(
-            () => description.SpirvLowering!.Bind(
-                description,
-                context,
-                new PixelPoint(2, 4)));
+        SpirvPushConstants constants = token.RunAndComplete(() =>
+            description.SpirvLowering!.Bind(description, context, new PixelPoint(2, 4))
+        );
         ReadOnlySpan<byte> bytes = constants;
         float gain = ReadSingle(bytes, SpirvPushConstants.UserByteOffset);
 
@@ -261,19 +271,22 @@ public sealed class ShaderDescriptionTests
         });
     }
 
-    private static float ReadSingle(ReadOnlySpan<byte> bytes, int offset)
-        => BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(bytes[offset..]));
+    private static float ReadSingle(ReadOnlySpan<byte> bytes, int offset) =>
+        BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(bytes[offset..]));
 
     private static ShaderDescription CreateSpirvDescription(
         string source,
         IReadOnlyList<SpirvPushConstantBinding> mappings,
-        Action<ShaderBindingBuilder> bindings)
-        => ShaderDescription.CurrentPixel(
+        Action<ShaderBindingBuilder> bindings
+    ) =>
+        ShaderDescription.CurrentPixel(
             new SkslSource(source, ShaderDescriptionKind.CurrentPixel),
             new SpirvShaderLowering(
                 "#version 450\nlayout(location=0) out vec4 color; void main() { color = vec4(1); }",
-                mappings),
-            bindings);
+                mappings
+            ),
+            bindings
+        );
 
     [Test]
     public void CurrentPixel_AcceptsOnlyRenameSafeValueDerivedGrammar()
@@ -305,12 +318,11 @@ public sealed class ShaderDescriptionTests
             {
                 bindings.Uniform("gain", 0.5f);
                 bindings.Uniform("offset", Vector2.Zero);
-                bindings.Resource(
-                    "lut",
-                    resource,
-                    ShaderResourceCoordinateSpace.Value,
-                    static (writer, _, _) => writer.Set(SKShader.CreateColor(StableColors.White)));
-            });
+                bindings.Resource("lut", resource, ShaderResourceCoordinateSpace.Value, static (writer, _, _) =>
+                    writer.Set(SKShader.CreateColor(StableColors.White))
+                );
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -341,15 +353,14 @@ public sealed class ShaderDescriptionTests
     {
         Assert.That(
             () => new SkslSource(source, ShaderDescriptionKind.CurrentPixel),
-            Throws.TypeOf<ArgumentException>());
+            Throws.TypeOf<ArgumentException>()
+        );
     }
 
     [Test]
     public void WholeSource_RemainsACompleteCoordinateShader()
     {
-        RenderBoundsContract bounds = RenderBoundsContract.Create(
-            static input => input,
-            static requested => requested);
+        RenderBoundsContract bounds = RenderBoundsContract.Create(static input => input, static requested => requested);
 
         ShaderDescription description = ShaderDescription.WholeSource(
             """
@@ -361,7 +372,8 @@ public sealed class ShaderDescriptionTests
                 return sampleSource(mix(first, second, 0.5));
             }
             """,
-            bounds);
+            bounds
+        );
 
         Assert.That(description.Kind, Is.EqualTo(ShaderDescriptionKind.WholeSource));
     }
@@ -371,10 +383,13 @@ public sealed class ShaderDescriptionTests
     public void WholeSource_RejectsRendererReservedTopLevelDeclarations(string declaration)
     {
         Assert.That(
-            () => ShaderDescription.WholeSource(
-                $"uniform shader src; {declaration} half4 main(float2 coord) {{ return src.eval(coord); }}",
-                RenderBoundsContract.Identity),
-            Throws.TypeOf<ArgumentException>());
+            () =>
+                ShaderDescription.WholeSource(
+                    $"uniform shader src; {declaration} half4 main(float2 coord) {{ return src.eval(coord); }}",
+                    RenderBoundsContract.Identity
+                ),
+            Throws.TypeOf<ArgumentException>()
+        );
     }
 
     [Test]
@@ -382,8 +397,9 @@ public sealed class ShaderDescriptionTests
     {
         ShaderDescription description = ShaderDescription.WholeSource(
             "uniform shader src; const float __beutl_custom = 1.0; "
-            + "half4 main(float2 coord) { return src.eval(coord) * __beutl_custom; }",
-            RenderBoundsContract.Identity);
+                + "half4 main(float2 coord) { return src.eval(coord) * __beutl_custom; }",
+            RenderBoundsContract.Identity
+        );
 
         Assert.That(description.Kind, Is.EqualTo(ShaderDescriptionKind.WholeSource));
     }
@@ -392,15 +408,17 @@ public sealed class ShaderDescriptionTests
     public void WholeSource_RejectsCommaSeparatedRendererGeneratedDeclaration()
     {
         Assert.That(
-            () => ShaderDescription.WholeSource(
-                """
-                uniform shader src;
-                half __beutl_head_main, keep;
-                half4 main(float2 coord) { return src.eval(coord); }
-                """,
-                RenderBoundsContract.Identity),
-            Throws.TypeOf<ArgumentException>()
-                .With.Message.Contains("__beutl_head_main"));
+            () =>
+                ShaderDescription.WholeSource(
+                    """
+                    uniform shader src;
+                    half __beutl_head_main, keep;
+                    half4 main(float2 coord) { return src.eval(coord); }
+                    """,
+                    RenderBoundsContract.Identity
+                ),
+            Throws.TypeOf<ArgumentException>().With.Message.Contains("__beutl_head_main")
+        );
     }
 
     [Test]
@@ -408,8 +426,9 @@ public sealed class ShaderDescriptionTests
     {
         ShaderDescription description = ShaderDescription.WholeSource(
             "uniform shader src; half4 main(float2 coord) { "
-            + "float2 __beutl_pixel = coord; return src.eval(__beutl_pixel); }",
-            RenderBoundsContract.Identity);
+                + "float2 __beutl_pixel = coord; return src.eval(__beutl_pixel); }",
+            RenderBoundsContract.Identity
+        );
 
         Assert.That(description.Kind, Is.EqualTo(ShaderDescriptionKind.WholeSource));
     }
@@ -419,11 +438,13 @@ public sealed class ShaderDescriptionTests
     {
         RenderBoundsContract bounds = RenderBoundsContract.Create(
             static input => input.Inflate(new Thickness(2)),
-            static requested => requested.Inflate(new Thickness(2)));
+            static requested => requested.Inflate(new Thickness(2))
+        );
         ShaderDescription description = ShaderDescription.WholeSource(
             "uniform shader src; half4 main(float2 coord) { return src.eval(coord); }",
             bounds,
-            sourceTileMode: SKShaderTileMode.Clamp);
+            sourceTileMode: SKShaderTileMode.Clamp
+        );
 
         Assert.Multiple(() =>
         {
@@ -431,15 +452,17 @@ public sealed class ShaderDescriptionTests
             Assert.That(description.Bounds, Is.EqualTo(bounds));
             Assert.That(description.SourceTileMode, Is.EqualTo(SKShaderTileMode.Clamp));
             Assert.That(
-                () => ShaderDescription.WholeSource(
-                    "half4 main(float2 coord) { return half4(1); }",
-                    bounds),
-                Throws.TypeOf<ArgumentException>());
+                () => ShaderDescription.WholeSource("half4 main(float2 coord) { return half4(1); }", bounds),
+                Throws.TypeOf<ArgumentException>()
+            );
             Assert.That(
-                () => ShaderDescription.WholeSource(
-                    "uniform shader src; half4 main(float2 coord) { return src.eval(coord); }",
-                    default),
-                Throws.TypeOf<ArgumentException>());
+                () =>
+                    ShaderDescription.WholeSource(
+                        "uniform shader src; half4 main(float2 coord) { return src.eval(coord); }",
+                        default
+                    ),
+                Throws.TypeOf<ArgumentException>()
+            );
         });
     }
 
@@ -449,15 +472,16 @@ public sealed class ShaderDescriptionTests
         using var registry = new RenderRequestResourceRegistry();
         RenderResource<object> resource = registry.RegisterBorrowed(new object());
 
-        ArgumentException? exception = Assert.Throws<ArgumentException>(
-            () => ShaderDescription.WholeSource(
+        ArgumentException? exception = Assert.Throws<ArgumentException>(() =>
+            ShaderDescription.WholeSource(
                 "uniform shader src; half4 main(float2 coord) { return src.eval(coord); }",
                 RenderBoundsContract.Identity,
-                bindings => bindings.Resource(
-                    "src",
-                    resource,
-                    ShaderResourceCoordinateSpace.Value,
-                    static (writer, _, _) => writer.Set(SKShader.CreateColor(StableColors.White)))));
+                bindings =>
+                    bindings.Resource("src", resource, ShaderResourceCoordinateSpace.Value, static (writer, _, _) =>
+                        writer.Set(SKShader.CreateColor(StableColors.White))
+                    )
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -471,40 +495,52 @@ public sealed class ShaderDescriptionTests
     {
         ShaderDescription description = ShaderDescription.CurrentPixel(
             "uniform float amount; uniform float2 offset; uniform float4 tint; "
-            + "half4 apply(half4 color) { return color * amount + half4(offset, 0, 0) + tint; }",
+                + "half4 apply(half4 color) { return color * amount + half4(offset, 0, 0) + tint; }",
             bindings =>
             {
                 bindings.Uniform("amount", 0.5f);
                 bindings.Uniform("offset", new Vector2(1, 2));
                 bindings.Uniform("tint", new float[] { 0, 0, 0, 0 });
-            });
+            }
+        );
 
         Assert.That(description.Uniforms, Has.Count.EqualTo(3));
         Assert.That(
-            () => ShaderDescription.CurrentPixel(
-                "uniform float2 value; half4 apply(half4 color) { return color; }",
-                bindings => bindings.Uniform("value", 1f)),
+            () =>
+                ShaderDescription.CurrentPixel(
+                    "uniform float2 value; half4 apply(half4 color) { return color; }",
+                    bindings => bindings.Uniform("value", 1f)
+                ),
+            Throws.TypeOf<ArgumentException>().Or.TypeOf<InvalidOperationException>()
+        );
+        Assert.That(
+            () =>
+                ShaderDescription.CurrentPixel(
+                    "uniform float value; half4 apply(half4 color) { return color; }",
+                    bindings => bindings.Uniform("value", 1L)
+                ),
             Throws.TypeOf<ArgumentException>()
-                .Or.TypeOf<InvalidOperationException>());
+        );
         Assert.That(
-            () => ShaderDescription.CurrentPixel(
-                "uniform float value; half4 apply(half4 color) { return color; }",
-                bindings => bindings.Uniform("value", 1L)),
-            Throws.TypeOf<ArgumentException>());
+            () =>
+                ShaderDescription.CurrentPixel(
+                    "uniform float value; half4 apply(half4 color) { return color; }",
+                    bindings =>
+                    {
+                        bindings.Uniform("value", 1f);
+                        bindings.Uniform("value", 2f);
+                    }
+                ),
+            Throws.TypeOf<ArgumentException>()
+        );
         Assert.That(
-            () => ShaderDescription.CurrentPixel(
-                "uniform float value; half4 apply(half4 color) { return color; }",
-                bindings =>
-                {
-                    bindings.Uniform("value", 1f);
-                    bindings.Uniform("value", 2f);
-                }),
-            Throws.TypeOf<ArgumentException>());
-        Assert.That(
-            () => ShaderDescription.CurrentPixel(
-                "uniform float value; half4 apply(half4 color) { return color; }",
-                bindings => bindings.Uniform("not-valid!", 1f)),
-            Throws.TypeOf<ArgumentException>());
+            () =>
+                ShaderDescription.CurrentPixel(
+                    "uniform float value; half4 apply(half4 color) { return color; }",
+                    bindings => bindings.Uniform("not-valid!", 1f)
+                ),
+            Throws.TypeOf<ArgumentException>()
+        );
     }
 
     [Test]
@@ -517,7 +553,8 @@ public sealed class ShaderDescriptionTests
             {
                 bindings.Uniform("gain", 0.5f);
                 bindings.Uniform("tint", supplied);
-            });
+            }
+        );
         ShaderUniformBinding scalarBinding = description.Uniforms.Single(binding => binding.Name == "gain");
         ShaderUniformBinding spanBinding = description.Uniforms.Single(binding => binding.Name == "tint");
         SkslUniformDeclaration scalarDeclaration = description.Source.Uniforms[scalarBinding.Name];
@@ -557,10 +594,11 @@ public sealed class ShaderDescriptionTests
     [Test]
     public void DirectUniform_UInt32AboveInt32MaxValueReportsRangeError()
     {
-        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
-            () => ShaderDescription.CurrentPixel(
-                "uniform int value; half4 apply(half4 color) { return color; }",
-                bindings => bindings.Uniform("value", uint.MaxValue)))!;
+        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ShaderDescription.CurrentPixel("uniform int value; half4 apply(half4 color) { return color; }", bindings =>
+                bindings.Uniform("value", uint.MaxValue)
+            )
+        )!;
 
         Assert.Multiple(() =>
         {
@@ -579,31 +617,38 @@ public sealed class ShaderDescriptionTests
 
         ShaderDescription current = ShaderDescription.CurrentPixel(
             "uniform shader lut; half4 apply(half4 color) { return lut.eval(color.rg); }",
-            bindings => bindings.Resource(
-                "lut",
-                token,
-                ShaderResourceCoordinateSpace.Value,
-                static (writer, _, _) => writer.Set(SKShader.CreateColor(StableColors.White))));
+            bindings =>
+                bindings.Resource("lut", token, ShaderResourceCoordinateSpace.Value, static (writer, _, _) =>
+                    writer.Set(SKShader.CreateColor(StableColors.White))
+                )
+        );
         Assert.That(current.Resources.Single().CoordinateSpace, Is.EqualTo(ShaderResourceCoordinateSpace.Value));
 
         Assert.That(
-            () => ShaderDescription.CurrentPixel(
-                "uniform shader lut; half4 apply(half4 color) { return lut.eval(color.rg); }",
-                bindings => bindings.Resource(
-                    "lut",
-                    token,
-                    ShaderResourceCoordinateSpace.OutputDevice,
-                    static (writer, _, _) => writer.Set(SKShader.CreateColor(StableColors.White)))),
-            Throws.TypeOf<ArgumentException>());
+            () =>
+                ShaderDescription.CurrentPixel(
+                    "uniform shader lut; half4 apply(half4 color) { return lut.eval(color.rg); }",
+                    bindings =>
+                        bindings.Resource(
+                            "lut",
+                            token,
+                            ShaderResourceCoordinateSpace.OutputDevice,
+                            static (writer, _, _) => writer.Set(SKShader.CreateColor(StableColors.White))
+                        )
+                ),
+            Throws.TypeOf<ArgumentException>()
+        );
         Assert.That(
-            () => ShaderDescription.CurrentPixel(
-                "uniform float value; half4 apply(half4 color) { return color * value; }",
-                bindings => bindings.Resource(
-                    "value",
-                    token,
-                    ShaderResourceCoordinateSpace.Value,
-                    static (writer, _, _) => writer.Set(SKShader.CreateColor(StableColors.White)))),
-            Throws.TypeOf<ArgumentException>());
+            () =>
+                ShaderDescription.CurrentPixel(
+                    "uniform float value; half4 apply(half4 color) { return color * value; }",
+                    bindings =>
+                        bindings.Resource("value", token, ShaderResourceCoordinateSpace.Value, static (writer, _, _) =>
+                            writer.Set(SKShader.CreateColor(StableColors.White))
+                        )
+                ),
+            Throws.TypeOf<ArgumentException>()
+        );
     }
 
     [Test]
@@ -612,14 +657,12 @@ public sealed class ShaderDescriptionTests
         ShaderUniformWriter? retained = null;
         ShaderDescription description = ShaderDescription.CurrentPixel(
             "uniform float amount; half4 apply(half4 color) { return color * amount; }",
-            bindings => bindings.Uniform(
-                "amount",
-                0.25f,
-                (writer, value, _) =>
+            bindings => bindings.Uniform("amount", 0.25f, (writer, value, _) =>
                 {
                     retained = writer;
                     writer.Set(value);
-                }));
+                })
+        );
         var token = new RenderExecutionSessionToken();
         var execution = new ShaderExecutionContext(
             token,
@@ -633,11 +676,10 @@ public sealed class ShaderDescriptionTests
             workingScale: 1,
             maxWorkingScale: 2,
             intent: RenderIntent.Preview,
-            purpose: RenderRequestPurpose.Frame);
+            purpose: RenderRequestPurpose.Frame
+        );
 
-        _ = description.Uniforms.Single().Bind(
-            new SkslUniformDeclaration("float", null),
-            execution);
+        _ = description.Uniforms.Single().Bind(new SkslUniformDeclaration("float", null), execution);
         token.Complete();
 
         Assert.Multiple(() =>
@@ -683,12 +725,7 @@ public sealed class ShaderDescriptionTests
                 0, 0, 1, 0,
                 50, 70, 90, 1,
             }));
-            Assert.That(affineValues, Is.EqualTo(new float[]
-            {
-                2, 0,
-                0, 3,
-                50, 70,
-            }));
+            Assert.That(affineValues, Is.EqualTo(new float[] { 2, 0, 0, 3, 50, 70 }));
         });
     }
 
@@ -706,9 +743,15 @@ public sealed class ShaderDescriptionTests
         // The 3x3 columns are the 4x4 columns with the z row and column dropped.
         float[] projected =
         [
-            numericsValues[0], numericsValues[1], numericsValues[3],
-            numericsValues[4], numericsValues[5], numericsValues[7],
-            numericsValues[12], numericsValues[13], numericsValues[15],
+            numericsValues[0],
+            numericsValues[1],
+            numericsValues[3],
+            numericsValues[4],
+            numericsValues[5],
+            numericsValues[7],
+            numericsValues[12],
+            numericsValues[13],
+            numericsValues[15],
         ];
 
         Assert.That(skValues, Is.EqualTo(projected));
@@ -719,12 +762,13 @@ public sealed class ShaderDescriptionTests
     {
         ShaderDescription description = ShaderDescription.CurrentPixel(
             "uniform float3x3 xform; uniform float2 basis[3]; "
-            + "half4 apply(half4 color) { return color * (xform[0][0] + basis[2].x); }",
+                + "half4 apply(half4 color) { return color * (xform[0][0] + basis[2].x); }",
             bindings =>
             {
                 bindings.Uniform("xform", SKMatrix.CreateTranslation(50, 70));
                 bindings.Uniform("basis", Matrix3x2.Identity);
-            });
+            }
+        );
 
         Assert.Multiple(() =>
         {
@@ -732,10 +776,13 @@ public sealed class ShaderDescriptionTests
 
             // float3x3 takes nine floats; a Matrix4x4 supplies sixteen and must be rejected.
             Assert.That(
-                () => ShaderDescription.CurrentPixel(
-                    "uniform float3x3 xform; half4 apply(half4 color) { return color * xform[0][0]; }",
-                    bindings => bindings.Uniform("xform", Matrix4x4.Identity)),
-                Throws.TypeOf<InvalidOperationException>().Or.TypeOf<ArgumentException>());
+                () =>
+                    ShaderDescription.CurrentPixel(
+                        "uniform float3x3 xform; half4 apply(half4 color) { return color * xform[0][0]; }",
+                        bindings => bindings.Uniform("xform", Matrix4x4.Identity)
+                    ),
+                Throws.TypeOf<InvalidOperationException>().Or.TypeOf<ArgumentException>()
+            );
         });
     }
 
@@ -751,36 +798,44 @@ public sealed class ShaderDescriptionTests
             {
                 retained = bindings;
                 bindings.Uniform("gain", 0.5f);
-            });
+            }
+        );
 
         Assert.That(retained, Is.Not.Null);
         Assert.Multiple(() =>
         {
             Assert.That(
                 () => retained!.Uniform("late", 1f),
-                Throws.InvalidOperationException.With.Message.Contains("late")
-                    .And.Message.Contains("already been created"));
-            Assert.That(
-                () => retained!.Uniform("lateSpan", new float[] { 1f }),
-                Throws.InvalidOperationException);
+                Throws
+                    .InvalidOperationException.With.Message.Contains("late")
+                    .And.Message.Contains("already been created")
+            );
+            Assert.That(() => retained!.Uniform("lateSpan", new float[] { 1f }), Throws.InvalidOperationException);
             Assert.That(
                 () => retained!.Uniform("lateBound", 1f, static (writer, value, _) => writer.Set(value)),
-                Throws.InvalidOperationException);
+                Throws.InvalidOperationException
+            );
             Assert.That(
-                () => retained!.Resource(
-                    "lateResource",
-                    resource,
-                    ShaderResourceCoordinateSpace.Value,
-                    static (writer, _, _) => writer.Set(SKShader.CreateColor(new SKColor(0xFFFFFFFF)))),
-                Throws.InvalidOperationException);
+                () =>
+                    retained!.Resource(
+                        "lateResource",
+                        resource,
+                        ShaderResourceCoordinateSpace.Value,
+                        static (writer, _, _) => writer.Set(SKShader.CreateColor(new SKColor(0xFFFFFFFF)))
+                    ),
+                Throws.InvalidOperationException
+            );
             Assert.That(
-                () => retained!.Resource(
-                    "lateValuedResource",
-                    resource,
-                    ShaderResourceCoordinateSpace.Value,
-                    0f,
-                    static (writer, _, _, _) => writer.Set(SKShader.CreateColor(new SKColor(0xFFFFFFFF)))),
-                Throws.InvalidOperationException);
+                () =>
+                    retained!.Resource(
+                        "lateValuedResource",
+                        resource,
+                        ShaderResourceCoordinateSpace.Value,
+                        0f,
+                        static (writer, _, _, _) => writer.Set(SKShader.CreateColor(new SKColor(0xFFFFFFFF)))
+                    ),
+                Throws.InvalidOperationException
+            );
             Assert.That(description.Uniforms, Has.Count.EqualTo(1));
             Assert.That(description.Resources, Is.Empty);
         });
@@ -793,26 +848,24 @@ public sealed class ShaderDescriptionTests
         RenderResource<object> resource = registry.RegisterBorrowed(new object());
         ShaderDescription description = ShaderDescription.CurrentPixel(
             "uniform float gain; uniform float2 offset; uniform shader lut; "
-            + "half4 apply(half4 color) { return lut.eval(color.rg + offset) * gain; }",
+                + "half4 apply(half4 color) { return lut.eval(color.rg + offset) * gain; }",
             bindings =>
             {
                 bindings.Uniform("gain", 0.5f);
                 bindings.Uniform("offset", Vector2.One);
-                bindings.Resource(
-                    "lut",
-                    resource,
-                    ShaderResourceCoordinateSpace.Value,
-                    static (writer, _, _) => writer.Set(SKShader.CreateColor(new SKColor(0xFFFFFFFF))));
-            });
+                bindings.Resource("lut", resource, ShaderResourceCoordinateSpace.Value, static (writer, _, _) =>
+                    writer.Set(SKShader.CreateColor(new SKColor(0xFFFFFFFF)))
+                );
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 description.Uniforms.Select(static uniform => uniform.Name),
-                Is.EqualTo(new[] { "gain", "offset" }));
-            Assert.That(
-                description.Resources.Select(static item => item.Name),
-                Is.EqualTo(new[] { "lut" }));
+                Is.EqualTo(new[] { "gain", "offset" })
+            );
+            Assert.That(description.Resources.Select(static item => item.Name), Is.EqualTo(new[] { "lut" }));
         });
     }
 
@@ -825,37 +878,40 @@ public sealed class ShaderDescriptionTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                () => ShaderDescription.CurrentPixel(
-                    "uniform float gain; half4 apply(half4 color) { return color * gain; }",
-                    static bindings =>
-                    {
-                        try
+                () =>
+                    ShaderDescription.CurrentPixel(
+                        "uniform float gain; half4 apply(half4 color) { return color * gain; }",
+                        static bindings =>
                         {
-                            bindings.Uniform("gain", ReadOnlySpan<float>.Empty);
+                            try
+                            {
+                                bindings.Uniform("gain", ReadOnlySpan<float>.Empty);
+                            }
+                            catch (ArgumentException) { }
                         }
-                        catch (ArgumentException)
-                        {
-                        }
-                    }),
-                Throws.ArgumentException.With.Message.Contains("'gain' was declared but not supplied"));
+                    ),
+                Throws.ArgumentException.With.Message.Contains("'gain' was declared but not supplied")
+            );
             Assert.That(
-                () => ShaderDescription.CurrentPixel(
-                    "uniform shader lut; half4 apply(half4 color) { return lut.eval(color.rg); }",
-                    bindings =>
-                    {
-                        try
+                () =>
+                    ShaderDescription.CurrentPixel(
+                        "uniform shader lut; half4 apply(half4 color) { return lut.eval(color.rg); }",
+                        bindings =>
                         {
-                            bindings.Resource(
-                                "lut",
-                                resource,
-                                (ShaderResourceCoordinateSpace)(-1),
-                                static (writer, _, _) => writer.Set(SKShader.CreateColor(new SKColor(0xFFFFFFFF))));
+                            try
+                            {
+                                bindings.Resource(
+                                    "lut",
+                                    resource,
+                                    (ShaderResourceCoordinateSpace)(-1),
+                                    static (writer, _, _) => writer.Set(SKShader.CreateColor(new SKColor(0xFFFFFFFF)))
+                                );
+                            }
+                            catch (ArgumentOutOfRangeException) { }
                         }
-                        catch (ArgumentOutOfRangeException)
-                        {
-                        }
-                    }),
-                Throws.ArgumentException.With.Message.Contains("'lut' was declared but not supplied"));
+                    ),
+                Throws.ArgumentException.With.Message.Contains("'lut' was declared but not supplied")
+            );
         });
     }
 }

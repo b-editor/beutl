@@ -32,7 +32,8 @@ public sealed partial class ElementView
 
     private void AddMarker_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel) return;
+        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel)
+            return;
 
         HistoryManager history = viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>();
         ElementMarker marker = MarkerEditing.AddElementMarker(viewModel.Model, _pointerPosition, null, history);
@@ -42,11 +43,13 @@ public sealed partial class ElementView
 
     private void OnMarkerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
+        if (
+            DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
             || viewModel.Timeline.IsRazorMode.Value
             || TimelineHelper.IsTouchOrPen(e)
             || !e.GetCurrentPoint(markerStrip).Properties.IsLeftButtonPressed
-            || markerStrip.HitTestMarker(e.GetPosition(markerStrip)) is not { } marker)
+            || markerStrip.HitTestMarker(e.GetPosition(markerStrip)) is not { } marker
+        )
         {
             return;
         }
@@ -62,14 +65,21 @@ public sealed partial class ElementView
 
     private void OnMarkerMoved(object? sender, PointerEventArgs e)
     {
-        if (_pressedMarker is not { } marker || DataContext is not ElementViewModel viewModel) return;
+        if (_pressedMarker is not { } marker || DataContext is not ElementViewModel viewModel)
+            return;
 
         e.Handled = true;
         double delta = e.GetPosition(markerStrip).X - _markerPressX;
-        if (_markerDrag is null && Math.Abs(delta) < MarkerDragThreshold) return;
+        if (_markerDrag is null && Math.Abs(delta) < MarkerDragThreshold)
+            return;
 
         _markerDrag ??= DragSession.Begin(
-            viewModel.Timeline.EditorContext, markerStrip, CommandNames.MoveMarker, EndMarkerDrag, EndMarkerDrag);
+            viewModel.Timeline.EditorContext,
+            markerStrip,
+            CommandNames.MoveMarker,
+            EndMarkerDrag,
+            EndMarkerDrag
+        );
         if (_markerDrag is null)
         {
             // Another gesture holds the history.
@@ -81,13 +91,16 @@ public sealed partial class ElementView
         using (_markerDrag.Enter())
         {
             marker.Time.Value = MarkerEditing.ToElementTime(
-                viewModel.Model, viewModel.Model.Start.Value + _markerPressTime + delta.PixelToTime(scale));
+                viewModel.Model,
+                viewModel.Model.Start.Value + _markerPressTime + delta.PixelToTime(scale)
+            );
         }
     }
 
     private void OnMarkerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_pressedMarker is not { } marker) return;
+        if (_pressedMarker is not { } marker)
+            return;
 
         e.Handled = true;
         if (_markerDrag is { } drag)
@@ -121,14 +134,26 @@ public sealed partial class ElementView
     private void ShowMarkerEditor(ElementViewModel viewModel, ElementMarker marker)
     {
         Element element = viewModel.Model;
-        if (!ReferenceEquals(DataContext, viewModel) || !element.Markers.Contains(marker)) return;
+        if (!ReferenceEquals(DataContext, viewModel) || !element.Markers.Contains(marker))
+            return;
 
         HistoryManager history = viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>();
-        Rect pin = markerStrip.GetPinBounds(marker) ?? new Rect(0, 0, ElementMarkerStrip.PinWidth, ElementMarkerStrip.PinHeight);
-        KeepRealizedWhileOpen(MarkerEditing.ShowEditFlyout(marker, markerStrip, pin, history, () =>
-        {
-            element.Markers.Remove(marker);
-            history.Commit(CommandNames.RemoveMarker);
-        }, AgentReviewSession.SenderOf(viewModel.Timeline.EditorContext, marker), MarkerEditing.DescribeTarget(marker, element)));
+        Rect pin = markerStrip.GetPinBounds(marker)
+            ?? new Rect(0, 0, ElementMarkerStrip.PinWidth, ElementMarkerStrip.PinHeight);
+        KeepRealizedWhileOpen(
+            MarkerEditing.ShowEditFlyout(
+                marker,
+                markerStrip,
+                pin,
+                history,
+                () =>
+                {
+                    element.Markers.Remove(marker);
+                    history.Commit(CommandNames.RemoveMarker);
+                },
+                AgentReviewSession.SenderOf(viewModel.Timeline.EditorContext, marker),
+                MarkerEditing.DescribeTarget(marker, element)
+            )
+        );
     }
 }

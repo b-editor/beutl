@@ -10,7 +10,8 @@ internal sealed class SkslBackendBudget : IEquatable<SkslBackendBudget>
         int maxUniformVectors,
         int maxSamplers,
         int maxSourceBytes,
-        int maxProgramTokens)
+        int maxProgramTokens
+    )
     {
         ArgumentNullException.ThrowIfNull(capabilityClass);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxStages, 1);
@@ -27,13 +28,8 @@ internal sealed class SkslBackendBudget : IEquatable<SkslBackendBudget>
         MaxProgramTokens = maxProgramTokens;
     }
 
-    public static SkslBackendBudget Unlimited { get; } = new(
-        s_unlimitedCapability,
-        int.MaxValue,
-        int.MaxValue,
-        int.MaxValue,
-        int.MaxValue,
-        int.MaxValue);
+    public static SkslBackendBudget Unlimited { get; } =
+        new(s_unlimitedCapability, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue);
 
     public object CapabilityClass { get; }
 
@@ -47,23 +43,17 @@ internal sealed class SkslBackendBudget : IEquatable<SkslBackendBudget>
 
     public int MaxProgramTokens { get; }
 
-    public bool Equals(SkslBackendBudget? other)
-        => other is not null
-           && Equals(CapabilityClass, other.CapabilityClass)
-           && MaxStages == other.MaxStages
-           && MaxUniformVectors == other.MaxUniformVectors
-           && MaxSamplers == other.MaxSamplers
-           && MaxSourceBytes == other.MaxSourceBytes
-           && MaxProgramTokens == other.MaxProgramTokens;
+    public bool Equals(SkslBackendBudget? other) =>
+        other is not null
+        && Equals(CapabilityClass, other.CapabilityClass)
+        && MaxStages == other.MaxStages
+        && MaxUniformVectors == other.MaxUniformVectors
+        && MaxSamplers == other.MaxSamplers
+        && MaxSourceBytes == other.MaxSourceBytes
+        && MaxProgramTokens == other.MaxProgramTokens;
 
     public override bool Equals(object? obj) => obj is SkslBackendBudget other && Equals(other);
 
-    public override int GetHashCode()
-        => HashCode.Combine(
-            CapabilityClass,
-            MaxStages,
-            MaxUniformVectors,
-            MaxSamplers,
-            MaxSourceBytes,
-            MaxProgramTokens);
+    public override int GetHashCode() =>
+        HashCode.Combine(CapabilityClass, MaxStages, MaxUniformVectors, MaxSamplers, MaxSourceBytes, MaxProgramTokens);
 }

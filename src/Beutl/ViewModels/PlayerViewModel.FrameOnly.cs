@@ -20,12 +20,15 @@ public partial class PlayerViewModel
 
     private void InitializeFrameOnlyView()
     {
-        ShownPreviewImage = IsFrameOnlyView.CombineLatest(CleanPreviewImage, EditorPreviewImage,
-                static (frameOnly, clean, editor) => frameOnly && clean is not null ? clean : editor)
+        ShownPreviewImage = IsFrameOnlyView
+            .CombineLatest(CleanPreviewImage, EditorPreviewImage, static (frameOnly, clean, editor) =>
+                frameOnly && clean is not null ? clean : editor
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         IsFrameOnlyView.DisposeWith(_disposables);
-        Disposable.Create(this, static player =>
+        Disposable
+            .Create(this, static player =>
             {
                 player._frameOnlyCleanPreview?.Dispose();
                 player._frameOnlyCleanPreview = null;

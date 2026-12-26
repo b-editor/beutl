@@ -8,13 +8,17 @@ internal static partial class PropertyPaths
 {
     public static string Path(CoreObject owner, IProperty property) => $"{{{owner.Id.Value}}}.{property.Name}";
 
-    public static string GetPropertyCode(CoreObject owner, IProperty property)
-        => $"GetProperty<{GetTypeAlias(property.ValueType)}>(\"{Path(owner, property)}\")";
+    public static string GetPropertyCode(CoreObject owner, IProperty property) =>
+        $"GetProperty<{GetTypeAlias(property.ValueType)}>(\"{Path(owner, property)}\")";
 
     // Whether code is only the call GetPropertyCode writes for a property of valueType, and which property it reads. With
     // anything around the call the expression gives another value than that property's.
     public static bool TryParseGetPropertyCode(
-        string code, Type valueType, out Guid ownerId, [NotNullWhen(true)] out string? propertyName)
+        string code,
+        Type valueType,
+        out Guid ownerId,
+        [NotNullWhen(true)] out string? propertyName
+    )
     {
         ownerId = default;
         propertyName = null;
@@ -30,7 +34,10 @@ internal static partial class PropertyPaths
         return PropertyLookup.TryParsePath(match.Groups["path"].Value, out ownerId, out propertyName);
     }
 
-    [GeneratedRegex("""^\s*GetProperty\s*<\s*(?<type>[^()]+?)\s*>\s*\(\s*"(?<path>[^"\\]+)"\s*\)\s*$""", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        """^\s*GetProperty\s*<\s*(?<type>[^()]+?)\s*>\s*\(\s*"(?<path>[^"\\]+)"\s*\)\s*$""",
+        RegexOptions.CultureInvariant
+    )]
     private static partial Regex GetPropertyCall();
 
     // The type as C# code names it without usings: keywords, "Outer.Inner" for a nested type and the type

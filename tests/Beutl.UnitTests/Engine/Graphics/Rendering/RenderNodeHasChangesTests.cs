@@ -62,7 +62,8 @@ public class RenderNodeHasChangesTests
         var geometry = new EllipseGeometry();
         geometry.Width.Value = 100;
         geometry.Height.Value = 100;
-        var resource = (Geometry.Resource)geometry.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        var resource = (Geometry.Resource)
+            geometry.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
         var fill = Brushes.Resource.White;
         var node = new GeometryRenderNode(resource, fill, null);
         return new NoOpUpdateCase(node, () => node.Update(resource, fill, null));
@@ -80,17 +81,26 @@ public class RenderNodeHasChangesTests
         var bounds = new MemoryNode<Rect>(new Rect(0, 0, 100, 100));
         var screenSize = new Size(1920, 1080);
         var node = new DrawableGroup.CustomTransformRenderNode(
-            null, RelativePoint.Center, screenSize, AlignmentX.Center, AlignmentY.Center, bounds);
-        return new NoOpUpdateCase(
-            node,
-            () => node.Update(null, RelativePoint.Center, screenSize, AlignmentX.Center, AlignmentY.Center, bounds));
+            null,
+            RelativePoint.Center,
+            screenSize,
+            AlignmentX.Center,
+            AlignmentY.Center,
+            bounds
+        );
+        return new NoOpUpdateCase(node, () =>
+            node.Update(null, RelativePoint.Center, screenSize, AlignmentX.Center, AlignmentY.Center, bounds)
+        );
     }
 
     private static NoOpUpdateCase ImageSourceCase()
     {
         var imageSource = new ImageSource();
         imageSource.ReadFrom(TestMediaHelper.CreateTestImageUri(100, 100, Colors.White));
-        var resource = (ImageSource.Resource)imageSource.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        var resource = (ImageSource.Resource)
+            imageSource.ToResource(
+                new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() }
+            );
         var fill = Brushes.Resource.White;
         var node = new ImageSourceRenderNode(resource, fill, null);
         return new NoOpUpdateCase(node, () => node.Update(resource, fill, null));
@@ -100,7 +110,10 @@ public class RenderNodeHasChangesTests
     {
         var videoSource = new VideoSource();
         videoSource.ReadFrom(new Uri(TestMediaHelper.CreateTestVideoFile(100, 100, new Rational(30), 300)));
-        var resource = (VideoSource.Resource)videoSource.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        var resource = (VideoSource.Resource)
+            videoSource.ToResource(
+                new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() }
+            );
         var fill = Brushes.Resource.White;
         var node = new VideoSourceRenderNode(resource, 0, fill, null);
         return new NoOpUpdateCase(node, () => node.Update(resource, 0, fill, null));
@@ -111,7 +124,8 @@ public class RenderNodeHasChangesTests
         var scene = new Scene3D();
         scene.RenderWidth.Value = 32;
         scene.RenderHeight.Value = 32;
-        var resource = (Scene3D.Resource)scene.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        var resource = (Scene3D.Resource)
+            scene.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
         var node = new Scene3DRenderNode(resource);
         return new NoOpUpdateCase(node, () => node.Update(resource));
     }

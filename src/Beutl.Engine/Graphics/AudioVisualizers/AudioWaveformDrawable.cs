@@ -58,13 +58,17 @@ public sealed partial class AudioWaveformDrawable : AudioVisualizerDrawable
 
         protected override void RenderForeground(ImmediateCanvas canvas, Rect bounds)
         {
-            if (CachedSampleLength == 0 || Fill is null) return;
+            if (CachedSampleLength == 0 || Fill is null)
+                return;
             WaveformShape.Resource? shape = Shape;
-            if (shape is null) return;
+            if (shape is null)
+                return;
 
             int barCount = Math.Max(1, BarCount);
-            if (_minBuf.Length < barCount) _minBuf = new float[barCount];
-            if (_maxBuf.Length < barCount) _maxBuf = new float[barCount];
+            if (_minBuf.Length < barCount)
+                _minBuf = new float[barCount];
+            if (_maxBuf.Length < barCount)
+                _maxBuf = new float[barCount];
             Span<float> minBuf = _minBuf.AsSpan(0, barCount);
             Span<float> maxBuf = _maxBuf.AsSpan(0, barCount);
             SoundSamplingHelper.DownsampleMinMax(CachedSampleSpan, minBuf, maxBuf);

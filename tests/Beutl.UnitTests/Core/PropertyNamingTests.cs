@@ -18,12 +18,14 @@ public class PropertyNamingTests
     }
 
     [Test]
-    public void AMemberEndingInProperty_KeepsItsName_WhenScannedByReflection()
-        => AssertNamedAndSavedAsCountProperty(new ReflectedOwner(), owner => ((ReflectedOwner)owner).CountProperty);
+    public void AMemberEndingInProperty_KeepsItsName_WhenScannedByReflection() =>
+        AssertNamedAndSavedAsCountProperty(new ReflectedOwner(), owner => ((ReflectedOwner)owner).CountProperty);
 
     [Test]
-    public void AMemberEndingInProperty_KeepsItsName_WhenScannedByGeneratedCode()
-        => AssertNamedAndSavedAsCountProperty(new GeneratedSuffixedOwner(), owner => ((GeneratedSuffixedOwner)owner).CountProperty);
+    public void AMemberEndingInProperty_KeepsItsName_WhenScannedByGeneratedCode() =>
+        AssertNamedAndSavedAsCountProperty(new GeneratedSuffixedOwner(), owner =>
+            ((GeneratedSuffixedOwner)owner).CountProperty
+        );
 
     private static void AssertNamedAndSavedAsCountProperty(EngineObject owner, Func<EngineObject, IProperty<int>> count)
     {

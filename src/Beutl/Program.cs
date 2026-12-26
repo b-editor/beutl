@@ -66,8 +66,7 @@ internal static class Program
         UnhandledExceptionHandler.Initialize(telemetry._sessionId, config);
 
         PackageInstaller.RecoverDataPackageInstalls();
-        BuildAvaloniaApp(config, telemetry._sessionId)
-            .StartWithClassicDesktopLifetime(args);
+        BuildAvaloniaApp(config, telemetry._sessionId).StartWithClassicDesktopLifetime(args);
 
         UnhandledExceptionHandler.Exit(config);
     }
@@ -76,24 +75,20 @@ internal static class Program
 
     private static AppBuilder BuildAvaloniaApp(GlobalConfiguration configuration, string sessionId)
     {
-        return AppBuilder.Configure(() => new App(configuration, sessionId))
+        return AppBuilder
+            .Configure(() => new App(configuration, sessionId))
             .UsePlatformDetect()
             .UseReactiveUI(builder => builder.WithMainThreadScheduler(UiThreadScheduler.Instance))
-            .With(new Win32PlatformOptions()
-            {
-                WinUICompositionBackdropCornerRadius = 8f,
-                UseCompositionSwapChain = true
-            })
-            .With(new X11PlatformOptions()
-            {
-                SessionManagementProgramName = "Beutl"
-            })
+            .With(
+                new Win32PlatformOptions() { WinUICompositionBackdropCornerRadius = 8f, UseCompositionSwapChain = true }
+            )
+            .With(new X11PlatformOptions() { SessionManagementProgramName = "Beutl" })
             .UseUiFonts(configuration.ViewConfig.UICulture.Value)
             .AfterSetup(_ => Telemetry.CompressLogFiles())
 #if DEBUG
             .LogToTrace();
 #else
-            ;
+        ;
 #endif
     }
 }

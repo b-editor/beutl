@@ -21,21 +21,29 @@ public class NativeScrollInputTests
     public void Windows_optional_api_prefers_name_and_falls_back_to_documented_ordinal(bool namedExport)
     {
         List<bool> calls = [];
-        NativeScrollInput.Windows.RegisterTouchpadThread native = enable => { calls.Add(enable); return true; };
+        NativeScrollInput.Windows.RegisterTouchpadThread native = enable =>
+        {
+            calls.Add(enable);
+            return true;
+        };
         nint pointer = Marshal.GetFunctionPointerForDelegate(native);
         int ordinalLookups = 0;
-        Func<bool, bool>? register = NativeScrollInput.Windows.LoadTouchpadRegistration(123, (module, name) =>
-        {
-            Assert.That(module, Is.EqualTo((nint)123));
-            Assert.That(name, Is.EqualTo("RegisterTouchpadCapableThread"));
-            return namedExport ? pointer : 0;
-        }, (module, ordinal) =>
-        {
-            ordinalLookups++;
-            Assert.That(module, Is.EqualTo((nint)123));
-            Assert.That(ordinal, Is.EqualTo((nint)2688));
-            return pointer;
-        });
+        Func<bool, bool>? register = NativeScrollInput.Windows.LoadTouchpadRegistration(
+            123,
+            (module, name) =>
+            {
+                Assert.That(module, Is.EqualTo((nint)123));
+                Assert.That(name, Is.EqualTo("RegisterTouchpadCapableThread"));
+                return namedExport ? pointer : 0;
+            },
+            (module, ordinal) =>
+            {
+                ordinalLookups++;
+                Assert.That(module, Is.EqualTo((nint)123));
+                Assert.That(ordinal, Is.EqualTo((nint)2688));
+                return pointer;
+            }
+        );
         Assert.That(register, Is.Not.Null);
         Assert.That(register!(true), Is.True);
         Assert.That(register(false), Is.True);
@@ -47,9 +55,14 @@ public class NativeScrollInputTests
     [Test]
     public void Windows_missing_module_or_entry_point_keeps_registration_optional()
     {
-        Assert.That(NativeScrollInput.Windows.LoadTouchpadRegistration(0,
-            (_, _) => throw new AssertionException("A missing module must not be queried."),
-            (_, _) => throw new AssertionException("A missing module must not be queried.")), Is.Null);
+        Assert.That(
+            NativeScrollInput.Windows.LoadTouchpadRegistration(
+                0,
+                (_, _) => throw new AssertionException("A missing module must not be queried."),
+                (_, _) => throw new AssertionException("A missing module must not be queried.")
+            ),
+            Is.Null
+        );
         Assert.That(NativeScrollInput.Windows.LoadTouchpadRegistration(123, (_, _) => 0, (_, _) => 0), Is.Null);
     }
 
@@ -59,7 +72,12 @@ public class NativeScrollInputTests
         var target = new Border { Background = Brushes.Transparent };
         var sibling = new Border { Background = Brushes.Transparent };
         var panel = new StackPanel { Children = { target, sibling } };
-        var window = new Window { Content = panel, Width = 300, Height = 200 };
+        var window = new Window
+        {
+            Content = panel,
+            Width = 300,
+            Height = 200,
+        };
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         using var otherPointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         window.Show();
@@ -71,38 +89,85 @@ public class NativeScrollInputTests
             PointerWheelEventArgs WheelOn(Visual source, IPointer p, bool isInertial = false) =>
                 new(source, p, window, default, 1, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1))
                 {
-                    IsInertial = isInertial
+                    IsInertial = isInertial,
                 };
 
             Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.False);
 
-            target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            target.RaiseEvent(
+                new PointerTouchPadWheelGestureStartedEventArgs(
+                    target,
+                    pointer,
+                    window,
+                    default,
+                    1,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    isInertial: false
+                )
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.True);
-                Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(sibling, pointer)), Is.False,
-                    "Events on a different source do not belong to the latched gesture.");
-                Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, otherPointer)), Is.False,
-                    "Events from a different pointer do not belong to the latched gesture.");
+                Assert.That(
+                    NativeScrollInput.UsesGestureAxes(WheelOn(sibling, pointer)),
+                    Is.False,
+                    "Events on a different source do not belong to the latched gesture."
+                );
+                Assert.That(
+                    NativeScrollInput.UsesGestureAxes(WheelOn(target, otherPointer)),
+                    Is.False,
+                    "Events from a different pointer do not belong to the latched gesture."
+                );
             });
 
-            target.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
-                target, pointer, window, default, 2, PointerPointProperties.None, KeyModifiers.None));
+            target.RaiseEvent(
+                new PointerTouchPadWheelGestureEndedEventArgs(
+                    target,
+                    pointer,
+                    window,
+                    default,
+                    2,
+                    PointerPointProperties.None,
+                    KeyModifiers.None
+                )
+            );
             Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.False);
 
-            target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                target, pointer, window, default, 3, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            target.RaiseEvent(
+                new PointerTouchPadWheelGestureStartedEventArgs(
+                    target,
+                    pointer,
+                    window,
+                    default,
+                    3,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    isInertial: false
+                )
+            );
             Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.True);
 
-            target.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
-                target, pointer, window, default, 4, PointerPointProperties.None, KeyModifiers.None)
-            {
-                IsCanceled = true
-            });
+            target.RaiseEvent(
+                new PointerTouchPadWheelGestureEndedEventArgs(
+                    target,
+                    pointer,
+                    window,
+                    default,
+                    4,
+                    PointerPointProperties.None,
+                    KeyModifiers.None
+                )
+                {
+                    IsCanceled = true,
+                }
+            );
             Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -111,39 +176,98 @@ public class NativeScrollInputTests
         var target = new Border { Background = Brushes.Transparent };
         target.AddHandler(InputElement.PointerTouchPadWheelGestureStartedEvent, (_, e) => e.Handled = true);
         target.AddHandler(InputElement.PointerTouchPadWheelGestureEndedEvent, (_, e) => e.Handled = true);
-        var window = new Window { Content = target, Width = 200, Height = 200 };
+        var window = new Window
+        {
+            Content = target,
+            Width = 200,
+            Height = 200,
+        };
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         window.Show();
         try
         {
             using IDisposable? _ = NativeScrollInput.Attach(window);
-            var wheel = new PointerWheelEventArgs(target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1));
+            var wheel = new PointerWheelEventArgs(
+                target,
+                pointer,
+                window,
+                default,
+                1,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                new Vector(0, -1)
+            );
 
-            target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            target.RaiseEvent(
+                new PointerTouchPadWheelGestureStartedEventArgs(
+                    target,
+                    pointer,
+                    window,
+                    default,
+                    1,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    isInertial: false
+                )
+            );
             Assert.That(NativeScrollInput.UsesGestureAxes(wheel), Is.True);
 
-            target.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
-                target, pointer, window, default, 2, PointerPointProperties.None, KeyModifiers.None));
+            target.RaiseEvent(
+                new PointerTouchPadWheelGestureEndedEventArgs(
+                    target,
+                    pointer,
+                    window,
+                    default,
+                    2,
+                    PointerPointProperties.None,
+                    KeyModifiers.None
+                )
+            );
             Assert.That(NativeScrollInput.UsesGestureAxes(wheel), Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
     public void Inertial_wheel_events_use_gesture_axes_and_detaching_or_disposing_clears_active_gesture()
     {
         var target = new Border { Background = Brushes.Transparent };
-        var window = new Window { Content = target, Width = 200, Height = 200 };
+        var window = new Window
+        {
+            Content = target,
+            Width = 200,
+            Height = 200,
+        };
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         window.Show();
         try
         {
-            var inertialWheel = new PointerWheelEventArgs(target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1))
+            var inertialWheel = new PointerWheelEventArgs(
+                target,
+                pointer,
+                window,
+                default,
+                1,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                new Vector(0, -1)
+            )
             {
-                IsInertial = true
+                IsInertial = true,
             };
-            var normalWheel = new PointerWheelEventArgs(target, pointer, window, default, 2, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1));
+            var normalWheel = new PointerWheelEventArgs(
+                target,
+                pointer,
+                window,
+                default,
+                2,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                new Vector(0, -1)
+            );
 
             Assert.That(NativeScrollInput.UsesGestureAxes(inertialWheel), Is.True);
             Assert.That(NativeScrollInput.UsesGestureAxes(normalWheel), Is.False);
@@ -152,8 +276,18 @@ public class NativeScrollInputTests
             IDisposable? second = NativeScrollInput.Attach(window);
             try
             {
-                target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                    target, pointer, window, default, 3, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+                target.RaiseEvent(
+                    new PointerTouchPadWheelGestureStartedEventArgs(
+                        target,
+                        pointer,
+                        window,
+                        default,
+                        3,
+                        PointerPointProperties.None,
+                        KeyModifiers.None,
+                        isInertial: false
+                    )
+                );
                 Assert.That(NativeScrollInput.UsesGestureAxes(normalWheel), Is.True);
 
                 // Detaching the latched visual without an Ended event must clear the gesture even if re-attached.
@@ -163,8 +297,18 @@ public class NativeScrollInputTests
 
                 // Releasing one of two owners keeps tracking active until the last owner disposes.
                 first!.Dispose();
-                target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                    target, pointer, window, default, 4, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+                target.RaiseEvent(
+                    new PointerTouchPadWheelGestureStartedEventArgs(
+                        target,
+                        pointer,
+                        window,
+                        default,
+                        4,
+                        PointerPointProperties.None,
+                        KeyModifiers.None,
+                        isInertial: false
+                    )
+                );
                 Assert.That(NativeScrollInput.UsesGestureAxes(normalWheel), Is.True);
 
                 second!.Dispose();
@@ -176,7 +320,10 @@ public class NativeScrollInputTests
                 second?.Dispose();
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -190,44 +337,94 @@ public class NativeScrollInputTests
     [TestCase(KnownPointerWheelPlatformDeltaFormats.Win32, PointerWheelPlatformDeltaUnit.Value120, false)]
     [TestCase("", PointerWheelPlatformDeltaUnit.None, false)]
     public void Platform_delta_info_identifies_linux_continuous_scroll_without_misclassifying_other_platforms(
-        string format, PointerWheelPlatformDeltaUnit unit, bool expected)
+        string format,
+        PointerWheelPlatformDeltaUnit unit,
+        bool expected
+    )
     {
         var target = new Border { Background = Brushes.Transparent };
-        var window = new Window { Content = target, Width = 200, Height = 200 };
+        var window = new Window
+        {
+            Content = target,
+            Width = 200,
+            Height = 200,
+        };
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         window.Show();
         try
         {
             using IDisposable? _ = NativeScrollInput.Attach(window);
-            var e = new PointerWheelEventArgs(target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1))
+            var e = new PointerWheelEventArgs(
+                target,
+                pointer,
+                window,
+                default,
+                1,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                new Vector(0, -1)
+            )
             {
-                PlatformDeltaInfo = new PointerWheelPlatformDeltaInfo(format, new Vector(0, -1), unit)
+                PlatformDeltaInfo = new PointerWheelPlatformDeltaInfo(format, new Vector(0, -1), unit),
             };
             Assert.That(NativeScrollInput.UsesGestureAxes(e), Is.EqualTo(expected));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
     public void MacOS_line_wheel_does_not_use_gesture_axes_even_if_a_gesture_was_started()
     {
         var target = new Border { Background = Brushes.Transparent };
-        var window = new Window { Content = target, Width = 200, Height = 200 };
+        var window = new Window
+        {
+            Content = target,
+            Width = 200,
+            Height = 200,
+        };
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         window.Show();
         try
         {
             using IDisposable? _ = NativeScrollInput.Attach(window);
-            target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
-                target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
-            var lineWheel = new PointerWheelEventArgs(target, pointer, window, default, 2, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1))
+            target.RaiseEvent(
+                new PointerTouchPadWheelGestureStartedEventArgs(
+                    target,
+                    pointer,
+                    window,
+                    default,
+                    1,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    isInertial: false
+                )
+            );
+            var lineWheel = new PointerWheelEventArgs(
+                target,
+                pointer,
+                window,
+                default,
+                2,
+                PointerPointProperties.None,
+                KeyModifiers.None,
+                new Vector(0, -1)
+            )
             {
                 PlatformDeltaInfo = new PointerWheelPlatformDeltaInfo(
-                    KnownPointerWheelPlatformDeltaFormats.MacOS, new Vector(0, -1), PointerWheelPlatformDeltaUnit.Lines)
+                    KnownPointerWheelPlatformDeltaFormats.MacOS,
+                    new Vector(0, -1),
+                    PointerWheelPlatformDeltaUnit.Lines
+                ),
             };
             Assert.That(NativeScrollInput.UsesGestureAxes(lineWheel), Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -240,15 +437,36 @@ public class NativeScrollInputTests
         {
             foreach (object? source in new object?[] { null, new object(), detached })
             {
-                var e = new PointerWheelEventArgs(source, pointer, detached, default, 1, default, KeyModifiers.None, new Vector(0, 1));
+                var e = new PointerWheelEventArgs(
+                    source,
+                    pointer,
+                    detached,
+                    default,
+                    1,
+                    default,
+                    KeyModifiers.None,
+                    new Vector(0, 1)
+                );
                 Assert.That(NativeScrollInput.UsesGestureAxes(e), Is.False);
             }
             window.Show();
             window.Close();
-            var closedEvent = new PointerWheelEventArgs(window, pointer, window, default, 1, default, KeyModifiers.None, new Vector(0, 1));
+            var closedEvent = new PointerWheelEventArgs(
+                window,
+                pointer,
+                window,
+                default,
+                1,
+                default,
+                KeyModifiers.None,
+                new Vector(0, 1)
+            );
             Assert.That(NativeScrollInput.UsesGestureAxes(closedEvent), Is.False);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -257,13 +475,23 @@ public class NativeScrollInputTests
         bool registered = false;
         int registrations = 0;
         int removals = 0;
-        var view = new TimelineTabView(_ => false, _ => NativeScrollInput.Windows.RegisterInput(enable =>
-        {
-            registered = enable;
-            if (enable) registrations++;
-            else removals++;
-            return true;
-        }, () => { }, () => { }));
+        var view = new TimelineTabView(
+            _ => false,
+            _ =>
+                NativeScrollInput.Windows.RegisterInput(
+                    enable =>
+                    {
+                        registered = enable;
+                        if (enable)
+                            registrations++;
+                        else
+                            removals++;
+                        return true;
+                    },
+                    () => { },
+                    () => { }
+                )
+        );
         var first = new Window { Content = view };
         var second = new Window();
         try
@@ -298,15 +526,22 @@ public class NativeScrollInputTests
     {
         List<string> calls = [];
         bool registered = false;
-        IDisposable? registration = NativeScrollInput.Windows.RegisterInput(enable =>
-        {
-            calls.Add(enable ? "register" : "unregister");
-            registered = enable;
-            return true;
-        }, () => calls.Add("hook"), () => calls.Add("unhook"));
+        IDisposable? registration = NativeScrollInput.Windows.RegisterInput(
+            enable =>
+            {
+                calls.Add(enable ? "register" : "unregister");
+                registered = enable;
+                return true;
+            },
+            () => calls.Add("hook"),
+            () => calls.Add("unhook")
+        );
 
         calls.Add("dispatch");
-        uint? recordedSource = !registered ? 0x02u : deviceType < 0 ? null : (uint)deviceType;
+        uint? recordedSource =
+            !registered ? 0x02u
+            : deviceType < 0 ? null
+            : (uint)deviceType;
         bool result = NativeScrollInput.Windows.IsTouchpadScroll(() =>
         {
             calls.Add("query");
@@ -327,13 +562,27 @@ public class NativeScrollInputTests
     public void Windows_does_not_unregister_when_registration_is_unavailable_or_fails()
     {
         List<string> calls = [];
-        Assert.That(NativeScrollInput.Windows.RegisterInput(null, () => calls.Add("hook"), () => calls.Add("unhook")), Is.Null);
+        Assert.That(
+            NativeScrollInput.Windows.RegisterInput(null, () => calls.Add("hook"), () => calls.Add("unhook")),
+            Is.Null
+        );
         Assert.That(calls, Is.Empty);
-        Assert.That(NativeScrollInput.Windows.RegisterInput(enable =>
-        {
-            Assert.That(enable, Is.True, "Failed registration must not decrement the thread's registration count.");
-            return false;
-        }, () => calls.Add("hook"), () => calls.Add("unhook")), Is.Null);
+        Assert.That(
+            NativeScrollInput.Windows.RegisterInput(
+                enable =>
+                {
+                    Assert.That(
+                        enable,
+                        Is.True,
+                        "Failed registration must not decrement the thread's registration count."
+                    );
+                    return false;
+                },
+                () => calls.Add("hook"),
+                () => calls.Add("unhook")
+            ),
+            Is.Null
+        );
         Assert.That(calls, Is.EqualTo(new[] { "hook", "unhook" }));
     }
 
@@ -343,11 +592,15 @@ public class NativeScrollInputTests
         List<bool> calls = [];
         Assert.Throws<InvalidOperationException>(() =>
         {
-            using IDisposable? registration = NativeScrollInput.Windows.RegisterInput(enable =>
-            {
-                calls.Add(enable);
-                return true;
-            }, () => { }, () => { });
+            using IDisposable? registration = NativeScrollInput.Windows.RegisterInput(
+                enable =>
+                {
+                    calls.Add(enable);
+                    return true;
+                },
+                () => { },
+                () => { }
+            );
             NativeScrollInput.Windows.IsTouchpadScroll(() => throw new InvalidOperationException());
         });
         Assert.That(calls, Is.EqualTo(new[] { true, false }));
@@ -361,13 +614,24 @@ public class NativeScrollInputTests
     {
         bool handled = false;
         int conversions = 0;
-        nint result = NativeScrollInput.Windows.ForwardTouchpadMessage(123, message, 0x12340007, 456,
-            ref handled, id => { Assert.That(id, Is.EqualTo(7)); return 5; }, (hwnd, msg, wParam, lParam) =>
+        nint result = NativeScrollInput.Windows.ForwardTouchpadMessage(
+            123,
+            message,
+            0x12340007,
+            456,
+            ref handled,
+            id =>
+            {
+                Assert.That(id, Is.EqualTo(7));
+                return 5;
+            },
+            (hwnd, msg, wParam, lParam) =>
             {
                 conversions++;
                 Assert.That((hwnd, msg, wParam, lParam), Is.EqualTo(((nint)123, message, (nint)0x12340007, (nint)456)));
                 return 789;
-            });
+            }
+        );
         Assert.Multiple(() =>
         {
             Assert.That(handled, Is.True);
@@ -386,8 +650,15 @@ public class NativeScrollInputTests
     public void Windows_preserves_other_pointer_and_wheel_delivery(uint message, int type)
     {
         bool handled = false;
-        NativeScrollInput.Windows.ForwardTouchpadMessage(0, message, 1, 0, ref handled,
-            _ => type < 0 ? null : (uint)type, (_, _, _, _) => throw new AssertionException("Unexpected gesture conversion."));
+        NativeScrollInput.Windows.ForwardTouchpadMessage(
+            0,
+            message,
+            1,
+            0,
+            ref handled,
+            _ => type < 0 ? null : (uint)type,
+            (_, _, _, _) => throw new AssertionException("Unexpected gesture conversion.")
+        );
         Assert.That(handled, Is.False);
     }
 
@@ -396,32 +667,55 @@ public class NativeScrollInputTests
     [TestCase(0x0008, -45, false, KeyModifiers.None)] // A fine pinch inward.
     [TestCase(0x0000, 30, true, KeyModifiers.None)] // Ctrl reported only by the key state.
     [TestCase(0x000c, 120, false, KeyModifiers.Shift)] // MK_SHIFT | MK_CONTROL keeps Shift.
-    public void Windows_touchpad_zoom_reaches_the_view_as_a_pinch(int keys, int delta, bool controlKey, KeyModifiers modifiers)
+    public void Windows_touchpad_zoom_reaches_the_view_as_a_pinch(
+        int keys,
+        int delta,
+        bool controlKey,
+        KeyModifiers modifiers
+    )
     {
         var target = new Border { Background = Brushes.Transparent };
-        var window = new Window { Content = target, Width = 400, Height = 300 };
+        var window = new Window
+        {
+            Content = target,
+            Width = 400,
+            Height = 300,
+        };
         PointerDeltaEventArgs? pinch = null;
         target.AddHandler(InputElement.PointerTouchPadGestureMagnifyEvent, (_, e) => pinch = e);
         var point = new Point(120, 80);
         ShowForInput(window, point);
         try
         {
-            bool converted = NativeScrollInput.Windows.ConvertTouchpadZoom(window, 0x020a, WheelParam(keys, delta),
-                ScreenParam(window, point), () => 0x10, key => controlKey && key == 0x11, 42);
+            bool converted = NativeScrollInput.Windows.ConvertTouchpadZoom(
+                window,
+                0x020a,
+                WheelParam(keys, delta),
+                ScreenParam(window, point),
+                () => 0x10,
+                key => controlKey && key == 0x11,
+                42
+            );
             Assert.That(converted, Is.True, "The wheel message must not reach Avalonia as well.");
             Assert.That(pinch, Is.Not.Null);
             Assert.Multiple(() =>
             {
                 Assert.That(pinch!.Source, Is.SameAs(target));
-                Assert.That(pinch.Delta.X, Is.EqualTo(Math.Pow(1.2, delta / 120.0) - 1).Within(1e-12),
-                    "A pinch must zoom as far as the same Ctrl + wheel did.");
+                Assert.That(
+                    pinch.Delta.X,
+                    Is.EqualTo(Math.Pow(1.2, delta / 120.0) - 1).Within(1e-12),
+                    "A pinch must zoom as far as the same Ctrl + wheel did."
+                );
                 Assert.That(pinch.Delta.Y, Is.EqualTo(pinch.Delta.X));
                 Assert.That(pinch.GetPosition(window), Is.EqualTo(point));
                 Assert.That(pinch.KeyModifiers, Is.EqualTo(modifiers));
                 Assert.That(pinch.Timestamp, Is.EqualTo(42));
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -434,11 +728,21 @@ public class NativeScrollInputTests
         try
         {
             // Ctrl, Alt and the right Windows key are down.
-            NativeScrollInput.Windows.ConvertTouchpadZoom(window, 0x020a, WheelParam(0x0008, 120),
-                ScreenParam(window, new Point(10, 10)), () => 0x10, key => key is 0x11 or 0x12 or 0x5c, 1);
+            NativeScrollInput.Windows.ConvertTouchpadZoom(
+                window,
+                0x020a,
+                WheelParam(0x0008, 120),
+                ScreenParam(window, new Point(10, 10)),
+                () => 0x10,
+                key => key is 0x11 or 0x12 or 0x5c,
+                1
+            );
             Assert.That(modifiers, Is.EqualTo(KeyModifiers.Alt | KeyModifiers.Meta));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -452,11 +756,25 @@ public class NativeScrollInputTests
         ShowForInput(window, new Point(10, 10));
         try
         {
-            NativeScrollInput.Windows.ConvertTouchpadZoom(window, 0x020a, WheelParam(0x0008, 120),
-                ScreenParam(window, new Point(10, 10)), () => 0x10, _ => false, 1);
-            Assert.That(source, Is.SameAs(parent), "Avalonia routes native pointer input past disabled elements the same way.");
+            NativeScrollInput.Windows.ConvertTouchpadZoom(
+                window,
+                0x020a,
+                WheelParam(0x0008, 120),
+                ScreenParam(window, new Point(10, 10)),
+                () => 0x10,
+                _ => false,
+                1
+            );
+            Assert.That(
+                source,
+                Is.SameAs(parent),
+                "Avalonia routes native pointer input past disabled elements the same way."
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -473,12 +791,22 @@ public class NativeScrollInputTests
         ShowForInput(window, new Point(10, 10));
         try
         {
-            bool converted = NativeScrollInput.Windows.ConvertTouchpadZoom(window, message, WheelParam(keys, 120),
-                ScreenParam(window, new Point(10, 10)), () => deviceType < 0 ? null : (uint)deviceType, _ => false, 1);
+            bool converted = NativeScrollInput.Windows.ConvertTouchpadZoom(
+                window,
+                message,
+                WheelParam(keys, 120),
+                ScreenParam(window, new Point(10, 10)),
+                () => deviceType < 0 ? null : (uint)deviceType,
+                _ => false,
+                1
+            );
             Assert.That(converted, Is.False);
             Assert.That(pinches, Is.Zero);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // WM_MOUSEWHEEL packs the key flags and the wheel delta into wParam, and the screen position into lParam.
@@ -499,6 +827,10 @@ public class NativeScrollInputTests
             HeadlessTestHelpers.Render();
         }
 
-        Assert.That(window.InputHitTest(point, enabledElementsOnly: false), Is.Not.Null, "The window never rendered a frame.");
+        Assert.That(
+            window.InputHitTest(point, enabledElementsOnly: false),
+            Is.Not.Null,
+            "The window never rendered a frame."
+        );
     }
 }

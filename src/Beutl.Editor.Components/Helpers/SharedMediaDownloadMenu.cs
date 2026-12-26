@@ -13,18 +13,15 @@ internal static class SharedMediaDownloadMenu
         FAMenuFlyout menu,
         IReadOnlyList<string> destinations,
         Action<string> downloadTo,
-        Action chooseOther)
+        Action chooseOther
+    )
     {
         ArgumentNullException.ThrowIfNull(menu);
         ArgumentNullException.ThrowIfNull(destinations);
         ArgumentNullException.ThrowIfNull(downloadTo);
         ArgumentNullException.ThrowIfNull(chooseOther);
         menu.Items.Clear();
-        menu.Items.Add(new FAMenuFlyoutItem
-        {
-            Text = Strings.SharedMediaFolder_DownloadTo,
-            IsEnabled = false,
-        });
+        menu.Items.Add(new FAMenuFlyoutItem { Text = Strings.SharedMediaFolder_DownloadTo, IsEnabled = false });
         IReadOnlyList<string> labels = FormatDestinations(destinations);
         for (int i = 0; i < destinations.Count; i++)
         {
@@ -78,8 +75,11 @@ internal static class SharedMediaDownloadMenu
             return path;
 
         string root = Path.GetPathRoot(path) ?? string.Empty;
-        string[] names = path[root.Length..].Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        string[] names = path[root.Length..]
+            .Split(
+                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                StringSplitOptions.RemoveEmptyEntries
+            );
         if (names.Length < 3)
             return path;
 

@@ -2,7 +2,6 @@
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
-
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering.Failure;
@@ -23,8 +22,7 @@ public sealed class DeferredCallbackFailureTests
     [TestCase(GuardedCanvasViolation.NativeTarget)]
     [TestCase(GuardedCanvasViolation.HiddenAllocation)]
     [TestCase(GuardedCanvasViolation.HiddenFlush)]
-    public void GuardedCallbackCanvas_RejectsAuthorEscapeHatchesWithoutLeakingTargets(
-        GuardedCanvasViolation violation)
+    public void GuardedCallbackCanvas_RejectsAuthorEscapeHatchesWithoutLeakingTargets(GuardedCanvasViolation violation)
     {
         using var node = new GuardedCanvasViolationNode(violation);
         var factory = new FailureTestTargetFactory();
@@ -37,7 +35,10 @@ public sealed class DeferredCallbackFailureTests
             Assert.That(node.CallbackEntries, Is.EqualTo(1));
             Assert.That(renderer.TargetPoolStatistics.LeasedTargets, Is.Zero);
             Assert.That(node.Cache.IsCached, Is.False);
-            Assert.That(factory.Targets, Has.All.Matches<FailureTestRenderTarget>(target => target is { IsDisposed: false }));
+            Assert.That(
+                factory.Targets,
+                Has.All.Matches<FailureTestRenderTarget>(target => target is { IsDisposed: false })
+            );
         });
     }
 
@@ -47,8 +48,7 @@ public sealed class DeferredCallbackFailureTests
     [TestCase(GeometryFailure.InvalidShrink)]
     [TestCase(GeometryFailure.SecondCanvasOpen)]
     [TestCase(GeometryFailure.UseAfterCanvasClose)]
-    public void GeometryDeferredPhases_PreserveTheFirstFailureAndInvalidateTheSession(
-        GeometryFailure failurePoint)
+    public void GeometryDeferredPhases_PreserveTheFirstFailureAndInvalidateTheSession(GeometryFailure failurePoint)
     {
         using var node = new GeometryFailureNode(failurePoint);
         using var renderer = FailureTestSupport.CreateRenderer(node, useRenderCache: false);
@@ -63,7 +63,8 @@ public sealed class DeferredCallbackFailureTests
             () => renderer.Rasterize(),
             failurePoint == GeometryFailure.Callback
                 ? Throws.TypeOf(expectedType).And.Message.EqualTo("geometry-callback-primary")
-                : Throws.TypeOf(expectedType));
+                : Throws.TypeOf(expectedType)
+        );
 
         Assert.Multiple(() =>
         {
@@ -81,7 +82,11 @@ public sealed class DeferredCallbackFailureTests
         using var node = new GeometryFailureNode(GeometryFailure.Callback);
         var factory = new FailureTestTargetFactory(failAt: 2);
         using var renderer = FailureTestSupport.CreateRenderer(
-            node, factory, useRenderCache: false, intent: RenderIntent.Delivery);
+            node,
+            factory,
+            useRenderCache: false,
+            intent: RenderIntent.Delivery
+        );
 
         InvalidOperationException? failure = Assert.Throws<RenderTargetAllocationException>(() => renderer.Rasterize());
 
@@ -100,8 +105,7 @@ public sealed class DeferredCallbackFailureTests
     {
         using var node = new GeometryFailureNode(GeometryFailure.Callback);
         var factory = new FailureTestTargetFactory(failAt: 2);
-        using var renderer = FailureTestSupport.CreateRenderer(
-            node, factory, useRenderCache: false);
+        using var renderer = FailureTestSupport.CreateRenderer(node, factory, useRenderCache: false);
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
 
@@ -125,10 +129,12 @@ public sealed class DeferredCallbackFailureTests
             s_bounds,
             PixelRect.FromRect(s_bounds, 1),
             () => throw primary,
-            CallbackCanvasCapability.Draw);
+            CallbackCanvasCapability.Draw
+        );
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => canvas.Use(static _ => { }));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+            canvas.Use(static _ => { })
+        );
 
         Assert.Multiple(() =>
         {
@@ -148,8 +154,9 @@ public sealed class DeferredCallbackFailureTests
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, logicalSize: s_bounds.Size);
         token.EnterCanvas(canvas, facade: null);
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => token.RunAndComplete(() => throw primary));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+            token.RunAndComplete(() => throw primary)
+        );
 
         Assert.Multiple(() =>
         {
@@ -166,8 +173,9 @@ public sealed class DeferredCallbackFailureTests
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, logicalSize: s_bounds.Size);
         token.EnterCanvas(canvas, facade: null);
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => token.RunAndComplete(static () => { }));
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() =>
+            token.RunAndComplete(static () => { })
+        );
 
         Assert.Multiple(() =>
         {
@@ -200,17 +208,17 @@ public sealed class DeferredCallbackFailureTests
     [TestCase(DynamicOutputFailure.MissingRequiredOutput)]
     [TestCase(DynamicOutputFailure.ExceedsMaximum)]
     [TestCase(DynamicOutputFailure.OutOfDeclaredBounds)]
-    public void OpaqueDynamicOutputValidation_RejectsInvalidPublicationAtomically(
-        DynamicOutputFailure failurePoint)
+    public void OpaqueDynamicOutputValidation_RejectsInvalidPublicationAtomically(DynamicOutputFailure failurePoint)
     {
         using var node = new DynamicOutputFailureNode(failurePoint);
         using var renderer = FailureTestSupport.CreateRenderer(node, useRenderCache: false);
 
         Exception? failure = Assert.Catch(() => renderer.Rasterize());
 
-        Type expectedType = failurePoint == DynamicOutputFailure.OutOfDeclaredBounds
-            ? typeof(ArgumentException)
-            : typeof(InvalidOperationException);
+        Type expectedType =
+            failurePoint == DynamicOutputFailure.OutOfDeclaredBounds
+                ? typeof(ArgumentException)
+                : typeof(InvalidOperationException);
         string expectedMessage = failurePoint switch
         {
             DynamicOutputFailure.MissingRequiredOutput => "published 0 values outside its declared cardinality [1, 1]",
@@ -261,11 +269,12 @@ public sealed class DeferredCallbackFailureTests
             Assert.That(() => _ = node.Session!.OutputBounds, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = node.Input!.Placement.LogicalBounds, Throws.TypeOf<InvalidOperationException>());
             Assert.That(() => _ = node.Output!.Placement.LogicalBounds, Throws.TypeOf<InvalidOperationException>());
-            Assert.That(() => _ = node.CanvasFacade!.Placement.LogicalBounds, Throws.TypeOf<InvalidOperationException>());
-            Assert.That(node.ImmediateCanvas, Is.Not.Null);
             Assert.That(
-                () => node.ImmediateCanvas!.Clear(),
-                Throws.TypeOf<ObjectDisposedException>());
+                () => _ = node.CanvasFacade!.Placement.LogicalBounds,
+                Throws.TypeOf<InvalidOperationException>()
+            );
+            Assert.That(node.ImmediateCanvas, Is.Not.Null);
+            Assert.That(() => node.ImmediateCanvas!.Clear(), Throws.TypeOf<ObjectDisposedException>());
             Assert.That(renderer.TargetPoolStatistics.LeasedTargets, Is.Zero);
         });
     }
@@ -280,15 +289,15 @@ public sealed class DeferredCallbackFailureTests
     [TestCase(HiddenRendererCall.HitTest, true)]
     public void DeferredCallback_RejectsHiddenRendererLaunchAndClearsTheGuard(
         HiddenRendererCall call,
-        bool constructBeforeCallback)
+        bool constructBeforeCallback
+    )
     {
         using var hiddenRoot = new RectangleRenderNode(s_bounds, Brushes.Resource.White, null);
         using var preconstructed = constructBeforeCallback ? FailureTestSupport.CreateRenderer(hiddenRoot) : null;
         using var node = new HiddenRendererLaunchNode(hiddenRoot, preconstructed, call);
         using var renderer = FailureTestSupport.CreateRenderer(node, useRenderCache: false);
 
-        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(
-            () => renderer.Rasterize());
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() => renderer.Rasterize());
 
         Assert.Multiple(() =>
         {
@@ -298,8 +307,11 @@ public sealed class DeferredCallbackFailureTests
         });
 
         using RenderNodeRenderer outside = preconstructed ?? FailureTestSupport.CreateRenderer(hiddenRoot);
-        Assert.That(() => outside.Measure(), Throws.Nothing,
-            "The execution-callback guard must be cleared even when the callback fails.");
+        Assert.That(
+            () => outside.Measure(),
+            Throws.Nothing,
+            "The execution-callback guard must be cleared even when the callback fails."
+        );
     }
 
     public enum GuardedCanvasViolation
@@ -353,14 +365,14 @@ public sealed class DeferredCallbackFailureTests
     private sealed class HiddenRendererLaunchNode(
         RenderNode hiddenRoot,
         RenderNodeRenderer? preconstructed,
-        HiddenRendererCall call) : RenderNode
+        HiddenRendererCall call
+    ) : RenderNode
     {
         public int CallbackEntries { get; private set; }
 
         public override void Process(RenderNodeContext context)
         {
-            context.Publish(context.OpaqueSource(FailureTestSupport.SourceDescription(
-                ExecuteDeferred)));
+            context.Publish(context.OpaqueSource(FailureTestSupport.SourceDescription(ExecuteDeferred)));
         }
 
         private void ExecuteDeferred(OpaqueRenderSession session)
@@ -378,9 +390,7 @@ public sealed class DeferredCallbackFailureTests
                             renderer.Render(canvas);
                             break;
                         case HiddenRendererCall.Rasterize:
-                            using (renderer.Rasterize())
-                            {
-                            }
+                            using (renderer.Rasterize()) { }
                             break;
                         case HiddenRendererCall.Measure:
                             _ = renderer.Measure();
@@ -408,17 +418,19 @@ public sealed class DeferredCallbackFailureTests
 
         public override void Process(RenderNodeContext context)
         {
-            context.Publish(context.OpaqueSource(FailureTestSupport.SourceDescription(
-                session =>
-                {
-                    CallbackEntries++;
-                    using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
-                    using SKSurface hiddenSurface = SKSurface.Create(new SKImageInfo(1, 1));
-                    output.Canvas.Use(canvas => InvokeViolation(canvas, hiddenSurface));
-                    session.Publish(output);
-                })));
+            context.Publish(
+                context.OpaqueSource(
+                    FailureTestSupport.SourceDescription(session =>
+                    {
+                        CallbackEntries++;
+                        using OpaqueRenderOutput output = session.CreateOutput(s_bounds);
+                        using SKSurface hiddenSurface = SKSurface.Create(new SKImageInfo(1, 1));
+                        output.Canvas.Use(canvas => InvokeViolation(canvas, hiddenSurface));
+                        session.Publish(output);
+                    })
+                )
+            );
         }
-
 
         private void InvokeViolation(ImmediateCanvas canvas, SKSurface hiddenSurface)
         {
@@ -450,14 +462,10 @@ public sealed class DeferredCallbackFailureTests
                         canvas.PushPaint(paint).Dispose();
                     break;
                 case GuardedCanvasViolation.NativeTarget:
-                    using (RenderTarget.GetRenderTarget(canvas))
-                    {
-                    }
+                    using (RenderTarget.GetRenderTarget(canvas)) { }
                     break;
                 case GuardedCanvasViolation.HiddenAllocation:
-                    using (canvas.CreateExecutionView())
-                    {
-                    }
+                    using (canvas.CreateExecutionView()) { }
                     break;
                 case GuardedCanvasViolation.HiddenFlush:
                     canvas.DrawSurface(hiddenSurface, default);
@@ -502,26 +510,26 @@ public sealed class DeferredCallbackFailureTests
                             session.Canvas.Use(static canvas => canvas.Clear(Colors.Blue));
                             break;
                         case GeometryFailure.UseAfterCanvasClose:
-                            {
-                                ImmediateCanvas? retained = null;
-                                session.Canvas.Use(canvas => retained = canvas);
-                                retained!.Clear();
-                                break;
-                            }
+                        {
+                            ImmediateCanvas? retained = null;
+                            session.Canvas.Use(canvas => retained = canvas);
+                            retained!.Clear();
+                            break;
+                        }
                         default:
                             throw new ArgumentOutOfRangeException();
                     }
                 },
                 RenderBoundsContract.Identity,
                 RenderHitTestContract.AnyInput,
-                requiresReadback: readback);
+                requiresReadback: readback
+            );
             context.Publish(context.Geometry(source, description));
         }
     }
 
-    private sealed class OpaqueTopologyFailureNode(
-        OpaqueTopology topology,
-        InvalidOperationException failure) : RenderNode
+    private sealed class OpaqueTopologyFailureNode(OpaqueTopology topology, InvalidOperationException failure)
+        : RenderNode
     {
         public int FaultingCallbackEntries { get; private set; }
 
@@ -535,12 +543,17 @@ public sealed class DeferredCallbackFailureTests
 
             if (topology == OpaqueTopology.Source)
             {
-                context.Publish(context.OpaqueSource(OpaqueRenderDescription.CreateRequestLocal(
-                    Fail,
-                    OpaqueRenderBoundsContract.Source(s_bounds),
-                    RenderHitTestContract.OutputBounds,
-                    RenderValueCardinality.Single,
-                    RenderScaleContract.MaterializeAtWorkingScale)));
+                context.Publish(
+                    context.OpaqueSource(
+                        OpaqueRenderDescription.CreateRequestLocal(
+                            Fail,
+                            OpaqueRenderBoundsContract.Source(s_bounds),
+                            RenderHitTestContract.OutputBounds,
+                            RenderValueCardinality.Single,
+                            RenderScaleContract.MaterializeAtWorkingScale
+                        )
+                    )
+                );
                 return;
             }
 
@@ -552,7 +565,8 @@ public sealed class DeferredCallbackFailureTests
                     OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                     RenderHitTestContract.AnyInput,
                     RenderValueCardinality.Single,
-                    RenderScaleContract.PreserveInputSupply);
+                    RenderScaleContract.PreserveInputSupply
+                );
                 context.Publish(context.OpaqueMap(first, map));
                 return;
             }
@@ -560,14 +574,17 @@ public sealed class DeferredCallbackFailureTests
             RenderFragmentHandle second = context.OpaqueSource(FailureTestSupport.SourceDescription());
             OpaqueRenderDescription many = OpaqueRenderDescription.CreateRequestLocal(
                 Fail,
-                OpaqueRenderBoundsContract.FullInputs(
-                    static bounds => bounds.Aggregate(default(Rect), static (result, value) => result.Union(value))),
+                OpaqueRenderBoundsContract.FullInputs(static bounds =>
+                    bounds.Aggregate(default(Rect), static (result, value) => result.Union(value))
+                ),
                 RenderHitTestContract.AnyInput,
                 topology == OpaqueTopology.Combine ? RenderValueCardinality.Single : RenderValueCardinality.Dynamic,
-                RenderScaleContract.Vector);
-            RenderFragmentHandle output = topology == OpaqueTopology.Combine
-                ? context.OpaqueCombine([first, second], many)
-                : context.OpaqueExpand([first, second], many);
+                RenderScaleContract.Vector
+            );
+            RenderFragmentHandle output =
+                topology == OpaqueTopology.Combine
+                    ? context.OpaqueCombine([first, second], many)
+                    : context.OpaqueExpand([first, second], many);
             context.Publish(output);
         }
     }
@@ -590,17 +607,15 @@ public sealed class DeferredCallbackFailureTests
                         case DynamicOutputFailure.MissingRequiredOutput:
                             return;
                         case DynamicOutputFailure.ExceedsMaximum:
-                            {
-                                using OpaqueRenderOutput first = session.CreateOutput(new Rect(0, 0, 4, 8));
-                                using OpaqueRenderOutput second = session.CreateOutput(new Rect(4, 0, 4, 8));
-                                session.Publish(first);
-                                session.Publish(second);
-                                return;
-                            }
+                        {
+                            using OpaqueRenderOutput first = session.CreateOutput(new Rect(0, 0, 4, 8));
+                            using OpaqueRenderOutput second = session.CreateOutput(new Rect(4, 0, 4, 8));
+                            session.Publish(first);
+                            session.Publish(second);
+                            return;
+                        }
                         case DynamicOutputFailure.OutOfDeclaredBounds:
-                            using (session.CreateOutput(new Rect(-1, 0, 9, 8)))
-                            {
-                            }
+                            using (session.CreateOutput(new Rect(-1, 0, 9, 8))) { }
                             return;
                         default:
                             throw new ArgumentOutOfRangeException();
@@ -611,7 +626,8 @@ public sealed class DeferredCallbackFailureTests
                 failurePoint == DynamicOutputFailure.ExceedsMaximum
                     ? RenderValueCardinality.Range(0, 1)
                     : RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
             context.Publish(context.OpaqueSource(description));
         }
     }
@@ -622,14 +638,14 @@ public sealed class DeferredCallbackFailureTests
 
         public override void Process(RenderNodeContext context)
         {
-            RenderResource<FailureTestDisposable> borrowed = context.Borrow(
-                Borrowed);
+            RenderResource<FailureTestDisposable> borrowed = context.Borrow(Borrowed);
             OpaqueRenderDescription description = OpaqueRenderDescription.CreateRequestLocal(
                 session => session.UseResource(borrowed, static _ => { }),
                 OpaqueRenderBoundsContract.Source(s_bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale);
+                RenderScaleContract.MaterializeAtWorkingScale
+            );
             context.Publish(context.OpaqueSource(description));
         }
     }
@@ -667,7 +683,8 @@ public sealed class DeferredCallbackFailureTests
                 OpaqueRenderBoundsContract.Map(RenderBoundsContract.Identity),
                 RenderHitTestContract.AnyInput,
                 RenderValueCardinality.Single,
-                RenderScaleContract.PreserveInputSupply);
+                RenderScaleContract.PreserveInputSupply
+            );
             context.Publish(context.OpaqueMap(source, map));
         }
     }

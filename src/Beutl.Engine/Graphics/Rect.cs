@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
-
 using Beutl.Converters;
 using Beutl.Utilities;
 
@@ -14,16 +13,16 @@ namespace Beutl.Graphics;
 [TypeConverter(typeof(RectConverter))]
 public readonly struct Rect
     : IEquatable<Rect>,
-      IParsable<Rect>,
-      ISpanParsable<Rect>,
-      ISpanFormattable,
-      IUtf8SpanParsable<Rect>,
-      IUtf8SpanFormattable,
-      IEqualityOperators<Rect, Rect, bool>,
-      IMultiplyOperators<Rect, Vector, Rect>,
-      IMultiplyOperators<Rect, float, Rect>,
-      IDivisionOperators<Rect, Vector, Rect>,
-      ITupleConvertible<Rect, float>
+        IParsable<Rect>,
+        ISpanParsable<Rect>,
+        ISpanFormattable,
+        IUtf8SpanParsable<Rect>,
+        IUtf8SpanFormattable,
+        IEqualityOperators<Rect, Rect, bool>,
+        IMultiplyOperators<Rect, Vector, Rect>,
+        IMultiplyOperators<Rect, float, Rect>,
+        IDivisionOperators<Rect, Vector, Rect>,
+        ITupleConvertible<Rect, float>
 {
     /// <summary>The default homogeneous clipping divisor used by <see cref="TransformToAABB"/>.</summary>
     /// <remarks>
@@ -131,35 +130,22 @@ public readonly struct Rect
 
     public static Rect operator *(Rect rect, Vector scale)
     {
-        return new Rect(
-            rect.X * scale.X,
-            rect.Y * scale.Y,
-            rect.Width * scale.X,
-            rect.Height * scale.Y);
+        return new Rect(rect.X * scale.X, rect.Y * scale.Y, rect.Width * scale.X, rect.Height * scale.Y);
     }
 
     public static Rect operator *(Rect rect, float scale)
     {
-        return new Rect(
-            rect.X * scale,
-            rect.Y * scale,
-            rect.Width * scale,
-            rect.Height * scale);
+        return new Rect(rect.X * scale, rect.Y * scale, rect.Width * scale, rect.Height * scale);
     }
 
     public static Rect operator /(Rect rect, Vector scale)
     {
-        return new Rect(
-            rect.X / scale.X,
-            rect.Y / scale.Y,
-            rect.Width / scale.X,
-            rect.Height / scale.Y);
+        return new Rect(rect.X / scale.X, rect.Y / scale.Y, rect.Width / scale.X, rect.Height / scale.Y);
     }
 
     public bool Contains(Point p)
     {
-        return p.X >= X && p.X <= X + Width &&
-               p.Y >= Y && p.Y <= Y + Height;
+        return p.X >= X && p.X <= X + Width && p.Y >= Y && p.Y <= Y + Height;
     }
 
     /// <summary>
@@ -170,8 +156,7 @@ public readonly struct Rect
     /// <returns>true if the point is in the bounds of the rectangle; otherwise false.</returns>
     public bool ContainsExclusive(Point p)
     {
-        return p.X >= X && p.X < X + Width &&
-               p.Y >= Y && p.Y < Y + Height;
+        return p.X >= X && p.X < X + Width && p.Y >= Y && p.Y < Y + Height;
     }
 
     public bool Contains(Rect r)
@@ -186,11 +171,7 @@ public readonly struct Rect
     /// <returns>The centered rectangle.</returns>
     public Rect CenterRect(Rect rect)
     {
-        return new Rect(
-            X + ((Width - rect.Width) / 2),
-            Y + ((Height - rect.Height) / 2),
-            rect.Width,
-            rect.Height);
+        return new Rect(X + ((Width - rect.Width) / 2), Y + ((Height - rect.Height) / 2), rect.Width, rect.Height);
     }
 
     public Rect Inflate(float thickness)
@@ -200,9 +181,7 @@ public readonly struct Rect
 
     public Rect Inflate(Thickness thickness)
     {
-        return new Rect(
-            new Point(X - thickness.Left, Y - thickness.Top),
-            Size.Inflate(thickness));
+        return new Rect(new Point(X - thickness.Left, Y - thickness.Top), Size.Inflate(thickness));
     }
 
     public Rect Deflate(float thickness)
@@ -212,17 +191,12 @@ public readonly struct Rect
 
     public Rect Deflate(Thickness thickness)
     {
-        return new Rect(
-            new Point(X + thickness.Left, Y + thickness.Top),
-            Size.Deflate(thickness));
+        return new Rect(new Point(X + thickness.Left, Y + thickness.Top), Size.Deflate(thickness));
     }
 
     public bool Equals(Rect other)
     {
-        return X == other.X &&
-               Y == other.Y &&
-               Width == other.Width &&
-               Height == other.Height;
+        return X == other.X && Y == other.Y && Width == other.Width && Height == other.Height;
     }
 
     public override bool Equals(object? obj)
@@ -268,7 +242,7 @@ public readonly struct Rect
             TopLeft.Transform(matrix),
             TopRight.Transform(matrix),
             BottomRight.Transform(matrix),
-            BottomLeft.Transform(matrix)
+            BottomLeft.Transform(matrix),
         ];
 
         return BoundsOf(points);
@@ -284,10 +258,14 @@ public readonly struct Rect
 
         foreach (Point p in points)
         {
-            if (p.X < left) left = p.X;
-            if (p.X > right) right = p.X;
-            if (p.Y < top) top = p.Y;
-            if (p.Y > bottom) bottom = p.Y;
+            if (p.X < left)
+                left = p.X;
+            if (p.X > right)
+                right = p.X;
+            if (p.Y < top)
+                top = p.Y;
+            if (p.Y > bottom)
+                bottom = p.Y;
         }
 
         return new Rect(new Point(left, top), new Point(right, bottom));
@@ -327,7 +305,10 @@ public readonly struct Rect
         if (!float.IsFinite(nearPlane) || nearPlane <= 0f)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(nearPlane), nearPlane, "The near plane must be finite and positive.");
+                nameof(nearPlane),
+                nearPlane,
+                "The near plane must be finite and positive."
+            );
         }
 
         if (!matrix.ContainsPerspective())
@@ -341,8 +322,10 @@ public readonly struct Rect
         {
             float w = matrix.GetTransformDivisor(corners[i]);
             divisors[i] = w;
-            if (w < min) min = w;
-            if (w > max) max = w;
+            if (w < min)
+                min = w;
+            if (w > max)
+                max = w;
         }
 
         // One divisor sign at the corners keeps the singularity outside, but a corner nearer than the cutoff still maps
@@ -389,9 +372,14 @@ public readonly struct Rect
     {
         Rect rect = this;
 
-        if (float.IsNaN(rect.Right) || float.IsNaN(rect.Bottom) ||
-            float.IsNaN(rect.X) || float.IsNaN(rect.Y) ||
-            float.IsNaN(Height) || float.IsNaN(Width))
+        if (
+            float.IsNaN(rect.Right)
+            || float.IsNaN(rect.Bottom)
+            || float.IsNaN(rect.X)
+            || float.IsNaN(rect.Y)
+            || float.IsNaN(Height)
+            || float.IsNaN(Width)
+        )
         {
             return Empty;
         }
@@ -502,13 +490,12 @@ public readonly struct Rect
 
     public static Rect Parse(ReadOnlySpan<char> s, IFormatProvider? provider)
     {
-        using var tokenizer = new RefStringTokenizer(s, provider ?? CultureInfo.InvariantCulture, exceptionMessage: "Invalid Rect.");
-        return new Rect(
-            tokenizer.ReadSingle(),
-            tokenizer.ReadSingle(),
-            tokenizer.ReadSingle(),
-            tokenizer.ReadSingle()
+        using var tokenizer = new RefStringTokenizer(
+            s,
+            provider ?? CultureInfo.InvariantCulture,
+            exceptionMessage: "Invalid Rect."
         );
+        return new Rect(tokenizer.ReadSingle(), tokenizer.ReadSingle(), tokenizer.ReadSingle(), tokenizer.ReadSingle());
     }
 
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out Rect result)
@@ -525,10 +512,20 @@ public readonly struct Rect
         }
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
-        return MemoryExtensions.TryWrite(destination, provider, $"{X}{separator} {Y}{separator} {Width}{separator} {Height}", out charsWritten);
+        return MemoryExtensions.TryWrite(
+            destination,
+            provider,
+            $"{X}{separator} {Y}{separator} {Width}{separator} {Height}",
+            out charsWritten
+        );
     }
 
     public string ToString(string? format, IFormatProvider? formatProvider)
@@ -591,9 +588,19 @@ public readonly struct Rect
         }
     }
 
-    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         char separator = TokenizerHelper.GetSeparatorFromFormatProvider(provider);
-        return Utf8.TryWrite(utf8Destination, provider, $"{X}{separator} {Y}{separator} {Width}{separator} {Height}", out bytesWritten);
+        return Utf8.TryWrite(
+            utf8Destination,
+            provider,
+            $"{X}{separator} {Y}{separator} {Width}{separator} {Height}",
+            out bytesWritten
+        );
     }
 }

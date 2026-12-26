@@ -28,7 +28,10 @@ internal static class NativeProofKey
             }
             catch (Exception ex)
             {
-                s_logger.LogInformation(ex, "This computer has no chip that can hold the key of the sign-in. Beutl makes the key itself.");
+                s_logger.LogInformation(
+                    ex,
+                    "This computer has no chip that can hold the key of the sign-in. Beutl makes the key itself."
+                );
             }
         }
 
@@ -39,17 +42,23 @@ internal static class NativeProofKey
     // Throws when the key cannot sign on this computer.
     public static void Check(string privateKey) => Use(privateKey, static key => SignData(key, []));
 
-    public static string Thumbprint(string privateKey)
-        => Use(privateKey, static key => Hash(JsonSerializer.Serialize(PublicKey(key))));
+    public static string Thumbprint(string privateKey) =>
+        Use(privateKey, static key => Hash(JsonSerializer.Serialize(PublicKey(key))));
 
     // When the chip fails, throws what a caller expects of a request that could not be sent.
     public static async Task<string> SignAsync(
-        string privateKey, HttpMethod method, Uri uri, string? accessToken, CancellationToken cancellationToken)
+        string privateKey,
+        HttpMethod method,
+        Uri uri,
+        string? accessToken,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
             return await Task.Run(() => Sign(privateKey, method, uri, accessToken), cancellationToken)
-                .WaitAsync(cancellationToken).ConfigureAwait(false);
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (CryptographicException ex)
         {
@@ -57,20 +66,32 @@ internal static class NativeProofKey
         }
     }
 
-    public static string Sign(string privateKey, HttpMethod method, Uri uri, string? accessToken = null)
-        => Use(privateKey, key => Sign(key, method, uri, accessToken));
+    public static string Sign(string privateKey, HttpMethod method, Uri uri, string? accessToken = null) =>
+        Use(privateKey, key => Sign(key, method, uri, accessToken));
 
     private static string Sign(ECDsa key, HttpMethod method, Uri uri, string? accessToken)
     {
-        string header = Encode(JsonSerializer.SerializeToUtf8Bytes(new { typ = "dpop+jwt", alg = "ES256", jwk = PublicKey(key) }));
+        string header = Encode(
+            JsonSerializer.SerializeToUtf8Bytes(
+                new
+                {
+                    typ = "dpop+jwt",
+                    alg = "ES256",
+                    jwk = PublicKey(key),
+                }
+            )
+        );
         var claims = new Dictionary<string, object>
         {
             ["htm"] = method.Method,
-            ["htu"] = new UriBuilder(uri) { Query = "", Fragment = "" }.Uri.AbsoluteUri,
+            ["htu"] = new UriBuilder(uri) { Query = "", Fragment = "" }
+                .Uri
+                .AbsoluteUri,
             ["iat"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             ["jti"] = Guid.NewGuid().ToString("N"),
         };
-        if (accessToken is not null) claims["ath"] = Hash(accessToken);
+        if (accessToken is not null)
+            claims["ath"] = Hash(accessToken);
         string payload = Encode(JsonSerializer.SerializeToUtf8Bytes(claims));
         string input = $"{header}.{payload}";
         return $"{input}.{Encode(SignData(key, Encoding.ASCII.GetBytes(input)))}";
@@ -78,7 +99,8 @@ internal static class NativeProofKey
 
     public static string Hash(string value) => Encode(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
-    public static string Encode(ReadOnlySpan<byte> value) => Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    public static string Encode(ReadOnlySpan<byte> value) =>
+        Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     private static T Use<T>(string privateKey, Func<ECDsa, T> use)
     {
@@ -95,10 +117,21 @@ internal static class NativeProofKey
 
     private static byte[] SignData(ECDsa key, byte[] data)
     {
-        byte[] signature = key.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        byte[] signature = key.SignData(
+            data,
+            HashAlgorithmName.SHA256,
+            DSASignatureFormat.IeeeP1363FixedFieldConcatenation
+        );
         // Chromium found that a TPM now and then returns a signature that is wrong. ChipKeys then has it sign again.
         using ECDsa publicKey = ECDsa.Create(key.ExportParameters(false));
-        if (!publicKey.VerifyData(data, signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
+        if (
+            !publicKey.VerifyData(
+                data,
+                signature,
+                HashAlgorithmName.SHA256,
+                DSASignatureFormat.IeeeP1363FixedFieldConcatenation
+            )
+        )
             throw new CryptographicException("The signature does not match the key.");
 
         return signature;
@@ -113,18 +146,32 @@ internal static class NativeProofKey
             try
             {
                 key.ImportPkcs8PrivateKey(bytes, out int read);
-                if (read != bytes.Length || key.KeySize != 256) throw new CryptographicException("Invalid device key.");
+                if (read != bytes.Length || key.KeySize != 256)
+                    throw new CryptographicException("Invalid device key.");
             }
-            finally { CryptographicOperations.ZeroMemory(bytes); }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(bytes);
+            }
             return key;
         }
-        catch { key.Dispose(); throw; }
+        catch
+        {
+            key.Dispose();
+            throw;
+        }
     }
 
     private static object PublicKey(ECDsa key)
     {
         ECParameters parameters = key.ExportParameters(false);
         // RFC 7638 requires lexicographically ordered public JWK members.
-        return new { crv = "P-256", kty = "EC", x = Encode(parameters.Q.X!), y = Encode(parameters.Q.Y!) };
+        return new
+        {
+            crv = "P-256",
+            kty = "EC",
+            x = Encode(parameters.Q.X!),
+            y = Encode(parameters.Q.Y!),
+        };
     }
 }

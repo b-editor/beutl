@@ -23,7 +23,10 @@ public sealed class ElementAccentColorTests
     [TestCase(false, typeof(DrawableGroup), "#ffa062d7")]
     [TestCase(true, typeof(DrawableGroup), "#ffa062d7")]
     public void Apply_edit_generates_an_accent_color_for_new_elements_when_omitted(
-        bool usePatch, Type contentType, string expectedColor)
+        bool usePatch,
+        Type contentType,
+        string expectedColor
+    )
     {
         var scene = new Scene(1920, 1080, "Scene");
         using var session = new AgentToolkitTestSession(scene);
@@ -36,7 +39,8 @@ public sealed class ElementAccentColorTests
         var result = tools.ApplyEdit(
             desired: usePatch ? null : document,
             patch: usePatch ? document : null,
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(scene.Children.Single().AccentColor.Value, Is.EqualTo(Color.Parse(expectedColor)));
@@ -55,7 +59,8 @@ public sealed class ElementAccentColorTests
 
         var result = tools.ApplyEdit(
             patch: new JsonObject { ["Elements"] = new JsonArray(element) },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(scene.Children.Single().AccentColor.Value, Is.EqualTo(color));
@@ -68,17 +73,25 @@ public sealed class ElementAccentColorTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools edits = session.CreateEditTools();
         JsonObject added = CreateElementJson(new RectShape());
-        Assert.That(edits.ApplyEdit(
-            patch: new JsonObject { ["Elements"] = new JsonArray(added) },
-            schemaVersion: SchemaVersion.Current).IsSuccess, Is.True);
+        Assert.That(
+            edits
+                .ApplyEdit(
+                    patch: new JsonObject { ["Elements"] = new JsonArray(added) },
+                    schemaVersion: SchemaVersion.Current
+                )
+                .IsSuccess,
+            Is.True
+        );
         Color color = Colors.Coral;
         JsonObject setColorPatch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = scene.Children.Single().Id.Value.ToString(),
-                [nameof(Element.AccentColor)] = CoreSerializer.SerializeToJsonNode(color)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = scene.Children.Single().Id.Value.ToString(),
+                    [nameof(Element.AccentColor)] = CoreSerializer.SerializeToJsonNode(color),
+                }
+            ),
         };
         Assert.That(edits.ApplyEdit(patch: setColorPatch, schemaVersion: SchemaVersion.Current).IsSuccess, Is.True);
         JsonObject desired = session.Documents.Read(scene);
@@ -103,9 +116,15 @@ public sealed class ElementAccentColorTests
         EditTools tools = session.CreateEditTools();
         JsonObject element = CreateElementJson(new RectShape());
         element.Remove(nameof(Element.AccentColor));
-        Assert.That(tools.ApplyEdit(
-            patch: new JsonObject { ["Elements"] = new JsonArray(element) },
-            schemaVersion: SchemaVersion.Current).IsSuccess, Is.True);
+        Assert.That(
+            tools
+                .ApplyEdit(
+                    patch: new JsonObject { ["Elements"] = new JsonArray(element) },
+                    schemaVersion: SchemaVersion.Current
+                )
+                .IsSuccess,
+            Is.True
+        );
         Color color = Color.Parse("#ffc9ba6f");
 
         Assert.That(session.History.Undo(), Is.True);

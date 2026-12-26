@@ -38,9 +38,7 @@ internal sealed class VulkanValidationErrorLog
     {
         Interlocked.Increment(ref _count);
         _messages.Enqueue(string.IsNullOrEmpty(message) ? "<the layer supplied no message text>" : message);
-        while (_messages.Count > MaxRetainedMessages && _messages.TryDequeue(out _))
-        {
-        }
+        while (_messages.Count > MaxRetainedMessages && _messages.TryDequeue(out _)) { }
     }
 
     /// <summary>
@@ -56,9 +54,7 @@ internal sealed class VulkanValidationErrorLog
 
     internal static string Format(int added, IReadOnlyList<string> retained)
     {
-        IEnumerable<string> relevant = added >= retained.Count
-            ? retained
-            : retained.Skip(retained.Count - added);
+        IEnumerable<string> relevant = added >= retained.Count ? retained : retained.Skip(retained.Count - added);
         string body = string.Join(Environment.NewLine, relevant.Select(static item => "  " + item));
         string header = $"{added} Vulkan validation error(s) were reported";
         if (added > retained.Count)

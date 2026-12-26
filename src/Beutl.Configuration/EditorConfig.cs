@@ -10,7 +10,7 @@ namespace Beutl.Configuration;
 public enum LibraryTabDisplayMode
 {
     Show,
-    Hide
+    Hide,
 }
 
 public enum FrameCacheConfigScale
@@ -28,7 +28,7 @@ public enum FrameCacheConfigColorType
 {
     RGBA,
 
-    YUV
+    YUV,
 }
 
 public enum TimelineAutoScrollMode
@@ -37,14 +37,14 @@ public enum TimelineAutoScrollMode
 
     AlwaysFollow,
 
-    PageScroll
+    PageScroll,
 }
 
 public enum TimelineLayerSize
 {
     Small = 25,
     Medium = 40,
-    Large = 64
+    Large = 64,
 }
 
 // The numbers are what settings files hold. Auto took 0 from None, the default before Auto existed, so a preview left at
@@ -61,7 +61,7 @@ public enum UIToneMappingOperator
     FitToDisplay = 4,
 
     // Clips each channel at what the display shows.
-    None = 5
+    None = 5,
 }
 
 public static class UIToneMappingOperatorExtensions
@@ -85,7 +85,8 @@ public static class UIToneMappingOperatorExtensions
 public sealed partial class EditorConfig : ConfigurationBase
 {
     // The memory the GC may use: the physical memory, or a container's or job's limit when one is set. Half of it.
-    private static readonly double s_defaultFrameCacheMaxSize = (ulong)GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1024d * 1024d) / 2;
+    private static readonly double s_defaultFrameCacheMaxSize =
+        (ulong)GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1024d * 1024d) / 2;
 
     public EditorConfig()
     {
@@ -119,11 +120,13 @@ public sealed partial class EditorConfig : ConfigurationBase
 
     [Display(Name = nameof(SettingsStrings.FrameCacheScale), ResourceType = typeof(SettingsStrings))]
     [SyncScope(SettingSyncScope.PerEnvironment)]
-    public IProperty<FrameCacheConfigScale> FrameCacheScale { get; } = Property.CreateValue(FrameCacheConfigScale.FitToPreviewer);
+    public IProperty<FrameCacheConfigScale> FrameCacheScale { get; } =
+        Property.CreateValue(FrameCacheConfigScale.FitToPreviewer);
 
     [Display(Name = nameof(SettingsStrings.FrameCacheColorType), ResourceType = typeof(SettingsStrings))]
     [SyncScope(SettingSyncScope.PerEnvironment)]
-    public IProperty<FrameCacheConfigColorType> FrameCacheColorType { get; } = Property.CreateValue(FrameCacheConfigColorType.RGBA);
+    public IProperty<FrameCacheConfigColorType> FrameCacheColorType { get; } =
+        Property.CreateValue(FrameCacheConfigColorType.RGBA);
 
     [Display(Name = nameof(SettingsStrings.EnableNodeCache), ResourceType = typeof(SettingsStrings))]
     [SyncScope(SettingSyncScope.PerEnvironment)]
@@ -165,7 +168,8 @@ public sealed partial class EditorConfig : ConfigurationBase
     public IProperty<bool> ShowTimelineThumbnailsByDefault { get; } = Property.CreateValue(true);
 
     [SyncScope(SettingSyncScope.Shared)]
-    public IProperty<TimelineLayerSize> TimelineLayerSize { get; } = Property.CreateValue(Configuration.TimelineLayerSize.Small);
+    public IProperty<TimelineLayerSize> TimelineLayerSize { get; } =
+        Property.CreateValue(Configuration.TimelineLayerSize.Small);
 
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsTimelineSnapEnabled { get; } = Property.CreateValue(true);
@@ -174,11 +178,13 @@ public sealed partial class EditorConfig : ConfigurationBase
     public IProperty<bool> IsRippleEnabled { get; } = Property.CreateValue(false);
 
     [SyncScope(SettingSyncScope.Shared)]
-    public IProperty<TimelineAutoScrollMode> TimelineAutoScrollMode { get; } = Property.CreateValue(Configuration.TimelineAutoScrollMode.PageScroll);
+    public IProperty<TimelineAutoScrollMode> TimelineAutoScrollMode { get; } =
+        Property.CreateValue(Configuration.TimelineAutoScrollMode.PageScroll);
 
     // How the preview and the timeline write times. Timecode tells the frame, which an editor works in.
     [SyncScope(SettingSyncScope.Shared)]
-    public IProperty<TimeDisplayFormat> TimeDisplayFormat { get; } = Property.CreateValue(Configuration.TimeDisplayFormat.Timecode);
+    public IProperty<TimeDisplayFormat> TimeDisplayFormat { get; } =
+        Property.CreateValue(Configuration.TimeDisplayFormat.Timecode);
 
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<UIToneMappingOperator> ToneMappingMode { get; } = Property.CreateValue(UIToneMappingOperator.Auto);
@@ -221,15 +227,20 @@ public sealed partial class EditorConfig : ConfigurationBase
 
     [Display(Name = nameof(Strings.PreviewSource), ResourceType = typeof(Strings))]
     [SyncScope(SettingSyncScope.PerEnvironment)]
-    public IProperty<PreviewSourceMode> PreviewSourceMode { get; } = Property.CreateValue(Configuration.PreviewSourceMode.PreferProxy);
+    public IProperty<PreviewSourceMode> PreviewSourceMode { get; } =
+        Property.CreateValue(Configuration.PreviewSourceMode.PreferProxy);
 
     // Shows or hides every guide in PreviewGuideKinds at once, which is what the editor's guide toggle flips.
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsPreviewGuideEnabled { get; } = Property.CreateValue(false);
 
     [SyncScope(SettingSyncScope.Shared)]
-    public IProperty<PreviewGuideKinds> PreviewGuideKinds { get; } = Property.CreateValue(
-        Configuration.PreviewGuideKinds.TitleSafe | Configuration.PreviewGuideKinds.ActionSafe | Configuration.PreviewGuideKinds.CenterCross);
+    public IProperty<PreviewGuideKinds> PreviewGuideKinds { get; } =
+        Property.CreateValue(
+            Configuration.PreviewGuideKinds.TitleSafe
+                | Configuration.PreviewGuideKinds.ActionSafe
+                | Configuration.PreviewGuideKinds.CenterCross
+        );
 
     // #AARRGGBB, read with Avalonia's Color.TryParse; one that does not parse draws the guides white.
     [SyncScope(SettingSyncScope.Shared)]
@@ -283,15 +294,16 @@ public sealed partial class EditorConfig : ConfigurationBase
     }
 
     [SyncScope(SettingSyncScope.Shared)]
-    public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes { get; } = new()
-    {
-        ["Search"] = LibraryTabDisplayMode.Show,
-        ["Easings"] = LibraryTabDisplayMode.Show,
-        ["Library"] = LibraryTabDisplayMode.Show,
-        ["Effects"] = LibraryTabDisplayMode.Show,
-        ["Transitions"] = LibraryTabDisplayMode.Show,
-        ["Nodes"] = LibraryTabDisplayMode.Hide,
-    };
+    public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes { get; } =
+        new()
+        {
+            ["Search"] = LibraryTabDisplayMode.Show,
+            ["Easings"] = LibraryTabDisplayMode.Show,
+            ["Library"] = LibraryTabDisplayMode.Show,
+            ["Effects"] = LibraryTabDisplayMode.Show,
+            ["Transitions"] = LibraryTabDisplayMode.Show,
+            ["Nodes"] = LibraryTabDisplayMode.Hide,
+        };
 
     // A folder path means nothing on another computer, so each machine keeps its own.
     [SyncScope(SettingSyncScope.NotSynced)]
@@ -300,8 +312,8 @@ public sealed partial class EditorConfig : ConfigurationBase
     /// <summary>
     /// Builds the shared media folders of this machine from the saved name and folder path entries.
     /// </summary>
-    public SharedMediaFoldersType CreateSharedMediaFolders()
-        => new(SharedMediaFolders, SharedMediaFoldersType.Default.DefaultRoot);
+    public SharedMediaFoldersType CreateSharedMediaFolders() =>
+        new(SharedMediaFolders, SharedMediaFoldersType.Default.DefaultRoot);
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
@@ -323,8 +335,10 @@ public sealed partial class EditorConfig : ConfigurationBase
     public override void Deserialize(ICoreSerializationContext context)
     {
         base.Deserialize(context);
-        if (TryReadValue(context, nameof(LibraryTabDisplayModes), out Dictionary<string, LibraryTabDisplayMode>? items)
-            && items != null)
+        if (
+            TryReadValue(context, nameof(LibraryTabDisplayModes), out Dictionary<string, LibraryTabDisplayMode>? items)
+            && items != null
+        )
         {
             // A tab introduced after this config was written has no saved entry, and the
             // view binds per tab id — without the default carried over it resolves nothing.
@@ -342,8 +356,10 @@ public sealed partial class EditorConfig : ConfigurationBase
             }
         }
 
-        if (TryReadValue(context, nameof(SharedMediaFolders), out Dictionary<string, string>? folders)
-            && folders != null)
+        if (
+            TryReadValue(context, nameof(SharedMediaFolders), out Dictionary<string, string>? folders)
+            && folders != null
+        )
         {
             SharedMediaFolders.Clear();
             foreach ((string name, string location) in folders)

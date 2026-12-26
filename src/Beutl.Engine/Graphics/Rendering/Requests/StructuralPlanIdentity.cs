@@ -21,7 +21,8 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
         SkslBackendBudget shaderBudget,
         StructuralFragmentIdentity[] fragments,
         int[] publicationRoots,
-        StructuralCacheBoundaryIdentity[] cacheBoundaries)
+        StructuralCacheBoundaryIdentity[] cacheBoundaries
+    )
     {
         _request = request;
         _shaderBudget = shaderBudget;
@@ -34,7 +35,8 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
         RenderRequestPlanIdentity request,
         RecordedRenderGraph graph,
         SkslBackendBudget shaderBudget,
-        RenderCacheResolution cacheResolution)
+        RenderCacheResolution cacheResolution
+    )
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(shaderBudget);
@@ -51,12 +53,7 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
 
         StructuralCacheBoundaryIdentity[] cacheBoundaries = CreateResolvedBoundaries(cacheResolution, graph);
 
-        return new StructuralPlanIdentity(
-            request,
-            shaderBudget,
-            fragments,
-            publicationRoots,
-            cacheBoundaries);
+        return new StructuralPlanIdentity(request, shaderBudget, fragments, publicationRoots, cacheBoundaries);
     }
 
     /// <summary>
@@ -67,13 +64,16 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
         RenderRequestPlanIdentity request,
         RecordedRenderGraph graph,
         SkslBackendBudget shaderBudget,
-        RenderCacheResolution cacheResolution)
+        RenderCacheResolution cacheResolution
+    )
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(shaderBudget);
-        if (!_request.Equals(request)
+        if (
+            !_request.Equals(request)
             || !_shaderBudget.Equals(shaderBudget)
-            || _fragments.Length != graph.Fragments.Length)
+            || _fragments.Length != graph.Fragments.Length
+        )
         {
             return false;
         }
@@ -102,10 +102,16 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
             if (!IsBoundary(decision.Kind))
                 continue;
 
-            if (boundary == _cacheBoundaries.Length
-                || !_cacheBoundaries[boundary++].Equals(new StructuralCacheBoundaryIdentity(
-                    GetFragmentIndex(decision.Candidate.FragmentId, graph),
-                    decision.Kind)))
+            if (
+                boundary == _cacheBoundaries.Length
+                || !_cacheBoundaries[boundary++]
+                    .Equals(
+                        new StructuralCacheBoundaryIdentity(
+                            GetFragmentIndex(decision.Candidate.FragmentId, graph),
+                            decision.Kind
+                        )
+                    )
+            )
             {
                 return false;
             }
@@ -114,16 +120,15 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
         return boundary == _cacheBoundaries.Length;
     }
 
-    public bool Equals(StructuralPlanIdentity? other)
-        => other is not null
-           && _request.Equals(other._request)
-           && _shaderBudget.Equals(other._shaderBudget)
-           && _fragments.AsSpan().SequenceEqual(other._fragments)
-           && _publicationRoots.AsSpan().SequenceEqual(other._publicationRoots)
-           && _cacheBoundaries.AsSpan().SequenceEqual(other._cacheBoundaries);
+    public bool Equals(StructuralPlanIdentity? other) =>
+        other is not null
+        && _request.Equals(other._request)
+        && _shaderBudget.Equals(other._shaderBudget)
+        && _fragments.AsSpan().SequenceEqual(other._fragments)
+        && _publicationRoots.AsSpan().SequenceEqual(other._publicationRoots)
+        && _cacheBoundaries.AsSpan().SequenceEqual(other._cacheBoundaries);
 
-    public override bool Equals(object? obj)
-        => obj is StructuralPlanIdentity other && Equals(other);
+    public override bool Equals(object? obj) => obj is StructuralPlanIdentity other && Equals(other);
 
     public override int GetHashCode()
     {
@@ -141,7 +146,8 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
 
     private static StructuralCacheBoundaryIdentity[] CreateResolvedBoundaries(
         RenderCacheResolution cacheResolution,
-        RecordedRenderGraph graph)
+        RecordedRenderGraph graph
+    )
     {
         ImmutableArray<RenderCacheDecision> decisions = cacheResolution.Decisions;
         int retained = 0;
@@ -164,14 +170,15 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
 
             boundaries[write++] = new StructuralCacheBoundaryIdentity(
                 GetFragmentIndex(decision.Candidate.FragmentId, graph),
-                decision.Kind);
+                decision.Kind
+            );
         }
 
         return boundaries;
     }
 
-    private static bool IsBoundary(RenderCacheResolutionKind kind)
-        => kind is RenderCacheResolutionKind.Hit or RenderCacheResolutionKind.MissCapture;
+    private static bool IsBoundary(RenderCacheResolutionKind kind) =>
+        kind is RenderCacheResolutionKind.Hit or RenderCacheResolutionKind.MissCapture;
 
     private static int GetFragmentIndex(RenderFragmentId id, RecordedRenderGraph graph)
     {

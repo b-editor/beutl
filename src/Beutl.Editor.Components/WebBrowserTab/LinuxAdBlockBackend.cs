@@ -1,7 +1,6 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-
 using static Beutl.Editor.Components.WebBrowserTab.LinuxWebKit;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
@@ -12,7 +11,9 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
     private nint _manager;
     private nint _filter;
     private bool _enabled;
-    private LinuxAdBlockBackend(Api api, nint manager, nint filter) => (_api, _manager, _filter) = (api, manager, filter);
+
+    private LinuxAdBlockBackend(Api api, nint manager, nint filter) =>
+        (_api, _manager, _filter) = (api, manager, filter);
 
     internal static async Task<IBrowserAdBlockBackend> CreateAsync(nint webView, bool wpe, BrowserAdBlockRules rules)
     {
@@ -24,45 +25,70 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
             string json = await Task.Run(rules.ToWebKitJson);
             string path = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "compiled-ad-filters");
             Directory.CreateDirectory(path);
-            var completion = new TaskCompletionSource<IBrowserAdBlockBackend>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var completion = new TaskCompletionSource<IBrowserAdBlockBackend>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
             await OnGlibAsync(() => BeginCompile(api, webView, path, json, completion));
             return await completion.Task;
         }
-        finally { await OnGlibAsync(() => ObjectUnref(webView)); }
+        finally
+        {
+            await OnGlibAsync(() => ObjectUnref(webView));
+        }
     }
 
-    public Task EnableAsync() => OnGlibAsync(() =>
-    {
-        if (_manager == 0 || _enabled) return;
-        _api.AddFilter(_manager, _filter);
-        _enabled = true;
-    });
+    public Task EnableAsync() =>
+        OnGlibAsync(() =>
+        {
+            if (_manager == 0 || _enabled)
+                return;
+            _api.AddFilter(_manager, _filter);
+            _enabled = true;
+        });
 
     public void Dispose()
     {
-        nint manager = _manager, filter = _filter;
+        nint manager = _manager,
+            filter = _filter;
         _manager = _filter = 0;
-        if (manager == 0) return;
+        if (manager == 0)
+            return;
         _ = OnGlibAsync(() =>
         {
-            if (_enabled) _api.RemoveFilter(manager, filter);
+            if (_enabled)
+                _api.RemoveFilter(manager, filter);
             _api.UnrefFilter(filter);
             ObjectUnref(manager);
         });
     }
 
-    private static unsafe void BeginCompile(Api api, nint webView, string path, string json, TaskCompletionSource<IBrowserAdBlockBackend> completion)
+    private static unsafe void BeginCompile(
+        Api api,
+        nint webView,
+        string path,
+        string json,
+        TaskCompletionSource<IBrowserAdBlockBackend> completion
+    )
     {
         nint manager = ObjectRef(api.GetManager(webView));
         nint store = api.CreateStore(path);
         nint bytes = 0;
-        var state = GCHandle.Alloc(new Compilation(api, manager, store, "beutl-" + Guid.NewGuid().ToString("N"), completion));
+        var state = GCHandle.Alloc(
+            new Compilation(api, manager, store, "beutl-" + Guid.NewGuid().ToString("N"), completion)
+        );
         try
         {
             byte[] utf8 = Encoding.UTF8.GetBytes(json);
-            fixed (byte* source = utf8) bytes = BytesNew((nint)source, (nuint)utf8.Length);
+            fixed (byte* source = utf8)
+                bytes = BytesNew((nint)source, (nuint)utf8.Length);
             var compilation = (Compilation)state.Target!;
-            api.Save(store, compilation.Identifier, bytes, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnCompiled, GCHandle.ToIntPtr(state));
+            api.Save(
+                store,
+                compilation.Identifier,
+                bytes,
+                (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnCompiled,
+                GCHandle.ToIntPtr(state)
+            );
         }
         catch
         {
@@ -71,7 +97,11 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
             ObjectUnref(store);
             throw;
         }
-        finally { if (bytes != 0) BytesUnref(bytes); }
+        finally
+        {
+            if (bytes != 0)
+                BytesUnref(bytes);
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -84,7 +114,8 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
             nint filter = state.Api.Finish(store, result, out nint error);
             if (filter == 0)
             {
-                if (error != 0) ErrorFree(error);
+                if (error != 0)
+                    ErrorFree(error);
                 ObjectUnref(state.Manager);
                 state.Completion.TrySetException(new InvalidDataException("WebKit could not compile the filter list."));
             }
@@ -94,11 +125,24 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
                 state.Completion.TrySetResult(new LinuxAdBlockBackend(state.Api, state.Manager, filter));
             }
         }
-        catch (Exception ex) { state.Completion.TrySetException(ex); }
-        finally { ObjectUnref(state.Store); handle.Free(); }
+        catch (Exception ex)
+        {
+            state.Completion.TrySetException(ex);
+        }
+        finally
+        {
+            ObjectUnref(state.Store);
+            handle.Free();
+        }
     }
 
-    private sealed record Compilation(Api Api, nint Manager, nint Store, string Identifier, TaskCompletionSource<IBrowserAdBlockBackend> Completion);
+    private sealed record Compilation(
+        Api Api,
+        nint Manager,
+        nint Store,
+        string Identifier,
+        TaskCompletionSource<IBrowserAdBlockBackend> Completion
+    );
 
     private sealed unsafe class Api
     {
@@ -106,7 +150,8 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
         internal static readonly Lazy<Api> Wpe = new(() => new(WpeLibraries));
         private readonly nint _library;
         private readonly delegate* unmanaged[Cdecl]<nint, nint> _getManager;
-        private readonly delegate* unmanaged[Cdecl]<nint, nint, void> _addFilter, _removeFilter;
+        private readonly delegate* unmanaged[Cdecl]<nint, nint, void> _addFilter,
+            _removeFilter;
         private readonly delegate* unmanaged[Cdecl]<nint, void> _unrefFilter;
         private readonly delegate* unmanaged[Cdecl]<nint, nint> _newStore;
         private readonly delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void> _save;
@@ -118,31 +163,58 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
             _library = LoadLibrary(libraries);
             _getManager = (delegate* unmanaged[Cdecl]<nint, nint>)Export("webkit_web_view_get_user_content_manager");
             _addFilter = (delegate* unmanaged[Cdecl]<nint, nint, void>)Export("webkit_user_content_manager_add_filter");
-            _removeFilter = (delegate* unmanaged[Cdecl]<nint, nint, void>)Export("webkit_user_content_manager_remove_filter");
+            _removeFilter = (delegate* unmanaged[Cdecl]<nint, nint, void>)Export(
+                "webkit_user_content_manager_remove_filter"
+            );
             _unrefFilter = (delegate* unmanaged[Cdecl]<nint, void>)Export("webkit_user_content_filter_unref");
             _newStore = (delegate* unmanaged[Cdecl]<nint, nint>)Export("webkit_user_content_filter_store_new");
-            _save = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)Export("webkit_user_content_filter_store_save");
-            _finish = (delegate* unmanaged[Cdecl]<nint, nint, nint*, nint>)Export("webkit_user_content_filter_store_save_finish");
-            _removeStored = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, void>)Export("webkit_user_content_filter_store_remove");
+            _save = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)Export(
+                "webkit_user_content_filter_store_save"
+            );
+            _finish = (delegate* unmanaged[Cdecl]<nint, nint, nint*, nint>)Export(
+                "webkit_user_content_filter_store_save_finish"
+            );
+            _removeStored = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, void>)Export(
+                "webkit_user_content_filter_store_remove"
+            );
         }
 
         private nint Export(string name) => NativeLibrary.GetExport(_library, name);
+
         internal nint GetManager(nint view) => _getManager(view);
+
         internal void AddFilter(nint manager, nint filter) => _addFilter(manager, filter);
+
         internal void RemoveFilter(nint manager, nint filter) => _removeFilter(manager, filter);
+
         internal void UnrefFilter(nint filter) => _unrefFilter(filter);
+
         internal nint CreateStore(string path)
         {
             nint text = Marshal.StringToCoTaskMemUTF8(path);
-            try { return _newStore(text); }
-            finally { Marshal.FreeCoTaskMem(text); }
+            try
+            {
+                return _newStore(text);
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(text);
+            }
         }
+
         internal void Save(nint store, string id, nint bytes, nint callback, nint data)
         {
             nint text = Marshal.StringToCoTaskMemUTF8(id);
-            try { _save(store, text, bytes, 0, callback, data); }
-            finally { Marshal.FreeCoTaskMem(text); }
+            try
+            {
+                _save(store, text, bytes, 0, callback, data);
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(text);
+            }
         }
+
         internal nint Finish(nint store, nint result, out nint error)
         {
             nint nativeError = 0;
@@ -150,14 +222,24 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
             error = nativeError;
             return filter;
         }
+
         internal void RemoveStored(nint store, string id)
         {
             nint text = Marshal.StringToCoTaskMemUTF8(id);
-            try { _removeStored(store, text, 0, 0, 0); }
-            finally { Marshal.FreeCoTaskMem(text); }
+            try
+            {
+                _removeStored(store, text, 0, 0, 0);
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(text);
+            }
         }
     }
 
-    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_bytes_new")] private static partial nint BytesNew(nint data, nuint size);
-    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_bytes_unref")] private static partial void BytesUnref(nint value);
+    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_bytes_new")]
+    private static partial nint BytesNew(nint data, nuint size);
+
+    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_bytes_unref")]
+    private static partial void BytesUnref(nint value);
 }

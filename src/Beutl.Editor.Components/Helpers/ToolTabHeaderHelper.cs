@@ -17,9 +17,7 @@ internal static class ToolTabHeaderHelper
             return name;
 
         string? localPath = element?.Uri?.LocalPath;
-        return string.IsNullOrEmpty(localPath)
-            ? string.Empty
-            : Path.GetFileNameWithoutExtension(localPath);
+        return string.IsNullOrEmpty(localPath) ? string.Empty : Path.GetFileNameWithoutExtension(localPath);
     }
 
     public static IObservable<string> ObserveElementLabel(Element? element)
@@ -36,9 +34,11 @@ internal static class ToolTabHeaderHelper
             return Observable.ReturnThenNever(string.Empty);
 
         IObservable<string> elementLabel = ObserveElementLabel(
-            (obj as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true));
+            (obj as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
+        );
 
-        return obj.Name.GetObservable()
+        return obj
+            .Name.GetObservable()
             .CombineLatest(elementLabel, (name, element) => string.IsNullOrWhiteSpace(name) ? element : name);
     }
 }

@@ -19,7 +19,12 @@ public class WsolaTimeStretcherTests
     [TestCase(48000, 1, 4d, 1, 256)]
     [TestCase(48000, 0, 0.5d, 1024, 37)]
     public void FiniteInput_ProducesExactlyTheScaledLength(
-        int sampleRate, int inputFrames, double tempo, int feedFrames, int receiveFrames)
+        int sampleRate,
+        int inputFrames,
+        double tempo,
+        int feedFrames,
+        int receiveFrames
+    )
     {
         var stretcher = new WsolaTimeStretcher(sampleRate, 2) { Tempo = tempo };
         float[] input = Signal(inputFrames, sampleRate);
@@ -158,8 +163,11 @@ public class WsolaTimeStretcherTests
             double energy = 0;
             for (int i = start; i < start + 240; i++)
                 energy += output[i * 2] * output[i * 2];
-            Assert.That(Math.Sqrt(energy / 240), Is.GreaterThan(0.2),
-                "The analysis padding must not become the synthesized sound.");
+            Assert.That(
+                Math.Sqrt(energy / 240),
+                Is.GreaterThan(0.2),
+                "The analysis padding must not become the synthesized sound."
+            );
         }
     }
 
@@ -179,7 +187,11 @@ public class WsolaTimeStretcherTests
         int first = -1;
         for (int i = 0; i < made; i++)
         {
-            if (Math.Abs(output[i * 2]) > 1e-5) { first = i; break; }
+            if (Math.Abs(output[i * 2]) > 1e-5)
+            {
+                first = i;
+                break;
+            }
         }
 
         Assert.That(first, Is.EqualTo((int)Math.Ceiling(120 / tempo)));
@@ -212,8 +224,11 @@ public class WsolaTimeStretcherTests
 
         Assert.That(received, Is.EqualTo((int)Math.Ceiling(feedFrames * feeds / tempo)));
         Assert.That(output, Is.All.Zero);
-        Assert.That(InputBuffer(stretcher).Length, Is.LessThanOrEqualTo(initialCapacity),
-            "Consumed silence must not remain in the input buffer.");
+        Assert.That(
+            InputBuffer(stretcher).Length,
+            Is.LessThanOrEqualTo(initialCapacity),
+            "Consumed silence must not remain in the input buffer."
+        );
     }
 
     [TestCase(0.25)]
@@ -248,7 +263,11 @@ public class WsolaTimeStretcherTests
     [TestCase(4800, 4760, 0.25, 37)]
     [TestCase(1, 0, 0.25, 1)]
     public void ShortAudibleTail_AfterLeadingSilenceProducesTheScaledLength(
-        int inputFrames, int onset, double tempo, int receiveFrames)
+        int inputFrames,
+        int onset,
+        double tempo,
+        int receiveFrames
+    )
     {
         var input = new float[inputFrames * 2];
         for (int i = onset; i < inputFrames; i++)
@@ -260,15 +279,20 @@ public class WsolaTimeStretcherTests
         float[] output = Stretch(stretcher, input, 1024, receiveFrames);
 
         Assert.That(output.Length / 2, Is.EqualTo((int)Math.Ceiling(inputFrames / tempo)));
-        Assert.That(Array.FindIndex(output, value => Math.Abs(value) > 1e-5),
-            Is.EqualTo((int)Math.Ceiling(onset / tempo) * 2));
+        Assert.That(
+            Array.FindIndex(output, value => Math.Abs(value) > 1e-5),
+            Is.EqualTo((int)Math.Ceiling(onset / tempo) * 2)
+        );
         for (int i = 0; i < output.Length / 2; i++)
             Assert.That(output[i * 2 + 1], Is.EqualTo(-output[i * 2]));
         if (inputFrames - onset >= 4)
         {
             for (int i = (int)Math.Ceiling(onset / tempo); i < output.Length / 2; i++)
-                Assert.That(output[i * 2], Is.EqualTo(0.5f).Within(1e-6),
-                    "The short audible region must remain audible after its mapped onset.");
+                Assert.That(
+                    output[i * 2],
+                    Is.EqualTo(0.5f).Within(1e-6),
+                    "The short audible region must remain audible after its mapped onset."
+                );
         }
     }
 
@@ -304,13 +328,17 @@ public class WsolaTimeStretcherTests
         }
     }
 
-    private static float[] InputBuffer(WsolaTimeStretcher stretcher)
-        => (float[])typeof(WsolaTimeStretcher)
-            .GetField("_input", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(stretcher)!;
+    private static float[] InputBuffer(WsolaTimeStretcher stretcher) =>
+        (float[])
+            typeof(WsolaTimeStretcher)
+                .GetField("_input", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(stretcher)!;
 
-    private static double SourcePosition(WsolaTimeStretcher stretcher)
-        => (double)typeof(WsolaTimeStretcher)
-            .GetField("_sourcePosition", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(stretcher)!;
+    private static double SourcePosition(WsolaTimeStretcher stretcher) =>
+        (double)
+            typeof(WsolaTimeStretcher)
+                .GetField("_sourcePosition", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(stretcher)!;
 
     private static float[] Signal(int frames, int sampleRate)
     {

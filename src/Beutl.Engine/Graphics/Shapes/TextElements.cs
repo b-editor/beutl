@@ -9,9 +9,7 @@ public class TextElements : IReadOnlyList<TextElement>, IDisposable
     private readonly TextElement[] _array;
 
     public TextElements(FontManager fonts, IEnumerable<TextElement> items)
-        : this(fonts, items.ToArray())
-    {
-    }
+        : this(fonts, items.ToArray()) { }
 
     internal TextElements(FontManager fonts, TextElement[] array)
     {
@@ -32,7 +30,8 @@ public class TextElements : IReadOnlyList<TextElement>, IDisposable
     /// </remarks>
     public void Dispose()
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
         Lines.Dispose();
         IsDisposed = true;
     }
@@ -68,7 +67,8 @@ public class TextElements : IReadOnlyList<TextElement>, IDisposable
         /// </remarks>
         public void Dispose()
         {
-            if (IsDisposed) return;
+            if (IsDisposed)
+                return;
             if (_formattedTexts is { } texts)
             {
                 foreach (FormattedText item in texts)

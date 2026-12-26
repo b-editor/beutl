@@ -16,8 +16,10 @@ public sealed class PropertyEditorMenuTypeAliasTests
     [TestCase(typeof(Vector3[]), "System.Numerics.Vector3[]")]
     [TestCase(typeof(StrokeEffect.Resource), "Beutl.Graphics.Effects.StrokeEffect.Resource")]
     [TestCase(typeof(ICoreList<GradientStop>), "Beutl.Collections.ICoreList<Beutl.Media.GradientStop>")]
-    [TestCase(typeof(Dictionary<string, List<int>>),
-        "System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<int>>")]
+    [TestCase(
+        typeof(Dictionary<string, List<int>>),
+        "System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<int>>"
+    )]
     public void Types_are_named_as_in_CSharp_code(Type type, string expected)
     {
         Assert.That(PropertyPaths.GetTypeAlias(type), Is.EqualTo(expected));

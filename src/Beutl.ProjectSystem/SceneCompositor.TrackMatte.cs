@@ -10,6 +10,7 @@ namespace Beutl;
 public sealed partial class SceneCompositor
 {
     private readonly ConditionalWeakTable<Element, TrackMattePresenter> _mattePresenters = new();
+
     // Resources are mutable evaluated snapshots. A source includes hidden clips and ignores solo,
     // so reconciling it must not overwrite a transition or portal already collected for output.
     private readonly ConditionalWeakTable<EngineObject, ResourceEntry> _matteResourceCache = new();
@@ -23,18 +24,22 @@ public sealed partial class SceneCompositor
         public Dictionary<int, TrackMatteContent> Sources { get; } = [];
         public HashSet<int> ResolvingSources { get; } = [];
         public HashSet<Element> Evaluating { get; init; } = [];
+
         // Every element collected for a frame with FrameBeneath, at whatever time, so a held side never evaluates one again.
         public HashSet<Element>? Evaluated { get; set; }
     }
 
     private void ApplyTrackMatte(
-        Element element, int? sourceZIndex, CompositorContext context, PooledList<EngineObject.Resource> flow)
+        Element element,
+        int? sourceZIndex,
+        CompositorContext context,
+        PooledList<EngineObject.Resource> flow
+    )
     {
         TrackMatteContent source = sourceZIndex is { } z ? GetMatteSource(z, context) : _emptyMatteSource;
-        TrackMattePresenter presenter = _mattePresenters.GetValue(element, static element => new()
-        {
-            ResolveMatte = context => ((CompositorContext)context).ResolveMatte(element),
-        });
+        TrackMattePresenter presenter = _mattePresenters.GetValue(element, static element =>
+            new() { ResolveMatte = context => ((CompositorContext)context).ResolveMatte(element) }
+        );
         presenter.ZIndex.Value = element.ZIndex.Value;
         presenter.TimeRange.Value = element.Range;
         var resource = (TrackMattePresenter.Resource)GetOrCreateResource(presenter, context);
@@ -46,8 +51,10 @@ public sealed partial class SceneCompositor
     private TrackMatteContent GetMatteSource(int zIndex, CompositorContext parent)
     {
         GraphicsFrameState state = parent.GraphicsState!;
-        if (state.Sources.TryGetValue(zIndex, out TrackMatteContent? source)) return source;
-        if (!state.ResolvingSources.Add(zIndex)) return new TrackMatteContent();
+        if (state.Sources.TryGetValue(zIndex, out TrackMatteContent? source))
+            return source;
+        if (!state.ResolvingSources.Add(zIndex))
+            return new TrackMatteContent();
 
         try
         {
@@ -57,8 +64,14 @@ public sealed partial class SceneCompositor
             SortLayers(state.Time, elements, CompositionTarget.Graphics, ignoreSolo: true);
             using var objects = new PooledList<EngineObject>();
             using var flow = new PooledList<EngineObject.Resource>();
-            var context = new CompositorContext(state.Time, this, flow, elements, CompositionTarget.Graphics,
-                (EvaluationServices)parent.EvaluationServices!)
+            var context = new CompositorContext(
+                state.Time,
+                this,
+                flow,
+                elements,
+                CompositionTarget.Graphics,
+                (EvaluationServices)parent.EvaluationServices!
+            )
             {
                 GraphicsState = state,
                 IsMatteSource = true,

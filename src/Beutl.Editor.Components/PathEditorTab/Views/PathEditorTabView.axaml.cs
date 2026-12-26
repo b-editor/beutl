@@ -30,7 +30,6 @@ public partial class PathEditorTabView : PathEditorViewBase
     private IDisposable? _strokeBindingRevoker;
     private IDisposable? _fillBindingRevoker;
 
-
     public PathEditorTabView()
     {
         InitializeComponent();
@@ -42,13 +41,23 @@ public partial class PathEditorTabView : PathEditorViewBase
         PathEditorInteraction.SetShortcutToolTip(ZoomInButton, "zoomIn", Strings.PathEditor_ZoomIn);
         PathEditorInteraction.SetShortcutToolTip(FitButton, "fitAll", Strings.PathEditor_Fit);
 
-        PointPropertyList.AddHandler(PropertyEditor.ValueChangedEvent, OnInspectorPropertyChanged, handledEventsToo: true);
-        PointPropertyList.AddHandler(PropertyEditor.ValueConfirmedEvent, OnInspectorPropertyChanged, handledEventsToo: true);
+        PointPropertyList.AddHandler(
+            PropertyEditor.ValueChangedEvent,
+            OnInspectorPropertyChanged,
+            handledEventsToo: true
+        );
+        PointPropertyList.AddHandler(
+            PropertyEditor.ValueConfirmedEvent,
+            OnInspectorPropertyChanged,
+            handledEventsToo: true
+        );
         AddHandler(PointerTouchPadGestureMagnifyEvent, OnMagnify);
 
         this.GetObservable(DataContextProperty)
             .Select(v => v as PathEditorTabViewModel)
-            .Select(v => v?.EditorContext.GetService<IPreviewPlayer>()?.AfterRendered ?? Observable.ReturnThenNever(Unit.Default))
+            .Select(v =>
+                v?.EditorContext.GetService<IPreviewPlayer>()?.AfterRendered ?? Observable.ReturnThenNever(Unit.Default)
+            )
             .Switch()
             .CombineLatest(view.GetObservable(PathGeometryControl.FigureProperty))
             .Subscribe(_ =>
@@ -67,22 +76,31 @@ public partial class PathEditorTabView : PathEditorViewBase
             });
         this.GetObservable(BoundsProperty).Subscribe(_ => UpdateResponsiveLayout());
 
-        StrokeToggleButton.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(v => BindToggledBrush(v, ref _strokeBindingRevoker, Shape.StrokeProperty, "AccentFillColorDefaultBrush"));
+        StrokeToggleButton
+            .GetObservable(ToggleButton.IsCheckedProperty)
+            .Subscribe(v =>
+                BindToggledBrush(v, ref _strokeBindingRevoker, Shape.StrokeProperty, "AccentFillColorDefaultBrush")
+            );
 
-        FillToggleButton.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(v => BindToggledBrush(v, ref _fillBindingRevoker, Shape.FillProperty, "ControlFillColorDefaultBrush"));
+        FillToggleButton
+            .GetObservable(ToggleButton.IsCheckedProperty)
+            .Subscribe(v =>
+                BindToggledBrush(v, ref _fillBindingRevoker, Shape.FillProperty, "ControlFillColorDefaultBrush")
+            );
     }
 
-    private void BindToggledBrush(bool? isChecked, ref IDisposable? revoker, StyledProperty<Avalonia.Media.IBrush?> property, string resourceKey)
+    private void BindToggledBrush(
+        bool? isChecked,
+        ref IDisposable? revoker,
+        StyledProperty<Avalonia.Media.IBrush?> property,
+        string resourceKey
+    )
     {
         revoker?.Dispose();
         revoker = null;
         if (isChecked == true)
         {
-            revoker = path.Bind(
-                property,
-                new DynamicResourceExtension(resourceKey));
+            revoker = path.Bind(property, new DynamicResourceExtension(resourceKey));
         }
         else
         {
@@ -110,7 +128,8 @@ public partial class PathEditorTabView : PathEditorViewBase
         Inspector.IsVisible = !compact;
         panel.ColumnDefinitions[1].Width = new GridLength(compact ? 0 : 240);
         _pointSettingsScroll.MaxHeight = Math.Max(80, Bounds.Height - 48);
-        if (compact == _compact) return;
+        if (compact == _compact)
+            return;
         _compact = compact;
         _pointSettingsFlyout.Hide();
         if (compact)
@@ -136,11 +155,15 @@ public partial class PathEditorTabView : PathEditorViewBase
 
     private void UpdatePointProperties()
     {
-        if (DataContext is not PathEditorTabViewModel model) return;
+        if (DataContext is not PathEditorTabViewModel model)
+            return;
         var clock = model.EditorContext.GetRequiredService<IEditorClock>();
         var composition = new CompositionContext(clock.CurrentTime.Value);
-        BtlPoint[] points = GetSelectedAnchors().Select(PathEditorHelper.GetProperty)
-            .Where(p => p != null).Select(p => p!.Evaluate(composition)).ToArray();
+        BtlPoint[] points = GetSelectedAnchors()
+            .Select(PathEditorHelper.GetProperty)
+            .Where(p => p != null)
+            .Select(p => p!.Evaluate(composition))
+            .ToArray();
         _updatingCoordinates = true;
         try
         {
@@ -151,7 +174,10 @@ public partial class PathEditorTabView : PathEditorViewBase
             PointPosition.FirstValue = points.Length == 0 ? 0 : (points.Min(p => p.X) + points.Max(p => p.X)) / 2;
             PointPosition.SecondValue = points.Length == 0 ? 0 : (points.Min(p => p.Y) + points.Max(p => p.Y)) / 2;
         }
-        finally { _updatingCoordinates = false; }
+        finally
+        {
+            _updatingCoordinates = false;
+        }
     }
 
     private void OnInspectorPropertyChanged(object? sender, PropertyEditorValueChangedEventArgs e)
@@ -169,13 +195,17 @@ public partial class PathEditorTabView : PathEditorViewBase
 
     private void OnPointPositionConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (!_updatingCoordinates) Interaction.CommitSelectionPosition();
+        if (!_updatingCoordinates)
+            Interaction.CommitSelectionPosition();
         e.Handled = true;
     }
 
     private Point ViewportCenter => new(canvas.Bounds.Width / 2, canvas.Bounds.Height / 2);
+
     private void ZoomInClicked(object? sender, RoutedEventArgs e) => Zoom(1.2, ViewportCenter);
+
     private void ZoomOutClicked(object? sender, RoutedEventArgs e) => Zoom(1 / 1.2, ViewportCenter);
+
     private void FitClicked(object? sender, RoutedEventArgs e) => Fit(false);
 
     private void UpdateBackgroundGeometry()
@@ -195,9 +225,10 @@ public partial class PathEditorTabView : PathEditorViewBase
                         string s = context.NativeObject.ToSvgPathData();
 
                         var newGeometry = Avalonia.Media.PathGeometry.Parse(s);
-                        newGeometry.FillRule = geometry.FillType == PathFillType.Winding
-                            ? Avalonia.Media.FillRule.NonZero
-                            : Avalonia.Media.FillRule.EvenOdd;
+                        newGeometry.FillRule =
+                            geometry.FillType == PathFillType.Winding
+                                ? Avalonia.Media.FillRule.NonZero
+                                : Avalonia.Media.FillRule.EvenOdd;
                         path.Data = newGeometry;
                     }
                 });
@@ -213,39 +244,57 @@ public partial class PathEditorTabView : PathEditorViewBase
     private void Fit(bool selectionOnly)
     {
         Thumb[] thumbs = selectionOnly ? GetSelectedAnchors() : canvas.Children.OfType<Thumb>().ToArray();
-        if (thumbs.Length == 0 || !Matrix.TryInvert(out var inverse)) return;
+        if (thumbs.Length == 0 || !Matrix.TryInvert(out var inverse))
+            return;
         Point[] points = thumbs.Select(t => inverse.Transform(PathEditorHelper.GetCanvasPosition(t))).ToArray();
-        double left = points.Min(p => p.X), top = points.Min(p => p.Y);
+        double left = points.Min(p => p.X),
+            top = points.Min(p => p.Y);
         double width = Math.Max(1, points.Max(p => p.X) - left);
         double height = Math.Max(1, points.Max(p => p.Y) - top);
         double availableWidth = canvas.Bounds.Width;
-        double scale = Math.Clamp(Math.Min(Math.Max(1, availableWidth - 120) / width,
-            Math.Max(1, canvas.Bounds.Height - 80) / height), 0.05, 64);
-        Matrix = Matrix.CreateTranslation(-left - width / 2, -top - height / 2)
-            * Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(availableWidth / 2, canvas.Bounds.Height / 2);
+        double scale = Math.Clamp(
+            Math.Min(Math.Max(1, availableWidth - 120) / width, Math.Max(1, canvas.Bounds.Height - 80) / height),
+            0.05,
+            64
+        );
+        Matrix =
+            Matrix.CreateTranslation(-left - width / 2, -top - height / 2)
+            * Matrix.CreateScale(scale, scale)
+            * Matrix.CreateTranslation(availableWidth / 2, canvas.Bounds.Height / 2);
     }
 
     private void Zoom(double ratio, Point center)
     {
-        if (ratio == 0) { Matrix = Matrix.Identity; return; }
+        if (ratio == 0)
+        {
+            Matrix = Matrix.Identity;
+            return;
+        }
         double scale = Math.Sqrt(Matrix.M11 * Matrix.M11 + Matrix.M12 * Matrix.M12);
-        if (!double.IsFinite(scale) || scale <= 0) return;
+        if (!double.IsFinite(scale) || scale <= 0)
+            return;
         ratio = Math.Clamp(scale * ratio, 0.05, 64) / scale;
-        Matrix *= Matrix.CreateTranslation(-center.X, -center.Y)
-            * Matrix.CreateScale(ratio, ratio) * Matrix.CreateTranslation(center.X, center.Y);
+        Matrix *=
+            Matrix.CreateTranslation(-center.X, -center.Y)
+            * Matrix.CreateScale(ratio, ratio)
+            * Matrix.CreateTranslation(center.X, center.Y);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        if (!new Rect(canvas.Bounds.Size).Contains(e.GetPosition(canvas))) return;
-        if (SkipUpdatePosition) { e.Handled = true; return; }
+        if (!new Rect(canvas.Bounds.Size).Contains(e.GetPosition(canvas)))
+            return;
+        if (SkipUpdatePosition)
+        {
+            e.Handled = true;
+            return;
+        }
         if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
             Zoom(Math.Pow(1.2, e.Delta.Y), e.GetPosition(canvas));
         else
         {
-            Vector delta = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-                ? new Vector(e.Delta.Y, e.Delta.X) : e.Delta;
+            Vector delta = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? new Vector(e.Delta.Y, e.Delta.X) : e.Delta;
             Matrix *= Matrix.CreateTranslation(delta * 24);
         }
         e.Handled = true;
@@ -253,7 +302,8 @@ public partial class PathEditorTabView : PathEditorViewBase
 
     private void OnMagnify(object? sender, PointerDeltaEventArgs e)
     {
-        if (!new Rect(canvas.Bounds.Size).Contains(e.GetPosition(canvas))) return;
+        if (!new Rect(canvas.Bounds.Size).Contains(e.GetPosition(canvas)))
+            return;
         if (!SkipUpdatePosition && NativeScrollInput.TryGetMagnifyFactor(e, out double factor))
             Zoom(factor, e.GetPosition(canvas));
         e.Handled = true;
@@ -269,7 +319,8 @@ public partial class PathEditorTabView : PathEditorViewBase
     internal Thumb? FindAnchorThumb(PathSegment segment)
     {
         return canvas.Children.FirstOrDefault(v =>
-            ReferenceEquals(v.DataContext, segment) && !v.Classes.Contains("control")) as Thumb;
+                ReferenceEquals(v.DataContext, segment) && !v.Classes.Contains("control")
+            ) as Thumb;
     }
 
     private void ResetZoomClicked(object? sender, RoutedEventArgs e)

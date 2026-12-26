@@ -20,7 +20,10 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
 
     // findView gives the view to show a notification in, on the UI thread and at that moment. Without one the
     // notification goes on to fallback, or is reported as not shown.
-    internal NotificationServiceHandler(Func<INotificationHost?>? findView = null, INotificationService? fallback = null)
+    internal NotificationServiceHandler(
+        Func<INotificationHost?>? findView = null,
+        INotificationService? fallback = null
+    )
     {
         _findView = findView ?? (static () => null);
         _fallback = fallback;
@@ -42,10 +45,12 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
 
     internal async Task ShowCoreAsync(Notification notification)
     {
-        Action closeNotification = CreateOnceCallback(
-            () => InvokeCallback(notification.OnClose, notification, "OnClose"));
-        Action showFailed = CreateOnceCallback(
-            () => InvokeCallback(notification.OnShowFailed, notification, "OnShowFailed"));
+        Action closeNotification = CreateOnceCallback(() =>
+            InvokeCallback(notification.OnClose, notification, "OnClose")
+        );
+        Action showFailed = CreateOnceCallback(() =>
+            InvokeCallback(notification.OnShowFailed, notification, "OnShowFailed")
+        );
         bool shown = false;
 
         try
@@ -67,7 +72,10 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
 
                         _logger.LogWarning(
                             "There is no window to show a notification in (Type={Type}, Title={Title}): {Message}",
-                            notification.Type, notification.Title, notification.Message);
+                            notification.Type,
+                            notification.Title,
+                            notification.Message
+                        );
                         showFailed();
                         return;
                     }
@@ -81,15 +89,15 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     void OnWindowClosed(object? sender, EventArgs e) => dismissed.TrySetResult();
                     window?.Closed += OnWindowClosed;
                     using IDisposable closing = Disposable.Create(() => window?.Closed -= OnWindowClosed);
-                    using CancellationTokenRegistration registration = notification.CancellationToken.Register(
-                        () => Dispatcher.UIThread.Post(() =>
+                    using CancellationTokenRegistration registration = notification.CancellationToken.Register(() =>
+                        Dispatcher.UIThread.Post(() =>
                         {
                             Close(infoBar);
                             dismissed.TrySetResult();
-                        }));
+                        })
+                    );
 
-                    if (await WaitForDismissal(
-                            notification.Expiration ?? TimeSpan.FromSeconds(3), dismissed.Task))
+                    if (await WaitForDismissal(notification.Expiration ?? TimeSpan.FromSeconds(3), dismissed.Task))
                         return;
 
                     if (infoBar.IsPointerOver)
@@ -101,7 +109,8 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     infoBar.IsOpen = false;
                     // FluentAvalonia の FAInfoBar クローズアニメーション完了待ち (≈167ms)
                     await Task.Delay(167);
-                    if (dismissed.Task.IsCompleted) return;
+                    if (dismissed.Task.IsCompleted)
+                        return;
 
                     view.NotificationPanel.Children.Remove(infoBar);
                     view.HiddenNotificationPanel.Children.Add(infoBar);
@@ -110,15 +119,15 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     if (notification.CancellationToken.CanBeCanceled)
                         await dismissed.Task;
                 }
-                catch (OperationCanceledException) when (notification.CancellationToken.IsCancellationRequested)
-                {
-                }
+                catch (OperationCanceledException) when (notification.CancellationToken.IsCancellationRequested) { }
                 catch (Exception e)
                 {
                     _logger.LogError(
                         e,
                         "Failed to show notification (Type={Type}, Title={Title})",
-                        notification.Type, notification.Title);
+                        notification.Type,
+                        notification.Title
+                    );
                     if (!shown)
                     {
                         showFailed();
@@ -126,16 +135,16 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                 }
             });
         }
-        catch (OperationCanceledException) when (notification.CancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (notification.CancellationToken.IsCancellationRequested) { }
         // dispatcher shutdown 等、InvokeAsync 自体の失敗をここで握る
         catch (Exception e)
         {
             _logger.LogError(
                 e,
                 "Failed to dispatch notification (Type={Type}, Title={Title})",
-                notification.Type, notification.Title);
+                notification.Type,
+                notification.Title
+            );
             if (!shown)
             {
                 showFailed();
@@ -143,15 +152,13 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
         }
     }
 
-    internal FAInfoBar BuildInfoBar(
-        Notification notification,
-        TaskCompletionSource dismissed,
-        Action closeNotification)
+    internal FAInfoBar BuildInfoBar(Notification notification, TaskCompletionSource dismissed, Action closeNotification)
     {
         var infoBar = new FAInfoBar
         {
-            [!TemplatedControl.BackgroundProperty] =
-                new DynamicResourceExtension("SolidBackgroundFillColorTertiaryBrush"),
+            [!TemplatedControl.BackgroundProperty] = new DynamicResourceExtension(
+                "SolidBackgroundFillColorTertiaryBrush"
+            ),
             DataContext = notification,
             Title = notification.Title,
             Message = notification.Message,
@@ -164,7 +171,7 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                 NotificationType.Warning => FAInfoBarSeverity.Warning,
                 NotificationType.Error => FAInfoBarSeverity.Error,
                 NotificationType.Information or _ => FAInfoBarSeverity.Informational,
-            }
+            },
         };
 
         infoBar.CloseButtonClick += (s, _) =>
@@ -184,18 +191,11 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
             {
                 if (action.MenuItems is { } menuItems)
                 {
-                    var dropDown = new DropDownButton
-                    {
-                        Content = action.Text,
-                        Margin = new Thickness(4),
-                    };
+                    var dropDown = new DropDownButton { Content = action.Text, Margin = new Thickness(4) };
                     var menu = new FAMenuFlyout();
                     foreach (NotificationAction menuItem in menuItems)
                     {
-                        var flyoutItem = new FAMenuFlyoutItem
-                        {
-                            Text = menuItem.Text,
-                        };
+                        var flyoutItem = new FAMenuFlyoutItem { Text = menuItem.Text };
                         flyoutItem.Click += (_, _) =>
                         {
                             InvokeCallback(menuItem.Callback, notification, "Action");
@@ -214,11 +214,7 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     continue;
                 }
 
-                var actionButton = new Button
-                {
-                    Content = action.Text,
-                    Margin = new Thickness(4)
-                };
+                var actionButton = new Button { Content = action.Text, Margin = new Thickness(4) };
                 actionButton.Click += (_, _) =>
                 {
                     InvokeCallback(action.Callback, notification, "Action");
@@ -265,7 +261,8 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
 
     private void InvokeCallback(Action? callback, Notification notification, string callbackName)
     {
-        if (callback is null) return;
+        if (callback is null)
+            return;
         try
         {
             callback();
@@ -277,7 +274,10 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
             _logger.LogError(
                 e,
                 "Notification {Callback} threw (Type={Type}, Title={Title})",
-                callbackName, notification.Type, notification.Title);
+                callbackName,
+                notification.Type,
+                notification.Title
+            );
         }
     }
 

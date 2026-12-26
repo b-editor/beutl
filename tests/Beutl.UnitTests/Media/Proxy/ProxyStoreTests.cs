@@ -60,7 +60,8 @@ public sealed class ProxyStoreTests
             new PixelSize(480, 270),
             now,
             now,
-            null);
+            null
+        );
 
         Assert.That(() => store.Register(entry), Throws.ArgumentException);
     }
@@ -92,8 +93,13 @@ public sealed class ProxyStoreTests
         store.Register(entry);
         string path = Path.Combine(root, entry.ProxyFileRelative);
         var resolver = new ProxyResolver(store);
-        var resolution = new ProxyResolution(path, entry.Source, entry.Preset,
-            entry.OriginalLogicalFrameSize, entry.ProxyDecodedFrameSize);
+        var resolution = new ProxyResolution(
+            path,
+            entry.Source,
+            entry.Preset,
+            entry.OriginalLogicalFrameSize,
+            entry.ProxyDecodedFrameSize
+        );
         using IDisposable pin = resolver.Pin(resolution);
         using var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
 
@@ -104,7 +110,10 @@ public sealed class ProxyStoreTests
             Assert.That(File.Exists(path), Is.True);
             Assert.That(reader.ReadByte(), Is.EqualTo(5));
             Assert.That(store.GetTotalBytes(), Is.EqualTo(entry.ProxyFileSizeBytes));
-            Assert.That(store.GetTotalBytes(new HashSet<string> { entry.Source.AbsolutePath }), Is.EqualTo(entry.ProxyFileSizeBytes));
+            Assert.That(
+                store.GetTotalBytes(new HashSet<string> { entry.Source.AbsolutePath }),
+                Is.EqualTo(entry.ProxyFileSizeBytes)
+            );
         });
 
         reader.Dispose();
@@ -135,7 +144,10 @@ public sealed class ProxyStoreTests
                 Assert.That(store.TryGet(entry.Source, entry.Preset), Is.Null);
                 Assert.That(File.Exists(path), Is.True);
                 Assert.That(store.GetTotalBytes(), Is.EqualTo(entry.ProxyFileSizeBytes));
-                Assert.That(JsonSerializer.Deserialize<ProxyStoreIndex>(File.ReadAllText(savedIndex), s_jsonOptions)!.Entries, Has.Member(entry));
+                Assert.That(
+                    JsonSerializer.Deserialize<ProxyStoreIndex>(File.ReadAllText(savedIndex), s_jsonOptions)!.Entries,
+                    Has.Member(entry)
+                );
             });
         }
         finally
@@ -191,7 +203,12 @@ public sealed class ProxyStoreTests
         string unrelatedTmpPath = Path.Combine(root, hashDirectory, "clip.tmp.backup.mp4");
         string encodedTmpPath = Path.Combine(root, hashDirectory, $"quarter.{Guid.NewGuid():N}.tmp.mp4");
         string recentEncodedTmpPath = Path.Combine(root, hashDirectory, $"quarter.{Guid.NewGuid():N}.tmp.mp4");
-        string nestedGeneratedLookingTmpPath = Path.Combine(root, "nested", hashDirectory, $"quarter.{Guid.NewGuid():N}.tmp.mp4");
+        string nestedGeneratedLookingTmpPath = Path.Combine(
+            root,
+            "nested",
+            hashDirectory,
+            $"quarter.{Guid.NewGuid():N}.tmp.mp4"
+        );
         Directory.CreateDirectory(Path.GetDirectoryName(nestedGeneratedLookingTmpPath)!);
         File.WriteAllBytes(tmpPath, [1, 2, 3]);
         File.WriteAllBytes(unrelatedTmpPath, [1, 2, 3]);
@@ -233,7 +250,11 @@ public sealed class ProxyStoreTests
         {
             Assert.That(File.Exists(agedBak), Is.False, "an aged interrupted-regenerate backup should be reclaimed");
             Assert.That(File.Exists(recentBak), Is.True, "a recent backup may still be mid-regenerate; do not race it");
-            Assert.That(File.Exists(unrelatedBak), Is.True, "a *.mp4 not matching the backup naming scheme must not be deleted");
+            Assert.That(
+                File.Exists(unrelatedBak),
+                Is.True,
+                "a *.mp4 not matching the backup naming scheme must not be deleted"
+            );
         });
     }
 
@@ -260,8 +281,16 @@ public sealed class ProxyStoreTests
         Assert.Multiple(() =>
         {
             Assert.That(File.Exists(proxyOrphan), Is.False, "an aged untracked proxy-shaped file should be reclaimed");
-            Assert.That(File.Exists(unrelatedTopLevel), Is.True, "an unrelated *.mp4 under the store root must not be deleted");
-            Assert.That(File.Exists(wrongName), Is.True, "an *.mp4 not matching the proxy filename pattern must not be deleted");
+            Assert.That(
+                File.Exists(unrelatedTopLevel),
+                Is.True,
+                "an unrelated *.mp4 under the store root must not be deleted"
+            );
+            Assert.That(
+                File.Exists(wrongName),
+                Is.True,
+                "an *.mp4 not matching the proxy filename pattern must not be deleted"
+            );
         });
     }
 
@@ -289,8 +318,7 @@ public sealed class ProxyStoreTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Assert.That(async () => await store.ReconcileAsync(cts.Token),
-            Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(async () => await store.ReconcileAsync(cts.Token), Throws.InstanceOf<OperationCanceledException>());
     }
 
     [Test]
@@ -329,7 +357,10 @@ public sealed class ProxyStoreTests
         Assert.Multiple(() =>
         {
             Assert.That(ok, Is.True);
-            Assert.That(store.TryGet(generating.Source, generating.Preset)?.GeneratedAtUtc, Is.GreaterThan(generatedAt));
+            Assert.That(
+                store.TryGet(generating.Source, generating.Preset)?.GeneratedAtUtc,
+                Is.GreaterThan(generatedAt)
+            );
         });
     }
 
@@ -409,11 +440,7 @@ public sealed class ProxyStoreTests
     {
         string root = ProxyTestScope.CreateRoot();
         ProxyEntry entry = CreateEntry(root, "hash/quarter.mp4");
-        var oldIndex = new ProxyStoreIndex
-        {
-            Version = 4,
-            Entries = [entry],
-        };
+        var oldIndex = new ProxyStoreIndex { Version = 4, Entries = [entry] };
         File.WriteAllText(Path.Combine(root, "index.json"), JsonSerializer.Serialize(oldIndex, s_jsonOptions));
         WriteSidecar(root, entry, oldIndex.Version);
 
@@ -449,9 +476,7 @@ public sealed class ProxyStoreTests
         ProxyEntry first = CreateEntry(root, "first.mp4");
         ProxyEntry second = CreateEntry(root, "second.mp4");
 
-        Parallel.Invoke(
-            () => store.Register(first),
-            () => store.Register(second));
+        Parallel.Invoke(() => store.Register(first), () => store.Register(second));
 
         Assert.Multiple(() =>
         {
@@ -491,10 +516,7 @@ public sealed class ProxyStoreTests
     public void LoadIndex_IgnoresReadyEntryWithInvalidSize()
     {
         string root = ProxyTestScope.CreateRoot();
-        ProxyEntry entry = CreateEntry(root, "hash/quarter.mp4") with
-        {
-            ProxyFileSizeBytes = 0,
-        };
+        ProxyEntry entry = CreateEntry(root, "hash/quarter.mp4") with { ProxyFileSizeBytes = 0 };
         var index = new ProxyStoreIndex { Entries = [entry] };
         File.WriteAllText(Path.Combine(root, "index.json"), JsonSerializer.Serialize(index, s_jsonOptions));
 
@@ -558,10 +580,7 @@ public sealed class ProxyStoreTests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new ProxyStore(root);
-        ProxyEntry entry = CreateEntry(root, "safe/quarter.mp4") with
-        {
-            ProxyFileRelative = "../outside.mp4",
-        };
+        ProxyEntry entry = CreateEntry(root, "safe/quarter.mp4") with { ProxyFileRelative = "../outside.mp4" };
 
         Assert.Throws<ArgumentException>(() => store.Register(entry));
     }
@@ -570,10 +589,7 @@ public sealed class ProxyStoreTests
     public void LoadIndex_IgnoresProxyPathEscapingStoreRoot()
     {
         string root = ProxyTestScope.CreateRoot();
-        ProxyEntry entry = CreateEntry(root, "safe/quarter.mp4") with
-        {
-            ProxyFileRelative = "../outside.mp4",
-        };
+        ProxyEntry entry = CreateEntry(root, "safe/quarter.mp4") with { ProxyFileRelative = "../outside.mp4" };
         var index = new ProxyStoreIndex { Entries = [entry] };
         File.WriteAllText(Path.Combine(root, "index.json"), JsonSerializer.Serialize(index, s_jsonOptions));
 
@@ -778,8 +794,14 @@ public sealed class ProxyStoreTests
             Assert.Multiple(() =>
             {
                 Assert.That(File.Exists(Path.Combine(root, transient.ProxyFileRelative)), Is.True);
-                Assert.That(store.GetTotalBytes(), Is.EqualTo(ready.ProxyFileSizeBytes + replacement.ProxyFileSizeBytes));
-                Assert.That(store.GetTotalBytes(new HashSet<string> { transient.Source.AbsolutePath }), Is.EqualTo(replacement.ProxyFileSizeBytes));
+                Assert.That(
+                    store.GetTotalBytes(),
+                    Is.EqualTo(ready.ProxyFileSizeBytes + replacement.ProxyFileSizeBytes)
+                );
+                Assert.That(
+                    store.GetTotalBytes(new HashSet<string> { transient.Source.AbsolutePath }),
+                    Is.EqualTo(replacement.ProxyFileSizeBytes)
+                );
             });
         }
         finally
@@ -799,10 +821,22 @@ public sealed class ProxyStoreTests
         var store = new ProxyStore(root);
 
         ProxyEntry ready = CreateEntry(root, "ready/quarter.mp4");
-        ProxyEntry stale = CreateEntry(root, "stale/quarter.mp4") with { State = ProxyState.Stale, ProxyFileSizeBytes = 10 };
+        ProxyEntry stale = CreateEntry(root, "stale/quarter.mp4") with
+        {
+            State = ProxyState.Stale,
+            ProxyFileSizeBytes = 10,
+        };
         File.WriteAllBytes(Path.Combine(root, "stale", "quarter.mp4"), new byte[10]);
-        ProxyEntry failed = CreateEntry(root, "failed/quarter.mp4") with { State = ProxyState.Failed, ProxyFileSizeBytes = 100 };
-        ProxyEntry generating = CreateEntry(root, "generating/quarter.mp4") with { State = ProxyState.Generating, ProxyFileSizeBytes = 1000 };
+        ProxyEntry failed = CreateEntry(root, "failed/quarter.mp4") with
+        {
+            State = ProxyState.Failed,
+            ProxyFileSizeBytes = 100,
+        };
+        ProxyEntry generating = CreateEntry(root, "generating/quarter.mp4") with
+        {
+            State = ProxyState.Generating,
+            ProxyFileSizeBytes = 1000,
+        };
         store.Register(ready);
         store.Register(stale);
         store.Register(failed);
@@ -923,7 +957,8 @@ public sealed class ProxyStoreTests
                         exceptions.Enqueue(ex);
                     }
                 }
-            });
+            }
+        );
 
         store.FlushAsync(CancellationToken.None).GetAwaiter().GetResult();
 
@@ -935,13 +970,11 @@ public sealed class ProxyStoreTests
                 Assert.That(
                     store.TryGet(entry.Source, entry.Preset),
                     Is.Not.Null,
-                    $"distinct entry for {entry.ProxyFileRelative} was lost");
+                    $"distinct entry for {entry.ProxyFileRelative} was lost"
+                );
             }
 
-            Assert.That(
-                store.IsPersistenceDegraded,
-                Is.False,
-                "the final snapshot must be persisted");
+            Assert.That(store.IsPersistenceDegraded, Is.False, "the final snapshot must be persisted");
         });
 
         var reloaded = new ProxyStore(root);
@@ -950,7 +983,8 @@ public sealed class ProxyStoreTests
             Assert.That(
                 reloaded.TryGet(entry.Source, entry.Preset),
                 Is.Not.Null,
-                $"distinct entry for {entry.ProxyFileRelative} was not persisted to disk");
+                $"distinct entry for {entry.ProxyFileRelative} was not persisted to disk"
+            );
         }
     }
 
@@ -976,10 +1010,16 @@ public sealed class ProxyStoreTests
             Assert.Multiple(() =>
             {
                 Assert.That(store.IsPersistenceDegraded, Is.True);
-                Assert.That(File.Exists(Path.Combine(root, old.ProxyFileRelative)), Is.True,
-                    "index.json still references the old generation while persistence is degraded");
+                Assert.That(
+                    File.Exists(Path.Combine(root, old.ProxyFileRelative)),
+                    Is.True,
+                    "index.json still references the old generation while persistence is degraded"
+                );
                 Assert.That(store.GetTotalBytes(), Is.EqualTo(8));
-                Assert.That(JsonSerializer.Deserialize<ProxyStoreIndex>(File.ReadAllText(savedIndex), s_jsonOptions)!.Entries, Has.Member(old));
+                Assert.That(
+                    JsonSerializer.Deserialize<ProxyStoreIndex>(File.ReadAllText(savedIndex), s_jsonOptions)!.Entries,
+                    Has.Member(old)
+                );
             });
         }
         finally
@@ -1053,7 +1093,10 @@ public sealed class ProxyStoreTests
     // Writes the sidecar beside its proxy file and returns its path.
     private static string WriteSidecar(string root, ProxyEntry entry, int? version = null)
     {
-        string metadataPath = Path.Combine(Path.GetDirectoryName(Path.Combine(root, entry.ProxyFileRelative))!, "meta.json");
+        string metadataPath = Path.Combine(
+            Path.GetDirectoryName(Path.Combine(root, entry.ProxyFileRelative))!,
+            "meta.json"
+        );
         Directory.CreateDirectory(Path.GetDirectoryName(metadataPath)!);
         var metadata = new ProxySourceMetadata
         {
@@ -1084,6 +1127,7 @@ public sealed class ProxyStoreTests
             new PixelSize(480, 270),
             now,
             now,
-            null);
+            null
+        );
     }
 }

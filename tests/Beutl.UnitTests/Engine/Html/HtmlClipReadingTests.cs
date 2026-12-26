@@ -59,7 +59,8 @@ public sealed class HtmlClipReadingTests
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
                     Is.EqualTo(new[] { "page+a+b+c" }),
-                    "nothing is behind the clips, so what the page draws is whole");
+                    "nothing is behind the clips, so what the page draws is whole"
+                );
                 Assert.That(provider.ClipQueries.Select(q => q.Styles), Is.All.False, "the styles are not asked for");
                 AssertNear(Pixel(frame, 25, 25), Color.FromRgb(0, 255, 0));
             }
@@ -82,7 +83,8 @@ public sealed class HtmlClipReadingTests
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+a", "b", "c" }),
-                    "b is blended with what is behind it, and what is above it is not");
+                    "b is blended with what is behind it, and what is above it is not"
+                );
                 Assert.That(provider.ClipQueries.Any(q => q.Styles), Is.True);
                 // Green over the gray is the product of the two where they overlap, and green where there is nothing to multiply with.
                 AssertNear(Pixel(frame, 25, 25), Color.FromRgb(0, 128, 0), "multiplied with the gray");
@@ -124,7 +126,8 @@ public sealed class HtmlClipReadingTests
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
                 Is.EquivalentTo(new[] { "page+a", "b+c" }),
-                "what is above a clip with a backdrop filter is drawn over the filtered backdrop, so it stays with it");
+                "what is above a clip with a backdrop filter is drawn over the filtered backdrop, so it stays with it"
+            );
         });
     }
 
@@ -141,7 +144,8 @@ public sealed class HtmlClipReadingTests
 
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                Is.EquivalentTo(new[] { "page", "a", "b+c" }));
+                Is.EquivalentTo(new[] { "page", "a", "b+c" })
+            );
         });
     }
 
@@ -159,7 +163,8 @@ public sealed class HtmlClipReadingTests
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
                 Is.EquivalentTo(new[] { "page+a", "b+c" }),
-                "the page draws both over a copy of what is behind them, and blends c as it says");
+                "the page draws both over a copy of what is behind them, and blends c as it says"
+            );
         });
     }
 
@@ -178,8 +183,13 @@ public sealed class HtmlClipReadingTests
             {
                 Assert.That(
                     provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                    Is.EquivalentTo(new[] { "page+a", "b+c" }));
-                Assert.That(provider.RenderedOver, Has.Count.EqualTo(1), "the part that reads is the one draw over a backdrop");
+                    Is.EquivalentTo(new[] { "page+a", "b+c" })
+                );
+                Assert.That(
+                    provider.RenderedOver,
+                    Has.Count.EqualTo(1),
+                    "the part that reads is the one draw over a backdrop"
+                );
                 Assert.That(provider.RenderedOver[0].Parts.ToString(), Is.EqualTo("b+c"));
 
                 // The picture is what Beutl drew under the page, in the pixels of the page: the gray rectangle, and nothing else.
@@ -232,7 +242,8 @@ public sealed class HtmlClipReadingTests
                     AssertNear(Pixel(frame, 5, 5), s_gray, "the gray outside the page is as it was");
                 }
             },
-            renderScale: 2f);
+            renderScale: 2f
+        );
     }
 
     [Test]
@@ -249,7 +260,10 @@ public sealed class HtmlClipReadingTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(provider.RenderedParts.Select(r => r.Parts?.ToString()), Is.EqualTo(new[] { "page+a+b+c" }));
+                Assert.That(
+                    provider.RenderedParts.Select(r => r.Parts?.ToString()),
+                    Is.EqualTo(new[] { "page+a+b+c" })
+                );
                 Assert.That(provider.RenderedOver, Is.Empty);
             }
         });
@@ -259,7 +273,8 @@ public sealed class HtmlClipReadingTests
     public void A_page_that_fails_over_a_backdrop_says_so_on_the_clip_and_the_scene_goes_on_without_it()
     {
         FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "sepia(1)"));
-        provider.RenderFailure = (_, _) => provider.RenderedOver.Count > 0 ? new InvalidOperationException("the browser stopped") : null;
+        provider.RenderFailure = (_, _) =>
+            provider.RenderedOver.Count > 0 ? new InvalidOperationException("the browser stopped") : null;
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -289,7 +304,11 @@ public sealed class HtmlClipReadingTests
             RenderFrame(renderer, 1).Dispose();
             RenderFrame(renderer, 2).Dispose();
 
-            Assert.That(provider.RenderedOver.Select(o => o.Seconds), Is.EqualTo(new[] { 1.0, 1.0, 2.0 }), "what is under the part is not kept");
+            Assert.That(
+                provider.RenderedOver.Select(o => o.Seconds),
+                Is.EqualTo(new[] { 1.0, 1.0, 2.0 }),
+                "what is under the part is not kept"
+            );
         });
     }
 
@@ -337,7 +356,10 @@ public sealed class HtmlClipReadingTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(provider.RenderedParts.Select(r => r.Parts?.ToString()), Is.EquivalentTo(new[] { "page+a", "b" }));
+                Assert.That(
+                    provider.RenderedParts.Select(r => r.Parts?.ToString()),
+                    Is.EquivalentTo(new[] { "page+a", "b" })
+                );
                 // Half of the multiplied color over the gray, and so a green that is halfway: not the green of the clip itself.
                 Color overlap = Pixel(frame, 25, 25);
                 Assert.That(overlap.G, Is.InRange(120, 136), $"the gray's green is kept: {overlap}");
@@ -363,7 +385,13 @@ public sealed class HtmlClipReadingTests
             },
             DrawParts = (request, _, parts) =>
             {
-                var bitmap = new Bitmap(request.Width, request.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                var bitmap = new Bitmap(
+                    request.Width,
+                    request.Height,
+                    BitmapColorType.Bgra8888,
+                    BitmapAlphaType.Premul,
+                    BitmapColorSpace.Srgb
+                );
                 Span<uint> pixels = bitmap.GetPixelSpan<uint>();
                 for (int y = 20; y < Math.Min(50, request.Height); y++)
                 {
@@ -393,8 +421,15 @@ public sealed class HtmlClipReadingTests
             Color overlap = Pixel(frame, 25, 25);
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(provider.RenderedParts.Select(r => r.Parts?.ToString()), Is.EquivalentTo(new[] { "page+a", "b" }));
-                Assert.That(overlap.G, Is.LessThan(20), $"b multiplies with the red, and does not lie over it: {overlap}");
+                Assert.That(
+                    provider.RenderedParts.Select(r => r.Parts?.ToString()),
+                    Is.EquivalentTo(new[] { "page+a", "b" })
+                );
+                Assert.That(
+                    overlap.G,
+                    Is.LessThan(20),
+                    $"b multiplies with the red, and does not lie over it: {overlap}"
+                );
                 Assert.That(overlap.R, Is.InRange(170, 205), $"half of the red is left: {overlap}");
             }
         });
@@ -412,7 +447,11 @@ public sealed class HtmlClipReadingTests
             clips[2].BlendMode.Value = BlendMode.Screen;
             using Bitmap frame = RenderFrame(renderer, 1);
 
-            AssertNear(Pixel(frame, 25, 25), Color.FromRgb(128, 255, 128), "screen, as the user set it, and not multiply");
+            AssertNear(
+                Pixel(frame, 25, 25),
+                Color.FromRgb(128, 255, 128),
+                "screen, as the user set it, and not multiply"
+            );
         });
     }
 
@@ -420,7 +459,10 @@ public sealed class HtmlClipReadingTests
     public void A_backdrop_filter_blurs_what_beutl_drew_behind_the_clip_inside_its_box_and_nowhere_else()
     {
         // The gray ends at x = 30. Where the box is, its edge is soft; where the box is not, the edge stays sharp.
-        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)), bDraws: false);
+        FakeHtmlPageProvider provider = CreateProvider(
+            b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)),
+            bDraws: false
+        );
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -442,7 +484,10 @@ public sealed class HtmlClipReadingTests
     [Test]
     public void The_opacity_beutl_gives_a_clip_fades_its_filtered_backdrop_with_it()
     {
-        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)), bDraws: false);
+        FakeHtmlPageProvider provider = CreateProvider(
+            b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)),
+            bDraws: false
+        );
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -467,7 +512,10 @@ public sealed class HtmlClipReadingTests
     public void A_color_function_of_a_backdrop_filter_works_on_the_values_the_browser_works_on()
     {
         // The browser inverts the encoded 128 into 127; in linear light the same gray would come out as 229.
-        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "invert(1)", box: new Rect(0, 0, 64, 48)), bDraws: false);
+        FakeHtmlPageProvider provider = CreateProvider(
+            b: Style(backdrop: "invert(1)", box: new Rect(0, 0, 64, 48)),
+            bDraws: false
+        );
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -476,7 +524,11 @@ public sealed class HtmlClipReadingTests
             using Bitmap frame = RenderFrame(renderer, 1);
 
             Color inverted = Pixel(frame, 5, 5);
-            Assert.That(Math.Abs(inverted.R - 127) <= 4 && Math.Abs(inverted.G - 127) <= 4 && Math.Abs(inverted.B - 127) <= 4, Is.True, $"{inverted}");
+            Assert.That(
+                Math.Abs(inverted.R - 127) <= 4 && Math.Abs(inverted.G - 127) <= 4 && Math.Abs(inverted.B - 127) <= 4,
+                Is.True,
+                $"{inverted}"
+            );
         });
     }
 
@@ -484,7 +536,10 @@ public sealed class HtmlClipReadingTests
     public void A_backdrop_filter_is_not_drawn_where_the_clip_has_nothing_behind_it()
     {
         // Nothing is behind the clips: the page draws what it draws, and a filter of the backdrop has nothing to filter here.
-        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)), bDraws: false);
+        FakeHtmlPageProvider provider = CreateProvider(
+            b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)),
+            bDraws: false
+        );
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -504,7 +559,9 @@ public sealed class HtmlClipReadingTests
         // inside the square box and outside the rounded one, and (31, 27) is inside both.
         float[] radii = [radius, radius, radius, radius, radius, radius, radius, radius];
         FakeHtmlPageProvider provider = CreateProvider(
-            b: Style(backdrop: "blur(2px)", box: new Rect(26, 20, 30, 40), radii: radii), bDraws: false);
+            b: Style(backdrop: "blur(2px)", box: new Rect(26, 20, 30, 40), radii: radii),
+            bDraws: false
+        );
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -517,11 +574,19 @@ public sealed class HtmlClipReadingTests
                 Assert.That(Pixel(frame, 31, 27).A, Is.GreaterThan(20), $"filtered inside: {Pixel(frame, 31, 27)}");
                 if (corner)
                 {
-                    Assert.That(Pixel(frame, 31, 21).A, Is.GreaterThan(40), $"filtered in the corner: {Pixel(frame, 31, 21)}");
+                    Assert.That(
+                        Pixel(frame, 31, 21).A,
+                        Is.GreaterThan(40),
+                        $"filtered in the corner: {Pixel(frame, 31, 21)}"
+                    );
                 }
                 else
                 {
-                    Assert.That(Pixel(frame, 31, 21).A, Is.LessThan(8), $"not filtered outside the corner: {Pixel(frame, 31, 21)}");
+                    Assert.That(
+                        Pixel(frame, 31, 21).A,
+                        Is.LessThan(8),
+                        $"not filtered outside the corner: {Pixel(frame, 31, 21)}"
+                    );
                 }
             }
         });
@@ -530,7 +595,9 @@ public sealed class HtmlClipReadingTests
     [Test]
     public void A_backdrop_filter_and_a_blend_mode_on_one_clip_are_both_done()
     {
-        FakeHtmlPageProvider provider = CreateProvider(b: Style(blend: "multiply", backdrop: "brightness(0)", box: new Rect(20, 20, 30, 30)));
+        FakeHtmlPageProvider provider = CreateProvider(
+            b: Style(blend: "multiply", backdrop: "brightness(0)", box: new Rect(20, 20, 30, 30))
+        );
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -552,7 +619,10 @@ public sealed class HtmlClipReadingTests
     [Test]
     public void A_clip_that_is_drawn_at_a_greater_density_reads_the_same_area()
     {
-        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)), bDraws: false);
+        FakeHtmlPageProvider provider = CreateProvider(
+            b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)),
+            bDraws: false
+        );
 
         WithScene(
             provider,
@@ -566,16 +636,26 @@ public sealed class HtmlClipReadingTests
                 using (Assert.EnterMultipleScope())
                 {
                     Assert.That(frame.Width, Is.EqualTo(FrameWidth * 2));
-                    Assert.That(Pixel(frame, 62, 40).A, Is.InRange(50, 200), $"soft in the box: {Pixel(frame, 62, 40)}");
+                    Assert.That(
+                        Pixel(frame, 62, 40).A,
+                        Is.InRange(50, 200),
+                        $"soft in the box: {Pixel(frame, 62, 40)}"
+                    );
                     Assert.That(Pixel(frame, 62, 10).A, Is.Zero, $"sharp outside the box: {Pixel(frame, 62, 10)}");
                 }
             },
-            renderScale: 2f);
+            renderScale: 2f
+        );
     }
 
     private FakeHtmlPageProvider CreateProvider(
-        HtmlClipStyle? a = null, HtmlClipStyle? b = null, HtmlClipStyle? c = null, int bRank = 2, bool bDraws = true)
-        => new()
+        HtmlClipStyle? a = null,
+        HtmlClipStyle? b = null,
+        HtmlClipStyle? c = null,
+        int bRank = 2,
+        bool bDraws = true
+    ) =>
+        new()
         {
             Duration = 10,
             SupportsClipSets = true,
@@ -590,8 +670,12 @@ public sealed class HtmlClipReadingTests
         };
 
     private static HtmlClipStyle Style(
-        string blend = "normal", string backdrop = "", Rect? box = null, IReadOnlyList<float>? radii = null)
-        => new(
+        string blend = "normal",
+        string backdrop = "",
+        Rect? box = null,
+        IReadOnlyList<float>? radii = null
+    ) =>
+        new(
             blend,
             backdrop,
             1,
@@ -601,7 +685,8 @@ public sealed class HtmlClipReadingTests
             BackdropRoot: false,
             ShapedBox: false,
             DescendantBlend: false,
-            DescendantBackdrop: false);
+            DescendantBackdrop: false
+        );
 
     // The clips of the page as boxes: a red one at the top right, a green one over the corner of the gray, and a white one at the bottom
     // left. What the request leaves out is not drawn, and the page itself draws nothing.
@@ -644,29 +729,43 @@ public sealed class HtmlClipReadingTests
     }
 
     // The gray rectangle of Beutl's, which every clip of the page is over.
-    private static void AddGray(Scene scene)
-        => AddElement(scene, new RectShape
-        {
-            Width = { Value = 30 },
-            Height = { Value = 30 },
-            AlignmentX = { Value = AlignmentX.Left },
-            AlignmentY = { Value = AlignmentY.Top },
-            Fill = { Value = new SolidColorBrush(s_gray) },
-        }, 0);
+    private static void AddGray(Scene scene) =>
+        AddElement(
+            scene,
+            new RectShape
+            {
+                Width = { Value = 30 },
+                Height = { Value = 30 },
+                AlignmentX = { Value = AlignmentX.Left },
+                AlignmentY = { Value = AlignmentY.Top },
+                Fill = { Value = new SolidColorBrush(s_gray) },
+            },
+            0
+        );
 
     private HtmlClip[] AddClips(Scene scene, params (string ClipId, int ZIndex)[] clips)
     {
         var added = new HtmlClip[clips.Length];
         for (int i = 0; i < clips.Length; i++)
         {
-            added[i] = new HtmlClip { Source = { Value = HtmlSource.Open(_folder) }, ClipId = { Value = clips[i].ClipId } };
+            added[i] = new HtmlClip
+            {
+                Source = { Value = HtmlSource.Open(_folder) },
+                ClipId = { Value = clips[i].ClipId },
+            };
             AddElement(scene, added[i], clips[i].ZIndex);
         }
 
         return added;
     }
 
-    private static Element AddElement(Scene scene, EngineObject content, int zIndex, double start = 0, double length = 4)
+    private static Element AddElement(
+        Scene scene,
+        EngineObject content,
+        int zIndex,
+        double start = 0,
+        double length = 4
+    )
     {
         var element = new Element
         {
@@ -679,7 +778,11 @@ public sealed class HtmlClipReadingTests
         return element;
     }
 
-    private static void WithScene(FakeHtmlPageProvider provider, Action<Scene, SceneRenderer> run, float renderScale = 1f)
+    private static void WithScene(
+        FakeHtmlPageProvider provider,
+        Action<Scene, SceneRenderer> run,
+        float renderScale = 1f
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -690,7 +793,12 @@ public sealed class HtmlClipReadingTests
             var scene = new Scene(FrameWidth, FrameHeight, "HTML");
             project.Items.Add(scene);
             var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
-            using var renderer = new SceneRenderer(scene, new SceneRenderServices(TestFonts.Manager, decoders), RenderIntent.Preview, renderScale);
+            using var renderer = new SceneRenderer(
+                scene,
+                new SceneRenderServices(TestFonts.Manager, decoders),
+                RenderIntent.Preview,
+                renderScale
+            );
             run(scene, renderer);
             application.Projects.Clear();
         });
@@ -713,8 +821,11 @@ public sealed class HtmlClipReadingTests
     private static void AssertNear(Color actual, Color expected, string? message = null, int tolerance = 4)
     {
         Assert.That(
-            Math.Abs(actual.A - expected.A) <= tolerance && Math.Abs(actual.R - expected.R) <= tolerance
-            && Math.Abs(actual.G - expected.G) <= tolerance && Math.Abs(actual.B - expected.B) <= tolerance,
-            $"Expected {expected} (within {tolerance}) but was {actual}. {message}");
+            Math.Abs(actual.A - expected.A) <= tolerance
+                && Math.Abs(actual.R - expected.R) <= tolerance
+                && Math.Abs(actual.G - expected.G) <= tolerance
+                && Math.Abs(actual.B - expected.B) <= tolerance,
+            $"Expected {expected} (within {tolerance}) but was {actual}. {message}"
+        );
     }
 }

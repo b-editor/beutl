@@ -1,5 +1,4 @@
 ﻿using Beutl.Models;
-
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Services;

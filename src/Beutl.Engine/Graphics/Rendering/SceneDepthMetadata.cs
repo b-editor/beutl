@@ -18,4 +18,5 @@ public readonly record struct SceneDepthMetadata(
     float ReferenceDepth,
     float FocusDistance,
     float FieldOfView,
-    bool IsOrthographic);
+    bool IsOrthographic
+);

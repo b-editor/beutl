@@ -28,18 +28,30 @@ public sealed class ClosedToolTabReleaseTests
     public async Task A_closed_tool_tab_is_released_while_the_editor_stays_open()
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("closed-tool-tab");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             WeakReference context = OpenProbe(editor);
             HeadlessTestHelpers.Render(3);
-            Assert.That(window.GetVisualDescendants().OfType<Border>().Any(border => border.Name == ContentName),
-                Is.True, "The tab's content must have been built, or the test proves nothing.");
+            Assert.That(
+                window.GetVisualDescendants().OfType<Border>().Any(border => border.Name == ContentName),
+                Is.True,
+                "The tab's content must have been built, or the test proves nothing."
+            );
 
             editor.DockHost.CloseToolTab(
-                editor.DockHost.Factory.EnumerateTools().Single(tool => tool.ToolContext is ReleaseProbeContext).ToolContext);
+                editor
+                    .DockHost.Factory.EnumerateTools()
+                    .Single(tool => tool.ToolContext is ReleaseProbeContext)
+                    .ToolContext
+            );
             HeadlessTestHelpers.Render(3);
 
             Assert.That(await IsCollectedAsync(context), Is.True);
@@ -58,15 +70,23 @@ public sealed class ClosedToolTabReleaseTests
     public async Task A_tool_tab_replaced_by_a_layout_change_is_released(LayoutChange change)
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("replaced-tool-tab");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             WeakReference context = OpenProbe(editor);
             HeadlessTestHelpers.Render(3);
-            Assert.That(window.GetVisualDescendants().OfType<Border>().Any(border => border.Name == ContentName),
-                Is.True, "The tab's content must have been built, or the test proves nothing.");
+            Assert.That(
+                window.GetVisualDescendants().OfType<Border>().Any(border => border.Name == ContentName),
+                Is.True,
+                "The tab's content must have been built, or the test proves nothing."
+            );
 
             ChangeLayout(editor, change);
             HeadlessTestHelpers.Render(3);
@@ -89,7 +109,12 @@ public sealed class ClosedToolTabReleaseTests
     public async Task A_replaced_tool_tab_is_released_even_when_its_controls_stay(LayoutChange change)
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("kept-tool-tab-controls");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();
@@ -120,7 +145,12 @@ public sealed class ClosedToolTabReleaseTests
     public async Task A_replaced_layout_leaves_none_of_its_controls_behind(LayoutChange change)
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("replaced-layout");
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 700,
+        };
         try
         {
             window.Show();
@@ -128,7 +158,9 @@ public sealed class ClosedToolTabReleaseTests
             var shown = new List<WeakReference>();
             Capture(window, shown);
             // Every tool, so that each one's view has been shown.
-            foreach (ToolTabExtension extension in editor.ExtensionProvider.AllExtensions.OfType<ToolTabExtension>().ToList())
+            foreach (
+                ToolTabExtension extension in editor.ExtensionProvider.AllExtensions.OfType<ToolTabExtension>().ToList()
+            )
             {
                 OpenTool(editor, extension);
                 HeadlessTestHelpers.Render(2);
@@ -214,11 +246,14 @@ public sealed class ClosedToolTabReleaseTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Capture(Window window, List<WeakReference> shown)
     {
-        var known = new HashSet<object>(shown.Select(reference => reference.Target).OfType<object>(),
-            ReferenceEqualityComparer.Instance);
+        var known = new HashSet<object>(
+            shown.Select(reference => reference.Target).OfType<object>(),
+            ReferenceEqualityComparer.Instance
+        );
         foreach (Visual visual in window.GetVisualDescendants())
         {
-            if (known.Add(visual)) shown.Add(new WeakReference(visual));
+            if (known.Add(visual))
+                shown.Add(new WeakReference(visual));
         }
     }
 
@@ -295,13 +330,9 @@ public sealed class ClosedToolTabReleaseTests
 
         public object? GetService(Type serviceType) => null;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 
     private sealed class ReleaseProbeExtension : ToolTabExtension
@@ -316,7 +347,10 @@ public sealed class ClosedToolTabReleaseTests
             return true;
         }
 
-        public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
+        public override bool TryCreateContext(
+            IEditorContext editorContext,
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = new ReleaseProbeContext();
             return true;

@@ -203,8 +203,14 @@ public class SavedAiNodeCompatibilityTests
         JsonArray savedNodes = saved["Nodes"]!.AsArray();
         foreach (GraphModel model in (GraphModel[])[graph, reloaded])
         {
-            string[] unavailable = [.. model.Nodes.OfType<FallbackGraphNode>()
-                .Select(node => savedNodes.Single(json => (Guid)json!["Id"]! == node.Id.Value)!["$type"]!.GetValue<string>())];
+            string[] unavailable =
+            [
+                .. model
+                    .Nodes.OfType<FallbackGraphNode>()
+                    .Select(node =>
+                        savedNodes.Single(json => (Guid)json!["Id"]! == node.Id.Value)!["$type"]!.GetValue<string>()
+                    ),
+            ];
 
             using (Assert.EnterMultipleScope())
             {
@@ -223,25 +229,30 @@ public class SavedAiNodeCompatibilityTests
         {
             foreach (string type in s_aiNodeTypes)
             {
-                Assert.That(JsonNode.DeepEquals(NodeOfType(json, type), NodeOfType(saved, type)), Is.True,
-                    $"{type} was not written back as it was saved.");
+                Assert.That(
+                    JsonNode.DeepEquals(NodeOfType(json, type), NodeOfType(saved, type)),
+                    Is.True,
+                    $"{type} was not written back as it was saved."
+                );
             }
 
-            Assert.That(JsonNode.DeepEquals(json["AllConnections"], saved["AllConnections"]), Is.True,
-                json["AllConnections"]!.ToJsonString());
+            Assert.That(
+                JsonNode.DeepEquals(json["AllConnections"], saved["AllConnections"]),
+                Is.True,
+                json["AllConnections"]!.ToJsonString()
+            );
         }
     }
 
-    private static GraphModel Load(JsonObject json)
-        => (GraphModel)CoreSerializer.DeserializeFromJsonObject(json, typeof(GraphModel));
+    private static GraphModel Load(JsonObject json) =>
+        (GraphModel)CoreSerializer.DeserializeFromJsonObject(json, typeof(GraphModel));
 
-    private static JsonNode NodeOfType(JsonObject graph, string type)
-        => graph["Nodes"]!.AsArray().Single(node => node!["$type"]!.GetValue<string>() == type)!;
+    private static JsonNode NodeOfType(JsonObject graph, string type) =>
+        graph["Nodes"]!.AsArray().Single(node => node!["$type"]!.GetValue<string>() == type)!;
 
-    private static (Guid Id, Guid Input, Guid Output)[] Endpoints(GraphModel graph)
-        => [.. graph.AllConnections.Select(c => (c.Id.Value, c.Input.Value.Id, c.Output.Value.Id))];
+    private static (Guid Id, Guid Input, Guid Output)[] Endpoints(GraphModel graph) =>
+        [.. graph.AllConnections.Select(c => (c.Id.Value, c.Input.Value.Id, c.Output.Value.Id))];
 
-    private static (Guid Id, Guid Input, Guid Output)[] Endpoints(JsonObject graph)
-        => [.. graph["AllConnections"]!.AsArray()
-            .Select(c => ((Guid)c!["Id"]!, (Guid)c["Input"]!, (Guid)c["Output"]!))];
+    private static (Guid Id, Guid Input, Guid Output)[] Endpoints(JsonObject graph) =>
+        [.. graph["AllConnections"]!.AsArray().Select(c => ((Guid)c!["Id"]!, (Guid)c["Input"]!, (Guid)c["Output"]!))];
 }

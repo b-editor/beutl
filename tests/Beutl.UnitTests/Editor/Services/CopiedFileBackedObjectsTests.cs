@@ -17,8 +17,8 @@ public class CopiedFileBackedObjectsTests
     private SceneHistoryHarness _harness = null!;
 
     [SetUp]
-    public void Setup()
-        => _harness = new SceneHistoryHarness("beutl_copied_files", duration: MediaTime.FromSeconds(60));
+    public void Setup() =>
+        _harness = new SceneHistoryHarness("beutl_copied_files", duration: MediaTime.FromSeconds(60));
 
     [TearDown]
     public void TearDown() => _harness.Dispose();
@@ -58,8 +58,10 @@ public class CopiedFileBackedObjectsTests
             Assert.That(KeyTimes(Reload(front)), Is.EqualTo(new[] { MediaTime.FromSeconds(6) }));
             Assert.That(KeyTimes(Reload(back)), Is.EqualTo(new[] { MediaTime.FromSeconds(2) }));
             Assert.That(Animation(Reload(back)).Uri, Is.Null);
-            Assert.That(CoreSerializer.RestoreFromUri<KeyFrameAnimation<float>>(new Uri(file)).KeyFrames.Single().KeyTime.Value,
-                Is.EqualTo(MediaTime.FromSeconds(6)));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<KeyFrameAnimation<float>>(new Uri(file)).KeyFrames.Single().KeyTime.Value,
+                Is.EqualTo(MediaTime.FromSeconds(6))
+            );
         });
     }
 
@@ -69,7 +71,11 @@ public class CopiedFileBackedObjectsTests
     {
         string folder = Path.Combine(_harness.BasePath, "scene #1 ア");
         var scene = new Scene(100, 100, "B") { Uri = new Uri(Path.Combine(folder, "B.scene")) };
-        var inner = new Element { Length = { Value = MediaTime.FromSeconds(10) }, Uri = new Uri(Path.Combine(folder, "inner.belm")) };
+        var inner = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(10) },
+            Uri = new Uri(Path.Combine(folder, "inner.belm")),
+        };
         inner.AddObject(ShapeWithKeyFrameAt(6));
         inner.AddObject(new CopyRenewalProbe());
         scene.Children.Add(inner);
@@ -86,7 +92,10 @@ public class CopiedFileBackedObjectsTests
         _harness.History.Commit("Setup");
 
         Element back = Split(front, 4);
-        Scene drawn = back.Objects.OfType<SceneDrawable>().Single().ReferencedScene.Evaluate(CompositionContext.Default)!;
+        Scene drawn = back
+            .Objects.OfType<SceneDrawable>()
+            .Single()
+            .ReferencedScene.Evaluate(CompositionContext.Default)!;
         SaveEveryElement();
         Scene reloaded = CoreSerializer.RestoreFromUri<Scene>(scene.Uri!);
 
@@ -107,7 +116,11 @@ public class CopiedFileBackedObjectsTests
     private Element Split(Element target, double seconds)
     {
         Element[] before = [.. _harness.Scene.Children];
-        new ElementStructureService(_harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Split(_harness.Scene, [target], MediaTime.FromSeconds(seconds));
+        new ElementStructureService(
+            _harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        ).Split(_harness.Scene, [target], MediaTime.FromSeconds(seconds));
         return _harness.Scene.Children.Except(before).Single();
     }
 
@@ -122,15 +135,18 @@ public class CopiedFileBackedObjectsTests
     {
         var shape = new RectShape();
         var animation = new KeyFrameAnimation<float> { Uri = file is null ? null : new Uri(file) };
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(seconds) }, Value = { Value = 50 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(seconds) }, Value = { Value = 50 } }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         return shape;
     }
 
-    private static KeyFrameAnimation<float> Animation(Element element)
-        => element.Objects.OfType<RectShape>().Single().Width.GetKeyFrameAnimation()!;
+    private static KeyFrameAnimation<float> Animation(Element element) =>
+        element.Objects.OfType<RectShape>().Single().Width.GetKeyFrameAnimation()!;
 
-    private static MediaTime[] KeyTimes(Element element) => [.. Animation(element).KeyFrames.Select(k => k.KeyTime.Value)];
+    private static MediaTime[] KeyTimes(Element element) =>
+        [.. Animation(element).KeyFrames.Select(k => k.KeyTime.Value)];
 
     private static Element Reload(Element element) => CoreSerializer.RestoreFromUri<Element>(element.Uri!);
 }

@@ -31,10 +31,7 @@ public class OutputPresetItem(OutputExtension extension, JsonObject json, string
 
     public static OutputPresetItem CreateFromContext(ISupportOutputPreset context, string name)
     {
-        return new OutputPresetItem(
-            ((IOutputContext)context).Extension,
-            context.ToPreset(),
-            name);
+        return new OutputPresetItem(((IOutputContext)context).Extension, context.ToPreset(), name);
     }
 
     public static JsonNode ToJson(OutputPresetItem item)
@@ -43,7 +40,7 @@ public class OutputPresetItem(OutputExtension extension, JsonObject json, string
         {
             [nameof(Extension)] = TypeFormat.ToString(item.Extension.GetType()),
             [nameof(Json)] = item.Json.DeepClone(),
-            [nameof(Name)] = item.Name.Value
+            [nameof(Name)] = item.Name.Value,
         };
 
         if (item.PresetKey != null)

@@ -25,7 +25,7 @@ internal abstract class AgentFormFieldEditor
         Name = "FormFieldError",
         FontSize = 11.5,
         TextWrapping = TextWrapping.Wrap,
-        IsVisible = false
+        IsVisible = false,
     };
 
     protected AgentFormFieldEditor(AgentUiFormField field)
@@ -53,28 +53,25 @@ internal abstract class AgentFormFieldEditor
 
     public abstract void FocusInput();
 
-    public virtual void Attach(Control host)
-    {
-    }
+    public virtual void Attach(Control host) { }
 
-    public virtual void Detach()
-    {
-    }
+    public virtual void Detach() { }
 
     public virtual Task LoadImagesAsync(string? projectDirectory, CancellationToken ct) => Task.CompletedTask;
 
-    public static AgentFormFieldEditor Create(AgentUiFormField field, AgentUiSurfaceServices services) => field switch
-    {
-        AgentUiChoiceField choice => new AgentFormChoiceEditor(choice),
-        AgentUiNumberField number => new AgentFormNumberEditor(number),
-        AgentUiColorField color => new AgentFormColorEditor(color),
-        AgentUiPaletteField palette => new AgentFormPaletteEditor(palette),
-        AgentUiDurationField duration => new AgentFormDurationEditor(duration, services),
-        AgentUiFontField font => new AgentFormFontEditor(font),
-        AgentUiToggleField toggle => new AgentFormToggleEditor(toggle),
-        AgentUiTextField text => new AgentFormTextEditor(text),
-        _ => throw new ArgumentOutOfRangeException(nameof(field), field.GetType().Name, "Unsupported form field.")
-    };
+    public static AgentFormFieldEditor Create(AgentUiFormField field, AgentUiSurfaceServices services) =>
+        field switch
+        {
+            AgentUiChoiceField choice => new AgentFormChoiceEditor(choice),
+            AgentUiNumberField number => new AgentFormNumberEditor(number),
+            AgentUiColorField color => new AgentFormColorEditor(color),
+            AgentUiPaletteField palette => new AgentFormPaletteEditor(palette),
+            AgentUiDurationField duration => new AgentFormDurationEditor(duration, services),
+            AgentUiFontField font => new AgentFormFontEditor(font),
+            AgentUiToggleField toggle => new AgentFormToggleEditor(toggle),
+            AgentUiTextField text => new AgentFormTextEditor(text),
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field.GetType().Name, "Unsupported form field."),
+        };
 
     public static Border CreateSwatch(uint argb, double size)
     {
@@ -85,21 +82,21 @@ internal abstract class AgentFormFieldEditor
             CornerRadius = new CornerRadius(Math.Max(2, size / 5)),
             BorderThickness = new Thickness(1),
             Background = new SolidColorBrush(Color.FromUInt32(argb)),
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
         };
         swatch.Bind(Border.BorderBrushProperty, swatch.GetResourceObservable("ControlStrongStrokeColorDefaultBrush"));
         return swatch;
     }
 
-    protected virtual string? GetValidationError()
-        => Field.Required && !HasAnswer ? AgentStrings.SurfaceFormRequiredError : null;
+    protected virtual string? GetValidationError() =>
+        Field.Required && !HasAnswer ? AgentStrings.SurfaceFormRequiredError : null;
 
     // A changed answer takes its error away until the next Submit.
     protected void ClearError() => _error.IsVisible = false;
 
     // TextChanged is raised after the dispatcher runs, which could clear an error that a Submit just after the edit showed.
-    protected void ClearErrorOnTextChange(TextBox box)
-        => box.PropertyChanged += (_, e) =>
+    protected void ClearErrorOnTextChange(TextBox box) =>
+        box.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
                 ClearError();
@@ -166,7 +163,7 @@ internal abstract class AgentFormFieldEditor
             FontSize = 12.5,
             FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-            Inlines = [new Run(Field.Required ? Field.Label + " *" : Field.Label)]
+            Inlines = [new Run(Field.Required ? Field.Label + " *" : Field.Label)],
         };
         if (!string.IsNullOrWhiteSpace(Field.Help))
         {
@@ -188,7 +185,8 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
     private readonly Dictionary<int, (Image Image, Control Placeholder)> _previews = [];
     private bool _updating;
 
-    public AgentFormChoiceEditor(AgentUiChoiceField field) : base(field)
+    public AgentFormChoiceEditor(AgentUiChoiceField field)
+        : base(field)
     {
         _field = field;
         var panel = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
@@ -202,7 +200,7 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
                 Padding = option.Image is null ? new Thickness(9, 5) : new Thickness(5, 5, 5, 6),
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 IsChecked = field.Default?.Contains(option.Id) == true,
-                Content = CreateContent(option, i)
+                Content = CreateContent(option, i),
             };
             // The quiet outline shows a choice is interactive even before hovering.
             AgentCardChrome.UseQuietActionTheme(button);
@@ -216,11 +214,15 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
     }
 
     internal IReadOnlyList<ToggleButton> OptionButtons => _buttons;
-    internal IReadOnlyList<bool> PlaceholderStates => _previews.OrderBy(pair => pair.Key).Select(pair => pair.Value.Placeholder.IsVisible).ToArray();
+    internal IReadOnlyList<bool> PlaceholderStates =>
+        _previews.OrderBy(pair => pair.Key).Select(pair => pair.Value.Placeholder.IsVisible).ToArray();
 
     public override JsonNode? GetValue()
     {
-        string[] chosen = _field.Options.Where((_, i) => _buttons[i].IsChecked == true).Select(option => option.Id).ToArray();
+        string[] chosen = _field
+            .Options.Where((_, i) => _buttons[i].IsChecked == true)
+            .Select(option => option.Id)
+            .ToArray();
         // An unanswered field is null, as present_ui documents, whether it takes one option or several.
         if (chosen.Length == 0)
             return null;
@@ -239,16 +241,23 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
             return;
         int[] indices = _previews.Keys.ToArray();
         string?[] images = indices.Select(index => _field.Options[index].Image).ToArray();
-        await AgentUiImageSource.LoadAsync(images, projectDirectory, PreviewDecodeWidth, PreviewDecodeHeight, ct, loaded =>
-        {
-            for (int i = 0; i < indices.Length; i++)
+        await AgentUiImageSource.LoadAsync(
+            images,
+            projectDirectory,
+            PreviewDecodeWidth,
+            PreviewDecodeHeight,
+            ct,
+            loaded =>
             {
-                (Image image, Control placeholder) = _previews[indices[i]];
-                (image.Source as IDisposable)?.Dispose();
-                image.Source = loaded[i].Bitmap;
-                placeholder.IsVisible = loaded[i].Bitmap is null;
+                for (int i = 0; i < indices.Length; i++)
+                {
+                    (Image image, Control placeholder) = _previews[indices[i]];
+                    (image.Source as IDisposable)?.Dispose();
+                    image.Source = loaded[i].Bitmap;
+                    placeholder.IsVisible = loaded[i].Bitmap is null;
+                }
             }
-        });
+        );
     }
 
     public override void Detach()
@@ -286,7 +295,14 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
     private Control CreateContent(AgentUiChoiceOption option, int index)
     {
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = option.Label, FontSize = 12.5, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(
+            new TextBlock
+            {
+                Text = option.Label,
+                FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap,
+            }
+        );
         string? detail = option.Detail;
         if (option.Aspect is { } aspect && !option.Label.Contains(aspect, StringComparison.Ordinal))
             detail = detail is null ? aspect : aspect + " · " + detail;
@@ -302,7 +318,7 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
                 FontSize = 18,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                IsVisible = false
+                IsVisible = false,
             };
             _previews[index] = (image, placeholder);
             var preview = new Border
@@ -311,7 +327,7 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
                 Height = 72,
                 CornerRadius = new CornerRadius(4),
                 ClipToBounds = true,
-                Child = new Panel { Children = { image, placeholder } }
+                Child = new Panel { Children = { image, placeholder } },
             };
             preview.Bind(Border.BackgroundProperty, preview.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
             text.MaxWidth = 128;
@@ -344,10 +360,16 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
             CornerRadius = new CornerRadius(2),
             BorderThickness = new Thickness(1.5),
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
         };
         frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("TextFillColorSecondaryBrush"));
-        return new Panel { Width = box, Height = box, VerticalAlignment = VerticalAlignment.Center, Children = { frame } };
+        return new Panel
+        {
+            Width = box,
+            Height = box,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { frame },
+        };
     }
 }
 
@@ -358,7 +380,8 @@ internal sealed class AgentFormNumberEditor : AgentFormFieldEditor
     private readonly int _decimals;
     private bool _updating;
 
-    public AgentFormNumberEditor(AgentUiNumberField field) : base(field)
+    public AgentFormNumberEditor(AgentUiNumberField field)
+        : base(field)
     {
         _field = field;
         // The grid starts at Min, so its values carry Min's decimals as well as Step's; rounding to fewer would move a value
@@ -375,7 +398,7 @@ internal sealed class AgentFormNumberEditor : AgentFormFieldEditor
             SmallChange = increment,
             LargeChange = increment * 10,
             Value = Value,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
         };
         Box = new NumericUpDown
         {
@@ -387,7 +410,7 @@ internal sealed class AgentFormNumberEditor : AgentFormFieldEditor
             FormatString = field.Step is null ? "0.###" : "F" + _decimals,
             ShowButtonSpinner = false,
             Width = 84,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(Box, field.Label);
         Slider.ValueChanged += (_, e) => SetValue(e.NewValue);
@@ -403,7 +426,12 @@ internal sealed class AgentFormNumberEditor : AgentFormFieldEditor
         grid.Children.Add(Box);
         if (field.Unit is { } unit)
         {
-            var unitText = new TextBlock { Text = unit, Classes = { "agent-secondary" }, VerticalAlignment = VerticalAlignment.Center };
+            var unitText = new TextBlock
+            {
+                Text = unit,
+                Classes = { "agent-secondary" },
+                VerticalAlignment = VerticalAlignment.Center,
+            };
             Grid.SetColumn(unitText, 2);
             grid.Children.Add(unitText);
         }
@@ -460,7 +488,8 @@ internal sealed class AgentFormColorEditor : AgentFormFieldEditor
     private readonly TextBlock _text = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly AgentFormColorPicker _picker = new();
 
-    public AgentFormColorEditor(AgentUiColorField field) : base(field)
+    public AgentFormColorEditor(AgentUiColorField field)
+        : base(field)
     {
         _swatch = new Border
         {
@@ -468,14 +497,19 @@ internal sealed class AgentFormColorEditor : AgentFormFieldEditor
             Height = 22,
             CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
         };
         _swatch.Bind(Border.BorderBrushProperty, _swatch.GetResourceObservable("ControlStrongStrokeColorDefaultBrush"));
         Button = new Button
         {
             Name = "FormColorButton",
             Padding = new Thickness(5, 4, 10, 4),
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { _swatch, _text } }
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 7,
+                Children = { _swatch, _text },
+            },
         };
         AgentCardChrome.UseQuietActionTheme(Button);
         Button.Click += (_, _) => _picker.Toggle(Button, Color ?? 0xFFFFFFFF, SetColor);
@@ -488,7 +522,8 @@ internal sealed class AgentFormColorEditor : AgentFormFieldEditor
     internal uint? Color { get; private set; }
     internal SimpleColorPickerFlyout? Flyout => _picker.Flyout;
 
-    public override JsonNode? GetValue() => Color is { } argb ? JsonValue.Create(AgentUiFormValues.FormatColor(argb)) : null;
+    public override JsonNode? GetValue() =>
+        Color is { } argb ? JsonValue.Create(AgentUiFormValues.FormatColor(argb)) : null;
 
     public override void FocusInput() => Button.Focus();
 
@@ -526,7 +561,8 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
     private readonly WrapPanel _panel = new() { ItemSpacing = 6, LineSpacing = 6 };
     private readonly AgentFormColorPicker _picker = new();
 
-    public AgentFormPaletteEditor(AgentUiPaletteField field) : base(field)
+    public AgentFormPaletteEditor(AgentUiPaletteField field)
+        : base(field)
     {
         _field = field;
         foreach (string color in field.Default ?? [])
@@ -534,7 +570,12 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
             if (AgentUiFormValues.TryParseColor(color, out uint argb))
                 _colors.Add(argb);
         }
-        AddButton = AgentCardChrome.TextButton("PaletteAdd", Icon.Add, AgentStrings.SurfaceFormPaletteAdd, primary: false);
+        AddButton = AgentCardChrome.TextButton(
+            "PaletteAdd",
+            Icon.Add,
+            AgentStrings.SurfaceFormPaletteAdd,
+            primary: false
+        );
         AddButton.Click += (_, _) => AddColor(_colors.Count > 0 ? _colors[^1] : 0xFFFFFFFF, openPicker: true);
         Rebuild();
         Build(_panel);
@@ -543,13 +584,15 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
     internal Button AddButton { get; }
     internal IReadOnlyList<uint> Colors => _colors;
     internal SimpleColorPickerFlyout? Flyout => _picker.Flyout;
-    internal IReadOnlyList<Button> SwatchButtons => _panel.Children.OfType<StackPanel>()
-        .Select(group => group.Children.OfType<Button>().First()).ToArray();
+    internal IReadOnlyList<Button> SwatchButtons =>
+        _panel.Children.OfType<StackPanel>().Select(group => group.Children.OfType<Button>().First()).ToArray();
 
-    public override JsonNode? GetValue()
-        => _colors.Count == 0
+    public override JsonNode? GetValue() =>
+        _colors.Count == 0
             ? null
-            : new JsonArray(_colors.Select(argb => (JsonNode?)JsonValue.Create(AgentUiFormValues.FormatColor(argb))).ToArray());
+            : new JsonArray(
+                _colors.Select(argb => (JsonNode?)JsonValue.Create(AgentUiFormValues.FormatColor(argb))).ToArray()
+            );
 
     public override bool HasAnswer => _colors.Count > 0;
 
@@ -605,7 +648,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
             {
                 Name = "PaletteSwatch",
                 Padding = new Thickness(3),
-                Content = CreateSwatch(_colors[i], 22)
+                Content = CreateSwatch(_colors[i], 22),
             };
             swatch.Bind(StyledElement.ThemeProperty, swatch.GetResourceObservable("TransparentButton"));
             AutomationProperties.SetName(swatch, hex);
@@ -618,14 +661,21 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
                 Padding = new Thickness(3),
                 MinHeight = 0,
                 VerticalAlignment = VerticalAlignment.Center,
-                Content = new FluentIcon { Icon = Icon.Dismiss, FontSize = 10 }
+                Content = new FluentIcon { Icon = Icon.Dismiss, FontSize = 10 },
             };
             remove.Bind(StyledElement.ThemeProperty, remove.GetResourceObservable("TransparentButton"));
             AutomationProperties.SetName(remove, AgentStrings.SurfaceFormPaletteRemove);
             ToolTip.SetTip(remove, AgentStrings.SurfaceFormPaletteRemove);
             remove.Click += (_, _) => RemoveColor(index);
 
-            _panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 1, Children = { swatch, remove } });
+            _panel.Children.Add(
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 1,
+                    Children = { swatch, remove },
+                }
+            );
         }
         AddButton.IsEnabled = _colors.Count < _field.MaxColors;
         _panel.Children.Add(AddButton);
@@ -682,7 +732,8 @@ internal sealed class AgentFormDurationEditor : AgentFormFieldEditor
     private readonly AgentUiDurationField _field;
     private readonly AgentUiSurfaceServices _services;
 
-    public AgentFormDurationEditor(AgentUiDurationField field, AgentUiSurfaceServices services) : base(field)
+    public AgentFormDurationEditor(AgentUiDurationField field, AgentUiSurfaceServices services)
+        : base(field)
     {
         _field = field;
         _services = services;
@@ -690,8 +741,9 @@ internal sealed class AgentFormDurationEditor : AgentFormFieldEditor
         {
             Name = "FormDurationBox",
             PlaceholderText = "00:00:02.50 · 75f · 2.5s",
-            Text = _defaultText = field.Default is { } seconds ? AgentFormAnswers.FormatDuration(seconds, services.FrameRate) : null,
-            MaxLength = 64
+            Text = _defaultText =
+                field.Default is { } seconds ? AgentFormAnswers.FormatDuration(seconds, services.FrameRate) : null,
+            MaxLength = 64,
         };
         ClearErrorOnTextChange(Box);
         Build(Box);
@@ -700,10 +752,11 @@ internal sealed class AgentFormDurationEditor : AgentFormFieldEditor
     internal TextBox Box { get; }
 
     // The default is shown rounded to the display format, so an untouched box answers the exact default.
-    public override JsonNode? GetValue()
-        => _field.Default is { } exact && Box.Text == _defaultText ? JsonValue.Create(exact)
-            : AgentFormAnswers.TryParseDuration(Box.Text, _services.FrameRate, out double seconds) && IsInRange(seconds)
-                ? JsonValue.Create(seconds) : null;
+    public override JsonNode? GetValue() =>
+        _field.Default is { } exact && Box.Text == _defaultText ? JsonValue.Create(exact)
+        : AgentFormAnswers.TryParseDuration(Box.Text, _services.FrameRate, out double seconds) && IsInRange(seconds)
+            ? JsonValue.Create(seconds)
+        : null;
 
     public override bool HasAnswer => !string.IsNullOrWhiteSpace(Box.Text);
 
@@ -718,15 +771,18 @@ internal sealed class AgentFormDurationEditor : AgentFormFieldEditor
             return AgentStrings.SurfaceFormDurationInvalid;
         if (!IsInRange(seconds))
         {
-            return string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceFormOutOfRange,
+            return string.Format(
+                CultureInfo.CurrentCulture,
+                AgentStrings.SurfaceFormOutOfRange,
                 AgentFormAnswers.FormatDuration(_field.Min ?? 0, frameRate),
-                AgentFormAnswers.FormatDuration(_field.Max ?? AgentUiSurfaceLimits.MaxKeyTimeSeconds, frameRate));
+                AgentFormAnswers.FormatDuration(_field.Max ?? AgentUiSurfaceLimits.MaxKeyTimeSeconds, frameRate)
+            );
         }
         return null;
     }
 
-    private bool IsInRange(double seconds)
-        => seconds >= (_field.Min ?? 0) && seconds <= (_field.Max ?? AgentUiSurfaceLimits.MaxKeyTimeSeconds);
+    private bool IsInRange(double seconds) =>
+        seconds >= (_field.Min ?? 0) && seconds <= (_field.Max ?? AgentUiSurfaceLimits.MaxKeyTimeSeconds);
 }
 
 // The candidate families, each written in its own font when it is installed.
@@ -737,7 +793,8 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
     private readonly ComboBoxItem[] _items;
     private readonly bool[] _installed;
 
-    public AgentFormFontEditor(AgentUiFontField field) : base(field)
+    public AgentFormFontEditor(AgentUiFontField field)
+        : base(field)
     {
         _field = field;
         _names = new TextBlock[field.Options.Count];
@@ -745,7 +802,12 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
         _installed = Enumerable.Repeat(true, field.Options.Count).ToArray();
         for (int i = 0; i < field.Options.Count; i++)
         {
-            _names[i] = new TextBlock { Text = field.Options[i], FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
+            _names[i] = new TextBlock
+            {
+                Text = field.Options[i],
+                FontSize = 14,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
             _items[i] = new ComboBoxItem { Name = "FormFontOption", Content = _names[i] };
             AutomationProperties.SetName(_items[i], field.Options[i]);
         }
@@ -755,7 +817,7 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
             ItemsSource = _items,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             PlaceholderText = AgentStrings.SurfaceFormChooseFont,
-            SelectedIndex = field.Default is { } value ? field.Options.ToList().IndexOf(value) : -1
+            SelectedIndex = field.Default is { } value ? field.Options.ToList().IndexOf(value) : -1,
         };
         Picker.SelectionChanged += (_, _) => ClearError();
         Build(Picker);
@@ -765,8 +827,8 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
     internal IReadOnlyList<TextBlock> OptionNames => _names;
     internal IReadOnlyList<bool> InstalledStates => _installed;
 
-    public override JsonNode? GetValue()
-        => Picker.SelectedIndex >= 0 ? JsonValue.Create(_field.Options[Picker.SelectedIndex]) : null;
+    public override JsonNode? GetValue() =>
+        Picker.SelectedIndex >= 0 ? JsonValue.Create(_field.Options[Picker.SelectedIndex]) : null;
 
     public override void FocusInput() => Picker.Focus();
 
@@ -778,7 +840,8 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
         for (int i = 0; i < _field.Options.Count; i++)
         {
             string name = _field.Options[i];
-            bool installed = system.TryGetGlyphTypeface(name, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, out _)
+            bool installed =
+                system.TryGetGlyphTypeface(name, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, out _)
                 || fonts?.FontFamilies.Any(family => family.Name == name) == true;
             _names[i].FontFamily = installed
                 ? BeutlFontFamilyToAvaloniaConverter.ToAvalonia(new Beutl.Media.FontFamily(name), fonts)
@@ -794,14 +857,15 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
 
 internal sealed class AgentFormToggleEditor : AgentFormFieldEditor
 {
-    public AgentFormToggleEditor(AgentUiToggleField field) : base(field)
+    public AgentFormToggleEditor(AgentUiToggleField field)
+        : base(field)
     {
         Switch = new ToggleSwitch
         {
             Name = "FormToggle",
             IsChecked = field.Default,
             OnContent = AgentStrings.SurfaceFormOn,
-            OffContent = AgentStrings.SurfaceFormOff
+            OffContent = AgentStrings.SurfaceFormOff,
         };
         // The switch sits beside its label, so its own top and bottom margins add no gap above it.
         Switch.HorizontalAlignment = HorizontalAlignment.Right;
@@ -817,7 +881,8 @@ internal sealed class AgentFormToggleEditor : AgentFormFieldEditor
 
 internal sealed class AgentFormTextEditor : AgentFormFieldEditor
 {
-    public AgentFormTextEditor(AgentUiTextField field) : base(field)
+    public AgentFormTextEditor(AgentUiTextField field)
+        : base(field)
     {
         Box = new TextBox
         {
@@ -825,7 +890,7 @@ internal sealed class AgentFormTextEditor : AgentFormFieldEditor
             Text = field.Default,
             PlaceholderText = field.Placeholder,
             MaxLength = field.MaxLength,
-            TextWrapping = TextWrapping.Wrap
+            TextWrapping = TextWrapping.Wrap,
         };
         ClearErrorOnTextChange(Box);
         Build(Box);
@@ -833,8 +898,7 @@ internal sealed class AgentFormTextEditor : AgentFormFieldEditor
 
     internal TextBox Box { get; }
 
-    public override JsonNode? GetValue()
-        => Box.Text?.Trim() is { Length: > 0 } text ? JsonValue.Create(text) : null;
+    public override JsonNode? GetValue() => Box.Text?.Trim() is { Length: > 0 } text ? JsonValue.Create(text) : null;
 
     public override void FocusInput() => Box.Focus();
 }

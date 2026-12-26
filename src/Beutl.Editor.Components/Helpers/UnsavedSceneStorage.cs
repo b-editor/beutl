@@ -12,20 +12,15 @@ internal static class UnsavedSceneStorage
 {
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(UnsavedSceneStorage));
 
-    public static string GetDirectory(Guid sceneId)
-        => Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(),
-            "tmp",
-            "unsaved",
-            sceneId.ToString("N"));
+    public static string GetDirectory(Guid sceneId) =>
+        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "unsaved", sceneId.ToString("N"));
 
-    public static string GetElementDirectory(Guid sceneId)
-        => Path.Combine(GetDirectory(sceneId), "elements");
+    public static string GetElementDirectory(Guid sceneId) => Path.Combine(GetDirectory(sceneId), "elements");
 
     // Where saving an unsaved scene moves the files it owns, beside the scene file. Files from cloud storage go
     // there directly once the scene is saved.
-    public static string GetResourceDirectoryIn(string sceneDirectory)
-        => Path.Combine(sceneDirectory, "resources", "storage");
+    public static string GetResourceDirectoryIn(string sceneDirectory) =>
+        Path.Combine(sceneDirectory, "resources", "storage");
 
     public static void Cleanup(Guid sceneId)
     {
@@ -41,7 +36,8 @@ internal static class UnsavedSceneStorage
                 ex,
                 "Failed to remove temporary resources owned by scene {SceneId} from {Path}.",
                 sceneId,
-                directory);
+                directory
+            );
         }
     }
 
@@ -62,9 +58,13 @@ internal static class UnsavedSceneStorage
             // A scene saved before owns nothing here, and resolving every path of a large one takes seconds. An element
             // of an unsaved scene takes only its URI until this save writes its file, so the folder need not exist yet.
             string prefix = directory + Path.DirectorySeparatorChar;
-            if (!Directory.Exists(directory)
-                && !scene.Children.Any(element => element.Uri is { IsFile: true } uri
-                    && uri.LocalPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            if (
+                !Directory.Exists(directory)
+                && !scene.Children.Any(element =>
+                    element.Uri is { IsFile: true } uri
+                    && uri.LocalPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
                 _elements = [];
                 _resources = [];
@@ -88,7 +88,8 @@ internal static class UnsavedSceneStorage
             if (StorageWriteTransaction.Current is null)
             {
                 throw new InvalidOperationException(
-                    "Relocating unsaved scene storage requires an active storage write transaction.");
+                    "Relocating unsaved scene storage requires an active storage write transaction."
+                );
             }
 
             foreach (ResourceRehome rehome in _resources)
@@ -143,14 +144,17 @@ internal static class UnsavedSceneStorage
             Scene scene,
             Uri sceneUri,
             FilePathComparison.ResolutionContext paths,
-            string ownedRoot)
+            string ownedRoot
+        )
         {
             var result = new List<ElementRehome>();
             var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (Element element in scene.Children)
             {
-                if (element.Uri is not { IsFile: true } original
-                    || !paths.IsSameOrDescendantOfCanonicalRoot(ownedRoot, original.LocalPath, out _))
+                if (
+                    element.Uri is not { IsFile: true } original
+                    || !paths.IsSameOrDescendantOfCanonicalRoot(ownedRoot, original.LocalPath, out _)
+                )
                 {
                     continue;
                 }
@@ -158,11 +162,8 @@ internal static class UnsavedSceneStorage
                 Uri destination;
                 do
                 {
-                    destination = RandomFileNameGenerator.GenerateUri(
-                        sceneUri,
-                        EditorConstants.ElementFileExtension);
-                }
-                while (!destinations.Add(destination.LocalPath));
+                    destination = RandomFileNameGenerator.GenerateUri(sceneUri, EditorConstants.ElementFileExtension);
+                } while (!destinations.Add(destination.LocalPath));
 
                 result.Add(new ElementRehome(element, original, destination));
             }
@@ -173,14 +174,17 @@ internal static class UnsavedSceneStorage
             Scene scene,
             Uri sceneUri,
             FilePathComparison.ResolutionContext paths,
-            string ownedRoot)
+            string ownedRoot
+        )
         {
-            string destinationDirectory = GetResourceDirectoryIn(
-                Path.GetDirectoryName(sceneUri.LocalPath)!);
+            string destinationDirectory = GetResourceDirectoryIn(Path.GetDirectoryName(sceneUri.LocalPath)!);
             var groups = new Dictionary<string, List<(IFileSource Source, Uri Original)>>(StringComparer.Ordinal);
             var seen = new HashSet<IFileSource>(ReferenceEqualityComparer.Instance);
-            foreach (IFileSource source in scene.Children
-                         .SelectMany(element => ProxySourceEnumerator.EnumerateFileSources(element)))
+            foreach (
+                IFileSource source in scene.Children.SelectMany(element =>
+                    ProxySourceEnumerator.EnumerateFileSources(element)
+                )
+            )
             {
                 if (!seen.Add(source))
                     continue;
@@ -195,8 +199,10 @@ internal static class UnsavedSceneStorage
                     continue;
                 }
 
-                if (!original.IsFile
-                    || !paths.IsSameOrDescendantOfCanonicalRoot(ownedRoot, original.LocalPath, out string identity))
+                if (
+                    !original.IsFile
+                    || !paths.IsSameOrDescendantOfCanonicalRoot(ownedRoot, original.LocalPath, out string identity)
+                )
                     continue;
 
                 if (!groups.TryGetValue(identity, out List<(IFileSource Source, Uri Original)>? sources))
@@ -220,27 +226,26 @@ internal static class UnsavedSceneStorage
                 string destination = GetUniqueDestination(
                     destinationDirectory,
                     Path.GetFileName(sourcePath),
-                    destinations);
-                result.Add(new ResourceRehome(
-                    UriHelper.CreateFromPath(sourcePath),
-                    UriHelper.CreateFromPath(destination),
-                    sources));
+                    destinations
+                );
+                result.Add(
+                    new ResourceRehome(
+                        UriHelper.CreateFromPath(sourcePath),
+                        UriHelper.CreateFromPath(destination),
+                        sources
+                    )
+                );
             }
             return result;
         }
 
-        private static string GetUniqueDestination(
-            string directory,
-            string fileName,
-            ISet<string> reserved)
+        private static string GetUniqueDestination(string directory, string fileName, ISet<string> reserved)
         {
             string stem = Path.GetFileNameWithoutExtension(fileName);
             string extension = Path.GetExtension(fileName);
             for (int suffix = 0; ; suffix++)
             {
-                string candidateName = suffix == 0
-                    ? fileName
-                    : $"{stem}-{suffix}{extension}";
+                string candidateName = suffix == 0 ? fileName : $"{stem}-{suffix}{extension}";
                 string candidate = Path.Combine(directory, candidateName);
                 if (!File.Exists(candidate) && reserved.Add(candidate))
                     return candidate;
@@ -282,9 +287,11 @@ internal static class UnsavedSceneStorage
                 if (!Directory.Exists(root))
                     return;
 
-                foreach (string directory in Directory
-                             .EnumerateDirectories(root, "*", SearchOption.AllDirectories)
-                             .OrderByDescending(path => path.Length))
+                foreach (
+                    string directory in Directory
+                        .EnumerateDirectories(root, "*", SearchOption.AllDirectories)
+                        .OrderByDescending(path => path.Length)
+                )
                 {
                     if (!Directory.EnumerateFileSystemEntries(directory).Any())
                         Directory.Delete(directory);
@@ -303,6 +310,7 @@ internal static class UnsavedSceneStorage
         private sealed record ResourceRehome(
             Uri Original,
             Uri Destination,
-            IReadOnlyList<(IFileSource Source, Uri Original)> Sources);
+            IReadOnlyList<(IFileSource Source, Uri Original)> Sources
+        );
     }
 }

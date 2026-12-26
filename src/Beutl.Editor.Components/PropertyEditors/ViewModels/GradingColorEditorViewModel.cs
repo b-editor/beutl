@@ -1,12 +1,10 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Media;
-
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -18,15 +16,14 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
     private readonly LiveEditDrag _drag = new();
 
     public GradingColorEditorViewModel(IPropertyAdapter<GradingColor> property)
-        : base(property)
-    {
-    }
+        : base(property) { }
 
     public ReactivePropertySlim<bool> IsLivePreviewEnabled { get; } = new(true);
 
     public override void ConfirmEdit(GradingColor oldValue, GradingColor newValue)
     {
-        if (_drag.Confirm()) return;
+        if (_drag.Confirm())
+            return;
         base.ConfirmEdit(oldValue, newValue);
     }
 
@@ -35,7 +32,8 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
         base.Accept(visitor);
         if (visitor is GradingColorEditor editor && !Disposables.IsDisposed)
         {
-            editor.Bind(GradingColorEditor.IsLivePreviewEnabledProperty, IsLivePreviewEnabled.ToBinding())
+            editor
+                .Bind(GradingColorEditor.IsLivePreviewEnabledProperty, IsLivePreviewEnabled.ToBinding())
                 .DisposeWith(Disposables);
         }
         if (visitor is ColorGradingWheel wheel && !Disposables.IsDisposed)
@@ -44,15 +42,15 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
             if (GetDefaultValue() is GradingColor neutral)
                 wheel.Neutral = neutral;
 
-            wheel.Bind(ColorGradingWheel.ColorProperty, Value.ToBinding())
-                .DisposeWith(Disposables);
-            wheel.ConnectUnderlyingComponents(() => TryGetFocusedEditValue(out var color) ? color : null)
+            wheel.Bind(ColorGradingWheel.ColorProperty, Value.ToBinding()).DisposeWith(Disposables);
+            wheel
+                .ConnectUnderlyingComponents(() => TryGetFocusedEditValue(out var color) ? color : null)
                 .DisposeWith(Disposables);
             wheel.OpenComponentDragSession = (owner, stop) => OpenComponentDrag(wheel, owner, stop);
-            wheel.AddDisposableHandler(PropertyEditor.ValueConfirmedEvent, OnWheelValueConfirmed)
+            wheel
+                .AddDisposableHandler(PropertyEditor.ValueConfirmedEvent, OnWheelValueConfirmed)
                 .DisposeWith(Disposables);
-            wheel.AddDisposableHandler(PropertyEditor.ValueChangedEvent, OnWheelValueChanged)
-                .DisposeWith(Disposables);
+            wheel.AddDisposableHandler(PropertyEditor.ValueChangedEvent, OnWheelValueChanged).DisposeWith(Disposables);
         }
     }
 
@@ -61,11 +59,16 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
         if (IsDisposed)
             return null;
 
-        DragSession? drag = _drag.Open(this, owner, () =>
-        {
-            stop();
-            StopDrag(wheel);
-        }, EndPreview);
+        DragSession? drag = _drag.Open(
+            this,
+            owner,
+            () =>
+            {
+                stop();
+                StopDrag(wheel);
+            },
+            EndPreview
+        );
         // A deferred component edit belongs to the keyframe at the start of the drag.
         if (drag != null && !IsLivePreviewEnabled.Value && GetService(typeof(IEditorClock)) is IEditorClock clock)
             drag.CancelOnTimeChange(clock);
@@ -83,8 +86,13 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
         {
             // An RGB field's event carries the underlying input even when the wheel is showing the expression result.
             GradingColor coerced = default;
-            _drag.Write(this, dragOwner, () => StopDrag(wheel),
-                () => coerced = SetCurrentValueAndGetCoerced(args.NewValue, wheelDrag), EndPreview);
+            _drag.Write(
+                this,
+                dragOwner,
+                () => StopDrag(wheel),
+                () => coerced = SetCurrentValueAndGetCoerced(args.NewValue, wheelDrag),
+                EndPreview
+            );
             // The pad and jog use the input to measure their relative change even when an expression shows another value.
             wheel.Color = wheelDrag ? GetIncrementValue(coerced) : coerced;
         }
@@ -100,7 +108,8 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
                     wheel.Color = SetCurrentValueAndGetCoerced(input, wheelDrag);
                     EndPreview(confirmed: true);
                 },
-                () => wheel.Color = Value.Value);
+                () => wheel.Color = Value.Value
+            );
         }
     }
 

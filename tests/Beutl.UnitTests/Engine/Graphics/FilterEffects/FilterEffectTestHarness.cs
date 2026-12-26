@@ -51,7 +51,10 @@ internal static class FilterEffectTestHarness
 
     /// <summary>Draws a CPU target, runs the effect resource, and reads every channel before and after.</summary>
     public static (float[] Before, float[] After) RunOnTarget(
-        FilterEffect.Resource resource, PixelSize size, Action<SKCanvas> draw)
+        FilterEffect.Resource resource,
+        PixelSize size,
+        Action<SKCanvas> draw
+    )
     {
         var bounds = new Rect(0, 0, size.Width, size.Height);
         using RenderTarget backing = CpuRenderTargets.Create(size.Width, size.Height);
@@ -61,11 +64,7 @@ internal static class FilterEffectTestHarness
         float[] before = ReadChannels(beforeBitmap);
         using var targets = new EffectTargets
         {
-            new EffectTarget(
-                backing,
-                bounds,
-                EffectiveScale.At(1),
-                new PixelRect(0, 0, size.Width, size.Height)),
+            new EffectTarget(backing, bounds, EffectiveScale.At(1), new PixelRect(0, 0, size.Width, size.Height)),
         };
         ApplyToTargets(resource, targets);
 
@@ -86,7 +85,8 @@ internal static class FilterEffectTestHarness
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
+            maxWorkingScale: 1
+        );
 
         executor.Apply(context);
         executor.Flush(false);
@@ -97,12 +97,15 @@ internal static class FilterEffectTestHarness
     {
         using RenderTarget renderTarget = RenderTarget.Create((int)bounds.Width, (int)bounds.Height)
             ?? throw new InvalidOperationException("A CPU render target is required for this test.");
-        using (var canvas = new ImmediateCanvas(
-                   renderTarget,
-                   RenderIntent.Preview,
-                   density: 1,
-                   maxWorkingScale: 1,
-                   logicalSize: bounds.Size))
+        using (
+            var canvas = new ImmediateCanvas(
+                renderTarget,
+                RenderIntent.Preview,
+                density: 1,
+                maxWorkingScale: 1,
+                logicalSize: bounds.Size
+            )
+        )
         {
             canvas.Clear(Colors.Red);
         }
@@ -142,14 +145,15 @@ internal static class FilterEffectTestHarness
         }
     }
 
-    private static float[] ReadChannels(Bitmap bitmap)
-        => bitmap.GetPixelSpan<ushort>()
+    private static float[] ReadChannels(Bitmap bitmap) =>
+        bitmap
+            .GetPixelSpan<ushort>()
             .ToArray()
             .Select(static bits => (float)BitConverter.UInt16BitsToHalf(bits))
             .ToArray();
 
-    private static ShaderExecutionContext CreateExecution(RenderExecutionSessionToken token, Rect bounds)
-        => new(
+    private static ShaderExecutionContext CreateExecution(RenderExecutionSessionToken token, Rect bounds) =>
+        new(
             token,
             bounds,
             bounds,
@@ -161,5 +165,6 @@ internal static class FilterEffectTestHarness
             workingScale: 1,
             maxWorkingScale: 1,
             intent: RenderIntent.Preview,
-            purpose: RenderRequestPurpose.Frame);
+            purpose: RenderRequestPurpose.Frame
+        );
 }

@@ -58,8 +58,15 @@ public class CefInstallFromServerTests
         Assert.That(result.IsInstalled, Is.True, result.Failure?.Message);
         Assert.That(CefLayout.IsComplete(root), Is.True, "the install is missing parts of CEF");
         Assert.That(component.IsInstalled, Is.True);
-        Assert.That(stages, Does.Contain(RuntimeComponentInstallStage.Downloading).And.Contain(RuntimeComponentInstallStage.Extracting));
-        Assert.That(last.BytesDone, Is.EqualTo(last.BytesTotal).And.GreaterThan(0), "the download did not report its end");
+        Assert.That(
+            stages,
+            Does.Contain(RuntimeComponentInstallStage.Downloading).And.Contain(RuntimeComponentInstallStage.Extracting)
+        );
+        Assert.That(
+            last.BytesDone,
+            Is.EqualTo(last.BytesTotal).And.GreaterThan(0),
+            "the download did not report its end"
+        );
         Assert.That(File.Exists(Path.Combine(root, "LICENSE.txt")), Is.True, "CEF's license was not kept");
 
         // A second call finds the build and downloads nothing.

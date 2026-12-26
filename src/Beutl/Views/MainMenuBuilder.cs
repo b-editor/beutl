@@ -19,23 +19,39 @@ internal static class MainMenuBuilder
     public static void AddMenus(Menu menu, IReadOnlyList<MainMenuItem> items, CompositeDisposable disposables)
     {
         var editFocus = new InWindowEditMenuFocus(menu, disposables);
-        Control[] menus = [.. items.Select(item => CreateMenuItem(item, menu, editFocus, disposables)).OfType<Control>()];
+        Control[] menus =
+        [
+            .. items.Select(item => CreateMenuItem(item, menu, editFocus, disposables)).OfType<Control>(),
+        ];
         for (int i = 0; i < menus.Length; i++)
             menu.Items.Insert(i, menus[i]);
 
         disposables.Add(Disposable.Create(() => Array.ForEach(menus, item => menu.Items.Remove(item))));
     }
 
-    public static void AddMenus(NativeMenu menu, IReadOnlyList<MainMenuItem> items, TopLevel window, CompositeDisposable disposables)
+    public static void AddMenus(
+        NativeMenu menu,
+        IReadOnlyList<MainMenuItem> items,
+        TopLevel window,
+        CompositeDisposable disposables
+    )
     {
-        NativeMenuItemBase[] menus = [.. items.Select(item => CreateNativeMenuItem(item, window, disposables)).OfType<NativeMenuItemBase>()];
+        NativeMenuItemBase[] menus =
+        [
+            .. items.Select(item => CreateNativeMenuItem(item, window, disposables)).OfType<NativeMenuItemBase>(),
+        ];
         for (int i = 0; i < menus.Length; i++)
             menu.Items.Insert(i, menus[i]);
 
         disposables.Add(Disposable.Create(() => Array.ForEach(menus, item => menu.Items.Remove(item))));
     }
 
-    private static Control? CreateMenuItem(MainMenuItem item, Menu menu, InWindowEditMenuFocus editFocus, CompositeDisposable disposables)
+    private static Control? CreateMenuItem(
+        MainMenuItem item,
+        Menu menu,
+        InWindowEditMenuFocus editFocus,
+        CompositeDisposable disposables
+    )
     {
         if (item.IsInNativeMenuOnly)
             return null;
@@ -48,14 +64,14 @@ internal static class MainMenuBuilder
             Command = item.Command,
             CommandParameter = item.CommandParameter,
             InputGesture = GetGesture(item),
-            Icon = item.Icon is { } icon ? new FluentIcon { Icon = icon } : item.IconSource
+            Icon = item.Icon is { } icon ? new FluentIcon { Icon = icon } : item.IconSource,
         };
         if (item.EditAction is { } action and not (StandardEditAction.Undo or StandardEditAction.Redo))
         {
             var command = new FocusedEditCommand(action, item.Command!, menu)
             {
                 Availability = item.EditActionAvailability,
-                InWindowFocus = editFocus
+                InWindowFocus = editFocus,
             };
             disposables.Add(command.FollowFocus());
             menuItem.Command = command;
@@ -66,17 +82,27 @@ internal static class MainMenuBuilder
         if (item.Items is { } items)
         {
             // As in the former XAML, a followed list's entries join the logical tree only when its submenu opens.
-            IList children = items is INotifyCollectionChanged
-                ? (IList)(menuItem.ItemsSource = new AvaloniaList<Control>())
-                : menuItem.Items;
-            Follow<Control>(items, (entry, entries) => CreateMenuItem(entry, menu, editFocus, entries),
-                children.Insert, children.RemoveAt, disposables);
+            IList children =
+                items is INotifyCollectionChanged
+                    ? (IList)(menuItem.ItemsSource = new AvaloniaList<Control>())
+                    : menuItem.Items;
+            Follow<Control>(
+                items,
+                (entry, entries) => CreateMenuItem(entry, menu, editFocus, entries),
+                children.Insert,
+                children.RemoveAt,
+                disposables
+            );
         }
 
         return menuItem;
     }
 
-    private static NativeMenuItemBase? CreateNativeMenuItem(MainMenuItem item, TopLevel window, CompositeDisposable disposables)
+    private static NativeMenuItemBase? CreateNativeMenuItem(
+        MainMenuItem item,
+        TopLevel window,
+        CompositeDisposable disposables
+    )
     {
         if (item.IsInWindowOnly)
             return null;
@@ -89,14 +115,14 @@ internal static class MainMenuBuilder
             Header = item.Header,
             Command = item.Command,
             CommandParameter = item.CommandParameter,
-            Gesture = gesture
+            Gesture = gesture,
         };
         FocusedEditCommand? editCommand = null;
         if (item.EditAction is { } action)
         {
             editCommand = new FocusedEditCommand(action, item.Command!, window, gesture)
             {
-                Availability = item.EditActionAvailability
+                Availability = item.EditActionAvailability,
             };
             disposables.Add(editCommand.FollowFocus());
             menuItem.Command = editCommand;
@@ -109,11 +135,15 @@ internal static class MainMenuBuilder
         if (item.InWindowGestureExtensionType is null)
         {
             // The key the entry shows is also the key equivalent AppKit gives it.
-            FollowGesture(item, moved =>
-            {
-                menuItem.Gesture = moved;
-                editCommand?.ShownGesture = moved;
-            }, disposables);
+            FollowGesture(
+                item,
+                moved =>
+                {
+                    menuItem.Gesture = moved;
+                    editCommand?.ShownGesture = moved;
+                },
+                disposables
+            );
         }
         if (item.IsVisible is { } isVisible)
             disposables.Add(isVisible.Subscribe(visible => menuItem.IsVisible = visible));
@@ -121,22 +151,31 @@ internal static class MainMenuBuilder
         {
             var menu = new NativeMenu();
             menuItem.Menu = menu;
-            Follow<NativeMenuItemBase>(items, (entry, entries) => CreateNativeMenuItem(entry, window, entries),
-                menu.Items.Insert, menu.Items.RemoveAt, disposables);
+            Follow<NativeMenuItemBase>(
+                items,
+                (entry, entries) => CreateNativeMenuItem(entry, window, entries),
+                menu.Items.Insert,
+                menu.Items.RemoveAt,
+                disposables
+            );
         }
 
         return menuItem;
     }
 
-    private static KeyGesture? GetGesture(MainMenuItem item, bool native = false) => item switch
-    {
-        { GestureCommand: { } id } when !native || item.InWindowGestureExtensionType is null
-            => GetCommandGestureExtension.GetKeyGesture(item.InWindowGestureExtensionType ?? typeof(MainViewExtension), id),
-        // Leave the text box's Cmd+Backspace gesture available for deleting to the start of the line.
-        { EditAction: StandardEditAction.Delete } => null,
-        { EditAction: { } action } => FocusedEditCommand.GetKeyGesture(action),
-        _ => null
-    };
+    private static KeyGesture? GetGesture(MainMenuItem item, bool native = false) =>
+        item switch
+        {
+            { GestureCommand: { } id } when !native || item.InWindowGestureExtensionType is null =>
+                GetCommandGestureExtension.GetKeyGesture(
+                    item.InWindowGestureExtensionType ?? typeof(MainViewExtension),
+                    id
+                ),
+            // Leave the text box's Cmd+Backspace gesture available for deleting to the start of the line.
+            { EditAction: StandardEditAction.Delete } => null,
+            { EditAction: { } action } => FocusedEditCommand.GetKeyGesture(action),
+            _ => null,
+        };
 
     // The key map can move a command's gesture, and a menu built before the commands were registered shows none until
     // they are.
@@ -145,11 +184,12 @@ internal static class MainMenuBuilder
         if (item.GestureCommand is null || AppHelper.GetContextCommandManager?.Invoke() is not { } commands)
             return;
 
-        void OnChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
-        {
-            if (!disposables.IsDisposed)
-                show(GetGesture(item));
-        });
+        void OnChanged(object? sender, EventArgs e) =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!disposables.IsDisposed)
+                    show(GetGesture(item));
+            });
 
         commands.GesturesChanged += OnChanged;
         disposables.Add(Disposable.Create(() => commands.GesturesChanged -= OnChanged));
@@ -160,8 +200,12 @@ internal static class MainMenuBuilder
 
     // Applies each change in place: rebuilding on every change made each open view recreate all its entries.
     private static void Follow<T>(
-        IReadOnlyList<MainMenuItem> items, Func<MainMenuItem, CompositeDisposable, T?> create, Action<int, T> insert,
-        Action<int> removeAt, CompositeDisposable disposables)
+        IReadOnlyList<MainMenuItem> items,
+        Func<MainMenuItem, CompositeDisposable, T?> create,
+        Action<int, T> insert,
+        Action<int> removeAt,
+        CompositeDisposable disposables
+    )
         where T : class
     {
         // The subscriptions of each shown entry, which end when the entry goes.

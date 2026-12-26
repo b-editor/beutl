@@ -54,7 +54,13 @@ internal sealed partial class HtmlVariableItemView : UserControl
             return;
         }
 
-        if (!PropertyEditorHost.TryCreateControl(editor, PropertiesEditorViewModel.SurfaceOf(editor), out Control? control))
+        if (
+            !PropertyEditorHost.TryCreateControl(
+                editor,
+                PropertiesEditorViewModel.SurfaceOf(editor),
+                out Control? control
+            )
+        )
         {
             return;
         }
@@ -71,12 +77,15 @@ internal sealed partial class HtmlVariableItemView : UserControl
 
     private void OnDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_viewModel is not { CanRename: true } viewModel) return;
-        if (e.Source is not Control source) return;
+        if (_viewModel is not { CanRename: true } viewModel)
+            return;
+        if (e.Source is not Control source)
+            return;
 
         // Only open rename when double-clicking the property header label itself, not the value editor.
         TextBlock? header = source as TextBlock ?? source.FindAncestorOfType<TextBlock>();
-        if (header?.Name != "PART_HeaderTextBlock") return;
+        if (header?.Name != "PART_HeaderTextBlock")
+            return;
 
         var flyout = new RenameFlyout { Text = viewModel.Name };
         flyout.Confirmed += (_, text) => viewModel.Rename(text);

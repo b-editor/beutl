@@ -39,10 +39,7 @@ internal sealed class RenderDepthSnapshot : IDisposable
     private readonly SharedTexture _shared;
     private int _disposed;
 
-    private RenderDepthSnapshot(
-        SharedTexture shared,
-        ShaderImageFrame frame,
-        SceneDepthMetadata metadata)
+    private RenderDepthSnapshot(SharedTexture shared, ShaderImageFrame frame, SceneDepthMetadata metadata)
     {
         _shared = shared;
         Frame = frame;
@@ -68,7 +65,8 @@ internal sealed class RenderDepthSnapshot : IDisposable
     public static RenderDepthSnapshot TakeOwnership(
         ITexture2D texture,
         ShaderImageFrame frame,
-        SceneDepthMetadata metadata)
+        SceneDepthMetadata metadata
+    )
     {
         ArgumentNullException.ThrowIfNull(texture);
         if (texture.Format != TextureFormat.R32Float)
@@ -81,7 +79,8 @@ internal sealed class RenderDepthSnapshot : IDisposable
         IGraphicsContext context,
         ITexture2D source,
         ShaderImageFrame frame,
-        SceneDepthMetadata metadata)
+        SceneDepthMetadata metadata
+    )
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(source);

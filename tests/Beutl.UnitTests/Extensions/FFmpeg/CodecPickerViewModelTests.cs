@@ -9,7 +9,10 @@ namespace Beutl.UnitTests.Extensions.FFmpeg;
 public class CodecPickerViewModelTests
 {
     private static readonly string[] s_keys =
-        [CodecPickerViewModel.VideoCodecPinnedItemsKey, CodecPickerViewModel.AudioCodecPinnedItemsKey];
+    [
+        CodecPickerViewModel.VideoCodecPinnedItemsKey,
+        CodecPickerViewModel.AudioCodecPinnedItemsKey,
+    ];
 
     private static readonly CodecRecord[] s_codecs =
     [
@@ -91,8 +94,10 @@ public class CodecPickerViewModelTests
 
         reopened.Unpin(reopened.Items[0]);
 
-        Assert.That(Names(new CodecPickerViewModel(s_codecs, CodecPickerViewModel.VideoCodecPinnedItemsKey)),
-            Is.EqualTo(s_codecs.Select(c => c.Name)));
+        Assert.That(
+            Names(new CodecPickerViewModel(s_codecs, CodecPickerViewModel.VideoCodecPinnedItemsKey)),
+            Is.EqualTo(s_codecs.Select(c => c.Name))
+        );
     }
 
     [Test]

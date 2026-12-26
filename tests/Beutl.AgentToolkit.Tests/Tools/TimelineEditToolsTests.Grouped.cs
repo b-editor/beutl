@@ -24,12 +24,19 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "duplicate_elements",
-            ("elementIds", new[] { Id(first) }), ("timeSeconds", 5.01), ("layer", 3));
+        var result = await CallAsync(
+            server.Client,
+            "duplicate_elements",
+            ("elementIds", new[] { Id(first) }),
+            ("timeSeconds", 5.01),
+            ("layer", 3)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        Element[] copies = scene.Children.Where(element => element != first && element != second)
-            .OrderBy(element => element.ZIndex.Value).ToArray();
+        Element[] copies = scene
+            .Children.Where(element => element != first && element != second)
+            .OrderBy(element => element.ZIndex.Value)
+            .ToArray();
         Assert.That(copies, Has.Length.EqualTo(2));
         Assert.Multiple(() =>
         {
@@ -37,7 +44,10 @@ public sealed partial class TimelineEditToolsTests
             Assert.That(result.Value.CreatedElementIds, Is.EquivalentTo(copies.Select(Id)));
             Assert.That(copies[1].ZIndex.Value - copies[0].ZIndex.Value, Is.EqualTo(2));
             Assert.That(copies[1].Start.Value - copies[0].Start.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
-            Assert.That(copies.Select(element => element.Length.Value), Is.EqualTo(new[] { first.Length.Value, second.Length.Value }));
+            Assert.That(
+                copies.Select(element => element.Length.Value),
+                Is.EqualTo(new[] { first.Length.Value, second.Length.Value })
+            );
             Assert.That(copies.Any(scene.IsElementLocked), Is.False);
             Assert.That(scene.Groups, Has.Count.EqualTo(2));
             Assert.That(scene.Groups.Any(ids => ids.SetEquals(copies.Select(element => element.Id.Value))), Is.True);
@@ -65,8 +75,13 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "duplicate_elements",
-            ("elementIds", new[] { Id(source) }), ("timeSeconds", 5), ("layer", 0));
+        var result = await CallAsync(
+            server.Client,
+            "duplicate_elements",
+            ("elementIds", new[] { Id(source) }),
+            ("timeSeconds", 5),
+            ("layer", 0)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Element copy = scene.Children.Single(element => element != source && element != locked);
@@ -98,13 +113,22 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "ripple_trim",
-            ("elementId", Id(first)), ("edge", edge), ("timeSeconds", 3.01), ("includeLinked", true));
+        var result = await CallAsync(
+            server.Client,
+            "ripple_trim",
+            ("elementId", Id(first)),
+            ("edge", edge),
+            ("timeSeconds", 3.01),
+            ("includeLinked", true)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value!.ChangedElementIds, Is.EquivalentTo(new[] { Id(first), Id(second), Id(firstNeighbor), Id(secondNeighbor) }));
+            Assert.That(
+                result.Value!.ChangedElementIds,
+                Is.EquivalentTo(new[] { Id(first), Id(second), Id(firstNeighbor), Id(secondNeighbor) })
+            );
             Assert.That(result.Value.SkippedLockedElementIds, Is.EqualTo(new[] { Id(locked) }));
             Assert.That(first.Range, Is.EqualTo(TimeRange.FromSeconds(leftEdge ? 3 : 2, 1)));
             Assert.That(second.Range, Is.EqualTo(first.Range));
@@ -126,7 +150,10 @@ public sealed partial class TimelineEditToolsTests
     [TestCase(3, 90, 90)]
     [TestCase(0.5, 15, 31)]
     public async Task Grouped_ripple_trim_shifts_followers_once_for_a_shared_end(
-        double timeSeconds, int firstEndFrame, int secondEndFrame)
+        double timeSeconds,
+        int firstEndFrame,
+        int secondEndFrame
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         Element first = AddElement(scene, 0, 2);
@@ -136,14 +163,23 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "ripple_trim",
-            ("elementId", Id(first)), ("edge", "end"), ("timeSeconds", timeSeconds), ("includeLinked", true));
+        var result = await CallAsync(
+            server.Client,
+            "ripple_trim",
+            ("elementId", Id(first)),
+            ("edge", "end"),
+            ("timeSeconds", timeSeconds),
+            ("includeLinked", true)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         var rate = scene.GetFrameRate();
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value!.ChangedElementIds, Is.EquivalentTo(new[] { Id(first), Id(second), Id(follower) }));
+            Assert.That(
+                result.Value!.ChangedElementIds,
+                Is.EquivalentTo(new[] { Id(first), Id(second), Id(follower) })
+            );
             Assert.That(first.Range.End, Is.EqualTo(MediaTime.FromFrames(firstEndFrame, rate)));
             Assert.That(second.Range.End, Is.EqualTo(MediaTime.FromFrames(secondEndFrame, rate)));
             Assert.That(follower.Start.Value, Is.EqualTo(second.Range.End));
@@ -174,8 +210,13 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "roll_elements",
-            ("elementId", Id(anchor)), ("edge", edge), ("deltaSeconds", 0.51));
+        var result = await CallAsync(
+            server.Client,
+            "roll_elements",
+            ("elementId", Id(anchor)),
+            ("edge", edge),
+            ("deltaSeconds", 0.51)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -214,8 +255,12 @@ public sealed partial class TimelineEditToolsTests
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
-        var result = await CallAsync(server.Client, "slide_elements",
-            ("elementIds", new[] { Id(middleA) }), ("deltaSeconds", -0.51));
+        var result = await CallAsync(
+            server.Client,
+            "slide_elements",
+            ("elementIds", new[] { Id(middleA) }),
+            ("deltaSeconds", -0.51)
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.Multiple(() =>
@@ -240,7 +285,9 @@ public sealed partial class TimelineEditToolsTests
 
     [Test]
     public async Task A_locked_participant_on_another_layer_blocks_the_entire_coupled_trim(
-        [Values("roll_elements", "slide_elements")] string tool, [Values] bool layerLocked)
+        [Values("roll_elements", "slide_elements")] string tool,
+        [Values] bool layerLocked
+    )
     {
         Scene scene = TestWorkspace.CreateScene();
         Element frontA = AddElement(scene, 0, 2);

@@ -23,7 +23,11 @@ public static class EditingSessionExtensions
         session.InvokeEdit(action);
     }
 
-    public static T EditOnSession<T>(this IEditingSession session, Func<T> edit, CancellationToken cancellationToken = default)
+    public static T EditOnSession<T>(
+        this IEditingSession session,
+        Func<T> edit,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(edit);

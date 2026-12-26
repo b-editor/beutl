@@ -10,14 +10,14 @@ public sealed class PathSegmentEditorViewModel : ValueEditorViewModel<PathSegmen
     public PathSegmentEditorViewModel(IPropertyAdapter<PathSegment?> property)
         : base(property)
     {
-        OpName = Value.Select(GetOpName)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables);
+        OpName = Value.Select(GetOpName).ToReadOnlyReactivePropertySlim().DisposeWith(Disposables);
 
-        IsExpanded.SkipWhile(v => !v)
+        IsExpanded
+            .SkipWhile(v => !v)
             .Take(1)
             .Subscribe(_ =>
-                Value.Subscribe(v =>
+                Value
+                    .Subscribe(v =>
                     {
                         Properties.Value?.Dispose();
                         Properties.Value = null;
@@ -25,14 +25,17 @@ public sealed class PathSegmentEditorViewModel : ValueEditorViewModel<PathSegmen
                         if (v != null)
                         {
                             Properties.Value = new PropertiesEditorViewModel(
-                                v, GetExtensionProvider(), PropertiesEditorViewModel.SurfaceOf(this));
+                                v,
+                                GetExtensionProvider(),
+                                PropertiesEditorViewModel.SurfaceOf(this)
+                            );
                         }
 
                         AcceptProperties();
                     })
-                    .DisposeWith(Disposables))
+                    .DisposeWith(Disposables)
+            )
             .DisposeWith(Disposables);
-
     }
 
     private static string? GetOpName(PathSegment? v)
@@ -85,17 +88,17 @@ public sealed class PathSegmentEditorViewModel : ValueEditorViewModel<PathSegmen
         base.ReadFromJson(json);
         try
         {
-            if (json.TryGetPropertyValue(nameof(IsExpanded), out var isExpandedNode)
-                && isExpandedNode is JsonValue isExpanded)
+            if (
+                json.TryGetPropertyValue(nameof(IsExpanded), out var isExpandedNode)
+                && isExpandedNode is JsonValue isExpanded
+            )
             {
                 IsExpanded.Value = (bool)isExpanded;
             }
 
             Properties.Value?.ReadFromJson(json);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     public override void WriteToJson(JsonObject json)
@@ -106,9 +109,7 @@ public sealed class PathSegmentEditorViewModel : ValueEditorViewModel<PathSegmen
             json[nameof(IsExpanded)] = IsExpanded.Value;
             Properties.Value?.WriteToJson(json);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     protected override void Dispose(bool disposing)

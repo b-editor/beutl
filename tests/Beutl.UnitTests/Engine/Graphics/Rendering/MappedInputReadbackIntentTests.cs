@@ -14,22 +14,29 @@ public sealed class MappedInputReadbackIntentTests
     public void DeliveryReadbackFailureFailsRegardlessOfTheWorkingScaleCeiling()
     {
         Assert.That(
-            () => CustomFilterEffectContext.ThrowIfDeliveryReadbackFailure(
-                RenderIntent.Delivery,
-                new PixelRect(0, 0, 4, 3)),
-            Throws.TypeOf<InvalidOperationException>()
+            () =>
+                CustomFilterEffectContext.ThrowIfDeliveryReadbackFailure(
+                    RenderIntent.Delivery,
+                    new PixelRect(0, 0, 4, 3)
+                ),
+            Throws
+                .TypeOf<InvalidOperationException>()
                 .With.Message.Contains("4x3 px")
-                .And.Message.Contains("delivery render fails"));
+                .And.Message.Contains("delivery render fails")
+        );
     }
 
     [Test]
     public void PreviewReadbackFailureDegradesRegardlessOfTheWorkingScaleCeiling()
     {
         Assert.That(
-            () => CustomFilterEffectContext.ThrowIfDeliveryReadbackFailure(
-                RenderIntent.Preview,
-                new PixelRect(0, 0, 4, 3)),
-            Throws.Nothing);
+            () =>
+                CustomFilterEffectContext.ThrowIfDeliveryReadbackFailure(
+                    RenderIntent.Preview,
+                    new PixelRect(0, 0, 4, 3)
+                ),
+            Throws.Nothing
+        );
     }
 
     [TestCase(RenderIntent.Preview)]
@@ -47,7 +54,10 @@ public sealed class MappedInputReadbackIntentTests
         bool Sample() => context.UseMappedInputShader(targets[0], destination, 0, (_, _) => ran = true);
 
         if (intent == RenderIntent.Delivery)
-            Assert.That(Sample, Throws.TypeOf<InvalidOperationException>().With.Message.Contains("delivery render fails"));
+            Assert.That(
+                Sample,
+                Throws.TypeOf<InvalidOperationException>().With.Message.Contains("delivery render fails")
+            );
         else
             Assert.That(Sample(), Is.False);
 
@@ -82,9 +92,11 @@ public sealed class MappedInputReadbackIntentTests
 
         Assert.That(
             () => context.CreateTargetLike(original),
-            Throws.TypeOf<InvalidOperationException>()
+            Throws
+                .TypeOf<InvalidOperationException>()
                 .With.Message.Contains($"{int.MaxValue}x3 px")
-                .And.Message.Contains("delivery render fails"));
+                .And.Message.Contains("delivery render fails")
+        );
         Assert.That(targets[0], Is.SameAs(original));
         Assert.That(original.RenderTarget, Is.Not.Null);
     }
@@ -112,7 +124,8 @@ public sealed class MappedInputReadbackIntentTests
 
         Assert.That(
             () => ApplyCustomDirect(new LayerEffect(), bounds, targets, RenderIntent.Preview, session),
-            Throws.Nothing);
+            Throws.Nothing
+        );
         Assert.That(factory.CreateCalls, Is.EqualTo(1));
         Assert.That(targets[0], Is.SameAs(original));
         Assert.That(original.RenderTarget, Is.Not.Null);
@@ -123,7 +136,8 @@ public sealed class MappedInputReadbackIntentTests
         Rect bounds,
         EffectTargets targets,
         RenderIntent intent,
-        RenderTargetLeaseSession session)
+        RenderTargetLeaseSession session
+    )
     {
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var recording = new FilterEffectContext(bounds, outputScale: 1f, workingScale: 1f);
@@ -135,8 +149,9 @@ public sealed class MappedInputReadbackIntentTests
     private static CustomFilterEffectContext CreateContext(
         EffectTargets targets,
         RenderIntent intent,
-        RenderTargetLeaseSession? session = null)
-        => new(
+        RenderTargetLeaseSession? session = null
+    ) =>
+        new(
             targets,
             new FilterEffectExecutionSettings(intent, RenderRequestPurpose.Auxiliary)
             {
@@ -144,7 +159,8 @@ public sealed class MappedInputReadbackIntentTests
                 WorkingScale = 1f,
                 MaxWorkingScale = 1f,
                 RenderTargetLeaseSession = session,
-            });
+            }
+        );
 
     private static EffectTarget CreateUnallocatableSourceTarget()
     {
@@ -157,5 +173,6 @@ public sealed class MappedInputReadbackIntentTests
             SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(1, 1))
                 ?? throw new InvalidOperationException("Could not create a test surface."),
             size.Width,
-            size.Height);
+            size.Height
+        );
 }

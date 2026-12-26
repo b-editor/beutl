@@ -18,7 +18,12 @@ internal sealed class CodexMcpConfigEditor
     private readonly List<Container> _containers = [];
 
     private CodexMcpConfigEditor(
-        string text, TomlTable original, string serversKey, TomlTable servers, IEnumerable<string> removedServers)
+        string text,
+        TomlTable original,
+        string serversKey,
+        TomlTable servers,
+        IEnumerable<string> removedServers
+    )
     {
         _document = SyntaxParser.ParseStrict(text);
         _newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
@@ -36,14 +41,21 @@ internal sealed class CodexMcpConfigEditor
         _desired = new TomlTable { [serversKey] = servers };
         // Removed servers are selected like the desired ones but have no desired value, so the same
         // visits that rewrite the installed entry drop their tables and keys.
-        _serverPaths = servers.Keys.Concat(removedServers).Distinct(StringComparer.Ordinal)
-            .Select(name => new[] { serversKey, name }).ToArray();
+        _serverPaths = servers
+            .Keys.Concat(removedServers)
+            .Distinct(StringComparer.Ordinal)
+            .Select(name => new[] { serversKey, name })
+            .ToArray();
         _pending = Flatten(_desired, []).ToList();
     }
 
     public static string Update(
-        string text, TomlTable original, string serversKey, TomlTable servers, IEnumerable<string> removedServers)
-        => new CodexMcpConfigEditor(text, original, serversKey, servers, removedServers).Edit();
+        string text,
+        TomlTable original,
+        string serversKey,
+        TomlTable servers,
+        IEnumerable<string> removedServers
+    ) => new CodexMcpConfigEditor(text, original, serversKey, servers, removedServers).Edit();
 
     private string Edit()
     {
@@ -66,7 +78,10 @@ internal sealed class CodexMcpConfigEditor
             if (!IsRelated(path))
                 continue;
 
-            if (IsSelected(path) && (table is TableArraySyntax || !TryGet(_desired, path, out object? value) || value is not TomlTable))
+            if (
+                IsSelected(path)
+                && (table is TableArraySyntax || !TryGet(_desired, path, out object? value) || value is not TomlTable)
+            )
             {
                 RemoveNode(_document.Tables, table, TableTrivia(table));
                 continue;
@@ -123,12 +138,19 @@ internal sealed class CodexMcpConfigEditor
     // over to the next node by RemoveNode, so the user's layout around it survives.
     private static IEnumerable<SyntaxTrivia> TableTrivia(TableSyntaxBase table)
     {
-        return table.Tokens().SelectMany(token => token switch
-        {
-            SyntaxTrivia trivia => new[] { trivia },
-            SyntaxToken { TokenKind: TokenKind.NewLine } tokenNewline => new[] { new SyntaxTrivia(TokenKind.NewLine, tokenNewline.Text!) },
-            _ => Array.Empty<SyntaxTrivia>(),
-        });
+        return table
+            .Tokens()
+            .SelectMany(token =>
+                token switch
+                {
+                    SyntaxTrivia trivia => new[] { trivia },
+                    SyntaxToken { TokenKind: TokenKind.NewLine } tokenNewline => new[]
+                    {
+                        new SyntaxTrivia(TokenKind.NewLine, tokenNewline.Text!),
+                    },
+                    _ => Array.Empty<SyntaxTrivia>(),
+                }
+            );
     }
 
     private void InsertNewTables()
@@ -142,8 +164,8 @@ internal sealed class CodexMcpConfigEditor
         bool appendAtEnd = index == 0;
         if (appendAtEnd)
             index = existing.Length;
-        Container previous = index == 0 ? _containers[0]
-            : new Container([], existing[index - 1].Items) { Table = existing[index - 1] };
+        Container previous =
+            index == 0 ? _containers[0] : new Container([], existing[index - 1].Items) { Table = existing[index - 1] };
         List<SyntaxTrivia> suffix = TakeSuffix(previous);
         // At EOF, existing blank lines already provide the separator. Keep
         // footer/next-section comments after the newly inserted MCP tables.
@@ -208,7 +230,11 @@ internal sealed class CodexMcpConfigEditor
 
             if (removed && inline.Items.LastOrDefault() is { Comma: { } comma } last)
             {
-                inline.CloseBrace!.LeadingTrivia = [.. comma.TrailingTrivia ?? [], .. inline.CloseBrace.LeadingTrivia ?? []];
+                inline.CloseBrace!.LeadingTrivia =
+                [
+                    .. comma.TrailingTrivia ?? [],
+                    .. inline.CloseBrace.LeadingTrivia ?? [],
+                ];
                 last.Comma = null;
             }
         }
@@ -227,8 +253,8 @@ internal sealed class CodexMcpConfigEditor
         return true;
     }
 
-    private KeyValueSyntax CreateAssignment(Container container, Setting setting, bool inline = false)
-        => new(CreateKey(setting.Path.Skip(container.Path.Length)), CreateValue(setting.Value))
+    private KeyValueSyntax CreateAssignment(Container container, Setting setting, bool inline = false) =>
+        new(CreateKey(setting.Path.Skip(container.Path.Length)), CreateValue(setting.Value))
         {
             EndOfLineToken = inline ? null : NewLine(),
         };
@@ -242,7 +268,12 @@ internal sealed class CodexMcpConfigEditor
             end = last.EndOfLineToken = NewLine();
         else if (last is null && container.Table is { EndOfLineToken: null } table)
             end = table.EndOfLineToken = NewLine();
-        List<SyntaxTrivia> suffix = [.. end?.TrailingTrivia ?? [], .. last?.TrailingTrivia ?? [], .. items.TrailingTrivia ?? []];
+        List<SyntaxTrivia> suffix =
+        [
+            .. end?.TrailingTrivia ?? [],
+            .. last?.TrailingTrivia ?? [],
+            .. items.TrailingTrivia ?? [],
+        ];
         if (end is not null)
             end.TrailingTrivia = null;
         if (last is not null)
@@ -266,13 +297,22 @@ internal sealed class CodexMcpConfigEditor
         ValueSyntax value = item.Value!;
         SyntaxToken last = value.Tokens(false).OfType<SyntaxToken>().Last();
         List<SyntaxTrivia> comment = [.. last.TrailingTrivia ?? [], .. value.TrailingTrivia ?? []];
-        return [.. item.LeadingTrivia ?? [], .. comment,
-            .. ((keepLine || comment.Any(t => t.Kind == TokenKind.Comment)) && item.EndOfLineToken is { } end
-                ? new[] { new SyntaxTrivia(TokenKind.NewLine, end.Text!) } : []),
-            .. item.EndOfLineToken?.TrailingTrivia ?? [], .. item.TrailingTrivia ?? []];
+        return
+        [
+            .. item.LeadingTrivia ?? [],
+            .. comment,
+            .. (
+                (keepLine || comment.Any(t => t.Kind == TokenKind.Comment)) && item.EndOfLineToken is { } end
+                    ? new[] { new SyntaxTrivia(TokenKind.NewLine, end.Text!) }
+                    : []
+            ),
+            .. item.EndOfLineToken?.TrailingTrivia ?? [],
+            .. item.TrailingTrivia ?? [],
+        ];
     }
 
-    private static void RemoveNode<T>(SyntaxList<T> list, T node, IEnumerable<SyntaxTrivia> trivia) where T : SyntaxNode
+    private static void RemoveNode<T>(SyntaxList<T> list, T node, IEnumerable<SyntaxTrivia> trivia)
+        where T : SyntaxNode
     {
         List<SyntaxTrivia> preserved = trivia.ToList();
         T? next = list.SkipWhile(item => !ReferenceEquals(item, node)).Skip(1).FirstOrDefault();
@@ -286,19 +326,22 @@ internal sealed class CodexMcpConfigEditor
     private SyntaxToken NewLine() => new(TokenKind.NewLine, _newline);
 
     private bool IsSelected(string[] path) => _serverPaths.Any(server => IsPrefix(server, path));
+
     private bool IsRelated(string[] path) => IsSelected(path) || _serverPaths.Any(server => IsPrefix(path, server));
-    private static bool IsPrefix(string[] prefix, string[] path)
-        => prefix.Length <= path.Length && path.Take(prefix.Length).SequenceEqual(prefix);
 
-    private static string[] KeyPath(KeySyntax key)
-        => new[] { KeyValue(key.Key!) }.Concat(key.DotKeys.Select(dot => KeyValue(dot.Key!))).ToArray();
+    private static bool IsPrefix(string[] prefix, string[] path) =>
+        prefix.Length <= path.Length && path.Take(prefix.Length).SequenceEqual(prefix);
 
-    private static string KeyValue(BareKeyOrStringValueSyntax key) => key switch
-    {
-        BareKeySyntax bare => bare.Key!.Text!,
-        StringValueSyntax quoted => quoted.Value!,
-        _ => throw new InvalidDataException("Invalid TOML key."),
-    };
+    private static string[] KeyPath(KeySyntax key) =>
+        new[] { KeyValue(key.Key!) }.Concat(key.DotKeys.Select(dot => KeyValue(dot.Key!))).ToArray();
+
+    private static string KeyValue(BareKeyOrStringValueSyntax key) =>
+        key switch
+        {
+            BareKeySyntax bare => bare.Key!.Text!,
+            StringValueSyntax quoted => quoted.Value!,
+            _ => throw new InvalidDataException("Invalid TOML key."),
+        };
 
     private static KeySyntax CreateKey(IEnumerable<string> path)
     {
@@ -322,13 +365,17 @@ internal sealed class CodexMcpConfigEditor
         return true;
     }
 
-    private static bool ValuesEqual(object? original, object? desired) => desired switch
-    {
-        TomlTable expected => original is TomlTable actual && actual.Count == expected.Count
-                             && expected.All(pair => actual.TryGetValue(pair.Key, out object? value) && ValuesEqual(value, pair.Value)),
-        TomlArray expected => original is TomlArray actual && actual.SequenceEqual(expected),
-        _ => Equals(original, desired),
-    };
+    private static bool ValuesEqual(object? original, object? desired) =>
+        desired switch
+        {
+            TomlTable expected => original is TomlTable actual
+                && actual.Count == expected.Count
+                && expected.All(pair =>
+                    actual.TryGetValue(pair.Key, out object? value) && ValuesEqual(value, pair.Value)
+                ),
+            TomlArray expected => original is TomlArray actual && actual.SequenceEqual(expected),
+            _ => Equals(original, desired),
+        };
 
     private static IEnumerable<Setting> Flatten(TomlTable table, string[] parent)
     {
@@ -347,8 +394,10 @@ internal sealed class CodexMcpConfigEditor
 
     private static ValueSyntax CreateValue(object value)
     {
-        string text = TomlSerializer.Serialize(new TomlTable { ["value"] = value },
-            new TomlSerializerOptions { InlineTablePolicy = TomlInlineTablePolicy.Always });
+        string text = TomlSerializer.Serialize(
+            new TomlTable { ["value"] = value },
+            new TomlSerializerOptions { InlineTablePolicy = TomlInlineTablePolicy.Always }
+        );
         KeyValueSyntax item = SyntaxParser.ParseStrict(text).KeyValues.Single();
         ValueSyntax syntax = item.Value!;
         item.Value = null;

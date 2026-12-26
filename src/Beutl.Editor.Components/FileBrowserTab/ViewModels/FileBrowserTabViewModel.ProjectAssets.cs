@@ -16,24 +16,40 @@ public sealed partial class FileBrowserTabViewModel
     private void InitializeProjectAssets()
     {
         ProjectAssets = _editorContext.GetService<IProjectAssetHost>();
-        IObservable<Project?> projects = ProjectAssets is { } host ? host.CurrentProject : Observable.Return<Project?>(null);
-        CanManageProjectAssets = projects.Select(project => project?.Uri is { IsFile: true })
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        HasMenuActions = CanManageProjectAssets.Select(canManage => canManage || HasStorageProviders)
-            .ToReadOnlyReactivePropertySlim(HasStorageProviders).DisposeWith(_disposables);
-        IsProjectAssetsView = ActiveProjectAssets.Select(view => view != null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        ShowLocalBrowser = IsProjectAssetsView.CombineLatest(IsStorageView, (assets, storage) => !assets && !storage)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        ShowStorageBrowser = IsProjectAssetsView.CombineLatest(IsStorageView, (assets, storage) => !assets && storage)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        IObservable<Project?> projects = ProjectAssets is { } host
+            ? host.CurrentProject
+            : Observable.Return<Project?>(null);
+        CanManageProjectAssets = projects
+            .Select(project => project?.Uri is { IsFile: true })
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        HasMenuActions = CanManageProjectAssets
+            .Select(canManage => canManage || HasStorageProviders)
+            .ToReadOnlyReactivePropertySlim(HasStorageProviders)
+            .DisposeWith(_disposables);
+        IsProjectAssetsView = ActiveProjectAssets
+            .Select(view => view != null)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ShowLocalBrowser = IsProjectAssetsView
+            .CombineLatest(IsStorageView, (assets, storage) => !assets && !storage)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ShowStorageBrowser = IsProjectAssetsView
+            .CombineLatest(IsStorageView, (assets, storage) => !assets && storage)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         ActiveProjectAssets.DisposeWith(_disposables);
 
         if (ProjectAssets is { } service)
         {
-            service.CurrentProject.Subscribe(project =>
-            {
-                if (ActiveProjectAssets.Value is { } view && !ReferenceEquals(project, view.Project)) CloseProjectAssets();
-            }).DisposeWith(_disposables);
+            service
+                .CurrentProject.Subscribe(project =>
+                {
+                    if (ActiveProjectAssets.Value is { } view && !ReferenceEquals(project, view.Project))
+                        CloseProjectAssets();
+                })
+                .DisposeWith(_disposables);
             service.AssetsChanged += ReconcileCurrentView;
             Disposable.Create(() => service.AssetsChanged -= ReconcileCurrentView).DisposeWith(_disposables);
         }
@@ -41,8 +57,10 @@ public sealed partial class FileBrowserTabViewModel
 
     internal void OpenProjectAssets()
     {
-        if (_disposed || ProjectAssets is not { CurrentProject.Value: { Uri.IsFile: true } project } host) return;
-        if (ActiveProjectAssets.Value is { } existing && ReferenceEquals(existing.Project, project)) return;
+        if (_disposed || ProjectAssets is not { CurrentProject.Value: { Uri.IsFile: true } project } host)
+            return;
+        if (ActiveProjectAssets.Value is { } existing && ReferenceEquals(existing.Project, project))
+            return;
 
         CloseProjectAssets();
         var view = new ProjectAssetsViewModel(host, project);

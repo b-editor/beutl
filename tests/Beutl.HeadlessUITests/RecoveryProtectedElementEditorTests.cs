@@ -29,7 +29,11 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
-using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
+using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<
+    float,
+    Beutl.Graphics.Size,
+    (float, float)
+>;
 
 namespace Beutl.HeadlessUITests;
 
@@ -56,8 +60,8 @@ public sealed class RecoveryProtectedElementEditorTests
         try
         {
             EditViewModel editor = await OpenProjectAsync(projectPath);
-            Notification[] notices = notifications.All
-                .Where(n => n.Title == MessageStrings.RecoveryProtectedElementsTitle)
+            Notification[] notices = notifications
+                .All.Where(n => n.Title == MessageStrings.RecoveryProtectedElementsTitle)
                 .ToArray();
 
             Assert.That(notices, Has.Length.EqualTo(1));
@@ -71,8 +75,11 @@ public sealed class RecoveryProtectedElementEditorTests
             });
 
             await TestReset.ResetShellAsync();
-            Assert.That(notices[0].CancellationToken.IsCancellationRequested, Is.True,
-                "Closing the editor must dismiss its notice.");
+            Assert.That(
+                notices[0].CancellationToken.IsCancellationRequested,
+                Is.True,
+                "Closing the editor must dismiss its notice."
+            );
         }
         finally
         {
@@ -86,7 +93,12 @@ public sealed class RecoveryProtectedElementEditorTests
         (string projectPath, string elementPath) = await CreateProjectWithUnreadableEasing("recovery-timeline");
         byte[] original = File.ReadAllBytes(elementPath);
         EditViewModel editor = await OpenProjectAsync(projectPath);
-        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 800 };
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1200,
+            Height = 800,
+        };
         try
         {
             window.Show();
@@ -108,15 +120,20 @@ public sealed class RecoveryProtectedElementEditorTests
                 Assert.That(recoveryIcon.IsVisible, Is.True);
                 Assert.That(dataIcon.IsVisible, Is.True);
                 Assert.That(lockIcon.IsVisible, Is.False, "The clip is not locked by the user.");
-                Assert.That(ToolTip.GetTip(border), Does.StartWith(MessageStrings.RecoveryProtectedElementToolTip)
-                    .And.Contain(UndisplayableDataStrings.LossyEasing));
+                Assert.That(
+                    ToolTip.GetTip(border),
+                    Does.StartWith(MessageStrings.RecoveryProtectedElementToolTip)
+                        .And.Contain(UndisplayableDataStrings.LossyEasing)
+                );
                 double glyphRight = dataIcon.TranslatePoint(new Point(dataIcon.Bounds.Width, 0), view)!.Value.X;
                 double labelLeft = label.TranslatePoint(new Point(0, 0), view)!.Value.X;
                 Assert.That(labelLeft, Is.GreaterThanOrEqualTo(glyphRight), "The name must clear the glyph.");
             });
 
             var menu = (FAMenuFlyout)border.ContextFlyout!;
-            FAToggleMenuFlyoutItem lockItem = menu.Items.OfType<FAToggleMenuFlyoutItem>().Single(item => item.Name == "lockElement");
+            FAToggleMenuFlyoutItem lockItem = menu
+                .Items.OfType<FAToggleMenuFlyoutItem>()
+                .Single(item => item.Name == "lockElement");
             // The menu updates its items each time it opens, so check a later opening as well.
             var lockOffered = new List<bool>();
             for (int i = 0; i < 2; i++)
@@ -136,8 +153,11 @@ public sealed class RecoveryProtectedElementEditorTests
             Assert.Multiple(() =>
             {
                 Assert.That(editor.Scene.Children, Is.Empty);
-                Assert.That(File.ReadAllBytes(elementPath), Is.EqualTo(original),
-                    "Deleting a protected clip leaves its retained file alone.");
+                Assert.That(
+                    File.ReadAllBytes(elementPath),
+                    Is.EqualTo(original),
+                    "Deleting a protected clip leaves its retained file alone."
+                );
             });
         }
         finally
@@ -150,9 +170,13 @@ public sealed class RecoveryProtectedElementEditorTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public async Task Property_editors_refuse_edits_but_allow_removing_and_replacing_what_could_not_be_loaded(bool replaceByAdding)
+    public async Task Property_editors_refuse_edits_but_allow_removing_and_replacing_what_could_not_be_loaded(
+        bool replaceByAdding
+    )
     {
-        (string projectPath, string elementPath) = await CreateProjectWithUnreadableEasings($"recovery-properties-{replaceByAdding}");
+        (string projectPath, string elementPath) = await CreateProjectWithUnreadableEasings(
+            $"recovery-properties-{replaceByAdding}"
+        );
         EditViewModel editor = await OpenProjectAsync(projectPath);
         Element element = editor.Scene.Children.Single();
         var shape = (RectShape)element.Objects[0];
@@ -167,9 +191,14 @@ public sealed class RecoveryProtectedElementEditorTests
         editor.HistoryManager.Commit("test setup");
         int before = editor.HistoryManager.UndoCount;
 
-        NumberEditorViewModel<float> width = PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, shape.Width);
-        TransformEditorViewModel transform = PropertyEditorTestHost.Flatten(tab.Items[0].Properties, includeGroups: false)
-            .OfType<TransformEditorViewModel>().Single();
+        NumberEditorViewModel<float> width = PropertyEditorTestHost.FindNumberEditor(
+            tab.Items[0].Properties,
+            shape.Width
+        );
+        TransformEditorViewModel transform = PropertyEditorTestHost
+            .Flatten(tab.Items[0].Properties, includeGroups: false)
+            .OfType<TransformEditorViewModel>()
+            .Single();
         float oldWidth = shape.Width.Value;
         width.SetValue(oldWidth, oldWidth + 10);
         transform.IsEnabled.Value = !transform.IsEnabled.Value;
@@ -183,7 +212,11 @@ public sealed class RecoveryProtectedElementEditorTests
             Assert.That(shape.Width.Value, Is.EqualTo(oldWidth));
             Assert.That(shape.Transform.Value!.IsEnabled.Value, Is.True, "Toggling the transform would not be saved.");
             Assert.That(transform.NeedsRepair, Is.True, "Its right-click menu offers replacing it.");
-            Assert.That(tab.Items[0].CanReplace.Value, Is.True, "The shape holds the transform with the unreadable easing.");
+            Assert.That(
+                tab.Items[0].CanReplace.Value,
+                Is.True,
+                "The shape holds the transform with the unreadable easing."
+            );
             Assert.That(tab.Items[1].CanReplace.Value, Is.False);
             Assert.That(element.Objects, Does.Contain(healthy));
             Assert.That(tab.Items[2].CanReplace.Value, Is.True);
@@ -219,7 +252,11 @@ public sealed class RecoveryProtectedElementEditorTests
         Assert.Multiple(() =>
         {
             Assert.That(element.Objects, Does.Not.Contain(unavailable));
-            Assert.That(element.SuppressedStorageSource, Is.Null, "Removing the last unreadable easing completes the repair.");
+            Assert.That(
+                element.SuppressedStorageSource,
+                Is.Null,
+                "Removing the last unreadable easing completes the repair."
+            );
             Assert.That(tab.CanEdit.Value, Is.True);
             Assert.That(width.CanEdit.Value, Is.True);
         });
@@ -258,9 +295,14 @@ public sealed class RecoveryProtectedElementEditorTests
         HeadlessTestHelpers.Settle();
         EngineObjectPropertyViewModel unavailableItem = tab.Items.Single(item => item.Model == unavailable);
 
-        NumberEditorViewModel<float> width = PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, shape.Width);
-        FilterEffectEditorViewModel filter = PropertyEditorTestHost.Flatten(tab.Items[0].Properties, includeGroups: false)
-            .OfType<FilterEffectEditorViewModel>().Single();
+        NumberEditorViewModel<float> width = PropertyEditorTestHost.FindNumberEditor(
+            tab.Items[0].Properties,
+            shape.Width
+        );
+        FilterEffectEditorViewModel filter = PropertyEditorTestHost
+            .Flatten(tab.Items[0].Properties, includeGroups: false)
+            .OfType<FilterEffectEditorViewModel>()
+            .Single();
         float oldWidth = shape.Width.Value;
         width.SetValue(oldWidth, oldWidth + 10);
         filter.IsEnabled.Value = false;
@@ -290,7 +332,9 @@ public sealed class RecoveryProtectedElementEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            ToggleButton visibility = window.GetVisualDescendants().OfType<ToggleButton>()
+            ToggleButton visibility = window
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
                 .Single(button => button.Name == "VisibilityButton");
             Assert.That(visibility.IsEnabled, Is.True);
         }
@@ -311,10 +355,16 @@ public sealed class RecoveryProtectedElementEditorTests
         {
             Assert.That(savedObjects, Has.Count.EqualTo(2));
             Assert.That(savedObjects[0]![nameof(RectShape.Width)]!.GetValue<float>(), Is.EqualTo(oldWidth + 10));
-            Assert.That(JsonNode.DeepEquals(savedObjects[0]![nameof(RectShape.FilterEffect)], effect), Is.True,
-                "The effect is saved turned off and otherwise as it was read.");
-            Assert.That(JsonNode.DeepEquals(savedObjects[1], turnedOff), Is.True,
-                "The object is saved turned off and otherwise as it was read.");
+            Assert.That(
+                JsonNode.DeepEquals(savedObjects[0]![nameof(RectShape.FilterEffect)], effect),
+                Is.True,
+                "The effect is saved turned off and otherwise as it was read."
+            );
+            Assert.That(
+                JsonNode.DeepEquals(savedObjects[1], turnedOff),
+                Is.True,
+                "The object is saved turned off and otherwise as it was read."
+            );
         });
         await TestReset.ResetShellAsync();
     }
@@ -329,8 +379,8 @@ public sealed class RecoveryProtectedElementEditorTests
         try
         {
             await OpenProjectAsync(projectPath);
-            Notification[] kept = notifications.All
-                .Where(n => n.Title == MessageStrings.KeptUnknownDataTitle)
+            Notification[] kept = notifications
+                .All.Where(n => n.Title == MessageStrings.KeptUnknownDataTitle)
                 .ToArray();
 
             Assert.That(kept, Has.Length.EqualTo(1));
@@ -339,14 +389,19 @@ public sealed class RecoveryProtectedElementEditorTests
                 Assert.That(kept[0].Type, Is.EqualTo(NotificationType.Warning));
                 Assert.That(kept[0].Expiration, Is.EqualTo(Timeout.InfiniteTimeSpan));
                 Assert.That(kept[0].Message, Does.Contain(BeutlApplication.Version));
-                Assert.That(notifications.All.Where(n => n.Title == MessageStrings.RecoveryProtectedElementsTitle),
-                    Is.Empty);
+                Assert.That(
+                    notifications.All.Where(n => n.Title == MessageStrings.RecoveryProtectedElementsTitle),
+                    Is.Empty
+                );
                 Assert.That(kept[0].CancellationToken.IsCancellationRequested, Is.False);
             });
 
             await TestReset.ResetShellAsync();
-            Assert.That(kept[0].CancellationToken.IsCancellationRequested, Is.True,
-                "Closing the project must dismiss its notice.");
+            Assert.That(
+                kept[0].CancellationToken.IsCancellationRequested,
+                Is.True,
+                "Closing the project must dismiss its notice."
+            );
         }
         finally
         {
@@ -432,25 +487,46 @@ public sealed class RecoveryProtectedElementEditorTests
         EditViewModel editor = await OpenProjectAsync(projectPath);
         Element element = editor.Scene.Children.Single();
         var shape = (RectShape)element.Objects.Single();
-        Assert.That(shape.Width.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
+        Assert.That(
+            shape.Width.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
             Is.EqualTo(shape.Height.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value)),
-            "Only the easing keeps the two from sharing a row.");
+            "Only the easing keeps the two from sharing a row."
+        );
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
         HeadlessTestHelpers.Settle();
-        var combined = PropertyEditorTestHost.Flatten(tab.Items[0].Properties, includeGroups: false)
-            .OfType<SizeRow>().Single();
-        Assert.That(PropertyEditorHost.TryCreateControl(combined, PropertyEditorSurface.Panel, out Control? control), Is.True);
+        var combined = PropertyEditorTestHost
+            .Flatten(tab.Items[0].Properties, includeGroups: false)
+            .OfType<SizeRow>()
+            .Single();
+        Assert.That(
+            PropertyEditorHost.TryCreateControl(combined, PropertyEditorSurface.Panel, out Control? control),
+            Is.True
+        );
         control!.DataContext = combined;
-        var window = new Window { Width = 480, Height = 300, Content = control };
+        var window = new Window
+        {
+            Width = 480,
+            Height = 300,
+            Content = control,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            PropertyEditorMenu[] menus = [.. window.GetVisualDescendants().OfType<PropertyEditorMenu>()
-                .Where(menu => menu.DataContext is NumberEditorViewModel<float>)];
-            Assert.That(menus.Select(menu => ((NumberEditorViewModel<float>)menu.DataContext!).PropertyAdapter.GetEngineProperty()),
-                Is.EqualTo(new IProperty[] { shape.Width, shape.Height }));
+            PropertyEditorMenu[] menus =
+            [
+                .. window
+                    .GetVisualDescendants()
+                    .OfType<PropertyEditorMenu>()
+                    .Where(menu => menu.DataContext is NumberEditorViewModel<float>),
+            ];
+            Assert.That(
+                menus.Select(menu =>
+                    ((NumberEditorViewModel<float>)menu.DataContext!).PropertyAdapter.GetEngineProperty()
+                ),
+                Is.EqualTo(new IProperty[] { shape.Width, shape.Height })
+            );
 
             Button widthButton = menus[0].GetVisualDescendants().OfType<Button>().First();
             Click(window, widthButton);
@@ -471,19 +547,33 @@ public sealed class RecoveryProtectedElementEditorTests
 
     private static async Task<(string ProjectPath, string ElementPath)> CreateProjectWithUnreadableEasing(string name)
     {
-        var unreadable = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 200 } };
-        (string projectPath, string elementPath) = await CreateSavedProjectAsync(name, () => new RectShape(), element =>
+        var unreadable = new KeyFrame<float>
         {
-            var shape = (RectShape)element.Objects.Single();
-            var widthAnimation = new KeyFrameAnimation<float>();
-            widthAnimation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-            widthAnimation.KeyFrames.Add(unreadable);
-            shape.Width.SetKeyFrameAnimation(widthAnimation);
-            var heightAnimation = new KeyFrameAnimation<float>();
-            heightAnimation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 50 } });
-            heightAnimation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 80 } });
-            shape.Height.SetKeyFrameAnimation(heightAnimation);
-        });
+            KeyTime = { Value = MediaTime.FromSeconds(1) },
+            Value = { Value = 200 },
+        };
+        (string projectPath, string elementPath) = await CreateSavedProjectAsync(
+            name,
+            () => new RectShape(),
+            element =>
+            {
+                var shape = (RectShape)element.Objects.Single();
+                var widthAnimation = new KeyFrameAnimation<float>();
+                widthAnimation.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } }
+                );
+                widthAnimation.KeyFrames.Add(unreadable);
+                shape.Width.SetKeyFrameAnimation(widthAnimation);
+                var heightAnimation = new KeyFrameAnimation<float>();
+                heightAnimation.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 50 } }
+                );
+                heightAnimation.KeyFrames.Add(
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 80 } }
+                );
+                shape.Height.SetKeyFrameAnimation(heightAnimation);
+            }
+        );
 
         JsonObject json = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
         FindById(json, unreadable.Id.Value)![nameof(KeyFrame.Easing)] = MissingEasingType;
@@ -496,10 +586,12 @@ public sealed class RecoveryProtectedElementEditorTests
         switch (node)
         {
             case JsonObject obj:
-                if (obj[nameof(CoreObject.Id)] is JsonValue value
+                if (
+                    obj[nameof(CoreObject.Id)] is JsonValue value
                     && value.TryGetValue(out string? text)
                     && Guid.TryParse(text, out Guid parsed)
-                    && parsed == id)
+                    && parsed == id
+                )
                 {
                     return obj;
                 }
@@ -512,15 +604,17 @@ public sealed class RecoveryProtectedElementEditorTests
         }
     }
 
-    private static NumberEditorViewModel<float> NumberEditor(ElementPropertyTabViewModel tab, IProperty property)
-        => PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, property);
+    private static NumberEditorViewModel<float> NumberEditor(ElementPropertyTabViewModel tab, IProperty property) =>
+        PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, property);
 
-    private static FAMenuFlyoutItem MenuItem(Button button, string name)
-        => ((FAMenuFlyout)button.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == name);
+    private static FAMenuFlyoutItem MenuItem(Button button, string name) =>
+        ((FAMenuFlyout)button.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == name);
 
     private static void Click(Window window, Control control)
     {
-        Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        Point center = control
+            .TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!
+            .Value;
         window.MouseDown(center, MouseButton.Left);
         window.MouseUp(center, MouseButton.Left);
         HeadlessTestHelpers.Settle();
@@ -532,15 +626,19 @@ public sealed class RecoveryProtectedElementEditorTests
     private static async Task<(string ProjectPath, string ElementPath)> CreateProjectWithMissingTypes(string name)
     {
         (string projectPath, string elementPath) = await CreateSavedProjectAsync(
-            name, () => new RectShape { FilterEffect = { Value = new Blur() } }, element =>
+            name,
+            () => new RectShape { FilterEffect = { Value = new Blur() } },
+            element =>
             {
                 element.AddObject(new EllipseShape());
                 element.AddObject(new RectShape());
-            });
+            }
+        );
 
         JsonObject json = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
         JsonArray objects = json[nameof(Element.Objects)]!.AsArray();
-        objects[0]![nameof(RectShape.FilterEffect)]!.AsObject()["$type"] = "[Missing.Plugin]Missing.Namespace:MissingEffect";
+        objects[0]![nameof(RectShape.FilterEffect)]!.AsObject()["$type"] =
+            "[Missing.Plugin]Missing.Namespace:MissingEffect";
         objects[2]!.AsObject()["$type"] = "[Missing.Plugin]Missing.Namespace:MissingShape";
         File.WriteAllText(elementPath, json.ToJsonString());
         return (projectPath, elementPath);
@@ -556,11 +654,14 @@ public sealed class RecoveryProtectedElementEditorTests
         var second = new RectShape();
         second.Width.SetKeyFrameAnimation(CreateAnimation(100f));
         (string projectPath, string elementPath) = await CreateSavedProjectAsync(
-            name, () => new RectShape { Transform = { Value = translation } }, element =>
+            name,
+            () => new RectShape { Transform = { Value = translation } },
+            element =>
             {
                 element.AddObject(new EllipseShape());
                 element.AddObject(second);
-            });
+            }
+        );
         IKeyFrame[] unreadable =
         [
             ((KeyFrameAnimation<float>)translation.X.GetKeyFrameAnimation()!).KeyFrames.Single(),
@@ -580,7 +681,10 @@ public sealed class RecoveryProtectedElementEditorTests
     // Saves a project with one clip, named ElementName, that holds what create returns and what configure adds, and
     // closes it.
     private static async Task<(string ProjectPath, string ElementPath)> CreateSavedProjectAsync(
-        string name, Func<EngineObject> create, Action<Element> configure)
+        string name,
+        Func<EngineObject> create,
+        Action<Element> configure
+    )
     {
         (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(name);
         await TestShell.AddElementAsync(editor, create, MediaTime.Zero, MediaTime.FromSeconds(2));
@@ -597,7 +701,9 @@ public sealed class RecoveryProtectedElementEditorTests
     private static KeyFrameAnimation<float> CreateAnimation(float value)
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = value } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = value } }
+        );
         return animation;
     }
 
@@ -610,6 +716,6 @@ public sealed class RecoveryProtectedElementEditorTests
         return (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
     }
 
-    private static Control Named(Control root, string name)
-        => root.GetVisualDescendants().OfType<Control>().First(c => c.Name == name);
+    private static Control Named(Control root, string name) =>
+        root.GetVisualDescendants().OfType<Control>().First(c => c.Name == name);
 }

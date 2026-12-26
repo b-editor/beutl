@@ -37,12 +37,14 @@ internal sealed partial class WindowsShellLink : IDisposable
     public static WindowsShellLink Create()
     {
         Marshal.ThrowExceptionForHR(
-            CoCreateInstance(in s_shellLinkClsid, 0, ClsctxInprocServer, in s_iunknownIid, out nint unknown));
+            CoCreateInstance(in s_shellLinkClsid, 0, ClsctxInprocServer, in s_iunknownIid, out nint unknown)
+        );
         try
         {
             // A unique instance, so that Dispose can release it without waiting for a finalizer.
             return new WindowsShellLink(
-                (ComObject)s_comWrappers.GetOrCreateObjectForComInstance(unknown, CreateObjectFlags.UniqueInstance));
+                (ComObject)s_comWrappers.GetOrCreateObjectForComInstance(unknown, CreateObjectFlags.UniqueInstance)
+            );
         }
         finally
         {
@@ -94,7 +96,12 @@ internal sealed partial class WindowsShellLink : IDisposable
 
     [LibraryImport("ole32.dll")]
     private static partial int CoCreateInstance(
-        in Guid clsid, nint outer, uint context, in Guid iid, out nint instance);
+        in Guid clsid,
+        nint outer,
+        uint context,
+        in Guid iid,
+        out nint instance
+    );
 
     // shobjidl_core.h, every method in order.
     [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]

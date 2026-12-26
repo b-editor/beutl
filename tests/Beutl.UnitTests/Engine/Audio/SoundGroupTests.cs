@@ -61,7 +61,11 @@ public class SoundGroupTests
         group.Children.Add(child);
         using var resource = group.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
         var frame = new CompositionFrame(
-            ImmutableArray.Create((EngineObject.Resource)resource), range, default, new CompositionEligibility([group]));
+            ImmutableArray.Create((EngineObject.Resource)resource),
+            range,
+            default,
+            new CompositionEligibility([group])
+        );
         using var composer = new Composer { SampleRate = 44100 };
 
         using AudioBuffer? buffer = composer.Compose(range, frame);
@@ -83,7 +87,11 @@ public class SoundGroupTests
         outer.Children.Add(inner);
         using var resource = outer.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
         var frame = new CompositionFrame(
-            ImmutableArray.Create((EngineObject.Resource)resource), range, default, new CompositionEligibility([outer]));
+            ImmutableArray.Create((EngineObject.Resource)resource),
+            range,
+            default,
+            new CompositionEligibility([outer])
+        );
         using var composer = new Composer { SampleRate = 44100 };
 
         using AudioBuffer? buffer = composer.Compose(range, frame);
@@ -98,7 +106,11 @@ public class SoundGroupTests
         const int rate = 44100;
         const int block = rate / 10;
         const int blocks = 70;
-        string path = TestMediaHelper.CreateTestAudioFile(sampleRate: rate, channels: 2, durationSeconds: blocks / 10.0);
+        string path = TestMediaHelper.CreateTestAudioFile(
+            sampleRate: rate,
+            channels: 2,
+            durationSeconds: blocks / 10.0
+        );
         var source = new SoundSource();
         source.ReadFrom(new Uri(path));
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSamples(blocks * block, rate));
@@ -111,7 +123,11 @@ public class SoundGroupTests
         {
             var window = new TimeRange(MediaTime.FromSamples(i * block, rate), MediaTime.FromSamples(block, rate));
             var frame = new CompositionFrame(
-                ImmutableArray.Create((EngineObject.Resource)resource), window, default, new CompositionEligibility([group]));
+                ImmutableArray.Create((EngineObject.Resource)resource),
+                window,
+                default,
+                new CompositionEligibility([group])
+            );
             using AudioBuffer? buffer = composer.Compose(window, frame);
         }
 
@@ -121,7 +137,8 @@ public class SoundGroupTests
 
     private static LevelTapNode[] GetLevelTaps(Composer composer, Sound sound)
     {
-        object cache = typeof(Composer).GetField("_audioCache", BindingFlags.Instance | BindingFlags.NonPublic)!
+        object cache = typeof(Composer)
+            .GetField("_audioCache", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(composer)!;
         object?[] args = [sound, null];
         Assert.That(cache.GetType().GetMethod("TryGetValue")!.Invoke(cache, args), Is.True);

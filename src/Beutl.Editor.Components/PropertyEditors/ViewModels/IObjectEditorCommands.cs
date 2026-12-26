@@ -43,9 +43,12 @@ internal static class ObjectEditorCommands
 
     public static async ValueTask<bool> CopyAsync(this IObjectEditorCommands editor)
     {
-        if (editor.PasteFormat is null) return false;
-        if (editor.GetCopyTarget() is not { } obj) return false;
-        if (ResolveClipboard(editor) is not (var clipboard, var format)) return false;
+        if (editor.PasteFormat is null)
+            return false;
+        if (editor.GetCopyTarget() is not { } obj)
+            return false;
+        if (ResolveClipboard(editor) is not (var clipboard, var format))
+            return false;
         return await CoreObjectClipboard.CopyAsync(clipboard, obj, format);
     }
 
@@ -53,8 +56,10 @@ internal static class ObjectEditorCommands
     {
         // TryPasteJson checks the edit it makes; a paste over content that could not be loaded repairs it.
         var viewModel = (PropertyEditorViewModel)editor;
-        if (!viewModel.CanReplaceContent) return false;
-        if (ResolveClipboard(editor) is not (var clipboard, var format)) return false;
+        if (!viewModel.CanReplaceContent)
+            return false;
+        if (ResolveClipboard(editor) is not (var clipboard, var format))
+            return false;
         string? json = await CoreObjectClipboard.TryGetJsonAsync(clipboard, format);
         return json != null && editor.TryPasteJson(json);
     }
@@ -77,22 +82,30 @@ internal static class ObjectEditorCommands
         }
     }
 
-    public static bool IsListItemAdapter(this IObjectEditorCommands editor) => editor.PropertyAdapter is IListItemAccessor;
+    public static bool IsListItemAdapter(this IObjectEditorCommands editor) =>
+        editor.PropertyAdapter is IListItemAccessor;
 
     // The editor's clipboard and the name of the format it copies and pastes, or null without a format or clipboard.
     private static (IClipboardGateway Clipboard, string Format)? ResolveClipboard(IObjectEditorCommands editor)
     {
-        if (editor.PasteFormat is not { } format) return null;
-        if (AvaloniaClipboardGateway.Resolve((PropertyEditorViewModel)editor, stringFormat: format) is not { } clipboard) return null;
+        if (editor.PasteFormat is not { } format)
+            return null;
+        if (
+            AvaloniaClipboardGateway.Resolve((PropertyEditorViewModel)editor, stringFormat: format) is not { } clipboard
+        )
+            return null;
         return (clipboard, AvaloniaClipboardGateway.GetStringFormatName(format));
     }
 
     public static bool AddTemplateAsListItem(this IObjectEditorCommands editor, ObjectTemplateItem template)
     {
         var viewModel = (PropertyEditorViewModel)editor;
-        if (!viewModel.IsElementEditable) return false;
-        if (editor.PropertyAdapter is not IListItemAccessor accessor) return false;
-        if (template.CreateInstance() is not { } instance) return false;
+        if (!viewModel.IsElementEditable)
+            return false;
+        if (editor.PropertyAdapter is not IListItemAccessor accessor)
+            return false;
+        if (template.CreateInstance() is not { } instance)
+            return false;
 
         try
         {
@@ -107,8 +120,10 @@ internal static class ObjectEditorCommands
         }
     }
 
-    public static IEnumerable<ObjectTemplateItem> GetApplicableTemplates(this IObjectEditorCommands editor, ObjectTemplateService templates)
-        => editor.TemplateBaseType is { } t ? templates.FindByBaseType(t) : [];
+    public static IEnumerable<ObjectTemplateItem> GetApplicableTemplates(
+        this IObjectEditorCommands editor,
+        ObjectTemplateService templates
+    ) => editor.TemplateBaseType is { } t ? templates.FindByBaseType(t) : [];
 
     public static string GetTemplateDefaultName(this IObjectEditorCommands editor)
     {

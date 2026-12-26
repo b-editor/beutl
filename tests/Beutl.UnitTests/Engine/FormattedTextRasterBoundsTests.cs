@@ -15,15 +15,17 @@ public class FormattedTextRasterBoundsTests
     {
         foreach (float size in s_sizes)
         {
-            yield return new TestCaseData(size, false)
-                .SetName($"RasterBounds_FillOnly_{size:g}_ContainsMaskWithFourSideHeadroom");
-            yield return new TestCaseData(size, true)
-                .SetName($"RasterBounds_ThickStroke_{size:g}_ContainsMaskWithFourSideHeadroom");
+            yield return new TestCaseData(size, false).SetName(
+                $"RasterBounds_FillOnly_{size:g}_ContainsMaskWithFourSideHeadroom"
+            );
+            yield return new TestCaseData(size, true).SetName(
+                $"RasterBounds_ThickStroke_{size:g}_ContainsMaskWithFourSideHeadroom"
+            );
         }
     }
 
-    private static FormattedText CreateText(string text, float size, Pen.Resource? pen = null)
-        => new(TestFonts.Manager)
+    private static FormattedText CreateText(string text, float size, Pen.Resource? pen = null) =>
+        new(TestFonts.Manager)
         {
             Text = new StringSpan(text, 0, text.Length),
             Font = FontFamily.Default,
@@ -32,9 +34,7 @@ public class FormattedTextRasterBoundsTests
         };
 
     [TestCaseSource(nameof(RasterBoundsCases))]
-    public void RasterBounds_ContainsEveryRasterizedGlyphPixelWithHeadroom(
-        float size,
-        bool useThickStroke)
+    public void RasterBounds_ContainsEveryRasterizedGlyphPixelWithHeadroom(float size, bool useThickStroke)
     {
         using Pen.Resource? pen = useThickStroke ? CreateThickPen(size) : null;
         using FormattedText text = CreateText("AV glyph jog", size, pen);
@@ -49,8 +49,11 @@ public class FormattedTextRasterBoundsTests
             {
                 canvas.DrawPath(
                     text.GetStrokePath()
-                    ?? throw new InvalidOperationException("The thick-stroke fixture did not create a stroke path."),
-                    paint);
+                        ?? throw new InvalidOperationException(
+                            "The thick-stroke fixture did not create a stroke path."
+                        ),
+                    paint
+                );
             }
             else
             {
@@ -60,16 +63,27 @@ public class FormattedTextRasterBoundsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(ink.Right, Is.GreaterThanOrEqualTo(0),
-                "the fixture must actually rasterize glyphs");
-            Assert.That(ink.Left, Is.GreaterThan(0),
-                "a mask touching column 0 means RasterBounds did not leave room left of the glyphs");
-            Assert.That(ink.Top, Is.GreaterThan(0),
-                "a mask touching row 0 means RasterBounds did not leave room above the glyphs");
-            Assert.That(ink.Right, Is.LessThan(device.Width - 1),
-                "a mask touching the last column means RasterBounds did not leave room right of the glyphs");
-            Assert.That(ink.Bottom, Is.LessThan(device.Height - 1),
-                "a mask touching the last row means RasterBounds did not leave room below the glyphs");
+            Assert.That(ink.Right, Is.GreaterThanOrEqualTo(0), "the fixture must actually rasterize glyphs");
+            Assert.That(
+                ink.Left,
+                Is.GreaterThan(0),
+                "a mask touching column 0 means RasterBounds did not leave room left of the glyphs"
+            );
+            Assert.That(
+                ink.Top,
+                Is.GreaterThan(0),
+                "a mask touching row 0 means RasterBounds did not leave room above the glyphs"
+            );
+            Assert.That(
+                ink.Right,
+                Is.LessThan(device.Width - 1),
+                "a mask touching the last column means RasterBounds did not leave room right of the glyphs"
+            );
+            Assert.That(
+                ink.Bottom,
+                Is.LessThan(device.Height - 1),
+                "a mask touching the last row means RasterBounds did not leave room below the glyphs"
+            );
             Assert.That(raster.X, Is.LessThanOrEqualTo(actual.X));
             Assert.That(raster.Y, Is.LessThanOrEqualTo(actual.Y));
             Assert.That(raster.Right, Is.GreaterThanOrEqualTo(actual.Right));
@@ -83,8 +97,9 @@ public class FormattedTextRasterBoundsTests
         {
             foreach (float scale in new[] { 0.25f, 0.5f, 0.75f })
             {
-                yield return new TestCaseData(size, scale)
-                    .SetName($"GetRasterBounds_{size:g}_At{scale:g}_ContainsMaskWithFourSideHeadroom");
+                yield return new TestCaseData(size, scale).SetName(
+                    $"GetRasterBounds_{size:g}_At{scale:g}_ContainsMaskWithFourSideHeadroom"
+                );
             }
         }
     }
@@ -101,16 +116,27 @@ public class FormattedTextRasterBoundsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(ink.Right, Is.GreaterThanOrEqualTo(0),
-                "the fixture must actually rasterize glyphs");
-            Assert.That(ink.Left, Is.GreaterThan(0),
-                "a mask touching column 0 means the downscaled footprint clips the glyphs on the left");
-            Assert.That(ink.Top, Is.GreaterThan(0),
-                "a mask touching row 0 means the downscaled footprint clips the glyphs above");
-            Assert.That(ink.Right, Is.LessThan(device.Width - 1),
-                "a mask touching the last column means the downscaled footprint clips the glyphs on the right");
-            Assert.That(ink.Bottom, Is.LessThan(device.Height - 1),
-                "a mask touching the last row means the downscaled footprint clips the glyphs below");
+            Assert.That(ink.Right, Is.GreaterThanOrEqualTo(0), "the fixture must actually rasterize glyphs");
+            Assert.That(
+                ink.Left,
+                Is.GreaterThan(0),
+                "a mask touching column 0 means the downscaled footprint clips the glyphs on the left"
+            );
+            Assert.That(
+                ink.Top,
+                Is.GreaterThan(0),
+                "a mask touching row 0 means the downscaled footprint clips the glyphs above"
+            );
+            Assert.That(
+                ink.Right,
+                Is.LessThan(device.Width - 1),
+                "a mask touching the last column means the downscaled footprint clips the glyphs on the right"
+            );
+            Assert.That(
+                ink.Bottom,
+                Is.LessThan(device.Height - 1),
+                "a mask touching the last row means the downscaled footprint clips the glyphs below"
+            );
         });
     }
 
@@ -156,8 +182,11 @@ public class FormattedTextRasterBoundsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(actual, Is.EqualTo(expectedActual),
-                "ActualBounds must remain the semantic fill-path bounds without the raster apron.");
+            Assert.That(
+                actual,
+                Is.EqualTo(expectedActual),
+                "ActualBounds must remain the semantic fill-path bounds without the raster apron."
+            );
             Assert.That(raster.X, Is.LessThanOrEqualTo(actual.X));
             Assert.That(raster.Y, Is.LessThanOrEqualTo(actual.Y));
             Assert.That(raster.Right, Is.GreaterThanOrEqualTo(actual.Right));
@@ -185,7 +214,8 @@ public class FormattedTextRasterBoundsTests
     private static InkExtent MeasureInk(PixelRect device, Action<SKCanvas, SKPaint> draw)
     {
         using var surface = SKSurface.Create(
-            new SKImageInfo(device.Width, device.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            new SKImageInfo(device.Width, device.Height, SKColorType.Rgba8888, SKAlphaType.Premul)
+        );
         SKCanvas canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
         using (var paint = new SKPaint { Color = SKColors.White, IsAntialias = true })

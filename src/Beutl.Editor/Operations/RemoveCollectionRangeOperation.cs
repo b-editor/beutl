@@ -2,8 +2,11 @@
 
 namespace Beutl.Editor.Operations;
 
-public sealed class RemoveCollectionRangeOperation<T> : CollectionChangeOperation<T>, ICollectionChangeOperation,
-    ICollectionChangeKindSource, ICollectionRemoval
+public sealed class RemoveCollectionRangeOperation<T>
+    : CollectionChangeOperation<T>,
+        ICollectionChangeOperation,
+        ICollectionChangeKindSource,
+        ICollectionRemoval
 {
     public required int Index { get; set; }
 
@@ -13,12 +16,12 @@ public sealed class RemoveCollectionRangeOperation<T> : CollectionChangeOperatio
 
     CollectionChangeKind ICollectionChangeKindSource.Kind => CollectionChangeKind.Removed;
 
-    bool ICollectionRemoval.Reverses(ChangeOperation operation)
-        => operation is InsertCollectionRangeOperation<T> insertion
-           && IsOfSameList(insertion)
-           && insertion.Index == Index
-           && insertion.Items.Length == Items.Length
-           && insertion.Items.Zip(Items).All(pair => IsSame(pair.First, pair.Second));
+    bool ICollectionRemoval.Reverses(ChangeOperation operation) =>
+        operation is InsertCollectionRangeOperation<T> insertion
+        && IsOfSameList(insertion)
+        && insertion.Index == Index
+        && insertion.Items.Length == Items.Length
+        && insertion.Items.Zip(Items).All(pair => IsSame(pair.First, pair.Second));
 
     protected override void ApplyToEngineProperty(IListProperty<T> listProperty)
     {

@@ -17,8 +17,12 @@ public sealed partial class ProjectService
             return;
         }
 
-        if (Sessions.ActiveSession.Value != session || session.FileChangeNotice is not null
-            || session.FilePath is not { } path || _editorService is null)
+        if (
+            Sessions.ActiveSession.Value != session
+            || session.FileChangeNotice is not null
+            || session.FilePath is not { } path
+            || _editorService is null
+        )
             return;
 
         var notice = new CancellationTokenSource();
@@ -27,22 +31,32 @@ public sealed partial class ProjectService
         if (fingerprint is not null)
             actions.Add(new(Strings.ReadAgainFromDisk, () => _ = RespondAsync(reload: true)));
         actions.Add(new(Strings.OverwriteOnDisk, () => _ = RespondAsync(reload: false)));
-        _notifications.Show(new Notification(Strings.ChangedOnDisk,
-            string.Format(Strings.SceneChangedOnDiskFormat, Path.GetFileName(path)),
-            NotificationType.Warning, Expiration: Timeout.InfiniteTimeSpan, OnClose: Clear, Actions: actions, OnShowFailed: Clear)
-        {
-            CancellationToken = notice.Token,
-        });
+        _notifications.Show(
+            new Notification(
+                Strings.ChangedOnDisk,
+                string.Format(Strings.SceneChangedOnDiskFormat, Path.GetFileName(path)),
+                NotificationType.Warning,
+                Expiration: Timeout.InfiniteTimeSpan,
+                OnClose: Clear,
+                Actions: actions,
+                OnShowFailed: Clear
+            )
+            {
+                CancellationToken = notice.Token,
+            }
+        );
 
         void Clear()
         {
-            if (session.FileChangeNotice == notice) session.FileChangeNotice = null;
+            if (session.FileChangeNotice == notice)
+                session.FileChangeNotice = null;
         }
 
         async Task RespondAsync(bool reload)
         {
             Clear();
-            if (Sessions.ActiveSession.Value != session) return;
+            if (Sessions.ActiveSession.Value != session)
+                return;
 
             try
             {
@@ -54,11 +68,17 @@ public sealed partial class ProjectService
                 }
 
                 using var write = await workspace.BeginProjectFileWriteAsync(CancellationToken.None);
-                if (session.FilePath == path
+                if (
+                    session.FilePath == path
                     && Sessions.ActiveSession.Value == session
-                    && session.Project.FileGuard?.Overwrite(session.Project, fingerprint) == true)
+                    && session.Project.FileGuard?.Overwrite(session.Project, fingerprint) == true
+                )
                 {
-                    foreach (EditViewModel editor in workspace.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>())
+                    foreach (
+                        EditViewModel editor in workspace
+                            .TabItems.Select(item => item.Context.Value)
+                            .OfType<EditViewModel>()
+                    )
                         editor.CheckFilesOnDisk();
                 }
             }
@@ -72,9 +92,15 @@ public sealed partial class ProjectService
 
     private async Task ReloadChangedProjectAsync(ProjectSession session, EditorWorkspace workspace, string path)
     {
-        await using var transition = await BeginCloseTransitionAsync([session], this, CancellationToken.None,
-            cancelPendingOpens: false, scopedProject: session.Project);
-        if (Sessions.ActiveSession.Value != session || session.FilePath != path) return;
+        await using var transition = await BeginCloseTransitionAsync(
+            [session],
+            this,
+            CancellationToken.None,
+            cancelPendingOpens: false,
+            scopedProject: session.Project
+        );
+        if (Sessions.ActiveSession.Value != session || session.FilePath != path)
+            return;
 
         using var suspension = workspace.SuspendEditors();
         if (workspace.HasUnsavedChanges || workspace.HasActiveOutputOperations)

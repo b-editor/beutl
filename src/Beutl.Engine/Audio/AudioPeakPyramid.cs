@@ -73,8 +73,8 @@ internal sealed class AudioPeakPyramid
         return peak;
     }
 
-    internal static (float Min, float Max) Merge((float Min, float Max) a, (float Min, float Max) b)
-        => (Math.Min(a.Min, b.Min), Math.Max(a.Max, b.Max));
+    internal static (float Min, float Max) Merge((float Min, float Max) a, (float Min, float Max) b) =>
+        (Math.Min(a.Min, b.Min), Math.Max(a.Max, b.Max));
 }
 
 // Each page is a one-second sequential decode with the same static routing and mastering as
@@ -82,7 +82,9 @@ internal sealed class AudioPeakPyramid
 internal sealed class AudioPeakReader : IDisposable
 {
     internal readonly record struct Mix(AudioChannelMap ChannelMap, float Gain, float Pan);
+
     private readonly record struct SourceKey(DecoderRegistry Decoders, long DecoderVersion, ProxyFingerprint File);
+
     private readonly record struct PageKey(SourceKey Source, Mix Mix, long Index);
 
     private const long PageBudgetBytes = 64 * 1024 * 1024;
@@ -120,7 +122,10 @@ internal sealed class AudioPeakReader : IDisposable
         var resource = OpenResource();
         if (resource.SampleRate <= 0 || resource.Duration <= MediaTime.Zero)
             return default;
-        var metadata = (resource.SampleRate, resource.Duration.ToSamples(resource.SampleRate, MidpointRounding.ToPositiveInfinity));
+        var metadata = (
+            resource.SampleRate,
+            resource.Duration.ToSamples(resource.SampleRate, MidpointRounding.ToPositiveInfinity)
+        );
         lock (s_gate)
         {
             if (s_metadata.Count >= 256)
@@ -156,7 +161,10 @@ internal sealed class AudioPeakReader : IDisposable
                 if (page == null)
                     return null;
                 ct.ThrowIfCancellationRequested();
-                peak = AudioPeakPyramid.Merge(peak, page.Measure((int)(start - pageStart), (int)(windowEnd - pageStart)));
+                peak = AudioPeakPyramid.Merge(
+                    peak,
+                    page.Measure((int)(start - pageStart), (int)(windowEnd - pageStart))
+                );
             }
             start = windowEnd;
         }
@@ -209,8 +217,10 @@ internal sealed class AudioPeakReader : IDisposable
         if (output == null)
             return null;
 
-        var range = new TimeRange(new MediaTime((long)(((Int128)start * MediaTime.FlicksPerSecond + rate - 1) / rate)),
-            AudioProcessContext.GetDurationForSampleCount(count, rate));
+        var range = new TimeRange(
+            new MediaTime((long)(((Int128)start * MediaTime.FlicksPerSecond + rate - 1) / rate)),
+            AudioProcessContext.GetDurationForSampleCount(count, rate)
+        );
         using var reads = new AudioReadScope();
         using var buffer = output.Process(new AudioProcessContext(range, rate, _sampler, range));
         if (reads.HasFailures)
@@ -252,9 +262,10 @@ internal sealed class AudioPeakReader : IDisposable
         return page;
     }
 
-    private SoundSource.Resource OpenResource()
-        => _resource ??= SoundSource.Open(_source.File.SourcePath).ToResource(
-            new CompositionContext(MediaTime.Zero) { Decoders = _source.Decoders, IsThumbnail = true });
+    private SoundSource.Resource OpenResource() =>
+        _resource ??= SoundSource
+            .Open(_source.File.SourcePath)
+            .ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _source.Decoders, IsThumbnail = true });
 
     private GainNode? OpenOutput(int rate)
     {
@@ -267,8 +278,13 @@ internal sealed class AudioPeakReader : IDisposable
 
         _context = new AudioContext(rate, AudioChannelLayout.Stereo);
         var source = _context.CreateSourceNode(resource, _mix.ChannelMap);
-        var panner = _context.CreatePannerNode(Property.CreateValue(_mix.Pan), Property.CreateValue(0f),
-            Property.CreateValue(0f), Property.CreateValue(0f), source.ClipLayout);
+        var panner = _context.CreatePannerNode(
+            Property.CreateValue(_mix.Pan),
+            Property.CreateValue(0f),
+            Property.CreateValue(0f),
+            Property.CreateValue(0f),
+            source.ClipLayout
+        );
         var gain = _context.CreateGainNode(Property.CreateValue(_mix.Gain));
         _context.Connect(source, panner);
         _context.Connect(panner, gain);

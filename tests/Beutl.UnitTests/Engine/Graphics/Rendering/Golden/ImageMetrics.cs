@@ -34,8 +34,7 @@ internal static class ImageMetrics
                 int offset = x * ChannelCount;
                 for (int channel = 0; channel < 3; channel++)
                 {
-                    sum += Math.Abs(
-                        HalfBitsToFloat(rowA[offset + channel]) - HalfBitsToFloat(rowB[offset + channel]));
+                    sum += Math.Abs(HalfBitsToFloat(rowA[offset + channel]) - HalfBitsToFloat(rowB[offset + channel]));
                 }
             }
         }
@@ -104,7 +103,8 @@ internal static class ImageMetrics
     public static RgbaMaximumError MaximumStorageCodeDistancePerChannel(
         Bitmap a,
         Bitmap b,
-        float magnitudeCeiling = float.PositiveInfinity)
+        float magnitudeCeiling = float.PositiveInfinity
+    )
     {
         EnsureComparable(a, b);
         if (float.IsNaN(magnitudeCeiling) || magnitudeCeiling <= 0)
@@ -122,8 +122,10 @@ internal static class ImageMetrics
                 {
                     ushort codeA = rowA[offset + channel];
                     ushort codeB = rowB[offset + channel];
-                    if (Math.Abs(HalfBitsToFloat(codeA)) >= magnitudeCeiling
-                        || Math.Abs(HalfBitsToFloat(codeB)) >= magnitudeCeiling)
+                    if (
+                        Math.Abs(HalfBitsToFloat(codeA)) >= magnitudeCeiling
+                        || Math.Abs(HalfBitsToFloat(codeB)) >= magnitudeCeiling
+                    )
                     {
                         continue;
                     }
@@ -148,7 +150,8 @@ internal static class ImageMetrics
         Bitmap reference,
         Bitmap actual,
         float minimumCoverage = 0,
-        float maximumCoverage = 1)
+        float maximumCoverage = 1
+    )
     {
         EnsureComparable(reference, actual);
         ValidateCoverageBounds(minimumCoverage, maximumCoverage);
@@ -175,7 +178,9 @@ internal static class ImageMetrics
         }
 
         if (pixelCount == 0)
-            throw new InvalidOperationException("The reference bitmap contains no pixel in the requested coverage band.");
+            throw new InvalidOperationException(
+                "The reference bitmap contains no pixel in the requested coverage band."
+            );
 
         return sum / (pixelCount * ChannelCount);
     }
@@ -187,7 +192,8 @@ internal static class ImageMetrics
         Bitmap reference,
         Bitmap actual,
         float minimumCoverage = 0,
-        float maximumCoverage = 1)
+        float maximumCoverage = 1
+    )
     {
         EnsureComparable(reference, actual);
         ValidateCoverageBounds(minimumCoverage, maximumCoverage);
@@ -217,7 +223,9 @@ internal static class ImageMetrics
         }
 
         if (pixelCount == 0)
-            throw new InvalidOperationException("The reference bitmap contains no pixel in the requested coverage band.");
+            throw new InvalidOperationException(
+                "The reference bitmap contains no pixel in the requested coverage band."
+            );
 
         return new RgbaMaximumError(red, green, blue, alpha);
     }
@@ -275,12 +283,13 @@ internal static class ImageMetrics
             HalfBitsToFloat(row[offset]),
             HalfBitsToFloat(row[offset + 1]),
             HalfBitsToFloat(row[offset + 2]),
-            HalfBitsToFloat(row[offset + 3]));
+            HalfBitsToFloat(row[offset + 3])
+        );
     }
 
     /// <summary>Reads the alpha of one pixel.</summary>
-    public static float AlphaAt(Bitmap bitmap, int x, int y)
-        => HalfBitsToFloat(bitmap.GetRow<ushort>(y)[(x * ChannelCount) + 3]);
+    public static float AlphaAt(Bitmap bitmap, int x, int y) =>
+        HalfBitsToFloat(bitmap.GetRow<ushort>(y)[(x * ChannelCount) + 3]);
 
     /// <summary>Reads the red and blue channels of one pixel.</summary>
     public static (float Red, float Blue) RedBlueAt(Bitmap bitmap, int x, int y)
@@ -308,8 +317,8 @@ internal static class ImageMetrics
     }
 
     /// <summary>The share of pixels <see cref="CountCoveredPixels"/> counts.</summary>
-    public static double CoveredPixelRatio(Bitmap bitmap)
-        => CountCoveredPixels(bitmap) / ((double)bitmap.Width * bitmap.Height);
+    public static double CoveredPixelRatio(Bitmap bitmap) =>
+        CountCoveredPixels(bitmap) / ((double)bitmap.Width * bitmap.Height);
 
     /// <summary>
     /// Returns the first non-finite (NaN/Inf) RGBA component across the given bitmaps, or null if all finite.
@@ -381,12 +390,7 @@ internal static class ImageMetrics
         return Ssim(meanA, meanB, varianceA, varianceB, covariance);
     }
 
-    private static double Ssim(
-        double meanA,
-        double meanB,
-        double varianceA,
-        double varianceB,
-        double covariance)
+    private static double Ssim(double meanA, double meanB, double varianceA, double varianceB, double covariance)
     {
         const double c1 = 0.01 * 0.01;
         const double c2 = 0.03 * 0.03;
@@ -399,7 +403,8 @@ internal static class ImageMetrics
         ReadOnlySpan<ushort> referenceRow,
         int offset,
         float minimumCoverage,
-        float maximumCoverage)
+        float maximumCoverage
+    )
     {
         float alpha = HalfBitsToFloat(referenceRow[offset + 3]);
         return alpha > minimumCoverage && alpha < maximumCoverage;
@@ -419,17 +424,15 @@ internal static class ImageMetrics
     {
         int offset = x * ChannelCount;
         return LumaR * HalfBitsToFloat(row[offset])
-               + LumaG * HalfBitsToFloat(row[offset + 1])
-               + LumaB * HalfBitsToFloat(row[offset + 2]);
+            + LumaG * HalfBitsToFloat(row[offset + 1])
+            + LumaB * HalfBitsToFloat(row[offset + 2]);
     }
 
-    private static double AbsoluteError(ushort a, ushort b)
-        => Math.Abs(HalfBitsToFloat(a) - HalfBitsToFloat(b));
+    private static double AbsoluteError(ushort a, ushort b) => Math.Abs(HalfBitsToFloat(a) - HalfBitsToFloat(b));
 
     private static float HalfBitsToFloat(ushort bits) => (float)BitConverter.UInt16BitsToHalf(bits);
 
-    internal static int StorageCodeDistance(ushort a, ushort b)
-        => Math.Abs(OrderedHalfCode(a) - OrderedHalfCode(b));
+    internal static int StorageCodeDistance(ushort a, ushort b) => Math.Abs(OrderedHalfCode(a) - OrderedHalfCode(b));
 
     // Half is sign-magnitude, so its raw codes are not monotonic across zero. Mirroring the negative
     // half restores the ordering that makes adjacent representable values exactly one apart, and folds
@@ -454,13 +457,16 @@ internal static class ImageMetrics
     private static void EnsureSupported(Bitmap bitmap, string parameterName)
     {
         ArgumentNullException.ThrowIfNull(bitmap);
-        if (bitmap.ColorType != BitmapColorType.RgbaF16
+        if (
+            bitmap.ColorType != BitmapColorType.RgbaF16
             || bitmap.AlphaType != BitmapAlphaType.Premul
-            || bitmap.ColorSpace != BitmapColorSpace.LinearSrgb)
+            || bitmap.ColorSpace != BitmapColorSpace.LinearSrgb
+        )
         {
             throw new ArgumentException(
                 "ImageMetrics expects linear-sRGB, premultiplied RgbaF16 bitmaps.",
-                parameterName);
+                parameterName
+            );
         }
     }
 }

@@ -21,7 +21,8 @@ public static class ObservableExtensions
     {
         public IObservable<(TSource? OldValue, TSource? NewValue)> CombineWithPrevious()
         {
-            return source.Scan((default(TSource), default(TSource)), (previous, current) => (previous.Item2, current))
+            return source
+                .Scan((default(TSource), default(TSource)), (previous, current) => (previous.Item2, current))
                 .Select(t => (t.Item1, t.Item2));
         }
     }

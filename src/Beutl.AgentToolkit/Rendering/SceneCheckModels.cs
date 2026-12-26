@@ -32,7 +32,7 @@ public static class SceneCheckCategories
         Audio,
         MotionEasings,
         OpeningMotion,
-        RhythmAlignment
+        RhythmAlignment,
     ];
 }
 
@@ -60,34 +60,24 @@ public sealed record SceneCheckTimeRange(double StartSeconds, double EndSeconds)
 
 public sealed record SceneCheckFinding(
     string Code,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ElementId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ObjectId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? RelatedElementId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? RelatedObjectId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ElementId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ObjectId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RelatedElementId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RelatedObjectId,
     SceneCheckTimeRange TimeRange,
     string Measured,
     string Reference,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    ObjectBoundsRect? Bounds = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? SampleCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ObjectBoundsRect? Bounds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SampleCount = null,
     bool SingleSample = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Detail = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail = null
+)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? DeltaMilliseconds { get; init; }
 }
 
-public sealed record SceneCheckUnmeasuredObject(
-    string ElementId,
-    string ObjectId,
-    string Type,
-    string Reason);
+public sealed record SceneCheckUnmeasuredObject(string ElementId, string ObjectId, string Type, string Reason);
 
 public sealed record SceneCheckEasingUse(string Easing, int SegmentCount);
 
@@ -97,7 +87,8 @@ public sealed record SceneCheckMotionEasings(
     int LinearSegmentCount,
     int CurvedSegmentCount,
     int HoldSegmentCount,
-    IReadOnlyList<SceneCheckEasingUse> Easings);
+    IReadOnlyList<SceneCheckEasingUse> Easings
+);
 
 public sealed record SceneCheckOpeningMotion(
     SceneCheckTimeRange TimeRange,
@@ -105,20 +96,23 @@ public sealed record SceneCheckOpeningMotion(
     int SampleCount,
     double AverageChangedPixelRatio,
     double PeakChangedPixelRatio,
-    double PeakAtSeconds);
+    double PeakAtSeconds
+);
 
 public sealed record SceneCheckRhythmSection(
     double StartSeconds,
     double EndSeconds,
     double EstimatedBpm,
-    double Confidence);
+    double Confidence
+);
 
 public sealed record SceneCheckRhythmAlignment(
     IReadOnlyList<SceneCheckRhythmSection> Sections,
     int BeatCount,
     int OnsetCount,
     int MomentCount,
-    int AlignedMomentCount);
+    int AlignedMomentCount
+);
 
 public sealed record CheckSceneResponse(
     string SchemaVersion,
@@ -132,7 +126,8 @@ public sealed record CheckSceneResponse(
     IReadOnlyList<string> ChecksRun,
     IReadOnlyList<SceneCheckFinding> Findings,
     IReadOnlyList<SceneCheckUnmeasuredObject> UnmeasuredObjects,
-    IReadOnlyList<string> Warnings)
+    IReadOnlyList<string> Warnings
+)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SceneCheckMotionEasings? MotionEasings { get; init; }

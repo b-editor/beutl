@@ -31,16 +31,23 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
 
     private void InitializePuppetPinEditor()
     {
-        EditorPreviewImage = _puppetPlacementImage.CombineLatest(PreviewImage, EffectComparisonImage,
-                static (placement, preview, comparison) => comparison ?? placement ?? preview)
+        EditorPreviewImage = _puppetPlacementImage
+            .CombineLatest(PreviewImage, EffectComparisonImage, static (placement, preview, comparison) =>
+                comparison ?? placement ?? preview
+            )
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         _puppetPlacementImage.DisposeWith(_disposables);
-        _editorSelection.SelectedObject.Subscribe(selected =>
-        {
-            if (SelectedPuppetPin.Value is { } pin && !ReferenceEquals(pin.FindHierarchicalParent<Puppet>(), selected))
-                SetSelectedPuppetPin(null);
-        }).DisposeWith(_disposables);
+        _editorSelection
+            .SelectedObject.Subscribe(selected =>
+            {
+                if (
+                    SelectedPuppetPin.Value is { } pin
+                    && !ReferenceEquals(pin.FindHierarchicalParent<Puppet>(), selected)
+                )
+                    SetSelectedPuppetPin(null);
+            })
+            .DisposeWith(_disposables);
         SelectedPuppetPin.DisposeWith(_disposables);
         PuppetPlacementEffect.DisposeWith(_disposables);
     }
@@ -53,7 +60,8 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
 
     internal void SelectPuppetPin(Puppet effect, PuppetPin pin)
     {
-        if (!effect.Pins.Contains(pin)) return;
+        if (!effect.Pins.Contains(pin))
+            return;
 
         ActivatePuppetPinEditing(effect);
         SetSelectedPuppetPin(pin);
@@ -70,17 +78,22 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
     private void SetSelectedPuppetPin(PuppetPin? pin)
     {
         PuppetPin? old = SelectedPuppetPin.Value;
-        if (ReferenceEquals(old, pin)) return;
+        if (ReferenceEquals(old, pin))
+            return;
 
-        if (old is not null) old.DetachedFromHierarchy -= OnSelectedPinDetached;
-        if (pin is not null) pin.DetachedFromHierarchy += OnSelectedPinDetached;
+        if (old is not null)
+            old.DetachedFromHierarchy -= OnSelectedPinDetached;
+        if (pin is not null)
+            pin.DetachedFromHierarchy += OnSelectedPinDetached;
         SelectedPuppetPin.Value = pin;
     }
 
     private void OnSelectedPinDetached(object? sender, HierarchyAttachmentEventArgs e)
     {
-        if (Dispatcher.UIThread.CheckAccess()) ClearSelection();
-        else Dispatcher.UIThread.Post(ClearSelection);
+        if (Dispatcher.UIThread.CheckAccess())
+            ClearSelection();
+        else
+            Dispatcher.UIThread.Post(ClearSelection);
 
         void ClearSelection()
         {
@@ -92,7 +105,8 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
     internal void StopPuppetPinPlacement()
     {
         CancellationTokenSource? request = _puppetPlacement;
-        if (request is null) return;
+        if (request is null)
+            return;
 
         ClearPuppetPinPlacement();
         request.Cancel();
@@ -106,9 +120,13 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
     }
 
     async Task<bool> IPreviewPuppetPinEditor.PlacePinsAsync(
-        Puppet effect, Func<PuppetPin, bool> addPin, CancellationToken cancellationToken)
+        Puppet effect,
+        Func<PuppetPin, bool> addPin,
+        CancellationToken cancellationToken
+    )
     {
-        if (_isDisposing || cancellationToken.IsCancellationRequested) return true;
+        if (_isDisposing || cancellationToken.IsCancellationRequested)
+            return true;
 
         StopPuppetPinPlacement();
         EndEffectComparison();
@@ -117,14 +135,17 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
         _puppetPlacement = request;
         ActivatePuppetPinEditing(effect);
         PuppetPlacementEffect.Value = effect;
-        using var select = _editorSelection.SelectedObject.Where(selected => !ReferenceEquals(selected, effect))
+        using var select = _editorSelection
+            .SelectedObject.Where(selected => !ReferenceEquals(selected, effect))
             .Subscribe(_ => request.Cancel());
         using var tool = IsMoveMode.Where(move => !move).Subscribe(_ => request.Cancel());
         try
         {
             await Pause();
-            if (request.IsCancellationRequested) return true;
-            if (Scene is not { } scene) return false;
+            if (request.IsCancellationRequested)
+                return true;
+            if (Scene is not { } scene)
+                return false;
 
             MediaTime time = CurrentFrame.Value;
             Rational frameRate = GetFrameRate();
@@ -141,40 +162,64 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
                 int revision = Volatile.Read(ref sceneRevision);
                 IReadOnlySet<EngineObject>? after = GetEditingStageDisabledEffects(effect);
                 EngineObject? graph = FindEditingGraph(effect);
-                var capture = await RenderThread.Dispatcher.InvokeAsync(() =>
-                {
-                    using SceneRenderer renderer = EditViewModel.CreatePreviewRenderer(scene, scale, disableResourceShare: true);
-                    renderer.CacheOptions = RenderCacheOptions.Disabled;
-                    // Show the frame that supplies the mesh and its downstream graph transform.
-                    renderer.Compositor.DisabledObjects = after;
-                    using var graphPlacement = graph is not null ? EffectEditingPlacement.Begin(effect, graph) : null;
-                    Puppet.PinPlacement? capturedPlacement = effect.CapturePinPlacement(() => renderer.Render(
-                        renderer.Compositor.EvaluateGraphics(time, frameRate, request.Token)));
-                    Matrix? downstream = graphPlacement is null ? Matrix.Identity : graphPlacement.GetTransform();
-                    var stageImage = capturedPlacement is not null && downstream is { } mapped
-                        && (after is not null || mapped != Matrix.Identity)
-                        ? Ref<Bitmap>.Create(renderer.Snapshot())
-                        : null;
-                    return (Placement: capturedPlacement, Image: stageImage, Transform: downstream);
-                }, ct: request.Token);
+                var capture = await RenderThread.Dispatcher.InvokeAsync(
+                    () =>
+                    {
+                        using SceneRenderer renderer = EditViewModel.CreatePreviewRenderer(
+                            scene,
+                            scale,
+                            disableResourceShare: true
+                        );
+                        renderer.CacheOptions = RenderCacheOptions.Disabled;
+                        // Show the frame that supplies the mesh and its downstream graph transform.
+                        renderer.Compositor.DisabledObjects = after;
+                        using var graphPlacement = graph is not null
+                            ? EffectEditingPlacement.Begin(effect, graph)
+                            : null;
+                        Puppet.PinPlacement? capturedPlacement = effect.CapturePinPlacement(() =>
+                            renderer.Render(renderer.Compositor.EvaluateGraphics(time, frameRate, request.Token))
+                        );
+                        Matrix? downstream = graphPlacement is null ? Matrix.Identity : graphPlacement.GetTransform();
+                        var stageImage =
+                            capturedPlacement is not null
+                            && downstream is { } mapped
+                            && (after is not null || mapped != Matrix.Identity)
+                                ? Ref<Bitmap>.Create(renderer.Snapshot())
+                                : null;
+                        return (Placement: capturedPlacement, Image: stageImage, Transform: downstream);
+                    },
+                    ct: request.Token
+                );
                 using var image = capture.Image;
-                if (request.IsCancellationRequested) return true;
-                if (revision != Volatile.Read(ref sceneRevision)) continue;
-                if (capture.Placement is not { } placement || capture.Transform is not { } transform
-                    || !transform.TryInvert(out Matrix drawableToStage)) return false;
+                if (request.IsCancellationRequested)
+                    return true;
+                if (revision != Volatile.Read(ref sceneRevision))
+                    continue;
+                if (
+                    capture.Placement is not { } placement
+                    || capture.Transform is not { } transform
+                    || !transform.TryInvert(out Matrix drawableToStage)
+                )
+                    return false;
 
                 // Refresh the transform after the isolated renderer has released the render thread.
                 ReplaceImage(_puppetPlacementImage, image);
                 _editorSelection.Select(effect, notifyIfSelected: true);
                 PuppetPin? pin = null;
                 pickRevision = revision;
-                livePick = new PreviewPointPick(_ => { }, effect,
-                    point => (pin = placement.CreatePin(drawableToStage.Transform(point))) is not null);
+                livePick = new PreviewPointPick(
+                    _ => { },
+                    effect,
+                    point => (pin = placement.CreatePin(drawableToStage.Transform(point))) is not null
+                );
                 await StartPointPick(livePick, request.Token);
                 livePick = null;
-                if (request.IsCancellationRequested) return true;
-                if (revision != Volatile.Read(ref sceneRevision)) continue;
-                if (pin is null || !addPin(pin)) return true;
+                if (request.IsCancellationRequested)
+                    return true;
+                if (revision != Volatile.Read(ref sceneRevision))
+                    continue;
+                if (pin is null || !addPin(pin))
+                    return true;
 
                 SelectPuppetPin(effect, pin);
             }
@@ -185,8 +230,10 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
             void OnSceneEdit(object? sender, EventArgs e)
             {
                 Interlocked.Increment(ref sceneRevision);
-                if (Dispatcher.UIThread.CheckAccess()) RefreshPick();
-                else Dispatcher.UIThread.Post(RefreshPick);
+                if (Dispatcher.UIThread.CheckAccess())
+                    RefreshPick();
+                else
+                    Dispatcher.UIThread.Post(RefreshPick);
             }
 
             void RefreshPick()

@@ -39,8 +39,12 @@ public sealed class RemoteHandshakeTests
         using (impostorCipher)
         using (state)
         {
-            Assert.Throws<RemoteProtocolException>(() => clientCipher.Open(impostorCipher.Seal(new RemoteAckMessage(1))));
-            Assert.Throws<RemoteProtocolException>(() => impostorCipher.Open(clientCipher.Seal(new RemoteAckMessage(1))));
+            Assert.Throws<RemoteProtocolException>(() =>
+                clientCipher.Open(impostorCipher.Seal(new RemoteAckMessage(1)))
+            );
+            Assert.Throws<RemoteProtocolException>(() =>
+                impostorCipher.Open(clientCipher.Seal(new RemoteAckMessage(1)))
+            );
         }
     }
 
@@ -52,7 +56,14 @@ public sealed class RemoteHandshakeTests
         using var trusted = RemoteIdentity.Create();
         using var attacker = RemoteIdentity.Create();
         var (hello, state) = RemoteHandshake.CreateHello(attacker, host.PublicKey);
-        var (welcome, hostCipher) = RemoteHandshake.AcceptHello(host, trusted.PublicKey, hello with { From = trusted.PublicKey.Value });
+        var (welcome, hostCipher) = RemoteHandshake.AcceptHello(
+            host,
+            trusted.PublicKey,
+            hello with
+            {
+                From = trusted.PublicKey.Value,
+            }
+        );
         using var attackerCipher = RemoteHandshake.CompleteClient(state, welcome);
         using (hostCipher)
         using (state)
@@ -75,7 +86,9 @@ public sealed class RemoteHandshakeTests
             var first = clientCipher.Seal(new RemoteAckMessage(1));
             byte[] data = Base64Url.DecodeFromChars(first.Data);
             data[0] ^= 1;
-            Assert.Throws<RemoteProtocolException>(() => hostCipher.Open(first with { Data = Base64Url.EncodeToString(data) }));
+            Assert.Throws<RemoteProtocolException>(() =>
+                hostCipher.Open(first with { Data = Base64Url.EncodeToString(data) })
+            );
 
             Assert.That(hostCipher.Open(first), Is.EqualTo(new RemoteAckMessage(1)));
             Assert.Throws<RemoteProtocolException>(() => hostCipher.Open(first), "a replay");
@@ -95,12 +108,21 @@ public sealed class RemoteHandshakeTests
         state.Dispose();
 
         var json = JsonNode.Parse(JsonSerializer.Serialize<RemoteFrame>(hello, RemoteJson.Options))!.AsObject();
-        Assert.That(json.Select(pair => pair.Key), Is.EqualTo(new[] { "type", "version", "from", "to", "ephemeral", "nonce" }));
+        Assert.That(
+            json.Select(pair => pair.Key),
+            Is.EqualTo(new[] { "type", "version", "from", "to", "ephemeral", "nonce" })
+        );
         Assert.That(json["type"]!.GetValue<string>(), Is.EqualTo("hello"));
 
-        string reject = JsonSerializer.Serialize<RemoteFrame>(new RemoteRejectFrame(RemoteRejectReason.ApprovalRequired), RemoteJson.Options);
+        string reject = JsonSerializer.Serialize<RemoteFrame>(
+            new RemoteRejectFrame(RemoteRejectReason.ApprovalRequired),
+            RemoteJson.Options
+        );
         Assert.That(reject, Is.EqualTo("""{"type":"reject","reason":"approval-required"}"""));
-        string controlOff = JsonSerializer.Serialize<RemoteFrame>(new RemoteRejectFrame(RemoteRejectReason.ControlOff), RemoteJson.Options);
+        string controlOff = JsonSerializer.Serialize<RemoteFrame>(
+            new RemoteRejectFrame(RemoteRejectReason.ControlOff),
+            RemoteJson.Options
+        );
         Assert.That(controlOff, Is.EqualTo("""{"type":"reject","reason":"control-off"}"""));
     }
 

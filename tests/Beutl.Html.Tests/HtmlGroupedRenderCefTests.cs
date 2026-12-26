@@ -64,7 +64,10 @@ public sealed class HtmlGroupedRenderCefTests
         var counter = new CountingHtmlPageProvider(_provider);
         WithScene(counter, (_, renderer) =>
         {
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(_folder, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(_folder, "index.html", Width, Height),
+                CancellationToken.None
+            );
             foreach (double seconds in new[] { 0.5, 1.5, 2.5, 3.5 })
             {
                 counter.Reset();
@@ -75,8 +78,15 @@ public sealed class HtmlGroupedRenderCefTests
 
                 using (Assert.EnterMultipleScope())
                 {
-                    Assert.That(counter.DrawCount, Is.EqualTo(1), $"one render for the page and its four clips at {seconds} s");
-                    Assert.That(counter.Draws[0].Parts, Is.EqualTo(HtmlClipSet.Create(true, ["glass", "label", "mult", "stripes"])));
+                    Assert.That(
+                        counter.DrawCount,
+                        Is.EqualTo(1),
+                        $"one render for the page and its four clips at {seconds} s"
+                    );
+                    Assert.That(
+                        counter.Draws[0].Parts,
+                        Is.EqualTo(HtmlClipSet.Create(true, ["glass", "label", "mult", "stripes"]))
+                    );
                     AssertLooksLike(grouped, reference, $"at {seconds} s");
                 }
             }
@@ -88,7 +98,10 @@ public sealed class HtmlGroupedRenderCefTests
     {
         var oneByOne = new CountingHtmlPageProvider(_provider, supportsClipSets: false);
         var together = new CountingHtmlPageProvider(_provider);
-        using IHtmlPage page = _provider.Open(new HtmlPageRequest(_folder, "index.html", Width, Height), CancellationToken.None);
+        using IHtmlPage page = _provider.Open(
+            new HtmlPageRequest(_folder, "index.html", Width, Height),
+            CancellationToken.None
+        );
         using Bitmap reference = Whole(page, 1);
         Bitmap? alone = null;
         Bitmap? grouped = null;
@@ -115,15 +128,31 @@ public sealed class HtmlGroupedRenderCefTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(multipliedOverGreen.R < 30 && multipliedOverGreen.G is > 140 and < 175, Is.True, $"the page multiplies orange with green: {multipliedOverGreen}");
+                Assert.That(
+                    multipliedOverGreen.R < 30 && multipliedOverGreen.G is > 140 and < 175,
+                    Is.True,
+                    $"the page multiplies orange with green: {multipliedOverGreen}"
+                );
                 AssertNear(Pixel(grouped!, 300, 90), multipliedOverGreen, "the group has it as the page has it");
-                Assert.That(Distance(Pixel(alone!, 300, 90), multipliedOverGreen), Is.GreaterThan(100), "clip by clip draws the box orange");
+                Assert.That(
+                    Distance(Pixel(alone!, 300, 90), multipliedOverGreen),
+                    Is.GreaterThan(100),
+                    "clip by clip draws the box orange"
+                );
 
                 // The two rows of pixels on either side of the edge between green and blue are far apart where nothing blurs them, and close
                 // where the glass does.
-                Assert.That(Distance(edgeInTheGlass, edgeAbove), Is.LessThan(60), "the page blurs the edge behind the panel");
+                Assert.That(
+                    Distance(edgeInTheGlass, edgeAbove),
+                    Is.LessThan(60),
+                    "the page blurs the edge behind the panel"
+                );
                 AssertNear(Pixel(grouped!, 100, 132), edgeInTheGlass, "the group blurs it as the page does");
-                Assert.That(Distance(Pixel(alone!, 100, 132), Pixel(alone!, 100, 131)), Is.GreaterThan(100), "clip by clip leaves the edge sharp");
+                Assert.That(
+                    Distance(Pixel(alone!, 100, 132), Pixel(alone!, 100, 131)),
+                    Is.GreaterThan(100),
+                    "clip by clip leaves the edge sharp"
+                );
             }
         }
         finally
@@ -148,17 +177,26 @@ public sealed class HtmlGroupedRenderCefTests
             {
                 // The glass filters what is behind it and the orange box multiplies with it, and the element of Beutl's is behind them: the page
                 // cannot do either to it in the render of the stripes, so each of the two is a render of its own, and Beutl does what they say.
-                Assert.That(counter.DrawCount, Is.EqualTo(4), "the clips below the element are one render, and each clip above it that reads what is behind it another");
+                Assert.That(
+                    counter.DrawCount,
+                    Is.EqualTo(4),
+                    "the clips below the element are one render, and each clip above it that reads what is behind it another"
+                );
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
-                    Is.EquivalentTo(new[] { "page+stripes", "glass", "mult", "label" }));
+                    Is.EquivalentTo(new[] { "page+stripes", "glass", "mult", "label" })
+                );
 
                 // Over the stripes and under the rest: the element is gray over the red band, away from the glass.
                 AssertNear(Pixel(frame, 10, 10), Color.FromRgb(128, 128, 128), "the element is over the stripes");
                 // The glass is over the element: a clear panel over gray, not over the stripes behind both.
                 Color underGlass = Pixel(frame, 60, 60);
                 Assert.That(underGlass.R, Is.InRange(135, 160), $"the glass is over the element: {underGlass}");
-                Assert.That(Math.Abs(underGlass.R - underGlass.G) < 8 && Math.Abs(underGlass.G - underGlass.B) < 8, Is.True, $"gray, not red: {underGlass}");
+                Assert.That(
+                    Math.Abs(underGlass.R - underGlass.G) < 8 && Math.Abs(underGlass.G - underGlass.B) < 8,
+                    Is.True,
+                    $"gray, not red: {underGlass}"
+                );
                 // The label is a clip that the page moved while the first render hid it: it is where the page puts it at 1.5 s.
                 AssertNear(Pixel(frame, 160, 170), Color.FromRgb(255, 255, 255), "the label moved with the time");
                 Assert.That(Pixel(frame, 20, 170).B, Is.GreaterThan(200), "and it is not where it was at the start");
@@ -181,7 +219,11 @@ public sealed class HtmlGroupedRenderCefTests
                 using Bitmap frame = RenderAt(renderer, seconds);
                 int left = (int)Math.Round(10 + (seconds * 80));
                 AssertNear(Pixel(frame, left + 30, 175), Color.FromRgb(255, 255, 255), $"the label at {seconds} s");
-                Assert.That(Pixel(frame, left + 90, 175).B, Is.GreaterThan(200), $"and not past its end at {seconds} s");
+                Assert.That(
+                    Pixel(frame, left + 90, 175).B,
+                    Is.GreaterThan(200),
+                    $"and not past its end at {seconds} s"
+                );
             }
         });
     }
@@ -192,7 +234,10 @@ public sealed class HtmlGroupedRenderCefTests
         var counter = new CountingHtmlPageProvider(_provider);
         WithScene(counter, (scene, renderer) =>
         {
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(_folder, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(_folder, "index.html", Width, Height),
+                CancellationToken.None
+            );
             Element label = scene.Children.Single(e => e.Name.Value == "label");
             var clip = (HtmlClip)label.Objects.Single(o => o is HtmlClip);
             ((FilterEffectGroup)clip.FilterEffect.Value!).Children.Add(new Brightness { Amount = { Value = 0 } });
@@ -206,10 +251,15 @@ public sealed class HtmlGroupedRenderCefTests
                 Assert.That(counter.DrawCount, Is.EqualTo(2));
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
-                    Is.EquivalentTo(new[] { "page+glass+mult+stripes", "label" }));
+                    Is.EquivalentTo(new[] { "page+glass+mult+stripes", "label" })
+                );
                 // The effect darkens the label and nothing else of the frame.
                 Assert.That(Pixel(frame, 120, 170).R, Is.LessThan(20), "the label is black");
-                AssertNear(Pixel(frame, 300, 90), Pixel(reference, 300, 90), "the multiplied box is as the page has it");
+                AssertNear(
+                    Pixel(frame, 300, 90),
+                    Pixel(reference, 300, 90),
+                    "the multiplied box is as the page has it"
+                );
                 AssertNear(Pixel(frame, 100, 132), Pixel(reference, 100, 132), "and so is the blurred edge");
                 AssertNear(Pixel(frame, 20, 190), Pixel(reference, 20, 190), "and the stripes");
             }
@@ -235,17 +285,25 @@ public sealed class HtmlGroupedRenderCefTests
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
                     Is.EquivalentTo(new[] { "page+glass", "label+mult+stripes" }),
-                    "the stripes are over the glass in the timeline, so they are not drawn by the page with it");
+                    "the stripes are over the glass in the timeline, so they are not drawn by the page with it"
+                );
                 // Inside the glass the stripes are in front, whole: the panel does not tint them, and does not blur their edge.
                 AssertNear(Pixel(frame, 60, 100), Color.FromRgb(0, 200, 0), "the stripes cover the glass");
-                Assert.That(Distance(Pixel(frame, 100, 132), Pixel(frame, 100, 131)), Is.GreaterThan(100), "the edge is sharp");
+                Assert.That(
+                    Distance(Pixel(frame, 100, 132), Pixel(frame, 100, 131)),
+                    Is.GreaterThan(100),
+                    "the edge is sharp"
+                );
             }
         });
     }
 
     [TestCase(3.0, 1.0)]
     [TestCase(1.0, 3.0)]
-    public void A_page_that_stacks_its_clips_differently_as_it_plays_is_drawn_in_the_order_of_the_timeline_at_each_time(double first, double second)
+    public void A_page_that_stacks_its_clips_differently_as_it_plays_is_drawn_in_the_order_of_the_timeline_at_each_time(
+        double first,
+        double second
+    )
     {
         // The page paints red over blue for the first two seconds and blue over red after that. The timeline has blue over red.
         var counter = new CountingHtmlPageProvider(_provider);
@@ -253,7 +311,10 @@ public sealed class HtmlGroupedRenderCefTests
         {
             scene.Children.Single(e => e.Name.Value == "red").ZIndex.Value = 1;
             scene.Children.Single(e => e.Name.Value == "blue").ZIndex.Value = 2;
-            using IHtmlPage page = _provider.Open(new HtmlPageRequest(_orderFolder, "index.html", Width, Height), CancellationToken.None);
+            using IHtmlPage page = _provider.Open(
+                new HtmlPageRequest(_orderFolder, "index.html", Width, Height),
+                CancellationToken.None
+            );
 
             // Each time is drawn after the other has been, so that what the page said for one is not what it is taken to say for the next.
             var frames = new Dictionary<double, (Bitmap Frame, string[] Renders)>();
@@ -278,24 +339,52 @@ public sealed class HtmlGroupedRenderCefTests
                 Color overlap = Color.FromRgb(0, 0, 255);
                 using (Assert.EnterMultipleScope())
                 {
-                    Assert.That(Pixel(pageEarly, 200, 100).R, Is.GreaterThan(200), "the page alone paints red over blue at 1 s");
+                    Assert.That(
+                        Pixel(pageEarly, 200, 100).R,
+                        Is.GreaterThan(200),
+                        "the page alone paints red over blue at 1 s"
+                    );
                     Assert.That(Pixel(pageLate, 200, 100).B, Is.GreaterThan(200), "and blue over red at 3 s");
 
-                    AssertNear(Pixel(late, 200, 100), overlap, "blue is over red at 3 s: the page and the timeline say the same");
-                    Assert.That(lateRenders, Is.EqualTo(new[] { "page+blue+red" }), "so the two clips are one render at 3 s");
+                    AssertNear(
+                        Pixel(late, 200, 100),
+                        overlap,
+                        "blue is over red at 3 s: the page and the timeline say the same"
+                    );
+                    Assert.That(
+                        lateRenders,
+                        Is.EqualTo(new[] { "page+blue+red" }),
+                        "so the two clips are one render at 3 s"
+                    );
 
-                    AssertNear(Pixel(early, 200, 100), overlap, "blue is over red at 1 s too: the timeline says so, and the page does not");
-                    Assert.That(earlyRenders, Is.EquivalentTo(new[] { "page+red", "blue" }), "so the two clips are not one render at 1 s");
+                    AssertNear(
+                        Pixel(early, 200, 100),
+                        overlap,
+                        "blue is over red at 1 s too: the timeline says so, and the page does not"
+                    );
+                    Assert.That(
+                        earlyRenders,
+                        Is.EquivalentTo(new[] { "page+red", "blue" }),
+                        "so the two clips are not one render at 1 s"
+                    );
 
                     foreach ((Bitmap shown, string label) in new[] { (early, "1 s"), (late, "3 s") })
                     {
                         AssertNear(Pixel(shown, 80, 60), Color.FromRgb(255, 0, 0), $"red where it is alone at {label}");
-                        AssertNear(Pixel(shown, 320, 160), Color.FromRgb(0, 0, 255), $"blue where it is alone at {label}");
+                        AssertNear(
+                            Pixel(shown, 320, 160),
+                            Color.FromRgb(0, 0, 255),
+                            $"blue where it is alone at {label}"
+                        );
                     }
 
                     // Each time was asked of the page once, and the one drawn first did not stand for the other.
                     Assert.That(counter.Orders.Select(o => o.Seconds), Is.EqualTo(new[] { first, second }));
-                    Assert.That(counter.Orders[0].Answer, Is.Not.EqualTo(counter.Orders[1].Answer), "the page stacks its clips differently at the two times");
+                    Assert.That(
+                        counter.Orders[0].Answer,
+                        Is.Not.EqualTo(counter.Orders[1].Answer),
+                        "the page stacks its clips differently at the two times"
+                    );
                 }
             }
             finally
@@ -336,13 +425,29 @@ public sealed class HtmlGroupedRenderCefTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(counter.Orders, Has.Count.EqualTo(1), "the order of the page at 1 s is asked once");
-                Assert.That(counter.Orders[0].Answer, Is.EqualTo("red=1,blue=2"), "both clips are ranked, in the order of the document");
+                Assert.That(
+                    counter.Orders[0].Answer,
+                    Is.EqualTo("red=1,blue=2"),
+                    "both clips are ranked, in the order of the document"
+                );
 
-                Assert.That(agreeingRenders, Is.EqualTo(new[] { "page+blue+red" }), "the timeline has blue over red as the page does");
+                Assert.That(
+                    agreeingRenders,
+                    Is.EqualTo(new[] { "page+blue+red" }),
+                    "the timeline has blue over red as the page does"
+                );
                 AssertNear(Pixel(agreeing, 150, 90), Color.FromRgb(0, 0, 255), "blue is over red where they overlap");
 
-                Assert.That(reversedRenders, Is.EquivalentTo(new[] { "page+blue", "red" }), "the timeline has red over blue, which the page does not");
-                AssertNear(Pixel(reversed, 150, 90), Color.FromRgb(255, 0, 0), "so red is over blue where they overlap");
+                Assert.That(
+                    reversedRenders,
+                    Is.EquivalentTo(new[] { "page+blue", "red" }),
+                    "the timeline has red over blue, which the page does not"
+                );
+                AssertNear(
+                    Pixel(reversed, 150, 90),
+                    Color.FromRgb(255, 0, 0),
+                    "so red is over blue where they overlap"
+                );
                 AssertNear(Pixel(reversed, 50, 30), Color.FromRgb(255, 0, 0), "red where it is alone");
                 AssertNear(Pixel(reversed, 250, 150), Color.FromRgb(0, 0, 255), "blue where it is alone");
             }
@@ -366,44 +471,54 @@ public sealed class HtmlGroupedRenderCefTests
             Length = { Value = MediaTime.FromSeconds(4) },
             ZIndex = { Value = zIndex },
         };
-        rect.AddObject(new RectShape
-        {
-            Width = { Value = 200 },
-            Height = { Value = 100 },
-            AlignmentX = { Value = AlignmentX.Left },
-            AlignmentY = { Value = AlignmentY.Top },
-            Fill = { Value = new SolidColorBrush(Color.FromRgb(128, 128, 128)) },
-        });
+        rect.AddObject(
+            new RectShape
+            {
+                Width = { Value = 200 },
+                Height = { Value = 100 },
+                AlignmentX = { Value = AlignmentX.Left },
+                AlignmentY = { Value = AlignmentY.Top },
+                Fill = { Value = new SolidColorBrush(Color.FromRgb(128, 128, 128)) },
+            }
+        );
         rect.Uri = new Uri(Path.Combine(_scratch, "rect.belm"));
         scene.AddChild(rect, ElementOverlapHandling.Allow, autoAdjustDuration: false);
         return rect;
     }
 
-    private void WithScene(CountingHtmlPageProvider provider, Action<Scene, SceneRenderer> run)
-        => WithScene(provider, _folder, run);
+    private void WithScene(CountingHtmlPageProvider provider, Action<Scene, SceneRenderer> run) =>
+        WithScene(provider, _folder, run);
 
     private void WithScene(CountingHtmlPageProvider provider, string folder, Action<Scene, SceneRenderer> run)
     {
         string file = Path.Combine(folder, "index.html");
-        RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            // Under an application, as in the editor: an object takes the element's time range once the tree is attached.
-            var project = new Project();
-            _ = new BeutlApplication { Projects = { project } };
-            var scene = new Scene(Width, Height, "Composition");
-            project.Items.Add(scene);
-            HtmlCompositionImporter.Add(
-                scene,
-                HtmlCompositionImporter.Prepare(file),
-                e => new Uri(Path.Combine(_scratch, e.Id.Value.ToString("N") + ".belm")),
-                autoAdjustDuration: true);
-            var configuration = new FontConfig();
-            configuration.FontDirectories.Clear();
-            var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
-            using var renderer = new SceneRenderer(
-                scene, new SceneRenderServices(new FontManager(configuration), decoders), RenderIntent.Preview, 1f);
-            run(scene, renderer);
-        }).GetAwaiter().GetResult();
+        RenderThread
+            .Dispatcher.InvokeAsync(() =>
+            {
+                // Under an application, as in the editor: an object takes the element's time range once the tree is attached.
+                var project = new Project();
+                _ = new BeutlApplication { Projects = { project } };
+                var scene = new Scene(Width, Height, "Composition");
+                project.Items.Add(scene);
+                HtmlCompositionImporter.Add(
+                    scene,
+                    HtmlCompositionImporter.Prepare(file),
+                    e => new Uri(Path.Combine(_scratch, e.Id.Value.ToString("N") + ".belm")),
+                    autoAdjustDuration: true
+                );
+                var configuration = new FontConfig();
+                configuration.FontDirectories.Clear();
+                var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+                using var renderer = new SceneRenderer(
+                    scene,
+                    new SceneRenderServices(new FontManager(configuration), decoders),
+                    RenderIntent.Preview,
+                    1f
+                );
+                run(scene, renderer);
+            })
+            .GetAwaiter()
+            .GetResult();
     }
 
     private static Bitmap RenderAt(SceneRenderer renderer, double seconds)
@@ -436,12 +551,19 @@ public sealed class HtmlGroupedRenderCefTests
         return Color.FromArgb(pixel.A, pixel.R, pixel.G, pixel.B);
     }
 
-    private static int Distance(Color a, Color b)
-        => Math.Max(Math.Max(Math.Abs(a.R - b.R), Math.Abs(a.G - b.G)), Math.Max(Math.Abs(a.B - b.B), Math.Abs(a.A - b.A)));
+    private static int Distance(Color a, Color b) =>
+        Math.Max(
+            Math.Max(Math.Abs(a.R - b.R), Math.Abs(a.G - b.G)),
+            Math.Max(Math.Abs(a.B - b.B), Math.Abs(a.A - b.A))
+        );
 
     // The scene composes in linear light and converts back, which leaves the colors a step off.
-    private static void AssertNear(Color actual, Color expected, string message, int tolerance = 5)
-        => Assert.That(Distance(actual, expected) <= tolerance, Is.True, $"{message}: expected {expected} (within {tolerance}) but was {actual}");
+    private static void AssertNear(Color actual, Color expected, string message, int tolerance = 5) =>
+        Assert.That(
+            Distance(actual, expected) <= tolerance,
+            Is.True,
+            $"{message}: expected {expected} (within {tolerance}) but was {actual}"
+        );
 
     // Two pictures that agree within the step the composition leaves, everywhere but at a hard edge, where drawing a picture one to
     // one still carries a little of one side to the other.
@@ -456,8 +578,12 @@ public sealed class HtmlGroupedRenderCefTests
             for (int x = 1; x < expected.Width - 1; x++)
             {
                 Color center = Pixel(expected, x, y);
-                if (Distance(center, Pixel(expected, x - 1, y)) > 24 || Distance(center, Pixel(expected, x + 1, y)) > 24
-                    || Distance(center, Pixel(expected, x, y - 1)) > 24 || Distance(center, Pixel(expected, x, y + 1)) > 24)
+                if (
+                    Distance(center, Pixel(expected, x - 1, y)) > 24
+                    || Distance(center, Pixel(expected, x + 1, y)) > 24
+                    || Distance(center, Pixel(expected, x, y - 1)) > 24
+                    || Distance(center, Pixel(expected, x, y + 1)) > 24
+                )
                 {
                     continue;
                 }
@@ -476,6 +602,10 @@ public sealed class HtmlGroupedRenderCefTests
             }
         }
 
-        Assert.That(differing, Is.Zero, $"{message}: {differing} pixels are further from the page than {tolerance}; the worst, {worst}, is at {where}");
+        Assert.That(
+            differing,
+            Is.Zero,
+            $"{message}: {differing} pixels are further from the page than {tolerance}; the worst, {worst}, is at {where}"
+        );
     }
 }

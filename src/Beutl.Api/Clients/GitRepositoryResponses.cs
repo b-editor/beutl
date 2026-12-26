@@ -24,7 +24,8 @@ internal sealed record GitRepositorySummary(
     [property: JsonPropertyName("url")] string Url,
     [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
     [property: JsonPropertyName("updatedAt")] DateTimeOffset UpdatedAt,
-    [property: JsonPropertyName("thumbnailUpdatedAt")] DateTimeOffset? ThumbnailUpdatedAt = null)
+    [property: JsonPropertyName("thumbnailUpdatedAt")] DateTimeOffset? ThumbnailUpdatedAt = null
+)
 {
     /// <summary>
     /// Gets the kind of repository. Servers that do not record a kind send none, which means a project.
@@ -34,12 +35,16 @@ internal sealed record GitRepositorySummary(
 }
 
 internal sealed record GitRepositoryListResponse(
-    [property: JsonPropertyName("repositories")] GitRepositorySummary[] Repositories);
+    [property: JsonPropertyName("repositories")] GitRepositorySummary[] Repositories
+);
 
 internal sealed record CreateGitRepositoryRequest(
     [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("creationId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CreationId = null,
-    [property: JsonPropertyName("ownerId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OwnerId = null)
+    [property: JsonPropertyName("creationId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        string? CreationId = null,
+    [property: JsonPropertyName("ownerId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        string? OwnerId = null
+)
 {
     /// <summary>
     /// Gets the kind of repository to create. Null sends no kind, which an older server treats as a project.
@@ -52,7 +57,8 @@ internal sealed record SetGitRepositoryKindRequest([property: JsonPropertyName("
 
 internal sealed record CreateGitAccessTokenRequest(
     [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("scope")] string Scope);
+    [property: JsonPropertyName("scope")] string Scope
+);
 
 internal sealed class CreatedGitAccessToken
 {

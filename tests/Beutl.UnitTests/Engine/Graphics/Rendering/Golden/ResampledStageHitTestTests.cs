@@ -83,26 +83,25 @@ public sealed class ResampledStageHitTestTests
     {
         yield return Case("ColorShift", Shift);
         yield return Case("Mosaic", static () => Mosaic(RelativePoint.Center));
-        yield return Case("DisplacementTranslate", static () => Displace(
-            new DisplacementMapTranslateTransform { X = { Value = 20 } }));
-        yield return Case("DisplacementScale", static () => Displace(
-            new DisplacementMapScaleTransform { ScaleX = { Value = 200 }, ScaleY = { Value = 200 } }));
-        yield return Case("DisplacementRotation", static () => Displace(
-            new DisplacementMapRotationTransform { Rotation = { Value = 30 } }));
+        yield return Case("DisplacementTranslate", static () =>
+            Displace(new DisplacementMapTranslateTransform { X = { Value = 20 } })
+        );
+        yield return Case("DisplacementScale", static () =>
+            Displace(new DisplacementMapScaleTransform { ScaleX = { Value = 200 }, ScaleY = { Value = 200 } })
+        );
+        yield return Case("DisplacementRotation", static () =>
+            Displace(new DisplacementMapRotationTransform { Rotation = { Value = 30 } })
+        );
 
-        static TestCaseData Case(string name, Func<FilterEffect> effect)
-            => new TestCaseData(effect).SetArgDisplayNames(name);
+        static TestCaseData Case(string name, Func<FilterEffect> effect) =>
+            new TestCaseData(effect).SetArgDisplayNames(name);
     }
 
-    private static DisplacementMapEffect Displace(DisplacementMapTransform transform)
-        => new()
-        {
-            DisplacementMap = { Value = new SolidColorBrush(Colors.White) },
-            Transform = { Value = transform },
-        };
+    private static DisplacementMapEffect Displace(DisplacementMapTransform transform) =>
+        new() { DisplacementMap = { Value = new SolidColorBrush(Colors.White) }, Transform = { Value = transform } };
 
-    private static ColorShift Shift()
-        => new()
+    private static ColorShift Shift() =>
+        new()
         {
             RedOffset = { Value = new PixelPoint(20, 0) },
             GreenOffset = { Value = new PixelPoint(20, 0) },
@@ -110,6 +109,6 @@ public sealed class ResampledStageHitTestTests
             AlphaOffset = { Value = new PixelPoint(20, 0) },
         };
 
-    private static MosaicEffect Mosaic(RelativePoint origin)
-        => new() { TileSize = { Value = new Size(20, 20) }, Origin = { Value = origin } };
+    private static MosaicEffect Mosaic(RelativePoint origin) =>
+        new() { TileSize = { Value = new Size(20, 20) }, Origin = { Value = origin } };
 }

@@ -13,7 +13,8 @@ public sealed partial class CubicBezierSegment : PathSegment
         ScanProperties<CubicBezierSegment>();
     }
 
-    public CubicBezierSegment(Point controlPoint1, Point controlPoint2, Point endPoint) : this()
+    public CubicBezierSegment(Point controlPoint1, Point controlPoint2, Point endPoint)
+        : this()
     {
         ControlPoint1.Value = controlPoint1;
         ControlPoint2.Value = controlPoint2;

@@ -5,7 +5,8 @@ public static class HierarchicalExtensions
     public static T FindRequiredHierarchicalParent<T>(this IHierarchical self, bool includeSelf = false)
     {
         T? parent = self.FindHierarchicalParent<T>(includeSelf);
-        if (parent == null) throw new HierarchyException("Cannot get parent.");
+        if (parent == null)
+            throw new HierarchyException("Cannot get parent.");
 
         return parent;
     }
@@ -52,7 +53,8 @@ public static class HierarchicalExtensions
                 yield return innerItem;
             }
 
-            if (item is TResult t) yield return t;
+            if (item is TResult t)
+                yield return t;
         }
     }
 
@@ -62,7 +64,8 @@ public static class HierarchicalExtensions
 
         while (parent != null)
         {
-            if (parent is TResult t) yield return t;
+            if (parent is TResult t)
+                yield return t;
             parent = parent.HierarchicalParent;
         }
     }

@@ -16,18 +16,14 @@ public sealed class NativeFilterScratchTextureTests
         var texture = new ClearableTexture(8, 6);
 
         var graphicsContext = new Mock<IGraphicsContext>();
-        graphicsContext
-            .Setup(x => x.CreateTexture2D(8, 6, TextureFormat.RGBA16Float))
-            .Returns(texture);
+        graphicsContext.Setup(x => x.CreateTexture2D(8, 6, TextureFormat.RGBA16Float)).Returns(texture);
         using var targets = new EffectTargets();
         var context = new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary));
+            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary)
+        );
 
-        using NativeFilterTextureLease? lease = context.TryAcquireNativeScratchTexture(
-            graphicsContext.Object,
-            8,
-            6);
+        using NativeFilterTextureLease? lease = context.TryAcquireNativeScratchTexture(graphicsContext.Object, 8, 6);
 
         Assert.That(lease, Is.Not.Null);
         Assert.That(lease!.Texture, Is.SameAs(texture));
@@ -42,16 +38,16 @@ public sealed class NativeFilterScratchTextureTests
         texture.SetupGet(x => x.Height).Returns(6);
         texture.SetupGet(x => x.Format).Returns(TextureFormat.RGBA16Float);
         var graphicsContext = new Mock<IGraphicsContext>();
-        graphicsContext
-            .Setup(x => x.CreateTexture2D(8, 6, TextureFormat.RGBA16Float))
-            .Returns(texture.Object);
+        graphicsContext.Setup(x => x.CreateTexture2D(8, 6, TextureFormat.RGBA16Float)).Returns(texture.Object);
         using var targets = new EffectTargets();
         var context = new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary));
+            new(RenderIntent.Delivery, RenderRequestPurpose.Auxiliary)
+        );
 
         InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() =>
-            context.TryAcquireNativeScratchTexture(graphicsContext.Object, 8, 6));
+            context.TryAcquireNativeScratchTexture(graphicsContext.Object, 8, 6)
+        );
 
         Assert.That(exception!.Message, Does.Contain("ordered transparent clear"));
         texture.Verify(x => x.Dispose(), Times.Once);
@@ -65,16 +61,11 @@ public sealed class NativeFilterScratchTextureTests
         using var targets = new EffectTargets();
         var context = new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)
-            {
-                RenderTargetLeaseSession = session,
-            });
+            new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary) { RenderTargetLeaseSession = session }
+        );
         var graphicsContext = new Mock<IGraphicsContext>();
 
-        using NativeFilterTextureLease? lease = context.TryAcquireNativeScratchTexture(
-            graphicsContext.Object,
-            8,
-            6);
+        using NativeFilterTextureLease? lease = context.TryAcquireNativeScratchTexture(graphicsContext.Object, 8, 6);
 
         Assert.Multiple(() =>
         {
@@ -91,20 +82,18 @@ public sealed class NativeFilterScratchTextureTests
         using var targets = new EffectTargets();
         var context = new CustomFilterEffectContext(
             targets,
-            new(RenderIntent.Delivery, RenderRequestPurpose.Frame)
-            {
-                RenderTargetLeaseSession = session,
-            });
+            new(RenderIntent.Delivery, RenderRequestPurpose.Frame) { RenderTargetLeaseSession = session }
+        );
         var graphicsContext = new Mock<IGraphicsContext>();
 
         Assert.That(
             () => context.TryAcquireNativeScratchTexture(graphicsContext.Object, 8, 6),
-            Throws.TypeOf<RenderTargetAllocationException>().With.Message.Contains("could not allocate"));
+            Throws.TypeOf<RenderTargetAllocationException>().With.Message.Contains("could not allocate")
+        );
         Assert.That(session.ContentDropObserved, Is.False);
     }
 
-    private sealed class ClearableTexture(int width, int height)
-        : ITexture2D, ITransparentClearableTexture
+    private sealed class ClearableTexture(int width, int height) : ITexture2D, ITransparentClearableTexture
     {
         public int Width { get; } = width;
 
@@ -142,8 +131,6 @@ public sealed class NativeFilterScratchTextureTests
 
         public int MarkedTransparentCount { get; private set; }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

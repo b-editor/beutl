@@ -5,11 +5,13 @@ namespace Beutl.Graphics.Rendering;
 internal sealed class TrackMatteRenderNode(MatteMode mode, Rect domain) : ContainerRenderNode
 {
     private static readonly RenderHitTestContract s_hitTest = RenderHitTestContract.Custom(
-        static (context, point) => context.OutputBounds.Contains(point) && context.Inputs[0].HitTest(point));
+        static (context, point) => context.OutputBounds.Contains(point) && context.Inputs[0].HitTest(point)
+    );
 
     public bool Update(MatteMode newMode, Rect newDomain)
     {
-        if (mode == newMode && domain == newDomain) return false;
+        if (mode == newMode && domain == newDomain)
+            return false;
         mode = newMode;
         domain = newDomain;
         MarkChanged();
@@ -29,16 +31,22 @@ internal sealed class TrackMatteRenderNode(MatteMode mode, Rect domain) : Contai
             // Blend and other target work must see the scene, not an empty matte buffer. Capture
             // before entering any layer, then mask the completed change against the original target.
             context.DisableRenderCache();
-            RenderFragmentHandle capture = context.TargetCapture(TargetCaptureDescription.Create(
-                TargetRegion.Region(domain), domain, RenderHitTestContract.None,
-                TargetCaptureScaleContract.PreserveTargetSupply));
+            RenderFragmentHandle capture = context.TargetCapture(
+                TargetCaptureDescription.Create(
+                    TargetRegion.Region(domain),
+                    domain,
+                    RenderHitTestContract.None,
+                    TargetCaptureScaleContract.PreserveTargetSupply
+                )
+            );
             context.Publish(capture);
             backdrop = context.ContributeValues(capture);
         }
 
         RenderFragmentHandle content = context.Layer(backdrop == null ? inputs : [backdrop, .. inputs], domain);
         BlendMode blend = mode is MatteMode.InvertedAlpha or MatteMode.InvertedLuma
-            ? BlendMode.DstOut : BlendMode.DstIn;
+            ? BlendMode.DstOut
+            : BlendMode.DstIn;
         // The finite layer includes transparent pixels outside the source's geometry. DstIn must
         // clear those pixels too, without touching any of the scene's layers behind this element.
         RenderFragmentHandle masked = context.Layer([content, context.Blend(matte, blend)], domain, s_hitTest);
@@ -47,7 +55,10 @@ internal sealed class TrackMatteRenderNode(MatteMode mode, Rect domain) : Contai
             BlendMode inverse = blend == BlendMode.DstIn ? BlendMode.DstOut : BlendMode.DstIn;
             RenderFragmentHandle untouched = context.Layer([backdrop, context.Blend(matte, inverse)], domain);
             // Premultiplied interpolation also preserves erasing blends and partially transparent mattes.
-            masked = context.Blend(context.Layer([masked, context.Blend(untouched, BlendMode.Plus)], domain, s_hitTest), BlendMode.Src);
+            masked = context.Blend(
+                context.Layer([masked, context.Blend(untouched, BlendMode.Plus)], domain, s_hitTest),
+                BlendMode.Src
+            );
         }
         context.Publish(masked);
     }
@@ -57,14 +68,14 @@ internal sealed class TrackMatteLayerRenderNode(Rect domain) : ContainerRenderNo
 {
     public bool Update(Rect newDomain)
     {
-        if (domain == newDomain) return false;
+        if (domain == newDomain)
+            return false;
         domain = newDomain;
         MarkChanged();
         return true;
     }
 
-    public override void Process(RenderNodeContext context)
-        => context.Publish(context.Layer(context.Inputs, domain));
+    public override void Process(RenderNodeContext context) => context.Publish(context.Layer(context.Inputs, domain));
 }
 
 // Each consumer owns its recording tree. Its isolated output is recorded once per render request,
@@ -115,8 +126,8 @@ internal sealed class TrackMatteSourceRenderNode : RenderNode
         return true;
     }
 
-    public override void Process(RenderNodeContext context)
-        => context.PublishRange(context.RecordSharedSubtree(_content!, _root));
+    public override void Process(RenderNodeContext context) =>
+        context.PublishRange(context.RecordSharedSubtree(_content!, _root));
 
     protected override void OnDispose(bool disposing)
     {

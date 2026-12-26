@@ -15,7 +15,12 @@ public class ValidationEvaluatorTests
         var target = new RangedCoreObject();
 
         ValidationOutcome coerced = ValidationEvaluator.Evaluate(TestFonts.Manager, target.Amount, 50, options: null);
-        ValidationOutcome rejected = ValidationEvaluator.Evaluate(TestFonts.Manager, target.Amount, "bad", options: null);
+        ValidationOutcome rejected = ValidationEvaluator.Evaluate(
+            TestFonts.Manager,
+            target.Amount,
+            "bad",
+            options: null
+        );
 
         Assert.Multiple(() =>
         {
@@ -32,7 +37,12 @@ public class ValidationEvaluatorTests
         var target = new RangedEngineObject();
 
         ValidationOutcome coerced = ValidationEvaluator.Evaluate(TestFonts.Manager, target.Amount, 50, options: null);
-        ValidationOutcome rejected = ValidationEvaluator.Evaluate(TestFonts.Manager, target.Amount, "bad", options: null);
+        ValidationOutcome rejected = ValidationEvaluator.Evaluate(
+            TestFonts.Manager,
+            target.Amount,
+            "bad",
+            options: null
+        );
 
         Assert.Multiple(() =>
         {
@@ -48,7 +58,12 @@ public class ValidationEvaluatorTests
         var target = new TypedEngineObject();
 
         ValidationOutcome color = ValidationEvaluator.Evaluate(TestFonts.Manager, target.Color, "Amber", options: null);
-        ValidationOutcome pen = ValidationEvaluator.Evaluate(TestFonts.Manager, target.Pen, new object(), options: null);
+        ValidationOutcome pen = ValidationEvaluator.Evaluate(
+            TestFonts.Manager,
+            target.Pen,
+            new object(),
+            options: null
+        );
 
         Assert.Multiple(() =>
         {
@@ -66,10 +81,7 @@ public class ValidationEvaluatorTests
     {
         IExpressionProperty<int> property = Property.CreateAnimatable(0, new RejectingValidator());
 
-        ValidationOutcome outcome = ValidationEvaluator.Evaluate(TestFonts.Manager,
-            property,
-            42,
-            options: null);
+        ValidationOutcome outcome = ValidationEvaluator.Evaluate(TestFonts.Manager, property, 42, options: null);
 
         Assert.Multiple(() =>
         {
@@ -84,10 +96,12 @@ public class ValidationEvaluatorTests
         var validator = new RejectingFontValidator();
         IExpressionProperty<FontFamily> property = Property.CreateExpression(new FontFamily("default"), validator);
 
-        ValidationOutcome outcome = ValidationEvaluator.Evaluate(TestFonts.Manager,
+        ValidationOutcome outcome = ValidationEvaluator.Evaluate(
+            TestFonts.Manager,
             property,
             new FontFamily($"missing-{Guid.NewGuid():N}"),
-            options: null);
+            options: null
+        );
 
         Assert.Multiple(() =>
         {

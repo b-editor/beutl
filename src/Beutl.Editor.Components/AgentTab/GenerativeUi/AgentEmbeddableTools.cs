@@ -49,8 +49,8 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
     // measures it again; null when the height depends on the width alone.
     public virtual IObservable<System.Reactive.Unit>? HeightInputsChanged(IToolContext context) => null;
 
-    public virtual IToolContext? CreateContext(IEditorContext editor)
-        => Extension.TryCreateContext(editor, out IToolContext? context) ? context : null;
+    public virtual IToolContext? CreateContext(IEditorContext editor) =>
+        Extension.TryCreateContext(editor, out IToolContext? context) ? context : null;
 
     // The tab's view as a card shows it: the card names the tool, so the tab's own title in its tool bar is hidden.
     public Control? CreateView(IEditorContext editor)
@@ -61,8 +61,11 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
         object? titleTheme = Application.Current?.FindResource("ToolTabBarTitleTextBlockTheme");
         foreach (ToolTabBar bar in control.GetLogicalDescendants().OfType<ToolTabBar>())
         {
-            foreach (TextBlock title in bar.GetLogicalDescendants().OfType<TextBlock>()
-                .Where(text => titleTheme is not null && ReferenceEquals(text.Theme, titleTheme)))
+            foreach (
+                TextBlock title in bar.GetLogicalDescendants()
+                    .OfType<TextBlock>()
+                    .Where(text => titleTheme is not null && ReferenceEquals(text.Theme, titleTheme))
+            )
             {
                 title.IsVisible = false;
             }
@@ -83,9 +86,7 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
     // The object this tool edits in or at obj, or null when it holds none. Only target-bound tools have one.
     public virtual CoreObject? FindTarget(CoreObject? obj) => null;
 
-    public virtual void SetTarget(IToolContext context, CoreObject? target, bool pinned)
-    {
-    }
+    public virtual void SetTarget(IToolContext context, CoreObject? target, bool pinned) { }
 
     // Opens the full tab in the dock with the embedded tool's settings, and its target where it has one. A tab that
     // already shows the same is brought forward instead of opening another.
@@ -110,9 +111,12 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
 
     protected abstract void ReadConfig(JsonElement config, JsonObject settings);
 
-    protected virtual IToolContext? FindOpenTab(IEditorContext editor, IToolContext embedded, JsonObject settings)
-        => editor.FindToolTab<IToolContext>(tab => !ReferenceEquals(tab, embedded) && tab.Extension == Extension
-            && JsonNode.DeepEquals(ReadSettings(tab), settings));
+    protected virtual IToolContext? FindOpenTab(IEditorContext editor, IToolContext embedded, JsonObject settings) =>
+        editor.FindToolTab<IToolContext>(tab =>
+            !ReferenceEquals(tab, embedded)
+            && tab.Extension == Extension
+            && JsonNode.DeepEquals(ReadSettings(tab), settings)
+        );
 
     // The settings a tab writes, read back as the types it wrote, as from a saved layout.
     internal static JsonObject ReadSettings(IToolContext tab)
@@ -125,15 +129,24 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
     // Values the tab reads back as the type it wrote, as from a saved layout.
     private static JsonObject Reparse(JsonObject json) => JsonNode.Parse(json.ToJsonString())!.AsObject();
 
-    protected static void ReadEnum<TEnum>(JsonElement config, string key, JsonObject settings, string? settingKey = null)
+    protected static void ReadEnum<TEnum>(
+        JsonElement config,
+        string key,
+        JsonObject settings,
+        string? settingKey = null
+    )
         where TEnum : struct, Enum
     {
         if (!config.TryGetProperty(key, out JsonElement value))
             return;
 
-        if (value.ValueKind == JsonValueKind.String
-            && value.GetString() is { } name && !int.TryParse(name, out _)
-            && Enum.TryParse(name, ignoreCase: true, out TEnum parsed) && Enum.IsDefined(parsed))
+        if (
+            value.ValueKind == JsonValueKind.String
+            && value.GetString() is { } name
+            && !int.TryParse(name, out _)
+            && Enum.TryParse(name, ignoreCase: true, out TEnum parsed)
+            && Enum.IsDefined(parsed)
+        )
         {
             settings[settingKey ?? key] = Convert.ToInt32(parsed, CultureInfo.InvariantCulture);
         }
@@ -162,7 +175,10 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
 
     protected static void ReadBoolean(JsonElement config, string key, JsonObject settings, string? settingKey = null)
     {
-        if (config.TryGetProperty(key, out JsonElement value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        if (
+            config.TryGetProperty(key, out JsonElement value)
+            && value.ValueKind is JsonValueKind.True or JsonValueKind.False
+        )
             settings[settingKey ?? key] = value.GetBoolean();
     }
 }
@@ -176,8 +192,8 @@ internal static class AgentEmbeddableToolRegistry
         new ColorGradingEmbeddableTool(),
     }.ToDictionary(tool => tool.ToolId, StringComparer.Ordinal);
 
-    public static AgentEmbeddableTool? Find(string? toolId)
-        => toolId is not null && s_tools.TryGetValue(toolId, out AgentEmbeddableTool? tool) ? tool : null;
+    public static AgentEmbeddableTool? Find(string? toolId) =>
+        toolId is not null && s_tools.TryGetValue(toolId, out AgentEmbeddableTool? tool) ? tool : null;
 }
 
 internal sealed class ColorScopesEmbeddableTool() : AgentEmbeddableTool(ColorScopesTabExtension.Instance)
@@ -273,8 +289,13 @@ internal sealed class ColorGradingEmbeddableTool() : AgentEmbeddableTool(ColorGr
         for (double height = ViewHeight; height < MaxViewHeight; height += ViewHeightStep)
         {
             view.Measure(new Size(width, height));
-            if (view.GetLogicalDescendants().OfType<ColorWheelsPanel>().FirstOrDefault(panel => panel.IsEffectivelyVisible)
-                is not { } wheels || (wheels.PadSize >= MinUsablePad && wheels.DesiredSize.Height <= wheels.ViewportHeight + 0.5))
+            if (
+                view.GetLogicalDescendants()
+                    .OfType<ColorWheelsPanel>()
+                    .FirstOrDefault(panel => panel.IsEffectivelyVisible)
+                    is not { } wheels
+                || (wheels.PadSize >= MinUsablePad && wheels.DesiredSize.Height <= wheels.ViewportHeight + 0.5)
+            )
             {
                 return height;
             }
@@ -283,21 +304,26 @@ internal sealed class ColorGradingEmbeddableTool() : AgentEmbeddableTool(ColorGr
     }
 
     // The wheel mode and the adjustment sliders change how tall the wheels need the card to be.
-    public override IObservable<System.Reactive.Unit>? HeightInputsChanged(IToolContext context)
-        => context is ColorGradingTabViewModel grading
+    public override IObservable<System.Reactive.Unit>? HeightInputsChanged(IToolContext context) =>
+        context is ColorGradingTabViewModel grading
             ? System.Reactive.Linq.Observable.Merge(
+                System.Reactive.Linq.Observable.Select(System.Reactive.Linq.Observable.Skip(grading.WheelMode, 1), _ =>
+                    System.Reactive.Unit.Default
+                ),
                 System.Reactive.Linq.Observable.Select(
-                    System.Reactive.Linq.Observable.Skip(grading.WheelMode, 1), _ => System.Reactive.Unit.Default),
-                System.Reactive.Linq.Observable.Select(
-                    System.Reactive.Linq.Observable.Skip(grading.IsNumberEditorsVisible, 1), _ => System.Reactive.Unit.Default))
+                    System.Reactive.Linq.Observable.Skip(grading.IsNumberEditorsVisible, 1),
+                    _ => System.Reactive.Unit.Default
+                )
+            )
             : null;
 
-    public override CoreObject? FindTarget(CoreObject? obj) => obj switch
-    {
-        ColorGrading grading => grading,
-        IHierarchical hierarchical => hierarchical.EnumerateAllChildren<ColorGrading>().FirstOrDefault(),
-        _ => null,
-    };
+    public override CoreObject? FindTarget(CoreObject? obj) =>
+        obj switch
+        {
+            ColorGrading grading => grading,
+            IHierarchical hierarchical => hierarchical.EnumerateAllChildren<ColorGrading>().FirstOrDefault(),
+            _ => null,
+        };
 
     public override void SetTarget(IToolContext context, CoreObject? target, bool pinned)
     {
@@ -322,7 +348,10 @@ internal sealed class ColorGradingEmbeddableTool() : AgentEmbeddableTool(ColorGr
         return effect is null
             ? null
             : ToolTabReuse.Find<ColorGradingTabViewModel>(
-                editor, tab => !ReferenceEquals(tab, embedded) && tab.Effect.Value == effect,
-                tab => !ReferenceEquals(tab, embedded) && tab.Effect.Value is null, retargetAnyOpen: false);
+                editor,
+                tab => !ReferenceEquals(tab, embedded) && tab.Effect.Value == effect,
+                tab => !ReferenceEquals(tab, embedded) && tab.Effect.Value is null,
+                retargetAnyOpen: false
+            );
     }
 }

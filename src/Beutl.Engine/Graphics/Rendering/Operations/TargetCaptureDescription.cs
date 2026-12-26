@@ -7,7 +7,8 @@ public sealed class TargetCaptureDescription
         Rect bounds,
         RenderHitTestContract hitTest,
         TargetCaptureScaleContract scale,
-        IReadOnlyList<RenderResourceBinding> resources)
+        IReadOnlyList<RenderResourceBinding> resources
+    )
     {
         SourceRegion = sourceRegion;
         Bounds = bounds;
@@ -37,19 +38,20 @@ public sealed class TargetCaptureDescription
         Rect bounds,
         RenderHitTestContract hitTest,
         TargetCaptureScaleContract scale,
-        IReadOnlyList<RenderResourceBinding>? resources = null)
+        IReadOnlyList<RenderResourceBinding>? resources = null
+    )
     {
         sourceRegion.ThrowIfUninitialized(nameof(sourceRegion));
         if (sourceRegion.Kind == TargetRegionKind.Empty)
             throw new ArgumentException("A target capture source region cannot be empty.", nameof(sourceRegion));
 
         RenderDescriptionValidation.ThrowUnlessFiniteNonEmpty(bounds, nameof(bounds));
-        if (sourceRegion.Kind == TargetRegionKind.Region
-            && !sourceRegion.Value.Contains(bounds))
+        if (sourceRegion.Kind == TargetRegionKind.Region && !sourceRegion.Value.Contains(bounds))
         {
             throw new ArgumentException(
                 "Target capture bounds must be contained by a finite source region.",
-                nameof(bounds));
+                nameof(bounds)
+            );
         }
 
         hitTest.ThrowIfUninitialized(nameof(hitTest));
@@ -57,7 +59,8 @@ public sealed class TargetCaptureDescription
         {
             throw new ArgumentException(
                 "A target capture has no logical value inputs and cannot use AnyInput hit testing.",
-                nameof(hitTest));
+                nameof(hitTest)
+            );
         }
 
         scale.ThrowIfUninitialized(nameof(scale));
@@ -67,7 +70,8 @@ public sealed class TargetCaptureDescription
             bounds,
             hitTest,
             scale,
-            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources)));
+            RenderDescriptionValidation.CopyResourceBindings(resources, nameof(resources))
+        );
     }
 
     /// <summary>Checks only that the resolved region and domain are finite and non-empty.</summary>

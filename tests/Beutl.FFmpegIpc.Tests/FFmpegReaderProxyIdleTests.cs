@@ -189,13 +189,19 @@ public class FFmpegReaderProxyIdleTests
     {
         OpenFileResponse response = _worker.OpenAudio(sampleRate: 8000, channels, positions);
         using var reader = new FFmpegReaderProxy(
-            _worker.Connection, response.ReaderId, response,
-            () => (_worker.Connection, _worker.OpenAudio(sampleRate: 8000, channels, positions)), _tracker);
+            _worker.Connection,
+            response.ReaderId,
+            response,
+            () => (_worker.Connection, _worker.OpenAudio(sampleRate: 8000, channels, positions)),
+            _tracker
+        );
 
         Assert.That(_tracker.TrackedCount, Is.Zero);
         Assert.That(reader.AudioInfo.NumChannels, Is.EqualTo(channels));
-        Assert.That(reader.AudioInfo.ChannelLayout, Is.EqualTo(positions
-            ? AudioChannelLayout.GetDefault(channels) : AudioChannelLayout.Discrete(channels)));
+        Assert.That(
+            reader.AudioInfo.ChannelLayout,
+            Is.EqualTo(positions ? AudioChannelLayout.GetDefault(channels) : AudioChannelLayout.Discrete(channels))
+        );
         Assert.That(reader.ReadAudio(17, 100, out var single), Is.True);
         using (single)
             AssertAudio(single!, channels, 17, 100);
@@ -237,8 +243,10 @@ public class FFmpegReaderProxyIdleTests
         OpenFileResponse response = _worker.OpenAudio(8000, channels);
         using var reader = new FFmpegReaderProxy(_worker.Connection, response.ReaderId, response);
         _worker.ChangeAudioResponse = r => r.DataLength += delta;
-        Assert.That(() => reader.ReadAudio(0, 100, out _), Throws.TypeOf<InvalidOperationException>()
-            .With.Message.Contains("Audio response"));
+        Assert.That(
+            () => reader.ReadAudio(0, 100, out _),
+            Throws.TypeOf<InvalidOperationException>().With.Message.Contains("Audio response")
+        );
         _worker.ChangeAudioResponse = null;
         Assert.That(reader.ReadAudio(0, 100, out var recovered), Is.True);
         using (recovered)
@@ -252,8 +260,10 @@ public class FFmpegReaderProxyIdleTests
         OpenFileResponse response = _worker.OpenAudio(8000, 6);
         using var reader = new FFmpegReaderProxy(_worker.Connection, response.ReaderId, response);
         _worker.ChangeAudioResponse = r => r.NumChannels = reportedChannels;
-        Assert.That(() => reader.ReadAudio(0, 100, out _), Throws.TypeOf<InvalidOperationException>()
-            .With.Message.Contains("Audio response"));
+        Assert.That(
+            () => reader.ReadAudio(0, 100, out _),
+            Throws.TypeOf<InvalidOperationException>().With.Message.Contains("Audio response")
+        );
     }
 
     [TestCase(-1)]
@@ -267,8 +277,10 @@ public class FFmpegReaderProxyIdleTests
             r.NumSamples = samples;
             r.DataLength = samples * r.NumChannels * sizeof(float);
         };
-        Assert.That(() => reader.ReadAudio(0, 100, out _), Throws.TypeOf<InvalidOperationException>()
-            .With.Message.Contains("Audio response"));
+        Assert.That(
+            () => reader.ReadAudio(0, 100, out _),
+            Throws.TypeOf<InvalidOperationException>().With.Message.Contains("Audio response")
+        );
     }
 
     // The worker owns the buffers, so killing it must leave nothing behind (#5806): the host removes the name of each buffer as
@@ -349,8 +361,10 @@ public class FFmpegReaderProxyIdleTests
         Assert.That(audio.ChannelCount, Is.EqualTo(channels));
         Assert.That(audio.SampleRate, Is.EqualTo(8000));
         for (int channel = 0; channel < channels; channel++)
-            Assert.That(audio.GetChannelData(channel).ToArray(),
-                Is.EqualTo(Enumerable.Range(start, count).Select(i => FakeWorker.SampleValue(channel, i)).ToArray()));
+            Assert.That(
+                audio.GetChannelData(channel).ToArray(),
+                Is.EqualTo(Enumerable.Range(start, count).Select(i => FakeWorker.SampleValue(channel, i)).ToArray())
+            );
     }
 
     [Test]
@@ -412,7 +426,11 @@ public class FFmpegReaderProxyIdleTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1)), "Dispose must not wait for the read");
+                Assert.That(
+                    stopwatch.Elapsed,
+                    Is.LessThan(TimeSpan.FromSeconds(1)),
+                    "Dispose must not wait for the read"
+                );
                 Assert.That(_worker.IsClosed(readerId), Is.False, "the worker reader is still serving the read");
             });
         }
@@ -457,13 +475,16 @@ public class FFmpegReaderProxyIdleTests
         int reopenCount = 0;
         OpenFileResponse response = _worker.OpenAudio(sampleRate: 8000);
         var reader = new FFmpegReaderProxy(
-            _worker.Connection, response.ReaderId, response,
+            _worker.Connection,
+            response.ReaderId,
+            response,
             () =>
             {
                 reopenCount++;
                 return (_worker.Connection, _worker.OpenAudio(sampleRate: 8000));
             },
-            _tracker);
+            _tracker
+        );
         int firstId = reader.ReaderId;
         Assert.That(ReadSamples(reader, 100), Is.EqualTo(100));
 
@@ -542,11 +563,15 @@ public class FFmpegReaderProxyIdleTests
     {
         using var restartedWorker = new FakeWorker(firstReaderId: 9);
         var connected = new List<MediaOptions>();
-        var decoderInfo = new FFmpegDecoderInfo(new FFmpegDecodingSettings(), options =>
-        {
-            connected.Add(options);
-            return connected.Count == 1 ? _worker.Connection : restartedWorker.Connection;
-        }, _tracker);
+        var decoderInfo = new FFmpegDecoderInfo(
+            new FFmpegDecodingSettings(),
+            options =>
+            {
+                connected.Add(options);
+                return connected.Count == 1 ? _worker.Connection : restartedWorker.Connection;
+            },
+            _tracker
+        );
         var background = new MediaOptions(MediaMode.Video) { IsBackground = true };
         using var reader = (FFmpegReaderProxy)decoderInfo.Open("clip.mp4", background)!;
 
@@ -597,13 +622,16 @@ public class FFmpegReaderProxyIdleTests
         int reopenCount = 0;
         OpenFileResponse response = _worker.OpenVideo();
         using var reader = new FFmpegReaderProxy(
-            _worker.Connection, response.ReaderId, response,
+            _worker.Connection,
+            response.ReaderId,
+            response,
             () =>
             {
                 reopenCount++;
                 return (_worker.Connection, _worker.OpenVideo());
             },
-            _tracker)
+            _tracker
+        )
         {
             CloseWarningDelay = TimeSpan.FromMilliseconds(50),
         };
@@ -715,8 +743,12 @@ public class FFmpegReaderProxyIdleTests
         using var restartedWorker = new FakeWorker(firstReaderId: 9);
         OpenFileResponse response = _worker.OpenAudio(sampleRate: 8000);
         using var reader = new FFmpegReaderProxy(
-            _worker.Connection, response.ReaderId, response,
-            () => (restartedWorker.Connection, restartedWorker.OpenAudio(sampleRate: 8000)), _tracker);
+            _worker.Connection,
+            response.ReaderId,
+            response,
+            () => (restartedWorker.Connection, restartedWorker.OpenAudio(sampleRate: 8000)),
+            _tracker
+        );
         Assert.That(ReadSamples(reader, 100), Is.EqualTo(100));
 
         _worker.Exit();
@@ -738,8 +770,12 @@ public class FFmpegReaderProxyIdleTests
         OpenFileResponse response = _worker.OpenVideo();
         // Well under the 10 seconds the fake holds a read, and long enough for the retry on a slow CI runner.
         using var reader = new FFmpegReaderProxy(
-            _worker.Connection, response.ReaderId, response,
-            () => (restartedWorker.Connection, restartedWorker.OpenVideo()), _tracker)
+            _worker.Connection,
+            response.ReaderId,
+            response,
+            () => (restartedWorker.Connection, restartedWorker.OpenVideo()),
+            _tracker
+        )
         {
             RequestTimeout = TimeSpan.FromSeconds(3),
         };
@@ -843,9 +879,15 @@ public class FFmpegReaderProxyIdleTests
 
             // Larger than any pipe buffer, so this write holds the connection's write lock until the fake reads again,
             // and the close queues behind it for well over its time limit.
-            largeWrite = _worker.Connection.SendAsync(IpcMessage.Create(
-                _worker.Connection.NextId(), MessageType.QueryCodecs,
-                new OpenFileRequest { FilePath = new string('x', 16 << 20) })).AsTask();
+            largeWrite = _worker
+                .Connection.SendAsync(
+                    IpcMessage.Create(
+                        _worker.Connection.NextId(),
+                        MessageType.QueryCodecs,
+                        new OpenFileRequest { FilePath = new string('x', 16 << 20) }
+                    )
+                )
+                .AsTask();
             reader.Dispose();
             Thread.Sleep(TimeSpan.FromSeconds(1));
         }
@@ -868,7 +910,11 @@ public class FFmpegReaderProxyIdleTests
     public void DecoderInfo_Open_GivesUpOnAWorkerThatDoesNotAnswer_AndClosesTheLateReader()
     {
         var decoderInfo = new FFmpegDecoderInfo(
-            new FFmpegDecodingSettings(), _ => _worker.Connection, _tracker, TimeSpan.FromSeconds(3));
+            new FFmpegDecodingSettings(),
+            _ => _worker.Connection,
+            _tracker,
+            TimeSpan.FromSeconds(3)
+        );
         _worker.ReleaseOpens.Reset();
         try
         {
@@ -907,12 +953,17 @@ public class FFmpegReaderProxyIdleTests
     }
 
     private FFmpegReaderProxy CreateVideoProxy(
-        Func<(IpcConnection Connection, OpenFileResponse Response)>? reopen = null)
+        Func<(IpcConnection Connection, OpenFileResponse Response)>? reopen = null
+    )
     {
         OpenFileResponse response = _worker.OpenVideo();
         return new FFmpegReaderProxy(
-            _worker.Connection, response.ReaderId, response,
-            reopen ?? (() => (_worker.Connection, _worker.OpenVideo())), _tracker);
+            _worker.Connection,
+            response.ReaderId,
+            response,
+            reopen ?? (() => (_worker.Connection, _worker.OpenVideo())),
+            _tracker
+        );
     }
 
     private void Suspend(FFmpegReaderProxy reader)
@@ -1008,11 +1059,19 @@ public class FFmpegReaderProxyIdleTests
         }
 
         // Like the worker, the answer gives the size of the buffer, unless reportBufferSize is false, as for an older worker.
-        public OpenFileResponse OpenAudio(int sampleRate, int channels = 2, bool positions = true, bool reportBufferSize = true)
+        public OpenFileResponse OpenAudio(
+            int sampleRate,
+            int channels = 2,
+            bool positions = true,
+            bool reportBufferSize = true
+        )
         {
             int id = Interlocked.Increment(ref _nextReaderId);
             string name = $"beutl-fake-audio-{Guid.NewGuid():N}";
-            var buffer = _buffers[id] = SharedMemoryBuffer.Create(name, (long)sampleRate * channels * sizeof(float) + 64);
+            var buffer = _buffers[id] = SharedMemoryBuffer.Create(
+                name,
+                (long)sampleRate * channels * sizeof(float) + 64
+            );
             return _audioStreams[id] = new OpenFileResponse
             {
                 ReaderId = id,
@@ -1046,8 +1105,11 @@ public class FFmpegReaderProxyIdleTests
 
         public void WaitForClose(int readerId)
         {
-            Assert.That(() => _closed.ContainsKey(readerId), Is.True.After(5000, 10),
-                $"the worker never received CloseReader for reader {readerId}");
+            Assert.That(
+                () => _closed.ContainsKey(readerId),
+                Is.True.After(5000, 10),
+                $"the worker never received CloseReader for reader {readerId}"
+            );
         }
 
         // Like the worker process exiting: it stops answering, its end of the pipe closes, which faults the host's
@@ -1075,9 +1137,7 @@ public class FFmpegReaderProxyIdleTests
             {
                 _loop.Wait(TimeSpan.FromSeconds(5));
             }
-            catch (AggregateException)
-            {
-            }
+            catch (AggregateException) { }
 
             foreach (SharedMemoryBuffer buffer in _buffers.Values.Concat(_retiredBuffers))
                 buffer.Dispose();
@@ -1161,17 +1221,21 @@ public class FFmpegReaderProxyIdleTests
             Array.Fill(pixels, PixelValue(payload.ReaderId, payload.Frame));
             buffer.Write(pixels);
 
-            return IpcMessage.Create(request.Id, MessageType.ReadVideoResult, new ReadVideoResponse
-            {
-                Success = true,
-                Width = width,
-                Height = height,
-                BytesPerPixel = BytesPerPixel,
-                SlotDataOffset = 0,
-                SharedMemoryName = newName,
-                RingBufferSlotSize = newSlotSize,
-                RingBufferSlotCount = newName != null ? 1 : null,
-            });
+            return IpcMessage.Create(
+                request.Id,
+                MessageType.ReadVideoResult,
+                new ReadVideoResponse
+                {
+                    Success = true,
+                    Width = width,
+                    Height = height,
+                    BytesPerPixel = BytesPerPixel,
+                    SlotDataOffset = 0,
+                    SharedMemoryName = newName,
+                    RingBufferSlotSize = newSlotSize,
+                    RingBufferSlotCount = newName != null ? 1 : null,
+                }
+            );
         }
 
         private IpcMessage HandleReadAudio(IpcMessage request)
@@ -1186,14 +1250,17 @@ public class FFmpegReaderProxyIdleTests
             if (buffer.Capacity < (long)payload.Length * channels * sizeof(float) + 64)
             {
                 return IpcMessage.Create(
-                    request.Id, MessageType.ReadAudioResult, new ReadAudioResponse { Success = false });
+                    request.Id,
+                    MessageType.ReadAudioResult,
+                    new ReadAudioResponse { Success = false }
+                );
             }
 
             int samples = Math.Min(payload.Length, Math.Max(0, AudioEnd - payload.Start));
             float[] interleaved = new float[samples * channels];
             for (int i = 0; i < samples; i++)
-                for (int channel = 0; channel < channels; channel++)
-                    interleaved[i * channels + channel] = SampleValue(channel, payload.Start + i);
+            for (int channel = 0; channel < channels; channel++)
+                interleaved[i * channels + channel] = SampleValue(channel, payload.Start + i);
             buffer.Write(MemoryMarshal.AsBytes(interleaved.AsSpan()));
             var response = new ReadAudioResponse
             {

@@ -15,19 +15,32 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class QueryTools
 {
     [McpServerTool(Name = "search_elements", ReadOnly = true)]
-    [Description("Finds compact element or object handles in the current scene. Use this instead of reading the whole document when looking for specific clips. Element filters and object filters are combined with AND. In live MCP, pass sceneId.")]
+    [Description(
+        "Finds compact element or object handles in the current scene. Use this instead of reading the whole document when looking for specific clips. Element filters and object filters are combined with AND. In live MCP, pass sceneId."
+    )]
     public ToolResult<SearchElementsResponse> SearchElements(
         [Description("Case-insensitive substring of the element name.")] string? name = null,
-        [Description("Case-insensitive substring of a TextBlock's stored text, or a safe regular expression when textIsRegex is true.")] string? text = null,
-        [Description("Treat text as a case-insensitive regular expression; backreferences and lookaround are not supported.")] bool textIsRegex = false,
-        [Description("Exact object type name, full name, or Beutl type discriminator (case-insensitive).")] string? objectType = null,
+        [Description(
+            "Case-insensitive substring of a TextBlock's stored text, or a safe regular expression when textIsRegex is true."
+        )]
+            string? text = null,
+        [Description(
+            "Treat text as a case-insensitive regular expression; backreferences and lookaround are not supported."
+        )]
+            bool textIsRegex = false,
+        [Description("Exact object type name, full name, or Beutl type discriminator (case-insensitive).")]
+            string? objectType = null,
         [Description("Exact layer index.")] int? zIndex = null,
         [Description("Inclusive start of the overlap window in timeline seconds.")] double? startSeconds = null,
         [Description("Exclusive end of the overlap window in timeline seconds.")] double? endSeconds = null,
-        [Description("Match the presence or absence of configured filter effects. Empty effect groups do not count; expressions are not evaluated.")] bool? hasEffect = null,
+        [Description(
+            "Match the presence or absence of configured filter effects. Empty effect groups do not count; expressions are not evaluated."
+        )]
+            bool? hasEffect = null,
         [Description("Number of matching rows to skip. Defaults to 0.")] int offset = 0,
         [Description("Maximum returned rows, 1 through 100. Defaults to 50.")] int limit = 50,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return Execute(() =>
         {
@@ -61,16 +74,24 @@ public sealed partial class QueryTools
                 foreach (Element element in scene.Children)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (name is not null && !(element.Name.Value?.Contains(name, StringComparison.OrdinalIgnoreCase) ?? false)
+                    if (
+                        name is not null
+                            && !(element.Name.Value?.Contains(name, StringComparison.OrdinalIgnoreCase) ?? false)
                         || zIndex is { } layer && element.ZIndex.Value != layer
                         || start is { } from && element.Range.End <= from
-                        || end is { } to && element.Range.Start >= to)
+                        || end is { } to && element.Range.Start >= to
+                    )
                     {
                         continue;
                     }
 
-                    var row = new ElementSearchMatch(element.Id.Value.ToString(), element.Name.Value,
-                        element.Start.Value.ToSeconds(), element.Length.Value.ToSeconds(), element.ZIndex.Value);
+                    var row = new ElementSearchMatch(
+                        element.Id.Value.ToString(),
+                        element.Name.Value,
+                        element.Start.Value.ToSeconds(),
+                        element.Length.Value.ToSeconds(),
+                        element.ZIndex.Value
+                    );
                     if (!filterObjects)
                     {
                         yield return row;
@@ -80,28 +101,47 @@ public sealed partial class QueryTools
                     foreach (EngineObject obj in EnumerateSearchObjects(element, cancellationToken))
                     {
                         Type type = obj.GetType();
-                        if (objectType is not null
+                        if (
+                            objectType is not null
                             && !string.Equals(type.Name, objectType, StringComparison.OrdinalIgnoreCase)
                             && !string.Equals(type.FullName, objectType, StringComparison.OrdinalIgnoreCase)
-                            && !string.Equals(IdentityHelper.WriteDiscriminator(type), objectType, StringComparison.OrdinalIgnoreCase))
+                            && !string.Equals(
+                                IdentityHelper.WriteDiscriminator(type),
+                                objectType,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
                             continue;
                         }
 
-                        if (text is not null && (obj is not TextBlock block || block.Text.Value is not { } value
-                            || !(pattern?.IsMatch(value) ?? value.Contains(text, StringComparison.OrdinalIgnoreCase))))
+                        if (
+                            text is not null
+                            && (
+                                obj is not TextBlock block
+                                || block.Text.Value is not { } value
+                                || !(
+                                    pattern?.IsMatch(value) ?? value.Contains(text, StringComparison.OrdinalIgnoreCase)
+                                )
+                            )
+                        )
                         {
                             continue;
                         }
 
-                        if (hasEffect is { } expected && obj.Properties.Any(property => IsEffectProperty(property) && HasConfiguredEffect(property.Value)) != expected)
+                        if (
+                            hasEffect is { } expected
+                            && obj.Properties.Any(property =>
+                                IsEffectProperty(property) && HasConfiguredEffect(property.Value)
+                            ) != expected
+                        )
                             continue;
 
                         yield return row with
                         {
                             ObjectId = obj.Id.Value.ToString(),
                             ObjectName = obj.Name.Value,
-                            ObjectType = type.FullName ?? type.Name
+                            ObjectType = type.FullName ?? type.Name,
                         };
                     }
                 }
@@ -109,7 +149,10 @@ public sealed partial class QueryTools
         });
     }
 
-    private static IEnumerable<EngineObject> EnumerateSearchObjects(Element element, CancellationToken cancellationToken)
+    private static IEnumerable<EngineObject> EnumerateSearchObjects(
+        Element element,
+        CancellationToken cancellationToken
+    )
     {
         var pending = new Stack<IHierarchical>();
         var visited = new HashSet<IHierarchical>(ReferenceEqualityComparer.Instance);
@@ -130,12 +173,12 @@ public sealed partial class QueryTools
         }
     }
 
-    private static bool HasConfiguredEffect(object? value)
-        => value switch
+    private static bool HasConfiguredEffect(object? value) =>
+        value switch
         {
             FilterEffectGroup group => group.Children.Any(HasConfiguredEffect),
             FilterEffect => true,
-            _ => false
+            _ => false,
         };
 
     private static MediaTime? ParseSearchTime(double? seconds, string name)
@@ -159,11 +202,17 @@ public sealed partial class QueryTools
         if (!textIsRegex)
             return null;
         if (string.IsNullOrEmpty(text) || text.Length > 256)
-            throw ReconcileException.Rejected("Supply a non-empty regular expression of at most 256 characters.", nameof(text));
+            throw ReconcileException.Rejected(
+                "Supply a non-empty regular expression of at most 256 characters.",
+                nameof(text)
+            );
         try
         {
-            return new Regex(text, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking,
-                TimeSpan.FromMilliseconds(50));
+            return new Regex(
+                text,
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking,
+                TimeSpan.FromMilliseconds(50)
+            );
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
@@ -182,4 +231,5 @@ public sealed record ElementSearchMatch(
     int ZIndex,
     string? ObjectId = null,
     string? ObjectName = null,
-    string? ObjectType = null);
+    string? ObjectType = null
+);

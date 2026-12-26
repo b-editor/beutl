@@ -12,10 +12,12 @@ public enum DispMapTransformType
     Null,
     Translate,
     Rotation,
-    Scale
+    Scale,
 }
 
-public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewModel<DisplacementMapTransform?>, IObjectEditorCommands
+public sealed class DisplacementMapTransformEditorViewModel
+    : ValueEditorViewModel<DisplacementMapTransform?>,
+        IObjectEditorCommands
 {
     private static DispMapTransformType GetTransformType(DisplacementMapTransform? obj)
     {
@@ -24,7 +26,7 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
             DisplacementMapTranslateTransform => DispMapTransformType.Translate,
             DisplacementMapRotationTransform => DispMapTransformType.Rotation,
             DisplacementMapScaleTransform => DispMapTransformType.Scale,
-            _ => DispMapTransformType.Null
+            _ => DispMapTransformType.Null,
         };
     }
 
@@ -35,37 +37,41 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
             DispMapTransformType.Translate => new DisplacementMapTranslateTransform(),
             DispMapTransformType.Rotation => new DisplacementMapRotationTransform(),
             DispMapTransformType.Scale => new DisplacementMapScaleTransform(),
-            _ => null
+            _ => null,
         };
     }
 
     public DisplacementMapTransformEditorViewModel(IPropertyAdapter<DisplacementMapTransform?> property)
         : base(property)
     {
-        CanCopy = Value.Select(v => v is DisplacementMapTransform)
+        CanCopy = Value
+            .Select(v => v is DisplacementMapTransform)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        TransformType = Value.Select(GetTransformType)
+        TransformType = Value.Select(GetTransformType).ToReadOnlyReactivePropertySlim().DisposeWith(Disposables);
+
+        IsTranslate = TransformType
+            .Select(v => v == DispMapTransformType.Translate)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        IsTranslate = TransformType.Select(v => v == DispMapTransformType.Translate)
+        IsRotation = TransformType
+            .Select(v => v == DispMapTransformType.Rotation)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        IsRotation = TransformType.Select(v => v == DispMapTransformType.Rotation)
+        IsScale = TransformType
+            .Select(v => v == DispMapTransformType.Scale)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        IsScale = TransformType.Select(v => v == DispMapTransformType.Scale)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables);
-
-        IsExpanded.SkipWhile(v => !v)
+        IsExpanded
+            .SkipWhile(v => !v)
             .Take(1)
             .Subscribe(_ =>
-                Value.Subscribe(v =>
+                Value
+                    .Subscribe(v =>
                     {
                         Properties.Value?.Dispose();
                         Properties.Value = null;
@@ -73,14 +79,17 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
                         if (v is not null)
                         {
                             Properties.Value = new PropertiesEditorViewModel(
-                                v, GetExtensionProvider(), PropertiesEditorViewModel.SurfaceOf(this));
+                                v,
+                                GetExtensionProvider(),
+                                PropertiesEditorViewModel.SurfaceOf(this)
+                            );
                         }
 
                         AcceptChild();
                     })
-                    .DisposeWith(Disposables))
+                    .DisposeWith(Disposables)
+            )
             .DisposeWith(Disposables);
-
     }
 
     public IReadOnlyReactiveProperty<bool> CanCopy { get; }
@@ -122,8 +131,10 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
 
     public bool TryPasteJson(string json)
     {
-        if (!IsElementEditable) return false;
-        if (!CoreObjectClipboard.TryDeserializeJson<DisplacementMapTransform>(json, out var pasted)) return false;
+        if (!IsElementEditable)
+            return false;
+        if (!CoreObjectClipboard.TryDeserializeJson<DisplacementMapTransform>(json, out var pasted))
+            return false;
 
         IsExpanded.Value = true;
         WriteValue(pasted);
@@ -136,17 +147,17 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
         base.ReadFromJson(json);
         try
         {
-            if (json.TryGetPropertyValue(nameof(IsExpanded), out var isExpandedNode)
-                && isExpandedNode is JsonValue isExpanded)
+            if (
+                json.TryGetPropertyValue(nameof(IsExpanded), out var isExpandedNode)
+                && isExpandedNode is JsonValue isExpanded
+            )
             {
                 IsExpanded.Value = (bool)isExpanded;
             }
 
             Properties.Value?.ReadFromJson(json);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     public override void WriteToJson(JsonObject json)

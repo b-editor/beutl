@@ -15,7 +15,9 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
     private const string CheckedKey = "Checked";
 
     // Of an output that does not tell how far it is, as one of an extension.
-    private static readonly ReactivePropertySlim<OutputProgress> s_unknownProgress = new(new OutputProgress(OutputStage.Running));
+    private static readonly ReactivePropertySlim<OutputProgress> s_unknownProgress = new(
+        new OutputProgress(OutputStage.Running)
+    );
 
     private readonly ILogger<OutputProfileItem> _logger = Log.CreateLogger<OutputProfileItem>();
     private readonly IOutputRunHost _runHost;
@@ -33,8 +35,11 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         EditorContext = editorContext;
         _runHost = runHost;
 
-        _logger.LogInformation("OutputProfileItem created. File: {File}, Context: {Context}", Context.Object.Uri,
-            Context);
+        _logger.LogInformation(
+            "OutputProfileItem created. File: {File}, Context: {Context}",
+            Context.Object.Uri,
+            Context
+        );
     }
 
     public IOutputContext Context { get; }
@@ -90,10 +95,15 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         {
             _logger.LogWarning(
                 "Could not start output for {File} because another export is writing {Destination}.",
-                Context.Object.Uri, destination);
-            EditorContext.GetRequiredService<INotificationService>().ShowWarning(
-                Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination));
+                Context.Object.Uri,
+                destination
+            );
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowWarning(
+                    Strings.Output,
+                    string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination)
+                );
             execution = null;
             return false;
         }
@@ -102,18 +112,16 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         {
             _logger.LogWarning(
                 "Could not reserve the workspace before starting output for {File}.",
-                Context.Object.Uri);
-            EditorContext.GetRequiredService<INotificationService>().ShowWarning(
-                Strings.Output,
-                Strings.Output_WorkspaceBusy);
+                Context.Object.Uri
+            );
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowWarning(Strings.Output, Strings.Output_WorkspaceBusy);
             execution = null;
             return false;
         }
 
-        _ = RunOutputAsync(
-            outputOperation,
-            executionCancellation!,
-            completion!);
+        _ = RunOutputAsync(outputOperation, executionCancellation!, completion!);
         execution = completion!.Task;
         return true;
     }
@@ -135,9 +143,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         {
             cancellation?.Cancel();
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "An output cancellation callback failed.");
@@ -160,8 +166,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
 
     Guid? IRunningOutput.AgentThreadId => null;
 
-    IReadOnlyReactiveProperty<OutputProgress> IRunningOutput.Progress
-        => (Context as IOutputProgressSource)?.Progress ?? s_unknownProgress;
+    IReadOnlyReactiveProperty<OutputProgress> IRunningOutput.Progress =>
+        (Context as IOutputProgressSource)?.Progress ?? s_unknownProgress;
 
     void IRunningOutput.StopWithItsRun()
     {
@@ -172,7 +178,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
     private async Task RunOutputAsync(
         IDisposable outputOperation,
         CancellationTokenSource executionCancellation,
-        TaskCompletionSource completion)
+        TaskCompletionSource completion
+    )
     {
         bool canceled = false;
         CancellationToken executionToken = executionCancellation.Token;
@@ -186,8 +193,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             executionToken.ThrowIfCancellationRequested();
             await Context.RunAsync(executionToken);
         }
-        catch (OperationCanceledException)
-            when (executionCancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (executionCancellation.IsCancellationRequested)
         {
             canceled = true;
         }
@@ -212,12 +218,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
                 }
             }
 
-            CompleteExecution(
-                completion,
-                outputOperation,
-                failures,
-                canceled,
-                executionToken);
+            CompleteExecution(completion, outputOperation, failures, canceled, executionToken);
         }
     }
 
@@ -226,7 +227,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         IDisposable outputOperation,
         List<Exception>? failures,
         bool canceled,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         bool disposeRunningProperty = false;
         while (true)
@@ -277,9 +279,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
     // see that takes the disposal over.
     private bool TryClaimDeferredContextDisposal_NoLock(TaskCompletionSource completion)
     {
-        if (_disposeRequested
-            && !_contextDisposed
-            && ReferenceEquals(_executionTask, completion.Task))
+        if (_disposeRequested && !_contextDisposed && ReferenceEquals(_executionTask, completion.Task))
         {
             _contextDisposed = true;
             return true;
@@ -292,7 +292,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         TaskCompletionSource completion,
         List<Exception>? failures,
         bool canceled,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (failures is null)
         {
@@ -323,9 +324,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "The output workspace lease failed during terminal release.");
+            _logger.LogError(ex, "The output workspace lease failed during terminal release.");
         }
     }
 
@@ -401,9 +400,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
 
     private bool TryMarkContextDisposed()
     {
-        if (!_disposeRequested
-            || _contextDisposed
-            || _executionTask is not null)
+        if (!_disposeRequested || _contextDisposed || _executionTask is not null)
         {
             return false;
         }
@@ -452,7 +449,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         var json = new JsonObject
         {
             ["Extension"] = TypeFormat.ToString(item.Context.Extension.GetType()),
-            ["ObjectId"] = item.Context.Object.Id.Value
+            ["ObjectId"] = item.Context.Object.Id.Value,
         };
         // Written only when set, so an unchecked profile is saved as older versions save it.
         if (item.IsChecked.Value)
@@ -486,23 +483,31 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             matchesCurrent = false;
             return false;
         }
-        if (obj.TryGetPropertyValue("File", out JsonNode? fileNode)
+        if (
+            obj.TryGetPropertyValue("File", out JsonNode? fileNode)
             && fileNode is JsonValue fileValue
             && fileValue.TryGetValue<string>(out string? file)
             && file.Length > 0
-            && editorContext.Object.Uri is { IsFile: true } uri)
+            && editorContext.Object.Uri is { IsFile: true } uri
+        )
         {
             matchesCurrent = FilePathComparison.AreSameCanonicalPath(
                 Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, Path.GetFileName(file.Replace('\\', '/'))),
-                uri.LocalPath);
+                uri.LocalPath
+            );
             return true;
         }
         matchesCurrent = false;
         return false;
     }
 
-    internal static OutputProfileItem? FromJson(IEditorContext editorContext, JsonNode json, ILogger logger,
-        ExtensionProvider extensionProvider, IOutputRunHost runHost)
+    internal static OutputProfileItem? FromJson(
+        IEditorContext editorContext,
+        JsonNode json,
+        ILogger logger,
+        ExtensionProvider extensionProvider,
+        IOutputRunHost runHost
+    )
     {
         try
         {
@@ -511,33 +516,44 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
 
             string extensionStr = obj["Extension"]!.AsValue().GetValue<string>();
             Type? extensionType = TypeFormat.ToType(extensionStr);
-            OutputExtension? extension = Array.Find(extensionProvider.GetExtensions<OutputExtension>(),
-                x => x.GetType() == extensionType);
+            OutputExtension? extension = Array.Find(extensionProvider.GetExtensions<OutputExtension>(), x =>
+                x.GetType() == extensionType
+            );
 
             obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId);
             bool matchesObject = TryClassifyObject(editorContext, obj, out bool matchesCurrent) && matchesCurrent;
 
-            if (contextJson != null
+            if (
+                contextJson != null
                 && extension != null
                 && matchesObject
-                && ExtensionGuard.Call(extension, editorContext.GetService<INotificationService>(),
-                    () => extension.TryCreateContext(editorContext, out IOutputContext? created) ? created : null)
-                    is { } context)
+                && ExtensionGuard.Call(extension, editorContext.GetService<INotificationService>(), () =>
+                    extension.TryCreateContext(editorContext, out IOutputContext? created) ? created : null
+                )
+                    is { } context
+            )
             {
                 context.ReadFromJson(contextJson.AsObject());
-                logger.LogInformation("OutputProfileItem created from JSON. ObjectId: {ObjectId}, Context: {Context}",
-                    context.Object.Id.Value, context);
+                logger.LogInformation(
+                    "OutputProfileItem created from JSON. ObjectId: {ObjectId}, Context: {Context}",
+                    context.Object.Id.Value,
+                    context
+                );
                 var item = new OutputProfileItem(context, editorContext, runHost);
-                item.IsChecked.Value = obj.TryGetPropertyValue(CheckedKey, out JsonNode? checkedNode)
-                                       && checkedNode is JsonValue checkedValue
-                                       && checkedValue.TryGetValue(out bool isChecked)
-                                       && isChecked;
+                item.IsChecked.Value =
+                    obj.TryGetPropertyValue(CheckedKey, out JsonNode? checkedNode)
+                    && checkedNode is JsonValue checkedValue
+                    && checkedValue.TryGetValue(out bool isChecked)
+                    && isChecked;
                 return item;
             }
             else
             {
-                logger.LogWarning("Failed to create OutputProfileItem from JSON. ObjectId: {ObjectId}, Extension: {Extension}",
-                    objectId, extensionStr);
+                logger.LogWarning(
+                    "Failed to create OutputProfileItem from JSON. ObjectId: {ObjectId}, Extension: {Extension}",
+                    objectId,
+                    extensionStr
+                );
                 return null;
             }
         }

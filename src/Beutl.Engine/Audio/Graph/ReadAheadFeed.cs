@@ -35,8 +35,7 @@ internal sealed class ReadAheadFeed(AudioNode owner, IReadAheadInput input, int 
 
     // An edit can move the end without replacing the node: input read past a nearer end must go, and input that stopped
     // at an earlier end has to go on.
-    public bool EndMoved(long? end)
-        => _liveEnd is { } liveEnd ? end != liveEnd : end is { } value && value < input.End;
+    public bool EndMoved(long? end) => _liveEnd is { } liveEnd ? end != liveEnd : end is { } value && value < input.End;
 
     // Reads from readStart on, with outputStart as the position the output starts at.
     public void Restart(long outputStart, long readStart, long? end)

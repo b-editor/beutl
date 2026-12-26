@@ -66,7 +66,8 @@ internal sealed class AudioSinkRefillLoop
 
         void AnchorClock()
         {
-            if (!hasAudio || !audioClockValid) return;
+            if (!hasAudio || !audioClockValid)
+                return;
             Clock.Anchor(StartTime + MediaTime.FromSamples(Sink.PlayedSamples, sampleRate));
         }
 
@@ -108,8 +109,7 @@ internal sealed class AudioSinkRefillLoop
             Sink.Play();
 
             // Anchor only once the first sample is out (see WaitForFirstSampleAsync).
-            audioClockValid = await WaitForFirstSampleAsync(
-                    () => Sink.PlayedSamples > 0, hasAudio, token)
+            audioClockValid = await WaitForFirstSampleAsync(() => Sink.PlayedSamples > 0, hasAudio, token)
                 .ConfigureAwait(false);
             if (hasAudio && !audioClockValid)
             {
@@ -159,9 +159,7 @@ internal sealed class AudioSinkRefillLoop
                 }
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         finally
         {
             Sink.Stop();
@@ -175,14 +173,20 @@ internal sealed class AudioSinkRefillLoop
     // device cannot hang playback). AnchorClock does nothing in that case, so the caller signals the
     // start with SignalStarted.
     internal static async Task<bool> WaitForFirstSampleAsync(
-        Func<bool> hasProgressed, bool hasAudio, CancellationToken token)
+        Func<bool> hasProgressed,
+        bool hasAudio,
+        CancellationToken token
+    )
     {
-        if (!hasAudio) return false;
+        if (!hasAudio)
+            return false;
         long deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 2; // 2s
         while (!token.IsCancellationRequested)
         {
-            if (hasProgressed()) return true;
-            if (Stopwatch.GetTimestamp() >= deadline) return false;
+            if (hasProgressed())
+                return true;
+            if (Stopwatch.GetTimestamp() >= deadline)
+                return false;
             try
             {
                 await Task.Delay(1, token).ConfigureAwait(false);

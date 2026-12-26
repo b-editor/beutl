@@ -73,9 +73,11 @@ public partial class HorizontalGridLayout : NonVirtualizingLayout
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == MinItemWidthProperty
+        if (
+            change.Property == MinItemWidthProperty
             || change.Property == ColumnSpacingProperty
-            || change.Property == RowSpacingProperty)
+            || change.Property == RowSpacingProperty
+        )
         {
             InvalidateMeasure();
         }

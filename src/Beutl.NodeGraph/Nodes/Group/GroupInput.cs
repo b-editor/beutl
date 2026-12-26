@@ -59,7 +59,8 @@ public partial class GroupInput : GraphNode, IDynamicPortNode
 
         public override void Update(GraphCompositionContext context)
         {
-            if (OuterInputValues == null) return;
+            if (OuterInputValues == null)
+                return;
 
             for (int i = 0; i < ItemValues.Length && i < OuterInputValues.Length; i++)
             {

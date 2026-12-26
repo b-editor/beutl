@@ -21,17 +21,12 @@ public sealed class FilterEffectCrashSafetyTests
     [TestCase(-100, 0)]
     [TestCase(0, 100)]
     [TestCase(0, -100)]
-    public void ColorShift_offsets_beyond_source_have_no_decal_fringe_at_quarter_scale(
-        int offsetX,
-        int offsetY)
+    public void ColorShift_offsets_beyond_source_have_no_decal_fringe_at_quarter_scale(int offsetX, int offsetY)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            var effect = new ColorShift
-            {
-                RedOffset = { Value = new PixelPoint(offsetX, offsetY) },
-            };
+            var effect = new ColorShift { RedOffset = { Value = new PixelPoint(offsetX, offsetY) } };
             var shape = new RectShape
             {
                 Width = { Value = 100 },
@@ -41,12 +36,15 @@ public sealed class FilterEffectCrashSafetyTests
                 Fill = { Value = Brushes.Red },
                 FilterEffect = { Value = effect },
             };
-            using Drawable.Resource drawable = shape.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+            using Drawable.Resource drawable = shape.ToResource(
+                new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }
+            );
             using Bitmap bitmap = GoldenImageHarness.RenderAtScale(
                 drawable,
                 new PixelSize(200, 100),
                 0.25f,
-                clearColor: Colors.Transparent);
+                clearColor: Colors.Transparent
+            );
 
             for (int y = 0; y < 25; y++)
             {
@@ -56,7 +54,8 @@ public sealed class FilterEffectCrashSafetyTests
                     Assert.That(
                         pixel.Red,
                         Is.Zero,
-                        $"The red sample is outside the source domain at device pixel ({x}, {y}).");
+                        $"The red sample is outside the source domain at device pixel ({x}, {y})."
+                    );
                 }
             }
         });
@@ -77,18 +76,17 @@ public sealed class FilterEffectCrashSafetyTests
         using var source = RenderTarget.Create(100, 60);
         Assert.That(source, Is.Not.Null, "A CPU RenderTarget is required for this test.");
 
-        using var targets = new EffectTargets
-        {
-            new EffectTarget(source!, new Rect(0, 0, 100, 60)),
-        };
+        using var targets = new EffectTargets { new EffectTarget(source!, new Rect(0, 0, 100, 60)) };
         using var feCtx = new FilterEffectContext(new Rect(0, 0, 100, 60));
         var effect = new ShakeEffect
         {
             Speed = { Value = float.PositiveInfinity },
             StrengthX = { Value = float.NaN },
-            StrengthY = { Value = float.MaxValue }
+            StrengthY = { Value = float.MaxValue },
         };
-        feCtx.ApplyTransactional(effect.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }));
+        feCtx.ApplyTransactional(
+            effect.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager })
+        );
 
         using var builder = new SKImageFilterBuilder();
         using var executor = new FilterEffectExecutor(
@@ -96,21 +94,26 @@ public sealed class FilterEffectCrashSafetyTests
             builder,
             RenderIntent.Delivery,
             RenderRequestPurpose.Auxiliary,
-            drawableBrushMaterializer: null);
+            drawableBrushMaterializer: null
+        );
         Assert.DoesNotThrow(() => executor.Apply(feCtx));
 
         foreach (EffectTarget target in executor.CurrentTargets)
         {
             Assert.That(IsFinite(target.Bounds), Is.True, $"Shaken bounds must stay finite; got {target.Bounds}.");
-            Assert.That(IsFinite(target.OriginalBounds), Is.True, $"Original bounds must stay finite; got {target.OriginalBounds}.");
+            Assert.That(
+                IsFinite(target.OriginalBounds),
+                Is.True,
+                $"Original bounds must stay finite; got {target.OriginalBounds}."
+            );
         }
     }
 
-    private static bool IsFinite(Rect rect)
-        => double.IsFinite(rect.X)
-           && double.IsFinite(rect.Y)
-           && double.IsFinite(rect.Width)
-           && double.IsFinite(rect.Height);
+    private static bool IsFinite(Rect rect) =>
+        double.IsFinite(rect.X)
+        && double.IsFinite(rect.Y)
+        && double.IsFinite(rect.Width)
+        && double.IsFinite(rect.Height);
 
     [Test]
     public void PixelSort_half_initialized_gpu_path_degrades_to_noop()
@@ -119,7 +122,8 @@ public sealed class FilterEffectCrashSafetyTests
         {
             Assert.Ignore(
                 "This test creates a zero-extent attachment on purpose, which validation reports as the "
-                + "error it is; the degrade-to-no-op behaviour is covered without validation.");
+                    + "error it is; the degrade-to-no-op behaviour is covered without validation."
+            );
         }
 
         VulkanTestEnvironment.EnsureAvailable();
@@ -132,13 +136,12 @@ public sealed class FilterEffectCrashSafetyTests
                 Assert.Ignore(reason);
             }
 
-            using var targets = new EffectTargets
-            {
-                new EffectTarget(sourceRenderTarget!, new Rect(0, 0, 0, 0)),
-            };
+            using var targets = new EffectTargets { new EffectTarget(sourceRenderTarget!, new Rect(0, 0, 0, 0)) };
             using var feCtx = new FilterEffectContext(new Rect(0, 0, 0, 0));
             var effect = new PixelSortEffect();
-            feCtx.ApplyTransactional(effect.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }));
+            feCtx.ApplyTransactional(
+                effect.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager })
+            );
 
             using var builder = new SKImageFilterBuilder();
             using var executor = new FilterEffectExecutor(
@@ -146,7 +149,8 @@ public sealed class FilterEffectCrashSafetyTests
                 builder,
                 RenderIntent.Delivery,
                 RenderRequestPurpose.Auxiliary,
-                drawableBrushMaterializer: null);
+                drawableBrushMaterializer: null
+            );
             Assert.DoesNotThrow(() => executor.Apply(feCtx));
         });
     }
@@ -166,9 +170,9 @@ public sealed class FilterEffectCrashSafetyTests
                 {
                     RedOffset = { Value = new PixelPoint(2, 0) },
                     GreenOffset = { Value = new PixelPoint(0, 1) },
-                    BlueOffset = { Value = new PixelPoint(-2, 0) }
-                }
-            }
+                    BlueOffset = { Value = new PixelPoint(-2, 0) },
+                },
+            },
         };
         text.FontFamily.Value = typeface.FontFamily;
         text.FontStyle.Value = typeface.Style;

@@ -13,10 +13,13 @@ public class AudioSampleRingBufferTests
     public void SnapshotChannelsAreFoldedWithTheSharedMatrix(int channels)
     {
         using var input = new AudioBuffer(48000, channels, 32);
-        for (int ch = 0; ch < channels; ch++) input.GetChannelData(ch).Fill((ch + 1) / 32f);
+        for (int ch = 0; ch < channels; ch++)
+            input.GetChannelData(ch).Fill((ch + 1) / 32f);
         var samples = new float[32 * channels];
         AudioConversion.Interleave(input, samples);
-        using var expected = AudioChannelMatrix.Create(AudioChannelLayout.GetDefault(channels), AudioChannelLayout.Stereo).Apply(input);
+        using var expected = AudioChannelMatrix
+            .Create(AudioChannelLayout.GetDefault(channels), AudioChannelLayout.Stereo)
+            .Apply(input);
         var ring = new AudioSampleRingBuffer();
         ring.WriteInterleaved(samples, channels, 48000, MediaTime.Zero);
         var left = new float[32];
@@ -125,7 +128,8 @@ public class AudioSampleRingBufferTests
         foreach ((int endSample, int real) in new[] { (40, 8), (48, 16), (96, 16), (16, 0) })
         {
             MediaTime playhead = MediaTime.FromSamples(endSample, sampleRate);
-            foreach (float[] channel in dest) Array.Fill(channel, -1f);
+            foreach (float[] channel in dest)
+                Array.Fill(channel, -1f);
             Array.Fill(left, -1f);
             Array.Fill(right, -1f);
             float[] expected = [.. Enumerable.Repeat(0f, window - real), .. Enumerable.Repeat(0.25f, real)];
@@ -134,7 +138,8 @@ public class AudioSampleRingBufferTests
 
             Assert.That(got, Is.EqualTo(real), $"playhead at {endSample}");
             Assert.That(leadingZeros, Is.EqualTo(real == 0 ? 0 : window - real), $"playhead at {endSample}");
-            foreach (float[] channel in dest) Assert.That(channel, Is.EqualTo(expected), $"playhead at {endSample}");
+            foreach (float[] channel in dest)
+                Assert.That(channel, Is.EqualTo(expected), $"playhead at {endSample}");
 
             got = ring.ReadAroundTime(playhead, left, right, window);
             fresh.ReadAroundTime(playhead, expectedLeft, expectedRight, window);
@@ -150,7 +155,8 @@ public class AudioSampleRingBufferTests
         var samples = new float[channels * frames];
         for (int f = 0; f < frames; f++)
         {
-            for (int ch = 0; ch < channels; ch++) samples[f * channels + ch] = value(ch);
+            for (int ch = 0; ch < channels; ch++)
+                samples[f * channels + ch] = value(ch);
         }
 
         return samples;

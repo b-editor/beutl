@@ -4,8 +4,14 @@ namespace Beutl.Editor;
 
 public sealed class HistoryEntry
 {
-    private HistoryEntry(long? transactionId, string? name, string? displayName, DateTime timestamp, bool isIsolatedEdit = false,
-        HistoryOrigin? origin = null)
+    private HistoryEntry(
+        long? transactionId,
+        string? name,
+        string? displayName,
+        DateTime timestamp,
+        bool isIsolatedEdit = false,
+        HistoryOrigin? origin = null
+    )
     {
         TransactionId = transactionId;
         Name = name;
@@ -39,7 +45,13 @@ public sealed class HistoryEntry
 
     internal static HistoryEntry FromTransaction(HistoryTransaction transaction, bool isIsolatedEdit = false)
     {
-        return new HistoryEntry(transaction.Id, transaction.Name, transaction.DisplayName, DateTime.Now, isIsolatedEdit,
-            transaction.Origin);
+        return new HistoryEntry(
+            transaction.Id,
+            transaction.Name,
+            transaction.DisplayName,
+            DateTime.Now,
+            isIsolatedEdit,
+            transaction.Origin
+        );
     }
 }

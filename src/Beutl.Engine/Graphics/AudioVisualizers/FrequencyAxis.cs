@@ -16,8 +16,8 @@ internal readonly record struct FrequencyAxis(float FMin, float FMax, double Mel
     }
 
     /// <summary>The frequency at the fraction <paramref name="t"/> of the axis on <paramref name="scale"/>.</summary>
-    public double FrequencyAt(double t, FrequencyScale scale)
-        => scale switch
+    public double FrequencyAt(double t, FrequencyScale scale) =>
+        scale switch
         {
             FrequencyScale.Logarithmic => FMin * Math.Pow(FMax / FMin, t),
             FrequencyScale.Mel => MelToFrequency(MelMin + (MelMax - MelMin) * t),

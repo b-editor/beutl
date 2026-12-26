@@ -13,8 +13,8 @@ internal static class TestFontFiles
 
     public static FontFamily Roboto { get; } = new("Roboto");
 
-    public static Stream Open(string name)
-        => typeof(TestFontFiles).Assembly.GetManifestResourceStream("Beutl.UnitTests.Assets.Font." + name)!;
+    public static Stream Open(string name) =>
+        typeof(TestFontFiles).Assembly.GetManifestResourceStream("Beutl.UnitTests.Assets.Font." + name)!;
 
     public static byte[] Read(string name)
     {
@@ -37,14 +37,16 @@ internal static class TestFontFiles
     // The revision of the variable font a manager resolves.
     public static uint VariableRevision(FontManager fonts) => Revision(fonts.ResolveSkia(new Typeface(Variable)));
 
-    public static uint Revision(SKTypeface face) => BinaryPrimitives.ReadUInt32BigEndian(face.GetTableData(HeadTag).AsSpan(4));
+    public static uint Revision(SKTypeface face) =>
+        BinaryPrimitives.ReadUInt32BigEndian(face.GetTableData(HeadTag).AsSpan(4));
 
     // A manager that reads the folders, as the installed fonts.
     public static FontManager CreateManager(params IEnumerable<string> folders)
     {
         var configuration = new Beutl.Configuration.FontConfig();
         configuration.FontDirectories.Clear();
-        foreach (string folder in folders) configuration.FontDirectories.Add(folder);
+        foreach (string folder in folders)
+            configuration.FontDirectories.Add(folder);
         return new FontManager(configuration);
     }
 

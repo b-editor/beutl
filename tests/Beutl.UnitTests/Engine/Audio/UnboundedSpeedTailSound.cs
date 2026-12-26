@@ -21,34 +21,38 @@ public sealed partial class UnboundedSpeedTailSound : Sound
     public override void Compose(AudioContext context, Sound.Resource resource)
     {
         var source = context.AddNode(new AbsoluteSineNode(context.SampleRate));
-        var limiter = context.AddNode(new LimiterNode
-        {
-            Threshold = Property.CreateAnimatable(LimiterParameters.MaxThresholdDb),
-            Release = Property.CreateAnimatable(LimiterParameters.DefaultReleaseMs),
-            Lookahead = Property.CreateAnimatable(5f),
-            MakeupGain = Property.CreateAnimatable(0f),
-        });
+        var limiter = context.AddNode(
+            new LimiterNode
+            {
+                Threshold = Property.CreateAnimatable(LimiterParameters.MaxThresholdDb),
+                Release = Property.CreateAnimatable(LimiterParameters.DefaultReleaseMs),
+                Lookahead = Property.CreateAnimatable(5f),
+                MakeupGain = Property.CreateAnimatable(0f),
+            }
+        );
         context.Connect(source, limiter);
 
         var speed = Property.CreateAnimatable(100f);
-        speed.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
+        speed.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
             {
-                new KeyFrame<float>
+                KeyFrames =
                 {
-                    KeyTime = { Value = MediaTime.Zero },
-                    Value = { Value = 100f },
-                    Easing = { Value = new UnknownRangeEasing() },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.Zero },
+                        Value = { Value = 100f },
+                        Easing = { Value = new UnknownRangeEasing() },
+                    },
+                    new KeyFrame<float>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(1) },
+                        Value = { Value = 100f },
+                        Easing = { Value = new UnknownRangeEasing() },
+                    },
                 },
-                new KeyFrame<float>
-                {
-                    KeyTime = { Value = MediaTime.FromSeconds(1) },
-                    Value = { Value = 100f },
-                    Easing = { Value = new UnknownRangeEasing() },
-                },
-            },
-        });
+            }
+        );
         var speedNode = context.AddNode(new SpeedNode { Speed = speed });
         context.Connect(limiter, speedNode);
 
@@ -62,8 +66,7 @@ public sealed partial class UnboundedSpeedTailSound : Sound
 
     private sealed class CountingFlushNode : AudioNode
     {
-        public override AudioBuffer Process(AudioProcessContext context)
-            => Inputs[0].Process(context);
+        public override AudioBuffer Process(AudioProcessContext context) => Inputs[0].Process(context);
 
         public override AudioBuffer Flush(AudioProcessContext context)
         {

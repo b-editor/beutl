@@ -31,7 +31,9 @@ public class AudioChannelLayoutContractTests
     {
         public long SampleCount => 0;
         public long SampleRate => 44100;
+
         public ValueTask<AudioBuffer?> ReadNextSamples(int length) => ValueTask.FromResult<AudioBuffer?>(null);
+
         public void Dispose() { }
     }
 
@@ -40,10 +42,15 @@ public class AudioChannelLayoutContractTests
         public bool IsAudioRendering => false;
         public bool IsDisposed => false;
         public int SampleRate => 48000;
+
         public AudioBuffer? Compose(TimeRange range, CompositionFrame frame) => null;
+
         public AudioBuffer? Flush(TimeRange range, CompositionEligibility? eligibility = null) => null;
+
         public int GetTotalLatencySamples(int sampleRate) => 0;
+
         public int GetDrainLatencySamples(int sampleRate) => 0;
+
         public void Dispose() { }
     }
 }

@@ -5,9 +5,7 @@ namespace Beutl.Media.Proxy;
 
 internal sealed class ProxyColorSpaceJsonConverter : JsonConverter<BitmapColorSpace>
 {
-    public ProxyColorSpaceJsonConverter()
-    {
-    }
+    public ProxyColorSpaceJsonConverter() { }
 
     private sealed record ColorSpaceData(BitmapColorSpaceTransferFn Transfer, float[] ToXyzD50);
 

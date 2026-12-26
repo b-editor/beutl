@@ -35,20 +35,24 @@ public sealed class BrushSourceRecordingTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(graph.PublicationRoots, Has.Length.EqualTo(1),
-                "A single filled shape must not fan out into several published roots.");
-            Assert.That(graph.NestedRequests, Is.Empty,
-                "Brush content is lowered into the same request.");
+            Assert.That(
+                graph.PublicationRoots,
+                Has.Length.EqualTo(1),
+                "A single filled shape must not fan out into several published roots."
+            );
+            Assert.That(graph.NestedRequests, Is.Empty, "Brush content is lowered into the same request.");
             Assert.That(rootFragment.Bounds, Is.EqualTo(s_shape));
         });
     }
 
     private static IEnumerable<TestCaseData> Fills()
     {
-        yield return new TestCaseData(new Func<Brush>(static () => new SolidColorBrush(Colors.White)))
-            .SetArgDisplayNames("solid");
-        yield return new TestCaseData(new Func<Brush>(static () => new LinearGradientBrush()))
-            .SetArgDisplayNames("gradient");
+        yield return new TestCaseData(
+            new Func<Brush>(static () => new SolidColorBrush(Colors.White))
+        ).SetArgDisplayNames("solid");
+        yield return new TestCaseData(new Func<Brush>(static () => new LinearGradientBrush())).SetArgDisplayNames(
+            "gradient"
+        );
         yield return new TestCaseData(new Func<Brush>(MakeDrawableBrush)).SetArgDisplayNames("drawable");
     }
 

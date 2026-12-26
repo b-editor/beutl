@@ -29,7 +29,8 @@ public sealed class CaptionCatalog
     internal static CaptionCatalog ComposeWithDefaultElementFactory(
         string defaultTemplateName,
         IEnumerable<ObjectTemplateItem> objectTemplates,
-        ICaptionElementFactory defaultElementFactory)
+        ICaptionElementFactory defaultElementFactory
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(defaultTemplateName);
         ArgumentNullException.ThrowIfNull(objectTemplates);
@@ -37,7 +38,8 @@ public sealed class CaptionCatalog
 
         return new CaptionCatalog(
             CaptionTemplateDefaults.CreateDefaultText(defaultTemplateName, defaultElementFactory),
-            objectTemplates);
+            objectTemplates
+        );
     }
 
     /// <summary>
@@ -45,7 +47,8 @@ public sealed class CaptionCatalog
     /// </summary>
     internal static IEnumerable<ObjectTemplateItem> FindObjectTemplates(ObjectTemplateService templates)
     {
-        return templates.FindByBaseType(typeof(Beutl.Graphics.Drawable))
+        return templates
+            .FindByBaseType(typeof(Beutl.Graphics.Drawable))
             .Concat(ElementTemplateResolver.FindElementTemplates(templates));
     }
 
@@ -80,7 +83,8 @@ public sealed class CaptionCatalog
                 [CaptionFormats.Srt] = srt,
                 [CaptionFormats.WebVtt] = webVtt,
                 [CaptionFormats.Ass] = ass,
-            });
+            }
+        );
     }
 
     private static CaptionTemplate[] CreateObjectTemplates(IEnumerable<ObjectTemplateItem> objectTemplates)
@@ -90,17 +94,22 @@ public sealed class CaptionCatalog
             .OfType<CaptionTemplate>()
             .OrderBy(item => item.Descriptor.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Descriptor.Id.Value, StringComparer.OrdinalIgnoreCase)
-            .Select((item, index) => new CaptionTemplate(
-                new CaptionTemplateDescriptor(
-                    item.Descriptor.Id,
-                    item.Descriptor.ProviderId,
-                    item.Descriptor.Name,
-                    index),
-                item.ElementFactory,
-                item.PlacementPolicy))
+            .Select(
+                (item, index) =>
+                    new CaptionTemplate(
+                        new CaptionTemplateDescriptor(
+                            item.Descriptor.Id,
+                            item.Descriptor.ProviderId,
+                            item.Descriptor.Name,
+                            index
+                        ),
+                        item.ElementFactory,
+                        item.PlacementPolicy
+                    )
+            )
             .ToArray();
     }
 
-    internal static CaptionTemplate? TryCreateTemplate(ObjectTemplateItem template)
-        => TextBlockCaptionTemplateAdapter.TryCreate(template) ?? ElementCaptionTemplateAdapter.TryCreate(template);
+    internal static CaptionTemplate? TryCreateTemplate(ObjectTemplateItem template) =>
+        TextBlockCaptionTemplateAdapter.TryCreate(template) ?? ElementCaptionTemplateAdapter.TryCreate(template);
 }

@@ -42,7 +42,11 @@ public class ColorScopesTabViewTests
 
             view.DataContext = null;
             view.DataContext = second;
-            Assert.That(RefreshSubscribers(second), Is.EqualTo(1), "Setting the same view model again doubles the refreshes.");
+            Assert.That(
+                RefreshSubscribers(second),
+                Is.EqualTo(1),
+                "Setting the same view model again doubles the refreshes."
+            );
 
             window.Content = null;
             Assert.That(RefreshSubscribers(second), Is.Zero, "A detached view stays subscribed.");
@@ -66,8 +70,10 @@ public class ColorScopesTabViewTests
     [TestCase(ColorScopeType.FalseColor)]
     [TestCase(ColorScopeType.Zebra)]
     public async Task The_selected_scope_draws_the_preview_frame(
-        ColorScopeType scopeType, WaveformMode waveformMode = WaveformMode.RgbOverlay,
-        HistogramMode histogramMode = HistogramMode.Parade)
+        ColorScopeType scopeType,
+        WaveformMode waveformMode = WaveformMode.RgbOverlay,
+        HistogramMode histogramMode = HistogramMode.Parade
+    )
     {
         using var previewImage = new ReactivePropertySlim<Ref<Bitmap>?>();
         using var afterRendered = new Subject<Unit>();
@@ -84,7 +90,12 @@ public class ColorScopesTabViewTests
         using var source = Ref<Bitmap>.Create(CreatePreviewBitmap());
         var view = new ColorScopesTabView { DataContext = viewModel };
         var scope = view.FindControl<ScopeControlBase>(scopeType + "Control")!;
-        var window = new Window { Width = 544, Height = 360, Content = view };
+        var window = new Window
+        {
+            Width = 544,
+            Height = 360,
+            Content = view,
+        };
         try
         {
             window.Show();
@@ -100,14 +111,16 @@ public class ColorScopesTabViewTests
             afterRendered.OnNext(Unit.Default);
             // Start the posted refresh. The renderer releases its source clone after publishing the bitmap.
             HeadlessTestHelpers.Settle();
-            await HeadlessTestHelpers.WaitUntilAsync(() => source.RefCount == 1,
-                message: $"{scopeType} did not finish rendering the preview.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => source.RefCount == 1,
+                message: $"{scopeType} did not finish rendering the preview."
+            );
 
             string captureName = scopeType switch
             {
                 ColorScopeType.Waveform => $"{scopeType}-{waveformMode}",
                 ColorScopeType.Histogram => $"{scopeType}-{histogramMode}",
-                _ => scopeType.ToString()
+                _ => scopeType.ToString(),
             };
             HeadlessCapture.SaveIfRequested(view, nameof(ColorScopesTabViewTests), captureName);
             using WriteableBitmap frame = window.CaptureRenderedFrame()!;
@@ -141,7 +154,9 @@ public class ColorScopesTabViewTests
         double plotWidth = scope.Bounds.Width - margin;
         double plotHeight = scope.Bounds.Height - margin;
         double imageScale = Math.Min(scope.Bounds.Width / source.Width, scope.Bounds.Height / source.Height);
-        var image = new Rect(scope.Bounds.Size).CenterRect(new Rect(new Size(source.Width, source.Height) * imageScale));
+        var image = new Rect(scope.Bounds.Size).CenterRect(
+            new Rect(new Size(source.Width, source.Height) * imageScale)
+        );
 
         switch (scope)
         {
@@ -152,8 +167,16 @@ public class ColorScopesTabViewTests
                 Assert.That(Pixel(traceX, plotHeight / 4).R, Is.LessThan(50), "The trace should stay near mid-level.");
                 break;
             case HistogramControl:
-                Assert.That(Pixel(margin + plotWidth / 2, plotHeight / 6).R, Is.GreaterThan(100), "The mid-gray bin is empty.");
-                Assert.That(Pixel(margin + plotWidth / 3, plotHeight / 6).R, Is.LessThan(20), "The input has no samples in this bin.");
+                Assert.That(
+                    Pixel(margin + plotWidth / 2, plotHeight / 6).R,
+                    Is.GreaterThan(100),
+                    "The mid-gray bin is empty."
+                );
+                Assert.That(
+                    Pixel(margin + plotWidth / 3, plotHeight / 6).R,
+                    Is.LessThan(20),
+                    "The input has no samples in this bin."
+                );
                 break;
             case VectorscopeControl:
                 // The muted red band lands at Cb=113, Cr=192 in the 8-bit vectorscope.
@@ -172,8 +195,8 @@ public class ColorScopesTabViewTests
                 break;
         }
 
-        (int R, int G, int B) Pixel(double x, double y) => HeadlessTestHelpers.ReadPixel(
-            frame, new PixelPoint((int)(origin.X + x), (int)(origin.Y + y)));
+        (int R, int G, int B) Pixel(double x, double y) =>
+            HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)(origin.X + x), (int)(origin.Y + y)));
 
         void AssertImagePixel(int x, int y, int[] expected, string message)
         {
@@ -184,13 +207,17 @@ public class ColorScopesTabViewTests
     }
 
     private static ColorScopesTabViewModel CreateViewModel(
-        ReactivePropertySlim<Ref<Bitmap>?>? previewImage = null, IObservable<Unit>? afterRendered = null)
+        ReactivePropertySlim<Ref<Bitmap>?>? previewImage = null,
+        IObservable<Unit>? afterRendered = null
+    )
     {
         var player = new Mock<IPreviewPlayer>();
         player.SetupGet(p => p.PreviewImage).Returns(previewImage ?? new ReactivePropertySlim<Ref<Bitmap>?>());
         player.SetupGet(p => p.AfterRendered).Returns(afterRendered ?? Observable.Never<Unit>());
         var editor = TestShell.CreateEditorContextMock();
-        editor.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+        editor
+            .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+            .Returns(TestShell.Configuration);
         editor.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
         editor.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         editor.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
@@ -201,7 +228,9 @@ public class ColorScopesTabViewTests
     private static int RefreshSubscribers(ColorScopesTabViewModel viewModel)
     {
         FieldInfo field = typeof(ColorScopesTabViewModel).GetField(
-            nameof(ColorScopesTabViewModel.RefreshRequested), BindingFlags.Instance | BindingFlags.NonPublic)!;
+            nameof(ColorScopesTabViewModel.RefreshRequested),
+            BindingFlags.Instance | BindingFlags.NonPublic
+        )!;
         return (field.GetValue(viewModel) as Delegate)?.GetInvocationList().Length ?? 0;
     }
 }

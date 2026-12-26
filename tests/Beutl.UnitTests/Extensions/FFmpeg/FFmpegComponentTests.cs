@@ -46,16 +46,28 @@ public sealed class FFmpegComponentTests
     [Test]
     public async Task The_program_and_the_libraries_are_put_in_one_folder()
     {
-        RuntimeComponentInstaller installer = Installer(Archive("8.1.4", ("bin/ffmpeg.exe", "a program"), ("lib/avcodec.lib", "a library"), ("LICENSE.txt", "")));
+        RuntimeComponentInstaller installer = Installer(
+            Archive("8.1.4", ("bin/ffmpeg.exe", "a program"), ("lib/avcodec.lib", "a library"), ("LICENSE.txt", ""))
+        );
 
         RuntimeComponentResult result = await installer.EnsureInstalledAsync(_timeout.Token);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.IsInstalled, Is.True, result.Failure?.Message);
-            Assert.That(Directory.GetFiles(Installed).Select(Path.GetFileName), Is.EquivalentTo(new[] { "version.txt", "ffmpeg.exe", "avcodec.lib" }));
-            Assert.That(await installer.Component.FindInstalledAsync(_timeout.Token), Is.EqualTo(new RuntimeComponentInfo("8.1.4", Installed)));
-            Assert.That(Directory.GetDirectories(_home), Is.EqualTo(new[] { Installed }), "Nothing of the download stays.");
+            Assert.That(
+                Directory.GetFiles(Installed).Select(Path.GetFileName),
+                Is.EquivalentTo(new[] { "version.txt", "ffmpeg.exe", "avcodec.lib" })
+            );
+            Assert.That(
+                await installer.Component.FindInstalledAsync(_timeout.Token),
+                Is.EqualTo(new RuntimeComponentInfo("8.1.4", Installed))
+            );
+            Assert.That(
+                Directory.GetDirectories(_home),
+                Is.EqualTo(new[] { Installed }),
+                "Nothing of the download stays."
+            );
             Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
         }
     }
@@ -116,7 +128,11 @@ public sealed class FFmpegComponentTests
         {
             Assert.That(result.Failure?.Message, Is.EqualTo(FFmpegStrings.FFmpeg_verification_failed));
             Assert.That((await installer.Component.FindInstalledAsync(_timeout.Token))?.Version, Is.EqualTo("8.0"));
-            Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False, "Those who wait for FFmpeg can go on with the one before.");
+            Assert.That(
+                FFmpegLibraryState.IsLibrariesMissing,
+                Is.False,
+                "Those who wait for FFmpeg can go on with the one before."
+            );
         }
     }
 
@@ -128,7 +144,10 @@ public sealed class FFmpegComponentTests
         await installer.EnsureInstalledAsync(_timeout.Token);
 
         Assert.That(Directory.Exists(Installed), Is.False);
-        Assert.That((FFmpegLibraryState.IsLibrariesMissing, FFmpegLibraryState.IsVerificationInProgress), Is.EqualTo((true, false)));
+        Assert.That(
+            (FFmpegLibraryState.IsLibrariesMissing, FFmpegLibraryState.IsVerificationInProgress),
+            Is.EqualTo((true, false))
+        );
     }
 
     [Test]
@@ -155,7 +174,10 @@ public sealed class FFmpegComponentTests
         RuntimeComponentResult result = await installer.InstallAsync(reinstall: true, _timeout.Token);
 
         Assert.That(result.Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
-        Assert.That((FFmpegLibraryState.IsLibrariesMissing, FFmpegLibraryState.IsVerificationInProgress), Is.EqualTo((false, false)));
+        Assert.That(
+            (FFmpegLibraryState.IsLibrariesMissing, FFmpegLibraryState.IsVerificationInProgress),
+            Is.EqualTo((false, false))
+        );
     }
 
     [Test]
@@ -178,12 +200,31 @@ public sealed class FFmpegComponentTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await component.FindReleaseAsync(null, client, _timeout.Token), Is.EqualTo(new RuntimeComponentRelease("8.1.4", 0)));
-            Assert.That((await component.FindReleaseAsync(new("8.1.3", Installed), client, _timeout.Token))?.IsUpdate, Is.True);
-            Assert.That((await component.FindReleaseAsync(new("8.1.4", Installed), client, _timeout.Token))?.IsUpdate, Is.False);
-            Assert.That((await component.FindReleaseAsync(new("8.2", Installed), client, _timeout.Token))?.IsUpdate, Is.False);
-            Assert.That(await component.FindReleaseAsync(new("8.0", "/usr/lib", RuntimeComponentOrigin.External), client, _timeout.Token), Is.Null,
-                "Who installed that one updates it.");
+            Assert.That(
+                await component.FindReleaseAsync(null, client, _timeout.Token),
+                Is.EqualTo(new RuntimeComponentRelease("8.1.4", 0))
+            );
+            Assert.That(
+                (await component.FindReleaseAsync(new("8.1.3", Installed), client, _timeout.Token))?.IsUpdate,
+                Is.True
+            );
+            Assert.That(
+                (await component.FindReleaseAsync(new("8.1.4", Installed), client, _timeout.Token))?.IsUpdate,
+                Is.False
+            );
+            Assert.That(
+                (await component.FindReleaseAsync(new("8.2", Installed), client, _timeout.Token))?.IsUpdate,
+                Is.False
+            );
+            Assert.That(
+                await component.FindReleaseAsync(
+                    new("8.0", "/usr/lib", RuntimeComponentOrigin.External),
+                    client,
+                    _timeout.Token
+                ),
+                Is.Null,
+                "Who installed that one updates it."
+            );
         }
     }
 
@@ -194,11 +235,20 @@ public sealed class FFmpegComponentTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(component.Describe("n8.1.4-45-gf8dfad3613", Installed), Is.EqualTo(new RuntimeComponentInfo("8.1.4", Installed)));
-            Assert.That(component.Describe("8.1.3", Path.Combine(AppContext.BaseDirectory, "FFmpegWorker")),
-                Is.EqualTo(new RuntimeComponentInfo("8.1.3", null, RuntimeComponentOrigin.Bundled)));
-            Assert.That(component.Describe("N-120000-g0123456789", Path.Combine(_home, "ffmpeg-other")),
-                Is.EqualTo(new RuntimeComponentInfo(null, Path.Combine(_home, "ffmpeg-other"), RuntimeComponentOrigin.External)));
+            Assert.That(
+                component.Describe("n8.1.4-45-gf8dfad3613", Installed),
+                Is.EqualTo(new RuntimeComponentInfo("8.1.4", Installed))
+            );
+            Assert.That(
+                component.Describe("8.1.3", Path.Combine(AppContext.BaseDirectory, "FFmpegWorker")),
+                Is.EqualTo(new RuntimeComponentInfo("8.1.3", null, RuntimeComponentOrigin.Bundled))
+            );
+            Assert.That(
+                component.Describe("N-120000-g0123456789", Path.Combine(_home, "ffmpeg-other")),
+                Is.EqualTo(
+                    new RuntimeComponentInfo(null, Path.Combine(_home, "ffmpeg-other"), RuntimeComponentOrigin.External)
+                )
+            );
         }
     }
 
@@ -217,12 +267,12 @@ public sealed class FFmpegComponentTests
     }
 
     private FFmpegComponent Component() => new(_home, s_builds, (_, _) =>
-    {
-        string version = Path.Combine(Installed, "version.txt");
-        return File.Exists(version)
-            ? Task.FromResult<(string?, string?)>(("n" + File.ReadAllText(version), Installed))
-            : throw new FFmpegLibrariesNotFoundException("There is no FFmpeg.");
-    });
+        {
+            string version = Path.Combine(Installed, "version.txt");
+            return File.Exists(version)
+                ? Task.FromResult<(string?, string?)>(("n" + File.ReadAllText(version), Installed))
+                : throw new FFmpegLibrariesNotFoundException("There is no FFmpeg.");
+        });
 
     private RuntimeComponentInstaller Installer(byte[] archive, byte[]? served = null, Action? serving = null)
     {
@@ -238,13 +288,19 @@ public sealed class FFmpegComponentTests
         return manager.Register(Component());
     }
 
-    private static HttpResponseMessage Releases(byte[] archive)
-        => new(HttpStatusCode.OK)
+    private static HttpResponseMessage Releases(byte[] archive) =>
+        new(HttpStatusCode.OK)
         {
-            Content = new StringContent($$"""
+            Content = new StringContent(
+                $$"""
                 [{"assets":[{"name":"ffmpeg-n8.1.4-45-gf8dfad3613-win64-gpl-shared-8.1.zip","size":{{archive.Length}},
-                "digest":"sha256:{{Convert.ToHexStringLower(SHA256.HashData(archive))}}","browser_download_url":"https://github.com/file.zip"}]}]
-                """, Encoding.UTF8, "application/json"),
+                "digest":"sha256:{{Convert.ToHexStringLower(
+                    SHA256.HashData(archive)
+                )}}","browser_download_url":"https://github.com/file.zip"}]}]
+                """,
+                Encoding.UTF8,
+                "application/json"
+            ),
         };
 
     private static byte[] Archive(string? version, params (string Name, string Content)[] files)
@@ -252,9 +308,13 @@ public sealed class FFmpegComponentTests
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
         {
-            foreach ((string name, string content) in version is null ? files : [("bin/version.txt", version), .. files])
+            foreach (
+                (string name, string content) in version is null ? files : [("bin/version.txt", version), .. files]
+            )
             {
-                using var writer = new StreamWriter(zip.CreateEntry("ffmpeg-n8.1.4-45-gf8dfad3613-win64-gpl-shared-8.1/" + name).Open());
+                using var writer = new StreamWriter(
+                    zip.CreateEntry("ffmpeg-n8.1.4-45-gf8dfad3613-win64-gpl-shared-8.1/" + name).Open()
+                );
                 writer.Write(content);
             }
         }

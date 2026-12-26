@@ -24,16 +24,20 @@ public sealed class AgentTabNodeTests
     {
         using var ui = new AgentTabPhase5Tests.JapaneseDock();
         await using var workspace = new AgentTabTestWorkspace();
-        await workspace.ThreadSessions.ForProject(workspace.ProjectPath).SaveDraftByKeyAsync(AgentDraftStore.DefaultDraftKey,
-            new AgentDraft("タイトル", []));
+        await workspace
+            .ThreadSessions.ForProject(workspace.ProjectPath)
+            .SaveDraftByKeyAsync(AgentDraftStore.DefaultDraftKey, new AgentDraft("タイトル", []));
         using var model = workspace.CreateWorkspace(workspace.Editor);
         await model.InitializeAsync();
         var (view, window) = Open(model);
         CultureInfo culture = await SetCultureOfPostedJobsAsync(CultureInfo.CurrentUICulture);
         try
         {
-            Assert.That((model.Prompt, model.HasNodeNotice, workspace.Bridge.NodeRequests), Is.EqualTo(("タイトル", false, 0)),
-                "Nothing is downloaded for a tab that is only open, even with a draft in it.");
+            Assert.That(
+                (model.Prompt, model.HasNodeNotice, workspace.Bridge.NodeRequests),
+                Is.EqualTo(("タイトル", false, 0)),
+                "Nothing is downloaded for a tab that is only open, even with a draft in it."
+            );
 
             model.Prompt = "タイトルを";
             await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Bridge.NodeRequests == 1);
@@ -55,9 +59,16 @@ public sealed class AgentTabNodeTests
             {
                 Assert.That(Visible<TextBlock>(view, "ProgressTitle")!.Text, Is.EqualTo(model.NodeNotice!.Title));
                 Assert.That(Visible<TextBlock>(view, "ProgressDetail")!.Text, Is.EqualTo("33.5 / 40.6 MB"));
-                Assert.That(Visible<ProgressBar>(view, "DownloadProgress")!.Value, Is.EqualTo(35.1 / 42.6).Within(0.001));
+                Assert.That(
+                    Visible<ProgressBar>(view, "DownloadProgress")!.Value,
+                    Is.EqualTo(35.1 / 42.6).Within(0.001)
+                );
                 Assert.That(workspace.Submissions, Is.Empty);
-                Assert.That(workspace.Bridge.NodeRequests, Is.EqualTo(2), "Once as the user began to write, and once for the message.");
+                Assert.That(
+                    workspace.Bridge.NodeRequests,
+                    Is.EqualTo(2),
+                    "Once as the user began to write, and once for the message."
+                );
             });
 
             workspace.Bridge.ReportNode(RuntimeComponentStatus.Idle);
@@ -125,7 +136,10 @@ public sealed class AgentTabNodeTests
             FailNode(workspace, isOffline: false);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.HasNodeNotice);
             HeadlessTestHelpers.Render(8);
-            Assert.That(Visible<SelectableTextBlock>(view, "FailureDetail")!.Text, Is.EqualTo("The server stopped sending."));
+            Assert.That(
+                Visible<SelectableTextBlock>(view, "FailureDetail")!.Text,
+                Is.EqualTo("The server stopped sending.")
+            );
 
             Click(Visible<Button>(view, "Retry")!);
             await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Bridge.NodeRequests == 1);
@@ -150,12 +164,27 @@ public sealed class AgentTabNodeTests
         workspace.Bridge.HasNode = false;
         workspace.Bridge.PlanLimits = [new(100, 300, DateTimeOffset.UtcNow.AddHours(2), IsReached: true)];
         var thread = await workspace.Runtime.CreateThreadAsync(
-            workspace.ProjectPath, workspace.ProviderDescriptors[0], "Stopped", AgentPermissionMode.Auto);
+            workspace.ProjectPath,
+            workspace.ProviderDescriptors[0],
+            "Stopped",
+            AgentPermissionMode.Auto
+        );
         var store = new AgentThreadStore(workspace.Root);
         Guid turn = Guid.NewGuid();
-        await store.AppendAsync(workspace.ProjectPath, new AgentUserMessage(thread.Id, turn, DateTimeOffset.UtcNow, Message));
-        await store.AppendAsync(workspace.ProjectPath, new AgentTurnFailed(thread.Id, turn, DateTimeOffset.UtcNow, "You've hit your limit.",
-            AgentDiagnosticKind.RateLimited));
+        await store.AppendAsync(
+            workspace.ProjectPath,
+            new AgentUserMessage(thread.Id, turn, DateTimeOffset.UtcNow, Message)
+        );
+        await store.AppendAsync(
+            workspace.ProjectPath,
+            new AgentTurnFailed(
+                thread.Id,
+                turn,
+                DateTimeOffset.UtcNow,
+                "You've hit your limit.",
+                AgentDiagnosticKind.RateLimited
+            )
+        );
         using var model = workspace.CreateWorkspace(workspace.Editor);
         await model.InitializeAsync();
         HeadlessTestHelpers.Settle();
@@ -174,27 +203,36 @@ public sealed class AgentTabNodeTests
 
     private static void FailNode(AgentTabTestWorkspace workspace, bool isOffline)
     {
-        RuntimeComponentFailureKind kind = isOffline ? RuntimeComponentFailureKind.Offline : RuntimeComponentFailureKind.Other;
+        RuntimeComponentFailureKind kind = isOffline
+            ? RuntimeComponentFailureKind.Offline
+            : RuntimeComponentFailureKind.Other;
         var failure = new RuntimeComponentFailure(kind, "The server stopped sending.") { Host = "api.nuget.org" };
         workspace.Bridge.NodeDownload = Task.FromException(new AgentNodeException(failure.Message));
         workspace.Bridge.ReportNode(new(RuntimeComponentState.Failed, Failure: failure));
     }
 
-    private static RuntimeComponentStatus Downloading(long done = 0, long? total = null)
-        => new(RuntimeComponentState.Installing, new(RuntimeComponentInstallStage.Downloading, done, total));
+    private static RuntimeComponentStatus Downloading(long done = 0, long? total = null) =>
+        new(RuntimeComponentState.Installing, new(RuntimeComponentInstallStage.Downloading, done, total));
 
     // The notice is made in a job that is posted to the UI thread, which runs it with the culture of the thread and not with
     // that of the test.
-    private static Task<CultureInfo> SetCultureOfPostedJobsAsync(CultureInfo culture)
-        => Task.Run(() => Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            CultureInfo old = CultureInfo.CurrentUICulture;
-            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture;
-            return old;
-        }).GetTask());
+    private static Task<CultureInfo> SetCultureOfPostedJobsAsync(CultureInfo culture) =>
+        Task.Run(() =>
+            Dispatcher
+                .UIThread.InvokeAsync(() =>
+                {
+                    CultureInfo old = CultureInfo.CurrentUICulture;
+                    CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture;
+                    return old;
+                })
+                .GetTask()
+        );
 
-    private static T? Visible<T>(Control root, string name) where T : Control
-        => root.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name && control.IsEffectivelyVisible);
+    private static T? Visible<T>(Control root, string name)
+        where T : Control =>
+        root.GetVisualDescendants()
+            .OfType<T>()
+            .SingleOrDefault(control => control.Name == name && control.IsEffectivelyVisible);
 
     private static (AgentTabView View, Window Window) Open(AgentTabViewModel model)
     {

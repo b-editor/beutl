@@ -13,12 +13,7 @@ internal static class BundledFontCatalog
 
     // Noto Sans 2.015 has a file for each weight, and each Noto Sans CJK family is one variable font.
     internal static IReadOnlyList<string> UiFamilyNames { get; } =
-    [
-        DefaultFamilyName,
-        JapaneseFamilyName,
-        SimplifiedChineseFamilyName,
-        KoreanFamilyName,
-    ];
+    [DefaultFamilyName, JapaneseFamilyName, SimplifiedChineseFamilyName, KoreanFamilyName];
 
     internal static IEnumerable<string> GetOrderedUiFamilyNames(CultureInfo culture)
     {
@@ -37,8 +32,8 @@ internal static class BundledFontCatalog
     internal static string GetResourcePrefix(string familyName) => $"Fonts/{familyName.Replace(" ", "")}/";
 
     // The resource of a family that is one variable font, which goes from Regular to Bold; null for the others.
-    internal static string? GetVariableFontResource(string familyName)
-        => familyName is JapaneseFamilyName or SimplifiedChineseFamilyName or KoreanFamilyName
+    internal static string? GetVariableFontResource(string familyName) =>
+        familyName is JapaneseFamilyName or SimplifiedChineseFamilyName or KoreanFamilyName
             ? $"{GetResourcePrefix(familyName)}{familyName.Replace(" ", "")}-Variable.ttf"
             : null;
 }

@@ -6,7 +6,6 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering.Failure;
 [TestFixture]
 public sealed class RenderResourceOwnershipTests
 {
-
     [Test]
     public void DuplicateOwnedAndOwnedBorrowedConflicts_AreRejectedBeforeAnotherTransfer()
     {
@@ -16,12 +15,8 @@ public sealed class RenderResourceOwnershipTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(
-                () => ownedRegistry.RegisterOwned(ownedValue),
-                Throws.TypeOf<InvalidOperationException>());
-            Assert.That(
-                () => ownedRegistry.RegisterBorrowed(ownedValue),
-                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(() => ownedRegistry.RegisterOwned(ownedValue), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(() => ownedRegistry.RegisterBorrowed(ownedValue), Throws.TypeOf<InvalidOperationException>());
         });
 
         ownedRegistry.Rollback(owned);
@@ -31,9 +26,7 @@ public sealed class RenderResourceOwnershipTests
         using var borrowedRegistry = new RenderRequestResourceRegistry();
         RenderResource<FailureTestDisposable> borrowed = borrowedRegistry.RegisterBorrowed(borrowedValue);
 
-        Assert.That(
-            () => borrowedRegistry.RegisterOwned(borrowedValue),
-            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(() => borrowedRegistry.RegisterOwned(borrowedValue), Throws.TypeOf<InvalidOperationException>());
 
         borrowedRegistry.Rollback(borrowed);
         Assert.That(borrowedValue.DisposeCalls, Is.Zero);
@@ -51,9 +44,7 @@ public sealed class RenderResourceOwnershipTests
         {
             Assert.That(value.DisposeCalls, Is.EqualTo(1));
             Assert.That(() => registry.RegisterOwned(value), Throws.TypeOf<InvalidOperationException>());
-            Assert.That(
-                () => registry.RegisterBorrowed(value),
-                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(() => registry.RegisterBorrowed(value), Throws.TypeOf<InvalidOperationException>());
         });
     }
 
@@ -80,13 +71,11 @@ public sealed class RenderResourceOwnershipTests
         RenderResource<FailureTestDisposable> resource = registry.RegisterOwned(value);
         registry.Commit(resource);
 
-        Assert.That(
-            () => registry.Use(resource, _ =>
-            {
-                registry.Release(resource);
-                return 0;
-            }),
-            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(() => registry.Use(resource, _ =>
+                {
+                    registry.Release(resource);
+                    return 0;
+                }), Throws.TypeOf<InvalidOperationException>());
 
         Assert.Multiple(() =>
         {
@@ -108,8 +97,7 @@ public sealed class RenderResourceOwnershipTests
         var owner = new RecordingScopeStub();
         var other = new RecordingScopeStub();
         using var registry = new RenderRequestResourceRegistry();
-        RenderResource<FailureTestDisposable> resource =
-            registry.RegisterBorrowed(new FailureTestDisposable(), owner);
+        RenderResource<FailureTestDisposable> resource = registry.RegisterBorrowed(new FailureTestDisposable(), owner);
         RenderResource<FailureTestDisposable> unscoped = registry.RegisterBorrowed(new FailureTestDisposable());
 
         Assert.Multiple(() =>
@@ -118,7 +106,8 @@ public sealed class RenderResourceOwnershipTests
             Assert.That(
                 () => Read(registry, unscoped),
                 Throws.TypeOf<InvalidOperationException>().With.Message.Contain("not committed"),
-                "a registration no recording owns is unreadable while pending");
+                "a registration no recording owns is unreadable while pending"
+            );
         });
 
         owner.IsRecording = false;
@@ -127,7 +116,8 @@ public sealed class RenderResourceOwnershipTests
         Assert.That(
             () => Read(registry, resource),
             Throws.TypeOf<InvalidOperationException>().With.Message.Contain("not committed"),
-            "another recording cannot read it, and neither can the owner once it has ended");
+            "another recording cannot read it, and neither can the owner once it has ended"
+        );
 
         registry.Commit(resource);
         Assert.That(Read(registry, resource), Is.True, "a committed registration is readable regardless");
@@ -151,7 +141,8 @@ public sealed class RenderResourceOwnershipTests
             Assert.That(
                 () => Read(registry, resource),
                 Throws.TypeOf<InvalidOperationException>().With.Message.Contain("not committed"),
-                "the recording is still live, but the registration it rolled back is gone");
+                "the recording is still live, but the registration it rolled back is gone"
+            );
         });
     }
 
@@ -166,9 +157,9 @@ public sealed class RenderResourceOwnershipTests
         using var registry = new RenderRequestResourceRegistry();
         RenderResource<FailureTestDisposable> resource = registry.RegisterBorrowed(value, owner);
 
-        RenderResourceOwnershipState innerState = registry.Use(
-            resource,
-            _ => registry.Use(resource, _ => resource.OwnershipState));
+        RenderResourceOwnershipState innerState = registry.Use(resource, _ =>
+            registry.Use(resource, _ => resource.OwnershipState)
+        );
 
         Assert.Multiple(() =>
         {
@@ -176,7 +167,8 @@ public sealed class RenderResourceOwnershipTests
             Assert.That(
                 resource.OwnershipState,
                 Is.EqualTo(RenderResourceOwnershipState.BorrowedPending),
-                "the outermost lease returned the slot to the pending state it borrowed it from");
+                "the outermost lease returned the slot to the pending state it borrowed it from"
+            );
         });
 
         registry.Rollback(resource);
@@ -214,7 +206,8 @@ public sealed class RenderResourceOwnershipTests
             Assert.That(second.RegistrationState, Is.EqualTo(RenderResourceRegistrationState.Released));
             Assert.That(
                 () => registry.Use(second, static _ => true),
-                Throws.TypeOf<InvalidOperationException>().With.Message.Contain("not committed"));
+                Throws.TypeOf<InvalidOperationException>().With.Message.Contain("not committed")
+            );
             Assert.That(registry.Use(first, current => ReferenceEquals(current, value)), Is.True);
             Assert.That(registry.ActiveResourceCount, Is.EqualTo(1));
         });
@@ -253,9 +246,7 @@ public sealed class RenderResourceOwnershipTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference RegisterAndRollBack(
-        RenderRequestResourceRegistry registry,
-        bool owned)
+    private static WeakReference RegisterAndRollBack(RenderRequestResourceRegistry registry, bool owned)
     {
         var value = new FailureTestDisposable();
         RenderResource<FailureTestDisposable> resource = owned
@@ -265,10 +256,8 @@ public sealed class RenderResourceOwnershipTests
         return new WeakReference(value);
     }
 
-    private static bool Read(
-        RenderRequestResourceRegistry registry,
-        RenderResource<FailureTestDisposable> resource)
-        => registry.Use(resource, static value => value is not null);
+    private static bool Read(RenderRequestResourceRegistry registry, RenderResource<FailureTestDisposable> resource) =>
+        registry.Use(resource, static value => value is not null);
 
     private sealed class RecordingScopeStub : IRenderResourceRecordingScope
     {

@@ -13,9 +13,7 @@ public sealed class RenderNodeRendererSnapshotFastPathTests
     {
         Bitmap complete = CreateTokenBitmap(4, 2);
 
-        Bitmap selected = RenderNodeRenderer.TakeRasterizationBitmap(
-            complete,
-            new PixelRect(0, 0, 4, 2));
+        Bitmap selected = RenderNodeRenderer.TakeRasterizationBitmap(complete, new PixelRect(0, 0, 4, 2));
 
         Assert.Multiple(() =>
         {
@@ -34,9 +32,7 @@ public sealed class RenderNodeRendererSnapshotFastPathTests
     {
         Bitmap complete = CreateTokenBitmap(4, 3);
 
-        using Bitmap selected = RenderNodeRenderer.TakeRasterizationBitmap(
-            complete,
-            new PixelRect(1, 1, 2, 2));
+        using Bitmap selected = RenderNodeRenderer.TakeRasterizationBitmap(complete, new PixelRect(1, 1, 2, 2));
 
         Assert.Multiple(() =>
         {
@@ -57,9 +53,8 @@ public sealed class RenderNodeRendererSnapshotFastPathTests
         Bitmap complete = CreateTokenBitmap(4, 2);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            RenderNodeRenderer.TakeRasterizationBitmap(
-                complete,
-                new PixelRect(3, 0, 2, 2)));
+            RenderNodeRenderer.TakeRasterizationBitmap(complete, new PixelRect(3, 0, 2, 2))
+        );
 
         Assert.That(complete.IsDisposed, Is.True);
     }
@@ -97,8 +92,10 @@ public sealed class RenderNodeRendererSnapshotFastPathTests
                 Assert.That(bitmap.IsDisposed, Is.False);
                 AssertDominant(bitmap, 2, 0, red: false, green: false, blue: true);
                 Assert.That(factory.Targets, Is.Not.Empty);
-                Assert.That(factory.Targets, Has.All.Matches<FailureTestRenderTarget>(
-                    target => target is { IsDisposed: true, DisposeCalls: 1 }));
+                Assert.That(
+                    factory.Targets,
+                    Has.All.Matches<FailureTestRenderTarget>(target => target is { IsDisposed: true, DisposeCalls: 1 })
+                );
                 Assert.That(source.IsDisposed, Is.False);
             });
 
@@ -136,8 +133,11 @@ public sealed class RenderNodeRendererSnapshotFastPathTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(node.ReadbackSize, Is.EqualTo(new PixelSize(4, 2)),
-                "The target readback must keep the execution snapshot larger than the selected subset.");
+            Assert.That(
+                node.ReadbackSize,
+                Is.EqualTo(new PixelSize(4, 2)),
+                "The target readback must keep the execution snapshot larger than the selected subset."
+            );
             Assert.That(rasterization.Bounds, Is.EqualTo(requestedRegion));
             Assert.That(bitmap.Width, Is.EqualTo(2));
             Assert.That(bitmap.Height, Is.EqualTo(2));
@@ -150,24 +150,25 @@ public sealed class RenderNodeRendererSnapshotFastPathTests
         RenderNode node,
         Rect targetDomain,
         Rect? requestedRegion,
-        IRenderTargetFactory targetFactory)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = targetDomain,
-            RequestedRegion = requestedRegion,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, targetFactory);
+        IRenderTargetFactory targetFactory
+    ) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = targetDomain,
+                RequestedRegion = requestedRegion,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            targetFactory
+        );
 
     private static Bitmap CreateTokenBitmap(int width, int height)
     {
-        var bitmap = new Bitmap(
-            width,
-            height,
-            BitmapColorType.Rgba8888,
-            BitmapAlphaType.Unpremul);
+        var bitmap = new Bitmap(width, height, BitmapColorType.Rgba8888, BitmapAlphaType.Unpremul);
         for (int y = 0; y < height; y++)
         {
             Span<byte> row = bitmap.GetRow(y);
@@ -207,13 +208,7 @@ public sealed class RenderNodeRendererSnapshotFastPathTests
         canvas.Flush();
     }
 
-    private static void AssertDominant(
-        Bitmap bitmap,
-        int x,
-        int y,
-        bool red,
-        bool green,
-        bool blue)
+    private static void AssertDominant(Bitmap bitmap, int x, int y, bool red, bool green, bool blue)
     {
         Span<ushort> row = bitmap.GetRow<ushort>(y);
         int offset = x * 4;
@@ -230,34 +225,39 @@ public sealed class RenderNodeRendererSnapshotFastPathTests
         });
     }
 
-    private sealed class MaterializedSourceNode(
-        RenderTarget source,
-        Rect bounds,
-        bool requireFullReadback) : RenderNode
+    private sealed class MaterializedSourceNode(RenderTarget source, Rect bounds, bool requireFullReadback) : RenderNode
     {
         public PixelSize? ReadbackSize { get; private set; }
 
         public override void Process(RenderNodeContext context)
         {
             RenderResource<RenderTarget> target = context.Borrow(source);
-            context.Publish(context.MaterializedInput(
-                MaterializedInputDescription.FromRenderTarget(
-                    target,
-                    new RenderPlacement(bounds, EffectiveScale.At(1)),
-                    RenderHitTestContract.OutputBounds)));
+            context.Publish(
+                context.MaterializedInput(
+                    MaterializedInputDescription.FromRenderTarget(
+                        target,
+                        new RenderPlacement(bounds, EffectiveScale.At(1)),
+                        RenderHitTestContract.OutputBounds
+                    )
+                )
+            );
 
             if (!requireFullReadback)
                 return;
 
-            context.Publish(context.TargetCommand(
-                [],
-                TargetCommandDescription.CreateRequestLocal(
-                    session => session.UseSnapshot(
-                        bitmap => ReadbackSize = new PixelSize(bitmap.Width, bitmap.Height)),
-                    TargetRegion.Region(bounds),
-                    Rect.Empty,
-                    RenderHitTestContract.None,
-                    TargetAccess.Readback)));
+            context.Publish(
+                context.TargetCommand(
+                    [],
+                    TargetCommandDescription.CreateRequestLocal(
+                        session =>
+                            session.UseSnapshot(bitmap => ReadbackSize = new PixelSize(bitmap.Width, bitmap.Height)),
+                        TargetRegion.Region(bounds),
+                        Rect.Empty,
+                        RenderHitTestContract.None,
+                        TargetAccess.Readback
+                    )
+                )
+            );
         }
     }
 }

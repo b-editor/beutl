@@ -26,12 +26,13 @@ public sealed partial class ExtensionsPage : Window
     private const double EntranceOffset = 28;
 
     private readonly ILogger _logger = Log.CreateLogger<ExtensionsPage>();
+
     // The navigation view's items. It gets them through MenuItemsSource, which leaves its MenuItems empty.
     private readonly List<FANavigationViewItem> _navigationItems;
     private PackageDetailsNavigation? _pendingPackage;
 
-    internal AsyncReactiveCommand? CurrentRefreshCommand
-        => frame.Content is Control { DataContext: ISupportRefreshViewModel viewModel } ? viewModel.Refresh : null;
+    internal AsyncReactiveCommand? CurrentRefreshCommand =>
+        frame.Content is Control { DataContext: ISupportRefreshViewModel viewModel } ? viewModel.Refresh : null;
 
     internal void OpenPackage(Package package, string? version)
     {
@@ -44,8 +45,8 @@ public sealed partial class ExtensionsPage : Window
 
     // Opens on the library. Call it before the window loads, since OnFirstLoaded is what navigates to the selected
     // item.
-    internal void OpenLibrary()
-        => nav.SelectedItem = _navigationItems.Single(item => item.Tag as Type == typeof(LibraryPage));
+    internal void OpenLibrary() =>
+        nav.SelectedItem = _navigationItems.Single(item => item.Tag as Type == typeof(LibraryPage));
 
     // Opens on the library and checks its packages for updates. Call it before the window loads, as OpenLibrary.
     internal void OpenLibraryWithUpdates()
@@ -78,7 +79,8 @@ public sealed partial class ExtensionsPage : Window
 
     private void OnStoreKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!PickerListNavigation.IsSearchShortcut(e)) return;
+        if (!PickerListNavigation.IsSearchShortcut(e))
+            return;
 
         searchTextBox.Focus();
         searchTextBox.SelectAll();
@@ -118,19 +120,13 @@ public sealed partial class ExtensionsPage : Window
             {
                 Content = Strings.Home,
                 Tag = typeof(DiscoverPage),
-                IconSource = new FluentIconSource
-                {
-                    Icon = FluentIcons.Common.Icon.Home
-                }
+                IconSource = new FluentIconSource { Icon = FluentIcons.Common.Icon.Home },
             },
             new FANavigationViewItem()
             {
                 Content = Strings.Library,
                 Tag = typeof(LibraryPage),
-                IconSource = new FluentIconSource
-                {
-                    Icon = FluentIcons.Common.Icon.Library
-                }
+                IconSource = new FluentIconSource { Icon = FluentIcons.Common.Icon.Library },
             },
         ];
     }
@@ -150,8 +146,7 @@ public sealed partial class ExtensionsPage : Window
 
     private void OnItemInvoked(FANavigationViewItem nvi)
     {
-        if (nvi.Tag is Type typ
-            && DataContext is ExtensionsPageViewModel viewModel)
+        if (nvi.Tag is Type typ && DataContext is ExtensionsPageViewModel viewModel)
         {
             FANavigationTransitionInfo transitionInfo = SharedNavigationTransitionInfo.Instance;
             if (typ == typeof(LibraryPage))

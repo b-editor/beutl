@@ -32,19 +32,19 @@ internal sealed class WebBrowserTabViewModel : IToolContext
     private readonly int _instanceNumber;
     private Uri _committedUri = BlankPage;
     private string? _committedPageTitle;
+
     // The origin a page that opened this tab sends with the tab's first navigation.
     private Uri? _openerReferrer;
     private bool _disposed;
     private bool _navigationStopped;
 
     internal WebBrowserTabViewModel(IEditorContext editorContext)
-        : this(editorContext, BlankPage)
-    {
-    }
+        : this(editorContext, BlankPage) { }
 
     internal WebBrowserTabViewModel(IEditorContext editorContext, Uri initialUri, BrowserProfile? profile = null)
     {
-        if (!IsPersistableUri(initialUri)) initialUri = BlankPage;
+        if (!IsPersistableUri(initialUri))
+            initialUri = BlankPage;
         Profile = profile ?? BrowserProfile.Default;
         Profile.HistoryCleared += ClearAddressHistory;
         _editorContext = editorContext;
@@ -90,14 +90,18 @@ internal sealed class WebBrowserTabViewModel : IToolContext
 
     public System.Collections.ObjectModel.ObservableCollection<BrowserBookmark> Bookmarks => Profile.Bookmarks;
 
-    internal string? ProjectDirectory => _editorContext.Object is Scene scene
+    internal string? ProjectDirectory =>
+        _editorContext.Object is Scene scene
         && scene.FindHierarchicalParent<Project>()?.Uri is { IsFile: true } projectUri
             ? Path.GetDirectoryName(projectUri.LocalPath)
             : null;
 
-    internal string? ProjectDownloadDirectory => ProjectDirectory is { } directory ? Path.Combine(directory, "resources", "downloads") : null;
+    internal string? ProjectDownloadDirectory =>
+        ProjectDirectory is { } directory ? Path.Combine(directory, "resources", "downloads") : null;
 
-    internal bool CanAddDownloadedMedia => !_disposed && _editorContext.Object is Scene { Uri.IsFile: true }
+    internal bool CanAddDownloadedMedia =>
+        !_disposed
+        && _editorContext.Object is Scene { Uri.IsFile: true }
         && _editorContext.GetService(typeof(IElementAdder)) is IElementAdder;
 
     // Where a file an extension took over goes without asking, while the editor can still add it.
@@ -105,10 +109,17 @@ internal sealed class WebBrowserTabViewModel : IToolContext
 
     internal IDisposable? BeginDownloadActivity() => Helpers.IToolActivityHost.Begin(_editorContext);
 
-    internal bool CanAddDownloadedFile(string fileName) => CanAddDownloadedMedia
-        && (Graphics.Image.SupportedExtensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase)
-            || ExtensionGuard.FindService<DecoderRegistry>(_editorContext)?.EnumerateDecoder().SelectMany(decoder => decoder.VideoExtensions().Concat(decoder.AudioExtensions()))
-                .Select(DecoderFileExtensions.Normalize).Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase) == true);
+    internal bool CanAddDownloadedFile(string fileName) =>
+        CanAddDownloadedMedia
+        && (
+            Graphics.Image.SupportedExtensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase)
+            || ExtensionGuard
+                .FindService<DecoderRegistry>(_editorContext)
+                ?.EnumerateDecoder()
+                .SelectMany(decoder => decoder.VideoExtensions().Concat(decoder.AudioExtensions()))
+                .Select(DecoderFileExtensions.Normalize)
+                .Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase) == true
+        );
 
     internal async Task AddDownloadedMediaAsync(string fileName, CancellationToken cancellationToken)
     {
@@ -117,24 +128,34 @@ internal sealed class WebBrowserTabViewModel : IToolContext
             throw new InvalidOperationException(Strings.WebBrowserActionFailed);
         }
 
-        MediaTime start = (_editorContext.GetService(typeof(IEditorClock)) as IEditorClock)?.CurrentTime.Value ?? MediaTime.Zero;
+        MediaTime start = (_editorContext.GetService(typeof(IEditorClock)) as IEditorClock)?.CurrentTime.Value
+            ?? MediaTime.Zero;
         ElementAddResult result = await ((IElementAdder)_editorContext.GetService(typeof(IElementAdder))!).AddAsync(
-            [new ElementDescription(start, MediaTime.FromSeconds(5), 0, new ElementSource.File(fileName)) { StacksAboveScene = true }],
-            cancellationToken);
+            [
+                new ElementDescription(start, MediaTime.FromSeconds(5), 0, new ElementSource.File(fileName))
+                {
+                    StacksAboveScene = true,
+                },
+            ],
+            cancellationToken
+        );
         if (!result.IsSuccess)
             throw new InvalidOperationException(result.Failure!.Message, result.Failure.Exception);
     }
 
-    private IExtensionProvider? Extensions => _editorContext.GetService(typeof(IExtensionProvider)) as IExtensionProvider;
+    private IExtensionProvider? Extensions =>
+        _editorContext.GetService(typeof(IExtensionProvider)) as IExtensionProvider;
 
     internal async ValueTask<bool> TryDownloadPageAsync(Uri page, CancellationToken cancellationToken)
     {
-        if (Extensions is not { } extensions) return false;
+        if (Extensions is not { } extensions)
+            return false;
         string? title = page == CurrentUri ? PageTitle : null;
         foreach (ExtensionDescriptor descriptor in extensions.GetDescriptors<BrowserDownloadExtension>())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!extensions.TryAcquire(descriptor.Id, out IExtensionLease<BrowserDownloadExtension>? lease)) continue;
+            if (!extensions.TryAcquire(descriptor.Id, out IExtensionLease<BrowserDownloadExtension>? lease))
+                continue;
             using (lease)
             {
                 if (await lease.Extension.TryDownloadPageAsync(_editorContext, page, title, cancellationToken))
@@ -147,12 +168,17 @@ internal sealed class WebBrowserTabViewModel : IToolContext
 
     // Offers a file to the extensions while it can go straight into the project. The page script of the claim starts
     // now, while the page still shows what produced the file.
-    internal BrowserDownloadHandling? ClaimDownload(BrowserDownloadOffer offer, Func<string, Task<string?>> runPageScript)
+    internal BrowserDownloadHandling? ClaimDownload(
+        BrowserDownloadOffer offer,
+        Func<string, Task<string?>> runPageScript
+    )
     {
-        if (ClaimedDownloadDirectory == null || Extensions is not { } extensions) return null;
+        if (ClaimedDownloadDirectory == null || Extensions is not { } extensions)
+            return null;
         foreach (ExtensionDescriptor descriptor in extensions.GetDescriptors<BrowserDownloadExtension>())
         {
-            if (!extensions.TryAcquire(descriptor.Id, out IExtensionLease<BrowserDownloadExtension>? lease)) continue;
+            if (!extensions.TryAcquire(descriptor.Id, out IExtensionLease<BrowserDownloadExtension>? lease))
+                continue;
             BrowserDownloadClaim? claim;
             using (lease)
             {
@@ -167,7 +193,8 @@ internal sealed class WebBrowserTabViewModel : IToolContext
                 }
             }
 
-            if (claim == null) continue;
+            if (claim == null)
+                continue;
             Task<string?> pageData = string.IsNullOrWhiteSpace(claim.PageScript)
                 ? Task.FromResult<string?>(null)
                 : RunPageScript(runPageScript, BrowserDownloadHandling.WrapPageScript(claim.PageScript));
@@ -190,11 +217,17 @@ internal sealed class WebBrowserTabViewModel : IToolContext
     }
 
     // False when the extension is gone or declines the file, which the browser then adds as one element.
-    internal async Task<bool> ImportClaimedDownloadAsync(BrowserDownloadHandling handling, string fileName,
-        CancellationToken cancellationToken)
+    internal async Task<bool> ImportClaimedDownloadAsync(
+        BrowserDownloadHandling handling,
+        string fileName,
+        CancellationToken cancellationToken
+    )
     {
-        if (_disposed || Extensions is not { } extensions
-            || !extensions.TryAcquire(handling.Extension, out IExtensionLease<BrowserDownloadExtension>? lease))
+        if (
+            _disposed
+            || Extensions is not { } extensions
+            || !extensions.TryAcquire(handling.Extension, out IExtensionLease<BrowserDownloadExtension>? lease)
+        )
             return false;
 
         using (lease)
@@ -202,7 +235,9 @@ internal sealed class WebBrowserTabViewModel : IToolContext
             string? pageData = await handling.ReadPageDataAsync(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return await lease.Extension.ImportAsync(
-                new BrowserDownloadImportContext(_editorContext, fileName, handling.Offer, pageData), cancellationToken);
+                new BrowserDownloadImportContext(_editorContext, fileName, handling.Offer, pageData),
+                cancellationToken
+            );
         }
     }
 
@@ -253,14 +288,17 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         }
 
         string candidate = address.Trim();
-        bool hasHttpScheme = candidate.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        bool hasHttpScheme =
+            candidate.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             || candidate.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         if (!hasHttpScheme)
         {
             int colonIndex = candidate.IndexOf(':');
-            if (colonIndex > 0
+            if (
+                colonIndex > 0
                 && Uri.CheckSchemeName(candidate[..colonIndex])
-                && (colonIndex + 1 >= candidate.Length || !char.IsAsciiDigit(candidate[colonIndex + 1])))
+                && (colonIndex + 1 >= candidate.Length || !char.IsAsciiDigit(candidate[colonIndex + 1]))
+            )
             {
                 uri = BlankPage;
                 return false;
@@ -269,9 +307,11 @@ internal sealed class WebBrowserTabViewModel : IToolContext
             candidate = $"https://{candidate}";
         }
 
-        if (Uri.TryCreate(candidate, UriKind.Absolute, out Uri? result)
+        if (
+            Uri.TryCreate(candidate, UriKind.Absolute, out Uri? result)
             && BrowserMediaDownload.IsHttpUri(result)
-            && !string.IsNullOrWhiteSpace(result.Host))
+            && !string.IsNullOrWhiteSpace(result.Host)
+        )
         {
             uri = result;
             return true;
@@ -318,7 +358,8 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         // Some adapters complete page-initiated navigation without a reliable top-level start.
         // A title from the previous document must not survive that transition, even at the same URI.
         _pageTitle.Value = null;
-        if (isSuccess) CommitNavigation(uri);
+        if (isSuccess)
+            CommitNavigation(uri);
         if (isSuccess && uri != BlankPage)
         {
             string address = FormatAddress(uri);
@@ -382,7 +423,8 @@ internal sealed class WebBrowserTabViewModel : IToolContext
 
     internal void CommitNavigation(Uri uri)
     {
-        if (!IsPersistableUri(uri)) return;
+        if (!IsPersistableUri(uri))
+            return;
         _committedUri = uri;
         _committedPageTitle = null;
     }
@@ -420,7 +462,8 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         if (_currentUri.Value == uri)
         {
             _pageTitle.Value = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
-            if (_committedUri == uri) _committedPageTitle = _pageTitle.Value;
+            if (_committedUri == uri)
+                _committedPageTitle = _pageTitle.Value;
         }
     }
 
@@ -441,9 +484,10 @@ internal sealed class WebBrowserTabViewModel : IToolContext
 
         var context = new WebBrowserTabViewModel(_editorContext, uri, Profile) { _openerReferrer = referrer };
         // A tab an agent's action opens does not come in front of what the user looks at.
-        bool opened = Agent.IsOperating && _editorContext.GetService(typeof(Helpers.IToolDockHost)) is Helpers.IToolDockHost dock
-            ? dock.OpenBehind(context)
-            : _editorContext.OpenToolTab(context);
+        bool opened =
+            Agent.IsOperating && _editorContext.GetService(typeof(Helpers.IToolDockHost)) is Helpers.IToolDockHost dock
+                ? dock.OpenBehind(context)
+                : _editorContext.OpenToolTab(context);
         if (opened)
         {
             return true;
@@ -471,21 +515,20 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         }
 
         string numbered = $"{Strings.WebBrowser} {_instanceNumber.ToString(CultureInfo.CurrentCulture)}";
-        return string.IsNullOrWhiteSpace(uri.Host)
-            ? numbered
-            : $"{numbered}: {uri.Host}";
+        return string.IsNullOrWhiteSpace(uri.Host) ? numbered : $"{numbered}: {uri.Host}";
     }
 
     private static bool IsPersistableUri(Uri uri)
     {
-        return uri == BlankPage
-            || BrowserMediaDownload.IsHttpUri(uri);
+        return uri == BlankPage || BrowserMediaDownload.IsHttpUri(uri);
     }
 
     public void ReadFromJson(JsonObject json)
     {
-        if (json.TryGetPropertyValueAsJsonValue("source", out string? source)
-            && TryNormalizeAddress(source, out Uri uri))
+        if (
+            json.TryGetPropertyValueAsJsonValue("source", out string? source)
+            && TryNormalizeAddress(source, out Uri uri)
+        )
         {
             SetCurrentUri(uri);
         }

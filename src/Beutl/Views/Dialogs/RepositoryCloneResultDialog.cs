@@ -8,13 +8,16 @@ namespace Beutl.Views.Dialogs;
 
 internal sealed class RepositoryCloneResultDialog : FAContentDialog
 {
-    private static readonly FuncDataTemplate<string> s_actionLabel = new((label, _) => new TextBlock
-    {
-        Text = label,
-        TextAlignment = TextAlignment.Center,
-        TextWrapping = TextWrapping.Wrap,
-        TextTrimming = TextTrimming.None,
-    });
+    private static readonly FuncDataTemplate<string> s_actionLabel = new(
+        (label, _) =>
+            new TextBlock
+            {
+                Text = label,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.None,
+            }
+    );
 
     protected override Type StyleKeyOverride => typeof(FAContentDialog);
 

@@ -22,44 +22,65 @@ internal static class KeyFrameClipboardCommands
         return CopyAsync(services, animation, BeutlClipboardFormats.KeyFrameAnimation, ex =>
         {
             logger.LogError(ex, "Failed to copy all keyframes");
-            services.GetRequiredService<INotificationService>().ShowError(Strings.Copy, MessageStrings.FailedToCopyAnimation);
+            services
+                .GetRequiredService<INotificationService>()
+                .ShowError(Strings.Copy, MessageStrings.FailedToCopyAnimation);
         });
     }
 
     // Pastes the first of a keyframe, a keyframe selection and an animation that the clipboard holds.
     // Reading the clipboard yields, so canPaste is asked again before anything is pasted.
-    internal static async Task PasteAtPositionAsync(INotificationService notifications,
-        IClipboardGateway clipboard, Func<bool> canPaste, Func<bool> canShowFailure, Action<string> pasteKeyFrame,
-        Action<string> pasteSelection, Action<string> pasteAnimation, ILogger logger)
+    internal static async Task PasteAtPositionAsync(
+        INotificationService notifications,
+        IClipboardGateway clipboard,
+        Func<bool> canPaste,
+        Func<bool> canShowFailure,
+        Action<string> pasteKeyFrame,
+        Action<string> pasteSelection,
+        Action<string> pasteAnimation,
+        ILogger logger
+    )
     {
         try
         {
             if (await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrame) is { } keyFrameJson)
             {
-                if (canPaste()) pasteKeyFrame(keyFrameJson);
+                if (canPaste())
+                    pasteKeyFrame(keyFrameJson);
                 return;
             }
             else if (await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrameSelection) is { } selectionJson)
             {
-                if (canPaste()) pasteSelection(selectionJson);
+                if (canPaste())
+                    pasteSelection(selectionJson);
                 return;
             }
-            else if (await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrameAnimation) is { } keyFrameAnimationJson)
+            else if (
+                await clipboard.TryGetStringAsync(BeutlClipboardFormats.KeyFrameAnimation) is { } keyFrameAnimationJson
+            )
             {
-                if (canPaste()) pasteAnimation(keyFrameAnimationJson);
+                if (canPaste())
+                    pasteAnimation(keyFrameAnimationJson);
                 return;
             }
 
-            if (canPaste()) notifications.ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
+            if (canPaste())
+                notifications.ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to paste keyframe at position");
-            if (canShowFailure()) notifications.ShowError(Strings.Paste, MessageStrings.FailedToPasteKeyframe);
+            if (canShowFailure())
+                notifications.ShowError(Strings.Paste, MessageStrings.FailedToPasteKeyframe);
         }
     }
 
-    internal static void PasteAnimation(IServiceProvider services, IKeyFrameAnimation animation, string json, ILogger logger)
+    internal static void PasteAnimation(
+        IServiceProvider services,
+        IKeyFrameAnimation animation,
+        string json,
+        ILogger logger
+    )
     {
         logger.LogInformation("Pasting JSON");
         var keyFrameAnimation = (IKeyFrameAnimation)animation;
@@ -70,8 +91,13 @@ internal static class KeyFrameClipboardCommands
     }
 
     internal static void PasteKeyFrame(
-        IServiceProvider services, IKeyFrameAnimation animation, string json, Func<IKeyFrameAnimation, MediaTime> getKeyTime,
-        Action<Easing> insertWithEasing, ILogger logger)
+        IServiceProvider services,
+        IKeyFrameAnimation animation,
+        string json,
+        Func<IKeyFrameAnimation, MediaTime> getKeyTime,
+        Action<Easing> insertWithEasing,
+        ILogger logger
+    )
     {
         logger.LogInformation("Pasting JSON");
         var keyFrameAnimation = (IKeyFrameAnimation)animation;
@@ -85,15 +111,24 @@ internal static class KeyFrameClipboardCommands
     // The easing replaces that of the keyframe near keyTime, the drop position as a key time, or comes with a
     // new keyframe inserted at dropTime. A given element completes the repair a replaced easing can make.
     internal static void DropEasing(
-        IKeyFrameAnimation animation, Scene scene, HistoryManager history, Easing easing, MediaTime dropTime,
-        MediaTime keyTime, Action<Easing, MediaTime> insertKeyFrame, ILogger? logger, Element? element = null)
+        IKeyFrameAnimation animation,
+        Scene scene,
+        HistoryManager history,
+        Easing easing,
+        MediaTime dropTime,
+        MediaTime keyTime,
+        Action<Easing, MediaTime> insertKeyFrame,
+        ILogger? logger,
+        Element? element = null
+    )
     {
         IKeyFrame? keyFrame = FindEasingDropTarget(animation, keyTime, scene);
         if (keyFrame != null)
         {
             logger?.LogInformation("Editing existing key frame at {KeyTime}", keyTime);
             keyFrame.Easing.Value = easing;
-            if (element != null) ElementRecoveryService.TryCompleteRepair(element, history);
+            if (element != null)
+                ElementRecoveryService.TryCompleteRepair(element, history);
             history.Commit(CommandNames.ChangeEasing);
         }
         else
@@ -103,23 +138,33 @@ internal static class KeyFrameClipboardCommands
     }
 
     // The easing that an easing dragged from the library creates.
-    internal static bool TryCreateDroppedEasing(IDataTransfer data, [NotNullWhen(true)] out Easing? easing)
-        => TryCreateDroppedEasing(data, null, out easing);
+    internal static bool TryCreateDroppedEasing(IDataTransfer data, [NotNullWhen(true)] out Easing? easing) =>
+        TryCreateDroppedEasing(data, null, out easing);
 
     internal static bool TryCreateDroppedEasing(
-        IDataTransfer data, LibraryService? library, [NotNullWhen(true)] out Easing? easing)
+        IDataTransfer data,
+        LibraryService? library,
+        [NotNullWhen(true)] out Easing? easing
+    )
     {
-        easing = data.TryGetValue(BeutlDataFormats.Easing) is { } typeName && TypeFormat.ToType(typeName) is { } type
-            ? LibraryItemFactory.CreateInstance(
-                library, data.TryGetValue(BeutlDataFormats.LibraryItemId), type) as Easing
-            : null;
+        easing =
+            data.TryGetValue(BeutlDataFormats.Easing) is { } typeName && TypeFormat.ToType(typeName) is { } type
+                ? LibraryItemFactory.CreateInstance(library, data.TryGetValue(BeutlDataFormats.LibraryItemId), type)
+                    as Easing
+                : null;
         return easing != null;
     }
 
-    internal static async Task CopyAsync(IServiceProvider services, ICoreSerializable source, string format, Action<Exception> onFailure)
+    internal static async Task CopyAsync(
+        IServiceProvider services,
+        ICoreSerializable source,
+        string format,
+        Action<Exception> onFailure
+    )
     {
         var clipboard = AvaloniaClipboardGateway.Resolve(services);
-        if (clipboard == null) return;
+        if (clipboard == null)
+            return;
 
         try
         {
@@ -133,7 +178,12 @@ internal static class KeyFrameClipboardCommands
         }
     }
 
-    internal static void ReportAnimationPaste(INotificationService notifications, KeyFrameAnimationPasteOutcome outcome, IKeyFrameAnimation animation, ILogger logger)
+    internal static void ReportAnimationPaste(
+        INotificationService notifications,
+        KeyFrameAnimationPasteOutcome outcome,
+        IKeyFrameAnimation animation,
+        ILogger logger
+    )
     {
         switch (outcome)
         {
@@ -155,7 +205,8 @@ internal static class KeyFrameClipboardCommands
                 logger.LogError("The property type of the pasted animation does not match.");
                 notifications.ShowError(
                     Strings.GraphEditor,
-                    string.Format(MessageStrings.AnimationPropertyTypeMismatch, animation.ValueType.Name, "?"));
+                    string.Format(MessageStrings.AnimationPropertyTypeMismatch, animation.ValueType.Name, "?")
+                );
                 break;
             case KeyFrameAnimationPasteOutcome.UnexpectedError:
                 notifications.ShowError(Strings.GraphEditor, MessageStrings.FailedToPasteKeyframe);
@@ -163,7 +214,12 @@ internal static class KeyFrameClipboardCommands
         }
     }
 
-    internal static void ReportKeyFramePaste(INotificationService notifications, KeyFramePasteResult result, ILogger logger, Action<Easing> insertWithEasing)
+    internal static void ReportKeyFramePaste(
+        INotificationService notifications,
+        KeyFramePasteResult result,
+        ILogger logger,
+        Action<Easing> insertWithEasing
+    )
     {
         switch (result.Outcome)
         {
@@ -176,7 +232,10 @@ internal static class KeyFrameClipboardCommands
                 // Type mismatch: insert a fresh keyframe via the View's typed path,
                 // carrying over only the clipboard's easing.
                 insertWithEasing(easing);
-                notifications.ShowWarning(Strings.GraphEditor, MessageStrings.KeyframePropertyTypeMismatch_EasingApplied);
+                notifications.ShowWarning(
+                    Strings.GraphEditor,
+                    MessageStrings.KeyframePropertyTypeMismatch_EasingApplied
+                );
                 break;
             case KeyFramePasteOutcome.InvalidJson:
                 logger.LogError("Invalid JSON");
@@ -201,6 +260,8 @@ internal static class KeyFrameClipboardCommands
     {
         MediaTime threshold = MediaTime.FromFrames(3, scene.GetFrameRate());
 
-        return animation.KeyFrames.FirstOrDefault(v => Math.Abs(v.KeyTime.Value.Flicks - keyTime.Flicks) <= threshold.Flicks);
+        return animation.KeyFrames.FirstOrDefault(v =>
+            Math.Abs(v.KeyTime.Value.Flicks - keyTime.Flicks) <= threshold.Flicks
+        );
     }
 }

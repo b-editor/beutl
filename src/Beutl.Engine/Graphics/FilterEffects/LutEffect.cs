@@ -16,25 +16,24 @@ public sealed partial class LutEffect : FilterEffect
     // One snapshot per parsed file: nothing writes CubeFile.Data after parsing.
     private static readonly ConditionalWeakTable<CubeFile, LutShaderResource> s_lutSnapshots = new();
 
-    private const string LutSamplingSource =
-        """
-            uniform shader lut;
-            uniform int lutWidth;
-            uniform float3 domainMin;
-            uniform float3 domainMax;
+    private const string LutSamplingSource = """
+        uniform shader lut;
+        uniform int lutWidth;
+        uniform float3 domainMin;
+        uniform float3 domainMax;
 
-            int modInt(int a, int b) {
-                return a - b * (a / b);
-            }
+        int modInt(int a, int b) {
+            return a - b * (a / b);
+        }
 
-            float3 sampleLut(int index) {
-                int x = modInt(index, lutWidth);
-                int y = index / lutWidth;
-                return float3(lut.eval(float2(float(x) + 0.5, float(y) + 0.5)).rgb);
-            }
+        float3 sampleLut(int index) {
+            int x = modInt(index, lutWidth);
+            int y = index / lutWidth;
+            return float3(lut.eval(float2(float(x) + 0.5, float(y) + 0.5)).rgb);
+        }
 
 
-            """;
+        """;
 
     private const string ShaderSource3D =
         LutSamplingSource
@@ -169,11 +168,9 @@ public sealed partial class LutEffect : FilterEffect
             }
             """;
 
-    private static readonly SkslSource s_shaderSource3D =
-        new(ShaderSource3D, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource3D = new(ShaderSource3D, ShaderDescriptionKind.CurrentPixel);
 
-    private static readonly SkslSource s_shaderSource1D =
-        new(ShaderSource1D, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource1D = new(ShaderSource1D, ShaderDescriptionKind.CurrentPixel);
 
     public LutEffect()
     {
@@ -198,7 +195,9 @@ public sealed partial class LutEffect : FilterEffect
             Width = (int)Math.Ceiling(Math.Sqrt(data.Length));
             int height = (data.Length + Width - 1) / Width;
             using SKColorSpace colorSpace = SKColorSpace.CreateSrgbLinear();
-            _image = SKImage.Create(new SKImageInfo(Width, height, SKColorType.RgbaF32, SKAlphaType.Premul, colorSpace));
+            _image = SKImage.Create(
+                new SKImageInfo(Width, height, SKColorType.RgbaF32, SKAlphaType.Premul, colorSpace)
+            );
             using SKPixmap pixmap = _image.PeekPixels();
             Span<Vector4> pixels = pixmap.GetPixelSpan<Vector4>();
             pixels[data.Length..].Clear();
@@ -228,26 +227,26 @@ public sealed partial class LutEffect : FilterEffect
             RenderResource<LutShaderResource> lut = context.Borrow(lutSnapshot);
             // Non-finite or non-growing domains use the default 0 to 1.
             Vector3 domainSize = cube.Max - cube.Min;
-            bool validDomain = domainSize.X > 0 && domainSize.Y > 0 && domainSize.Z > 0
-                && float.IsFinite(domainSize.X) && float.IsFinite(domainSize.Y) && float.IsFinite(domainSize.Z);
-            SkslSource shaderSource = cube.Dimention == CubeFileDimension.OneDimension
-                ? s_shaderSource1D
-                : s_shaderSource3D;
+            bool validDomain =
+                domainSize.X > 0
+                && domainSize.Y > 0
+                && domainSize.Z > 0
+                && float.IsFinite(domainSize.X)
+                && float.IsFinite(domainSize.Y)
+                && float.IsFinite(domainSize.Z);
+            SkslSource shaderSource =
+                cube.Dimention == CubeFileDimension.OneDimension ? s_shaderSource1D : s_shaderSource3D;
 
-            context.Shader(ShaderDescription.CurrentPixel(
-                shaderSource,
-                bindings =>
+            context.Shader(ShaderDescription.CurrentPixel(shaderSource, bindings =>
                 {
                     bindings.Uniform("lutSize", cube.Size);
                     bindings.Uniform("lutWidth", lutSnapshot.Width);
                     bindings.Uniform("domainMin", validDomain ? cube.Min : Vector3.Zero);
                     bindings.Uniform("domainMax", validDomain ? cube.Max : Vector3.One);
                     bindings.Uniform("strength", Strength / 100f);
-                    bindings.Resource(
-                        "lut",
-                        lut,
-                        ShaderResourceCoordinateSpace.Value,
-                        static (writer, value, _) => writer.Set(value.CreateShader()));
+                    bindings.Resource("lut", lut, ShaderResourceCoordinateSpace.Value, static (writer, value, _) =>
+                        writer.Set(value.CreateShader())
+                    );
                 }));
         }
     }

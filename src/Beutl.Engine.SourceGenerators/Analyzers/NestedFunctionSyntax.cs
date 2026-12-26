@@ -14,17 +14,17 @@ internal static class NestedFunctionSyntax
         SemanticModel model,
         SyntaxNode body,
         SyntaxNode nested,
-        CancellationToken cancellationToken)
-        => nested switch
+        CancellationToken cancellationToken
+    ) =>
+        nested switch
         {
             // A local function is reached only by its own name, so a name written for it somewhere else in
             // the body is the whole of what can run it.
-            LocalFunctionStatementSyntax function
-                => model.GetDeclaredSymbol(function, cancellationToken) is not { } declared
-                   || IsNamedOutside(model, body, declared, function, cancellationToken),
+            LocalFunctionStatementSyntax function => model.GetDeclaredSymbol(function, cancellationToken)
+                is not { } declared
+                || IsNamedOutside(model, body, declared, function, cancellationToken),
 
-            AnonymousFunctionExpressionSyntax lambda
-                => RunsLambda(model, body, lambda, cancellationToken),
+            AnonymousFunctionExpressionSyntax lambda => RunsLambda(model, body, lambda, cancellationToken),
 
             _ => true,
         };
@@ -39,22 +39,27 @@ internal static class NestedFunctionSyntax
         SemanticModel model,
         SyntaxNode body,
         AnonymousFunctionExpressionSyntax lambda,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ExpressionSyntax stored = lambda;
         while (stored.Parent is ParenthesizedExpressionSyntax or CastExpressionSyntax)
             stored = (ExpressionSyntax)stored.Parent;
 
-        if (stored.Parent is AssignmentExpressionSyntax assignment
+        if (
+            stored.Parent is AssignmentExpressionSyntax assignment
             && assignment.Right == stored
             && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-            && model.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IDiscardSymbol)
+            && model.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IDiscardSymbol
+        )
         {
             return false;
         }
 
-        if (stored.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax declarator }
-            && model.GetDeclaredSymbol(declarator, cancellationToken) is ILocalSymbol local)
+        if (
+            stored.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax declarator }
+            && model.GetDeclaredSymbol(declarator, cancellationToken) is ILocalSymbol local
+        )
         {
             return IsNamedOutside(model, body, local, lambda, cancellationToken);
         }
@@ -68,22 +73,23 @@ internal static class NestedFunctionSyntax
         SyntaxNode body,
         ISymbol symbol,
         SyntaxNode declaration,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         foreach (SyntaxNode node in body.DescendantNodesAndSelf())
         {
             // The text test is what keeps this affordable: it costs a string compare per node and leaves a
             // semantic query only for the names that could be this one.
-            if (node is not IdentifierNameSyntax name
+            if (
+                node is not IdentifierNameSyntax name
                 || name.Identifier.ValueText != symbol.Name
-                || declaration.Span.Contains(name.Span))
+                || declaration.Span.Contains(name.Span)
+            )
             {
                 continue;
             }
 
-            if (SymbolEqualityComparer.Default.Equals(
-                    model.GetSymbolInfo(name, cancellationToken).Symbol,
-                    symbol))
+            if (SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(name, cancellationToken).Symbol, symbol))
             {
                 return true;
             }

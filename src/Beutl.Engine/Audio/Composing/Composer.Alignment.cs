@@ -59,8 +59,8 @@ public partial class Composer
         return max;
     }
 
-    private int?[] GetFixedLatencies(AudioNodeEntry entry)
-        => entry.FixedLatencies ??= entry.OutputNodes is { } outputNodes
+    private int?[] GetFixedLatencies(AudioNodeEntry entry) =>
+        entry.FixedLatencies ??= entry.OutputNodes is { } outputNodes
             ? Array.ConvertAll(outputNodes, node => node.GetFixedLatencySamples(SampleRate))
             : [];
 
@@ -71,9 +71,10 @@ public partial class Composer
 
         // A non-fixed output stays at its original timeline position. During playback it
         // only receives the common offset that the sequential reader will discard.
-        int delaySamples = fixedLatency is { } latency && latency <= _alignmentLatency
-            ? _alignmentLatency - latency
-            : isPlayback ? _alignmentLatency : 0;
+        int delaySamples =
+            fixedLatency is { } latency && latency <= _alignmentLatency ? _alignmentLatency - latency
+            : isPlayback ? _alignmentLatency
+            : 0;
         if (delaySamples == 0)
         {
             entry.Delays?.Remove(node);

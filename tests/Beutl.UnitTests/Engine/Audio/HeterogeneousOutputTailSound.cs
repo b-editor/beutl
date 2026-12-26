@@ -28,8 +28,8 @@ public sealed partial class HeterogeneousOutputTailSound : Sound
 
     private sealed class RecordingLatencyNode(int latencySamples, bool isShort) : AudioNode
     {
-        public override AudioBuffer Process(AudioProcessContext context)
-            => new(context.SampleRate, 2, context.GetSampleCount());
+        public override AudioBuffer Process(AudioProcessContext context) =>
+            new(context.SampleRate, 2, context.GetSampleCount());
 
         public override AudioBuffer Flush(AudioProcessContext context)
         {

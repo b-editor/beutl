@@ -22,7 +22,8 @@ public sealed class ProjectTemplateItem
         string keywords,
         string? packagePath,
         Bitmap? thumbnail,
-        JsonObject? dockLayout)
+        JsonObject? dockLayout
+    )
     {
         Id = id;
         Name = name;
@@ -36,7 +37,9 @@ public sealed class ProjectTemplateItem
         Thumbnail = thumbnail;
         DockLayout = dockLayout;
         Summary = $"{width}×{height} · {frameRate} fps";
-        SearchText = FontFamilySearchQuery.Normalize($"{name} {keywords} {width}x{height} {width}×{height} {frameRate}fps");
+        SearchText = FontFamilySearchQuery.Normalize(
+            $"{name} {keywords} {width}x{height} {width}×{height} {frameRate}fps"
+        );
     }
 
     /// <summary>Gets the key the dialog remembers the template by: built-in names and user files never collide.</summary>
@@ -82,14 +85,38 @@ public sealed class ProjectTemplateItem
 
     /// <summary>Makes the templates that come with Beutl, named in the current language, in the order the dialog lists them.</summary>
     public static IReadOnlyList<ProjectTemplateItem> CreateBuiltIn() =>
-    [
-        Create("landscape-hd", Strings.ProjectTemplate_LandscapeHd, 1920, 1080, "30", "16:9", "youtube landscape hd 1080p"),
-        Create("portrait-short", Strings.ProjectTemplate_PortraitShort, 1080, 1920, "30", "9:16", "shorts tiktok reels portrait vertical"),
-        Create("square", Strings.ProjectTemplate_Square, 1080, 1080, "30", "1:1", "instagram square"),
-        Create("uhd-4k", Strings.ProjectTemplate_Uhd4K, 3840, 2160, "30", "16:9 · 4K", "4k uhd 2160p"),
-        Create("gameplay-60", Strings.ProjectTemplate_Gameplay60, 1920, 1080, "60", "16:9 · 60p", "game gameplay 60fps"),
-        Create("cinema", Strings.ProjectTemplate_Cinema, 2560, 1080, "24", "21:9", "cinema film 24fps"),
-    ];
+        [
+            Create(
+                "landscape-hd",
+                Strings.ProjectTemplate_LandscapeHd,
+                1920,
+                1080,
+                "30",
+                "16:9",
+                "youtube landscape hd 1080p"
+            ),
+            Create(
+                "portrait-short",
+                Strings.ProjectTemplate_PortraitShort,
+                1080,
+                1920,
+                "30",
+                "9:16",
+                "shorts tiktok reels portrait vertical"
+            ),
+            Create("square", Strings.ProjectTemplate_Square, 1080, 1080, "30", "1:1", "instagram square"),
+            Create("uhd-4k", Strings.ProjectTemplate_Uhd4K, 3840, 2160, "30", "16:9 · 4K", "4k uhd 2160p"),
+            Create(
+                "gameplay-60",
+                Strings.ProjectTemplate_Gameplay60,
+                1920,
+                1080,
+                "60",
+                "16:9 · 60p",
+                "game gameplay 60fps"
+            ),
+            Create("cinema", Strings.ProjectTemplate_Cinema, 2560, 1080, "24", "21:9", "cinema film 24fps"),
+        ];
 
     /// <summary>Makes the template for a project package.</summary>
     public static ProjectTemplateItem FromPackage(
@@ -101,7 +128,8 @@ public sealed class ProjectTemplateItem
         int sampleRate,
         SpeakerLayout channelLayout,
         Bitmap? thumbnail,
-        JsonObject? dockLayout)
+        JsonObject? dockLayout
+    )
     {
         return new ProjectTemplateItem(
             UserIdPrefix + Path.GetFileName(packagePath),
@@ -115,17 +143,25 @@ public sealed class ProjectTemplateItem
             string.Empty,
             packagePath,
             thumbnail,
-            dockLayout);
+            dockLayout
+        );
     }
 
     internal const string UserIdPrefix = "user:";
 
     /// <summary>Whether every word of <paramref name="normalizedWords"/> occurs in the template's text.</summary>
-    internal bool Matches(IReadOnlyList<string> normalizedWords)
-        => normalizedWords.All(word => SearchText.Contains(word, StringComparison.Ordinal));
+    internal bool Matches(IReadOnlyList<string> normalizedWords) =>
+        normalizedWords.All(word => SearchText.Contains(word, StringComparison.Ordinal));
 
     private static ProjectTemplateItem Create(
-        string key, string name, int width, int height, string frameRate, string frameLabel, string keywords)
+        string key,
+        string name,
+        int width,
+        int height,
+        string frameRate,
+        string frameLabel,
+        string keywords
+    )
     {
         // The sample rate and channels are what an empty project has always started with.
         return new ProjectTemplateItem(
@@ -140,6 +176,7 @@ public sealed class ProjectTemplateItem
             keywords,
             null,
             null,
-            null);
+            null
+        );
     }
 }

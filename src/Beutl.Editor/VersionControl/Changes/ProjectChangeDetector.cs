@@ -12,7 +12,8 @@ internal sealed class ProjectChangeDetector
         ProjectFileSnapshot oldSide,
         ProjectFileSnapshot newSide,
         ProjectChangeContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(oldSide);
         ArgumentNullException.ThrowIfNull(newSide);
@@ -32,7 +33,8 @@ internal sealed class ProjectChangeDetector
                 continue;
             }
 
-            FileChangeStatus status = oldBytes is null ? FileChangeStatus.Added
+            FileChangeStatus status =
+                oldBytes is null ? FileChangeStatus.Added
                 : newBytes is null ? FileChangeStatus.Deleted
                 : FileChangeStatus.Modified;
             if (HasExtension(path, EditorConstants.SceneFileExtension))
@@ -66,8 +68,10 @@ internal sealed class ProjectChangeDetector
                 continue;
             }
 
-            if (oldFile is not null) oldElements.Add(oldFile);
-            if (newFile is not null) newElements.Add(newFile);
+            if (oldFile is not null)
+                oldElements.Add(oldFile);
+            if (newFile is not null)
+                newElements.Add(newFile);
         }
 
         var elements = new List<ElementChanges>();
@@ -83,7 +87,9 @@ internal sealed class ProjectChangeDetector
         var lookup = new ElementFileLookup(oldSide, newSide, ByPath(oldElements), ByPath(newElements));
         var sceneItems = new Dictionary<string, IReadOnlyList<ProjectChange>>(StringComparer.Ordinal);
         List<SceneDescriptor> scenes = [.. context.Scenes];
-        var knownScenes = context.Scenes.Select(scene => NormalizePath(scene.ScenePath)).ToHashSet(StringComparer.Ordinal);
+        var knownScenes = context
+            .Scenes.Select(scene => NormalizePath(scene.ScenePath))
+            .ToHashSet(StringComparer.Ordinal);
         foreach ((string path, JsonObject? oldScene, JsonObject? newScene) in sceneFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -93,8 +99,11 @@ internal sealed class ProjectChangeDetector
                 scenes.Add(new SceneDescriptor(path, GetSceneName(path, newScene ?? oldScene)));
             }
 
-            if (oldScene is not null && newScene is not null
-                && SceneChangeClassifier.Classify(oldScene, newScene, path, lookup) is { Count: > 0 } items)
+            if (
+                oldScene is not null
+                && newScene is not null
+                && SceneChangeClassifier.Classify(oldScene, newScene, path, lookup) is { Count: > 0 } items
+            )
             {
                 sceneItems[path] = items;
             }
@@ -127,8 +136,8 @@ internal sealed class ProjectChangeDetector
         return byPath;
     }
 
-    private static string GetSceneName(string path, JsonObject? scene)
-        => scene is not null && PersistedJson.GetString(scene, nameof(Scene.Name)) is { Length: > 0 } name
+    private static string GetSceneName(string path, JsonObject? scene) =>
+        scene is not null && PersistedJson.GetString(scene, nameof(Scene.Name)) is { Length: > 0 } name
             ? name
             : Path.GetFileNameWithoutExtension(path);
 
@@ -140,40 +149,46 @@ internal sealed class ProjectChangeDetector
         var paths = new SortedSet<string>(StringComparer.Ordinal);
         foreach ((string path, byte[]? bytes) in oldSide.Files)
         {
-            if (bytes is not null) paths.Add(path);
+            if (bytes is not null)
+                paths.Add(path);
         }
 
         foreach ((string path, byte[]? bytes) in newSide.Files)
         {
-            if (bytes is not null) paths.Add(path);
+            if (bytes is not null)
+                paths.Add(path);
         }
 
         return paths;
     }
 
     // Scene and element files, which are compared as documents.
-    internal static bool IsDocument(string path)
-        => HasExtension(path, EditorConstants.SceneFileExtension)
-           || HasExtension(path, EditorConstants.ElementFileExtension);
+    internal static bool IsDocument(string path) =>
+        HasExtension(path, EditorConstants.SceneFileExtension)
+        || HasExtension(path, EditorConstants.ElementFileExtension);
 
-    private static bool HasExtension(string path, string extension)
-        => path.Length > extension.Length
-           && path[^(extension.Length + 1)] == '.'
-           && path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
+    private static bool HasExtension(string path, string extension) =>
+        path.Length > extension.Length
+        && path[^(extension.Length + 1)] == '.'
+        && path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
     // Fallback when the caller has no classification from Git.
     internal static bool IsText(string path)
     {
         string name = path[(path.LastIndexOf('/') + 1)..];
-        return ProjectPathRules.DocumentExtensions.Any(extension => name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-               || name.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.Ordinal)
-               || name is MediaFingerprintFile.FileName or ".gitignore" or ".gitattributes";
+        return ProjectPathRules.DocumentExtensions.Any(extension =>
+                name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
+            )
+            || name.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.Ordinal)
+            || name is MediaFingerprintFile.FileName or ".gitignore" or ".gitattributes";
     }
 
     // Pairs the element files of the two sides by the element's Id, so a renamed file pairs with its former name.
     // Files that share an Id on one side, as copies made outside Beutl do, pair by path first.
     private static IEnumerable<(ElementFile? Old, ElementFile? New)> PairById(
-        List<ElementFile> oldFiles, List<ElementFile> newFiles)
+        List<ElementFile> oldFiles,
+        List<ElementFile> newFiles
+    )
     {
         ILookup<Guid, ElementFile> oldById = oldFiles.ToLookup(file => file.Id);
         ILookup<Guid, ElementFile> newById = newFiles.ToLookup(file => file.Id);
@@ -204,7 +219,8 @@ internal sealed class ProjectChangeDetector
         List<ElementChanges> elements,
         IReadOnlyList<SceneDescriptor> scenes,
         Dictionary<string, IReadOnlyList<ProjectChange>> sceneItems,
-        Dictionary<string, FileChangeStatus> wholeSceneStatuses)
+        Dictionary<string, FileChangeStatus> wholeSceneStatuses
+    )
     {
         string[] sceneFolders = scenes.Select(scene => GetFolder(NormalizePath(scene.ScenePath))).ToArray();
         var sceneElements = new List<ElementChanges>?[scenes.Count];
@@ -233,11 +249,15 @@ internal sealed class ProjectChangeDetector
         {
             string normalizedPath = NormalizePath(scenes[i].ScenePath);
             IReadOnlyList<ProjectChange> items = sceneItems.GetValueOrDefault(normalizedPath) ?? [];
-            if (sceneElements[i] is null && items.Count == 0
-                && wholeSceneStatuses.TryGetValue(normalizedPath, out FileChangeStatus wholeStatus))
+            if (
+                sceneElements[i] is null
+                && items.Count == 0
+                && wholeSceneStatuses.TryGetValue(normalizedPath, out FileChangeStatus wholeStatus)
+            )
             {
                 bool added = wholeStatus == FileChangeStatus.Added;
-                items = [
+                items =
+                [
                     new ProjectChange(
                         added ? ProjectChangeKind.SceneAdded : ProjectChangeKind.SceneRemoved,
                         added ? Strings.VersionChange_SceneAdded : Strings.VersionChange_SceneRemoved,
@@ -246,7 +266,8 @@ internal sealed class ProjectChangeDetector
                         null,
                         null,
                         [],
-                        null),
+                        null
+                    ),
                 ];
             }
             if (sceneElements[i] is not null || items.Count > 0)
@@ -269,10 +290,13 @@ internal sealed class ProjectChangeDetector
         for (int i = 0; i < sceneFolders.Length; i++)
         {
             string folder = sceneFolders[i];
-            bool holds = folder.Length == 0
-                         || (path.Length > folder.Length
-                             && path[folder.Length] == '/'
-                             && path.StartsWith(folder, StringComparison.Ordinal));
+            bool holds =
+                folder.Length == 0
+                || (
+                    path.Length > folder.Length
+                    && path[folder.Length] == '/'
+                    && path.StartsWith(folder, StringComparison.Ordinal)
+                );
             if (holds && (found < 0 || folder.Length > sceneFolders[found].Length))
             {
                 found = i;
@@ -288,8 +312,8 @@ internal sealed class ProjectChangeDetector
         return separator < 0 ? string.Empty : path[..separator];
     }
 
-    private static List<ElementChanges> Sort(List<ElementChanges> elements)
-        => elements
+    private static List<ElementChanges> Sort(List<ElementChanges> elements) =>
+        elements
             .OrderBy(element => element.Start)
             .ThenBy(element => element.Layer)
             .ThenBy(element => element.Name, StringComparer.Ordinal)

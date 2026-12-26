@@ -21,10 +21,16 @@ internal static class FFmpegWorkerRequests
     // so an answer that arrives later still reaches onLateAnswer: a reader the worker opened after all must be
     // closed, or its decoder stays in the worker.
     public static TResponse Send<TRequest, TResponse>(
-        IpcConnection connection, MessageType requestType, MessageType responseType, TRequest payload,
-        TimeSpan timeout, Action<TResponse>? onLateAnswer = null)
+        IpcConnection connection,
+        MessageType requestType,
+        MessageType responseType,
+        TRequest payload,
+        TimeSpan timeout,
+        Action<TResponse>? onLateAnswer = null
+    )
     {
-        Task<TResponse> request = connection.RequestAsync<TRequest, TResponse>(requestType, responseType, payload)
+        Task<TResponse> request = connection
+            .RequestAsync<TRequest, TResponse>(requestType, responseType, payload)
             .AsTask();
         try
         {
@@ -42,10 +48,12 @@ internal static class FFmpegWorkerRequests
                 },
                 CancellationToken.None,
                 TaskContinuationOptions.None,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
 
             throw new TimeoutException(
-                $"The FFmpeg worker did not answer {requestType} within {timeout.TotalSeconds:0.###} seconds.");
+                $"The FFmpeg worker did not answer {requestType} within {timeout.TotalSeconds:0.###} seconds."
+            );
         }
     }
 
@@ -61,9 +69,14 @@ internal static class FFmpegWorkerRequests
             Task<IpcMessage>? request = null;
             try
             {
-                request = connection.SendAndReceiveAsync(
-                        IpcMessage.Create(connection.NextId(), MessageType.CloseReader,
-                            new CloseReaderRequest { ReaderId = readerId }))
+                request = connection
+                    .SendAndReceiveAsync(
+                        IpcMessage.Create(
+                            connection.NextId(),
+                            MessageType.CloseReader,
+                            new CloseReaderRequest { ReaderId = readerId }
+                        )
+                    )
                     .AsTask();
                 await request.WaitAsync(timeout);
             }
@@ -71,12 +84,20 @@ internal static class FFmpegWorkerRequests
             {
                 s_logger.LogWarning(
                     "The FFmpeg worker has not closed reader {ReaderId} within {Seconds} seconds; the close stays queued",
-                    readerId, timeout.TotalSeconds);
+                    readerId,
+                    timeout.TotalSeconds
+                );
                 _ = request.ContinueWith(
-                    t => s_logger.LogWarning(t.Exception, "Failed to close FFmpeg reader {ReaderId} on worker", readerId),
+                    t =>
+                        s_logger.LogWarning(
+                            t.Exception,
+                            "Failed to close FFmpeg reader {ReaderId} on worker",
+                            readerId
+                        ),
                     CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted,
-                    TaskScheduler.Default);
+                    TaskScheduler.Default
+                );
             }
             catch (Exception ex)
             {

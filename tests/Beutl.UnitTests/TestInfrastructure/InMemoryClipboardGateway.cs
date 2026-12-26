@@ -27,8 +27,10 @@ public sealed class InMemoryClipboardGateway : IClipboardGateway
     public Task<IReadOnlyList<string>> GetFormatsAsync()
     {
         var formats = new List<string>(_entries.Keys);
-        if (_filePaths is not null) formats.Add(BeutlClipboardFormats.Files);
-        if (_bitmapPng is not null) formats.Add(BeutlClipboardFormats.Bitmap);
+        if (_filePaths is not null)
+            formats.Add(BeutlClipboardFormats.Files);
+        if (_bitmapPng is not null)
+            formats.Add(BeutlClipboardFormats.Bitmap);
         return Task.FromResult<IReadOnlyList<string>>(formats);
     }
 
@@ -50,7 +52,8 @@ public sealed class InMemoryClipboardGateway : IClipboardGateway
 
     public Task<bool> SetAsync(IReadOnlyList<ClipboardEntry> entries)
     {
-        if (SimulateUnavailable) return Task.FromResult(false);
+        if (SimulateUnavailable)
+            return Task.FromResult(false);
 
         _entries.Clear();
         foreach (ClipboardEntry entry in entries)

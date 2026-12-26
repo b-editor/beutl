@@ -14,16 +14,19 @@ internal sealed partial class RenderRequestExecutor
         private void ReplayOpacityMask(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
             if (fragment.Inputs.Length != 1)
                 throw new InvalidOperationException("An opacity mask requires exactly one input.");
 
-            if (_activeLayerDepthCollector is not null
+            if (
+                _activeLayerDepthCollector is not null
                 && ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas)
                 && fragment.Inputs[0].CanBeUsedAsValueInput
                 && fragment.Bounds.Width > 0
-                && fragment.Bounds.Height > 0)
+                && fragment.Bounds.Height > 0
+            )
             {
                 Rect targetBounds = ResolveDepthMaskedTargetBounds(fragment, destination);
                 if (targetBounds.Width > 0 && targetBounds.Height > 0)
@@ -34,7 +37,8 @@ internal sealed partial class RenderRequestExecutor
                         fragment,
                         destination,
                         fragment.EffectiveScale.IsUnbounded ? callerScale : null,
-                        targetBounds);
+                        targetBounds
+                    );
                     try
                     {
                         DrawValues(maskedValues, destination);
@@ -54,14 +58,12 @@ internal sealed partial class RenderRequestExecutor
                 _activeLayerAllowsDepthlessCoverage = false;
             try
             {
-                _ = payload.Mask.Registry.Use(
-                    payload.Mask,
-                    mask =>
-                    {
-                        using (destination.PushOpacityMask(mask, payload.BrushBounds, payload.Invert))
-                            Replay(fragment.Inputs[0], destination, callerScale);
-                        return true;
-                    });
+                _ = payload.Mask.Registry.Use(payload.Mask, mask =>
+                {
+                    using (destination.PushOpacityMask(mask, payload.BrushBounds, payload.Invert))
+                        Replay(fragment.Inputs[0], destination, callerScale);
+                    return true;
+                });
             }
             finally
             {
@@ -69,9 +71,7 @@ internal sealed partial class RenderRequestExecutor
             }
         }
 
-        private Rect ResolveDepthMaskedTargetBounds(
-            RenderFragmentReference fragment,
-            ImmediateCanvas destination)
+        private Rect ResolveDepthMaskedTargetBounds(RenderFragmentReference fragment, ImmediateCanvas destination)
         {
             Rect bounds = fragment.Bounds;
             Rect required = ResolveFragmentRequirement(fragment, fragment.Bounds);
@@ -81,9 +81,13 @@ internal sealed partial class RenderRequestExecutor
             }
 
             SKRect localClip = destination.Canvas.LocalClipBounds;
-            if (localClip is { Width: > 0, Height: > 0 }
-                && float.IsFinite(localClip.Left) && float.IsFinite(localClip.Top)
-                && float.IsFinite(localClip.Right) && float.IsFinite(localClip.Bottom))
+            if (
+                localClip is { Width: > 0, Height: > 0 }
+                && float.IsFinite(localClip.Left)
+                && float.IsFinite(localClip.Top)
+                && float.IsFinite(localClip.Right)
+                && float.IsFinite(localClip.Bottom)
+            )
             {
                 bounds = bounds.Intersect(new Rect(localClip.Left, localClip.Top, localClip.Width, localClip.Height));
             }
@@ -95,13 +99,16 @@ internal sealed partial class RenderRequestExecutor
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
             EffectiveScale? requestedScale,
-            Rect? targetBoundsOverride = null)
+            Rect? targetBoundsOverride = null
+        )
         {
             if (fragment.Inputs.Length != 1)
             {
-                throw new InvalidOperationException(fragment.Kind == RenderFragmentKind.OpacityMask
-                    ? "An opacity mask requires exactly one input."
-                    : "An opacity fragment requires exactly one input.");
+                throw new InvalidOperationException(
+                    fragment.Kind == RenderFragmentKind.OpacityMask
+                        ? "An opacity mask requires exactly one input."
+                        : "An opacity fragment requires exactly one input."
+                );
             }
             Rect compositeBounds = targetBoundsOverride ?? fragment.Bounds;
             if (compositeBounds.Width <= 0 || compositeBounds.Height <= 0)
@@ -112,18 +119,21 @@ internal sealed partial class RenderRequestExecutor
 
             EffectiveScale scale = ClampToActiveDeviceGrid(
                 compositeBounds,
-                requestedScale ?? ResolveConcreteScale(fragment));
+                requestedScale ?? ResolveConcreteScale(fragment)
+            );
             RenderFragmentReference input = fragment.Inputs[0];
             IReadOnlyList<MaterializedRenderValue> values = Materialize(
                 input,
                 currentTarget,
-                input.EffectiveScale.IsUnbounded ? scale : null);
+                input.EffectiveScale.IsUnbounded ? scale : null
+            );
             try
             {
                 MaterializedRenderValue value = CreateOwnedValue(
                     compositeBounds,
                     scale,
-                    allowPreviewDrop: _previewDropEligibleMaterializations.Contains(fragment));
+                    allowPreviewDrop: _previewDropEligibleMaterializations.Contains(fragment)
+                );
                 // The composite occupies one animation slot, including when only one glyph remains visible.
                 if (TextPartTag.GetCommon(values, static value => value.TextPart) is { } textPart)
                     value.TextPart = textPart with { IncludeHiddenUnits = false };
@@ -157,7 +167,8 @@ internal sealed partial class RenderRequestExecutor
                                     value.CompleteBounds,
                                     value.RasterBounds,
                                     value.DeviceBounds.Size,
-                                    value.EffectiveScale.Value);
+                                    value.EffectiveScale.Value
+                                );
                                 RenderDepthSnapshot? maskedDepth = DepthTransformPasses.CompositeOver(
                                     gfx,
                                     underDepth: null,
@@ -165,13 +176,16 @@ internal sealed partial class RenderRequestExecutor
                                     maskedColor,
                                     maskedFrame,
                                     Matrix.Identity,
-                                    maskedFrame);
+                                    maskedFrame
+                                );
                                 if (maskedDepth is not null)
                                     value.SetDepth(maskedDepth);
                             }
                         }
-                        else if (fragment.Payload is OpacityRenderFragmentPayload opacityPayload
-                            && opacityPayload.Opacity > 1e-4f)
+                        else if (
+                            fragment.Payload is OpacityRenderFragmentPayload opacityPayload
+                            && opacityPayload.Opacity > 1e-4f
+                        )
                         {
                             value.AttachDepthCopy(values[0].Depth);
                         }
@@ -196,28 +210,25 @@ internal sealed partial class RenderRequestExecutor
         private void DrawMasked(
             OpacityMaskRenderFragmentPayload payload,
             IReadOnlyList<MaterializedRenderValue> values,
-            ImmediateCanvas canvas)
-            => _ = payload.Mask.Registry.Use(
-                payload.Mask,
-                mask =>
-                {
-                    using (canvas.PushOpacityMask(mask, payload.BrushBounds, payload.Invert))
-                        DrawValues(values, canvas);
-                    return true;
-                });
+            ImmediateCanvas canvas
+        ) => _ = payload.Mask.Registry.Use(payload.Mask, mask =>
+            {
+                using (canvas.PushOpacityMask(mask, payload.BrushBounds, payload.Invert))
+                    DrawValues(values, canvas);
+                return true;
+            });
 
         private IReadOnlyList<MaterializedRenderValue> ExecuteOpaque(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
-            => ExecuteOnDeviceGrid(
-                currentTarget,
-                () => ExecuteOpaqueCore(fragment, currentTarget, requestedScale));
+            EffectiveScale? requestedScale
+        ) => ExecuteOnDeviceGrid(currentTarget, () => ExecuteOpaqueCore(fragment, currentTarget, requestedScale));
 
         private IReadOnlyList<MaterializedRenderValue> ExecuteOpaqueCore(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
+            EffectiveScale? requestedScale
+        )
         {
             var payload = (OpaqueRenderFragmentPayload)fragment.Payload!;
             OpaqueRenderDescription description = payload.Description;
@@ -225,9 +236,11 @@ internal sealed partial class RenderRequestExecutor
             var inputReadbacks = new List<bool>();
             var inputRanges = new List<RenderExecutionInputRange>(fragment.Inputs.Length);
             EffectiveScale outputSupply = requestedScale
-                ?? (!fragment.EffectiveScale.IsUnbounded
-                    ? fragment.EffectiveScale
-                    : EffectiveScale.At(currentTarget.Density));
+                ?? (
+                    !fragment.EffectiveScale.IsUnbounded
+                        ? fragment.EffectiveScale
+                        : EffectiveScale.At(currentTarget.Density)
+                );
             for (int inputIndex = 0; inputIndex < fragment.Inputs.Length; inputIndex++)
             {
                 RenderFragmentReference input = fragment.Inputs[inputIndex];
@@ -236,7 +249,8 @@ internal sealed partial class RenderRequestExecutor
                     currentTarget,
                     input.EffectiveScale.IsUnbounded
                         ? ResolveOpaqueInputCallerScale(fragment, description, inputIndex, outputSupply)
-                        : null);
+                        : null
+                );
                 RenderInputReadback readback = payload.InputReadbacks[inputIndex];
                 readback.ValidateRuntimeCount(input.ValueCardinality, inputValues.Count);
                 inputRanges.Add(new RenderExecutionInputRange(flattened.Count, inputValues.Count));
@@ -261,29 +275,35 @@ internal sealed partial class RenderRequestExecutor
                                 [input.EffectiveScale],
                                 outputBounds,
                                 _options.OutputScale,
-                                _options.MaxWorkingScale);
-                        mapped.AddRange(InvokeOpaque(
-                            fragment,
-                            description,
-                            [input],
-                            [inputReadbacks[inputIndex]],
-                            [new RenderExecutionInputRange(0, 1)],
-                            outputBounds,
-                            outputScale,
-                            description.ValueCardinality));
+                                _options.MaxWorkingScale
+                            );
+                        mapped.AddRange(
+                            InvokeOpaque(
+                                fragment,
+                                description,
+                                [input],
+                                [inputReadbacks[inputIndex]],
+                                [new RenderExecutionInputRange(0, 1)],
+                                outputBounds,
+                                outputScale,
+                                description.ValueCardinality
+                            )
+                        );
                     }
 
                     return mapped;
                 }
 
                 Rect declaredBounds = description.Bounds.TransformBounds(
-                    flattened.SelectToArray(static value => value.CompleteBounds));
+                    flattened.SelectToArray(static value => value.CompleteBounds)
+                );
                 EffectiveScale declaredScale = requestedScale
                     ?? description.Scale.Resolve(
                         flattened.SelectToArray(static value => value.EffectiveScale),
                         declaredBounds,
                         _options.OutputScale,
-                        _options.MaxWorkingScale);
+                        _options.MaxWorkingScale
+                    );
                 IReadOnlyList<MaterializedRenderValue> result = InvokeOpaque(
                     fragment,
                     description,
@@ -292,7 +312,8 @@ internal sealed partial class RenderRequestExecutor
                     inputRanges,
                     declaredBounds,
                     declaredScale,
-                    description.ValueCardinality);
+                    description.ValueCardinality
+                );
                 return result;
             }
             finally
@@ -305,17 +326,20 @@ internal sealed partial class RenderRequestExecutor
         private IReadOnlyList<MaterializedRenderValue> ExecuteEffectItem(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
-            => ExecuteOnDeviceGrid(
+            EffectiveScale? requestedScale
+        ) =>
+            ExecuteOnDeviceGrid(
                 currentTarget,
                 () => ExecuteEffectItemCore(fragment, currentTarget, requestedScale),
                 normalizeGridPhase: fragment.Payload is FilterEffectSegmentRenderFragmentPayload payload
-                                    && payload.StripsDeviceGridPhase);
+                    && payload.StripsDeviceGridPhase
+            );
 
         private IReadOnlyList<MaterializedRenderValue> ExecuteEffectItemCore(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
+            EffectiveScale? requestedScale
+        )
         {
             Rect requiredRegion = ResolveFragmentRequirement(fragment, fragment.Bounds);
             var payload = (FilterEffectSegmentRenderFragmentPayload)fragment.Payload!;
@@ -326,100 +350,103 @@ internal sealed partial class RenderRequestExecutor
                     currentTarget,
                     payload,
                     requiredRegion,
-                    requestedScale);
+                    requestedScale
+                );
             }
 
             var inputs = new EffectRenderValues();
             EffectiveScale inputRequestScale = requestedScale
-                ?? (!fragment.EffectiveScale.IsUnbounded
-                    ? fragment.EffectiveScale
-                    : EffectiveScale.At(currentTarget.Density));
+                ?? (
+                    !fragment.EffectiveScale.IsUnbounded
+                        ? fragment.EffectiveScale
+                        : EffectiveScale.At(currentTarget.Density)
+                );
             for (int index = 0; index < fragment.Inputs.Length; index++)
             {
                 RenderFragmentReference input = fragment.Inputs[index];
-                inputs.Append(Materialize(
-                    input,
-                    currentTarget,
-                    input.EffectiveScale.IsUnbounded ? inputRequestScale : null));
+                inputs.Append(
+                    Materialize(input, currentTarget, input.EffectiveScale.IsUnbounded ? inputRequestScale : null)
+                );
             }
 
             try
             {
-                return payload.Context.Registry.Use(
-                    payload.Context,
-                    effectContext =>
+                return payload.Context.Registry.Use(payload.Context, effectContext =>
+                {
+                    using EffectTargets targets = CreateEffectTargets(
+                        inputs,
+                        ResolveCallbackReadRegion(payload, inputs, requiredRegion, fragment.EffectiveScale.Value),
+                        fragment.EffectiveScale.Value
+                    );
+                    using var builder = new SKImageFilterBuilder();
+                    using FilterEffectExecutor executor = CreateFilterEffectExecutor(
+                        targets,
+                        builder,
+                        fragment.EffectiveScale.Value
+                    );
+                    executor.InputSource = ResolveCustomEffectInputSource(fragment, effectContext);
+                    ApplyFilterEffects(
+                        executor,
+                        effectContext,
+                        payload.WorkingScalePolicy.HasValue,
+                        executor.WorkingScale,
+                        executor.MaxWorkingScale,
+                        target: null,
+                        requiredRegion
+                    );
+
+                    EffectTargets output = executor.CurrentTargets;
+                    var result = new EffectRenderValues(output.Count, output.ClippedText);
+                    for (int i = 0; i < output.Count; i++)
                     {
-                        using EffectTargets targets = CreateEffectTargets(
-                            inputs,
-                            ResolveCallbackReadRegion(payload, inputs, requiredRegion, fragment.EffectiveScale.Value),
-                            fragment.EffectiveScale.Value);
-                        using var builder = new SKImageFilterBuilder();
-                        using FilterEffectExecutor executor = CreateFilterEffectExecutor(
-                            targets,
-                            builder,
-                            fragment.EffectiveScale.Value);
-                        executor.InputSource = ResolveCustomEffectInputSource(fragment, effectContext);
-                        ApplyFilterEffects(
-                            executor,
-                            effectContext,
-                            payload.WorkingScalePolicy.HasValue,
-                            executor.WorkingScale,
-                            executor.MaxWorkingScale,
-                            target: null,
-                            requiredRegion);
+                        result.CopyClippedTextAt(i);
+                        EffectTarget target = output[i];
+                        if (target.RenderTarget is not { } renderTarget)
+                            continue;
 
-                        EffectTargets output = executor.CurrentTargets;
-                        var result = new EffectRenderValues(output.Count, output.ClippedText);
-                        for (int i = 0; i < output.Count; i++)
+                        // A part still stands for all of its value, as far as the effects moved it.
+                        MaterializedRenderValue value = MaterializeEffectItemTarget(
+                            target,
+                            renderTarget,
+                            target.CompleteBounds ?? target.Bounds
+                        );
+                        value.TextPart = target.TextPart;
+                        _ownedValues.Add(value);
+
+                        // Cropping the input to the backward region leaves the surrounding output
+                        // undefined, so the published value must not claim it.
+                        Rect selectedBounds = value.Bounds.Intersect(requiredRegion);
+                        if (selectedBounds.Width == 0 || selectedBounds.Height == 0)
                         {
-                            result.CopyClippedTextAt(i);
-                            EffectTarget target = output[i];
-                            if (target.RenderTarget is not { } renderTarget)
-                                continue;
-
-                            // A part still stands for all of its value, as far as the effects moved it.
-                            MaterializedRenderValue value = MaterializeEffectItemTarget(
-                                target,
-                                renderTarget,
-                                target.CompleteBounds ?? target.Bounds);
-                            value.TextPart = target.TextPart;
-                            _ownedValues.Add(value);
-
-                            // Cropping the input to the backward region leaves the surrounding output
-                            // undefined, so the published value must not claim it.
-                            Rect selectedBounds = value.Bounds.Intersect(requiredRegion);
-                            if (selectedBounds.Width == 0 || selectedBounds.Height == 0)
-                            {
-                                ReleaseUnpublished(value);
-                                continue;
-                            }
-
-                            if (selectedBounds != value.Bounds)
-                            {
-                                if (value.PreserveImperativeRasterPlacement
-                                    || value.RasterBounds.Contains(value.CompleteBounds))
-                                {
-                                    // Preserve a complete backing so later effect-item effects can sample
-                                    // the physical footprint while Bounds remains the selected output.
-                                    value.Bounds = selectedBounds;
-                                }
-                                else
-                                {
-                                    MaterializedRenderValue cropped = CropValue(
-                                        fragment,
-                                        value,
-                                        selectedBounds);
-                                    ReleaseUnpublished(value);
-                                    value = cropped;
-                                }
-                            }
-
-                            result.Add(value);
+                            ReleaseUnpublished(value);
+                            continue;
                         }
-                        result.CopyClippedTextAt(output.Count);
 
-                        return (IReadOnlyList<MaterializedRenderValue>)result;
-                    });
+                        if (selectedBounds != value.Bounds)
+                        {
+                            if (
+                                value.PreserveImperativeRasterPlacement
+                                || value.RasterBounds.Contains(value.CompleteBounds)
+                            )
+                            {
+                                // Preserve a complete backing so later effect-item effects can sample
+                                // the physical footprint while Bounds remains the selected output.
+                                value.Bounds = selectedBounds;
+                            }
+                            else
+                            {
+                                MaterializedRenderValue cropped = CropValue(fragment, value, selectedBounds);
+                                ReleaseUnpublished(value);
+                                value = cropped;
+                            }
+                        }
+
+                        result.Add(value);
+                    }
+                    result.CopyClippedTextAt(output.Count);
+
+                    return (IReadOnlyList<MaterializedRenderValue>)result;
+                });
             }
             finally
             {
@@ -440,11 +467,10 @@ internal sealed partial class RenderRequestExecutor
         /// </remarks>
         private CustomEffectInputSource? ResolveCustomEffectInputSource(
             RenderFragmentReference fragment,
-            FilterEffectContext program)
+            FilterEffectContext program
+        )
         {
-            if (program.NodeStamp is not { } stamp
-                || PreviewAllocationDropObserved
-                || fragment.IsUndetermined)
+            if (program.NodeStamp is not { } stamp || PreviewAllocationDropObserved || fragment.IsUndetermined)
             {
                 return null;
             }
@@ -462,7 +488,8 @@ internal sealed partial class RenderRequestExecutor
                 _options.OutputScale,
                 _options.MaxWorkingScale,
                 _options.FusionMode,
-                _programCacheContext);
+                _programCacheContext
+            );
         }
 
         /// <summary>
@@ -479,7 +506,8 @@ internal sealed partial class RenderRequestExecutor
             FilterEffectSegmentRenderFragmentPayload payload,
             IReadOnlyList<MaterializedRenderValue> inputs,
             Rect requiredRegion,
-            float density)
+            float density
+        )
         {
             if (!payload.HasCallbackFootprint)
                 return null;
@@ -492,7 +520,8 @@ internal sealed partial class RenderRequestExecutor
                 payload.StreamInputCount,
                 requiredRegion,
                 out Rect read,
-                new EffectItemStream(stream, density))
+                new EffectItemStream(stream, density)
+            )
                 ? read
                 : null;
         }
@@ -503,7 +532,8 @@ internal sealed partial class RenderRequestExecutor
         private static EffectTargets CreateEffectTargets(
             IReadOnlyList<MaterializedRenderValue> inputs,
             Rect? readRegion,
-            float density = 1)
+            float density = 1
+        )
         {
             var targets = new EffectTargets();
             try
@@ -525,23 +555,27 @@ internal sealed partial class RenderRequestExecutor
                             bounds = AlignWithin(
                                 bounds.Union(read.Intersect(input.CompleteBounds)),
                                 input.CompleteBounds,
-                                density);
+                                density
+                            );
                         }
                     }
 
-                    targets.Add(new EffectTarget(
-                        input.Target,
-                        bounds,
-                        input.EffectiveScale,
-                        input.DeviceBounds,
-                        input.DeviceGridOffset,
-                        input.PreserveImperativeRasterPlacement && hasCompleteBacking)
-                    {
-                        OriginalBounds = new Rect(default, bounds.Size),
-                        Bounds = bounds,
-                        CompleteBounds = completeBounds,
-                        TextPart = input.TextPart,
-                    });
+                    targets.Add(
+                        new EffectTarget(
+                            input.Target,
+                            bounds,
+                            input.EffectiveScale,
+                            input.DeviceBounds,
+                            input.DeviceGridOffset,
+                            input.PreserveImperativeRasterPlacement && hasCompleteBacking
+                        )
+                        {
+                            OriginalBounds = new Rect(default, bounds.Size),
+                            Bounds = bounds,
+                            CompleteBounds = completeBounds,
+                            TextPart = input.TextPart,
+                        }
+                    );
                 }
 
                 if (inputs is EffectRenderValues { ClippedText: { } clipped })
@@ -561,16 +595,21 @@ internal sealed partial class RenderRequestExecutor
         private sealed class EffectRenderValues(int capacity = 0, IReadOnlyList<ClippedTextOccurrence>? source = null)
             : List<MaterializedRenderValue>(capacity)
         {
-            private readonly IReadOnlyList<ClippedTextOccurrence> _source = source ?? Array.Empty<ClippedTextOccurrence>();
+            private readonly IReadOnlyList<ClippedTextOccurrence> _source = source
+                ?? Array.Empty<ClippedTextOccurrence>();
             private int _nextSource;
 
             public List<ClippedTextOccurrence>? ClippedText { get; set; }
 
-            public static EffectRenderValues MapFrom(IReadOnlyList<MaterializedRenderValue> inputs)
-                => new(inputs.Count, GetClippedText(inputs));
+            public static EffectRenderValues MapFrom(IReadOnlyList<MaterializedRenderValue> inputs) =>
+                new(inputs.Count, GetClippedText(inputs));
 
-            private static IReadOnlyList<ClippedTextOccurrence> GetClippedText(IReadOnlyList<MaterializedRenderValue> values)
-                => values is EffectRenderValues { ClippedText: { } clipped } ? clipped : Array.Empty<ClippedTextOccurrence>();
+            private static IReadOnlyList<ClippedTextOccurrence> GetClippedText(
+                IReadOnlyList<MaterializedRenderValue> values
+            ) =>
+                values is EffectRenderValues { ClippedText: { } clipped }
+                    ? clipped
+                    : Array.Empty<ClippedTextOccurrence>();
 
             public void Append(IReadOnlyList<MaterializedRenderValue> values)
             {
@@ -600,15 +639,19 @@ internal sealed partial class RenderRequestExecutor
             float left = whole.X + MathF.Floor((region.X - whole.X) * density) / density;
             float top = whole.Y + MathF.Floor((region.Y - whole.Y) * density) / density;
             float right = MathF.Min(whole.Right, whole.X + MathF.Ceiling((region.Right - whole.X) * density) / density);
-            float bottom = MathF.Min(whole.Bottom, whole.Y + MathF.Ceiling((region.Bottom - whole.Y) * density) / density);
+            float bottom = MathF.Min(
+                whole.Bottom,
+                whole.Y + MathF.Ceiling((region.Bottom - whole.Y) * density) / density
+            );
             return new Rect(left, top, right - left, bottom - top);
         }
 
         private FilterEffectExecutor CreateFilterEffectExecutor(
             EffectTargets targets,
             SKImageFilterBuilder builder,
-            float workingScale)
-            => new FilterEffectExecutor(
+            float workingScale
+        ) =>
+            new FilterEffectExecutor(
                 targets,
                 builder,
                 new FilterEffectExecutionSettings(_options.Intent, _options.Purpose)
@@ -617,16 +660,15 @@ internal sealed partial class RenderRequestExecutor
                     WorkingScale = workingScale,
                     MaxWorkingScale = _options.MaxWorkingScale,
                     DeviceGridOffset = _activeDeviceGridOffset,
-                    ProgramAcquirer = (target, source) => AcquireStandaloneProgram(
-                        target,
-                        source),
+                    ProgramAcquirer = (target, source) => AcquireStandaloneProgram(target, source),
                     DrawableBrushMaterializer = _drawableBrushMaterializer,
                     UseExecutorManagedCanvas = true,
                     RenderTargetLeaseSession = _targets,
                     TargetDomain = _options.TargetDomain,
                     ShaderGraphProgramAcquirer = AcquireShaderGraphProgram,
                     ShaderGraphImages = _programCaches.ShaderGraphImages,
-                });
+                }
+            );
 
         // Applies program and completes the executor's working-scale policy boundary. The program's callbacks get a
         // dependency context at the given scales, reaching target when there is one, that ends on return. Only
@@ -638,17 +680,26 @@ internal sealed partial class RenderRequestExecutor
             float workingScale,
             float maxWorkingScale,
             ImmediateCanvas? target,
-            Rect requiredOutput)
+            Rect requiredOutput
+        )
         {
-            var execution = new RenderExecutionContext(_renderDependency,
-                workingScale, maxWorkingScale, target, _cancellationToken);
+            var execution = new RenderExecutionContext(
+                _renderDependency,
+                workingScale,
+                maxWorkingScale,
+                target,
+                _cancellationToken
+            );
             executor.ExecutionContext = execution;
             try
             {
                 executor.Apply(program, requiredOutput);
                 executor.CompletePolicyBoundary(materializationRequired);
             }
-            finally { execution.End(); }
+            finally
+            {
+                execution.End();
+            }
         }
 
         private IReadOnlyList<MaterializedRenderValue> ExecuteDirectSkiaFilterMaterialization(
@@ -656,7 +707,8 @@ internal sealed partial class RenderRequestExecutor
             ImmediateCanvas currentTarget,
             FilterEffectSegmentRenderFragmentPayload payload,
             Rect requiredRegion,
-            EffectiveScale? requestedScale)
+            EffectiveScale? requestedScale
+        )
         {
             RenderFragmentReference input = fragment.Inputs[0];
             if (requiredRegion.Width == 0 || requiredRegion.Height == 0)
@@ -670,12 +722,8 @@ internal sealed partial class RenderRequestExecutor
             // capture of this value is checked against that planned density. It holds only the region the
             // request needs, which is what the density is fitted to, as the cache's identity fits it.
             float requestedDensity = requestedScale?.Value
-                ?? (fragment.EffectiveScale.IsUnbounded
-                    ? currentTarget.Density
-                    : fragment.EffectiveScale.Value);
-            EffectiveScale scale = ClampToActiveDeviceGrid(
-                requiredRegion,
-                EffectiveScale.At(requestedDensity));
+                ?? (fragment.EffectiveScale.IsUnbounded ? currentTarget.Density : fragment.EffectiveScale.Value);
+            EffectiveScale scale = ClampToActiveDeviceGrid(requiredRegion, EffectiveScale.At(requestedDensity));
             // The plan gave the replayed input this segment's demand, not the density of the buffer it is
             // drawn into, so the nested replay is checked against the former.
             EffectiveScale inputCallerScale = requestedScale ?? scale;
@@ -688,15 +736,14 @@ internal sealed partial class RenderRequestExecutor
                     requiredRegion,
                     scale,
                     fragment.Bounds,
-                    allowPreviewDrop: _previewDropEligibleMaterializations.Contains(fragment));
+                    allowPreviewDrop: _previewDropEligibleMaterializations.Contains(fragment)
+                );
                 output.TextPart = GetReplayTextPart(input);
                 using var builder = new SKImageFilterBuilder();
                 foreach (IFEItem item in payload.BoundsItems)
                     ((IFEItem_Skia)item).AcceptsDirect(builder);
 
-                using var paint = builder.HasFilter()
-                    ? new SKPaint { ImageFilter = builder.GetFilter() }
-                    : null;
+                using var paint = builder.HasFilter() ? new SKPaint { ImageFilter = builder.GetFilter() } : null;
                 using var canvas = CreateValueCanvas(output);
                 using (canvas.PushTransform(output.RasterAlignmentTransform))
                 {
@@ -736,13 +783,14 @@ internal sealed partial class RenderRequestExecutor
         private MaterializedRenderValue MaterializeEffectItemTarget(
             EffectTarget target,
             RenderTarget renderTarget,
-            Rect completeBounds)
+            Rect completeBounds
+        )
         {
             if (target.PreserveImperativeRasterPlacement)
             {
-                Vector deviceGridOffset = target.Placement.DeviceBounds
-                    .ToRect(target.Placement.Scale.Value)
-                    .Position - target.Placement.RasterBounds.Position;
+                Vector deviceGridOffset =
+                    target.Placement.DeviceBounds.ToRect(target.Placement.Scale.Value).Position
+                    - target.Placement.RasterBounds.Position;
                 return CreateOwnedEffectItemValue(
                     target,
                     renderTarget,
@@ -751,13 +799,16 @@ internal sealed partial class RenderRequestExecutor
                     target.Placement.DeviceBounds,
                     deviceGridOffset,
                     completeBounds,
-                    preserveImperativeRasterPlacement: true);
+                    preserveImperativeRasterPlacement: true
+                );
             }
 
             Rect canonicalRasterBounds = target.Allocation.RasterBounds;
             PixelRect semanticDeviceBounds = target.Allocation.ToDevice(target.Bounds);
-            if (target.Placement.RasterBounds == canonicalRasterBounds
-                && target.Placement.DeviceBounds.Contains(semanticDeviceBounds))
+            if (
+                target.Placement.RasterBounds == canonicalRasterBounds
+                && target.Placement.DeviceBounds.Contains(semanticDeviceBounds)
+            )
             {
                 return CreateOwnedEffectItemValue(
                     target,
@@ -766,7 +817,8 @@ internal sealed partial class RenderRequestExecutor
                     target.Placement.Scale,
                     target.Placement.DeviceBounds,
                     target.Allocation.DeviceGridOffset,
-                    completeBounds: completeBounds);
+                    completeBounds: completeBounds
+                );
             }
 
             return CreateNormalizedValue(
@@ -776,7 +828,8 @@ internal sealed partial class RenderRequestExecutor
                 target.Placement.Scale,
                 target.Allocation.DeviceGridOffset,
                 completeBounds,
-                addRasterApron: false);
+                addRasterApron: false
+            );
         }
 
         private static MaterializedRenderValue CreateOwnedEffectItemValue(
@@ -787,7 +840,8 @@ internal sealed partial class RenderRequestExecutor
             PixelRect deviceBounds,
             Vector deviceGridOffset,
             Rect? completeBounds = null,
-            bool preserveImperativeRasterPlacement = false)
+            bool preserveImperativeRasterPlacement = false
+        )
         {
             EffectTargetRenderTargetLease? renderTargetLease = effectTarget.TakeRenderTargetLease();
             if (renderTargetLease is null)
@@ -799,7 +853,8 @@ internal sealed partial class RenderRequestExecutor
                     deviceBounds,
                     deviceGridOffset,
                     completeBounds,
-                    preserveImperativeRasterPlacement);
+                    preserveImperativeRasterPlacement
+                );
             }
 
             try
@@ -811,7 +866,8 @@ internal sealed partial class RenderRequestExecutor
                     deviceBounds,
                     deviceGridOffset,
                     completeBounds,
-                    preserveImperativeRasterPlacement);
+                    preserveImperativeRasterPlacement
+                );
             }
             catch
             {
@@ -819,6 +875,5 @@ internal sealed partial class RenderRequestExecutor
                 throw;
             }
         }
-
     }
 }

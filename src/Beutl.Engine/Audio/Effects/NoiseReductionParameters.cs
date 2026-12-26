@@ -33,16 +33,18 @@ internal static class NoiseReductionParameters
         float reductionDb,
         float sensitivityDb,
         float smoothing,
-        float adaptationSeconds)
+        float adaptationSeconds
+    )
     {
         return new NoiseReductionSettings(
             ClampFinite(reductionDb, DefaultReductionDb, MinReductionDb, MaxReductionDb),
             ClampFinite(sensitivityDb, DefaultSensitivityDb, MinSensitivityDb, MaxSensitivityDb),
             ClampFinite(smoothing, DefaultSmoothing, MinSmoothing, MaxSmoothing),
-            ClampFinite(adaptationSeconds, DefaultAdaptationSeconds, MinAdaptationSeconds, MaxAdaptationSeconds));
+            ClampFinite(adaptationSeconds, DefaultAdaptationSeconds, MinAdaptationSeconds, MaxAdaptationSeconds)
+        );
     }
 
     // Math.Clamp keeps NaN, which would poison every later frame's gains.
-    private static float ClampFinite(float value, float fallback, float min, float max)
-        => float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
+    private static float ClampFinite(float value, float fallback, float min, float max) =>
+        float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 }

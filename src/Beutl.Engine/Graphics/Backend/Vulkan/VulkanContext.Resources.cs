@@ -7,8 +7,8 @@ using Image = Silk.NET.Vulkan.Image;
 
 internal sealed unsafe partial class VulkanContext
 {
-    public ITexture2D CreateTexture2D(int width, int height, TextureFormat format)
-        => CreateTexture2D(width, height, format, 1);
+    public ITexture2D CreateTexture2D(int width, int height, TextureFormat format) =>
+        CreateTexture2D(width, height, format, 1);
 
     public ITexture2D CreateTexture2D(int width, int height, TextureFormat format, int sampleCount)
     {
@@ -53,22 +53,29 @@ internal sealed unsafe partial class VulkanContext
         return 1;
     }
 
-    private static ImageUsageFlags GetSampledAttachmentUsage(TextureFormat format)
-        => (format.IsDepthFormat() ? ImageUsageFlags.DepthStencilAttachmentBit : ImageUsageFlags.ColorAttachmentBit)
-            | ImageUsageFlags.SampledBit;
+    private static ImageUsageFlags GetSampledAttachmentUsage(TextureFormat format) =>
+        (format.IsDepthFormat() ? ImageUsageFlags.DepthStencilAttachmentBit : ImageUsageFlags.ColorAttachmentBit)
+        | ImageUsageFlags.SampledBit;
 
     private SampleCountFlags GetAttachmentSampleCounts(TextureFormat format)
     {
-        Result result = Vk.GetPhysicalDeviceImageFormatProperties(PhysicalDevice, format.ToVulkanFormat(),
-            ImageType.Type2D, ImageTiling.Optimal, GetSampledAttachmentUsage(format), 0, out ImageFormatProperties properties);
+        Result result = Vk.GetPhysicalDeviceImageFormatProperties(
+            PhysicalDevice,
+            format.ToVulkanFormat(),
+            ImageType.Type2D,
+            ImageTiling.Optimal,
+            GetSampledAttachmentUsage(format),
+            0,
+            out ImageFormatProperties properties
+        );
         if (result != Result.Success)
             return 0;
 
         PhysicalDeviceLimits limits = Limits;
         if (format.IsDepthFormat())
         {
-            SampleCountFlags supported = properties.SampleCounts & limits.FramebufferDepthSampleCounts
-                & limits.SampledImageDepthSampleCounts;
+            SampleCountFlags supported =
+                properties.SampleCounts & limits.FramebufferDepthSampleCounts & limits.SampledImageDepthSampleCounts;
             return format.HasStencil() ? supported & limits.FramebufferStencilSampleCounts : supported;
         }
 
@@ -84,7 +91,8 @@ internal sealed unsafe partial class VulkanContext
         if ((GetAttachmentSampleCounts(format) & (SampleCountFlags)sampleCount) == 0)
         {
             throw new NotSupportedException(
-                $"{format} does not support {sampleCount} samples as a sampled attachment on this Vulkan device.");
+                $"{format} does not support {sampleCount} samples as a sampled attachment on this Vulkan device."
+            );
         }
     }
 
@@ -149,15 +157,17 @@ internal sealed unsafe partial class VulkanContext
         {
             throw new ArgumentException(
                 $"'{resource.GetType().Name}' is not a {typeof(TResource).Name} created by the Vulkan backend.",
-                parameterName);
+                parameterName
+            );
         }
 
         if (!ReferenceEquals(owned.OwnerContext, this))
         {
             throw new ArgumentException(
                 $"The {typeof(TResource).Name} was created by a different Vulkan context; its handles are only "
-                + "valid on the device that created it.",
-                parameterName);
+                    + "valid on the device that created it.",
+                parameterName
+            );
         }
 
         return owned;
@@ -167,15 +177,16 @@ internal sealed unsafe partial class VulkanContext
         IReadOnlyList<TextureFormat> colorFormats,
         TextureFormat? depthFormat,
         AttachmentLoadOp colorLoadOp = AttachmentLoadOp.Clear,
-        AttachmentLoadOp depthLoadOp = AttachmentLoadOp.Clear)
-        => CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp, 1);
+        AttachmentLoadOp depthLoadOp = AttachmentLoadOp.Clear
+    ) => CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp, 1);
 
     public IRenderPass3D CreateRenderPass3D(
         IReadOnlyList<TextureFormat> colorFormats,
         TextureFormat? depthFormat,
         AttachmentLoadOp colorLoadOp,
         AttachmentLoadOp depthLoadOp,
-        int sampleCount)
+        int sampleCount
+    )
     {
         AttachmentSampleCount.Validate(sampleCount);
         if (colorFormats.Any(static format => format.IsDepthFormat()))
@@ -198,13 +209,21 @@ internal sealed unsafe partial class VulkanContext
 
         var vulkanColorFormats = colorFormats.Select(f => f.ToVulkanFormat()).ToList();
         Format? vulkanDepthFormat = depthFormat?.ToVulkanFormat();
-        return new VulkanRenderPass3D(this, vulkanColorFormats, vulkanDepthFormat, colorLoadOp, depthLoadOp, sampleCount);
+        return new VulkanRenderPass3D(
+            this,
+            vulkanColorFormats,
+            vulkanDepthFormat,
+            colorLoadOp,
+            depthLoadOp,
+            sampleCount
+        );
     }
 
     public IFramebuffer3D CreateFramebuffer3D(
         IRenderPass3D renderPass,
         IReadOnlyList<ITexture2D> colorTextures,
-        ITexture2D? depthTexture)
+        ITexture2D? depthTexture
+    )
     {
         var vulkanRenderPass = RequireOwned<VulkanRenderPass3D>(renderPass, nameof(renderPass));
 
@@ -215,10 +234,18 @@ internal sealed unsafe partial class VulkanContext
         // budget the render-target paths fit their density into.
         foreach (ITexture2D texture in colorTextures)
             DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(
-                MaxFramebufferWidth, MaxFramebufferHeight, texture.Width, texture.Height);
+                MaxFramebufferWidth,
+                MaxFramebufferHeight,
+                texture.Width,
+                texture.Height
+            );
         if (depthTexture is not null)
             DeviceExtentLimits.ThrowIfCannotBuildFramebuffer(
-                MaxFramebufferWidth, MaxFramebufferHeight, depthTexture.Width, depthTexture.Height);
+                MaxFramebufferWidth,
+                MaxFramebufferHeight,
+                depthTexture.Width,
+                depthTexture.Height
+            );
 
         List<VulkanTexture2D> vulkanColorTextures = colorTextures
             .Select(texture => RequireOwned<VulkanTexture2D>(texture, nameof(colorTextures)))
@@ -235,29 +262,41 @@ internal sealed unsafe partial class VulkanContext
         byte[] fragmentShaderSpirv,
         DescriptorBinding[] descriptorBindings,
         VertexInputDescription vertexInput,
-        PipelineOptions? options = null)
+        PipelineOptions? options = null
+    )
     {
         var vulkanRenderPass = RequireOwned<VulkanRenderPass3D>(renderPass, nameof(renderPass));
-        var vulkanBindings = descriptorBindings
-            .Select(VulkanFlagConverter.ToVulkan)
-            .ToArray();
+        var vulkanBindings = descriptorBindings.Select(VulkanFlagConverter.ToVulkan).ToArray();
         var vulkanVertexInput = VulkanFlagConverter.ToVulkan(vertexInput);
         var pipelineOptions = options ?? PipelineOptions.Default;
-        if (pipelineOptions.Topology is PrimitiveTopology.PatchList or PrimitiveTopology.LineListAdjacency
-            or PrimitiveTopology.LineStripAdjacency or PrimitiveTopology.TriangleListAdjacency or PrimitiveTopology.TriangleStripAdjacency)
-            throw new NotSupportedException("Patch and adjacency topologies require tessellation or geometry stages supplied through a shader graph.");
+        if (
+            pipelineOptions.Topology
+            is PrimitiveTopology.PatchList
+                or PrimitiveTopology.LineListAdjacency
+                or PrimitiveTopology.LineStripAdjacency
+                or PrimitiveTopology.TriangleListAdjacency
+                or PrimitiveTopology.TriangleStripAdjacency
+        )
+            throw new NotSupportedException(
+                "Patch and adjacency topologies require tessellation or geometry stages supplied through a shader graph."
+            );
         if (pipelineOptions.Topology == PrimitiveTopology.TriangleFan && !SupportsTriangleFans)
             throw new NotSupportedException("This device does not support triangle fans.");
-        ImmutableArray<SpecializationConstant> specializationConstants =
-            SpecializationConstant.Validate(pipelineOptions.SpecializationConstants, nameof(options));
+        ImmutableArray<SpecializationConstant> specializationConstants = SpecializationConstant.Validate(
+            pipelineOptions.SpecializationConstants,
+            nameof(options)
+        );
         ValidateSpecializationConstantPrecision(specializationConstants, nameof(options));
 
-        if (!vulkanRenderPass.HasDepthAttachment
-            && (pipelineOptions.DepthTestEnabled || pipelineOptions.DepthWriteEnabled))
+        if (
+            !vulkanRenderPass.HasDepthAttachment
+            && (pipelineOptions.DepthTestEnabled || pipelineOptions.DepthWriteEnabled)
+        )
         {
             throw new ArgumentException(
                 "A pipeline without a depth attachment cannot enable depth testing or depth writes.",
-                nameof(options));
+                nameof(options)
+            );
         }
 
         return new VulkanPipeline3D(
@@ -268,7 +307,8 @@ internal sealed unsafe partial class VulkanContext
             vulkanVertexInput,
             vulkanBindings,
             specializationConstants,
-            VulkanPipelineFixedFunctionState.From(pipelineOptions));
+            VulkanPipelineFixedFunctionState.From(pipelineOptions)
+        );
     }
 
     /// <summary>
@@ -280,7 +320,8 @@ internal sealed unsafe partial class VulkanContext
     /// </remarks>
     private void ValidateSpecializationConstantPrecision(
         ImmutableArray<SpecializationConstant> constants,
-        string parameterName)
+        string parameterName
+    )
     {
         foreach (SpecializationConstant constant in constants)
         {
@@ -288,16 +329,18 @@ internal sealed unsafe partial class VulkanContext
             {
                 throw new ArgumentException(
                     $"Specialization constant {constant.ConstantId} is a 64-bit integer, which this Vulkan "
-                    + "device does not support (shaderInt64).",
-                    parameterName);
+                        + "device does not support (shaderInt64).",
+                    parameterName
+                );
             }
 
             if (constant.RequiresShaderFloat64 && !SupportsShaderFloat64)
             {
                 throw new ArgumentException(
                     $"Specialization constant {constant.ConstantId} is a 64-bit float, which this Vulkan "
-                    + "device does not support (shaderFloat64).",
-                    parameterName);
+                        + "device does not support (shaderFloat64).",
+                    parameterName
+                );
             }
         }
     }
@@ -305,21 +348,21 @@ internal sealed unsafe partial class VulkanContext
     public IDescriptorSet CreateDescriptorSet(IPipeline3D pipeline, DescriptorPoolSize[] poolSizes)
     {
         var vulkanPipeline = RequireOwned<VulkanPipeline3D>(pipeline, nameof(pipeline));
-        var vulkanPoolSizes = poolSizes
-            .Select(VulkanFlagConverter.ToVulkan)
-            .ToArray();
+        var vulkanPoolSizes = poolSizes.Select(VulkanFlagConverter.ToVulkan).ToArray();
         return new VulkanDescriptorSet(
             this,
             vulkanPipeline.DescriptorSetLayoutHandle,
             vulkanPipeline.DescriptorBindings,
-            vulkanPoolSizes);
+            vulkanPoolSizes
+        );
     }
 
     public ISampler CreateSampler(
         SamplerFilter minFilter = SamplerFilter.Linear,
         SamplerFilter magFilter = SamplerFilter.Linear,
         SamplerAddressMode addressModeU = SamplerAddressMode.ClampToEdge,
-        SamplerAddressMode addressModeV = SamplerAddressMode.ClampToEdge)
+        SamplerAddressMode addressModeV = SamplerAddressMode.ClampToEdge
+    )
     {
         return new VulkanSampler(this, minFilter, magFilter, addressModeU, addressModeV);
     }
@@ -327,8 +370,8 @@ internal sealed unsafe partial class VulkanContext
     /// <summary>
     /// Finds a suitable memory type for the given requirements.
     /// </summary>
-    public uint FindMemoryType(uint typeFilter, MemoryPropertyFlags properties)
-        => VulkanPhysicalDeviceQueries.FindMemoryType(Vk, PhysicalDevice, typeFilter, properties);
+    public uint FindMemoryType(uint typeFilter, MemoryPropertyFlags properties) =>
+        VulkanPhysicalDeviceQueries.FindMemoryType(Vk, PhysicalDevice, typeFilter, properties);
 
     /// <summary>
     /// Creates the image behind a texture: 2D and one mip level unless stated otherwise, optimal tiling and
@@ -349,7 +392,8 @@ internal sealed unsafe partial class VulkanContext
         ImageType imageType = ImageType.Type2D,
         uint depth = 1,
         uint mipLevels = 1,
-        SampleCountFlags samples = SampleCountFlags.Count1Bit)
+        SampleCountFlags samples = SampleCountFlags.Count1Bit
+    )
     {
         var imageInfo = new ImageCreateInfo
         {
@@ -365,7 +409,7 @@ internal sealed unsafe partial class VulkanContext
             Tiling = ImageTiling.Optimal,
             Usage = usage,
             SharingMode = SharingMode.Exclusive,
-            InitialLayout = ImageLayout.Undefined
+            InitialLayout = ImageLayout.Undefined,
         };
 
         Image image;
@@ -385,10 +429,7 @@ internal sealed unsafe partial class VulkanContext
     /// <param name="resourceName">
     /// Names the image in the thrown message, e.g. <c>"cube map image"</c>.
     /// </param>
-    internal unsafe DeviceMemory AllocateAndBindImageMemory(
-        Image image,
-        string resourceName,
-        out ulong allocationSize)
+    internal unsafe DeviceMemory AllocateAndBindImageMemory(Image image, string resourceName, out ulong allocationSize)
     {
         var vk = Vk;
         var device = Device;
@@ -414,7 +455,7 @@ internal sealed unsafe partial class VulkanContext
         {
             SType = StructureType.MemoryAllocateInfo,
             AllocationSize = memReqs.Size,
-            MemoryTypeIndex = memoryTypeIndex
+            MemoryTypeIndex = memoryTypeIndex,
         };
 
         DeviceMemory memory;
@@ -440,12 +481,8 @@ internal sealed unsafe partial class VulkanContext
     /// Creates a view of exactly one array layer as a plain 2D image - the whole of a single-layer
     /// texture, and the shape a framebuffer attachment needs onto an array slice or a cube face.
     /// </summary>
-    internal Result TryCreateSingleLayerView(
-        Image image,
-        TextureFormat format,
-        uint arrayLayer,
-        out ImageView view)
-        => TryCreateImageView(image, format, ImageViewType.Type2D, arrayLayer, 1, out view);
+    internal Result TryCreateSingleLayerView(Image image, TextureFormat format, uint arrayLayer, out ImageView view) =>
+        TryCreateImageView(image, format, ImageViewType.Type2D, arrayLayer, 1, out view);
 
     /// <summary>
     /// Creates a view of <paramref name="layerCount"/> array layers of <paramref name="image"/>, starting at
@@ -464,7 +501,8 @@ internal sealed unsafe partial class VulkanContext
         out ImageView view,
         uint baseMipLevel = 0,
         uint levelCount = 1,
-        ImageAspectFlags? aspectMask = null)
+        ImageAspectFlags? aspectMask = null
+    )
     {
         var viewInfo = new ImageViewCreateInfo
         {
@@ -478,8 +516,8 @@ internal sealed unsafe partial class VulkanContext
                 BaseMipLevel = baseMipLevel,
                 LevelCount = levelCount,
                 BaseArrayLayer = baseArrayLayer,
-                LayerCount = layerCount
-            }
+                LayerCount = layerCount,
+            },
         };
 
         ImageView created;
@@ -501,13 +539,15 @@ internal sealed unsafe partial class VulkanContext
         ImageAspectFlags aspectMask,
         uint destinationArrayLayer,
         uint width,
-        uint height)
+        uint height
+    )
     {
         using var stagingBuffer = new VulkanBuffer(
             this,
             (ulong)data.Length,
             BufferUsage.TransferSource,
-            MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+            MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+        );
 
         stagingBuffer.Upload(data);
 
@@ -523,15 +563,21 @@ internal sealed unsafe partial class VulkanContext
                     AspectMask = aspectMask,
                     MipLevel = 0,
                     BaseArrayLayer = destinationArrayLayer,
-                    LayerCount = 1
+                    LayerCount = 1,
                 },
                 ImageOffset = new Offset3D(0, 0, 0),
-                ImageExtent = new Extent3D(width, height, 1)
+                ImageExtent = new Extent3D(width, height, 1),
             };
 
             // ReSharper disable once AccessToDisposedClosure
             Vk.CmdCopyBufferToImage(
-                cmd, stagingBuffer.Handle, destinationImage, ImageLayout.TransferDstOptimal, 1, &region);
+                cmd,
+                stagingBuffer.Handle,
+                destinationImage,
+                ImageLayout.TransferDstOptimal,
+                1,
+                &region
+            );
         });
     }
 }

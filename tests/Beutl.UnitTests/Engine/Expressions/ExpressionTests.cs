@@ -49,17 +49,24 @@ public class ExpressionTests
     [Test]
     public void ComponentExpression_TakesItsComponentOfTheValue()
     {
-        Assert.That(ComponentExpression<Size, float>.TryParse("new Size(Sin(Time) * 100, 50)", out var expressions, out string? error),
-            Is.True, error);
+        Assert.That(
+            ComponentExpression<Size, float>.TryParse(
+                "new Size(Sin(Time) * 100, 50)",
+                out var expressions,
+                out string? error
+            ),
+            Is.True,
+            error
+        );
 
         var context = TestHelper.CreateExpressionContext(MediaTime.Zero);
         Assert.Multiple(() =>
         {
             Assert.That(expressions!.Select(expression => expression.Evaluate(context)), Is.EqualTo(new[] { 0f, 50f }));
-            Assert.That(expressions!.Select(expression => expression.ExpressionString), Is.EqualTo(new[]
-            {
-                "(new Size(Sin(Time) * 100, 50)).Width", "(new Size(Sin(Time) * 100, 50)).Height"
-            }));
+            Assert.That(
+                expressions!.Select(expression => expression.ExpressionString),
+                Is.EqualTo(new[] { "(new Size(Sin(Time) * 100, 50)).Width", "(new Size(Sin(Time) * 100, 50)).Height" })
+            );
         });
     }
 
@@ -73,12 +80,20 @@ public class ExpressionTests
     [TestCase("new Point(1, 2) // the position", 1f, 2f)]
     public void ComponentExpression_ExpressionStringIsAScriptOfTheComponent(string source, float x, float y)
     {
-        Assert.That(ComponentExpression<Point, float>.TryParse(source, out var expressions, out string? error), Is.True, error);
+        Assert.That(
+            ComponentExpression<Point, float>.TryParse(source, out var expressions, out string? error),
+            Is.True,
+            error
+        );
 
         var context = TestHelper.CreateExpressionContext(MediaTime.Zero);
         var values = expressions!.Select(expression =>
         {
-            Assert.That(Expression.TryParse<float>(expression.ExpressionString, out var scalar, out string? scalarError), Is.True, scalarError);
+            Assert.That(
+                Expression.TryParse<float>(expression.ExpressionString, out var scalar, out string? scalarError),
+                Is.True,
+                scalarError
+            );
             return scalar!.Evaluate(context);
         });
         Assert.That(values, Is.EqualTo(new[] { x, y }));
@@ -87,7 +102,10 @@ public class ExpressionTests
     [Test]
     public void ComponentExpression_RejectsWhatDoesNotReturnTheValue()
     {
-        Assert.That(ComponentExpression<Size, float>.TryParse("new Point(1, 2)", out var expressions, out string? error), Is.False);
+        Assert.That(
+            ComponentExpression<Size, float>.TryParse("new Point(1, 2)", out var expressions, out string? error),
+            Is.False
+        );
         Assert.That(expressions, Is.Null);
         Assert.That(error, Does.Contain("Size"));
     }
@@ -95,7 +113,11 @@ public class ExpressionTests
     [Test]
     public void ComponentExpression_RoundTripsThroughJson()
     {
-        Assert.That(ComponentExpression<Point, float>.TryParse("new Point(1, 2)", out var expressions, out string? error), Is.True, error);
+        Assert.That(
+            ComponentExpression<Point, float>.TryParse("new Point(1, 2)", out var expressions, out string? error),
+            Is.True,
+            error
+        );
 
         var copy = Expression.CreateFromNode<float>(Expression.ToNode(expressions![1]));
 
@@ -114,8 +136,15 @@ public class ExpressionTests
     [Test]
     public void ComponentExpression_TakesEachComponentOfAVector3AndRoundTripsThroughJson()
     {
-        Assert.That(ComponentExpression<Vector3, float>.TryParse("new System.Numerics.Vector3(1, 2, 3)", out var expressions,
-            out string? error), Is.True, error);
+        Assert.That(
+            ComponentExpression<Vector3, float>.TryParse(
+                "new System.Numerics.Vector3(1, 2, 3)",
+                out var expressions,
+                out string? error
+            ),
+            Is.True,
+            error
+        );
         var context = TestHelper.CreateExpressionContext(MediaTime.Zero);
         Assert.That(expressions!.Select(expression => expression.Evaluate(context)), Is.EqualTo(new[] { 1f, 2f, 3f }));
 
@@ -137,7 +166,9 @@ public class ExpressionTests
 
         Assert.That(expression.Validate(out string? error), Is.False);
         Assert.That(error, Does.Contain("Depth"));
-        Assert.Throws<ExpressionException>(() => expression.Evaluate(TestHelper.CreateExpressionContext(MediaTime.Zero)));
+        Assert.Throws<ExpressionException>(() =>
+            expression.Evaluate(TestHelper.CreateExpressionContext(MediaTime.Zero))
+        );
     }
 
     [Test]
@@ -146,7 +177,11 @@ public class ExpressionTests
         var property = new AnimatableProperty<float>(0);
         var animation = new KeyFrameAnimation<float>();
         property.SetKeyFrameAnimation(animation);
-        Assert.That(ComponentExpression<Point, float>.TryParse("new Point(1, 2)", out var expressions, out string? error), Is.True, error);
+        Assert.That(
+            ComponentExpression<Point, float>.TryParse("new Point(1, 2)", out var expressions, out string? error),
+            Is.True,
+            error
+        );
 
         property.Expression = expressions![0];
 
@@ -191,8 +226,15 @@ public class ExpressionTests
     [Test]
     public void TryParse_WithReferenceAndGenericResults_AcceptsAssignableValues()
     {
-        Assert.That(Expression.TryParse<IEnumerable<int>>("new[] { 1, 2 }", out var expression, out string? error), Is.True, error);
-        Assert.That(expression!.Evaluate(TestHelper.CreateExpressionContext(MediaTime.Zero)), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(
+            Expression.TryParse<IEnumerable<int>>("new[] { 1, 2 }", out var expression, out string? error),
+            Is.True,
+            error
+        );
+        Assert.That(
+            expression!.Evaluate(TestHelper.CreateExpressionContext(MediaTime.Zero)),
+            Is.EqualTo(new[] { 1, 2 })
+        );
         Assert.That(Expression.TryParse<Beutl.Media.Brush>("new SolidColorBrush()", out _, out error), Is.True, error);
         Assert.That(Expression.TryParse<int?>("1", out _, out error), Is.True, error);
     }
@@ -200,7 +242,11 @@ public class ExpressionTests
     [Test]
     public void Validate_DoesNotExecuteTheScript()
     {
-        Assert.That(Expression.TryParse<float>("throw new InvalidOperationException();", out _, out string? error), Is.True, error);
+        Assert.That(
+            Expression.TryParse<float>("throw new InvalidOperationException();", out _, out string? error),
+            Is.True,
+            error
+        );
     }
 
     [Test]
@@ -267,8 +313,10 @@ public class ExpressionTests
         Assert.That(expression.Validate(out string? error), Is.False);
         Assert.That(error, Does.Contain("synchronous").And.Contain("await"));
         var context = TestHelper.CreateExpressionContext(MediaTime.Zero);
-        Assert.That(() => expression.Evaluate(context),
-            Throws.TypeOf<ExpressionException>().With.Message.Contains("synchronous"));
+        Assert.That(
+            () => expression.Evaluate(context),
+            Throws.TypeOf<ExpressionException>().With.Message.Contains("synchronous")
+        );
     }
 
     [TestCase(1)]
@@ -279,16 +327,18 @@ public class ExpressionTests
         dispatcher.Thread.IsBackground = true;
         try
         {
-            await dispatcher.InvokeAsync(() =>
-            {
-                var expression = new StringExpression<int>($"await System.Threading.Tasks.Task.Delay({delay}); 42");
-                var context = TestHelper.CreateExpressionContext(MediaTime.Zero);
+            await dispatcher
+                .InvokeAsync(() =>
+                {
+                    var expression = new StringExpression<int>($"await System.Threading.Tasks.Task.Delay({delay}); 42");
+                    var context = TestHelper.CreateExpressionContext(MediaTime.Zero);
 
-                Assert.That(() => expression.Evaluate(context), Throws.TypeOf<ExpressionException>());
-                Assert.That(expression.Validate(out string? error), Is.False);
-                Assert.That(error, Does.Contain("synchronous"));
-                Assert.That(new StringExpression<int>("21 * 2").Evaluate(context), Is.EqualTo(42));
-            }).WaitAsync(TimeSpan.FromSeconds(10));
+                    Assert.That(() => expression.Evaluate(context), Throws.TypeOf<ExpressionException>());
+                    Assert.That(expression.Validate(out string? error), Is.False);
+                    Assert.That(error, Does.Contain("synchronous"));
+                    Assert.That(new StringExpression<int>("21 * 2").Evaluate(context), Is.EqualTo(42));
+                })
+                .WaitAsync(TimeSpan.FromSeconds(10));
 
             await dispatcher.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
         }

@@ -29,6 +29,7 @@ internal sealed class OutputPresetSyncStore
     private const string JsonProperty = nameof(OutputPresetItem.Json);
     private const string NameProperty = nameof(OutputPresetItem.Name);
     private const string PresetKeyProperty = nameof(OutputPresetItem.PresetKey);
+
     // An absolute path of the PC a preset was made on with "Convert to preset". Applying a preset ignores it.
     internal const string DestinationFileProperty = "DestinationFile";
 
@@ -37,6 +38,7 @@ internal sealed class OutputPresetSyncStore
     private readonly IPreferences _preferences;
     private readonly Func<OutputPresetService> _load;
     private OutputPresetService? _service;
+
     // The synced presets as they were when the service was attached, and after each edit and replacement since.
     private Dictionary<string, JsonObject> _known = new(StringComparer.Ordinal);
 
@@ -49,10 +51,12 @@ internal sealed class OutputPresetSyncStore
     }
 
     // The app's presets. OutputPresetService.Instance attaches itself when something loads it.
-    public static OutputPresetSyncStore App { get; } = new(
-        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), OutputPresetService.FileName),
-        Preferences.Default,
-        () => OutputPresetService.Instance);
+    public static OutputPresetSyncStore App { get; } =
+        new(
+            Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), OutputPresetService.FileName),
+            Preferences.Default,
+            () => OutputPresetService.Instance
+        );
 
     // Raised with the synced presets that an edit of the user's changed. Replace does not raise it.
     public event Action<IReadOnlyList<OutputPresetSyncChange>>? Edited;
@@ -71,19 +75,20 @@ internal sealed class OutputPresetSyncStore
     {
         name = null;
         return entry is JsonObject preset
-               && !(preset[PresetKeyProperty] is JsonValue presetKey && presetKey.TryGetValue(out string? _))
-               && preset[NameProperty] is JsonValue value
-               && value.TryGetValue(out name)
-               && name is not null;
+            && !(preset[PresetKeyProperty] is JsonValue presetKey && presetKey.TryGetValue(out string? _))
+            && preset[NameProperty] is JsonValue value
+            && value.TryGetValue(out name)
+            && name is not null;
     }
 
     // Whether a value from the cloud is a preset this build can keep in the file: an extension and its settings, and no
     // PresetKey, which would make a platform preset of it.
-    internal static bool IsSyncValue([NotNullWhen(true)] JsonNode? value)
-        => value is JsonObject preset
-           && preset[ExtensionProperty] is JsonValue extension && extension.TryGetValue(out string? _)
-           && preset[JsonProperty] is JsonObject
-           && !preset.ContainsKey(PresetKeyProperty);
+    internal static bool IsSyncValue([NotNullWhen(true)] JsonNode? value) =>
+        value is JsonObject preset
+        && preset[ExtensionProperty] is JsonValue extension
+        && extension.TryGetValue(out string? _)
+        && preset[JsonProperty] is JsonObject
+        && !preset.ContainsKey(PresetKeyProperty);
 
     // The value an entry syncs as: the entry without its name, which the key has, and without the destination file.
     internal static JsonObject ToSyncValue(JsonObject entry)
@@ -104,8 +109,10 @@ internal sealed class OutputPresetSyncStore
         if (entry[JsonProperty] is JsonObject json)
         {
             json.Remove(DestinationFileProperty);
-            if (replaced?[JsonProperty] is JsonObject local
-                && local.TryGetPropertyValue(DestinationFileProperty, out JsonNode? destinationFile))
+            if (
+                replaced?[JsonProperty] is JsonObject local
+                && local.TryGetPropertyValue(DestinationFileProperty, out JsonNode? destinationFile)
+            )
             {
                 json[DestinationFileProperty] = destinationFile?.DeepClone();
             }

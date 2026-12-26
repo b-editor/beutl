@@ -18,10 +18,16 @@ public interface IRemoteTransport : IAsyncDisposable
 
 internal static class RemoteFrames
 {
-    internal static ValueTask SendAsync(IRemoteTransport transport, RemoteFrame frame, CancellationToken cancellationToken)
-        => transport.SendAsync(JsonSerializer.Serialize(frame, RemoteJson.Options), cancellationToken);
+    internal static ValueTask SendAsync(
+        IRemoteTransport transport,
+        RemoteFrame frame,
+        CancellationToken cancellationToken
+    ) => transport.SendAsync(JsonSerializer.Serialize(frame, RemoteJson.Options), cancellationToken);
 
-    internal static async Task<RemoteFrame> ReceiveAsync(IRemoteTransport transport, CancellationToken cancellationToken)
+    internal static async Task<RemoteFrame> ReceiveAsync(
+        IRemoteTransport transport,
+        CancellationToken cancellationToken
+    )
     {
         string text = await transport.ReceiveAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new RemoteProtocolException("The transport closed during the handshake.");
@@ -48,8 +54,9 @@ internal sealed class RemoteLink : IAsyncDisposable
 {
     private readonly IRemoteTransport _transport;
     private readonly RemoteCipher _cipher;
-    private readonly Channel<RemoteSessionMessage> _outgoing =
-        Channel.CreateUnbounded<RemoteSessionMessage>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<RemoteSessionMessage> _outgoing = Channel.CreateUnbounded<RemoteSessionMessage>(
+        new UnboundedChannelOptions { SingleReader = true }
+    );
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _writer;
     private int _disposed;
@@ -72,7 +79,8 @@ internal sealed class RemoteLink : IAsyncDisposable
         try
         {
             string? text = await _transport.ReceiveAsync(linked.Token).ConfigureAwait(false);
-            if (text is null) return null;
+            if (text is null)
+                return null;
             if (RemoteFrames.Parse(text) is not RemoteSealedFrame frame)
                 throw new RemoteProtocolException("Expected a sealed frame.");
             return _cipher.Open(frame);
@@ -108,25 +116,37 @@ internal sealed class RemoteLink : IAsyncDisposable
     internal async Task CloseAsync(TimeSpan flushTimeout)
     {
         _outgoing.Writer.TryComplete();
-        try { await _writer.WaitAsync(flushTimeout).ConfigureAwait(false); }
+        try
+        {
+            await _writer.WaitAsync(flushTimeout).ConfigureAwait(false);
+        }
         catch (TimeoutException) { }
         await DisposeAsync().ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
         _outgoing.Writer.TryComplete();
         _stop.Cancel();
         await _writer.ConfigureAwait(false);
-        try { await _transport.DisposeAsync().ConfigureAwait(false); }
-        finally { _cipher.Dispose(); }
+        try
+        {
+            await _transport.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _cipher.Dispose();
+        }
     }
 
     // A failed handshake owns the link once there is one, and only the transport before that.
     internal static async Task DisposeEitherAsync(RemoteLink? link, IRemoteTransport transport)
     {
-        if (link is not null) await link.DisposeAsync().ConfigureAwait(false);
-        else await transport.DisposeAsync().ConfigureAwait(false);
+        if (link is not null)
+            await link.DisposeAsync().ConfigureAwait(false);
+        else
+            await transport.DisposeAsync().ConfigureAwait(false);
     }
 }

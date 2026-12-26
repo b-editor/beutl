@@ -2,7 +2,13 @@
 
 /// <summary>The CIE 1931 xy chromaticities of a display's red, green and blue primaries.</summary>
 internal readonly record struct DisplayPrimaries(
-    float RedX, float RedY, float GreenX, float GreenY, float BlueX, float BlueY)
+    float RedX,
+    float RedY,
+    float GreenX,
+    float GreenY,
+    float BlueX,
+    float BlueY
+)
 {
     private const float D65X = 0.3127f;
     private const float D65Y = 0.3290f;

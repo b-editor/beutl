@@ -1,6 +1,5 @@
 ﻿using Avalonia.Data;
 using Avalonia.Data.Converters;
-
 using Beutl.Media.Proxy;
 
 namespace Beutl.Converters;

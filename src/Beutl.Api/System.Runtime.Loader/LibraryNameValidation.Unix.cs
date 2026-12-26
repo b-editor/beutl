@@ -10,10 +10,12 @@ namespace System.Runtime.Loader
 
         static LibraryNameVariation()
         {
-            if (OperatingSystem.IsMacOS()
+            if (
+                OperatingSystem.IsMacOS()
                 || OperatingSystem.IsMacCatalyst()
                 || OperatingSystem.IsIOS()
-                || OperatingSystem.IsTvOS())
+                || OperatingSystem.IsTvOS()
+            )
             {
                 s_libraryNameSuffix = ".dylib";
             }
@@ -28,7 +30,10 @@ namespace System.Runtime.Loader
             }
         }
 
-        internal static IEnumerable<LibraryNameVariation> DetermineLibraryNameVariations(string libName, bool isRelativePath)
+        internal static IEnumerable<LibraryNameVariation> DetermineLibraryNameVariations(
+            string libName,
+            bool isRelativePath
+        )
         {
             // This is a copy of the logic in DetermineLibNameVariations in dllimport.cpp in CoreCLR
 

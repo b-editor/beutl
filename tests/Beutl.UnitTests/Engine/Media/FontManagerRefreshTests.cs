@@ -40,8 +40,10 @@ public class FontManagerRefreshTests
         Assert.Multiple(() =>
         {
             Assert.That(fonts.Revision, Is.GreaterThan(revision));
-            Assert.That(fonts.GetTypefaces(TestFontFiles.Roboto).Select(face => face.Weight),
-                Is.EquivalentTo(new[] { FontWeight.Regular, FontWeight.Medium }));
+            Assert.That(
+                fonts.GetTypefaces(TestFontFiles.Roboto).Select(face => face.Weight),
+                Is.EquivalentTo(new[] { FontWeight.Regular, FontWeight.Medium })
+            );
             Assert.That(Resolve(fonts, FontWeight.Regular), Is.SameAs(regular));
             Assert.That(Resolve(fonts, FontWeight.Medium).FontWeight, Is.EqualTo((int)FontWeight.Medium));
         });
@@ -87,9 +89,11 @@ public class FontManagerRefreshTests
             Assert.Ignore("Windows lets nobody write to a mapped file.");
 
         string file = Path.Combine(_installed, "variable.ttf");
-        if (installedAtStartup) TestFontFiles.WriteVariable(file, 0x00010000);
+        if (installedAtStartup)
+            TestFontFiles.WriteVariable(file, 0x00010000);
         FontManager fonts = TestFontFiles.CreateManager(_installed);
-        if (!installedAtStartup) TestFontFiles.WriteVariable(file, 0x00010000);
+        if (!installedAtStartup)
+            TestFontFiles.WriteVariable(file, 0x00010000);
         Assert.That(fonts.Refresh(), Is.EqualTo(!installedAtStartup));
         Assert.That(TestFontFiles.VariableRevision(fonts), Is.EqualTo(0x00010000));
 
@@ -142,8 +146,10 @@ public class FontManagerRefreshTests
     {
         FontManager fonts = TestFontFiles.CreateManager(_installed);
 
-        File.WriteAllBytes(Path.Combine(_installed, "families.ttc"),
-            FontCollectionTests.CreateCollection("Roboto-Regular.ttf", "BeutlTestVariable.ttf"));
+        File.WriteAllBytes(
+            Path.Combine(_installed, "families.ttc"),
+            FontCollectionTests.CreateCollection("Roboto-Regular.ttf", "BeutlTestVariable.ttf")
+        );
         Assert.That(fonts.Refresh(), Is.True);
 
         Assert.Multiple(() =>
@@ -310,7 +316,9 @@ public class FontManagerRefreshTests
     [Test]
     public void FontsStayWhileTheirFolderIsAway([Values] bool trailingSeparator)
     {
-        FontManager host = TestFontFiles.CreateManager(trailingSeparator ? _installed + Path.DirectorySeparatorChar : _installed);
+        FontManager host = TestFontFiles.CreateManager(
+            trailingSeparator ? _installed + Path.DirectorySeparatorChar : _installed
+        );
         Install("Roboto-Regular.ttf");
         FontManager project = host.Fork();
         string fonts = LoadProject(project, "project");
@@ -319,7 +327,8 @@ public class FontManagerRefreshTests
         long revision = project.Revision;
         string[] folders = [_installed, Path.Combine(_root, "project")];
 
-        foreach (string folder in folders) Directory.Move(folder, folder + " away");
+        foreach (string folder in folders)
+            Directory.Move(folder, folder + " away");
         Assert.Multiple(() =>
         {
             Assert.That(project.Refresh(), Is.False);
@@ -327,7 +336,8 @@ public class FontManagerRefreshTests
             Assert.That(project.IsRegistered(TestFontFiles.Variable), Is.True);
         });
 
-        foreach (string folder in folders) Directory.Move(folder + " away", folder);
+        foreach (string folder in folders)
+            Directory.Move(folder + " away", folder);
         Assert.That(project.Refresh(), Is.False);
         Assert.That(project.Revision, Is.EqualTo(revision));
 
@@ -376,6 +386,6 @@ public class FontManagerRefreshTests
         return Path.Combine(directory, "resources", "fonts");
     }
 
-    private static SKTypeface Resolve(FontManager fonts, FontWeight weight)
-        => fonts.ResolveSkia(new Typeface(TestFontFiles.Roboto, FontStyle.Normal, weight));
+    private static SKTypeface Resolve(FontManager fonts, FontWeight weight) =>
+        fonts.ResolveSkia(new Typeface(TestFontFiles.Roboto, FontStyle.Normal, weight));
 }

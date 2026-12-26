@@ -1,5 +1,4 @@
 ﻿using System.Runtime.Versioning;
-
 using Beutl.Embedding.MediaFoundation.Decoding;
 using Beutl.Embedding.MediaFoundation.Encoding;
 using Beutl.Extensibility;
@@ -38,14 +37,18 @@ public class MFDecoderPitchTests
     {
         var controller = new MFEncodingController(Path.Combine(_directory, "bar.mp4"));
         controller.VideoSettings.UseHardwareAcceleration.Value = false;
-        controller.VideoSettings.SourceSize.Value = controller.VideoSettings.DestinationSize.Value =
-            new PixelSize(Width, Height);
+        controller.VideoSettings.SourceSize.Value = controller.VideoSettings.DestinationSize.Value = new PixelSize(
+            Width,
+            Height
+        );
         using var frames = new VerticalBarFrameProvider();
         using var samples = new SineSampleProvider(0, 0);
         await controller.Encode(frames, samples, CancellationToken.None);
 
-        using MediaReader? reader = new MFDecoderInfo(new MFDecodingExtension())
-            .Open(controller.OutputFile, new MediaOptions(MediaMode.Video));
+        using MediaReader? reader = new MFDecoderInfo(new MFDecodingExtension()).Open(
+            controller.OutputFile,
+            new MediaOptions(MediaMode.Video)
+        );
         Assert.That(reader, Is.Not.Null);
         Assert.That(reader!.VideoInfo.FrameSize, Is.EqualTo(new PixelSize(Width, Height)));
         Assert.That(reader.ReadVideo(0, out var decoded), Is.True);
@@ -104,7 +107,8 @@ public class MFDecoderPitchTests
     private static (int First, int Last) FindBar(Bitmap image, int row)
     {
         ReadOnlySpan<byte> pixels = image.GetRow(row);
-        int first = -1, last = -1;
+        int first = -1,
+            last = -1;
         for (int x = 0; x < image.Width; x++)
         {
             if (pixels[x * 4 + 1] > 128)
@@ -147,8 +151,6 @@ public class MFDecoderPitchTests
             return ValueTask.FromResult<Bitmap?>(bitmap);
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

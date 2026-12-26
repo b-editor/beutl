@@ -30,16 +30,22 @@ public sealed class AgentTabLiveStatusTests
             Assert.That(thought.IsFinished, Is.False);
             Assert.That(thought.Title, Does.StartWith(AgentStrings.ThinkingInProgress));
 
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "scene", "get_scene", "beutl"));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "scene", "get_scene", "beutl")
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => thought.IsFinished);
             Assert.That(Status(model), Is.Null, "The status showed below the tool that runs right above it.");
             Assert.That(thought.Title, Is.EqualTo(thought.Summary));
             // The row says it in the status's words, and shows the tool's name with its server once it is done.
             var tool = Tool(model, "scene");
-            Assert.That((tool.Heading, tool.ShowsServerName),
-                Is.EqualTo((string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, "get_scene"), false)));
+            Assert.That(
+                (tool.Heading, tool.ShowsServerName),
+                Is.EqualTo((string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, "get_scene"), false))
+            );
 
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, "scene", AgentToolStatus.Completed));
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, "scene", AgentToolStatus.Completed)
+            );
             await UntilThinkingAsync(model);
             Assert.That((tool.Heading, tool.ShowsServerName), Is.EqualTo(("get_scene", true)));
 
@@ -64,8 +70,8 @@ public sealed class AgentTabLiveStatusTests
         var (thread, turn, run) = await StartTurnAsync(workspace, model, end.Task);
         try
         {
-            void Think(string text, string? agent = null)
-                => workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, DateTimeOffset.UtcNow, text, agent));
+            void Think(string text, string? agent = null) =>
+                workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, DateTimeOffset.UtcNow, text, agent));
             Think("**Looking at the scene**\n\n**Choosing");
             await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentReasoningItem>().Any());
             var thought = model.Timeline.OfType<AgentReasoningItem>().Single();
@@ -73,20 +79,29 @@ public sealed class AgentTabLiveStatusTests
             Think(" fonts**\nThe title needs a **serif** one.\n\n");
             await HeadlessTestHelpers.WaitUntilAsync(() => thought.Heading == "Choosing fonts");
             Assert.That(thought.Title, Does.StartWith("Choosing fonts… "));
-            Assert.That(thought.PlainText, Is.EqualTo("Looking at the scene\n\nChoosing fonts\nThe title needs a **serif** one."));
+            Assert.That(
+                thought.PlainText,
+                Is.EqualTo("Looking at the scene\n\nChoosing fonts\nThe title needs a **serif** one.")
+            );
 
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "worker", "spawnAgent", Subagent: new()));
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "worker", "spawnAgent", Subagent: new())
+            );
             await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentToolItem>().Any());
             Think("**Checking the", "worker");
             Think(" opening frame**", "worker");
-            await HeadlessTestHelpers.WaitUntilAsync(() => Tool(model, "worker").WorkPreview == "Checking the opening frame");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                Tool(model, "worker").WorkPreview == "Checking the opening frame"
+            );
             Assert.That(thought.Title, Is.EqualTo(thought.Summary));
 
             Think("**It** is **not** a heading.\n**Nor** is **this**");
             await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentReasoningItem>().Count() == 2);
             var prose = model.Timeline.OfType<AgentReasoningItem>().Last();
-            Assert.That((prose.Heading, prose.PlainText),
-                Is.EqualTo(((string?)null, "**It** is **not** a heading.\n**Nor** is **this**")));
+            Assert.That(
+                (prose.Heading, prose.PlainText),
+                Is.EqualTo(((string?)null, "**It** is **not** a heading.\n**Nor** is **this**"))
+            );
             Assert.That(prose.Title, Does.StartWith(AgentStrings.ThinkingInProgress));
         }
         finally
@@ -145,7 +160,9 @@ public sealed class AgentTabLiveStatusTests
 
             model.Prompt = "Keep the music.";
             await model.SendAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.DisplayTimeline.OfType<AgentTurnWorkItem>().Count() == 2);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.DisplayTimeline.OfType<AgentTurnWorkItem>().Count() == 2
+            );
             var before = model.DisplayTimeline.OfType<AgentTurnWorkItem>().First();
             Assert.That((before.Header.IsRunning, before.IsExpanded), Is.EqualTo((false, false)));
             Assert.That(before.Entries.OfType<AgentToolItem>().Single().IsInProgress, Is.True);
@@ -200,7 +217,10 @@ public sealed class AgentTabLiveStatusTests
 
     // Sends a message, and returns once the agent has its turn, which lasts until end is done.
     private static async Task<(Guid Thread, Guid Turn, Task Run)> StartTurnAsync(
-        AgentTabTestWorkspace workspace, AgentTabViewModel model, Task end)
+        AgentTabTestWorkspace workspace,
+        AgentTabViewModel model,
+        Task end
+    )
     {
         var started = new TaskCompletionSource<AgentTurnRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
         workspace.Bridge.Script = (request, ct) =>
@@ -211,16 +231,18 @@ public sealed class AgentTabLiveStatusTests
         model.Prompt = "Check the cut.";
         Task run = model.SendAsync();
         AgentTurnRequest request = await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await HeadlessTestHelpers.WaitUntilAsync(() => model.DisplayTimeline.OfType<AgentTurnWorkItem>().Any(section => section.Header.IsRunning));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            model.DisplayTimeline.OfType<AgentTurnWorkItem>().Any(section => section.Header.IsRunning)
+        );
         return (request.ThreadId, request.TurnId, run);
     }
 
     // What the status at the end of the timeline says, or null when it is not there.
-    private static AgentLiveStatus? Status(AgentTabViewModel model)
-        => model.DisplayTimeline.LastOrDefault() is AgentLiveStatusItem { Status: { } status } ? status : null;
+    private static AgentLiveStatus? Status(AgentTabViewModel model) =>
+        model.DisplayTimeline.LastOrDefault() is AgentLiveStatusItem { Status: { } status } ? status : null;
 
-    private static AgentToolItem Tool(AgentTabViewModel model, string id)
-        => model.Timeline.OfType<AgentToolItem>().Single(tool => tool.ToolCallId == id);
+    private static AgentToolItem Tool(AgentTabViewModel model, string id) =>
+        model.Timeline.OfType<AgentToolItem>().Single(tool => tool.ToolCallId == id);
 
     private static async Task UntilGoneAsync(AgentTabViewModel model)
     {
@@ -235,11 +257,15 @@ public sealed class AgentTabLiveStatusTests
     }
 
     // With or without the time that has gone by since the agent began to think.
-    private static Task UntilThinkingAsync(AgentTabViewModel model)
-        => UntilSaysAsync(model, text => text.StartsWith(AgentStrings.ThinkingInProgress, StringComparison.Ordinal), "that the agent thinks");
+    private static Task UntilThinkingAsync(AgentTabViewModel model) =>
+        UntilSaysAsync(
+            model,
+            text => text.StartsWith(AgentStrings.ThinkingInProgress, StringComparison.Ordinal),
+            "that the agent thinks"
+        );
 
-    private static Task UntilSaysAsync(AgentTabViewModel model, string text)
-        => UntilSaysAsync(model, said => said == text, $"\"{text}\"");
+    private static Task UntilSaysAsync(AgentTabViewModel model, string text) =>
+        UntilSaysAsync(model, said => said == text, $"\"{text}\"");
 
     private static async Task UntilSaysAsync(AgentTabViewModel model, Func<string, bool> says, string expected)
     {

@@ -7,7 +7,6 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using Avalonia.Threading;
-
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
@@ -21,7 +20,12 @@ public sealed class ElementScopeView : Panel
     private const double CornerRadius = 6;
     private const double FitButtonHeight = 28;
 
-    private readonly Rectangle _box = new() { RadiusX = CornerRadius, RadiusY = CornerRadius, StrokeThickness = 1.5 };
+    private readonly Rectangle _box = new()
+    {
+        RadiusX = CornerRadius,
+        RadiusY = CornerRadius,
+        StrokeThickness = 1.5,
+    };
     private readonly TextBlock _dropHint = new()
     {
         Text = Strings.Group_DropHere,
@@ -44,7 +48,12 @@ public sealed class ElementScopeView : Panel
             Spacing = 8,
             Children =
             {
-                new FluentIcon { Icon = FluentIcons.Common.Icon.ArrowMinimize, FontSize = 14, VerticalAlignment = VerticalAlignment.Center },
+                new FluentIcon
+                {
+                    Icon = FluentIcons.Common.Icon.ArrowMinimize,
+                    FontSize = 14,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
                 new TextBlock { Text = Strings.Group_FitToContent, VerticalAlignment = VerticalAlignment.Center },
             },
         },
@@ -71,7 +80,10 @@ public sealed class ElementScopeView : Panel
         IObservable<ElementScopeViewModel?> dataContext = this.GetObservable(DataContextProperty)
             .Select(v => v as ElementScopeViewModel);
 
-        Bind(MarginProperty, dataContext.Select(v => v?.Margin ?? Observable.ReturnThenNever((Thickness)default)).Switch());
+        Bind(
+            MarginProperty,
+            dataContext.Select(v => v?.Margin ?? Observable.ReturnThenNever((Thickness)default)).Switch()
+        );
         Bind(WidthProperty, dataContext.Select(v => v?.Width ?? Observable.ReturnThenNever(0d)).Switch());
         Bind(HeightProperty, dataContext.Select(v => v?.Height ?? Observable.ReturnThenNever(0d)).Switch());
     }
@@ -86,8 +98,13 @@ public sealed class ElementScopeView : Panel
             _viewModel.AnimationRequested = OnAnimationRequested;
 
             ElementViewModel parent = viewModel.Parent;
-            parent.Color.CombineLatest(parent.Group, parent.IsGroupHighlighted, (_, _, _) => System.Reactive.Unit.Default)
-                .Merge(parent.IsSelected.CombineLatest(parent.IsEditable, parent.IsEnabled, (_, _, _) => System.Reactive.Unit.Default))
+            parent
+                .Color.CombineLatest(parent.Group, parent.IsGroupHighlighted, (_, _, _) => System.Reactive.Unit.Default)
+                .Merge(
+                    parent.IsSelected.CombineLatest(parent.IsEditable, parent.IsEnabled, (_, _, _) =>
+                        System.Reactive.Unit.Default
+                    )
+                )
                 .Subscribe(_ => UpdateBox())
                 .DisposeWith(_disposables);
         }
@@ -100,14 +117,18 @@ public sealed class ElementScopeView : Panel
 
     private void UpdateBox()
     {
-        if (_viewModel?.Parent is not { } parent) return;
+        if (_viewModel?.Parent is not { } parent)
+            return;
 
         Color color = parent.Color.Value;
         bool highlighted = parent.IsGroupHighlighted.Value;
         _box.Fill = new ImmutableSolidColorBrush(color, highlighted ? 0.24 : 0.12);
-        _box.Stroke = highlighted && this.TryFindResource("TextControlForeground", ActualThemeVariant, out object? found) && found is IBrush brush
-            ? brush
-            : new ImmutableSolidColorBrush(color, 0.75);
+        _box.Stroke =
+            highlighted
+            && this.TryFindResource("TextControlForeground", ActualThemeVariant, out object? found)
+            && found is IBrush brush
+                ? brush
+                : new ImmutableSolidColorBrush(color, 0.75);
         GroupBoxLayout? group = parent.Group.Value;
         _box.StrokeDashArray = group is { ShowsDropRow: true } ? [2, 2] : null;
         _dropHint.IsVisible = group is { ShowsDropRow: true };
@@ -119,19 +140,23 @@ public sealed class ElementScopeView : Panel
     // Keeps the hint and the button in the middle of the part on screen; a group can be much longer.
     internal void SetViewport(Rect viewport)
     {
-        if (_viewport == viewport) return;
+        if (_viewport == viewport)
+            return;
         _viewport = viewport;
-        if (_dropHint.IsVisible || _fit.IsVisible) InvalidateArrange();
+        if (_dropHint.IsVisible || _fit.IsVisible)
+            InvalidateArrange();
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         _box.Arrange(new Rect(finalSize));
-        if (_viewModel is not { Parent: { Group.Value: { } group } parent }) return finalSize;
+        if (_viewModel is not { Parent: { Group.Value: { } group } parent })
+            return finalSize;
 
         double left = Math.Clamp(_viewport.Left - Margin.Left, 0, finalSize.Width);
         double right = Math.Clamp(_viewport.Right - Margin.Left, left, finalSize.Width);
-        if (right == left) (left, right) = (0, finalSize.Width);
+        if (right == left)
+            (left, right) = (0, finalSize.Width);
         TimelineTabViewModel timeline = parent.Timeline;
         // The rows of an empty group are all spare, but the hint has the first one while the button is there.
         double spareTop = GetRowTop((group.ShowsDropRow ? 1 : group.ContentRows) + 1);
@@ -154,15 +179,20 @@ public sealed class ElementScopeView : Panel
         return finalSize;
 
         // From the top of the bar, whose row is higher while it shows animations.
-        double GetRowTop(int row) => timeline.CalculateLayerTop(group.Layer + row) - timeline.CalculateLayerTop(group.Layer);
+        double GetRowTop(int row) =>
+            timeline.CalculateLayerTop(group.Layer + row) - timeline.CalculateLayerTop(group.Layer);
     }
 
     private void OnFitClick(object? sender, RoutedEventArgs e)
     {
-        if (_viewModel?.Parent is { } parent) parent.Timeline.FitGroupToContent(parent.Model);
+        if (_viewModel?.Parent is { } parent)
+            parent.Timeline.FitGroupToContent(parent.Model);
     }
 
-    private async Task OnAnimationRequested((Thickness Margin, double Width, double Height) args, CancellationToken token)
+    private async Task OnAnimationRequested(
+        (Thickness Margin, double Width, double Height) args,
+        CancellationToken token
+    )
     {
         await Dispatcher.UIThread.InvokeAsync(async () =>
         {
@@ -177,7 +207,8 @@ public sealed class ElementScopeView : Panel
                     new Setter(MarginProperty, args.Margin),
                     new Setter(WidthProperty, args.Width),
                     new Setter(HeightProperty, args.Height),
-                ]);
+                ]
+            );
 
             await animation.RunAsync(this, token);
         });

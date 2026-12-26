@@ -14,7 +14,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 
 // A row of the list: an input with the ordinary editor of its value, whose services it gives.
-internal sealed class SceneInputItemViewModel : IServiceProvider, ISceneInputCommands, INotifyPropertyChanged, IDisposable
+internal sealed class SceneInputItemViewModel
+    : IServiceProvider,
+        ISceneInputCommands,
+        INotifyPropertyChanged,
+        IDisposable
 {
     private readonly IEditorContext _editorContext;
     private readonly Scene _scene;
@@ -45,7 +49,8 @@ internal sealed class SceneInputItemViewModel : IServiceProvider, ISceneInputCom
     public void Rename(string? name)
     {
         name = name?.Trim();
-        if (_disposed || string.IsNullOrEmpty(name) || name == Input.Name.Value) return;
+        if (_disposed || string.IsNullOrEmpty(name) || name == Input.Name.Value)
+            return;
 
         Input.Name.Value = name;
         _editorContext.GetService<HistoryManager>()?.Commit(CommandNames.RenameSceneInput);
@@ -53,7 +58,8 @@ internal sealed class SceneInputItemViewModel : IServiceProvider, ISceneInputCom
 
     public void Delete()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         MediaTime time = _editorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero;
         IReadOnlyList<Element> locked = SceneInputOperations.Delete(_scene, Input, time);
@@ -64,9 +70,12 @@ internal sealed class SceneInputItemViewModel : IServiceProvider, ISceneInputCom
         }
 
         string names = string.Join(", ", locked.Select(SceneInputConnectionViewModel.GetElementLabel).Distinct());
-        _editorContext.GetService<INotificationService>()?.ShowWarning(
-            Strings.SceneInputs,
-            string.Format(CultureInfo.CurrentCulture, MessageStrings.SceneInput_LockedConnections, names));
+        _editorContext
+            .GetService<INotificationService>()
+            ?.ShowWarning(
+                Strings.SceneInputs,
+                string.Format(CultureInfo.CurrentCulture, MessageStrings.SceneInput_LockedConnections, names)
+            );
     }
 
     public SceneInputConnectionsViewModel CreateConnections() => new(_editorContext, _scene, Input);
@@ -98,9 +107,16 @@ internal sealed class SceneInputItemViewModel : IServiceProvider, ISceneInputCom
     private PropertyEditorViewModel? CreateEditor()
     {
         IReadOnlyList<IProperty> properties = Input.GetValueProperties();
-        if (Input.Holder.Value is not { } holder || properties.Count == 0
-            || CoreObjectPropertyEditorBuilder.CreateRow(properties, holder, _editorContext.GetService<ExtensionProvider>())
-                is not { } editor)
+        if (
+            Input.Holder.Value is not { } holder
+            || properties.Count == 0
+            || CoreObjectPropertyEditorBuilder.CreateRow(
+                properties,
+                holder,
+                _editorContext.GetService<ExtensionProvider>()
+            )
+                is not { } editor
+        )
         {
             return null;
         }
@@ -112,7 +128,8 @@ internal sealed class SceneInputItemViewModel : IServiceProvider, ISceneInputCom
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         Input.Holder.ValueChanged -= OnHolderChanged;
         Input.PropertyNames.CollectionChanged -= OnPropertyNamesChanged;

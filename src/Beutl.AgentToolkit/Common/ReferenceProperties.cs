@@ -16,14 +16,17 @@ internal static class ReferenceProperties
         TypeUnloadNotifier.TypesUnloading += Evict;
     }
 
-    public static ReferencePropertyDescriptor? Describe(IProperty property)
-        => property is IExpressionProperty { IsReference: true }
-            ? new ReferencePropertyDescriptor(property.Name, Nullable.GetUnderlyingType(property.ValueType) ?? property.ValueType)
+    public static ReferencePropertyDescriptor? Describe(IProperty property) =>
+        property is IExpressionProperty { IsReference: true }
+            ? new ReferencePropertyDescriptor(
+                property.Name,
+                Nullable.GetUnderlyingType(property.ValueType) ?? property.ValueType
+            )
             : null;
 
     // Null for a type without a public parameterless constructor: only an instance of it can tell.
-    public static IReadOnlyList<ReferencePropertyDescriptor>? ForOwner(Type ownerType)
-        => s_byOwnerType.GetValue(ownerType, static type =>
+    public static IReadOnlyList<ReferencePropertyDescriptor>? ForOwner(Type ownerType) =>
+        s_byOwnerType.GetValue(ownerType, static type =>
         {
             if (type.IsAbstract || !typeof(EngineObject).IsAssignableFrom(type))
             {
@@ -38,8 +41,8 @@ internal static class ReferenceProperties
             return Activator.CreateInstance(type) is EngineObject engineObject ? Of(engineObject) : [];
         });
 
-    public static ReferencePropertyDescriptor[] Of(EngineObject obj)
-        => [.. obj.Properties.Select(Describe).OfType<ReferencePropertyDescriptor>()];
+    public static ReferencePropertyDescriptor[] Of(EngineObject obj) =>
+        [.. obj.Properties.Select(Describe).OfType<ReferencePropertyDescriptor>()];
 
     private static void Evict(Type[] types)
     {

@@ -48,7 +48,11 @@ public class ProxyPresetDefinitionsTests
         Assert.Multiple(() =>
         {
             Assert.That(changed, Is.True, "Unregister must report a change when the value was overridden.");
-            Assert.That(ProxyPresetDefinitions.Get(ProxyPreset.Quarter).Crf, Is.EqualTo(26), "Built-in Quarter CRF is 26.");
+            Assert.That(
+                ProxyPresetDefinitions.Get(ProxyPreset.Quarter).Crf,
+                Is.EqualTo(26),
+                "Built-in Quarter CRF is 26."
+            );
             Assert.That(ProxyPresetDefinitions.Get(ProxyPreset.Quarter).Preset, Is.EqualTo("fast"));
         });
     }
@@ -103,14 +107,25 @@ public class ProxyPresetDefinitionsTests
         IReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters> snapshot = ProxyPresetDefinitions.All;
         int countBefore = snapshot.Count;
 
-        ProxyPresetDefinitions.Register(ProxyPreset.Quarter, new ProxyEncodeParameters(0.25f, 30, 1280, "fastdecode", "veryfast"));
+        ProxyPresetDefinitions.Register(
+            ProxyPreset.Quarter,
+            new ProxyEncodeParameters(0.25f, 30, 1280, "fastdecode", "veryfast")
+        );
         IReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters> snapshotAfter = ProxyPresetDefinitions.All;
 
         Assert.Multiple(() =>
         {
             Assert.That(snapshot.Count, Is.EqualTo(countBefore), "the earlier snapshot must not mutate.");
-            Assert.That(snapshotAfter[ProxyPreset.Quarter].Crf, Is.EqualTo(30), "a fresh snapshot reflects the override.");
-            Assert.That(snapshot[ProxyPreset.Quarter].Crf, Is.EqualTo(26), "the earlier snapshot still shows the built-in value.");
+            Assert.That(
+                snapshotAfter[ProxyPreset.Quarter].Crf,
+                Is.EqualTo(30),
+                "a fresh snapshot reflects the override."
+            );
+            Assert.That(
+                snapshot[ProxyPreset.Quarter].Crf,
+                Is.EqualTo(26),
+                "the earlier snapshot still shows the built-in value."
+            );
         });
     }
 
@@ -121,18 +136,23 @@ public class ProxyPresetDefinitionsTests
         var fast = new ProxyEncodeParameters(0.25f, 26, 1280, "fastdecode", "fast");
         var results = new System.Collections.Concurrent.ConcurrentBag<Exception?>();
 
-        var tasks = Enumerable.Range(0, 32).Select(i => Task.Run(() =>
-        {
-            try
-            {
-                ProxyPresetDefinitions.Register(ProxyPreset.Quarter, i % 2 == 0 ? slow : fast);
-                _ = ProxyPresetDefinitions.Get(ProxyPreset.Quarter);
-            }
-            catch (Exception ex)
-            {
-                results.Add(ex);
-            }
-        })).ToArray();
+        var tasks = Enumerable
+            .Range(0, 32)
+            .Select(i =>
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        ProxyPresetDefinitions.Register(ProxyPreset.Quarter, i % 2 == 0 ? slow : fast);
+                        _ = ProxyPresetDefinitions.Get(ProxyPreset.Quarter);
+                    }
+                    catch (Exception ex)
+                    {
+                        results.Add(ex);
+                    }
+                })
+            )
+            .ToArray();
 
         Task.WaitAll(tasks);
 

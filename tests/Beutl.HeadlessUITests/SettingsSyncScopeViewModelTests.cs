@@ -60,11 +60,16 @@ public sealed class SettingsSyncScopeViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(scope.SelectedOption.Value!.Scope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
-            Assert.That(scope.Options.Select(option => option.Label.Value), Is.EqualTo(new[]
-            {
-                SettingsStrings.SettingsScope_AllEnvironments,
-                string.Format(SettingsStrings.SettingsScope_ThisEnvironment, process.Service.EnvironmentName),
-            }));
+            Assert.That(
+                scope.Options.Select(option => option.Label.Value),
+                Is.EqualTo(
+                    new[]
+                    {
+                        SettingsStrings.SettingsScope_AllEnvironments,
+                        string.Format(SettingsStrings.SettingsScope_ThisEnvironment, process.Service.EnvironmentName),
+                    }
+                )
+            );
             Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
         });
 
@@ -145,7 +150,8 @@ public sealed class SettingsSyncScopeViewModelTests
         scope.SelectedOption.Value = scope.Options[1];
         string sentence = string.Format(
             SettingsStrings.SettingsScope_ApplyChangesTo,
-            string.Format(SettingsStrings.SettingsScope_ThisEnvironment, process.Service.EnvironmentName));
+            string.Format(SettingsStrings.SettingsScope_ThisEnvironment, process.Service.EnvironmentName)
+        );
         Assert.That(scope.Sentence.Value, Is.EqualTo(sentence));
 
         scope.SelectedOption.Value = null;
@@ -212,7 +218,11 @@ public sealed class SettingsSyncScopeViewModelTests
         first.SelectedOption.Value = first.Options[1];
         SettingsSyncScopeViewModel second = Open(process);
         await HeadlessTestHelpers.WaitUntilAsync(() => second.IsSyncOn.Value);
-        Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments), "The second opened last.");
+        Assert.That(
+            process.Service.EditScope,
+            Is.EqualTo(SettingsSyncEditScope.AllEnvironments),
+            "The second opened last."
+        );
 
         // Back in the first dialog, which shows "This environment".
         first.Activate();
@@ -242,7 +252,9 @@ public sealed class SettingsSyncScopeViewModelTests
         (SettingsSyncTestProcess first, SettingsSyncTestProcess second) = await LaunchTwoAsync();
         // Both environments have their own value, which only "This environment" or a split gives.
         await first.Service.SplitForThisEnvironmentAsync(Key);
-        await SplitAsync(second, () => second.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large);
+        await SplitAsync(second, () =>
+            second.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large
+        );
         Assert.That(CloudOwnValue(Key, first.EnvironmentId)!.GetValue<int>(), Is.EqualTo((int)TimelineLayerSize.Small));
 
         SettingsSyncScopeViewModel scope = Open(first);
@@ -255,18 +267,30 @@ public sealed class SettingsSyncScopeViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(CloudSlots(Key)["default"]!.GetValue<int>(), Is.EqualTo((int)TimelineLayerSize.Medium));
-            Assert.That(CloudOwnValue(Key, first.EnvironmentId), Is.Null, "The edit applies here too, so the own value goes.");
-            Assert.That(CloudOwnValue(Key, second.EnvironmentId)!.GetValue<int>(), Is.EqualTo((int)TimelineLayerSize.Large),
-                "Another environment keeps its own value.");
+            Assert.That(
+                CloudOwnValue(Key, first.EnvironmentId),
+                Is.Null,
+                "The edit applies here too, so the own value goes."
+            );
+            Assert.That(
+                CloudOwnValue(Key, second.EnvironmentId)!.GetValue<int>(),
+                Is.EqualTo((int)TimelineLayerSize.Large),
+                "Another environment keeps its own value."
+            );
         });
 
         // The row's mark shows the value the other environment kept.
         SettingsSyncRowViewModel row = Row(scope, Key);
-        Assert.That(row.Sections.Value.Single().Groups.Select(Describe), Is.EqualTo(new[]
-        {
-            $"{SettingsStrings.TimelineLayerSize_Medium} | {SettingsStrings.SettingsScope_Default} | PC-1*",
-            $"{SettingsStrings.TimelineLayerSize_Large} | {SettingsStrings.SettingsScope_Environment} | PC-2",
-        }));
+        Assert.That(
+            row.Sections.Value.Single().Groups.Select(Describe),
+            Is.EqualTo(
+                new[]
+                {
+                    $"{SettingsStrings.TimelineLayerSize_Medium} | {SettingsStrings.SettingsScope_Default} | PC-1*",
+                    $"{SettingsStrings.TimelineLayerSize_Large} | {SettingsStrings.SettingsScope_Environment} | PC-2",
+                }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -275,7 +299,9 @@ public sealed class SettingsSyncScopeViewModelTests
         (SettingsSyncTestProcess first, SettingsSyncTestProcess second) = await LaunchTwoAsync();
         SettingsSyncScopeViewModel scope = Open(first);
         await HeadlessTestHelpers.WaitUntilAsync(() => scope.IsSyncOn.Value);
-        scope.SelectedOption.Value = scope.Options.Single(option => option.Scope == SettingsSyncEditScope.ThisEnvironment);
+        scope.SelectedOption.Value = scope.Options.Single(option =>
+            option.Scope == SettingsSyncEditScope.ThisEnvironment
+        );
 
         first.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
         await first.SyncAsync();
@@ -285,7 +311,11 @@ public sealed class SettingsSyncScopeViewModelTests
         {
             Assert.That(CloudSlots(SharedKey)["default"]!.GetValue<bool>(), Is.True);
             Assert.That(CloudOwnValue(SharedKey, first.EnvironmentId)!.GetValue<bool>(), Is.False);
-            Assert.That(second.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True, "The split stays on its environment.");
+            Assert.That(
+                second.Configuration.EditorConfig.SeekOnTimelineClick.Value,
+                Is.True,
+                "The split stays on its environment."
+            );
         });
     }
 
@@ -293,7 +323,8 @@ public sealed class SettingsSyncScopeViewModelTests
     [TestCase(false)]
     [TestCase(true)]
     public async Task A_per_environment_setting_is_written_as_this_environments_own_under_either_selector_value(
-        bool thisEnvironment)
+        bool thisEnvironment
+    )
     {
         SettingsSyncEditScope selected = thisEnvironment
             ? SettingsSyncEditScope.ThisEnvironment
@@ -351,10 +382,17 @@ public sealed class SettingsSyncScopeViewModelTests
 
         // A second environment that uses the default: this one's own value differs from it.
         SettingsSyncTestProcess second = Launch("PC-2");
-        second.Configuration.EditorConfig.FrameCacheMaxSize.Value = first.Configuration.EditorConfig.FrameCacheMaxSize.Value;
+        second.Configuration.EditorConfig.FrameCacheMaxSize.Value = first
+            .Configuration
+            .EditorConfig
+            .FrameCacheMaxSize
+            .Value;
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
         await first.SyncAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => shared.IsMarkVisible.Value, message: "A sync refreshes the rows.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => shared.IsMarkVisible.Value,
+            message: "A sync refreshes the rows."
+        );
         Assert.Multiple(() =>
         {
             Assert.That(shared.IsVisible.Value, Is.True);
@@ -431,13 +469,18 @@ public sealed class SettingsSyncScopeViewModelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(reads, Is.EquivalentTo(new[]
-            {
-                "state.json",
-                "outbox.json",
-                Path.Combine("documents", "settings.json"),
-                Path.Combine("documents", "environments.json"),
-            }));
+            Assert.That(
+                reads,
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "state.json",
+                        "outbox.json",
+                        Path.Combine("documents", "settings.json"),
+                        Path.Combine("documents", "environments.json"),
+                    }
+                )
+            );
             Assert.That(layerSize.IsMarkVisible.Value, Is.True);
         });
     }
@@ -461,19 +504,30 @@ public sealed class SettingsSyncScopeViewModelTests
             Assert.That(section.Key, Is.EqualTo(SharedKey));
             Assert.That(section.Title, Is.Null, "A row of one setting needs no name for it.");
             Assert.That(section.CanUseDefault, Is.False, "This environment uses the default already.");
-            Assert.That(section.Groups.Select(Describe), Is.EqualTo(new[]
-            {
-                $"{Strings.On} | {SettingsStrings.SettingsScope_Default} | PC-1*",
-                $"{Strings.Off} | {SettingsStrings.SettingsScope_Environment} | PC-2",
-                $"{Strings.On} | {SettingsStrings.SettingsScope_Environment} | PC-3",
-            }));
+            Assert.That(
+                section.Groups.Select(Describe),
+                Is.EqualTo(
+                    new[]
+                    {
+                        $"{Strings.On} | {SettingsStrings.SettingsScope_Default} | PC-1*",
+                        $"{Strings.Off} | {SettingsStrings.SettingsScope_Environment} | PC-2",
+                        $"{Strings.On} | {SettingsStrings.SettingsScope_Environment} | PC-3",
+                    }
+                )
+            );
             Assert.That(section.Groups.Select(group => group.CanSetEveryEnvironment), Is.All.True);
-            Assert.That(section.Groups[0].Environments[0].DisplayName,
-                Is.EqualTo(string.Format(SettingsStrings.SettingsScope_ThisEnvironmentMark, "PC-1")));
-            Assert.That(section.Groups.SelectMany(group => group.Environments).Select(environment => environment.Icon),
-                Is.EqualTo(new[] { Icon.Desktop, Icon.DesktopMac, Icon.DesktopTower }));
-            Assert.That(section.Groups.SelectMany(group => group.Environments).Select(environment => environment.OsName),
-                Is.EqualTo(new[] { "Windows", "macOS", "Linux" }));
+            Assert.That(
+                section.Groups[0].Environments[0].DisplayName,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsScope_ThisEnvironmentMark, "PC-1"))
+            );
+            Assert.That(
+                section.Groups.SelectMany(group => group.Environments).Select(environment => environment.Icon),
+                Is.EqualTo(new[] { Icon.Desktop, Icon.DesktopMac, Icon.DesktopTower })
+            );
+            Assert.That(
+                section.Groups.SelectMany(group => group.Environments).Select(environment => environment.OsName),
+                Is.EqualTo(new[] { "Windows", "macOS", "Linux" })
+            );
         });
 
         // From the environment with its own value: its group comes first, and it can give the value up.
@@ -486,12 +540,17 @@ public sealed class SettingsSyncScopeViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(fromSecond.CanUseDefault, Is.True);
-            Assert.That(fromSecond.Groups.Select(Describe), Is.EqualTo(new[]
-            {
-                $"{Strings.Off} | {SettingsStrings.SettingsScope_Environment} | PC-2*",
-                $"{Strings.On} | {SettingsStrings.SettingsScope_Default} | PC-1",
-                $"{Strings.On} | {SettingsStrings.SettingsScope_Environment} | PC-3",
-            }));
+            Assert.That(
+                fromSecond.Groups.Select(Describe),
+                Is.EqualTo(
+                    new[]
+                    {
+                        $"{Strings.Off} | {SettingsStrings.SettingsScope_Environment} | PC-2*",
+                        $"{Strings.On} | {SettingsStrings.SettingsScope_Default} | PC-1",
+                        $"{Strings.On} | {SettingsStrings.SettingsScope_Environment} | PC-3",
+                    }
+                )
+            );
         });
     }
 
@@ -507,7 +566,9 @@ public sealed class SettingsSyncScopeViewModelTests
         SettingsSyncTestProcess third = Launch("PC-3");
         third.Configuration.EditorConfig.FrameCacheMaxSize.Value = 512;
         await third.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
-        await SplitAsync(second, () => second.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large);
+        await SplitAsync(second, () =>
+            second.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large
+        );
         await SplitAsync(second, () => second.Configuration.ViewConfig.UseCustomAccentColor.Value = true);
         await first.SyncAsync();
 
@@ -519,30 +580,34 @@ public sealed class SettingsSyncScopeViewModelTests
         {
             Assert.That(cache.CanUseDefault, Is.False);
             Assert.That(cache.Groups.Select(group => group.CanSetEveryEnvironment), Is.All.False);
-            Assert.That(cache.Groups.Select(Describe), Is.EqualTo(new[]
-            {
-                $"2048 MB | {SettingsStrings.SettingsScope_Environment} | PC-1*, PC-2",
-                $"512 MB | {SettingsStrings.SettingsScope_Environment} | PC-3",
-            }));
+            Assert.That(
+                cache.Groups.Select(Describe),
+                Is.EqualTo(
+                    new[]
+                    {
+                        $"2048 MB | {SettingsStrings.SettingsScope_Environment} | PC-1*, PC-2",
+                        $"512 MB | {SettingsStrings.SettingsScope_Environment} | PC-3",
+                    }
+                )
+            );
         });
 
         // An enum is written as its row's choice.
         SettingsSyncValueSection layerSize = Row(scope, "Editor.TimelineLayerSize").Sections.Value.Single();
-        Assert.That(layerSize.Groups.Select(group => group.ValueText), Is.EqualTo(new[]
-        {
-            SettingsStrings.TimelineLayerSize_Small,
-            SettingsStrings.TimelineLayerSize_Large,
-        }));
+        Assert.That(
+            layerSize.Groups.Select(group => group.ValueText),
+            Is.EqualTo(new[] { SettingsStrings.TimelineLayerSize_Small, SettingsStrings.TimelineLayerSize_Large })
+        );
 
         // The accent color row edits two settings; only the one that differs is listed, under its name.
         SettingsSyncRowViewModel accent = Row(scope, "View.UseCustomAccentColor", "View.CustomAccentColor");
         Assert.Multiple(() =>
         {
             Assert.That(accent.Keys, Has.Count.EqualTo(2));
-            Assert.That(accent.Sections.Value.Select(section => (section.Key, section.Title)), Is.EqualTo(new[]
-            {
-                ("View.UseCustomAccentColor", (string?)SettingsStrings.UseCustomAccentColor),
-            }));
+            Assert.That(
+                accent.Sections.Value.Select(section => (section.Key, section.Title)),
+                Is.EqualTo(new[] { ("View.UseCustomAccentColor", (string?)SettingsStrings.UseCustomAccentColor) })
+            );
         });
     }
 
@@ -565,7 +630,11 @@ public sealed class SettingsSyncScopeViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(CloudOwnValue(SharedKey, second.EnvironmentId), Is.Null);
-            Assert.That(second.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True, "The default applies here at once.");
+            Assert.That(
+                second.Configuration.EditorConfig.SeekOnTimelineClick.Value,
+                Is.True,
+                "The default applies here at once."
+            );
             Assert.That(secondRow.IsMarkVisible.Value, Is.False);
         });
 
@@ -602,49 +671,106 @@ public sealed class SettingsSyncScopeViewModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.SeekOnTimelineClick", JsonValue.Create(true)), Is.EqualTo(Strings.On));
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.SeekOnTimelineClick", JsonValue.Create(false)), Is.EqualTo(Strings.Off));
-            Assert.That(SettingsSyncValueFormatter.Format("View.AppIcon", JsonValue.Create(2)),
-                Is.EqualTo(SettingsStrings.AppIcon_FollowTheme));
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.TimelineLayerSize", JsonValue.Create(40)),
-                Is.EqualTo(SettingsStrings.TimelineLayerSize_Medium));
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.SeekOnTimelineClick", JsonValue.Create(true)),
+                Is.EqualTo(Strings.On)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.SeekOnTimelineClick", JsonValue.Create(false)),
+                Is.EqualTo(Strings.Off)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("View.AppIcon", JsonValue.Create(2)),
+                Is.EqualTo(SettingsStrings.AppIcon_FollowTheme)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.TimelineLayerSize", JsonValue.Create(40)),
+                Is.EqualTo(SettingsStrings.TimelineLayerSize_Medium)
+            );
             // The server can write a whole number with a fraction.
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.TimelineLayerSize", JsonNode.Parse("64.0")),
-                Is.EqualTo(SettingsStrings.TimelineLayerSize_Large));
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.ToneMappingMode", JsonValue.Create(5)),
-                Is.EqualTo(SettingsStrings.ToneMappingMode_None));
-            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.ComposerSendKey", JsonValue.Create("Enter")),
-                Is.EqualTo(SettingsStrings.AiAgents_RuntimeComposerSendKeyEnter));
-            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.SteerOnSend", JsonValue.Create(true)), Is.EqualTo(AgentStrings.SteerNow));
-            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("")),
-                Is.EqualTo(SettingsStrings.AiAgents_RuntimeAuto));
-            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("claude")),
-                Is.EqualTo("Claude Code"));
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.TimelineLayerSize", JsonNode.Parse("64.0")),
+                Is.EqualTo(SettingsStrings.TimelineLayerSize_Large)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.ToneMappingMode", JsonValue.Create(5)),
+                Is.EqualTo(SettingsStrings.ToneMappingMode_None)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("AiAgent.ComposerSendKey", JsonValue.Create("Enter")),
+                Is.EqualTo(SettingsStrings.AiAgents_RuntimeComposerSendKeyEnter)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("AiAgent.SteerOnSend", JsonValue.Create(true)),
+                Is.EqualTo(AgentStrings.SteerNow)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("")),
+                Is.EqualTo(SettingsStrings.AiAgents_RuntimeAuto)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("claude")),
+                Is.EqualTo("Claude Code")
+            );
             // The name the user gave a provider of their own stays on its PC.
-            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("my-agent")),
-                Is.EqualTo("my-agent"));
-            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.DefaultReasoningEffort", JsonValue.Create("high")),
-                Is.EqualTo(AgentStrings.EffortHigh));
-            Assert.That(SettingsSyncValueFormatter.Format("Update.ExtensionUpdates", JsonValue.Create(1)),
-                Is.EqualTo(SettingsStrings.ExtensionUpdates_WithAppUpdate));
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.PreviewGuideKinds", JsonValue.Create(3)),
-                Does.Contain(Strings.PreviewGuide_TitleSafe).And.Contain(Strings.PreviewGuide_ActionSafe));
-            Assert.That(SettingsSyncValueFormatter.Format("ProxyStore.MaxTotalBytes", JsonValue.Create(53687091200L)), Is.EqualTo("50 GiB"));
-            Assert.That(SettingsSyncValueFormatter.Format("Graphics.SelectedGpuName", null), Is.EqualTo(SettingsStrings.SelectedGpu_Auto));
-            Assert.That(SettingsSyncValueFormatter.Format("Graphics.SelectedGpuName", JsonValue.Create("Radeon")), Is.EqualTo("Radeon"));
+            Assert.That(
+                SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("my-agent")),
+                Is.EqualTo("my-agent")
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("AiAgent.DefaultReasoningEffort", JsonValue.Create("high")),
+                Is.EqualTo(AgentStrings.EffortHigh)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Update.ExtensionUpdates", JsonValue.Create(1)),
+                Is.EqualTo(SettingsStrings.ExtensionUpdates_WithAppUpdate)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.PreviewGuideKinds", JsonValue.Create(3)),
+                Does.Contain(Strings.PreviewGuide_TitleSafe).And.Contain(Strings.PreviewGuide_ActionSafe)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("ProxyStore.MaxTotalBytes", JsonValue.Create(53687091200L)),
+                Is.EqualTo("50 GiB")
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Graphics.SelectedGpuName", null),
+                Is.EqualTo(SettingsStrings.SelectedGpu_Auto)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Graphics.SelectedGpuName", JsonValue.Create("Radeon")),
+                Is.EqualTo("Radeon")
+            );
             // Anything else is written as it is, and a value a newer build wrote too.
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.IdleUnloadTimeoutMinutes", JsonValue.Create(10)), Is.EqualTo("10"));
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.PreviewGuideAspectRatios", JsonValue.Create("9:16, 1:1")), Is.EqualTo("9:16, 1:1"));
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.TimelineLayerSize", JsonValue.Create(7)), Is.EqualTo("7"));
-            Assert.That(SettingsSyncValueFormatter.Format("View.CustomAccentColor", null), Is.EqualTo(SettingsStrings.SettingsScope_NotSet));
-            Assert.That(SettingsSyncValueFormatter.Format("Editor.PreviewGuideAspectRatios", JsonValue.Create("")),
-                Is.EqualTo(SettingsStrings.SettingsScope_NotSet));
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.IdleUnloadTimeoutMinutes", JsonValue.Create(10)),
+                Is.EqualTo("10")
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.PreviewGuideAspectRatios", JsonValue.Create("9:16, 1:1")),
+                Is.EqualTo("9:16, 1:1")
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.TimelineLayerSize", JsonValue.Create(7)),
+                Is.EqualTo("7")
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("View.CustomAccentColor", null),
+                Is.EqualTo(SettingsStrings.SettingsScope_NotSet)
+            );
+            Assert.That(
+                SettingsSyncValueFormatter.Format("Editor.PreviewGuideAspectRatios", JsonValue.Create("")),
+                Is.EqualTo(SettingsStrings.SettingsScope_NotSet)
+            );
         });
     }
 
-    private static string Describe(SettingsSyncValueGroup group)
-        => $"{group.ValueText} | {group.KindText} | "
-           + string.Join(", ", group.Environments.Select(environment => environment.Name + (environment.IsThisEnvironment ? "*" : "")));
+    private static string Describe(SettingsSyncValueGroup group) =>
+        $"{group.ValueText} | {group.KindText} | "
+        + string.Join(
+            ", ",
+            group.Environments.Select(environment => environment.Name + (environment.IsThisEnvironment ? "*" : ""))
+        );
 
     // The first environment on Windows, and a second on macOS that took the cloud's values. Their per-environment
     // settings are their own from the start.
@@ -702,6 +828,6 @@ public sealed class SettingsSyncScopeViewModelTests
 
     private JsonObject CloudSlots(string key) => _server.Read(Account, Settings)!["values"]![key]!.AsObject();
 
-    private JsonNode? CloudOwnValue(string key, string environmentId)
-        => _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
+    private JsonNode? CloudOwnValue(string key, string environmentId) =>
+        _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
 }

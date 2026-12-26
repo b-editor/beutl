@@ -20,12 +20,15 @@ public class OutputFileSafetyTests
         EditViewModel editor = await OpenEditorAsync();
         string destination = CreateExistingOutput(editor);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var encoder = new TestEncoder(encode: async (controller, token) =>
-        {
-            if (writePartialFile) File.WriteAllText(controller.OutputFile, "partial");
-            started.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, token);
-        });
+        var encoder = new TestEncoder(
+            encode: async (controller, token) =>
+            {
+                if (writePartialFile)
+                    File.WriteAllText(controller.OutputFile, "partial");
+                started.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+        );
         using var output = CreateOutput(editor, destination, encoder);
         using var cancellation = new CancellationTokenSource();
         Task<Exception?> execution = CaptureFailure(output.RunAsync(cancellation.Token));
@@ -51,11 +54,13 @@ public class OutputFileSafetyTests
     {
         EditViewModel editor = await OpenEditorAsync();
         string destination = CreateExistingOutput(editor);
-        var encoder = new TestEncoder(encode: (controller, _) =>
-        {
-            File.WriteAllText(controller.OutputFile, "partial");
-            throw new IOException("encoder failed after writing");
-        });
+        var encoder = new TestEncoder(
+            encode: (controller, _) =>
+            {
+                File.WriteAllText(controller.OutputFile, "partial");
+                throw new IOException("encoder failed after writing");
+            }
+        );
         using var output = CreateOutput(editor, destination, encoder);
 
         Assert.That(await CaptureFailure(output.RunAsync(CancellationToken.None)), Is.TypeOf<IOException>());
@@ -73,13 +78,15 @@ public class OutputFileSafetyTests
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(destination, mode);
         TestController? executionController = null;
-        var encoder = new TestEncoder(encode: (controller, _) =>
-        {
-            executionController = controller;
-            Assert.That(File.ReadAllText(destination), Is.EqualTo("previous complete output"));
-            File.WriteAllText(controller.OutputFile, "new");
-            return Task.CompletedTask;
-        });
+        var encoder = new TestEncoder(
+            encode: (controller, _) =>
+            {
+                executionController = controller;
+                Assert.That(File.ReadAllText(destination), Is.EqualTo("previous complete output"));
+                File.WriteAllText(controller.OutputFile, "new");
+                return Task.CompletedTask;
+            }
+        );
         using var output = CreateOutput(editor, destination, encoder);
         EncodingController settings = output.Controller.Value!;
         settings.VideoSettings.FrameRate.Value = new Rational(24, 1);
@@ -110,15 +117,20 @@ public class OutputFileSafetyTests
         EditViewModel editor = await OpenEditorAsync();
         string destination = CreateExistingOutput(editor);
         using var cancellation = new CancellationTokenSource();
-        var encoder = new TestEncoder(encode: (controller, _) =>
-        {
-            File.WriteAllText(controller.OutputFile, "completed but cancelled");
-            cancellation.Cancel();
-            return Task.CompletedTask;
-        });
+        var encoder = new TestEncoder(
+            encode: (controller, _) =>
+            {
+                File.WriteAllText(controller.OutputFile, "completed but cancelled");
+                cancellation.Cancel();
+                return Task.CompletedTask;
+            }
+        );
         using var output = CreateOutput(editor, destination, encoder);
 
-        Assert.That(await CaptureFailure(output.RunAsync(cancellation.Token)), Is.InstanceOf<OperationCanceledException>());
+        Assert.That(
+            await CaptureFailure(output.RunAsync(cancellation.Token)),
+            Is.InstanceOf<OperationCanceledException>()
+        );
         Assert.That(File.ReadAllText(destination), Is.EqualTo("previous complete output"));
         AssertNoStaging(destination);
     }
@@ -130,11 +142,13 @@ public class OutputFileSafetyTests
         string destination = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "directory.mp4");
         Directory.CreateDirectory(destination);
         File.WriteAllText(Path.Combine(destination, "keep.txt"), "keep");
-        var encoder = new TestEncoder(encode: (controller, _) =>
-        {
-            File.WriteAllText(controller.OutputFile, "new");
-            return Task.CompletedTask;
-        });
+        var encoder = new TestEncoder(
+            encode: (controller, _) =>
+            {
+                File.WriteAllText(controller.OutputFile, "new");
+                return Task.CompletedTask;
+            }
+        );
         using var output = CreateOutput(editor, destination, encoder);
 
         Assert.That(await CaptureFailure(output.RunAsync(CancellationToken.None)), Is.Not.Null);
@@ -150,7 +164,10 @@ public class OutputFileSafetyTests
     {
         await TestReset.ResetShellAsync();
         TestGpu.RequireAnyDevice();
-        string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "output-safety-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            "output-safety-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
         var scene = new Scene
         {
@@ -180,12 +197,19 @@ public class OutputFileSafetyTests
         return output;
     }
 
-    private static void AssertNoStaging(string destination)
-        => Assert.That(Directory.GetDirectories(Path.GetDirectoryName(destination)!, ".beutl-output-*"), Is.Empty);
+    private static void AssertNoStaging(string destination) =>
+        Assert.That(Directory.GetDirectories(Path.GetDirectoryName(destination)!, ".beutl-output-*"), Is.Empty);
 
     private static async Task<Exception?> CaptureFailure(Task task)
     {
-        try { await task; return null; }
-        catch (Exception ex) { return ex; }
+        try
+        {
+            await task;
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
     }
 }

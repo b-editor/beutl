@@ -13,38 +13,42 @@ internal sealed partial class RenderRequestExecutor
         private bool TryReplayEngineSourceDirect(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
-            OpaqueRenderDescription description =
-                ((OpaqueRenderFragmentPayload)fragment.Payload!).Description;
-            if (description.DirectReplay is not { } replay
+            OpaqueRenderDescription description = ((OpaqueRenderFragmentPayload)fragment.Payload!).Description;
+            if (
+                description.DirectReplay is not { } replay
                 || _activeLayerDepthCollector is not null
                 || _depthRequiredFragments.Contains(fragment)
-                || !IsSingleUseLiveContribution(fragment))
+                || !IsSingleUseLiveContribution(fragment)
+            )
             {
                 return false;
             }
 
-            bool replayAtExactReduction = description.DirectReplayAtExactIntegerReduction
+            bool replayAtExactReduction =
+                description.DirectReplayAtExactIntegerReduction
                 && RenderScaleUtilities.IsExactIntegerReduction(destination.Density);
-            float replayScale = replayAtExactReduction
-                ? destination.Density
-                : fragment.EffectiveScale.Value;
-            if (!fragment.EffectiveScale.IsUnbounded
-                && (!replayAtExactReduction && fragment.EffectiveScale.Value != destination.Density
+            float replayScale = replayAtExactReduction ? destination.Density : fragment.EffectiveScale.Value;
+            if (
+                !fragment.EffectiveScale.IsUnbounded
+                && (
+                    !replayAtExactReduction && fragment.EffectiveScale.Value != destination.Density
                     || !ImmediateCanvas.CanDrawPixelAligned(
                         fragment.Bounds,
                         replayScale,
                         PixelRect.FromRect(fragment.Bounds, replayScale).Size,
                         destination.Density,
-                        destination.Transform)))
+                        destination.Transform
+                    )
+                )
+            )
             {
                 return false;
             }
 
-            EffectiveScale outputSupply = fragment.EffectiveScale.IsUnbounded
-                ? callerScale
-                : fragment.EffectiveScale;
+            EffectiveScale outputSupply = fragment.EffectiveScale.IsUnbounded ? callerScale : fragment.EffectiveScale;
             try
             {
                 // The replay session cannot read its inputs, but materializing them completes their islands.
@@ -56,22 +60,19 @@ internal sealed partial class RenderRequestExecutor
                         destination,
                         input.EffectiveScale.IsUnbounded
                             ? ResolveOpaqueInputCallerScale(fragment, description, inputIndex, outputSupply)
-                            : null);
+                            : null
+                    );
                 }
 
                 ExecutionIsland island = _executionLedger.Begin(fragment);
                 RenderExecutionSessionToken token = CreateExecutionSessionToken();
-                token.RunAndComplete(
-                    (Token: token, Destination: destination, Replay: replay),
-                    static state =>
+                token.RunAndComplete((Token: token, Destination: destination, Replay: replay), static state =>
+                {
+                    using (state.Destination.BeginDirectExecution(state.Token))
                     {
-                        using (state.Destination.BeginDirectExecution(state.Token))
-                        {
-                            state.Replay(new EngineDirectRenderSession(
-                                state.Token,
-                                state.Destination));
-                        }
-                    });
+                        state.Replay(new EngineDirectRenderSession(state.Token, state.Destination));
+                    }
+                });
                 _executionLedger.Complete(island);
                 return true;
             }
@@ -86,7 +87,8 @@ internal sealed partial class RenderRequestExecutor
             RenderFragmentReference fragment,
             CompiledShaderRun run,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
             // The Vulkan-native path consumes and produces pooled RGBA16F textures. Keep it behind the ordinary
             // materialization boundary instead of recording GPU work directly into a Skia replay destination.
@@ -95,31 +97,34 @@ internal sealed partial class RenderRequestExecutor
 
             RenderFragmentReference output = run.GetOutput(_graph);
             RenderFragmentReference inputFragment = run.GetInput(_graph);
-            if (!ReferenceEquals(output, fragment)
-                || _replayDepth != 1
-                || !IsSingleUseLiveContribution(fragment))
+            if (!ReferenceEquals(output, fragment) || _replayDepth != 1 || !IsSingleUseLiveContribution(fragment))
             {
                 return false;
             }
 
-            if (!DirectShaderRunPlanner.TryResolve(
+            if (
+                !DirectShaderRunPlanner.TryResolve(
                     fragment,
                     run,
                     _graph,
                     _regions,
                     destination,
-                    out DirectShaderRunPlan directPlan))
+                    out DirectShaderRunPlan directPlan
+                )
+            )
             {
                 return false;
             }
 
             EffectiveScale inputRequestScale = ResolveShaderRunInputCallerScale(
                 run,
-                !output.EffectiveScale.IsUnbounded ? output.EffectiveScale : callerScale);
+                !output.EffectiveScale.IsUnbounded ? output.EffectiveScale : callerScale
+            );
             IReadOnlyList<MaterializedRenderValue> inputs = Materialize(
                 inputFragment,
                 destination,
-                inputFragment.EffectiveScale.IsUnbounded ? inputRequestScale : null);
+                inputFragment.EffectiveScale.IsUnbounded ? inputRequestScale : null
+            );
             try
             {
                 if (inputs.Count != 1)
@@ -132,7 +137,8 @@ internal sealed partial class RenderRequestExecutor
                     }
 
                     throw new InvalidOperationException(
-                        "A directly executed compiled Shader run requires exactly one materialized input.");
+                        "A directly executed compiled Shader run requires exactly one materialized input."
+                    );
                 }
 
                 ExecutionIsland runIsland = _executionLedger.Begin(fragment);
@@ -141,7 +147,8 @@ internal sealed partial class RenderRequestExecutor
                     inputs[0],
                     ShaderRunDestination.ForDirect(destination, directPlan),
                     directPlan.OutputBounds,
-                    directPlan.RequiredRegion);
+                    directPlan.RequiredRegion
+                );
                 _executionLedger.Complete(runIsland);
                 return true;
             }
@@ -154,11 +161,11 @@ internal sealed partial class RenderRequestExecutor
         private bool TryReplayBuiltInSkiaFilterChainDirect(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
-            var chain = new List<(
-                RenderFragmentReference Fragment,
-                FilterEffectSegmentRenderFragmentPayload Payload)>();
+            var chain =
+                new List<(RenderFragmentReference Fragment, FilterEffectSegmentRenderFragmentPayload Payload)>();
             RenderFragmentReference input = fragment;
             while (TryGetDirectSkiaFilterSegment(input, destination, out var payload))
             {
@@ -182,9 +189,13 @@ internal sealed partial class RenderRequestExecutor
             // Every link fuses into the one save layer, so only the fragment the walk stopped at can
             // reach it as a buffer, and a buffer survives the copy only where the destination transform
             // lands it on whole device pixels. An unbounded input is re-rasterized inside the layer.
-            if (!input.EffectiveScale.IsUnbounded
-                && (input.EffectiveScale.Value != destination.Density
-                    || !CanCopyPixelsToDestination(chain[^1].Fragment.Bounds, destination)))
+            if (
+                !input.EffectiveScale.IsUnbounded
+                && (
+                    input.EffectiveScale.Value != destination.Density
+                    || !CanCopyPixelsToDestination(chain[^1].Fragment.Bounds, destination)
+                )
+            )
             {
                 return false;
             }
@@ -192,8 +203,7 @@ internal sealed partial class RenderRequestExecutor
             IReadOnlyList<MaterializedRenderValue>? materializedInput = null;
             if (input.ValueCardinality.Maximum is > 1 or null)
             {
-                if (!input.ContributesValuesToTarget
-                    || !CanCopyPixelsToDestination(fragment.Bounds, destination))
+                if (!input.ContributesValuesToTarget || !CanCopyPixelsToDestination(fragment.Bounds, destination))
                 {
                     return false;
                 }
@@ -201,9 +211,8 @@ internal sealed partial class RenderRequestExecutor
                 materializedInput = Materialize(
                     input,
                     destination,
-                    input.EffectiveScale.IsUnbounded
-                        ? inputCallerScale
-                        : null);
+                    input.EffectiveScale.IsUnbounded ? inputCallerScale : null
+                );
                 if (materializedInput.Count > 1)
                     return false;
             }
@@ -215,45 +224,42 @@ internal sealed partial class RenderRequestExecutor
                     ((IFEItem_Skia)item).AcceptsDirect(builder);
             }
 
-            using var paint = builder.HasFilter()
-                ? new SKPaint { ImageFilter = builder.GetFilter() }
-                : null;
+            using var paint = builder.HasFilter() ? new SKPaint { ImageFilter = builder.GetFilter() } : null;
             Rect replayedInputBounds = ResolveFragmentRequirement(input, input.Bounds);
             Rect layerContentBounds = GetDirectFilterLayerBounds(
                 replayedInputBounds,
-                materializedInput is { Count: 1 } ? materializedInput[0].RasterBounds : null);
+                materializedInput is { Count: 1 } ? materializedInput[0].RasterBounds : null
+            );
             ExecuteSegment(chainIndex: 0);
             return true;
 
             void ExecuteSegment(int chainIndex)
             {
                 (RenderFragmentReference current, _) = chain[chainIndex];
-                ExecuteReplayIsland(
-                    current,
-                    () =>
+                ExecuteReplayIsland(current, () =>
+                {
+                    int nextIndex = chainIndex + 1;
+                    if (nextIndex < chain.Count)
                     {
-                        int nextIndex = chainIndex + 1;
-                        if (nextIndex < chain.Count)
-                        {
-                            ExecuteSegment(nextIndex);
-                            CompleteFragmentUse(chain[nextIndex].Fragment);
-                        }
-                        else if (paint is not null)
-                        {
-                            using (destination.PushBlendMode(BlendMode.SrcOver))
-                            using (destination.PushTransform(Matrix.Identity))
-                            // Bound the layer to exactly what ReplayInput draws; filters must not sample
-                            // unwritten portions of the input's semantic bounds as source pixels.
-                            using (destination.PushFilterLayer(paint, layerContentBounds))
-                            {
-                                ReplayInput();
-                            }
-                        }
-                        else
+                        ExecuteSegment(nextIndex);
+                        CompleteFragmentUse(chain[nextIndex].Fragment);
+                    }
+                    else if (paint is not null)
+                    {
+                        using (destination.PushBlendMode(BlendMode.SrcOver))
+                        using (destination.PushTransform(Matrix.Identity))
+                        // Bound the layer to exactly what ReplayInput draws; filters must not sample
+                        // unwritten portions of the input's semantic bounds as source pixels.
+                        using (destination.PushFilterLayer(paint, layerContentBounds))
                         {
                             ReplayInput();
                         }
-                    });
+                    }
+                    else
+                    {
+                        ReplayInput();
+                    }
+                });
             }
 
             void ReplayInput()
@@ -273,15 +279,17 @@ internal sealed partial class RenderRequestExecutor
         private bool TryGetDirectSkiaFilterSegment(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            out FilterEffectSegmentRenderFragmentPayload payload)
+            out FilterEffectSegmentRenderFragmentPayload payload
+        )
         {
             payload = null!;
-            if (fragment.Inputs.Length != 1
+            if (
+                fragment.Inputs.Length != 1
                 || !IsSingleUseLiveContribution(fragment)
-                || !fragment.EffectiveScale.IsUnbounded
-                    && fragment.EffectiveScale.Value != destination.Density
+                || !fragment.EffectiveScale.IsUnbounded && fragment.EffectiveScale.Value != destination.Density
                 || fragment.Payload is not FilterEffectSegmentRenderFragmentPayload directPayload
-                || !directPayload.SupportsDirectReplay)
+                || !directPayload.SupportsDirectReplay
+            )
             {
                 return false;
             }
@@ -292,35 +300,36 @@ internal sealed partial class RenderRequestExecutor
 
         // A value contribution can be replayed straight into the destination only while nothing else reads it:
         // it is not materialized yet, no selected cache producer keeps it, and this is its one remaining use.
-        private bool IsSingleUseLiveContribution(RenderFragmentReference fragment)
-            => fragment.ContributesValuesToTarget
-               && !_values.ContainsKey(fragment)
-               && !(fragment.Id is { } id && _cacheResolution.HasSelectedProducer(id))
-               && _resourceUses.GetRemainingUseCount(fragment) == 1;
+        private bool IsSingleUseLiveContribution(RenderFragmentReference fragment) =>
+            fragment.ContributesValuesToTarget
+            && !_values.ContainsKey(fragment)
+            && !(fragment.Id is { } id && _cacheResolution.HasSelectedProducer(id))
+            && _resourceUses.GetRemainingUseCount(fragment) == 1;
 
         /// <summary>
         /// Reports whether a buffer covering <paramref name="bounds"/> lands on whole device pixels of
         /// <paramref name="destination"/>, so copying it costs nothing.
         /// </summary>
-        private static bool CanCopyPixelsToDestination(Rect bounds, ImmediateCanvas destination)
-            => ImmediateCanvas.CanDrawPixelAligned(
+        private static bool CanCopyPixelsToDestination(Rect bounds, ImmediateCanvas destination) =>
+            ImmediateCanvas.CanDrawPixelAligned(
                 bounds,
                 destination.Density,
                 PixelRect.FromRect(bounds, destination.Density).Size,
                 destination.Density,
-                destination.Transform);
+                destination.Transform
+            );
 
         private void DrawMaterializedFragment(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
-            EffectiveScale callerScale)
+            EffectiveScale callerScale
+        )
         {
             IReadOnlyList<MaterializedRenderValue> values = Materialize(
                 fragment,
                 destination,
-                fragment.EffectiveScale.IsUnbounded
-                    ? callerScale
-                    : null);
+                fragment.EffectiveScale.IsUnbounded ? callerScale : null
+            );
             if (fragment.ContributesValuesToTarget)
                 DrawValues(values, destination);
         }
@@ -331,6 +340,5 @@ internal sealed partial class RenderRequestExecutor
             execute();
             _executionLedger.Complete(island);
         }
-
     }
 }

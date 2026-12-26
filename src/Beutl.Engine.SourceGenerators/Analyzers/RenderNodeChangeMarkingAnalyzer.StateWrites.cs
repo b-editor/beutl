@@ -14,15 +14,17 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         SyntaxNode body,
         ILocalSymbol alias,
         ImmutableHashSet<ISymbol> trackedState,
-        CancellationToken cancellationToken)
-        => ResolveRefTarget(
+        CancellationToken cancellationToken
+    ) =>
+        ResolveRefTarget(
             model,
             body,
             alias,
             trackedState,
             new HashSet<ISymbol>(SymbolEqualityComparer.Default),
             new Dictionary<ISymbol, ISymbol?>(SymbolEqualityComparer.Default),
-            cancellationToken);
+            cancellationToken
+        );
 
     private static ISymbol? ResolveRefTarget(
         SemanticModel model,
@@ -31,7 +33,8 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         ImmutableHashSet<ISymbol> trackedState,
         HashSet<ISymbol> visited,
         Dictionary<ISymbol, ISymbol?> resolved,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -48,7 +51,14 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         try
         {
             ISymbol? target = ResolveRefTargetCore(
-                model, body, alias, trackedState, visited, resolved, cancellationToken);
+                model,
+                body,
+                alias,
+                trackedState,
+                visited,
+                resolved,
+                cancellationToken
+            );
             resolved[alias] = target;
             return target;
         }
@@ -65,15 +75,16 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         ImmutableHashSet<ISymbol> trackedState,
         HashSet<ISymbol> visited,
         Dictionary<ISymbol, ISymbol?> resolved,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var bindings = new List<ExpressionSyntax>();
         foreach (SyntaxReference declaration in alias.DeclaringSyntaxReferences)
         {
-            if (declaration.GetSyntax() is not VariableDeclaratorSyntax
-                {
-                    Initializer.Value: RefExpressionSyntax { Expression: { } initial },
-                })
+            if (
+                declaration.GetSyntax()
+                is not VariableDeclaratorSyntax { Initializer.Value: RefExpressionSyntax { Expression: { } initial } }
+            )
             {
                 return null;
             }
@@ -83,8 +94,10 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
 
         foreach (AssignmentExpressionSyntax rebinding in body.DescendantNodes().OfType<AssignmentExpressionSyntax>())
         {
-            if (rebinding.Right is RefExpressionSyntax { Expression: { } rebound }
-                && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(rebinding.Left).Symbol, alias))
+            if (
+                rebinding.Right is RefExpressionSyntax { Expression: { } rebound }
+                && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(rebinding.Left).Symbol, alias)
+            )
             {
                 bindings.Add(rebound);
             }
@@ -93,9 +106,11 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         ISymbol? target = null;
         foreach (ExpressionSyntax binding in bindings)
         {
-            if (ResolveBindingTarget(
-                    model, body, binding, trackedState, visited, resolved, cancellationToken) is not { } bound
-                || (target is not null && !SymbolEqualityComparer.Default.Equals(target, bound)))
+            if (
+                ResolveBindingTarget(model, body, binding, trackedState, visited, resolved, cancellationToken)
+                    is not { } bound
+                || (target is not null && !SymbolEqualityComparer.Default.Equals(target, bound))
+            )
             {
                 return null;
             }
@@ -118,7 +133,8 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         ImmutableHashSet<ISymbol> trackedState,
         HashSet<ISymbol> visited,
         Dictionary<ISymbol, ISymbol?> resolved,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ExpressionSyntax storage = binding;
         while (true)
@@ -131,8 +147,14 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
                 continue;
             }
 
-            if (storage is MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) } member
-                && model.GetTypeInfo(member.Expression).Type is { IsValueType: true })
+            if (
+                storage
+                    is MemberAccessExpressionSyntax
+                    {
+                        Expression: not (ThisExpressionSyntax or BaseExpressionSyntax)
+                    } member
+                && model.GetTypeInfo(member.Expression).Type is { IsValueType: true }
+            )
             {
                 storage = member.Expression;
                 continue;
@@ -144,8 +166,8 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         SimpleNameSyntax? name = storage switch
         {
             SimpleNameSyntax simple => simple,
-            MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax } member
-                => member.Name,
+            MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax } member =>
+                member.Name,
             _ => null,
         };
 
@@ -155,9 +177,7 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         if (symbol is ILocalSymbol { RefKind: RefKind.Ref } chained)
             return ResolveRefTarget(model, body, chained, trackedState, visited, resolved, cancellationToken);
 
-        return IsOnThisInstance(name) && trackedState.Contains(symbol.OriginalDefinition)
-            ? symbol
-            : null;
+        return IsOnThisInstance(name) && trackedState.Contains(symbol.OriginalDefinition) ? symbol : null;
     }
 
     private static bool IsOnThisInstance(SimpleNameSyntax name)
@@ -170,19 +190,19 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
             // A conditional access spells its receiver once, in the expression that guards the whole chain,
             // so the binding beside the name carries no receiver of its own.
             case MemberBindingExpressionSyntax binding when binding.Name == name:
-                return ConditionalAccessSyntax.FindReceiver(binding)
-                    is ThisExpressionSyntax or BaseExpressionSyntax;
+                return ConditionalAccessSyntax.FindReceiver(binding) is ThisExpressionSyntax or BaseExpressionSyntax;
 
             default:
                 return true;
         }
     }
 
-    private static bool IsSimpleAssignmentTarget(ExpressionSyntax expression)
-        => (expression.Parent is AssignmentExpressionSyntax assignment
+    private static bool IsSimpleAssignmentTarget(ExpressionSyntax expression) =>
+        (
+            expression.Parent is AssignmentExpressionSyntax assignment
             && assignment.Left == expression
-            && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression))
-           || (expression.Parent is ArgumentSyntax argument && IsDeconstructionTarget(argument));
+            && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+        ) || (expression.Parent is ArgumentSyntax argument && IsDeconstructionTarget(argument));
 
     /// <summary>Whether <paramref name="expression"/> leaves the state naming it holding something else.</summary>
     private static bool ChangesTheState(SemanticModel model, ExpressionSyntax expression)
@@ -201,10 +221,10 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
     /// unsound, but treating every instance call as a change reports too many false positives. A call that
     /// cannot write its receiver (static, <c>readonly</c>, or on <c>string</c>) is skipped.
     /// </remarks>
-    private static bool MutatesInPlace(SemanticModel model, ExpressionSyntax state)
-        => FindCallOnReceiver(state) is { } call
-           && model.GetSymbolInfo(call).Symbol is IMethodSymbol method
-           && IsInPlaceMutator(method);
+    private static bool MutatesInPlace(SemanticModel model, ExpressionSyntax state) =>
+        FindCallOnReceiver(state) is { } call
+        && model.GetSymbolInfo(call).Symbol is IMethodSymbol method
+        && IsInPlaceMutator(method);
 
     /// <summary>The name of a call written directly on <paramref name="receiver"/>.</summary>
     /// <remarks>
@@ -217,18 +237,16 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         {
             case MemberAccessExpressionSyntax memberAccess
                 when memberAccess.Expression == receiver
-                     && memberAccess.Parent is InvocationExpressionSyntax invocation
-                     && invocation.Expression == memberAccess:
+                    && memberAccess.Parent is InvocationExpressionSyntax invocation
+                    && invocation.Expression == memberAccess:
                 return memberAccess.Name;
 
             // A conditional access spells its receiver in the expression that guards the chain, so the
             // call it runs is written in the binding rather than beside the name.
             case ConditionalAccessExpressionSyntax conditional
                 when conditional.Expression == receiver
-                     && conditional.WhenNotNull is InvocationExpressionSyntax
-                     {
-                         Expression: MemberBindingExpressionSyntax binding,
-                     }:
+                    && conditional.WhenNotNull
+                        is InvocationExpressionSyntax { Expression: MemberBindingExpressionSyntax binding }:
                 return binding.Name;
 
             default:
@@ -236,11 +254,11 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         }
     }
 
-    private static bool IsInPlaceMutator(IMethodSymbol method)
-        => !method.IsStatic
-           && !method.IsReadOnly
-           && method.ContainingType is { IsReadOnly: false, SpecialType: not SpecialType.System_String }
-           && InPlaceMutatorNames.Contains(method.Name);
+    private static bool IsInPlaceMutator(IMethodSymbol method) =>
+        !method.IsStatic
+        && !method.IsReadOnly
+        && method.ContainingType is { IsReadOnly: false, SpecialType: not SpecialType.System_String }
+        && InPlaceMutatorNames.Contains(method.Name);
 
     /// <summary>The names the collection and buffer types spell an in-place change with.</summary>
     private static readonly ImmutableHashSet<string> InPlaceMutatorNames = ImmutableHashSet.Create(
@@ -286,13 +304,16 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
         "TryRemove",
         "TryTake",
         "TryUpdate",
-        "UnionWith");
+        "UnionWith"
+    );
 
-    private static bool ChangesTheValueBehind(ExpressionSyntax expression)
-        => IsWriteTarget(expression)
-           || (expression.Parent is ElementAccessExpressionSyntax element
-               && element.Expression == expression
-               && ChangesTheValueBehind(element));
+    private static bool ChangesTheValueBehind(ExpressionSyntax expression) =>
+        IsWriteTarget(expression)
+        || (
+            expression.Parent is ElementAccessExpressionSyntax element
+            && element.Expression == expression
+            && ChangesTheValueBehind(element)
+        );
 
     private static bool IsWriteTarget(ExpressionSyntax expression)
     {
@@ -305,33 +326,35 @@ public sealed partial class RenderNodeChangeMarkingAnalyzer
 
             case PrefixUnaryExpressionSyntax prefix:
                 return prefix.IsKind(SyntaxKind.PreIncrementExpression)
-                       || prefix.IsKind(SyntaxKind.PreDecrementExpression);
+                    || prefix.IsKind(SyntaxKind.PreDecrementExpression);
 
             case PostfixUnaryExpressionSyntax postfix:
                 return postfix.IsKind(SyntaxKind.PostIncrementExpression)
-                       || postfix.IsKind(SyntaxKind.PostDecrementExpression);
+                    || postfix.IsKind(SyntaxKind.PostDecrementExpression);
 
             case ArgumentSyntax argument:
                 return argument.RefOrOutKeyword.IsKind(SyntaxKind.RefKeyword)
-                       || argument.RefOrOutKeyword.IsKind(SyntaxKind.OutKeyword)
-                       || IsDeconstructionTarget(argument);
+                    || argument.RefOrOutKeyword.IsKind(SyntaxKind.OutKeyword)
+                    || IsDeconstructionTarget(argument);
 
             default:
                 return false;
         }
     }
 
-    private static bool IsDeconstructionTarget(ArgumentSyntax argument)
-        => argument.Parent is TupleExpressionSyntax tuple && IsWriteTarget(tuple);
+    private static bool IsDeconstructionTarget(ArgumentSyntax argument) =>
+        argument.Parent is TupleExpressionSyntax tuple && IsWriteTarget(tuple);
 
     private static bool IsInsideNameOf(SyntaxNode node)
     {
         for (SyntaxNode? current = node; current is not null; current = current.Parent)
         {
-            if (current is InvocationExpressionSyntax
+            if (
+                current is InvocationExpressionSyntax
                 {
                     Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" },
-                })
+                }
+            )
             {
                 return true;
             }

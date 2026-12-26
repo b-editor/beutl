@@ -16,14 +16,19 @@ internal sealed partial class AgentComposerView
     private AgentComposerToken? _dismissedToken;
 
     internal bool HasOpenSuggestions => SuggestionsPopup.IsOpen;
+
     internal void DismissSuggestions() => HandleSuggestionKey(Key.Escape);
 
     private void OnPromptBoxPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == TextBox.TextProperty)
             _dismissedToken = null;
-        if (e.Property == TextBox.TextProperty || e.Property == TextBox.CaretIndexProperty
-            || e.Property == TextBox.SelectionStartProperty || e.Property == TextBox.SelectionEndProperty)
+        if (
+            e.Property == TextBox.TextProperty
+            || e.Property == TextBox.CaretIndexProperty
+            || e.Property == TextBox.SelectionStartProperty
+            || e.Property == TextBox.SelectionEndProperty
+        )
             QueueSuggestionsRefresh();
     }
 
@@ -33,17 +38,25 @@ internal sealed partial class AgentComposerView
             return;
 
         _suggestionsRefreshQueued = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _suggestionsRefreshQueued = false;
-            RefreshSuggestions();
-        }, DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _suggestionsRefreshQueued = false;
+                RefreshSuggestions();
+            },
+            DispatcherPriority.Input
+        );
     }
 
     private void RefreshSuggestions()
     {
-        if (!IsEffectivelyVisible || !PromptBox.IsFocused || _viewModel is not { CanManage: true } model
-            || HasActiveComposition() || !TryGetToken(out var token))
+        if (
+            !IsEffectivelyVisible
+            || !PromptBox.IsFocused
+            || _viewModel is not { CanManage: true } model
+            || HasActiveComposition()
+            || !TryGetToken(out var token)
+        )
         {
             _dismissedToken = null;
             EndSuggestions();
@@ -61,7 +74,10 @@ internal sealed partial class AgentComposerView
         }
 
         var selected = _suggestionToken == token ? SuggestionsList.SelectedItem as AgentComposerSuggestionRow : null;
-        if (SuggestionsList.ItemsSource is not IEnumerable<AgentComposerSuggestionRow> previous || !previous.SequenceEqual(suggestions))
+        if (
+            SuggestionsList.ItemsSource is not IEnumerable<AgentComposerSuggestionRow> previous
+            || !previous.SequenceEqual(suggestions)
+        )
         {
             SuggestionsList.ItemsSource = suggestions;
             SuggestionsList.SelectedIndex = Math.Max(0, Array.IndexOf(suggestions, selected));
@@ -115,8 +131,12 @@ internal sealed partial class AgentComposerView
 
     private void OnSuggestionPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton == MouseButton.Left && e.Source is Visual visual
-            && visual.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is AgentComposerSuggestionRow selection)
+        if (
+            e.InitialPressMouseButton == MouseButton.Left
+            && e.Source is Visual visual
+            && visual.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext
+                is AgentComposerSuggestionRow selection
+        )
         {
             e.Handled = true;
             AcceptSuggestion(selection);
@@ -125,8 +145,13 @@ internal sealed partial class AgentComposerView
 
     private void AcceptSuggestion(AgentComposerSuggestionRow suggestion)
     {
-        if (HasActiveComposition() || !TryGetToken(out var token) || _suggestionToken != token
-            || PromptBox.Text is not { } text || _viewModel is not { } model)
+        if (
+            HasActiveComposition()
+            || !TryGetToken(out var token)
+            || _suggestionToken != token
+            || PromptBox.Text is not { } text
+            || _viewModel is not { } model
+        )
             return;
 
         string replacement = model.AcceptComposerSuggestion(suggestion);

@@ -1,5 +1,4 @@
 ﻿using System.Reactive;
-
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
@@ -61,8 +60,7 @@ public sealed class FilterEffectSegmentBoundaryReasonTests
     [Test]
     public void PureSkiaSegments_DeclareSingleForOneInput()
     {
-        using CompiledRenderRequest imageFilter = Compile(
-            new Blur { Sigma = { Value = new(2, 2) } });
+        using CompiledRenderRequest imageFilter = Compile(new Blur { Sigma = { Value = new(2, 2) } });
         using CompiledRenderRequest colorFilter = Compile(new PureSkiaColorFilterEffect());
 
         Assert.Multiple(() =>
@@ -83,9 +81,7 @@ public sealed class FilterEffectSegmentBoundaryReasonTests
     [Test]
     public void PureSkiaSegment_WithMultipleInputs_RemainsDynamic()
     {
-        using CompiledRenderRequest compiled = Compile(
-            new Blur { Sigma = { Value = new(2, 2) } },
-            childCount: 2);
+        using CompiledRenderRequest compiled = Compile(new Blur { Sigma = { Value = new(2, 2) } }, childCount: 2);
 
         Assert.That(Segment(compiled).ValueCardinality, Is.EqualTo(RenderValueCardinality.Dynamic));
     }
@@ -98,25 +94,26 @@ public sealed class FilterEffectSegmentBoundaryReasonTests
         Assert.That(Segment(compiled).ValueCardinality, Is.EqualTo(RenderValueCardinality.ZeroOrOne));
     }
 
-    private static RenderFragmentReference Segment(CompiledRenderRequest compiled)
-        => compiled.Graph.Fragments
-            .Single(static fragment => fragment.Kind == RenderFragmentKind.FilterEffectSegment);
+    private static RenderFragmentReference Segment(CompiledRenderRequest compiled) =>
+        compiled.Graph.Fragments.Single(static fragment => fragment.Kind == RenderFragmentKind.FilterEffectSegment);
 
     // The segment runs as its own semantic island, and its payload says whether it holds a custom effect.
     private static FilterEffectSegmentRenderFragmentPayload SegmentIslandPayload(CompiledRenderRequest compiled)
     {
         ExecutionIsland island = compiled.ExecutionPlan.Islands.Single(island =>
             island.ShaderRun is null
-            && compiled.Graph.Fragments[island.FragmentIndices[0]].Kind == RenderFragmentKind.FilterEffectSegment);
+            && compiled.Graph.Fragments[island.FragmentIndices[0]].Kind == RenderFragmentKind.FilterEffectSegment
+        );
         return (FilterEffectSegmentRenderFragmentPayload)compiled.Graph.Fragments[island.FragmentIndices[0]].Payload!;
     }
 
-    private static CompiledRenderRequest Compile(FilterEffect effect, int childCount = 1)
-        => FusionBoundaryExecutionTestSupport.CompileEffect(
+    private static CompiledRenderRequest Compile(FilterEffect effect, int childCount = 1) =>
+        FusionBoundaryExecutionTestSupport.CompileEffect(
             effect,
             s_bounds,
             SkslBackendBudgetResolver.Portable,
-            childCount: childCount);
+            childCount: childCount
+        );
 }
 
 internal sealed partial class EmptySkiaFilterEffect : FilterEffect
@@ -128,7 +125,8 @@ internal sealed partial class EmptySkiaFilterEffect : FilterEffect
             context.AppendSkiaFilter(
                 data: 0,
                 factory: static (_, input, _) => input,
-                transformBounds: static (_, _) => Rect.Empty);
+                transformBounds: static (_, _) => Rect.Empty
+            );
         }
     }
 }
@@ -139,9 +137,7 @@ internal sealed partial class PureSkiaColorFilterEffect : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.AppendSKColorFilter(
-                Unit.Default,
-                static (_, _) => SKColorFilter.CreateLumaColor());
+            context.AppendSKColorFilter(Unit.Default, static (_, _) => SKColorFilter.CreateLumaColor());
         }
     }
 }

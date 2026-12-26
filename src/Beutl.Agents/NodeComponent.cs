@@ -18,10 +18,13 @@ public sealed class AgentNodeException(string message) : Exception(message);
 public sealed partial class NodeComponent : RuntimeComponent
 {
     public const string ComponentId = "node";
+
     // Written by the publish of Beutl.Agents.Worker.
     internal const string PackageFileName = "libnode.json";
+
     // Goes before the path of the library on the command line of the worker.
     internal const string WorkerOption = "--libnode";
+
     // In every installed version. It says which Node.js the folder holds, and its date when it was last used.
     internal const string MarkerName = "beutl-node.json";
     private const string PackageSource = "https://api.nuget.org/v3-flatcontainer";
@@ -30,9 +33,10 @@ public sealed partial class NodeComponent : RuntimeComponent
     private readonly string _workerDirectory;
 
     public NodeComponent()
-        : this(BeutlEnvironment.GetHomeDirectoryPath(), WorkerAgentRuntimeBridge.FindWorkerDirectory(AppContext.BaseDirectory))
-    {
-    }
+        : this(
+            BeutlEnvironment.GetHomeDirectoryPath(),
+            WorkerAgentRuntimeBridge.FindWorkerDirectory(AppContext.BaseDirectory)
+        ) { }
 
     internal NodeComponent(string homeDirectory, string workerDirectory)
     {
@@ -60,7 +64,8 @@ public sealed partial class NodeComponent : RuntimeComponent
         if (ReadPackage() is not { } package)
             return null;
         string directory = GetDirectory(package);
-        string library = FindLibrary(directory) ?? throw new AgentNodeException("Node.js, which runs the agents, is not installed.");
+        string library = FindLibrary(directory)
+            ?? throw new AgentNodeException("Node.js, which runs the agents, is not installed.");
         RuntimeComponentFiles.MarkUsed(Path.Combine(directory, MarkerName));
         return library;
     }
@@ -68,33 +73,49 @@ public sealed partial class NodeComponent : RuntimeComponent
     public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
     {
         if (ReadPackage() is not { } package)
-            return Task.FromResult<RuntimeComponentInfo?>(new RuntimeComponentInfo(null, null, RuntimeComponentOrigin.Bundled));
+            return Task.FromResult<RuntimeComponentInfo?>(
+                new RuntimeComponentInfo(null, null, RuntimeComponentOrigin.Bundled)
+            );
         string directory = GetDirectory(package);
-        return Task.FromResult(FindLibrary(directory) is null ? null : new RuntimeComponentInfo(ReadMarker(directory), directory));
+        return Task.FromResult(
+            FindLibrary(directory) is null ? null : new RuntimeComponentInfo(ReadMarker(directory), directory)
+        );
     }
 
     // The worker runs on the version it was published with only, so there is no newer one to offer.
     public override async Task<RuntimeComponentRelease?> FindReleaseAsync(
-        RuntimeComponentInfo? installed, HttpClient httpClient, CancellationToken cancellationToken)
+        RuntimeComponentInfo? installed,
+        HttpClient httpClient,
+        CancellationToken cancellationToken
+    )
     {
         if (installed is not null || ReadPackage() is not { } package)
             return null;
         using var request = new HttpRequestMessage(HttpMethod.Head, package.Url);
-        using HttpResponseMessage response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        return response.IsSuccessStatusCode ? new RuntimeComponentRelease(null, response.Content.Headers.ContentLength) : null;
+        using HttpResponseMessage response = await httpClient
+            .SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? new RuntimeComponentRelease(null, response.Content.Headers.ContentLength)
+            : null;
     }
 
     public override async Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
     {
-        Package package = ReadPackage() ?? throw new InvalidOperationException("The agent worker has a library of its own.");
+        Package package = ReadPackage()
+            ?? throw new InvalidOperationException("The agent worker has a library of its own.");
         string work = context.CreateWorkDirectory(_root);
         string archive = Path.Combine(work, "package.nupkg");
-        await context.DownloadAsync(
-            new RuntimeComponentDownload(package.Url)
-            {
-                Checksum = RuntimeComponentChecksum.FromBase64(HashAlgorithmName.SHA512, package.Sha512),
-            },
-            archive, cancellationToken).ConfigureAwait(false);
+        await context
+            .DownloadAsync(
+                new RuntimeComponentDownload(package.Url)
+                {
+                    Checksum = RuntimeComponentChecksum.FromBase64(HashAlgorithmName.SHA512, package.Sha512),
+                },
+                archive,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         string unpacked = Path.Combine(work, "package");
         await context.ExtractAsync(archive, unpacked, cancellationToken).ConfigureAwait(false);
 
@@ -102,20 +123,32 @@ public sealed partial class NodeComponent : RuntimeComponent
         string node = Path.Combine(work, "node");
         Arrange(unpacked, node);
         await File.WriteAllTextAsync(
-            Path.Combine(node, MarkerName), JsonSerializer.Serialize(new Marker(ReadNodeVersion(unpacked)), AgentJson.Options),
-            cancellationToken).ConfigureAwait(false);
+                Path.Combine(node, MarkerName),
+                JsonSerializer.Serialize(new Marker(ReadNodeVersion(unpacked)), AgentJson.Options),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         if (FindLibrary(node) is null)
-            throw new RuntimeComponentException("The package has no libnode.") { Kind = RuntimeComponentFailureKind.Damaged };
+            throw new RuntimeComponentException("The package has no libnode.")
+            {
+                Kind = RuntimeComponentFailureKind.Damaged,
+            };
 
         string directory = GetDirectory(package);
-        await context.MoveIntoPlaceAsync(
-            node, directory, () => !context.IsReinstall && FindLibrary(directory) is not null, verify: null, cancellationToken)
+        await context
+            .MoveIntoPlaceAsync(
+                node,
+                directory,
+                () => !context.IsReinstall && FindLibrary(directory) is not null,
+                verify: null,
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
     // With the versions that other versions of Beutl use: the user does not want any of it.
-    public override Task UninstallAsync(CancellationToken cancellationToken)
-        => RuntimeComponentFiles.DeleteDirectoryAsync(_root, cancellationToken);
+    public override Task UninstallAsync(CancellationToken cancellationToken) =>
+        RuntimeComponentFiles.DeleteDirectoryAsync(_root, cancellationToken);
 
     public override Task CleanUpAsync(CancellationToken cancellationToken)
     {
@@ -129,11 +162,13 @@ public sealed partial class NodeComponent : RuntimeComponent
     private Package? ReadPackage()
     {
         string file = Path.Combine(_workerDirectory, PackageFileName);
-        return File.Exists(file) ? JsonSerializer.Deserialize<Package>(File.ReadAllBytes(file), AgentJson.Options) : null;
+        return File.Exists(file)
+            ? JsonSerializer.Deserialize<Package>(File.ReadAllBytes(file), AgentJson.Options)
+            : null;
     }
 
-    private static string? FindLibrary(string directory)
-        => Directory.Exists(directory) ? Directory.EnumerateFiles(directory, "libnode.*").FirstOrDefault() : null;
+    private static string? FindLibrary(string directory) =>
+        Directory.Exists(directory) ? Directory.EnumerateFiles(directory, "libnode.*").FirstOrDefault() : null;
 
     // The library, and the licenses that go with it.
     private static void Arrange(string package, string directory)
@@ -143,15 +178,21 @@ public sealed partial class NodeComponent : RuntimeComponent
         IEnumerable<string> files = Directory.Exists(runtimes)
             ? Directory.EnumerateFiles(runtimes, "*", SearchOption.AllDirectories)
             : [];
-        foreach (string file in files.Concat([Path.Combine(package, "LICENSE"), Path.Combine(package, "NOTICE.txt")]).Where(File.Exists).ToArray())
+        foreach (
+            string file in files
+                .Concat([Path.Combine(package, "LICENSE"), Path.Combine(package, "NOTICE.txt")])
+                .Where(File.Exists)
+                .ToArray()
+        )
             File.Move(file, Path.Combine(directory, Path.GetFileName(file)));
     }
 
     // The package counts its own versions. Its title names that of Node.js: "Node.js 26.15.0 library (libnode) for osx-arm64".
-    private static string? ReadNodeVersion(string package)
-        => Directory.EnumerateFiles(package, "*.nuspec").FirstOrDefault() is { } nuspec
-            && XDocument.Load(nuspec).Descendants().FirstOrDefault(element => element.Name.LocalName == "title") is { } title
-            && VersionInTitle().Match(title.Value) is { Success: true } match
+    private static string? ReadNodeVersion(string package) =>
+        Directory.EnumerateFiles(package, "*.nuspec").FirstOrDefault() is { } nuspec
+        && XDocument.Load(nuspec).Descendants().FirstOrDefault(element => element.Name.LocalName == "title")
+            is { } title
+        && VersionInTitle().Match(title.Value) is { Success: true } match
             ? match.Groups[1].Value
             : null;
 
@@ -162,7 +203,9 @@ public sealed partial class NodeComponent : RuntimeComponent
     {
         try
         {
-            return JsonSerializer.Deserialize<Marker>(File.ReadAllBytes(Path.Combine(directory, MarkerName)), AgentJson.Options)?.Version;
+            return JsonSerializer
+                .Deserialize<Marker>(File.ReadAllBytes(Path.Combine(directory, MarkerName)), AgentJson.Options)
+                ?.Version;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

@@ -23,9 +23,7 @@ public sealed partial class DrawablePresenter : Drawable, IPresenter<Drawable>
             Target?.Render(context);
         }
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
         protected override Size MeasureCore(Size availableSize)
         {

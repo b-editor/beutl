@@ -72,7 +72,11 @@ public class VersionControlCommitChangesViewTests
             });
             AssertSwitchFits(view, strip);
             AssertRowsFit(changes, model, minimum: 8);
-            HeadlessCapture.SaveIfRequested(window, nameof(VersionControlCommitChangesViewTests), $"{name}-in-this-version");
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(VersionControlCommitChangesViewTests),
+                $"{name}-in-this-version"
+            );
 
             HeadlessTestHelpers.Click(changes.FindControl<TabStripItem>("FromNowItem")!, ticks: 3);
             Assert.That(model.CommitChangesMode.Value, Is.EqualTo(VersionCommitChangesMode.FromNow));
@@ -86,8 +90,10 @@ public class VersionControlCommitChangesViewTests
                 Assert.That(note.IsEffectivelyVisible, Is.True);
                 Assert.That(note.Text, Is.EqualTo(Beutl.Language.Strings.VersionChange_SameAsSinceLastVersion));
                 Assert.That(IsTrimmed(note), Is.False);
-                Assert.That(note.TranslatePoint(new Point(note.Bounds.Width, note.Bounds.Height), view)!.Value.X,
-                    Is.LessThanOrEqualTo(view.Bounds.Width));
+                Assert.That(
+                    note.TranslatePoint(new Point(note.Bounds.Width, note.Bounds.Height), view)!.Value.X,
+                    Is.LessThanOrEqualTo(view.Bounds.Width)
+                );
             });
             AssertSwitchFits(view, strip);
             AssertRowsFit(changes, model, minimum: 4);
@@ -99,8 +105,10 @@ public class VersionControlCommitChangesViewTests
             if (view.IsNarrowLayout)
             {
                 HeadlessTestHelpers.Click(
-                    view.FindControl<VersionControlDetailHeaderView>("NarrowDetailHeader")!.FindControl<Button>("BackButton")!,
-                    ticks: 3);
+                    view.FindControl<VersionControlDetailHeaderView>("NarrowDetailHeader")!
+                        .FindControl<Button>("BackButton")!,
+                    ticks: 3
+                );
             }
 
             await SelectCommitAsync(view, model, 1);
@@ -108,7 +116,10 @@ public class VersionControlCommitChangesViewTests
             {
                 Assert.That(model.CommitChangesMode.Value, Is.EqualTo(VersionCommitChangesMode.FromNow));
                 Assert.That(model.CommitChanges.Content?.Revision, Is.EqualTo(new ProjectRevision.Commit(OlderSha)));
-                Assert.That(FindChanges(view).FindControl<TabStrip>("CommitChangesModeStrip")!.SelectedIndex, Is.EqualTo(1));
+                Assert.That(
+                    FindChanges(view).FindControl<TabStrip>("CommitChangesModeStrip")!.SelectedIndex,
+                    Is.EqualTo(1)
+                );
                 Assert.That(FindChanges(view).FindControl<TextBlock>("HeadCommitNote")!.IsEffectivelyVisible, Is.False);
             });
 
@@ -123,7 +134,10 @@ public class VersionControlCommitChangesViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(model.CommitChangesMode.Value, Is.EqualTo(VersionCommitChangesMode.FromNow));
-                Assert.That(FindChanges(view).FindControl<TabStrip>("CommitChangesModeStrip")!.SelectedIndex, Is.EqualTo(1));
+                Assert.That(
+                    FindChanges(view).FindControl<TabStrip>("CommitChangesModeStrip")!.SelectedIndex,
+                    Is.EqualTo(1)
+                );
                 Assert.That(FindChanges(view).IsEffectivelyVisible, Is.True);
             });
         }
@@ -134,8 +148,8 @@ public class VersionControlCommitChangesViewTests
         }
     }
 
-    private static VersionControlChangesView FindChanges(VersionControlTabView view)
-        => view.FindControl<VersionControlChangesView>(view.IsNarrowLayout ? "NarrowChangesView" : "WideChangesView")!;
+    private static VersionControlChangesView FindChanges(VersionControlTabView view) =>
+        view.FindControl<VersionControlChangesView>(view.IsNarrowLayout ? "NarrowChangesView" : "WideChangesView")!;
 
     // Clicks the version in the history, which the narrow layout opens over the history.
     private static async Task SelectCommitAsync(VersionControlTabView view, VersionControlTabViewModel model, int index)
@@ -144,7 +158,8 @@ public class VersionControlCommitChangesViewTests
         if (view.IsNarrowLayout)
             await DrillDownPanelTests.UntilSettled(narrow);
         VersionControlHistoryView history = view.FindControl<VersionControlHistoryView>(
-            view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView")!;
+            view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView"
+        )!;
         ListBox commits = history.FindControl<ListBox>("CommitList")!;
         HeadlessTestHelpers.Click((ListBoxItem)commits.ContainerFromIndex(index)!, ticks: 3);
         Assert.That(model.SelectedCommit.Value, Is.SameAs(model.Commits[index]));
@@ -156,7 +171,10 @@ public class VersionControlCommitChangesViewTests
         {
             Assert.That(model.CommitChanges.IsComputing.Value, Is.False);
             Assert.That(FindChanges(view).IsEffectivelyVisible, Is.True);
-            Assert.That(FindChanges(view).FindControl<VersionChangeListView>("CommitChangeList")!.IsEffectivelyVisible, Is.True);
+            Assert.That(
+                FindChanges(view).FindControl<VersionChangeListView>("CommitChangeList")!.IsEffectivelyVisible,
+                Is.True
+            );
         });
     }
 
@@ -182,7 +200,9 @@ public class VersionControlCommitChangesViewTests
     // The first rows are realized, shown, and inside the list.
     private static void AssertRowsFit(VersionControlChangesView changes, VersionControlTabViewModel model, int minimum)
     {
-        ListBox list = changes.FindControl<VersionChangeListView>("CommitChangeList")!.FindControl<ListBox>("ChangeList")!;
+        ListBox list = changes
+            .FindControl<VersionChangeListView>("CommitChangeList")!
+            .FindControl<ListBox>("ChangeList")!;
         Assert.That(model.CommitChanges.Rows, Has.Count.GreaterThanOrEqualTo(minimum));
         for (int i = 0; i < minimum; i++)
         {
@@ -196,10 +216,17 @@ public class VersionControlCommitChangesViewTests
                 Assert.That(topLeft.X, Is.GreaterThanOrEqualTo(0), $"row {i}");
                 Assert.That(topLeft.X + row.Bounds.Width, Is.LessThanOrEqualTo(list.Bounds.Width + 0.5), $"row {i}");
             });
-            foreach (TextBlock text in row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible))
+            foreach (
+                TextBlock text in row.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Where(text => text.IsEffectivelyVisible)
+            )
             {
-                Assert.That(text.TranslatePoint(new Point(text.Bounds.Width, 0), list)!.Value.X,
-                    Is.LessThanOrEqualTo(list.Bounds.Width + 0.5), text.Text);
+                Assert.That(
+                    text.TranslatePoint(new Point(text.Bounds.Width, 0), list)!.Value.X,
+                    Is.LessThanOrEqualTo(list.Bounds.Width + 0.5),
+                    text.Text
+                );
             }
         }
     }
@@ -216,7 +243,8 @@ public class VersionControlCommitChangesViewTests
 
         private CommitChangesFixture(
             VersionControlTabViewModel viewModel,
-            ReactivePropertySlim<IProjectVersionControlService?> source)
+            ReactivePropertySlim<IProjectVersionControlService?> source
+        )
         {
             ViewModel = viewModel;
             _source = source;
@@ -242,7 +270,9 @@ public class VersionControlCommitChangesViewTests
             card.AddObject(cardShape);
             var width = new KeyFrameAnimation<float>();
             width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 320 } });
-            width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 480 } });
+            width.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 480 } }
+            );
             cardShape.Width.SetKeyFrameAnimation(width);
             scene.Children.Add(card);
             Element lowerThird = CreateElement("Lower third", 2, 4, 3, Color.FromRgb(0x22, 0xC5, 0x5E));
@@ -265,7 +295,9 @@ public class VersionControlCommitChangesViewTests
             older["scene/old-caption.belm"] = ToBytes(caption);
 
             ((SolidColorBrush)cardShape.Fill.Value!).Color.Value = Color.FromRgb(0xFF, 0x57, 0x33);
-            width.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 640 } });
+            width.KeyFrames.Add(
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 640 } }
+            );
             ((KeyFrame<float>)width.KeyFrames[1]).Value.Value = 520;
             lowerThird.Start.Value = MediaTime.FromSeconds(5);
             lowerThird.ZIndex.Value = 3;
@@ -291,52 +323,106 @@ public class VersionControlCommitChangesViewTests
                 await File.WriteAllBytesAsync(fullPath, bytes);
             }
 
-            Dictionary<string, byte[]> Tree(ProjectRevision revision) => revision switch
-            {
-                ProjectRevision.Commit { Sha: OlderSha } => older,
-                ProjectRevision.ParentOf { Sha: OlderSha } => beforeOlder,
-                ProjectRevision.ParentOf { Sha: HeadSha } => older,
-                _ => head,
-            };
+            Dictionary<string, byte[]> Tree(ProjectRevision revision) =>
+                revision switch
+                {
+                    ProjectRevision.Commit { Sha: OlderSha } => older,
+                    ProjectRevision.ParentOf { Sha: OlderSha } => beforeOlder,
+                    ProjectRevision.ParentOf { Sha: HeadSha } => older,
+                    _ => head,
+                };
 
             var service = new Mock<IProjectVersionControlService>();
             Mock<IProjectRevisionReader> reader = service.As<IProjectRevisionReader>();
             service.SetupGet(x => x.Repository).Returns(new RepositoryInfo(root, root));
-            service.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
+            service
+                .Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50), false));
-            service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new WorkspaceStatus("main", 0, 0, Diff(head, workingTree), false) { HeadCommit = HeadSha });
+            service
+                .Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(
+                    new WorkspaceStatus("main", 0, 0, Diff(head, workingTree), false) { HeadCommit = HeadSha }
+                );
             service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-            service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            service
+                .Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync([
-                    new CommitInfo(HeadSha, HeadSha[..7], "Adjust the intro timing", "Editor", DateTimeOffset.UtcNow.AddMinutes(-5), SnapshotKind.Save),
-                    new CommitInfo(OlderSha, OlderSha[..7], "Add the lower third", "Editor", DateTimeOffset.UtcNow.AddHours(-2), SnapshotKind.Manual),
+                    new CommitInfo(
+                        HeadSha,
+                        HeadSha[..7],
+                        "Adjust the intro timing",
+                        "Editor",
+                        DateTimeOffset.UtcNow.AddMinutes(-5),
+                        SnapshotKind.Save
+                    ),
+                    new CommitInfo(
+                        OlderSha,
+                        OlderSha[..7],
+                        "Add the lower third",
+                        "Editor",
+                        DateTimeOffset.UtcNow.AddHours(-2),
+                        SnapshotKind.Manual
+                    ),
                 ]);
-            service.Setup(x => x.GetCommitFilesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((string sha, CancellationToken _) => Diff(
-                    Tree(new ProjectRevision.ParentOf(sha)), Tree(new ProjectRevision.Commit(sha))));
-            reader.Setup(x => x.GetChangesBetweenAsync(
-                    It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((ProjectRevision from, ProjectRevision to, CancellationToken _) => Diff(Tree(from), Tree(to)));
-            reader.Setup(x => x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            service
+                .Setup(x => x.GetCommitFilesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(
+                    (string sha, CancellationToken _) =>
+                        Diff(Tree(new ProjectRevision.ParentOf(sha)), Tree(new ProjectRevision.Commit(sha)))
+                );
+            reader
+                .Setup(x =>
+                    x.GetChangesBetweenAsync(
+                        It.IsAny<ProjectRevision>(),
+                        It.IsAny<ProjectRevision>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .ReturnsAsync(
+                    (ProjectRevision from, ProjectRevision to, CancellationToken _) => Diff(Tree(from), Tree(to))
+                );
+            reader
+                .Setup(x =>
+                    x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>())
+                )
                 .ReturnsAsync((ProjectRevision revision, CancellationToken _) => Diff(Tree(revision), workingTree));
-            reader.Setup(x => x.ReadFilesAsync(
-                    It.IsAny<ProjectRevision>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((ProjectRevision revision, IReadOnlyCollection<string> paths, CancellationToken _) =>
-                    (IReadOnlyDictionary<string, byte[]?>)paths.ToDictionary(
-                        path => path, path => Tree(revision).GetValueOrDefault(path), StringComparer.Ordinal));
+            reader
+                .Setup(x =>
+                    x.ReadFilesAsync(
+                        It.IsAny<ProjectRevision>(),
+                        It.IsAny<IReadOnlyCollection<string>>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .ReturnsAsync(
+                    (ProjectRevision revision, IReadOnlyCollection<string> paths, CancellationToken _) =>
+                        (IReadOnlyDictionary<string, byte[]?>)
+                            paths.ToDictionary(
+                                path => path,
+                                path => Tree(revision).GetValueOrDefault(path),
+                                StringComparer.Ordinal
+                            )
+                );
 
             Mock<IEditorContext> context = TestShell.CreateEditorContextMock();
             context.Setup(x => x.GetService(typeof(Scene))).Returns(scene);
             context.Setup(x => x.GetService(typeof(ISceneLocator))).Returns(Mock.Of<ISceneLocator>());
             var source = new ReactivePropertySlim<IProjectVersionControlService?>(service.Object);
             var viewModel = new VersionControlTabViewModel(
-                Mock.Of<ToolTabExtension>(), context.Object, source, Mock.Of<IProjectVersionControlCoordinator>(), action => action());
+                Mock.Of<ToolTabExtension>(),
+                context.Object,
+                source,
+                Mock.Of<IProjectVersionControlCoordinator>(),
+                action => action()
+            );
             await viewModel.Initialization;
             return new CommitChangesFixture(viewModel, source);
         }
 
-        private static IReadOnlyList<FileChange> Diff(Dictionary<string, byte[]> before, Dictionary<string, byte[]> after)
+        private static IReadOnlyList<FileChange> Diff(
+            Dictionary<string, byte[]> before,
+            Dictionary<string, byte[]> after
+        )
         {
             var changes = new List<FileChange>();
             foreach (string path in before.Keys.Union(after.Keys).Order(StringComparer.Ordinal))
@@ -358,8 +444,8 @@ public class VersionControlCommitChangesViewTests
             return changes;
         }
 
-        private static Element CreateElement(string name, int layer, double start, double length, Color accent)
-            => new()
+        private static Element CreateElement(string name, int layer, double start, double length, Color accent) =>
+            new()
             {
                 Name = { Value = name },
                 ZIndex = { Value = layer },
@@ -368,8 +454,8 @@ public class VersionControlCommitChangesViewTests
                 AccentColor = { Value = accent },
             };
 
-        private static byte[] ToBytes(Element element)
-            => Encoding.UTF8.GetBytes(CoreSerializer.SerializeToJsonObject(element).ToJsonString());
+        private static byte[] ToBytes(Element element) =>
+            Encoding.UTF8.GetBytes(CoreSerializer.SerializeToJsonObject(element).ToJsonString());
 
         public void Dispose()
         {

@@ -10,15 +10,19 @@ namespace Beutl.Graphics3DTests;
 [TestFixture]
 public sealed class ShaderGraphTests
 {
-    internal static readonly ShaderProgram ColorProgram = ShaderProgram.Fullscreen(new ShaderSource("""
-        #version 450
-        layout(location = 0) out vec4 color;
-        layout(push_constant) uniform Values { vec4 color; } values;
-        void main() { color = values.color; }
-        """));
+    internal static readonly ShaderProgram ColorProgram = ShaderProgram.Fullscreen(
+        new ShaderSource(
+            """
+            #version 450
+            layout(location = 0) out vec4 color;
+            layout(push_constant) uniform Values { vec4 color; } values;
+            void main() { color = values.color; }
+            """
+        )
+    );
 
-    internal static ShaderGraphDescription ColorGraph(Vector4 color)
-        => ShaderGraphBuilder.Build(color, static (graph, value) =>
+    internal static ShaderGraphDescription ColorGraph(Vector4 color) =>
+        ShaderGraphBuilder.Build(color, static (graph, value) =>
         {
             ShaderImage output = graph.Image2D("output", graph.Source);
             graph.Fullscreen("color", ColorProgram, pass =>
@@ -38,8 +42,10 @@ public sealed class ShaderGraphTests
         {
             Assert.That(first.StructuralIdentity, Is.EqualTo(second.StructuralIdentity));
             Assert.That(first.OutputIdentity, Is.Not.EqualTo(second.OutputIdentity));
-            Assert.That(ShaderGraphDescription.GetPipelineIdentity(first.Passes[0]),
-                Is.EqualTo(ShaderGraphDescription.GetPipelineIdentity(second.Passes[0])));
+            Assert.That(
+                ShaderGraphDescription.GetPipelineIdentity(first.Passes[0]),
+                Is.EqualTo(ShaderGraphDescription.GetPipelineIdentity(second.Passes[0]))
+            );
         });
     }
 
@@ -47,10 +53,10 @@ public sealed class ShaderGraphTests
     public void BufferContentsParticipateInOutputIdentityButNotProgramIdentity()
     {
         static ShaderGraphDescription Record(float value) => ShaderGraphBuilder.Build(value, static (builder, amount) =>
-        {
-            builder.Buffer<float>("values", new[] { amount });
-            return builder.Output(builder.Source);
-        });
+            {
+                builder.Buffer<float>("values", new[] { amount });
+                return builder.Output(builder.Source);
+            });
 
         ShaderGraphDescription first = Record(1);
         ShaderGraphDescription same = Record(1);
@@ -69,10 +75,10 @@ public sealed class ShaderGraphTests
     {
         using var context = new FilterEffectContext(new Rect(10, 20, 40, 30));
         Assert.Throws<InvalidOperationException>(() => context.ShaderGraph(0, static (graph, _) =>
-        {
-            ShaderImage output = graph.Image2D("unwritten", graph.Source);
-            return graph.Output(output);
-        }));
+            {
+                ShaderImage output = graph.Image2D("unwritten", graph.Source);
+                return graph.Output(output);
+            }));
         Assert.That(context._items, Is.Empty);
         Assert.That(context.Bounds, Is.EqualTo(context.OriginalBounds));
     }
@@ -81,26 +87,26 @@ public sealed class ShaderGraphTests
     public void ForwardReadsAndAttachmentFeedbackAreRejected()
     {
         Assert.Throws<InvalidOperationException>(() => ShaderGraphBuilder.Build(0, static (graph, _) =>
-        {
-            ShaderImage output = graph.Image2D("output", graph.Source);
-            ShaderImage missing = graph.Image2D("missing", graph.Source);
-            graph.Fullscreen("read-before-write", ColorProgram, pass =>
             {
-                pass.SampledImage(0, missing);
-                pass.ColorAttachment(0, output);
-            });
-            return graph.Output(output);
-        }));
+                ShaderImage output = graph.Image2D("output", graph.Source);
+                ShaderImage missing = graph.Image2D("missing", graph.Source);
+                graph.Fullscreen("read-before-write", ColorProgram, pass =>
+                {
+                    pass.SampledImage(0, missing);
+                    pass.ColorAttachment(0, output);
+                });
+                return graph.Output(output);
+            }));
         Assert.Throws<InvalidOperationException>(() => ShaderGraphBuilder.Build(0, static (graph, _) =>
-        {
-            ShaderImage output = graph.Image2D("output", graph.Source);
-            graph.Fullscreen("feedback", ColorProgram, pass =>
             {
-                pass.SampledImage(0, output);
-                pass.ColorAttachment(0, output);
-            });
-            return graph.Output(output);
-        }));
+                ShaderImage output = graph.Image2D("output", graph.Source);
+                graph.Fullscreen("feedback", ColorProgram, pass =>
+                {
+                    pass.SampledImage(0, output);
+                    pass.ColorAttachment(0, output);
+                });
+                return graph.Output(output);
+            }));
     }
 
     [Test]
@@ -121,8 +127,9 @@ public sealed class ShaderGraphTests
         });
         Assert.Throws<ObjectDisposedException>(() => escapedGraph!.Image2D("late", escapedGraph.Source));
         Assert.Throws<ObjectDisposedException>(() => escapedPass!.Draw(6));
-        Assert.Throws<ArgumentException>(() => ShaderGraphBuilder.Build(0,
-            (graph, _) => graph.Output(first.Output.Image)));
+        Assert.Throws<ArgumentException>(() =>
+            ShaderGraphBuilder.Build(0, (graph, _) => graph.Output(first.Output.Image))
+        );
     }
 
     [Test]
@@ -158,7 +165,10 @@ public sealed class ShaderGraphTests
         Assert.That(() => shader.Validate(pass, ShaderStage.Fragment), Throws.Nothing);
         Assert.Throws<ArgumentException>(() => shader.Validate(pass with { Constants = [] }, ShaderStage.Fragment));
 
-        byte[] textured = compiler.CompileToSpirv(Graphics3DTestHelpers.PassthroughFragmentShader, ShaderStage.Fragment);
+        byte[] textured = compiler.CompileToSpirv(
+            Graphics3DTestHelpers.PassthroughFragmentShader,
+            ShaderStage.Fragment
+        );
         var textureInterface = new ShaderInterface(textured, ShaderStage.Fragment);
         Assert.Throws<ArgumentException>(() => textureInterface.Validate(pass, ShaderStage.Fragment));
     }
@@ -192,14 +202,19 @@ public sealed class ShaderGraphTests
     public void MissingVertexAttributesAreRejectedBeforePipelineCreation()
     {
         using var compiler = new VulkanShaderCompiler();
-        byte[] bytes = compiler.CompileToSpirv("""
+        byte[] bytes = compiler.CompileToSpirv(
+            """
             #version 450
             layout(location = 0) in vec2 position;
             void main() { gl_Position = vec4(position, 0, 1); }
-            """, ShaderStage.Vertex);
+            """,
+            ShaderStage.Vertex
+        );
         var shader = new ShaderInterface(bytes, ShaderStage.Vertex);
-        Assert.That(() => shader.Validate(ColorGraph(Vector4.One).Passes[0], ShaderStage.Vertex),
-            Throws.ArgumentException.With.Message.Contains("missing vertex attribute at location 0"));
+        Assert.That(
+            () => shader.Validate(ColorGraph(Vector4.One).Passes[0], ShaderStage.Vertex),
+            Throws.ArgumentException.With.Message.Contains("missing vertex attribute at location 0")
+        );
     }
 
     [TestCase("vec2", "vec2", 0, 0, true)]
@@ -207,48 +222,79 @@ public sealed class ShaderGraphTests
     [TestCase("ivec2", "vec2", 0, 0, false)]
     [TestCase("vec2", "vec2", 1, 0, false)]
     [TestCase("vec2", "vec2", 0, 2, false)]
-    public void FragmentInputsMustMatchVertexOutputs(string outputType, string inputType,
-        int inputLocation, int inputComponent, bool matches)
+    public void FragmentInputsMustMatchVertexOutputs(
+        string outputType,
+        string inputType,
+        int inputLocation,
+        int inputComponent,
+        bool matches
+    )
     {
         using var compiler = new VulkanShaderCompiler();
-        var vertex = new ShaderInterface(compiler.CompileToSpirv($$"""
-            #version 450
-            layout(location = 0) flat out {{outputType}} value;
-            void main() { gl_Position = vec4(float(gl_VertexIndex)); value = {{outputType}}(1); }
-            """, ShaderStage.Vertex), ShaderStage.Vertex);
-        var fragment = new ShaderInterface(compiler.CompileToSpirv($$"""
-            #version 450
-            layout(location = {{inputLocation}}, component = {{inputComponent}}) flat in {{inputType}} value;
-            layout(location = 0) out vec4 result;
-            void main() { result = vec4(float(value.x)); }
-            """, ShaderStage.Fragment), ShaderStage.Fragment);
+        var vertex = new ShaderInterface(
+            compiler.CompileToSpirv(
+                $$"""
+                #version 450
+                layout(location = 0) flat out {{outputType}} value;
+                void main() { gl_Position = vec4(float(gl_VertexIndex)); value = {{outputType}}(1); }
+                """,
+                ShaderStage.Vertex
+            ),
+            ShaderStage.Vertex
+        );
+        var fragment = new ShaderInterface(
+            compiler.CompileToSpirv(
+                $$"""
+                #version 450
+                layout(location = {{inputLocation}}, component = {{inputComponent}}) flat in {{inputType}} value;
+                layout(location = 0) out vec4 result;
+                void main() { result = vec4(float(value.x)); }
+                """,
+                ShaderStage.Fragment
+            ),
+            ShaderStage.Fragment
+        );
         if (matches)
             Assert.That(() => fragment.ValidateInputs(vertex, "linked"), Throws.Nothing);
         else
-            Assert.That(() => fragment.ValidateInputs(vertex, "mismatched"),
-                Throws.ArgumentException.With.Message.Contains("stage input"));
+            Assert.That(
+                () => fragment.ValidateInputs(vertex, "mismatched"),
+                Throws.ArgumentException.With.Message.Contains("stage input")
+            );
     }
 
     [Test]
     public void InterfaceBlocksWithMatricesAndArraysMatchAndBuiltInsAreIgnored()
     {
         using var compiler = new VulkanShaderCompiler();
-        var vertex = new ShaderInterface(compiler.CompileToSpirv("""
-            #version 450
-            layout(location = 2) out Data { mat2 transform; vec2 offsets[2]; } data;
-            layout(location = 6) out vec4 unusedByFragment;
-            void main() {
-                gl_Position = vec4(float(gl_VertexIndex));
-                data.transform = mat2(1); data.offsets[0] = vec2(1); data.offsets[1] = vec2(2);
-                unusedByFragment = vec4(1);
-            }
-            """, ShaderStage.Vertex), ShaderStage.Vertex);
-        var fragment = new ShaderInterface(compiler.CompileToSpirv("""
-            #version 450
-            layout(location = 2) in Data { mat2 transform; vec2 offsets[2]; } data;
-            layout(location = 0) out vec4 result;
-            void main() { result = vec4(data.transform * data.offsets[int(gl_FragCoord.x) % 2], 0, 1); }
-            """, ShaderStage.Fragment), ShaderStage.Fragment);
+        var vertex = new ShaderInterface(
+            compiler.CompileToSpirv(
+                """
+                #version 450
+                layout(location = 2) out Data { mat2 transform; vec2 offsets[2]; } data;
+                layout(location = 6) out vec4 unusedByFragment;
+                void main() {
+                    gl_Position = vec4(float(gl_VertexIndex));
+                    data.transform = mat2(1); data.offsets[0] = vec2(1); data.offsets[1] = vec2(2);
+                    unusedByFragment = vec4(1);
+                }
+                """,
+                ShaderStage.Vertex
+            ),
+            ShaderStage.Vertex
+        );
+        var fragment = new ShaderInterface(
+            compiler.CompileToSpirv(
+                """
+                #version 450
+                layout(location = 2) in Data { mat2 transform; vec2 offsets[2]; } data;
+                layout(location = 0) out vec4 result;
+                void main() { result = vec4(data.transform * data.offsets[int(gl_FragCoord.x) % 2], 0, 1); }
+                """,
+                ShaderStage.Fragment
+            ),
+            ShaderStage.Fragment
+        );
         Assert.That(() => vertex.Validate(ColorGraph(Vector4.One).Passes[0], ShaderStage.Vertex), Throws.Nothing);
         Assert.That(() => fragment.ValidateInputs(vertex, "blocks"), Throws.Nothing);
     }
@@ -269,9 +315,10 @@ public sealed class ShaderGraphTests
         var shader = new ShaderInterface(compiler.CompileToSpirv(source, ShaderStage.Compute), ShaderStage.Compute);
         ShaderGraphDescription graph = ShaderGraphBuilder.Build(access, static (builder, mode) =>
         {
-            ShaderBuffer input = mode == ResourceAccess.Write
-                ? builder.Buffer<float>("uninitialized", 1)
-                : builder.Buffer<float>("initialized", new[] { 1f });
+            ShaderBuffer input =
+                mode == ResourceAccess.Write
+                    ? builder.Buffer<float>("uninitialized", 1)
+                    : builder.Buffer<float>("initialized", new[] { 1f });
             ShaderBuffer output = builder.Buffer<float>("output", 1);
             builder.Compute("copy", ShaderProgram.Compute(new ShaderSource(source)), pass =>
             {
@@ -284,8 +331,10 @@ public sealed class ShaderGraphTests
         if (access == ResourceAccess.Read)
             Assert.That(() => shader.Validate(graph.Passes[0], ShaderStage.Compute), Throws.Nothing);
         else
-            Assert.That(() => shader.Validate(graph.Passes[0], ShaderStage.Compute),
-                Throws.ArgumentException.With.Message.Contains("readonly buffer cannot have write access"));
+            Assert.That(
+                () => shader.Validate(graph.Passes[0], ShaderStage.Compute),
+                Throws.ArgumentException.With.Message.Contains("readonly buffer cannot have write access")
+            );
     }
 
     [TestCase("isampler2D", "vec2(0)")]
@@ -294,12 +343,15 @@ public sealed class ShaderGraphTests
     public void IncompatibleSampledImageTypesAreRejectedBeforePipelineCreation(string sampler, string coordinate)
     {
         using var compiler = new VulkanShaderCompiler();
-        byte[] bytes = compiler.CompileToSpirv($$"""
+        byte[] bytes = compiler.CompileToSpirv(
+            $$"""
             #version 450
             layout(binding = 0) uniform {{sampler}} image;
             layout(location = 0) out vec4 color;
             void main() { color = vec4(texture(image, {{coordinate}})); }
-            """, ShaderStage.Fragment);
+            """,
+            ShaderStage.Fragment
+        );
         var shader = new ShaderInterface(bytes, ShaderStage.Fragment);
         ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, (builder, _) =>
         {
@@ -320,15 +372,22 @@ public sealed class ShaderGraphTests
     public void UnsupportedColorOutputShapesAreRejectedBeforePipelineCreation(string type, string value)
     {
         using var compiler = new VulkanShaderCompiler();
-        byte[] bytes = compiler.CompileToSpirv($$"""
+        byte[] bytes = compiler.CompileToSpirv(
+            $$"""
             #version 450
             layout(location = 0) out {{type}} color;
             void main() { color = {{value}}; }
-            """, ShaderStage.Fragment);
+            """,
+            ShaderStage.Fragment
+        );
         if (type.Contains('['))
             Assert.Throws<NotSupportedException>(() => new ShaderInterface(bytes, ShaderStage.Fragment));
         else
-            Assert.Throws<ArgumentException>(() => new ShaderInterface(bytes, ShaderStage.Fragment)
-                .Validate(ColorGraph(Vector4.One).Passes[0], ShaderStage.Fragment));
+            Assert.Throws<ArgumentException>(() =>
+                new ShaderInterface(bytes, ShaderStage.Fragment).Validate(
+                    ColorGraph(Vector4.One).Passes[0],
+                    ShaderStage.Fragment
+                )
+            );
     }
 }

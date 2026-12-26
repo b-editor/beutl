@@ -13,15 +13,14 @@ public sealed partial class LineSegment : PathSegment
         ScanProperties<LineSegment>();
     }
 
-    public LineSegment(Point point) : this()
+    public LineSegment(Point point)
+        : this()
     {
         Point.Value = point;
     }
 
     public LineSegment(float x, float y)
-        : this(new Point(x, y))
-    {
-    }
+        : this(new Point(x, y)) { }
 
     [Display(Name = nameof(GraphicsStrings.LineSegment_Point), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<Point> Point { get; } = Property.CreateAnimatable<Point>();

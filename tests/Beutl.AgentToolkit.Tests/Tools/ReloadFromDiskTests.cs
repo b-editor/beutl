@@ -71,8 +71,10 @@ public sealed class ReloadFromDiskTests
         {
             Assert.That(element.Objects, Has.Count.EqualTo(2));
             Assert.That(shape.Fill.Value, Is.TypeOf<BrushPresenter>());
-            Assert.That((((BrushPresenter)shape.Fill.Value!).Target.Expression as ReferenceExpression<Brush?>)?.ObjectId,
-                Is.EqualTo(shared.Id.Value));
+            Assert.That(
+                (((BrushPresenter)shape.Fill.Value!).Target.Expression as ReferenceExpression<Brush?>)?.ObjectId,
+                Is.EqualTo(shared.Id.Value)
+            );
             Assert.That(((RectShape)element.Objects[1]).Fill.Value?.Id.Value, Is.EqualTo(shared.Id.Value));
         });
     }
@@ -88,7 +90,11 @@ public sealed class ReloadFromDiskTests
         string directory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
 
         Scene written = CoreSerializer.RestoreFromUri<Scene>(scene.Uri!);
-        var added = new Element { Start = { Value = MediaTime.FromSeconds(3) }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var added = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(3) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+        };
         // The name a file session gives an element it adds.
         added.Uri = new Uri(Path.Combine(directory, $"{added.Id.Value:N}.belm"));
         added.AddObject(new RectShape());
@@ -112,7 +118,10 @@ public sealed class ReloadFromDiskTests
         Assert.That(session.History.Undo(), Is.True);
         CoreSerializer.StoreToUri(scene, scene.Uri!);
 
-        Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Children.Select(element => element.Id.Value),
-            Has.No.Member(added.Id.Value), "Undo takes the element out of the scene that is saved next.");
+        Assert.That(
+            CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Children.Select(element => element.Id.Value),
+            Has.No.Member(added.Id.Value),
+            "Undo takes the element out of the scene that is saved next."
+        );
     }
 }

@@ -42,19 +42,23 @@ public sealed class RawSessionSlotResourceTests
         Assert.That(
             node.Reached,
             Is.EqualTo(new[] { "bound", "rebound" }),
-            "The slot is what the callback names, so a new binding has to reach it without the callback "
-            + "changing.");
+            "The slot is what the callback names, so a new binding has to reach it without the callback " + "changing."
+        );
     }
 
     private static void Render(RenderNode node)
     {
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
         renderer.Rasterize().Dispose();
     }
 
@@ -82,12 +86,17 @@ public sealed class RawSessionSlotResourceTests
 
             if (!throughScope)
             {
-                context.Publish(context.RawTargetCommand(RawTargetCommandDescription.Create(
-                    s_domain,
-                    static (session, _) => session.UseResource(s_slot, static payload => payload.Reach()),
-                    s_domain,
-                    RenderHitTestContract.OutputBounds,
-                    resources: [s_slot.Bind(token)])));
+                context.Publish(
+                    context.RawTargetCommand(
+                        RawTargetCommandDescription.Create(
+                            s_domain,
+                            static (session, _) => session.UseResource(s_slot, static payload => payload.Reach()),
+                            s_domain,
+                            RenderHitTestContract.OutputBounds,
+                            resources: [s_slot.Bind(token)]
+                        )
+                    )
+                );
                 return;
             }
 
@@ -97,18 +106,26 @@ public sealed class RawSessionSlotResourceTests
                 RawTargetCommandDescription.CreateRequestLocal(
                     static _ => { },
                     s_domain,
-                    RenderHitTestContract.OutputBounds));
-            context.Publish(context.RawTargetScope(inert, RawTargetScopeDescription.Create(
-                s_domain,
-                static (session, _) =>
-                {
-                    session.UseResource(s_slot, static payload => payload.Reach());
-                    session.ReplayInput();
-                },
-                RenderBoundsContract.FullInput,
-                RenderHitTestContract.AnyInput,
-                RenderScaleContract.PreserveInputSupply,
-                resources: [s_slot.Bind(token)])));
+                    RenderHitTestContract.OutputBounds
+                )
+            );
+            context.Publish(
+                context.RawTargetScope(
+                    inert,
+                    RawTargetScopeDescription.Create(
+                        s_domain,
+                        static (session, _) =>
+                        {
+                            session.UseResource(s_slot, static payload => payload.Reach());
+                            session.ReplayInput();
+                        },
+                        RenderBoundsContract.FullInput,
+                        RenderHitTestContract.AnyInput,
+                        RenderScaleContract.PreserveInputSupply,
+                        resources: [s_slot.Bind(token)]
+                    )
+                )
+            );
         }
     }
 

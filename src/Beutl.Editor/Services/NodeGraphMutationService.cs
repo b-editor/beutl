@@ -19,7 +19,7 @@ internal enum NodeConnectionRejection
     NotDynamicPortNode,
     WrongSide,
     NoPortType,
-    IncompatibleType
+    IncompatibleType,
 }
 
 internal sealed class NodeGraphMutationService : INodeGraphMutationService
@@ -36,7 +36,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(node);
 
-        if (!IsEditable(graph) || !CanAddNode(graph, node)) return false;
+        if (!IsEditable(graph) || !CanAddNode(graph, node))
+            return false;
 
         node.Position.Value = (x, y);
         graph.Nodes.Add(node);
@@ -44,30 +45,41 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         return true;
     }
 
-    public bool AddNodeAndConnect(GraphModel graph, GraphNode node, double x, double y,
-        INodePort existingPort, INodePort? newPort)
+    public bool AddNodeAndConnect(
+        GraphModel graph,
+        GraphNode node,
+        double x,
+        double y,
+        INodePort existingPort,
+        INodePort? newPort
+    )
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(existingPort);
 
-        if (!IsEditable(graph)
+        if (
+            !IsEditable(graph)
             || !CanAddNode(graph, node)
             || existingPort.FindHierarchicalParent<GraphNode>() is not { } existingNode
             || existingNode.FindHierarchicalParent<GraphModel>() != graph
             || newPort != null && newPort.FindHierarchicalParent<GraphNode>() != node
-            || existingPort is IInputPort input && IsOccupied(input))
+            || existingPort is IInputPort input && IsOccupied(input)
+        )
             return false;
 
         try
         {
-            _historyManager.ExecuteInTransaction(() =>
-            {
-                node.Position.Value = (x, y);
-                graph.Nodes.Add(node);
-                if (ConnectCore(graph, existingNode, existingPort, node, newPort) == NodeConnectOutcome.None)
-                    throw new NodeConnectionRejectedException();
-            }, CommandNames.AddNode);
+            _historyManager.ExecuteInTransaction(
+                () =>
+                {
+                    node.Position.Value = (x, y);
+                    graph.Nodes.Add(node);
+                    if (ConnectCore(graph, existingNode, existingPort, node, newPort) == NodeConnectOutcome.None)
+                        throw new NodeConnectionRejectedException();
+                },
+                CommandNames.AddNode
+            );
             return true;
         }
         catch (NodeConnectionRejectedException)
@@ -77,17 +89,17 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     }
 
     // Edits are refused while the clip holding the graph is locked or recovery keeps its file, as in the other services.
-    private static bool IsEditable(IHierarchical owner)
-        => ElementEditability.IsEditable(owner.FindHierarchicalParent<Element>());
+    private static bool IsEditable(IHierarchical owner) =>
+        ElementEditability.IsEditable(owner.FindHierarchicalParent<Element>());
 
     // The rules below are shared with the agent toolkit, which applies several edits in one history entry.
-    internal static bool CanAddNode(GraphModel graph, GraphNode node)
-        => GetNodeTypeFilter(graph)(node.GetType());
+    internal static bool CanAddNode(GraphModel graph, GraphNode node) => GetNodeTypeFilter(graph)(node.GetType());
 
     // Which node types the graph takes; the add-node menu, drops and the agent tools all ask this.
     internal static Func<Type, bool> GetNodeTypeFilter(GraphModel graph)
     {
-        EngineObject? owner = graph.EnumerateAncestors<EngineObject>()
+        EngineObject? owner = graph
+            .EnumerateAncestors<EngineObject>()
             .FirstOrDefault(ancestor => ancestor is INodeGraphHost);
         var group = graph as GraphGroup;
         bool isLoopBody = group?.HierarchicalParent is ShaderLoopNode;
@@ -116,7 +128,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         ArgumentNullException.ThrowIfNull(node);
         // Removing what could not be loaded repairs a recovery-protected clip, so it stays allowed.
         Element? element = graph.FindHierarchicalParent<Element>();
-        if (!ElementEditability.CanRepair(element, node)) return;
+        if (!ElementEditability.CanRepair(element, node))
+            return;
 
         RemoveNodesCore(graph, [node], element);
 
@@ -128,9 +141,14 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(nodes);
         Element? element = graph.FindHierarchicalParent<Element>();
-        GraphNode[] removable = [.. nodes.Distinct()
-            .Where(node => graph.Nodes.Contains(node) && ElementEditability.CanRepair(element, node))];
-        if (removable.Length == 0) return;
+        GraphNode[] removable =
+        [
+            .. nodes
+                .Distinct()
+                .Where(node => graph.Nodes.Contains(node) && ElementEditability.CanRepair(element, node)),
+        ];
+        if (removable.Length == 0)
+            return;
 
         _historyManager.CommitPendingUnlessJoined();
         RemoveNodesCore(graph, removable, element);
@@ -141,7 +159,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     {
         foreach (GraphNode node in nodes)
             RemoveNodeCore(graph, node);
-        if (element != null) ElementRecoveryService.TryCompleteRepair(element, _historyManager);
+        if (element != null)
+            ElementRecoveryService.TryCompleteRepair(element, _historyManager);
     }
 
     // Severs every connection of the node, then removes it, without committing.
@@ -150,14 +169,22 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         // Snapshot touching connections first so disconnect calls don't
         // invalidate the iteration.
         Connection[] touching = node is FallbackGraphNode fallback
-            ? [.. graph.AllConnections.Where(c => graph.FindSavedFallbackPort(c, input: true)?.Node == fallback
-                || graph.FindSavedFallbackPort(c, input: false)?.Node == fallback)]
-            : [.. node.EnumerateMembers()
-                .SelectMany(GraphModel.GetPortConnections)
-                .Select(conn => graph.AllConnections.FirstOrDefault(a => a.Id.Value == conn.Id))
-                .OfType<Connection>()
-                // A connection a node makes to itself is listed by both of its ports.
-                .Distinct()];
+            ?
+            [
+                .. graph.AllConnections.Where(c =>
+                    graph.FindSavedFallbackPort(c, input: true)?.Node == fallback
+                    || graph.FindSavedFallbackPort(c, input: false)?.Node == fallback
+                ),
+            ]
+            :
+            [
+                .. node.EnumerateMembers()
+                    .SelectMany(GraphModel.GetPortConnections)
+                    .Select(conn => graph.AllConnections.FirstOrDefault(a => a.Id.Value == conn.Id))
+                    .OfType<Connection>()
+                    // A connection a node makes to itself is listed by both of its ports.
+                    .Distinct(),
+            ];
 
         foreach (Connection connection in touching)
         {
@@ -170,7 +197,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     public void MoveNodes(IReadOnlyList<(GraphNode Node, double X, double Y)> moves)
     {
         ArgumentNullException.ThrowIfNull(moves);
-        if (moves.Count == 0 || moves.Any(move => !IsEditable(move.Node))) return;
+        if (moves.Count == 0 || moves.Any(move => !IsEditable(move.Node)))
+            return;
 
         foreach ((GraphNode node, double x, double y) in moves)
         {
@@ -184,7 +212,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(newName);
-        if (node.Name.Value == newName || !IsEditable(node)) return false;
+        if (node.Name.Value == newName || !IsEditable(node))
+            return false;
 
         node.Name.Value = newName;
         _historyManager.Commit(CommandNames.RenameNode);
@@ -195,10 +224,12 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(port);
-        if (port is not IDynamicPort dynamicPort || !IsEditable(owner)) return false;
+        if (port is not IDynamicPort dynamicPort || !IsEditable(owner))
+            return false;
 
         GraphModel? graph = owner.FindHierarchicalParent<GraphModel>();
-        if (graph is null) return false;
+        if (graph is null)
+            return false;
 
         graph.DisconnectPort(port);
         owner.Items.Remove(dynamicPort);
@@ -209,7 +240,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     public bool MoveConnectionSlot(INodePort port, int oldIndex, int newIndex)
     {
         ArgumentNullException.ThrowIfNull(port);
-        if (port is not IListPort listPort || !IsEditable(port)) return false;
+        if (port is not IListPort listPort || !IsEditable(port))
+            return false;
 
         listPort.MoveConnection(oldIndex, newIndex);
         _historyManager.Commit(CommandNames.MoveConnection);
@@ -221,28 +253,35 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(node);
-        if (!IsEditable(graph)
+        if (
+            !IsEditable(graph)
             || connection.Input.Value.Value is not IListInputPort list
             || list.FindHierarchicalParent<GraphNode>() is not { } owner
-            || port != null && ReferenceEquals(connection.Output.Value.Value, port))
+            || port != null && ReferenceEquals(connection.Output.Value.Value, port)
+        )
             return false;
 
         int slot = list.Connections.Index().FirstOrDefault(i => i.Item.Id == connection.Id.Value, (-1, default)).Index;
-        if (slot < 0) return false;
+        if (slot < 0)
+            return false;
 
         ConnectionStatus status = connection.Status.Value;
         try
         {
-            _historyManager.ExecuteInTransaction(() =>
-            {
-                graph.Disconnect(connection);
-                if (ConnectCore(graph, owner, list, node, port) == NodeConnectOutcome.None)
-                    throw new NodeConnectionRejectedException();
+            _historyManager.ExecuteInTransaction(
+                () =>
+                {
+                    graph.Disconnect(connection);
+                    if (ConnectCore(graph, owner, list, node, port) == NodeConnectOutcome.None)
+                        throw new NodeConnectionRejectedException();
 
-                // The new connection is appended; it takes the slot of the one it replaces.
-                int last = list.Connections.Count - 1;
-                if (last != slot) list.MoveConnection(last, slot);
-            }, CommandNames.MoveConnection);
+                    // The new connection is appended; it takes the slot of the one it replaces.
+                    int last = list.Connections.Count - 1;
+                    if (last != slot)
+                        list.MoveConnection(last, slot);
+                },
+                CommandNames.MoveConnection
+            );
             return true;
         }
         catch (NodeConnectionRejectedException)
@@ -257,21 +296,21 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     {
         ArgumentNullException.ThrowIfNull(port);
         ArgumentNullException.ThrowIfNull(newName);
-        if (port.Name.Value == newName || !IsEditable(port)) return false;
+        if (port.Name.Value == newName || !IsEditable(port))
+            return false;
 
         port.Name.Value = newName;
         _historyManager.Commit(CommandNames.RenamePort);
         return true;
     }
 
-    public bool CanConnect(GraphModel graph,
-        GraphNode node1, INodePort? port1,
-        GraphNode node2, INodePort? port2)
+    public bool CanConnect(GraphModel graph, GraphNode node1, INodePort? port1, GraphNode node2, INodePort? port2)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(node1);
         ArgumentNullException.ThrowIfNull(node2);
-        if (!IsEditable(graph)) return false;
+        if (!IsEditable(graph))
+            return false;
 
         return (port1, port2) switch
         {
@@ -283,10 +322,15 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     }
 
     // A dynamic-port node adds a port on the side it offers, for a mate on the opposite side.
-    private static bool CanAddPort(GraphModel graph, GraphNode node, INodePort mate)
-        => CheckAddPort(graph, node, mate, grownOnOutputSide: mate is IInputPort) == NodeConnectionRejection.None;
+    private static bool CanAddPort(GraphModel graph, GraphNode node, INodePort mate) =>
+        CheckAddPort(graph, node, mate, grownOnOutputSide: mate is IInputPort) == NodeConnectionRejection.None;
 
-    internal static NodeConnectionRejection CheckAddPort(GraphModel graph, GraphNode node, INodePort mate, bool grownOnOutputSide)
+    internal static NodeConnectionRejection CheckAddPort(
+        GraphModel graph,
+        GraphNode node,
+        INodePort mate,
+        bool grownOnOutputSide
+    )
     {
         if (node is not IDynamicPortNode dynamicNode)
             return NodeConnectionRejection.NotDynamicPortNode;
@@ -302,7 +346,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         if (mate is IInputPort input)
         {
             NodeConnectionRejection rejection = CheckInput(input);
-            if (rejection != NodeConnectionRejection.None) return rejection;
+            if (rejection != NodeConnectionRejection.None)
+                return rejection;
         }
 
         return WouldNewPortCloseCycle(graph, node, mate)
@@ -310,31 +355,42 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
             : NodeConnectionRejection.None;
     }
 
-    public NodeConnectOutcome TryConnect(GraphModel graph,
-        GraphNode node1, INodePort? port1,
-        GraphNode node2, INodePort? port2)
+    public NodeConnectOutcome TryConnect(
+        GraphModel graph,
+        GraphNode node1,
+        INodePort? port1,
+        GraphNode node2,
+        INodePort? port2
+    )
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(node1);
         ArgumentNullException.ThrowIfNull(node2);
-        if (!IsEditable(graph)) return NodeConnectOutcome.None;
+        if (!IsEditable(graph))
+            return NodeConnectOutcome.None;
 
         NodeConnectOutcome outcome = ConnectCore(graph, node1, port1, node2, port2);
-        if (outcome == NodeConnectOutcome.PortAdded) _historyManager.Commit(CommandNames.AddPort);
-        else if (outcome == NodeConnectOutcome.Connected) _historyManager.Commit(CommandNames.ConnectPort);
+        if (outcome == NodeConnectOutcome.PortAdded)
+            _historyManager.Commit(CommandNames.AddPort);
+        else if (outcome == NodeConnectOutcome.Connected)
+            _historyManager.Commit(CommandNames.ConnectPort);
         return outcome;
     }
 
-    private static NodeConnectOutcome ConnectCore(GraphModel graph,
-        GraphNode node1, INodePort? port1,
-        GraphNode node2, INodePort? port2)
+    private static NodeConnectOutcome ConnectCore(
+        GraphModel graph,
+        GraphNode node1,
+        INodePort? port1,
+        GraphNode node2,
+        INodePort? port2
+    )
     {
         if (port1 is null || port2 is null)
         {
             GraphNode node = port1 is null ? node1 : node2;
             INodePort? mate = port1 ?? port2;
-            return mate is not null && CanAddPort(graph, node, mate)
-                && ((IDynamicPortNode)node).AddNodePort(mate, out _)
+            return
+                mate is not null && CanAddPort(graph, node, mate) && ((IDynamicPortNode)node).AddNodePort(mate, out _)
                 ? NodeConnectOutcome.PortAdded
                 : NodeConnectOutcome.None;
         }
@@ -348,19 +404,31 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         return NodeConnectOutcome.None;
     }
 
-    private static bool TryGetConnectablePorts(GraphModel graph, INodePort a, INodePort b,
-        [NotNullWhen(true)] out IInputPort? input, [NotNullWhen(true)] out IOutputPort? output)
-        => CheckConnect(graph, a, b, out input, out output) == NodeConnectionRejection.None
-           && input is not null && output is not null;
+    private static bool TryGetConnectablePorts(
+        GraphModel graph,
+        INodePort a,
+        INodePort b,
+        [NotNullWhen(true)] out IInputPort? input,
+        [NotNullWhen(true)] out IOutputPort? output
+    ) =>
+        CheckConnect(graph, a, b, out input, out output) == NodeConnectionRejection.None
+        && input is not null
+        && output is not null;
 
-    internal static NodeConnectionRejection CheckConnect(GraphModel graph, INodePort a, INodePort b,
-        out IInputPort? input, out IOutputPort? output)
+    internal static NodeConnectionRejection CheckConnect(
+        GraphModel graph,
+        INodePort a,
+        INodePort b,
+        out IInputPort? input,
+        out IOutputPort? output
+    )
     {
         if (!SortPortDirection(a, b, out input, out output))
             return NodeConnectionRejection.SameDirection;
 
         NodeConnectionRejection rejection = CheckInput(input);
-        if (rejection != NodeConnectionRejection.None) return rejection;
+        if (rejection != NodeConnectionRejection.None)
+            return rejection;
 
         // An output without a type is not checked; its values are known only at run time.
         if (output.AssociatedType is { } outputType && !input.CanReceive(outputType))
@@ -375,7 +443,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
 
     private static NodeConnectionRejection CheckInput(IInputPort input)
     {
-        if (IsOccupied(input)) return NodeConnectionRejection.InputOccupied;
+        if (IsOccupied(input))
+            return NodeConnectionRejection.InputOccupied;
         return input.FindHierarchicalParent<GraphNode>() is { } owner && !owner.CanConnectInput(input)
             ? NodeConnectionRejection.InputLocked
             : NodeConnectionRejection.None;
@@ -384,8 +453,10 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     // A graph evaluates its nodes in dependency order, so it skips every node on a cycle.
     private static bool WouldCloseCycle(GraphModel graph, IInputPort input, IOutputPort output)
     {
-        if (input.FindHierarchicalParent<GraphNode>() is not { } consumer
-            || output.FindHierarchicalParent<GraphNode>() is not { } producer)
+        if (
+            input.FindHierarchicalParent<GraphNode>() is not { } consumer
+            || output.FindHierarchicalParent<GraphNode>() is not { } producer
+        )
         {
             return false;
         }
@@ -394,28 +465,30 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     }
 
     // The new port makes the node the producer of an input mate, or the consumer of an output mate.
-    private static bool WouldNewPortCloseCycle(GraphModel graph, GraphNode node, INodePort mate)
-        => mate.FindHierarchicalParent<GraphNode>() is { } mateNode
-            && (mate is IInputPort
-                ? WouldCloseCycle(graph, mateNode, node)
-                : WouldCloseCycle(graph, node, mateNode));
+    private static bool WouldNewPortCloseCycle(GraphModel graph, GraphNode node, INodePort mate) =>
+        mate.FindHierarchicalParent<GraphNode>() is { } mateNode
+        && (mate is IInputPort ? WouldCloseCycle(graph, mateNode, node) : WouldCloseCycle(graph, node, mateNode));
 
     private static bool WouldCloseCycle(GraphModel graph, GraphNode consumer, GraphNode producer)
     {
         // This runs on every pointer move over a candidate port during a wire drag.
         ILookup<GraphNode?, GraphNode?> consumers = graph.AllConnections.ToLookup(
             connection => connection.Output.Value.Value?.FindHierarchicalParent<GraphNode>(),
-            connection => connection.Input.Value.Value?.FindHierarchicalParent<GraphNode>());
+            connection => connection.Input.Value.Value?.FindHierarchicalParent<GraphNode>()
+        );
         var visited = new HashSet<GraphNode>();
         var pending = new Stack<GraphNode>([consumer]);
         while (pending.TryPop(out GraphNode? node))
         {
-            if (node == producer) return true;
-            if (!visited.Add(node)) continue;
+            if (node == producer)
+                return true;
+            if (!visited.Add(node))
+                continue;
 
             foreach (GraphNode? next in consumers[node])
             {
-                if (next is not null) pending.Push(next);
+                if (next is not null)
+                    pending.Push(next);
             }
         }
 
@@ -426,7 +499,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(port);
-        if (!IsEditable(graph) || !graph.DisconnectPort(port)) return false;
+        if (!IsEditable(graph) || !graph.DisconnectPort(port))
+            return false;
 
         _historyManager.Commit(CommandNames.DisconnectPort);
         return true;
@@ -436,19 +510,25 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(connection);
-        if (IsEditable(graph)) DisconnectConnectionCore(graph, connection);
+        if (IsEditable(graph))
+            DisconnectConnectionCore(graph, connection);
     }
 
     private bool DisconnectConnectionCore(GraphModel graph, Connection connection)
     {
-        if (!graph.AllConnections.Contains(connection)) return false;
+        if (!graph.AllConnections.Contains(connection))
+            return false;
         graph.Disconnect(connection);
         _historyManager.Commit(CommandNames.DisconnectPort);
         return true;
     }
 
-    private static bool SortPortDirection(INodePort a, INodePort b,
-        [NotNullWhen(true)] out IInputPort? input, [NotNullWhen(true)] out IOutputPort? output)
+    private static bool SortPortDirection(
+        INodePort a,
+        INodePort b,
+        [NotNullWhen(true)] out IInputPort? input,
+        [NotNullWhen(true)] out IOutputPort? output
+    )
     {
         if (a is IInputPort ai && b is IOutputPort bo)
         {

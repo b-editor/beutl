@@ -39,7 +39,10 @@ public class PageFilesTests
     public void Urls_map_to_the_files_below_the_folder_with_their_escapes_decoded()
     {
         Assert.That(_files.Resolve(_files.Origin + "/sub/a.js?v=2#x"), Is.EqualTo(Path.Combine(_root, "sub", "a.js")));
-        Assert.That(_files.Resolve(_files.Origin + "/with%20space.txt"), Is.EqualTo(Path.Combine(_root, "with space.txt")));
+        Assert.That(
+            _files.Resolve(_files.Origin + "/with%20space.txt"),
+            Is.EqualTo(Path.Combine(_root, "with space.txt"))
+        );
         // A plus sign in a path is a plus sign, not a space.
         Assert.That(_files.Resolve(_files.Origin + "/plus+sign.txt"), Is.EqualTo(Path.Combine(_root, "plus+sign.txt")));
     }
@@ -59,8 +62,14 @@ public class PageFilesTests
     public void A_path_that_climbs_out_of_the_folder_names_no_file(string path)
     {
         string? resolved = _files.Resolve(_files.Origin + path);
-        Assert.That(resolved is null || !string.Equals(resolved, _outside, StringComparison.OrdinalIgnoreCase), $"resolved to {resolved}");
-        Assert.That(resolved is null || resolved.StartsWith(_root, StringComparison.Ordinal), $"resolved to {resolved}");
+        Assert.That(
+            resolved is null || !string.Equals(resolved, _outside, StringComparison.OrdinalIgnoreCase),
+            $"resolved to {resolved}"
+        );
+        Assert.That(
+            resolved is null || resolved.StartsWith(_root, StringComparison.Ordinal),
+            $"resolved to {resolved}"
+        );
     }
 
     [TestCase("/%5C%5Cserver%5Cshare%5Cx.txt")]
@@ -85,20 +94,22 @@ public class PageFilesTests
 
         Assert.That(PathContainment.IsInside(_root, @"\\no-such-host-5772.invalid\share\x.txt"), Is.False);
         Assert.That(PathContainment.IsInside(_root, "//no-such-host-5772.invalid/share/x.txt"), Is.False);
-        Assert.That(PathContainment.IsInside(_root, Path.Combine(Path.GetDirectoryName(_root)!, "secret.txt")), Is.False);
+        Assert.That(
+            PathContainment.IsInside(_root, Path.Combine(Path.GetDirectoryName(_root)!, "secret.txt")),
+            Is.False
+        );
 
         Assert.That(clock.ElapsedMilliseconds, Is.LessThan(1000));
     }
 
     [Test]
-    public void A_name_with_a_nul_names_no_file()
-        => Assert.That(_files.Resolve(_files.Origin + "/index.html%00.png"), Is.Null);
+    public void A_name_with_a_nul_names_no_file() =>
+        Assert.That(_files.Resolve(_files.Origin + "/index.html%00.png"), Is.Null);
 
     [TestCase("https://example.com/index.html")]
     [TestCase("file:///etc/hosts")]
     [TestCase("https://html-clip.invalid/index.html")]
-    public void Other_hosts_name_no_file(string url)
-        => Assert.That(_files.Resolve(url), Is.Null);
+    public void Other_hosts_name_no_file(string url) => Assert.That(_files.Resolve(url), Is.Null);
 
     [Test]
     public void The_host_of_another_page_or_of_this_one_with_a_suffix_names_no_file()
@@ -107,7 +118,11 @@ public class PageFilesTests
 
         Assert.That(other.Origin, Is.Not.EqualTo(_files.Origin), "two pages share an origin");
         Assert.That(_files.Resolve(other.Origin + "/index.html"), Is.Null);
-        Assert.That(_files.Resolve("http" + _files.Origin[5..] + "/index.html"), Is.Null, "the page's host over another scheme");
+        Assert.That(
+            _files.Resolve("http" + _files.Origin[5..] + "/index.html"),
+            Is.Null,
+            "the page's host over another scheme"
+        );
         Assert.That(_files.Resolve(_files.Origin + ".example.com/index.html"), Is.Null);
         Assert.That(_files.Resolve(_files.Origin + ":8443/index.html"), Is.Null, "the page's host on another port");
         Assert.That(_files.IsPageUrl(other.Origin + "/index.html"), Is.False);
@@ -156,17 +171,30 @@ public class PageFilesTests
         Directory.CreateDirectory(lower);
         try
         {
-            bool two = Directory.GetDirectories(parent, "*", SearchOption.TopDirectoryOnly)
-                .Count(d => string.Equals(Path.GetFileName(d), "casesite", StringComparison.OrdinalIgnoreCase)) == 2;
+            bool two =
+                Directory
+                    .GetDirectories(parent, "*", SearchOption.TopDirectoryOnly)
+                    .Count(d => string.Equals(Path.GetFileName(d), "casesite", StringComparison.OrdinalIgnoreCase))
+                == 2;
             File.WriteAllText(Path.Combine(lower, "secret.txt"), "secret");
 
             bool inside = PathContainment.IsInside(upper, Path.Combine(parent, "casesite", "secret.txt"));
 
-            Assert.That(inside, Is.Not.EqualTo(two), two ? "a sibling that differs in case was taken for the folder" : "the same folder was taken for another");
+            Assert.That(
+                inside,
+                Is.Not.EqualTo(two),
+                two
+                    ? "a sibling that differs in case was taken for the folder"
+                    : "the same folder was taken for another"
+            );
         }
         finally
         {
-            foreach (string directory in Directory.GetDirectories(parent, "*", SearchOption.TopDirectoryOnly).Where(d => string.Equals(Path.GetFileName(d), "casesite", StringComparison.OrdinalIgnoreCase)))
+            foreach (
+                string directory in Directory
+                    .GetDirectories(parent, "*", SearchOption.TopDirectoryOnly)
+                    .Where(d => string.Equals(Path.GetFileName(d), "casesite", StringComparison.OrdinalIgnoreCase))
+            )
             {
                 Directory.Delete(directory, recursive: true);
             }
@@ -195,8 +223,8 @@ public class PageFilesTests
     [TestCase("a.svg", "image/svg+xml")]
     [TestCase("a.json", "application/json")]
     [TestCase("a.unknown", "application/octet-stream")]
-    public void Files_are_served_with_the_media_type_a_browser_needs(string name, string expected)
-        => Assert.That(PageFiles.GetMimeType(name), Is.EqualTo(expected));
+    public void Files_are_served_with_the_media_type_a_browser_needs(string name, string expected) =>
+        Assert.That(PageFiles.GetMimeType(name), Is.EqualTo(expected));
 }
 
 public class RequestPolicyTests
@@ -208,8 +236,11 @@ public class RequestPolicyTests
     [TestCase("data:image/png;base64,AAAA")]
     [TestCase("blob:{origin}/5c4ad5e8-8c63-4f4b-a3e5-0b5e5f1a7e0e")]
     [TestCase("about:blank")]
-    public void A_page_may_request_its_own_files_and_data_it_carries(string url)
-        => Assert.That(RequestPolicy.AllowsRequest(url.Replace("{origin}", _files.Origin, StringComparison.Ordinal), _files), Is.True);
+    public void A_page_may_request_its_own_files_and_data_it_carries(string url) =>
+        Assert.That(
+            RequestPolicy.AllowsRequest(url.Replace("{origin}", _files.Origin, StringComparison.Ordinal), _files),
+            Is.True
+        );
 
     [TestCase("http://127.0.0.1:8080/x")]
     [TestCase("http://localhost/x")]
@@ -223,8 +254,8 @@ public class RequestPolicyTests
     [TestCase("blob:https://example.com/abc")]
     [TestCase("")]
     [TestCase(null)]
-    public void Everything_else_is_refused(string? url)
-        => Assert.That(RequestPolicy.AllowsRequest(url, _files), Is.False);
+    public void Everything_else_is_refused(string? url) =>
+        Assert.That(RequestPolicy.AllowsRequest(url, _files), Is.False);
 
     [Test]
     public void The_origin_of_another_page_is_refused_like_any_other()

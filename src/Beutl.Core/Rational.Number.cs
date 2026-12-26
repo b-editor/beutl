@@ -2,7 +2,6 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
-
 using Beutl.JsonConverters;
 
 namespace Beutl;
@@ -208,7 +207,12 @@ public readonly partial struct Rational : INumber<Rational>, IMinMaxValue<Ration
         return Parse(s, NumberStyles.Integer, provider);
     }
 
-    public static bool TryParse(ReadOnlySpan<char> s, NumberStyles style, IFormatProvider? provider, [MaybeNullWhen(false)] out Rational result)
+    public static bool TryParse(
+        ReadOnlySpan<char> s,
+        NumberStyles style,
+        IFormatProvider? provider,
+        [MaybeNullWhen(false)] out Rational result
+    )
     {
         result = default;
         int idx = s.IndexOf('/');
@@ -222,8 +226,10 @@ public readonly partial struct Rational : INumber<Rational>, IMinMaxValue<Ration
             ReadOnlySpan<char> numStr = s.Slice(0, idx);
             ReadOnlySpan<char> denStr = s.Slice(idx + 1);
 
-            if (long.TryParse(numStr, style, provider, out long num)
-                && long.TryParse(denStr, style, provider, out long den))
+            if (
+                long.TryParse(numStr, style, provider, out long num)
+                && long.TryParse(denStr, style, provider, out long den)
+            )
             {
                 result = new Rational(num, den);
                 return true;
@@ -247,17 +253,30 @@ public readonly partial struct Rational : INumber<Rational>, IMinMaxValue<Ration
         }
     }
 
-    public static bool TryParse([NotNullWhen(true)] string? s, NumberStyles style, IFormatProvider? provider, [MaybeNullWhen(false)] out Rational result)
+    public static bool TryParse(
+        [NotNullWhen(true)] string? s,
+        NumberStyles style,
+        IFormatProvider? provider,
+        [MaybeNullWhen(false)] out Rational result
+    )
     {
         return TryParse(s.AsSpan(), style, provider, out result);
     }
 
-    public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, [MaybeNullWhen(false)] out Rational result)
+    public static bool TryParse(
+        ReadOnlySpan<char> s,
+        IFormatProvider? provider,
+        [MaybeNullWhen(false)] out Rational result
+    )
     {
         return TryParse(s, NumberStyles.Integer, provider, out result);
     }
 
-    public static bool TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider, [MaybeNullWhen(false)] out Rational result)
+    public static bool TryParse(
+        [NotNullWhen(true)] string? s,
+        IFormatProvider? provider,
+        [MaybeNullWhen(false)] out Rational result
+    )
     {
         return TryParse(s, NumberStyles.Integer, provider, out result);
     }
@@ -356,7 +375,10 @@ public readonly partial struct Rational : INumber<Rational>, IMinMaxValue<Ration
         }
     }
 
-    static bool INumberBase<Rational>.TryConvertToChecked<TOther>(Rational value, [MaybeNullWhen(false)] out TOther result)
+    static bool INumberBase<Rational>.TryConvertToChecked<TOther>(
+        Rational value,
+        [MaybeNullWhen(false)] out TOther result
+    )
     {
         if (typeof(TOther) == typeof(byte))
         {
@@ -413,12 +435,18 @@ public readonly partial struct Rational : INumber<Rational>, IMinMaxValue<Ration
         }
     }
 
-    static bool INumberBase<Rational>.TryConvertToSaturating<TOther>(Rational value, [MaybeNullWhen(false)] out TOther result)
+    static bool INumberBase<Rational>.TryConvertToSaturating<TOther>(
+        Rational value,
+        [MaybeNullWhen(false)] out TOther result
+    )
     {
         return TryConvertTo(value, out result);
     }
 
-    static bool INumberBase<Rational>.TryConvertToTruncating<TOther>(Rational value, [MaybeNullWhen(false)] out TOther result)
+    static bool INumberBase<Rational>.TryConvertToTruncating<TOther>(
+        Rational value,
+        [MaybeNullWhen(false)] out TOther result
+    )
     {
         return TryConvertTo(value, out result);
     }
@@ -429,16 +457,20 @@ public readonly partial struct Rational : INumber<Rational>, IMinMaxValue<Ration
         if (typeof(TOther) == typeof(byte))
         {
             float valueF = value.ToSingle();
-            byte actualResult = (valueF >= byte.MaxValue) ? byte.MaxValue :
-                                (valueF <= byte.MinValue) ? byte.MinValue : (byte)valueF;
+            byte actualResult =
+                (valueF >= byte.MaxValue) ? byte.MaxValue
+                : (valueF <= byte.MinValue) ? byte.MinValue
+                : (byte)valueF;
             result = (TOther)(object)actualResult;
             return true;
         }
         else if (typeof(TOther) == typeof(char))
         {
             float valueF = value.ToSingle();
-            char actualResult = (valueF >= char.MaxValue) ? char.MaxValue :
-                                (valueF <= char.MinValue) ? char.MinValue : (char)valueF;
+            char actualResult =
+                (valueF >= char.MaxValue) ? char.MaxValue
+                : (valueF <= char.MinValue) ? char.MinValue
+                : (char)valueF;
             result = (TOther)(object)actualResult;
             return true;
         }
@@ -451,40 +483,50 @@ public readonly partial struct Rational : INumber<Rational>, IMinMaxValue<Ration
         else if (typeof(TOther) == typeof(ushort))
         {
             float valueF = value.ToSingle();
-            ushort actualResult = (valueF >= ushort.MaxValue) ? ushort.MaxValue :
-                                  (valueF <= ushort.MinValue) ? ushort.MinValue : (ushort)valueF;
+            ushort actualResult =
+                (valueF >= ushort.MaxValue) ? ushort.MaxValue
+                : (valueF <= ushort.MinValue) ? ushort.MinValue
+                : (ushort)valueF;
             result = (TOther)(object)actualResult;
             return true;
         }
         else if (typeof(TOther) == typeof(uint))
         {
             float valueF = value.ToSingle();
-            uint actualResult = (valueF >= uint.MaxValue) ? uint.MaxValue :
-                                (valueF <= uint.MinValue) ? uint.MinValue : (uint)valueF;
+            uint actualResult =
+                (valueF >= uint.MaxValue) ? uint.MaxValue
+                : (valueF <= uint.MinValue) ? uint.MinValue
+                : (uint)valueF;
             result = (TOther)(object)actualResult;
             return true;
         }
         else if (typeof(TOther) == typeof(ulong))
         {
             double valueD = value.ToDouble();
-            ulong actualResult = (valueD >= ulong.MaxValue) ? ulong.MaxValue :
-                                 (valueD <= ulong.MinValue) ? ulong.MinValue :
-                                 IsNaN(value) ? 0 : (ulong)valueD;
+            ulong actualResult =
+                (valueD >= ulong.MaxValue) ? ulong.MaxValue
+                : (valueD <= ulong.MinValue) ? ulong.MinValue
+                : IsNaN(value) ? 0
+                : (ulong)valueD;
             result = (TOther)(object)actualResult;
             return true;
         }
         else if (typeof(TOther) == typeof(UInt128))
         {
-            UInt128 actualResult = (IsPositiveInfinity(value)) ? UInt128.MaxValue :
-                                   (IsNegative(value) || IsZero(value)) ? UInt128.MinValue : (UInt128)value.Numerator / (UInt128)value.Denominator;
+            UInt128 actualResult =
+                (IsPositiveInfinity(value)) ? UInt128.MaxValue
+                : (IsNegative(value) || IsZero(value)) ? UInt128.MinValue
+                : (UInt128)value.Numerator / (UInt128)value.Denominator;
             result = (TOther)(object)actualResult;
             return true;
         }
         else if (typeof(TOther) == typeof(nuint))
         {
             float valueF = value.ToSingle();
-            nuint actualResult = (valueF >= nuint.MaxValue) ? unchecked(nuint.MaxValue) :
-                                 (valueF <= nuint.MinValue) ? unchecked(nuint.MinValue) : (nuint)valueF;
+            nuint actualResult =
+                (valueF >= nuint.MaxValue) ? unchecked(nuint.MaxValue)
+                : (valueF <= nuint.MinValue) ? unchecked(nuint.MinValue)
+                : (nuint)valueF;
             result = (TOther)(object)actualResult;
             return true;
         }
@@ -512,9 +554,12 @@ public readonly partial struct Rational : INumber<Rational>, IMinMaxValue<Ration
 
     public int CompareTo(Rational value)
     {
-        if (this < value) return -1;
-        if (this > value) return 1;
-        if (this == value) return 0;
+        if (this < value)
+            return -1;
+        if (this > value)
+            return 1;
+        if (this == value)
+            return 0;
 
         // At least one of the values is NaN.
         if (IsNaN(this))

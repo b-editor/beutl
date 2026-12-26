@@ -12,8 +12,8 @@ public sealed class SourceNode : AudioNode
 
     public AudioChannelMap ChannelMap { get; set; } = AudioChannelMap.Auto;
 
-    protected override AudioBuffer CreateSilentFlush(AudioProcessContext context)
-        => new(context.SampleRate, ClipLayout.ChannelCount, context.GetSampleCount());
+    protected override AudioBuffer CreateSilentFlush(AudioProcessContext context) =>
+        new(context.SampleRate, ClipLayout.ChannelCount, context.GetSampleCount());
 
     internal override double? GetFiniteSourceEndSample(int sampleRate)
     {
@@ -61,7 +61,9 @@ public sealed class SourceNode : AudioNode
                 using (audio)
                 {
                     AudioChannelLayout layout = AudioChannelLayout.ForChannelCount(
-                        resource.ChannelLayout, audio.ChannelCount);
+                        resource.ChannelLayout,
+                        audio.ChannelCount
+                    );
                     var map = ChannelMap.Resolve(resource.ChannelLayout).Resolve(layout);
                     int copyLength = Math.Min(audio.SampleCount, buffer.SampleCount);
                     if (map.Format != AudioChannelFormat.Auto)

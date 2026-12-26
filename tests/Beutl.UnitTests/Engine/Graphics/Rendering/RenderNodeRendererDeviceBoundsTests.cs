@@ -14,13 +14,17 @@ public sealed class RenderNodeRendererDeviceBoundsTests
         const float outputScale = 2;
         using RenderNode root = ScaleRecordingTestHelper.Source(EffectiveScale.At(1), bounds);
         var factory = new CpuRenderTargetFactory();
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = outputScale,
-            MaxWorkingScale = 2,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, factory);
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = outputScale,
+                MaxWorkingScale = 2,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            factory
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap
@@ -29,16 +33,31 @@ public sealed class RenderNodeRendererDeviceBoundsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(rasterization.Bounds.X * outputScale, Is.EqualTo((float)reportedDeviceBounds.X),
-                "The reported origin must land on a device pixel.");
-            Assert.That(rasterization.Bounds.Y * outputScale, Is.EqualTo((float)reportedDeviceBounds.Y),
-                "The reported origin must land on a device pixel.");
-            Assert.That(rasterization.Bounds.Width * outputScale, Is.EqualTo((float)bitmap.Width),
-                "The reported width must be the width of the returned pixels.");
-            Assert.That(rasterization.Bounds.Height * outputScale, Is.EqualTo((float)bitmap.Height),
-                "The reported height must be the height of the returned pixels.");
-            Assert.That(rasterization.Bounds.Contains(bounds), Is.True,
-                "The reported bounds must cover the selected logical output.");
+            Assert.That(
+                rasterization.Bounds.X * outputScale,
+                Is.EqualTo((float)reportedDeviceBounds.X),
+                "The reported origin must land on a device pixel."
+            );
+            Assert.That(
+                rasterization.Bounds.Y * outputScale,
+                Is.EqualTo((float)reportedDeviceBounds.Y),
+                "The reported origin must land on a device pixel."
+            );
+            Assert.That(
+                rasterization.Bounds.Width * outputScale,
+                Is.EqualTo((float)bitmap.Width),
+                "The reported width must be the width of the returned pixels."
+            );
+            Assert.That(
+                rasterization.Bounds.Height * outputScale,
+                Is.EqualTo((float)bitmap.Height),
+                "The reported height must be the height of the returned pixels."
+            );
+            Assert.That(
+                rasterization.Bounds.Contains(bounds),
+                Is.True,
+                "The reported bounds must cover the selected logical output."
+            );
         });
     }
 
@@ -53,13 +72,17 @@ public sealed class RenderNodeRendererDeviceBoundsTests
 
         using RenderNode root = ScaleRecordingTestHelper.Source(EffectiveScale.At(1), bounds);
         var factory = new CpuRenderTargetFactory();
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        }, factory);
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            },
+            factory
+        );
 
         using RenderNodeRasterization rasterization = renderer.Rasterize();
         Bitmap bitmap = rasterization.Bitmap
@@ -83,7 +106,10 @@ public sealed class RenderNodeRendererDeviceBoundsTests
         using var root = new DomainProbeNode(context => observedDomain = context.TargetDomain);
         using var target = new CpuRenderTarget(deviceSize);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, density: 2, logicalSize: logicalSize);
-        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest { Intent = RenderIntent.Preview });
+        using var renderer = new RenderNodeRenderer(
+            root,
+            new RenderNodeRenderRequest { Intent = RenderIntent.Preview }
+        );
 
         using (canvas.PushDeviceSpace())
             renderer.Render(canvas);
@@ -96,13 +122,17 @@ public sealed class RenderNodeRendererDeviceBoundsTests
         public override void Process(RenderNodeContext context)
         {
             observe(context);
-            context.Publish(context.TargetCommand(
-                [],
-                TargetCommandDescription.CreateRequestLocal(
-                    static _ => { },
-                    TargetRegion.Full,
-                    Rect.Empty,
-                    RenderHitTestContract.None)));
+            context.Publish(
+                context.TargetCommand(
+                    [],
+                    TargetCommandDescription.CreateRequestLocal(
+                        static _ => { },
+                        TargetRegion.Full,
+                        Rect.Empty,
+                        RenderHitTestContract.None
+                    )
+                )
+            );
         }
     }
 }

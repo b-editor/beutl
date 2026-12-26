@@ -6,9 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.VersionControl;
 
-internal sealed partial class GitCliVersionControlService :
-    IProjectVersionControlBackend,
-    IProjectRevisionReader
+internal sealed partial class GitCliVersionControlService : IProjectVersionControlBackend, IProjectRevisionReader
 {
     // Offers Beutl's own LFS upload agent to its pushes; see HostedGitLfsTransferAgent.
     private static readonly IReadOnlyList<string> s_lfsUploadAgentOverrides =
@@ -19,8 +17,8 @@ internal sealed partial class GitCliVersionControlService :
         EnvironmentOverrides = new Dictionary<string, string?> { ["GIT_LFS_FORCE_PROGRESS"] = "1" },
     };
 
-    private static GitCommandOptions NetworkOptions(IProgress<string>? progress)
-        => progress is null ? GitCommandOptions.Network : s_lfsNetworkProgress with { StdoutProgress = progress };
+    private static GitCommandOptions NetworkOptions(IProgress<string>? progress) =>
+        progress is null ? GitCommandOptions.Network : s_lfsNetworkProgress with { StdoutProgress = progress };
 
     // A repository can restrict which LFS paths are hydrated (lfs.fetchinclude / lfs.fetchexclude).
     // A clone, pull, restore or branch switch has to open the project on its real media, so the Git
@@ -28,19 +26,14 @@ internal sealed partial class GitCliVersionControlService :
     // unchanged, which would leave pointer text in the work tree where the media belongs.
     // Repository-wide prefetches use the same cleared baseline; project restore narrows the scan
     // with an explicit include or exact subtree.
-    private static readonly string[] s_lfsPathFilterOverrides =
-    [
-        "-c",
-        "lfs.fetchinclude=",
-        "-c",
-        "lfs.fetchexclude=",
-    ];
+    private static readonly string[] s_lfsPathFilterOverrides = ["-c", "lfs.fetchinclude=", "-c", "lfs.fetchexclude="];
 
     internal static IReadOnlyList<string> LfsPathFilterOverrides => s_lfsPathFilterOverrides;
 
     private static readonly UTF8Encoding s_strictUtf8 = new(
         encoderShouldEmitUTF8Identifier: false,
-        throwOnInvalidBytes: true);
+        throwOnInvalidBytes: true
+    );
     private static readonly byte[] s_utf8Bom = [0xef, 0xbb, 0xbf];
 
     internal const int MaxDiffBytes = 1024 * 1024;
@@ -129,16 +122,16 @@ internal sealed partial class GitCliVersionControlService :
         ".svg",
     ];
 
-    private static readonly string[] s_lfsAttributeLines =
-        s_supportedMediaExtensions
-            .Select(static extension =>
-                $"**/*{ProjectPathRules.CreateCaseInsensitiveGlob(extension)} "
-                + "filter=lfs diff=lfs merge=lfs -text")
-            .ToArray();
+    private static readonly string[] s_lfsAttributeLines = s_supportedMediaExtensions
+        .Select(static extension =>
+            $"**/*{ProjectPathRules.CreateCaseInsensitiveGlob(extension)} " + "filter=lfs diff=lfs merge=lfs -text"
+        )
+        .ToArray();
 
     private static readonly HashSet<string> s_mediaExtensions = new(
         s_supportedMediaExtensions,
-        StringComparer.OrdinalIgnoreCase);
+        StringComparer.OrdinalIgnoreCase
+    );
 
     private static readonly string[] s_repositoryOperationRefs =
     [
@@ -153,10 +146,12 @@ internal sealed partial class GitCliVersionControlService :
     private readonly GitInstallationLocator _installationLocator;
     private readonly Func<string, IGitCliRunner> _runnerFactory;
     private readonly Func<bool> _isWorktreeMutationAllowed;
+
     // The LFS setting the last hygiene run applied, which tells a change made while the project is
     // open apart from a machine where LFS was never on.
     private bool? _lastLfsRequested;
     private bool _hygieneDeferred;
+
     // An empty ignored-files listing is not repeated until the project opens again.
     private bool _ignoredProjectFilesListedEmpty;
     private readonly Func<VersionControlPolicyNotice, CancellationToken, Task>? _policyNoticeSink;
@@ -166,6 +161,7 @@ internal sealed partial class GitCliVersionControlService :
     private readonly ILogger _logger;
     private readonly bool _createWatcherWhenRepositoryAvailable;
     private readonly SemaphoreSlim _operationGate = new(1, 1);
+
     // Stops the watcher's status read, which no caller can cancel, once retirement starts.
     private readonly CancellationTokenSource _retirementCancellation = new();
     private readonly object _lifetimeSync = new();
@@ -189,7 +185,8 @@ internal sealed partial class GitCliVersionControlService :
         RepositoryInfo? repository,
         Func<bool> isWorktreeMutationAllowed,
         Func<VersionControlPolicyNotice, CancellationToken, Task>? policyNoticeSink = null,
-        Func<CancellationToken, Task<GitIdentity?>>? identityRequest = null)
+        Func<CancellationToken, Task<GitIdentity?>>? identityRequest = null
+    )
         : this(
             installationLocator,
             repository,
@@ -201,9 +198,8 @@ internal sealed partial class GitCliVersionControlService :
             identityRequest: identityRequest,
             statusNotificationScheduler: null,
             lockNotificationScheduler: null,
-            logger: null)
-    {
-    }
+            logger: null
+        ) { }
 
     internal GitCliVersionControlService(
         GitInstallationLocator installationLocator,
@@ -215,7 +211,8 @@ internal sealed partial class GitCliVersionControlService :
         Action<Action>? statusNotificationScheduler = null,
         Action<Action>? lockNotificationScheduler = null,
         Func<CancellationToken, Task<GitIdentity?>>? identityRequest = null,
-        Func<bool>? isWorktreeMutationAllowed = null)
+        Func<bool>? isWorktreeMutationAllowed = null
+    )
         : this(
             installationLocator,
             repository,
@@ -227,9 +224,8 @@ internal sealed partial class GitCliVersionControlService :
             identityRequest: identityRequest,
             statusNotificationScheduler: statusNotificationScheduler,
             lockNotificationScheduler: lockNotificationScheduler,
-            logger: logger)
-    {
-    }
+            logger: logger
+        ) { }
 
     private GitCliVersionControlService(
         GitInstallationLocator installationLocator,
@@ -242,23 +238,23 @@ internal sealed partial class GitCliVersionControlService :
         Func<CancellationToken, Task<GitIdentity?>>? identityRequest,
         Action<Action>? statusNotificationScheduler,
         Action<Action>? lockNotificationScheduler,
-        ILogger? logger)
+        ILogger? logger
+    )
     {
-        _installationLocator = installationLocator
-                               ?? throw new ArgumentNullException(nameof(installationLocator));
+        _installationLocator = installationLocator ?? throw new ArgumentNullException(nameof(installationLocator));
         if (watcher is not null && repository is null)
         {
             throw new ArgumentException(
                 "A watcher can only be supplied for an associated repository.",
-                nameof(watcher));
+                nameof(watcher)
+            );
         }
 
         Repository = repository;
         _watcher = watcher;
         _runnerFactory = runnerFactory ?? throw new ArgumentNullException(nameof(runnerFactory));
         _isWorktreeMutationAllowed = isWorktreeMutationAllowed
-                                     ?? throw new ArgumentNullException(
-                                         nameof(isWorktreeMutationAllowed));
+            ?? throw new ArgumentNullException(nameof(isWorktreeMutationAllowed));
         _policyNoticeSink = policyNoticeSink;
         _identityRequest = identityRequest;
         _statusNotificationScheduler = statusNotificationScheduler ?? QueueOnThreadPool;
@@ -292,33 +288,29 @@ internal sealed partial class GitCliVersionControlService :
         ThrowIfDisposed();
         return RunSerializedAsync(
             async () => (await GetGitRuntimeCoreAsync(cancellationToken).ConfigureAwait(false)).Availability,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
-    public Task<RepositoryInfo?> DiscoverRepositoryAsync(
-        string projectRoot,
-        CancellationToken cancellationToken)
+    public Task<RepositoryInfo?> DiscoverRepositoryAsync(string projectRoot, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(projectRoot);
         return RunSerializedAsync(
             async () =>
             {
-                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                return await DiscoverRepositoryCoreAsync(projectRoot, runner, cancellationToken)
-                    .ConfigureAwait(false);
+                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+                return await DiscoverRepositoryCoreAsync(projectRoot, runner, cancellationToken).ConfigureAwait(false);
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     public Task InitializeAsync(InitOptions options, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(options);
-        return RunSerializedAsync(
-            () => InitializeCoreAsync(options, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => InitializeCoreAsync(options, cancellationToken), cancellationToken);
     }
 
     public Task EnsureRepositoryHygieneAsync(CancellationToken cancellationToken)
@@ -326,52 +318,45 @@ internal sealed partial class GitCliVersionControlService :
         ThrowIfDisposed();
         return RunSerializedAsync(
             () => EnsureRepositoryHygieneSerializedCoreAsync(cancellationToken),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
-    public Task<bool> HasVersionTrackingOptInAsync(
-        RepositoryInfo repository,
-        CancellationToken cancellationToken)
+    public Task<bool> HasVersionTrackingOptInAsync(RepositoryInfo repository, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(repository);
         return RunSerializedAsync(
             () => HasVersionTrackingOptInCoreAsync(repository, cancellationToken),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
-    public Task<bool> HasCheckedOutCommitAsync(
-        RepositoryInfo repository,
-        CancellationToken cancellationToken)
+    public Task<bool> HasCheckedOutCommitAsync(RepositoryInfo repository, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(repository);
-        return RunSerializedAsync(
-            () => HasCheckedOutCommitCoreAsync(repository, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => HasCheckedOutCommitCoreAsync(repository, cancellationToken), cancellationToken);
     }
 
-    public Task<CommitResult> CommitAllAsync(
-        string message,
-        SnapshotKind kind,
-        CancellationToken cancellationToken)
+    public Task<CommitResult> CommitAllAsync(string message, SnapshotKind kind, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        return RunSerializedAsync(
-            () => CommitAllCoreAsync(message, kind, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => CommitAllCoreAsync(message, kind, cancellationToken), cancellationToken);
     }
 
     public Task<WorkspaceStatus> GetStatusAsync(CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         return RunSerializedAsync(
-            async () => (await GetStatusCoreAsync(cancellationToken).ConfigureAwait(false)) with
-            {
-                NotificationSequence = Volatile.Read(ref _statusNotificationSequence),
-            },
-            cancellationToken);
+            async () =>
+                (await GetStatusCoreAsync(cancellationToken).ConfigureAwait(false)) with
+                {
+                    NotificationSequence = Volatile.Read(ref _statusNotificationSequence),
+                },
+            cancellationToken
+        );
     }
 
     public Task<CommitResult> CommitNonInteractiveAsync(string message, CancellationToken cancellationToken)
@@ -380,97 +365,68 @@ internal sealed partial class GitCliVersionControlService :
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         return RunSerializedAsync(
             () => CommitAllCoreAsync(message, SnapshotKind.Manual, cancellationToken, allowSigning: false),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
-    public Task<IReadOnlyList<CommitInfo>> GetHistoryAsync(
-        int skip,
-        int take,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CommitInfo>> GetHistoryAsync(int skip, int take, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentOutOfRangeException.ThrowIfNegative(skip);
         ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
-        return RunSerializedAsync(
-            () => GetHistoryCoreAsync(skip, take, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => GetHistoryCoreAsync(skip, take, cancellationToken), cancellationToken);
     }
 
-    public Task<IReadOnlyList<FileChange>> GetCommitFilesAsync(
-        string sha,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<FileChange>> GetCommitFilesAsync(string sha, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
-        return RunSerializedAsync(
-            () => GetCommitFilesCoreAsync(sha, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => GetCommitFilesCoreAsync(sha, cancellationToken), cancellationToken);
     }
 
-    public Task<string> GetDiffAsync(
-        string sha,
-        string? path,
-        CancellationToken cancellationToken)
+    public Task<string> GetDiffAsync(string sha, string? path, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
-        return RunSerializedAsync(
-            () => GetDiffCoreAsync(sha, path, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => GetDiffCoreAsync(sha, path, cancellationToken), cancellationToken);
     }
 
-    public Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
-        return RunSerializedAsync(
-            () => GetBranchesCoreAsync(cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => GetBranchesCoreAsync(cancellationToken), cancellationToken);
     }
 
-    public Task<IReadOnlyList<RemoteInfo>> GetRemotesAsync(
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<RemoteInfo>> GetRemotesAsync(CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
-        return RunSerializedAsync(
-            () => GetRemotesCoreAsync(cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => GetRemotesCoreAsync(cancellationToken), cancellationToken);
     }
 
-    public Task SetRemoteAsync(
-        string url,
-        CancellationToken cancellationToken)
+    public Task SetRemoteAsync(string url, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(url);
         GitRemoteUrl remote = GitRemoteUrl.Parse(url);
-        return RunSerializedAsync(
-            () => SetRemoteCoreAsync(remote, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => SetRemoteCoreAsync(remote, cancellationToken), cancellationToken);
     }
 
-    public Task SetRemoteAsync(
-        GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
+    public Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         return RunSerializedAsync(
             () => SetRemoteCoreAsync(remote, cancellationToken, verifyOrigin: true, expectedOrigin),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
-    public Task<RemoteOpResult> PushAsync(
-        IProgress<string>? progress,
-        CancellationToken cancellationToken)
+    public Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
-        return RunSerializedAsync(
-            () => PushCoreAsync(progress, cancellationToken),
-            cancellationToken);
+        return RunSerializedAsync(() => PushCoreAsync(progress, cancellationToken), cancellationToken);
     }
 
-    public Task SetLocalIdentityAsync(
-        GitIdentity identity,
-        CancellationToken cancellationToken)
+    public Task SetLocalIdentityAsync(GitIdentity identity, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(identity);
@@ -482,14 +438,10 @@ internal sealed partial class GitCliVersionControlService :
                 RepositoryInfo repository = GetRepository();
                 await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
                 IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-                await SetLocalIdentityCoreAsync(
-                        repository,
-                        runner,
-                        identity,
-                        cancellationToken)
-                    .ConfigureAwait(false);
+                await SetLocalIdentityCoreAsync(repository, runner, identity, cancellationToken).ConfigureAwait(false);
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     public void Dispose()
@@ -503,14 +455,12 @@ internal sealed partial class GitCliVersionControlService :
 
     Task<TResult> IProjectVersionControlBackend.ExecuteExclusiveAsync<TResult>(
         Func<IProjectVersionControlTransaction, Task<TResult>> operation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(operation);
         ThrowIfDisposed();
-        return RunSerializedAsync(
-            () => operation(new Transaction(this)),
-            cancellationToken,
-            runOnThreadPool: false);
+        return RunSerializedAsync(() => operation(new Transaction(this)), cancellationToken, runOnThreadPool: false);
     }
 
     public Task<CommitResult?> RetireAsync(ProjectVersionControlFinalSnapshot? finalSnapshot)
@@ -533,8 +483,7 @@ internal sealed partial class GitCliVersionControlService :
         }
     }
 
-    private async Task<CommitResult?> RetireCoreAsync(
-        ProjectVersionControlFinalSnapshot? finalSnapshot)
+    private async Task<CommitResult?> RetireCoreAsync(ProjectVersionControlFinalSnapshot? finalSnapshot)
     {
         await Task.Yield();
         _retirementCancellation.Cancel();
@@ -547,7 +496,8 @@ internal sealed partial class GitCliVersionControlService :
                         finalSnapshot.Message,
                         finalSnapshot.Kind,
                         CancellationToken.None,
-                        presentMissingIdentityNotice: false)
+                        presentMissingIdentityNotice: false
+                    )
                     .ConfigureAwait(false);
             }
 
@@ -600,25 +550,22 @@ internal sealed partial class GitCliVersionControlService :
         }
     }
 
-    public Task<IReadOnlyList<string>> GetTrackedReservedPathsAsync(
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<string>> GetTrackedReservedPathsAsync(CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         return RunSerializedAsync(
             async () =>
             {
                 RepositoryInfo repository = GetRepository();
-                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
                 return await GetTrackedReservedPathsCoreAsync(repository, runner, cancellationToken)
                     .ConfigureAwait(false);
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
-    public Task UntrackReservedPathsAsync(
-        IReadOnlyList<string> reservedPaths,
-        CancellationToken cancellationToken)
+    public Task UntrackReservedPathsAsync(IReadOnlyList<string> reservedPaths, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(reservedPaths);
@@ -631,40 +578,37 @@ internal sealed partial class GitCliVersionControlService :
             async () =>
             {
                 RepositoryInfo repository = GetRepository();
-                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                await TryUntrackReservedPathsCoreAsync(
-                        repository,
-                        runner,
-                        reservedPaths,
-                        cancellationToken)
+                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+                await TryUntrackReservedPathsCoreAsync(repository, runner, reservedPaths, cancellationToken)
                     .ConfigureAwait(false);
                 await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
                 return true;
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
-    private static string NormalizeGitPath(string path)
-        => OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
+    private static string NormalizeGitPath(string path) => OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
 
     private void EnsureWorktreeMutationAllowed()
     {
         if (!_isWorktreeMutationAllowed())
         {
             throw new InvalidOperationException(
-                "The project must be closed before changing version-controlled project files.");
+                "The project must be closed before changing version-controlled project files."
+            );
         }
     }
 
-    private async Task<IGitCliRunner> GetInstalledRunnerCoreAsync(CancellationToken cancellationToken)
-        => (await GetInstalledRuntimeCoreAsync(cancellationToken).ConfigureAwait(false)).Runner;
+    private async Task<IGitCliRunner> GetInstalledRunnerCoreAsync(CancellationToken cancellationToken) =>
+        (await GetInstalledRuntimeCoreAsync(cancellationToken).ConfigureAwait(false)).Runner;
 
     private async Task<(GitAvailability Availability, IGitCliRunner Runner)> GetInstalledRuntimeCoreAsync(
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        (GitAvailability availability, IGitCliRunner? runner)
-            = await GetGitRuntimeCoreAsync(cancellationToken).ConfigureAwait(false);
+        (GitAvailability availability, IGitCliRunner? runner) = await GetGitRuntimeCoreAsync(cancellationToken)
+            .ConfigureAwait(false);
         if (availability.State != GitAvailabilityState.Installed || runner is null)
         {
             throw new InvalidOperationException("Git is not available.");
@@ -676,12 +620,12 @@ internal sealed partial class GitCliVersionControlService :
     private RepositoryInfo GetRepository()
     {
         return Repository
-               ?? throw new InvalidOperationException(
-                   "The project is not associated with a Git repository.");
+            ?? throw new InvalidOperationException("The project is not associated with a Git repository.");
     }
 
     private async Task<(GitAvailability Availability, IGitCliRunner? Runner)> GetGitRuntimeCoreAsync(
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         while (true)
         {
@@ -699,10 +643,10 @@ internal sealed partial class GitCliVersionControlService :
             GitAvailability availability = await _installationLocator
                 .LocateAsync(cancellationToken)
                 .ConfigureAwait(false);
-            IGitCliRunner? runner = availability.State == GitAvailabilityState.Installed
-                                    && availability.GitPath is not null
-                ? _runnerFactory(availability.GitPath)
-                : null;
+            IGitCliRunner? runner =
+                availability.State == GitAvailabilityState.Installed && availability.GitPath is not null
+                    ? _runnerFactory(availability.GitPath)
+                    : null;
 
             lock (_runtimeSync)
             {
@@ -721,7 +665,8 @@ internal sealed partial class GitCliVersionControlService :
     private async Task<T> RunSerializedAsync<T>(
         Func<Task<T>> operation,
         CancellationToken cancellationToken,
-        bool runOnThreadPool = true)
+        bool runOnThreadPool = true
+    )
     {
         await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -733,8 +678,9 @@ internal sealed partial class GitCliVersionControlService :
                 ForgetRemovedRecoverableLock();
                 return operation();
             };
-            return await (runOnThreadPool ? Task.Run(probedOperation, cancellationToken) : probedOperation())
-                .ConfigureAwait(false);
+            return await (
+                runOnThreadPool ? Task.Run(probedOperation, cancellationToken) : probedOperation()
+            ).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -747,9 +693,7 @@ internal sealed partial class GitCliVersionControlService :
         }
     }
 
-    private Task RunSerializedAsync(
-        Func<Task> operation,
-        CancellationToken cancellationToken)
+    private Task RunSerializedAsync(Func<Task> operation, CancellationToken cancellationToken)
     {
         return RunSerializedAsync(
             async () =>
@@ -757,7 +701,8 @@ internal sealed partial class GitCliVersionControlService :
                 await operation().ConfigureAwait(false);
                 return true;
             },
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private void LogWarningBestEffort(Exception exception, string message)
@@ -766,9 +711,7 @@ internal sealed partial class GitCliVersionControlService :
         {
             _logger.LogWarning(exception, message);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private void ThrowIfDisposed()
@@ -776,8 +719,7 @@ internal sealed partial class GitCliVersionControlService :
         ObjectDisposedException.ThrowIf(IsDisposed, this);
     }
 
-    private bool IsDisposed
-        => (ServiceLifetimeState)Volatile.Read(ref _lifetimeState) != ServiceLifetimeState.Active;
+    private bool IsDisposed => (ServiceLifetimeState)Volatile.Read(ref _lifetimeState) != ServiceLifetimeState.Active;
 
     private enum ServiceLifetimeState
     {

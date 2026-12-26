@@ -31,14 +31,9 @@ public class NodeCacheScaleTests
     public void FrameCache_RecordsResolvedDensity_WhileMetadataRemainsCacheIndependent(float outputScale)
     {
         using EllipseRenderNode node = CacheableEllipse();
-        using var renderer = CreateFrameRenderer(
-            node,
-            outputScale,
-            maxWorkingScale: 2f * outputScale);
+        using var renderer = CreateFrameRenderer(node, outputScale, maxWorkingScale: 2f * outputScale);
 
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
         RenderNodeMeasurement measurement = renderer.Measure();
 
         Assert.Multiple(() =>
@@ -46,8 +41,11 @@ public class NodeCacheScaleTests
             Assert.That(node.Cache.IsCached, Is.True);
             Assert.That(node.Cache.CurrentCacheIdentity().Density, Is.EqualTo(outputScale));
             Assert.That(measurement.HasFragments, Is.True);
-            Assert.That(measurement.EffectiveScale.IsUnbounded, Is.True,
-                "metadata must retain the original graph instead of substituting a pixel cache");
+            Assert.That(
+                measurement.EffectiveScale.IsUnbounded,
+                Is.True,
+                "metadata must retain the original graph instead of substituting a pixel cache"
+            );
         });
     }
 
@@ -59,9 +57,7 @@ public class NodeCacheScaleTests
         using var renderer = CreateFrameRenderer(node, outputScale: 1f, maxWorkingScale: 8f);
 
         using (renderer.Rasterize())
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
 
         Assert.Multiple(() =>
         {
@@ -78,18 +74,19 @@ public class NodeCacheScaleTests
         using EllipseRenderNode node = CacheableEllipse();
         using var renderer = CreateFrameRenderer(node, outputScale: 0.5f, maxWorkingScale: 1f);
 
-        using (renderer.Rasterize())
-        {
-        }
+        using (renderer.Rasterize()) { }
 
-        Assert.That(node.Cache.TryGetCachedOutput(node.Cache.CurrentCacheIdentity(), out RenderNodeCachedOutput? cached));
+        Assert.That(
+            node.Cache.TryGetCachedOutput(node.Cache.CurrentCacheIdentity(), out RenderNodeCachedOutput? cached)
+        );
         Assert.That(cached!.Values, Is.Not.Empty);
         Assert.Multiple(() =>
         {
             foreach (RenderNodeCachedValue value in cached.Values)
             {
                 PixelRect expectedDeviceBounds = RenderScaleUtilities.AddRasterApron(
-                    PixelRect.FromRect(value.Bounds, 0.5f));
+                    PixelRect.FromRect(value.Bounds, 0.5f)
+                );
                 Assert.That(value.Target.Width, Is.EqualTo(expectedDeviceBounds.Width));
                 Assert.That(value.Target.Height, Is.EqualTo(expectedDeviceBounds.Height));
             }
@@ -100,25 +97,27 @@ public class NodeCacheScaleTests
     public void CacheRuleBypass_IsRequestPolicyAndDoesNotPoisonLaterEligibleFrames()
     {
         using EllipseRenderNode node = CacheableEllipse();
-        using (RenderNodeRenderer excluded = CreateFrameRenderer(
-                   node,
-                   outputScale: 1f,
-                   maxWorkingScale: 1f,
-                   cacheRules: new RenderCacheRules(9_999, 1)))
-        using (excluded.Rasterize())
-        {
-        }
+        using (
+            RenderNodeRenderer excluded = CreateFrameRenderer(
+                node,
+                outputScale: 1f,
+                maxWorkingScale: 1f,
+                cacheRules: new RenderCacheRules(9_999, 1)
+            )
+        )
+        using (excluded.Rasterize()) { }
 
         Assert.That(node.Cache.IsCached, Is.False);
 
-        using (RenderNodeRenderer eligible = CreateFrameRenderer(
-                   node,
-                   outputScale: 1f,
-                   maxWorkingScale: 1f,
-                   cacheRules: RenderCacheRules.Default))
-        using (eligible.Rasterize())
-        {
-        }
+        using (
+            RenderNodeRenderer eligible = CreateFrameRenderer(
+                node,
+                outputScale: 1f,
+                maxWorkingScale: 1f,
+                cacheRules: RenderCacheRules.Default
+            )
+        )
+        using (eligible.Rasterize()) { }
 
         Assert.That(node.Cache.IsCached, Is.True);
     }
@@ -127,15 +126,10 @@ public class NodeCacheScaleTests
     public void ApronedDirectReplayCache_ColdAndWarmUsePlannedClampedDensity()
     {
         var bounds = new Rect(0, 0, BufferDimensionBudget.EngineCeiling.MaxDimension, 1);
-        float expectedDensity =
-            BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(bounds, 1);
+        float expectedDensity = BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(bounds, 1);
         using var node = new RasterApronSourceNode(bounds);
         WarmForCapture(node);
-        using var renderer = CreateFrameRenderer(
-            node,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            targetDomain: bounds);
+        using var renderer = CreateFrameRenderer(node, outputScale: 1, maxWorkingScale: 1, targetDomain: bounds);
 
         using RenderNodeRasterization cold = renderer.Rasterize();
         using RenderNodeRasterization warm = renderer.Rasterize();
@@ -155,13 +149,8 @@ public class NodeCacheScaleTests
     public void BoundedValueReplayCache_PartialRoiUsesCompleteApronedDensity()
     {
         var bounds = new Rect(0, 0, BufferDimensionBudget.EngineCeiling.MaxDimension, 1);
-        var requestedRegion = new Rect(
-            0,
-            0,
-            BufferDimensionBudget.EngineCeiling.MaxDimension / 2,
-            1);
-        float expectedDensity =
-            BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(bounds, 1);
+        var requestedRegion = new Rect(0, 0, BufferDimensionBudget.EngineCeiling.MaxDimension / 2, 1);
+        float expectedDensity = BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToRasterApron(bounds, 1);
         using var node = new BoundedValueReplayNode(bounds);
         WarmForCapture(node);
         using var renderer = CreateFrameRenderer(
@@ -169,7 +158,8 @@ public class NodeCacheScaleTests
             outputScale: 1,
             maxWorkingScale: 1,
             targetDomain: bounds,
-            requestedRegion: requestedRegion);
+            requestedRegion: requestedRegion
+        );
 
         using RenderNodeRasterization cold = renderer.Rasterize();
         using RenderNodeRasterization warm = renderer.Rasterize();
@@ -191,19 +181,22 @@ public class NodeCacheScaleTests
         float maxWorkingScale,
         RenderCacheRules? cacheRules = null,
         Rect? targetDomain = null,
-        Rect? requestedRegion = null)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = targetDomain ?? s_bounds,
-            RequestedRegion = requestedRegion,
-            OutputScale = outputScale,
-            MaxWorkingScale = maxWorkingScale,
-            CacheOptions = new RenderCacheOptions(
-                true,
-                cacheRules ?? RenderCacheRules.Default),
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+        Rect? requestedRegion = null
+    ) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = targetDomain ?? s_bounds,
+                RequestedRegion = requestedRegion,
+                OutputScale = outputScale,
+                MaxWorkingScale = maxWorkingScale,
+                CacheOptions = new RenderCacheOptions(true, cacheRules ?? RenderCacheRules.Default),
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     private sealed class ConcreteSourceNode : RenderNode
     {
@@ -218,24 +211,28 @@ public class NodeCacheScaleTests
             Brush.Resource fill = Brushes.Resource.White;
             RenderResource<Brush.Resource> fillResource = context.Borrow(fill);
             RenderResource<ExecutionProbe> probeResource = context.Borrow(_probe);
-            context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                s_bounds,
-                static (session, bounds) =>
-                    session.UseResource(s_probeSlot, probe =>
-                    {
-                        probe.Record();
-                        session.UseResource(s_fillSlot, fill =>
-                        {
-                            using OpaqueRenderOutput output = session.CreateOutput(bounds);
-                            output.Canvas.Use(canvas => canvas.DrawRectangle(bounds, fill, null));
-                            session.Publish(output);
-                        });
-                    }),
-                OpaqueRenderBoundsContract.Source(s_bounds),
-                RenderHitTestContract.None,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Custom(static _ => 4f),
-                resources: [s_fillSlot.Bind(fillResource), s_probeSlot.Bind(probeResource)])));
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        s_bounds,
+                        static (session, bounds) => session.UseResource(s_probeSlot, probe =>
+                            {
+                                probe.Record();
+                                session.UseResource(s_fillSlot, fill =>
+                                {
+                                    using OpaqueRenderOutput output = session.CreateOutput(bounds);
+                                    output.Canvas.Use(canvas => canvas.DrawRectangle(bounds, fill, null));
+                                    session.Publish(output);
+                                });
+                            }),
+                        OpaqueRenderBoundsContract.Source(s_bounds),
+                        RenderHitTestContract.None,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.Custom(static _ => 4f),
+                        resources: [s_fillSlot.Bind(fillResource), s_probeSlot.Bind(probeResource)]
+                    )
+                )
+            );
         }
     }
 
@@ -260,7 +257,8 @@ public class NodeCacheScaleTests
                 bounds: OpaqueRenderBoundsContract.Source(bounds),
                 hitTest: RenderHitTestContract.OutputBounds,
                 scale: RenderScaleContract.Vector,
-                deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive);
+                deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive
+            );
             context.Publish(context.OpaqueSource(description));
         }
     }
@@ -274,21 +272,23 @@ public class NodeCacheScaleTests
         public override void Process(RenderNodeContext context)
         {
             RenderResource<ExecutionProbe> probeResource = context.Borrow(_probe);
-            RenderFragmentHandle source = context.OpaqueSource(OpaqueRenderDescription.Create(
-                bounds,
-                static (session, currentBounds) =>
-                    session.UseResource(s_probeSlot, probe =>
-                    {
-                        probe.Record();
-                        using OpaqueRenderOutput output = session.CreateOutput(currentBounds);
-                        output.Canvas.Use(static canvas => canvas.Clear());
-                        session.Publish(output);
-                    }),
-                OpaqueRenderBoundsContract.Source(bounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.Custom(static _ => 1),
-                resources: [s_probeSlot.Bind(probeResource)]));
+            RenderFragmentHandle source = context.OpaqueSource(
+                OpaqueRenderDescription.Create(
+                    bounds,
+                    static (session, currentBounds) => session.UseResource(s_probeSlot, probe =>
+                        {
+                            probe.Record();
+                            using OpaqueRenderOutput output = session.CreateOutput(currentBounds);
+                            output.Canvas.Use(static canvas => canvas.Clear());
+                            session.Publish(output);
+                        }),
+                    OpaqueRenderBoundsContract.Source(bounds),
+                    RenderHitTestContract.OutputBounds,
+                    RenderValueCardinality.Single,
+                    RenderScaleContract.Custom(static _ => 1),
+                    resources: [s_probeSlot.Bind(probeResource)]
+                )
+            );
             TargetScopeDescription replayDescription = TargetScopeDescription.CreateValueReplayMap(
                 bounds,
                 static (session, replayBounds) => session.Canvas.Use(_ => session.ReplayInput()),
@@ -296,7 +296,8 @@ public class NodeCacheScaleTests
                 RenderHitTestContract.AnyInput,
                 RenderScaleContract.PreserveInputSupply,
                 RenderDeviceGridSensitivity.Insensitive,
-                RenderDeviceGridMapping.Preserved);
+                RenderDeviceGridMapping.Preserved
+            );
             context.Publish(context.TargetScope(source, replayDescription));
         }
     }

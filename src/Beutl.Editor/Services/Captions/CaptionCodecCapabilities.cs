@@ -2,10 +2,7 @@
 
 public sealed class CaptionCodecDescriptor
 {
-    public CaptionCodecDescriptor(
-        CaptionFormatId format,
-        IEnumerable<string> fileExtensions,
-        int order = 0)
+    public CaptionCodecDescriptor(CaptionFormatId format, IEnumerable<string> fileExtensions, int order = 0)
     {
         if (format.Value.Length == 0)
             throw new ArgumentException("A caption format identifier is required.", nameof(format));
@@ -15,7 +12,8 @@ public sealed class CaptionCodecDescriptor
         {
             throw new ArgumentException(
                 "A caption descriptor requires at least one non-empty file extension.",
-                nameof(fileExtensions));
+                nameof(fileExtensions)
+            );
         }
 
         Format = format;

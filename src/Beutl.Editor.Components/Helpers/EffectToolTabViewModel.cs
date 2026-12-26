@@ -16,15 +16,11 @@ public abstract class EffectToolTabViewModel<TEffect> : IPinnableToolContext
     {
         EditorContext = editorContext;
 
-        Effect.Subscribe(SetEditors)
-            .DisposeWith(Disposables);
+        Effect.Subscribe(SetEditors).DisposeWith(Disposables);
 
         _pin = new ToolTabPin(Effect.Select(effect => effect != null)).DisposeWith(Disposables);
 
-        HasEffect = Effect
-            .Select(x => x != null)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(Disposables)!;
+        HasEffect = Effect.Select(x => x != null).ToReadOnlyReactivePropertySlim().DisposeWith(Disposables)!;
 
         Header = Effect
             .Select(ToolTabHeaderHelper.ObserveObjectLabel)
@@ -84,8 +80,10 @@ public abstract class EffectToolTabViewModel<TEffect> : IPinnableToolContext
 
     private protected void ReadEffectFromJson(JsonObject json)
     {
-        if (json.TryGetPropertyValueAsJsonValue("effectId", out string? effectIdStr)
-            && Guid.TryParse(effectIdStr, out Guid effectId))
+        if (
+            json.TryGetPropertyValueAsJsonValue("effectId", out string? effectIdStr)
+            && Guid.TryParse(effectIdStr, out Guid effectId)
+        )
         {
             Effect.Value = EditorContext.GetService<Scene>()?.FindById(effectId) as TEffect;
         }

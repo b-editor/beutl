@@ -21,7 +21,9 @@ public sealed class TickShortKeyFrameLookupTests
     private static readonly string[] s_rates = ["30", "30000/1001"];
 
     [AvaloniaTest]
-    public async Task Delete_insert_and_the_mark_find_a_keyframe_a_tick_short_of_its_frame([ValueSource(nameof(s_rates))] string rateText)
+    public async Task Delete_insert_and_the_mark_find_a_keyframe_a_tick_short_of_its_frame(
+        [ValueSource(nameof(s_rates))] string rateText
+    )
     {
         await TestReset.ResetShellAsync();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tick-short-keyframes");
@@ -32,12 +34,19 @@ public sealed class TickShortKeyFrameLookupTests
         var shape = (RectShape)element.Objects[0];
         var saved = new KeyFrameAnimation<float>();
         for (int frame = 0; frame < 3; frame++)
-            saved.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromFrames(frame, rate) }, Value = { Value = 100 * (frame + 1) } });
+            saved.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromFrames(frame, rate) },
+                    Value = { Value = 100 * (frame + 1) },
+                }
+            );
         // Written as TimeSpan strings, as earlier versions wrote templates.
         System.Text.Json.Nodes.JsonObject json;
         using (MediaTimeJsonConverter.WriteTimeSpanStrings())
             json = CoreSerializer.SerializeToJsonObject(saved);
-        var animation = (KeyFrameAnimation<float>)CoreSerializer.DeserializeFromJsonObject(json, typeof(KeyFrameAnimation<float>));
+        var animation =
+            (KeyFrameAnimation<float>)CoreSerializer.DeserializeFromJsonObject(json, typeof(KeyFrameAnimation<float>));
         shape.Width.SetKeyFrameAnimation(animation);
         Assert.That(animation.KeyFrames[1].KeyTime.Value, Is.LessThan(MediaTime.FromFrames(1, rate)));
 
@@ -46,7 +55,10 @@ public sealed class TickShortKeyFrameLookupTests
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
         HeadlessTestHelpers.Settle();
-        NumberEditorViewModel<float> width = PropertyEditorTestHost.FindNumberEditor(tab.Items[0].Properties, shape.Width);
+        NumberEditorViewModel<float> width = PropertyEditorTestHost.FindNumberEditor(
+            tab.Items[0].Properties,
+            shape.Width
+        );
 
         ((IEditorClock)editor.GetService(typeof(IEditorClock))!).Seek(MediaTime.FromFrames(1, rate));
         HeadlessTestHelpers.Settle();

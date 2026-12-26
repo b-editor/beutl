@@ -12,9 +12,7 @@ internal static class OutputPickerOrder
     // OrderBy is stable, so rows with the same name keep the order they came in.
     internal static IOrderedEnumerable<T> Sort<T>(IEnumerable<T> items, Func<T, bool> isPinned, Func<T, string> name)
     {
-        return items
-            .OrderByDescending(isPinned)
-            .ThenBy(name, StringComparer.CurrentCultureIgnoreCase);
+        return items.OrderByDescending(isPinned).ThenBy(name, StringComparer.CurrentCultureIgnoreCase);
     }
 
     internal static OutputProfileItem[] SortProfiles(IEnumerable<OutputProfileItem> profiles)

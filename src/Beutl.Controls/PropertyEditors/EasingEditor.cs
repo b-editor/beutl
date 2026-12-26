@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -18,25 +17,27 @@ public sealed class EasingItem
     // The preview defaults to a new instance; a type whose default is uninformative
     // (a spline starts out linear) can pass a representative curve instead.
     public EasingItem(string? displayName, string? description, Type type, Easing? preview = null)
-        : this(displayName, description, type, preview, null)
-    {
-    }
+        : this(displayName, description, type, preview, null) { }
 
     public EasingItem(
         string? displayName,
         string? description,
         Type type,
         Easing? preview,
-        Func<Easing>? createInstance)
+        Func<Easing>? createInstance
+    )
     {
         ArgumentNullException.ThrowIfNull(type);
-        if (!type.IsAssignableTo(typeof(Easing))
+        if (
+            !type.IsAssignableTo(typeof(Easing))
             || type.IsAbstract
-            || (createInstance == null && type.GetConstructor(Type.EmptyTypes) == null))
+            || (createInstance == null && type.GetConstructor(Type.EmptyTypes) == null)
+        )
         {
             throw new ArgumentException(
                 "The type must be a concrete Easing with a public parameterless constructor, or provide an instance factory.",
-                nameof(type));
+                nameof(type)
+            );
         }
 
         DisplayName = displayName ?? type.Name;
@@ -54,7 +55,8 @@ public sealed class EasingItem
 
     public Easing Preview { get; }
 
-    public Easing CreateInstance() => _createInstance != null ? _createInstance() : (Easing)Activator.CreateInstance(Type)!;
+    public Easing CreateInstance() =>
+        _createInstance != null ? _createInstance() : (Easing)Activator.CreateInstance(Type)!;
 }
 
 public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
@@ -67,8 +69,10 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     private NumberEditor<float>? _springDampingEditor;
     private NumberEditor<float>? _springInitialVelocityEditor;
     private SpringEasing? _observedSpring;
+
     // The spring as it was before the current panel edit began, so a confirmed edit can name it as the old value.
     private SpringEasing? _springEditOrigin;
+
     // The copy written by a panel preview, so Value changes from that copy keep _springEditOrigin.
     private SpringEasing? _springPreview;
     private EasingItem? _selectedItem;
@@ -90,14 +94,16 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         base.OnApplyTemplate(e);
 
         _comboBox = e.NameScope.Find<ComboBox>("PART_InnerComboBox");
-        _comboBox?.AddDisposableHandler(SelectingItemsControl.SelectionChangedEvent, OnComboBoxSelectionChanged)
+        _comboBox
+            ?.AddDisposableHandler(SelectingItemsControl.SelectionChangedEvent, OnComboBoxSelectionChanged)
             .DisposeWith(_templateDisposables);
 
         if (e.NameScope.Find<EasingCurveEditor>("PART_CurveEditor") is { } curveEditor)
         {
             curveEditor.Editing += OnCurveEditing;
             curveEditor.Edited += OnCurveEdited;
-            Disposable.Create(() =>
+            Disposable
+                .Create(() =>
                 {
                     curveEditor.Editing -= OnCurveEditing;
                     curveEditor.Edited -= OnCurveEdited;
@@ -112,12 +118,11 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         _springInitialVelocityEditor = e.NameScope.Find<NumberEditor<float>>("PART_SpringInitialVelocityEditor");
         foreach ((NumberEditor<float>? editor, _) in SpringEditors())
         {
-            if (editor == null) continue;
+            if (editor == null)
+                continue;
             editor.ConfirmPreviewedValue = true;
-            editor.AddDisposableHandler(ValueChangedEvent, OnSpringEditorPreview)
-                .DisposeWith(_templateDisposables);
-            editor.AddDisposableHandler(ValueConfirmedEvent, OnSpringEditorConfirmed)
-                .DisposeWith(_templateDisposables);
+            editor.AddDisposableHandler(ValueChangedEvent, OnSpringEditorPreview).DisposeWith(_templateDisposables);
+            editor.AddDisposableHandler(ValueConfirmedEvent, OnSpringEditorConfirmed).DisposeWith(_templateDisposables);
         }
 
         SyncSelection();
@@ -138,10 +143,13 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     // In-place parameter changes (from the operation observer's side) still arrive through Changed.
     private void OnSpringEditorPreview(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (e.Expect<float>(sender) is not { } args) return;
+        if (e.Expect<float>(sender) is not { } args)
+            return;
         e.Handled = true;
-        if (Value is not SpringEasing spring || IsReadOnly) return;
-        if (SpringParameterOf(sender) is not { } parameter) return;
+        if (Value is not SpringEasing spring || IsReadOnly)
+            return;
+        if (SpringParameterOf(sender) is not { } parameter)
+            return;
 
         if (!TryReplaceSpring(spring, parameter, args.NewValue, out SpringEasing? copy))
         {
@@ -149,7 +157,8 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             return;
         }
 
-        if (copy.ValuesEqual(spring)) return;
+        if (copy.ValuesEqual(spring))
+            return;
 
         _springEditOrigin ??= spring;
         _springPreview = copy;
@@ -166,10 +175,13 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 
     private void OnSpringEditorConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (e.Expect<float>(sender) is not { } args) return;
+        if (e.Expect<float>(sender) is not { } args)
+            return;
         e.Handled = true;
-        if (Value is not SpringEasing spring || IsReadOnly) return;
-        if (SpringParameterOf(sender) is not { } parameter) return;
+        if (Value is not SpringEasing spring || IsReadOnly)
+            return;
+        if (SpringParameterOf(sender) is not { } parameter)
+            return;
 
         SpringEasing origin = _springEditOrigin ?? spring;
         _springEditOrigin = null;
@@ -217,16 +229,17 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         }
     }
 
-    private string? SpringParameterOf(object? sender)
-        => ReferenceEquals(sender, _springMassEditor) ? nameof(SpringEasing.Mass)
-            : ReferenceEquals(sender, _springStiffnessEditor) ? nameof(SpringEasing.Stiffness)
-            : ReferenceEquals(sender, _springDampingEditor) ? nameof(SpringEasing.Damping)
-            : ReferenceEquals(sender, _springInitialVelocityEditor) ? nameof(SpringEasing.InitialVelocity)
-            : null;
+    private string? SpringParameterOf(object? sender) =>
+        ReferenceEquals(sender, _springMassEditor) ? nameof(SpringEasing.Mass)
+        : ReferenceEquals(sender, _springStiffnessEditor) ? nameof(SpringEasing.Stiffness)
+        : ReferenceEquals(sender, _springDampingEditor) ? nameof(SpringEasing.Damping)
+        : ReferenceEquals(sender, _springInitialVelocityEditor) ? nameof(SpringEasing.InitialVelocity)
+        : null;
 
     private void ObserveSpring(SpringEasing? spring)
     {
-        if (ReferenceEquals(_observedSpring, spring)) return;
+        if (ReferenceEquals(_observedSpring, spring))
+            return;
 
         if (_observedSpring != null)
         {
@@ -250,15 +263,20 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             return;
         }
 
-        if (_springMassEditor != null) _springMassEditor.Value = spring.Mass;
-        if (_springStiffnessEditor != null) _springStiffnessEditor.Value = spring.Stiffness;
-        if (_springDampingEditor != null) _springDampingEditor.Value = spring.Damping;
-        if (_springInitialVelocityEditor != null) _springInitialVelocityEditor.Value = spring.InitialVelocity;
+        if (_springMassEditor != null)
+            _springMassEditor.Value = spring.Mass;
+        if (_springStiffnessEditor != null)
+            _springStiffnessEditor.Value = spring.Stiffness;
+        if (_springDampingEditor != null)
+            _springDampingEditor.Value = spring.Damping;
+        if (_springInitialVelocityEditor != null)
+            _springInitialVelocityEditor.Value = spring.InitialVelocity;
     }
 
     private void UpdateSpringPanel()
     {
-        if (_springPanel == null) return;
+        if (_springPanel == null)
+            return;
 
         _springPanel.IsVisible = Value is SpringEasing;
         _springPanel.IsEnabled = !IsReadOnly;
@@ -298,8 +316,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 
         if (change.Property == ValueProperty)
         {
-            if (Value is not SpringEasing
-                || (_springPreview is null && !ReferenceEquals(Value, _springEditOrigin)))
+            if (Value is not SpringEasing || (_springPreview is null && !ReferenceEquals(Value, _springEditOrigin)))
             {
                 _springEditOrigin = null;
             }
@@ -315,7 +332,8 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 
     private void SyncSelection()
     {
-        if (_comboBox == null) return;
+        if (_comboBox == null)
+            return;
 
         _syncingSelection = true;
         try
@@ -332,9 +350,11 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             {
                 for (int i = 0; i < items.Count; i++)
                 {
-                    if (ReferenceEquals(items[i], _selectedItem)
+                    if (
+                        ReferenceEquals(items[i], _selectedItem)
                         && ReferenceEquals(Value, _selectedValue)
-                        && items[i].Type == type)
+                        && items[i].Type == type
+                    )
                     {
                         index = i;
                         break;
@@ -374,10 +394,12 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 
     private void OnComboBoxSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_syncingSelection || _comboBox?.SelectedItem is not EasingItem item) return;
+        if (_syncingSelection || _comboBox?.SelectedItem is not EasingItem item)
+            return;
 
         Easing? oldValue = Value;
-        if (ReferenceEquals(item, _selectedItem) && ReferenceEquals(oldValue, _selectedValue)) return;
+        if (ReferenceEquals(item, _selectedItem) && ReferenceEquals(oldValue, _selectedValue))
+            return;
 
         Easing newValue = item.CreateInstance();
         _selectedItem = item;

@@ -61,21 +61,30 @@ internal sealed class Scene3DTabViewModel : IToolContext
         _sceneLocator = editor.GetService<ISceneLocator>();
 
         _host.SelectedItemChanged += OnHostSelectionChanged;
-        IsSelected.Subscribe(selected =>
-        {
-            if (_disposed) return;
-            if (selected) Attach();
-            else Detach();
-        }).DisposeWith(_disposables);
-        SearchText.Subscribe(_ =>
-        {
-            if (!_disposed) UpdateSearch();
-        }).DisposeWith(_disposables);
+        IsSelected
+            .Subscribe(selected =>
+            {
+                if (_disposed)
+                    return;
+                if (selected)
+                    Attach();
+                else
+                    Detach();
+            })
+            .DisposeWith(_disposables);
+        SearchText
+            .Subscribe(_ =>
+            {
+                if (!_disposed)
+                    UpdateSearch();
+            })
+            .DisposeWith(_disposables);
     }
 
     public ToolTabExtension Extension => Scene3DTabExtension.Instance;
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
-    public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>(GraphicsStrings.Scene3D);
+    public IReadOnlyReactiveProperty<string> Header { get; } =
+        new ReactivePropertySlim<string>(GraphicsStrings.Scene3D);
 
     public ObservableCollection<Scene3DItemViewModel> Roots { get; } = [];
     public ObservableCollection<Scene3DItemViewModel> SearchResults { get; } = [];
@@ -93,23 +102,26 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     private void Attach()
     {
-        if (_attached || _disposed) return;
+        if (_attached || _disposed)
+            return;
         _attached = true;
         if (_clock is not null)
         {
             _clockSubscription = _clock.CurrentTime.Subscribe(_ =>
             {
-                if (_attached && !_disposed) Refresh(force: false);
+                if (_attached && !_disposed)
+                    Refresh(force: false);
             });
         }
 
         if (_history is not null)
         {
-            _historySubscription = _history.StateChanged
-                .ObserveOnUIDispatcher()
+            _historySubscription = _history
+                .StateChanged.ObserveOnUIDispatcher()
                 .Subscribe(_ =>
                 {
-                    if (_attached && !_disposed) Refresh(force: true);
+                    if (_attached && !_disposed)
+                        Refresh(force: true);
                 });
         }
 
@@ -118,7 +130,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     private void Detach()
     {
-        if (!_attached) return;
+        if (!_attached)
+            return;
         _attached = false;
         _clockSubscription?.Dispose();
         _clockSubscription = null;
@@ -130,9 +143,11 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     private void Refresh(bool force)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         IReadOnlyList<Scene3DContent> contents = Scene3DContents.Resolve(_scene, CurrentTime);
-        if (!force && SameContents(contents)) return;
+        if (!force && SameContents(contents))
+            return;
 
         _resolved.Clear();
         _resolved.AddRange(contents);
@@ -143,16 +158,19 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     private bool SameContents(IReadOnlyList<Scene3DContent> contents)
     {
-        if (_resolved.Count != contents.Count) return false;
+        if (_resolved.Count != contents.Count)
+            return false;
         for (int i = 0; i < contents.Count; i++)
         {
             Scene3DContent old = _resolved[i];
             Scene3DContent next = contents[i];
-            if (!ReferenceEquals(old.Scene, next.Scene)
+            if (
+                !ReferenceEquals(old.Scene, next.Scene)
                 || !ReferenceEquals(old.Element, next.Element)
                 || old.IsHidden != next.IsHidden
                 || old.Lights.Count != next.Lights.Count
-                || old.Objects.Count != next.Objects.Count)
+                || old.Objects.Count != next.Objects.Count
+            )
             {
                 return false;
             }
@@ -161,7 +179,11 @@ internal sealed class Scene3DTabViewModel : IToolContext
             {
                 Scene3DContentItem a = old.Lights[j];
                 Scene3DContentItem b = next.Lights[j];
-                if (!ReferenceEquals(a.Object, b.Object) || !ReferenceEquals(a.Element, b.Element) || a.IsHidden != b.IsHidden)
+                if (
+                    !ReferenceEquals(a.Object, b.Object)
+                    || !ReferenceEquals(a.Element, b.Element)
+                    || a.IsHidden != b.IsHidden
+                )
                     return false;
             }
 
@@ -169,7 +191,11 @@ internal sealed class Scene3DTabViewModel : IToolContext
             {
                 Scene3DContentItem a = old.Objects[j];
                 Scene3DContentItem b = next.Objects[j];
-                if (!ReferenceEquals(a.Object, b.Object) || !ReferenceEquals(a.Element, b.Element) || a.IsHidden != b.IsHidden)
+                if (
+                    !ReferenceEquals(a.Object, b.Object)
+                    || !ReferenceEquals(a.Element, b.Element)
+                    || a.IsHidden != b.IsHidden
+                )
                     return false;
             }
         }
@@ -188,24 +214,55 @@ internal sealed class Scene3DTabViewModel : IToolContext
             foreach (Scene3DContent content in contents)
             {
                 var root = GetRow(content.Scene);
-                UpdateRow(root, content.Scene, Scene3DItemKind.Scene, content.Element, content.Element,
-                    content.Element, null, false, content.IsHidden || !content.Scene.IsEnabled.Value, null, content.Scene);
+                UpdateRow(
+                    root,
+                    content.Scene,
+                    Scene3DItemKind.Scene,
+                    content.Element,
+                    content.Element,
+                    content.Element,
+                    null,
+                    false,
+                    content.IsHidden || !content.Scene.IsEnabled.Value,
+                    null,
+                    content.Scene
+                );
                 var children = new List<Scene3DItemViewModel>();
                 if (content.Scene.Camera.Value is { } camera)
                 {
                     Scene3DItemViewModel row = GetRow(camera);
-                    UpdateRow(row, camera, Scene3DItemKind.Camera, null, content.Element,
-                        camera.FindHierarchicalParent<Element>() ?? content.Element, null, false,
-                        !camera.IsEnabled.Value, root, content.Scene);
+                    UpdateRow(
+                        row,
+                        camera,
+                        Scene3DItemKind.Camera,
+                        null,
+                        content.Element,
+                        camera.FindHierarchicalParent<Element>() ?? content.Element,
+                        null,
+                        false,
+                        !camera.IsEnabled.Value,
+                        root,
+                        content.Scene
+                    );
                     children.Add(row);
                 }
 
                 if (content.Scene.Skybox.Value is { } skybox)
                 {
                     Scene3DItemViewModel row = GetRow(skybox);
-                    UpdateRow(row, skybox, Scene3DItemKind.Skybox, null, content.Element,
-                        skybox.FindHierarchicalParent<Element>() ?? content.Element, null, false,
-                        !skybox.IsEnabled.Value, root, content.Scene);
+                    UpdateRow(
+                        row,
+                        skybox,
+                        Scene3DItemKind.Skybox,
+                        null,
+                        content.Element,
+                        skybox.FindHierarchicalParent<Element>() ?? content.Element,
+                        null,
+                        false,
+                        !skybox.IsEnabled.Value,
+                        root,
+                        content.Scene
+                    );
                     children.Add(row);
                 }
 
@@ -213,9 +270,19 @@ internal sealed class Scene3DTabViewModel : IToolContext
                 {
                     Scene3DItemViewModel row = GetRow(item.Object);
                     IList? parentListOwner = item.Element is null ? content.Scene.Lights : null;
-                    UpdateRow(row, item.Object, Scene3DItemKind.Light, item.Element, item.Element ?? content.Element,
+                    UpdateRow(
+                        row,
+                        item.Object,
+                        Scene3DItemKind.Light,
+                        item.Element,
+                        item.Element ?? content.Element,
                         item.Element ?? item.Object.FindHierarchicalParent<Element>() ?? content.Element,
-                        parentListOwner, false, item.IsHidden || !item.Object.IsEnabled.Value, root, content.Scene);
+                        parentListOwner,
+                        false,
+                        item.IsHidden || !item.Object.IsEnabled.Value,
+                        root,
+                        content.Scene
+                    );
                     children.Add(row);
                 }
 
@@ -223,11 +290,27 @@ internal sealed class Scene3DTabViewModel : IToolContext
                 {
                     Scene3DItemViewModel row = GetRow(item.Object);
                     IList? parentListOwner = item.Element is null ? content.Scene.Objects : null;
-                    UpdateRow(row, item.Object, Scene3DItemKind.Object, item.Element, item.Element ?? content.Element,
+                    UpdateRow(
+                        row,
+                        item.Object,
+                        Scene3DItemKind.Object,
+                        item.Element,
+                        item.Element ?? content.Element,
                         item.Element ?? item.Object.FindHierarchicalParent<Element>() ?? content.Element,
-                        parentListOwner, false, item.IsHidden || !item.Object.IsEnabled.Value, root, content.Scene);
+                        parentListOwner,
+                        false,
+                        item.IsHidden || !item.Object.IsEnabled.Value,
+                        root,
+                        content.Scene
+                    );
                     children.Add(row);
-                    UpdateObjectChildren(row, item.Object, item.Element ?? content.Element, content.Scene, isModelPart: false);
+                    UpdateObjectChildren(
+                        row,
+                        item.Object,
+                        item.Element ?? content.Element,
+                        content.Scene,
+                        isModelPart: false
+                    );
                 }
 
                 Synchronize(root.Children, children);
@@ -262,7 +345,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
         EngineObject obj,
         Element ownerElement,
         Scene3D scene3D,
-        bool isModelPart)
+        bool isModelPart
+    )
     {
         if (obj is not Group3D group)
         {
@@ -280,9 +364,19 @@ internal sealed class Scene3DTabViewModel : IToolContext
         {
             Scene3DItemViewModel row = GetRow(child);
             bool childIsModelPart = isModelPart || group is Model3D;
-            UpdateRow(row, child, Scene3DItemKind.Object, null, ownerElement,
-                child.FindHierarchicalParent<Element>() ?? ownerElement, group.Children, childIsModelPart,
-                !child.IsEnabled.Value, parent, scene3D);
+            UpdateRow(
+                row,
+                child,
+                Scene3DItemKind.Object,
+                null,
+                ownerElement,
+                child.FindHierarchicalParent<Element>() ?? ownerElement,
+                group.Children,
+                childIsModelPart,
+                !child.IsEnabled.Value,
+                parent,
+                scene3D
+            );
             children.Add(row);
             UpdateObjectChildren(row, child, ownerElement, scene3D, childIsModelPart);
         }
@@ -303,14 +397,15 @@ internal sealed class Scene3DTabViewModel : IToolContext
         return row;
     }
 
-    private static Scene3DItemKind KindOf(EngineObject obj) => obj switch
-    {
-        Scene3D => Scene3DItemKind.Scene,
-        Camera3D => Scene3DItemKind.Camera,
-        Skybox3D => Scene3DItemKind.Skybox,
-        Light3D => Scene3DItemKind.Light,
-        _ => Scene3DItemKind.Object,
-    };
+    private static Scene3DItemKind KindOf(EngineObject obj) =>
+        obj switch
+        {
+            Scene3D => Scene3DItemKind.Scene,
+            Camera3D => Scene3DItemKind.Camera,
+            Skybox3D => Scene3DItemKind.Skybox,
+            Light3D => Scene3DItemKind.Light,
+            _ => Scene3DItemKind.Object,
+        };
 
     private void UpdateRow(
         Scene3DItemViewModel row,
@@ -323,7 +418,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
         bool isModelPart,
         bool hidden,
         Scene3DItemViewModel? parent,
-        Scene3D rootScene)
+        Scene3D rootScene
+    )
     {
         row.RootScene = rootScene;
         row.Parent = parent;
@@ -334,32 +430,39 @@ internal sealed class Scene3DTabViewModel : IToolContext
         row.IsModelPart = isModelPart;
 
         string name = ResolveName(obj, kind, element);
-        if (row.Name.Value != name) row.Name.Value = name;
+        if (row.Name.Value != name)
+            row.Name.Value = name;
         row.SetLayer(element?.ZIndex.Value);
         bool isHidden = hidden || !obj.IsEnabled.Value;
-        if (row.IsHidden.Value != isHidden) row.IsHidden.Value = isHidden;
+        if (row.IsHidden.Value != isHidden)
+            row.IsHidden.Value = isHidden;
         row.HasEye.Value = kind != Scene3DItemKind.Camera;
         bool canEdit = ElementEditability.IsEditable(editElement, _scene);
-        if (row.CanEdit.Value != canEdit) row.CanEdit.Value = canEdit;
+        if (row.CanEdit.Value != canEdit)
+            row.CanEdit.Value = canEdit;
     }
 
     private static string ResolveName(EngineObject obj, Scene3DItemKind kind, Element? element)
     {
-        if (!string.IsNullOrWhiteSpace(obj.Name.Value)) return obj.Name.Value;
-        if (kind == Scene3DItemKind.Camera) return GraphicsStrings.Scene3D_Camera;
-        if (kind == Scene3DItemKind.Skybox) return GraphicsStrings.Scene3D_Skybox;
+        if (!string.IsNullOrWhiteSpace(obj.Name.Value))
+            return obj.Name.Value;
+        if (kind == Scene3DItemKind.Camera)
+            return GraphicsStrings.Scene3D_Camera;
+        if (kind == Scene3DItemKind.Skybox)
+            return GraphicsStrings.Scene3D_Skybox;
         if (TakesNameFromElement(obj, element) && !string.IsNullOrWhiteSpace(element.Name.Value))
             return element.Name.Value;
 
         return TypeDisplayHelpers.GetLocalizedName(obj.GetType());
     }
 
-    private static bool TakesNameFromElement(EngineObject obj, [NotNullWhen(true)] Element? element)
-        => element is not null && string.IsNullOrWhiteSpace(obj.Name.Value) && IsOnly3DItem(element, obj);
+    private static bool TakesNameFromElement(EngineObject obj, [NotNullWhen(true)] Element? element) =>
+        element is not null && string.IsNullOrWhiteSpace(obj.Name.Value) && IsOnly3DItem(element, obj);
 
     private static bool IsOnly3DItem(Element element, EngineObject obj)
     {
-        if (!element.Objects.Contains(obj)) return false;
+        if (!element.Objects.Contains(obj))
+            return false;
         int count = 0;
         foreach (EngineObject item in element.Objects)
         {
@@ -393,7 +496,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
     {
         for (int i = 0; i < list.Count; i++)
         {
-            if (ReferenceEquals(list[i], item)) return true;
+            if (ReferenceEquals(list[i], item))
+                return true;
         }
 
         return false;
@@ -403,7 +507,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
     {
         for (int i = 0; i < list.Count; i++)
         {
-            if (ReferenceEquals(list[i], item)) return i;
+            if (ReferenceEquals(list[i], item))
+                return i;
         }
 
         return -1;
@@ -411,7 +516,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     private void SetSelectedRow(Scene3DItemViewModel? row)
     {
-        if (ReferenceEquals(SelectedRow.Value, row)) return;
+        if (ReferenceEquals(SelectedRow.Value, row))
+            return;
         _syncingSelection = true;
         try
         {
@@ -425,8 +531,10 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     internal void UserSelectRow(Scene3DItemViewModel row)
     {
-        if (_disposed || _updatingTree || _syncingSelection) return;
-        if (ReferenceEquals(SelectedRow.Value, row)) return;
+        if (_disposed || _updatingTree || _syncingSelection)
+            return;
+        if (ReferenceEquals(SelectedRow.Value, row))
+            return;
         ExpandAncestors(row);
         SetSelectedRow(row);
         _host.Select(row.RootScene, row.Object, row.SelectionElement);
@@ -434,31 +542,38 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     private void OnHostSelectionChanged(object? sender, EventArgs e)
     {
-        if (_disposed) return;
-        if (!IsSelected.Value) return;
+        if (_disposed)
+            return;
+        if (!IsSelected.Value)
+            return;
         SyncSelectionFromHost();
     }
 
     private void SyncSelectionFromHost()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         Scene3DItemSelection? selection = _host.SelectedItem;
         Scene3DItemViewModel? target = null;
-        if (selection is { } selected
+        if (
+            selection is { } selected
             && _rows.TryGetValue(selected.Item, out Scene3DItemViewModel? row)
             && ReferenceEquals(row.RootScene, selected.Scene)
-            && _usedRows.Contains(row))
+            && _usedRows.Contains(row)
+        )
         {
             target = row;
         }
 
         if (target is null)
         {
-            if (SelectedRow.Value is not null) SetSelectedRow(null);
+            if (SelectedRow.Value is not null)
+                SetSelectedRow(null);
             return;
         }
 
-        if (ReferenceEquals(SelectedRow.Value, target)) return;
+        if (ReferenceEquals(SelectedRow.Value, target))
+            return;
         ExpandAncestors(target);
         SetSelectedRow(target);
     }
@@ -507,7 +622,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
     private static void AddMatches(
         IEnumerable<Scene3DItemViewModel> rows,
         SearchWords words,
-        List<Scene3DItemViewModel> matches)
+        List<Scene3DItemViewModel> matches
+    )
     {
         foreach (Scene3DItemViewModel row in rows)
         {
@@ -532,22 +648,24 @@ internal sealed class Scene3DTabViewModel : IToolContext
     internal void CloseSearch()
     {
         IsSearchOpen.Value = false;
-        if (SearchText.Value.Length > 0) SearchText.Value = string.Empty;
+        if (SearchText.Value.Length > 0)
+            SearchText.Value = string.Empty;
     }
 
     internal void ToggleVisibility(Scene3DItemViewModel row)
     {
-        if (_disposed || !row.CanEdit.Value || !ElementEditability.IsEditable(row.EditElement, _scene)) return;
+        if (_disposed || !row.CanEdit.Value || !ElementEditability.IsEditable(row.EditElement, _scene))
+            return;
         if (_objectService?.SetEnabled(row.Object, !row.Object.IsEnabled.Value) == true)
             row.IsHidden.Value = !row.Object.IsEnabled.Value;
     }
 
-    internal bool CanFrameRow(Scene3DItemViewModel row)
-        => row.Object is Object3D or Light3D && _host.CanFrame;
+    internal bool CanFrameRow(Scene3DItemViewModel row) => row.Object is Object3D or Light3D && _host.CanFrame;
 
     internal void FrameRow(Scene3DItemViewModel row)
     {
-        if (!CanFrameRow(row)) return;
+        if (!CanFrameRow(row))
+            return;
         _host.FrameSelection();
     }
 
@@ -559,32 +677,38 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     internal void ShowOnTimelineRow(Scene3DItemViewModel row)
     {
-        if (!CanShowOnTimelineRow(row) || _sceneLocator is null) return;
-        _sceneLocator.Locate(new SceneLocation
-        {
-            Scene = _scene,
-            Element = row.SelectionElement,
-            Time = CurrentTime,
-        }, SceneLocateOptions.None);
+        if (!CanShowOnTimelineRow(row) || _sceneLocator is null)
+            return;
+        _sceneLocator.Locate(
+            new SceneLocation
+            {
+                Scene = _scene,
+                Element = row.SelectionElement,
+                Time = CurrentTime,
+            },
+            SceneLocateOptions.None
+        );
     }
 
-    internal IReadOnlyList<ModelCamera> ModelCamerasOf(Scene3DItemViewModel row)
-        => ModelSourceOf(row)?.Cameras ?? [];
+    internal IReadOnlyList<ModelCamera> ModelCamerasOf(Scene3DItemViewModel row) => ModelSourceOf(row)?.Cameras ?? [];
 
-    internal IReadOnlyList<ModelLight> ModelLightsOf(Scene3DItemViewModel row)
-        => ModelSourceOf(row)?.Lights ?? [];
+    internal IReadOnlyList<ModelLight> ModelLightsOf(Scene3DItemViewModel row) => ModelSourceOf(row)?.Lights ?? [];
 
     internal bool CanUseModelCamera(Scene3DItemViewModel row)
     {
-        if (_disposed || ModelCamerasOf(row).Count == 0) return false;
-        if (!ElementEditability.IsEditable(SceneElementOf(row), _scene)) return false;
+        if (_disposed || ModelCamerasOf(row).Count == 0)
+            return false;
+        if (!ElementEditability.IsEditable(SceneElementOf(row), _scene))
+            return false;
         return !row.RootScene.Camera.HasExpression;
     }
 
     internal void UseModelCamera(Scene3DItemViewModel row, int index)
     {
-        if (!CanUseModelCamera(row) || ModelSourceOf(row) is not { } source) return;
-        if ((uint)index >= (uint)source.Cameras.Count) return;
+        if (!CanUseModelCamera(row) || ModelSourceOf(row) is not { } source)
+            return;
+        if ((uint)index >= (uint)source.Cameras.Count)
+            return;
         Camera3D camera = ModelSceneItems.CreateCamera(source, index, ModelWorldMatrixOf(row));
         row.RootScene.Camera.Value = camera;
         _history?.Commit(CommandNames.EditProperty);
@@ -592,34 +716,41 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     internal bool CanAddModelLights(Scene3DItemViewModel row)
     {
-        if (_disposed || ModelLightsOf(row).Count == 0) return false;
+        if (_disposed || ModelLightsOf(row).Count == 0)
+            return false;
         return ElementEditability.IsEditable(SceneElementOf(row), _scene);
     }
 
     internal void AddModelLights(Scene3DItemViewModel row)
     {
-        if (!CanAddModelLights(row) || ModelSourceOf(row) is not { } source) return;
+        if (!CanAddModelLights(row) || ModelSourceOf(row) is not { } source)
+            return;
         IReadOnlyList<Light3D> lights = ModelSceneItems.CreateLights(source, ModelWorldMatrixOf(row));
-        if (lights.Count == 0) return;
+        if (lights.Count == 0)
+            return;
         foreach (Light3D light in lights)
             row.RootScene.Lights.Add(light);
         _history?.Commit(CommandNames.AddObject);
     }
 
-    internal IReadOnlyList<int> ModelAnimationsOf(Scene3DItemViewModel row)
-        => row.Object is Model3D model ? model.AnimatableAnimationIndices() : [];
+    internal IReadOnlyList<int> ModelAnimationsOf(Scene3DItemViewModel row) =>
+        row.Object is Model3D model ? model.AnimatableAnimationIndices() : [];
 
     internal bool CanApplyModelAnimation(Scene3DItemViewModel row)
     {
-        if (_disposed || row.Object is not Model3D model || ModelAnimationsOf(row).Count == 0) return false;
-        if (!row.CanEdit.Value || !ElementEditability.IsEditable(row.EditElement, _scene)) return false;
+        if (_disposed || row.Object is not Model3D model || ModelAnimationsOf(row).Count == 0)
+            return false;
+        if (!row.CanEdit.Value || !ElementEditability.IsEditable(row.EditElement, _scene))
+            return false;
         return model.CanApplyAnimation();
     }
 
     internal void ApplyModelAnimation(Scene3DItemViewModel row, int index)
     {
-        if (!CanApplyModelAnimation(row) || row.Object is not Model3D model) return;
-        if (!ModelAnimationsOf(row).Contains(index)) return;
+        if (!CanApplyModelAnimation(row) || row.Object is not Model3D model)
+            return;
+        if (!ModelAnimationsOf(row).Contains(index))
+            return;
         model.ApplyAnimation(index);
         _history?.Commit(CommandNames.EditProperty);
     }
@@ -630,17 +761,19 @@ internal sealed class Scene3DTabViewModel : IToolContext
         for (Scene3DItemViewModel? current = row; current?.Object is Object3D obj; current = current.Parent)
         {
             world *= Object3D.ComposeMatrix(
-                obj.Position.Evaluate(context), obj.Rotation.Evaluate(context), obj.Scale.Evaluate(context));
+                obj.Position.Evaluate(context),
+                obj.Rotation.Evaluate(context),
+                obj.Scale.Evaluate(context)
+            );
         }
 
         return world;
     }
 
-    private Matrix4x4 ModelWorldMatrixOf(Scene3DItemViewModel row)
-        => EvaluateModelWorldMatrix(row, new CompositionContext(CurrentTime));
+    private Matrix4x4 ModelWorldMatrixOf(Scene3DItemViewModel row) =>
+        EvaluateModelWorldMatrix(row, new CompositionContext(CurrentTime));
 
-    private static ModelSource? ModelSourceOf(Scene3DItemViewModel row)
-        => (row.Object as Model3D)?.Source.Value;
+    private static ModelSource? ModelSourceOf(Scene3DItemViewModel row) => (row.Object as Model3D)?.Source.Value;
 
     private static Element? SceneElementOf(Scene3DItemViewModel row)
     {
@@ -652,42 +785,51 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     internal bool CanRenameRow(Scene3DItemViewModel row) => row.CanEdit.Value && !_disposed;
 
-    internal string? RenameTextOf(Scene3DItemViewModel row)
-        => TakesNameFromElement(row.Object, row.Element) ? row.Element.Name.Value : row.Object.Name.Value;
+    internal string? RenameTextOf(Scene3DItemViewModel row) =>
+        TakesNameFromElement(row.Object, row.Element) ? row.Element.Name.Value : row.Object.Name.Value;
 
     internal void RenameRow(Scene3DItemViewModel row, string? text)
     {
-        if (!CanRenameRow(row)) return;
+        if (!CanRenameRow(row))
+            return;
         string name = text?.Trim() ?? string.Empty;
         if (TakesNameFromElement(row.Object, row.Element))
         {
-            if (row.Element.Name.Value != name) _attributeService?.SetName(row.Element, name);
+            if (row.Element.Name.Value != name)
+                _attributeService?.SetName(row.Element, name);
             return;
         }
 
-        if (row.Object.Name.Value == name) return;
+        if (row.Object.Name.Value == name)
+            return;
         row.Object.Name.Value = name;
         _history?.Commit(CommandNames.EditProperty);
     }
 
     internal bool CanDeleteRow(Scene3DItemViewModel row)
     {
-        if (_disposed || !row.CanEdit.Value) return false;
-        if (row.Kind is Scene3DItemKind.Camera or Scene3DItemKind.Skybox) return false;
-        if (row.IsModelPart) return false;
-        if (row.Kind == Scene3DItemKind.Scene) return row.Element is not null;
+        if (_disposed || !row.CanEdit.Value)
+            return false;
+        if (row.Kind is Scene3DItemKind.Camera or Scene3DItemKind.Skybox)
+            return false;
+        if (row.IsModelPart)
+            return false;
+        if (row.Kind == Scene3DItemKind.Scene)
+            return row.Element is not null;
         return row.Element is not null || row.ParentList is not null;
     }
 
     internal void DeleteRow(Scene3DItemViewModel row)
     {
-        if (!CanDeleteRow(row)) return;
+        if (!CanDeleteRow(row))
+            return;
         if (row.Element is { } element)
         {
             int nonPortalCount = 0;
             foreach (EngineObject obj in element.Objects)
             {
-                if (obj is not PortalObject) nonPortalCount++;
+                if (obj is not PortalObject)
+                    nonPortalCount++;
             }
 
             if (nonPortalCount == 1 && element.Objects.Contains(row.Object))
@@ -706,7 +848,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         Detach();
         _host.SelectedItemChanged -= OnHostSelectionChanged;
@@ -733,6 +876,8 @@ internal sealed class Scene3DTabViewModel : IToolContext
     }
 
     public object? GetService(Type serviceType) => null;
+
     public void WriteToJson(JsonObject json) { }
+
     public void ReadFromJson(JsonObject json) { }
 }

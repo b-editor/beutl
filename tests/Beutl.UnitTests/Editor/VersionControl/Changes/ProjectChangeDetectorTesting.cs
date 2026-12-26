@@ -43,12 +43,14 @@ internal static class ProjectChangeDetectorTesting
     public static ProjectChangeSet Detect(
         IReadOnlyDictionary<string, byte[]?> oldFiles,
         IReadOnlyDictionary<string, byte[]?> newFiles,
-        params SceneDescriptor[] scenes)
+        params SceneDescriptor[] scenes
+    )
     {
         return new ProjectChangeDetector().Detect(
             new ProjectFileSnapshot(oldFiles),
             new ProjectFileSnapshot(newFiles),
-            new ProjectChangeContext(scenes));
+            new ProjectChangeContext(scenes)
+        );
     }
 
     // Compares the element file at ElementPath on both sides.
@@ -57,18 +59,19 @@ internal static class ProjectChangeDetectorTesting
         return Detect(
             new Dictionary<string, byte[]?> { [ElementPath] = oldBytes },
             new Dictionary<string, byte[]?> { [ElementPath] = newBytes },
-            MainScene);
+            MainScene
+        );
     }
 
-    public static ProjectChangeSet DetectElement(JsonNode oldJson, JsonNode newJson)
-        => DetectElement(ToBytes(oldJson), ToBytes(newJson));
+    public static ProjectChangeSet DetectElement(JsonNode oldJson, JsonNode newJson) =>
+        DetectElement(ToBytes(oldJson), ToBytes(newJson));
 
     // The items of the one element that changed, or none when nothing did.
-    public static IReadOnlyList<ProjectChange> DetectItems(byte[] oldBytes, byte[] newBytes)
-        => ItemsOf(DetectElement(oldBytes, newBytes));
+    public static IReadOnlyList<ProjectChange> DetectItems(byte[] oldBytes, byte[] newBytes) =>
+        ItemsOf(DetectElement(oldBytes, newBytes));
 
-    public static IReadOnlyList<ProjectChange> DetectItems(JsonNode oldJson, JsonNode newJson)
-        => ItemsOf(DetectElement(oldJson, newJson));
+    public static IReadOnlyList<ProjectChange> DetectItems(JsonNode oldJson, JsonNode newJson) =>
+        ItemsOf(DetectElement(oldJson, newJson));
 
     private static IReadOnlyList<ProjectChange> ItemsOf(ProjectChangeSet changes)
     {

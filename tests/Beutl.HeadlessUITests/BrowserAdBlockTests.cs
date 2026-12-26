@@ -24,7 +24,10 @@ public class BrowserAdBlockTests
     {
         string regex = BrowserAdBlockRules.ToRegex(filter);
         Assert.That(Regex.IsMatch(url, regex), Is.EqualTo(expected));
-        Assert.That(BrowserAdBlockRules.ToWebKitPatterns(regex).Any(pattern => Regex.IsMatch(url, pattern)), Is.EqualTo(expected));
+        Assert.That(
+            BrowserAdBlockRules.ToWebKitPatterns(regex).Any(pattern => Regex.IsMatch(url, pattern)),
+            Is.EqualTo(expected)
+        );
     }
 
     [Test]
@@ -56,11 +59,25 @@ public class BrowserAdBlockTests
     [Test]
     public void OptionsArePreservedAndUnknownRestrictionsAreNotBroadened()
     {
-        var rules = BrowserAdBlockTestRules.Parse("/banner*$script,domain=publisher.test\n||assets.test^$redirect=noopjs\n@@||ads.test^$unknown-option\nexample.test##+js(remove,ad)");
-        Assert.That(rules.ShouldBlock(new Uri("https://cdn.test/banner.js"), new Uri("https://publisher.test/"), "script"), Is.True);
-        Assert.That(rules.ShouldBlock(new Uri("https://cdn.test/banner.png"), new Uri("https://publisher.test/"), "image"), Is.False);
-        Assert.That(rules.ShouldBlock(new Uri("https://cdn.test/banner.js"), new Uri("https://other.test/"), "script"), Is.False);
-        Assert.That(rules.ShouldBlock(new Uri("https://assets.test/app.js"), new Uri("https://publisher.test/"), "script"), Is.False);
+        var rules = BrowserAdBlockTestRules.Parse(
+            "/banner*$script,domain=publisher.test\n||assets.test^$redirect=noopjs\n@@||ads.test^$unknown-option\nexample.test##+js(remove,ad)"
+        );
+        Assert.That(
+            rules.ShouldBlock(new Uri("https://cdn.test/banner.js"), new Uri("https://publisher.test/"), "script"),
+            Is.True
+        );
+        Assert.That(
+            rules.ShouldBlock(new Uri("https://cdn.test/banner.png"), new Uri("https://publisher.test/"), "image"),
+            Is.False
+        );
+        Assert.That(
+            rules.ShouldBlock(new Uri("https://cdn.test/banner.js"), new Uri("https://other.test/"), "script"),
+            Is.False
+        );
+        Assert.That(
+            rules.ShouldBlock(new Uri("https://assets.test/app.js"), new Uri("https://publisher.test/"), "script"),
+            Is.False
+        );
         Assert.That(rules.UnsupportedCount, Is.EqualTo(3));
         using var native = JsonDocument.Parse(rules.ToWebKitJson());
         var trigger = native.RootElement[0].GetProperty("trigger");
@@ -71,14 +88,22 @@ public class BrowserAdBlockTests
     [Test]
     public void CosmeticExceptionsRemainScopedAndFilterTextIsNotExecutable()
     {
-        var rules = BrowserAdBlockRules.Parse("##.advertisement\nallowed.test#@#.advertisement\n##div[data-ad=\"</script>\"]\n||ads.test^\n@@||ads.test/allowed^");
+        var rules = BrowserAdBlockRules.Parse(
+            "##.advertisement\nallowed.test#@#.advertisement\n##div[data-ad=\"</script>\"]\n||ads.test^\n@@||ads.test/allowed^"
+        );
         string script = rules.GetCosmeticScript(new Uri("https://allowed.test/"), true);
         Assert.That(script, Does.Not.Contain(".advertisement"));
         Assert.That(script, Does.Not.Contain("</script>"));
         using var native = JsonDocument.Parse(rules.ToWebKitJson());
         var cosmetic = native.RootElement[0];
-        Assert.That(cosmetic.GetProperty("trigger").GetProperty("unless-domain")[0].GetString(), Is.EqualTo("*allowed.test"));
-        Assert.That(native.RootElement.EnumerateArray().Last().GetProperty("action").GetProperty("type").GetString(), Is.EqualTo("ignore-previous-rules"));
+        Assert.That(
+            cosmetic.GetProperty("trigger").GetProperty("unless-domain")[0].GetString(),
+            Is.EqualTo("*allowed.test")
+        );
+        Assert.That(
+            native.RootElement.EnumerateArray().Last().GetProperty("action").GetProperty("type").GetString(),
+            Is.EqualTo("ignore-previous-rules")
+        );
     }
 
     [Test]
@@ -94,22 +119,32 @@ public class BrowserAdBlockTests
             var original = await store.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None);
             string saved = await File.ReadAllTextAsync(path);
             handler.Response = "<html>proxy error</html>";
-            await Assert.ThrowsAsync<InvalidDataException>(() => store.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                store.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None)
+            );
             Assert.That(store.Current, Is.SameAs(original));
             Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo(saved));
             int requests = handler.Requests;
             var offline = new BrowserAdBlockFilterStore(path, client);
-            Assert.That((await offline.GetAsync([BrowserAdBlockFilterStore.EasyListUrl])).SupportedCount, Is.EqualTo(1));
+            Assert.That(
+                (await offline.GetAsync([BrowserAdBlockFilterStore.EasyListUrl])).SupportedCount,
+                Is.EqualTo(1)
+            );
             Assert.That(handler.Requests, Is.EqualTo(requests));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
     }
 
     [TestCase("http://example.test/list.txt")]
     [TestCase("https://user:password@example.test/list.txt")]
     [TestCase("file:///tmp/list.txt")]
     [TestCase("")]
-    public void ListUrlsRejectInvalidSources(string url) => Assert.Throws<InvalidDataException>(() => BrowserAdBlockFilterStore.ParseUrls(url));
+    public void ListUrlsRejectInvalidSources(string url) =>
+        Assert.Throws<InvalidDataException>(() => BrowserAdBlockFilterStore.ParseUrls(url));
 
     [AvaloniaTest]
     public void SettingsRollbackOnStorageFailureAndOldProfilesKeepBlockingDisabled()
@@ -129,7 +164,10 @@ public class BrowserAdBlockTests
             Assert.That(vm.Feedback.Value, Does.Contain("read-only profile"));
             Assert.That(profile.AdBlockListUrls, Is.EqualTo(new[] { BrowserAdBlockFilterStore.EasyListUrl }));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -145,7 +183,13 @@ public class BrowserAdBlockTests
             profile.UpdateSettings(BrowserSearchEngine.Google, true, true, true);
             var webView = new NativeWebView();
             var pending = new TaskCompletionSource<IBrowserAdBlockBackend>();
-            using var session = new BrowserAdBlockSession(webView, profile, new Uri("https://publisher.test/"), _ => Assert.Fail(), (_, _) => pending.Task);
+            using var session = new BrowserAdBlockSession(
+                webView,
+                profile,
+                new Uri("https://publisher.test/"),
+                _ => Assert.Fail(),
+                (_, _) => pending.Task
+            );
             session.Attach(new PlatformHandle((nint)1, "test"));
             var navigation = new WebViewNavigationStartingEventArgs { Request = new Uri("https://newer.test/") };
             session.OnNavigationStarted(null, navigation);
@@ -158,7 +202,10 @@ public class BrowserAdBlockTests
             Assert.That(backend.Enabled, Is.False);
             Assert.That(backend.Disposed, Is.True);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -174,7 +221,13 @@ public class BrowserAdBlockTests
             profile.UpdateSettings(BrowserSearchEngine.Google, true, true, true);
             var webView = new NativeWebView();
             var pending = new TaskCompletionSource<IBrowserAdBlockBackend>();
-            var session = new BrowserAdBlockSession(webView, profile, new Uri("https://publisher.test/"), _ => Assert.Fail(), (_, _) => pending.Task);
+            var session = new BrowserAdBlockSession(
+                webView,
+                profile,
+                new Uri("https://publisher.test/"),
+                _ => Assert.Fail(),
+                (_, _) => pending.Task
+            );
             session.Attach(new PlatformHandle((nint)1, "test"));
             session.Dispose();
             var backend = new FakeBackend();
@@ -183,7 +236,10 @@ public class BrowserAdBlockTests
             Assert.That(backend.Enabled, Is.False);
             Assert.That(webView.Source.Scheme, Is.EqualTo("about"));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     // A new tab's first navigation carries its opener's referrer, which the view sends itself.
@@ -204,17 +260,27 @@ public class BrowserAdBlockTests
             var page = new Uri("https://publisher.test/");
             var backend = new TaskCompletionSource<IBrowserAdBlockBackend>();
             var resumed = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var session = new BrowserAdBlockSession(webView, profile, heldByTheView ? webView.Source : page, _ => Assert.Fail(),
-                (_, _) => backend.Task, uri => resumed.TrySetResult(uri));
+            using var session = new BrowserAdBlockSession(
+                webView,
+                profile,
+                heldByTheView ? webView.Source : page,
+                _ => Assert.Fail(),
+                (_, _) => backend.Task,
+                uri => resumed.TrySetResult(uri)
+            );
             session.Attach(new PlatformHandle((nint)1, "test"));
             // A replacement adapter starts blank, as NativeWebView never saw the address; the view holds it again.
-            if (heldByTheView) session.HoldNavigation(page);
+            if (heldByTheView)
+                session.HoldNavigation(page);
             Assert.That(resumed.Task.IsCompleted, Is.False);
             backend.SetResult(new FakeBackend());
             Assert.That(await resumed.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(page));
             Assert.That(webView.Source.Scheme, Is.EqualTo("about"));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [AvaloniaTest]
@@ -223,13 +289,15 @@ public class BrowserAdBlockTests
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         const string otherUrl = "https://lists.example/custom.txt";
         var requested = new List<string>();
-        using var client = new HttpClient(new BrowserAdBlockTestRules.FilterResponseHandler(uri =>
-        {
-            requested.Add(uri.AbsoluteUri);
-            return uri.AbsoluteUri == otherUrl
-                ? "[Adblock Plus 2.0]\n||custom-ad.example^\n"
-                : "[Adblock Plus 2.0]\n||default-ad.example^\n";
-        }));
+        using var client = new HttpClient(
+            new BrowserAdBlockTestRules.FilterResponseHandler(uri =>
+            {
+                requested.Add(uri.AbsoluteUri);
+                return uri.AbsoluteUri == otherUrl
+                    ? "[Adblock Plus 2.0]\n||custom-ad.example^\n"
+                    : "[Adblock Plus 2.0]\n||default-ad.example^\n";
+            })
+        );
         var store = new BrowserAdBlockFilterStore(Path.Combine(root, "filters.json"), client);
         try
         {
@@ -239,13 +307,19 @@ public class BrowserAdBlockTests
             var webView = new NativeWebView();
             var applied = new List<BrowserAdBlockRules>();
             var secondApplied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var session = new BrowserAdBlockSession(webView, profile, new Uri("https://publisher.test/"), _ => Assert.Fail(),
+            using var session = new BrowserAdBlockSession(
+                webView,
+                profile,
+                new Uri("https://publisher.test/"),
+                _ => Assert.Fail(),
                 (_, rules) =>
                 {
                     applied.Add(rules);
-                    if (applied.Count == 2) secondApplied.TrySetResult();
+                    if (applied.Count == 2)
+                        secondApplied.TrySetResult();
                     return Task.FromResult<IBrowserAdBlockBackend>(new FakeBackend());
-                });
+                }
+            );
             // The rules are loaded already, so attaching applies them before it returns.
             session.Attach(new PlatformHandle((nint)1, "test"));
             Assert.That(applied, Has.Count.EqualTo(1));
@@ -257,13 +331,23 @@ public class BrowserAdBlockTests
             Assert.That(requested, Does.Contain(otherUrl));
             Assert.That(applied, Has.Count.EqualTo(2));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     private sealed class FakeBackend : IBrowserAdBlockBackend
     {
-        internal bool Enabled, Disposed;
-        public Task EnableAsync() { Enabled = true; return Task.CompletedTask; }
+        internal bool Enabled,
+            Disposed;
+
+        public Task EnableAsync()
+        {
+            Enabled = true;
+            return Task.CompletedTask;
+        }
+
         public void Dispose() => Disposed = true;
     }
 }

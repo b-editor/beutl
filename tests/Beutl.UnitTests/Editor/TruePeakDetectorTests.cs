@@ -82,7 +82,8 @@ public class TruePeakDetectorTests
                 // Short blocks, so a reading is one sum rather than the largest of many.
                 float[] samples = RandomBlock(random, random.Next(Taps, Taps * 2), amplitude);
                 AssertSameBitsAsScalar(samples);
-                if (ScalarDetect(samples) > samples.Max(Math.Abs)) interpolated++;
+                if (ScalarDetect(samples) > samples.Max(Math.Abs))
+                    interpolated++;
             }
 
             AssertSameBitsAsScalar(RandomBlock(random, 4800, amplitude));
@@ -130,7 +131,8 @@ public class TruePeakDetectorTests
         var random = new Random(3807);
         for (int length = 1; length < Taps; length++)
         {
-            for (int block = 0; block < 50; block++) AssertSameBitsAsScalar(RandomBlock(random, length, 1f));
+            for (int block = 0; block < 50; block++)
+                AssertSameBitsAsScalar(RandomBlock(random, length, 1f));
         }
     }
 
@@ -157,7 +159,8 @@ public class TruePeakDetectorTests
 
         Assert.That(
             BitConverter.SingleToInt32Bits(accumulator.Peak),
-            Is.EqualTo(BitConverter.SingleToInt32Bits(expected)));
+            Is.EqualTo(BitConverter.SingleToInt32Bits(expected))
+        );
     }
 
     [Test]
@@ -185,7 +188,8 @@ public class TruePeakDetectorTests
         foreach (float s in samples)
         {
             float a = MathF.Abs(s);
-            if (a > peak) peak = a;
+            if (a > peak)
+                peak = a;
         }
 
         for (int n = Taps - 1; n < samples.Length; n++)
@@ -193,28 +197,35 @@ public class TruePeakDetectorTests
             foreach (float[] phase in s_phases)
             {
                 float y = 0f;
-                for (int k = 0; k < Taps; k++) y += phase[k] * samples[n - k];
+                for (int k = 0; k < Taps; k++)
+                    y += phase[k] * samples[n - k];
                 float a = MathF.Abs(y);
-                if (a > peak) peak = a;
+                if (a > peak)
+                    peak = a;
             }
         }
 
         return peak;
     }
 
-    private static void AssertSameBitsAsScalar(float[] samples)
-        => Assert.That(BitConverter.SingleToInt32Bits(TruePeakDetector.Detect(samples)),
-            Is.EqualTo(BitConverter.SingleToInt32Bits(ScalarDetect(samples))), $"{samples.Length} samples");
+    private static void AssertSameBitsAsScalar(float[] samples) =>
+        Assert.That(
+            BitConverter.SingleToInt32Bits(TruePeakDetector.Detect(samples)),
+            Is.EqualTo(BitConverter.SingleToInt32Bits(ScalarDetect(samples))),
+            $"{samples.Length} samples"
+        );
 
     private static float[] RandomBlock(Random random, int length, float amplitude)
     {
         var samples = new float[length];
-        for (int i = 0; i < length; i++) samples[i] = (random.NextSingle() * 2 - 1) * amplitude;
+        for (int i = 0; i < length; i++)
+            samples[i] = (random.NextSingle() * 2 - 1) * amplitude;
         return samples;
     }
 
-    private static float[] Sine(double frequency, double amplitude, double phase, int length)
-        => Enumerable.Range(0, length)
+    private static float[] Sine(double frequency, double amplitude, double phase, int length) =>
+        Enumerable
+            .Range(0, length)
             .Select(i => (float)(amplitude * Math.Sin(2 * Math.PI * frequency * i / SampleRate + phase)))
             .ToArray();
 }

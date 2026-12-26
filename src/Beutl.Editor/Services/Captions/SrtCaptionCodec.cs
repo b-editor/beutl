@@ -31,9 +31,12 @@ public sealed class SrtCaptionCodec : ICaptionDecoder, ICaptionEncoder
             {
                 if (!IsCueNumber(lines[index]))
                 {
-                    errors.Add(new CaptionDiagnostic(
-                        CaptionDiagnosticKinds.InvalidStructure,
-                        "Expected a numeric SRT cue identifier or timing line."));
+                    errors.Add(
+                        new CaptionDiagnostic(
+                            CaptionDiagnosticKinds.InvalidStructure,
+                            "Expected a numeric SRT cue identifier or timing line."
+                        )
+                    );
                     SkipBlock(lines, ref index);
                     continue;
                 }
@@ -41,9 +44,12 @@ public sealed class SrtCaptionCodec : ICaptionDecoder, ICaptionEncoder
                 index++;
                 if (index >= lines.Length || !lines[index].Contains("-->", StringComparison.Ordinal))
                 {
-                    errors.Add(new CaptionDiagnostic(
-                        CaptionDiagnosticKinds.InvalidStructure,
-                        "The SRT cue is missing its timing line."));
+                    errors.Add(
+                        new CaptionDiagnostic(
+                            CaptionDiagnosticKinds.InvalidStructure,
+                            "The SRT cue is missing its timing line."
+                        )
+                    );
                     SkipBlock(lines, ref index);
                     continue;
                 }
@@ -52,11 +58,7 @@ public sealed class SrtCaptionCodec : ICaptionDecoder, ICaptionEncoder
                 index++;
             }
 
-            bool timingIsValid = TryParseTiming(
-                timingLine,
-                errors,
-                out TimeSpan start,
-                out TimeSpan end);
+            bool timingIsValid = TryParseTiming(timingLine, errors, out TimeSpan start, out TimeSpan end);
 
             int textStart = index;
             while (index < lines.Length && !IsBlankLine(lines[index]))
@@ -64,10 +66,7 @@ public sealed class SrtCaptionCodec : ICaptionDecoder, ICaptionEncoder
 
             if (timingIsValid)
             {
-                cues.Add(new CaptionCue(
-                    start,
-                    end,
-                    string.Join('\n', lines[textStart..index])));
+                cues.Add(new CaptionCue(start, end, string.Join('\n', lines[textStart..index])));
             }
         }
 
@@ -88,17 +87,16 @@ public sealed class SrtCaptionCodec : ICaptionDecoder, ICaptionEncoder
             CaptionCodecUtilities.EnsureCueCanExport(cue, i);
             EnsureMetadataCanExport(cue, i);
             EnsureNoBlankCueLines(cue.Text, i);
-            (TimeSpan start, TimeSpan end) = CaptionCodecUtilities.QuantizeCue(
-                cue,
-                i,
-                TimeSpan.TicksPerMillisecond);
+            (TimeSpan start, TimeSpan end) = CaptionCodecUtilities.QuantizeCue(cue, i, TimeSpan.TicksPerMillisecond);
 
             builder.Append(i + 1).Append("\r\n");
             builder.Append(CaptionCodecUtilities.FormatSrtTime(start));
             builder.Append(" --> ");
             builder.Append(CaptionCodecUtilities.FormatSrtTime(end));
             builder.Append("\r\n");
-            builder.Append(CaptionTextUtilities.NormalizeLineEndings(cue.Text).Replace("\n", "\r\n", StringComparison.Ordinal));
+            builder.Append(
+                CaptionTextUtilities.NormalizeLineEndings(cue.Text).Replace("\n", "\r\n", StringComparison.Ordinal)
+            );
             builder.Append("\r\n\r\n");
         }
 
@@ -109,30 +107,35 @@ public sealed class SrtCaptionCodec : ICaptionDecoder, ICaptionEncoder
         string line,
         List<CaptionDiagnostic> errors,
         out TimeSpan start,
-        out TimeSpan end)
+        out TimeSpan end
+    )
     {
         start = default;
         end = default;
-        if (!CaptionCodecUtilities.TrySplitTimingLine(line, out string startText, out string endText)
+        if (
+            !CaptionCodecUtilities.TrySplitTimingLine(line, out string startText, out string endText)
             || !CaptionCodecUtilities.TryParseSrtTime(startText, out start)
             || !CaptionCodecUtilities.TryParseSrtTime(endText, out end)
             || start < TimeSpan.Zero
-            || end <= start)
+            || end <= start
+        )
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.InvalidTiming,
-                "The SRT timing must use HH:MM:SS,mmm and have an end after its start."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.InvalidTiming,
+                    "The SRT timing must use HH:MM:SS,mmm and have an end after its start."
+                )
+            );
             return false;
         }
 
         return true;
     }
 
-    private static bool IsCueNumber(string value)
-        => value.Length > 0 && value.All(character => character is >= '0' and <= '9');
+    private static bool IsCueNumber(string value) =>
+        value.Length > 0 && value.All(character => character is >= '0' and <= '9');
 
-    private static bool IsBlankLine(string value)
-        => value.All(character => character is ' ' or '\t');
+    private static bool IsBlankLine(string value) => value.All(character => character is ' ' or '\t');
 
     private static void EnsureNoBlankCueLines(string text, int cueIndex)
     {
@@ -140,7 +143,8 @@ public sealed class SrtCaptionCodec : ICaptionDecoder, ICaptionEncoder
         {
             throw new CaptionExportException(
                 cueIndex,
-                $"{CaptionFormats.Srt} cannot represent a blank line inside one cue without ending the cue block.");
+                $"{CaptionFormats.Srt} cannot represent a blank line inside one cue without ending the cue block."
+            );
         }
     }
 
@@ -150,7 +154,8 @@ public sealed class SrtCaptionCodec : ICaptionDecoder, ICaptionEncoder
         {
             throw new CaptionExportException(
                 cueIndex,
-                "SRT cannot represent speaker, language, or structured caption metadata.");
+                "SRT cannot represent speaker, language, or structured caption metadata."
+            );
         }
     }
 

@@ -8,24 +8,26 @@ internal partial class VersionControlCoordinator
 {
     private Task PrepareProjectClosingAsync(
         ProjectService.ProjectCloseContext closeContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return RunOnUiThreadAsync(
             () => PrepareProjectClosingCoreAsync(closeContext, cancellationToken),
-            () => TracksSession(closeContext.Session));
+            () => TracksSession(closeContext.Session)
+        );
     }
 
     // From here until the close completes or is aborted, no operation can start: the one running is
     // canceled, and the close holds the operation gate once that operation has let go of it.
     private async Task PrepareProjectClosingCoreAsync(
         ProjectService.ProjectCloseContext closeContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Only the coordinator of the closing project takes part, whether the project is active or in the
         // background. A deactivation leaves the project loaded and tracked, so the snapshot waits for the close,
         // which decides it from the settings at that moment.
-        if (!TracksSession(closeContext.Session)
-            || !ReferenceEquals(closeContext.Session.Project, TrackedProject))
+        if (!TracksSession(closeContext.Session) || !ReferenceEquals(closeContext.Session.Project, TrackedProject))
         {
             return;
         }
@@ -57,8 +59,7 @@ internal partial class VersionControlCoordinator
             // covers nothing the user sees.
             if (HasVersionControlWorkToFinish())
             {
-                close.Presentation = Workspace.BeginLifecycleActivity(
-                    ProjectLifecycleActivity.ClosingProject);
+                close.Presentation = Workspace.BeginLifecycleActivity(ProjectLifecycleActivity.ClosingProject);
             }
 
             try
@@ -67,35 +68,40 @@ internal partial class VersionControlCoordinator
             }
             catch (Exception ex)
             {
-                _logger.LogError(
-                    ex,
-                    "An operation cancellation callback failed while closing the project.");
+                _logger.LogError(ex, "An operation cancellation callback failed while closing the project.");
             }
 
             AdvanceProjectServiceEpoch();
             // An inline decision must not keep the project close waiting for activation.
             PendingRepositoryAdoption?.Respond(false);
-            using (var gateCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-                       cancellationToken,
-                       _lifetimeCancellation.Token))
+            using (
+                var gateCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken,
+                    _lifetimeCancellation.Token
+                )
+            )
             {
                 await _operationGate.WaitAsync(gateCancellation.Token);
             }
 
             close.HoldsOperationGate = true;
-            if (closeContext.CloseIntent == ProjectService.ProjectCloseIntent.SaveChanges
+            if (
+                closeContext.CloseIntent == ProjectService.ProjectCloseIntent.SaveChanges
                 && _config.AutoCommitOnClose.Value
                 && _state.OwnedService?.Repository is not null
-                && TrackedProject is not null)
+                && TrackedProject is not null
+            )
             {
                 close.EditorSuspension = Workspace.SuspendEditors();
             }
 
-            closeContext.RegisterCompletion(projectClosed => RunOnUiThreadAsync(() =>
-            {
-                CompletePreparedClose(close, projectClosed);
-                return Task.CompletedTask;
-            }));
+            closeContext.RegisterCompletion(projectClosed =>
+                RunOnUiThreadAsync(() =>
+                {
+                    CompletePreparedClose(close, projectClosed);
+                    return Task.CompletedTask;
+                })
+            );
             completionRegistered = true;
         }
         finally
@@ -117,8 +123,8 @@ internal partial class VersionControlCoordinator
     private const string CloseSnapshotSaveFailure = "The project could not be saved for the close snapshot.";
 
     // Whether the close of the tracked project records a snapshot, for which it saves the project file too.
-    internal bool SnapshotsOnClose
-        => _config.AutoCommitOnClose.Value && _state.OwnedService?.Repository is not null && TrackedProject is not null;
+    internal bool SnapshotsOnClose =>
+        _config.AutoCommitOnClose.Value && _state.OwnedService?.Repository is not null && TrackedProject is not null;
 
     // Saves what the close snapshot would record, without closing. False when that fails.
     internal async Task<bool> TrySaveProjectAsync()
@@ -131,14 +137,12 @@ internal partial class VersionControlCoordinator
         return await TrySaveOpenProjectAsync(project, CancellationToken.None);
     }
 
-    internal Task<bool> AskToCloseWithoutSnapshotAsync(ProjectSession session)
-        => ConfirmCloseWithoutSnapshotAsync(GetProjectFile(session), CancellationToken.None);
+    internal Task<bool> AskToCloseWithoutSnapshotAsync(ProjectSession session) =>
+        ConfirmCloseWithoutSnapshotAsync(GetProjectFile(session), CancellationToken.None);
 
     // The close snapshot runs from ClosingFinalizing, by which point the editor host has disposed
     // every tab, so in-memory edits can only reach disk from this earlier ClosingPreparing phase.
-    private async Task TrySaveForCloseSnapshotAsync(
-        PreparedClose close,
-        CancellationToken cancellationToken)
+    private async Task TrySaveForCloseSnapshotAsync(PreparedClose close, CancellationToken cancellationToken)
     {
         if (!SnapshotsOnClose || TrackedProject is not { } project)
         {
@@ -148,8 +152,7 @@ internal partial class VersionControlCoordinator
         // Continuing disposes the tabs, so only the user can accept losing the edits that did not save.
         // That close records no snapshot, because the half-saved project must not become the version to
         // come back to. Declining aborts the close and keeps the edits.
-        using IProjectFileWriteLease closeWrite =
-            await Workspace.BeginProjectFileWriteAsync(cancellationToken);
+        using IProjectFileWriteLease closeWrite = await Workspace.BeginProjectFileWriteAsync(cancellationToken);
         Exception? saveError = null;
         if (!await TrySaveOpenProjectAsync(project, cancellationToken, ex => saveError = ex))
         {
@@ -157,7 +160,9 @@ internal partial class VersionControlCoordinator
             // declined close does, and leaves showing the failure to the one that started it.
             if (close.Context.ReportAutomaticCloseFailure is { } report)
             {
-                _logger.LogInformation("Aborted an automatic close: the project could not be saved for the close snapshot.");
+                _logger.LogInformation(
+                    "Aborted an automatic close: the project could not be saved for the close snapshot."
+                );
                 // Names the cause, so a retry that fails for another reason is shown again.
                 string reason = saveError is null
                     ? CloseSnapshotSaveFailure
@@ -167,14 +172,18 @@ internal partial class VersionControlCoordinator
                     PublishNotification(() =>
                         _notifications.ShowWarning(
                             Strings.VersionControl,
-                            $"{MessageStrings.OperationFailed}\n{GetProjectFile(close)}"));
+                            $"{MessageStrings.OperationFailed}\n{GetProjectFile(close)}"
+                        )
+                    );
                 }
 
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             }
 
-            if (close.Context.Session.MayCloseWithoutSaving
-                || await ConfirmCloseWithoutSnapshotAsync(GetProjectFile(close), cancellationToken))
+            if (
+                close.Context.Session.MayCloseWithoutSaving
+                || await ConfirmCloseWithoutSnapshotAsync(GetProjectFile(close), cancellationToken)
+            )
             {
                 close.SnapshotDeclined = true;
                 close.Context.PreparedEditorService = _editorService;
@@ -182,9 +191,8 @@ internal partial class VersionControlCoordinator
             }
 
             PublishNotification(() =>
-                _notifications.ShowWarning(
-                    Strings.VersionControl,
-                    MessageStrings.OperationFailed));
+                _notifications.ShowWarning(Strings.VersionControl, MessageStrings.OperationFailed)
+            );
             throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
         }
 
@@ -243,30 +251,38 @@ internal partial class VersionControlCoordinator
 
     private Task NotifyProjectClosingAsync(
         ProjectService.ProjectCloseContext closeContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        return RunOnUiThreadAsync(async () =>
-        {
-            if (IsInternalVersionControlTransition()
-                || _close is not { } close
-                || !ReferenceEquals(close.Context, closeContext))
+        return RunOnUiThreadAsync(
+            async () =>
             {
-                return;
-            }
+                if (
+                    IsInternalVersionControlTransition()
+                    || _close is not { } close
+                    || !ReferenceEquals(close.Context, closeContext)
+                )
+                {
+                    return;
+                }
 
-            await NotifyClosingCoreAsync(
-                close,
-                closeContext.CloseIntent,
-                allowCloseSnapshot: !close.SnapshotDeclined,
-                cancellationToken);
-        }, () => TracksSession(closeContext.Session));
+                await NotifyClosingCoreAsync(
+                    close,
+                    closeContext.CloseIntent,
+                    allowCloseSnapshot: !close.SnapshotDeclined,
+                    cancellationToken
+                );
+            },
+            () => TracksSession(closeContext.Session)
+        );
     }
 
     private async Task NotifyClosingCoreAsync(
         PreparedClose close,
         ProjectService.ProjectCloseIntent closeIntent,
         bool allowCloseSnapshot,
-        CancellationToken closeCancellation)
+        CancellationToken closeCancellation
+    )
     {
         bool closeSnapshotRequested = false;
         if (_disposed)
@@ -284,8 +300,7 @@ internal partial class VersionControlCoordinator
         closeCancellation.ThrowIfCancellationRequested();
         try
         {
-            if (!IsClosingProjectCurrent(projectRoot, activation)
-                || _state.OwnedService is not { } service)
+            if (!IsClosingProjectCurrent(projectRoot, activation) || _state.OwnedService is not { } service)
             {
                 return;
             }
@@ -293,12 +308,12 @@ internal partial class VersionControlCoordinator
             // A discard close saves nothing, so it must not commit what autosave or another
             // tool already wrote either. Nor may a close the user continued after its save
             // failed, since the project on disk may be half-saved.
-            bool finalSnapshotRequested = _config.AutoCommitOnClose.Value
-                                          && closeIntent == ProjectService.ProjectCloseIntent.SaveChanges
-                                          && allowCloseSnapshot;
+            bool finalSnapshotRequested =
+                _config.AutoCommitOnClose.Value
+                && closeIntent == ProjectService.ProjectCloseIntent.SaveChanges
+                && allowCloseSnapshot;
 
-            bool snapshotRequiresReservation =
-                finalSnapshotRequested && service.Repository is not null;
+            bool snapshotRequiresReservation = finalSnapshotRequested && service.Repository is not null;
             closeSnapshotRequested = snapshotRequiresReservation;
             using IDisposable? snapshotMutation = snapshotRequiresReservation
                 ? await TryBeginWorktreeMutationAsync(closeCancellation)
@@ -308,31 +323,24 @@ internal partial class VersionControlCoordinator
             {
                 _logger.LogInformation(
                     "Skipped the {SnapshotKind} project snapshot because the workspace is reserved.",
-                    SnapshotKind.Close);
+                    SnapshotKind.Close
+                );
             }
 
-            if (!IsClosingProjectCurrent(projectRoot, activation)
-                || !ReferenceEquals(_state.OwnedService, service))
+            if (!IsClosingProjectCurrent(projectRoot, activation) || !ReferenceEquals(_state.OwnedService, service))
             {
                 return;
             }
 
             ProjectVersionControlFinalSnapshot? finalSnapshot =
-                finalSnapshotRequested
-                && snapshotReserved
-                    ? new ProjectVersionControlFinalSnapshot(
-                        CloseSnapshotMessage,
-                        SnapshotKind.Close)
+                finalSnapshotRequested && snapshotReserved
+                    ? new ProjectVersionControlFinalSnapshot(CloseSnapshotMessage, SnapshotKind.Close)
                     : null;
             // From here the backend is let go of, even if retiring it fails.
             close.RetiredService = true;
             if (ReferenceEquals(_state.VisibleService, service))
             {
-                SetState(_state with
-                {
-                    VisibleService = null,
-                    IsTracked = false,
-                });
+                SetState(_state with { VisibleService = null, IsTracked = false });
             }
 
             closeCancellation.ThrowIfCancellationRequested();
@@ -343,9 +351,8 @@ internal partial class VersionControlCoordinator
                 if (result is CommitResult.SkippedNoIdentity)
                 {
                     PublishNotification(() =>
-                        _notifications.ShowWarning(
-                            Strings.VersionControl,
-                            Strings.VersionControl_MissingIdentityNotice));
+                        _notifications.ShowWarning(Strings.VersionControl, Strings.VersionControl_MissingIdentityNotice)
+                    );
                 }
             }
             finally
@@ -363,9 +370,8 @@ internal partial class VersionControlCoordinator
             if (closeSnapshotRequested)
             {
                 PublishNotification(() =>
-                    _notifications.ShowWarning(
-                        Strings.VersionControl,
-                        FormatSnapshotFailure(ex)));
+                    _notifications.ShowWarning(Strings.VersionControl, FormatSnapshotFailure(ex))
+                );
             }
         }
     }
@@ -375,10 +381,12 @@ internal partial class VersionControlCoordinator
     private bool HasVersionControlWorkToFinish()
     {
         return !_disposed
-               && TrackedProject is not null
-               && (_operationGate.CurrentCount == 0
-                   || _activation is not null
-                   || _state.OwnedService?.Repository is not null);
+            && TrackedProject is not null
+            && (
+                _operationGate.CurrentCount == 0
+                || _activation is not null
+                || _state.OwnedService?.Repository is not null
+            );
     }
 
     // The close still concerns the project it captured before it waited, and no other activation has
@@ -386,17 +394,15 @@ internal partial class VersionControlCoordinator
     private bool IsClosingProjectCurrent(string? projectRoot, ActivationContext? awaitedActivation)
     {
         return !_disposed
-               && projectRoot is not null
-               && (_activation is null || ReferenceEquals(_activation, awaitedActivation))
-               && _state.ProjectRoot is { } currentRoot
-               && PathsEqual(currentRoot, projectRoot);
+            && projectRoot is not null
+            && (_activation is null || ReferenceEquals(_activation, awaitedActivation))
+            && _state.ProjectRoot is { } currentRoot
+            && PathsEqual(currentRoot, projectRoot);
     }
 
     // A close of the open project that version control takes part in, from ClosingPreparing until the
     // close completes or is aborted.
-    private sealed class PreparedClose(
-        ProjectService.ProjectCloseContext context,
-        IDisposable work)
+    private sealed class PreparedClose(ProjectService.ProjectCloseContext context, IDisposable work)
     {
         public ProjectService.ProjectCloseContext Context { get; } = context;
 

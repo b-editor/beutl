@@ -17,8 +17,10 @@ public sealed partial class SceneCheckAnalyzer
     private const int FlashRenderLongSide = 128;
     private const int FlashBlockSize = 4;
     private const int FlashTransitionLimit = 6;
+
     // Frames read back from the GPU at once, so that it draws the next frames while earlier ones transfer.
     private const int FlashMaxReadsInFlight = 8;
+
     // Frames read back and waiting for the block analysis, which runs beside the rendering.
     private const int FlashMaxQueuedFrames = 16;
 
@@ -33,12 +35,14 @@ public sealed partial class SceneCheckAnalyzer
         FontManager fonts,
         List<SceneCheckFinding> findings,
         List<string> warnings,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         Rational rate = scene.GetFrameRate();
         long first = FirstFlashFrameAtOrAfter(MediaTime.FromSeconds(windowStart), rate);
         long end = FirstFlashFrameAtOrAfter(MediaTime.FromSeconds(windowEnd), rate);
-        if (end <= first) return;
+        if (end <= first)
+            return;
 
         int count = (int)Math.Min(end - first, Math.Max(1, options.MaxFlashFrames));
         var times = new MediaTime[count];
@@ -52,7 +56,8 @@ public sealed partial class SceneCheckAnalyzer
         {
             measuredEnd = MediaTime.FromFrames(first + count, rate).ToSeconds();
             warnings.Add(
-                $"flashes measured the first {count} frames. Pass startSeconds and durationSeconds to check the unmeasured range from {N(measuredEnd)} to {N(windowEnd)} s.");
+                $"flashes measured the first {count} frames. Pass startSeconds and durationSeconds to check the unmeasured range from {N(measuredEnd)} to {N(windowEnd)} s."
+            );
         }
 
         double areaShare = options.FlashAreaShare is > 0 and <= 1
@@ -67,23 +72,28 @@ public sealed partial class SceneCheckAnalyzer
             : [.. Enumerable.Repeat(true, times.Length)];
         if (fastChangesOnly && options.SkipStaticFlashFrames)
         {
-            int unmeasured = PlanFlashRenders(scene, times, rate).Count(static render => render)
-                             - plan.Count(static render => render);
+            int unmeasured =
+                PlanFlashRenders(scene, times, rate).Count(static render => render)
+                - plan.Count(static render => render);
             if (unmeasured > 0)
             {
                 warnings.Add(
-                    $"flashes measured only the frames around cuts and fast keyframe changes, since checks was omitted; {unmeasured} more frames can differ from the frame before them through smooth motion, expressions, video or other changing content. Name flashes in checks to measure them.");
+                    $"flashes measured only the frames around cuts and fast keyframe changes, since checks was omitted; {unmeasured} more frames can differ from the frame before them through smooth motion, expressions, video or other changing content. Name flashes in checks to measure them."
+                );
             }
         }
 
         var frames = new FlashFrameAnalyzer(count, areaShare);
-        warnings.AddRange(await SweepFlashFramesAsync(
-            scene, times, plan, renderScale, fonts, frames, cancellationToken).ConfigureAwait(false));
+        warnings.AddRange(
+            await SweepFlashFramesAsync(scene, times, plan, renderScale, fonts, frames, cancellationToken)
+                .ConfigureAwait(false)
+        );
 
         // A trailing one-second window (t - 1, t] contains ceil(fps) frame instants, including at NTSC rates.
         int windowFrames = (int)Math.Min(count, Math.Ceiling(rate.ToDouble()));
         string reference = FormattableString.Invariant(
-            $"WCAG 2.3.1: at most three general and three red flashes in any one second, flashing over at least {areaShare * 100:0.##} % of the frame");
+            $"WCAG 2.3.1: at most three general and three red flashes in any one second, flashing over at least {areaShare * 100:0.##} % of the frame"
+        );
         AddFlashRanges(findings, times, frames.GeneralShares, windowFrames, measuredEnd, "general", reference);
         AddFlashRanges(findings, times, frames.RedShares, windowFrames, measuredEnd, "red", reference);
     }
@@ -99,7 +109,8 @@ public sealed partial class SceneCheckAnalyzer
         float renderScale,
         FontManager fonts,
         FlashFrameAnalyzer analyzer,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var warnings = new List<string>();
         int[] frames = [.. Enumerable.Range(0, times.Length).Where(index => plan[index])];
@@ -107,26 +118,30 @@ public sealed partial class SceneCheckAnalyzer
         var reads = new Queue<(int Index, Task<Bitmap> Read)>();
         var finished = new Queue<(int Index, Bitmap Frame)>();
         Channel<(int Index, Bitmap Frame)> queue = Channel.CreateBounded<(int Index, Bitmap Frame)>(
-            new BoundedChannelOptions(FlashMaxQueuedFrames) { SingleReader = true, SingleWriter = true });
-        Task measuring = Task.Run(async () =>
-        {
-            try
+            new BoundedChannelOptions(FlashMaxQueuedFrames) { SingleReader = true, SingleWriter = true }
+        );
+        Task measuring = Task.Run(
+            async () =>
             {
-                await foreach ((int index, Bitmap frame) in queue.Reader.ReadAllAsync().ConfigureAwait(false))
+                try
                 {
-                    using (frame)
+                    await foreach ((int index, Bitmap frame) in queue.Reader.ReadAllAsync().ConfigureAwait(false))
                     {
-                        analyzer.Measure(index, frame);
+                        using (frame)
+                        {
+                            analyzer.Measure(index, frame);
+                        }
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                // The writer waits for room in the queue, so it is told why nothing will take more.
-                queue.Writer.TryComplete(ex);
-                throw;
-            }
-        }, CancellationToken.None);
+                catch (Exception ex)
+                {
+                    // The writer waits for room in the queue, so it is told why nothing will take more.
+                    queue.Writer.TryComplete(ex);
+                    throw;
+                }
+            },
+            CancellationToken.None
+        );
 
         SceneRenderer? renderer = null;
         IReadOnlyList<(EngineObject Owner, Beutl.NodeGraph.GraphModel Root)>? graphRoots = null;
@@ -138,36 +153,48 @@ public sealed partial class SceneCheckAnalyzer
             {
                 if (next < frames.Length && reads.Count < FlashMaxReadsInFlight)
                 {
-                    await RenderThread.Dispatcher.InvokeAsync(() =>
-                    {
-                        renderer ??= ExportRendererFactory.Create(scene, fonts, decoders, renderScale);
-                        long sliceStart = Stopwatch.GetTimestamp();
-                        do
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            int index = frames[next++];
-                            CompositionFrame frame = renderer.Compositor.EvaluateGraphics(scene.FromWindowTime(times[index]));
-                            renderer.Render(frame);
-
-                            graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(scene);
-                            foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(graphRoots))
+                    await RenderThread
+                        .Dispatcher.InvokeAsync(
+                            () =>
                             {
-                                if (seenFailures.Add(failure)) warnings.Add(failure);
-                            }
+                                renderer ??= ExportRendererFactory.Create(scene, fonts, decoders, renderScale);
+                                long sliceStart = Stopwatch.GetTimestamp();
+                                do
+                                {
+                                    cancellationToken.ThrowIfCancellationRequested();
+                                    int index = frames[next++];
+                                    CompositionFrame frame = renderer.Compositor.EvaluateGraphics(
+                                        scene.FromWindowTime(times[index])
+                                    );
+                                    renderer.Render(frame);
 
-                            reads.Enqueue((index, renderer.SnapshotAsync(drainReclaimOnCompletion: true)));
-                            // A read the GPU finished meanwhile makes room for the next frame.
-                            while (reads.TryPeek(out (int Index, Task<Bitmap> Read) head)
-                                   && head.Read.IsCompletedSuccessfully)
-                            {
-                                reads.Dequeue();
-                                finished.Enqueue((head.Index, head.Read.Result));
-                            }
-                        } while (next < frames.Length
-                                 && reads.Count < FlashMaxReadsInFlight
-                                 && finished.Count < FlashMaxQueuedFrames
-                                 && Stopwatch.GetElapsedTime(sliceStart) < s_sweepSlice);
-                    }, ct: cancellationToken).ConfigureAwait(false);
+                                    graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(scene);
+                                    foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(graphRoots))
+                                    {
+                                        if (seenFailures.Add(failure))
+                                            warnings.Add(failure);
+                                    }
+
+                                    reads.Enqueue((index, renderer.SnapshotAsync(drainReclaimOnCompletion: true)));
+                                    // A read the GPU finished meanwhile makes room for the next frame.
+                                    while (
+                                        reads.TryPeek(out (int Index, Task<Bitmap> Read) head)
+                                        && head.Read.IsCompletedSuccessfully
+                                    )
+                                    {
+                                        reads.Dequeue();
+                                        finished.Enqueue((head.Index, head.Read.Result));
+                                    }
+                                } while (
+                                    next < frames.Length
+                                    && reads.Count < FlashMaxReadsInFlight
+                                    && finished.Count < FlashMaxQueuedFrames
+                                    && Stopwatch.GetElapsedTime(sliceStart) < s_sweepSlice
+                                );
+                            },
+                            ct: cancellationToken
+                        )
+                        .ConfigureAwait(false);
                 }
 
                 while (finished.Count > 0)
@@ -244,19 +271,23 @@ public sealed partial class SceneCheckAnalyzer
         int windowFrames,
         double measuredEnd,
         string kind,
-        string reference)
+        string reference
+    )
     {
         int transitions = 0;
         int rangeStart = -1;
         int peakTransitions = 0;
         for (int index = 0; index < shares.Length; index++)
         {
-            if (shares[index] > 0) transitions++;
-            if (index >= windowFrames && shares[index - windowFrames] > 0) transitions--;
+            if (shares[index] > 0)
+                transitions++;
+            if (index >= windowFrames && shares[index - windowFrames] > 0)
+                transitions--;
 
             if (transitions > FlashTransitionLimit)
             {
-                if (rangeStart < 0) rangeStart = Math.Max(0, index - windowFrames + 1);
+                if (rangeStart < 0)
+                    rangeStart = Math.Max(0, index - windowFrames + 1);
                 peakTransitions = Math.Max(peakTransitions, transitions);
             }
             else if (rangeStart >= 0)
@@ -267,7 +298,8 @@ public sealed partial class SceneCheckAnalyzer
             }
         }
 
-        if (rangeStart >= 0) AddFinding(shares.Length);
+        if (rangeStart >= 0)
+            AddFinding(shares.Length);
 
         void AddFinding(int endIndex)
         {
@@ -278,16 +310,19 @@ public sealed partial class SceneCheckAnalyzer
             }
 
             double endSeconds = endIndex < times.Length ? times[endIndex].ToSeconds() : measuredEnd;
-            findings.Add(new SceneCheckFinding(
-                SceneCheckCodes.FlashRate,
-                null,
-                null,
-                null,
-                null,
-                new SceneCheckTimeRange(Round(times[rangeStart].ToSeconds()), Round(endSeconds)),
-                $"{N(peakTransitions / 2d)} {kind} flashes per second",
-                reference,
-                Detail: FormattableString.Invariant($"Peak flashing share was {peakShare:P2} of the frame.")));
+            findings.Add(
+                new SceneCheckFinding(
+                    SceneCheckCodes.FlashRate,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new SceneCheckTimeRange(Round(times[rangeStart].ToSeconds()), Round(endSeconds)),
+                    $"{N(peakTransitions / 2d)} {kind} flashes per second",
+                    reference,
+                    Detail: FormattableString.Invariant($"Peak flashing share was {peakShare:P2} of the frame.")
+                )
+            );
         }
     }
 
@@ -331,12 +366,16 @@ public sealed partial class SceneCheckAnalyzer
                     }
 
                     FlashDirection general = block.TrackLuminance(luminance);
-                    if (general == FlashDirection.Rising) rising += pixels;
-                    if (general == FlashDirection.Falling) falling += pixels;
+                    if (general == FlashDirection.Rising)
+                        rising += pixels;
+                    if (general == FlashDirection.Falling)
+                        falling += pixels;
 
                     FlashDirection redTransition = block.TrackRed(red);
-                    if (redTransition == FlashDirection.Rising) toRed += pixels;
-                    if (redTransition == FlashDirection.Falling) fromRed += pixels;
+                    if (redTransition == FlashDirection.Rising)
+                        toRed += pixels;
+                    if (redTransition == FlashDirection.Falling)
+                        fromRed += pixels;
                 }
             }
 
@@ -349,8 +388,7 @@ public sealed partial class SceneCheckAnalyzer
         }
     }
 
-    private static (double R, double G, double B) AverageFlashBlock(
-        Bitmap bitmap, int x, int y, int width, int height)
+    private static (double R, double G, double B) AverageFlashBlock(Bitmap bitmap, int x, int y, int width, int height)
     {
         // Snapshots already contain decoded linear-sRGB, premultiplied by alpha. These RGB values
         // are the result of compositing over opaque black, whose contribution is zero.
@@ -381,7 +419,7 @@ public sealed partial class SceneCheckAnalyzer
     {
         None,
         Rising,
-        Falling
+        Falling,
     }
 
     private struct FlashBlock(double luminance, FlashRedState red)
@@ -391,6 +429,7 @@ public sealed partial class SceneCheckAnalyzer
         private double _luminanceLow = luminance;
         private double _luminanceHigh = luminance;
         private FlashDirection _lastLuminanceDirection;
+
         // Since the last red transition, the saturated red nearest to the red primary and the other color farthest
         // from it, for the same reasons.
         private FlashRedState? _red = red.Saturated ? red : null;
@@ -399,7 +438,11 @@ public sealed partial class SceneCheckAnalyzer
 
         public FlashDirection TrackLuminance(double current)
         {
-            if (_lastLuminanceDirection != FlashDirection.Rising && current - _luminanceLow >= 0.1 && _luminanceLow < 0.8)
+            if (
+                _lastLuminanceDirection != FlashDirection.Rising
+                && current - _luminanceLow >= 0.1
+                && _luminanceLow < 0.8
+            )
                 return CountLuminance(FlashDirection.Rising, current);
 
             if (_lastLuminanceDirection != FlashDirection.Falling && _luminanceHigh - current >= 0.1 && current < 0.8)
@@ -417,25 +460,31 @@ public sealed partial class SceneCheckAnalyzer
         {
             if (current.Saturated)
             {
-                if (_lastRedDirection != FlashDirection.Rising
+                if (
+                    _lastRedDirection != FlashDirection.Rising
                     && _nonRed is { } before
-                    && FlashRedState.Distance(before, current) > 0.2)
+                    && FlashRedState.Distance(before, current) > 0.2
+                )
                 {
                     return CountRed(FlashDirection.Rising, current);
                 }
 
-                if (_red is not { } nearest || current.RedDistance < nearest.RedDistance) _red = current;
+                if (_red is not { } nearest || current.RedDistance < nearest.RedDistance)
+                    _red = current;
             }
             else
             {
-                if (_lastRedDirection != FlashDirection.Falling
+                if (
+                    _lastRedDirection != FlashDirection.Falling
                     && _red is { } before
-                    && FlashRedState.Distance(before, current) > 0.2)
+                    && FlashRedState.Distance(before, current) > 0.2
+                )
                 {
                     return CountRed(FlashDirection.Falling, current);
                 }
 
-                if (_nonRed is not { } farthest || current.RedDistance > farthest.RedDistance) _nonRed = current;
+                if (_nonRed is not { } farthest || current.RedDistance > farthest.RedDistance)
+                    _nonRed = current;
             }
 
             return FlashDirection.None;
@@ -463,6 +512,7 @@ public sealed partial class SceneCheckAnalyzer
         // The D65 white point's u'v', which every gray shares. Black takes it as well, having no chromaticity of its own.
         private const double WhiteU = 0.19784;
         private const double WhiteV = 0.46832;
+
         // The sRGB red primary's u'v'.
         private const double RedU = 0.45070;
         private const double RedV = 0.52289;

@@ -23,9 +23,7 @@ internal sealed class PixelFormatEditorViewModel
     private IReadOnlyList<EnumItem> _currentItems = [];
     private WeakReference<EnumEditor>? _editorRef;
 
-    public PixelFormatEditorViewModel(
-        IPropertyAdapter<int> property,
-        PropertyEditorExtension extension)
+    public PixelFormatEditorViewModel(IPropertyAdapter<int> property, PropertyEditorExtension extension)
         : base(property, extension, FFmpegOptionsCaches.PixelFormats, s_logger, "pixel formats")
     {
         _selectedIndex = new ReactivePropertySlim<int>(-1).DisposeWith(Disposables);
@@ -41,29 +39,27 @@ internal sealed class PixelFormatEditorViewModel
             editor.Header = Property.DisplayName;
             editor.Items = _currentItems;
 
-            editor.Bind(EnumEditor.SelectedIndexProperty, _selectedIndex.ToBinding())
-                .DisposeWith(Disposables);
+            editor.Bind(EnumEditor.SelectedIndexProperty, _selectedIndex.ToBinding()).DisposeWith(Disposables);
 
-            editor.AddDisposableHandler(PropertyEditor.ValueConfirmedEvent, OnValueConfirmed)
-                .DisposeWith(Disposables);
+            editor.AddDisposableHandler(PropertyEditor.ValueConfirmedEvent, OnValueConfirmed).DisposeWith(Disposables);
 
             _editorRef = new WeakReference<EnumEditor>(editor);
         }
     }
 
-    protected override CodecQueryParams CreateQuery(FFmpegVideoEncoderSettings settings)
-        => CodecOptionQuery.Create(settings.Codec.Value, settings.OutputFile);
+    protected override CodecQueryParams CreateQuery(FFmpegVideoEncoderSettings settings) =>
+        CodecOptionQuery.Create(settings.Codec.Value, settings.OutputFile);
 
     protected override async Task<OptionsQueryResult<PixelFormatInfo>> QueryAsync(CodecQueryParams query)
     {
         var connection = await FFmpegWorkerProcess.DecodingInstance.EnsureStartedAsync().ConfigureAwait(false);
-        var response = await connection.RequestAsync<QueryPixelFormatsRequest, QueryPixelFormatsResponse>(
-            MessageType.QueryPixelFormats, MessageType.QueryPixelFormatsResult,
-            new QueryPixelFormatsRequest
-            {
-                CodecName = query.CodecName,
-                OutputFile = query.OutputFile
-            }).ConfigureAwait(false);
+        var response = await connection
+            .RequestAsync<QueryPixelFormatsRequest, QueryPixelFormatsResponse>(
+                MessageType.QueryPixelFormats,
+                MessageType.QueryPixelFormatsResult,
+                new QueryPixelFormatsRequest { CodecName = query.CodecName, OutputFile = query.OutputFile }
+            )
+            .ConfigureAwait(false);
         return new OptionsQueryResult<PixelFormatInfo>(response.Formats, response.Degraded);
     }
 
@@ -91,8 +87,11 @@ internal sealed class PixelFormatEditorViewModel
             editor.Items = _currentItems;
         }
 
-        FormatSelectionResult selection =
-            CodecFormatSelection.Resolve(_currentFormats, Property.GetValue(), FFPixelFormat.None);
+        FormatSelectionResult selection = CodecFormatSelection.Resolve(
+            _currentFormats,
+            Property.GetValue(),
+            FFPixelFormat.None
+        );
         _selectedIndex.Value = -1; // Force a transition so the binding re-fires even if the index is unchanged.
         if (selection.ResetToSentinel)
         {

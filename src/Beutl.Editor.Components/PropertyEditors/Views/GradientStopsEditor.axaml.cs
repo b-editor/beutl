@@ -32,42 +32,52 @@ public sealed partial class GradientStopsEditor : UserControl
 
     private void OnSliderAdded(object? sender, (int Index, AM.GradientStop Object) e)
     {
-        if (DataContext is not GradientStopsEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not GradientStopsEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         viewModel.InsertGradientStop(e.Index, e.Object.ToBtlGradientStop());
     }
 
     private void OnSliderDeleted(object? sender, (int Index, AM.GradientStop Object) e)
     {
-        if (DataContext is not GradientStopsEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not GradientStopsEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         viewModel.RemoveGradientStop(e.Index);
     }
 
     private void OnSliderConfirmed(
         object? sender,
-        (int OldIndex, int NewIndex, AM.GradientStop Object, ImmutableGradientStop OldObject) e)
+        (int OldIndex, int NewIndex, AM.GradientStop Object, ImmutableGradientStop OldObject) e
+    )
     {
-        if (DataContext is GradientStopsEditorViewModel { IsElementEditable: true, Value.Value: { } list } viewModel
-            && !_drag.Confirm())
+        if (
+            DataContext is GradientStopsEditorViewModel { IsElementEditable: true, Value.Value: { } list } viewModel
+            && !_drag.Confirm()
+        )
             GradientStopEdits.Release(viewModel, list, e.OldIndex, e.NewIndex);
     }
 
     private void OnSliderChanged(object? sender, (int OldIndex, int NewIndex, AM.GradientStop Object) e)
     {
         if (DataContext is GradientStopsEditorViewModel { IsElementEditable: true, Value.Value: { } list } viewModel)
-            _drag.Write(viewModel, slider, slider.StopDrag, () => GradientStopEdits.Drag(viewModel, list, e.OldIndex, e.NewIndex, e.Object));
+            _drag.Write(viewModel, slider, slider.StopDrag, () =>
+                GradientStopEdits.Drag(viewModel, list, e.OldIndex, e.NewIndex, e.Object)
+            );
     }
 
     private void Delete_Click(object? sender, RoutedEventArgs e)
     {
-        if (slider.SelectedStop is { } stop) slider.DeleteStop(stop);
+        if (slider.SelectedStop is { } stop)
+            slider.DeleteStop(stop);
     }
 
     private void ColorPicker_ColorConfirmed(SimpleColorPickerButton sender, (AM.Color OldValue, AM.Color NewValue) args)
     {
-        if (DataContext is GradientStopsEditorViewModel { IsElementEditable: true } viewModel
-            && viewModel.SelectedItem.Value is AM.GradientStop astop)
+        if (
+            DataContext is GradientStopsEditorViewModel { IsElementEditable: true } viewModel
+            && viewModel.SelectedItem.Value is AM.GradientStop astop
+        )
         {
             int index = viewModel.Stops.Value.IndexOf(astop);
             var bstop = viewModel.Value.Value[index];

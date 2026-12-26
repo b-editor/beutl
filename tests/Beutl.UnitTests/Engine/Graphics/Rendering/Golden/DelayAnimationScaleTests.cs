@@ -89,13 +89,19 @@ public class DelayAnimationScaleTests
 
             // (1) Supersampled-then-downscaled must match the wrapped 1:1 render.
             double ssimLogical = ImageMetrics.Ssim(wrapped1, wrappedDelivered);
-            Assert.That(ssimLogical, Is.GreaterThan(0.95),
-                "delay-wrapped supersample diverged from its own 1:1 — the nested re-application broke the logical result");
+            Assert.That(
+                ssimLogical,
+                Is.GreaterThan(0.95),
+                "delay-wrapped supersample diverged from its own 1:1 — the nested re-application broke the logical result"
+            );
 
             // (2) Wrapped path must track the direct effect at supersample.
             double ssimVsDirect = ImageMetrics.Ssim(wrappedDelivered, directDelivered);
-            Assert.That(ssimVsDirect, Is.GreaterThan(0.98),
-                "delay-wrapped diverged from the direct effect at supersample — nested re-application lost the working density");
+            Assert.That(
+                ssimVsDirect,
+                Is.GreaterThan(0.98),
+                "delay-wrapped diverged from the direct effect at supersample — nested re-application lost the working density"
+            );
         });
     }
 
@@ -113,8 +119,11 @@ public class DelayAnimationScaleTests
 
             // Supersampled result must keep the same logical size as 1:1 (no enlargement/clipping).
             double ssim = ImageMetrics.Ssim(r1, delivered);
-            Assert.That(ssim, Is.GreaterThan(0.95),
-                "delay-wrapped bounds-inflating child rendered too large at s_out>1 — the source buffer was stretched to the inflated OriginalBounds");
+            Assert.That(
+                ssim,
+                Is.GreaterThan(0.95),
+                "delay-wrapped bounds-inflating child rendered too large at s_out>1 — the source buffer was stretched to the inflated OriginalBounds"
+            );
         });
     }
 }

@@ -19,13 +19,28 @@ public class TextBoxFocusBorderTests
     {
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
-        Assert.That(Application.Current!.TryGetResource("TextControlBorderThemeThicknessFocused", ThemeVariant.Dark, out object? focused), Is.True,
-            "the focused border-thickness token should resolve");
-        Assert.That(focused, Is.EqualTo(new Thickness(1)),
-            "the focused TextBox border must be a uniform 1px, not FluentAvalonia's 1,1,1,2 bottom accent line");
+        Assert.That(
+            Application.Current!.TryGetResource(
+                "TextControlBorderThemeThicknessFocused",
+                ThemeVariant.Dark,
+                out object? focused
+            ),
+            Is.True,
+            "the focused border-thickness token should resolve"
+        );
+        Assert.That(
+            focused,
+            Is.EqualTo(new Thickness(1)),
+            "the focused TextBox border must be a uniform 1px, not FluentAvalonia's 1,1,1,2 bottom accent line"
+        );
 
         var textBox = new TextBox { Text = "1920", Width = 160 };
-        var window = new Window { Content = textBox, Width = 260, Height = 120 };
+        var window = new Window
+        {
+            Content = textBox,
+            Width = 260,
+            Height = 120,
+        };
         try
         {
             window.Show();
@@ -36,8 +51,11 @@ public class TextBoxFocusBorderTests
 
             textBox.Focus();
             HeadlessTestHelpers.Render(3);
-            Assert.That(border.BorderThickness, Is.EqualTo(new Thickness(1)),
-                "focused TextBox border must stay a uniform 1px");
+            Assert.That(
+                border.BorderThickness,
+                Is.EqualTo(new Thickness(1)),
+                "focused TextBox border must stay a uniform 1px"
+            );
         }
         finally
         {

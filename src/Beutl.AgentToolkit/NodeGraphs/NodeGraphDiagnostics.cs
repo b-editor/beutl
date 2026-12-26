@@ -13,14 +13,12 @@ namespace Beutl.AgentToolkit.NodeGraphs;
 public sealed record NodeGraphDiagnostic(
     string Severity,
     string Message,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Node = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NodeLabel = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Connection = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Node = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? NodeLabel = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Connection = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<ShaderCompilerMessage>? Lines = null)
+        IReadOnlyList<ShaderCompilerMessage>? Lines = null
+)
 {
     // Whether the edit brought it, as against one the graph had before. Null outside an edit.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -44,7 +42,12 @@ internal static partial class NodeGraphDiagnostics
     // reports. Evaluating writes to the graph's monitors and connection statuses, so run it on a copy, on the thread
     // that owns the document, where the statuses are written at once. whileEvaluated reads the graph in that state.
     public static List<NodeGraphDiagnostic> Evaluate(
-        Media.FontManager fonts, DecoderRegistry? decoders, NodeGraphTarget target, Func<GraphNode, string> label, Action? whileEvaluated = null)
+        Media.FontManager fonts,
+        DecoderRegistry? decoders,
+        NodeGraphTarget target,
+        Func<GraphNode, string> label,
+        Action? whileEvaluated = null
+    )
     {
         var diagnostics = new List<NodeGraphDiagnostic>();
         // At the middle of the element, as a render there would record it: at its first instant a replay has run no
@@ -90,8 +93,8 @@ internal static partial class NodeGraphDiagnostics
 
     // What a rendered copy of the scene reports on its nodes, for the warnings of a render. Run before the renderer
     // that drew it is disposed, which takes back what its pictures failed on.
-    public static IReadOnlyList<string> CollectRenderFailures(Scene scene)
-        => CollectRenderFailures(ListGraphRoots(scene));
+    public static IReadOnlyList<string> CollectRenderFailures(Scene scene) =>
+        CollectRenderFailures(ListGraphRoots(scene));
 
     // The graphs a render of a scene nothing edits reads failures from; a walk that throws keeps the graphs before it.
     public static IReadOnlyList<(EngineObject Owner, GraphModel Root)> ListGraphRoots(Scene scene)
@@ -104,14 +107,14 @@ internal static partial class NodeGraphDiagnostics
                 roots.Add(root);
             }
         }
-        catch (Exception)
-        {
-        }
+        catch (Exception) { }
 
         return roots;
     }
 
-    public static IReadOnlyList<string> CollectRenderFailures(IReadOnlyList<(EngineObject Owner, GraphModel Root)> roots)
+    public static IReadOnlyList<string> CollectRenderFailures(
+        IReadOnlyList<(EngineObject Owner, GraphModel Root)> roots
+    )
     {
         var failures = new List<string>();
         try
@@ -124,7 +127,9 @@ internal static partial class NodeGraphDiagnostics
                     {
                         if (NodeGraphMembers.ReadError(node) is { } error)
                         {
-                            failures.Add($"Node graph {owner.Id.Value} ({owner.GetType().Name}): node {node.Id.Value} ({Label(node)}) failed: {error}");
+                            failures.Add(
+                                $"Node graph {owner.Id.Value} ({owner.GetType().Name}): node {node.Id.Value} ({Label(node)}) failed: {error}"
+                            );
                         }
                     }
                 }
@@ -138,11 +143,11 @@ internal static partial class NodeGraphDiagnostics
         return failures;
     }
 
-    public static string Label(GraphNode node)
-        => string.IsNullOrEmpty(node.Name.Value) ? NodeGraphMembers.FormatType(node.GetType()) : node.Name.Value;
+    public static string Label(GraphNode node) =>
+        string.IsNullOrEmpty(node.Name.Value) ? NodeGraphMembers.FormatType(node.GetType()) : node.Name.Value;
 
-    private static (string, string, string?, string?) Key(NodeGraphDiagnostic diagnostic)
-        => (diagnostic.Severity, diagnostic.Message, diagnostic.Node, diagnostic.ConnectionKey);
+    private static (string, string, string?, string?) Key(NodeGraphDiagnostic diagnostic) =>
+        (diagnostic.Severity, diagnostic.Message, diagnostic.Node, diagnostic.ConnectionKey);
 
     private static void Collect(GraphModel root, Func<GraphNode, string> label, List<NodeGraphDiagnostic> diagnostics)
     {
@@ -153,8 +158,16 @@ internal static partial class NodeGraphDiagnostics
                 if (NodeGraphMembers.ReadError(node) is { } error)
                 {
                     IReadOnlyList<ShaderCompilerMessage> lines = ParseCompilerMessages(error);
-                    diagnostics.Add(new NodeGraphDiagnostic(
-                        Error, error, node.Id.Value.ToString(), label(node), null, lines.Count > 0 ? lines : null));
+                    diagnostics.Add(
+                        new NodeGraphDiagnostic(
+                            Error,
+                            error,
+                            node.Id.Value.ToString(),
+                            label(node),
+                            null,
+                            lines.Count > 0 ? lines : null
+                        )
+                    );
                 }
             }
 
@@ -183,7 +196,8 @@ internal static partial class NodeGraphDiagnostics
         }
         else if (connection.HasFailedPicture)
         {
-            message = "The connection fails because the shader graph could not produce a picture. See the shader nodes' errors.";
+            message =
+                "The connection fails because the shader graph could not produce a picture. See the shader nodes' errors.";
         }
         else if (output is null || input is null)
         {
@@ -191,18 +205,29 @@ internal static partial class NodeGraphDiagnostics
         }
         else
         {
-            message = $"{NodeGraphMembers.FormatType(NodeGraphMembers.ValueTypeOf(output))} from the output does not convert to {NodeGraphMembers.FormatType(NodeGraphMembers.ValueTypeOf(input))} of the input, or the input cannot take a connection now.";
+            message =
+                $"{NodeGraphMembers.FormatType(NodeGraphMembers.ValueTypeOf(output))} from the output does not convert to {NodeGraphMembers.FormatType(NodeGraphMembers.ValueTypeOf(input))} of the input, or the input cannot take a connection now.";
         }
-        return new NodeGraphDiagnostic(Error, message, consumer?.Id.Value.ToString(), consumer is null ? null : label(consumer), $"{from} -> {to}")
+        return new NodeGraphDiagnostic(
+            Error,
+            message,
+            consumer?.Id.Value.ToString(),
+            consumer is null ? null : label(consumer),
+            $"{from} -> {to}"
+        )
         {
-            ConnectionKey = $"{connection.Output.Value.Id} -> {connection.Input.Value.Id}"
+            ConnectionKey = $"{connection.Output.Value.Id} -> {connection.Input.Value.Id}",
         };
 
-        static string End(GraphNode? node, INodeMember? member, Func<GraphNode, string> label)
-            => node is null || member is null ? "?" : $"{label(node)}.{NodeGraphMembers.NameOf(node, member)}";
+        static string End(GraphNode? node, INodeMember? member, Func<GraphNode, string> label) =>
+            node is null || member is null ? "?" : $"{label(node)}.{NodeGraphMembers.NameOf(node, member)}";
     }
 
-    private static void AddStructureWarnings(NodeGraphTarget target, Func<GraphNode, string> label, List<NodeGraphDiagnostic> diagnostics)
+    private static void AddStructureWarnings(
+        NodeGraphTarget target,
+        Func<GraphNode, string> label,
+        List<NodeGraphDiagnostic> diagnostics
+    )
     {
         GraphModel root = target.Root;
         OutputNode[] outputs = [.. root.Nodes.OfType<OutputNode>()];
@@ -210,16 +235,22 @@ internal static partial class NodeGraphDiagnostics
         {
             if (!root.Nodes.OfType<FilterEffectInputNode>().Any())
             {
-                diagnostics.Add(new NodeGraphDiagnostic(
-                    Warning,
-                    "The effect has no FilterEffectInputNode, so it passes its layer through unchanged and never runs its graph."));
+                diagnostics.Add(
+                    new NodeGraphDiagnostic(
+                        Warning,
+                        "The effect has no FilterEffectInputNode, so it passes its layer through unchanged and never runs its graph."
+                    )
+                );
             }
 
             if (outputs.Length == 0)
             {
-                diagnostics.Add(new NodeGraphDiagnostic(
-                    Warning,
-                    "The effect has no OutputNode, so it passes its layer through unchanged."));
+                diagnostics.Add(
+                    new NodeGraphDiagnostic(
+                        Warning,
+                        "The effect has no OutputNode, so it passes its layer through unchanged."
+                    )
+                );
             }
         }
         else if (outputs.Length == 0)
@@ -231,11 +262,14 @@ internal static partial class NodeGraphDiagnostics
         {
             if (output.InputPort.Connection.Value.IsNull)
             {
-                diagnostics.Add(new NodeGraphDiagnostic(
-                    Warning,
-                    "Nothing is connected to this OutputNode's Output.",
-                    output.Id.Value.ToString(),
-                    label(output)));
+                diagnostics.Add(
+                    new NodeGraphDiagnostic(
+                        Warning,
+                        "Nothing is connected to this OutputNode's Output.",
+                        output.Id.Value.ToString(),
+                        label(output)
+                    )
+                );
             }
         }
     }
@@ -248,13 +282,17 @@ internal static partial class NodeGraphDiagnostics
         {
             if (int.TryParse(match.Groups["line"].ValueSpan, out int line))
             {
-                lines.Add(new ShaderCompilerMessage(match.Groups["stage"].Value, line, match.Groups["text"].Value.Trim()));
+                lines.Add(
+                    new ShaderCompilerMessage(match.Groups["stage"].Value, line, match.Groups["text"].Value.Trim())
+                );
             }
         }
 
         return lines;
     }
 
-    [GeneratedRegex(@"shader\.(?<stage>vert|frag|comp|glsl|tesc|tese|geom):(?<line>\d+):\s*(?:error|warning)\s*:\s*(?<text>[^\r\n]+)")]
+    [GeneratedRegex(
+        @"shader\.(?<stage>vert|frag|comp|glsl|tesc|tese|geom):(?<line>\d+):\s*(?:error|warning)\s*:\s*(?<text>[^\r\n]+)"
+    )]
     private static partial Regex CompilerLinePattern();
 }

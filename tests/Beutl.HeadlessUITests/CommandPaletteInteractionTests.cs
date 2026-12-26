@@ -24,8 +24,11 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class CommandPaletteInteractionTests
 {
-    private static (ExtensionProvider Provider, CommandPaletteService Service, CommandPaletteViewModel Palette) CreateClosedToolPalette(
-        ClosedToolExtension extension, int packageId)
+    private static (
+        ExtensionProvider Provider,
+        CommandPaletteService Service,
+        CommandPaletteViewModel Palette
+    ) CreateClosedToolPalette(ClosedToolExtension extension, int packageId)
     {
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         var editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
@@ -52,20 +55,25 @@ public sealed class CommandPaletteInteractionTests
         var (palette, _) = CreatePalette(async execution =>
         {
             invocations++;
-            name = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions
-            {
-                Title = "Save a workspace layout",
-                Prompt = "Choose a name to use for this layout.",
-                Value = "Editing",
-                Validate = value => string.IsNullOrWhiteSpace(value) ? "Enter a layout name." : null
-            });
-            if (name is null) return;
+            name = await execution.Interaction!.ShowInputAsync(
+                new ContextCommandInputOptions
+                {
+                    Title = "Save a workspace layout",
+                    Prompt = "Choose a name to use for this layout.",
+                    Value = "Editing",
+                    Validate = value => string.IsNullOrWhiteSpace(value) ? "Enter a layout name." : null,
+                }
+            );
+            if (name is null)
+                return;
             var selected = await execution.Interaction.ShowQuickPickAsync<int>(
-            [
-                new("Editing", 1, "Timeline and media library"),
-                new("Color grading", 2, "Scopes and color controls"),
-                new("Audio mixing", 3, "Mixer and audio meters")
-            ], new ContextCommandPickOptions { Title = "Choose a workspace layout" });
+                [
+                    new("Editing", 1, "Timeline and media library"),
+                    new("Color grading", 2, "Scopes and color controls"),
+                    new("Audio mixing", 3, "Mixer and audio meters"),
+                ],
+                new ContextCommandPickOptions { Title = "Choose a workspace layout" }
+            );
             choice = selected?.Value;
         });
         using (palette)
@@ -76,7 +84,7 @@ public sealed class CommandPaletteInteractionTests
                 Content = view,
                 Width = 320,
                 Height = 640,
-                RequestedThemeVariant = ThemeVariant.Dark
+                RequestedThemeVariant = ThemeVariant.Dark,
             };
             window.Show();
             try
@@ -157,9 +165,16 @@ public sealed class CommandPaletteInteractionTests
             var previousFocus = new TextBox();
             var window = new Window
             {
-                Content = new Panel { Children = { previousFocus, new CommandPaletteView { DataContext = palette } } },
+                Content = new Panel
+                {
+                    Children =
+                    {
+                        previousFocus,
+                        new CommandPaletteView { DataContext = palette },
+                    },
+                },
                 Width = 640,
-                Height = 480
+                Height = 480,
             };
             window.Show();
             try
@@ -257,7 +272,8 @@ public sealed class CommandPaletteInteractionTests
         using var cancellation = new CancellationTokenSource();
         string? result = "pending";
         var (palette, _) = CreatePalette(async execution =>
-            result = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions(), cancellation.Token));
+            result = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions(), cancellation.Token)
+        );
         palette.Open();
         Task operation = palette.ExecuteSelectedAsync();
         cancellation.Cancel();
@@ -267,7 +283,8 @@ public sealed class CommandPaletteInteractionTests
         palette.Dispose();
 
         var (disposedPalette, _) = CreatePalette(async execution =>
-            result = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions()));
+            result = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions())
+        );
         disposedPalette.Open();
         Task disposedOperation = disposedPalette.ExecuteSelectedAsync();
         Assert.That(disposedOperation.IsCompleted, Is.False);
@@ -281,16 +298,21 @@ public sealed class CommandPaletteInteractionTests
     {
         string? result = "pending";
         var (palette, editor) = CreatePalette(async execution =>
-            result = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions()));
+            result = await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions())
+        );
         using (palette)
         {
             palette.Open();
             Task operation = palette.ExecuteSelectedAsync();
             var context = TestShell.CreateEditorContextMock();
-            context.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+            context
+                .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+                .Returns(TestShell.Configuration);
             context.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
             context.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
-            context.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
+            context
+                .Setup(x => x.GetService(typeof(Beutl.Services.INotificationService)))
+                .Returns(TestShell.Notifications);
             context.SetupGet(item => item.Object).Returns(new Scene());
             context.SetupGet(item => item.Extension).Returns(SceneEditorExtension.Instance);
             editor.SelectedTabItem.Value = new EditorTabItem(context.Object);
@@ -332,7 +354,10 @@ public sealed class CommandPaletteInteractionTests
         using (palette)
         {
             palette.Open();
-            Assert.That(palette.FilteredCommands.Select(item => item.DisplayName), Is.EqualTo(new[] { "Closed tool command" }));
+            Assert.That(
+                palette.FilteredCommands.Select(item => item.DisplayName),
+                Is.EqualTo(new[] { "Closed tool command" })
+            );
             await palette.ExecuteSelectedAsync();
             Assert.Multiple(() =>
             {
@@ -345,11 +370,19 @@ public sealed class CommandPaletteInteractionTests
             PaletteCommand command = service.EnumerateCommands().Single();
             extension.Enabled = false;
             await command.ExecuteAsync(null);
-            Assert.That(extension.Executions, Is.EqualTo(1), "CanExecute is checked again immediately before execution.");
+            Assert.That(
+                extension.Executions,
+                Is.EqualTo(1),
+                "CanExecute is checked again immediately before execution."
+            );
             provider.RemoveExtensions(-43001);
             Assert.That(command.CanExecute(), Is.False);
             await command.ExecuteAsync(null);
-            Assert.That(extension.Executions, Is.EqualTo(1), "Removed extensions cannot be invoked by a stale snapshot.");
+            Assert.That(
+                extension.Executions,
+                Is.EqualTo(1),
+                "Removed extensions cannot be invoked by a stale snapshot."
+            );
         }
     }
 
@@ -506,30 +539,33 @@ public sealed class CommandPaletteInteractionTests
         public void CompleteStateChanges() => _stateChanged.OnCompleted();
 
         public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-        [
-            new("test.global", "Closed tool command")
-            {
-                Scope = ContextCommandScope.Extension,
-                CanExecute = _ => Enabled,
-                ExecuteAsync = execution =>
+            [
+                new("test.global", "Closed tool command")
                 {
-                    Executions++;
-                    Execution = execution;
-                    return Operation;
-                }
-            },
-            new ContextCommandDefinition<IToolContext>("test.local", "Open tool command")
-            {
-                ExecuteOnAsync = (_, _) => Task.CompletedTask
-            }
-        ];
+                    Scope = ContextCommandScope.Extension,
+                    CanExecute = _ => Enabled,
+                    ExecuteAsync = execution =>
+                    {
+                        Executions++;
+                        Execution = execution;
+                        return Operation;
+                    },
+                },
+                new ContextCommandDefinition<IToolContext>("test.local", "Open tool command")
+                {
+                    ExecuteOnAsync = (_, _) => Task.CompletedTask,
+                },
+            ];
 
         public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             throw new InvalidOperationException("Enumerating commands must not create content.");
         }
 
-        public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
+        public override bool TryCreateContext(
+            IEditorContext editorContext,
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             ContextCreations++;
             throw new InvalidOperationException("Enumerating commands must not create contexts.");

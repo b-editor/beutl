@@ -37,12 +37,16 @@ public class WebBrowserDownloadTests
         WebBrowserTabViewModel vm,
         bool? includesSubframes = null,
         Func<NativeWebView, Task<string?>>? getPageTitle = null,
-        bool? reportsNavigationCommits = null)
-        => new(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+        bool? reportsNavigationCommits = null
+    ) =>
+        new(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
             getPageTitle: getPageTitle,
             navigationStartedIncludesSubframes: includesSubframes,
             handlesMediaResponsesNatively: includesSubframes == true ? true : null,
-            reportsNavigationCommits: reportsNavigationCommits)
+            reportsNavigationCommits: reportsNavigationCommits
+        )
         {
             DataContext = vm,
             OpensPageDownloadOptionsDirectly = false,
@@ -60,9 +64,15 @@ public class WebBrowserDownloadTests
         using var first = new WebBrowserTabViewModel(context, page);
         using var restored = new WebBrowserTabViewModel(context);
         var native = new NativeWebView { Source = page };
-        using var view = new WebBrowserTabView(_ => native, () => (true, null, false),
-            navigationStartedIncludesSubframes: true)
-        { DataContext = first, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            _ => native,
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true
+        )
+        {
+            DataContext = first,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.OnNativeNavigationCommitted(page);
         first.SetPageTitle(page, "Original page");
 
@@ -110,7 +120,12 @@ public class WebBrowserDownloadTests
         view.MediaDownloader = new BrowserMediaDownload(client);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
-        var window = new Window { Width = 320, Height = 600, Content = view };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 600,
+            Content = view,
+        };
         try
         {
             window.Show();
@@ -126,11 +141,14 @@ public class WebBrowserDownloadTests
             Assert.That(vm.IsLoading.Value, Is.False);
             Assert.That(vm.ErrorMessage.Value, Is.Null);
             confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
+            var options = (BrowserDownloadOptionsView)
+                view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
             Assert.That(options.FileName, Is.EqualTo("Morning.mp3"));
             Assert.That(options.CanImport, Is.True);
             options.FindControl<CheckBox>("AddToTimelineCheckBox")!.IsChecked = false;
-            options.FindControl<Button>("ConfirmDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            options
+                .FindControl<Button>("ConfirmDownloadButton")!
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var download = profile.Downloads.Single();
             Assert.That(Path.GetFileName(download.FilePath), Is.EqualTo("Morning.mp3"));
@@ -138,7 +156,10 @@ public class WebBrowserDownloadTests
             Assert.That(handler.Referrer, Is.Null);
             Assert.That(vm.CurrentUri, Is.EqualTo(page));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -155,13 +176,18 @@ public class WebBrowserDownloadTests
         using var handler = new ExpiredDownloadHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadCookiesProvider = (_, _) => throw new AssertionException("The captured response must use WebKit's original request.");
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadCookiesProvider = (_, _) =>
+            throw new AssertionException("The captured response must use WebKit's original request.");
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
         var source = new ResponseDownloadSource("Morning.mp3");
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
         view.OnNativeDownloadRequested(media, "Morning.mp3", source);
-        view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = new Uri("https://ads.example/frame") });
+        view.OnNavigationStarted(
+            null,
+            new WebViewNavigationStartingEventArgs { Request = new Uri("https://ads.example/frame") }
+        );
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
@@ -191,7 +217,8 @@ public class WebBrowserDownloadTests
         using var handler = new ExpiredDownloadHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadCookiesProvider = (_, _) => throw new AssertionException("A POST response must not be requested again.");
+        view.DownloadCookiesProvider = (_, _) =>
+            throw new AssertionException("A POST response must not be requested again.");
         // Counted because a retry that got through would fail quietly at the cookie provider above, before any request.
         int optionRequests = 0;
         view.DownloadOptionsSelector = (_, _) =>
@@ -202,7 +229,12 @@ public class WebBrowserDownloadTests
         var source = new ResponseDownloadSource("Morning.mp3", "POST");
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
-        var window = new Window { Width = 640, Height = 640, Content = view };
+        var window = new Window
+        {
+            Width = 640,
+            Height = 640,
+            Content = view,
+        };
         try
         {
             window.Show();
@@ -231,10 +263,13 @@ public class WebBrowserDownloadTests
 
             // The history has no retry for it, and a retry that reaches the view anyway sends nothing.
             var menu = (FAMenuFlyout)view.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Beutl.Language.Strings.BrowserDownloads)
+            menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Beutl.Language.Strings.BrowserDownloads)
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Button retry = view.FindControl<ContentControl>("ToolPanelContent")!.GetVisualDescendants().OfType<Button>()
+            Button retry = view.FindControl<ContentControl>("ToolPanelContent")!
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => Equals(ToolTip.GetTip(button), Beutl.Language.Strings.BrowserRetry));
             Assert.That(retry.IsVisible, Is.False);
             retry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -243,7 +278,10 @@ public class WebBrowserDownloadTests
             Assert.That(optionRequests, Is.EqualTo(1), "the retry never starts a download");
             Assert.That(profile.Downloads, Has.Count.EqualTo(1));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -267,7 +305,8 @@ public class WebBrowserDownloadTests
         switch (action)
         {
             case "dismiss":
-                view.FindControl<Button>("DismissDownloadStatusButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                view.FindControl<Button>("DismissDownloadStatusButton")!
+                    .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 break;
             case "replace":
                 view.OnNativeDownloadRequested(media, "Second.mp3", new ResponseDownloadSource("Second.mp3"));
@@ -282,7 +321,8 @@ public class WebBrowserDownloadTests
                 view.Dispose();
                 break;
             case "cancel-options":
-                view.FindControl<Button>("ConfirmPageDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                view.FindControl<Button>("ConfirmPageDownloadButton")!
+                    .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 break;
         }
         Dispatcher.UIThread.RunJobs();
@@ -303,11 +343,14 @@ public class WebBrowserDownloadTests
     [TestCase("committed", true)]
     public void NativeDownloadsRestoreTheLastLoadedPage(string navigation, bool openOptions)
     {
-        var page = navigation is "blank" or "restored" ? WebBrowserTabViewModel.BlankPage : new Uri("https://page.example/original");
+        var page = navigation is "blank" or "restored"
+            ? WebBrowserTabViewModel.BlankPage
+            : new Uri("https://page.example/original");
         var media = new Uri("https://files.example/download?filename=Morning.mp3");
         var initial = navigation == "redirect" ? new Uri("https://page.example/generate") : media;
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page);
-        if (navigation == "restored") vm.ReadFromJson(new JsonObject { ["source"] = initial.AbsoluteUri });
+        if (navigation == "restored")
+            vm.ReadFromJson(new JsonObject { ["source"] = initial.AbsoluteUri });
         using var view = CreateView(vm, includesSubframes: true);
         int optionsOpened = 0;
         view.DownloadOptionsSelector = (_, _) =>
@@ -317,14 +360,18 @@ public class WebBrowserDownloadTests
         };
         if (navigation != "restored")
         {
-            if (navigation == "committed") view.OnNativeNavigationCommitted(page);
-            else vm.CompleteNavigation(page, true, page != WebBrowserTabViewModel.BlankPage, false);
-            if (page != WebBrowserTabViewModel.BlankPage) vm.SetPageTitle(page, "Original page");
+            if (navigation == "committed")
+                view.OnNativeNavigationCommitted(page);
+            else
+                vm.CompleteNavigation(page, true, page != WebBrowserTabViewModel.BlankPage, false);
+            if (page != WebBrowserTabViewModel.BlankPage)
+                vm.SetPageTitle(page, "Original page");
             vm.Address.Value = initial.AbsoluteUri;
             view.NavigateFromAddress();
         }
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = initial });
-        if (initial != media) view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = media });
+        if (initial != media)
+            view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = media });
         view.OnNativeDownloadRequested(media, "Morning.mp3", new ResponseDownloadSource("Morning.mp3"));
         Dispatcher.UIThread.RunJobs();
 
@@ -332,7 +379,10 @@ public class WebBrowserDownloadTests
         {
             Assert.That(vm.CurrentUri, Is.EqualTo(page));
             Assert.That(vm.Address.Value, Is.EqualTo(WebBrowserTabViewModel.FormatAddress(page)));
-            Assert.That(vm.Header.Value, Is.EqualTo(page == WebBrowserTabViewModel.BlankPage ? Beutl.Language.Strings.NewTab : "Original page"));
+            Assert.That(
+                vm.Header.Value,
+                Is.EqualTo(page == WebBrowserTabViewModel.BlankPage ? Beutl.Language.Strings.NewTab : "Original page")
+            );
             Assert.That(vm.HasWebAddress.Value, Is.EqualTo(page != WebBrowserTabViewModel.BlankPage));
             Assert.That(vm.IsLoading.Value, Is.False);
             Assert.That(vm.ErrorMessage.Value, Is.Null);
@@ -343,7 +393,9 @@ public class WebBrowserDownloadTests
         }
 
         AssertDisplayedPage();
-        var button = view.FindControl<Button>(openOptions ? "ConfirmPageDownloadButton" : "DismissDownloadStatusButton")!;
+        var button = view.FindControl<Button>(
+            openOptions ? "ConfirmPageDownloadButton" : "DismissDownloadStatusButton"
+        )!;
         Assert.That(button.IsVisible, Is.True);
         button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.That(optionsOpened, Is.EqualTo(openOptions ? 1 : 0));
@@ -365,7 +417,10 @@ public class WebBrowserDownloadTests
         view.OnWindowsNativeDownloadRequested(media, "Morning.mp3", new ResponseDownloadSource("Morning.mp3"));
         Dispatcher.UIThread.RunJobs();
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false }
+        );
         Assert.That(vm.CurrentUri, Is.EqualTo(page));
         Assert.That(vm.ErrorMessage.Value, Is.Null);
 
@@ -425,11 +480,17 @@ public class WebBrowserDownloadTests
         view.OnWindowsNativeDownloadRequested(secondFile, "Second.mp3", new ResponseDownloadSource("Second.mp3"));
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = next });
 
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = firstFile, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = firstFile, IsSuccess = false }
+        );
         Assert.That(vm.CurrentUri, Is.EqualTo(next));
         Assert.That(vm.IsLoading.Value, Is.True);
         Assert.That(vm.ErrorMessage.Value, Is.Null);
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = secondFile, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = secondFile, IsSuccess = false }
+        );
         Assert.That(vm.CurrentUri, Is.EqualTo(next));
         Assert.That(vm.IsLoading.Value, Is.True);
         Assert.That(vm.ErrorMessage.Value, Is.Null);
@@ -451,7 +512,10 @@ public class WebBrowserDownloadTests
         // WebView2 raises DownloadStarting for an iframe without starting a top-level navigation.
         view.OnWindowsNativeDownloadRequested(media, "Morning.mp3", new ResponseDownloadSource("Morning.mp3"));
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = media });
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false }
+        );
 
         Assert.That(vm.CurrentUri, Is.EqualTo(media));
         Assert.That(vm.ErrorMessage.Value, Is.EqualTo(Beutl.Language.Strings.WebPageLoadFailed));
@@ -474,7 +538,10 @@ public class WebBrowserDownloadTests
         view.OnWindowsNativeDownloadRequested(media, "Morning.mp3", source);
         Assert.That(vm.IsLoading.Value, Is.True);
         Assert.That(source.IsDisposed, Is.False);
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = success });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = success }
+        );
         Assert.That(source.IsDisposed, Is.False, "The native response must survive the parent completion.");
         Dispatcher.UIThread.RunJobs();
 
@@ -615,8 +682,11 @@ public class WebBrowserDownloadTests
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
 
-        typeof(WebBrowserTabView).GetMethod("OnAdapterDestroyed",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+        typeof(WebBrowserTabView)
+            .GetMethod(
+                "OnAdapterDestroyed",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+            )!
             .Invoke(view, [null, null]);
         Assert.That(source.IsDisposed, Is.True);
         Assert.That(confirm.IsVisible, Is.False);
@@ -638,7 +708,10 @@ public class WebBrowserDownloadTests
         view.OnWindowsNativeDownloadRequested(media, "Morning.mp3", new ResponseDownloadSource("Morning.mp3"));
         view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = true });
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = media });
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false }
+        );
 
         Assert.That(vm.CurrentUri, Is.EqualTo(media));
         Assert.That(vm.ErrorMessage.Value, Is.EqualTo(Beutl.Language.Strings.WebPageLoadFailed));
@@ -673,7 +746,10 @@ public class WebBrowserDownloadTests
 
         view.OnNativeDownloadRequested(media, "Morning.mp3", new ResponseDownloadSource("Morning.mp3"));
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = media });
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false }
+        );
 
         Assert.That(vm.CurrentUri, Is.EqualTo(media));
         Assert.That(vm.ErrorMessage.Value, Is.EqualTo(Beutl.Language.Strings.WebPageLoadFailed));
@@ -687,13 +763,20 @@ public class WebBrowserDownloadTests
         var nativeViews = new List<NativeWebView>();
         using var first = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page);
         using var second = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page);
-        using var view = new WebBrowserTabView(uri =>
+        using var view = new WebBrowserTabView(
+            uri =>
+            {
+                var native = new NativeWebView { Source = uri };
+                nativeViews.Add(native);
+                return native;
+            },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: false
+        )
         {
-            var native = new NativeWebView { Source = uri };
-            nativeViews.Add(native);
-            return native;
-        }, () => (true, null, false), navigationStartedIncludesSubframes: false)
-        { DataContext = first, OpensPageDownloadOptionsDirectly = false };
+            DataContext = first,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = media });
         view.OnWindowsNativeDownloadRequested(media, "Morning.mp3", new ResponseDownloadSource("Morning.mp3"));
@@ -702,9 +785,15 @@ public class WebBrowserDownloadTests
         Assert.That(nativeViews, Has.Count.EqualTo(2));
 
         view.OnNavigationStarted(nativeViews[1], new WebViewNavigationStartingEventArgs { Request = media });
-        view.OnNavigationCompleted(nativeViews[0], new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false });
+        view.OnNavigationCompleted(
+            nativeViews[0],
+            new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false }
+        );
         Assert.That(second.IsLoading.Value, Is.True);
-        view.OnNavigationCompleted(nativeViews[1], new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false });
+        view.OnNavigationCompleted(
+            nativeViews[1],
+            new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false }
+        );
 
         Assert.That(second.CurrentUri, Is.EqualTo(media));
         Assert.That(second.ErrorMessage.Value, Is.EqualTo(Beutl.Language.Strings.WebPageLoadFailed));
@@ -734,12 +823,16 @@ public class WebBrowserDownloadTests
     [AvaloniaTest]
     public void DismissedAndDisposedViewsIgnoreNativeDownloadRequests()
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm);
         var media = new Uri("https://files.example/download");
         view.OnNativeDownloadRequested(media, "Morning.mp3", new ResponseDownloadSource("Morning.mp3"));
         Dispatcher.UIThread.RunJobs();
-        view.FindControl<Button>("DismissDownloadStatusButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        view.FindControl<Button>("DismissDownloadStatusButton")!
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         view.OnNativeDownloadRequested(media, "Morning.mp3", new ResponseDownloadSource("Morning.mp3"));
         // An ignored generated file releases the engine's transfer rather than leaving it waiting for a destination.
         var dismissedGenerated = new GeneratedDownloadSource("README.md", "# Beutl");
@@ -765,12 +858,27 @@ public class WebBrowserDownloadTests
     [TestCase("download", true, "Morning.mp3")]
     [TestCase("audio.mp3", true, "")]
     [TestCase("audio.mp3", true, " ")]
-    public async Task DownloadOptionsOnlyEnableImportForSupportedFileTypes(string fileName, bool canImport, string? suggestedName)
+    public async Task DownloadOptionsOnlyEnableImportForSupportedFileTypes(
+        string fileName,
+        bool canImport,
+        string? suggestedName
+    )
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene
-        { Uri = new Uri(Path.Combine(Path.GetTempPath(), "download-options.scene")) }));
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
-        Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(new Uri("https://files.example/" + fileName), default, suggestedName);
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(
+                new Scene { Uri = new Uri(Path.Combine(Path.GetTempPath(), "download-options.scene")) }
+            )
+        );
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
+        Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(
+            new Uri("https://files.example/" + fileName),
+            default,
+            suggestedName
+        );
         var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
         Assert.That(options.CanImport, Is.EqualTo(canImport));
         Assert.That(options.FindControl<CheckBox>("AddToTimelineCheckBox")!.IsChecked, Is.EqualTo(canImport));
@@ -786,14 +894,20 @@ public class WebBrowserDownloadTests
         using var temporary = new TemporaryDirectory();
         string root = temporary.Path;
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://files.example/page"), profile);
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://files.example/page"),
+            profile
+        );
         using var view = CreateView(vm);
         view.OnNativeNavigationCommitted(vm.CurrentUri);
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
-        view.DownloadCookiesProvider = (_, _) => Task.FromResult<IReadOnlyList<Cookie>>([new("session", "value", "/", "files.example") { Secure = true }]);
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadCookiesProvider = (_, _) =>
+            Task.FromResult<IReadOnlyList<Cookie>>([new("session", "value", "/", "files.example") { Secure = true }]);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
         var window = new Window { Content = view };
@@ -801,29 +915,46 @@ public class WebBrowserDownloadTests
         {
             window.Show();
             if (nativeResponse)
-                view.OnNativeDownloadRequested(new Uri("https://files.example/download"), "media.mp3", new ResponseDownloadSource("media.mp3"));
+                view.OnNativeDownloadRequested(
+                    new Uri("https://files.example/download"),
+                    "media.mp3",
+                    new ResponseDownloadSource("media.mp3")
+                );
             else
-                view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-                { Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3","referrerPolicy":"no-referrer"}""" });
+                view.OnWebMessageReceived(
+                    null,
+                    new WebMessageReceivedEventArgs
+                    {
+                        Body =
+                            """{"kind":"beutl-download","url":"https://files.example/media.mp3","referrerPolicy":"no-referrer"}""",
+                    }
+                );
             Dispatcher.UIThread.RunJobs();
-            view.FindControl<Button>("ConfirmPageDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            view.FindControl<Button>("ConfirmPageDownloadButton")!
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(handler.Referrer, Is.Null);
             Assert.That(handler.CookieHeader, Is.EqualTo(nativeResponse ? null : "session=value"));
             Assert.That(profile.Downloads.Single().ReferrerPolicy, Is.EqualTo(BrowserReferrerPolicy.NoReferrer));
             completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var menu = (FAMenuFlyout)view.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Beutl.Language.Strings.BrowserDownloads)
+            menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Beutl.Language.Strings.BrowserDownloads)
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            view.FindControl<ContentControl>("ToolPanelContent")!.GetVisualDescendants().OfType<Button>()
+            view.FindControl<ContentControl>("ToolPanelContent")!
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => Equals(ToolTip.GetTip(button), Beutl.Language.Strings.BrowserRetry))
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(handler.Referrer, Is.Null);
             Assert.That(handler.CookieHeader, Is.EqualTo("session=value"));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -831,21 +962,32 @@ public class WebBrowserDownloadTests
     {
         using var temporary = new TemporaryDirectory();
         var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://files.example/page"), profile);
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://files.example/page"),
+            profile
+        );
         using var view = CreateView(vm);
         view.OnNativeNavigationCommitted(vm.CurrentUri);
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(temporary.Path, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(temporary.Path, false));
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
         var window = new Window { Content = view };
         try
         {
             window.Show();
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3","referrerPolicy":"document"}""" });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs
+                {
+                    Body =
+                        """{"kind":"beutl-download","url":"https://files.example/media.mp3","referrerPolicy":"document"}""",
+                }
+            );
             Dispatcher.UIThread.RunJobs();
             var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
             Assert.That(confirm.IsVisible, Is.True);
@@ -854,14 +996,20 @@ public class WebBrowserDownloadTests
             Assert.That(handler.Referrer, Is.EqualTo(new Uri("https://files.example/")));
             Assert.That(profile.Downloads.Single().ReferrerPolicy, Is.EqualTo(BrowserReferrerPolicy.Origin));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
     [TestCase(true, false)]
     [TestCase(true, true)]
     [TestCase(false, true)]
-    public async Task RestoredNativeDownloadPageAllowsCookiesForLaterLinks(bool hasCommittedPage, bool saveNativeDownload)
+    public async Task RestoredNativeDownloadPageAllowsCookiesForLaterLinks(
+        bool hasCommittedPage,
+        bool saveNativeDownload
+    )
     {
         using var temporary = new TemporaryDirectory();
         string root = temporary.Path;
@@ -870,17 +1018,22 @@ public class WebBrowserDownloadTests
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page, profile);
         using var view = CreateView(vm, includesSubframes: true);
-        if (hasCommittedPage) view.OnNativeNavigationCommitted(page);
+        if (hasCommittedPage)
+            view.OnNativeNavigationCommitted(page);
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (uri, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(
-            uri == media && !saveNativeDownload ? null : new(root, false));
+        view.DownloadOptionsSelector = (uri, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(
+                uri == media && !saveNativeDownload ? null : new(root, false)
+            );
         int cookieRequests = 0;
         view.DownloadCookiesProvider = (_, _) =>
         {
             cookieRequests++;
-            return Task.FromResult<IReadOnlyList<Cookie>>([new("session", "private", "/", "files.example") { Secure = true }]);
+            return Task.FromResult<IReadOnlyList<Cookie>>([
+                new("session", "private", "/", "files.example") { Secure = true },
+            ]);
         };
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
@@ -900,8 +1053,13 @@ public class WebBrowserDownloadTests
         Assert.That(cookieRequests, Is.Zero);
 
         completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/protected.mp3"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/protected.mp3"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.That(confirm.IsVisible, Is.True);
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -920,10 +1078,15 @@ public class WebBrowserDownloadTests
         var context = new BrowserEditorContext(new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) });
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         using var vm = new WebBrowserTabViewModel(context, WebBrowserTabViewModel.BlankPage, profile);
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         using var client = new HttpClient(new SvgHandler());
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, true));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, true));
         await view.DownloadMediaAsync(new Uri("https://files.example/movie.mp4"), null);
         var record = profile.Downloads.Single();
         Assert.That(Path.GetExtension(record.FilePath), Is.EqualTo(".svg"));
@@ -940,10 +1103,15 @@ public class WebBrowserDownloadTests
         var context = new BrowserEditorContext(new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) });
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         using var vm = new WebBrowserTabViewModel(context, WebBrowserTabViewModel.BlankPage, profile);
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         using var client = new HttpClient(new ArchiveHandler());
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, true));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, true));
         // The page names the file through its download attribute; the response only gives its type.
         await view.DownloadMediaAsync(new Uri("https://files.example/download?id=7"), "Sound pack.zip");
         var record = profile.Downloads.Single();
@@ -956,24 +1124,36 @@ public class WebBrowserDownloadTests
     public async Task DownloadOptions_ReplacementAndCancellationDoNotDismissAnotherPanel()
     {
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()));
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         var uri = new Uri("https://example.com/video.mp4");
         var replacement = new TextBlock { Text = "History" };
-        Task<WebBrowserTabView.BrowserDownloadOptions?> first = view.ChooseDownloadOptionsAsync(uri, CancellationToken.None);
+        Task<WebBrowserTabView.BrowserDownloadOptions?> first = view.ChooseDownloadOptionsAsync(
+            uri,
+            CancellationToken.None
+        );
         view.ShowBrowserPanel("History", replacement);
         Assert.That(await first, Is.Null);
         Assert.That(view.FindControl<ContentControl>("ToolPanelContent")!.Content, Is.SameAs(replacement));
         Assert.That(view.FindControl<Grid>("ToolPanel")!.IsVisible, Is.True);
 
         using var cancellation = new CancellationTokenSource();
-        Task<WebBrowserTabView.BrowserDownloadOptions?> second = view.ChooseDownloadOptionsAsync(uri, cancellation.Token);
+        Task<WebBrowserTabView.BrowserDownloadOptions?> second = view.ChooseDownloadOptionsAsync(
+            uri,
+            cancellation.Token
+        );
         cancellation.Cancel();
         Assert.That(await second, Is.Null);
         Assert.That(view.FindControl<Grid>("ToolPanel")!.IsVisible, Is.False);
         Assert.That(view.FindControl<Grid>("BrowserSurface")!.IsVisible, Is.True);
 
-        Task<WebBrowserTabView.BrowserDownloadOptions?> third = view.ChooseDownloadOptionsAsync(uri, CancellationToken.None);
+        Task<WebBrowserTabView.BrowserDownloadOptions?> third = view.ChooseDownloadOptionsAsync(
+            uri,
+            CancellationToken.None
+        );
         view.Dispose();
         Assert.That(await third, Is.Null);
     }
@@ -982,14 +1162,24 @@ public class WebBrowserDownloadTests
     public async Task DownloadOptions_SurviveATabSwitchWithoutDeclining()
     {
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()));
-        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
-        var window = new Window { Content = view, Width = 480, Height = 640 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 480,
+            Height = 640,
+        };
         try
         {
             window.Show();
-            Task<WebBrowserTabView.BrowserDownloadOptions?> pending =
-                view.ChooseDownloadOptionsAsync(new Uri("https://example.com/video.mp4"), CancellationToken.None);
+            Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(
+                new Uri("https://example.com/video.mp4"),
+                CancellationToken.None
+            );
             Dispatcher.UIThread.RunJobs();
             var popup = view.FindControl<Popup>("DownloadOptionsPopup")!;
             Assert.That(popup.IsOpen, Is.True);
@@ -1012,11 +1202,17 @@ public class WebBrowserDownloadTests
                 Assert.That(pending.IsCompleted, Is.False);
             });
 
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
-            options.FindControl<Button>("CancelDownloadOptionsButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            var options = (BrowserDownloadOptionsView)
+                view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
+            options
+                .FindControl<Button>("CancelDownloadOptionsButton")!
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Assert.That(await pending, Is.Null);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -1028,7 +1224,10 @@ public class WebBrowserDownloadTests
         project.Items.Add(scene);
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(scene));
         var nativeView = new NativeWebView();
-        using var view = new WebBrowserTabView(_ => nativeView, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => nativeView, () => (true, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         var window = new Window { Content = view };
         // Picking a custom folder here updates the process-wide remembered folder; restore it for other tests.
@@ -1040,16 +1239,21 @@ public class WebBrowserDownloadTests
             foreach (int destination in new[] { 0, 1, 2 })
             {
                 Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(
-                    new Uri("https://example.com/media.mp4"), CancellationToken.None);
+                    new Uri("https://example.com/media.mp4"),
+                    CancellationToken.None
+                );
                 Dispatcher.UIThread.RunJobs();
-                var content = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
+                var content = (BrowserDownloadOptionsView)
+                    view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
                 Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty);
-                var choice = content.FindControl<RadioButton>(destination switch
-                {
-                    0 => "ProjectDestination",
-                    1 => "MaterialsDestination",
-                    _ => "CustomDestination"
-                })!;
+                var choice = content.FindControl<RadioButton>(
+                    destination switch
+                    {
+                        0 => "ProjectDestination",
+                        1 => "MaterialsDestination",
+                        _ => "CustomDestination",
+                    }
+                )!;
                 var checkbox = content.FindControl<CheckBox>("AddToTimelineCheckBox")!;
                 Assert.That(checkbox.IsEnabled, Is.True);
                 // The options float over the page instead of replacing it.
@@ -1059,21 +1263,30 @@ public class WebBrowserDownloadTests
                 if (destination == 2)
                 {
                     content.FolderPicker = () => Task.FromResult<string?>(customDirectory);
-                    content.FindControl<Button>("BrowseCustomDestinationButton")!
+                    content
+                        .FindControl<Button>("BrowseCustomDestinationButton")!
                         .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                     Dispatcher.UIThread.RunJobs();
                 }
 
                 checkbox.IsChecked = destination == 0;
-                content.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ConfirmDownloadButton")
+                content
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(button => button.Name == "ConfirmDownloadButton")
                     .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 var options = await pending.WaitAsync(TimeSpan.FromSeconds(5));
-                Assert.That(options!.Directory, Is.EqualTo(destination switch
-                {
-                    0 => Path.Combine(root, "resources", "downloads"),
-                    1 => BeutlEnvironment.GetMaterialsDirectoryPath(),
-                    _ => customDirectory
-                }));
+                Assert.That(
+                    options!.Directory,
+                    Is.EqualTo(
+                        destination switch
+                        {
+                            0 => Path.Combine(root, "resources", "downloads"),
+                            1 => BeutlEnvironment.GetMaterialsDirectoryPath(),
+                            _ => customDirectory,
+                        }
+                    )
+                );
                 Assert.That(options.AddToTimeline, Is.EqualTo(destination == 0));
                 Assert.That(view.FindControl<Grid>("BrowserSurface")!.IsVisible, Is.True);
             }
@@ -1092,18 +1305,27 @@ public class WebBrowserDownloadTests
         string root = temporary.Path;
         using var client = new HttpClient(new MediaHandler());
         var context = new BrowserEditorContext(new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) });
-        using var vm = new WebBrowserTabViewModel(context, WebBrowserTabViewModel.BlankPage, new BrowserProfile(Path.Combine(root, "profile.json")));
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var vm = new WebBrowserTabViewModel(
+            context,
+            WebBrowserTabViewModel.BlankPage,
+            new BrowserProfile(Path.Combine(root, "profile.json"))
+        );
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (false, null, false))
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.DataContext = vm;
         view.MediaDownloader = new BrowserMediaDownload(client);
         foreach (bool add in new[] { false, true })
         {
             string directory = Path.Combine(root, add ? "project" : "materials");
-            view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(directory, add));
+            view.DownloadOptionsSelector = (_, _) =>
+                Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(directory, add));
             await view.DownloadMediaAsync(new Uri("https://example.com/video.mp4"), null);
             Assert.That(Directory.GetFiles(directory), Has.Length.EqualTo(1));
             Assert.That(context.Imported.Count, Is.EqualTo(add ? 1 : 0));
-            if (add) Assert.That(((ElementSource.File)context.Imported[0].Source).FileName, Does.StartWith(directory));
+            if (add)
+                Assert.That(((ElementSource.File)context.Imported[0].Source).FileName, Does.StartWith(directory));
         }
 
         view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(null);
@@ -1119,7 +1341,11 @@ public class WebBrowserDownloadTests
         string root = temporary.Path;
         var page = new Uri("https://soundeffect-lab.info/sound/button/?private=value#section");
         var context = new BrowserEditorContext(new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) });
-        using var vm = new WebBrowserTabViewModel(context, page, new BrowserProfile(Path.Combine(root, "profile.json")));
+        using var vm = new WebBrowserTabViewModel(
+            context,
+            page,
+            new BrowserProfile(Path.Combine(root, "profile.json"))
+        );
         using var view = CreateView(vm);
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
@@ -1132,10 +1358,14 @@ public class WebBrowserDownloadTests
         try
         {
             window.Show();
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            {
-                Body = """{"kind":"beutl-download","url":"https://soundeffect-lab.info/sound/button/mp3/decision1.mp3","name":"sound.mp3"}"""
-            });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs
+                {
+                    Body =
+                        """{"kind":"beutl-download","url":"https://soundeffect-lab.info/sound/button/mp3/decision1.mp3","name":"sound.mp3"}""",
+                }
+            );
             Dispatcher.UIThread.RunJobs();
             view.FindControl<Button>("ConfirmPageDownloadButton")!
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -1147,19 +1377,26 @@ public class WebBrowserDownloadTests
 
             var retried = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             context.OnImport = () => retried.TrySetResult();
-            view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, true));
+            view.DownloadOptionsSelector = (_, _) =>
+                Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, true));
             var menu = (FAMenuFlyout)view.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Beutl.Language.Strings.BrowserDownloads)
+            menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Beutl.Language.Strings.BrowserDownloads)
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            view.FindControl<ContentControl>("ToolPanelContent")!.GetVisualDescendants().OfType<Button>()
+            view.FindControl<ContentControl>("ToolPanelContent")!
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => Equals(ToolTip.GetTip(button), Beutl.Language.Strings.BrowserRetry))
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await retried.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(context.Imported, Has.Count.EqualTo(2));
             Assert.That(handler.Referrer, Is.EqualTo(new Uri("https://soundeffect-lab.info/")));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -1167,10 +1404,14 @@ public class WebBrowserDownloadTests
     [TestCase(true)]
     public void PageMessagesCannotOpenDownloadOptionsWithoutNativeConfirmation(bool anotherPanelOpen)
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm);
         var existingContent = new TextBlock { Text = "Existing panel" };
-        if (anotherPanelOpen) view.ShowBrowserPanel("Existing panel", existingContent);
+        if (anotherPanelOpen)
+            view.ShowBrowserPanel("Existing panel", existingContent);
         int optionsOpened = 0;
         Uri? requested = null;
         view.DownloadOptionsSelector = (uri, _) =>
@@ -1179,21 +1420,40 @@ public class WebBrowserDownloadTests
             optionsOpened++;
             return Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(null);
         };
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4","isTrusted":true}""" });
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://attacker.example/queued.mp4"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4","isTrusted":true}""",
+            }
+        );
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://attacker.example/queued.mp4"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.That(optionsOpened, Is.Zero);
         Assert.That(view.FindControl<Grid>("BrowserSurface")!.IsVisible, Is.EqualTo(!anotherPanelOpen));
         Assert.That(view.FindControl<Grid>("ToolPanel")!.IsVisible, Is.EqualTo(anotherPanelOpen));
-        if (anotherPanelOpen) Assert.That(view.FindControl<ContentControl>("ToolPanelContent")!.Content, Is.SameAs(existingContent));
+        if (anotherPanelOpen)
+            Assert.That(view.FindControl<ContentControl>("ToolPanelContent")!.Content, Is.SameAs(existingContent));
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://attacker.example/replacement.mp4"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://attacker.example/replacement.mp4"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
-        Assert.That(view.FindControl<TextBlock>("DownloadProgressText")!.Text, Is.EqualTo("https://files.example/movie.mp4"));
+        Assert.That(
+            view.FindControl<TextBlock>("DownloadProgressText")!.Text,
+            Is.EqualTo("https://files.example/movie.mp4")
+        );
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.That(optionsOpened, Is.EqualTo(1));
         Assert.That(requested, Is.EqualTo(new Uri("https://files.example/movie.mp4")));
@@ -1219,8 +1479,10 @@ public class WebBrowserDownloadTests
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         void Request(string url)
         {
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = $$"""{"kind":"beutl-download","url":"{{url}}"}""" });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs { Body = $$"""{"kind":"beutl-download","url":"{{url}}"}""" }
+            );
             Dispatcher.UIThread.RunJobs();
         }
 
@@ -1237,7 +1499,10 @@ public class WebBrowserDownloadTests
     [AvaloniaTest]
     public void FilesQueuedWhileTheOptionsAreOpenWaitInTheNotificationAfterCancel()
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm);
         view.OpensPageDownloadOptionsDirectly = true;
         var pending = new List<TaskCompletionSource<WebBrowserTabView.BrowserDownloadOptions?>>();
@@ -1275,7 +1540,10 @@ public class WebBrowserDownloadTests
     [AvaloniaTest]
     public void ResponsesFromEveryEngineWaitWhileTheOptionsAreOpen()
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm);
         view.OpensPageDownloadOptionsDirectly = true;
         var pending = new List<TaskCompletionSource<WebBrowserTabView.BrowserDownloadOptions?>>();
@@ -1297,7 +1565,10 @@ public class WebBrowserDownloadTests
         pending[0].SetResult(null);
         Dispatcher.UIThread.RunJobs();
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
-        Assert.That(view.FindControl<TextBlock>("DownloadProgressText")!.Text, Is.EqualTo("https://files.example/second.bin"));
+        Assert.That(
+            view.FindControl<TextBlock>("DownloadProgressText")!.Text,
+            Is.EqualTo("https://files.example/second.bin")
+        );
         Assert.That(second.IsDisposed, Is.False);
     }
 
@@ -1327,8 +1598,14 @@ public class WebBrowserDownloadTests
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = initial });
         pending[0].SetResult(null);
         Dispatcher.UIThread.RunJobs();
-        Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.EqualTo(!OperatingSystem.IsWindows()));
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true });
+        Assert.That(
+            view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible,
+            Is.EqualTo(!OperatingSystem.IsWindows())
+        );
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true }
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.That(pending, Has.Count.EqualTo(1));
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
@@ -1344,8 +1621,13 @@ public class WebBrowserDownloadTests
         view.PageScriptRunner = _ => Task.FromResult<string?>("true");
         var pending = new TaskCompletionSource<WebBrowserTabView.BrowserDownloadOptions?>();
         view.DownloadOptionsSelector = (_, _) => pending.Task;
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         view.FindControl<Button>("DismissDownloadStatusButton")!
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -1355,7 +1637,10 @@ public class WebBrowserDownloadTests
         // The user opens the options for the page itself, and the page reloads meanwhile.
         _ = view.DownloadMediaAsync(initial, null, initial);
         Dispatcher.UIThread.RunJobs();
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true }
+        );
         Assert.That(statusPanel.IsVisible, Is.False);
         pending.SetResult(null);
         Dispatcher.UIThread.RunJobs();
@@ -1379,8 +1664,13 @@ public class WebBrowserDownloadTests
         var statusPanel = view.FindControl<Grid>("DownloadStatusPanel")!;
         void Request()
         {
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs
+                {
+                    Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+                }
+            );
             Dispatcher.UIThread.RunJobs();
         }
 
@@ -1395,11 +1685,17 @@ public class WebBrowserDownloadTests
         Request();
         Assert.That(optionsOpened, Is.EqualTo(2));
         Assert.That(statusPanel.IsVisible, Is.True);
-        Assert.That(view.FindControl<TextBlock>("DownloadStatusText")!.Text, Is.EqualTo(Beutl.Language.Strings.BrowserPageDownloadsIgnored));
+        Assert.That(
+            view.FindControl<TextBlock>("DownloadStatusText")!.Text,
+            Is.EqualTo(Beutl.Language.Strings.BrowserPageDownloadsIgnored)
+        );
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.False);
         Assert.That(queued.IsDisposed, Is.True);
 
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true }
+        );
         Assert.That(statusPanel.IsVisible, Is.False);
         Request();
         Assert.That(optionsOpened, Is.EqualTo(3));
@@ -1423,8 +1719,13 @@ public class WebBrowserDownloadTests
         };
         void Request()
         {
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs
+                {
+                    Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+                }
+            );
             Dispatcher.UIThread.RunJobs();
         }
 
@@ -1448,7 +1749,10 @@ public class WebBrowserDownloadTests
     [AvaloniaTest]
     public void APageDownloadRequestDoesNotReplaceAnOpenPanel()
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm);
         view.OpensPageDownloadOptionsDirectly = true;
         var existingContent = new TextBlock { Text = "Existing panel" };
@@ -1462,8 +1766,10 @@ public class WebBrowserDownloadTests
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         void Request(string url)
         {
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = $$"""{"kind":"beutl-download","url":"{{url}}"}""" });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs { Body = $$"""{"kind":"beutl-download","url":"{{url}}"}""" }
+            );
             Dispatcher.UIThread.RunJobs();
         }
 
@@ -1491,8 +1797,13 @@ public class WebBrowserDownloadTests
         view.PageScriptRunner = _ => Task.FromResult<string?>("true");
         void Request()
         {
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs
+                {
+                    Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+                }
+            );
             Dispatcher.UIThread.RunJobs();
         }
         Request();
@@ -1510,10 +1821,16 @@ public class WebBrowserDownloadTests
         AssertIgnored();
         Request();
         AssertIgnored();
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = false }
+        );
         Request();
         AssertIgnored();
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true }
+        );
         Assert.That(statusPanel.IsVisible, Is.False);
         Request();
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
@@ -1529,19 +1846,36 @@ public class WebBrowserDownloadTests
         var initial = new Uri("https://page.example/");
         var next = new Uri("https://next.example/");
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), initial);
-        using var view = CreateView(vm, includesSubframes: typedAddress, getPageTitle: _ => Task.FromResult<string?>("Page"));
+        using var view = CreateView(vm, includesSubframes: typedAddress, getPageTitle: _ =>
+            Task.FromResult<string?>("Page")
+        );
         view.PageScriptRunner = _ => Task.FromResult<string?>("true");
         int optionsOpened = 0;
-        view.DownloadOptionsSelector = (_, _) => { optionsOpened++; return Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(null); };
+        view.DownloadOptionsSelector = (_, _) =>
+        {
+            optionsOpened++;
+            return Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(null);
+        };
         void Request()
         {
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs
+                {
+                    Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+                }
+            );
         }
         Request();
-        if (!queued) Dispatcher.UIThread.RunJobs();
-        if (typedAddress) { vm.Address.Value = next.AbsoluteUri; view.NavigateFromAddress(); }
-        else view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = next });
+        if (!queued)
+            Dispatcher.UIThread.RunJobs();
+        if (typedAddress)
+        {
+            vm.Address.Value = next.AbsoluteUri;
+            view.NavigateFromAddress();
+        }
+        else
+            view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = next });
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.False);
@@ -1568,7 +1902,11 @@ public class WebBrowserDownloadTests
         using var temporary = new TemporaryDirectory();
         string root = temporary.Path;
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://original.example/"), profile);
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://original.example/"),
+            profile
+        );
         using var view = CreateView(vm, includesSubframes: false);
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
@@ -1581,7 +1919,8 @@ public class WebBrowserDownloadTests
             optionsOpened++;
             return Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
         };
-        view.DownloadCookiesProvider = (_, _) => throw new AssertionException("The canceled navigation has no confirmed document origin.");
+        view.DownloadCookiesProvider = (_, _) =>
+            throw new AssertionException("The canceled navigation has no confirmed document origin.");
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
         var intermediate = new Uri("https://redirect.example/download");
@@ -1591,8 +1930,12 @@ public class WebBrowserDownloadTests
         view.OnNavigationStarted(null, redirect);
         Assert.That(redirect.Cancel, Is.True);
         Assert.That(vm.IsLoading.Value, Is.False);
-        if (showBeforeCompletion) Dispatcher.UIThread.RunJobs();
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = intermediate, IsSuccess = false });
+        if (showBeforeCompletion)
+            Dispatcher.UIThread.RunJobs();
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = intermediate, IsSuccess = false }
+        );
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
@@ -1611,7 +1954,10 @@ public class WebBrowserDownloadTests
     [TestCase(true)]
     public void AnotherMediaNavigationReplacesThePreviousDownloadOffer(bool firstOfferVisible)
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://original.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://original.example/")
+        );
         using var view = CreateView(vm, includesSubframes: false);
         Uri? requested = null;
         view.DownloadOptionsSelector = (uri, _) =>
@@ -1621,12 +1967,22 @@ public class WebBrowserDownloadTests
         };
         var first = new Uri("https://files.example/first.mp4");
         var second = new Uri("https://files.example/second.mp4");
-        view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = new Uri("https://redirect.example/download") });
+        view.OnNavigationStarted(
+            null,
+            new WebViewNavigationStartingEventArgs { Request = new Uri("https://redirect.example/download") }
+        );
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = first });
-        if (firstOfferVisible) Dispatcher.UIThread.RunJobs();
+        if (firstOfferVisible)
+            Dispatcher.UIThread.RunJobs();
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = second });
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = first, IsSuccess = false });
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = second, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = first, IsSuccess = false }
+        );
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = second, IsSuccess = false }
+        );
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
@@ -1653,19 +2009,25 @@ public class WebBrowserDownloadTests
         vm.SetPageTitle(page, "Original page");
         using var client = new HttpClient(new MediaHandler());
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = media });
         Dispatcher.UIThread.RunJobs();
         if (offerState == "dismissed")
-            view.FindControl<Button>("DismissDownloadStatusButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            view.FindControl<Button>("DismissDownloadStatusButton")!
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         else if (offerState == "finished")
         {
-            view.FindControl<Button>("ConfirmPageDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            view.FindControl<Button>("ConfirmPageDownloadButton")!
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         }
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false }
+        );
         Assert.That(vm.CurrentUri, Is.EqualTo(page));
         Assert.That(vm.Address.Value, Is.EqualTo(page.AbsoluteUri));
         Assert.That(vm.Header.Value, Is.EqualTo("Original page"));
@@ -1692,15 +2054,26 @@ public class WebBrowserDownloadTests
         var page = new Uri("https://pixabay.com/videos/ocean-12345/");
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page);
         // Linux reports subframe starts, but no native handler sees the media response.
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false)
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         vm.CompleteNavigation(page, true, false, false);
 
-        if (pageLinkLoading) view.OnNativeNavigationStarted();
+        if (pageLinkLoading)
+            view.OnNativeNavigationStarted();
         var subframe = new WebViewNavigationStartingEventArgs { Request = WebBrowserTabViewModel.BlankPage };
         view.OnNavigationStarted(null, subframe);
-        var media = new WebViewNavigationStartingEventArgs { Request = new Uri("https://cdn.pixabay.com/video/2024/01/01/12345_large.mp4") };
+        var media = new WebViewNavigationStartingEventArgs
+        {
+            Request = new Uri("https://cdn.pixabay.com/video/2024/01/01/12345_large.mp4"),
+        };
         view.OnNavigationStarted(null, media);
         Dispatcher.UIThread.RunJobs();
 
@@ -1724,15 +2097,25 @@ public class WebBrowserDownloadTests
     {
         var page = new Uri("https://pixabay.com/videos/ocean-12345/");
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false)
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         vm.CompleteNavigation(page, true, false, false);
         vm.Address.Value = "https://pixabay.com/videos/download/12345/";
         view.NavigateFromAddress();
         Assert.That(vm.IsLoading.Value, Is.True);
 
-        var redirect = new WebViewNavigationStartingEventArgs { Request = new Uri("https://cdn.pixabay.com/video/2024/01/01/12345_large.mp4") };
+        var redirect = new WebViewNavigationStartingEventArgs
+        {
+            Request = new Uri("https://cdn.pixabay.com/video/2024/01/01/12345_large.mp4"),
+        };
         view.OnNavigationStarted(null, redirect);
         Dispatcher.UIThread.RunJobs();
 
@@ -1751,29 +2134,53 @@ public class WebBrowserDownloadTests
     // The WebKitGTK adapter returns a script's string result without JSON quotes.
     [TestCase("video/mp4", true)]
     [TestCase(null, false)]
-    public void WithoutNativeMediaResponses_AMediaPageWithoutAMediaExtensionOffersADownload(string? contentType, bool offered)
+    public void WithoutNativeMediaResponses_AMediaPageWithoutAMediaExtensionOffersADownload(
+        string? contentType,
+        bool offered
+    )
     {
         var media = new Uri("https://media.example/watch?id=1");
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://media.example/"));
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false,
-            getPageContentType: _ => Task.FromResult<string?>(contentType))
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://media.example/")
+        );
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false,
+            getPageContentType: _ => Task.FromResult<string?>(contentType)
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
         view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = true });
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.EqualTo(offered));
-        if (offered) Assert.That(view.FindControl<TextBlock>("DownloadProgressText")!.Text, Is.EqualTo(media.AbsoluteUri));
+        if (offered)
+            Assert.That(view.FindControl<TextBlock>("DownloadProgressText")!.Text, Is.EqualTo(media.AbsoluteUri));
     }
 
     [AvaloniaTest]
     public void WithoutNativeMediaResponses_ATabsFirstNavigationRedirectedToMediaSettlesIntoADownloadOffer()
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://media.example/download/1/"));
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false)
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://media.example/download/1/")
+        );
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         Assert.That(vm.IsLoading.Value, Is.True);
 
         var redirect = new WebViewNavigationStartingEventArgs { Request = new Uri("https://cdn.example/1.mp4") };
@@ -1791,13 +2198,31 @@ public class WebBrowserDownloadTests
     [AvaloniaTest]
     public void WithoutNativeMediaResponses_APageWhoseTypeCannotBeReadOffersNothing()
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://media.example/"));
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false,
-            getPageContentType: _ => Task.FromException<string?>(new InvalidOperationException("The document was replaced.")))
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://media.example/")
+        );
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false,
+            getPageContentType: _ =>
+                Task.FromException<string?>(new InvalidOperationException("The document was replaced."))
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = new Uri("https://media.example/watch?id=1"), IsSuccess = true });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs
+            {
+                Request = new Uri("https://media.example/watch?id=1"),
+                IsSuccess = true,
+            }
+        );
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.False);
@@ -1807,14 +2232,34 @@ public class WebBrowserDownloadTests
     public void WithoutNativeMediaResponses_AMediaPageCheckedAfterTheNextNavigationStartsOffersNothing()
     {
         var contentType = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://media.example/"));
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false,
-            getPageContentType: _ => contentType.Task)
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://media.example/")
+        );
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false,
+            getPageContentType: _ => contentType.Task
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = new Uri("https://media.example/watch?id=1"), IsSuccess = true });
-        view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = new Uri("https://media.example/next") });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs
+            {
+                Request = new Uri("https://media.example/watch?id=1"),
+                IsSuccess = true,
+            }
+        );
+        view.OnNavigationStarted(
+            null,
+            new WebViewNavigationStartingEventArgs { Request = new Uri("https://media.example/next") }
+        );
         contentType.SetResult("video/webm");
         Dispatcher.UIThread.RunJobs();
 
@@ -1829,9 +2274,16 @@ public class WebBrowserDownloadTests
         var page = new Uri("https://assets.example/sounds/");
         var archive = new Uri("https://assets.example/download/pack.zip");
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page);
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false)
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         vm.CompleteNavigation(page, true, false, false);
         if (typedAddress)
         {
@@ -1858,7 +2310,8 @@ public class WebBrowserDownloadTests
         });
 
         // The file keeps the name WebKit read from the response.
-        view.FindControl<Button>("ConfirmPageDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        view.FindControl<Button>("ConfirmPageDownloadButton")!
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
         Assert.That(options.FileName, Is.EqualTo("Sound pack.zip"));
         view.CloseBrowserPanel();
@@ -1870,13 +2323,17 @@ public class WebBrowserDownloadTests
         using var temporary = new TemporaryDirectory();
         string root = temporary.Path;
         var page = new Uri("https://site.example/page");
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page,
-            new BrowserProfile(Path.Combine(root, "profile.json")));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            page,
+            new BrowserProfile(Path.Combine(root, "profile.json"))
+        );
         using var view = CreateView(vm);
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
         view.DownloadUserAgentProvider = _ => Task.FromResult<string?>("Beutl WebView");
 
         await view.DownloadMediaAsync(new Uri("https://site.example/audio.mp3"), null, page);
@@ -1888,17 +2345,34 @@ public class WebBrowserDownloadTests
     public void WithNativeMediaResponses_ACompletedPageIsNotProbedForMedia()
     {
         bool probed = false;
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://media.example/"));
-        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: true,
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://media.example/")
+        );
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: true,
             getPageContentType: _ =>
             {
                 probed = true;
                 return Task.FromResult<string?>("\"video/webm\"");
-            })
-        { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+            }
+        )
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = new Uri("https://media.example/watch?id=1"), IsSuccess = true });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs
+            {
+                Request = new Uri("https://media.example/watch?id=1"),
+                IsSuccess = true,
+            }
+        );
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(probed, Is.False);
@@ -1907,14 +2381,25 @@ public class WebBrowserDownloadTests
     [AvaloniaTest]
     public void RedirectedMediaDoesNotReenableDismissedPageRequests()
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://original.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://original.example/")
+        );
         using var view = CreateView(vm, includesSubframes: false);
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         view.FindControl<Button>("DismissDownloadStatusButton")!
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = new Uri("https://redirect.example/download") });
+        view.OnNavigationStarted(
+            null,
+            new WebViewNavigationStartingEventArgs { Request = new Uri("https://redirect.example/download") }
+        );
         var redirect = new WebViewNavigationStartingEventArgs { Request = new Uri("https://files.example/movie.mp4") };
         view.OnNavigationStarted(null, redirect);
         Dispatcher.UIThread.RunJobs();
@@ -1938,13 +2423,19 @@ public class WebBrowserDownloadTests
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
-        view.DownloadCookiesProvider = (_, _) => Task.FromResult<IReadOnlyList<Cookie>>(
-            [new("session", "private", "/", "files.example") { Secure = true }]);
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadCookiesProvider = (_, _) =>
+            Task.FromResult<IReadOnlyList<Cookie>>([new("session", "private", "/", "files.example") { Secure = true }]);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
@@ -1954,11 +2445,20 @@ public class WebBrowserDownloadTests
             vm.PrepareNavigationStop();
             view.OnNavigationStopped();
         }
-        else view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = false });
+        else
+            view.OnNavigationCompleted(
+                null,
+                new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = false }
+            );
         Assert.That(vm.IsLoading.Value, Is.False);
         Assert.That(confirm.IsVisible, Is.False);
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         Assert.That(confirm.IsVisible, Is.True);
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -1968,10 +2468,21 @@ public class WebBrowserDownloadTests
         Assert.That(profile.Downloads.Single().Referrer, Is.Null);
 
         completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs
-        { Request = new Uri("https://files.example/page"), IsSuccess = true });
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3"}""" });
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs
+            {
+                Request = new Uri("https://files.example/page"),
+                IsSuccess = true,
+            }
+        );
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -1990,25 +2501,29 @@ public class WebBrowserDownloadTests
         string root = temporary.Path;
         bool hasCommittedInitial = scenario != "uncommitted-stopped";
         var initial = hasCommittedInitial ? new Uri("https://original.example/page") : WebBrowserTabViewModel.BlankPage;
-        var next = scenario == "failed-after-commit"
-            ? new Uri("https://partial.example/page")
-            : new Uri("https://hang.example/");
-        Uri media = scenario == "failed-after-commit"
-            ? new Uri("https://partial.example/media.mp3")
-            : new Uri("https://original.example/media.mp3");
+        var next =
+            scenario == "failed-after-commit"
+                ? new Uri("https://partial.example/page")
+                : new Uri("https://hang.example/");
+        Uri media =
+            scenario == "failed-after-commit"
+                ? new Uri("https://partial.example/media.mp3")
+                : new Uri("https://original.example/media.mp3");
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), initial, profile);
         using var view = CreateView(vm, includesSubframes: true, reportsNavigationCommits: true);
-        if (hasCommittedInitial) view.OnNativeNavigationCommitted(initial);
+        if (hasCommittedInitial)
+            view.OnNativeNavigationCommitted(initial);
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
-        view.DownloadCookiesProvider = (_, _) => Task.FromResult<IReadOnlyList<Cookie>>(
-        [
-            new("session", "private", "/", "original.example") { Secure = true },
-            new("session", "private", "/", "partial.example") { Secure = true }
-        ]);
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadCookiesProvider = (_, _) =>
+            Task.FromResult<IReadOnlyList<Cookie>>([
+                new("session", "private", "/", "original.example") { Secure = true },
+                new("session", "private", "/", "partial.example") { Secure = true },
+            ]);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
 
@@ -2025,14 +2540,22 @@ public class WebBrowserDownloadTests
         }
         else
         {
-            view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = false });
+            view.OnNavigationCompleted(
+                null,
+                new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = false }
+            );
         }
 
         Assert.That(vm.IsLoading.Value, Is.False);
         Assert.That(vm.CurrentUri, Is.EqualTo(next));
 
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = $$"""{"kind":"beutl-download","url":"{{media.AbsoluteUri}}","referrerPolicy":"origin"}""" });
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = $$"""{"kind":"beutl-download","url":"{{media.AbsoluteUri}}","referrerPolicy":"origin"}""",
+            }
+        );
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
@@ -2043,9 +2566,10 @@ public class WebBrowserDownloadTests
         {
             "uncommitted-stopped" => null,
             "failed-after-commit" => next,
-            _ => initial
+            _ => initial,
         };
-        Uri? expectedReferrer = expectedDocument == null ? null : new Uri(expectedDocument.GetLeftPart(UriPartial.Authority) + "/");
+        Uri? expectedReferrer =
+            expectedDocument == null ? null : new Uri(expectedDocument.GetLeftPart(UriPartial.Authority) + "/");
         Assert.Multiple(() =>
         {
             Assert.That(handler.Referrer, Is.EqualTo(expectedReferrer));
@@ -2068,9 +2592,10 @@ public class WebBrowserDownloadTests
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
-        view.DownloadCookiesProvider = (_, _) => Task.FromResult<IReadOnlyList<Cookie>>(
-            [new("session", "private", "/", "files.example") { Secure = true }]);
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadCookiesProvider = (_, _) =>
+            Task.FromResult<IReadOnlyList<Cookie>>([new("session", "private", "/", "files.example") { Secure = true }]);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
         var window = new Window { Content = view };
@@ -2088,17 +2613,23 @@ public class WebBrowserDownloadTests
 
             completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var menu = (FAMenuFlyout)view.FindControl<Button>("BrowserMenuButton")!.Flyout!;
-            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Beutl.Language.Strings.BrowserDownloads)
+            menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Beutl.Language.Strings.BrowserDownloads)
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            view.FindControl<ContentControl>("ToolPanelContent")!.GetVisualDescendants().OfType<Button>()
+            view.FindControl<ContentControl>("ToolPanelContent")!
+                .GetVisualDescendants()
+                .OfType<Button>()
                 .Single(button => Equals(ToolTip.GetTip(button), Beutl.Language.Strings.BrowserRetry))
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(handler.CookieHeader, Is.EqualTo("session=private"));
             Assert.That(handler.Referrer, Is.Null);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -2113,7 +2644,8 @@ public class WebBrowserDownloadTests
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), page, profile);
         using var view = CreateView(vm, includesSubframes: false);
         view.OnNativeNavigationCommitted(page);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
         vm.Address.Value = download.AbsoluteUri;
@@ -2137,21 +2669,35 @@ public class WebBrowserDownloadTests
     [AvaloniaTest]
     public void AmbiguousNavigationInvalidatesAnOfferWithoutReenablingDismissedRequests()
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm, includesSubframes: true);
         void Request()
         {
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs
+                {
+                    Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+                }
+            );
             Dispatcher.UIThread.RunJobs();
         }
         Request();
-        view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = new Uri("https://other.example/") });
+        view.OnNavigationStarted(
+            null,
+            new WebViewNavigationStartingEventArgs { Request = new Uri("https://other.example/") }
+        );
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.False);
         Request();
         view.FindControl<Button>("DismissDownloadStatusButton")!
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = new Uri("https://frame.example/") });
+        view.OnNavigationStarted(
+            null,
+            new WebViewNavigationStartingEventArgs { Request = new Uri("https://frame.example/") }
+        );
         Request();
         Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.False);
     }
@@ -2163,16 +2709,34 @@ public class WebBrowserDownloadTests
     [TestCase(true, true)]
     public void PageDownloadRequestsExpireWithTheirDocumentOrContext(bool clearContext, bool queued)
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm, getPageTitle: _ => Task.FromResult<string?>("Page"));
         view.PageScriptRunner = _ => Task.FromResult<string?>("true");
         int optionsOpened = 0;
-        view.DownloadOptionsSelector = (_, _) => { optionsOpened++; return Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(null); };
-        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-        { Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""" });
-        if (!queued) Dispatcher.UIThread.RunJobs();
-        if (clearContext) view.DataContext = null;
-        else view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = new Uri("https://next.example/"), IsSuccess = true });
+        view.DownloadOptionsSelector = (_, _) =>
+        {
+            optionsOpened++;
+            return Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(null);
+        };
+        view.OnWebMessageReceived(
+            null,
+            new WebMessageReceivedEventArgs
+            {
+                Body = """{"kind":"beutl-download","url":"https://files.example/movie.mp4"}""",
+            }
+        );
+        if (!queued)
+            Dispatcher.UIThread.RunJobs();
+        if (clearContext)
+            view.DataContext = null;
+        else
+            view.OnNavigationCompleted(
+                null,
+                new WebViewNavigationCompletedEventArgs { Request = new Uri("https://next.example/"), IsSuccess = true }
+            );
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.False);
@@ -2185,10 +2749,17 @@ public class WebBrowserDownloadTests
     [TestCase(true)]
     public void PageMediaNavigationsAndPopupsAlsoRequireNativeConfirmation(bool popup)
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm, includesSubframes: false);
         int optionsOpened = 0;
-        view.DownloadOptionsSelector = (_, _) => { optionsOpened++; return Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(null); };
+        view.DownloadOptionsSelector = (_, _) =>
+        {
+            optionsOpened++;
+            return Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(null);
+        };
         var media = new Uri("https://files.example/movie.mp4");
         if (popup)
         {
@@ -2214,14 +2785,31 @@ public class WebBrowserDownloadTests
     [TestCase(640)]
     public void PageDownloadNotificationStaysCompactAndKeepsThePageVisible(int width)
     {
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), new Uri("https://page.example/"));
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            new Uri("https://page.example/")
+        );
         using var view = CreateView(vm);
-        var window = new Window { Width = width, Height = 520, Content = view };
+        var window = new Window
+        {
+            Width = width,
+            Height = 520,
+            Content = view,
+        };
         try
         {
             window.Show();
-            view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
-            { Body = new JsonObject { ["kind"] = "beutl-download", ["url"] = "https://files.example/" + new string('a', 500) + ".mp4" }.ToJsonString() });
+            view.OnWebMessageReceived(
+                null,
+                new WebMessageReceivedEventArgs
+                {
+                    Body = new JsonObject
+                    {
+                        ["kind"] = "beutl-download",
+                        ["url"] = "https://files.example/" + new string('a', 500) + ".mp4",
+                    }.ToJsonString(),
+                }
+            );
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
             var status = view.FindControl<Grid>("DownloadStatusPanel")!;
@@ -2232,7 +2820,10 @@ public class WebBrowserDownloadTests
             Assert.That(position.X, Is.GreaterThanOrEqualTo(0));
             Assert.That(position.X + confirm.Bounds.Width, Is.LessThanOrEqualTo(status.Bounds.Width));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -2244,7 +2835,11 @@ public class WebBrowserDownloadTests
     [TestCase("about:blank", true, true)]
     [TestCase("https://page.example/current", false, true)]
     [TestCase("https://page.example/current", true, true)]
-    public async Task TypedMediaDownloadsKeepTheNavigationState(string initialAddress, bool confirm, bool navigationPending = false)
+    public async Task TypedMediaDownloadsKeepTheNavigationState(
+        string initialAddress,
+        bool confirm,
+        bool navigationPending = false
+    )
     {
         using var temporary = new TemporaryDirectory();
         string root = temporary.Path;
@@ -2253,7 +2848,11 @@ public class WebBrowserDownloadTests
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), initialUri, profile);
         var native = new NativeWebView { Source = initialUri };
-        using var view = new WebBrowserTabView(_ => native, () => (true, null, false)) { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(_ => native, () => (true, null, false))
+        {
+            DataContext = vm,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         using var client = new HttpClient(new MediaHandler());
         view.MediaDownloader = new BrowserMediaDownload(client);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2266,11 +2865,13 @@ public class WebBrowserDownloadTests
         };
         vm.CompleteNavigation(initialUri, true, false, false);
         Uri currentUri = navigationPending ? new Uri("https://pending.example/page") : initialUri;
-        if (navigationPending) vm.BeginNavigation(currentUri);
+        if (navigationPending)
+            vm.BeginNavigation(currentUri);
         string header = vm.Header.Value;
         vm.Address.Value = mediaUri.AbsoluteUri;
         view.NavigateFromAddress();
-        if (confirm) await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (confirm)
+            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.That(requested, Is.EqualTo(mediaUri));
         Assert.That(vm.Address.Value, Is.EqualTo(WebBrowserTabViewModel.FormatAddress(currentUri)));
         Assert.That(vm.CurrentUri, Is.EqualTo(currentUri));
@@ -2280,7 +2881,10 @@ public class WebBrowserDownloadTests
         Assert.That(vm.IsLoading.Value, Is.EqualTo(navigationPending));
         if (navigationPending)
         {
-            view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = currentUri, IsSuccess = false });
+            view.OnNavigationCompleted(
+                null,
+                new WebViewNavigationCompletedEventArgs { Request = currentUri, IsSuccess = false }
+            );
             Assert.That(vm.IsLoading.Value, Is.False);
             Assert.That(vm.ErrorMessage.Value, Is.Not.Empty);
             Assert.That(vm.CurrentUri, Is.EqualTo(currentUri));
@@ -2308,10 +2912,24 @@ public class WebBrowserDownloadTests
         string root = temporary.Path;
         var media = new Uri("https://files.example/restored.mp4");
         var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()), WebBrowserTabViewModel.BlankPage, profile);
+        using var vm = new WebBrowserTabViewModel(
+            new BrowserEditorContext(new Scene()),
+            WebBrowserTabViewModel.BlankPage,
+            profile
+        );
         vm.ReadFromJson(new JsonObject { ["source"] = media.AbsoluteUri });
         var native = new NativeWebView();
-        using var view = new WebBrowserTabView(uri => { native.Source = uri; return native; }, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri =>
+            {
+                native.Source = uri;
+                return native;
+            },
+            () => (true, null, false)
+        )
+        {
+            OpensPageDownloadOptionsDirectly = false,
+        };
         using var client = new HttpClient(new MediaHandler());
         view.MediaDownloader = new BrowserMediaDownload(client);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2324,7 +2942,8 @@ public class WebBrowserDownloadTests
         };
         view.DataContext = vm;
         Dispatcher.UIThread.RunJobs();
-        if (confirm) await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (confirm)
+            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.That(requested, Is.EqualTo(media));
         Assert.That(native.Source, Is.EqualTo(WebBrowserTabViewModel.BlankPage));
         Assert.That(vm.CurrentUri, Is.EqualTo(native.Source));
@@ -2355,7 +2974,12 @@ public class WebBrowserDownloadTests
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
         const string readme = "<p align=\"center\">\n  <img src=\"logo.png\">\n</p>\n\n# Beutl\n";
         var source = new GeneratedDownloadSource("README.md", readme);
-        var window = new Window { Width = 320, Height = 600, Content = view };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 600,
+            Content = view,
+        };
         try
         {
             window.Show();
@@ -2370,10 +2994,13 @@ public class WebBrowserDownloadTests
                 Assert.That(vm.IsLoading.Value, Is.False);
             });
             confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
+            var options = (BrowserDownloadOptionsView)
+                view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
             Assert.That(options.FileName, Is.EqualTo("README.md"));
             Assert.That(options.SourceHost, Is.EqualTo("github.com"));
-            options.FindControl<Button>("ConfirmDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            options
+                .FindControl<Button>("ConfirmDownloadButton")!
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             BrowserDownloadRecord record = profile.Downloads.Single();
@@ -2388,7 +3015,10 @@ public class WebBrowserDownloadTests
                 Assert.That(vm.CurrentUri, Is.EqualTo(page));
             });
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -2452,7 +3082,8 @@ public class WebBrowserDownloadTests
         view.OnGeneratedDownloadRequested(null, "report.csv", new GeneratedDownloadSource("report.csv", "a,b"), next);
         view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = true });
         Dispatcher.UIThread.RunJobs();
-        view.FindControl<Button>("ConfirmPageDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        view.FindControl<Button>("ConfirmPageDownloadButton")!
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.That(offered, Is.EqualTo(next));
     }
@@ -2522,7 +3153,10 @@ public class WebBrowserDownloadTests
         view.OnGeneratedDownloadRequested(embedded, "invoice.pdf", new GeneratedDownloadSource("invoice.pdf", "%PDF"));
         Dispatcher.UIThread.RunJobs();
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
-        Assert.That(ToolTip.GetTip(view.FindControl<TextBlock>("DownloadStatusText")!), Is.EqualTo(embedded.AbsoluteUri));
+        Assert.That(
+            ToolTip.GetTip(view.FindControl<TextBlock>("DownloadStatusText")!),
+            Is.EqualTo(embedded.AbsoluteUri)
+        );
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Multiple(() =>
@@ -2539,13 +3173,19 @@ public class WebBrowserDownloadTests
 
         public bool IsGenerated => true;
 
-        public Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress, CancellationToken cancellationToken)
+        public Task<string> SaveAsync(
+            string directory,
+            IProgress<(long Received, long? Total)>? progress,
+            CancellationToken cancellationToken
+        )
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
             string staged = Path.Combine(directory, ".staging", "response");
             Directory.CreateDirectory(Path.GetDirectoryName(staged)!);
             File.WriteAllText(staged, content);
-            return Task.FromResult(BrowserMediaDownload.PublishGeneratedFile(staged, directory, name, cancellationToken));
+            return Task.FromResult(
+                BrowserMediaDownload.PublishGeneratedFile(staged, directory, name, cancellationToken)
+            );
         }
 
         public void Dispose() => IsDisposed = true;
@@ -2558,12 +3198,23 @@ public class WebBrowserDownloadTests
 
         public string? RequestMethod => method;
 
-        public async Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress, CancellationToken cancellationToken)
+        public async Task<string> SaveAsync(
+            string directory,
+            IProgress<(long Received, long? Total)>? progress,
+            CancellationToken cancellationToken
+        )
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
             Saves++;
             await using var input = new MemoryStream([1, 2, 3]);
-            return await BrowserMediaDownload.SaveAsync(input, directory, name, progress, cancellationToken, input.Length);
+            return await BrowserMediaDownload.SaveAsync(
+                input,
+                directory,
+                name,
+                progress,
+                cancellationToken,
+                input.Length
+            );
         }
 
         public void Dispose() => IsDisposed = true;
@@ -2573,7 +3224,10 @@ public class WebBrowserDownloadTests
     {
         internal int Requests { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Requests++;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Gone) { RequestMessage = request });
@@ -2582,11 +3236,16 @@ public class WebBrowserDownloadTests
 
     private sealed class MediaHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             var content = new ByteArrayContent([1, 2, 3]);
             content.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request }
+            );
         }
     }
 
@@ -2596,44 +3255,67 @@ public class WebBrowserDownloadTests
         internal string? CookieHeader { get; private set; }
         internal string? UserAgent { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Referrer = request.Headers.Referrer;
             CookieHeader = request.Headers.TryGetValues("Cookie", out var cookies) ? string.Join("; ", cookies) : null;
-            UserAgent = request.Headers.TryGetValues("User-Agent", out var userAgents) ? string.Join(" ", userAgents) : null;
+            UserAgent = request.Headers.TryGetValues("User-Agent", out var userAgents)
+                ? string.Join(" ", userAgents)
+                : null;
             var content = new ByteArrayContent([1, 2, 3]);
             content.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request }
+            );
         }
     }
 
     private sealed class DownloadTestDecoder : IDecoderInfo
     {
         public string Name => "Browser download tests";
+
         public IEnumerable<string> VideoExtensions() => [".mp4"];
+
         public IEnumerable<string> AudioExtensions() => [".mp3"];
+
         public MediaReader? Open(string file, MediaOptions options) => null;
     }
 
     private sealed class ArchiveHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             // An empty ZIP archive: only its end-of-central-directory record.
             var content = new ByteArrayContent([0x50, 0x4B, 0x05, 0x06, .. new byte[18]]);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = content });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = content }
+            );
         }
     }
 
     private sealed class SvgHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             var content = new StringContent("<svg xmlns='http://www.w3.org/2000/svg'/>");
             content.Headers.ContentType = new MediaTypeHeaderValue("image/svg+xml");
-            content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileName = "image.svg" };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = content });
+            content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+            {
+                FileName = "image.svg",
+            };
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = content }
+            );
         }
     }
 }

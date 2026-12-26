@@ -20,7 +20,8 @@ public sealed class RenderTargetSnapshotReadbackFailureTests
 
         Assert.That(
             () => target.Snapshot().Dispose(),
-            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(ReadbackFailureMessage));
+            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(ReadbackFailureMessage)
+        );
     }
 
     [Test]
@@ -30,7 +31,8 @@ public sealed class RenderTargetSnapshotReadbackFailureTests
 
         Assert.That(
             () => target.SnapshotAlpha().Dispose(),
-            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(ReadbackFailureMessage));
+            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(ReadbackFailureMessage)
+        );
     }
 
     [Test]
@@ -60,14 +62,16 @@ public sealed class RenderTargetSnapshotReadbackFailureTests
 
         Assert.That(
             () => target.SnapshotInto(destination),
-            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(ReadbackFailureMessage));
+            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(ReadbackFailureMessage)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 destination.IsDisposed,
                 Is.False,
-                "the destination belongs to the caller, who keeps it whether the readback succeeded or not");
+                "the destination belongs to the caller, who keeps it whether the readback succeeded or not"
+            );
             Assert.That(destination.SKBitmap.Handle, Is.Not.EqualTo(IntPtr.Zero));
         });
     }

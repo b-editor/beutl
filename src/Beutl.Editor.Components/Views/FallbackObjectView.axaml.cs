@@ -25,7 +25,8 @@ public partial class FallbackObjectView : UserControl
         // The JSON editor opens and closes like the editors in the property tab, and starts closed without any motion.
         ExpandTransitionHelper.Attach(editJsonToggle, jsonSaveButton);
         ExpandTransitionHelper.Attach(editJsonToggle, jsonTextBox);
-        editJsonToggle.GetObservable(ToggleButton.IsCheckedProperty)
+        editJsonToggle
+            .GetObservable(ToggleButton.IsCheckedProperty)
             .Where(v => v == true)
             .Subscribe(_ => BindJsonText());
 
@@ -58,8 +59,7 @@ public partial class FallbackObjectView : UserControl
 
     private void BindJsonText()
     {
-        if (DataContext is IFallbackObjectViewModel viewModel
-            && _textBindingRevoker == null)
+        if (DataContext is IFallbackObjectViewModel viewModel && _textBindingRevoker == null)
         {
             _textBindingRevoker = jsonTextBox.Bind(TextBox.TextProperty, viewModel.GetJsonString().ToBinding());
         }

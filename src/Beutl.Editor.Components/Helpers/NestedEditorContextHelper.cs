@@ -9,7 +9,8 @@ public static class NestedEditorContextHelper
     public static void AcceptChildren(
         IPropertyEditorContextVisitor visitor,
         IPropertyEditorContext? group,
-        IPropertiesEditorViewModel? properties)
+        IPropertiesEditorViewModel? properties
+    )
     {
         group?.Accept(visitor);
         if (properties != null)
@@ -44,8 +45,7 @@ public static class NestedEditorContextHelper
 
     public static void ReadEditorArray(JsonObject json, string key, IEnumerable<IJsonSerializable?> editors)
     {
-        if (json.TryGetPropertyValue(key, out JsonNode? propsNode)
-            && propsNode is JsonArray propsArray)
+        if (json.TryGetPropertyValue(key, out JsonNode? propsNode) && propsNode is JsonArray propsArray)
         {
             foreach ((JsonNode? node, IJsonSerializable? context) in propsArray.Zip(editors))
             {
@@ -61,7 +61,8 @@ public static class NestedEditorContextHelper
         JsonObject json,
         ReactivePropertySlim<bool> isExpanded,
         IPropertiesEditorViewModel? properties,
-        IJsonSerializable? group = null)
+        IJsonSerializable? group = null
+    )
     {
         ReadNestedJson(json, isExpanded, () => properties, () => group);
     }
@@ -71,28 +72,31 @@ public static class NestedEditorContextHelper
         JsonObject json,
         ReactivePropertySlim<bool> isExpanded,
         Func<IPropertiesEditorViewModel?> properties,
-        Func<IJsonSerializable?> group)
+        Func<IJsonSerializable?> group
+    )
     {
         try
         {
-            if (json.TryGetPropertyValue("IsExpanded", out JsonNode? isExpandedNode)
-                && isExpandedNode is JsonValue isExpandedValue)
+            if (
+                json.TryGetPropertyValue("IsExpanded", out JsonNode? isExpandedNode)
+                && isExpandedNode is JsonValue isExpandedValue
+            )
             {
                 isExpanded.Value = (bool)isExpandedValue;
             }
 
             properties()?.ReadFromJson(json);
 
-            if (group() is { } groupContext
+            if (
+                group() is { } groupContext
                 && json.TryGetPropertyValue("Group", out JsonNode? groupNode)
-                && groupNode is JsonObject groupJson)
+                && groupNode is JsonObject groupJson
+            )
             {
                 groupContext.ReadFromJson(groupJson);
             }
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     // Reads nested JSON for editors whose child properties are created lazily on first expansion.
@@ -100,7 +104,8 @@ public static class NestedEditorContextHelper
     internal static JsonObject? ReadLazyNestedJson(
         JsonObject json,
         ReactivePropertySlim<bool> isExpanded,
-        Func<IPropertiesEditorViewModel?> properties)
+        Func<IPropertiesEditorViewModel?> properties
+    )
     {
         ReadNestedJson(json, isExpanded, properties, () => null);
         return properties() is null && (json.Count > 1 || (json.Count == 1 && !json.ContainsKey("IsExpanded")))
@@ -112,7 +117,8 @@ public static class NestedEditorContextHelper
         JsonObject json,
         bool isExpanded,
         IPropertiesEditorViewModel? properties,
-        JsonObject? pendingChildJson)
+        JsonObject? pendingChildJson
+    )
     {
         if (properties is not null)
         {
@@ -132,16 +138,15 @@ public static class NestedEditorContextHelper
                 }
             }
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     public static void WriteNestedJson(
         JsonObject json,
         bool isExpanded,
         IPropertiesEditorViewModel? properties,
-        IJsonSerializable? group = null)
+        IJsonSerializable? group = null
+    )
     {
         try
         {
@@ -155,9 +160,7 @@ public static class NestedEditorContextHelper
                 json["Group"] = groupJson;
             }
         }
-        catch
-        {
-        }
+        catch { }
     }
 }
 
@@ -165,7 +168,5 @@ public sealed record ChildVisitor(IServiceProvider Owner) : IServiceProvider, IP
 {
     public object? GetService(Type serviceType) => Owner.GetService(serviceType);
 
-    public void Visit(IPropertyEditorContext context)
-    {
-    }
+    public void Visit(IPropertyEditorContext context) { }
 }

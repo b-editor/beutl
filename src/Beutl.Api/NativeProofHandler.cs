@@ -3,7 +3,8 @@
 namespace Beutl.Api;
 
 // Wrap the supplied client so existing transports, test handlers and streaming behavior are retained.
-internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse?> currentAuthentication, Uri origin) : HttpMessageHandler
+internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse?> currentAuthentication, Uri origin)
+    : HttpMessageHandler
 {
     internal static readonly HttpRequestOptionsKey<string> ProofKey = new("Beutl.DPoP.PrivateKey");
     internal static readonly HttpRequestOptionsKey<bool> TokenRequest = new("Beutl.OAuth.TokenRequest");
@@ -34,7 +35,10 @@ internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse
         }
     }
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken
+    )
     {
         using var forwarded = new HttpRequestMessage(request.Method, request.RequestUri)
         {
@@ -42,8 +46,10 @@ internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse
             Version = request.Version,
             VersionPolicy = request.VersionPolicy,
         };
-        foreach (var header in request.Headers) forwarded.Headers.TryAddWithoutValidation(header.Key, header.Value);
-        foreach (var option in request.Options) forwarded.Options.Set(new HttpRequestOptionsKey<object?>(option.Key), option.Value);
+        foreach (var header in request.Headers)
+            forwarded.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        foreach (var option in request.Options)
+            forwarded.Options.Set(new HttpRequestOptionsKey<object?>(option.Key), option.Value);
         try
         {
             bool tokenRequest = request.Options.TryGetValue(TokenRequest, out bool value) && value;
@@ -53,23 +59,35 @@ internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse
             {
                 // Keep the key captured with the request's token across a concurrent refresh.
                 AuthResponse? auth = s_requestAuthentication.Value;
-                if (auth?.Token != authorization.Parameter) auth = currentAuthentication();
+                if (auth?.Token != authorization.Parameter)
+                    auth = currentAuthentication();
                 if (auth is not null && auth.Token == authorization.Parameter)
                     privateKey ??= auth.DpopPrivateKey;
-                if (privateKey is null) throw new InvalidOperationException("The device key for this token is unavailable.");
+                if (privateKey is null)
+                    throw new InvalidOperationException("The device key for this token is unavailable.");
             }
             if (privateKey is not null)
             {
                 Uri uri = request.RequestUri ?? throw new InvalidOperationException("Missing request URI.");
                 if (uri.GetLeftPart(UriPartial.Authority) != origin.GetLeftPart(UriPartial.Authority))
                     throw new InvalidOperationException("Device credentials cannot be sent to another server.");
-                if (tokenRequest) forwarded.Headers.Authorization = null;
+                if (tokenRequest)
+                    forwarded.Headers.Authorization = null;
                 forwarded.Headers.Remove("DPoP");
-                string proof = await NativeProofKey.SignAsync(privateKey, request.Method, uri,
-                    tokenRequest ? null : authorization?.Parameter, cancellationToken).ConfigureAwait(false);
+                string proof = await NativeProofKey
+                    .SignAsync(
+                        privateKey,
+                        request.Method,
+                        uri,
+                        tokenRequest ? null : authorization?.Parameter,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
                 forwarded.Headers.TryAddWithoutValidation("DPoP", proof);
             }
-            return await transport.SendAsync(forwarded, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            return await transport
+                .SendAsync(forwarded, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {

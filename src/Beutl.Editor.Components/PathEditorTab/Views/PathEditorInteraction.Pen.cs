@@ -15,9 +15,13 @@ internal sealed partial class PathEditorInteraction
     private void PressPen(PointerPressedEventArgs e, PathFigure figure, Thumb? thumb, Point point)
     {
         BtlPoint explicitStart = figure.StartPoint.Evaluate(Composition);
-        if (_penEnd != null && figure.Segments.Count > 0 && !explicitStart.IsInvalid
+        if (
+            _penEnd != null
+            && figure.Segments.Count > 0
+            && !explicitStart.IsInvalid
             && !PathPointDragBehavior.IsClosed(Context!, figure)
-            && ((Vector)(point - Screen(explicitStart))).SquaredLength <= HitRadius * HitRadius)
+            && ((Vector)(point - Screen(explicitStart))).SquaredLength <= HitRadius * HitRadius
+        )
         {
             CloseAtExplicitStart(figure, explicitStart);
             e.Handled = true;
@@ -25,12 +29,20 @@ internal sealed partial class PathEditorInteraction
         }
         if (thumb?.DataContext is PathSegment endpoint && !thumb.Classes.Contains("control"))
         {
-            if (_penEnd != null && explicitStart.IsInvalid && ReferenceEquals(endpoint, figure.Segments.FirstOrDefault())
-                && figure.Segments.Count > 1 && !PathPointDragBehavior.IsClosed(Context!, figure))
+            if (
+                _penEnd != null
+                && explicitStart.IsInvalid
+                && ReferenceEquals(endpoint, figure.Segments.FirstOrDefault())
+                && figure.Segments.Count > 1
+                && !PathPointDragBehavior.IsClosed(Context!, figure)
+            )
             {
                 CloseImplicitPath(figure, endpoint);
             }
-            else if (ReferenceEquals(endpoint, figure.Segments.LastOrDefault()) && !PathPointDragBehavior.IsClosed(Context!, figure))
+            else if (
+                ReferenceEquals(endpoint, figure.Segments.LastOrDefault())
+                && !PathPointDragBehavior.IsClosed(Context!, figure)
+            )
             {
                 _penEnd = endpoint;
                 SelectOnly(endpoint);
@@ -55,7 +67,8 @@ internal sealed partial class PathEditorInteraction
     {
         // Reject the whole operation before touching geometry or clearing the
         // pen state when the closing edge cannot preserve its inputs.
-        if (!CanCloseExplicitPath(figure)) return;
+        if (!CanCloseExplicitPath(figure))
+            return;
         Mutate(() =>
         {
             // An explicit start owns the existing first edge. A curved
@@ -63,8 +76,13 @@ internal sealed partial class PathEditorInteraction
             if (_outgoing is { } outgoing)
             {
                 BtlPoint last = PathEditingOperations.EndPoint(figure, figure.Segments.Count - 1).Evaluate(Composition);
-                figure.Segments.Add(PathEditingOperations.Cubic(outgoing,
-                    PathEditingOperations.Lerp(last, explicitStart, 2f / 3), explicitStart));
+                figure.Segments.Add(
+                    PathEditingOperations.Cubic(
+                        outgoing,
+                        PathEditingOperations.Lerp(last, explicitStart, 2f / 3),
+                        explicitStart
+                    )
+                );
             }
             figure.IsClosed.Value = true;
         });
@@ -73,15 +91,18 @@ internal sealed partial class PathEditorInteraction
 
     private void CloseImplicitPath(PathFigure figure, PathSegment endpoint)
     {
-        if (!CanCloseImplicitPath(figure)) return;
+        if (!CanCloseImplicitPath(figure))
+            return;
         Mutate(() =>
         {
             if (figure.Segments[0] is CubicBezierSegment closing)
             {
                 // The first segment is the closing edge for implicit-start
                 // figures. Keep its identity and any untouched handle data.
-                if (_outgoing is { } outgoing) closing.ControlPoint1.Value = outgoing;
-                if (_firstIncoming is { } incoming) closing.ControlPoint2.Value = incoming;
+                if (_outgoing is { } outgoing)
+                    closing.ControlPoint1.Value = outgoing;
+                if (_firstIncoming is { } incoming)
+                    closing.ControlPoint2.Value = incoming;
             }
             else if (figure.Segments[0] is LineSegment && (_firstIncoming != null || _outgoing != null))
             {
@@ -89,7 +110,9 @@ internal sealed partial class PathEditorInteraction
                 BtlPoint first = endpoint.GetEndPoint().Evaluate(Composition);
                 figure.Segments[0] = PathEditingOperations.Cubic(
                     _outgoing ?? PathEditingOperations.Lerp(last, first, 1f / 3),
-                    _firstIncoming ?? PathEditingOperations.Lerp(last, first, 2f / 3), first);
+                    _firstIncoming ?? PathEditingOperations.Lerp(last, first, 2f / 3),
+                    first
+                );
             }
             figure.IsClosed.Value = true;
         });
@@ -100,9 +123,12 @@ internal sealed partial class PathEditorInteraction
     {
         // New controls are static. Do not sample a driven edge start into
         // them, whether it is the explicit start or a previous endpoint.
-        var startProperty = figure.Segments.Count == 0
-            ? figure.StartPoint : PathEditingOperations.EndPoint(figure, figure.Segments.Count - 1);
-        if (!PathEditingOperations.IsStatic(startProperty)) return;
+        var startProperty =
+            figure.Segments.Count == 0
+                ? figure.StartPoint
+                : PathEditingOperations.EndPoint(figure, figure.Segments.Count - 1);
+        if (!PathEditingOperations.IsStatic(startProperty))
+            return;
         BtlPoint previous = startProperty.Evaluate(Composition);
         _penPoint = local;
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && figure.Segments.Count > 0 && !previous.IsInvalid)
@@ -119,8 +145,11 @@ internal sealed partial class PathEditorInteraction
         }
         else
         {
-            _penSegment = PathEditingOperations.Cubic(_outgoing ?? PathEditingOperations.Lerp(previous, _penPoint, 1f / 3),
-                PathEditingOperations.Lerp(previous, _penPoint, 2f / 3), _penPoint);
+            _penSegment = PathEditingOperations.Cubic(
+                _outgoing ?? PathEditingOperations.Lerp(previous, _penPoint, 1f / 3),
+                PathEditingOperations.Lerp(previous, _penPoint, 2f / 3),
+                _penPoint
+            );
             _penEnd = _penSegment;
             figure.Segments.Add(_penSegment);
         }
@@ -132,22 +161,30 @@ internal sealed partial class PathEditorInteraction
 
     private bool CanCloseExplicitPath(PathFigure figure) =>
         PathEditingOperations.IsStatic(figure.IsClosed)
-        && (_outgoing == null || PathEditingOperations.IsStatic(figure.StartPoint)
-            && PathEditingOperations.IsStatic(PathEditingOperations.EndPoint(figure, figure.Segments.Count - 1)));
+        && (
+            _outgoing == null
+            || PathEditingOperations.IsStatic(figure.StartPoint)
+                && PathEditingOperations.IsStatic(PathEditingOperations.EndPoint(figure, figure.Segments.Count - 1))
+        );
 
     private bool CanCloseImplicitPath(PathFigure figure)
     {
-        if (!PathEditingOperations.IsStatic(figure.IsClosed)) return false;
-        if (_outgoing == null && _firstIncoming == null) return true;
-        if (!PathEditingOperations.IsStatic(figure.StartPoint)
+        if (!PathEditingOperations.IsStatic(figure.IsClosed))
+            return false;
+        if (_outgoing == null && _firstIncoming == null)
+            return true;
+        if (
+            !PathEditingOperations.IsStatic(figure.StartPoint)
             || !PathEditingOperations.IsStatic(figure.Segments[0].GetEndPoint())
-            || !PathEditingOperations.IsStatic(PathEditingOperations.EndPoint(figure, figure.Segments.Count - 1))) return false;
+            || !PathEditingOperations.IsStatic(PathEditingOperations.EndPoint(figure, figure.Segments.Count - 1))
+        )
+            return false;
         return figure.Segments[0] switch
         {
             LineSegment => true,
             CubicBezierSegment cubic => (_outgoing == null || PathEditingOperations.IsStatic(cubic.ControlPoint1))
                 && (_firstIncoming == null || PathEditingOperations.IsStatic(cubic.ControlPoint2)),
-            _ => false
+            _ => false,
         };
     }
 }

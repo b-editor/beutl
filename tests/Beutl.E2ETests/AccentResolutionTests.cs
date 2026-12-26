@@ -38,8 +38,11 @@ public class AccentResolutionTests
         Assert.Multiple(() =>
         {
             Assert.That(normalized, Is.EqualTo(Colors.White), "the accent Beutl paints is opaque");
-            Assert.That(AccentResolution.ResolveForegroundOn(normalized!.Value), Is.EqualTo(Colors.Black),
-                "black is right against the opaque white it now actually paints");
+            Assert.That(
+                AccentResolution.ResolveForegroundOn(normalized!.Value),
+                Is.EqualTo(Colors.Black),
+                "black is right against the opaque white it now actually paints"
+            );
         });
     }
 
@@ -70,7 +73,10 @@ public class AccentResolutionTests
         Assert.Multiple(() =>
         {
             Assert.That(Token(resources, "TextOnAccentFillColorPrimary"), Is.EqualTo(Color.FromArgb(0xFF, 0, 0, 0)));
-            Assert.That(Token(resources, "TextOnAccentFillColorSelectedText"), Is.EqualTo(Color.FromArgb(0xFF, 0, 0, 0)));
+            Assert.That(
+                Token(resources, "TextOnAccentFillColorSelectedText"),
+                Is.EqualTo(Color.FromArgb(0xFF, 0, 0, 0))
+            );
             Assert.That(Token(resources, "TextOnAccentFillColorSecondary"), Is.EqualTo(Color.FromArgb(0xC5, 0, 0, 0)));
         });
     }
@@ -95,7 +101,11 @@ public class AccentResolutionTests
     {
         var resources = new ResourceDictionary();
         AccentResolution.ApplyTextOnAccent(resources, Color.FromRgb(0x25, 0x63, 0xEB));
-        Assert.That(resources.ContainsKey("TextOnAccentFillColorPrimary"), Is.True, "precondition: the tokens were written");
+        Assert.That(
+            resources.ContainsKey("TextOnAccentFillColorPrimary"),
+            Is.True,
+            "precondition: the tokens were written"
+        );
 
         AccentResolution.ApplyTextOnAccent(resources, null);
 

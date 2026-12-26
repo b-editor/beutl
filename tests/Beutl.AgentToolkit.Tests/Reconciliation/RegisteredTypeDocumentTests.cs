@@ -23,8 +23,9 @@ namespace Beutl.AgentToolkit.Tests.Reconciliation;
 [TestFixture]
 public sealed class RegisteredTypeDocumentTests
 {
-    private static IEnumerable<TestCaseData> Types()
-        => TestRegisteredTypes.All()
+    private static IEnumerable<TestCaseData> Types() =>
+        TestRegisteredTypes
+            .All()
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .Select(type => new TestCaseData(type).SetArgDisplayNames(type.Name));
 
@@ -36,15 +37,24 @@ public sealed class RegisteredTypeDocumentTests
         EditTools tools = session.CreateEditTools();
         Placement placement = Place(type);
 
-        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: placement.Patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
+            patch: placement.Patch,
+            schemaVersion: SchemaVersion.Current
+        );
 
-        Assert.That(apply.IsSuccess, Is.True,
-            $"{apply.Error?.Message} If a document puts an object of this type somewhere else, teach Place() where.");
+        Assert.That(
+            apply.IsSuccess,
+            Is.True,
+            $"{apply.Error?.Message} If a document puts an object of this type somewhere else, teach Place() where."
+        );
         object actual = placement.Find(scene);
         Assert.That(actual, Is.TypeOf(type));
-        Assert.That(Describe(actual), Is.EqualTo(Describe(Activator.CreateInstance(type)!)),
+        Assert.That(
+            Describe(actual),
+            Is.EqualTo(Describe(Activator.CreateInstance(type)!)),
             "Writing only the $type did not create what the constructor does. Fix how the applier populates a new object "
-            + "of this type.");
+                + "of this type."
+        );
     }
 
     [TestCaseSource(nameof(Types))]
@@ -53,7 +63,10 @@ public sealed class RegisteredTypeDocumentTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        ToolResult<ApplyEditResponse> insert = tools.ApplyEdit(patch: Place(type).Patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> insert = tools.ApplyEdit(
+            patch: Place(type).Patch,
+            schemaVersion: SchemaVersion.Current
+        );
         Assert.That(insert.IsSuccess, Is.True, insert.Error?.Message);
         JsonObject document = session.Documents.Read(scene);
         CoreObject[] before = [.. scene.EnumerateAllChildren<CoreObject>()];
@@ -68,10 +81,12 @@ public sealed class RegisteredTypeDocumentTests
             Assert.That(session.History.PeekUndo(), Is.SameAs(recorded), "The write was recorded in the history.");
             Assert.That(session.Documents.Read(scene).ToJsonString(), Is.EqualTo(document.ToJsonString()));
             Assert.That(
-                before.Except<CoreObject>(scene.EnumerateAllChildren<CoreObject>(), ReferenceEqualityComparer.Instance)
+                before
+                    .Except<CoreObject>(scene.EnumerateAllChildren<CoreObject>(), ReferenceEqualityComparer.Instance)
                     .Select(item => item.GetType().Name),
                 Is.Empty,
-                "Replaced");
+                "Replaced"
+            );
         });
     }
 
@@ -87,14 +102,16 @@ public sealed class RegisteredTypeDocumentTests
 
         if (type == typeof(SceneMarker))
         {
-            return new(new JsonObject { [nameof(Scene.Markers)] = new JsonArray(Discriminated(type)) },
-                scene => scene.Markers.Single());
+            return new(new JsonObject { [nameof(Scene.Markers)] = new JsonArray(Discriminated(type)) }, scene =>
+                scene.Markers.Single()
+            );
         }
 
         if (type == typeof(SceneInput))
         {
-            return new(new JsonObject { [nameof(Scene.Inputs)] = new JsonArray(Discriminated(type)) },
-                scene => scene.Inputs.Single());
+            return new(new JsonObject { [nameof(Scene.Inputs)] = new JsonArray(Discriminated(type)) }, scene =>
+                scene.Inputs.Single()
+            );
         }
 
         if (type == typeof(ElementMarker))
@@ -118,7 +135,11 @@ public sealed class RegisteredTypeDocumentTests
             return new(Elements(NewElement(animated)), scene =>
             {
                 var rect = (RectShape)scene.Children.Single().Objects.Single();
-                return ((KeyFrame<float>)((KeyFrameAnimation<float>)rect.Opacity.GetKeyFrameAnimation()!).KeyFrames.Single()).Easing.Value;
+                return (
+                    (KeyFrame<float>)((KeyFrameAnimation<float>)rect.Opacity.GetKeyFrameAnimation()!).KeyFrames.Single()
+                )
+                    .Easing
+                    .Value;
             });
         }
 
@@ -134,7 +155,8 @@ public sealed class RegisteredTypeDocumentTests
             JsonObject graph = Discriminated(typeof(NodeGraphDrawable));
             graph["Model"] = new JsonObject { ["Nodes"] = new JsonArray(Discriminated(type)) };
             return new(Elements(NewElement(graph)), scene =>
-                ((NodeGraphDrawable)scene.Children.Single().Objects.Single()).Model.Value!.Nodes.Single());
+                ((NodeGraphDrawable)scene.Children.Single().Objects.Single()).Model.Value!.Nodes.Single()
+            );
         }
 
         return PlaceObject(type);
@@ -167,9 +189,10 @@ public sealed class RegisteredTypeDocumentTests
 
         Type root = path.Count > 0 ? path[0].Holder : type;
         // A flow operator takes its input from the PortalObject before it.
-        JsonObject element = typeof(IFlowOperator).IsAssignableFrom(root) && root != typeof(PortalObject)
-            ? NewElement(Discriminated(typeof(PortalObject)), node)
-            : NewElement(node);
+        JsonObject element =
+            typeof(IFlowOperator).IsAssignableFrom(root) && root != typeof(PortalObject)
+                ? NewElement(Discriminated(typeof(PortalObject)), node)
+                : NewElement(node);
 
         return new(Elements(element), scene =>
         {
@@ -187,7 +210,8 @@ public sealed class RegisteredTypeDocumentTests
     private static (Type Holder, string Property, bool IsList)? FindHolder(Type type, HashSet<Type> seen)
     {
         object instance = Activator.CreateInstance(type)!;
-        IEnumerable<Type> holders = TestRegisteredTypes.All()
+        IEnumerable<Type> holders = TestRegisteredTypes
+            .All()
             .Where(holder => holder.IsAssignableTo(typeof(EngineObject)) && !seen.Contains(holder))
             .OrderBy(holder => holder.IsAssignableTo(typeof(Drawable)) || holder.IsAssignableTo(typeof(Sound)) ? 0 : 1)
             // A plain shape is the simplest holder, so it is tried first.

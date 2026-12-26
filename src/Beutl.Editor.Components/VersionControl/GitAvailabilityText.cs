@@ -14,14 +14,14 @@ internal static class GitAvailabilityText
             GitAvailabilityState.VersionTooOld => string.Format(
                 CultureInfo.CurrentCulture,
                 Strings.VersionControl_GitTooOldFormat,
-                availability.Version?.ToString() ?? "—"),
+                availability.Version?.ToString() ?? "—"
+            ),
             _ => Strings.VersionControl_GitNotInstalled,
         };
-        string installMessage = OperatingSystem.IsWindows()
-            ? Strings.VersionControl_InstallGitWindows
-            : OperatingSystem.IsMacOS()
-                ? Strings.VersionControl_InstallGitMacOS
-                : Strings.VersionControl_InstallGitLinux;
+        string installMessage =
+            OperatingSystem.IsWindows() ? Strings.VersionControl_InstallGitWindows
+            : OperatingSystem.IsMacOS() ? Strings.VersionControl_InstallGitMacOS
+            : Strings.VersionControl_InstallGitLinux;
         return $"{stateMessage}\n\n{installMessage}";
     }
 }

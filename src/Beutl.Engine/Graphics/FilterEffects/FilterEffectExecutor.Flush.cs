@@ -35,9 +35,8 @@ public sealed partial class FilterEffectExecutor
         paint?.ImageFilter = Builder.GetFilter();
 
         int count = CurrentTargets.Count;
-        Span<FlushTarget?> plan = count <= StackFlushPlanLimit
-            ? stackalloc FlushTarget?[StackFlushPlanLimit]
-            : new FlushTarget?[count];
+        Span<FlushTarget?> plan =
+            count <= StackFlushPlanLimit ? stackalloc FlushTarget?[StackFlushPlanLimit] : new FlushTarget?[count];
         plan = plan[..count];
         CustomFilterEffectOptions options = callbackOptions.GetValueOrDefault();
         bool alignToDeviceGrid = options.HasFlag(CustomFilterEffectOptions.KeepsPlacement);
@@ -61,8 +60,13 @@ public sealed partial class FilterEffectExecutor
     /// positional - slot <c>i</c> answers for the target at index <c>i</c> - which is what lets
     /// materialization read it while removing entries from the list it was measured against.
     /// </remarks>
-    private void PlanFlush(Span<FlushTarget?> plan, bool hasFilter, bool alignToDeviceGrid, bool reuseRasters,
-        bool keepDeviceFootprint)
+    private void PlanFlush(
+        Span<FlushTarget?> plan,
+        bool hasFilter,
+        bool alignToDeviceGrid,
+        bool reuseRasters,
+        bool keepDeviceFootprint
+    )
     {
         for (int i = 0; i < plan.Length; i++)
         {
@@ -73,8 +77,10 @@ public sealed partial class FilterEffectExecutor
             // Re-clamp against the physical runtime footprint. A retained raster can be wider than
             // semantic Bounds after a custom effect moves or shrinks the target.
             Rect allocationBounds = hasFilter ? target.OriginalBounds : target.Bounds;
-            if (RenderScaleUtilities.IsEmptyBounds(allocationBounds)
-                || !RenderScaleUtilities.IsAllocatableBounds(allocationBounds))
+            if (
+                RenderScaleUtilities.IsEmptyBounds(allocationBounds)
+                || !RenderScaleUtilities.IsAllocatableBounds(allocationBounds)
+            )
                 continue;
 
             FlushTarget flushTarget = ResolveFlushTarget(target, hasFilter, keepDeviceFootprint);
@@ -91,27 +97,34 @@ public sealed partial class FilterEffectExecutor
         EffectTarget target,
         FlushTarget flushTarget,
         bool hasFilter,
-        bool alignToDeviceGrid)
+        bool alignToDeviceGrid
+    )
     {
         // A buffer laid on the device grid covers every pixel the bounds touch, which a fractional origin can widen
         // by one.
         bool aligned = AlignsToDeviceGrid(target, hasFilter, alignToDeviceGrid);
         bool exactFootprint = aligned || hasFilter || flushTarget.KeepDeviceFootprint;
-        Rect budgetBounds = hasFilter && !aligned
-            ? ResolveDeviceRoundingSource(target, flushTarget)
-            : exactFootprint ? target.Bounds : new Rect(default, target.Bounds.Size);
+        Rect budgetBounds =
+            hasFilter && !aligned ? ResolveDeviceRoundingSource(target, flushTarget)
+            : exactFootprint ? target.Bounds
+            : new Rect(default, target.Bounds.Size);
         BufferDimensionBudget budget = Budget;
         float fit = exactFootprint
             ? budget.ClampWorkingScaleToExactFootprint(
                 budgetBounds.Translate(target.Allocation.DeviceGridOffset),
-                WorkingScale)
+                WorkingScale
+            )
             : budget.ClampWorkingScale(budgetBounds, WorkingScale);
         if (fit >= WorkingScale)
             return;
 
         s_logger.LogWarning(
             "Working scale clamped {From} -> {To} to keep an effect buffer within the {Limit} px GPU axis limit (bounds {Bounds}).",
-            WorkingScale, fit, budget.MaxDimension, budgetBounds);
+            WorkingScale,
+            fit,
+            budget.MaxDimension,
+            budgetBounds
+        );
         WorkingScale = fit;
     }
 
@@ -122,7 +135,8 @@ public sealed partial class FilterEffectExecutor
         SKPaint? paint,
         bool hasFilter,
         bool alignToDeviceGrid,
-        bool reuseRasters)
+        bool reuseRasters
+    )
     {
         // Only a flush that lays its targets on the device grid returns where it put them.
         List<TargetPlacement>? placements = null;
@@ -161,12 +175,7 @@ public sealed partial class FilterEffectExecutor
                 continue;
             }
 
-            FlushGeometry geometry = ResolveFlushGeometry(
-                target,
-                flushTarget,
-                w,
-                hasFilter,
-                alignToDeviceGrid);
+            FlushGeometry geometry = ResolveFlushGeometry(target, flushTarget, w, hasFilter, alignToDeviceGrid);
             if (geometry.DeviceBounds.Width == 0 || geometry.DeviceBounds.Height == 0)
             {
                 // Bounds with a zero extent have nothing to render either.
@@ -181,7 +190,8 @@ public sealed partial class FilterEffectExecutor
                 w,
                 geometry.DeviceBounds,
                 geometry.DeviceGridOffset,
-                geometry.PreserveImperativeRasterPlacement);
+                geometry.PreserveImperativeRasterPlacement
+            );
             if (newTarget is null)
             {
                 ReportRefusedFlushBuffer(target, i, geometry.DeviceBounds, w, flushTarget.PhysicalBounds);
@@ -215,11 +225,13 @@ public sealed partial class FilterEffectExecutor
         // allocator), so never reach it: delivery fails fast, preview drops the target.
         s_logger.LogWarning(
             "Effect flush buffer allocation failed (non-allocatable bounds {Bounds}); preview drops this target, delivery render fails fast.",
-            allocationBounds);
+            allocationBounds
+        );
         DropUnflushableTarget(
             target,
             index,
-            $"Effect flush buffer allocation failed (non-allocatable bounds {allocationBounds}).");
+            $"Effect flush buffer allocation failed (non-allocatable bounds {allocationBounds})."
+        );
     }
 
     /// <summary>Reports a flush buffer the allocator would not give.</summary>
@@ -228,16 +240,22 @@ public sealed partial class FilterEffectExecutor
         int index,
         PixelRect deviceBounds,
         float w,
-        Rect physicalBounds)
+        Rect physicalBounds
+    )
     {
         // The layer would silently vanish from the output otherwise — make the failure visible.
         s_logger.LogWarning(
             "Effect flush buffer allocation failed ({Width}x{Height} px, w {WorkingScale}, bounds {Bounds}); preview drops this target, delivery render fails fast.",
-            deviceBounds.Width, deviceBounds.Height, w, physicalBounds);
+            deviceBounds.Width,
+            deviceBounds.Height,
+            w,
+            physicalBounds
+        );
         DropUnflushableTarget(
             target,
             index,
-            $"Effect flush buffer allocation failed ({deviceBounds.Width}x{deviceBounds.Height} px, w {w}, bounds {physicalBounds}).");
+            $"Effect flush buffer allocation failed ({deviceBounds.Width}x{deviceBounds.Height} px, w {w}, bounds {physicalBounds})."
+        );
     }
 
     /// <summary>Reports a target that cannot be flushed, and takes it out of the chain.</summary>
@@ -261,13 +279,14 @@ public sealed partial class FilterEffectExecutor
         Vector DeviceGridOffset,
         Rect RasterBounds,
         Rect Bounds,
-        bool PreserveImperativeRasterPlacement);
+        bool PreserveImperativeRasterPlacement
+    );
 
     /// <summary>The bounds of a target's content before a flush, and of the whole pixels the flush laid it on.</summary>
     internal readonly record struct TargetPlacement(Rect Content, Rect Aligned)
     {
-        public TargetPlacement Union(TargetPlacement other)
-            => new(Content.Union(other.Content), Aligned.Union(other.Aligned));
+        public TargetPlacement Union(TargetPlacement other) =>
+            new(Content.Union(other.Content), Aligned.Union(other.Aligned));
     }
 
     /// <summary>Where a flush laid each target's content on the device grid.</summary>
@@ -288,8 +307,10 @@ public sealed partial class FilterEffectExecutor
         /// </remarks>
         public Rect Restore(Rect bounds)
         {
-            if ((Join(bounds, whole: true) ?? Join(bounds, whole: false) ?? Join(bounds: null, whole: false))
-                is not { } placement)
+            if (
+                (Join(bounds, whole: true) ?? Join(bounds, whole: false) ?? Join(bounds: null, whole: false))
+                is not { } placement
+            )
             {
                 return bounds;
             }
@@ -320,20 +341,26 @@ public sealed partial class FilterEffectExecutor
             return joined;
         }
 
-        private static bool Holds(Rect outer, Rect inner)
-            => AtOrBefore(outer.Left, inner.Left) && AtOrBefore(outer.Top, inner.Top)
-                && AtOrBefore(inner.Right, outer.Right) && AtOrBefore(inner.Bottom, outer.Bottom);
+        private static bool Holds(Rect outer, Rect inner) =>
+            AtOrBefore(outer.Left, inner.Left)
+            && AtOrBefore(outer.Top, inner.Top)
+            && AtOrBefore(inner.Right, outer.Right)
+            && AtOrBefore(inner.Bottom, outer.Bottom);
 
         private static bool AtOrBefore(float edge, float other) => edge <= other || SameEdge(edge, other);
 
-        private static bool SameEdge(float edge, float other)
-            => MathF.Abs(edge - other) <= EdgeTolerance * MathF.Max(1f, MathF.Max(MathF.Abs(edge), MathF.Abs(other)));
+        private static bool SameEdge(float edge, float other) =>
+            MathF.Abs(edge - other) <= EdgeTolerance * MathF.Max(1f, MathF.Max(MathF.Abs(edge), MathF.Abs(other)));
 
-        private static float Start(float edge, float aligned, float content)
-            => SameEdge(edge, aligned) ? content : edge < aligned ? edge + (content - aligned) : edge;
+        private static float Start(float edge, float aligned, float content) =>
+            SameEdge(edge, aligned) ? content
+            : edge < aligned ? edge + (content - aligned)
+            : edge;
 
-        private static float End(float edge, float aligned, float content)
-            => SameEdge(edge, aligned) ? content : edge > aligned ? edge - (aligned - content) : edge;
+        private static float End(float edge, float aligned, float content) =>
+            SameEdge(edge, aligned) ? content
+            : edge > aligned ? edge - (aligned - content)
+            : edge;
     }
 
     /// <summary>
@@ -346,53 +373,49 @@ public sealed partial class FilterEffectExecutor
     /// target that keeps an imperative placement and has no pending chain to draw is already where an effect drew
     /// it, and is flushed at its bounds as before.
     /// </remarks>
-    private static bool AlignsToDeviceGrid(EffectTarget target, bool hasFilter, bool alignToDeviceGrid)
-        => alignToDeviceGrid && (hasFilter || !target.PreserveImperativeRasterPlacement);
+    private static bool AlignsToDeviceGrid(EffectTarget target, bool hasFilter, bool alignToDeviceGrid) =>
+        alignToDeviceGrid && (hasFilter || !target.PreserveImperativeRasterPlacement);
 
     private FlushGeometry ResolveFlushGeometry(
         EffectTarget target,
         FlushTarget flushTarget,
         float w,
         bool hasFilter,
-        bool alignToDeviceGrid)
+        bool alignToDeviceGrid
+    )
     {
         if (AlignsToDeviceGrid(target, hasFilter, alignToDeviceGrid))
         {
             PixelRect alignedDeviceBounds = CustomFilterEffectContext.DeviceBufferBounds(
-                target.Bounds.Translate(target.Allocation.DeviceGridOffset), w);
-            Rect alignedBounds = alignedDeviceBounds
-                .ToRect(w)
-                .Translate(-target.Allocation.DeviceGridOffset);
+                target.Bounds.Translate(target.Allocation.DeviceGridOffset),
+                w
+            );
+            Rect alignedBounds = alignedDeviceBounds.ToRect(w).Translate(-target.Allocation.DeviceGridOffset);
             return new FlushGeometry(
                 alignedDeviceBounds,
                 target.Allocation.DeviceGridOffset,
                 alignedBounds,
                 alignedBounds,
-                PreserveImperativeRasterPlacement: true);
+                PreserveImperativeRasterPlacement: true
+            );
         }
 
         bool preserveImperativeRasterPlacement = !hasFilter && !flushTarget.KeepDeviceFootprint;
         Vector allocationGridOffset = preserveImperativeRasterPlacement
             ? _settings.DeviceGridOffset ?? default
             : target.Allocation.DeviceGridOffset;
-        Rect deviceRoundingSource = hasFilter
-            ? ResolveDeviceRoundingSource(target, flushTarget)
-            : target.Bounds;
+        Rect deviceRoundingSource = hasFilter ? ResolveDeviceRoundingSource(target, flushTarget) : target.Bounds;
         PixelRect canonicalDeviceBounds = CustomFilterEffectContext.DeviceBufferBounds(
-            deviceRoundingSource.Translate(allocationGridOffset), w);
+            deviceRoundingSource.Translate(allocationGridOffset),
+            w
+        );
         PixelRect deviceBounds;
         Vector outputDeviceGridOffset;
         if (preserveImperativeRasterPlacement)
         {
-            (int width, int height) = CustomFilterEffectContext.DeviceBufferSize(
-                target.Bounds,
-                w);
-            deviceBounds = new PixelRect(
-                canonicalDeviceBounds.Position,
-                new PixelSize(width, height));
-            outputDeviceGridOffset = deviceBounds
-                .ToRect(w)
-                .Position - target.Bounds.Position;
+            (int width, int height) = CustomFilterEffectContext.DeviceBufferSize(target.Bounds, w);
+            deviceBounds = new PixelRect(canonicalDeviceBounds.Position, new PixelSize(width, height));
+            outputDeviceGridOffset = deviceBounds.ToRect(w).Position - target.Bounds.Position;
         }
         else
         {
@@ -406,11 +429,10 @@ public sealed partial class FilterEffectExecutor
         return new FlushGeometry(
             deviceBounds,
             outputDeviceGridOffset,
-            deviceBounds
-                .ToRect(w)
-                .Translate(-outputDeviceGridOffset),
+            deviceBounds.ToRect(w).Translate(-outputDeviceGridOffset),
             target.Bounds,
-            preserveImperativeRasterPlacement);
+            preserveImperativeRasterPlacement
+        );
     }
 
     /// <summary>Draws the target, through the pending Skia chain, into its freshly allocated buffer.</summary>
@@ -420,37 +442,43 @@ public sealed partial class FilterEffectExecutor
         FlushTarget flushTarget,
         in FlushGeometry geometry,
         SKPaint? paint,
-        float w)
+        float w
+    )
     {
         try
         {
             Vector rasterTranslation = DeviceGridAlignment.ResolveRasterTranslation(
                 geometry.DeviceBounds,
                 geometry.DeviceGridOffset,
-                w);
+                w
+            );
             using ImmediateCanvas canvas = _settings.CreateCanvas(
                 destination.RenderTarget!,
                 w,
-                geometry.RasterBounds.Size);
+                geometry.RasterBounds.Size
+            );
             canvas.Clear();
             // The chain runs at the input's origin and InputBounds moves the result into place, unless it reads
             // positions in the coordinates of the bounds. Then the chain runs in those, with the input where they put it.
             Point anchor = flushTarget.InputOrigin is null ? flushTarget.InputBounds.Position : default;
             Point origin = flushTarget.InputOrigin ?? default;
-            using (canvas.PushTransform(
-                       Matrix.CreateTranslation(
-                           anchor.X + rasterTranslation.X,
-                           anchor.Y + rasterTranslation.Y)))
+            using (
+                canvas.PushTransform(
+                    Matrix.CreateTranslation(anchor.X + rasterTranslation.X, anchor.Y + rasterTranslation.Y)
+                )
+            )
             // The layer must be bounded by the content being filtered. Without explicit
             // bounds Skia sizes the filter's layer from the clip and samples the area
             // outside the drawn content, which is uninitialized device memory — a blur
             // (DropShadow, Blur) then pulls those undefined values into the result as NaN.
-            using (paint != null
-                       ? canvas.PushFilterLayer(paint, new Rect(origin, flushTarget.InputBounds.Size))
-                       : default)
-            using (flushTarget.InputOrigin is null
-                       ? default
-                       : canvas.PushTransform(Matrix.CreateTranslation(origin.X, origin.Y)))
+            using (
+                paint != null ? canvas.PushFilterLayer(paint, new Rect(origin, flushTarget.InputBounds.Size)) : default
+            )
+            using (
+                flushTarget.InputOrigin is null
+                    ? default
+                    : canvas.PushTransform(Matrix.CreateTranslation(origin.X, origin.Y))
+            )
             {
                 source.Draw(canvas);
             }
@@ -487,7 +515,11 @@ public sealed partial class FilterEffectExecutor
         {
             s_logger.LogWarning(
                 "Working scale clamped {From} -> {To} to keep an effect merge buffer within the {Limit} px GPU axis limit (bounds {Bounds}).",
-                w, fit, budget.MaxDimension, footprint);
+                w,
+                fit,
+                budget.MaxDimension,
+                footprint
+            );
             WorkingScale = w = fit;
         }
 
@@ -499,11 +531,14 @@ public sealed partial class FilterEffectExecutor
         {
             s_logger.LogWarning(
                 "Effect merge buffer allocation failed (bounds {Bounds}, w {WorkingScale}); preview drops the targets, delivery render fails fast.",
-                bounds, w);
+                bounds,
+                w
+            );
             EffectTargetAllocation.FailDeliveryOrDrop(
                 Intent,
                 _settings.RenderTargetLeaseSession,
-                $"Effect merge buffer allocation failed (bounds {bounds}, w {w}).");
+                $"Effect merge buffer allocation failed (bounds {bounds}, w {w})."
+            );
             CurrentTargets.Clear();
             return;
         }
@@ -515,9 +550,14 @@ public sealed partial class FilterEffectExecutor
             canvas.Clear();
             foreach (EffectTarget target in CurrentTargets)
             {
-                using (canvas.PushTransform(Matrix.CreateTranslation(
-                           target.Bounds.X + rasterTranslation.X,
-                           target.Bounds.Y + rasterTranslation.Y)))
+                using (
+                    canvas.PushTransform(
+                        Matrix.CreateTranslation(
+                            target.Bounds.X + rasterTranslation.X,
+                            target.Bounds.Y + rasterTranslation.Y
+                        )
+                    )
+                )
                 {
                     target.Draw(canvas);
                 }
@@ -552,8 +592,12 @@ public sealed partial class FilterEffectExecutor
         {
             // Custom effects can read the buffer in bounds-local coordinates. An ordinary flush can keep
             // the device footprint of effects that rendered partial coverage beyond the logical origin.
-            return new FlushTarget(target.Bounds, target.Bounds, null,
-                KeepDeviceFootprint: keepDeviceFootprint && target.KeepDeviceFootprintOnFlush);
+            return new FlushTarget(
+                target.Bounds,
+                target.Bounds,
+                null,
+                KeepDeviceFootprint: keepDeviceFootprint && target.KeepDeviceFootprintOnFlush
+            );
         }
 
         Rect inputBounds;
@@ -569,60 +613,58 @@ public sealed partial class FilterEffectExecutor
         {
             inputBounds = target.Bounds;
             physicalBounds = target.Placement.RasterBounds.Translate(
-                target.OriginalBounds.Position - target.Bounds.Position);
+                target.OriginalBounds.Position - target.Bounds.Position
+            );
             chainOrigin = target.Bounds.Position;
         }
 
         // Skia bounds callbacks are authored in OriginalBounds' local coordinate space. Keep the
         // union in that space through clamping and device rounding; moving it into global logical
         // coordinates first can erase the extra pixel contributed by a fractional local origin.
-        Rect localSemanticBounds = target.Bounds.Translate(
-            target.OriginalBounds.Position - target.Bounds.Position);
+        Rect localSemanticBounds = target.Bounds.Translate(target.OriginalBounds.Position - target.Bounds.Position);
         return new FlushTarget(
             inputBounds,
-            physicalBounds
-                .Union(target.OriginalBounds)
-                .Union(localSemanticBounds),
-            _pendingChainNeedsBoundsCoordinates ? chainOrigin : null);
+            physicalBounds.Union(target.OriginalBounds).Union(localSemanticBounds),
+            _pendingChainNeedsBoundsCoordinates ? chainOrigin : null
+        );
     }
 
     // The filtered union is built in OriginalBounds' local space, but device rounding must happen once
     // in global space: a locally rounded rect re-anchored by a separately rounded offset cannot reproduce
     // the rounding the semantic device bounds use. The explicit Bounds union keeps containment exact
     // instead of relying on the local round trip being bit-exact in float.
-    private static Rect ResolveDeviceRoundingSource(EffectTarget target, FlushTarget flushTarget)
-        => flushTarget.PhysicalBounds
-            .Translate(target.Bounds.Position - target.OriginalBounds.Position)
+    private static Rect ResolveDeviceRoundingSource(EffectTarget target, FlushTarget flushTarget) =>
+        flushTarget
+            .PhysicalBounds.Translate(target.Bounds.Position - target.OriginalBounds.Position)
             .Union(target.Bounds);
 
-    private static void VerifyFilteredDeviceBounds(
-        EffectTarget target,
-        PixelRect deviceBounds,
-        float density)
+    private static void VerifyFilteredDeviceBounds(EffectTarget target, PixelRect deviceBounds, float density)
     {
         PixelRect semanticDeviceBounds = PixelRect.FromRect(
             target.Bounds.Translate(target.Allocation.DeviceGridOffset),
-            density);
+            density
+        );
         if (!deviceBounds.Contains(semanticDeviceBounds))
         {
             throw new InvalidOperationException(
-                "A filtered physical footprint must contain its semantic device bounds.");
+                "A filtered physical footprint must contain its semantic device bounds."
+            );
         }
     }
 
     private static bool CanReuseEffectItemTarget(EffectTarget target, float density)
     {
-        if (!target.PreserveImperativeRasterPlacement
+        if (
+            !target.PreserveImperativeRasterPlacement
             || target.Placement.Scale.IsUnbounded
             || target.Placement.Scale.Value != density
-            || target.RenderTarget is not { } renderTarget)
+            || target.RenderTarget is not { } renderTarget
+        )
         {
             return false;
         }
 
-        (int width, int height) = CustomFilterEffectContext.DeviceBufferSize(
-            target.Bounds,
-            density);
+        (int width, int height) = CustomFilterEffectContext.DeviceBufferSize(target.Bounds, density);
         return renderTarget.Width == width && renderTarget.Height == height;
     }
 
@@ -634,5 +676,6 @@ public sealed partial class FilterEffectExecutor
         Rect InputBounds,
         Rect PhysicalBounds,
         Point? InputOrigin,
-        bool KeepDeviceFootprint = false);
+        bool KeepDeviceFootprint = false
+    );
 }

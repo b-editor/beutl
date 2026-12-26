@@ -24,8 +24,12 @@ public class CompositionEvaluationServicesTests
 
     private GlobalConfiguration _testConfiguration = new();
 
-    private SceneRenderServices RenderServices
-        => new(TestFonts.Manager, EditorConfig: _testConfiguration.EditorConfig, ProxyConfig: _testConfiguration.ProxyStoreConfig);
+    private SceneRenderServices RenderServices =>
+        new(
+            TestFonts.Manager,
+            EditorConfig: _testConfiguration.EditorConfig,
+            ProxyConfig: _testConfiguration.ProxyStoreConfig
+        );
 
     [Test]
     public void LayerQueriesSeekIndependentlyAndReuseAnActiveLease()
@@ -34,7 +38,9 @@ public class CompositionEvaluationServicesTests
         var shape = new RectShape();
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4) }, Value = { Value = 500 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4) }, Value = { Value = 500 } }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
         Add(scene, shape, 1);
         using var compositor = new SceneCompositor(scene, RenderServices);
@@ -52,7 +58,11 @@ public class CompositionEvaluationServicesTests
             Assert.That(services.ReadLayer(1, time, resources => resources.Single()), Is.SameAs(resource));
             Assert.That(original.Width, Is.EqualTo(100), "A query must not reconcile the active preview's resources.");
             if (previous != null)
-                Assert.That(resource, Is.SameAs(previous), "A released query is reevaluated in place for the next one.");
+                Assert.That(
+                    resource,
+                    Is.SameAs(previous),
+                    "A released query is reevaluated in place for the next one."
+                );
             previous = resource;
             lease.Dispose();
             Assert.That(() => lease.Resources, Throws.TypeOf<ObjectDisposedException>());
@@ -73,7 +83,8 @@ public class CompositionEvaluationServicesTests
         using var compositor = new SceneCompositor(scene, RenderServices);
         compositor.EvaluateGraphics(MediaTime.Zero);
         EngineObject.Resource layer;
-        using (var lease = capture.Services!.EvaluateLayer(1, MediaTime.Zero)) layer = lease.Resources.Single();
+        using (var lease = capture.Services!.EvaluateLayer(1, MediaTime.Zero))
+            layer = lease.Resources.Single();
         compositor.EvaluateGraphics(MediaTime.FromSeconds(1));
         compositor.EvaluateGraphics(MediaTime.FromSeconds(2));
         Assert.That(layer.IsDisposed, Is.False, "A query survives two frames without use.");
@@ -109,9 +120,12 @@ public class CompositionEvaluationServicesTests
         using var compositor = new SceneCompositor(scene, RenderServices);
         compositor.EvaluateGraphics(MediaTime.Zero);
         ICompositionEvaluationServices services = capture.Services!;
-        capture.OnEvaluate = context => context.EvaluationServices!.ReadLayer(0, context.Time, resources => resources.Count);
-        Assert.That(() => services.EvaluateLayer(0, MediaTime.Zero),
-            Throws.InvalidOperationException.With.Message.Contains("Circular composition query"));
+        capture.OnEvaluate = context =>
+            context.EvaluationServices!.ReadLayer(0, context.Time, resources => resources.Count);
+        Assert.That(
+            () => services.EvaluateLayer(0, MediaTime.Zero),
+            Throws.InvalidOperationException.With.Message.Contains("Circular composition query")
+        );
         capture.OnEvaluate = null;
         using var layer = services.EvaluateLayer(0, MediaTime.Zero);
         using var other = new SceneCompositor(scene, RenderServices) { ForceOriginalSource = true };
@@ -161,7 +175,10 @@ public class CompositionEvaluationServicesTests
             Assert.That(reads, Is.EqualTo(1));
             Assert.That(retainedResource!.IsDisposed, Is.False);
         }
-        finally { retained?.Dispose(); }
+        finally
+        {
+            retained?.Dispose();
+        }
         Assert.That(() => retained!.Resources, Throws.TypeOf<ObjectDisposedException>());
         compositor.Dispose();
         Assert.That(retainedResource!.IsDisposed, Is.True);
@@ -185,12 +202,15 @@ public class CompositionEvaluationServicesTests
         int evaluations = 0;
         capture.OnEvaluate = context =>
         {
-            if (++evaluations > 1) throw new InvalidOperationException("active query guard was removed");
+            if (++evaluations > 1)
+                throw new InvalidOperationException("active query guard was removed");
             second.Dispose();
             using var recursive = context.EvaluationServices!.EvaluateLayer(0, MediaTime.Zero);
         };
-        Assert.That(() => services.EvaluateLayer(0, MediaTime.Zero),
-            Throws.InvalidOperationException.With.Message.Contains("Circular composition query"));
+        Assert.That(
+            () => services.EvaluateLayer(0, MediaTime.Zero),
+            Throws.InvalidOperationException.With.Message.Contains("Circular composition query")
+        );
         Assert.That(evaluations, Is.EqualTo(1));
         Assert.That(() => second.Resources, Throws.TypeOf<ObjectDisposedException>());
         capture.OnEvaluate = null;
@@ -206,14 +226,18 @@ public class CompositionEvaluationServicesTests
         int queries = 0;
         capture.OnEvaluate = context =>
         {
-            if (context.Time <= MediaTime.Zero) return;
+            if (context.Time <= MediaTime.Zero)
+                return;
             // Bound the regression on the broken implementation instead of exhausting the stack.
-            if (++queries > 4) throw new InvalidOperationException("cycle guard was reset");
+            if (++queries > 4)
+                throw new InvalidOperationException("cycle guard was reset");
             context.EvaluationServices!.ReadLayer(0, MediaTime.Zero, resources => resources.Count);
         };
         using var compositor = new SceneCompositor(scene, RenderServices);
-        Assert.That(() => compositor.EvaluateGraphics(MediaTime.Zero),
-            Throws.InvalidOperationException.With.Message.Contains("Circular composition query"));
+        Assert.That(
+            () => compositor.EvaluateGraphics(MediaTime.Zero),
+            Throws.InvalidOperationException.With.Message.Contains("Circular composition query")
+        );
         Assert.That(queries, Is.EqualTo(2));
         capture.OnEvaluate = null;
         compositor.EvaluateGraphics(MediaTime.Zero);
@@ -224,7 +248,8 @@ public class CompositionEvaluationServicesTests
         var queried = new List<EngineObject.Resource>();
         capture.OnEvaluate = context =>
         {
-            if (context.Time <= MediaTime.Zero) return;
+            if (context.Time <= MediaTime.Zero)
+                return;
             using var layer = context.EvaluationServices!.EvaluateLayer(1, MediaTime.Zero);
             queried.Add(layer.Resources.Single());
         };
@@ -252,7 +277,8 @@ public class CompositionEvaluationServicesTests
         int audioEvaluations = 0;
         sound.OnEvaluate = context =>
         {
-            if (++audioEvaluations > 4) throw new InvalidOperationException("audio cycle guard was reset");
+            if (++audioEvaluations > 4)
+                throw new InvalidOperationException("audio cycle guard was reset");
             if (throughLayer)
                 context.EvaluationServices!.ReadLayer(0, MediaTime.Zero, resources => resources.Count);
             else
@@ -263,8 +289,10 @@ public class CompositionEvaluationServicesTests
             {
                 using var audio = context.EvaluationServices!.ReadAudio(MediaTime.Zero, duration);
             };
-        Assert.That(() => services.ReadAudio(MediaTime.Zero, duration),
-            Throws.InvalidOperationException.With.Message.Contains("Circular composition query"));
+        Assert.That(
+            () => services.ReadAudio(MediaTime.Zero, duration),
+            Throws.InvalidOperationException.With.Message.Contains("Circular composition query")
+        );
         Assert.That(audioEvaluations, Is.EqualTo(1));
         sound.OnEvaluate = null;
         capture.OnEvaluate = null;
@@ -287,24 +315,33 @@ public class CompositionEvaluationServicesTests
             capture.FilterEffect.Value = new SampleInputEffect { Offsets = [1] };
             capture.OnEvaluate = context =>
             {
-                if (context.Time <= MediaTime.Zero) return;
+                if (context.Time <= MediaTime.Zero)
+                    return;
                 using var audio = context.EvaluationServices!.ReadAudio(MediaTime.Zero, MediaTime.FromSeconds(0.01));
                 Assert.That(audio, Is.Not.Null);
             };
-            using var compositor = new SceneCompositor(scene, RenderServices) { ForceOriginalSource = forceOriginalSource };
+            using var compositor = new SceneCompositor(scene, RenderServices)
+            {
+                ForceOriginalSource = forceOriginalSource,
+            };
             compositor.EvaluateGraphics(MediaTime.Zero);
             Assert.That(sound.PreferProxy, Is.EqualTo(!forceOriginalSource));
             Assert.That(capture.PreferProxy, Is.EqualTo(!forceOriginalSource));
         }
-        finally { _testConfiguration.EditorConfig.PreviewSourceMode.Value = previous; }
+        finally
+        {
+            _testConfiguration.EditorConfig.PreviewSourceMode.Value = previous;
+        }
     }
 
     [Test]
     public void ReusedLayerQueriesKeepOneSubscriptionAndReleaseItWithFailuresAndTheOwner()
     {
         (Scene scene, EvaluationCaptureDrawable capture) = CreateScene();
-        var field = typeof(Hierarchical).GetField("DetachedFromHierarchy",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var field = typeof(Hierarchical).GetField(
+            "DetachedFromHierarchy",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        )!;
         int Subscriptions() => ((Delegate?)field.GetValue(capture))?.GetInvocationList().Length ?? 0;
         int initial = Subscriptions();
         var compositor = new SceneCompositor(scene, RenderServices);
@@ -393,7 +430,14 @@ public class CompositionEvaluationServicesTests
         capture.OnEvaluate = context => graphicsContext = context;
         var sound = new EvaluationCaptureSound { OnEvaluate = context => audioContext = context };
         Add(scene, sound, 1);
-        using var parent = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, EditorConfig: configuration.EditorConfig, ProxyConfig: configuration.ProxyStoreConfig));
+        using var parent = new SceneCompositor(
+            scene,
+            new SceneRenderServices(
+                TestFonts.Manager,
+                EditorConfig: configuration.EditorConfig,
+                ProxyConfig: configuration.ProxyStoreConfig
+            )
+        );
         parent.EvaluateGraphics(MediaTime.Zero);
         CompositionContext source = graphicsContext!;
         SceneCompositor? reference = null;
@@ -440,12 +484,14 @@ public class CompositionEvaluationServicesTests
 
             Assert.That(derived, Is.Not.SameAs(parent));
             Assert.That(derived.Fonts, Is.SameAs(parent.Fonts));
-            foreach (var (mode, preset) in new[]
-            {
-                (PreviewSourceMode.PreferProxy, ProxyPreset.Half),
-                (PreviewSourceMode.ForceOriginal, ProxyPreset.Eighth),
-                (PreviewSourceMode.PreferProxy, ProxyPreset.Eighth),
-            })
+            foreach (
+                var (mode, preset) in new[]
+                {
+                    (PreviewSourceMode.PreferProxy, ProxyPreset.Half),
+                    (PreviewSourceMode.ForceOriginal, ProxyPreset.Eighth),
+                    (PreviewSourceMode.PreferProxy, ProxyPreset.Eighth),
+                }
+            )
             {
                 configuration.EditorConfig.PreviewSourceMode.Value = mode;
                 configuration.ProxyStoreConfig.DefaultPreset.Value = (int)preset;
@@ -475,8 +521,22 @@ public class CompositionEvaluationServicesTests
         (Scene scene, EvaluationCaptureDrawable capture) = CreateScene();
         CompositionContext? current = null;
         capture.OnEvaluate = context => current = context;
-        using var firstParent = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, EditorConfig: first.EditorConfig, ProxyConfig: first.ProxyStoreConfig));
-        using var secondParent = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, EditorConfig: second.EditorConfig, ProxyConfig: second.ProxyStoreConfig));
+        using var firstParent = new SceneCompositor(
+            scene,
+            new SceneRenderServices(
+                TestFonts.Manager,
+                EditorConfig: first.EditorConfig,
+                ProxyConfig: first.ProxyStoreConfig
+            )
+        );
+        using var secondParent = new SceneCompositor(
+            scene,
+            new SceneRenderServices(
+                TestFonts.Manager,
+                EditorConfig: second.EditorConfig,
+                ProxyConfig: second.ProxyStoreConfig
+            )
+        );
         SceneCompositor? nested = null;
         try
         {
@@ -491,7 +551,10 @@ public class CompositionEvaluationServicesTests
             Assert.That(current!.PreferProxy, Is.True);
             Assert.That(current.PreferredProxyPreset, Is.EqualTo(ProxyPreset.Eighth));
         }
-        finally { nested?.Dispose(); }
+        finally
+        {
+            nested?.Dispose();
+        }
     }
 
     private static (Scene, EvaluationCaptureDrawable) CreateScene()
@@ -522,6 +585,7 @@ internal sealed partial class EvaluationCaptureDrawable : Drawable
     public partial class Resource
     {
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
+
         protected override void OnDraw(GraphicsContext2D context) { }
 
         partial void PostReconcile(EvaluationCaptureDrawable obj, CompositionContext context)
@@ -536,14 +600,17 @@ internal sealed partial class EvaluationCaptureDrawable : Drawable
 internal sealed partial class EvaluationCaptureSound : Sound
 {
     public EvaluationCaptureSound() => ScanProperties<EvaluationCaptureSound>();
+
     public bool? PreferProxy { get; private set; }
     public Sound.Resource? LastResource { get; private set; }
     public Action<CompositionContext>? OnEvaluate { get; set; }
+
     public override void Compose(AudioContext context, Sound.Resource resource) { }
 
     public partial class Resource
     {
         public override SoundSource.Resource? GetSoundSource() => null;
+
         partial void PostReconcile(EvaluationCaptureSound obj, CompositionContext context)
         {
             obj.LastResource = this;

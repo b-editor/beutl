@@ -30,9 +30,12 @@ public sealed class SkyboxEditorTests
         var adapter = new SimplePropertyAdapter<Skybox3D?>((SimpleProperty<Skybox3D?>)scene.Skybox, scene);
         var (model, editor) = PropertyEditorTestHost.CreateControl(adapter);
         using var lifetime = model;
-        model.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(HistoryManager), history.History),
-            (typeof(ExtensionProvider), TestShell.Extensions)));
+        model.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(HistoryManager), history.History),
+                (typeof(ExtensionProvider), TestShell.Extensions)
+            )
+        );
         Assert.That(editor, Is.TypeOf<CoreObjectEditor>());
         Assert.That(model.Header, Is.EqualTo(GraphicsStrings.Scene3D_Skybox));
 
@@ -53,25 +56,43 @@ public sealed class SkyboxEditorTests
 
             LibraryItemPickerFlyoutPresenter picker = GetPicker()!;
             var items = picker.Items!;
-            Assert.That(items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
-                Is.EquivalentTo(new[] { typeof(EquirectangularSkybox), typeof(CubemapSkybox), typeof(ProceduralSkybox) }));
+            Assert.That(
+                items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
+                Is.EquivalentTo(
+                    new[] { typeof(EquirectangularSkybox), typeof(CubemapSkybox), typeof(ProceduralSkybox) }
+                )
+            );
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(picker, nameof(SkyboxEditorTests), "type-picker");
 
             picker.SelectedItem = items.Single(item => item.DisplayName == GraphicsStrings.ProceduralSkybox);
-            picker.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
+            picker
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => button.Name == "AcceptButton")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await HeadlessTestHelpers.WaitUntilAsync(() => scene.Skybox.Value is ProceduralSkybox, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => scene.Skybox.Value is ProceduralSkybox,
+                TimeSpan.FromSeconds(10)
+            );
 
             var skyboxModel = (CoreObjectEditorViewModel<Skybox3D>)model;
             skyboxModel.IsExpanded.Value = true;
             Panel content = editor.FindControl<Panel>("content")!;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return content.Opacity == 1 && content.GetVisualDescendants().OfType<PropertyEditor>()
-                    .Any(row => row.Header == GraphicsStrings.ProceduralSkybox_SkyColor && row.IsEffectivelyVisible);
-            }, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return content.Opacity == 1
+                        && content
+                            .GetVisualDescendants()
+                            .OfType<PropertyEditor>()
+                            .Any(row =>
+                                row.Header == GraphicsStrings.ProceduralSkybox_SkyColor && row.IsEffectivelyVisible
+                            );
+                },
+                TimeSpan.FromSeconds(10)
+            );
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(editor, nameof(SkyboxEditorTests), "procedural-properties");
         }
@@ -80,7 +101,10 @@ public sealed class SkyboxEditorTests
             window.Close();
         }
 
-        LibraryItemPickerFlyoutPresenter? GetPicker()
-            => window.OpenedPopups.Select(popup => popup.Child).OfType<LibraryItemPickerFlyoutPresenter>().SingleOrDefault();
+        LibraryItemPickerFlyoutPresenter? GetPicker() =>
+            window
+                .OpenedPopups.Select(popup => popup.Child)
+                .OfType<LibraryItemPickerFlyoutPresenter>()
+                .SingleOrDefault();
     }
 }

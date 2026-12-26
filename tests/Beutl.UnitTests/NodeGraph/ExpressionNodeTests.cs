@@ -17,27 +17,29 @@ public sealed class ExpressionNodeTests
         dispatcher.Thread.IsBackground = true;
         try
         {
-            await dispatcher.InvokeAsync(() =>
-            {
-                var node = new ExpressionNode();
-                node.Expression.Property!.SetValue($"await System.Threading.Tasks.Task.Delay({delay}); 42");
-                var model = new GraphModel();
-                model.Nodes.Add(node);
-                using var snapshot = new GraphSnapshot();
-                snapshot.Build(model, CompositionContext.Default);
+            await dispatcher
+                .InvokeAsync(() =>
+                {
+                    var node = new ExpressionNode();
+                    node.Expression.Property!.SetValue($"await System.Threading.Tasks.Task.Delay({delay}); 42");
+                    var model = new GraphModel();
+                    model.Nodes.Add(node);
+                    using var snapshot = new GraphSnapshot();
+                    snapshot.Build(model, CompositionContext.Default);
 
-                snapshot.Evaluate(CompositionContext.Default);
+                    snapshot.Evaluate(CompositionContext.Default);
 
-                Assert.That(node.ErrorMonitor.Value, Does.Contain("synchronous").And.Contain("await"));
-                var resource = (ExpressionNode.Resource)snapshot.GetResource(snapshot.FindSlotIndex(node))!;
-                Assert.That(resource.Output, Is.Null);
+                    Assert.That(node.ErrorMonitor.Value, Does.Contain("synchronous").And.Contain("await"));
+                    var resource = (ExpressionNode.Resource)snapshot.GetResource(snapshot.FindSlotIndex(node))!;
+                    Assert.That(resource.Output, Is.Null);
 
-                node.Expression.Property.SetValue("21 * 2");
-                snapshot.Evaluate(CompositionContext.Default);
+                    node.Expression.Property.SetValue("21 * 2");
+                    snapshot.Evaluate(CompositionContext.Default);
 
-                Assert.That(node.ErrorMonitor.Value, Is.Null);
-                Assert.That(resource.Output, Is.EqualTo(42));
-            }).WaitAsync(TimeSpan.FromSeconds(10));
+                    Assert.That(node.ErrorMonitor.Value, Is.Null);
+                    Assert.That(resource.Output, Is.EqualTo(42));
+                })
+                .WaitAsync(TimeSpan.FromSeconds(10));
 
             await dispatcher.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
         }

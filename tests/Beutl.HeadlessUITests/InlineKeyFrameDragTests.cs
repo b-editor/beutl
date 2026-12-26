@@ -23,7 +23,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class InlineKeyFrameDragTests
 {
-    public enum DragEnd { CaptureLoss, Playback, Escape, Undo }
+    public enum DragEnd
+    {
+        CaptureLoss,
+        Playback,
+        Escape,
+        Undo,
+    }
 
     [AvaloniaTest]
     [TestCase(DragEnd.CaptureLoss, false)]
@@ -33,7 +39,9 @@ public class InlineKeyFrameDragTests
     [TestCase(DragEnd.CaptureLoss, true)]
     [TestCase(DragEnd.Escape, true)]
     public async Task Capture_loss_and_playback_keep_an_inline_keyframe_drag_and_Escape_and_Undo_revert_it(
-        DragEnd end, bool shift)
+        DragEnd end,
+        bool shift
+    )
     {
         using GraphScope graph = await GraphScope.CreateAsync();
         var editor = (EditViewModel)graph.Model.EditorContext;
@@ -43,7 +51,9 @@ public class InlineKeyFrameDragTests
         timeline.Options.Value = timeline.Options.Value with { Scale = 1, Offset = System.Numerics.Vector2.Zero };
         var property = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
         timeline.AttachInline(property, element);
-        InlineAnimationLayerViewModel inline = timeline.Inlines.Single(item => ReferenceEquals(item.Property, property));
+        InlineAnimationLayerViewModel inline = timeline.Inlines.Single(item =>
+            ReferenceEquals(item.Property, property)
+        );
         editor.HistoryManager.ExecuteInTransaction(() => element.Name.Value = "earlier", "Earlier");
         int undoCount = editor.HistoryManager.UndoCount;
         var view = new TimelineTabView { DataContext = timeline };
@@ -52,14 +62,26 @@ public class InlineKeyFrameDragTests
         try
         {
             HeadlessTestHelpers.Render(3);
-            InlineAnimationLayer layer = view.GetVisualDescendants().OfType<InlineAnimationLayer>()
+            InlineAnimationLayer layer = view.GetVisualDescendants()
+                .OfType<InlineAnimationLayer>()
                 .Single(item => ReferenceEquals(item.DataContext, inline));
-            AvaloniaPath key = layer.GetVisualDescendants().OfType<AvaloniaPath>()
-                .Single(item => item.DataContext is InlineKeyFrameViewModel { Model: var model } && model == graph.First);
+            AvaloniaPath key = layer
+                .GetVisualDescendants()
+                .OfType<AvaloniaPath>()
+                .Single(item =>
+                    item.DataContext is InlineKeyFrameViewModel { Model: var model } && model == graph.First
+                );
             IPointer? pointer = null;
-            key.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
-                RoutingStrategies.Bubble, handledEventsToo: true);
-            Point press = key.TranslatePoint(new Point(key.Bounds.Width / 2, key.Bounds.Height / 2), graph.Window)!.Value;
+            key.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            Point press = key.TranslatePoint(
+                new Point(key.Bounds.Width / 2, key.Bounds.Height / 2),
+                graph.Window
+            )!.Value;
             Assert.That(graph.HitTest(press), Is.SameAs(key));
             // 150 px per second: move the first key from 0.5 s to 0.9 s.
             Point moved = press + new Vector(60, 0);
@@ -103,7 +125,11 @@ public class InlineKeyFrameDragTests
                 Assert.That(graph.First.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(kept ? 0.9 : 0.5)));
                 Assert.That(graph.Second.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(kept && shift ? 1.9 : 1.5)));
                 Assert.That(firstModel.Left.Value, Is.EqualTo(graph.First.KeyTime.Value.TimeToPixel(1)).Within(0.0001));
-                Assert.That(element.Name.Value, Is.EqualTo("earlier"), "Undo during the drag leaves earlier history alone.");
+                Assert.That(
+                    element.Name.Value,
+                    Is.EqualTo("earlier"),
+                    "Undo during the drag leaves earlier history alone."
+                );
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + (kept ? 1 : 0)));
                 Assert.That(editor.HistoryManager.IsEditing, Is.False);
             });

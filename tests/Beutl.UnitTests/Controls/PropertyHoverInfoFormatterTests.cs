@@ -10,13 +10,23 @@ public class PropertyHoverInfoFormatterTests
     [Test]
     public void Format_CombinesDescriptionTypeAndRange()
     {
-        string? text = PropertyHoverInfoFormatter.Format(typeof(float), "Rectangle width",
-            [new RangeAttribute(0, 100)]);
-
-        Assert.That(text, Is.EqualTo(string.Join(Environment.NewLine,
+        string? text = PropertyHoverInfoFormatter.Format(
+            typeof(float),
             "Rectangle width",
-            string.Format(Strings.PropertyHover_Type, "float"),
-            string.Format(Strings.PropertyHover_Range, 0, 100))));
+            [new RangeAttribute(0, 100)]
+        );
+
+        Assert.That(
+            text,
+            Is.EqualTo(
+                string.Join(
+                    Environment.NewLine,
+                    "Rectangle width",
+                    string.Format(Strings.PropertyHover_Type, "float"),
+                    string.Format(Strings.PropertyHover_Range, 0, 100)
+                )
+            )
+        );
     }
 
     [Test]
@@ -30,8 +40,11 @@ public class PropertyHoverInfoFormatterTests
     [Test]
     public void Format_FormatsTypedRangeBounds()
     {
-        string? text = PropertyHoverInfoFormatter.Format(typeof(Beutl.Graphics.Size), null,
-            [new RangeAttribute(typeof(Beutl.Graphics.Size), "0,0", "max,max")]);
+        string? text = PropertyHoverInfoFormatter.Format(
+            typeof(Beutl.Graphics.Size),
+            null,
+            [new RangeAttribute(typeof(Beutl.Graphics.Size), "0,0", "max,max")]
+        );
 
         Assert.That(text, Does.Contain(string.Format(Strings.PropertyHover_Range, "0,0", "max,max")));
     }

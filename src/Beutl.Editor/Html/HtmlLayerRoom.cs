@@ -7,7 +7,14 @@
 /// <param name="To">The layer that the file puts it on.</param>
 /// <param name="Stays">Whether the reading of the file has left it where it is, at the time it had.</param>
 /// <param name="IsHeld">Whether it stays there whatever is in the way: it is locked, or a person has just put it there.</param>
-internal readonly record struct HtmlClipMove(HtmlClipLayerInput Clip, bool IsSound, int? From, int To, bool Stays, bool IsHeld = false);
+internal readonly record struct HtmlClipMove(
+    HtmlClipLayerInput Clip,
+    bool IsSound,
+    int? From,
+    int To,
+    bool Stays,
+    bool IsHeld = false
+);
 
 /// <summary>An element of the scene that is not of the composition, or whose clip has left the file.</summary>
 /// <param name="Start">The start in seconds.</param>
@@ -48,7 +55,10 @@ internal readonly record struct HtmlClipNeighbor(double Start, double End, int L
 /// The clips that no room could be made for, as something locked would have had to move. They stay where they are, or have no layer.
 /// </param>
 internal sealed record HtmlLayerRoom(
-    IReadOnlyDictionary<string, int> Clips, IReadOnlyDictionary<int, int> Shifts, IReadOnlySet<string> Blocked)
+    IReadOnlyDictionary<string, int> Clips,
+    IReadOnlyDictionary<int, int> Shifts,
+    IReadOnlySet<string> Blocked
+)
 {
     /// <param name="clips">All the clips of the composition.</param>
     /// <param name="leaving">
@@ -68,7 +78,8 @@ internal sealed record HtmlLayerRoom(
         IEnumerable<int> taken,
         IReadOnlySet<int> locked,
         IReadOnlySet<int> held,
-        int pageLayer)
+        int pageLayer
+    )
     {
         ArgumentNullException.ThrowIfNull(clips);
         ArgumentNullException.ThrowIfNull(leaving);
@@ -87,8 +98,18 @@ internal sealed record HtmlLayerRoom(
                 // They stay where they are, and the others go around them. A new clip gets no element, and is in nobody's way.
                 clips =
                 [
-                    .. clips.Where(move => move.From is not null || !stuck.Contains(move))
-                        .Select(move => stuck.Contains(move) ? move with { To = move.From!.Value, Stays = true, IsHeld = true } : move),
+                    .. clips
+                        .Where(move => move.From is not null || !stuck.Contains(move))
+                        .Select(move =>
+                            stuck.Contains(move)
+                                ? move with
+                                {
+                                    To = move.From!.Value,
+                                    Stays = true,
+                                    IsHeld = true,
+                                }
+                                : move
+                        ),
                 ];
             }
             else if (stack.FindPassed() is { Count: > 0 } passed)
@@ -110,23 +131,33 @@ internal sealed record HtmlLayerRoom(
         IEnumerable<int> taken,
         IReadOnlySet<int> locked,
         IReadOnlySet<int> held,
-        int pageLayer)
+        int pageLayer
+    )
     {
         // From the clip that is painted first, so that what a clip paints over has its place when it gets its own.
-        private readonly Place[] _places = [.. clips.OrderBy(clip => clip.Clip, HtmlClipLayers.PaintOrder).Select(clip => new Place(clip))];
+        private readonly Place[] _places =
+        [
+            .. clips.OrderBy(clip => clip.Clip, HtmlClipLayers.PaintOrder).Select(clip => new Place(clip)),
+        ];
 
         // The layer that what was on each layer is on now.
-        private readonly Dictionary<int, int> _now = clips.Where(clip => clip.Stays).Select(clip => clip.To)
+        private readonly Dictionary<int, int> _now = clips
+            .Where(clip => clip.Stays)
+            .Select(clip => clip.To)
             .Concat(neighbors.Select(neighbor => neighbor.Layer))
             .Concat(taken)
             .Distinct()
             .ToDictionary(layer => layer);
 
         // The layers that stay and have no element that is seen.
-        private readonly HashSet<int> _heldUnseen = [.. held.Except(neighbors.Where(neighbor => !neighbor.IsSound).Select(neighbor => neighbor.Layer))];
+        private readonly HashSet<int> _heldUnseen =
+        [
+            .. held.Except(neighbors.Where(neighbor => !neighbor.IsSound).Select(neighbor => neighbor.Layer)),
+        ];
 
-        public Dictionary<string, int> Moved
-            => _places.Where(place => place.IsSet && !place.Move.Stays)
+        public Dictionary<string, int> Moved =>
+            _places
+                .Where(place => place.IsSet && !place.Move.Stays)
                 .ToDictionary(place => place.Move.Clip.Key, place => place.Layer, StringComparer.Ordinal);
 
         public Dictionary<int, int> Shifts => _now.Where(entry => entry.Key != entry.Value).ToDictionary();
@@ -155,13 +186,18 @@ internal sealed record HtmlLayerRoom(
         /// <summary>
         /// The clips that stayed and are under one now that they are painted over, as that has gone around an element. They cannot stay.
         /// </summary>
-        public HashSet<HtmlClipMove> FindPassed()
-            =>
+        public HashSet<HtmlClipMove> FindPassed() =>
             [
                 .. _places
-                    .Where(place => place.Move is { Stays: true, IsHeld: false, IsSound: false }
-                        && _places.Any(other => other is { IsSet: true, Move: { Stays: false, IsSound: false } }
-                            && place.PlaysWith(other) && place.PaintsOver(other) && other.Layer > place.Layer))
+                    .Where(place =>
+                        place.Move is { Stays: true, IsHeld: false, IsSound: false }
+                        && _places.Any(other =>
+                            other is { IsSet: true, Move: { Stays: false, IsSound: false } }
+                            && place.PlaysWith(other)
+                            && place.PaintsOver(other)
+                            && other.Layer > place.Layer
+                        )
+                    )
                     .Select(place => place.Move),
             ];
 
@@ -178,10 +214,22 @@ internal sealed record HtmlLayerRoom(
                 return free;
             }
 
-            Place[] pictures = [.. _places.Where(other => other.IsSet && !other.Move.IsSound && place.PlaysWith(other))];
+            Place[] pictures =
+            [
+                .. _places.Where(other => other.IsSet && !other.Move.IsSound && place.PlaysWith(other)),
+            ];
             int low = pictures.Where(place.PaintsOver).Select(other => other.Layer).Append(pageLayer).Max();
-            int high = pictures.Where(other => !place.PaintsOver(other)).Select(other => other.Layer).Where(layer => layer > low).DefaultIfEmpty(int.MaxValue).Min();
-            foreach (HtmlClipNeighbor neighbor in neighbors.Where(n => !n.IsSound && place.PlaysWith(n)).OrderBy(n => n.Layer))
+            int high = pictures
+                .Where(other => !place.PaintsOver(other))
+                .Select(other => other.Layer)
+                .Where(layer => layer > low)
+                .DefaultIfEmpty(int.MaxValue)
+                .Min();
+            foreach (
+                HtmlClipNeighbor neighbor in neighbors
+                    .Where(n => !n.IsSound && place.PlaysWith(n))
+                    .OrderBy(n => n.Layer)
+            )
             {
                 int layer = _now[neighbor.Layer];
                 if (layer > low && layer < high)
@@ -211,17 +259,19 @@ internal sealed record HtmlLayerRoom(
         }
 
         // Whether nothing that has its place already is on the layer at the time of the clip.
-        private bool IsFree(Place place, int layer)
-            => !locked.Contains(layer)
-               && !_places.Any(other => other.IsSet && other.Layer == layer && place.PlaysWith(other))
-               && !neighbors.Any(neighbor => _now[neighbor.Layer] == layer && place.PlaysWith(neighbor));
+        private bool IsFree(Place place, int layer) =>
+            !locked.Contains(layer)
+            && !_places.Any(other => other.IsSet && other.Layer == layer && place.PlaysWith(other))
+            && !neighbors.Any(neighbor => _now[neighbor.Layer] == layer && place.PlaysWith(neighbor));
 
         // Whether the element goes over the clip. It stays over the clips that it was over, and so over what these are painted over.
         private bool IsOver(HtmlClipNeighbor neighbor, Place place)
         {
             Place[] pictures = [.. _places.Where(other => !other.Move.IsSound && other.PlaysWith(neighbor))];
             Place[] under = [.. pictures.Where(other => other.Move.From < neighbor.Layer)];
-            if (under.Any(other => ReferenceEquals(other, place) || (other.PlaysWith(place) && other.PaintsOver(place))))
+            if (
+                under.Any(other => ReferenceEquals(other, place) || (other.PlaysWith(place) && other.PaintsOver(place)))
+            )
             {
                 return true;
             }
@@ -233,13 +283,16 @@ internal sealed record HtmlLayerRoom(
 
             HtmlClipNeighbor[] gone = [.. leaving.Where(other => !other.IsSound && other.PlaysWith(neighbor))];
             bool isOver = under.Length > 0 || gone.Any(other => other.Layer < neighbor.Layer);
-            bool isUnder = pictures.Any(other => other.Move.From > neighbor.Layer) || gone.Any(other => other.Layer > neighbor.Layer);
+            bool isUnder =
+                pictures.Any(other => other.Move.From > neighbor.Layer)
+                || gone.Any(other => other.Layer > neighbor.Layer);
             return isOver == isUnder ? place.Layer <= _now[neighbor.Layer] : isOver;
         }
 
         // Whether what goes higher passes the layer: it stays, and nothing on it is seen, so that the picture is the same.
-        private bool IsPassed(int layer)
-            => _heldUnseen.Contains(layer) && !_places.Any(place => place.IsSet && !place.Move.IsSound && place.Layer == layer);
+        private bool IsPassed(int layer) =>
+            _heldUnseen.Contains(layer)
+            && !_places.Any(place => place.IsSet && !place.Move.IsSound && place.Layer == layer);
 
         // Moves what is on the layer, and on the ones above it up to the first that holds nothing, one layer higher.
         private bool TryPutIn(int layer)
@@ -292,6 +345,7 @@ internal sealed record HtmlLayerRoom(
 
         public bool PlaysWith(Place other) => HtmlClipLayers.Overlaps(Move.Clip, other.Move.Clip);
 
-        public bool PlaysWith(HtmlClipNeighbor neighbor) => HtmlClipLayers.Overlaps(Move.Clip.Start, Move.Clip.End, neighbor.Start, neighbor.End);
+        public bool PlaysWith(HtmlClipNeighbor neighbor) =>
+            HtmlClipLayers.Overlaps(Move.Clip.Start, Move.Clip.End, neighbor.Start, neighbor.End);
     }
 }

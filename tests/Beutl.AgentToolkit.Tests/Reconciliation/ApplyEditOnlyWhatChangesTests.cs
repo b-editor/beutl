@@ -29,9 +29,7 @@ public sealed class ApplyEditOnlyWhatChangesTests
     {
         private Uri? _uri;
 
-        public CharacterFile()
-        {
-        }
+        public CharacterFile() { }
 
         public CharacterFile(Uri uri) => ReadFrom(uri);
 
@@ -109,7 +107,12 @@ public sealed class ApplyEditOnlyWhatChangesTests
         var rects = new RectShape[4];
         for (int i = 0; i < plain.Length; i++)
         {
-            plain[i] = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(i * 2), MediaTime.FromSeconds(1), $"plain{i}.belm");
+            plain[i] = TestWorkspace.AddElement(
+                scene,
+                MediaTime.FromSeconds(i * 2),
+                MediaTime.FromSeconds(1),
+                $"plain{i}.belm"
+            );
             plain[i].Name.Value = $"plain{i}";
             plain[i].ZIndex.Value = i;
             rects[i] = new RectShape { Name = { Value = $"rect{i}" } };
@@ -120,16 +123,30 @@ public sealed class ApplyEditOnlyWhatChangesTests
         rects[0].Width.Expression = Expression.CreateReference<float>(rects[1].Id.Value, nameof(RectShape.Width));
         rects[0].Opacity.Expression = Expression.Create<float>("50");
 
-        Element character = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(8), MediaTime.FromSeconds(1), "character.belm");
+        Element character = TestWorkspace.AddElement(
+            scene,
+            MediaTime.FromSeconds(8),
+            MediaTime.FromSeconds(1),
+            "character.belm"
+        );
         character.Name.Value = "character";
         character.ZIndex.Value = 4;
         var holder = new CharacterHolder { Name = { Value = "holder" } };
         var file = new CharacterFile(new Uri(Path.Combine(directory, "character.psd")));
         holder.Source.Value = file;
-        holder.LipSyncOffset.Expression = new LinkedOffsetExpression { GroupId = Guid.NewGuid(), PreviousExpression = JsonValue.Create("1 + 1") };
+        holder.LipSyncOffset.Expression = new LinkedOffsetExpression
+        {
+            GroupId = Guid.NewGuid(),
+            PreviousExpression = JsonValue.Create("1 + 1"),
+        };
         character.AddObject(holder);
 
-        Element unrelated = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(10), MediaTime.FromSeconds(1), "unrelated.belm");
+        Element unrelated = TestWorkspace.AddElement(
+            scene,
+            MediaTime.FromSeconds(10),
+            MediaTime.FromSeconds(1),
+            "unrelated.belm"
+        );
         unrelated.Name.Value = "unrelated";
         unrelated.ZIndex.Value = 5;
         unrelated.AddObject(new RectShape { Name = { Value = "unrelated rect" } });
@@ -157,14 +174,17 @@ public sealed class ApplyEditOnlyWhatChangesTests
         };
     }
 
-    private static JsonObject AccentColorPatch(Element element, Color color) => new()
-    {
-        ["Elements"] = new JsonArray(new JsonObject
+    private static JsonObject AccentColorPatch(Element element, Color color) =>
+        new()
         {
-            [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-            [nameof(Element.AccentColor)] = CoreSerializer.SerializeToJsonNode(color)
-        })
-    };
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.AccentColor)] = CoreSerializer.SerializeToJsonNode(color),
+                }
+            ),
+        };
 
     // A patch of one object of an element.
     private static JsonObject ObjectPatch(Element element, EngineObject target, JsonObject properties)
@@ -172,24 +192,25 @@ public sealed class ApplyEditOnlyWhatChangesTests
         properties[nameof(CoreObject.Id)] = target.Id.Value.ToString();
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Objects)] = new JsonArray(properties)
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Objects)] = new JsonArray(properties),
+                }
+            ),
         };
     }
 
     // A reference expression as an agent sends it: parsed from text, as the ids of a document are.
-    private static JsonNode ReferenceNode(RectShape target, string propertyPath)
-        => JsonNode.Parse($$"""{"ObjectId":"{{target.Id.Value}}","PropertyPath":"{{propertyPath}}"}""")!;
+    private static JsonNode ReferenceNode(RectShape target, string propertyPath) =>
+        JsonNode.Parse($$"""{"ObjectId":"{{target.Id.Value}}","PropertyPath":"{{propertyPath}}"}""")!;
 
-    private static JsonObject GroupsPatch(params string[] groups) => new()
-    {
-        ["Groups"] = new JsonArray([.. groups.Select(group => (JsonNode?)JsonValue.Create(group))])
-    };
+    private static JsonObject GroupsPatch(params string[] groups) =>
+        new() { ["Groups"] = new JsonArray([.. groups.Select(group => (JsonNode?)JsonValue.Create(group))]) };
 
-    private static string GroupText(params Element[] elements) => string.Join(':', elements.Select(element => element.Id.Value));
+    private static string GroupText(params Element[] elements) =>
+        string.Join(':', elements.Select(element => element.Id.Value));
 
     // The object of the document with the Id, wherever it is in it.
     private static JsonObject FindById(JsonNode? node, Guid id)
@@ -233,7 +254,8 @@ public sealed class ApplyEditOnlyWhatChangesTests
             {
                 string kind = operation.GetType().Name.Split('`')[0].Replace("Operation", string.Empty);
                 return operation is IPropertyPathProvider provider ? $"{kind} {provider.PropertyPath}" : kind;
-            }) ?? []
+            })
+                ?? [],
         ];
     }
 
@@ -274,7 +296,11 @@ public sealed class ApplyEditOnlyWhatChangesTests
         {
             Assert.That(fixture.Rects[0].Width.Expression, Is.SameAs(_width), "Width.Expression was replaced.");
             Assert.That(fixture.Rects[0].Opacity.Expression, Is.SameAs(_opacity), "Opacity.Expression was replaced.");
-            Assert.That(fixture.Holder.LipSyncOffset.Expression, Is.SameAs(_offset), "LipSyncOffset.Expression was replaced.");
+            Assert.That(
+                fixture.Holder.LipSyncOffset.Expression,
+                Is.SameAs(_offset),
+                "LipSyncOffset.Expression was replaced."
+            );
         }
 
         public void AssertValueKept()
@@ -304,9 +330,12 @@ public sealed class ApplyEditOnlyWhatChangesTests
         }
         else
         {
-            result = session.CreateEditTools().ApplyEdit(
-                patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
-                schemaVersion: SchemaVersion.Current);
+            result = session
+                .CreateEditTools()
+                .ApplyEdit(
+                    patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
+                    schemaVersion: SchemaVersion.Current
+                );
         }
 
         HistoryEntrySummary entry = await ReadLastEntry(session);
@@ -317,7 +346,10 @@ public sealed class ApplyEditOnlyWhatChangesTests
             Assert.That(entry.Changes, Has.Count.EqualTo(1));
             Assert.That(entry.Changes![0].Property, Is.EqualTo(nameof(Element.AccentColor)));
             Assert.That(entry.Changes[0].TargetId, Is.EqualTo(fixture.Unrelated.Id.Value.ToString()));
-            Assert.That(DescribeOperations(session.History.PeekUndo()), Is.EqualTo(new[] { "UpdatePropertyValue Children.AccentColor" }));
+            Assert.That(
+                DescribeOperations(session.History.PeekUndo()),
+                Is.EqualTo(new[] { "UpdatePropertyValue Children.AccentColor" })
+            );
             Assert.That(fixture.Unrelated.AccentColor.Value, Is.EqualTo(Colors.Coral));
             Assert.That(held.GroupChanges, Is.Zero, "Scene.Groups changed.");
             Assert.That(held.ExpressionChanges, Is.Zero, "An expression was set.");
@@ -351,9 +383,12 @@ public sealed class ApplyEditOnlyWhatChangesTests
         held.Watch();
         using var session = new AgentToolkitTestSession(fixture.Scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            desired: (JsonObject)JsonNode.Parse(session.Documents.Read(fixture.Scene).ToJsonString())!,
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                desired: (JsonObject)JsonNode.Parse(session.Documents.Read(fixture.Scene).ToJsonString())!,
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
@@ -378,9 +413,9 @@ public sealed class ApplyEditOnlyWhatChangesTests
         held.Watch();
         using var session = new AgentToolkitTestSession(fixture.Scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: AccentColorPatch(fixture.Unrelated, Colors.Coral), schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -388,7 +423,8 @@ public sealed class ApplyEditOnlyWhatChangesTests
             Assert.That(held.GroupChanges, Is.Zero, "Scene.Groups changed.");
             Assert.That(
                 DescribeOperations(session.History.PeekUndo()).Where(operation => operation.EndsWith(" Groups")),
-                Is.Empty);
+                Is.Empty
+            );
             held.AssertGroupsKept();
         });
     }
@@ -401,9 +437,9 @@ public sealed class ApplyEditOnlyWhatChangesTests
         held.Watch();
         using var session = new AgentToolkitTestSession(fixture.Scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: AccentColorPatch(fixture.Unrelated, Colors.Coral), schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -411,7 +447,8 @@ public sealed class ApplyEditOnlyWhatChangesTests
             Assert.That(held.ExpressionChanges, Is.Zero, "An expression was set.");
             Assert.That(
                 DescribeOperations(session.History.PeekUndo()).Where(operation => operation.EndsWith(".Expression")),
-                Is.Empty);
+                Is.Empty
+            );
             held.AssertExpressionsKept();
         });
     }
@@ -424,9 +461,9 @@ public sealed class ApplyEditOnlyWhatChangesTests
         held.Watch();
         using var session = new AgentToolkitTestSession(fixture.Scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: AccentColorPatch(fixture.Unrelated, Colors.Coral), schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -434,7 +471,8 @@ public sealed class ApplyEditOnlyWhatChangesTests
             Assert.That(held.ValueChanges, Is.Zero, "Source was set.");
             Assert.That(
                 DescribeOperations(session.History.PeekUndo()).Where(operation => operation.EndsWith(".Source")),
-                Is.Empty);
+                Is.Empty
+            );
             held.AssertValueKept();
         });
     }
@@ -451,7 +489,10 @@ public sealed class ApplyEditOnlyWhatChangesTests
         ImmutableHashSet<Guid>[] before = [.. fixture.Scene.Groups];
         using var session = new AgentToolkitTestSession(fixture.Scene);
         // The texts of the groups as the document writes them.
-        string[] written = [.. session.Documents.Read(fixture.Scene)["Groups"]!.AsArray().Select(node => node!.GetValue<string>())];
+        string[] written =
+        [
+            .. session.Documents.Read(fixture.Scene)["Groups"]!.AsArray().Select(node => node!.GetValue<string>()),
+        ];
         ImmutableHashSet<Guid> added = ImmutableHashSet.Create(fixture.Unrelated.Id.Value, fixture.Character.Id.Value);
         ImmutableHashSet<Guid> replaced = before[1].Add(fixture.Unrelated.Id.Value);
         (JsonObject Patch, ImmutableHashSet<Guid>[] Expected) change = edit switch
@@ -464,7 +505,9 @@ public sealed class ApplyEditOnlyWhatChangesTests
         };
         ImmutableHashSet<Guid>[] expected = change.Expected;
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(patch: change.Patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: change.Patch, schemaVersion: SchemaVersion.Current);
 
         ImmutableHashSet<Guid>[] applied = [.. fixture.Scene.Groups];
         Assert.Multiple(() =>
@@ -477,8 +520,11 @@ public sealed class ApplyEditOnlyWhatChangesTests
                 // A group the document still holds is the same object, in the document's place.
                 Assert.That(
                     applied[i],
-                    before.Any(group => ReferenceEquals(group, expected[i])) ? Is.SameAs(expected[i]) : Is.EquivalentTo(expected[i]),
-                    $"Group {i}.");
+                    before.Any(group => ReferenceEquals(group, expected[i]))
+                        ? Is.SameAs(expected[i])
+                        : Is.EquivalentTo(expected[i]),
+                    $"Group {i}."
+                );
             }
         });
 
@@ -503,16 +549,30 @@ public sealed class ApplyEditOnlyWhatChangesTests
     {
         Fixture fixture = CreateFixture();
         using var session = new AgentToolkitTestSession(fixture.Scene);
-        string[] written = [.. session.Documents.Read(fixture.Scene)["Groups"]!.AsArray().Select(node => node!.GetValue<string>())];
+        string[] written =
+        [
+            .. session.Documents.Read(fixture.Scene)["Groups"]!.AsArray().Select(node => node!.GetValue<string>()),
+        ];
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: GroupsPatch(written[0], written[1], $"{fixture.Unrelated.Id.Value}:{Guid.NewGuid()}", fixture.Character.Id.Value.ToString()),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: GroupsPatch(
+                    written[0],
+                    written[1],
+                    $"{fixture.Unrelated.Id.Value}:{Guid.NewGuid()}",
+                    fixture.Character.Id.Value.ToString()
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-            Assert.That(fixture.Scene.Groups, Is.EqualTo(fixture.Groups).Using<ImmutableHashSet<Guid>>(ReferenceEquals));
+            Assert.That(
+                fixture.Scene.Groups,
+                Is.EqualTo(fixture.Groups).Using<ImmutableHashSet<Guid>>(ReferenceEquals)
+            );
             Assert.That(DescribeOperations(session.History.PeekUndo()), Is.Empty);
         });
     }
@@ -539,20 +599,39 @@ public sealed class ApplyEditOnlyWhatChangesTests
 
         (string Property, Element Element, EngineObject Target, JsonNode? Node) change = edit switch
         {
-            "reference" => ("Width", fixture.Plain[0], fixture.Rects[0], ReferenceNode(fixture.Rects[2], nameof(RectShape.Width))),
+            "reference" => (
+                "Width",
+                fixture.Plain[0],
+                fixture.Rects[0],
+                ReferenceNode(fixture.Rects[2], nameof(RectShape.Width))
+            ),
             "text" => ("Opacity", fixture.Plain[0], fixture.Rects[0], JsonValue.Create("75")),
-            "extension" => ("LipSyncOffset", fixture.Character, fixture.Holder, ChangedLinkedExpression(document, fixture)),
+            "extension" => (
+                "LipSyncOffset",
+                fixture.Character,
+                fixture.Holder,
+                ChangedLinkedExpression(document, fixture)
+            ),
             "remove" => ("Width", fixture.Plain[0], fixture.Rects[0], null),
-            _ => ("Height", fixture.Plain[0], fixture.Rects[0], ReferenceNode(fixture.Rects[3], nameof(RectShape.Height))),
+            _ => (
+                "Height",
+                fixture.Plain[0],
+                fixture.Rects[0],
+                ReferenceNode(fixture.Rects[3], nameof(RectShape.Height))
+            ),
         };
         string property = change.Property;
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: ObjectPatch(
-                change.Element,
-                change.Target,
-                new JsonObject { ["Expressions"] = new JsonObject { [property] = change.Node } }),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: ObjectPatch(
+                    change.Element,
+                    change.Target,
+                    new JsonObject { ["Expressions"] = new JsonObject { [property] = change.Node } }
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         object? applied = slots[property]();
         Assert.Multiple(() =>
@@ -560,7 +639,8 @@ public sealed class ApplyEditOnlyWhatChangesTests
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(
                 DescribeOperations(session.History.PeekUndo()),
-                Is.EqualTo(new[] { $"UpdatePropertyValue Children.Objects.{property}.Expression" }));
+                Is.EqualTo(new[] { $"UpdatePropertyValue Children.Objects.{property}.Expression" })
+            );
             Assert.That(applied, edit == "remove" ? Is.Null : Is.Not.Null.And.Not.SameAs(original[property]));
             foreach ((string name, object? expression) in original.Where(pair => pair.Key != property))
             {
@@ -577,7 +657,8 @@ public sealed class ApplyEditOnlyWhatChangesTests
     // The expression the document writes for the extension's, with another group.
     private static JsonNode ChangedLinkedExpression(JsonObject document, Fixture fixture)
     {
-        var node = (JsonObject)FindById(document, fixture.Holder.Id.Value)["Expressions"]!["LipSyncOffset"]!.DeepClone();
+        var node = (JsonObject)
+            FindById(document, fixture.Holder.Id.Value)["Expressions"]!["LipSyncOffset"]!.DeepClone();
         node["GroupId"] = Guid.NewGuid().ToString();
         return node;
     }
@@ -591,19 +672,26 @@ public sealed class ApplyEditOnlyWhatChangesTests
         held.Watch();
         using var session = new AgentToolkitTestSession(fixture.Scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: ObjectPatch(
-                fixture.Character,
-                fixture.Holder,
-                new JsonObject { [nameof(CharacterHolder.Source)] = remove ? null : "other.psd" }),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: ObjectPatch(
+                    fixture.Character,
+                    fixture.Holder,
+                    new JsonObject { [nameof(CharacterHolder.Source)] = remove ? null : "other.psd" }
+                ),
+                schemaVersion: SchemaVersion.Current
+            );
 
         CharacterFile? applied = fixture.Holder.Source.Value;
         string expectedPath = Path.Combine(Path.GetDirectoryName(fixture.Character.Uri!.LocalPath)!, "other.psd");
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-            Assert.That(DescribeOperations(session.History.PeekUndo()), Is.EqualTo(new[] { "UpdatePropertyValue Children.Objects.Source" }));
+            Assert.That(
+                DescribeOperations(session.History.PeekUndo()),
+                Is.EqualTo(new[] { "UpdatePropertyValue Children.Objects.Source" })
+            );
             if (remove)
             {
                 Assert.That(applied, Is.Null);
@@ -632,17 +720,27 @@ public sealed class ApplyEditOnlyWhatChangesTests
     {
         Fixture fixture = CreateFixture();
         using var session = new AgentToolkitTestSession(fixture.Scene);
-        string[] written = [.. session.Documents.Read(fixture.Scene)["Groups"]!.AsArray().Select(node => node!.GetValue<string>())];
+        string[] written =
+        [
+            .. session.Documents.Read(fixture.Scene)["Groups"]!.AsArray().Select(node => node!.GetValue<string>()),
+        ];
         JsonObject groups = GroupsPatch(written[0], written[1], GroupText(fixture.Unrelated, fixture.Character));
-        JsonObject widthPatch = ObjectPatch(fixture.Plain[0], fixture.Rects[0], new JsonObject
-        {
-            ["Expressions"] = new JsonObject
+        JsonObject widthPatch = ObjectPatch(
+            fixture.Plain[0],
+            fixture.Rects[0],
+            new JsonObject
             {
-                [nameof(RectShape.Width)] = ReferenceNode(fixture.Rects[2], nameof(RectShape.Width))
+                ["Expressions"] = new JsonObject
+                {
+                    [nameof(RectShape.Width)] = ReferenceNode(fixture.Rects[2], nameof(RectShape.Width)),
+                },
             }
-        });
+        );
         JsonObject sourcePatch = ObjectPatch(
-            fixture.Character, fixture.Holder, new JsonObject { [nameof(CharacterHolder.Source)] = "other.psd" });
+            fixture.Character,
+            fixture.Holder,
+            new JsonObject { [nameof(CharacterHolder.Source)] = "other.psd" }
+        );
         JsonObject colorPatch = AccentColorPatch(fixture.Unrelated, Colors.Coral);
         var patch = new JsonObject
         {
@@ -650,23 +748,29 @@ public sealed class ApplyEditOnlyWhatChangesTests
             ["Elements"] = new JsonArray(
                 widthPatch["Elements"]![0]!.DeepClone(),
                 sourcePatch["Elements"]![0]!.DeepClone(),
-                colorPatch["Elements"]![0]!.DeepClone())
+                colorPatch["Elements"]![0]!.DeepClone()
+            ),
         };
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(
                 DescribeOperations(session.History.PeekUndo()),
-                Is.EquivalentTo(new[]
-                {
-                    "UpdatePropertyValue Children.Objects.Width.Expression",
-                    "UpdatePropertyValue Children.Objects.Source",
-                    "UpdatePropertyValue Children.AccentColor",
-                    "InsertCollectionRange Groups",
-                }));
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "UpdatePropertyValue Children.Objects.Width.Expression",
+                        "UpdatePropertyValue Children.Objects.Source",
+                        "UpdatePropertyValue Children.AccentColor",
+                        "InsertCollectionRange Groups",
+                    }
+                )
+            );
             Assert.That(fixture.Scene.Groups, Has.Count.EqualTo(3));
             Assert.That(fixture.Scene.Groups[0], Is.SameAs(fixture.Groups[0]));
             Assert.That(fixture.Scene.Groups[1], Is.SameAs(fixture.Groups[1]));
@@ -680,9 +784,9 @@ public sealed class ApplyEditOnlyWhatChangesTests
         Fixture fixture = CreateFixture();
         using var session = new AgentToolkitTestSession(fixture.Scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: AccentColorPatch(fixture.Unrelated, Colors.Coral), schemaVersion: SchemaVersion.Current);
 
         IReadOnlyList<string> files = AutoSaveService.FilesToWrite(session.History.PeekUndo()!.Operations);
         Assert.Multiple(() =>
@@ -690,7 +794,8 @@ public sealed class ApplyEditOnlyWhatChangesTests
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(
                 files,
-                Is.EquivalentTo(new[] { fixture.Unrelated.Uri!.LocalPath, fixture.Scene.Uri!.LocalPath }));
+                Is.EquivalentTo(new[] { fixture.Unrelated.Uri!.LocalPath, fixture.Scene.Uri!.LocalPath })
+            );
         });
     }
 
@@ -703,9 +808,9 @@ public sealed class ApplyEditOnlyWhatChangesTests
         var unsaved = new EditedElements(fixture.Scene);
         unsaved.Clear();
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(patch: AccentColorPatch(fixture.Unrelated, Colors.Coral), schemaVersion: SchemaVersion.Current);
         foreach (ChangeOperation operation in session.History.PeekUndo()!.Operations)
         {
             unsaved.Add(operation);
@@ -726,8 +831,16 @@ public sealed class ApplyEditOnlyWhatChangesTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(20)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(20)
+            )
+        );
         Fixture fixture = CreateFixture(session.Scene);
         session.Save(skipConflictCheck: true);
 
@@ -747,7 +860,8 @@ public sealed class ApplyEditOnlyWhatChangesTests
         manager.UseSource(source);
         ToolResult<ApplyEditResponse> result = new EditTools(manager).ApplyEdit(
             patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         using var autoSave = new AutoSaveService();
         autoSave.AutoSave(session.History.PeekUndo()!.Operations);
 
@@ -760,8 +874,11 @@ public sealed class ApplyEditOnlyWhatChangesTests
             }
 
             Assert.That(
-                JsonNode.Parse(File.ReadAllText(fixture.Unrelated.Uri!.LocalPath))![nameof(Element.AccentColor)]!.GetValue<string>(),
-                Is.EqualTo("Coral"));
+                JsonNode.Parse(File.ReadAllText(fixture.Unrelated.Uri!.LocalPath))![
+                    nameof(Element.AccentColor)
+                ]!.GetValue<string>(),
+                Is.EqualTo("Coral")
+            );
         });
     }
 
@@ -772,18 +889,33 @@ public sealed class ApplyEditOnlyWhatChangesTests
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(20)));
+        FileEditingSession session = TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(20)
+            )
+        );
         Fixture fixture = CreateFixture(session.Scene);
         session.Save(skipConflictCheck: true);
-        string[] files = [.. fixture.Elements.Select(element => element.Uri!.LocalPath).Append(fixture.Scene.Uri!.LocalPath)];
-        var before = files.ToDictionary(file => file, file => (Bytes: File.ReadAllBytes(file), Stamp: File.GetLastWriteTimeUtc(file)));
+        string[] files =
+        [
+            .. fixture.Elements.Select(element => element.Uri!.LocalPath).Append(fixture.Scene.Uri!.LocalPath),
+        ];
+        var before = files.ToDictionary(
+            file => file,
+            file => (Bytes: File.ReadAllBytes(file), Stamp: File.GetLastWriteTimeUtc(file))
+        );
 
         var manager = new AgentSessionManager();
         manager.UseSource(source);
         ToolResult<ApplyEditResponse> result = new EditTools(manager).ApplyEdit(
             patch: AccentColorPatch(fixture.Unrelated, Colors.Coral),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
         ToolResult<SaveProjectResponse> saved = TestSessions.CreateSessionTools(source, manager).SaveProject();
 
         string unrelated = fixture.Unrelated.Uri!.LocalPath;
@@ -795,7 +927,11 @@ public sealed class ApplyEditOnlyWhatChangesTests
             foreach ((string file, (byte[] bytes, DateTime stamp)) in before.Where(pair => pair.Key != unrelated))
             {
                 Assert.That(File.ReadAllBytes(file), Is.EqualTo(bytes), $"{Path.GetFileName(file)} changed.");
-                Assert.That(File.GetLastWriteTimeUtc(file), Is.EqualTo(stamp), $"{Path.GetFileName(file)} was written.");
+                Assert.That(
+                    File.GetLastWriteTimeUtc(file),
+                    Is.EqualTo(stamp),
+                    $"{Path.GetFileName(file)} was written."
+                );
             }
         });
     }

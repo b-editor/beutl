@@ -43,7 +43,10 @@ internal sealed unsafe class ModelImportFileIO : IDisposable
             if (Marshal.PtrToStringUTF8((nint)mode) is not ("r" or "rb" or "rt"))
                 return null;
             owner = (ModelImportFileIO)GCHandle.FromIntPtr((nint)io->UserData).Target!;
-            path = Path.GetFullPath(Marshal.PtrToStringUTF8((nint)name)!.Replace('\\', Path.DirectorySeparatorChar), owner._directory);
+            path = Path.GetFullPath(
+                Marshal.PtrToStringUTF8((nint)name)!.Replace('\\', Path.DirectorySeparatorChar),
+                owner._directory
+            );
             stream = System.IO.File.OpenRead(path);
             handle = GCHandle.Alloc(stream);
             file = (AssimpFile*)NativeMemory.Alloc((nuint)sizeof(AssimpFile));
@@ -65,21 +68,25 @@ internal sealed unsafe class ModelImportFileIO : IDisposable
         {
             if ((ex is FileNotFoundException or DirectoryNotFoundException) && path != null)
                 owner?.MissingPaths.Add(path);
-            try { stream?.Dispose(); }
+            try
+            {
+                stream?.Dispose();
+            }
             catch { }
-            if (handle.IsAllocated) handle.Free();
+            if (handle.IsAllocated)
+                handle.Free();
             NativeMemory.Free(file);
             return null;
         }
     }
 
-    private static FileStream Stream(AssimpFile* file)
-        => (FileStream)GCHandle.FromIntPtr((nint)file->UserData).Target!;
+    private static FileStream Stream(AssimpFile* file) => (FileStream)GCHandle.FromIntPtr((nint)file->UserData).Target!;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static nuint Read(AssimpFile* file, byte* buffer, nuint size, nuint count)
     {
-        if (size == 0) return 0;
+        if (size == 0)
+            return 0;
         nuint read = 0;
         try
         {
@@ -89,7 +96,8 @@ internal sealed unsafe class ModelImportFileIO : IDisposable
             {
                 int chunk = (int)Math.Min(length - read, (nuint)int.MaxValue);
                 int bytes = stream.Read(new Span<byte>(buffer + read, chunk));
-                if (bytes == 0) break;
+                if (bytes == 0)
+                    break;
                 read += (nuint)bytes;
             }
         }
@@ -103,15 +111,27 @@ internal sealed unsafe class ModelImportFileIO : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static nuint Tell(AssimpFile* file)
     {
-        try { return (nuint)Stream(file).Position; }
-        catch { return 0; }
+        try
+        {
+            return (nuint)Stream(file).Position;
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static nuint Size(AssimpFile* file)
     {
-        try { return (nuint)Stream(file).Length; }
-        catch { return 0; }
+        try
+        {
+            return (nuint)Stream(file).Length;
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -122,7 +142,10 @@ internal sealed unsafe class ModelImportFileIO : IDisposable
             Stream(file).Seek(unchecked((long)offset), (SeekOrigin)origin);
             return Return.Success;
         }
-        catch { return Return.Failure; }
+        catch
+        {
+            return Return.Failure;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -141,8 +164,12 @@ internal sealed unsafe class ModelImportFileIO : IDisposable
 
     private void CloseFile(nint file)
     {
-        if (!_openFiles.Remove(file, out var opened)) return;
-        try { opened.Stream.Dispose(); }
+        if (!_openFiles.Remove(file, out var opened))
+            return;
+        try
+        {
+            opened.Stream.Dispose();
+        }
         finally
         {
             opened.Handle.Free();

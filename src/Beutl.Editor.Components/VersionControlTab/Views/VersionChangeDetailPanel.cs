@@ -7,11 +7,15 @@ namespace Beutl.Editor.Components.VersionControlTab.Views;
 // which keep to the right. The path gives up its width first; values that still do not fit trim their text alike.
 internal sealed class VersionChangeDetailPanel : Panel
 {
-    public static readonly StyledProperty<double> SpacingProperty =
-        AvaloniaProperty.Register<VersionChangeDetailPanel, double>(nameof(Spacing), 4);
+    public static readonly StyledProperty<double> SpacingProperty = AvaloniaProperty.Register<
+        VersionChangeDetailPanel,
+        double
+    >(nameof(Spacing), 4);
 
-    public static readonly StyledProperty<double> PathSpacingProperty =
-        AvaloniaProperty.Register<VersionChangeDetailPanel, double>(nameof(PathSpacing), 12);
+    public static readonly StyledProperty<double> PathSpacingProperty = AvaloniaProperty.Register<
+        VersionChangeDetailPanel,
+        double
+    >(nameof(PathSpacing), 12);
 
     static VersionChangeDetailPanel()
     {
@@ -145,6 +149,6 @@ internal sealed class VersionChangeDetailPanel : Panel
         return finalSize;
     }
 
-    private static Rect Center(Control child, double x, double height)
-        => new(x, Math.Max(0, (height - child.DesiredSize.Height) / 2), child.DesiredSize.Width, child.DesiredSize.Height);
+    private static Rect Center(Control child, double x, double height) =>
+        new(x, Math.Max(0, (height - child.DesiredSize.Height) / 2), child.DesiredSize.Width, child.DesiredSize.Height);
 }

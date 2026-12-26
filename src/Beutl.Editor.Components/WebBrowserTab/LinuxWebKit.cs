@@ -1,6 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
 using Avalonia.Platform;
 using Avalonia.Threading;
 
@@ -15,14 +14,16 @@ internal static partial class LinuxWebKit
     internal static nint LoadLibrary(string[] libraries)
     {
         foreach (string library in libraries)
-            if (NativeLibrary.TryLoad(library, out nint handle)) return handle;
+            if (NativeLibrary.TryLoad(library, out nint handle))
+                return handle;
         throw new DllNotFoundException("WebKit is not available.");
     }
 
     // WebKitGTK 4.1 and WPE 2.0 link libsoup 3, WebKitGTK 4.0 libsoup 2.4. Loading the other libsoup aborts the process.
     internal static (nint WebKit, nint Soup) LoadWithSoup(bool wpe)
     {
-        if (wpe) return (LoadLibrary(WpeLibraries), NativeLibrary.Load("libsoup-3.0.so.0"));
+        if (wpe)
+            return (LoadLibrary(WpeLibraries), NativeLibrary.Load("libsoup-3.0.so.0"));
         return NativeLibrary.TryLoad("libwebkit2gtk-4.1.so.0", out nint webkit)
             ? (webkit, NativeLibrary.Load("libsoup-3.0.so.0"))
             : (LoadLibrary(GtkLibraries), NativeLibrary.Load("libsoup-2.4.so.1"));
@@ -51,24 +52,35 @@ internal static partial class LinuxWebKit
     // Both GTK and WPE emit load-changed for the main document; decide-policy also sees iframes.
     internal static unsafe IDisposable? ObservePageLoad(IPlatformHandle? handle, Action<bool> onLoading)
     {
-        if (!TryGetWebView(handle, out nint view, out _) || view == 0) return null;
+        if (!TryGetWebView(handle, out nint view, out _) || view == 0)
+            return null;
         ObjectRef(view);
         var callback = GCHandle.Alloc(onLoading);
-        nuint signal = SignalConnect(view, "load-changed",
-            (nint)(delegate* unmanaged[Cdecl]<nint, int, nint, void>)&OnLoadChanged, GCHandle.ToIntPtr(callback), 0, 0);
-        return Disposable.Create(() => _ = OnGlibAsync(() =>
-        {
-            SignalHandlerDisconnect(view, signal);
-            callback.Free();
-            ObjectUnref(view);
-        }));
+        nuint signal = SignalConnect(
+            view,
+            "load-changed",
+            (nint)(delegate* unmanaged[Cdecl]<nint, int, nint, void>)&OnLoadChanged,
+            GCHandle.ToIntPtr(callback),
+            0,
+            0
+        );
+        return Disposable.Create(() =>
+            _ = OnGlibAsync(() =>
+            {
+                SignalHandlerDisconnect(view, signal);
+                callback.Free();
+                ObjectUnref(view);
+            })
+        );
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnLoadChanged(nint view, int loadEvent, nint data)
     {
-        const int started = 0, finished = 3; // WebKitLoadEvent
-        if (loadEvent != started && loadEvent != finished) return;
+        const int started = 0,
+            finished = 3; // WebKitLoadEvent
+        if (loadEvent != started && loadEvent != finished)
+            return;
         var onLoading = (Action<bool>)GCHandle.FromIntPtr(data).Target!;
         Dispatcher.UIThread.Post(() => onLoading(loadEvent == started));
     }
@@ -89,8 +101,14 @@ internal static partial class LinuxWebKit
         ObjectRef(retained);
         return OnGlibAsync(() =>
         {
-            try { action(); }
-            finally { ObjectUnref(retained); }
+            try
+            {
+                action();
+            }
+            finally
+            {
+                ObjectUnref(retained);
+            }
         });
     }
 
@@ -99,9 +117,19 @@ internal static partial class LinuxWebKit
     {
         var handle = GCHandle.FromIntPtr(data);
         var (action, completion) = ((Action, TaskCompletionSource))handle.Target!;
-        try { action(); completion.TrySetResult(); }
-        catch (Exception ex) { completion.TrySetException(ex); }
-        finally { handle.Free(); }
+        try
+        {
+            action();
+            completion.TrySetResult();
+        }
+        catch (Exception ex)
+        {
+            completion.TrySetException(ex);
+        }
+        finally
+        {
+            handle.Free();
+        }
         return 0;
     }
 
@@ -113,12 +141,32 @@ internal static partial class LinuxWebKit
         public nint Message;
     }
 
-    [LibraryImport("libgobject-2.0.so.0", EntryPoint = "g_object_ref")] internal static partial nint ObjectRef(nint value);
-    [LibraryImport("libgobject-2.0.so.0", EntryPoint = "g_object_unref")] internal static partial void ObjectUnref(nint value);
-    [LibraryImport("libgobject-2.0.so.0", EntryPoint = "g_signal_connect_data", StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial nuint SignalConnect(nint instance, string signal, nint handler, nint data, nint destroy, int flags);
+    [LibraryImport("libgobject-2.0.so.0", EntryPoint = "g_object_ref")]
+    internal static partial nint ObjectRef(nint value);
+
+    [LibraryImport("libgobject-2.0.so.0", EntryPoint = "g_object_unref")]
+    internal static partial void ObjectUnref(nint value);
+
+    [LibraryImport(
+        "libgobject-2.0.so.0",
+        EntryPoint = "g_signal_connect_data",
+        StringMarshalling = StringMarshalling.Utf8
+    )]
+    internal static partial nuint SignalConnect(
+        nint instance,
+        string signal,
+        nint handler,
+        nint data,
+        nint destroy,
+        int flags
+    );
+
     [LibraryImport("libgobject-2.0.so.0", EntryPoint = "g_signal_handler_disconnect")]
     internal static partial void SignalHandlerDisconnect(nint instance, nuint handler);
-    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_error_free")] internal static partial void ErrorFree(nint value);
-    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_idle_add_full")] private static partial uint IdleAdd(int priority, nint callback, nint data, nint destroy);
+
+    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_error_free")]
+    internal static partial void ErrorFree(nint value);
+
+    [LibraryImport("libglib-2.0.so.0", EntryPoint = "g_idle_add_full")]
+    private static partial uint IdleAdd(int priority, nint callback, nint data, nint destroy);
 }

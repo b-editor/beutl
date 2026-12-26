@@ -25,10 +25,18 @@ public class GitInstallationLocatorTests
                 await release.Task.WaitAsync(token);
             }
         };
-        var locator = new GitInstallationLocator(new VersionControlConfig { GitExecutablePath = { Value = path } }, probe, GitHostPlatform.Linux);
+        var locator = new GitInstallationLocator(
+            new VersionControlConfig { GitExecutablePath = { Value = path } },
+            probe,
+            GitHostPlatform.Linux
+        );
         using var firstCancellation = new CancellationTokenSource();
         using var secondCancellation = new CancellationTokenSource();
-        Task<GitAvailability>[] calls = [locator.LocateAsync(firstCancellation.Token), locator.LocateAsync(secondCancellation.Token)];
+        Task<GitAvailability>[] calls =
+        [
+            locator.LocateAsync(firstCancellation.Token),
+            locator.LocateAsync(secondCancellation.Token),
+        ];
         Assert.That(probe.RunCalls, Has.Count.EqualTo(1));
         if (canceledCaller >= 0)
         {
@@ -60,7 +68,11 @@ public class GitInstallationLocatorTests
                 await release.Task.WaitAsync(token);
             }
         };
-        var locator = new GitInstallationLocator(new VersionControlConfig { GitExecutablePath = { Value = path } }, probe, GitHostPlatform.Linux);
+        var locator = new GitInstallationLocator(
+            new VersionControlConfig { GitExecutablePath = { Value = path } },
+            probe,
+            GitHostPlatform.Linux
+        );
         using var cancellation = new CancellationTokenSource();
         Task<GitAvailability> abandoned = locator.LocateAsync(cancellation.Token);
         cancellation.Cancel();
@@ -83,7 +95,8 @@ public class GitInstallationLocatorTests
         var probe = CreateInstalledProbe(firstPath, secondPath);
         probe.BeforeRun = async (path, _, token) =>
         {
-            if (path == firstPath) await release.Task.WaitAsync(token);
+            if (path == firstPath)
+                await release.Task.WaitAsync(token);
         };
         var config = new VersionControlConfig { GitExecutablePath = { Value = firstPath } };
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
@@ -104,7 +117,11 @@ public class GitInstallationLocatorTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var probe = CreateInstalledProbe(path);
         probe.BeforeRun = (_, _, token) => release.Task.WaitAsync(token);
-        var locator = new GitInstallationLocator(new VersionControlConfig { GitExecutablePath = { Value = path } }, probe, GitHostPlatform.Linux);
+        var locator = new GitInstallationLocator(
+            new VersionControlConfig { GitExecutablePath = { Value = path } },
+            probe,
+            GitHostPlatform.Linux
+        );
         Task<GitAvailability> first = locator.LocateAsync();
         Task<GitAvailability> second = locator.LocateAsync();
         release.SetException(new IOException("probe failed"));
@@ -128,10 +145,15 @@ public class GitInstallationLocatorTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task Mac_system_git_uses_the_selected_implementation_only_for_automatic_discovery(bool explicitOverride)
+    public async Task Mac_system_git_uses_the_selected_implementation_only_for_automatic_discovery(
+        bool explicitOverride
+    )
     {
         string selected = Path.GetFullPath(Path.Combine("Xcode.app", "Contents", "Developer", "usr", "bin", "git"));
-        var config = new VersionControlConfig { GitExecutablePath = { Value = explicitOverride ? "/usr/bin/git" : null } };
+        var config = new VersionControlConfig
+        {
+            GitExecutablePath = { Value = explicitOverride ? "/usr/bin/git" : null },
+        };
         var probe = new FakeProbe
         {
             Paths = ["/usr/bin/git"],
@@ -145,9 +167,14 @@ public class GitInstallationLocatorTests
             probe.Results[(executable, "lfs version")] = new GitProbeResult(0, "git-lfs/3.7.0", "");
         }
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.MacOS);
-        Assert.That((await locator.LocateAsync()).GitPath,
-            Is.EqualTo(explicitOverride ? Path.GetFullPath("/usr/bin/git") : selected));
-        Assert.That(probe.RunCalls.Count(call => call.Executable == "/usr/bin/xcrun"), Is.EqualTo(explicitOverride ? 0 : 1));
+        Assert.That(
+            (await locator.LocateAsync()).GitPath,
+            Is.EqualTo(explicitOverride ? Path.GetFullPath("/usr/bin/git") : selected)
+        );
+        Assert.That(
+            probe.RunCalls.Count(call => call.Executable == "/usr/bin/xcrun"),
+            Is.EqualTo(explicitOverride ? 0 : 1)
+        );
     }
 
     [Test]
@@ -177,7 +204,9 @@ public class GitInstallationLocatorTests
         await locator.LocateAsync();
         await locator.LocateAsync();
         Assert.That(probe.RunCalls, Has.Count.EqualTo(2));
-        await Assert.ThrowsAsync<OperationCanceledException>(async () => await locator.LocateAsync(new CancellationToken(true)));
+        await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await locator.LocateAsync(new CancellationToken(true))
+        );
         clock.Advance(GitInstallationLocator.DiscoveryCacheLifetime);
         await locator.LocateAsync();
         Assert.That(probe.RunCalls, Has.Count.EqualTo(4));
@@ -232,8 +261,7 @@ public class GitInstallationLocatorTests
     {
         var config = new VersionControlConfig();
         var probe = new FakeProbe { Paths = ["/usr/local/bin/git"] };
-        probe.Results[("/usr/local/bin/git", "--version")]
-            = new GitProbeResult(0, "git version 2.35.9", "");
+        probe.Results[("/usr/local/bin/git", "--version")] = new GitProbeResult(0, "git version 2.35.9", "");
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
 
         GitAvailability result = await locator.LocateAsync();
@@ -251,10 +279,12 @@ public class GitInstallationLocatorTests
     {
         var config = new VersionControlConfig();
         var probe = new FakeProbe { Paths = ["/usr/local/bin/git"] };
-        probe.Results[("/usr/local/bin/git", "--version")]
-            = new GitProbeResult(0, "git version 2.36.0", "");
-        probe.Results[("/usr/local/bin/git", "lfs version")]
-            = new GitProbeResult(1, "", "git: 'lfs' is not a git command");
+        probe.Results[("/usr/local/bin/git", "--version")] = new GitProbeResult(0, "git version 2.36.0", "");
+        probe.Results[("/usr/local/bin/git", "lfs version")] = new GitProbeResult(
+            1,
+            "",
+            "git: 'lfs' is not a git command"
+        );
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
 
         GitAvailability result = await locator.LocateAsync();
@@ -277,10 +307,12 @@ public class GitInstallationLocatorTests
             MacCommandLineToolsInstalled = false,
             ExistingFiles = ["/usr/bin/git", "/opt/homebrew/bin/git"],
         };
-        probe.Results[("/opt/homebrew/bin/git", "--version")]
-            = new GitProbeResult(0, "git version 2.44.0", "");
-        probe.Results[("/opt/homebrew/bin/git", "lfs version")]
-            = new GitProbeResult(1, "", "git: 'lfs' is not a git command");
+        probe.Results[("/opt/homebrew/bin/git", "--version")] = new GitProbeResult(0, "git version 2.44.0", "");
+        probe.Results[("/opt/homebrew/bin/git", "lfs version")] = new GitProbeResult(
+            1,
+            "",
+            "git: 'lfs' is not a git command"
+        );
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.MacOS);
 
         GitAvailability result = await locator.LocateAsync();
@@ -355,11 +387,7 @@ public class GitInstallationLocatorTests
             Paths = ["/first/git", "/second/git", "/third/git"],
             RunDelay = TimeSpan.FromMilliseconds(100),
         };
-        var locator = new GitInstallationLocator(
-            config,
-            probe,
-            GitHostPlatform.Linux,
-            TimeSpan.FromMilliseconds(150));
+        var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux, TimeSpan.FromMilliseconds(150));
 
         GitAvailability result = await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2));
 
@@ -378,11 +406,7 @@ public class GitInstallationLocatorTests
         probe.Results[("/working/git", "--version")] = new GitProbeResult(0, "git version 2.50.0", "");
         probe.Results[("/working/git", "lfs version")] = new GitProbeResult(0, "git-lfs/3.7.0", "");
         probe.RunDelays[("/working/git", "lfs version")] = TimeSpan.FromSeconds(1);
-        var locator = new GitInstallationLocator(
-            config,
-            probe,
-            GitHostPlatform.Linux,
-            TimeSpan.FromMilliseconds(100));
+        var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux, TimeSpan.FromMilliseconds(100));
 
         GitAvailability result = await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2));
 
@@ -402,11 +426,7 @@ public class GitInstallationLocatorTests
         var probe = new FakeProbe { Paths = ["/old/git", "/hanging/git"] };
         probe.Results[("/old/git", "--version")] = new GitProbeResult(0, "git version 2.22.9", "");
         probe.RunDelays[("/hanging/git", "--version")] = TimeSpan.FromSeconds(1);
-        var locator = new GitInstallationLocator(
-            config,
-            probe,
-            GitHostPlatform.Linux,
-            TimeSpan.FromMilliseconds(100));
+        var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux, TimeSpan.FromMilliseconds(100));
 
         GitAvailability result = await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2));
 
@@ -423,16 +443,8 @@ public class GitInstallationLocatorTests
     public async Task Discovery_budget_covers_path_lookup()
     {
         var config = new VersionControlConfig();
-        var probe = new FakeProbe
-        {
-            Paths = ["/working/git"],
-            FindOnPathDelay = TimeSpan.FromSeconds(1),
-        };
-        var locator = new GitInstallationLocator(
-            config,
-            probe,
-            GitHostPlatform.Linux,
-            TimeSpan.FromMilliseconds(100));
+        var probe = new FakeProbe { Paths = ["/working/git"], FindOnPathDelay = TimeSpan.FromSeconds(1) };
+        var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux, TimeSpan.FromMilliseconds(100));
 
         GitAvailability result = await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2));
 
@@ -448,31 +460,20 @@ public class GitInstallationLocatorTests
     public async Task Discovery_budget_preserves_external_cancellation()
     {
         var config = new VersionControlConfig();
-        var probe = new FakeProbe
-        {
-            Paths = ["/hanging/git"],
-            RunDelay = TimeSpan.FromSeconds(1),
-        };
-        var locator = new GitInstallationLocator(
-            config,
-            probe,
-            GitHostPlatform.Linux,
-            TimeSpan.FromSeconds(5));
+        var probe = new FakeProbe { Paths = ["/hanging/git"], RunDelay = TimeSpan.FromSeconds(1) };
+        var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux, TimeSpan.FromSeconds(5));
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
-        OperationCanceledException? exception = await Assert.ThrowsAsync<OperationCanceledException>(
-            async () => await locator.LocateAsync(cancellation.Token));
+        OperationCanceledException? exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await locator.LocateAsync(cancellation.Token)
+        );
 
         Assert.That(exception!.CancellationToken, Is.EqualTo(cancellation.Token));
     }
 
     [TestCase("git version 2.39.5 (Apple Git-154)", 2, 39, 5)]
     [TestCase("git version 2.50.1.windows.1", 2, 50, 1)]
-    public void Version_parser_accepts_platform_suffixes(
-        string output,
-        int major,
-        int minor,
-        int patch)
+    public void Version_parser_accepts_platform_suffixes(string output, int major, int minor, int patch)
     {
         bool parsed = GitInstallationLocator.TryParseVersion(output, out Version? version);
 
@@ -501,36 +502,44 @@ public class GitInstallationLocatorTests
                     $":{firstDirectory.Path}",
                     pathExtensionsValue: null,
                     GitHostPlatform.Linux,
-                    currentDirectory.Path),
+                    currentDirectory.Path
+                ),
                 Is.EqualTo(new[] { currentGit, firstGit }),
-                "A leading empty component should search the current directory first.");
+                "A leading empty component should search the current directory first."
+            );
             Assert.That(
                 ProcessGitInstallationProbe.FindOnPath(
                     "git",
                     $"{firstDirectory.Path}:",
                     pathExtensionsValue: null,
                     GitHostPlatform.Linux,
-                    currentDirectory.Path),
+                    currentDirectory.Path
+                ),
                 Is.EqualTo(new[] { firstGit, currentGit }),
-                "A trailing empty component should search the current directory last.");
+                "A trailing empty component should search the current directory last."
+            );
             Assert.That(
                 ProcessGitInstallationProbe.FindOnPath(
                     "git",
                     $"{firstDirectory.Path}:::{lastDirectory.Path}",
                     pathExtensionsValue: null,
                     GitHostPlatform.Linux,
-                    currentDirectory.Path),
+                    currentDirectory.Path
+                ),
                 Is.EqualTo(new[] { firstGit, currentGit, lastGit }),
-                "Repeated empty components should retain PATH order without duplicating candidates.");
+                "Repeated empty components should retain PATH order without duplicating candidates."
+            );
             Assert.That(
                 ProcessGitInstallationProbe.FindOnPath(
                     "git",
                     string.Empty,
                     pathExtensionsValue: null,
                     GitHostPlatform.Linux,
-                    currentDirectory.Path),
+                    currentDirectory.Path
+                ),
                 Is.EqualTo(new[] { currentGit }),
-                "An empty POSIX PATH consists of one current-directory component.");
+                "An empty POSIX PATH consists of one current-directory component."
+            );
         });
     }
 
@@ -547,7 +556,8 @@ public class GitInstallationLocatorTests
             $";{pathDirectory.Path};;",
             pathExtensionsValue: null,
             GitHostPlatform.Windows,
-            currentDirectory.Path);
+            currentDirectory.Path
+        );
 
         Assert.That(result, Is.EqualTo(new[] { pathGit }));
     }
@@ -565,7 +575,8 @@ public class GitInstallationLocatorTests
             "tools",
             pathExtensionsValue: null,
             GitHostPlatform.Linux,
-            currentDirectory.Path);
+            currentDirectory.Path
+        );
 
         Assert.That(result, Is.EqualTo(new[] { relativeGit }));
     }
@@ -578,10 +589,7 @@ public class GitInstallationLocatorTests
         var config = new VersionControlConfig();
         var probe = new FakeProbe { Paths = [First, Duplicate] };
         probe.Results[(First, "--version")] = new GitProbeResult(1, "", "not executable");
-        probe.Results[(Duplicate, "--version")] = new GitProbeResult(
-            0,
-            "git version 2.50.0.windows.1",
-            "");
+        probe.Results[(Duplicate, "--version")] = new GitProbeResult(0, "git version 2.50.0.windows.1", "");
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Windows);
 
         GitAvailability result = await locator.LocateAsync();
@@ -589,9 +597,7 @@ public class GitInstallationLocatorTests
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.EqualTo(GitAvailability.NotInstalled));
-            Assert.That(
-                probe.RunCalls.Count(call => call.Arguments == "--version"),
-                Is.EqualTo(1));
+            Assert.That(probe.RunCalls.Count(call => call.Arguments == "--version"), Is.EqualTo(1));
         });
     }
 
@@ -608,9 +614,11 @@ public class GitInstallationLocatorTests
     {
         using Process process = Process.GetCurrentProcess();
 
-        Assert.DoesNotThrow(() => GitProcess.KillProcessTree(
-            process,
-            static _ => throw new AggregateException("A descendant could not be terminated.")));
+        Assert.DoesNotThrow(() =>
+            GitProcess.KillProcessTree(process, static _ =>
+                throw new AggregateException("A descendant could not be terminated.")
+            )
+        );
     }
 
     [Test]
@@ -619,13 +627,11 @@ public class GitInstallationLocatorTests
         var probe = new ProcessGitInstallationProbe(TimeSpan.FromMilliseconds(250));
         (string executable, IReadOnlyList<string> arguments) = CreateShellCommand(
             "printf 'started'; printf 'error' >&2; sleep 60",
-            "echo started & echo error 1>&2 & ping 127.0.0.1 -n 60 >nul");
+            "echo started & echo error 1>&2 & ping 127.0.0.1 -n 60 >nul"
+        );
         using var safetyCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
-        GitProbeResult result = await probe.RunAsync(
-            executable,
-            arguments,
-            safetyCancellation.Token);
+        GitProbeResult result = await probe.RunAsync(executable, arguments, safetyCancellation.Token);
 
         Assert.Multiple(() =>
         {
@@ -640,7 +646,8 @@ public class GitInstallationLocatorTests
         var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(5));
         (string executable, IReadOnlyList<string> arguments) = CreateShellCommand(
             "printf 'standard output'; printf 'standard error' >&2; exit 7",
-            "echo standard output & echo standard error 1>&2 & exit /b 7");
+            "echo standard output & echo standard error 1>&2 & exit /b 7"
+        );
 
         GitProbeResult result = await probe.RunAsync(executable, arguments, CancellationToken.None);
 
@@ -658,11 +665,13 @@ public class GitInstallationLocatorTests
         var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(5));
         (string executable, IReadOnlyList<string> arguments) = CreateShellCommand(
             "sleep 60",
-            "ping 127.0.0.1 -n 60 >nul");
+            "ping 127.0.0.1 -n 60 >nul"
+        );
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
 
-        OperationCanceledException? exception = await Assert.ThrowsAsync<OperationCanceledException>(
-            async () => await probe.RunAsync(executable, arguments, cancellation.Token));
+        OperationCanceledException? exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await probe.RunAsync(executable, arguments, cancellation.Token)
+        );
 
         Assert.That(exception!.CancellationToken, Is.EqualTo(cancellation.Token));
     }
@@ -680,22 +689,22 @@ public class GitInstallationLocatorTests
         try
         {
             var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(1));
-            string command = $"sleep 60 >/dev/null 2>&1 & child=$!; printf '%s' \"$child\" > {QuoteForPosixShell(childPidPath)}; wait";
+            string command =
+                $"sleep 60 >/dev/null 2>&1 & child=$!; printf '%s' \"$child\" > {QuoteForPosixShell(childPidPath)}; wait";
 
-            GitProbeResult result = await probe.RunAsync(
-                "/bin/sh",
-                ["-c", command],
-                CancellationToken.None);
+            GitProbeResult result = await probe.RunAsync("/bin/sh", ["-c", command], CancellationToken.None);
 
             Assert.That(result.ExitCode, Is.EqualTo(-1));
             Assert.That(File.Exists(childPidPath), Is.True);
             childPid = int.Parse(
                 await File.ReadAllTextAsync(childPidPath),
-                System.Globalization.CultureInfo.InvariantCulture);
+                System.Globalization.CultureInfo.InvariantCulture
+            );
             Assert.That(
                 await WaitForProcessExitAsync(childPid, TimeSpan.FromSeconds(5)),
                 Is.True,
-                "The probe's child process was left running after the timeout.");
+                "The probe's child process was left running after the timeout."
+            );
         }
         finally
         {
@@ -721,7 +730,8 @@ public class GitInstallationLocatorTests
         try
         {
             var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(10));
-            string command = $"(sleep 5; /bin/echo child-output && printf success > {QuoteForPosixShell(childSucceededPath)}) & child=$!; printf '%s' \"$child\" > {QuoteForPosixShell(childPidPath)}; printf version; exit 0";
+            string command =
+                $"(sleep 5; /bin/echo child-output && printf success > {QuoteForPosixShell(childSucceededPath)}) & child=$!; printf '%s' \"$child\" > {QuoteForPosixShell(childPidPath)}; printf version; exit 0";
             var stopwatch = Stopwatch.StartNew();
 
             probeTask = probe.RunAsync("/bin/sh", ["-c", command], CancellationToken.None);
@@ -736,15 +746,18 @@ public class GitInstallationLocatorTests
             Assert.That(File.Exists(childPidPath), Is.True);
             childPid = int.Parse(
                 await File.ReadAllTextAsync(childPidPath),
-                System.Globalization.CultureInfo.InvariantCulture);
+                System.Globalization.CultureInfo.InvariantCulture
+            );
             Assert.That(
                 await WaitForProcessExitAsync(childPid, TimeSpan.FromSeconds(10)),
                 Is.True,
-                "The descendant did not exit after its inherited pipe was closed.");
+                "The descendant did not exit after its inherited pipe was closed."
+            );
             Assert.That(
                 File.Exists(childSucceededPath),
                 Is.False,
-                "The descendant retained a writable inherited pipe after the probe returned.");
+                "The descendant retained a writable inherited pipe after the probe returned."
+            );
         }
         finally
         {
@@ -752,7 +765,8 @@ public class GitInstallationLocatorTests
             {
                 childPid = int.Parse(
                     await File.ReadAllTextAsync(childPidPath),
-                    System.Globalization.CultureInfo.InvariantCulture);
+                    System.Globalization.CultureInfo.InvariantCulture
+                );
             }
 
             TryKillProcess(childPid);
@@ -767,7 +781,8 @@ public class GitInstallationLocatorTests
 
     private static (string Executable, IReadOnlyList<string> Arguments) CreateShellCommand(
         string unixCommand,
-        string windowsCommand)
+        string windowsCommand
+    )
     {
         if (OperatingSystem.IsWindows())
         {
@@ -784,8 +799,8 @@ public class GitInstallationLocatorTests
         return path;
     }
 
-    private static string QuoteForPosixShell(string value)
-        => $"'{value.Replace("'", "'\"'\"'", StringComparison.Ordinal)}'";
+    private static string QuoteForPosixShell(string value) =>
+        $"'{value.Replace("'", "'\"'\"'", StringComparison.Ordinal)}'";
 
     private static async Task<bool> WaitForProcessExitAsync(int processId, TimeSpan timeout)
     {
@@ -825,18 +840,14 @@ public class GitInstallationLocatorTests
             using Process process = Process.GetProcessById(processId);
             GitProcess.KillProcessTree(process);
         }
-        catch (ArgumentException)
-        {
-        }
+        catch (ArgumentException) { }
     }
 
     private sealed class TemporaryDirectory : IDisposable
     {
         public TemporaryDirectory()
         {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(),
-                $"beutl-git-path-{Guid.NewGuid():N}");
+            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"beutl-git-path-{Guid.NewGuid():N}");
             Directory.CreateDirectory(Path);
         }
 
@@ -875,7 +886,8 @@ public class GitInstallationLocatorTests
 
         public async Task<IReadOnlyList<string>> FindOnPathAsync(
             string executableName,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             FindOnPathCalls++;
             if (FindOnPathDelay > TimeSpan.Zero)
@@ -886,26 +898,27 @@ public class GitInstallationLocatorTests
             return Paths;
         }
 
-        public Task<bool> HasMacCommandLineToolsAsync(CancellationToken cancellationToken)
-            => Task.FromResult(MacCommandLineToolsInstalled);
+        public Task<bool> HasMacCommandLineToolsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(MacCommandLineToolsInstalled);
 
         public async Task<GitProbeResult> RunAsync(
             string executablePath,
             IReadOnlyList<string> arguments,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             string joined = string.Join(' ', arguments);
-            lock (RunCalls) RunCalls.Add((executablePath, joined));
-            if (BeforeRun is { } beforeRun) await beforeRun(executablePath, joined, cancellationToken);
+            lock (RunCalls)
+                RunCalls.Add((executablePath, joined));
+            if (BeforeRun is { } beforeRun)
+                await beforeRun(executablePath, joined, cancellationToken);
             TimeSpan delay = RunDelays.GetValueOrDefault((executablePath, joined), RunDelay);
             if (delay > TimeSpan.Zero)
             {
                 await Task.Delay(delay, cancellationToken);
             }
 
-            return Results.GetValueOrDefault(
-                (executablePath, joined),
-                new GitProbeResult(1, "", "not found"));
+            return Results.GetValueOrDefault((executablePath, joined), new GitProbeResult(1, "", "not found"));
         }
 
         public bool FileExists(string path) => ExistingFiles.Contains(path);

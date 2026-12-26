@@ -29,7 +29,8 @@ public class VersionControlRestoreTests
 
     private static readonly CheckedOutBranchTip MainTip = new(
         "refs/heads/main",
-        "1111111111111111111111111111111111111111");
+        "1111111111111111111111111111111111111111"
+    );
 
     // Discovery cannot pass a path with control characters to Git, so the project opens without version
     // control and says why, as for a folder Git refuses.
@@ -43,17 +44,11 @@ public class VersionControlRestoreTests
 
         await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnClose: false);
 
-        string location = Path.Combine(
-            BeutlHomeIsolation.CurrentHome!,
-            "version-control-control\npath");
+        string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-control\npath");
         Directory.CreateDirectory(location);
-        Project project = (await TestShell.Project.CreateProject(
-            640,
-            480,
-            new Rational(30),
-            44100,
-            "control-path",
-            location))!;
+        Project project = (
+            await TestShell.Project.CreateProject(640, 480, new Rational(30), 44100, "control-path", location)
+        )!;
         string projectFile = project.Uri!.LocalPath;
         await TestShell.Project.CloseProjectAsync();
 
@@ -66,9 +61,7 @@ public class VersionControlRestoreTests
         Assert.Multiple(() =>
         {
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
-            Assert.That(
-                TestShell.Project.CurrentProject.Value!.Uri!.LocalPath,
-                Is.EqualTo(projectFile));
+            Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Is.EqualTo(projectFile));
             Assert.That(TestShell.VersionControl.IsTracked.Value, Is.False);
             Assert.That(warnings, Has.Length.EqualTo(1));
             Assert.That(warnings[0].Type, Is.EqualTo(NotificationType.Warning));
@@ -82,31 +75,27 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         (Project project, _) = await CreateTrackedProjectAsync("version-control-manual");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         await RunGitAsync(git.GitPath, projectRoot, "config", "--unset", "user.name");
         await RunGitAsync(git.GitPath, projectRoot, "config", "--unset", "user.email");
-        await File.WriteAllTextAsync(
-            Path.Combine(projectRoot, "manual-marker.txt"),
-            "manual version\n");
+        await File.WriteAllTextAsync(Path.Combine(projectRoot, "manual-marker.txt"), "manual version\n");
 
         int identityRequests = 0;
         TestShell.VersionControl.RequestIdentityAsync = _ =>
         {
             identityRequests++;
-            return Task.FromResult<GitIdentity?>(
-                new GitIdentity("Manual Commit Test", "manual@example.invalid"));
+            return Task.FromResult<GitIdentity?>(new GitIdentity("Manual Commit Test", "manual@example.invalid"));
         };
 
         CommitResult first = await TestShell.VersionControl.CommitManualAsync("rough cut");
         CommitResult second = await TestShell.VersionControl.CommitManualAsync("clean retry");
-        CommitInfo manual = (await TestShell.VersionControl.CurrentService!.GetHistoryAsync(
-                0,
-                1,
-                CancellationToken.None))
-            .Single();
+        CommitInfo manual = (
+            await TestShell.VersionControl.CurrentService!.GetHistoryAsync(0, 1, CancellationToken.None)
+        ).Single();
 
         Assert.Multiple(() =>
         {
@@ -123,43 +112,39 @@ public class VersionControlRestoreTests
     {
         string standalone = VersionControlCoordinator.CreateSwitchBranchConfirmation(
             "feature",
-            isNestedInForeignRepo: false);
+            isNestedInForeignRepo: false
+        );
         string shared = VersionControlCoordinator.CreateSwitchBranchConfirmation(
             "feature",
-            isNestedInForeignRepo: true);
+            isNestedInForeignRepo: true
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(standalone, Does.Contain("feature"));
-            Assert.That(
-                standalone,
-                Does.Not.Contain(Strings.VersionControl_SwitchBranchEnclosingRepositoryNotice));
+            Assert.That(standalone, Does.Not.Contain(Strings.VersionControl_SwitchBranchEnclosingRepositoryNotice));
             // The switch checks the whole enclosing worktree out, which the user has to know
             // before deciding rather than after files outside the project have changed.
-            Assert.That(
-                shared,
-                Does.Contain(Strings.VersionControl_SwitchBranchEnclosingRepositoryNotice));
+            Assert.That(shared, Does.Contain(Strings.VersionControl_SwitchBranchEnclosingRepositoryNotice));
         });
     }
 
     [AvaloniaTest]
     public async Task Restore_to_a_new_branch_branches_from_the_current_tip_and_applies_the_project_tree()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-restore-branch-scope");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-restore-branch-scope");
         const string SelectedCommit = "2222222222222222222222222222222222222222";
         const string BranchName = "restored-version";
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnSave = { Value = false }, AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : backend);
+            candidate => candidate is null ? discovery : backend
+        );
         coordinator.ConfirmRestoreAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-        bool restored = await coordinator.RestoreToNewBranchAsync(
-            SelectedCommit,
-            BranchName);
+        bool restored = await coordinator.RestoreToNewBranchAsync(SelectedCommit, BranchName);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -168,33 +153,25 @@ public class VersionControlRestoreTests
             // Branching at the selected commit would check its whole tree out, rolling back
             // files outside the project in an enclosing repository.
             Assert.That(backend.LastBranchStartPoint, Is.EqualTo(MainTip.Commit));
-            Assert.That(
-                backend.RestoreProjectTreeCalls,
-                Is.EqualTo(new[] { (SelectedCommit, SnapshotKind.Restore) }));
+            Assert.That(backend.RestoreProjectTreeCalls, Is.EqualTo(new[] { (SelectedCommit, SnapshotKind.Restore) }));
         });
     }
 
     [AvaloniaTest]
     public async Task Background_restore_waits_for_editor_context_disposal_before_mutating_the_worktree()
     {
-        var disposeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseDispose = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseDispose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-restore-editor-disposal-barrier");
+            "version-control-restore-editor-disposal-barrier"
+        );
 
         try
         {
             var discovery = new PullCycleTestBackend(null, session.Repository, MainTip);
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
             {
-                Status = new WorkspaceStatus(
-                    "main",
-                    Ahead: 0,
-                    Behind: 0,
-                    Changes: [],
-                    HasConflicts: false),
+                Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
             };
             backend.EnqueueObservedTip(MainTip);
             VersionControlCoordinator coordinator = session.Start(
@@ -203,18 +180,22 @@ public class VersionControlRestoreTests
                     AutoCommitOnSave = { Value = false },
                     AutoCommitOnClose = { Value = false },
                 },
-                candidate => candidate is null ? discovery : backend);
+                candidate => candidate is null ? discovery : backend
+            );
             coordinator.ConfirmRestoreAsync = _ => Task.FromResult(true);
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-            TestShell.Editor.TabItems.Add(new EditorTabItem(
-                new BlockingDisposeEditorContext(
-                    new Scene { Uri = new Uri(Path.Combine(session.Root, "blocking.scene")) },
-                    disposeStarted,
-                    releaseDispose.Task)));
+            TestShell.Editor.TabItems.Add(
+                new EditorTabItem(
+                    new BlockingDisposeEditorContext(
+                        new Scene { Uri = new Uri(Path.Combine(session.Root, "blocking.scene")) },
+                        disposeStarted,
+                        releaseDispose.Task
+                    )
+                )
+            );
 
-            Task<bool> restore = Task.Run(() => coordinator.RestoreAsync(
-                "2222222222222222222222222222222222222222"));
+            Task<bool> restore = Task.Run(() => coordinator.RestoreAsync("2222222222222222222222222222222222222222"));
             await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
@@ -238,35 +219,31 @@ public class VersionControlRestoreTests
     }
 
     [AvaloniaTest]
-    public Task Restore_to_new_branch_reopen_failure_warns_that_the_branch_was_retained_after_recovery()
-        => AssertRestoreBranchRetentionAsync(RestoreBranchRetentionScenario.Recovered);
+    public Task Restore_to_new_branch_reopen_failure_warns_that_the_branch_was_retained_after_recovery() =>
+        AssertRestoreBranchRetentionAsync(RestoreBranchRetentionScenario.Recovered);
 
     [AvaloniaTest]
-    public Task Restore_to_new_branch_does_not_report_manual_branch_cleanup_when_recovery_fails()
-        => AssertRestoreBranchRetentionAsync(RestoreBranchRetentionScenario.RecoveryFailed);
+    public Task Restore_to_new_branch_does_not_report_manual_branch_cleanup_when_recovery_fails() =>
+        AssertRestoreBranchRetentionAsync(RestoreBranchRetentionScenario.RecoveryFailed);
 
-    private static async Task AssertRestoreBranchRetentionAsync(
-        RestoreBranchRetentionScenario scenario)
+    private static async Task AssertRestoreBranchRetentionAsync(RestoreBranchRetentionScenario scenario)
     {
         Func<Project, Task>? openedHandler = null;
         await using var session = await FakeVersionControlSession.CreateAsync(
-            $"version-control-restore-branch-retention-{scenario}");
+            $"version-control-restore-branch-retention-{scenario}"
+        );
 
         try
         {
             session.Project.Variables.Value[RestoreStateKey] = "original-state";
             var createdTip = new CheckedOutBranchTip(
                 "refs/heads/restored-version",
-                "3333333333333333333333333333333333333333");
+                "3333333333333333333333333333333333333333"
+            );
             var discovery = new PullCycleTestBackend(null, session.Repository, MainTip);
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
             {
-                Status = new WorkspaceStatus(
-                    "main",
-                    Ahead: 0,
-                    Behind: 0,
-                    Changes: [],
-                    HasConflicts: false),
+                Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
                 RestoreProjectTreeResult = new CommitResult.Committed(createdTip.Commit),
             };
             backend.EnqueueObservedTip(MainTip);
@@ -278,7 +255,8 @@ public class VersionControlRestoreTests
                     AutoCommitOnSave = { Value = false },
                     AutoCommitOnClose = { Value = false },
                 },
-                candidate => candidate is null ? discovery : backend);
+                candidate => candidate is null ? discovery : backend
+            );
             coordinator.ConfirmRestoreAsync = _ => Task.FromResult(true);
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
             using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -287,8 +265,7 @@ public class VersionControlRestoreTests
             openedHandler = _ =>
             {
                 reopenAttempts++;
-                if (reopenAttempts == 1
-                    || scenario == RestoreBranchRetentionScenario.RecoveryFailed)
+                if (reopenAttempts == 1 || scenario == RestoreBranchRetentionScenario.RecoveryFailed)
                 {
                     throw new InvalidOperationException("simulated reopen failure");
                 }
@@ -299,7 +276,8 @@ public class VersionControlRestoreTests
 
             bool restored = await coordinator.RestoreToNewBranchAsync(
                 "2222222222222222222222222222222222222222",
-                "restored-version");
+                "restored-version"
+            );
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -313,7 +291,8 @@ public class VersionControlRestoreTests
             string retainedBranchMessage = string.Format(
                 System.Globalization.CultureInfo.CurrentCulture,
                 Strings.VersionControl_RestoreBranchRetainedFormat,
-                "restored-version");
+                "restored-version"
+            );
             if (scenario == RestoreBranchRetentionScenario.Recovered)
             {
                 Assert.Multiple(() =>
@@ -321,12 +300,14 @@ public class VersionControlRestoreTests
                     Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
                     Assert.That(
                         TestShell.Project.CurrentProject.Value!.Variables.Value[RestoreStateKey],
-                        Is.EqualTo("original-state"));
+                        Is.EqualTo("original-state")
+                    );
                     Assert.That(
                         notifications.All.Count(item =>
-                            item.Type == NotificationType.Warning
-                            && item.Message == retainedBranchMessage),
-                        Is.EqualTo(1));
+                            item.Type == NotificationType.Warning && item.Message == retainedBranchMessage
+                        ),
+                        Is.EqualTo(1)
+                    );
                 });
             }
             else
@@ -334,9 +315,7 @@ public class VersionControlRestoreTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
-                    Assert.That(
-                        notifications.All.Any(item => item.Message == retainedBranchMessage),
-                        Is.False);
+                    Assert.That(notifications.All.Any(item => item.Message == retainedBranchMessage), Is.False);
                 });
             }
         }
@@ -360,10 +339,10 @@ public class VersionControlRestoreTests
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-manual-identity-edit");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-manual-identity-edit");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         string projectFileName = Path.GetFileName(project.Uri.LocalPath);
         await RunGitAsync(git.GitPath, projectRoot, "config", "--unset", "user.name");
@@ -374,8 +353,7 @@ public class VersionControlRestoreTests
         TestShell.VersionControl.RequestIdentityAsync = _ =>
         {
             project.Variables.Value["identity-prompt-edit"] = "typed while prompting";
-            return Task.FromResult<GitIdentity?>(
-                new GitIdentity("Manual Commit Test", "manual@example.invalid"));
+            return Task.FromResult<GitIdentity?>(new GitIdentity("Manual Commit Test", "manual@example.invalid"));
         };
 
         // Something has to be pending before the commit, or the clean tree short-circuits the
@@ -383,11 +361,7 @@ public class VersionControlRestoreTests
         project.Variables.Value["pre-prompt-edit"] = "typed before prompting";
 
         CommitResult result = await TestShell.VersionControl.CommitManualAsync("prompted cut");
-        string committedProjectFile = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "show",
-            $"HEAD:{projectFileName}");
+        string committedProjectFile = await RunGitAsync(git.GitPath, projectRoot, "show", $"HEAD:{projectFileName}");
 
         Assert.Multiple(() =>
         {
@@ -401,23 +375,20 @@ public class VersionControlRestoreTests
     public async Task Disposal_during_a_lifecycle_operation_cleans_up_the_service_after_completion()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(useLfsWhenAvailable: false);
-        var confirmationStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseConfirmation = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var confirmationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseConfirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         VersionControlCoordinator? coordinator = null;
 
         try
         {
-            (Project project, _) = await CreateTrackedProjectAsync(
-                "version-control-coordinator-disposal");
-            await RunGitAsync(
-                git.GitPath,
-                Path.GetDirectoryName(project.Uri!.LocalPath)!,
-                "branch",
-                "blocked-branch");
+            (Project project, _) = await CreateTrackedProjectAsync("version-control-coordinator-disposal");
+            await RunGitAsync(git.GitPath, Path.GetDirectoryName(project.Uri!.LocalPath)!, "branch", "blocked-branch");
 
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
+            var editorService = new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            );
             coordinator = new VersionControlCoordinator(TestShell.Project, editorService);
             await WaitUntilAsync(() => coordinator.CurrentService?.Repository is not null);
             coordinator.ConfirmSwitchBranchAsync = (_, _) =>
@@ -433,8 +404,8 @@ public class VersionControlRestoreTests
 
             bool result = await operation;
             await WaitUntilAsync(() =>
-                coordinator.CurrentService is null
-                && editorService.ProjectVersionControlService.Value is null);
+                coordinator.CurrentService is null && editorService.ProjectVersionControlService.Value is null
+            );
 
             Assert.Multiple(() =>
             {
@@ -456,8 +427,7 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Save_snapshot_is_skipped_while_an_output_operation_is_active()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-save-during-output");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-save-during-output");
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         var config = new VersionControlConfig
         {
@@ -465,9 +435,7 @@ public class VersionControlRestoreTests
             AutoCommitOnClose = { Value = false },
         };
         VersionControlCoordinator coordinator = session.Start(config, _ => backend);
-        await WaitUntilAsync(() =>
-            ReferenceEquals(coordinator.CurrentService, backend)
-            && coordinator.IsTracked.Value);
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value);
 
         using (IDisposable outputOperation = session.EditorService.ActiveWorkspace.Value.BeginObservedOutputOperation())
         {
@@ -475,26 +443,25 @@ public class VersionControlRestoreTests
             Assert.That(
                 backend.CommitAllCalls,
                 Is.Zero,
-                "A save must not snapshot files while output may still be writing them.");
+                "A save must not snapshot files while output may still be writing them."
+            );
         }
 
         await coordinator.NotifySavedAsync();
         Assert.That(
             backend.CommitAllCalls,
             Is.EqualTo(1),
-            "The next save after output completes must recover the skipped snapshot.");
+            "The next save after output completes must recover the skipped snapshot."
+        );
     }
 
     [AvaloniaTest]
     public async Task Save_snapshot_failure_publishes_only_the_history_warning()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-save-snapshot-failure");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-save-snapshot-failure");
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            CommitAllFailure = new GitOperationException(
-                128,
-                "fatal: simulated snapshot failure"),
+            CommitAllFailure = new GitOperationException(128, "fatal: simulated snapshot failure"),
         };
         var config = new VersionControlConfig
         {
@@ -502,9 +469,7 @@ public class VersionControlRestoreTests
             AutoCommitOnClose = { Value = false },
         };
         VersionControlCoordinator coordinator = session.Start(config, _ => backend);
-        await WaitUntilAsync(() =>
-            ReferenceEquals(coordinator.CurrentService, backend)
-            && coordinator.IsTracked.Value);
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value);
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         await coordinator.NotifySavedAsync();
@@ -518,10 +483,11 @@ public class VersionControlRestoreTests
             Assert.That(warning.Title, Is.EqualTo(Strings.VersionControl));
             Assert.That(
                 warning.Message,
-                Is.EqualTo(string.Format(
-                    Strings.VersionControl_SaveSnapshotFailedFormat,
-                    "fatal: simulated snapshot failure")),
-                "The warning must say what stopped the snapshot.");
+                Is.EqualTo(
+                    string.Format(Strings.VersionControl_SaveSnapshotFailedFormat, "fatal: simulated snapshot failure")
+                ),
+                "The warning must say what stopped the snapshot."
+            );
         });
 
         backend.CommitAllFailure = null;
@@ -534,7 +500,8 @@ public class VersionControlRestoreTests
         Assert.That(
             notifications.All,
             Has.Count.EqualTo(1),
-            "Clean and missing-identity results must not reuse the failure warning.");
+            "Clean and missing-identity results must not reuse the failure warning."
+        );
     }
 
     // A save during a push must not hold the project files until the push ends; one snapshot after the push
@@ -542,12 +509,9 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Save_during_a_push_frees_the_project_files_and_snapshots_after_the_push()
     {
-        var pushStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePush = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-save-during-push");
+        var pushStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePush = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-save-during-push");
 
         try
         {
@@ -556,23 +520,19 @@ public class VersionControlRestoreTests
             {
                 PushStarted = pushStarted,
                 PushRelease = releasePush.Task,
-                CommitAllObserver = _ =>
-                    committedOnUiThread = Avalonia.Threading.Dispatcher.UIThread.CheckAccess(),
+                CommitAllObserver = _ => committedOnUiThread = Avalonia.Threading.Dispatcher.UIThread.CheckAccess(),
             };
             var commands = new SaveOperation(true);
             var item = new EditorTabItem(new SavableEditorContext(session.Project, commands));
             session.EditorService.TabItems.Add(item);
             session.EditorService.SelectedTabItem.Value = item;
             VersionControlCoordinator coordinator = session.Start(
-                new VersionControlConfig
-                {
-                    AutoCommitOnSave = { Value = true },
-                    AutoCommitOnClose = { Value = false },
-                },
-                _ => backend);
+                new VersionControlConfig { AutoCommitOnSave = { Value = true }, AutoCommitOnClose = { Value = false } },
+                _ => backend
+            );
             await WaitUntilAsync(() =>
-                ReferenceEquals(coordinator.CurrentService, backend)
-                && coordinator.IsTracked.Value);
+                ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value
+            );
             var menu = new MenuBarViewModel(TestShell.Project, session.EditorService, coordinator);
 
             Task<RemoteOpResult> push = coordinator.PushAsync(progress: null);
@@ -580,20 +540,25 @@ public class VersionControlRestoreTests
             await menu.Save.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(10));
             await menu.Save.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(10));
 
-            using (IProjectFileWriteLease? fileOperation = session.EditorService.ActiveWorkspace.Value.TryBeginProjectFileWrite())
+            using (
+                IProjectFileWriteLease? fileOperation =
+                    session.EditorService.ActiveWorkspace.Value.TryBeginProjectFileWrite()
+            )
             {
                 Assert.That(
                     fileOperation,
                     Is.Not.Null,
-                    "Imports, file operations, Cut and Paste must not be refused while the push runs.");
+                    "Imports, file operations, Cut and Paste must not be refused while the push runs."
+                );
             }
 
             // Auto-save waits for the same reservation.
-            using (await session.EditorService.BeginProjectFileWriteAsync(CancellationToken.None)
-                       .AsTask()
-                       .WaitAsync(TimeSpan.FromSeconds(10)))
-            {
-            }
+            using (
+                await session
+                    .EditorService.BeginProjectFileWriteAsync(CancellationToken.None)
+                    .AsTask()
+                    .WaitAsync(TimeSpan.FromSeconds(10))
+            ) { }
 
             Assert.Multiple(() =>
             {
@@ -603,16 +568,14 @@ public class VersionControlRestoreTests
             });
 
             // A save still writing when the push ends finishes before the snapshot reads the files.
-            IProjectFileWriteLease stillWriting = await session.EditorService
-                .BeginProjectFileWriteAsync(CancellationToken.None)
+            IProjectFileWriteLease stillWriting = await session
+                .EditorService.BeginProjectFileWriteAsync(CancellationToken.None)
                 .AsTask()
                 .WaitAsync(TimeSpan.FromSeconds(10));
             try
             {
                 releasePush.TrySetResult();
-                Assert.That(
-                    await push.WaitAsync(TimeSpan.FromSeconds(10)),
-                    Is.TypeOf<RemoteOpResult.Success>());
+                Assert.That(await push.WaitAsync(TimeSpan.FromSeconds(10)), Is.TypeOf<RemoteOpResult.Success>());
                 for (int attempt = 0; attempt < 10; attempt++)
                 {
                     HeadlessTestHelpers.Settle();
@@ -645,12 +608,11 @@ public class VersionControlRestoreTests
     public async Task Save_with_automatic_snapshots_off_does_not_wait_for_a_push()
     {
         IProjectFileWriteLease? write = null;
-        var pushStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePush = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var pushStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePush = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-save-during-push-without-snapshots");
+            "version-control-save-during-push-without-snapshots"
+        );
 
         try
         {
@@ -665,10 +627,11 @@ public class VersionControlRestoreTests
                     AutoCommitOnSave = { Value = false },
                     AutoCommitOnClose = { Value = false },
                 },
-                _ => backend);
+                _ => backend
+            );
             await WaitUntilAsync(() =>
-                ReferenceEquals(coordinator.CurrentService, backend)
-                && coordinator.IsTracked.Value);
+                ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value
+            );
 
             Task<RemoteOpResult> push = coordinator.PushAsync(progress: null);
             await pushStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -691,34 +654,26 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Manual_commit_is_blocked_while_an_output_operation_is_active()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-manual-during-output");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-manual-during-output");
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), _ => backend);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
         using IDisposable outputOperation = session.EditorService.ActiveWorkspace.Value.BeginObservedOutputOperation();
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await coordinator.CommitManualAsync("blocked commit"));
+            await coordinator.CommitManualAsync("blocked commit")
+        );
         Assert.That(backend.CommitAllCalls, Is.Zero);
     }
 
     [AvaloniaTest]
     public async Task Close_snapshot_is_skipped_while_an_output_operation_is_active()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-during-output");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-close-during-output");
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
-        var config = new VersionControlConfig
-        {
-            AutoCommitOnClose = { Value = true },
-        };
+        var config = new VersionControlConfig { AutoCommitOnClose = { Value = true } };
         VersionControlCoordinator coordinator = session.Start(config, _ => backend);
-        await WaitUntilAsync(() =>
-            ReferenceEquals(coordinator.CurrentService, backend)
-            && coordinator.IsTracked.Value);
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value);
 
         using (IDisposable outputOperation = session.EditorService.ActiveWorkspace.Value.BeginObservedOutputOperation())
         {
@@ -732,7 +687,8 @@ public class VersionControlRestoreTests
             Assert.That(
                 backend.RetirementSnapshots,
                 Is.EqualTo(new ProjectVersionControlFinalSnapshot?[] { null }),
-                "Closing may continue, but retirement must not snapshot a partial output file.");
+                "Closing may continue, but retirement must not snapshot a partial output file."
+            );
         });
     }
 
@@ -740,20 +696,17 @@ public class VersionControlRestoreTests
     public async Task Close_after_a_failed_save_can_continue_without_the_close_snapshot()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-after-failed-save");
+            "version-control-close-after-failed-save"
+        );
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         var failedCommands = new SaveOperation(false);
         var failedContext = new SavableEditorContext(session.Project, failedCommands);
         session.EditorService.TabItems.Add(new EditorTabItem(failedContext));
         VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig
-            {
-                AutoCommitOnClose = { Value = true },
-            },
-            _ => backend);
-        await WaitUntilAsync(() =>
-            ReferenceEquals(coordinator.CurrentService, backend)
-            && coordinator.IsTracked.Value);
+            new VersionControlConfig { AutoCommitOnClose = { Value = true } },
+            _ => backend
+        );
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value);
         var answers = new Queue<bool>(new[] { false, true });
         var activitiesWhileConfirming = new List<ProjectLifecycleActivity>();
         coordinator.ConfirmCloseWithoutSnapshotAsync = (_, _) =>
@@ -764,7 +717,8 @@ public class VersionControlRestoreTests
 
         bool closedAfterDecline = await TestShell.Project.TryCloseProjectAsync(
             session.Project,
-            ProjectService.ProjectCloseIntent.SaveChanges);
+            ProjectService.ProjectCloseIntent.SaveChanges
+        );
         HeadlessTestHelpers.Settle();
         Project? openAfterDecline = TestShell.Project.CurrentProject.Value;
         // The aborted close gives the editor back instead of leaving it behind the progress view.
@@ -772,7 +726,8 @@ public class VersionControlRestoreTests
         bool editorEnabledAfterDecline = failedContext.IsEnabled.Value;
         bool closedAfterAccept = await TestShell.Project.TryCloseProjectAsync(
             session.Project,
-            ProjectService.ProjectCloseIntent.SaveChanges);
+            ProjectService.ProjectCloseIntent.SaveChanges
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -783,34 +738,26 @@ public class VersionControlRestoreTests
             Assert.That(editorEnabledAfterDecline, Is.True);
             Assert.That(
                 activitiesWhileConfirming,
-                Is.EqualTo(new[]
-                {
-                    ProjectLifecycleActivity.ClosingProject,
-                    ProjectLifecycleActivity.ClosingProject,
-                }));
-            Assert.That(
-                session.EditorService.LifecycleActivity.Value,
-                Is.EqualTo(ProjectLifecycleActivity.None));
+                Is.EqualTo(new[] { ProjectLifecycleActivity.ClosingProject, ProjectLifecycleActivity.ClosingProject })
+            );
+            Assert.That(session.EditorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
             Assert.That(closedAfterAccept, Is.True);
             Assert.That(answers, Is.Empty);
             Assert.That(failedCommands.SaveCalls, Is.EqualTo(2));
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
             // What is on disk may be half-saved, so it must not become the version to return to.
-            Assert.That(
-                backend.RetirementSnapshots,
-                Is.EqualTo(new ProjectVersionControlFinalSnapshot?[] { null }));
+            Assert.That(backend.RetirementSnapshots, Is.EqualTo(new ProjectVersionControlFinalSnapshot?[] { null }));
         });
     }
 
     [AvaloniaTest]
     public async Task Project_close_waits_for_activation_and_retires_the_tracked_backend_with_a_final_snapshot()
     {
-        var hygieneStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseHygiene = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var hygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseHygiene = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-during-activation");
+            "version-control-close-during-activation"
+        );
 
         try
         {
@@ -823,7 +770,8 @@ public class VersionControlRestoreTests
 
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = true } },
-                candidate => candidate is null ? discovery : tracked);
+                candidate => candidate is null ? discovery : tracked
+            );
             await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             IProjectVersionControlService? coordinatorServiceAtDiscoveryRetirement = discovery;
@@ -832,8 +780,7 @@ public class VersionControlRestoreTests
             discovery.RetirementStarting = () =>
             {
                 coordinatorServiceAtDiscoveryRetirement = coordinator.CurrentService;
-                editorServiceAtDiscoveryRetirement =
-                    session.EditorService.ProjectVersionControlService.Value;
+                editorServiceAtDiscoveryRetirement = session.EditorService.ProjectVersionControlService.Value;
                 trackedAtDiscoveryRetirement = coordinator.IsTracked.Value;
             };
 
@@ -842,8 +789,7 @@ public class VersionControlRestoreTests
             releaseHygiene.TrySetResult();
             await closing.WaitAsync(TimeSpan.FromSeconds(5));
 
-            ProjectVersionControlFinalSnapshot? finalSnapshot =
-                tracked.RetirementSnapshots.Single();
+            ProjectVersionControlFinalSnapshot? finalSnapshot = tracked.RetirementSnapshots.Single();
             Assert.Multiple(() =>
             {
                 Assert.That(tracked.RetirementCalls, Is.EqualTo(1));
@@ -854,12 +800,11 @@ public class VersionControlRestoreTests
                 Assert.That(discovery.RetirementSnapshots, Has.Count.EqualTo(1));
                 Assert.That(discovery.RetirementSnapshots.Single(), Is.Null);
                 Assert.That(coordinatorServiceAtDiscoveryRetirement, Is.Not.SameAs(discovery));
-                Assert.That(
-                    editorServiceAtDiscoveryRetirement,
-                    Is.SameAs(coordinatorServiceAtDiscoveryRetirement));
+                Assert.That(editorServiceAtDiscoveryRetirement, Is.SameAs(coordinatorServiceAtDiscoveryRetirement));
                 Assert.That(
                     trackedAtDiscoveryRetirement,
-                    Is.EqualTo(coordinatorServiceAtDiscoveryRetirement?.Repository is not null));
+                    Is.EqualTo(coordinatorServiceAtDiscoveryRetirement?.Repository is not null)
+                );
             });
         }
         finally
@@ -871,12 +816,11 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Background_project_close_waits_for_every_editor_context_before_retiring_the_backend()
     {
-        var disposeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseDispose = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseDispose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-editor-disposal-barrier");
+            "version-control-close-editor-disposal-barrier"
+        );
 
         try
         {
@@ -884,14 +828,19 @@ public class VersionControlRestoreTests
             var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = true } },
-                candidate => candidate is null ? discovery : tracked);
+                candidate => candidate is null ? discovery : tracked
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, tracked));
 
-            TestShell.Editor.TabItems.Add(new EditorTabItem(
-                new BlockingDisposeEditorContext(
-                    new Scene { Uri = new Uri(Path.Combine(session.Root, "blocking.scene")) },
-                    disposeStarted,
-                    releaseDispose.Task)));
+            TestShell.Editor.TabItems.Add(
+                new EditorTabItem(
+                    new BlockingDisposeEditorContext(
+                        new Scene { Uri = new Uri(Path.Combine(session.Root, "blocking.scene")) },
+                        disposeStarted,
+                        releaseDispose.Task
+                    )
+                )
+            );
 
             Task closing = TestShell.Project.CloseProjectAsync();
             await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -923,7 +872,8 @@ public class VersionControlRestoreTests
     public async Task Close_snapshot_without_identity_warns_once_and_still_closes_the_project()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-missing-identity-warning");
+            "version-control-close-missing-identity-warning"
+        );
         var discovery = new PullCycleTestBackend(null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
@@ -931,7 +881,8 @@ public class VersionControlRestoreTests
         };
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = true } },
-            candidate => candidate is null ? discovery : backend);
+            candidate => candidate is null ? discovery : backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
@@ -946,12 +897,15 @@ public class VersionControlRestoreTests
             Assert.That(
                 notifications.All.Count(item =>
                     item.Type == NotificationType.Warning
-                    && item.Message == Strings.VersionControl_MissingIdentityNotice),
-                Is.EqualTo(1));
+                    && item.Message == Strings.VersionControl_MissingIdentityNotice
+                ),
+                Is.EqualTo(1)
+            );
             Assert.That(
                 notifications.All.Count(item => item.Type == NotificationType.Warning),
                 Is.EqualTo(1),
-                "A skipped close snapshot must not also report a failed one.");
+                "A skipped close snapshot must not also report a failed one."
+            );
         });
     }
 
@@ -959,16 +913,17 @@ public class VersionControlRestoreTests
     public async Task Close_snapshot_retirement_failure_warns_once_and_still_closes_the_project()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-retirement-failure-warning");
+            "version-control-close-retirement-failure-warning"
+        );
         var discovery = new PullCycleTestBackend(null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            RetirementStarting = () =>
-                throw new InvalidOperationException("simulated retirement failure"),
+            RetirementStarting = () => throw new InvalidOperationException("simulated retirement failure"),
         };
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = true } },
-            candidate => candidate is null ? discovery : backend);
+            candidate => candidate is null ? discovery : backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
@@ -982,15 +937,19 @@ public class VersionControlRestoreTests
             Assert.That(
                 notifications.All.Count(item =>
                     item.Type == NotificationType.Warning
-                    && item.Message == string.Format(
-                        Strings.VersionControl_SaveSnapshotFailedFormat,
-                        "simulated retirement failure")),
+                    && item.Message
+                        == string.Format(
+                            Strings.VersionControl_SaveSnapshotFailedFormat,
+                            "simulated retirement failure"
+                        )
+                ),
                 Is.EqualTo(1),
-                "The close warning must say what stopped the final snapshot.");
+                "The close warning must say what stopped the final snapshot."
+            );
             Assert.That(
-                notifications.All.Any(item =>
-                    item.Message == Strings.VersionControl_MissingIdentityNotice),
-                Is.False);
+                notifications.All.Any(item => item.Message == Strings.VersionControl_MissingIdentityNotice),
+                Is.False
+            );
         });
     }
 
@@ -998,21 +957,19 @@ public class VersionControlRestoreTests
     public async Task Project_close_passes_a_final_snapshot_to_an_untracked_owned_backend()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-untracked-backend");
-        var backend = new PullCycleTestBackend(
-            repository: null,
-            discoveredRepository: null,
-            MainTip);
+            "version-control-close-untracked-backend"
+        );
+        var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip);
 
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = true } },
-            _ => backend);
+            _ => backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
         await TestShell.Project.CloseProjectAsync();
 
-        ProjectVersionControlFinalSnapshot? finalSnapshot =
-            backend.RetirementSnapshots.Single();
+        ProjectVersionControlFinalSnapshot? finalSnapshot = backend.RetirementSnapshots.Single();
         Assert.Multiple(() =>
         {
             Assert.That(backend.Repository, Is.Null);
@@ -1027,19 +984,16 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Caller_cancellation_after_the_close_commit_point_does_not_skip_retirement()
     {
-        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>?
-            cancelAfterCommitPoint = null;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>? cancelAfterCommitPoint = null;
         using var closeCancellation = new CancellationTokenSource();
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-post-commit-cancellation");
+            "version-control-close-post-commit-cancellation"
+        );
 
         try
         {
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
-            var config = new VersionControlConfig
-            {
-                AutoCommitOnClose = { Value = true },
-            };
+            var config = new VersionControlConfig { AutoCommitOnClose = { Value = true } };
 
             cancelAfterCommitPoint = (_, finalizerCancellation) =>
             {
@@ -1050,17 +1004,13 @@ public class VersionControlRestoreTests
             TestShell.Project.ClosingFinalizing += cancelAfterCommitPoint;
             VersionControlCoordinator coordinator = session.Start(config, _ => backend);
             await WaitUntilAsync(() =>
-                ReferenceEquals(coordinator.CurrentService, backend)
-                && coordinator.IsTracked.Value);
+                ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value
+            );
 
-            await TestShell.Project.CloseProjectAsync(closeCancellation.Token)
-                .WaitAsync(TimeSpan.FromSeconds(5));
-            await WaitUntilAsync(() =>
-                backend.RetirementCalls == 1
-                && backend.DisposeCalls == 1);
+            await TestShell.Project.CloseProjectAsync(closeCancellation.Token).WaitAsync(TimeSpan.FromSeconds(5));
+            await WaitUntilAsync(() => backend.RetirementCalls == 1 && backend.DisposeCalls == 1);
 
-            ProjectVersionControlFinalSnapshot? finalSnapshot =
-                backend.RetirementSnapshots.Single();
+            ProjectVersionControlFinalSnapshot? finalSnapshot = backend.RetirementSnapshots.Single();
             Assert.Multiple(() =>
             {
                 Assert.That(closeCancellation.IsCancellationRequested, Is.True);
@@ -1082,23 +1032,20 @@ public class VersionControlRestoreTests
     }
 
     [AvaloniaTest]
-    public Task Manual_commit_keeps_editors_suspended_through_commit_publication()
-        => AssertManualCommitEditorSuspensionAsync(requireIdentity: false);
+    public Task Manual_commit_keeps_editors_suspended_through_commit_publication() =>
+        AssertManualCommitEditorSuspensionAsync(requireIdentity: false);
 
     [AvaloniaTest]
-    public Task Manual_commit_identity_retry_resuspends_through_commit_publication()
-        => AssertManualCommitEditorSuspensionAsync(requireIdentity: true);
+    public Task Manual_commit_identity_retry_resuspends_through_commit_publication() =>
+        AssertManualCommitEditorSuspensionAsync(requireIdentity: true);
 
     private static async Task AssertManualCommitEditorSuspensionAsync(bool requireIdentity)
     {
-        var commitStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseCommit = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var commitStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCommit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            requireIdentity
-                ? "version-control-manual-identity-suspension"
-                : "version-control-manual-suspension");
+            requireIdentity ? "version-control-manual-identity-suspension" : "version-control-manual-suspension"
+        );
 
         try
         {
@@ -1112,17 +1059,14 @@ public class VersionControlRestoreTests
             var commands = new SaveOperation(true);
             var context = new SavableEditorContext(session.Project, commands);
             session.EditorService.TabItems.Add(new EditorTabItem(context));
-            VersionControlCoordinator coordinator = session.Start(
-                new VersionControlConfig(),
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), _ => backend);
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             bool? identityCallbackSawEditorEnabled = null;
             coordinator.RequestIdentityAsync = _ =>
             {
                 identityCallbackSawEditorEnabled = context.IsEnabled.Value;
-                return Task.FromResult<GitIdentity?>(
-                    new GitIdentity("Manual Commit Test", "manual@example.invalid"));
+                return Task.FromResult<GitIdentity?>(new GitIdentity("Manual Commit Test", "manual@example.invalid"));
             };
 
             Task<CommitResult> commit = coordinator.CommitManualAsync("suspended commit");
@@ -1134,15 +1078,11 @@ public class VersionControlRestoreTests
                 Assert.That(context.IsEnabled.Value, Is.False);
                 Assert.That(commands.SaveCalls, Is.EqualTo(requireIdentity ? 2 : 1));
                 Assert.That(backend.CommitAllCalls, Is.EqualTo(requireIdentity ? 2 : 1));
-                Assert.That(
-                    identityCallbackSawEditorEnabled,
-                    Is.EqualTo(requireIdentity ? true : null));
+                Assert.That(identityCallbackSawEditorEnabled, Is.EqualTo(requireIdentity ? true : null));
             });
 
             releaseCommit.TrySetResult();
-            Assert.That(
-                await commit.WaitAsync(TimeSpan.FromSeconds(5)),
-                Is.TypeOf<CommitResult.NoChanges>());
+            Assert.That(await commit.WaitAsync(TimeSpan.FromSeconds(5)), Is.TypeOf<CommitResult.NoChanges>());
             Assert.That(context.IsEnabled.Value, Is.True);
         }
         finally
@@ -1154,19 +1094,13 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task InitializeCurrentProject_shows_its_progress_in_place_of_the_editors_while_they_are_suspended()
     {
-        var initializeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseInitialize = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-progress");
+        var initializeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseInitialize = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-initialize-progress");
 
         try
         {
-            var backend = new PullCycleTestBackend(
-                repository: null,
-                discoveredRepository: null,
-                MainTip)
+            var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
             {
                 InitializeStarted = initializeStarted,
                 InitializeRelease = releaseInitialize.Task,
@@ -1177,9 +1111,9 @@ public class VersionControlRestoreTests
             using var presentation = new EditorPresentationRecorder(session.EditorService, context);
             ProjectLifecycleActivity activityWhileSaving = ProjectLifecycleActivity.None;
             commands.Saving = () => activityWhileSaving = session.EditorService.LifecycleActivity.Value;
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             int identityRequests = 0;
@@ -1197,39 +1131,42 @@ public class VersionControlRestoreTests
                 Assert.That(identityRequests, Is.Zero);
                 Assert.That(commands.SaveCalls, Is.EqualTo(1));
                 Assert.That(backend.InitializeCalls, Is.EqualTo(1));
-                Assert.That(
-                    activityWhileSaving,
-                    Is.EqualTo(ProjectLifecycleActivity.EnablingVersionControl));
+                Assert.That(activityWhileSaving, Is.EqualTo(ProjectLifecycleActivity.EnablingVersionControl));
                 Assert.That(
                     session.EditorService.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.EnablingVersionControl));
+                    Is.EqualTo(ProjectLifecycleActivity.EnablingVersionControl)
+                );
                 Assert.That(context.IsEnabled.Value, Is.False);
             });
 
             releaseInitialize.TrySetResult();
-            Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
-                Is.True);
+            Assert.That(await initialization.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
 
             Assert.Multiple(() =>
             {
                 Assert.That(context.IsEnabled.Value, Is.True);
                 Assert.That(
                     presentation.Activities,
-                    Is.EqualTo(new[]
-                    {
-                        ProjectLifecycleActivity.None,
-                        ProjectLifecycleActivity.EnablingVersionControl,
-                        ProjectLifecycleActivity.None,
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            ProjectLifecycleActivity.None,
+                            ProjectLifecycleActivity.EnablingVersionControl,
+                            ProjectLifecycleActivity.None,
+                        }
+                    )
+                );
                 // The progress view appears before the editor is disabled, and goes only after it is enabled.
                 Assert.That(
                     presentation.EditorStates,
-                    Is.EqualTo(new[]
-                    {
-                        (false, ProjectLifecycleActivity.EnablingVersionControl),
-                        (true, ProjectLifecycleActivity.EnablingVersionControl),
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            (false, ProjectLifecycleActivity.EnablingVersionControl),
+                            (true, ProjectLifecycleActivity.EnablingVersionControl),
+                        }
+                    )
+                );
             });
         }
         finally
@@ -1241,19 +1178,15 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task InitializeCurrentProject_hides_its_progress_while_asking_for_an_identity()
     {
-        var retryStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseRetry = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var retryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRetry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-identity-progress");
+            "version-control-initialize-identity-progress"
+        );
 
         try
         {
-            var backend = new PullCycleTestBackend(
-                repository: null,
-                discoveredRepository: null,
-                MainTip)
+            var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
             {
                 RequireIdentityForInitialization = true,
                 InitializeStarted = retryStarted,
@@ -1263,9 +1196,9 @@ public class VersionControlRestoreTests
             var context = new SavableEditorContext(session.Project, commands);
             session.EditorService.TabItems.Add(new EditorTabItem(context));
             using var presentation = new EditorPresentationRecorder(session.EditorService, context);
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             int identityRequests = 0;
@@ -1277,7 +1210,8 @@ public class VersionControlRestoreTests
                 activityWhileAsking = session.EditorService.LifecycleActivity.Value;
                 editorEnabledWhileAsking = context.IsEnabled.Value;
                 return Task.FromResult<GitIdentity?>(
-                    new GitIdentity("Identity Retry", "identity-retry@example.invalid"));
+                    new GitIdentity("Identity Retry", "identity-retry@example.invalid")
+                );
             };
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(session.Project);
             await retryStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -1291,39 +1225,44 @@ public class VersionControlRestoreTests
                 Assert.That(editorEnabledWhileAsking, Is.True);
                 Assert.That(
                     session.EditorService.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.EnablingVersionControl));
+                    Is.EqualTo(ProjectLifecycleActivity.EnablingVersionControl)
+                );
                 Assert.That(context.IsEnabled.Value, Is.False);
                 Assert.That(commands.SaveCalls, Is.EqualTo(2));
                 Assert.That(backend.InitializeCalls, Is.EqualTo(2));
             });
 
             releaseRetry.TrySetResult();
-            Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
-                Is.True);
+            Assert.That(await initialization.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
 
             Assert.Multiple(() =>
             {
                 Assert.That(context.IsEnabled.Value, Is.True);
                 Assert.That(
                     presentation.Activities,
-                    Is.EqualTo(new[]
-                    {
-                        ProjectLifecycleActivity.None,
-                        ProjectLifecycleActivity.EnablingVersionControl,
-                        ProjectLifecycleActivity.None,
-                        ProjectLifecycleActivity.EnablingVersionControl,
-                        ProjectLifecycleActivity.None,
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            ProjectLifecycleActivity.None,
+                            ProjectLifecycleActivity.EnablingVersionControl,
+                            ProjectLifecycleActivity.None,
+                            ProjectLifecycleActivity.EnablingVersionControl,
+                            ProjectLifecycleActivity.None,
+                        }
+                    )
+                );
                 Assert.That(
                     presentation.EditorStates,
-                    Is.EqualTo(new[]
-                    {
-                        (false, ProjectLifecycleActivity.EnablingVersionControl),
-                        (true, ProjectLifecycleActivity.EnablingVersionControl),
-                        (false, ProjectLifecycleActivity.EnablingVersionControl),
-                        (true, ProjectLifecycleActivity.EnablingVersionControl),
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            (false, ProjectLifecycleActivity.EnablingVersionControl),
+                            (true, ProjectLifecycleActivity.EnablingVersionControl),
+                            (false, ProjectLifecycleActivity.EnablingVersionControl),
+                            (true, ProjectLifecycleActivity.EnablingVersionControl),
+                        }
+                    )
+                );
             });
         }
         finally
@@ -1336,18 +1275,16 @@ public class VersionControlRestoreTests
     public async Task InitializeCurrentProject_hides_its_progress_when_the_project_cannot_be_saved()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-progress-save-failure");
-        var backend = new PullCycleTestBackend(
-            repository: null,
-            discoveredRepository: null,
-            MainTip);
+            "version-control-initialize-progress-save-failure"
+        );
+        var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip);
         var commands = new SaveOperation(false);
         var context = new SavableEditorContext(session.Project, commands);
         session.EditorService.TabItems.Add(new EditorTabItem(context));
         using var presentation = new EditorPresentationRecorder(session.EditorService, context);
-        VersionControlCoordinator coordinator = session.Start(
-            TestShell.Configuration.VersionControlConfig,
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+            backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
         bool initialized = await coordinator.InitializeCurrentProjectAsync(session.Project);
@@ -1360,19 +1297,25 @@ public class VersionControlRestoreTests
             Assert.That(context.IsEnabled.Value, Is.True);
             Assert.That(
                 presentation.Activities,
-                Is.EqualTo(new[]
-                {
-                    ProjectLifecycleActivity.None,
-                    ProjectLifecycleActivity.EnablingVersionControl,
-                    ProjectLifecycleActivity.None,
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        ProjectLifecycleActivity.None,
+                        ProjectLifecycleActivity.EnablingVersionControl,
+                        ProjectLifecycleActivity.None,
+                    }
+                )
+            );
             Assert.That(
                 presentation.EditorStates,
-                Is.EqualTo(new[]
-                {
-                    (false, ProjectLifecycleActivity.EnablingVersionControl),
-                    (true, ProjectLifecycleActivity.EnablingVersionControl),
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        (false, ProjectLifecycleActivity.EnablingVersionControl),
+                        (true, ProjectLifecycleActivity.EnablingVersionControl),
+                    }
+                )
+            );
         });
     }
 
@@ -1380,24 +1323,23 @@ public class VersionControlRestoreTests
     public async Task InitializeCurrentProject_hides_its_progress_when_the_initial_commit_fails()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-progress-commit-failure");
-        var backend = new PullCycleTestBackend(
-            repository: null,
-            discoveredRepository: null,
-            MainTip)
+            "version-control-initialize-progress-commit-failure"
+        );
+        var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
         {
             InitializeFailureAfterAttach = new InvalidOperationException("The initial commit failed."),
         };
         var context = new SavableEditorContext(session.Project, new SaveOperation(true));
         session.EditorService.TabItems.Add(new EditorTabItem(context));
         using var presentation = new EditorPresentationRecorder(session.EditorService, context);
-        VersionControlCoordinator coordinator = session.Start(
-            TestShell.Configuration.VersionControlConfig,
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+            backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
         InvalidOperationException? failure = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await coordinator.InitializeCurrentProjectAsync(session.Project));
+            await coordinator.InitializeCurrentProjectAsync(session.Project)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1406,19 +1348,25 @@ public class VersionControlRestoreTests
             Assert.That(context.IsEnabled.Value, Is.True);
             Assert.That(
                 presentation.Activities,
-                Is.EqualTo(new[]
-                {
-                    ProjectLifecycleActivity.None,
-                    ProjectLifecycleActivity.EnablingVersionControl,
-                    ProjectLifecycleActivity.None,
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        ProjectLifecycleActivity.None,
+                        ProjectLifecycleActivity.EnablingVersionControl,
+                        ProjectLifecycleActivity.None,
+                    }
+                )
+            );
             Assert.That(
                 presentation.EditorStates,
-                Is.EqualTo(new[]
-                {
-                    (false, ProjectLifecycleActivity.EnablingVersionControl),
-                    (true, ProjectLifecycleActivity.EnablingVersionControl),
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        (false, ProjectLifecycleActivity.EnablingVersionControl),
+                        (true, ProjectLifecycleActivity.EnablingVersionControl),
+                    }
+                )
+            );
         });
     }
 
@@ -1426,11 +1374,9 @@ public class VersionControlRestoreTests
     public async Task InitializeCurrentProject_hides_its_progress_when_the_editors_cannot_be_suspended()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-progress-suspension-failure");
-        var backend = new PullCycleTestBackend(
-            repository: null,
-            discoveredRepository: null,
-            MainTip);
+            "version-control-initialize-progress-suspension-failure"
+        );
+        var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip);
         var commands = new SaveOperation(true);
         var context = new SavableEditorContext(session.Project, commands);
         session.EditorService.TabItems.Add(new EditorTabItem(context));
@@ -1443,50 +1389,51 @@ public class VersionControlRestoreTests
                 throw new InvalidOperationException("The editor cannot be disabled.");
             }
         });
-        VersionControlCoordinator coordinator = session.Start(
-            TestShell.Configuration.VersionControlConfig,
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+            backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
         AggregateException? failure = await Assert.ThrowsAsync<AggregateException>(async () =>
-            await coordinator.InitializeCurrentProjectAsync(session.Project));
+            await coordinator.InitializeCurrentProjectAsync(session.Project)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(
                 failure?.InnerExceptions.Select(ex => ex.Message),
-                Is.EqualTo(new[] { "The editor cannot be disabled." }));
+                Is.EqualTo(new[] { "The editor cannot be disabled." })
+            );
             Assert.That(commands.SaveCalls, Is.Zero);
             Assert.That(backend.InitializeCalls, Is.Zero);
             Assert.That(context.IsEnabled.Value, Is.True);
             // The progress view does not outlive the failed suspension, or it would cover the editor for good.
             Assert.That(
                 presentation.Activities,
-                Is.EqualTo(new[]
-                {
-                    ProjectLifecycleActivity.None,
-                    ProjectLifecycleActivity.EnablingVersionControl,
-                    ProjectLifecycleActivity.None,
-                }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        ProjectLifecycleActivity.None,
+                        ProjectLifecycleActivity.EnablingVersionControl,
+                        ProjectLifecycleActivity.None,
+                    }
+                )
+            );
         });
     }
 
     [AvaloniaTest]
     public async Task InitializeCurrentProject_from_a_worker_thread_shows_its_progress_before_suspending_the_editors()
     {
-        var initializeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseInitialize = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var initializeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseInitialize = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-progress-worker");
+            "version-control-initialize-progress-worker"
+        );
 
         try
         {
-            var backend = new PullCycleTestBackend(
-                repository: null,
-                discoveredRepository: null,
-                MainTip)
+            var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
             {
                 InitializeStarted = initializeStarted,
                 InitializeRelease = releaseInitialize.Task,
@@ -1495,13 +1442,12 @@ public class VersionControlRestoreTests
             session.EditorService.TabItems.Add(new EditorTabItem(context));
             using var presentation = new EditorPresentationRecorder(session.EditorService, context);
             var editorChangesOnUiThread = new List<bool>();
-            using IDisposable editorThreads = context.IsEnabled
-                .Skip(1)
-                .Subscribe(_ => editorChangesOnUiThread.Add(
-                    Avalonia.Threading.Dispatcher.UIThread.CheckAccess()));
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            using IDisposable editorThreads = context
+                .IsEnabled.Skip(1)
+                .Subscribe(_ => editorChangesOnUiThread.Add(Avalonia.Threading.Dispatcher.UIThread.CheckAccess()));
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             // The call moves to the UI thread before it touches the editors, so the progress and the
@@ -1511,12 +1457,11 @@ public class VersionControlRestoreTests
 
             Assert.That(
                 presentation.EditorStates,
-                Is.EqualTo(new[] { (false, ProjectLifecycleActivity.EnablingVersionControl) }));
+                Is.EqualTo(new[] { (false, ProjectLifecycleActivity.EnablingVersionControl) })
+            );
 
             releaseInitialize.TrySetResult();
-            Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
-                Is.True);
+            Assert.That(await initialization.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -1524,19 +1469,25 @@ public class VersionControlRestoreTests
                 Assert.That(context.IsEnabled.Value, Is.True);
                 Assert.That(
                     presentation.Activities,
-                    Is.EqualTo(new[]
-                    {
-                        ProjectLifecycleActivity.None,
-                        ProjectLifecycleActivity.EnablingVersionControl,
-                        ProjectLifecycleActivity.None,
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            ProjectLifecycleActivity.None,
+                            ProjectLifecycleActivity.EnablingVersionControl,
+                            ProjectLifecycleActivity.None,
+                        }
+                    )
+                );
                 Assert.That(
                     presentation.EditorStates,
-                    Is.EqualTo(new[]
-                    {
-                        (false, ProjectLifecycleActivity.EnablingVersionControl),
-                        (true, ProjectLifecycleActivity.EnablingVersionControl),
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            (false, ProjectLifecycleActivity.EnablingVersionControl),
+                            (true, ProjectLifecycleActivity.EnablingVersionControl),
+                        }
+                    )
+                );
                 Assert.That(editorChangesOnUiThread, Is.EqualTo(new[] { true, true }));
             });
         }
@@ -1549,22 +1500,18 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Closing_during_the_initial_commit_replaces_its_progress_with_the_close()
     {
-        var initializeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var initializeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         // Never released: the close has to cancel the initial commit.
-        var releaseInitialize = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseInitialize = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<bool>? initialization = null;
         Task<bool>? close = null;
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-progress-close");
+            "version-control-initialize-progress-close"
+        );
 
         try
         {
-            var backend = new PullCycleTestBackend(
-                repository: null,
-                discoveredRepository: null,
-                MainTip)
+            var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
             {
                 InitializeStarted = initializeStarted,
                 InitializeRelease = releaseInitialize.Task,
@@ -1574,7 +1521,8 @@ public class VersionControlRestoreTests
             using var presentation = new EditorPresentationRecorder(session.EditorService, context);
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = true } },
-                _ => backend);
+                _ => backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             initialization = coordinator.InitializeCurrentProjectAsync(session.Project);
@@ -1582,32 +1530,39 @@ public class VersionControlRestoreTests
 
             close = TestShell.Project.TryCloseProjectAsync(
                 session.Project,
-                ProjectService.ProjectCloseIntent.SaveChanges);
+                ProjectService.ProjectCloseIntent.SaveChanges
+            );
             Assert.That(await close.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
             HeadlessTestHelpers.Settle();
 
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)));
+                await initialization.WaitAsync(TimeSpan.FromSeconds(5))
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
                 Assert.That(
                     presentation.Activities,
-                    Is.EqualTo(new[]
-                    {
-                        ProjectLifecycleActivity.None,
-                        ProjectLifecycleActivity.EnablingVersionControl,
-                        ProjectLifecycleActivity.ClosingProject,
-                        ProjectLifecycleActivity.None,
-                    }));
+                    Is.EqualTo(
+                        new[]
+                        {
+                            ProjectLifecycleActivity.None,
+                            ProjectLifecycleActivity.EnablingVersionControl,
+                            ProjectLifecycleActivity.ClosingProject,
+                            ProjectLifecycleActivity.None,
+                        }
+                    )
+                );
                 // The editor is enabled again when the cancelled commit releases it, still behind a progress view.
                 Assert.That(
                     presentation.EditorStates.Select(state => state.Enabled),
-                    Is.EqualTo(new[] { false, true }));
+                    Is.EqualTo(new[] { false, true })
+                );
                 Assert.That(
                     presentation.EditorStates.Select(state => state.Activity),
-                    Has.None.EqualTo(ProjectLifecycleActivity.None));
+                    Has.None.EqualTo(ProjectLifecycleActivity.None)
+                );
             });
         }
         finally
@@ -1619,9 +1574,7 @@ public class VersionControlRestoreTests
                 {
                     await initialization.WaitAsync(TimeSpan.FromSeconds(5));
                 }
-                catch (OperationCanceledException)
-                {
-                }
+                catch (OperationCanceledException) { }
             }
 
             if (close is not null)
@@ -1635,18 +1588,16 @@ public class VersionControlRestoreTests
     public async Task InitializeCurrentProject_propagates_cancellation_to_the_identity_request()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-identity-cancellation");
-        var backend = new PullCycleTestBackend(
-            repository: null,
-            discoveredRepository: null,
-            MainTip)
+            "version-control-initialize-identity-cancellation"
+        );
+        var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
         {
             RequireIdentityForInitialization = true,
         };
 
-        VersionControlCoordinator coordinator = session.Start(
-            TestShell.Configuration.VersionControlConfig,
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+            backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
         using var cancellation = new CancellationTokenSource();
@@ -1662,7 +1613,8 @@ public class VersionControlRestoreTests
         };
         Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
             TestShell.Project.CurrentProject.Value!,
-            cancellation.Token);
+            cancellation.Token
+        );
 
         await Assert.CatchAsync<OperationCanceledException>(async () => await initialization);
 
@@ -1682,23 +1634,20 @@ public class VersionControlRestoreTests
     public async Task InitializeCurrentProject_passes_the_requested_identity_to_the_retry()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-identity-retry");
-        var backend = new PullCycleTestBackend(
-            repository: null,
-            discoveredRepository: null,
-            MainTip)
+            "version-control-initialize-identity-retry"
+        );
+        var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
         {
             RequireIdentityForInitialization = true,
         };
         var identity = new GitIdentity("Identity Retry", "identity-retry@example.invalid");
-        VersionControlCoordinator coordinator = session.Start(
-            TestShell.Configuration.VersionControlConfig,
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+            backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
         coordinator.RequestIdentityAsync = _ => Task.FromResult<GitIdentity?>(identity);
-        bool initialized = await coordinator.InitializeCurrentProjectAsync(
-            TestShell.Project.CurrentProject.Value!);
+        bool initialized = await coordinator.InitializeCurrentProjectAsync(TestShell.Project.CurrentProject.Value!);
 
         Assert.Multiple(() =>
         {
@@ -1715,20 +1664,20 @@ public class VersionControlRestoreTests
     public async Task InitializeCurrentProject_rejects_a_project_that_is_no_longer_open()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-stale-initialization-target");
+            "version-control-stale-initialization-target"
+        );
         Project currentProject = await CreateProjectForFakeVersionControlAsync(
-            "version-control-current-initialization-target");
-        var backend = new PullCycleTestBackend(
-            repository: null,
-            discoveredRepository: null,
-            MainTip);
-        VersionControlCoordinator coordinator = session.Start(
-            TestShell.Configuration.VersionControlConfig,
-            _ => backend);
+            "version-control-current-initialization-target"
+        );
+        var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip);
+        VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+            backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await coordinator.InitializeCurrentProjectAsync(session.Project));
+        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await coordinator.InitializeCurrentProjectAsync(session.Project)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1742,26 +1691,23 @@ public class VersionControlRestoreTests
     public async Task Async_disposal_cancels_and_joins_an_initialization_identity_request()
     {
         var identity = new BlockingPrompt<GitIdentity?>();
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-disposal");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-initialize-disposal");
 
         try
         {
-            var backend = new PullCycleTestBackend(
-                repository: null,
-                discoveredRepository: null,
-                MainTip)
+            var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
             {
                 RequireIdentityForInitialization = true,
             };
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             coordinator.RequestIdentityAsync = identity.AnswerLateAsync;
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
-                TestShell.Project.CurrentProject.Value!);
+                TestShell.Project.CurrentProject.Value!
+            );
             await identity.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             Task disposal = coordinator.DisposeAsync().AsTask();
@@ -1774,7 +1720,8 @@ public class VersionControlRestoreTests
 
             identity.Release(new GitIdentity("Disposal Test", "disposal@example.invalid"));
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)));
+                await initialization.WaitAsync(TimeSpan.FromSeconds(5))
+            );
 
             await disposal.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -1797,23 +1744,18 @@ public class VersionControlRestoreTests
     public async Task Async_disposal_continues_when_activation_cancellation_callback_throws()
     {
         Task? disposal = null;
-        var hygieneStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseHygiene = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var activationTokenObserved = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var hygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseHygiene = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activationTokenObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationTokenRegistration throwingRegistration = default;
         int activationCancellationCallbackCalls = 0;
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-throwing-activation-cancellation");
+            "version-control-throwing-activation-cancellation"
+        );
 
         try
         {
-            var discovery = new PullCycleTestBackend(
-                repository: null,
-                session.Repository,
-                MainTip);
+            var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
             var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
             {
                 EnsureHygieneStarted = hygieneStarted,
@@ -1823,22 +1765,21 @@ public class VersionControlRestoreTests
                     throwingRegistration = cancellationToken.Register(() =>
                     {
                         Interlocked.Increment(ref activationCancellationCallbackCalls);
-                        throw new InvalidOperationException(
-                            "Activation cancellation callback failure.");
+                        throw new InvalidOperationException("Activation cancellation callback failure.");
                     });
                     activationTokenObserved.TrySetResult();
                 },
             };
             VersionControlCoordinator coordinator = session.Start(
                 TestShell.Configuration.VersionControlConfig,
-                candidate => candidate is null ? discovery : tracked);
+                candidate => candidate is null ? discovery : tracked
+            );
             await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await activationTokenObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, discovery)
-                && ReferenceEquals(
-                    session.EditorService.ProjectVersionControlService.Value,
-                    discovery));
+                && ReferenceEquals(session.EditorService.ProjectVersionControlService.Value, discovery)
+            );
 
             Exception? synchronousDisposalFailure = null;
             try
@@ -1860,9 +1801,7 @@ public class VersionControlRestoreTests
                 Assert.That(coordinator.CurrentService, Is.Null);
                 Assert.That(session.EditorService.ProjectVersionControlService.Value, Is.Null);
                 Assert.That(coordinator.IsTracked.Value, Is.False);
-                Assert.That(
-                    Volatile.Read(ref activationCancellationCallbackCalls),
-                    Is.EqualTo(1));
+                Assert.That(Volatile.Read(ref activationCancellationCallbackCalls), Is.EqualTo(1));
                 Assert.That(discovery.RetirementCalls, Is.EqualTo(1));
                 Assert.That(discovery.DisposeCalls, Is.EqualTo(1));
                 Assert.That(tracked.DisposeCalls, Is.EqualTo(1));
@@ -1878,12 +1817,9 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Superseded_activation_never_publishes_its_tracked_backend()
     {
-        var staleHygieneStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseStaleHygiene = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-superseded-activation");
+        var staleHygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStaleHygiene = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-superseded-activation");
 
         try
         {
@@ -1903,18 +1839,17 @@ public class VersionControlRestoreTests
             var trackedBackends = new Queue<PullCycleTestBackend>([staleTracked, currentTracked]);
             var publishedServices = new List<IProjectVersionControlService?>();
             using IDisposable subscription = session.EditorService.ProjectVersionControlService.Subscribe(
-                publishedServices.Add);
-            VersionControlCoordinator coordinator = session.Start(
-                new VersionControlConfig(),
-                candidate => candidate is null
-                    ? discoveries.Dequeue()
-                    : trackedBackends.Dequeue());
+                publishedServices.Add
+            );
+            VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), candidate =>
+                candidate is null ? discoveries.Dequeue() : trackedBackends.Dequeue()
+            );
             await staleHygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             coordinator.OnProjectChanged(session.Project);
             await WaitUntilAsync(() =>
-                ReferenceEquals(coordinator.CurrentService, currentTracked)
-                && coordinator.IsTracked.Value);
+                ReferenceEquals(coordinator.CurrentService, currentTracked) && coordinator.IsTracked.Value
+            );
             releaseStaleHygiene.TrySetResult();
             await WaitUntilAsync(() => staleTracked.DisposeCalls == 1);
 
@@ -1939,17 +1874,17 @@ public class VersionControlRestoreTests
     {
         const string reason = "fatal: simulated repository refusal";
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-activation-failure-reason");
+            "version-control-activation-failure-reason"
+        );
         var discovery = new PullCycleTestBackend(null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            EnsureHygieneOverride = _ =>
-                Task.FromException(new GitOperationException(128, reason)),
+            EnsureHygieneOverride = _ => Task.FromException(new GitOperationException(128, reason)),
         };
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            candidate => candidate is null ? discovery : backend);
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), candidate =>
+            candidate is null ? discovery : backend
+        );
         await WaitUntilAsync(() => !notifications.All.IsEmpty);
 
         Notification warning = notifications.All.Single();
@@ -1960,7 +1895,8 @@ public class VersionControlRestoreTests
             Assert.That(
                 warning.Message,
                 Is.EqualTo(string.Format(Strings.VersionControl_ActivationFailedFormat, reason)),
-                "The warning must say why version control could not be enabled.");
+                "The warning must say why version control could not be enabled."
+            );
             Assert.That(coordinator.IsTracked.Value, Is.False);
             Assert.That(coordinator.CurrentService, Is.Not.SameAs(backend));
             Assert.That(session.EditorService.ProjectVersionControlService.Value, Is.Not.SameAs(backend));
@@ -1972,17 +1908,16 @@ public class VersionControlRestoreTests
     public async Task Activation_keeps_tracking_and_warns_when_the_repository_cannot_be_watched()
     {
         const string reason = "simulated watcher limit";
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-watcher-failure");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-watcher-failure");
         var discovery = new PullCycleTestBackend(null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
             RepositoryWatcherFailure = new IOException(reason),
         };
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            candidate => candidate is null ? discovery : backend);
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), candidate =>
+            candidate is null ? discovery : backend
+        );
         await WaitUntilAsync(() => !notifications.All.IsEmpty);
 
         Notification warning = notifications.All.Single();
@@ -1991,7 +1926,8 @@ public class VersionControlRestoreTests
             Assert.That(warning.Type, Is.EqualTo(NotificationType.Warning));
             Assert.That(
                 warning.Message,
-                Is.EqualTo(string.Format(Strings.VersionControl_RepositoryNotWatchedFormat, reason)));
+                Is.EqualTo(string.Format(Strings.VersionControl_RepositoryNotWatchedFormat, reason))
+            );
             Assert.That(coordinator.IsTracked.Value, Is.True);
             Assert.That(coordinator.CurrentService, Is.SameAs(backend));
         });
@@ -2003,26 +1939,21 @@ public class VersionControlRestoreTests
         Task? initialization = null;
         Task? closing = null;
         var identity = new BlockingPrompt<GitIdentity?>();
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-initialize-close");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-initialize-close");
 
         try
         {
-            var backend = new PullCycleTestBackend(
-                repository: null,
-                discoveredRepository: null,
-                MainTip)
+            var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
             {
                 RequireIdentityForInitialization = true,
             };
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             coordinator.RequestIdentityAsync = identity.AnswerLateAsync;
-            initialization = coordinator.InitializeCurrentProjectAsync(
-                TestShell.Project.CurrentProject.Value!);
+            initialization = coordinator.InitializeCurrentProjectAsync(TestShell.Project.CurrentProject.Value!);
             await identity.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             closing = TestShell.Project.CloseProjectAsync();
@@ -2038,7 +1969,8 @@ public class VersionControlRestoreTests
 
             identity.Release(new GitIdentity("Close Barrier Test", "close-barrier@example.invalid"));
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)));
+                await initialization.WaitAsync(TimeSpan.FromSeconds(5))
+            );
 
             await closing.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -2082,22 +2014,18 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Closing_rejects_operations_until_the_project_change_is_committed()
     {
-        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>?
-            subsequentClosingFinalizer = null;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>? subsequentClosingFinalizer = null;
         Task? closing = null;
-        var subsequentHandlerStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseSubsequentHandler = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-commit-gap");
+        var subsequentHandlerStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSubsequentHandler = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-close-commit-gap");
 
         try
         {
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             subsequentClosingFinalizer = async (_, _) =>
@@ -2110,15 +2038,21 @@ public class VersionControlRestoreTests
             closing = TestShell.Project.CloseProjectAsync();
             await subsequentHandlerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            IProjectVersionControlService? coordinatorServiceDuringClose =
-                coordinator.CurrentService;
-            IProjectVersionControlService? editorServiceDuringClose =
-                session.EditorService.ProjectVersionControlService.Value;
+            IProjectVersionControlService? coordinatorServiceDuringClose = coordinator.CurrentService;
+            IProjectVersionControlService? editorServiceDuringClose = session
+                .EditorService
+                .ProjectVersionControlService
+                .Value;
             await Assert.ThrowsAsync<InvalidOperationException>(async () =>
                 await coordinator.SetRemoteAsync(
-                    GitRemoteUrl.Parse("https://example.invalid/rejected-close.git"), null, CancellationToken.None));
+                    GitRemoteUrl.Parse("https://example.invalid/rejected-close.git"),
+                    null,
+                    CancellationToken.None
+                )
+            );
 
-            RemoteOpResult rejectedPull = await coordinator.PullAsync(null, CancellationToken.None)
+            RemoteOpResult rejectedPull = await coordinator
+                .PullAsync(null, CancellationToken.None)
                 .WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
@@ -2127,8 +2061,10 @@ public class VersionControlRestoreTests
                 Assert.That(coordinatorServiceDuringClose, Is.Null);
                 Assert.That(editorServiceDuringClose, Is.Null);
                 Assert.That(coordinator.IsTracked.Value, Is.False);
-                Assert.That(rejectedPull, Is.EqualTo(new RemoteOpResult.Failed(
-                    "The open project changed while the pull was being prepared.")));
+                Assert.That(
+                    rejectedPull,
+                    Is.EqualTo(new RemoteOpResult.Failed("The open project changed while the pull was being prepared."))
+                );
                 Assert.That(backend.PreflightCalls, Is.Zero);
                 Assert.That(backend.RetirementCalls, Is.EqualTo(1));
                 Assert.That(backend.CallsAfterRetirement, Is.Zero);
@@ -2162,10 +2098,10 @@ public class VersionControlRestoreTests
     public async Task Closing_from_a_state_publication_hides_the_service_before_retirement()
     {
         Task? closing = null;
-        var releaseRetirement = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRetirement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-reentrant-close-publication");
+            "version-control-reentrant-close-publication"
+        );
 
         try
         {
@@ -2179,10 +2115,9 @@ public class VersionControlRestoreTests
             VersionControlCoordinator coordinator = session.Start(config, _ => backend, locator);
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, backend)
-                && ReferenceEquals(
-                    session.EditorService.ProjectVersionControlService.Value,
-                    backend)
-                && coordinator.IsTracked.Value);
+                && ReferenceEquals(session.EditorService.ProjectVersionControlService.Value, backend)
+                && coordinator.IsTracked.Value
+            );
 
             bool retirementObserved = false;
             IProjectVersionControlService? coordinatorServiceAtRetirement = backend;
@@ -2192,19 +2127,17 @@ public class VersionControlRestoreTests
             {
                 retirementObserved = true;
                 coordinatorServiceAtRetirement = coordinator.CurrentService;
-                editorServiceAtRetirement =
-                    session.EditorService.ProjectVersionControlService.Value;
+                editorServiceAtRetirement = session.EditorService.ProjectVersionControlService.Value;
                 trackedAtRetirement = coordinator.IsTracked.Value;
             };
 
-            using IDisposable subscription = coordinator.IsGitAvailable.Subscribe(
-                isAvailable =>
+            using IDisposable subscription = coordinator.IsGitAvailable.Subscribe(isAvailable =>
+            {
+                if (isAvailable && closing is null)
                 {
-                    if (isAvailable && closing is null)
-                    {
-                        closing = TestShell.Project.CloseProjectAsync();
-                    }
-                });
+                    closing = TestShell.Project.CloseProjectAsync();
+                }
+            });
 
             probe.IsInstalled = true;
             GitAvailability availability = await coordinator.GetAvailabilityAsync();
@@ -2238,11 +2171,11 @@ public class VersionControlRestoreTests
     {
         Task? closing = null;
         Func<ProjectService.ProjectCloseContext, CancellationToken, Task>? blockingClosing = null;
-        var closingStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var closingStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var closeCancellation = new CancellationTokenSource();
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-pre-retirement-close-abort");
+            "version-control-pre-retirement-close-abort"
+        );
 
         try
         {
@@ -2253,10 +2186,9 @@ public class VersionControlRestoreTests
             VersionControlCoordinator coordinator = session.Start(config, _ => backend, locator);
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, backend)
-                && ReferenceEquals(
-                    session.EditorService.ProjectVersionControlService.Value,
-                    backend)
-                && coordinator.IsTracked.Value);
+                && ReferenceEquals(session.EditorService.ProjectVersionControlService.Value, backend)
+                && coordinator.IsTracked.Value
+            );
 
             blockingClosing = async (_, cancellationToken) =>
             {
@@ -2269,15 +2201,14 @@ public class VersionControlRestoreTests
             closeCancellation.Cancel();
 
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await closing!.WaitAsync(TimeSpan.FromSeconds(5)));
+                await closing!.WaitAsync(TimeSpan.FromSeconds(5))
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(session.Project));
                 Assert.That(coordinator.CurrentService, Is.SameAs(backend));
-                Assert.That(
-                    session.EditorService.ProjectVersionControlService.Value,
-                    Is.SameAs(backend));
+                Assert.That(session.EditorService.ProjectVersionControlService.Value, Is.SameAs(backend));
                 Assert.That(coordinator.IsTracked.Value, Is.True);
                 Assert.That(backend.RetirementCalls, Is.Zero);
                 Assert.That(backend.CallsAfterRetirement, Is.Zero);
@@ -2307,9 +2238,7 @@ public class VersionControlRestoreTests
                 {
                     await closing.WaitAsync(TimeSpan.FromSeconds(5));
                 }
-                catch (OperationCanceledException)
-                {
-                }
+                catch (OperationCanceledException) { }
             }
         }
     }
@@ -2317,24 +2246,22 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Closing_finalizer_failure_does_not_abort_the_committed_close()
     {
-        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>?
-            throwingClosingFinalizer = null;
-        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>?
-            observingClosingFinalizer = null;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>? throwingClosingFinalizer = null;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>? observingClosingFinalizer = null;
         bool observingFinalizerCalled = false;
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-aborted-close-lifecycle");
+            "version-control-aborted-close-lifecycle"
+        );
 
         try
         {
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-            throwingClosingFinalizer = (_, _) =>
-                throw new InvalidOperationException("Later close finalizer failed.");
+            throwingClosingFinalizer = (_, _) => throw new InvalidOperationException("Later close finalizer failed.");
             observingClosingFinalizer = (_, cancellationToken) =>
             {
                 Assert.That(cancellationToken, Is.EqualTo(CancellationToken.None));
@@ -2377,16 +2304,13 @@ public class VersionControlRestoreTests
     public async Task Backend_retirement_failure_does_not_abort_committed_close_or_hold_operation_barrier()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-failed-close-retirement");
+            "version-control-failed-close-retirement"
+        );
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            RetirementStarting = () =>
-                throw new InvalidOperationException("Expected retirement failure."),
+            RetirementStarting = () => throw new InvalidOperationException("Expected retirement failure."),
         };
-        var config = new VersionControlConfig
-        {
-            AutoCommitOnClose = { Value = true },
-        };
+        var config = new VersionControlConfig { AutoCommitOnClose = { Value = true } };
         VersionControlCoordinator coordinator = session.Start(config, _ => backend);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
@@ -2403,8 +2327,7 @@ public class VersionControlRestoreTests
             Assert.That(backend.RetirementCalls, Is.EqualTo(1));
             Assert.That(backend.DisposeCalls, Is.EqualTo(1));
             Assert.That(backend.RetirementSnapshots, Has.Count.EqualTo(1));
-            Assert.That(backend.RetirementSnapshots[0]?.Message,
-                Is.EqualTo("beutl: snapshot on close"));
+            Assert.That(backend.RetirementSnapshots[0]?.Message, Is.EqualTo("beutl: snapshot on close"));
             Assert.That(backend.RetirementSnapshots[0]?.Kind, Is.EqualTo(SnapshotKind.Close));
         });
 
@@ -2422,31 +2345,28 @@ public class VersionControlRestoreTests
         Task<bool>? initialization = null;
         var identity = new BlockingPrompt<GitIdentity?>();
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-throwing-cancellation-disposal");
+            "version-control-throwing-cancellation-disposal"
+        );
 
         try
         {
-            var backend = new PullCycleTestBackend(
-                repository: null,
-                discoveredRepository: null,
-                MainTip)
+            var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip)
             {
                 RequireIdentityForInitialization = true,
             };
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             coordinator.RequestIdentityAsync = async cancellationToken =>
             {
-                using CancellationTokenRegistration registration = cancellationToken.Register(
-                    static () => throw new InvalidOperationException(
-                        "Cancellation callback failure."));
+                using CancellationTokenRegistration registration = cancellationToken.Register(static () =>
+                    throw new InvalidOperationException("Cancellation callback failure.")
+                );
                 return await identity.AnswerLateAsync(cancellationToken);
             };
-            initialization = coordinator.InitializeCurrentProjectAsync(
-                TestShell.Project.CurrentProject.Value!);
+            initialization = coordinator.InitializeCurrentProjectAsync(TestShell.Project.CurrentProject.Value!);
             await identity.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             Exception? synchronousDisposalFailure = null;
@@ -2494,28 +2414,26 @@ public class VersionControlRestoreTests
     public async Task Async_disposal_joins_an_active_conflict_marker_warning()
     {
         Task? opening = null;
-        var warningStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseWarning = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var warningStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseWarning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-opening-warning-disposal");
+            "version-control-opening-warning-disposal"
+        );
 
         try
         {
             // An element file in the scene's folder is one the project loads.
             string sceneDirectory = Path.GetDirectoryName(
-                session.Project.Items.OfType<Scene>().First().Uri!.LocalPath)!;
+                session.Project.Items.OfType<Scene>().First().Uri!.LocalPath
+            )!;
             await File.WriteAllTextAsync(
                 Path.Combine(sceneDirectory, "blocked-warning.belm"),
-                "<<<<<<< ours\n{}\n=======\n{}\n>>>>>>> theirs\n");
-            var backend = new PullCycleTestBackend(
-                repository: null,
-                discoveredRepository: null,
-                MainTip);
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+                "<<<<<<< ours\n{}\n=======\n{}\n>>>>>>> theirs\n"
+            );
+            var backend = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
             coordinator.WarnConflictMarkersAsync = async _ =>
             {
@@ -2558,12 +2476,9 @@ public class VersionControlRestoreTests
     public async Task Async_disposal_joins_an_active_close_barrier_before_clearing_state()
     {
         Task? closing = null;
-        var retirementStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseRetirement = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-barrier-disposal");
+        var retirementStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRetirement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-close-barrier-disposal");
 
         try
         {
@@ -2572,15 +2487,14 @@ public class VersionControlRestoreTests
                 RetirementStarted = retirementStarted,
                 RetirementRelease = releaseRetirement.Task,
             };
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, backend)
-                && ReferenceEquals(
-                    session.EditorService.ProjectVersionControlService.Value,
-                    backend)
-                && coordinator.IsTracked.Value);
+                && ReferenceEquals(session.EditorService.ProjectVersionControlService.Value, backend)
+                && coordinator.IsTracked.Value
+            );
 
             closing = TestShell.Project.CloseProjectAsync();
             await retirementStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -2620,14 +2534,12 @@ public class VersionControlRestoreTests
     public async Task Git_executable_override_rediscoveries_only_an_unassociated_backend()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-git-override-reactivation");
+            "version-control-git-override-reactivation"
+        );
         string validGitPath = Path.Combine(Path.GetTempPath(), "beutl-valid-git");
         string invalidGitPath = Path.Combine(Path.GetTempPath(), "beutl-invalid-git");
         var probe = new ConfigurableGitInstallationProbe(validGitPath);
-        var config = new VersionControlConfig
-        {
-            GitExecutablePath = { Value = invalidGitPath },
-        };
+        var config = new VersionControlConfig { GitExecutablePath = { Value = invalidGitPath } };
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
         var createdBackends = new List<PullCycleTestBackend>();
         VersionControlCoordinator coordinator = session.Start(
@@ -2641,11 +2553,13 @@ public class VersionControlRestoreTests
                 createdBackends.Add(backend);
                 return backend;
             },
-            locator);
+            locator
+        );
         await WaitUntilAsync(() =>
             coordinator.CurrentService is { Repository: null }
             && !coordinator.IsGitAvailable.Value
-            && !coordinator.IsTracked.Value);
+            && !coordinator.IsTracked.Value
+        );
         IProjectVersionControlService unavailableService = coordinator.CurrentService!;
 
         config.AutoCommitOnSave.Value = !config.AutoCommitOnSave.Value;
@@ -2657,9 +2571,8 @@ public class VersionControlRestoreTests
             coordinator.CurrentService?.Repository is not null
             && coordinator.IsGitAvailable.Value
             && coordinator.IsTracked.Value
-            && ReferenceEquals(
-                session.EditorService.ProjectVersionControlService.Value,
-                coordinator.CurrentService));
+            && ReferenceEquals(session.EditorService.ProjectVersionControlService.Value, coordinator.CurrentService)
+        );
         IProjectVersionControlService trackedService = coordinator.CurrentService!;
 
         int backendCountAfterTracking = createdBackends.Count;
@@ -2670,15 +2583,14 @@ public class VersionControlRestoreTests
         {
             Assert.That(trackedService.Repository, Is.Not.Null);
             Assert.That(coordinator.CurrentService, Is.SameAs(trackedService));
-            Assert.That(session.EditorService.ProjectVersionControlService.Value,
-                Is.SameAs(trackedService));
+            Assert.That(session.EditorService.ProjectVersionControlService.Value, Is.SameAs(trackedService));
             Assert.That(coordinator.IsGitAvailable.Value, Is.False);
             Assert.That(coordinator.IsTracked.Value, Is.True);
             Assert.That(createdBackends, Has.Count.EqualTo(backendCountAfterTracking));
             Assert.That(
-                createdBackends.Single(backend => ReferenceEquals(backend, trackedService))
-                    .RetirementCalls,
-                Is.Zero);
+                createdBackends.Single(backend => ReferenceEquals(backend, trackedService)).RetirementCalls,
+                Is.Zero
+            );
         });
     }
 
@@ -2686,12 +2598,8 @@ public class VersionControlRestoreTests
     public async Task Lfs_configuration_reapplies_hygiene_to_the_open_tracked_backend()
     {
         var appliedValues = new List<bool>();
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-lfs-config-hygiene");
-        var config = new VersionControlConfig
-        {
-            UseLfsWhenAvailable = { Value = false },
-        };
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-lfs-config-hygiene");
+        var config = new VersionControlConfig { UseLfsWhenAvailable = { Value = false } };
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
             EnsureHygieneOverride = _ =>
@@ -2705,9 +2613,7 @@ public class VersionControlRestoreTests
             },
         };
         VersionControlCoordinator coordinator = session.Start(config, _ => backend);
-        await WaitUntilAsync(() =>
-            ReferenceEquals(coordinator.CurrentService, backend)
-            && coordinator.IsTracked.Value);
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value);
         lock (appliedValues)
         {
             appliedValues.Clear();
@@ -2751,19 +2657,13 @@ public class VersionControlRestoreTests
     public async Task Lfs_change_during_activation_reapplies_hygiene_once_tracking_starts()
     {
         var appliedValues = new List<bool>();
-        var firstHygieneStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseFirstHygiene = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-lfs-during-activation");
+        var firstHygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstHygiene = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-lfs-during-activation");
 
         try
         {
-            var config = new VersionControlConfig
-            {
-                UseLfsWhenAvailable = { Value = false },
-            };
+            var config = new VersionControlConfig { UseLfsWhenAvailable = { Value = false } };
             var discovery = new PullCycleTestBackend(null, session.Repository, MainTip);
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
             {
@@ -2783,9 +2683,9 @@ public class VersionControlRestoreTests
                     }
                 },
             };
-            VersionControlCoordinator coordinator = session.Start(
-                config,
-                candidate => candidate is null ? discovery : backend);
+            VersionControlCoordinator coordinator = session.Start(config, candidate =>
+                candidate is null ? discovery : backend
+            );
             await firstHygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             config.UseLfsWhenAvailable.Value = true;
@@ -2819,12 +2719,8 @@ public class VersionControlRestoreTests
     {
         var appliedValues = new List<bool>();
         bool failNextHygiene = false;
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-lfs-hygiene-retry");
-        var config = new VersionControlConfig
-        {
-            UseLfsWhenAvailable = { Value = false },
-        };
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-lfs-hygiene-retry");
+        var config = new VersionControlConfig { UseLfsWhenAvailable = { Value = false } };
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
             EnsureHygieneOverride = _ =>
@@ -2844,9 +2740,7 @@ public class VersionControlRestoreTests
             },
         };
         VersionControlCoordinator coordinator = session.Start(config, _ => backend);
-        await WaitUntilAsync(() =>
-            ReferenceEquals(coordinator.CurrentService, backend)
-            && coordinator.IsTracked.Value);
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value);
         lock (appliedValues)
         {
             appliedValues.Clear();
@@ -2879,22 +2773,16 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Newer_git_path_is_applied_after_the_running_rediscovery()
     {
-        var firstProbeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseFirstProbe = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-newer-git-path");
+        var firstProbeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstProbe = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-newer-git-path");
 
         try
         {
             string validGitPath = Path.Combine(Path.GetTempPath(), "beutl-newer-valid-git");
             string invalidGitPath = Path.Combine(Path.GetTempPath(), "beutl-newer-invalid-git");
             var probe = new ConfigurableGitInstallationProbe(validGitPath);
-            var config = new VersionControlConfig
-            {
-                GitExecutablePath = { Value = invalidGitPath },
-            };
+            var config = new VersionControlConfig { GitExecutablePath = { Value = invalidGitPath } };
             var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
             var events = new List<string>();
             int untrackedBackends = 0;
@@ -2902,9 +2790,7 @@ public class VersionControlRestoreTests
                 config,
                 candidate =>
                 {
-                    int untrackedIndex = candidate is null
-                        ? Interlocked.Increment(ref untrackedBackends)
-                        : 0;
+                    int untrackedIndex = candidate is null ? Interlocked.Increment(ref untrackedBackends) : 0;
                     lock (events)
                     {
                         events.Add(candidate is null ? $"untracked {untrackedIndex}" : "tracked");
@@ -2912,26 +2798,28 @@ public class VersionControlRestoreTests
 
                     return new PullCycleTestBackend(candidate, session.Repository, MainTip)
                     {
-                        AvailabilityOverride = untrackedIndex == 2
-                            ? async cancellationToken =>
-                            {
-                                // The first rediscovery probes the invalid path it started with.
-                                firstProbeStarted.TrySetResult();
-                                await releaseFirstProbe.Task.WaitAsync(cancellationToken);
-                                lock (events)
+                        AvailabilityOverride =
+                            untrackedIndex == 2
+                                ? async cancellationToken =>
                                 {
-                                    events.Add("first rediscovery finished");
-                                }
+                                    // The first rediscovery probes the invalid path it started with.
+                                    firstProbeStarted.TrySetResult();
+                                    await releaseFirstProbe.Task.WaitAsync(cancellationToken);
+                                    lock (events)
+                                    {
+                                        events.Add("first rediscovery finished");
+                                    }
 
-                                return GitAvailability.NotInstalled;
-                            }
-                        : locator.LocateAsync,
+                                    return GitAvailability.NotInstalled;
+                                }
+                                : locator.LocateAsync,
                     };
                 },
-                locator);
+                locator
+            );
             await WaitUntilAsync(() =>
-                coordinator.CurrentService is { Repository: null }
-                && !coordinator.IsGitAvailable.Value);
+                coordinator.CurrentService is { Repository: null } && !coordinator.IsGitAvailable.Value
+            );
 
             config.GitExecutablePath.Value = Path.Combine(Path.GetTempPath(), "beutl-newer-other-invalid-git");
             await firstProbeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -2943,14 +2831,10 @@ public class VersionControlRestoreTests
             {
                 Assert.That(
                     events,
-                    Is.EqualTo(new[]
-                    {
-                        "untracked 1",
-                        "untracked 2",
-                        "first rediscovery finished",
-                        "untracked 3",
-                        "tracked",
-                    }));
+                    Is.EqualTo(
+                        new[] { "untracked 1", "untracked 2", "first rediscovery finished", "untracked 3", "tracked" }
+                    )
+                );
             }
         }
         finally
@@ -2962,41 +2846,28 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Waiting_operation_does_not_interleave_between_git_configuration_runs()
     {
-        var firstProbeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseFirstProbe = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var latestActivationStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseLatestActivation = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var staleInitializationStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseStaleInitialization = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var latestInitializationStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-git-config-waiter");
+        var firstProbeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstProbe = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var latestActivationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseLatestActivation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var staleInitializationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStaleInitialization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var latestInitializationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-git-config-waiter");
 
         try
         {
             string validGitPath = Path.Combine(Path.GetTempPath(), "beutl-runs-valid-git");
             string invalidGitPath = Path.Combine(Path.GetTempPath(), "beutl-runs-invalid-git");
             var probe = new ConfigurableGitInstallationProbe(validGitPath);
-            var config = new VersionControlConfig
-            {
-                GitExecutablePath = { Value = invalidGitPath },
-            };
+            var config = new VersionControlConfig { GitExecutablePath = { Value = invalidGitPath } };
             var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
             int untrackedBackends = 0;
             VersionControlCoordinator coordinator = session.Start(
                 config,
                 candidate =>
                 {
-                    int untrackedIndex = candidate is null
-                        ? Interlocked.Increment(ref untrackedBackends)
-                        : 0;
+                    int untrackedIndex = candidate is null ? Interlocked.Increment(ref untrackedBackends) : 0;
                     return new PullCycleTestBackend(candidate, session.Repository, MainTip)
                     {
                         AvailabilityOverride = untrackedIndex switch
@@ -3006,15 +2877,13 @@ public class VersionControlRestoreTests
                                 firstProbeStarted.TrySetResult();
                                 await releaseFirstProbe.Task.WaitAsync(cancellationToken);
                                 return GitAvailability.NotInstalled;
-                            }
-                            ,
+                            },
                             3 => async cancellationToken =>
                             {
                                 latestActivationStarted.TrySetResult();
                                 await releaseLatestActivation.Task.WaitAsync(cancellationToken);
                                 return await locator.LocateAsync(cancellationToken);
-                            }
-                            ,
+                            },
                             _ => locator.LocateAsync,
                         },
                         InitializeStarted = untrackedIndex switch
@@ -3023,28 +2892,26 @@ public class VersionControlRestoreTests
                             3 => latestInitializationStarted,
                             _ => null,
                         },
-                        InitializeRelease = untrackedIndex == 2
-                            ? releaseStaleInitialization.Task
-                            : null,
+                        InitializeRelease = untrackedIndex == 2 ? releaseStaleInitialization.Task : null,
                     };
                 },
-                locator);
+                locator
+            );
             await WaitUntilAsync(() =>
-                coordinator.CurrentService is { Repository: null }
-                && !coordinator.IsGitAvailable.Value);
+                coordinator.CurrentService is { Repository: null } && !coordinator.IsGitAvailable.Value
+            );
 
             config.GitExecutablePath.Value = Path.Combine(Path.GetTempPath(), "beutl-runs-other-invalid-git");
             await firstProbeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
-                TestShell.Project.CurrentProject.Value!);
+                TestShell.Project.CurrentProject.Value!
+            );
             Assert.That(initialization.IsCompleted, Is.False);
 
             config.GitExecutablePath.Value = invalidGitPath;
             releaseFirstProbe.TrySetResult();
-            Task firstActivation = await Task.WhenAny(
-                    latestActivationStarted.Task,
-                    staleInitializationStarted.Task)
+            Task firstActivation = await Task.WhenAny(latestActivationStarted.Task, staleInitializationStarted.Task)
                 .WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
@@ -3055,9 +2922,7 @@ public class VersionControlRestoreTests
             });
 
             releaseLatestActivation.TrySetResult();
-            Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
-                Is.True);
+            Assert.That(await initialization.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
             await latestInitializationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
@@ -3079,22 +2944,16 @@ public class VersionControlRestoreTests
     public async Task Git_configuration_change_during_disposal_does_not_start_a_new_activation()
     {
         Task? disposal = null;
-        var retirementStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseRetirement = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-git-config-disposal");
+        var retirementStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRetirement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-git-config-disposal");
 
         try
         {
             string validGitPath = Path.Combine(Path.GetTempPath(), "beutl-disposal-valid-git");
             string invalidGitPath = Path.Combine(Path.GetTempPath(), "beutl-disposal-invalid-git");
             var probe = new ConfigurableGitInstallationProbe(validGitPath);
-            var config = new VersionControlConfig
-            {
-                GitExecutablePath = { Value = invalidGitPath },
-            };
+            var config = new VersionControlConfig { GitExecutablePath = { Value = invalidGitPath } };
             var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
             int factoryCalls = 0;
             VersionControlCoordinator coordinator = session.Start(
@@ -3109,10 +2968,11 @@ public class VersionControlRestoreTests
                         RetirementRelease = releaseRetirement.Task,
                     };
                 },
-                locator);
+                locator
+            );
             await WaitUntilAsync(() =>
-                coordinator.CurrentService is { Repository: null }
-                && !coordinator.IsGitAvailable.Value);
+                coordinator.CurrentService is { Repository: null } && !coordinator.IsGitAvailable.Value
+            );
             int callsBeforeDisposal = Volatile.Read(ref factoryCalls);
 
             disposal = coordinator.DisposeAsync().AsTask();
@@ -3143,22 +3003,16 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Git_configuration_rediscovery_waits_for_inflight_initialization()
     {
-        var initializeStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseInitialize = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-git-config-initialize");
+        var initializeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseInitialize = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-git-config-initialize");
 
         try
         {
             string validGitPath = Path.Combine(Path.GetTempPath(), "beutl-init-valid-git");
             string invalidGitPath = Path.Combine(Path.GetTempPath(), "beutl-init-invalid-git");
             var probe = new ConfigurableGitInstallationProbe(validGitPath);
-            var config = new VersionControlConfig
-            {
-                GitExecutablePath = { Value = invalidGitPath },
-            };
+            var config = new VersionControlConfig { GitExecutablePath = { Value = invalidGitPath } };
             var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
             var createdBackends = new List<PullCycleTestBackend>();
             VersionControlCoordinator coordinator = session.Start(
@@ -3175,14 +3029,16 @@ public class VersionControlRestoreTests
                     createdBackends.Add(backend);
                     return backend;
                 },
-                locator);
+                locator
+            );
             await WaitUntilAsync(() =>
-                coordinator.CurrentService is { Repository: null }
-                && !coordinator.IsGitAvailable.Value);
+                coordinator.CurrentService is { Repository: null } && !coordinator.IsGitAvailable.Value
+            );
             var initialService = (PullCycleTestBackend)coordinator.CurrentService!;
 
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
-                TestShell.Project.CurrentProject.Value!);
+                TestShell.Project.CurrentProject.Value!
+            );
             await initializeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             config.GitExecutablePath.Value = validGitPath;
@@ -3195,13 +3051,12 @@ public class VersionControlRestoreTests
             });
 
             releaseInitialize.TrySetResult();
-            Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
-                Is.True);
+            Assert.That(await initialization.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, initialService)
                 && coordinator.IsGitAvailable.Value
-                && coordinator.IsTracked.Value);
+                && coordinator.IsTracked.Value
+            );
 
             Assert.Multiple(() =>
             {
@@ -3219,22 +3074,18 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Initialization_started_during_git_rediscovery_waits_for_activation()
     {
-        var hygieneStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseHygiene = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var hygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseHygiene = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-git-config-wait-initialize");
+            "version-control-git-config-wait-initialize"
+        );
 
         try
         {
             string validGitPath = Path.Combine(Path.GetTempPath(), "beutl-wait-init-valid-git");
             string invalidGitPath = Path.Combine(Path.GetTempPath(), "beutl-wait-init-invalid-git");
             var probe = new ConfigurableGitInstallationProbe(validGitPath);
-            var config = new VersionControlConfig
-            {
-                GitExecutablePath = { Value = invalidGitPath },
-            };
+            var config = new VersionControlConfig { GitExecutablePath = { Value = invalidGitPath } };
             var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
             var createdBackends = new List<PullCycleTestBackend>();
             VersionControlCoordinator coordinator = session.Start(
@@ -3250,24 +3101,25 @@ public class VersionControlRestoreTests
                     createdBackends.Add(backend);
                     return backend;
                 },
-                locator);
+                locator
+            );
             await WaitUntilAsync(() =>
                 coordinator.CurrentService is { Repository: null }
                 && !coordinator.IsGitAvailable.Value
-                && !coordinator.IsTracked.Value);
+                && !coordinator.IsTracked.Value
+            );
 
             config.GitExecutablePath.Value = validGitPath;
             await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
-                TestShell.Project.CurrentProject.Value!);
+                TestShell.Project.CurrentProject.Value!
+            );
 
             Assert.That(initialization.IsCompleted, Is.False);
 
             releaseHygiene.TrySetResult();
-            Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
-                Is.True);
+            Assert.That(await initialization.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
             var trackedBackend = (PullCycleTestBackend)coordinator.CurrentService!;
 
             Assert.Multiple(() =>
@@ -3288,24 +3140,17 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Branch_started_during_git_rediscovery_waits_for_activation()
     {
-        var hygieneStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseHygiene = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var branchStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-git-config-wait-branch");
+        var hygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseHygiene = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var branchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-git-config-wait-branch");
 
         try
         {
             string validGitPath = Path.Combine(Path.GetTempPath(), "beutl-wait-branch-valid-git");
             string invalidGitPath = Path.Combine(Path.GetTempPath(), "beutl-wait-branch-invalid-git");
             var probe = new ConfigurableGitInstallationProbe(validGitPath);
-            var config = new VersionControlConfig
-            {
-                GitExecutablePath = { Value = invalidGitPath },
-            };
+            var config = new VersionControlConfig { GitExecutablePath = { Value = invalidGitPath } };
             var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
             var createdBackends = new List<PullCycleTestBackend>();
             VersionControlCoordinator coordinator = session.Start(
@@ -3315,11 +3160,7 @@ public class VersionControlRestoreTests
                     var backend = new PullCycleTestBackend(candidate, session.Repository, MainTip)
                     {
                         AvailabilityOverride = locator.LocateAsync,
-                        Branches =
-                        [
-                            new BranchInfo("main", true),
-                            new BranchInfo("configuration-ready", false),
-                        ],
+                        Branches = [new BranchInfo("main", true), new BranchInfo("configuration-ready", false)],
                         EnsureHygieneStarted = candidate is not null ? hygieneStarted : null,
                         EnsureHygieneRelease = candidate is not null ? releaseHygiene.Task : null,
                         SwitchBranchStarted = candidate is not null ? branchStarted : null,
@@ -3327,12 +3168,14 @@ public class VersionControlRestoreTests
                     createdBackends.Add(backend);
                     return backend;
                 },
-                locator);
+                locator
+            );
             coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
             await WaitUntilAsync(() =>
                 coordinator.CurrentService is { Repository: null }
                 && !coordinator.IsGitAvailable.Value
-                && !coordinator.IsTracked.Value);
+                && !coordinator.IsTracked.Value
+            );
 
             config.GitExecutablePath.Value = validGitPath;
             await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -3368,12 +3211,9 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Git_configuration_change_during_branch_cycle_preserves_backend_identity()
     {
-        var branchStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseBranch = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-git-config-branch");
+        var branchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseBranch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-git-config-branch");
 
         try
         {
@@ -3391,18 +3231,12 @@ public class VersionControlRestoreTests
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
             {
                 AvailabilityOverride = locator.LocateAsync,
-                Branches =
-                [
-                    new BranchInfo("main", true),
-                    new BranchInfo("config-change", false),
-                ],
+                Branches = [new BranchInfo("main", true), new BranchInfo("config-change", false)],
                 SwitchBranchStarted = branchStarted,
                 SwitchBranchRelease = releaseBranch.Task,
                 EnsureHygieneOverride = _ =>
                 {
-                    Volatile.Write(
-                        ref appliedUseLfsWhenAvailable,
-                        config.UseLfsWhenAvailable.Value);
+                    Volatile.Write(ref appliedUseLfsWhenAvailable, config.UseLfsWhenAvailable.Value);
                     Interlocked.Increment(ref hygieneCalls);
                     return Task.CompletedTask;
                 },
@@ -3415,12 +3249,14 @@ public class VersionControlRestoreTests
                     Interlocked.Increment(ref factoryCalls);
                     return backend;
                 },
-                locator);
+                locator
+            );
             coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, backend)
                 && coordinator.IsGitAvailable.Value
-                && coordinator.IsTracked.Value);
+                && coordinator.IsTracked.Value
+            );
             int callsBeforeBranch = Volatile.Read(ref factoryCalls);
             int hygieneCallsBeforeBranch = Volatile.Read(ref hygieneCalls);
 
@@ -3435,9 +3271,7 @@ public class VersionControlRestoreTests
             {
                 Assert.That(branch.IsCompleted, Is.False);
                 Assert.That(Volatile.Read(ref factoryCalls), Is.EqualTo(callsBeforeBranch));
-                Assert.That(
-                    Volatile.Read(ref hygieneCalls),
-                    Is.EqualTo(hygieneCallsBeforeBranch));
+                Assert.That(Volatile.Read(ref hygieneCalls), Is.EqualTo(hygieneCallsBeforeBranch));
                 Assert.That(backend.RetirementCalls, Is.Zero);
             });
 
@@ -3446,20 +3280,19 @@ public class VersionControlRestoreTests
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, backend)
                 && !coordinator.IsGitAvailable.Value
-                && coordinator.IsTracked.Value);
-            await WaitUntilAsync(() =>
-                Volatile.Read(ref hygieneCalls) == hygieneCallsBeforeBranch + 1);
+                && coordinator.IsTracked.Value
+            );
+            await WaitUntilAsync(() => Volatile.Read(ref hygieneCalls) == hygieneCallsBeforeBranch + 1);
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     TestShell.Project.CurrentProject.Value?.Uri?.LocalPath,
-                    Is.EqualTo(session.Project.Uri!.LocalPath));
+                    Is.EqualTo(session.Project.Uri!.LocalPath)
+                );
                 Assert.That(session.EditorService.ProjectVersionControlService.Value, Is.SameAs(backend));
                 Assert.That(Volatile.Read(ref factoryCalls), Is.EqualTo(callsBeforeBranch));
-                Assert.That(
-                    Volatile.Read(ref hygieneCalls),
-                    Is.EqualTo(hygieneCallsBeforeBranch + 1));
+                Assert.That(Volatile.Read(ref hygieneCalls), Is.EqualTo(hygieneCallsBeforeBranch + 1));
                 Assert.That(Volatile.Read(ref appliedUseLfsWhenAvailable), Is.True);
                 Assert.That(backend.RetirementCalls, Is.Zero);
             });
@@ -3475,17 +3308,12 @@ public class VersionControlRestoreTests
     {
         Func<ProjectService.ProjectCloseContext, CancellationToken, Task>? blockingClosing = null;
         Task? abortedClose = null;
-        var closingStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var trackedHygieneStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var trackedRetirementStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseTrackedRetirement = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var closingStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var trackedHygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var trackedRetirementStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseTrackedRetirement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var closeCancellation = new CancellationTokenSource();
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-git-config-close");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-git-config-close");
 
         try
         {
@@ -3506,23 +3334,18 @@ public class VersionControlRestoreTests
                     var backend = new PullCycleTestBackend(candidate, session.Repository, MainTip)
                     {
                         AvailabilityOverride = locator.LocateAsync,
-                        EnsureHygieneStarted = candidate is not null
-                            ? trackedHygieneStarted
-                            : null,
-                        RetirementStarted = candidate is not null
-                            ? trackedRetirementStarted
-                            : null,
-                        RetirementRelease = candidate is not null
-                            ? releaseTrackedRetirement.Task
-                            : null,
+                        EnsureHygieneStarted = candidate is not null ? trackedHygieneStarted : null,
+                        RetirementStarted = candidate is not null ? trackedRetirementStarted : null,
+                        RetirementRelease = candidate is not null ? releaseTrackedRetirement.Task : null,
                     };
                     createdBackends.Add(backend);
                     return backend;
                 },
-                locator);
+                locator
+            );
             await WaitUntilAsync(() =>
-                coordinator.CurrentService is { Repository: null }
-                && !coordinator.IsGitAvailable.Value);
+                coordinator.CurrentService is { Repository: null } && !coordinator.IsGitAvailable.Value
+            );
             int callsBeforeClose = createdBackends.Count;
 
             blockingClosing = async (_, cancellationToken) =>
@@ -3545,16 +3368,18 @@ public class VersionControlRestoreTests
 
             closeCancellation.Cancel();
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await abortedClose.WaitAsync(TimeSpan.FromSeconds(5)));
+                await abortedClose.WaitAsync(TimeSpan.FromSeconds(5))
+            );
             await trackedHygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await WaitUntilAsync(() =>
-                coordinator.CurrentService is { Repository: not null }
-                && coordinator.IsTracked.Value);
+                coordinator.CurrentService is { Repository: not null } && coordinator.IsTracked.Value
+            );
             var trackedBackend = (PullCycleTestBackend)coordinator.CurrentService!;
             await WaitUntilAsync(() =>
                 createdBackends
                     .Where(backend => !ReferenceEquals(backend, trackedBackend))
-                    .All(backend => backend.RetirementCalls == 1));
+                    .All(backend => backend.RetirementCalls == 1)
+            );
 
             TestShell.Project.Closing -= blockingClosing;
             blockingClosing = null;
@@ -3570,8 +3395,7 @@ public class VersionControlRestoreTests
                 Assert.That(createdBackends, Has.Count.EqualTo(callsBeforeSuccessfulClose));
                 Assert.That(trackedBackend.RetirementCalls, Is.EqualTo(1));
                 Assert.That(trackedBackend.RetirementSnapshots, Has.Count.EqualTo(1));
-                Assert.That(trackedBackend.RetirementSnapshots[0]?.Kind,
-                    Is.EqualTo(SnapshotKind.Close));
+                Assert.That(trackedBackend.RetirementSnapshots[0]?.Kind, Is.EqualTo(SnapshotKind.Close));
             });
 
             releaseTrackedRetirement.TrySetResult();
@@ -3599,9 +3423,7 @@ public class VersionControlRestoreTests
                 {
                     await abortedClose.WaitAsync(TimeSpan.FromSeconds(5));
                 }
-                catch (OperationCanceledException)
-                {
-                }
+                catch (OperationCanceledException) { }
             }
         }
     }
@@ -3613,15 +3435,16 @@ public class VersionControlRestoreTests
         var probe = new BlockingGitInstallationProbe();
         var config = new VersionControlConfig();
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
-        var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var editorService = new EditorService(
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
         int servicePublications = 0;
-        using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(
-            _ => servicePublications++);
-        var coordinator = new VersionControlCoordinator(
-            TestShell.Project,
-            editorService,
-            config,
-            locator);
+        using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(_ =>
+            servicePublications++
+        );
+        var coordinator = new VersionControlCoordinator(TestShell.Project, editorService, config, locator);
 
         try
         {
@@ -3655,44 +3478,43 @@ public class VersionControlRestoreTests
     {
         using var notifications = new NotificationCapture(TestShell.Notifications);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-lock-manual-removal-only");
+            "version-control-lock-manual-removal-only"
+        );
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
-        VersionControlCoordinator coordinator = session.Start(
-            TestShell.Configuration.VersionControlConfig,
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+            backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
-        var lockInfo = new RepositoryLockInfo(
-            Path.Combine(session.Root, ".git", "index.lock"),
-            DateTimeOffset.UtcNow);
+        var lockInfo = new RepositoryLockInfo(Path.Combine(session.Root, ".git", "index.lock"), DateTimeOffset.UtcNow);
 
         backend.RaiseRecoverableLock(lockInfo);
         await WaitUntilAsync(() =>
-            notifications.All.Any(notification =>
-                notification.Type == NotificationType.Warning));
+            notifications.All.Any(notification => notification.Type == NotificationType.Warning)
+        );
 
-        Notification warning = notifications.All.Single(notification =>
-            notification.Type == NotificationType.Warning);
+        Notification warning = notifications.All.Single(notification => notification.Type == NotificationType.Warning);
         Assert.Multiple(() =>
         {
             Assert.That(backend.RecoverableLock, Is.SameAs(lockInfo));
             Assert.That(
                 warning.Message,
-                Is.EqualTo(string.Format(
-                    System.Globalization.CultureInfo.CurrentCulture,
-                    Strings.VersionControl_StaleLockManualRemovalRequiredFormat,
-                    lockInfo.LockPath)));
+                Is.EqualTo(
+                    string.Format(
+                        System.Globalization.CultureInfo.CurrentCulture,
+                        Strings.VersionControl_StaleLockManualRemovalRequiredFormat,
+                        lockInfo.LockPath
+                    )
+                )
+            );
         });
     }
 
     [AvaloniaTest]
     public async Task Async_disposal_waits_for_backend_retirement()
     {
-        var retirementStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseRetirement = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-retirement-disposal");
+        var retirementStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRetirement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-retirement-disposal");
 
         try
         {
@@ -3701,15 +3523,14 @@ public class VersionControlRestoreTests
                 RetirementStarted = retirementStarted,
                 RetirementRelease = releaseRetirement.Task,
             };
-            VersionControlCoordinator coordinator = session.Start(
-                TestShell.Configuration.VersionControlConfig,
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(TestShell.Configuration.VersionControlConfig, _ =>
+                backend
+            );
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, backend)
-                && ReferenceEquals(
-                    session.EditorService.ProjectVersionControlService.Value,
-                    backend)
-                && coordinator.IsTracked.Value);
+                && ReferenceEquals(session.EditorService.ProjectVersionControlService.Value, backend)
+                && coordinator.IsTracked.Value
+            );
 
             IProjectVersionControlService? coordinatorServiceAtRetirement = backend;
             IProjectVersionControlService? editorServiceAtRetirement = backend;
@@ -3717,8 +3538,7 @@ public class VersionControlRestoreTests
             backend.RetirementStarting = () =>
             {
                 coordinatorServiceAtRetirement = coordinator.CurrentService;
-                editorServiceAtRetirement =
-                    session.EditorService.ProjectVersionControlService.Value;
+                editorServiceAtRetirement = session.EditorService.ProjectVersionControlService.Value;
                 trackedAtRetirement = coordinator.IsTracked.Value;
             };
 
@@ -3754,18 +3574,20 @@ public class VersionControlRestoreTests
         {
             await CreateTrackedProjectAsync("version-control-reentrant-disposal");
 
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
-            var disposed = new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(
-                service =>
+            var editorService = new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            );
+            var disposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(service =>
+            {
+                if (service?.Repository is not null && coordinator is not null)
                 {
-                    if (service?.Repository is not null && coordinator is not null)
-                    {
-                        coordinator.Dispose();
-                        disposed.TrySetResult();
-                    }
-                });
+                    coordinator.Dispose();
+                    disposed.TrySetResult();
+                }
+            });
 
             coordinator = new VersionControlCoordinator(TestShell.Project, editorService);
             await disposed.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -3793,18 +3615,20 @@ public class VersionControlRestoreTests
         {
             await CreateTrackedProjectAsync("version-control-publication-exception");
 
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
-            var throwingPublication = new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(
-                service =>
+            var editorService = new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            );
+            var throwingPublication = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(service =>
+            {
+                if (service?.Repository is not null)
                 {
-                    if (service?.Repository is not null)
-                    {
-                        throwingPublication.TrySetResult();
-                        throw new InvalidOperationException("subscriber failed");
-                    }
-                });
+                    throwingPublication.TrySetResult();
+                    throw new InvalidOperationException("subscriber failed");
+                }
+            });
 
             coordinator = new VersionControlCoordinator(TestShell.Project, editorService);
             await throwingPublication.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -3838,11 +3662,13 @@ public class VersionControlRestoreTests
             await using RealGitScope git = await RealGitScope.StartAsync(
                 autoCommitOnSave: false,
                 autoCommitOnClose: false,
-                useLfsWhenAvailable: false);
+                useLfsWhenAvailable: false
+            );
             EditViewModel.IsAutoSaveSuppressedForTesting = true;
 
             (Project project, EditViewModel editor) = await CreateTrackedProjectAsync(
-                $"version-control-branch-in-memory-edit-{cancelWhileWaiting}");
+                $"version-control-branch-in-memory-edit-{cancelWhileWaiting}"
+            );
             var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
             await AddRectangleAsync(adder, layer: 0);
             HeadlessTestHelpers.Settle();
@@ -3865,8 +3691,9 @@ public class VersionControlRestoreTests
                 if (cancelWhileWaiting)
                 {
                     cancellation.Cancel();
-                    await Assert.CatchAsync<OperationCanceledException>(
-                        async () => await creation.WaitAsync(TimeSpan.FromSeconds(5)));
+                    await Assert.CatchAsync<OperationCanceledException>(async () =>
+                        await creation.WaitAsync(TimeSpan.FromSeconds(5))
+                    );
                 }
             }
             if (cancelWhileWaiting)
@@ -3877,28 +3704,25 @@ public class VersionControlRestoreTests
             Assert.That(await creation.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
             HeadlessTestHelpers.Settle();
 
-            WorkspaceStatus status = await TestShell.VersionControl.CurrentService!
-                .GetStatusAsync(CancellationToken.None);
-            IReadOnlyList<CommitInfo> history =
-                await TestShell.VersionControl.CurrentService.GetHistoryAsync(
-                    0,
-                    20,
-                    CancellationToken.None);
+            WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(
+                CancellationToken.None
+            );
+            IReadOnlyList<CommitInfo> history = await TestShell.VersionControl.CurrentService.GetHistoryAsync(
+                0,
+                20,
+                CancellationToken.None
+            );
             Assert.Multiple(() =>
             {
                 // Like git switch -c, creating a branch only moves HEAD. Nothing closes, so the
                 // unsaved scene edit and its undo history stay in the open editor.
                 Assert.That(status.Branch, Is.EqualTo("kept-open"));
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
-                Assert.That(
-                    project.Items.OfType<Scene>().Single().Children,
-                    Has.Count.EqualTo(1));
+                Assert.That(project.Items.OfType<Scene>().Single().Children, Has.Count.EqualTo(1));
                 Assert.That(editor.HistoryManager.CanUndo, Is.True);
                 Assert.That(confirmations, Is.Zero);
                 Assert.That(notifications.All, Is.Empty);
-                Assert.That(
-                    history.Any(commit => commit.Kind == SnapshotKind.Safety),
-                    Is.False);
+                Assert.That(history.Any(commit => commit.Kind == SnapshotKind.Safety), Is.False);
             });
         }
         finally
@@ -3918,17 +3742,18 @@ public class VersionControlRestoreTests
             await using RealGitScope git = await RealGitScope.StartAsync(
                 autoCommitOnSave: true,
                 autoCommitOnClose: false,
-                useLfsWhenAvailable: false);
+                useLfsWhenAvailable: false
+            );
             EditViewModel.IsAutoSaveSuppressedForTesting = true;
 
-            (Project project, _) = await CreateTrackedProjectAsync(
-                "version-control-restore-in-memory-save");
+            (Project project, _) = await CreateTrackedProjectAsync("version-control-restore-in-memory-save");
             IProjectVersionControlService service = TestShell.VersionControl.CurrentService!;
             project.Variables.Value[RestoreStateKey] = "version-one";
             await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
             HeadlessTestHelpers.Settle();
-            CommitInfo target = (await service.GetHistoryAsync(0, 10, CancellationToken.None))
-                .First(commit => commit.Kind == SnapshotKind.Save);
+            CommitInfo target = (await service.GetHistoryAsync(0, 10, CancellationToken.None)).First(commit =>
+                commit.Kind == SnapshotKind.Save
+            );
 
             // Only mutate the in-memory project — nothing reaches the worktree until a save runs.
             project.Variables.Value[RestoreStateKey] = "unsaved-state";
@@ -3936,20 +3761,18 @@ public class VersionControlRestoreTests
             Assert.That(
                 beforeRestore.IsClean,
                 Is.True,
-                string.Join(
-                    ", ",
-                    beforeRestore.Changes.Select(change => $"{change.Status}:{change.Path}")));
+                string.Join(", ", beforeRestore.Changes.Select(change => $"{change.Status}:{change.Path}"))
+            );
 
             TestShell.VersionControl.ConfirmRestoreAsync = _ => Task.FromResult(true);
             Assert.That(await TestShell.VersionControl.RestoreAsync(target.Sha), Is.True);
             HeadlessTestHelpers.Settle();
 
             service = TestShell.VersionControl.CurrentService!;
-            IReadOnlyList<CommitInfo> history =
-                await service.GetHistoryAsync(0, 20, CancellationToken.None);
+            IReadOnlyList<CommitInfo> history = await service.GetHistoryAsync(0, 20, CancellationToken.None);
             CommitInfo safety = history.Single(commit =>
-                commit.Kind == SnapshotKind.Safety
-                && commit.Subject == "beutl: safety snapshot before restore");
+                commit.Kind == SnapshotKind.Safety && commit.Subject == "beutl: safety snapshot before restore"
+            );
 
             Assert.That(await TestShell.VersionControl.RestoreAsync(safety.Sha), Is.True);
             HeadlessTestHelpers.Settle();
@@ -3957,7 +3780,8 @@ public class VersionControlRestoreTests
             Assert.That(
                 TestShell.Project.CurrentProject.Value!.Variables.Value[RestoreStateKey],
                 Is.EqualTo("unsaved-state"),
-                "The safety snapshot must contain the edit that only existed in memory.");
+                "The safety snapshot must contain the edit that only existed in memory."
+            );
         }
         finally
         {
@@ -3968,16 +3792,14 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Branch_creation_neither_saves_nor_snapshots_open_work()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-branch-open-work");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-branch-open-work");
         // The backend reports a pending change, which a branch switch would snapshot first.
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         var failedCommands = new SaveOperation(false);
-        session.EditorService.TabItems.Add(new EditorTabItem(
-            new SavableEditorContext(session.Project, failedCommands)));
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            _ => backend);
+        session.EditorService.TabItems.Add(
+            new EditorTabItem(new SavableEditorContext(session.Project, failedCommands))
+        );
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), _ => backend);
         int confirmations = 0;
         coordinator.ConfirmSwitchBranchAsync = (_, _) =>
         {
@@ -4006,49 +3828,47 @@ public class VersionControlRestoreTests
     [TestCase("switch")]
     [TestCase("pull")]
     public async Task Exclusive_operation_started_on_the_thread_pool_suspends_editors_and_reopens_on_the_UI_thread(
-        string operation)
+        string operation
+    )
     {
         Action<ProjectService.ProjectTransitionCommit>? recordTransition = null;
         await using var session = await FakeVersionControlSession.CreateAsync(
-            $"version-control-thread-pool-{operation}");
+            $"version-control-thread-pool-{operation}"
+        );
 
         try
         {
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
             {
                 RunsExclusiveOperationsOnThreadPool = true,
-                Branches =
-                [
-                    new BranchInfo("main", true),
-                    new BranchInfo("other", false),
-                ],
+                Branches = [new BranchInfo("main", true), new BranchInfo("other", false)],
                 PullResult = new RemoteOpResult.Success(),
             };
             var context = new SavableEditorContext(session.Project, new SaveOperation(true));
             session.EditorService.TabItems.Add(new EditorTabItem(context));
             var editorChanges = new List<(bool Enabled, bool OnUiThread)>();
-            using IDisposable editorSubscription = context.IsEnabled
-                .Skip(1)
-                .Subscribe(enabled => editorChanges.Add(
-                    (enabled, Avalonia.Threading.Dispatcher.UIThread.CheckAccess())));
+            using IDisposable editorSubscription = context
+                .IsEnabled.Skip(1)
+                .Subscribe(enabled =>
+                    editorChanges.Add((enabled, Avalonia.Threading.Dispatcher.UIThread.CheckAccess()))
+                );
             var transitionsOnUiThread = new List<bool>();
-            recordTransition = _ => transitionsOnUiThread.Add(
-                Avalonia.Threading.Dispatcher.UIThread.CheckAccess());
+            recordTransition = _ => transitionsOnUiThread.Add(Avalonia.Threading.Dispatcher.UIThread.CheckAccess());
             TestShell.Project.TransitionCommitted += recordTransition;
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-                _ => backend);
+                _ => backend
+            );
             coordinator.ConfirmRestoreAsync = _ => Task.FromResult(true);
             coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
             coordinator.ConfirmPullAsync = _ => Task.FromResult(true);
             await WaitUntilAsync(() =>
-                ReferenceEquals(coordinator.CurrentService, backend)
-                && coordinator.IsTracked.Value);
+                ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value
+            );
 
             bool succeeded = operation switch
             {
-                "restore" => await coordinator.RestoreAsync(
-                    "2222222222222222222222222222222222222222"),
+                "restore" => await coordinator.RestoreAsync("2222222222222222222222222222222222222222"),
                 "switch" => await coordinator.SwitchBranchAsync("other"),
                 _ => await coordinator.PullAsync(null, CancellationToken.None) is RemoteOpResult.Success,
             };
@@ -4060,11 +3880,13 @@ public class VersionControlRestoreTests
                 Assert.That(
                     editorChanges,
                     Is.EqualTo(new[] { (false, true), (true, true) }),
-                    "The editors are suspended and given back on the UI thread.");
+                    "The editors are suspended and given back on the UI thread."
+                );
                 Assert.That(
                     transitionsOnUiThread,
                     Is.EqualTo(new[] { true, true }),
-                    "The project is closed and reopened on the UI thread.");
+                    "The project is closed and reopened on the UI thread."
+                );
             });
         }
         finally
@@ -4081,20 +3903,19 @@ public class VersionControlRestoreTests
     {
         TitleBarBranchViewModel? titleBar = null;
         using var gitAvailable = new ReactivePropertySlim<bool>(true);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-branch-name-rejected");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-branch-name-rejected");
 
         try
         {
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
-            VersionControlCoordinator coordinator = session.Start(
-                new VersionControlConfig(),
-                _ => backend);
+            VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), _ => backend);
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
-            titleBar = new TitleBarBranchViewModel(TestShell.Notifications,
+            titleBar = new TitleBarBranchViewModel(
+                TestShell.Notifications,
                 session.EditorService.ProjectVersionControlService,
                 gitAvailable,
-                coordinator);
+                coordinator
+            );
             await WaitUntilAsync(() => titleBar.IsVisible.Value);
             titleBar.RequestNewBranchNameAsync = () => Task.FromResult<string?>("existing");
             // The backend refuses an invalid name and an existing branch with the same answer.
@@ -4114,10 +3935,9 @@ public class VersionControlRestoreTests
                 Assert.That(warning.Title, Is.EqualTo(Strings.VersionControl));
                 Assert.That(
                     warning.Message,
-                    Is.EqualTo(string.Format(
-                        Strings.VersionControl_BranchNameUnavailableFormat,
-                        "existing")),
-                    "Clicking Create must not end silently when the name is refused.");
+                    Is.EqualTo(string.Format(Strings.VersionControl_BranchNameUnavailableFormat, "existing")),
+                    "Clicking Create must not end silently when the name is refused."
+                );
                 Assert.That(titleBar.IsBusy.Value, Is.False);
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(session.Project));
             });
@@ -4131,24 +3951,16 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Restore_prefetches_lfs_objects_while_the_project_is_still_open()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-restore-lfs-prefetch");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-restore-lfs-prefetch");
         const string TargetSha = "2222222222222222222222222222222222222222";
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            Status = new WorkspaceStatus(
-                "main",
-                Ahead: 0,
-                Behind: 0,
-                Changes: [],
-                HasConflicts: false),
+            Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
         };
         bool? projectWasOpenDuringPrefetch = null;
         backend.PrefetchCommitLfsObserver = () =>
             projectWasOpenDuringPrefetch = TestShell.Project.CurrentProject.Value is not null;
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), _ => backend);
         coordinator.ConfirmRestoreAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
@@ -4158,9 +3970,7 @@ public class VersionControlRestoreTests
         Assert.Multiple(() =>
         {
             Assert.That(backend.PrefetchCommitLfsCalls, Is.EqualTo(1));
-            Assert.That(
-                backend.LastPrefetchCommitLfsScope,
-                Is.EqualTo(LfsPrefetchScope.ProjectPathspec));
+            Assert.That(backend.LastPrefetchCommitLfsScope, Is.EqualTo(LfsPrefetchScope.ProjectPathspec));
             // The restore checkout runs uncancellable with the project closed, so the download
             // has to have happened before the close.
             Assert.That(projectWasOpenDuringPrefetch, Is.True);
@@ -4170,28 +3980,16 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Branch_switch_prefetches_lfs_objects_while_the_project_is_still_open()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-branch-lfs-prefetch");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-branch-lfs-prefetch");
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            Status = new WorkspaceStatus(
-                "main",
-                Ahead: 0,
-                Behind: 0,
-                Changes: [],
-                HasConflicts: false),
-            Branches =
-            [
-                new BranchInfo("main", true),
-                new BranchInfo("feature", false),
-            ],
+            Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
+            Branches = [new BranchInfo("main", true), new BranchInfo("feature", false)],
         };
         bool? projectWasOpenDuringPrefetch = null;
         backend.PrefetchBranchLfsObserver = () =>
             projectWasOpenDuringPrefetch = TestShell.Project.CurrentProject.Value is not null;
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), _ => backend);
         coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
@@ -4210,20 +4008,17 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Restore_stops_when_an_open_editor_cannot_save()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-restore-save-failure");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-restore-save-failure");
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         var failedCommands = new SaveOperation(false);
-        session.EditorService.TabItems.Add(new EditorTabItem(
-            new SavableEditorContext(session.Project, failedCommands)));
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            _ => backend);
+        session.EditorService.TabItems.Add(
+            new EditorTabItem(new SavableEditorContext(session.Project, failedCommands))
+        );
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), _ => backend);
         coordinator.ConfirmRestoreAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-        bool restored = await coordinator.RestoreAsync(
-            "2222222222222222222222222222222222222222");
+        bool restored = await coordinator.RestoreAsync("2222222222222222222222222222222222222222");
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -4238,20 +4033,16 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Restore_stops_without_throwing_when_the_repository_has_no_commit_identity()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-restore-no-identity");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-restore-no-identity");
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
             CommitAllResult = new CommitResult.SkippedNoIdentity(),
         };
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            _ => backend);
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), _ => backend);
         coordinator.ConfirmRestoreAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-        bool restored = await coordinator.RestoreAsync(
-            "2222222222222222222222222222222222222222");
+        bool restored = await coordinator.RestoreAsync("2222222222222222222222222222222222222222");
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -4268,7 +4059,8 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         (Project project, _) = await CreateTrackedProjectAsync("version-control-branch");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
@@ -4276,9 +4068,9 @@ public class VersionControlRestoreTests
         project.Variables.Value[RestoreStateKey] = "before-switch";
         CoreSerializer.StoreToUri(project, project.Uri!);
         Assert.That(
-            (await TestShell.VersionControl.CurrentService!.GetStatusAsync(
-                CancellationToken.None)).IsClean,
-            Is.False);
+            (await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None)).IsClean,
+            Is.False
+        );
 
         int confirmations = 0;
         TestShell.VersionControl.ConfirmSwitchBranchAsync = (_, _) =>
@@ -4287,22 +4079,16 @@ public class VersionControlRestoreTests
             return Task.FromResult(true);
         };
 
-        Assert.That(
-            await TestShell.VersionControl.SwitchBranchAsync("experiment"),
-            Is.True);
+        Assert.That(await TestShell.VersionControl.SwitchBranchAsync("experiment"), Is.True);
         HeadlessTestHelpers.Settle();
 
         Project experimentProject = TestShell.Project.CurrentProject.Value!;
-        WorkspaceStatus experimentStatus =
-            await TestShell.VersionControl.CurrentService!.GetStatusAsync(
-                CancellationToken.None);
-        string mainSubject = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "log",
-            "-1",
-            "--format=%s",
-            "refs/heads/main")).Trim();
+        WorkspaceStatus experimentStatus = await TestShell.VersionControl.CurrentService!.GetStatusAsync(
+            CancellationToken.None
+        );
+        string mainSubject = (
+            await RunGitAsync(git.GitPath, projectRoot, "log", "-1", "--format=%s", "refs/heads/main")
+        ).Trim();
         Assert.Multiple(() =>
         {
             Assert.That(experimentProject, Is.Not.SameAs(project));
@@ -4312,38 +4098,33 @@ public class VersionControlRestoreTests
 
         experimentProject.Variables.Value[RestoreStateKey] = "experiment-only";
         await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
-        Assert.That(
-            await TestShell.VersionControl.SwitchBranchAsync("main"),
-            Is.True);
+        Assert.That(await TestShell.VersionControl.SwitchBranchAsync("main"), Is.True);
         HeadlessTestHelpers.Settle();
 
         Project mainProject = TestShell.Project.CurrentProject.Value!;
-        WorkspaceStatus mainStatus =
-            await TestShell.VersionControl.CurrentService!.GetStatusAsync(
-                CancellationToken.None);
+        WorkspaceStatus mainStatus = await TestShell.VersionControl.CurrentService!.GetStatusAsync(
+            CancellationToken.None
+        );
         Assert.Multiple(() =>
         {
             Assert.That(mainStatus.Branch, Is.EqualTo("main"));
-            Assert.That(
-                mainProject.Variables.Value[RestoreStateKey],
-                Is.EqualTo("before-switch"));
+            Assert.That(mainProject.Variables.Value[RestoreStateKey], Is.EqualTo("before-switch"));
             Assert.That(confirmations, Is.EqualTo(2));
         });
 
-        Assert.That(
-            await TestShell.VersionControl.SwitchBranchAsync("missing-branch"),
-            Is.False);
+        Assert.That(await TestShell.VersionControl.SwitchBranchAsync("missing-branch"), Is.False);
         HeadlessTestHelpers.Settle();
-        WorkspaceStatus recoveredStatus =
-            await TestShell.VersionControl.CurrentService!.GetStatusAsync(
-                CancellationToken.None);
+        WorkspaceStatus recoveredStatus = await TestShell.VersionControl.CurrentService!.GetStatusAsync(
+            CancellationToken.None
+        );
         Assert.Multiple(() =>
         {
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
             Assert.That(recoveredStatus.Branch, Is.EqualTo("main"));
             Assert.That(
                 TestShell.Project.CurrentProject.Value!.Variables.Value[RestoreStateKey],
-                Is.EqualTo("before-switch"));
+                Is.EqualTo("before-switch")
+            );
         });
     }
 
@@ -4353,10 +4134,12 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         (Project project, EditViewModel editor) = await CreateTrackedProjectAsync(
-            "version-control-create-branch-validation");
+            "version-control-create-branch-validation"
+        );
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         await RunGitAsync(git.GitPath, projectRoot, "branch", "existing");
         await RunGitAsync(git.GitPath, projectRoot, "switch", "existing");
@@ -4366,9 +4149,9 @@ public class VersionControlRestoreTests
         project.Variables.Value[RestoreStateKey] = "unsaved-state";
         CoreSerializer.StoreToUri(project, project.Uri!);
         Assert.That(
-            (await TestShell.VersionControl.CurrentService!.GetStatusAsync(
-                CancellationToken.None)).IsClean,
-            Is.False);
+            (await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None)).IsClean,
+            Is.False
+        );
         int confirmations = 0;
         TestShell.VersionControl.ConfirmSwitchBranchAsync = (_, _) =>
         {
@@ -4389,18 +4172,17 @@ public class VersionControlRestoreTests
         bool existing = await TestShell.VersionControl.CreateBranchAsync("existing");
         bool shorthand = await TestShell.VersionControl.CreateBranchAsync("@{-1}");
         HeadlessTestHelpers.Settle();
-        string[] warnings = notifications.All
-            .Where(item => item.Type == NotificationType.Warning)
+        string[] warnings = notifications
+            .All.Where(item => item.Type == NotificationType.Warning)
             .Select(item => item.Message)
             .ToArray();
 
-        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!
-            .GetStatusAsync(CancellationToken.None);
-        IReadOnlyList<CommitInfo> history =
-            await TestShell.VersionControl.CurrentService.GetHistoryAsync(
-                0,
-                20,
-                CancellationToken.None);
+        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None);
+        IReadOnlyList<CommitInfo> history = await TestShell.VersionControl.CurrentService.GetHistoryAsync(
+            0,
+            20,
+            CancellationToken.None
+        );
         Assert.Multiple(() =>
         {
             Assert.That(invalid, Is.False);
@@ -4408,17 +4190,17 @@ public class VersionControlRestoreTests
             Assert.That(shorthand, Is.False);
             Assert.That(
                 warnings,
-                Is.EqualTo(new[] { "invalid..branch", "existing", "@{-1}" }
-                    .Select(name => string.Format(
-                        Strings.VersionControl_BranchNameUnavailableFormat,
-                        name))),
-                "Each refused name must tell the user why no branch was created.");
+                Is.EqualTo(
+                    new[] { "invalid..branch", "existing", "@{-1}" }.Select(name =>
+                        string.Format(Strings.VersionControl_BranchNameUnavailableFormat, name)
+                    )
+                ),
+                "Each refused name must tell the user why no branch was created."
+            );
             Assert.That(confirmations, Is.Zero);
             Assert.That(status.Branch, Is.EqualTo("main"));
             Assert.That(status.IsClean, Is.False);
-            Assert.That(
-                history.Any(commit => commit.Kind == SnapshotKind.Safety),
-                Is.False);
+            Assert.That(history.Any(commit => commit.Kind == SnapshotKind.Safety), Is.False);
             Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
             Assert.That(editor.HistoryManager.CanUndo, Is.True);
         });
@@ -4430,10 +4212,10 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-branch-shorthand");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-branch-shorthand");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         await RunGitAsync(git.GitPath, projectRoot, "branch", "alternate");
         await RunGitAsync(git.GitPath, projectRoot, "switch", "alternate");
@@ -4447,8 +4229,7 @@ public class VersionControlRestoreTests
 
         bool switched = await TestShell.VersionControl.SwitchBranchAsync("-");
         HeadlessTestHelpers.Settle();
-        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!
-            .GetStatusAsync(CancellationToken.None);
+        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -4462,24 +4243,18 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Branch_switch_revalidates_the_local_branch_before_closing_the_project()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-branch-revalidation");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-branch-revalidation");
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            SwitchBranchStarted = new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously),
+            SwitchBranchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
         };
-        backend.EnqueueBranchSnapshot(
-            [
-                new BranchInfo("main", true),
-                new BranchInfo("target", false),
-            ]);
+        backend.EnqueueBranchSnapshot([new BranchInfo("main", true), new BranchInfo("target", false)]);
         backend.EnqueueBranchSnapshot([new BranchInfo("main", true)]);
         var config = new VersionControlConfig();
-        VersionControlCoordinator coordinator = session.Start(
-            config,
-            candidate => candidate is null ? discovery : backend);
+        VersionControlCoordinator coordinator = session.Start(config, candidate =>
+            candidate is null ? discovery : backend
+        );
         int confirmations = 0;
         coordinator.ConfirmSwitchBranchAsync = (_, _) =>
         {
@@ -4507,10 +4282,10 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-origin-only-branch");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-origin-only-branch");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
         await CreateOriginAsync(git.GitPath, projectRoot, "version-control-origin-only-branch");
         // Only origin has the branch, as after a teammate pushed it and this clone fetched.
@@ -4523,19 +4298,19 @@ public class VersionControlRestoreTests
             return Task.FromResult(true);
         };
 
-        Assert.That(
-            await TestShell.VersionControl.SwitchBranchAsync("teammate"),
-            Is.True);
+        Assert.That(await TestShell.VersionControl.SwitchBranchAsync("teammate"), Is.True);
         HeadlessTestHelpers.Settle();
 
-        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!
-            .GetStatusAsync(CancellationToken.None);
-        string upstream = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "for-each-ref",
-            "--format=%(upstream:short)",
-            "refs/heads/teammate")).Trim();
+        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None);
+        string upstream = (
+            await RunGitAsync(
+                git.GitPath,
+                projectRoot,
+                "for-each-ref",
+                "--format=%(upstream:short)",
+                "refs/heads/teammate"
+            )
+        ).Trim();
         Assert.Multiple(() =>
         {
             Assert.That(status.Branch, Is.EqualTo("teammate"));
@@ -4551,36 +4326,25 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(useLfsWhenAvailable: false);
 
         (Project project, _) = await CreateTrackedProjectAsync("version-control-publication");
-        await RunGitAsync(
-            git.GitPath,
-            Path.GetDirectoryName(project.Uri!.LocalPath)!,
-            "branch",
-            "publication-branch");
+        await RunGitAsync(git.GitPath, Path.GetDirectoryName(project.Uri!.LocalPath)!, "branch", "publication-branch");
         IProjectVersionControlService original = TestShell.VersionControl.CurrentService!;
         var publications = new List<(IProjectVersionControlService? Service, bool IsTracked)>();
-        using IDisposable subscription = TestShell.Editor.ProjectVersionControlService.Subscribe(
-            service => publications.Add((service, TestShell.VersionControl.IsTracked.Value)));
+        using IDisposable subscription = TestShell.Editor.ProjectVersionControlService.Subscribe(service =>
+            publications.Add((service, TestShell.VersionControl.IsTracked.Value))
+        );
         TestShell.VersionControl.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
 
-        Assert.That(
-            await TestShell.VersionControl.SwitchBranchAsync("publication-branch"),
-            Is.True);
+        Assert.That(await TestShell.VersionControl.SwitchBranchAsync("publication-branch"), Is.True);
         HeadlessTestHelpers.Settle();
 
         int hidden = publications.FindIndex(item => item.Service is null);
-        int republished = hidden < 0
-            ? -1
-            : publications.FindIndex(
-                hidden + 1,
-                item => ReferenceEquals(item.Service, original));
+        int republished =
+            hidden < 0 ? -1 : publications.FindIndex(hidden + 1, item => ReferenceEquals(item.Service, original));
         Assert.Multiple(() =>
         {
             Assert.That(hidden, Is.GreaterThanOrEqualTo(0));
             Assert.That(republished, Is.GreaterThan(hidden));
-            Assert.That(
-                publications.All(item =>
-                    item.IsTracked == (item.Service?.Repository is not null)),
-                Is.True);
+            Assert.That(publications.All(item => item.IsTracked == (item.Service?.Repository is not null)), Is.True);
             Assert.That(TestShell.VersionControl.CurrentService, Is.SameAs(original));
             Assert.That(TestShell.Editor.ProjectVersionControlService.Value, Is.SameAs(original));
         });
@@ -4591,23 +4355,16 @@ public class VersionControlRestoreTests
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
-        var confirmationEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseConfirmation = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            useLfsWhenAvailable: false
+        );
+        var confirmationEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseConfirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         try
         {
-            (Project project, _) = await CreateTrackedProjectAsync(
-                "version-control-close-during-branch");
-            await RunGitAsync(
-                git.GitPath,
-                Path.GetDirectoryName(project.Uri!.LocalPath)!,
-                "branch",
-                "close-race");
-            IProjectVersionControlService staleService =
-                TestShell.VersionControl.CurrentService!;
+            (Project project, _) = await CreateTrackedProjectAsync("version-control-close-during-branch");
+            await RunGitAsync(git.GitPath, Path.GetDirectoryName(project.Uri!.LocalPath)!, "branch", "close-race");
+            IProjectVersionControlService staleService = TestShell.VersionControl.CurrentService!;
             TestShell.VersionControl.ConfirmSwitchBranchAsync = (_, _) =>
             {
                 confirmationEntered.TrySetResult();
@@ -4633,8 +4390,9 @@ public class VersionControlRestoreTests
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
                 Assert.That(TestShell.VersionControl.CurrentService, Is.Null);
-                await Assert.ThrowsAsync<ObjectDisposedException>(
-                    async () => await staleService.GetStatusAsync(CancellationToken.None));
+                await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
+                    await staleService.GetStatusAsync(CancellationToken.None)
+                );
             });
         }
         finally
@@ -4649,7 +4407,8 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         (Project project, _) = await CreateTrackedProjectAsync("version-control-pull");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
@@ -4659,27 +4418,22 @@ public class VersionControlRestoreTests
             "version-control-pull",
             "remote-marker.txt",
             "remote state\n",
-            "remote update");
+            "remote update"
+        );
 
-        await File.WriteAllTextAsync(
-            Path.Combine(projectRoot, "local-marker.txt"),
-            "local safety state\n");
+        await File.WriteAllTextAsync(Path.Combine(projectRoot, "local-marker.txt"), "local safety state\n");
         project.Variables.Value["unsavedPullState"] = "persisted before pull";
         Project beforePull = TestShell.Project.CurrentProject.Value!;
         TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
         RemoteOpResult pullResult = await TestShell.VersionControl.PullAsync(null, CancellationToken.None);
-        Assert.That(
-            pullResult,
-            Is.TypeOf<RemoteOpResult.Success>(),
-            () => pullResult is RemoteOpResult.Failed failed
-                ? failed.Stderr
-                : pullResult.ToString());
+        Assert.That(pullResult, Is.TypeOf<RemoteOpResult.Success>(), () =>
+            pullResult is RemoteOpResult.Failed failed ? failed.Stderr : pullResult.ToString()
+        );
         HeadlessTestHelpers.Settle();
 
         string head = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
         string stashes = await RunGitAsync(git.GitPath, projectRoot, "stash", "list");
-        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(
-            CancellationToken.None);
+        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None);
         Assert.Multiple(() =>
         {
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.SameAs(beforePull));
@@ -4687,18 +4441,16 @@ public class VersionControlRestoreTests
             // from the stash as local changes.
             Assert.That(head, Is.EqualTo(remoteCommit));
             Assert.That(stashes, Is.Empty);
-            Assert.That(
-                File.ReadAllText(Path.Combine(projectRoot, "remote-marker.txt")),
-                Is.EqualTo("remote state\n"));
+            Assert.That(File.ReadAllText(Path.Combine(projectRoot, "remote-marker.txt")), Is.EqualTo("remote state\n"));
             Assert.That(
                 File.ReadAllText(Path.Combine(projectRoot, "local-marker.txt")),
-                Is.EqualTo("local safety state\n"));
+                Is.EqualTo("local safety state\n")
+            );
             Assert.That(
                 TestShell.Project.CurrentProject.Value!.Variables.Value["unsavedPullState"],
-                Is.EqualTo("persisted before pull"));
-            Assert.That(
-                status.Changes.Select(static change => change.Path),
-                Does.Contain("local-marker.txt"));
+                Is.EqualTo("persisted before pull")
+            );
+            Assert.That(status.Changes.Select(static change => change.Path), Does.Contain("local-marker.txt"));
         });
     }
 
@@ -4708,10 +4460,10 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-pull-recovery");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-pull-recovery");
         project.Variables.Value[RestoreStateKey] = "valid-local-state";
         await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
         string projectFile = project.Uri!.LocalPath;
@@ -4723,7 +4475,8 @@ public class VersionControlRestoreTests
             "version-control-pull-recovery",
             Path.GetFileName(projectFile),
             "{ invalid remote project json",
-            "invalid remote project");
+            "invalid remote project"
+        );
 
         string localMarker = Path.Combine(projectRoot, "local-recovery-marker.txt");
         await File.WriteAllTextAsync(localMarker, "keep local state\n");
@@ -4750,30 +4503,30 @@ public class VersionControlRestoreTests
     public async Task Pull_up_to_date_clean_project_preserves_the_open_editor_session()
     {
         Func<string, Task>? openingObserver = null;
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-pull-up-to-date");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-pull-up-to-date");
 
         try
         {
             var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
             var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
             {
-                Status = new WorkspaceStatus(
-                    "main",
-                    Ahead: 0,
-                    Behind: 0,
-                    Changes: [],
-                    HasConflicts: false),
+                Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
                 PreflightResult = new PullPreflightResult(
                     new RemoteOpResult.Success(),
                     RequiresTransition: false,
-                    UpstreamCommit: null),
+                    UpstreamCommit: null
+                ),
                 PullResult = new RemoteOpResult.Success(),
             };
 
             VersionControlCoordinator coordinator = session.Start(
-                new VersionControlConfig { AutoCommitOnSave = { Value = false }, AutoCommitOnClose = { Value = false } },
-                candidate => candidate is null ? discovery : backend);
+                new VersionControlConfig
+                {
+                    AutoCommitOnSave = { Value = false },
+                    AutoCommitOnClose = { Value = false },
+                },
+                candidate => candidate is null ? discovery : backend
+            );
             coordinator.ConfirmPullAsync = _ => Task.FromResult(true);
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
@@ -4809,8 +4562,7 @@ public class VersionControlRestoreTests
     public async Task Normal_close_completes_while_pull_confirmation_is_pending()
     {
         var confirmation = new BlockingPrompt<bool>();
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-pull-close-lock-order");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-pull-close-lock-order");
 
         try
         {
@@ -4818,7 +4570,8 @@ public class VersionControlRestoreTests
             var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-                candidate => candidate is null ? discovery : tracked);
+                candidate => candidate is null ? discovery : tracked
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, tracked));
             coordinator.ConfirmPullAsync = confirmation.AnswerAsync;
 
@@ -4844,12 +4597,9 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Project_close_during_pull_preflight_cancels_the_captured_epoch()
     {
-        var preflightStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePreflight = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-pull-preflight-epoch");
+        var preflightStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePreflight = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-pull-preflight-epoch");
 
         try
         {
@@ -4861,7 +4611,8 @@ public class VersionControlRestoreTests
             };
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-                candidate => candidate is null ? discovery : tracked);
+                candidate => candidate is null ? discovery : tracked
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, tracked));
             int confirmations = 0;
             coordinator.ConfirmPullAsync = _ =>
@@ -4893,8 +4644,7 @@ public class VersionControlRestoreTests
     public async Task Branch_transition_cancels_a_pending_pull_confirmation()
     {
         var confirmation = new BlockingPrompt<bool>();
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-pull-branch-epoch");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-pull-branch-epoch");
 
         try
         {
@@ -4902,16 +4652,16 @@ public class VersionControlRestoreTests
             var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-                candidate => candidate is null ? discovery : tracked);
+                candidate => candidate is null ? discovery : tracked
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, tracked));
             coordinator.ConfirmPullAsync = confirmation.AnswerAsync;
             coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
 
             Task<RemoteOpResult> pull = coordinator.PullAsync(null, CancellationToken.None);
             await confirmation.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            bool branchCreated = await coordinator.CreateBranchAsync(
-                    "cancel-pull-confirmation",
-                    CancellationToken.None)
+            bool branchCreated = await coordinator
+                .CreateBranchAsync("cancel-pull-confirmation", CancellationToken.None)
                 .WaitAsync(TimeSpan.FromSeconds(5));
             await confirmation.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
             RemoteOpResult pullResult = await pull.WaitAsync(TimeSpan.FromSeconds(5));
@@ -4934,20 +4684,16 @@ public class VersionControlRestoreTests
     public async Task Explicit_open_asks_for_enclosing_repository_consent_once()
     {
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            "version-control-enclosing-consent-once");
+            "version-control-enclosing-consent-once"
+        );
         string repositoryRoot = Path.GetDirectoryName(session.Root)!;
         var repository = new RepositoryInfo(repositoryRoot, session.Root);
-        var discovery = new PullCycleTestBackend(null, repository, MainTip)
-        {
-            HasVersionTrackingOptIn = false,
-        };
-        var tracked = new PullCycleTestBackend(repository, repository, MainTip)
-        {
-            HasVersionTrackingOptIn = false,
-        };
+        var discovery = new PullCycleTestBackend(null, repository, MainTip) { HasVersionTrackingOptIn = false };
+        var tracked = new PullCycleTestBackend(repository, repository, MainTip) { HasVersionTrackingOptIn = false };
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : tracked);
+            candidate => candidate is null ? discovery : tracked
+        );
         int confirmations = 0;
         coordinator.ConfirmUseEnclosingRepositoryAsync = (candidate, _) =>
         {
@@ -4963,8 +4709,7 @@ public class VersionControlRestoreTests
         {
             Assert.That(confirmations, Is.EqualTo(1));
             Assert.That(session.ProjectService.CurrentProject.Value, Is.Not.Null);
-            Assert.That(session.ProjectService.CurrentProject.Value!.Uri!.LocalPath,
-                Is.EqualTo(session.ProjectFile));
+            Assert.That(session.ProjectService.CurrentProject.Value!.Uri!.LocalPath, Is.EqualTo(session.ProjectFile));
         });
     }
 
@@ -4976,31 +4721,29 @@ public class VersionControlRestoreTests
 
         try
         {
-            string location = Path.Combine(
-                BeutlHomeIsolation.CurrentHome!,
-                "version-control-new-project-untracked");
+            string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-new-project-untracked");
             Directory.CreateDirectory(location);
             // The location lies inside a repository that has never tracked the project being created.
             var repository = new RepositoryInfo(location, Path.Combine(location, "untracked"));
-            var discovery = new PullCycleTestBackend(null, repository, MainTip)
-            {
-                HasVersionTrackingOptIn = false,
-            };
-            var tracked = new PullCycleTestBackend(repository, repository, MainTip)
-            {
-                HasVersionTrackingOptIn = false,
-            };
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
+            var discovery = new PullCycleTestBackend(null, repository, MainTip) { HasVersionTrackingOptIn = false };
+            var tracked = new PullCycleTestBackend(repository, repository, MainTip) { HasVersionTrackingOptIn = false };
+            var projectService = new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            );
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
-                new VersionControlConfig
-                {
-                    AutoCommitOnSave = { Value = true },
-                    AutoCommitOnClose = { Value = false },
-                },
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
+                new VersionControlConfig { AutoCommitOnSave = { Value = true }, AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
-                serviceFactory: candidate => candidate is null ? discovery : tracked);
+                serviceFactory: candidate => candidate is null ? discovery : tracked
+            );
             int confirmations = 0;
             coordinator.ConfirmUseEnclosingRepositoryAsync = (_, _) =>
             {
@@ -5015,7 +4758,8 @@ public class VersionControlRestoreTests
                 new Rational(30),
                 44100,
                 "untracked",
-                location);
+                location
+            );
             Assert.That(project, Is.Not.Null);
             await WaitUntilAsync(() => coordinator.CurrentService is not null);
             await WaitForActivationDecisionAsync(coordinator);
@@ -5046,20 +4790,24 @@ public class VersionControlRestoreTests
 
         try
         {
-            string location = Path.Combine(
-                BeutlHomeIsolation.CurrentHome!,
-                "version-control-new-project-declined");
+            string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-new-project-declined");
             Directory.CreateDirectory(location);
             var repository = new RepositoryInfo(location, Path.Combine(location, "declined"));
             var untrackedBackends = new List<PullCycleTestBackend>();
-            var tracked = new PullCycleTestBackend(repository, repository, MainTip)
-            {
-                HasVersionTrackingOptIn = false,
-            };
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
+            var tracked = new PullCycleTestBackend(repository, repository, MainTip) { HasVersionTrackingOptIn = false };
+            var projectService = new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            );
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -5075,7 +4823,8 @@ public class VersionControlRestoreTests
                     };
                     untrackedBackends.Add(untracked);
                     return untracked;
-                });
+                }
+            );
             int confirmations = 0;
             coordinator.ConfirmUseEnclosingRepositoryAsync = (_, _) =>
             {
@@ -5086,8 +4835,8 @@ public class VersionControlRestoreTests
             // With "Track history" checked, the dialog initializes the project before it opens.
             bool? initialized = null;
             Project? project;
-            coordinator.RequestIdentityAsync = _ => Task.FromResult<GitIdentity?>(
-                new GitIdentity("Beutl Headless Test", "headless@example.invalid"));
+            coordinator.RequestIdentityAsync = _ =>
+                Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"));
             await using (INewProjectVersionControlSetup setup = coordinator.BeginNewProject())
             {
                 project = await projectService.CreateProject(
@@ -5097,9 +4846,9 @@ public class VersionControlRestoreTests
                     44100,
                     "declined",
                     location,
-                    async (created, cancellationToken) => initialized = await setup.InitializeAsync(
-                        created,
-                        cancellationToken));
+                    async (created, cancellationToken) =>
+                        initialized = await setup.InitializeAsync(created, cancellationToken)
+                );
             }
 
             Assert.That(project, Is.Not.Null);
@@ -5137,13 +4886,20 @@ public class VersionControlRestoreTests
 
         try
         {
-            string location = Path.Combine(
-                BeutlHomeIsolation.CurrentHome!,
-                "version-control-new-project-prepared");
+            string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-new-project-prepared");
             Directory.CreateDirectory(location);
             var backends = new List<PullCycleTestBackend>();
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
+            var projectService = new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            );
+            var editorService = new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            );
             coordinator = new VersionControlCoordinator(
                 projectService,
                 editorService,
@@ -5157,7 +4913,8 @@ public class VersionControlRestoreTests
                     };
                     backends.Add(backend);
                     return backend;
-                });
+                }
+            );
             int identityRequests = 0;
             bool? initialized = null;
             ProjectLifecycleActivity activityWhileInitializing = ProjectLifecycleActivity.None;
@@ -5168,14 +4925,16 @@ public class VersionControlRestoreTests
             {
                 identityRequests++;
                 return Task.FromResult<GitIdentity?>(
-                    new GitIdentity("Beutl Headless Test", "headless@example.invalid"));
+                    new GitIdentity("Beutl Headless Test", "headless@example.invalid")
+                );
             };
             INewProjectVersionControlSetup setup = coordinator.BeginNewProject();
             try
             {
                 Assert.That(
                     editorService.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.CreatingProject));
+                    Is.EqualTo(ProjectLifecycleActivity.CreatingProject)
+                );
                 project = await projectService.CreateProject(
                     640,
                     480,
@@ -5188,7 +4947,8 @@ public class VersionControlRestoreTests
                         activityWhileInitializing = editorService.LifecycleActivity.Value;
                         openProjectWhileInitializing = projectService.CurrentProject.Value;
                         initialized = await setup.InitializeAsync(created, cancellationToken);
-                    });
+                    }
+                );
                 activityWhenOpened = editorService.LifecycleActivity.Value;
 
                 // The project opens already tracked, with the backend that recorded its first version.
@@ -5211,18 +4971,15 @@ public class VersionControlRestoreTests
             string projectRoot = Path.GetDirectoryName(project!.Uri!.LocalPath)!;
             Assert.Multiple(() =>
             {
-                Assert.That(
-                    activityWhileInitializing,
-                    Is.EqualTo(ProjectLifecycleActivity.CreatingProject));
+                Assert.That(activityWhileInitializing, Is.EqualTo(ProjectLifecycleActivity.CreatingProject));
                 Assert.That(activityWhenOpened, Is.EqualTo(ProjectLifecycleActivity.CreatingProject));
-                Assert.That(
-                    editorService.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.None));
+                Assert.That(editorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
                 Assert.That(identityRequests, Is.EqualTo(1));
                 Assert.That(prepared.InitializeCalls, Is.EqualTo(2));
                 Assert.That(
                     prepared.InitializationOptions.Select(options => options.TargetRepository),
-                    Has.All.EqualTo(new RepositoryInfo(projectRoot, projectRoot)));
+                    Has.All.EqualTo(new RepositoryInfo(projectRoot, projectRoot))
+                );
                 // Initialization already did what opening a discovered repository would repeat.
                 Assert.That(prepared.HasCheckedOutCommitCalls, Is.Zero);
                 Assert.That(prepared.EnsureHygieneCalls, Is.Zero);
@@ -5254,7 +5011,8 @@ public class VersionControlRestoreTests
     [TestCase(true, TestName = "New_project_interrupted_after_its_first_version_opens_tracked")]
     [TestCase(false, TestName = "New_project_interrupted_before_its_first_version_opens_untracked")]
     public async Task New_project_interrupted_after_attaching_its_repository_opens_as_reopening_finds_it(
-        bool hasFirstVersion)
+        bool hasFirstVersion
+    )
     {
         await TestReset.ResetShellAsync();
         VersionControlCoordinator? coordinator = null;
@@ -5263,35 +5021,44 @@ public class VersionControlRestoreTests
         {
             string location = Path.Combine(
                 BeutlHomeIsolation.CurrentHome!,
-                $"version-control-new-project-interrupted-{hasFirstVersion}");
+                $"version-control-new-project-interrupted-{hasFirstVersion}"
+            );
             Directory.CreateDirectory(location);
             string projectRoot = Path.Combine(location, "interrupted");
             var backends = new List<PullCycleTestBackend>();
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
+            var projectService = new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            );
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
                 serviceFactory: candidate =>
                 {
-                    PullCycleTestBackend backend = backends.Count == 0
-                        // Initialization attaches the repository it creates and then fails.
-                        ? new PullCycleTestBackend(null, discoveredRepository: null, MainTip)
-                        {
-                            InitializeFailureAfterAttach = new IOException("simulated initial commit failure"),
-                        }
-                        : new PullCycleTestBackend(
-                            candidate,
-                            new RepositoryInfo(projectRoot, projectRoot),
-                            MainTip)
-                        {
-                            HasCheckedOutCommit = hasFirstVersion,
-                            HasVersionTrackingOptIn = false,
-                        };
+                    PullCycleTestBackend backend =
+                        backends.Count == 0
+                            // Initialization attaches the repository it creates and then fails.
+                            ? new PullCycleTestBackend(null, discoveredRepository: null, MainTip)
+                            {
+                                InitializeFailureAfterAttach = new IOException("simulated initial commit failure"),
+                            }
+                            : new PullCycleTestBackend(candidate, new RepositoryInfo(projectRoot, projectRoot), MainTip)
+                            {
+                                HasCheckedOutCommit = hasFirstVersion,
+                                HasVersionTrackingOptIn = false,
+                            };
                     backends.Add(backend);
                     return backend;
-                });
+                }
+            );
             int prompts = 0;
             coordinator.ConfirmAdoptExistingRepositoryAsync = (_, _) =>
             {
@@ -5325,14 +5092,17 @@ public class VersionControlRestoreTests
                         {
                             initializationFailure = ex;
                         }
-                    });
+                    }
+                );
             }
 
             Assert.That(project, Is.Not.Null);
-            await WaitUntilAsync(() => backends.Count >= 2
-                                       && backends[0].DisposeCalls == 1
-                                       && coordinator.CurrentService is not null
-                                       && coordinator.IsTracked.Value == hasFirstVersion);
+            await WaitUntilAsync(() =>
+                backends.Count >= 2
+                && backends[0].DisposeCalls == 1
+                && coordinator.CurrentService is not null
+                && coordinator.IsTracked.Value == hasFirstVersion
+            );
             await WaitForActivationDecisionAsync(coordinator);
             HeadlessTestHelpers.Settle();
 
@@ -5380,13 +5150,23 @@ public class VersionControlRestoreTests
         {
             string location = Path.Combine(
                 BeutlHomeIsolation.CurrentHome!,
-                "version-control-new-project-reserved-path-failure");
+                "version-control-new-project-reserved-path-failure"
+            );
             Directory.CreateDirectory(location);
             var backends = new List<PullCycleTestBackend>();
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
+            var projectService = new ProjectService(
+                TestShell.Configuration.ViewConfig,
+                TestShell.FontManager,
+                TestShell.Notifications,
+                TestShell.Sessions
+            );
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -5397,7 +5177,8 @@ public class VersionControlRestoreTests
                     };
                     backends.Add(backend);
                     return backend;
-                });
+                }
+            );
             coordinator.ConfirmUntrackReservedPathsAsync = (_, _) =>
                 Task.FromException<bool>(new IOException("simulated confirmation failure"));
 
@@ -5422,7 +5203,8 @@ public class VersionControlRestoreTests
                         {
                             initializationFailure = ex;
                         }
-                    });
+                    }
+                );
             }
 
             Assert.Multiple(() =>
@@ -5451,18 +5233,24 @@ public class VersionControlRestoreTests
     {
         await TestReset.ResetShellAsync();
         VersionControlCoordinator? coordinator = null;
-        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
-        Func<Project, Task> failOpening = static _ =>
-            Task.FromException(new IOException("simulated editor failure"));
+        var projectService = new ProjectService(
+            TestShell.Configuration.ViewConfig,
+            TestShell.FontManager,
+            TestShell.Notifications,
+            TestShell.Sessions
+        );
+        Func<Project, Task> failOpening = static _ => Task.FromException(new IOException("simulated editor failure"));
 
         try
         {
-            string location = Path.Combine(
-                BeutlHomeIsolation.CurrentHome!,
-                "version-control-new-project-not-opened");
+            string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-new-project-not-opened");
             Directory.CreateDirectory(location);
             var backends = new List<PullCycleTestBackend>();
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
+            var editorService = new EditorService(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            );
             coordinator = new VersionControlCoordinator(
                 projectService,
                 editorService,
@@ -5473,7 +5261,8 @@ public class VersionControlRestoreTests
                     var backend = new PullCycleTestBackend(candidate, discoveredRepository: null, MainTip);
                     backends.Add(backend);
                     return backend;
-                });
+                }
+            );
             projectService.Opened += failOpening;
 
             bool? initialized = null;
@@ -5487,9 +5276,9 @@ public class VersionControlRestoreTests
                     44100,
                     "not-opened",
                     location,
-                    async (created, cancellationToken) => initialized = await setup.InitializeAsync(
-                        created,
-                        cancellationToken));
+                    async (created, cancellationToken) =>
+                        initialized = await setup.InitializeAsync(created, cancellationToken)
+                );
             }
 
             await WaitUntilAsync(() => backends.FirstOrDefault()?.DisposeCalls == 1);
@@ -5501,10 +5290,11 @@ public class VersionControlRestoreTests
                 Assert.That(projectService.CurrentProject.Value, Is.Null);
                 Assert.That(coordinator.CurrentService, Is.Null);
                 Assert.That(backends, Has.Count.EqualTo(1));
-                Assert.That(backends[0].RetirementSnapshots, Is.EqualTo(new ProjectVersionControlFinalSnapshot?[] { null }));
                 Assert.That(
-                    editorService.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.None));
+                    backends[0].RetirementSnapshots,
+                    Is.EqualTo(new ProjectVersionControlFinalSnapshot?[] { null })
+                );
+                Assert.That(editorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
             });
         }
         finally
@@ -5524,9 +5314,13 @@ public class VersionControlRestoreTests
     {
         await TestReset.ResetShellAsync();
         VersionControlCoordinator? coordinator = null;
-        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
-        var identityRequested = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var projectService = new ProjectService(
+            TestShell.Configuration.ViewConfig,
+            TestShell.FontManager,
+            TestShell.Notifications,
+            TestShell.Sessions
+        );
+        var identityRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<Project?>? creation = null;
         Task? close = null;
 
@@ -5534,12 +5328,17 @@ public class VersionControlRestoreTests
         {
             string location = Path.Combine(
                 BeutlHomeIsolation.CurrentHome!,
-                "version-control-new-project-close-during-identity");
+                "version-control-new-project-close-during-identity"
+            );
             Directory.CreateDirectory(location);
             var backends = new List<PullCycleTestBackend>();
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
                 new VersionControlConfig { AutoCommitOnClose = { Value = true } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -5550,7 +5349,8 @@ public class VersionControlRestoreTests
                     };
                     backends.Add(backend);
                     return backend;
-                });
+                }
+            );
             bool identityCanceled = false;
             Exception? initializationFailure = null;
             coordinator.RequestIdentityAsync = async cancellationToken =>
@@ -5587,7 +5387,8 @@ public class VersionControlRestoreTests
                         initializationFailure = ex;
                         throw;
                     }
-                });
+                }
+            );
             await identityRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             // Closing the window asks for the close while the creation still waits on the user.
@@ -5636,22 +5437,28 @@ public class VersionControlRestoreTests
     {
         await TestReset.ResetShellAsync();
         VersionControlCoordinator? coordinator = null;
-        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
+        var projectService = new ProjectService(
+            TestShell.Configuration.ViewConfig,
+            TestShell.FontManager,
+            TestShell.Notifications,
+            TestShell.Sessions
+        );
         INewProjectVersionControlSetup? setup = null;
-        var releaseOpening = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOpening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<Project?>? creation = null;
 
         try
         {
-            string location = Path.Combine(
-                BeutlHomeIsolation.CurrentHome!,
-                "version-control-new-project-disposed");
+            string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-new-project-disposed");
             Directory.CreateDirectory(location);
             var backends = new List<PullCycleTestBackend>();
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
+                new EditorService(
+                    new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                    TestShell.MainViewModel.AppServices,
+                    TestShell.Sessions
+                ),
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -5659,10 +5466,10 @@ public class VersionControlRestoreTests
                     var backend = new PullCycleTestBackend(candidate, discoveredRepository: null, MainTip);
                     backends.Add(backend);
                     return backend;
-                });
+                }
+            );
             setup = coordinator.BeginNewProject();
-            var initialized = new TaskCompletionSource<bool>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+            var initialized = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             INewProjectVersionControlSetup activeSetup = setup;
             creation = projectService.CreateProject(
                 640,
@@ -5673,10 +5480,10 @@ public class VersionControlRestoreTests
                 location,
                 async (created, cancellationToken) =>
                 {
-                    initialized.TrySetResult(
-                        await activeSetup.InitializeAsync(created, cancellationToken));
+                    initialized.TrySetResult(await activeSetup.InitializeAsync(created, cancellationToken));
                     await releaseOpening.Task;
-                });
+                }
+            );
             Assert.That(await initialized.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
 
             // The app shuts down before the project opens: the repository the creation prepared is
@@ -5715,13 +5522,10 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Closing_a_tracked_project_shows_the_close_in_place_of_the_editor_until_it_completes()
     {
-        var retirementStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseRetirement = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var retirementStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRetirement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<bool>? close = null;
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-presentation");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-close-presentation");
 
         try
         {
@@ -5735,10 +5539,11 @@ public class VersionControlRestoreTests
             session.EditorService.TabItems.Add(new EditorTabItem(context));
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = true } },
-                _ => backend);
+                _ => backend
+            );
             await WaitUntilAsync(() =>
-                ReferenceEquals(coordinator.CurrentService, backend)
-                && coordinator.IsTracked.Value);
+                ReferenceEquals(coordinator.CurrentService, backend) && coordinator.IsTracked.Value
+            );
             ProjectLifecycleActivity activityWhileSaving = ProjectLifecycleActivity.None;
             bool editorEnabledWhileSaving = true;
             commands.Saving = () =>
@@ -5746,13 +5551,12 @@ public class VersionControlRestoreTests
                 activityWhileSaving = session.EditorService.LifecycleActivity.Value;
                 editorEnabledWhileSaving = context.IsEnabled.Value;
             };
-            Assert.That(
-                session.EditorService.LifecycleActivity.Value,
-                Is.EqualTo(ProjectLifecycleActivity.None));
+            Assert.That(session.EditorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
 
             close = TestShell.Project.TryCloseProjectAsync(
                 session.Project,
-                ProjectService.ProjectCloseIntent.SaveChanges);
+                ProjectService.ProjectCloseIntent.SaveChanges
+            );
             await retirementStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             HeadlessTestHelpers.Settle();
 
@@ -5763,7 +5567,8 @@ public class VersionControlRestoreTests
                 Assert.That(editorEnabledWhileSaving, Is.False);
                 Assert.That(
                     session.EditorService.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.ClosingProject));
+                    Is.EqualTo(ProjectLifecycleActivity.ClosingProject)
+                );
                 Assert.That(close.IsCompleted, Is.False);
             });
 
@@ -5774,9 +5579,7 @@ public class VersionControlRestoreTests
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
-                Assert.That(
-                    session.EditorService.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.None));
+                Assert.That(session.EditorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
             });
         }
         finally
@@ -5792,15 +5595,14 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Closing_while_version_control_work_runs_shows_the_close_until_that_work_ends()
     {
-        var identityRequested = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var identityRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         // Ignores cancellation, so the close has to wait for the operation to finish.
-        var identity = new TaskCompletionSource<GitIdentity?>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var identity = new TaskCompletionSource<GitIdentity?>(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<bool>? initialization = null;
         Task<bool>? close = null;
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-waits-for-operation");
+            "version-control-close-waits-for-operation"
+        );
 
         try
         {
@@ -5808,21 +5610,17 @@ public class VersionControlRestoreTests
             {
                 RequireIdentityForInitialization = true,
             };
-            session.EditorService.TabItems.Add(new EditorTabItem(
-                new SavableEditorContext(session.Project, new SaveOperation(true))));
+            session.EditorService.TabItems.Add(
+                new EditorTabItem(new SavableEditorContext(session.Project, new SaveOperation(true)))
+            );
             VersionControlCoordinator coordinator = session.Start(
-                new VersionControlConfig
-                {
-                    AutoCommitOnSave = { Value = true },
-                    AutoCommitOnClose = { Value = true },
-                },
-                _ => backend);
+                new VersionControlConfig { AutoCommitOnSave = { Value = true }, AutoCommitOnClose = { Value = true } },
+                _ => backend
+            );
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
             await WaitForActivationDecisionAsync(coordinator);
             HeadlessTestHelpers.Settle();
-            Assert.That(
-                session.EditorService.LifecycleActivity.Value,
-                Is.EqualTo(ProjectLifecycleActivity.None));
+            Assert.That(session.EditorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
 
             coordinator.RequestIdentityAsync = _ =>
             {
@@ -5834,9 +5632,11 @@ public class VersionControlRestoreTests
 
             close = TestShell.Project.TryCloseProjectAsync(
                 session.Project,
-                ProjectService.ProjectCloseIntent.SaveChanges);
+                ProjectService.ProjectCloseIntent.SaveChanges
+            );
             await WaitUntilAsync(() =>
-                session.EditorService.LifecycleActivity.Value == ProjectLifecycleActivity.ClosingProject);
+                session.EditorService.LifecycleActivity.Value == ProjectLifecycleActivity.ClosingProject
+            );
             Assert.That(close.IsCompleted, Is.False);
 
             identity.TrySetResult(null);
@@ -5847,9 +5647,7 @@ public class VersionControlRestoreTests
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
-                Assert.That(
-                    session.EditorService.LifecycleActivity.Value,
-                    Is.EqualTo(ProjectLifecycleActivity.None));
+                Assert.That(session.EditorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
             });
         }
         finally
@@ -5871,17 +5669,15 @@ public class VersionControlRestoreTests
     public async Task Closing_an_untracked_project_keeps_the_editor_area_as_is()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-close-untracked-presentation");
+            "version-control-close-untracked-presentation"
+        );
         var backend = new PullCycleTestBackend(null, discoveredRepository: null, MainTip);
         var activities = new List<ProjectLifecycleActivity>();
         using IDisposable subscription = session.EditorService.LifecycleActivity.Subscribe(activities.Add);
         VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig
-            {
-                AutoCommitOnSave = { Value = true },
-                AutoCommitOnClose = { Value = true },
-            },
-            _ => backend);
+            new VersionControlConfig { AutoCommitOnSave = { Value = true }, AutoCommitOnClose = { Value = true } },
+            _ => backend
+        );
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
         await WaitForActivationDecisionAsync(coordinator);
         HeadlessTestHelpers.Settle();
@@ -5890,8 +5686,10 @@ public class VersionControlRestoreTests
         Assert.That(
             await TestShell.Project.TryCloseProjectAsync(
                 session.Project,
-                ProjectService.ProjectCloseIntent.SaveChanges),
-            Is.True);
+                ProjectService.ProjectCloseIntent.SaveChanges
+            ),
+            Is.True
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.That(activities, Is.EqualTo(new[] { ProjectLifecycleActivity.None }));
@@ -5902,7 +5700,8 @@ public class VersionControlRestoreTests
     {
         await AssertBlockedRepositoryStaysTrackedAsync(
             "version-control-open-conflicted",
-            new VersionControlConflictedException(Strings.VersionControl_ConflictGuidance));
+            new VersionControlConflictedException(Strings.VersionControl_ConflictGuidance)
+        );
     }
 
     [AvaloniaTest]
@@ -5910,28 +5709,25 @@ public class VersionControlRestoreTests
     {
         await AssertBlockedRepositoryStaysTrackedAsync(
             "version-control-open-detached",
-            new DetachedHeadNotSupportedException());
+            new DetachedHeadNotSupportedException()
+        );
     }
 
     [AvaloniaTest]
     public async Task Adopted_enclosing_repository_resumes_tracking_without_asking_again()
     {
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            "version-control-enclosing-consent-opt-in");
+            "version-control-enclosing-consent-opt-in"
+        );
         string repositoryRoot = Path.GetDirectoryName(session.Root)!;
         var repository = new RepositoryInfo(repositoryRoot, session.Root);
         // The repository already records an earlier opt-in for this project.
-        var discovery = new PullCycleTestBackend(null, repository, MainTip)
-        {
-            HasVersionTrackingOptIn = true,
-        };
-        var tracked = new PullCycleTestBackend(repository, repository, MainTip)
-        {
-            HasVersionTrackingOptIn = true,
-        };
+        var discovery = new PullCycleTestBackend(null, repository, MainTip) { HasVersionTrackingOptIn = true };
+        var tracked = new PullCycleTestBackend(repository, repository, MainTip) { HasVersionTrackingOptIn = true };
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : tracked);
+            candidate => candidate is null ? discovery : tracked
+        );
         int confirmations = 0;
         coordinator.ConfirmUseEnclosingRepositoryAsync = (_, _) =>
         {
@@ -5954,8 +5750,7 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Pull_prefetches_lfs_objects_at_the_fetched_upstream_commit()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-pull-lfs-prefetch");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-pull-lfs-prefetch");
         const string UpstreamCommit = "2222222222222222222222222222222222222222";
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
@@ -5963,12 +5758,14 @@ public class VersionControlRestoreTests
             PreflightResult = new PullPreflightResult(
                 new RemoteOpResult.Success(),
                 RequiresTransition: true,
-                UpstreamCommit),
+                UpstreamCommit
+            ),
             PullResult = new RemoteOpResult.Success(),
         };
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnSave = { Value = false }, AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : backend);
+            candidate => candidate is null ? discovery : backend
+        );
         coordinator.ConfirmPullAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
         bool? projectWasOpenDuringPrefetch = null;
@@ -5984,9 +5781,7 @@ public class VersionControlRestoreTests
             // the pre-pull tip: prefetching by branch name would download nothing.
             Assert.That(backend.PrefetchBranchLfsCalls, Is.Zero);
             Assert.That(backend.LastPrefetchedCommit, Is.EqualTo(UpstreamCommit));
-            Assert.That(
-                backend.LastPrefetchCommitLfsScope,
-                Is.EqualTo(LfsPrefetchScope.RepositoryWide));
+            Assert.That(backend.LastPrefetchCommitLfsScope, Is.EqualTo(LfsPrefetchScope.RepositoryWide));
             // The merge itself runs uncancellable with the project closed.
             Assert.That(projectWasOpenDuringPrefetch, Is.True);
             Assert.That(backend.LastPulledCommit, Is.EqualTo(UpstreamCommit));
@@ -5998,10 +5793,9 @@ public class VersionControlRestoreTests
     {
         const string LfsMissing = "Git LFS is not installed. Install Git LFS to pull this project.";
         (RemoteOpResult? result, Exception? thrown, bool projectStayedOpen, _, int pullCalls) =
-            await RunPullThatFailsBeforeClosingAsync(
-                "version-control-pull-lfs-missing",
-                backend => backend.PrefetchCommitLfsObserver =
-                    () => throw new InvalidOperationException(LfsMissing));
+            await RunPullThatFailsBeforeClosingAsync("version-control-pull-lfs-missing", backend =>
+                backend.PrefetchCommitLfsObserver = () => throw new InvalidOperationException(LfsMissing)
+            );
 
         Assert.Multiple(() =>
         {
@@ -6017,9 +5811,9 @@ public class VersionControlRestoreTests
     {
         const string PreflightFailure = "The upstream branch could not be fetched.";
         (RemoteOpResult? result, Exception? thrown, bool projectStayedOpen, int confirmations, int pullCalls) =
-            await RunPullThatFailsBeforeClosingAsync(
-                "version-control-pull-preflight-failure",
-                backend => backend.PreflightFailure = new InvalidOperationException(PreflightFailure));
+            await RunPullThatFailsBeforeClosingAsync("version-control-pull-preflight-failure", backend =>
+                backend.PreflightFailure = new InvalidOperationException(PreflightFailure)
+            );
 
         Assert.Multiple(() =>
         {
@@ -6038,13 +5832,16 @@ public class VersionControlRestoreTests
             await RunPullThatFailsBeforeClosingAsync(
                 "version-control-pull-closed-during-confirmation",
                 configure: null,
-                duringConfirmation: () => TestShell.Project.CloseProjectAsync());
+                duringConfirmation: () => TestShell.Project.CloseProjectAsync()
+            );
 
         Assert.Multiple(() =>
         {
             Assert.That(thrown, Is.Null);
-            Assert.That(result, Is.EqualTo(new RemoteOpResult.Failed(
-                "The open project changed while the pull was being prepared.")));
+            Assert.That(
+                result,
+                Is.EqualTo(new RemoteOpResult.Failed("The open project changed while the pull was being prepared."))
+            );
             Assert.That(confirmations, Is.EqualTo(1));
             Assert.That(projectStayedOpen, Is.False);
             Assert.That(pullCalls, Is.Zero);
@@ -6058,9 +5855,9 @@ public class VersionControlRestoreTests
     {
         var conflict = new VersionControlConflictedException(Strings.VersionControl_ConflictGuidance);
         (RemoteOpResult? result, Exception? thrown, bool projectStayedOpen, int confirmations, int pullCalls) =
-            await RunPullThatFailsBeforeClosingAsync(
-                "version-control-pull-preflight-conflict",
-                backend => backend.PreflightFailure = conflict);
+            await RunPullThatFailsBeforeClosingAsync("version-control-pull-preflight-conflict", backend =>
+                backend.PreflightFailure = conflict
+            );
 
         Assert.Multiple(() =>
         {
@@ -6086,7 +5883,8 @@ public class VersionControlRestoreTests
                 {
                     pullBackend!.PreflightFailure = conflict;
                     return Task.CompletedTask;
-                });
+                }
+            );
 
         Assert.Multiple(() =>
         {
@@ -6099,15 +5897,16 @@ public class VersionControlRestoreTests
     }
 
     private static async Task<(
-            RemoteOpResult? Result,
-            Exception? Thrown,
-            bool ProjectStayedOpen,
-            int Confirmations,
-            int PullCalls)>
-        RunPullThatFailsBeforeClosingAsync(
-            string projectName,
-            Action<PullCycleTestBackend>? configure,
-            Func<Task>? duringConfirmation = null)
+        RemoteOpResult? Result,
+        Exception? Thrown,
+        bool ProjectStayedOpen,
+        int Confirmations,
+        int PullCalls
+    )> RunPullThatFailsBeforeClosingAsync(
+        string projectName,
+        Action<PullCycleTestBackend>? configure,
+        Func<Task>? duringConfirmation = null
+    )
     {
         await using var session = await FakeVersionControlSession.CreateAsync(projectName);
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
@@ -6116,12 +5915,14 @@ public class VersionControlRestoreTests
             PreflightResult = new PullPreflightResult(
                 new RemoteOpResult.Success(),
                 RequiresTransition: true,
-                "2222222222222222222222222222222222222222"),
+                "2222222222222222222222222222222222222222"
+            ),
         };
         configure?.Invoke(backend);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnSave = { Value = false }, AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : backend);
+            candidate => candidate is null ? discovery : backend
+        );
         int confirmations = 0;
         coordinator.ConfirmPullAsync = async _ =>
         {
@@ -6139,8 +5940,7 @@ public class VersionControlRestoreTests
         InvalidOperationException? thrown = null;
         try
         {
-            result = await coordinator.PullAsync(null, CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            result = await coordinator.PullAsync(null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
         }
         catch (InvalidOperationException ex)
         {
@@ -6154,25 +5954,20 @@ public class VersionControlRestoreTests
             thrown,
             ReferenceEquals(TestShell.Project.CurrentProject.Value, session.Project),
             confirmations,
-            backend.PullCalls);
+            backend.PullCalls
+        );
     }
 
     [AvaloniaTest]
     public async Task Missing_recent_project_keeps_the_current_project_open()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-missing-recent-current");
-        string missingProject = Path.Combine(
-            BeutlHomeIsolation.CurrentHome!,
-            "missing-recent",
-            "missing.bep");
-        var discovery = new PullCycleTestBackend(
-            repository: null,
-            discoveredRepository: null,
-            MainTip);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-missing-recent-current");
+        string missingProject = Path.Combine(BeutlHomeIsolation.CurrentHome!, "missing-recent", "missing.bep");
+        var discovery = new PullCycleTestBackend(repository: null, discoveredRepository: null, MainTip);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            _ => discovery);
+            _ => discovery
+        );
         var menu = new MenuBarViewModel(TestShell.Project, session.EditorService, coordinator);
 
         await menu.OpenRecentProject.ExecuteAsync(missingProject);
@@ -6187,10 +5982,10 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-restore-recovery");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-restore-recovery");
         project.Variables.Value[RestoreStateKey] = "original-state";
         await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
 
@@ -6198,26 +5993,19 @@ public class VersionControlRestoreTests
         string invalidTarget = await CommitInvalidProjectAsync(git.GitPath, project, "invalid restore target");
         TestShell.VersionControl.ConfirmRestoreAsync = _ => Task.FromResult(true);
 
-        Assert.That(
-            await TestShell.VersionControl.RestoreAsync(invalidTarget),
-            Is.False);
+        Assert.That(await TestShell.VersionControl.RestoreAsync(invalidTarget), Is.False);
         HeadlessTestHelpers.Settle();
 
         Project reopened = TestShell.Project.CurrentProject.Value!;
         IProjectVersionControlService service = TestShell.VersionControl.CurrentService!;
-        IReadOnlyList<CommitInfo> history = await service.GetHistoryAsync(
-            0,
-            10,
-            CancellationToken.None);
+        IReadOnlyList<CommitInfo> history = await service.GetHistoryAsync(0, 10, CancellationToken.None);
         WorkspaceStatus status = await service.GetStatusAsync(CancellationToken.None);
         Assert.Multiple(() =>
         {
             Assert.That(reopened, Is.Not.Null);
             Assert.That(reopened.Variables.Value[RestoreStateKey], Is.EqualTo("original-state"));
             Assert.That(history[0].Kind, Is.EqualTo(SnapshotKind.Recovery));
-            Assert.That(
-                history[0].Subject,
-                Is.EqualTo("beutl: recover original project state after failed restore"));
+            Assert.That(history[0].Subject, Is.EqualTo("beutl: recover original project state after failed restore"));
             Assert.That(history[1].Kind, Is.EqualTo(SnapshotKind.Restore));
             Assert.That(history.Any(commit => commit.Sha == invalidTarget), Is.True);
             Assert.That(status.IsClean, Is.True);
@@ -6230,10 +6018,10 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-restore-branch-recovery-cleanup");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-restore-branch-recovery-cleanup");
         project.Variables.Value[RestoreStateKey] = "original-state";
         await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
 
@@ -6244,28 +6032,16 @@ public class VersionControlRestoreTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         const string FailedBranch = "failed-restore";
-        Assert.That(
-            await TestShell.VersionControl.RestoreToNewBranchAsync(
-                invalidTarget,
-                FailedBranch),
-            Is.False);
+        Assert.That(await TestShell.VersionControl.RestoreToNewBranchAsync(invalidTarget, FailedBranch), Is.False);
         HeadlessTestHelpers.Settle();
 
-        string currentBranch = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "branch",
-            "--show-current")).Trim();
-        string failedBranch = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "branch",
-            "--list",
-            FailedBranch);
+        string currentBranch = (await RunGitAsync(git.GitPath, projectRoot, "branch", "--show-current")).Trim();
+        string failedBranch = await RunGitAsync(git.GitPath, projectRoot, "branch", "--list", FailedBranch);
         string retainedBranchMessage = string.Format(
             System.Globalization.CultureInfo.CurrentCulture,
             Strings.VersionControl_RestoreBranchRetainedFormat,
-            FailedBranch);
+            FailedBranch
+        );
         Assert.Multiple(() =>
         {
             Assert.That(currentBranch, Is.EqualTo("main"));
@@ -6273,12 +6049,14 @@ public class VersionControlRestoreTests
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
             Assert.That(
                 TestShell.Project.CurrentProject.Value!.Variables.Value[RestoreStateKey],
-                Is.EqualTo("original-state"));
+                Is.EqualTo("original-state")
+            );
             Assert.That(
                 notifications.All.Count(item =>
-                    item.Type == NotificationType.Warning
-                    && item.Message == retainedBranchMessage),
-                Is.EqualTo(1));
+                    item.Type == NotificationType.Warning && item.Message == retainedBranchMessage
+                ),
+                Is.EqualTo(1)
+            );
         });
     }
 
@@ -6288,59 +6066,52 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-switch-reopen-failure");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-switch-reopen-failure");
         project.Variables.Value[RestoreStateKey] = "original-state";
         await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
 
         string projectFile = project.Uri!.LocalPath;
         string projectRoot = Path.GetDirectoryName(projectFile)!;
-        string projectPathspec = Path.GetRelativePath(projectRoot, projectFile)
-            .Replace('\\', '/');
+        string projectPathspec = Path.GetRelativePath(projectRoot, projectFile).Replace('\\', '/');
         string validProject = await File.ReadAllTextAsync(projectFile);
         await RunGitAsync(git.GitPath, projectRoot, "branch", "broken");
-        string brokenTree = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "rev-parse",
-            "broken^{tree}")).Trim();
+        string brokenTree = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "broken^{tree}")).Trim();
         await File.WriteAllTextAsync(projectFile, "{ invalid project json");
         await RunGitAsync(git.GitPath, projectRoot, "add", "--", projectPathspec);
         string invalidTree = (await RunGitAsync(git.GitPath, projectRoot, "write-tree")).Trim();
-        string invalidCommit = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "commit-tree",
-            invalidTree,
-            "-p",
-            "broken",
-            "-m",
-            "invalid project on the branch")).Trim();
+        string invalidCommit = (
+            await RunGitAsync(
+                git.GitPath,
+                projectRoot,
+                "commit-tree",
+                invalidTree,
+                "-p",
+                "broken",
+                "-m",
+                "invalid project on the branch"
+            )
+        ).Trim();
         await RunGitAsync(git.GitPath, projectRoot, "update-ref", "refs/heads/broken", invalidCommit);
         await RunGitAsync(git.GitPath, projectRoot, "reset", "-q", "--", projectPathspec);
         await File.WriteAllTextAsync(projectFile, validProject);
         Assert.That(brokenTree, Is.Not.EqualTo(invalidTree));
         TestShell.VersionControl.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
 
-        Assert.That(
-            await TestShell.VersionControl.SwitchBranchAsync("broken"),
-            Is.False);
+        Assert.That(await TestShell.VersionControl.SwitchBranchAsync("broken"), Is.False);
         HeadlessTestHelpers.Settle();
 
-        string currentBranch = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "branch",
-            "--show-current")).Trim();
+        string currentBranch = (await RunGitAsync(git.GitPath, projectRoot, "branch", "--show-current")).Trim();
         Assert.Multiple(() =>
         {
             Assert.That(currentBranch, Is.EqualTo("main"));
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
             Assert.That(
                 TestShell.Project.CurrentProject.Value!.Variables.Value[RestoreStateKey],
-                Is.EqualTo("original-state"));
+                Is.EqualTo("original-state")
+            );
         });
     }
 
@@ -6350,16 +6121,12 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-reject-restore-option");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-reject-restore-option");
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
-        string validSha = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "rev-parse",
-            "HEAD")).Trim();
+        string validSha = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
         int confirmationCalls = 0;
         TestShell.VersionControl.ConfirmRestoreAsync = _ =>
         {
@@ -6368,21 +6135,11 @@ public class VersionControlRestoreTests
         };
 
         await Assert.ThrowsAsync<ArgumentException>(async () =>
-            await TestShell.VersionControl.RestoreToNewBranchAsync(
-                "--discard-changes",
-                "injected-option"));
+            await TestShell.VersionControl.RestoreToNewBranchAsync("--discard-changes", "injected-option")
+        );
 
-        string currentBranch = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "branch",
-            "--show-current");
-        string injectedBranch = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "branch",
-            "--list",
-            "injected-option");
+        string currentBranch = await RunGitAsync(git.GitPath, projectRoot, "branch", "--show-current");
+        string injectedBranch = await RunGitAsync(git.GitPath, projectRoot, "branch", "--list", "injected-option");
         Assert.Multiple(() =>
         {
             Assert.That(confirmationCalls, Is.Zero);
@@ -6391,18 +6148,10 @@ public class VersionControlRestoreTests
             Assert.That(injectedBranch, Is.Empty);
         });
 
-        Assert.That(
-            await TestShell.VersionControl.RestoreToNewBranchAsync(
-                validSha,
-                "valid-revision"),
-            Is.True);
+        Assert.That(await TestShell.VersionControl.RestoreToNewBranchAsync(validSha, "valid-revision"), Is.True);
         HeadlessTestHelpers.Settle();
 
-        string validBranch = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "branch",
-            "--show-current");
+        string validBranch = await RunGitAsync(git.GitPath, projectRoot, "branch", "--show-current");
         Assert.Multiple(() =>
         {
             Assert.That(confirmationCalls, Is.EqualTo(1));
@@ -6417,26 +6166,17 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: false,
             autoCommitOnClose: false,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
-        (Project project, _) = await CreateTrackedProjectAsync(
-            "version-control-reject-missing-project");
+        (Project project, _) = await CreateTrackedProjectAsync("version-control-reject-missing-project");
         string projectFile = project.Uri!.LocalPath;
         string projectRoot = Path.GetDirectoryName(projectFile)!;
-        string projectPathspec = Path.GetRelativePath(projectRoot, projectFile)
-            .Replace('\\', '/');
-        string originalTip = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "rev-parse",
-            "HEAD")).Trim();
+        string projectPathspec = Path.GetRelativePath(projectRoot, projectFile).Replace('\\', '/');
+        string originalTip = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
         await RunGitAsync(git.GitPath, projectRoot, "rm", "--", projectPathspec);
         await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "remove project file");
-        string missingProjectRevision = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "rev-parse",
-            "HEAD")).Trim();
+        string missingProjectRevision = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
         await RunGitAsync(git.GitPath, projectRoot, "reset", "--hard", originalTip);
         HeadlessTestHelpers.Settle();
 
@@ -6447,16 +6187,10 @@ public class VersionControlRestoreTests
             return Task.FromResult(true);
         };
 
-        Assert.That(
-            await TestShell.VersionControl.RestoreAsync(missingProjectRevision),
-            Is.False);
+        Assert.That(await TestShell.VersionControl.RestoreAsync(missingProjectRevision), Is.False);
         HeadlessTestHelpers.Settle();
 
-        string currentBranch = await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "branch",
-            "--show-current");
+        string currentBranch = await RunGitAsync(git.GitPath, projectRoot, "branch", "--show-current");
         Assert.Multiple(() =>
         {
             Assert.That(confirmationCalls, Is.Zero);
@@ -6472,16 +6206,14 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         (Project project, EditViewModel editor) = await CreateTrackedProjectAsync(
-            "version-control-restore-branch-validation");
+            "version-control-restore-branch-validation"
+        );
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
-        string targetSha = (await RunGitAsync(
-            git.GitPath,
-            projectRoot,
-            "rev-parse",
-            "HEAD")).Trim();
+        string targetSha = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
         await RunGitAsync(git.GitPath, projectRoot, "branch", "existing");
         await RunGitAsync(git.GitPath, projectRoot, "switch", "existing");
         await RunGitAsync(git.GitPath, projectRoot, "switch", "main");
@@ -6490,9 +6222,9 @@ public class VersionControlRestoreTests
         project.Variables.Value[RestoreStateKey] = "unsaved-state";
         CoreSerializer.StoreToUri(project, project.Uri!);
         Assert.That(
-            (await TestShell.VersionControl.CurrentService!.GetStatusAsync(
-                CancellationToken.None)).IsClean,
-            Is.False);
+            (await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None)).IsClean,
+            Is.False
+        );
         int confirmations = 0;
         TestShell.VersionControl.ConfirmRestoreAsync = _ =>
         {
@@ -6500,24 +6232,17 @@ public class VersionControlRestoreTests
             return Task.FromResult(true);
         };
 
-        bool invalid = await TestShell.VersionControl.RestoreToNewBranchAsync(
-            targetSha,
-            "invalid..branch");
-        bool existing = await TestShell.VersionControl.RestoreToNewBranchAsync(
-            targetSha,
-            "existing");
-        bool shorthand = await TestShell.VersionControl.RestoreToNewBranchAsync(
-            targetSha,
-            "@{-1}");
+        bool invalid = await TestShell.VersionControl.RestoreToNewBranchAsync(targetSha, "invalid..branch");
+        bool existing = await TestShell.VersionControl.RestoreToNewBranchAsync(targetSha, "existing");
+        bool shorthand = await TestShell.VersionControl.RestoreToNewBranchAsync(targetSha, "@{-1}");
         HeadlessTestHelpers.Settle();
 
-        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!
-            .GetStatusAsync(CancellationToken.None);
-        IReadOnlyList<CommitInfo> history =
-            await TestShell.VersionControl.CurrentService.GetHistoryAsync(
-                0,
-                20,
-                CancellationToken.None);
+        WorkspaceStatus status = await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None);
+        IReadOnlyList<CommitInfo> history = await TestShell.VersionControl.CurrentService.GetHistoryAsync(
+            0,
+            20,
+            CancellationToken.None
+        );
         Assert.Multiple(() =>
         {
             Assert.That(invalid, Is.False);
@@ -6526,9 +6251,7 @@ public class VersionControlRestoreTests
             Assert.That(confirmations, Is.Zero);
             Assert.That(status.Branch, Is.EqualTo("main"));
             Assert.That(status.IsClean, Is.False);
-            Assert.That(
-                history.Any(commit => commit.Kind == SnapshotKind.Safety),
-                Is.False);
+            Assert.That(history.Any(commit => commit.Kind == SnapshotKind.Safety), Is.False);
             Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
             Assert.That(editor.HistoryManager.CanUndo, Is.True);
         });
@@ -6538,23 +6261,19 @@ public class VersionControlRestoreTests
     public async Task Restore_to_new_branch_revalidates_the_name_before_closing_the_project()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-restore-branch-revalidation");
+            "version-control-restore-branch-revalidation"
+        );
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            Status = new WorkspaceStatus(
-                "main",
-                Ahead: 0,
-                Behind: 0,
-                Changes: [],
-                HasConflicts: false),
+            Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
         };
         backend.EnqueueCanCreateBranchResult(true);
         backend.EnqueueCanCreateBranchResult(false);
         var config = new VersionControlConfig();
-        VersionControlCoordinator coordinator = session.Start(
-            config,
-            candidate => candidate is null ? discovery : backend);
+        VersionControlCoordinator coordinator = session.Start(config, candidate =>
+            candidate is null ? discovery : backend
+        );
         int confirmations = 0;
         coordinator.ConfirmRestoreAsync = _ =>
         {
@@ -6564,9 +6283,7 @@ public class VersionControlRestoreTests
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
-        bool restored = await coordinator.RestoreToNewBranchAsync(
-            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "target");
+        bool restored = await coordinator.RestoreToNewBranchAsync("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "target");
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -6578,11 +6295,16 @@ public class VersionControlRestoreTests
             Assert.That(backend.CommitAllCalls, Is.Zero);
             Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(session.Project));
             Assert.That(
-                notifications.All.Any(item => item.Message == string.Format(
-                    System.Globalization.CultureInfo.CurrentCulture,
-                    Strings.VersionControl_RestoreBranchRetainedFormat,
-                    "target")),
-                Is.False);
+                notifications.All.Any(item =>
+                    item.Message
+                    == string.Format(
+                        System.Globalization.CultureInfo.CurrentCulture,
+                        Strings.VersionControl_RestoreBranchRetainedFormat,
+                        "target"
+                    )
+                ),
+                Is.False
+            );
         });
     }
 
@@ -6590,24 +6312,20 @@ public class VersionControlRestoreTests
     public async Task Restore_to_new_branch_revalidates_after_the_safety_snapshot_before_closing_the_project()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-restore-branch-post-snapshot-revalidation");
+            "version-control-restore-branch-post-snapshot-revalidation"
+        );
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            Status = new WorkspaceStatus(
-                "main",
-                Ahead: 0,
-                Behind: 0,
-                Changes: [],
-                HasConflicts: false),
+            Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
         };
         backend.EnqueueCanCreateBranchResult(true);
         backend.EnqueueCanCreateBranchResult(true);
         backend.EnqueueCanCreateBranchResult(false);
         var config = new VersionControlConfig();
-        VersionControlCoordinator coordinator = session.Start(
-            config,
-            candidate => candidate is null ? discovery : backend);
+        VersionControlCoordinator coordinator = session.Start(config, candidate =>
+            candidate is null ? discovery : backend
+        );
         int confirmations = 0;
         coordinator.ConfirmRestoreAsync = _ =>
         {
@@ -6617,14 +6335,13 @@ public class VersionControlRestoreTests
                 Ahead: 0,
                 Behind: 0,
                 Changes: [new FileChange("late.scene", FileChangeStatus.Modified)],
-                HasConflicts: false);
+                HasConflicts: false
+            );
             return Task.FromResult(true);
         };
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-        bool restored = await coordinator.RestoreToNewBranchAsync(
-            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "target");
+        bool restored = await coordinator.RestoreToNewBranchAsync("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "target");
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -6644,7 +6361,8 @@ public class VersionControlRestoreTests
         await using RealGitScope git = await RealGitScope.StartAsync(
             autoCommitOnSave: true,
             autoCommitOnClose: true,
-            useLfsWhenAvailable: false);
+            useLfsWhenAvailable: false
+        );
 
         (Project project, EditViewModel editor) = await CreateTrackedProjectAsync();
         string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
@@ -6652,8 +6370,9 @@ public class VersionControlRestoreTests
 
         project.Variables.Value[RestoreStateKey] = "version-one";
         await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
-        CommitInfo target = (await service.GetHistoryAsync(0, 10, CancellationToken.None))
-            .First(commit => commit.Kind == SnapshotKind.Save);
+        CommitInfo target = (await service.GetHistoryAsync(0, 10, CancellationToken.None)).First(commit =>
+            commit.Kind == SnapshotKind.Save
+        );
 
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         await AddRectangleAsync(adder, layer: 0);
@@ -6686,15 +6405,14 @@ public class VersionControlRestoreTests
             Assert.That(
                 await TestShell.VersionControl.RestoreAsync(target.Sha),
                 Is.False,
-                "A restore must not start while output is reading project files.");
+                "A restore must not start while output is reading project files."
+            );
             Assert.That(confirmationCount, Is.Zero);
             Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
         }
 
-        var confirmationStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseConfirmation = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var confirmationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseConfirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         TestShell.VersionControl.ConfirmRestoreAsync = _ =>
         {
             confirmationCount++;
@@ -6728,24 +6446,22 @@ public class VersionControlRestoreTests
         });
 
         service = TestShell.VersionControl.CurrentService!;
-        IReadOnlyList<CommitInfo> history =
-            await service.GetHistoryAsync(0, 20, CancellationToken.None);
+        IReadOnlyList<CommitInfo> history = await service.GetHistoryAsync(0, 20, CancellationToken.None);
         CommitInfo safety = history.Single(commit => commit.Kind == SnapshotKind.Safety);
-        IReadOnlyList<FileChange> safetyFiles =
-            await service.GetCommitFilesAsync(safety.Sha, CancellationToken.None);
+        IReadOnlyList<FileChange> safetyFiles = await service.GetCommitFilesAsync(safety.Sha, CancellationToken.None);
         Assert.Multiple(() =>
         {
             Assert.That(history.Any(commit => commit.Kind == SnapshotKind.Restore), Is.True);
             Assert.That(history.Any(commit => commit.Sha == target.Sha), Is.True);
-            Assert.That(
-                safety.Subject,
-                Is.EqualTo("beutl: safety snapshot before restore"));
+            Assert.That(safety.Subject, Is.EqualTo("beutl: safety snapshot before restore"));
             Assert.That(
                 history.Single(commit => commit.Kind == SnapshotKind.Restore).Subject,
-                Is.EqualTo($"beutl: restore project state from {target.ShortSha}"));
+                Is.EqualTo($"beutl: restore project state from {target.ShortSha}")
+            );
             Assert.That(
                 safetyFiles.Count(file => file.Path.EndsWith(".belm", StringComparison.Ordinal)),
-                Is.EqualTo(1));
+                Is.EqualTo(1)
+            );
         });
 
         Assert.That(await TestShell.VersionControl.RestoreAsync(safety.Sha), Is.True);
@@ -6753,24 +6469,23 @@ public class VersionControlRestoreTests
 
         Project recoveredProject = TestShell.Project.CurrentProject.Value!;
         Scene recoveredScene = recoveredProject.Items.OfType<Scene>().Single();
-        string[] restoredElementFiles =
-            Directory.GetFiles(projectRoot, "*.belm", SearchOption.AllDirectories);
+        string[] restoredElementFiles = Directory.GetFiles(projectRoot, "*.belm", SearchOption.AllDirectories);
         Assert.Multiple(() =>
         {
             Assert.That(
                 recoveredProject.Variables.Value[RestoreStateKey],
                 Is.EqualTo("pre-restore"),
-                "The safety snapshot must remain reachable after a restore.");
+                "The safety snapshot must remain reachable after a restore."
+            );
             Assert.That(restoredElementFiles, Has.Length.EqualTo(2));
             Assert.That(
                 recoveredScene.Children,
                 Has.Count.EqualTo(2),
-                string.Join(Environment.NewLine, restoredElementFiles));
+                string.Join(Environment.NewLine, restoredElementFiles)
+            );
         });
 
-        Assert.That(
-            await TestShell.VersionControl.RestoreAsync("0000000000000000000000000000000000000000"),
-            Is.False);
+        Assert.That(await TestShell.VersionControl.RestoreAsync("0000000000000000000000000000000000000000"), Is.False);
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
@@ -6778,20 +6493,18 @@ public class VersionControlRestoreTests
             Assert.That(
                 TestShell.Project.CurrentProject.Value!.Variables.Value[RestoreStateKey],
                 Is.EqualTo("pre-restore"),
-                "A failed restore must reopen the original project state.");
+                "A failed restore must reopen the original project state."
+            );
         });
 
         const string branchName = "restored-version";
-        Assert.That(
-            await TestShell.VersionControl.RestoreToNewBranchAsync(
-                target.Sha,
-                branchName),
-            Is.True);
+        Assert.That(await TestShell.VersionControl.RestoreToNewBranchAsync(target.Sha, branchName), Is.True);
         HeadlessTestHelpers.Settle();
 
         Project branchedProject = TestShell.Project.CurrentProject.Value!;
-        WorkspaceStatus branchStatus =
-            await TestShell.VersionControl.CurrentService!.GetStatusAsync(CancellationToken.None);
+        WorkspaceStatus branchStatus = await TestShell.VersionControl.CurrentService!.GetStatusAsync(
+            CancellationToken.None
+        );
         Assert.Multiple(() =>
         {
             Assert.That(branchStatus.Branch, Is.EqualTo(branchName));
@@ -6803,21 +6516,15 @@ public class VersionControlRestoreTests
     [AvaloniaTest]
     public async Task Pull_cancelled_once_the_project_is_closed_still_finishes_and_reopens_the_project()
     {
-        var pullStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePull = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var pullStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePull = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-pull-final-fetch-cancellation");
+            "version-control-pull-final-fetch-cancellation"
+        );
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            Status = new WorkspaceStatus(
-                "main",
-                Ahead: 0,
-                Behind: 0,
-                Changes: [],
-                HasConflicts: false),
+            Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
             PullOverride = async cancellationToken =>
             {
                 pullStarted.TrySetResult();
@@ -6829,7 +6536,8 @@ public class VersionControlRestoreTests
         };
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnSave = { Value = false }, AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : backend);
+            candidate => candidate is null ? discovery : backend
+        );
         coordinator.ConfirmPullAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
@@ -6839,7 +6547,10 @@ public class VersionControlRestoreTests
         {
             await pullStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
-            Assert.That(session.EditorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.ApplyingPull));
+            Assert.That(
+                session.EditorService.LifecycleActivity.Value,
+                Is.EqualTo(ProjectLifecycleActivity.ApplyingPull)
+            );
 
             // Git runs uncancellable once the project is closed, so the project always reopens on
             // files Git finished writing.
@@ -6861,29 +6572,27 @@ public class VersionControlRestoreTests
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
             Assert.That(
                 TestShell.Project.CurrentProject.Value!.Uri!.LocalPath,
-                Is.EqualTo(session.Project.Uri!.LocalPath));
+                Is.EqualTo(session.Project.Uri!.LocalPath)
+            );
         });
     }
 
     [AvaloniaTest]
     public async Task Pull_failure_after_the_close_reopens_the_project_and_reports_the_Git_error()
     {
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-pull-merge-failure");
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-pull-merge-failure");
         var gitError = new RemoteOpResult.Failed(
-            "error: Your local changes to the following files would be overwritten by merge");
+            "error: Your local changes to the following files would be overwritten by merge"
+        );
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
             PullResult = gitError,
         };
         VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig
-            {
-                AutoCommitOnSave = { Value = false },
-                AutoCommitOnClose = { Value = false },
-            },
-            candidate => candidate is null ? discovery : backend);
+            new VersionControlConfig { AutoCommitOnSave = { Value = false }, AutoCommitOnClose = { Value = false } },
+            candidate => candidate is null ? discovery : backend
+        );
         coordinator.ConfirmPullAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
@@ -6898,7 +6607,8 @@ public class VersionControlRestoreTests
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.SameAs(session.Project));
             Assert.That(
                 TestShell.Project.CurrentProject.Value!.Uri!.LocalPath,
-                Is.EqualTo(session.Project.Uri!.LocalPath));
+                Is.EqualTo(session.Project.Uri!.LocalPath)
+            );
         });
     }
 
@@ -6906,27 +6616,20 @@ public class VersionControlRestoreTests
     public async Task Restore_failure_before_its_commit_reopens_without_a_recovery_commit()
     {
         await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-restore-before-commit-failure");
+            "version-control-restore-before-commit-failure"
+        );
         const string Target = "2222222222222222222222222222222222222222";
         var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
         var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
         {
-            Status = new WorkspaceStatus(
-                "main",
-                Ahead: 0,
-                Behind: 0,
-                Changes: [],
-                HasConflicts: false),
+            Status = new WorkspaceStatus("main", Ahead: 0, Behind: 0, Changes: [], HasConflicts: false),
             // The service has already put the project back to HEAD when it reports this.
             RestoreProjectTreeFailure = new GitOperationException(1, "pre-commit hook rejected"),
         };
         VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig
-            {
-                AutoCommitOnSave = { Value = false },
-                AutoCommitOnClose = { Value = false },
-            },
-            candidate => candidate is null ? discovery : backend);
+            new VersionControlConfig { AutoCommitOnSave = { Value = false }, AutoCommitOnClose = { Value = false } },
+            candidate => candidate is null ? discovery : backend
+        );
         coordinator.ConfirmRestoreAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -6937,15 +6640,15 @@ public class VersionControlRestoreTests
         Assert.Multiple(() =>
         {
             Assert.That(restored, Is.False);
-            Assert.That(
-                backend.RestoreProjectTreeCalls,
-                Is.EqualTo(new[] { (Target, SnapshotKind.Restore) }));
+            Assert.That(backend.RestoreProjectTreeCalls, Is.EqualTo(new[] { (Target, SnapshotKind.Restore) }));
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
             Assert.That(
                 notifications.All.Any(item =>
                     item.Type == NotificationType.Error
-                    && item.Message.Contains("pre-commit hook rejected", StringComparison.Ordinal)),
-                Is.True);
+                    && item.Message.Contains("pre-commit hook rejected", StringComparison.Ordinal)
+                ),
+                Is.True
+            );
         });
     }
 
@@ -6954,12 +6657,9 @@ public class VersionControlRestoreTests
     {
         IProjectFileWriteLease? firstWrite = null;
         IProjectFileWriteLease? secondWrite = null;
-        var hygieneStarted = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseHygiene = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var session = await FakeVersionControlSession.CreateAsync(
-            "version-control-save-during-activation");
+        var hygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseHygiene = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var session = await FakeVersionControlSession.CreateAsync("version-control-save-during-activation");
 
         try
         {
@@ -6975,15 +6675,16 @@ public class VersionControlRestoreTests
 
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnSave = { Value = true }, AutoCommitOnClose = { Value = false } },
-                candidate => candidate is null ? discovery : tracked);
+                candidate => candidate is null ? discovery : tracked
+            );
             await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
             firstWrite = await session.EditorService.BeginProjectFileWriteAsync(CancellationToken.None);
             await File.WriteAllTextAsync(statePath, "one");
             Task firstSnapshot = coordinator.NotifySavedAsync(firstWrite);
             await WaitUntilAsync(() => session.EditorService.ActiveWorkspace.Value.IsWorktreeMutationActive);
-            Task<IProjectFileWriteLease> secondWriteTask = session.EditorService
-                .BeginProjectFileWriteAsync(CancellationToken.None)
+            Task<IProjectFileWriteLease> secondWriteTask = session
+                .EditorService.BeginProjectFileWriteAsync(CancellationToken.None)
                 .AsTask();
 
             Assert.Multiple(() =>
@@ -7002,9 +6703,7 @@ public class VersionControlRestoreTests
             Assert.Multiple(() =>
             {
                 Assert.That(tracked.CommitAllCalls, Is.EqualTo(2));
-                Assert.That(
-                    tracked.CommitKinds,
-                    Is.EqualTo(new[] { SnapshotKind.Save, SnapshotKind.Save }));
+                Assert.That(tracked.CommitKinds, Is.EqualTo(new[] { SnapshotKind.Save, SnapshotKind.Save }));
                 Assert.That(committedStates, Is.EqualTo(new[] { "one", "two" }));
             });
         }
@@ -7020,17 +6719,21 @@ public class VersionControlRestoreTests
     public async Task Opening_a_project_Git_cannot_inspect_opens_it_without_version_control()
     {
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            "version-control-discovery-refused");
+            "version-control-discovery-refused"
+        );
         var discovery = new PullCycleTestBackend(null, session.Repository, MainTip)
         {
-            DiscoverRepositoryOverride = _ => throw new GitOperationException(
-                128,
-                "fatal: detected dubious ownership in repository at '/shared/project'"),
+            DiscoverRepositoryOverride = _ =>
+                throw new GitOperationException(
+                    128,
+                    "fatal: detected dubious ownership in repository at '/shared/project'"
+                ),
         };
         var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : tracked);
+            candidate => candidate is null ? discovery : tracked
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         await session.ProjectService.OpenProject(session.ProjectFile);
@@ -7043,8 +6746,10 @@ public class VersionControlRestoreTests
             Assert.That(
                 notifications.All.Any(static item =>
                     item.Type == NotificationType.Warning
-                    && item.Message.Contains("dubious ownership", StringComparison.Ordinal)),
-                Is.True);
+                    && item.Message.Contains("dubious ownership", StringComparison.Ordinal)
+                ),
+                Is.True
+            );
         });
     }
 
@@ -7052,15 +6757,14 @@ public class VersionControlRestoreTests
     public async Task Opening_a_project_in_an_unmanaged_root_repository_asks_before_tracking()
     {
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            "version-control-unmanaged-root-repository");
-        var discovery = new PullCycleTestBackend(null, session.Repository, MainTip)
-        {
-            HasVersionTrackingOptIn = false,
-        };
+            "version-control-unmanaged-root-repository"
+        );
+        var discovery = new PullCycleTestBackend(null, session.Repository, MainTip) { HasVersionTrackingOptIn = false };
         var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : tracked);
+            candidate => candidate is null ? discovery : tracked
+        );
         int adoptionPrompts = 0;
         coordinator.ConfirmAdoptExistingRepositoryAsync = (candidate, _) =>
         {
@@ -7087,7 +6791,8 @@ public class VersionControlRestoreTests
     public async Task Opening_a_project_in_a_root_repository_without_commits_leaves_it_for_initialization()
     {
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            "version-control-unborn-root-repository");
+            "version-control-unborn-root-repository"
+        );
         var discovery = new PullCycleTestBackend(null, session.Repository, MainTip)
         {
             HasVersionTrackingOptIn = false,
@@ -7096,7 +6801,8 @@ public class VersionControlRestoreTests
         var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : tracked);
+            candidate => candidate is null ? discovery : tracked
+        );
         int adoptionPrompts = 0;
         coordinator.ConfirmAdoptExistingRepositoryAsync = (_, _) =>
         {
@@ -7122,7 +6828,8 @@ public class VersionControlRestoreTests
     public async Task Opening_a_project_in_an_enclosing_repository_without_commits_does_not_ask_to_share_it()
     {
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            "version-control-unborn-enclosing-repository");
+            "version-control-unborn-enclosing-repository"
+        );
         string repositoryRoot = Path.GetDirectoryName(session.Root)!;
         var repository = new RepositoryInfo(repositoryRoot, session.Root);
         var discovery = new PullCycleTestBackend(null, repository, MainTip)
@@ -7133,7 +6840,8 @@ public class VersionControlRestoreTests
         var tracked = new PullCycleTestBackend(repository, repository, MainTip);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : tracked);
+            candidate => candidate is null ? discovery : tracked
+        );
         int confirmations = 0;
         coordinator.ConfirmUseEnclosingRepositoryAsync = (_, _) =>
         {
@@ -7142,8 +6850,9 @@ public class VersionControlRestoreTests
         };
 
         await session.ProjectService.OpenProject(session.ProjectFile);
-        await WaitUntilAsync(() => session.ProjectService.CurrentProject.Value is not null
-                                   && discovery.HasCheckedOutCommitCalls > 0);
+        await WaitUntilAsync(() =>
+            session.ProjectService.CurrentProject.Value is not null && discovery.HasCheckedOutCommitCalls > 0
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -7160,15 +6869,14 @@ public class VersionControlRestoreTests
     public async Task Accepted_root_repository_adoption_tracks_the_project()
     {
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            "version-control-root-repository-accepted");
-        var discovery = new PullCycleTestBackend(null, session.Repository, MainTip)
-        {
-            HasVersionTrackingOptIn = false,
-        };
+            "version-control-root-repository-accepted"
+        );
+        var discovery = new PullCycleTestBackend(null, session.Repository, MainTip) { HasVersionTrackingOptIn = false };
         var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : tracked);
+            candidate => candidate is null ? discovery : tracked
+        );
         int adoptionPrompts = 0;
         coordinator.ConfirmAdoptExistingRepositoryAsync = (_, _) =>
         {
@@ -7193,25 +6901,43 @@ public class VersionControlRestoreTests
     [TestCase("close")]
     public async Task Inline_repository_adoption_waits_for_a_decision_and_does_not_block_project_close(string response)
     {
-        await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            $"inline-adoption-{response}");
+        await using var session = await FakeVersionControlSession.CreateForReopenAsync($"inline-adoption-{response}");
         VersionControlCoordinator? coordinator = null;
-        var editors = new EditorService(TestShell.MainViewModel.ExtensionProvider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var editors = new EditorService(
+            TestShell.MainViewModel.ExtensionProvider,
+            TestShell.MainViewModel.AppServices,
+            TestShell.Sessions
+        );
         try
         {
-            var discovery = new PullCycleTestBackend(null, session.Repository, MainTip) { HasVersionTrackingOptIn = false };
+            var discovery = new PullCycleTestBackend(null, session.Repository, MainTip)
+            {
+                HasVersionTrackingOptIn = false,
+            };
             var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
             await session.ProjectService.OpenProject(session.ProjectFile);
             editors.ActivateTabItem(session.ProjectService.CurrentProject.Value!.Items.OfType<Scene>().Single());
             var editor = (EditViewModel)editors.SelectedTabItem.Value!.Context.Value;
-            if (editor.FindToolTab<Beutl.Editor.Components.VersionControlTab.ViewModels.VersionControlTabViewModel>() is { } previousTab)
+            if (
+                editor.FindToolTab<Beutl.Editor.Components.VersionControlTab.ViewModels.VersionControlTabViewModel>() is
+                { } previousTab
+            )
                 editor.CloseToolTab(previousTab);
-            coordinator = new VersionControlCoordinator(session.ProjectService,
-                editors, new VersionControlConfig { AutoCommitOnClose = { Value = false } }, installationLocator: null,
-                serviceFactory: candidate => candidate is null ? discovery : tracked);
+            coordinator = new VersionControlCoordinator(
+                session.ProjectService,
+                editors,
+                new VersionControlConfig { AutoCommitOnClose = { Value = false } },
+                installationLocator: null,
+                serviceFactory: candidate => candidate is null ? discovery : tracked
+            );
             using var service = new ReactivePropertySlim<IProjectVersionControlService?>();
             var tab = new Beutl.Editor.Components.VersionControlTab.ViewModels.VersionControlTabViewModel(
-                Beutl.Editor.Components.VersionControlTab.VersionControlTabExtension.Instance, editor, service, coordinator, action => action());
+                Beutl.Editor.Components.VersionControlTab.VersionControlTabExtension.Instance,
+                editor,
+                service,
+                coordinator,
+                action => action()
+            );
             Assert.That(editor.OpenToolTab(tab), Is.True);
             await WaitUntilAsync(() => coordinator.PendingRepositoryAdoption is not null);
             RepositoryAdoptionRequest request = coordinator.PendingRepositoryAdoption!;
@@ -7237,7 +6963,8 @@ public class VersionControlRestoreTests
         }
         finally
         {
-            if (coordinator is not null) await coordinator.DisposeAsync();
+            if (coordinator is not null)
+                await coordinator.DisposeAsync();
             foreach (EditorTabItem item in editors.TabItems.ToArray())
                 await editors.CloseTabItem(item);
         }
@@ -7247,15 +6974,14 @@ public class VersionControlRestoreTests
     public async Task Root_repository_carrying_beutl_hygiene_is_tracked_without_asking()
     {
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
-            "version-control-root-repository-managed");
-        var discovery = new PullCycleTestBackend(null, session.Repository, MainTip)
-        {
-            HasVersionTrackingOptIn = true,
-        };
+            "version-control-root-repository-managed"
+        );
+        var discovery = new PullCycleTestBackend(null, session.Repository, MainTip) { HasVersionTrackingOptIn = true };
         var tracked = new PullCycleTestBackend(session.Repository, session.Repository, MainTip);
         VersionControlCoordinator coordinator = session.Start(
             new VersionControlConfig { AutoCommitOnClose = { Value = false } },
-            candidate => candidate is null ? discovery : tracked);
+            candidate => candidate is null ? discovery : tracked
+        );
         int adoptionPrompts = 0;
         coordinator.ConfirmAdoptExistingRepositoryAsync = (_, _) =>
         {
@@ -7275,9 +7001,7 @@ public class VersionControlRestoreTests
 
     // Git keeps working in these states, so opening must not silently stop tracking the project. The
     // backend itself still refuses every write until the state is resolved outside Beutl.
-    private static async Task AssertBlockedRepositoryStaysTrackedAsync(
-        string directoryName,
-        Exception blockingState)
+    private static async Task AssertBlockedRepositoryStaysTrackedAsync(string directoryName, Exception blockingState)
     {
         await using var session = await FakeVersionControlSession.CreateAsync(directoryName);
         var discovery = new PullCycleTestBackend(null, session.Repository, MainTip);
@@ -7285,13 +7009,11 @@ public class VersionControlRestoreTests
         {
             EnsureHygieneOverride = _ => Task.FromException(blockingState),
         };
-        VersionControlCoordinator coordinator = session.Start(
-            new VersionControlConfig(),
-            candidate => candidate is null ? discovery : tracked);
+        VersionControlCoordinator coordinator = session.Start(new VersionControlConfig(), candidate =>
+            candidate is null ? discovery : tracked
+        );
 
-        await WaitUntilAsync(() =>
-            ReferenceEquals(coordinator.CurrentService, tracked)
-            && coordinator.IsTracked.Value);
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, tracked) && coordinator.IsTracked.Value);
 
         Assert.Multiple(() =>
         {
@@ -7310,21 +7032,23 @@ public class VersionControlRestoreTests
             new Rational(30),
             44100,
             "tracked",
-            location);
+            location
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(project, Is.Not.Null);
         return project!;
     }
 
     private static async Task<(Project Project, EditViewModel Editor)> CreateTrackedProjectAsync(
-        string directoryName = "version-control-restore")
+        string directoryName = "version-control-restore"
+    )
     {
         Project project = await CreateProjectForFakeVersionControlAsync(directoryName);
 
         bool initialized = await GitTestSupport.InitializeCurrentProjectAsync(
             TestShell.Project.CurrentProject.Value!,
-            _ => Task.FromResult<GitIdentity?>(
-                new GitIdentity("Beutl Headless Test", "headless@example.invalid")));
+            _ => Task.FromResult<GitIdentity?>(new GitIdentity("Beutl Headless Test", "headless@example.invalid"))
+        );
         Assert.That(initialized, Is.True);
 
         Scene scene = project.Items.OfType<Scene>().Single();
@@ -7340,9 +7064,7 @@ public class VersionControlRestoreTests
         string remoteRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}-remote.git");
         await RunGitAsync(gitPath, projectRoot, "init", "--bare", "-b", "main", remoteRoot);
         await TestShell.VersionControl.SetRemoteAsync(GitRemoteUrl.Parse(remoteRoot), null, CancellationToken.None);
-        Assert.That(
-            await TestShell.VersionControl.PushAsync(progress: null),
-            Is.TypeOf<RemoteOpResult.Success>());
+        Assert.That(await TestShell.VersionControl.PushAsync(progress: null), Is.TypeOf<RemoteOpResult.Success>());
         return remoteRoot;
     }
 
@@ -7353,7 +7075,8 @@ public class VersionControlRestoreTests
         string name,
         string file,
         string contents,
-        string message)
+        string message
+    )
     {
         string remoteRoot = await CreateOriginAsync(gitPath, projectRoot, name);
         string peerRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}-peer");
@@ -7383,17 +7106,22 @@ public class VersionControlRestoreTests
     }
 
     // A save snapshot waits for the activation to finish deciding how the project is tracked.
-    private static Task WaitForActivationDecisionAsync(VersionControlCoordinator coordinator)
-        => coordinator.NotifySavedAsync();
+    private static Task WaitForActivationDecisionAsync(VersionControlCoordinator coordinator) =>
+        coordinator.NotifySavedAsync();
 
     private static async Task AddRectangleAsync(IElementAdder adder, int layer)
     {
-        ElementAddResult result = await adder.AddAsync([new ElementDescription(
-            Start: MediaTime.Zero,
-            Length: MediaTime.FromSeconds(1),
-            Layer: layer,
-            Source: new ElementSource.EngineObject(() => new RectShape()))],
-            CancellationToken.None);
+        ElementAddResult result = await adder.AddAsync(
+            [
+                new ElementDescription(
+                    Start: MediaTime.Zero,
+                    Length: MediaTime.FromSeconds(1),
+                    Layer: layer,
+                    Source: new ElementSource.EngineObject(() => new RectShape())
+                ),
+            ],
+            CancellationToken.None
+        );
         Assert.That(result.IsSuccess, Is.True, result.Failure?.Message);
         HeadlessTestHelpers.Settle();
     }
@@ -7424,7 +7152,12 @@ public class VersionControlRestoreTests
         // The project root as a repository of its own.
         public RepositoryInfo Repository { get; }
 
-        public EditorService EditorService { get; } = new(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        public EditorService EditorService { get; } =
+            new(
+                new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+                TestShell.MainViewModel.AppServices,
+                TestShell.Sessions
+            );
 
         // The project stays open in the shell.
         public static async Task<FakeVersionControlSession> CreateAsync(string directoryName)
@@ -7440,20 +7173,30 @@ public class VersionControlRestoreTests
             await TestReset.ResetShellAsync();
             Project project = await CreateProjectForFakeVersionControlAsync(directoryName);
             await TestShell.Project.CloseProjectAsync();
-            return new FakeVersionControlSession(project, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
+            return new FakeVersionControlSession(
+                project,
+                new ProjectService(
+                    TestShell.Configuration.ViewConfig,
+                    TestShell.FontManager,
+                    TestShell.Notifications,
+                    TestShell.Sessions
+                )
+            );
         }
 
         public VersionControlCoordinator Start(
             VersionControlConfig config,
             Func<RepositoryInfo?, IProjectVersionControlBackend> serviceFactory,
-            GitInstallationLocator? installationLocator = null)
+            GitInstallationLocator? installationLocator = null
+        )
         {
             _coordinator = new VersionControlCoordinator(
                 ProjectService,
                 EditorService,
                 config,
                 installationLocator,
-                serviceFactory);
+                serviceFactory
+            );
             return _coordinator;
         }
 
@@ -7473,8 +7216,7 @@ public class VersionControlRestoreTests
         private int _startCount;
         private int _cancellationCount;
 
-        public TaskCompletionSource ProbeStarted { get; } = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ProbeStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public int StartCount => Volatile.Read(ref _startCount);
 
@@ -7482,7 +7224,8 @@ public class VersionControlRestoreTests
 
         public async Task<IReadOnlyList<string>> FindOnPathAsync(
             string executableName,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             Interlocked.Increment(ref _startCount);
             ProbeStarted.TrySetResult();
@@ -7507,7 +7250,8 @@ public class VersionControlRestoreTests
         public Task<GitProbeResult> RunAsync(
             string executablePath,
             IReadOnlyList<string> arguments,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             throw new InvalidOperationException("The blocking probe must not execute Git.");
         }
@@ -7521,9 +7265,7 @@ public class VersionControlRestoreTests
     {
         public bool IsInstalled { get; set; }
 
-        public Task<IReadOnlyList<string>> FindOnPathAsync(
-            string executableName,
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<string>> FindOnPathAsync(string executableName, CancellationToken cancellationToken)
         {
             IReadOnlyList<string> paths = IsInstalled ? ["/test/git"] : [];
             return Task.FromResult(paths);
@@ -7537,12 +7279,14 @@ public class VersionControlRestoreTests
         public Task<GitProbeResult> RunAsync(
             string executablePath,
             IReadOnlyList<string> arguments,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             return Task.FromResult(
                 arguments.SequenceEqual(["--version"])
                     ? new GitProbeResult(0, "git version 2.40.0", string.Empty)
-                    : new GitProbeResult(1, string.Empty, string.Empty));
+                    : new GitProbeResult(1, string.Empty, string.Empty)
+            );
         }
 
         public bool FileExists(string path) => false;
@@ -7550,14 +7294,11 @@ public class VersionControlRestoreTests
         public string? GetEnvironmentVariable(string name) => null;
     }
 
-    private sealed class ConfigurableGitInstallationProbe(string installedExecutablePath)
-        : IGitInstallationProbe
+    private sealed class ConfigurableGitInstallationProbe(string installedExecutablePath) : IGitInstallationProbe
     {
         private readonly string _installedExecutablePath = Path.GetFullPath(installedExecutablePath);
 
-        public Task<IReadOnlyList<string>> FindOnPathAsync(
-            string executableName,
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<string>> FindOnPathAsync(string executableName, CancellationToken cancellationToken)
         {
             return Task.FromResult<IReadOnlyList<string>>([]);
         }
@@ -7570,15 +7311,13 @@ public class VersionControlRestoreTests
         public Task<GitProbeResult> RunAsync(
             string executablePath,
             IReadOnlyList<string> arguments,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
-            bool installed = FilePathComparison.AreSameCanonicalPath(
-                _installedExecutablePath,
-                executablePath);
+            bool installed = FilePathComparison.AreSameCanonicalPath(_installedExecutablePath, executablePath);
             if (installed && arguments.SequenceEqual(["--version"]))
             {
-                return Task.FromResult(
-                    new GitProbeResult(0, "git version 2.40.0", string.Empty));
+                return Task.FromResult(new GitProbeResult(0, "git version 2.40.0", string.Empty));
             }
 
             return Task.FromResult(new GitProbeResult(1, string.Empty, string.Empty));
@@ -7599,8 +7338,8 @@ public class VersionControlRestoreTests
         public EditorPresentationRecorder(EditorService editorService, IEditorContext context)
         {
             _activitySubscription = editorService.LifecycleActivity.Subscribe(Activities.Add);
-            _editorSubscription = context.IsEnabled
-                .Skip(1)
+            _editorSubscription = context
+                .IsEnabled.Skip(1)
                 .Subscribe(enabled => EditorStates.Add((enabled, editorService.LifecycleActivity.Value)));
         }
 
@@ -7619,14 +7358,11 @@ public class VersionControlRestoreTests
     // its cancellation.
     private sealed class BlockingPrompt<T>
     {
-        private readonly TaskCompletionSource<T> _release =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<T> _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public TaskCompletionSource Started { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public TaskCompletionSource Cancelled { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public void Release(T answer) => _release.TrySetResult(answer);
 
@@ -7670,29 +7406,29 @@ public class VersionControlRestoreTests
 
         public EditorExtension Extension => SceneEditorExtension.Instance;
 
-        public IReactiveProperty<bool> IsEnabled { get; } =
-            new ReactivePropertySlim<bool>(true);
+        public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
         public T? FindToolTab<T>(Func<T, bool> condition)
-            where T : IToolContext
-            => default;
+            where T : IToolContext => default;
 
         public T? FindToolTab<T>()
-            where T : IToolContext
-            => default;
+            where T : IToolContext => default;
 
         public bool OpenToolTab(IToolContext item) => false;
 
-        public void CloseToolTab(IToolContext item)
-        {
-        }
+        public void CloseToolTab(IToolContext item) { }
     }
 
-    private sealed class SavableEditorContext(
-        CoreObject obj,
-        SaveOperation commands) : FakeEditorContext(obj), ISavableEditorContext
+    private sealed class SavableEditorContext(CoreObject obj, SaveOperation commands)
+        : FakeEditorContext(obj),
+            ISavableEditorContext
     {
         public ValueTask<bool> SaveAsync() => commands.SaveAsync();
     }
@@ -7701,7 +7437,8 @@ public class VersionControlRestoreTests
     private sealed class BlockingDisposeEditorContext(
         CoreObject obj,
         TaskCompletionSource disposeStarted,
-        Task releaseDispose) : FakeEditorContext(obj), IAsyncDisposable
+        Task releaseDispose
+    ) : FakeEditorContext(obj), IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {
@@ -7724,16 +7461,15 @@ public class VersionControlRestoreTests
         }
     }
 
-    private sealed class PullCycleTestBackend :
-        IProjectVersionControlBackend,
-        IProjectVersionControlTransaction
+    private sealed class PullCycleTestBackend : IProjectVersionControlBackend, IProjectVersionControlTransaction
     {
         private static readonly WorkspaceStatus DirtyStatus = new(
             "main",
             0,
             0,
             [new FileChange("dirty.txt", FileChangeStatus.Modified)],
-            HasConflicts: false);
+            HasConflicts: false
+        );
 
         private readonly RepositoryInfo? _discoveredRepository;
         private readonly Queue<CheckedOutBranchTip> _observedTips = new();
@@ -7753,7 +7489,8 @@ public class VersionControlRestoreTests
         public PullCycleTestBackend(
             RepositoryInfo? repository,
             RepositoryInfo? discoveredRepository,
-            CheckedOutBranchTip originalTip)
+            CheckedOutBranchTip originalTip
+        )
         {
             Repository = repository;
             _discoveredRepository = discoveredRepository;
@@ -7770,10 +7507,12 @@ public class VersionControlRestoreTests
 
         public RemoteOpResult PullResult { get; init; } = new RemoteOpResult.Failed("pull failed");
 
-        public PullPreflightResult PreflightResult { get; init; } = new(
-            new RemoteOpResult.Success(),
-            RequiresTransition: true,
-            UpstreamCommit: "2222222222222222222222222222222222222222");
+        public PullPreflightResult PreflightResult { get; init; } =
+            new(
+                new RemoteOpResult.Success(),
+                RequiresTransition: true,
+                UpstreamCommit: "2222222222222222222222222222222222222222"
+            );
 
         public TaskCompletionSource? PreflightStarted { get; init; }
 
@@ -7793,13 +7532,11 @@ public class VersionControlRestoreTests
 
         public Action<SnapshotKind>? CommitAllObserver { get; init; }
 
-        public CommitResult RestoreProjectTreeResult { get; set; } =
-            new CommitResult.NoChanges();
+        public CommitResult RestoreProjectTreeResult { get; set; } = new CommitResult.NoChanges();
 
         public Exception? RestoreProjectTreeFailure { get; set; }
 
-        public IReadOnlyList<BranchInfo> Branches { get; init; } =
-            [new BranchInfo("main", true)];
+        public IReadOnlyList<BranchInfo> Branches { get; init; } = [new BranchInfo("main", true)];
 
         public TaskCompletionSource? EnsureHygieneStarted { get; init; }
 
@@ -7939,31 +7676,22 @@ public class VersionControlRestoreTests
                 return AvailabilityOverride(cancellationToken);
             }
 
-            return Task.FromResult(new GitAvailability(
-                GitAvailabilityState.Installed,
-                "git",
-                new Version(2, 40),
-                LfsInstalled: false));
-        }
-
-        public Task<RepositoryInfo?> DiscoverRepositoryAsync(
-            string projectRoot,
-            CancellationToken cancellationToken)
-        {
             return Task.FromResult(
-                DiscoverRepositoryOverride?.Invoke(projectRoot) ?? _discoveredRepository);
+                new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 40), LfsInstalled: false)
+            );
         }
 
-        public Task<bool> HasVersionTrackingOptInAsync(
-            RepositoryInfo repository,
-            CancellationToken cancellationToken)
+        public Task<RepositoryInfo?> DiscoverRepositoryAsync(string projectRoot, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(DiscoverRepositoryOverride?.Invoke(projectRoot) ?? _discoveredRepository);
+        }
+
+        public Task<bool> HasVersionTrackingOptInAsync(RepositoryInfo repository, CancellationToken cancellationToken)
         {
             return Task.FromResult(HasVersionTrackingOptIn);
         }
 
-        public Task<bool> HasCheckedOutCommitAsync(
-            RepositoryInfo repository,
-            CancellationToken cancellationToken)
+        public Task<bool> HasCheckedOutCommitAsync(RepositoryInfo repository, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _hasCheckedOutCommitCalls);
             return Task.FromResult(HasCheckedOutCommit);
@@ -7999,19 +7727,16 @@ public class VersionControlRestoreTests
             return Task.FromResult(Status);
         }
 
-        public Task<CheckedOutBranchTip> GetCheckedOutBranchTipAsync(
-            CancellationToken cancellationToken)
+        public Task<CheckedOutBranchTip> GetCheckedOutBranchTipAsync(CancellationToken cancellationToken)
         {
-            return Task.FromResult(
-                _observedTips.TryDequeue(out CheckedOutBranchTip? tip)
-                    ? tip
-                    : _originalTip);
+            return Task.FromResult(_observedTips.TryDequeue(out CheckedOutBranchTip? tip) ? tip : _originalTip);
         }
 
         public async Task<PullPreflightResult> PreflightPullAsync(
             CheckedOutBranchTip expectedCurrent,
             CancellationToken cancellationToken,
-            IProgress<string>? progress)
+            IProgress<string>? progress
+        )
         {
             PreflightCalls++;
             PreflightStarted?.TrySetResult();
@@ -8030,7 +7755,8 @@ public class VersionControlRestoreTests
 
         public async Task<RemoteOpResult> PullFastForwardAsync(
             string upstreamCommit,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             PullCalls++;
             LastPulledCommit = upstreamCommit;
@@ -8044,27 +7770,28 @@ public class VersionControlRestoreTests
 
         public Task<RemoteOpResult> AdoptCombinedHistoryAsync(
             CombinedHistoryAdoption adoption,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
         public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
             string sha,
             bool fetch,
             IProgress<string>? progress,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
-        public Task CombineHistoryAsync(string sha, CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+        public Task CombineHistoryAsync(string sha, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public Task<RemoteOpResult> PublishCombinedHistoryAsync(
             IProgress<string>? progress,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
         public async Task<TResult> ExecuteExclusiveAsync<TResult>(
             Func<IProjectVersionControlTransaction, Task<TResult>> operation,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             await _exclusiveGate.WaitAsync(cancellationToken);
             try
@@ -8079,9 +7806,7 @@ public class VersionControlRestoreTests
             }
         }
 
-        public async Task InitializeAsync(
-            InitOptions options,
-            CancellationToken cancellationToken)
+        public async Task InitializeAsync(InitOptions options, CancellationToken cancellationToken)
         {
             RecordBackendCall();
             InitializeCalls++;
@@ -8109,16 +7834,17 @@ public class VersionControlRestoreTests
             }
         }
 
-        public Task CheckManualCommitBeforeSaveAsync(bool interactive, CancellationToken cancellationToken)
-            => Task.CompletedTask;
+        public Task CheckManualCommitBeforeSaveAsync(bool interactive, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
 
-        public Task<CommitResult> CommitNonInteractiveAsync(string message, CancellationToken cancellationToken)
-            => CommitAllAsync(message, SnapshotKind.Manual, cancellationToken);
+        public Task<CommitResult> CommitNonInteractiveAsync(string message, CancellationToken cancellationToken) =>
+            CommitAllAsync(message, SnapshotKind.Manual, cancellationToken);
 
         public async Task<CommitResult> CommitAllAsync(
             string message,
             SnapshotKind kind,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             RecordBackendCall();
             Interlocked.Increment(ref _commitAllCalls);
@@ -8153,7 +7879,8 @@ public class VersionControlRestoreTests
             string sourceCommit,
             string message,
             SnapshotKind kind,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             RestoreProjectTreeCalls.Add((sourceCommit, kind));
             if (RestoreProjectTreeFailure is not null && kind == SnapshotKind.Restore)
@@ -8167,13 +7894,14 @@ public class VersionControlRestoreTests
         public Task<bool> RevisionContainsProjectFileAsync(
             string sha,
             string projectFile,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             return Task.FromResult(true);
         }
 
-        public Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
-            => SetRemoteAsync(remote.Url, cancellationToken);
+        public Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken) =>
+            SetRemoteAsync(remote.Url, cancellationToken);
 
         public Task SetRemoteAsync(string url, CancellationToken cancellationToken)
         {
@@ -8185,12 +7913,10 @@ public class VersionControlRestoreTests
 
         public Task? PushRelease { get; init; }
 
-        public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+        public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
-        public async Task<RemoteOpResult> PushAsync(
-            IProgress<string>? progress,
-            CancellationToken cancellationToken)
+        public async Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken)
         {
             PushStarted?.TrySetResult();
             if (PushRelease is not null)
@@ -8201,9 +7927,7 @@ public class VersionControlRestoreTests
             return new RemoteOpResult.Success();
         }
 
-        public Task SetLocalIdentityAsync(
-            GitIdentity identity,
-            CancellationToken cancellationToken)
+        public Task SetLocalIdentityAsync(GitIdentity identity, CancellationToken cancellationToken)
         {
             RecordBackendCall();
             SetLocalIdentityCalls++;
@@ -8211,8 +7935,7 @@ public class VersionControlRestoreTests
             return Task.CompletedTask;
         }
 
-        public async Task<CommitResult?> RetireAsync(
-            ProjectVersionControlFinalSnapshot? finalSnapshot)
+        public async Task<CommitResult?> RetireAsync(ProjectVersionControlFinalSnapshot? finalSnapshot)
         {
             await _exclusiveGate.WaitAsync();
             try
@@ -8235,62 +7958,43 @@ public class VersionControlRestoreTests
             }
         }
 
-        public Task<IReadOnlyList<CommitInfo>> GetHistoryAsync(
-            int skip,
-            int take,
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<CommitInfo>> GetHistoryAsync(int skip, int take, CancellationToken cancellationToken)
         {
             return Task.FromResult<IReadOnlyList<CommitInfo>>([]);
         }
 
-        public Task<IReadOnlyList<FileChange>> GetCommitFilesAsync(
-            string sha,
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<FileChange>> GetCommitFilesAsync(string sha, CancellationToken cancellationToken)
         {
             return Task.FromResult<IReadOnlyList<FileChange>>([]);
         }
 
-        public Task<string> GetDiffAsync(
-            string sha,
-            string? path,
-            CancellationToken cancellationToken)
+        public Task<string> GetDiffAsync(string sha, string? path, CancellationToken cancellationToken)
         {
             return Task.FromResult(string.Empty);
         }
 
-        public Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(CancellationToken cancellationToken)
         {
             GetBranchesCalls++;
             return Task.FromResult(
-                _branchSnapshots.TryDequeue(out IReadOnlyList<BranchInfo>? branches)
-                    ? branches
-                    : Branches);
+                _branchSnapshots.TryDequeue(out IReadOnlyList<BranchInfo>? branches) ? branches : Branches
+            );
         }
 
-        public Task<IReadOnlyList<RemoteInfo>> GetRemotesAsync(
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<RemoteInfo>> GetRemotesAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult<IReadOnlyList<RemoteInfo>>([]);
         }
 
-        public Task<bool> CanCreateBranchAsync(
-            string name,
-            CancellationToken cancellationToken)
+        public Task<bool> CanCreateBranchAsync(string name, CancellationToken cancellationToken)
         {
             CanCreateBranchCalls++;
-            return Task.FromResult(
-                _canCreateBranchResults.TryDequeue(out bool canCreate)
-                    ? canCreate
-                    : true);
+            return Task.FromResult(_canCreateBranchResults.TryDequeue(out bool canCreate) ? canCreate : true);
         }
 
         public string? LastBranchStartPoint { get; private set; }
 
-        public Task CreateBranchAsync(
-            string name,
-            string startPoint,
-            CancellationToken cancellationToken)
+        public Task CreateBranchAsync(string name, string startPoint, CancellationToken cancellationToken)
         {
             CreateBranchCalls++;
             LastBranchStartPoint = startPoint;
@@ -8299,15 +8003,12 @@ public class VersionControlRestoreTests
 
         public IReadOnlyList<string> TrackedReservedPaths { get; init; } = [];
 
-        public Task<IReadOnlyList<string>> GetTrackedReservedPathsAsync(
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<string>> GetTrackedReservedPathsAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(TrackedReservedPaths);
         }
 
-        public Task UntrackReservedPathsAsync(
-            IReadOnlyList<string> reservedPaths,
-            CancellationToken cancellationToken)
+        public Task UntrackReservedPathsAsync(IReadOnlyList<string> reservedPaths, CancellationToken cancellationToken)
         {
             return Task.CompletedTask;
         }
@@ -8323,7 +8024,8 @@ public class VersionControlRestoreTests
             string sha,
             LfsPrefetchScope scope,
             CancellationToken cancellationToken,
-            IProgress<string>? progress)
+            IProgress<string>? progress
+        )
         {
             PrefetchCommitLfsCalls++;
             LastPrefetchedCommit = sha;

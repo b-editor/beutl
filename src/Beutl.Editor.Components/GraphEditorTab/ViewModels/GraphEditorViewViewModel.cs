@@ -1,13 +1,10 @@
 ﻿using System.Collections;
 using System.Collections.Specialized;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-
 using Beutl.Animation;
-
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.GraphEditorTab.ViewModels;
@@ -27,15 +24,16 @@ public sealed class GraphEditorViewViewModel : IDisposable
         GraphEditorViewModel parent,
         string viewName,
         ConvertToDelegate convertTo,
-        TryConvertFromDelegate convertFrom)
+        TryConvertFromDelegate convertFrom
+    )
     {
         Parent = parent;
         Name = viewName;
         _convertTo = convertTo;
         _convertFrom = convertFrom;
         // Worked out once per selection change rather than by every key, and only while the clip is not editable.
-        CanDeleteSelection = Observable.FromEventPattern(
-                handler => SelectionChanged += handler, handler => SelectionChanged -= handler)
+        CanDeleteSelection = Observable
+            .FromEventPattern(handler => SelectionChanged += handler, handler => SelectionChanged -= handler)
             .Select(_ => true)
             .StartWith(true)
             .CombineLatest(parent.CanEdit, (_, editable) => editable || parent.CanDeleteKeyFrames(_selectedKeyFrames))
@@ -45,12 +43,15 @@ public sealed class GraphEditorViewViewModel : IDisposable
         AddKeyFrames();
         Parent.Animation.KeyFrames.CollectionChanged += OnKeyFramesCollectionChanged;
 
-        IsSelected = parent.SelectedView.Select(x => x == this)
+        IsSelected = parent
+            .SelectedView.Select(x => x == this)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         _specifiedColor = new ImmutableSolidColorBrush(GetChannelColor(viewName));
-        Stroke = Observable.ReturnThenNever<IBrush?>(_specifiedColor).ToReadOnlyReactivePropertySlim()
+        Stroke = Observable
+            .ReturnThenNever<IBrush?>(_specifiedColor)
+            .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
     }
 
@@ -60,30 +61,32 @@ public sealed class GraphEditorViewViewModel : IDisposable
 
     public string DisplayName => GetDisplayName(Name);
 
-    internal static string GetDisplayName(string name) => name switch
-    {
-        "Self" => Strings.GraphValue,
-        "Width" => Strings.Width,
-        "Height" => Strings.Height,
-        "Red" => Strings.Red,
-        "Green" => Strings.Green,
-        "Blue" => Strings.Blue,
-        "Alpha" => Strings.GraphAlpha,
-        _ => name
-    };
+    internal static string GetDisplayName(string name) =>
+        name switch
+        {
+            "Self" => Strings.GraphValue,
+            "Width" => Strings.Width,
+            "Height" => Strings.Height,
+            "Red" => Strings.Red,
+            "Green" => Strings.Green,
+            "Blue" => Strings.Blue,
+            "Alpha" => Strings.GraphAlpha,
+            _ => name,
+        };
 
     // A channel's curve and its row in the graph editor's tree share its color.
-    internal static Color GetChannelColor(string name) => name switch
-    {
-        "Red" => Colors.Red,
-        "Green" => Colors.Green,
-        "Blue" => Colors.Blue,
-        "Alpha" => Colors.White,
-        "Y" or "Height" => Color.Parse("#56B88B"),
-        "Z" => Color.Parse("#619FEF"),
-        "W" => Color.Parse("#BE83E8"),
-        _ => Color.Parse("#E87070")
-    };
+    internal static Color GetChannelColor(string name) =>
+        name switch
+        {
+            "Red" => Colors.Red,
+            "Green" => Colors.Green,
+            "Blue" => Colors.Blue,
+            "Alpha" => Colors.White,
+            "Y" or "Height" => Color.Parse("#56B88B"),
+            "Z" => Color.Parse("#619FEF"),
+            "W" => Color.Parse("#BE83E8"),
+            _ => Color.Parse("#E87070"),
+        };
 
     public ReadOnlyReactivePropertySlim<bool> IsSelected { get; }
 
@@ -130,18 +133,21 @@ public sealed class GraphEditorViewViewModel : IDisposable
 
     public void GetGraphRange(ref double min, ref double max, bool selectionOnly = false)
     {
-        double low = double.PositiveInfinity, high = double.NegativeInfinity;
+        double low = double.PositiveInfinity,
+            high = double.NegativeInfinity;
         for (int i = 0; i < KeyFrames.Count; i++)
         {
             var item = KeyFrames[i];
             if (!selectionOnly || item.IsSelected.Value)
             {
                 double value = Parent.IsSpeedGraph.Value
-                    ? GraphEditorCurveMath.KeyVelocity(item) : ConvertToDouble(item.Model.Value);
+                    ? GraphEditorCurveMath.KeyVelocity(item)
+                    : ConvertToDouble(item.Model.Value);
                 low = Math.Min(low, value);
                 high = Math.Max(high, value);
             }
-            if (i == 0 || selectionOnly && (!item.IsSelected.Value || !KeyFrames[i - 1].IsSelected.Value)) continue;
+            if (i == 0 || selectionOnly && (!item.IsSelected.Value || !KeyFrames[i - 1].IsSelected.Value))
+                continue;
             var previous = KeyFrames[i - 1].Model;
             double start = ConvertToDouble(previous.Value);
             double difference = ConvertToDouble(item.Model.Value) - start;
@@ -150,7 +156,12 @@ public sealed class GraphEditorViewViewModel : IDisposable
                 double duration = (item.Model.KeyTime.Value - previous.KeyTime.Value).ToSeconds();
                 for (int sample = 0; sample <= 128; sample++)
                 {
-                    double velocity = GraphEditorCurveMath.Velocity(item.Model.Easing.Value, sample / 128d, difference, duration);
+                    double velocity = GraphEditorCurveMath.Velocity(
+                        item.Model.Easing.Value,
+                        sample / 128d,
+                        difference,
+                        duration
+                    );
                     low = Math.Min(low, velocity);
                     high = Math.Max(high, velocity);
                 }
@@ -173,7 +184,12 @@ public sealed class GraphEditorViewViewModel : IDisposable
 
     // Conservative bounds cover peaks between samples. Only easings that cannot provide them are sampled.
     private static void AddEasingRange(
-        Beutl.Animation.Easings.Easing easing, double start, double difference, ref double low, ref double high)
+        Beutl.Animation.Easings.Easing easing,
+        double start,
+        double difference,
+        ref double low,
+        ref double high
+    )
     {
         if (easing.TryGetOutputRange(out float easeMin, out float easeMax))
         {
@@ -187,7 +203,8 @@ public sealed class GraphEditorViewViewModel : IDisposable
         for (int sample = 0; sample <= 128; sample++)
         {
             float eased = easing.Ease(sample / 128f);
-            if (!float.IsFinite(eased)) continue;
+            if (!float.IsFinite(eased))
+                continue;
             double value = start + eased * difference;
             low = Math.Min(low, value);
             high = Math.Max(high, value);
@@ -301,7 +318,8 @@ public sealed class GraphEditorViewViewModel : IDisposable
             case NotifyCollectionChangedAction.Move:
             case NotifyCollectionChangedAction.Replace:
                 if (e.Action == NotifyCollectionChangedAction.Replace)
-                    foreach (IKeyFrame item in e.OldItems!) selectionChanged |= _selectedKeyFrames.Remove(item);
+                    foreach (IKeyFrame item in e.OldItems!)
+                        selectionChanged |= _selectedKeyFrames.Remove(item);
                 RemoveKeyFrames(e.OldStartingIndex, e.OldItems!.Count);
                 InsertKeyFrames(e.NewStartingIndex, e.NewItems!);
                 break;
@@ -320,13 +338,15 @@ public sealed class GraphEditorViewViewModel : IDisposable
                 break;
         }
         SelectionCount.Value = _selectedKeyFrames.Count;
-        if (selectionChanged) SelectionChanged?.Invoke(this, EventArgs.Empty);
+        if (selectionChanged)
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void Dispose()
     {
         Parent.Animation.KeyFrames.CollectionChanged -= OnKeyFramesCollectionChanged;
-        foreach (var item in KeyFrames) item.Dispose();
+        foreach (var item in KeyFrames)
+            item.Dispose();
         SelectionCount.Dispose();
         _disposables.Dispose();
     }

@@ -18,19 +18,27 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
             nameof(Value),
             o => o.Value,
             (o, v) => o.Value = v,
-            defaultBindingMode: BindingMode.TwoWay);
+            defaultBindingMode: BindingMode.TwoWay
+        );
 
-    public static readonly StyledProperty<bool> IsLivePreviewEnabledProperty =
-        AvaloniaProperty.Register<ColorPickerEditorBase<TColor, TPicker, TFlyout>, bool>(nameof(IsLivePreviewEnabled));
+    public static readonly StyledProperty<bool> IsLivePreviewEnabledProperty = AvaloniaProperty.Register<
+        ColorPickerEditorBase<TColor, TPicker, TFlyout>,
+        bool
+    >(nameof(IsLivePreviewEnabled));
 
-    public static readonly DirectProperty<ColorPickerEditorBase<TColor, TPicker, TFlyout>, IBrush> PreviewBrushProperty =
-        AvaloniaProperty.RegisterDirect<ColorPickerEditorBase<TColor, TPicker, TFlyout>, IBrush>(
-            nameof(PreviewBrush), o => o.PreviewBrush);
+    public static readonly DirectProperty<
+        ColorPickerEditorBase<TColor, TPicker, TFlyout>,
+        IBrush
+    > PreviewBrushProperty = AvaloniaProperty.RegisterDirect<ColorPickerEditorBase<TColor, TPicker, TFlyout>, IBrush>(
+        nameof(PreviewBrush),
+        o => o.PreviewBrush
+    );
 
     private TFlyout? _flyout;
 
     private bool _flyoutActive;
     private bool _hasColorEdit;
+
     // The picker's last color: the one it opened with, then each one it reported.
     private TColor _pickerColor = default!;
     private Button? _button;
@@ -84,7 +92,8 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
     // Puts a color in the picker without it counting as the user's edit when the picker reports it back.
     private protected void ShowColorInFlyout(TColor color)
     {
-        if (_flyout == null) return;
+        if (_flyout == null)
+            return;
         _pickerColor = color;
         SetFlyoutColor(_flyout, color);
     }
@@ -127,7 +136,8 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
         if (_flyout != null)
         {
             // It closes with the editor, and closing it confirms what it previewed.
-            if (_flyout.IsOpen) _flyout.Hide();
+            if (_flyout.IsOpen)
+                _flyout.Hide();
             _flyout.Closed -= OnFlyoutClosed;
             _flyout.Confirmed -= OnFlyoutConfirmed;
         }
@@ -135,7 +145,8 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
 
     private void OnButtonClick(object? sender, RoutedEventArgs e)
     {
-        if (_flyout == null) return;
+        if (_flyout == null)
+            return;
         // The picker does not light-dismiss, so the button that opened it closes it again.
         if (_flyout.IsOpen)
         {

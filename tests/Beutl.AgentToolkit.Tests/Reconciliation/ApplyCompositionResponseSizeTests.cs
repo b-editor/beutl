@@ -24,23 +24,45 @@ public sealed class ApplyCompositionResponseSizeTests
     // The members of the result, as ApplyEditResponseSizeTests lists them for apply_edit.
     private static readonly string[] s_fullMembers =
     [
-        "valid", "operations", "changeCount", "validationStatuses", "validationCount",
-        "createdIds", "createdIdCount", "changes", "validation", "appliedChangeSet",
+        "valid",
+        "operations",
+        "changeCount",
+        "validationStatuses",
+        "validationCount",
+        "createdIds",
+        "createdIdCount",
+        "changes",
+        "validation",
+        "appliedChangeSet",
     ];
 
     private static readonly string[] s_quietMembers =
     [
-        "valid", "operations", "changeCount", "validationStatuses", "validationCount", "createdIds", "createdIdCount",
+        "valid",
+        "operations",
+        "changeCount",
+        "validationStatuses",
+        "validationCount",
+        "createdIds",
+        "createdIdCount",
     ];
 
     private static readonly string[] s_summaryMembers =
     [
-        "valid", "operations", "changeCount", "validationStatuses", "validationCount",
-        "createdIds", "createdIdCount", "warnings", "firstChanges", "hint",
+        "valid",
+        "operations",
+        "changeCount",
+        "validationStatuses",
+        "validationCount",
+        "createdIds",
+        "createdIdCount",
+        "warnings",
+        "firstChanges",
+        "hint",
     ];
 
-    private static IEnumerable<string> Templates
-        => new CompositionTemplateCatalog().List(null, "templates").Compositions.Select(composition => composition.Name);
+    private static IEnumerable<string> Templates =>
+        new CompositionTemplateCatalog().List(null, "templates").Compositions.Select(composition => composition.Name);
 
     [Test]
     public void A_composition_returns_a_summary_and_is_applied_in_full()
@@ -48,8 +70,9 @@ public sealed class ApplyCompositionResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (JsonObject value, JsonObject result, int length) = Read(session.CreateEditTools().ApplyComposition(
-            name: Template, seed: "summary-seed"));
+        (JsonObject value, JsonObject result, int length) = Read(
+            session.CreateEditTools().ApplyComposition(name: Template, seed: "summary-seed")
+        );
 
         JsonArray createdIds = result["createdIds"]!.AsArray();
         JsonArray firstChanges = result["firstChanges"]!.AsArray();
@@ -65,12 +88,20 @@ public sealed class ApplyCompositionResponseSizeTests
             Assert.That(result["validationCount"]!.GetValue<int>(), Is.GreaterThan(0));
 
             // What the composition inserted itself, the Elements among it; what is nested in them is only counted.
-            Assert.That(createdIds, Has.Count.LessThanOrEqualTo(result["operations"]!["insert-child"]!.GetValue<int>()));
-            Assert.That(createdIds.Select(item => item!["id"]!.GetValue<string>()),
-                Is.SupersetOf(scene.Children.Select(element => element.Id.Value.ToString())));
+            Assert.That(
+                createdIds,
+                Has.Count.LessThanOrEqualTo(result["operations"]!["insert-child"]!.GetValue<int>())
+            );
+            Assert.That(
+                createdIds.Select(item => item!["id"]!.GetValue<string>()),
+                Is.SupersetOf(scene.Children.Select(element => element.Id.Value.ToString()))
+            );
             Assert.That(result["createdIdCount"]!.GetValue<int>(), Is.GreaterThan(createdIds.Count));
 
-            Assert.That(firstChanges, Has.Count.EqualTo(int.Parse(EditTools.SummaryChangeLimitText, CultureInfo.InvariantCulture)));
+            Assert.That(
+                firstChanges,
+                Has.Count.EqualTo(int.Parse(EditTools.SummaryChangeLimitText, CultureInfo.InvariantCulture))
+            );
             Assert.That(result["hint"]!.GetValue<string>(), Does.Contain("quiet:false"));
             // 281,750 characters before.
             Assert.That(length, Is.LessThan(8_000), $"{length} characters");
@@ -83,14 +114,18 @@ public sealed class ApplyCompositionResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (_, JsonObject result, int length) = Read(session.CreateEditTools().ApplyComposition(
-            name: Template, seed: "full-seed", quiet: false));
+        (_, JsonObject result, int length) = Read(
+            session.CreateEditTools().ApplyComposition(name: Template, seed: "full-seed", quiet: false)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.Select(pair => pair.Key), Is.EquivalentTo(s_fullMembers));
             Assert.That(result["changes"]!.AsArray(), Has.Count.EqualTo(result["changeCount"]!.GetValue<int>()));
-            Assert.That(result["appliedChangeSet"]!.AsArray(), Has.Count.EqualTo(result["changeCount"]!.GetValue<int>()));
+            Assert.That(
+                result["appliedChangeSet"]!.AsArray(),
+                Has.Count.EqualTo(result["changeCount"]!.GetValue<int>())
+            );
             Assert.That(result["validation"]!.AsArray(), Has.Count.EqualTo(result["validationCount"]!.GetValue<int>()));
             Assert.That(result["createdIds"]!.AsArray(), Has.Count.EqualTo(result["createdIdCount"]!.GetValue<int>()));
             Assert.That(length, Is.GreaterThan(EditTools.SummaryThresholdCharacters));
@@ -104,14 +139,21 @@ public sealed class ApplyCompositionResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (_, JsonObject result, _) = Read(session.CreateEditTools().ApplyComposition(
-            name: Template, seed: "quiet-seed", quiet: true));
+        (_, JsonObject result, _) = Read(
+            session.CreateEditTools().ApplyComposition(name: Template, seed: "quiet-seed", quiet: true)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.Select(pair => pair.Key), Is.EquivalentTo(s_quietMembers));
-            Assert.That(result["createdIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()), Has.All.Not.Empty);
-            Assert.That(result["createdIdCount"]!.GetValue<int>(), Is.GreaterThan(result["createdIds"]!.AsArray().Count));
+            Assert.That(
+                result["createdIds"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()),
+                Has.All.Not.Empty
+            );
+            Assert.That(
+                result["createdIdCount"]!.GetValue<int>(),
+                Is.GreaterThan(result["createdIds"]!.AsArray().Count)
+            );
         });
     }
 
@@ -122,8 +164,12 @@ public sealed class ApplyCompositionResponseSizeTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
-        (_, JsonObject without, int withoutLength) = Read(tools.ApplyComposition(name: Template, seed: "without-document"));
-        (_, JsonObject with, int withLength) = Read(tools.ApplyComposition(name: Template, seed: "with-document", includeDocument: true));
+        (_, JsonObject without, int withoutLength) = Read(
+            tools.ApplyComposition(name: Template, seed: "without-document")
+        );
+        (_, JsonObject with, int withLength) = Read(
+            tools.ApplyComposition(name: Template, seed: "with-document", includeDocument: true)
+        );
 
         Assert.Multiple(() =>
         {
@@ -162,7 +208,9 @@ public sealed class ApplyCompositionResponseSizeTests
         EditTools tools = session.CreateEditTools();
         ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(name: Template, seed: "plan-seed");
 
-        (_, JsonObject result, _) = Read(tools.ApplyComposition(planId: plan.Value!.PlanId, quiet: false, includeDocument: true));
+        (_, JsonObject result, _) = Read(
+            tools.ApplyComposition(planId: plan.Value!.PlanId, quiet: false, includeDocument: true)
+        );
 
         Assert.That(result.Select(pair => pair.Key), Is.EquivalentTo(s_fullMembers.Append("document")));
     }
@@ -174,7 +222,9 @@ public sealed class ApplyCompositionResponseSizeTests
         Scene scene = TestWorkspace.CreateScene();
         using var session = new AgentToolkitTestSession(scene);
 
-        (_, JsonObject result, int length) = Read(session.CreateEditTools().ApplyComposition(name: name, seed: "template-seed"));
+        (_, JsonObject result, int length) = Read(
+            session.CreateEditTools().ApplyComposition(name: name, seed: "template-seed")
+        );
 
         Assert.Multiple(() =>
         {
@@ -190,20 +240,26 @@ public sealed class ApplyCompositionResponseSizeTests
     public async Task A_client_gets_the_summary_unless_it_sets_quiet()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
-        CallToolResult create = await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(workspace, "composition.bep"),
-            ["width"] = 320,
-            ["height"] = 180,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:30",
-        });
+        CallToolResult create = await client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(workspace, "composition.bep"),
+                ["width"] = 320,
+                ["height"] = 180,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:30",
+            }
+        );
         Assert.That(create.IsError, Is.Not.True);
 
-        McpClientTool applyComposition = (await client.ListToolsAsync()).Single(tool => tool.Name == "apply_composition");
+        McpClientTool applyComposition = (await client.ListToolsAsync()).Single(tool =>
+            tool.Name == "apply_composition"
+        );
         JsonElement schema = applyComposition.JsonSchema;
         string[] required = schema.TryGetProperty("required", out JsonElement requiredNames)
             ? [.. requiredNames.EnumerateArray().Select(name => name.GetString()!)]
@@ -211,14 +267,16 @@ public sealed class ApplyCompositionResponseSizeTests
 
         // Five applications, one for every way a client may pass quiet and includeDocument.
         var results = new Dictionary<string, JsonObject>();
-        foreach ((string label, Dictionary<string, object?> extra) in new (string, Dictionary<string, object?>)[]
-                 {
-                     ("omitted", []),
-                     ("null", new() { ["quiet"] = null }),
-                     ("false", new() { ["quiet"] = false }),
-                     ("true", new() { ["quiet"] = true }),
-                     ("document", new() { ["includeDocument"] = true }),
-                 })
+        foreach (
+            (string label, Dictionary<string, object?> extra) in new (string, Dictionary<string, object?>)[]
+            {
+                ("omitted", []),
+                ("null", new() { ["quiet"] = null }),
+                ("false", new() { ["quiet"] = false }),
+                ("true", new() { ["quiet"] = true }),
+                ("document", new() { ["includeDocument"] = true }),
+            }
+        )
         {
             var arguments = new Dictionary<string, object?> { ["name"] = Template, ["seed"] = label };
             foreach (KeyValuePair<string, object?> pair in extra)
@@ -242,7 +300,10 @@ public sealed class ApplyCompositionResponseSizeTests
             Assert.That(results["null"].Select(pair => pair.Key), Is.EquivalentTo(s_summaryMembers));
             Assert.That(results["false"].Select(pair => pair.Key), Is.EquivalentTo(s_fullMembers));
             Assert.That(results["true"].Select(pair => pair.Key), Is.EquivalentTo(s_quietMembers));
-            Assert.That(results["document"].Select(pair => pair.Key), Is.EquivalentTo(s_summaryMembers.Append("document")));
+            Assert.That(
+                results["document"].Select(pair => pair.Key),
+                Is.EquivalentTo(s_summaryMembers.Append("document"))
+            );
         });
     }
 
@@ -251,8 +312,12 @@ public sealed class ApplyCompositionResponseSizeTests
     {
         MethodInfo method = typeof(EditTools).GetMethod(nameof(EditTools.ApplyComposition))!;
         string description = method.GetCustomAttribute<DescriptionAttribute>()!.Description;
-        string Describe(string parameter) => method.GetParameters().Single(item => item.Name == parameter)
-            .GetCustomAttribute<DescriptionAttribute>()!.Description;
+        string Describe(string parameter) =>
+            method
+                .GetParameters()
+                .Single(item => item.Name == parameter)
+                .GetCustomAttribute<DescriptionAttribute>()!
+                .Description;
 
         Assert.Multiple(() =>
         {

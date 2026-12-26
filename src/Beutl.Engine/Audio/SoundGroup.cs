@@ -45,15 +45,23 @@ public sealed partial class SoundGroup : Sound, IFlowInputOperator, INestedInput
             if (original.TimeRange.Value.Start < TimeRange.Value.Start)
             {
                 PassThroughOutsideGroup(
-                    context, original, child,
-                    original.TimeRange.Value.Start, TimeRange.Value.Start - original.TimeRange.Value.Start);
+                    context,
+                    original,
+                    child,
+                    original.TimeRange.Value.Start,
+                    TimeRange.Value.Start - original.TimeRange.Value.Start
+                );
             }
 
             if (original.TimeRange.Value.End > TimeRange.Value.End)
             {
                 PassThroughOutsideGroup(
-                    context, original, child,
-                    TimeRange.Value.End, original.TimeRange.Value.End - TimeRange.Value.End);
+                    context,
+                    original,
+                    child,
+                    TimeRange.Value.End,
+                    original.TimeRange.Value.End - TimeRange.Value.End
+                );
             }
         }
 
@@ -115,7 +123,8 @@ public sealed partial class SoundGroup : Sound, IFlowInputOperator, INestedInput
         Sound original,
         Sound.Resource child,
         MediaTime start,
-        MediaTime duration)
+        MediaTime duration
+    )
     {
         foreach (var outputNode in ComposeChildInto(context, original, child))
         {

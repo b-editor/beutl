@@ -29,8 +29,14 @@ public sealed class AgentProjectInstructionsTests
 
         await instructions.SaveAsync("- Titles are white\r\n- ロゴは動かさない\n\n", importIntoClaudeFile: false);
 
-        Assert.That(File.ReadAllBytes(Path.Combine(Folder, "AGENTS.md")), Is.EqualTo("- Titles are white\n- ロゴは動かさない\n"u8.ToArray()));
-        Assert.That((await AgentProjectInstructions.LoadAsync(Project)).Text, Is.EqualTo("- Titles are white\n- ロゴは動かさない\n"));
+        Assert.That(
+            File.ReadAllBytes(Path.Combine(Folder, "AGENTS.md")),
+            Is.EqualTo("- Titles are white\n- ロゴは動かさない\n"u8.ToArray())
+        );
+        Assert.That(
+            (await AgentProjectInstructions.LoadAsync(Project)).Text,
+            Is.EqualTo("- Titles are white\n- ロゴは動かさない\n")
+        );
     }
 
     [Test]
@@ -42,7 +48,10 @@ public sealed class AgentProjectInstructionsTests
 
         await instructions.SaveAsync("# Rules\n- One\n- Two", importIntoClaudeFile: false);
 
-        Assert.That(File.ReadAllBytes(Path.Combine(Folder, "AGENTS.md")), Is.EqualTo("\uFEFF# Rules\r\n- One\r\n- Two\r\n"u8.ToArray()));
+        Assert.That(
+            File.ReadAllBytes(Path.Combine(Folder, "AGENTS.md")),
+            Is.EqualTo("\uFEFF# Rules\r\n- One\r\n- Two\r\n"u8.ToArray())
+        );
     }
 
     [Test]
@@ -65,7 +74,10 @@ public sealed class AgentProjectInstructionsTests
     public void A_file_in_another_encoding_is_not_opened_as_saving_it_would_ruin_it()
     {
         File.WriteAllBytes(Path.Combine(Folder, "AGENTS.md"), [0x83, 0x89, 0x83, 0x78]);
-        Assert.That(async () => await AgentProjectInstructions.LoadAsync(Project), Throws.InstanceOf<DecoderFallbackException>());
+        Assert.That(
+            async () => await AgentProjectInstructions.LoadAsync(Project),
+            Throws.InstanceOf<DecoderFallbackException>()
+        );
     }
 
     // As Claude Code 2.1.355 has it: any CLAUDE.md with a text, in the folder or above, keeps it from reading AGENTS.md, unless
@@ -86,7 +98,10 @@ public sealed class AgentProjectInstructionsTests
     [TestCase(false, "../../CLAUDE.md", "@Videos/Opener/AGENTS.md")]
     [TestCase(false, "../../CLAUDE.md", "Use Japanese", "CLAUDE.md", "@AGENTS.md")]
     [TestCase(true, "CLAUDE.local.md", "@AGENTS.md")]
-    public async Task Claude_code_reads_its_own_files_instead_unless_one_imports_the_instructions(bool isHidden, params string[] files)
+    public async Task Claude_code_reads_its_own_files_instead_unless_one_imports_the_instructions(
+        bool isHidden,
+        params string[] files
+    )
     {
         for (int i = 0; i < files.Length; i += 2)
             Write(files[i], files[i + 1]);
@@ -108,7 +123,11 @@ public sealed class AgentProjectInstructionsTests
         AgentProjectInstructions instructions = await AgentProjectInstructions.LoadAsync(Project);
         Assert.That(instructions.IsHiddenFromClaudeCode, Is.False);
         await instructions.SaveAsync("- Two", importIntoClaudeFile: false);
-        Assert.That(File.ReadAllText(Path.Combine(Folder, "CLAUDE.md")), Is.EqualTo("- Two\n"), "The link has been replaced by a file.");
+        Assert.That(
+            File.ReadAllText(Path.Combine(Folder, "CLAUDE.md")),
+            Is.EqualTo("- Two\n"),
+            "The link has been replaced by a file."
+        );
     }
 
     [TestCase(null, "@AGENTS.md\n")]
@@ -141,8 +160,12 @@ public sealed class AgentProjectInstructionsTests
         string path = Path.Combine(Folder, "CLAUDE.md");
         File.WriteAllText(path, "Use Japanese\r\n", Encoding.Unicode);
         await (await AgentProjectInstructions.LoadAsync(Project)).SaveAsync("- One", importIntoClaudeFile: true);
-        Assert.That(File.ReadAllBytes(path), Is.EqualTo(
-            Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes("Use Japanese\r\n\r\n@AGENTS.md\r\n"))));
+        Assert.That(
+            File.ReadAllBytes(path),
+            Is.EqualTo(
+                Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes("Use Japanese\r\n\r\n@AGENTS.md\r\n"))
+            )
+        );
     }
 
     [Test]
@@ -152,8 +175,10 @@ public sealed class AgentProjectInstructionsTests
         // A folder in place of the file cannot be written to on any system, whoever tries.
         Directory.CreateDirectory(Path.Combine(Folder, "CLAUDE.md"));
         AgentProjectInstructions instructions = await AgentProjectInstructions.LoadAsync(Project);
-        Assert.That(async () => await instructions.SaveAsync("- Two", importIntoClaudeFile: true),
-            Throws.InstanceOf<UnauthorizedAccessException>().Or.InstanceOf<IOException>());
+        Assert.That(
+            async () => await instructions.SaveAsync("- Two", importIntoClaudeFile: true),
+            Throws.InstanceOf<UnauthorizedAccessException>().Or.InstanceOf<IOException>()
+        );
         Assert.That(File.ReadAllText(Path.Combine(Folder, "AGENTS.md")), Is.EqualTo("- One\n"));
     }
 

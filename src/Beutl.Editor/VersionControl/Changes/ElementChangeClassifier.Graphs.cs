@@ -37,8 +37,13 @@ internal sealed partial class ElementChangeClassifier
 
     private void CompareGraph(Frame frame, JsonObject oldGraph, JsonObject newGraph)
     {
-        foreach ((string name, string? oldKey, string? newKey)
-                 in PersistedMembers.PairMembers(oldGraph, newGraph, frame.OwnerType))
+        foreach (
+            (string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(
+                oldGraph,
+                newGraph,
+                frame.OwnerType
+            )
+        )
         {
             if (name is PersistedJson.IdKey or PersistedJson.TypeKey)
             {
@@ -47,20 +52,29 @@ internal sealed partial class ElementChangeClassifier
 
             JsonNode? oldNode = PersistedJson.Get(oldGraph, oldKey);
             JsonNode? newNode = PersistedJson.Get(newGraph, newKey);
-            if (name == NodesKey && oldNode is JsonArray oldNodes && newNode is JsonArray newNodes
-                && IsIdentityArray(oldNodes, newNodes))
+            if (
+                name == NodesKey
+                && oldNode is JsonArray oldNodes
+                && newNode is JsonArray newNodes
+                && IsIdentityArray(oldNodes, newNodes)
+            )
             {
                 CompareNodes(frame, oldNodes, newNodes);
             }
-            else if (name == ConnectionsKey && oldNode is JsonArray oldConnections && newNode is JsonArray newConnections
-                     && IsIdentityArray(oldConnections, newConnections))
+            else if (
+                name == ConnectionsKey
+                && oldNode is JsonArray oldConnections
+                && newNode is JsonArray newConnections
+                && IsIdentityArray(oldConnections, newConnections)
+            )
             {
                 CompareConnections(
                     frame,
                     oldConnections,
                     newConnections,
                     GetPortLabels(oldGraph[NodesKey] as JsonArray),
-                    GetPortLabels(newGraph[NodesKey] as JsonArray));
+                    GetPortLabels(newGraph[NodesKey] as JsonArray)
+                );
             }
             else
             {
@@ -101,9 +115,11 @@ internal sealed partial class ElementChangeClassifier
             }
 
             JsonObject oldNode = oldNodes[oldPosition].Item;
-            if (!PersistedJson.Equal(oldNode[PositionKey], node[PositionKey])
+            if (
+                !PersistedJson.Equal(oldNode[PositionKey], node[PositionKey])
                 || !PersistedJson.Equal(oldNode[EditorSizeKey], node[EditorSizeKey])
-                || !PersistedJson.Equal(oldNode[IsExpandedKey], node[IsExpandedKey]))
+                || !PersistedJson.Equal(oldNode[IsExpandedKey], node[IsExpandedKey])
+            )
             {
                 rearranged++;
             }
@@ -123,23 +139,31 @@ internal sealed partial class ElementChangeClassifier
 
         if (rearranged > 0)
         {
-            _items.Add(new ProjectChange(
-                ProjectChangeKind.NodeGraphChanged,
-                Strings.VersionChange_NodesRearranged,
-                frame.GetPath(null),
-                null,
-                null,
-                null,
-                frame.ObjectPath,
-                NodesKey,
-                Count: rearranged));
+            _items.Add(
+                new ProjectChange(
+                    ProjectChangeKind.NodeGraphChanged,
+                    Strings.VersionChange_NodesRearranged,
+                    frame.GetPath(null),
+                    null,
+                    null,
+                    null,
+                    frame.ObjectPath,
+                    NodesKey,
+                    Count: rearranged
+                )
+            );
         }
     }
 
     private void CompareNode(Frame frame, JsonObject oldNode, JsonObject newNode)
     {
-        foreach ((string name, string? oldKey, string? newKey)
-                 in PersistedMembers.PairMembers(oldNode, newNode, frame.OwnerType))
+        foreach (
+            (string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(
+                oldNode,
+                newNode,
+                frame.OwnerType
+            )
+        )
         {
             if (name is PersistedJson.IdKey or PersistedJson.TypeKey or PositionKey or EditorSizeKey or IsExpandedKey)
             {
@@ -168,11 +192,15 @@ internal sealed partial class ElementChangeClassifier
             return;
         }
 
-        if (!PersistedValues.Match(
-                oldSetter[ValueKey], newSetter[ValueKey], GetNodeMemberValueType(frame.OwnerType)))
+        if (!PersistedValues.Match(oldSetter[ValueKey], newSetter[ValueKey], GetNodeMemberValueType(frame.OwnerType)))
         {
             AddValueChange(
-                frame, SetterKey, oldSetter[ValueKey], newSetter[ValueKey], ProjectChangeKind.PropertyChanged);
+                frame,
+                SetterKey,
+                oldSetter[ValueKey],
+                newSetter[ValueKey],
+                ProjectChangeKind.PropertyChanged
+            );
         }
 
         Guid? animationId = PersistedJson.TryGetId(newAnimation, out Guid id) ? id : null;
@@ -181,16 +209,24 @@ internal sealed partial class ElementChangeClassifier
             OwnerType = PersistedType.Of(newAnimation, null).Type,
             ObjectPath = animationId is { } animationGuid ? [.. frame.ObjectPath, animationGuid] : frame.ObjectPath,
         };
-        foreach ((string name, string? oldKey, string? newKey)
-                 in PersistedMembers.PairMembers(oldAnimation, newAnimation, animationFrame.OwnerType))
+        foreach (
+            (string name, string? oldKey, string? newKey) in PersistedMembers.PairMembers(
+                oldAnimation,
+                newAnimation,
+                animationFrame.OwnerType
+            )
+        )
         {
             if (name is PersistedJson.IdKey or PersistedJson.TypeKey)
             {
                 continue;
             }
 
-            if (name == KeyFramesKey && PersistedJson.Get(oldAnimation, oldKey) is JsonArray oldKeyFrames
-                                     && PersistedJson.Get(newAnimation, newKey) is JsonArray newKeyFrames)
+            if (
+                name == KeyFramesKey
+                && PersistedJson.Get(oldAnimation, oldKey) is JsonArray oldKeyFrames
+                && PersistedJson.Get(newAnimation, newKey) is JsonArray newKeyFrames
+            )
             {
                 CompareKeyFrames(
                     frame,
@@ -199,12 +235,20 @@ internal sealed partial class ElementChangeClassifier
                     oldKeyFrames,
                     newKeyFrames,
                     GetTimeOrigin(oldAnimation, frame.OldAnchorStart),
-                    GetTimeOrigin(newAnimation, frame.NewAnchorStart));
+                    GetTimeOrigin(newAnimation, frame.NewAnchorStart)
+                );
             }
             else
             {
                 CompareMember(
-                    animationFrame, name, oldAnimation, oldKey, newAnimation, newKey, ProjectChangeKind.PropertyChanged);
+                    animationFrame,
+                    name,
+                    oldAnimation,
+                    oldKey,
+                    newAnimation,
+                    newKey,
+                    ProjectChangeKind.PropertyChanged
+                );
             }
         }
     }
@@ -216,7 +260,8 @@ internal sealed partial class ElementChangeClassifier
         JsonArray oldArray,
         JsonArray newArray,
         Dictionary<Guid, string> oldPorts,
-        Dictionary<Guid, string> newPorts)
+        Dictionary<Guid, string> newPorts
+    )
     {
         var (oldConnections, oldPositions) = IdentityItems.Of(oldArray);
         var (newConnections, newPositions) = IdentityItems.Of(newArray);
@@ -238,8 +283,10 @@ internal sealed partial class ElementChangeClassifier
             }
 
             JsonObject oldConnection = oldConnections[oldPosition].Item;
-            if (!PersistedJson.Equal(oldConnection[InputKey], connection[InputKey])
-                || !PersistedJson.Equal(oldConnection[OutputKey], connection[OutputKey]))
+            if (
+                !PersistedJson.Equal(oldConnection[InputKey], connection[InputKey])
+                || !PersistedJson.Equal(oldConnection[OutputKey], connection[OutputKey])
+            )
             {
                 AddConnection(Strings.VersionChange_DisconnectedFormat, frame, oldConnection, oldPorts);
                 AddConnection(Strings.VersionChange_ConnectedFormat, frame, connection, newPorts);
@@ -254,7 +301,8 @@ internal sealed partial class ElementChangeClassifier
             Format(format, GetObjectName(node, PersistedType.Of(node, null))),
             frame,
             null,
-            NodesKey);
+            NodesKey
+        );
     }
 
     private void AddConnection(string format, Frame frame, JsonObject connection, Dictionary<Guid, string> ports)
@@ -264,7 +312,8 @@ internal sealed partial class ElementChangeClassifier
             Format(format, GetPortLabel(connection[OutputKey], ports), GetPortLabel(connection[InputKey], ports)),
             frame,
             null,
-            ConnectionsKey);
+            ConnectionsKey
+        );
     }
 
     // "node › port" of each port of the nodes, keyed by the port's Id.
@@ -302,8 +351,8 @@ internal sealed partial class ElementChangeClassifier
     }
 
     // A port is named after the node property it stands for, as the node shows it, when the node declares one.
-    private static string GetPortName(JsonObject port, Type? nodeType)
-        => PersistedJson.GetString(port, NameKey) is { Length: > 0 } name
+    private static string GetPortName(JsonObject port, Type? nodeType) =>
+        PersistedJson.GetString(port, NameKey) is { Length: > 0 } name
             ? PersistedMembers.DisplayName(nodeType, name)
             : PersistedType.Of(port, null).DisplayName;
 
@@ -322,10 +371,10 @@ internal sealed partial class ElementChangeClassifier
     }
 
     // A connected port drives the property it stands for with a NodePortExpression; the connection reports it.
-    private static JsonNode? WithoutPortExpression(JsonNode? expression)
-        => expression is JsonObject obj
-           && PersistedType.Of(obj, null).Type is { } type
-           && typeof(INodePortExpression).IsAssignableFrom(type)
+    private static JsonNode? WithoutPortExpression(JsonNode? expression) =>
+        expression is JsonObject obj
+        && PersistedType.Of(obj, null).Type is { } type
+        && typeof(INodePortExpression).IsAssignableFrom(type)
             ? null
             : expression;
 }

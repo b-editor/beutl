@@ -38,7 +38,8 @@ public sealed class OpaqueSourceCoverageTests
         using RenderNodeRasterization rasterization = RasterizeDrawableBrushContent(
             source,
             new Size(146, 82),
-            density: 2f);
+            density: 2f
+        );
 
         Assert.Multiple(() =>
         {
@@ -59,14 +60,15 @@ public sealed class OpaqueSourceCoverageTests
         Assert.That(
             GetNonBlackExtent(rendered),
             Is.EqualTo(default(PixelRect)),
-            "A brush that could not be resolved must leave the frame untouched rather than paint a placeholder.");
+            "A brush that could not be resolved must leave the frame untouched rather than paint a placeholder."
+        );
     }
-
 
     private static RenderNodeRasterization RasterizeDrawableBrushContent(
         Drawable.Resource drawable,
         Size brushSize,
-        float density)
+        float density
+    )
     {
         using var node = new DrawableRenderNode(drawable);
         using (var context = new GraphicsContext2D(node, brushSize, density))
@@ -74,25 +76,29 @@ public sealed class OpaqueSourceCoverageTests
             drawable.Render(context);
         }
 
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            OutputScale = density,
-            MaxWorkingScale = density,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Auxiliary,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                OutputScale = density,
+                MaxWorkingScale = density,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Auxiliary,
+            }
+        );
         return renderer.Rasterize();
     }
 
-    private static Bitmap RenderProductionSource(Drawable.Resource resource)
-        => GoldenImageHarness.RenderAtScale(
+    private static Bitmap RenderProductionSource(Drawable.Resource resource) =>
+        GoldenImageHarness.RenderAtScale(
             resource,
             s_frame,
             1f,
             clearColor: Colors.Transparent,
             maxWorkingScale: 1f,
-            purpose: RenderRequestPurpose.Frame);
+            purpose: RenderRequestPurpose.Frame
+        );
 
     private static Drawable.Resource CreateAliasingProneSource(bool shifted, bool effectItemIdentityEffect)
     {
@@ -169,24 +175,38 @@ public sealed class OpaqueSourceCoverageTests
         PixelRect expectedExtent = GetNonBlackExtent(expected);
         int fractionalReferencePixels = FusionBoundaryExecutionTestSupport.CountFractionalAlphaPixels(expected);
         TestContext.WriteLine(
-            $"{scenario}: extent={GetNonBlackExtent(actual)}, max={maximum.Maximum:F6}, edge-max={edgeMaximum.Maximum:F6}");
+            $"{scenario}: extent={GetNonBlackExtent(actual)}, max={maximum.Maximum:F6}, edge-max={edgeMaximum.Maximum:F6}"
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(actual.Width, Is.EqualTo(expected.Width));
             Assert.That(actual.Height, Is.EqualTo(expected.Height));
-            Assert.That(expectedExtent, Is.Not.EqualTo(default(PixelRect)),
-                "The antialiased reference must have nonempty visible coverage.");
-            Assert.That(fractionalReferencePixels, Is.GreaterThan(0),
-                "The antialiased reference must contain fractional-alpha edge coverage.");
+            Assert.That(
+                expectedExtent,
+                Is.Not.EqualTo(default(PixelRect)),
+                "The antialiased reference must have nonempty visible coverage."
+            );
+            Assert.That(
+                fractionalReferencePixels,
+                Is.GreaterThan(0),
+                "The antialiased reference must contain fractional-alpha edge coverage."
+            );
             Assert.That(
                 GetNonBlackExtent(actual),
                 Is.EqualTo(expectedExtent),
-                "Materialization must retain the complete antialiased coverage fringe.");
-            Assert.That(maximum.Maximum, Is.LessThanOrEqualTo(0.02),
-                "Materialization introduced a visible whole-frame pixel error.");
-            Assert.That(edgeMaximum.Maximum, Is.LessThanOrEqualTo(0.02),
-                "Materialization changed an antialiased edge pixel.");
+                "Materialization must retain the complete antialiased coverage fringe."
+            );
+            Assert.That(
+                maximum.Maximum,
+                Is.LessThanOrEqualTo(0.02),
+                "Materialization introduced a visible whole-frame pixel error."
+            );
+            Assert.That(
+                edgeMaximum.Maximum,
+                Is.LessThanOrEqualTo(0.02),
+                "Materialization changed an antialiased edge pixel."
+            );
         });
     }
 

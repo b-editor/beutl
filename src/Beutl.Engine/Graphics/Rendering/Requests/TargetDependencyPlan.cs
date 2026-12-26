@@ -4,9 +4,7 @@ namespace Beutl.Graphics.Rendering.Requests;
 
 internal sealed class TargetDependencyPlan
 {
-    public TargetDependencyPlan(
-        ImmutableArray<TargetDependencyStep> steps,
-        ImmutableArray<TargetScopePlan> scopes)
+    public TargetDependencyPlan(ImmutableArray<TargetDependencyStep> steps, ImmutableArray<TargetScopePlan> scopes)
     {
         Steps = steps;
         Scopes = scopes;

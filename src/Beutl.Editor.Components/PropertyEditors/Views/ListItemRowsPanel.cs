@@ -14,6 +14,7 @@ public sealed class ListItemRowsPanel : Panel
     // Layout rounding can move a centered label by a pixel.
     private const double LabelTolerance = 2;
     private const double LayoutTolerance = .01;
+
     // The space above the rows that lets the handle center on a label nearer their top than half the handle, as the
     // label of a row that stacks its value under it is.
     private double _rowsTop;
@@ -60,7 +61,8 @@ public sealed class ListItemRowsPanel : Panel
             // above it. Below that come the rows after the first, the second of a pair kept apart, or a value stacked
             // under its label, and the line runs beside them.
             double lineTop = top + size.Height;
-            bool goesOn = firstItem?.TranslatePoint(default, this) is { } itemTop
+            bool goesOn =
+                firstItem?.TranslatePoint(default, this) is { } itemTop
                 && rows!.Bounds.Bottom - label > label - itemTop.Y + LabelTolerance;
             bounds = new Rect(0, lineTop, finalSize.Width, goesOn ? Math.Max(0, finalSize.Height - lineTop) : 0);
         }
@@ -79,7 +81,8 @@ public sealed class ListItemRowsPanel : Panel
     // A row that stacks its label over its value has the label above the row's center.
     private static double LabelCenter(Control row, Visual relativeTo)
     {
-        TextBlock? label = row.GetVisualDescendants().OfType<TextBlock>()
+        TextBlock? label = row.GetVisualDescendants()
+            .OfType<TextBlock>()
             .FirstOrDefault(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text));
         Control center = label ?? row;
         return center.TranslatePoint(new Point(0, center.Bounds.Height / 2), relativeTo)?.Y ?? 0;

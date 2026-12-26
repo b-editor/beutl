@@ -13,12 +13,13 @@ internal static class ToolTabReuse
         IEditorContext editorContext,
         Func<T, bool> isExactMatch,
         Func<T, bool> isIdle,
-        bool retargetAnyOpen)
+        bool retargetAnyOpen
+    )
         where T : IToolContext
     {
         return editorContext.FindToolTab(isExactMatch)
-               ?? editorContext.FindToolTab<T>(t => !IsPinned(t) && isIdle(t))
-               ?? (retargetAnyOpen ? editorContext.FindToolTab<T>(t => !IsPinned(t)) : default);
+            ?? editorContext.FindToolTab<T>(t => !IsPinned(t) && isIdle(t))
+            ?? (retargetAnyOpen ? editorContext.FindToolTab<T>(t => !IsPinned(t)) : default);
     }
 
     public static bool IsPinned(IToolContext tab)

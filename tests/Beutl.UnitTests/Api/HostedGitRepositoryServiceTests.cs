@@ -18,23 +18,27 @@ public sealed class HostedGitRepositoryServiceTests
     internal const string AccessToken = "example-write-token";
     private static DateTimeOffset Now { get; } = DateTimeOffset.Parse("2026-11-24T07:00:00Z");
 
-    internal static GitRepositorySummary Repository(string name = "Sample")
-        => new(RepositoryId, name, $"{BeutlApiApplication.BaseUrl}/api/v3/git/{RepositoryId}.git", Now, Now);
+    internal static GitRepositorySummary Repository(string name = "Sample") =>
+        new(RepositoryId, name, $"{BeutlApiApplication.BaseUrl}/api/v3/git/{RepositoryId}.git", Now, Now);
 
-    internal static CreatedGitAccessToken Token()
-        => new() { Id = TokenId, Token = AccessToken };
+    internal static CreatedGitAccessToken Token() => new() { Id = TokenId, Token = AccessToken };
 
-    internal static BeutlApiApplication CreateApp(HttpClient http)
-        => new(http, new ExtensionProvider(new ExtensionConfig()), new ViewConfig(), new UpdateConfig());
+    internal static BeutlApiApplication CreateApp(HttpClient http) =>
+        new(http, new ExtensionProvider(new ExtensionConfig()), new ViewConfig(), new UpdateConfig());
 
-    internal static HttpResponseMessage Json(object data, HttpStatusCode status = HttpStatusCode.OK)
-        => new(status) { Content = JsonContent.Create(data, data.GetType()) };
+    internal static HttpResponseMessage Json(object data, HttpStatusCode status = HttpStatusCode.OK) =>
+        new(status) { Content = JsonContent.Create(data, data.GetType()) };
 
     [Test]
     public async Task Maps_an_HTTP_timeout_to_unavailable()
     {
-        using var http = new HttpClient(new DelegateHttpHandler(_ =>
-            Task.FromException<HttpResponseMessage>(new TaskCanceledException("HTTP request timed out", new TimeoutException()))));
+        using var http = new HttpClient(
+            new DelegateHttpHandler(_ =>
+                Task.FromException<HttpResponseMessage>(
+                    new TaskCanceledException("HTTP request timed out", new TimeoutException())
+                )
+            )
+        );
         await using var app = CreateApp(http);
         ApiTestAuthentication.SignIn(app);
         var service = app.GetResource<HostedGitRepositoryService>();
@@ -49,28 +53,30 @@ public sealed class HostedGitRepositoryServiceTests
         Guid id = Guid.Parse(RepositoryId);
         var creationId = Guid.NewGuid();
         var observed = new List<string>();
-        using var http = new HttpClient(new DelegateHttpHandler(async request =>
-        {
-            Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("Bearer desktop-token"));
-            string path = request.RequestUri!.AbsolutePath;
-            observed.Add($"{request.Method} {path}");
-            if (request.Method == HttpMethod.Delete)
-                return new HttpResponseMessage(HttpStatusCode.NoContent);
-
-            if (request.Method == HttpMethod.Post)
+        using var http = new HttpClient(
+            new DelegateHttpHandler(async request =>
             {
-                using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
-                var fields = body.RootElement;
-                Assert.That(fields.GetProperty("creationId").GetString(), Is.EqualTo(creationId.ToString("D")));
-                Assert.That(fields.GetProperty("ownerId").GetString(), Is.EqualTo("owner"));
-                Assert.That(fields.GetProperty("name").GetString(), Is.EqualTo("Sample"));
-                return Json(Repository(), HttpStatusCode.Created);
-            }
+                Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("Bearer desktop-token"));
+                string path = request.RequestUri!.AbsolutePath;
+                observed.Add($"{request.Method} {path}");
+                if (request.Method == HttpMethod.Delete)
+                    return new HttpResponseMessage(HttpStatusCode.NoContent);
 
-            return path == "/api/v3/repos"
-                ? Json(new GitRepositoryListResponse([Repository()]))
-                : Json(Repository());
-        }));
+                if (request.Method == HttpMethod.Post)
+                {
+                    using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+                    var fields = body.RootElement;
+                    Assert.That(fields.GetProperty("creationId").GetString(), Is.EqualTo(creationId.ToString("D")));
+                    Assert.That(fields.GetProperty("ownerId").GetString(), Is.EqualTo("owner"));
+                    Assert.That(fields.GetProperty("name").GetString(), Is.EqualTo("Sample"));
+                    return Json(Repository(), HttpStatusCode.Created);
+                }
+
+                return path == "/api/v3/repos"
+                    ? Json(new GitRepositoryListResponse([Repository()]))
+                    : Json(Repository());
+            })
+        );
         await using var app = CreateApp(http);
         AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
         var service = app.GetResource<HostedGitRepositoryService>();
@@ -79,11 +85,18 @@ public sealed class HostedGitRepositoryServiceTests
         Assert.That(await service.CreateAsync(" Sample ", creationId, owner), Is.EqualTo(Repository()));
         Assert.That(await service.GetAsync(id), Is.EqualTo(Repository()));
         await service.DeleteAsync(id, CancellationToken.None, owner);
-        Assert.That(observed, Is.EqualTo(new[]
-        {
-            "GET /api/v3/repos", "POST /api/v3/repos", $"GET /api/v3/repos/{RepositoryId}",
-            $"DELETE /api/v3/repos/{RepositoryId}",
-        }));
+        Assert.That(
+            observed,
+            Is.EqualTo(
+                new[]
+                {
+                    "GET /api/v3/repos",
+                    "POST /api/v3/repos",
+                    $"GET /api/v3/repos/{RepositoryId}",
+                    $"DELETE /api/v3/repos/{RepositoryId}",
+                }
+            )
+        );
     }
 
     [Test]
@@ -92,20 +105,25 @@ public sealed class HostedGitRepositoryServiceTests
         Guid id = Guid.Parse(RepositoryId);
         var creationId = Guid.NewGuid();
         var bodies = new List<string>();
-        using var http = new HttpClient(new DelegateHttpHandler(async request =>
-        {
-            Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("Bearer desktop-token"));
-            Assert.That(request.Method, Is.EqualTo(HttpMethod.Post));
-            Assert.That(request.RequestUri!.AbsolutePath, Is.EqualTo("/api/v3/repos"));
-            bodies.Add(await request.Content!.ReadAsStringAsync());
-            return Json(Repository(), HttpStatusCode.Created);
-        }));
+        using var http = new HttpClient(
+            new DelegateHttpHandler(async request =>
+            {
+                Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("Bearer desktop-token"));
+                Assert.That(request.Method, Is.EqualTo(HttpMethod.Post));
+                Assert.That(request.RequestUri!.AbsolutePath, Is.EqualTo("/api/v3/repos"));
+                bodies.Add(await request.Content!.ReadAsStringAsync());
+                return Json(Repository(), HttpStatusCode.Created);
+            })
+        );
         await using var app = CreateApp(http);
         AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
         var service = app.GetResource<HostedGitRepositoryService>();
 
         Assert.That(await service.CreateAsync(" Sample ", creationId, owner), Is.EqualTo(Repository()));
-        Assert.That(await service.CreateAsync(" Sample ", GitRepositoryKinds.Media, creationId, owner), Is.EqualTo(Repository()));
+        Assert.That(
+            await service.CreateAsync(" Sample ", GitRepositoryKinds.Media, creationId, owner),
+            Is.EqualTo(Repository())
+        );
 
         using JsonDocument first = JsonDocument.Parse(bodies[0]);
         using JsonDocument second = JsonDocument.Parse(bodies[1]);
@@ -130,14 +148,16 @@ public sealed class HostedGitRepositoryServiceTests
         string? path = null;
         string? authorization = null;
         string? body = null;
-        using var http = new HttpClient(new DelegateHttpHandler(async request =>
-        {
-            method = request.Method.Method;
-            path = request.RequestUri!.AbsolutePath;
-            authorization = request.Headers.Authorization?.ToString();
-            body = await request.Content!.ReadAsStringAsync();
-            return Json(Repository() with { Kind = GitRepositoryKinds.Media });
-        }));
+        using var http = new HttpClient(
+            new DelegateHttpHandler(async request =>
+            {
+                method = request.Method.Method;
+                path = request.RequestUri!.AbsolutePath;
+                authorization = request.Headers.Authorization?.ToString();
+                body = await request.Content!.ReadAsStringAsync();
+                return Json(Repository() with { Kind = GitRepositoryKinds.Media });
+            })
+        );
         await using var app = CreateApp(http);
         AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
         var service = app.GetResource<HostedGitRepositoryService>();
@@ -150,7 +170,10 @@ public sealed class HostedGitRepositoryServiceTests
             Assert.That(method, Is.EqualTo("PATCH"));
             Assert.That(path, Is.EqualTo($"/api/v3/repos/{RepositoryId}"));
             Assert.That(authorization, Is.EqualTo("Bearer desktop-token"));
-            Assert.That(json.RootElement.EnumerateObject().Select(property => property.Name), Is.EqualTo(new[] { "kind" }));
+            Assert.That(
+                json.RootElement.EnumerateObject().Select(property => property.Name),
+                Is.EqualTo(new[] { "kind" })
+            );
             Assert.That(json.RootElement.GetProperty("kind").GetString(), Is.EqualTo("media"));
             Assert.That(updated, Is.EqualTo(Repository() with { Kind = GitRepositoryKinds.Media }));
             Assert.That(updated.Kind, Is.EqualTo("media"));
@@ -161,11 +184,15 @@ public sealed class HostedGitRepositoryServiceTests
     public async Task Invalid_kinds_throw_without_a_request()
     {
         int requests = 0;
-        using var http = new HttpClient(new DelegateHttpHandler((_, _) =>
-        {
-            requests++;
-            throw new AssertionException("Unexpected HTTP request");
-        }));
+        using var http = new HttpClient(
+            new DelegateHttpHandler(
+                (_, _) =>
+                {
+                    requests++;
+                    throw new AssertionException("Unexpected HTTP request");
+                }
+            )
+        );
         await using var app = CreateApp(http);
         AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
         var service = app.GetResource<HostedGitRepositoryService>();
@@ -218,14 +245,21 @@ public sealed class HostedGitRepositoryServiceTests
             Expiration = DateTime.UtcNow.AddHours(1),
             DpopPrivateKey = NativeProofKey.Create(),
         };
-        using var http = new HttpClient(new DelegateHttpHandler(request =>
-        {
-            Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("DPoP issued-access-token"));
-            Assert.That(request.Headers.GetValues("DPoP").Single().Split('.'), Has.Length.EqualTo(3));
-            return Json(new GitRepositoryListResponse([]));
-        }));
+        using var http = new HttpClient(
+            new DelegateHttpHandler(request =>
+            {
+                Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("DPoP issued-access-token"));
+                Assert.That(request.Headers.GetValues("DPoP").Single().Split('.'), Has.Length.EqualTo(3));
+                return Json(new GitRepositoryListResponse([]));
+            })
+        );
         await using var app = CreateApp(http);
-        var owner = new AuthenticatedUser(new Profile(ApiTestAuthentication.CreateProfileResponse(), app), auth, app, DateTime.UtcNow);
+        var owner = new AuthenticatedUser(
+            new Profile(ApiTestAuthentication.CreateProfileResponse(), app),
+            auth,
+            app,
+            DateTime.UtcNow
+        );
         ApiTestAuthentication.SignIn(app, owner);
 
         Assert.That(await app.GetResource<HostedGitRepositoryService>().ListAsync(), Is.Empty);
@@ -237,8 +271,18 @@ public sealed class HostedGitRepositoryServiceTests
     [TestCase(503, "", false, HostedGitError.Unavailable)]
     [TestCase(409, "Repository limit reached", true, HostedGitError.RepositoryLimit)]
     [TestCase(409, "Access token limit reached", false, HostedGitError.TokenLimit)]
-    [TestCase(409, "The authenticated account changed; retry with the original account", true, HostedGitError.AccountChanged)]
-    [TestCase(409, "Repository creation identifier conflicts with an existing repository", true, HostedGitError.Conflict)]
+    [TestCase(
+        409,
+        "The authenticated account changed; retry with the original account",
+        true,
+        HostedGitError.AccountChanged
+    )]
+    [TestCase(
+        409,
+        "Repository creation identifier conflicts with an existing repository",
+        true,
+        HostedGitError.Conflict
+    )]
     public async Task Known_errors_have_localized_details(int status, string message, bool collection, object expected)
     {
         using var http = new HttpClient(new DelegateHttpHandler(_ => Json(new { message }, (HttpStatusCode)status)));
@@ -247,8 +291,10 @@ public sealed class HostedGitRepositoryServiceTests
         var service = app.GetResource<HostedGitRepositoryService>();
         var failure = await Assert.ThrowsAsync<HostedGitApiException>(async () =>
         {
-            if (collection) await service.ListAsync();
-            else await service.GetAsync(Guid.Parse(RepositoryId));
+            if (collection)
+                await service.ListAsync();
+            else
+                await service.GetAsync(Guid.Parse(RepositoryId));
         });
         Assert.That(failure!.Error, Is.EqualTo(expected));
         Assert.That(failure.StatusCode, Is.EqualTo((HttpStatusCode)status));
@@ -258,18 +304,33 @@ public sealed class HostedGitRepositoryServiceTests
     [Test]
     public async Task Signed_out_and_stale_owner_requests_do_not_reach_the_server()
     {
-        using var http = new HttpClient(new DelegateHttpHandler((_, _) => throw new AssertionException("Unexpected HTTP request")));
+        using var http = new HttpClient(
+            new DelegateHttpHandler((_, _) => throw new AssertionException("Unexpected HTTP request"))
+        );
         await using var app = CreateApp(http);
         var service = app.GetResource<HostedGitRepositoryService>();
-        Assert.That((await Assert.ThrowsAsync<HostedGitApiException>(() => service.ListAsync()))!.Error,
-            Is.EqualTo(HostedGitError.AuthenticationRequired));
+        Assert.That(
+            (await Assert.ThrowsAsync<HostedGitApiException>(() => service.ListAsync()))!.Error,
+            Is.EqualTo(HostedGitError.AuthenticationRequired)
+        );
         var originalOwner = ApiTestAuthentication.SignIn(app, id: "original");
         ApiTestAuthentication.SignIn(app, id: "different");
-        Assert.That((await Assert.ThrowsAsync<HostedGitApiException>(() => service.CreateAsync("Repository", Guid.NewGuid(), originalOwner)))!.Error,
-            Is.EqualTo(HostedGitError.AccountChanged));
-        Assert.That((await Assert.ThrowsAsync<HostedGitApiException>(
-                () => service.DeleteAsync(Guid.Parse(RepositoryId), CancellationToken.None, originalOwner)))!.Error,
-            Is.EqualTo(HostedGitError.AccountChanged));
+        Assert.That(
+            (
+                await Assert.ThrowsAsync<HostedGitApiException>(() =>
+                    service.CreateAsync("Repository", Guid.NewGuid(), originalOwner)
+                )
+            )!.Error,
+            Is.EqualTo(HostedGitError.AccountChanged)
+        );
+        Assert.That(
+            (
+                await Assert.ThrowsAsync<HostedGitApiException>(() =>
+                    service.DeleteAsync(Guid.Parse(RepositoryId), CancellationToken.None, originalOwner)
+                )
+            )!.Error,
+            Is.EqualTo(HostedGitError.AccountChanged)
+        );
     }
 
     [TestCase(false)]
@@ -277,28 +338,36 @@ public sealed class HostedGitRepositoryServiceTests
     public async Task Desktop_token_is_revoked_when_setup_fails_or_is_canceled(bool canceled)
     {
         var calls = new List<HttpMethod>();
-        using var http = new HttpClient(new DelegateHttpHandler(request =>
-        {
-            calls.Add(request.Method);
-            return request.Method == HttpMethod.Post
-                ? Json(Token(), HttpStatusCode.Created)
-                : new HttpResponseMessage(HttpStatusCode.NoContent);
-        }));
+        using var http = new HttpClient(
+            new DelegateHttpHandler(request =>
+            {
+                calls.Add(request.Method);
+                return request.Method == HttpMethod.Post
+                    ? Json(Token(), HttpStatusCode.Created)
+                    : new HttpResponseMessage(HttpStatusCode.NoContent);
+            })
+        );
         await using var app = CreateApp(http);
         var owner = ApiTestAuthentication.SignIn(app);
         using var cancellation = new CancellationTokenSource();
         var service = app.GetResource<HostedGitRepositoryService>();
-        var failure = await Assert.CatchAsync(async () => await service.UseDesktopTokenAsync<bool>(
-            Guid.Parse(RepositoryId), owner, (secret, token) =>
-            {
-                Assert.That(secret, Is.EqualTo(AccessToken));
-                if (canceled)
+        var failure = await Assert.CatchAsync(async () =>
+            await service.UseDesktopTokenAsync<bool>(
+                Guid.Parse(RepositoryId),
+                owner,
+                (secret, token) =>
                 {
-                    cancellation.Cancel();
-                    token.ThrowIfCancellationRequested();
-                }
-                throw new IOException("Local setup failed");
-            }, cancellation.Token));
+                    Assert.That(secret, Is.EqualTo(AccessToken));
+                    if (canceled)
+                    {
+                        cancellation.Cancel();
+                        token.ThrowIfCancellationRequested();
+                    }
+                    throw new IOException("Local setup failed");
+                },
+                cancellation.Token
+            )
+        );
 
         Assert.That(failure, canceled ? Is.InstanceOf<OperationCanceledException>() : Is.TypeOf<IOException>());
         Assert.That(Token().ToString(), Does.Not.Contain(AccessToken));
@@ -320,7 +389,10 @@ public sealed class HostedGitRepositoryServiceTests
             string name = HostedGitRepositoryService.CreateDesktopTokenName(new string('d', 79) + "\nb");
             Assert.That(name, Has.Length.EqualTo(80));
             Assert.That(name, Does.StartWith("Beutl Desktop (").And.EndWith(")"));
-            Assert.That(HostedGitRepositoryService.CreateDesktopTokenName("test\r\npc"), Is.EqualTo("Beutl Desktop (testpc)"));
+            Assert.That(
+                HostedGitRepositoryService.CreateDesktopTokenName("test\r\npc"),
+                Is.EqualTo("Beutl Desktop (testpc)")
+            );
         });
     }
 
@@ -334,27 +406,26 @@ public sealed class HostedGitRepositoryServiceTests
         string? uploadContentType = null;
         bool returnNotFound = false;
 
-        using var http = new HttpClient(new DelegateHttpHandler(async request =>
-        {
-            Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("Bearer desktop-token"));
-            Assert.That(request.RequestUri!.AbsolutePath, Is.EqualTo($"/api/v3/repos/{RepositoryId}/thumbnail"));
-            if (request.Method == HttpMethod.Put)
+        using var http = new HttpClient(
+            new DelegateHttpHandler(async request =>
             {
-                uploadContentType = request.Content!.Headers.ContentType?.MediaType;
-                uploaded = await request.Content.ReadAsByteArrayAsync();
-                return Json(Repository() with { ThumbnailUpdatedAt = uploadedAt });
-            }
+                Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("Bearer desktop-token"));
+                Assert.That(request.RequestUri!.AbsolutePath, Is.EqualTo($"/api/v3/repos/{RepositoryId}/thumbnail"));
+                if (request.Method == HttpMethod.Put)
+                {
+                    uploadContentType = request.Content!.Headers.ContentType?.MediaType;
+                    uploaded = await request.Content.ReadAsByteArrayAsync();
+                    return Json(Repository() with { ThumbnailUpdatedAt = uploadedAt });
+                }
 
-            if (returnNotFound)
-                return new HttpResponseMessage(HttpStatusCode.NotFound);
+                if (returnNotFound)
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
 
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new ByteArrayContent(pngBytes),
-            };
-            response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
-            return response;
-        }));
+                var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(pngBytes) };
+                response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+                return response;
+            })
+        );
         await using var app = CreateApp(http);
         AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
         var service = app.GetResource<HostedGitRepositoryService>();
@@ -373,19 +444,20 @@ public sealed class HostedGitRepositoryServiceTests
         Assert.That(await service.DownloadThumbnailAsync(id, owner), Is.Null);
 
         Assert.Throws<ArgumentException>(() => service.UploadThumbnailAsync(id, ReadOnlyMemory<byte>.Empty, owner));
-        Assert.Throws<ArgumentException>(() => service.UploadThumbnailAsync(
-            id, new byte[HostedGitRepositoryService.MaxThumbnailBytes + 1], owner));
+        Assert.Throws<ArgumentException>(() =>
+            service.UploadThumbnailAsync(id, new byte[HostedGitRepositoryService.MaxThumbnailBytes + 1], owner)
+        );
     }
 
     [Test]
     public async Task Thumbnail_download_times_out_when_response_body_stalls()
     {
         Guid id = Guid.Parse(RepositoryId);
-        using var http = new HttpClient(new DelegateHttpHandler(_ => Task.FromResult(
-            new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StallingStreamContent(),
-            })));
+        using var http = new HttpClient(
+            new DelegateHttpHandler(_ =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StallingStreamContent() })
+            )
+        );
         await using var app = CreateApp(http);
         AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
         var service = app.GetResource<HostedGitRepositoryService>();
@@ -397,11 +469,10 @@ public sealed class HostedGitRepositoryServiceTests
 
     private sealed class StallingStreamContent : HttpContent
     {
-        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
-            => Task.CompletedTask;
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => Task.CompletedTask;
 
-        protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
-            => Task.FromResult<Stream>(new StallingStream());
+        protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<Stream>(new StallingStream());
 
         protected override bool TryComputeLength(out long length)
         {
@@ -416,13 +487,26 @@ public sealed class HostedGitRepositoryServiceTests
         public override bool CanSeek => false;
         public override bool CanWrite => false;
         public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
         public override void Flush() { }
+
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            => new(Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ContinueWith(static _ => 0, TaskContinuationOptions.OnlyOnRanToCompletion));
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            new(
+                Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken)
+                    .ContinueWith(static _ => 0, TaskContinuationOptions.OnlyOnRanToCompletion)
+            );
+
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
         public override void SetLength(long value) => throw new NotSupportedException();
+
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

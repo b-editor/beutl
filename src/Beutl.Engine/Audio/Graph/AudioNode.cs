@@ -39,22 +39,16 @@ public abstract class AudioNode : IDisposable
 
     /// <summary>Called after an input is appended, allowing derived nodes to keep connection metadata
     /// aligned with <see cref="Inputs"/>. The input hooks must not throw.</summary>
-    protected virtual void OnInputAdded(AudioNode input, int index)
-    {
-    }
+    protected virtual void OnInputAdded(AudioNode input, int index) { }
 
     /// <summary>Called after an input is removed, with its former position in
     /// <see cref="Inputs"/>.</summary>
-    protected virtual void OnInputRemoved(AudioNode input, int index)
-    {
-    }
+    protected virtual void OnInputRemoved(AudioNode input, int index) { }
 
     /// <summary>Called whenever <see cref="ClearInputs"/> is invoked, including when there were no
     /// inputs. This hook is not part of disposal; derived nodes that own disposable connection
     /// metadata must release it from <see cref="Dispose(bool)"/>.</summary>
-    protected virtual void OnInputsCleared()
-    {
-    }
+    protected virtual void OnInputsCleared() { }
 
     private int IndexOfInput(AudioNode input)
     {
@@ -137,8 +131,8 @@ public abstract class AudioNode : IDisposable
 
     /// <summary>The silence a node with no live source emits when flushed; sized to the last processed
     /// channel layout. Override for a node whose flush silence needs a different shape.</summary>
-    protected virtual AudioBuffer CreateSilentFlush(AudioProcessContext context)
-        => new(context.SampleRate, LastProcessedChannelCount, context.GetSampleCount());
+    protected virtual AudioBuffer CreateSilentFlush(AudioProcessContext context) =>
+        new(context.SampleRate, LastProcessedChannelCount, context.GetSampleCount());
 
     /// <summary>
     /// Drains the latency this node and its <see cref="Inputs"/> still hold, as the
@@ -163,7 +157,8 @@ public abstract class AudioNode : IDisposable
         }
 
         throw new InvalidOperationException(
-            $"{GetType().Name} has {_inputs.Count} inputs; override Flush to drain and merge them.");
+            $"{GetType().Name} has {_inputs.Count} inputs; override Flush to drain and merge them."
+        );
     }
 
     /// <summary>

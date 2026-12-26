@@ -16,8 +16,7 @@ public abstract class GlobalConfigurationFileFixture(string directoryPrefix)
     [TearDown]
     public void TearDown() => Directory.Delete(DirectoryPath, recursive: true);
 
-    protected static GlobalConfiguration CreateConfiguration()
-        => new GlobalConfiguration();
+    protected static GlobalConfiguration CreateConfiguration() => new GlobalConfiguration();
 
     protected GlobalConfiguration Restore(string text)
     {

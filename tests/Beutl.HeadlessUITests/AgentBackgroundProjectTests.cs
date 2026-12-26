@@ -33,7 +33,8 @@ public sealed class AgentBackgroundProjectTests
         await window.AgentHostEndpoint.StartAsync().WaitAsync(s_timeout);
         EditViewModel ownEditor = TwoMainWindows.EditorOf(window);
         await using McpClient client = await ConnectAsync(window.AgentHostEndpoint);
-        TaskCompletionSource switched = new(), edited = new();
+        TaskCompletionSource switched = new(),
+            edited = new();
         var bridge = new AgentTabTestBridge { Script = WorkAsync };
         string home = TestShell.NewWorkspace($"agent-home-{Guid.NewGuid():N}");
         var config = new AiAgentConfig
@@ -43,9 +44,16 @@ public sealed class AgentBackgroundProjectTests
             DefaultRuntimeProviderId = { Value = "codex" },
         };
         await using var runtime = new AgentRuntimeManager(
-            bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
+            bridge,
+            new AgentThreadStore(home),
+            new AgentBinaryLocator(probeVersions: false)
+        );
         var host = new BeutlAgentWorkspaceHost(runtime, window.AgentHostEndpoint, config, home);
-        host.ThreadSessions.BeginProjectActivity = window.EditorService.AgentWorkspaceHost!.ThreadSessions.BeginProjectActivity;
+        host.ThreadSessions.BeginProjectActivity = window
+            .EditorService
+            .AgentWorkspaceHost!
+            .ThreadSessions
+            .BeginProjectActivity;
         window.EditorService.AgentWorkspaceHost = host;
         using AgentTabViewModel tab = host.CreateWorkspace(ownEditor)!;
         await tab.InitializeAsync();
@@ -82,13 +90,19 @@ public sealed class AgentBackgroundProjectTests
             try
             {
                 await switched.Task.WaitAsync(token);
-                Success(await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-                {
-                    ["instanceId"] = request.Context!.InstanceId,
-                    ["sceneId"] = request.Context.SceneId,
-                    ["schemaVersion"] = "1",
-                    ["patch"] = new JsonObject { ["Id"] = request.Context.SceneId, ["Name"] = "edited" },
-                }, cancellationToken: token));
+                Success(
+                    await client.CallToolAsync(
+                        "apply_edit",
+                        new Dictionary<string, object?>
+                        {
+                            ["instanceId"] = request.Context!.InstanceId,
+                            ["sceneId"] = request.Context.SceneId,
+                            ["schemaVersion"] = "1",
+                            ["patch"] = new JsonObject { ["Id"] = request.Context.SceneId, ["Name"] = "edited" },
+                        },
+                        cancellationToken: token
+                    )
+                );
                 edited.SetResult();
             }
             catch (Exception ex)
@@ -109,7 +123,8 @@ public sealed class AgentBackgroundProjectTests
         ProjectSession own = await TwoMainWindows.OpenProjectAsync(window, ownFile);
         await window.AgentHostEndpoint.StartAsync().WaitAsync(s_timeout);
         EditViewModel ownEditor = TwoMainWindows.EditorOf(window);
-        TaskCompletionSource started = new(), stopped = new();
+        TaskCompletionSource started = new(),
+            stopped = new();
         var bridge = new AgentTabTestBridge { Script = WorkAsync };
         string home = TestShell.NewWorkspace($"agent-home-{Guid.NewGuid():N}");
         var config = new AiAgentConfig
@@ -119,9 +134,16 @@ public sealed class AgentBackgroundProjectTests
             DefaultRuntimeProviderId = { Value = "codex" },
         };
         await using var runtime = new AgentRuntimeManager(
-            bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
+            bridge,
+            new AgentThreadStore(home),
+            new AgentBinaryLocator(probeVersions: false)
+        );
         var host = new BeutlAgentWorkspaceHost(runtime, window.AgentHostEndpoint, config, home);
-        host.ThreadSessions.BeginProjectActivity = window.EditorService.AgentWorkspaceHost!.ThreadSessions.BeginProjectActivity;
+        host.ThreadSessions.BeginProjectActivity = window
+            .EditorService
+            .AgentWorkspaceHost!
+            .ThreadSessions
+            .BeginProjectActivity;
         window.EditorService.AgentWorkspaceHost = host;
         using AgentTabViewModel tab = host.CreateWorkspace(ownEditor)!;
         await tab.InitializeAsync();
@@ -131,18 +153,28 @@ public sealed class AgentBackgroundProjectTests
 
         await TwoMainWindows.OpenProjectAsync(window, TwoMainWindows.WriteProject("shown"));
         HeadlessTestHelpers.Settle();
-        Assert.That(host.ThreadSessions.ForProject(ownFile).RunningCount, Is.EqualTo(1),
-            "Kept in the background, the project's turn goes on.");
+        Assert.That(
+            host.ThreadSessions.ForProject(ownFile).RunningCount,
+            Is.EqualTo(1),
+            "Kept in the background, the project's turn goes on."
+        );
 
-        Assert.That(await window.ProjectService.TryCloseProjectAsync(own.Project, ProjectService.ProjectCloseIntent.SaveChanges),
-            Is.True);
+        Assert.That(
+            await window.ProjectService.TryCloseProjectAsync(
+                own.Project,
+                ProjectService.ProjectCloseIntent.SaveChanges
+            ),
+            Is.True
+        );
         await stopped.Task.WaitAsync(s_timeout);
         await turn.WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
         // The reason is stored in order with the runtime's events, after the stopped turn's own have been saved and
         // compacted, so it is read in that order too.
         IReadOnlyList<AgentTimelineEvent> timeline;
-        using (AgentThreadObservation saved = await runtime.ObserveThreadAsync(ownFile, tab.SelectedThread!.Id, _ => { }))
+        using (
+            AgentThreadObservation saved = await runtime.ObserveThreadAsync(ownFile, tab.SelectedThread!.Id, _ => { })
+        )
             timeline = saved.Stored;
 
         Assert.Multiple(() =>
@@ -150,8 +182,13 @@ public sealed class AgentBackgroundProjectTests
             Assert.That(host.ThreadSessions.ForProject(ownFile).RunningCount, Is.Zero);
             Assert.That(timeline.OfType<AgentTurnCancelled>(), Is.Not.Empty);
             // Outside the stopped turn, whose own entries fold away once it ends.
-            Assert.That(timeline.OfType<AgentErrorNotice>().Where(notice => notice.TurnId is null).Select(notice => notice.Message),
-                Does.Contain(AgentStrings.TurnStoppedProjectLeft));
+            Assert.That(
+                timeline
+                    .OfType<AgentErrorNotice>()
+                    .Where(notice => notice.TurnId is null)
+                    .Select(notice => notice.Message),
+                Does.Contain(AgentStrings.TurnStoppedProjectLeft)
+            );
         });
 
         async Task WorkAsync(AgentTurnRequest request, CancellationToken token)
@@ -183,28 +220,42 @@ public sealed class AgentBackgroundProjectTests
         await window.AgentHostEndpoint.StartAsync().WaitAsync(s_timeout);
         await using McpClient client = await ConnectAsync(window.AgentHostEndpoint);
 
-        JsonObject instance = Success(await client.CallToolAsync("list_instances"))["instances"]!.AsArray()
-            .Single(info => info!["instanceId"]!.GetValue<string>() == window.AgentHostEndpoint.InstanceId)!.AsObject();
+        JsonObject instance = Success(await client.CallToolAsync("list_instances"))["instances"]!
+            .AsArray()
+            .Single(info => info!["instanceId"]!.GetValue<string>() == window.AgentHostEndpoint.InstanceId)!
+            .AsObject();
         JsonObject scenes = Success(await client.CallToolAsync("list_scenes"));
 
         Assert.Multiple(() =>
         {
             Assert.That(instance["projectPath"]!.GetValue<string>(), Is.EqualTo(shownFile));
             Assert.That(
-                instance["projects"]!.AsArray().Select(project => (
-                    Path: project!["projectPath"]!.GetValue<string>(), Shown: project["shown"]!.GetValue<bool>())),
-                Is.EquivalentTo(new[] { (backgroundFile, false), (shownFile, true) }));
+                instance["projects"]!
+                    .AsArray()
+                    .Select(project =>
+                        (Path: project!["projectPath"]!.GetValue<string>(), Shown: project["shown"]!.GetValue<bool>())
+                    ),
+                Is.EquivalentTo(new[] { (backgroundFile, false), (shownFile, true) })
+            );
             Assert.That(scenes["projectPath"]!.GetValue<string>(), Is.EqualTo(shownFile));
             Assert.That(
-                scenes["scenes"]!.AsArray().Select(scene => (
-                    Id: scene!["sceneId"]!.GetValue<string>(),
-                    Path: scene["projectPath"]!.GetValue<string>(),
-                    Shown: scene["projectShown"]!.GetValue<bool>())),
-                Is.EqualTo(new[]
-                {
-                    (shownScene.Id.Value.ToString(), shownFile, true),
-                    (backgroundScene.Id.Value.ToString(), backgroundFile, false),
-                }));
+                scenes["scenes"]!
+                    .AsArray()
+                    .Select(scene =>
+                        (
+                            Id: scene!["sceneId"]!.GetValue<string>(),
+                            Path: scene["projectPath"]!.GetValue<string>(),
+                            Shown: scene["projectShown"]!.GetValue<bool>()
+                        )
+                    ),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (shownScene.Id.Value.ToString(), shownFile, true),
+                        (backgroundScene.Id.Value.ToString(), backgroundFile, false),
+                    }
+                )
+            );
             Assert.That(window.ProjectService.Sessions.Find(backgroundFile), Is.SameAs(background));
         });
     }
@@ -230,10 +281,18 @@ public sealed class AgentBackgroundProjectTests
         json["Name"] = "written-by-the-agent";
         File.WriteAllText(file, json.ToJsonString());
 
-        JsonObject reloaded = Success(await client.CallToolAsync("reload_from_disk",
-            new Dictionary<string, object?> { ["sceneId"] = written.Id.Value.ToString() }));
-        JsonObject unchanged = Success(await client.CallToolAsync("reload_from_disk",
-            new Dictionary<string, object?> { ["sceneId"] = untouched.Id.Value.ToString() }));
+        JsonObject reloaded = Success(
+            await client.CallToolAsync(
+                "reload_from_disk",
+                new Dictionary<string, object?> { ["sceneId"] = written.Id.Value.ToString() }
+            )
+        );
+        JsonObject unchanged = Success(
+            await client.CallToolAsync(
+                "reload_from_disk",
+                new Dictionary<string, object?> { ["sceneId"] = untouched.Id.Value.ToString() }
+            )
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>

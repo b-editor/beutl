@@ -37,7 +37,10 @@ public class PackageManagerExtensionLifecycleTests
         using var library = new Beutl.Services.LibraryService();
         string directory = Path.Combine(Path.GetTempPath(), $"extension-templates-{Guid.NewGuid():N}");
         using var templates = new ObjectTemplateService(TestFonts.RenderServices, directory);
-        using var services = new EditorServiceRegistry().AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService()).Add<Beutl.Media.FontManager>(() => TestFonts.Manager).AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new()))
+        using var services = new EditorServiceRegistry()
+            .AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService())
+            .Add<Beutl.Media.FontManager>(() => TestFonts.Manager)
+            .AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new()))
             .Add(() => library)
             .Add(() => templates);
         PackageManager manager = CreatePackageManager(out _, out var provider, services);
@@ -70,9 +73,15 @@ public class PackageManagerExtensionLifecycleTests
         {
             string firstDirectory = directory.CreateSubdirectory("first").FullName;
             var template = ObjectTemplateItem.CreateFromInstance(new Element(), "Clip");
-            File.WriteAllText(Path.Combine(firstDirectory, "Clip.json"), ObjectTemplateItem.ToJson(template).ToJsonString());
+            File.WriteAllText(
+                Path.Combine(firstDirectory, "Clip.json"),
+                ObjectTemplateItem.ToJson(template).ToJsonString()
+            );
             using var firstTemplates = new ObjectTemplateService(TestFonts.RenderServices, firstDirectory);
-            using var secondTemplates = new ObjectTemplateService(TestFonts.RenderServices, directory.CreateSubdirectory("second").FullName);
+            using var secondTemplates = new ObjectTemplateService(
+                TestFonts.RenderServices,
+                directory.CreateSubdirectory("second").FullName
+            );
             var firstEditor = CreateEditor(firstTemplates);
             var secondEditor = CreateEditor(secondTemplates);
             PackageManager first = CreatePackageManager(out _, out _, firstEditor);
@@ -100,8 +109,10 @@ public class PackageManagerExtensionLifecycleTests
 
         static bool CanAddTemplate(PackageManager loader, IEditorContext editor)
         {
-            var command = loader.ContextCommandManager.GetDefinitions<LibraryTabExtension>()
-                .Single(entry => entry.Definition.Id == "library.addElementFromTemplate").Definition;
+            var command = loader
+                .ContextCommandManager.GetDefinitions<LibraryTabExtension>()
+                .Single(entry => entry.Definition.Id == "library.addElementFromTemplate")
+                .Definition;
             return command.CanRun(null, new ContextCommandExecution(command.Id) { EditorContext = editor });
         }
     }
@@ -116,7 +127,8 @@ public class PackageManagerExtensionLifecycleTests
         public override void Load(IExtensionContext context)
         {
             LoadContext = context;
-            context.Services.GetRequiredService<Beutl.Services.LibraryService>()
+            context
+                .Services.GetRequiredService<Beutl.Services.LibraryService>()
                 .Register<RegisteringExtension>("test.extension", "Test extension");
             Templates = context.Services.GetRequiredService<ObjectTemplateService>();
         }
@@ -149,9 +161,7 @@ public class PackageManagerExtensionLifecycleTests
     {
         public override RuntimeComponent GetComponent() => throw new NotSupportedException();
 
-        public override void Load(IExtensionContext context)
-        {
-        }
+        public override void Load(IExtensionContext context) { }
     }
 
     // An extension that looks for the software as it loads finds it, whatever the order of the types is.
@@ -160,9 +170,15 @@ public class PackageManagerExtensionLifecycleTests
     {
         PackageManager manager = CreatePackageManager(out _, out _);
 
-        List<Extension> extensions = manager.LoadPackageExtensions([typeof(AskingExtension), typeof(SoftwareExtension)]);
+        List<Extension> extensions = manager.LoadPackageExtensions([
+            typeof(AskingExtension),
+            typeof(SoftwareExtension),
+        ]);
 
-        Assert.That(extensions.Select(extension => extension.GetType()), Is.EqualTo(new[] { typeof(SoftwareExtension), typeof(AskingExtension) }));
+        Assert.That(
+            extensions.Select(extension => extension.GetType()),
+            Is.EqualTo(new[] { typeof(SoftwareExtension), typeof(AskingExtension) })
+        );
     }
 
     [Test]
@@ -171,8 +187,8 @@ public class PackageManagerExtensionLifecycleTests
         PackageManager manager = CreatePackageManager(out ContextCommandManager commandManager, out _);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            manager.LoadPackageExtensions(
-                [typeof(SuccessfulViewExtension), typeof(FailingViewExtension)]));
+            manager.LoadPackageExtensions([typeof(SuccessfulViewExtension), typeof(FailingViewExtension)])
+        );
 
         Assert.That(exception!.Message, Is.EqualTo("boom"));
         Assert.That(commandManager.GetDefinitions(typeof(SuccessfulViewExtension)), Is.Empty);
@@ -186,17 +202,24 @@ public class PackageManagerExtensionLifecycleTests
     [TestCase("new PluginLoadFailure()", "PluginLoadFailure")]
     [TestCase("new PluginLoadFailure(throwWhenFormatted: true)", "PluginLoadFailure")]
     [TestCase("new InvalidOperationException(\"plugin load failed\")", "System.InvalidOperationException")]
-    [TestCase("new ReflectionTypeLoadException([typeof(FailingExtension)], [], \"plugin load failed\")",
-        "System.Reflection.ReflectionTypeLoadException")]
+    [TestCase(
+        "new ReflectionTypeLoadException([typeof(FailingExtension)], [], \"plugin load failed\")",
+        "System.Reflection.ReflectionTypeLoadException"
+    )]
     public void LoadExtensionsAndRegister_CollectsLoadContextWhileDiagnosticIsRetained(
-        string exceptionExpression, string exceptionType)
+        string exceptionExpression,
+        string exceptionType
+    )
     {
         (WeakReference context, Exception failure) = FailToLoadPlugin(exceptionExpression);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(CollectibleTypes.IsCollected(context), Is.True,
-                "The retained diagnostic still roots the failed plugin's load context.");
+            Assert.That(
+                CollectibleTypes.IsCollected(context),
+                Is.True,
+                "The retained diagnostic still roots the failed plugin's load context."
+            );
             Assert.That(failure.ToString(), Does.Contain(exceptionType));
             Assert.That(failure.Message, Does.Contain("plugin load failed"));
             Assert.That(failure.StackTrace, Does.Contain("FailingExtension.Load"));
@@ -211,8 +234,8 @@ public class PackageManagerExtensionLifecycleTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference FailToLoadPluginAndReleaseDiagnostic()
-        => FailToLoadPlugin("new PluginLoadFailure()").Context;
+    private static WeakReference FailToLoadPluginAndReleaseDiagnostic() =>
+        FailToLoadPlugin("new PluginLoadFailure()").Context;
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (WeakReference Context, Exception Failure) FailToLoadPlugin(string exceptionExpression)
@@ -222,27 +245,36 @@ public class PackageManagerExtensionLifecycleTests
         PackageManager manager = CreatePackageManager(out _, out ExtensionProvider provider);
         var compilation = CSharpCompilation.Create(
             pluginName,
-            [CSharpSyntaxTree.ParseText($$"""
-                using System;
-                using System.Reflection;
-                using Beutl.Extensibility;
+            [
+                CSharpSyntaxTree.ParseText(
+                    $$"""
+                    using System;
+                    using System.Reflection;
+                    using Beutl.Extensibility;
 
-                public sealed class PluginLoadFailure(bool throwWhenFormatted = false) : Exception("plugin load failed")
-                {
-                    public override string ToString()
-                        => throwWhenFormatted ? throw new PluginLoadFailure() : base.ToString();
-                }
+                    public sealed class PluginLoadFailure(bool throwWhenFormatted = false) : Exception("plugin load failed")
+                    {
+                        public override string ToString()
+                            => throwWhenFormatted ? throw new PluginLoadFailure() : base.ToString();
+                    }
 
-                [Export]
-                public sealed class FailingExtension : Extension
-                {
-                    public override void Load(IExtensionContext context) => throw {{exceptionExpression}};
-                }
-                """)],
-            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-             MetadataReference.CreateFromFile(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll")),
-             MetadataReference.CreateFromFile(typeof(Extension).Assembly.Location)],
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+                    [Export]
+                    public sealed class FailingExtension : Extension
+                    {
+                        public override void Load(IExtensionContext context) => throw {{exceptionExpression}};
+                    }
+                    """
+                ),
+            ],
+            [
+                MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                MetadataReference.CreateFromFile(
+                    Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll")
+                ),
+                MetadataReference.CreateFromFile(typeof(Extension).Assembly.Location),
+            ],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         using var stream = new MemoryStream();
         var result = compilation.Emit(stream);
         Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
@@ -257,8 +289,9 @@ public class PackageManagerExtensionLifecycleTests
             Type[] extensionTypes = assembly.GetExportedTypes();
             var context = new WeakReference(loadContext, trackResurrection: true);
 
-            var failure = Assert.Catch(() => manager.LoadExtensionsAndRegister(
-                null, package, [assembly], loadContext, extensionTypes));
+            var failure = Assert.Catch(() =>
+                manager.LoadExtensionsAndRegister(null, package, [assembly], loadContext, extensionTypes)
+            );
 
             Assert.That(failure!.Message, Does.Contain("plugin load failed"));
             Assert.That(provider.AllExtensions, Is.Empty);
@@ -275,7 +308,10 @@ public class PackageManagerExtensionLifecycleTests
     [TestCase(true)]
     public void LoadBuiltInExtensions_RollsBackCommandsAndSettings_AndCanRetry(bool restoreSettingsFirst)
     {
-        PackageManager manager = CreatePackageManager(out ContextCommandManager commands, out ExtensionProvider provider);
+        PackageManager manager = CreatePackageManager(
+            out ContextCommandManager commands,
+            out ExtensionProvider provider
+        );
         var first = new BuiltInViewExtension();
         var second = new SecondBuiltInViewExtension { FailOnLoad = true };
         var third = new ThirdBuiltInViewExtension();
@@ -283,7 +319,8 @@ public class PackageManagerExtensionLifecycleTests
         int packageId = restoreSettingsFirst ? new LocalPackage().LocalId : LocalPackage.Reserved0;
 
         var failure = Assert.Throws<InvalidOperationException>(() =>
-            manager.LoadBuiltInExtensions(packageId, extensions, restoreSettingsFirst ? extensions : null));
+            manager.LoadBuiltInExtensions(packageId, extensions, restoreSettingsFirst ? extensions : null)
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -357,7 +394,10 @@ public class PackageManagerExtensionLifecycleTests
     [Test]
     public void LoadExtensionsAndRegister_RegistersPackage_OnSuccess()
     {
-        PackageManager manager = CreatePackageManager(out ContextCommandManager commandManager, out ExtensionProvider provider);
+        PackageManager manager = CreatePackageManager(
+            out ContextCommandManager commandManager,
+            out ExtensionProvider provider
+        );
         var package = new LocalPackage { Name = "Successful" };
 
         manager.LoadExtensionsAndRegister(
@@ -365,7 +405,8 @@ public class PackageManagerExtensionLifecycleTests
             package,
             assemblies: [],
             loadContext: null,
-            [typeof(SuccessfulViewExtension)]);
+            [typeof(SuccessfulViewExtension)]
+        );
 
         Assert.That(SuccessfulViewExtension.LoadCount, Is.EqualTo(1));
         Assert.That(SuccessfulViewExtension.UnloadCount, Is.EqualTo(0));
@@ -377,7 +418,10 @@ public class PackageManagerExtensionLifecycleTests
     [Test]
     public void LoadExtensionsAndRegister_RollsBackNewExtensions_WhenPackageIdAlreadyRegistered()
     {
-        PackageManager manager = CreatePackageManager(out ContextCommandManager commandManager, out ExtensionProvider provider);
+        PackageManager manager = CreatePackageManager(
+            out ContextCommandManager commandManager,
+            out ExtensionProvider provider
+        );
         var package = new LocalPackage { Name = "Duplicate" };
 
         // Pre-register the package id so AddExtensions rejects the load as a duplicate.
@@ -389,7 +433,9 @@ public class PackageManagerExtensionLifecycleTests
                 package,
                 assemblies: [],
                 loadContext: null,
-                [typeof(SuccessfulViewExtension)]));
+                [typeof(SuccessfulViewExtension)]
+            )
+        );
 
         Assert.That(exception!.Message, Does.Contain("already registered"));
         Assert.That(SuccessfulViewExtension.LoadCount, Is.EqualTo(1));
@@ -401,7 +447,10 @@ public class PackageManagerExtensionLifecycleTests
     [Test]
     public void LoadExtensionsAndRegister_RollsBackNewExtensions_WhenPackageAlreadyTracked()
     {
-        PackageManager manager = CreatePackageManager(out ContextCommandManager commandManager, out ExtensionProvider provider);
+        PackageManager manager = CreatePackageManager(
+            out ContextCommandManager commandManager,
+            out ExtensionProvider provider
+        );
         var package = new LocalPackage { Name = "Tracked" };
 
         manager.LoadExtensionsAndRegister(
@@ -409,7 +458,8 @@ public class PackageManagerExtensionLifecycleTests
             package,
             assemblies: [],
             loadContext: null,
-            [typeof(SuccessfulViewExtension)]);
+            [typeof(SuccessfulViewExtension)]
+        );
 
         // Drop only the provider entry. The second load rejects the already tracked package
         // before exposing its new extensions to observers.
@@ -422,7 +472,9 @@ public class PackageManagerExtensionLifecycleTests
                 package,
                 assemblies: [],
                 loadContext: null,
-                [typeof(SuccessfulViewExtension)]));
+                [typeof(SuccessfulViewExtension)]
+            )
+        );
 
         Assert.That(exception!.Message, Does.Contain("already loaded"));
         Assert.That(SuccessfulViewExtension.LoadCount, Is.Zero);
@@ -441,7 +493,8 @@ public class PackageManagerExtensionLifecycleTests
             package,
             assemblies: [],
             loadContext: null,
-            [typeof(SuccessfulViewExtension)]);
+            [typeof(SuccessfulViewExtension)]
+        );
 
         // The assemblies of a second load are resolved into a collectible
         // context before the duplicate is noticed. Left loaded, that context —
@@ -456,7 +509,9 @@ public class PackageManagerExtensionLifecycleTests
                 package,
                 assemblies: [],
                 loadContext: loadContext,
-                [typeof(SuccessfulViewExtension)]));
+                [typeof(SuccessfulViewExtension)]
+            )
+        );
 
         Assert.That(unloaded, Is.True);
     }
@@ -470,12 +525,15 @@ public class PackageManagerExtensionLifecycleTests
         using var releaseLoad = new ManualResetEventSlim();
         BlockingLoadViewExtension.Configure(loadStarted, releaseLoad);
 
-        Task first = Task.Run(() => manager.LoadExtensionsAndRegister(
-            activity: null,
-            package,
-            assemblies: [],
-            loadContext: null,
-            [typeof(BlockingLoadViewExtension)]));
+        Task first = Task.Run(() =>
+            manager.LoadExtensionsAndRegister(
+                activity: null,
+                package,
+                assemblies: [],
+                loadContext: null,
+                [typeof(BlockingLoadViewExtension)]
+            )
+        );
         Assert.That(loadStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
@@ -484,7 +542,9 @@ public class PackageManagerExtensionLifecycleTests
                 package,
                 assemblies: [],
                 loadContext: null,
-                [typeof(SuccessfulViewExtension)]));
+                [typeof(SuccessfulViewExtension)]
+            )
+        );
         releaseLoad.Set();
         await first.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -495,23 +555,17 @@ public class PackageManagerExtensionLifecycleTests
     [Test]
     public async Task LoadExtensionsAndRegister_DrainsObserverLeaseBeforeRollbackUnload()
     {
-        PackageManager manager = CreatePackageManager(
-            out _,
-            out ExtensionProvider provider);
+        PackageManager manager = CreatePackageManager(out _, out ExtensionProvider provider);
         var package = new LocalPackage { Name = "ObserverRollback" };
-        var releaseLease = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseLease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         provider.AllExtensions.CollectionChanged += (_, _) =>
         {
             if (provider.GetExtensions<LeaseManagedMcpToolExtension>().SingleOrDefault() is { } extension)
             {
-                ExtensionRegistrationLifetimes.Retire(
-                    extension,
-                    () => new ValueTask(releaseLease.Task));
+                ExtensionRegistrationLifetimes.Retire(extension, () => new ValueTask(releaseLease.Task));
             }
         };
-        provider.AllExtensions.CollectionChanged += (_, _) =>
-            throw new InvalidOperationException("observer failure");
+        provider.AllExtensions.CollectionChanged += (_, _) => throw new InvalidOperationException("observer failure");
 
         Assert.Throws<ExtensionRegistrationNotificationException>(() =>
             manager.LoadExtensionsAndRegister(
@@ -519,15 +573,16 @@ public class PackageManagerExtensionLifecycleTests
                 package,
                 assemblies: [],
                 loadContext: null,
-                [typeof(LeaseManagedMcpToolExtension)]));
+                [typeof(LeaseManagedMcpToolExtension)]
+            )
+        );
 
         Assert.That(LeaseManagedMcpToolExtension.UnloadCount, Is.Zero);
         releaseLease.SetResult();
         Assert.That(
-            SpinWait.SpinUntil(
-                () => LeaseManagedMcpToolExtension.UnloadCount == 1,
-                TimeSpan.FromSeconds(5)),
-            Is.True);
+            SpinWait.SpinUntil(() => LeaseManagedMcpToolExtension.UnloadCount == 1, TimeSpan.FromSeconds(5)),
+            Is.True
+        );
         await Task.Yield();
         Assert.That(manager.LoadedPackage, Is.Empty);
     }
@@ -535,9 +590,7 @@ public class PackageManagerExtensionLifecycleTests
     [Test]
     public async Task LoadExtensionsAndRegister_DoesNotPublishProvisionalHandler()
     {
-        PackageManager manager = CreatePackageManager(
-            out _,
-            out ExtensionProvider provider);
+        PackageManager manager = CreatePackageManager(out _, out ExtensionProvider provider);
         await using var handlers = new ElementSourceHandlerRegistry([], provider);
         var package = new LocalPackage { Name = "ProvisionalMaterialization" };
         bool provisionalAcquired = false;
@@ -548,7 +601,8 @@ public class PackageManagerExtensionLifecycleTests
 
             provisionalAcquired = handlers.TryAcquire(
                 typeof(MaterializedSource),
-                out IElementSourceHandlerLease? lease);
+                out IElementSourceHandlerLease? lease
+            );
             if (lease is not null)
             {
                 lease.Dispose();
@@ -566,13 +620,17 @@ public class PackageManagerExtensionLifecycleTests
                 package,
                 assemblies: [],
                 loadContext: null,
-                [typeof(MaterializingElementSourceHandlerExtension)]));
+                [typeof(MaterializingElementSourceHandlerExtension)]
+            )
+        );
 
         Assert.That(
             SpinWait.SpinUntil(
                 () => MaterializingElementSourceHandlerExtension.UnloadCount == 1,
-                TimeSpan.FromSeconds(5)),
-            Is.True);
+                TimeSpan.FromSeconds(5)
+            ),
+            Is.True
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(provisionalAcquired, Is.False);
@@ -584,9 +642,7 @@ public class PackageManagerExtensionLifecycleTests
     [Test]
     public async Task LoadExtensionsAndRegister_UnloadsCommittedMaterializationOnLaterFailure()
     {
-        PackageManager manager = CreatePackageManager(
-            out _,
-            out ExtensionProvider provider);
+        PackageManager manager = CreatePackageManager(out _, out ExtensionProvider provider);
         await using var handlers = new ElementSourceHandlerRegistry([], provider);
         var package = new LocalPackage { Name = "CommittedMaterialization" };
         Element? retainedGraph = null;
@@ -602,19 +658,21 @@ public class PackageManagerExtensionLifecycleTests
                 package,
                 assemblies: [],
                 loadContext: null,
-                [typeof(MaterializingElementSourceHandlerExtension)]));
+                [typeof(MaterializingElementSourceHandlerExtension)]
+            )
+        );
 
         Assert.That(
             SpinWait.SpinUntil(
                 () => MaterializingElementSourceHandlerExtension.UnloadCount == 1,
-                TimeSpan.FromSeconds(5)),
-            Is.True);
+                TimeSpan.FromSeconds(5)
+            ),
+            Is.True
+        );
         using (Assert.EnterMultipleScope())
         {
             Assert.That(retainedGraph, Is.Not.Null);
-            Assert.That(
-                retainedGraph!.Objects.Single(),
-                Is.TypeOf<MaterializedPackageObject>());
+            Assert.That(retainedGraph!.Objects.Single(), Is.TypeOf<MaterializedPackageObject>());
             Assert.That(handlers.TryAcquire(typeof(MaterializedSource), out _), Is.False);
             Assert.That(manager.LoadedPackage, Is.Empty);
         }
@@ -631,15 +689,13 @@ public class PackageManagerExtensionLifecycleTests
             package,
             assemblies: [],
             loadContext: null,
-            [typeof(LeaseManagedMcpToolExtension)]);
-        ExtensionDescriptor descriptor = publicProvider
-            .GetDescriptors<LeaseManagedMcpToolExtension>()
-            .Single();
+            [typeof(LeaseManagedMcpToolExtension)]
+        );
+        ExtensionDescriptor descriptor = publicProvider.GetDescriptors<LeaseManagedMcpToolExtension>().Single();
         Assert.That(
-            publicProvider.TryAcquire(
-                descriptor.Id,
-                out IExtensionLease<LeaseManagedMcpToolExtension>? lease),
-            Is.True);
+            publicProvider.TryAcquire(descriptor.Id, out IExtensionLease<LeaseManagedMcpToolExtension>? lease),
+            Is.True
+        );
 
         Task<bool> unload = manager.Unload(package).AsTask();
         try
@@ -653,8 +709,10 @@ public class PackageManagerExtensionLifecycleTests
                 Assert.That(
                     publicProvider.TryAcquire(
                         descriptor.Id,
-                        out IExtensionLease<LeaseManagedMcpToolExtension>? retiredLease),
-                    Is.False);
+                        out IExtensionLease<LeaseManagedMcpToolExtension>? retiredLease
+                    ),
+                    Is.False
+                );
                 Assert.That(retiredLease, Is.Null);
             }
         }
@@ -670,13 +728,13 @@ public class PackageManagerExtensionLifecycleTests
     private static IEnumerable<TestCaseData> ExtensionKinds()
     {
         yield return new TestCaseData(
-                typeof(SuccessfulViewExtension),
-                (Func<int>)(() => SuccessfulViewExtension.UnloadCount))
-            .SetName("Unload_UnloadsViewExtensionsLive");
+            typeof(SuccessfulViewExtension),
+            (Func<int>)(() => SuccessfulViewExtension.UnloadCount)
+        ).SetName("Unload_UnloadsViewExtensionsLive");
         yield return new TestCaseData(
-                typeof(MaterializingElementSourceHandlerExtension),
-                (Func<int>)(() => MaterializingElementSourceHandlerExtension.UnloadCount))
-            .SetName("Unload_UnloadsElementSourceHandlerExtensionsLive");
+            typeof(MaterializingElementSourceHandlerExtension),
+            (Func<int>)(() => MaterializingElementSourceHandlerExtension.UnloadCount)
+        ).SetName("Unload_UnloadsElementSourceHandlerExtensionsLive");
     }
 
     [TestCaseSource(nameof(ExtensionKinds))]
@@ -684,12 +742,7 @@ public class PackageManagerExtensionLifecycleTests
     {
         PackageManager manager = CreatePackageManager(out _, out ExtensionProvider provider);
         var package = new LocalPackage { Name = extensionType.Name };
-        manager.LoadExtensionsAndRegister(
-            activity: null,
-            package,
-            assemblies: [],
-            loadContext: null,
-            [extensionType]);
+        manager.LoadExtensionsAndRegister(activity: null, package, assemblies: [], loadContext: null, [extensionType]);
 
         bool unloaded = await manager.Unload(package);
 
@@ -713,7 +766,8 @@ public class PackageManagerExtensionLifecycleTests
             package,
             assemblies: [],
             loadContext,
-            [typeof(SuccessfulViewExtension)]);
+            [typeof(SuccessfulViewExtension)]
+        );
 
         bool unloaded = await manager.Unload(package);
 
@@ -731,21 +785,20 @@ public class PackageManagerExtensionLifecycleTests
     {
         PackageManager manager = CreatePackageManager(
             out ContextCommandManager commandManager,
-            out ExtensionProvider provider);
+            out ExtensionProvider provider
+        );
         var package = new LocalPackage { Name = "FaultedDrain" };
         manager.LoadExtensionsAndRegister(
             activity: null,
             package,
             assemblies: [],
             loadContext: null,
-            [typeof(FaultedDrainMcpToolExtension)]);
-        FaultedDrainMcpToolExtension extension = provider
-            .GetExtensions<FaultedDrainMcpToolExtension>()
-            .Single();
-        ExtensionRegistrationLifetimes.Retire(
-            extension,
-            () => new ValueTask(Task.FromException(
-                new InvalidOperationException("synthetic drain failure"))));
+            [typeof(FaultedDrainMcpToolExtension)]
+        );
+        FaultedDrainMcpToolExtension extension = provider.GetExtensions<FaultedDrainMcpToolExtension>().Single();
+        ExtensionRegistrationLifetimes.Retire(extension, () =>
+            new ValueTask(Task.FromException(new InvalidOperationException("synthetic drain failure")))
+        );
 
         bool unloaded = await manager.Unload(package);
 
@@ -763,31 +816,29 @@ public class PackageManagerExtensionLifecycleTests
 
     private static Element MaterializePackageGraph(IElementSourceHandlerRegistry handlers)
     {
-        if (!handlers.TryAcquire(
-                typeof(MaterializedSource),
-                out IElementSourceHandlerLease? lease))
+        if (!handlers.TryAcquire(typeof(MaterializedSource), out IElementSourceHandlerLease? lease))
         {
-            throw new InvalidOperationException(
-                "The committed element source handler was not available.");
+            throw new InvalidOperationException("The committed element source handler was not available.");
         }
 
         using (lease)
         {
             var scene = new Scene(640, 480, "rollback");
-            var description = new ElementDescription(
-                MediaTime.Zero,
-                null,
-                0,
-                new MaterializedSource());
-            ElementSourcePreflightResult preflight = lease.Handler.PreflightAsync(
-                new ElementSourcePreflightContext(scene, description),
-                CancellationToken.None).GetAwaiter().GetResult();
+            var description = new ElementDescription(MediaTime.Zero, null, 0, new MaterializedSource());
+            ElementSourcePreflightResult preflight = lease
+                .Handler.PreflightAsync(new ElementSourcePreflightContext(scene, description), CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
             try
             {
-                ElementSourceMaterializationResult materialized = lease.Handler.MaterializeAsync(
-                    new ElementSourceMaterializationContext(scene, description),
-                    preflight.Preflight!,
-                    CancellationToken.None).GetAwaiter().GetResult();
+                ElementSourceMaterializationResult materialized = lease
+                    .Handler.MaterializeAsync(
+                        new ElementSourceMaterializationContext(scene, description),
+                        preflight.Preflight!,
+                        CancellationToken.None
+                    )
+                    .GetAwaiter()
+                    .GetResult();
                 return materialized.Materialization!.PrimaryElement;
             }
             finally
@@ -800,7 +851,8 @@ public class PackageManagerExtensionLifecycleTests
     private static PackageManager CreatePackageManager(
         out ContextCommandManager commandManager,
         out ExtensionProvider extensionProvider,
-        IServiceProvider? services = null)
+        IServiceProvider? services = null
+    )
     {
         commandManager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         extensionProvider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
@@ -809,7 +861,14 @@ public class PackageManagerExtensionLifecycleTests
             new InstalledPackageRepository(),
             extensionProvider,
             commandManager,
-            apiApplication: null!, services: services ?? new EditorServiceRegistry().AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService()).Add<Beutl.Media.FontManager>(() => TestFonts.Manager).AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new())), updateConfig: new Beutl.Configuration.UpdateConfig());
+            apiApplication: null!,
+            services: services
+                ?? new EditorServiceRegistry()
+                    .AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService())
+                    .Add<Beutl.Media.FontManager>(() => TestFonts.Manager)
+                    .AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new())),
+            updateConfig: new Beutl.Configuration.UpdateConfig()
+        );
     }
 
     // Nested + private so the app's exported-type scan never picks these up; [Export] stays because
@@ -821,8 +880,7 @@ public class PackageManagerExtensionLifecycleTests
 
         public static int UnloadCount { get; private set; }
 
-        public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-            [new("test.success-command")];
+        public override IEnumerable<ContextCommandDefinition> ContextCommands => [new("test.success-command")];
 
         public static void Reset()
         {
@@ -848,8 +906,7 @@ public class PackageManagerExtensionLifecycleTests
 
         public static int UnloadCount { get; private set; }
 
-        public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-            [new("test.failing-command")];
+        public override IEnumerable<ContextCommandDefinition> ContextCommands => [new("test.failing-command")];
 
         public static void Reset()
         {
@@ -876,8 +933,8 @@ public class PackageManagerExtensionLifecycleTests
 
         public override IReadOnlyList<McpToolDefinition> Tools => [];
 
-        public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+        public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public static void Reset() => UnloadCount = 0;
 
@@ -891,8 +948,8 @@ public class PackageManagerExtensionLifecycleTests
 
         public override IReadOnlyList<McpToolDefinition> Tools => [];
 
-        public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+        public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public override void Unload(IExtensionContext context) => UnloadCount++;
 
@@ -907,9 +964,7 @@ public class PackageManagerExtensionLifecycleTests
         public static int UnloadCount { get; private set; }
 
         public override IReadOnlyCollection<ElementSourceHandlerRegistration> Registrations { get; } =
-        [
-            new ElementSourceHandlerRegistration(new MaterializingElementSourceHandler()),
-        ];
+        [new ElementSourceHandlerRegistration(new MaterializingElementSourceHandler())];
 
         public override void Unload(IExtensionContext context) => UnloadCount++;
 
@@ -922,18 +977,20 @@ public class PackageManagerExtensionLifecycleTests
 
         public ValueTask<ElementSourcePreflightResult> PreflightAsync(
             ElementSourcePreflightContext context,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult(ElementSourcePreflightResult.Ready(
-                MaterializedSourcePreflight.Instance,
-                [context.Description.Layer]));
+            return ValueTask.FromResult(
+                ElementSourcePreflightResult.Ready(MaterializedSourcePreflight.Instance, [context.Description.Layer])
+            );
         }
 
         public ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
             ElementSourceMaterializationContext context,
             IElementSourcePreflight preflight,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             cancellationToken.ThrowIfCancellationRequested();
             var element = new Element
@@ -943,8 +1000,9 @@ public class PackageManagerExtensionLifecycleTests
                 ZIndex = { Value = context.Description.Layer },
             };
             element.AddObject(new MaterializedPackageObject());
-            return ValueTask.FromResult(ElementSourceMaterializationResult.Materialized(
-                new ElementMaterialization(element)));
+            return ValueTask.FromResult(
+                ElementSourceMaterializationResult.Materialized(new ElementMaterialization(element))
+            );
         }
     }
 
@@ -961,9 +1019,7 @@ public class PackageManagerExtensionLifecycleTests
         private static ManualResetEventSlim? s_loadStarted;
         private static ManualResetEventSlim? s_releaseLoad;
 
-        public static void Configure(
-            ManualResetEventSlim loadStarted,
-            ManualResetEventSlim releaseLoad)
+        public static void Configure(ManualResetEventSlim loadStarted, ManualResetEventSlim releaseLoad)
         {
             s_loadStarted = loadStarted;
             s_releaseLoad = releaseLoad;

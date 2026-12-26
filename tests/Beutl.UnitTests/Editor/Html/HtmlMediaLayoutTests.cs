@@ -48,17 +48,35 @@ public sealed class HtmlMediaLayoutTests
         double[]? content = null,
         string objectFit = "fill",
         string[]? unsupported = null,
-        bool visible = true)
-        => new(id, true, tag, visible, [60, 30, 100, 50], matrix ?? [1, 0, 0, 1, 60, 30], content ?? [0, 0, 100, 50], objectFit, "50% 50%",
-            opacity, 40, 20, unsupported ?? []);
+        bool visible = true
+    ) =>
+        new(
+            id,
+            true,
+            tag,
+            visible,
+            [60, 30, 100, 50],
+            matrix ?? [1, 0, 0, 1, 60, 30],
+            content ?? [0, 0, 100, 50],
+            objectFit,
+            "50% 50%",
+            opacity,
+            40,
+            20,
+            unsupported ?? []
+        );
 
-    private HtmlCompositionImport Prepare(FakeProvider? provider)
-        => HtmlCompositionImporter.Prepare(_file, new HtmlCompositionServices(
-            MediaSize: (_, _) => (40, 20), Pages: provider));
+    private HtmlCompositionImport Prepare(FakeProvider? provider) =>
+        HtmlCompositionImporter.Prepare(
+            _file,
+            new HtmlCompositionServices(MediaSize: (_, _) => (40, 20), Pages: provider)
+        );
 
-    private static Element Named(HtmlCompositionImport import, string name) => import.Elements.Single(e => e.Name.Value == name);
+    private static Element Named(HtmlCompositionImport import, string name) =>
+        import.Elements.Single(e => e.Name.Value == name);
 
-    private static TransformGroup TransformOf(Element element) => (TransformGroup)element.Objects.OfType<Drawable>().First().Transform.Value!;
+    private static TransformGroup TransformOf(Element element) =>
+        (TransformGroup)element.Objects.OfType<Drawable>().First().Transform.Value!;
 
     [Test]
     public void An_image_the_page_leaves_alone_takes_the_place_the_size_and_the_opacity_the_page_gives_it()
@@ -75,7 +93,11 @@ public sealed class HtmlMediaLayoutTests
             Assert.That(image.Opacity.Value, Is.EqualTo(50f).Within(0.01));
             // 40 by 20 shown as 100 by 50 is 250 percent, and its center goes from the center of the page to (110, 55).
             Assert.That(transforms, Has.Length.EqualTo(2));
-            Assert.That(((TranslateTransform)transforms[0]).X.Value, Is.EqualTo(-90f).Within(0.01), "the offset is first: it is not scaled");
+            Assert.That(
+                ((TranslateTransform)transforms[0]).X.Value,
+                Is.EqualTo(-90f).Within(0.01),
+                "the offset is first: it is not scaled"
+            );
             Assert.That(((TranslateTransform)transforms[0]).Y.Value, Is.EqualTo(-45f).Within(0.01));
             Assert.That(((ScaleTransform)transforms[1]).ScaleX.Value, Is.EqualTo(250f).Within(0.01));
             Assert.That(((ScaleTransform)transforms[1]).ScaleY.Value, Is.EqualTo(250f).Within(0.01));
@@ -85,14 +107,20 @@ public sealed class HtmlMediaLayoutTests
             IEnumerable<double> times = provider.Asked.Where(a => a.Id == "pic").Select(a => a.Seconds).ToList();
             Assert.That(times.Count(), Is.GreaterThanOrEqualTo(3));
             Assert.That(times, Is.All.GreaterThan(0).And.LessThan(4));
-            Assert.That(provider.Asked.Select(a => a.Id), Has.None.EqualTo("remote"), "a source that is not a local file is not Beutl's to draw");
+            Assert.That(
+                provider.Asked.Select(a => a.Id),
+                Has.None.EqualTo("remote"),
+                "a source that is not a local file is not Beutl's to draw"
+            );
         }
     }
 
     [Test]
     public void An_image_the_page_fades_while_it_plays_stays_in_the_page_and_the_plan_says_so()
     {
-        var provider = new FakeProvider((seconds, id) => id == "pic" ? Shown("pic", opacity: seconds < 2 ? 0.2 : 1) : null);
+        var provider = new FakeProvider(
+            (seconds, id) => id == "pic" ? Shown("pic", opacity: seconds < 2 ? 0.2 : 1) : null
+        );
 
         HtmlCompositionImport import = Prepare(provider);
         Element pic = Named(import, "pic");
@@ -103,7 +131,10 @@ public sealed class HtmlMediaLayoutTests
             HtmlClip drawn = pic.Objects.OfType<HtmlClip>().Single();
             Assert.That(drawn.ClipId.Value, Is.EqualTo("pic"));
             Assert.That(drawn.IsEnabled.Value, Is.True);
-            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("'pic'").And.Some.Contain("stays drawn by the page").And.Some.Contain("fades"));
+            Assert.That(
+                import.Plan.LayoutNotes,
+                Has.Some.Contain("'pic'").And.Some.Contain("stays drawn by the page").And.Some.Contain("fades")
+            );
         }
     }
 
@@ -137,9 +168,10 @@ public sealed class HtmlMediaLayoutTests
     [Test]
     public void A_video_is_Beutls_own_whatever_the_page_does_to_it_and_what_is_not_drawn_is_said()
     {
-        var provider = new FakeProvider((seconds, id) => id == "clip"
-            ? Shown("clip", "video", opacity: seconds < 2 ? 0.5 : 1, unsupported: ["clip-path"])
-            : null);
+        var provider = new FakeProvider(
+            (seconds, id) =>
+                id == "clip" ? Shown("clip", "video", opacity: seconds < 2 ? 0.5 : 1, unsupported: ["clip-path"]) : null
+        );
 
         HtmlCompositionImport import = Prepare(provider);
         Element clip = Named(import, "clip");
@@ -149,14 +181,20 @@ public sealed class HtmlMediaLayoutTests
             Assert.That(clip.Objects.OfType<SourceVideo>(), Has.Exactly(1).Items);
             // The layout the page gives it is carried as far as it can be: the middle of its time.
             Assert.That(clip.Objects.OfType<SourceVideo>().Single().Opacity.Value, Is.EqualTo(100f).Within(0.01));
-            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("'clip'").And.Some.Contain("clip-path").And.Some.Contain("fades"));
+            Assert.That(
+                import.Plan.LayoutNotes,
+                Has.Some.Contain("'clip'").And.Some.Contain("clip-path").And.Some.Contain("fades")
+            );
         }
     }
 
     [Test]
     public void The_clip_beside_a_picture_keeps_where_the_page_put_it_and_is_not_moved_by_that_when_it_is_switched_on()
     {
-        Element pic = Named(Prepare(new FakeProvider((_, id) => id == "pic" ? Shown("pic", opacity: 0.5) : null)), "pic");
+        Element pic = Named(
+            Prepare(new FakeProvider((_, id) => id == "pic" ? Shown("pic", opacity: 0.5) : null)),
+            "pic"
+        );
 
         HtmlClip tie = pic.Objects.OfType<HtmlClip>().Single();
         var kept = (TransformGroup)tie.Transform.Value!;
@@ -164,7 +202,10 @@ public sealed class HtmlMediaLayoutTests
         {
             Assert.That(tie.IsEnabled.Value, Is.False);
             Assert.That(tie.Opacity.Value, Is.EqualTo(50f).Within(0.01));
-            Assert.That(kept.Children.Select(c => c.GetType()), Is.EqualTo(TransformOf(pic).Children.Select(c => c.GetType())));
+            Assert.That(
+                kept.Children.Select(c => c.GetType()),
+                Is.EqualTo(TransformOf(pic).Children.Select(c => c.GetType()))
+            );
             Assert.That(kept.IsEnabled.Value, Is.False, "the page draws the clip where it belongs already");
         }
     }
@@ -176,14 +217,19 @@ public sealed class HtmlMediaLayoutTests
         var provider = new FakeProvider((_, id) => id == "pic" ? Shown("pic") : null);
 
         HtmlCompositionImport import = HtmlCompositionImporter.Prepare(
-            _file, new HtmlCompositionServices(MediaSize: (_, _) => null, Pages: provider));
+            _file,
+            new HtmlCompositionServices(MediaSize: (_, _) => null, Pages: provider)
+        );
         Element pic = Named(import, "pic");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(pic.Objects.OfType<SourceImage>(), Is.Empty);
             Assert.That(pic.Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("pic"));
-            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("'pic'").And.Some.Contain("Beutl cannot open its picture"));
+            Assert.That(
+                import.Plan.LayoutNotes,
+                Has.Some.Contain("'pic'").And.Some.Contain("Beutl cannot open its picture")
+            );
             Assert.That(import.Plan.LayoutNotes, Has.None.Contain("is not known"), "one reason is enough");
         }
     }
@@ -194,9 +240,10 @@ public sealed class HtmlMediaLayoutTests
     [TestCase(-1.0, 3.95)]
     public void An_image_the_page_fades_at_an_end_of_its_clip_stays_in_the_page(double fadedBefore, double fadedAfter)
     {
-        var provider = new FakeProvider((seconds, id) => id == "pic"
-            ? Shown("pic", opacity: seconds < fadedBefore || seconds > fadedAfter ? 0.3 : 1)
-            : null);
+        var provider = new FakeProvider(
+            (seconds, id) =>
+                id == "pic" ? Shown("pic", opacity: seconds < fadedBefore || seconds > fadedAfter ? 0.3 : 1) : null
+        );
 
         HtmlCompositionImport import = Prepare(provider);
         Element pic = Named(import, "pic");
@@ -214,8 +261,14 @@ public sealed class HtmlMediaLayoutTests
     {
         var provider = new FakeProvider((_, id) => id == "pic" ? Shown("pic") : null);
 
-        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file, new HtmlCompositionServices(
-            MediaSize: (_, _) => (40, 20), Pages: provider, IsAnimated: path => Path.GetFileName(path) == "pic.png"));
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(
+            _file,
+            new HtmlCompositionServices(
+                MediaSize: (_, _) => (40, 20),
+                Pages: provider,
+                IsAnimated: path => Path.GetFileName(path) == "pic.png"
+            )
+        );
         Element pic = Named(import, "pic");
 
         using (Assert.EnterMultipleScope())
@@ -238,7 +291,11 @@ public sealed class HtmlMediaLayoutTests
         {
             Assert.That(HtmlCompositionFiles.IsAnimatedImage(animated), Is.True);
             Assert.That(HtmlCompositionFiles.IsAnimatedImage(still), Is.False);
-            Assert.That(HtmlCompositionFiles.IsAnimatedImage(Path.Combine(_folder, "pic.png")), Is.False, "an empty file is no picture");
+            Assert.That(
+                HtmlCompositionFiles.IsAnimatedImage(Path.Combine(_folder, "pic.png")),
+                Is.False,
+                "an empty file is no picture"
+            );
         }
     }
 
@@ -267,13 +324,19 @@ public sealed class HtmlMediaLayoutTests
         var provider = new FakeProvider((_, id) => id == "clip" ? Shown("clip", "video") : null);
 
         HtmlCompositionImport import = HtmlCompositionImporter.Prepare(
-            _file, new HtmlCompositionServices(MediaSize: (_, _) => null, Pages: provider));
+            _file,
+            new HtmlCompositionServices(MediaSize: (_, _) => null, Pages: provider)
+        );
         Element clip = Named(import, "clip");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(clip.Objects.OfType<SourceVideo>(), Has.Exactly(1).Items);
-            Assert.That(TransformOf(clip).Children, Has.Count.EqualTo(2), "a place and a size, from the browser's own size of the picture");
+            Assert.That(
+                TransformOf(clip).Children,
+                Has.Count.EqualTo(2),
+                "a place and a size, from the browser's own size of the picture"
+            );
             Assert.That(import.Plan.LayoutNotes ?? [], Has.None.Contain("'clip'"), "nothing of the video is left out");
         }
     }
@@ -283,7 +346,20 @@ public sealed class HtmlMediaLayoutTests
     {
         // A box of 200 by 100 at (100, 50), and a picture of 40 by 40 inside it: 100 by 100, centered in the box.
         var measure = new HtmlClipMeasure(
-            "v", true, "video", true, [100, 50, 200, 100], [1, 0, 0, 1, 100, 50], [0, 0, 200, 100], "contain", "50% 50%", 1, 40, 40, []);
+            "v",
+            true,
+            "video",
+            true,
+            [100, 50, 200, 100],
+            [1, 0, 0, 1, 100, 50],
+            [0, 0, 200, 100],
+            "contain",
+            "50% 50%",
+            1,
+            40,
+            40,
+            []
+        );
 
         HtmlMediaLayout? layout = HtmlMediaLayout.Compute(measure, 40, 40, 400, 200, out string? dropped);
 
@@ -302,9 +378,23 @@ public sealed class HtmlMediaLayoutTests
     [Test]
     public void A_turned_image_is_given_a_matrix_and_one_that_is_only_moved_and_scaled_is_given_a_position_and_a_scale()
     {
-        double cos = Math.Cos(Math.PI / 9), sin = Math.Sin(Math.PI / 9);
+        double cos = Math.Cos(Math.PI / 9),
+            sin = Math.Sin(Math.PI / 9);
         var turned = new HtmlClipMeasure(
-            "t", true, "img", true, [60, 30, 100, 50], [cos, sin, -sin, cos, 60, 30], [0, 0, 100, 50], "fill", "50% 50%", 1, 40, 20, []);
+            "t",
+            true,
+            "img",
+            true,
+            [60, 30, 100, 50],
+            [cos, sin, -sin, cos, 60, 30],
+            [0, 0, 100, 50],
+            "fill",
+            "50% 50%",
+            1,
+            40,
+            20,
+            []
+        );
         var plain = Shown("p");
 
         HtmlMediaLayout turnedLayout = HtmlMediaLayout.Compute(turned, 40, 20, 400, 200, out _)!;
@@ -317,8 +407,14 @@ public sealed class HtmlMediaLayoutTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(((TransformGroup)turnedImage.Transform.Value!).Children.Single(), Is.TypeOf<MatrixTransform>());
-            Assert.That(((TransformGroup)plainImage.Transform.Value!).Children.Select(c => c.GetType()), Is.EqualTo(new[] { typeof(TranslateTransform), typeof(ScaleTransform) }));
-            Assert.That(HtmlMediaLayout.Compute(Shown("p", objectFit: "scale-down"), 40, 20, 400, 200, out string? why), Is.Null);
+            Assert.That(
+                ((TransformGroup)plainImage.Transform.Value!).Children.Select(c => c.GetType()),
+                Is.EqualTo(new[] { typeof(TranslateTransform), typeof(ScaleTransform) })
+            );
+            Assert.That(
+                HtmlMediaLayout.Compute(Shown("p", objectFit: "scale-down"), 40, 20, 400, 200, out string? why),
+                Is.Null
+            );
             Assert.That(why, Does.Contain("object-fit"));
         }
     }
@@ -349,7 +445,10 @@ public sealed class HtmlMediaLayoutTests
         {
             Assert.That(Named(import, "pic").Objects.OfType<SourceImage>(), Is.Empty);
             Assert.That(Named(import, "clip").Objects.OfType<SourceVideo>(), Has.Exactly(1).Items);
-            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("could not be opened").And.Some.Contain("the images stay drawn by the page"));
+            Assert.That(
+                import.Plan.LayoutNotes,
+                Has.Some.Contain("could not be opened").And.Some.Contain("the images stay drawn by the page")
+            );
         }
     }
 
@@ -363,16 +462,22 @@ public sealed class HtmlMediaLayoutTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Named(import, "pic").Objects.OfType<SourceImage>(), Is.Empty);
-            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("'pic'").And.Some.Contain("the images stay drawn by the page"));
+            Assert.That(
+                import.Plan.LayoutNotes,
+                Has.Some.Contain("'pic'").And.Some.Contain("the images stay drawn by the page")
+            );
         }
     }
 
-    private sealed class FakeProvider(Func<double, string, HtmlClipMeasure?> measure, bool opens = true) : IHtmlPageProvider
+    private sealed class FakeProvider(Func<double, string, HtmlClipMeasure?> measure, bool opens = true)
+        : IHtmlPageProvider
     {
         public List<(double Seconds, string Id)> Asked { get; } = [];
 
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
-            => opens ? new FakePage(this, measure) : throw new HtmlPageException("There is no browser.", HtmlPageFailure.RendererMissing);
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) =>
+            opens
+                ? new FakePage(this, measure)
+                : throw new HtmlPageException("There is no browser.", HtmlPageFailure.RendererMissing);
 
         private sealed class FakePage(FakeProvider owner, Func<double, string, HtmlClipMeasure?> measure) : IHtmlPage
         {
@@ -380,25 +485,30 @@ public sealed class HtmlMediaLayoutTests
 
             public double? Duration => 4;
 
-            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
-                => throw new NotSupportedException();
+            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+                throw new NotSupportedException();
 
             public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
-                double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+                double seconds,
+                string? variablesJson,
+                IReadOnlyList<string> clipIds,
+                CancellationToken cancellationToken
+            )
             {
                 var found = new List<HtmlClipMeasure>();
                 foreach (string id in clipIds)
                 {
                     owner.Asked.Add((seconds, id));
-                    found.Add(measure(seconds, id) ?? new HtmlClipMeasure(id, false, "", false, [], [], [], "", "", 1, 0, 0, []));
+                    found.Add(
+                        measure(seconds, id)
+                            ?? new HtmlClipMeasure(id, false, "", false, [], [], [], "", "", 1, 0, 0, [])
+                    );
                 }
 
                 return found;
             }
 
-            public void Dispose()
-            {
-            }
+            public void Dispose() { }
         }
     }
 }

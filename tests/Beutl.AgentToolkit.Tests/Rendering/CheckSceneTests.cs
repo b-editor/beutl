@@ -55,14 +55,19 @@ public sealed class CheckSceneTests
         Element groupElement = AddElement(scene, 0, 1);
         groupElement.AddObject(group);
 
-        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.TextBounds],
-            SampleIntervalSeconds = 0.5
-        });
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.TextBounds], SampleIntervalSeconds = 0.5 }
+        );
 
-        SceneCheckFinding[] outsideFrame = [.. response.Findings.Where(item => item.Code == SceneCheckCodes.TextOutsideFrame)];
-        SceneCheckFinding[] outsideSafe = [.. response.Findings.Where(item => item.Code == SceneCheckCodes.TextOutsideTitleSafe)];
+        SceneCheckFinding[] outsideFrame =
+        [
+            .. response.Findings.Where(item => item.Code == SceneCheckCodes.TextOutsideFrame),
+        ];
+        SceneCheckFinding[] outsideSafe =
+        [
+            .. response.Findings.Where(item => item.Code == SceneCheckCodes.TextOutsideTitleSafe),
+        ];
         Assert.Multiple(() =>
         {
             Assert.That(outsideFrame.Select(item => item.ObjectId), Does.Contain(outside.Id.Value.ToString()));
@@ -84,24 +89,26 @@ public sealed class CheckSceneTests
         element.AddObject(first);
         element.AddObject(second);
 
-        CheckSceneResponse overlapping = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.TextOverlap],
-            SampleIntervalSeconds = 0.5
-        });
+        CheckSceneResponse overlapping = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.TextOverlap], SampleIntervalSeconds = 0.5 }
+        );
 
         SceneCheckFinding overlap = overlapping.Findings.Single(item => item.Code == SceneCheckCodes.TextOverlap);
         Assert.Multiple(() =>
         {
             Assert.That(
                 new[] { overlap.ElementId, overlap.ObjectId, overlap.RelatedElementId, overlap.RelatedObjectId },
-                Is.EquivalentTo(new[]
-                {
-                    element.Id.Value.ToString(),
-                    element.Id.Value.ToString(),
-                    first.Id.Value.ToString(),
-                    second.Id.Value.ToString()
-                }));
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        element.Id.Value.ToString(),
+                        element.Id.Value.ToString(),
+                        first.Id.Value.ToString(),
+                        second.Id.Value.ToString(),
+                    }
+                )
+            );
             Assert.That(overlap.SampleCount, Is.GreaterThan(1));
             Assert.That(overlap.SingleSample, Is.False);
             Assert.That(overlap.Bounds, Is.Not.Null);
@@ -110,18 +117,21 @@ public sealed class CheckSceneTests
         TextBlock separated = CreateText("MMMM", 32, translateX: 200);
         element.AddObject(separated);
 
-        CheckSceneResponse notOverlapping = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.TextOverlap],
-            SampleIntervalSeconds = 0.5
-        });
+        CheckSceneResponse notOverlapping = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.TextOverlap], SampleIntervalSeconds = 0.5 }
+        );
 
         Assert.That(
             notOverlapping.Findings.Any(item =>
                 item.Code == SceneCheckCodes.TextOverlap
-                && (item.ObjectId == separated.Id.Value.ToString()
-                    || item.RelatedObjectId == separated.Id.Value.ToString())),
-            Is.False);
+                && (
+                    item.ObjectId == separated.Id.Value.ToString()
+                    || item.RelatedObjectId == separated.Id.Value.ToString()
+                )
+            ),
+            Is.False
+        );
     }
 
     [Test]
@@ -134,11 +144,10 @@ public sealed class CheckSceneTests
         element.AddObject(first);
         element.AddObject(second);
 
-        CheckSceneResponse single = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.TextOverlap],
-            MaxSamples = 1
-        });
+        CheckSceneResponse single = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.TextOverlap], MaxSamples = 1 }
+        );
 
         SceneCheckFinding finding = single.Findings.Single(item => item.Code == SceneCheckCodes.TextOverlap);
         Assert.Multiple(() =>
@@ -147,11 +156,14 @@ public sealed class CheckSceneTests
             Assert.That(finding.SingleSample, Is.True);
         });
 
-        CheckSceneResponse ignored = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.TextOverlap],
-            IgnoreIds = new HashSet<Guid> { first.Id.Value }
-        });
+        CheckSceneResponse ignored = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions
+            {
+                Checks = [SceneCheckCategories.TextOverlap],
+                IgnoreIds = new HashSet<Guid> { first.Id.Value },
+            }
+        );
 
         Assert.That(ignored.Findings.Any(item => item.Code == SceneCheckCodes.TextOverlap), Is.False);
     }
@@ -176,33 +188,40 @@ public sealed class CheckSceneTests
         moved.FilterEffect.Value = new TransformEffect
         {
             Transform = { Value = new TranslateTransform(150, 0) },
-            ApplyToTarget = { Value = false }
+            ApplyToTarget = { Value = false },
         };
         element.AddObject(plain);
         element.AddObject(targeted);
         element.AddObject(group);
         element.AddObject(moved);
 
-        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.TextBounds, SceneCheckCategories.TextOverlap],
-            SampleIntervalSeconds = 0.5
-        });
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions
+            {
+                Checks = [SceneCheckCategories.TextBounds, SceneCheckCategories.TextOverlap],
+                SampleIntervalSeconds = 0.5,
+            }
+        );
 
         string[] frameSized = [targeted.Id.Value.ToString(), grouped.Id.Value.ToString()];
         Assert.Multiple(() =>
         {
             Assert.That(
                 response.Findings.Where(item =>
-                    frameSized.Contains(item.ObjectId) || frameSized.Contains(item.RelatedObjectId)),
-                Is.Empty);
+                    frameSized.Contains(item.ObjectId) || frameSized.Contains(item.RelatedObjectId)
+                ),
+                Is.Empty
+            );
             Assert.That(
                 response.Findings.Select(item => (item.Code, item.ObjectId)),
-                Does.Contain((SceneCheckCodes.TextOutsideFrame, moved.Id.Value.ToString())));
+                Does.Contain((SceneCheckCodes.TextOutsideFrame, moved.Id.Value.ToString()))
+            );
             Assert.That(response.UnmeasuredObjects.Select(item => item.ObjectId), Is.EquivalentTo(frameSized));
             Assert.That(
                 response.UnmeasuredObjects.Select(item => item.Reason),
-                Has.All.Contains("whole frame").And.All.Contains("TransformEffect"));
+                Has.All.Contains("whole frame").And.All.Contains("TransformEffect")
+            );
         });
     }
 
@@ -219,18 +238,22 @@ public sealed class CheckSceneTests
         Element incoming = AddElement(scene, 1, 1);
         incoming.AddObject(CreateText("CD", 12, AlignmentX.Left, AlignmentY.Top, 20, 20));
 
-        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.TextBounds, SceneCheckCategories.TextOverlap],
-            SampleIntervalSeconds = 0.25
-        });
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions
+            {
+                Checks = [SceneCheckCategories.TextBounds, SceneCheckCategories.TextOverlap],
+                SampleIntervalSeconds = 0.25,
+            }
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(response.Findings, Is.Empty);
             Assert.That(
                 response.UnmeasuredObjects.Select(item => item.ObjectId),
-                Is.EqualTo(new[] { targeted.Id.Value.ToString() }));
+                Is.EqualTo(new[] { targeted.Id.Value.ToString() })
+            );
         });
     }
 
@@ -250,22 +273,29 @@ public sealed class CheckSceneTests
         TextBlock longText = CreateText("十分な時間です", 24);
         longEnough.AddObject(longText);
 
-        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.ReadingTime]
-        });
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.ReadingTime] }
+        );
 
-        string[] flagged = [.. response.Findings
-            .Where(item => item.Code == SceneCheckCodes.TextReadingTime)
-            .Select(item => item.ObjectId!)];
+        string[] flagged =
+        [
+            .. response
+                .Findings.Where(item => item.Code == SceneCheckCodes.TextReadingTime)
+                .Select(item => item.ObjectId!),
+        ];
         Assert.Multiple(() =>
         {
             Assert.That(flagged, Does.Contain(japanese.Id.Value.ToString()));
             Assert.That(flagged, Does.Contain(english.Id.Value.ToString()));
             Assert.That(flagged, Does.Not.Contain(longText.Id.Value.ToString()));
-            SceneCheckFinding japaneseFinding = response.Findings.Single(item => item.ObjectId == japanese.Id.Value.ToString());
+            SceneCheckFinding japaneseFinding = response.Findings.Single(item =>
+                item.ObjectId == japanese.Id.Value.ToString()
+            );
             Assert.That(japaneseFinding.Reference, Does.Contain("4 CJK characters per second"));
-            SceneCheckFinding englishFinding = response.Findings.Single(item => item.ObjectId == english.Id.Value.ToString());
+            SceneCheckFinding englishFinding = response.Findings.Single(item =>
+                item.ObjectId == english.Id.Value.ToString()
+            );
             Assert.That(englishFinding.Reference, Does.Contain("0.3 s per word"));
         });
     }
@@ -278,11 +308,10 @@ public sealed class CheckSceneTests
         TextBlock text = CreateText("あいうえ", 32);
         element.AddObject(text);
 
-        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.ReadingTime],
-            DurationSeconds = 0.5
-        });
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.ReadingTime], DurationSeconds = 0.5 }
+        );
 
         Assert.That(response.Findings.Any(item => item.Code == SceneCheckCodes.TextReadingTime), Is.False);
     }
@@ -300,11 +329,10 @@ public sealed class CheckSceneTests
         Element soundtrack = AddElement(scene, 0, 3);
         soundtrack.AddObject(new SourceSound());
 
-        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.BlankFrames],
-            SampleIntervalSeconds = 0.25
-        });
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.BlankFrames], SampleIntervalSeconds = 0.25 }
+        );
 
         SceneCheckFinding firstFrame = response.Findings.Single(item => item.Code == SceneCheckCodes.FirstFrameEmpty);
         SceneCheckFinding[] blanks = [.. response.Findings.Where(item => item.Code == SceneCheckCodes.BlankSpan)];
@@ -331,36 +359,41 @@ public sealed class CheckSceneTests
         for (int index = 0; index < 4; index++)
         {
             Element element = AddElement(animatedScene, index, 1);
-            element.AddObject(CreateFullFrameRect(160, 90, index switch
-            {
-                0 => Colors.Red,
-                1 => Colors.Blue,
-                2 => Colors.Lime,
-                _ => Color.FromRgb(240, 200, 40)
-            }));
+            element.AddObject(
+                CreateFullFrameRect(
+                    160,
+                    90,
+                    index switch
+                    {
+                        0 => Colors.Red,
+                        1 => Colors.Blue,
+                        2 => Colors.Lime,
+                        _ => Color.FromRgb(240, 200, 40),
+                    }
+                )
+            );
         }
 
         Scene blankScene = CreateScene(160, 90, 4);
 
-        CheckSceneResponse staticResult = await AnalyzeAsync(staticScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.StaticStretches],
-            SampleIntervalSeconds = 1
-        });
-        CheckSceneResponse animatedResult = await AnalyzeAsync(animatedScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.StaticStretches],
-            SampleIntervalSeconds = 1
-        });
-        CheckSceneResponse blankResult = await AnalyzeAsync(blankScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.StaticStretches],
-            SampleIntervalSeconds = 1
-        });
+        CheckSceneResponse staticResult = await AnalyzeAsync(
+            staticScene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.StaticStretches], SampleIntervalSeconds = 1 }
+        );
+        CheckSceneResponse animatedResult = await AnalyzeAsync(
+            animatedScene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.StaticStretches], SampleIntervalSeconds = 1 }
+        );
+        CheckSceneResponse blankResult = await AnalyzeAsync(
+            blankScene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.StaticStretches], SampleIntervalSeconds = 1 }
+        );
 
         Assert.Multiple(() =>
         {
-            SceneCheckFinding stretch = staticResult.Findings.Single(item => item.Code == SceneCheckCodes.StaticStretch);
+            SceneCheckFinding stretch = staticResult.Findings.Single(item =>
+                item.Code == SceneCheckCodes.StaticStretch
+            );
             Assert.That(stretch.TimeRange.EndSeconds - stretch.TimeRange.StartSeconds, Is.GreaterThanOrEqualTo(3));
             Assert.That(animatedResult.Findings.Any(item => item.Code == SceneCheckCodes.StaticStretch), Is.False);
             Assert.That(blankResult.Findings.Any(item => item.Code == SceneCheckCodes.StaticStretch), Is.False);
@@ -381,13 +414,18 @@ public sealed class CheckSceneTests
         TextBlock outside = CreateText("MMMM", 32, AlignmentX.Left, AlignmentY.Top, 150, 0);
         textElement.AddObject(outside);
 
-        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.Audio, SceneCheckCategories.TextBounds],
-            SampleIntervalSeconds = 1
-        });
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions
+            {
+                Checks = [SceneCheckCategories.Audio, SceneCheckCategories.TextBounds],
+                SampleIntervalSeconds = 1,
+            }
+        );
 
-        SceneCheckFinding missing = response.Findings.Single(item => item.Code == SceneCheckCodes.AudioMissingOrUnreadable);
+        SceneCheckFinding missing = response.Findings.Single(item =>
+            item.Code == SceneCheckCodes.AudioMissingOrUnreadable
+        );
         Assert.Multiple(() =>
         {
             Assert.That(missing.ElementId, Is.EqualTo(audioElement.Id.Value.ToString()));
@@ -403,14 +441,14 @@ public sealed class CheckSceneTests
         Scene silentScene = CreateAudioScene("silent", levelDb: null, seconds: 2);
         Scene audibleScene = CreateAudioScene("audible", levelDb: -14, seconds: 2);
 
-        CheckSceneResponse silent = await AnalyzeAsync(silentScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.Audio]
-        });
-        CheckSceneResponse audible = await AnalyzeAsync(audibleScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.Audio]
-        });
+        CheckSceneResponse silent = await AnalyzeAsync(
+            silentScene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.Audio] }
+        );
+        CheckSceneResponse audible = await AnalyzeAsync(
+            audibleScene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.Audio] }
+        );
 
         SceneCheckFinding finding = silent.Findings.Single(item => item.Code == SceneCheckCodes.AudioClipSilent);
         Element silentElement = silentScene.Children.Single();
@@ -423,11 +461,14 @@ public sealed class CheckSceneTests
             Assert.That(audible.Findings.Any(item => item.Code == SceneCheckCodes.AudioClipSilent), Is.False);
         });
 
-        CheckSceneResponse ignoredAudio = await AnalyzeAsync(silentScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.Audio],
-            IgnoreIds = new HashSet<Guid> { silentSound.Id.Value }
-        });
+        CheckSceneResponse ignoredAudio = await AnalyzeAsync(
+            silentScene,
+            new SceneCheckOptions
+            {
+                Checks = [SceneCheckCategories.Audio],
+                IgnoreIds = new HashSet<Guid> { silentSound.Id.Value },
+            }
+        );
         Assert.That(ignoredAudio.Findings.Any(item => item.Code == SceneCheckCodes.AudioClipSilent), Is.False);
 
         // Ignoring a SoundGroup suppresses silence findings from its nested sources too.
@@ -443,19 +484,22 @@ public sealed class CheckSceneTests
         soundGroup.Children.Add(groupedSound);
         groupedElement.AddObject(soundGroup);
 
-        CheckSceneResponse ignoredGroup = await AnalyzeAsync(groupedScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.Audio],
-            IgnoreIds = new HashSet<Guid> { soundGroup.Id.Value }
-        });
+        CheckSceneResponse ignoredGroup = await AnalyzeAsync(
+            groupedScene,
+            new SceneCheckOptions
+            {
+                Checks = [SceneCheckCategories.Audio],
+                IgnoreIds = new HashSet<Guid> { soundGroup.Id.Value },
+            }
+        );
         Assert.That(ignoredGroup.Findings.Any(item => item.Code == SceneCheckCodes.AudioClipSilent), Is.False);
 
         // Disabled audio objects must not produce silence findings.
         groupedSound.IsEnabled.Value = false;
-        CheckSceneResponse disabledAudio = await AnalyzeAsync(groupedScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.Audio]
-        });
+        CheckSceneResponse disabledAudio = await AnalyzeAsync(
+            groupedScene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.Audio] }
+        );
         Assert.That(disabledAudio.Findings.Any(item => item.Code == SceneCheckCodes.AudioClipSilent), Is.False);
     }
 
@@ -468,16 +512,14 @@ public sealed class CheckSceneTests
 
         Scene blankScene = CreateScene(160, 90, 1);
 
-        CheckSceneResponse blankOnly = await AnalyzeAsync(outsideScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.BlankFrames],
-            SampleIntervalSeconds = 0.5
-        });
-        CheckSceneResponse textOnly = await AnalyzeAsync(blankScene, new SceneCheckOptions
-        {
-            Checks = [SceneCheckCategories.TextBounds],
-            SampleIntervalSeconds = 0.5
-        });
+        CheckSceneResponse blankOnly = await AnalyzeAsync(
+            outsideScene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.BlankFrames], SampleIntervalSeconds = 0.5 }
+        );
+        CheckSceneResponse textOnly = await AnalyzeAsync(
+            blankScene,
+            new SceneCheckOptions { Checks = [SceneCheckCategories.TextBounds], SampleIntervalSeconds = 0.5 }
+        );
 
         Assert.Multiple(() =>
         {
@@ -511,7 +553,10 @@ public sealed class CheckSceneTests
         await AssertRejected(tools.CheckScene(pixelDeltaThreshold: 800), "pixelDeltaThreshold");
         await AssertRejected(tools.CheckScene(foregroundLumaThreshold: -1), "foregroundLumaThreshold");
         await AssertRejected(tools.CheckScene(foregroundLumaThreshold: 300), "foregroundLumaThreshold");
-        await AssertRejected(tools.CheckScene(staticChangedPixelRatioThreshold: 1.1), "staticChangedPixelRatioThreshold");
+        await AssertRejected(
+            tools.CheckScene(staticChangedPixelRatioThreshold: 1.1),
+            "staticChangedPixelRatioThreshold"
+        );
         await AssertRejected(tools.CheckScene(transitionMaxSeconds: 0), "transitionMaxSeconds");
         await AssertRejected(tools.CheckScene(transitionMaxSeconds: 11), "transitionMaxSeconds");
         await AssertRejected(tools.CheckScene(transitionMaxSeconds: double.NaN), "transitionMaxSeconds");
@@ -519,16 +564,18 @@ public sealed class CheckSceneTests
         await AssertRejected(tools.CheckScene(silenceMinDurationSeconds: 0), "silenceMinDurationSeconds");
         await AssertRejected(tools.CheckScene(openingSeconds: 0), "openingSeconds");
         await AssertRejected(tools.CheckScene(openingSeconds: 11), "openingSeconds");
-        await AssertRejected(tools.CheckScene(openingChangedPixelRatioThreshold: 1.1), "openingChangedPixelRatioThreshold");
+        await AssertRejected(
+            tools.CheckScene(openingChangedPixelRatioThreshold: 1.1),
+            "openingChangedPixelRatioThreshold"
+        );
         await AssertRejected(tools.CheckScene(beatToleranceMilliseconds: 0), "beatToleranceMilliseconds");
         await AssertRejected(tools.CheckScene(beatToleranceMilliseconds: 1001), "beatToleranceMilliseconds");
         await AssertRejected(tools.CheckScene(rhythmElementId: "not-a-guid"), "rhythmElementId");
         await AssertRejected(
             tools.CheckScene(rhythmElementId: "not-a-guid", rhythmAudioPath: "/tmp/rhythm.wav"),
-            "rhythmAudioPath");
-        await AssertRejected(
-            tools.CheckScene(checks: [SceneCheckCategories.RhythmAlignment]),
-            "rhythmElementId");
+            "rhythmAudioPath"
+        );
+        await AssertRejected(tools.CheckScene(checks: [SceneCheckCategories.RhythmAlignment]), "rhythmElementId");
         await AssertRejected(tools.CheckScene(rhythmAudioPath: "relative.wav"), "rhythmAudioPath");
         await AssertRejected(tools.CheckScene(checks: ["unknown"]), "checks");
         await AssertRejected(tools.CheckScene(ignoreIds: ["not-a-guid"]), "ignoreIds");
@@ -544,24 +591,31 @@ public sealed class CheckSceneTests
     public async Task Mcp_server_round_trips_check_scene()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
         McpClient client = server.Client;
-        CallToolResult create = await client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(workspace, "check.bep"),
-            ["width"] = 32,
-            ["height"] = 18,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:02"
-        });
+        CallToolResult create = await client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(workspace, "check.bep"),
+                ["width"] = 32,
+                ["height"] = 18,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:02",
+            }
+        );
         Assert.That(ToolResultReader.Read<object>(create).IsSuccess, Is.True);
 
-        CallToolResult result = await client.CallToolAsync("check_scene", new Dictionary<string, object?>
-        {
-            ["checks"] = new[] { SceneCheckCategories.BlankFrames },
-            ["sampleIntervalSeconds"] = 1
-        });
+        CallToolResult result = await client.CallToolAsync(
+            "check_scene",
+            new Dictionary<string, object?>
+            {
+                ["checks"] = new[] { SceneCheckCategories.BlankFrames },
+                ["sampleIntervalSeconds"] = 1,
+            }
+        );
 
         ToolResult<CheckSceneResponse> read = ToolResultReader.Read<CheckSceneResponse>(result);
         Assert.Multiple(() =>
@@ -573,16 +627,15 @@ public sealed class CheckSceneTests
         });
     }
 
-    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options)
-        => await new SceneCheckAnalyzer(_decoders).AnalyzeAsync(
-            scene, options, TestFonts.Manager, CancellationToken.None);
+    private async ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions options) =>
+        await new SceneCheckAnalyzer(_decoders).AnalyzeAsync(scene, options, TestFonts.Manager, CancellationToken.None);
 
     private Scene CreateScene(int width, int height, double duration)
     {
         return new Scene(width, height, "check")
         {
             Duration = { Value = MediaTime.FromSeconds(duration) },
-            Uri = new Uri(Path.Combine(_directory, "Scene.scene"))
+            Uri = new Uri(Path.Combine(_directory, "Scene.scene")),
         };
     }
 
@@ -591,7 +644,8 @@ public sealed class CheckSceneTests
         Element element = TestWorkspace.AddElement(
             scene,
             MediaTime.FromSeconds(startSeconds),
-            MediaTime.FromSeconds(lengthSeconds));
+            MediaTime.FromSeconds(lengthSeconds)
+        );
         return element;
     }
 
@@ -601,13 +655,14 @@ public sealed class CheckSceneTests
         AlignmentX alignmentX = AlignmentX.Center,
         AlignmentY alignmentY = AlignmentY.Center,
         float translateX = 0,
-        float translateY = 0)
+        float translateY = 0
+    )
     {
         var textBlock = new TextBlock
         {
             Text = { Value = text },
             Size = { Value = size },
-            Fill = { Value = new SolidColorBrush(Colors.White) }
+            Fill = { Value = new SolidColorBrush(Colors.White) },
         };
         textBlock.AlignmentX.Value = alignmentX;
         textBlock.AlignmentY.Value = alignmentY;
@@ -625,7 +680,7 @@ public sealed class CheckSceneTests
         {
             Width = { Value = width },
             Height = { Value = height },
-            Fill = { Value = new SolidColorBrush(color) }
+            Fill = { Value = new SolidColorBrush(color) },
         };
         rect.AlignmentX.Value = AlignmentX.Left;
         rect.AlignmentY.Value = AlignmentY.Top;

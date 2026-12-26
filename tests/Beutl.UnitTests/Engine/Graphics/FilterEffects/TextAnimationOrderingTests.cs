@@ -31,10 +31,14 @@ public sealed class TextAnimationOrderingTests
         DelayAnimationOrdering.ComputeRanks(DelayAnimationOrder.Random, 93, [], seededRanks);
 
         Assert.That(Ranks(parts, unit, DelayAnimationOrder.Forward), Is.EqualTo(forward));
-        Assert.That(Ranks(parts, unit, DelayAnimationOrder.Reverse),
-            Is.EqualTo(forward.Select(rank => rank < 0 ? rank : max - rank)));
-        Assert.That(Ranks(parts, unit, DelayAnimationOrder.Random, 93),
-            Is.EqualTo(forward.Select(rank => rank < 0 ? rank : seededRanks[(int)rank])));
+        Assert.That(
+            Ranks(parts, unit, DelayAnimationOrder.Reverse),
+            Is.EqualTo(forward.Select(rank => rank < 0 ? rank : max - rank))
+        );
+        Assert.That(
+            Ranks(parts, unit, DelayAnimationOrder.Random, 93),
+            Is.EqualTo(forward.Select(rank => rank < 0 ? rank : seededRanks[(int)rank]))
+        );
     }
 
     [TestCase(WritingMode.HorizontalTb, DelayAnimationOrder.TopToBottom, false)]
@@ -42,7 +46,10 @@ public sealed class TextAnimationOrderingTests
     [TestCase(WritingMode.VerticalRl, DelayAnimationOrder.LeftToRight, false)]
     [TestCase(WritingMode.VerticalRl, DelayAnimationOrder.RightToLeft, true)]
     public void AcrossLineSweepsTieDifferentInkCentersInEveryUnit(
-        WritingMode mode, DelayAnimationOrder order, bool reverse)
+        WritingMode mode,
+        DelayAnimationOrder order,
+        bool reverse
+    )
     {
         using var parts = new EffectTargets
         {
@@ -69,9 +76,8 @@ public sealed class TextAnimationOrderingTests
             }
         }
 
-        Rect At(int x, int y, int width, int height) => mode == WritingMode.HorizontalTb
-            ? new Rect(x, y, width, height)
-            : new Rect(y, x, height, width);
+        Rect At(int x, int y, int width, int height) =>
+            mode == WritingMode.HorizontalTb ? new Rect(x, y, width, height) : new Rect(y, x, height, width);
     }
 
     [TestCase(DelayAnimationOrder.LeftToRight)]
@@ -90,7 +96,10 @@ public sealed class TextAnimationOrderingTests
         var expected = new float[2];
         DelayAnimationOrdering.ComputeRanks(order, 0, [first.Union(second), third], expected);
 
-        Assert.That(Ranks(parts, TextAnimationUnit.Words, order), Is.EqualTo(new[] { expected[0], expected[0], expected[1] }));
+        Assert.That(
+            Ranks(parts, TextAnimationUnit.Words, order),
+            Is.EqualTo(new[] { expected[0], expected[0], expected[1] })
+        );
     }
 
     [Test]
@@ -100,16 +109,37 @@ public sealed class TextAnimationOrderingTests
         using var parts = new EffectTargets { Part(bounds, Tag(10, -1, -1, 0)), Part(bounds, Tag(10, 0, 0, 0)) };
         float[] amounts = Ranks(parts, TextAnimationUnit.Lines, DelayAnimationOrder.Forward);
 
-        RangeAnimatorSelector.ConvertRanksToAmounts(amounts, 0, 100, -50, RangeAnimatorShape.RampDown, 0, DelayAnimationOrdering.MaximumRank(amounts));
+        RangeAnimatorSelector.ConvertRanksToAmounts(
+            amounts,
+            0,
+            100,
+            -50,
+            RangeAnimatorShape.RampDown,
+            0,
+            DelayAnimationOrdering.MaximumRank(amounts)
+        );
 
         Assert.That(amounts, Is.EqualTo(new[] { 0f, 0f }));
         amounts = Ranks(parts, TextAnimationUnit.Lines, DelayAnimationOrder.Forward);
-        RangeAnimatorSelector.ConvertRanksToAmounts(amounts, 0, 100, 0, RangeAnimatorShape.RampDown, 0, DelayAnimationOrdering.MaximumRank(amounts));
+        RangeAnimatorSelector.ConvertRanksToAmounts(
+            amounts,
+            0,
+            100,
+            0,
+            RangeAnimatorShape.RampDown,
+            0,
+            DelayAnimationOrdering.MaximumRank(amounts)
+        );
         Assert.That(amounts, Is.EqualTo(new[] { 0f, 0.5f }));
     }
 
-    private static TextPartTag Tag(long occurrence, int character, int word, int line, WritingMode mode = WritingMode.HorizontalTb)
-        => new(occurrence, 1, new TextPartIndices(character, word, line), new TextPartCounts(4, 3, 2), mode);
+    private static TextPartTag Tag(
+        long occurrence,
+        int character,
+        int word,
+        int line,
+        WritingMode mode = WritingMode.HorizontalTb
+    ) => new(occurrence, 1, new TextPartIndices(character, word, line), new TextPartCounts(4, 3, 2), mode);
 
     private static EffectTarget Part(Rect bounds, TextPartTag? text = null, Rect? complete = null)
     {

@@ -65,18 +65,21 @@ internal static class TracedArea
 
         int maxSize = Math.Min(MaxTraceSize, BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation).MaxDimension);
         float scale = GetTraceScale(bounds, maxSize);
-        using RenderNodeRasterization raster = renderer.Rasterize(request with
-        {
-            RequestedRegion = bounds,
-            OutputScale = scale,
-            MaxWorkingScale = scale,
-        });
+        using RenderNodeRasterization raster = renderer.Rasterize(
+            request with
+            {
+                RequestedRegion = bounds,
+                OutputScale = scale,
+                MaxWorkingScale = scale,
+            }
+        );
         if (raster.Bitmap is not { } bitmap)
             return new PaintedPaths();
 
         IReadOnlyList<Point[]> outlines = AlphaOutlineTracer.Trace(bitmap);
         using var builder = new SKPathBuilder();
-        float x = raster.Bounds.X, y = raster.Bounds.Y;
+        float x = raster.Bounds.X,
+            y = raster.Bounds.Y;
         float minArea = MinArea * scale * scale;
         foreach (Point[] outline in outlines)
         {
@@ -110,14 +113,17 @@ internal static class TracedArea
         float longest = Math.Max(bounds.Width, bounds.Height);
         return Math.Min(
             Math.Min(1, (maxSize - 2) / longest),
-            MathF.Sqrt(MaxTracePixels / (bounds.Width * bounds.Height)));
+            MathF.Sqrt(MaxTracePixels / (bounds.Width * bounds.Height))
+        );
     }
 
     // What the drawables draw past the canvas's edges is part of the solid too, as their outlines are, and a target
     // domain would cut it off there, so they are measured without one. A graph that reads the whole target, such as a
     // backdrop, needs one, and gets the canvas. The render is for the solid's shape, which preview and export share.
     private static (RenderNodeRenderer Renderer, RenderNodeRenderRequest Request, Rect Bounds) Measure(
-        RenderNode root, Size canvasSize)
+        RenderNode root,
+        Size canvasSize
+    )
     {
         var request = new RenderNodeRenderRequest
         {

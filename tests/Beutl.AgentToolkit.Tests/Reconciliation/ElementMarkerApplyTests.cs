@@ -45,15 +45,19 @@ public sealed class ElementMarkerApplyTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Markers)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
-                    [nameof(Marker.Note)] = "tuned on purpose"
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Markers)] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
+                            [nameof(Marker.Note)] = "tuned on purpose",
+                        }
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -81,11 +85,13 @@ public sealed class ElementMarkerApplyTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(CoreObject.Name)] = "renamed"
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(CoreObject.Name)] = "renamed",
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -107,8 +113,10 @@ public sealed class ElementMarkerApplyTests
         (Element element, _, _) = AddMarkedElement(session);
 
         JsonObject desired = session.Documents.Read(session.Scene);
-        var elementJson = (JsonObject)desired["Elements"]!.AsArray()
-            .Single(item => item?[nameof(CoreObject.Id)]?.GetValue<string>() == element.Id.Value.ToString())!;
+        var elementJson = (JsonObject)
+            desired["Elements"]!
+                .AsArray()
+                .Single(item => item?[nameof(CoreObject.Id)]?.GetValue<string>() == element.Id.Value.ToString())!;
         Assert.That(elementJson.ContainsKey(nameof(Element.Markers)), Is.True);
         elementJson.Remove(nameof(Element.Markers));
 
@@ -123,12 +131,19 @@ public sealed class ElementMarkerApplyTests
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = CreateSession(source);
         (Element element, _, _) = AddMarkedElement(session);
-        Element sibling = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "sibling.belm");
+        Element sibling = TestWorkspace.AddElement(
+            session.Scene,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            "sibling.belm"
+        );
         JsonObject desired = session.Documents.Read(session.Scene);
         JsonArray elements = desired["Elements"]!.AsArray();
-        JsonObject elementJson = elements.OfType<JsonObject>()
+        JsonObject elementJson = elements
+            .OfType<JsonObject>()
             .Single(item => item[nameof(CoreObject.Id)]?.GetValue<string>() == element.Id.Value.ToString());
-        JsonObject siblingJson = elements.OfType<JsonObject>()
+        JsonObject siblingJson = elements
+            .OfType<JsonObject>()
             .Single(item => item[nameof(CoreObject.Id)]?.GetValue<string>() == sibling.Id.Value.ToString());
         elements.Remove(siblingJson);
         elementJson[nameof(Element.Markers)] = JsonNode.Parse("[null]");
@@ -142,7 +157,12 @@ public sealed class ElementMarkerApplyTests
     {
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = CreateSession(source);
-        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "fresh.belm");
+        Element element = TestWorkspace.AddElement(
+            session.Scene,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            "fresh.belm"
+        );
         var shape = new RectShape();
         element.AddObject(shape);
         var manager = new AgentSessionManager();
@@ -151,18 +171,22 @@ public sealed class ElementMarkerApplyTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Markers)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(Marker.Time)] = "00:00:01",
-                    [nameof(CoreObject.Name)] = "first",
-                    [nameof(Marker.Note)] = "check width",
-                    [nameof(ElementMarker.ObjectId)] = shape.Id.Value.ToString(),
-                    [nameof(ElementMarker.PropertyName)] = nameof(RectShape.Width)
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Markers)] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(Marker.Time)] = "00:00:01",
+                            [nameof(CoreObject.Name)] = "first",
+                            [nameof(Marker.Note)] = "check width",
+                            [nameof(ElementMarker.ObjectId)] = shape.Id.Value.ToString(),
+                            [nameof(ElementMarker.PropertyName)] = nameof(RectShape.Width),
+                        }
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -172,7 +196,10 @@ public sealed class ElementMarkerApplyTests
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
             Assert.That(element.Markers, Has.Count.EqualTo(1));
             Assert.That(element.Markers[0].IsOn(shape.Width), Is.True);
-            Assert.That(apply.Value!.CreatedIds.Select(entry => entry.Id), Does.Contain(element.Markers[0].Id.Value.ToString()));
+            Assert.That(
+                apply.Value!.CreatedIds.Select(entry => entry.Id),
+                Does.Contain(element.Markers[0].Id.Value.ToString())
+            );
         });
     }
 
@@ -188,16 +215,20 @@ public sealed class ElementMarkerApplyTests
 
         JsonObject patch = new()
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                [nameof(Element.Markers)] = new JsonArray(new JsonObject
+            ["Elements"] = new JsonArray(
+                new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
-                    [nameof(ElementMarker.ObjectId)] = null,
-                    [nameof(ElementMarker.PropertyName)] = null
-                })
-            })
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Markers)] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
+                            [nameof(ElementMarker.ObjectId)] = null,
+                            [nameof(ElementMarker.PropertyName)] = null,
+                        }
+                    ),
+                }
+            ),
         };
 
         ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
@@ -227,30 +258,38 @@ public sealed class ElementMarkerApplyTests
         ToolResult<ApplyEditResponse> rename = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(CoreObject.Name)] = "renamed"
-                })
+                ["Elements"] = new JsonArray(
+                    new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(CoreObject.Name)] = "renamed",
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         // Adding a new marker pointing to a missing object/property is rejected.
         ToolResult<ApplyEditResponse> invalidNew = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Markers)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(Marker.Time)] = "00:00:01",
-                        [nameof(ElementMarker.ObjectId)] = Guid.NewGuid().ToString(),
-                        [nameof(ElementMarker.PropertyName)] = "Width"
-                    })
-                })
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Markers)] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(Marker.Time)] = "00:00:01",
+                                [nameof(ElementMarker.ObjectId)] = Guid.NewGuid().ToString(),
+                                [nameof(ElementMarker.PropertyName)] = "Width",
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -266,7 +305,12 @@ public sealed class ElementMarkerApplyTests
     {
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = CreateSession(source);
-        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "clip.belm");
+        Element element = TestWorkspace.AddElement(
+            session.Scene,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            "clip.belm"
+        );
         var manager = new AgentSessionManager();
         manager.UseSource(source);
         var tools = new EditTools(manager);
@@ -274,34 +318,43 @@ public sealed class ElementMarkerApplyTests
         ToolResult<ApplyEditResponse> staleReplace = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Markers)] = new JsonArray(
-                        new JsonObject { ["$replace"] = true },
-                        new JsonObject
-                        {
-                            [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
-                            [nameof(Marker.Time)] = "00:00:01"
-                        })
-                })
+                ["Elements"] = new JsonArray(
+                    new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Markers)] = new JsonArray(
+                            new JsonObject { ["$replace"] = true },
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
+                                [nameof(Marker.Time)] = "00:00:01",
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         ToolResult<ApplyEditResponse> outOfClipNew = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Markers)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(Marker.Time)] = "00:00:05",
-                        [nameof(CoreObject.Name)] = "past end"
-                    })
-                })
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Markers)] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(Marker.Time)] = "00:00:05",
+                                [nameof(CoreObject.Name)] = "past end",
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         // Pre-existing out-of-range marker (e.g. after a trim) still allows note-only edits.
         var trimmed = new ElementMarker(MediaTime.FromSeconds(4), "trimmed");
@@ -309,17 +362,22 @@ public sealed class ElementMarkerApplyTests
         ToolResult<ApplyEditResponse> noteOnly = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
-                    [nameof(Element.Markers)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        [nameof(CoreObject.Id)] = trimmed.Id.Value.ToString(),
-                        [nameof(Marker.Note)] = "kept after trim"
-                    })
-                })
+                        [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                        [nameof(Element.Markers)] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = trimmed.Id.Value.ToString(),
+                                [nameof(Marker.Note)] = "kept after trim",
+                            }
+                        ),
+                    }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -335,7 +393,12 @@ public sealed class ElementMarkerApplyTests
     {
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = CreateSession(source);
-        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(1), "trimmed.belm");
+        Element element = TestWorkspace.AddElement(
+            session.Scene,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            "trimmed.belm"
+        );
         // Frame 31 at 30 fps (31/30 s) lies past the 1 s clip length and is not representable on a 24 fps grid.
         MediaTime frame31At30 = MediaTime.FromFrames(31, new Rational(30));
         var marker = new ElementMarker(frame31At30, "trimmed");
@@ -348,7 +411,8 @@ public sealed class ElementMarkerApplyTests
 
         ToolResult<ApplyEditResponse> unrelated = tools.ApplyEdit(
             patch: new JsonObject { [nameof(CoreObject.Name)] = "renamed scene" },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -360,7 +424,12 @@ public sealed class ElementMarkerApplyTests
 
     private static (Element Element, RectShape Shape, ElementMarker Marker) AddMarkedElement(FileEditingSession session)
     {
-        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "marked.belm");
+        Element element = TestWorkspace.AddElement(
+            session.Scene,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(2),
+            "marked.belm"
+        );
         var shape = new RectShape();
         element.AddObject(shape);
         var marker = new ElementMarker(MediaTime.FromSeconds(1), "keep");
@@ -372,7 +441,15 @@ public sealed class ElementMarkerApplyTests
     private static FileEditingSession CreateSession(FileSessionSource source)
     {
         string root = TestWorkspace.CreateDirectory();
-        return TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(6)));
+        return TestWorkspace.CreateFileSession(
+            source,
+            new ProjectCreateOptions(
+                Path.Combine(root, "demo.bep"),
+                640,
+                360,
+                new Rational(30),
+                TimeSpan.FromSeconds(6)
+            )
+        );
     }
 }

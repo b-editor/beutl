@@ -16,8 +16,6 @@ public sealed partial class ChoicesProviderTest : FilterEffect
 
     public new partial class Resource
     {
-        protected override void ApplyTo(FilterEffectContext context)
-        {
-        }
+        protected override void ApplyTo(FilterEffectContext context) { }
     }
 }

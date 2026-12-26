@@ -31,16 +31,15 @@ public sealed class ThresholdDegenerateBandTests
                 ImageMetrics.FirstNonFinite(("threshold", rendered)),
                 Is.Null,
                 $"Threshold Value = {value}, Smoothness = {smoothness}, Strength = {strength} "
-                + "emitted a non-finite component.");
+                    + "emitted a non-finite component."
+            );
         });
     }
 
     [TestCaseSource(nameof(ParameterGrid))]
     public void TheHitTest_ForwardsToTheUnfilteredShape(float value, float smoothness, float strength)
     {
-        Assert.That(
-            FilteredShapeHarness.HitTest(s_content, Effect(value, smoothness, strength), s_corner),
-            Is.False);
+        Assert.That(FilteredShapeHarness.HitTest(s_content, Effect(value, smoothness, strength), s_corner), Is.False);
     }
 
     [TestCase(0f)]
@@ -58,7 +57,8 @@ public sealed class ThresholdDegenerateBandTests
                 ImageMetrics.AlphaAt(rendered, (int)s_corner.X, (int)s_corner.Y),
                 Is.EqualTo(0.5f).Within(0.003f),
                 $"Threshold Value = 0, Smoothness = {smoothness} moved the value the stage carries at its "
-                + "own threshold.");
+                    + "own threshold."
+            );
         });
     }
 
@@ -76,8 +76,8 @@ public sealed class ThresholdDegenerateBandTests
         yield return new TestCaseData(0f, 0f, 50f);
     }
 
-    private static Threshold Effect(float value, float smoothness, float strength)
-        => new()
+    private static Threshold Effect(float value, float smoothness, float strength) =>
+        new()
         {
             Value = { Value = value },
             Smoothness = { Value = smoothness },

@@ -33,10 +33,13 @@ internal sealed class MultiElementCorrespondence(Element copy)
     // The object of target at the place of obj, an object under the copy, or null when target holds none there.
     public CoreObject? Find(CoreObject obj, Element target)
     {
-        if (ReferenceEquals(obj, copy)) return target;
-        if (_found.TryGetValue((obj, target), out CoreObject? found)
+        if (ReferenceEquals(obj, copy))
+            return target;
+        if (
+            _found.TryGetValue((obj, target), out CoreObject? found)
             && IsUnder(found, target)
-            && SameVariableIdentity(obj, found))
+            && SameVariableIdentity(obj, found)
+        )
             return found;
 
         found = FindCore(obj, target);
@@ -49,21 +52,27 @@ internal sealed class MultiElementCorrespondence(Element copy)
     }
 
     // The property of targetOwner that stands for property: the one with its name and type.
-    public static IProperty? FindProperty(CoreObject targetOwner, IProperty property)
-        => targetOwner.Properties.FirstOrDefault(p => p.Name == property.Name && p.ValueType == property.ValueType);
+    public static IProperty? FindProperty(CoreObject targetOwner, IProperty property) =>
+        targetOwner.Properties.FirstOrDefault(p => p.Name == property.Name && p.ValueType == property.ValueType);
 
     // Like FindProperty, among the properties an editor shows.
-    public static IProperty? FindDisplayedProperty(CoreObject targetOwner, IProperty property)
-        => CoreObjectHelper.DisplayedProperties(targetOwner).FirstOrDefault(p => p.Name == property.Name && p.ValueType == property.ValueType);
+    public static IProperty? FindDisplayedProperty(CoreObject targetOwner, IProperty property) =>
+        CoreObjectHelper
+            .DisplayedProperties(targetOwner)
+            .FirstOrDefault(p => p.Name == property.Name && p.ValueType == property.ValueType);
 
     // Pairs the items of a list of the copy, as copyItems has them, with those of the target's list at its place. The
     // list is a property of owner; copyItems can differ from what the list holds now, as when an item has just left it.
-    public Dictionary<object, object> Pair(CoreObject owner, IProperty listProperty, IReadOnlyList<object?> copyItems, IList targetList)
-        => Pair(copyItems, targetList, ByKind(owner, listProperty));
+    public Dictionary<object, object> Pair(
+        CoreObject owner,
+        IProperty listProperty,
+        IReadOnlyList<object?> copyItems,
+        IList targetList
+    ) => Pair(copyItems, targetList, ByKind(owner, listProperty));
 
     // Whether the items of a list of owner are paired by kind: the element's objects are, the items of other lists by type.
-    public static bool ByKind(CoreObject owner, IProperty listProperty)
-        => owner is Element && listProperty.Name == nameof(Element.Objects);
+    public static bool ByKind(CoreObject owner, IProperty listProperty) =>
+        owner is Element && listProperty.Name == nameof(Element.Objects);
 
     // Whether two objects are of one kind: of one type, or of types that share a base below EngineObject, as a text and a
     // shape share Drawable. Such objects share the properties of that base.
@@ -71,12 +80,15 @@ internal sealed class MultiElementCorrespondence(Element copy)
     {
         Type typeA = a.GetType();
         Type typeB = b.GetType();
-        if (typeA == typeB) return true;
+        if (typeA == typeB)
+            return true;
 
         for (Type? type = typeA.BaseType; type != null; type = type.BaseType)
         {
-            if (type == typeof(EngineObject) || !type.IsSubclassOf(typeof(EngineObject))) return false;
-            if (type.IsAssignableFrom(typeB)) return true;
+            if (type == typeof(EngineObject) || !type.IsSubclassOf(typeof(EngineObject)))
+                return false;
+            if (type.IsAssignableFrom(typeB))
+                return true;
         }
 
         return false;
@@ -84,8 +96,10 @@ internal sealed class MultiElementCorrespondence(Element copy)
 
     private CoreObject? FindCore(CoreObject obj, Element target)
     {
-        if ((obj as IHierarchical)?.HierarchicalParent is not CoreObject parent
-            || Find(parent, target) is not { } targetParent)
+        if (
+            (obj as IHierarchical)?.HierarchicalParent is not CoreObject parent
+            || Find(parent, target) is not { } targetParent
+        )
         {
             return null;
         }
@@ -98,20 +112,22 @@ internal sealed class MultiElementCorrespondence(Element copy)
             switch (property.Value)
             {
                 case CoreObject value when ReferenceEquals(value, obj):
-                    return FindProperty(targetParent, property)?.Value is CoreObject targetValue
-                           && IsHeldBy(targetValue, targetParent)
-                           && SameKind(obj, targetValue)
+                    return
+                        FindProperty(targetParent, property)?.Value is CoreObject targetValue
+                        && IsHeldBy(targetValue, targetParent)
+                        && SameKind(obj, targetValue)
                         ? targetValue
                         : null;
 
                 case IList list when Contains(list, obj):
-                    if (FindProperty(targetParent, property)?.Value is not IList targetList) return null;
+                    if (FindProperty(targetParent, property)?.Value is not IList targetList)
+                        return null;
 
                     if (obj is IKeyFrame keyFrame)
                         return FindKeyFrame(targetList, keyFrame.KeyTime.Value) as CoreObject;
 
-                    return Pair([.. list.Cast<object?>()], targetList, ByKind(parent, property))
-                        .GetValueOrDefault(obj) as CoreObject;
+                    return Pair([.. list.Cast<object?>()], targetList, ByKind(parent, property)).GetValueOrDefault(obj)
+                        as CoreObject;
             }
         }
 
@@ -119,8 +135,8 @@ internal sealed class MultiElementCorrespondence(Element copy)
     }
 
     // The keyframe at time in a list of keyframes.
-    public static IKeyFrame? FindKeyFrame(IList keyFrames, MediaTime time)
-        => keyFrames.OfType<IKeyFrame>().FirstOrDefault(k => k.KeyTime.Value == time);
+    public static IKeyFrame? FindKeyFrame(IList keyFrames, MediaTime time) =>
+        keyFrames.OfType<IKeyFrame>().FirstOrDefault(k => k.KeyTime.Value == time);
 
     // Pairs the items of one type in the order each list holds them, the first of a type with the first of that type,
     // whatever lies between them; where byKind is set, the items left then pair with those left of one kind, in order
@@ -132,7 +148,8 @@ internal sealed class MultiElementCorrespondence(Element copy)
         List<CoreObject> left = [.. target.OfType<CoreObject>().Where(item => item is not IKeyFrame)];
         PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)) && SameVariableIdentity(a, b));
         PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType() && SameVariableIdentity(a, b));
-        if (byKind) PairInOrder(source, left, pairs, SameKind);
+        if (byKind)
+            PairInOrder(source, left, pairs, SameKind);
         foreach (KeyValuePair<object, object> pair in pairs)
         {
             _paired.Add(((CoreObject)pair.Key, (CoreObject)pair.Value));
@@ -141,21 +158,26 @@ internal sealed class MultiElementCorrespondence(Element copy)
         return pairs;
     }
 
-    private static bool SameVariableIdentity(CoreObject a, CoreObject b)
-        => a is not HtmlVariable varA
-           || (b is HtmlVariable varB && string.Equals(varA.Name.Value, varB.Name.Value, StringComparison.Ordinal));
+    private static bool SameVariableIdentity(CoreObject a, CoreObject b) =>
+        a is not HtmlVariable varA
+        || (b is HtmlVariable varB && string.Equals(varA.Name.Value, varB.Name.Value, StringComparison.Ordinal));
 
     // Pairs each item of source not paired yet with the first item of left that matches it, which then leaves left.
     private static void PairInOrder(
-        IReadOnlyList<object?> source, List<CoreObject> left, Dictionary<object, object> pairs,
-        Func<CoreObject, CoreObject, bool> match)
+        IReadOnlyList<object?> source,
+        List<CoreObject> left,
+        Dictionary<object, object> pairs,
+        Func<CoreObject, CoreObject, bool> match
+    )
     {
         foreach (object? item in source)
         {
-            if (item is not CoreObject obj || obj is IKeyFrame || pairs.ContainsKey(obj)) continue;
+            if (item is not CoreObject obj || obj is IKeyFrame || pairs.ContainsKey(obj))
+                continue;
 
             int at = left.FindIndex(candidate => match(obj, candidate));
-            if (at < 0) continue;
+            if (at < 0)
+                continue;
 
             pairs[obj] = left[at];
             left.RemoveAt(at);
@@ -167,42 +189,46 @@ internal sealed class MultiElementCorrespondence(Element copy)
     {
         foreach (object? item in list)
         {
-            if (ReferenceEquals(item, obj)) return true;
+            if (ReferenceEquals(item, obj))
+                return true;
         }
 
         return false;
     }
 
     // Held by owner as its own, as opposed to a reference to an object elsewhere.
-    internal static bool IsHeldBy(CoreObject value, CoreObject owner)
-        => ReferenceEquals((value as IHierarchical)?.HierarchicalParent, owner);
+    internal static bool IsHeldBy(CoreObject value, CoreObject owner) =>
+        ReferenceEquals((value as IHierarchical)?.HierarchicalParent, owner);
 
     // Still in target, as what was found before can have left it since.
     private static bool IsUnder(CoreObject obj, Element target)
     {
         for (IHierarchical? current = obj as IHierarchical; current != null; current = current.HierarchicalParent)
         {
-            if (ReferenceEquals(current, target)) return true;
+            if (ReferenceEquals(current, target))
+                return true;
         }
 
         return false;
     }
 
     // Objects of a kind that compares by its values are still told apart.
-    private sealed class PairComparer : IEqualityComparer<(CoreObject, Element)>, IEqualityComparer<(CoreObject, CoreObject)>
+    private sealed class PairComparer
+        : IEqualityComparer<(CoreObject, Element)>,
+            IEqualityComparer<(CoreObject, CoreObject)>
     {
         public static readonly PairComparer Instance = new();
 
-        public bool Equals((CoreObject, Element) x, (CoreObject, Element) y)
-            => ReferenceEquals(x.Item1, y.Item1) && ReferenceEquals(x.Item2, y.Item2);
+        public bool Equals((CoreObject, Element) x, (CoreObject, Element) y) =>
+            ReferenceEquals(x.Item1, y.Item1) && ReferenceEquals(x.Item2, y.Item2);
 
-        public int GetHashCode((CoreObject, Element) obj)
-            => HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Item1), RuntimeHelpers.GetHashCode(obj.Item2));
+        public int GetHashCode((CoreObject, Element) obj) =>
+            HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Item1), RuntimeHelpers.GetHashCode(obj.Item2));
 
-        public bool Equals((CoreObject, CoreObject) x, (CoreObject, CoreObject) y)
-            => ReferenceEquals(x.Item1, y.Item1) && ReferenceEquals(x.Item2, y.Item2);
+        public bool Equals((CoreObject, CoreObject) x, (CoreObject, CoreObject) y) =>
+            ReferenceEquals(x.Item1, y.Item1) && ReferenceEquals(x.Item2, y.Item2);
 
-        public int GetHashCode((CoreObject, CoreObject) obj)
-            => HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Item1), RuntimeHelpers.GetHashCode(obj.Item2));
+        public int GetHashCode((CoreObject, CoreObject) obj) =>
+            HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Item1), RuntimeHelpers.GetHashCode(obj.Item2));
     }
 }

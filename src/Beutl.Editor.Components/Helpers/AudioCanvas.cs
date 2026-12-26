@@ -16,8 +16,14 @@ public abstract partial class AudioCanvas : Control
 
     static AudioCanvas()
     {
-        AffectsRender<AudioCanvas>(BackgroundProperty, BorderBrushProperty, ForegroundProperty,
-            LineBrushProperty, HandleBrushProperty, AccentBrushProperty);
+        AffectsRender<AudioCanvas>(
+            BackgroundProperty,
+            BorderBrushProperty,
+            ForegroundProperty,
+            LineBrushProperty,
+            HandleBrushProperty,
+            AccentBrushProperty
+        );
     }
 
     [GeneratedStyledProperty(AddOwnerFrom = typeof(Border))]
@@ -47,8 +53,12 @@ public abstract partial class AudioCanvas : Control
 
     // A pen of `brush`, kept until the brush is replaced. A theme brush that only changes color, such as the
     // accent, repaints through AffectsRender and keeps its pen.
-    protected static Pen GetPen(ref Pen? cache, IBrush? brush, double thickness = 1,
-        PenLineJoin lineJoin = PenLineJoin.Miter)
+    protected static Pen GetPen(
+        ref Pen? cache,
+        IBrush? brush,
+        double thickness = 1,
+        PenLineJoin lineJoin = PenLineJoin.Miter
+    )
     {
         if (cache is null || !ReferenceEquals(cache.Brush, brush))
             cache = new Pen(brush, thickness, lineJoin: lineJoin);
@@ -56,14 +66,22 @@ public abstract partial class AudioCanvas : Control
     }
 
     // The drawing area `x` and `y` in from the edges, never collapsing below 1.
-    protected Rect Inset(double x, double y)
-        => new(x, y, Math.Max(1, Bounds.Width - x * 2), Math.Max(1, Bounds.Height - y * 2));
+    protected Rect Inset(double x, double y) =>
+        new(x, y, Math.Max(1, Bounds.Width - x * 2), Math.Max(1, Bounds.Height - y * 2));
 
-    protected void DrawFrame(DrawingContext context)
-        => context.DrawRectangle(Background, GetPen(ref _borderPen, BorderBrush),
-            new RoundedRect(new Rect(Bounds.Size).Deflate(1), 6));
+    protected void DrawFrame(DrawingContext context) =>
+        context.DrawRectangle(
+            Background,
+            GetPen(ref _borderPen, BorderBrush),
+            new RoundedRect(new Rect(Bounds.Size).Deflate(1), 6)
+        );
 
-    protected void DrawHandle(DrawingContext context, Point center, double radius, bool active)
-        => context.DrawEllipse(active ? AccentBrush : HandleBrush, GetPen(ref _outlinePen, Foreground, 1.5),
-            center, radius, radius);
+    protected void DrawHandle(DrawingContext context, Point center, double radius, bool active) =>
+        context.DrawEllipse(
+            active ? AccentBrush : HandleBrush,
+            GetPen(ref _outlinePen, Foreground, 1.5),
+            center,
+            radius,
+            radius
+        );
 }

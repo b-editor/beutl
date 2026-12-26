@@ -15,9 +15,7 @@ internal static class ExtensionRegistrationLifetimes
         ArgumentNullException.ThrowIfNull(extension);
         ArgumentNullException.ThrowIfNull(retireAsync);
 
-        Retirement retirement = s_retirements.GetValue(
-            extension,
-            static _ => new Retirement());
+        Retirement retirement = s_retirements.GetValue(extension, static _ => new Retirement());
         retirement.BeginTracking();
 
         ValueTask drain;
@@ -41,9 +39,7 @@ internal static class ExtensionRegistrationLifetimes
         {
             Extension extension = extensions[index]
                 ?? throw new ArgumentException("Extensions cannot contain null.", nameof(extensions));
-            drains[index] = s_retirements.GetValue(
-                extension,
-                static _ => new Retirement()).Seal();
+            drains[index] = s_retirements.GetValue(extension, static _ => new Retirement()).Seal();
             s_retirements.Remove(extension);
         }
 
@@ -65,7 +61,8 @@ internal static class ExtensionRegistrationLifetimes
                 if (_sealed)
                 {
                     throw new InvalidOperationException(
-                        "An extension registration retired after package removal was sealed.");
+                        "An extension registration retired after package removal was sealed."
+                    );
                 }
 
                 _pendingRetirements++;
@@ -74,9 +71,7 @@ internal static class ExtensionRegistrationLifetimes
 
         public void CompleteTracking(ValueTask drain)
         {
-            Task task = drain.IsCompletedSuccessfully
-                ? Task.CompletedTask
-                : drain.AsTask();
+            Task task = drain.IsCompletedSuccessfully ? Task.CompletedTask : drain.AsTask();
 
             lock (_gate)
             {
@@ -99,9 +94,7 @@ internal static class ExtensionRegistrationLifetimes
                 while (_pendingRetirements != 0)
                     Monitor.Wait(_gate);
 
-                _drainTask = _drains.Count == 0
-                    ? Task.CompletedTask
-                    : Task.WhenAll(_drains);
+                _drainTask = _drains.Count == 0 ? Task.CompletedTask : Task.WhenAll(_drains);
                 _drains.Clear();
                 return _drainTask;
             }
@@ -109,9 +102,7 @@ internal static class ExtensionRegistrationLifetimes
     }
 }
 
-internal sealed class ExtensionRemovalDrain(
-    IReadOnlyList<Extension> extensions,
-    IReadOnlyList<Task> drains)
+internal sealed class ExtensionRemovalDrain(IReadOnlyList<Extension> extensions, IReadOnlyList<Task> drains)
 {
     public IReadOnlyList<Extension> Extensions { get; } = extensions;
 
@@ -126,9 +117,12 @@ internal sealed class ExtensionRemovalDrain(
             }
             catch (Exception ex)
             {
-                (failures ??= []).Add(new InvalidOperationException(
-                    $"Extension '{Extensions[index].GetType().FullName}' failed to drain.",
-                    ex));
+                (failures ??= []).Add(
+                    new InvalidOperationException(
+                        $"Extension '{Extensions[index].GetType().FullName}' failed to drain.",
+                        ex
+                    )
+                );
             }
         }
 

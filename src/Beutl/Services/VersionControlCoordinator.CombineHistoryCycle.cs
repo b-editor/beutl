@@ -15,15 +15,18 @@ internal partial class VersionControlCoordinator
     public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
         string sha,
         bool fetch,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
         return RunOnUiThreadAsync(async () =>
         {
             using OperationLease operation = await BeginOperationAsync(cancellationToken);
-            return await GetTrackedBackend().ExecuteExclusiveAsync(
-                service => service.PreviewCombineHistoryAsync(sha, fetch, null, operation.CancellationToken),
-                operation.CancellationToken);
+            return await GetTrackedBackend()
+                .ExecuteExclusiveAsync(
+                    service => service.PreviewCombineHistoryAsync(sha, fetch, null, operation.CancellationToken),
+                    operation.CancellationToken
+                );
         });
     }
 
@@ -31,7 +34,8 @@ internal partial class VersionControlCoordinator
     public Task<RemoteOpResult> CombineHistoryAsync(
         string sha,
         IProgress<string>? progress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
         return RunOnUiThreadAsync(() => RunCombineHistoryCycleAsync(sha, progress, cancellationToken));
@@ -42,7 +46,8 @@ internal partial class VersionControlCoordinator
     private async Task<RemoteOpResult> RunCombineHistoryCycleAsync(
         string sha,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -50,9 +55,11 @@ internal partial class VersionControlCoordinator
             CombineHistoryPreview preview;
             using (OperationLease operation = await BeginOperationAsync(cancellationToken, lifecycle: true))
             {
-                preview = await GetTrackedBackend().ExecuteExclusiveAsync(
-                    service => service.PreviewCombineHistoryAsync(sha, false, null, operation.CancellationToken),
-                    operation.CancellationToken);
+                preview = await GetTrackedBackend()
+                    .ExecuteExclusiveAsync(
+                        service => service.PreviewCombineHistoryAsync(sha, false, null, operation.CancellationToken),
+                        operation.CancellationToken
+                    );
             }
 
             if (!preview.HasChanges)
@@ -76,9 +83,10 @@ internal partial class VersionControlCoordinator
             // combine is rebound or disposed. A token cancelled by now was cancelled by that, not by
             // the user, and the pushes still have to run. A cancellation after this point stops them,
             // and the next combine resumes them.
-            using CancellationTokenSource publishCancellation = rewrote && cancellationToken.IsCancellationRequested
-                ? new CancellationTokenSource()
-                : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using CancellationTokenSource publishCancellation =
+                rewrote && cancellationToken.IsCancellationRequested
+                    ? new CancellationTokenSource()
+                    : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             RemoteOpResult result;
             string? origin;
             using (OperationLease publish = await BeginOperationAsync(publishCancellation.Token))
@@ -87,7 +95,8 @@ internal partial class VersionControlCoordinator
                 origin = (await backend.GetRemotesAsync(publish.CancellationToken)).FirstOrDefault()?.Url;
                 result = await backend.ExecuteExclusiveAsync(
                     service => service.PublishCombinedHistoryAsync(progress, publish.CancellationToken),
-                    publish.CancellationToken);
+                    publish.CancellationToken
+                );
             }
 
             if (result is RemoteOpResult.Success)
@@ -122,11 +131,10 @@ internal partial class VersionControlCoordinator
     // what became of the freed media, which depends on where the history went.
     private void PublishCombinedHistoryNotice(string? origin)
     {
-        string message = origin is null
-            ? Strings.VersionControl_CombineHistoryDoneLocal
-            : GitCliVersionControlService.IsHostedRemote(origin)
-                ? Strings.VersionControl_CombineHistoryDoneHosted
-                : Strings.VersionControl_CombineHistoryDoneRemote;
+        string message =
+            origin is null ? Strings.VersionControl_CombineHistoryDoneLocal
+            : GitCliVersionControlService.IsHostedRemote(origin) ? Strings.VersionControl_CombineHistoryDoneHosted
+            : Strings.VersionControl_CombineHistoryDoneRemote;
         PublishNotification(() => _notifications.ShowSuccess(Strings.VersionControl, message));
     }
 
@@ -143,9 +151,7 @@ internal partial class VersionControlCoordinator
     }
 
     // Returns null once the local history is combined and the project is open again.
-    private async Task<RemoteOpResult?> RunCombineMutationCycleAsync(
-        string sha,
-        CancellationToken cancellationToken)
+    private async Task<RemoteOpResult?> RunCombineMutationCycleAsync(string sha, CancellationToken cancellationToken)
     {
         ThrowIfOperationUnavailable(lifecycle: true);
         Project project = GetOpenProject();
@@ -163,22 +169,17 @@ internal partial class VersionControlCoordinator
 
         try
         {
-            if (!IsTrackedProjectActive(project)
-                || !ReferenceEquals(_state.OwnedService, ownedService))
+            if (!IsTrackedProjectActive(project) || !ReferenceEquals(_state.OwnedService, ownedService))
             {
                 return new RemoteOpResult.Failed(CombineProjectChangedMessage);
             }
 
             return await ExecuteExclusiveOnUiThreadAsync(
                 ownedService,
-                service => CombineWithinTransactionAsync(
-                    service,
-                    sha,
-                    project,
-                    projectFile,
-                    transition,
-                    cancellationToken),
-                cancellationToken);
+                service =>
+                    CombineWithinTransactionAsync(service, sha, project, projectFile, transition, cancellationToken),
+                cancellationToken
+            );
         }
         finally
         {
@@ -192,7 +193,8 @@ internal partial class VersionControlCoordinator
         Project project,
         string projectFile,
         ProjectService.ProjectTransitionScope transition,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (Workspace.FindOverlappingLoadedProject() is not null)
         {
@@ -205,8 +207,7 @@ internal partial class VersionControlCoordinator
         using IDisposable editorSuspension = SuspendEditorsBehindActivity(ProjectLifecycleActivity.CombiningHistory);
         if (!await TrySaveOpenProjectAsync(project, cancellationToken))
         {
-            return new RemoteOpResult.Failed(
-                "The open project could not be saved before combining its history.");
+            return new RemoteOpResult.Failed("The open project could not be saved before combining its history.");
         }
 
         WorkspaceStatus status = await service.GetStatusAsync(cancellationToken);
@@ -216,11 +217,15 @@ internal partial class VersionControlCoordinator
         }
 
         // The pending changes become a snapshot of their own, so they stay in the combined history.
-        if (await GetTipAfterSafetySnapshotAsync(
+        if (
+            await GetTipAfterSafetySnapshotAsync(
                 service,
                 status,
                 CombineSafetySnapshotMessage,
-                "The branch ref changed while the snapshot before combining the history was committed.") is null)
+                "The branch ref changed while the snapshot before combining the history was committed."
+            )
+            is null
+        )
         {
             return new RemoteOpResult.Failed(string.Empty);
         }
@@ -262,7 +267,9 @@ internal partial class VersionControlCoordinator
                     : string.Format(
                         Strings.VersionControl_RecoveryFailed,
                         VersionControlTabViewModel.GetRemoteResultMessage(result),
-                        GetErrorText(ex)));
+                        GetErrorText(ex)
+                    )
+            );
         }
 
         if (result is null)

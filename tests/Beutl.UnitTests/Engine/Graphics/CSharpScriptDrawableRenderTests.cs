@@ -22,10 +22,12 @@ public sealed class CSharpScriptDrawableRenderTests
     [Test]
     public void FillRectUsesTheFrameSizeAndEvaluatesTheColorParameter()
     {
-        var drawable = Create("""
+        var drawable = Create(
+            """
             Canvas.FillStyle = GetColor("ink");
             Canvas.FillRect(Width / 4, Height / 4, Width / 2, Height / 2);
-            """);
+            """
+        );
         var ink = new ColorScriptParameter { Name = { Value = "ink" }, Value = { Value = Colors.Red } };
         drawable.Parameters.Add(ink);
 
@@ -54,7 +56,8 @@ public sealed class CSharpScriptDrawableRenderTests
     [Test]
     public void StrokePaintsTheLineAndTheRequestedArc()
     {
-        var drawable = Create("""
+        var drawable = Create(
+            """
             Canvas.StrokeStyle = Colors.Blue;
             Canvas.LineWidth = 4;
             Canvas.BeginPath();
@@ -64,7 +67,8 @@ public sealed class CSharpScriptDrawableRenderTests
             Canvas.BeginPath();
             Canvas.Arc(56, 28, 10, 0, PI, counterclockwise: true);
             Canvas.Stroke();
-            """);
+            """
+        );
 
         WithRenderer(drawable, renderer =>
         {
@@ -83,7 +87,8 @@ public sealed class CSharpScriptDrawableRenderTests
     [Test]
     public void SaveAndRestoreRestoreStyleAndTransformWhilePreservingThePath()
     {
-        var drawable = Create("""
+        var drawable = Create(
+            """
             Canvas.FillStyle = Colors.Red;
             Canvas.Save();
             Canvas.Translate(28, 10);
@@ -104,7 +109,8 @@ public sealed class CSharpScriptDrawableRenderTests
             Canvas.LineWidth = 4;
             Canvas.StrokeStyle = Colors.Lime;
             Canvas.Stroke();
-            """);
+            """
+        );
 
         WithRenderer(drawable, renderer =>
         {
@@ -126,30 +132,37 @@ public sealed class CSharpScriptDrawableRenderTests
     public void ClearRectErasesOnlyTheScriptDrawing()
     {
         var backdrop = Create("Canvas.FillStyle = Colors.Red; Canvas.FillRect(0, 0, Width, Height);");
-        var drawable = Create("""
+        var drawable = Create(
+            """
             Canvas.FillStyle = Colors.Blue;
             Canvas.FillRect(8, 8, 40, 40);
             Canvas.Translate(10, 10);
             Canvas.GlobalAlpha = 0;
             Canvas.ClearRect(4, 4, 20, 20);
-            """);
+            """
+        );
 
-        WithRenderer(drawable, renderer =>
-        {
-            using Bitmap frame = RenderFrame(renderer);
-            using (Assert.EnterMultipleScope())
+        WithRenderer(
+            drawable,
+            renderer =>
             {
-                Assert.That(Pixel(frame, 20, 20), Is.EqualTo(Colors.Red));
-                Assert.That(Pixel(frame, 10, 10), Is.EqualTo(Colors.Blue));
-                Assert.That(Pixel(frame, 2, 2), Is.EqualTo(Colors.Red));
-            }
-        }, backdrop);
+                using Bitmap frame = RenderFrame(renderer);
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(Pixel(frame, 20, 20), Is.EqualTo(Colors.Red));
+                    Assert.That(Pixel(frame, 10, 10), Is.EqualTo(Colors.Blue));
+                    Assert.That(Pixel(frame, 2, 2), Is.EqualTo(Colors.Red));
+                }
+            },
+            backdrop
+        );
     }
 
     [Test]
     public void FillTextPaintsInsideTheMeasuredInkBounds()
     {
-        var drawable = Create("""
+        var drawable = Create(
+            """
             Canvas.SetFont("Roboto", 22);
             Canvas.TextAlign = CanvasTextAlign.Center;
             var metrics = Canvas.MeasureText("Beutl");
@@ -162,7 +175,8 @@ public sealed class CSharpScriptDrawableRenderTests
             Canvas.FillRect(48 + left, 30 + top,
                 MathF.Ceiling(ink.Right) + 1 - left, MathF.Ceiling(ink.Bottom) + 1 - top);
             Canvas.FillText("Beutl", 48, 70);
-            """);
+            """
+        );
 
         WithRenderer(drawable, renderer =>
         {
@@ -172,7 +186,8 @@ public sealed class CSharpScriptDrawableRenderTests
             {
                 for (int x = 0; x < FrameWidth; x++)
                 {
-                    if (Pixel(frame, x, y).A == 0) continue;
+                    if (Pixel(frame, x, y).A == 0)
+                        continue;
                     Assert.That(Pixel(frame, x, y - 40).A, Is.EqualTo(255), $"Text pixel ({x}, {y})");
                     painted++;
                 }
@@ -215,10 +230,12 @@ public sealed class CSharpScriptDrawableRenderTests
             Assert.That(pixels.Save(path), Is.True);
             var image = new ImageSource();
             image.ReadFrom(new Uri(path));
-            var drawable = Create("""
+            var drawable = Create(
+                """
                 Canvas.DrawImage(GetImage("map"), 4, 6);
                 Canvas.DrawImage(GetImage("map"), 20, 10, 12, 16);
-                """);
+                """
+            );
             drawable.Parameters.Add(new ImageScriptParameter { Name = { Value = "map" }, Value = { Value = image } });
 
             WithRenderer(drawable, renderer =>
@@ -267,12 +284,14 @@ public sealed class CSharpScriptDrawableRenderTests
     [Test]
     public void SeekingBackRendersTheSamePixelsWithSeededRandomAndLocalTime()
     {
-        var drawable = Create("""
+        var drawable = Create(
+            """
             if (Duration != 2 || Time < 0 || Time >= Duration)
                 throw new InvalidOperationException("Expected element-local time.");
             Canvas.FillRect(Progress * 48, (float)Random(17, 0, 40), 6, 8);
             Canvas.FillRect(88, (float)FrameRandom(0, 40), 8, 8);
-            """);
+            """
+        );
 
         WithRenderer(drawable, renderer =>
         {
@@ -292,11 +311,13 @@ public sealed class CSharpScriptDrawableRenderTests
     [Test]
     public void DarkTextKeepsItsSrgbValue()
     {
-        var drawable = Create("""
+        var drawable = Create(
+            """
             Canvas.FillStyle = Color.FromRgb(8, 8, 8);
             Canvas.SetFont("", 56);
             Canvas.FillText("I", 36, 64);
-            """);
+            """
+        );
 
         WithRenderer(drawable, renderer =>
         {
@@ -307,23 +328,30 @@ public sealed class CSharpScriptDrawableRenderTests
             {
                 foreach (Bgra8888 pixel in frame.GetRow<Bgra8888>(y))
                 {
-                    if (pixel.A == 255) channels.AddRange([pixel.R, pixel.G, pixel.B]);
+                    if (pixel.A == 255)
+                        channels.AddRange([pixel.R, pixel.G, pixel.B]);
                 }
             }
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(channels, Has.Count.GreaterThan(90));
-                Assert.That(channels, Is.All.EqualTo(8).Within(1),
-                    $"sRGB 8 drew as {(channels.Count == 0 ? "nothing" : $"{channels.Min()} to {channels.Max()}")}");
+                Assert.That(
+                    channels,
+                    Is.All.EqualTo(8).Within(1),
+                    $"sRGB 8 drew as {(channels.Count == 0 ? "nothing" : $"{channels.Min()} to {channels.Max()}")}"
+                );
             }
         });
     }
 
-    private static CSharpScriptDrawable Create(string script)
-        => new() { Script = { Value = script } };
+    private static CSharpScriptDrawable Create(string script) => new() { Script = { Value = script } };
 
-    private static void WithRenderer(CSharpScriptDrawable drawable, Action<SceneRenderer> run, Drawable? backdrop = null)
+    private static void WithRenderer(
+        CSharpScriptDrawable drawable,
+        Action<SceneRenderer> run,
+        Drawable? backdrop = null
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -334,7 +362,8 @@ public sealed class CSharpScriptDrawableRenderTests
             var application = new BeutlApplication { Projects = { project } };
             var scene = new Scene(FrameWidth, FrameHeight, "Script drawing");
             project.Items.Add(scene);
-            if (backdrop is not null) AddElement(backdrop, 0);
+            if (backdrop is not null)
+                AddElement(backdrop, 0);
             AddElement(drawable, 1);
             using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
             run(renderer);
@@ -345,7 +374,7 @@ public sealed class CSharpScriptDrawableRenderTests
                 {
                     Start = { Value = MediaTime.FromSeconds(ElementStart) },
                     Length = { Value = MediaTime.FromSeconds(2) },
-                    ZIndex = { Value = zIndex }
+                    ZIndex = { Value = zIndex },
                 };
                 element.AddObject(content);
                 scene.Children.Add(element);

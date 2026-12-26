@@ -32,14 +32,21 @@ internal sealed class AgentNoteFlyout : Flyout
     }
 
     // The text of a new note or the new text of one goes to keep. remove takes away the mark of a new one, or the note.
-    public static AgentNoteFlyout Show(Control anchor, Rect placement, AgentReviewNote note, int number, bool isNew,
-        Action<string?> keep, Action remove)
+    public static AgentNoteFlyout Show(
+        Control anchor,
+        Rect placement,
+        AgentReviewNote note,
+        int number,
+        bool isNew,
+        Action<string?> keep,
+        Action remove
+    )
     {
         var flyout = new AgentNoteFlyout(note, number, isNew, keep, remove)
         {
             Placement = PlacementMode.BottomEdgeAlignedLeft,
             // The press that closes it already does what it is on, such as making the next mark or going on with playback.
-            OverlayDismissEventPassThrough = true
+            OverlayDismissEventPassThrough = true,
         };
         flyout.Popup.PlacementRect = placement;
         flyout.ShowAt(anchor);

@@ -66,47 +66,64 @@ public sealed class HtmlCompositionAgentAddTests
         Directory.Delete(_folder, recursive: true);
     }
 
-    private static AgentHostEndpoint CreateEndpoint()
-        => new(TestShell.Project, TestShell.Editor,
-            AvailablePort(), "test-token",
-            registryDirectory: Path.Combine(BeutlHomeIsolation.CurrentHome!, "html-agent-add-" + Guid.NewGuid().ToString("N")));
+    private static AgentHostEndpoint CreateEndpoint() =>
+        new(
+            TestShell.Project,
+            TestShell.Editor,
+            AvailablePort(),
+            "test-token",
+            registryDirectory: Path.Combine(
+                BeutlHomeIsolation.CurrentHome!,
+                "html-agent-add-" + Guid.NewGuid().ToString("N")
+            )
+        );
 
     // What an agent writes to place a page: no Id, and no ClipId.
-    private Dictionary<string, object?> AddArguments(Scene scene)
-        => new()
+    private Dictionary<string, object?> AddArguments(Scene scene) =>
+        new()
         {
             ["sceneId"] = scene.Id.Value.ToString("D"),
             ["schemaVersion"] = "1",
             ["patch"] = new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
-                    ["Name"] = "film",
-                    [nameof(Element.Start)] = 0,
-                    [nameof(Element.Length)] = 10,
-                    [nameof(Element.ZIndex)] = 2,
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                ["Elements"] = new JsonArray(
+                    new JsonObject
                     {
-                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlClip)),
-                        ["Name"] = "page",
-                        [nameof(HtmlClip.Source)] = _file,
-                    }),
-                }),
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                        ["Name"] = "film",
+                        [nameof(Element.Start)] = 0,
+                        [nameof(Element.Length)] = 10,
+                        [nameof(Element.ZIndex)] = 2,
+                        [nameof(Element.Objects)] = new JsonArray(
+                            new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlClip)),
+                                ["Name"] = "page",
+                                [nameof(HtmlClip.Source)] = _file,
+                            }
+                        ),
+                    }
+                ),
             },
         };
 
-    private static Element Named(EditViewModel editor, string name) => editor.Scene.Children.Single(e => e.Name.Value == name);
+    private static Element Named(EditViewModel editor, string name) =>
+        editor.Scene.Children.Single(e => e.Name.Value == name);
 
-    private static string?[] ClipIds(EditViewModel editor)
-        => [.. s_names.Select(name => Named(editor, name).Objects.OfType<HtmlClip>().Single().ClipId.Value)];
+    private static string?[] ClipIds(EditViewModel editor) =>
+        [.. s_names.Select(name => Named(editor, name).Objects.OfType<HtmlClip>().Single().ClipId.Value)];
 
     [AvaloniaTest]
     public async Task The_editor_holds_the_elements_of_the_clips_when_the_call_returns_as_one_step_of_its_history()
     {
         await TestReset.ResetShellAsync();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "html-agent-add", 640, 360, 30, duration: MediaTime.FromSeconds(10));
+            "html-agent-add",
+            640,
+            360,
+            30,
+            duration: MediaTime.FromSeconds(10)
+        );
         editor.HistoryManager.Commit();
         await using AgentHostEndpoint host = CreateEndpoint();
         await host.StartAsync();
@@ -117,10 +134,14 @@ public sealed class HtmlCompositionAgentAddTests
         HeadlessTestHelpers.Settle();
 
         Guid[] ids = [.. editor.Scene.Children.Select(e => e.Id.Value)];
-        string[] created = [.. response["createdIds"]!.AsArray()
-            .Select(item => item!)
-            .Where(item => item["path"]!.GetValue<string>() == $"$/Elements[Id={item["id"]!.GetValue<string>()}]")
-            .Select(item => item["name"]!.GetValue<string>())];
+        string[] created =
+        [
+            .. response["createdIds"]!
+                .AsArray()
+                .Select(item => item!)
+                .Where(item => item["path"]!.GetValue<string>() == $"$/Elements[Id={item["id"]!.GetValue<string>()}]")
+                .Select(item => item["name"]!.GetValue<string>()),
+        ];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(editor.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(s_names));
@@ -138,7 +159,11 @@ public sealed class HtmlCompositionAgentAddTests
         HeadlessTestHelpers.Settle();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(editor.Scene.Children.Select(e => e.Id.Value), Is.EquivalentTo(ids), "no Element was added or taken away later");
+            Assert.That(
+                editor.Scene.Children.Select(e => e.Id.Value),
+                Is.EquivalentTo(ids),
+                "no Element was added or taken away later"
+            );
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(steps + 1), "and no step of history came with it");
             Assert.That(editor.HtmlCompositions!.ReconcileAll().All(changes => changes.IsEmpty), Is.True);
         }
@@ -149,7 +174,12 @@ public sealed class HtmlCompositionAgentAddTests
     {
         await TestReset.ResetShellAsync();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "html-agent-add-undo", 640, 360, 30, duration: MediaTime.FromSeconds(10));
+            "html-agent-add-undo",
+            640,
+            360,
+            30,
+            duration: MediaTime.FromSeconds(10)
+        );
         editor.HistoryManager.Commit();
         await using AgentHostEndpoint host = CreateEndpoint();
         await host.StartAsync();
@@ -173,7 +203,10 @@ public sealed class HtmlCompositionAgentAddTests
         Named(editor, "title").Start.Value = MediaTime.FromSeconds(2);
         editor.HistoryManager.Commit();
         editor.HtmlCompositions!.Flush();
-        Assert.That(File.ReadAllText(_file), Does.Contain("""<section id="title" class="clip" data-start="2" data-duration="4" data-track-index="2">"""));
+        Assert.That(
+            File.ReadAllText(_file),
+            Does.Contain("""<section id="title" class="clip" data-start="2" data-duration="4" data-track-index="2">""")
+        );
     }
 
     [AvaloniaTest]
@@ -181,7 +214,12 @@ public sealed class HtmlCompositionAgentAddTests
     {
         await TestReset.ResetShellAsync();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "html-agent-add-timeline", 640, 360, 30, duration: MediaTime.FromSeconds(10));
+            "html-agent-add-timeline",
+            640,
+            360,
+            30,
+            duration: MediaTime.FromSeconds(10)
+        );
         editor.HistoryManager.Commit();
         await using AgentHostEndpoint host = CreateEndpoint();
         await host.StartAsync();
@@ -192,14 +230,24 @@ public sealed class HtmlCompositionAgentAddTests
         TimelineTabViewModel model = editor.FindToolTab<TimelineTabViewModel>()!;
         model.Options.Value = model.Options.Value with { Scale = 0.6f, Offset = System.Numerics.Vector2.Zero };
         var view = new TimelineTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 1180, Height = 330 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1180,
+            Height = 330,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(6);
             HeadlessCapture.SaveIfRequested(window, "html-composition-agent-add", "timeline");
 
-            string?[] shown = [.. view.GetVisualDescendants().OfType<ElementView>().Select(v => (v.DataContext as ElementViewModel)?.Model.Name.Value)];
+            string?[] shown =
+            [
+                .. view.GetVisualDescendants()
+                    .OfType<ElementView>()
+                    .Select(v => (v.DataContext as ElementViewModel)?.Model.Name.Value),
+            ];
             Assert.That(shown, Is.SupersetOf(s_names));
         }
         finally
@@ -217,7 +265,12 @@ public sealed class HtmlCompositionAgentAddTests
         File.WriteAllText(plain, "<!doctype html>\n<html><body><h1>Card</h1></body></html>\n");
         await TestReset.ResetShellAsync();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
-            "html-agent-add-plain", 640, 360, 30, duration: MediaTime.FromSeconds(10));
+            "html-agent-add-plain",
+            640,
+            360,
+            30,
+            duration: MediaTime.FromSeconds(10)
+        );
         editor.HistoryManager.Commit();
         await using AgentHostEndpoint host = CreateEndpoint();
         await host.StartAsync();

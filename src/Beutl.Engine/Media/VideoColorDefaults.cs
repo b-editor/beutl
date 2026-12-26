@@ -4,6 +4,7 @@
 public enum VideoColorMatrix
 {
     Unknown = 0,
+
     /// <summary>The stream stores RGB (or GBR) samples without a YCbCr matrix.</summary>
     Identity = 1,
     Bt709 = 2,
@@ -24,10 +25,13 @@ public enum VideoColorTarget
 {
     /// <summary>Limited-range YCbCr, as delivery video uses.</summary>
     YCbCr,
+
     /// <summary>Full-range YCbCr outside the JPEG family, such as yuvj420p H.264.</summary>
     FullRangeYCbCr,
+
     /// <summary>JPEG-family YCbCr, which follows JFIF: sRGB-like code values and the BT.601 matrix at full range.</summary>
     Jpeg,
+
     /// <summary>RGB samples.</summary>
     Rgb,
 }
@@ -37,7 +41,8 @@ public readonly record struct VideoColorTags(
     BitmapColorTransfer Transfer,
     BitmapColorPrimaries Primaries,
     VideoColorMatrix Matrix,
-    VideoColorRange Range);
+    VideoColorRange Range
+);
 
 /// <summary>
 /// The tags every encoder writes for the color settings a user leaves unspecified, so FFmpeg, AVFoundation and
@@ -61,7 +66,9 @@ public static class VideoColorDefaults
             hdr ? BitmapColorPrimaries.Rec2020 : BitmapColorPrimaries.Bt709,
             rgb ? VideoColorMatrix.Identity
                 : hdr ? VideoColorMatrix.Bt2020
-                : jpeg ? VideoColorMatrix.Bt601 : VideoColorMatrix.Bt709,
-            target == VideoColorTarget.YCbCr ? VideoColorRange.Limited : VideoColorRange.Full);
+                : jpeg ? VideoColorMatrix.Bt601
+                : VideoColorMatrix.Bt709,
+            target == VideoColorTarget.YCbCr ? VideoColorRange.Limited : VideoColorRange.Full
+        );
     }
 }

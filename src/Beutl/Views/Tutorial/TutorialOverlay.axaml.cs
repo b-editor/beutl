@@ -19,8 +19,10 @@ public partial class TutorialOverlay : UserControl
 {
     // How far a highlight reaches past its target on every side.
     private const double HighlightPadding = 4;
+
     // How far the tip keeps from its target and from the overlay's edge.
     private const double TipGap = 16;
+
     // Half the tip's MaxWidth in the XAML, to center the tip under its target.
     private const double TipHalfWidth = 200;
 
@@ -130,7 +132,8 @@ public partial class TutorialOverlay : UserControl
 
         if (definition.ElementName != null)
         {
-            return topLevel.GetVisualDescendants()
+            return topLevel
+                .GetVisualDescendants()
                 .OfType<Control>()
                 .FirstOrDefault(c => c.Name == definition.ElementName);
         }
@@ -140,11 +143,13 @@ public partial class TutorialOverlay : UserControl
 
     private static Control? ResolveToolTabElement(Type extensionType, TopLevel topLevel)
     {
-        return topLevel.GetVisualDescendants()
+        return topLevel
+            .GetVisualDescendants()
             .OfType<ToolTabContent>()
             .FirstOrDefault(ttc =>
-                ttc.DataContext is BeutlToolDockable dockable &&
-                extensionType.IsInstanceOfType(dockable.ToolContext.Extension));
+                ttc.DataContext is BeutlToolDockable dockable
+                && extensionType.IsInstanceOfType(dockable.ToolContext.Extension)
+            );
     }
 
     private void PositionHighlights()
@@ -162,8 +167,11 @@ public partial class TutorialOverlay : UserControl
             if (pos.HasValue)
             {
                 var rect = new Rect(
-                    pos.Value.X - HighlightPadding, pos.Value.Y - HighlightPadding,
-                    target.Bounds.Width + HighlightPadding * 2, target.Bounds.Height + HighlightPadding * 2);
+                    pos.Value.X - HighlightPadding,
+                    pos.Value.Y - HighlightPadding,
+                    target.Bounds.Width + HighlightPadding * 2,
+                    target.Bounds.Height + HighlightPadding * 2
+                );
                 border.IsVisible = true;
                 Canvas.SetLeft(border, rect.X);
                 Canvas.SetTop(border, rect.Y);
@@ -198,7 +206,7 @@ public partial class TutorialOverlay : UserControl
                 CornerRadius = Application.Current?.FindResource("ControlCornerRadius") is CornerRadius cornerRadius
                     ? cornerRadius
                     : new CornerRadius(8),
-                IsVisible = false
+                IsVisible = false,
             };
             _highlightBorders.Add(border);
             HighlightCanvas.Children.Add(border);
@@ -299,7 +307,8 @@ public partial class TutorialOverlay : UserControl
         e.Handled = true;
     }
 
-    private ITutorialService? Service => (DataContext as MainViewModel)?.AppServices.GetRequiredService<ITutorialService>();
+    private ITutorialService? Service =>
+        (DataContext as MainViewModel)?.AppServices.GetRequiredService<ITutorialService>();
 
     private void OnSkipClick(object? sender, RoutedEventArgs e)
     {

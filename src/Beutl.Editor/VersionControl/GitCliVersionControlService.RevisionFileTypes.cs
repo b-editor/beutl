@@ -13,7 +13,8 @@ internal sealed partial class GitCliVersionControlService
         FileChange Change,
         string? OldBlob = null,
         string? NewBlob = null,
-        bool IsUntracked = false);
+        bool IsUntracked = false
+    );
 
     // With --no-renames, Git gives raw status/path pairs followed by "added<TAB>deleted<TAB>path" records.
     // In -z mode, splitting only the first two tabs preserves even tabs and line breaks in the path.
@@ -33,10 +34,13 @@ internal sealed partial class GitCliVersionControlService
 
             string path = fields[i + 1];
             indexes.Add(path, changes.Count);
-            changes.Add(new RevisionFileChange(
-                new FileChange(path, MapNameStatus(header[4][0])),
-                GetBlobId(header[0].AsSpan(1), header[2]),
-                GetBlobId(header[1], header[3])));
+            changes.Add(
+                new RevisionFileChange(
+                    new FileChange(path, MapNameStatus(header[4][0])),
+                    GetBlobId(header[0].AsSpan(1), header[2]),
+                    GetBlobId(header[1], header[3])
+                )
+            );
         }
 
         for (; i < fields.Count; i++)
@@ -60,30 +64,43 @@ internal sealed partial class GitCliVersionControlService
         return changes;
     }
 
-    private static string? GetBlobId(ReadOnlySpan<char> mode, string id)
-        => mode.StartsWith("100", StringComparison.Ordinal) && id.AsSpan().IndexOfAnyExcept('0') >= 0 ? id : null;
+    private static string? GetBlobId(ReadOnlySpan<char> mode, string id) =>
+        mode.StartsWith("100", StringComparison.Ordinal) && id.AsSpan().IndexOfAnyExcept('0') >= 0 ? id : null;
 
     private static async Task<IReadOnlyList<FileChange>> ClassifyRevisionChangesAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
         List<RevisionFileChange> changes,
         bool includesWorkingTree,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        RevisionFileChange[] candidates = [.. changes.Where(change =>
-            !ProjectChangeDetector.IsDocument(change.Change.Path) && change.Change.IsText != false)];
+        RevisionFileChange[] candidates =
+        [
+            .. changes.Where(change =>
+                !ProjectChangeDetector.IsDocument(change.Change.Path) && change.Change.IsText != false
+            ),
+        ];
         if (candidates.Length == 0)
         {
             return changes.Select(change => change.Change).ToArray();
         }
 
         HashSet<string> lfsPaths = await GetEffectiveLfsPathsAsync(
-            repository, runner, [.. candidates.Select(change => change.Change.Path)], cancellationToken)
+                repository,
+                runner,
+                [.. candidates.Select(change => change.Change.Path)],
+                cancellationToken
+            )
             .ConfigureAwait(false);
         // Attributes in old commits can differ from the checked-out ones. Inspect only pointer-sized committed blobs,
         // never the media, and don't depend on newer git check-attr --source or on having Git LFS installed.
         HashSet<string> pointers = await FindRevisionLfsPointersAsync(
-            repository, runner, candidates.Where(change => !lfsPaths.Contains(change.Change.Path)), cancellationToken)
+                repository,
+                runner,
+                candidates.Where(change => !lfsPaths.Contains(change.Change.Path)),
+                cancellationToken
+            )
             .ConfigureAwait(false);
 
         var result = new List<FileChange>(changes.Count);
@@ -93,9 +110,11 @@ internal sealed partial class GitCliVersionControlService
             FileChange change = entry.Change;
             if (!ProjectChangeDetector.IsDocument(change.Path) && change.IsText != false)
             {
-                if (lfsPaths.Contains(change.Path)
+                if (
+                    lfsPaths.Contains(change.Path)
                     || entry.OldBlob is { } oldBlob && pointers.Contains(oldBlob)
-                    || entry.NewBlob is { } newBlob && pointers.Contains(newBlob))
+                    || entry.NewBlob is { } newBlob && pointers.Contains(newBlob)
+                )
                 {
                     change = change with { IsText = false };
                 }
@@ -104,7 +123,12 @@ internal sealed partial class GitCliVersionControlService
                     // Git has no new object ID for an unstaged file. Check for a pointer on disk without
                     // overriding the numstat verdict, except for untracked files which have no verdict yet.
                     bool? isText = await ProbeWorkingFileAsync(
-                        repository, change.Path, classifyText: entry.IsUntracked, cancellationToken).ConfigureAwait(false);
+                            repository,
+                            change.Path,
+                            classifyText: entry.IsUntracked,
+                            cancellationToken
+                        )
+                        .ConfigureAwait(false);
                     change = change with { IsText = isText ?? change.IsText };
                 }
             }
@@ -119,25 +143,38 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         IEnumerable<RevisionFileChange> candidates,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var pointers = new HashSet<string>(StringComparer.Ordinal);
-        IEnumerable<string> ids = candidates.SelectMany(change => new[] { change.OldBlob, change.NewBlob })
-            .OfType<string>().Distinct(StringComparer.Ordinal);
+        IEnumerable<string> ids = candidates
+            .SelectMany(change => new[] { change.OldBlob, change.NewBlob })
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal);
         foreach (string[] idsBatch in ids.Chunk(PointerProbeBatchSize))
         {
-            GitCommandResult sizes = await runner.RunAsync(
-                repository,
-                ["cat-file", "--batch-check"],
-                GitCommandOptions.Local with { StandardInput = ToBatchInput(idsBatch) },
-                cancellationToken).ConfigureAwait(false);
+            GitCommandResult sizes = await runner
+                .RunAsync(
+                    repository,
+                    ["cat-file", "--batch-check"],
+                    GitCommandOptions.Local with
+                    {
+                        StandardInput = ToBatchInput(idsBatch),
+                    },
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
 
-            string[] small = sizes.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            string[] small = sizes
+                .Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries)
                 .Select(line => line.Split(' ', 3))
-                .Where(fields => fields.Length == 3 && fields[1] == "blob"
+                .Where(fields =>
+                    fields.Length == 3
+                    && fields[1] == "blob"
                     && idsBatch.Contains(fields[0], StringComparer.Ordinal)
                     && int.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out int size)
-                    && size is > 0 and <= GitLfsFormat.MaxPointerBytes)
+                    && size is > 0 and <= GitLfsFormat.MaxPointerBytes
+                )
                 .Select(fields => fields[0])
                 .ToArray();
             if (small.Length == 0)
@@ -145,16 +182,19 @@ internal sealed partial class GitCliVersionControlService
                 continue;
             }
 
-            GitCommandResult blobs = await runner.RunAsync(
-                repository,
-                ["cat-file", "--batch"],
-                GitCommandOptions.Local with
-                {
-                    StandardInput = ToBatchInput(small),
-                    CaptureStdoutBytes = true,
-                    MaxStdoutBytes = small.Length * (GitLfsFormat.MaxPointerBytes + 128),
-                },
-                cancellationToken).ConfigureAwait(false);
+            GitCommandResult blobs = await runner
+                .RunAsync(
+                    repository,
+                    ["cat-file", "--batch"],
+                    GitCommandOptions.Local with
+                    {
+                        StandardInput = ToBatchInput(small),
+                        CaptureStdoutBytes = true,
+                        MaxStdoutBytes = small.Length * (GitLfsFormat.MaxPointerBytes + 128),
+                    },
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             foreach ((string id, byte[]? blob) in ParseBatchOutput(small, blobs.StdoutBytes!))
             {
                 if (blob is not null && GitLfsFormat.IsLfsPointer(blob))
@@ -174,7 +214,8 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         string path,
         bool classifyText,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -190,10 +231,16 @@ internal sealed partial class GitCliVersionControlService
             }
 
             await using var stream = new FileStream(
-                file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                file.FullName,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete
+            );
             // Read one extra byte when only checking for a pointer, in case the file grew after the stat.
             var sample = new byte[classifyText ? BinaryProbeBytes : GitLfsFormat.MaxPointerBytes + 1];
-            int count = await stream.ReadAtLeastAsync(sample, sample.Length, false, cancellationToken).ConfigureAwait(false);
+            int count = await stream
+                .ReadAtLeastAsync(sample, sample.Length, false, cancellationToken)
+                .ConfigureAwait(false);
             if (count <= GitLfsFormat.MaxPointerBytes && GitLfsFormat.IsLfsPointer(sample[..count]))
             {
                 return false;

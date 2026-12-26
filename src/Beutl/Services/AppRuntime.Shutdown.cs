@@ -20,10 +20,13 @@ internal sealed partial class AppRuntime
     private readonly Func<TimeSpan, Task>? _waitForPackageInstallerIdle;
     private PackageInstaller? _packageInstallerForShutdown;
     private Action? _updateOnQuit;
+
     // 1 while a restart's close is in flight or accepted, so the package hand-off carries the restart on.
     private int _restartRequested;
+
     // 1 when a restart should relaunch Beutl directly if no package changes wait to be applied.
     private int _relaunchDirectly;
+
     // 1 once an update installer has started during this shutdown, so a direct relaunch does not race it.
     private int _updateStarted;
 
@@ -42,8 +45,8 @@ internal sealed partial class AppRuntime
     }
 
     // Every window has closed and drained, and the process can go.
-    private bool IsShutdownComplete
-        => _windows.Count == 0 && (!_isLastWindowClosed || _lastWindowDisposal is { IsCompleted: true });
+    private bool IsShutdownComplete =>
+        _windows.Count == 0 && (!_isLastWindowClosed || _lastWindowDisposal is { IsCompleted: true });
 
     // The close of this window was accepted and its disposal begins, so it is no longer open. Whether it is the last one,
     // which dispose is told, is decided here and not where its close began: two windows can be closing at once, and each
@@ -71,8 +74,8 @@ internal sealed partial class AppRuntime
         return disposal;
     }
 
-    private bool IsLastWindow(MainViewModel window)
-        => !_isLastWindowClosed && _windows is [MainViewModel only] && ReferenceEquals(only, window);
+    private bool IsLastWindow(MainViewModel window) =>
+        !_isLastWindowClosed && _windows is [MainViewModel only] && ReferenceEquals(only, window);
 
     // Waits for the windows that closed before the last one and still drain. With none of them it must not yield: Exit can
     // be all that is left to run the disposal of a single window, which has to get as far as it can at once.
@@ -215,12 +218,16 @@ internal sealed partial class AppRuntime
     private void PerformShutdownHandoff(BeutlApiApplication clients)
     {
         PackageChangesQueue queue = clients.GetResource<PackageChangesQueue>();
-        if (CreateHandoffStartInfo(
+        if (
+            CreateHandoffStartInfo(
                 queue,
                 IsRestartRequested,
                 SessionId,
                 IsDirectRelaunchRequested,
-                updateStarted: Volatile.Read(ref _updateStarted) != 0) is { } startInfo)
+                updateStarted: Volatile.Read(ref _updateStarted) != 0
+            ) is
+            { } startInfo
+        )
         {
             using Process? _ = Process.Start(startInfo);
         }
@@ -235,7 +242,8 @@ internal sealed partial class AppRuntime
         string sessionId,
         bool relaunchDirectly = false,
         int? processId = null,
-        bool updateStarted = false)
+        bool updateStarted = false
+    )
     {
         bool hasPackageChanges = queue.GetInstalls().Any() || queue.GetUninstalls().Any();
         if (!restart && !hasPackageChanges)
@@ -255,7 +263,7 @@ internal sealed partial class AppRuntime
             relaunchStartInfo.ArgumentList.AddRange([
                 "--relaunch",
                 "--wait-pid",
-                (processId ?? Environment.ProcessId).ToString(CultureInfo.InvariantCulture)
+                (processId ?? Environment.ProcessId).ToString(CultureInfo.InvariantCulture),
             ]);
             return relaunchStartInfo;
         }

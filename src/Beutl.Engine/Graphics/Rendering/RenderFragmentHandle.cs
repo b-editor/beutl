@@ -16,9 +16,7 @@ public sealed class RenderFragmentHandle
     private readonly NodeRecordingTransaction _owner;
     private readonly RenderFragmentReference _reference;
 
-    internal RenderFragmentHandle(
-        NodeRecordingTransaction owner,
-        RenderFragmentReference reference)
+    internal RenderFragmentHandle(NodeRecordingTransaction owner, RenderFragmentReference reference)
     {
         _owner = owner;
         _reference = reference;
@@ -40,9 +38,7 @@ public sealed class RenderFragmentHandle
             return false;
         }
 
-        metadata = new RenderFragmentMetadata(
-            _reference.RecordedBounds,
-            _reference.RecordedEffectiveScale);
+        metadata = new RenderFragmentMetadata(_reference.RecordedBounds, _reference.RecordedEffectiveScale);
         return true;
     }
 
@@ -106,7 +102,8 @@ public sealed class RenderFragmentHandle
         if (!ReferenceEquals(_owner, owner))
         {
             throw new InvalidOperationException(
-                "The render fragment handle belongs to a different recording transaction.");
+                "The render fragment handle belongs to a different recording transaction."
+            );
         }
 
         return _reference;

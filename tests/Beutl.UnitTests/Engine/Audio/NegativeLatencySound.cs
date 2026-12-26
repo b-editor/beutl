@@ -22,8 +22,8 @@ public sealed partial class NegativeLatencySound : Sound
 
     private sealed class NegativeLatencyNode : AudioNode
     {
-        public override AudioBuffer Process(AudioProcessContext context)
-            => new(context.SampleRate, 2, context.GetSampleCount());
+        public override AudioBuffer Process(AudioProcessContext context) =>
+            new(context.SampleRate, 2, context.GetSampleCount());
 
         public override int GetTotalLatencySamples(int sampleRate) => -1;
     }

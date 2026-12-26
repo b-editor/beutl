@@ -15,12 +15,12 @@ namespace Beutl.Graphics;
 [TypeConverter(typeof(RelativeRectConverter))]
 public readonly struct RelativeRect
     : IEquatable<RelativeRect>,
-      IParsable<RelativeRect>,
-      ISpanParsable<RelativeRect>,
-      ISpanFormattable,
-      IUtf8SpanParsable<RelativeRect>,
-      IUtf8SpanFormattable,
-      IEqualityOperators<RelativeRect, RelativeRect, bool>
+        IParsable<RelativeRect>,
+        ISpanParsable<RelativeRect>,
+        ISpanFormattable,
+        IUtf8SpanParsable<RelativeRect>,
+        IUtf8SpanFormattable,
+        IEqualityOperators<RelativeRect, RelativeRect, bool>
 {
     private static readonly char[] s_percentChar = ['%'];
 
@@ -95,13 +95,9 @@ public readonly struct RelativeRect
     /// <returns>The rectangle in pixels.</returns>
     public Rect ToPixels(Size size)
     {
-        return Unit == RelativeUnit.Absolute ?
-            Rect :
-            new Rect(
-                Rect.X * size.Width,
-                Rect.Y * size.Height,
-                Rect.Width * size.Width,
-                Rect.Height * size.Height);
+        return Unit == RelativeUnit.Absolute
+            ? Rect
+            : new Rect(Rect.X * size.Width, Rect.Y * size.Height, Rect.Width * size.Width, Rect.Height * size.Height);
     }
 
     public static bool TryParse(string s, out RelativeRect rect)
@@ -126,9 +122,11 @@ public readonly struct RelativeRect
 
     public override string ToString()
     {
-        return Unit == RelativeUnit.Absolute ?
-            Rect.ToString() :
-            FormattableString.Invariant($"{Rect.X * 100}%, {Rect.Y * 100}%, {Rect.Width * 100}%, {Rect.Height * 100}%");
+        return Unit == RelativeUnit.Absolute
+            ? Rect.ToString()
+            : FormattableString.Invariant(
+                $"{Rect.X * 100}%, {Rect.Y * 100}%, {Rect.Width * 100}%, {Rect.Height * 100}%"
+            );
     }
 
     public static RelativeRect Parse(string s, IFormatProvider? provider)
@@ -179,7 +177,8 @@ public readonly struct RelativeRect
                 float.Parse(y, provider: provider) * scale,
                 float.Parse(width, provider: provider) * scale,
                 float.Parse(height, provider: provider) * scale,
-                unit);
+                unit
+            );
         }
     }
 
@@ -208,11 +207,17 @@ public readonly struct RelativeRect
             char separator = TokenizerHelper.GetSeparatorFromFormatProvider(formatProvider);
             return string.Create(
                 formatProvider,
-                $"{Rect.X * 100}%{separator} {Rect.Y * 100}%{separator} {Rect.Width * 100}%{separator} {Rect.Height * 100}%");
+                $"{Rect.X * 100}%{separator} {Rect.Y * 100}%{separator} {Rect.Width * 100}%{separator} {Rect.Height * 100}%"
+            );
         }
     }
 
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<char> destination,
+        out int charsWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         if (Unit == RelativeUnit.Absolute)
         {
@@ -225,7 +230,8 @@ public readonly struct RelativeRect
                 destination,
                 provider,
                 $"{Rect.X * 100}%{separator} {Rect.Y * 100}%{separator} {Rect.Width * 100}%{separator} {Rect.Height * 100}%",
-                out charsWritten);
+                out charsWritten
+            );
         }
     }
 
@@ -263,7 +269,12 @@ public readonly struct RelativeRect
         }
     }
 
-    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+    public bool TryFormat(
+        Span<byte> utf8Destination,
+        out int bytesWritten,
+        ReadOnlySpan<char> format = default,
+        IFormatProvider? provider = null
+    )
     {
         if (Unit == RelativeUnit.Absolute)
         {
@@ -276,7 +287,8 @@ public readonly struct RelativeRect
                 utf8Destination,
                 provider,
                 $"{Rect.X * 100}%{separator} {Rect.Y * 100}%{separator} {Rect.Width * 100}%{separator} {Rect.Height * 100}%",
-                out bytesWritten);
+                out bytesWritten
+            );
         }
     }
 }

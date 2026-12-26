@@ -51,9 +51,7 @@ public interface INodeGraphMutationService
     /// <summary>Checks whether <see cref="TryConnect"/> would connect the ports or add a port for one of them,
     /// without changing the graph or history. A null port is the new port that a dynamic-port node offers; a refusal
     /// of the node's own in <see cref="IDynamicPortNode.AddNodePort"/> is not predicted.</summary>
-    bool CanConnect(GraphModel graph,
-        GraphNode node1, INodePort? port1,
-        GraphNode node2, INodePort? port2);
+    bool CanConnect(GraphModel graph, GraphNode node1, INodePort? port1, GraphNode node2, INodePort? port2);
 
     /// <summary>Three-way connect:
     /// <list type="bullet">
@@ -64,9 +62,13 @@ public interface INodeGraphMutationService
     /// <item>Otherwise, or when the connection would close a cycle → no-op.</item>
     /// </list>
     /// </summary>
-    NodeConnectOutcome TryConnect(GraphModel graph,
-        GraphNode node1, INodePort? port1,
-        GraphNode node2, INodePort? port2);
+    NodeConnectOutcome TryConnect(
+        GraphModel graph,
+        GraphNode node1,
+        INodePort? port1,
+        GraphNode node2,
+        INodePort? port2
+    );
 
     /// <summary>Disconnects every connection on the port (output / list / input
     /// variants). Commits <c>DisconnectPort</c> when at least one was severed.</summary>
@@ -79,17 +81,25 @@ public interface INodeGraphMutationService
     /// <summary>Adds a node and connects it in one undo entry, for a port drop on empty graph space. Pass
     /// <paramref name="newPort"/> as null for a dynamic-port node. Returns false without adding an undo entry
     /// when rejected.</summary>
-    bool AddNodeAndConnect(GraphModel graph, GraphNode node, double x, double y,
-        INodePort existingPort, INodePort? newPort);
+    bool AddNodeAndConnect(
+        GraphModel graph,
+        GraphNode node,
+        double x,
+        double y,
+        INodePort existingPort,
+        INodePort? newPort
+    );
 }
 
 public enum NodeConnectOutcome
 {
     /// <summary>Neither path matched — no mutation, no commit.</summary>
     None,
+
     /// <summary>A new dynamic port was added to an
     /// <see cref="IDynamicPortNode"/>. Commits <c>AddPort</c>.</summary>
     PortAdded,
+
     /// <summary>The two existing ports were connected. Commits
     /// <c>ConnectPort</c>.</summary>
     Connected,

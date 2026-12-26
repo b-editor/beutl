@@ -48,7 +48,8 @@ public sealed class LibraryTreeCaptureTests
                 if (cultureName == "ja-JP")
                 {
                     LibraryItemViewModel group = viewModel.LibraryItems.Single(item =>
-                        item.Children.Any(child => child.DisplayName == GraphicsStrings.Scene3D));
+                        item.Children.Any(child => child.DisplayName == GraphicsStrings.Scene3D)
+                    );
                     Expand(tree, group);
                 }
 
@@ -72,7 +73,9 @@ public sealed class LibraryTreeCaptureTests
     private static void CaptureEffects(Window window, TreeView tree, LibraryTabViewModel viewModel)
     {
         window.Height = 1740;
-        LibraryItemViewModel effects = viewModel.LibraryItems.Single(item => item.DisplayName == GraphicsStrings.FilterEffect);
+        LibraryItemViewModel effects = viewModel.LibraryItems.Single(item =>
+            item.DisplayName == GraphicsStrings.FilterEffect
+        );
         TreeViewItem container = Expand(tree, effects);
         string[] categories =
         [

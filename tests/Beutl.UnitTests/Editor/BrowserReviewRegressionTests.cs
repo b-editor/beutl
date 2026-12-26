@@ -28,11 +28,16 @@ public class BrowserReviewRegressionTests
     public void CredentialsNeverEnterPersistedTabState(string path)
     {
         var secret = new Uri("https://user:password@example.com/page");
-        using var vm = new WebBrowserTabViewModel(Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object,
-            path == "constructor" ? secret : WebBrowserTabViewModel.BlankPage);
-        if (path == "begin") vm.BeginNavigation(secret);
-        if (path == "complete") vm.CompleteNavigation(secret, true, false, false);
-        if (path == "restore") vm.ReadFromJson(new JsonObject { ["source"] = secret.AbsoluteUri });
+        using var vm = new WebBrowserTabViewModel(
+            Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock().Object,
+            path == "constructor" ? secret : WebBrowserTabViewModel.BlankPage
+        );
+        if (path == "begin")
+            vm.BeginNavigation(secret);
+        if (path == "complete")
+            vm.CompleteNavigation(secret, true, false, false);
+        if (path == "restore")
+            vm.ReadFromJson(new JsonObject { ["source"] = secret.AbsoluteUri });
         var saved = new JsonObject();
         vm.WriteToJson(saved);
         Assert.That(vm.CurrentUri.UserInfo, Is.Empty);
@@ -50,10 +55,21 @@ public class BrowserReviewRegressionTests
         using var temporary = new TemporaryDirectory();
         string root = temporary.Path;
         Encoding codec = encoding == "utf16" ? Encoding.Unicode : new UTF8Encoding(true);
-        byte[] body = [.. codec.GetPreamble(), .. codec.GetBytes(" \r\n<!-- login -->\n<!DOCTYPE html><html>Login</html>")];
+        byte[] body =
+        [
+            .. codec.GetPreamble(),
+            .. codec.GetBytes(" \r\n<!-- login -->\n<!DOCTYPE html><html>Login</html>"),
+        ];
         using var client = new HttpClient(new BodyHandler(body, mediaType));
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await new BrowserMediaDownload(client).DownloadAsync(new Uri("https://example.com/movie.mp4"), root, null, null, default));
+            await new BrowserMediaDownload(client).DownloadAsync(
+                new Uri("https://example.com/movie.mp4"),
+                root,
+                null,
+                null,
+                default
+            )
+        );
         Assert.That(Directory.Exists(root) ? Directory.GetFiles(root) : [], Is.Empty);
     }
 
@@ -86,10 +102,13 @@ public class BrowserReviewRegressionTests
             "add-bookmark" => profile.AddBookmark(new Uri("https://other.example/"), "New"),
             "replace-bookmark" => profile.AddBookmark(new Uri("https://example.com/"), "Replacement"),
             "remove-bookmark" => profile.RemoveBookmark(bookmarks[0]),
-            "add-download" => profile.AddDownload(new Uri("https://example.com/other.mp4"), Path.Combine(root, "other.mp4")),
+            "add-download" => profile.AddDownload(
+                new Uri("https://example.com/other.mp4"),
+                Path.Combine(root, "other.mp4")
+            ),
             "remove-download" => profile.RemoveDownload(downloads[0]),
             "settings" => profile.UpdateSettings(BrowserSearchEngine.Bing, false, false),
-            _ => profile.ClearHistory()
+            _ => profile.ClearHistory(),
         };
         Assert.That(saved, Is.False);
         Assert.That(profile.Error, Is.Not.Empty);
@@ -108,12 +127,26 @@ public class BrowserReviewRegressionTests
         string root = temporary.Path;
         Directory.CreateDirectory(root);
         string file = Path.Combine(root, "profile.json");
-        File.WriteAllText(file, JsonSerializer.Serialize(new
-        {
-            Version = 1,
-            Downloads = new[] { new BrowserDownloadRecord("https://example.com/a.mp3", Path.Combine(root, "a.mp3"), DateTimeOffset.UtcNow)
-            { Referrer = "https://source.example/private?secret=old-value#fragment" } }
-        }));
+        File.WriteAllText(
+            file,
+            JsonSerializer.Serialize(
+                new
+                {
+                    Version = 1,
+                    Downloads = new[]
+                    {
+                        new BrowserDownloadRecord(
+                            "https://example.com/a.mp3",
+                            Path.Combine(root, "a.mp3"),
+                            DateTimeOffset.UtcNow
+                        )
+                        {
+                            Referrer = "https://source.example/private?secret=old-value#fragment",
+                        },
+                    },
+                }
+            )
+        );
         string written = File.ReadAllText(file);
         var profile = new BrowserProfile(file);
         Assert.That(profile.Downloads.Single().Referrer, Is.EqualTo("https://source.example/"));
@@ -129,12 +162,20 @@ public class BrowserReviewRegressionTests
     {
         using var temporary = new TemporaryDirectory();
         string root = temporary.Path;
-        byte[] body = kind == "svg"
-            ? Encoding.UTF8.GetBytes("\uFEFF<?xml version='1.0'?><!-- media --><svg xmlns='http://www.w3.org/2000/svg'/>")
-            : Enumerable.Range(0, 9000).Select(value => (byte)value).ToArray();
+        byte[] body =
+            kind == "svg"
+                ? Encoding.UTF8.GetBytes(
+                    "\uFEFF<?xml version='1.0'?><!-- media --><svg xmlns='http://www.w3.org/2000/svg'/>"
+                )
+                : Enumerable.Range(0, 9000).Select(value => (byte)value).ToArray();
         using var client = new HttpClient(new BodyHandler(body, "application/octet-stream"));
         string file = await new BrowserMediaDownload(client).DownloadAsync(
-            new Uri(kind == "svg" ? "https://example.com/image.svg" : "https://example.com/movie.mp4"), root, null, null, default);
+            new Uri(kind == "svg" ? "https://example.com/image.svg" : "https://example.com/movie.mp4"),
+            root,
+            null,
+            null,
+            default
+        );
         Assert.That(File.ReadAllBytes(file), Is.EqualTo(body));
     }
 }

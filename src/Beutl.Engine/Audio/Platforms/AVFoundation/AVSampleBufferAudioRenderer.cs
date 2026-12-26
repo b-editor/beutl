@@ -68,7 +68,8 @@ internal sealed class AVSampleBufferAudioRenderer : IDisposable
         {
             using var pool = new AutoreleasePool();
             ThrowIfFailed();
-            if (_stopped || SendBool(_renderer, s_ready) == 0) return false;
+            if (_stopped || SendBool(_renderer, s_ready) == 0)
+                return false;
             if (audio.ChannelCount != _layout.ChannelCount || audio.SampleRate != _sampleRate)
                 throw new ArgumentException("The buffer must match the playback format.", nameof(audio));
 
@@ -102,12 +103,15 @@ internal sealed class AVSampleBufferAudioRenderer : IDisposable
     {
         lock (_gate)
         {
-            if (_stopped) return;
+            if (_stopped)
+                return;
             _stopped = true;
             using var pool = new AutoreleasePool();
             // An invalid time preserves the current timebase position.
-            if (_synchronizer != 0) SendRateTime(_synchronizer, s_setRateTime, 0f, default);
-            if (_renderer != 0) SendVoid(_renderer, s_flush);
+            if (_synchronizer != 0)
+                SendRateTime(_synchronizer, s_setRateTime, 0f, default);
+            if (_renderer != 0)
+                SendVoid(_renderer, s_flush);
         }
     }
 
@@ -117,9 +121,12 @@ internal sealed class AVSampleBufferAudioRenderer : IDisposable
         {
             Stop();
             using var pool = new AutoreleasePool();
-            if (_synchronizer != 0) SendVoid(_synchronizer, s_release);
-            if (_renderer != 0) SendVoid(_renderer, s_release);
-            if (_format != 0) CFRelease(_format);
+            if (_synchronizer != 0)
+                SendVoid(_synchronizer, s_release);
+            if (_renderer != 0)
+                SendVoid(_renderer, s_release);
+            if (_format != 0)
+                CFRelease(_format);
             _synchronizer = _renderer = _format = 0;
         }
     }
@@ -127,21 +134,26 @@ internal sealed class AVSampleBufferAudioRenderer : IDisposable
     private void ThrowIfFailed()
     {
         ObjectDisposedException.ThrowIf(_renderer == 0, this);
-        if (SendIntPtr(_renderer, s_status) != 2) return; // AVQueuedSampleBufferRenderingStatusFailed
+        if (SendIntPtr(_renderer, s_status) != 2)
+            return; // AVQueuedSampleBufferRenderingStatusFailed
 
         nint error = SendIntPtr(_renderer, s_error);
         nint description = SendIntPtr(error, s_localizedDescription);
         nint utf8 = SendIntPtr(description, s_utf8String);
         string? message = utf8 == 0 ? null : Marshal.PtrToStringUTF8(utf8);
-        throw new AVSampleBufferAudioRendererException($"AVSampleBufferAudioRenderer failed: {message ?? "unknown error"}.");
+        throw new AVSampleBufferAudioRendererException(
+            $"AVSampleBufferAudioRenderer failed: {message ?? "unknown error"}."
+        );
     }
 
     private static nint CreateObject(string className)
     {
         nint cls = objc_getClass(className);
-        if (cls == 0) throw new PlatformNotSupportedException($"{className} is unavailable.");
+        if (cls == 0)
+            throw new PlatformNotSupportedException($"{className} is unavailable.");
         nint instance = SendIntPtr(SendIntPtr(cls, s_alloc), s_init);
-        if (instance == 0) throw new InvalidOperationException($"Could not initialize {className}.");
+        if (instance == 0)
+            throw new InvalidOperationException($"Could not initialize {className}.");
         return instance;
     }
 
@@ -159,7 +171,7 @@ internal sealed class AVSampleBufferAudioRenderer : IDisposable
             FramesPerPacket = 1,
             BytesPerFrame = checked((uint)project.ChannelCount * sizeof(float)),
             ChannelsPerFrame = (uint)project.ChannelCount,
-            BitsPerChannel = 32
+            BitsPerChannel = 32,
         };
         var layout = new ChannelLayout();
         if (project == AudioChannelLayout.Surround51)
@@ -177,9 +189,18 @@ internal sealed class AVSampleBufferAudioRenderer : IDisposable
             layout.Tag = (147u << 16) | checked((ushort)project.ChannelCount); // DiscreteInOrder
         }
 
-        int status = CMAudioFormatDescriptionCreate(0, in asbd, (nuint)sizeof(ChannelLayout), in layout,
-            0, 0, 0, out nint format);
-        if (status != 0 && format != 0) CFRelease(format);
+        int status = CMAudioFormatDescriptionCreate(
+            0,
+            in asbd,
+            (nuint)sizeof(ChannelLayout),
+            in layout,
+            0,
+            0,
+            0,
+            out nint format
+        );
+        if (status != 0 && format != 0)
+            CFRelease(format);
         Check(status, nameof(CMAudioFormatDescriptionCreate));
         return format;
     }
@@ -194,24 +215,39 @@ internal sealed class AVSampleBufferAudioRenderer : IDisposable
         nint buffer = 0;
         try
         {
-            Check(CMBlockBufferCreateWithMemoryBlock(0, 0, bytes, 0, 0, 0, bytes,
-                1, out block), nameof(CMBlockBufferCreateWithMemoryBlock)); // AssureMemoryNow
-            Check(CMBlockBufferGetDataPointer(block, 0, out _, out _, out nint data),
-                nameof(CMBlockBufferGetDataPointer));
+            Check(
+                CMBlockBufferCreateWithMemoryBlock(0, 0, bytes, 0, 0, 0, bytes, 1, out block),
+                nameof(CMBlockBufferCreateWithMemoryBlock)
+            ); // AssureMemoryNow
+            Check(
+                CMBlockBufferGetDataPointer(block, 0, out _, out _, out nint data),
+                nameof(CMBlockBufferGetDataPointer)
+            );
             AudioConversion.Interleave(audio, new Span<float>((void*)data, values));
-            Check(CMAudioSampleBufferCreateReadyWithPacketDescriptions(0, block, format, audio.SampleCount,
-                new CMTime(firstSample, audio.SampleRate), 0, out buffer),
-                nameof(CMAudioSampleBufferCreateReadyWithPacketDescriptions));
+            Check(
+                CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+                    0,
+                    block,
+                    format,
+                    audio.SampleCount,
+                    new CMTime(firstSample, audio.SampleRate),
+                    0,
+                    out buffer
+                ),
+                nameof(CMAudioSampleBufferCreateReadyWithPacketDescriptions)
+            );
             return buffer;
         }
         catch
         {
-            if (buffer != 0) CFRelease(buffer);
+            if (buffer != 0)
+                CFRelease(buffer);
             throw;
         }
         finally
         {
-            if (block != 0) CFRelease(block);
+            if (block != 0)
+                CFRelease(block);
         }
     }
 }

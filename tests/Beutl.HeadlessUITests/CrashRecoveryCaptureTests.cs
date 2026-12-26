@@ -31,7 +31,8 @@ public sealed class CrashRecoveryCaptureTests
     }
 
     [TearDown]
-    public void PutTheCultureBack() => (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (_culture!, _uiCulture!);
+    public void PutTheCultureBack() =>
+        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (_culture!, _uiCulture!);
 
     [AvaloniaTest]
     [TestCase("crash-recovery-two-projects.png", "Summer trailer.bep", "Interview cut.bep")]
@@ -57,29 +58,37 @@ public sealed class CrashRecoveryCaptureTests
         }
     }
 
-    private static Task<CultureInfo> SetCultureOfPostedJobsAsync(CultureInfo culture)
-        => Task.Run(() => Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            CultureInfo old = CultureInfo.CurrentUICulture;
-            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture;
-            return old;
-        }).GetTask());
+    private static Task<CultureInfo> SetCultureOfPostedJobsAsync(CultureInfo culture) =>
+        Task.Run(() =>
+            Dispatcher
+                .UIThread.InvokeAsync(() =>
+                {
+                    CultureInfo old = CultureInfo.CurrentUICulture;
+                    CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture;
+                    return old;
+                })
+                .GetTask()
+        );
 
     private static async Task CaptureAsync(Window window, string name, string[] projects)
     {
         var configuration = new ViewConfig();
         configuration.WindowProjectFiles.Replace([.. projects.Select(CrashRecoveryTests.WriteFile)]);
 
-        var prompt = new CrashRecoveryPromptTask(configuration, () => true, async dialog =>
-        {
-            Task<FAContentDialogResult> shown = dialog.ShowAsync(window);
-            // The dialog fades in over real time.
-            await Task.Delay(1000);
-            HeadlessTestHelpers.Render(3);
-            ThemeCaptureTests.Capture(window, name);
-            dialog.Hide(FAContentDialogResult.Primary);
-            await shown;
-        });
+        var prompt = new CrashRecoveryPromptTask(
+            configuration,
+            () => true,
+            async dialog =>
+            {
+                Task<FAContentDialogResult> shown = dialog.ShowAsync(window);
+                // The dialog fades in over real time.
+                await Task.Delay(1000);
+                HeadlessTestHelpers.Render(3);
+                ThemeCaptureTests.Capture(window, name);
+                dialog.Hide(FAContentDialogResult.Primary);
+                await shown;
+            }
+        );
         await prompt.Task.WaitAsync(s_timeout);
     }
 }

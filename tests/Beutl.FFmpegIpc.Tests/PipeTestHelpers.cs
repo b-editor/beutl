@@ -9,9 +9,13 @@ internal static class PipeTestHelpers
     {
         string name = namePrefix + Guid.NewGuid().ToString("N")[..8];
         var server = new NamedPipeServerStream(
-            name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-        var client = new NamedPipeClientStream(
-            ".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+            name,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous
+        );
+        var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
 
         var serverConnectTask = server.WaitForConnectionAsync();
         client.Connect(TimeSpan.FromSeconds(5));

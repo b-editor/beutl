@@ -15,8 +15,8 @@ public class ShiftNode : AudioNode
     internal bool ShiftsTime => Offset is { HasExpression: true } || GetStaticShift() != MediaTime.Zero;
 
     // An offset under an expression is known for one window only, which bounds no end.
-    internal override double? GetFiniteSourceEndSample(int sampleRate)
-        => Offset is { HasExpression: true }
+    internal override double? GetFiniteSourceEndSample(int sampleRate) =>
+        Offset is { HasExpression: true }
             ? null
             : base.GetFiniteSourceEndSample(sampleRate) - GetStaticShift().ToSeconds() * sampleRate;
 
@@ -44,7 +44,10 @@ public class ShiftNode : AudioNode
         // for, or of the sound if that starts later.
         MediaTime ownerStart = context.AnimationSampler.GetAbsoluteOwnerStart(offset);
         MediaTime windowStart = context.OriginalTimeRange.Start;
-        MediaTime shift = context.AnimationSampler.EvaluateExpression(offset, windowStart > ownerStart ? windowStart : ownerStart);
+        MediaTime shift = context.AnimationSampler.EvaluateExpression(
+            offset,
+            windowStart > ownerStart ? windowStart : ownerStart
+        );
         if (!draining)
             _liveOffset = shift;
         return shift;
@@ -57,9 +60,10 @@ public class ShiftNode : AudioNode
             context.TimeRange.AddStart(shift),
             context.SampleRate,
             context.AnimationSampler,
-            context.OriginalTimeRange)
+            context.OriginalTimeRange
+        )
         {
-            ProcessEndTime = context.ProcessEndTime + shift
+            ProcessEndTime = context.ProcessEndTime + shift,
         };
     }
 }

@@ -22,16 +22,18 @@ internal static class TrimTestMedia
     public static VideoSource CreateVideoSource(int durationSeconds)
     {
         var source = new VideoSource();
-        source.ReadFrom(new Uri(TestMediaHelper.CreateTestVideoFile(100, 100, new Rational(30, 1), durationSeconds * 30)));
+        source.ReadFrom(
+            new Uri(TestMediaHelper.CreateTestVideoFile(100, 100, new Rational(30, 1), durationSeconds * 30))
+        );
         return source;
     }
 
-    public static SourceVideo CreateVideo(int durationSeconds, float speed = 100, double offsetSeconds = 0)
-        => new()
+    public static SourceVideo CreateVideo(int durationSeconds, float speed = 100, double offsetSeconds = 0) =>
+        new()
         {
             Source = { Value = CreateVideoSource(durationSeconds) },
             Speed = { Value = speed },
-            OffsetPosition = { Value = Seconds(offsetSeconds) }
+            OffsetPosition = { Value = Seconds(offsetSeconds) },
         };
 
     // Adds the SourceVideo, SourceSound or SceneSound that mediaType names, with a source of durationSeconds.
@@ -41,7 +43,8 @@ internal static class TrimTestMedia
         float speed,
         double offsetSeconds = 0,
         int durationSeconds = 20,
-        KeyFrameAnimation<float>? speedAnimation = null)
+        KeyFrameAnimation<float>? speedAnimation = null
+    )
     {
         EngineObject media;
         IProperty<float> speedProperty;
@@ -65,7 +68,7 @@ internal static class TrimTestMedia
             case nameof(SceneSound):
                 var sceneSound = new SceneSound
                 {
-                    ReferencedScene = { Value = new Scene { Duration = { Value = Seconds(durationSeconds) } } }
+                    ReferencedScene = { Value = new Scene { Duration = { Value = Seconds(durationSeconds) } } },
                 };
                 media = sceneSound;
                 speedProperty = sceneSound.Speed;
@@ -83,8 +86,8 @@ internal static class TrimTestMedia
         return (speedProperty, offsetProperty);
     }
 
-    public static SceneCompositor CreateCompositor(Scene scene)
-        => new(scene, new SceneRenderServices(TestFonts.Manager, TestMediaHelper.CreateRegistry()))
+    public static SceneCompositor CreateCompositor(Scene scene) =>
+        new(scene, new SceneRenderServices(TestFonts.Manager, TestMediaHelper.CreateRegistry()))
         {
             DisableResourceShare = true,
             ForceOriginalSource = true,
@@ -94,18 +97,22 @@ internal static class TrimTestMedia
     public static KeyFrameAnimation<float> CreateSpeedRamp(bool useGlobalClock)
     {
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = useGlobalClock } };
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = 100 },
-            Easing = { Value = new LinearEasing() }
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = Seconds(10) },
-            Value = { Value = 200 },
-            Easing = { Value = new LinearEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = Seconds(10) },
+                Value = { Value = 200 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         return animation;
     }
 }

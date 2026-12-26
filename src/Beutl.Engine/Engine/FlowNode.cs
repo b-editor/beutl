@@ -10,32 +10,41 @@ internal sealed record FlowNode(EngineObject Object, IReadOnlyList<FlowNode> Inp
     public bool IsVisibleAt(CompositionContext context)
     {
         var range = Object.TimeRange.Value;
-        if (range.Duration <= MediaTime.Zero || range.Contains(context.Time)) return true;
+        if (range.Duration <= MediaTime.Zero || range.Contains(context.Time))
+            return true;
 
         // A controller retimes its target's own clip content together. Portal inputs belong to another
         // clip even when their authored ranges happen to match, so they still follow the mapped clock.
         return context.TimeRemappedTarget is { } target
-            && (ReferenceEquals(target, Object)
-                || range == target.TimeRange.Value && ReferenceEquals(GetClipOwner(Object), GetClipOwner(target)));
+            && (
+                ReferenceEquals(target, Object)
+                || range == target.TimeRange.Value && ReferenceEquals(GetClipOwner(Object), GetClipOwner(target))
+            );
     }
 
     internal static IHierarchical GetClipOwner(EngineObject obj)
     {
         // Nested drawables inherit their range through their engine-object parents; the outer parent
         // owns the timeline clip. Keep unattached objects distinct rather than sharing a null owner.
-        while (obj.FindHierarchicalParent<EngineObject>() is { } parent) obj = parent;
+        while (obj.FindHierarchicalParent<EngineObject>() is { } parent)
+            obj = parent;
         return obj.HierarchicalParent ?? obj;
     }
 
     public static FlowNode? Capture(EngineObject.Resource resource)
     {
-        if (resource.GetOriginal() is not { } obj) return null;
+        if (resource.GetOriginal() is not { } obj)
+            return null;
         IReadOnlyList<FlowNode> inputs = resource.FlowInputs;
         FlowNode? captured = resource.CapturedFlow;
         // Playback parameters and Version can change every frame without changing
         // provenance. Only replace this immutable node when its graph changes.
-        if (captured == null || !ReferenceEquals(captured.Object, obj) || !ReferenceEquals(captured.Inputs, inputs)
-            || !ReferenceEquals(captured.FlowOwner, resource.FlowOwner))
+        if (
+            captured == null
+            || !ReferenceEquals(captured.Object, obj)
+            || !ReferenceEquals(captured.Inputs, inputs)
+            || !ReferenceEquals(captured.FlowOwner, resource.FlowOwner)
+        )
             resource.CapturedFlow = captured = new FlowNode(obj, inputs, resource.FlowOwner);
         return captured;
     }
@@ -43,22 +52,29 @@ internal sealed record FlowNode(EngineObject Object, IReadOnlyList<FlowNode> Inp
     // The captured flow of each resource that has one, in order. Returns previous when it already holds exactly
     // those nodes, so an unchanged flow keeps its list and allocates nothing.
     public static IReadOnlyList<FlowNode> CaptureAll(
-        IReadOnlyList<EngineObject.Resource> resources, IReadOnlyList<FlowNode> previous)
+        IReadOnlyList<EngineObject.Resource> resources,
+        IReadOnlyList<FlowNode> previous
+    )
     {
         int count = 0;
         bool changed = false;
         for (int i = 0; i < resources.Count; i++)
         {
-            if (Capture(resources[i]) is not { } node) continue;
-            if (count >= previous.Count || !ReferenceEquals(previous[count], node)) changed = true;
+            if (Capture(resources[i]) is not { } node)
+                continue;
+            if (count >= previous.Count || !ReferenceEquals(previous[count], node))
+                changed = true;
             count++;
         }
-        if (!changed && count == previous.Count) return previous;
-        if (count == 0) return [];
+        if (!changed && count == previous.Count)
+            return previous;
+        if (count == 0)
+            return [];
         var snapshot = new FlowNode[count];
         int index = 0;
         for (int i = 0; i < resources.Count; i++)
-            if (Capture(resources[i]) is { } node) snapshot[index++] = node;
+            if (Capture(resources[i]) is { } node)
+                snapshot[index++] = node;
         return snapshot;
     }
 
@@ -120,8 +136,10 @@ internal sealed class FlowInputState : IDisposable
                     consumed.Add((TResource)resource!);
                 }
                 // Keep the slot when a sample crosses a clip edge, so seeking back reuses its resource.
-                if (i < _owned.Count) _owned[i] = resource;
-                else _owned.Add(resource);
+                if (i < _owned.Count)
+                    _owned[i] = resource;
+                else
+                    _owned.Add(resource);
             }
             while (_owned.Count > Inputs.Count)
             {
@@ -149,7 +167,8 @@ internal sealed class FlowInputState : IDisposable
 
     private void DisposeOwned()
     {
-        foreach (var resource in _owned) resource?.Dispose();
+        foreach (var resource in _owned)
+            resource?.Dispose();
         _owned.Clear();
     }
 

@@ -76,7 +76,7 @@ public class ExpressionValueTests
     {
         var owner = new AnimationSamplerTestRoot
         {
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)) }
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)) },
         };
         var property = Make(0.0);
         property.SetOwnerObject(owner);
@@ -114,9 +114,11 @@ public class ExpressionValueTests
     {
         var (caller, target) = MakeObjects(5, 4);
         target.Value.SetKeyFrameAnimation(TestAnimations.Linear(0.0, 100.0, MediaTime.FromSeconds(2)));
-        caller.Value.Expression = Expression.Create<double>(useGuid
-            ? $"GetProperty<double>(new Guid(\"{target.Id.Value}\"), \"Value\", Time - 0.5)"
-            : $"GetProperty<double>(\"{target.Id.Value}.Value\", Time - 0.5)");
+        caller.Value.Expression = Expression.Create<double>(
+            useGuid
+                ? $"GetProperty<double>(new Guid(\"{target.Id.Value}\"), \"Value\", Time - 0.5)"
+                : $"GetProperty<double>(\"{target.Id.Value}.Value\", Time - 0.5)"
+        );
 
         double value = caller.Value.Evaluate(new CompositionContext(MediaTime.FromSeconds(5.75)));
 
@@ -134,7 +136,9 @@ public class ExpressionValueTests
         var (caller, target) = MakeObjects(0, 2);
         target.Value.Expression = Expression.Create<double>("Time");
         string timeArgument = timed ? ", Time" : "";
-        caller.Value.Expression = Expression.Create<double>($"GetProperty<double>(\"{target.Id.Value}.Value\"{timeArgument})");
+        caller.Value.Expression = Expression.Create<double>(
+            $"GetProperty<double>(\"{target.Id.Value}.Value\"{timeArgument})"
+        );
 
         double value = caller.Value.Evaluate(new CompositionContext(MediaTime.FromSeconds(3)));
 
@@ -153,9 +157,17 @@ public class ExpressionValueTests
         var (caller, target) = MakeObjects(0, 0);
         caller.Value.Value = 7;
         target.Value.Value = 41;
-        target.Value.Expression = Expression.Create<double>(fails ? "throw new InvalidOperationException();" : "Value + 1");
-        caller.Value.Expression = Expression.Create<double>($"GetProperty<double>(\"{target.Id.Value}.Value\") + Value");
-        var context = new ExpressionContext(MediaTime.Zero, caller.Value, new PropertyLookup((ICoreObject)caller.FindHierarchicalRoot()!));
+        target.Value.Expression = Expression.Create<double>(
+            fails ? "throw new InvalidOperationException();" : "Value + 1"
+        );
+        caller.Value.Expression = Expression.Create<double>(
+            $"GetProperty<double>(\"{target.Id.Value}.Value\") + Value"
+        );
+        var context = new ExpressionContext(
+            MediaTime.Zero,
+            caller.Value,
+            new PropertyLookup((ICoreObject)caller.FindHierarchicalRoot()!)
+        );
 
         double value = caller.Value.Evaluate(context);
 
@@ -178,12 +190,14 @@ public class ExpressionValueTests
         var target = new TestEngineObject
         {
             TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(4)) },
-            Value = { Value = 7 }
+            Value = { Value = 7 },
         };
         caller.AddChild(target);
         target.Value.Expression = Expression.Create<double>("Time + Value");
         string timeArgument = timed ? ", Time" : "";
-        caller.Value.Expression = Expression.Create<double>($"GetProperty<double>(\"{target.Id.Value}.Value\"{timeArgument}) + Value");
+        caller.Value.Expression = Expression.Create<double>(
+            $"GetProperty<double>(\"{target.Id.Value}.Value\"{timeArgument}) + Value"
+        );
         var context = new ExpressionContext(MediaTime.FromSeconds(3), caller.Value, new PropertyLookup(caller));
 
         double value = caller.Value.Evaluate(context);
@@ -201,8 +215,12 @@ public class ExpressionValueTests
     public void GetPropertyAtTime_CycleTerminates()
     {
         var (caller, target) = MakeObjects(0, 0);
-        caller.Value.Expression = Expression.Create<double>($"GetProperty<double>(\"{target.Id.Value}.Value\", Time - 1) + 1");
-        target.Value.Expression = Expression.Create<double>($"GetProperty<double>(new Guid(\"{caller.Id.Value}\"), \"Value\", Time - 1) + 1");
+        caller.Value.Expression = Expression.Create<double>(
+            $"GetProperty<double>(\"{target.Id.Value}.Value\", Time - 1) + 1"
+        );
+        target.Value.Expression = Expression.Create<double>(
+            $"GetProperty<double>(new Guid(\"{caller.Id.Value}\"), \"Value\", Time - 1) + 1"
+        );
 
         double value = caller.Value.Evaluate(new CompositionContext(MediaTime.FromSeconds(3)));
 
@@ -244,9 +262,15 @@ public class ExpressionValueTests
             shape.Height.SetKeyFrameAnimation(TestAnimations.Linear(200f, 400f, MediaTime.FromSeconds(1)));
         }
 
-        Assert.That(ComponentExpression<Size, float>.TryParse(
-            "new Size(Value.Width + 10, ValueAtTime(Time - 0.5).Height * 2)",
-            out var expressions, out var error), Is.True, error);
+        Assert.That(
+            ComponentExpression<Size, float>.TryParse(
+                "new Size(Value.Width + 10, ValueAtTime(Time - 0.5).Height * 2)",
+                out var expressions,
+                out var error
+            ),
+            Is.True,
+            error
+        );
         shape.Width.Expression = expressions![0];
         shape.Height.Expression = expressions[1];
 
@@ -267,9 +291,15 @@ public class ExpressionValueTests
     public void ComponentExpression_OnCombinedPoint_CanMixSiblingValues()
     {
         var transform = new TranslateTransform { X = { Value = 10 }, Y = { Value = 20 } };
-        Assert.That(ComponentExpression<Point, float>.TryParse(
-            "new Point(Value.X + Value.Y, Value.X * 3)",
-            out var expressions, out var error), Is.True, error);
+        Assert.That(
+            ComponentExpression<Point, float>.TryParse(
+                "new Point(Value.X + Value.Y, Value.X * 3)",
+                out var expressions,
+                out var error
+            ),
+            Is.True,
+            error
+        );
         transform.X.Expression = expressions![0];
         transform.Y.Expression = expressions[1];
 
@@ -294,10 +324,23 @@ public class ExpressionValueTests
             transform.Y.SetKeyFrameAnimation(TestAnimations.Linear(20f, 60f, MediaTime.FromSeconds(1)));
         }
 
-        Assert.That(CombinedValueExpression<Point, float>.TryParseInCombinedContext(
-            "(new Point(Value.X * 2 + ValueAtTime(Time - 0.5).Y, Value.Y)).X",
-            out var expression, out var error), Is.True, error);
-        Assert.That(CombinedValueExpression<Point, float>.TryParseInCombinedContext("new Point(Value.X, Value.Y)", out _, out var typeError), Is.False);
+        Assert.That(
+            CombinedValueExpression<Point, float>.TryParseInCombinedContext(
+                "(new Point(Value.X * 2 + ValueAtTime(Time - 0.5).Y, Value.Y)).X",
+                out var expression,
+                out var error
+            ),
+            Is.True,
+            error
+        );
+        Assert.That(
+            CombinedValueExpression<Point, float>.TryParseInCombinedContext(
+                "new Point(Value.X, Value.Y)",
+                out _,
+                out var typeError
+            ),
+            Is.False
+        );
         Assert.That(typeError, Does.Contain("float"));
 
         IExpression<float>? copy = Expression.CreateFromNode<float>(Expression.ToNode(expression!));
@@ -330,21 +373,24 @@ public class ExpressionValueTests
         return property;
     }
 
-    private static (ExpressionValueTestObject Caller, ExpressionValueTestObject Target) MakeObjects(double callerStart, double targetStart)
+    private static (ExpressionValueTestObject Caller, ExpressionValueTestObject Target) MakeObjects(
+        double callerStart,
+        double targetStart
+    )
     {
         var root = new AnimationSamplerTestRoot
         {
-            TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10)) }
+            TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10)) },
         };
         var caller = new ExpressionValueTestObject
         {
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(callerStart), MediaTime.FromSeconds(4)) }
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(callerStart), MediaTime.FromSeconds(4)) },
         };
         var target = new ExpressionValueTestObject
         {
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(targetStart), MediaTime.FromSeconds(4)) }
+            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(targetStart), MediaTime.FromSeconds(4)) },
         };
         ((IModifiableHierarchical)root).AddChild(caller);
         ((IModifiableHierarchical)root).AddChild(target);

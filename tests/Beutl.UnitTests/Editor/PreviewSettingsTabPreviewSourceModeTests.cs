@@ -32,8 +32,10 @@ public sealed class PreviewSettingsTabPreviewSourceModeTests
         var ctx = Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock();
         ctx.Setup(c => c.GetService(typeof(GlobalConfiguration))).Returns(_testConfiguration);
         ctx.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestFonts.Manager);
-        ctx.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(new Beutl.Media.Decoding.DecoderRegistry(new()));
-        ctx.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(new Beutl.Services.NotificationService());
+        ctx.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry)))
+            .Returns(new Beutl.Media.Decoding.DecoderRegistry(new()));
+        ctx.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService)))
+            .Returns(new Beutl.Services.NotificationService());
         ctx.Setup(c => c.GetService(typeof(IPropertyEditorFactory))).Returns(factory.Object);
         return new PreviewSettingsTabViewModel(ctx.Object);
     }
@@ -57,8 +59,10 @@ public sealed class PreviewSettingsTabPreviewSourceModeTests
         // The ComboBox writes back the selected index as an int; the enum setting must follow.
         vm.PreviewSourceMode.Value = (int)PreviewSourceMode.ForceOriginal;
 
-        Assert.That(_testConfiguration.EditorConfig.PreviewSourceMode.Value,
-            Is.EqualTo(PreviewSourceMode.ForceOriginal));
+        Assert.That(
+            _testConfiguration.EditorConfig.PreviewSourceMode.Value,
+            Is.EqualTo(PreviewSourceMode.ForceOriginal)
+        );
     }
 
     // A ComboBox with no selection reports SelectedIndex -1; the write-back must not persist an undefined
@@ -71,7 +75,10 @@ public sealed class PreviewSettingsTabPreviewSourceModeTests
 
         vm.PreviewSourceMode.Value = -1;
 
-        Assert.That(_testConfiguration.EditorConfig.PreviewSourceMode.Value,
-            Is.EqualTo(PreviewSourceMode.ForceOriginal), "an out-of-range index must not persist an undefined enum");
+        Assert.That(
+            _testConfiguration.EditorConfig.PreviewSourceMode.Value,
+            Is.EqualTo(PreviewSourceMode.ForceOriginal),
+            "an out-of-range index must not persist an undefined enum"
+        );
     }
 }

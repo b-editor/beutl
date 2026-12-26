@@ -20,8 +20,7 @@ public sealed class CurvesFiniteOutputTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             var curves = new Curves();
-            curves.MasterCurve.Value = new CurveMap(
-            [
+            curves.MasterCurve.Value = new CurveMap([
                 new CurveControlPoint(-0.5f, -0.5f),
                 new CurveControlPoint(1.5f, 1.5f),
             ]);
@@ -38,22 +37,26 @@ public sealed class CurvesFiniteOutputTests
                 s_frame,
                 2f,
                 clearColor: Colors.Transparent,
-                maxWorkingScale: 2f);
+                maxWorkingScale: 2f
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(
                     ImageMetrics.FirstNonFinite(("out-of-range curves", actual)),
                     Is.Null,
-                    "An extended-range curve must not turn a finite input into NaN or infinity.");
+                    "An extended-range curve must not turn a finite input into NaN or infinity."
+                );
                 Assert.That(
                     ImageMetrics.HasFiniteVisibleContent(actual, alphaThreshold: 0.01f),
                     Is.True,
-                    "The curve render must retain visible content so the finiteness assertion is meaningful.");
+                    "The curve render must retain visible content so the finiteness assertion is meaningful."
+                );
                 Assert.That(
                     HasExtendedRangeRgb(actual),
                     Is.True,
-                    "The curve render must preserve finite RGB values outside [0, 1].");
+                    "The curve render must preserve finite RGB values outside [0, 1]."
+                );
             });
         });
     }

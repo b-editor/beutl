@@ -18,7 +18,8 @@ internal sealed class Scene3DContent
         Scene3D scene,
         bool isHidden,
         List<Scene3DContentItem> lights,
-        List<Scene3DContentItem> objects)
+        List<Scene3DContentItem> objects
+    )
     {
         Element = element;
         Scene = scene;
@@ -51,8 +52,10 @@ internal static class Scene3DContents
         using var remaining = new PooledList<Element>(candidates.Count);
         foreach (Element item in candidates)
         {
-            if (!item.IsEnabled.Value || !item.CoversGraphicsTime(time)) continue;
-            if (layers.ShouldSkip(item.ZIndex.Value, CompositionTarget.Graphics)) continue;
+            if (!item.IsEnabled.Value || !item.CoversGraphicsTime(time))
+                continue;
+            if (layers.ShouldSkip(item.ZIndex.Value, CompositionTarget.Graphics))
+                continue;
             remaining.Add(item);
         }
 
@@ -74,7 +77,8 @@ internal static class Scene3DContents
     // A disabled scene takes nothing from the flow, so an item it lists may also reach an enabled scene.
     private static void DropItemsTakenByEnabledScenes(List<Scene3DContent> contents)
     {
-        if (!contents.Exists(content => content.IsHidden)) return;
+        if (!contents.Exists(content => content.IsHidden))
+            return;
 
         var listed = new HashSet<EngineObject>(ReferenceEqualityComparer.Instance);
         foreach (Scene3DContent content in contents.OrderBy(content => content.IsHidden))
@@ -92,8 +96,10 @@ internal static class Scene3DContents
             Element current = elements[i];
             int previousLayer = previous.ZIndex.Value;
             int currentLayer = current.ZIndex.Value;
-            if (previousLayer > currentLayer) return false;
-            if (previousLayer == currentLayer && index.CompareSceneOrder(previous, current) < 0) return false;
+            if (previousLayer > currentLayer)
+                return false;
+            if (previousLayer == currentLayer && index.CompareSceneOrder(previous, current) < 0)
+                return false;
         }
 
         return true;
@@ -104,9 +110,11 @@ internal static class Scene3DContents
         CompositionContext context,
         IList<Element> remaining,
         List<FlowItem> flow,
-        List<Scene3DContent> results)
+        List<Scene3DContent> results
+    )
     {
-        if (!element.IsVisibleInOutput.Value) return;
+        if (!element.IsVisibleInOutput.Value)
+            return;
 
         foreach (EngineObject obj in element.Objects)
         {
@@ -120,7 +128,8 @@ internal static class Scene3DContents
             }
 
             CompositionTarget target = obj.GetCompositionTarget();
-            if (target != CompositionTarget.Unknown && target != CompositionTarget.Graphics) continue;
+            if (target != CompositionTarget.Unknown && target != CompositionTarget.Graphics)
+                continue;
 
             switch (obj)
             {
@@ -165,7 +174,8 @@ internal static class Scene3DContents
         Scene3D scene3D,
         List<FlowItem> flow,
         List<Scene3DContent> results,
-        bool isHidden)
+        bool isHidden
+    )
     {
         var lights = new List<Scene3DContentItem>();
         var objects = new List<Scene3DContentItem>();
@@ -190,13 +200,14 @@ internal static class Scene3DContents
             flow.Add(new FlowItem(element, scene3D, FlowInputKind.Drawable, Hidden: false));
     }
 
-    private static FlowInputKind KindOf(EngineObject obj) => obj switch
-    {
-        Object3D => FlowInputKind.Object3D,
-        Light3D => FlowInputKind.Light3D,
-        Drawable => FlowInputKind.Drawable,
-        Sound => FlowInputKind.Sound,
-        IFlowOperator => FlowInputKind.Any,
-        _ => FlowInputKind.None,
-    };
+    private static FlowInputKind KindOf(EngineObject obj) =>
+        obj switch
+        {
+            Object3D => FlowInputKind.Object3D,
+            Light3D => FlowInputKind.Light3D,
+            Drawable => FlowInputKind.Drawable,
+            Sound => FlowInputKind.Sound,
+            IFlowOperator => FlowInputKind.Any,
+            _ => FlowInputKind.None,
+        };
 }

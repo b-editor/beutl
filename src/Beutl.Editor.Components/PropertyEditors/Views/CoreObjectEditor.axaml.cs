@@ -15,8 +15,9 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 public partial class CoreObjectEditor : UserControl
 {
-    public static readonly FuncValueConverter<bool, string> ReplaceObjectLabelConverter =
-        new(isSealed => isSealed ? Strings.ReplaceObject : Strings.ReplaceObjectMenu);
+    public static readonly FuncValueConverter<bool, string> ReplaceObjectLabelConverter = new(isSealed =>
+        isSealed ? Strings.ReplaceObject : Strings.ReplaceObjectMenu
+    );
 
     private readonly LazyPresenterEditorParts _parts;
 
@@ -28,12 +29,11 @@ public partial class CoreObjectEditor : UserControl
             content,
             () => DataContext is not ICoreObjectEditorViewModel { IsPresenter.Value: true },
             BuildContent,
-            BuildReferenceEditor);
+            BuildReferenceEditor
+        );
         FallbackObjectViewHelper.Attach(this, view => content.Children.Add(view));
 
-        EditorMenuHelper.AttachCopyPasteAndTemplateMenus(
-            this,
-            (FAMenuFlyout)expandToggle.ContextFlyout!);
+        EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, (FAMenuFlyout)expandToggle.ContextFlyout!);
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
@@ -68,7 +68,8 @@ public partial class CoreObjectEditor : UserControl
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not IObjectEditorCommands { IsDisposed: false } viewModel) return;
+        if (DataContext is not IObjectEditorCommands { IsDisposed: false } viewModel)
+            return;
 
         if (EditorDragDropHelper.TryApplyDroppedTemplate(e, viewModel))
         {
@@ -83,29 +84,34 @@ public partial class CoreObjectEditor : UserControl
 
     private void Navigate_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ICoreObjectEditorViewModel { IsDisposed: false } viewModel) return;
-        if (viewModel.GetService<IEditorContext>() is not { } editorContext) return;
+        if (DataContext is not ICoreObjectEditorViewModel { IsDisposed: false } viewModel)
+            return;
+        if (viewModel.GetService<IEditorContext>() is not { } editorContext)
+            return;
 
         ObjectPropertyTabViewModel.Open(editorContext, viewModel.Value.Value, viewModel);
     }
 
     private async void NewClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ICoreObjectEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not ICoreObjectEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         await CoreObjectPickerHelper.NewInstanceOrPickAsync(this, sender as Button, viewModel);
     }
 
     private void SetNullClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ICoreObjectEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not ICoreObjectEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         viewModel.SetNull();
     }
 
     private async void SelectTarget_Requested(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ICoreObjectEditorViewModel { IsDisposed: false } viewModel) return;
+        if (DataContext is not ICoreObjectEditorViewModel { IsDisposed: false } viewModel)
+            return;
 
         await TargetSelectionHelper.PickTargetAsync(this, sender as Control, viewModel);
     }

@@ -19,14 +19,15 @@ internal static class NodeGraphMembers
     // The text monitor a node reports its failures in, by the convention every node that can fail follows.
     public const string ErrorMonitorName = "Error";
 
-    public static string KindOf(INodeMember member) => member switch
-    {
-        INodeMonitor => "monitor",
-        IOutputPort => "output",
-        IListInputPort => "listInput",
-        IInputPort => "input",
-        _ => "property",
-    };
+    public static string KindOf(INodeMember member) =>
+        member switch
+        {
+            INodeMonitor => "monitor",
+            IOutputPort => "output",
+            IListInputPort => "listInput",
+            IInputPort => "input",
+            _ => "property",
+        };
 
     // A root member goes by its own name; a nested input by its root's name and the path to its property.
     public static string NameOf(GraphNode node, INodeMember member)
@@ -37,9 +38,11 @@ internal static class NodeGraphMembers
         }
 
         string root = node.Items.FirstOrDefault(item => item.Id.Value == nested.RootMember.Id)?.Name.Value ?? "?";
-        IEnumerable<string> path = nested.PropertyPath.Select(segment => segment.StartsWith("p:", StringComparison.Ordinal)
-            ? segment[2..]
-            : $"[{(segment.StartsWith("i:", StringComparison.Ordinal) ? segment[2..] : segment)}]");
+        IEnumerable<string> path = nested.PropertyPath.Select(segment =>
+            segment.StartsWith("p:", StringComparison.Ordinal)
+                ? segment[2..]
+                : $"[{(segment.StartsWith("i:", StringComparison.Ordinal) ? segment[2..] : segment)}]"
+        );
         return $"{root}.{string.Join('.', path)}";
     }
 
@@ -92,20 +95,22 @@ internal static class NodeGraphMembers
 
     // Whether the member holds a value of its own: an input or a property, or an output that carries an authored value,
     // such as a graph input of LayerInputNode. An output that carries what the node makes has no adapter.
-    public static bool IsSettable(INodeMember member)
-        => member is not INodeMonitor && member.Property is { IsReadOnly: false };
+    public static bool IsSettable(INodeMember member) =>
+        member is not INodeMonitor && member.Property is { IsReadOnly: false };
 
-    public static bool IsCode(INodeMember member)
-        => member.Property?.GetAttributes().OfType<DataTypeAttribute>().Any(attribute => attribute.IsCode()) == true;
+    public static bool IsCode(INodeMember member) =>
+        member.Property?.GetAttributes().OfType<DataTypeAttribute>().Any(attribute => attribute.IsCode()) == true;
 
     // The failure a node reports, or null.
     public static string? ReadError(GraphNode node)
     {
         foreach (INodeMember item in node.Items)
         {
-            if (item is NodeMonitor<string?> monitor
+            if (
+                item is NodeMonitor<string?> monitor
                 && monitor.Name.Value == ErrorMonitorName
-                && !string.IsNullOrWhiteSpace(monitor.Value))
+                && !string.IsNullOrWhiteSpace(monitor.Value)
+            )
             {
                 return monitor.Value;
             }
@@ -159,19 +164,26 @@ internal static class NodeGraphMembers
         {
             throw ReconcileException.Rejected(
                 $"'{name}' is {(member is INodeMonitor ? "a monitor" : "an output")}; it shows what the node makes and takes no value.",
-                hint: "Set inputs and properties only. read_node_graph lists each member's kind.");
+                hint: "Set inputs and properties only. read_node_graph lists each member's kind."
+            );
         }
 
         if (member.Property is not { IsReadOnly: false } adapter)
         {
-            throw ReconcileException.Rejected($"'{name}' takes no value.", hint: "Connect it instead, or set another member.");
+            throw ReconcileException.Rejected(
+                $"'{name}' takes no value.",
+                hint: "Connect it instead, or set another member."
+            );
         }
 
         if (json is JsonObject obj && KeyFrameShorthand.IsShorthand(obj))
         {
             if (adapter is not IAnimatablePropertyAdapter animatable)
             {
-                throw ReconcileException.Rejected($"'{name}' cannot be animated.", hint: "Give it a plain value instead of $kf.");
+                throw ReconcileException.Rejected(
+                    $"'{name}' cannot be animated.",
+                    hint: "Give it a plain value instead of $kf."
+                );
             }
 
             animatable.Animation = ReadKeyFrames(obj, adapter.PropertyType, name, frameRate);
@@ -206,7 +218,8 @@ internal static class NodeGraphMembers
             return FormatType(type.GetElementType()) + "[]";
         }
 
-        if (CSharpTypeKeywords.TryGetCSharpKeyword(type, out string? keyword)) return keyword;
+        if (CSharpTypeKeywords.TryGetCSharpKeyword(type, out string? keyword))
+            return keyword;
 
         if (type.IsGenericType)
         {
@@ -224,8 +237,7 @@ internal static class NodeGraphMembers
     }
 
     // Values a document carries as data: numbers, text, enums, structures and byte arrays, not objects or wires.
-    private static bool IsData(Type type)
-        => type.IsValueType || type == typeof(string) || type == typeof(byte[]);
+    private static bool IsData(Type type) => type.IsValueType || type == typeof(string) || type == typeof(byte[]);
 
     private static JsonNode? Serialize(object value)
     {
@@ -276,12 +288,18 @@ internal static class NodeGraphMembers
             IReadOnlyList<string>? names = EnumJsonValueNormalizer.GetEnumNames(type);
             throw ReconcileException.Rejected(
                 $"{expected} {ReadableJsonEncoder.Write(json)} is not one: {ex.Message}",
-                hint: names is null ? "Give a value of that type." : $"Give one of {string.Join(", ", names)}.");
+                hint: names is null ? "Give a value of that type." : $"Give one of {string.Join(", ", names)}."
+            );
         }
 
-        if (value is null ? type.IsValueType && Nullable.GetUnderlyingType(type) is null : !type.IsInstanceOfType(value))
+        if (
+            value is null ? type.IsValueType && Nullable.GetUnderlyingType(type) is null : !type.IsInstanceOfType(value)
+        )
         {
-            throw ReconcileException.Rejected($"{expected} {ReadableJsonEncoder.Write(json)} is not one.", hint: "Give a value of that type.");
+            throw ReconcileException.Rejected(
+                $"{expected} {ReadableJsonEncoder.Write(json)} is not one.",
+                hint: "Give a value of that type."
+            );
         }
 
         return value;
@@ -302,7 +320,10 @@ internal static class NodeGraphMembers
                     easingObjects[i] = (JsonObject)tupleEasing.DeepClone();
                     tuple.RemoveAt(2);
                 }
-                else if (entries[i] is JsonObject entry && (entry["easing"] ?? entry["Easing"]) is JsonObject entryEasing)
+                else if (
+                    entries[i] is JsonObject entry
+                    && (entry["easing"] ?? entry["Easing"]) is JsonObject entryEasing
+                )
                 {
                     easingObjects[i] = (JsonObject)entryEasing.DeepClone();
                     entry.Remove("easing");
@@ -348,8 +369,11 @@ internal static class NodeGraphMembers
             // Times read on the project's frame grid, as apply_edit reads them, and a time among the values is seconds.
             using IDisposable? grid = frameRate is { } rate ? MediaTimeJsonConverter.ReadOnFrameGrid(rate) : null;
             using IDisposable seconds = MediaTimeJsonConverter.ReadNumbersAsSeconds();
-            var animation = (IKeyFrameAnimation)CoreSerializer.DeserializeFromJsonObject(
-                expanded, typeof(KeyFrameAnimation<>).MakeGenericType(valueType));
+            var animation = (IKeyFrameAnimation)
+                CoreSerializer.DeserializeFromJsonObject(
+                    expanded,
+                    typeof(KeyFrameAnimation<>).MakeGenericType(valueType)
+                );
             KeyFrameShorthand.SortKeyFramesByKeyTime(animation.KeyFrames);
             return animation;
         }
@@ -357,7 +381,8 @@ internal static class NodeGraphMembers
         {
             throw ReconcileException.Rejected(
                 $"'{name}' takes keyframes of {FormatType(valueType)}; these did not read: {ex.Message}",
-                hint: "Give each keyframe as [seconds, value, easing?] with a value of the member's type.");
+                hint: "Give each keyframe as [seconds, value, easing?] with a value of the member's type."
+            );
         }
     }
 
@@ -370,7 +395,7 @@ internal static class NodeGraphMembers
             var entry = new JsonArray
             {
                 keyFrame.KeyTime.Value.ToTimeSpan().TotalSeconds,
-                keyFrame.Value is { } value ? Serialize(value) : null
+                keyFrame.Value is { } value ? Serialize(value) : null,
             };
             if (keyFrame.Easing.Value is { } easing and not LinearEasing)
             {

@@ -1,11 +1,9 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-
 using Beutl.Editor.Components.Helpers;
 using Beutl.Pages.ExtensionsPages.DiscoverPages;
 using Beutl.ViewModels.ExtensionsPages;
-
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Navigation;
 
@@ -29,9 +27,11 @@ public sealed partial class LibraryPage : UserControl
 
     private void Package_Click(object? sender, RoutedEventArgs e)
     {
-        if (this.FindLogicalAncestorOfType<FAFrame>() is { } frame
+        if (
+            this.FindLogicalAncestorOfType<FAFrame>() is { } frame
             && DataContext is LibraryPageViewModel viewModel
-            && sender is Button button)
+            && sender is Button button
+        )
         {
             if (button.DataContext is RemoteUserPackageViewModel package)
             {
@@ -48,7 +48,8 @@ public sealed partial class LibraryPage : UserControl
         Button button,
         LocalUserPackageViewModel localPackage,
         LibraryPageViewModel viewModel,
-        FAFrame frame)
+        FAFrame frame
+    )
     {
         button.IsEnabled = false;
         try
@@ -78,21 +79,21 @@ public sealed partial class LibraryPage : UserControl
         return new FAContentDialog
         {
             Title = ExtensionsStrings.LocalPackage,
-            Content = $"{string.Format(ExtensionsStrings.Could_not_find_a_package_from_remote, name)}\n" +
-            $"Name: {name}\n" +
-            $"Publisher: {localPackage.Publisher}\n" +
-            $"Description: {localPackage.Package.Description}\n" +
-            $"Version: {localPackage.Package.Version}\n" +
-            $"WebSite: {localPackage.Package.WebSite}\n" +
-            $"Package ID: {localPackage.Name}",
-            CloseButtonText = Strings.Close
+            Content =
+                $"{string.Format(ExtensionsStrings.Could_not_find_a_package_from_remote, name)}\n"
+                + $"Name: {name}\n"
+                + $"Publisher: {localPackage.Publisher}\n"
+                + $"Description: {localPackage.Package.Description}\n"
+                + $"Version: {localPackage.Package.Version}\n"
+                + $"WebSite: {localPackage.Package.WebSite}\n"
+                + $"Package ID: {localPackage.Name}",
+            CloseButtonText = Strings.Close,
         };
     }
 
     public void ActionButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Command: { } command } button
-            && command.CanExecute(button.CommandParameter))
+        if (sender is Button { Command: { } command } button && command.CanExecute(button.CommandParameter))
         {
             command.Execute(button.CommandParameter);
             e.Handled = true;

@@ -9,11 +9,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab;
 
-internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotificationSoundPlayer? soundPlayer = null) : IAsyncDisposable
+internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotificationSoundPlayer? soundPlayer = null)
+    : IAsyncDisposable
 {
     // How the agent tab compares project and attachment paths: ignoring case on Windows only.
-    internal static readonly StringComparer PathComparer =
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    internal static readonly StringComparer PathComparer = OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
 
     private readonly FileStream? _attachmentLease = AgentAttachmentSweep.OpenLease(beutlHome);
     private readonly AgentDraftStore _drafts = new(beutlHome);
@@ -127,22 +129,36 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     }
 }
 
-internal enum AgentThreadNotificationKind { Approval, Question, Completed, Failed }
+internal enum AgentThreadNotificationKind
+{
+    Approval,
+    Question,
+    Completed,
+    Failed,
+}
 
-internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore drafts, CancellationToken lifetime,
-    IAgentNotificationSoundPlayer? soundPlayer, Action? onRunningChanged = null)
+internal sealed class AgentProjectThreadSessions(
+    string path,
+    AgentDraftStore drafts,
+    CancellationToken lifetime,
+    IAgentNotificationSoundPlayer? soundPlayer,
+    Action? onRunningChanged = null
+)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentProjectThreadSessions>();
     private readonly Dictionary<Guid, AgentThreadController> _controllers = [];
+
     // The threads that ran here, whose provider sessions may still be open: each has a process that works in the project's
     // folder.
     private readonly Dictionary<Guid, AgentRuntimeManager> _sessions = [];
     private readonly Dictionary<Guid, int> _viewers = [];
+
     // The tabs that show each controller. An idle controller that no tab shows is released, so its transcript can go.
     private readonly Dictionary<Guid, int> _shown = [];
     private readonly Dictionary<string, AgentDraft?> _liveDrafts = [];
     private readonly Dictionary<string, object> _draftSlotOwners = [];
     private readonly HashSet<Guid> _naming = [];
+
     // The editors of the project's open Agent tabs and their scenes, oldest first. Queued messages run in one of them.
     private readonly List<(IEditorContext Editor, object? Scene)> _editors = [];
     private Task _draftWrites = Task.CompletedTask;
@@ -227,8 +243,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public IEditorContext? NewestEditor => _editors.Count > 0 ? _editors[^1].Editor : null;
 
     // An open tab's editor of the scene (AgentQueuedMessage.SceneOf), or else of any.
-    public IEditorContext? EditorOf(object? scene)
-        => (scene is null ? null : _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor) ?? NewestEditor;
+    public IEditorContext? EditorOf(object? scene) =>
+        (scene is null ? null : _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor) ?? NewestEditor;
 
     // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab.
     public IEditorContext? ResolveEditor(AgentQueuedMessage message)
@@ -298,14 +314,24 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public void ReleaseIfIdle(Guid threadId)
     {
-        if (_shown.ContainsKey(threadId) || !_controllers.TryGetValue(threadId, out var controller) || !controller.IsIdle)
+        if (
+            _shown.ContainsKey(threadId)
+            || !_controllers.TryGetValue(threadId, out var controller)
+            || !controller.IsIdle
+        )
             return;
         _controllers.Remove(threadId);
         TrackMetadataWork(controller.ShutdownAsync());
     }
 
-    public void NotifyActivity(IAgentWorkspaceHost host, IEditorContext? editor, Guid threadId, string title,
-        DateTimeOffset timestamp, AgentThreadNotificationKind kind)
+    public void NotifyActivity(
+        IAgentWorkspaceHost host,
+        IEditorContext? editor,
+        Guid threadId,
+        string title,
+        DateTimeOffset timestamp,
+        AgentThreadNotificationKind kind
+    )
     {
         bool viewed = _viewers.ContainsKey(threadId);
         ActivityChanged?.Invoke(threadId, timestamp, viewed ? timestamp : null);
@@ -355,9 +381,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         {
             await player.PlayAsync(lifetime).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
             s_logger.LogDebug(ex, "Could not play an agent notification sound.");
@@ -365,7 +389,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     public Task MarkReadAsync(
-        AgentRuntimeManager runtime, Guid threadId, CancellationToken cancellationToken, DateTimeOffset? observedThrough = null)
+        AgentRuntimeManager runtime,
+        Guid threadId,
+        CancellationToken cancellationToken,
+        DateTimeOffset? observedThrough = null
+    )
     {
         Task work = MarkReadCoreAsync(runtime, threadId, cancellationToken, observedThrough);
         TrackMetadataWork(work);
@@ -384,9 +412,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         {
             await pending.ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
             s_logger.LogWarning(ex, "An agent thread metadata operation failed.");
@@ -394,19 +420,19 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     private async Task MarkReadCoreAsync(
-        AgentRuntimeManager runtime, Guid threadId, CancellationToken cancellationToken, DateTimeOffset? observedThrough)
+        AgentRuntimeManager runtime,
+        Guid threadId,
+        CancellationToken cancellationToken,
+        DateTimeOffset? observedThrough
+    )
     {
         try
         {
             var thread = await runtime.MarkReadAsync(path, threadId, cancellationToken, observedThrough);
             ActivityChanged?.Invoke(threadId, thread.LastActivityAt, thread.LastReadAt);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (KeyNotFoundException) when (!_controllers.ContainsKey(threadId))
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (KeyNotFoundException) when (!_controllers.ContainsKey(threadId)) { }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not mark agent thread {ThreadId} as read.", threadId);
@@ -427,9 +453,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public static bool IsNewThreadDraftKey(string? key) =>
         key == AgentDraftStore.DefaultDraftKey
-        || (key is not null
+        || (
+            key is not null
             && key.StartsWith(AgentDraftStore.DefaultDraftKey + ":", StringComparison.Ordinal)
-            && Guid.TryParse(key.AsSpan(AgentDraftStore.DefaultDraftKey.Length + 1), out _));
+            && Guid.TryParse(key.AsSpan(AgentDraftStore.DefaultDraftKey.Length + 1), out _)
+        );
 
     public string ClaimNewThreadDraftKey(object owner, string? preferredKey = null)
     {
@@ -447,23 +475,28 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public void ReleaseNewThreadDraftKey(string? draftKey, object owner)
     {
-        if (draftKey is not null
+        if (
+            draftKey is not null
             && _draftSlotOwners.TryGetValue(draftKey, out var existing)
-            && ReferenceEquals(existing, owner))
+            && ReferenceEquals(existing, owner)
+        )
         {
             _draftSlotOwners.Remove(draftKey);
-            if (draftKey != AgentDraftStore.DefaultDraftKey
+            if (
+                draftKey != AgentDraftStore.DefaultDraftKey
                 && _liveDrafts.TryGetValue(draftKey, out var live)
-                && live is null)
+                && live is null
+            )
                 _liveDrafts.Remove(draftKey);
         }
     }
 
     // Whether a draft published in this session still lists the file, which deleting it would break (#4930).
-    public bool DraftsList(string path)
-        => _liveDrafts.Values.Any(draft =>
+    public bool DraftsList(string path) =>
+        _liveDrafts.Values.Any(draft =>
             draft?.Attachments.Any(file => AgentThreadSessionHub.PathComparer.Equals(file.Path, path)) == true
-            || draft?.Notes?.Any(note => AgentThreadSessionHub.PathComparer.Equals(note.ImagePath, path)) == true);
+            || draft?.Notes?.Any(note => AgentThreadSessionHub.PathComparer.Equals(note.ImagePath, path)) == true
+        );
 
     public void PublishDraft(string draftKey, AgentDraft? draft, object? source = null)
     {
@@ -471,8 +504,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         DraftChanged?.Invoke(draftKey, draft, source);
     }
 
-    public Task<AgentDraftEntry> LoadDraftAsync(Guid? threadId, CancellationToken cancellationToken)
-        => LoadDraftByKeyAsync(AgentDraftStore.Key(threadId), cancellationToken);
+    public Task<AgentDraftEntry> LoadDraftAsync(Guid? threadId, CancellationToken cancellationToken) =>
+        LoadDraftByKeyAsync(AgentDraftStore.Key(threadId), cancellationToken);
 
     public async Task<AgentDraftEntry> LoadDraftByKeyAsync(string draftKey, CancellationToken cancellationToken)
     {

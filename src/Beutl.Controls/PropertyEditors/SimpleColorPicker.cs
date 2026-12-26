@@ -1,7 +1,5 @@
 ﻿using System.Reactive.Disposables;
-
 using Avalonia;
-
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
@@ -9,9 +7,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-
 using Beutl.Reactive;
-
 using FluentAvalonia.Core;
 using FluentAvalonia.UI.Media;
 
@@ -21,7 +17,7 @@ public enum SimpleColorPickerInputType
 {
     Hex,
     Rgb,
-    Hsv
+    Hsv,
 }
 
 [PseudoClasses(":details")]
@@ -33,7 +29,9 @@ public partial class SimpleColorPicker : TemplatedControl
     private ColorPreviewer? _previewer;
     private ColorSlider? _thirdComponentSlider;
     private ColorSlider? _spectrumAlphaSlider;
-    private ColorSlider? _component1Slider, _component2Slider, _component3Slider;
+    private ColorSlider? _component1Slider,
+        _component2Slider,
+        _component3Slider;
     private ComboBox? _colorType;
     private ToggleButton? _dropperButton;
     private ToggleButton? _detailsButton;
@@ -45,21 +43,28 @@ public partial class SimpleColorPicker : TemplatedControl
     private Color2 _oldColor;
     private CancellationTokenSource? _cts;
     private readonly ColorPartPress _press;
+
     // The color before the edit a box or a key is previewing.
     private Color2? _editOldColor;
 
-    public static readonly StyledProperty<Color2> ColorProperty =
-        AvaloniaProperty.Register<SimpleColorPicker, Color2>(
-            nameof(Color), Colors.Red, defaultBindingMode: BindingMode.TwoWay);
+    public static readonly StyledProperty<Color2> ColorProperty = AvaloniaProperty.Register<SimpleColorPicker, Color2>(
+        nameof(Color),
+        Colors.Red,
+        defaultBindingMode: BindingMode.TwoWay
+    );
 
     public SimpleColorPicker()
     {
         // A press ends a box's edit before the part changes the color, which can be before the box loses the focus.
-        _press = new ColorPartPress(this, () =>
-        {
-            ConfirmEdit();
-            _oldColor = Color;
-        }, ConfirmPress);
+        _press = new ColorPartPress(
+            this,
+            () =>
+            {
+                ConfirmEdit();
+                _oldColor = Color;
+            },
+            ConfirmPress
+        );
     }
 
     public event TypedEventHandler<SimpleColorPicker, (Color2 OldValue, Color2 NewValue)>? ColorChanged;
@@ -103,7 +108,8 @@ public partial class SimpleColorPicker : TemplatedControl
 
     private void ConfirmEdit()
     {
-        if (_editOldColor is not { } oldColor) return;
+        if (_editOldColor is not { } oldColor)
+            return;
 
         _editOldColor = null;
         ColorConfirmed?.Invoke(this, (oldColor, Color));
@@ -114,12 +120,8 @@ public partial class SimpleColorPicker : TemplatedControl
         return IsAlphaEnabled || color.A == 255 ? color : color.WithAlpha(255);
     }
 
-    private ColorSlider?[] GetColorSliders() => [
-        _thirdComponentSlider,
-        _spectrumAlphaSlider,
-        _component1Slider,
-        _component2Slider,
-        _component3Slider];
+    private ColorSlider?[] GetColorSliders() =>
+        [_thirdComponentSlider, _spectrumAlphaSlider, _component1Slider, _component2Slider, _component3Slider];
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -190,55 +192,64 @@ public partial class SimpleColorPicker : TemplatedControl
             _componentsBox.ValueConfirmed += OnComponentsBoxValueConfirmed;
             // The boxes confirm nothing for an invalid value or one typed back, so leaving them ends the edit too.
             // Their own handlers run first, so a value they confirm is confirmed once.
-            _componentsBox.AddDisposableHandler(LostFocusEvent, (_, _) => ConfirmEdit())
-                .DisposeWith(_disposables);
+            _componentsBox.AddDisposableHandler(LostFocusEvent, (_, _) => ConfirmEdit()).DisposeWith(_disposables);
             // A drag on an unfocused box that ends where it started confirms nothing either; its release does.
-            _componentsBox.AddDisposableHandler(PointerReleasedEvent, (_, _) =>
-            {
-                if (!_componentsBox.IsKeyboardFocusWithin)
-                    ConfirmEdit();
-            }, handledEventsToo: true).DisposeWith(_disposables);
+            _componentsBox
+                .AddDisposableHandler(
+                    PointerReleasedEvent,
+                    (_, _) =>
+                    {
+                        if (!_componentsBox.IsKeyboardFocusWithin)
+                            ConfirmEdit();
+                    },
+                    handledEventsToo: true
+                )
+                .DisposeWith(_disposables);
         }
 
         if (_hexBox != null)
         {
             _hexBox.LostFocus += OnHexBoxLostFocus;
-            _hexBox.GetPropertyChangedObservable(TextBox.TextProperty)
+            _hexBox
+                .GetPropertyChangedObservable(TextBox.TextProperty)
                 .Subscribe(OnHexBoxTextChanged)
                 .DisposeWith(_disposables);
         }
 
-        _opacityBox?.GetPropertyChangedObservable(TextBox.TextProperty)
+        _opacityBox
+            ?.GetPropertyChangedObservable(TextBox.TextProperty)
             .Subscribe(OnOpacityBoxTextChanged)
             .DisposeWith(_disposables);
 
-        _opacityBox?.AddDisposableHandler(LostFocusEvent, OnOpacityBoxLostFocus)
+        _opacityBox?.AddDisposableHandler(LostFocusEvent, OnOpacityBoxLostFocus).DisposeWith(_disposables);
+
+        _opacityBox
+            ?.AddDisposableHandler(PointerWheelChangedEvent, OnOpacityBoxPointerWheelChanged, RoutingStrategies.Tunnel)
             .DisposeWith(_disposables);
 
-        _opacityBox?.AddDisposableHandler(PointerWheelChangedEvent, OnOpacityBoxPointerWheelChanged, RoutingStrategies.Tunnel)
-            .DisposeWith(_disposables);
-
-        _colorType?.GetPropertyChangedObservable(SelectingItemsControl.SelectedIndexProperty)
+        _colorType
+            ?.GetPropertyChangedObservable(SelectingItemsControl.SelectedIndexProperty)
             .Subscribe(_ => OnColorTypeChanged())
             .DisposeWith(_disposables);
 
         if (ColorDropper.IsSupported && _dropperButton != null)
         {
-            _dropperButton.AddDisposableHandler(Button.ClickEvent, OnDropperButtonClick)
-                .DisposeWith(_disposables);
+            _dropperButton.AddDisposableHandler(Button.ClickEvent, OnDropperButtonClick).DisposeWith(_disposables);
 
             _dropperButton.IsVisible = true;
         }
         if (_detailsButton != null)
         {
-            _detailsButton.GetObservable(ToggleButton.IsCheckedProperty)
+            _detailsButton
+                .GetObservable(ToggleButton.IsCheckedProperty)
                 .Subscribe(OnToggleDetailsButtonIsCheckedChanged)
                 .DisposeWith(_disposables);
         }
 
         if (_spectrumShapeButton != null)
         {
-            _spectrumShapeButton.GetObservable(ToggleButton.IsCheckedProperty)
+            _spectrumShapeButton
+                .GetObservable(ToggleButton.IsCheckedProperty)
                 .Subscribe(OnToggleSpectrumShapeButtonIsCheckedChanged)
                 .DisposeWith(_disposables);
         }
@@ -272,21 +283,30 @@ public partial class SimpleColorPicker : TemplatedControl
     // A key moves a part without a press and its release ends the edit, but during a press it belongs to the press.
     private void AddKeys(Control part)
     {
-        static bool Moves(Key key)
-            => key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End;
+        static bool Moves(Key key) =>
+            key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End;
 
-        part.AddDisposableHandler(KeyDownEvent, (_, e) =>
-        {
-            if (Moves(e.Key) && !_press.IsPressed)
-                BeginEdit();
-        }, RoutingStrategies.Tunnel).DisposeWith(_disposables);
-        part.AddDisposableHandler(KeyUpEvent, (_, e) =>
-        {
-            if (Moves(e.Key))
-                ConfirmEdit();
-        }, handledEventsToo: true).DisposeWith(_disposables);
-        part.AddDisposableHandler(LostFocusEvent, (_, _) => ConfirmEdit())
+        part.AddDisposableHandler(
+                KeyDownEvent,
+                (_, e) =>
+                {
+                    if (Moves(e.Key) && !_press.IsPressed)
+                        BeginEdit();
+                },
+                RoutingStrategies.Tunnel
+            )
             .DisposeWith(_disposables);
+        part.AddDisposableHandler(
+                KeyUpEvent,
+                (_, e) =>
+                {
+                    if (Moves(e.Key))
+                        ConfirmEdit();
+                },
+                handledEventsToo: true
+            )
+            .DisposeWith(_disposables);
+        part.AddDisposableHandler(LostFocusEvent, (_, _) => ConfirmEdit()).DisposeWith(_disposables);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -364,9 +384,8 @@ public partial class SimpleColorPicker : TemplatedControl
             _ringSpectrum.IsVisible = value == true;
             _spectrum.IsVisible = value != true;
 
-            _thirdComponentSlider.ColorComponent = value == true
-                ? _ringSpectrum.ThirdComponent
-                : _spectrum.ThirdComponent;
+            _thirdComponentSlider.ColorComponent =
+                value == true ? _ringSpectrum.ThirdComponent : _spectrum.ThirdComponent;
         }
     }
 
@@ -427,10 +446,12 @@ public partial class SimpleColorPicker : TemplatedControl
 
     private void OnOpacityBoxPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (_opacityBox != null
+        if (
+            _opacityBox != null
             && !DataValidationErrors.GetHasErrors(_opacityBox)
             && _opacityBox.IsKeyboardFocusWithin
-            && TryParseOpacity(_opacityBox.Text, out float value))
+            && TryParseOpacity(_opacityBox.Text, out float value)
+        )
         {
             float delta = 10;
             var wheelDelta = e.Delta.Y;
@@ -444,7 +465,7 @@ public partial class SimpleColorPicker : TemplatedControl
             {
                 < 0 => value - delta,
                 > 0 => value + delta,
-                _ => value
+                _ => value,
             };
 
             BeginEdit();
@@ -491,7 +512,10 @@ public partial class SimpleColorPicker : TemplatedControl
             {
                 DataValidationErrors.ClearErrors(_opacityBox);
                 BeginEdit();
-                UpdateColor(Color.WithAlphaf(f / 100f), ignoreOpacity: _opacityBox.IsKeyboardFocusWithin || (f >= 0 && f <= 100));
+                UpdateColor(
+                    Color.WithAlphaf(f / 100f),
+                    ignoreOpacity: _opacityBox.IsKeyboardFocusWithin || (f >= 0 && f <= 100)
+                );
             }
             else
             {
@@ -541,7 +565,8 @@ public partial class SimpleColorPicker : TemplatedControl
 
     private void OnColorSliderColorChanged(object? sender, ColorChangedEventArgs args)
     {
-        if (_ignoreColorChange) return;
+        if (_ignoreColorChange)
+            return;
 
         Color2 newColor = args.NewColor;
         if (sender is ColorSlider { ColorModel: ColorModel.Hsva } slider)
@@ -574,9 +599,15 @@ public partial class SimpleColorPicker : TemplatedControl
         UpdateColor(Color2.FromHSVf((float)color.H, (float)color.S, (float)color.V, Color.Af));
     }
 
-    private void UpdateColor(Color2 color, bool ignoreOpacity = false, bool ignoreComponents = false, bool ignoreHex = false)
+    private void UpdateColor(
+        Color2 color,
+        bool ignoreOpacity = false,
+        bool ignoreComponents = false,
+        bool ignoreHex = false
+    )
     {
-        if (_ignoreColorChange) return;
+        if (_ignoreColorChange)
+            return;
 
         color = CoerceAlpha(color);
 

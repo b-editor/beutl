@@ -10,8 +10,8 @@ public sealed class UpdateNodeMemberOperation(
     INodeMember nodeMember,
     string propertyPath,
     object? newValue,
-    object? oldValue)
-    : ChangeOperation, IPropertyPathProvider, IMergableChangeOperation
+    object? oldValue
+) : ChangeOperation, IPropertyPathProvider, IMergableChangeOperation
 {
     public INodeMember NodeMember { get; set; } = nodeMember;
 
@@ -25,10 +25,12 @@ public sealed class UpdateNodeMemberOperation(
     {
         switch (PropertyPathHelper.Parse(PropertyPath).Slot)
         {
-            case PropertyPathSlot.Animation when NodeMember.Property is IAnimatablePropertyAdapter animatablePropertyAdapter:
+            case PropertyPathSlot.Animation
+                when NodeMember.Property is IAnimatablePropertyAdapter animatablePropertyAdapter:
                 animatablePropertyAdapter.Animation = value as IKeyFrameAnimation;
                 return;
-            case PropertyPathSlot.Expression when NodeMember.Property is IExpressionPropertyAdapter expressiblePropertyAdapter:
+            case PropertyPathSlot.Expression
+                when NodeMember.Property is IExpressionPropertyAdapter expressiblePropertyAdapter:
                 expressiblePropertyAdapter.Expression = value as IExpression;
                 return;
         }
@@ -48,9 +50,10 @@ public sealed class UpdateNodeMemberOperation(
 
     // Mirrors the property adapters: animations and expressions are replaced by reference, values by
     // equality.
-    public bool IsNoop => PropertyPathHelper.Parse(PropertyPath).Slot is not PropertyPathSlot.Value
-        ? ReferenceEquals(NewValue, OldValue)
-        : Equals(NewValue, OldValue);
+    public bool IsNoop =>
+        PropertyPathHelper.Parse(PropertyPath).Slot is not PropertyPathSlot.Value
+            ? ReferenceEquals(NewValue, OldValue)
+            : Equals(NewValue, OldValue);
 
     public bool TryMerge(ChangeOperation other)
     {

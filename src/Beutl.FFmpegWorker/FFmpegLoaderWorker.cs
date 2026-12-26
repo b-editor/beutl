@@ -10,8 +10,10 @@ namespace Beutl.FFmpegWorker;
 
 internal static class FFmpegLoaderWorker
 {
-    private static readonly string s_defaultFFmpegPath =
-        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "ffmpeg");
+    private static readonly string s_defaultFFmpegPath = Path.Combine(
+        BeutlEnvironment.GetHomeDirectoryPath(),
+        "ffmpeg"
+    );
 
     public static string Version => ffmpeg.av_version_info();
 
@@ -47,28 +49,24 @@ internal static class FFmpegLoaderWorker
         // of trace messages, so reject them in FFmpeg instead of marshaling each one into .NET.
         // Resolve the native function itself: passing the generated ffmpeg wrapper would still
         // install a managed callback. The host already drains and records the worker's stderr.
-        var callback = DynamicallyLoadedBindings.FunctionResolver
-            .GetFunctionDelegate<av_log_set_callback_callback>("avutil", "av_log_default_callback", true);
+        var callback = DynamicallyLoadedBindings.FunctionResolver.GetFunctionDelegate<av_log_set_callback_callback>(
+            "avutil",
+            "av_log_default_callback",
+            true
+        );
         ffmpeg.av_log_set_callback(callback);
     }
 
     internal static string GetRootPath(Func<string, bool>? librariesExist = null)
     {
         string assemblyDirectory = Directory.GetParent(Assembly.GetExecutingAssembly().Location)!.FullName;
-        var paths = new List<string>
-        {
-            s_defaultFFmpegPath,
-            assemblyDirectory,
-            AppContext.BaseDirectory
-        };
+        var paths = new List<string> { s_defaultFFmpegPath, assemblyDirectory, AppContext.BaseDirectory };
 
         if (OperatingSystem.IsWindows())
         {
             string rid = FFmpegNativeRid.GetWindowsRid();
-            paths.Add(Path.Combine(assemblyDirectory,
-                "runtimes", rid, "native"));
-            paths.Add(Path.Combine(AppContext.BaseDirectory,
-                "runtimes", rid, "native"));
+            paths.Add(Path.Combine(assemblyDirectory, "runtimes", rid, "native"));
+            paths.Add(Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native"));
         }
         else if (OperatingSystem.IsLinux())
         {
@@ -109,7 +107,8 @@ internal static class FFmpegLoaderWorker
 
         // Keep the searched paths available to callers that need diagnostic details.
         throw new FFmpegLibrariesNotFoundException(
-            $"FFmpeg libraries not found. Searched: {string.Join(", ", paths.Select(RedactPath))}");
+            $"FFmpeg libraries not found. Searched: {string.Join(", ", paths.Select(RedactPath))}"
+        );
     }
 
     internal static string RedactPath(string path)
@@ -120,17 +119,17 @@ internal static class FFmpegLoaderWorker
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         ];
 
-        foreach (string root in privateRoots
-            .Where(static x => !string.IsNullOrEmpty(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(static x => x.Length))
+        foreach (
+            string root in privateRoots
+                .Where(static x => !string.IsNullOrEmpty(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(static x => x.Length)
+        )
         {
             if (path.Equals(root, StringComparison.OrdinalIgnoreCase))
                 return "~";
 
-            string rootPrefix = root.EndsWith(Path.DirectorySeparatorChar)
-                ? root
-                : root + Path.DirectorySeparatorChar;
+            string rootPrefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
             if (path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
                 return "~" + path[root.Length..];
         }
@@ -140,16 +139,17 @@ internal static class FFmpegLoaderWorker
 
     private static bool LibrariesExists(string basePath)
     {
-        if (!Directory.Exists(basePath)) return false;
+        if (!Directory.Exists(basePath))
+            return false;
 
         string[] files = Directory.GetFiles(basePath);
         foreach (KeyValuePair<string, int> item in DynamicallyLoadedBindings.LibraryVersionMap)
         {
             string versionedLibraryName =
-                OperatingSystem.IsWindows() ? $"{item.Key}-{item.Value}.dll" :
-                OperatingSystem.IsLinux() ? $"lib{item.Key}.so.{item.Value}" :
-                OperatingSystem.IsMacOS() ? $"lib{item.Key}.{item.Value}.dylib" :
-                throw new InvalidOperationException();
+                OperatingSystem.IsWindows() ? $"{item.Key}-{item.Value}.dll"
+                : OperatingSystem.IsLinux() ? $"lib{item.Key}.so.{item.Value}"
+                : OperatingSystem.IsMacOS() ? $"lib{item.Key}.{item.Value}.dylib"
+                : throw new InvalidOperationException();
 
             if (!files.Any(x => x.Contains(versionedLibraryName)))
                 return false;

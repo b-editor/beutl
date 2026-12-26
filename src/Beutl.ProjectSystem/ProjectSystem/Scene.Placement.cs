@@ -7,8 +7,7 @@ namespace Beutl.ProjectSystem;
 public partial class Scene
 {
     // The layer above every clip in the scene.
-    internal int GetFirstFreeLayer()
-        => Children.Select(item => item.ZIndex.Value).DefaultIfEmpty(-1).Max() + 1;
+    internal int GetFirstFreeLayer() => Children.Select(item => item.ZIndex.Value).DefaultIfEmpty(-1).Max() + 1;
 
     // The layer reached by counting up from first, leaving out locked layers.
     internal int CountUnlockedLayers(int first, int count)
@@ -16,8 +15,10 @@ public partial class Scene
         int layer = first;
         for (int remaining = Math.Max(count, 0); ; layer++)
         {
-            if (IsLayerLocked(layer)) continue;
-            if (remaining-- == 0) return layer;
+            if (IsLayerLocked(layer))
+                continue;
+            if (remaining-- == 0)
+                return layer;
         }
     }
 
@@ -42,7 +43,8 @@ public partial class Scene
             if (numbers.Count < 1)
             {
                 int next = layerMax + 1;
-                while (IsLayerLocked(next)) next++;
+                while (IsLayerLocked(next))
+                    next++;
                 return next;
             }
 
@@ -61,23 +63,31 @@ public partial class Scene
     private readonly record struct PlacementNeighbor(Element Element, TimeRange Range);
 
     private static (PlacementNeighbor? Before, PlacementNeighbor? After, Element? Cover) GetPlacementNeighbors(
-        Scene? scene, Element element, int layer, TimeRange range,
-        IReadOnlyDictionary<Element, (TimeRange Range, int Layer)>? priorPlacements = null)
+        Scene? scene,
+        Element element,
+        int layer,
+        TimeRange range,
+        IReadOnlyDictionary<Element, (TimeRange Range, int Layer)>? priorPlacements = null
+    )
     {
-        if (scene == null) return default;
-        if (priorPlacements is not { Count: > 0 }) return GetIndexedNeighbors(scene.ElementIndex, element, layer, range);
+        if (scene == null)
+            return default;
+        if (priorPlacements is not { Count: > 0 })
+            return GetIndexedNeighbors(scene.ElementIndex, element, layer, range);
 
         PlacementNeighbor? before = null;
         PlacementNeighbor? after = null;
         Element? cover = null;
         foreach (Element item in scene.Children.AsSpan())
         {
-            if (item == element) continue;
+            if (item == element)
+                continue;
 
             (TimeRange other, int otherLayer) = priorPlacements.TryGetValue(item, out var placed)
                 ? placed
                 : (item.Range, item.ZIndex.Value);
-            if (otherLayer != layer) continue;
+            if (otherLayer != layer)
+                continue;
 
             if (other.Start < range.Start && (before == null || before.Value.Range.Start <= other.Start))
                 before = new PlacementNeighbor(item, other);
@@ -91,26 +101,37 @@ public partial class Scene
     }
 
     private static (PlacementNeighbor? Before, PlacementNeighbor? After, Element? Cover) GetIndexedNeighbors(
-        SceneElementIndex index, Element element, int layer, TimeRange range)
+        SceneElementIndex index,
+        Element element,
+        int layer,
+        TimeRange range
+    )
     {
         (Element? before, Element? after) = index.Neighbors(layer, range, new HashSet<Element> { element });
 
         // A negative range covers only an equal clip, which lies between its ends the other way round.
-        (MediaTime low, MediaTime high) = range.Duration < MediaTime.Zero ? (range.End, range.Start) : (range.Start, range.End);
+        (MediaTime low, MediaTime high) =
+            range.Duration < MediaTime.Zero ? (range.End, range.Start) : (range.Start, range.End);
         using var candidates = new PooledList<Element>();
         index.Query(low, high, candidates, layer);
         Element? cover = null;
         foreach (Element item in candidates)
         {
-            if (item != element && (range.Contains(item.Range) || range == item.Range)
-                && (cover == null || index.CompareSceneOrder(item, cover) > 0))
+            if (
+                item != element
+                && (range.Contains(item.Range) || range == item.Range)
+                && (cover == null || index.CompareSceneOrder(item, cover) > 0)
+            )
             {
                 cover = item;
             }
         }
 
-        return (before == null ? null : new PlacementNeighbor(before, before.Range),
-            after == null ? null : new PlacementNeighbor(after, after.Range), cover);
+        return (
+            before == null ? null : new PlacementNeighbor(before, before.Range),
+            after == null ? null : new PlacementNeighbor(after, after.Range),
+            cover
+        );
     }
 
     private bool IsOverlapping(TimeRange timeRange, int zindex)
@@ -142,8 +163,10 @@ public partial class Scene
             candidateStart.Add(cover.Range.End);
         }
 
-        if (after != null) candidateEnd.Add(after.Start.Value);
-        if (before != null) candidateStart.Add(before.Range.End);
+        if (after != null)
+            candidateEnd.Add(after.Start.Value);
+        if (before != null)
+            candidateStart.Add(before.Range.End);
 
         MediaTime start = element.Start.Value;
         MediaTime end = element.Range.End;
@@ -216,7 +239,13 @@ public partial class Scene
         ExtendDurationToCover(range.End, autoAdjustDuration);
     }
 
-    private void MoveChildCore(int zIndex, MediaTime newStart, MediaTime newLength, Element element, bool autoAdjustDuration)
+    private void MoveChildCore(
+        int zIndex,
+        MediaTime newStart,
+        MediaTime newLength,
+        Element element,
+        bool autoAdjustDuration
+    )
     {
         if (ResolveChildMoveStart(zIndex, newStart, newLength, element) is { } start)
         {
@@ -228,12 +257,22 @@ public partial class Scene
         ExtendDurationToCover(element.Range.End, autoAdjustDuration);
     }
 
-    internal static MediaTime? ResolveChildMoveStart(int zIndex, MediaTime newStart, MediaTime newLength, Element element,
-        IReadOnlyDictionary<Element, (TimeRange Range, int Layer)>? priorPlacements = null)
+    internal static MediaTime? ResolveChildMoveStart(
+        int zIndex,
+        MediaTime newStart,
+        MediaTime newLength,
+        Element element,
+        IReadOnlyDictionary<Element, (TimeRange Range, int Layer)>? priorPlacements = null
+    )
     {
         MediaTime newEnd = newStart + newLength;
-        var (before, after, cover) = GetPlacementNeighbors(element.HierarchicalParent as Scene, element, zIndex,
-            TimeRange.FromRange(newStart, newEnd), priorPlacements);
+        var (before, after, cover) = GetPlacementNeighbors(
+            element.HierarchicalParent as Scene,
+            element,
+            zIndex,
+            TimeRange.FromRange(newStart, newEnd),
+            priorPlacements
+        );
 
         if (before is { Range.End: var beforeEnd } && beforeEnd >= newStart)
         {
@@ -253,7 +292,13 @@ public partial class Scene
 
     // Returns whether the elements moved. A drag fits around what it hits, which can move them further than asked;
     // without fitAroundConflicts they move by exactly deltaTime or not at all.
-    private bool MoveChildrenCore(Element[] elements, int deltaZIndex, MediaTime deltaTime, bool fitAroundConflicts, bool autoAdjustDuration)
+    private bool MoveChildrenCore(
+        Element[] elements,
+        int deltaZIndex,
+        MediaTime deltaTime,
+        bool fitAroundConflicts,
+        bool autoAdjustDuration
+    )
     {
         if (ResolveGroupMove(elements, deltaZIndex, deltaTime, fitAroundConflicts) is not { } resolvedDelta)
             return false;
@@ -289,7 +334,12 @@ public partial class Scene
         return true;
     }
 
-    internal MediaTime? ResolveGroupMove(Element[] elements, int deltaZIndex, MediaTime deltaTime, bool fitAroundConflicts = true)
+    internal MediaTime? ResolveGroupMove(
+        Element[] elements,
+        int deltaZIndex,
+        MediaTime deltaTime,
+        bool fitAroundConflicts = true
+    )
     {
         var selected = elements.ToHashSet();
         SceneElementIndex index = ElementIndex;
@@ -318,11 +368,14 @@ public partial class Scene
         var result = new List<(Element Matte, Element Source)>();
         foreach (Element element in elements)
         {
-            if (element.MatteSourceKind.Value == MatteSourceKind.Layer
+            if (
+                element.MatteSourceKind.Value == MatteSourceKind.Layer
                 && element.MatteSourceZIndex.Value is { } layer
-                && elements.FirstOrDefault(other => other != element
-                    && other.ZIndex.Value == layer
-                    && other.Range.Intersects(element.Range)) is { } source)
+                && elements.FirstOrDefault(other =>
+                    other != element && other.ZIndex.Value == layer && other.Range.Intersects(element.Range)
+                )
+                    is { } source
+            )
             {
                 result.Add((element, source));
             }
@@ -331,8 +384,13 @@ public partial class Scene
         return result;
     }
 
-    private static bool HasConflict(Element[] elements, SceneElementIndex index, IReadOnlySet<Element> selected,
-        int deltaZIndex, MediaTime deltaTime)
+    private static bool HasConflict(
+        Element[] elements,
+        SceneElementIndex index,
+        IReadOnlySet<Element> selected,
+        int deltaZIndex,
+        MediaTime deltaTime
+    )
     {
         foreach (Element item in elements)
         {
@@ -341,20 +399,30 @@ public partial class Scene
             if (newLayer < 0 || newRange.Start < MediaTime.Zero)
                 return true;
 
-            if (index.Intersects(newLayer, newRange, selected)) return true;
+            if (index.Intersects(newLayer, newRange, selected))
+                return true;
         }
 
         return false;
     }
 
-    private static MediaTime? DeltaStart(Element element, SceneElementIndex index, IReadOnlySet<Element> selected,
-        int deltaZIndex, MediaTime deltaTime)
+    private static MediaTime? DeltaStart(
+        Element element,
+        SceneElementIndex index,
+        IReadOnlySet<Element> selected,
+        int deltaZIndex,
+        MediaTime deltaTime
+    )
     {
         MediaTime newStart = element.Start.Value + deltaTime;
 
         MediaTime newEnd = newStart + element.Length.Value;
         int newIndex = element.ZIndex.Value + deltaZIndex;
-        (Element? before, Element? after) = index.Neighbors(newIndex, new TimeRange(newStart, element.Length.Value), selected);
+        (Element? before, Element? after) = index.Neighbors(
+            newIndex,
+            new TimeRange(newStart, element.Length.Value),
+            selected
+        );
 
         if (before != null && before.Range.End >= newStart)
         {
@@ -366,8 +434,10 @@ public partial class Scene
         else if (after != null && after.Start.Value < newEnd)
         {
             MediaTime ns = after.Start.Value - element.Length.Value;
-            if (((before != null && (after.Start.Value - before.Range.End) >= element.Length.Value) || before == null) &&
-                ns >= MediaTime.Zero)
+            if (
+                ((before != null && (after.Start.Value - before.Range.End) >= element.Length.Value) || before == null)
+                && ns >= MediaTime.Zero
+            )
             {
                 return ns - element.Start.Value;
             }

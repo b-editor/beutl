@@ -35,25 +35,29 @@ public sealed class ShaderDescriptionResourceStateTests
             Assert.That(
                 second.StructuralIdentity,
                 Is.EqualTo(first.StructuralIdentity),
-                "The declared value is not part of the plan key, so two descriptions still fuse.");
+                "The declared value is not part of the plan key, so two descriptions still fuse."
+            );
         });
     }
 
-    private static ShaderDescription Tint(RenderResource<TintProbe> token, float alpha)
-        => ShaderDescription.WholeSource(
+    private static ShaderDescription Tint(RenderResource<TintProbe> token, float alpha) =>
+        ShaderDescription.WholeSource(
             TintSource,
             RenderBoundsContract.Identity,
-            bindings => bindings.Resource(
-                "tint",
-                token,
-                ShaderResourceCoordinateSpace.OutputDevice,
-                alpha,
-                static (writer, probe, value, _) =>
-                {
-                    probe.BoundAlphas.Add(value);
-                    writer.Set(SKShader.CreateColor(new SKColor(255, 255, 255, (byte)(value * 255))));
-                }),
-            hitTestResources: [s_tintSlot.Bind(token)]);
+            bindings =>
+                bindings.Resource(
+                    "tint",
+                    token,
+                    ShaderResourceCoordinateSpace.OutputDevice,
+                    alpha,
+                    static (writer, probe, value, _) =>
+                    {
+                        probe.BoundAlphas.Add(value);
+                        writer.Set(SKShader.CreateColor(new SKColor(255, 255, 255, (byte)(value * 255))));
+                    }
+                ),
+            hitTestResources: [s_tintSlot.Bind(token)]
+        );
 
     private sealed class TintProbe
     {

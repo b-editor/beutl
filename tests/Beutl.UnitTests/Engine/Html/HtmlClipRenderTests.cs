@@ -63,7 +63,12 @@ public sealed class HtmlClipRenderTests
     [Test]
     public void A_page_that_is_as_it_was_is_drawn_once_and_shows_the_same_picture_for_the_frames_that_follow()
     {
-        var provider = new FakeHtmlPageProvider { Duration = 5, SupportsReuse = true, AsItWas = static (_, _) => true };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 5,
+            SupportsReuse = true,
+            AsItWas = static (_, _) => true,
+        };
         HtmlClip clip = CreateClip();
 
         WithRenderer(clip, provider, renderer =>
@@ -87,7 +92,12 @@ public sealed class HtmlClipRenderTests
     public void A_page_that_moves_is_drawn_for_every_frame_whatever_it_is_asked()
     {
         // The page says it is as it was only where it is the same time; every frame is another time.
-        var provider = new FakeHtmlPageProvider { Duration = 5, SupportsReuse = true, AsItWas = static (drawn, now) => drawn == now };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 5,
+            SupportsReuse = true,
+            AsItWas = static (drawn, now) => drawn == now,
+        };
         HtmlClip clip = CreateClip();
 
         WithRenderer(clip, provider, renderer =>
@@ -143,7 +153,10 @@ public sealed class HtmlClipRenderTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(provider.Opened, Has.Count.EqualTo(2));
-                Assert.That((provider.Opened[0].Width, provider.Opened[0].Height), Is.EqualTo((FrameWidth, FrameHeight)));
+                Assert.That(
+                    (provider.Opened[0].Width, provider.Opened[0].Height),
+                    Is.EqualTo((FrameWidth, FrameHeight))
+                );
                 Assert.That((provider.Opened[1].Width, provider.Opened[1].Height), Is.EqualTo((32, 16)));
                 Assert.That(provider.Opened[0].EntryFile, Is.EqualTo("index.html"));
                 Assert.That(provider.Opened[0].Folder, Is.EqualTo(_folder));
@@ -157,19 +170,27 @@ public sealed class HtmlClipRenderTests
         var provider = new FakeHtmlPageProvider();
         HtmlClip clip = CreateClip();
 
-        WithRenderer(clip, provider, renderer =>
-        {
-            using Bitmap frame = RenderFrame(renderer, 0.5);
-
-            using (Assert.EnterMultipleScope())
+        WithRenderer(
+            clip,
+            provider,
+            renderer =>
             {
-                Assert.That(provider.Opened[0].DeviceScaleFactor, Is.EqualTo(2f));
-                Assert.That((provider.Opened[0].Width, provider.Opened[0].Height), Is.EqualTo((FrameWidth, FrameHeight)));
-                Assert.That(frame.Width, Is.EqualTo(FrameWidth * 2));
-                AssertNear(Pixel(frame, 16, 48), Color.FromRgb(FakeHtmlPageProvider.RedAt(0.5), 40, 0));
-                Assert.That(Pixel(frame, 100, 48).A, Is.Zero);
-            }
-        }, renderScale: 2f);
+                using Bitmap frame = RenderFrame(renderer, 0.5);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(provider.Opened[0].DeviceScaleFactor, Is.EqualTo(2f));
+                    Assert.That(
+                        (provider.Opened[0].Width, provider.Opened[0].Height),
+                        Is.EqualTo((FrameWidth, FrameHeight))
+                    );
+                    Assert.That(frame.Width, Is.EqualTo(FrameWidth * 2));
+                    AssertNear(Pixel(frame, 16, 48), Color.FromRgb(FakeHtmlPageProvider.RedAt(0.5), 40, 0));
+                    Assert.That(Pixel(frame, 100, 48).A, Is.Zero);
+                }
+            },
+            renderScale: 2f
+        );
     }
 
     [Test]
@@ -222,11 +243,26 @@ public sealed class HtmlClipRenderTests
 
     // The error log is read for failures, and every new install finds the browser being downloaded when its first HTML clip is drawn:
     // that is told as information, once, and only a browser that cannot be had, or a page that failed, is an error.
-    [TestCase(HtmlPageFailure.RendererInstalling, LogLevel.Information, TestName = "A_browser_that_is_being_downloaded_is_logged_once_as_information_and_not_as_an_error")]
-    [TestCase(HtmlPageFailure.RendererMissing, LogLevel.Error, TestName = "A_browser_that_cannot_be_had_is_logged_once_as_an_error")]
+    [TestCase(
+        HtmlPageFailure.RendererInstalling,
+        LogLevel.Information,
+        TestName = "A_browser_that_is_being_downloaded_is_logged_once_as_information_and_not_as_an_error"
+    )]
+    [TestCase(
+        HtmlPageFailure.RendererMissing,
+        LogLevel.Error,
+        TestName = "A_browser_that_cannot_be_had_is_logged_once_as_an_error"
+    )]
     [TestCase(HtmlPageFailure.Failed, LogLevel.Error, TestName = "A_page_that_failed_is_logged_once_as_an_error")]
-    [TestCase(HtmlPageFailure.PageMissing, LogLevel.Error, TestName = "A_page_that_is_missing_is_logged_once_as_an_error")]
-    public void A_page_that_is_not_drawn_is_logged_once_at_the_level_of_its_kind(HtmlPageFailure kind, LogLevel expected)
+    [TestCase(
+        HtmlPageFailure.PageMissing,
+        LogLevel.Error,
+        TestName = "A_page_that_is_missing_is_logged_once_as_an_error"
+    )]
+    public void A_page_that_is_not_drawn_is_logged_once_at_the_level_of_its_kind(
+        HtmlPageFailure kind,
+        LogLevel expected
+    )
     {
         // Every test of the process logs to the same category, so the line is found by its reason.
         string reason = $"Not drawn, {kind}, {Guid.NewGuid():N}.";
@@ -243,12 +279,19 @@ public sealed class HtmlClipRenderTests
             RenderFrame(renderer, 1.5).Dispose();
         });
 
-        (LogLevel Level, string Message)[] told = [.. logs.Records.Where(record => record.Message.Contains(reason, StringComparison.Ordinal))];
+        (LogLevel Level, string Message)[] told =
+        [
+            .. logs.Records.Where(record => record.Message.Contains(reason, StringComparison.Ordinal)),
+        ];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(told, Has.Length.EqualTo(1), "The reason is logged once, however many frames ask.");
             Assert.That(told.Select(record => record.Level), Is.EqualTo(new[] { expected }));
-            Assert.That(clip.RenderError, Is.EqualTo(reason), "Whatever the level, the clip says why it draws nothing.");
+            Assert.That(
+                clip.RenderError,
+                Is.EqualTo(reason),
+                "Whatever the level, the clip says why it draws nothing."
+            );
         }
     }
 
@@ -279,16 +322,25 @@ public sealed class HtmlClipRenderTests
         HtmlClip first = CreateClip();
         HtmlClip second = CreateClip();
 
-        WithRenderer(first, provider, renderer =>
-        {
-            RenderFrame(renderer, 0.5).Dispose();
-
-            using (Assert.EnterMultipleScope())
+        WithRenderer(
+            first,
+            provider,
+            renderer =>
             {
-                Assert.That(provider.Opened, Has.Count.EqualTo(1));
-                Assert.That(provider.RenderCount, Is.EqualTo(1), "The second clip is at the same frame, which is kept.");
-            }
-        }, extra: second);
+                RenderFrame(renderer, 0.5).Dispose();
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(provider.Opened, Has.Count.EqualTo(1));
+                    Assert.That(
+                        provider.RenderCount,
+                        Is.EqualTo(1),
+                        "The second clip is at the same frame, which is kept."
+                    );
+                }
+            },
+            extra: second
+        );
     }
 
     [Test]
@@ -305,7 +357,10 @@ public sealed class HtmlClipRenderTests
             size.Value.Value = 2f;
             RenderFrame(renderer, 0.5).Dispose();
 
-            Assert.That(provider.Renders.Select(r => r.Variables), Is.EqualTo(new[] { "{\"size\":1}", "{\"size\":2}" }));
+            Assert.That(
+                provider.Renders.Select(r => r.Variables),
+                Is.EqualTo(new[] { "{\"size\":1}", "{\"size\":2}" })
+            );
         });
     }
 
@@ -314,7 +369,10 @@ public sealed class HtmlClipRenderTests
     [Test]
     public void The_original_length_of_a_clip_is_the_length_of_its_page_for_the_values_it_was_last_drawn_with()
     {
-        var provider = new FakeHtmlPageProvider { DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8 };
+        var provider = new FakeHtmlPageProvider
+        {
+            DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8,
+        };
         HtmlClip clip = CreateClip();
         var seconds = new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 3f } };
         clip.Variables.Add(seconds);
@@ -346,24 +404,32 @@ public sealed class HtmlClipRenderTests
     [Test]
     public void Two_clips_of_one_page_with_other_values_are_each_as_long_as_the_page_says_for_theirs()
     {
-        var provider = new FakeHtmlPageProvider { DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8 };
+        var provider = new FakeHtmlPageProvider
+        {
+            DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8,
+        };
         HtmlClip first = CreateClip();
         first.Variables.Add(new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 3f } });
         HtmlClip second = CreateClip();
         second.Variables.Add(new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 8f } });
         var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
 
-        WithRenderer(first, provider, renderer =>
-        {
-            // The second is drawn after the first, so the last length that any page of the file gave is its.
-            RenderFrame(renderer, 0.5).Dispose();
-
-            using (Assert.EnterMultipleScope())
+        WithRenderer(
+            first,
+            provider,
+            renderer =>
             {
-                Assert.That(OriginalSeconds(first, decoders), Is.EqualTo(3).Within(1e-6));
-                Assert.That(OriginalSeconds(second, decoders), Is.EqualTo(8).Within(1e-6));
-            }
-        }, extra: second);
+                // The second is drawn after the first, so the last length that any page of the file gave is its.
+                RenderFrame(renderer, 0.5).Dispose();
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(OriginalSeconds(first, decoders), Is.EqualTo(3).Within(1e-6));
+                    Assert.That(OriginalSeconds(second, decoders), Is.EqualTo(8).Within(1e-6));
+                }
+            },
+            extra: second
+        );
     }
 
     // The values that the length is asked for are those of the frame that the clip got, and not those that it was evaluated with: a draw that
@@ -374,7 +440,8 @@ public sealed class HtmlClipRenderTests
         var provider = new FakeHtmlPageProvider
         {
             DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8,
-            RenderFailure = static (_, variables) => variables == "{\"seconds\":8}" ? new HtmlPageException("The page failed.") : null,
+            RenderFailure = static (_, variables) =>
+                variables == "{\"seconds\":8}" ? new HtmlPageException("The page failed.") : null,
         };
         HtmlClip clip = CreateClip();
         var seconds = new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 3f } };
@@ -437,7 +504,11 @@ public sealed class HtmlClipRenderTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(known, Is.True);
-                Assert.That(length.Flicks, Is.GreaterThan(long.MaxValue - 4096), "the end of the range, and not a number that was cut short");
+                Assert.That(
+                    length.Flicks,
+                    Is.GreaterThan(long.MaxValue - 4096),
+                    "the end of the range, and not a number that was cut short"
+                );
             }
         });
     }
@@ -447,7 +518,10 @@ public sealed class HtmlClipRenderTests
     [Test]
     public void The_original_length_of_a_clip_that_does_not_move_survives_the_limit_of_the_lengths_that_are_kept()
     {
-        var provider = new FakeHtmlPageProvider { DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8 };
+        var provider = new FakeHtmlPageProvider
+        {
+            DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8,
+        };
         HtmlFrameService.For(provider).MaxDurations = 2;
         HtmlClip paused = CreateClip();
         paused.Variables.Add(new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 3f } });
@@ -456,19 +530,24 @@ public sealed class HtmlClipRenderTests
         moving.Variables.Add(animated);
         var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
 
-        WithRenderer(paused, provider, renderer =>
-        {
-            RenderFrame(renderer, 0.5).Dispose();
-            // The second set of the animated clip fills the limit, and the next lets every length go.
-            animated.Value.Value = 5f;
-            RenderFrame(renderer, 1).Dispose();
-            animated.Value.Value = 6f;
-            RenderFrame(renderer, 1).Dispose();
-            // The paused clip is at a time that it was drawn at, so its frame comes from the cache.
-            RenderFrame(renderer, 0.5).Dispose();
+        WithRenderer(
+            paused,
+            provider,
+            renderer =>
+            {
+                RenderFrame(renderer, 0.5).Dispose();
+                // The second set of the animated clip fills the limit, and the next lets every length go.
+                animated.Value.Value = 5f;
+                RenderFrame(renderer, 1).Dispose();
+                animated.Value.Value = 6f;
+                RenderFrame(renderer, 1).Dispose();
+                // The paused clip is at a time that it was drawn at, so its frame comes from the cache.
+                RenderFrame(renderer, 0.5).Dispose();
 
-            Assert.That(OriginalSeconds(paused, decoders), Is.EqualTo(3).Within(1e-6));
-        }, extra: moving);
+                Assert.That(OriginalSeconds(paused, decoders), Is.EqualTo(3).Within(1e-6));
+            },
+            extra: moving
+        );
     }
 
     [Test]
@@ -500,17 +579,32 @@ public sealed class HtmlClipRenderTests
         background.ClipId.Value = string.Empty;
         HtmlClip whole = CreateClip();
 
-        WithRenderer(background, provider, renderer =>
-        {
-            RenderFrame(renderer, 1).Dispose();
-
-            using (Assert.EnterMultipleScope())
+        WithRenderer(
+            background,
+            provider,
+            renderer =>
             {
-                Assert.That(provider.RenderedClips.Select(r => r.ClipId), Is.EquivalentTo(new string?[] { string.Empty, null }));
-                Assert.That(provider.RenderedClips.Single(r => r.ClipId is null).Seconds, Is.EqualTo(1).Within(1e-9), "a whole page is at the time of its element");
-                Assert.That(provider.RenderedClips.Single(r => r.ClipId is not null).Seconds, Is.EqualTo(3).Within(1e-9));
-            }
-        }, extra: whole);
+                RenderFrame(renderer, 1).Dispose();
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(
+                        provider.RenderedClips.Select(r => r.ClipId),
+                        Is.EquivalentTo(new string?[] { string.Empty, null })
+                    );
+                    Assert.That(
+                        provider.RenderedClips.Single(r => r.ClipId is null).Seconds,
+                        Is.EqualTo(1).Within(1e-9),
+                        "a whole page is at the time of its element"
+                    );
+                    Assert.That(
+                        provider.RenderedClips.Single(r => r.ClipId is not null).Seconds,
+                        Is.EqualTo(3).Within(1e-9)
+                    );
+                }
+            },
+            extra: whole
+        );
     }
 
     [Test]
@@ -524,17 +618,26 @@ public sealed class HtmlClipRenderTests
         HtmlClip b = CreateClip();
         b.ClipId.Value = "b";
 
-        WithRenderer(a, provider, renderer =>
-        {
-            RenderFrame(renderer, 1).Dispose();
-            RenderFrame(renderer, 1).Dispose();
-
-            using (Assert.EnterMultipleScope())
+        WithRenderer(
+            a,
+            provider,
+            renderer =>
             {
-                Assert.That(provider.Opened, Has.Count.EqualTo(1));
-                Assert.That(provider.RenderedClips.Select(r => r.ClipId), Is.EquivalentTo(new[] { "a", "b" }), "each clip is kept apart, and each frame once");
-            }
-        }, extra: b);
+                RenderFrame(renderer, 1).Dispose();
+                RenderFrame(renderer, 1).Dispose();
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(provider.Opened, Has.Count.EqualTo(1));
+                    Assert.That(
+                        provider.RenderedClips.Select(r => r.ClipId),
+                        Is.EquivalentTo(new[] { "a", "b" }),
+                        "each clip is kept apart, and each frame once"
+                    );
+                }
+            },
+            extra: b
+        );
     }
 
     [Test]
@@ -549,7 +652,10 @@ public sealed class HtmlClipRenderTests
         {
             Assert.That(clip.HasOriginalDuration(), Is.False);
             Assert.That(whole.HasOriginalDuration(), Is.True);
-            Assert.That(clip.TryGetOriginalDuration(out _, new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider }), Is.False);
+            Assert.That(
+                clip.TryGetOriginalDuration(out _, new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider }),
+                Is.False
+            );
         }
     }
 
@@ -572,7 +678,11 @@ public sealed class HtmlClipRenderTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(whileItReported, Is.EqualTo(new[] { "seek threw: Error: boom" }));
-                Assert.That(clip.RenderWarnings, Is.Empty, "What the page reported at one time is not what it reported at the next.");
+                Assert.That(
+                    clip.RenderWarnings,
+                    Is.Empty,
+                    "What the page reported at one time is not what it reported at the next."
+                );
                 Assert.That(clip.RenderError, Is.Null, "A page that reported something was still drawn.");
             }
         });
@@ -600,7 +710,11 @@ public sealed class HtmlClipRenderTests
             {
                 Assert.That(beforeFailure, Is.EqualTo(new[] { "console: the page complains" }));
                 Assert.That(clip.RenderError, Is.EqualTo("The renderer stopped."));
-                Assert.That(clip.RenderWarnings, Is.Empty, "A clip that drew nothing has nothing that the page said of its frame.");
+                Assert.That(
+                    clip.RenderWarnings,
+                    Is.Empty,
+                    "A clip that drew nothing has nothing that the page said of its frame."
+                );
             }
         });
     }
@@ -608,30 +722,48 @@ public sealed class HtmlClipRenderTests
     [Test]
     public void A_clip_given_a_frame_from_the_cache_has_what_the_page_reported_when_it_was_drawn()
     {
-        var provider = new FakeHtmlPageProvider { Duration = 5, WarningsAt = static _ => ["console: the page complains"] };
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 5,
+            WarningsAt = static _ => ["console: the page complains"],
+        };
         HtmlClip first = CreateClip();
         HtmlClip second = CreateClip();
 
-        WithRenderer(first, provider, renderer =>
-        {
-            RenderFrame(renderer, 0.5).Dispose();
-
-            using (Assert.EnterMultipleScope())
+        WithRenderer(
+            first,
+            provider,
+            renderer =>
             {
-                Assert.That(provider.RenderCount, Is.EqualTo(1), "The second clip is at the same frame, which is kept.");
-                Assert.That(first.RenderWarnings, Is.EqualTo(new[] { "console: the page complains" }));
-                Assert.That(second.RenderWarnings, Is.EqualTo(new[] { "console: the page complains" }));
-            }
-        }, extra: second);
+                RenderFrame(renderer, 0.5).Dispose();
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(
+                        provider.RenderCount,
+                        Is.EqualTo(1),
+                        "The second clip is at the same frame, which is kept."
+                    );
+                    Assert.That(first.RenderWarnings, Is.EqualTo(new[] { "console: the page complains" }));
+                    Assert.That(second.RenderWarnings, Is.EqualTo(new[] { "console: the page complains" }));
+                }
+            },
+            extra: second
+        );
     }
 
     private HtmlClip CreateClip() => new() { Source = { Value = HtmlSource.Open(_folder) } };
 
-    private static double OriginalSeconds(HtmlClip clip, DecoderRegistry decoders)
-        => clip.TryGetOriginalDuration(out MediaTime length, decoders) ? length.ToSeconds() : double.NaN;
+    private static double OriginalSeconds(HtmlClip clip, DecoderRegistry decoders) =>
+        clip.TryGetOriginalDuration(out MediaTime length, decoders) ? length.ToSeconds() : double.NaN;
 
     private static void WithRenderer(
-        HtmlClip clip, FakeHtmlPageProvider? provider, Action<SceneRenderer> run, float renderScale = 1f, HtmlClip? extra = null)
+        HtmlClip clip,
+        FakeHtmlPageProvider? provider,
+        Action<SceneRenderer> run,
+        float renderScale = 1f,
+        HtmlClip? extra = null
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -648,7 +780,12 @@ public sealed class HtmlClipRenderTests
             }
 
             var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
-            using var renderer = new SceneRenderer(scene, new SceneRenderServices(TestFonts.Manager, decoders), RenderIntent.Preview, renderScale);
+            using var renderer = new SceneRenderer(
+                scene,
+                new SceneRenderServices(TestFonts.Manager, decoders),
+                RenderIntent.Preview,
+                renderScale
+            );
             run(renderer);
             application.Projects.Clear();
         });
@@ -677,9 +814,12 @@ public sealed class HtmlClipRenderTests
     private static void AssertNear(Color actual, Color expected, int tolerance = 2)
     {
         Assert.That(
-            Math.Abs(actual.A - expected.A) <= tolerance && Math.Abs(actual.R - expected.R) <= tolerance
-            && Math.Abs(actual.G - expected.G) <= tolerance && Math.Abs(actual.B - expected.B) <= tolerance,
-            $"Expected {expected} (within {tolerance}) but was {actual}");
+            Math.Abs(actual.A - expected.A) <= tolerance
+                && Math.Abs(actual.R - expected.R) <= tolerance
+                && Math.Abs(actual.G - expected.G) <= tolerance
+                && Math.Abs(actual.B - expected.B) <= tolerance,
+            $"Expected {expected} (within {tolerance}) but was {actual}"
+        );
     }
 
     private static Color Pixel(Bitmap bitmap, int x, int y)

@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
-
 using Microsoft.Extensions.Logging;
 
 namespace Beutl;
@@ -16,8 +15,7 @@ public partial class BeutlApplication : Hierarchical, IHierarchicalRoot
         // carries the version it was built as (root Directory.Build.targets), so this one matches the
         // application's, and a host that is not the application, such as a test runner, gets it too.
         var asm = typeof(BeutlApplication).Assembly;
-        var att = asm.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(i => i.Key == "NuGetVersion");
+        var att = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(i => i.Key == "NuGetVersion");
         s_version = att?.Value ?? "1.0.0";
     }
 
@@ -37,9 +35,10 @@ public partial class BeutlApplication : Hierarchical, IHierarchicalRoot
         {
             OwnsValue = false,
             AffectsRender = false,
-            Coerce = (_, project) => project is null || Projects.Contains(project)
-                ? project
-                : throw new InvalidOperationException("The active project must be one of the loaded projects."),
+            Coerce = (_, project) =>
+                project is null || Projects.Contains(project)
+                    ? project
+                    : throw new InvalidOperationException("The active project must be one of the loaded projects."),
         };
         // Unloading the active project leaves none active.
         Projects.Detached += project =>

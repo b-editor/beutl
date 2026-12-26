@@ -55,10 +55,15 @@ public class ExtrusionOutlineTests
     {
         ExtrusionOutline outline = CreateOutline(Get("IslandInsideHole"));
 
-        Assert.That(outline.Rings.Select(ring => (ring.Count, ring.IsHole)),
-            Is.EqualTo(new[] { (4, false), (4, true), (4, false) }));
-        Assert.That(RingPoints(outline, 2).Select(p => (p.X, p.Y)),
-            Is.EquivalentTo(new[] { (10f, 10f), (20f, 10f), (20f, 20f), (10f, 20f) }), "The island");
+        Assert.That(
+            outline.Rings.Select(ring => (ring.Count, ring.IsHole)),
+            Is.EqualTo(new[] { (4, false), (4, true), (4, false) })
+        );
+        Assert.That(
+            RingPoints(outline, 2).Select(p => (p.X, p.Y)),
+            Is.EquivalentTo(new[] { (10f, 10f), (20f, 10f), (20f, 20f), (10f, 20f) }),
+            "The island"
+        );
     }
 
     [TestCase("SquareWithHole", 1)]
@@ -68,8 +73,10 @@ public class ExtrusionOutlineTests
     {
         ExtrusionOutline outline = CreateOutline(Get(name));
 
-        Assert.That(outline.Rings.Select(ring => ring.IsHole),
-            Is.EqualTo(new[] { false }.Concat(Enumerable.Repeat(true, holes))));
+        Assert.That(
+            outline.Rings.Select(ring => ring.IsHole),
+            Is.EqualTo(new[] { false }.Concat(Enumerable.Repeat(true, holes)))
+        );
     }
 
     [Test]
@@ -101,7 +108,9 @@ public class ExtrusionOutlineTests
     [Test]
     public void Circle_IsFlattenedOntoTheCircleWithinTheTolerance()
     {
-        const float cx = 50, cy = 60, radius = 40;
+        const float cx = 50,
+            cy = 60,
+            radius = 40;
         using var builder = new SKPathBuilder();
         builder.AddCircle(cx, cy, radius);
         using SKPath path = builder.Detach();
@@ -134,7 +143,9 @@ public class ExtrusionOutlineTests
     [TestCase(3f)]
     public void QuadOrConic_IsFlattenedOntoTheCurveWithinTheTolerance(float weight)
     {
-        Vector2 p0 = new(0, 0), p1 = new(100, 200), p2 = new(200, 0);
+        Vector2 p0 = new(0, 0),
+            p1 = new(100, 200),
+            p2 = new(200, 0);
         using var builder = new SKPathBuilder();
         builder.MoveTo(p0.X, p0.Y);
         if (weight == 1)
@@ -145,7 +156,9 @@ public class ExtrusionOutlineTests
 
         AssertFlattenedOnto(path, t =>
         {
-            float a = (1 - t) * (1 - t), b = 2 * weight * t * (1 - t), c = t * t;
+            float a = (1 - t) * (1 - t),
+                b = 2 * weight * t * (1 - t),
+                c = t * t;
             return (a * p0 + b * p1 + c * p2) / (a + b + c);
         });
     }
@@ -155,7 +168,10 @@ public class ExtrusionOutlineTests
     [TestCase(200, 100, 0, 100)]
     public void Cubic_IsFlattenedOntoTheCurveWithinTheTolerance(float x1, float y1, float x2, float y2)
     {
-        Vector2 p0 = new(0, 0), p1 = new(x1, y1), p2 = new(x2, y2), p3 = new(200, 0);
+        Vector2 p0 = new(0, 0),
+            p1 = new(x1, y1),
+            p2 = new(x2, y2),
+            p3 = new(200, 0);
         using var builder = new SKPathBuilder();
         builder.MoveTo(p0.X, p0.Y);
         builder.CubicTo(p1.X, p1.Y, p2.X, p2.Y, p3.X, p3.Y);
@@ -171,7 +187,10 @@ public class ExtrusionOutlineTests
     [Test]
     public void CubicShape_FillsCloseToItsExactArea()
     {
-        Vector2 p0 = new(0, 0), p1 = new(60, -50), p2 = new(140, 150), p3 = new(200, 0);
+        Vector2 p0 = new(0, 0),
+            p1 = new(60, -50),
+            p2 = new(140, 150),
+            p3 = new(200, 0);
         using var builder = new SKPathBuilder();
         builder.MoveTo(p0.X, p0.Y);
         builder.CubicTo(p1.X, p1.Y, p2.X, p2.Y, p3.X, p3.Y);
@@ -186,10 +205,14 @@ public class ExtrusionOutlineTests
         var boundary = new List<Vector2>();
         for (int i = 0; i <= 100_000; i++)
         {
-            double t = i / 100_000.0, u = 1 - t;
-            boundary.Add(new Vector2(
-                (float)(u * u * u * p0.X + 3 * u * u * t * p1.X + 3 * u * t * t * p2.X + t * t * t * p3.X),
-                (float)(u * u * u * p0.Y + 3 * u * u * t * p1.Y + 3 * u * t * t * p2.Y + t * t * t * p3.Y)));
+            double t = i / 100_000.0,
+                u = 1 - t;
+            boundary.Add(
+                new Vector2(
+                    (float)(u * u * u * p0.X + 3 * u * u * t * p1.X + 3 * u * t * t * p2.X + t * t * t * p3.X),
+                    (float)(u * u * u * p0.Y + 3 * u * u * t * p1.Y + 3 * u * t * t * p2.Y + t * t * t * p3.Y)
+                )
+            );
         }
 
         boundary.Add(new Vector2(200, 100));
@@ -248,8 +271,8 @@ public class ExtrusionOutlineTests
         yield return Case("BoldTextBy20", () => TextPath(FontWeight.Bold), 20);
         yield return Case("PlateWithASlotAndAHole", PlateWithASlotAndAHole, 16);
 
-        static TestCaseData Case(string name, Func<SKPath> create, float size)
-            => new TestCaseData(create, size).SetArgDisplayNames(name);
+        static TestCaseData Case(string name, Func<SKPath> create, float size) =>
+            new TestCaseData(create, size).SetArgDisplayNames(name);
     }
 
     // Skia does not resolve the stroke along the slot: it takes the same stroke in pieces.
@@ -308,11 +331,12 @@ public class ExtrusionOutlineTests
     {
         SKPath path = SKPath.ParseSvgPathData(
             "M160,-20 L-20,-20 -20,160 160,160Z"
-            + " M32.4,50.1 L32.9,49.1 33.5,48.4 34.3,48.2 70.8,48.2 71.5,48.4 72.2,49.1 72.6,50.1 72.8,51.2 72.8,53.2"
-            + " 72.6,54.4 72.2,55.4 71.5,56 70.8,56.3 34.3,56.3 33.5,56 32.9,55.4 32.4,54.4 32.3,53.2 32.3,51.2Z"
-            + " M87.9,86.8 L87.4,87.7 86.7,88.5 85.9,89.1 85,89.6 84,89.9 83,90 82,89.9 81,89.6 80.1,89.1 79.3,88.5"
-            + " 78.7,87.7 78.2,86.8 77.9,85.8 77.8,84.8 77.9,83.8 78.2,82.8 78.7,81.9 79.3,81.1 80.1,80.4 81,79.9"
-            + " 82,79.6 83,79.5 84,79.6 85,79.9 85.9,80.4 86.7,81.1 87.4,81.9 87.9,82.8 88.2,83.8 88.3,84.8 88.2,85.8Z")!;
+                + " M32.4,50.1 L32.9,49.1 33.5,48.4 34.3,48.2 70.8,48.2 71.5,48.4 72.2,49.1 72.6,50.1 72.8,51.2 72.8,53.2"
+                + " 72.6,54.4 72.2,55.4 71.5,56 70.8,56.3 34.3,56.3 33.5,56 32.9,55.4 32.4,54.4 32.3,53.2 32.3,51.2Z"
+                + " M87.9,86.8 L87.4,87.7 86.7,88.5 85.9,89.1 85,89.6 84,89.9 83,90 82,89.9 81,89.6 80.1,89.1 79.3,88.5"
+                + " 78.7,87.7 78.2,86.8 77.9,85.8 77.8,84.8 77.9,83.8 78.2,82.8 78.7,81.9 79.3,81.1 80.1,80.4 81,79.9"
+                + " 82,79.6 83,79.5 84,79.6 85,79.9 85.9,80.4 86.7,81.1 87.4,81.9 87.9,82.8 88.2,83.8 88.3,84.8 88.2,85.8Z"
+        )!;
         path.FillType = SKPathFillType.EvenOdd;
         return path;
     }
@@ -350,31 +374,57 @@ public class ExtrusionOutlineTests
             if (inner != null)
             {
                 foreach (Vector2 point in inner.Points)
-                    Assert.That(DistanceToRings(point, outline), Is.InRange(size - Rounding, (4 * size) + Rounding), $"{point} of the flat face");
+                    Assert.That(
+                        DistanceToRings(point, outline),
+                        Is.InRange(size - Rounding, (4 * size) + Rounding),
+                        $"{point} of the flat face"
+                    );
 
                 for (int i = 0; i < inner.Triangles.Length; i += 3)
                 {
-                    Vector2 middle = (inner.Points[inner.Triangles[i]] + inner.Points[inner.Triangles[i + 1]] + inner.Points[inner.Triangles[i + 2]]) / 3;
-                    Assert.That(DistanceToRings(middle, outline), Is.GreaterThan(size - Rounding), $"{middle} inside the flat face");
+                    Vector2 middle =
+                        (
+                            inner.Points[inner.Triangles[i]]
+                            + inner.Points[inner.Triangles[i + 1]]
+                            + inner.Points[inner.Triangles[i + 2]]
+                        ) / 3;
+                    Assert.That(
+                        DistanceToRings(middle, outline),
+                        Is.GreaterThan(size - Rounding),
+                        $"{middle} inside the flat face"
+                    );
                 }
             }
 
-            Assert.That(RingEdges(band), Is.EquivalentTo(inner == null ? RingEdges(outline) : RingEdges(outline).Concat(RingEdges(inner))),
-                "The band's rings are the rings of the two outlines, edge for edge.");
+            Assert.That(
+                RingEdges(band),
+                Is.EquivalentTo(inner == null ? RingEdges(outline) : RingEdges(outline).Concat(RingEdges(inner))),
+                "The band's rings are the rings of the two outlines, edge for edge."
+            );
             Assert.That(bevel.BandRingsAreInner, Has.Length.EqualTo(band.Rings.Length));
             var innerPoints = new HashSet<Vector2>(inner?.Points ?? []);
             for (int r = 0; r < band.Rings.Length; r++)
             {
-                Assert.That(RingPoints(band, r).Select(innerPoints.Contains), Has.All.EqualTo(bevel.BandRingsAreInner[r]),
-                    $"Ring {r} of the band belongs to one outline.");
+                Assert.That(
+                    RingPoints(band, r).Select(innerPoints.Contains),
+                    Has.All.EqualTo(bevel.BandRingsAreInner[r]),
+                    $"Ring {r} of the band belongs to one outline."
+                );
             }
 
             Assert.That(band.Bounds, Is.EqualTo(outline.Bounds));
             double area = TriangleArea(outline);
-            Assert.That(TriangleArea(band) + (inner == null ? 0 : TriangleArea(inner)), Is.EqualTo(area).Within(1e-6 * area),
-                "The band and the flat face cover the outline's area once.");
+            Assert.That(
+                TriangleArea(band) + (inner == null ? 0 : TriangleArea(inner)),
+                Is.EqualTo(area).Within(1e-6 * area),
+                "The band and the flat face cover the outline's area once."
+            );
             for (int i = 0; i < band.Triangles.Length; i += 3)
-                Assert.That(Cross(band, i), Is.Negative, $"Triangle {i / 3} of the band runs counter-clockwise and has an area.");
+                Assert.That(
+                    Cross(band, i),
+                    Is.Negative,
+                    $"Triangle {i / 3} of the band runs counter-clockwise and has an area."
+                );
         }
     }
 
@@ -426,9 +476,15 @@ public class ExtrusionOutlineTests
         using (Assert.EnterMultipleScope())
         {
             // The block's own flat face, with a point a float off its right side where the arm's crease ends.
-            Assert.That(bevel.Inner!.Points.Select(p => (p.X, p.Y)),
-                Is.SupersetOf(new[] { (5f, 5f), (35f, 5f), (35f, 35f), (5f, 35f) }));
-            Assert.That(bevel.Inner.Points.Where(p => !IsOnSquare(p, 5, 35)), Is.Empty, "No point of the flat face lies off the block's.");
+            Assert.That(
+                bevel.Inner!.Points.Select(p => (p.X, p.Y)),
+                Is.SupersetOf(new[] { (5f, 5f), (35f, 5f), (35f, 35f), (5f, 35f) })
+            );
+            Assert.That(
+                bevel.Inner.Points.Where(p => !IsOnSquare(p, 5, 35)),
+                Is.Empty,
+                "No point of the flat face lies off the block's."
+            );
             Assert.That(bevel.Band.Points.Count(p => p.X == 80), Is.EqualTo(2), "The band reaches the arm's end.");
         }
     }
@@ -437,7 +493,8 @@ public class ExtrusionOutlineTests
     internal static bool IsOnSquare(Vector2 point, float low, float high)
     {
         const float Near = 1e-4f;
-        bool across = point.X > low - Near && point.X < high + Near, down = point.Y > low - Near && point.Y < high + Near;
+        bool across = point.X > low - Near && point.X < high + Near,
+            down = point.Y > low - Near && point.Y < high + Near;
         return (across && (Math.Abs(point.Y - low) < Near || Math.Abs(point.Y - high) < Near))
             || (down && (Math.Abs(point.X - low) < Near || Math.Abs(point.X - high) < Near));
     }
@@ -455,10 +512,12 @@ public class ExtrusionOutlineTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(bevel.Inner!.Rings.Select(ring => ring.IsHole), Is.EqualTo(new[] { false }));
-            Assert.That(bevel.Inner.Points.Select(p => (p.X, p.Y)), Is.EquivalentTo(new[]
-            {
-                (5f, 5f), (55f, 5f), (55f, 55f), (5f, 55f), (5f, 45f), (29f, 45f), (29f, 15f), (5f, 15f),
-            }));
+            Assert.That(
+                bevel.Inner.Points.Select(p => (p.X, p.Y)),
+                Is.EquivalentTo(
+                    new[] { (5f, 5f), (55f, 5f), (55f, 55f), (5f, 55f), (5f, 45f), (29f, 45f), (29f, 15f), (5f, 15f) }
+                )
+            );
             // The outline's two rings and the flat face's one all bound the same part of the band.
             Assert.That(bevel.Band.Rings.Select(ring => ring.IsHole), Is.EqualTo(new[] { false, true, true }));
             Assert.That(bevel.BandRingsAreInner.Count(isInner => isInner), Is.EqualTo(1));
@@ -519,9 +578,21 @@ public class ExtrusionOutlineTests
             Assert.That(band, Is.Not.Null);
             Assert.That(innerRings, Is.EqualTo(new[] { false, true }));
             Assert.That(TriangleArea(band!), Is.EqualTo(100 - 36));
-            Assert.That(ExtrusionOutline.CreateBand(square, ExtrusionOutline.Create(touchingPath)!, out _), Is.Null, "A shared point");
-            Assert.That(ExtrusionOutline.CreateBand(square, ExtrusionOutline.Create(aroundPath)!, out _), Is.Null, "Around the outer outline");
-            Assert.That(ExtrusionOutline.CreateBand(square, ExtrusionOutline.Create(besidePath)!, out _), Is.Null, "Beside the outer outline");
+            Assert.That(
+                ExtrusionOutline.CreateBand(square, ExtrusionOutline.Create(touchingPath)!, out _),
+                Is.Null,
+                "A shared point"
+            );
+            Assert.That(
+                ExtrusionOutline.CreateBand(square, ExtrusionOutline.Create(aroundPath)!, out _),
+                Is.Null,
+                "Around the outer outline"
+            );
+            Assert.That(
+                ExtrusionOutline.CreateBand(square, ExtrusionOutline.Create(besidePath)!, out _),
+                Is.Null,
+                "Beside the outer outline"
+            );
         }
     }
 
@@ -532,8 +603,14 @@ public class ExtrusionOutlineTests
         {
             for (int i = 0; i < ring.Count; i++)
             {
-                distance = Math.Min(distance, DistanceToSegment(
-                    point, outline.Points[ring.Start + i], outline.Points[ring.Start + ((i + 1) % ring.Count)]));
+                distance = Math.Min(
+                    distance,
+                    DistanceToSegment(
+                        point,
+                        outline.Points[ring.Start + i],
+                        outline.Points[ring.Start + ((i + 1) % ring.Count)]
+                    )
+                );
             }
         }
 
@@ -638,9 +715,15 @@ public class ExtrusionOutlineTests
         for (int i = 0; i < triangles.Length; i += 3)
         {
             double cross = Cross(outline, i);
-            Vector2 centroid = (outline.Points[triangles[i]] + outline.Points[triangles[i + 1]] + outline.Points[triangles[i + 2]]) / 3;
+            Vector2 centroid =
+                (outline.Points[triangles[i]] + outline.Points[triangles[i + 1]] + outline.Points[triangles[i + 2]])
+                / 3;
             Assert.That(cross, Is.Negative, $"Triangle {i / 3} runs counter-clockwise and has an area.");
-            Assert.That(path.Contains(centroid.X, centroid.Y), Is.True, $"The centroid of triangle {i / 3}, {centroid}, is filled.");
+            Assert.That(
+                path.Contains(centroid.X, centroid.Y),
+                Is.True,
+                $"The centroid of triangle {i / 3}, {centroid}, is filled."
+            );
         }
     }
 
@@ -653,8 +736,11 @@ public class ExtrusionOutlineTests
         {
             Vector2[] points = outline.Points.AsSpan(ring.Start, ring.Count).ToArray();
             Assert.That(points, Has.Length.GreaterThanOrEqualTo(3));
-            Assert.That(Math.Sign(Shoelace(points)), Is.EqualTo(ring.IsHole ? 1 : -1),
-                "Outer rings run counter-clockwise on the canvas and holes clockwise.");
+            Assert.That(
+                Math.Sign(Shoelace(points)),
+                Is.EqualTo(ring.IsHole ? 1 : -1),
+                "Outer rings run counter-clockwise on the canvas and holes clockwise."
+            );
         }
     }
 
@@ -682,7 +768,11 @@ public class ExtrusionOutlineTests
             for (int i = 0; i + 1 < polyline.Length; i++)
             {
                 Vector2 middle = (polyline[i] + polyline[i + 1]) / 2;
-                Assert.That(DistanceToCurve(middle), Is.LessThanOrEqualTo(Tolerance + 1e-4), $"The middle of segment {i}");
+                Assert.That(
+                    DistanceToCurve(middle),
+                    Is.LessThanOrEqualTo(Tolerance + 1e-4),
+                    $"The middle of segment {i}"
+                );
             }
 
             foreach (Vector2 point in sampled)
@@ -704,10 +794,12 @@ public class ExtrusionOutlineTests
                     nearest = i;
             }
 
-            double lo = Math.Max(0, (nearest - 1.0) / samples), hi = Math.Min(1, (nearest + 1.0) / samples);
+            double lo = Math.Max(0, (nearest - 1.0) / samples),
+                hi = Math.Min(1, (nearest + 1.0) / samples);
             for (int i = 0; i < 60; i++)
             {
-                double m1 = lo + (hi - lo) * 0.382, m2 = lo + (hi - lo) * 0.618;
+                double m1 = lo + (hi - lo) * 0.382,
+                    m2 = lo + (hi - lo) * 0.618;
                 if (Vector2.Distance(curve((float)m1), point) < Vector2.Distance(curve((float)m2), point))
                     hi = m2;
                 else

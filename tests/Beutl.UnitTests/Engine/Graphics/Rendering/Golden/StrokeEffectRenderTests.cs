@@ -42,20 +42,33 @@ public class StrokeEffectRenderTests
     // Separate centroids for the white source and the red stroke.
     private static (double wx, double wy, int wn, double rx, double ry, int rn) Centroids(Bitmap bmp)
     {
-        double wx = 0, wy = 0, rx = 0, ry = 0;
-        int wn = 0, rn = 0;
+        double wx = 0,
+            wy = 0,
+            rx = 0,
+            ry = 0;
+        int wn = 0,
+            rn = 0;
         for (int y = 0; y < bmp.Height; y++)
         {
             for (int x = 0; x < bmp.Width; x++)
             {
                 var p = bmp.SKBitmap.GetPixel(x, y);
-                if (p.Red > 150 && p.Green > 150 && p.Blue > 150) { wn++; wx += x; wy += y; }
-                else if (p.Red > 150 && p.Green < 90 && p.Blue < 90) { rn++; rx += x; ry += y; }
+                if (p.Red > 150 && p.Green > 150 && p.Blue > 150)
+                {
+                    wn++;
+                    wx += x;
+                    wy += y;
+                }
+                else if (p.Red > 150 && p.Green < 90 && p.Blue < 90)
+                {
+                    rn++;
+                    rx += x;
+                    ry += y;
+                }
             }
         }
 
-        return (wn == 0 ? 0 : wx / wn, wn == 0 ? 0 : wy / wn, wn,
-                rn == 0 ? 0 : rx / rn, rn == 0 ? 0 : ry / rn, rn);
+        return (wn == 0 ? 0 : wx / wn, wn == 0 ? 0 : wy / wn, wn, rn == 0 ? 0 : rx / rn, rn == 0 ? 0 : ry / rn, rn);
     }
 
     // Only Stroke_PenOffset fails on the old origin rule, which ignored pen.Offset; the other cases pin the contract.
@@ -78,8 +91,10 @@ public class StrokeEffectRenderTests
             Assert.That(wy, Is.EqualTo(Center).Within(3.0), $"source drifted vertically (wy={wy})");
 
             // (2) the stroke moves by Offset sign-correctly: a non-zero offset leads the red centroid in its direction.
-            if (ox > 0) Assert.That(rx, Is.GreaterThan(wx + 5), "stroke did not move right with +offset");
-            if (ox < 0) Assert.That(rx, Is.LessThan(wx - 5), "stroke did not move left with -offset");
+            if (ox > 0)
+                Assert.That(rx, Is.GreaterThan(wx + 5), "stroke did not move right with +offset");
+            if (ox < 0)
+                Assert.That(rx, Is.LessThan(wx - 5), "stroke did not move left with -offset");
         });
     }
 
@@ -108,7 +123,11 @@ public class StrokeEffectRenderTests
     // black background or the white fill.
     private static float[] PenCoverage(Bitmap bitmap)
     {
-        using Bitmap linear = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using Bitmap linear = bitmap.Convert(
+            BitmapColorType.Bgra8888,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         ReadOnlySpan<byte> pixels = linear.GetPixelSpan();
         var coverage = new float[linear.Width * linear.Height];
         for (int i = 0; i < coverage.Length; i++)
@@ -158,8 +177,9 @@ public class StrokeEffectRenderTests
     public void Stroke_on_a_star_reaches_as_far_as_its_own_pen()
     {
         // GeometryShape centres the path's size in the frame from the path's own origin, so the star starts at it.
-        const string Star = "M 57.063 0 L 71.17 40.584 L 114.126 41.459 L 79.888 67.416 L 92.33 108.541 "
-                            + "L 57.063 84 L 21.796 108.541 L 34.238 67.416 L 0 41.459 L 42.956 40.584 Z";
+        const string Star =
+            "M 57.063 0 L 71.17 40.584 L 114.126 41.459 L 79.888 67.416 L 92.33 108.541 "
+            + "L 57.063 84 L 21.796 108.541 L 34.238 67.416 L 0 41.459 L 42.956 40.584 Z";
         static Shape Make()
         {
             var shape = new GeometryShape();
@@ -188,7 +208,10 @@ public class StrokeEffectRenderTests
         static (int Left, int Top, int Right, int Bottom) PenBounds(Bitmap bitmap)
         {
             float[] coverage = PenCoverage(bitmap);
-            int left = bitmap.Width, top = bitmap.Height, right = -1, bottom = -1;
+            int left = bitmap.Width,
+                top = bitmap.Height,
+                right = -1,
+                bottom = -1;
             for (int y = 0; y < bitmap.Height; y++)
             {
                 for (int x = 0; x < bitmap.Width; x++)
@@ -235,8 +258,11 @@ public class StrokeEffectRenderTests
                     worst = i;
             }
 
-            Assert.That(effectCoverage[worst], Is.EqualTo(penCoverage[worst]).Within(2 / 255f),
-                $"pen coverage differs most at ({worst % Frame.Width}, {worst / Frame.Width})");
+            Assert.That(
+                effectCoverage[worst],
+                Is.EqualTo(penCoverage[worst]).Within(2 / 255f),
+                $"pen coverage differs most at ({worst % Frame.Width}, {worst / Frame.Width})"
+            );
         });
     }
 
@@ -293,8 +319,12 @@ public class StrokeEffectRenderTests
 
             using Drawable.Resource fresh = Rounded(30).Shape.ToResource(CompositionContext.Default);
             using Bitmap expected = GoldenImageHarness.RenderAtScale(fresh, Frame, 1f);
-            GoldenImageHarness.AssertByteIdentical(expected, rounded, "rounded corners after square ones",
-                requireVisibleContent: true);
+            GoldenImageHarness.AssertByteIdentical(
+                expected,
+                rounded,
+                "rounded corners after square ones",
+                requireVisibleContent: true
+            );
         });
     }
 

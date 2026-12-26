@@ -8,7 +8,8 @@ internal partial class VersionControlCoordinator
     {
         return RunOnUiThreadAsync(
             () => InspectProjectOpeningCoreAsync(projectFile),
-            () => !_disposed && InspectsOpening(projectFile));
+            () => !_disposed && InspectsOpening(projectFile)
+        );
     }
 
     // Reads the project's files only, so it needs no operation gate, and the disposal stops it.
@@ -20,9 +21,7 @@ internal partial class VersionControlCoordinator
         }
 
         CancellationToken cancellationToken = _lifetimeCancellation.Token;
-        string? markerFile = await ProjectConflictMarkerScanner.FindFirstAsync(
-            projectFile,
-            cancellationToken);
+        string? markerFile = await ProjectConflictMarkerScanner.FindFirstAsync(projectFile, cancellationToken);
         if (markerFile is not null)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -38,8 +37,6 @@ internal partial class VersionControlCoordinator
         EditorWorkspace? owner = _projectService.Sessions.Find(projectFile) is { } session
             ? _editorService.WorkspaceFor(session)
             : null;
-        return owner?.VersionControl is { } tracking
-            ? ReferenceEquals(tracking, this)
-            : _workspace is null;
+        return owner?.VersionControl is { } tracking ? ReferenceEquals(tracking, this) : _workspace is null;
     }
 }

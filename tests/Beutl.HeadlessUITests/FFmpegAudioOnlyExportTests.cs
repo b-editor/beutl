@@ -21,12 +21,17 @@ public sealed class FFmpegAudioOnlyExportTests
         editor.Scene.Duration.Value = MediaTime.FromSeconds(0.2);
         // The preflight rejects a missing source when the export uses it.
         string missingPath = Path.Combine(TestShell.ProjectRoot(editor), "missing.mov");
-        await TestShell.AddElementAsync(editor, () =>
-        {
-            var source = new VideoSource();
-            source.ReadFrom(new Uri(missingPath));
-            return new SourceVideo { Source = { Value = source } };
-        }, MediaTime.Zero, editor.Scene.Duration.Value);
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+            {
+                var source = new VideoSource();
+                source.ReadFrom(new Uri(missingPath));
+                return new SourceVideo { Source = { Value = source } };
+            },
+            MediaTime.Zero,
+            editor.Scene.Duration.Value
+        );
 
         var encoder = new RecordingEncoder();
         using var output = new OutputViewModel(editor);
@@ -57,7 +62,10 @@ public sealed class FFmpegAudioOnlyExportTests
         : FFmpegEncodingControllerProxy(file, new FFmpegEncodingSettings())
     {
         public override async ValueTask Encode(
-            IFrameProvider frameProvider, ISampleProvider sampleProvider, CancellationToken cancellationToken)
+            IFrameProvider frameProvider,
+            ISampleProvider sampleProvider,
+            CancellationToken cancellationToken
+        )
         {
             owner.FrameCount = frameProvider.FrameCount;
             await File.WriteAllTextAsync(OutputFile, "test output", cancellationToken);

@@ -14,11 +14,11 @@ internal static class LoadedToolTabSwap
         ArgumentNullException.ThrowIfNull(editors);
         ArgumentNullException.ThrowIfNull(belongsToExtension);
         Dispatcher.UIThread.VerifyAccess();
-        return new HeldToolTabs(
-        [
-            .. LoadedSceneObjectSwap.SceneEditors(editors.TabItemsOfEveryWindow)
+        return new HeldToolTabs([
+            .. LoadedSceneObjectSwap
+                .SceneEditors(editors.TabItemsOfEveryWindow)
                 .Select(editor => (editor, editor.DockHost.HoldToolTabs(belongsToExtension)))
-                .Where(entry => entry.Item2.Count > 0)
+                .Where(entry => entry.Item2.Count > 0),
         ]);
     }
 
@@ -31,7 +31,8 @@ internal static class LoadedToolTabSwap
         foreach ((EditViewModel editor, IReadOnlyList<HeldToolTab> tabs) in held.Editors)
         {
             // An editor closed in between took its places with it.
-            if (editor.IsDisposingOrDisposed) continue;
+            if (editor.IsDisposingOrDisposed)
+                continue;
             missing.AddRange(editor.DockHost.RestoreToolTabs(tabs));
         }
 

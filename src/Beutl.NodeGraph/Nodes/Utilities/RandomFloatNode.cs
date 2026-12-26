@@ -99,7 +99,10 @@ public partial class RandomInt64Node : GraphNode
     {
         public override void Update(GraphCompositionContext context)
         {
-            Value = Maximum <= Minimum ? Random.Shared.NextInt64(Maximum, Minimum) : Random.Shared.NextInt64(Minimum, Maximum);
+            Value =
+                Maximum <= Minimum
+                    ? Random.Shared.NextInt64(Maximum, Minimum)
+                    : Random.Shared.NextInt64(Minimum, Maximum);
         }
     }
 }

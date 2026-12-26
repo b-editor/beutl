@@ -13,14 +13,22 @@ public sealed class NodeGraphNavigationItem : IDisposable, IJsonSerializable
 {
     internal Lazy<NodeGraphViewModel> _lazyViewModel;
 
-    public NodeGraphNavigationItem(NodeGraphViewModel viewModel, ReadOnlyReactivePropertySlim<string> name, GraphModel nodeGraph)
+    public NodeGraphNavigationItem(
+        NodeGraphViewModel viewModel,
+        ReadOnlyReactivePropertySlim<string> name,
+        GraphModel nodeGraph
+    )
     {
         _lazyViewModel = new Lazy<NodeGraphViewModel>(viewModel);
         Name = name;
         NodeGraph = nodeGraph;
     }
 
-    public NodeGraphNavigationItem(ReadOnlyReactivePropertySlim<string> name, GraphModel nodeGraph, IEditorContext editorContext)
+    public NodeGraphNavigationItem(
+        ReadOnlyReactivePropertySlim<string> name,
+        GraphModel nodeGraph,
+        IEditorContext editorContext
+    )
     {
         NodeGraph = nodeGraph;
         _lazyViewModel = new Lazy<NodeGraphViewModel>(() => new NodeGraphViewModel(NodeGraph, editorContext));
@@ -68,7 +76,8 @@ public sealed class NodeGraphTabViewModel : IPinnableToolContext
         _editorContext = editorContext;
         _pin = new ToolTabPin(Model.Select(model => model != null)).DisposeWith(_disposables);
 
-        Model.CombineWithPrevious()
+        Model
+            .CombineWithPrevious()
             .Subscribe(t =>
             {
                 var oldModel = t.OldValue;
@@ -94,15 +103,18 @@ public sealed class NodeGraphTabViewModel : IPinnableToolContext
                     NodeGraph.Value = new NodeGraphViewModel(newModel, editorContext);
                     var element = newModel.FindHierarchicalParent<Element>();
 
-                    Items.Add(new NodeGraphNavigationItem(
-                        viewModel: NodeGraph.Value,
-                        nodeGraph: newModel,
-                        name: ToolTabHeaderHelper.ObserveElementLabel(element)
-                            .ToReadOnlyReactivePropertySlim()!));
+                    Items.Add(
+                        new NodeGraphNavigationItem(
+                            viewModel: NodeGraph.Value,
+                            nodeGraph: newModel,
+                            name: ToolTabHeaderHelper.ObserveElementLabel(element).ToReadOnlyReactivePropertySlim()!
+                        )
+                    );
 
                     RestoreState(newModel);
                 }
-            }).DisposeWith(_disposables);
+            })
+            .DisposeWith(_disposables);
 
         Header = Model
             .Select(m => ToolTabHeaderHelper.ObserveElementLabel(m?.FindHierarchicalParent<Element>()))
@@ -199,7 +211,8 @@ public sealed class NodeGraphTabViewModel : IPinnableToolContext
             foundItem ??= new NodeGraphNavigationItem(
                 item.Name.GetObservable().ToReadOnlyReactivePropertySlim()!,
                 item,
-                _editorContext);
+                _editorContext
+            );
 
             list.Add(foundItem);
         }
@@ -255,8 +268,7 @@ public sealed class NodeGraphTabViewModel : IPinnableToolContext
             using var stream = new FileStream(viewStateFile, FileMode.Open, FileAccess.Read, FileShare.Read);
             JsonObject json = JsonNode.Parse(stream)!.AsObject();
             Guid? selected = (Guid?)json["Selected"];
-            if (selected.HasValue
-                && model.FindById(selected.Value) is GraphModel selectedModel)
+            if (selected.HasValue && model.FindById(selected.Value) is GraphModel selectedModel)
             {
                 NavigateTo(selectedModel);
             }
@@ -276,9 +288,11 @@ public sealed class NodeGraphTabViewModel : IPinnableToolContext
     public void ReadFromJson(JsonObject json)
     {
         Scene scene = _editorContext.GetRequiredService<Scene>();
-        if (Model.Value == null
+        if (
+            Model.Value == null
             && json.TryGetPropertyValue("ModelId", out JsonNode? idNode)
-            && (idNode as JsonValue)?.TryGetValue(out Guid id) == true)
+            && (idNode as JsonValue)?.TryGetValue(out Guid id) == true
+        )
         {
             Model.Value = scene.FindById(id) as GraphModel;
         }

@@ -18,7 +18,8 @@ public sealed partial class CompositionTemplateCatalog
             ReadString(context.ResolvedProps, "backgroundB", generated.BackgroundB),
             ReadString(context.ResolvedProps, "accent", generated.Accent),
             ReadString(context.ResolvedProps, "secondaryAccent", generated.SecondaryAccent),
-            ReadString(context.ResolvedProps, "foreground", generated.Foreground));
+            ReadString(context.ResolvedProps, "foreground", generated.Foreground)
+        );
     }
 
     internal static Palette GeneratePalette(string seed, int offset)
@@ -63,7 +64,8 @@ public sealed partial class CompositionTemplateCatalog
             HsvHex(backgroundHueB, bgSatB, bgValB),
             HsvHex(accentHue, accentSat, accentVal),
             HsvHex(secondaryHue, secondarySat, secondaryVal),
-            HsvHex(foregroundHue, fgSat, fgVal));
+            HsvHex(foregroundHue, fgSat, fgVal)
+        );
     }
 
     private static double Wrap360(double hue)
@@ -80,7 +82,12 @@ public sealed partial class CompositionTemplateCatalog
 
     private static Color HsvToColor(double hue, double saturation, double value)
     {
-        return new Hsv((float)Wrap360(hue), (float)Math.Clamp(saturation, 0, 100), (float)Math.Clamp(value, 0, 100), 1f).ToColor();
+        return new Hsv(
+            (float)Wrap360(hue),
+            (float)Math.Clamp(saturation, 0, 100),
+            (float)Math.Clamp(value, 0, 100),
+            1f
+        ).ToColor();
     }
 
     private static void SetIfMissing(CompositionContext context, string name, string value)
@@ -96,5 +103,6 @@ public sealed partial class CompositionTemplateCatalog
         string BackgroundB,
         string Accent,
         string SecondaryAccent,
-        string Foreground);
+        string Foreground
+    );
 }

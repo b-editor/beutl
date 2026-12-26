@@ -42,7 +42,8 @@ public sealed class ScanPropertiesCallAnalyzerTests
         "AnalyzerTest",
         [CSharpSyntaxTree.ParseText(Stubs)],
         CompilationReferences.Framework,
-        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+    );
 
     [Test]
     public void TypeWithoutConstructor_IsReportedOnItsName()
@@ -55,7 +56,10 @@ public sealed class ScanPropertiesCallAnalyzerTests
             }
             """;
         Diagnostic diagnostic = Analyze(source).Single();
-        Assert.That(diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan), Is.EqualTo("Example"));
+        Assert.That(
+            diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan),
+            Is.EqualTo("Example")
+        );
         Assert.That(diagnostic.GetMessage(), Does.StartWith("'Example' declares properties"));
     }
 
@@ -156,13 +160,17 @@ public sealed class ScanPropertiesCallAnalyzerTests
         Assert.That(
             compilation.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error),
             Is.Empty,
-            "the test source must compile, or the assertions below prove nothing");
+            "the test source must compile, or the assertions below prove nothing"
+        );
 
-        return [.. compilation
-            .WithAnalyzers([new ScanPropertiesCallAnalyzer()])
-            .GetAnalyzerDiagnosticsAsync()
-            .GetAwaiter()
-            .GetResult()
-            .Where(static d => d.Id == "BESG006")];
+        return
+        [
+            .. compilation
+                .WithAnalyzers([new ScanPropertiesCallAnalyzer()])
+                .GetAnalyzerDiagnosticsAsync()
+                .GetAwaiter()
+                .GetResult()
+                .Where(static d => d.Id == "BESG006"),
+        ];
     }
 }

@@ -45,7 +45,11 @@ public class SceneSettingsLayoutTests
         await WaitForLayout(6);
         async Task WaitForLayout(int channels)
         {
-            for (int attempt = 0; attempt < 200 && editor.Composer.Value.ChannelLayout.ChannelCount != channels; attempt++)
+            for (
+                int attempt = 0;
+                attempt < 200 && editor.Composer.Value.ChannelLayout.ChannelCount != channels;
+                attempt++
+            )
                 await Task.Delay(10);
             Assert.That(editor.Composer.Value.ChannelLayout.ChannelCount, Is.EqualTo(channels));
         }
@@ -111,7 +115,12 @@ public class SceneSettingsLayoutTests
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene-settings-volume");
         using var model = new SceneSettingsTabViewModel(editor);
         var view = new SceneSettingsTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 420, Height = 480 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 420,
+            Height = 480,
+        };
         try
         {
             window.Show();
@@ -155,7 +164,7 @@ public class SceneSettingsLayoutTests
             Content = view,
             Width = width,
             Height = height,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -228,7 +237,9 @@ public class SceneSettingsLayoutTests
                 button.Focus(NavigationMethod.Tab);
                 HeadlessTestHelpers.Render();
                 AssertInViewport(button, scroll);
-                Point point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+                Point point = button
+                    .TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!
+                    .Value;
                 window.MouseMove(point);
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
@@ -254,7 +265,7 @@ public class SceneSettingsLayoutTests
             Content = view,
             Width = 220,
             Height = 160,
-            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark
+            RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark,
         };
         try
         {
@@ -285,9 +296,9 @@ public class SceneSettingsLayoutTests
         }
     }
 
-    private static bool IsInViewport(Control control, ScrollViewer scroll)
-        => control.TranslatePoint(default, scroll) is { Y: >= 0 } topLeft
-           && topLeft.Y + control.Bounds.Height <= scroll.Viewport.Height;
+    private static bool IsInViewport(Control control, ScrollViewer scroll) =>
+        control.TranslatePoint(default, scroll) is { Y: >= 0 } topLeft
+        && topLeft.Y + control.Bounds.Height <= scroll.Viewport.Height;
 
     private static void AssertInViewport(Control control, ScrollViewer scroll)
     {
@@ -303,7 +314,8 @@ public class SceneSettingsLayoutTests
 
     private static void Capture(Window window, string name)
     {
-        if (Environment.GetEnvironmentVariable("BEUTL_SCENE_SETTINGS_CAPTURE") is not { Length: > 0 } directory) return;
+        if (Environment.GetEnvironmentVariable("BEUTL_SCENE_SETTINGS_CAPTURE") is not { Length: > 0 } directory)
+            return;
         Directory.CreateDirectory(directory);
         using var image = window.CaptureRenderedFrame();
         image?.Save(Path.Combine(directory, $"{name}.png"), PngBitmapEncoderOptions.Default);

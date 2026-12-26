@@ -11,12 +11,19 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 // submenu does not change what the selection acts on.
 internal static class TimelineSelectionMenu
 {
-    public static void Populate(FAMenuFlyoutSubItem menu, TimelineTabViewModel timeline,
-        MediaTime time, int layer, Element? reference = null)
+    public static void Populate(
+        FAMenuFlyoutSubItem menu,
+        TimelineTabViewModel timeline,
+        MediaTime time,
+        int layer,
+        Element? reference = null
+    )
     {
         menu.Items.Clear();
-        Add(Strings.SelectAll, timeline.SelectAll).InputGesture =
-            GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), "timeline.selectAll");
+        Add(Strings.SelectAll, timeline.SelectAll).InputGesture = GetCommandGestureExtension.GetKeyGesture(
+            typeof(TimelineTabExtension),
+            "timeline.selectAll"
+        );
         menu.Items.Add(new FAMenuFlyoutSeparator());
 
         AddSelection(Strings.SelectLinkedElements, SelectionKind.Group).IsEnabled = timeline.CanSelectGroup(reference);
@@ -33,11 +40,13 @@ internal static class TimelineSelectionMenu
         menu.Items.Add(new FAMenuFlyoutSeparator());
 
         AddSelection(Strings.InvertSelection, SelectionKind.Invert);
-        Add(Strings.DeselectAll, timeline.ClearSelected).InputGesture =
-            GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), "timeline.deselectAll");
+        Add(Strings.DeselectAll, timeline.ClearSelected).InputGesture = GetCommandGestureExtension.GetKeyGesture(
+            typeof(TimelineTabExtension),
+            "timeline.deselectAll"
+        );
 
-        FAMenuFlyoutItem AddSelection(string text, SelectionKind kind)
-            => Add(text, () => timeline.SelectElements(kind, time, layer, reference));
+        FAMenuFlyoutItem AddSelection(string text, SelectionKind kind) =>
+            Add(text, () => timeline.SelectElements(kind, time, layer, reference));
 
         FAMenuFlyoutItem Add(string text, Action select)
         {

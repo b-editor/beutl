@@ -14,26 +14,35 @@ public sealed class ExportVideoEncoderSettingsTests
     public async Task Mcp_binding_accepts_encoder_option_and_container_option_objects()
     {
         string workspace = TestWorkspace.CreateDirectory();
-        await using InProcessAgentToolkitServer server =
-            await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
-        CallToolResult create = await server.Client.CallToolAsync("create_project", new Dictionary<string, object?>
-        {
-            ["path"] = Path.Combine(workspace, "bound.bep"),
-            ["width"] = 320,
-            ["height"] = 180,
-            ["frameRate"] = 30,
-            ["duration"] = "00:00:01",
-        });
-        Assert.That(string.Join("\n", create.Content.OfType<TextContentBlock>().Select(block => block.Text)),
-            Does.Contain("\"isSuccess\":true"));
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory()
+        );
+        CallToolResult create = await server.Client.CallToolAsync(
+            "create_project",
+            new Dictionary<string, object?>
+            {
+                ["path"] = Path.Combine(workspace, "bound.bep"),
+                ["width"] = 320,
+                ["height"] = 180,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:01",
+            }
+        );
+        Assert.That(
+            string.Join("\n", create.Content.OfType<TextContentBlock>().Select(block => block.Text)),
+            Does.Contain("\"isSuccess\":true")
+        );
 
-        CallToolResult result = await server.Client.CallToolAsync("export_video", new Dictionary<string, object?>
-        {
-            ["outputPath"] = Path.Combine(workspace, "bound.mp4"),
-            ["crf"] = 23,
-            ["encoderOptions"] = new Dictionary<string, string> { ["crf"] = "20" },
-            ["containerOptions"] = new Dictionary<string, string> { ["movflags"] = "+faststart" },
-        });
+        CallToolResult result = await server.Client.CallToolAsync(
+            "export_video",
+            new Dictionary<string, object?>
+            {
+                ["outputPath"] = Path.Combine(workspace, "bound.mp4"),
+                ["crf"] = 23,
+                ["encoderOptions"] = new Dictionary<string, string> { ["crf"] = "20" },
+                ["containerOptions"] = new Dictionary<string, string> { ["movflags"] = "+faststart" },
+            }
+        );
         string text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
 
         Assert.Multiple(() =>
@@ -64,9 +73,10 @@ public sealed class ExportVideoEncoderSettingsTests
         });
     }
 
-    private static Scene CreateScene(string directory) => new(320, 180, "encoder-settings")
-    {
-        Uri = new Uri(Path.Combine(directory, "encoder-settings.scene")),
-        Duration = { Value = MediaTime.FromSeconds(1) },
-    };
+    private static Scene CreateScene(string directory) =>
+        new(320, 180, "encoder-settings")
+        {
+            Uri = new Uri(Path.Combine(directory, "encoder-settings.scene")),
+            Duration = { Value = MediaTime.FromSeconds(1) },
+        };
 }

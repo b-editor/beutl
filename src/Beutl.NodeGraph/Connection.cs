@@ -53,21 +53,27 @@ public sealed partial class Connection : Hierarchical
     public void Disconnect()
     {
         HasFailedPicture = false;
-        if (Output.Value.Value is IOutputPort outputNodePort) outputNodePort.NotifyDisconnected(this);
-        if (Input.Value.Value is IInputPort inputNodePort) inputNodePort.NotifyDisconnected(this);
+        if (Output.Value.Value is IOutputPort outputNodePort)
+            outputNodePort.NotifyDisconnected(this);
+        if (Input.Value.Value is IInputPort inputNodePort)
+            inputNodePort.NotifyDisconnected(this);
         Status.Value = ConnectionStatus.Disconnected;
     }
 
     private sealed class EndpointProperty(Connection owner, bool input)
-        : ValueOnlyProperty<Reference<NodeMember>>(default), IProperty
+        : ValueOnlyProperty<Reference<NodeMember>>(default),
+            IProperty
     {
         void IProperty.DeserializeValue(ICoreSerializationContext context)
         {
             var json = context as JsonSerializationContext;
-            if (json?.TryGetPreservedValue(Name, ValueType, out _, allowCollections: true) == true) return;
-            if (context.GetValue<Optional<Reference<NodeMember>>>(Name) is not { HasValue: true, Value: var reference }) return;
+            if (json?.TryGetPreservedValue(Name, ValueType, out _, allowCollections: true) == true)
+                return;
+            if (context.GetValue<Optional<Reference<NodeMember>>>(Name) is not { HasValue: true, Value: var reference })
+                return;
             Value = reference;
-            if (reference.IsNull) return;
+            if (reference.IsNull)
+                return;
 
             if (json != null)
                 json.Resolve(reference.Id, ResolveEndpoint, CanResolve);
@@ -76,8 +82,8 @@ public sealed partial class Connection : Hierarchical
 
             // Both lists have attached by the time the context resolves references. A saved fallback
             // endpoint can share an Id with a real port belonging to a different connection.
-            bool CanResolve()
-                => owner.HierarchicalParent is not GraphModel graph || graph.FindSavedFallbackPort(owner, input) == null;
+            bool CanResolve() =>
+                owner.HierarchicalParent is not GraphModel graph || graph.FindSavedFallbackPort(owner, input) == null;
 
             void ResolveEndpoint(ICoreSerializable resolved)
             {

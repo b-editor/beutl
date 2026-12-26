@@ -2,8 +2,8 @@
 
 public static class ProxyStateTransitions
 {
-    public static bool IsLegal(ProxyState from, ProxyState to)
-        => (from, to) switch
+    public static bool IsLegal(ProxyState from, ProxyState to) =>
+        (from, to) switch
         {
             (ProxyState.None, ProxyState.Generating) => true,
             (ProxyState.Generating, ProxyState.Ready) => true,
@@ -17,6 +17,6 @@ public static class ProxyStateTransitions
             (ProxyState.Failed, ProxyState.Generating) => true,
             (ProxyState.Failed, ProxyState.None) => true,
             (ProxyState.Partial, ProxyState.None) => true,
-            _ => false
+            _ => false,
         };
 }

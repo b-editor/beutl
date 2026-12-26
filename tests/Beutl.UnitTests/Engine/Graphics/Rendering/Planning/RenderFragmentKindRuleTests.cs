@@ -24,8 +24,8 @@ public sealed class RenderFragmentKindRuleTests
         Assert.That(() => Create((RenderFragmentKind)byte.MaxValue), Throws.InvalidOperationException);
     }
 
-    private static RenderFragmentReference Create(RenderFragmentKind kind)
-        => new(
+    private static RenderFragmentReference Create(RenderFragmentKind kind) =>
+        new(
             kind,
             new Rect(0, 0, 10, 10),
             EffectiveScale.At(1),
@@ -36,5 +36,6 @@ public sealed class RenderFragmentKindRuleTests
             hasOpaqueExternalWork: false,
             inputs: [],
             payload: null,
-            hitTest: RenderFragmentHitTest.None);
+            hitTest: RenderFragmentHitTest.None
+        );
 }

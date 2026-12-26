@@ -29,8 +29,7 @@ internal static class ColorMatrixShader
 
     private const string OffsetUniformName = "colorOffset";
 
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform float4x4 colorMatrix;
         uniform float4 colorOffset;
 
@@ -46,8 +45,7 @@ internal static class ColorMatrixShader
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
 
     /// <summary>Builds the shared color-matrix stage from a Skia-layout 4x5 color matrix.</summary>
     /// <param name="matrix">
@@ -63,7 +61,8 @@ internal static class ColorMatrixShader
         {
             throw new ArgumentException(
                 $"A Skia color matrix requires exactly {SkiaColorMatrixLength} values.",
-                nameof(matrix));
+                nameof(matrix)
+            );
         }
 
         // The row-major 4x5 array splits into a 4x4 multiplier and its fifth translation column. SkSL reads a
@@ -79,12 +78,10 @@ internal static class ColorMatrixShader
             offset[row] = matrix[(row * 5) + 4];
         }
 
-        return ShaderDescription.CurrentPixel(
-            s_shaderSource,
-            bindings =>
-            {
-                bindings.Uniform(MatrixUniformName, multiplier);
-                bindings.Uniform(OffsetUniformName, offset);
-            });
+        return ShaderDescription.CurrentPixel(s_shaderSource, bindings =>
+        {
+            bindings.Uniform(MatrixUniformName, multiplier);
+            bindings.Uniform(OffsetUniformName, offset);
+        });
     }
 }

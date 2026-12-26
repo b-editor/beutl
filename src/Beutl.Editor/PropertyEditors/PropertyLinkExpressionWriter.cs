@@ -22,7 +22,11 @@ internal sealed class PropertyLinkExpressionWriter<TValue> : PropertyLinkExpress
     private readonly HistoryManager? _history;
 
     public PropertyLinkExpressionWriter(
-        IExpressionPropertyAdapter<TValue> adapter, Element? element, Scene? scene, HistoryManager? history)
+        IExpressionPropertyAdapter<TValue> adapter,
+        Element? element,
+        Scene? scene,
+        HistoryManager? history
+    )
     {
         _adapter = adapter;
         _current = adapter.Expression;
@@ -33,8 +37,16 @@ internal sealed class PropertyLinkExpressionWriter<TValue> : PropertyLinkExpress
 
     public override bool TrySet(string expressionString, [NotNullWhen(false)] out string? error)
     {
-        if (!CanSetExpression(out error)) return false;
-        if (!PropertyEditorViewModel<TValue>.TryParseExpression(_current, expressionString, out IExpression<TValue>? expression, out error))
+        if (!CanSetExpression(out error))
+            return false;
+        if (
+            !PropertyEditorViewModel<TValue>.TryParseExpression(
+                _current,
+                expressionString,
+                out IExpression<TValue>? expression,
+                out error
+            )
+        )
             return false;
 
         _adapter.Expression = expression;
@@ -58,7 +70,15 @@ internal sealed class PropertyLinkExpressionWriter<TValue> : PropertyLinkExpress
         // The kept value and animation must not still hold what could not be loaded, or the element stays protected
         // and saving drops the link.
         object? animation = (_adapter as IAnimatablePropertyAdapter)?.Animation;
-        if (ElementEditability.CanReplace(_element, null, new object?[] { _adapter.GetValue(), animation }, _adapter, _scene))
+        if (
+            ElementEditability.CanReplace(
+                _element,
+                null,
+                new object?[] { _adapter.GetValue(), animation },
+                _adapter,
+                _scene
+            )
+        )
         {
             error = null;
             return true;

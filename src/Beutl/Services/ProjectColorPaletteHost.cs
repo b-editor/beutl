@@ -17,6 +17,7 @@ internal sealed class ProjectColorPaletteHost : IProjectColorPaletteHost
     private readonly ILogger _logger = Log.CreateLogger<ProjectColorPaletteHost>();
     private readonly Func<IProjectFileWriteLease?> _beginWrite;
     private readonly Action<string, ImmutableArray<ColorPalette>> _store;
+
     // The project's palette file, or null while the project is not loaded.
     private string? _path;
     private readonly INotificationService _notifications;
@@ -24,15 +25,20 @@ internal sealed class ProjectColorPaletteHost : IProjectColorPaletteHost
 
     // Follows the loaded model of the workspace's project, and writes under the workspace's admission.
     public ProjectColorPaletteHost(EditorWorkspace workspace)
-        : this(workspace.Project, workspace.TryBeginProjectFileWrite, ProjectColorPaletteFile.Write, workspace.Owner.AppServices.GetRequiredService<INotificationService>())
-    {
-    }
+        : this(
+            workspace.Project,
+            workspace.TryBeginProjectFileWrite,
+            ProjectColorPaletteFile.Write,
+            workspace.Owner.AppServices.GetRequiredService<INotificationService>()
+        ) { }
 
     // A test seam for the project to follow, the write admission and the write itself.
     internal ProjectColorPaletteHost(
         IObservable<Project?> currentProject,
         Func<IProjectFileWriteLease?> beginWrite,
-        Action<string, ImmutableArray<ColorPalette>> store, INotificationService notifications)
+        Action<string, ImmutableArray<ColorPalette>> store,
+        INotificationService notifications
+    )
     {
         _beginWrite = beginWrite;
         _store = store;
@@ -103,7 +109,10 @@ internal sealed class ProjectColorPaletteHost : IProjectColorPaletteHost
             _palettes = ProjectColorPaletteFile.Read(_path, out bool canWrite);
             if (!canWrite)
             {
-                _logger.LogWarning("The project's color palette file {Path} cannot be read, so it is left as it is.", _path);
+                _logger.LogWarning(
+                    "The project's color palette file {Path} cannot be read, so it is left as it is.",
+                    _path
+                );
             }
         }
 

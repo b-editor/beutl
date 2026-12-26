@@ -51,7 +51,8 @@ internal sealed class CombineHistoryJournal
         if (journal is null || journal.Version != 1)
         {
             throw new InvalidOperationException(
-                $"The combine journal '{path}' cannot be read by this version of Beutl.");
+                $"The combine journal '{path}' cannot be read by this version of Beutl."
+            );
         }
 
         journal.Rewrites = new Dictionary<string, string>(journal.Rewrites, StringComparer.Ordinal);
@@ -64,8 +65,7 @@ internal sealed class CombineHistoryJournal
         string temporary = path + ".tmp";
         await using (FileStream stream = File.Create(temporary))
         {
-            await JsonSerializer.SerializeAsync(stream, this, s_options, CancellationToken.None)
-                .ConfigureAwait(false);
+            await JsonSerializer.SerializeAsync(stream, this, s_options, CancellationToken.None).ConfigureAwait(false);
         }
 
         File.Move(temporary, path, overwrite: true);

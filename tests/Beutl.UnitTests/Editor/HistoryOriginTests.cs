@@ -37,11 +37,14 @@ public sealed class HistoryOriginTests
 
         using (HistoryOriginScope.Enter(agent))
         {
-            manager.ExecuteInTransaction(() =>
-            {
-                value = 2;
-                manager.Record(() => value = 2, () => value = 1);
-            }, "Agent edit");
+            manager.ExecuteInTransaction(
+                () =>
+                {
+                    value = 2;
+                    manager.Record(() => value = 2, () => value = 1);
+                },
+                "Agent edit"
+            );
         }
 
         HistoryTransaction[] transactions = manager.GetUndoTransactionsSnapshot();
@@ -49,7 +52,11 @@ public sealed class HistoryOriginTests
         {
             Assert.That(value, Is.EqualTo(2));
             Assert.That(transactions, Has.Length.EqualTo(2));
-            Assert.That(transactions[0].Origin, Is.EqualTo(HistoryOrigin.User), "A pending user edit must not become the agent's.");
+            Assert.That(
+                transactions[0].Origin,
+                Is.EqualTo(HistoryOrigin.User),
+                "A pending user edit must not become the agent's."
+            );
             Assert.That(transactions[1].Origin, Is.EqualTo(agent));
         });
     }
@@ -72,8 +79,11 @@ public sealed class HistoryOriginTests
         Assert.Multiple(() =>
         {
             Assert.That(transactions, Has.Length.EqualTo(2));
-            Assert.That(transactions[0].Origin, Is.EqualTo(HistoryOrigin.User),
-                "A flushed debounce belongs to the user, not to the agent that flushed it.");
+            Assert.That(
+                transactions[0].Origin,
+                Is.EqualTo(HistoryOrigin.User),
+                "A flushed debounce belongs to the user, not to the agent that flushed it."
+            );
             Assert.That(transactions[0].DisplayName, Is.EqualTo("User debounce"));
             Assert.That(transactions[1].Origin, Is.EqualTo(agent));
             Assert.That(transactions[1].DisplayName, Is.EqualTo("Agent edit"));
@@ -118,8 +128,11 @@ public sealed class HistoryOriginTests
         Assert.Multiple(() =>
         {
             Assert.That(transactions, Has.Length.EqualTo(3));
-            Assert.That(transactions[0].DisplayName, Is.EqualTo("Timeline drag"),
-                "The yielding session's older edit must stay below the pending one.");
+            Assert.That(
+                transactions[0].DisplayName,
+                Is.EqualTo("Timeline drag"),
+                "The yielding session's older edit must stay below the pending one."
+            );
             Assert.That(transactions[0].Origin, Is.EqualTo(HistoryOrigin.User));
             Assert.That(transactions[1].Origin, Is.EqualTo(HistoryOrigin.User));
             Assert.That(transactions[2].DisplayName, Is.EqualTo("Agent edit"));
@@ -176,25 +189,23 @@ public sealed class HistoryOriginTests
     public void Snapshots_return_undo_oldest_first_and_redo_next_to_redo_first()
     {
         using var manager = new HistoryManager(_sequenceGenerator);
-        long[] commits =
-        [
-            Commit(manager, "First"),
-            Commit(manager, "Second"),
-            Commit(manager, "Third")
-        ];
+        long[] commits = [Commit(manager, "First"), Commit(manager, "Second"), Commit(manager, "Third")];
 
-        Assert.That(manager.GetUndoTransactionsSnapshot().Select(transaction => transaction.Id),
-            Is.EqualTo(commits));
+        Assert.That(manager.GetUndoTransactionsSnapshot().Select(transaction => transaction.Id), Is.EqualTo(commits));
 
         Assert.That(manager.Undo(), Is.True);
         Assert.That(manager.Undo(), Is.True);
 
         Assert.Multiple(() =>
         {
-            Assert.That(manager.GetUndoTransactionsSnapshot().Select(transaction => transaction.Id),
-                Is.EqualTo(new[] { commits[0] }));
-            Assert.That(manager.GetRedoTransactionsSnapshot().Select(transaction => transaction.Id),
-                Is.EqualTo(new[] { commits[1], commits[2] }));
+            Assert.That(
+                manager.GetUndoTransactionsSnapshot().Select(transaction => transaction.Id),
+                Is.EqualTo(new[] { commits[0] })
+            );
+            Assert.That(
+                manager.GetRedoTransactionsSnapshot().Select(transaction => transaction.Id),
+                Is.EqualTo(new[] { commits[1], commits[2] })
+            );
         });
     }
 
@@ -235,15 +246,31 @@ public sealed class HistoryOriginTests
             Assert.That(client.IsSameActor(HistoryOrigin.ForExternalMcp("client-1", "Other name")), Is.True);
             Assert.That(client.IsSameActor(HistoryOrigin.ForExternalMcp("client-2")), Is.False);
             // A client that identifies itself by id never matches one that only shares its display name.
-            Assert.That(HistoryOrigin.ForExternalMcp(clientName: "Claude")
-                .IsSameActor(HistoryOrigin.ForExternalMcp("client-x", "Claude")), Is.False);
-            Assert.That(HistoryOrigin.ForExternalMcp("client-x", "Claude")
-                .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Claude")), Is.False);
+            Assert.That(
+                HistoryOrigin
+                    .ForExternalMcp(clientName: "Claude")
+                    .IsSameActor(HistoryOrigin.ForExternalMcp("client-x", "Claude")),
+                Is.False
+            );
+            Assert.That(
+                HistoryOrigin
+                    .ForExternalMcp("client-x", "Claude")
+                    .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Claude")),
+                Is.False
+            );
             // Clients without an ID fall back to the shared display name when both name themselves.
-            Assert.That(HistoryOrigin.ForExternalMcp(clientName: "Claude")
-                .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Claude")), Is.True);
-            Assert.That(HistoryOrigin.ForExternalMcp(clientName: "Claude")
-                .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Other")), Is.False);
+            Assert.That(
+                HistoryOrigin
+                    .ForExternalMcp(clientName: "Claude")
+                    .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Claude")),
+                Is.True
+            );
+            Assert.That(
+                HistoryOrigin
+                    .ForExternalMcp(clientName: "Claude")
+                    .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Other")),
+                Is.False
+            );
             // Anonymous direct HTTP clients are one actor.
             Assert.That(HistoryOrigin.ForExternalMcp().IsSameActor(HistoryOrigin.ForExternalMcp("", "")), Is.True);
             Assert.That(HistoryOrigin.ForExternalMcp().IsSameActor(client), Is.False);
@@ -256,13 +283,24 @@ public sealed class HistoryOriginTests
         Assert.Multiple(() =>
         {
             Assert.That(HistoryOrigin.ForFileSession("a").IsSameActor(HistoryOrigin.ForFileSession("a")), Is.True);
-            Assert.That(HistoryOrigin.ForFileSession("a").IsSameActor(HistoryOrigin.ForFileSession("a", "client", "Client")), Is.False,
-                "A client that identifies itself is not the anonymous session actor.");
-            Assert.That(HistoryOrigin.ForFileSession("a", "client", "Client")
-                .IsSameActor(HistoryOrigin.ForFileSession("a", "client", "Client")), Is.True);
-            Assert.That(HistoryOrigin.ForFileSession("a", "client-1")
-                .IsSameActor(HistoryOrigin.ForFileSession("a", "client-2")), Is.False,
-                "Two MCP clients sharing a file session are distinct actors.");
+            Assert.That(
+                HistoryOrigin.ForFileSession("a").IsSameActor(HistoryOrigin.ForFileSession("a", "client", "Client")),
+                Is.False,
+                "A client that identifies itself is not the anonymous session actor."
+            );
+            Assert.That(
+                HistoryOrigin
+                    .ForFileSession("a", "client", "Client")
+                    .IsSameActor(HistoryOrigin.ForFileSession("a", "client", "Client")),
+                Is.True
+            );
+            Assert.That(
+                HistoryOrigin
+                    .ForFileSession("a", "client-1")
+                    .IsSameActor(HistoryOrigin.ForFileSession("a", "client-2")),
+                Is.False,
+                "Two MCP clients sharing a file session are distinct actors."
+            );
             Assert.That(HistoryOrigin.ForFileSession("a").IsSameActor(HistoryOrigin.ForFileSession("b")), Is.False);
         });
     }
@@ -277,15 +315,21 @@ public sealed class HistoryOriginTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(() =>
-            {
-                using (session.Enter())
-                using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(Guid.NewGuid())))
-                    manager.Record(() => { }, () => { });
-            }, Throws.InvalidOperationException);
+            Assert.That(
+                () =>
+                {
+                    using (session.Enter())
+                    using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(Guid.NewGuid())))
+                        manager.Record(() => { }, () => { });
+                },
+                Throws.InvalidOperationException
+            );
             Assert.That(session.Transaction.Origin, Is.EqualTo(HistoryOrigin.User));
-            Assert.That(session.Transaction.OperationCount, Is.EqualTo(1),
-                "The rejected write must not join the gesture's transaction.");
+            Assert.That(
+                session.Transaction.OperationCount,
+                Is.EqualTo(1),
+                "The rejected write must not join the gesture's transaction."
+            );
             Assert.That(manager.IsEditing, Is.True);
         });
     }
@@ -305,10 +349,15 @@ public sealed class HistoryOriginTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(manager.GetUndoTransactionsSnapshot().Select(transaction => transaction.Origin),
-                Is.EqualTo(new[] { HistoryOrigin.User, HistoryOrigin.User }));
-            Assert.That(manager.GetLastCommittedSequence(agent), Is.EqualTo(agentCommitSequence),
-                "The boundary remains after the agent's transaction leaves the undo stack.");
+            Assert.That(
+                manager.GetUndoTransactionsSnapshot().Select(transaction => transaction.Origin),
+                Is.EqualTo(new[] { HistoryOrigin.User, HistoryOrigin.User })
+            );
+            Assert.That(
+                manager.GetLastCommittedSequence(agent),
+                Is.EqualTo(agentCommitSequence),
+                "The boundary remains after the agent's transaction leaves the undo stack."
+            );
             Assert.That(manager.GetLastCommittedSequence(HistoryOrigin.ForAgentTurn(Guid.NewGuid())), Is.Null);
         });
     }
@@ -330,15 +379,19 @@ public sealed class HistoryOriginTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(snapshot.Undo.Select(transaction => transaction.DisplayName),
-                Is.EqualTo(new[] { "User setup", "Agent edit", "User after" }));
+            Assert.That(
+                snapshot.Undo.Select(transaction => transaction.DisplayName),
+                Is.EqualTo(new[] { "User setup", "Agent edit", "User after" })
+            );
             Assert.That(snapshot.Redo, Is.Empty);
             Assert.That(snapshot.LastSelfUndoIndex, Is.EqualTo(1));
             Assert.That(snapshot.LastCommittedSelfSequence, Is.EqualTo(agentSequence));
             Assert.That(snapshot.UndoneSelfEditsCount, Is.Zero);
-            Assert.That(snapshot.OutsideEdits.Select(edit => (edit.Transaction.DisplayName, edit.IsPending)),
+            Assert.That(
+                snapshot.OutsideEdits.Select(edit => (edit.Transaction.DisplayName, edit.IsPending)),
                 Is.EqualTo(new (string?, bool)[] { ("User after", false), (null, true) }),
-                "Only edits after the caller's boundary are outside work, and pending work still counts.");
+                "Only edits after the caller's boundary are outside work, and pending work still counts."
+            );
         });
 
         HistoryOutsideEditsSnapshot anonymous = manager.CaptureOutsideEditsSnapshot(null);
@@ -347,8 +400,11 @@ public sealed class HistoryOriginTests
             Assert.That(anonymous.LastSelfUndoIndex, Is.EqualTo(-1));
             Assert.That(anonymous.LastCommittedSelfSequence, Is.Null);
             Assert.That(anonymous.UndoneSelfEditsCount, Is.Zero);
-            Assert.That(anonymous.OutsideEdits, Has.Length.EqualTo(4),
-                "Without an actor every committed and pending edit is outside work.");
+            Assert.That(
+                anonymous.OutsideEdits,
+                Has.Length.EqualTo(4),
+                "Without an actor every committed and pending edit is outside work."
+            );
         });
     }
 
@@ -371,17 +427,23 @@ public sealed class HistoryOriginTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(snapshot.Undo.Select(transaction => transaction.DisplayName),
-                Is.EqualTo(new[] { "Agent first" }));
+            Assert.That(
+                snapshot.Undo.Select(transaction => transaction.DisplayName),
+                Is.EqualTo(new[] { "Agent first" })
+            );
             Assert.That(snapshot.Redo, Has.Length.EqualTo(1));
-            Assert.That(snapshot.LastSelfUndoIndex, Is.EqualTo(0),
-                "The older self-edit survives on the undo stack.");
-            Assert.That(snapshot.LastCommittedSelfSequence, Is.EqualTo(lastAgentSequence),
-                "The undone self-edit still holds the commit-order boundary.");
+            Assert.That(snapshot.LastSelfUndoIndex, Is.EqualTo(0), "The older self-edit survives on the undo stack.");
+            Assert.That(
+                snapshot.LastCommittedSelfSequence,
+                Is.EqualTo(lastAgentSequence),
+                "The undone self-edit still holds the commit-order boundary."
+            );
             Assert.That(snapshot.UndoneSelfEditsCount, Is.EqualTo(1));
-            Assert.That(snapshot.OutsideEdits.Select(edit => (edit.IsPending, edit.Transaction.Origin.Kind)),
+            Assert.That(
+                snapshot.OutsideEdits.Select(edit => (edit.IsPending, edit.Transaction.Origin.Kind)),
                 Is.EqualTo(new[] { (true, HistoryOriginKind.User) }),
-                "The pending user edit is the only edit made after the caller's last commit.");
+                "The pending user edit is the only edit made after the caller's last commit."
+            );
         });
     }
 
@@ -397,15 +459,17 @@ public sealed class HistoryOriginTests
         manager.Record(() => value = 1, () => value = 0);
 
         bool observerRan = false;
-        var (subscription, _, _) = manager.SubscribeEntries((_, args) =>
-        {
-            if (observerRan || args.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add)
-                return;
-            observerRan = true;
-            // Synchronous observer mutates 2 -> 3 while the previous user entry is being published.
-            value = 3;
-            manager.Record(() => value = 3, () => value = 2);
-        });
+        var (subscription, _, _) = manager.SubscribeEntries(
+            (_, args) =>
+            {
+                if (observerRan || args.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+                    return;
+                observerRan = true;
+                // Synchronous observer mutates 2 -> 3 while the previous user entry is being published.
+                value = 3;
+                manager.Record(() => value = 3, () => value = 2);
+            }
+        );
 
         using (subscription)
         using (HistoryOriginScope.Enter(agent))
@@ -441,13 +505,15 @@ public sealed class HistoryOriginTests
         using var manager = new HistoryManager(_sequenceGenerator);
         var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
         bool observerRan = false;
-        var (subscription, _, _) = manager.SubscribeEntries((_, args) =>
-        {
-            if (observerRan || args.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add)
-                return;
-            observerRan = true;
-            manager.Record(() => { }, () => { });
-        });
+        var (subscription, _, _) = manager.SubscribeEntries(
+            (_, args) =>
+            {
+                if (observerRan || args.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+                    return;
+                observerRan = true;
+                manager.Record(() => { }, () => { });
+            }
+        );
 
         using (subscription)
         using (HistoryOriginScope.Enter(agent))
@@ -462,8 +528,11 @@ public sealed class HistoryOriginTests
             Assert.That(observerRan, Is.True);
             Assert.That(transactions, Has.Length.EqualTo(2));
             Assert.That(transactions[0].Origin, Is.EqualTo(agent));
-            Assert.That(transactions[1].Origin, Is.EqualTo(agent),
-                "An operation recorded during final isolated publication must not fall back to User.");
+            Assert.That(
+                transactions[1].Origin,
+                Is.EqualTo(agent),
+                "An operation recorded during final isolated publication must not fall back to User."
+            );
         });
     }
 
@@ -491,13 +560,13 @@ public sealed class HistoryOriginTests
         return manager.GetUndoTransactionsSnapshot()[^1].Id;
     }
 
-    private static HistoryOrigin Create(HistoryOriginKind kind)
-        => kind switch
+    private static HistoryOrigin Create(HistoryOriginKind kind) =>
+        kind switch
         {
             HistoryOriginKind.User => HistoryOrigin.User,
             HistoryOriginKind.AgentTurn => HistoryOrigin.ForAgentTurn(s_threadId),
             HistoryOriginKind.ExternalMcp => HistoryOrigin.ForExternalMcp("shared"),
             HistoryOriginKind.FileSession => HistoryOrigin.ForFileSession("shared"),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
 }

@@ -28,7 +28,8 @@ public sealed partial class MainView
 
         Notifications.ShowInformation(
             Strings.Result,
-            $"{Strings.ElapsedTime}: {elapsed.TotalMilliseconds}ms\n{Strings.Difference}: {str}");
+            $"{Strings.ElapsedTime}: {elapsed.TotalMilliseconds}ms\n{Strings.Difference}: {str}"
+        );
     }
 
     internal void OpenKeyModifierMonitor()
@@ -50,9 +51,7 @@ public sealed partial class MainView
     {
         if (_captureSession is not null)
         {
-            Notifications.ShowWarning(
-                Strings.WindowCapture,
-                MessageStrings.WindowCapture_AlreadyRunning);
+            Notifications.ShowWarning(Strings.WindowCapture, MessageStrings.WindowCapture_AlreadyRunning);
             return;
         }
 
@@ -64,9 +63,7 @@ public sealed partial class MainView
         string? ffmpegPath = await Task.Run(FFmpegBinaryLocator.Find);
         if (ffmpegPath is null)
         {
-            Notifications.ShowError(
-                Strings.WindowCapture,
-                MessageStrings.WindowCapture_FfmpegNotFound);
+            Notifications.ShowError(Strings.WindowCapture, MessageStrings.WindowCapture_FfmpegNotFound);
             return;
         }
 
@@ -84,13 +81,20 @@ public sealed partial class MainView
                 dialogVm.Scale.Value,
                 dialogVm.FrameRate.Value,
                 dialogVm.OutputPath.Value!,
-                ffmpegPath);
+                ffmpegPath
+            );
             session.Start();
             _captureSession = session;
 
             Notifications.ShowInformation(
                 Strings.WindowCapture,
-                string.Format(MessageStrings.WindowCapture_RecordingStarted, session.Width, session.Height, session.FrameRate));
+                string.Format(
+                    MessageStrings.WindowCapture_RecordingStarted,
+                    session.Width,
+                    session.Height,
+                    session.FrameRate
+                )
+            );
         }
         catch (Exception ex)
         {
@@ -99,8 +103,14 @@ public sealed partial class MainView
             _logger.LogError(ex, "Failed to start window capture.");
             if (session is not null)
             {
-                try { await session.DisposeAsync(); }
-                catch (Exception disposeEx) { _logger.LogWarning(disposeEx, "Failed to dispose capture session after start failure."); }
+                try
+                {
+                    await session.DisposeAsync();
+                }
+                catch (Exception disposeEx)
+                {
+                    _logger.LogWarning(disposeEx, "Failed to dispose capture session after start failure.");
+                }
             }
             Notifications.ShowError(Strings.WindowCapture, ex.Message);
         }
@@ -126,7 +136,13 @@ public sealed partial class MainView
                 _captureSession = null;
                 Notifications.ShowSuccess(
                     Strings.WindowCapture,
-                    string.Format(MessageStrings.WindowCapture_Saved, session.OutputPath, session.CapturedFrameCount, session.DroppedFrameCount));
+                    string.Format(
+                        MessageStrings.WindowCapture_Saved,
+                        session.OutputPath,
+                        session.CapturedFrameCount,
+                        session.DroppedFrameCount
+                    )
+                );
             }
             catch (Exception ex)
             {
@@ -145,10 +161,20 @@ public sealed partial class MainView
         await _captureStop.RunOrJoinAsync(async () =>
         {
             WindowCaptureSession? session = _captureSession;
-            if (session is null) return;
-            try { await session.StopAsync(); }
-            catch (Exception ex) { _logger.LogWarning(ex, "Failed to stop capture during shutdown."); }
-            finally { _captureSession = null; }
+            if (session is null)
+                return;
+            try
+            {
+                await session.StopAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to stop capture during shutdown.");
+            }
+            finally
+            {
+                _captureSession = null;
+            }
         });
     }
 }

@@ -27,9 +27,17 @@ public sealed class SoundExpressionEditTests(string soundType)
     [SetUp]
     public void SetUp()
     {
-        _harness = new SceneHistoryHarness("beutl_sound_expression", start: MediaTime.Zero, duration: MediaTime.FromSeconds(60));
+        _harness = new SceneHistoryHarness(
+            "beutl_sound_expression",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(60)
+        );
         _slip = new ElementSlipService(_harness.History, decoders: _decoders);
-        _structure = new ElementStructureService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders);
+        _structure = new ElementStructureService(
+            _harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            decoders: _decoders
+        );
     }
 
     [TearDown]
@@ -46,7 +54,9 @@ public sealed class SoundExpressionEditTests(string soundType)
         {
             var sceneSound = new SceneSound();
             sceneSound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(
-                _harness.Scene, new Scene { Duration = { Value = MediaTime.FromSeconds(30) } });
+                _harness.Scene,
+                new Scene { Duration = { Value = MediaTime.FromSeconds(30) } }
+            );
             sound = sceneSound;
         }
 
@@ -188,8 +198,13 @@ public sealed class SoundExpressionEditTests(string soundType)
         (Element element, Sound sound) = AddClip();
         sound.Speed.Expression = Expression.Create<float>("200");
 
-        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(_harness.Scene, element,
-            [new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5))], SilenceSplitMode.DeleteSilence, false);
+        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(
+            _harness.Scene,
+            element,
+            [new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5))],
+            SilenceSplitMode.DeleteSilence,
+            false
+        );
 
         Assert.That(BackOffset(element), Is.EqualTo(MediaTime.FromSeconds(2)));
     }
@@ -205,11 +220,20 @@ public sealed class SoundExpressionEditTests(string soundType)
         providerElement.AddObject(provider);
         sound.Speed.Expression = new ReferenceExpression<float>(provider.Id.Value, nameof(Sound.Speed));
 
-        await new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).ApplyAsync(_harness.Scene, element,
-            [new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5))], SilenceSplitMode.DeleteSilence, false);
+        await new SilenceSplitService(
+            _harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            decoders: _decoders
+        ).ApplyAsync(
+            _harness.Scene,
+            element,
+            [new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5))],
+            SilenceSplitMode.DeleteSilence,
+            false
+        );
 
-        Element back = _harness.Scene.Children
-            .Where(child => child != providerElement)
+        Element back = _harness
+            .Scene.Children.Where(child => child != providerElement)
             .OrderBy(child => child.Start.Value)
             .Last();
         Assert.That(back.Objects.OfType<Sound>().Single().OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));

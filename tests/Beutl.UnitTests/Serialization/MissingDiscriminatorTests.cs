@@ -92,10 +92,16 @@ public class MissingDiscriminatorTests
         engineHolder.Leaf.Value = new DerivedLeaf();
         var contextHolder = new CoreHolder { Leaf = new DerivedLeaf() };
 
-        var restoredEngineHolder = (LeafHolder)CoreSerializer.DeserializeFromJsonObject(
-            CoreSerializer.SerializeToJsonObject(engineHolder), typeof(LeafHolder));
-        var restoredContextHolder = (CoreHolder)CoreSerializer.DeserializeFromJsonObject(
-            CoreSerializer.SerializeToJsonObject(contextHolder), typeof(CoreHolder));
+        var restoredEngineHolder = (LeafHolder)
+            CoreSerializer.DeserializeFromJsonObject(
+                CoreSerializer.SerializeToJsonObject(engineHolder),
+                typeof(LeafHolder)
+            );
+        var restoredContextHolder = (CoreHolder)
+            CoreSerializer.DeserializeFromJsonObject(
+                CoreSerializer.SerializeToJsonObject(contextHolder),
+                typeof(CoreHolder)
+            );
 
         Assert.That(restoredEngineHolder.Leaf.Value, Is.TypeOf<DerivedLeaf>());
         Assert.That(restoredContextHolder.Leaf, Is.TypeOf<DerivedLeaf>());
@@ -162,7 +168,11 @@ public class MissingDiscriminatorTests
     // The writer leaves $type out only for a sealed declared type, so this is what it wrote while the type was sealed.
     private static void RemoveType(JsonObject node)
     {
-        Assert.That(node.Remove("$type"), Is.True, "The node must have been written with $type, or the test proves nothing.");
+        Assert.That(
+            node.Remove("$type"),
+            Is.True,
+            "The node must have been written with $type, or the test proves nothing."
+        );
     }
 
     private interface ILeaf : ICoreSerializable;

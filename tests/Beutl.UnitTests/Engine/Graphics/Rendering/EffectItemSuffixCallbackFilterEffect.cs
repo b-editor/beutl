@@ -9,15 +9,15 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering;
 internal sealed partial class EffectItemSuffixCallbackFilterEffect(
     Action<FilterEffectContext, FilterEffect.Resource> apply,
     bool declaresContinuation = false,
-    bool declaresTargetAccess = false) : FilterEffect
+    bool declaresTargetAccess = false
+) : FilterEffect
 {
     // The engine reads these declarations before recording, so tests that record such effects set them.
     public bool DeclaresContinuation => declaresContinuation;
 
     public bool DeclaresTargetAccess => declaresTargetAccess;
 
-    private void ApplyEffect(FilterEffectContext context, FilterEffect.Resource resource)
-        => apply(context, resource);
+    private void ApplyEffect(FilterEffectContext context, FilterEffect.Resource resource) => apply(context, resource);
 
     public override Resource ToResource(CompositionContext context)
     {
@@ -29,13 +29,13 @@ internal sealed partial class EffectItemSuffixCallbackFilterEffect(
 
     public new sealed class Resource : FilterEffect.Resource
     {
-        public override bool ControlsContinuation
-            => GetOriginal() is EffectItemSuffixCallbackFilterEffect { DeclaresContinuation: true };
+        public override bool ControlsContinuation =>
+            GetOriginal() is EffectItemSuffixCallbackFilterEffect { DeclaresContinuation: true };
 
-        public override bool MayAccessTarget
-            => GetOriginal() is EffectItemSuffixCallbackFilterEffect { DeclaresTargetAccess: true };
+        public override bool MayAccessTarget =>
+            GetOriginal() is EffectItemSuffixCallbackFilterEffect { DeclaresTargetAccess: true };
 
-        protected override void ApplyTo(FilterEffectContext context)
-            => ((EffectItemSuffixCallbackFilterEffect)RequireOriginal()).ApplyEffect(context, this);
+        protected override void ApplyTo(FilterEffectContext context) =>
+            ((EffectItemSuffixCallbackFilterEffect)RequireOriginal()).ApplyEffect(context, this);
     }
 }

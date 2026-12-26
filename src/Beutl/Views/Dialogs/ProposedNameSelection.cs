@@ -13,8 +13,10 @@ internal static class ProposedNameSelection
         void OnReplaced(string replaced)
         {
             // The box holds the longer new name by now, with the selection it had.
-            if (Math.Min(nameBox.SelectionStart, nameBox.SelectionEnd) == 0
-                && Math.Max(nameBox.SelectionStart, nameBox.SelectionEnd) == replaced.Length)
+            if (
+                Math.Min(nameBox.SelectionStart, nameBox.SelectionEnd) == 0
+                && Math.Max(nameBox.SelectionStart, nameBox.SelectionEnd) == replaced.Length
+            )
             {
                 nameBox.SelectAll();
             }

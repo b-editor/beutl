@@ -49,7 +49,12 @@ public class CoreObjectOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "StringValue.CurrentValue" };
 
         using var operationObserver = new CoreObjectOperationObserver(
-            testObserver, obj, _sequenceGenerator, "", propertyPathsToTrack);
+            testObserver,
+            obj,
+            _sequenceGenerator,
+            "",
+            propertyPathsToTrack
+        );
 
         obj.StringValue.Value = "changed";
         obj.IntValue.Value = 100;
@@ -302,7 +307,7 @@ public class CoreObjectOperationObserverTests
         {
             Value = { Value = 1.0f },
             KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Easing = { Value = new SplineEasing(0.25f, 0.1f, 0.25f, 1.0f) }
+            Easing = { Value = new SplineEasing(0.25f, 0.1f, 0.25f, 1.0f) },
         };
 
         var receivedOperations = new List<ChangeOperation>();
@@ -323,7 +328,7 @@ public class CoreObjectOperationObserverTests
         {
             Value = { Value = 1.0f },
             KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Easing = { Value = new LinearEasing() }
+            Easing = { Value = new LinearEasing() },
         };
 
         var receivedOperations = new List<ChangeOperation>();
@@ -350,7 +355,7 @@ public class CoreObjectOperationObserverTests
         {
             Value = { Value = 1.0f },
             KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Easing = { Value = oldSplineEasing }
+            Easing = { Value = oldSplineEasing },
         };
 
         var receivedOperations = new List<ChangeOperation>();
@@ -422,7 +427,12 @@ public class CoreObjectOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "Child.CurrentValue", "Child.StringValue.CurrentValue" };
 
         using var operationObserver = new CoreObjectOperationObserver(
-            testObserver, parent, _sequenceGenerator, "", propertyPathsToTrack);
+            testObserver,
+            parent,
+            _sequenceGenerator,
+            "",
+            propertyPathsToTrack
+        );
 
         child.StringValue.Value = "tracked";
         child.IntValue.Value = 100;
@@ -452,7 +462,9 @@ public class CoreObjectOperationObserverTests
 
         // HierarchicalParent changes should not be published
         var hierarchicalParentOps = receivedOperations
-            .Where(op => op is UpdatePropertyValueOperation<IHierarchical> update && update.PropertyPath == "HierarchicalParent")
+            .Where(op =>
+                op is UpdatePropertyValueOperation<IHierarchical> update && update.PropertyPath == "HierarchicalParent"
+            )
             .ToList();
         Assert.That(hierarchicalParentOps, Is.Empty);
     }
@@ -535,7 +547,12 @@ public class CoreObjectOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "FloatValue.CurrentValue" };
 
         using var operationObserver = new CoreObjectOperationObserver(
-            testObserver, engineObj, _sequenceGenerator, "", propertyPathsToTrack);
+            testObserver,
+            engineObj,
+            _sequenceGenerator,
+            "",
+            propertyPathsToTrack
+        );
 
         engineObj.FloatValue.Value = 50f;
 
@@ -651,7 +668,12 @@ public class CoreObjectOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "Property" };
 
         using var operationObserver = new CoreObjectOperationObserver(
-            testObserver, nodeMember, _sequenceGenerator, "", propertyPathsToTrack);
+            testObserver,
+            nodeMember,
+            _sequenceGenerator,
+            "",
+            propertyPathsToTrack
+        );
 
         adapter.SetValue(50f);
 
@@ -670,12 +692,18 @@ public class CoreObjectOperationObserverTests
         var propertyPathsToTrack = new HashSet<string> { "Animation" };
 
         using var operationObserver = new CoreObjectOperationObserver(
-            testObserver, nodeMember, _sequenceGenerator, "", propertyPathsToTrack);
+            testObserver,
+            nodeMember,
+            _sequenceGenerator,
+            "",
+            propertyPathsToTrack
+        );
 
         adapter.SetValue(50f);
 
-        var propertyOps = receivedOperations.Where(op =>
-            op is UpdateNodeMemberOperation update && update.PropertyPath == "Property").ToList();
+        var propertyOps = receivedOperations
+            .Where(op => op is UpdateNodeMemberOperation update && update.PropertyPath == "Property")
+            .ToList();
         Assert.That(propertyOps, Is.Empty);
     }
 
@@ -735,7 +763,8 @@ public class CoreObjectOperationObserverTests
             ScanProperties<TestGrandParentCoreObject>();
         }
 
-        public IProperty<TestParentCoreObject?> MiddleChild { get; } = new ValueOnlyProperty<TestParentCoreObject?>(null);
+        public IProperty<TestParentCoreObject?> MiddleChild { get; } =
+            new ValueOnlyProperty<TestParentCoreObject?>(null);
     }
 
     private class TestHierarchicalObject : Hierarchical

@@ -43,13 +43,15 @@ public static class AgentMcpCliCommands
         string serverName,
         string command,
         IReadOnlyList<string> arguments,
-        IReadOnlyDictionary<string, string> environment)
+        IReadOnlyDictionary<string, string> environment
+    )
     {
         return (agentId, scope) switch
         {
             ("claude-code", AgentInstallScope.Global) => new McpCliCommand(
                 "claude",
-                ["mcp", "add", "--scope", "user", serverName, .. EnvFlags(environment), "--", command, .. arguments]),
+                ["mcp", "add", "--scope", "user", serverName, .. EnvFlags(environment), "--", command, .. arguments]
+            ),
             _ => null,
         };
     }
@@ -61,7 +63,9 @@ public static class AgentMcpCliCommands
         return (agentId, scope) switch
         {
             ("claude-code", AgentInstallScope.Global) => new McpCliCommand(
-                "claude", ["mcp", "remove", "--scope", "user", serverName]),
+                "claude",
+                ["mcp", "remove", "--scope", "user", serverName]
+            ),
             _ => null,
         };
     }
@@ -78,7 +82,10 @@ public static class AgentMcpCliCommands
 
 public static class McpCliRunner
 {
-    public static async Task<McpCliResult> RunAsync(McpCliCommand command, CancellationToken cancellationToken = default)
+    public static async Task<McpCliResult> RunAsync(
+        McpCliCommand command,
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -118,9 +125,12 @@ public static class McpCliRunner
             }
 
             string output = string.Join(
-                Environment.NewLine,
-                new[] { await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false) }
-                    .Where(text => !string.IsNullOrWhiteSpace(text))).Trim();
+                    Environment.NewLine,
+                    new[] { await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false) }.Where(text =>
+                        !string.IsNullOrWhiteSpace(text)
+                    )
+                )
+                .Trim();
             return new McpCliResult(process.ExitCode == 0, process.ExitCode, output);
         }
         catch (Exception ex)

@@ -39,34 +39,39 @@ public readonly struct RenderValueCardinality : IEquatable<RenderValueCardinalit
         if (minimum < 0)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(minimum), minimum, "The minimum value count cannot be negative.");
+                nameof(minimum),
+                minimum,
+                "The minimum value count cannot be negative."
+            );
         }
 
         if (maximum is < 0)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(maximum), maximum, "The maximum value count cannot be negative.");
+                nameof(maximum),
+                maximum,
+                "The maximum value count cannot be negative."
+            );
         }
 
         if (maximum < minimum)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(maximum), maximum, "The maximum value count cannot be smaller than the minimum.");
+                nameof(maximum),
+                maximum,
+                "The maximum value count cannot be smaller than the minimum."
+            );
         }
 
         return new RenderValueCardinality(minimum, maximum);
     }
 
-    public bool Equals(RenderValueCardinality other)
-        => _isInitialized == other._isInitialized
-           && Minimum == other.Minimum
-           && Maximum == other.Maximum;
+    public bool Equals(RenderValueCardinality other) =>
+        _isInitialized == other._isInitialized && Minimum == other.Minimum && Maximum == other.Maximum;
 
-    public override bool Equals(object? obj)
-        => obj is RenderValueCardinality other && Equals(other);
+    public override bool Equals(object? obj) => obj is RenderValueCardinality other && Equals(other);
 
-    public override int GetHashCode()
-        => HashCode.Combine(_isInitialized, Minimum, Maximum);
+    public override int GetHashCode() => HashCode.Combine(_isInitialized, Minimum, Maximum);
 
     internal void ThrowIfUninitialized(string parameterName)
     {
@@ -74,7 +79,8 @@ public readonly struct RenderValueCardinality : IEquatable<RenderValueCardinalit
         {
             throw new ArgumentException(
                 "default(RenderValueCardinality) is uninitialized; use a named value, Exactly, or Range.",
-                parameterName);
+                parameterName
+            );
         }
     }
 }

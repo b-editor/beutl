@@ -26,8 +26,11 @@ internal sealed class PluginDependencyResolver
         {
             PackageIdentity root = reader.GetIdentity();
             string packageDirectory = Path.GetDirectoryName(reader.GetNuspecFile())!;
-            foreach (PackageIdentity package in ResolvedPackageDependencies.Load(reader, framework)
-                         .OrderBy(package => PackageIdentityComparer.Default.Equals(package, root) ? 0 : 1))
+            foreach (
+                PackageIdentity package in ResolvedPackageDependencies
+                    .Load(reader, framework)
+                    .OrderBy(package => PackageIdentityComparer.Default.Equals(package, root) ? 0 : 1)
+            )
             {
                 if (PackageIdentityComparer.Default.Equals(package, root))
                 {
@@ -55,10 +58,12 @@ internal sealed class PluginDependencyResolver
                 {
                     string? parent = Path.GetDirectoryName(item);
                     string? culture = Path.GetFileName(parent);
-                    if (parent is { }
+                    if (
+                        parent is { }
                         && !_resourceSearchPaths.Contains(parent)
                         && culture is { }
-                        && CultureNameValidation.IsValid(culture))
+                        && CultureNameValidation.IsValid(culture)
+                    )
                     {
                         _resourceSearchPaths.Add(parent);
                     }
@@ -76,30 +81,27 @@ internal sealed class PluginDependencyResolver
 
     public IEnumerable<string> AssemblyNames => _assemblyPaths.Keys;
 
-    private void AddPackageAssets(
-        string path,
-        PackageFolderReader reader,
-        NuGetFramework framework)
+    private void AddPackageAssets(string path, PackageFolderReader reader, NuGetFramework framework)
     {
         FrameworkSpecificGroup[] libGroups = reader.GetLibItems().ToArray();
         NuGetFramework? nearest = Helper.FrameworkReducer.GetNearest(
             framework,
-            libGroups.Select(group => group.TargetFramework));
+            libGroups.Select(group => group.TargetFramework)
+        );
 
-        string[] libItems = libGroups
-            .Where(x => x.TargetFramework == nearest)
-            .SelectMany(x => x.Items)
-            .ToArray();
+        string[] libItems = libGroups.Where(x => x.TargetFramework == nearest).SelectMany(x => x.Items).ToArray();
         foreach (string item in libItems)
         {
             if (item.EndsWith(".resources.dll"))
             {
                 string? parent = Path.GetDirectoryName(Path.Combine(path, item));
                 string? culture = Path.GetFileName(parent);
-                if (parent is { }
+                if (
+                    parent is { }
                     && !_resourceSearchPaths.Contains(parent)
                     && culture is { }
-                    && CultureNameValidation.IsValid(culture))
+                    && CultureNameValidation.IsValid(culture)
+                )
                 {
                     _resourceSearchPaths.Add(parent);
                     continue;
@@ -108,9 +110,7 @@ internal sealed class PluginDependencyResolver
 
             if (item.EndsWith(".dll"))
             {
-                _assemblyPaths.TryAdd(
-                    Path.GetFileNameWithoutExtension(item),
-                    Path.Combine(path, item));
+                _assemblyPaths.TryAdd(Path.GetFileNameWithoutExtension(item), Path.Combine(path, item));
             }
         }
 
@@ -124,7 +124,8 @@ internal sealed class PluginDependencyResolver
         {
             string prefix = $"runtimes/{runtime}/native/";
             string[] matches = paths.Where(path => path.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
-            if (matches.Length == 0) continue;
+            if (matches.Length == 0)
+                continue;
             foreach (string path in matches)
                 _nativeSearchPaths.Add(Path.GetDirectoryName(Path.Combine(directory, path))!);
             // A package's best matching RID wins; do not load another architecture's
@@ -137,7 +138,11 @@ internal sealed class PluginDependencyResolver
     {
         yield return RuntimeInformation.RuntimeIdentifier;
         string architecture = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
-        string? os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : OperatingSystem.IsLinux() ? "linux" : null;
+        string? os =
+            OperatingSystem.IsWindows() ? "win"
+            : OperatingSystem.IsMacOS() ? "osx"
+            : OperatingSystem.IsLinux() ? "linux"
+            : null;
         if (os != null)
         {
             yield return $"{os}-{architecture}";
@@ -153,16 +158,22 @@ internal sealed class PluginDependencyResolver
 
     public string? ResolveAssemblyToPath(AssemblyName assemblyName)
     {
-        if (!string.IsNullOrEmpty(assemblyName.CultureName)
-            && !string.Equals(assemblyName.CultureName, NeutralCultureName, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrEmpty(assemblyName.CultureName)
+            && !string.Equals(assemblyName.CultureName, NeutralCultureName, StringComparison.OrdinalIgnoreCase)
+        )
         {
             foreach (string searchPath in _resourceSearchPaths)
             {
-                if (!string.Equals(Path.GetFileName(searchPath), assemblyName.CultureName, StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.Equals(
+                        Path.GetFileName(searchPath),
+                        assemblyName.CultureName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                     continue;
-                string assemblyPath = Path.Combine(
-                    searchPath,
-                    $"{assemblyName.Name}{ResourceAssemblyExtension}");
+                string assemblyPath = Path.Combine(searchPath, $"{assemblyName.Name}{ResourceAssemblyExtension}");
                 if (File.Exists(assemblyPath))
                 {
                     return assemblyPath;
@@ -201,7 +212,12 @@ internal sealed class PluginDependencyResolver
         }
 
         bool isRelativePath = !Path.IsPathFullyQualified(unmanagedDllName);
-        foreach (LibraryNameVariation libraryNameVariation in LibraryNameVariation.DetermineLibraryNameVariations(unmanagedDllName, isRelativePath))
+        foreach (
+            LibraryNameVariation libraryNameVariation in LibraryNameVariation.DetermineLibraryNameVariations(
+                unmanagedDllName,
+                isRelativePath
+            )
+        )
         {
             string libraryName = libraryNameVariation.Prefix + unmanagedDllName + libraryNameVariation.Suffix;
             foreach (string searchPath in searchPaths)

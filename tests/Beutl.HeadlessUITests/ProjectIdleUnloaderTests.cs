@@ -44,7 +44,8 @@ public sealed class ProjectIdleUnloaderTests
         await TestReset.ResetShellAsync();
         try
         {
-            (ProjectSession background, ProjectSession foreground, string file) = await LoadBackgroundAndForegroundAsync("timeout");
+            (ProjectSession background, ProjectSession foreground, string file) =
+                await LoadBackgroundAndForegroundAsync("timeout");
             using var unloader = CreateUnloader(new EditorConfig());
             long idleSince = Activity(background).LastIdleSince;
             long due = Due(idleSince, s_timeout);
@@ -59,8 +60,11 @@ public sealed class ProjectIdleUnloaderTests
                 Assert.That(Registry.ActiveSession.Value, Is.SameAs(foreground));
                 Assert.That(background.Project.HierarchicalParent, Is.Null);
                 Assert.That(TestShell.Editor.HasInactiveTabs(background.Project), Is.False);
-                Assert.That(TestShell.Configuration.ViewConfig.RecentProjects, Does.Contain(file),
-                    "The project list does not tell an unloaded project from a loaded one.");
+                Assert.That(
+                    TestShell.Configuration.ViewConfig.RecentProjects,
+                    Does.Contain(file),
+                    "The project list does not tell an unloaded project from a loaded one."
+                );
             });
 
             ProjectSession? reloaded = await TestShell.Project.EnsureSessionAsync(file);
@@ -82,12 +86,17 @@ public sealed class ProjectIdleUnloaderTests
         await TestReset.ResetShellAsync();
         try
         {
-            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync("switches");
+            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync(
+                "switches"
+            );
             string other = await CreateClosedProjectAsync("switches-other");
             await TestShell.Project.OpenProject(other);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
-                message: "The loaded projects did not settle.");
+                () =>
+                    TestShell.Project.CurrentTransition is null
+                    && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                message: "The loaded projects did not settle."
+            );
             SessionActivityTracker activity = Activity(background);
             long leases = activity.LeasesBegun;
             long idleSince = activity.LastIdleSince;
@@ -95,8 +104,11 @@ public sealed class ProjectIdleUnloaderTests
             Assert.That(await TestShell.Project.EnsureSessionAsync(foreground.FilePath!), Is.SameAs(foreground));
             Assert.That(await TestShell.Project.EnsureSessionAsync(other), Is.Not.Null);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
-                message: "The loaded projects did not settle.");
+                () =>
+                    TestShell.Project.CurrentTransition is null
+                    && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                message: "The loaded projects did not settle."
+            );
 
             Assert.Multiple(() =>
             {
@@ -121,8 +133,10 @@ public sealed class ProjectIdleUnloaderTests
         await TestReset.ResetShellAsync();
         try
         {
-            (ProjectSession background, ProjectSession foreground, _) =
-                await LoadBackgroundAndForegroundAsync("left-late", edit: MediaTime.FromSeconds(7));
+            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync(
+                "left-late",
+                edit: MediaTime.FromSeconds(7)
+            );
             using var unloader = CreateUnloader(new EditorConfig());
             SessionActivityTracker activity = Activity(background);
             long lastWork = activity.LastIdleSince;
@@ -133,8 +147,10 @@ public sealed class ProjectIdleUnloaderTests
 
             await SweepAsync(unloader, Due(lastWork, s_timeout));
             Assert.That(Registry.Sessions, Does.Contain(background), "It was left only just now.");
-            Assert.That(TestShell.Editor.TryGetInactiveTabs(background.Project, out EditorService.InactiveTabSet? aside),
-                Is.True);
+            Assert.That(
+                TestShell.Editor.TryGetInactiveTabs(background.Project, out EditorService.InactiveTabSet? aside),
+                Is.True
+            );
             var editor = (EditViewModel)aside!.Items.Single().Context.Value;
             Assert.That(editor.HistoryManager.CanUndo, Is.True, "Its undo history is still there.");
 
@@ -153,7 +169,9 @@ public sealed class ProjectIdleUnloaderTests
         await TestReset.ResetShellAsync();
         try
         {
-            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync("active");
+            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync(
+                "active"
+            );
             using var unloader = CreateUnloader(new EditorConfig());
 
             await SweepAsync(unloader, Due(Activity(foreground).LastIdleSince, TimeSpan.FromDays(1)));
@@ -256,7 +274,10 @@ public sealed class ProjectIdleUnloaderTests
             (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync("tool-work");
             using var unloader = CreateUnloader(new EditorConfig());
             SessionActivityTracker activity = Activity(background);
-            Assert.That(TestShell.Editor.TryGetInactiveTabs(background.Project, out EditorService.InactiveTabSet? tabs), Is.True);
+            Assert.That(
+                TestShell.Editor.TryGetInactiveTabs(background.Project, out EditorService.InactiveTabSet? tabs),
+                Is.True
+            );
             EditViewModel editor = tabs!.Items.Select(item => item.Context.Value).OfType<EditViewModel>().First();
 
             IDisposable work = Beutl.Editor.Components.Helpers.IToolActivityHost.Begin(editor)!;
@@ -281,14 +302,19 @@ public sealed class ProjectIdleUnloaderTests
         try
         {
             (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync(
-                "dirty", edit: MediaTime.FromSeconds(41));
+                "dirty",
+                edit: MediaTime.FromSeconds(41)
+            );
             Scene scene = background.Project.Items.OfType<Scene>().Single();
             using var unloader = CreateUnloader(new EditorConfig());
 
             await SweepAsync(unloader, Due(Activity(background).LastIdleSince, s_timeout));
 
             Assert.That(Registry.Sessions, Does.Not.Contain(background));
-            Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(41)));
+            Assert.That(
+                CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(41))
+            );
         }
         finally
         {
@@ -303,18 +329,24 @@ public sealed class ProjectIdleUnloaderTests
         try
         {
             (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync(
-                "save-fails", edit: MediaTime.FromSeconds(42));
+                "save-fails",
+                edit: MediaTime.FromSeconds(42)
+            );
             Scene scene = background.Project.Items.OfType<Scene>().Single();
             var editor = (EditViewModel)TestShell.Editor.WorkspaceFor(background).TabItems.Single().Context.Value;
             SessionActivityTracker activity = Activity(background);
             long idleSince = activity.LastIdleSince;
             using var unloader = CreateUnloader(new EditorConfig());
 
-            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                   {
-                       if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
-                           throw new IOException("Injected idle-unload save failure.");
-                   }))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (step, path) =>
+                    {
+                        if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                            throw new IOException("Injected idle-unload save failure.");
+                    }
+                )
+            )
             {
                 await SweepAsync(unloader, Due(idleSince, s_timeout));
             }
@@ -326,7 +358,11 @@ public sealed class ProjectIdleUnloaderTests
                 Assert.That(editor.IsDisposingOrDisposed, Is.False);
                 Assert.That(editor.HasUnsavedSceneChanges, Is.True);
                 Assert.That(activity.HasActiveLeases, Is.False);
-                Assert.That(activity.LastIdleSince, Is.GreaterThan(idleSince), "The failed unload restarts the timeout.");
+                Assert.That(
+                    activity.LastIdleSince,
+                    Is.GreaterThan(idleSince),
+                    "The failed unload restarts the timeout."
+                );
             });
         }
         finally
@@ -344,7 +380,9 @@ public sealed class ProjectIdleUnloaderTests
         try
         {
             (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync(
-                "save-keeps-failing", edit: MediaTime.FromSeconds(46));
+                "save-keeps-failing",
+                edit: MediaTime.FromSeconds(46)
+            );
             Scene scene = background.Project.Items.OfType<Scene>().Single();
             SessionActivityTracker activity = Activity(background);
             using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -352,26 +390,36 @@ public sealed class ProjectIdleUnloaderTests
             int attempts = 0;
             string reason = "Injected idle-unload save failure.";
 
-            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                   {
-                       if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
-                       {
-                           Interlocked.Increment(ref attempts);
-                           throw new IOException(reason);
-                       }
-                   }))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (step, path) =>
+                    {
+                        if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                        {
+                            Interlocked.Increment(ref attempts);
+                            throw new IOException(reason);
+                        }
+                    }
+                )
+            )
             {
                 await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
                 Assert.That((attempts, notifications.All.Count), Is.EqualTo((1, 1)), "The first failure is shown.");
 
                 await SweepAsync(unloader, Due(activity.LastIdleSince, TimeSpan.FromDays(1)));
-                Assert.That((attempts, notifications.All.Count), Is.EqualTo((1, 1)),
-                    "Nothing changed, so the unload is not tried again.");
+                Assert.That(
+                    (attempts, notifications.All.Count),
+                    Is.EqualTo((1, 1)),
+                    "Nothing changed, so the unload is not tried again."
+                );
 
                 activity.Begin(SessionActivityKind.Output).Dispose();
                 await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
-                Assert.That((attempts, notifications.All.Count), Is.EqualTo((2, 1)),
-                    "Work ran, so the unload is tried again, and the same failure is not shown again.");
+                Assert.That(
+                    (attempts, notifications.All.Count),
+                    Is.EqualTo((2, 1)),
+                    "Work ran, so the unload is tried again, and the same failure is not shown again."
+                );
 
                 reason = "Another injected idle-unload save failure.";
                 activity.Begin(SessionActivityKind.Output).Dispose();
@@ -385,7 +433,10 @@ public sealed class ProjectIdleUnloaderTests
             Assert.Multiple(() =>
             {
                 Assert.That(Registry.Sessions, Does.Not.Contain(background), "The save works again.");
-                Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(46)));
+                Assert.That(
+                    CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
+                    Is.EqualTo(MediaTime.FromSeconds(46))
+                );
                 Assert.That(notifications.All, Has.Count.EqualTo(2));
             });
         }
@@ -403,22 +454,26 @@ public sealed class ProjectIdleUnloaderTests
         await TestReset.ResetShellAsync();
         try
         {
-            (ProjectSession background, ProjectSession foreground, string file) = await LoadBackgroundAndForegroundAsync(
-                "save-fails-activated", edit: MediaTime.FromSeconds(47));
+            (ProjectSession background, ProjectSession foreground, string file) =
+                await LoadBackgroundAndForegroundAsync("save-fails-activated", edit: MediaTime.FromSeconds(47));
             Scene scene = background.Project.Items.OfType<Scene>().Single();
             SessionActivityTracker activity = Activity(background);
             using var notifications = new NotificationCapture(TestShell.Notifications);
             using var unloader = CreateUnloader(new EditorConfig());
             int attempts = 0;
 
-            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-                   {
-                       if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
-                       {
-                           Interlocked.Increment(ref attempts);
-                           throw new IOException("Injected idle-unload save failure.");
-                       }
-                   }))
+            using (
+                StorageWriteTransaction.InjectFaultsForTesting(
+                    (step, path) =>
+                    {
+                        if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                        {
+                            Interlocked.Increment(ref attempts);
+                            throw new IOException("Injected idle-unload save failure.");
+                        }
+                    }
+                )
+            )
             {
                 await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
                 Assert.That((attempts, notifications.All.Count), Is.EqualTo((1, 1)));
@@ -427,8 +482,11 @@ public sealed class ProjectIdleUnloaderTests
                 Assert.That(await TestShell.Project.EnsureSessionAsync(foreground.FilePath!), Is.SameAs(foreground));
                 long left = TimeProvider.System.GetTimestamp();
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
-                    message: "The loaded projects did not settle.");
+                    () =>
+                        TestShell.Project.CurrentTransition is null
+                        && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                    message: "The loaded projects did not settle."
+                );
 
                 await SweepAsync(unloader, Due(Math.Max(left, activity.LastIdleSince), s_timeout));
                 Assert.That((attempts, notifications.All.Count), Is.EqualTo((2, 2)));
@@ -449,9 +507,10 @@ public sealed class ProjectIdleUnloaderTests
         try
         {
             (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync("veto");
-            veto = (context, _) => ReferenceEquals(context.Session, background)
-                ? throw new ProjectCloseAbortedException("Vetoed.")
-                : Task.CompletedTask;
+            veto = (context, _) =>
+                ReferenceEquals(context.Session, background)
+                    ? throw new ProjectCloseAbortedException("Vetoed.")
+                    : Task.CompletedTask;
             TestShell.Project.ClosingPreparing += veto;
             SessionActivityTracker activity = Activity(background);
             long idleSince = activity.LastIdleSince;
@@ -481,7 +540,9 @@ public sealed class ProjectIdleUnloaderTests
         try
         {
             (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync(
-                "late-work", edit: MediaTime.FromSeconds(43));
+                "late-work",
+                edit: MediaTime.FromSeconds(43)
+            );
             SessionActivityTracker activity = Activity(background);
             using var unloader = CreateUnloader(new EditorConfig());
 
@@ -552,7 +613,10 @@ public sealed class ProjectIdleUnloaderTests
         await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnClose: false);
         try
         {
-            Project tracked = await git.CreateProjectAsync("idle-unload-version-control", "idle-unload-version-control");
+            Project tracked = await git.CreateProjectAsync(
+                "idle-unload-version-control",
+                "idle-unload-version-control"
+            );
             string trackedFile = tracked.Uri!.LocalPath;
             string foreground = await CreateClosedProjectAsync("version-control-foreground");
             await TestShell.Project.OpenProject(foreground);
@@ -560,8 +624,11 @@ public sealed class ProjectIdleUnloaderTests
             ProjectSession background = Registry.Find(trackedFile)!;
             Assert.That(background, Is.Not.Null.And.Not.SameAs(Registry.ActiveSession.Value));
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
-                message: "The loaded projects did not settle.");
+                () =>
+                    TestShell.Project.CurrentTransition is null
+                    && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                message: "The loaded projects did not settle."
+            );
             var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(background).VersionControl!;
             Assert.That(coordinator.IsTracked.Value, Is.True);
 
@@ -587,7 +654,11 @@ public sealed class ProjectIdleUnloaderTests
                 Assert.That(coordinator.IsTracked.Value, Is.True, "The aborted close kept version control.");
                 Assert.That(coordinator.CurrentService, Is.Not.Null);
             });
-            IReadOnlyList<CommitInfo> history = await coordinator.CurrentService!.GetHistoryAsync(0, 10, CancellationToken.None);
+            IReadOnlyList<CommitInfo> history = await coordinator.CurrentService!.GetHistoryAsync(
+                0,
+                10,
+                CancellationToken.None
+            );
             Assert.That(history, Is.Not.Empty, "The repository still answers.");
         }
         finally
@@ -642,7 +713,11 @@ public sealed class ProjectIdleUnloaderTests
             {
                 Assert.That(handlerCancelled, Is.True, "The foreground switch should cancel the yielding idle unload.");
                 Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(thirdFile));
-                Assert.That(Registry.Sessions, Does.Contain(background), "The yielded background project remains loaded.");
+                Assert.That(
+                    Registry.Sessions,
+                    Does.Contain(background),
+                    "The yielded background project remains loaded."
+                );
             });
         }
         finally
@@ -668,8 +743,10 @@ public sealed class ProjectIdleUnloaderTests
         ProjectSession background = Registry.Find(trackedFile)!;
         Assert.That(background, Is.Not.Null.And.Not.SameAs(Registry.ActiveSession.Value));
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
-            message: "The loaded projects did not settle.");
+            () =>
+                TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+            message: "The loaded projects did not settle."
+        );
         var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(background).VersionControl!;
         Assert.That(coordinator.IsTracked.Value, Is.True);
         int prompts = 0;
@@ -684,27 +761,40 @@ public sealed class ProjectIdleUnloaderTests
         using var unloader = CreateUnloader(new EditorConfig());
         int attempts = 0;
         string reason = "Injected close-snapshot save failure.";
-        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-               {
-                   if (step == StorageWriteStep.Replace && path == trackedFile)
-                   {
-                       Interlocked.Increment(ref attempts);
-                       throw new IOException(reason);
-                   }
-               }))
+        using (
+            StorageWriteTransaction.InjectFaultsForTesting(
+                (step, path) =>
+                {
+                    if (step == StorageWriteStep.Replace && path == trackedFile)
+                    {
+                        Interlocked.Increment(ref attempts);
+                        throw new IOException(reason);
+                    }
+                }
+            )
+        )
         {
             await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
-            Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 1, 1)),
-                "The unload asks nothing and shows the failure.");
+            Assert.That(
+                (prompts, attempts, notifications.All.Count),
+                Is.EqualTo((0, 1, 1)),
+                "The unload asks nothing and shows the failure."
+            );
 
             await SweepAsync(unloader, Due(activity.LastIdleSince, TimeSpan.FromDays(1)));
-            Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 1, 1)),
-                "Nothing changed, so the unload is not tried again.");
+            Assert.That(
+                (prompts, attempts, notifications.All.Count),
+                Is.EqualTo((0, 1, 1)),
+                "Nothing changed, so the unload is not tried again."
+            );
 
             activity.Begin(SessionActivityKind.Output).Dispose();
             await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
-            Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 2, 1)),
-                "Work ran, so the unload is tried again, and the same failure is not shown again.");
+            Assert.That(
+                (prompts, attempts, notifications.All.Count),
+                Is.EqualTo((0, 2, 1)),
+                "Work ran, so the unload is tried again, and the same failure is not shown again."
+            );
 
             reason = "Another injected close-snapshot save failure.";
             activity.Begin(SessionActivityKind.Output).Dispose();
@@ -729,7 +819,9 @@ public sealed class ProjectIdleUnloaderTests
         try
         {
             (ProjectSession background, _, string file) = await LoadBackgroundAndForegroundAsync(
-                "activated", edit: MediaTime.FromSeconds(44));
+                "activated",
+                edit: MediaTime.FromSeconds(44)
+            );
             using var unloader = CreateUnloader(new EditorConfig());
 
             unloader.Sweep(Due(Activity(background).LastIdleSince, s_timeout));
@@ -758,7 +850,9 @@ public sealed class ProjectIdleUnloaderTests
         try
         {
             (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync(
-                "twice", edit: MediaTime.FromSeconds(45));
+                "twice",
+                edit: MediaTime.FromSeconds(45)
+            );
             int closes = 0;
             count = (context, _) =>
             {
@@ -794,7 +888,11 @@ public sealed class ProjectIdleUnloaderTests
         {
             (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync("disposed");
             var unloader = new ProjectIdleUnloader(
-                TestShell.Project, TestShell.Editor, new EditorConfig(), sweepInterval: TimeSpan.FromMilliseconds(1));
+                TestShell.Project,
+                TestShell.Editor,
+                new EditorConfig(),
+                sweepInterval: TimeSpan.FromMilliseconds(1)
+            );
             unloader.Dispose();
 
             await SweepAsync(unloader, Due(Activity(background).LastIdleSince, TimeSpan.FromDays(1)));
@@ -814,7 +912,9 @@ public sealed class ProjectIdleUnloaderTests
         await TestReset.ResetShellAsync();
         try
         {
-            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync("suspended");
+            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync(
+                "suspended"
+            );
             using var unloader = CreateUnloader(new EditorConfig());
             long due = Due(Activity(background).LastIdleSince, s_timeout);
             IDisposable suspension = unloader.Suspend();
@@ -833,11 +933,11 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
-    private static ProjectIdleUnloader CreateUnloader(EditorConfig config)
-        => new(TestShell.Project, TestShell.Editor, config);
+    private static ProjectIdleUnloader CreateUnloader(EditorConfig config) =>
+        new(TestShell.Project, TestShell.Editor, config);
 
-    private static SessionActivityTracker Activity(ProjectSession session)
-        => TestShell.Editor.WorkspaceFor(session).Activity;
+    private static SessionActivityTracker Activity(ProjectSession session) =>
+        TestShell.Editor.WorkspaceFor(session).Activity;
 
     private static async Task SweepAsync(ProjectIdleUnloader unloader, long nowTicks)
     {
@@ -860,8 +960,11 @@ public sealed class ProjectIdleUnloaderTests
 
     // Loads a project in the background, with its scene edited to the duration edit when one is given, and makes
     // another project the active one. Returns both sessions and the file of the background one.
-    private static async Task<(ProjectSession Background, ProjectSession Foreground, string File)> LoadBackgroundAndForegroundAsync(
-        string name, MediaTime? edit = null)
+    private static async Task<(
+        ProjectSession Background,
+        ProjectSession Foreground,
+        string File
+    )> LoadBackgroundAndForegroundAsync(string name, MediaTime? edit = null)
     {
         string background = await CreateClosedProjectAsync($"{name}-background");
         string foreground = await CreateClosedProjectAsync($"{name}-foreground");
@@ -882,19 +985,32 @@ public sealed class ProjectIdleUnloaderTests
         Assert.That(Registry.Sessions, Is.EqualTo(new[] { backgroundSession, foregroundSession }));
         // The version control of the project just activated starts in the background; no sweep runs during it.
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
-            message: "The loaded projects did not settle.");
+            () =>
+                TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+            message: "The loaded projects did not settle."
+        );
         return (backgroundSession, foregroundSession, background);
     }
 
     // Writes a project to disk and leaves no session loaded for it.
     private static async Task<string> CreateClosedProjectAsync(string name)
     {
-        Project project = (await TestShell.Project.CreateProject(
-            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"idle-unload-{name}")))!;
+        Project project = (
+            await TestShell.Project.CreateProject(
+                320,
+                180,
+                new Rational(30),
+                44100,
+                name,
+                TestShell.NewWorkspace($"idle-unload-{name}")
+            )
+        )!;
         HeadlessTestHelpers.Settle();
         string file = project.Uri!.LocalPath;
-        Assert.That(await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges),
+            Is.True
+        );
         HeadlessTestHelpers.Settle();
         return file;
     }

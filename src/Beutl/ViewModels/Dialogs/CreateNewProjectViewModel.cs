@@ -28,11 +28,14 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
     private readonly ProjectTemplateLibrary? _templateLibrary;
     private readonly List<ProjectTemplateItem> _userTemplates = [];
     private DockLayoutOption? _templateLayout;
+
     // A user template taken off the list whose file stays until the deletion is final, so it can be put back:
     // whether it was selected, and what the list selected in its place.
     private (ProjectTemplateItem Template, ProjectTemplateItem? SelectedInstead)? _pendingDeletion;
+
     // The built-in layout the selected template opens in, when it keeps no arrangement of its own.
     private BuiltInDockLayout? _templateBuiltIn;
+
     // Whether the user picked a layout, which then stays when the size changes; until then the size picks it.
     private bool _layoutChosen;
     private bool _selectingLayout;
@@ -45,7 +48,8 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         ProjectTemplateLibrary? templateLibrary = null,
         IEnumerable<DockLayoutPresetItem>? savedLayouts = null,
         Func<string, bool>? directoryExists = null,
-        double windowWidth = 0)
+        double windowWidth = 0
+    )
         : base(initialLocation ?? GetDefaultLocation(configuration), "Project", directoryExists)
     {
         _configuration = configuration;
@@ -58,7 +62,8 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         // read Size. Each follows the other; the second update of a change sets the value it already has.
         Width.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
         Height.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
-        Width.CombineLatest(Height, (width, height) => new PixelSize(width, height))
+        Width
+            .CombineLatest(Height, (width, height) => new PixelSize(width, height))
             .Subscribe(size => Size.Value = size)
             .AddTo(_disposables);
         Size.Subscribe(size =>
@@ -68,21 +73,30 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
             })
             .AddTo(_disposables);
 
-        AspectRatio = Width.CombineLatest(Height, AspectRatioText.Format)
+        AspectRatio = Width
+            .CombineLatest(Height, AspectRatioText.Format)
             .ToReadOnlyReactivePropertySlim(string.Empty)
             .AddTo(_disposables);
-        Destination = Location.CombineLatest(Name, (location, name) => string.Format(
-                Strings.CreateNewProject_Destination,
-                Path.Combine(location ?? string.Empty, name ?? string.Empty) + Path.DirectorySeparatorChar))
+        Destination = Location
+            .CombineLatest(Name, (location, name) =>
+                string.Format(
+                    Strings.CreateNewProject_Destination,
+                    Path.Combine(location ?? string.Empty, name ?? string.Empty) + Path.DirectorySeparatorChar
+                )
+            )
             .ToReadOnlyReactivePropertySlim(string.Empty)
             .AddTo(_disposables);
 
         BuiltInTemplates = ProjectTemplateItem.CreateBuiltIn();
         double agentShare = BuiltInDockLayouts.GetAgentShare(
-            windowWidth, BeutlDockFactory.GetProjectListWidth(windowWidth, configuration.ViewConfig));
+            windowWidth,
+            BeutlDockFactory.GetProjectListWidth(windowWidth, configuration.ViewConfig)
+        );
         LayoutOptions = new ObservableCollection<DockLayoutOption>(
-            BuiltInDockLayouts.All.Select(layout => DockLayoutOption.ForBuiltIn(layout, agentShare))
-                .Concat((savedLayouts ?? DockLayoutPresetService.Instance.Items).Select(DockLayoutOption.ForPreset)));
+            BuiltInDockLayouts
+                .All.Select(layout => DockLayoutOption.ForBuiltIn(layout, agentShare))
+                .Concat((savedLayouts ?? DockLayoutPresetService.Instance.Items).Select(DockLayoutOption.ForPreset))
+        );
 
         SelectedUserTemplate.Subscribe(t => OnTemplateSelectedInList(t)).AddTo(_disposables);
         SelectedBuiltInTemplate.Subscribe(t => OnTemplateSelectedInList(t)).AddTo(_disposables);
@@ -90,7 +104,8 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
             .Where(option => option is not null && !_selectingLayout)
             .Subscribe(_ => _layoutChosen = true)
             .AddTo(_disposables);
-        Width.CombineLatest(Height)
+        Width
+            .CombineLatest(Height)
             .Where(_ => !_layoutChosen)
             .Subscribe(_ => SelectLayoutAutomatically())
             .AddTo(_disposables);
@@ -98,11 +113,12 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
 
         string? remembered = configuration.ViewConfig.LastProjectTemplate.Value;
         SelectedBuiltInTemplate.Value = BuiltInTemplates.FirstOrDefault(t => t.Id == remembered)
-                                        ?? BuiltInTemplates.First(t => t.Id == ProjectTemplateItem.DefaultId);
+            ?? BuiltInTemplates.First(t => t.Id == ProjectTemplateItem.DefaultId);
         if (templateLibrary is not null)
             TemplatesLoading = LoadUserTemplatesAsync(templateLibrary, remembered);
 
-        CanEditFormat = SelectedTemplate.Select(t => t is not { IsUserTemplate: true })
+        CanEditFormat = SelectedTemplate
+            .Select(t => t is not { IsUserTemplate: true })
             .ToReadOnlyReactivePropertySlim(true)
             .AddTo(_disposables);
 
@@ -360,7 +376,8 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
 
     private void UpdateVisibleTemplates()
     {
-        string[] words = FontFamilySearchQuery.Normalize(SearchText.Value ?? string.Empty)
+        string[] words = FontFamilySearchQuery
+            .Normalize(SearchText.Value ?? string.Empty)
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
         Sync(VisibleUserTemplates, _userTemplates.Where(t => t.Matches(words)));
         Sync(VisibleBuiltInTemplates, BuiltInTemplates.Where(t => t.Matches(words)));
@@ -369,7 +386,8 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         ShowsUserTemplates.Value = VisibleUserTemplates.Count > 0;
         // A deletion that can be undone shows in place of the hint, which would say there was never a template.
         ShowsUserTemplatesHint.Value = _userTemplates.Count == 0 && words.Length == 0 && _pendingDeletion is null;
-        ShowsUserSection.Value = ShowsUserTemplates.Value || ShowsUserTemplatesHint.Value || _pendingDeletion is not null;
+        ShowsUserSection.Value =
+            ShowsUserTemplates.Value || ShowsUserTemplatesHint.Value || _pendingDeletion is not null;
         ShowsBuiltInTemplates.Value = VisibleBuiltInTemplates.Count > 0;
         ShowsNoMatch.Value = VisibleUserTemplates.Count == 0 && VisibleBuiltInTemplates.Count == 0;
 
@@ -418,10 +436,12 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
             IReadOnlyList<ProjectTemplateItem> templates = await library.LoadAsync(CancellationToken.None);
             _userTemplates.AddRange(templates);
             UpdateVisibleTemplates();
-            if (templates.FirstOrDefault(t => t.Id == remembered) is { } last
+            if (
+                templates.FirstOrDefault(t => t.Id == remembered) is { } last
                 && ReferenceEquals(SelectedTemplate.Value, selectedAtStart)
                 && formatAtStart == (Size.Value, FrameRate.Value, SampleRate.Value, ChannelLayout.Value)
-                && !_layoutChosen)
+                && !_layoutChosen
+            )
             {
                 SelectedUserTemplate.Value = last;
             }
@@ -445,10 +465,9 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
 
         // The first version is recorded before the project opens, so the editor never appears while
         // it still has to wait for Git.
-        INewProjectVersionControlSetup? versionControl =
-            initializeVersionControl
-                ? _versionControlInitializer.BeginNewProject()
-                : null;
+        INewProjectVersionControlSetup? versionControl = initializeVersionControl
+            ? _versionControlInitializer.BeginNewProject()
+            : null;
         try
         {
             async Task BeforeOpening(Project project, CancellationToken cancellationToken)
@@ -463,12 +482,15 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
             Project? created = template is { PackagePath: { } packagePath }
                 ? await _projectService.CreateProjectFromTemplate(packagePath, name, location, BeforeOpening)
                 : await _projectService.CreateProject(
-                    Width.Value, Height.Value,
-                    FrameRateText.Parse(FrameRate.Value)!.Value, SampleRate.Value,
+                    Width.Value,
+                    Height.Value,
+                    FrameRateText.Parse(FrameRate.Value)!.Value,
+                    SampleRate.Value,
                     name,
                     location,
                     BeforeOpening,
-                    ChannelLayout.Value);
+                    ChannelLayout.Value
+                );
 
             if (created is not null && template is not null)
                 _configuration.ViewConfig.LastProjectTemplate.Value = template.Id;
@@ -490,13 +512,16 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         {
             if (project.Items.OfType<Scene>().FirstOrDefault() is { Uri: { IsFile: true } sceneUri } scene)
             {
-                bool isDefault = layout.BuiltIn is { } builtIn
-                                 && builtIn == BuiltInDockLayouts.DefaultFor(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height);
+                bool isDefault =
+                    layout.BuiltIn is { } builtIn
+                    && builtIn
+                        == BuiltInDockLayouts.DefaultFor(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height);
                 string file = Path.Combine(
                     Path.GetDirectoryName(sceneUri.LocalPath)!,
                     EditorConstants.BeutlFolder,
                     EditorConstants.ViewStateFolder,
-                    Path.GetFileNameWithoutExtension(sceneUri.LocalPath) + ".config");
+                    Path.GetFileNameWithoutExtension(sceneUri.LocalPath) + ".config"
+                );
                 // A scene opens in the layout for its size without a view state, but one a template brought would
                 // open the template's layout instead of the one picked.
                 if (!isDefault || File.Exists(file))
@@ -521,7 +546,8 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
     private async Task InitializeVersionControlAsync(
         INewProjectVersionControlSetup versionControl,
         Project project,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -538,10 +564,10 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         try
         {
             GitAvailability availability = await _versionControlInitializer.GetAvailabilityAsync(
-                CancellationToken.None);
+                CancellationToken.None
+            );
             bool isAvailable = availability.State == GitAvailabilityState.Installed;
-            TrackHistory.Value = isAvailable
-                                 && _configuration.VersionControlConfig.EnableForNewProjects.Value;
+            TrackHistory.Value = isAvailable && _configuration.VersionControlConfig.EnableForNewProjects.Value;
             IsGitAvailable.Value = isAvailable;
         }
         catch (OperationCanceledException)
@@ -564,9 +590,11 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         if (configuration.EditorConfig.DefaultProjectDirectory.Value is { } chosen && Path.IsPathFullyQualified(chosen))
             return chosen;
 
-        if (configuration.ViewConfig.RecentProjects.FirstOrDefault() is { } last
+        if (
+            configuration.ViewConfig.RecentProjects.FirstOrDefault() is { } last
             && Path.GetDirectoryName(last) is { } projectFolder
-            && Path.GetDirectoryName(projectFolder) is { Length: > 0 } directory)
+            && Path.GetDirectoryName(projectFolder) is { Length: > 0 } directory
+        )
         {
             return directory;
         }

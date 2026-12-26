@@ -9,7 +9,11 @@ namespace Beutl.Graphics3D.Materials;
 /// <param name="Cutoff">The alpha a texel needs to be kept.</param>
 /// <param name="Repeats">Whether the map tiles outside 0 to 1, as the material samples it.</param>
 internal readonly record struct AlphaCutout(
-    TextureSource.Resource Map, float AlphaScale, float Cutoff, bool Repeats = false)
+    TextureSource.Resource Map,
+    float AlphaScale,
+    float Cutoff,
+    bool Repeats = false
+)
 {
     /// <summary>A map without pixels at hand keeps its whole surface.</summary>
     public bool IsCutOutAt(Vector2 texCoord, float? surfaceDensity = null)

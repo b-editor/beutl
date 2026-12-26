@@ -37,11 +37,11 @@ public sealed class FilterEffectExecutorFlushPlanTests
             drawableBrushMaterializer: null,
             outputScale: 1,
             workingScale: 1,
-            maxWorkingScale: 1);
-        builder.AppendSKColorFilter(
-            SKColors.White,
-            executor,
-            static (color, _) => SKColorFilter.CreateBlendMode(color, SKBlendMode.Modulate));
+            maxWorkingScale: 1
+        );
+        builder.AppendSKColorFilter(SKColors.White, executor, static (color, _) =>
+            SKColorFilter.CreateBlendMode(color, SKBlendMode.Modulate)
+        );
 
         executor.Flush();
 

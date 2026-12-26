@@ -44,12 +44,14 @@ public sealed class AgentTabMotionTests
 
         public AgentMarkdownRenderer LastReply => Replies.Last();
 
-        public Control Status => All<RollingContent>().Single(content => content.FindAncestorOfType<AgentTimelineView>() is not null);
+        public Control Status =>
+            All<RollingContent>().Single(content => content.FindAncestorOfType<AgentTimelineView>() is not null);
 
         // Where the thread ends, right above the room the composer takes.
         public Control End => Find<Border>("TimelineBottomInset");
 
-        private IEnumerable<AgentMarkdownRenderer> Replies => All<AgentMarkdownRenderer>().Where(text => text.DataContext is AgentAssistantItem);
+        private IEnumerable<AgentMarkdownRenderer> Replies =>
+            All<AgentMarkdownRenderer>().Where(text => text.DataContext is AgentAssistantItem);
 
         // Fills a thread, and leaves the agent to the test after that.
         public async Task StartAsync()
@@ -119,7 +121,10 @@ public sealed class AgentTabMotionTests
         {
             _request = null;
             _ = Model.SendAsync();
-            return UntilAsync(() => _request is not null && Model.DisplayTimeline.OfType<AgentTurnWorkItem>().Any(turn => turn.Header.IsRunning));
+            return UntilAsync(() =>
+                _request is not null
+                && Model.DisplayTimeline.OfType<AgentTurnWorkItem>().Any(turn => turn.Header.IsRunning)
+            );
         }
 
         public Task EndTurnAsync()
@@ -139,14 +144,21 @@ public sealed class AgentTabMotionTests
         public Task StartToolAsync(string id)
         {
             StartTool(id);
-            return UntilAsync(() => Model.Timeline.OfType<AgentToolItem>().Any(tool => tool.ToolCallId == id + _request!.TurnId));
+            return UntilAsync(() =>
+                Model.Timeline.OfType<AgentToolItem>().Any(tool => tool.ToolCallId == id + _request!.TurnId)
+            );
         }
 
         public Task EndToolAsync(string id)
         {
             EndTool(id);
-            return UntilAsync(() => Model.Timeline.OfType<AgentToolItem>().Concat(Model.Timeline.OfType<AgentToolGroupItem>().SelectMany(group => group.Tools))
-                .Single(tool => tool.ToolCallId == id + _request!.TurnId).IsSuccessful);
+            return UntilAsync(() =>
+                Model
+                    .Timeline.OfType<AgentToolItem>()
+                    .Concat(Model.Timeline.OfType<AgentToolGroupItem>().SelectMany(group => group.Tools))
+                    .Single(tool => tool.ToolCallId == id + _request!.TurnId)
+                    .IsSuccessful
+            );
         }
 
         public async Task SayAsync(string text)
@@ -164,33 +176,64 @@ public sealed class AgentTabMotionTests
             return asked;
         }
 
-        private void StartTool(string id)
-            => _workspace.Bridge.Emit(new AgentToolCallStarted(_request!.ThreadId, _request.TurnId, DateTimeOffset.UtcNow, id + _request.TurnId, id));
+        private void StartTool(string id) =>
+            _workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    _request!.ThreadId,
+                    _request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    id + _request.TurnId,
+                    id
+                )
+            );
 
-        private void EndTool(string id)
-            => _workspace.Bridge.Emit(new AgentToolCallCompleted(_request!.ThreadId, _request.TurnId, DateTimeOffset.UtcNow, id + _request.TurnId,
-                AgentToolStatus.Completed, [new AgentToolOutput("text", "Done")]));
+        private void EndTool(string id) =>
+            _workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    _request!.ThreadId,
+                    _request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    id + _request.TurnId,
+                    AgentToolStatus.Completed,
+                    [new AgentToolOutput("text", "Done")]
+                )
+            );
 
-        private void Say(string text)
-            => _workspace.Bridge.Emit(new AgentAssistantMessageCompleted(_request!.ThreadId, _request.TurnId, DateTimeOffset.UtcNow, text,
-                "reply" + _request.TurnId));
+        private void Say(string text) =>
+            _workspace.Bridge.Emit(
+                new AgentAssistantMessageCompleted(
+                    _request!.ThreadId,
+                    _request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    text,
+                    "reply" + _request.TurnId
+                )
+            );
 
         // LiveMarkdown reads a reply on another thread.
-        public Task UntilDrawnAsync() => UntilAsync(() =>
-        {
-            AgentMarkdownRenderer[] replies = [.. Replies];
-            return replies.Length == Model.DisplayTimeline.OfType<AgentAssistantItem>().Count() + Model.DisplayTimeline
-                    .OfType<AgentTurnWorkItem>().Where(turn => turn.IsExpanded).Sum(turn => turn.Entries.OfType<AgentAssistantItem>().Count())
-                && replies.All(reply => reply.DocumentUpdate is not null);
-        });
+        public Task UntilDrawnAsync() =>
+            UntilAsync(() =>
+            {
+                AgentMarkdownRenderer[] replies = [.. Replies];
+                return replies.Length
+                        == Model.DisplayTimeline.OfType<AgentAssistantItem>().Count()
+                            + Model
+                                .DisplayTimeline.OfType<AgentTurnWorkItem>()
+                                .Where(turn => turn.IsExpanded)
+                                .Sum(turn => turn.Entries.OfType<AgentAssistantItem>().Count())
+                    && replies.All(reply => reply.DocumentUpdate is not null);
+            });
 
-        public T Find<T>(string name, bool last = false) where T : Control
+        public T Find<T>(string name, bool last = false)
+            where T : Control
         {
             IEnumerable<T> found = All<T>().Where(control => control.Name == name);
             return last ? found.Last() : found.Single();
         }
 
-        public IEnumerable<T> All<T>() where T : Control => _view.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
+        public IEnumerable<T> All<T>()
+            where T : Control =>
+            _view.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
 
         private Task UntilAsync(Func<bool> condition) => HeadlessTestHelpers.WaitUntilAsync(condition);
 
@@ -240,13 +283,20 @@ public sealed class AgentTabMotionTests
 
         await stage.StartToolAsync("read");
         double[] still = stage.Watch(reply, KeepsTheEnd);
-        Assert.That(still.Max() - still.Min(), Is.LessThanOrEqualTo(1), "The first tool did not take the place of the status.");
+        Assert.That(
+            still.Max() - still.Min(),
+            Is.LessThanOrEqualTo(1),
+            "The first tool did not take the place of the status."
+        );
         await stage.EndToolAsync("read");
         Assert.That(Watch(), Is.Negative, "The status did not come back below the tool.");
         await stage.StartToolAsync("edit");
         Assert.That(Watch(), Is.Negative, "The second tool did not push the thread up.");
         await stage.EndToolAsync("edit");
-        Assert.That(stage.Model.DisplayTimeline.OfType<AgentTurnWorkItem>().Last().Entries.Single(), Is.InstanceOf<AgentToolGroupItem>());
+        Assert.That(
+            stage.Model.DisplayTimeline.OfType<AgentTurnWorkItem>().Last().Entries.Single(),
+            Is.InstanceOf<AgentToolGroupItem>()
+        );
         Assert.That(Watch(), Is.Positive, "The two tools did not fold into one row.");
 
         // How far the reply above goes.
@@ -272,14 +322,18 @@ public sealed class AgentTabMotionTests
         await stage.EndToolAsync("read");
         await stage.StartToolAsync("edit");
         await stage.EndToolAsync("edit");
-        await stage.SayAsync("The cut is clean, the title stays within the safe area, and the music still starts on the first frame.");
+        await stage.SayAsync(
+            "The cut is clean, the title stays within the safe area, and the music still starts on the first frame."
+        );
         stage.Play();
 
         AgentMarkdownRenderer reply = stage.LastReply;
         Control above = stage.All<AgentMarkdownRenderer>().Reverse().Skip(1).First();
         double place = stage.Top(reply);
         await stage.EndTurnAsync();
-        double[] places = stage.Watch(above, () => Assert.That((stage.LastReply, stage.Top(reply)), Is.EqualTo((reply, place)), "The reply moved."));
+        double[] places = stage.Watch(above, () =>
+            Assert.That((stage.LastReply, stage.Top(reply)), Is.EqualTo((reply, place)), "The reply moved.")
+        );
         Assert.That(places[^1] - places[0], Is.Positive, "The turn did not fold away.");
         HeightMotionTests.AssertGlides(places, places[0], places[^1]);
         Assert.That(stage.Find<RevealHost>("TurnWorkBody", last: true).Child, Is.Null);
@@ -298,13 +352,19 @@ public sealed class AgentTabMotionTests
 
         Control above = stage.LastReply;
         double before = stage.Top(above);
-        await stage.EndTurnAsync("The cut is clean, and the title stays within the safe area.\n\nThe music still starts on the first frame.");
+        await stage.EndTurnAsync(
+            "The cut is clean, and the title stays within the safe area.\n\nThe music still starts on the first frame."
+        );
         double[] places = stage.Watch(above);
         Assert.That(Math.Abs(places[^1] - before), Is.GreaterThan(10));
         HeightMotionTests.AssertGlides(places, before, places[^1]);
         Assert.That(stage.LastReply, Is.Not.SameAs(above));
         AgentRow row = stage.LastReply.FindAncestorOfType<AgentRow>()!;
-        Assert.That((row.Opacity, row.IsHitTestVisible), Is.EqualTo((1d, true)), "The reply is not there, or cannot be clicked.");
+        Assert.That(
+            (row.Opacity, row.IsHitTestVisible),
+            Is.EqualTo((1d, true)),
+            "The reply is not there, or cannot be clicked."
+        );
     }
 
     // The rows of one thread do not turn into those of another.
@@ -337,7 +397,9 @@ public sealed class AgentTabMotionTests
         await stage.StartAsync();
         AgentThreadMetadata thread = stage.Model.SelectedThread!;
         Button button = stage.Find<Button>("ThreadSwitcherButton");
-        RollingContent title = stage.All<RollingContent>().Single(content => content.FindAncestorOfType<AgentThreadBar>() is not null);
+        RollingContent title = stage
+            .All<RollingContent>()
+            .Single(content => content.FindAncestorOfType<AgentThreadBar>() is not null);
         double before = button.Bounds.Width;
         await stage.Model.RenameThreadAsync(thread, "Intro");
         Assert.That(title.Children, Has.Count.EqualTo(2));
@@ -391,7 +453,11 @@ public sealed class AgentTabMotionTests
 
         AgentRow[] now = [.. stage.All<AgentRow>()];
         Assert.That(rows.Except(now), Is.Empty, "Rows were built again.");
-        Assert.That(now.Except(rows).Single().DataContext, Is.InstanceOf<AgentToolItem>(), "The second tool is not there.");
+        Assert.That(
+            now.Except(rows).Single().DataContext,
+            Is.InstanceOf<AgentToolItem>(),
+            "The second tool is not there."
+        );
         Assert.That(now.Select(row => row.Opacity), Is.All.EqualTo(1));
         Assert.That(stage.Scroll.Offset.Y, Is.EqualTo(stage.EndOffset).Within(0.5));
         Assert.That(stage.Watch(end).Distinct().Count(), Is.EqualTo(1), "The rows moved into place.");
@@ -408,7 +474,9 @@ public sealed class AgentTabMotionTests
 
         double place = stage.Top(turn);
         HeadlessTestHelpers.Click(turn, move: true, ticks: 0);
-        double[] places = stage.Watch(reply, () => Assert.That(stage.Top(turn), Is.EqualTo(place), "The turn moved away from the pointer."));
+        double[] places = stage.Watch(reply, () =>
+            Assert.That(stage.Top(turn), Is.EqualTo(place), "The turn moved away from the pointer.")
+        );
         Assert.That(places[^1] - places[0], Is.GreaterThan(20));
         HeightMotionTests.AssertGlides(places, places[0], places[^1]);
 
@@ -449,11 +517,21 @@ public sealed class AgentTabMotionTests
         // Where the deck goes to.
         double Watch(double from)
         {
-            double[] places = stage.Watch(deck, () => Assert.Multiple(() =>
-            {
-                Assert.That(stage.Top(deck) + deck.Bounds.Height, Is.EqualTo(bottom), "The deck left the bottom of the tab.");
-                Assert.That(stage.Top(deck) - stage.Top(status), Is.EqualTo(gap).Within(1), "The end of the thread did not go along.");
-            }));
+            double[] places = stage.Watch(deck, () =>
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        stage.Top(deck) + deck.Bounds.Height,
+                        Is.EqualTo(bottom),
+                        "The deck left the bottom of the tab."
+                    );
+                    Assert.That(
+                        stage.Top(deck) - stage.Top(status),
+                        Is.EqualTo(gap).Within(1),
+                        "The end of the thread did not go along."
+                    );
+                })
+            );
             HeightMotionTests.AssertGlides(places, from, places[^1]);
             return places[^1];
         }

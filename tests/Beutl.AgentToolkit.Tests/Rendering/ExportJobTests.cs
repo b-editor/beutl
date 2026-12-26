@@ -72,13 +72,17 @@ public class ExportJobTests
     [Test]
     public async Task An_audio_only_format_renders_no_frames()
     {
-        var encoder = new DelegateEncoder(".mp4", (controller, frames, samples, _) =>
-        {
-            Assert.That(frames.FrameCount, Is.Zero);
-            Assert.That(samples.SampleCount, Is.GreaterThan(0));
-            File.WriteAllText(controller.OutputFile, "audio");
-            return Task.CompletedTask;
-        }, videoEnabled: false);
+        var encoder = new DelegateEncoder(
+            ".mp4",
+            (controller, frames, samples, _) =>
+            {
+                Assert.That(frames.FrameCount, Is.Zero);
+                Assert.That(samples.SampleCount, Is.GreaterThan(0));
+                File.WriteAllText(controller.OutputFile, "audio");
+                return Task.CompletedTask;
+            },
+            videoEnabled: false
+        );
 
         ExportJobResult result = await CreateJob().RunAsync(encoder, _destination, CancellationToken.None);
 
@@ -104,15 +108,17 @@ public class ExportJobTests
             PrepareAsync = (_, _) => throw new InvalidOperationException("missing source"),
         };
 
-        Assert.ThrowsAsync<InvalidOperationException>(async () => await job.RunAsync(encoder, _destination, CancellationToken.None));
+        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await job.RunAsync(encoder, _destination, CancellationToken.None)
+        );
 
         Assert.That(encoded, Is.False);
         Assert.That(File.ReadAllText(_destination), Is.EqualTo("previous"));
         Assert.That(Directory.GetDirectories(_directory), Is.Empty);
     }
 
-    private static ExportJob CreateJob()
-        => new(CreateScene(), TestFonts.Manager, new DecoderRegistry(new()))
+    private static ExportJob CreateJob() =>
+        new(CreateScene(), TestFonts.Manager, new DecoderRegistry(new()))
         {
             FrameRate = new Rational(30, 1),
             SampleRate = 44100,

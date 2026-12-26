@@ -34,7 +34,8 @@ public readonly struct ClipTransitionContext
         GraphicsContext2D graphics,
         IReadOnlyList<Drawable.Resource> from,
         IReadOnlyList<Drawable.Resource> to,
-        float progress)
+        float progress
+    )
     {
         this.graphics = graphics;
         this.from = from;
@@ -118,11 +119,10 @@ public readonly struct ClipTransitionContext
         Vector vector = GetDirection(direction);
         float extent = MathF.Abs(bounds.Width * vector.X) + MathF.Abs(bounds.Height * vector.Y);
         Point center = bounds.Center + vector * ((progress - 0.5f) * (extent + WipeEdgeWidth));
-        DrawMasked(mask, new Rect(
-            center.X - WipeEdgeWidth / 2,
-            center.Y - WipeEdgeWidth / 2,
-            WipeEdgeWidth,
-            WipeEdgeWidth));
+        DrawMasked(
+            mask,
+            new Rect(center.X - WipeEdgeWidth / 2, center.Y - WipeEdgeWidth / 2, WipeEdgeWidth, WipeEdgeWidth)
+        );
     }
 
     // Opening reveals the incoming side inside a growing disc; closing reveals it outside a shrinking disc.
@@ -130,7 +130,8 @@ public readonly struct ClipTransitionContext
 
     public void DrawIris(Brush.Resource mask, bool close)
     {
-        if (DrawSettledSide()) return;
+        if (DrawSettledSide())
+            return;
 
         var bounds = new Rect(graphics.Size);
         float halfDiagonal = MathF.Sqrt((bounds.Width * bounds.Width) + (bounds.Height * bounds.Height)) / 2;
@@ -144,9 +145,20 @@ public readonly struct ClipTransitionContext
     public void DrawSplit(ClipTransitionOrientation orientation)
     {
         var bounds = new Rect(graphics.Size);
-        Rect band = orientation == ClipTransitionOrientation.Vertical
-            ? new Rect(bounds.X, bounds.Center.Y - (bounds.Height * progress / 2), bounds.Width, bounds.Height * progress)
-            : new Rect(bounds.Center.X - (bounds.Width * progress / 2), bounds.Y, bounds.Width * progress, bounds.Height);
+        Rect band =
+            orientation == ClipTransitionOrientation.Vertical
+                ? new Rect(
+                    bounds.X,
+                    bounds.Center.Y - (bounds.Height * progress / 2),
+                    bounds.Width,
+                    bounds.Height * progress
+                )
+                : new Rect(
+                    bounds.Center.X - (bounds.Width * progress / 2),
+                    bounds.Y,
+                    bounds.Width * progress,
+                    bounds.Height
+                );
 
         using (PushIsolation())
         {
@@ -206,7 +218,13 @@ public readonly struct ClipTransitionContext
         }
     }
 
-    private void DrawZoomSide(IReadOnlyList<Drawable.Resource> drawables, float scale, float weight, BlendMode blendMode, GradientSpreadMethod tileMode)
+    private void DrawZoomSide(
+        IReadOnlyList<Drawable.Resource> drawables,
+        float scale,
+        float weight,
+        BlendMode blendMode,
+        GradientSpreadMethod tileMode
+    )
     {
         // Keep the vector path when no pixels outside the frame are needed.
         if (tileMode == GradientSpreadMethod.Decal || scale >= 1)
@@ -278,14 +296,20 @@ public readonly struct ClipTransitionContext
     {
         Point center = new Rect(graphics.Size).Center;
         return Matrix.CreateTranslation(-center.X, -center.Y)
-               * Matrix.CreateScale(scale, scale)
-               * Matrix.CreateTranslation(center.X, center.Y);
+            * Matrix.CreateScale(scale, scale)
+            * Matrix.CreateTranslation(center.X, center.Y);
     }
 
     // Draws a clip transformed as a picture: what lies outside the frame stays out of it as it moves.
-    private void DrawPicture(IReadOnlyList<Drawable.Resource> drawables, Matrix transform, float weight, BlendMode blendMode)
+    private void DrawPicture(
+        IReadOnlyList<Drawable.Resource> drawables,
+        Matrix transform,
+        float weight,
+        BlendMode blendMode
+    )
     {
-        if (drawables.Count == 0 || weight <= 0) return;
+        if (drawables.Count == 0 || weight <= 0)
+            return;
 
         using (graphics.PushBlendMode(blendMode))
         using (graphics.PushOpacity(Math.Min(weight, 1)))
@@ -298,7 +322,8 @@ public readonly struct ClipTransitionContext
 
     private void DrawSide(IReadOnlyList<Drawable.Resource> drawables, float weight, BlendMode blendMode)
     {
-        if (drawables.Count == 0 || weight <= 0) return;
+        if (drawables.Count == 0 || weight <= 0)
+            return;
 
         using (graphics.PushBlendMode(blendMode))
         using (graphics.PushOpacity(Math.Min(weight, 1)))

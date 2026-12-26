@@ -85,8 +85,8 @@ internal sealed class HtmlStyles
     }
 
     /// <summary>What tells whether an element matches the selector, or null for a selector with a part that is not read.</summary>
-    internal static Func<HtmlElement, bool>? ReadSelector(string text)
-        => Selector.TryParse(text, out Selector? selector) && selector is not null ? selector.Matches : null;
+    internal static Func<HtmlElement, bool>? ReadSelector(string text) =>
+        Selector.TryParse(text, out Selector? selector) && selector is not null ? selector.Matches : null;
 
     /// <summary>Reads the last <c>z-index</c> of a list of declarations; <c>auto</c> is a declaration with no value.</summary>
     internal static bool TryReadZIndex(string declarations, out Declaration declaration)
@@ -142,7 +142,13 @@ internal sealed class HtmlStyles
         }
     }
 
-    private readonly record struct Candidate(int? Value, bool Important, bool Inline, Specificity Specificity, int Order)
+    private readonly record struct Candidate(
+        int? Value,
+        bool Important,
+        bool Inline,
+        Specificity Specificity,
+        int Order
+    )
     {
         public bool Beats(Candidate other)
         {
@@ -430,7 +436,9 @@ internal sealed class HtmlStyles
         {
             selector = null;
             var parts = new List<(Compound, char)>();
-            int ids = 0, classes = 0, types = 0;
+            int ids = 0,
+                classes = 0,
+                types = 0;
             int i = 0;
             char combinator = ' ';
             text = text.Trim();
@@ -453,8 +461,11 @@ internal sealed class HtmlStyles
                     break;
                 }
 
-                if (parts.Count >= MaxSelectorParts
-                    || !Compound.TryParse(text, ref i, out Compound? compound, ref ids, ref classes, ref types) || compound is null)
+                if (
+                    parts.Count >= MaxSelectorParts
+                    || !Compound.TryParse(text, ref i, out Compound? compound, ref ids, ref classes, ref types)
+                    || compound is null
+                )
                 {
                     return false;
                 }
@@ -484,7 +495,8 @@ internal sealed class HtmlStyles
             }
 
             (Compound compound, char combinator) = _parts[index];
-            bool matched = compound.Matches(element) && (index == 0 || MatchAncestors(index, combinator, element, failed));
+            bool matched =
+                compound.Matches(element) && (index == 0 || MatchAncestors(index, combinator, element, failed));
             if (!matched)
             {
                 failed.Add((index, element));
@@ -521,7 +533,13 @@ internal sealed class HtmlStyles
         private readonly List<(string Name, string? Value)> _attributes = [];
 
         public static bool TryParse(
-            string text, ref int index, out Compound? compound, ref int ids, ref int classes, ref int types)
+            string text,
+            ref int index,
+            out Compound? compound,
+            ref int ids,
+            ref int classes,
+            ref int types
+        )
         {
             compound = null;
             var result = new Compound();
@@ -626,7 +644,9 @@ internal sealed class HtmlStyles
             if (_classes.Count > 0)
             {
                 string[] present = (element.GetValue("class") ?? string.Empty).Split(
-                    [' ', '\t', '\r', '\n', '\f'], StringSplitOptions.RemoveEmptyEntries);
+                    [' ', '\t', '\r', '\n', '\f'],
+                    StringSplitOptions.RemoveEmptyEntries
+                );
                 foreach (string required in _classes)
                 {
                     if (Array.IndexOf(present, required) < 0)

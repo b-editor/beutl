@@ -10,7 +10,7 @@ public enum RenderJobState
     Running,
     Completed,
     Failed,
-    Cancelled
+    Cancelled,
 }
 
 public sealed record RenderJobSnapshot(
@@ -20,7 +20,8 @@ public sealed record RenderJobSnapshot(
     JsonNode? Result,
     ToolError? Error,
     string StartedAt,
-    string? CompletedAt)
+    string? CompletedAt
+)
 {
     public RenderJobProgress? Progress { get; init; }
 }
@@ -89,7 +90,8 @@ public sealed class RenderJobManager : IDisposable
     public string Enqueue(
         string kind,
         Func<RenderJobProgressReporter, CancellationToken, Task<JsonNode>> work,
-        IDisposable outputOperationLease)
+        IDisposable outputOperationLease
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(kind);
         ArgumentNullException.ThrowIfNull(work);
@@ -105,7 +107,7 @@ public sealed class RenderJobManager : IDisposable
                 Kind = kind,
                 StartedAt = DateTimeOffset.UtcNow,
                 Cts = new CancellationTokenSource(),
-                OutputOperationLease = outputOperationLease
+                OutputOperationLease = outputOperationLease,
             };
             // Every accepted job must be visible to Dispose before it can close the gate.
             _jobs[jobId] = record;
@@ -131,9 +133,10 @@ public sealed class RenderJobManager : IDisposable
                 record.Result?.DeepClone(),
                 error,
                 record.StartedAt.ToString("O"),
-                record.CompletedAt?.ToString("O"))
+                record.CompletedAt?.ToString("O")
+            )
             {
-                Progress = record.Progress
+                Progress = record.Progress,
             };
         }
     }
@@ -148,8 +151,7 @@ public sealed class RenderJobManager : IDisposable
 
         lock (record.Sync)
         {
-            if (record.State != RenderJobState.Running
-                || !record.AcceptsCancellation)
+            if (record.State != RenderJobState.Running || !record.AcceptsCancellation)
             {
                 return false;
             }
@@ -192,7 +194,10 @@ public sealed class RenderJobManager : IDisposable
         }
     }
 
-    private async Task RunAsync(JobRecord record, Func<RenderJobProgressReporter, CancellationToken, Task<JsonNode>> work)
+    private async Task RunAsync(
+        JobRecord record,
+        Func<RenderJobProgressReporter, CancellationToken, Task<JsonNode>> work
+    )
     {
         await Task.Yield();
         bool acquired = false;
@@ -219,14 +224,13 @@ public sealed class RenderJobManager : IDisposable
                 record,
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
             result = await workTask.ConfigureAwait(false);
             lock (record.Sync)
             {
                 record.AcceptsCancellation = false;
-                terminalState = record.CancellationRequested
-                    ? RenderJobState.Cancelled
-                    : RenderJobState.Completed;
+                terminalState = record.CancellationRequested ? RenderJobState.Cancelled : RenderJobState.Completed;
             }
         }
         catch (OperationCanceledException) when (record.Cts.IsCancellationRequested)
@@ -258,10 +262,7 @@ public sealed class RenderJobManager : IDisposable
             {
                 failure = failure is null
                     ? ex
-                    : new AggregateException(
-                        "Render work and output-lease cleanup both failed.",
-                        failure,
-                        ex);
+                    : new AggregateException("Render work and output-lease cleanup both failed.", failure, ex);
                 terminalState = RenderJobState.Failed;
             }
             finally
@@ -292,7 +293,9 @@ public sealed class RenderJobManager : IDisposable
 
                 record.Cts.Dispose();
                 _completedJobs.Enqueue(record.JobId);
-                while (_completedJobs.Count > MaximumRetainedCompletedJobs && _completedJobs.TryDequeue(out string? oldest))
+                while (
+                    _completedJobs.Count > MaximumRetainedCompletedJobs && _completedJobs.TryDequeue(out string? oldest)
+                )
                     _jobs.TryRemove(oldest, out _);
             }
         }
@@ -314,7 +317,7 @@ public sealed class RenderJobManager : IDisposable
             RenderJobState.Completed => "completed",
             RenderJobState.Failed => "failed",
             RenderJobState.Cancelled => "cancelled",
-            _ => "running"
+            _ => "running",
         };
     }
 
@@ -337,9 +340,7 @@ public sealed class RenderJobManager : IDisposable
             {
                 record.Cts.Cancel();
             }
-            catch (ObjectDisposedException)
-            {
-            }
+            catch (ObjectDisposedException) { }
         }
 
         _gate.Dispose();

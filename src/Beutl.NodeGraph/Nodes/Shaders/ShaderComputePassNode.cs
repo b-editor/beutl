@@ -37,15 +37,19 @@ public partial class ShaderComputePassNode : ShaderPassNode
 
     private protected override string PassLabel => string.IsNullOrWhiteSpace(Name.Value) ? "Compute" : Name.Value;
 
-    private protected override IReadOnlyList<(ShaderStage Stage, string Code)> GetStages()
-        => [(ShaderStage.Compute, Code.Value)];
+    private protected override IReadOnlyList<(ShaderStage Stage, string Code)> GetStages() =>
+        [(ShaderStage.Compute, Code.Value)];
 
-    private protected override ShaderProgram CreateProgram(IReadOnlyList<(ShaderStage Stage, string Code)> stages)
-        => ShaderProgram.Compute(new ShaderSource(stages[0].Code));
+    private protected override ShaderProgram CreateProgram(IReadOnlyList<(ShaderStage Stage, string Code)> stages) =>
+        ShaderProgram.Compute(new ShaderSource(stages[0].Code));
 
-    private protected override void RecordPass(ShaderGraphBuilder builder, string name, ShaderProgram program, Action<ShaderPassBuilder> record)
-        => builder.Compute(name, program, record);
+    private protected override void RecordPass(
+        ShaderGraphBuilder builder,
+        string name,
+        ShaderProgram program,
+        Action<ShaderPassBuilder> record
+    ) => builder.Compute(name, program, record);
 
-    private protected override void RecordDefaultWork(ShaderPassBuilder pass, ShaderImage workImage)
-        => pass.DispatchImage(workImage);
+    private protected override void RecordDefaultWork(ShaderPassBuilder pass, ShaderImage workImage) =>
+        pass.DispatchImage(workImage);
 }

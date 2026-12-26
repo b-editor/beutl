@@ -16,11 +16,7 @@ public class ComposerTests
     public void Compose_EligibilityNotCaptured_Throws()
     {
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
-        var frame = new CompositionFrame(
-            ImmutableArray<EngineObject.Resource>.Empty,
-            range,
-            default,
-            null);
+        var frame = new CompositionFrame(ImmutableArray<EngineObject.Resource>.Empty, range, default, null);
         using var composer = new Composer();
 
         var exception = Assert.Throws<InvalidOperationException>(() => composer.Compose(range, frame));
@@ -40,7 +36,8 @@ public class ComposerTests
             ImmutableArray<EngineObject.Resource>.Empty,
             range,
             default,
-            CompositionEligibility.Empty);
+            CompositionEligibility.Empty
+        );
 
         using var composer = new Composer { SampleRate = sampleRate };
         using AudioBuffer? buffer = composer.Compose(range, frame);
@@ -61,7 +58,8 @@ public class ComposerTests
             ImmutableArray<EngineObject.Resource>.Empty,
             range,
             default,
-            CompositionEligibility.Empty);
+            CompositionEligibility.Empty
+        );
 
         using var composer = new Composer { SampleRate = sampleRate };
         using AudioBuffer? buffer = composer.Compose(range, frame);
@@ -84,13 +82,15 @@ public class ComposerTests
         var sound = new SourceSound();
         sound.Source.Value = source;
 
-        using var resource = (SourceSound.Resource)sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        using var resource = (SourceSound.Resource)
+            sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
         var frame = new CompositionFrame(
             ImmutableArray.Create((EngineObject.Resource)resource),
             range,
             default,
-            new CompositionEligibility([sound]));
+            new CompositionEligibility([sound])
+        );
 
         const int sampleRate = 44100;
         using var composer = new Composer { SampleRate = sampleRate };
@@ -106,8 +106,11 @@ public class ComposerTests
             Assert.That(buffer.SampleCount, Is.EqualTo(AudioProcessContext.GetSampleCount(range, sampleRate)));
             Assert.Multiple(() =>
             {
-                Assert.That(buffer.GetChannelData(0).ToArray(), Is.All.EqualTo(0f),
-                    "音声トラックのないソースは無音を出力する (#2183)");
+                Assert.That(
+                    buffer.GetChannelData(0).ToArray(),
+                    Is.All.EqualTo(0f),
+                    "音声トラックのないソースは無音を出力する (#2183)"
+                );
                 Assert.That(buffer.GetChannelData(1).ToArray(), Is.All.EqualTo(0f));
             });
         }
@@ -116,14 +119,14 @@ public class ComposerTests
     // The master stage only compressed above full scale at a soft ratio, so a loud mix played far past it: the
     // test tone's 0.5 peak at a 1000% gain came out at 1.4 (#3616).
     [Test]
-    public void Compose_LoudSound_StaysWithinFullScale()
-        => Assert.That(ComposeLoudPeak(clampsToFullScale: true), Is.EqualTo(1f));
+    public void Compose_LoudSound_StaysWithinFullScale() =>
+        Assert.That(ComposeLoudPeak(clampsToFullScale: true), Is.EqualTo(1f));
 
     // A nested scene's mix goes on through its parent's gain, so a clamp there would flatten peaks the parent's
     // gain could bring back under full scale; only the soft limiter applies.
     [Test]
-    public void Compose_NestedComposer_LeavesTheCeilingToItsParent()
-        => Assert.That(ComposeLoudPeak(clampsToFullScale: false), Is.GreaterThan(1.3f));
+    public void Compose_NestedComposer_LeavesTheCeilingToItsParent() =>
+        Assert.That(ComposeLoudPeak(clampsToFullScale: false), Is.GreaterThan(1.3f));
 
     private static float ComposeLoudPeak(bool clampsToFullScale)
     {
@@ -131,10 +134,21 @@ public class ComposerTests
         var source = new SoundSource();
         source.ReadFrom(new Uri(path));
         var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
-        var sound = new SourceSound { Source = { Value = source }, TimeRange = { Value = range }, Gain = { Value = 1000f } };
-        using var resource = sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() });
+        var sound = new SourceSound
+        {
+            Source = { Value = source },
+            TimeRange = { Value = range },
+            Gain = { Value = 1000f },
+        };
+        using var resource = sound.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = TestMediaHelper.CreateRegistry() }
+        );
         var frame = new CompositionFrame(
-            ImmutableArray.Create((EngineObject.Resource)resource), range, default, new CompositionEligibility([sound]));
+            ImmutableArray.Create((EngineObject.Resource)resource),
+            range,
+            default,
+            new CompositionEligibility([sound])
+        );
         using var composer = new Composer { SampleRate = 44100, ClampsToFullScale = clampsToFullScale };
 
         using AudioBuffer? buffer = composer.Compose(range, frame);

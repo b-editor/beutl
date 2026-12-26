@@ -14,7 +14,8 @@ public partial class Player
     /// </summary>
     public void BeginEditCurrentTime()
     {
-        if (_currentTimeTextBox == null) return;
+        if (_currentTimeTextBox == null)
+            return;
 
         _currentTimeTextBox.Classes.Remove("invalid");
         ToolTip.SetTip(_currentTimeTextBox, null);
@@ -34,7 +35,8 @@ public partial class Player
 
     private void EndEditCurrentTime()
     {
-        if (_currentTimeTextBox == null) return;
+        if (_currentTimeTextBox == null)
+            return;
         _currentTimeTextBox.IsVisible = false;
         PseudoClasses.Set(EditingClass, false);
         _currentTimeTextBox.Classes.Remove("invalid");
@@ -58,7 +60,8 @@ public partial class Player
 
     private void UpdateMarkerPopup(string? text)
     {
-        if (_markerPopup == null || _markerListBox == null) return;
+        if (_markerPopup == null || _markerListBox == null)
+            return;
         if (string.IsNullOrEmpty(text) || text[0] != '@')
         {
             _markerPopup.IsOpen = false;
@@ -79,8 +82,7 @@ public partial class Player
         for (int i = 0; i < source.Count; i++)
         {
             PlayerMarkerEntry m = source[i];
-            if (prefix.Length == 0
-                || m.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            if (prefix.Length == 0 || m.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
                 filtered.Add(m);
             }
@@ -99,8 +101,10 @@ public partial class Player
 
     private void CommitMarkerSelection()
     {
-        if (_markerListBox == null || _currentTimeTextBox == null || _markerPopup == null) return;
-        if (_markerListBox.SelectedItem is not PlayerMarkerEntry selected) return;
+        if (_markerListBox == null || _currentTimeTextBox == null || _markerPopup == null)
+            return;
+        if (_markerListBox.SelectedItem is not PlayerMarkerEntry selected)
+            return;
 
         _currentTimeTextBox.Text = "@" + selected.Name;
         _markerPopup.IsOpen = false;
@@ -109,7 +113,8 @@ public partial class Player
 
     private void SubmitCurrentTimeEdit()
     {
-        if (_currentTimeTextBox == null) return;
+        if (_currentTimeTextBox == null)
+            return;
         string input = _currentTimeTextBox.Text ?? string.Empty;
 
         // Enter without an edit does nothing. The display format wraps at 24 hours, so re-parsing it
@@ -130,7 +135,10 @@ public partial class Player
         }
 
         _currentTimeTextBox.Classes.Add("invalid");
-        ToolTip.SetTip(_currentTimeTextBox, !string.IsNullOrEmpty(args.Error) ? args.Error : Beutl.Language.MessageStrings.UnexpectedError);
+        ToolTip.SetTip(
+            _currentTimeTextBox,
+            !string.IsNullOrEmpty(args.Error) ? args.Error : Beutl.Language.MessageStrings.UnexpectedError
+        );
         _currentTimeTextBox.SelectAll();
     }
 
@@ -146,7 +154,8 @@ public partial class Player
     private void OnCurrentTimeTextBoxKeyDown(object? sender, KeyEventArgs e)
     {
         // IME 変換中のキー入力は IME に委ね、ポップアップ操作・確定処理に横取りしない。
-        if (e.Key == Key.ImeProcessed) return;
+        if (e.Key == Key.ImeProcessed)
+            return;
 
         if (IsMarkerPopupOpen)
         {
@@ -186,9 +195,11 @@ public partial class Player
 
     private void MoveMarkerSelection(int delta)
     {
-        if (_markerListBox == null) return;
+        if (_markerListBox == null)
+            return;
         int count = _markerListBox.ItemCount;
-        if (count == 0) return;
+        if (count == 0)
+            return;
         int current = _markerListBox.SelectedIndex;
         int next = Math.Clamp(current + delta, 0, count - 1);
         if (next != current)
@@ -203,14 +214,18 @@ public partial class Player
 
     private void OnMarkerListBoxPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left) return;
-        if (e.Source is not Visual source) return;
+        if (e.InitialPressMouseButton != MouseButton.Left)
+            return;
+        if (e.Source is not Visual source)
+            return;
 
         // 起点アイテム経由で取得することで、SelectedItem 反映前のクリックでも誤確定しない。
         ListBoxItem? item = FindListBoxItem(source);
-        if (item == null || item.DataContext is not PlayerMarkerEntry entry) return;
+        if (item == null || item.DataContext is not PlayerMarkerEntry entry)
+            return;
 
-        if (_markerListBox == null) return;
+        if (_markerListBox == null)
+            return;
         _markerListBox.SelectedItem = entry;
         e.Handled = true;
         CommitMarkerSelection();
@@ -221,7 +236,8 @@ public partial class Player
         Visual? current = source;
         while (current != null)
         {
-            if (current is ListBoxItem item) return item;
+            if (current is ListBoxItem item)
+                return item;
             current = current.GetVisualParent();
         }
         return null;
@@ -292,16 +308,17 @@ public partial class Player
         }
 
         // マーカーソースが差し替わったら現在の入力に基づいて再フィルタする。
-        _markersChangeSubscription = this.GetObservable(MarkersProperty).Subscribe(_ =>
-        {
-            if (_currentTimeTextBox != null && _currentTimeTextBox.IsVisible)
+        _markersChangeSubscription = this.GetObservable(MarkersProperty)
+            .Subscribe(_ =>
             {
-                UpdateMarkerPopup(_currentTimeTextBox.Text);
-            }
-            else
-            {
-                CloseMarkerPopup();
-            }
-        });
+                if (_currentTimeTextBox != null && _currentTimeTextBox.IsVisible)
+                {
+                    UpdateMarkerPopup(_currentTimeTextBox.Text);
+                }
+                else
+                {
+                    CloseMarkerPopup();
+                }
+            });
     }
 }

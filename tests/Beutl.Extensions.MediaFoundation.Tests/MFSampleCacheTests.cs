@@ -1,7 +1,5 @@
 ﻿using System.Runtime.Versioning;
-
 using Beutl.Embedding.MediaFoundation.Decoding;
-
 using Vortice.MediaFoundation;
 
 namespace Beutl.Extensions.MediaFoundation.Tests;
@@ -54,10 +52,10 @@ public class MFSampleCacheTests
     public void AddFrameSample_SubsequentSamples_AreRenumberedContiguously()
     {
         var cache = new MFSampleCache(new MFSampleCacheOptions(MaxVideoBufferSize: 8));
-        cache.AddFrameSample(10, CreateSample());   // first sample keeps frame 10
+        cache.AddFrameSample(10, CreateSample()); // first sample keeps frame 10
         IMFSample second = CreateSample();
 
-        cache.AddFrameSample(50, second);           // renumbered to lastFrame + 1 == 11
+        cache.AddFrameSample(50, second); // renumbered to lastFrame + 1 == 11
 
         Assert.Multiple(() =>
         {
@@ -71,11 +69,11 @@ public class MFSampleCacheTests
     public void AddFrameSample_BeyondCapacity_EvictsOldest()
     {
         var cache = new MFSampleCache(new MFSampleCacheOptions(MaxVideoBufferSize: 2));
-        cache.AddFrameSample(0, CreateSample());    // frame 0
+        cache.AddFrameSample(0, CreateSample()); // frame 0
         IMFSample middle = CreateSample();
-        cache.AddFrameSample(0, middle);            // renumbered to 1
+        cache.AddFrameSample(0, middle); // renumbered to 1
         IMFSample newest = CreateSample();
-        cache.AddFrameSample(0, newest);            // renumbered to 2, evicts frame 0
+        cache.AddFrameSample(0, newest); // renumbered to 2, evicts frame 0
 
         Assert.Multiple(() =>
         {

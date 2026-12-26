@@ -10,8 +10,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.ColorKey), ResourceType = typeof(GraphicsStrings))]
 public partial class ColorKey : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform float3 keyColor;
         uniform float range;
         uniform float boundary;
@@ -43,8 +42,7 @@ public partial class ColorKey : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
 
     public ColorKey()
     {
@@ -64,9 +62,7 @@ public partial class ColorKey : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.Shader(ShaderDescription.CurrentPixel(
-                s_shaderSource,
-                bindings =>
+            context.Shader(ShaderDescription.CurrentPixel(s_shaderSource, bindings =>
                 {
                     bindings.Uniform("keyColor", Color.ToLinear().AsVector3());
                     bindings.Uniform("range", Range / 100f);

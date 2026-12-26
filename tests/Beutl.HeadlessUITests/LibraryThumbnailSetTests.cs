@@ -1,5 +1,4 @@
 ﻿using Avalonia.Headless.NUnit;
-
 using Beutl.Controls;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Services.LibraryThumbnails;
@@ -23,7 +22,11 @@ public class LibraryThumbnailSetTests
         public List<(Type Type, bool StillOnly)> Calls { get; } = [];
 
         public Task<LibraryThumbnailSheet?> Render(
-            Type type, LibraryThumbnailSubject? subject, bool stillOnly, CancellationToken cancellationToken)
+            Type type,
+            LibraryThumbnailSubject? subject,
+            bool stillOnly,
+            CancellationToken cancellationToken
+        )
         {
             Calls.Add((type, stillOnly));
             LibraryThumbnailLayout layout = LibraryThumbnailRenderer.GetLayout(type)!;
@@ -33,8 +36,8 @@ public class LibraryThumbnailSetTests
         }
     }
 
-    private static Task<LibraryThumbnailSubject?> Capture(CancellationToken cancellationToken)
-        => Task.FromResult<LibraryThumbnailSubject?>(null);
+    private static Task<LibraryThumbnailSubject?> Capture(CancellationToken cancellationToken) =>
+        Task.FromResult<LibraryThumbnailSubject?>(null);
 
     private static Task Idle(LibraryThumbnailSet set)
     {
@@ -90,10 +93,12 @@ public class LibraryThumbnailSetTests
         // The second capture waits until the still has been looked at. With a capture and a drawing that finish at
         // once, the whole drawing could otherwise end inside Refresh, whenever its Task.Run finished first (#4253).
         var renderer = new FakeRenderer();
-        var recapture = new TaskCompletionSource<LibraryThumbnailSubject?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recapture = new TaskCompletionSource<LibraryThumbnailSubject?>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         int captures = 0;
-        Task<LibraryThumbnailSubject?> CaptureAgainWhenAllowed(CancellationToken cancellationToken)
-            => ++captures == 1 ? Task.FromResult<LibraryThumbnailSubject?>(null) : recapture.Task;
+        Task<LibraryThumbnailSubject?> CaptureAgainWhenAllowed(CancellationToken cancellationToken) =>
+            ++captures == 1 ? Task.FromResult<LibraryThumbnailSubject?>(null) : recapture.Task;
 
         using var set = new LibraryThumbnailSet(CaptureAgainWhenAllowed, renderer.Render);
         IAnimatedThumbnailSource source = set.GetSource(typeof(Blur))!;
@@ -141,10 +146,7 @@ public class LibraryThumbnailSetTests
     {
         var renderer = new FakeRenderer();
         using var set = new LibraryThumbnailSet(null, renderer.Render);
-        Type[] types =
-        [
-            typeof(Blur), typeof(Sharpen), typeof(Bloom), typeof(Bokeh), typeof(HueRotate), typeof(Invert),
-        ];
+        Type[] types = [typeof(Blur), typeof(Sharpen), typeof(Bloom), typeof(Bokeh), typeof(HueRotate), typeof(Invert)];
         var sources = new List<IAnimatedThumbnailSource>();
         foreach (Type type in types)
         {
@@ -187,7 +189,9 @@ public class LibraryThumbnailSetTests
             object? instance = factory?.Invoke();
             calls.Add((type, instance));
             LibraryThumbnailLayout layout = LibraryThumbnailRenderer.GetLayout(
-                type, hasInstanceFactory: factory != null)!;
+                type,
+                hasInstanceFactory: factory != null
+            )!;
             PixelSize size = stillOnly ? LibraryThumbnailLayout.FrameSize : layout.SheetSize;
             var bitmap = new Bitmap(size.Width, size.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
             return Task.FromResult<LibraryThumbnailSheet?>(new LibraryThumbnailSheet(bitmap, layout));
@@ -198,14 +202,16 @@ public class LibraryThumbnailSetTests
             "Configured blur",
             null,
             "Beutl.HeadlessUITests.Configured.Blur",
-            () => new Blur { Sigma = { Value = new Size(12, 34) } });
+            () => new Blur { Sigma = { Value = new Size(12, 34) } }
+        );
         var second = new SingleTypeLibraryItem(
             KnownLibraryItemFormats.FilterEffect,
             typeof(Blur),
             "Other configured blur",
             null,
             "Beutl.HeadlessUITests.Configured.OtherBlur",
-            () => new Blur { Sigma = { Value = new Size(5, 6) } });
+            () => new Blur { Sigma = { Value = new Size(5, 6) } }
+        );
 
         IAnimatedThumbnailSource? source = set.GetSource(first, typeof(Blur));
         IAnimatedThumbnailSource? otherSource = set.GetSource(second, typeof(Blur));
@@ -227,7 +233,8 @@ public class LibraryThumbnailSetTests
                 "Rect",
                 null,
                 "Beutl.HeadlessUITests.Configured.Rect",
-                () => new RectShape());
+                () => new RectShape()
+            );
             Assert.That(set.GetSource(rect, typeof(RectShape)), Is.Null);
         }
     }
@@ -238,9 +245,21 @@ public class LibraryThumbnailSetTests
         var renderer = new FakeRenderer();
         using var set = new LibraryThumbnailSet(null, renderer.Render);
         var kept = new SingleTypeLibraryItem(
-            KnownLibraryItemFormats.FilterEffect, typeof(Blur), "Kept", null, "Beutl.Tests.Kept", () => new Blur());
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(Blur),
+            "Kept",
+            null,
+            "Beutl.Tests.Kept",
+            () => new Blur()
+        );
         var removed = new SingleTypeLibraryItem(
-            KnownLibraryItemFormats.FilterEffect, typeof(Blur), "Removed", null, "Beutl.Tests.Removed", () => new Blur());
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(Blur),
+            "Removed",
+            null,
+            "Beutl.Tests.Removed",
+            () => new Blur()
+        );
         IAnimatedThumbnailSource keptSource = set.GetSource(kept, typeof(Blur))!;
         IAnimatedThumbnailSource removedSource = set.GetSource(removed, typeof(Blur))!;
         using var request = removedSource.RequestStill();

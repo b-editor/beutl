@@ -10,7 +10,10 @@ namespace Beutl.Extensions.AVFoundation.Tests;
 public class WriterSettingsTests
 {
     [TestCase(AVFVideoEncoderSettings.VideoCodec.JPEG, 5f)]
-    public void CreatingTheWriterReportsVideoSettingsItCannotTake(AVFVideoEncoderSettings.VideoCodec codec, float jpegQuality)
+    public void CreatingTheWriterReportsVideoSettingsItCannotTake(
+        AVFVideoEncoderSettings.VideoCodec codec,
+        float jpegQuality
+    )
     {
         string path = Path.Combine(Path.GetTempPath(), $"beutl-avf-settings-{Guid.NewGuid():N}.mov");
         var controller = new AVFEncodingController(path);
@@ -32,7 +35,12 @@ public class WriterSettingsTests
 
         try
         {
-            int status = BeutlAVFNative.beutl_avf_writer_create(path, ref video, ref audio, out AVFWriterSafeHandle handle);
+            int status = BeutlAVFNative.beutl_avf_writer_create(
+                path,
+                ref video,
+                ref audio,
+                out AVFWriterSafeHandle handle
+            );
             using (handle)
             {
                 Assert.Multiple(() =>

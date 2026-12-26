@@ -40,7 +40,10 @@ internal static unsafe class CefHost
         {
             if (SandboxDisabledByHost)
             {
-                return new SandboxDecision(false, "The renderer could not be linked into the CEF folder, which the macOS sandbox needs.");
+                return new SandboxDecision(
+                    false,
+                    "The renderer could not be linked into the CEF folder, which the macOS sandbox needs."
+                );
             }
 
             if (requested == "0")
@@ -65,11 +68,18 @@ internal static unsafe class CefHost
         // thread that forked, and the runtime in it is not usable. A native helper is the program CEF starts for the zygote,
         // where the system lets a program make the namespaces the sandbox is built from, and not for the root user.
         return LinuxSandbox.Decide(
-            LinuxSandbox.HelperPath, LinuxSandbox.RunProbe, requested == "0", SandboxDisabledByHost, Environment.IsPrivilegedProcess);
+            LinuxSandbox.HelperPath,
+            LinuxSandbox.RunProbe,
+            requested == "0",
+            SandboxDisabledByHost,
+            Environment.IsPrivilegedProcess
+        );
     }
 
     /// <summary>Starts CEF. Call it on the thread that runs <see cref="CefMainThread"/>.</summary>
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
+    [ExcludeFromCodeCoverage(
+        Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF."
+    )]
     public static AppHandler Initialize(string distributionRoot, string[] processArguments)
     {
         Sandbox = DecideSandbox();
@@ -81,7 +91,9 @@ internal static unsafe class CefHost
         settings.multi_threaded_message_loop = 0;
         settings.windowless_rendering_enabled = 1;
         settings.command_line_args_disabled = 1;
-        settings.log_severity = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BEUTL_CEF_LOG")) ? LogSeverityDisable : 0;
+        settings.log_severity = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BEUTL_CEF_LOG"))
+            ? LogSeverityDisable
+            : 0;
         settings.disable_signal_handlers = 1;
         settings.background_color = 0;
 
@@ -91,7 +103,11 @@ internal static unsafe class CefHost
             {
                 CefObjects.Set(&settings.framework_dir_path, CefLayout.MacFrameworkDirectory(distributionRoot));
                 CefObjects.Set(&settings.main_bundle_path, CefLayout.MacMainBundle(distributionRoot));
-                CefObjects.Set(&settings.browser_subprocess_path, Environment.GetEnvironmentVariable("BEUTL_CEF_SUBPROCESS") ?? CefLayout.MacHelperExecutable(distributionRoot));
+                CefObjects.Set(
+                    &settings.browser_subprocess_path,
+                    Environment.GetEnvironmentVariable("BEUTL_CEF_SUBPROCESS")
+                        ?? CefLayout.MacHelperExecutable(distributionRoot)
+                );
             }
             else
             {
@@ -109,11 +125,15 @@ internal static unsafe class CefHost
 
                     CefObjects.Set(
                         &settings.browser_subprocess_path,
-                        OperatingSystem.IsLinux() && Sandbox.Enabled ? LinuxSandbox.HelperPath : Environment.ProcessPath);
+                        OperatingSystem.IsLinux() && Sandbox.Enabled ? LinuxSandbox.HelperPath : Environment.ProcessPath
+                    );
                 }
 
                 CefObjects.Set(&settings.resources_dir_path, CefLayout.ResourcesDirectory(distributionRoot));
-                CefObjects.Set(&settings.locales_dir_path, Path.Combine(CefLayout.ResourcesDirectory(distributionRoot), "locales"));
+                CefObjects.Set(
+                    &settings.locales_dir_path,
+                    Path.Combine(CefLayout.ResourcesDirectory(distributionRoot), "locales")
+                );
             }
 
             CefObjects.Set(&settings.locale, "en-US");
@@ -135,7 +155,8 @@ internal static unsafe class CefHost
                 s_app.BrowserProcess.ChildProcessRoot = distributionRoot;
             }
 
-            void* sandboxInfo = OperatingSystem.IsWindows() && Sandbox.Enabled ? (void*)WindowsSandbox.SandboxInfo : null;
+            void* sandboxInfo =
+                OperatingSystem.IsWindows() && Sandbox.Enabled ? (void*)WindowsSandbox.SandboxInfo : null;
             if (CefLibrary.cef_initialize(s_mainArgs, &settings, s_app.Share(), sandboxInfo) == 0)
             {
                 throw new InvalidOperationException("cef_initialize failed.");
@@ -167,8 +188,8 @@ internal static unsafe class CefHost
     /// folder for the user's temporary files first, and in <c>TMPDIR</c> only where that fails.
     /// </remarks>
     /// <exception cref="IOException">The folder could not be made anywhere, and the message says where it tried and why.</exception>
-    internal static string CreateProfileDirectory()
-        => CreateProfileDirectory(ProfileRoots(Path.GetTempPath(), DarwinPaths.GetUserTemporaryDirectory()));
+    internal static string CreateProfileDirectory() =>
+        CreateProfileDirectory(ProfileRoots(Path.GetTempPath(), DarwinPaths.GetUserTemporaryDirectory()));
 
     /// <summary>Makes the profile folder in the first of <paramref name="roots"/> that can hold it.</summary>
     /// <exception cref="IOException">The folder could not be made in any of them, and the message says where it tried and why.</exception>
@@ -195,13 +216,17 @@ internal static unsafe class CefHost
     /// Where the profile folder may be made, in the order to try: the system's folder for the user's temporary files, where
     /// there is one, then the temporary folder of the process.
     /// </summary>
-    internal static string[] ProfileRoots(string temporaryFolder, string? systemTemporaryFolder)
-        => systemTemporaryFolder is null || SameFolder(systemTemporaryFolder, temporaryFolder)
+    internal static string[] ProfileRoots(string temporaryFolder, string? systemTemporaryFolder) =>
+        systemTemporaryFolder is null || SameFolder(systemTemporaryFolder, temporaryFolder)
             ? [temporaryFolder]
             : [systemTemporaryFolder, temporaryFolder];
 
-    private static bool SameFolder(string a, string b)
-        => string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.Ordinal);
+    private static bool SameFolder(string a, string b) =>
+        string.Equals(
+            Path.TrimEndingDirectorySeparator(a),
+            Path.TrimEndingDirectorySeparator(b),
+            StringComparison.Ordinal
+        );
 
     private static string CreateProfileDirectoryIn(string root)
     {
@@ -219,7 +244,10 @@ internal static unsafe class CefHost
             }
             else
             {
-                Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                Directory.CreateDirectory(
+                    path,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                );
             }
 
             return path;
@@ -228,10 +256,17 @@ internal static unsafe class CefHost
 
     // A unique profile is never reopened. Its marker is held until cef_shutdown returns, or until the OS closes
     // this process's handles on a crash. A worker starting at the same time sees either no marker or a busy one.
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
+    [ExcludeFromCodeCoverage(
+        Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF."
+    )]
     internal static FileStream ClaimProfile(string profile)
     {
-        var lease = new FileStream(Path.Combine(profile, ProfileMarker), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        var lease = new FileStream(
+            Path.Combine(profile, ProfileMarker),
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None
+        );
         try
         {
             // On Unix the file can be visible briefly before its lock is acquired. Only a complete marker counts.
@@ -246,7 +281,9 @@ internal static unsafe class CefHost
         }
     }
 
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
+    [ExcludeFromCodeCoverage(
+        Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF."
+    )]
     private static void ReapProfiles(string root)
     {
         try
@@ -260,8 +297,13 @@ internal static unsafe class CefHost
                 {
                     if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                         continue;
-                    if (!OperatingSystem.IsWindows()
-                        && (PipeNames.Inspect(path) is not { IsDirectory: true } entry || entry.Owner != PipeNames.GetEffectiveUserId()))
+                    if (
+                        !OperatingSystem.IsWindows()
+                        && (
+                            PipeNames.Inspect(path) is not { IsDirectory: true } entry
+                            || entry.Owner != PipeNames.GetEffectiveUserId()
+                        )
+                    )
                         continue;
 
                     string marker = Path.Combine(path, ProfileMarker);
@@ -276,7 +318,8 @@ internal static unsafe class CefHost
 
                     Directory.Delete(path, recursive: true);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+                catch (Exception ex)
+                    when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
                 {
                     // In use, already gone, or inaccessible to this user.
                 }
@@ -288,7 +331,9 @@ internal static unsafe class CefHost
         }
     }
 
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
+    [ExcludeFromCodeCoverage(
+        Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF."
+    )]
     public static void Shutdown()
     {
         CefLibrary.cef_shutdown();
@@ -302,9 +347,7 @@ internal static unsafe class CefHost
             {
                 Directory.Delete(profile, recursive: true);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 

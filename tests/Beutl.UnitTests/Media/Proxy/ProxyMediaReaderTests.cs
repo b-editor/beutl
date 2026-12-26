@@ -1,12 +1,10 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-
 using Beutl.Audio;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
 using Beutl.Media.Source;
-
 using NUnit.Framework;
 
 namespace Beutl.UnitTests.Media.Proxy;
@@ -35,8 +33,11 @@ public sealed class ProxyMediaReaderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(disposeOrder, Is.EqualTo(new[] { "inner", "pin" }),
-                "inner.Dispose() must run before pin.Dispose() so eviction cannot delete a file mid-decode.");
+            Assert.That(
+                disposeOrder,
+                Is.EqualTo(new[] { "inner", "pin" }),
+                "inner.Dispose() must run before pin.Dispose() so eviction cannot delete a file mid-decode."
+            );
             Assert.That(inner.IsDisposed, Is.True);
         });
     }
@@ -81,7 +82,11 @@ public sealed class ProxyMediaReaderTests
         Assert.Multiple(() =>
         {
             Assert.That(pinDisposed, Is.True, "The pin must be released on the finalizer path.");
-            Assert.That(innerDisposed, Is.False, "inner is a finalizable managed object and must not be touched when disposing is false.");
+            Assert.That(
+                innerDisposed,
+                Is.False,
+                "inner is a finalizable managed object and must not be touched when disposing is false."
+            );
         });
 
         GC.SuppressFinalize(reader);
@@ -109,32 +114,37 @@ public sealed class ProxyMediaReaderTests
         GC.SuppressFinalize(inner);
     }
 
-    private static ProxyResolution CreateResolution() => new(
-        AbsoluteProxyFilePath: "/proxy.mp4",
-        Source: new ProxyFingerprint("/source.mp4", 100, DateTime.UtcNow),
-        Preset: ProxyPreset.Quarter,
-        OriginalLogicalFrameSize: new PixelSize(100, 80),
-        ProxyDecodedFrameSize: new PixelSize(50, 40));
+    private static ProxyResolution CreateResolution() =>
+        new(
+            AbsoluteProxyFilePath: "/proxy.mp4",
+            Source: new ProxyFingerprint("/source.mp4", 100, DateTime.UtcNow),
+            Preset: ProxyPreset.Quarter,
+            OriginalLogicalFrameSize: new PixelSize(100, 80),
+            ProxyDecodedFrameSize: new PixelSize(50, 40)
+        );
 
     // Calls the protected Dispose(bool), as the finalizer does for disposing: false.
-    private static void InvokeDispose(ProxyMediaReader reader, bool disposing)
-        => typeof(ProxyMediaReader)
-            .GetMethod("Dispose", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, [typeof(bool)])!
+    private static void InvokeDispose(ProxyMediaReader reader, bool disposing) =>
+        typeof(ProxyMediaReader)
+            .GetMethod(
+                "Dispose",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
+                [typeof(bool)]
+            )!
             .Invoke(reader, [disposing]);
 
     private sealed class FakeMediaReader(Action? onDispose = null) : MediaReader
     {
-        public override VideoStreamInfo VideoInfo { get; } = new VideoStreamInfo(
-            codecName: "test",
-            duration: new Rational(1),
-            frameSize: new PixelSize(50, 40),
-            frameRate: new Rational(30, 1));
+        public override VideoStreamInfo VideoInfo { get; } =
+            new VideoStreamInfo(
+                codecName: "test",
+                duration: new Rational(1),
+                frameSize: new PixelSize(50, 40),
+                frameRate: new Rational(30, 1)
+            );
 
-        public override AudioStreamInfo AudioInfo { get; } = new AudioStreamInfo(
-            CodecName: "test",
-            Duration: Rational.Zero,
-            SampleRate: 44100,
-            NumChannels: 2);
+        public override AudioStreamInfo AudioInfo { get; } =
+            new AudioStreamInfo(CodecName: "test", Duration: Rational.Zero, SampleRate: 44100, NumChannels: 2);
 
         public override bool HasVideo => true;
         public override bool HasAudio => false;

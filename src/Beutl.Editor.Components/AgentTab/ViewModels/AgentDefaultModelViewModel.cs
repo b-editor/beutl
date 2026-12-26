@@ -32,40 +32,69 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
     private string? ModelId => Read(_config.DefaultModel.Value);
     private string? Effort => Read(_config.DefaultReasoningEffort.Value);
 
-    private AgentProviderChoice? ChosenProvider => Read(_config.DefaultRuntimeProviderId.Value) is { } id
-        ? _providers.FirstOrDefault(provider => provider.Descriptor.Id == id) : null;
+    private AgentProviderChoice? ChosenProvider =>
+        Read(_config.DefaultRuntimeProviderId.Value) is { } id
+            ? _providers.FirstOrDefault(provider => provider.Descriptor.Id == id)
+            : null;
 
-    private AgentProviderChoice? CurrentProvider => ChosenProvider
-        ?? _providers.FirstOrDefault(provider => provider.IsAvailable) ?? _providers.FirstOrDefault();
+    private AgentProviderChoice? CurrentProvider =>
+        ChosenProvider ?? _providers.FirstOrDefault(provider => provider.IsAvailable) ?? _providers.FirstOrDefault();
 
     public bool IsProviderAutomatic => ChosenProvider is null;
     public bool IsAutomatic => IsProviderAutomatic && ModelId is null && Effort is null;
     public AgentProviderBrand Brand => ChosenProvider?.Descriptor.Brand ?? AgentProviderBrand.Acp;
 
     // A provider's own default can change, so it goes by the provider's name.
-    public string Label => ModelId is { } id
-        ? (CurrentProvider is { } provider ? AgentModelPickerRows.Find(Catalog(provider), id)?.ShortName : null) ?? id
-        : ChosenProvider?.Name ?? SettingsStrings.AiAgents_RuntimeAuto;
+    public string Label =>
+        ModelId is { } id
+            ? (CurrentProvider is { } provider ? AgentModelPickerRows.Find(Catalog(provider), id)?.ShortName : null)
+                ?? id
+            : ChosenProvider?.Name ?? SettingsStrings.AiAgents_RuntimeAuto;
 
     public string? ReasoningEffortLabel => Effort is { } effort ? AgentModelPickerRows.EffortLabel(effort) : null;
 
     // Says what an open choice comes to on this PC now.
-    public string Description => !IsAutomatic || !_isProbed
-        ? SettingsStrings.AiAgents_DefaultModel_Description
+    public string Description =>
+        !IsAutomatic || !_isProbed ? SettingsStrings.AiAgents_DefaultModel_Description
         : CurrentProvider is { IsAvailable: true } provider
             ? string.Format(CultureInfo.CurrentCulture, SettingsStrings.AiAgents_DefaultModel_Automatic, provider.Name)
-            : SettingsStrings.AiAgents_DefaultModel_NoProvider;
+        : SettingsStrings.AiAgents_DefaultModel_NoProvider;
 
-    public IReadOnlyList<AgentModelProviderRow> ModelProviders { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<AgentModelProviderRow> ModelProviders
+    {
+        get;
+        private set => Set(ref field, value);
+    } = [];
     public IReadOnlyList<AgentProviderPreset> SetupProviders => [];
     public bool HasSetupProviders => false;
     public bool LeadsToSetup => false;
-    public IReadOnlyList<AgentModelRow> ModelRows { get; private set => Set(ref field, value); } = [];
-    public AgentModelRow? SelectedModelRow { get; private set => Set(ref field, value); }
-    public bool ShowMoreModels { get; private set => Set(ref field, value); }
-    public IReadOnlyList<AgentEffortRow> ModelEfforts { get; private set => Set(ref field, value); } = [];
-    public AgentEffortRow? SelectedEffortRow { get; private set => Set(ref field, value); }
-    public string EffortHint => IsAutomatic ? SettingsStrings.AiAgents_DefaultModel_EffortHint : AgentStrings.EffortUnavailable;
+    public IReadOnlyList<AgentModelRow> ModelRows
+    {
+        get;
+        private set => Set(ref field, value);
+    } = [];
+    public AgentModelRow? SelectedModelRow
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public bool ShowMoreModels
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public IReadOnlyList<AgentEffortRow> ModelEfforts
+    {
+        get;
+        private set => Set(ref field, value);
+    } = [];
+    public AgentEffortRow? SelectedEffortRow
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+    public string EffortHint =>
+        IsAutomatic ? SettingsStrings.AiAgents_DefaultModel_EffortHint : AgentStrings.EffortUnavailable;
 
     public string? ModelSearch
     {
@@ -82,8 +111,12 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
     public async Task SetProvidersAsync(IReadOnlyList<AgentProviderChoice> providers, bool isProbed)
     {
         // An edited command can reach another CLI, which is asked for its own models.
-        foreach (string id in _providers.Select(provider => provider.Descriptor)
-                     .Where(known => !providers.Any(provider => IsSameCommand(provider.Descriptor, known))).Select(known => known.Id))
+        foreach (
+            string id in _providers
+                .Select(provider => provider.Descriptor)
+                .Where(known => !providers.Any(provider => IsSameCommand(provider.Descriptor, known)))
+                .Select(known => known.Id)
+        )
         {
             _refreshedCatalogs.Remove(id);
             _catalogs.Remove(id);
@@ -97,18 +130,23 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
 
         try
         {
-            foreach (AgentProviderChoice provider in providers.Where(provider => !_refreshedCatalogs.Contains(provider.Descriptor.Id)))
+            foreach (
+                AgentProviderChoice provider in providers.Where(provider =>
+                    !_refreshedCatalogs.Contains(provider.Descriptor.Id)
+                )
+            )
             {
-                IReadOnlyList<AgentModelDescriptor> known = await _runtime.GetKnownModelsAsync(provider.Descriptor, _lifetime.Token);
+                IReadOnlyList<AgentModelDescriptor> known = await _runtime.GetKnownModelsAsync(
+                    provider.Descriptor,
+                    _lifetime.Token
+                );
                 if (!_refreshedCatalogs.Contains(provider.Descriptor.Id))
                     _catalogs[provider.Descriptor.Id] = known;
             }
 
             Refresh();
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
     }
 
     public Task OpenAsync()
@@ -162,16 +200,23 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
         _lifetime.Dispose();
     }
 
-    private static bool IsSameCommand(AgentProviderDescriptor first, AgentProviderDescriptor second)
-        => first.Id == second.Id && first.Command == second.Command
-           && (first.Arguments ?? []).SequenceEqual(second.Arguments ?? []);
+    private static bool IsSameCommand(AgentProviderDescriptor first, AgentProviderDescriptor second) =>
+        first.Id == second.Id
+        && first.Command == second.Command
+        && (first.Arguments ?? []).SequenceEqual(second.Arguments ?? []);
 
     private static string? Read(string? setting) => string.IsNullOrWhiteSpace(setting) ? null : setting.Trim();
 
     private void OnConfigPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is not (nameof(AiAgentConfig.DefaultRuntimeProviderId) or nameof(AiAgentConfig.DefaultModel)
-            or nameof(AiAgentConfig.DefaultReasoningEffort)))
+        if (
+            args.PropertyName
+            is not (
+                nameof(AiAgentConfig.DefaultRuntimeProviderId)
+                or nameof(AiAgentConfig.DefaultModel)
+                or nameof(AiAgentConfig.DefaultReasoningEffort)
+            )
+        )
         {
             return;
         }
@@ -185,15 +230,26 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
     // Asks the provider's CLI for its models, once while the settings are open. Without an answer the known ones stay.
     private async Task RefreshCatalogAsync(AgentProviderChoice? provider)
     {
-        if (_runtime is null || provider is not { IsAvailable: true } || !_refreshedCatalogs.Add(provider.Descriptor.Id))
+        if (
+            _runtime is null
+            || provider is not { IsAvailable: true }
+            || !_refreshedCatalogs.Add(provider.Descriptor.Id)
+        )
             return;
 
         string id = provider.Descriptor.Id;
         try
         {
             // Beutl's own folder, where no project's settings of the CLI have a say.
-            if (await _runtime.ListModelsAsync(BeutlEnvironment.GetHomeDirectoryPath(), provider.Descriptor, null, _lifetime.Token)
-                is { } models)
+            if (
+                await _runtime.ListModelsAsync(
+                    BeutlEnvironment.GetHomeDirectoryPath(),
+                    provider.Descriptor,
+                    null,
+                    _lifetime.Token
+                ) is
+                { } models
+            )
             {
                 _catalogs[id] = models;
                 Refresh();
@@ -203,39 +259,57 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
                 _refreshedCatalogs.Remove(id);
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
     }
 
-    private IReadOnlyList<AgentModelDescriptor> Catalog(AgentProviderChoice provider)
-        => _catalogs.GetValueOrDefault(provider.Descriptor.Id) ?? AgentModelCatalog.GetFallback(provider.Descriptor);
+    private IReadOnlyList<AgentModelDescriptor> Catalog(AgentProviderChoice provider) =>
+        _catalogs.GetValueOrDefault(provider.Descriptor.Id) ?? AgentModelCatalog.GetFallback(provider.Descriptor);
 
     private void Refresh()
     {
         if (_lifetime.IsCancellationRequested)
             return;
 
-        Notify(nameof(IsProviderAutomatic), nameof(IsAutomatic), nameof(Brand), nameof(Label), nameof(ReasoningEffortLabel),
-            nameof(Description), nameof(EffortHint));
+        Notify(
+            nameof(IsProviderAutomatic),
+            nameof(IsAutomatic),
+            nameof(Brand),
+            nameof(Label),
+            nameof(ReasoningEffortLabel),
+            nameof(Description),
+            nameof(EffortHint)
+        );
         AgentProviderChoice? provider = CurrentProvider;
         ModelProviders = AgentModelPickerRows.CreateProviders(_providers, _browsedId ?? provider?.Descriptor.Id);
         // The effort belongs to a model, and an open choice has none yet.
-        ModelEfforts = IsAutomatic || provider is null
-            ? [] : AgentModelPickerRows.CreateEfforts(AgentModelPickerRows.Find(Catalog(provider), ModelId), Effort);
+        ModelEfforts =
+            IsAutomatic || provider is null
+                ? []
+                : AgentModelPickerRows.CreateEfforts(AgentModelPickerRows.Find(Catalog(provider), ModelId), Effort);
         SelectedEffortRow = ModelEfforts.FirstOrDefault(row => row.IsSelected);
         RefreshModelRows();
     }
 
     private void RefreshModelRows()
     {
-        AgentProviderChoice? provider = _providers.FirstOrDefault(item => item.Descriptor.Id == _browsedId) ?? CurrentProvider;
+        AgentProviderChoice? provider = _providers.FirstOrDefault(item => item.Descriptor.Id == _browsedId)
+            ?? CurrentProvider;
         (IReadOnlyList<AgentModelRow> rows, bool hasMore) = AgentModelPickerRows.CreateModels(
-            provider, provider is null ? [] : Catalog(provider), ModelSearch, _showsSecondary,
-            model => new AgentModelRow(provider!, model, IsChosen(provider!, model), CanSelect: true));
+            provider,
+            provider is null ? [] : Catalog(provider),
+            ModelSearch,
+            _showsSecondary,
+            model => new AgentModelRow(provider!, model, IsChosen(provider!, model), CanSelect: true)
+        );
         if (provider is not null && string.IsNullOrWhiteSpace(ModelSearch))
         {
-            var open = new AgentModelDescriptor("", SettingsStrings.AiAgents_RuntimeAuto, "", provider.Descriptor.Id, []);
+            var open = new AgentModelDescriptor(
+                "",
+                SettingsStrings.AiAgents_RuntimeAuto,
+                "",
+                provider.Descriptor.Id,
+                []
+            );
             rows = [new AgentModelRow(provider, open, IsAutomatic, CanSelect: true, IsAutomatic: true), .. rows];
         }
 
@@ -244,7 +318,8 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
         SelectedModelRow = rows.FirstOrDefault(row => row.IsSelected);
     }
 
-    private bool IsChosen(AgentProviderChoice provider, AgentModelDescriptor model)
-        => !IsAutomatic && provider.Descriptor.Id == CurrentProvider?.Descriptor.Id
-           && (model.Id == (ModelId ?? "") || (ModelId is { } id && id == model.ResolvedModelId));
+    private bool IsChosen(AgentProviderChoice provider, AgentModelDescriptor model) =>
+        !IsAutomatic
+        && provider.Descriptor.Id == CurrentProvider?.Descriptor.Id
+        && (model.Id == (ModelId ?? "") || (ModelId is { } id && id == model.ResolvedModelId));
 }

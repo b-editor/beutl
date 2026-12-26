@@ -38,7 +38,8 @@ public class ProxyGeneratorRegistryTests
             Assert.That(
                 Array.IndexOf([.. snapshot], first),
                 Is.LessThan(Array.IndexOf([.. snapshot], second)),
-                "registration order must be preserved");
+                "registration order must be preserved"
+            );
         });
     }
 
@@ -80,7 +81,11 @@ public class ProxyGeneratorRegistryTests
         Assert.Multiple(() =>
         {
             Assert.That(snapshot.Count, Is.EqualTo(snapshotCountBefore), "the earlier snapshot must not mutate");
-            Assert.That(snapshotAfter.Count, Is.EqualTo(snapshotCountBefore + 1), "a fresh enumeration reflects the new registration");
+            Assert.That(
+                snapshotAfter.Count,
+                Is.EqualTo(snapshotCountBefore + 1),
+                "a fresh enumeration reflects the new registration"
+            );
             Assert.That(snapshotAfter, Does.Contain(second));
             Assert.That(snapshot, Does.Not.Contain(second));
         });
@@ -133,8 +138,10 @@ public class ProxyGeneratorRegistryTests
         ProxyGeneratorRegistry.Changed += Good;
         try
         {
-            Assert.DoesNotThrow(() => ProxyGeneratorRegistry.Register(factory),
-                "a throwing Changed subscriber must not abort the registry mutation");
+            Assert.DoesNotThrow(
+                () => ProxyGeneratorRegistry.Register(factory),
+                "a throwing Changed subscriber must not abort the registry mutation"
+            );
 
             Assert.Multiple(() =>
             {
@@ -155,13 +162,11 @@ public class ProxyGeneratorRegistryTests
 
     private sealed class StubFactory : IProxyGeneratorFactory
     {
-        public IProxyGenerator Create(IProxyStore store, DecoderRegistry decoders)
-            => new StubGenerator();
+        public IProxyGenerator Create(IProxyStore store, DecoderRegistry decoders) => new StubGenerator();
     }
 
     private sealed class StubGenerator : IProxyGenerator
     {
-        public ValueTask GenerateAsync(ProxyJob job)
-            => ValueTask.CompletedTask;
+        public ValueTask GenerateAsync(ProxyJob job) => ValueTask.CompletedTask;
     }
 }

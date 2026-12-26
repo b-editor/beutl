@@ -92,7 +92,8 @@ internal sealed class PackageDisplayNames(string filePath)
 
     private static string? FindTitle(LocalPackage? package)
     {
-        return package?.Tags.GetPackageKind() == PackageKind.Extension && !string.IsNullOrWhiteSpace(package.DisplayName)
+        return
+            package?.Tags.GetPackageKind() == PackageKind.Extension && !string.IsNullOrWhiteSpace(package.DisplayName)
             ? package.DisplayName
             : null;
     }
@@ -129,8 +130,8 @@ internal sealed class PackageDisplayNames(string filePath)
     private static bool IsInstalled(string packageId)
     {
         return Directory.Exists(Path.Combine(BeutlEnvironment.GetTemplatesDirectoryPath(), packageId))
-               || Directory.Exists(Path.Combine(BeutlEnvironment.GetMaterialsDirectoryPath(), packageId))
-               || FindExtracted(packageId) is not null;
+            || Directory.Exists(Path.Combine(BeutlEnvironment.GetMaterialsDirectoryPath(), packageId))
+            || FindExtracted(packageId) is not null;
     }
 
     private static LocalPackage? ReadExtracted(string packageId)
@@ -157,7 +158,8 @@ internal sealed class PackageDisplayNames(string filePath)
         try
         {
             return Directory.Exists(Helper.InstallPath)
-                ? Directory.EnumerateDirectories(Helper.InstallPath)
+                ? Directory
+                    .EnumerateDirectories(Helper.InstallPath)
                     .Where(directory => FindVersion(directory) is not null)
                     .MaxBy(FindVersion)
                 : null;
@@ -171,8 +173,9 @@ internal sealed class PackageDisplayNames(string filePath)
         NuGetVersion? FindVersion(string directory)
         {
             string name = Path.GetFileName(directory);
-            return name.StartsWith(packageId + ".", StringComparison.OrdinalIgnoreCase)
-                   && NuGetVersion.TryParse(name[(packageId.Length + 1)..], out NuGetVersion? version)
+            return
+                name.StartsWith(packageId + ".", StringComparison.OrdinalIgnoreCase)
+                && NuGetVersion.TryParse(name[(packageId.Length + 1)..], out NuGetVersion? version)
                 ? version
                 : null;
         }
@@ -183,8 +186,10 @@ internal sealed class PackageDisplayNames(string filePath)
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (File.Exists(filePath)
-                && JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(filePath)) is { } read)
+            if (
+                File.Exists(filePath)
+                && JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(filePath)) is { } read
+            )
             {
                 foreach ((string id, string name) in read)
                 {

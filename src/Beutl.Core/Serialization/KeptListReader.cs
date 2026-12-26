@@ -9,8 +9,10 @@ internal static class KeptListReader
     public static void ReadInto<TList, T>(ICoreSerializationContext context, string name, ICoreList<T> list)
         where TList : IList<T>
     {
-        if (context is JsonSerializationContext json
-            && json.TryGetPreservedValue(name, typeof(TList), out _, allowCollections: true))
+        if (
+            context is JsonSerializationContext json
+            && json.TryGetPreservedValue(name, typeof(TList), out _, allowCollections: true)
+        )
         {
             return;
         }

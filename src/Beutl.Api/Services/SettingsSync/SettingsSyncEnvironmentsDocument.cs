@@ -19,14 +19,19 @@ internal static class SettingsSyncEnvironmentsDocument
     private const string EnvironmentsProperty = "environments";
     private const string PackagesProperty = "packages";
 
-    public static bool Contains(JsonObject content, string environmentId)
-        => content[EnvironmentsProperty] is JsonObject environments && environments.ContainsKey(environmentId);
+    public static bool Contains(JsonObject content, string environmentId) =>
+        content[EnvironmentsProperty] is JsonObject environments && environments.ContainsKey(environmentId);
 
     // Registers this environment or brings its entry up to date. Fields this build does not know stay. The packages
     // are null when the installed ones are not known, which leaves the entry's list as it is.
     public static void Upsert(
-        JsonObject content, SettingsSyncEnvironmentFile environment, string clientVersion, DateTimeOffset now, bool touch,
-        IReadOnlyList<SettingsSyncEnvironmentPackage>? packages)
+        JsonObject content,
+        SettingsSyncEnvironmentFile environment,
+        string clientVersion,
+        DateTimeOffset now,
+        bool touch,
+        IReadOnlyList<SettingsSyncEnvironmentPackage>? packages
+    )
     {
         JsonObject environments = SettingsSyncDocument.GetOrAddObject(content, EnvironmentsProperty);
         JsonObject entry = SettingsSyncDocument.GetOrAddObject(environments, environment.Id);
@@ -46,15 +51,14 @@ internal static class SettingsSyncEnvironmentsDocument
         SettingsSyncEnvironmentPackage[] listed = Order(packages);
         if (!ReadPackages(entry).SequenceEqual(listed))
         {
-            entry[PackagesProperty] = new JsonArray(
-            [
-                .. listed.Select(package => new JsonObject { ["name"] = package.Name, ["version"] = package.Version })
+            entry[PackagesProperty] = new JsonArray([
+                .. listed.Select(package => new JsonObject { ["name"] = package.Name, ["version"] = package.Version }),
             ]);
         }
     }
 
-    public static bool Remove(JsonObject content, string environmentId)
-        => content[EnvironmentsProperty] is JsonObject environments && environments.Remove(environmentId);
+    public static bool Remove(JsonObject content, string environmentId) =>
+        content[EnvironmentsProperty] is JsonObject environments && environments.Remove(environmentId);
 
     public static IReadOnlyList<SettingsSyncEnvironmentInfo> Read(JsonObject? content, string thisEnvironmentId)
     {
@@ -67,17 +71,20 @@ internal static class SettingsSyncEnvironmentsDocument
             if (node is not JsonObject entry)
                 continue;
 
-            list.Add(new SettingsSyncEnvironmentInfo(
-                id,
-                ReadString(entry, "name") ?? id,
-                ReadString(entry, "os") ?? "",
-                ReadString(entry, "clientVersion"),
-                ReadTime(entry, "registeredAt"),
-                ReadTime(entry, "lastSyncAt"),
-                id == thisEnvironmentId)
-            {
-                Packages = ReadPackages(entry),
-            });
+            list.Add(
+                new SettingsSyncEnvironmentInfo(
+                    id,
+                    ReadString(entry, "name") ?? id,
+                    ReadString(entry, "os") ?? "",
+                    ReadString(entry, "clientVersion"),
+                    ReadTime(entry, "registeredAt"),
+                    ReadTime(entry, "lastSyncAt"),
+                    id == thisEnvironmentId
+                )
+                {
+                    Packages = ReadPackages(entry),
+                }
+            );
         }
 
         return list;
@@ -88,11 +95,13 @@ internal static class SettingsSyncEnvironmentsDocument
     private static SettingsSyncEnvironmentPackage[] Order(IReadOnlyList<SettingsSyncEnvironmentPackage> packages)
     {
         var ordered = new List<SettingsSyncEnvironmentPackage>();
-        foreach (SettingsSyncEnvironmentPackage package in packages
-                     .Where(package => !string.IsNullOrWhiteSpace(package.Name))
-                     .OrderBy(package => package.Name, StringComparer.OrdinalIgnoreCase)
-                     .ThenBy(package => package.Name, StringComparer.Ordinal)
-                     .ThenBy(package => package.Version, StringComparer.Ordinal))
+        foreach (
+            SettingsSyncEnvironmentPackage package in packages
+                .Where(package => !string.IsNullOrWhiteSpace(package.Name))
+                .OrderBy(package => package.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(package => package.Name, StringComparer.Ordinal)
+                .ThenBy(package => package.Version, StringComparer.Ordinal)
+        )
         {
             if (ordered.Count == 0 || !StringComparer.OrdinalIgnoreCase.Equals(ordered[^1].Name, package.Name))
                 ordered.Add(package);
@@ -123,9 +132,9 @@ internal static class SettingsSyncEnvironmentsDocument
             entry[name] = value;
     }
 
-    private static string? ReadString(JsonObject entry, string name)
-        => entry[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+    private static string? ReadString(JsonObject entry, string name) =>
+        entry[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
-    private static DateTimeOffset? ReadTime(JsonObject entry, string name)
-        => entry[name] is JsonValue value && value.TryGetValue(out DateTimeOffset time) ? time : null;
+    private static DateTimeOffset? ReadTime(JsonObject entry, string name) =>
+        entry[name] is JsonValue value && value.TryGetValue(out DateTimeOffset time) ? time : null;
 }

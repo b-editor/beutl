@@ -22,10 +22,7 @@ public class TransformEffectFrameAnchorTests
     [TestCase(6f, 0f, 1f)]
     [TestCase(0f, 6f, 1f)]
     [TestCase(3f, 3f, 2f)]
-    public void NoTargetTransform_AfterBlur_RotatesAboutItsOwnBoundsCentre(
-        float sigmaX,
-        float sigmaY,
-        float scale)
+    public void NoTargetTransform_AfterBlur_RotatesAboutItsOwnBoundsCentre(float sigmaX, float sigmaY, float scale)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -34,17 +31,23 @@ public class TransformEffectFrameAnchorTests
                 MakeBlurTransformBrightnessChain(sigmaX, sigmaY),
                 s_frame,
                 scale,
-                clearColor: Colors.Transparent);
+                clearColor: Colors.Transparent
+            );
 
             (double x, double y) = AlphaCentroid(rendered, scale);
-            TestContext.WriteLine(
-                $"sigma=({sigmaX},{sigmaY}) s={scale}: alpha centroid=({x:F4},{y:F4})");
+            TestContext.WriteLine($"sigma=({sigmaX},{sigmaY}) s={scale}: alpha centroid=({x:F4},{y:F4})");
             Assert.Multiple(() =>
             {
-                Assert.That(x, Is.EqualTo(s_frame.Width / 2.0).Within(0.02),
-                    "A rotation about the blurred bounds' own centre must not move the alpha centroid horizontally.");
-                Assert.That(y, Is.EqualTo(s_frame.Height / 2.0).Within(0.02),
-                    "A rotation about the blurred bounds' own centre must not move the alpha centroid vertically.");
+                Assert.That(
+                    x,
+                    Is.EqualTo(s_frame.Width / 2.0).Within(0.02),
+                    "A rotation about the blurred bounds' own centre must not move the alpha centroid horizontally."
+                );
+                Assert.That(
+                    y,
+                    Is.EqualTo(s_frame.Height / 2.0).Within(0.02),
+                    "A rotation about the blurred bounds' own centre must not move the alpha centroid vertically."
+                );
             });
         });
     }
@@ -63,16 +66,23 @@ public class TransformEffectFrameAnchorTests
                 MakeSplitTransformChain(),
                 s_frame,
                 scale,
-                clearColor: Colors.Transparent);
+                clearColor: Colors.Transparent
+            );
 
             (double x, double y) = AlphaCentroid(rendered, scale);
             TestContext.WriteLine($"split s={scale}: alpha centroid=({x:F4},{y:F4})");
             Assert.Multiple(() =>
             {
-                Assert.That(x, Is.EqualTo(s_frame.Width / 2.0).Within(0.02),
-                    "Every split tile must rotate about the same origin horizontally.");
-                Assert.That(y, Is.EqualTo(s_frame.Height / 2.0).Within(0.02),
-                    "Every split tile must rotate about the same origin vertically.");
+                Assert.That(
+                    x,
+                    Is.EqualTo(s_frame.Width / 2.0).Within(0.02),
+                    "Every split tile must rotate about the same origin horizontally."
+                );
+                Assert.That(
+                    y,
+                    Is.EqualTo(s_frame.Height / 2.0).Within(0.02),
+                    "Every split tile must rotate about the same origin vertically."
+                );
             });
         });
     }
@@ -94,8 +104,8 @@ public class TransformEffectFrameAnchorTests
         return shape.ToResource(CompositionContext.Default);
     }
 
-    private static RectShape MakeContentShape()
-        => new()
+    private static RectShape MakeContentShape() =>
+        new()
         {
             AlignmentX = { Value = AlignmentX.Center },
             AlignmentY = { Value = AlignmentY.Center },
@@ -104,8 +114,8 @@ public class TransformEffectFrameAnchorTests
             Fill = { Value = Brushes.OrangeRed },
         };
 
-    private static TransformEffect MakeNoTargetRotation()
-        => new()
+    private static TransformEffect MakeNoTargetRotation() =>
+        new()
         {
             ApplyToTarget = { Value = false },
             TransformOrigin = { Value = RelativePoint.Center },

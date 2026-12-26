@@ -73,7 +73,10 @@ public sealed class ProjectFrameGridReadTests
 
         CoreSerializer.PopulateFromUri(after, after.Uri!);
 
-        Assert.That(after.Range, Is.EqualTo(new TimeRange(MediaTime.FromFrames(61, rate), MediaTime.FromFrames(9, rate))));
+        Assert.That(
+            after.Range,
+            Is.EqualTo(new TimeRange(MediaTime.FromFrames(61, rate), MediaTime.FromFrames(9, rate)))
+        );
     }
 
     // A frame written a tick early reads as the frame, which a save keeps in flicks.
@@ -94,7 +97,10 @@ public sealed class ProjectFrameGridReadTests
         Assert.Multiple(() =>
         {
             Assert.That(read.Length.Value, Is.EqualTo(MediaTime.FromFrames(30, rate)));
-            Assert.That(File.ReadAllText(first.Uri!.LocalPath), Does.Contain($"\"Length\": {MediaTime.FromFrames(30, rate).Flicks}"));
+            Assert.That(
+                File.ReadAllText(first.Uri!.LocalPath),
+                Does.Contain($"\"Length\": {MediaTime.FromFrames(30, rate).Flicks}")
+            );
             Assert.That(reopenedScene.FrameRate.Value, Is.EqualTo(rate));
         });
     }
@@ -113,13 +119,20 @@ public sealed class ProjectFrameGridReadTests
         Element front = scene.Children.Single(element => element.Id.Value == moved.Id.Value);
         Element after = scene.Children.Single(element => element.Id.Value == next.Id.Value);
         using var history = new HistoryHarness(scene);
-        new ElementStructureService(history.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Split(scene, [front], MediaTime.FromFrames(3, rate));
+        new ElementStructureService(
+            history.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        ).Split(scene, [front], MediaTime.FromFrames(3, rate));
 
         Assert.That(scene.Children, Has.Count.EqualTo(3));
         Element back = scene.Children.Single(element => element != front && element != after);
         Assert.Multiple(() =>
         {
-            Assert.That(front.Range, Is.EqualTo(new TimeRange(MediaTime.FromFrames(2, rate), MediaTime.FromFrames(1, rate))));
+            Assert.That(
+                front.Range,
+                Is.EqualTo(new TimeRange(MediaTime.FromFrames(2, rate), MediaTime.FromFrames(1, rate)))
+            );
             Assert.That(back.Range.End, Is.EqualTo(MediaTime.FromFrames(4, rate)).And.EqualTo(after.Start.Value));
         });
     }
@@ -139,10 +152,16 @@ public sealed class ProjectFrameGridReadTests
             long above = time.ToTicks(MidpointRounding.ToPositiveInfinity);
             long[] inside = below == above ? [below - 1, below, below + 1] : [below - 1, below, above, above + 1];
             long[] outside = below == above ? [below - 2, below + 2] : [below - 2, above + 2];
-            mismatches.AddRange(inside.Where(ticks => MediaTimeJsonConverter.FromFileTicks(ticks, rate) != time)
-                .Select(ticks => $"frame {frame}: {ticks} ticks kept"));
-            mismatches.AddRange(outside.Where(ticks => MediaTimeJsonConverter.FromFileTicks(ticks, rate) == time)
-                .Select(ticks => $"frame {frame}: {ticks} ticks taken"));
+            mismatches.AddRange(
+                inside
+                    .Where(ticks => MediaTimeJsonConverter.FromFileTicks(ticks, rate) != time)
+                    .Select(ticks => $"frame {frame}: {ticks} ticks kept")
+            );
+            mismatches.AddRange(
+                outside
+                    .Where(ticks => MediaTimeJsonConverter.FromFileTicks(ticks, rate) == time)
+                    .Select(ticks => $"frame {frame}: {ticks} ticks taken")
+            );
         }
 
         Assert.That(mismatches, Is.Empty);
@@ -258,17 +277,20 @@ public sealed class ProjectFrameGridReadTests
         string file = element.Uri!.LocalPath;
         string text = File.ReadAllText(file);
         string earlier = text.Replace(
-            $"\"{name}\": \"{TimeSpan.FromTicks(ticks):c}\"", $"\"{name}\": \"{TimeSpan.FromTicks(earlierTicks):c}\"");
+            $"\"{name}\": \"{TimeSpan.FromTicks(ticks):c}\"",
+            $"\"{name}\": \"{TimeSpan.FromTicks(earlierTicks):c}\""
+        );
         Assert.That(earlier, Is.Not.EqualTo(text));
         File.WriteAllText(file, earlier);
     }
 
-    private Element NewElement(int frame, int count, Rational rate) => new()
-    {
-        Start = { Value = MediaTime.FromFrames(frame, rate) },
-        Length = { Value = MediaTime.FromFrames(count, rate) },
-        Uri = new Uri(Path.Combine(_directory, "scene", $"{Guid.NewGuid():N}.belm")),
-    };
+    private Element NewElement(int frame, int count, Rational rate) =>
+        new()
+        {
+            Start = { Value = MediaTime.FromFrames(frame, rate) },
+            Length = { Value = MediaTime.FromFrames(count, rate) },
+            Uri = new Uri(Path.Combine(_directory, "scene", $"{Guid.NewGuid():N}.belm")),
+        };
 
     private static void AssertFillsTheGap(Scene scene, Element clip, Rational rate)
     {

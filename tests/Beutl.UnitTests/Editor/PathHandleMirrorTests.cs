@@ -12,7 +12,16 @@ public class PathHandleMirrorTests
     [TestCase(10f, 20f, 10f, 20f, 10f, 25f, false, 10f, 25f)]
     [TestCase(10f, 20f, 10f, 20f, 10f, 25f, true, 10f, 20f)]
     public void Mirror_puts_the_opposite_handle_through_the_anchor(
-        float ax, float ay, float dx, float dy, float ox, float oy, bool symmetric, float ex, float ey)
+        float ax,
+        float ay,
+        float dx,
+        float dy,
+        float ox,
+        float oy,
+        bool symmetric,
+        float ex,
+        float ey
+    )
     {
         BtlPoint result = PathPointDragBehavior.Mirror(new(ax, ay), new(dx, dy), new(ox, oy), symmetric);
 

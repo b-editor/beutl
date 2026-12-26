@@ -37,18 +37,23 @@ public sealed class PropertyPairAnimationTests
         var animation = new KeyFrameAnimation<float>();
         foreach ((double seconds, float value) in keys)
         {
-            animation.KeyFrames.Add(new KeyFrame<float>
-            {
-                KeyTime = { Value = MediaTime.FromSeconds(seconds) },
-                Value = { Value = value },
-                Easing = { Value = new SplineEasing(0.25f, 0.1f, 0.25f, 1f) }
-            }, out _);
+            animation.KeyFrames.Add(
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(seconds) },
+                    Value = { Value = value },
+                    Easing = { Value = new SplineEasing(0.25f, 0.1f, 0.25f, 1f) },
+                },
+                out _
+            );
         }
 
         return animation;
     }
 
-    private static async Task<(EditViewModel Editor, RectShape Shape, Element Element)> CreateAsync(bool animated = true)
+    private static async Task<(EditViewModel Editor, RectShape Shape, Element Element)> CreateAsync(
+        bool animated = true
+    )
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"property-pair-{Guid.NewGuid():N}");
@@ -63,20 +68,20 @@ public sealed class PropertyPairAnimationTests
         return (editor, shape, editor.Scene.Children.Single());
     }
 
-    private static KeyFrameAnimation<Size> Joined(RectShape shape)
-        => (KeyFrameAnimation<Size>)PropertyPair.Find(shape.Width)!.Animation!;
+    private static KeyFrameAnimation<Size> Joined(RectShape shape) =>
+        (KeyFrameAnimation<Size>)PropertyPair.Find(shape.Width)!.Animation!;
 
-    private static double[] Times(IKeyFrameAnimation animation)
-        => [.. animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds())];
+    private static double[] Times(IKeyFrameAnimation animation) =>
+        [.. animation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds())];
 
-    private static IEnumerable<GraphEditorTreeItemViewModel> Flatten(IEnumerable<GraphEditorTreeItemViewModel> items)
-        => items.SelectMany(item => Flatten(item.Children).Prepend(item));
+    private static IEnumerable<GraphEditorTreeItemViewModel> Flatten(IEnumerable<GraphEditorTreeItemViewModel> items) =>
+        items.SelectMany(item => Flatten(item.Children).Prepend(item));
 
-    private static T PrivateField<T>(object target, string name)
-        => (T)target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(target)!;
+    private static T PrivateField<T>(object target, string name) =>
+        (T)target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(target)!;
 
-    private static GraphEditorTreeItemViewModel Row(GraphEditorTabViewModel tab, RectShape shape)
-        => Flatten(tab.TreeItems).Single(item => ReferenceEquals(item.Adapter, PropertyPair.Find(shape.Width)));
+    private static GraphEditorTreeItemViewModel Row(GraphEditorTabViewModel tab, RectShape shape) =>
+        Flatten(tab.TreeItems).Single(item => ReferenceEquals(item.Adapter, PropertyPair.Find(shape.Width)));
 
     [AvaloniaTest]
     public async Task The_joined_keyframes_show_both_values()
@@ -91,9 +96,16 @@ public sealed class PropertyPairAnimationTests
             Assert.That(PropertyPair.Find(shape.Opacity), Is.Null);
             Assert.That(pair.DisplayName, Is.EqualTo(Strings.Size));
             Assert.That(Times(joined), Is.EqualTo(new[] { 0d, 2d }));
-            Assert.That(joined.KeyFrames.Select(key => key.Value), Is.EqualTo(new object[] { new Size(100, 50), new Size(200, 150) }));
+            Assert.That(
+                joined.KeyFrames.Select(key => key.Value),
+                Is.EqualTo(new object[] { new Size(100, 50), new Size(200, 150) })
+            );
             Assert.That(joined.Id.Value, Is.EqualTo(shape.Width.GetKeyFrameAnimation()!.Id.Value));
-            Assert.That(((IHierarchical)shape).HierarchicalChildren, Does.Not.Contain(joined), "It is not part of the object.");
+            Assert.That(
+                ((IHierarchical)shape).HierarchicalChildren,
+                Does.Not.Contain(joined),
+                "It is not part of the object."
+            );
         });
     }
 
@@ -205,7 +217,11 @@ public sealed class PropertyPairAnimationTests
             Assert.That(Times(height), Is.EqualTo(new[] { 0d, 1d, 2d }));
             Assert.That(((KeyFrame<float>)width.KeyFrames[1]).Value.Value, Is.EqualTo(expectedWidth).Within(0.001));
             Assert.That(((KeyFrame<float>)height.KeyFrames[1]).Value.Value, Is.EqualTo(expectedHeight).Within(0.001));
-            Assert.That(width.KeyFrames[1].Easing.Value, Is.Not.SameAs(height.KeyFrames[1].Easing.Value), "Each key has an easing of its own.");
+            Assert.That(
+                width.KeyFrames[1].Easing.Value,
+                Is.Not.SameAs(height.KeyFrames[1].Easing.Value),
+                "Each key has an easing of its own."
+            );
             Assert.That(PropertyPair.Find(shape.Width)!.IsSeparated.Value, Is.False);
         });
 
@@ -218,7 +234,11 @@ public sealed class PropertyPairAnimationTests
         history.Undo();
         HeadlessTestHelpers.Settle();
         Assert.That(Times(width), Is.EqualTo(new[] { 0d, 1d, 2d }));
-        Assert.That(joined.KeyFrames[1], Is.SameAs(key), "What the graph editor's selection holds comes back with the key.");
+        Assert.That(
+            joined.KeyFrames[1],
+            Is.SameAs(key),
+            "What the graph editor's selection holds comes back with the key."
+        );
     }
 
     [AvaloniaTest]
@@ -232,7 +252,10 @@ public sealed class PropertyPairAnimationTests
         Assert.Multiple(() =>
         {
             Assert.That(((KeyFrame<float>)shape.Width.GetKeyFrameAnimation()!.KeyFrames[1]).Value.Value, Is.Zero);
-            Assert.That(((KeyFrame<float>)shape.Height.GetKeyFrameAnimation()!.KeyFrames[1]).Value.Value, Is.EqualTo(7f));
+            Assert.That(
+                ((KeyFrame<float>)shape.Height.GetKeyFrameAnimation()!.KeyFrames[1]).Value.Value,
+                Is.EqualTo(7f)
+            );
             Assert.That(joined.KeyFrames[1].Value, Is.EqualTo(new Size(0, 7)));
         });
     }
@@ -393,7 +416,10 @@ public sealed class PropertyPairAnimationTests
 
         element.Start.Value = MediaTime.FromSeconds(3);
 
-        Assert.That(AnimationOperations.GetTimeOrigin(joined), Is.EqualTo(AnimationOperations.GetTimeOrigin(shape.Width.GetKeyFrameAnimation()!)));
+        Assert.That(
+            AnimationOperations.GetTimeOrigin(joined),
+            Is.EqualTo(AnimationOperations.GetTimeOrigin(shape.Width.GetKeyFrameAnimation()!))
+        );
         Assert.That(AnimationOperations.GetTimeOrigin(joined), Is.EqualTo(MediaTime.FromSeconds(3)));
     }
 
@@ -404,7 +430,10 @@ public sealed class PropertyPairAnimationTests
         TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
 
         // Whichever property it is asked for, as restoring a layer does.
-        timeline.AttachInline(new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Height, shape), element);
+        timeline.AttachInline(
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Height, shape),
+            element
+        );
 
         InlineAnimationLayerViewModel inline = timeline.Inlines.Single();
         Assert.That(inline.Property, Is.SameAs(PropertyPair.Find(shape.Width)));
@@ -524,10 +553,19 @@ public sealed class PropertyPairAnimationTests
         Assert.Multiple(() =>
         {
             Assert.That(row.Name.Value, Is.EqualTo(Strings.Size));
-            Assert.That(row.Children.Select(child => child.Name.Value), Is.EqualTo(new[] { Strings.Width, Strings.Height }));
+            Assert.That(
+                row.Children.Select(child => child.Name.Value),
+                Is.EqualTo(new[] { Strings.Width, Strings.Height })
+            );
             Assert.That(row.HasSeparatedComponents.Value, Is.False);
             Assert.That(row.CanSeparateComponents.Value, Is.True);
-            Assert.That(Flatten(tab.TreeItems).Where(item => ReferenceEquals(item.Property, shape.Width) || ReferenceEquals(item.Property, shape.Height)), Is.Empty);
+            Assert.That(
+                Flatten(tab.TreeItems)
+                    .Where(item =>
+                        ReferenceEquals(item.Property, shape.Width) || ReferenceEquals(item.Property, shape.Height)
+                    ),
+                Is.Empty
+            );
         });
 
         tab.Select(joined);
@@ -555,8 +593,14 @@ public sealed class PropertyPairAnimationTests
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
-            Assert.That(((KeyFrame<float>)shape.Width.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value, Is.EqualTo(30f));
-            Assert.That(((KeyFrame<float>)shape.Height.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value, Is.EqualTo(40f));
+            Assert.That(
+                ((KeyFrame<float>)shape.Width.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value,
+                Is.EqualTo(30f)
+            );
+            Assert.That(
+                ((KeyFrame<float>)shape.Height.GetKeyFrameAnimation()!.KeyFrames.Single()).Value.Value,
+                Is.EqualTo(40f)
+            );
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
             Assert.That(row.Animation, Is.SameAs(Joined(shape)));
         });
@@ -680,9 +724,20 @@ public sealed class PropertyPairAnimationTests
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before), "Only the view changes.");
             Assert.That(row.HasSeparatedComponents.Value, Is.True);
             Assert.That(row.Animation, Is.Null);
-            Assert.That(row.Children.Select(child => child.Property), Is.EqualTo(new IProperty[] { shape.Width, shape.Height }));
-            Assert.That(row.Children.Select(child => child.Animation),
-                Is.EqualTo(new IKeyFrameAnimation[] { shape.Width.GetKeyFrameAnimation()!, shape.Height.GetKeyFrameAnimation()! }));
+            Assert.That(
+                row.Children.Select(child => child.Property),
+                Is.EqualTo(new IProperty[] { shape.Width, shape.Height })
+            );
+            Assert.That(
+                row.Children.Select(child => child.Animation),
+                Is.EqualTo(
+                    new IKeyFrameAnimation[]
+                    {
+                        shape.Width.GetKeyFrameAnimation()!,
+                        shape.Height.GetKeyFrameAnimation()!,
+                    }
+                )
+            );
         });
 
         tab.ToggleComponentSeparation(row);
@@ -726,8 +781,10 @@ public sealed class PropertyPairAnimationTests
         {
             Assert.That(PropertyPair.Find(rotation.RotationZ), Is.SameAs(pair));
             Assert.That(pair.DisplayName, Is.EqualTo(GraphicsStrings.Rotation));
-            Assert.That(joined.KeyFrames.Select(key => key.Value),
-                Is.EqualTo(new object[] { new Vector3(10, 30, 50), new Vector3(20, 40, 60) }));
+            Assert.That(
+                joined.KeyFrames.Select(key => key.Value),
+                Is.EqualTo(new object[] { new Vector3(10, 30, 50), new Vector3(20, 40, 60) })
+            );
         });
 
         joined.KeyFrames[1].KeyTime.Value = MediaTime.FromSeconds(1);
@@ -740,8 +797,10 @@ public sealed class PropertyPairAnimationTests
         });
 
         ((SplineEasing)joined.KeyFrames[1].Easing.Value).X1 = 0.5f;
-        Assert.That(properties.Select(p => ((SplineEasing)p.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value).X1),
-            Is.All.EqualTo(0.5f));
+        Assert.That(
+            properties.Select(p => ((SplineEasing)p.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value).X1),
+            Is.All.EqualTo(0.5f)
+        );
 
         using var tab = new GraphEditorTabViewModel(editor);
         tab.Element.Value = element;

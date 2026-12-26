@@ -62,8 +62,10 @@ public sealed class ItemValueHelperOwnershipTests
         value.PropagateFrom(new ItemValue<Matrix> { Value = Matrix.Identity });
         Transform created = value.Value!;
 
-        Assert.That(value.PropagateFrom(new ItemValue<Transform?> { Value = borrowed }),
-            Is.EqualTo(PropagateResult.Success));
+        Assert.That(
+            value.PropagateFrom(new ItemValue<Transform?> { Value = borrowed }),
+            Is.EqualTo(PropagateResult.Success)
+        );
         value.Dispose();
         value.Dispose();
 
@@ -149,8 +151,10 @@ public sealed class ItemValueHelperOwnershipTests
         value.PropagateFrom(new ItemValue<RenderNode?> { Value = node });
         Drawable created = value.Value!;
 
-        Assert.That(value.PropagateFrom(new ItemValue<Drawable?> { Value = borrowed }),
-            Is.EqualTo(PropagateResult.Success));
+        Assert.That(
+            value.PropagateFrom(new ItemValue<Drawable?> { Value = borrowed }),
+            Is.EqualTo(PropagateResult.Success)
+        );
         value.Dispose();
         value.Dispose();
 

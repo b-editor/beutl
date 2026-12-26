@@ -25,7 +25,8 @@ public sealed class MaterializedInputCompositeTests
             sourceDensity: 1,
             destinationDensity: 1,
             destinationSize: new PixelSize(7, 5),
-            transform: Matrix.Identity);
+            transform: Matrix.Identity
+        );
 
         Assert.Multiple(() =>
         {
@@ -33,7 +34,8 @@ public sealed class MaterializedInputCompositeTests
             Assert.That(
                 actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()),
                 Is.True,
-                "An exact external input must retain every source pixel byte.");
+                "An exact external input must retain every source pixel byte."
+            );
         });
     }
 
@@ -48,13 +50,15 @@ public sealed class MaterializedInputCompositeTests
             source,
             destinationDensity: 2,
             destinationSize,
-            transform: Matrix.Identity);
+            transform: Matrix.Identity
+        );
         using Bitmap actual = RenderExternalInput(
             source,
             sourceDensity: 1,
             destinationDensity: 2,
             destinationSize,
-            transform: Matrix.Identity);
+            transform: Matrix.Identity
+        );
 
         Assert.Multiple(() =>
         {
@@ -62,7 +66,8 @@ public sealed class MaterializedInputCompositeTests
             Assert.That(
                 actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()),
                 Is.True,
-                "A density mismatch must retain the Mitchell-scaled fallback.");
+                "A density mismatch must retain the Mitchell-scaled fallback."
+            );
         });
     }
 
@@ -74,17 +79,14 @@ public sealed class MaterializedInputCompositeTests
         var destinationSize = new PixelSize(9, 7);
         Matrix transform = Matrix.CreateTranslation(0.5f, 0.25f);
 
-        using Bitmap expected = RenderScaledReference(
-            source,
-            destinationDensity: 1,
-            destinationSize,
-            transform);
+        using Bitmap expected = RenderScaledReference(source, destinationDensity: 1, destinationSize, transform);
         using Bitmap actual = RenderExternalInput(
             source,
             sourceDensity: 1,
             destinationDensity: 1,
             destinationSize,
-            transform);
+            transform
+        );
 
         Assert.Multiple(() =>
         {
@@ -92,7 +94,8 @@ public sealed class MaterializedInputCompositeTests
             Assert.That(
                 actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()),
                 Is.True,
-                "A fractional device mapping must retain the transformed scaled fallback.");
+                "A fractional device mapping must retain the transformed scaled fallback."
+            );
         });
     }
 
@@ -112,7 +115,8 @@ public sealed class MaterializedInputCompositeTests
             destinationDensity: 1,
             destinationSize,
             transform: Matrix.Identity,
-            rasterBounds);
+            rasterBounds
+        );
         using Bitmap actual = RenderExternalInput(
             source,
             sourceDensity: 1,
@@ -121,7 +125,8 @@ public sealed class MaterializedInputCompositeTests
             transform: Matrix.Identity,
             bounds,
             deviceBounds,
-            deviceGridOffset);
+            deviceGridOffset
+        );
 
         Assert.Multiple(() =>
         {
@@ -129,7 +134,8 @@ public sealed class MaterializedInputCompositeTests
             Assert.That(
                 actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()),
                 Is.True,
-                "Materialization must preserve the supplied physical footprint and fractional device-grid phase.");
+                "Materialization must preserve the supplied physical footprint and fractional device-grid phase."
+            );
         });
     }
 
@@ -141,7 +147,8 @@ public sealed class MaterializedInputCompositeTests
         Matrix transform,
         Rect? bounds = null,
         PixelRect? deviceBounds = null,
-        Vector deviceGridOffset = default)
+        Vector deviceGridOffset = default
+    )
     {
         Rect sourceBounds = bounds ?? s_sourceBounds;
         PixelRect sourceDeviceBounds = deviceBounds ?? PixelRect.FromRect(sourceBounds, sourceDensity);
@@ -150,14 +157,16 @@ public sealed class MaterializedInputCompositeTests
             sourceBounds,
             sourceDensity,
             sourceDeviceBounds,
-            deviceGridOffset);
+            deviceGridOffset
+        );
         var options = new RenderRequestOptions(
             RenderIntent.Preview,
             RenderRequestPurpose.Frame,
             targetDomain: sourceBounds,
             outputScale: destinationDensity,
             maxWorkingScale: destinationDensity,
-            cachePolicy: RenderCacheOptions.Disabled);
+            cachePolicy: RenderCacheOptions.Disabled
+        );
         using var request = new RenderRequest(options);
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
         using CompiledRenderRequest compiled = new RenderRequestCompiler().Compile(request, graph);
@@ -167,13 +176,11 @@ public sealed class MaterializedInputCompositeTests
             RenderIntent.Preview,
             destinationDensity,
             destinationDensity,
-            destinationSize.ToSize(destinationDensity));
+            destinationSize.ToSize(destinationDensity)
+        );
         canvas.Clear();
         using var registry = new RenderTargetPool(factory: null);
-        using RenderTargetLeaseSession targets =
-            registry.BeginSession(
-                RenderIntent.Preview,
-                destination);
+        using RenderTargetLeaseSession targets = registry.BeginSession(RenderIntent.Preview, destination);
         using (canvas.PushTransform(transform))
         {
             new RenderRequestExecutor(targets).Execute(compiled, canvas);
@@ -187,7 +194,8 @@ public sealed class MaterializedInputCompositeTests
         float destinationDensity,
         PixelSize destinationSize,
         Matrix transform,
-        Rect? rasterBounds = null)
+        Rect? rasterBounds = null
+    )
     {
         using var destination = new CpuRenderTarget(destinationSize.Width, destinationSize.Height);
         using var canvas = new ImmediateCanvas(
@@ -195,7 +203,8 @@ public sealed class MaterializedInputCompositeTests
             RenderIntent.Preview,
             destinationDensity,
             destinationDensity,
-            destinationSize.ToSize(destinationDensity));
+            destinationSize.ToSize(destinationDensity)
+        );
         canvas.Clear();
         using (canvas.PushTransform(transform))
         {
@@ -207,17 +216,12 @@ public sealed class MaterializedInputCompositeTests
 
     private static void FillHighFrequencyPattern(RenderTarget target)
     {
-        using var paint = new SKPaint
-        {
-            IsAntialias = false,
-        };
+        using var paint = new SKPaint { IsAntialias = false };
         for (int y = 0; y < target.Height; y++)
         {
             for (int x = 0; x < target.Width; x++)
             {
-                paint.Color = ((x + y) & 1) == 0
-                    ? new SKColor(255, 24, 8, 255)
-                    : new SKColor(4, 40, 255, 255);
+                paint.Color = ((x + y) & 1) == 0 ? new SKColor(255, 24, 8, 255) : new SKColor(4, 40, 255, 255);
                 target.Value.Canvas.DrawRect(x, y, 1, 1, paint);
             }
         }
@@ -238,10 +242,7 @@ public sealed class MaterializedInputCompositeTests
             }
         }
 
-        Assert.That(
-            hasVisiblePixel,
-            Is.True,
-            "The composite reference must contain visible source content.");
+        Assert.That(hasVisiblePixel, Is.True, "The composite reference must contain visible source content.");
     }
 
     private sealed class MaterializedInputNode(
@@ -249,16 +250,21 @@ public sealed class MaterializedInputCompositeTests
         Rect bounds,
         float density,
         PixelRect deviceBounds,
-        Vector deviceGridOffset) : RenderNode
+        Vector deviceGridOffset
+    ) : RenderNode
     {
         public override void Process(RenderNodeContext context)
         {
             RenderResource<RenderTarget> resource = context.Borrow(source);
-            context.Publish(context.MaterializedInput(
-                MaterializedInputDescription.FromRenderTarget(
-                    resource,
-                    new RenderPlacement(bounds, EffectiveScale.At(density), deviceBounds, deviceGridOffset),
-                    RenderHitTestContract.OutputBounds)));
+            context.Publish(
+                context.MaterializedInput(
+                    MaterializedInputDescription.FromRenderTarget(
+                        resource,
+                        new RenderPlacement(bounds, EffectiveScale.At(density), deviceBounds, deviceGridOffset),
+                        RenderHitTestContract.OutputBounds
+                    )
+                )
+            );
         }
     }
 }

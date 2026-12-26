@@ -20,11 +20,16 @@ public class LibraryServiceExtensionsTests
         {
             Assert.That(item.DisplayName, Is.EqualTo("Rect"));
             Assert.That(item.Description, Is.EqualTo("A rectangle"));
-            Assert.That(item.Types, Is.EquivalentTo(new Dictionary<string, Type>
-            {
-                [KnownLibraryItemFormats.Drawable] = typeof(RectShape),
-                [KnownLibraryItemFormats.EngineObject] = typeof(RectShape),
-            }));
+            Assert.That(
+                item.Types,
+                Is.EquivalentTo(
+                    new Dictionary<string, Type>
+                    {
+                        [KnownLibraryItemFormats.Drawable] = typeof(RectShape),
+                        [KnownLibraryItemFormats.EngineObject] = typeof(RectShape),
+                    }
+                )
+            );
         });
     }
 
@@ -40,11 +45,16 @@ public class LibraryServiceExtensionsTests
         {
             Assert.That(item.DisplayName, Is.EqualTo("Sound"));
             Assert.That(item.Description, Is.EqualTo("A sound"));
-            Assert.That(item.Types, Is.EquivalentTo(new Dictionary<string, Type>
-            {
-                [KnownLibraryItemFormats.Sound] = typeof(SourceSound),
-                [KnownLibraryItemFormats.EngineObject] = typeof(SourceSound),
-            }));
+            Assert.That(
+                item.Types,
+                Is.EquivalentTo(
+                    new Dictionary<string, Type>
+                    {
+                        [KnownLibraryItemFormats.Sound] = typeof(SourceSound),
+                        [KnownLibraryItemFormats.EngineObject] = typeof(SourceSound),
+                    }
+                )
+            );
         });
     }
 }

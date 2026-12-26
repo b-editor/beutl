@@ -10,21 +10,28 @@ using SharpGen.Runtime.Win32;
 using SkiaSharp;
 using Vortice.MediaFoundation;
 using Windows.Win32.Media.MediaFoundation;
-
 #if MF_BUILD_IN
 using Beutl.Embedding.MediaFoundation.Decoding;
+
 namespace Beutl.Embedding.MediaFoundation.Encoding;
+
 #else
 using Beutl.Extensions.MediaFoundation.Decoding;
+
 namespace Beutl.Extensions.MediaFoundation.Encoding;
+
 #endif
 
 [SupportedOSPlatform("windows")]
 public sealed class MFEncodingController(string outputFile) : EncodingController(outputFile)
 {
     private const int AudioBlockSize = 1024;
-    private const EnumFlag SoftwareEncoders = EnumFlag.EnumFlagSyncmft | EnumFlag.EnumFlagAsyncmft
-        | EnumFlag.EnumFlagLocalmft | EnumFlag.EnumFlagTranscodeOnly | EnumFlag.EnumFlagSortandfilter;
+    private const EnumFlag SoftwareEncoders =
+        EnumFlag.EnumFlagSyncmft
+        | EnumFlag.EnumFlagAsyncmft
+        | EnumFlag.EnumFlagLocalmft
+        | EnumFlag.EnumFlagTranscodeOnly
+        | EnumFlag.EnumFlagSortandfilter;
     private static readonly TimeSpan s_finalizePollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_cancelledFinalizeLimit = TimeSpan.FromSeconds(5);
 
@@ -32,11 +39,11 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
 
     public override MFAudioEncoderSettings AudioSettings { get; } = new();
 
-    public override bool IsVideoEnabled
-        => MFEncodingFormat.FromFile(OutputFile).VideoCodecs.Length > 0 && VideoSettings.Codec.Value != MFVideoCodec.None;
+    public override bool IsVideoEnabled =>
+        MFEncodingFormat.FromFile(OutputFile).VideoCodecs.Length > 0 && VideoSettings.Codec.Value != MFVideoCodec.None;
 
-    public override bool IsAudioEnabled
-        => MFEncodingFormat.FromFile(OutputFile).ResolveAudioCodec(AudioSettings.Codec.Value) != MFAudioCodec.None;
+    public override bool IsAudioEnabled =>
+        MFEncodingFormat.FromFile(OutputFile).ResolveAudioCodec(AudioSettings.Codec.Value) != MFAudioCodec.None;
 
     public override BitmapColorSpace? PreferredSdrFrameColorSpace
     {
@@ -51,9 +58,12 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
     }
 
     // H.264/HEVC carry explicit colorimetry. The legacy Windows Media/RGB path stays untagged.
-    private static VideoColorTags GetColorTags(MFVideoCodec videoCodec)
-        => VideoColorDefaults.Get(VideoColorTarget.YCbCr, hdr: false,
-            recordsColor: videoCodec is MFVideoCodec.H264 or MFVideoCodec.HEVC);
+    private static VideoColorTags GetColorTags(MFVideoCodec videoCodec) =>
+        VideoColorDefaults.Get(
+            VideoColorTarget.YCbCr,
+            hdr: false,
+            recordsColor: videoCodec is MFVideoCodec.H264 or MFVideoCodec.HEVC
+        );
 
     // A test cannot make Windows stall, so it takes the place of the call.
     internal Action<IMFSinkWriter> FinalizeWriter { private get; init; } = static writer => writer.Finalize();
@@ -62,7 +72,10 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
     internal TimeSpan FinalizeStallLimit { private get; init; } = TimeSpan.FromSeconds(90);
 
     public override async ValueTask Encode(
-        IFrameProvider frameProvider, ISampleProvider sampleProvider, CancellationToken cancellationToken)
+        IFrameProvider frameProvider,
+        ISampleProvider sampleProvider,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows())
@@ -78,31 +91,55 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         using var output = File.Exists(OutputFile) ? new StagedOutputFile(OutputFile) : null;
         // Keep the writer, its samples, and their disposal on the initialized MF thread.
         // Await the operation itself even on cancellation so the file handle is released before returning.
-        await MFThread.Dispatcher.InvokeAsync(() => EncodeCore(frameProvider, sampleProvider,
-            output?.TemporaryPath ?? OutputFile, format, videoCodec, audioCodec, frameCount, sampleCount, cancellationToken));
+        await MFThread.Dispatcher.InvokeAsync(() =>
+            EncodeCore(
+                frameProvider,
+                sampleProvider,
+                output?.TemporaryPath ?? OutputFile,
+                format,
+                videoCodec,
+                audioCodec,
+                frameCount,
+                sampleCount,
+                cancellationToken
+            )
+        );
         output?.Commit(cancellationToken);
     }
 
     private async Task EncodeCore(
-        IFrameProvider frames, ISampleProvider samples, string outputFile, MFEncodingFormat format,
-        MFVideoCodec videoCodec, MFAudioCodec audioCodec, long frameCount, long sampleCount,
-        CancellationToken cancellationToken)
+        IFrameProvider frames,
+        ISampleProvider samples,
+        string outputFile,
+        MFEncodingFormat format,
+        MFVideoCodec videoCodec,
+        MFAudioCodec audioCodec,
+        long frameCount,
+        long sampleCount,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (frameCount > 0 && !IsVideoEncoderAvailable(videoCodec, VideoSettings.UseHardwareAcceleration.Value))
-            throw new NotSupportedException($"No Media Foundation {videoCodec} video encoder is available with the current hardware acceleration setting. Enable hardware acceleration or install a compatible encoder.");
+            throw new NotSupportedException(
+                $"No Media Foundation {videoCodec} video encoder is available with the current hardware acceleration setting. Enable hardware acceleration or install a compatible encoder."
+            );
         // Negotiate audio before opening the file so an unsupported format cannot truncate it.
         using var audioType = sampleCount > 0 ? CreateAudioOutput(audioCodec, AudioSettings) : null;
         cancellationToken.ThrowIfCancellationRequested();
         using var attributes = MediaFactory.MFCreateAttributes(2);
         attributes.Set(TranscodeAttributeKeys.TranscodeContainertype, format.ContainerType).CheckError();
-        attributes.Set(SinkWriterAttributeKeys.ReadwriteEnableHardwareTransforms,
-            VideoSettings.UseHardwareAcceleration.Value).CheckError();
+        attributes
+            .Set(SinkWriterAttributeKeys.ReadwriteEnableHardwareTransforms, VideoSettings.UseHardwareAcceleration.Value)
+            .CheckError();
         using var writer = MediaFactory.MFCreateSinkWriterFromURL(outputFile, null, attributes);
 
         VideoColorTags color = GetColorTags(videoCodec);
         int videoStream = frameCount > 0 ? AddVideoStream(writer, videoCodec, color) : -1;
-        int audioStream = audioType != null ? AddAudioStream(writer, audioType, checked((int)samples.SampleRate), samples.ChannelLayout) : -1;
+        int audioStream =
+            audioType != null
+                ? AddAudioStream(writer, audioType, checked((int)samples.SampleRate), samples.ChannelLayout)
+                : -1;
         writer.BeginWriting();
 
         long frame = 0;
@@ -120,8 +157,15 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
                 using var bitmap = await frames.ReadNextFrame()
                     ?? throw new InvalidOperationException("The frame provider ended before its frame count.");
                 cancellationToken.ThrowIfCancellationRequested();
-                WriteVideoFrame(writer, videoStream, bitmap, color, colorSpace, videoTime,
-                    GetTimestamp(frame + 1, rateNumerator, rateDenominator) - videoTime);
+                WriteVideoFrame(
+                    writer,
+                    videoStream,
+                    bitmap,
+                    color,
+                    colorSpace,
+                    videoTime,
+                    GetTimestamp(frame + 1, rateNumerator, rateDenominator) - videoTime
+                );
                 frame++;
             }
             else
@@ -129,12 +173,23 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
                 int length = (int)Math.Min(AudioBlockSize, sampleCount - sample);
                 using var audio = await samples.ReadNextSamples(length);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (audio is null || audio.SampleCount != length || audio.SampleRate != samples.SampleRate
-                    || audio.ChannelCount != samples.ChannelLayout.ChannelCount)
-                    throw new InvalidOperationException("The audio provider returned an unexpected sample count, sample rate, or channel count.");
+                if (
+                    audio is null
+                    || audio.SampleCount != length
+                    || audio.SampleRate != samples.SampleRate
+                    || audio.ChannelCount != samples.ChannelLayout.ChannelCount
+                )
+                    throw new InvalidOperationException(
+                        "The audio provider returned an unexpected sample count, sample rate, or channel count."
+                    );
 
-                WriteSample(writer, audioStream, audio, audioTime,
-                    GetTimestamp(sample + length, samples.SampleRate) - audioTime);
+                WriteSample(
+                    writer,
+                    audioStream,
+                    audio,
+                    audioTime,
+                    GetTimestamp(sample + length, samples.SampleRate) - audioTime
+                );
                 sample += length;
             }
         }
@@ -150,11 +205,16 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
     private Task FinalizeAsync(IMFSinkWriter writer, string outputFile, CancellationToken cancellationToken)
     {
         IMFSinkWriter reference = writer.QueryInterface<IMFSinkWriter>();
-        Task finalizing = Task.Factory.StartNew(() =>
-        {
-            using (reference)
-                FinalizeWriter(reference);
-        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Task finalizing = Task.Factory.StartNew(
+            () =>
+            {
+                using (reference)
+                    FinalizeWriter(reference);
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default
+        );
 
         return WaitForFinalize(finalizing, () => GetLength(outputFile), FinalizeStallLimit, cancellationToken);
     }
@@ -167,14 +227,22 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
 
     // Cancelling waits briefly too: a Finalize about to return should release the file before the caller deletes it.
     internal static async Task WaitForFinalize(
-        Task finalizing, Func<long> outputLength, TimeSpan stallLimit, CancellationToken cancellationToken)
+        Task finalizing,
+        Func<long> outputLength,
+        TimeSpan stallLimit,
+        CancellationToken cancellationToken
+    )
     {
         // A failure of a call given up on has nobody left to report to.
         _ = finalizing.ContinueWith(
-            static task => { _ = task.Exception; },
+            static task =>
+            {
+                _ = task.Exception;
+            },
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
 
         long length = outputLength();
         long lastGrowth = Stopwatch.GetTimestamp();
@@ -214,8 +282,14 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
             GuidSubtype = MFEncodingFormat.VideoSubtype(codec),
         };
         var flags = SoftwareEncoders | (hardware ? EnumFlag.EnumFlagHardware : 0);
-        MediaFactory.MFTEnumEx(TransformCategoryGuids.VideoEncoder, (uint)flags, null, output,
-            out nint activations, out uint count);
+        MediaFactory.MFTEnumEx(
+            TransformCategoryGuids.VideoEncoder,
+            (uint)flags,
+            null,
+            output,
+            out nint activations,
+            out uint count
+        );
         try
         {
             return count > 0;
@@ -239,7 +313,9 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         // Sink Writer's implicit RGB converter uses BT.601 even when the H.264 output is tagged BT.709.
         // Supply already-converted YUV so the encoder only compresses it.
         using var inputType = CreateVideoType(
-            color.Matrix != VideoColorMatrix.Unknown ? VideoFormatGuids.Iyuv : VideoFormatGuids.Rgb32, color);
+            color.Matrix != VideoColorMatrix.Unknown ? VideoFormatGuids.Iyuv : VideoFormatGuids.Rgb32,
+            color
+        );
         using var parameters = MediaFactory.MFCreateAttributes(1);
         if (codec is MFVideoCodec.H264 or MFVideoCodec.HEVC)
         {
@@ -252,9 +328,17 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
             // MFPKEY_KEYDIST (wmcodecdsp.h) is absent from the Win32 metadata.
             var key = new PropertyKey(new Guid("18d6f8c5-2416-4d7b-90d7-9f3f21e752b4"), 10);
             // Windows Media expects milliseconds, while KeyframeRate is measured in frames.
-            int milliseconds = checked((int)Math.Max(1,
-                GetTimestamp(VideoSettings.KeyframeRate.Value, VideoSettings.FrameRate.Value.Numerator,
-                    VideoSettings.FrameRate.Value.Denominator) / TimeSpan.TicksPerMillisecond));
+            int milliseconds = checked(
+                (int)
+                    Math.Max(
+                        1,
+                        GetTimestamp(
+                            VideoSettings.KeyframeRate.Value,
+                            VideoSettings.FrameRate.Value.Numerator,
+                            VideoSettings.FrameRate.Value.Denominator
+                        ) / TimeSpan.TicksPerMillisecond
+                    )
+            );
             properties[key] = new Variant { Value = milliseconds };
             // Scope this to the video stream: WMA rejects video encoder properties.
             parameters.Set(SinkWriterAttributeKeys.EncoderConfig, properties).CheckError();
@@ -273,17 +357,28 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         {
             type.Set(MediaTypeAttributeKeys.MajorType, MediaTypeGuids.Video).CheckError();
             type.Set(MediaTypeAttributeKeys.Subtype, subtype).CheckError();
-            type.Set(MediaTypeAttributeKeys.FrameSize,
-                Pack(VideoSettings.DestinationSize.Value.Width, VideoSettings.DestinationSize.Value.Height)).CheckError();
-            type.Set(MediaTypeAttributeKeys.FrameRate,
-                Pack(VideoSettings.FrameRate.Value.Numerator, VideoSettings.FrameRate.Value.Denominator)).CheckError();
+            type.Set(
+                    MediaTypeAttributeKeys.FrameSize,
+                    Pack(VideoSettings.DestinationSize.Value.Width, VideoSettings.DestinationSize.Value.Height)
+                )
+                .CheckError();
+            type.Set(
+                    MediaTypeAttributeKeys.FrameRate,
+                    Pack(VideoSettings.FrameRate.Value.Numerator, VideoSettings.FrameRate.Value.Denominator)
+                )
+                .CheckError();
             type.Set(MediaTypeAttributeKeys.PixelAspectRatio, Pack(1, 1)).CheckError();
             type.Set(MediaTypeAttributeKeys.InterlaceMode, (uint)VideoInterlaceMode.Progressive).CheckError();
             MFColorTags.Apply(type, color);
             if (subtype == VideoFormatGuids.Rgb32)
-                type.Set(MediaTypeAttributeKeys.DefaultStride, checked((uint)VideoSettings.DestinationSize.Value.Width * 4)).CheckError();
+                type.Set(
+                        MediaTypeAttributeKeys.DefaultStride,
+                        checked((uint)VideoSettings.DestinationSize.Value.Width * 4)
+                    )
+                    .CheckError();
             else if (subtype == VideoFormatGuids.Iyuv)
-                type.Set(MediaTypeAttributeKeys.DefaultStride, (uint)VideoSettings.DestinationSize.Value.Width).CheckError();
+                type.Set(MediaTypeAttributeKeys.DefaultStride, (uint)VideoSettings.DestinationSize.Value.Width)
+                    .CheckError();
             return type;
         }
         catch
@@ -302,13 +397,19 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
             return CreatePcm(subtype, settings.SampleRate.Value, settings.GetChannelLayout(), bits);
         }
 
-        var result = MediaFactory.MFTranscodeGetAudioOutputAvailableTypes(subtype, (int)SoftwareEncoders,
-            null, out var collection);
+        var result = MediaFactory.MFTranscodeGetAudioOutputAvailableTypes(
+            subtype,
+            (int)SoftwareEncoders,
+            null,
+            out var collection
+        );
         if (result.Failure)
         {
             collection?.Dispose();
-            throw new NotSupportedException($"No Media Foundation {codec} audio encoder is available on this system.",
-                new SharpGenException(result));
+            throw new NotSupportedException(
+                $"No Media Foundation {codec} audio encoder is available on this system.",
+                new SharpGenException(result)
+            );
         }
 
         using (collection)
@@ -322,8 +423,10 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
                 {
                     using var element = collection.GetElement(i);
                     using var candidate = ((ComObject)element).QueryInterface<IMFMediaType>();
-                    if (candidate.GetUInt32(MediaTypeAttributeKeys.AudioSamplesPerSecond) != settings.SampleRate.Value
-                        || candidate.GetUInt32(MediaTypeAttributeKeys.AudioNumChannels) != settings.Channels.Value)
+                    if (
+                        candidate.GetUInt32(MediaTypeAttributeKeys.AudioSamplesPerSecond) != settings.SampleRate.Value
+                        || candidate.GetUInt32(MediaTypeAttributeKeys.AudioNumChannels) != settings.Channels.Value
+                    )
                         continue;
 
                     uint bits = MediaFactory.MFGetAttributeUInt32(candidate, MediaTypeAttributeKeys.AudioBitsPerSample);
@@ -332,8 +435,12 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
 
                     // WMA bitrates include codec overhead (e.g. 128016 for a requested 128000).
                     // Preserve the full enumerated type, including required codec-specific data.
-                    long distance = lossless ? 0 : Math.Abs(
-                        (long)candidate.GetUInt32(MediaTypeAttributeKeys.AudioAvgBytesPerSecond) * 8 - settings.Bitrate.Value);
+                    long distance = lossless
+                        ? 0
+                        : Math.Abs(
+                            (long)candidate.GetUInt32(MediaTypeAttributeKeys.AudioAvgBytesPerSecond) * 8
+                                - settings.Bitrate.Value
+                        );
                     if (distance >= bestDistance)
                         continue;
 
@@ -342,9 +449,11 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
                     bestDistance = distance;
                 }
 
-                return best ?? throw new NotSupportedException(
-                    $"The installed {codec} encoder does not support {settings.SampleRate.Value} Hz, {settings.Channels.Value} channel(s)"
-                    + (lossless ? $", {(int)settings.BitDepth.Value}-bit audio." : "."));
+                return best
+                    ?? throw new NotSupportedException(
+                        $"The installed {codec} encoder does not support {settings.SampleRate.Value} Hz, {settings.Channels.Value} channel(s)"
+                            + (lossless ? $", {(int)settings.BitDepth.Value}-bit audio." : ".")
+                    );
             }
             catch
             {
@@ -377,8 +486,12 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         }
     }
 
-    private static int AddAudioStream(IMFSinkWriter writer, IMFMediaType outputType, int sourceSampleRate,
-        AudioChannelLayout sourceLayout)
+    private static int AddAudioStream(
+        IMFSinkWriter writer,
+        IMFMediaType outputType,
+        int sourceSampleRate,
+        AudioChannelLayout sourceLayout
+    )
     {
         int stream = writer.AddStream(outputType);
 
@@ -387,11 +500,19 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         return stream;
     }
 
-    private void WriteVideoFrame(IMFSinkWriter writer, int stream, Bitmap bitmap, VideoColorTags color,
-        BitmapColorSpace colorSpace, long time, long duration)
+    private void WriteVideoFrame(
+        IMFSinkWriter writer,
+        int stream,
+        Bitmap bitmap,
+        VideoColorTags color,
+        BitmapColorSpace colorSpace,
+        long time,
+        long duration
+    )
     {
         bool yuv = color.Matrix != VideoColorMatrix.Unknown;
-        bool alreadyTarget = bitmap.ColorType == BitmapColorType.Bgra8888
+        bool alreadyTarget =
+            bitmap.ColorType == BitmapColorType.Bgra8888
             && bitmap.AlphaType == BitmapAlphaType.Premul
             && bitmap.ColorSpace.Equals(colorSpace);
         using Bitmap? ownedConverted = alreadyTarget
@@ -408,12 +529,17 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         using (var canvas = new SKCanvas(scaled))
         {
             canvas.Clear(SKColors.Black);
-            canvas.DrawBitmap(source, new SKRect(0, 0, size.Width, size.Height),
-                new SKSamplingOptions(SKFilterMode.Linear));
+            canvas.DrawBitmap(
+                source,
+                new SKRect(0, 0, size.Width, size.Height),
+                new SKSamplingOptions(SKFilterMode.Linear)
+            );
         }
 
         int rowBytes = checked(size.Width * 4);
-        int bufferSize = yuv ? YuvConversion.GetI420BufferSize(size.Width, size.Height) : checked(rowBytes * size.Height);
+        int bufferSize = yuv
+            ? YuvConversion.GetI420BufferSize(size.Width, size.Height)
+            : checked(rowBytes * size.Height);
         using var buffer = MediaFactory.MFCreateMemoryBuffer(bufferSize);
         buffer.Lock(out nint destination, out _, out _);
         try
@@ -421,12 +547,22 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
             unsafe
             {
                 if (yuv)
-                    YuvConversion.BgraToI420((byte*)scaled.GetPixels(), scaled.RowBytes, (byte*)destination,
-                        size.Width, size.Height, bt709: color.Matrix == VideoColorMatrix.Bt709);
+                    YuvConversion.BgraToI420(
+                        (byte*)scaled.GetPixels(),
+                        scaled.RowBytes,
+                        (byte*)destination,
+                        size.Width,
+                        size.Height,
+                        bt709: color.Matrix == VideoColorMatrix.Bt709
+                    );
                 else
                     for (int y = 0; y < size.Height; y++)
-                        Buffer.MemoryCopy((byte*)scaled.GetPixels() + y * scaled.RowBytes,
-                            (byte*)destination + y * rowBytes, rowBytes, rowBytes);
+                        Buffer.MemoryCopy(
+                            (byte*)scaled.GetPixels() + y * scaled.RowBytes,
+                            (byte*)destination + y * rowBytes,
+                            rowBytes,
+                            rowBytes
+                        );
             }
         }
         finally
@@ -437,14 +573,23 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         WriteSample(writer, stream, buffer, time, duration);
     }
 
-    private static unsafe void WriteSample(IMFSinkWriter writer, int stream, AudioBuffer audio, long time, long duration)
+    private static unsafe void WriteSample(
+        IMFSinkWriter writer,
+        int stream,
+        AudioBuffer audio,
+        long time,
+        long duration
+    )
     {
         int length = checked(audio.SampleCount * audio.ChannelCount * sizeof(float));
         using var buffer = MediaFactory.MFCreateMemoryBuffer(length);
         buffer.Lock(out nint destination, out _, out _);
         try
         {
-            AudioConversion.Interleave(audio, new Span<float>((void*)destination, audio.SampleCount * audio.ChannelCount));
+            AudioConversion.Interleave(
+                audio,
+                new Span<float>((void*)destination, audio.SampleCount * audio.ChannelCount)
+            );
         }
         finally
         {
@@ -467,45 +612,78 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels);
         if (codec == MFAudioCodec.AAC && (channels is not (1 or 2 or 6) || (channels == 6 && !supportsSurroundAac)))
-            throw new NotSupportedException("Media Foundation AAC supports 1 or 2 channels, or 6 channels on Windows 10 and later. Choose PCM or float for other channel counts.");
+            throw new NotSupportedException(
+                "Media Foundation AAC supports 1 or 2 channels, or 6 channels on Windows 10 and later. Choose PCM or float for other channel counts."
+            );
     }
 
     // Compute each timestamp from the absolute position; adding rounded frame durations drifts at 29.97 fps.
-    internal static long GetTimestamp(long position, long numerator, long denominator = 1)
-        => checked((long)((Int128)position * TimeSpan.TicksPerSecond * denominator / numerator));
+    internal static long GetTimestamp(long position, long numerator, long denominator = 1) =>
+        checked((long)((Int128)position * TimeSpan.TicksPerSecond * denominator / numerator));
 
     private static ulong Pack(long high, long low) => ((ulong)high << 32) | (uint)low;
 
-    private void ValidateSettings(MFEncodingFormat format, MFVideoCodec videoCodec, MFAudioCodec audioCodec,
-        long frameCount, long sampleCount, long sourceSampleRate)
+    private void ValidateSettings(
+        MFEncodingFormat format,
+        MFVideoCodec videoCodec,
+        MFAudioCodec audioCodec,
+        long frameCount,
+        long sampleCount,
+        long sourceSampleRate
+    )
     {
         if (frameCount < 0 || sampleCount < 0 || (frameCount == 0 && sampleCount == 0))
-            throw new ArgumentException("At least one enabled video frame or audio sample is required for this output format.");
+            throw new ArgumentException(
+                "At least one enabled video frame or audio sample is required for this output format."
+            );
         if (format.RequiresVideo && frameCount == 0)
             throw new ArgumentException("AVI output requires a video stream. Use WAV for PCM audio-only output.");
 
         if (frameCount > 0)
         {
             var size = VideoSettings.DestinationSize.Value;
-            if (size.Width <= 0 || size.Height <= 0
-                || (videoCodec != MFVideoCodec.RGB32 && (size.Width % 2 != 0 || size.Height % 2 != 0)))
-                throw new ArgumentException("Video output requires positive dimensions; compressed video requires even dimensions.");
+            if (
+                size.Width <= 0
+                || size.Height <= 0
+                || (videoCodec != MFVideoCodec.RGB32 && (size.Width % 2 != 0 || size.Height % 2 != 0))
+            )
+                throw new ArgumentException(
+                    "Video output requires positive dimensions; compressed video requires even dimensions."
+                );
             _ = checked(size.Width * size.Height * 4);
-            if (VideoSettings.FrameRate.Value.Numerator <= 0 || VideoSettings.FrameRate.Value.Numerator > uint.MaxValue
-                || VideoSettings.FrameRate.Value.Denominator <= 0 || VideoSettings.FrameRate.Value.Denominator > uint.MaxValue
-                || GetTimestamp(1, VideoSettings.FrameRate.Value.Numerator, VideoSettings.FrameRate.Value.Denominator) == 0)
-                throw new ArgumentException("The video frame rate must be positive and representable in Media Foundation.");
-            if (videoCodec != MFVideoCodec.RGB32 && (VideoSettings.Bitrate.Value <= 0 || VideoSettings.KeyframeRate.Value <= 0))
+            if (
+                VideoSettings.FrameRate.Value.Numerator <= 0
+                || VideoSettings.FrameRate.Value.Numerator > uint.MaxValue
+                || VideoSettings.FrameRate.Value.Denominator <= 0
+                || VideoSettings.FrameRate.Value.Denominator > uint.MaxValue
+                || GetTimestamp(1, VideoSettings.FrameRate.Value.Numerator, VideoSettings.FrameRate.Value.Denominator)
+                    == 0
+            )
+                throw new ArgumentException(
+                    "The video frame rate must be positive and representable in Media Foundation."
+                );
+            if (
+                videoCodec != MFVideoCodec.RGB32
+                && (VideoSettings.Bitrate.Value <= 0 || VideoSettings.KeyframeRate.Value <= 0)
+            )
                 throw new ArgumentException("The video bitrate and keyframe interval must be positive.");
         }
 
         if (sampleCount > 0)
         {
             if (sourceSampleRate <= 0 || sourceSampleRate > int.MaxValue / 8)
-                throw new ArgumentException("The source sample rate must be positive and representable in Media Foundation.");
+                throw new ArgumentException(
+                    "The source sample rate must be positive and representable in Media Foundation."
+                );
             if (AudioSettings.SampleRate.Value <= 0 || AudioSettings.SampleRate.Value > int.MaxValue / 8)
-                throw new ArgumentException("The output sample rate must be positive and representable in Media Foundation.");
-            ValidateAudioChannels(audioCodec, AudioSettings.Channels.Value, OperatingSystem.IsWindowsVersionAtLeast(10));
+                throw new ArgumentException(
+                    "The output sample rate must be positive and representable in Media Foundation."
+                );
+            ValidateAudioChannels(
+                audioCodec,
+                AudioSettings.Channels.Value,
+                OperatingSystem.IsWindowsVersionAtLeast(10)
+            );
             if (audioCodec is MFAudioCodec.PCM or MFAudioCodec.FLAC or MFAudioCodec.ALAC)
             {
                 if (!Enum.IsDefined(AudioSettings.BitDepth.Value))

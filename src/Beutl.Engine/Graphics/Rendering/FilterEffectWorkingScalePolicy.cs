@@ -20,7 +20,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         IReadOnlyList<RenderFragmentReference> inputs,
         Rect outputBounds,
         float outputScale,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
         ArgumentNullException.ThrowIfNull(inputs);
         return Resolve(
@@ -28,7 +29,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
             inputs.SelectToArray(static input => input.Bounds),
             outputBounds,
             outputScale,
-            maxWorkingScale);
+            maxWorkingScale
+        );
     }
 
     public EffectiveScale Resolve(
@@ -36,14 +38,16 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         IReadOnlyList<Rect> inputBounds,
         Rect outputBounds,
         float outputScale,
-        float maxWorkingScale)
-        => Resolve(
+        float maxWorkingScale
+    ) =>
+        Resolve(
             inputSupplies,
             inputBounds,
             // Array.Fill over a sized array: Repeat allocates an iterator that ToArray must then walk.
             FillBufferBounds(outputBounds, inputSupplies.Count),
             outputScale,
-            maxWorkingScale);
+            maxWorkingScale
+        );
 
     private static Rect[] FillBufferBounds(Rect bounds, int count)
     {
@@ -59,7 +63,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         IReadOnlyList<Rect> inputBounds,
         IReadOnlyList<Rect> bufferBounds,
         float outputScale,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
         ArgumentNullException.ThrowIfNull(inputSupplies);
         ArgumentNullException.ThrowIfNull(inputBounds);
@@ -77,7 +82,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
                 inputBounds[index],
                 outputScale,
                 maxWorkingScale,
-                fitToOutputBounds: bufferBounds.Count > 0);
+                fitToOutputBounds: bufferBounds.Count > 0
+            );
         }
 
         float workingScale = 0;
@@ -87,23 +93,17 @@ internal readonly record struct FilterEffectWorkingScalePolicy
             if (mappedSupply.IsUnbounded)
                 continue;
 
-            workingScale = hasConcreteScale
-                ? MathF.Max(workingScale, mappedSupply.Value)
-                : mappedSupply.Value;
+            workingScale = hasConcreteScale ? MathF.Max(workingScale, mappedSupply.Value) : mappedSupply.Value;
             hasConcreteScale = true;
         }
 
         if (!hasConcreteScale)
         {
-            workingScale = MathF.Min(
-                outputScale,
-                RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale));
+            workingScale = MathF.Min(outputScale, RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale));
         }
         else
         {
-            workingScale = MathF.Min(
-                workingScale,
-                RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale));
+            workingScale = MathF.Min(workingScale, RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale));
         }
 
         return EffectiveScale.At(ClampToBufferBudgets(bufferBounds, workingScale));
@@ -115,7 +115,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         IReadOnlyList<EffectiveScale> inputSupplies,
         IReadOnlyList<Rect> bufferBounds,
         float outputScale,
-        float maxWorkingScale)
+        float maxWorkingScale
+    )
     {
         ArgumentNullException.ThrowIfNull(inputSupplies);
         ArgumentNullException.ThrowIfNull(bufferBounds);
@@ -125,14 +126,16 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         float workingScale = RenderScaleUtilities.ResolveWorkingScale(
             inputSupplies.ToArray(),
             outputScale,
-            maxWorkingScale);
+            maxWorkingScale
+        );
         return EffectiveScale.At(ClampToBufferBudgets(bufferBounds, workingScale));
     }
 
     internal static Rect[] CalculateEffectItemBufferBounds(
         IReadOnlyList<Rect> inputBounds,
         IReadOnlyList<IFEItem> boundsItems,
-        Rect fallbackBounds)
+        Rect fallbackBounds
+    )
     {
         ArgumentNullException.ThrowIfNull(inputBounds);
         ArgumentNullException.ThrowIfNull(boundsItems);
@@ -167,7 +170,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
                 startIndex: 0,
                 itemCount: branchItemCount,
                 fallbackBounds,
-                result);
+                result
+            );
             preCustomAggregateBounds = preCustomAggregateBounds.Union(branchState.SemanticBounds);
             preCustomBranchStates.Add(branchState);
         }
@@ -180,9 +184,9 @@ internal readonly record struct FilterEffectWorkingScalePolicy
                 foreach (Rect offset in branchState.RetainedBackingOffsets)
                 {
                     Rect physicalBounds = offset.Translate(branchState.SemanticBounds.Position);
-                    preCustomRetainedBackingOffsets.Add(physicalBounds.Translate(new Point(
-                        -preCustomAggregateBounds.X,
-                        -preCustomAggregateBounds.Y)));
+                    preCustomRetainedBackingOffsets.Add(
+                        physicalBounds.Translate(new Point(-preCustomAggregateBounds.X, -preCustomAggregateBounds.Y))
+                    );
                 }
             }
 
@@ -197,7 +201,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
                 fallbackBounds,
                 result,
                 preCustomRetainedBackingOffsets,
-                skipInitialCustomPreFlush: true);
+                skipInitialCustomPreFlush: true
+            );
         }
 
         if (result.Count == 0)
@@ -214,8 +219,9 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         {
             if (items[index] is IFEItem_Skia)
                 continue;
-            return items[index] is FEItem_ShaderGraph
-                   && EffectItemSamplingSupport.TryResolveStageOutput(items, index, output, out _)
+            return
+                items[index] is FEItem_ShaderGraph
+                && EffectItemSamplingSupport.TryResolveStageOutput(items, index, output, out _)
                 ? index
                 : items.Count;
         }
@@ -231,7 +237,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         Rect fallbackBounds,
         List<Rect> result,
         IReadOnlyList<Rect>? initialRetainedBackingOffsets = null,
-        bool skipInitialCustomPreFlush = false)
+        bool skipInitialCustomPreFlush = false
+    )
     {
         Rect semanticBounds = initialSemanticBounds;
         Rect allocationBounds = ToLocalEffectItemFootprint(semanticBounds, fallbackBounds);
@@ -265,28 +272,21 @@ internal readonly record struct FilterEffectWorkingScalePolicy
                         previousSemanticBounds,
                         semanticBounds,
                         item,
-                        fallbackBounds);
+                        fallbackBounds
+                    );
                     hasPendingSkiaWork = true;
                     break;
                 case IFEItem_Custom:
                     if (!(skipInitialCustomPreFlush && index == startIndex))
                     {
                         result.Add(NormalizeEffectItemAllocationBounds(allocationBounds, fallbackBounds));
-                        AddRetainedBackingFootprints(
-                            result,
-                            semanticBounds,
-                            retainedBackingOffsets,
-                            fallbackBounds);
+                        AddRetainedBackingFootprints(result, semanticBounds, retainedBackingOffsets, fallbackBounds);
                     }
                     if (!semanticBounds.IsInvalid)
                         semanticBounds = item.TransformBounds(semanticBounds);
                     allocationBounds = ToLocalEffectItemFootprint(semanticBounds, fallbackBounds);
                     result.Add(allocationBounds);
-                    AddRetainedBackingFootprints(
-                        result,
-                        semanticBounds,
-                        retainedBackingOffsets,
-                        fallbackBounds);
+                    AddRetainedBackingFootprints(result, semanticBounds, retainedBackingOffsets, fallbackBounds);
                     hasPendingSkiaWork = false;
                     break;
                 case FEItem_ShaderGraph:
@@ -295,17 +295,12 @@ internal readonly record struct FilterEffectWorkingScalePolicy
                     if (hasPendingSkiaWork)
                     {
                         result.Add(NormalizeEffectItemAllocationBounds(allocationBounds, fallbackBounds));
-                        AddRetainedBackingFootprints(
-                            result,
-                            semanticBounds,
-                            retainedBackingOffsets,
-                            fallbackBounds);
+                        AddRetainedBackingFootprints(result, semanticBounds, retainedBackingOffsets, fallbackBounds);
                     }
                     if (!semanticBounds.IsInvalid)
                         semanticBounds = item.TransformBounds(semanticBounds);
                     allocationBounds = NormalizeEffectItemSemanticBounds(semanticBounds, fallbackBounds);
-                    retainedBackingOffsets =
-                        [CreateInitialRetainedBackingOffset(semanticBounds, fallbackBounds)];
+                    retainedBackingOffsets = [CreateInitialRetainedBackingOffset(semanticBounds, fallbackBounds)];
                     result.Add(allocationBounds);
                     hasPendingSkiaWork = false;
                     break;
@@ -320,13 +315,10 @@ internal readonly record struct FilterEffectWorkingScalePolicy
                         previousDefaultSemanticBounds,
                         semanticBounds,
                         item,
-                        fallbackBounds);
+                        fallbackBounds
+                    );
                     result.Add(NormalizeEffectItemAllocationBounds(allocationBounds, fallbackBounds));
-                    AddRetainedBackingFootprints(
-                        result,
-                        semanticBounds,
-                        retainedBackingOffsets,
-                        fallbackBounds);
+                    AddRetainedBackingFootprints(result, semanticBounds, retainedBackingOffsets, fallbackBounds);
                     hasPendingSkiaWork = false;
                     break;
             }
@@ -336,28 +328,24 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         Rect normalizedSemanticBounds = NormalizeEffectItemSemanticBounds(semanticBounds, fallbackBounds);
         result.Add(normalizedAllocationBounds);
         result.Add(normalizedSemanticBounds);
-        result.Add(new Rect(
-            normalizedSemanticBounds.Position,
-            new Size(
-                Math.Max(normalizedAllocationBounds.Width, normalizedSemanticBounds.Width),
-                Math.Max(normalizedAllocationBounds.Height, normalizedSemanticBounds.Height))));
-        AddRetainedBackingFootprints(
-            result,
-            normalizedSemanticBounds,
-            retainedBackingOffsets,
-            fallbackBounds);
+        result.Add(
+            new Rect(
+                normalizedSemanticBounds.Position,
+                new Size(
+                    Math.Max(normalizedAllocationBounds.Width, normalizedSemanticBounds.Width),
+                    Math.Max(normalizedAllocationBounds.Height, normalizedSemanticBounds.Height)
+                )
+            )
+        );
+        AddRetainedBackingFootprints(result, normalizedSemanticBounds, retainedBackingOffsets, fallbackBounds);
         return new EffectItemFootprintState(normalizedSemanticBounds, retainedBackingOffsets);
     }
 
-    private static Rect CreateInitialRetainedBackingOffset(
-        Rect semanticBounds,
-        Rect fallbackBounds)
+    private static Rect CreateInitialRetainedBackingOffset(Rect semanticBounds, Rect fallbackBounds)
     {
         Rect normalizedSemanticBounds = NormalizeEffectItemSemanticBounds(semanticBounds, fallbackBounds);
         Rect scaleOneRasterBounds = PixelRect.FromRect(normalizedSemanticBounds, 1).ToRect(1);
-        return scaleOneRasterBounds.Translate(new Point(
-            -normalizedSemanticBounds.X,
-            -normalizedSemanticBounds.Y));
+        return scaleOneRasterBounds.Translate(new Point(-normalizedSemanticBounds.X, -normalizedSemanticBounds.Y));
     }
 
     private static Rect[] TransformRetainedBackingOffsets(
@@ -365,7 +353,8 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         Rect previousSemanticBounds,
         Rect semanticBounds,
         IFEItem item,
-        Rect fallbackBounds)
+        Rect fallbackBounds
+    )
     {
         Rect previous = NormalizeEffectItemSemanticBounds(previousSemanticBounds, fallbackBounds);
         Rect current = NormalizeEffectItemSemanticBounds(semanticBounds, fallbackBounds);
@@ -376,9 +365,7 @@ internal readonly record struct FilterEffectWorkingScalePolicy
             Rect physicalBounds = retainedBackingOffsets[index].Translate(previous.Position);
             // A deferred-bound item resolves at execution time; its authoring-time footprint is
             // unknown, so the retained backing stays symbolic and conservative.
-            Rect transformed = deferred
-                ? Rect.Invalid
-                : item.TransformBounds(physicalBounds);
+            Rect transformed = deferred ? Rect.Invalid : item.TransformBounds(physicalBounds);
             Rect normalized = NormalizeEffectItemAllocationBounds(transformed, fallbackBounds);
             result[index] = normalized.Translate(new Point(-current.X, -current.Y));
         }
@@ -390,19 +377,20 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         List<Rect> result,
         Rect semanticBounds,
         IReadOnlyList<Rect> retainedBackingOffsets,
-        Rect fallbackBounds)
+        Rect fallbackBounds
+    )
     {
         Rect normalizedSemanticBounds = NormalizeEffectItemSemanticBounds(semanticBounds, fallbackBounds);
         foreach (Rect offset in retainedBackingOffsets)
         {
-            result.Add(NormalizeEffectItemAllocationBounds(
-                offset.Translate(normalizedSemanticBounds.Position),
-                fallbackBounds));
+            result.Add(
+                NormalizeEffectItemAllocationBounds(offset.Translate(normalizedSemanticBounds.Position), fallbackBounds)
+            );
         }
     }
 
-    private static Rect NormalizeEffectItemSemanticBounds(Rect bounds, Rect fallbackBounds)
-        => bounds.IsInvalid ? fallbackBounds : bounds;
+    private static Rect NormalizeEffectItemSemanticBounds(Rect bounds, Rect fallbackBounds) =>
+        bounds.IsInvalid ? fallbackBounds : bounds;
 
     private static Rect ToLocalEffectItemFootprint(Rect bounds, Rect fallbackBounds)
     {
@@ -410,19 +398,18 @@ internal readonly record struct FilterEffectWorkingScalePolicy
         return new Rect(default(Point), normalized.Size);
     }
 
-    private static Rect NormalizeEffectItemAllocationBounds(Rect bounds, Rect fallbackBounds)
-        => bounds.IsInvalid ? new Rect(default(Point), fallbackBounds.Size) : bounds;
+    private static Rect NormalizeEffectItemAllocationBounds(Rect bounds, Rect fallbackBounds) =>
+        bounds.IsInvalid ? new Rect(default(Point), fallbackBounds.Size) : bounds;
 
-    private static float ClampToBufferBudgets(
-        IReadOnlyList<Rect> bufferBounds,
-        float workingScale)
+    private static float ClampToBufferBudgets(IReadOnlyList<Rect> bufferBounds, float workingScale)
     {
         float result = workingScale;
         foreach (Rect bounds in bufferBounds)
         {
             result = MathF.Min(
                 result,
-                BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(bounds, workingScale));
+                BufferDimensionBudget.EngineCeiling.ClampWorkingScaleToExactFootprint(bounds, workingScale)
+            );
         }
 
         return result;
@@ -430,5 +417,6 @@ internal readonly record struct FilterEffectWorkingScalePolicy
 
     private readonly record struct EffectItemFootprintState(
         Rect SemanticBounds,
-        IReadOnlyList<Rect> RetainedBackingOffsets);
+        IReadOnlyList<Rect> RetainedBackingOffsets
+    );
 }

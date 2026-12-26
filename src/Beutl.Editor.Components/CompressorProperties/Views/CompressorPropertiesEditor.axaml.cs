@@ -7,15 +7,14 @@ namespace Beutl.Editor.Components.CompressorProperties.Views;
 public sealed partial class CompressorPropertiesEditor : UserControl
 {
     public CompressorPropertiesEditor()
-        : this(PropertyEditorSurface.Panel)
-    {
-    }
+        : this(PropertyEditorSurface.Panel) { }
 
     internal CompressorPropertiesEditor(PropertyEditorSurface surface)
     {
         Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
-        if (surface != PropertyEditorSurface.Field) return;
+        if (surface != PropertyEditorSurface.Field)
+            return;
 
         rows.Spacing = PropertyFieldsPanel.Gap;
         curve.Margin = default;

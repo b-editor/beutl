@@ -32,12 +32,18 @@ public sealed class EngineResourceIdentityRoutingTests
         {
             foreach (EngineObject.Resource resource in resources)
             {
-                Assert.That(resource.GetOriginal(), Is.Null,
-                    $"{resource.GetType()} is detached, so it has no backing id");
+                Assert.That(
+                    resource.GetOriginal(),
+                    Is.Null,
+                    $"{resource.GetType()} is detached, so it has no backing id"
+                );
                 Guid first = Guid.Empty;
                 Assert.DoesNotThrow(() => first = EngineResourceIdentity.Of(resource));
-                Assert.That(EngineResourceIdentity.Of(resource), Is.EqualTo(first),
-                    "the synthesized identity is held weakly against the resource and survives between reads");
+                Assert.That(
+                    EngineResourceIdentity.Of(resource),
+                    Is.EqualTo(first),
+                    "the synthesized identity is held weakly against the resource and survives between reads"
+                );
                 Assert.That(first, Is.Not.EqualTo(Guid.Empty));
             }
         }
@@ -64,8 +70,11 @@ public sealed class EngineResourceIdentityRoutingTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(RecordAndCaptureFailure(node), Is.Null,
-                "recording a node with a detached geometry must not throw");
+            Assert.That(
+                RecordAndCaptureFailure(node),
+                Is.Null,
+                "recording a node with a detached geometry must not throw"
+            );
             Assert.That(RecordedFragmentCount(node), Is.EqualTo(1));
         }
     }
@@ -79,8 +88,11 @@ public sealed class EngineResourceIdentityRoutingTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(RecordAndCaptureFailure(node), Is.Null,
-                "recording a clip with a detached geometry must not throw");
+            Assert.That(
+                RecordAndCaptureFailure(node),
+                Is.Null,
+                "recording a clip with a detached geometry must not throw"
+            );
             Assert.That(RecordedFragmentCount(node), Is.EqualTo(1));
         }
     }
@@ -93,8 +105,11 @@ public sealed class EngineResourceIdentityRoutingTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(emitter.GetAliveParticles().Length, Is.Zero,
-                "the simulator field is initialized inline but only Update ever simulates");
+            Assert.That(
+                emitter.GetAliveParticles().Length,
+                Is.Zero,
+                "the simulator field is initialized inline but only Update ever simulates"
+            );
             Assert.That(RecordAndCaptureFailure(node), Is.Null);
             Assert.That(RecordedFragmentCount(node), Is.Zero);
         }
@@ -114,7 +129,6 @@ public sealed class EngineResourceIdentityRoutingTests
         }
     }
 
-
     [Test]
     public void AnAttachedResourceOfEveryRoutedSiteType_YieldsItsIdentityWithoutAllocating()
     {
@@ -125,21 +139,31 @@ public sealed class EngineResourceIdentityRoutingTests
         using SolidColorBrush.Resource fillResource = fill.ToResource(CompositionContext.Default);
         using Pen.Resource penResource = pen.ToResource(CompositionContext.Default);
         var emitter = new ParticleEmitter();
-        using var emitterResource =
-            (ParticleEmitter.Resource)emitter.ToResource(new CompositionContext(MediaTime.FromSeconds(1)));
+        using var emitterResource = (ParticleEmitter.Resource)
+            emitter.ToResource(new CompositionContext(MediaTime.FromSeconds(1)));
         var effect = new ShakeEffect();
         using FilterEffect.Resource effectResource = effect.ToResource(CompositionContext.Default);
         var scene = new Scene3D();
         using var sceneResource = (Scene3D.Resource)scene.ToResource(CompositionContext.Default);
         EngineObject.Resource[] resources =
-            [geometryResource, fillResource, penResource, emitterResource, effectResource, sceneResource];
+        [
+            geometryResource,
+            fillResource,
+            penResource,
+            emitterResource,
+            effectResource,
+            sceneResource,
+        ];
 
         using (Assert.EnterMultipleScope())
         {
             foreach (EngineObject.Resource resource in resources)
             {
-                Assert.That(Measure(() => _ = EngineResourceIdentity.Of(resource)), Is.Zero,
-                    $"{resource.GetType()} must yield its identity without allocating");
+                Assert.That(
+                    Measure(() => _ = EngineResourceIdentity.Of(resource)),
+                    Is.Zero,
+                    $"{resource.GetType()} must yield its identity without allocating"
+                );
             }
         }
     }
@@ -189,13 +213,16 @@ public sealed class EngineResourceIdentityRoutingTests
         return current;
     }
 
-    private static RenderRequest CreateRequest(RenderRequestOwner owner)
-        => new(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            targetDomain: new Rect(0, 0, 32, 32),
-            cachePolicy: RenderCacheOptions.Disabled,
-            owner: owner));
+    private static RenderRequest CreateRequest(RenderRequestOwner owner) =>
+        new(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                outputScale: 1,
+                maxWorkingScale: 1,
+                targetDomain: new Rect(0, 0, 32, 32),
+                cachePolicy: RenderCacheOptions.Disabled,
+                owner: owner
+            )
+        );
 }

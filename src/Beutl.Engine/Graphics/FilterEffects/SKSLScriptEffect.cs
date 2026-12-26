@@ -7,7 +7,6 @@ using Beutl.Graphics.Shaders;
 using Beutl.Language;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics.Effects;
@@ -29,22 +28,22 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
     private static string GetDefaultScript()
     {
         return """
-               uniform shader src;
-               uniform float progress;  // 0.0 - 1.0
-               uniform float duration;  // seconds
-               uniform float time;      // seconds
-               uniform float width;     // render target width (device px)
-               uniform float height;    // render target height (device px)
-               // Also available:
-               // uniform float2 iResolution;  // (width, height) in device px
-               // uniform float  iScale;       // working density (device px per logical px)
-               // uniform float  iTime;
+            uniform shader src;
+            uniform float progress;  // 0.0 - 1.0
+            uniform float duration;  // seconds
+            uniform float time;      // seconds
+            uniform float width;     // render target width (device px)
+            uniform float height;    // render target height (device px)
+            // Also available:
+            // uniform float2 iResolution;  // (width, height) in device px
+            // uniform float  iScale;       // working density (device px per logical px)
+            // uniform float  iTime;
 
-               half4 main(float2 fragCoord) {
-                   half4 c = src.eval(fragCoord);
-                   return c;
-               }
-               """;
+            half4 main(float2 fragCoord) {
+                half4 c = src.eval(fragCoord);
+                return c;
+            }
+            """;
     }
 
     public ScriptCompilationResult ValidateScript(string script)
@@ -61,7 +60,8 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
                 ValidateDeclarativeUniforms(source, ShaderDescriptionKind.CurrentPixel);
                 using SKRuntimeEffect? currentPixelEffect = SKRuntimeEffect.CreateShader(
                     CreateCurrentPixelProgram(source),
-                    out declarativeError);
+                    out declarativeError
+                );
                 if (currentPixelEffect is not null && string.IsNullOrEmpty(declarativeError))
                     return ScriptCompilationResult.Compiled;
             }
@@ -89,7 +89,8 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
 
     private static void OnApplyTo(
         (float progress, float duration, float time, SKSLShader shader) data,
-        CustomFilterEffectContext c)
+        CustomFilterEffectContext c
+    )
     {
         for (int i = 0; i < c.Targets.Count; i++)
         {
@@ -139,7 +140,8 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
                             state.Shader.RenderToTarget(state.Context, state.Builder, state.Output);
                         },
                         SKShaderTileMode.Clamp,
-                        SKShaderTileMode.Clamp);
+                        SKShaderTileMode.Clamp
+                    );
                     if (!rendered)
                     {
                         output.Dispose();
@@ -260,8 +262,8 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
             return source;
         }
 
-        internal static ShaderDescription CreateDescription(SkslSource source, ScriptUniformState state)
-            => source.Kind == ShaderDescriptionKind.WholeSource
+        internal static ShaderDescription CreateDescription(SkslSource source, ScriptUniformState state) =>
+            source.Kind == ShaderDescriptionKind.WholeSource
                 ? ShaderDescription.WholeSource(
                     source,
                     // A script that samples src only where it draws needs no more of its input than of its output.
@@ -270,17 +272,20 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
                         : RenderBoundsContract.FullInput,
                     builder => BindUniforms(builder, source, state, isWholeSource: true),
                     SKShaderTileMode.Clamp,
-                    hitTest: RenderHitTestContract.OutputBounds)
+                    hitTest: RenderHitTestContract.OutputBounds
+                )
                 : ShaderDescription.CurrentPixel(
                     source,
                     builder => BindUniforms(builder, source, state, isWholeSource: false),
-                    hitTest: RenderHitTestContract.OutputBounds);
+                    hitTest: RenderHitTestContract.OutputBounds
+                );
 
         private static void BindUniforms(
             ShaderBindingBuilder builder,
             SkslSource source,
             ScriptUniformState state,
-            bool isWholeSource)
+            bool isWholeSource
+        )
         {
             foreach ((string name, SkslUniformDeclaration declaration) in source.Uniforms)
             {
@@ -318,17 +323,17 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
             }
         }
 
-        private static void BindWidth(ShaderUniformWriter writer, float _, ShaderExecutionContext context)
-            => writer.Set((float)context.SemanticOutputSize.Width);
+        private static void BindWidth(ShaderUniformWriter writer, float _, ShaderExecutionContext context) =>
+            writer.Set((float)context.SemanticOutputSize.Width);
 
-        private static void BindHeight(ShaderUniformWriter writer, float _, ShaderExecutionContext context)
-            => writer.Set((float)context.SemanticOutputSize.Height);
+        private static void BindHeight(ShaderUniformWriter writer, float _, ShaderExecutionContext context) =>
+            writer.Set((float)context.SemanticOutputSize.Height);
 
-        private static void BindResolution(ShaderUniformWriter writer, Vector2 _, ShaderExecutionContext context)
-            => writer.Set(new Vector2(context.SemanticOutputSize.Width, context.SemanticOutputSize.Height));
+        private static void BindResolution(ShaderUniformWriter writer, Vector2 _, ShaderExecutionContext context) =>
+            writer.Set(new Vector2(context.SemanticOutputSize.Width, context.SemanticOutputSize.Height));
 
-        private static void BindScale(ShaderUniformWriter writer, float _, ShaderExecutionContext context)
-            => writer.Set(context.OutputPlacement.Scale.Value);
+        private static void BindScale(ShaderUniformWriter writer, float _, ShaderExecutionContext context) =>
+            writer.Set(context.OutputPlacement.Scale.Value);
 
         private void SetCompileError(string? error, string? previousError)
         {
@@ -345,10 +350,7 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
             _compileError = null;
         }
 
-        private static void BindZero(
-            ShaderBindingBuilder builder,
-            string name,
-            SkslUniformDeclaration declaration)
+        private static void BindZero(ShaderBindingBuilder builder, string name, SkslUniformDeclaration declaration)
         {
             (ZeroBindingKind kind, int componentCount) = GetZeroBindingKind(declaration);
             switch (kind)
@@ -373,9 +375,9 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
         {
             if (_source is { } source)
             {
-                context.Shader(Resource.CreateDescription(
-                    source,
-                    new Resource.ScriptUniformState(Progress, Duration, Time)));
+                context.Shader(
+                    Resource.CreateDescription(source, new Resource.ScriptUniformState(Progress, Duration, Time))
+                );
                 return;
             }
 
@@ -384,7 +386,8 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
                 context.CustomEffect(
                     (Resource: Progress, duration: Duration, time: Time, shader: _shader),
                     OnApplyTo,
-                    static (_, r) => r);
+                    static (_, r) => r
+                );
             }
         }
     }
@@ -419,8 +422,7 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
         }
     }
 
-    private static (ZeroBindingKind Kind, int ComponentCount) GetZeroBindingKind(
-        SkslUniformDeclaration declaration)
+    private static (ZeroBindingKind Kind, int ComponentCount) GetZeroBindingKind(SkslUniformDeclaration declaration)
     {
         int componentCount = declaration.Type switch
         {
@@ -435,9 +437,7 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
         };
         if (componentCount > 0)
         {
-            return (
-                ZeroBindingKind.FloatingPoint,
-                checked(componentCount * (declaration.ArrayExtent ?? 1)));
+            return (ZeroBindingKind.FloatingPoint, checked(componentCount * (declaration.ArrayExtent ?? 1)));
         }
 
         if (declaration.ArrayExtent is null && declaration.Type == "int")
@@ -446,7 +446,8 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
             return (ZeroBindingKind.Boolean, 1);
 
         throw new InvalidOperationException(
-            $"Uniform type '{declaration.Type}' does not have a canonical declarative zero value.");
+            $"Uniform type '{declaration.Type}' does not have a canonical declarative zero value."
+        );
     }
 
     private static bool TryCompileProgram(string source, out string? errorText)
@@ -458,8 +459,8 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
         return true;
     }
 
-    private static string CreateCurrentPixelProgram(SkslSource source)
-        => SkslSource.CreateStandaloneCurrentPixelProgram(source.Text);
+    private static string CreateCurrentPixelProgram(SkslSource source) =>
+        SkslSource.CreateStandaloneCurrentPixelProgram(source.Text);
 
     private enum ZeroBindingKind : byte
     {

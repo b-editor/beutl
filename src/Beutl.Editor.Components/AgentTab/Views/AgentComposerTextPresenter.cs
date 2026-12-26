@@ -17,8 +17,10 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // the pointer or the candidate window.
 internal sealed class AgentComposerTextPresenter : TextPresenter
 {
-    public static readonly StyledProperty<bool> IsRevealActiveProperty =
-        AvaloniaProperty.Register<AgentComposerTextPresenter, bool>(nameof(IsRevealActive));
+    public static readonly StyledProperty<bool> IsRevealActiveProperty = AvaloniaProperty.Register<
+        AgentComposerTextPresenter,
+        bool
+    >(nameof(IsRevealActive));
 
     // The runs shaped for the display, by paragraph. TextPresenter makes a new layout on every measure and on
     // each caret or selection change, four times for one typed character, and the layouts share these runs
@@ -97,7 +99,8 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
                     continue;
 
                 marker = hidden.Marker;
-                position = hidden.Run is AgentComposerTableRun table
+                position =
+                    hidden.Run is AgentComposerTableRun table
                     && table.Table.TryHitCell(point - bounds.Position, out int cell)
                         ? cell
                         : hidden.Marker.Start;
@@ -147,9 +150,19 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         if (previous is not null && previous.Typography.LooksLike(typography))
             typography = previous.Typography;
 
-        double maxWidth = Math.Abs(_constraint.Width) < 10 * double.Epsilon ? double.PositiveInfinity : _constraint.Width;
+        double maxWidth =
+            Math.Abs(_constraint.Width) < 10 * double.Epsilon ? double.PositiveInfinity : _constraint.Width;
         var inputs = new DisplayInputs(
-            document, reveal, preedit, CaretIndex, maxWidth, ActualThemeVariant, LetterSpacing, FlowDirection, typography);
+            document,
+            reveal,
+            preedit,
+            CaretIndex,
+            maxWidth,
+            ActualThemeVariant,
+            LetterSpacing,
+            FlowDirection,
+            typography
+        );
         int selectionStart = ShowSelectionHighlight ? SelectionStart : 0;
         int selectionEnd = ShowSelectionHighlight ? SelectionEnd : 0;
 
@@ -166,12 +179,16 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         else
         {
             int[]? tokens = AgentComposerCodeHighlighter.Highlight(
-                document, AgentComposerCodeHighlighter.ThemeFor(ActualThemeVariant), typography);
+                document,
+                AgentComposerCodeHighlighter.ThemeFor(ActualThemeVariant),
+                typography
+            );
             display = AgentComposerDisplay.Create(document, reveal, typography, tokens, preedit, CaretIndex, maxWidth);
             display.Select(selectionStart, selectionEnd);
-            changed = Display is { } earlier && previous is not null && previous.ShapesLike(inputs)
-                ? display.FirstDifference(earlier)
-                : 0;
+            changed =
+                Display is { } earlier && previous is not null && previous.ShapesLike(inputs)
+                    ? display.FirstDifference(earlier)
+                    : 0;
         }
 
         if (changed >= 0)
@@ -289,8 +306,8 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         };
     }
 
-    private IBrush ResolveBrush(string key, Color fallback)
-        => this.TryFindResource(key, ActualThemeVariant, out object? value) && value is IBrush brush
+    private IBrush ResolveBrush(string key, Color fallback) =>
+        this.TryFindResource(key, ActualThemeVariant, out object? value) && value is IBrush brush
             ? brush
             : new ImmutableSolidColorBrush(fallback);
 
@@ -303,18 +320,35 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
     private TextLayout CreateLayout(AgentComposerDisplay display, AgentComposerTypography typography, double maxWidth)
     {
         TextRunCache cache = _runCache;
-        TextLayout Build(double[]? indents) => new(
-            display.Source,
-            new ParagraphProperties(typography.Default, TextAlignment, TextWrapping, FlowDirection, LineHeight, LetterSpacing, indents),
-            null,
-            maxWidth,
-            double.PositiveInfinity,
-            0,
-            cache);
+        TextLayout Build(double[]? indents) =>
+            new(
+                display.Source,
+                new ParagraphProperties(
+                    typography.Default,
+                    TextAlignment,
+                    TextWrapping,
+                    FlowDirection,
+                    LineHeight,
+                    LetterSpacing,
+                    indents
+                ),
+                null,
+                maxWidth,
+                double.PositiveInfinity,
+                0,
+                cache
+            );
 
         // The same display in the same paragraph settles on the same indents, so a layout made again for it,
         // as on each measure and each caret or selection change, takes them without settling them again.
-        var paragraph = new HangingParagraph(display, maxWidth, TextWrapping, TextAlignment, FlowDirection, LetterSpacing);
+        var paragraph = new HangingParagraph(
+            display,
+            maxWidth,
+            TextWrapping,
+            TextAlignment,
+            FlowDirection,
+            LetterSpacing
+        );
         if (_hanging is { } settled && settled.Paragraph == paragraph)
             return Build(settled.Indents);
 
@@ -324,15 +358,21 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
     }
 
     private TextLayout SettleIndents(
-        Func<double[]?, TextLayout> build, AgentComposerDisplay display, double maxWidth, out double[]? settled)
+        Func<double[]?, TextLayout> build,
+        AgentComposerDisplay display,
+        double maxWidth,
+        out double[]? settled
+    )
     {
         settled = null;
         TextLayout flush = build(null);
-        if (TextWrapping == TextWrapping.NoWrap
+        if (
+            TextWrapping == TextWrapping.NoWrap
             || !double.IsFinite(maxWidth)
             || FlowDirection != FlowDirection.LeftToRight
             || TextAlignment is not (TextAlignment.Left or TextAlignment.Start)
-            || display.Document.HangingContentStarts.Count == 0)
+            || display.Document.HangingContentStarts.Count == 0
+        )
         {
             return flush;
         }
@@ -370,7 +410,9 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         {
             TextLine line = lines[i];
             int lineStart = AgentComposerListText.LineStart(
-                display.Text, Math.Clamp(line.FirstTextSourceIndex, 0, display.Text.Length));
+                display.Text,
+                Math.Clamp(line.FirstTextSourceIndex, 0, display.Text.Length)
+            );
             if (lineStart != sourceLine)
             {
                 sourceLine = lineStart;
@@ -412,7 +454,8 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         FlowDirection flowDirection,
         double lineHeight,
         double letterSpacing,
-        double[]? indents) : TextParagraphProperties
+        double[]? indents
+    ) : TextParagraphProperties
     {
         private int _line;
 
@@ -449,7 +492,8 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         TextWrapping Wrapping,
         TextAlignment Alignment,
         FlowDirection FlowDirection,
-        double LetterSpacing);
+        double LetterSpacing
+    );
 
     // The indents a paragraph's layout settled on; null for none.
     private sealed record SettledIndents(HangingParagraph Paragraph, double[]? Indents);
@@ -465,23 +509,24 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         ThemeVariant Theme,
         double LetterSpacing,
         FlowDirection FlowDirection,
-        AgentComposerTypography Typography)
+        AgentComposerTypography Typography
+    )
     {
         // The caret counts through the syntax it shows, and for an IME composition, which sits at it.
-        public bool Matches(DisplayInputs other)
-            => ReferenceEquals(Document, other.Document)
-                && Reveal.AsSpan().SequenceEqual(other.Reveal)
-                && string.Equals(Preedit, other.Preedit, StringComparison.Ordinal)
-                && (string.IsNullOrEmpty(Preedit) || Caret == other.Caret)
-                && MaxWidth.Equals(other.MaxWidth)
-                && Equals(Theme, other.Theme)
-                && ShapesLike(other);
+        public bool Matches(DisplayInputs other) =>
+            ReferenceEquals(Document, other.Document)
+            && Reveal.AsSpan().SequenceEqual(other.Reveal)
+            && string.Equals(Preedit, other.Preedit, StringComparison.Ordinal)
+            && (string.IsNullOrEmpty(Preedit) || Caret == other.Caret)
+            && MaxWidth.Equals(other.MaxWidth)
+            && Equals(Theme, other.Theme)
+            && ShapesLike(other);
 
         // Whether runs shaped for a display made from these inputs fit one made from the other's wherever
         // the two show the same: the same run properties, letter spacing and flow direction.
-        public bool ShapesLike(DisplayInputs other)
-            => ReferenceEquals(Typography, other.Typography)
-                && LetterSpacing.Equals(other.LetterSpacing)
-                && FlowDirection == other.FlowDirection;
+        public bool ShapesLike(DisplayInputs other) =>
+            ReferenceEquals(Typography, other.Typography)
+            && LetterSpacing.Equals(other.LetterSpacing)
+            && FlowDirection == other.FlowDirection;
     }
 }

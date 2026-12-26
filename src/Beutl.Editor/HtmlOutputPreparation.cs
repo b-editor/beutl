@@ -26,7 +26,12 @@ internal static class HtmlOutputPreparation
     /// <param name="decoders">What the render draws pages with; without a browser there is nothing to prepare.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     public static async ValueTask PrepareAsync(
-        Scene scene, TimeRange range, Rational? frameRate, DecoderRegistry? decoders, CancellationToken cancellationToken)
+        Scene scene,
+        TimeRange range,
+        Rational? frameRate,
+        DecoderRegistry? decoders,
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -38,7 +43,8 @@ internal static class HtmlOutputPreparation
         }
 
         // The scene is walked on the thread that owns it, as the checks of what an export reads are.
-        bool drawsPages = await RenderThread.Dispatcher.InvokeAsync(() => DrawsPages(scene, range, frameRate), ct: cancellationToken)
+        bool drawsPages = await RenderThread
+            .Dispatcher.InvokeAsync(() => DrawsPages(scene, range, frameRate), ct: cancellationToken)
             .ConfigureAwait(false);
         if (drawsPages)
         {
@@ -54,8 +60,16 @@ internal static class HtmlOutputPreparation
     {
         var visitedScenes = new HashSet<(Scene, CompositionTarget?)>();
         Rational rate = frameRate ?? scene.GetFrameRate();
-        foreach (IFileSource source in ProxySourceEnumerator.EnumerateRenderableSceneSources(
-                     scene, visitedScenes, CompositionTarget.Graphics, range, rate, range.Start))
+        foreach (
+            IFileSource source in ProxySourceEnumerator.EnumerateRenderableSceneSources(
+                scene,
+                visitedScenes,
+                CompositionTarget.Graphics,
+                range,
+                rate,
+                range.Start
+            )
+        )
         {
             if (source is HtmlSource && source.Uri is { IsFile: true } uri && File.Exists(uri.LocalPath))
             {

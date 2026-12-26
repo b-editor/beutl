@@ -25,11 +25,13 @@ public class ExtensionsPageInitialNavigationTests
         MainViewModel mainViewModel = TestShell.MainViewModel;
 
         using var httpClient = new HttpClient(new EmptyJsonArrayHandler());
-        await using var clients = new BeutlApiApplication(httpClient, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
-        using var vm = new ExtensionsPageViewModel(
-            clients,
-            mainViewModel.EditorService,
-            mainViewModel.ProjectService);
+        await using var clients = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig,
+            TestShell.Configuration.UpdateConfig
+        );
+        using var vm = new ExtensionsPageViewModel(clients, mainViewModel.EditorService, mainViewModel.ProjectService);
 
         var page = new ExtensionsPage { DataContext = vm };
         try
@@ -41,7 +43,8 @@ public class ExtensionsPageInitialNavigationTests
             Assert.That(
                 discoverRendered,
                 Is.True,
-                "the first tab (Discover) must render on open without a manual tab switch");
+                "the first tab (Discover) must render on open without a manual tab switch"
+            );
         }
         finally
         {
@@ -55,7 +58,8 @@ public class ExtensionsPageInitialNavigationTests
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             var response = new HttpResponseMessage(HttpStatusCode.OK)
             {

@@ -7,12 +7,20 @@ public sealed class ChannelAssignmentViewModel : IDisposable
 {
     private readonly IDisposable _subscription;
 
-    public ChannelAssignmentViewModel(string name, IReadOnlyList<EnumItem> sourceChannels, int selectedIndex, Action<int> changed)
+    public ChannelAssignmentViewModel(
+        string name,
+        IReadOnlyList<EnumItem> sourceChannels,
+        int selectedIndex,
+        Action<int> changed
+    )
     {
         Name = name;
         SourceChannels = sourceChannels;
         SelectedIndex = new(selectedIndex);
-        _subscription = SelectedIndex.Skip(1).Where(index => index >= 0 && index < sourceChannels.Count).Subscribe(changed);
+        _subscription = SelectedIndex
+            .Skip(1)
+            .Where(index => index >= 0 && index < sourceChannels.Count)
+            .Subscribe(changed);
     }
 
     public string Name { get; }

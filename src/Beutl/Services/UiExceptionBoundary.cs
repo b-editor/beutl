@@ -9,12 +9,16 @@ internal static class UiExceptionBoundary
 {
     public static IDisposable Install(Dispatcher dispatcher, INotificationService notifications)
     {
-        void OnUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e) => HandleUnhandledException(e, notifications);
+        void OnUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e) =>
+            HandleUnhandledException(e, notifications);
         dispatcher.UnhandledException += OnUnhandledException;
         return Disposable.Create(() => dispatcher.UnhandledException -= OnUnhandledException);
     }
 
-    private static void HandleUnhandledException(DispatcherUnhandledExceptionEventArgs e, INotificationService notifications)
+    private static void HandleUnhandledException(
+        DispatcherUnhandledExceptionEventArgs e,
+        INotificationService notifications
+    )
     {
         if (IsFatal(e.Exception))
             return;
@@ -24,6 +28,6 @@ internal static class UiExceptionBoundary
         _ = e.Exception.Handle(notifications);
     }
 
-    private static bool IsFatal(Exception exception)
-        => exception is OutOfMemoryException or StackOverflowException or AccessViolationException;
+    private static bool IsFatal(Exception exception) =>
+        exception is OutOfMemoryException or StackOverflowException or AccessViolationException;
 }

@@ -12,6 +12,5 @@ internal sealed class RetainedRenderTargetCheckpoint
         _releaseInterval = releaseInterval;
     }
 
-    public bool Advance()
-        => ++_renderedFrameCount % _releaseInterval == 0;
+    public bool Advance() => ++_renderedFrameCount % _releaseInterval == 0;
 }

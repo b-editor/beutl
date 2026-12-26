@@ -8,7 +8,12 @@ namespace Beutl.Agents;
 // run takes the run's place and time, so a replay builds the same items from fewer lines. Other lines stay as written.
 public sealed partial class AgentThreadStore
 {
-    internal async Task CompactTurnAsync(string projectPath, Guid threadId, Guid turnId, CancellationToken cancellationToken = default)
+    internal async Task CompactTurnAsync(
+        string projectPath,
+        Guid threadId,
+        Guid turnId,
+        CancellationToken cancellationToken = default
+    )
     {
         string directory = ProjectDirectory(projectPath);
         await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
@@ -19,14 +24,19 @@ public sealed partial class AgentThreadStore
         if (CompactTurn(lines, turnId) is not { } compacted)
             return;
 
-        await WriteStagedAsync(path, async stream =>
-        {
-            foreach (string line in compacted)
-            {
-                await stream.WriteAsync(Encoding.UTF8.GetBytes(line), cancellationToken).ConfigureAwait(false);
-                stream.WriteByte((byte)'\n');
-            }
-        }, cancellationToken).ConfigureAwait(false);
+        await WriteStagedAsync(
+                path,
+                async stream =>
+                {
+                    foreach (string line in compacted)
+                    {
+                        await stream.WriteAsync(Encoding.UTF8.GetBytes(line), cancellationToken).ConfigureAwait(false);
+                        stream.WriteByte((byte)'\n');
+                    }
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
     // Null when nothing joins.
@@ -76,20 +86,24 @@ public sealed partial class AgentThreadStore
         }
     }
 
-    private static bool Joins(JsonObject run, JsonObject entry)
-        => (Text(run, "type"), Text(entry, "type")) switch
+    private static bool Joins(JsonObject run, JsonObject entry) =>
+        (Text(run, "type"), Text(entry, "type")) switch
         {
             ("reasoningDelta", "reasoningDelta") => Text(run, "parentToolCallId") == Text(entry, "parentToolCallId"),
-            ("assistantTextDelta", "assistantTextDelta" or "assistantMessageCompleted") =>
-                Text(run, "parentToolCallId") == Text(entry, "parentToolCallId") && Text(run, "messageId") == Text(entry, "messageId"),
-            _ => false
+            ("assistantTextDelta", "assistantTextDelta" or "assistantMessageCompleted") => Text(run, "parentToolCallId")
+                == Text(entry, "parentToolCallId")
+                && Text(run, "messageId") == Text(entry, "messageId"),
+            _ => false,
         };
 
     private static JsonObject? ParseTurnLine(string line, Guid turnId)
     {
         try
         {
-            return JsonNode.Parse(line) is JsonObject entry && Guid.TryParse(Text(entry, "turnId"), out Guid id) && id == turnId
+            return
+                JsonNode.Parse(line) is JsonObject entry
+                && Guid.TryParse(Text(entry, "turnId"), out Guid id)
+                && id == turnId
                 ? entry
                 : null;
         }
@@ -99,6 +113,6 @@ public sealed partial class AgentThreadStore
         }
     }
 
-    private static string? Text(JsonObject entry, string name)
-        => entry[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+    private static string? Text(JsonObject entry, string name) =>
+        entry[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 }

@@ -26,7 +26,14 @@ public static class FormattedTextParser
         TagType tagType = GetTagType(first);
 
         // Tags whose name is the whole value: <#rrggbb>, <b>, <i>, <noparse> and <single-line>.
-        if (tagType is TagType.ColorHash or TagType.FontWeightBold or TagType.FontStyleItalic or TagType.NoParse or TagType.SingleLine)
+        if (
+            tagType
+            is TagType.ColorHash
+                or TagType.FontWeightBold
+                or TagType.FontStyleItalic
+                or TagType.NoParse
+                or TagType.SingleLine
+        )
         {
             result = new TagInfo(first, tagType);
             return true;
@@ -46,9 +53,7 @@ public static class FormattedTextParser
     public static TagType GetCloseTagType(StringSpan tag)
     {
         ReadOnlySpan<char> span = TrimAngleBrackets(tag.AsSpan());
-        return span.StartsWith("/", StringComparison.Ordinal)
-            ? ClassifyTagName(span[1..])
-            : TagType.Invalid;
+        return span.StartsWith("/", StringComparison.Ordinal) ? ClassifyTagName(span[1..]) : TagType.Invalid;
     }
 
     public static TagType GetTagType(StringSpan tag)
@@ -131,8 +136,7 @@ public static class FormattedTextParser
 
         public bool TryGetColor(out Color color)
         {
-            if (Type is TagType.Color or TagType.ColorHash &&
-                Color.TryParse(RemoveQuotation(Value), out color))
+            if (Type is TagType.Color or TagType.ColorHash && Color.TryParse(RemoveQuotation(Value), out color))
             {
                 return true;
             }
@@ -151,9 +155,11 @@ public static class FormattedTextParser
 
             ReadOnlySpan<char> str = RemoveQuotation(Value);
             var tokenizer = new RefStringTokenizer(str);
-            if (!tokenizer.TryReadString(out ReadOnlySpan<char> colorStr)
+            if (
+                !tokenizer.TryReadString(out ReadOnlySpan<char> colorStr)
                 || !Color.TryParse(colorStr, out Color color)
-                || !tokenizer.TryReadSingle(out float thickness))
+                || !tokenizer.TryReadSingle(out float thickness)
+            )
             {
                 pen = default;
                 return false;
@@ -195,9 +201,11 @@ public static class FormattedTextParser
             ReadOnlySpan<char> option,
             ref StrokeCap cap,
             ref StrokeJoin join,
-            ref StrokeAlignment align)
+            ref StrokeAlignment align
+        )
         {
-            _ = TryReadStrokeCap(option, ref cap)
+            _ =
+                TryReadStrokeCap(option, ref cap)
                 || TryReadStrokeJoin(option, ref join)
                 || TryReadStrokeAlignment(option, ref align);
         }
@@ -297,8 +305,10 @@ public static class FormattedTextParser
 
         public bool TryGetSize(out float size)
         {
-            if (Type is TagType.Size &&
-                float.TryParse(RemoveQuotation(Value), NumberStyles.Float, CultureInfo.InvariantCulture, out size))
+            if (
+                Type is TagType.Size
+                && float.TryParse(RemoveQuotation(Value), NumberStyles.Float, CultureInfo.InvariantCulture, out size)
+            )
             {
                 return true;
             }
@@ -309,8 +319,10 @@ public static class FormattedTextParser
 
         public bool TryGetCharSpace(out float space)
         {
-            if (Type is TagType.CharSpace &&
-                float.TryParse(RemoveQuotation(Value), NumberStyles.Float, CultureInfo.InvariantCulture, out space))
+            if (
+                Type is TagType.CharSpace
+                && float.TryParse(RemoveQuotation(Value), NumberStyles.Float, CultureInfo.InvariantCulture, out space)
+            )
             {
                 return true;
             }
@@ -386,13 +398,11 @@ public static class FormattedTextParser
         private static ReadOnlySpan<char> RemoveQuotation(StringSpan s)
         {
             ReadOnlySpan<char> span = TrimAngleBrackets(s.AsSpan());
-            if (span.StartsWith("\"", StringComparison.Ordinal) ||
-                span.StartsWith("\'", StringComparison.Ordinal))
+            if (span.StartsWith("\"", StringComparison.Ordinal) || span.StartsWith("\'", StringComparison.Ordinal))
             {
                 span = span[1..];
             }
-            if (span.EndsWith("\"", StringComparison.Ordinal) ||
-               span.EndsWith("\'", StringComparison.Ordinal))
+            if (span.EndsWith("\"", StringComparison.Ordinal) || span.EndsWith("\'", StringComparison.Ordinal))
             {
                 span = span[..^1];
             }
@@ -415,6 +425,6 @@ public static class FormattedTextParser
         FontStyle,
         FontStyleItalic,
         NoParse,
-        SingleLine
+        SingleLine,
     }
 }

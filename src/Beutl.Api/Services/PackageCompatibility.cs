@@ -6,13 +6,15 @@ namespace Beutl.Api.Services;
 // Lets a package built for another Beutl version load only if the host has every API it references.
 internal sealed class PackageCompatibility(PackageApiCheckCache cache)
 {
-    internal static bool SupportsCurrentBeutlVersion(string? target)
-        => SupportsBeutlVersion(target, null);
+    internal static bool SupportsCurrentBeutlVersion(string? target) => SupportsBeutlVersion(target, null);
 
     internal static bool SupportsBeutlVersion(string? target, NuGetVersion? host)
     {
-        if (target != null && VersionRange.TryParse(target, out VersionRange? range)
-            && (host != null || NuGetVersion.TryParse(BeutlApplication.Version, out host)))
+        if (
+            target != null
+            && VersionRange.TryParse(target, out VersionRange? range)
+            && (host != null || NuGetVersion.TryParse(BeutlApplication.Version, out host))
+        )
         {
             return range.Satisfies(host);
         }
@@ -23,11 +25,14 @@ internal sealed class PackageCompatibility(PackageApiCheckCache cache)
     public void EnsureCompatible(
         LocalPackage package,
         IReadOnlyCollection<string> assemblies,
-        Func<IReadOnlyDictionary<string, string?>> hostAssemblies)
+        Func<IReadOnlyDictionary<string, string?>> hostAssemblies
+    )
     {
-        if (NuGetVersion.TryParse(package.TargetVersion, out NuGetVersion? target)
+        if (
+            NuGetVersion.TryParse(package.TargetVersion, out NuGetVersion? target)
             && NuGetVersion.TryParse(BeutlApplication.Version, out NuGetVersion? host)
-            && target == host)
+            && target == host
+        )
         {
             return;
         }
@@ -78,7 +83,8 @@ internal sealed class PackageApiMismatchException(LocalPackage package, IReadOnl
     {
         var text = new StringBuilder(
             $"{package.Name} {package.Version} was built for Beutl {package.TargetVersion ?? "an unknown version"} "
-            + $"and uses APIs that Beutl {BeutlApplication.Version} does not have:");
+                + $"and uses APIs that Beutl {BeutlApplication.Version} does not have:"
+        );
         foreach (PackageApiProblem problem in problems)
         {
             text.Append($"{Environment.NewLine}  {problem.Kind}: {problem.Api} ({problem.Assembly})");

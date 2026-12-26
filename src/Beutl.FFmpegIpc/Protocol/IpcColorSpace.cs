@@ -20,7 +20,8 @@ public static class IpcColorSpace
         if (transferFn.Length != 7 || toXyzD50.Length != 9)
         {
             throw new InvalidOperationException(
-                $"A color space takes 7 transfer function parameters and 9 matrix entries, not {transferFn.Length} and {toXyzD50.Length}.");
+                $"A color space takes 7 transfer function parameters and 9 matrix entries, not {transferFn.Length} and {toXyzD50.Length}."
+            );
         }
 
         var fn = new BitmapColorSpaceTransferFn
@@ -31,7 +32,7 @@ public static class IpcColorSpace
             C = transferFn[3],
             D = transferFn[4],
             E = transferFn[5],
-            F = transferFn[6]
+            F = transferFn[6],
         };
         // The other process wrote them from a color space Skia made, so Skia can make it again.
         return BitmapColorSpace.FromTransferAndMatrix(fn, BitmapColorSpaceXyz.Create(toXyzD50))!;

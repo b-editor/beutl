@@ -54,7 +54,8 @@ internal sealed partial class SceneRecovery(Scene scene)
     public void WriteMetadata(ICoreSerializationContext context)
     {
         // These maps contain only IDs; rebuilding their paths inside a visitor would re-enter the same graph.
-        if (context is CoreSerializer.VisitorContext) return;
+        if (context is CoreSerializer.VisitorContext)
+            return;
         RecoveredSerializationState recoveredState = BuildRecoveredSerializationState();
         WriteGuidMap(context, RecoveredElementIdsKey, recoveredState.ElementIds);
         WriteGuidMap(context, RecoveredDescendantIdsKey, recoveredState.DescendantIds);
@@ -65,15 +66,18 @@ internal sealed partial class SceneRecovery(Scene scene)
         ICoreSerializationContext context,
         string key,
         Dictionary<string, Guid> target,
-        bool normalizeKeys)
+        bool normalizeKeys
+    )
     {
         if (context.GetValue<JsonNode>(key) is JsonObject map)
         {
             foreach ((string entryKey, JsonNode? idNode) in map)
             {
-                if (idNode is JsonValue idValue
+                if (
+                    idNode is JsonValue idValue
                     && idValue.TryGetValue(out string? idText)
-                    && Guid.TryParse(idText, out Guid id))
+                    && Guid.TryParse(idText, out Guid id)
+                )
                 {
                     target[normalizeKeys ? RecoveredIdentity.NormalizeRelativePath(entryKey) : entryKey] = id;
                 }
@@ -84,14 +88,13 @@ internal sealed partial class SceneRecovery(Scene scene)
     private static void WriteGuidMap(
         ICoreSerializationContext context,
         string key,
-        IReadOnlyDictionary<string, Guid> map)
+        IReadOnlyDictionary<string, Guid> map
+    )
     {
         if (map.Count > 0)
         {
             var json = new JsonObject();
-            foreach ((string entryKey, Guid id) in map.OrderBy(
-                         static item => item.Key,
-                         StringComparer.Ordinal))
+            foreach ((string entryKey, Guid id) in map.OrderBy(static item => item.Key, StringComparer.Ordinal))
             {
                 json[entryKey] = id.ToString();
             }
@@ -119,8 +122,7 @@ internal sealed partial class SceneRecovery(Scene scene)
 
     private void MigrateRecoveredElementReferences()
     {
-        if (_pendingRecoveredElementIdMigrations.Count == 0
-            && _pendingRecoveredDescendantIdMigrations.Count == 0)
+        if (_pendingRecoveredElementIdMigrations.Count == 0 && _pendingRecoveredDescendantIdMigrations.Count == 0)
         {
             return;
         }
@@ -134,7 +136,8 @@ internal sealed partial class SceneRecovery(Scene scene)
         var rewriter = new RecoveredReferenceRewriter(
             _pendingRecoveredElementIdMigrations,
             _pendingRecoveredDescendantIdMigrations,
-            referenceTargets);
+            referenceTargets
+        );
         foreach (CoreObject coreObject in EnumerateSerializedGraphObjects(_scene).OfType<CoreObject>())
         {
             MigrateRegisteredPropertyReferences(coreObject, rewriter);
@@ -145,12 +148,14 @@ internal sealed partial class SceneRecovery(Scene scene)
         }
     }
 
-    private static void MigrateRegisteredPropertyReferences(
-        CoreObject coreObject,
-        RecoveredReferenceRewriter rewriter)
+    private static void MigrateRegisteredPropertyReferences(CoreObject coreObject, RecoveredReferenceRewriter rewriter)
     {
         // A saved base field is migrated where the CoreProperty field it replaces was.
-        foreach (IProperty field in coreObject.Properties.Where(property => coreObject.IsBaseField(property) && CoreObject.IsAutoSerialized(property)))
+        foreach (
+            IProperty field in coreObject.Properties.Where(property =>
+                coreObject.IsBaseField(property) && CoreObject.IsAutoSerialized(property)
+            )
+        )
         {
             object? currentFieldValue = field.Value;
             object? migratedFieldValue = rewriter.Rewrite(currentFieldValue);
@@ -161,9 +166,7 @@ internal sealed partial class SceneRecovery(Scene scene)
         }
     }
 
-    private static void MigrateEnginePropertyReferences(
-        EngineObject engineObject,
-        RecoveredReferenceRewriter rewriter)
+    private static void MigrateEnginePropertyReferences(EngineObject engineObject, RecoveredReferenceRewriter rewriter)
     {
         foreach (IProperty property in engineObject.Properties.Where(property => !engineObject.IsBaseField(property)))
         {
@@ -174,9 +177,12 @@ internal sealed partial class SceneRecovery(Scene scene)
                 property.SetValueEvenIfEqual(migratedValue);
             }
 
-            if (property is IExpressionProperty { Expression: IReferenceExpression referenceExpression } expressionProperty
+            if (
+                property
+                    is IExpressionProperty { Expression: IReferenceExpression referenceExpression } expressionProperty
                 && rewriter.TryGetMigratedId(referenceExpression.ObjectId, out Guid migratedExpressionId)
-                && referenceExpression.Rebind(migratedExpressionId) is { } reboundExpression)
+                && referenceExpression.Rebind(migratedExpressionId) is { } reboundExpression
+            )
             {
                 expressionProperty.Expression = (IExpression)reboundExpression;
             }
@@ -188,9 +194,7 @@ internal sealed partial class SceneRecovery(Scene scene)
         }
     }
 
-    private static void MigrateKeyFrameReferences(
-        IKeyFrameAnimation animation,
-        RecoveredReferenceRewriter rewriter)
+    private static void MigrateKeyFrameReferences(IKeyFrameAnimation animation, RecoveredReferenceRewriter rewriter)
     {
         foreach (IKeyFrame keyFrame in animation.KeyFrames)
         {
@@ -203,8 +207,8 @@ internal sealed partial class SceneRecovery(Scene scene)
         }
     }
 
-    private static IEnumerable<object> EnumerateSerializedGraphObjects(object root)
-        => SerializedGraphTraversal.Enumerate(root);
+    private static IEnumerable<object> EnumerateSerializedGraphObjects(object root) =>
+        SerializedGraphTraversal.Enumerate(root);
 
     private RecoveredSerializationState BuildRecoveredSerializationState()
     {
@@ -213,12 +217,11 @@ internal sealed partial class SceneRecovery(Scene scene)
             return new RecoveredSerializationState(
                 new Dictionary<string, Guid>(_recoveredElementIds, StringComparer.Ordinal),
                 new Dictionary<string, Guid>(_recoveredDescendantIds, StringComparer.Ordinal),
-                new Dictionary<string, Guid>(_recoveredDescendantIdentities, StringComparer.Ordinal));
+                new Dictionary<string, Guid>(_recoveredDescendantIdentities, StringComparer.Ordinal)
+            );
         }
 
-        var recoveredChildren = Children.Where(
-                static child => child.SuppressedStorageSource is not null)
-            .ToArray();
+        var recoveredChildren = Children.Where(static child => child.SuppressedStorageSource is not null).ToArray();
         if (recoveredChildren.Length == 0)
         {
             return RecoveredSerializationState.Empty;
@@ -232,29 +235,40 @@ internal sealed partial class SceneRecovery(Scene scene)
         {
             string relativePath = GetSceneRelativePath(sceneDirectory, child.Uri!);
             elementIds[relativePath] = child.Id.Value;
-            foreach ((CoreObject descendant, SerializedGraphPath graphPath) in
-                     SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(child))
+            foreach (
+                (
+                    CoreObject descendant,
+                    SerializedGraphPath graphPath
+                ) in SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths(child)
+            )
             {
                 if (descendant is IFallback)
                 {
-                    string identityKey = RecoveredIdentity.CreateRecoveredDescendantIdentityKey(relativePath, graphPath.Stable);
+                    string identityKey = RecoveredIdentity.CreateRecoveredDescendantIdentityKey(
+                        relativePath,
+                        graphPath.Stable
+                    );
                     descendantIdentities[identityKey] = descendant.Id.Value;
                     if (graphPath.Positional != graphPath.Stable)
                     {
                         string positionalIdentityKey = RecoveredIdentity.CreateRecoveredDescendantIdentityKey(
                             relativePath,
-                            graphPath.Positional);
+                            graphPath.Positional
+                        );
                         descendantIdentities[positionalIdentityKey] = descendant.Id.Value;
                     }
                 }
 
-                if (_recoveredDescendantRemaps.TryGetValue(descendant, out RecoveredDescendantRemap? remap)
-                    && descendant.Id.Value == remap.AssignedId)
+                if (
+                    _recoveredDescendantRemaps.TryGetValue(descendant, out RecoveredDescendantRemap? remap)
+                    && descendant.Id.Value == remap.AssignedId
+                )
                 {
                     string remapKey = RecoveredIdentity.CreateRecoveredDescendantKey(
                         relativePath,
                         remap.OriginalId,
-                        remap.Occurrence);
+                        remap.Occurrence
+                    );
                     descendantIds[remapKey] = remap.AssignedId;
                 }
             }
@@ -266,16 +280,12 @@ internal sealed partial class SceneRecovery(Scene scene)
     private sealed record RecoveredSerializationState(
         IReadOnlyDictionary<string, Guid> ElementIds,
         IReadOnlyDictionary<string, Guid> DescendantIds,
-        IReadOnlyDictionary<string, Guid> DescendantIdentities)
+        IReadOnlyDictionary<string, Guid> DescendantIdentities
+    )
     {
-        public static RecoveredSerializationState Empty { get; } = new(
-            new Dictionary<string, Guid>(),
-            new Dictionary<string, Guid>(),
-            new Dictionary<string, Guid>());
+        public static RecoveredSerializationState Empty { get; } =
+            new(new Dictionary<string, Guid>(), new Dictionary<string, Guid>(), new Dictionary<string, Guid>());
     }
 
-    private sealed record RecoveredDescendantRemap(
-        Guid OriginalId,
-        Guid AssignedId,
-        int Occurrence);
+    private sealed record RecoveredDescendantRemap(Guid OriginalId, Guid AssignedId, int Occurrence);
 }

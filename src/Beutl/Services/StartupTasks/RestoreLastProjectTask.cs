@@ -12,14 +12,16 @@ public sealed class RestoreLastProjectTask : StartupTask
 
     // isWindowOpen says on the UI thread whether the window of projectService is still open.
     public RestoreLastProjectTask(Startup startup, ProjectService projectService, Func<bool> isWindowOpen)
-        : this(startup, projectService, isWindowOpen, static () => null)
-    {
-    }
+        : this(startup, projectService, isWindowOpen, static () => null) { }
 
     // openWindow opens another main window beside that of projectService, on the UI thread, and returns its project service,
     // or null when none opens. Without one only the first project comes back.
     internal RestoreLastProjectTask(
-        Startup startup, ProjectService projectService, Func<bool> isWindowOpen, Func<ProjectService?> openWindow)
+        Startup startup,
+        ProjectService projectService,
+        Func<bool> isWindowOpen,
+        Func<ProjectService?> openWindow
+    )
     {
         Task = Task.Run(async () =>
         {
@@ -53,7 +55,9 @@ public sealed class RestoreLastProjectTask : StartupTask
                 return;
             }
 
-            await Dispatcher.UIThread.InvokeAsync(() => RestoreAsync(files, projectService, isWindowOpen, openWindow, _logger));
+            await Dispatcher.UIThread.InvokeAsync(() =>
+                RestoreAsync(files, projectService, isWindowOpen, openWindow, _logger)
+            );
         });
     }
 
@@ -63,8 +67,12 @@ public sealed class RestoreLastProjectTask : StartupTask
     // other. A window that opens comes to the front, so the window of the last project, which was used last before the crash,
     // ends up in front. Used on the UI thread.
     internal static async Task RestoreAsync(
-        IReadOnlyList<string> files, ProjectService first, Func<bool> isWindowOpen, Func<ProjectService?> openWindow,
-        ILogger logger)
+        IReadOnlyList<string> files,
+        ProjectService first,
+        Func<bool> isWindowOpen,
+        Func<ProjectService?> openWindow,
+        ILogger logger
+    )
     {
         // The user closed the window the project was to open in, and goes on in another one.
         if (!isWindowOpen())
@@ -85,7 +93,10 @@ public sealed class RestoreLastProjectTask : StartupTask
                 // None opens beside a window that has closed meanwhile, or while Beutl is about to exit.
                 if (openWindow() is not { } projects)
                 {
-                    logger.LogInformation("Skipping the restore of {Count} more projects: no other window opens.", files.Count - i);
+                    logger.LogInformation(
+                        "Skipping the restore of {Count} more projects: no other window opens.",
+                        files.Count - i
+                    );
                     return;
                 }
 

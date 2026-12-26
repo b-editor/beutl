@@ -10,7 +10,9 @@ namespace Beutl;
 // A property that holds only a value: it takes no expression, reference, node connection or keyframes.
 // It raises PropertyChanged for Value, so a binding to Value follows it.
 public class ValueOnlyProperty<T>(T defaultValue, IValidator<T>? validator = null)
-    : IProperty<T>, IChildObjectSource, INotifyPropertyChanged
+    : IProperty<T>,
+        IChildObjectSource,
+        INotifyPropertyChanged
 {
     private static readonly PropertyChangedEventArgs s_valueChangedArgs = new(nameof(Value));
     private IValidator<T>? _validator = validator;
@@ -75,8 +77,7 @@ public class ValueOnlyProperty<T>(T defaultValue, IValidator<T>? validator = nul
         }
     }
 
-    public void SetValueEvenIfEqual(T value)
-        => SetCurrentValue(value, replaceEquivalent: true);
+    public void SetValueEvenIfEqual(T value) => SetCurrentValue(value, replaceEquivalent: true);
 
     public void operator <<=(T value)
     {
@@ -88,8 +89,7 @@ public class ValueOnlyProperty<T>(T defaultValue, IValidator<T>? validator = nul
         Edited?.Invoke(sender, e);
     }
 
-    IEnumerable<object?> IChildObjectSource.GetChildObjects()
-        => ChildObjects.MayHoldObjects(typeof(T)) ? [Value] : [];
+    IEnumerable<object?> IChildObjectSource.GetChildObjects() => ChildObjects.MayHoldObjects(typeof(T)) ? [Value] : [];
 
     public void SetAttributes(string name, Attribute[] attributes)
     {
@@ -115,7 +115,8 @@ public class ValueOnlyProperty<T>(T defaultValue, IValidator<T>? validator = nul
 
     public void SetOwnerObject(CoreObject? owner)
     {
-        if (_owner == owner) return;
+        if (_owner == owner)
+            return;
 
         if (OwnsValue && _currentValue is IHierarchical hierarchical)
         {
@@ -146,8 +147,10 @@ public class ValueOnlyProperty<T>(T defaultValue, IValidator<T>? validator = nul
 
     public void DeserializeValue(ICoreSerializationContext context)
     {
-        if (context is JsonSerializationContext jsonContext
-            && jsonContext.TryGetPreservedValue(Name, typeof(T), out _, allowCollections: true))
+        if (
+            context is JsonSerializationContext jsonContext
+            && jsonContext.TryGetPreservedValue(Name, typeof(T), out _, allowCollections: true)
+        )
         {
             return;
         }
@@ -157,8 +160,7 @@ public class ValueOnlyProperty<T>(T defaultValue, IValidator<T>? validator = nul
         {
             if (optional.Value is IReference { IsNull: false } reference)
             {
-                context.Resolve(reference.Id,
-                    resolved => Value = (T)reference.Resolved((CoreObject)resolved));
+                context.Resolve(reference.Id, resolved => Value = (T)reference.Resolved((CoreObject)resolved));
             }
 
             Value = optional.Value;

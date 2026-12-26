@@ -41,9 +41,13 @@ internal static partial class AgentAttachmentSweep
     }
 
     // .NET reports ERROR_SHARING_VIOLATION on Windows and EWOULDBLOCK on Unix.
-    private static bool IsContention(IOException exception)
-        => exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020)
-            : OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35 : 11);
+    private static bool IsContention(IOException exception) =>
+        exception.HResult
+        == (
+            OperatingSystem.IsWindows() ? unchecked((int)0x80070020)
+            : OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35
+            : 11
+        );
 
     internal static void Run(string leasePath)
     {
@@ -51,30 +55,44 @@ internal static partial class AgentAttachmentSweep
         {
             string root = Path.Combine(Path.GetDirectoryName(leasePath)!, "agent-threads");
             var attachments = new DirectoryInfo(Path.Combine(root, "attachments"));
-            if (!attachments.Exists || attachments.Attributes.HasFlag(FileAttributes.ReparsePoint)
-                || attachments.Parent!.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
+            if (
+                !attachments.Exists
+                || attachments.Attributes.HasFlag(FileAttributes.ReparsePoint)
+                || attachments.Parent!.Attributes.HasFlag(FileAttributes.ReparsePoint)
+            )
+                return;
 
-            var candidates = attachments.EnumerateFiles()
-                .Where(file => !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && GeneratedName().IsMatch(file.Name))
+            var candidates = attachments
+                .EnumerateFiles()
+                .Where(file =>
+                    !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && GeneratedName().IsMatch(file.Name)
+                )
                 .ToDictionary(file => file.Name, StringComparer.OrdinalIgnoreCase);
-            if (candidates.Count == 0) return;
+            if (candidates.Count == 0)
+                return;
 
             using var lease = File.Open(leasePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             foreach (var project in new DirectoryInfo(root).EnumerateDirectories())
             {
-                if (project.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
-                if (project.Name.Equals(attachments.Name, StringComparison.OrdinalIgnoreCase)) continue;
+                if (project.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    return;
+                if (project.Name.Equals(attachments.Name, StringComparison.OrdinalIgnoreCase))
+                    continue;
                 foreach (var file in project.EnumerateFiles())
                 {
                     bool draft = file.Name.Equals("drafts.json", StringComparison.OrdinalIgnoreCase);
-                    if (!draft && !file.Extension.Equals(".jsonl", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (file.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
+                    if (!draft && !file.Extension.Equals(".jsonl", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                        return;
                     if (draft)
                         KeepReferences(File.ReadAllText(file.FullName));
                     else
                         foreach (string line in File.ReadLines(file.FullName))
-                            if (!string.IsNullOrWhiteSpace(line)) KeepReferences(line);
-                    if (candidates.Count == 0) return;
+                            if (!string.IsNullOrWhiteSpace(line))
+                                KeepReferences(line);
+                    if (candidates.Count == 0)
+                        return;
                 }
             }
 
@@ -93,10 +111,12 @@ internal static partial class AgentAttachmentSweep
                 switch (element.ValueKind)
                 {
                     case JsonValueKind.Object:
-                        foreach (var property in element.EnumerateObject()) Visit(property.Value);
+                        foreach (var property in element.EnumerateObject())
+                            Visit(property.Value);
                         break;
                     case JsonValueKind.Array:
-                        foreach (var child in element.EnumerateArray()) Visit(child);
+                        foreach (var child in element.EnumerateArray())
+                            Visit(child);
                         break;
                     case JsonValueKind.String:
                         string value = element.GetString()!;
@@ -112,7 +132,8 @@ internal static partial class AgentAttachmentSweep
         }
     }
 
-    private const string FilePattern = @"(?:frame-[0-9a-f]{32}\.(?:png|jpg)|paste-[0-9a-f]{32}\.png|pasted-text-[0-9a-f]{32}\.txt)";
+    private const string FilePattern =
+        @"(?:frame-[0-9a-f]{32}\.(?:png|jpg)|paste-[0-9a-f]{32}\.png|pasted-text-[0-9a-f]{32}\.txt)";
 
     [GeneratedRegex(@"\A" + FilePattern + @"\z", RegexOptions.CultureInvariant)]
     private static partial Regex GeneratedName();

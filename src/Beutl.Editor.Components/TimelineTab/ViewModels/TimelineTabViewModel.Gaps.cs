@@ -19,14 +19,18 @@ public sealed partial class TimelineTabViewModel
         if (anchor is null)
         {
             // Reachable from the flyout menu, which unlike the shortcut path has no selection gate.
-            EditorContext.GetRequiredService<INotificationService>().ShowInformation(Strings.CloseGap, Strings.NoElementSelected);
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowInformation(Strings.CloseGap, Strings.NoElementSelected);
             return;
         }
 
         FlushPendingNudgeCommit();
         if (!EditorContext.GetRequiredService<IElementGapService>().CloseGapAfter(Scene, anchor))
         {
-            EditorContext.GetRequiredService<INotificationService>().ShowInformation(Strings.CloseGap, Strings.NoGapsToClose);
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowInformation(Strings.CloseGap, Strings.NoGapsToClose);
         }
     }
 
@@ -39,13 +43,17 @@ public sealed partial class TimelineTabViewModel
         // click in the latter half of a one-frame gap onto the next clip's start, which the half-open
         // gap range then reports as no gap.
         MediaTime clickedTime = ClickedPosition.X.PixelToTime(Options.Value.Scale);
-        if (ResolvePointerGapToClose(Scene, clickedTime, CalculateClickedLayer()) is { } gap
-            && EditorContext.GetRequiredService<IElementGapService>().CloseGapAfter(Scene, gap.Anchor))
+        if (
+            ResolvePointerGapToClose(Scene, clickedTime, CalculateClickedLayer()) is { } gap
+            && EditorContext.GetRequiredService<IElementGapService>().CloseGapAfter(Scene, gap.Anchor)
+        )
         {
             return;
         }
 
-        EditorContext.GetRequiredService<INotificationService>().ShowInformation(Strings.CloseGap, Strings.NoGapsToClose);
+        EditorContext
+            .GetRequiredService<INotificationService>()
+            .ShowInformation(Strings.CloseGap, Strings.NoGapsToClose);
     }
 
     // The gap under a right-click, but only when it lies wholly inside the active scene. ClickedFrame
@@ -54,8 +62,10 @@ public sealed partial class TimelineTabViewModel
     internal static SceneGap? ResolvePointerGapToClose(Scene scene, MediaTime clickedTime, int layer)
     {
         MediaTime sceneEnd = scene.Start.Value + scene.Duration.Value;
-        return scene.FindGapAt(clickedTime, layer) is { } gap
-               && gap.Range.Start >= scene.Start.Value && gap.Range.End <= sceneEnd
+        return
+            scene.FindGapAt(clickedTime, layer) is { } gap
+            && gap.Range.Start >= scene.Start.Value
+            && gap.Range.End <= sceneEnd
             ? gap
             : null;
     }
@@ -65,7 +75,9 @@ public sealed partial class TimelineTabViewModel
         FlushPendingNudgeCommit();
         if (EditorContext.GetRequiredService<IElementGapService>().CloseAllGaps(Scene) == 0)
         {
-            EditorContext.GetRequiredService<INotificationService>().ShowInformation(Strings.CloseAllGaps, Strings.NoGapsToClose);
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowInformation(Strings.CloseAllGaps, Strings.NoGapsToClose);
         }
     }
 
@@ -91,9 +103,9 @@ public sealed partial class TimelineTabViewModel
         }
         else
         {
-            EditorContext.GetRequiredService<INotificationService>().ShowInformation(
-                forward ? Strings.GoToNextGap : Strings.GoToPreviousGap,
-                Strings.NoGapsToGoTo);
+            EditorContext
+                .GetRequiredService<INotificationService>()
+                .ShowInformation(forward ? Strings.GoToNextGap : Strings.GoToPreviousGap, Strings.NoGapsToGoTo);
         }
     }
 
@@ -103,7 +115,8 @@ public sealed partial class TimelineTabViewModel
     private void SelectGapAnchor(Element anchor)
     {
         ElementViewModel? vm = GetViewModelFor(anchor);
-        if (vm is null) return;
+        if (vm is null)
+            return;
 
         ClearSelected();
         SelectElement(vm);
@@ -114,15 +127,17 @@ public sealed partial class TimelineTabViewModel
     // scene's ends is not skipped. The anchor is null unless the gap is wholly inside the scene: Close Gap on a
     // clipped gap would move a clip the user cannot see.
     internal static (MediaTime Target, int ZIndex, Element? Anchor)? FindGapNavigationTarget(
-        Scene scene, MediaTime currentTime, bool forward)
+        Scene scene,
+        MediaTime currentTime,
+        bool forward
+    )
     {
         MediaTime sceneStart = scene.Start.Value;
         MediaTime sceneEnd = scene.Start.Value + scene.Duration.Value;
         var range = new TimeRange(sceneStart, scene.Duration.Value);
-        SceneGap? gap = forward
-            ? scene.FindNextGap(currentTime, range)
-            : scene.FindPreviousGap(currentTime, range);
-        if (gap is not { } g) return null;
+        SceneGap? gap = forward ? scene.FindNextGap(currentTime, range) : scene.FindPreviousGap(currentTime, range);
+        if (gap is not { } g)
+            return null;
 
         MediaTime visibleStart = g.Range.Start > sceneStart ? g.Range.Start : sceneStart;
         MediaTime visibleEnd = g.Range.End < sceneEnd ? g.Range.End : sceneEnd;

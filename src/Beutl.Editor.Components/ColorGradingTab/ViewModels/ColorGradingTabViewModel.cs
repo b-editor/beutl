@@ -12,11 +12,15 @@ namespace Beutl.Editor.Components.ColorGradingTab.ViewModels;
 
 public record ColorGradingWheelMode(string Name, int Value)
 {
-    public static readonly ColorGradingWheelMode ShadowsMidtonesHighlights =
-        new($"{GraphicsStrings.ColorGrading_Shadows} / {GraphicsStrings.ColorGrading_Midtones} / {GraphicsStrings.ColorGrading_Highlights}", 0);
+    public static readonly ColorGradingWheelMode ShadowsMidtonesHighlights = new(
+        $"{GraphicsStrings.ColorGrading_Shadows} / {GraphicsStrings.ColorGrading_Midtones} / {GraphicsStrings.ColorGrading_Highlights}",
+        0
+    );
 
-    public static readonly ColorGradingWheelMode LiftGammaGainOffset =
-        new($"{GraphicsStrings.ColorGrading_Lift} / {GraphicsStrings.ColorGrading_Gamma} / {GraphicsStrings.ColorGrading_Gain} / {GraphicsStrings.ColorGrading_Offset}", 1);
+    public static readonly ColorGradingWheelMode LiftGammaGainOffset = new(
+        $"{GraphicsStrings.ColorGrading_Lift} / {GraphicsStrings.ColorGrading_Gamma} / {GraphicsStrings.ColorGrading_Gain} / {GraphicsStrings.ColorGrading_Offset}",
+        1
+    );
 }
 
 public sealed class ColorGradingTabViewModel : EffectToolTabViewModel<ColorGrading>, IPropertyEditorContextVisitor
@@ -43,10 +47,7 @@ public sealed class ColorGradingTabViewModel : EffectToolTabViewModel<ColorGradi
     public ReactivePropertySlim<bool> IsNumberEditorsVisible { get; } = new(true);
 
     public ColorGradingWheelMode[] AvailableWheelModes { get; } =
-    [
-        ColorGradingWheelMode.ShadowsMidtonesHighlights,
-        ColorGradingWheelMode.LiftGammaGainOffset
-    ];
+    [ColorGradingWheelMode.ShadowsMidtonesHighlights, ColorGradingWheelMode.LiftGammaGainOffset];
 
     public ReadOnlyReactivePropertySlim<bool> IsLogMode { get; }
 
@@ -88,21 +89,36 @@ public sealed class ColorGradingTabViewModel : EffectToolTabViewModel<ColorGradi
 
     // Every editor the tab shows, for what applies to them all.
     private ReactivePropertySlim<IPropertyEditorContext?>[] AllEditors =>
-    [
-        TemperatureEditor, TintEditor, ExposureEditor, ContrastEditor, ContrastPivotEditor, SaturationEditor,
-        VibranceEditor, HueEditor, LowRangeEditor, HighRangeEditor, ShadowsEditor, MidtonesEditor,
-        HighlightsEditor, LiftEditor, GammaEditor, GainEditor, OffsetEditor,
-    ];
+        [
+            TemperatureEditor,
+            TintEditor,
+            ExposureEditor,
+            ContrastEditor,
+            ContrastPivotEditor,
+            SaturationEditor,
+            VibranceEditor,
+            HueEditor,
+            LowRangeEditor,
+            HighRangeEditor,
+            ShadowsEditor,
+            MidtonesEditor,
+            HighlightsEditor,
+            LiftEditor,
+            GammaEditor,
+            GainEditor,
+            OffsetEditor,
+        ];
 
-    public void Visit(IPropertyEditorContext context)
-    {
-    }
+    public void Visit(IPropertyEditorContext context) { }
 
     // Resets every property of the effect as one history entry, as each property's own Reset does: it writes the
     // default to the value, or to the keyframe being edited, and leaves expressions and other keyframes in place.
     public void ResetAll()
     {
-        PropertyEditorViewModel[] editors = [.. AllEditors.Select(editor => editor.Value).OfType<PropertyEditorViewModel>()];
+        PropertyEditorViewModel[] editors =
+        [
+            .. AllEditors.Select(editor => editor.Value).OfType<PropertyEditorViewModel>(),
+        ];
         if (editors.Length == 0)
             return;
 
@@ -184,7 +200,11 @@ public sealed class ColorGradingTabViewModel : EffectToolTabViewModel<ColorGradi
         CloseWhenDetached(effect);
     }
 
-    private IPropertyEditorContext? CreateEditor<T>(IPropertyEditorFactory factory, IProperty<T> property, EngineObject owner)
+    private IPropertyEditorContext? CreateEditor<T>(
+        IPropertyEditorFactory factory,
+        IProperty<T> property,
+        EngineObject owner
+    )
     {
         if (property is not AnimatableProperty<T> anim)
             return null;

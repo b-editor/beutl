@@ -19,9 +19,7 @@ internal static class ScopeBitmaps
 
     public static BitmapColorSpace ToBitmapColorSpace(ScopeColorSpace colorSpace)
     {
-        return colorSpace == ScopeColorSpace.Linear
-            ? BitmapColorSpace.LinearSrgb
-            : BitmapColorSpace.Srgb;
+        return colorSpace == ScopeColorSpace.Linear ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb;
     }
 
     // The previous result is drawn into again while it still has the requested size.
@@ -33,13 +31,18 @@ internal static class ScopeBitmaps
                 new PixelSize(width, height),
                 new Vector(96, 96),
                 PixelFormat.Bgra8888,
-                AlphaFormat.Premul);
+                AlphaFormat.Premul
+            );
     }
 
     // Scopes read RgbaF16 pixels in the color space they measure; a source already in that form is
     // read in place, and only a converted copy is the caller's to dispose.
     public static BtlBitmap ToRgbaF16(
-        BtlBitmap source, BitmapColorSpace colorSpace, BitmapAlphaType? alphaType, out bool converted)
+        BtlBitmap source,
+        BitmapColorSpace colorSpace,
+        BitmapAlphaType? alphaType,
+        out bool converted
+    )
     {
         if (source.ColorType == BitmapColorType.RgbaF16 && source.ColorSpace == colorSpace)
         {

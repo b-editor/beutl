@@ -16,16 +16,22 @@ public class ObjectPropertyTabLifetimeTests
     {
         var created = new List<Mock<IPropertiesEditorViewModel>>();
         var factory = new Mock<IPropertiesEditorFactory>();
-        factory.Setup(x => x.Create(It.IsAny<ICoreObject>())).Returns((ICoreObject target) =>
-        {
-            var editor = new Mock<IPropertiesEditorViewModel>();
-            editor.SetupGet(x => x.Target).Returns(target);
-            editor.SetupGet(x => x.Properties).Returns([]);
-            created.Add(editor);
-            return editor.Object;
-        });
+        factory
+            .Setup(x => x.Create(It.IsAny<ICoreObject>()))
+            .Returns(
+                (ICoreObject target) =>
+                {
+                    var editor = new Mock<IPropertiesEditorViewModel>();
+                    editor.SetupGet(x => x.Target).Returns(target);
+                    editor.SetupGet(x => x.Properties).Returns([]);
+                    created.Add(editor);
+                    return editor.Object;
+                }
+            );
         var context = TestShell.CreateEditorContextMock();
-        context.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
+        context
+            .Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration)))
+            .Returns(TestShell.Configuration);
         context.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
         context.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         context.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);

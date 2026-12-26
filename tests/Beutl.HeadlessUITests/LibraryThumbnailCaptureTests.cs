@@ -58,15 +58,25 @@ public class LibraryThumbnailCaptureTests
 
         var objectServices = new Services(title, editor.GetRequiredService<IEditorClock>());
         await CapturePickerAsync(
-            new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library,
-                KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect), LibraryThumbnailCapture.ForObject(objectServices)),
-            "picker-effects");
+            new SelectLibraryItemDialogViewModel(
+                TestShell.FontManager,
+                TestShell.Library,
+                KnownLibraryItemFormats.FilterEffect,
+                typeof(FilterEffect),
+                LibraryThumbnailCapture.ForObject(objectServices)
+            ),
+            "picker-effects"
+        );
         await CapturePickerAsync(
-            new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library,
+            new SelectLibraryItemDialogViewModel(
+                TestShell.FontManager,
+                TestShell.Library,
                 KnownLibraryItemFormats.ClipTransition,
                 typeof(ClipTransition),
-                LibraryThumbnailCapture.ForEdge(second, ElementEdge.Start, editor)),
-            "picker-transitions");
+                LibraryThumbnailCapture.ForEdge(second, ElementEdge.Start, editor)
+            ),
+            "picker-transitions"
+        );
     }
 
     // Two clips one after the other on the bottom layer, with a title and a shape above them.
@@ -81,7 +91,12 @@ public class LibraryThumbnailCaptureTests
             };
             gradient.GradientStops.Add(new GradientStop(Color.FromUInt32(top), 0));
             gradient.GradientStops.Add(new GradientStop(Color.FromUInt32(bottom), 1));
-            return new RectShape { Width = { Value = 1920 }, Height = { Value = 1080 }, Fill = { Value = gradient } };
+            return new RectShape
+            {
+                Width = { Value = 1920 },
+                Height = { Value = 1080 },
+                Fill = { Value = gradient },
+            };
         }
 
         var title = new Beutl.Graphics.Shapes.TextBlock
@@ -102,18 +117,40 @@ public class LibraryThumbnailCaptureTests
 
         IElementAdder adder = editor.GetRequiredService<IElementAdder>();
         await adder.AddAsync(
-        [
-            new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => Clip(0xFF0EA5E9, 0xFF312E81))),
-            new ElementDescription(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => Clip(0xFFF97316, 0xFFBE185D))),
-            new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(4), 1, new ElementSource.EngineObject(() => title)),
-            new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(4), 2, new ElementSource.EngineObject(() => sun)),
-        ], CancellationToken.None);
+            [
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => Clip(0xFF0EA5E9, 0xFF312E81))
+                ),
+                new ElementDescription(
+                    MediaTime.FromSeconds(2),
+                    MediaTime.FromSeconds(2),
+                    0,
+                    new ElementSource.EngineObject(() => Clip(0xFFF97316, 0xFFBE185D))
+                ),
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(4),
+                    1,
+                    new ElementSource.EngineObject(() => title)
+                ),
+                new ElementDescription(
+                    MediaTime.Zero,
+                    MediaTime.FromSeconds(4),
+                    2,
+                    new ElementSource.EngineObject(() => sun)
+                ),
+            ],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
 
         Element titleElement = editor.Scene.Children.Single(element => element.ZIndex.Value == 1);
-        Element second = editor.Scene.Children.Single(element => element.ZIndex.Value == 0 && element.Start.Value > MediaTime.Zero);
+        Element second = editor.Scene.Children.Single(element =>
+            element.ZIndex.Value == 0 && element.Start.Value > MediaTime.Zero
+        );
         return (titleElement, second);
     }
 
@@ -134,7 +171,10 @@ public class LibraryThumbnailCaptureTests
         AvaPoint center = HeadlessTestHelpers.Center(first, window);
         window.MouseMove(center, RawInputModifiers.None);
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => first.Source?.Frames != null, TimeSpan.FromSeconds(60), "The hovered tile's frames did not load.");
+            () => first.Source?.Frames != null,
+            TimeSpan.FromSeconds(60),
+            "The hovered tile's frames did not load."
+        );
         await PlayAsync(first);
         Capture(window, $"{name}-playing.png");
         await CaptureTooltipAsync(window, first, name);
@@ -167,10 +207,15 @@ public class LibraryThumbnailCaptureTests
 
             // The selected tile plays, as it does while the arrow keys move through the tiles.
             presenter.SelectedItem = picker.Items[1];
-            AnimatedThumbnail selected = window.GetVisualDescendants().OfType<AnimatedThumbnail>()
+            AnimatedThumbnail selected = window
+                .GetVisualDescendants()
+                .OfType<AnimatedThumbnail>()
                 .First(thumbnail => thumbnail.IsPlaying);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => selected.Source?.Frames != null, TimeSpan.FromSeconds(60), "The selected tile's frames did not load.");
+                () => selected.Source?.Frames != null,
+                TimeSpan.FromSeconds(60),
+                "The selected tile's frames did not load."
+            );
             await PlayAsync(selected);
             Capture(window, $"{name}-playing.png");
             await CaptureTooltipAsync(window, selected, name);
@@ -193,14 +238,19 @@ public class LibraryThumbnailCaptureTests
             () =>
             {
                 HeadlessTestHelpers.Render();
-                List<AnimatedThumbnail> shown = window.GetVisualDescendants().OfType<AnimatedThumbnail>()
+                List<AnimatedThumbnail> shown = window
+                    .GetVisualDescendants()
+                    .OfType<AnimatedThumbnail>()
                     .Where(thumbnail => thumbnail.IsOnScreen && thumbnail.Source != null)
                     .ToList();
-                return shown.Count > 0 && shown.All(thumbnail =>
-                    thumbnail.Source!.Still != null || thumbnail.Source is LibraryThumbnailSource { Failed: true });
+                return shown.Count > 0
+                    && shown.All(thumbnail =>
+                        thumbnail.Source!.Still != null || thumbnail.Source is LibraryThumbnailSource { Failed: true }
+                    );
             },
             TimeSpan.FromSeconds(120),
-            "The thumbnails on screen did not draw.");
+            "The thumbnails on screen did not draw."
+        );
     }
 
     // Lets the thumbnail move on from its still for about half a second.
@@ -214,12 +264,16 @@ public class LibraryThumbnailCaptureTests
                 return (thumbnail.FrameIndex - start + 48) % 48 >= 12;
             },
             TimeSpan.FromSeconds(10),
-            "The thumbnail did not play.");
+            "The thumbnail did not play."
+        );
     }
 
     private static async Task CaptureTooltipAsync(Window window, AnimatedThumbnail thumbnail, string name)
     {
-        Control tile = thumbnail.GetVisualAncestors().OfType<Control>().First(control => ToolTip.GetTip(control) != null);
+        Control tile = thumbnail
+            .GetVisualAncestors()
+            .OfType<Control>()
+            .First(control => ToolTip.GetTip(control) != null);
         window.MouseMove(HeadlessTestHelpers.Center(thumbnail, window), RawInputModifiers.None);
         await HeadlessTestHelpers.WaitUntilAsync(() => ToolTip.GetIsOpen(tile));
         try
@@ -234,7 +288,11 @@ public class LibraryThumbnailCaptureTests
 
             var tipBounds = new AvaRect(tip.TranslatePoint(default, window)!.Value, tip.Bounds.Size);
             var thumbnailBounds = new AvaRect(thumbnail.TranslatePoint(default, window)!.Value, thumbnail.Bounds.Size);
-            Assert.That(tipBounds.Intersects(thumbnailBounds), Is.False, $"The tooltip {tipBounds} covers the thumbnail {thumbnailBounds}.");
+            Assert.That(
+                tipBounds.Intersects(thumbnailBounds),
+                Is.False,
+                $"The tooltip {tipBounds} covers the thumbnail {thumbnailBounds}."
+            );
             Capture(window, $"{name}-tooltip.png");
         }
         finally
@@ -258,11 +316,16 @@ public class LibraryThumbnailCaptureTests
     {
         public object? GetService(Type serviceType)
         {
-            if (serviceType == typeof(Beutl.Services.INotificationService)) return TestShell.Notifications;
-            if (serviceType == typeof(Beutl.Media.FontManager)) return TestShell.FontManager;
-            if (serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry)) return TestShell.Decoders;
-            if (serviceType == typeof(Beutl.Configuration.GlobalConfiguration)) return TestShell.Configuration;
-            if (serviceType == typeof(SceneRenderServices)) return TestShell.CreateRenderServices();
+            if (serviceType == typeof(Beutl.Services.INotificationService))
+                return TestShell.Notifications;
+            if (serviceType == typeof(Beutl.Media.FontManager))
+                return TestShell.FontManager;
+            if (serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry))
+                return TestShell.Decoders;
+            if (serviceType == typeof(Beutl.Configuration.GlobalConfiguration))
+                return TestShell.Configuration;
+            if (serviceType == typeof(SceneRenderServices))
+                return TestShell.CreateRenderServices();
             if (serviceType == typeof(Element))
                 return element;
             if (serviceType == typeof(IEditorClock))

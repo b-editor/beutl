@@ -43,16 +43,22 @@ internal sealed partial class GitCliVersionControlService
         CheckedOutBranchTip Head,
         IReadOnlyList<CombineRef> Refs,
         IReadOnlyDictionary<string, CombineCommitNode> Graph,
-        CombineHistoryPlan Plan);
+        CombineHistoryPlan Plan
+    );
 
     private async Task<CombineHistoryPreview> PreviewCombineHistoryCoreAsync(
         string sha,
         bool fetch,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        (RepositoryInfo repository, IGitCliRunner runner, _, CombineHistoryJournal? journal) =
-            await BeginCombineAsync(sha, mutates: false, cancellationToken).ConfigureAwait(false);
+        (RepositoryInfo repository, IGitCliRunner runner, _, CombineHistoryJournal? journal) = await BeginCombineAsync(
+                sha,
+                mutates: false,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         if (journal is not null)
         {
             return new CombineHistoryPreview(
@@ -62,10 +68,12 @@ internal sealed partial class GitCliVersionControlService
                 FreedLfsBytes: 0,
                 RemovedTags: [],
                 HasChanges: true,
-                ResumesPendingPush: true);
+                ResumesPendingPush: true
+            );
         }
 
-        bool hasOrigin = await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false) is not null;
+        bool hasOrigin =
+            await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false) is not null;
         if (hasOrigin && fetch)
         {
             await FetchForCombineAsync(repository, runner, progress, cancellationToken).ConfigureAwait(false);
@@ -85,7 +93,8 @@ internal sealed partial class GitCliVersionControlService
             freed,
             plan.RemovedTagNames,
             plan.HasChanges,
-            ResumesPendingPush: false);
+            ResumesPendingPush: false
+        );
     }
 
     // Rewrites the local refs. Nothing here reaches the network, so it can run while the project is
@@ -99,7 +108,8 @@ internal sealed partial class GitCliVersionControlService
             throw new InvalidOperationException(Strings.VersionControl_CombineHistoryResume);
         }
 
-        bool hasOrigin = await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false) is not null;
+        bool hasOrigin =
+            await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false) is not null;
         CombineContext context = await CreateCombineContextAsync(repository, runner, hasOrigin, sha, cancellationToken)
             .ConfigureAwait(false);
         CombineHistoryPlan plan = context.Plan;
@@ -115,7 +125,8 @@ internal sealed partial class GitCliVersionControlService
                 repository,
                 runner,
                 plan.Roots.Concat(plan.Rewritten),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         var rootIds = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string root in plan.Roots)
@@ -142,10 +153,10 @@ internal sealed partial class GitCliVersionControlService
         IReadOnlyDictionary<string, byte[]> rawTags = await ReadRawObjectsAsync(
                 repository,
                 runner,
-                plan.TouchedRefs
-                    .Where(reference => reference.IsAnnotatedTag && !plan.IsRemovedTag(reference))
+                plan.TouchedRefs.Where(reference => reference.IsAnnotatedTag && !plan.IsRemovedTag(reference))
                     .Select(static reference => reference.Value),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         var tagObjects = new List<(string Id, byte[] Content)>();
         foreach ((string tag, byte[] content) in rawTags)
@@ -158,14 +169,13 @@ internal sealed partial class GitCliVersionControlService
 
         await WriteGitObjectsAsync(repository, runner, "commit", commitObjects, cancellationToken)
             .ConfigureAwait(false);
-        await WriteGitObjectsAsync(repository, runner, "tag", tagObjects, cancellationToken)
-            .ConfigureAwait(false);
+        await WriteGitObjectsAsync(repository, runner, "tag", tagObjects, cancellationToken).ConfigureAwait(false);
 
-        string? NewValue(CombineRef reference)
-            => plan.IsRemovedTag(reference) ? null : rewrites[reference.Value];
+        string? NewValue(CombineRef reference) => plan.IsRemovedTag(reference) ? null : rewrites[reference.Value];
 
         CombineRef current = plan.TouchedRefs.Single(reference =>
-            string.Equals(reference.Name, context.Head.RefName, StringComparison.Ordinal));
+            string.Equals(reference.Name, context.Head.RefName, StringComparison.Ordinal)
+        );
         var journal = new CombineHistoryJournal
         {
             BaseCommit = plan.BaseCommit,
@@ -180,26 +190,32 @@ internal sealed partial class GitCliVersionControlService
             string backup = CombineBackupRefPrefix + reference.Name;
             journal.BackupRefs.Add(backup);
             transaction.Append(CultureInfo.InvariantCulture, $"update {backup} {reference.Value}\n");
-            transaction.Append(NewValue(reference) is { } value
-                ? $"update {reference.Name} {value} {reference.Value}\n"
-                : $"delete {reference.Name} {reference.Value}\n");
+            transaction.Append(
+                NewValue(reference) is { } value
+                    ? $"update {reference.Name} {value} {reference.Value}\n"
+                    : $"delete {reference.Name} {reference.Value}\n"
+            );
         }
 
         if (context.HasOrigin)
         {
-            foreach (CombineRef reference in plan.TouchedRefs
-                         .Where(static reference => reference.IsRemote)
-                         .OrderBy(static reference => reference.IsTag)
-                         .ThenBy(static reference => reference.Name, StringComparer.Ordinal))
+            foreach (
+                CombineRef reference in plan
+                    .TouchedRefs.Where(static reference => reference.IsRemote)
+                    .OrderBy(static reference => reference.IsTag)
+                    .ThenBy(static reference => reference.Name, StringComparer.Ordinal)
+            )
             {
-                journal.Pushes.Add(new CombineHistoryPush
-                {
-                    RemoteRef = reference.RemoteRef!,
-                    TrackingRef = reference.Name,
-                    Old = reference.Value,
-                    New = NewValue(reference),
-                    IsBranch = !reference.IsTag,
-                });
+                journal.Pushes.Add(
+                    new CombineHistoryPush
+                    {
+                        RemoteRef = reference.RemoteRef!,
+                        TrackingRef = reference.Name,
+                        Old = reference.Value,
+                        New = NewValue(reference),
+                        IsBranch = !reference.IsTag,
+                    }
+                );
             }
         }
 
@@ -207,18 +223,26 @@ internal sealed partial class GitCliVersionControlService
         // being collected until its push succeeds.
         foreach (CombineHistoryPush push in journal.Pushes.Where(static push => push.New is not null))
         {
-            transaction.Append(CultureInfo.InvariantCulture, $"update {CombinePendingRefPrefix}{push.TrackingRef} {push.New}\n");
+            transaction.Append(
+                CultureInfo.InvariantCulture,
+                $"update {CombinePendingRefPrefix}{push.TrackingRef} {push.New}\n"
+            );
         }
 
         // The journal is written first, so a crash after the refs moved still leaves it.
         await journal.SaveAsync(journalPath).ConfigureAwait(false);
         try
         {
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     ["update-ref", "--stdin"],
-                    GitCommandOptions.Local with { StandardInput = transaction.ToString() },
-                    CancellationToken.None)
+                    GitCommandOptions.Local with
+                    {
+                        StandardInput = transaction.ToString(),
+                    },
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
         }
         catch
@@ -241,18 +265,22 @@ internal sealed partial class GitCliVersionControlService
         // The checked-out branch keeps its tree, so the index still matches the new HEAD.
         try
         {
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     ["diff-index", "--cached", "--quiet", "HEAD", "--"],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
         }
         catch (GitOperationException ex) when (ex.ExitCode == 1)
         {
             throw new InvalidOperationException(
                 "The index no longer matches the combined history. The old history is kept under "
-                + CombineBackupRefPrefix + ".");
+                    + CombineBackupRefPrefix
+                    + "."
+            );
         }
 
         await TryQueueStatusChangedCoreAsync(CancellationToken.None).ConfigureAwait(false);
@@ -262,7 +290,8 @@ internal sealed partial class GitCliVersionControlService
     // local copy. A failure keeps the journal, so the next combine resumes here.
     private async Task<RemoteOpResult> PublishCombinedHistoryCoreAsync(
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -272,7 +301,8 @@ internal sealed partial class GitCliVersionControlService
                 repository,
                 runner,
                 journalPath,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (journal is null)
         {
@@ -287,7 +317,8 @@ internal sealed partial class GitCliVersionControlService
                     journal,
                     journalPath,
                     progress,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (failure is not null)
             {
@@ -307,9 +338,11 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         string journalPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        CombineHistoryJournal? journal = await CombineHistoryJournal.LoadAsync(journalPath, cancellationToken)
+        CombineHistoryJournal? journal = await CombineHistoryJournal
+            .LoadAsync(journalPath, cancellationToken)
             .ConfigureAwait(false);
         if (journal is null || journal.LocalRefsUpdated)
         {
@@ -335,7 +368,8 @@ internal sealed partial class GitCliVersionControlService
         CombineHistoryJournal journal,
         string journalPath,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string? originUrl = await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         if (originUrl is null)
@@ -372,30 +406,41 @@ internal sealed partial class GitCliVersionControlService
             {
                 if (!push.IsBranch)
                 {
-                    return new RemoteOpResult.Failed(string.Format(
-                        CultureInfo.CurrentCulture,
-                        Strings.VersionControl_CombineHistoryRemoteChangedFormat,
-                        push.RemoteRef));
+                    return new RemoteOpResult.Failed(
+                        string.Format(
+                            CultureInfo.CurrentCulture,
+                            Strings.VersionControl_CombineHistoryRemoteChangedFormat,
+                            push.RemoteRef
+                        )
+                    );
                 }
 
                 // Only commits added on top are carried over. A branch reset to something else is the
                 // user's to look at, so the journal stays and the combine reports it.
-                if (!await IsAncestorAsync(repository, runner, push.Old, current, cancellationToken).ConfigureAwait(false))
+                if (
+                    !await IsAncestorAsync(repository, runner, push.Old, current, cancellationToken)
+                        .ConfigureAwait(false)
+                )
                 {
-                    return new RemoteOpResult.Failed(string.Format(
-                        CultureInfo.CurrentCulture,
-                        Strings.VersionControl_CombineHistoryRemoteChangedFormat,
-                        push.RemoteRef));
+                    return new RemoteOpResult.Failed(
+                        string.Format(
+                            CultureInfo.CurrentCulture,
+                            Strings.VersionControl_CombineHistoryRemoteChangedFormat,
+                            push.RemoteRef
+                        )
+                    );
                 }
 
                 push.New = await RewriteMovedBranchAsync(repository, runner, journal, current, cancellationToken)
                     .ConfigureAwait(false);
                 push.Old = current;
-                await runner.RunAsync(
+                await runner
+                    .RunAsync(
                         repository,
                         ["update-ref", CombinePendingRefPrefix + push.TrackingRef, push.New],
                         GitCommandOptions.Local,
-                        CancellationToken.None)
+                        CancellationToken.None
+                    )
                     .ConfigureAwait(false);
             }
         }
@@ -407,10 +452,13 @@ internal sealed partial class GitCliVersionControlService
         bool isHosted = IsHostedOrigin(pushUrls, originUrl);
         foreach (CombineHistoryPush push in journal.Pushes.Where(static push => !push.Done))
         {
-            progress?.Report(string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.VersionControl_CombineHistorySendingFormat,
-                push.RemoteRef));
+            progress?.Report(
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CombineHistorySendingFormat,
+                    push.RemoteRef
+                )
+            );
             string[] arguments =
             [
                 .. s_lfsUploadAgentOverrides,
@@ -432,17 +480,21 @@ internal sealed partial class GitCliVersionControlService
                 CaptureRecoverableLock(ex);
                 if (ex.Stderr.Contains("stale info", StringComparison.Ordinal))
                 {
-                    return new RemoteOpResult.Failed(string.Format(
-                        CultureInfo.CurrentCulture,
-                        Strings.VersionControl_CombineHistoryRemoteChangedFormat,
-                        push.RemoteRef));
+                    return new RemoteOpResult.Failed(
+                        string.Format(
+                            CultureInfo.CurrentCulture,
+                            Strings.VersionControl_CombineHistoryRemoteChangedFormat,
+                            push.RemoteRef
+                        )
+                    );
                 }
 
                 return MapRemoteFailure(ex);
             }
 
             string pending = CombinePendingRefPrefix + push.TrackingRef;
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     ["update-ref", "--stdin"],
                     GitCommandOptions.Local with
@@ -451,7 +503,8 @@ internal sealed partial class GitCliVersionControlService
                             ? $"delete {push.TrackingRef}\n"
                             : $"update {push.TrackingRef} {push.New}\ndelete {pending}\n",
                     },
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
             push.Done = true;
             await journal.SaveAsync(journalPath).ConfigureAwait(false);
@@ -465,24 +518,32 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         CombineHistoryJournal journal,
         string tip,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (journal.Rewrites.TryGetValue(tip, out string? mapped))
         {
             return mapped;
         }
 
-        IEnumerable<string> known = journal.Pushes.Select(static push => push.Old)
+        IEnumerable<string> known = journal
+            .Pushes.Select(static push => push.Old)
             .Concat(journal.Rewrites.Keys)
             .Distinct(StringComparer.Ordinal);
         Dictionary<string, CombineCommitNode> graph = await ReadCommitGraphAsync(
                 repository,
                 runner,
                 [tip, .. known.Select(static commit => "^" + commit)],
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         string[] commits = graph.Keys.OrderBy(commit => graph[commit].Order).ToArray();
-        IReadOnlyDictionary<string, byte[]> raw = await ReadRawObjectsAsync(repository, runner, commits, cancellationToken)
+        IReadOnlyDictionary<string, byte[]> raw = await ReadRawObjectsAsync(
+                repository,
+                runner,
+                commits,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         bool sha256 = await IsSha256RepositoryAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         var objects = new List<(string Id, byte[] Content)>();
@@ -495,26 +556,42 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         CombineHistoryJournal journal,
-        string journalPath)
+        string journalPath
+    )
     {
-        GitCommandResult privateRefs = await runner.RunAsync(
+        GitCommandResult privateRefs = await runner
+            .RunAsync(
                 repository,
-                ["for-each-ref", "--format=%(refname)", CombineBackupRefPrefix, CombineRemoteTagRefPrefix, CombinePendingRefPrefix],
+                [
+                    "for-each-ref",
+                    "--format=%(refname)",
+                    CombineBackupRefPrefix,
+                    CombineRemoteTagRefPrefix,
+                    CombinePendingRefPrefix,
+                ],
                 GitCommandOptions.Local,
-                CancellationToken.None)
+                CancellationToken.None
+            )
             .ConfigureAwait(false);
         string deletions = string.Concat(
-            privateRefs.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            privateRefs
+                .Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Concat(journal.BackupRefs)
                 .Distinct(StringComparer.Ordinal)
-                .Select(static name => $"delete {name}\n"));
+                .Select(static name => $"delete {name}\n")
+        );
         if (deletions.Length > 0)
         {
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     ["update-ref", "--stdin"],
-                    GitCommandOptions.Local with { StandardInput = deletions },
-                    CancellationToken.None)
+                    GitCommandOptions.Local with
+                    {
+                        StandardInput = deletions,
+                    },
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
         }
 
@@ -525,14 +602,16 @@ internal sealed partial class GitCliVersionControlService
         string[] names = [];
         try
         {
-            GitCommandResult refs = await runner.RunAsync(
+            GitCommandResult refs = await runner
+                .RunAsync(
                     repository,
                     ["for-each-ref", "--format=%(refname)"],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
-            names = refs.Stdout
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            names = refs
+                .Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Where(static name => !string.Equals(name, "refs/stash", StringComparison.Ordinal))
                 .Prepend("HEAD")
                 .ToArray();
@@ -551,17 +630,20 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         IReadOnlyList<string> reflogs,
-        string operation)
+        string operation
+    )
     {
         try
         {
             if (reflogs.Count > 0)
             {
-                await runner.RunAsync(
+                await runner
+                    .RunAsync(
                         repository,
                         ["reflog", "expire", "--expire=now", "--expire-unreachable=now", .. reflogs],
                         s_unbounded,
-                        CancellationToken.None)
+                        CancellationToken.None
+                    )
                     .ConfigureAwait(false);
             }
         }
@@ -574,15 +656,13 @@ internal sealed partial class GitCliVersionControlService
         {
             // A store set with lfs.storage can be shared with other repositories, whose media a
             // prune here would delete; only the repository's own store is pruned.
-            if (await IsLfsInstalledForRepositoryAsync(repository, runner, CancellationToken.None)
-                    .ConfigureAwait(false)
-                && !await HasSharedLfsStorageAsync(repository, runner).ConfigureAwait(false))
+            if (
+                await IsLfsInstalledForRepositoryAsync(repository, runner, CancellationToken.None).ConfigureAwait(false)
+                && !await HasSharedLfsStorageAsync(repository, runner).ConfigureAwait(false)
+            )
             {
-                await runner.RunAsync(
-                        repository,
-                        ["lfs", "prune"],
-                        s_unbounded,
-                        CancellationToken.None)
+                await runner
+                    .RunAsync(repository, ["lfs", "prune"], s_unbounded, CancellationToken.None)
                     .ConfigureAwait(false);
             }
         }
@@ -593,8 +673,12 @@ internal sealed partial class GitCliVersionControlService
     }
 
     // The checks a preview and a combine share, and the journal an earlier combine left.
-    private async Task<(RepositoryInfo Repository, IGitCliRunner Runner, string JournalPath, CombineHistoryJournal? Journal)>
-        BeginCombineAsync(string sha, bool mutates, CancellationToken cancellationToken)
+    private async Task<(
+        RepositoryInfo Repository,
+        IGitCliRunner Runner,
+        string JournalPath,
+        CombineHistoryJournal? Journal
+    )> BeginCombineAsync(string sha, bool mutates, CancellationToken cancellationToken)
     {
         GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
         RepositoryInfo repository = GetRepository();
@@ -609,7 +693,12 @@ internal sealed partial class GitCliVersionControlService
         await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         string journalPath = await ResolveGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
             .ConfigureAwait(false);
-        CombineHistoryJournal? journal = await LoadAppliedJournalAsync(repository, runner, journalPath, cancellationToken)
+        CombineHistoryJournal? journal = await LoadAppliedJournalAsync(
+                repository,
+                runner,
+                journalPath,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         return (repository, runner, journalPath, journal);
     }
@@ -630,7 +719,8 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string[] arguments =
         [
@@ -650,13 +740,11 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         bool hasOrigin,
         string sha,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        GitCommandResult shallow = await runner.RunAsync(
-                repository,
-                ["rev-parse", "--is-shallow-repository"],
-                GitCommandOptions.Local,
-                cancellationToken)
+        GitCommandResult shallow = await runner
+            .RunAsync(repository, ["rev-parse", "--is-shallow-repository"], GitCommandOptions.Local, cancellationToken)
             .ConfigureAwait(false);
         if (string.Equals(shallow.Stdout.Trim(), "true", StringComparison.Ordinal))
         {
@@ -671,14 +759,19 @@ internal sealed partial class GitCliVersionControlService
                 repository,
                 runner,
                 refs.Select(static reference => reference.Commit).Distinct(StringComparer.Ordinal).ToArray(),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
-        string resolved = (await runner.RunAsync(
+        string resolved = (
+            await runner
+                .RunAsync(
                     repository,
                     ["rev-parse", "--verify", $"{sha}^{{commit}}"],
                     GitCommandOptions.Local,
-                    cancellationToken)
-                .ConfigureAwait(false)).Stdout.Trim();
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+        ).Stdout.Trim();
         CombineHistoryPlan plan = CombineHistoryPlan.Create(graph, refs, head.RefName, resolved);
         await EnsureNoMovedBranchInOtherWorktreeAsync(repository, runner, plan, head, cancellationToken)
             .ConfigureAwait(false);
@@ -689,12 +782,14 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         bool hasOrigin,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string[] patterns = hasOrigin
             ? ["refs/heads/", "refs/tags/", OriginRefPrefix, CombineRemoteTagRefPrefix]
             : ["refs/heads/", "refs/tags/"];
-        GitCommandResult result = await runner.RunAsync(
+        GitCommandResult result = await runner
+            .RunAsync(
                 repository,
                 [
                     "for-each-ref",
@@ -702,11 +797,12 @@ internal sealed partial class GitCliVersionControlService
                     .. patterns,
                 ],
                 GitCommandOptions.Local,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         // origin/HEAD and other symbolic refs follow the ref they name, so they are left out.
-        string[][] records = result.Stdout
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        string[][] records = result
+            .Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(static line => line.TrimEnd('\r').Split('\0'))
             .Where(static fields => fields.Length == 6 && fields[5].Length == 0)
             .ToArray();
@@ -717,7 +813,8 @@ internal sealed partial class GitCliVersionControlService
                 repository,
                 runner,
                 records.Where(static fields => fields[2] == "tag").Select(static fields => fields[1]),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
 
         var refs = new List<CombineRef>();
@@ -728,8 +825,8 @@ internal sealed partial class GitCliVersionControlService
             string? commit = fields[2] switch
             {
                 "commit" => value,
-                "tag" when tagObjects.TryGetValue(value, out byte[]? tag) && GetTagTargetType(tag) == "commit"
-                    => PeelTagObject(tag),
+                "tag" when tagObjects.TryGetValue(value, out byte[]? tag) && GetTagTargetType(tag) == "commit" =>
+                    PeelTagObject(tag),
                 _ => null,
             };
             if (commit is null)
@@ -749,23 +846,29 @@ internal sealed partial class GitCliVersionControlService
             }
             else if (name.StartsWith(OriginRefPrefix, StringComparison.Ordinal))
             {
-                refs.Add(new CombineRef(
-                    name,
-                    CombineRefKind.RemoteBranch,
-                    value,
-                    commit,
-                    false,
-                    "refs/heads/" + name[OriginRefPrefix.Length..]));
+                refs.Add(
+                    new CombineRef(
+                        name,
+                        CombineRefKind.RemoteBranch,
+                        value,
+                        commit,
+                        false,
+                        "refs/heads/" + name[OriginRefPrefix.Length..]
+                    )
+                );
             }
             else if (name.StartsWith(CombineRemoteTagRefPrefix, StringComparison.Ordinal))
             {
-                refs.Add(new CombineRef(
-                    name,
-                    CombineRefKind.RemoteTag,
-                    value,
-                    commit,
-                    annotated,
-                    "refs/tags/" + name[CombineRemoteTagRefPrefix.Length..]));
+                refs.Add(
+                    new CombineRef(
+                        name,
+                        CombineRefKind.RemoteTag,
+                        value,
+                        commit,
+                        annotated,
+                        "refs/tags/" + name[CombineRemoteTagRefPrefix.Length..]
+                    )
+                );
             }
         }
 
@@ -777,7 +880,8 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         IReadOnlyList<string> revisions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var graph = new Dictionary<string, CombineCommitNode>(StringComparer.Ordinal);
         if (revisions.Count == 0)
@@ -785,11 +889,16 @@ internal sealed partial class GitCliVersionControlService
             return graph;
         }
 
-        GitCommandResult result = await runner.RunAsync(
+        GitCommandResult result = await runner
+            .RunAsync(
                 repository,
                 ["rev-list", "--no-commit-header", "--format=%H %ct %P", "--topo-order", "--reverse", "--stdin"],
-                s_unbounded with { StandardInput = string.Join('\n', revisions) + "\n" },
-                cancellationToken)
+                s_unbounded with
+                {
+                    StandardInput = string.Join('\n', revisions) + "\n",
+                },
+                cancellationToken
+            )
             .ConfigureAwait(false);
         int order = 0;
         foreach (string line in result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
@@ -803,7 +912,8 @@ internal sealed partial class GitCliVersionControlService
             graph[fields[0]] = new CombineCommitNode(
                 fields[2..],
                 long.Parse(fields[1], NumberStyles.Integer, CultureInfo.InvariantCulture),
-                order++);
+                order++
+            );
         }
 
         return graph;
@@ -815,14 +925,15 @@ internal sealed partial class GitCliVersionControlService
         IReadOnlyDictionary<string, byte[]> raw,
         Dictionary<string, string> rewrites,
         List<(string Id, byte[] Content)> objects,
-        bool sha256)
+        bool sha256
+    )
     {
         foreach (string commit in commits)
         {
             // A parent nothing rewrote, such as one only a ref this combine leaves alone reaches,
             // stays as it is.
-            string[] parents = graph[commit].Parents
-                .Select(parent => rewrites.GetValueOrDefault(parent, parent))
+            string[] parents = graph[commit]
+                .Parents.Select(parent => rewrites.GetValueOrDefault(parent, parent))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
             byte[] content = RewriteCommitObject(raw[commit], parents);
@@ -843,8 +954,8 @@ internal sealed partial class GitCliVersionControlService
 
         // Only the trees of the commits that stay count, not everything below them: a file removed
         // at the picked snapshot and added back later is still referenced.
-        string[] kept = plan.Roots
-            .Concat(plan.Rewritten)
+        string[] kept = plan
+            .Roots.Concat(plan.Rewritten)
             .Concat(plan.KeptByUntouchedRefs)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -855,14 +966,19 @@ internal sealed partial class GitCliVersionControlService
         IReadOnlyDictionary<string, long> removedPointers = await ReadLfsPointersAsync(
                 context,
                 removedBlobs.Where(blob => !keptBlobs.Contains(blob)),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (removedPointers.Count == 0)
         {
             return 0;
         }
 
-        IReadOnlyDictionary<string, long> keptPointers = await ReadLfsPointersAsync(context, keptBlobs, cancellationToken)
+        IReadOnlyDictionary<string, long> keptPointers = await ReadLfsPointersAsync(
+                context,
+                keptBlobs,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         return removedPointers
             .Where(pointer => !keptPointers.ContainsKey(pointer.Key))
@@ -873,7 +989,8 @@ internal sealed partial class GitCliVersionControlService
     private static async Task<IReadOnlySet<string>> ListPointerSizedBlobsAsync(
         CombineContext context,
         IReadOnlyList<string> commits,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var blobs = new HashSet<string>(StringComparer.Ordinal);
         if (commits.Count == 0)
@@ -881,7 +998,8 @@ internal sealed partial class GitCliVersionControlService
             return blobs;
         }
 
-        GitCommandResult objects = await context.Runner.RunAsync(
+        GitCommandResult objects = await context
+            .Runner.RunAsync(
                 context.Repository,
                 [
                     "rev-list",
@@ -890,33 +1008,46 @@ internal sealed partial class GitCliVersionControlService
                     $"--filter=blob:limit={GitLfsFormat.MaxPointerBytes + 1}",
                     "--stdin",
                 ],
-                s_unbounded with { StandardInput = string.Join('\n', commits) + "\n" },
-                cancellationToken)
+                s_unbounded with
+                {
+                    StandardInput = string.Join('\n', commits) + "\n",
+                },
+                cancellationToken
+            )
             .ConfigureAwait(false);
-        string ids = string.Concat(objects.Stdout
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(static line => line.TrimEnd('\r'))
-            .Where(static line => line.Contains(' ', StringComparison.Ordinal))
-            .Select(static line => line[..line.IndexOf(' ', StringComparison.Ordinal)] + "\n")
-            .Distinct(StringComparer.Ordinal));
+        string ids = string.Concat(
+            objects
+                .Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(static line => line.TrimEnd('\r'))
+                .Where(static line => line.Contains(' ', StringComparison.Ordinal))
+                .Select(static line => line[..line.IndexOf(' ', StringComparison.Ordinal)] + "\n")
+                .Distinct(StringComparer.Ordinal)
+        );
         if (ids.Length == 0)
         {
             return blobs;
         }
 
-        GitCommandResult types = await context.Runner.RunAsync(
+        GitCommandResult types = await context
+            .Runner.RunAsync(
                 context.Repository,
                 ["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
-                s_unbounded with { StandardInput = ids },
-                cancellationToken)
+                s_unbounded with
+                {
+                    StandardInput = ids,
+                },
+                cancellationToken
+            )
             .ConfigureAwait(false);
         foreach (string line in types.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             string[] fields = line.TrimEnd('\r').Split(' ');
-            if (fields.Length == 3
+            if (
+                fields.Length == 3
                 && fields[1] == "blob"
                 && long.TryParse(fields[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out long size)
-                && size <= GitLfsFormat.MaxPointerBytes)
+                && size <= GitLfsFormat.MaxPointerBytes
+            )
             {
                 blobs.Add(fields[0]);
             }
@@ -929,14 +1060,16 @@ internal sealed partial class GitCliVersionControlService
     private static async Task<IReadOnlyDictionary<string, long>> ReadLfsPointersAsync(
         CombineContext context,
         IEnumerable<string> blobs,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var pointers = new Dictionary<string, long>(StringComparer.Ordinal);
         IReadOnlyDictionary<string, byte[]> contents = await ReadRawObjectsAsync(
                 context.Repository,
                 context.Runner,
                 blobs,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         foreach (byte[] content in contents.Values)
         {
@@ -972,7 +1105,8 @@ internal sealed partial class GitCliVersionControlService
                     trimmed["size ".Length..],
                     NumberStyles.None,
                     CultureInfo.InvariantCulture,
-                    out size);
+                    out size
+                );
             }
         }
 
@@ -984,7 +1118,8 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         IEnumerable<string> ids,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var objects = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         string input = string.Concat(ids.Distinct(StringComparer.Ordinal).Select(static id => id + "\n"));
@@ -993,11 +1128,17 @@ internal sealed partial class GitCliVersionControlService
             return objects;
         }
 
-        GitCommandResult result = await runner.RunAsync(
+        GitCommandResult result = await runner
+            .RunAsync(
                 repository,
                 ["cat-file", "--batch"],
-                s_unbounded with { StandardInput = input, CaptureStdoutBytes = true },
-                cancellationToken)
+                s_unbounded with
+                {
+                    StandardInput = input,
+                    CaptureStdoutBytes = true,
+                },
+                cancellationToken
+            )
             .ConfigureAwait(false);
         byte[] output = result.StdoutBytes ?? Encoding.UTF8.GetBytes(result.Stdout);
         int position = 0;
@@ -1013,7 +1154,8 @@ internal sealed partial class GitCliVersionControlService
             if (header.Length != 3)
             {
                 throw new InvalidOperationException(
-                    $"Git could not read the object {header[0]} while combining the history.");
+                    $"Git could not read the object {header[0]} while combining the history."
+                );
             }
 
             int size = int.Parse(header[2], NumberStyles.Integer, CultureInfo.InvariantCulture);
@@ -1029,7 +1171,8 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         string type,
         IReadOnlyList<(string Id, byte[] Content)> objects,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (objects.Count == 0)
         {
@@ -1039,8 +1182,10 @@ internal sealed partial class GitCliVersionControlService
         // One git hash-object writes them all. Its ids must be the ones computed here, which the
         // parents and tags already point to.
         string directory = Path.Combine(
-            await ResolveGitPathAsync(repository, runner, CombineObjectsGitPath, cancellationToken).ConfigureAwait(false),
-            Guid.NewGuid().ToString("N"));
+            await ResolveGitPathAsync(repository, runner, CombineObjectsGitPath, cancellationToken)
+                .ConfigureAwait(false),
+            Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(directory);
         try
         {
@@ -1052,15 +1197,25 @@ internal sealed partial class GitCliVersionControlService
                 paths.Append(path.Replace('\\', '/')).Append('\n');
             }
 
-            GitCommandResult result = await runner.RunAsync(
+            GitCommandResult result = await runner
+                .RunAsync(
                     repository,
                     ["hash-object", "-w", "--no-filters", "--literally", "-t", type, "--stdin-paths"],
-                    s_unbounded with { StandardInput = paths.ToString() },
-                    cancellationToken)
+                    s_unbounded with
+                    {
+                        StandardInput = paths.ToString(),
+                    },
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
-            string[] written = result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (written.Length != objects.Count
-                || written.Where((id, index) => !string.Equals(id, objects[index].Id, StringComparison.Ordinal)).Any())
+            string[] written = result.Stdout.Split(
+                '\n',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            );
+            if (
+                written.Length != objects.Count
+                || written.Where((id, index) => !string.Equals(id, objects[index].Id, StringComparison.Ordinal)).Any()
+            )
             {
                 throw new InvalidOperationException("Git wrote different objects than the combine computed.");
             }
@@ -1071,25 +1226,19 @@ internal sealed partial class GitCliVersionControlService
             {
                 Directory.Delete(directory, recursive: true);
             }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
     }
 
     private static async Task<bool> IsSha256RepositoryAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        GitCommandResult result = await runner.RunAsync(
-                repository,
-                ["rev-parse", "--show-object-format"],
-                GitCommandOptions.Local,
-                cancellationToken)
+        GitCommandResult result = await runner
+            .RunAsync(repository, ["rev-parse", "--show-object-format"], GitCommandOptions.Local, cancellationToken)
             .ConfigureAwait(false);
         return string.Equals(result.Stdout.Trim(), "sha256", StringComparison.Ordinal);
     }
@@ -1098,15 +1247,18 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         string name,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
-            GitCommandResult result = await runner.RunAsync(
+            GitCommandResult result = await runner
+                .RunAsync(
                     repository,
                     ["rev-parse", "--verify", "--quiet", name],
                     GitCommandOptions.Local,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             return result.Stdout.Trim();
         }
@@ -1123,27 +1275,32 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         CombineHistoryPlan plan,
         CheckedOutBranchTip head,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        GitCommandResult result = await runner.RunAsync(
-                repository,
-                ["worktree", "list", "--porcelain"],
-                GitCommandOptions.Local,
-                cancellationToken)
+        GitCommandResult result = await runner
+            .RunAsync(repository, ["worktree", "list", "--porcelain"], GitCommandOptions.Local, cancellationToken)
             .ConfigureAwait(false);
-        HashSet<string> checkedOut = result.Stdout
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        HashSet<string> checkedOut = result
+            .Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(static line => line.StartsWith("branch ", StringComparison.Ordinal))
             .Select(static line => line["branch ".Length..])
             .Where(name => !string.Equals(name, head.RefName, StringComparison.Ordinal))
             .ToHashSet(StringComparer.Ordinal);
-        if (plan.TouchedRefs.FirstOrDefault(reference =>
-                reference.Kind == CombineRefKind.LocalBranch && checkedOut.Contains(reference.Name)) is { } busy)
+        if (
+            plan.TouchedRefs.FirstOrDefault(reference =>
+                reference.Kind == CombineRefKind.LocalBranch && checkedOut.Contains(reference.Name)
+            ) is
+            { } busy
+        )
         {
-            throw new InvalidOperationException(string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.VersionControl_CombineHistoryOtherWorktreeFormat,
-                GetBranchShortName(busy.Name)));
+            throw new InvalidOperationException(
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CombineHistoryOtherWorktreeFormat,
+                    GetBranchShortName(busy.Name)
+                )
+            );
         }
     }
 
@@ -1151,11 +1308,13 @@ internal sealed partial class GitCliVersionControlService
     {
         try
         {
-            GitCommandResult result = await runner.RunAsync(
+            GitCommandResult result = await runner
+                .RunAsync(
                     repository,
                     ["config", "--get", "lfs.storage"],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
             return result.Stdout.Trim().Length > 0;
         }
@@ -1188,8 +1347,9 @@ internal sealed partial class GitCliVersionControlService
             output.Add((byte)'\n');
         }
 
-        output.AddRange(Encoding.UTF8.GetBytes(
-            $"\nCombined history up to {date}\n\n{CombinedHistoryTrailerKey}: {baseId}\n"));
+        output.AddRange(
+            Encoding.UTF8.GetBytes($"\nCombined history up to {date}\n\n{CombinedHistoryTrailerKey}: {baseId}\n")
+        );
         return [.. output];
     }
 
@@ -1208,7 +1368,8 @@ internal sealed partial class GitCliVersionControlService
         }
 
         AppendKeptHeaders(output, commit, headers, line =>
-            StartsWith(commit, line, "tree "u8) || StartsWith(commit, line, "parent "u8));
+            StartsWith(commit, line, "tree "u8) || StartsWith(commit, line, "parent "u8)
+        );
         output.AddRange(commit.AsSpan(messageStart));
         return [.. output];
     }
@@ -1226,8 +1387,8 @@ internal sealed partial class GitCliVersionControlService
 
     private static string? GetTagTargetType(byte[] tag) => ReadHeader(tag, "type "u8);
 
-    private static string PeelTagObject(byte[] tag)
-        => ReadHeader(tag, "object "u8) ?? throw new InvalidOperationException("The tag object has no object header.");
+    private static string PeelTagObject(byte[] tag) =>
+        ReadHeader(tag, "object "u8) ?? throw new InvalidOperationException("The tag object has no object header.");
 
     // The rest of the first header line that starts with name, which includes its trailing space.
     private static string? ReadHeader(byte[] content, ReadOnlySpan<byte> name)
@@ -1250,7 +1411,8 @@ internal sealed partial class GitCliVersionControlService
         List<byte> output,
         byte[] content,
         List<Range> headers,
-        Func<Range, bool> replaced)
+        Func<Range, bool> replaced
+    )
     {
         bool skippingContinuation = false;
         foreach (Range line in headers)
@@ -1275,8 +1437,8 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
-    private static bool StartsWith(byte[] content, Range line, ReadOnlySpan<byte> prefix)
-        => content.AsSpan(line).StartsWith(prefix);
+    private static bool StartsWith(byte[] content, Range line, ReadOnlySpan<byte> prefix) =>
+        content.AsSpan(line).StartsWith(prefix);
 
     // Splits a commit or tag into its header lines and the offset of the blank line before the
     // message, so the message keeps its exact bytes and encoding.
@@ -1312,7 +1474,10 @@ internal sealed partial class GitCliVersionControlService
         foreach (byte[] marker in s_tagSignatureStarts)
         {
             int newline = message.IndexOf([(byte)'\n', .. marker]);
-            int index = message.StartsWith(marker) ? 0 : newline >= 0 ? newline + 1 : -1;
+            int index =
+                message.StartsWith(marker) ? 0
+                : newline >= 0 ? newline + 1
+                : -1;
             if (index >= 0 && index < earliest)
             {
                 earliest = index;
@@ -1330,19 +1495,22 @@ internal sealed partial class GitCliVersionControlService
         string zone = fields[^1];
         int sign = zone.StartsWith('-') ? -1 : 1;
         string digits = zone.TrimStart('+', '-');
-        TimeSpan offset = digits.Length == 4
-            ? new TimeSpan(
-                int.Parse(digits[..2], CultureInfo.InvariantCulture),
-                int.Parse(digits[2..], CultureInfo.InvariantCulture),
-                0) * sign
-            : TimeSpan.Zero;
+        TimeSpan offset =
+            digits.Length == 4
+                ? new TimeSpan(
+                    int.Parse(digits[..2], CultureInfo.InvariantCulture),
+                    int.Parse(digits[2..], CultureInfo.InvariantCulture),
+                    0
+                ) * sign
+                : TimeSpan.Zero;
         // DateTimeOffset accepts offsets up to 14 hours.
         if (offset.Duration() > TimeSpan.FromHours(14))
         {
             offset = TimeSpan.Zero;
         }
 
-        return DateTimeOffset.FromUnixTimeSeconds(seconds)
+        return DateTimeOffset
+            .FromUnixTimeSeconds(seconds)
             .ToOffset(offset)
             .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }

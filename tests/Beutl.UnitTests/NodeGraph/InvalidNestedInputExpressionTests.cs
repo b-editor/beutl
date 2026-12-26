@@ -26,7 +26,8 @@ public class InvalidNestedInputExpressionTests
     {
         var graph = new GraphModel();
         var group = new GroupNode();
-        if (grouped) graph.Nodes.Add(group);
+        if (grouped)
+            graph.Nodes.Add(group);
         GraphModel otherGraph = grouped ? group.Group.Value : graph;
         var first = new GeometryShapeNode();
         var second = new GeometryShapeNode();
@@ -51,8 +52,11 @@ public class InvalidNestedInputExpressionTests
         var recordedExpressions = new List<ChangeOperation>();
         using var subscription = history.Observer.Operations.Subscribe(operation =>
         {
-            if (!HistoryReplay.IsActive && operation is UpdatePropertyValueOperation<IExpression<float>> path
-                && path.PropertyPath.EndsWith(".Expression", StringComparison.Ordinal))
+            if (
+                !HistoryReplay.IsActive
+                && operation is UpdatePropertyValueOperation<IExpression<float>> path
+                && path.PropertyPath.EndsWith(".Expression", StringComparison.Ordinal)
+            )
                 recordedExpressions.Add(operation);
         });
 
@@ -133,7 +137,11 @@ public class InvalidNestedInputExpressionTests
         Assert.That(brush.Opacity.Expression, Is.InstanceOf<NodePortExpression<float>>());
 
         Assert.That(history.History.Undo(), Is.True);
-        Assert.That(brush.Opacity.Expression, Is.SameAs(expression), "undoing the connection gives the expression back");
+        Assert.That(
+            brush.Opacity.Expression,
+            Is.SameAs(expression),
+            "undoing the connection gives the expression back"
+        );
 
         var again = graph.Connect(Find(node, brush.Opacity), source);
         graph.Disconnect(again);
@@ -157,7 +165,11 @@ public class InvalidNestedInputExpressionTests
         Evaluate(restored);
         var restoredPort = (INestedInputPort)restored.FindNodePort(port.Id.Value)!;
         var restoredOpacity = (IExpressionProperty<float>)restoredPort.Property!.GetEngineProperty()!;
-        Assert.That(restoredOpacity.Evaluate(CompositionContext.Default), Is.EqualTo(12f), "the reloaded connection drives the property");
+        Assert.That(
+            restoredOpacity.Evaluate(CompositionContext.Default),
+            Is.EqualTo(12f),
+            "the reloaded connection drives the property"
+        );
 
         restored.Disconnect(restored.AllConnections.Single());
 

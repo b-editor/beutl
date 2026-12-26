@@ -1,7 +1,6 @@
 ﻿using Beutl.Graphics.Backend;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-
 using SkiaSharp;
 
 namespace Beutl.Graphics.Rendering;
@@ -34,8 +33,7 @@ internal static class GpuResourceReclaimQueue
     /// Captures the exclusive sequence watermark of every resource deferred so far on the render thread.
     /// Pass to <see cref="DrainUpTo"/> once the GPU submission covering those draws completes.
     /// </summary>
-    internal static long CaptureWatermark()
-        => RenderThread.Dispatcher.CheckAccess() ? s_nextSequence : 0;
+    internal static long CaptureWatermark() => RenderThread.Dispatcher.CheckAccess() ? s_nextSequence : 0;
 
     /// <summary>
     /// Takes ownership of <paramref name="resource"/> until the next drain.
@@ -45,9 +43,7 @@ internal static class GpuResourceReclaimQueue
     /// </returns>
     public static bool TryDefer(IDisposable resource, long approximateBytes)
     {
-        if (s_draining
-            || !RenderThread.Dispatcher.CheckAccess()
-            || GraphicsContextFactory.SharedContext is null)
+        if (s_draining || !RenderThread.Dispatcher.CheckAccess() || GraphicsContextFactory.SharedContext is null)
         {
             return false;
         }
@@ -128,7 +124,8 @@ internal static class GpuResourceReclaimQueue
 
     private static void DrainCore(long maxSequenceInclusive)
     {
-        if (s_pending.Count == 0 || s_draining) return;
+        if (s_pending.Count == 0 || s_draining)
+            return;
 
         s_draining = true;
         try
@@ -144,7 +141,11 @@ internal static class GpuResourceReclaimQueue
                 }
                 catch (Exception ex)
                 {
-                    try { Log.CreateLogger(typeof(GpuResourceReclaimQueue)).LogError(ex, "Deferred GPU resource release failed; continuing cleanup."); }
+                    try
+                    {
+                        Log.CreateLogger(typeof(GpuResourceReclaimQueue))
+                            .LogError(ex, "Deferred GPU resource release failed; continuing cleanup.");
+                    }
                     catch { }
                 }
             }

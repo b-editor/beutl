@@ -37,12 +37,18 @@ public sealed class CombinedEditorAttribute(string second) : Attribute
         IReadOnlyList<IProperty> properties = owner.Properties;
         foreach (IProperty first in properties)
         {
-            if (first.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is not { } attribute) continue;
+            if (first.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is not { } attribute)
+                continue;
 
             string[] others = attribute.OtherNames;
-            if (!ReferenceEquals(first, property) && !others.Contains(property.Name)) continue;
+            if (!ReferenceEquals(first, property) && !others.Contains(property.Name))
+                continue;
 
-            IProperty?[] members = [first, .. others.Select(name => properties.FirstOrDefault(other => other.Name == name))];
+            IProperty?[] members =
+            [
+                first,
+                .. others.Select(name => properties.FirstOrDefault(other => other.Name == name)),
+            ];
             return members.Contains(null) ? null : members!;
         }
 

@@ -23,7 +23,12 @@ public class PresentLuminanceTests
     [TestCase(0f, 1000f, 1f, 12.5f)]
     [TestCase(float.NaN, 1000f, 1f, 12.5f)]
     [TestCase(200f, 0f, 2.5f, 0f)]
-    public void ForScRgbHdr_UnknownValues(float sdrWhiteNits, float maxLuminanceNits, float referenceWhite, float headroom)
+    public void ForScRgbHdr_UnknownValues(
+        float sdrWhiteNits,
+        float maxLuminanceNits,
+        float referenceWhite,
+        float headroom
+    )
     {
         PresentLuminance luminance = PresentLuminance.ForScRgbHdr(sdrWhiteNits, maxLuminanceNits);
 
@@ -40,11 +45,18 @@ public class PresentLuminanceTests
 
         Assert.That(dim, Is.EqualTo(PreviewDisplayMapping.For(2.5f)));
         Assert.That(dim, Is.Not.EqualTo(PreviewDisplayMapping.Identity));
-        Assert.That(PreviewDisplayMapping.For(PresentLuminance.ForScRgbHdr(200f, 1000f).Headroom),
-            Is.EqualTo(PreviewDisplayMapping.Identity));
-        Assert.That(PreviewDisplayMapping.For(PresentLuminance.Unknown.Headroom),
-            Is.EqualTo(PreviewDisplayMapping.Identity));
-        Assert.That(PreviewDisplayMapping.For(PresentLuminance.Sdr.Headroom), Is.EqualTo(PreviewDisplayMapping.For(1f)));
+        Assert.That(
+            PreviewDisplayMapping.For(PresentLuminance.ForScRgbHdr(200f, 1000f).Headroom),
+            Is.EqualTo(PreviewDisplayMapping.Identity)
+        );
+        Assert.That(
+            PreviewDisplayMapping.For(PresentLuminance.Unknown.Headroom),
+            Is.EqualTo(PreviewDisplayMapping.Identity)
+        );
+        Assert.That(
+            PreviewDisplayMapping.For(PresentLuminance.Sdr.Headroom),
+            Is.EqualTo(PreviewDisplayMapping.For(1f))
+        );
     }
 
     // Auto fits the frame to a display that may show values above reference white and clips it on one that cannot: an
@@ -69,14 +81,20 @@ public class PresentLuminanceTests
     [TestCase(200f, 0f, 800f, 4f)]
     [TestCase(0f, 1000f, 400f, 5f)]
     public void ForScRgbHdr_PeakOverrideReplacesTheReportedPeak(
-        float sdrWhiteNits, float peakNits, float peakOverrideNits, float headroom)
+        float sdrWhiteNits,
+        float peakNits,
+        float peakOverrideNits,
+        float headroom
+    )
     {
         var report = new HdrDisplayReport(sdrWhiteNits, peakNits);
 
         PresentLuminance luminance = PresentLuminance.ForScRgbHdr(report, peakOverrideNits);
 
-        Assert.That(luminance.ReferenceWhite,
-            Is.EqualTo(PresentLuminance.ForScRgbHdr(sdrWhiteNits, peakNits).ReferenceWhite));
+        Assert.That(
+            luminance.ReferenceWhite,
+            Is.EqualTo(PresentLuminance.ForScRgbHdr(sdrWhiteNits, peakNits).ReferenceWhite)
+        );
         Assert.That(luminance.Headroom, Is.EqualTo(headroom).Within(1e-6f));
     }
 
@@ -88,8 +106,10 @@ public class PresentLuminanceTests
     {
         var report = new HdrDisplayReport(SdrWhiteNits: 240f, PeakNits: 1000f);
 
-        Assert.That(PresentLuminance.ForScRgbHdr(report, peakOverrideNits),
-            Is.EqualTo(PresentLuminance.ForScRgbHdr(sdrWhiteNits: 240f, maxLuminanceNits: 1000f)));
+        Assert.That(
+            PresentLuminance.ForScRgbHdr(report, peakOverrideNits),
+            Is.EqualTo(PresentLuminance.ForScRgbHdr(sdrWhiteNits: 240f, maxLuminanceNits: 1000f))
+        );
     }
 
     // The structs WindowsDisplayLuminance hands to DXGI and the display configuration keep the layout of their C
@@ -146,14 +166,20 @@ public class PresentLuminanceTests
 #pragma warning disable CA1416 // Only the mapping is chosen; nothing here calls Windows.
         PreviewGamutMapping wcg = WindowsDisplayLuminance.GamutInSdrMode(ColorMode.Wcg, displayP3);
 
-        Assert.That(WindowsDisplayLuminance.GamutInSdrMode(ColorMode.Sdr, displayP3),
-            Is.EqualTo(PreviewGamutMapping.Srgb));
+        Assert.That(
+            WindowsDisplayLuminance.GamutInSdrMode(ColorMode.Sdr, displayP3),
+            Is.EqualTo(PreviewGamutMapping.Srgb)
+        );
         Assert.That(wcg, Is.EqualTo(PreviewGamutMapping.For(displayP3, withinSrgb: false)));
         Assert.That(wcg.IsEnabled, Is.True);
-        Assert.That(WindowsDisplayLuminance.GamutInSdrMode(ColorMode.Wcg, default),
-            Is.EqualTo(PreviewGamutMapping.None));
-        Assert.That(WindowsDisplayLuminance.GamutInSdrMode(ColorMode.Hdr, displayP3),
-            Is.EqualTo(PreviewGamutMapping.None));
+        Assert.That(
+            WindowsDisplayLuminance.GamutInSdrMode(ColorMode.Wcg, default),
+            Is.EqualTo(PreviewGamutMapping.None)
+        );
+        Assert.That(
+            WindowsDisplayLuminance.GamutInSdrMode(ColorMode.Hdr, displayP3),
+            Is.EqualTo(PreviewGamutMapping.None)
+        );
         Assert.That(WindowsDisplayLuminance.GamutInSdrMode(null, displayP3), Is.EqualTo(PreviewGamutMapping.None));
 #pragma warning restore CA1416
     }
@@ -177,8 +203,10 @@ public class PresentLuminanceTests
         // A peak override reads the display again and changes only an HDR one, against the white it reports.
         PresentLuminance reported = display.Current;
         display.Refresh(peakLuminanceOverride: 600f);
-        Assert.That(display.Current,
-            Is.EqualTo(display.Report is { } report ? PresentLuminance.ForScRgbHdr(report, 600f) : reported));
+        Assert.That(
+            display.Current,
+            Is.EqualTo(display.Report is { } report ? PresentLuminance.ForScRgbHdr(report, 600f) : reported)
+        );
         Assert.That(display.Refresh(peakLuminanceOverride: 600f), Is.False);
     }
 

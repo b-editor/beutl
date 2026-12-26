@@ -9,16 +9,13 @@ namespace Beutl.Extensions.FFmpeg.PropertyEditors;
 internal static class AudioFormatOptions
 {
     /// <summary>Every selectable format. Excludes Default ("Auto"), which the editor prepends itself.</summary>
-    public static AudioFormat[] All()
-        => Enum.GetValues<AudioFormat>()
-            .Where(f => f != AudioFormat.Default)
-            .ToArray();
+    public static AudioFormat[] All() => Enum.GetValues<AudioFormat>().Where(f => f != AudioFormat.Default).ToArray();
 
     /// <summary>
     /// A degraded (worker-fallback) result is shown as every format rather than its empty payload:
     /// applying the empty list would mark the current format unsupported and reset the model value to
     /// Default, so the full set keeps the current selection intact.
     /// </summary>
-    public static AudioFormat[] ResolveSupported(OptionsQueryResult<AudioFormat> result)
-        => result.Degraded ? All() : result.Items;
+    public static AudioFormat[] ResolveSupported(OptionsQueryResult<AudioFormat> result) =>
+        result.Degraded ? All() : result.Items;
 }

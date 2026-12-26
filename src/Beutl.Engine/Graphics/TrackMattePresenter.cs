@@ -40,37 +40,42 @@ internal sealed partial class TrackMattePresenter : Drawable
 
         protected override void RenderCore(GraphicsContext2D context)
         {
-            if (Matte is not { } matte) return;
+            if (Matte is not { } matte)
+                return;
 
             var domain = new Rect(context.Size);
-            using (context.PushNode((Mode, domain),
-                       static p => new TrackMatteRenderNode(p.Mode, p.domain),
-                       static (node, p) => node.Update(p.Mode, p.domain)))
+            using (
+                context.PushNode(
+                    (Mode, domain),
+                    static p => new TrackMatteRenderNode(p.Mode, p.domain),
+                    static (node, p) => node.Update(p.Mode, p.domain)
+                )
+            )
             {
                 foreach (Drawable.Resource drawable in Content.Drawables)
                     context.DrawDrawable(drawable);
 
-                context.DrawNode((matte, context.Size, context.OutputScale),
+                context.DrawNode(
+                    (matte, context.Size, context.OutputScale),
                     static p => new TrackMatteSourceRenderNode(p.matte, p.Size, p.OutputScale),
-                    static (node, p) => node.Update(p.matte, p.Size, p.OutputScale));
+                    static (node, p) => node.Update(p.matte, p.Size, p.OutputScale)
+                );
             }
         }
 
         protected override Size MeasureCore(Size availableSize) => Size.Empty;
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
 
-        IReadOnlyList<IReadOnlyList<Drawable.Resource>> IContentPresenter.PresentedSides
-            => _presentedSides ??= [Content.Drawables];
+        IReadOnlyList<IReadOnlyList<Drawable.Resource>> IContentPresenter.PresentedSides =>
+            _presentedSides ??= [Content.Drawables];
 
         // The matte source may cover more than the content; where only it is under the point, a hit continues to
         // the layers beneath.
         Drawable? IContentPresenter.UnhitTarget => null;
 
-        Drawable? IContentPresenter.RepresentativeTarget
-            => IContentPresenter.RepresentativeOf(Content.Drawables.LastOrDefault());
+        Drawable? IContentPresenter.RepresentativeTarget =>
+            IContentPresenter.RepresentativeOf(Content.Drawables.LastOrDefault());
 
         internal void SetInputs(ReadOnlySpan<EngineObject.Resource> content, TrackMatteContent matte, MatteMode mode)
         {
@@ -92,19 +97,26 @@ internal sealed partial class TrackMattePresenter : Drawable
                 changed = true;
             }
 
-            if (changed) Version++;
+            if (changed)
+                Version++;
         }
 
-        private static FlowNode Capture(DrawableGroup anchor, IReadOnlyList<Drawable.Resource> drawables, FlowNode? previous)
+        private static FlowNode Capture(
+            DrawableGroup anchor,
+            IReadOnlyList<Drawable.Resource> drawables,
+            FlowNode? previous
+        )
         {
             IReadOnlyList<FlowNode> inputs = FlowNode.CaptureAll(drawables, previous?.Inputs ?? []);
             return previous != null && ReferenceEquals(inputs, previous.Inputs)
-                ? previous : new FlowNode(anchor, inputs);
+                ? previous
+                : new FlowNode(anchor, inputs);
         }
 
         partial void PostReconcile(TrackMattePresenter obj, CompositionContext context)
         {
-            if (context.ReplayedFlow is not { } replay || !ReferenceEquals(replay.Object, obj)) return;
+            if (context.ReplayedFlow is not { } replay || !ReferenceEquals(replay.Object, obj))
+                return;
             bool changed = false;
             replay.Inputs[0].Reconcile(context, ref _replayedContent, ref changed);
             // Re-select the source at the replay clock, with independent resources for each consumer.

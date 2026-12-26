@@ -12,9 +12,7 @@ public sealed class ShaderResourceWriter
     private SKShader? _shader;
     private bool _active = true;
 
-    internal ShaderResourceWriter()
-    {
-    }
+    internal ShaderResourceWriter() { }
 
     /// <summary>Sets the binder result and transfers ownership of the shader to the renderer.</summary>
     /// <param name="shader">A non-null, non-disposed shader newly created for this binding invocation.</param>
@@ -39,7 +37,7 @@ public sealed class ShaderResourceWriter
     {
         ThrowIfInactive();
         return _shader
-               ?? throw new InvalidOperationException("A shader resource binder must set its writer exactly once.");
+            ?? throw new InvalidOperationException("A shader resource binder must set its writer exactly once.");
     }
 
     internal void Deactivate() => _active = false;

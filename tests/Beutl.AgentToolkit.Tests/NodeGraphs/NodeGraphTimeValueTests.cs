@@ -19,7 +19,9 @@ public sealed class NodeGraphTimeValueTests
     {
         using var scene = new NodeGraphTestScene();
 
-        ToolResult<EditNodeGraphResponse> result = scene.Edit(Add("clip", "SceneNode", new JsonObject { ["Time"] = Json(time) }));
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            Add("clip", "SceneNode", new JsonObject { ["Time"] = Json(time) })
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         GraphNode node = scene.Node(result.Value!.Created.Single().Id);
@@ -32,7 +34,9 @@ public sealed class NodeGraphTimeValueTests
     {
         using var scene = new NodeGraphTestScene();
 
-        ToolResult<EditNodeGraphResponse> result = scene.Edit(Add("clip", "SceneNode", new JsonObject { ["Time"] = time }));
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            Add("clip", "SceneNode", new JsonObject { ["Time"] = time })
+        );
 
         Assert.Multiple(() =>
         {
@@ -48,22 +52,27 @@ public sealed class NodeGraphTimeValueTests
     public void A_time_member_reads_back_as_a_time_span_that_applies_again()
     {
         using var scene = new NodeGraphTestScene();
-        ToolResult<EditNodeGraphResponse> edit = scene.Edit(Add("clip", "SceneNode", new JsonObject { ["Time"] = 2.5 }));
+        ToolResult<EditNodeGraphResponse> edit = scene.Edit(
+            Add("clip", "SceneNode", new JsonObject { ["Time"] = 2.5 })
+        );
         Assert.That(edit.IsSuccess, Is.True, edit.Error?.Message);
         string id = edit.Value!.Created.Single().Id;
 
         ToolResult<ReadNodeGraphResponse> read = scene.Tools.ReadNodeGraph(scene.GraphId);
 
         Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
-        MemberView time = read.Value!.Nodes!.Single(node => node.Id == id).Members.Single(member => member.Name == "Time");
+        MemberView time = read.Value!.Nodes!.Single(node => node.Id == id)
+            .Members.Single(member => member.Name == "Time");
         Assert.That(time.Value!.GetValue<string>(), Is.EqualTo("00:00:02.5000000"));
 
-        ToolResult<EditNodeGraphResponse> again = scene.Edit(new NodeGraphOperation
-        {
-            Op = "update",
-            Node = id,
-            Values = new JsonObject { ["Time"] = time.Value!.DeepClone() }
-        });
+        ToolResult<EditNodeGraphResponse> again = scene.Edit(
+            new NodeGraphOperation
+            {
+                Op = "update",
+                Node = id,
+                Values = new JsonObject { ["Time"] = time.Value!.DeepClone() },
+            }
+        );
 
         Assert.That(again.IsSuccess, Is.True, again.Error?.Message);
         Assert.That(Member(scene.Node(id), "Time").Property!.GetValue(), Is.EqualTo(MediaTime.FromSeconds(2.5)));
@@ -85,26 +94,32 @@ public sealed class NodeGraphTimeValueTests
 
         ToolResult<ReadNodeGraphResponse> read = scene.Tools.ReadNodeGraph(scene.GraphId);
         Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
-        JsonNode shown = read.Value!.Nodes!.Single(node => node.Id == id).Members.Single(member => member.Name == "Time").Value!;
+        JsonNode shown = read.Value!.Nodes!.Single(node => node.Id == id)
+            .Members.Single(member => member.Name == "Time")
+            .Value!;
 
-        ToolResult<EditNodeGraphResponse> again = scene.Edit(new NodeGraphOperation
-        {
-            Op = "update",
-            Node = id,
-            Values = new JsonObject { ["Time"] = shown.DeepClone() }
-        });
+        ToolResult<EditNodeGraphResponse> again = scene.Edit(
+            new NodeGraphOperation
+            {
+                Op = "update",
+                Node = id,
+                Values = new JsonObject { ["Time"] = shown.DeepClone() },
+            }
+        );
 
         Assert.That(again.IsSuccess, Is.True, again.Error?.Message);
         Assert.That(Member(scene.Node(id), "Time").Property!.GetValue(), Is.EqualTo(frame), shown.ToJsonString());
     }
 
-    private static JsonNode Json(object value) => value switch
-    {
-        string text => JsonValue.Create(text)!,
-        int number => JsonValue.Create(number)!,
-        double number => JsonValue.Create(number)!,
-        _ => throw new ArgumentOutOfRangeException(nameof(value))
-    };
+    private static JsonNode Json(object value) =>
+        value switch
+        {
+            string text => JsonValue.Create(text)!,
+            int number => JsonValue.Create(number)!,
+            double number => JsonValue.Create(number)!,
+            _ => throw new ArgumentOutOfRangeException(nameof(value)),
+        };
 
-    private static INodeMember Member(GraphNode node, string name) => node.Items.Single(item => item.Name.Value == name);
+    private static INodeMember Member(GraphNode node, string name) =>
+        node.Items.Single(item => item.Name.Value == name);
 }

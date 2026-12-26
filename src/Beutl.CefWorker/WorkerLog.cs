@@ -9,7 +9,8 @@ internal static class WorkerLog
 {
     private static readonly object s_writeLock = new();
 
-    public static void Information(string message, Exception? exception = null) => Write("Information", message, exception);
+    public static void Information(string message, Exception? exception = null) =>
+        Write("Information", message, exception);
 
     public static void Warning(string message, Exception? exception = null) => Write("Warning", message, exception);
 
@@ -27,9 +28,7 @@ internal static class WorkerLog
                 Console.Out.WriteLine($"[cef:{level}] {encoded}");
             }
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     // An event is one line, so that the host can read it back as one: backslashes and line ends are escaped.
@@ -45,10 +44,18 @@ internal static class WorkerLog
         {
             switch (c)
             {
-                case '\\': builder.Append("\\\\"); break;
-                case '\n': builder.Append("\\n"); break;
-                case '\r': builder.Append("\\r"); break;
-                default: builder.Append(c); break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                default:
+                    builder.Append(c);
+                    break;
             }
         }
 

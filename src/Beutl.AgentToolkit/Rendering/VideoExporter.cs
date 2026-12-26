@@ -49,7 +49,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         ExportEncoderSettings? settings = null,
         // Called with (done, total) in frames or, for a format without video, in milliseconds of audio. Done reaches total
         // once the file is in place.
-        Action<long, long>? onProgress = null)
+        Action<long, long>? onProgress = null
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -57,8 +58,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         IReadOnlyList<ControllableEncodingExtension> candidates = encoders.FindAllForOutput(outputPath);
         if (candidates.Count == 0)
         {
-            throw new CodecUnavailableException(
-                $"No encoder is registered for '{Path.GetExtension(outputPath)}'.");
+            throw new CodecUnavailableException($"No encoder is registered for '{Path.GetExtension(outputPath)}'.");
         }
 
         bool hasEncoderSettings = settings?.HasAnySettings == true;
@@ -69,7 +69,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             if (candidates.Count == 0)
             {
                 throw new CodecUnavailableException(
-                    $"The FFmpeg encoder is not available for '{Path.GetExtension(outputPath)}'.");
+                    $"The FFmpeg encoder is not available for '{Path.GetExtension(outputPath)}'."
+                );
             }
 
             if (!FFmpegWorkerProcess.IsWorkerAvailable(AppContext.BaseDirectory))
@@ -106,7 +107,14 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 PrepareAsync = async (controller, token) =>
                 {
                     warnings = ConfigureController(
-                        controller, scene, frameRate, normalizedSampleRate, crf, bitrate, settings);
+                        controller,
+                        scene,
+                        frameRate,
+                        normalizedSampleRate,
+                        crf,
+                        bitrate,
+                        settings
+                    );
                     requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
                     // The first frame is rendered after this returns, and only a clip that it draws may report why it failed.
                     HtmlClipDiagnostics.ForgetRenderReports(scene);
@@ -120,13 +128,23 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                     }
 
                     await ThrowIfExportSourcesMissingAsync(
-                        scene, range, frameRate, controller.IsVideoEnabled, controller.IsAudioEnabled, token).ConfigureAwait(false);
+                            scene,
+                            range,
+                            frameRate,
+                            controller.IsVideoEnabled,
+                            controller.IsAudioEnabled,
+                            token
+                        )
+                        .ConfigureAwait(false);
                 },
                 OnFrameRendered = renderedScene =>
                 {
                     graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(renderedScene);
                     IReadOnlyList<string> failures =
-                        [.. NodeGraphDiagnostics.CollectRenderFailures(graphRoots), .. HtmlClipDiagnostics.CollectRenderReports(renderedScene)];
+                    [
+                        .. NodeGraphDiagnostics.CollectRenderFailures(graphRoots),
+                        .. HtmlClipDiagnostics.CollectRenderReports(renderedScene),
+                    ];
                     graphWarnings.AddRange(failures);
                 },
                 ObserveProgress = (providers, controller) =>
@@ -151,16 +169,20 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                         warnings.AddRange(ffmpeg.Warnings);
 
                     if (controller.AudioSettings.Bitrate.Value > requestedAudioBitrate && requestedAudioBitrate > 0)
-                        warnings.Add($"The audio encoder raised the bitrate from {requestedAudioBitrate} to {controller.AudioSettings.Bitrate.Value} bit/s for {controller.AudioSettings.Channels.Value} channels.");
-                    if (encoder is AVFEncodingExtension
+                        warnings.Add(
+                            $"The audio encoder raised the bitrate from {requestedAudioBitrate} to {controller.AudioSettings.Bitrate.Value} bit/s for {controller.AudioSettings.Channels.Value} channels."
+                        );
+                    if (
+                        encoder is AVFEncodingExtension
                         && bitrate is int requestedBitrate
                         && CreateAvFoundationBitrateWarning(
                             stagedPath,
                             range.Duration,
                             requestedBitrate,
-                            controller.AudioSettings.Bitrate.Value > 0
-                                ? controller.AudioSettings.Bitrate.Value
-                                : null) is { } bitrateWarning)
+                            controller.AudioSettings.Bitrate.Value > 0 ? controller.AudioSettings.Bitrate.Value : null
+                        )
+                            is { } bitrateWarning
+                    )
                     {
                         warnings.Add(bitrateWarning);
                     }
@@ -181,16 +203,18 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             }
 
             onProgress?.Invoke(totalProgress, totalProgress);
-            AudioLoudnessReadings? audio = result.AudioEnabled && result.SampleCount > 0
-                ? MeasureExportedAudio(outputPath, warnings, cancellationToken)
-                : null;
+            AudioLoudnessReadings? audio =
+                result.AudioEnabled && result.SampleCount > 0
+                    ? MeasureExportedAudio(outputPath, warnings, cancellationToken)
+                    : null;
             return new ExportVideoResponse(
                 outputPath,
                 result.FrameCount,
                 result.SampleCount,
                 range.Duration.ToTimeSpan().ToString("c"),
                 GetEncoderName(encoder),
-                warnings)
+                warnings
+            )
             {
                 AudioChannels = result.Controller.AudioSettings.Channels.Value,
                 AudioIntegratedLufs = audio?.IntegratedLufs,
@@ -207,10 +231,12 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         {
             // A missing worker fails during process start (not FFmpegLibrariesNotFoundException), so skip
             // the FFmpeg encoder up front when the worker is absent and another encoder can take over.
-            if (!hasEncoderSettings
+            if (
+                !hasEncoderSettings
                 && candidates[i] is FFmpegHeadlessEncodingExtension
                 && !workerAvailable
-                && candidates.Count > 1)
+                && candidates.Count > 1
+            )
             {
                 continue;
             }
@@ -241,7 +267,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         int sampleRate,
         int? crf,
         int? bitrate,
-        ExportEncoderSettings? settings = null)
+        ExportEncoderSettings? settings = null
+    )
     {
         controller.VideoSettings.SourceSize.Value = scene.FrameSize.Value;
         controller.VideoSettings.DestinationSize.Value = scene.FrameSize.Value;
@@ -334,15 +361,18 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         IReadOnlyDictionary<string, string> encoderOptions = !wroteVideo
             ? new Dictionary<string, string>()
             : proxy.WrittenVideoOptions ?? ToOptionDictionary(video.Options.Value);
-        int? videoBitrate = wroteVideo
+        int? videoBitrate =
+            wroteVideo
             && video.Bitrate.Value > 0
             && !encoderOptions.Keys.Any(name => string.Equals(name, "crf", StringComparison.OrdinalIgnoreCase))
-            ? video.Bitrate.Value
-            : null;
+                ? video.Bitrate.Value
+                : null;
         return new ExportedEncoderSettings(
             proxy.VideoCodecName,
             wroteVideo ? proxy.PixelFormatName : null,
-            wroteVideo ? proxy.WrittenColorPrimaries ?? ExportColorNames.ToFfmpegName(video.ColorPrimaries.Value) : null,
+            wroteVideo
+                ? proxy.WrittenColorPrimaries ?? ExportColorNames.ToFfmpegName(video.ColorPrimaries.Value)
+                : null,
             wroteVideo ? proxy.WrittenColorTransfer ?? ExportColorNames.ToFfmpegName(video.ColorTrc.Value) : null,
             wroteVideo ? proxy.WrittenColorMatrix ?? ExportColorNames.ToFfmpegName(video.ColorSpace.Value) : null,
             wroteVideo ? proxy.WrittenColorRange ?? ExportColorNames.ToFfmpegName(video.ColorRange.Value) : null,
@@ -350,16 +380,21 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             videoBitrate,
             proxy.AudioCodecName,
             proxy.AudioBitrate,
-            ToOptionDictionary(video.ContainerOptions.Value));
+            ToOptionDictionary(video.ContainerOptions.Value)
+        );
     }
 
     private static void ApplyOptionOverrides(
-        CoreList<AdditionalOption> options, IReadOnlyDictionary<string, string>? overrides)
+        CoreList<AdditionalOption> options,
+        IReadOnlyDictionary<string, string>? overrides
+    )
     {
-        if (overrides is null) return;
+        if (overrides is null)
+            return;
         foreach ((string name, string value) in overrides)
         {
-            if (string.IsNullOrWhiteSpace(name)) continue;
+            if (string.IsNullOrWhiteSpace(name))
+                continue;
             if (string.IsNullOrEmpty(value))
             {
                 RemoveOption(options, name);
@@ -376,7 +411,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (AdditionalOption option in options)
         {
-            if (string.IsNullOrWhiteSpace(option.Name.Value)) continue;
+            if (string.IsNullOrWhiteSpace(option.Name.Value))
+                continue;
             result[option.Name.Value] = option.Value.Value;
         }
 
@@ -386,25 +422,37 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
     // Final export forces original media, so fail fast on missing sources (as StillRenderer does).
     // CollectRenderableSources walks the mutable scene graph, so run it on the render thread.
     private static async ValueTask ThrowIfExportSourcesMissingAsync(
-        Scene scene, TimeRange range, Rational frameRate, bool includeVideo, bool includeAudio,
-        CancellationToken cancellationToken)
+        Scene scene,
+        TimeRange range,
+        Rational frameRate,
+        bool includeVideo,
+        bool includeAudio,
+        CancellationToken cancellationToken
+    )
     {
-        IReadOnlySet<string> renderableSources = await RenderThread.Dispatcher.InvokeAsync(
-            () => Beutl.Editor.ExportSourceValidator.CollectRenderableSources(
-                scene, range, includeVideo, includeAudio, frameRate),
-            ct: cancellationToken).ConfigureAwait(false);
+        IReadOnlySet<string> renderableSources = await RenderThread
+            .Dispatcher.InvokeAsync(
+                () =>
+                    Beutl.Editor.ExportSourceValidator.CollectRenderableSources(
+                        scene,
+                        range,
+                        includeVideo,
+                        includeAudio,
+                        frameRate
+                    ),
+                ct: cancellationToken
+            )
+            .ConfigureAwait(false);
         IReadOnlyList<string> missingSources = Beutl.Editor.ExportSourceValidator.GetMissingPaths(renderableSources);
         if (missingSources.Count > 0)
         {
             throw new RenderingUnavailableException(
-                $"Missing source files required to export: {string.Join(", ", missingSources)}");
+                $"Missing source files required to export: {string.Join(", ", missingSources)}"
+            );
         }
     }
 
-    internal static IReadOnlyList<string> ApplyQualitySettings(
-        VideoEncoderSettings settings,
-        int? crf,
-        int? bitrate)
+    internal static IReadOnlyList<string> ApplyQualitySettings(VideoEncoderSettings settings, int? crf, int? bitrate)
     {
         if (settings is FFmpegVideoEncoderSettings ffmpeg)
         {
@@ -434,7 +482,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 ?
                 [
                     "AVFoundation ignored the requested crf parameter because its VideoToolbox encoder "
-                    + "has no CRF control; use bitrate to request an average data rate."
+                        + "has no CRF control; use bitrate to request an average data rate.",
                 ]
                 : [];
         }
@@ -451,11 +499,10 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         string outputPath,
         MediaTime duration,
         int requestedBitrate,
-        int? configuredAudioBitrate = null)
+        int? configuredAudioBitrate = null
+    )
     {
-        if (requestedBitrate <= 0
-            || duration <= MediaTime.Zero
-            || !File.Exists(outputPath))
+        if (requestedBitrate <= 0 || duration <= MediaTime.Zero || !File.Exists(outputPath))
         {
             return null;
         }
@@ -470,27 +517,35 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         if (configuredAudioBitrate is > 0)
         {
             return FormattableString.Invariant(
-                $"AVFoundation produced an estimated average video bitrate of {Math.Round(measuredVideoBitrate):F0} bit/s after subtracting the configured {configuredAudioBitrate.Value} bit/s audio stream from the {Math.Round(containerBitrate):F0} bit/s container rate. This is below 50% of the requested {requestedBitrate} bit/s; VideoToolbox treats the bitrate as a target rather than a guaranteed floor.");
+                $"AVFoundation produced an estimated average video bitrate of {Math.Round(measuredVideoBitrate):F0} bit/s after subtracting the configured {configuredAudioBitrate.Value} bit/s audio stream from the {Math.Round(containerBitrate):F0} bit/s container rate. This is below 50% of the requested {requestedBitrate} bit/s; VideoToolbox treats the bitrate as a target rather than a guaranteed floor."
+            );
         }
 
         return FormattableString.Invariant(
-            $"AVFoundation produced an average container bitrate of {Math.Round(containerBitrate):F0} bit/s, below 50% of the requested {requestedBitrate} bit/s. This container-wide approximation includes audio and muxing overhead because the audio stream bitrate is not known; VideoToolbox treats the bitrate as a target rather than a guaranteed floor.");
+            $"AVFoundation produced an average container bitrate of {Math.Round(containerBitrate):F0} bit/s, below 50% of the requested {requestedBitrate} bit/s. This container-wide approximation includes audio and muxing overhead because the audio stream bitrate is not known; VideoToolbox treats the bitrate as a target rather than a guaranteed floor."
+        );
     }
 
     // Reads back what was written: lossy encoding can raise the true peak above the mix's.
     private AudioLoudnessReadings? MeasureExportedAudio(
-        string outputPath, List<string> warnings, CancellationToken cancellationToken)
+        string outputPath,
+        List<string> warnings,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
             return AudioLoudnessReadings.From(
-                _loudnessAnalyzer.AnalyzeFile(outputPath, new AudioLoudnessOptions(), cancellationToken).Overall);
+                _loudnessAnalyzer.AnalyzeFile(outputPath, new AudioLoudnessOptions(), cancellationToken).Overall
+            );
         }
         catch (Exception ex)
         {
             // The export is already in place, so it succeeds without the readings, also when it is cancelled here.
             s_logger.LogWarning(ex, "The exported audio could not be measured.");
-            warnings.Add("The exported audio could not be measured, so the result has no audioIntegratedLufs and audioTruePeakDbtp.");
+            warnings.Add(
+                "The exported audio could not be measured, so the result has no audioIntegratedLufs and audioTruePeakDbtp."
+            );
             return null;
         }
     }

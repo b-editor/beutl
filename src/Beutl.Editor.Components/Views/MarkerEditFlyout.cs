@@ -55,10 +55,7 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
         _nameBox = new TextBox();
         _nameBox.TextChanged += (_, _) => RaiseValuesChanged();
 
-        _colorButton = new SimpleColorPickerButton
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
+        _colorButton = new SimpleColorPickerButton { HorizontalAlignment = HorizontalAlignment.Stretch };
         _colorButton.ColorConfirmed += (_, _) => RaiseValuesChanged();
 
         _noteBox = new TextBox
@@ -116,20 +113,21 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
         return pfp;
     }
 
-    private static Button CreateButton(Icon icon, string text) => new()
-    {
-        Content = new StackPanel
+    private static Button CreateButton(Icon icon, string text) =>
+        new()
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            Children =
+            Content = new StackPanel
             {
-                new FluentIcon { Icon = icon, FontSize = 14 },
-                new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center },
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children =
+                {
+                    new FluentIcon { Icon = icon, FontSize = 14 },
+                    new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center },
+                },
             },
-        },
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-    };
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
 
     protected override void OnOpening(CancelEventArgs args)
     {

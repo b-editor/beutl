@@ -1,5 +1,4 @@
 ﻿using System.Reflection;
-
 using BenchmarkDotNet.Columns;
 using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Diagnosers;
@@ -7,7 +6,6 @@ using BenchmarkDotNet.Engines;
 using BenchmarkDotNet.Exporters.Json;
 using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Loggers;
-
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Requests;
 
@@ -31,7 +29,6 @@ internal sealed class RenderPipelineBenchmarkConfig : ManualConfig
     /// </remarks>
     public const string FusionModeEnvironmentVariable = "BEUTL_RENDER_BENCHMARK_FUSION_MODE";
 
-
     public const int SetupWarmupFrameCount = 5;
 
     public const int BenchmarkWarmupCount = 3;
@@ -53,15 +50,16 @@ internal sealed class RenderPipelineBenchmarkConfig : ManualConfig
 
     public RenderPipelineBenchmarkConfig()
     {
-        AddJob(Job.Default
-            .WithId(BenchmarkJobId)
-            .WithStrategy(RunStrategy.Monitoring)
-            .WithLaunchCount(BenchmarkLaunchCount)
-            .WithWarmupCount(BenchmarkWarmupCount)
-            .WithIterationCount(BenchmarkIterationCount)
-            .WithInvocationCount(BenchmarkInvocationCount)
-            .WithUnrollFactor(BenchmarkUnrollFactor)
-            .WithArguments(CreateSkiaSharpArguments()));
+        AddJob(
+            Job.Default.WithId(BenchmarkJobId)
+                .WithStrategy(RunStrategy.Monitoring)
+                .WithLaunchCount(BenchmarkLaunchCount)
+                .WithWarmupCount(BenchmarkWarmupCount)
+                .WithIterationCount(BenchmarkIterationCount)
+                .WithInvocationCount(BenchmarkInvocationCount)
+                .WithUnrollFactor(BenchmarkUnrollFactor)
+                .WithArguments(CreateSkiaSharpArguments())
+        );
         AddDiagnoser(MemoryDiagnoser.Default);
         AddColumnProvider(DefaultColumnProviders.Instance);
         AddLogger(ConsoleLogger.Default);
@@ -81,7 +79,8 @@ internal sealed class RenderPipelineBenchmarkConfig : ManualConfig
                 : Path.GetFullPath("BenchmarkDotNet.Artifacts");
             Environment.SetEnvironmentVariable(
                 CountersPathEnvironmentVariable,
-                Path.Combine(root, "render-pipeline-counters"));
+                Path.Combine(root, "render-pipeline-counters")
+            );
         }
     }
 
@@ -102,11 +101,12 @@ internal sealed class RenderPipelineBenchmarkConfig : ManualConfig
         ];
     }
 
-    private static string GetMetadata(string key)
-        => typeof(RenderPipelineBenchmarkConfig).Assembly
-               .GetCustomAttributes<AssemblyMetadataAttribute>()
-               .SingleOrDefault(attribute => attribute.Key == key)?.Value
-           ?? throw new InvalidOperationException($"Beutl.Benchmarks was built without its {key} metadata.");
+    private static string GetMetadata(string key) =>
+        typeof(RenderPipelineBenchmarkConfig)
+            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .SingleOrDefault(attribute => attribute.Key == key)
+            ?.Value
+        ?? throw new InvalidOperationException($"Beutl.Benchmarks was built without its {key} metadata.");
 
     /// <summary>The fusion mode this process measures, defaulting to the production <c>Enabled</c>.</summary>
     public static FusionMode GetFusionMode()
@@ -117,7 +117,8 @@ internal sealed class RenderPipelineBenchmarkConfig : ManualConfig
         return Enum.TryParse(value, ignoreCase: true, out FusionMode mode) && Enum.IsDefined(mode)
             ? mode
             : throw new InvalidOperationException(
-                $"{FusionModeEnvironmentVariable} must be 'Enabled' or 'Disabled', not '{value}'.");
+                $"{FusionModeEnvironmentVariable} must be 'Enabled' or 'Disabled', not '{value}'."
+            );
     }
 
     public static string GetCountersPath()
@@ -126,6 +127,7 @@ internal sealed class RenderPipelineBenchmarkConfig : ManualConfig
         return !string.IsNullOrWhiteSpace(value)
             ? Path.GetFullPath(value)
             : throw new InvalidOperationException(
-                $"{CountersPathEnvironmentVariable} was not initialized by the benchmark configuration.");
+                $"{CountersPathEnvironmentVariable} was not initialized by the benchmark configuration."
+            );
     }
 }

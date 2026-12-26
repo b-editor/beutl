@@ -89,31 +89,40 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
 
     public ReactivePropertySlim<bool> HasResults { get; } = new();
 
-    private void OnGesturesChanged(object? sender, EventArgs e)
-        => Dispatcher.UIThread.Post(Refresh);
+    private void OnGesturesChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(Refresh);
 
     private void Refresh()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
 
         var expanded = _allGroups.ToDictionary(group => group.Extension.GetType(), group => group.IsExpanded);
-        _allGroups = _commandManager.GetDefinitions()
+        _allGroups = _commandManager
+            .GetDefinitions()
             .Where(entry => entry.Definition.RunsFromKeys)
             .GroupBy(entry => entry.ExtensionType)
             .Select(entries =>
             {
-                var extension = _extensionProvider.AllExtensions.FirstOrDefault(extension => extension.GetType() == entries.Key);
+                var extension = _extensionProvider.AllExtensions.FirstOrDefault(extension =>
+                    extension.GetType() == entries.Key
+                );
                 if (extension is null)
                     return null;
 
-                return new KeyMapSettingsGroup(extension, entries.SelectMany(entry =>
-                    {
-                        int slots = Math.Max(1, ContextCommandManager.CurrentGestures(entry).Count());
-                        return Enumerable.Range(0, slots)
-                            .Select(index => new KeyMapSettingsItem(entry, _commandManager, index));
-                    }).ToArray())
+                return new KeyMapSettingsGroup(
+                    extension,
+                    entries
+                        .SelectMany(entry =>
+                        {
+                            int slots = Math.Max(1, ContextCommandManager.CurrentGestures(entry).Count());
+                            return Enumerable
+                                .Range(0, slots)
+                                .Select(index => new KeyMapSettingsItem(entry, _commandManager, index));
+                        })
+                        .ToArray()
+                )
                 {
-                    IsExpanded = expanded.GetValueOrDefault(entries.Key) ?? new(false)
+                    IsExpanded = expanded.GetValueOrDefault(entries.Key) ?? new(false),
                 };
             })
             .OfType<KeyMapSettingsGroup>()
@@ -129,7 +138,8 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
     {
         // Two bindings only compete on the same extension and command context. Use Matches
         // for equivalences such as the keypad Add key and OemPlus.
-        var boundItems = items.Where(item => item.KeyGesture.Value is not null)
+        var boundItems = items
+            .Where(item => item.KeyGesture.Value is not null)
             .GroupBy(item => (item.Command.Definition.KeyboardContextType, item.KeyGesture.Value!.KeyModifiers));
 
         foreach (var scope in boundItems)
@@ -140,9 +150,14 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
                 var input = new KeyEventArgs { Key = gesture.Key, KeyModifiers = gesture.KeyModifiers };
                 string? exclusiveGroup = item.Command.Definition.ExclusiveKeyboardGroup;
                 string[] conflicts = scope
-                    .Where(other => other.Command != item.Command && other.KeyGesture.Value!.Matches(input)
-                        && (exclusiveGroup is null || other.Command.Definition.ExclusiveKeyboardGroup != exclusiveGroup))
-                    .Select(other => other.CommandName).Distinct().ToArray();
+                    .Where(other =>
+                        other.Command != item.Command
+                        && other.KeyGesture.Value!.Matches(input)
+                        && (exclusiveGroup is null || other.Command.Definition.ExclusiveKeyboardGroup != exclusiveGroup)
+                    )
+                    .Select(other => other.CommandName)
+                    .Distinct()
+                    .ToArray();
                 if (conflicts.Length > 0)
                     item.ConflictMessage = string.Format(SettingsStrings.Keymap_Conflict, string.Join(", ", conflicts));
             }
@@ -160,10 +175,19 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
             {
                 var matches = words.Match(group.Extension.DisplayName)
                     ? group.Items
-                    : group.Items.Where(item => words.Match(group.Extension.DisplayName, item.CommandName,
-                        item.Command.Definition.Id, item.Command.Definition.Description,
-                        item.KeyGesture.Value?.ToString())).ToArray();
-                if (matches.Length == 0) continue;
+                    : group
+                        .Items.Where(item =>
+                            words.Match(
+                                group.Extension.DisplayName,
+                                item.CommandName,
+                                item.Command.Definition.Id,
+                                item.Command.Definition.Description,
+                                item.KeyGesture.Value?.ToString()
+                            )
+                        )
+                        .ToArray();
+                if (matches.Length == 0)
+                    continue;
 
                 result = new KeyMapSettingsGroup(group.Extension, matches) { IsExpanded = new(true) };
             }
@@ -171,7 +195,8 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
             var seenCommands = new HashSet<ContextCommandEntry>();
             foreach (KeyMapSettingsItem item in result.Items)
             {
-                item.ShowReset.Value = seenCommands.Add(item.Command)
+                item.ShowReset.Value =
+                    seenCommands.Add(item.Command)
                     && _commandManager.HasCustomKeyGestures(item.Command, ContextCommandManager.CurrentPlatform);
             }
             visible.Add(result);
@@ -183,7 +208,8 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         _commandManager.GesturesChanged -= OnGesturesChanged;
         _searchSubscription.Dispose();

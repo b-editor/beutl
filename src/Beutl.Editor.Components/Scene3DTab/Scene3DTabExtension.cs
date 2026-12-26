@@ -22,6 +22,7 @@ public sealed class Scene3DTabExtension : ToolTabExtension
     public override DockAnchor DefaultAnchor => DockAnchor.Left;
     public override bool OpenByDefault => false;
     public override int DefaultOrder => 2;
+
     public override FAIconSource? GetIcon() => new FluentIconSource { Icon = Icon.CubeTree };
 
     public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
@@ -32,10 +33,10 @@ public sealed class Scene3DTabExtension : ToolTabExtension
 
     public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
     {
-        context = editorContext.Object is Scene scene
-            && editorContext.GetService<IScene3DTabHost>() is { } host
-            ? new Scene3DTabViewModel(editorContext, scene, host)
-            : null;
+        context =
+            editorContext.Object is Scene scene && editorContext.GetService<IScene3DTabHost>() is { } host
+                ? new Scene3DTabViewModel(editorContext, scene, host)
+                : null;
         return context is not null;
     }
 }

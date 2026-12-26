@@ -75,7 +75,8 @@ internal static class TestGpu
                         null,
                         null,
                         "GraphicsContextFactory.GetOrCreateShared returned null, so no Vulkan driver (SwiftShader, "
-                        + "MoltenVK or a GPU's) could be initialized.");
+                            + "MoltenVK or a GPU's) could be initialized."
+                    );
                 }
 
                 if (!context.Supports3DRendering)
@@ -89,7 +90,8 @@ internal static class TestGpu
             return new SharedDevice(
                 null,
                 null,
-                $"initializing the shared graphics context threw {ex.GetType().Name}: {ex.Message}");
+                $"initializing the shared graphics context threw {ex.GetType().Name}: {ex.Message}"
+            );
         }
     }
 
@@ -110,5 +112,6 @@ internal static class TestGpu
     private sealed record SharedDevice(
         IGraphicsContext? Context,
         GraphicsDeviceInfo? Device,
-        string? UnavailableReason);
+        string? UnavailableReason
+    );
 }

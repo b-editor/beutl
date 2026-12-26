@@ -62,7 +62,13 @@ public sealed partial class TorusMesh : Mesh
     /// V runs around the tube from the back, over the outer rim to the front and through the hole.
     /// </remarks>
     public static void GenerateTorus(
-        float radius, float tubeRadius, int segments, int tubeSegments, out Vertex3D[] vertices, out uint[] indices)
+        float radius,
+        float tubeRadius,
+        int segments,
+        int tubeSegments,
+        out Vertex3D[] vertices,
+        out uint[] indices
+    )
     {
         segments = Math.Max(segments, 3);
         tubeSegments = Math.Max(tubeSegments, 3);
@@ -82,11 +88,14 @@ public sealed partial class TorusMesh : Mesh
                 (float sin, float cos) = ring[i];
                 // From the center toward the tube's middle; the bottom of the ring at U = 0.
                 var outward = new Vector3(-sin, -cos, 0);
-                vertexList.Add(new Vertex3D(
-                    ((radius + (tubeRadius * cosTube)) * outward) + new Vector3(0, 0, tubeRadius * sinTube),
-                    (cosTube * outward) + new Vector3(0, 0, sinTube),
-                    new Vector2((float)i / segments, v),
-                    new Vector4(-cos, sin, 0, 1)));
+                vertexList.Add(
+                    new Vertex3D(
+                        ((radius + (tubeRadius * cosTube)) * outward) + new Vector3(0, 0, tubeRadius * sinTube),
+                        (cosTube * outward) + new Vector3(0, 0, sinTube),
+                        new Vector2((float)i / segments, v),
+                        new Vector4(-cos, sin, 0, 1)
+                    )
+                );
             }
         }
 

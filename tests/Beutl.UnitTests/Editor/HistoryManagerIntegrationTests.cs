@@ -230,11 +230,14 @@ public class HistoryManagerIntegrationTests
         _root.StringValue.Value = "Initial";
         _historyManager.Commit("Set initial");
 
-        _historyManager.ExecuteInTransaction(() =>
-        {
-            _root.IntValue.Value = 100;
-            _root.StringValue.Value = "Modified";
-        }, "Transaction");
+        _historyManager.ExecuteInTransaction(
+            () =>
+            {
+                _root.IntValue.Value = 100;
+                _root.StringValue.Value = "Modified";
+            },
+            "Transaction"
+        );
 
         Assert.Multiple(() =>
         {
@@ -258,11 +261,14 @@ public class HistoryManagerIntegrationTests
 
         Assert.Throws<InvalidOperationException>(() =>
         {
-            _historyManager.ExecuteInTransaction(() =>
-            {
-                _root.IntValue.Value = 100;
-                throw new InvalidOperationException("Test exception");
-            }, "Transaction");
+            _historyManager.ExecuteInTransaction(
+                () =>
+                {
+                    _root.IntValue.Value = 100;
+                    throw new InvalidOperationException("Test exception");
+                },
+                "Transaction"
+            );
         });
 
         Assert.That(_root.IntValue.Value, Is.EqualTo(0));
@@ -706,7 +712,10 @@ public class HistoryManagerIntegrationTests
 
         // Undo
         Assert.That(harness.History.Undo(), Is.True);
-        Assert.That(modelWithList.Items.Value.Select(item => item.Value.Value), Is.EqualTo(new[] { "Item1", "Item2", "Item3" }));
+        Assert.That(
+            modelWithList.Items.Value.Select(item => item.Value.Value),
+            Is.EqualTo(new[] { "Item1", "Item2", "Item3" })
+        );
 
         // Redo
         Assert.That(harness.History.Redo(), Is.True);
@@ -728,12 +737,15 @@ public class HistoryManagerIntegrationTests
         using var harness = new HistoryHarness(modelWithList);
 
         // Item2 is cleared and added back
-        harness.History.ExecuteInTransaction(() =>
-        {
-            modelWithList.Items.Value.Clear();
-            modelWithList.Items.Value.Add(item2);
-            modelWithList.Items.Value.Add(item3);
-        }, "Rebuild items");
+        harness.History.ExecuteInTransaction(
+            () =>
+            {
+                modelWithList.Items.Value.Clear();
+                modelWithList.Items.Value.Add(item2);
+                modelWithList.Items.Value.Add(item3);
+            },
+            "Rebuild items"
+        );
 
         Assert.That(modelWithList.Items.Value, Is.EqualTo(new[] { item2, item3 }));
 
@@ -758,12 +770,17 @@ public class HistoryManagerIntegrationTests
 
         using var harness = new HistoryHarness(modelWithList);
 
-        Assert.Throws<InvalidOperationException>(() => harness.History.ExecuteInTransaction(() =>
-        {
-            modelWithList.Items.Value.Clear();
-            modelWithList.Items.Value.Add(new TestItem { Value = { Value = "Item3" } });
-            throw new InvalidOperationException("Injected failure.");
-        }, "Rebuild items"));
+        Assert.Throws<InvalidOperationException>(() =>
+            harness.History.ExecuteInTransaction(
+                () =>
+                {
+                    modelWithList.Items.Value.Clear();
+                    modelWithList.Items.Value.Add(new TestItem { Value = { Value = "Item3" } });
+                    throw new InvalidOperationException("Injected failure.");
+                },
+                "Rebuild items"
+            )
+        );
 
         // The rollback reverts the Clear as well as the Add
         Assert.That(modelWithList.Items.Value, Is.EqualTo(new[] { item1, item2 }));

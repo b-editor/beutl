@@ -20,8 +20,11 @@ public sealed class EditorClockMaximumTimeTests
         for (int i = elements.Length - 1; i >= 0; i--)
             elements[i].Length.Value = MediaTime.Zero;
         Assert.That(clock.MaximumTime.Value, Is.EqualTo(MediaTime.Zero));
-        TestContext.Out.WriteLine($"Shorten 20000 clips (sharedEnd={sharedEnd}): {watch.Elapsed.TotalMilliseconds:F1} ms");
-        foreach (Element element in elements) element.Length.Value = MediaTime.FromSeconds(10);
+        TestContext.Out.WriteLine(
+            $"Shorten 20000 clips (sharedEnd={sharedEnd}): {watch.Elapsed.TotalMilliseconds:F1} ms"
+        );
+        foreach (Element element in elements)
+            element.Length.Value = MediaTime.FromSeconds(10);
         Assert.That(clock.MaximumTime.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
         scene.Children.Clear();
         Assert.That(clock.MaximumTime.Value, Is.EqualTo(MediaTime.Zero));
@@ -113,6 +116,6 @@ public sealed class EditorClockMaximumTimeTests
         Assert.That(clock.MaximumTime.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
     }
 
-    private static Element Clip(int endSeconds)
-        => new() { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(endSeconds) } };
+    private static Element Clip(int endSeconds) =>
+        new() { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromSeconds(endSeconds) } };
 }

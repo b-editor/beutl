@@ -21,10 +21,7 @@ internal sealed class NestedRenderTargetBinding : IDisposable
 
     public bool IsDisposed => _state == NestedRenderTargetBindingState.Disposed;
 
-    public void Stage(
-        RenderTargetLease lease,
-        Rect logicalBounds,
-        float density)
+    public void Stage(RenderTargetLease lease, Rect logicalBounds, float density)
     {
         ArgumentNullException.ThrowIfNull(lease);
         ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -39,7 +36,8 @@ internal sealed class NestedRenderTargetBinding : IDisposable
         {
             throw new ArgumentException(
                 "The nested target lease does not match the declared logical bounds and density.",
-                nameof(lease));
+                nameof(lease)
+            );
         }
 
         _lease = lease;
@@ -81,12 +79,14 @@ internal sealed class NestedRenderTargetBinding : IDisposable
         if (LogicalBounds != expectedLogicalBounds)
         {
             throw new InvalidOperationException(
-                "The prepared nested target does not match the texture source's logical domain.");
+                "The prepared nested target does not match the texture source's logical domain."
+            );
         }
         if (Density != expectedDensity)
         {
             throw new InvalidOperationException(
-                "The prepared nested target density does not match the consuming 3D surface density.");
+                "The prepared nested target density does not match the consuming 3D surface density."
+            );
         }
 
         return _lease.Target.Texture;

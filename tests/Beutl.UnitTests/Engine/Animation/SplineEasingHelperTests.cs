@@ -30,7 +30,8 @@ public class SplineEasingHelperTests
                 Assert.That(
                     splitValue + (right.Ease((x - t) / (1 - t)) * (1 - splitValue)),
                     Is.EqualTo(src.Ease(x)).Within(2e-3),
-                    $"right at {x}");
+                    $"right at {x}"
+                );
             }
         });
     }
@@ -47,8 +48,12 @@ public class SplineEasingHelperTests
     public void Remove_NonNumberType_FallsBackToRemoveAt()
     {
         var animation = new KeyFrameAnimation<bool>();
-        animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(0) }, Value = { Value = false } });
-        animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = true } });
+        animation.KeyFrames.Add(
+            new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(0) }, Value = { Value = false } }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = true } }
+        );
 
         SplineEasingHelper.Remove(animation, 1);
 
@@ -60,7 +65,9 @@ public class SplineEasingHelperTests
     {
         var animation = new KeyFrameAnimation<bool>();
         var kf = new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = true } };
-        animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(0) }, Value = { Value = false } });
+        animation.KeyFrames.Add(
+            new KeyFrame<bool> { KeyTime = { Value = MediaTime.FromSeconds(0) }, Value = { Value = false } }
+        );
         animation.KeyFrames.Add(kf);
 
         SplineEasingHelper.Move(animation, kf, MediaTime.FromSeconds(2));
@@ -73,7 +80,8 @@ public class SplineEasingHelperTests
     {
         WeakReference type = CollectibleTypes.Use(static valueType =>
         {
-            var animation = (IKeyFrameAnimation)Activator.CreateInstance(typeof(KeyFrameAnimation<>).MakeGenericType(valueType))!;
+            var animation = (IKeyFrameAnimation)
+                Activator.CreateInstance(typeof(KeyFrameAnimation<>).MakeGenericType(valueType))!;
             var keyFrame = (IKeyFrame)Activator.CreateInstance(typeof(KeyFrame<>).MakeGenericType(valueType))!;
             animation.KeyFrames.Add(keyFrame);
             SplineEasingHelper.Move(animation, keyFrame, keyFrame.KeyTime.Value);

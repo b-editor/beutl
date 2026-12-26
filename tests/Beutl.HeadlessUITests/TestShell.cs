@@ -21,19 +21,24 @@ internal static class TestShell
 
     public static Beutl.Services.LibraryService Library => ((TestApp)Application.Current!).Library;
 
-    public static Beutl.Configuration.GlobalConfiguration Configuration => ((TestApp)Application.Current!).Configuration;
+    public static Beutl.Configuration.GlobalConfiguration Configuration =>
+        ((TestApp)Application.Current!).Configuration;
 
     public static DecoderRegistry Decoders => ((TestApp)Application.Current!).Decoders;
 
-    public static Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService Thumbnails => (Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService)MainViewModel.AppServices.GetService(typeof(Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService))!;
+    public static Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService Thumbnails =>
+        (Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService)
+            MainViewModel.AppServices.GetService(
+                typeof(Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService)
+            )!;
 
     public static RuntimeComponentManager Components => ((TestApp)Application.Current!).Components;
 
     public static Beutl.Media.FontManager FontManager => ((TestApp)Application.Current!).Fonts;
 
     // What an editor registers for drawing: the shell's fonts, decoders and settings.
-    public static SceneRenderServices CreateRenderServices()
-        => new(FontManager, Decoders, Configuration.EditorConfig, Configuration.ProxyStoreConfig);
+    public static SceneRenderServices CreateRenderServices() =>
+        new(FontManager, Decoders, Configuration.EditorConfig, Configuration.ProxyStoreConfig);
 
     public static NotificationCapture Notifications => ((TestApp)Application.Current!).Notifications;
 
@@ -52,7 +57,8 @@ internal static class TestShell
 
     public static ExtensionProvider Extensions => MainViewModel.ExtensionProvider;
 
-    public static void EnsureDecoder<T>() where T : IDecoderInfo, new()
+    public static void EnsureDecoder<T>()
+        where T : IDecoderInfo, new()
     {
         var decoders = Decoders;
         lock (decoders.RegistrationLock)
@@ -62,10 +68,11 @@ internal static class TestShell
         }
     }
 
-    public static EditorServiceRegistry CreateEditorServices() => new EditorServiceRegistry()
-        .Add<INotificationService>(() => Notifications)
-        .Add(() => FontManager)
-        .Add(() => Decoders);
+    public static EditorServiceRegistry CreateEditorServices() =>
+        new EditorServiceRegistry()
+            .Add<INotificationService>(() => Notifications)
+            .Add(() => FontManager)
+            .Add(() => Decoders);
 
     public static Moq.Mock<IEditorContext> CreateEditorContextMock()
     {
@@ -76,7 +83,9 @@ internal static class TestShell
         context.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
         context.Setup(x => x.GetService(typeof(Beutl.Services.LibraryService))).Returns(Library);
         context.Setup(x => x.GetService(typeof(ObjectTemplateService))).Returns(Templates);
-        context.Setup(x => x.GetService(typeof(Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService))).Returns(Thumbnails);
+        context
+            .Setup(x => x.GetService(typeof(Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService)))
+            .Returns(Thumbnails);
         return context;
     }
 
@@ -88,10 +97,11 @@ internal static class TestShell
 
     // Waits until the auto-saves queued by the editor's changes have finished, so a test can read the files once
     // without an earlier save landing in between and replacing them.
-    public static Task WaitForAutoSavesAsync(EditViewModel editor)
-        => HeadlessTestHelpers.WaitUntilAsync(
+    public static Task WaitForAutoSavesAsync(EditViewModel editor) =>
+        HeadlessTestHelpers.WaitUntilAsync(
             () => editor.Workspace.Activity.CountOf(SessionActivityKind.AutoSave) == 0,
-            message: "The editor's auto-saves did not finish.");
+            message: "The editor's auto-saves did not finish."
+        );
 
     // A new folder under BEUTL_HOME.
     public static string NewWorkspace(string name)
@@ -104,7 +114,9 @@ internal static class TestShell
     // Creates a project named after its NewWorkspace folder.
     public static async Task<Project> CreateProjectAsync(string name, int width = 640, int height = 480)
     {
-        Project project = (await Project.CreateProject(width, height, new Rational(30), 44100, name, NewWorkspace(name)))!;
+        Project project = (
+            await Project.CreateProject(width, height, new Rational(30), 44100, name, NewWorkspace(name))
+        )!;
         HeadlessTestHelpers.Settle();
         return project;
     }
@@ -121,14 +133,22 @@ internal static class TestShell
     // Resets the shell unless reset is false, creates a project in a new folder under BEUTL_HOME and opens
     // its scene, after giving the scene the duration when one is given.
     public static async Task<(Project Project, Scene Scene, EditViewModel Editor)> OpenNewSceneAsync(
-        string name, int width = 640, int height = 480, int frameRate = 30, int sampleRate = 44100,
-        MediaTime? duration = null, bool reset = true)
+        string name,
+        int width = 640,
+        int height = 480,
+        int frameRate = 30,
+        int sampleRate = 44100,
+        MediaTime? duration = null,
+        bool reset = true
+    )
     {
         if (reset)
             await TestReset.ResetShellAsync();
         string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(location);
-        Project project = (await Project.CreateProject(width, height, new Rational(frameRate), sampleRate, name, location))!;
+        Project project = (
+            await Project.CreateProject(width, height, new Rational(frameRate), sampleRate, name, location)
+        )!;
         Scene scene = project.Items.OfType<Scene>().Single();
         if (duration is { } length)
             scene.Duration.Value = length;
@@ -151,12 +171,18 @@ internal static class TestShell
 
     // Adds an element that holds what create returns to the editor's scene.
     public static async Task<ElementAddResult> AddElementAsync(
-        EditViewModel editor, Func<EngineObject> create, MediaTime start, MediaTime length, int layer = 0)
+        EditViewModel editor,
+        Func<EngineObject> create,
+        MediaTime start,
+        MediaTime length,
+        int layer = 0
+    )
     {
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         ElementAddResult result = await adder.AddAsync(
             [new ElementDescription(start, length, layer, new ElementSource.EngineObject(create))],
-            CancellationToken.None);
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
         return result;
     }

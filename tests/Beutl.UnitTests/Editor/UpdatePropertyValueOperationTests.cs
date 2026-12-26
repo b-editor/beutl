@@ -23,7 +23,7 @@ public class UpdatePropertyValueOperationTests
     {
         return new UpdatePropertyValueOperation<T>(obj, propertyPath, newValue, oldValue)
         {
-            SequenceNumber = _sequenceGenerator.GetNext()
+            SequenceNumber = _sequenceGenerator.GetNext(),
         };
     }
 
@@ -456,6 +456,7 @@ public class UpdatePropertyValueOperationTests
     private class TestChangeOperation : ChangeOperation
     {
         public override void Apply() { }
+
         public override void Revert() { }
     }
 

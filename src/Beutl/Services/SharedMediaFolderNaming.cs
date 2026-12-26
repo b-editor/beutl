@@ -22,9 +22,7 @@ internal static class SharedMediaFolderNaming
         for (int suffix = 2; folders.ContainsKey(name); suffix++)
         {
             string tail = $" {suffix}";
-            name = baseName.Length + tail.Length <= 255
-                ? baseName + tail
-                : baseName[..(255 - tail.Length)] + tail;
+            name = baseName.Length + tail.Length <= 255 ? baseName + tail : baseName[..(255 - tail.Length)] + tail;
         }
 
         folders[name] = path;
@@ -42,8 +40,8 @@ internal static class SharedMediaFolderNaming
         folders[name] = Normalize(folderPath);
     }
 
-    internal static string Normalize(string folderPath)
-        => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath));
+    internal static string Normalize(string folderPath) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath));
 
     internal static string SanitizeName(string name)
     {

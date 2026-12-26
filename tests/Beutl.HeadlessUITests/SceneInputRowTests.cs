@@ -71,9 +71,15 @@ public sealed class SceneInputRowTests
 
         Control linkedControl = await ScrollToEditorAsync(view, source.Opacity);
         PropertyEditorMenu linkedMenu = MenuOf(linkedControl);
-        FluentIcon icon = linkedMenu.GetVisualDescendants().OfType<FluentIcon>()
+        FluentIcon icon = linkedMenu
+            .GetVisualDescendants()
+            .OfType<FluentIcon>()
             .Single(candidate => candidate.Name == "symbolIcon");
-        string expectedTip = string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToSceneInput, input.Name.Value);
+        string expectedTip = string.Format(
+            CultureInfo.CurrentCulture,
+            MessageStrings.LinkedToSceneInput,
+            input.Name.Value
+        );
         Assert.Multiple(() =>
         {
             Assert.That(icon.Classes.Contains("linked"), Is.True);
@@ -83,8 +89,10 @@ public sealed class SceneInputRowTests
         input.Name.Value = "Renamed input";
         HeadlessTestHelpers.Settle();
         Control renamedControl = await ScrollToEditorAsync(view, source.Opacity);
-        Assert.That(ToolTip.GetTip(MenuOf(renamedControl)) as string, Does.Contain(string.Format(
-            CultureInfo.CurrentCulture, MessageStrings.LinkedToSceneInput, "Renamed input")));
+        Assert.That(
+            ToolTip.GetTip(MenuOf(renamedControl)) as string,
+            Does.Contain(string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToSceneInput, "Renamed input"))
+        );
 
         var holder = (RectShape)input.Holder.Value!;
         await TypeNumberAsync(window, (PropertyEditor)renamedControl, "42");
@@ -125,8 +133,10 @@ public sealed class SceneInputRowTests
         item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
         HeadlessTestHelpers.Settle();
-        Assert.That(((IReferenceExpression)target.Opacity.Expression!).ObjectId,
-            Is.EqualTo(input.Holder.Value!.Id.Value));
+        Assert.That(
+            ((IReferenceExpression)target.Opacity.Expression!).ObjectId,
+            Is.EqualTo(input.Holder.Value!.Id.Value)
+        );
 
         var holder = (RectShape)input.Holder.Value!;
         editor.GetRequiredService<IEditorSelection>().Select(host.SourceElement);
@@ -158,8 +168,10 @@ public sealed class SceneInputRowTests
         Assert.Multiple(() =>
         {
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before));
-            Assert.That(((IReferenceExpression)target.Opacity.Expression!).ObjectId,
-                Is.EqualTo(input.Holder.Value!.Id.Value));
+            Assert.That(
+                ((IReferenceExpression)target.Opacity.Expression!).ObjectId,
+                Is.EqualTo(input.Holder.Value!.Id.Value)
+            );
         });
     }
 
@@ -176,9 +188,11 @@ public sealed class SceneInputRowTests
 
         Control displayed = await ScrollToEditorAsync(view, source.Opacity);
         FAMenuFlyout flyout = OpenMenu(MenuOf(displayed));
-        FAMenuFlyoutItem edit = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem edit = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "editExpressionItem");
-        FAMenuFlyoutItem remove = flyout.Items.OfType<FAMenuFlyoutItem>()
+        FAMenuFlyoutItem remove = flyout
+            .Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "removeExpressionItem");
         FAMenuFlyoutItem unlink = UnlinkItem(flyout);
         Assert.Multiple(() =>
@@ -232,8 +246,10 @@ public sealed class SceneInputRowTests
         Assert.Multiple(() =>
         {
             Assert.That(linkedVector.IsEffectivelyVisible, Is.True, "It stays one row.");
-            Assert.That(view.GetVisualDescendants().OfType<Vector2Editor<float>>()
-                .Count(editor => editor.IsEffectivelyVisible), Is.EqualTo(1));
+            Assert.That(
+                view.GetVisualDescendants().OfType<Vector2Editor<float>>().Count(editor => editor.IsEffectivelyVisible),
+                Is.EqualTo(1)
+            );
         });
         await TypeComponentAsync(window, linkedVector, "PART_InnerFirstTextBox", "42");
         Assert.That(holder.Width.Value, Is.EqualTo(42f));
@@ -253,12 +269,16 @@ public sealed class SceneInputRowTests
         item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
         HeadlessTestHelpers.Settle();
-        Assert.That(((IReferenceExpression)target.Width.Expression!).ObjectId,
-            Is.EqualTo(input.Holder.Value!.Id.Value));
+        Assert.That(
+            ((IReferenceExpression)target.Width.Expression!).ObjectId,
+            Is.EqualTo(input.Holder.Value!.Id.Value)
+        );
 
         Control targetLinkedSize = await ScrollToEditorAsync(view, target.Width);
-        Vector2Editor<float> targetVector = targetLinkedSize.GetVisualDescendants()
-            .OfType<Vector2Editor<float>>().Single();
+        Vector2Editor<float> targetVector = targetLinkedSize
+            .GetVisualDescendants()
+            .OfType<Vector2Editor<float>>()
+            .Single();
         await TypeComponentAsync(window, targetVector, "PART_InnerFirstTextBox", "55");
         Assert.That(holder.Width.Value, Is.EqualTo(55f));
 
@@ -304,8 +324,10 @@ public sealed class SceneInputRowTests
         PropertyPair holderPair = PropertyPair.Find(holder.Width)!;
         PropertyPair targetPair = PropertyPair.Find(target.Width)!;
         holderPair.SetKeepsSeparated(true);
-        await HeadlessTestHelpers.WaitUntilAsync(() => targetPair.IsSeparated.Value,
-            message: "The joined rows did not separate with the input's pair.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => targetPair.IsSeparated.Value,
+            message: "The joined rows did not separate with the input's pair."
+        );
         Assert.That(holderPair.IsSeparated.Value, Is.True);
 
         Control widthRow = await ScrollToEditorAsync(view, target.Width);
@@ -318,11 +340,15 @@ public sealed class SceneInputRowTests
         });
 
         holderPair.SetKeepsSeparated(false);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !targetPair.IsSeparated.Value,
-            message: "The joined rows did not join with the input's pair.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !targetPair.IsSeparated.Value,
+            message: "The joined rows did not join with the input's pair."
+        );
         Control joinedRow = await ScrollToEditorAsync(view, target.Width);
-        Assert.That(joinedRow.GetVisualDescendants().OfType<Vector2Editor<float>>()
-            .Single().IsEffectivelyVisible, Is.True);
+        Assert.That(
+            joinedRow.GetVisualDescendants().OfType<Vector2Editor<float>>().Single().IsEffectivelyVisible,
+            Is.True
+        );
     }
 
     [AvaloniaTest]
@@ -351,8 +377,10 @@ public sealed class SceneInputRowTests
 
         IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
         selection.SelectedElements.Add(targetElement);
-        await HeadlessTestHelpers.WaitUntilAsync(() => host.Tab.MultipleElements.Value != null,
-            message: "The multiple-element view did not open.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => host.Tab.MultipleElements.Value != null,
+            message: "The multiple-element view did not open."
+        );
         HeadlessTestHelpers.Settle();
         var copy = (RectShape)host.Tab.DisplayedElement.Value!.Objects[0];
         Control copyRow = await ScrollToEditorAsync(view, copy.Opacity);
@@ -371,11 +399,21 @@ public sealed class SceneInputRowTests
 
         var holder = (RectShape)input.Holder.Value!;
         var ownModel = new NumberEditorViewModel<float>(
-            (IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(holder.Opacity, holder));
-        ownModel.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(Scene), editor.Scene), (typeof(HistoryManager), editor.HistoryManager)));
+            (IPropertyAdapter<float>)PropertyAdapterFactory.CreateAdapter(holder.Opacity, holder)
+        );
+        ownModel.Accept(
+            new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(Scene), editor.Scene),
+                (typeof(HistoryManager), editor.HistoryManager)
+            )
+        );
         var menu = new PropertyEditorMenu { DataContext = ownModel };
-        var window = new Window { Content = menu, Width = 320, Height = 240 };
+        var window = new Window
+        {
+            Content = menu,
+            Width = 320,
+            Height = 240,
+        };
         try
         {
             window.Show();
@@ -400,11 +438,9 @@ public sealed class SceneInputRowTests
     [AvaloniaTest]
     public async Task Captures_show_the_scene_input_submenu_and_linked_rows_in_light_and_dark()
     {
-        foreach ((ThemeVariant theme, string name) in new[]
-                 {
-                     (ThemeVariant.Light, "light"),
-                     (ThemeVariant.Dark, "dark"),
-                 })
+        foreach (
+            (ThemeVariant theme, string name) in new[] { (ThemeVariant.Light, "light"), (ThemeVariant.Dark, "dark") }
+        )
         {
             using PanelHost host = await PanelHost.OpenAsync(theme);
             var (window, editor, element, holder, tab, view) = host;
@@ -420,12 +456,19 @@ public sealed class SceneInputRowTests
             Assert.Multiple(() =>
             {
                 Assert.That(submenu.IsVisible, Is.True);
-                Assert.That(InputItems(submenu).Select(item => item.Text), Is.EqualTo(new[] { "Number A", "Number B" }));
+                Assert.That(
+                    InputItems(submenu).Select(item => item.Text),
+                    Is.EqualTo(new[] { "Number A", "Number B" })
+                );
             });
             OpenSubmenu(submenu);
             Popup[] popups = [.. window.OpenedPopups.Where(popup => popup.Child is FAMenuFlyoutPresenter)];
             Assert.That(popups, Is.Not.Empty, "The submenu opens.");
-            HeadlessCapture.SaveIfRequested(popups[^1].Child!, nameof(SceneInputRowTests), $"{name}-scene-input-submenu");
+            HeadlessCapture.SaveIfRequested(
+                popups[^1].Child!,
+                nameof(SceneInputRowTests),
+                $"{name}-scene-input-submenu"
+            );
             flyout.Hide();
             HeadlessTestHelpers.Render(2);
 
@@ -440,32 +483,26 @@ public sealed class SceneInputRowTests
             {
                 Assert.That(numberRow.Bounds.Height, Is.EqualTo(height).Within(1));
                 Assert.That(sizeRow.Bounds.Height, Is.EqualTo(height).Within(1));
-                Assert.That(numberRow.TranslatePoint(new Point(0, 0), view)!.Value.X,
-                    Is.EqualTo(alignment).Within(1));
-                Assert.That(sizeRow.TranslatePoint(new Point(0, 0), view)!.Value.X,
-                    Is.EqualTo(alignment).Within(1));
+                Assert.That(numberRow.TranslatePoint(new Point(0, 0), view)!.Value.X, Is.EqualTo(alignment).Within(1));
+                Assert.That(sizeRow.TranslatePoint(new Point(0, 0), view)!.Value.X, Is.EqualTo(alignment).Within(1));
             });
             HeadlessCapture.SaveIfRequested(window, nameof(SceneInputRowTests), $"{name}-scene-input-rows");
         }
     }
 
-    private static FAMenuFlyoutSubItem SceneInputMenu(FAMenuFlyout menu)
-        => menu.Items.OfType<FAMenuFlyoutSubItem>()
-            .Single(item => item.Name == "linkToSceneInputMenu");
+    private static FAMenuFlyoutSubItem SceneInputMenu(FAMenuFlyout menu) =>
+        menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == "linkToSceneInputMenu");
 
-    private static FAMenuFlyoutItem UnlinkItem(FAMenuFlyout menu)
-        => menu.Items.OfType<FAMenuFlyoutItem>()
-            .Single(item => item.Name == "unlinkSceneInputItem");
+    private static FAMenuFlyoutItem UnlinkItem(FAMenuFlyout menu) =>
+        menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "unlinkSceneInputItem");
 
-    private static FAMenuFlyoutItem NewInputItem(FAMenuFlyoutSubItem submenu)
-        => submenu.Items.OfType<FAMenuFlyoutItem>()
-            .Single(item => item.Name == "newSceneInputItem");
+    private static FAMenuFlyoutItem NewInputItem(FAMenuFlyoutSubItem submenu) =>
+        submenu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "newSceneInputItem");
 
-    private static IEnumerable<FARadioMenuFlyoutItem> InputItems(FAMenuFlyoutSubItem submenu)
-        => submenu.Items.OfType<FARadioMenuFlyoutItem>();
+    private static IEnumerable<FARadioMenuFlyoutItem> InputItems(FAMenuFlyoutSubItem submenu) =>
+        submenu.Items.OfType<FARadioMenuFlyoutItem>();
 
-    private static async Task<SceneInput> CreateInputFromRowAsync(
-        EditViewModel editor, Visual view, IProperty property)
+    private static async Task<SceneInput> CreateInputFromRowAsync(EditViewModel editor, Visual view, IProperty property)
     {
         Control displayed = await ScrollToEditorAsync(view, property);
         FAMenuFlyout flyout = OpenMenu(MenuOf(displayed));
@@ -481,8 +518,7 @@ public sealed class SceneInputRowTests
         Control displayed = await ScrollToEditorAsync(view, property);
         FAMenuFlyout flyout = OpenMenu(MenuOf(displayed));
         FAMenuFlyoutSubItem submenu = SceneInputMenu(flyout);
-        FARadioMenuFlyoutItem item = InputItems(submenu)
-            .Single(candidate => ReferenceEquals(candidate.Tag, input));
+        FARadioMenuFlyoutItem item = InputItems(submenu).Single(candidate => ReferenceEquals(candidate.Tag, input));
         item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
         HeadlessTestHelpers.Settle();
@@ -509,8 +545,14 @@ public sealed class SceneInputRowTests
     private sealed class PanelHost : IDisposable
     {
         private PanelHost(
-            Project project, Window window, EditViewModel editor, Element element,
-            SceneInputRowHolder holder, ElementPropertyTabViewModel tab, ElementPropertyTabView view)
+            Project project,
+            Window window,
+            EditViewModel editor,
+            Element element,
+            SceneInputRowHolder holder,
+            ElementPropertyTabViewModel tab,
+            ElementPropertyTabView view
+        )
         {
             Project = project;
             Window = window;
@@ -531,8 +573,10 @@ public sealed class SceneInputRowTests
 
         public static async Task<PanelHost> OpenAsync(ThemeVariant theme)
         {
-            (Project project, Scene scene, EditViewModel editor) =
-                await TestShell.OpenNewSceneAsync("scene-input-rows", duration: MediaTime.FromSeconds(6));
+            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+                "scene-input-rows",
+                duration: MediaTime.FromSeconds(6)
+            );
             var holder = new SceneInputRowHolder();
             await TestShell.AddElementAsync(editor, () => holder, MediaTime.Zero, MediaTime.FromSeconds(5));
             Element element = scene.Children.Single();
@@ -543,8 +587,7 @@ public sealed class SceneInputRowTests
             SceneInput numberB = SceneInputOperations.Create(editor.Scene, [holder.Number], MediaTime.Zero);
             numberA.Name.Value = "Number A";
             numberB.Name.Value = "Number B";
-            SceneInput size = SceneInputOperations.Create(
-                editor.Scene, [holder.Width, holder.Height], MediaTime.Zero);
+            SceneInput size = SceneInputOperations.Create(editor.Scene, [holder.Width, holder.Height], MediaTime.Zero);
             SceneInputOperations.Link(size, [holder.Width, holder.Height]);
             editor.HistoryManager.Commit("test setup");
             HeadlessTestHelpers.Settle();
@@ -584,8 +627,13 @@ public sealed class SceneInputRowTests
         }
 
         public void Deconstruct(
-            out Window window, out EditViewModel editor, out Element element,
-            out SceneInputRowHolder holder, out ElementPropertyTabViewModel tab, out ElementPropertyTabView view)
+            out Window window,
+            out EditViewModel editor,
+            out Element element,
+            out SceneInputRowHolder holder,
+            out ElementPropertyTabViewModel tab,
+            out ElementPropertyTabView view
+        )
         {
             window = Window;
             editor = Editor;

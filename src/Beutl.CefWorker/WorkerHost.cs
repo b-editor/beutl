@@ -96,21 +96,23 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         {
             await connection.SendAsync(response, ct);
         }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException)
-        {
-        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException) { }
     }
 
     private static IpcMessage QueryWorker(IpcMessage message)
     {
         SandboxDecision sandbox = CefHost.Sandbox;
-        return IpcMessage.Create(message.Id, MessageType.QueryHtmlWorkerResult, new HtmlWorkerInfoResponse
-        {
-            CefVersion = CefPin.Version,
-            Platform = CefPin.CurrentPlatform ?? "",
-            SandboxEnabled = sandbox.Enabled,
-            SandboxNote = sandbox.Note,
-        });
+        return IpcMessage.Create(
+            message.Id,
+            MessageType.QueryHtmlWorkerResult,
+            new HtmlWorkerInfoResponse
+            {
+                CefVersion = CefPin.Version,
+                Platform = CefPin.CurrentPlatform ?? "",
+                SandboxEnabled = sandbox.Enabled,
+                SandboxNote = sandbox.Note,
+            }
+        );
     }
 
     private async Task<IpcMessage> OpenPageAsync(IpcMessage message, CancellationToken ct)
@@ -119,14 +121,21 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             ?? throw new InvalidOperationException("Missing payload for OpenHtmlPage.");
         if (request.Width <= 0 || request.Height <= 0 || request.Width > 16384 || request.Height > 16384)
         {
-            throw new ArgumentOutOfRangeException(nameof(request), $"A page of {request.Width}x{request.Height} cannot be drawn.");
+            throw new ArgumentOutOfRangeException(
+                nameof(request),
+                $"A page of {request.Width}x{request.Height} cannot be drawn."
+            );
         }
 
         float scale = request.DeviceScaleFactor > 0 ? request.DeviceScaleFactor : 1f;
-        long frameBytes = (long)Math.Round(request.Width * (double)scale) * (long)Math.Round(request.Height * (double)scale) * 4;
+        long frameBytes =
+            (long)Math.Round(request.Width * (double)scale) * (long)Math.Round(request.Height * (double)scale) * 4;
         if (request.BufferCapacity < frameBytes)
         {
-            throw new ArgumentOutOfRangeException(nameof(request), $"The buffer holds {request.BufferCapacity} bytes; a frame needs {frameBytes}.");
+            throw new ArgumentOutOfRangeException(
+                nameof(request),
+                $"The buffer holds {request.BufferCapacity} bytes; a frame needs {frameBytes}."
+            );
         }
 
         var buffer = SharedMemoryBuffer.Open(request.BufferName, request.BufferCapacity);
@@ -134,33 +143,40 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         // can take seconds to load: remove the name at once, so that an editor that crashes meanwhile leaves no file. The
         // host removes it again when it hears the answer.
         buffer.UnlinkBacking();
-        var session = new PageSession(new PageOptions(
-            request.RootDirectory,
-            request.EntryFile,
-            request.Width,
-            request.Height,
-            scale,
-            request.VariablesJson,
-            TimeSpan.FromMilliseconds(request.ReadyTimeoutMilliseconds),
-            TimeSpan.FromMilliseconds(request.FrameTimeoutMilliseconds),
-            request.AllowSharedTextures));
+        var session = new PageSession(
+            new PageOptions(
+                request.RootDirectory,
+                request.EntryFile,
+                request.Width,
+                request.Height,
+                scale,
+                request.VariablesJson,
+                TimeSpan.FromMilliseconds(request.ReadyTimeoutMilliseconds),
+                TimeSpan.FromMilliseconds(request.FrameTimeoutMilliseconds),
+                request.AllowSharedTextures
+            )
+        );
         try
         {
             PageInfo info = await session.OpenAsync(ct);
             int id = ++_nextPageId;
             _pages[id] = new PageEntry(session, buffer, frameBytes);
-            return IpcMessage.Create(message.Id, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse
-            {
-                PageId = id,
-                HasFrameContract = info.HasFrameContract,
-                Duration = info.Duration,
-                DeclarationsJson = info.DeclarationsJson,
-                PixelWidth = session.PixelWidth,
-                PixelHeight = session.PixelHeight,
-                LoadMilliseconds = info.LoadMilliseconds,
-                Warnings = [.. info.Warnings],
-                SharedTextureKind = info.SharedTextureKind,
-            });
+            return IpcMessage.Create(
+                message.Id,
+                MessageType.OpenHtmlPageResult,
+                new HtmlOpenPageResponse
+                {
+                    PageId = id,
+                    HasFrameContract = info.HasFrameContract,
+                    Duration = info.Duration,
+                    DeclarationsJson = info.DeclarationsJson,
+                    PixelWidth = session.PixelWidth,
+                    PixelHeight = session.PixelHeight,
+                    LoadMilliseconds = info.LoadMilliseconds,
+                    Warnings = [.. info.Warnings],
+                    SharedTextureKind = info.SharedTextureKind,
+                }
+            );
         }
         catch
         {
@@ -175,10 +191,13 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         HtmlRenderFrameRequest request = message.GetPayload<HtmlRenderFrameRequest>()
             ?? throw new InvalidOperationException("Missing payload for RenderHtmlFrame.");
         // The page table belongs to the CEF thread.
-        PageEntry entry = await mainThread.InvokeAsync(() => Task.FromResult(
-            _pages.TryGetValue(request.PageId, out PageEntry? found)
-                ? found
-                : throw new InvalidOperationException($"There is no page {request.PageId}.")));
+        PageEntry entry = await mainThread.InvokeAsync(() =>
+            Task.FromResult(
+                _pages.TryGetValue(request.PageId, out PageEntry? found)
+                    ? found
+                    : throw new InvalidOperationException($"There is no page {request.PageId}.")
+            )
+        );
 
         await entry.Gate.WaitAsync(ct);
         try
@@ -186,7 +205,10 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             long offset = request.Slot * entry.FrameBytes;
             if (request.Slot < 0 || offset + entry.FrameBytes > entry.Buffer.Capacity)
             {
-                throw new ArgumentOutOfRangeException(nameof(request), $"The slot {request.Slot} is outside the page's buffer.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(request),
+                    $"The slot {request.Slot} is outside the page's buffer."
+                );
             }
 
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -203,48 +225,75 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 {
                     // The picture goes behind the clips, in a place of the buffer that is not the one the frame is written to.
                     long backdropOffset = request.BackdropSlot * entry.FrameBytes;
-                    if (request.BackdropSlot < 0
+                    if (
+                        request.BackdropSlot < 0
                         || request.BackdropSlot == request.Slot
                         || request.BackdropHeight <= 0
                         || (long)request.BackdropWidth * request.BackdropHeight * 4 > entry.FrameBytes
-                        || backdropOffset + entry.FrameBytes > entry.Buffer.Capacity)
+                        || backdropOffset + entry.FrameBytes > entry.Buffer.Capacity
+                    )
                     {
                         throw new ArgumentOutOfRangeException(
-                            nameof(request), $"The picture behind the clips ({request.BackdropWidth}x{request.BackdropHeight} in slot {request.BackdropSlot}) does not fit the page's buffer.");
+                            nameof(request),
+                            $"The picture behind the clips ({request.BackdropWidth}x{request.BackdropHeight} in slot {request.BackdropSlot}) does not fit the page's buffer."
+                        );
                     }
 
-                    backdrop = new PageBackdrop(pointer + (nint)backdropOffset, request.BackdropWidth, request.BackdropHeight);
+                    backdrop = new PageBackdrop(
+                        pointer + (nint)backdropOffset,
+                        request.BackdropWidth,
+                        request.BackdropHeight
+                    );
                 }
 
-                frame = await mainThread.InvokeAsync(
-                    () => entry.Session.RenderAsync(
-                        request.Time, request.VariablesJson, selection, pointer + (nint)offset, checked((int)entry.FrameBytes),
-                        request.RequirePixels, backdrop, request.Since, ct));
+                frame = await mainThread.InvokeAsync(() =>
+                    entry.Session.RenderAsync(
+                        request.Time,
+                        request.VariablesJson,
+                        selection,
+                        pointer + (nint)offset,
+                        checked((int)entry.FrameBytes),
+                        request.RequirePixels,
+                        backdrop,
+                        request.Since,
+                        ct
+                    )
+                );
             }
             finally
             {
                 entry.Buffer.ReleasePointer();
             }
 
-            return IpcMessage.Create(message.Id, MessageType.RenderHtmlFrameResult, new HtmlRenderFrameResponse
-            {
-                PageId = request.PageId,
-                Slot = request.Slot,
-                PixelWidth = frame.PixelWidth,
-                PixelHeight = frame.PixelHeight,
-                SeekMilliseconds = frame.SeekMilliseconds,
-                PaintMilliseconds = frame.PaintMilliseconds,
-                TotalMilliseconds = watch.Elapsed.TotalMilliseconds,
-                Warnings = [.. frame.Warnings],
-                Stamp = frame.Stamp,
-                Unchanged = frame.Unchanged,
-                // What the page says now, which the seek of this request left it saying: the request and nothing else is under way on it.
-                Duration = entry.Session.Duration,
-                HasFrameContract = entry.Session.HasFrameContract,
-                SharedTexture = frame.SharedTexture is { } texture
-                    ? new HtmlSharedTextureDescription { Handle = texture.Handle, Width = texture.Width, Height = texture.Height, RowBytes = texture.RowBytes }
-                    : null,
-            });
+            return IpcMessage.Create(
+                message.Id,
+                MessageType.RenderHtmlFrameResult,
+                new HtmlRenderFrameResponse
+                {
+                    PageId = request.PageId,
+                    Slot = request.Slot,
+                    PixelWidth = frame.PixelWidth,
+                    PixelHeight = frame.PixelHeight,
+                    SeekMilliseconds = frame.SeekMilliseconds,
+                    PaintMilliseconds = frame.PaintMilliseconds,
+                    TotalMilliseconds = watch.Elapsed.TotalMilliseconds,
+                    Warnings = [.. frame.Warnings],
+                    Stamp = frame.Stamp,
+                    Unchanged = frame.Unchanged,
+                    // What the page says now, which the seek of this request left it saying: the request and nothing else is under way on it.
+                    Duration = entry.Session.Duration,
+                    HasFrameContract = entry.Session.HasFrameContract,
+                    SharedTexture = frame.SharedTexture is { } texture
+                        ? new HtmlSharedTextureDescription
+                        {
+                            Handle = texture.Handle,
+                            Width = texture.Width,
+                            Height = texture.Height,
+                            RowBytes = texture.RowBytes,
+                        }
+                        : null,
+                }
+            );
         }
         finally
         {
@@ -256,42 +305,50 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
     {
         HtmlMeasureClipsRequest request = message.GetPayload<HtmlMeasureClipsRequest>()
             ?? throw new InvalidOperationException("Missing payload for MeasureHtmlClips.");
-        PageEntry entry = await mainThread.InvokeAsync(() => Task.FromResult(
-            _pages.TryGetValue(request.PageId, out PageEntry? found)
-                ? found
-                : throw new InvalidOperationException($"There is no page {request.PageId}.")));
+        PageEntry entry = await mainThread.InvokeAsync(() =>
+            Task.FromResult(
+                _pages.TryGetValue(request.PageId, out PageEntry? found)
+                    ? found
+                    : throw new InvalidOperationException($"There is no page {request.PageId}.")
+            )
+        );
 
         await entry.Gate.WaitAsync(ct);
         try
         {
-            PageMeasureResult result = await mainThread.InvokeAsync(
-                () => entry.Session.MeasureClipsAsync(request.Time, request.VariablesJson, request.ClipIds, ct));
-            return IpcMessage.Create(message.Id, MessageType.MeasureHtmlClipsResult, new HtmlMeasureClipsResponse
-            {
-                PageId = request.PageId,
-                Clips =
-                [
-                    .. result.Clips.Select(clip => new HtmlMeasuredClip
-                    {
-                        ClipId = clip.ClipId,
-                        Found = clip.Found,
-                        Tag = clip.Tag,
-                        Visible = clip.Visible,
-                        Box = clip.Box,
-                        Matrix = clip.Matrix,
-                        Content = clip.Content,
-                        ObjectFit = clip.ObjectFit,
-                        ObjectPosition = clip.ObjectPosition,
-                        Opacity = clip.Opacity,
-                        NaturalWidth = clip.NaturalWidth,
-                        NaturalHeight = clip.NaturalHeight,
-                        Unsupported = clip.Unsupported,
-                    }),
-                ],
-                Warnings = [.. result.Warnings],
-                Duration = entry.Session.Duration,
-                HasFrameContract = entry.Session.HasFrameContract,
-            });
+            PageMeasureResult result = await mainThread.InvokeAsync(() =>
+                entry.Session.MeasureClipsAsync(request.Time, request.VariablesJson, request.ClipIds, ct)
+            );
+            return IpcMessage.Create(
+                message.Id,
+                MessageType.MeasureHtmlClipsResult,
+                new HtmlMeasureClipsResponse
+                {
+                    PageId = request.PageId,
+                    Clips =
+                    [
+                        .. result.Clips.Select(clip => new HtmlMeasuredClip
+                        {
+                            ClipId = clip.ClipId,
+                            Found = clip.Found,
+                            Tag = clip.Tag,
+                            Visible = clip.Visible,
+                            Box = clip.Box,
+                            Matrix = clip.Matrix,
+                            Content = clip.Content,
+                            ObjectFit = clip.ObjectFit,
+                            ObjectPosition = clip.ObjectPosition,
+                            Opacity = clip.Opacity,
+                            NaturalWidth = clip.NaturalWidth,
+                            NaturalHeight = clip.NaturalHeight,
+                            Unsupported = clip.Unsupported,
+                        }),
+                    ],
+                    Warnings = [.. result.Warnings],
+                    Duration = entry.Session.Duration,
+                    HasFrameContract = entry.Session.HasFrameContract,
+                }
+            );
         }
         finally
         {
@@ -301,7 +358,12 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
 
     private static HtmlClipFact ToMessage(PageClipFact fact)
     {
-        var message = new HtmlClipFact { Id = fact.Id, PaintOrder = fact.PaintOrder, StackingContext = fact.StackingContext };
+        var message = new HtmlClipFact
+        {
+            Id = fact.Id,
+            PaintOrder = fact.PaintOrder,
+            StackingContext = fact.StackingContext,
+        };
         if (fact.Style is { } style)
         {
             message.Styled = true;
@@ -323,24 +385,32 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
     {
         HtmlQueryPageRequest request = message.GetPayload<HtmlQueryPageRequest>()
             ?? throw new InvalidOperationException("Missing payload for QueryHtmlPage.");
-        PageEntry entry = await mainThread.InvokeAsync(() => Task.FromResult(
-            _pages.TryGetValue(request.PageId, out PageEntry? found)
-                ? found
-                : throw new InvalidOperationException($"There is no page {request.PageId}.")));
+        PageEntry entry = await mainThread.InvokeAsync(() =>
+            Task.FromResult(
+                _pages.TryGetValue(request.PageId, out PageEntry? found)
+                    ? found
+                    : throw new InvalidOperationException($"There is no page {request.PageId}.")
+            )
+        );
 
         // Asking a page puts it at a time, as drawing it does, so the two take turns.
         await entry.Gate.WaitAsync(ct);
         try
         {
-            IReadOnlyList<PageClipFact> facts = await mainThread.InvokeAsync(
-                () => entry.Session.QueryAsync(request.Time, request.VariablesJson, request.IncludeStyles, ct));
-            return IpcMessage.Create(message.Id, MessageType.QueryHtmlPageResult, new HtmlQueryPageResponse
-            {
-                PageId = request.PageId,
-                Clips = [.. facts.Select(static fact => ToMessage(fact))],
-                Duration = entry.Session.Duration,
-                HasFrameContract = entry.Session.HasFrameContract,
-            });
+            IReadOnlyList<PageClipFact> facts = await mainThread.InvokeAsync(() =>
+                entry.Session.QueryAsync(request.Time, request.VariablesJson, request.IncludeStyles, ct)
+            );
+            return IpcMessage.Create(
+                message.Id,
+                MessageType.QueryHtmlPageResult,
+                new HtmlQueryPageResponse
+                {
+                    PageId = request.PageId,
+                    Clips = [.. facts.Select(static fact => ToMessage(fact))],
+                    Duration = entry.Session.Duration,
+                    HasFrameContract = entry.Session.HasFrameContract,
+                }
+            );
         }
         finally
         {
@@ -383,7 +453,5 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         _pages.Clear();
     }
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }

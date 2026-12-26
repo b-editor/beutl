@@ -18,15 +18,34 @@ public class VersionControlDiffPerformanceTests
     [TestCase(900)]
     public async Task Large_diff_realizes_only_visible_rows_and_can_scroll_to_the_end(int width)
     {
-        var commit = new CommitInfo(new string('a', 40), "aaaaaaa", "large diff", "Test", DateTimeOffset.UnixEpoch, SnapshotKind.Save);
+        var commit = new CommitInfo(
+            new string('a', 40),
+            "aaaaaaa",
+            "large diff",
+            "Test",
+            DateTimeOffset.UnixEpoch,
+            SnapshotKind.Save
+        );
         var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        string diff = "@@ -0,0 +1,30000 @@\n+" + new string('x', 300) + "\n"
+        string diff =
+            "@@ -0,0 +1,30000 @@\n+"
+            + new string('x', 300)
+            + "\n"
             + string.Join('\n', Enumerable.Range(1, 29999).Select(i => $"+line {i}"));
         using MockedVersionControlTab tab = await MockedVersionControlTab.CreateAsync(
-            Path.GetTempPath(), [commit], [file], diff);
+            Path.GetTempPath(),
+            [commit],
+            [file],
+            diff
+        );
         VersionControlTabViewModel viewModel = tab.ViewModel;
         var view = new VersionControlTabView { DataContext = viewModel };
-        var window = new Window { Width = width, Height = 600, Content = view };
+        var window = new Window
+        {
+            Width = width,
+            Height = 600,
+            Content = view,
+        };
         try
         {
             window.Show();
@@ -57,7 +76,10 @@ public class VersionControlDiffPerformanceTests
             Assert.Multiple(() =>
             {
                 Assert.That(list.GetRealizedContainers().Count(), Is.InRange(1, 200));
-                Assert.That(list.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "+line 29999"), Is.True);
+                Assert.That(
+                    list.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "+line 29999"),
+                    Is.True
+                );
             });
         }
         finally
@@ -70,15 +92,17 @@ public class VersionControlDiffPerformanceTests
     private static async Task<VersionChangeFileRowViewModel> OpenDiffAsync(VersionControlTabViewModel viewModel)
     {
         await viewModel.CommitChangesComputation;
-        VersionChangeFileRowViewModel row = viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Single();
+        VersionChangeFileRowViewModel row = viewModel
+            .CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+            .Single();
         row.IsDiffExpanded.Value = true;
         await row.DiffLoad;
         HeadlessTestHelpers.Render();
         return row;
     }
 
-    private static ListBox FindChangeList(VersionControlTabView view, int width)
-        => view.FindControl<VersionControlChangesView>(width == 320 ? "NarrowChangesView" : "WideChangesView")!
+    private static ListBox FindChangeList(VersionControlTabView view, int width) =>
+        view.FindControl<VersionControlChangesView>(width == 320 ? "NarrowChangesView" : "WideChangesView")!
             .FindControl<VersionChangeListView>("CommitChangeList")!
             .FindControl<ListBox>("ChangeList")!;
 

@@ -30,15 +30,11 @@ public class OutputTabViewModel : IToolContext
         ReadFromJson(null);
         // The checks are saved with the profiles, so the next run needs only the export button.
         _checksSaving = _outputService.ChecksChanged.Subscribe(_ => Save());
-        CanExportChecked = CheckedCount
-            .Select(count => count > 0)
-            .ToReadOnlyReactivePropertySlim();
+        CanExportChecked = CheckedCount.Select(count => count > 0).ToReadOnlyReactivePropertySlim();
         ExportCheckedTip = CheckedCount
             .Select(count => string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedProfilesTip, count))
             .ToReadOnlyReactivePropertySlim();
-        IsExportingChecked = CheckedRun
-            .Select(run => run != null)
-            .ToReadOnlyReactivePropertySlim();
+        IsExportingChecked = CheckedRun.Select(run => run != null).ToReadOnlyReactivePropertySlim();
         CanStopExportingAfterCurrent = CheckedRun
             .Select(run => run?.IsStopRequested.Select(stopping => !stopping) ?? Observable.Return(false))
             .Switch()
@@ -52,9 +48,9 @@ public class OutputTabViewModel : IToolContext
             .Switch()
             .ToReadOnlyReactivePropertySlim();
         StopExportingTip = ExportingStatus
-            .Select(status => status == null
-                ? Strings.Output_StopExporting
-                : $"{Strings.Output_StopExporting}\n{status}")
+            .Select(status =>
+                status == null ? Strings.Output_StopExporting : $"{Strings.Output_StopExporting}\n{status}"
+            )
             .ToReadOnlyReactivePropertySlim();
         _logger.LogInformation("OutputTabViewModel initialized.");
     }
@@ -63,21 +59,27 @@ public class OutputTabViewModel : IToolContext
     // status is.
     private static IObservable<string?> FollowProgress(OutputBatchRun run)
     {
-        return run.CurrentNumber.Select(number => number == 0
-            ? null
-            : string.Create(CultureInfo.InvariantCulture, $"{number}/{run.Count}"));
+        return run.CurrentNumber.Select(number =>
+            number == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{number}/{run.Count}")
+        );
     }
 
     // "Exporting 2 of 3: <profile>", following a rename of the profile too.
     private static IObservable<string?> FollowStatus(OutputBatchRun run)
     {
         return run.CurrentNumber.CombineLatest(
-            run.CurrentProfile
-                .Select(profile => profile?.Context.Name ?? Observable.Return(""))
-                .Switch(),
-            (number, name) => number == 0
-                ? null
-                : string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportingProfile, number, run.Count, name));
+            run.CurrentProfile.Select(profile => profile?.Context.Name ?? Observable.Return("")).Switch(),
+            (number, name) =>
+                number == 0
+                    ? null
+                    : string.Format(
+                        CultureInfo.CurrentCulture,
+                        Strings.Output_ExportingProfile,
+                        number,
+                        run.Count,
+                        name
+                    )
+        );
     }
 
     public Scene Scene { get; }
@@ -170,8 +172,10 @@ public class OutputTabViewModel : IToolContext
 
         if (!item.TryClaimDisposalIfIdle())
         {
-            _logger.LogWarning("Cannot remove an output profile while it is encoding: {ItemName}",
-                item.Context.Name.Value);
+            _logger.LogWarning(
+                "Cannot remove an output profile while it is encoding: {ItemName}",
+                item.Context.Name.Value
+            );
             _notifications.ShowWarning(Strings.Output, Strings.Output_ProfileRunning);
             return;
         }
@@ -278,7 +282,8 @@ public class OutputTabViewModel : IToolContext
 
     private void CreateDefaultProfile()
     {
-        if (Items.Count != 0) return;
+        if (Items.Count != 0)
+            return;
 
         _logger.LogInformation("Creating default profile.");
         var ext = _outputService.GetExtensions(Scene.GetType());

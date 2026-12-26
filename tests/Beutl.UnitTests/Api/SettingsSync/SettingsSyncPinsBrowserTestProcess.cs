@@ -13,13 +13,22 @@ namespace Beutl.UnitTests.Api.SettingsSync;
 internal sealed class SettingsSyncPinsBrowserTestProcess : IDisposable
 {
     public SettingsSyncPinsBrowserTestProcess(
-        FakeSettingsSyncServer server, string home, string machineName, bool withDocuments = true)
+        FakeSettingsSyncServer server,
+        string home,
+        string machineName,
+        bool withDocuments = true
+    )
     {
         Preferences = new DefaultPreferences(PreferencesPath(home));
         Profile = new BrowserProfile(ProfilePath(home));
-        Process = new SettingsSyncTestProcess(server, home, machineName, additionalDocuments: withDocuments
-            ? [new SettingsSyncPickerPinsDocument(Preferences), new SettingsSyncBrowserDocument(Profile)]
-            : null);
+        Process = new SettingsSyncTestProcess(
+            server,
+            home,
+            machineName,
+            additionalDocuments: withDocuments
+                ? [new SettingsSyncPickerPinsDocument(Preferences), new SettingsSyncBrowserDocument(Profile)]
+                : null
+        );
     }
 
     public SettingsSyncTestProcess Process { get; }
@@ -57,8 +66,8 @@ internal sealed class SettingsSyncPinsBrowserTestProcess : IDisposable
 
     public void Dispose() => Process.Dispose();
 
-    private static string[] ReadPins(DefaultPreferences preferences, string key)
-        => JsonSerializer.Deserialize<string[]>(preferences.Get(key, "[]"))!;
+    private static string[] ReadPins(DefaultPreferences preferences, string key) =>
+        JsonSerializer.Deserialize<string[]>(preferences.Get(key, "[]"))!;
 }
 
 // The server, the homes and the processes of one test.
@@ -82,7 +91,10 @@ internal sealed class SettingsSyncPinsBrowserTestWorld : IDisposable
 
     // Signed in, with the cycle the sign-in starts finished.
     public async Task<SettingsSyncPinsBrowserTestProcess> LaunchAsync(
-        string home, string machineName, bool withDocuments = true)
+        string home,
+        string machineName,
+        bool withDocuments = true
+    )
     {
         var process = new SettingsSyncPinsBrowserTestProcess(Server, home, machineName, withDocuments);
         _processes.Add(process);
@@ -91,16 +103,17 @@ internal sealed class SettingsSyncPinsBrowserTestWorld : IDisposable
         return process;
     }
 
-    public Task<SettingsSyncPinsBrowserTestProcess> LaunchAsync(string machineName) => LaunchAsync(NewHome(), machineName);
+    public Task<SettingsSyncPinsBrowserTestProcess> LaunchAsync(string machineName) =>
+        LaunchAsync(NewHome(), machineName);
 
     // A list in the cloud, or null when the cloud has none under the key.
-    public string[]? CloudPins(string key)
-        => Server.Read(Account, PickerPins)?[SettingsSyncPickerPinsDocument.PinsProperty]?[key] is JsonArray list
+    public string[]? CloudPins(string key) =>
+        Server.Read(Account, PickerPins)?[SettingsSyncPickerPinsDocument.PinsProperty]?[key] is JsonArray list
             ? [.. list.Select(name => name!.GetValue<string>())]
             : null;
 
-    public JsonObject CloudEntries()
-        => Server.Read(Account, Browser)![SettingsSyncBrowserDocument.EntriesProperty]!.AsObject();
+    public JsonObject CloudEntries() =>
+        Server.Read(Account, Browser)![SettingsSyncBrowserDocument.EntriesProperty]!.AsObject();
 
     // How many times a document was written to the server.
     public int Puts(string document) => Server.Requests.Count(request => request == $"PUT {document}");

@@ -36,14 +36,21 @@ public class DeviceKeyProtectorTests
     {
         var store = new InMemorySecretStore { Secret = [.. Enumerable.Range(0, 32).Select(i => (byte)i)] };
 
-        string key = store.StartBeutl().Unprotect(
-            "test:ICEiIyQlJicoKSor3oMDPZ/GZjMee+LpT/6BcZ9z4Tgt/19PVz4PiYNhhb6DBNilxucmqS+1HVUax2owNPmgTMxiBa11"
-            + "iifQGVhOr9oa38avWB9K/zM9bGeAP+6xTJVn7tmN8MVSsUGMdlUjg/Z3R9KZvi2AH6NCSF3Qn0MVej/4J6eeu/7XN4iyhCtE2uJ3"
-            + "3K/VOgmbRGSk3eoZaog2yFnaOvhczPUQTH5+xearX3mms6zsaGbIS8aZ5/2wlk5kl5ZGuYrD5sXvXUGb+umJyX6Og3s=");
+        string key = store
+            .StartBeutl()
+            .Unprotect(
+                "test:ICEiIyQlJicoKSor3oMDPZ/GZjMee+LpT/6BcZ9z4Tgt/19PVz4PiYNhhb6DBNilxucmqS+1HVUax2owNPmgTMxiBa11"
+                    + "iifQGVhOr9oa38avWB9K/zM9bGeAP+6xTJVn7tmN8MVSsUGMdlUjg/Z3R9KZvi2AH6NCSF3Qn0MVej/4J6eeu/7XN4iyhCtE2uJ3"
+                    + "3K/VOgmbRGSk3eoZaog2yFnaOvhczPUQTH5+xearX3mms6zsaGbIS8aZ5/2wlk5kl5ZGuYrD5sXvXUGb+umJyX6Og3s="
+            );
 
-        Assert.That(key, Is.EqualTo(
-            "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg803H5d2+1QBq+253ijXlxNhfN8Xf7+lBVaDCeb83OPahRANCAATi"
-            + "0c9mrbs0+DI84Km5Mqz7YiCkQZh1VlKVb49I9CWzBAbc1atLu+vfXnudLJ60icrKKe15kt/yIwZ0QZ5M7MLF"));
+        Assert.That(
+            key,
+            Is.EqualTo(
+                "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg803H5d2+1QBq+253ijXlxNhfN8Xf7+lBVaDCeb83OPahRANCAATi"
+                    + "0c9mrbs0+DI84Km5Mqz7YiCkQZh1VlKVb49I9CWzBAbc1atLu+vfXnudLJ60icrKKe15kt/yIwZ0QZ5M7MLF"
+            )
+        );
     }
 
     [Test]
@@ -79,7 +86,11 @@ public class DeviceKeyProtectorTests
         Assert.Multiple(() =>
         {
             Assert.That(key, Is.EqualTo(_key));
-            Assert.That(protector.Protect(_key), Does.StartWith("test:"), "saving, which comes later, asks the system for nothing");
+            Assert.That(
+                protector.Protect(_key),
+                Does.StartWith("test:"),
+                "saving, which comes later, asks the system for nothing"
+            );
         });
     }
 
@@ -108,18 +119,24 @@ public class DeviceKeyProtectorTests
 
         Assert.Multiple(() =>
         {
-            AssertUnavailable(new InMemorySecretStore { Secret = store.Secret, Failure = s_refused }.StartBeutl(), text);
+            AssertUnavailable(
+                new InMemorySecretStore { Secret = store.Secret, Failure = s_refused }.StartBeutl(),
+                text
+            );
             AssertUnavailable(emptyStore.StartBeutl(), text);
             Assert.That(emptyStore.Secret, Is.Null, "a new secret would not decrypt the text");
-            AssertUnavailable(new InMemorySecretStore { Secret = RandomNumberGenerator.GetBytes(32) }.StartBeutl(), text);
+            AssertUnavailable(
+                new InMemorySecretStore { Secret = RandomNumberGenerator.GetBytes(32) }.StartBeutl(),
+                text
+            );
             AssertUnavailable(new DeviceKeyProtector(new StoredKeyCipher("another-system", store)), text);
             AssertUnavailable(new DeviceKeyProtector(cipher: null), text);
             AssertUnavailable(store.StartBeutl(), "test:AAAA");
             AssertUnavailable(store.StartBeutl(), "test:not Base64");
         });
 
-        static void AssertUnavailable(DeviceKeyProtector protector, string text)
-            => Assert.Throws<DeviceKeyUnavailableException>(() => protector.Unprotect(text));
+        static void AssertUnavailable(DeviceKeyProtector protector, string text) =>
+            Assert.Throws<DeviceKeyUnavailableException>(() => protector.Unprotect(text));
     }
 
     [Test]
@@ -127,8 +144,15 @@ public class DeviceKeyProtectorTests
     {
         byte[] stored = RandomNumberGenerator.GetBytes(32);
 
-        string text = new InMemorySecretStore { StoredByAnotherProcess = stored }.StartBeutl().Protect(_key);
+        string text = new InMemorySecretStore { StoredByAnotherProcess = stored }
+            .StartBeutl()
+            .Protect(_key);
 
-        Assert.That(new InMemorySecretStore { Secret = stored }.StartBeutl().Unprotect(text), Is.EqualTo(_key));
+        Assert.That(
+            new InMemorySecretStore { Secret = stored }
+                .StartBeutl()
+                .Unprotect(text),
+            Is.EqualTo(_key)
+        );
     }
 }

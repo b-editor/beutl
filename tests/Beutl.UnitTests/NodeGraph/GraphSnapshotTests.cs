@@ -45,7 +45,8 @@ public sealed class GraphSnapshotTests
         }
         else if (invalidation == "expression")
         {
-            invalidate = () => factory.Object.Value.Brush.Expression = new ConstantExpression<Brush?>(new SolidColorBrush());
+            invalidate = () =>
+                factory.Object.Value.Brush.Expression = new ConstantExpression<Brush?>(new SolidColorBrush());
             restore = () => factory.Object.Value.Brush.Expression = null;
         }
         else
@@ -171,7 +172,10 @@ public sealed class GraphSnapshotTests
         model.Connect(second.Input, first.Output);
         using var snapshot = new GraphSnapshot();
         snapshot.Build(model, CompositionContext.Default);
-        Assert.That(model.AllConnections.Select(connection => connection.Status.Value), Is.All.EqualTo(ConnectionStatus.Error));
+        Assert.That(
+            model.AllConnections.Select(connection => connection.Status.Value),
+            Is.All.EqualTo(ConnectionStatus.Error)
+        );
     }
 
     // Evaluation sets the status again on every pass, so a status change alone must not become an undo step.
@@ -202,7 +206,10 @@ public sealed class GraphSnapshotTests
         var model = new GraphModel();
         var factory = new FactoryNode<Pen>();
         model.Nodes.Add(factory);
-        var connection = model.Connect((IInputPort)factory.Items.Single(p => p.Name.Value == "Thickness"), Source(model, 17f));
+        var connection = model.Connect(
+            (IInputPort)factory.Items.Single(p => p.Name.Value == "Thickness"),
+            Source(model, 17f)
+        );
         var posted = new List<Action>();
         GraphSnapshot.PostToDocumentThread = posted.Add;
         try
@@ -231,7 +238,10 @@ public sealed class GraphSnapshotTests
         var model = new GraphModel();
         var factory = new FactoryNode<Pen>();
         model.Nodes.Add(factory);
-        var connection = model.Connect((IInputPort)factory.Items.Single(p => p.Name.Value == "Thickness"), Source(model, 17f));
+        var connection = model.Connect(
+            (IInputPort)factory.Items.Single(p => p.Name.Value == "Thickness"),
+            Source(model, 17f)
+        );
         var posted = new List<Action>();
         GraphSnapshot.PostToDocumentThread = posted.Add;
         try
@@ -329,8 +339,10 @@ public sealed class GraphSnapshotTests
 
         GraphSnapshot inner = ((GroupNode.Resource)snapshot.GetResource(0)!).InnerSnapshot!;
         int slot = inner.FindSlotIndex(input);
-        Assert.That(new[] { inner.GetItemValue(slot, first)?.GetBoxed(), inner.GetItemValue(slot, first + 1)?.GetBoxed() },
-            Is.EqualTo(new object[] { 1f, 2f }));
+        Assert.That(
+            new[] { inner.GetItemValue(slot, first)?.GetBoxed(), inner.GetItemValue(slot, first + 1)?.GetBoxed() },
+            Is.EqualTo(new object[] { 1f, 2f })
+        );
     }
 
     // A replay's passes run at their own times, so the time on screen has to travel apart from them.
@@ -349,8 +361,10 @@ public sealed class GraphSnapshotTests
         snapshot.Build(model, context);
         snapshot.Evaluate(context);
 
-        Assert.That(probe.CapturedContexts.Select(captured => captured.DisplayedTime),
-            Is.Not.Empty.And.All.EqualTo(MediaTime.FromSeconds(3)));
+        Assert.That(
+            probe.CapturedContexts.Select(captured => captured.DisplayedTime),
+            Is.Not.Empty.And.All.EqualTo(MediaTime.FromSeconds(3))
+        );
     }
 }
 
@@ -433,12 +447,15 @@ internal sealed partial class ContextCaptureNode : GraphNode
         public override void Update(GraphCompositionContext context)
         {
             ContextCaptureNode node = RequireOriginal();
-            node.CapturedContexts.Add(new CapturedGraphContext(
-                context.DisableResourceShare,
-                context.PreferProxy,
-                context.PreferredProxyPreset,
-                context.TargetDomain,
-                context.DisplayedTime));
+            node.CapturedContexts.Add(
+                new CapturedGraphContext(
+                    context.DisableResourceShare,
+                    context.PreferProxy,
+                    context.PreferredProxyPreset,
+                    context.TargetDomain,
+                    context.DisplayedTime
+                )
+            );
         }
     }
 }
@@ -448,4 +465,5 @@ internal readonly record struct CapturedGraphContext(
     bool PreferProxy,
     ProxyPreset PreferredProxyPreset,
     Rect? TargetDomain,
-    MediaTime DisplayedTime);
+    MediaTime DisplayedTime
+);

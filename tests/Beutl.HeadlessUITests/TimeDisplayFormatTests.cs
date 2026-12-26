@@ -43,7 +43,12 @@ public sealed class TimeDisplayFormatTests
         editor.Scene.FrameSize.Value = new BtlPixelSize(1920, 1080);
         editor.Scene.Markers.Add(new SceneMarker(s_markerTime, "Intro", BtlColors.Red));
         var view = new PlayerView { DataContext = editor.Player };
-        var window = new Window { Content = view, Width = 1200, Height = 520 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1200,
+            Height = 520,
+        };
         window.Show();
         HeadlessTestHelpers.Render();
         await RenderThread.Dispatcher.InvokeAsync(static () => { });
@@ -66,8 +71,8 @@ public sealed class TimeDisplayFormatTests
         HeadlessTestHelpers.Render();
     }
 
-    private static T Part<T>(Player player, string name) where T : Control
-        => player.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+    private static T Part<T>(Player player, string name)
+        where T : Control => player.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
     // Types into the time's editor and presses Enter, which the editor reads.
     private static void Submit(PlayerView view, Window window, string? text)
@@ -87,7 +92,11 @@ public sealed class TimeDisplayFormatTests
     [TestCase(TimeDisplayFormat.Timecode, "00:00:02:15", "00:03:00:00", "00:00:05:00")]
     [TestCase(TimeDisplayFormat.Frames, "75", "5400", "150")]
     public async Task The_player_writes_its_times_in_the_display_format(
-        TimeDisplayFormat format, string current, string total, string marker)
+        TimeDisplayFormat format,
+        string current,
+        string total,
+        string marker
+    )
     {
         TimeDisplayFormat original = Config.TimeDisplayFormat.Value;
         (EditViewModel editor, PlayerView view, Window window) = await OpenPlayer("time-format-player");
@@ -101,8 +110,15 @@ public sealed class TimeDisplayFormatTests
             {
                 Assert.That(Part<TextBlock>(view.Player, "PART_CurrentTimeTextBlock").Text, Is.EqualTo(current));
                 Assert.That(Part<TextBlock>(view.Player, "PART_DurationTextBlock").Text, Is.EqualTo(total));
-                Assert.That(view.Player.Markers!.Single().TimeText, Is.EqualTo(marker), "The time editor's marker list");
-                Assert.That(view.Player.GetVisualDescendants().OfType<PlayerSeekBar>().Single().TimeDisplayFormat, Is.EqualTo(format));
+                Assert.That(
+                    view.Player.Markers!.Single().TimeText,
+                    Is.EqualTo(marker),
+                    "The time editor's marker list"
+                );
+                Assert.That(
+                    view.Player.GetVisualDescendants().OfType<PlayerSeekBar>().Single().TimeDisplayFormat,
+                    Is.EqualTo(format)
+                );
             });
         }
         finally
@@ -133,7 +149,11 @@ public sealed class TimeDisplayFormatTests
             {
                 Assert.That(prefilled, Is.EqualTo(shown));
                 Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(MediaTime.FromFrames(130, new Rational(30))));
-                Assert.That(Part<TextBox>(view.Player, "PART_CurrentTimeTextBox").IsVisible, Is.False, "The edit ends.");
+                Assert.That(
+                    Part<TextBox>(view.Player, "PART_CurrentTimeTextBox").IsVisible,
+                    Is.False,
+                    "The edit ends."
+                );
             });
         }
         finally
@@ -163,7 +183,11 @@ public sealed class TimeDisplayFormatTests
             Assert.Multiple(() =>
             {
                 Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(betweenFrames));
-                Assert.That(Part<TextBox>(view.Player, "PART_CurrentTimeTextBox").IsVisible, Is.False, "The edit ends.");
+                Assert.That(
+                    Part<TextBox>(view.Player, "PART_CurrentTimeTextBox").IsVisible,
+                    Is.False,
+                    "The edit ends."
+                );
             });
         }
         finally
@@ -231,12 +255,17 @@ public sealed class TimeDisplayFormatTests
             {
                 Assert.That(open, Is.True);
                 Assert.That(editing, Is.False, "A right click starts no edit.");
-                Assert.That(names, Is.EqualTo(new[]
-                {
-                    SettingsStrings.TimeDisplayFormat_Time,
-                    SettingsStrings.TimeDisplayFormat_Timecode,
-                    SettingsStrings.TimeDisplayFormat_Frames,
-                }));
+                Assert.That(
+                    names,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            SettingsStrings.TimeDisplayFormat_Time,
+                            SettingsStrings.TimeDisplayFormat_Timecode,
+                            SettingsStrings.TimeDisplayFormat_Frames,
+                        }
+                    )
+                );
                 Assert.That(marked, Is.EqualTo(new[] { false, true, false }));
                 Assert.That(Config.TimeDisplayFormat.Value, Is.EqualTo(TimeDisplayFormat.Frames));
                 Assert.That(time.Text, Is.EqualTo("75"));
@@ -254,8 +283,18 @@ public sealed class TimeDisplayFormatTests
     [AvaloniaTest]
     public void A_frame_number_gaining_digits_leaves_the_total_in_place()
     {
-        var player = new Player { CurrentTime = "0", Duration = "5400", TimeDisplayFormat = TimeDisplayFormat.Frames };
-        var window = new Window { Content = player, Width = 640, Height = 360 };
+        var player = new Player
+        {
+            CurrentTime = "0",
+            Duration = "5400",
+            TimeDisplayFormat = TimeDisplayFormat.Frames,
+        };
+        var window = new Window
+        {
+            Content = player,
+            Width = 640,
+            Height = 360,
+        };
         try
         {
             window.Show();
@@ -284,7 +323,12 @@ public sealed class TimeDisplayFormatTests
         try
         {
             SetFormat(TimeDisplayFormat.Time);
-            using (TimelineTestHost host = await TimelineTestHost.CreateAsync("time-format-ruler", MediaTime.FromSeconds(10)))
+            using (
+                TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                    "time-format-ruler",
+                    MediaTime.FromSeconds(10)
+                )
+            )
             {
                 TimelineScale ruler = host.Ruler;
                 HeadlessTestHelpers.Render();
@@ -296,9 +340,15 @@ public sealed class TimeDisplayFormatTests
 
                 Assert.Multiple(() =>
                 {
-                    Assert.That((ruler.TimeDisplayFormat, ruler.FrameRate), Is.EqualTo((TimeDisplayFormat.Frames, new Rational(30))));
-                    Assert.That(Pixels(asFrames!, ruler, host.Window), Is.Not.EqualTo(Pixels(asTime!, ruler, host.Window)),
-                        "The ruler draws its labels anew.");
+                    Assert.That(
+                        (ruler.TimeDisplayFormat, ruler.FrameRate),
+                        Is.EqualTo((TimeDisplayFormat.Frames, new Rational(30)))
+                    );
+                    Assert.That(
+                        Pixels(asFrames!, ruler, host.Window),
+                        Is.Not.EqualTo(Pixels(asTime!, ruler, host.Window)),
+                        "The ruler draws its labels anew."
+                    );
                 });
             }
 
@@ -306,7 +356,10 @@ public sealed class TimeDisplayFormatTests
             TimelineScale graphRuler = graph.View.FindControl<TimelineScale>("scale")!;
             SetFormat(TimeDisplayFormat.Timecode);
             HeadlessCapture.SaveIfRequested(graph.Window, nameof(TimeDisplayFormatTests), "graph-ruler-Timecode");
-            Assert.That((graphRuler.TimeDisplayFormat, graphRuler.FrameRate), Is.EqualTo((TimeDisplayFormat.Timecode, new Rational(30))));
+            Assert.That(
+                (graphRuler.TimeDisplayFormat, graphRuler.FrameRate),
+                Is.EqualTo((TimeDisplayFormat.Timecode, new Rational(30)))
+            );
         }
         finally
         {
@@ -321,7 +374,12 @@ public sealed class TimeDisplayFormatTests
         try
         {
             SetFormat(TimeDisplayFormat.Frames);
-            using (TimelineTestHost host = await TimelineTestHost.CreateAsync("time-format-rate", MediaTime.FromSeconds(10)))
+            using (
+                TimelineTestHost host = await TimelineTestHost.CreateAsync(
+                    "time-format-rate",
+                    MediaTime.FromSeconds(10)
+                )
+            )
             {
                 TimelineScale ruler = host.Ruler;
                 HeadlessTestHelpers.Render();
@@ -334,8 +392,11 @@ public sealed class TimeDisplayFormatTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(ruler.FrameRate, Is.EqualTo(new Rational(60)));
-                    Assert.That(Pixels(at60!, ruler, host.Window), Is.Not.EqualTo(Pixels(at30!, ruler, host.Window)),
-                        "The timeline ruler redraws frame numbers for the new frame rate.");
+                    Assert.That(
+                        Pixels(at60!, ruler, host.Window),
+                        Is.Not.EqualTo(Pixels(at30!, ruler, host.Window)),
+                        "The timeline ruler redraws frame numbers for the new frame rate."
+                    );
                 });
             }
 
@@ -360,12 +421,19 @@ public sealed class TimeDisplayFormatTests
         Config.TimeDisplayFormat.Value = TimeDisplayFormat.Timecode;
         using var viewModel = new EditorSettingsPageViewModel(TestShell.Configuration);
         var page = new EditorSettingsPage { DataContext = viewModel };
-        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = page,
+            Width = 900,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            OptionsDisplayItem row = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+            OptionsDisplayItem row = page.GetVisualDescendants()
+                .OfType<OptionsDisplayItem>()
                 .Single(x => Equals(x.Header, SettingsStrings.TimeDisplayFormat));
             row.BringIntoView();
             HeadlessTestHelpers.Render(3);
@@ -379,15 +447,24 @@ public sealed class TimeDisplayFormatTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(comboBox.Items.Cast<ComboBoxItem>().Select(x => x.Content), Is.EqualTo(new object[]
-                {
-                    SettingsStrings.TimeDisplayFormat_Time,
-                    SettingsStrings.TimeDisplayFormat_Timecode,
-                    SettingsStrings.TimeDisplayFormat_Frames,
-                }));
+                Assert.That(
+                    comboBox.Items.Cast<ComboBoxItem>().Select(x => x.Content),
+                    Is.EqualTo(
+                        new object[]
+                        {
+                            SettingsStrings.TimeDisplayFormat_Time,
+                            SettingsStrings.TimeDisplayFormat_Timecode,
+                            SettingsStrings.TimeDisplayFormat_Frames,
+                        }
+                    )
+                );
                 Assert.That(shown, Is.EqualTo(1));
                 Assert.That(picked, Is.EqualTo(TimeDisplayFormat.Frames));
-                Assert.That(Config.TimeDisplayFormat.Value, Is.EqualTo(TimeDisplayFormat.Frames), "No selection is no format.");
+                Assert.That(
+                    Config.TimeDisplayFormat.Value,
+                    Is.EqualTo(TimeDisplayFormat.Frames),
+                    "No selection is no format."
+                );
             });
         }
         finally
@@ -407,7 +484,11 @@ public sealed class TimeDisplayFormatTests
         for (int y = 0; y < area.Height; y++)
         {
             System.Runtime.InteropServices.Marshal.Copy(
-                buffer.Address + ((area.Y + y) * buffer.RowBytes) + (area.X * 4), pixels, y * area.Width * 4, area.Width * 4);
+                buffer.Address + ((area.Y + y) * buffer.RowBytes) + (area.X * 4),
+                pixels,
+                y * area.Width * 4,
+                area.Width * 4
+            );
         }
 
         return pixels;

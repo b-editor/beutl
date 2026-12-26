@@ -28,14 +28,18 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     private readonly ReactivePropertySlim<IReadOnlyList<IPropertyAdapter>?> _separatedProperties = new();
     private IServiceProvider? _services;
 
-    internal CombinedEditorViewModel(IReadOnlyList<IAnimatablePropertyAdapter<T>> properties,
-        Func<TValue, TEdit> toEdit, Func<TEdit, TValue> fromEdit)
-        : this(new CombinedPropertyAdapter<T, TValue>(properties), toEdit, fromEdit)
-    {
-    }
+    internal CombinedEditorViewModel(
+        IReadOnlyList<IAnimatablePropertyAdapter<T>> properties,
+        Func<TValue, TEdit> toEdit,
+        Func<TEdit, TValue> fromEdit
+    )
+        : this(new CombinedPropertyAdapter<T, TValue>(properties), toEdit, fromEdit) { }
 
     private CombinedEditorViewModel(
-        CombinedPropertyAdapter<T, TValue> adapter, Func<TValue, TEdit> toEdit, Func<TEdit, TValue> fromEdit)
+        CombinedPropertyAdapter<T, TValue> adapter,
+        Func<TValue, TEdit> toEdit,
+        Func<TEdit, TValue> fromEdit
+    )
         : base(adapter, toEdit, fromEdit, [.. adapter.Properties.Select(ValueHeader)])
     {
         _adapter = adapter;
@@ -47,9 +51,7 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
         _separatedProperties.AddTo(Disposables);
         ShowSeparation();
         // After the edit that changed this, which can be running in the editor of a row that showing this replaces.
-        adapter.IsSeparated.Skip(1)
-            .Subscribe(_ => Dispatcher.UIThread.Post(ShowSeparation))
-            .AddTo(Disposables);
+        adapter.IsSeparated.Skip(1).Subscribe(_ => Dispatcher.UIThread.Post(ShowSeparation)).AddTo(Disposables);
     }
 
     // An editor of each property, in their order.
@@ -67,8 +69,8 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
 
     internal override bool UnseparatesFromNestedEditors => !ShowsSeparatedHeader && !_adapter.IsInNode.Value;
 
-    internal override string? ExpressionError
-        => _adapter.Components.Select(component => component.ExpressionError).FirstOrDefault(error => error != null);
+    internal override string? ExpressionError =>
+        _adapter.Components.Select(component => component.ExpressionError).FirstOrDefault(error => error != null);
 
     internal override string ExpressionExample => _adapter.Pair.ExpressionExample;
 
@@ -89,7 +91,8 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
 
     public override void UnseparateComponents()
     {
-        if (!CanUnseparateComponents.Value) return;
+        if (!CanUnseparateComponents.Value)
+            return;
 
         _adapter.Pair.SetKeepsSeparated(false);
         ShowSeparation();
@@ -98,7 +101,8 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     // The row's commands run on the row of each other element too, so that its two properties change together there.
     public override void InsertKeyFrame(MediaTime keyTime)
     {
-        if (Mirrors((editor, shift) => editor.InsertKeyFrame(keyTime + shift))) return;
+        if (Mirrors((editor, shift) => editor.InsertKeyFrame(keyTime + shift)))
+            return;
         EditAll(editor => editor.InsertKeyFrame(keyTime));
     }
 
@@ -106,9 +110,14 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     // the properties would then differ.
     public override void RemoveKeyFrame(MediaTime keyTime)
     {
-        if (Mirrors((editor, shift) => editor.RemoveKeyFrame(keyTime + shift))) return;
-        if (!IsElementEditable || GetAnimation() is not { } animation
-            || AnimationOperations.FindKeyFrame(animation, keyTime, Logger, AnimationOwner, EditingScene) is not { } keyFrame)
+        if (Mirrors((editor, shift) => editor.RemoveKeyFrame(keyTime + shift)))
+            return;
+        if (
+            !IsElementEditable
+            || GetAnimation() is not { } animation
+            || AnimationOperations.FindKeyFrame(animation, keyTime, Logger, AnimationOwner, EditingScene)
+                is not { } keyFrame
+        )
         {
             return;
         }
@@ -126,13 +135,15 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
 
     public override void PrepareToEditAnimation()
     {
-        if (Mirrors((editor, _) => editor.PrepareToEditAnimation())) return;
+        if (Mirrors((editor, _) => editor.PrepareToEditAnimation()))
+            return;
         EditAll(editor => editor.PrepareToEditAnimation());
     }
 
     public override void RemoveAnimation()
     {
-        if (Mirrors((editor, _) => editor.RemoveAnimation())) return;
+        if (Mirrors((editor, _) => editor.RemoveAnimation()))
+            return;
         EditAll(editor => editor.RemoveAnimation());
     }
 
@@ -149,9 +160,12 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
         string? failure = null;
         _adapter.EditAll(() =>
         {
-            foreach ((NumberEditorViewModel<T> component, IExpression<T> expression) in _adapter.Components.Zip(expressions))
+            foreach (
+                (NumberEditorViewModel<T> component, IExpression<T> expression) in _adapter.Components.Zip(expressions)
+            )
             {
-                if (!component.SetExpression(expression, out failure)) break;
+                if (!component.SetExpression(expression, out failure))
+                    break;
             }
         });
         Commit();
@@ -161,14 +175,16 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
 
     public override void RemoveExpression()
     {
-        if (Mirrors((editor, _) => editor.RemoveExpression())) return;
+        if (Mirrors((editor, _) => editor.RemoveExpression()))
+            return;
         EditAll(editor => editor.RemoveExpression());
     }
 
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {
         base.Accept(visitor);
-        if (IsDisposed || visitor is not IServiceProvider services) return;
+        if (IsDisposed || visitor is not IServiceProvider services)
+            return;
 
         _services = services;
         var child = new ChildVisitor(this);
@@ -220,7 +236,8 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
 
     private void EditAll(Action<PropertyEditorViewModel> edit)
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
 
         _adapter.EditAll(() =>
         {
@@ -234,18 +251,27 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     private static string ValueHeader(IPropertyAdapter property)
     {
         string name = property.GetEngineProperty()!.Name;
-        if (name.EndsWith("Width", StringComparison.Ordinal)) return Strings.Width;
-        if (name.EndsWith("Height", StringComparison.Ordinal)) return Strings.Height;
-        if (name.EndsWith('X')) return "X";
-        if (name.EndsWith('Y')) return "Y";
-        if (name.EndsWith('Z')) return "Z";
+        if (name.EndsWith("Width", StringComparison.Ordinal))
+            return Strings.Width;
+        if (name.EndsWith("Height", StringComparison.Ordinal))
+            return Strings.Height;
+        if (name.EndsWith('X'))
+            return "X";
+        if (name.EndsWith('Y'))
+            return "Y";
+        if (name.EndsWith('Z'))
+            return "Z";
         return property.DisplayName;
     }
 }
 
 // The properties as the one value of the row, which is PropertyPair unless the row is in a node.
 internal sealed class CombinedPropertyAdapter<T, TValue>
-    : IPropertyAdapter<TValue>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IJoinedPropertyAdapter, IDisposable
+    : IPropertyAdapter<TValue>,
+        IAnimatablePropertyAdapter,
+        IExpressionPropertyAdapter,
+        IJoinedPropertyAdapter,
+        IDisposable
     where T : struct, INumber<T>
     where TValue : struct
 {
@@ -292,7 +318,8 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
         set => throw new NotSupportedException();
     }
 
-    public IObservable<IKeyFrameAnimation?> ObserveAnimation => PropertyPair.NullWhile(_isSeparated, Pair.ObserveAnimation);
+    public IObservable<IKeyFrameAnimation?> ObserveAnimation =>
+        PropertyPair.NullWhile(_isSeparated, Pair.ObserveAnimation);
 
     // The row's commands replace each property's expression through its editor.
     public IExpression? Expression
@@ -305,23 +332,28 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
 
     public IObservable<IExpression?> ObserveExpression => PropertyPair.NullWhile(_isSeparated, Pair.ObserveExpression);
 
-    public IObservable<bool> ObserveIsLinked
-        => _isSeparated
-            .Select(separated => separated
-                ? Observable.Return(false)
-                : Properties
-                    .Select(property => ((IExpressionPropertyAdapter)property).ObserveExpression
-                        .Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty())))
-                    .CombineLatest(links => links.All(linked => linked)))
+    public IObservable<bool> ObserveIsLinked =>
+        _isSeparated
+            .Select(separated =>
+                separated
+                    ? Observable.Return(false)
+                    : Properties
+                        .Select(property =>
+                            ((IExpressionPropertyAdapter)property).ObserveExpression.Select(_ =>
+                                PropertyLinks.IsLinked(property.GetEngineProperty())
+                            )
+                        )
+                        .CombineLatest(links => links.All(linked => linked))
+            )
             .Switch();
 
     Attribute[] IPropertyAdapter.GetAttributes() => _first.GetAttributes();
 
-    public object? GetDefaultValue()
-        => PropertyPair.DefaultValues<T>(Properties) is { } values ? PropertyPair<T, TValue>.Compose(values) : null;
+    public object? GetDefaultValue() =>
+        PropertyPair.DefaultValues<T>(Properties) is { } values ? PropertyPair<T, TValue>.Compose(values) : null;
 
-    public TValue GetValue()
-        => PropertyPair<T, TValue>.Compose([.. Components.Select(component => component.GetEditingValue())]);
+    public TValue GetValue() =>
+        PropertyPair<T, TValue>.Compose([.. Components.Select(component => component.GetEditingValue())]);
 
     // Writes the properties that value changes. Where that adds a keyframe to one of them, the others get one at the same
     // time, as they share the row only while their keyframes lie at the same times.
@@ -329,15 +361,18 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
     {
         T[] values = [.. Components.Select((_, i) => PropertyPair<T, TValue>.Component(value, i))];
         bool[] changes = [.. Components.Select((component, i) => component.GetEditingValue() != values[i])];
-        if (!changes.Contains(true)) return;
+        if (!changes.Contains(true))
+            return;
 
         Pair.BeginEdit();
         try
         {
             for (int i = 0; i < Components.Count; i++)
             {
-                if (changes[i]) Components[i].SetCurrentValue(values[i]);
-                else if (!_isSeparated.Value) Components[i].AddEditedKeyFrame();
+                if (changes[i])
+                    Components[i].SetCurrentValue(values[i]);
+                else if (!_isSeparated.Value)
+                    Components[i].AddEditedKeyFrame();
             }
         }
         finally
@@ -363,8 +398,9 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
         }
     }
 
-    public IObservable<TValue> GetObservable()
-        => Components.Select(component => component.EditValue)
+    public IObservable<TValue> GetObservable() =>
+        Components
+            .Select(component => component.EditValue)
             .CombineLatest(values => PropertyPair<T, TValue>.Compose([.. values]));
 
     public void EditAll(Action edit)

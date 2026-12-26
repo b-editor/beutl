@@ -15,8 +15,8 @@ internal static class KeyFrameShorthand
 {
     public const string PropertyName = "$kf";
 
-    private static readonly Dictionary<string, Type> s_easings = typeof(Easing).Assembly
-        .GetTypes()
+    private static readonly Dictionary<string, Type> s_easings = typeof(Easing)
+        .Assembly.GetTypes()
         .Where(type => !type.IsAbstract && typeof(Easing).IsAssignableFrom(type))
         .ToDictionary(type => type.Name, type => type, StringComparer.OrdinalIgnoreCase);
 
@@ -35,8 +35,10 @@ internal static class KeyFrameShorthand
 
         if (animationJson[PropertyName] is not JsonArray entries)
         {
-            throw Rejected($"'{PropertyName}' must be an array of keyframes.",
-                "Use [[seconds, value, easing?], ...] or [{\"t\": seconds, \"v\": value, \"easing\": name}, ...].");
+            throw Rejected(
+                $"'{PropertyName}' must be an array of keyframes.",
+                "Use [[seconds, value, easing?], ...] or [{\"t\": seconds, \"v\": value, \"easing\": name}, ...]."
+            );
         }
 
         string keyFrameType = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<>).MakeGenericType(valueType));
@@ -49,7 +51,7 @@ internal static class KeyFrameShorthand
             {
                 ["$type"] = keyFrameType,
                 [nameof(IKeyFrame.KeyTime)] = time.ToString("c", CultureInfo.InvariantCulture),
-                ["Value"] = value?.DeepClone()
+                ["Value"] = value?.DeepClone(),
             };
 
             if (!string.IsNullOrWhiteSpace(easing))
@@ -63,7 +65,7 @@ internal static class KeyFrameShorthand
         var expanded = new JsonObject
         {
             ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<>).MakeGenericType(valueType)),
-            [nameof(IKeyFrameAnimation.KeyFrames)] = keyFrames
+            [nameof(IKeyFrameAnimation.KeyFrames)] = keyFrames,
         };
 
         // Anything the caller set alongside the shorthand (UseGlobalClock, Id, ...) still applies.
@@ -105,13 +107,16 @@ internal static class KeyFrameShorthand
             case JsonObject obj:
                 JsonNode? time = obj["t"] ?? obj["keyTime"] ?? obj["KeyTime"];
                 JsonNode? value;
-                if (!obj.TryGetPropertyValue("v", out value)
+                if (
+                    !obj.TryGetPropertyValue("v", out value)
                     && !obj.TryGetPropertyValue("value", out value)
-                    && !obj.TryGetPropertyValue("Value", out value))
+                    && !obj.TryGetPropertyValue("Value", out value)
+                )
                 {
                     throw Rejected(
                         $"Keyframe {index} in '{PropertyName}' has no value.",
-                        "Give every object entry a v, value, or Value member; use an explicit null only for a nullable animation value type.");
+                        "Give every object entry a v, value, or Value member; use an explicit null only for a nullable animation value type."
+                    );
                 }
 
                 JsonNode? easing = obj["easing"] ?? obj["Easing"];
@@ -119,7 +124,8 @@ internal static class KeyFrameShorthand
             default:
                 throw Rejected(
                     $"Keyframe {index} in '{PropertyName}' is neither a [seconds, value, easing?] array nor an object.",
-                    "Use [[0, 0, \"CubicEaseOut\"], [0.4, 100]] or [{\"t\": 0, \"v\": 0, \"easing\": \"CubicEaseOut\"}].");
+                    "Use [[0, 0, \"CubicEaseOut\"], [0.4, 100]] or [{\"t\": 0, \"v\": 0, \"easing\": \"CubicEaseOut\"}]."
+                );
         }
     }
 
@@ -139,7 +145,8 @@ internal static class KeyFrameShorthand
 
         throw Rejected(
             $"Keyframe {index} in '{PropertyName}' has a non-string easing.",
-            "Give the easing as a bare type name string such as \"CubicEaseOut\", or omit it for linear.");
+            "Give the easing as a bare type name string such as \"CubicEaseOut\", or omit it for linear."
+        );
     }
 
     // A time is written as everywhere else an agent writes one: seconds, as a number or as a text, or a TimeSpan string.
@@ -155,12 +162,14 @@ internal static class KeyFrameShorthand
         {
             throw Rejected(
                 $"Keyframe {index} in '{PropertyName}' has a time outside the representable range.",
-                $"Give the time as {AgentTime.Forms}, within TimeSpan range; 1e20 and NaN are not times.");
+                $"Give the time as {AgentTime.Forms}, within TimeSpan range; 1e20 and NaN are not times."
+            );
         }
 
         throw Rejected(
             $"Keyframe {index} in '{PropertyName}' has no readable time.",
-            $"Give the time as {AgentTime.Forms}.");
+            $"Give the time as {AgentTime.Forms}."
+        );
     }
 
     private static Type ResolveEasing(string name)
@@ -172,7 +181,8 @@ internal static class KeyFrameShorthand
 
         throw Rejected(
             $"Easing '{name}' is not a Beutl easing.",
-            $"Use a bare easing type name such as {string.Join(", ", EasingNames.Take(6))}, ... (no assembly prefix).");
+            $"Use a bare easing type name such as {string.Join(", ", EasingNames.Take(6))}, ... (no assembly prefix)."
+        );
     }
 
     private static ReconcileException Rejected(string message, string hint)

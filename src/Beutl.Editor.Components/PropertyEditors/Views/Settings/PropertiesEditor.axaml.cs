@@ -31,7 +31,7 @@ public partial class PropertiesEditor : UserControl
                     {
                         Height = 24,
                         Margin = new Thickness(0, 4),
-                        Content = viewModel.Extension.DisplayName
+                        Content = viewModel.Extension.DisplayName,
                     };
                 }
             }

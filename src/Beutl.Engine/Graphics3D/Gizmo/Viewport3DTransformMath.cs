@@ -36,12 +36,14 @@ public static class Viewport3DTransformMath
         if (baseAxis == Vector3.Zero)
             return Vector3.Zero;
 
-        return space == GizmoSpace.Local
-            ? Vector3.Normalize(Vector3.Transform(baseAxis, gizmoOrientation))
-            : baseAxis;
+        return space == GizmoSpace.Local ? Vector3.Normalize(Vector3.Transform(baseAxis, gizmoOrientation)) : baseAxis;
     }
 
-    public static (Vector3 Axis1, Vector3 Axis2) GetPlaneAxes(GizmoAxis axis, GizmoSpace space, Quaternion gizmoOrientation)
+    public static (Vector3 Axis1, Vector3 Axis2) GetPlaneAxes(
+        GizmoAxis axis,
+        GizmoSpace space,
+        Quaternion gizmoOrientation
+    )
     {
         (Vector3 a1, Vector3 a2) = axis switch
         {
@@ -58,7 +60,8 @@ public static class Viewport3DTransformMath
         {
             return (
                 Vector3.Normalize(Vector3.Transform(a1, gizmoOrientation)),
-                Vector3.Normalize(Vector3.Transform(a2, gizmoOrientation)));
+                Vector3.Normalize(Vector3.Transform(a2, gizmoOrientation))
+            );
         }
 
         return (a1, a2);
@@ -77,7 +80,8 @@ public static class Viewport3DTransformMath
         GizmoSpace space,
         Quaternion gizmoOrientation,
         bool snapEnabled,
-        float snapStep)
+        float snapStep
+    )
     {
         Vector3 delta;
         if (axis is GizmoAxis.X or GizmoAxis.Y or GizmoAxis.Z)
@@ -134,7 +138,8 @@ public static class Viewport3DTransformMath
                     target = new Vector3(
                         SnapValue(target.X, snapStep),
                         SnapValue(target.Y, snapStep),
-                        SnapValue(target.Z, snapStep));
+                        SnapValue(target.Z, snapStep)
+                    );
                     delta = target - startPivot;
                 }
                 else
@@ -144,7 +149,8 @@ public static class Viewport3DTransformMath
                     local = new Vector3(
                         SnapValue(local.X, snapStep),
                         SnapValue(local.Y, snapStep),
-                        SnapValue(local.Z, snapStep));
+                        SnapValue(local.Z, snapStep)
+                    );
                     delta = Vector3.Transform(local, gizmoOrientation);
                 }
             }
@@ -158,7 +164,8 @@ public static class Viewport3DTransformMath
         return Quaternion.CreateFromYawPitchRoll(
             MathUtilities.Deg2Rad(eulerDegrees.Y),
             MathUtilities.Deg2Rad(eulerDegrees.X),
-            MathUtilities.Deg2Rad(eulerDegrees.Z));
+            MathUtilities.Deg2Rad(eulerDegrees.Z)
+        );
     }
 
     /// <summary>
@@ -177,10 +184,15 @@ public static class Viewport3DTransformMath
         double y = q.Y / length;
         double z = q.Z / length;
         double w = q.W / length;
-        double xx = x * x, yy = y * y, zz = z * z;
-        double xy = x * y, wz = w * z;
-        double xz = x * z, wy = w * y;
-        double yz = y * z, wx = w * x;
+        double xx = x * x,
+            yy = y * y,
+            zz = z * z;
+        double xy = x * y,
+            wz = w * z;
+        double xz = x * z,
+            wy = w * y;
+        double yz = y * z,
+            wx = w * x;
         double m11 = 1 - 2 * (yy + zz);
         double m12 = 2 * (xy + wz);
         double m13 = 2 * (xz - wy);
@@ -210,7 +222,8 @@ public static class Viewport3DTransformMath
         return new Vector3(
             UnwrapAngleDegrees((float)(pitchRad * radiansToDegrees), referenceDegrees.X),
             UnwrapAngleDegrees((float)(yawRad * radiansToDegrees), referenceDegrees.Y),
-            UnwrapAngleDegrees((float)(rollRad * radiansToDegrees), referenceDegrees.Z));
+            UnwrapAngleDegrees((float)(rollRad * radiansToDegrees), referenceDegrees.Z)
+        );
     }
 
     public static float UnwrapAngleDegrees(float angleDegrees, float referenceDegrees)
@@ -235,7 +248,8 @@ public static class Viewport3DTransformMath
         Matrix4x4 invParentWorldMatrix,
         Quaternion invParentWorldRotation,
         Vector3 worldPivot,
-        Quaternion worldDeltaRotation)
+        Quaternion worldDeltaRotation
+    )
     {
         // Rotate world position around the shared pivot.
         Vector3 offsetFromPivot = startWorldPosition - worldPivot;
@@ -245,8 +259,12 @@ public static class Viewport3DTransformMath
         Vector3 newLocalPosition = startLocalPosition + localPosDelta;
 
         // Compose world orientation (startWorld first, then worldDelta) and bring back to parent space.
-        Quaternion newWorldOrientation = Quaternion.Normalize(Quaternion.Concatenate(startWorldOrientation, worldDeltaRotation));
-        Quaternion newLocalOrientation = Quaternion.Normalize(Quaternion.Concatenate(newWorldOrientation, invParentWorldRotation));
+        Quaternion newWorldOrientation = Quaternion.Normalize(
+            Quaternion.Concatenate(startWorldOrientation, worldDeltaRotation)
+        );
+        Quaternion newLocalOrientation = Quaternion.Normalize(
+            Quaternion.Concatenate(newWorldOrientation, invParentWorldRotation)
+        );
         Vector3 newLocalRotation = QuaternionToEulerDegrees(newLocalOrientation, referenceLocalRotationDegrees);
 
         return (newLocalPosition, newLocalRotation);
@@ -264,12 +282,14 @@ public static class Viewport3DTransformMath
         Vector3 worldPivot,
         Quaternion gizmoOrientation,
         Vector3 scaleMultiplier,
-        bool scalePivotOffset)
+        bool scalePivotOffset
+    )
     {
         Vector3 newScale = new(
             MathF.Max(MinScaleComponent, startLocalScale.X * scaleMultiplier.X),
             MathF.Max(MinScaleComponent, startLocalScale.Y * scaleMultiplier.Y),
-            MathF.Max(MinScaleComponent, startLocalScale.Z * scaleMultiplier.Z));
+            MathF.Max(MinScaleComponent, startLocalScale.Z * scaleMultiplier.Z)
+        );
 
         if (!scalePivotOffset)
             return (startLocalPosition, newScale);
@@ -295,11 +315,10 @@ public static class Viewport3DTransformMath
         float aspectRatio,
         float nearPlane,
         float farPlane,
-        float padding = 1.35f)
+        float padding = 1.35f
+    )
     {
-        Vector3 forward = viewForward.LengthSquared() > 1e-8f
-            ? Vector3.Normalize(viewForward)
-            : Vector3.UnitZ;
+        Vector3 forward = viewForward.LengthSquared() > 1e-8f ? Vector3.Normalize(viewForward) : Vector3.UnitZ;
         Vector3 center = (bounds.Min + bounds.Max) * 0.5f;
         float radius = Vector3.Distance(bounds.Min, bounds.Max) * 0.5f;
         if (!float.IsFinite(radius) || radius < 1e-3f)
@@ -329,14 +348,11 @@ public static class Viewport3DTransformMath
         float aspectRatio,
         float nearPlane,
         float padding = 1.25f,
-        float farPlane = 0f)
+        float farPlane = 0f
+    )
     {
-        Vector3 forward = viewForward.LengthSquared() > 1e-8f
-            ? Vector3.Normalize(viewForward)
-            : Vector3.UnitZ;
-        Vector3 up = cameraUp.LengthSquared() > 1e-8f
-            ? Vector3.Normalize(cameraUp)
-            : -Vector3.UnitY;
+        Vector3 forward = viewForward.LengthSquared() > 1e-8f ? Vector3.Normalize(viewForward) : Vector3.UnitZ;
+        Vector3 up = cameraUp.LengthSquared() > 1e-8f ? Vector3.Normalize(cameraUp) : -Vector3.UnitY;
         Vector3 right = Vector3.Cross(forward, up);
         if (right.LengthSquared() < 1e-6f)
             right = Vector3.Cross(forward, Vector3.UnitZ);
@@ -354,13 +370,13 @@ public static class Viewport3DTransformMath
 
         // Project AABB onto camera right and up axes for a tight orthographic fit.
         float projectedHalfWidth =
-            MathF.Abs(right.X) * halfExtents.X +
-            MathF.Abs(right.Y) * halfExtents.Y +
-            MathF.Abs(right.Z) * halfExtents.Z;
+            MathF.Abs(right.X) * halfExtents.X
+            + MathF.Abs(right.Y) * halfExtents.Y
+            + MathF.Abs(right.Z) * halfExtents.Z;
         float projectedHalfHeight =
-            MathF.Abs(orthoUp.X) * halfExtents.X +
-            MathF.Abs(orthoUp.Y) * halfExtents.Y +
-            MathF.Abs(orthoUp.Z) * halfExtents.Z;
+            MathF.Abs(orthoUp.X) * halfExtents.X
+            + MathF.Abs(orthoUp.Y) * halfExtents.Y
+            + MathF.Abs(orthoUp.Z) * halfExtents.Z;
 
         float safeAspect = MathF.Max(aspectRatio, 0.05f);
         float width = MathF.Max(projectedHalfWidth * 2f, projectedHalfHeight * 2f * safeAspect) * padding;
@@ -372,9 +388,7 @@ public static class Viewport3DTransformMath
         if (farPlane > 0f && float.IsFinite(farPlane))
         {
             float maxDistance = farPlane - radius * 1.1f;
-            distance = maxDistance >= minDistance
-                ? Math.Clamp(desiredDistance, minDistance, maxDistance)
-                : minDistance;
+            distance = maxDistance >= minDistance ? Math.Clamp(desiredDistance, minDistance, maxDistance) : minDistance;
         }
 
         return (center - forward * distance, center, width);
@@ -388,7 +402,8 @@ public static class Viewport3DTransformMath
         Vector3 target,
         float fieldOfViewDegrees,
         float aspectRatio,
-        float fallbackWidth = 1920f)
+        float fallbackWidth = 1920f
+    )
     {
         float dist = Vector3.Distance(position, target);
         if (!float.IsFinite(dist) || dist < 1e-3f)

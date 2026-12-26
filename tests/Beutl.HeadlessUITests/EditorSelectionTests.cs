@@ -36,7 +36,10 @@ public sealed class EditorSelectionTests
         timeline.SelectElement(items[1]);
         Assert.That(selection.SelectedElements, Is.EqualTo(new[] { items[0].Model, items[1].Model }));
         using (var reopened = new TimelineTabViewModel(editor))
-            Assert.That(reopened.SelectedElements.Select(item => item.Model), Is.EquivalentTo(selection.SelectedElements));
+            Assert.That(
+                reopened.SelectedElements.Select(item => item.Model),
+                Is.EquivalentTo(selection.SelectedElements)
+            );
 
         selection.Select(items[1].Model);
         Assert.That(selection.SelectedElements, Has.Count.EqualTo(2), "An object inside the selection keeps it.");
@@ -112,9 +115,19 @@ public sealed class EditorSelectionTests
         try
         {
             using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-                $"selection-groups-{operation}", MediaTime.FromSeconds(10),
-                [.. Enumerable.Range(0, 6).Select(layer => new ElementDescription(
-                    MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+                $"selection-groups-{operation}",
+                MediaTime.FromSeconds(10),
+                [
+                    .. Enumerable
+                        .Range(0, 6)
+                        .Select(layer => new ElementDescription(
+                            MediaTime.Zero,
+                            MediaTime.FromSeconds(1),
+                            layer,
+                            new ElementSource.EngineObject(() => new RectShape())
+                        )),
+                ]
+            );
             TimelineTabViewModel timeline = host.Model;
             var editor = (EditViewModel)timeline.EditorContext;
             ElementViewModel[] items = [.. timeline.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
@@ -141,7 +154,7 @@ public sealed class EditorSelectionTests
                 {
                     "ctrl-drag" => TimelineTestHost.CommandModifier,
                     "alt-drag" => RawInputModifiers.Alt,
-                    _ => RawInputModifiers.None
+                    _ => RawInputModifiers.None,
                 };
                 host.Window.MouseMove(press, modifiers);
                 host.Window.MouseDown(press, MouseButton.Left, modifiers);
@@ -150,13 +163,20 @@ public sealed class EditorSelectionTests
                 HeadlessTestHelpers.Render(5);
                 host.Window.MouseUp(release, MouseButton.Left, modifiers);
                 HeadlessTestHelpers.Settle(5);
-                affected = operation == "alt-drag"
-                    ? [.. host.Scene.Children.Except(items.Select(item => item.Model)).Select(e => e.Name.Value)]
-                    : [.. items.Where(item => item.Model.Start.Value != MediaTime.Zero).Select(item => item.Model.Name.Value)];
+                affected =
+                    operation == "alt-drag"
+                        ? [.. host.Scene.Children.Except(items.Select(item => item.Model)).Select(e => e.Name.Value)]
+                        :
+                        [
+                            .. items
+                                .Where(item => item.Model.Start.Value != MediaTime.Zero)
+                                .Select(item => item.Model.Name.Value),
+                        ];
             }
             else
             {
-                if (operation == "split") editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(0.5));
+                if (operation == "split")
+                    editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(0.5));
                 if (operation.StartsWith("menu-"))
                 {
                     MenuBarViewModel menuBar = TestShell.MainViewModel.MenuBar;
@@ -165,21 +185,50 @@ public sealed class EditorSelectionTests
                 else
                 {
                     string command = operation == "nudge" ? "timeline.nudgeRightFrame" : $"timeline.{operation}";
-                    await TimelineTabExtension.Instance.RunAsync(operation == "split" ? items[1] : timeline,
-                        new ContextCommandExecution(command));
+                    await TimelineTabExtension.Instance.RunAsync(
+                        operation == "split" ? items[1] : timeline,
+                        new ContextCommandExecution(command)
+                    );
                 }
-                if (operation == "nudge") editor.GetRequiredService<IElementNudgeService>().Flush();
+                if (operation == "nudge")
+                    editor.GetRequiredService<IElementNudgeService>().Flush();
                 HeadlessTestHelpers.Settle();
                 affected = operation switch
                 {
-                    "copy" or "menu-copy" => JsonNode.Parse((await editor.GetRequiredService<IClipboardGateway>()
-                        .TryGetStringAsync(BeutlClipboardFormats.Elements))!)!.AsArray()
-                        .Select(node => node!["Name"]!.GetValue<string>()).ToArray(),
-                    "nudge" => [.. items.Where(item => item.Model.Start.Value != MediaTime.Zero).Select(item => item.Model.Name.Value)],
-                    "cut" or "menu-cut" or "delete" => [.. items.Where(item => !host.Scene.Children.Contains(item.Model)).Select(item => item.Model.Name.Value)],
-                    "split" => [.. items.Where(item => item.Model.Length.Value != MediaTime.FromSeconds(1)).Select(item => item.Model.Name.Value)],
-                    "duplicate" => [.. host.Scene.Children.Except(items.Select(item => item.Model)).Select(e => e.Name.Value)],
-                    _ => throw new InvalidOperationException(operation)
+                    "copy" or "menu-copy" => JsonNode
+                        .Parse(
+                            (
+                                await editor
+                                    .GetRequiredService<IClipboardGateway>()
+                                    .TryGetStringAsync(BeutlClipboardFormats.Elements)
+                            )!
+                        )!
+                        .AsArray()
+                        .Select(node => node!["Name"]!.GetValue<string>())
+                        .ToArray(),
+                    "nudge" =>
+                    [
+                        .. items
+                            .Where(item => item.Model.Start.Value != MediaTime.Zero)
+                            .Select(item => item.Model.Name.Value),
+                    ],
+                    "cut" or "menu-cut" or "delete" =>
+                    [
+                        .. items
+                            .Where(item => !host.Scene.Children.Contains(item.Model))
+                            .Select(item => item.Model.Name.Value),
+                    ],
+                    "split" =>
+                    [
+                        .. items
+                            .Where(item => item.Model.Length.Value != MediaTime.FromSeconds(1))
+                            .Select(item => item.Model.Name.Value),
+                    ],
+                    "duplicate" =>
+                    [
+                        .. host.Scene.Children.Except(items.Select(item => item.Model)).Select(e => e.Name.Value),
+                    ],
+                    _ => throw new InvalidOperationException(operation),
                 };
             }
 
@@ -192,7 +241,10 @@ public sealed class EditorSelectionTests
                 {
                     Assert.That(host.Scene.Children, Is.EquivalentTo(items.Select(item => item.Model)));
                     Assert.That(host.Scene.Children.Select(e => e.Start.Value), Is.All.EqualTo(MediaTime.Zero));
-                    Assert.That(host.Scene.Children.Select(e => e.Length.Value), Is.All.EqualTo(MediaTime.FromSeconds(1)));
+                    Assert.That(
+                        host.Scene.Children.Select(e => e.Length.Value),
+                        Is.All.EqualTo(MediaTime.FromSeconds(1))
+                    );
                     Assert.That(host.Scene.Groups, Has.Count.EqualTo(3));
                 });
             }
@@ -215,14 +267,19 @@ public sealed class EditorSelectionTests
         (bool Group, bool Ungroup) Commands(params ElementViewModel[] selected)
         {
             timeline.ClearSelected();
-            foreach (ElementViewModel item in selected) timeline.SelectElement(item);
+            foreach (ElementViewModel item in selected)
+                timeline.SelectElement(item);
             return (selected[0].CanGroupSelectedElements(), selected[0].CanUngroupSelectedElements());
         }
 
         Assert.Multiple(() =>
         {
             Assert.That(Commands(items[0], items[1]), Is.EqualTo((false, true)), "The selection is the group.");
-            Assert.That(Commands(items[1], items[2]), Is.EqualTo((true, true)), "As many clips as the group, one of them in it.");
+            Assert.That(
+                Commands(items[1], items[2]),
+                Is.EqualTo((true, true)),
+                "As many clips as the group, one of them in it."
+            );
             Assert.That(Commands(items[2], items[3]), Is.EqualTo((true, false)));
         });
 
@@ -234,9 +291,19 @@ public sealed class EditorSelectionTests
     public async Task Clicking_a_clip_selects_only_it_and_an_unselected_clip_replaces_the_selection()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-click", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-click",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 3)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         IEditorSelection selection = host.Model.EditorContext.GetRequiredService<IEditorSelection>();
         host.Model.ClearSelected();
@@ -245,13 +312,19 @@ public sealed class EditorSelectionTests
         Assert.That(host.Model.SelectedElements.Select(item => item.Model.ZIndex.Value), Is.EqualTo(new[] { 0 }));
         ClickClip(host, items[1], TimelineTestHost.CommandModifier);
         ClickClip(host, items[2], TimelineTestHost.CommandModifier);
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model.ZIndex.Value), Is.EquivalentTo(new[] { 0, 1, 2 }));
+        Assert.That(
+            host.Model.SelectedElements.Select(item => item.Model.ZIndex.Value),
+            Is.EquivalentTo(new[] { 0, 1, 2 })
+        );
         HeadlessCapture.SaveIfRequested(host.Window, nameof(EditorSelectionTests), "click-before");
         ClickClip(host, items[1]);
         Assert.Multiple(() =>
         {
-            Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[1] }),
-                "A click on one of several selected clips leaves only that clip selected.");
+            Assert.That(
+                host.Model.SelectedElements,
+                Is.EqualTo(new[] { items[1] }),
+                "A click on one of several selected clips leaves only that clip selected."
+            );
             Assert.That(selection.SelectedObject.Value, Is.SameAs(items[1].Model));
         });
         HeadlessCapture.SaveIfRequested(host.Window, nameof(EditorSelectionTests), "click-after");
@@ -259,12 +332,18 @@ public sealed class EditorSelectionTests
         ClickClip(host, items[2]);
         Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[2] }));
         ClickClip(host, items[0], TimelineTestHost.CommandModifier);
-        Assert.That(selection.SelectedObject.Value, Is.SameAs(items[0].Model),
-            "A Ctrl+clicked clip becomes the one the inspector follows.");
+        Assert.That(
+            selection.SelectedObject.Value,
+            Is.SameAs(items[0].Model),
+            "A Ctrl+clicked clip becomes the one the inspector follows."
+        );
         ClickClip(host, items[2], TimelineTestHost.CommandModifier);
         Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[0] }));
-        Assert.That(selection.SelectedObject.Value, Is.SameAs(items[0].Model),
-            "Deselecting the primary clip moves the primary to one that is still selected.");
+        Assert.That(
+            selection.SelectedObject.Value,
+            Is.SameAs(items[0].Model),
+            "Deselecting the primary clip moves the primary to one that is still selected."
+        );
 
         ClickClip(host, items[0], TimelineTestHost.CommandModifier);
         Assert.Multiple(() =>
@@ -280,9 +359,19 @@ public sealed class EditorSelectionTests
     public async Task Dragging_a_clip_in_a_multi_selection_moves_the_whole_selection()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-drag", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-drag",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 3)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         var editor = (EditViewModel)host.Model.EditorContext;
         host.Model.ClearSelected();
@@ -299,8 +388,7 @@ public sealed class EditorSelectionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(host.Model.SelectedElements, Has.Count.EqualTo(2),
-                "Dragging keeps the multi-selection.");
+            Assert.That(host.Model.SelectedElements, Has.Count.EqualTo(2), "Dragging keeps the multi-selection.");
             Assert.That(items[1].Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(items[2].Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(items[0].Model.Start.Value, Is.EqualTo(MediaTime.Zero));
@@ -311,9 +399,19 @@ public sealed class EditorSelectionTests
     public async Task Shift_click_selects_a_range_and_Ctrl_Shift_click_adds_one()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-shift-range", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 5).Select(layer => new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-shift-range",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 5)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         IEditorSelection selection = host.Model.EditorContext.GetRequiredService<IEditorSelection>();
         host.Model.ClearSelected();
@@ -322,40 +420,58 @@ public sealed class EditorSelectionTests
         ClickClip(host, items[2], RawInputModifiers.Shift);
         Assert.Multiple(() =>
         {
-            Assert.That(host.Model.SelectedElements.Select(item => item.Model),
-                Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model }));
-            Assert.That(selection.SelectedObject.Value, Is.SameAs(items[2].Model),
-                "The clip Shift+clicked becomes the one the inspector follows.");
+            Assert.That(
+                host.Model.SelectedElements.Select(item => item.Model),
+                Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model })
+            );
+            Assert.That(
+                selection.SelectedObject.Value,
+                Is.SameAs(items[2].Model),
+                "The clip Shift+clicked becomes the one the inspector follows."
+            );
         });
         HeadlessCapture.SaveIfRequested(host.Window, nameof(EditorSelectionTests), "shift-click-range");
 
         ClickClip(host, items[0], RawInputModifiers.Shift);
-        Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[0] }),
-            "Shift+clicking the anchor shrinks the range to that clip.");
+        Assert.That(
+            host.Model.SelectedElements,
+            Is.EqualTo(new[] { items[0] }),
+            "Shift+clicking the anchor shrinks the range to that clip."
+        );
 
         // A different clip, so the click is not taken as a double-click on the one just clicked.
         host.Model.ClearSelected();
         ClickClip(host, items[3]);
         ClickClip(host, items[0], RawInputModifiers.Shift);
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+        Assert.That(
+            host.Model.SelectedElements.Select(item => item.Model),
             Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model, items[3].Model }),
-            "A range measures both ways from the anchor.");
+            "A range measures both ways from the anchor."
+        );
 
         host.Model.ClearSelected();
         ClickClip(host, items[1]);
         ClickClip(host, items[4], TimelineTestHost.CommandModifier);
         ClickClip(host, items[2], TimelineTestHost.CommandModifier | RawInputModifiers.Shift);
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+        Assert.That(
+            host.Model.SelectedElements.Select(item => item.Model),
             Is.EquivalentTo(new[] { items[1].Model, items[2].Model, items[3].Model, items[4].Model }),
-            "Ctrl+Shift+click adds the range from the last Ctrl+clicked clip.");
+            "Ctrl+Shift+click adds the range from the last Ctrl+clicked clip."
+        );
 
         ClickClip(host, items[4], TimelineTestHost.CommandModifier | RawInputModifiers.Shift);
         Assert.Multiple(() =>
         {
-            Assert.That(host.Model.SelectedElements, Has.Count.EqualTo(4),
-                "An additive click on the anchor keeps the selection.");
-            Assert.That(selection.SelectedObject.Value, Is.SameAs(items[4].Model),
-                "An additive click on an already selected clip makes it primary.");
+            Assert.That(
+                host.Model.SelectedElements,
+                Has.Count.EqualTo(4),
+                "An additive click on the anchor keeps the selection."
+            );
+            Assert.That(
+                selection.SelectedObject.Value,
+                Is.SameAs(items[4].Model),
+                "An additive click on an already selected clip makes it primary."
+            );
         });
     }
 
@@ -363,9 +479,19 @@ public sealed class EditorSelectionTests
     public async Task Dragging_a_clip_keeps_the_shift_anchor_at_the_last_plain_click()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-drag-anchor", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-drag-anchor",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 4)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         var editor = (EditViewModel)host.Model.EditorContext;
         host.Model.ClearSelected();
@@ -381,18 +507,30 @@ public sealed class EditorSelectionTests
         await HeadlessTestHelpers.WaitUntilAsync(() => !editor.HistoryManager.IsEditing);
 
         ClickClip(host, items[3], RawInputModifiers.Shift);
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+        Assert.That(
+            host.Model.SelectedElements.Select(item => item.Model),
             Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model, items[3].Model }),
-            "The drag does not move the anchor of the next Shift+click.");
+            "The drag does not move the anchor of the next Shift+click."
+        );
     }
 
     [AvaloniaTest]
     public async Task Dragging_a_clip_away_and_back_does_not_move_the_shift_anchor()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-drag-anchor-back", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-drag-anchor-back",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 4)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         var editor = (EditViewModel)host.Model.EditorContext;
         host.Model.ClearSelected();
@@ -409,18 +547,30 @@ public sealed class EditorSelectionTests
         await HeadlessTestHelpers.WaitUntilAsync(() => !editor.HistoryManager.IsEditing);
 
         ClickClip(host, items[3], RawInputModifiers.Shift);
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+        Assert.That(
+            host.Model.SelectedElements.Select(item => item.Model),
             Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model, items[3].Model }),
-            "A drag that returns to its start is still a drag and does not move the anchor.");
+            "A drag that returns to its start is still a drag and does not move the anchor."
+        );
     }
 
     [AvaloniaTest]
     public async Task Shift_click_on_the_only_selected_clip_makes_it_primary()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-primary", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-primary",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 3)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         IEditorSelection selection = host.Model.EditorContext.GetRequiredService<IEditorSelection>();
         host.Model.ClearSelected();
@@ -429,18 +579,30 @@ public sealed class EditorSelectionTests
 
         ClickClip(host, items[0], RawInputModifiers.Shift);
 
-        Assert.That(selection.SelectedObject.Value, Is.SameAs(items[0].Model),
-            "Shift+clicking the single selected clip makes it the primary object.");
+        Assert.That(
+            selection.SelectedObject.Value,
+            Is.SameAs(items[0].Model),
+            "Shift+clicking the single selected clip makes it the primary object."
+        );
     }
 
     [AvaloniaTest]
     public async Task Alt_click_records_the_anchor_for_a_later_shift_click()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-alt-anchor", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
-                MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), layer,
-                new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-alt-anchor",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 4)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.FromSeconds(2),
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         host.Model.ClearSelected();
 
@@ -449,18 +611,30 @@ public sealed class EditorSelectionTests
         ClickClip(host, items[2], RawInputModifiers.Alt);
         ClickClip(host, items[1], RawInputModifiers.Shift);
 
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+        Assert.That(
+            host.Model.SelectedElements.Select(item => item.Model),
             Is.EquivalentTo(new[] { items[1].Model, items[2].Model }),
-            "The Alt-clicked clip becomes the anchor for the next Shift+click.");
+            "The Alt-clicked clip becomes the anchor for the next Shift+click."
+        );
     }
 
     [AvaloniaTest]
     public async Task A_selection_click_that_moves_a_little_toggles_instead_of_moving_the_clip()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-modifier-click", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-modifier-click",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 3)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         var editor = (EditViewModel)host.Model.EditorContext;
         host.Model.ClearSelected();
@@ -479,8 +653,10 @@ public sealed class EditorSelectionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(host.Model.SelectedElements.Select(item => item.Model),
-                Is.EquivalentTo(new[] { items[0].Model, items[1].Model }));
+            Assert.That(
+                host.Model.SelectedElements.Select(item => item.Model),
+                Is.EquivalentTo(new[] { items[0].Model, items[1].Model })
+            );
             Assert.That(items[1].Model.Start.Value, Is.EqualTo(MediaTime.Zero));
             Assert.That(items[1].BorderMargin.Value, Is.EqualTo(borderBefore));
         });
@@ -490,9 +666,19 @@ public sealed class EditorSelectionTests
     public async Task Ctrl_click_on_a_locked_clip_adds_it_without_moving_the_playhead()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "selection-locked-click", MediaTime.FromSeconds(10),
-            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
-                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+            "selection-locked-click",
+            MediaTime.FromSeconds(10),
+            [
+                .. Enumerable
+                    .Range(0, 3)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
         items[1].Model.IsLocked.Value = true;
         host.Model.ClearSelected();
@@ -504,8 +690,10 @@ public sealed class EditorSelectionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(host.Model.SelectedElements.Select(item => item.Model),
-                Is.EquivalentTo(new[] { items[0].Model, items[1].Model }));
+            Assert.That(
+                host.Model.SelectedElements.Select(item => item.Model),
+                Is.EquivalentTo(new[] { items[0].Model, items[1].Model })
+            );
             Assert.That(host.Model.CurrentTime.Value, Is.EqualTo(before));
         });
     }
@@ -518,7 +706,8 @@ public sealed class EditorSelectionTests
         Element element = editor.Scene.Children.Single();
         selection.Select(null);
         var notified = new List<bool>();
-        using IDisposable subscription = selection.SelectedObject.Skip(1)
+        using IDisposable subscription = selection
+            .SelectedObject.Skip(1)
             .Subscribe(_ => notified.Add(Dispatcher.UIThread.CheckAccess()));
 
         await Task.Run(() => selection.Select(element));
@@ -546,14 +735,23 @@ public sealed class EditorSelectionTests
 
     private static Point ClipCenter(TimelineTestHost host, ElementViewModel item)
     {
-        Border border = host.View.GetVisualDescendants().OfType<ElementView>()
-            .Single(view => ReferenceEquals(view.DataContext, item)).FindControl<Border>("border")!;
-        Point point = border.TranslatePoint(new Point(border.Bounds.Width / 2, border.Bounds.Height / 2), host.Window)!.Value;
+        Border border = host
+            .View.GetVisualDescendants()
+            .OfType<ElementView>()
+            .Single(view => ReferenceEquals(view.DataContext, item))
+            .FindControl<Border>("border")!;
+        Point point = border
+            .TranslatePoint(new Point(border.Bounds.Width / 2, border.Bounds.Height / 2), host.Window)!
+            .Value;
         TimelineTestHost.WaitForHitTest(host.Window, border, point);
         return point;
     }
 
-    private static void ClickClip(TimelineTestHost host, ElementViewModel item, RawInputModifiers modifiers = RawInputModifiers.None)
+    private static void ClickClip(
+        TimelineTestHost host,
+        ElementViewModel item,
+        RawInputModifiers modifiers = RawInputModifiers.None
+    )
     {
         Point point = ClipCenter(host, item);
         host.Window.MouseMove(point, modifiers);
@@ -562,7 +760,18 @@ public sealed class EditorSelectionTests
         HeadlessTestHelpers.Render(3);
     }
 
-    private static Task<(EditViewModel Editor, TimelineTabViewModel Timeline)> OpenAsync(string name, int count)
-        => TimelineTestHost.OpenTimelineAsync(name, [.. Enumerable.Range(0, count).Select(layer => new ElementDescription(
-            MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+    private static Task<(EditViewModel Editor, TimelineTabViewModel Timeline)> OpenAsync(string name, int count) =>
+        TimelineTestHost.OpenTimelineAsync(
+            name,
+            [
+                .. Enumerable
+                    .Range(0, count)
+                    .Select(layer => new ElementDescription(
+                        MediaTime.Zero,
+                        MediaTime.FromSeconds(1),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    )),
+            ]
+        );
 }

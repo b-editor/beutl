@@ -24,16 +24,26 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
         get
         {
             PortalObject portal = Portal;
-            return (!portal.Clear.Value && Element.Objects.TakeWhile(obj => obj != portal).Any(obj => obj is not (PortalObject or IFlowOperator)))
-                   || Element.Objects.Any(obj => obj is IFlowInputOperator { HasNestedInput: true });
+            return (
+                    !portal.Clear.Value
+                    && Element
+                        .Objects.TakeWhile(obj => obj != portal)
+                        .Any(obj => obj is not (PortalObject or IFlowOperator))
+                ) || Element.Objects.Any(obj => obj is IFlowInputOperator { HasNestedInput: true });
         }
     }
 
     // Whether an object of the group holds something itself that it takes in from other elements too.
-    public bool HoldsOwnInput => Element.Objects.Any(obj =>
-        obj is IFlowInputOperator input
-        && (input.HasNestedInput
-            || obj.Properties.Any(property => property is IListProperty { Count: > 0 } && FlowInputDiagnostics.IsOwnInput(input, property))));
+    public bool HoldsOwnInput =>
+        Element.Objects.Any(obj =>
+            obj is IFlowInputOperator input
+            && (
+                input.HasNestedInput
+                || obj.Properties.Any(property =>
+                    property is IListProperty { Count: > 0 } && FlowInputDiagnostics.IsOwnInput(input, property)
+                )
+            )
+        );
 
     // Null for an element that holds nothing of others, and for one with several portals that take rows, as each takes its
     // own. An object added to a group, such as a change of its speed, comes with a portal that takes none.
@@ -45,8 +55,10 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
         {
             if (obj is PortalObject other)
             {
-                if (portal is not null && !TakesRows(other)) continue;
-                if (portal is not null && TakesRows(portal)) return null;
+                if (portal is not null && !TakesRows(other))
+                    continue;
+                if (portal is not null && TakesRows(portal))
+                    return null;
                 portal = other;
                 worksOnContent = false;
             }
@@ -63,8 +75,8 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
 
     // Whether the group speaks for the portal, which then needs no place of its own beside the group's content. One that
     // is off or drops what came before it does something else.
-    public bool Covers(PortalObject portal)
-        => portal.IsEnabled.Value && (portal == Portal || (!TakesRows(portal) && !portal.Clear.Value));
+    public bool Covers(PortalObject portal) =>
+        portal.IsEnabled.Value && (portal == Portal || (!TakesRows(portal) && !portal.Clear.Value));
 
     public GroupSpan Span => new(this, Layer, LastLayer, Element.Range);
 
@@ -84,7 +96,11 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
     {
         foreach (EngineObject obj in Element.Objects)
         {
-            if (obj is IFlowInputOperator input ? ((input.RequiredInput | input.ConsumedInputs) & kinds) != 0 : obj is IFlowOperator)
+            if (
+                obj is IFlowInputOperator input
+                    ? ((input.RequiredInput | input.ConsumedInputs) & kinds) != 0
+                    : obj is IFlowOperator
+            )
                 return true;
         }
 
@@ -98,7 +114,8 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
         var members = new List<Element>();
         foreach (Element candidate in candidates)
         {
-            if (Holds(candidate)) members.Add(candidate);
+            if (Holds(candidate))
+                members.Add(candidate);
         }
 
         return members;
@@ -121,12 +138,11 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
 // The rows and the time of a group, as they are or as a drag would make them.
 internal readonly record struct GroupSpan(GroupElement Group, int Layer, long LastLayer, TimeRange Range)
 {
-    public bool Holds(Element element, int layer, TimeRange range)
-        => layer > Layer && layer <= LastLayer && TakesIn(element, range);
+    public bool Holds(Element element, int layer, TimeRange range) =>
+        layer > Layer && layer <= LastLayer && TakesIn(element, range);
 
     // Whether the element would be in the group at that time, on one of its rows. What the group does nothing with is in it
     // only for its whole time: music on the row of a title just passes by.
-    public bool TakesIn(Element element, TimeRange range)
-        => range.Intersects(Range)
-           && ((range.Start >= Range.Start && range.End <= Range.End) || Group.WorksOn(element));
+    public bool TakesIn(Element element, TimeRange range) =>
+        range.Intersects(Range) && ((range.Start >= Range.Start && range.End <= Range.End) || Group.WorksOn(element));
 }

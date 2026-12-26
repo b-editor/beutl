@@ -32,7 +32,9 @@ public sealed class HtmlClipTextureCefTests
         // The worker shares textures on macOS only; the other systems keep the memory path, which the tests of the clips cover.
         if (!OperatingSystem.IsMacOS())
         {
-            Assert.Ignore("This system hands the browser's frames over in memory: the worker shares textures on macOS only.");
+            Assert.Ignore(
+                "This system hands the browser's frames over in memory: the worker shares textures on macOS only."
+            );
         }
 
         TestGpu.RequireAnyDevice();
@@ -59,14 +61,19 @@ public sealed class HtmlClipTextureCefTests
     {
         var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
         _processes.Add(process);
-        return new RecordingProvider(new CefHtmlPageProvider(client: new HtmlWorkerClient(process)) { UseSharedTextures = textures });
+        return new RecordingProvider(
+            new CefHtmlPageProvider(client: new HtmlWorkerClient(process)) { UseSharedTextures = textures }
+        );
     }
 
     [Test]
     public void A_clip_that_the_page_draws_alone_is_a_texture_as_the_page_is()
     {
         RecordingProvider provider = CreateProvider(textures: true);
-        using IHtmlPage page = provider.Open(new HtmlPageRequest(_folder, "index.html", Width, Height), CancellationToken.None);
+        using IHtmlPage page = provider.Open(
+            new HtmlPageRequest(_folder, "index.html", Width, Height),
+            CancellationToken.None
+        );
 
         using HtmlFrame whole = page.RenderFrame(1.5, null, clipId: null, CancellationToken.None);
         using HtmlFrame a = page.RenderFrame(1.5, null, "a", CancellationToken.None);
@@ -126,7 +133,9 @@ public sealed class HtmlClipTextureCefTests
         }
         finally
         {
-            foreach (Bitmap bitmap in fromTextures.Concat(fromMemory).Concat(swappedFromTextures).Concat(swappedFromMemory))
+            foreach (
+                Bitmap bitmap in fromTextures.Concat(fromMemory).Concat(swappedFromTextures).Concat(swappedFromMemory)
+            )
             {
                 bitmap.Dispose();
             }
@@ -136,35 +145,47 @@ public sealed class HtmlClipTextureCefTests
     private Bitmap[] RenderScene(IHtmlPageProvider provider, double[] times, bool aAboveB)
     {
         var frames = new Bitmap[times.Length];
-        RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            // Under an application, as in the editor: an object takes the element's time range once the tree is attached.
-            var project = new Project();
-            _ = new BeutlApplication { Projects = { project } };
-            var scene = new Scene(Width, Height, "Composition");
-            project.Items.Add(scene);
-            HtmlCompositionImporter.Add(
-                scene,
-                HtmlCompositionImporter.Prepare(Path.Combine(_folder, "index.html")),
-                e => new Uri(Path.Combine(_scratch, e.Id.Value.ToString("N") + ".belm")),
-                autoAdjustDuration: true);
-            if (aAboveB)
+        RenderThread
+            .Dispatcher.InvokeAsync(() =>
             {
-                scene.Children.Single(e => e.Name.Value == "a").ZIndex.Value = 6;
-            }
+                // Under an application, as in the editor: an object takes the element's time range once the tree is attached.
+                var project = new Project();
+                _ = new BeutlApplication { Projects = { project } };
+                var scene = new Scene(Width, Height, "Composition");
+                project.Items.Add(scene);
+                HtmlCompositionImporter.Add(
+                    scene,
+                    HtmlCompositionImporter.Prepare(Path.Combine(_folder, "index.html")),
+                    e => new Uri(Path.Combine(_scratch, e.Id.Value.ToString("N") + ".belm")),
+                    autoAdjustDuration: true
+                );
+                if (aAboveB)
+                {
+                    scene.Children.Single(e => e.Name.Value == "a").ZIndex.Value = 6;
+                }
 
-            var fonts = new FontConfig();
-            fonts.FontDirectories.Clear();
-            var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
-            using var renderer = new SceneRenderer(
-                scene, new SceneRenderServices(new FontManager(fonts), decoders), RenderIntent.Preview, 1f);
-            for (int i = 0; i < times.Length; i++)
-            {
-                renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(times[i])));
-                using Bitmap snapshot = renderer.Snapshot();
-                frames[i] = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
-            }
-        }).GetAwaiter().GetResult();
+                var fonts = new FontConfig();
+                fonts.FontDirectories.Clear();
+                var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+                using var renderer = new SceneRenderer(
+                    scene,
+                    new SceneRenderServices(new FontManager(fonts), decoders),
+                    RenderIntent.Preview,
+                    1f
+                );
+                for (int i = 0; i < times.Length; i++)
+                {
+                    renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(times[i])));
+                    using Bitmap snapshot = renderer.Snapshot();
+                    frames[i] = snapshot.Convert(
+                        BitmapColorType.Bgra8888,
+                        BitmapAlphaType.Premul,
+                        BitmapColorSpace.Srgb
+                    );
+                }
+            })
+            .GetAwaiter()
+            .GetResult();
         return frames;
     }
 
@@ -196,8 +217,12 @@ public sealed class HtmlClipTextureCefTests
     {
         Color actual = Pixel(bitmap, x, y);
         Assert.That(
-            actual.A >= 250 && Math.Abs(actual.R - r) <= tolerance && Math.Abs(actual.G - g) <= tolerance && Math.Abs(actual.B - b) <= tolerance,
-            $"At ({x}, {y}) expected ({r}, {g}, {b}) but was {actual}");
+            actual.A >= 250
+                && Math.Abs(actual.R - r) <= tolerance
+                && Math.Abs(actual.G - g) <= tolerance
+                && Math.Abs(actual.B - b) <= tolerance,
+            $"At ({x}, {y}) expected ({r}, {g}, {b}) but was {actual}"
+        );
     }
 
     private static void AssertEmpty(Bitmap bitmap, int x, int y)
@@ -222,8 +247,8 @@ public sealed class HtmlClipTextureCefTests
             }
         }
 
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
-            => new Page(this, inner.Open(request, cancellationToken));
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) =>
+            new Page(this, inner.Open(request, cancellationToken));
 
         private sealed class Page(RecordingProvider owner, IHtmlPage page) : IHtmlPage
         {
@@ -231,17 +256,25 @@ public sealed class HtmlClipTextureCefTests
 
             public double? Duration => page.Duration;
 
-            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
-                => page.Render(seconds, variablesJson, cancellationToken);
+            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+                page.Render(seconds, variablesJson, cancellationToken);
 
-            public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-                => page.Render(seconds, variablesJson, clipId, cancellationToken);
+            public Bitmap Render(
+                double seconds,
+                string? variablesJson,
+                string? clipId,
+                CancellationToken cancellationToken
+            ) => page.Render(seconds, variablesJson, clipId, cancellationToken);
 
-            public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
-                => Note(page.RenderFrame(seconds, variablesJson, cancellationToken));
+            public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken) =>
+                Note(page.RenderFrame(seconds, variablesJson, cancellationToken));
 
-            public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-                => Note(page.RenderFrame(seconds, variablesJson, clipId, cancellationToken));
+            public HtmlFrame RenderFrame(
+                double seconds,
+                string? variablesJson,
+                string? clipId,
+                CancellationToken cancellationToken
+            ) => Note(page.RenderFrame(seconds, variablesJson, clipId, cancellationToken));
 
             public void Dispose() => page.Dispose();
 

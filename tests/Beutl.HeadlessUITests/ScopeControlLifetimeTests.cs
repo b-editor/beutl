@@ -32,8 +32,11 @@ public sealed class ScopeControlLifetimeTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(scope.CurrentBitmap, Is.Null,
-                    "The superseded result must be discarded before releasing the render semaphore.");
+                Assert.That(
+                    scope.CurrentBitmap,
+                    Is.Null,
+                    "The superseded result must be discarded before releasing the render semaphore."
+                );
                 Assert.That(CanLock(first.Bitmap!), Is.False, "A discarded result must release its bitmap.");
             });
 
@@ -110,7 +113,12 @@ public sealed class ScopeControlLifetimeTests
     {
         using var source = Ref<BtlBitmap>.Create(new BtlBitmap(2, 2));
         var scope = CreateScope(null);
-        var window = new Window { Width = 48, Height = 48, Content = scope };
+        var window = new Window
+        {
+            Width = 48,
+            Height = 48,
+            Content = scope,
+        };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         scope.SourceBitmap = source;
@@ -142,7 +150,12 @@ public sealed class ScopeControlLifetimeTests
     {
         using var source = Ref<BtlBitmap>.Create(new BtlBitmap(2, 2));
         var scope = CreateScope(null);
-        var window = new Window { Width = 48, Height = 48, Content = scope };
+        var window = new Window
+        {
+            Width = 48,
+            Height = 48,
+            Content = scope,
+        };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         scope.SourceBitmap = source;
@@ -177,7 +190,12 @@ public sealed class ScopeControlLifetimeTests
         using var source = Ref<BtlBitmap>.Create(new BtlBitmap(2, 2));
         using var replacement = Ref<BtlBitmap>.Create(new BtlBitmap(2, 2));
         var scope = CreateScope(null);
-        var window = new Window { Width = 48, Height = 48, Content = scope };
+        var window = new Window
+        {
+            Width = 48,
+            Height = 48,
+            Content = scope,
+        };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         scope.SourceBitmap = source;
@@ -215,7 +233,12 @@ public sealed class ScopeControlLifetimeTests
     {
         using var source = Ref<BtlBitmap>.Create(new BtlBitmap(2, 2));
         var scope = CreateScope(null);
-        var window = new Window { Width = 48, Height = 48, Content = scope };
+        var window = new Window
+        {
+            Width = 48,
+            Height = 48,
+            Content = scope,
+        };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         scope.SourceBitmap = source;
@@ -234,8 +257,11 @@ public sealed class ScopeControlLifetimeTests
             Assert.That(blockedRender.ExistingBitmap, Is.Not.Null);
 
             window.Content = null;
-            Assert.That(CanLock(blockedRender.Bitmap!), Is.True,
-                "Detachment must not dispose a bitmap that RenderScope is still using.");
+            Assert.That(
+                CanLock(blockedRender.Bitmap!),
+                Is.True,
+                "Detachment must not dispose a bitmap that RenderScope is still using."
+            );
             blockedRender.Release();
             await WaitUntilAsync(() => source.RefCount == 1);
 
@@ -278,8 +304,11 @@ public sealed class ScopeControlLifetimeTests
             Assert.Multiple(() =>
             {
                 Assert.That(scope.CurrentBitmap, Is.SameAs(second.Bitmap));
-                Assert.That(queuedRender.ExistingBitmap, Is.Null,
-                    "The predecessor owns the old back buffer until it discards it after cancellation.");
+                Assert.That(
+                    queuedRender.ExistingBitmap,
+                    Is.Null,
+                    "The predecessor owns the old back buffer until it discards it after cancellation."
+                );
                 Assert.That(CanLock(first.Bitmap!), Is.False);
             });
 
@@ -424,7 +453,10 @@ public sealed class ScopeControlLifetimeTests
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         await HeadlessTestHelpers.WaitUntilAsync(
-            condition, TimeSpan.FromSeconds(5), "Timed out waiting for the background scope render to finish.");
+            condition,
+            TimeSpan.FromSeconds(5),
+            "Timed out waiting for the background scope render to finish."
+        );
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -472,13 +504,22 @@ public sealed class ScopeControlLifetimeTests
         }
 
         protected override WriteableBitmap? RenderScope(
-            BtlBitmap sourceBitmap, int targetWidth, int targetHeight, WriteableBitmap? existingBitmap)
+            BtlBitmap sourceBitmap,
+            int targetWidth,
+            int targetHeight,
+            WriteableBitmap? existingBitmap
+        )
         {
             if (!_renders.TryDequeue(out var render))
                 throw new InvalidOperationException("Unexpected scope render.");
 
-            var bitmap = existingBitmap ?? new WriteableBitmap(
-                new PixelSize(targetWidth, targetHeight), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            var bitmap = existingBitmap
+                ?? new WriteableBitmap(
+                    new PixelSize(targetWidth, targetHeight),
+                    new Vector(96, 96),
+                    PixelFormat.Bgra8888,
+                    AlphaFormat.Premul
+                );
             if (existingBitmap == null)
                 _bitmaps.Add(bitmap);
             render.ExistingBitmap = existingBitmap;

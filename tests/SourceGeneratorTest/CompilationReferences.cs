@@ -16,9 +16,13 @@ internal static class CompilationReferences
         string platformAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")
             ?? throw new InvalidOperationException("The test runtime did not provide its framework assemblies.");
 
-        return [.. platformAssemblies.Split(Path.PathSeparator)
-            .Where(path => string.Equals(Path.GetDirectoryName(path), runtimeDirectory, StringComparison.Ordinal))
-            .Distinct(StringComparer.Ordinal)
-            .Select(path => MetadataReference.CreateFromFile(path))];
+        return
+        [
+            .. platformAssemblies
+                .Split(Path.PathSeparator)
+                .Where(path => string.Equals(Path.GetDirectoryName(path), runtimeDirectory, StringComparison.Ordinal))
+                .Distinct(StringComparer.Ordinal)
+                .Select(path => MetadataReference.CreateFromFile(path)),
+        ];
     }
 }

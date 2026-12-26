@@ -16,7 +16,8 @@ public sealed record NewToolTabItem(
     string Header,
     FAIconSource? Icon,
     bool IsEnabled,
-    bool IsPinned);
+    bool IsPinned
+);
 
 /// <summary>
 /// The empty tab the dock add button opens. It lists the tools and turns into the one the user
@@ -129,7 +130,8 @@ public sealed class NewToolTabDockable : Tool
                     extension.Header!,
                     GetIcon(extension, factory),
                     extension.CanMultiple || !factory.IsToolTabOpen(extension),
-                    IndexOfPin(pins, extension) >= 0))
+                    IndexOfPin(pins, extension) >= 0
+                ))
                 .ToArray();
         }
 
@@ -204,8 +206,8 @@ public sealed class NewToolTabDockable : Tool
     internal bool References(ToolTabExtension extension)
     {
         return _items.Any(item => item.Extension == extension)
-               || _icons.ContainsKey(extension)
-               || _neutralHeaders.ContainsKey(extension);
+            || _icons.ContainsKey(extension)
+            || _neutralHeaders.ContainsKey(extension);
     }
 
     private static void PruneCache<T>(Dictionary<ToolTabExtension, T> cache, ToolTabExtension[] registered)
@@ -236,9 +238,7 @@ public sealed class NewToolTabDockable : Tool
     private void ApplyFilter()
     {
         string query = _searchText.Trim();
-        NewToolTabItem[] matches = query.Length == 0
-            ? _items
-            : _items.Where(item => Matches(item, query)).ToArray();
+        NewToolTabItem[] matches = query.Length == 0 ? _items : _items.Where(item => Matches(item, query)).ToArray();
         IListProperty<string> pins = Configuration.PinnedToolTabs;
         PinnedItems = matches
             .Where(item => item.IsEnabled && item.IsPinned)
@@ -254,8 +254,9 @@ public sealed class NewToolTabDockable : Tool
     // any UI language.
     private bool Matches(NewToolTabItem item, string query)
     {
-        return SearchWords.Parse(query).Match(
-            item.Header, item.Extension.DisplayName, GetNeutralHeader(item.Extension), item.Extension.Name);
+        return SearchWords
+            .Parse(query)
+            .Match(item.Header, item.Extension.DisplayName, GetNeutralHeader(item.Extension), item.Extension.Name);
     }
 
     // Header reads localized resources for the current UI culture; the invariant culture resolves

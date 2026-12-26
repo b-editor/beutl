@@ -17,18 +17,17 @@ public sealed class MetadataCallbackIdentityTests
         using var first = new CallbackSourceNode(PublishEmptyOutput);
         using var second = new CallbackSourceNode(PublishEmptyOutput);
 
-        using (Compile(cache, first))
-        {
-        }
+        using (Compile(cache, first)) { }
 
-        using (Compile(cache, second))
-        {
-        }
+        using (Compile(cache, second)) { }
 
         Assert.Multiple(() =>
         {
-            Assert.That(cache.Statistics.Compilations, Is.EqualTo(1),
-                "a static method group is the same delegate at every call site, so both recordings key alike");
+            Assert.That(
+                cache.Statistics.Compilations,
+                Is.EqualTo(1),
+                "a static method group is the same delegate at every call site, so both recordings key alike"
+            );
             Assert.That(cache.Statistics.Hits, Is.EqualTo(1));
             Assert.That(cache.Statistics.Replacements, Is.Zero);
         });
@@ -41,19 +40,18 @@ public sealed class MetadataCallbackIdentityTests
         using var first = new CallbackSourceNode(GenericSource<string>.PublishEmptyOutput);
         using var second = new CallbackSourceNode(GenericSource<object>.PublishEmptyOutput);
 
-        using (Compile(cache, first))
-        {
-        }
+        using (Compile(cache, first)) { }
 
-        using (Compile(cache, second))
-        {
-        }
+        using (Compile(cache, second)) { }
 
         Assert.Multiple(() =>
         {
-            Assert.That(cache.Statistics.Compilations, Is.EqualTo(2),
+            Assert.That(
+                cache.Statistics.Compilations,
+                Is.EqualTo(2),
                 "each construction caches its own delegate, and a key built from the source location "
-                + "would have collapsed both into one plan");
+                    + "would have collapsed both into one plan"
+            );
             Assert.That(cache.Statistics.Replacements, Is.EqualTo(1));
             Assert.That(cache.Statistics.Hits, Is.Zero);
         });
@@ -66,13 +64,9 @@ public sealed class MetadataCallbackIdentityTests
         using var first = new CallbackSourceNode(PublishEmptyOutput);
         using var second = new CallbackSourceNode(PublishOutputTwice);
 
-        using (Compile(cache, first))
-        {
-        }
+        using (Compile(cache, first)) { }
 
-        using (Compile(cache, second))
-        {
-        }
+        using (Compile(cache, second)) { }
 
         Assert.Multiple(() =>
         {
@@ -97,13 +91,16 @@ public sealed class MetadataCallbackIdentityTests
 
     private static CompiledRenderRequest Compile(StructuralPlanCache cache, RenderNode node)
     {
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            outputScale: 1,
-            maxWorkingScale: 1,
-            cachePolicy: RenderCacheOptions.Disabled,
-            fusionMode: FusionMode.Enabled));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                outputScale: 1,
+                maxWorkingScale: 1,
+                cachePolicy: RenderCacheOptions.Disabled,
+                fusionMode: FusionMode.Enabled
+            )
+        );
         try
         {
             RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
@@ -132,13 +129,18 @@ public sealed class MetadataCallbackIdentityTests
 
     private sealed class CallbackSourceNode(Action<OpaqueRenderSession, Rect> execute) : RenderNode
     {
-        public override void Process(RenderNodeContext context)
-            => context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
-                s_bounds,
-                execute,
-                OpaqueRenderBoundsContract.Source(s_bounds),
-                RenderHitTestContract.OutputBounds,
-                RenderValueCardinality.Single,
-                RenderScaleContract.MaterializeAtWorkingScale)));
+        public override void Process(RenderNodeContext context) =>
+            context.Publish(
+                context.OpaqueSource(
+                    OpaqueRenderDescription.Create(
+                        s_bounds,
+                        execute,
+                        OpaqueRenderBoundsContract.Source(s_bounds),
+                        RenderHitTestContract.OutputBounds,
+                        RenderValueCardinality.Single,
+                        RenderScaleContract.MaterializeAtWorkingScale
+                    )
+                )
+            );
     }
 }

@@ -19,15 +19,15 @@ internal static class NumericExpressionEvaluator
     // decimal's 28-digit precision (e.g. from repeating division such as 1 / 3 * 4.5).
     private static readonly UInt128 SaturatedDecimalMantissa = (UInt128)1_000_000_000_000UL * 1_000_000_000_000UL;
 
-    private static bool IsBelowAccurateDecimalMagnitude(decimal value)
-        => value != 0m && Math.Abs(value) < MinAccurateDecimalMagnitude;
+    private static bool IsBelowAccurateDecimalMagnitude(decimal value) =>
+        value != 0m && Math.Abs(value) < MinAccurateDecimalMagnitude;
 
-    private static bool LostPrecisionAgainstDouble(decimal decimalValue, double expectedDouble)
-        => double.IsFinite(expectedDouble) && (double)decimalValue != expectedDouble;
+    private static bool LostPrecisionAgainstDouble(decimal decimalValue, double expectedDouble) =>
+        double.IsFinite(expectedDouble) && (double)decimalValue != expectedDouble;
 
     // Whether a nonzero operation's decimal result vanished, or is too small to keep the precision double gives.
-    private static bool LostToDecimal(decimal value, double expectedDouble)
-        => value == 0m || (IsBelowAccurateDecimalMagnitude(value) && LostPrecisionAgainstDouble(value, expectedDouble));
+    private static bool LostToDecimal(decimal value, double expectedDouble) =>
+        value == 0m || (IsBelowAccurateDecimalMagnitude(value) && LostPrecisionAgainstDouble(value, expectedDouble));
 
     // Whether multiplying the quotient back misses the dividend; an overflow counts as a miss.
     private static bool IsInexactQuotient(decimal quotient, decimal divisor, decimal dividend)
@@ -83,14 +83,25 @@ internal static class NumericExpressionEvaluator
     {
         return decimal.TryParse(span, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
             || decimal.TryParse(span, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-            || decimal.TryParse(span, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.CurrentCulture, out value);
+            || decimal.TryParse(
+                span,
+                NumberStyles.Number | NumberStyles.AllowExponent,
+                CultureInfo.CurrentCulture,
+                out value
+            );
     }
 
     private static bool TryParseDoubleLiteral(ReadOnlySpan<char> span, out double value)
     {
-        bool parsed = double.TryParse(span, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
+        bool parsed =
+            double.TryParse(span, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
             || double.TryParse(span, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-            || double.TryParse(span, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.CurrentCulture, out value);
+            || double.TryParse(
+                span,
+                NumberStyles.Number | NumberStyles.AllowExponent,
+                CultureInfo.CurrentCulture,
+                out value
+            );
         return parsed && double.IsFinite(value);
     }
 
@@ -115,18 +126,22 @@ internal static class NumericExpressionEvaluator
             {
                 pos++;
             }
-            else if (decimalSeparator.Length > 0
+            else if (
+                decimalSeparator.Length > 0
                 && decimalSeparator is not ("." or ",")
-                && text[pos..].StartsWith(decimalSeparator, StringComparison.Ordinal))
+                && text[pos..].StartsWith(decimalSeparator, StringComparison.Ordinal)
+            )
             {
                 pos += decimalSeparator.Length;
             }
-            else if (hasDigit
+            else if (
+                hasDigit
                 && groupSeparator.Length > 0
                 && groupSeparator is not ("." or ",")
                 && text[pos..].StartsWith(groupSeparator, StringComparison.Ordinal)
                 && pos + groupSeparator.Length < text.Length
-                && char.IsAsciiDigit(text[pos + groupSeparator.Length]))
+                && char.IsAsciiDigit(text[pos + groupSeparator.Length])
+            )
             {
                 pos += groupSeparator.Length;
             }
@@ -196,7 +211,13 @@ internal static class NumericExpressionEvaluator
 
         ulong low64 = (ulong)mantissa;
         uint high32 = (uint)(mantissa >> 64);
-        return new decimal((int)(uint)low64, (int)(uint)(low64 >> 32), (int)high32, decimal.IsNegative(value), (byte)scale);
+        return new decimal(
+            (int)(uint)low64,
+            (int)(uint)(low64 >> 32),
+            (int)high32,
+            decimal.IsNegative(value),
+            (byte)scale
+        );
     }
 
     // The unscaled 96-bit magnitude of a decimal.
@@ -204,9 +225,7 @@ internal static class NumericExpressionEvaluator
     {
         Span<int> bits = stackalloc int[4];
         decimal.GetBits(value, bits);
-        return new UInt128(
-            (uint)bits[2],
-            ((ulong)(uint)bits[1] << 32) | (uint)bits[0]);
+        return new UInt128((uint)bits[2], ((ulong)(uint)bits[1] << 32) | (uint)bits[0]);
     }
 
     private static decimal RoundDecimalToInteger(decimal value, bool hasInexactDivision)
@@ -226,7 +245,11 @@ internal static class NumericExpressionEvaluator
         return Math.Round(value, MidpointRounding.AwayFromZero);
     }
 
-    private static bool TryConvertFromDecimal<TValue>(decimal value, bool hasInexactDivision, [MaybeNullWhen(false)] out TValue result)
+    private static bool TryConvertFromDecimal<TValue>(
+        decimal value,
+        bool hasInexactDivision,
+        [MaybeNullWhen(false)] out TValue result
+    )
         where TValue : INumberBase<TValue>
     {
         if (typeof(TValue) == typeof(decimal))
@@ -239,7 +262,8 @@ internal static class NumericExpressionEvaluator
         if (typeof(TValue) == typeof(float))
         {
             float f = (float)value;
-            if (f == 0) f = 0;
+            if (f == 0)
+                f = 0;
             result = Unsafe.As<float, TValue>(ref f);
             return true;
         }
@@ -271,7 +295,8 @@ internal static class NumericExpressionEvaluator
             return false;
         }
 
-        if (value == 0) value = 0;
+        if (value == 0)
+            value = 0;
 
         if (typeof(TValue) == typeof(double))
         {
@@ -288,7 +313,8 @@ internal static class NumericExpressionEvaluator
                 return false;
             }
 
-            if (f == 0) f = 0;
+            if (f == 0)
+                f = 0;
             result = Unsafe.As<float, TValue>(ref f);
             return true;
         }
@@ -378,9 +404,7 @@ internal static class NumericExpressionEvaluator
             }
 
             SkipWhitespace();
-            return _pos == _text.Length && _hasExpressionSyntax
-                ? EvalStatus.Success
-                : EvalStatus.SyntaxOrMathError;
+            return _pos == _text.Length && _hasExpressionSyntax ? EvalStatus.Success : EvalStatus.SyntaxOrMathError;
         }
 
         private EvalStatus ParseAdditive(out T value)
@@ -584,9 +608,11 @@ internal static class NumericExpressionEvaluator
         {
             if (TryParseDecimalLiteral(token, out value))
             {
-                if ((value == 0m || IsBelowAccurateDecimalMagnitude(value))
+                if (
+                    (value == 0m || IsBelowAccurateDecimalMagnitude(value))
                     && TryParseDoubleLiteral(token, out double doubleValue)
-                    && (double)value != doubleValue)
+                    && (double)value != doubleValue
+                )
                 {
                     return EvalStatus.NeedsDoubleFallback;
                 }
@@ -594,9 +620,7 @@ internal static class NumericExpressionEvaluator
                 return EvalStatus.Success;
             }
 
-            return TryParseDoubleLiteral(token, out _)
-                ? EvalStatus.NeedsDoubleFallback
-                : EvalStatus.SyntaxOrMathError;
+            return TryParseDoubleLiteral(token, out _) ? EvalStatus.NeedsDoubleFallback : EvalStatus.SyntaxOrMathError;
         }
 
         public readonly EvalStatus Add(char op, decimal left, decimal right, out decimal value)
@@ -652,10 +676,15 @@ internal static class NumericExpressionEvaluator
             }
         }
 
-        public EvalStatus Power(decimal baseValue, decimal exponent, out decimal value)
-            => TryPowDecimal(baseValue, exponent, out value, ref _hasInexactDivision);
+        public EvalStatus Power(decimal baseValue, decimal exponent, out decimal value) =>
+            TryPowDecimal(baseValue, exponent, out value, ref _hasInexactDivision);
 
-        private static EvalStatus TryPowDecimal(decimal baseValue, decimal exponent, out decimal result, ref bool hasInexactDivision)
+        private static EvalStatus TryPowDecimal(
+            decimal baseValue,
+            decimal exponent,
+            out decimal result,
+            ref bool hasInexactDivision
+        )
         {
             if (exponent == 0m)
             {
@@ -764,8 +793,8 @@ internal static class NumericExpressionEvaluator
     // Fails on any result that isn't finite.
     private readonly struct DoubleArithmetic : IArithmetic<double>
     {
-        public EvalStatus ParseNumber(ReadOnlySpan<char> token, out double value)
-            => TryParseDoubleLiteral(token, out value) ? EvalStatus.Success : EvalStatus.SyntaxOrMathError;
+        public EvalStatus ParseNumber(ReadOnlySpan<char> token, out double value) =>
+            TryParseDoubleLiteral(token, out value) ? EvalStatus.Success : EvalStatus.SyntaxOrMathError;
 
         public EvalStatus Add(char op, double left, double right, out double value)
         {
@@ -790,7 +819,7 @@ internal static class NumericExpressionEvaluator
             return Finite(value);
         }
 
-        private static EvalStatus Finite(double value)
-            => double.IsFinite(value) ? EvalStatus.Success : EvalStatus.SyntaxOrMathError;
+        private static EvalStatus Finite(double value) =>
+            double.IsFinite(value) ? EvalStatus.Success : EvalStatus.SyntaxOrMathError;
     }
 }

@@ -39,13 +39,22 @@ public partial class SourceVideo : IThumbnailsProvider
         cacheService.Invalidate(baseKey + OriginalThumbnailCacheKeySuffix);
     }
 
-    internal static string GetProxyThumbnailCacheKeySuffix(ProxyPreset preferredProxyPreset)
-        => $"{ProxyThumbnailCacheKeySuffix}:{preferredProxyPreset}";
+    internal static string GetProxyThumbnailCacheKeySuffix(ProxyPreset preferredProxyPreset) =>
+        $"{ProxyThumbnailCacheKeySuffix}:{preferredProxyPreset}";
 
     // Edits to these change the frames that a strip shows.
-    private IProperty[] GetThumbnailProperties()
-        => [Source, TransferInterpretation, DeinterlaceMode, DeinterlaceFieldOrder, DeinterlaceMethod, DeinterlaceFrameRateMode,
-            OffsetPosition, Speed, IsLoop];
+    private IProperty[] GetThumbnailProperties() =>
+        [
+            Source,
+            TransferInterpretation,
+            DeinterlaceMode,
+            DeinterlaceFieldOrder,
+            DeinterlaceMethod,
+            DeinterlaceFrameRateMode,
+            OffsetPosition,
+            Speed,
+            IsLoop,
+        ];
 
     protected override void OnAttachedToHierarchy(in HierarchyAttachmentEventArgs args)
     {
@@ -68,11 +77,24 @@ public partial class SourceVideo : IThumbnailsProvider
 
     public string? GetThumbnailsCacheKey()
     {
-        string[] properties = [nameof(Source), nameof(OffsetPosition), nameof(Speed), nameof(IsLoop), nameof(TransferInterpretation)];
+        string[] properties =
+        [
+            nameof(Source),
+            nameof(OffsetPosition),
+            nameof(Speed),
+            nameof(IsLoop),
+            nameof(TransferInterpretation),
+        ];
         if (GetDeinterlaceOptions() != VideoDeinterlaceOptions.Default)
         {
-            properties = [.. properties, nameof(DeinterlaceMode), nameof(DeinterlaceFieldOrder), nameof(DeinterlaceMethod),
-                nameof(DeinterlaceFrameRateMode)];
+            properties =
+            [
+                .. properties,
+                nameof(DeinterlaceMode),
+                nameof(DeinterlaceFieldOrder),
+                nameof(DeinterlaceMethod),
+                nameof(DeinterlaceFrameRateMode),
+            ];
         }
 
         string key = ThumbnailsCacheKey.Compute(CoreSerializer.SerializeToJsonObject(this), properties);
@@ -93,12 +115,12 @@ public partial class SourceVideo : IThumbnailsProvider
             || AnimationSampler.RequiresPreviewResampling(IsLoop, keyFrameGlobalClock);
     }
 
-    internal bool RequiresResampledSlipPreview
-        => Speed.HasExpression || Speed.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 };
+    internal bool RequiresResampledSlipPreview =>
+        Speed.HasExpression || Speed.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 };
 
     // A trim keeps the global clock at the same absolute times, while the local clock restarts at the new in-point.
-    internal bool RequiresResampledTrimPreview
-        => Speed.GetKeyFrameAnimation() is { KeyFrames.Count: > 0, UseGlobalClock.Value: false };
+    internal bool RequiresResampledTrimPreview =>
+        Speed.GetKeyFrameAnimation() is { KeyFrames.Count: > 0, UseGlobalClock.Value: false };
 
     public async IAsyncEnumerable<(int Index, int Count, Bitmap Thumbnail)> GetThumbnailStripAsync(
         FontManager fonts,
@@ -108,11 +130,23 @@ public partial class SourceVideo : IThumbnailsProvider
         IThumbnailCacheService? cacheService = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default,
         int startIndex = 0,
-        int endIndex = -1)
+        int endIndex = -1
+    )
     {
-        await foreach (var (index, count, thumbnail) in GetThumbnailStripCoreAsync(
-                           fonts, maxWidth, maxHeight, cacheService, cancellationToken, startIndex, endIndex,
-                           preferProxy: false, ProxyPreset.Quarter, decoders))
+        await foreach (
+            var (index, count, thumbnail) in GetThumbnailStripCoreAsync(
+                fonts,
+                maxWidth,
+                maxHeight,
+                cacheService,
+                cancellationToken,
+                startIndex,
+                endIndex,
+                preferProxy: false,
+                ProxyPreset.Quarter,
+                decoders
+            )
+        )
         {
             using (thumbnail)
             {
@@ -123,26 +157,82 @@ public partial class SourceVideo : IThumbnailsProvider
     }
 
     internal IAsyncEnumerable<(int Index, int Count, Ref<Bitmap>? Thumbnail)> GetPreviewThumbnailLeasesAsync(
-        FontManager fonts, int count, int height, IReadOnlyList<int> indices, IThumbnailCacheService? cache,
-        CancellationToken ct, bool preferProxy, ProxyPreset preset, DecoderRegistry? decoders,
-        MediaTime offsetDelta, TimeRange previewLayout, MediaTime startDelta, MediaTime durationDelta)
-        => GetThumbnailStripCoreAsync(fonts, 0, height, cache, ct, 0, -1, preferProxy, preset, decoders,
-            selectIndices: _ => ValueTask.FromResult(indices), previewCount: count, offsetDelta: offsetDelta,
-            previewLayout: previewLayout, startDelta: startDelta, durationDelta: durationDelta);
+        FontManager fonts,
+        int count,
+        int height,
+        IReadOnlyList<int> indices,
+        IThumbnailCacheService? cache,
+        CancellationToken ct,
+        bool preferProxy,
+        ProxyPreset preset,
+        DecoderRegistry? decoders,
+        MediaTime offsetDelta,
+        TimeRange previewLayout,
+        MediaTime startDelta,
+        MediaTime durationDelta
+    ) =>
+        GetThumbnailStripCoreAsync(
+            fonts,
+            0,
+            height,
+            cache,
+            ct,
+            0,
+            -1,
+            preferProxy,
+            preset,
+            decoders,
+            selectIndices: _ => ValueTask.FromResult(indices),
+            previewCount: count,
+            offsetDelta: offsetDelta,
+            previewLayout: previewLayout,
+            startDelta: startDelta,
+            durationDelta: durationDelta
+        );
 
     internal IAsyncEnumerable<(int Index, int Count, Ref<Bitmap>? Thumbnail)> GetVisibleThumbnailLeasesAsync(
-        FontManager fonts, int width, int height, IThumbnailCacheService cache, CancellationToken ct,
-        bool preferProxy, ProxyPreset preset, DecoderRegistry? decoders,
-        Func<int, ValueTask<IReadOnlyList<int>>> selectIndices)
-        => GetThumbnailStripCoreAsync(fonts, width, height, cache, ct, 0, -1, preferProxy, preset, decoders, selectIndices);
+        FontManager fonts,
+        int width,
+        int height,
+        IThumbnailCacheService cache,
+        CancellationToken ct,
+        bool preferProxy,
+        ProxyPreset preset,
+        DecoderRegistry? decoders,
+        Func<int, ValueTask<IReadOnlyList<int>>> selectIndices
+    ) =>
+        GetThumbnailStripCoreAsync(
+            fonts,
+            width,
+            height,
+            cache,
+            ct,
+            0,
+            -1,
+            preferProxy,
+            preset,
+            decoders,
+            selectIndices
+        );
 
     private async IAsyncEnumerable<(int Index, int Count, Ref<Bitmap>? Thumbnail)> GetThumbnailStripCoreAsync(
-        FontManager fonts, int maxWidth, int maxHeight, IThumbnailCacheService? cacheService,
-        [EnumeratorCancellation] CancellationToken cancellationToken, int startIndex, int endIndex,
-        bool preferProxy, ProxyPreset preferredProxyPreset, DecoderRegistry? decoders,
-        Func<int, ValueTask<IReadOnlyList<int>>>? selectIndices = null, int previewCount = 0,
-        MediaTime offsetDelta = default, TimeRange? previewLayout = null, MediaTime startDelta = default,
-        MediaTime durationDelta = default)
+        FontManager fonts,
+        int maxWidth,
+        int maxHeight,
+        IThumbnailCacheService? cacheService,
+        [EnumeratorCancellation] CancellationToken cancellationToken,
+        int startIndex,
+        int endIndex,
+        bool preferProxy,
+        ProxyPreset preferredProxyPreset,
+        DecoderRegistry? decoders,
+        Func<int, ValueTask<IReadOnlyList<int>>>? selectIndices = null,
+        int previewCount = 0,
+        MediaTime offsetDelta = default,
+        TimeRange? previewLayout = null,
+        MediaTime startDelta = default,
+        MediaTime durationDelta = default
+    )
     {
         if (maxHeight <= 0 || !await StripGate.TryEnterAsync(cancellationToken).ConfigureAwait(false))
             yield break;
@@ -160,13 +250,19 @@ public partial class SourceVideo : IThumbnailsProvider
             };
             var duration = previewLayout?.Duration ?? TimeRange.Value.Duration;
             bool preview = previewLayout.HasValue;
-            bool canUseKeyframes = !preview && selectIndices != null && !AnimationSampler.IsAnimated(Speed)
-                && !AnimationSampler.IsAnimated(OffsetPosition) && !AnimationSampler.IsAnimated(Source)
+            bool canUseKeyframes =
+                !preview
+                && selectIndices != null
+                && !AnimationSampler.IsAnimated(Speed)
+                && !AnimationSampler.IsAnimated(OffsetPosition)
+                && !AnimationSampler.IsAnimated(Source)
                 && !AnimationSampler.IsAnimated(IsLoop);
 
-            CompositionContext ContextAt(MediaTime time) => CreateThumbnailContext(time, startDelta, conditions, durationDelta, height);
+            CompositionContext ContextAt(MediaTime time) =>
+                CreateThumbnailContext(time, startDelta, conditions, durationDelta, height);
 
-            resource = await Task.Run(() => ToResource(ContextAt(MediaTime.Zero)), cancellationToken).ConfigureAwait(false);
+            resource = await Task.Run(() => ToResource(ContextAt(MediaTime.Zero)), cancellationToken)
+                .ConfigureAwait(false);
 
             // Slot geometry still uses the actual row height. Only the decoded bitmap is bucketed.
             var initialSize = resource.Source?.LogicalFrameSize ?? default;
@@ -178,9 +274,10 @@ public partial class SourceVideo : IThumbnailsProvider
 
             int first = Math.Max(0, startIndex);
             int last = endIndex < 0 ? count - 1 : Math.Min(endIndex, count - 1);
-            IEnumerable<int> indices = selectIndices != null
-                ? await selectIndices(count).ConfigureAwait(false)
-                : Enumerable.Range(first, Math.Max(0, last - first + 1));
+            IEnumerable<int> indices =
+                selectIndices != null
+                    ? await selectIndices(count).ConfigureAwait(false)
+                    : Enumerable.Range(first, Math.Max(0, last - first + 1));
             double interval = duration.ToSeconds() / count;
             VideoSource.Resource? previousSource = null;
             int sourceVersion = -1;
@@ -188,24 +285,29 @@ public partial class SourceVideo : IThumbnailsProvider
 
             foreach (int[] batch in indices.Chunk(4))
             {
-                var frames = await Task.Run(() =>
-                {
-                    var result = new Ref<Bitmap>?[batch.Length];
-                    try
-                    {
-                        for (int j = 0; j < batch.Length; j++)
+                var frames = await Task.Run(
+                        () =>
                         {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            result[j] = ReadSlot(batch[j]);
-                        }
-                        return result;
-                    }
-                    catch
-                    {
-                        foreach (var frame in result) frame?.Dispose();
-                        throw;
-                    }
-                }, cancellationToken).ConfigureAwait(false);
+                            var result = new Ref<Bitmap>?[batch.Length];
+                            try
+                            {
+                                for (int j = 0; j < batch.Length; j++)
+                                {
+                                    cancellationToken.ThrowIfCancellationRequested();
+                                    result[j] = ReadSlot(batch[j]);
+                                }
+                                return result;
+                            }
+                            catch
+                            {
+                                foreach (var frame in result)
+                                    frame?.Dispose();
+                                throw;
+                            }
+                        },
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
 
                 try
                 {
@@ -220,7 +322,8 @@ public partial class SourceVideo : IThumbnailsProvider
                 }
                 finally
                 {
-                    foreach (var thumbnail in frames) thumbnail?.Dispose();
+                    foreach (var thumbnail in frames)
+                        thumbnail?.Dispose();
                 }
             }
 
@@ -249,10 +352,13 @@ public partial class SourceVideo : IThumbnailsProvider
 
                 var interpretation = resource.TransferInterpretation;
                 string? exactKey = sourceKey is null ? null : $"{sourceKey}|{interpretation}|{height}";
-                MediaTime frameTime = source.FrameRate.Numerator > 0 && source.FrameRate.Denominator > 0
-                    ? MediaTime.FromFrames(frame, source.FrameRate)
-                    : MediaTime.Zero;
-                bool keyframe = canUseKeyframes && GetDeinterlaceOptions().Mode == Beutl.Media.Decoding.DeinterlaceMode.Off
+                MediaTime frameTime =
+                    source.FrameRate.Numerator > 0 && source.FrameRate.Denominator > 0
+                        ? MediaTime.FromFrames(frame, source.FrameRate)
+                        : MediaTime.Zero;
+                bool keyframe =
+                    canUseKeyframes
+                    && GetDeinterlaceOptions().Mode == Beutl.Media.Decoding.DeinterlaceMode.Off
                     && Math.Abs(interval * resource.Speed / 100d) >= 2;
                 string? readKey = keyframe && exactKey != null ? exactKey + "|keyframe" : exactKey;
                 if (exactKey != null)
@@ -301,8 +407,12 @@ public partial class SourceVideo : IThumbnailsProvider
         }
     }
 
-    private string? GetThumbnailSourceKey(VideoSource.Resource source, DecoderRegistry? decoders,
-        bool preferProxy, ProxyPreset preferredProxyPreset)
+    private string? GetThumbnailSourceKey(
+        VideoSource.Resource source,
+        DecoderRegistry? decoders,
+        bool preferProxy,
+        ProxyPreset preferredProxyPreset
+    )
     {
         if (decoders == null || source.IsOffline || source.GetOriginal() is not VideoSource { HasUri: true } original)
             return null;
@@ -323,20 +433,31 @@ public partial class SourceVideo : IThumbnailsProvider
             proxyIdentity = $"|{proxyFile.AbsolutePath}|{proxyFile.FileSizeBytes}|{proxyFile.MtimeUtc.Ticks}";
         }
 
-        string mode = preferProxy ? GetProxyThumbnailCacheKeySuffix(preferredProxyPreset) : OriginalThumbnailCacheKeySuffix;
+        string mode = preferProxy
+            ? GetProxyThumbnailCacheKeySuffix(preferredProxyPreset)
+            : OriginalThumbnailCacheKeySuffix;
         return FormattableString.Invariant(
-            $"video|{decoders.CacheId}|{decoders.Version}|{fingerprint.AbsolutePath}|{fingerprint.FileSizeBytes}|{fingerprint.MtimeUtc.Ticks}|{GetDeinterlaceOptions()}{mode}|{source.ThumbnailProxyVersion}{proxyIdentity}");
+            $"video|{decoders.CacheId}|{decoders.Version}|{fingerprint.AbsolutePath}|{fingerprint.FileSizeBytes}|{fingerprint.MtimeUtc.Ticks}|{GetDeinterlaceOptions()}{mode}|{source.ThumbnailProxyVersion}{proxyIdentity}"
+        );
     }
 
-    internal static int GetThumbnailHeightBucket(int height)
-        => ((Math.Clamp(height, 1, 512) - 1) / 16 + 1) * 16;
+    internal static int GetThumbnailHeightBucket(int height) => ((Math.Clamp(height, 1, 512) - 1) / 16 + 1) * 16;
 
-    private static Bitmap RenderThumbnail(VideoSource.Resource source, Bitmap decoded,
-        VideoTransferInterpretation interpretation, int height)
+    private static Bitmap RenderThumbnail(
+        VideoSource.Resource source,
+        Bitmap decoded,
+        VideoTransferInterpretation interpretation,
+        int height
+    )
     {
         PixelSize size = source.LogicalFrameSize;
         int width = Math.Max(1, (int)Math.Round(height * (double)size.Width / size.Height));
-        using Bitmap? recovered = ImmediateCanvas.RecoverVideoCodeValues(source, decoded, interpretation, out var colorOverride);
+        using Bitmap? recovered = ImmediateCanvas.RecoverVideoCodeValues(
+            source,
+            decoded,
+            interpretation,
+            out var colorOverride
+        );
         using var image = (recovered ?? decoded).CreateImageWithoutCopy(colorOverride);
         var bitmap = new Bitmap(width, height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
         try
@@ -353,7 +474,12 @@ public partial class SourceVideo : IThumbnailsProvider
     }
 
     internal CompositionContext CreateThumbnailContext(
-        MediaTime relativeTime, MediaTime startDelta, CompositionConditions conditions, MediaTime durationDelta = default, int thumbnailHeight = 0)
+        MediaTime relativeTime,
+        MediaTime startDelta,
+        CompositionConditions conditions,
+        MediaTime durationDelta = default,
+        int thumbnailHeight = 0
+    )
     {
         TimeRange range = TimeRange.Value;
         MediaTime start = range.Start + startDelta;
@@ -362,9 +488,10 @@ public partial class SourceVideo : IThumbnailsProvider
             Conditions = conditions,
             IsThumbnail = thumbnailHeight > 0,
             VideoThumbnailHeight = thumbnailHeight,
-            PreviewTimeRange = startDelta != MediaTime.Zero || durationDelta != MediaTime.Zero
-                ? (this, start, range.Duration + durationDelta)
-                : null
+            PreviewTimeRange =
+                startDelta != MediaTime.Zero || durationDelta != MediaTime.Zero
+                    ? (this, start, range.Duration + durationDelta)
+                    : null,
         };
     }
 
@@ -373,7 +500,8 @@ public partial class SourceVideo : IThumbnailsProvider
         MediaTime relativeTime,
         out MediaTime sourcePosition,
         MediaTime offsetDelta = default,
-        MediaTime startDelta = default)
+        MediaTime startDelta = default
+    )
     {
         sourcePosition = MediaTime.Zero;
         if (resource.Source is not { IsDisposed: false } source || source.Duration <= MediaTime.Zero)
@@ -381,7 +509,10 @@ public partial class SourceVideo : IThumbnailsProvider
 
         MediaTime start = TimeRange.Value.Start + startDelta;
         MediaTime requested;
-        if (relativeTime < MediaTime.Zero && Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> { KeyFrames.Count: > 0 } animation)
+        if (
+            relativeTime < MediaTime.Zero
+            && Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> { KeyFrames.Count: > 0 } animation
+        )
         {
             // Extrapolate before the clip using its starting rate.
             float startSpeed = animation.Interpolate(animation.UseGlobalClock.Value ? start : MediaTime.Zero);
@@ -394,7 +525,9 @@ public partial class SourceVideo : IThumbnailsProvider
 
         // Playback can move backwards after the in-point. Extending before it can also expose empty media space.
         MediaTime offset = resource.OffsetPosition + offsetDelta;
-        MediaTime position = NormalizeRequestedPosition(resource, requested, offset, normalizeReverse: relativeTime >= MediaTime.Zero) + offset;
+        MediaTime position =
+            NormalizeRequestedPosition(resource, requested, offset, normalizeReverse: relativeTime >= MediaTime.Zero)
+            + offset;
 
         if (position < MediaTime.Zero || position >= source.Duration)
             return false;
@@ -408,7 +541,8 @@ public partial class SourceVideo : IThumbnailsProvider
         int chunkCount,
         int samplesPerChunk,
         IThumbnailCacheService? cacheService,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default
+    )
     {
         await Task.CompletedTask;
         yield break;

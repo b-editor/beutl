@@ -21,7 +21,8 @@ internal sealed record CustomEffectInputSource(
     float OutputScale,
     float MaxWorkingScale,
     FusionMode FusionMode,
-    RenderCacheDeviceContextIdentity DeviceContext);
+    RenderCacheDeviceContextIdentity DeviceContext
+);
 
 /// <summary>
 /// What one target of a custom effect callback holds: what it was made from and where its pixels lie. Two equal ones
@@ -42,15 +43,16 @@ internal sealed record CustomEffectTargetInput(
     PixelSize BackingSize,
     bool PreserveImperativeRasterPlacement,
     bool KeepDeviceFootprintOnFlush,
-    bool HoldsNoPixel);
+    bool HoldsNoPixel
+);
 
 /// <summary>What all of a callback's targets hold together. Two equal ones stand for the same pixels in every target.</summary>
 internal sealed class CustomEffectTargetsInput(CustomEffectTargetInput[] targets) : IEquatable<CustomEffectTargetsInput>
 {
     private readonly CustomEffectTargetInput[] _targets = targets;
 
-    public bool Equals(CustomEffectTargetsInput? other)
-        => other is not null && _targets.AsSpan().SequenceEqual(other._targets);
+    public bool Equals(CustomEffectTargetsInput? other) =>
+        other is not null && _targets.AsSpan().SequenceEqual(other._targets);
 
     public override bool Equals(object? obj) => obj is CustomEffectTargetsInput other && Equals(other);
 

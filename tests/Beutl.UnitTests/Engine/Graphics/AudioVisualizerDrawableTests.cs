@@ -35,12 +35,14 @@ public class AudioVisualizerDrawableTests
                 : new LineWaveformShape { Thickness = { Value = 40 } };
             drawable.Gain.Value = 100;
             AttachSyntheticSource(drawable);
-            using Drawable.Resource resource = drawable.ToResource(new CompositionContext(MediaTime.FromSeconds(0.5)) { Decoders = _decoders });
+            using Drawable.Resource resource = drawable.ToResource(
+                new CompositionContext(MediaTime.FromSeconds(0.5)) { Decoders = _decoders }
+            );
             using Bitmap bitmap = GoldenImageHarness.RenderAtScale(resource, new PixelSize(400, 200), 1);
             bool hasOutset = false;
             for (int y = 40; y < 60; y++)
-                for (int x = 40; x < 360; x++)
-                    hasOutset |= bitmap.SKBitmap.GetPixel(x, y).Alpha != 0;
+            for (int x = 40; x < 360; x++)
+                hasOutset |= bitmap.SKBitmap.GetPixel(x, y).Alpha != 0;
             Assert.That(hasOutset, Is.True, "Caps/dots must survive above the nominal 80-pixel-high signal rectangle.");
         });
     }
@@ -53,10 +55,14 @@ public class AudioVisualizerDrawableTests
         {
             var drawable = CreateSpectrum();
             AttachSyntheticSource(drawable);
-            using var resource = (AudioSpectrumDrawable.Resource)drawable.ToResource(new CompositionContext(MediaTime.FromSeconds(0.5)) { Decoders = _decoders });
+            using var resource = (AudioSpectrumDrawable.Resource)
+                drawable.ToResource(new CompositionContext(MediaTime.FromSeconds(0.5)) { Decoders = _decoders });
             Assert.That(resource.CachedSampleLength, Is.GreaterThan(0));
-            typeof(AudioSpectrumDrawable.Resource).GetField("_smoothedMagnitudes",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            typeof(AudioSpectrumDrawable.Resource)
+                .GetField(
+                    "_smoothedMagnitudes",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+                )!
                 .SetValue(resource, Enumerable.Repeat(100f, 2048).ToArray());
             using Bitmap first = GoldenImageHarness.RenderAtScale(resource, new PixelSize(320, 80), 1);
             using Bitmap second = GoldenImageHarness.RenderAtScale(resource, new PixelSize(320, 80), 1);
@@ -93,12 +99,18 @@ public class AudioVisualizerDrawableTests
                     Source = { Value = source },
                     TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(2)) },
                 };
-                var resource = (AudioSpectrumDrawable.Resource)drawable.ToResource(
-                    new CompositionContext(times[0]) { Decoders = _decoders, FrameRate = frameRate });
+                var resource = (AudioSpectrumDrawable.Resource)
+                    drawable.ToResource(
+                        new CompositionContext(times[0]) { Decoders = _decoders, FrameRate = frameRate }
+                    );
                 foreach (MediaTime time in times.Skip(1))
                 {
                     bool versionBumped = false;
-                    resource.Reconcile(drawable, new CompositionContext(time) { Decoders = _decoders, FrameRate = frameRate }, ref versionBumped);
+                    resource.Reconcile(
+                        drawable,
+                        new CompositionContext(time) { Decoders = _decoders, FrameRate = frameRate },
+                        ref versionBumped
+                    );
                 }
 
                 return resource;
@@ -117,9 +129,17 @@ public class AudioVisualizerDrawableTests
             Assert.Multiple(() =>
             {
                 Assert.That(still.Bars.ToArray(), Is.EqualTo(expected).Within(0.01f), "drawn on its own");
-                Assert.That(dropping.Bars.ToArray(), Is.EqualTo(expected).Within(0.01f), "with every other frame dropped");
+                Assert.That(
+                    dropping.Bars.ToArray(),
+                    Is.EqualTo(expected).Within(0.01f),
+                    "with every other frame dropped"
+                );
                 Assert.That(reversed.Bars.ToArray(), Is.EqualTo(expected).Within(0.01f), "reached backwards");
-                Assert.That(stillBetween.Bars.ToArray(), Is.EqualTo(playedOn.Bars.ToArray()).Within(0.01f), "between frames");
+                Assert.That(
+                    stillBetween.Bars.ToArray(),
+                    Is.EqualTo(playedOn.Bars.ToArray()).Within(0.01f),
+                    "between frames"
+                );
             });
         });
     }
@@ -129,7 +149,11 @@ public class AudioVisualizerDrawableTests
     [TestCase(-20f, 4f, -80f, 4f)]
     [TestCase(-80f, 0.01f, -80f, 4f)]
     public void Spectrum_ShowingOlderPeaksMakesTheHoldAgain(
-        float floorBefore, float gainBefore, float floorAfter, float gainAfter)
+        float floorBefore,
+        float gainBefore,
+        float floorAfter,
+        float gainAfter
+    )
     {
         // Fifty frames after the tone stops, past the history before the change and within the one after it.
         MediaTime target = MediaTime.FromFrames(65, s_spectrumFrameRate);
@@ -185,7 +209,11 @@ public class AudioVisualizerDrawableTests
             AudioSpectrumDrawable drawable = CreateSpectrum(source, 2);
             ((SourceSound)drawable.Source.Value!).Effect.Value = new DelayEffect();
             using var played = ReachSpectrum(drawable, s_spectrumFrameRate, Frames(0, Target));
-            using var still = ReachSpectrum(drawable, s_spectrumFrameRate, MediaTime.FromFrames(Target, s_spectrumFrameRate));
+            using var still = ReachSpectrum(
+                drawable,
+                s_spectrumFrameRate,
+                MediaTime.FromFrames(Target, s_spectrumFrameRate)
+            );
 
             float[] expected = played.Bars.ToArray();
             Assert.That(expected.Max(), Is.GreaterThan(0.2f), "The bars are still falling from the tone.");
@@ -210,10 +238,16 @@ public class AudioVisualizerDrawableTests
                     AudioSpectrumDrawable drawable = CreateSpectrum(source, 4);
                     using var played = ReachSpectrum(drawable, s_spectrumFrameRate, Frames(0, target));
                     using var still = ReachSpectrum(
-                        drawable, s_spectrumFrameRate, MediaTime.FromFrames(target, s_spectrumFrameRate));
+                        drawable,
+                        s_spectrumFrameRate,
+                        MediaTime.FromFrames(target, s_spectrumFrameRate)
+                    );
 
-                    Assert.That(still.Bars.ToArray(), Is.EqualTo(played.Bars.ToArray()).Within(0.01f),
-                        $"frame {target}, quiet tone at {quiet}");
+                    Assert.That(
+                        still.Bars.ToArray(),
+                        Is.EqualTo(played.Bars.ToArray()).Within(0.01f),
+                        $"frame {target}, quiet tone at {quiet}"
+                    );
                 });
             }
         }
@@ -260,8 +294,11 @@ public class AudioVisualizerDrawableTests
             // Ten seconds after the tone, and past the thirty seconds a hold made again looks back.
             foreach (int target in new[] { 100, 315 })
             {
-                using var played = ReachSpectrum(drawable, frameRate,
-                    [.. Enumerable.Range(0, target + 1).Select(f => MediaTime.FromFrames(f, frameRate))]);
+                using var played = ReachSpectrum(
+                    drawable,
+                    frameRate,
+                    [.. Enumerable.Range(0, target + 1).Select(f => MediaTime.FromFrames(f, frameRate))]
+                );
                 using var still = ReachSpectrum(drawable, frameRate, MediaTime.FromFrames(target, frameRate));
 
                 float[] expected = played.Bars.ToArray();
@@ -277,7 +314,11 @@ public class AudioVisualizerDrawableTests
     [TestCase(1f, -80f, 4f, -80f)]
     [TestCase(1f, -80f, 1f, -60f)]
     public void Spectrum_AGainOrAFloorThatChangesTheFallMakesTheHoldAgain(
-        float gainBefore, float floorBefore, float gainAfter, float floorAfter)
+        float gainBefore,
+        float floorBefore,
+        float gainAfter,
+        float floorAfter
+    )
     {
         var frameRate = new Rational(10, 1);
         // Nine and a half seconds after the tone stops. Both settings would hold its peak longer than thirty seconds.
@@ -304,14 +345,15 @@ public class AudioVisualizerDrawableTests
     private static readonly Rational s_spectrumFrameRate = new(30, 1);
 
     // A 1 kHz tone at 0.5 for the first half second, then the same tone at the given level.
-    private static Func<int, (float, float)> ToneThen(float level) => i =>
-    {
-        float value = (i < SpectrumRate / 2 ? 0.5f : level) * MathF.Sin(2 * MathF.PI * 1000 * i / SpectrumRate);
-        return (value, value);
-    };
+    private static Func<int, (float, float)> ToneThen(float level) =>
+        i =>
+        {
+            float value = (i < SpectrumRate / 2 ? 0.5f : level) * MathF.Sin(2 * MathF.PI * 1000 * i / SpectrumRate);
+            return (value, value);
+        };
 
-    private static MediaTime[] Frames(int first, int last)
-        => [.. Enumerable.Range(first, last - first + 1).Select(f => MediaTime.FromFrames(f, s_spectrumFrameRate))];
+    private static MediaTime[] Frames(int first, int last) =>
+        [.. Enumerable.Range(first, last - first + 1).Select(f => MediaTime.FromFrames(f, s_spectrumFrameRate))];
 
     private static AudioSpectrumDrawable CreateSpectrum(SoundSource source, int seconds)
     {
@@ -325,24 +367,36 @@ public class AudioVisualizerDrawableTests
     }
 
     private static AudioSpectrumDrawable.Resource ReachSpectrum(
-        AudioSpectrumDrawable drawable, Rational frameRate, params MediaTime[] times)
+        AudioSpectrumDrawable drawable,
+        Rational frameRate,
+        params MediaTime[] times
+    )
     {
-        var resource = (AudioSpectrumDrawable.Resource)drawable.ToResource(
-            new CompositionContext(times[0]) { Decoders = s_decoders, FrameRate = frameRate });
+        var resource = (AudioSpectrumDrawable.Resource)
+            drawable.ToResource(new CompositionContext(times[0]) { Decoders = s_decoders, FrameRate = frameRate });
         foreach (MediaTime time in times.Skip(1))
             ReachAgain(resource, drawable, frameRate, time);
         return resource;
     }
 
     private static void ReachAgain(
-        AudioSpectrumDrawable.Resource resource, AudioSpectrumDrawable drawable, Rational frameRate, MediaTime time)
+        AudioSpectrumDrawable.Resource resource,
+        AudioSpectrumDrawable drawable,
+        Rational frameRate,
+        MediaTime time
+    )
     {
         bool versionBumped = false;
-        resource.Reconcile(drawable, new CompositionContext(time) { Decoders = s_decoders, FrameRate = frameRate }, ref versionBumped);
+        resource.Reconcile(
+            drawable,
+            new CompositionContext(time) { Decoders = s_decoders, FrameRate = frameRate },
+            ref versionBumped
+        );
     }
 
     private const int WindowTestRate = 44100;
     private const int WindowTestFrames = WindowTestRate * 4;
+
     // Far enough from both ends of the ramp for every window below.
     private const int WindowTestFrame = WindowTestRate * 5 / 2;
 
@@ -387,8 +441,9 @@ public class AudioVisualizerDrawableTests
     {
         var drawable = CreateWaveform();
         drawable.WindowSeconds.Value = 1f;
-        AssertComposedWindow(drawable, WindowTestFrame - WindowTestRate / 4, WindowTestRate / 2,
-            edit: () => drawable.WindowSeconds.Value = 0.5f);
+        AssertComposedWindow(drawable, WindowTestFrame - WindowTestRate / 4, WindowTestRate / 2, edit: () =>
+            drawable.WindowSeconds.Value = 0.5f
+        );
     }
 
     // render_still builds a new resource for every frame, and the base used to compose the window before the derived
@@ -396,60 +451,82 @@ public class AudioVisualizerDrawableTests
     // time, so only the edit can change the window. A ramp gives every sample its own value, so the cache shows
     // where the window starts as well as how long it is.
     private static void AssertComposedWindow(
-        AudioVisualizerDrawable drawable, int firstFrame, int frameCount, Action? edit = null)
+        AudioVisualizerDrawable drawable,
+        int firstFrame,
+        int frameCount,
+        Action? edit = null
+    )
     {
         static float Ramp(int i) => (float)i / WindowTestFrames;
-        AudioTestWaves.WithTemporaryWave(WindowTestRate, WindowTestFrames, i => (Ramp(i), Ramp(i)), source =>
-        {
-            drawable.Source.Value = new SourceSound
+        AudioTestWaves.WithTemporaryWave(
+            WindowTestRate,
+            WindowTestFrames,
+            i => (Ramp(i), Ramp(i)),
+            source =>
             {
-                Source = { Value = source },
-                TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSamples(WindowTestFrames, WindowTestRate)) },
-            };
-            var context = new CompositionContext(MediaTime.FromSamples(WindowTestFrame, WindowTestRate)) { Decoders = s_decoders };
-            using var resource = (AudioVisualizerDrawable.Resource)drawable.ToResource(context);
-            if (edit != null)
-            {
-                edit();
-                bool versionBumped = false;
-                resource.Reconcile(drawable, context, ref versionBumped);
-            }
+                drawable.Source.Value = new SourceSound
+                {
+                    Source = { Value = source },
+                    TimeRange =
+                    {
+                        Value = new TimeRange(MediaTime.Zero, MediaTime.FromSamples(WindowTestFrames, WindowTestRate)),
+                    },
+                };
+                var context = new CompositionContext(MediaTime.FromSamples(WindowTestFrame, WindowTestRate))
+                {
+                    Decoders = s_decoders,
+                };
+                using var resource = (AudioVisualizerDrawable.Resource)drawable.ToResource(context);
+                if (edit != null)
+                {
+                    edit();
+                    bool versionBumped = false;
+                    resource.Reconcile(drawable, context, ref versionBumped);
+                }
 
-            // CachedSampleSpan is protected, so read the array behind it.
-            float[] cache = (float[])typeof(AudioVisualizerDrawable.Resource)
-                .GetField("_cachedSamples", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .GetValue(resource)!;
-            float[] samples = cache[..resource.CachedSampleLength];
-            Assert.That(samples, Is.Not.Empty);
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(samples.Length, Is.EqualTo(frameCount).Within(1));
-                Assert.That(samples[0] * WindowTestFrames, Is.EqualTo(firstFrame).Within(1));
-                Assert.That(samples[^1] * WindowTestFrames, Is.EqualTo(firstFrame + frameCount - 1).Within(1));
+                // CachedSampleSpan is protected, so read the array behind it.
+                float[] cache = (float[])
+                    typeof(AudioVisualizerDrawable.Resource)
+                        .GetField(
+                            "_cachedSamples",
+                            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+                        )!
+                        .GetValue(resource)!;
+                float[] samples = cache[..resource.CachedSampleLength];
+                Assert.That(samples, Is.Not.Empty);
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(samples.Length, Is.EqualTo(frameCount).Within(1));
+                    Assert.That(samples[0] * WindowTestFrames, Is.EqualTo(firstFrame).Within(1));
+                    Assert.That(samples[^1] * WindowTestFrames, Is.EqualTo(firstFrame + frameCount - 1).Within(1));
+                }
             }
-        });
+        );
     }
 
-    private static AudioWaveformDrawable CreateWaveform() => new()
-    {
-        Width = { Value = 320f },
-        Height = { Value = 80f },
-        Fill = { Value = new SolidColorBrush(Colors.White) }
-    };
+    private static AudioWaveformDrawable CreateWaveform() =>
+        new()
+        {
+            Width = { Value = 320f },
+            Height = { Value = 80f },
+            Fill = { Value = new SolidColorBrush(Colors.White) },
+        };
 
-    private static AudioSpectrumDrawable CreateSpectrum() => new()
-    {
-        Width = { Value = 320f },
-        Height = { Value = 80f },
-        Fill = { Value = new SolidColorBrush(Colors.White) }
-    };
+    private static AudioSpectrumDrawable CreateSpectrum() =>
+        new()
+        {
+            Width = { Value = 320f },
+            Height = { Value = 80f },
+            Fill = { Value = new SolidColorBrush(Colors.White) },
+        };
 
-    private static AudioSpectrogramDrawable CreateSpectrogram() => new()
-    {
-        Width = { Value = 320f },
-        Height = { Value = 80f },
-        Fill = { Value = new SolidColorBrush(Colors.White) }
-    };
+    private static AudioSpectrogramDrawable CreateSpectrogram() =>
+        new()
+        {
+            Width = { Value = 320f },
+            Height = { Value = 80f },
+            Fill = { Value = new SolidColorBrush(Colors.White) },
+        };
 
     private static void RenderOnce(Drawable drawable, float outputScale = 1f)
     {
@@ -463,7 +540,8 @@ public class AudioVisualizerDrawableTests
     public void Waveform_NoSource_HasEmptyCache()
     {
         var drawable = CreateWaveform();
-        using var resource = (AudioWaveformDrawable.Resource)drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var resource = (AudioWaveformDrawable.Resource)
+            drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
 
         Assert.That(resource.Width, Is.EqualTo(320f));
         Assert.That(resource.Height, Is.EqualTo(80f));
@@ -474,7 +552,8 @@ public class AudioVisualizerDrawableTests
     [Test]
     public void Waveform_WithEachShape_DoesNotThrow(
         [ValueSource(nameof(WaveformShapeCases))] Func<WaveformShape> factory,
-        [Values(0.5f, 1f, 2f)] float outputScale)
+        [Values(0.5f, 1f, 2f)] float outputScale
+    )
     {
         var drawable = CreateWaveform();
         drawable.Shape.Value = factory();
@@ -482,19 +561,19 @@ public class AudioVisualizerDrawableTests
     }
 
     public static IEnumerable<Func<WaveformShape>> WaveformShapeCases() =>
-    [
-        () => new MinMaxBarWaveformShape(),
-        () => new LineWaveformShape(),
-        () => new LineWaveformShape { Mirrored = { Value = true } },
-        () => new FilledMirrorWaveformShape(),
-        () => new FilledEnvelopeWaveformShape(),
-        () => new FilledEnvelopeWaveformShape { Symmetric = { Value = true } },
-        () => new BlockWaveformShape(),
-        () => new BlockWaveformShape { Mirrored = { Value = true } },
-        () => new DotsWaveformShape(),
-        () => new DotsWaveformShape { Mode = { Value = DotsWaveformMode.Center } },
-        () => new RadialWaveformShape(),
-    ];
+        [
+            () => new MinMaxBarWaveformShape(),
+            () => new LineWaveformShape(),
+            () => new LineWaveformShape { Mirrored = { Value = true } },
+            () => new FilledMirrorWaveformShape(),
+            () => new FilledEnvelopeWaveformShape(),
+            () => new FilledEnvelopeWaveformShape { Symmetric = { Value = true } },
+            () => new BlockWaveformShape(),
+            () => new BlockWaveformShape { Mirrored = { Value = true } },
+            () => new DotsWaveformShape(),
+            () => new DotsWaveformShape { Mode = { Value = DotsWaveformMode.Center } },
+            () => new RadialWaveformShape(),
+        ];
 
     [TestCase(FrequencyScale.Linear)]
     [TestCase(FrequencyScale.Logarithmic)]
@@ -554,8 +633,11 @@ public class AudioVisualizerDrawableTests
         var ctx = new CompositionContext(MediaTime.FromSeconds(0.5)) { Decoders = s_decoders };
         using Drawable.Resource resource = drawable.ToResource(ctx);
         var visResource = (AudioVisualizerDrawable.Resource)resource;
-        Assert.That(visResource.CachedSampleLength, Is.GreaterThan(0),
-            "synthetic audio composed no samples — the fill path would be skipped, making the test vacuous");
+        Assert.That(
+            visResource.CachedSampleLength,
+            Is.GreaterThan(0),
+            "synthetic audio composed no samples — the fill path would be skipped, making the test vacuous"
+        );
 
         return GoldenImageHarness.RenderAtScale(resource, frame, scale);
     }
@@ -605,9 +687,7 @@ public class AudioVisualizerDrawableTests
     [TestCase(250f, 0.5f)]
     [TestCase(125f, 1f)]
     [TestCase(50f, 2.5f)]
-    public void Waveform_TransformAndOutputScaleSplits_ArePixelIdentical(
-        float transformPercent,
-        float outputScale)
+    public void Waveform_TransformAndOutputScaleSplits_ArePixelIdentical(float transformPercent, float outputScale)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -624,9 +704,7 @@ public class AudioVisualizerDrawableTests
             AttachSyntheticSource(drawable);
 
             drawable.Transform.Value = new ScaleTransform(transformPercent, transformPercent);
-            var transformedFrame = new PixelSize(
-                (int)(400 / outputScale),
-                (int)(225 / outputScale));
+            var transformedFrame = new PixelSize((int)(400 / outputScale), (int)(225 / outputScale));
             using Bitmap transformed = RenderWithSamples(drawable, transformedFrame, outputScale);
 
             drawable.Transform.Value = new ScaleTransform(100f, 100f);

@@ -30,8 +30,11 @@ internal static class CanonicalTransformLayout
         ArgumentNullException.ThrowIfNull(context);
 
         TransformGroup tg = EngineObjectGroups.GetOrCreateGroup<Transform, TransformGroup>(
-            drawable.Transform.Value, group => drawable.Transform.Value = group, group => group.Children,
-            out bool groupChanged);
+            drawable.Transform.Value,
+            group => drawable.Transform.Value = group,
+            group => group.Children,
+            out bool groupChanged
+        );
 
         (int rIdx, int sIdx, int tIdx) = FindFirstEnabledIndices(tg.Children);
 
@@ -41,8 +44,10 @@ internal static class CanonicalTransformLayout
         {
             tg.Children.Insert(0, new TranslateTransform());
             tIdx = 0;
-            if (rIdx >= 0) rIdx++;
-            if (sIdx >= 0) sIdx++;
+            if (rIdx >= 0)
+                rIdx++;
+            if (sIdx >= 0)
+                sIdx++;
             added = true;
         }
 
@@ -51,7 +56,8 @@ internal static class CanonicalTransformLayout
             int insertAt = tIdx + 1;
             tg.Children.Insert(insertAt, new RotationTransform());
             rIdx = insertAt;
-            if (sIdx >= insertAt) sIdx++;
+            if (sIdx >= insertAt)
+                sIdx++;
             added = true;
         }
 
@@ -95,7 +101,11 @@ internal static class CanonicalTransformLayout
     internal static void Insert(IProperty<Transform?> property, Transform item)
     {
         TransformGroup group = EngineObjectGroups.GetOrCreateGroup<Transform, TransformGroup>(
-            property.Value, group => property.Value = group, group => group.Children, out _);
+            property.Value,
+            group => property.Value = group,
+            group => group.Children,
+            out _
+        );
         group.Children.Insert(GetInsertionIndex(group.Children, item), item);
     }
 
@@ -117,8 +127,11 @@ internal static class CanonicalTransformLayout
     /// <summary>
     /// Reads the first occurrence of R/S/T each (without mutating the group). Does not return null even if the order is invalid.
     /// </summary>
-    public static (RotationTransform? Rotation, ScaleTransform? Scale, TranslateTransform? Translate)
-        FindCanonicalTransforms(Transform? t)
+    public static (
+        RotationTransform? Rotation,
+        ScaleTransform? Scale,
+        TranslateTransform? Translate
+    ) FindCanonicalTransforms(Transform? t)
     {
         if (t is TransformGroup tg)
         {
@@ -126,14 +139,15 @@ internal static class CanonicalTransformLayout
             return (
                 rIdx >= 0 ? (RotationTransform)tg.Children[rIdx] : null,
                 sIdx >= 0 ? (ScaleTransform)tg.Children[sIdx] : null,
-                tIdx >= 0 ? (TranslateTransform)tg.Children[tIdx] : null);
+                tIdx >= 0 ? (TranslateTransform)tg.Children[tIdx] : null
+            );
         }
         return t switch
         {
             RotationTransform r when r.IsEnabled.Value => (r, null, null),
             ScaleTransform s when s.IsEnabled.Value => (null, s, null),
             TranslateTransform tr when tr.IsEnabled.Value => (null, null, tr),
-            _ => (null, null, null)
+            _ => (null, null, null),
         };
     }
 
@@ -141,14 +155,20 @@ internal static class CanonicalTransformLayout
     // operative T/R/S — editing them would leave the preview unchanged.
     private static (int rIdx, int sIdx, int tIdx) FindFirstEnabledIndices(IReadOnlyList<Transform> children)
     {
-        int rIdx = -1, sIdx = -1, tIdx = -1;
+        int rIdx = -1,
+            sIdx = -1,
+            tIdx = -1;
         for (int i = 0; i < children.Count; i++)
         {
             Transform c = children[i];
-            if (!c.IsEnabled.Value) continue;
-            if (rIdx < 0 && c is RotationTransform) rIdx = i;
-            if (sIdx < 0 && c is ScaleTransform) sIdx = i;
-            if (tIdx < 0 && c is TranslateTransform) tIdx = i;
+            if (!c.IsEnabled.Value)
+                continue;
+            if (rIdx < 0 && c is RotationTransform)
+                rIdx = i;
+            if (sIdx < 0 && c is ScaleTransform)
+                sIdx = i;
+            if (tIdx < 0 && c is TranslateTransform)
+                tIdx = i;
         }
         return (rIdx, sIdx, tIdx);
     }
@@ -159,7 +179,8 @@ internal sealed record CanonicalTransformLayoutResult(
     ScaleTransform Scale,
     RotationTransform Rotation,
     TransformGroup Group,
-    bool StructureChanged)
+    bool StructureChanged
+)
 {
     /// <summary>Matrix applied after the operative T in application order (Identity under the new [T, R, S]).</summary>
     internal Matrix PostMatrixOfT { get; init; } = Matrix.Identity;

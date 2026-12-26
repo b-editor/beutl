@@ -20,6 +20,7 @@ internal sealed unsafe class MetalVulkanTimeline : IDisposable
     private readonly MetalContext _metal;
     private readonly VulkanContext _vulkan;
     private readonly Semaphore _semaphore;
+
     // Owned by the semaphore; MoltenVK releases it when the semaphore is destroyed.
     private readonly IntPtr _sharedEvent;
     private ulong _value;
@@ -54,11 +55,7 @@ internal sealed unsafe class MetalVulkanTimeline : IDisposable
             SemaphoreType = SemaphoreType.Timeline,
             InitialValue = 0,
         };
-        var createInfo = new SemaphoreCreateInfo
-        {
-            SType = StructureType.SemaphoreCreateInfo,
-            PNext = &typeInfo,
-        };
+        var createInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo, PNext = &typeInfo };
 
         Semaphore semaphore;
         if (vulkan.Vk.CreateSemaphore(vulkan.Device, &createInfo, null, &semaphore) != Result.Success)

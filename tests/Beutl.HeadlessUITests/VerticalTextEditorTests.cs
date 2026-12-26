@@ -33,7 +33,12 @@ public class VerticalTextEditorTests
         var editor = (EnumEditor)control;
         var scope = new StackPanel { Children = { control } };
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
-        var window = new Window { Content = scope, Width = width, Height = 100 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = width,
+            Height = 100,
+        };
         try
         {
             window.Show();
@@ -46,7 +51,10 @@ public class VerticalTextEditorTests
             {
                 using var frame = window.CaptureRenderedFrame();
                 Assert.That(frame, Is.Not.Null);
-                frame!.Save(Path.Combine(directory, $"vertical-editor-{culture}-{width}.png"), PngBitmapEncoderOptions.Default);
+                frame!.Save(
+                    Path.Combine(directory, $"vertical-editor-{culture}-{width}.png"),
+                    PngBitmapEncoderOptions.Default
+                );
             }
             Assert.That(history.History.Undo(), Is.True);
             Assert.That(block.WritingMode.Value, Is.EqualTo(WritingMode.HorizontalTb));

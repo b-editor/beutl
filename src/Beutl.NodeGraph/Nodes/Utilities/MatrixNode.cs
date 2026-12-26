@@ -32,7 +32,6 @@ public abstract partial class MatrixNode : GraphNode
             }
         }
 
-        protected virtual Matrix GetMatrix()
-            => Matrix.Identity;
+        protected virtual Matrix GetMatrix() => Matrix.Identity;
     }
 }

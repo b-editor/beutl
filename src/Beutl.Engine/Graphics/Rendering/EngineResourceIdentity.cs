@@ -1,5 +1,4 @@
 ﻿using System.Runtime.CompilerServices;
-
 using Beutl.Engine;
 
 namespace Beutl.Graphics.Rendering;

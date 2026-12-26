@@ -34,10 +34,13 @@ internal sealed class AntialiasedCoverageBoundaryNode(Rect bounds) : RenderNode
             OpaqueRenderBoundsContract.Source(bounds),
             RenderHitTestContract.OutputBounds,
             RenderValueCardinality.Single,
-            RenderScaleContract.MaterializeAtWorkingScale);
+            RenderScaleContract.MaterializeAtWorkingScale
+        );
         RenderFragmentHandle current = context.OpaqueSource(source);
-        current = context.Shader(current, ShaderDescription.CurrentPixel(
-            "half4 apply(half4 color) { return color * color.a; }"));
+        current = context.Shader(
+            current,
+            ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color * color.a; }")
+        );
         context.Publish(current);
     }
 }
@@ -49,18 +52,17 @@ internal sealed class BackendOverflowBoundaryNode(RenderTarget source, Rect boun
         RenderFragmentHandle current = FusionBoundaryExecutionTestSupport.BorrowMaterializedInput(
             context,
             source,
-            bounds);
+            bounds
+        );
         ShaderDescription description = ShaderDescription.CurrentPixel(
             "uniform float gain; half4 apply(half4 color) { return color * gain; }",
-            static bindings => bindings.Uniform("gain", 0.625f));
+            static bindings => bindings.Uniform("gain", 0.625f)
+        );
         context.Publish(context.Shader(current, description));
     }
 }
 
-
-internal sealed record FusionBoundaryExecutionResult(
-    Bitmap Bitmap,
-    RenderExecutionStatistics Statistics) : IDisposable
+internal sealed record FusionBoundaryExecutionResult(Bitmap Bitmap, RenderExecutionStatistics Statistics) : IDisposable
 {
     public void Dispose() => Bitmap.Dispose();
 }
@@ -72,31 +74,27 @@ internal static class FusionBoundaryExecutionTestSupport
         RenderTarget target = RenderTarget.Create((int)bounds.Width, (int)bounds.Height)
             ?? throw new InvalidOperationException("Could not allocate the fusion-boundary source.");
         target.Value.Canvas.Clear(new SKColor(20, 32, 56, 112));
-        using var paint = new SKPaint
-        {
-            Color = new SKColor(176, 92, 212, 192),
-            IsAntialias = true,
-        };
+        using var paint = new SKPaint { Color = new SKColor(176, 92, 212, 192), IsAntialias = true };
         target.Value.Canvas.DrawOval(SKRect.Create(3, 2, 16, 11), paint);
         return target;
     }
 
-    public static RenderNodeRenderer CreateRenderer(RenderNode node, Rect bounds, FusionMode fusionMode)
-        => new(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = bounds,
-            OutputScale = 1,
-            MaxWorkingScale = 1,
-            CacheOptions = RenderCacheOptions.Disabled,
-            FusionMode = fusionMode,
-            Purpose = RenderRequestPurpose.Frame,
-        });
+    public static RenderNodeRenderer CreateRenderer(RenderNode node, Rect bounds, FusionMode fusionMode) =>
+        new(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = bounds,
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+                FusionMode = fusionMode,
+                Purpose = RenderRequestPurpose.Frame,
+            }
+        );
 
-    public static FusionBoundaryExecutionResult Execute(
-        RenderNode node,
-        Rect bounds,
-        FusionMode fusionMode)
+    public static FusionBoundaryExecutionResult Execute(RenderNode node, Rect bounds, FusionMode fusionMode)
     {
         using RenderNodeRenderer renderer = CreateRenderer(node, bounds, fusionMode);
         using RenderNodeRasterization rasterization = renderer.Rasterize();
@@ -109,7 +107,8 @@ internal static class FusionBoundaryExecutionTestSupport
         RenderNode node,
         Rect bounds,
         FusionMode fusionMode,
-        SkslBackendBudget budget)
+        SkslBackendBudget budget
+    )
     {
         var options = new RenderRequestOptions(
             RenderIntent.Preview,
@@ -118,20 +117,28 @@ internal static class FusionBoundaryExecutionTestSupport
             outputScale: 1,
             maxWorkingScale: 1,
             cachePolicy: RenderCacheOptions.Disabled,
-            fusionMode: fusionMode);
+            fusionMode: fusionMode
+        );
         var request = new RenderRequest(options);
         RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
         using CompiledRenderRequest compiled = new RenderRequestCompiler().Compile(request, graph, budget);
         using var targetRegistry = new RenderTargetPool(factory: null);
-        using RenderTargetLeaseSession targets = targetRegistry.BeginSession(
-            RenderIntent.Preview);
+        using RenderTargetLeaseSession targets = targetRegistry.BeginSession(RenderIntent.Preview);
         PixelRect deviceBounds = PixelRect.FromRect(compiled.ExecutionTargetBounds, 1);
         using RenderTargetLease root = targets.Acquire(deviceBounds.Size);
-        using var canvas = new ImmediateCanvas(root.Target, RenderIntent.Preview, 1, 1, compiled.ExecutionTargetBounds.Size);
+        using var canvas = new ImmediateCanvas(
+            root.Target,
+            RenderIntent.Preview,
+            1,
+            1,
+            compiled.ExecutionTargetBounds.Size
+        );
         canvas.Clear();
-        using (canvas.PushTransform(Matrix.CreateTranslation(
-                   -compiled.ExecutionTargetBounds.X,
-                   -compiled.ExecutionTargetBounds.Y)))
+        using (
+            canvas.PushTransform(
+                Matrix.CreateTranslation(-compiled.ExecutionTargetBounds.X, -compiled.ExecutionTargetBounds.Y)
+            )
+        )
         {
             var executor = new RenderRequestExecutor(targets);
             executor.Execute(compiled, canvas);
@@ -145,19 +152,24 @@ internal static class FusionBoundaryExecutionTestSupport
     public static RenderFragmentHandle BorrowMaterializedInput(
         RenderNodeContext context,
         RenderTarget source,
-        Rect bounds)
-        => context.MaterializedInput(MaterializedInputDescription.FromRenderTarget(
-            context.Borrow(source),
-            new RenderPlacement(bounds, EffectiveScale.At(1)),
-            RenderHitTestContract.OutputBounds));
+        Rect bounds
+    ) =>
+        context.MaterializedInput(
+            MaterializedInputDescription.FromRenderTarget(
+                context.Borrow(source),
+                new RenderPlacement(bounds, EffectiveScale.At(1)),
+                RenderHitTestContract.OutputBounds
+            )
+        );
 
     public static RenderFragmentReference Fragment(
         RenderFragmentKind kind,
         Rect bounds,
         EffectiveScale scale,
         object? payload,
-        params RenderFragmentReference[] inputs)
-        => new(
+        params RenderFragmentReference[] inputs
+    ) =>
+        new(
             kind,
             bounds,
             scale,
@@ -168,7 +180,8 @@ internal static class FusionBoundaryExecutionTestSupport
             hasOpaqueExternalWork: false,
             [.. inputs],
             payload,
-            RenderFragmentHitTest.Bounds);
+            RenderFragmentHitTest.Bounds
+        );
 
     // Commits the fragments in order and publishes the roots, registering a cache candidate for each
     // fragment in cacheCandidates.
@@ -176,7 +189,8 @@ internal static class FusionBoundaryExecutionTestSupport
         RenderRequestId requestId,
         IReadOnlyList<RenderFragmentReference> references,
         IReadOnlyList<RenderFragmentReference> roots,
-        IReadOnlySet<RenderFragmentReference>? cacheCandidates = null)
+        IReadOnlySet<RenderFragmentReference>? cacheCandidates = null
+    )
     {
         var builder = new RecordedRenderGraphBuilder(requestId);
         foreach (RenderFragmentReference reference in references)
@@ -186,7 +200,8 @@ internal static class FusionBoundaryExecutionTestSupport
             {
                 builder.AddCacheCandidate(
                     reference.Id!.Value,
-                    (typeof(FusionBoundaryExecutionTestSupport), reference.Id!.Value.Value));
+                    (typeof(FusionBoundaryExecutionTestSupport), reference.Id!.Value.Value)
+                );
             }
         }
 
@@ -199,7 +214,8 @@ internal static class FusionBoundaryExecutionTestSupport
     public static CompiledRenderRequest CompileGraph(
         RenderRequestOptions options,
         Func<RenderRequestId, RecordedRenderGraph> createGraph,
-        SkslBackendBudget? budget = null)
+        SkslBackendBudget? budget = null
+    )
     {
         var request = new RenderRequest(options);
         RecordedRenderGraph graph = createGraph(request.Id);
@@ -216,24 +232,25 @@ internal static class FusionBoundaryExecutionTestSupport
         Rect bounds,
         SkslBackendBudget budget,
         Rect? requestedRegion = null,
-        int childCount = 1)
+        int childCount = 1
+    )
     {
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var node = new FilterEffectRenderNode(resource);
         for (int index = 0; index < childCount; index++)
         {
-            node.AddChild(new EllipseRenderNode(
-                bounds.Translate(new Vector(index, 0)),
-                Brushes.Resource.White,
-                null));
+            node.AddChild(new EllipseRenderNode(bounds.Translate(new Vector(index, 0)), Brushes.Resource.White, null));
         }
 
-        var request = new RenderRequest(new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            targetDomain: bounds,
-            requestedRegion: requestedRegion,
-            cachePolicy: RenderCacheOptions.Disabled));
+        var request = new RenderRequest(
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                targetDomain: bounds,
+                requestedRegion: requestedRegion,
+                cachePolicy: RenderCacheOptions.Disabled
+            )
+        );
         try
         {
             RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
@@ -250,7 +267,8 @@ internal static class FusionBoundaryExecutionTestSupport
         Rect bounds,
         IEnumerable<FilterEffect> effects,
         SkslBackendBudget budget,
-        Rect? requestedRegion = null)
+        Rect? requestedRegion = null
+    )
     {
         var group = new FilterEffectGroup();
         foreach (FilterEffect effect in effects)
@@ -260,16 +278,10 @@ internal static class FusionBoundaryExecutionTestSupport
     }
 
     // A pass-through CurrentPixel stage that declares resourceCount shader resources.
-    public static ShaderDescription ResourceHeavyShader(
-        int resourceCount,
-        RenderRequestResourceRegistry registry)
+    public static ShaderDescription ResourceHeavyShader(int resourceCount, RenderRequestResourceRegistry registry)
     {
-        string[] names = Enumerable.Range(0, resourceCount)
-            .Select(static index => $"lookup{index}")
-            .ToArray();
-        RenderResource<object>[] resources = names
-            .Select(_ => registry.RegisterBorrowed(new object()))
-            .ToArray();
+        string[] names = Enumerable.Range(0, resourceCount).Select(static index => $"lookup{index}").ToArray();
+        RenderResource<object>[] resources = names.Select(_ => registry.RegisterBorrowed(new object())).ToArray();
         string declarations = string.Join(' ', names.Select(static name => $"uniform shader {name};"));
 
         return ShaderDescription.CurrentPixel(
@@ -282,9 +294,11 @@ internal static class FusionBoundaryExecutionTestSupport
                         names[index],
                         resources[index],
                         ShaderResourceCoordinateSpace.Value,
-                        static (writer, _, _) => writer.Set(SKShader.CreateColor(StableColors.White)));
+                        static (writer, _, _) => writer.Set(SKShader.CreateColor(StableColors.White))
+                    );
                 }
-            });
+            }
+        );
     }
 
     // A budget that leaves every limit it is not given unbounded.
@@ -294,14 +308,16 @@ internal static class FusionBoundaryExecutionTestSupport
         int maxUniformVectors = int.MaxValue,
         int maxSamplers = int.MaxValue,
         int maxSourceBytes = int.MaxValue,
-        int maxProgramTokens = int.MaxValue)
-        => new(
+        int maxProgramTokens = int.MaxValue
+    ) =>
+        new(
             capabilityClass ?? "unit-test-backend",
             maxStages,
             maxUniformVectors,
             maxSamplers,
             maxSourceBytes,
-            maxProgramTokens);
+            maxProgramTokens
+        );
 
     public static double SumAbsoluteChannels(Bitmap bitmap)
     {
@@ -312,8 +328,7 @@ internal static class FusionBoundaryExecutionTestSupport
             float value = (float)BitConverter.UInt16BitsToHalf(pixels[index]);
             if (!float.IsFinite(value))
             {
-                throw new AssertionException(
-                    $"Fusion-boundary bitmap channel {index} is non-finite: {value}.");
+                throw new AssertionException($"Fusion-boundary bitmap channel {index} is non-finite: {value}.");
             }
 
             result += Math.Abs(value);
@@ -348,11 +363,13 @@ public sealed class FusionBoundaryExecutionTestSupportTests
             1,
             BitmapColorType.RgbaF16,
             BitmapAlphaType.Premul,
-            BitmapColorSpace.LinearSrgb);
+            BitmapColorSpace.LinearSrgb
+        );
         bitmap.GetPixelSpan<ushort>()[0] = BitConverter.HalfToUInt16Bits((Half)value);
 
-        AssertionException? exception = Assert.Throws<AssertionException>(
-            () => FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(bitmap));
+        AssertionException? exception = Assert.Throws<AssertionException>(() =>
+            FusionBoundaryExecutionTestSupport.SumAbsoluteChannels(bitmap)
+        );
         Assert.That(exception!.Message, Does.Contain("channel 0").And.Contain("non-finite"));
     }
 }

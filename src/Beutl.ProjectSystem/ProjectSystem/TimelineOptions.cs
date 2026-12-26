@@ -4,7 +4,8 @@ namespace Beutl.ProjectSystem;
 
 public readonly record struct BpmGridOptions
 {
-    public BpmGridOptions() : this(120.0, 4, MediaTime.Zero, false) { }
+    public BpmGridOptions()
+        : this(120.0, 4, MediaTime.Zero, false) { }
 
     public BpmGridOptions(double bpm, int subdivisions, MediaTime offset, bool isEnabled)
     {

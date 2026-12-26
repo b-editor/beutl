@@ -27,7 +27,12 @@ public sealed class OpenAndCloseWindowsTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    public enum Way { Menu, Palette, Command }
+    public enum Way
+    {
+        Menu,
+        Palette,
+        Command,
+    }
 
     [AvaloniaTest]
     [TestCase(Way.Menu)]
@@ -49,7 +54,11 @@ public sealed class OpenAndCloseWindowsTests
             Assert.That(windows.Runtime.IsOpen(opened), Is.True);
             Assert.That(opened.ProjectList.ShowsStartScreen.Value, Is.True, "The new window shows the start screen.");
             Assert.That(opened.ProjectService.Sessions.Sessions, Is.Empty);
-            Assert.That(first.ProjectService.Sessions.Sessions, Has.Count.EqualTo(1), "The first one keeps its project.");
+            Assert.That(
+                first.ProjectService.Sessions.Sessions,
+                Has.Count.EqualTo(1),
+                "The first one keeps its project."
+            );
             Assert.That(BoundsOf(window), Is.EqualTo((140, 120, 900d, 600d)));
         });
     }
@@ -94,7 +103,11 @@ public sealed class OpenAndCloseWindowsTests
         Assert.Multiple(() =>
         {
             Assert.That(windows.Made, Has.Count.EqualTo(made));
-            Assert.That(only.ProjectService.Sessions.Find(file), Is.Not.Null, "The project is not closed for a window that cannot open.");
+            Assert.That(
+                only.ProjectService.Sessions.Find(file),
+                Is.Not.Null,
+                "The project is not closed for a window that cannot open."
+            );
         });
 
         // The user stays.
@@ -108,7 +121,8 @@ public sealed class OpenAndCloseWindowsTests
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1);
         MainViewModel first = windows[0];
         Place(windows.WindowOf(first), 100, 80, 900, 600);
-        string kept = TwoMainWindows.WriteProject("kept"), moved = TwoMainWindows.WriteProject("moved");
+        string kept = TwoMainWindows.WriteProject("kept"),
+            moved = TwoMainWindows.WriteProject("moved");
         await TwoMainWindows.OpenProjectAsync(first, kept);
         await TwoMainWindows.OpenProjectAsync(first, moved);
         Scene scene = TwoMainWindows.Edit(first, 41);
@@ -119,11 +133,23 @@ public sealed class OpenAndCloseWindowsTests
         windows.Adopt(opened!);
         Assert.Multiple(() =>
         {
-            Assert.That(opened!.ProjectService.Sessions.ActiveSession.Value?.IsAt(moved), Is.True, "The new window shows it.");
+            Assert.That(
+                opened!.ProjectService.Sessions.ActiveSession.Value?.IsAt(moved),
+                Is.True,
+                "The new window shows it."
+            );
             Assert.That(first.ProjectService.Sessions.Find(moved), Is.Null, "The first window no longer has it.");
             Assert.That(first.ProjectService.Sessions.Find(kept), Is.Not.Null, "It keeps the other one.");
-            Assert.That(TwoMainWindows.ReadDuration(scene), Is.EqualTo(MediaTime.FromSeconds(41)), "Saved as a close saves it.");
-            Assert.That(BoundsOf(windows.WindowOf(opened!)), Is.EqualTo((140, 120, 900d, 600d)), "Beside the first one.");
+            Assert.That(
+                TwoMainWindows.ReadDuration(scene),
+                Is.EqualTo(MediaTime.FromSeconds(41)),
+                "Saved as a close saves it."
+            );
+            Assert.That(
+                BoundsOf(windows.WindowOf(opened!)),
+                Is.EqualTo((140, 120, 900d, 600d)),
+                "Beside the first one."
+            );
         });
     }
 
@@ -171,7 +197,10 @@ public sealed class OpenAndCloseWindowsTests
         Assert.That(await asking.ProjectList.OpenInNewWindowAsync(entry), Is.Null);
 
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => ReferenceEquals(windows.Runtime.LastUsedWindow, holder), s_timeout, "The window that has it is not in front.");
+            () => ReferenceEquals(windows.Runtime.LastUsedWindow, holder),
+            s_timeout,
+            "The window that has it is not in front."
+        );
         Assert.Multiple(() =>
         {
             Assert.That(windows.Made, Has.Count.EqualTo(made));
@@ -210,18 +239,27 @@ public sealed class OpenAndCloseWindowsTests
         HeadlessTestHelpers.Render(2);
         ListBox list = ProjectListOf(windows.WindowOf(first));
         RecentProjectItem entry = await EntryAsync(first, file);
-        await HeadlessTestHelpers.WaitUntilAsync(() => RowOf(list, entry) is not null, s_timeout, "The entry has no row.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => RowOf(list, entry) is not null,
+            s_timeout,
+            "The entry has no row."
+        );
         int made = windows.Made.Count;
 
         FAMenuFlyoutItem[] items = OpenMenu(list, entry, out FAMenuFlyout menu);
         Assert.That(items.Select(item => item.Text), Does.Contain(Strings.ProjectList_OpenInNewWindow));
-        items.Single(item => item.Text == Strings.ProjectList_OpenInNewWindow).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        items
+            .Single(item => item.Text == Strings.ProjectList_OpenInNewWindow)
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
 
         await HeadlessTestHelpers.WaitUntilAsync(() => windows.Made.Count == made + 1, s_timeout, "No window opened.");
         MainViewModel opened = windows.Adopt((MainViewModel)windows.Made[^1].DataContext!);
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => opened.ProjectService.Sessions.ActiveSession.Value?.IsAt(file) == true, s_timeout, "The new window does not show it.");
+            () => opened.ProjectService.Sessions.ActiveSession.Value?.IsAt(file) == true,
+            s_timeout,
+            "The new window does not show it."
+        );
         Assert.That(first.ProjectService.Sessions.Find(file), Is.Null);
     }
 
@@ -236,15 +274,23 @@ public sealed class OpenAndCloseWindowsTests
         TestShell.Configuration.ViewConfig.UpdateRecentProject(file);
         first.ProjectList.IsExpanded.Value = true;
         HeadlessTestHelpers.Render(2);
-        EditorHostFallback startScreen = windows.WindowOf(first).GetVisualDescendants().OfType<EditorHostFallback>().Single();
+        EditorHostFallback startScreen = windows
+            .WindowOf(first)
+            .GetVisualDescendants()
+            .OfType<EditorHostFallback>()
+            .Single();
         ListBox list = startScreen.FindControl<ListBox>("recentList")!;
         RecentProjectItem? entry = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            entry = list.Items.OfType<RecentProjectItem>().FirstOrDefault(item => IsAt(item, file));
-            return entry is not null && RowOf(list, entry) is not null;
-        }, s_timeout, "The start screen does not list the project.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                entry = list.Items.OfType<RecentProjectItem>().FirstOrDefault(item => IsAt(item, file));
+                return entry is not null && RowOf(list, entry) is not null;
+            },
+            s_timeout,
+            "The start screen does not list the project."
+        );
 
         FAMenuFlyoutItem[] items = OpenMenu(list, entry!, out FAMenuFlyout menu);
         menu.Hide();
@@ -295,7 +341,11 @@ public sealed class OpenAndCloseWindowsTests
 
         Press(windows.WindowOf(closed), closeWindow);
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => !windows.WindowOf(closed).IsVisible, s_timeout, "The window did not close.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !windows.WindowOf(closed).IsVisible,
+            s_timeout,
+            "The window did not close."
+        );
         await closed.WaitForDisposalAsync().WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
@@ -357,14 +407,24 @@ public sealed class OpenAndCloseWindowsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(dialog!.Title, Is.EqualTo(saysWindow ? Strings.CloseWindowWhileExporting : Strings.ExitWhileExporting));
-            Assert.That(dialog.PrimaryButtonText,
-                Is.EqualTo(saysWindow ? Strings.CloseWindowWhileExporting_StopAndClose : Strings.ExitWhileExporting_StopAndExit));
+            Assert.That(
+                dialog!.Title,
+                Is.EqualTo(saysWindow ? Strings.CloseWindowWhileExporting : Strings.ExitWhileExporting)
+            );
+            Assert.That(
+                dialog.PrimaryButtonText,
+                Is.EqualTo(
+                    saysWindow ? Strings.CloseWindowWhileExporting_StopAndClose : Strings.ExitWhileExporting_StopAndExit
+                )
+            );
         });
 
         // The user stays.
         question.Answer(FAContentDialogResult.None);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !asked.IsClosing && windows.Runtime.ExitUnderWay is null, s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => !asked.IsClosing && windows.Runtime.ExitUnderWay is null,
+            s_timeout
+        );
         await asked.WaitForShutdownRequestAsync().WaitAsync(s_timeout);
         Assert.That(windows.Runtime.IsOpen(asked), Is.True);
     }
@@ -378,15 +438,27 @@ public sealed class OpenAndCloseWindowsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Gestures(commands, MainViewExtension.CloseWindowCommandId), Is.EqualTo(Expected((OSPlatform.Windows, "Alt+F4"), (OSPlatform.Linux, "Alt+F4"))));
-            Assert.That(Gestures(commands, MainViewExtension.ExitCommandId), Is.EqualTo(Expected((OSPlatform.OSX, "Cmd+Q"))));
+            Assert.That(
+                Gestures(commands, MainViewExtension.CloseWindowCommandId),
+                Is.EqualTo(Expected((OSPlatform.Windows, "Alt+F4"), (OSPlatform.Linux, "Alt+F4")))
+            );
+            Assert.That(
+                Gestures(commands, MainViewExtension.ExitCommandId),
+                Is.EqualTo(Expected((OSPlatform.OSX, "Cmd+Q")))
+            );
             Assert.That(Gestures(commands, MainViewExtension.NewWindowCommandId), Is.Empty);
-            Assert.That(OwnersOf(commands, OSPlatform.OSX, "Cmd+Q"), Is.EqualTo(new[] { MainViewExtension.ExitCommandId }));
+            Assert.That(
+                OwnersOf(commands, OSPlatform.OSX, "Cmd+Q"),
+                Is.EqualTo(new[] { MainViewExtension.ExitCommandId })
+            );
             Assert.That(OwnersOf(commands, OSPlatform.OSX, "Cmd+Shift+W"), Is.EqualTo(new[] { "main.closeProject" }));
             foreach (OSPlatform platform in new[] { OSPlatform.Windows, OSPlatform.Linux })
             {
-                Assert.That(OwnersOf(commands, platform, "Alt+F4"), Is.EqualTo(new[] { MainViewExtension.CloseWindowCommandId }),
-                    platform.ToString());
+                Assert.That(
+                    OwnersOf(commands, platform, "Alt+F4"),
+                    Is.EqualTo(new[] { MainViewExtension.CloseWindowCommandId }),
+                    platform.ToString()
+                );
             }
         });
     }
@@ -396,50 +468,75 @@ public sealed class OpenAndCloseWindowsTests
     [Test]
     public void A_key_that_the_user_gave_Exit_stays_with_it()
     {
-        ContextCommandManager commands = CreateKeyMap(new JsonObject
-        {
-            ["WINDOWS"] = new JsonObject { [MainViewExtension.ExitCommandId] = new JsonArray("Ctrl+Q") },
-            ["LINUX"] = new JsonObject { [MainViewExtension.ExitCommandId] = new JsonArray("Alt+F4", "Ctrl+Q") },
-            ["OSX"] = new JsonObject { [MainViewExtension.ExitCommandId] = new JsonArray("Cmd+Alt+Q") },
-        });
+        ContextCommandManager commands = CreateKeyMap(
+            new JsonObject
+            {
+                ["WINDOWS"] = new JsonObject { [MainViewExtension.ExitCommandId] = new JsonArray("Ctrl+Q") },
+                ["LINUX"] = new JsonObject { [MainViewExtension.ExitCommandId] = new JsonArray("Alt+F4", "Ctrl+Q") },
+                ["OSX"] = new JsonObject { [MainViewExtension.ExitCommandId] = new JsonArray("Cmd+Alt+Q") },
+            }
+        );
 
         string[] ids = [.. commands.GetDefinitions<MainViewExtension>().Select(entry => entry.Definition.Id)];
         Assert.Multiple(() =>
         {
-            Assert.That(Gestures(commands, MainViewExtension.ExitCommandId), Is.EquivalentTo(Expected(
-                (OSPlatform.Windows, "Ctrl+Q"), (OSPlatform.Linux, "Alt+F4"), (OSPlatform.Linux, "Ctrl+Q"),
-                (OSPlatform.OSX, "Cmd+Alt+Q"))));
-            Assert.That(Gestures(commands, MainViewExtension.ExitCommandId).Where(gesture => gesture.Platform == OSPlatform.Linux),
-                Is.EqualTo(Expected((OSPlatform.Linux, "Alt+F4"), (OSPlatform.Linux, "Ctrl+Q"))), "In the order saved.");
-            Assert.That(Gestures(commands, MainViewExtension.CloseWindowCommandId), Is.EqualTo(Expected((OSPlatform.Windows, "Alt+F4"), (OSPlatform.Linux, "Alt+F4"))));
-            Assert.That(Array.IndexOf(ids, MainViewExtension.CloseWindowCommandId),
-                Is.LessThan(Array.IndexOf(ids, MainViewExtension.ExitCommandId)));
+            Assert.That(
+                Gestures(commands, MainViewExtension.ExitCommandId),
+                Is.EquivalentTo(
+                    Expected(
+                        (OSPlatform.Windows, "Ctrl+Q"),
+                        (OSPlatform.Linux, "Alt+F4"),
+                        (OSPlatform.Linux, "Ctrl+Q"),
+                        (OSPlatform.OSX, "Cmd+Alt+Q")
+                    )
+                )
+            );
+            Assert.That(
+                Gestures(commands, MainViewExtension.ExitCommandId)
+                    .Where(gesture => gesture.Platform == OSPlatform.Linux),
+                Is.EqualTo(Expected((OSPlatform.Linux, "Alt+F4"), (OSPlatform.Linux, "Ctrl+Q"))),
+                "In the order saved."
+            );
+            Assert.That(
+                Gestures(commands, MainViewExtension.CloseWindowCommandId),
+                Is.EqualTo(Expected((OSPlatform.Windows, "Alt+F4"), (OSPlatform.Linux, "Alt+F4")))
+            );
+            Assert.That(
+                Array.IndexOf(ids, MainViewExtension.CloseWindowCommandId),
+                Is.LessThan(Array.IndexOf(ids, MainViewExtension.ExitCommandId))
+            );
         });
     }
 
     private static ContextCommandManager CreateKeyMap(JsonObject saved)
     {
-        var commands = new ContextCommandManager(new ContextCommandSettingsStore(saved, persist: false), new NotificationService());
+        var commands = new ContextCommandManager(
+            new ContextCommandSettingsStore(saved, persist: false),
+            new NotificationService()
+        );
         commands.Register(MainViewExtension.Instance);
         return commands;
     }
 
-    private static (OSPlatform Platform, KeyGesture? Gesture)[] Gestures(ContextCommandManager commands, string id)
-        =>
+    private static (OSPlatform Platform, KeyGesture? Gesture)[] Gestures(ContextCommandManager commands, string id) =>
         [
-            .. commands.GetDefinitions<MainViewExtension>().Single(entry => entry.Definition.Id == id).KeyGestures
-                .Select(gesture => (gesture.Platform, gesture.KeyGesture)),
+            .. commands
+                .GetDefinitions<MainViewExtension>()
+                .Single(entry => entry.Definition.Id == id)
+                .KeyGestures.Select(gesture => (gesture.Platform, gesture.KeyGesture)),
         ];
 
-    private static (OSPlatform Platform, KeyGesture? Gesture)[] Expected(params (OSPlatform Platform, string Gesture)[] gestures)
-        => [.. gestures.Select(gesture => (gesture.Platform, (KeyGesture?)KeyGesture.Parse(gesture.Gesture)))];
+    private static (OSPlatform Platform, KeyGesture? Gesture)[] Expected(
+        params (OSPlatform Platform, string Gesture)[] gestures
+    ) => [.. gestures.Select(gesture => (gesture.Platform, (KeyGesture?)KeyGesture.Parse(gesture.Gesture)))];
 
     private static string[] OwnersOf(ContextCommandManager commands, OSPlatform platform, string gesture)
     {
         KeyGesture expected = KeyGesture.Parse(gesture);
         return
         [
-            .. commands.GetDefinitions()
+            .. commands
+                .GetDefinitions()
                 .Where(entry => entry.KeyGestures.Any(g => g.Platform == platform && expected.Equals(g.KeyGesture)))
                 .Select(entry => entry.Definition.Id),
         ];
@@ -474,7 +571,10 @@ public sealed class OpenAndCloseWindowsTests
                 palette.Open();
                 palette.Query.Value = Strings.NewWindow;
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => palette.FilteredCommands.Any(IsNewWindow), s_timeout, "The palette does not list New Window.");
+                    () => palette.FilteredCommands.Any(IsNewWindow),
+                    s_timeout,
+                    "The palette does not list New Window."
+                );
                 palette.SelectedCommand.Value = palette.FilteredCommands.First(IsNewWindow);
                 await palette.ExecuteSelectedAsync();
                 break;
@@ -487,15 +587,17 @@ public sealed class OpenAndCloseWindowsTests
         Assert.That(windows.Made, Has.Count.EqualTo(made + 1), "No window opened.");
         return windows.Adopt((MainViewModel)windows.Made[^1].DataContext!);
 
-        static bool IsNewWindow(CommandPaletteItemViewModel item)
-            => item.Command.Id == MainViewExtension.NewWindowCommandId && item.IsEnabled;
+        static bool IsNewWindow(CommandPaletteItemViewModel item) =>
+            item.Command.Id == MainViewExtension.NewWindowCommandId && item.IsEnabled;
     }
 
     // As a key runs it, on the window.
     private static async Task RunAsync(MainViewModel window, string id)
     {
-        ContextCommandDefinition definition = window.ContextCommandManager.GetDefinitions<MainViewExtension>()
-            .Single(entry => entry.Definition.Id == id).Definition;
+        ContextCommandDefinition definition = window
+            .ContextCommandManager.GetDefinitions<MainViewExtension>()
+            .Single(entry => entry.Definition.Id == id)
+            .Definition;
         var execution = new ContextCommandExecution(id);
         if (definition.CanRun(window, execution))
             await definition.RunAsync(window, execution);
@@ -513,18 +615,23 @@ public sealed class OpenAndCloseWindowsTests
     private static async Task<RecentProjectItem> EntryAsync(MainViewModel window, string file)
     {
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => window.ProjectList.Items.Any(item => IsAt(item, file)), s_timeout, "The project list does not list it.");
+            () => window.ProjectList.Items.Any(item => IsAt(item, file)),
+            s_timeout,
+            "The project list does not list it."
+        );
         return window.ProjectList.Items.First(item => IsAt(item, file));
     }
 
-    private static bool IsAt(RecentProjectItem item, string file)
-        => string.Equals(Path.GetFullPath(item.FullName), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
+    private static bool IsAt(RecentProjectItem item, string file) =>
+        string.Equals(Path.GetFullPath(item.FullName), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
 
-    private static ListBox ProjectListOf(Window window)
-        => window.GetVisualDescendants().OfType<ProjectListView>().Single().FindControl<ListBox>("projectList")!;
+    private static ListBox ProjectListOf(Window window) =>
+        window.GetVisualDescendants().OfType<ProjectListView>().Single().FindControl<ListBox>("projectList")!;
 
-    private static ListBoxItem? RowOf(ListBox list, RecentProjectItem entry)
-        => list.GetRealizedContainers().OfType<ListBoxItem>().FirstOrDefault(item => ReferenceEquals(item.DataContext, entry));
+    private static ListBoxItem? RowOf(ListBox list, RecentProjectItem entry) =>
+        list.GetRealizedContainers()
+            .OfType<ListBoxItem>()
+            .FirstOrDefault(item => ReferenceEquals(item.DataContext, entry));
 
     private static FAMenuFlyoutItem[] OpenMenu(ListBox list, RecentProjectItem entry, out FAMenuFlyout menu)
     {
@@ -543,13 +650,15 @@ public sealed class OpenAndCloseWindowsTests
         Assert.That(BoundsOf(window), Is.EqualTo((x, y, width, height)));
     }
 
-    private static (int X, int Y, double Width, double Height) BoundsOf(Window window)
-        => (window.Position.X, window.Position.Y, window.ClientSize.Width, window.ClientSize.Height);
+    private static (int X, int Y, double Width, double Height) BoundsOf(Window window) =>
+        (window.Position.X, window.Position.Y, window.ClientSize.Width, window.ClientSize.Height);
 
     private sealed class Question
     {
         private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource<FAContentDialogResult> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<FAContentDialogResult> _answer = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public Task Asked => _asked.Task;
 

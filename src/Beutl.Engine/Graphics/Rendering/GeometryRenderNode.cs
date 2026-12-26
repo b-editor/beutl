@@ -9,7 +9,12 @@ public sealed class GeometryRenderNode(Geometry.Resource geometry, Brush.Resourc
     private static readonly RenderResourceSlot<Geometry.Resource> s_geometrySlot = new();
     private TextPartTag? _textPart;
 
-    internal GeometryRenderNode(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen, TextPartTag? textPart)
+    internal GeometryRenderNode(
+        Geometry.Resource geometry,
+        Brush.Resource? fill,
+        Pen.Resource? pen,
+        TextPartTag? textPart
+    )
         : this(geometry, fill, pen)
     {
         _textPart = textPart;
@@ -17,8 +22,8 @@ public sealed class GeometryRenderNode(Geometry.Resource geometry, Brush.Resourc
 
     public (Geometry.Resource Resource, int Version)? Geometry { get; private set; } = geometry.Capture();
 
-    public bool Update(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen)
-        => Update(geometry, fill, pen, null);
+    public bool Update(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen) =>
+        Update(geometry, fill, pen, null);
 
     internal bool Update(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen, TextPartTag? textPart)
     {
@@ -59,20 +64,22 @@ public sealed class GeometryRenderNode(Geometry.Resource geometry, Brush.Resourc
         var hitTestState = new GeometryHitTestState(fill is not null, pen);
 
         bool hasStroke = pen is not null && pen.Thickness > 0;
-        context.Publish(context.PaintedSourceWithBindings(
-            _textPart,
-            geometry,
-            static (canvas, fill, pen, state) => canvas.DrawGeometry(state, fill, pen),
-            fill,
-            pen,
-            bounds,
-            RenderHitTestContract.FromResource(
-                geometryResource,
-                hitTestState,
-                static (value, state, _, point) => state.HitTest(value, point)),
-            RenderScaleContract.Vector,
-            bindings: [s_geometrySlot.Bind(geometryResource)],
-            supportsDirectOpacity: (fill is not null) != hasStroke));
+        context.Publish(
+            context.PaintedSourceWithBindings(
+                _textPart,
+                geometry,
+                static (canvas, fill, pen, state) => canvas.DrawGeometry(state, fill, pen),
+                fill,
+                pen,
+                bounds,
+                RenderHitTestContract.FromResource(geometryResource, hitTestState, static (value, state, _, point) =>
+                    state.HitTest(value, point)
+                ),
+                RenderScaleContract.Vector,
+                bindings: [s_geometrySlot.Bind(geometryResource)],
+                supportsDirectOpacity: (fill is not null) != hasStroke
+            )
+        );
     }
 
     protected override void OnDispose(bool disposing)
@@ -86,7 +93,7 @@ public sealed class GeometryRenderNode(Geometry.Resource geometry, Brush.Resourc
         public bool HitTest(Geometry.Resource geometry, Point point)
         {
             return (HasFill && geometry.FillContains(point))
-                   || (Pen is not null && geometry.StrokeContains(Pen, point));
+                || (Pen is not null && geometry.StrokeContains(Pen, point));
         }
     }
 }

@@ -61,7 +61,8 @@ public class ProjectAssetCollectionTests
             await copies.StageAsync(second, CancellationToken.None);
             copies.Publish(copies.Files[0]);
             Directory.Move(resources, renamed);
-            if (replaceDirectory) Directory.CreateDirectory(resources);
+            if (replaceDirectory)
+                Directory.CreateDirectory(resources);
 
             Assert.Catch<IOException>(() => copies.Publish(copies.Files[1]));
         }

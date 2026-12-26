@@ -25,7 +25,12 @@ public sealed class EchoEditorTests
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
         var models = new List<PropertyEditorViewModel>();
         var panel = new StackPanel();
-        var window = new Window { Width = 320, Height = 320, Content = panel };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 320,
+            Content = panel,
+        };
         try
         {
             var echo = new Echo
@@ -53,9 +58,14 @@ public sealed class EchoEditorTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(title.Text, Is.EqualTo(ja ? "エコー" : "Echo"));
-                Assert.That(panel.Children, Has.All.Matches<Control>(child =>
-                    child is { Bounds.Width: > 0, Bounds.Height: > 0 }
-                    && child.Bounds.Right <= panel.Bounds.Width && child.Bounds.Bottom <= panel.Bounds.Height));
+                Assert.That(
+                    panel.Children,
+                    Has.All.Matches<Control>(child =>
+                        child is { Bounds.Width: > 0, Bounds.Height: > 0 }
+                        && child.Bounds.Right <= panel.Bounds.Width
+                        && child.Bounds.Bottom <= panel.Bounds.Height
+                    )
+                );
                 Assert.That(models.Select(model => model.Header), Is.EqualTo(headers));
                 Assert.That(models.Select(model => model.Description.Value), Has.All.Not.Null.And.Not.Empty);
                 Assert.That(interval.Value, Is.EqualTo(-0.25f));
@@ -76,7 +86,9 @@ public sealed class EchoEditorTests
 
             Control Add(IProperty property)
             {
-                var (model, control) = PropertyEditorTestHost.CreateControl(PropertyAdapterFactory.CreateAdapter(property, echo));
+                var (model, control) = PropertyEditorTestHost.CreateControl(
+                    PropertyAdapterFactory.CreateAdapter(property, echo)
+                );
                 models.Add(model);
                 panel.Children.Add(control);
                 return control;
@@ -85,7 +97,8 @@ public sealed class EchoEditorTests
         finally
         {
             window.Close();
-            foreach (PropertyEditorViewModel model in models) model.Dispose();
+            foreach (PropertyEditorViewModel model in models)
+                model.Dispose();
             CultureInfo.CurrentUICulture = previous;
         }
     }

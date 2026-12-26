@@ -27,26 +27,55 @@ public class DistributionTrimmerTests
         EmitAssembly("Beutl", "Microsoft.AspNetCore.Kestrel");
         EmitAssembly("System.Unreferenced");
         string[] aspNetCore =
-            ["Microsoft.AspNetCore.Http.dll", "Microsoft.AspNetCore.Kestrel.dll", "Microsoft.AspNetCore.Mvc.dll", "Microsoft.AspNetCore.Razor.dll"];
-        WriteManifest("Beutl", new()
-        {
-            ["runtimepack.Microsoft.AspNetCore.App.Runtime.linux-x64/11.0.1"] = CreateRuntimePack(aspNetCore),
-            ["runtimepack.Microsoft.NETCore.App.Runtime.linux-x64/11.0.1"] = CreateRuntimePack("System.Unreferenced.dll"),
-        });
+        [
+            "Microsoft.AspNetCore.Http.dll",
+            "Microsoft.AspNetCore.Kestrel.dll",
+            "Microsoft.AspNetCore.Mvc.dll",
+            "Microsoft.AspNetCore.Razor.dll",
+        ];
+        WriteManifest(
+            "Beutl",
+            new()
+            {
+                ["runtimepack.Microsoft.AspNetCore.App.Runtime.linux-x64/11.0.1"] = CreateRuntimePack(aspNetCore),
+                ["runtimepack.Microsoft.NETCore.App.Runtime.linux-x64/11.0.1"] = CreateRuntimePack(
+                    "System.Unreferenced.dll"
+                ),
+            }
+        );
 
         string[] removed = DistributionTrimmer.Trim(_directory, "linux-x64");
 
         Assert.Multiple(() =>
         {
-            Assert.That(removed, Is.EquivalentTo(new[] { "Microsoft.AspNetCore.Mvc.dll", "Microsoft.AspNetCore.Razor.dll" }));
-            Assert.That(GetFiles("*.dll"), Is.EquivalentTo(new[]
-            {
-                "Beutl.dll", "Microsoft.AspNetCore.Http.dll", "Microsoft.AspNetCore.Kestrel.dll", "System.Unreferenced.dll",
-            }));
-            Assert.That(ReadManifest("Beutl"), Is.EqualTo(new[]
-            {
-                "Microsoft.AspNetCore.Http.dll", "Microsoft.AspNetCore.Kestrel.dll", "System.Unreferenced.dll",
-            }), "An extension can bring a copy only of what Beutl does not list.");
+            Assert.That(
+                removed,
+                Is.EquivalentTo(new[] { "Microsoft.AspNetCore.Mvc.dll", "Microsoft.AspNetCore.Razor.dll" })
+            );
+            Assert.That(
+                GetFiles("*.dll"),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "Beutl.dll",
+                        "Microsoft.AspNetCore.Http.dll",
+                        "Microsoft.AspNetCore.Kestrel.dll",
+                        "System.Unreferenced.dll",
+                    }
+                )
+            );
+            Assert.That(
+                ReadManifest("Beutl"),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "Microsoft.AspNetCore.Http.dll",
+                        "Microsoft.AspNetCore.Kestrel.dll",
+                        "System.Unreferenced.dll",
+                    }
+                ),
+                "An extension can bring a copy only of what Beutl does not list."
+            );
         });
     }
 
@@ -59,25 +88,45 @@ public class DistributionTrimmerTests
         EmitAssembly("Beutl.Helper", "Microsoft.AspNetCore.Cors");
         foreach (string program in new[] { "Beutl", "Beutl.Helper" })
         {
-            WriteManifest(program, new()
-            {
-                ["runtimepack.Microsoft.AspNetCore.App.Runtime.win-x64/11.0.1"] = CreateRuntimePack("Microsoft.AspNetCore.Cors.dll"),
-            });
+            WriteManifest(
+                program,
+                new()
+                {
+                    ["runtimepack.Microsoft.AspNetCore.App.Runtime.win-x64/11.0.1"] = CreateRuntimePack(
+                        "Microsoft.AspNetCore.Cors.dll"
+                    ),
+                }
+            );
         }
 
         Assert.That(DistributionTrimmer.Trim(_directory, "win-x64"), Is.Empty);
     }
 
     [TestCase("osx-arm64", "libassimp.5.dylib", "libBeutlAVF.dylib", "Beutl.pdb")]
-    [TestCase("linux-x64", "libassimp.5.dylib", "libBeutlAVF.dylib", "Beutl.pdb", "libvk_swiftshader.dylib", "vk_swiftshader_icd.json")]
+    [TestCase(
+        "linux-x64",
+        "libassimp.5.dylib",
+        "libBeutlAVF.dylib",
+        "Beutl.pdb",
+        "libvk_swiftshader.dylib",
+        "vk_swiftshader_icd.json"
+    )]
     public void Trim_RemovesTheFilesThatNothingLoads(string runtimeIdentifier, params string[] kept)
     {
-        foreach (string file in new[]
-                 {
-                     "libassimp.5.dylib", "libassimp.6.dylib", "libBeutlAVF.dylib",
-                     "Beutl.pdb", "Beutl.Language.pdb", "libHarfBuzzSharp.pdb",
-                     "libvk_swiftshader.dylib", "vk_swiftshader_icd.json", "runtimes/osx-arm64/native/libBeutlAVF.dylib",
-                 })
+        foreach (
+            string file in new[]
+            {
+                "libassimp.5.dylib",
+                "libassimp.6.dylib",
+                "libBeutlAVF.dylib",
+                "Beutl.pdb",
+                "Beutl.Language.pdb",
+                "libHarfBuzzSharp.pdb",
+                "libvk_swiftshader.dylib",
+                "vk_swiftshader_icd.json",
+                "runtimes/osx-arm64/native/libBeutlAVF.dylib",
+            }
+        )
         {
             WriteFile(file);
         }
@@ -123,9 +172,12 @@ public class DistributionTrimmerTests
             [CSharpSyntaxTree.ParseText($"public class {Type(name)} {{ {members} }}")],
             [
                 MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-                .. references.Select(reference => MetadataReference.CreateFromFile(Path.Combine(_directory, reference + ".dll"))),
+                .. references.Select(reference =>
+                    MetadataReference.CreateFromFile(Path.Combine(_directory, reference + ".dll"))
+                ),
             ],
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         Assert.That(compilation.Emit(Path.Combine(_directory, name + ".dll")).Success, Is.True);
 
         static string Type(string assembly) => assembly.Replace('.', '_');
@@ -137,14 +189,22 @@ public class DistributionTrimmerTests
         File.WriteAllText(Path.Combine(_directory, program + ".deps.json"), root.ToJsonString());
     }
 
-    private string[] ReadManifest(string program)
-        => [.. JsonNode.Parse(File.ReadAllText(Path.Combine(_directory, program + ".deps.json")))!["targets"]!.AsObject()
-            .SelectMany(target => target.Value!.AsObject())
-            .SelectMany(library => library.Value!["runtime"]!.AsObject())
-            .Select(assembly => assembly.Key)];
+    private string[] ReadManifest(string program) =>
+        [
+            .. JsonNode.Parse(File.ReadAllText(Path.Combine(_directory, program + ".deps.json")))!["targets"]!
+                .AsObject()
+                .SelectMany(target => target.Value!.AsObject())
+                .SelectMany(library => library.Value!["runtime"]!.AsObject())
+                .Select(assembly => assembly.Key),
+        ];
 
-    private static JsonObject CreateRuntimePack(params string[] assemblies)
-        => new() { ["runtime"] = new JsonObject(assemblies.Select(assembly => KeyValuePair.Create<string, JsonNode?>(assembly, new JsonObject()))) };
+    private static JsonObject CreateRuntimePack(params string[] assemblies) =>
+        new()
+        {
+            ["runtime"] = new JsonObject(
+                assemblies.Select(assembly => KeyValuePair.Create<string, JsonNode?>(assembly, new JsonObject()))
+            ),
+        };
 
     private void WriteFile(string file)
     {
@@ -153,7 +213,10 @@ public class DistributionTrimmerTests
         File.WriteAllText(path, "");
     }
 
-    private string[] GetFiles(string pattern)
-        => [.. Directory.GetFiles(_directory, pattern, SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(_directory, path).Replace('\\', '/'))];
+    private string[] GetFiles(string pattern) =>
+        [
+            .. Directory
+                .GetFiles(_directory, pattern, SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(_directory, path).Replace('\\', '/')),
+        ];
 }

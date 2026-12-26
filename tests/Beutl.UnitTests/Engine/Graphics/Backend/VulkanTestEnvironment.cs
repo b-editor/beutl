@@ -25,18 +25,20 @@ internal static class VulkanTestEnvironment
     public static VulkanContext EnsureVulkanContext() => ResolveVulkan(EnsureAvailable());
 
     /// <summary>Returns <paramref name="context"/> as a Vulkan context, or the Vulkan side of a composite one.</summary>
-    public static VulkanContext ResolveVulkan(IGraphicsContext context) => context switch
-    {
-        VulkanContext vulkan => vulkan,
-        CompositeContext composite => composite.Vulkan,
-        _ => throw new InvalidOperationException("The graphics context has no Vulkan backend."),
-    };
+    public static VulkanContext ResolveVulkan(IGraphicsContext context) =>
+        context switch
+        {
+            VulkanContext vulkan => vulkan,
+            CompositeContext composite => composite.Vulkan,
+            _ => throw new InvalidOperationException("The graphics context has no Vulkan backend."),
+        };
 
     /// <summary>Reads the private backend texture Skia draws <paramref name="texture"/> through.</summary>
-    public static GRBackendTexture GetSkiaBackendTexture(VulkanTexture2D texture)
-        => (GRBackendTexture)typeof(VulkanTexture2D)
-            .GetField("_skiaBackendTexture", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(texture)!;
+    public static GRBackendTexture GetSkiaBackendTexture(VulkanTexture2D texture) =>
+        (GRBackendTexture)
+            typeof(VulkanTexture2D)
+                .GetField("_skiaBackendTexture", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(texture)!;
 
     public static T InvokeOnRenderThread<T>(Func<T> func)
     {
@@ -82,16 +84,16 @@ internal static class VulkanTestEnvironment
     /// </remarks>
     public static void AssertNoUnattributedValidationErrors()
     {
-        int unattributed = VulkanValidationErrorLog.Shared.Count
-                           - Volatile.Read(ref s_deliberateValidationErrors);
+        int unattributed = VulkanValidationErrorLog.Shared.Count - Volatile.Read(ref s_deliberateValidationErrors);
         if (unattributed <= 0)
             return;
 
         Assert.Fail(
             "Vulkan validation errors were reported by work no test was wrapped to observe. Route the "
-            + "GPU-backed invocation through VulkanTestEnvironment.InvokeOnRenderThread so the failure "
-            + "lands on the test that caused it. "
-            + VulkanValidationErrorLog.Format(unattributed, VulkanValidationErrorLog.Shared.Messages));
+                + "GPU-backed invocation through VulkanTestEnvironment.InvokeOnRenderThread so the failure "
+                + "lands on the test that caused it. "
+                + VulkanValidationErrorLog.Format(unattributed, VulkanValidationErrorLog.Shared.Messages)
+        );
     }
 
     /// <summary>Fails when the preceding render work reported a Vulkan validation error.</summary>

@@ -15,7 +15,8 @@ internal sealed class CompiledRenderRequest : IDisposable
         RenderCacheResolution cacheResolution,
         ExecutionIslandPlan executionPlan,
         ImmutableArray<CompiledRenderRequest> nestedRequests,
-        IReadOnlySet<RenderFragmentReference>? depthRequiredFragments = null)
+        IReadOnlySet<RenderFragmentReference>? depthRequiredFragments = null
+    )
     {
         Request = request ?? throw new ArgumentNullException(nameof(request));
         Graph = graph ?? throw new ArgumentNullException(nameof(graph));
@@ -79,7 +80,8 @@ internal sealed class CompiledRenderRequest : IDisposable
     private static Rect ResolveExecutionTargetBounds(
         RecordedRenderGraph graph,
         RegionAnalysis regions,
-        TargetDependencyPlan targetDependencies)
+        TargetDependencyPlan targetDependencies
+    )
     {
         Rect result = regions.FinalCommitBounds;
         if (regions.TargetAccessRequirements.Count == 0)
@@ -109,8 +111,7 @@ internal sealed class CompiledRenderRequest : IDisposable
 
         var tokens = new TargetTokenConnectivity(targetDependencies);
 
-        foreach ((RenderFragmentId fragmentId, RequiredRegion requirement)
-                 in regions.TargetAccessRequirements)
+        foreach ((RenderFragmentId fragmentId, RequiredRegion requirement) in regions.TargetAccessRequirements)
         {
             if (requirement.IsEmpty)
                 continue;
@@ -119,24 +120,15 @@ internal sealed class CompiledRenderRequest : IDisposable
             List<TargetScopeId>? effected = null;
             if (owned is null && !scopesByEffect.TryGetValue(fragmentId, out effected))
             {
-                throw new InvalidOperationException(
-                    "A target-access requirement has no lowered target scope.");
+                throw new InvalidOperationException("A target-access requirement has no lowered target scope.");
             }
 
             int accessScopeCount = owned?.Count ?? effected!.Count;
             for (int access = 0; access < accessScopeCount; access++)
             {
-                TargetScopePlan accessScope = owned is not null
-                    ? owned[access]
-                    : scopes[effected![access]];
+                TargetScopePlan accessScope = owned is not null ? owned[access] : scopes[effected![access]];
                 Rect accessBounds = ResolveRequirement(requirement, accessScope);
-                if (TryMapToRoot(
-                        accessScope,
-                        accessBounds,
-                        scopes,
-                        graph,
-                        tokens,
-                        out Rect rootBounds))
+                if (TryMapToRoot(accessScope, accessBounds, scopes, graph, tokens, out Rect rootBounds))
                 {
                     result = result.Union(rootBounds);
                 }
@@ -146,16 +138,13 @@ internal sealed class CompiledRenderRequest : IDisposable
         return result;
     }
 
-    private static Rect ResolveRequirement(
-        RequiredRegion requirement,
-        TargetScopePlan scope)
+    private static Rect ResolveRequirement(RequiredRegion requirement, TargetScopePlan scope)
     {
         if (!requirement.IsFull)
             return requirement.Value;
         if (scope.ResolvedDomain is not { } domain)
         {
-            throw new InvalidOperationException(
-                "A Full target-access requirement has no finite owning target domain.");
+            throw new InvalidOperationException("A Full target-access requirement has no finite owning target domain.");
         }
 
         return domain;
@@ -167,7 +156,8 @@ internal sealed class CompiledRenderRequest : IDisposable
         IReadOnlyDictionary<TargetScopeId, TargetScopePlan> scopes,
         RecordedRenderGraph graph,
         TargetTokenConnectivity tokens,
-        out Rect rootBounds)
+        out Rect rootBounds
+    )
     {
         while (scope.ParentId is { } parentId)
         {
@@ -180,8 +170,7 @@ internal sealed class CompiledRenderRequest : IDisposable
 
             if (scope.OwnerFragmentId is not { } ownerId)
             {
-                throw new InvalidOperationException(
-                    "A non-root target scope has no recorded owner fragment.");
+                throw new InvalidOperationException("A non-root target scope has no recorded owner fragment.");
             }
 
             RenderFragmentReference owner = graph.GetFragment(ownerId);
@@ -213,11 +202,10 @@ internal sealed class CompiledRenderRequest : IDisposable
             }
         }
 
-        public bool ShareTarget(TargetScopePlan first, TargetScopePlan second)
-            => Find(first.InitialToken) == Find(second.InitialToken);
+        public bool ShareTarget(TargetScopePlan first, TargetScopePlan second) =>
+            Find(first.InitialToken) == Find(second.InitialToken);
 
-        private void Add(TargetTokenId token)
-            => _parents.TryAdd(token, token);
+        private void Add(TargetTokenId token) => _parents.TryAdd(token, token);
 
         private TargetTokenId Find(TargetTokenId token)
         {

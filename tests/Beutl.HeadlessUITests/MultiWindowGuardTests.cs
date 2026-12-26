@@ -29,7 +29,10 @@ public sealed class MultiWindowGuardTests
     public async Task A_file_only_the_project_of_the_other_window_uses_is_in_use()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        ProjectSession owner = await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.WriteProject("owner"));
+        ProjectSession owner = await TwoMainWindows.OpenProjectAsync(
+            windows.First,
+            TwoMainWindows.WriteProject("owner")
+        );
         string resources = new ProjectAssetPaths(owner.Project).Resources;
         string saved = TwoMainWindows.WriteImage(resources, "saved.png");
         string unsaved = TwoMainWindows.WriteImage(resources, "unsaved.png");
@@ -63,22 +66,32 @@ public sealed class MultiWindowGuardTests
         });
 
         ProjectAssetPreview preview = await files.ProjectAssets!.PreviewAsync(owner.Project, CancellationToken.None);
-        Assert.That(preview.Unused.Select(item => (item.Path, item.Issue)), Is.EquivalentTo(new[]
-        {
-            (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory),
-            (standalone, null),
-            (unused, null),
-        }));
+        Assert.That(
+            preview.Unused.Select(item => (item.Path, item.Issue)),
+            Is.EquivalentTo(
+                new[]
+                {
+                    (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory),
+                    (standalone, null),
+                    (unused, null),
+                }
+            )
+        );
 
         // A project that a transition has closed goes on using its files, as it is about to come back.
-        await using (ProjectService.ProjectTransitionScope transition =
-                     await windows.Second.ProjectService.BeginVersionControlTransitionAsync(this, CancellationToken.None))
+        await using (
+            ProjectService.ProjectTransitionScope transition =
+                await windows.Second.ProjectService.BeginVersionControlTransitionAsync(this, CancellationToken.None)
+        )
         {
             string file = windows.Second.ProjectService.CurrentProject.Value!.Uri!.LocalPath;
             await transition.CloseProjectAsync();
             Assert.That(files.IsFileInUse(saved, isDirectory: false), Is.True);
-            Assert.That(windows.Second.EditorService.IsFileInUse(saved, isDirectory: false), Is.False,
-                "In its own window it is closed, as a rename of its files expects.");
+            Assert.That(
+                windows.Second.EditorService.IsFileInUse(saved, isDirectory: false),
+                Is.False,
+                "In its own window it is closed, as a rename of its files expects."
+            );
             await transition.OpenProjectAsync(file);
         }
 
@@ -101,7 +114,10 @@ public sealed class MultiWindowGuardTests
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         string user = TwoMainWindows.WriteProject("user");
-        ProjectSession owner = await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.WriteProject("owner"));
+        ProjectSession owner = await TwoMainWindows.OpenProjectAsync(
+            windows.First,
+            TwoMainWindows.WriteProject("owner")
+        );
         string image = TwoMainWindows.WriteImage(new ProjectAssetPaths(owner.Project).Resources, "wanted.png");
         await TwoMainWindows.OpenProjectAsync(windows.Second, user);
         TwoMainWindows.AddImage(TwoMainWindows.EditorOf(windows.Second).Scene, image);
@@ -114,7 +130,13 @@ public sealed class MultiWindowGuardTests
         Assert.That(item.CanApply(ProjectAssetAction.Quarantine), Is.True, "No loaded project uses it.");
         TwoMainWindows.HeldOpening opening = await windows.HoldOpeningAsync(windows.Second, user);
 
-        Task apply = assets.ApplyAsync(owner.Project, preview, ProjectAssetAction.Quarantine, [item], CancellationToken.None);
+        Task apply = assets.ApplyAsync(
+            owner.Project,
+            preview,
+            ProjectAssetAction.Quarantine,
+            [item],
+            CancellationToken.None
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(apply.IsCompleted, Is.False);
         Assert.That(File.Exists(image), Is.True);
@@ -130,14 +152,22 @@ public sealed class MultiWindowGuardTests
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         ProjectService other = windows.Second.ProjectService;
         string file = TwoMainWindows.WriteProject("opened-later");
-        ProjectSession owner = await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.WriteProject("owner"));
+        ProjectSession owner = await TwoMainWindows.OpenProjectAsync(
+            windows.First,
+            TwoMainWindows.WriteProject("owner")
+        );
         string image = TwoMainWindows.WriteImage(new ProjectAssetPaths(owner.Project).Resources, "unused.png");
-        ProjectSession shown = await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("shown"));
+        ProjectSession shown = await TwoMainWindows.OpenProjectAsync(
+            windows.Second,
+            TwoMainWindows.WriteProject("shown")
+        );
         EditViewModel editor = TwoMainWindows.EditorOf(windows.Second);
         ProjectAssetCoordinator assets = windows.First.EditorService.ProjectAssets!;
         ProjectAssetPreview preview = await assets.PreviewAsync(owner.Project, CancellationToken.None);
         Task<ProjectSession?>? opening = null;
-        bool? waits = null, editable = null, opensFiles = null;
+        bool? waits = null,
+            editable = null,
+            opensFiles = null;
         // Raised once the files have moved, before anything is let go of.
         assets.AssetsChanged += () =>
         {
@@ -148,8 +178,15 @@ public sealed class MultiWindowGuardTests
             opensFiles = open is not null;
         };
 
-        await assets.ApplyAsync(owner.Project, preview, ProjectAssetAction.Quarantine,
-            [preview.Unused.Single(entry => entry.Path == image)], CancellationToken.None).WaitAsync(s_timeout);
+        await assets
+            .ApplyAsync(
+                owner.Project,
+                preview,
+                ProjectAssetAction.Quarantine,
+                [preview.Unused.Single(entry => entry.Path == image)],
+                CancellationToken.None
+            )
+            .WaitAsync(s_timeout);
 
         Assert.Multiple(() =>
         {
@@ -176,13 +213,17 @@ public sealed class MultiWindowGuardTests
         var cleanUps = new List<Func<Task>>();
         foreach ((MainViewModel window, string name) in new[] { (windows.First, "first"), (windows.Second, "second") })
         {
-            ProjectSession owner = await TwoMainWindows.OpenProjectAsync(window, TwoMainWindows.WriteProject($"{name}-owner"));
+            ProjectSession owner = await TwoMainWindows.OpenProjectAsync(
+                window,
+                TwoMainWindows.WriteProject($"{name}-owner")
+            );
             string image = TwoMainWindows.WriteImage(new ProjectAssetPaths(owner.Project).Resources, "unused.png");
             ProjectAssetCoordinator assets = window.EditorService.ProjectAssets!;
             ProjectAssetPreview preview = await assets.PreviewAsync(owner.Project, CancellationToken.None);
             ProjectAssetItem item = preview.Unused.Single(entry => entry.Path == image);
-            cleanUps.Add(() => assets.ApplyAsync(
-                owner.Project, preview, ProjectAssetAction.Quarantine, [item], cancellation.Token));
+            cleanUps.Add(() =>
+                assets.ApplyAsync(owner.Project, preview, ProjectAssetAction.Quarantine, [item], cancellation.Token)
+            );
         }
 
         string[] files = [TwoMainWindows.WriteProject("first-next"), TwoMainWindows.WriteProject("second-next")];
@@ -229,7 +270,9 @@ public sealed class MultiWindowGuardTests
         };
         windows.Second.SceneDiskRename.PromptNewNameAsync = _ => Task.FromResult<string?>("renamed");
         var messages = new List<string>();
-        using var notifications = new NotificationCapture(TestShell.Notifications, shown => messages.Add(shown.Message));
+        using var notifications = new NotificationCapture(TestShell.Notifications, shown =>
+            messages.Add(shown.Message)
+        );
 
         await windows.Second.ProjectDiskDeletion.DeleteAsync(file);
         RecentProjectItem entry = windows.Second.ProjectList.Items.Single(item => item.FullName == file);
@@ -238,17 +281,25 @@ public sealed class MultiWindowGuardTests
         Assert.Multiple(() =>
         {
             Assert.That(asked, Is.Zero, "There is nothing to decide.");
-            Assert.That(messages, Is.EqualTo(new[]
-            {
-                MessageStrings.ProjectInUseCannotDeleteFromDisk,
-                MessageStrings.ProjectInUseCannotDeleteFromDisk,
-                MessageStrings.ProjectInUseCannotRename,
-            }));
+            Assert.That(
+                messages,
+                Is.EqualTo(
+                    new[]
+                    {
+                        MessageStrings.ProjectInUseCannotDeleteFromDisk,
+                        MessageStrings.ProjectInUseCannotDeleteFromDisk,
+                        MessageStrings.ProjectInUseCannotRename,
+                    }
+                )
+            );
             Assert.That(File.Exists(file), Is.True);
         });
 
         // A second project of the folder has the same scene, which the first window is editing.
-        ProjectSession own = await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.CopyProject(file, "alternate"));
+        ProjectSession own = await TwoMainWindows.OpenProjectAsync(
+            windows.Second,
+            TwoMainWindows.CopyProject(file, "alternate")
+        );
         Scene scene = own.Project.Items.OfType<Scene>().Single();
         messages.Clear();
         Assert.That(await windows.Second.SceneDiskRename.RenameAsync(own.Project, scene).WaitAsync(s_timeout), Is.Null);
@@ -257,7 +308,11 @@ public sealed class MultiWindowGuardTests
         {
             Assert.That(messages, Is.EqualTo(new[] { MessageStrings.SceneInUseCannotRename }));
             Assert.That(File.Exists(scene.Uri!.LocalPath), Is.True);
-            Assert.That(windows.Second.ProjectService.Sessions.ActiveSession.Value?.FilePath, Is.EqualTo(own.FilePath), "It is open again.");
+            Assert.That(
+                windows.Second.ProjectService.Sessions.ActiveSession.Value?.FilePath,
+                Is.EqualTo(own.FilePath),
+                "It is open again."
+            );
             Assert.That(windows.First.ProjectService.Sessions.ActiveSession.Value, Is.SameAs(theirs));
         });
     }
@@ -274,7 +329,10 @@ public sealed class MultiWindowGuardTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         Task deletion = windows.Second.ProjectDiskDeletion.DeleteAsync(file);
-        await HeadlessTestHelpers.WaitUntilAsync(() => windows.Second.ProjectService.CurrentTransition is not null, s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => windows.Second.ProjectService.CurrentTransition is not null,
+            s_timeout
+        );
         HeadlessTestHelpers.Settle();
         Assert.That(deletion.IsCompleted, Is.False);
 
@@ -308,7 +366,9 @@ public sealed class MultiWindowGuardTests
         Assert.That(await handler.HandleProjectCloseChoice(FAContentDialogResult.None, active), Is.False);
         Assert.That(BeutlApplication.Current.Projects, Has.Count.EqualTo(4), "Cancelling closes nothing.");
 
-        bool closed = await handler.HandleProjectCloseChoice(FAContentDialogResult.Secondary, active).WaitAsync(s_timeout);
+        bool closed = await handler
+            .HandleProjectCloseChoice(FAContentDialogResult.Secondary, active)
+            .WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -326,7 +386,15 @@ public sealed class MultiWindowGuardTests
         Assert.That(BeutlApplication.Current.Projects, Is.Empty);
     }
 
-    public enum Obstacle { CannotBeSaved, OwnCannotBeSaved, OwnFileCannotBeSaved, Exporting, BeingEdited, BeingOpened }
+    public enum Obstacle
+    {
+        CannotBeSaved,
+        OwnCannotBeSaved,
+        OwnFileCannotBeSaved,
+        Exporting,
+        BeingEdited,
+        BeingOpened,
+    }
 
     [AvaloniaTest]
     public async Task A_package_change_closes_nothing_when_one_of_the_projects_cannot_close([Values] Obstacle obstacle)
@@ -342,9 +410,10 @@ public sealed class MultiWindowGuardTests
         EditViewModel editor = TwoMainWindows.EditorOf(windows.Second);
         Project[] loaded = [.. BeutlApplication.Current.Projects];
         Project active = windows.First.ProjectService.CurrentProject.Value!;
-        TwoMainWindows.HeldOpening? opening = obstacle == Obstacle.BeingOpened
-            ? await windows.HoldOpeningAsync(windows.Second, TwoMainWindows.WriteProject("on-its-way"))
-            : null;
+        TwoMainWindows.HeldOpening? opening =
+            obstacle == Obstacle.BeingOpened
+                ? await windows.HoldOpeningAsync(windows.Second, TwoMainWindows.WriteProject("on-its-way"))
+                : null;
         using var notifications = new NotificationCapture(TestShell.Notifications);
         bool closed;
         // Not from an async method, as the injected fault would not flow out of it.
@@ -360,7 +429,8 @@ public sealed class MultiWindowGuardTests
         using (inTheWay)
         {
             closed = await CreateHandler(windows.First)
-                .HandleProjectCloseChoice(FAContentDialogResult.Secondary, active).WaitAsync(s_timeout);
+                .HandleProjectCloseChoice(FAContentDialogResult.Secondary, active)
+                .WaitAsync(s_timeout);
             HeadlessTestHelpers.Settle();
         }
 
@@ -373,12 +443,17 @@ public sealed class MultiWindowGuardTests
             Assert.That(windows.First.ProjectService.CurrentProject.Value, Is.SameAs(active));
             Assert.That(editor.IsDisposingOrDisposed, Is.False);
             Assert.That(editor.HistoryManager.CanUndo, Is.True, "Its history is as it was.");
-            Assert.That(notifications.All.Select(shown => shown.Message), Is.EqualTo(new[]
-            {
-                obstacle is Obstacle.CannotBeSaved or Obstacle.OwnCannotBeSaved or Obstacle.OwnFileCannotBeSaved
-                    ? MessageStrings.FileSaveException
-                    : Strings.Output_WorkspaceBusy,
-            }));
+            Assert.That(
+                notifications.All.Select(shown => shown.Message),
+                Is.EqualTo(
+                    new[]
+                    {
+                        obstacle is Obstacle.CannotBeSaved or Obstacle.OwnCannotBeSaved or Obstacle.OwnFileCannotBeSaved
+                            ? MessageStrings.FileSaveException
+                            : Strings.Output_WorkspaceBusy,
+                    }
+                )
+            );
         });
     }
 
@@ -390,13 +465,20 @@ public sealed class MultiWindowGuardTests
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         string file = TwoMainWindows.WriteProject("restored");
         await TwoMainWindows.OpenProjectAsync(windows.First, file);
-        ProjectSession other = await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("other"));
+        ProjectSession other = await TwoMainWindows.OpenProjectAsync(
+            windows.Second,
+            TwoMainWindows.WriteProject("other")
+        );
         ProjectService projects = windows.First.ProjectService;
         Project active = projects.CurrentProject.Value!;
         Task<bool> closing;
         byte[] restored;
-        await using (ProjectService.ProjectTransitionScope transition =
-                     await projects.BeginVersionControlTransitionAsync(this, CancellationToken.None))
+        await using (
+            ProjectService.ProjectTransitionScope transition = await projects.BeginVersionControlTransitionAsync(
+                this,
+                CancellationToken.None
+            )
+        )
         using (IDisposable? mutation = windows.First.EditorService.ActiveWorkspace.Value.TryBeginWorktreeMutation())
         {
             Assert.That(mutation, Is.Not.Null);
@@ -427,18 +509,26 @@ public sealed class MultiWindowGuardTests
     public async Task Switching_branches_is_refused_while_another_window_has_a_project_in_the_folder()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
-            autoCommitOnSave: false, autoCommitOnClose: false, useLfsWhenAvailable: false);
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false
+        );
         Project tracked = await git.CreateProjectAsync("two-windows-worktree", "tracked");
         string file = tracked.Uri!.LocalPath;
         string root = Path.GetDirectoryName(file)!;
         await GitTestSupport.RunGitAsync(git.GitPath, root, "branch", "other");
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync(keepShell: true);
-        ProjectSession alternate = await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.CopyProject(file, "alternate"));
+        ProjectSession alternate = await TwoMainWindows.OpenProjectAsync(
+            windows.First,
+            TwoMainWindows.CopyProject(file, "alternate")
+        );
         VersionControlCoordinator coordinator = TestShell.VersionControl;
         await HeadlessTestHelpers.WaitUntilAsync(() => coordinator.CurrentService?.Repository is not null, s_timeout);
         coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
         var messages = new List<string>();
-        using var notifications = new NotificationCapture(TestShell.Notifications, shown => messages.Add(shown.Message));
+        using var notifications = new NotificationCapture(TestShell.Notifications, shown =>
+            messages.Add(shown.Message)
+        );
 
         Assert.That(await coordinator.SwitchBranchAsync("other").WaitAsync(s_timeout), Is.False);
         Assert.That(messages, Is.EqualTo(new[] { Strings.VersionControl_OtherProjectInWorktree }));
@@ -455,7 +545,16 @@ public sealed class MultiWindowGuardTests
         await windows.First.ProjectService.CloseProjectAsync();
         await GitTestSupport.RunGitAsync(git.GitPath, root, "add", "-A");
         await GitTestSupport.RunGitAsync(
-            git.GitPath, root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "alternate");
+            git.GitPath,
+            root,
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-m",
+            "alternate"
+        );
         Task<ProjectSession?>? opening = null;
         bool? waits = null;
         coordinator.ConfirmSwitchBranchAsync = (_, _) =>
@@ -466,7 +565,11 @@ public sealed class MultiWindowGuardTests
         };
         messages.Clear();
 
-        Assert.That(await coordinator.SwitchBranchAsync("other").WaitAsync(s_timeout), Is.True, string.Join("\n", messages));
+        Assert.That(
+            await coordinator.SwitchBranchAsync("other").WaitAsync(s_timeout),
+            Is.True,
+            string.Join("\n", messages)
+        );
 
         Assert.That(waits, Is.True);
         // The branch does not have the file, so there is nothing to open any more.
@@ -479,7 +582,8 @@ public sealed class MultiWindowGuardTests
     public async Task Clicking_the_project_of_the_other_window_in_the_sidebar_keeps_the_selection()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        string theirs = TwoMainWindows.WriteProject("theirs"), own = TwoMainWindows.WriteProject("own");
+        string theirs = TwoMainWindows.WriteProject("theirs"),
+            own = TwoMainWindows.WriteProject("own");
         await TwoMainWindows.OpenProjectAsync(windows.First, theirs);
         await TwoMainWindows.OpenProjectAsync(windows.Second, own);
         ProjectListViewModel list = windows.Second.ProjectList;
@@ -487,14 +591,21 @@ public sealed class MultiWindowGuardTests
         string[] recent = [.. TwoMainWindows.ViewConfig.RecentProjects];
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var view = new ProjectListView { DataContext = list };
-        var window = new Window { Content = view, Width = 300, Height = 400 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 300,
+            Height = 400,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             ListBox box = view.FindControl<ListBox>("projectList")!;
-            ListBoxItem Row(string file) => box.GetRealizedContainers().OfType<ListBoxItem>()
-                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
+            ListBoxItem Row(string file) =>
+                box.GetRealizedContainers()
+                    .OfType<ListBoxItem>()
+                    .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
             RecentProjectItem shown = Entry(own);
             Assert.That(box.SelectedItem, Is.SameAs(shown));
             Assert.That(Entry(theirs).IsLoaded.Value, Is.False, "It is not loaded in this window.");
@@ -541,14 +652,23 @@ public sealed class MultiWindowGuardTests
     public async Task Recent_projects_and_a_clone_that_the_other_window_has_show_that_window()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
-            autoCommitOnSave: false, autoCommitOnClose: false, useLfsWhenAvailable: false);
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false
+        );
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         Guid repository = Guid.NewGuid();
         string theirs = TwoMainWindows.WriteProject("clone");
         string root = Path.GetDirectoryName(theirs)!;
         await GitTestSupport.RunGitAsync(git.GitPath, root, "init");
-        await GitTestSupport.RunGitAsync(git.GitPath, root, "remote", "add", "origin",
-            $"{BeutlApiApplication.BaseUrl}/api/v3/git/{repository:D}.git");
+        await GitTestSupport.RunGitAsync(
+            git.GitPath,
+            root,
+            "remote",
+            "add",
+            "origin",
+            $"{BeutlApiApplication.BaseUrl}/api/v3/git/{repository:D}.git"
+        );
         // In the background there, as the window to show is asked for the project and not for what it shows now.
         await TwoMainWindows.OpenProjectAsync(windows.First, theirs);
         await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.WriteProject("in-front"));
@@ -565,7 +685,9 @@ public sealed class MultiWindowGuardTests
         try
         {
             window.Show();
-            await windows.Second.RepositoryClone.OpenAsync(window, new RepositoryOpenRequest(repository, null)).WaitAsync(s_timeout);
+            await windows
+                .Second.RepositoryClone.OpenAsync(window, new RepositoryOpenRequest(repository, null))
+                .WaitAsync(s_timeout);
             AssertShown(2);
         }
         finally
@@ -601,9 +723,14 @@ public sealed class MultiWindowGuardTests
         ProjectSession own = await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("own"));
         var gateway = new EditorProjectSessionGateway(windows.Second.ProjectService, windows.Second.EditorService);
 
-        ReconcileException? open = await Assert.ThrowsAsync<ReconcileException>(async () => await gateway.OpenProjectAsync(theirs));
-        ReconcileException? create = await Assert.ThrowsAsync<ReconcileException>(async () => await gateway.CreateProjectAsync(
-            new ProjectCreateOptions(theirs, 64, 64, new Rational(30), TimeSpan.FromSeconds(1))));
+        ReconcileException? open = await Assert.ThrowsAsync<ReconcileException>(async () =>
+            await gateway.OpenProjectAsync(theirs)
+        );
+        ReconcileException? create = await Assert.ThrowsAsync<ReconcileException>(async () =>
+            await gateway.CreateProjectAsync(
+                new ProjectCreateOptions(theirs, 64, 64, new Rational(30), TimeSpan.FromSeconds(1))
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -620,18 +747,28 @@ public sealed class MultiWindowGuardTests
 
         // The file it creates is free again once the project is open, and belongs to the window through it.
         string created = Path.Combine(Path.GetDirectoryName(own.FilePath!)!, "created.bep");
-        await gateway.CreateProjectAsync(new ProjectCreateOptions(created, 64, 64, new Rational(30), TimeSpan.FromSeconds(1)));
-        Assert.That(windows.First.ProjectService.Sessions.Ledger.IsOpeningElsewhere(windows.First.ProjectService.Sessions), Is.False);
-        Assert.That(windows.First.ProjectService.Sessions.FindElsewhere(created), Is.SameAs(windows.Second.ProjectService.Sessions));
+        await gateway.CreateProjectAsync(
+            new ProjectCreateOptions(created, 64, 64, new Rational(30), TimeSpan.FromSeconds(1))
+        );
+        Assert.That(
+            windows.First.ProjectService.Sessions.Ledger.IsOpeningElsewhere(windows.First.ProjectService.Sessions),
+            Is.False
+        );
+        Assert.That(
+            windows.First.ProjectService.Sessions.FindElsewhere(created),
+            Is.SameAs(windows.Second.ProjectService.Sessions)
+        );
     }
 
-    private static PackageOperationHandler CreateHandler(MainViewModel window)
-        => new(window._beutlClients, window.EditorService, window.ProjectService);
+    private static PackageOperationHandler CreateHandler(MainViewModel window) =>
+        new(window._beutlClients, window.EditorService, window.ProjectService);
 
-    private static IDisposable FailToSave(CoreObject document)
-        => StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
-        {
-            if (step == StorageWriteStep.Replace && path == document.Uri!.LocalPath)
-                throw new IOException("save failed");
-        });
+    private static IDisposable FailToSave(CoreObject document) =>
+        StorageWriteTransaction.InjectFaultsForTesting(
+            (step, path) =>
+            {
+                if (step == StorageWriteStep.Replace && path == document.Uri!.LocalPath)
+                    throw new IOException("save failed");
+            }
+        );
 }

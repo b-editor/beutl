@@ -10,7 +10,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 {
     private static (ExpressionSyntax Callback, SemanticModel Model, string? Unresolved) ResolveCallback(
         SyntaxNodeAnalysisContext context,
-        ExpressionSyntax expression)
+        ExpressionSyntax expression
+    )
     {
         SemanticModel model = context.SemanticModel;
         HashSet<ISymbol> visited = new(SymbolEqualityComparer.Default);
@@ -24,7 +25,11 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             {
                 case IFieldSymbol { IsReadOnly: true } field:
                     if (IsWrittenInAConstructor(context, field))
-                        return (expression, model, "the callback field is reassigned in a constructor, so its initializer does not describe the callback used here");
+                        return (
+                            expression,
+                            model,
+                            "the callback field is reassigned in a constructor, so its initializer does not describe the callback used here"
+                        );
                     if (!visited.Add(field))
                         return (expression, model, CyclicCallback);
 
@@ -35,11 +40,19 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
                 case IPropertySymbol property:
                     if (IsWrittenInAConstructor(context, property))
-                        return (expression, model, "the callback property is assigned in a constructor, so its initializer does not describe the callback used here");
+                        return (
+                            expression,
+                            model,
+                            "the callback property is assigned in a constructor, so its initializer does not describe the callback used here"
+                        );
                     if (property.SetMethod is not null)
                     {
-                        return (expression, model, "the callback comes from a property with a setter, so "
-                            + "the delegate the call sees is whatever was last assigned to it");
+                        return (
+                            expression,
+                            model,
+                            "the callback comes from a property with a setter, so "
+                                + "the delegate the call sees is whatever was last assigned to it"
+                        );
                     }
 
                     if (!visited.Add(property))
@@ -65,14 +78,16 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         "the callback comes from a member that resolves back to itself, so what delegate it ends up "
         + "holding cannot be determined";
 
-    private static ExpressionSyntax? GetFieldInitializer(
-        SyntaxNodeAnalysisContext context,
-        IFieldSymbol field)
+    private static ExpressionSyntax? GetFieldInitializer(SyntaxNodeAnalysisContext context, IFieldSymbol field)
     {
         foreach (SyntaxReference declaration in field.DeclaringSyntaxReferences)
         {
-            if (declaration.GetSyntax(context.CancellationToken)
-                is VariableDeclaratorSyntax { Initializer.Value: { } value })
+            if (
+                declaration.GetSyntax(context.CancellationToken) is VariableDeclaratorSyntax
+                {
+                    Initializer.Value: { } value
+                }
+            )
             {
                 return value;
             }
@@ -81,14 +96,14 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         return null;
     }
 
-    private static ExpressionSyntax? GetGetterResult(
-        SyntaxNodeAnalysisContext context,
-        IPropertySymbol property)
+    private static ExpressionSyntax? GetGetterResult(SyntaxNodeAnalysisContext context, IPropertySymbol property)
     {
         foreach (SyntaxReference declaration in property.DeclaringSyntaxReferences)
         {
-            if (declaration.GetSyntax(context.CancellationToken) is PropertyDeclarationSyntax syntax
-                && GetInvariantCandidate(syntax) is { } value)
+            if (
+                declaration.GetSyntax(context.CancellationToken) is PropertyDeclarationSyntax syntax
+                && GetInvariantCandidate(syntax) is { } value
+            )
             {
                 return value;
             }
@@ -97,20 +112,20 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         return null;
     }
 
-    private static string DescribeUnreadableField(IFieldSymbol field)
-        => field.DeclaringSyntaxReferences.IsEmpty
+    private static string DescribeUnreadableField(IFieldSymbol field) =>
+        field.DeclaringSyntaxReferences.IsEmpty
             ? "the callback comes from a readonly field compiled into another assembly, so what its "
-              + "initialiser gave the delegate cannot be seen, and readonly only fixes the reference"
+                + "initialiser gave the delegate cannot be seen, and readonly only fixes the reference"
             : "the callback comes from a readonly field with no initialiser, so the delegate is built in a "
-              + "constructor, where it can close over that constructor's arguments";
+                + "constructor, where it can close over that constructor's arguments";
 
-    private static string DescribeUnreadableProperty(IPropertySymbol property)
-        => property.DeclaringSyntaxReferences.IsEmpty
+    private static string DescribeUnreadableProperty(IPropertySymbol property) =>
+        property.DeclaringSyntaxReferences.IsEmpty
             ? "the callback comes from a get-only property compiled into another assembly, so what its "
-              + "getter returns cannot be seen, and having no setter says only that this declaration does "
-              + "not write it"
+                + "getter returns cannot be seen, and having no setter says only that this declaration does "
+                + "not write it"
             : "the callback comes from a get-only property whose getter is not a single returned expression "
-              + "this rule can read, so which delegate it hands back cannot be determined";
+                + "this rule can read, so which delegate it hands back cannot be determined";
 
     private static ExpressionSyntax Unwrap(ExpressionSyntax expression)
     {
@@ -145,14 +160,15 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         }
     }
 
-    private static bool IsDelegateArgument(SyntaxNodeAnalysisContext context, ArgumentSyntax argument)
-        => context.SemanticModel.GetTypeInfo(argument.Expression, context.CancellationToken).ConvertedType
+    private static bool IsDelegateArgument(SyntaxNodeAnalysisContext context, ArgumentSyntax argument) =>
+        context.SemanticModel.GetTypeInfo(argument.Expression, context.CancellationToken).ConvertedType
             is { TypeKind: TypeKind.Delegate };
 
     private static string? DescribeImpurity(
         SyntaxNodeAnalysisContext context,
         SemanticModel model,
-        ExpressionSyntax expression)
+        ExpressionSyntax expression
+    )
     {
         switch (expression)
         {
@@ -162,26 +178,24 @@ public sealed partial class MetadataCallbackPurityAnalyzer
                     ? null
                     : DescribeCaptureImpurity(context, model, lambda);
 
-            case IdentifierNameSyntax or MemberAccessExpressionSyntax:
+            case IdentifierNameSyntax
+            or MemberAccessExpressionSyntax:
+            {
+                ISymbol? symbol = model.GetSymbolInfo(expression, context.CancellationToken).Symbol;
+                return symbol switch
                 {
-                    ISymbol? symbol = model.GetSymbolInfo(expression, context.CancellationToken).Symbol;
-                    return symbol switch
-                    {
-                        IMethodSymbol method => DescribeReceiverImpurity(context, model, method, expression),
+                    IMethodSymbol method => DescribeReceiverImpurity(context, model, method, expression),
 
-                        // A forwarded callback is not checked anywhere else: the caller passes it to this
-                        // helper, not to a contract, so nothing there is analyzed. The forwarder is the
-                        // last place that knows a contract is involved.
-                        IParameterSymbol =>
-                            "the callback arrives as a parameter, so what the caller closed over is not "
-                            + "visible here and the caller's own call is not a contract call",
-                        ILocalSymbol =>
-                            "the callback comes from a local, so what it closed over is not visible here",
-                        IFieldSymbol { IsReadOnly: false } =>
-                            "the callback comes from a field that can be assigned later",
-                        _ => null,
-                    };
-                }
+                    // A forwarded callback is not checked anywhere else: the caller passes it to this
+                    // helper, not to a contract, so nothing there is analyzed. The forwarder is the
+                    // last place that knows a contract is involved.
+                    IParameterSymbol => "the callback arrives as a parameter, so what the caller closed over is not "
+                        + "visible here and the caller's own call is not a contract call",
+                    ILocalSymbol => "the callback comes from a local, so what it closed over is not visible here",
+                    IFieldSymbol { IsReadOnly: false } => "the callback comes from a field that can be assigned later",
+                    _ => null,
+                };
+            }
 
             // A callback that is neither delegate-typed state nor a delegate at all carries nothing to
             // read and no identity to key a plan by, so there is nothing for either rule to say.
@@ -205,7 +219,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
     private static string? DescribeCaptureImpurity(
         SyntaxNodeAnalysisContext context,
         SemanticModel model,
-        AnonymousFunctionExpressionSyntax lambda)
+        AnonymousFunctionExpressionSyntax lambda
+    )
     {
         IOperation? operation = model.GetOperation(lambda, context.CancellationToken);
 
@@ -233,8 +248,10 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         {
             switch (node)
             {
-                case IInvocationOperation { TargetMethod: { MethodKind: MethodKind.LocalFunction, IsStatic: false } target }
-                    when IsDeclaredOutside(target, lambda):
+                case IInvocationOperation
+                {
+                    TargetMethod: { MethodKind: MethodKind.LocalFunction, IsStatic: false } target
+                } when IsDeclaredOutside(target, lambda):
                     return $"the lambda calls the non-static local function '{target.Name}', which can capture mutable state";
 
                 case ILocalReferenceOperation local
@@ -245,14 +262,15 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
                 case IParameterReferenceOperation parameter
                     when IsDeclaredOutside(parameter.Parameter, lambda)
-                         && !IsNodePrimaryConstructorParameter(context, parameter.Parameter):
+                        && !IsNodePrimaryConstructorParameter(context, parameter.Parameter):
                     return $"the lambda closes over the parameter '{parameter.Parameter.Name}', which the "
                         + "caller decides per call, so one plan compiles for the first answer and is "
                         + "replayed for the second";
 
                 case IInstanceReferenceOperation
                 {
-                    ReferenceKind: InstanceReferenceKind.ContainingTypeInstance, Type: { } instance
+                    ReferenceKind: InstanceReferenceKind.ContainingTypeInstance,
+                    Type: { } instance
                 }:
                     enclosingInstance = instance;
                     break;
@@ -267,10 +285,15 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             + "reads to one answer";
     }
 
-    private static bool IsNodePrimaryConstructorParameter(SyntaxNodeAnalysisContext context, IParameterSymbol parameter)
-        => parameter.ContainingType is { } type && IsRenderNode(type)
-           && parameter.DeclaringSyntaxReferences.Any(reference =>
-               reference.GetSyntax(context.CancellationToken) is ParameterSyntax { Parent.Parent: TypeDeclarationSyntax });
+    private static bool IsNodePrimaryConstructorParameter(
+        SyntaxNodeAnalysisContext context,
+        IParameterSymbol parameter
+    ) =>
+        parameter.ContainingType is { } type
+        && IsRenderNode(type)
+        && parameter.DeclaringSyntaxReferences.Any(reference =>
+            reference.GetSyntax(context.CancellationToken) is ParameterSyntax { Parent.Parent: TypeDeclarationSyntax }
+        );
 
     private static bool IsDeclaredOutside(ISymbol symbol, AnonymousFunctionExpressionSyntax lambda)
     {
@@ -298,7 +321,8 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         SyntaxNodeAnalysisContext context,
         SemanticModel model,
         IMethodSymbol method,
-        ExpressionSyntax expression)
+        ExpressionSyntax expression
+    )
     {
         if (method.IsStatic)
             return null;
@@ -311,7 +335,7 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             // closure walk gives an unreadable lambda.
             return method.MethodKind == MethodKind.LocalFunction
                 ? "the callback is a local function that is not declared static, so it can read a local or "
-                  + "a parameter of the method it is written in and this rule does not read which"
+                    + "a parameter of the method it is written in and this rule does not read which"
                 : DescribeEnclosingReceiverImpurity(context, model, expression);
         }
 
@@ -320,22 +344,23 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         if (StripParentheses(memberAccess.Expression) is ThisExpressionSyntax or BaseExpressionSyntax)
             return DescribeEnclosingReceiverImpurity(context, model, expression);
 
-        ITypeSymbol? receiver = model
-            .GetTypeInfo(memberAccess.Expression, context.CancellationToken).Type;
+        ITypeSymbol? receiver = model.GetTypeInfo(memberAccess.Expression, context.CancellationToken).Type;
         return receiver is { IsValueType: true }
             ? "the callback is an instance method on a value type, so the delegate carries a boxed copy of "
-              + "whatever the receiver held at this call"
+                + "whatever the receiver held at this call"
             : "the callback is an instance method on a reference type, and the delegate keeps that "
-              + "object as its receiver";
+                + "object as its receiver";
     }
 
     private static string? DescribeEnclosingReceiverImpurity(
         SyntaxNodeAnalysisContext context,
         SemanticModel model,
-        ExpressionSyntax expression)
+        ExpressionSyntax expression
+    )
     {
         ITypeSymbol? enclosingInstance = model
-            .GetEnclosingSymbol(expression.SpanStart, context.CancellationToken)?.ContainingType;
+            .GetEnclosingSymbol(expression.SpanStart, context.CancellationToken)
+            ?.ContainingType;
 
         if (enclosingInstance is null)
         {

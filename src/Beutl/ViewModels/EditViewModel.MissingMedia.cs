@@ -23,6 +23,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
     private bool _missingMediaScanRequested;
     private bool _missingMediaWarningDismissed;
     private readonly MissingMediaService _missingMediaDetector;
+
     // Fed every change operation of the scene, so a query walks only the elements edited since the last one.
     private readonly MediaReferenceIndex _mediaReferences;
     private readonly EditedElements _unsavedElements;
@@ -38,7 +39,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
     private bool MediaReferencesChanged()
     {
         var current = MissingMediaService.GetReferenceKeys(_mediaReferences.GetReferences());
-        if (_mediaReferenceKeys?.SetEquals(current) == true) return false;
+        if (_mediaReferenceKeys?.SetEquals(current) == true)
+            return false;
         _mediaReferenceKeys = current;
         _fingerprintsFlushedForSave = false;
         return true;
@@ -46,10 +48,12 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
     internal void NotifyMissingMedia()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _mediaReferenceKeys = MissingMediaService.GetReferenceKeys(_mediaReferences.GetReferences());
         _missingMediaScanRequested = true;
-        if (_missingMediaScanTask.IsCompleted) _missingMediaScanTask = RecheckMissingMediaAsync();
+        if (_missingMediaScanTask.IsCompleted)
+            _missingMediaScanTask = RecheckMissingMediaAsync();
     }
 
     // Test seam: tests await the missing-media scan.
@@ -64,16 +68,28 @@ public sealed partial class EditViewModel : IMediaRepairHost
             {
                 _missingMediaScanRequested = false;
                 await Task.Delay(200, MediaRepairCancellationToken);
-                if (_missingMediaScanRequested) continue;
-                IReadOnlyList<MissingMedia> missing = await _missingMediaDetector.FindMissingAsync(Scene, _mediaReferences,
-                    MediaRepairCancellationToken, revalidateExisting: false);
-                if (_disposed) return;
-                if (_missingMediaScanRequested) continue;
+                if (_missingMediaScanRequested)
+                    continue;
+                IReadOnlyList<MissingMedia> missing = await _missingMediaDetector.FindMissingAsync(
+                    Scene,
+                    _mediaReferences,
+                    MediaRepairCancellationToken,
+                    revalidateExisting: false
+                );
+                if (_disposed)
+                    return;
+                if (_missingMediaScanRequested)
+                    continue;
                 missing = await PullMissingSharedMediaFoldersAsync(missing, MediaRepairCancellationToken);
-                if (_disposed) return;
-                if (_missingMediaScanRequested) continue;
+                if (_disposed)
+                    return;
+                if (_missingMediaScanRequested)
+                    continue;
                 EditorService.ClosePresentSharedMediaFolderNotices();
-                IReadOnlyList<MissingMediaFolder> absentFolders = _missingMediaDetector.FindMissingFolders(Scene, missing);
+                IReadOnlyList<MissingMediaFolder> absentFolders = _missingMediaDetector.FindMissingFolders(
+                    Scene,
+                    missing
+                );
                 foreach (MissingMediaFolder folder in absentFolders)
                     ShowSharedMediaFolderNotification(folder);
                 int count = missing.Count - absentFolders.Sum(folder => folder.Missing.Count);
@@ -82,17 +98,21 @@ public sealed partial class EditViewModel : IMediaRepairHost
                     _missingMediaWarningDismissed = false;
                     DismissMissingMediaNotification();
                 }
-                else if (_missingMediaNotification == null && !_missingMediaWarningDismissed) ShowMissingMediaNotification(count);
-            }
-            while (_missingMediaScanRequested);
+                else if (_missingMediaNotification == null && !_missingMediaWarningDismissed)
+                    ShowMissingMediaNotification(count);
+            } while (_missingMediaScanRequested);
         }
         catch (OperationCanceledException) when (MediaRepairCancellationToken.IsCancellationRequested) { }
-        catch (Exception ex) { _logger.LogWarning(ex, "Could not check missing media."); }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not check missing media.");
+        }
     }
 
     private async Task<IReadOnlyList<MissingMedia>> PullMissingSharedMediaFoldersAsync(
         IReadOnlyList<MissingMedia> missing,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (EditorService.AppServices.GetService<SharedMediaRepositoryService>() is not { } service)
             return missing;
@@ -117,9 +137,11 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 continue;
             // A folder that holds the project is the project's own repository unless the project has one of its own inside
             // it. Only the project's pull changes its own repository, as a push leaves that repository to the project too.
-            if (projectFolder is not null
+            if (
+                projectFolder is not null
                 && FilePathComparison.IsSameOrDescendant(location, projectFolder)
-                && !HasRepositoryOfItsOwn(location, projectFolder))
+                && !HasRepositoryOfItsOwn(location, projectFolder)
+            )
                 continue;
             if (seen.Add(location))
                 locations.Add(location);
@@ -136,7 +158,11 @@ public sealed partial class EditViewModel : IMediaRepairHost
         if (pulled.Count == 0)
             return missing;
         IReadOnlyList<MissingMedia> remaining = await _missingMediaDetector.FindMissingAsync(
-            Scene, _mediaReferences, cancellationToken, revalidateExisting: false);
+            Scene,
+            _mediaReferences,
+            cancellationToken,
+            revalidateExisting: false
+        );
         ReloadPulledSharedMedia(project, pulled, missing, remaining);
         return remaining;
     }
@@ -145,11 +171,13 @@ public sealed partial class EditViewModel : IMediaRepairHost
     // repository, which keeps the project's files apart from the shared folder's repository.
     private static bool HasRepositoryOfItsOwn(string location, string projectFolder)
     {
-        for (string? directory = projectFolder;
-             directory is not null
-                 && FilePathComparison.IsSameOrDescendant(location, directory)
-                 && !FilePathComparison.AreSameCanonicalPath(location, directory);
-             directory = Path.GetDirectoryName(directory))
+        for (
+            string? directory = projectFolder;
+            directory is not null
+                && FilePathComparison.IsSameOrDescendant(location, directory)
+                && !FilePathComparison.AreSameCanonicalPath(location, directory);
+            directory = Path.GetDirectoryName(directory)
+        )
         {
             string git = Path.Combine(directory, ".git");
             if (Directory.Exists(git) || File.Exists(git))
@@ -166,7 +194,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
         Project project,
         IReadOnlyList<string> pulledLocations,
         IReadOnlyList<MissingMedia> before,
-        IReadOnlyList<MissingMedia> after)
+        IReadOnlyList<MissingMedia> after
+    )
     {
         var stillMissing = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison));
         foreach (MissingMedia media in after)
@@ -178,9 +207,11 @@ public sealed partial class EditViewModel : IMediaRepairHost
         bool reloaded = false;
         foreach (string location in pulledLocations)
         {
-            bool arrived = before.Any(media => media.ExpectedUri is { IsFile: true } uri
+            bool arrived = before.Any(media =>
+                media.ExpectedUri is { IsFile: true } uri
                 && SharedMediaFolders.IsBelow(location, uri.LocalPath)
-                && !stillMissing.Contains(uri.LocalPath));
+                && !stillMissing.Contains(uri.LocalPath)
+            );
             if (!arrived)
                 continue;
 
@@ -203,21 +234,33 @@ public sealed partial class EditViewModel : IMediaRepairHost
     {
         _missingMediaNotification = CancellationTokenSource.CreateLinkedTokenSource(MediaRepairCancellationToken);
         var cancellation = _missingMediaNotification;
-        this.GetRequiredService<INotificationService>().Show(new Beutl.Services.Notification(
-            MissingMediaStrings.Title,
-            string.Format(MissingMediaStrings.NotificationMessage, Scene.Name.Value, count),
-            NotificationType.Warning,
-            Expiration: Timeout.InfiniteTimeSpan,
-            OnClose: () =>
-            {
-                if (cancellation.IsCancellationRequested) return;
-                _missingMediaWarningDismissed = true;
-                DismissMissingMediaNotification();
-            },
-            Actions: [new(MissingMediaStrings.OpenRepairTool, () => _ = ShowMissingMediaAsync(), DismissOnInvoke: false)])
-        {
-            CancellationToken = _missingMediaNotification.Token
-        });
+        this.GetRequiredService<INotificationService>()
+            .Show(
+                new Beutl.Services.Notification(
+                    MissingMediaStrings.Title,
+                    string.Format(MissingMediaStrings.NotificationMessage, Scene.Name.Value, count),
+                    NotificationType.Warning,
+                    Expiration: Timeout.InfiniteTimeSpan,
+                    OnClose: () =>
+                    {
+                        if (cancellation.IsCancellationRequested)
+                            return;
+                        _missingMediaWarningDismissed = true;
+                        DismissMissingMediaNotification();
+                    },
+                    Actions:
+                    [
+                        new(
+                            MissingMediaStrings.OpenRepairTool,
+                            () => _ = ShowMissingMediaAsync(),
+                            DismissOnInvoke: false
+                        ),
+                    ]
+                )
+                {
+                    CancellationToken = _missingMediaNotification.Token,
+                }
+            );
     }
 
     private void ShowSharedMediaFolderNotification(MissingMediaFolder folder)
@@ -237,46 +280,64 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 for (int i = 0; i < destinations.Count; i++)
                 {
                     string chosen = destinations[i];
-                    downloadItems.Add(new NotificationAction(
-                        labels[i],
-                        () => _ = CloneSharedMediaFolderAsync(folder.Name, remote, chosen),
-                        DismissOnInvoke: false));
+                    downloadItems.Add(
+                        new NotificationAction(
+                            labels[i],
+                            () => _ = CloneSharedMediaFolderAsync(folder.Name, remote, chosen),
+                            DismissOnInvoke: false
+                        )
+                    );
                 }
             }
 
-            downloadItems.Add(new NotificationAction(
-                Strings.SharedMediaFolder_DownloadElsewhere,
-                () => _ = ChooseDownloadDestinationForFolderAsync(folder.Name, remote),
-                DismissOnInvoke: false));
-            actions.Add(new NotificationAction(
-                MissingMediaStrings.CloneFolder,
-                static () => { },
-                DismissOnInvoke: false)
-            {
-                MenuItems = downloadItems,
-            });
+            downloadItems.Add(
+                new NotificationAction(
+                    Strings.SharedMediaFolder_DownloadElsewhere,
+                    () => _ = ChooseDownloadDestinationForFolderAsync(folder.Name, remote),
+                    DismissOnInvoke: false
+                )
+            );
+            actions.Add(
+                new NotificationAction(MissingMediaStrings.CloneFolder, static () => { }, DismissOnInvoke: false)
+                {
+                    MenuItems = downloadItems,
+                }
+            );
         }
-        actions.Add(new NotificationAction(
-            MissingMediaStrings.ChooseFolder,
-            () => _ = ChooseSharedMediaFolderAsync(folder.Name),
-            DismissOnInvoke: false));
+        actions.Add(
+            new NotificationAction(
+                MissingMediaStrings.ChooseFolder,
+                () => _ = ChooseSharedMediaFolderAsync(folder.Name),
+                DismissOnInvoke: false
+            )
+        );
         string message = folder.Remote is { } listedRemote
-            ? string.Format(MissingMediaStrings.SharedMediaFolderMissingWithRemote, folder.Name, listedRemote, folder.ExpectedLocation)
+            ? string.Format(
+                MissingMediaStrings.SharedMediaFolderMissingWithRemote,
+                folder.Name,
+                listedRemote,
+                folder.ExpectedLocation
+            )
             : string.Format(MissingMediaStrings.SharedMediaFolderMissing, folder.Name);
-        this.GetRequiredService<INotificationService>().Show(new Beutl.Services.Notification(
-            Strings.SharedMediaFolder,
-            message,
-            NotificationType.Warning,
-            Expiration: Timeout.InfiniteTimeSpan,
-            OnClose: () =>
-            {
-                if (token.IsCancellationRequested) return;
-                EditorService.CloseSharedMediaFolderNoticeByUser(folder.Name, owner);
-            },
-            Actions: actions)
-        {
-            CancellationToken = token
-        });
+        this.GetRequiredService<INotificationService>()
+            .Show(
+                new Beutl.Services.Notification(
+                    Strings.SharedMediaFolder,
+                    message,
+                    NotificationType.Warning,
+                    Expiration: Timeout.InfiniteTimeSpan,
+                    OnClose: () =>
+                    {
+                        if (token.IsCancellationRequested)
+                            return;
+                        EditorService.CloseSharedMediaFolderNoticeByUser(folder.Name, owner);
+                    },
+                    Actions: actions
+                )
+                {
+                    CancellationToken = token,
+                }
+            );
     }
 
     // The clone belongs to the project notice and stays when this scene's tab closes, so it reaches the host and API
@@ -289,25 +350,35 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
         INotificationService notifications = this.GetRequiredService<INotificationService>();
         using var cloningNotice = new CancellationTokenSource();
-        notifications.Show(new Beutl.Services.Notification(
-            Strings.SharedMediaFolder,
-            string.Format(MissingMediaStrings.CloningFolder, name),
-            NotificationType.Information,
-            Expiration: Timeout.InfiniteTimeSpan)
-        {
-            CancellationToken = cloningNotice.Token,
-        });
+        notifications.Show(
+            new Beutl.Services.Notification(
+                Strings.SharedMediaFolder,
+                string.Format(MissingMediaStrings.CloningFolder, name),
+                NotificationType.Information,
+                Expiration: Timeout.InfiniteTimeSpan
+            )
+            {
+                CancellationToken = cloningNotice.Token,
+            }
+        );
         try
         {
             if (EditorService.AppServices.GetService<SharedMediaFolderService>() is not { } host)
             {
-                notifications.ShowError(Strings.SharedMediaFolder,
-                    string.Format(MissingMediaStrings.CloneFailed, name, Strings.HostedGit_CloneFailed));
+                notifications.ShowError(
+                    Strings.SharedMediaFolder,
+                    string.Format(MissingMediaStrings.CloneFailed, name, Strings.HostedGit_CloneFailed)
+                );
                 return;
             }
 
             SharedMediaCloneResult result = await host.CloneAsync(
-                name, remote, destination, EditorService.ApiApplication, CancellationToken.None);
+                name,
+                remote,
+                destination,
+                EditorService.ApiApplication,
+                CancellationToken.None
+            );
             switch (result)
             {
                 case SharedMediaCloneResult.Cloned:
@@ -317,20 +388,26 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 case SharedMediaCloneResult.Canceled:
                     break;
                 case SharedMediaCloneResult.SignInRequired:
-                    notifications.ShowError(Strings.SharedMediaFolder,
-                        string.Format(MissingMediaStrings.CloneSignInRequired, name));
+                    notifications.ShowError(
+                        Strings.SharedMediaFolder,
+                        string.Format(MissingMediaStrings.CloneSignInRequired, name)
+                    );
                     break;
                 case SharedMediaCloneResult.Failed failed:
-                    notifications.ShowError(Strings.SharedMediaFolder,
-                        string.Format(MissingMediaStrings.CloneFailed, name, failed.Reason));
+                    notifications.ShowError(
+                        Strings.SharedMediaFolder,
+                        string.Format(MissingMediaStrings.CloneFailed, name, failed.Reason)
+                    );
                     break;
             }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not clone shared media folder {Name}.", name);
-            notifications.ShowError(Strings.SharedMediaFolder,
-                string.Format(MissingMediaStrings.CloneFailed, name, ex.Message));
+            notifications.ShowError(
+                Strings.SharedMediaFolder,
+                string.Format(MissingMediaStrings.CloneFailed, name, ex.Message)
+            );
         }
         finally
         {
@@ -341,7 +418,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
     private async Task ChooseDownloadDestinationForFolderAsync(string name, string remote)
     {
-        if (((IEditorWindowHost)this).FindWindow()?.StorageProvider is not { } storage) return;
+        if (((IEditorWindowHost)this).FindWindow()?.StorageProvider is not { } storage)
+            return;
         string? defaultRoot = EditorService.AppServices.GetService<SharedMediaFolderService>()?.Current.DefaultRoot;
         IStorageFolder? start = null;
         if (!string.IsNullOrEmpty(defaultRoot) && Directory.Exists(defaultRoot))
@@ -359,12 +437,14 @@ public sealed partial class EditViewModel : IMediaRepairHost
         IReadOnlyList<IStorageFolder> folders;
         try
         {
-            folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, name),
-                AllowMultiple = false,
-                SuggestedStartLocation = start,
-            });
+            folders = await storage.OpenFolderPickerAsync(
+                new FolderPickerOpenOptions
+                {
+                    Title = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, name),
+                    AllowMultiple = false,
+                    SuggestedStartLocation = start,
+                }
+            );
         }
         catch (Exception ex)
         {
@@ -372,8 +452,10 @@ public sealed partial class EditViewModel : IMediaRepairHost
             return;
         }
 
-        if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } picked
-            || EditorService.AppServices.GetService<SharedMediaFolderService>() is not { } host)
+        if (
+            folders.FirstOrDefault()?.TryGetLocalPath() is not { } picked
+            || EditorService.AppServices.GetService<SharedMediaFolderService>() is not { } host
+        )
         {
             return;
         }
@@ -396,15 +478,14 @@ public sealed partial class EditViewModel : IMediaRepairHost
     // window is then the main window, and the project service moves the media of the editors still open.
     private async Task ChooseSharedMediaFolderAsync(string name)
     {
-        if (((IEditorWindowHost)this).FindWindow()?.StorageProvider is not { } storage) return;
+        if (((IEditorWindowHost)this).FindWindow()?.StorageProvider is not { } storage)
+            return;
         IReadOnlyList<IStorageFolder> folders;
         try
         {
-            folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = MissingMediaStrings.ChooseFolder,
-                AllowMultiple = false,
-            });
+            folders = await storage.OpenFolderPickerAsync(
+                new FolderPickerOpenOptions { Title = MissingMediaStrings.ChooseFolder, AllowMultiple = false }
+            );
         }
         catch (Exception ex)
         {
@@ -412,8 +493,10 @@ public sealed partial class EditViewModel : IMediaRepairHost
             return;
         }
 
-        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path
-            && EditorService.AppServices.GetService<SharedMediaFolderService>() is { } host)
+        if (
+            folders.FirstOrDefault()?.TryGetLocalPath() is { } path
+            && EditorService.AppServices.GetService<SharedMediaFolderService>() is { } host
+        )
         {
             try
             {
@@ -433,7 +516,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
     // The warning outlives a switch to another project, whose tabs must not get a second editor for this scene.
     private async Task ShowMissingMediaAsync()
     {
-        if (_disposed || !await EditorService.ShowTabItemAsync(Scene)) return;
+        if (_disposed || !await EditorService.ShowTabItemAsync(Scene))
+            return;
         await OpenMissingMediaAsync();
     }
 
@@ -454,14 +538,14 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
     MissingMediaService IMediaRepairHost.MissingMediaDetector => _missingMediaDetector;
 
-    Task<IReadOnlyList<MissingMedia>> IMediaRepairHost.FindMissingMediaAsync(CancellationToken token)
-        => _missingMediaDetector.FindMissingAsync(Scene, _mediaReferences, token);
+    Task<IReadOnlyList<MissingMedia>> IMediaRepairHost.FindMissingMediaAsync(CancellationToken token) =>
+        _missingMediaDetector.FindMissingAsync(Scene, _mediaReferences, token);
 
-    IReadOnlyList<MediaReference> IMediaRepairHost.GetMediaReferencesForRepair()
-        => _mediaReferences.GetReferences(includeSharedReferences: true);
+    IReadOnlyList<MediaReference> IMediaRepairHost.GetMediaReferencesForRepair() =>
+        _mediaReferences.GetReferences(includeSharedReferences: true);
 
-    private IFileSource[] GetMediaSources()
-        => [.. _mediaReferences.GetReferences().Select(reference => reference.Value).OfType<IFileSource>()];
+    private IFileSource[] GetMediaSources() =>
+        [.. _mediaReferences.GetReferences().Select(reference => reference.Value).OfType<IFileSource>()];
 
     Task IMediaRepairHost.RefreshMissingMediaAsync() => OpenMissingMediaAsync(refresh: true);
 
@@ -471,11 +555,11 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
     ValueTask<bool> IMediaRepairHost.SaveRepairsAsync() => SaveInReservedWorkspaceAsync();
 
-    void IMediaRepairHost.ScheduleMediaFingerprints(bool finishSaveSnapshot)
-        => ScheduleMediaFingerprints(finishSaveSnapshot: finishSaveSnapshot);
+    void IMediaRepairHost.ScheduleMediaFingerprints(bool finishSaveSnapshot) =>
+        ScheduleMediaFingerprints(finishSaveSnapshot: finishSaveSnapshot);
 
-    void IMediaRepairHost.ReloadBundledFonts()
-        => _bundledFonts.LoadProjectFonts(Scene.FindHierarchicalParent<Project>() ?? new Project { Uri = Scene.Uri });
+    void IMediaRepairHost.ReloadBundledFonts() =>
+        _bundledFonts.LoadProjectFonts(Scene.FindHierarchicalParent<Project>() ?? new Project { Uri = Scene.Uri });
 
     void IMediaRepairHost.ClearRenderCaches()
     {
@@ -486,7 +570,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
     internal void OnProjectAssetsRelinked(IEnumerable<CoreObject> savedDocuments)
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         ((IMediaRepairHost)this).ClearRenderCaches();
         // A saved document can include other changed sources. Separately stored
         // documents keep their previous media baseline until they are saved.
@@ -507,7 +592,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
     internal async Task OpenMissingMediaAsync(bool refresh = false)
     {
-        if (_disposed || _openingMissingMedia) return;
+        if (_disposed || _openingMissingMedia)
+            return;
         var existing = FindToolTab<MissingMediaViewModel>();
         if (existing != null && !refresh)
         {
@@ -515,7 +601,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
             OpenToolTab(existing);
             return;
         }
-        if (existing?.IsBusy.Value == true) return;
+        if (existing?.IsBusy.Value == true)
+            return;
         CancellationToken cancellationToken = existing?.CancellationToken ?? MediaRepairCancellationToken;
         _openingMissingMedia = true;
         existing?.SetBusy(true);
@@ -524,26 +611,40 @@ public sealed partial class EditViewModel : IMediaRepairHost
             using var suspension = EditorService.SuspendEditor(this);
             await Player.Pause();
             cancellationToken.ThrowIfCancellationRequested();
-            if (_disposed) return;
+            if (_disposed)
+                return;
             foreach (IFileSource source in GetMediaSources())
             {
-                if (source is MediaSource media) media.InvalidateResourceCache();
+                if (source is MediaSource media)
+                    media.InvalidateResourceCache();
                 else if (source is ModelSource { MeshCount: 0 })
                 {
                     try
                     {
                         Uri uri = source.Uri;
-                        var loaded = await Task.Run(() =>
-                        {
-                            var model = new ModelSource(); model.ReadFrom(uri); return model;
-                        }, cancellationToken);
+                        var loaded = await Task.Run(
+                            () =>
+                            {
+                                var model = new ModelSource();
+                                model.ReadFrom(uri);
+                                return model;
+                            },
+                            cancellationToken
+                        );
                         cancellationToken.ThrowIfCancellationRequested();
-                        if (_disposed) return;
+                        if (_disposed)
+                            return;
                         using (HistoryManager.SuppressRecording())
                             ResourceRelocationService.RelinkFileSource(source, uri, loaded);
                         _unsavedElements.AddAll();
                     }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
+                    catch (Exception ex)
+                        when (ex
+                                is IOException
+                                    or UnauthorizedAccessException
+                                    or InvalidDataException
+                                    or InvalidOperationException
+                        )
                     {
                         _logger.LogWarning(ex, "Could not reload restored model {Uri}.", source.Uri);
                     }
@@ -556,7 +657,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
             var missing = await _missingMediaDetector.FindMissingAsync(Scene, _mediaReferences, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            if (existing != null) existing.RefreshRows(missing);
+            if (existing != null)
+                existing.RefreshRows(missing);
             else
             {
                 existing = new MissingMediaViewModel(this, missing);
@@ -569,9 +671,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
             EditorService.ActivateTabItem(Scene);
             OpenToolTab(existing);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         finally
         {
             _openingMissingMedia = false;

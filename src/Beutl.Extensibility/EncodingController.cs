@@ -49,5 +49,8 @@ public abstract class EncodingController(string outputFile)
     /// task feeding the provider), so the usual "the last user disposes" heuristic does not apply here.
     /// </remarks>
     public abstract ValueTask Encode(
-        IFrameProvider frameProvider, ISampleProvider sampleProvider, CancellationToken cancellationToken);
+        IFrameProvider frameProvider,
+        ISampleProvider sampleProvider,
+        CancellationToken cancellationToken
+    );
 }

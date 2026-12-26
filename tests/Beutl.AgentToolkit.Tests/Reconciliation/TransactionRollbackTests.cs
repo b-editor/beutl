@@ -14,11 +14,7 @@ public sealed class TransactionRollbackTests
         using var session = new AgentToolkitTestSession(root);
         EditTools tools = session.CreateEditTools();
 
-        JsonObject patch = new()
-        {
-            [nameof(ThrowingCoreObject.First)] = 42,
-            [nameof(ThrowingCoreObject.Throwing)] = 1
-        };
+        JsonObject patch = new() { [nameof(ThrowingCoreObject.First)] = 42, [nameof(ThrowingCoreObject.Throwing)] = 1 };
 
         var result = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 

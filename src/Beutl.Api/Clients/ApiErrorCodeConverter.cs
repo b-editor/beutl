@@ -9,22 +9,23 @@ namespace Beutl.Api.Clients;
 /// </summary>
 internal sealed class ApiErrorCodeConverter : JsonConverter<ApiErrorCode>
 {
-    public override ApiErrorCode Read(
-        ref Utf8JsonReader reader,
-        Type typeToConvert,
-        JsonSerializerOptions options)
+    public override ApiErrorCode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType == JsonTokenType.String
+        if (
+            reader.TokenType == JsonTokenType.String
             && reader.GetString() is { Length: > 0 } name
             && !char.IsAsciiDigit(name[0])
-            && Enum.TryParse(name, ignoreCase: true, out ApiErrorCode parsed))
+            && Enum.TryParse(name, ignoreCase: true, out ApiErrorCode parsed)
+        )
         {
             return parsed;
         }
 
-        if (reader.TokenType == JsonTokenType.Number
+        if (
+            reader.TokenType == JsonTokenType.Number
             && reader.TryGetInt32(out int numeric)
-            && Enum.IsDefined((ApiErrorCode)numeric))
+            && Enum.IsDefined((ApiErrorCode)numeric)
+        )
         {
             return (ApiErrorCode)numeric;
         }
@@ -32,9 +33,6 @@ internal sealed class ApiErrorCodeConverter : JsonConverter<ApiErrorCode>
         return ApiErrorCode.Unknown;
     }
 
-    public override void Write(
-        Utf8JsonWriter writer,
-        ApiErrorCode value,
-        JsonSerializerOptions options)
-        => writer.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
+    public override void Write(Utf8JsonWriter writer, ApiErrorCode value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
 }

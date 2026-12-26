@@ -14,6 +14,7 @@ internal sealed class ToolUsageTracker : IDisposable
 {
     private readonly CompositeDisposable _subscriptions = [];
     private readonly HashSet<object> _commands = new(ReferenceEqualityComparer.Instance);
+
     // Released on disposal: a tab a replaced layout leaves behind can keep its tracker (b-editor/beutl#5389).
     private IToolContext? _context;
     private bool _interacted;
@@ -24,7 +25,8 @@ internal sealed class ToolUsageTracker : IDisposable
         _context = context;
         Tool = GetToolId(context.Extension.GetType());
         UsageTelemetry.Current?.Record("tool.opened", Tool);
-        if (Tool == "Extension") return;
+        if (Tool == "Extension")
+            return;
 
         TrackCommands(context).DisposeWith(_subscriptions);
         switch (context)
@@ -40,13 +42,20 @@ internal sealed class ToolUsageTracker : IDisposable
                 TrackSetting(audio.SpectrumShape, nameof(audio.SpectrumShape));
                 break;
             case ColorGradingTabViewModel grading:
-                grading.WheelMode.Skip(1).DistinctUntilChanged().Subscribe(mode =>
-                {
-                    if (mode == ColorGradingWheelMode.ShadowsMidtonesHighlights)
-                        RecordSetting(nameof(grading.WheelMode), nameof(ColorGradingWheelMode.ShadowsMidtonesHighlights));
-                    else if (mode == ColorGradingWheelMode.LiftGammaGainOffset)
-                        RecordSetting(nameof(grading.WheelMode), nameof(ColorGradingWheelMode.LiftGammaGainOffset));
-                }).DisposeWith(_subscriptions);
+                grading
+                    .WheelMode.Skip(1)
+                    .DistinctUntilChanged()
+                    .Subscribe(mode =>
+                    {
+                        if (mode == ColorGradingWheelMode.ShadowsMidtonesHighlights)
+                            RecordSetting(
+                                nameof(grading.WheelMode),
+                                nameof(ColorGradingWheelMode.ShadowsMidtonesHighlights)
+                            );
+                        else if (mode == ColorGradingWheelMode.LiftGammaGainOffset)
+                            RecordSetting(nameof(grading.WheelMode), nameof(ColorGradingWheelMode.LiftGammaGainOffset));
+                    })
+                    .DisposeWith(_subscriptions);
                 TrackSetting(grading.IsNumberEditorsVisible, nameof(grading.IsNumberEditorsVisible));
                 break;
             case CurvesTabViewModel curves:
@@ -60,19 +69,24 @@ internal sealed class ToolUsageTracker : IDisposable
             case FileBrowserTabViewModel files:
                 TrackSetting(files.ViewMode, nameof(files.ViewMode));
                 var storageCommands = new SerialDisposable().DisposeWith(_subscriptions);
-                files.StorageBrowser.DistinctUntilChanged().Subscribe(browser =>
-                {
-                    storageCommands.Disposable = browser is null ? Disposable.Empty : TrackCommands(browser, "Storage.");
-                }).DisposeWith(_subscriptions);
+                files
+                    .StorageBrowser.DistinctUntilChanged()
+                    .Subscribe(browser =>
+                    {
+                        storageCommands.Disposable = browser is null
+                            ? Disposable.Empty
+                            : TrackCommands(browser, "Storage.");
+                    })
+                    .DisposeWith(_subscriptions);
                 break;
         }
     }
 
-    internal static bool IsBuiltIn(Type type) => type.Assembly == typeof(ToolUsageTracker).Assembly
-        || type.Assembly == typeof(ColorScopesTabViewModel).Assembly;
+    internal static bool IsBuiltIn(Type type) =>
+        type.Assembly == typeof(ToolUsageTracker).Assembly || type.Assembly == typeof(ColorScopesTabViewModel).Assembly;
 
-    internal static string GetToolId(Type type) => IsBuiltIn(type)
-        ? type.Name.Replace("TabExtension", "", StringComparison.Ordinal) : "Extension";
+    internal static string GetToolId(Type type) =>
+        IsBuiltIn(type) ? type.Name.Replace("TabExtension", "", StringComparison.Ordinal) : "Extension";
 
     internal void Interact() => _interacted = true;
 
@@ -82,28 +96,37 @@ internal sealed class ToolUsageTracker : IDisposable
     private IDisposable TrackCommands(object owner, string prefix = "")
     {
         var subscriptions = new CompositeDisposable();
-        if (!IsBuiltIn(owner.GetType())) return subscriptions;
+        if (!IsBuiltIn(owner.GetType()))
+            return subscriptions;
         foreach (PropertyInfo property in owner.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
         {
             if (!typeof(ICommand).IsAssignableFrom(property.PropertyType) || property.GetIndexParameters().Length != 0)
                 continue;
             // ScrollTo is an internal navigation signal, not a user-facing command.
-            if (property.Name == "ScrollTo") continue;
+            if (property.Name == "ScrollTo")
+                continue;
             try
             {
-                if (property.GetValue(owner) is not ICommand command || !_commands.Add(command)) continue;
+                if (property.GetValue(owner) is not ICommand command || !_commands.Add(command))
+                    continue;
                 Disposable.Create(() => _commands.Remove(command)).DisposeWith(subscriptions);
                 for (Type? type = command.GetType(); type is not null; type = type.BaseType)
                 {
-                    if (!type.IsGenericType) continue;
+                    if (!type.IsGenericType)
+                        continue;
                     Type definition = type.GetGenericTypeDefinition();
-                    string? method = definition == typeof(ReactiveCommand<>) ? nameof(TrackCommand)
+                    string? method =
+                        definition == typeof(ReactiveCommand<>) ? nameof(TrackCommand)
                         : definition == typeof(ReactiveCommandSlim<>) ? nameof(TrackSlimCommand)
-                        : definition == typeof(AsyncReactiveCommand<>) ? nameof(TrackAsyncCommand) : null;
-                    if (method is null) continue;
-                    var subscription = (IDisposable)typeof(ToolUsageTracker).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
-                        .MakeGenericMethod(type.GenericTypeArguments[0])
-                        .Invoke(this, [command, prefix + property.Name])!;
+                        : definition == typeof(AsyncReactiveCommand<>) ? nameof(TrackAsyncCommand)
+                        : null;
+                    if (method is null)
+                        continue;
+                    var subscription = (IDisposable)
+                        typeof(ToolUsageTracker)
+                            .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+                            .MakeGenericMethod(type.GenericTypeArguments[0])
+                            .Invoke(this, [command, prefix + property.Name])!;
                     subscription.DisposeWith(subscriptions);
                     break;
                 }
@@ -131,12 +154,18 @@ internal sealed class ToolUsageTracker : IDisposable
 
     private void RecordCommand(string feature) => UsageTelemetry.Current?.Record("tool.command", Tool, feature);
 
-    private void TrackSetting<T>(IObservable<T> values, string feature) => values.DistinctUntilChanged().Skip(1)
-        .Subscribe(value =>
-        {
-            if (value is bool boolean) RecordSetting(feature, boolean ? "enabled" : "disabled");
-            else if (value is Enum mode && Enum.IsDefined(mode.GetType(), mode)) RecordSetting(feature, mode.ToString());
-        }).DisposeWith(_subscriptions);
+    private void TrackSetting<T>(IObservable<T> values, string feature) =>
+        values
+            .DistinctUntilChanged()
+            .Skip(1)
+            .Subscribe(value =>
+            {
+                if (value is bool boolean)
+                    RecordSetting(feature, boolean ? "enabled" : "disabled");
+                else if (value is Enum mode && Enum.IsDefined(mode.GetType(), mode))
+                    RecordSetting(feature, mode.ToString());
+            })
+            .DisposeWith(_subscriptions);
 
     private void RecordSetting(string feature, string mode)
     {

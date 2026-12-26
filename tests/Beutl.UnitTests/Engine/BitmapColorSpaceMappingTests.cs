@@ -39,7 +39,11 @@ public class BitmapColorSpaceMappingTests
         encoded.GetPixelSpan<ushort>().Fill(value);
         encoded.GetPixelSpan<ushort>()[3] = 65535;
 
-        using var linear = encoded.Convert(BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using var linear = encoded.Convert(
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
 
         Assert.That((float)linear.GetPixelSpan<RgbaF16>()[0].G, Is.EqualTo(expected).Within(expected * 0.01f));
     }
@@ -49,7 +53,13 @@ public class BitmapColorSpaceMappingTests
     public void BuildHdrColorSpace_EncodesOneToReferenceWhite(BitmapColorTransfer transfer, float expectedCode)
     {
         var colorSpace = BitmapColorSpaceMapping.BuildHdrColorSpace(transfer, BitmapColorPrimaries.Rec2020);
-        using var linear = new Bitmap(1, 1, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using var linear = new Bitmap(
+            1,
+            1,
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
         linear.GetPixelSpan<RgbaF16>()[0] = new RgbaF16((Half)1, (Half)1, (Half)1, (Half)1);
 
         using var encoded = linear.Convert(BitmapColorType.Rgba16161616, BitmapAlphaType.Unpremul, colorSpace);
@@ -69,17 +79,27 @@ public class BitmapColorSpaceMappingTests
     [TestCase(BitmapColorTransfer.Rec2020, 13, 0.0031738f)]
     [TestCase(BitmapColorTransfer.Rec2020, 144, 0.3261719f)]
     public void BuildTargetColorSpace_VideoTransferDecodesLikeQuickTime(
-        BitmapColorTransfer transfer, int code, float expected)
+        BitmapColorTransfer transfer,
+        int code,
+        float expected
+    )
     {
         var colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(transfer, BitmapColorPrimaries.Bt709);
         using var encoded = new Bitmap(1, 1, BitmapColorType.Rgba8888, BitmapAlphaType.Unpremul, colorSpace);
         encoded.GetPixelSpan<byte>().Fill((byte)code);
         encoded.GetPixelSpan<byte>()[3] = 255;
 
-        using var linear = encoded.Convert(BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        using var linear = encoded.Convert(
+            BitmapColorType.RgbaF16,
+            BitmapAlphaType.Premul,
+            BitmapColorSpace.LinearSrgb
+        );
 
         // AVFoundation's linear values come in steps of 1/4096.
-        Assert.That((float)linear.GetPixelSpan<RgbaF16>()[0].G, Is.EqualTo(expected).Within(expected * 0.01f + 1f / 8192f));
+        Assert.That(
+            (float)linear.GetPixelSpan<RgbaF16>()[0].G,
+            Is.EqualTo(expected).Within(expected * 0.01f + 1f / 8192f)
+        );
     }
 
     // The BT.709 code that AVFoundation reads back closest to each sRGB gray, so an export plays back in QuickTime as
@@ -94,7 +114,10 @@ public class BitmapColorSpaceMappingTests
         using var source = new Bitmap(1, 1, BitmapColorType.Rgba8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
         source.GetPixelSpan<byte>().Fill((byte)srgb);
         source.GetPixelSpan<byte>()[3] = 255;
-        var colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(BitmapColorTransfer.Bt709, BitmapColorPrimaries.Bt709);
+        var colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(
+            BitmapColorTransfer.Bt709,
+            BitmapColorPrimaries.Bt709
+        );
 
         using var encoded = source.Convert(BitmapColorType.Rgba8888, BitmapAlphaType.Unpremul, colorSpace);
 
@@ -104,8 +127,10 @@ public class BitmapColorSpaceMappingTests
     [Test]
     public void GetTransferFunction_UnknownFallsBackToSrgb()
     {
-        Assert.That(BitmapColorSpaceMapping.GetTransferFunction(BitmapColorTransfer.Unknown),
-            Is.EqualTo(BitmapColorSpaceTransferFn.Srgb));
+        Assert.That(
+            BitmapColorSpaceMapping.GetTransferFunction(BitmapColorTransfer.Unknown),
+            Is.EqualTo(BitmapColorSpaceTransferFn.Srgb)
+        );
     }
 
     [TestCase(BitmapColorTransfer.Linear)]
@@ -123,30 +148,32 @@ public class BitmapColorSpaceMappingTests
     [Test]
     public void GetPrimaries_UnknownFallsBackToSrgb()
     {
-        Assert.That(BitmapColorSpaceMapping.GetPrimaries(BitmapColorPrimaries.Unknown),
-            Is.EqualTo(BitmapColorSpaceXyz.Srgb));
+        Assert.That(
+            BitmapColorSpaceMapping.GetPrimaries(BitmapColorPrimaries.Unknown),
+            Is.EqualTo(BitmapColorSpaceXyz.Srgb)
+        );
     }
 
     [Test]
     public void GetPrimaries_Rec2020IsRec2020()
     {
-        Assert.That(BitmapColorSpaceMapping.GetPrimaries(BitmapColorPrimaries.Rec2020),
-            Is.EqualTo(BitmapColorSpaceXyz.Rec2020));
+        Assert.That(
+            BitmapColorSpaceMapping.GetPrimaries(BitmapColorPrimaries.Rec2020),
+            Is.EqualTo(BitmapColorSpaceXyz.Rec2020)
+        );
     }
 
     [Test]
     public void BuildTargetColorSpace_SrgbReturnsCanonicalSrgbInstance()
     {
-        var cs = BitmapColorSpaceMapping.BuildTargetColorSpace(
-            BitmapColorTransfer.Srgb, BitmapColorPrimaries.Srgb);
+        var cs = BitmapColorSpaceMapping.BuildTargetColorSpace(BitmapColorTransfer.Srgb, BitmapColorPrimaries.Srgb);
         Assert.That(cs, Is.SameAs(BitmapColorSpace.Srgb));
     }
 
     [Test]
     public void BuildTargetColorSpace_LinearSrgbReturnsCanonicalLinearInstance()
     {
-        var cs = BitmapColorSpaceMapping.BuildTargetColorSpace(
-            BitmapColorTransfer.Linear, BitmapColorPrimaries.Srgb);
+        var cs = BitmapColorSpaceMapping.BuildTargetColorSpace(BitmapColorTransfer.Linear, BitmapColorPrimaries.Srgb);
         Assert.That(cs, Is.SameAs(BitmapColorSpace.LinearSrgb));
     }
 
@@ -154,7 +181,9 @@ public class BitmapColorSpaceMappingTests
     public void BuildTargetColorSpace_UnknownTagsFallBackToSrgb()
     {
         var cs = BitmapColorSpaceMapping.BuildTargetColorSpace(
-            BitmapColorTransfer.Unknown, BitmapColorPrimaries.Unknown);
+            BitmapColorTransfer.Unknown,
+            BitmapColorPrimaries.Unknown
+        );
         Assert.That(cs, Is.EqualTo(BitmapColorSpace.Srgb));
     }
 
@@ -162,8 +191,7 @@ public class BitmapColorSpaceMappingTests
     public void BuildHdrColorSpace_Pq_KeepsTheRec2020Gamut()
     {
         var expected = BitmapColorSpace.CreateRgb(BitmapColorSpaceTransferFn.Pq, BitmapColorSpaceXyz.Rec2020);
-        var actual = BitmapColorSpaceMapping.BuildHdrColorSpace(
-            BitmapColorTransfer.Pq, BitmapColorPrimaries.Rec2020);
+        var actual = BitmapColorSpaceMapping.BuildHdrColorSpace(BitmapColorTransfer.Pq, BitmapColorPrimaries.Rec2020);
 
         Assert.That(actual, Is.EqualTo(expected));
         Assert.That(actual.GetNumericalTransferFunction(), Is.EqualTo(BitmapColorSpaceTransferFn.Pq));
@@ -173,8 +201,7 @@ public class BitmapColorSpaceMappingTests
     public void BuildHdrColorSpace_Hlg_KeepsTheRec2020Gamut()
     {
         var expected = BitmapColorSpace.CreateRgb(BitmapColorSpaceTransferFn.Hlg, BitmapColorSpaceXyz.Rec2020);
-        var hdr = BitmapColorSpaceMapping.BuildHdrColorSpace(
-            BitmapColorTransfer.Hlg, BitmapColorPrimaries.Rec2020);
+        var hdr = BitmapColorSpaceMapping.BuildHdrColorSpace(BitmapColorTransfer.Hlg, BitmapColorPrimaries.Rec2020);
 
         Assert.That(hdr, Is.EqualTo(expected));
         Assert.That(hdr.GetNumericalTransferFunction(), Is.EqualTo(BitmapColorSpaceTransferFn.Hlg));

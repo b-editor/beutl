@@ -14,20 +14,28 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // that resolves without leaving the machine and is a decodable image within the attachment size limit.
 internal static class AgentUiImageSource
 {
-    public static string? Resolve(string? image, string? projectDirectory)
-        => AgentMarkdownLocalPath.Decode(image, allowAbsolutePath: true, allowQueryOrFragment: true) is { } destination
-            && AgentMarkdownLocalPath.Resolve(destination, projectDirectory) is { IsDirectory: false, FullPath: var path }
-            && AgentMarkdownLocalPath.IsLocalImageFile(path)
-                ? path : null;
+    public static string? Resolve(string? image, string? projectDirectory) =>
+        AgentMarkdownLocalPath.Decode(image, allowAbsolutePath: true, allowQueryOrFragment: true) is { } destination
+        && AgentMarkdownLocalPath.Resolve(destination, projectDirectory) is { IsDirectory: false, FullPath: var path }
+        && AgentMarkdownLocalPath.IsLocalImageFile(path)
+            ? path
+            : null;
 
     // Never throws: a missing, remote, oversized, or undecodable image returns (null, null).
-    public static (string? Path, Bitmap? Bitmap) Load(string? image, string? projectDirectory, int maxWidth, int maxHeight)
+    public static (string? Path, Bitmap? Bitmap) Load(
+        string? image,
+        string? projectDirectory,
+        int maxWidth,
+        int maxHeight
+    )
     {
         try
         {
-            return Resolve(image, projectDirectory) is { } path
+            return
+                Resolve(image, projectDirectory) is { } path
                 && AgentImagePreview.DecodeFile(path, maxWidth, maxHeight) is { } bitmap
-                    ? (path, bitmap) : (null, null);
+                ? (path, bitmap)
+                : (null, null);
         }
         catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
         {
@@ -37,12 +45,17 @@ internal static class AgentUiImageSource
 
     // Decodes the images off the UI thread, then applies them on it, or disposes them if ct was cancelled meanwhile.
     public static async Task LoadAsync(
-        IReadOnlyList<string?> images, string? projectDirectory, int maxWidth, int maxHeight, CancellationToken ct,
-        Action<(string? Path, Bitmap? Bitmap)[]> apply)
+        IReadOnlyList<string?> images,
+        string? projectDirectory,
+        int maxWidth,
+        int maxHeight,
+        CancellationToken ct,
+        Action<(string? Path, Bitmap? Bitmap)[]> apply
+    )
     {
-        (string? Path, Bitmap? Bitmap)[] loaded = await Task.Run(() => images
-            .Select(image => Load(image, projectDirectory, maxWidth, maxHeight))
-            .ToArray());
+        (string? Path, Bitmap? Bitmap)[] loaded = await Task.Run(() =>
+            images.Select(image => Load(image, projectDirectory, maxWidth, maxHeight)).ToArray()
+        );
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (ct.IsCancellationRequested)
@@ -55,9 +68,10 @@ internal static class AgentUiImageSource
         });
     }
 
-    public static Task OpenLightboxAsync(Control source, string caption, string path)
-        => AgentImageLightbox.OpenAsync(source, caption, path,
-            () => AgentMarkdownLocalPath.IsLocalImageFile(path) ? AgentImagePreview.LoadFile(path) : null);
+    public static Task OpenLightboxAsync(Control source, string caption, string path) =>
+        AgentImageLightbox.OpenAsync(source, caption, path, () =>
+            AgentMarkdownLocalPath.IsLocalImageFile(path) ? AgentImagePreview.LoadFile(path) : null
+        );
 
     // The neutral tile shown in place of an image that cannot be shown.
     public static Control CreatePlaceholder()
@@ -73,16 +87,16 @@ internal static class AgentUiImageSource
                 {
                     Icon = Icon.ImageProhibited,
                     FontSize = 20,
-                    HorizontalAlignment = HorizontalAlignment.Center
+                    HorizontalAlignment = HorizontalAlignment.Center,
                 },
                 new TextBlock
                 {
                     Text = AgentStrings.SurfaceNoPreview,
                     Classes = { "agent-caption" },
                     TextAlignment = TextAlignment.Center,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                }
-            }
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                },
+            },
         };
         ToolTip.SetTip(panel, AgentStrings.SurfaceImageUnavailable);
         return panel;

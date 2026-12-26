@@ -30,8 +30,7 @@ internal enum UnloadedIncidentTarget
 // and the recovery incidents an Element keeps when its saved file is not regenerated.
 internal static class UnloadedObjectDiagnostics
 {
-    private const string NotFoundExplanation =
-        "a newer version of Beutl or an extension that is not installed";
+    private const string NotFoundExplanation = "a newer version of Beutl or an extension that is not installed";
 
     // Call on the thread that owns the scene: the incidents are read from the live scene before any snapshot is made,
     // since a snapshot does not keep SuppressedStorageSource. The element ranges, layer mute/solo permissions, and
@@ -43,7 +42,13 @@ internal static class UnloadedObjectDiagnostics
         ArgumentNullException.ThrowIfNull(scene);
 
         var capturedByScene = new Dictionary<Scene, UnloadedObjectSceneCapture>(ReferenceEqualityComparer.Instance);
-        var worklist = new Queue<(Scene Scene, UnloadedObjectSceneCapture Capture, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)>();
+        var worklist =
+            new Queue<(
+                Scene Scene,
+                UnloadedObjectSceneCapture Capture,
+                List<UnloadedElement> Elements,
+                List<UnloadedIncident> SceneIncidents
+            )>();
         UnloadedObjectSceneCapture root = GetOrEnqueueCapture(scene, capturedByScene, worklist);
 
         while (worklist.TryDequeue(out var current))
@@ -62,7 +67,8 @@ internal static class UnloadedObjectDiagnostics
                 int zIndex = element.ZIndex.Value;
                 bool skippedGraphics = layers.ShouldSkip(zIndex, CompositionTarget.Graphics);
                 bool normalGraphics = element.IsVisibleInOutput.Value && !skippedGraphics;
-                bool canSupplyMatteGraphics = !normalGraphics
+                bool canSupplyMatteGraphics =
+                    !normalGraphics
                     && hasTrackMatte
                     && !layers.ShouldSkip(zIndex, CompositionTarget.Graphics, ignoreSolo: true);
                 bool skipAudio = layers.ShouldSkip(zIndex, CompositionTarget.Audio);
@@ -74,14 +80,18 @@ internal static class UnloadedObjectDiagnostics
                 TimeRange? hiddenEndTransitionRegion = null;
                 if (current.Scene.HasTransitions && !normalGraphics && !skippedGraphics)
                 {
-                    if (ElementTransitions.GetBoundaryAtStart(element) is { HasVisibleSide: true } startBoundary
-                        && ReferenceEquals(startBoundary.Transition, element.EnterTransition.Value))
+                    if (
+                        ElementTransitions.GetBoundaryAtStart(element) is { HasVisibleSide: true } startBoundary
+                        && ReferenceEquals(startBoundary.Transition, element.EnterTransition.Value)
+                    )
                     {
                         hiddenStartTransitionRegion = startBoundary.Region;
                     }
 
-                    if (ElementTransitions.GetBoundaryAtEnd(element) is { HasVisibleSide: true } endBoundary
-                        && ReferenceEquals(endBoundary.Transition, element.ExitTransition.Value))
+                    if (
+                        ElementTransitions.GetBoundaryAtEnd(element) is { HasVisibleSide: true } endBoundary
+                        && ReferenceEquals(endBoundary.Transition, element.ExitTransition.Value)
+                    )
                     {
                         hiddenEndTransitionRegion = endBoundary.Region;
                     }
@@ -89,9 +99,11 @@ internal static class UnloadedObjectDiagnostics
 
                 bool hiddenTransitionGraphics =
                     hiddenStartTransitionRegion is not null || hiddenEndTransitionRegion is not null;
-                if (allowedTargets == UnloadedIncidentTarget.None
+                if (
+                    allowedTargets == UnloadedIncidentTarget.None
                     && !canSupplyMatteGraphics
-                    && !hiddenTransitionGraphics)
+                    && !hiddenTransitionGraphics
+                )
                 {
                     continue;
                 }
@@ -100,7 +112,8 @@ internal static class UnloadedObjectDiagnostics
                 CollectElementIncidents(current.Scene, element, incidents);
                 MarkTransitionIncidents(element, incidents);
 
-                UnloadedIncidentTarget captureTargets = allowedTargets
+                UnloadedIncidentTarget captureTargets =
+                    allowedTargets
                     | (canSupplyMatteGraphics ? UnloadedIncidentTarget.Graphics : UnloadedIncidentTarget.None);
                 var embeddedScenes = new List<EmbeddedSceneReference>();
                 CollectEmbeddedScenes(element, captureTargets, capturedByScene, worklist, embeddedScenes);
@@ -116,7 +129,8 @@ internal static class UnloadedObjectDiagnostics
                             element,
                             out transitionStartRegion,
                             out transitionEndRegion,
-                            out lastFrameTime);
+                            out lastFrameTime
+                        );
                     }
 
                     if (canSupplyMatteGraphics)
@@ -124,18 +138,21 @@ internal static class UnloadedObjectDiagnostics
                         anyMatteSupplier = true;
                     }
 
-                    current.Elements.Add(new UnloadedElement(
-                        element.Range,
-                        allowedTargets,
-                        incidents.ToArray(),
-                        embeddedScenes.ToArray(),
-                        transitionStartRegion,
-                        transitionEndRegion,
-                        lastFrameTime,
-                        zIndex,
-                        canSupplyMatteGraphics,
-                        hiddenStartTransitionRegion,
-                        hiddenEndTransitionRegion));
+                    current.Elements.Add(
+                        new UnloadedElement(
+                            element.Range,
+                            allowedTargets,
+                            incidents.ToArray(),
+                            embeddedScenes.ToArray(),
+                            transitionStartRegion,
+                            transitionEndRegion,
+                            lastFrameTime,
+                            zIndex,
+                            canSupplyMatteGraphics,
+                            hiddenStartTransitionRegion,
+                            hiddenEndTransitionRegion
+                        )
+                    );
                 }
             }
 
@@ -162,7 +179,8 @@ internal static class UnloadedObjectDiagnostics
         Element element,
         out TimeRange? transitionStartRegion,
         out TimeRange? transitionEndRegion,
-        out MediaTime lastFrameTime)
+        out MediaTime lastFrameTime
+    )
     {
         transitionStartRegion = null;
         transitionEndRegion = null;
@@ -192,9 +210,11 @@ internal static class UnloadedObjectDiagnostics
     {
         foreach (Element el in scene.Children)
         {
-            if (el.IsEnabled.Value
+            if (
+                el.IsEnabled.Value
                 && el.HasTrackMatte
-                && !layers.ShouldSkip(el.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true))
+                && !layers.ShouldSkip(el.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true)
+            )
             {
                 return true;
             }
@@ -226,15 +246,18 @@ internal static class UnloadedObjectDiagnostics
 
             if (el.HasTrackMatte && !layers.ShouldSkip(z, CompositionTarget.Graphics, ignoreSolo: true))
             {
-                consumers.Add(new MatteConsumerInfo(
-                    z,
-                    el.Range,
-                    trStart,
-                    trEnd,
-                    el.IsVisibleInOutput.Value,
-                    layers.ShouldSkip(z, CompositionTarget.Graphics),
-                    el.MatteSourceKind.Value,
-                    el.MatteSourceZIndex.Value));
+                consumers.Add(
+                    new MatteConsumerInfo(
+                        z,
+                        el.Range,
+                        trStart,
+                        trEnd,
+                        el.IsVisibleInOutput.Value,
+                        layers.ShouldSkip(z, CompositionTarget.Graphics),
+                        el.MatteSourceKind.Value,
+                        el.MatteSourceZIndex.Value
+                    )
+                );
             }
         }
 
@@ -244,7 +267,13 @@ internal static class UnloadedObjectDiagnostics
     private static UnloadedObjectSceneCapture GetOrEnqueueCapture(
         Scene scene,
         Dictionary<Scene, UnloadedObjectSceneCapture> capturedByScene,
-        Queue<(Scene Scene, UnloadedObjectSceneCapture Capture, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist)
+        Queue<(
+            Scene Scene,
+            UnloadedObjectSceneCapture Capture,
+            List<UnloadedElement> Elements,
+            List<UnloadedIncident> SceneIncidents
+        )> worklist
+    )
     {
         if (capturedByScene.TryGetValue(scene, out UnloadedObjectSceneCapture? existing))
         {
@@ -258,7 +287,8 @@ internal static class UnloadedObjectDiagnostics
             scene.Duration.Value,
             ExportRange.From(scene),
             elements,
-            sceneIncidents);
+            sceneIncidents
+        );
         capturedByScene[scene] = capture;
         worklist.Enqueue((scene, capture, elements, sceneIncidents));
         return capture;
@@ -268,7 +298,8 @@ internal static class UnloadedObjectDiagnostics
     internal static IReadOnlyList<string> CollectForTime(
         Scene scene,
         MediaTime relativeTime,
-        IReadOnlyList<InstalledExtensionPackage> installedPackages)
+        IReadOnlyList<InstalledExtensionPackage> installedPackages
+    )
     {
         return Capture(scene).ForTime(relativeTime, installedPackages);
     }
@@ -277,7 +308,8 @@ internal static class UnloadedObjectDiagnostics
     internal static IReadOnlyList<string> CollectForTimes(
         Scene scene,
         IEnumerable<MediaTime> relativeTimes,
-        IReadOnlyList<InstalledExtensionPackage> installedPackages)
+        IReadOnlyList<InstalledExtensionPackage> installedPackages
+    )
     {
         return Capture(scene).ForTimes(relativeTimes, installedPackages);
     }
@@ -285,14 +317,16 @@ internal static class UnloadedObjectDiagnostics
     // The export_video scope: enabled elements overlapping the range an export of the scene renders.
     internal static IReadOnlyList<string> CollectForWindow(
         Scene scene,
-        IReadOnlyList<InstalledExtensionPackage> installedPackages)
+        IReadOnlyList<InstalledExtensionPackage> installedPackages
+    )
     {
         return Capture(scene).ForWindow(installedPackages);
     }
 
     internal static IReadOnlyList<string> Describe(
         IReadOnlyList<RecoveryIncident> incidents,
-        IReadOnlyList<InstalledExtensionPackage> installedPackages)
+        IReadOnlyList<InstalledExtensionPackage> installedPackages
+    )
     {
         if (incidents.Count == 0)
         {
@@ -307,30 +341,31 @@ internal static class UnloadedObjectDiagnostics
             details.Add(InstalledExtensionPackageNotes.Describe(held));
         }
 
-        int typeNotFoundCount = incidents.Count(
-            static incident => incident.Reason == nameof(FallbackReason.TypeNotFound));
+        int typeNotFoundCount = incidents.Count(static incident =>
+            incident.Reason == nameof(FallbackReason.TypeNotFound)
+        );
         int unknownTypeNotFound = typeNotFoundCount - held.Sum(static entry => entry.Objects);
         if (unknownTypeNotFound > 0)
         {
             details.Add(
-                $"{unknownTypeNotFound} object(s) with type not found "
-                + $"(TypeNotFound: {NotFoundExplanation})");
+                $"{unknownTypeNotFound} object(s) with type not found " + $"(TypeNotFound: {NotFoundExplanation})"
+            );
         }
 
-        foreach (IGrouping<string, RecoveryIncident> group in incidents
-                     .Where(static incident => incident.Reason != nameof(FallbackReason.TypeNotFound))
-                     .GroupBy(static incident => incident.Reason, StringComparer.Ordinal))
+        foreach (
+            IGrouping<string, RecoveryIncident> group in incidents
+                .Where(static incident => incident.Reason != nameof(FallbackReason.TypeNotFound))
+                .GroupBy(static incident => incident.Reason, StringComparer.Ordinal)
+        )
         {
             details.Add(
                 group.Key == nameof(FallbackReason.DeserializationFailed)
                     ? $"{group.Count()} object(s) could not be deserialized ({nameof(FallbackReason.DeserializationFailed)})"
-                    : $"{group.Count()} object(s) could not be loaded ({group.Key})");
+                    : $"{group.Count()} object(s) could not be loaded ({group.Key})"
+            );
         }
 
-        return
-        [
-            $"The render left out {incidents.Count} object(s) Beutl could not load: {string.Join("; ", details)}."
-        ];
+        return [$"The render left out {incidents.Count} object(s) Beutl could not load: {string.Join("; ", details)}."];
     }
 
     private static void CollectElementIncidents(Scene scene, Element element, List<UnloadedIncident> incidents)
@@ -363,9 +398,7 @@ internal static class UnloadedObjectDiagnostics
     // input's value, so it says it left the holder out whenever the scene has one.
     private static void CollectInputIncidents(Scene scene, SceneInput input, List<UnloadedIncident> incidents)
     {
-        string inputName = string.IsNullOrWhiteSpace(input.Name.Value)
-            ? input.Id.Value.ToString()
-            : input.Name.Value;
+        string inputName = string.IsNullOrWhiteSpace(input.Name.Value) ? input.Id.Value.ToString() : input.Name.Value;
         IFallback[] fallbacks = CollectOwnedFallbacks(input);
         AddFallbackIncidents(scene, inputName, fallbacks, incidents);
         AddSuppressedRecoveryIncidents(scene, inputName, input, incidents);
@@ -379,8 +412,10 @@ internal static class UnloadedObjectDiagnostics
         var fallbacks = new List<IFallback>();
         CoreSerializer.Visit(owner, visit =>
         {
-            if ((visit.Value is Scene || visit.Value is EngineObject { IsEnabled.Value: false })
-                && !ReferenceEquals(visit.Value, owner))
+            if (
+                (visit.Value is Scene || visit.Value is EngineObject { IsEnabled.Value: false })
+                && !ReferenceEquals(visit.Value, owner)
+            )
             {
                 return CoreSerializationVisitAction.SkipChildren;
             }
@@ -399,8 +434,14 @@ internal static class UnloadedObjectDiagnostics
         Element element,
         UnloadedIncidentTarget allowedTargets,
         Dictionary<Scene, UnloadedObjectSceneCapture> capturedByScene,
-        Queue<(Scene Scene, UnloadedObjectSceneCapture Capture, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist,
-        List<EmbeddedSceneReference> embeddedScenes)
+        Queue<(
+            Scene Scene,
+            UnloadedObjectSceneCapture Capture,
+            List<UnloadedElement> Elements,
+            List<UnloadedIncident> SceneIncidents
+        )> worklist,
+        List<EmbeddedSceneReference> embeddedScenes
+    )
     {
         var visited = new HashSet<IHierarchical>(ReferenceEqualityComparer.Instance);
         var stack = new Stack<IHierarchical>();
@@ -434,7 +475,8 @@ internal static class UnloadedObjectDiagnostics
                     clampToDuration: false,
                     capturedByScene,
                     worklist,
-                    embeddedScenes);
+                    embeddedScenes
+                );
             }
             else if (node is SceneSound sceneSound && (allowedTargets & UnloadedIncidentTarget.Audio) != 0)
             {
@@ -448,7 +490,8 @@ internal static class UnloadedObjectDiagnostics
                     clampToDuration: true,
                     capturedByScene,
                     worklist,
-                    embeddedScenes);
+                    embeddedScenes
+                );
             }
 
             IReadOnlyList<IHierarchical> children = node.HierarchicalChildren;
@@ -468,8 +511,14 @@ internal static class UnloadedObjectDiagnostics
         UnloadedIncidentTarget target,
         bool clampToDuration,
         Dictionary<Scene, UnloadedObjectSceneCapture> capturedByScene,
-        Queue<(Scene Scene, UnloadedObjectSceneCapture Capture, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist,
-        List<EmbeddedSceneReference> embeddedScenes)
+        Queue<(
+            Scene Scene,
+            UnloadedObjectSceneCapture Capture,
+            List<UnloadedElement> Elements,
+            List<UnloadedIncident> SceneIncidents
+        )> worklist,
+        List<EmbeddedSceneReference> embeddedScenes
+    )
     {
         Scene? referenced = ResolveReferencedScene(owner, referencedProperty, elementStart);
         if (referenced is null)
@@ -487,20 +536,24 @@ internal static class UnloadedObjectDiagnostics
         }
 
         UnloadedObjectSceneCapture childCapture = GetOrEnqueueCapture(referenced, capturedByScene, worklist);
-        embeddedScenes.Add(new EmbeddedSceneReference(
-            target,
-            ownerStart,
-            offset,
-            speedRatio,
-            clampToDuration,
-            offsetProperty.Expression is not null || dynamicSpeed,
-            childCapture));
+        embeddedScenes.Add(
+            new EmbeddedSceneReference(
+                target,
+                ownerStart,
+                offset,
+                speedRatio,
+                clampToDuration,
+                offsetProperty.Expression is not null || dynamicSpeed,
+                childCapture
+            )
+        );
     }
 
     private static Scene? ResolveReferencedScene(
         EngineObject owner,
         IExpressionProperty<Scene?> property,
-        MediaTime evalTime)
+        MediaTime evalTime
+    )
     {
         if (property.Expression is null)
         {
@@ -509,14 +562,17 @@ internal static class UnloadedObjectDiagnostics
 
         if (property.Expression is IReferenceExpression { HasPropertyPath: false } reference)
         {
-            if (owner.FindHierarchicalRoot() is ICoreObject lookupRoot
-                && ReferenceScope.Find(owner, reference.ObjectId, lookupRoot) is Scene found)
+            if (
+                owner.FindHierarchicalRoot() is ICoreObject lookupRoot
+                && ReferenceScope.Find(owner, reference.ObjectId, lookupRoot) is Scene found
+            )
             {
                 return found;
             }
 
-            return owner.FindHierarchicalParent<Project>()?.Items
-                .FirstOrDefault(item => item.Id.Value == reference.ObjectId) as Scene;
+            return owner
+                    .FindHierarchicalParent<Project>()
+                    ?.Items.FirstOrDefault(item => item.Id.Value == reference.ObjectId) as Scene;
         }
 
         try
@@ -569,19 +625,16 @@ internal static class UnloadedObjectDiagnostics
         return fallback switch
         {
             Sound or AudioEffect => UnloadedIncidentTarget.Audio,
-            Drawable or FilterEffect or Transform or ClipTransition or Brush or Geometry or PathSegment
-                => UnloadedIncidentTarget.Graphics,
+            Drawable or FilterEffect or Transform or ClipTransition or Brush or Geometry or PathSegment =>
+                UnloadedIncidentTarget.Graphics,
             _ => UnloadedIncidentTarget.Both,
         };
     }
 
     private static string DescribeElementFile(Scene scene, Element element)
     {
-        return element.Uri is { IsFile: true } uri
-               && scene.Uri is { IsFile: true } sceneUri
-            ? Path.GetRelativePath(
-                Path.GetDirectoryName(sceneUri.LocalPath)!,
-                uri.LocalPath).Replace('\\', '/')
+        return element.Uri is { IsFile: true } uri && scene.Uri is { IsFile: true } sceneUri
+            ? Path.GetRelativePath(Path.GetDirectoryName(sceneUri.LocalPath)!, uri.LocalPath).Replace('\\', '/')
             : element.Name.Value;
     }
 
@@ -589,29 +642,33 @@ internal static class UnloadedObjectDiagnostics
         Scene scene,
         string elementFile,
         IFallback[] fallbacks,
-        List<UnloadedIncident> incidents)
+        List<UnloadedIncident> incidents
+    )
     {
         foreach (IFallback fallback in fallbacks)
         {
             fallback.TryGetTypeName(out string? typeName);
-            if (string.Equals(
-                    typeName,
-                    IdentityHelper.WriteDiscriminator(fallback.GetType()),
-                    StringComparison.Ordinal))
+            if (
+                string.Equals(typeName, IdentityHelper.WriteDiscriminator(fallback.GetType()), StringComparison.Ordinal)
+            )
             {
                 typeName = null;
             }
 
-            incidents.Add(new UnloadedIncident(
-                new RecoveryIncident(
-                    scene.Id.Value.ToString(),
-                    scene.Name.Value,
-                    elementFile,
-                    fallback.Reason.ToString(),
-                    typeName,
-                    fallback.ErrorMessage),
-                fallback,
-                ClassifyFallbackTarget(fallback)));
+            incidents.Add(
+                new UnloadedIncident(
+                    new RecoveryIncident(
+                        scene.Id.Value.ToString(),
+                        scene.Name.Value,
+                        elementFile,
+                        fallback.Reason.ToString(),
+                        typeName,
+                        fallback.ErrorMessage
+                    ),
+                    fallback,
+                    ClassifyFallbackTarget(fallback)
+                )
+            );
         }
     }
 
@@ -619,22 +676,30 @@ internal static class UnloadedObjectDiagnostics
         Scene scene,
         string elementFile,
         CoreObject owner,
-        List<UnloadedIncident> incidents)
+        List<UnloadedIncident> incidents
+    )
     {
-        if (owner.SuppressedStorageSource is { HasNonFallbackIncidents: true, RecoveryIncidents: { Length: > 0 } source })
+        if (
+            owner.SuppressedStorageSource is
+            { HasNonFallbackIncidents: true, RecoveryIncidents: { Length: > 0 } source }
+        )
         {
             foreach (SuppressedRecoveryIncident recoveryIncident in source)
             {
-                incidents.Add(new UnloadedIncident(
-                    new RecoveryIncident(
-                        scene.Id.Value.ToString(),
-                        scene.Name.Value,
-                        elementFile,
-                        recoveryIncident.Reason,
-                        recoveryIncident.TypeName,
-                        recoveryIncident.Message),
-                    recoveryIncident,
-                    UnloadedIncidentTarget.Both));
+                incidents.Add(
+                    new UnloadedIncident(
+                        new RecoveryIncident(
+                            scene.Id.Value.ToString(),
+                            scene.Name.Value,
+                            elementFile,
+                            recoveryIncident.Reason,
+                            recoveryIncident.TypeName,
+                            recoveryIncident.Message
+                        ),
+                        recoveryIncident,
+                        UnloadedIncidentTarget.Both
+                    )
+                );
             }
         }
     }
@@ -655,7 +720,8 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime Start,
         MediaTime End,
         int Depth,
-        BlockedSceneConstraint[]? BlockedBy);
+        BlockedSceneConstraint[]? BlockedBy
+    );
 
     private readonly MediaTime _sceneStart;
     private readonly MediaTime _sceneDuration;
@@ -670,7 +736,8 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime sceneDuration,
         TimeRange exportRange,
         IReadOnlyList<UnloadedElement> elements,
-        IReadOnlyList<UnloadedIncident> sceneIncidents)
+        IReadOnlyList<UnloadedIncident> sceneIncidents
+    )
     {
         _sceneStart = sceneStart;
         _sceneDuration = sceneDuration;
@@ -692,8 +759,7 @@ internal sealed class UnloadedObjectSceneCapture
         (_capturedWindowStart, _capturedWindowEnd) = ComputeCapturedWindow();
     }
 
-    internal (MediaTime Start, MediaTime End) CapturedWindow()
-        => (_capturedWindowStart, _capturedWindowEnd);
+    internal (MediaTime Start, MediaTime End) CapturedWindow() => (_capturedWindowStart, _capturedWindowEnd);
 
     private (MediaTime Start, MediaTime End) ComputeCapturedWindow()
     {
@@ -714,9 +780,8 @@ internal sealed class UnloadedObjectSceneCapture
             return (start, end);
         }
 
-        MediaTime fallbackEnd = _sceneDuration > MediaTime.Zero
-            ? _sceneStart + _sceneDuration
-            : _sceneStart + new MediaTime(1);
+        MediaTime fallbackEnd =
+            _sceneDuration > MediaTime.Zero ? _sceneStart + _sceneDuration : _sceneStart + new MediaTime(1);
         return (_sceneStart, fallbackEnd > _sceneStart ? fallbackEnd : _sceneStart + new MediaTime(1));
 
         void Include(TimeRange? range)
@@ -748,19 +813,29 @@ internal sealed class UnloadedObjectSceneCapture
 
     internal IReadOnlyList<string> ForTime(
         MediaTime relativeTime,
-        IReadOnlyList<InstalledExtensionPackage> installedPackages)
+        IReadOnlyList<InstalledExtensionPackage> installedPackages
+    )
     {
         var incidents = new List<UnloadedIncident>();
         var path = new List<UnloadedObjectSceneCapture> { this };
-        var visited = new Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>>();
-        var visitedWindows = new Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>>();
+        var visited =
+            new Dictionary<
+                (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+                List<VisitedTimeEntry>
+            >();
+        var visitedWindows =
+            new Dictionary<
+                (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+                List<VisitedWindowEntry>
+            >();
         CollectForTimeInto(relativeTime, UnloadedIncidentTarget.Graphics, path, visited, visitedWindows, incidents);
         return UnloadedObjectDiagnostics.Describe(SelectDistinct(incidents), installedPackages);
     }
 
     internal IReadOnlyList<string> ForTimes(
         IEnumerable<MediaTime> relativeTimes,
-        IReadOnlyList<InstalledExtensionPackage> installedPackages)
+        IReadOnlyList<InstalledExtensionPackage> installedPackages
+    )
     {
         MediaTime[] times = relativeTimes as MediaTime[] ?? relativeTimes.ToArray();
         var incidents = new List<UnloadedIncident>();
@@ -771,11 +846,26 @@ internal sealed class UnloadedObjectSceneCapture
         else
         {
             var path = new List<UnloadedObjectSceneCapture> { this };
-            var visited = new Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>>();
-            var visitedWindows = new Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>>();
+            var visited =
+                new Dictionary<
+                    (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+                    List<VisitedTimeEntry>
+                >();
+            var visitedWindows =
+                new Dictionary<
+                    (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+                    List<VisitedWindowEntry>
+                >();
             foreach (MediaTime relativeTime in times)
             {
-                CollectForTimeInto(relativeTime, UnloadedIncidentTarget.Graphics, path, visited, visitedWindows, incidents);
+                CollectForTimeInto(
+                    relativeTime,
+                    UnloadedIncidentTarget.Graphics,
+                    path,
+                    visited,
+                    visitedWindows,
+                    incidents
+                );
             }
         }
 
@@ -786,8 +876,16 @@ internal sealed class UnloadedObjectSceneCapture
     {
         var incidents = new List<UnloadedIncident>();
         var path = new List<UnloadedObjectSceneCapture> { this };
-        var visitedWindows = new Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>>();
-        var visitedTimes = new Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>>();
+        var visitedWindows =
+            new Dictionary<
+                (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+                List<VisitedWindowEntry>
+            >();
+        var visitedTimes =
+            new Dictionary<
+                (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+                List<VisitedTimeEntry>
+            >();
         CollectForWindowInto(
             _exportRange.Start,
             _exportRange.End,
@@ -795,7 +893,8 @@ internal sealed class UnloadedObjectSceneCapture
             path,
             visitedWindows,
             visitedTimes,
-            incidents);
+            incidents
+        );
         return UnloadedObjectDiagnostics.Describe(SelectDistinct(incidents), installedPackages);
     }
 
@@ -804,7 +903,8 @@ internal sealed class UnloadedObjectSceneCapture
     private static bool CanEnter(
         UnloadedObjectSceneCapture candidate,
         List<UnloadedObjectSceneCapture> path,
-        out bool blockedByCycle)
+        out bool blockedByCycle
+    )
     {
         blockedByCycle = false;
         if (path.Count >= MaxSceneNestingDepth)
@@ -843,9 +943,7 @@ internal sealed class UnloadedObjectSceneCapture
         return count;
     }
 
-    private static bool IsBlockedByCovered(
-        BlockedSceneConstraint[]? blockedBy,
-        List<UnloadedObjectSceneCapture> path)
+    private static bool IsBlockedByCovered(BlockedSceneConstraint[]? blockedBy, List<UnloadedObjectSceneCapture> path)
     {
         if (blockedBy is null)
         {
@@ -865,7 +963,8 @@ internal sealed class UnloadedObjectSceneCapture
 
     private static BlockedSceneConstraint[]? BuildBlockedConstraints(
         HashSet<UnloadedObjectSceneCapture>? childBlocked,
-        List<UnloadedObjectSceneCapture> path)
+        List<UnloadedObjectSceneCapture> path
+    )
     {
         if (childBlocked is null || childBlocked.Count == 0)
         {
@@ -888,7 +987,8 @@ internal sealed class UnloadedObjectSceneCapture
 
     private static void AddBlockedScene(
         ref HashSet<UnloadedObjectSceneCapture>? blockedScenes,
-        UnloadedObjectSceneCapture scene)
+        UnloadedObjectSceneCapture scene
+    )
     {
         blockedScenes ??= new HashSet<UnloadedObjectSceneCapture>(ReferenceEqualityComparer.Instance);
         blockedScenes.Add(scene);
@@ -896,7 +996,8 @@ internal sealed class UnloadedObjectSceneCapture
 
     private static void MergeBlockedConstraints(
         ref HashSet<UnloadedObjectSceneCapture>? blockedScenes,
-        BlockedSceneConstraint[]? constraints)
+        BlockedSceneConstraint[]? constraints
+    )
     {
         if (constraints is null)
         {
@@ -914,33 +1015,43 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime relativeTime,
         UnloadedIncidentTarget requestedTargets,
         List<UnloadedObjectSceneCapture> path,
-        Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>> visited,
-        Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>> visitedWindows,
-        List<UnloadedIncident> sink)
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+            List<VisitedTimeEntry>
+        > visited,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+            List<VisitedWindowEntry>
+        > visitedWindows,
+        List<UnloadedIncident> sink
+    )
     {
         MediaTime renderTime = relativeTime + _sceneStart;
-        HashSet<int>? activeMatteLayers = (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
-            ? MatteGraph?.ResolveActiveMatteLayersAt(renderTime)
-            : null;
+        HashSet<int>? activeMatteLayers =
+            (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+                ? MatteGraph?.ResolveActiveMatteLayersAt(renderTime)
+                : null;
         HashSet<UnloadedObjectSceneCapture>? blockedScenes = null;
         foreach (UnloadedElement element in _elements)
         {
             UnloadedIncidentTarget activeTargets = element.AllowedTargets & requestedTargets;
-            if ((requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+            if (
+                (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
                 && element.CanSupplyMatteGraphics
-                && activeMatteLayers?.Contains(element.ZIndex) == true)
+                && activeMatteLayers?.Contains(element.ZIndex) == true
+            )
             {
                 activeTargets |= UnloadedIncidentTarget.Graphics;
             }
 
-            bool hiddenStartTransition = (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+            bool hiddenStartTransition =
+                (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
                 && element.HiddenStartTransitionRegion?.Contains(renderTime) == true;
-            bool hiddenEndTransition = (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+            bool hiddenEndTransition =
+                (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
                 && element.HiddenEndTransitionRegion?.Contains(renderTime) == true;
 
-            if (activeTargets == UnloadedIncidentTarget.None
-                && !hiddenStartTransition
-                && !hiddenEndTransition)
+            if (activeTargets == UnloadedIncidentTarget.None && !hiddenStartTransition && !hiddenEndTransition)
             {
                 continue;
             }
@@ -953,25 +1064,30 @@ internal sealed class UnloadedObjectSceneCapture
                 if (element.Range.Contains(renderTime))
                 {
                     effectiveTargets = activeTargets;
-                    evalTime = (activeTargets & UnloadedIncidentTarget.Graphics) != 0
+                    evalTime =
+                        (activeTargets & UnloadedIncidentTarget.Graphics) != 0
                         && element.TransitionEndRegion is { } activeEnd
                         && activeEnd.Contains(renderTime)
                         && renderTime > element.LastFrameTime
-                        ? element.LastFrameTime
-                        : renderTime;
+                            ? element.LastFrameTime
+                            : renderTime;
                     activeAtTime = true;
                 }
-                else if ((activeTargets & UnloadedIncidentTarget.Graphics) != 0
+                else if (
+                    (activeTargets & UnloadedIncidentTarget.Graphics) != 0
                     && element.TransitionStartRegion is { } trStart
-                    && trStart.Contains(renderTime))
+                    && trStart.Contains(renderTime)
+                )
                 {
                     effectiveTargets = UnloadedIncidentTarget.Graphics;
                     evalTime = element.Range.Start;
                     activeAtTime = true;
                 }
-                else if ((activeTargets & UnloadedIncidentTarget.Graphics) != 0
+                else if (
+                    (activeTargets & UnloadedIncidentTarget.Graphics) != 0
                     && element.TransitionEndRegion is { } trEnd
-                    && trEnd.Contains(renderTime))
+                    && trEnd.Contains(renderTime)
+                )
                 {
                     effectiveTargets = UnloadedIncidentTarget.Graphics;
                     evalTime = element.LastFrameTime;
@@ -1008,16 +1124,20 @@ internal sealed class UnloadedObjectSceneCapture
                                     visitedWindows,
                                     visited,
                                     sink,
-                                    ref blockedScenes);
+                                    ref blockedScenes
+                                );
                             }
                             continue;
                         }
 
-                        if (!TryMapRelativeTime(
+                        if (
+                            !TryMapRelativeTime(
                                 evalTime,
                                 embed.OwnerStart,
                                 embed.OffsetPosition,
-                                out MediaTime childRelativeTime))
+                                out MediaTime childRelativeTime
+                            )
+                        )
                         {
                             continue;
                         }
@@ -1029,7 +1149,8 @@ internal sealed class UnloadedObjectSceneCapture
                             visited,
                             visitedWindows,
                             sink,
-                            ref blockedScenes);
+                            ref blockedScenes
+                        );
                     }
                 }
             }
@@ -1053,10 +1174,17 @@ internal sealed class UnloadedObjectSceneCapture
         EmbeddedSceneReference embed,
         MediaTime childRelativeTime,
         List<UnloadedObjectSceneCapture> path,
-        Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>> visitedTimes,
-        Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>> visitedWindows,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+            List<VisitedTimeEntry>
+        > visitedTimes,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+            List<VisitedWindowEntry>
+        > visitedWindows,
         List<UnloadedIncident> sink,
-        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes)
+        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes
+    )
     {
         if (!CanEnter(embed.Scene, path, out bool blockedByCycle))
         {
@@ -1092,7 +1220,8 @@ internal sealed class UnloadedObjectSceneCapture
                 path,
                 visitedTimes,
                 visitedWindows,
-                sink);
+                sink
+            );
         }
         finally
         {
@@ -1119,9 +1248,16 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime windowEnd,
         UnloadedIncidentTarget requestedTargets,
         List<UnloadedObjectSceneCapture> path,
-        Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>> visitedWindows,
-        Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>> visitedTimes,
-        List<UnloadedIncident> sink)
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+            List<VisitedWindowEntry>
+        > visitedWindows,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+            List<VisitedTimeEntry>
+        > visitedTimes,
+        List<UnloadedIncident> sink
+    )
     {
         if (windowEnd <= windowStart)
         {
@@ -1129,9 +1265,10 @@ internal sealed class UnloadedObjectSceneCapture
         }
 
         HashSet<UnloadedObjectSceneCapture>? blockedScenes = null;
-        Dictionary<int, List<TimeRange>>? activeMatteWindows = (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
-            ? MatteGraph?.ResolveActiveMatteWindows(windowStart, windowEnd)
-            : null;
+        Dictionary<int, List<TimeRange>>? activeMatteWindows =
+            (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+                ? MatteGraph?.ResolveActiveMatteWindows(windowStart, windowEnd)
+                : null;
         foreach (UnloadedElement element in _elements)
         {
             UnloadedIncidentTarget activeTargets = element.AllowedTargets & requestedTargets;
@@ -1146,29 +1283,36 @@ internal sealed class UnloadedObjectSceneCapture
                     visitedWindows,
                     visitedTimes,
                     sink,
-                    ref blockedScenes);
+                    ref blockedScenes
+                );
             }
 
             if ((requestedTargets & UnloadedIncidentTarget.Graphics) != 0)
             {
-                if (element.HiddenStartTransitionRegion is { } hiddenStart
+                if (
+                    element.HiddenStartTransitionRegion is { } hiddenStart
                     && hiddenStart.End > windowStart
-                    && hiddenStart.Start < windowEnd)
+                    && hiddenStart.Start < windowEnd
+                )
                 {
                     AddTransitionIncidents(element.Incidents, UnloadedTransitionIncident.Start, sink);
                 }
 
-                if (element.HiddenEndTransitionRegion is { } hiddenEnd
+                if (
+                    element.HiddenEndTransitionRegion is { } hiddenEnd
                     && hiddenEnd.End > windowStart
-                    && hiddenEnd.Start < windowEnd)
+                    && hiddenEnd.Start < windowEnd
+                )
                 {
                     AddTransitionIncidents(element.Incidents, UnloadedTransitionIncident.End, sink);
                 }
             }
 
-            if ((requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+            if (
+                (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
                 && element.CanSupplyMatteGraphics
-                && activeMatteWindows?.TryGetValue(element.ZIndex, out List<TimeRange>? layerWindows) == true)
+                && activeMatteWindows?.TryGetValue(element.ZIndex, out List<TimeRange>? layerWindows) == true
+            )
             {
                 foreach (TimeRange matteWindow in layerWindows)
                 {
@@ -1181,7 +1325,8 @@ internal sealed class UnloadedObjectSceneCapture
                         visitedWindows,
                         visitedTimes,
                         sink,
-                        ref blockedScenes);
+                        ref blockedScenes
+                    );
                 }
             }
         }
@@ -1196,10 +1341,17 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime windowEnd,
         UnloadedIncidentTarget activeTargets,
         List<UnloadedObjectSceneCapture> path,
-        Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>> visitedWindows,
-        Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>> visitedTimes,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+            List<VisitedWindowEntry>
+        > visitedWindows,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+            List<VisitedTimeEntry>
+        > visitedTimes,
         List<UnloadedIncident> sink,
-        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes)
+        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes
+    )
     {
         if (element.Range.Duration <= MediaTime.Zero)
         {
@@ -1224,7 +1376,8 @@ internal sealed class UnloadedObjectSceneCapture
                     visitedWindows,
                     visitedTimes,
                     sink,
-                    ref blockedScenes);
+                    ref blockedScenes
+                );
             }
 
             UnloadedIncidentTarget graphicsTargets = activeTargets & UnloadedIncidentTarget.Graphics;
@@ -1244,7 +1397,8 @@ internal sealed class UnloadedObjectSceneCapture
                             visitedWindows,
                             visitedTimes,
                             sink,
-                            ref blockedScenes);
+                            ref blockedScenes
+                        );
                     }
 
                     MediaTime afterStart = activeStart > hold.End ? activeStart : hold.End;
@@ -1259,7 +1413,8 @@ internal sealed class UnloadedObjectSceneCapture
                             visitedWindows,
                             visitedTimes,
                             sink,
-                            ref blockedScenes);
+                            ref blockedScenes
+                        );
                     }
                 }
                 else
@@ -1273,16 +1428,15 @@ internal sealed class UnloadedObjectSceneCapture
                         visitedWindows,
                         visitedTimes,
                         sink,
-                        ref blockedScenes);
+                        ref blockedScenes
+                    );
                 }
             }
         }
 
         if ((activeTargets & UnloadedIncidentTarget.Graphics) != 0)
         {
-            if (element.TransitionStartRegion is { } trStart
-                && trStart.End > windowStart
-                && trStart.Start < windowEnd)
+            if (element.TransitionStartRegion is { } trStart && trStart.End > windowStart && trStart.Start < windowEnd)
             {
                 AddMatchingIncidents(element.Incidents, UnloadedIncidentTarget.Graphics, sink);
                 CollectEmbeddedAtTime(
@@ -1293,12 +1447,11 @@ internal sealed class UnloadedObjectSceneCapture
                     visitedWindows,
                     visitedTimes,
                     sink,
-                    ref blockedScenes);
+                    ref blockedScenes
+                );
             }
 
-            if (element.TransitionEndRegion is { } trEnd
-                && trEnd.End > windowStart
-                && trEnd.Start < windowEnd)
+            if (element.TransitionEndRegion is { } trEnd && trEnd.End > windowStart && trEnd.Start < windowEnd)
             {
                 AddMatchingIncidents(element.Incidents, UnloadedIncidentTarget.Graphics, sink);
                 CollectEmbeddedAtTime(
@@ -1309,7 +1462,8 @@ internal sealed class UnloadedObjectSceneCapture
                     visitedWindows,
                     visitedTimes,
                     sink,
-                    ref blockedScenes);
+                    ref blockedScenes
+                );
             }
         }
     }
@@ -1319,10 +1473,17 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime evalTime,
         UnloadedIncidentTarget activeTargets,
         List<UnloadedObjectSceneCapture> path,
-        Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>> visitedWindows,
-        Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>> visitedTimes,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+            List<VisitedWindowEntry>
+        > visitedWindows,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+            List<VisitedTimeEntry>
+        > visitedTimes,
         List<UnloadedIncident> sink,
-        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes)
+        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes
+    )
     {
         foreach (EmbeddedSceneReference embed in embeddedScenes)
         {
@@ -1344,28 +1505,18 @@ internal sealed class UnloadedObjectSceneCapture
                         visitedWindows,
                         visitedTimes,
                         sink,
-                        ref blockedScenes);
+                        ref blockedScenes
+                    );
                 }
                 continue;
             }
 
-            if (!TryMapRelativeTime(
-                    evalTime,
-                    embed.OwnerStart,
-                    embed.OffsetPosition,
-                    out MediaTime childRelativeTime))
+            if (!TryMapRelativeTime(evalTime, embed.OwnerStart, embed.OffsetPosition, out MediaTime childRelativeTime))
             {
                 continue;
             }
 
-            EnterEmbeddedAtTime(
-                embed,
-                childRelativeTime,
-                path,
-                visitedTimes,
-                visitedWindows,
-                sink,
-                ref blockedScenes);
+            EnterEmbeddedAtTime(embed, childRelativeTime, path, visitedTimes, visitedWindows, sink, ref blockedScenes);
         }
     }
 
@@ -1375,10 +1526,17 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime activeEnd,
         UnloadedIncidentTarget activeTargets,
         List<UnloadedObjectSceneCapture> path,
-        Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>> visitedWindows,
-        Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>> visitedTimes,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+            List<VisitedWindowEntry>
+        > visitedWindows,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+            List<VisitedTimeEntry>
+        > visitedTimes,
         List<UnloadedIncident> sink,
-        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes)
+        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes
+    )
     {
         foreach (EmbeddedSceneReference embed in embeddedScenes)
         {
@@ -1400,7 +1558,8 @@ internal sealed class UnloadedObjectSceneCapture
                         visitedWindows,
                         visitedTimes,
                         sink,
-                        ref blockedScenes);
+                        ref blockedScenes
+                    );
                 }
                 continue;
             }
@@ -1418,7 +1577,8 @@ internal sealed class UnloadedObjectSceneCapture
                 visitedWindows,
                 visitedTimes,
                 sink,
-                ref blockedScenes);
+                ref blockedScenes
+            );
         }
     }
 
@@ -1427,10 +1587,17 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime childStart,
         MediaTime childEnd,
         List<UnloadedObjectSceneCapture> path,
-        Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>> visitedWindows,
-        Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>> visitedTimes,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target),
+            List<VisitedWindowEntry>
+        > visitedWindows,
+        Dictionary<
+            (UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target),
+            List<VisitedTimeEntry>
+        > visitedTimes,
         List<UnloadedIncident> sink,
-        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes)
+        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes
+    )
     {
         if (!CanEnter(embed.Scene, path, out bool blockedByCycle))
         {
@@ -1448,10 +1615,12 @@ internal sealed class UnloadedObjectSceneCapture
         {
             foreach (VisitedWindowEntry range in ranges)
             {
-                if (range.Start <= childStart
+                if (
+                    range.Start <= childStart
                     && range.End >= childEnd
                     && range.Depth <= entryDepth
-                    && IsBlockedByCovered(range.BlockedBy, path))
+                    && IsBlockedByCovered(range.BlockedBy, path)
+                )
                 {
                     MergeBlockedConstraints(ref blockedScenes, range.BlockedBy);
                     return;
@@ -1470,7 +1639,8 @@ internal sealed class UnloadedObjectSceneCapture
                 path,
                 visitedWindows,
                 visitedTimes,
-                sink);
+                sink
+            );
         }
         finally
         {
@@ -1515,7 +1685,8 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime evalTime,
         MediaTime ownerStart,
         MediaTime offset,
-        out MediaTime result)
+        out MediaTime result
+    )
     {
         Int128 flicks = (Int128)evalTime.Flicks - ownerStart.Flicks + offset.Flicks;
         if (flicks < long.MinValue || flicks > long.MaxValue)
@@ -1533,13 +1704,16 @@ internal sealed class UnloadedObjectSceneCapture
         MediaTime activeStart,
         MediaTime activeEnd,
         out MediaTime childStart,
-        out MediaTime childEnd)
+        out MediaTime childEnd
+    )
     {
         if (embed.SpeedRatio == 1.0)
         {
             Int128 sceneStartFlicks = embed.Scene.SceneStart.Flicks;
-            Int128 startFlicks = sceneStartFlicks + ((Int128)activeStart.Flicks - embed.OwnerStart.Flicks) + embed.OffsetPosition.Flicks;
-            Int128 endFlicks = sceneStartFlicks + ((Int128)activeEnd.Flicks - embed.OwnerStart.Flicks) + embed.OffsetPosition.Flicks;
+            Int128 startFlicks =
+                sceneStartFlicks + ((Int128)activeStart.Flicks - embed.OwnerStart.Flicks) + embed.OffsetPosition.Flicks;
+            Int128 endFlicks =
+                sceneStartFlicks + ((Int128)activeEnd.Flicks - embed.OwnerStart.Flicks) + embed.OffsetPosition.Flicks;
             if (embed.ClampToDuration)
             {
                 Int128 sceneEndFlicks = sceneStartFlicks + embed.Scene.SceneDuration.Flicks;
@@ -1567,7 +1741,8 @@ internal sealed class UnloadedObjectSceneCapture
         }
 
         double sceneStartSec = embed.Scene.SceneStart.ToSeconds();
-        double localStartSec = ((double)((Int128)activeStart.Flicks - embed.OwnerStart.Flicks)) / MediaTime.FlicksPerSecond;
+        double localStartSec =
+            ((double)((Int128)activeStart.Flicks - embed.OwnerStart.Flicks)) / MediaTime.FlicksPerSecond;
         double localEndSec = ((double)((Int128)activeEnd.Flicks - embed.OwnerStart.Flicks)) / MediaTime.FlicksPerSecond;
         double offsetSec = embed.OffsetPosition.ToSeconds();
         double childStartSec = sceneStartSec + localStartSec * embed.SpeedRatio + offsetSec;
@@ -1586,12 +1761,14 @@ internal sealed class UnloadedObjectSceneCapture
             }
         }
 
-        if (!double.IsFinite(childStartSec)
+        if (
+            !double.IsFinite(childStartSec)
             || !double.IsFinite(childEndSec)
             || childEndSec <= childStartSec
             || !TryFromSeconds(childStartSec, out childStart)
             || !TryFromSeconds(childEndSec, out childEnd)
-            || childEnd <= childStart)
+            || childEnd <= childStart
+        )
         {
             childStart = default;
             childEnd = default;
@@ -1604,7 +1781,8 @@ internal sealed class UnloadedObjectSceneCapture
     private static void AddMatchingIncidents(
         UnloadedIncident[] incidents,
         UnloadedIncidentTarget activeTargets,
-        List<UnloadedIncident> sink)
+        List<UnloadedIncident> sink
+    )
     {
         foreach (UnloadedIncident incident in incidents)
         {
@@ -1618,12 +1796,15 @@ internal sealed class UnloadedObjectSceneCapture
     private static void AddTransitionIncidents(
         UnloadedIncident[] incidents,
         UnloadedTransitionIncident side,
-        List<UnloadedIncident> sink)
+        List<UnloadedIncident> sink
+    )
     {
         foreach (UnloadedIncident incident in incidents)
         {
-            if ((incident.Transition & side) != UnloadedTransitionIncident.None
-                && (incident.Target & UnloadedIncidentTarget.Graphics) != UnloadedIncidentTarget.None)
+            if (
+                (incident.Transition & side) != UnloadedTransitionIncident.None
+                && (incident.Target & UnloadedIncidentTarget.Graphics) != UnloadedIncidentTarget.None
+            )
             {
                 sink.Add(incident);
             }
@@ -1646,10 +1827,7 @@ internal sealed class UnloadedObjectSceneCapture
     }
 }
 
-internal sealed record UnloadedIncident(
-    RecoveryIncident Incident,
-    object Source,
-    UnloadedIncidentTarget Target)
+internal sealed record UnloadedIncident(RecoveryIncident Incident, object Source, UnloadedIncidentTarget Target)
 {
     public UnloadedTransitionIncident Transition { get; init; }
 }
@@ -1670,18 +1848,20 @@ internal sealed record EmbeddedSceneReference(
     double SpeedRatio,
     bool ClampToDuration,
     bool DynamicTiming,
-    UnloadedObjectSceneCapture Scene);
+    UnloadedObjectSceneCapture Scene
+);
 
 internal sealed record MatteClipInfo(
     int ZIndex,
     TimeRange Range,
     TimeRange? TransitionStartRegion,
-    TimeRange? TransitionEndRegion)
+    TimeRange? TransitionEndRegion
+)
 {
-    public bool CoversTime(MediaTime time)
-        => Range.Contains(time)
-            || TransitionStartRegion?.Contains(time) == true
-            || TransitionEndRegion?.Contains(time) == true;
+    public bool CoversTime(MediaTime time) =>
+        Range.Contains(time)
+        || TransitionStartRegion?.Contains(time) == true
+        || TransitionEndRegion?.Contains(time) == true;
 }
 
 internal sealed record MatteConsumerInfo(
@@ -1692,17 +1872,16 @@ internal sealed record MatteConsumerInfo(
     bool VisibleInOutput,
     bool SkippedBySolo,
     MatteSourceKind SourceKind,
-    int? SourceZIndex)
+    int? SourceZIndex
+)
 {
-    public bool IsActiveAt(MediaTime time)
-        => Range.Contains(time)
-            || TransitionStartRegion?.Contains(time) == true
-            || TransitionEndRegion?.Contains(time) == true;
+    public bool IsActiveAt(MediaTime time) =>
+        Range.Contains(time)
+        || TransitionStartRegion?.Contains(time) == true
+        || TransitionEndRegion?.Contains(time) == true;
 }
 
-internal sealed class CapturedMatteGraph(
-    IReadOnlyList<MatteClipInfo> clips,
-    IReadOnlyList<MatteConsumerInfo> consumers)
+internal sealed class CapturedMatteGraph(IReadOnlyList<MatteClipInfo> clips, IReadOnlyList<MatteConsumerInfo> consumers)
 {
     public HashSet<int>? ResolveActiveMatteLayersAt(MediaTime time)
     {
@@ -1756,7 +1935,8 @@ internal sealed class CapturedMatteGraph(
         MediaTime Time,
         bool IsStart,
         int? ClipZIndex,
-        MatteConsumerInfo? Consumer);
+        MatteConsumerInfo? Consumer
+    );
 
     public Dictionary<int, List<TimeRange>>? ResolveActiveMatteWindows(MediaTime windowStart, MediaTime windowEnd)
     {
@@ -1842,7 +2022,12 @@ internal sealed class CapturedMatteGraph(
                         consumerRefCounts[consumer] = count;
                         if (count == 1)
                         {
-                            if (!activeConsumersByLayer.TryGetValue(consumer.ZIndex, out HashSet<MatteConsumerInfo>? byLayer))
+                            if (
+                                !activeConsumersByLayer.TryGetValue(
+                                    consumer.ZIndex,
+                                    out HashSet<MatteConsumerInfo>? byLayer
+                                )
+                            )
                             {
                                 byLayer = new HashSet<MatteConsumerInfo>(ReferenceEqualityComparer.Instance);
                                 activeConsumersByLayer[consumer.ZIndex] = byLayer;
@@ -1862,7 +2047,12 @@ internal sealed class CapturedMatteGraph(
                         {
                             consumerRefCounts.Remove(consumer);
                             activeRootConsumers.Remove(consumer);
-                            if (activeConsumersByLayer.TryGetValue(consumer.ZIndex, out HashSet<MatteConsumerInfo>? byLayer))
+                            if (
+                                activeConsumersByLayer.TryGetValue(
+                                    consumer.ZIndex,
+                                    out HashSet<MatteConsumerInfo>? byLayer
+                                )
+                            )
                             {
                                 byLayer.Remove(consumer);
                                 if (byLayer.Count == 0)
@@ -1907,9 +2097,11 @@ internal sealed class CapturedMatteGraph(
                     MatteSourceKind.Below => FindNearestActiveLayer(activeClipLayers, consumer.ZIndex, above: false),
                     _ => null,
                 };
-                if (targetZ is { } z
+                if (
+                    targetZ is { } z
                     && activeMatteLayers.Add(z)
-                    && activeConsumersByLayer.TryGetValue(z, out HashSet<MatteConsumerInfo>? chainedSet))
+                    && activeConsumersByLayer.TryGetValue(z, out HashSet<MatteConsumerInfo>? chainedSet)
+                )
                 {
                     foreach (MatteConsumerInfo chained in chainedSet)
                     {
@@ -2003,7 +2195,8 @@ internal sealed class CapturedMatteGraph(
         int zIndex,
         TimeRange? range,
         MediaTime windowStart,
-        MediaTime windowEnd)
+        MediaTime windowEnd
+    )
     {
         if (range is not { } r)
         {
@@ -2026,7 +2219,8 @@ internal sealed class CapturedMatteGraph(
         MatteConsumerInfo consumer,
         TimeRange? range,
         MediaTime windowStart,
-        MediaTime windowEnd)
+        MediaTime windowEnd
+    )
     {
         if (range is not { } r)
         {
@@ -2056,4 +2250,5 @@ internal sealed record UnloadedElement(
     int ZIndex = 0,
     bool CanSupplyMatteGraphics = false,
     TimeRange? HiddenStartTransitionRegion = null,
-    TimeRange? HiddenEndTransitionRegion = null);
+    TimeRange? HiddenEndTransitionRegion = null
+);

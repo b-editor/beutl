@@ -60,7 +60,10 @@ internal sealed class FakeSettingsSyncPackages(HashSet<string> library) : ISetti
         }
     }
 
-    public async Task<IReadOnlyCollection<string>> GetLibraryAsync(string accountId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyCollection<string>> GetLibraryAsync(
+        string accountId,
+        CancellationToken cancellationToken
+    )
     {
         Interlocked.Increment(ref _libraryRequests);
         if (BeforeLibraryAnswers is { } hold)

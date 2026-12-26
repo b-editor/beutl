@@ -18,7 +18,9 @@ public sealed class RuntimeEffectExtensionsTests
     [Test]
     public void A_shader_keeps_drawing_its_uniforms_after_the_copy_is_disposed()
     {
-        using SKRuntimeEffect effect = CreateShaderEffect("uniform half4 color; half4 main(float2 p) { return color; }");
+        using SKRuntimeEffect effect = CreateShaderEffect(
+            "uniform half4 color; half4 main(float2 p) { return color; }"
+        );
         SKShader shader;
         using (var uniforms = new SKRuntimeEffectUniforms(effect))
         {
@@ -39,7 +41,8 @@ public sealed class RuntimeEffectExtensionsTests
     public void A_shader_samples_its_children()
     {
         using SKRuntimeEffect effect = CreateShaderEffect(
-            "uniform shader src; uniform half scale; half4 main(float2 p) { half4 c = src.eval(p); return half4(c.rgb * scale, c.a); }");
+            "uniform shader src; uniform half scale; half4 main(float2 p) { half4 c = src.eval(p); return half4(c.rgb * scale, c.a); }"
+        );
         using SKShader child = SKShader.CreateColor(new SKColor(200, 100, 50));
         using var uniforms = new SKRuntimeEffectUniforms(effect);
         using var children = new SKRuntimeEffectChildren(effect);
@@ -55,9 +58,9 @@ public sealed class RuntimeEffectExtensionsTests
     public void A_color_filter_applies_its_uniforms()
     {
         using SKRuntimeEffect effect = SKRuntimeEffect.CreateColorFilter(
-                                           "uniform half scale; half4 main(half4 c) { return half4(c.rgb * scale, c.a); }",
-                                           out string? errors)
-                                       ?? throw new InvalidOperationException(errors);
+            "uniform half scale; half4 main(half4 c) { return half4(c.rgb * scale, c.a); }",
+            out string? errors
+        ) ?? throw new InvalidOperationException(errors);
         using var uniforms = new SKRuntimeEffectUniforms(effect);
         uniforms["scale"] = 0.5f;
 
@@ -96,7 +99,11 @@ public sealed class RuntimeEffectExtensionsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(left, Is.GreaterThanOrEqualTo(Count * 9 / 10), "The counter missed the copies SkiaSharp leaves.");
+            Assert.That(
+                left,
+                Is.GreaterThanOrEqualTo(Count * 9 / 10),
+                "The counter missed the copies SkiaSharp leaves."
+            );
             Assert.That(made, Is.LessThan(Count / 10));
         });
     }
@@ -114,7 +121,11 @@ public sealed class RuntimeEffectExtensionsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(left, Is.GreaterThanOrEqualTo(Count * 9 / 10), "The counter missed the copies SkiaSharp leaves.");
+            Assert.That(
+                left,
+                Is.GreaterThanOrEqualTo(Count * 9 / 10),
+                "The counter missed the copies SkiaSharp leaves."
+            );
             Assert.That(drawn, Is.LessThan(Count / 10));
         });
     }
@@ -123,10 +134,12 @@ public sealed class RuntimeEffectExtensionsTests
     private static void MakeShadersAndColorFilters(int count)
     {
         using SKRuntimeEffect shaderEffect = CreateShaderEffect(
-            "uniform shader src; uniform half scale; half4 main(float2 p) { return src.eval(p) * scale; }");
+            "uniform shader src; uniform half scale; half4 main(float2 p) { return src.eval(p) * scale; }"
+        );
         using SKRuntimeEffect filterEffect = SKRuntimeEffect.CreateColorFilter(
-                                                 "uniform half scale; half4 main(half4 c) { return c * scale; }", out string? errors)
-                                             ?? throw new InvalidOperationException(errors);
+            "uniform half scale; half4 main(half4 c) { return c * scale; }",
+            out string? errors
+        ) ?? throw new InvalidOperationException(errors);
         using SKShader child = SKShader.CreateColor(SKColors.Gray);
         using var shaderUniforms = new SKRuntimeEffectUniforms(shaderEffect);
         using var children = new SKRuntimeEffectChildren(shaderEffect);
@@ -156,8 +169,8 @@ public sealed class RuntimeEffectExtensionsTests
         }
     }
 
-    private static SKRuntimeEffect CreateShaderEffect(string source)
-        => SKRuntimeEffect.CreateShader(source, out string? errors) ?? throw new InvalidOperationException(errors);
+    private static SKRuntimeEffect CreateShaderEffect(string source) =>
+        SKRuntimeEffect.CreateShader(source, out string? errors) ?? throw new InvalidOperationException(errors);
 
     private static SKColor Draw(Action<SKPaint> configure)
     {
@@ -180,6 +193,7 @@ public sealed class RuntimeEffectExtensionsTests
         Assert.That(
             new[] { actual.Red, actual.Green, actual.Blue, actual.Alpha },
             Is.EqualTo(new[] { red, green, blue, (byte)255 }).Within(1),
-            $"drew {actual}");
+            $"drew {actual}"
+        );
     }
 }

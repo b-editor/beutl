@@ -7,7 +7,5 @@ public sealed class RenderTargetDomainRequiredException : InvalidOperationExcept
 {
     /// <summary>Initializes the exception with the domain requirement that could not be satisfied.</summary>
     public RenderTargetDomainRequiredException(string message)
-        : base(message)
-    {
-    }
+        : base(message) { }
 }

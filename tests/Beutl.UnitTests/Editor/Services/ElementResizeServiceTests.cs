@@ -49,23 +49,30 @@ public class ElementResizeServiceTests
     // The delta window the timeline view reads for roll and slide drags.
     private (MediaTime Min, MediaTime Max) TrimDeltaBounds(params ElementTrimPair[] pairs)
     {
-        var constraints = ElementResizeService.CreateTrimConstraints(_scene, pairs, _testConfiguration.EditorConfig, decoders: _decoders);
+        var constraints = ElementResizeService.CreateTrimConstraints(
+            _scene,
+            pairs,
+            _testConfiguration.EditorConfig,
+            decoders: _decoders
+        );
         return (constraints.Min, constraints.Max);
     }
 
-    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
-        => _harness.AddElement(start, length, zIndex);
+    private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0) =>
+        _harness.AddElement(start, length, zIndex);
 
     // Slides the middle element when there is one and rolls the cut between front and back otherwise.
-    private bool RollOrSlide(Element front, Element? middle, Element back, MediaTime delta)
-        => middle == null
+    private bool RollOrSlide(Element front, Element? middle, Element back, MediaTime delta) =>
+        middle == null
             ? _service.Roll(_scene, [new ElementTrimPair(front, back)], delta)
             : _service.Slide(_scene, [new ElementSlideLane(front, [middle], back)], delta);
 
     [Test]
     public void Constructor_NullHistoryManager_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new ElementResizeService(null!, _testConfiguration.EditorConfig, decoders: _decoders));
+        Assert.Throws<ArgumentNullException>(() =>
+            new ElementResizeService(null!, _testConfiguration.EditorConfig, decoders: _decoders)
+        );
     }
 
     [Test]
@@ -86,7 +93,10 @@ public class ElementResizeServiceTests
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         int before = _history.UndoCount;
 
-        _service.Resize(_scene, [new ElementResizeRequest(element, MediaTime.FromSeconds(1), MediaTime.FromSeconds(5), 0)]);
+        _service.Resize(
+            _scene,
+            [new ElementResizeRequest(element, MediaTime.FromSeconds(1), MediaTime.FromSeconds(5), 0)]
+        );
 
         Assert.Multiple(() =>
         {
@@ -103,11 +113,13 @@ public class ElementResizeServiceTests
         Element e2 = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 1);
         int before = _history.UndoCount;
 
-        _service.Resize(_scene,
-        [
-            new ElementResizeRequest(e1, MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 0),
-            new ElementResizeRequest(e2, MediaTime.FromSeconds(1), MediaTime.FromSeconds(6), 1),
-        ]);
+        _service.Resize(
+            _scene,
+            [
+                new ElementResizeRequest(e1, MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 0),
+                new ElementResizeRequest(e2, MediaTime.FromSeconds(1), MediaTime.FromSeconds(6), 1),
+            ]
+        );
 
         Assert.Multiple(() =>
         {
@@ -133,7 +145,10 @@ public class ElementResizeServiceTests
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0);
         int before = _history.UndoCount;
 
-        _service.Resize(_scene, [new ElementResizeRequest(element, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 2)]);
+        _service.Resize(
+            _scene,
+            [new ElementResizeRequest(element, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 2)]
+        );
 
         Assert.Multiple(() =>
         {
@@ -148,8 +163,11 @@ public class ElementResizeServiceTests
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
 
         Assert.DoesNotThrow(() =>
-            _service.Resize(_scene,
-                [new ElementResizeRequest(element, MediaTime.FromSeconds(-2), MediaTime.FromSeconds(1), 0)]));
+            _service.Resize(
+                _scene,
+                [new ElementResizeRequest(element, MediaTime.FromSeconds(-2), MediaTime.FromSeconds(1), 0)]
+            )
+        );
 
         Assert.Multiple(() =>
         {
@@ -162,8 +180,8 @@ public class ElementResizeServiceTests
     public void Resize_NullElementInRequest_Throws()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            _service.Resize(_scene,
-                [new ElementResizeRequest(null!, MediaTime.Zero, MediaTime.FromSeconds(1), 0)]));
+            _service.Resize(_scene, [new ElementResizeRequest(null!, MediaTime.Zero, MediaTime.FromSeconds(1), 0)])
+        );
     }
 
     [TestCase("0", 23_520_000)]
@@ -195,10 +213,17 @@ public class ElementResizeServiceTests
         _scene.Start.Value = MediaTime.FromSeconds(5);
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
 
-        _service.Resize(_scene,
-            [new ElementResizeRequest(element, element.Start.Value, MediaTime.FromSeconds(milliseconds / 1000d), 0)], ripple);
+        _service.Resize(
+            _scene,
+            [new ElementResizeRequest(element, element.Start.Value, MediaTime.FromSeconds(milliseconds / 1000d), 0)],
+            ripple
+        );
 
-        Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)), "Scene.Start is not the timeline origin.");
+        Assert.That(
+            element.Start.Value,
+            Is.EqualTo(MediaTime.FromSeconds(1)),
+            "Scene.Start is not the timeline origin."
+        );
         Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromFrames(1, new Rational(30))));
         _history.Undo();
         Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
@@ -211,14 +236,20 @@ public class ElementResizeServiceTests
         int before = _history.UndoCount;
 
         Assert.DoesNotThrow(() =>
-            _service.Resize(_scene,
+            _service.Resize(
+                _scene,
                 [new ElementResizeRequest(element, MediaTime.FromSeconds(-1), MediaTime.FromSeconds(3), 0)],
-                ripple: true));
+                ripple: true
+            )
+        );
 
         Assert.Multiple(() =>
         {
-            Assert.That(element.Start.Value, Is.EqualTo(MediaTime.Zero),
-                "the service floors the start to the timeline start");
+            Assert.That(
+                element.Start.Value,
+                Is.EqualTo(MediaTime.Zero),
+                "the service floors the start to the timeline start"
+            );
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
             Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
         });
@@ -232,8 +263,11 @@ public class ElementResizeServiceTests
         MediaTime requestedStart = MediaTime.FromSeconds(-1);
         MediaTime fixedEnd = element.Range.End;
 
-        _service.Resize(_scene,
-            [new ElementResizeRequest(element, requestedStart, fixedEnd - requestedStart, 0)], ripple: true);
+        _service.Resize(
+            _scene,
+            [new ElementResizeRequest(element, requestedStart, fixedEnd - requestedStart, 0)],
+            ripple: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -276,8 +310,11 @@ public class ElementResizeServiceTests
         barrier.IsLocked.Value = true;
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
 
-        _service.Resize(_scene,
-            [new ElementResizeRequest(element, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), 0)], ripple: true);
+        _service.Resize(
+            _scene,
+            [new ElementResizeRequest(element, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), 0)],
+            ripple: true
+        );
 
         Assert.That(element.Start.Value, Is.EqualTo(barrier.Range.End));
         Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromFrames(1, new Rational(30))));
@@ -293,8 +330,11 @@ public class ElementResizeServiceTests
     public void Resize_RippleRequestedEndBeforeOrigin_UsesMinimumLength(int start, int length)
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        _service.Resize(_scene,
-            [new ElementResizeRequest(element, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), 0)], ripple: true);
+        _service.Resize(
+            _scene,
+            [new ElementResizeRequest(element, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), 0)],
+            ripple: true
+        );
 
         Assert.That(element.Start.Value, Is.EqualTo(MediaTime.Zero));
         Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromFrames(1, new Rational(30))));
@@ -308,20 +348,26 @@ public class ElementResizeServiceTests
         int before = _history.UndoCount;
 
         Assert.DoesNotThrow(() =>
-            _service.Resize(_scene,
-            [
-                new ElementResizeRequest(valid, MediaTime.FromSeconds(1), MediaTime.FromSeconds(5), 0),
-                new ElementResizeRequest(invalid, MediaTime.FromSeconds(4), MediaTime.Zero, 1),
-            ],
-            ripple: true));
+            _service.Resize(
+                _scene,
+                [
+                    new ElementResizeRequest(valid, MediaTime.FromSeconds(1), MediaTime.FromSeconds(5), 0),
+                    new ElementResizeRequest(invalid, MediaTime.FromSeconds(4), MediaTime.Zero, 1),
+                ],
+                ripple: true
+            )
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(valid.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(valid.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
             Assert.That(invalid.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
-            Assert.That(invalid.Length.Value, Is.EqualTo(MediaTime.FromFrames(1, new Rational(30))),
-                "the zero length is floored to one frame instead of rejecting the batch");
+            Assert.That(
+                invalid.Length.Value,
+                Is.EqualTo(MediaTime.FromFrames(1, new Rational(30))),
+                "the zero length is floored to one frame instead of rejecting the batch"
+            );
             Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
         });
     }
@@ -338,9 +384,11 @@ public class ElementResizeServiceTests
             Element target = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), zIndex: 0);
             Element follower = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2), zIndex: 0);
 
-            _service.Resize(_scene,
+            _service.Resize(
+                _scene,
                 [new ElementResizeRequest(target, MediaTime.Zero, MediaTime.FromSeconds(5), 0)],
-                ripple: true);
+                ripple: true
+            );
 
             Assert.Multiple(() =>
             {
@@ -363,9 +411,15 @@ public class ElementResizeServiceTests
 
         Assert.Multiple(() =>
         {
-            Assert.Throws<ArgumentNullException>(() => _service.Roll(null!, [new ElementTrimPair(front, back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Roll(_scene, [new ElementTrimPair(null!, back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Roll(_scene, [new ElementTrimPair(front, null!)], MediaTime.Zero));
+            Assert.Throws<ArgumentNullException>(() =>
+                _service.Roll(null!, [new ElementTrimPair(front, back)], MediaTime.Zero)
+            );
+            Assert.Throws<ArgumentNullException>(() =>
+                _service.Roll(_scene, [new ElementTrimPair(null!, back)], MediaTime.Zero)
+            );
+            Assert.Throws<ArgumentNullException>(() =>
+                _service.Roll(_scene, [new ElementTrimPair(front, null!)], MediaTime.Zero)
+            );
         });
     }
 
@@ -620,7 +674,7 @@ public class ElementResizeServiceTests
         {
             Source = { Value = source },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2) },
         };
         var group = new DrawableGroup();
         group.Children.Add(video);
@@ -633,8 +687,10 @@ public class ElementResizeServiceTests
         var pair = new ElementTrimPair(front, back);
         (MediaTime _, MediaTime max) = TrimDeltaBounds(pair);
         bool applied = _service.Roll(_scene, [pair], MediaTime.FromSeconds(5));
-        using var resource = (DrawableGroup.Resource)group.ToResource(
-            new CompositionContext(front.Range.End - MediaTime.FromSeconds(0.1)) { Decoders = _decoders });
+        using var resource = (DrawableGroup.Resource)
+            group.ToResource(
+                new CompositionContext(front.Range.End - MediaTime.FromSeconds(0.1)) { Decoders = _decoders }
+            );
         var sampled = (SourceVideo.Resource)resource.Children.Single();
 
         Assert.Multiple(() =>
@@ -670,7 +726,12 @@ public class ElementResizeServiceTests
     [TestCase(false, 200f, 1, 1.5, 1.5)]
     [TestCase(true, 200f, 1, 1.5, 1.5)]
     public void Trim_VideoBeforeItsStart_StopsAtWrappedSourceBoundary(
-        bool slide, float speed, double offset, double expectedRoom, double expectedDelta)
+        bool slide,
+        float speed,
+        double offset,
+        double expectedRoom,
+        double expectedDelta
+    )
     {
         Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1));
         Element? middle = slide ? AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)) : null;
@@ -683,7 +744,7 @@ public class ElementResizeServiceTests
             Speed = { Value = speed },
             OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(3, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(3, 2) },
         };
         var group = new DrawableGroup();
         group.Children.Add(video);
@@ -700,9 +761,10 @@ public class ElementResizeServiceTests
         bool applied = RollOrSlide(front, middle, back, MediaTime.FromSeconds(4));
 
         // The last frame alone can miss a bad interval just before local time reaches zero.
-        MediaTime sampleTime = (front.Range.End < video.Start ? front.Range.End : video.Start)
-                              - MediaTime.FromSeconds(0.1);
-        using var resource = (DrawableGroup.Resource)group.ToResource(new CompositionContext(sampleTime) { Decoders = _decoders });
+        MediaTime sampleTime =
+            (front.Range.End < video.Start ? front.Range.End : video.Start) - MediaTime.FromSeconds(0.1);
+        using var resource = (DrawableGroup.Resource)
+            group.ToResource(new CompositionContext(sampleTime) { Decoders = _decoders });
         var sampled = (SourceVideo.Resource)resource.Children.Single();
         Assert.Multiple(() =>
         {
@@ -724,7 +786,11 @@ public class ElementResizeServiceTests
     [TestCase(true, 2, 0)]
     [TestCase(false, 0, 3)]
     [TestCase(true, 0, 3)]
-    public void RollOrSlide_AnchoredIdentityController_UsesMappedOutPoint(bool slide, int controllerStart, int expectedDelta)
+    public void RollOrSlide_AnchoredIdentityController_UsesMappedOutPoint(
+        bool slide,
+        int controllerStart,
+        int expectedDelta
+    )
     {
         Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1));
         Element? middle = slide ? AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1)) : null;
@@ -736,13 +802,13 @@ public class ElementResizeServiceTests
             Source = { Value = source },
             OffsetPosition = { Value = MediaTime.FromSeconds(1) },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(10, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(10, 2) },
         };
         var controller = new DrawableTimeController
         {
             Target = { Value = video },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(controllerStart, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(controllerStart, 2) },
         };
         var group = new DrawableGroup();
         group.Children.Add(controller);
@@ -756,15 +822,18 @@ public class ElementResizeServiceTests
 
         bool applied = RollOrSlide(front, middle, back, MediaTime.FromSeconds(4));
 
-        MediaTime sampleTime = controller.Start > MediaTime.Zero && controller.Start < front.Range.End
-            ? controller.Start : front.Range.End;
-        using var resource = (DrawableGroup.Resource)group.ToResource(
-            new CompositionContext(sampleTime - MediaTime.FromSeconds(0.1)) { Decoders = _decoders });
+        MediaTime sampleTime =
+            controller.Start > MediaTime.Zero && controller.Start < front.Range.End
+                ? controller.Start
+                : front.Range.End;
+        using var resource = (DrawableGroup.Resource)
+            group.ToResource(new CompositionContext(sampleTime - MediaTime.FromSeconds(0.1)) { Decoders = _decoders });
         var controlled = (DrawableTimeController.Resource)resource.Children.Single();
         var sampled = (SourceVideo.Resource)controlled.Target!;
         Assert.Multiple(() =>
         {
-            if (!slide) Assert.That(max, Is.EqualTo(MediaTime.FromSeconds(expectedDelta)));
+            if (!slide)
+                Assert.That(max, Is.EqualTo(MediaTime.FromSeconds(expectedDelta)));
             Assert.That(applied, Is.EqualTo(expectedDelta > 0));
             Assert.That(front.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1 + expectedDelta)));
             Assert.That(back.Start.Value, Is.EqualTo(backStart + MediaTime.FromSeconds(expectedDelta)));
@@ -773,7 +842,8 @@ public class ElementResizeServiceTests
             Assert.That(linked.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(expectedDelta)));
             Assert.That(sampled.RequestedPosition + sampled.OffsetPosition, Is.LessThan(MediaTime.FromSeconds(5)));
             Assert.That(_history.UndoCount, Is.EqualTo(before + (expectedDelta > 0 ? 1 : 0)));
-            if (middle != null) Assert.That(middle.Start.Value, Is.EqualTo(front.Range.End));
+            if (middle != null)
+                Assert.That(middle.Start.Value, Is.EqualTo(front.Range.End));
         });
     }
 
@@ -802,7 +872,7 @@ public class ElementResizeServiceTests
             IsLoop = { Value = true },
             OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(videoStart, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(videoStart, 2) },
         };
         var group = new DrawableGroup();
         group.Children.Add(video);
@@ -818,17 +888,22 @@ public class ElementResizeServiceTests
             Assert.That(back.Start.Value, Is.EqualTo(backStart + MediaTime.FromSeconds(7)));
             Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
             Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
-            foreach (MediaTime time in new[]
-                     {
-                         front.Start.Value,
-                         front.Range.End - MediaTime.FromSeconds(0.1),
-                         video.Start - MediaTime.FromSeconds(0.1)
-                     }.Where(front.Range.Contains))
+            foreach (
+                MediaTime time in new[]
+                {
+                    front.Start.Value,
+                    front.Range.End - MediaTime.FromSeconds(0.1),
+                    video.Start - MediaTime.FromSeconds(0.1),
+                }.Where(front.Range.Contains)
+            )
             {
-                using var resource = (DrawableGroup.Resource)group.ToResource(new CompositionContext(time) { Decoders = _decoders });
+                using var resource = (DrawableGroup.Resource)
+                    group.ToResource(new CompositionContext(time) { Decoders = _decoders });
                 var sampled = (SourceVideo.Resource)resource.Children.Single();
-                Assert.That(sampled.RequestedPosition + sampled.OffsetPosition,
-                    Is.GreaterThanOrEqualTo(MediaTime.Zero).And.LessThan(MediaTime.FromSeconds(5)));
+                Assert.That(
+                    sampled.RequestedPosition + sampled.OffsetPosition,
+                    Is.GreaterThanOrEqualTo(MediaTime.Zero).And.LessThan(MediaTime.FromSeconds(5))
+                );
             }
         });
     }
@@ -845,7 +920,7 @@ public class ElementResizeServiceTests
         {
             Source = { Value = source },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(2, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(2, 2) },
         };
         var group = new SoundGroup();
         group.Children.Add(sound);
@@ -876,7 +951,11 @@ public class ElementResizeServiceTests
     [TestCase(false, 0, 4, 3)]
     [TestCase(true, 0, 4, 5)]
     public void Roll_PartiallyVisibleFixedMedia_OnlyBoundsNewlyExposedSource(
-        bool audio, int sourceStart, int sourceLength, int expectedDelta)
+        bool audio,
+        int sourceStart,
+        int sourceLength,
+        int expectedDelta
+    )
     {
         Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
         Element back = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(10));
@@ -888,7 +967,7 @@ public class ElementResizeServiceTests
             {
                 Source = { Value = source },
                 IsTimeAnchor = { Value = true },
-                TimeRange = { Value = TimeRange.FromSeconds(sourceStart, sourceLength) }
+                TimeRange = { Value = TimeRange.FromSeconds(sourceStart, sourceLength) },
             };
             var group = new SoundGroup();
             group.Children.Add(sound);
@@ -901,7 +980,7 @@ public class ElementResizeServiceTests
             {
                 Source = { Value = source },
                 IsTimeAnchor = { Value = true },
-                TimeRange = { Value = TimeRange.FromSeconds(sourceStart, sourceLength) }
+                TimeRange = { Value = TimeRange.FromSeconds(sourceStart, sourceLength) },
             };
             var group = new DrawableGroup();
             group.Children.Add(video);
@@ -933,7 +1012,7 @@ public class ElementResizeServiceTests
         var inner = new DrawableGroup
         {
             IsTimeAnchor = { Value = fixedInnerGroup },
-            TimeRange = { Value = TimeRange.FromSeconds(1) }
+            TimeRange = { Value = TimeRange.FromSeconds(1) },
         };
         inner.Children.Add(video);
         var outer = new DrawableGroup();
@@ -1033,10 +1112,18 @@ public class ElementResizeServiceTests
 
         Assert.Multiple(() =>
         {
-            Assert.Throws<ArgumentNullException>(() => _service.Slide(null!, [new ElementSlideLane(front, [middle], back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Slide(_scene, [new ElementSlideLane(null!, [middle], back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Slide(_scene, [new ElementSlideLane(front, [null!], back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Slide(_scene, [new ElementSlideLane(front, [middle], null!)], MediaTime.Zero));
+            Assert.Throws<ArgumentNullException>(() =>
+                _service.Slide(null!, [new ElementSlideLane(front, [middle], back)], MediaTime.Zero)
+            );
+            Assert.Throws<ArgumentNullException>(() =>
+                _service.Slide(_scene, [new ElementSlideLane(null!, [middle], back)], MediaTime.Zero)
+            );
+            Assert.Throws<ArgumentNullException>(() =>
+                _service.Slide(_scene, [new ElementSlideLane(front, [null!], back)], MediaTime.Zero)
+            );
+            Assert.Throws<ArgumentNullException>(() =>
+                _service.Slide(_scene, [new ElementSlideLane(front, [middle], null!)], MediaTime.Zero)
+            );
         });
     }
 
@@ -1047,7 +1134,11 @@ public class ElementResizeServiceTests
         Element middle = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
         int before = _history.UndoCount;
 
-        bool applied = _service.Slide(_scene, [new ElementSlideLane(front, [middle], middle)], MediaTime.FromSeconds(1));
+        bool applied = _service.Slide(
+            _scene,
+            [new ElementSlideLane(front, [middle], middle)],
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1109,7 +1200,10 @@ public class ElementResizeServiceTests
             Assert.That(back.Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
             Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             // Total length preserved: 2+3+2 = 7 before; 3+3+1 = 7 after.
-            Assert.That(front.Length.Value + middle.Length.Value + back.Length.Value, Is.EqualTo(MediaTime.FromSeconds(7)));
+            Assert.That(
+                front.Length.Value + middle.Length.Value + back.Length.Value,
+                Is.EqualTo(MediaTime.FromSeconds(7))
+            );
             Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
         });
     }
@@ -1151,7 +1245,10 @@ public class ElementResizeServiceTests
             Assert.That(middle.Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
             Assert.That(back.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
             Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
-            Assert.That(front.Length.Value + middle.Length.Value + back.Length.Value, Is.EqualTo(MediaTime.FromSeconds(7)));
+            Assert.That(
+                front.Length.Value + middle.Length.Value + back.Length.Value,
+                Is.EqualTo(MediaTime.FromSeconds(7))
+            );
         });
     }
 
@@ -1272,7 +1369,11 @@ public class ElementResizeServiceTests
     public void Roll_ElementOutsideScene_NoCommit()
     {
         Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
-        var back = new Element { Start = { Value = MediaTime.FromSeconds(2) }, Length = { Value = MediaTime.FromSeconds(3) } };
+        var back = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(2) },
+            Length = { Value = MediaTime.FromSeconds(3) },
+        };
 
         bool applied = _service.Roll(_scene, [new ElementTrimPair(front, back)], MediaTime.FromSeconds(1));
 
@@ -1335,11 +1436,7 @@ public class ElementResizeServiceTests
         Element back = AddElement(backStart, MediaTime.FromSeconds(2));
         var video = new SourceVideo { Speed = { Value = 200 } };
         back.Objects.Add(video);
-        back.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = 50 },
-            Target = { Value = video }
-        });
+        back.Objects.Add(new DrawableTimeController { Speed = { Value = 50 }, Target = { Value = video } });
         _history.Commit();
         int before = _history.UndoCount;
 
@@ -1441,13 +1538,13 @@ public class ElementResizeServiceTests
         {
             Source = { Value = source },
             IsTimeAnchor = { Value = true },
-            TimeRange = { Value = TimeRange.FromSeconds(10, 2) }
+            TimeRange = { Value = TimeRange.FromSeconds(10, 2) },
         };
         var controller = new DrawableTimeController
         {
             IsEnabled = { Value = false },
             Speed = { Value = 200 },
-            Target = { Value = video }
+            Target = { Value = video },
         };
         front.Objects.Add(controller);
         var linked = new SourceSound();
@@ -1459,8 +1556,10 @@ public class ElementResizeServiceTests
 
         int after = _history.UndoCount;
         controller.IsEnabled.Value = true;
-        using var resource = (DrawableTimeController.Resource)controller.ToResource(
-            new CompositionContext(front.Range.End - MediaTime.FromSeconds(0.1)) { Decoders = _decoders });
+        using var resource = (DrawableTimeController.Resource)
+            controller.ToResource(
+                new CompositionContext(front.Range.End - MediaTime.FromSeconds(0.1)) { Decoders = _decoders }
+            );
         var sampled = (SourceVideo.Resource)resource.Target!;
         Assert.Multiple(() =>
         {
@@ -1489,7 +1588,7 @@ public class ElementResizeServiceTests
         {
             IsEnabled = { Value = false },
             Speed = { Value = 50 },
-            Target = { Value = video }
+            Target = { Value = video },
         };
         back.Objects.Add(video);
         back.Objects.Add(controller);
@@ -1594,7 +1693,10 @@ public class ElementResizeServiceTests
         Element frontB = AddElement(MediaTime.Zero, MediaTime.FromSeconds(5), zIndex: 1);
         Element backB = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1), zIndex: 1);
 
-        (MediaTime min, MediaTime max) = TrimDeltaBounds(new ElementTrimPair(frontA, backA), new ElementTrimPair(frontB, backB));
+        (MediaTime min, MediaTime max) = TrimDeltaBounds(
+            new ElementTrimPair(frontA, backA),
+            new ElementTrimPair(frontB, backB)
+        );
 
         MediaTime minDuration = MediaTime.FromSeconds(1d / 30);
         Assert.Multiple(() =>
@@ -1635,7 +1737,8 @@ public class ElementResizeServiceTests
         bool applied = _service.Roll(
             _scene,
             [new ElementTrimPair(frontA, backA), new ElementTrimPair(frontB, backB)],
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1662,7 +1765,8 @@ public class ElementResizeServiceTests
         bool applied = _service.Roll(
             _scene,
             [new ElementTrimPair(frontA, backA), new ElementTrimPair(frontB, backB)],
-            MediaTime.FromSeconds(5));
+            MediaTime.FromSeconds(5)
+        );
 
         MediaTime expected = MediaTime.FromSeconds(1) - MediaTime.FromSeconds(1d / 30);
         Assert.Multiple(() =>
@@ -1690,7 +1794,8 @@ public class ElementResizeServiceTests
         bool applied = _service.Roll(
             _scene,
             [new ElementTrimPair(frontA, backA), new ElementTrimPair(frontB, backB)],
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1717,7 +1822,8 @@ public class ElementResizeServiceTests
         bool applied = _service.Roll(
             _scene,
             [new ElementTrimPair(frontA, backA), new ElementTrimPair(frontB, backB)],
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1740,7 +1846,8 @@ public class ElementResizeServiceTests
         bool applied = _service.Roll(
             _scene,
             [new ElementTrimPair(frontA, backA), new ElementTrimPair(frontB, backB)],
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1762,7 +1869,8 @@ public class ElementResizeServiceTests
         bool applied = _service.Roll(
             _scene,
             [new ElementTrimPair(first, second), new ElementTrimPair(second, third)],
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1791,8 +1899,9 @@ public class ElementResizeServiceTests
         Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
         Element back = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
 
-        Assert.Throws<ArgumentException>(
-            () => _service.Slide(_scene, [new ElementSlideLane(front, [], back)], MediaTime.FromSeconds(1)));
+        Assert.Throws<ArgumentException>(() =>
+            _service.Slide(_scene, [new ElementSlideLane(front, [], back)], MediaTime.FromSeconds(1))
+        );
     }
 
     [Test]
@@ -1808,11 +1917,9 @@ public class ElementResizeServiceTests
 
         bool applied = _service.Slide(
             _scene,
-            [
-                new ElementSlideLane(frontA, [middleA], backA),
-                new ElementSlideLane(frontB, [middleB], backB)
-            ],
-            MediaTime.FromSeconds(1));
+            [new ElementSlideLane(frontA, [middleA], backA), new ElementSlideLane(frontB, [middleB], backB)],
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1840,7 +1947,8 @@ public class ElementResizeServiceTests
         bool applied = _service.Slide(
             _scene,
             [new ElementSlideLane(front, [firstMiddle, secondMiddle], back)],
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1865,7 +1973,8 @@ public class ElementResizeServiceTests
         bool applied = _service.Slide(
             _scene,
             [new ElementSlideLane(front, [firstMiddle, secondMiddle], back)],
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1884,11 +1993,9 @@ public class ElementResizeServiceTests
 
         bool applied = _service.Slide(
             _scene,
-            [
-                new ElementSlideLane(front, [middle], back),
-                new ElementSlideLane(front, [middle], back)
-            ],
-            MediaTime.FromSeconds(1));
+            [new ElementSlideLane(front, [middle], back), new ElementSlideLane(front, [middle], back)],
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -1910,10 +2017,7 @@ public class ElementResizeServiceTests
         back.Objects.Add(presenter);
         int before = _history.UndoCount;
 
-        bool applied = _service.Slide(
-            _scene,
-            [new ElementSlideLane(front, [middle], back)],
-            MediaTime.FromSeconds(1));
+        bool applied = _service.Slide(_scene, [new ElementSlideLane(front, [middle], back)], MediaTime.FromSeconds(1));
 
         Assert.Multiple(() =>
         {
@@ -1938,11 +2042,9 @@ public class ElementResizeServiceTests
 
         bool applied = _service.Slide(
             _scene,
-            [
-                new ElementSlideLane(frontA, [middleA], backA),
-                new ElementSlideLane(frontB, [middleB], backB)
-            ],
-            MediaTime.FromSeconds(1));
+            [new ElementSlideLane(frontA, [middleA], backA), new ElementSlideLane(frontB, [middleB], backB)],
+            MediaTime.FromSeconds(1)
+        );
 
         Assert.Multiple(() =>
         {
@@ -2100,7 +2202,9 @@ public class ElementResizeServiceTests
             Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(null!, element));
             Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, (Element)null!));
             Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(null!, [element]));
-            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, (IReadOnlyList<Element>)null!));
+            Assert.Throws<ArgumentNullException>(() =>
+                service.ResizeToOriginalDuration(_scene, (IReadOnlyList<Element>)null!)
+            );
             Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, [element, null!]));
         });
     }
@@ -2132,7 +2236,8 @@ public class ElementResizeServiceTests
         SlippableMedia.ResizeConstraints constraints = SlippableMedia.CreateResizeConstraints(back, _decoders);
         MediaTime? maximum = constraints.GetMaximumDuration();
         MediaTime requested = MediaTime.FromFrames(frames, rate);
-        if (maximum is { } limit && limit < requested) requested = limit;
+        if (maximum is { } limit && limit < requested)
+            requested = limit;
 
         _service.Resize(_scene, [new ElementResizeRequest(back, back.Start.Value, requested, back.ZIndex.Value)]);
 
@@ -2232,13 +2337,15 @@ public class ElementResizeServiceTests
         }
 
         element.Objects.Add(target);
-        element.Objects.Add(new DrawableTimeController
-        {
-            Target = { Value = target },
-            Reverse = { Value = true },
-            Speed = { Value = 50f },
-            OffsetPosition = { Value = MediaTime.FromSeconds(0.5) },
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                Target = { Value = target },
+                Reverse = { Value = true },
+                Speed = { Value = 50f },
+                OffsetPosition = { Value = MediaTime.FromSeconds(0.5) },
+            }
+        );
 
         bool resized = _service.ResizeToOriginalDuration(_scene, element);
 
@@ -2278,11 +2385,7 @@ public class ElementResizeServiceTests
     public void Resize_RightEdgeOfSplitLoopingVideoUnderFrameRateController_AppliesRequestedLength()
     {
         var rate = new Rational(30);
-        var video = new SourceVideo
-        {
-            Source = { Value = CreateVideoSource(10) },
-            IsLoop = { Value = true },
-        };
+        var video = new SourceVideo { Source = { Value = CreateVideoSource(10) }, IsLoop = { Value = true } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
         element.Objects.Add(video);
         element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
@@ -2300,11 +2403,7 @@ public class ElementResizeServiceTests
     {
         var rate = new Rational(30);
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(6));
-        element.Objects.Add(new SourceVideo
-        {
-            Source = { Value = CreateVideoSource(60) },
-            Speed = { Value = 110f },
-        });
+        element.Objects.Add(new SourceVideo { Source = { Value = CreateVideoSource(60) }, Speed = { Value = 110f } });
         element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
         _split.Split(_scene, [element], MediaTime.FromFrames(30, rate));
         return _scene.Children.Single(child => child != element);
@@ -2326,11 +2425,13 @@ public class ElementResizeServiceTests
         };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
         element.Objects.Add(video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
-            Speed = { Value = 150f },
-        });
+        element.Objects.Add(
+            new DrawableTimeController
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+                Speed = { Value = 150f },
+            }
+        );
         _split.Split(_scene, [element], MediaTime.FromFrames(15, rate));
         return _scene.Children.Single(child => child != element);
     }

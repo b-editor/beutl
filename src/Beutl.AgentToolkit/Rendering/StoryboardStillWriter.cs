@@ -61,7 +61,9 @@ internal sealed class StoryboardStillWriter : IAsyncDisposable
             throw new InvalidOperationException("More stills were added than the writer was made for.");
         }
 
-        SemaphoreSlim slots = _slots ??= new SemaphoreSlim(GetMaxParallelStills(frame.Bitmap.Width, frame.Bitmap.Height));
+        SemaphoreSlim slots = _slots ??= new SemaphoreSlim(
+            GetMaxParallelStills(frame.Bitmap.Width, frame.Bitmap.Height)
+        );
         await slots.WaitAsync(_token).ConfigureAwait(false);
         if (Volatile.Read(ref _failure) is { } failure)
         {

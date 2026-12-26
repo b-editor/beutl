@@ -9,20 +9,17 @@ namespace Beutl.Extensibility;
 /// to the host, which asynchronously disposes it exactly once after the whole batch finishes,
 /// including validation, cancellation, persistence, and rollback failures.
 /// </summary>
-public interface IElementSourcePreflight : IAsyncDisposable
-{
-}
+public interface IElementSourcePreflight : IAsyncDisposable { }
 
-public sealed record ElementSourcePreflightContext(
-    Scene Scene,
-    ElementDescription Description);
+public sealed record ElementSourcePreflightContext(Scene Scene, ElementDescription Description);
 
 public sealed class ElementSourcePreflightResult
 {
     private ElementSourcePreflightResult(
         IElementSourcePreflight? preflight,
         IReadOnlyList<int> targetLayers,
-        ElementAddFailure? failure)
+        ElementAddFailure? failure
+    )
     {
         Preflight = preflight;
         TargetLayers = targetLayers;
@@ -37,9 +34,7 @@ public sealed class ElementSourcePreflightResult
 
     public ElementAddFailure? Failure { get; }
 
-    public static ElementSourcePreflightResult Ready(
-        IElementSourcePreflight preflight,
-        IEnumerable<int> targetLayers)
+    public static ElementSourcePreflightResult Ready(IElementSourcePreflight preflight, IEnumerable<int> targetLayers)
     {
         ArgumentNullException.ThrowIfNull(preflight);
         ArgumentNullException.ThrowIfNull(targetLayers);
@@ -57,9 +52,7 @@ public sealed class ElementSourcePreflightResult
     }
 }
 
-public sealed record ElementSourceMaterializationContext(
-    Scene Scene,
-    ElementDescription Description);
+public sealed record ElementSourceMaterializationContext(Scene Scene, ElementDescription Description);
 
 public sealed class ElementMaterializationResource : IAsyncDisposable
 {
@@ -73,16 +66,15 @@ public sealed class ElementMaterializationResource : IAsyncDisposable
     public static ElementMaterializationResource Temporary(IDisposable resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
-        return new ElementMaterializationResource(
-            () =>
-            {
-                resource.Dispose();
-                return ValueTask.CompletedTask;
-            });
+        return new ElementMaterializationResource(() =>
+        {
+            resource.Dispose();
+            return ValueTask.CompletedTask;
+        });
     }
 
-    public ValueTask DisposeAsync()
-        => Interlocked.Exchange(ref _disposeAsync, null)?.Invoke() ?? ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() =>
+        Interlocked.Exchange(ref _disposeAsync, null)?.Invoke() ?? ValueTask.CompletedTask;
 }
 
 public sealed class ElementMaterialization
@@ -91,7 +83,8 @@ public sealed class ElementMaterialization
         Element primaryElement,
         IEnumerable<Element>? companionElements = null,
         IEnumerable<IReadOnlySet<Guid>>? groups = null,
-        IEnumerable<ElementMaterializationResource>? resources = null)
+        IEnumerable<ElementMaterializationResource>? resources = null
+    )
     {
         ArgumentNullException.ThrowIfNull(primaryElement);
         Element[] companions = companionElements?.ToArray() ?? [];
@@ -108,8 +101,8 @@ public sealed class ElementMaterialization
         CompanionElements = Array.AsReadOnly(companions);
         Elements = Array.AsReadOnly(new[] { primaryElement }.Concat(companions).ToArray());
         Groups = Array.AsReadOnly<IReadOnlySet<Guid>>(
-            suppliedGroups.Select(group => group.ToImmutableHashSet(
-                EqualityComparer<Guid>.Default)).ToArray());
+            suppliedGroups.Select(group => group.ToImmutableHashSet(EqualityComparer<Guid>.Default)).ToArray()
+        );
         Resources = Array.AsReadOnly(resourceArray);
     }
 
@@ -138,9 +131,7 @@ public sealed class ElementMaterialization
 
 public sealed class ElementSourceMaterializationResult
 {
-    private ElementSourceMaterializationResult(
-        ElementMaterialization? materialization,
-        ElementAddFailure? failure)
+    private ElementSourceMaterializationResult(ElementMaterialization? materialization, ElementAddFailure? failure)
     {
         Materialization = materialization;
         Failure = failure;
@@ -175,12 +166,14 @@ public interface IElementSourceHandler
 
     ValueTask<ElementSourcePreflightResult> PreflightAsync(
         ElementSourcePreflightContext context,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
         ElementSourceMaterializationContext context,
         IElementSourcePreflight preflight,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 }
 
 /// <summary>
@@ -206,7 +199,8 @@ public sealed class ElementSourceHandlerRegistration
 {
     public ElementSourceHandlerRegistration(
         IElementSourceHandler handler,
-        ElementSourceHandlerRegistrationMode mode = ElementSourceHandlerRegistrationMode.Add)
+        ElementSourceHandlerRegistrationMode mode = ElementSourceHandlerRegistrationMode.Add
+    )
     {
         ArgumentNullException.ThrowIfNull(handler);
         if (!Enum.IsDefined(mode))

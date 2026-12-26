@@ -16,13 +16,13 @@ internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProv
     private readonly IReadOnlyReactiveProperty<EditorTabItem?> _shownTab;
 
     public CommandPaletteHandlerProvider(Func<MainViewModel?> mainViewModelAccessor, EditorService editorService)
-        : this(mainViewModelAccessor, editorService.SelectedTabItem)
-    {
-    }
+        : this(mainViewModelAccessor, editorService.SelectedTabItem) { }
 
     // The window that has the palette, and its tab.
     public CommandPaletteHandlerProvider(
-        Func<ICommandWindow?> windowAccessor, IReadOnlyReactiveProperty<EditorTabItem?> shownTab)
+        Func<ICommandWindow?> windowAccessor,
+        IReadOnlyReactiveProperty<EditorTabItem?> shownTab
+    )
     {
         _windowAccessor = windowAccessor;
         _shownTab = shownTab;

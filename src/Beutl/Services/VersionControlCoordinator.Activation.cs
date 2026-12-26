@@ -28,9 +28,10 @@ internal partial class VersionControlCoordinator
                     if (TryClaim(commit.Session))
                         OnProjectChanged(commit.Project);
                 }
-                else if (TracksSession(commit.Session)
-                         && (IsInternalVersionControlTransition()
-                             || _state.OwnedService is null && _activation is null))
+                else if (
+                    TracksSession(commit.Session)
+                    && (IsInternalVersionControlTransition() || _state.OwnedService is null && _activation is null)
+                )
                 {
                     // The project this coordinator closed for an operation came back, or a project whose tracking
                     // ended (a failed activation, say) was activated again and is tracked afresh. A project that was
@@ -48,7 +49,8 @@ internal partial class VersionControlCoordinator
 
                 break;
 
-            case ProjectService.ProjectSessionChange.Closed or ProjectService.ProjectSessionChange.Discarded:
+            case ProjectService.ProjectSessionChange.Closed
+            or ProjectService.ProjectSessionChange.Discarded:
                 if (TracksSession(commit.Session))
                 {
                     OnProjectChanged(null);
@@ -97,7 +99,8 @@ internal partial class VersionControlCoordinator
             project,
             newProject,
             newProject ? TakePreparedNewProject(project!, transition) : null,
-            CancellationToken.None);
+            CancellationToken.None
+        );
     }
 
     // A version-control operation closed and reopened the project, and the backend it ran with goes on
@@ -112,8 +115,10 @@ internal partial class VersionControlCoordinator
 
         try
         {
-            if (_state.OwnedService is { Repository: { } repository } preservedService
-                && PathsEqual(repository.ProjectRoot, GetProjectRoot(project)))
+            if (
+                _state.OwnedService is { Repository: { } repository } preservedService
+                && PathsEqual(repository.ProjectRoot, GetProjectRoot(project))
+            )
             {
                 SetVisibleService(preservedService);
                 // An LFS setting changed while the operation ran applies to the backend it kept.
@@ -139,7 +144,8 @@ internal partial class VersionControlCoordinator
         Project? project,
         bool newProject,
         PreparedNewProject? preparedNewProject,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         IProjectVersionControlBackend? preparedService = preparedNewProject?.Service;
         try
@@ -168,16 +174,16 @@ internal partial class VersionControlCoordinator
                     _installationLocator,
                     repository: null,
                     () => TrackedProject is null,
-                    PresentPolicyNoticeAsync);
+                    PresentPolicyNoticeAsync
+                );
             preparedService = null;
             var activation = new ActivationContext(
                 projectRoot,
                 projectFile,
                 service,
                 newProject,
-                CancellationTokenSource.CreateLinkedTokenSource(
-                    cancellationToken,
-                    _lifetimeCancellation.Token))
+                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetimeCancellation.Token)
+            )
             {
                 InterruptedNewProjectRepository = preparedNewProject?.InterruptedRepository,
             };
@@ -210,9 +216,11 @@ internal partial class VersionControlCoordinator
         try
         {
             RepositoryInfo? repository = await DiscoverActivationRepositoryAsync(activation);
-            if (repository is null
+            if (
+                repository is null
                 || !await IsActivationRepositoryAcceptedAsync(activation, repository)
-                || !IsCurrentActivation(activation))
+                || !IsCurrentActivation(activation)
+            )
             {
                 return;
             }
@@ -223,7 +231,8 @@ internal partial class VersionControlCoordinator
                     repository,
                     () => TrackedProject is null,
                     PresentPolicyNoticeAsync,
-                    RequestIdentityForSnapshotAsync);
+                    RequestIdentityForSnapshotAsync
+                );
             activation.Candidate = trackedService;
             try
             {
@@ -231,14 +240,16 @@ internal partial class VersionControlCoordinator
             }
             catch (Exception ex)
                 when (ex is VersionControlConflictedException or DetachedHeadNotSupportedException
-                      && !activation.CancellationToken.IsCancellationRequested)
+                    && !activation.CancellationToken.IsCancellationRequested
+                )
             {
                 // Git keeps working in these states, so the project stays tracked and the tab explains
                 // what to resolve outside Beutl. The backend refuses every write until then and
                 // finishes the skipped hygiene before its next commit.
                 _logger.LogInformation(
                     ex,
-                    "Opened a repository that needs attention in an external Git tool before Beutl can update it.");
+                    "Opened a repository that needs attention in an external Git tool before Beutl can update it."
+                );
             }
             catch (Exception ex)
             {
@@ -256,7 +267,9 @@ internal partial class VersionControlCoordinator
                     PublishNotification(() =>
                         _notifications.ShowWarning(
                             Strings.VersionControl,
-                            string.Format(Strings.VersionControl_ActivationFailedFormat, GetErrorText(ex))));
+                            string.Format(Strings.VersionControl_ActivationFailedFormat, GetErrorText(ex))
+                        )
+                    );
                 }
 
                 throw;
@@ -268,9 +281,7 @@ internal partial class VersionControlCoordinator
                 WarnIfRepositoryIsNotWatched(trackedService);
             }
         }
-        catch (OperationCanceledException) when (activation.CancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (activation.CancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to discover version control for the open project.");
@@ -295,16 +306,16 @@ internal partial class VersionControlCoordinator
 
     // Null when Git is missing, a new project's own decision stands, Git cannot inspect the folder, or
     // there is no repository with a checked-out commit to track.
-    private async Task<RepositoryInfo?> DiscoverActivationRepositoryAsync(
-        ActivationContext activation)
+    private async Task<RepositoryInfo?> DiscoverActivationRepositoryAsync(ActivationContext activation)
     {
-        GitAvailability availability = await activation.Service.GetAvailabilityAsync(
-            activation.CancellationToken);
+        GitAvailability availability = await activation.Service.GetAvailabilityAsync(activation.CancellationToken);
         // A project created in this session keeps the backend its creation left, as the new-project
         // dialog already decided. Discovery only looks again at a repository that initialization
         // created or attached before it stopped.
-        if (availability.State != GitAvailabilityState.Installed
-            || activation.IsNewProject && activation.InterruptedNewProjectRepository is null)
+        if (
+            availability.State != GitAvailabilityState.Installed
+            || activation.IsNewProject && activation.InterruptedNewProjectRepository is null
+        )
         {
             return null;
         }
@@ -314,10 +325,10 @@ internal partial class VersionControlCoordinator
         {
             repository = await activation.Service.DiscoverRepositoryAsync(
                 activation.ProjectRoot,
-                activation.CancellationToken);
+                activation.CancellationToken
+            );
         }
-        catch (Exception ex)
-            when (ex is not OperationCanceledException and not OutOfMemoryException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             // Git refused the folder itself (for example dubious ownership on a shared or
             // removable volume), or discovery cannot pass its path to Git (control characters).
@@ -325,15 +336,16 @@ internal partial class VersionControlCoordinator
             _logger.LogWarning(
                 ex,
                 "Opened {ProjectFile} without version control because repository discovery failed.",
-                activation.ProjectFile);
+                activation.ProjectFile
+            );
             if (IsCurrentActivation(activation))
             {
                 PublishNotification(() =>
                     _notifications.ShowWarning(
                         Strings.VersionControl,
-                        string.Format(
-                            Strings.VersionControl_OpenedWithoutVersionControlFormat,
-                            GetErrorText(ex))));
+                        string.Format(Strings.VersionControl_OpenedWithoutVersionControlFormat, GetErrorText(ex))
+                    )
+                );
             }
 
             return null;
@@ -347,9 +359,7 @@ internal partial class VersionControlCoordinator
         // Hygiene needs a checked-out commit, so a branch with none yet, such as a bare
         // `git init`, can neither resume nor adopt tracking. Leaving the project untracked
         // offers initialization instead, which accepts the unborn branch.
-        if (!await activation.Service.HasCheckedOutCommitAsync(
-                repository,
-                activation.CancellationToken))
+        if (!await activation.Service.HasCheckedOutCommitAsync(repository, activation.CancellationToken))
         {
             return null;
         }
@@ -359,7 +369,8 @@ internal partial class VersionControlCoordinator
 
     private async Task<bool> IsActivationRepositoryAcceptedAsync(
         ActivationContext activation,
-        RepositoryInfo repository)
+        RepositoryInfo repository
+    )
     {
         if (activation.InterruptedNewProjectRepository is { } interruptedRepository)
         {
@@ -373,18 +384,20 @@ internal partial class VersionControlCoordinator
         }
         else if (repository.IsNestedInForeignRepo)
         {
-            if (!await ConfirmUseEnclosingRepositoryIfNeededAsync(
+            if (
+                !await ConfirmUseEnclosingRepositoryIfNeededAsync(
                     activation.Service,
                     repository,
-                    activation.CancellationToken))
+                    activation.CancellationToken
+                )
+            )
             {
                 return false;
             }
         }
-        else if (!await ConfirmAdoptRepositoryIfNeededAsync(
-                     activation.Service,
-                     repository,
-                     activation.CancellationToken))
+        else if (
+            !await ConfirmAdoptRepositoryIfNeededAsync(activation.Service, repository, activation.CancellationToken)
+        )
         {
             return false;
         }
@@ -398,19 +411,21 @@ internal partial class VersionControlCoordinator
     private async Task<bool> ConfirmUseEnclosingRepositoryIfNeededAsync(
         IProjectVersionControlBackend service,
         RepositoryInfo repository,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return await service.HasVersionTrackingOptInAsync(repository, cancellationToken)
-               || await ConfirmUseEnclosingRepositoryAsync(repository, cancellationToken);
+            || await ConfirmUseEnclosingRepositoryAsync(repository, cancellationToken);
     }
 
     private async Task<bool> ConfirmAdoptRepositoryIfNeededAsync(
         IProjectVersionControlBackend service,
         RepositoryInfo repository,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return await service.HasVersionTrackingOptInAsync(repository, cancellationToken)
-               || await ConfirmAdoptExistingRepositoryAsync(repository, cancellationToken);
+            || await ConfirmAdoptExistingRepositoryAsync(repository, cancellationToken);
     }
 
     private void WarnIfRepositoryIsNotWatched(IProjectVersionControlBackend service)
@@ -420,7 +435,9 @@ internal partial class VersionControlCoordinator
             PublishNotification(() =>
                 _notifications.ShowWarning(
                     Strings.VersionControl,
-                    string.Format(Strings.VersionControl_RepositoryNotWatchedFormat, GetErrorText(failure))));
+                    string.Format(Strings.VersionControl_RepositoryNotWatchedFormat, GetErrorText(failure))
+                )
+            );
         }
     }
 }

@@ -18,9 +18,7 @@ public partial class ImmediateCanvas
 
         if (count < 0)
         {
-            while (_states.Count > stateFloor
-                   && count < 0
-                   && _states.TryPop(out CanvasPushedState? state))
+            while (_states.Count > stateFloor && count < 0 && _states.TryPop(out CanvasPushedState? state))
             {
                 state.Pop(this);
                 count++;
@@ -28,9 +26,7 @@ public partial class ImmediateCanvas
         }
         else
         {
-            while (_states.Count > stateFloor
-                   && _states.Count >= count
-                   && _states.TryPop(out CanvasPushedState? state))
+            while (_states.Count > stateFloor && _states.Count >= count && _states.TryPop(out CanvasPushedState? state))
             {
                 state.Pop(this);
             }
@@ -92,8 +88,8 @@ public partial class ImmediateCanvas
     /// Opens a filter's save layer over <paramref name="contentBounds"/> with a one-device-pixel apron, because a
     /// layer that hugs the content loses the coverage of content thinner than a device pixel.
     /// </summary>
-    internal PushedState PushFilterLayer(SKPaint paint, Rect contentBounds)
-        => PushPaint(paint, InflateByOneDevicePixel(contentBounds, _currentTransform));
+    internal PushedState PushFilterLayer(SKPaint paint, Rect contentBounds) =>
+        PushPaint(paint, InflateByOneDevicePixel(contentBounds, _currentTransform));
 
     /// <summary>
     /// Widens <paramref name="bounds"/> so <paramref name="transform"/> carries every edge one device pixel from the
@@ -103,8 +99,7 @@ public partial class ImmediateCanvas
     {
         float devicePerX = MathF.Sqrt((transform.M11 * transform.M11) + (transform.M12 * transform.M12));
         float devicePerY = MathF.Sqrt((transform.M21 * transform.M21) + (transform.M22 * transform.M22));
-        if (!float.IsFinite(devicePerX) || devicePerX <= 0
-            || !float.IsFinite(devicePerY) || devicePerY <= 0)
+        if (!float.IsFinite(devicePerX) || devicePerX <= 0 || !float.IsFinite(devicePerY) || devicePerY <= 0)
         {
             return bounds;
         }
@@ -187,11 +182,14 @@ public partial class ImmediateCanvas
 
         if (opacity == 1f)
         {
-            return PushState(new CanvasPushedState.DirectOpacityPushedState(
-                oldOpacity,
-                _directOpacity,
-                _directOpacityFilter,
-                FilterLease: null));
+            return PushState(
+                new CanvasPushedState.DirectOpacityPushedState(
+                    oldOpacity,
+                    _directOpacity,
+                    _directOpacityFilter,
+                    FilterLease: null
+                )
+            );
         }
 
         float? previousDirectOpacity = _directOpacity;
@@ -200,11 +198,14 @@ public partial class ImmediateCanvas
         CachedOpacityColorFilter filterLease = AcquireOpacityColorFilter(combinedOpacity);
         _directOpacity = combinedOpacity;
         _directOpacityFilter = filterLease.Filter;
-        return PushState(new CanvasPushedState.DirectOpacityPushedState(
-            oldOpacity,
-            previousDirectOpacity,
-            previousFilter,
-            filterLease));
+        return PushState(
+            new CanvasPushedState.DirectOpacityPushedState(
+                oldOpacity,
+                previousDirectOpacity,
+                previousFilter,
+                filterLease
+            )
+        );
     }
 
     public PushedState PushOpacityMask(Brush.Resource mask, Rect bounds, bool invert = false)
@@ -284,16 +285,14 @@ public partial class ImmediateCanvas
         paint.BlendMode = (SKBlendMode)blendMode;
 
         int count = SaveLayer(paint, bounds);
-        return PushState(new CanvasPushedState.BlendModePushedState(
-            tmp,
-            previousProductRectangleCoverage,
-            count,
-            paint));
+        return PushState(
+            new CanvasPushedState.BlendModePushedState(tmp, previousProductRectangleCoverage, count, paint)
+        );
     }
 
     // A layer bounded to the content one device pixel out, or unbounded without bounds.
-    private int SaveLayer(SKPaint paint, Rect? bounds)
-        => bounds is { } rect
+    private int SaveLayer(SKPaint paint, Rect? bounds) =>
+        bounds is { } rect
             ? Canvas.SaveLayer(InflateByOneDevicePixel(rect, _currentTransform).ToSKRect(), paint)
             : Canvas.SaveLayer(paint);
 
@@ -305,10 +304,9 @@ public partial class ImmediateCanvas
         BlendMode? previousDirectBlendMode = _directBlendMode;
         BlendMode = blendMode;
         _directBlendMode = blendMode;
-        return PushState(new CanvasPushedState.DirectBlendModePushedState(
-            previousBlendMode,
-            previousDirectBlendMode,
-            count));
+        return PushState(
+            new CanvasPushedState.DirectBlendModePushedState(previousBlendMode, previousDirectBlendMode, count)
+        );
     }
 
     /// <summary>
@@ -317,8 +315,7 @@ public partial class ImmediateCanvas
     /// </summary>
     private static SKRuntimeEffect CreateOpacityScaleEffect()
     {
-        const string source =
-            """
+        const string source = """
             uniform half opacity;
 
             half4 main(half4 color)
@@ -327,8 +324,7 @@ public partial class ImmediateCanvas
             }
             """;
         return SKRuntimeEffect.CreateColorFilter(source, out string? errorText)
-               ?? throw new InvalidOperationException(
-                   $"Failed to compile the opacity scale color filter: {errorText}");
+            ?? throw new InvalidOperationException($"Failed to compile the opacity scale color filter: {errorText}");
     }
 
     private const int MaxCachedOpacityColorFilters = 256;
@@ -379,8 +375,7 @@ public partial class ImmediateCanvas
         int key = BitConverter.SingleToInt32Bits(opacity);
         lock (s_opacityColorFilterLock)
         {
-            if (s_opacityColorFilters.TryGetValue(key, out CachedOpacityColorFilter? cached)
-                && cached.TryAddRef())
+            if (s_opacityColorFilters.TryGetValue(key, out CachedOpacityColorFilter? cached) && cached.TryAddRef())
             {
                 MoveToLruHead(cached);
                 return cached;
@@ -394,8 +389,7 @@ public partial class ImmediateCanvas
 
         lock (s_opacityColorFilterLock)
         {
-            if (s_opacityColorFilters.TryGetValue(key, out CachedOpacityColorFilter? existing)
-                && existing.TryAddRef())
+            if (s_opacityColorFilters.TryGetValue(key, out CachedOpacityColorFilter? existing) && existing.TryAddRef())
             {
                 MoveToLruHead(existing);
                 result = existing;
@@ -408,8 +402,10 @@ public partial class ImmediateCanvas
                 s_opacityColorFilters[key] = entry;
                 result = entry;
 
-                if (s_opacityColorFilters.Count > MaxCachedOpacityColorFilters
-                    && s_opacityColorFilterLru.Last is { } tailNode)
+                if (
+                    s_opacityColorFilters.Count > MaxCachedOpacityColorFilters
+                    && s_opacityColorFilterLru.Last is { } tailNode
+                )
                 {
                     evicted = tailNode.Value;
                     s_opacityColorFilterLru.RemoveLast();
@@ -437,10 +433,7 @@ public partial class ImmediateCanvas
     /// <summary>Builds the float-precision group-opacity color filter for one normalized opacity.</summary>
     private static SKColorFilter CreateOpacityColorFilter(float opacity)
     {
-        using var uniforms = new SKRuntimeEffectUniforms(s_opacityScaleEffect.Value)
-        {
-            { "opacity", opacity },
-        };
+        using var uniforms = new SKRuntimeEffectUniforms(s_opacityScaleEffect.Value) { { "opacity", opacity } };
         return s_opacityScaleEffect.Value.MakeColorFilter(uniforms);
     }
 }

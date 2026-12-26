@@ -28,28 +28,36 @@ public sealed partial class SceneCheckAnalyzer
     // times are window times, in increasing order; the first frame is always measured. Each element of the result says
     // whether to render that frame.
     internal static bool[] PlanFlashRenders(
-        Scene scene, IReadOnlyList<MediaTime> times, Rational rate, bool fastChangesOnly = false)
+        Scene scene,
+        IReadOnlyList<MediaTime> times,
+        Rational rate,
+        bool fastChangesOnly = false
+    )
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(times);
 
         var plan = new bool[times.Count];
-        if (times.Count == 0) return plan;
+        if (times.Count == 0)
+            return plan;
 
         MediaTime margin = MediaTime.FromFrames(FlashPlanMarginFrames, rate);
         // Differences of how many changes cover each frame, so that a long change costs no more than a short one.
         var covers = new int[times.Count + 1];
         TimeRange sweepRange = TimeRange.FromRange(
             scene.FromWindowTime(times[0]) - margin,
-            scene.FromWindowTime(times[^1]) + margin);
+            scene.FromWindowTime(times[^1]) + margin
+        );
 
         foreach (Element element in scene.Children)
         {
             // A disabled Element is never on screen.
-            if (!element.IsEnabled.Value) continue;
+            if (!element.IsEnabled.Value)
+                continue;
 
             TimeRange range = element.Range;
-            if (range.End < sweepRange.Start || range.Start > sweepRange.End) continue;
+            if (range.End < sweepRange.Start || range.Start > sweepRange.End)
+                continue;
 
             Mark(range.Start, range.Start);
             Mark(range.End, range.End);
@@ -57,19 +65,24 @@ public sealed partial class SceneCheckAnalyzer
             List<object> objects = [.. ChildObjects.Walk(element, static child => SkipMotionChild(child, null))];
             // An object with a time range of its own is still drawn outside it, while its keyframes are measured within
             // that range alone, so its Element is rendered on every frame it is on screen.
-            if ((!fastChangesOnly && (element.HasTrackMatte || !HasOnlyStillContent(element, objects, out _)))
-                || objects.Any(item => item is EngineObject obj && HasRangeOfItsOwn(obj, range)))
+            if (
+                (!fastChangesOnly && (element.HasTrackMatte || !HasOnlyStillContent(element, objects, out _)))
+                || objects.Any(item => item is EngineObject obj && HasRangeOfItsOwn(obj, range))
+            )
             {
                 Mark(range.Start, range.End);
                 continue;
             }
 
-            foreach (MotionSegment segment in CollectMotionSegments(
-                         scene,
-                         element,
-                         EnumerateMotionAnimations(element, objects),
-                         sweepRange,
-                         CancellationToken.None))
+            foreach (
+                MotionSegment segment in CollectMotionSegments(
+                    scene,
+                    element,
+                    EnumerateMotionAnimations(element, objects),
+                    sweepRange,
+                    CancellationToken.None
+                )
+            )
             {
                 if (segment.Category != EasingCategory.Hold)
                 {
@@ -89,8 +102,10 @@ public sealed partial class SceneCheckAnalyzer
         // A transition draws its Elements past their own ranges, and its picture follows its progress throughout.
         foreach (Element element in ElementTransitions.GetParticipants(scene))
         {
-            if (ElementTransitions.GetBoundaryAtStart(element) is { } start) Mark(start.Region.Start, start.Region.End);
-            if (ElementTransitions.GetBoundaryAtEnd(element) is { } end) Mark(end.Region.Start, end.Region.End);
+            if (ElementTransitions.GetBoundaryAtStart(element) is { } start)
+                Mark(start.Region.Start, start.Region.End);
+            if (ElementTransitions.GetBoundaryAtEnd(element) is { } end)
+                Mark(end.Region.Start, end.Region.End);
         }
 
         int active = 0;
@@ -110,7 +125,8 @@ public sealed partial class SceneCheckAnalyzer
             MediaTime high = scene.ToWindowTime(to + margin);
             int first = FirstIndexAtOrAfter(times, low);
             int last = FirstIndexAtOrAfter(times, high + new MediaTime(1)) - 1;
-            if (first > last) return;
+            if (first > last)
+                return;
 
             covers[first]++;
             covers[last + 1]--;
@@ -118,8 +134,8 @@ public sealed partial class SceneCheckAnalyzer
     }
 
     // Whether the keyframes of obj are measured within a range other than its Element's, as ResolveOwnerRange picks it.
-    private static bool HasRangeOfItsOwn(EngineObject obj, TimeRange elementRange)
-        => obj.TimeRange.Value.Duration > MediaTime.Zero && obj.TimeRange.Value != elementRange;
+    private static bool HasRangeOfItsOwn(EngineObject obj, TimeRange elementRange) =>
+        obj.TimeRange.Value.Duration > MediaTime.Zero && obj.TimeRange.Value != elementRange;
 
     // The index of the first time that is not before time, or times.Count.
     private static int FirstIndexAtOrAfter(IReadOnlyList<MediaTime> times, MediaTime time)
@@ -129,8 +145,10 @@ public sealed partial class SceneCheckAnalyzer
         while (low < high)
         {
             int middle = low + ((high - low) / 2);
-            if (times[middle] < time) low = middle + 1;
-            else high = middle;
+            if (times[middle] < time)
+                low = middle + 1;
+            else
+                high = middle;
         }
 
         return low;

@@ -22,17 +22,16 @@ public sealed class ValidationSandboxFrameGridTests
         using var session = new AgentToolkitTestSession(scene);
         var patch = new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["Id"] = element.Id.Value.ToString(),
-                [nameof(Element.Start)] = "00:00:01.0333333",
-            }),
+            ["Elements"] = new JsonArray(
+                new JsonObject { ["Id"] = element.Id.Value.ToString(), [nameof(Element.Start)] = "00:00:01.0333333" }
+            ),
         };
         JsonObject current = session.Documents.Read(scene);
         var desired = (JsonObject)MergePatchApplier.Apply(current.DeepClone(), patch)!;
 
         var sandbox = (Scene)new Reconciler(TestFonts.Manager).BuildValidationSandbox(session, current, desired);
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
         MediaTime frame31 = MediaTime.FromFrames(31, s_rate);
@@ -52,9 +51,12 @@ public sealed class ValidationSandboxFrameGridTests
         MediaTime before = scene.Duration.Value;
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject { [nameof(Scene.Duration)] = "00:00:00.0000001" },
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject { [nameof(Scene.Duration)] = "00:00:00.0000001" },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
@@ -86,9 +88,12 @@ public sealed class ValidationSandboxFrameGridTests
         scene.Children.Add(edited);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> rateOnly = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject { [nameof(Scene.FrameRate)] = "24" },
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> rateOnly = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject { [nameof(Scene.FrameRate)] = "24" },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
@@ -101,17 +106,22 @@ public sealed class ValidationSandboxFrameGridTests
             Assert.That(untouched.Length.Value, Is.EqualTo(frame2At30));
         });
 
-        ToolResult<ApplyEditResponse> rateAndNewTime = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject
-            {
-                [nameof(Scene.FrameRate)] = "60",
-                ["Elements"] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> rateAndNewTime = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject
                 {
-                    ["Id"] = edited.Id.Value.ToString(),
-                    [nameof(Element.Start)] = "00:00:00.0166666",
-                }),
-            },
-            schemaVersion: SchemaVersion.Current);
+                    [nameof(Scene.FrameRate)] = "60",
+                    ["Elements"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["Id"] = edited.Id.Value.ToString(),
+                            [nameof(Element.Start)] = "00:00:00.0166666",
+                        }
+                    ),
+                },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {

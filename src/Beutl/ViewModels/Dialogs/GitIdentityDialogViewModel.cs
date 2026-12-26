@@ -8,10 +8,9 @@ public sealed class GitIdentityDialogViewModel
     public GitIdentityDialogViewModel()
     {
         Name.Value = Environment.UserName;
-        CanSave = Name.CombineLatest(
-                Email,
-                static (name, email) =>
-                    !string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(email))
+        CanSave = Name.CombineLatest(Email, static (name, email) =>
+                !string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(email)
+            )
             .ToReadOnlyReactivePropertySlim();
     }
 

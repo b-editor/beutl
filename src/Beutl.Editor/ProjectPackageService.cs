@@ -47,7 +47,8 @@ public sealed class ProjectPackageService
         DecoderRegistry decoders,
         string outputPath,
         IProgress<(string Message, double Progress)>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(outputPath);
@@ -95,14 +96,16 @@ public sealed class ProjectPackageService
                 collector.FileSources,
                 tempProject,
                 tempProjectDir,
-                cancellationToken);
+                cancellationToken
+            );
             _logger.LogInformation("Relocated {Count} external files", fileResult.SuccessCount);
             if (fileResult.FailedResources.Count > 0)
             {
                 _logger.LogWarning(
                     "Failed to relocate {Count} external files: {Resources}",
                     fileResult.FailedResources.Count,
-                    string.Join(", ", fileResult.FailedResources));
+                    string.Join(", ", fileResult.FailedResources)
+                );
             }
 
             progress?.Report((Strings.ExportingProject, 0.6));
@@ -110,14 +113,16 @@ public sealed class ProjectPackageService
                 fonts,
                 collector.FontFamilies,
                 tempProjectDir,
-                cancellationToken);
+                cancellationToken
+            );
             _logger.LogInformation("Relocated {Count} font files", fontResult.SuccessCount);
             if (fontResult.FailedResources.Count > 0)
             {
                 _logger.LogWarning(
                     "Failed to relocate {Count} font families: {Resources}",
                     fontResult.FailedResources.Count,
-                    string.Join(", ", fontResult.FailedResources));
+                    string.Join(", ", fontResult.FailedResources)
+                );
             }
 
             progress?.Report((Strings.ExportingProject, 0.8));
@@ -132,8 +137,10 @@ public sealed class ProjectPackageService
             }
             foreach (CoreObject obj in ExternalResourceCollector.EnumerateObjects(tempProject))
             {
-                if (obj.Uri is { IsFile: true } uri
-                    && !FilePathComparison.IsSameOrDescendant(tempProjectDir, uri.LocalPath))
+                if (
+                    obj.Uri is { IsFile: true } uri
+                    && !FilePathComparison.IsSameOrDescendant(tempProjectDir, uri.LocalPath)
+                )
                     throw new IOException($"Cannot save an export sidecar outside staging: {uri}");
             }
             CoreSerializer.StoreToUri(tempProject, tempProjectUri);
@@ -143,7 +150,10 @@ public sealed class ProjectPackageService
             progress?.Report((Strings.ExportingProject, 0.9));
             using (var output = new StagedOutputFile(outputPath))
             {
-                await Task.Run(() => ZipFile.CreateFromDirectory(tempProjectDir, output.TemporaryPath), cancellationToken);
+                await Task.Run(
+                    () => ZipFile.CreateFromDirectory(tempProjectDir, output.TemporaryPath),
+                    cancellationToken
+                );
                 output.Commit(cancellationToken);
             }
 
@@ -202,7 +212,8 @@ public sealed class ProjectPackageService
         string packagePath,
         string destinationDirectory,
         IProgress<(string Message, double Progress)>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(packagePath);
         ArgumentNullException.ThrowIfNull(destinationDirectory);
@@ -239,14 +250,21 @@ public sealed class ProjectPackageService
             progress?.Report((Strings.ImportingProject, 0.8));
             _ = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(projectFile));
             publishedDirectory = PublishImportedDirectory(
-                projectDir, destinationDirectory, Path.GetFileNameWithoutExtension(packagePath), cancellationToken);
+                projectDir,
+                destinationDirectory,
+                Path.GetFileNameWithoutExtension(packagePath),
+                cancellationToken
+            );
 
             // Re-read at its final location so relative scene/resource URIs never point at staging.
             Uri projectUri = UriHelper.CreateFromPath(Path.Combine(publishedDirectory, Path.GetFileName(projectFile)));
             Project project = CoreSerializer.RestoreFromUri<Project>(projectUri);
             progress?.Report((Strings.ImportingProject, 1.0));
-            _logger.LogInformation("Project imported successfully from {PackagePath} to {ProjectDir}",
-                packagePath, publishedDirectory);
+            _logger.LogInformation(
+                "Project imported successfully from {PackagePath} to {ProjectDir}",
+                packagePath,
+                publishedDirectory
+            );
             publishedDirectory = null;
             return project;
         }
@@ -288,7 +306,8 @@ public sealed class ProjectPackageService
         string packagePath,
         string location,
         string name,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(packagePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(location);
@@ -311,7 +330,8 @@ public sealed class ProjectPackageService
             string projectDir = Path.Combine(stagingDirectory, "project");
             await ExtractWithoutGitAsync(packagePath, projectDir, cancellationToken);
 
-            string projectFile = FindProjectFile(projectDir) ?? throw new IOException("The package holds no project file.");
+            string projectFile = FindProjectFile(projectDir)
+                ?? throw new IOException("The package holds no project file.");
             string renamed = Path.Combine(projectDir, $"{name}.{EditorConstants.ProjectFileExtension}");
             if (!string.Equals(projectFile, renamed, StringComparison.Ordinal))
             {
@@ -332,7 +352,11 @@ public sealed class ProjectPackageService
             _ = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(renamed));
             cancellationToken.ThrowIfCancellationRequested();
             Directory.Move(projectDir, destination);
-            _logger.LogInformation("Created a project from the template {PackagePath} in {Destination}", packagePath, destination);
+            _logger.LogInformation(
+                "Created a project from the template {PackagePath} in {Destination}",
+                packagePath,
+                destination
+            );
             return Path.Combine(destination, Path.GetFileName(renamed));
         }
         finally
@@ -366,7 +390,8 @@ public sealed class ProjectPackageService
     {
         switch (node)
         {
-            case JsonObject obj when obj["$type"] is JsonValue type && type.TryGetValue(out string? name) && name == "tool":
+            case JsonObject obj
+                when obj["$type"] is JsonValue type && type.TryGetValue(out string? name) && name == "tool":
                 foreach (string key in obj.Select(property => property.Key).Except(s_toolLayoutKeys).ToArray())
                     obj.Remove(key);
                 break;
@@ -392,9 +417,17 @@ public sealed class ProjectPackageService
     // .beutl folders stays out, as this machine's view of the project. Neither is needed to open the project, so a
     // file that cannot be read leaves only itself out.
     private async Task CopyTemplateSidecarsAsync(
-        Project project, string projectDir, string tempProjectDir, CancellationToken cancellationToken)
+        Project project,
+        string projectDir,
+        string tempProjectDir,
+        CancellationToken cancellationToken
+    )
     {
-        string thumbnail = EditorConstants.GetProjectSidecarPath(project.Uri!.LocalPath, EditorConstants.ThumbnailFolder, ".png");
+        string thumbnail = EditorConstants.GetProjectSidecarPath(
+            project.Uri!.LocalPath,
+            EditorConstants.ThumbnailFolder,
+            ".png"
+        );
         try
         {
             if (File.Exists(thumbnail))
@@ -412,18 +445,24 @@ public sealed class ProjectPackageService
         foreach (ProjectItem item in project.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (item.Uri is not { IsFile: true } uri || !FilePathComparison.IsSameOrDescendant(projectDir, uri.LocalPath))
+            if (
+                item.Uri is not { IsFile: true } uri
+                || !FilePathComparison.IsSameOrDescendant(projectDir, uri.LocalPath)
+            )
                 continue;
 
             string viewState = Path.Combine(
                 Path.GetDirectoryName(uri.LocalPath)!,
                 EditorConstants.BeutlFolder,
                 EditorConstants.ViewStateFolder,
-                Path.GetFileNameWithoutExtension(uri.LocalPath) + ".config");
+                Path.GetFileNameWithoutExtension(uri.LocalPath) + ".config"
+            );
             try
             {
-                if (!File.Exists(viewState)
-                    || JsonNode.Parse(await File.ReadAllTextAsync(viewState, cancellationToken)) is not JsonObject state)
+                if (
+                    !File.Exists(viewState)
+                    || JsonNode.Parse(await File.ReadAllTextAsync(viewState, cancellationToken)) is not JsonObject state
+                )
                 {
                     continue;
                 }
@@ -443,7 +482,11 @@ public sealed class ProjectPackageService
     }
 
     private static string PublishImportedDirectory(
-        string sourceDirectory, string parentDirectory, string directoryName, CancellationToken cancellationToken)
+        string sourceDirectory,
+        string parentDirectory,
+        string directoryName,
+        CancellationToken cancellationToken
+    )
     {
         for (int counter = 0; ; counter++)
         {
@@ -471,14 +514,19 @@ public sealed class ProjectPackageService
             Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
-    private static async Task ExtractWithoutGitAsync(string packagePath, string projectDir, CancellationToken cancellationToken)
+    private static async Task ExtractWithoutGitAsync(
+        string packagePath,
+        string projectDir,
+        CancellationToken cancellationToken
+    )
     {
         await ZipFile.ExtractToDirectoryAsync(packagePath, projectDir, cancellationToken);
         await Task.Run(() => RemoveGitMetadata(projectDir, cancellationToken), cancellationToken);
     }
 
-    private static string? FindProjectFile(string projectDir)
-        => Directory.GetFiles(projectDir, $"*.{EditorConstants.ProjectFileExtension}", SearchOption.TopDirectoryOnly)
+    private static string? FindProjectFile(string projectDir) =>
+        Directory
+            .GetFiles(projectDir, $"*.{EditorConstants.ProjectFileExtension}", SearchOption.TopDirectoryOnly)
             .FirstOrDefault();
 
     private static void RemoveGitMetadata(string directory, CancellationToken cancellationToken)
@@ -509,7 +557,11 @@ public sealed class ProjectPackageService
     }
 
     private static async Task CopyDirectoryAsync(
-        string sourceDir, string destDir, string excludedOutputPath, CancellationToken cancellationToken)
+        string sourceDir,
+        string destDir,
+        string excludedOutputPath,
+        CancellationToken cancellationToken
+    )
     {
         Directory.CreateDirectory(destDir);
 
@@ -521,7 +573,13 @@ public sealed class ProjectPackageService
                 continue;
             // Replacing a package inside the project must not embed its previous contents,
             // including assets the user has since removed. Resolve aliases of the output too.
-            if (string.Equals(FilePathComparison.ResolveCanonicalPath(file), excludedOutputPath, StringComparison.Ordinal))
+            if (
+                string.Equals(
+                    FilePathComparison.ResolveCanonicalPath(file),
+                    excludedOutputPath,
+                    StringComparison.Ordinal
+                )
+            )
                 continue;
             string destFile = Path.Combine(destDir, Path.GetFileName(file));
             await ResourceRelocationService.CopyFileAsync(file, destFile, cancellationToken);
@@ -533,7 +591,10 @@ public sealed class ProjectPackageService
             string dirName = Path.GetFileName(subDir);
 
             // Share the current project, not local view state or recoverable repository history.
-            if (dirName == EditorConstants.BeutlFolder || string.Equals(dirName, ".git", StringComparison.OrdinalIgnoreCase))
+            if (
+                dirName == EditorConstants.BeutlFolder
+                || string.Equals(dirName, ".git", StringComparison.OrdinalIgnoreCase)
+            )
                 continue;
 
             string destSubDir = Path.Combine(destDir, dirName);

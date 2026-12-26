@@ -31,9 +31,14 @@ public class EchoTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(samples.Select(copy => copy.Sample.Time.ToSeconds()), Is.EqualTo(times));
-            Assert.That(samples.Select(copy => copy.Opacity), Is.EqualTo(new[] { 0.8f, 0.4f, 0.2f, 0.1f }).Within(0.000001));
-            Assert.That(samples.Select(copy => ((RectShape.Resource)copy.Sample.Resource!).Width),
-                Is.EqualTo(times.Select(time => (float)(10 + time * 10))).Within(0.0001));
+            Assert.That(
+                samples.Select(copy => copy.Opacity),
+                Is.EqualTo(new[] { 0.8f, 0.4f, 0.2f, 0.1f }).Within(0.000001)
+            );
+            Assert.That(
+                samples.Select(copy => ((RectShape.Resource)copy.Sample.Resource!).Width),
+                Is.EqualTo(times.Select(time => (float)(10 + time * 10))).Within(0.0001)
+            );
         }
     }
 
@@ -62,7 +67,10 @@ public class EchoTests
         echo.IsEnabled.Value = true;
         Reconcile(resource, shape, context);
         Assert.That(effect.TimeSamples, Has.Count.EqualTo(4));
-        Assert.That(effect.TimeSamples, Has.All.Matches<(FilterEffectInputSample Sample, float Opacity)>(copy => !copy.Sample.IsDisposed));
+        Assert.That(
+            effect.TimeSamples,
+            Has.All.Matches<(FilterEffectInputSample Sample, float Opacity)>(copy => !copy.Sample.IsDisposed)
+        );
     }
 
     [TestCase(0f)]
@@ -86,13 +94,21 @@ public class EchoTests
     [TestCase(-120f, -60)]
     public void InvalidOrOutOfRangeIntervalUsesSanitizedTimeStepsAndDrawOrder(float interval, int expected)
     {
-        var echo = new Echo { Count = { Value = 2 }, StartingIntensity = { Value = 80 }, Decay = { Value = 50 } };
+        var echo = new Echo
+        {
+            Count = { Value = 2 },
+            StartingIntensity = { Value = 80 },
+            Decay = { Value = 50 },
+        };
         SetUnvalidated(echo.Interval, interval);
         RectShape shape = MotionBlurTests.Rectangle();
         shape.FilterEffect.Value = echo;
         using var resource = shape.ToResource(new CompositionContext(MediaTime.FromSeconds(1)));
         var effect = (Echo.Resource)resource.FilterEffect!;
-        Assert.That(effect.TimeSamples.Select(copy => copy.Sample.Time.ToSeconds()), Is.EqualTo(new double[] { 1, 1 + expected }));
+        Assert.That(
+            effect.TimeSamples.Select(copy => copy.Sample.Time.ToSeconds()),
+            Is.EqualTo(new double[] { 1, 1 + expected })
+        );
 
         using var root = new ContainerRenderNode();
         using (var graphics = new GraphicsContext2D(root, new Size(96, 64)))
@@ -156,8 +172,11 @@ public class EchoTests
         {
             Assert.That(samples, Has.Count.EqualTo(64));
             Assert.That(samples[^1].Opacity, Is.EqualTo(MathF.Pow(0.7f, 63)).Within(0.01).Percent);
-            Assert.That(times.Select(time => time.ToSeconds()).Distinct().Count(), Is.EqualTo(64),
-                "one evaluation time for each copy, the current one included");
+            Assert.That(
+                times.Select(time => time.ToSeconds()).Distinct().Count(),
+                Is.EqualTo(64),
+                "one evaluation time for each copy, the current one included"
+            );
         }
     }
 
@@ -176,12 +195,16 @@ public class EchoTests
         {
             FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur(), echo, new Brightness() } } },
         };
-        var restored = (RectShape)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
+        var restored = (RectShape)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
         var chain = (FilterEffectGroup)restored.FilterEffect.Value!;
         var actual = (Echo)chain.Children[1];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(chain.Children.Select(effect => effect.GetType()), Is.EqualTo(new[] { typeof(Blur), typeof(Echo), typeof(Brightness) }));
+            Assert.That(
+                chain.Children.Select(effect => effect.GetType()),
+                Is.EqualTo(new[] { typeof(Blur), typeof(Echo), typeof(Brightness) })
+            );
             Assert.That(actual.Interval.Value, Is.EqualTo(0.25f));
             Assert.That(actual.Count.Value, Is.EqualTo(7));
             Assert.That(actual.StartingIntensity.Value, Is.EqualTo(85));

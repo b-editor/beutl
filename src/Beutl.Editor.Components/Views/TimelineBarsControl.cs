@@ -8,17 +8,26 @@ namespace Beutl.Editor.Components.Views;
 // The seek, starting and ending bars that the timeline scale and overlay both draw.
 public abstract partial class TimelineBarsControl : Control
 {
-    public static readonly DirectProperty<TimelineBarsControl, Thickness> StartingBarMarginProperty
-        = AvaloniaProperty.RegisterDirect<TimelineBarsControl, Thickness>(
-            nameof(StartingBarMargin), o => o.StartingBarMargin, (o, v) => o.StartingBarMargin = v);
+    public static readonly DirectProperty<TimelineBarsControl, Thickness> StartingBarMarginProperty =
+        AvaloniaProperty.RegisterDirect<TimelineBarsControl, Thickness>(
+            nameof(StartingBarMargin),
+            o => o.StartingBarMargin,
+            (o, v) => o.StartingBarMargin = v
+        );
 
-    public static readonly DirectProperty<TimelineBarsControl, Thickness> EndingBarMarginProperty
-        = AvaloniaProperty.RegisterDirect<TimelineBarsControl, Thickness>(
-            nameof(EndingBarMargin), o => o.EndingBarMargin, (o, v) => o.EndingBarMargin = v);
+    public static readonly DirectProperty<TimelineBarsControl, Thickness> EndingBarMarginProperty =
+        AvaloniaProperty.RegisterDirect<TimelineBarsControl, Thickness>(
+            nameof(EndingBarMargin),
+            o => o.EndingBarMargin,
+            (o, v) => o.EndingBarMargin = v
+        );
 
-    public static readonly DirectProperty<TimelineBarsControl, Thickness> SeekBarMarginProperty
-        = AvaloniaProperty.RegisterDirect<TimelineBarsControl, Thickness>(
-            nameof(SeekBarMargin), o => o.SeekBarMargin, (o, v) => o.SeekBarMargin = v);
+    public static readonly DirectProperty<TimelineBarsControl, Thickness> SeekBarMarginProperty =
+        AvaloniaProperty.RegisterDirect<TimelineBarsControl, Thickness>(
+            nameof(SeekBarMargin),
+            o => o.SeekBarMargin,
+            (o, v) => o.SeekBarMargin = v
+        );
 
     private Thickness _startingBarMargin;
     private Thickness _endingBarMargin;
@@ -35,7 +44,8 @@ public abstract partial class TimelineBarsControl : Control
             SeekBarMarginProperty,
             SeekBarBrushProperty,
             StartingBarBrushProperty,
-            EndingBarBrushProperty);
+            EndingBarBrushProperty
+        );
     }
 
     public Thickness StartingBarMargin

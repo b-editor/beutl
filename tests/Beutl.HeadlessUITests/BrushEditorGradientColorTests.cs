@@ -59,10 +59,16 @@ public sealed class BrushEditorGradientColorTests
         var shape = new RectShape { Fill = { Value = gradient } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -95,7 +101,8 @@ public sealed class BrushEditorGradientColorTests
         var shape = new RectShape { Fill = { Value = gradient } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         SettleEngineChange();
         var swatch = (Avalonia.Media.LinearGradientBrush)viewModel.SwatchBrush.Value!;
@@ -129,7 +136,8 @@ public sealed class BrushEditorGradientColorTests
         var shape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
 
         Assert.That(viewModel.SwatchBrush.Value, Is.SameAs(viewModel.AvaloniaBrush.Value));
@@ -151,7 +159,8 @@ public sealed class BrushEditorGradientColorTests
         own.Color.Expression = new ReferenceExpression<Color>(followed.Id.Value, nameof(SolidColorBrush.Color));
         using var history = new HistoryScope(scene);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History, element));
         SettleEngineChange();
         var swatch = (Avalonia.Media.SolidColorBrush)viewModel.SwatchBrush.Value!;
@@ -183,9 +192,15 @@ public sealed class BrushEditorGradientColorTests
         var shape = new RectShape { Fill = { Value = gradient } };
         using var history = new HistoryScope(shape);
         (PropertyEditorViewModel viewModel, Control editor) = CreateControl(
-            new EnginePropertyAdapter<ICoreList<GradientStop>>(gradient.GradientStops, gradient));
+            new EnginePropertyAdapter<ICoreList<GradientStop>>(gradient.GradientStops, gradient)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
-        var window = new Window { Content = editor, Width = 400, Height = 200 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -208,7 +223,8 @@ public sealed class BrushEditorGradientColorTests
         {
             Avalonia.Media.GradientStop previous = stops[i - 1];
             Avalonia.Media.GradientStop next = stops[i];
-            if (offset > next.Offset) continue;
+            if (offset > next.Offset)
+                continue;
 
             double t = next.Offset > previous.Offset ? (offset - previous.Offset) / (next.Offset - previous.Offset) : 0;
             byte Mix(byte from, byte to) => (byte)Math.Round(from + (to - from) * t);
@@ -216,7 +232,8 @@ public sealed class BrushEditorGradientColorTests
                 Mix(previous.Color.A, next.Color.A),
                 Mix(previous.Color.R, next.Color.R),
                 Mix(previous.Color.G, next.Color.G),
-                Mix(previous.Color.B, next.Color.B));
+                Mix(previous.Color.B, next.Color.B)
+            );
         }
 
         return stops[^1].Color;
@@ -228,18 +245,29 @@ public sealed class BrushEditorGradientColorTests
         var shape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render();
-            BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
-            ToggleButton gradientTab = presenter.GetVisualDescendants().OfType<ToggleButton>()
+            BrushEditorFlyoutPresenter presenter = window
+                .GetVisualDescendants()
+                .OfType<BrushEditorFlyoutPresenter>()
+                .Single();
+            ToggleButton gradientTab = presenter
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
                 .Single(button => button.Name == "GradientBrushTabButton");
 
             HeadlessTestHelpers.Click(gradientTab);
@@ -276,9 +304,14 @@ public sealed class BrushEditorGradientColorTests
         {
             Content = picker,
             Brush = new Avalonia.Media.LinearGradientBrush { GradientStops = [first, second] },
-            OriginalBrush = new LinearGradientBrush()
+            OriginalBrush = new LinearGradientBrush(),
         };
-        var window = new Window { Content = presenter, Width = 280, Height = 600 };
+        var window = new Window
+        {
+            Content = presenter,
+            Width = 280,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -317,9 +350,14 @@ public sealed class BrushEditorGradientColorTests
         {
             Content = picker,
             Brush = new Avalonia.Media.LinearGradientBrush { GradientStops = [stop] },
-            OriginalBrush = new LinearGradientBrush()
+            OriginalBrush = new LinearGradientBrush(),
         };
-        var window = new Window { Content = presenter, Width = 280, Height = 600 };
+        var window = new Window
+        {
+            Content = presenter,
+            Width = 280,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -363,7 +401,12 @@ public sealed class BrushEditorGradientColorTests
         var picker = new SimpleColorPicker { Color = Color2.FromARGB(128, 255, 0, 0) };
         var confirmed = new List<Color2>();
         picker.ColorConfirmed += (_, args) => confirmed.Add(args.NewValue);
-        var window = new Window { Content = picker, Width = 280, Height = 600 };
+        var window = new Window
+        {
+            Content = picker,
+            Width = 280,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -377,13 +420,19 @@ public sealed class BrushEditorGradientColorTests
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That((Avalonia.Media.Color)picker.Color, Is.EqualTo(Avalonia.Media.Color.FromArgb(128, 0, 255, 0)));
+                Assert.That(
+                    (Avalonia.Media.Color)picker.Color,
+                    Is.EqualTo(Avalonia.Media.Color.FromArgb(128, 0, 255, 0))
+                );
                 Assert.That(confirmed.Select(color => color.A), Is.EqualTo(new byte[] { 128 }));
             });
 
             picker.InputType = SimpleColorPickerInputType.Rgb;
             HeadlessTestHelpers.Render();
-            TextBox red = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "PART_InnerFirstTextBox");
+            TextBox red = picker
+                .GetVisualDescendants()
+                .OfType<TextBox>()
+                .Single(box => box.Name == "PART_InnerFirstTextBox");
             Assert.That(red.Focus(), Is.True);
             red.SelectAll();
             window.KeyTextInput("10");
@@ -391,7 +440,10 @@ public sealed class BrushEditorGradientColorTests
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That((Avalonia.Media.Color)picker.Color, Is.EqualTo(Avalonia.Media.Color.FromArgb(128, 10, 255, 0)));
+                Assert.That(
+                    (Avalonia.Media.Color)picker.Color,
+                    Is.EqualTo(Avalonia.Media.Color.FromArgb(128, 10, 255, 0))
+                );
                 Assert.That(confirmed.Select(color => color.A), Is.EqualTo(new byte[] { 128, 128 }));
             });
         }
@@ -409,17 +461,26 @@ public sealed class BrushEditorGradientColorTests
         var shape = new RectShape { Fill = { Value = new SolidColorBrush(color) } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render();
-            BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
+            BrushEditorFlyoutPresenter presenter = window
+                .GetVisualDescendants()
+                .OfType<BrushEditorFlyoutPresenter>()
+                .Single();
             var picker = (SimpleColorPicker)presenter.Content!;
             TextBox hex = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "HexBox");
             TextBox opacity = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OpacityBox");
@@ -452,20 +513,31 @@ public sealed class BrushEditorGradientColorTests
         var shape = new RectShape { Fill = { Value = brush } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
-            BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
+            BrushEditorFlyoutPresenter presenter = window
+                .GetVisualDescendants()
+                .OfType<BrushEditorFlyoutPresenter>()
+                .Single();
             var picker = (SimpleColorPicker)presenter.Content!;
             await HeadlessTestHelpers.WaitUntilAsync(() => (Avalonia.Media.Color)picker.Color == AvaColors.Red);
-            ColorSlider hue = picker.GetVisualDescendants().OfType<ColorSlider>()
+            ColorSlider hue = picker
+                .GetVisualDescendants()
+                .OfType<ColorSlider>()
                 .Single(slider => slider.Name == "ThirdComponentSlider");
             Thumb thumb = hue.GetVisualDescendants().OfType<Thumb>().Single();
             Point start = HeadlessTestHelpers.Center(thumb, window);
@@ -521,17 +593,26 @@ public sealed class BrushEditorGradientColorTests
         var shape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
-            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape)
+        );
         viewModel.Accept(ServiceVisitor.For(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
-        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 480,
+            Height = 600,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render();
-            BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
+            BrushEditorFlyoutPresenter presenter = window
+                .GetVisualDescendants()
+                .OfType<BrushEditorFlyoutPresenter>()
+                .Single();
             var picker = (SimpleColorPicker)presenter.Content!;
             TextBox opacity = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OpacityBox");
             TextBox hex = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "HexBox");
@@ -542,7 +623,10 @@ public sealed class BrushEditorGradientColorTests
             HeadlessTestHelpers.Render();
             if (closeFlyout)
             {
-                presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton")
+                presenter
+                    .GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(button => button.Name == "CloseButton")
                     .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
             else
@@ -553,7 +637,10 @@ public sealed class BrushEditorGradientColorTests
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(((SolidColorBrush)shape.Fill.Value!).Color.Value, Is.EqualTo(Color.FromArgb(128, 255, 0, 0)));
+                Assert.That(
+                    ((SolidColorBrush)shape.Fill.Value!).Color.Value,
+                    Is.EqualTo(Color.FromArgb(128, 255, 0, 0))
+                );
                 Assert.That(history.History.UndoCount, Is.EqualTo(1));
                 Assert.That(history.History.HasPendingOperations, Is.False);
             });

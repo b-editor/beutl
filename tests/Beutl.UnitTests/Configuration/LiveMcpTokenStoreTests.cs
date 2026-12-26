@@ -36,7 +36,10 @@ public sealed class LiveMcpTokenStoreTests
     public void Migration_prefers_saved_legacy_token_over_a_stale_configuration_snapshot()
     {
         SaveLegacyToken(_directory, "existing-saved-token");
-        Assert.That(LiveMcpTokenStore.GetOrCreate(_directory, "old-snapshot-token"), Is.EqualTo("existing-saved-token"));
+        Assert.That(
+            LiveMcpTokenStore.GetOrCreate(_directory, "old-snapshot-token"),
+            Is.EqualTo("existing-saved-token")
+        );
         File.WriteAllText(Path.Combine(_directory, "settings.json"), "{}");
         Assert.That(LiveMcpTokenStore.GetOrCreate(_directory), Is.EqualTo("existing-saved-token"));
     }
@@ -91,32 +94,60 @@ public sealed class LiveMcpTokenStoreTests
     [TestCase(true)]
     public async Task Concurrent_processes_use_one_token_for_a_profile(bool migrate)
     {
-        if (migrate) SaveLegacyToken(_directory, "existing-profile-token");
+        if (migrate)
+            SaveLegacyToken(_directory, "existing-profile-token");
         const int Count = 4;
-        using FileStream lease = new(Path.Combine(_directory, LiveMcpTokenStore.LockFileName),
-            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        Task[] workers = Enumerable.Range(0, Count).Select(index => TestWorkerProgram.RunAsync(
-            TestWorkerProgram.LiveMcpTokenWorkerArgument, _directory, migrate ? $"snapshot-{index}" : "",
-            Path.Combine(_directory, $"ready-{index}"), Path.Combine(_directory, $"result-{index}"))).ToArray();
+        using FileStream lease = new(
+            Path.Combine(_directory, LiveMcpTokenStore.LockFileName),
+            FileMode.OpenOrCreate,
+            FileAccess.ReadWrite,
+            FileShare.None
+        );
+        Task[] workers = Enumerable
+            .Range(0, Count)
+            .Select(index =>
+                TestWorkerProgram.RunAsync(
+                    TestWorkerProgram.LiveMcpTokenWorkerArgument,
+                    _directory,
+                    migrate ? $"snapshot-{index}" : "",
+                    Path.Combine(_directory, $"ready-{index}"),
+                    Path.Combine(_directory, $"result-{index}")
+                )
+            )
+            .ToArray();
         try
         {
             Stopwatch deadline = Stopwatch.StartNew();
             while (Enumerable.Range(0, Count).Any(index => !File.Exists(Path.Combine(_directory, $"ready-{index}"))))
             {
-                if (workers.Any(task => task.IsFaulted)) await Task.WhenAll(workers);
-                Assert.That(deadline.Elapsed, Is.LessThan(TimeSpan.FromSeconds(30)), "Workers did not reach token acquisition.");
+                if (workers.Any(task => task.IsFaulted))
+                    await Task.WhenAll(workers);
+                Assert.That(
+                    deadline.Elapsed,
+                    Is.LessThan(TimeSpan.FromSeconds(30)),
+                    "Workers did not reach token acquisition."
+                );
                 await Task.Delay(20);
             }
-            Assert.That(File.Exists(Path.Combine(_directory, LiveMcpTokenStore.FileName)), Is.False,
-                "Token creation must wait while another process owns the profile lock.");
+            Assert.That(
+                File.Exists(Path.Combine(_directory, LiveMcpTokenStore.FileName)),
+                Is.False,
+                "Token creation must wait while another process owns the profile lock."
+            );
         }
-        finally { lease.Dispose(); }
+        finally
+        {
+            lease.Dispose();
+        }
         await Task.WhenAll(workers);
-        string[] fingerprints = Enumerable.Range(0, Count)
-            .Select(index => File.ReadAllText(Path.Combine(_directory, $"result-{index}"))).ToArray();
+        string[] fingerprints = Enumerable
+            .Range(0, Count)
+            .Select(index => File.ReadAllText(Path.Combine(_directory, $"result-{index}")))
+            .ToArray();
         string expected = Fingerprint(LiveMcpTokenStore.GetOrCreate(_directory));
         Assert.That(fingerprints, Is.All.EqualTo(expected));
-        if (migrate) Assert.That(expected, Is.EqualTo(Fingerprint("existing-profile-token")));
+        if (migrate)
+            Assert.That(expected, Is.EqualTo(Fingerprint("existing-profile-token")));
     }
 
     internal static void RunWorker(string directory, string legacyToken, string readyPath, string resultPath)
@@ -126,9 +157,12 @@ public sealed class LiveMcpTokenStoreTests
         File.WriteAllText(resultPath, Fingerprint(token)); // Do not put credentials in worker output.
     }
 
-    private static string Fingerprint(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    private static string Fingerprint(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
-    private static void SaveLegacyToken(string directory, string token)
-        => File.WriteAllText(Path.Combine(directory, "settings.json"),
-            new JsonObject { ["AiAgent"] = new JsonObject { ["LiveMcpToken"] = token } }.ToJsonString());
+    private static void SaveLegacyToken(string directory, string token) =>
+        File.WriteAllText(
+            Path.Combine(directory, "settings.json"),
+            new JsonObject { ["AiAgent"] = new JsonObject { ["LiveMcpToken"] = token } }.ToJsonString()
+        );
 }

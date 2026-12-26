@@ -32,22 +32,36 @@ public class MotionBlurTests
     [TestCase(ShutterPosition.End, 720, 2, 0.125, 0.25)]
     [TestCase(ShutterPosition.Center, 3600, 20, 0.8125, 0.125)]
     public void SamplesFollowShutterSettingsAndOutputFrameRate(
-        ShutterPosition position, float angle, int frameRate, double first, double interval)
+        ShutterPosition position,
+        float angle,
+        int frameRate,
+        double first,
+        double interval
+    )
     {
         var shape = Rectangle();
         var blur = Blur();
         blur.ShutterPosition.Value = position;
         blur.ShutterAngle.Value = angle;
         shape.FilterEffect.Value = blur;
-        var context = new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(frameRate, 1) };
+        var context = new CompositionContext(Seconds(1))
+        {
+            Decoders = _decoders,
+            Fonts = TestFonts.Manager,
+            FrameRate = new(frameRate, 1),
+        };
         using var resource = shape.ToResource(context);
         var samples = ((MotionBlur.Resource)resource.FilterEffect!).TimeSamples;
         Assert.Multiple(() =>
         {
-            Assert.That(samples.Select(s => s.Time.ToSeconds()),
-                Is.EqualTo(Enumerable.Range(0, 4).Select(i => first + i * interval)).Within(0.000001));
-            Assert.That(samples.Select(s => ((RectShape.Resource)s.Resource!).Width),
-                Is.EqualTo(Enumerable.Range(0, 4).Select(i => (float)(10 + (first + i * interval) * 10))).Within(0.0001));
+            Assert.That(
+                samples.Select(s => s.Time.ToSeconds()),
+                Is.EqualTo(Enumerable.Range(0, 4).Select(i => first + i * interval)).Within(0.000001)
+            );
+            Assert.That(
+                samples.Select(s => ((RectShape.Resource)s.Resource!).Width),
+                Is.EqualTo(Enumerable.Range(0, 4).Select(i => (float)(10 + (first + i * interval) * 10))).Within(0.0001)
+            );
             Assert.That(samples.Select(s => s.Resource).Distinct().Count(), Is.EqualTo(4));
             Assert.That(shape.Width.Value, Is.EqualTo(10));
             Assert.That(shape.FilterEffect.Value, Is.SameAs(blur));
@@ -59,7 +73,12 @@ public class MotionBlurTests
     [TestCase(360, 1, true, 35)]
     [TestCase(360, 4, false, 35)]
     [TestCase(360, 4, true, 100)]
-    public void DisablingSamplingReleasesSamplesAndCanBeReenabled(float angle, int samples, bool enabled, float sourceMix)
+    public void DisablingSamplingReleasesSamplesAndCanBeReenabled(
+        float angle,
+        int samples,
+        bool enabled,
+        float sourceMix
+    )
     {
         var shape = Rectangle();
         var blur = Blur();
@@ -120,7 +139,12 @@ public class MotionBlurTests
         var blur = Blur();
         Animate(blur.ShutterAngle, 0, 360);
         shape.FilterEffect.Value = blur;
-        var context = new CompositionContext(Seconds(1)) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(2, 1) };
+        var context = new CompositionContext(Seconds(1))
+        {
+            Decoders = _decoders,
+            Fonts = TestFonts.Manager,
+            FrameRate = new(2, 1),
+        };
         using var resource = shape.ToResource(context);
         var effect = (MotionBlur.Resource)resource.FilterEffect!;
         Assert.That(Times(), Is.EqualTo(new[] { 0.90625, 0.96875, 1.03125, 1.09375 }).Within(0.000001));
@@ -164,8 +188,10 @@ public class MotionBlurTests
         var resource = (SceneNode.Resource)snapshot.GetResource(snapshot.FindSlotIndex(node))!;
         var source = resource.SceneResource!.Frame!.Value.Objects.OfType<RectShape.Resource>().Single();
         var samples = ((MotionBlur.Resource)source.FilterEffect!).TimeSamples;
-        Assert.That(samples.Select(s => s.Time.ToSeconds()),
-            Is.EqualTo(Enumerable.Range(0, 4).Select(i => 1 + ((i + 0.5) / 4 - 0.5) / 60)).Within(0.000001));
+        Assert.That(
+            samples.Select(s => s.Time.ToSeconds()),
+            Is.EqualTo(Enumerable.Range(0, 4).Select(i => 1 + ((i + 0.5) / 4 - 0.5) / 60)).Within(0.000001)
+        );
         cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() => samples[0].CreateRenderNode(new(96, 64)));
     }
@@ -192,7 +218,8 @@ public class MotionBlurTests
             var frame = compositor.EvaluateGraphics(Seconds(1.05), new Rational(2, 1));
             var reference = frame.Objects.OfType<DrawablePresenter.Resource>().Single();
             AssertInputs((DrawableGroup.Resource)reference.Target!, portal, child);
-            if (enabled) AssertInputs(frame.Objects.OfType<DrawableGroup.Resource>().Single(), false, preceding, child);
+            if (enabled)
+                AssertInputs(frame.Objects.OfType<DrawableGroup.Resource>().Single(), false, preceding, child);
         }
 
         void AssertInputs(DrawableGroup.Resource source, bool includesPortal, params Drawable[] expected)
@@ -200,10 +227,13 @@ public class MotionBlurTests
             Assert.That(source.Children.Select(c => c.RequireOriginal()), Is.EqualTo(expected));
             foreach (var sample in ((MotionBlur.Resource)source.FilterEffect!).TimeSamples)
             {
-                IEnumerable<Drawable> sampleInputs = includesPortal && sample.Time < Seconds(1)
-                    ? new[] { portalInput }.Concat(expected) : expected;
-                Assert.That(((DrawableGroup.Resource)sample.Resource!).Children.Select(c => c.RequireOriginal()),
-                    Is.EqualTo(sampleInputs), "sampling preserves the caller's input path, including sample-time portal clips");
+                IEnumerable<Drawable> sampleInputs =
+                    includesPortal && sample.Time < Seconds(1) ? new[] { portalInput }.Concat(expected) : expected;
+                Assert.That(
+                    ((DrawableGroup.Resource)sample.Resource!).Children.Select(c => c.RequireOriginal()),
+                    Is.EqualTo(sampleInputs),
+                    "sampling preserves the caller's input path, including sample-time portal clips"
+                );
             }
         }
     }
@@ -215,14 +245,20 @@ public class MotionBlurTests
         var content = Rectangle();
         var child = new DrawableGroup { FilterEffect = { Value = Blur() }, Children = { content } };
         var parent = new DrawableGroup { Children = { child } };
-        using var compositor = new SceneCompositor(SceneWith(sibling, parent), new SceneRenderServices(TestFonts.Manager, _decoders));
+        using var compositor = new SceneCompositor(
+            SceneWith(sibling, parent),
+            new SceneRenderServices(TestFonts.Manager, _decoders)
+        );
         var frame = compositor.EvaluateGraphics(Seconds(1), new Rational(2, 1));
         var container = frame.Objects.OfType<DrawableGroup.Resource>().Single();
         var source = container.Children.OfType<DrawableGroup.Resource>().Single();
         Assert.That(container.Children.Select(c => c.RequireOriginal()), Is.EqualTo(new Drawable[] { sibling, child }));
         Assert.That(source.Children.Select(c => c.RequireOriginal()), Is.EqualTo(new[] { content }));
         foreach (var sample in ((MotionBlur.Resource)source.FilterEffect!).TimeSamples)
-            Assert.That(((DrawableGroup.Resource)sample.Resource!).Children.Select(c => c.RequireOriginal()), Is.EqualTo(new[] { content }));
+            Assert.That(
+                ((DrawableGroup.Resource)sample.Resource!).Children.Select(c => c.RequireOriginal()),
+                Is.EqualTo(new[] { content })
+            );
     }
 
     [Test]
@@ -239,13 +275,20 @@ public class MotionBlurTests
             media.ReadFrom(new Uri(path));
             scene.Children.Add(Clip(i, 1, 1, new SourceVideo { Source = { Value = media } }));
         }
-        using var compositor = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, _decoders)) { ForceOriginalSource = true };
+        using var compositor = new SceneCompositor(scene, new SceneRenderServices(TestFonts.Manager, _decoders))
+        {
+            ForceOriginalSource = true,
+        };
         var visited = new HashSet<SourceVideo.Resource>();
         foreach (int i in Enumerable.Range(0, 10).Concat([0, 5, 9]))
         {
             SourceVideo.Resource[] current = Samples(i + 0.5);
             visited.UnionWith(current);
-            Assert.That(visited.Count(r => !r.IsDisposed), Is.EqualTo(blur.Samples.Value), "ended clips release their sample resources");
+            Assert.That(
+                visited.Count(r => !r.IsDisposed),
+                Is.EqualTo(blur.Samples.Value),
+                "ended clips release their sample resources"
+            );
             var readers = current.Select(r => r.Source!.MediaReader).ToArray();
             Assert.That(readers, Is.All.Not.Null);
             Assert.That(readers.Distinct().Count(), Is.EqualTo(blur.Samples.Value));
@@ -254,7 +297,11 @@ public class MotionBlurTests
             for (int j = 0; j < current.Length; j++)
             {
                 Assert.That(next[j], Is.SameAs(current[j]));
-                Assert.That(next[j].Source!.MediaReader, Is.SameAs(readers[j]), "active readers survive the next frame");
+                Assert.That(
+                    next[j].Source!.MediaReader,
+                    Is.SameAs(readers[j]),
+                    "active readers survive the next frame"
+                );
             }
         }
         group.FilterEffect.Value = null;
@@ -265,8 +312,11 @@ public class MotionBlurTests
         {
             var frame = compositor.EvaluateGraphics(Seconds(time), new Rational(2, 1));
             var source = frame.Objects.OfType<DrawableGroup.Resource>().Single();
-            return ((MotionBlur.Resource)source.FilterEffect!).TimeSamples
-                .Select(sample => ((DrawableGroup.Resource)sample.Resource!).Children.OfType<SourceVideo.Resource>().Single()).ToArray();
+            return ((MotionBlur.Resource)source.FilterEffect!)
+                .TimeSamples.Select(sample =>
+                    ((DrawableGroup.Resource)sample.Resource!).Children.OfType<SourceVideo.Resource>().Single()
+                )
+                .ToArray();
         }
     }
 
@@ -283,10 +333,14 @@ public class MotionBlurTests
         effects.Children.Add(blur);
         effects.Children.Add(new Brightness());
         shape.FilterEffect.Value = effects;
-        var restored = (RectShape)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
+        var restored = (RectShape)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
         var chain = (FilterEffectGroup)restored.FilterEffect.Value!;
         var actual = (MotionBlur)chain.Children[1];
-        Assert.That(chain.Children.Select(x => x.GetType()), Is.EqualTo(new[] { typeof(Blur), typeof(MotionBlur), typeof(Brightness) }));
+        Assert.That(
+            chain.Children.Select(x => x.GetType()),
+            Is.EqualTo(new[] { typeof(Blur), typeof(MotionBlur), typeof(Brightness) })
+        );
         Assert.That(actual.ShutterAngle.Value, Is.EqualTo(720));
         Assert.That(actual.ShutterPosition.Value, Is.EqualTo(ShutterPosition.End));
         Assert.That(actual.Samples.Value, Is.EqualTo(4));
@@ -307,14 +361,17 @@ public class MotionBlurTests
         return shape;
     }
 
-    internal static void Animate(IProperty<float> property, float start, float end) => property.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-    {
-        KeyFrames =
-        {
-            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = start } },
-            new KeyFrame<float> { KeyTime = { Value = Seconds(2) }, Value = { Value = end } },
-        },
-    });
+    internal static void Animate(IProperty<float> property, float start, float end) =>
+        property.SetKeyFrameAnimation(
+            new KeyFrameAnimation<float>
+            {
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = start } },
+                    new KeyFrame<float> { KeyTime = { Value = Seconds(2) }, Value = { Value = end } },
+                },
+            }
+        );
 
     internal static Scene SceneWith(params EngineObject[] objects)
     {
@@ -333,7 +390,8 @@ public class MotionBlurTests
             Length = { Value = Seconds(duration) },
             ZIndex = { Value = zIndex },
         };
-        foreach (EngineObject obj in objects) element.Objects.Add(obj);
+        foreach (EngineObject obj in objects)
+            element.Objects.Add(obj);
         return element;
     }
 

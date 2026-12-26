@@ -31,30 +31,32 @@ public sealed partial class LimiterDelayTailSound : Sound
         if (LookaheadRampEnd is { } rampEnd)
         {
             var oneSample = AudioProcessContext.GetDurationForSampleCount(1, context.SampleRate);
-            limiter.Lookahead.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-            {
-                KeyFrames =
+            limiter.Lookahead.SetKeyFrameAnimation(
+                new KeyFrameAnimation<float>
                 {
-                    new KeyFrame<float>
+                    KeyFrames =
                     {
-                        KeyTime = { Value = MediaTime.Zero },
-                        Value = { Value = LookaheadMs },
-                        Easing = { Value = new LinearEasing() },
+                        new KeyFrame<float>
+                        {
+                            KeyTime = { Value = MediaTime.Zero },
+                            Value = { Value = LookaheadMs },
+                            Easing = { Value = new LinearEasing() },
+                        },
+                        new KeyFrame<float>
+                        {
+                            KeyTime = { Value = rampEnd - oneSample },
+                            Value = { Value = 0f },
+                            Easing = { Value = new LinearEasing() },
+                        },
+                        new KeyFrame<float>
+                        {
+                            KeyTime = { Value = TimeRange.Value.Duration },
+                            Value = { Value = 0f },
+                            Easing = { Value = new LinearEasing() },
+                        },
                     },
-                    new KeyFrame<float>
-                    {
-                        KeyTime = { Value = rampEnd - oneSample },
-                        Value = { Value = 0f },
-                        Easing = { Value = new LinearEasing() },
-                    },
-                    new KeyFrame<float>
-                    {
-                        KeyTime = { Value = TimeRange.Value.Duration },
-                        Value = { Value = 0f },
-                        Easing = { Value = new LinearEasing() },
-                    },
-                },
-            });
+                }
+            );
         }
 
         var delay = new DelayEffect

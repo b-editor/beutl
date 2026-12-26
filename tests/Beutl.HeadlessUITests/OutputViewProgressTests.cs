@@ -32,7 +32,12 @@ public sealed class OutputViewProgressTests
         using var output = new OutputViewModel(editor);
         var execution = new PendingExecution();
         var view = new OutputView(execution) { DataContext = output };
-        var window = new Window { Content = view, Width = 650, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 650,
+            Height = 720,
+        };
         try
         {
             window.Show();
@@ -71,7 +76,12 @@ public sealed class OutputViewProgressTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("output-figures");
         using var output = new OutputViewModel(editor);
         var view = new OutputView(new PendingExecution()) { DataContext = output };
-        var window = new Window { Content = view, Width = 650, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 650,
+            Height = 720,
+        };
         try
         {
             window.Show();
@@ -93,7 +103,10 @@ public sealed class OutputViewProgressTests
 
             Assert.That(FiguresOf(view).IsEffectivelyVisible, Is.True);
             Assert.That(BarOf(view).IsEffectivelyVisible, Is.True);
-            Assert.That(ShownFigures(view), Is.SupersetOf(new[] { "00:00:12", "00:00:18", "720 / 1800", "24 MB", "60 MB" }));
+            Assert.That(
+                ShownFigures(view),
+                Is.SupersetOf(new[] { "00:00:12", "00:00:18", "720 / 1800", "24 MB", "60 MB" })
+            );
         }
         finally
         {
@@ -112,7 +125,12 @@ public sealed class OutputViewProgressTests
         output.DestinationFile.Value = Path.Combine(TestShell.NewWorkspace("output-figures-after"), "out.mp4");
         output.SelectedEncoder.Value = new OneFileEncoder();
         var view = new OutputView(new PendingExecution()) { DataContext = output };
-        var window = new Window { Content = view, Width = 650, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 650,
+            Height = 720,
+        };
         try
         {
             window.Show();
@@ -142,7 +160,12 @@ public sealed class OutputViewProgressTests
     [TestCase(30, 16_464_000, 244_608_000, 1, 9)]
     [TestCase(59, 175_802_034, 352_800_000, 15, 15)]
     public async Task The_figures_count_the_frames_exported_from_a_start_between_frames(
-        int sceneRate, long startFlicks, long endFlicks, int firstFrame, int frames)
+        int sceneRate,
+        long startFlicks,
+        long endFlicks,
+        int firstFrame,
+        int frames
+    )
     {
         await TestReset.ResetShellAsync();
         TestGpu.RequireAnyDevice();
@@ -175,14 +198,21 @@ public sealed class OutputViewProgressTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("output-button");
         using var output = new OutputViewModel(editor);
         var view = new OutputView(new PendingExecution()) { DataContext = output };
-        var window = new Window { Content = view, Width = 650, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 650,
+            Height = 720,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
             Button encode = ButtonWith(view, Strings.Encode);
             Button cancel = ButtonWith(view, Strings.Cancel);
-            Point pointer = encode.TranslatePoint(new Point(encode.Bounds.Width / 2, encode.Bounds.Height / 2), window)!.Value;
+            Point pointer = encode
+                .TranslatePoint(new Point(encode.Bounds.Width / 2, encode.Bounds.Height / 2), window)!
+                .Value;
 
             encode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             output.HasProgress.Value = true;
@@ -204,16 +234,27 @@ public sealed class OutputViewProgressTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("output-alignment");
         using var output = new OutputViewModel(editor);
         var view = new OutputView(new PendingExecution()) { DataContext = output };
-        var window = new Window { Content = view, Width = 650, Height = 720 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 650,
+            Height = 720,
+        };
         try
         {
             window.Show();
             output.HasProgress.Value = true;
             HeadlessTestHelpers.Render();
             TextBox destination = view.GetVisualDescendants().OfType<TextBox>().First();
-            TextBlock formLabel = view.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == Strings.DestinationToSaveTo);
-            TextBlock figureLabel = FiguresOf(view).Children.OfType<TextBlock>().Single(text => text.Text == Strings.ElapsedTime);
-            TextBlock figure = FiguresOf(view).Children.OfType<TextBlock>().Single(text => text.Text == output.Elapsed.Value);
+            TextBlock formLabel = view.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Single(text => text.Text == Strings.DestinationToSaveTo);
+            TextBlock figureLabel = FiguresOf(view)
+                .Children.OfType<TextBlock>()
+                .Single(text => text.Text == Strings.ElapsedTime);
+            TextBlock figure = FiguresOf(view)
+                .Children.OfType<TextBlock>()
+                .Single(text => text.Text == output.Elapsed.Value);
 
             Assert.Multiple(() =>
             {
@@ -267,7 +308,8 @@ public sealed class OutputViewProgressTests
         {
             output.Eta.Value = "00:00:18";
             output.EstimatedSize.Value = "60 MB";
-            if (cancelled) cancellation.Cancel();
+            if (cancelled)
+                cancellation.Cancel();
             cancellation.Token.ThrowIfCancellationRequested();
             throw new InvalidOperationException("The encoder failed.");
         });
@@ -284,8 +326,14 @@ public sealed class OutputViewProgressTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(stopped, cancelled ? Is.InstanceOf<OperationCanceledException>() : Is.InstanceOf<InvalidOperationException>());
-            Assert.That(output.ProgressText.Value, Is.EqualTo(cancelled ? MessageStrings.Canceled : "The encoder failed."));
+            Assert.That(
+                stopped,
+                cancelled ? Is.InstanceOf<OperationCanceledException>() : Is.InstanceOf<InvalidOperationException>()
+            );
+            Assert.That(
+                output.ProgressText.Value,
+                Is.EqualTo(cancelled ? MessageStrings.Canceled : "The encoder failed.")
+            );
             Assert.That(output.Eta.Value, Is.EqualTo("--:--:--"));
             Assert.That(output.EstimatedSize.Value, Is.EqualTo("-- MB"));
         });
@@ -334,7 +382,8 @@ public sealed class OutputViewProgressTests
                 return video;
             },
             MediaTime.Zero,
-            MediaTime.FromSeconds(1));
+            MediaTime.FromSeconds(1)
+        );
         using var output = new OutputViewModel(editor);
         output.DestinationFile.Value = Path.Combine(workspace, "out.mp4");
         output.SelectedEncoder.Value = new OneFileEncoder();
@@ -361,7 +410,10 @@ public sealed class OutputViewProgressTests
     [AvaloniaTest]
     public async Task The_status_shows_how_far_a_run_is_and_can_stop_it([Values] bool tabClosed)
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-status", duration: MediaTime.FromSeconds(1));
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "output-status",
+            duration: MediaTime.FromSeconds(1)
+        );
         var encoder = new HeldEncoder();
         using OutputProfileItem profile = CreateHeldProfile(editor, encoder);
 
@@ -390,7 +442,10 @@ public sealed class OutputViewProgressTests
     [AvaloniaTest]
     public async Task A_run_is_publishing_once_everything_is_encoded([Values] bool stopped)
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-publishing", duration: MediaTime.FromSeconds(1));
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "output-publishing",
+            duration: MediaTime.FromSeconds(1)
+        );
         var encoder = new HeldEncoder();
         encoder.Release.SetResult();
         using OutputProfileItem profile = CreateHeldProfile(editor, encoder);
@@ -408,13 +463,18 @@ public sealed class OutputViewProgressTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(progress.Select(current => (current.Stage, $"{current.Ratio:0.00}")), Is.EqualTo(new[]
-            {
-                (OutputStage.Waiting, ""),
-                (OutputStage.Running, ""),
-                (OutputStage.Running, "0.50"),
-                (OutputStage.Publishing, "1.00")
-            }));
+            Assert.That(
+                progress.Select(current => (current.Stage, $"{current.Ratio:0.00}")),
+                Is.EqualTo(
+                    new[]
+                    {
+                        (OutputStage.Waiting, ""),
+                        (OutputStage.Running, ""),
+                        (OutputStage.Running, "0.50"),
+                        (OutputStage.Publishing, "1.00"),
+                    }
+                )
+            );
             Assert.That(run!.IsCanceled, Is.EqualTo(stopped));
             Assert.That(File.Exists(((OutputViewModel)profile.Context).DestinationFile.Value), Is.EqualTo(!stopped));
         });
@@ -429,14 +489,13 @@ public sealed class OutputViewProgressTests
         return new OutputProfileItem(output, editor, TestShell.Editor.ActiveWorkspace.Value);
     }
 
-    private static ProgressBar BarOf(OutputView view)
-        => view.GetVisualDescendants().OfType<ProgressBar>().Single();
+    private static ProgressBar BarOf(OutputView view) => view.GetVisualDescendants().OfType<ProgressBar>().Single();
 
-    private static Button ButtonWith(OutputView view, string text)
-        => view.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, text));
+    private static Button ButtonWith(OutputView view, string text) =>
+        view.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, text));
 
-    private static IEnumerable<string?> ShownFigures(OutputView view)
-        => FiguresOf(view).GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text);
+    private static IEnumerable<string?> ShownFigures(OutputView view) =>
+        FiguresOf(view).GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text);
 
     private sealed class OneFileEncoder(Action? encoding = null) : ControllableEncodingExtension
     {
@@ -457,15 +516,20 @@ public sealed class OutputViewProgressTests
         public override AudioEncoderSettings AudioSettings { get; } = new();
 
         public override async ValueTask Encode(
-            IFrameProvider frameProvider, ISampleProvider sampleProvider, CancellationToken cancellationToken)
+            IFrameProvider frameProvider,
+            ISampleProvider sampleProvider,
+            CancellationToken cancellationToken
+        )
         {
             encoding?.Invoke();
             await File.WriteAllBytesAsync(OutputFile, new byte[FileLength], cancellationToken);
         }
     }
 
-    private static Grid FiguresOf(OutputView view)
-        => view.GetVisualDescendants().OfType<Grid>().Single(grid => grid.RowDefinitions.Count == 4 && grid.ColumnDefinitions.Count == 3);
+    private static Grid FiguresOf(OutputView view) =>
+        view.GetVisualDescendants()
+            .OfType<Grid>()
+            .Single(grid => grid.RowDefinitions.Count == 4 && grid.ColumnDefinitions.Count == 3);
 
     private sealed class PendingExecution : IOutputExecutionController
     {

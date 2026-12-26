@@ -19,8 +19,13 @@ internal sealed class LoopPlayback
     private bool _ended;
     private bool _reachedNaturalEnd;
 
-    public LoopPlayback(PlaybackRange first, Rational rate, int sampleRate, Func<PlaybackRange?> nextRange,
-        MediaTime? firstTime = null)
+    public LoopPlayback(
+        PlaybackRange first,
+        Rational rate,
+        int sampleRate,
+        Func<PlaybackRange?> nextRange,
+        MediaTime? firstTime = null
+    )
     {
         _rate = rate;
         _sampleRate = sampleRate;
@@ -90,7 +95,8 @@ internal sealed class LoopPlayback
             for (int i = _passes.Count - 1; i >= 0; i--)
             {
                 pass = _passes[i];
-                if (pass.Position <= position) return position < pass.EndPosition;
+                if (pass.Position <= position)
+                    return position < pass.EndPosition;
             }
         }
 
@@ -117,11 +123,13 @@ internal sealed class LoopPlayback
     {
         long sample = ToSample(elapsed);
         pass = FindBySample(sample);
-        if (sample >= pass.EndSample) return pass.EndPosition;
+        if (sample >= pass.EndSample)
+            return pass.EndPosition;
         long sourceSample = pass.SourceSample + Math.Max(0, sample - pass.Sample);
         MediaTime time = MediaTime.FromSamples(sourceSample, _sampleRate);
         int frame = (int)time.ToFrame(_rate, MidpointRounding.ToNegativeInfinity);
-        if (frame < pass.Range.EndFrame - 1 && FrameSample(frame + 1) <= sourceSample) frame++;
+        if (frame < pass.Range.EndFrame - 1 && FrameSample(frame + 1) <= sourceSample)
+            frame++;
         return pass.Position + Math.Clamp(frame - pass.Range.StartFrame, 0, pass.EndPosition - pass.Position - 1);
     }
 
@@ -133,8 +141,8 @@ internal sealed class LoopPlayback
         return MediaTime.FromSamples(pass.SourceSample + offset, _sampleRate);
     }
 
-    public MediaTime GetOutputTime(Pass pass, int frame)
-        => MediaTime.FromSamples(pass.Sample + Math.Max(0, FrameSample(frame) - pass.SourceSample), _sampleRate);
+    public MediaTime GetOutputTime(Pass pass, int frame) =>
+        MediaTime.FromSamples(pass.Sample + Math.Max(0, FrameSample(frame) - pass.SourceSample), _sampleRate);
 
     // compose also receives the end of the span's pass, where the delayed samples drain before the wrap.
     public AudioBuffer ComposeAudio(MediaTime elapsed, int channels, Func<TimeRange, MediaTime, AudioBuffer?> compose)
@@ -150,10 +158,18 @@ internal sealed class LoopPlayback
             int offset = 0;
             while (offset < count)
             {
-                if (!TryGetAudioSlice(start + offset, count - offset, out TimeRange range, out int length,
-                        out MediaTime passEnd))
+                if (
+                    !TryGetAudioSlice(
+                        start + offset,
+                        count - offset,
+                        out TimeRange range,
+                        out int length,
+                        out MediaTime passEnd
+                    )
+                )
                 {
-                    if (!PlanNextPass(start + offset)) break;
+                    if (!PlanNextPass(start + offset))
+                        break;
                     continue;
                 }
 
@@ -173,8 +189,8 @@ internal sealed class LoopPlayback
         }
     }
 
-    public bool TryGetAudioSlice(long sample, int count, out TimeRange range, out int length)
-        => TryGetAudioSlice(sample, count, out range, out length, out _);
+    public bool TryGetAudioSlice(long sample, int count, out TimeRange range, out int length) =>
+        TryGetAudioSlice(sample, count, out range, out length, out _);
 
     private bool TryGetAudioSlice(long sample, int count, out TimeRange range, out int length, out MediaTime passEnd)
     {
@@ -197,7 +213,8 @@ internal sealed class LoopPlayback
     {
         lock (_passes)
         {
-            if (_ended || sample != _passes[^1].EndSample) return false;
+            if (_ended || sample != _passes[^1].EndSample)
+                return false;
         }
 
         // Read the selection only as the audio queue reaches a cut. Once queued, the picture
@@ -226,14 +243,21 @@ internal sealed class LoopPlayback
         {
             for (int i = _passes.Count - 1; i > 0; i--)
             {
-                if (_passes[i].Sample <= sample) return _passes[i];
+                if (_passes[i].Sample <= sample)
+                    return _passes[i];
             }
 
             return _passes[0];
         }
     }
 
-    private Pass CreatePass(PlaybackRange range, int position, long sample, int previousPosition, MediaTime? firstTime = null)
+    private Pass CreatePass(
+        PlaybackRange range,
+        int position,
+        long sample,
+        int previousPosition,
+        MediaTime? firstTime = null
+    )
     {
         long last = FrameSample(range.EndFrame);
         long first = firstTime is { } time
@@ -242,8 +266,8 @@ internal sealed class LoopPlayback
         return new Pass(range, position, sample, first, sample + last - first, previousPosition);
     }
 
-    private long FrameSample(int frame)
-        => MediaTime.FromFrames(frame, _rate).ToSamples(_sampleRate, MidpointRounding.ToPositiveInfinity);
+    private long FrameSample(int frame) =>
+        MediaTime.FromFrames(frame, _rate).ToSamples(_sampleRate, MidpointRounding.ToPositiveInfinity);
 
     // Some sample rates cannot represent every exact sample time in flicks. Keep conversion
     // back to a source sample index (which truncates) on the intended side of the boundary.
@@ -258,7 +282,13 @@ internal sealed class LoopPlayback
     private long ToSample(MediaTime time) => time.ToSamples(_sampleRate, MidpointRounding.AwayFromZero);
 
     internal readonly record struct Pass(
-        PlaybackRange Range, int Position, long Sample, long SourceSample, long EndSample, int PreviousPosition)
+        PlaybackRange Range,
+        int Position,
+        long Sample,
+        long SourceSample,
+        long EndSample,
+        int PreviousPosition
+    )
     {
         public int EndPosition => Position + Range.EndFrame - Range.StartFrame;
 

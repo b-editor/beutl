@@ -23,7 +23,8 @@ public class RendererExceptionSafetyTests
                 discharged,
                 new RecordedOperationSpec("first"),
                 new RecordedOperationSpec("fault", ThrowOnExecute: true),
-                new RecordedOperationSpec("remaining"));
+                new RecordedOperationSpec("remaining")
+            );
 
             var ex = Assert.Throws<InvalidOperationException>(() => renderer.Render(frame));
 
@@ -42,7 +43,8 @@ public class RendererExceptionSafetyTests
             using var renderer = new Renderer(16, 16, RenderIntent.Preview);
             CompositionFrame frame = CreateFrame(
                 discharged,
-                new RecordedOperationSpec("fault", ThrowOnDispose: true, TrackMetadataDischarge: true));
+                new RecordedOperationSpec("fault", ThrowOnDispose: true, TrackMetadataDischarge: true)
+            );
             renderer.UpdateFrame(frame);
 
             var ex = Assert.Throws<AggregateException>(() => renderer.RecalculateBoundaries(0));
@@ -68,7 +70,8 @@ public class RendererExceptionSafetyTests
 
             Assert.That(
                 () => renderer.Render(faultingFrame),
-                Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("fault"));
+                Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("fault")
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(renderer.GetBoundary(previous), Is.Null);
@@ -90,7 +93,8 @@ public class RendererExceptionSafetyTests
 
             Assert.That(
                 () => renderer.UpdateFrame(frame),
-                Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("recording failed"));
+                Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("recording failed")
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(renderer.GetBoundary(first), Is.Null);
@@ -114,7 +118,8 @@ public class RendererExceptionSafetyTests
 
     private static CompositionFrame CreateFrame(
         ICollection<string> discharged,
-        params RecordedOperationSpec[] operations)
+        params RecordedOperationSpec[] operations
+    )
     {
         var drawable = new FaultingDrawable(operations) { Discharged = discharged };
         return RendererTestSupport.CreateFrame(new(16, 16), drawable) with
@@ -136,8 +141,8 @@ internal sealed partial class FaultingDrawable : Drawable
 
     public ICollection<string> Discharged { get; set; } = new List<string>();
 
-    private void RenderContent(GraphicsContext2D context)
-        => context.DrawNode(new FixedOpsNode(_operations, Discharged));
+    private void RenderContent(GraphicsContext2D context) =>
+        context.DrawNode(new FixedOpsNode(_operations, Discharged));
 
     public new partial class Resource
     {
@@ -145,9 +150,7 @@ internal sealed partial class FaultingDrawable : Drawable
 
         protected override Size MeasureCore(Size availableSize) => new(4, 4);
 
-        protected override void OnDraw(GraphicsContext2D context)
-        {
-        }
+        protected override void OnDraw(GraphicsContext2D context) { }
     }
 }
 
@@ -157,9 +160,7 @@ internal sealed class FixedOpsNode : RenderNode
     private readonly IReadOnlyList<RecordedOperationSpec> _operations;
     private readonly ICollection<string> _discharged;
 
-    public FixedOpsNode(
-        IReadOnlyList<RecordedOperationSpec> operations,
-        ICollection<string>? discharged = null)
+    public FixedOpsNode(IReadOnlyList<RecordedOperationSpec> operations, ICollection<string>? discharged = null)
     {
         _operations = operations;
         _discharged = discharged ?? new List<string>();
@@ -176,14 +177,14 @@ internal sealed class FixedOpsNode : RenderNode
             _ = context.Own(operation);
             OpaqueRenderDescription description = OpaqueRenderDescription.Create(
                 spec,
-                static (session, state) => session.UseResource(
-                    s_fillSlot,
-                    fill => RecordedOperation.Execute(state, session, fill)),
+                static (session, state) =>
+                    session.UseResource(s_fillSlot, fill => RecordedOperation.Execute(state, session, fill)),
                 OpaqueRenderBoundsContract.Source(spec.EffectiveBounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
                 RenderScaleContract.Vector,
-                resources: [s_fillSlot.Bind(fillResource)]);
+                resources: [s_fillSlot.Bind(fillResource)]
+            );
             context.Publish(context.OpaqueSource(description));
         }
     }
@@ -195,22 +196,18 @@ internal readonly record struct RecordedOperationSpec(
     bool AllocateBeforeThrow = false,
     bool ThrowOnDispose = false,
     string? DisposeFaultMessage = null,
-    bool TrackMetadataDischarge = false)
+    bool TrackMetadataDischarge = false
+)
 {
     public Rect EffectiveBounds => new(0, 0, 4, 4);
 }
 
-internal sealed class RecordedOperation(
-    RecordedOperationSpec spec,
-    ICollection<string> discharged,
-    bool trackDischarge) : IDisposable
+internal sealed class RecordedOperation(RecordedOperationSpec spec, ICollection<string> discharged, bool trackDischarge)
+    : IDisposable
 {
     private bool _disposed;
 
-    public static void Execute(
-        RecordedOperationSpec spec,
-        OpaqueRenderSession session,
-        Brush.Resource fill)
+    public static void Execute(RecordedOperationSpec spec, OpaqueRenderSession session, Brush.Resource fill)
     {
         if (spec.ThrowOnExecute && !spec.AllocateBeforeThrow)
             throw new InvalidOperationException(spec.Name);
@@ -220,8 +217,7 @@ internal sealed class RecordedOperation(
         if (spec.ThrowOnExecute)
             throw new InvalidOperationException(spec.Name);
 
-        output.Canvas.Use(canvas =>
-            canvas.DrawRectangle(bounds, fill, pen: null));
+        output.Canvas.Use(canvas => canvas.DrawRectangle(bounds, fill, pen: null));
         session.Publish(output);
     }
 

@@ -25,18 +25,20 @@ public sealed class CefComponent : RuntimeComponent
 
     private readonly string _homeDirectory;
     private readonly CefDistribution? _distribution;
+
     // Runs an action while no worker runs from the installed files.
     private readonly Func<Func<Task>, CancellationToken, Task> _whileStopped;
 
     public CefComponent()
-        : this(
-            BeutlEnvironment.GetHomeDirectoryPath(), CefPin.CurrentDistribution,
-            static (action, token) => HtmlWorkerProcess.Shared.WhileStoppedAsync(action, token))
-    {
-    }
+        : this(BeutlEnvironment.GetHomeDirectoryPath(), CefPin.CurrentDistribution, static (action, token) =>
+            HtmlWorkerProcess.Shared.WhileStoppedAsync(action, token)
+        ) { }
 
     internal CefComponent(
-        string homeDirectory, CefDistribution? distribution, Func<Func<Task>, CancellationToken, Task>? whileStopped = null)
+        string homeDirectory,
+        CefDistribution? distribution,
+        Func<Func<Task>, CancellationToken, Task>? whileStopped = null
+    )
     {
         _homeDirectory = homeDirectory;
         _distribution = distribution;
@@ -59,16 +61,21 @@ public sealed class CefComponent : RuntimeComponent
     private string CefDirectory => Path.Combine(_homeDirectory, "cef");
 
     /// <summary>The folder the pinned build is installed in, whether or not it is there yet.</summary>
-    internal string InstallDirectory
-        => CefLayout.GetInstallDirectory(
-            _homeDirectory, CefPin.Version, (_distribution ?? throw new PlatformNotSupportedException("CEF is not offered here.")).Platform);
+    internal string InstallDirectory =>
+        CefLayout.GetInstallDirectory(
+            _homeDirectory,
+            CefPin.Version,
+            (_distribution ?? throw new PlatformNotSupportedException("CEF is not offered here.")).Platform
+        );
 
     /// <summary>Whether the folder holds a complete build of the pinned version, for this platform.</summary>
-    internal bool IsInstalled
-        => _distribution is not null && CefLayout.IsComplete(InstallDirectory) && IsMarkedForThisBuild(InstallDirectory);
+    internal bool IsInstalled =>
+        _distribution is not null && CefLayout.IsComplete(InstallDirectory) && IsMarkedForThisBuild(InstallDirectory);
 
-    private static string? OverriddenDirectory
-        => Environment.GetEnvironmentVariable(CefInstallation.OverrideVariable) is { Length: > 0 } directory ? directory : null;
+    private static string? OverriddenDirectory =>
+        Environment.GetEnvironmentVariable(CefInstallation.OverrideVariable) is { Length: > 0 } directory
+            ? directory
+            : null;
 
     public override RuntimeComponentFailure? FindObstacle()
     {
@@ -76,32 +83,42 @@ public sealed class CefComponent : RuntimeComponent
         {
             return new RuntimeComponentFailure(
                 RuntimeComponentFailureKind.Unsupported,
-                $"{CefInstallation.OverrideVariable} is set, but the folder it names is not a complete CEF.");
+                $"{CefInstallation.OverrideVariable} is set, but the folder it names is not a complete CEF."
+            );
         }
 
         return _distribution is null
             ? new RuntimeComponentFailure(
                 RuntimeComponentFailureKind.Unsupported,
-                "CEF, which draws HTML pages, is not offered for this operating system and processor.")
+                "CEF, which draws HTML pages, is not offered for this operating system and processor."
+            )
             : null;
     }
 
-    public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
-        => Task.FromResult(
+    public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(
             OverriddenDirectory is { } directory
                 ? CefLayout.IsComplete(directory)
                     ? new RuntimeComponentInfo(null, directory, RuntimeComponentOrigin.External) { CanInstall = false }
                     : null
-                : IsInstalled ? new RuntimeComponentInfo(Version, InstallDirectory) : null);
+                : IsInstalled
+                    ? new RuntimeComponentInfo(Version, InstallDirectory)
+                    : null
+        );
 
     public override Task<RuntimeComponentRelease?> FindReleaseAsync(
-        RuntimeComponentInfo? installed, HttpClient httpClient, CancellationToken cancellationToken)
+        RuntimeComponentInfo? installed,
+        HttpClient httpClient,
+        CancellationToken cancellationToken
+    )
         // Beutl runs on the pinned build only, so there is no newer one to offer.
-        => Task.FromResult(_distribution is null ? null : new RuntimeComponentRelease(Version, _distribution.Size));
+        =>
+        Task.FromResult(_distribution is null ? null : new RuntimeComponentRelease(Version, _distribution.Size));
 
     public override async Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
     {
-        CefDistribution distribution = _distribution ?? throw new PlatformNotSupportedException("CEF is not offered here.");
+        CefDistribution distribution = _distribution
+            ?? throw new PlatformNotSupportedException("CEF is not offered here.");
         string work = context.CreateWorkDirectory(CefDirectory);
         string archive = Path.Combine(work, distribution.FileName);
         await context.DownloadAsync(distribution.ToDownload(), archive, cancellationToken).ConfigureAwait(false);
@@ -113,9 +130,18 @@ public sealed class CefComponent : RuntimeComponent
         string root = Path.Combine(work, "root");
         Arrange(extracted, root);
         await File.WriteAllTextAsync(
-            Path.Combine(root, MarkerName),
-            JsonSerializer.Serialize(new { version = CefPin.Version, platform = distribution.Platform, sha1 = distribution.Sha1 }),
-            cancellationToken).ConfigureAwait(false);
+                Path.Combine(root, MarkerName),
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        version = CefPin.Version,
+                        platform = distribution.Platform,
+                        sha1 = distribution.Sha1,
+                    }
+                ),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         if (!CefLayout.IsComplete(root))
         {
             throw new RuntimeComponentException("The CEF archive does not hold the files the renderer needs.")
@@ -126,15 +152,26 @@ public sealed class CefComponent : RuntimeComponent
 
         // Another caller may have finished while this one downloaded, and a worker may be running from its files by then.
         await _whileStopped(
-            () => context.MoveIntoPlaceAsync(
-                root, InstallDirectory, () => !context.IsReinstall && IsInstalled, verify: null, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+                () =>
+                    context.MoveIntoPlaceAsync(
+                        root,
+                        InstallDirectory,
+                        () => !context.IsReinstall && IsInstalled,
+                        verify: null,
+                        cancellationToken
+                    ),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
         RuntimeComponentFiles.DeleteUnusedVersions(CefDirectory, InstallDirectory, MarkerName, s_logger);
     }
 
     // With the versions that other versions of Beutl use: the user does not want any of it.
-    public override Task UninstallAsync(CancellationToken cancellationToken)
-        => _whileStopped(() => RuntimeComponentFiles.DeleteDirectoryAsync(CefDirectory, cancellationToken), cancellationToken);
+    public override Task UninstallAsync(CancellationToken cancellationToken) =>
+        _whileStopped(
+            () => RuntimeComponentFiles.DeleteDirectoryAsync(CefDirectory, cancellationToken),
+            cancellationToken
+        );
 
     public override Task CleanUpAsync(CancellationToken cancellationToken)
     {
@@ -172,14 +209,19 @@ public sealed class CefComponent : RuntimeComponent
     private static void Arrange(string extracted, string root)
     {
         string top = Directory.GetDirectories(extracted).FirstOrDefault()
-            ?? throw new RuntimeComponentException("The CEF archive is empty.") { Kind = RuntimeComponentFailureKind.Damaged };
+            ?? throw new RuntimeComponentException("The CEF archive is empty.")
+            {
+                Kind = RuntimeComponentFailureKind.Damaged,
+            };
         Directory.CreateDirectory(root);
         if (OperatingSystem.IsMacOS())
         {
             string app = Path.Combine(top, "Release", "cefclient.app");
             if (!Directory.Exists(app))
             {
-                throw new RuntimeComponentException("The CEF archive has no cefclient.app, which carries the framework and the helper apps.")
+                throw new RuntimeComponentException(
+                    "The CEF archive has no cefclient.app, which carries the framework and the helper apps."
+                )
                 {
                     Kind = RuntimeComponentFailureKind.Damaged,
                 };

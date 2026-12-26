@@ -145,12 +145,14 @@ public sealed class RenderPassTransferScopeTests
                 Assert.That(
                     duringSampling.Count(static item => item == VulkanCommandPoolEvent.Submission),
                     Is.Zero,
-                    "precondition: an ordinary barrier outside a pass joins the recorded batch");
+                    "precondition: an ordinary barrier outside a pass joins the recorded batch"
+                );
                 Assert.That(
                     duringBegin.Count(static item => item == VulkanCommandPoolEvent.Submission),
                     Is.Zero,
                     "Opening a render pass must not submit anything: its attachment transitions belong to "
-                    + "the batch already being recorded, in the order they were recorded.");
+                        + "the batch already being recorded, in the order they were recorded."
+                );
             }
         });
     }
@@ -167,18 +169,21 @@ public sealed class RenderPassTransferScopeTests
             using IBuffer source = context.CreateBuffer(
                 size,
                 BufferUsage.TransferSource,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             using IBuffer destination = context.CreateBuffer(
                 size,
                 BufferUsage.VertexBuffer | BufferUsage.TransferDestination,
-                MemoryProperty.DeviceLocal);
+                MemoryProperty.DeviceLocal
+            );
             source.Upload<uint>(payload);
 
             using ITexture2D color = context.CreateTexture2D(Width, Height, TextureFormat.RGBA8Unorm);
             using ITexture2D depth = context.CreateTexture2D(Width, Height, TextureFormat.Depth32Float);
             using IRenderPass3D renderPass = context.CreateRenderPass3D(
                 [TextureFormat.RGBA8Unorm],
-                TextureFormat.Depth32Float);
+                TextureFormat.Depth32Float
+            );
             using IFramebuffer3D framebuffer = context.CreateFramebuffer3D(renderPass, [color], depth);
 
             var duringPass = new List<VulkanCommandPoolEvent>();
@@ -195,7 +200,8 @@ public sealed class RenderPassTransferScopeTests
                 duringPass.Count(static item => item == VulkanCommandPoolEvent.Submission),
                 Is.Zero,
                 "A transfer recorded inside a render pass must split that pass and stay on its batch, so "
-                + "it lands after the draws already recorded there rather than ahead of all of them.");
+                    + "it lands after the draws already recorded there rather than ahead of all of them."
+            );
         });
     }
 
@@ -226,12 +232,14 @@ public sealed class RenderPassTransferScopeTests
                 Assert.That(
                     outsidePass,
                     Is.EqualTo(opaque),
-                    "precondition: the probe really does hold what was uploaded");
+                    "precondition: the probe really does hold what was uploaded"
+                );
                 Assert.That(
                     insidePass,
                     Is.EqualTo(opaque),
                     "a readback inside a render pass must return the pixels, not whatever the staging "
-                    + "buffer happened to hold before the copy ran");
+                        + "buffer happened to hold before the copy ran"
+                );
             }
         });
     }
@@ -243,27 +251,30 @@ public sealed class RenderPassTransferScopeTests
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
             using GLSLFilterPipeline pipeline = GLSLFilterPipeline.Create(
-                    context,
-                    PassthroughFragmentShader,
-                    ShaderOutputCoverage.ProvablyFull)
-                ?? throw new AssertionException("The passthrough filter pipeline could not be created.");
+                context,
+                PassthroughFragmentShader,
+                ShaderOutputCoverage.ProvablyFull
+            ) ?? throw new AssertionException("The passthrough filter pipeline could not be created.");
             using ITexture2D shaderSource = context.CreateTexture2D(Width, Height, TextureFormat.RGBA16Float);
             using ITexture2D shaderDestination = context.CreateTexture2D(Width, Height, TextureFormat.RGBA16Float);
 
             // Throws from VulkanRenderPass3D.SetPushConstants, between the pass's Begin and End.
-            Assert.Throws<ArgumentException>(
-                () => pipeline.Execute(shaderSource, shaderDestination, new OversizedPushConstants { First = 1 }));
+            Assert.Throws<ArgumentException>(() =>
+                pipeline.Execute(shaderSource, shaderDestination, new OversizedPushConstants { First = 1 })
+            );
 
             uint[] payload = [0x11223344u, 0x55667788u];
             ulong size = (ulong)(payload.Length * sizeof(uint));
             using IBuffer source = context.CreateBuffer(
                 size,
                 BufferUsage.TransferSource,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             using IBuffer destination = context.CreateBuffer(
                 size,
                 BufferUsage.VertexBuffer | BufferUsage.TransferDestination,
-                MemoryProperty.DeviceLocal);
+                MemoryProperty.DeviceLocal
+            );
             source.Upload<uint>(payload);
 
             var afterFailure = new List<VulkanCommandPoolEvent>();
@@ -276,13 +287,13 @@ public sealed class RenderPassTransferScopeTests
                 afterFailure.Count(static item => item == VulkanCommandPoolEvent.Submission),
                 Is.Zero,
                 "A render pass whose body threw must release the render-pass scope, otherwise every later "
-                + "transfer in the process takes its own out-of-band submission and the shared batch keeps "
-                + "an unterminated render pass.");
+                    + "transfer in the process takes its own out-of-band submission and the shared batch keeps "
+                    + "an unterminated render pass."
+            );
 
             context.WaitIdle();
         });
     }
-
 
     [TestCase(false)]
     [TestCase(true)]
@@ -293,9 +304,14 @@ public sealed class RenderPassTransferScopeTests
         {
             IShaderCompiler compiler = context.CreateShaderCompiler();
             using IDisposable? compilerLifetime = compiler as IDisposable;
-            string vertexSource = multipleBindings ? TexturedQuadVertexShader
-                .Replace("layout(location = 0) in vec2 inPosition;", "layout(location = 0) in vec2 inPosition; layout(location = 1) in vec2 offset;")
-                .Replace("vec4(inPosition,", "vec4(inPosition + offset,") : TexturedQuadVertexShader;
+            string vertexSource = multipleBindings
+                ? TexturedQuadVertexShader
+                    .Replace(
+                        "layout(location = 0) in vec2 inPosition;",
+                        "layout(location = 0) in vec2 inPosition; layout(location = 1) in vec2 offset;"
+                    )
+                    .Replace("vec4(inPosition,", "vec4(inPosition + offset,")
+                : TexturedQuadVertexShader;
             byte[] vertexSpirv = compiler.CompileToSpirv(vertexSource, ShaderStage.Vertex);
             byte[] fragmentSpirv = compiler.CompileToSpirv(TintedFragmentShader, ShaderStage.Fragment);
 
@@ -319,7 +335,7 @@ public sealed class RenderPassTransferScopeTests
                         Binding = 0,
                         Stride = sizeof(float) * 2,
                         InputRate = VertexInputRate.Vertex,
-                    }
+                    },
                 ],
                 Attributes =
                 [
@@ -329,16 +345,32 @@ public sealed class RenderPassTransferScopeTests
                         Binding = 0,
                         Format = VertexFormat.Float2,
                         Offset = 0,
-                    }
+                    },
                 ],
             };
 
             if (multipleBindings)
             {
-                vertexInput.Bindings = [.. vertexInput.Bindings,
-                    new() { Binding = 3, Stride = 8, InputRate = VertexInputRate.Instance }];
-                vertexInput.Attributes = [.. vertexInput.Attributes,
-                    new() { Location = 1, Binding = 3, Format = VertexFormat.Float2 }];
+                vertexInput.Bindings =
+                [
+                    .. vertexInput.Bindings,
+                    new()
+                    {
+                        Binding = 3,
+                        Stride = 8,
+                        InputRate = VertexInputRate.Instance,
+                    },
+                ];
+                vertexInput.Attributes =
+                [
+                    .. vertexInput.Attributes,
+                    new()
+                    {
+                        Location = 1,
+                        Binding = 3,
+                        Format = VertexFormat.Float2,
+                    },
+                ];
             }
 
             using IPipeline3D pipeline = context.CreatePipeline3D(
@@ -347,10 +379,12 @@ public sealed class RenderPassTransferScopeTests
                 fragmentSpirv,
                 [new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
                 vertexInput,
-                PipelineOptions.Fullscreen);
+                PipelineOptions.Fullscreen
+            );
             using IDescriptorSet descriptorSet = context.CreateDescriptorSet(
                 pipeline,
-                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
+                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]
+            );
             descriptorSet.UpdateTexture(0, sourceTexture, sampler);
 
             float[] corners = [-1f, -1f, 1f, -1f, 1f, 1f, -1f, 1f];
@@ -360,21 +394,34 @@ public sealed class RenderPassTransferScopeTests
             using IBuffer vertexBuffer = context.CreateBuffer(
                 (ulong)(corners.Length * sizeof(float)),
                 BufferUsage.VertexBuffer,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             using IBuffer indexBuffer = context.CreateBuffer(
                 (ulong)(quadIndices.Length * sizeof(uint)),
                 BufferUsage.IndexBuffer,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             vertexBuffer.Upload<float>(corners);
             if (multipleBindings)
                 indexBuffer.Upload<ushort>(new ushort[] { ushort.MaxValue, 0, 1, 2, 0, 2, 3 });
             else
                 indexBuffer.Upload<uint>(quadIndices);
-            using IBuffer? instanceBuffer = multipleBindings ? context.CreateBuffer(16, BufferUsage.VertexBuffer,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent) : null;
+            using IBuffer? instanceBuffer = multipleBindings
+                ? context.CreateBuffer(
+                    16,
+                    BufferUsage.VertexBuffer,
+                    MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+                )
+                : null;
             instanceBuffer?.Upload<float>(new float[] { 100, 100, 0, 0 });
 
-            var tint = new TintPushConstants { Red = 1f, Green = 0f, Blue = 0.5f, Alpha = 1f };
+            var tint = new TintPushConstants
+            {
+                Red = 1f,
+                Green = 0f,
+                Blue = 0.5f,
+                Alpha = 1f,
+            };
 
             renderPass.Begin(framebuffer, [Colors.Transparent]);
             renderPass.BindPipeline(pipeline);
@@ -408,20 +455,24 @@ public sealed class RenderPassTransferScopeTests
                 Assert.That(
                     drawn[center],
                     Is.EqualTo(255).Within(2),
-                    "the push-constant tint must survive the split: red");
+                    "the push-constant tint must survive the split: red"
+                );
                 Assert.That(
                     drawn[center + 1],
                     Is.EqualTo(0).Within(2),
-                    "the push-constant tint must survive the split: green");
+                    "the push-constant tint must survive the split: green"
+                );
                 Assert.That(
                     drawn[center + 2],
                     Is.EqualTo(128).Within(2),
-                    "the push-constant tint must survive the split: blue");
+                    "the push-constant tint must survive the split: blue"
+                );
                 Assert.That(
                     drawn[center + 3],
                     Is.EqualTo(255).Within(2),
                     "the quad must actually be drawn, which needs the vertex and index buffers and the "
-                    + "descriptor set to be bound on the command buffer the pass resumed onto");
+                        + "descriptor set to be bound on the command buffer the pass resumed onto"
+                );
             }
         });
     }
@@ -441,16 +492,19 @@ public sealed class RenderPassTransferScopeTests
             using ITexture2D depth = context.CreateTexture2D(Width, Height, TextureFormat.Depth32Float);
             using IRenderPass3D renderPass = context.CreateRenderPass3D(
                 [TextureFormat.RGBA8Unorm],
-                TextureFormat.Depth32Float);
+                TextureFormat.Depth32Float
+            );
             using IFramebuffer3D framebuffer = context.CreateFramebuffer3D(renderPass, [color], depth);
             using IBuffer source = context.CreateBuffer(
                 sizeof(uint),
                 BufferUsage.TransferSource,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             using IBuffer destination = context.CreateBuffer(
                 sizeof(uint),
                 BufferUsage.TransferDestination,
-                MemoryProperty.DeviceLocal);
+                MemoryProperty.DeviceLocal
+            );
             source.Upload<uint>([0x11223344u]);
 
             PipelineOptions options = PipelineOptions.Fullscreen;
@@ -462,28 +516,33 @@ public sealed class RenderPassTransferScopeTests
                 fragmentSpirv,
                 [],
                 VertexInputDescription.Empty,
-                options);
+                options
+            );
 
             renderPass.Begin(framebuffer, [Colors.Transparent]);
             renderPass.BindPipeline(pipeline);
-            renderPass.SetPushConstants(new DepthProbePushConstants
-            {
-                Red = 1,
-                Alpha = 1,
-                Depth = 0.25f,
-            });
+            renderPass.SetPushConstants(
+                new DepthProbePushConstants
+                {
+                    Red = 1,
+                    Alpha = 1,
+                    Depth = 0.25f,
+                }
+            );
             renderPass.Draw(3);
 
             // A transfer cannot be recorded inside a render pass instance, so this ends the first instance
             // and begins the LOAD-op instance whose dependency must expose the writes above.
             context.CopyBuffer(source, destination, sizeof(uint));
 
-            renderPass.SetPushConstants(new DepthProbePushConstants
-            {
-                Blue = 1,
-                Alpha = 1,
-                Depth = 0.75f,
-            });
+            renderPass.SetPushConstants(
+                new DepthProbePushConstants
+                {
+                    Blue = 1,
+                    Alpha = 1,
+                    Depth = 0.75f,
+                }
+            );
             renderPass.Draw(3);
             renderPass.End();
             context.WaitIdle();
@@ -496,12 +555,14 @@ public sealed class RenderPassTransferScopeTests
                 Assert.That(
                     drawn[center],
                     Is.EqualTo(255).Within(2),
-                    "the resumed pass must load the red color written before the split");
+                    "the resumed pass must load the red color written before the split"
+                );
                 Assert.That(
                     drawn[center + 2],
                     Is.EqualTo(0).Within(2),
                     "the resumed pass must load the nearer depth written before the split, so the later "
-                    + "blue draw remains occluded");
+                        + "blue draw remains occluded"
+                );
                 Assert.That(drawn[center + 3], Is.EqualTo(255).Within(2));
             }
         });
@@ -517,7 +578,8 @@ public sealed class RenderPassTransferScopeTests
             using ITexture2D depth = context.CreateTexture2D(Width, Height, TextureFormat.Depth32Float);
             using IRenderPass3D renderPass = context.CreateRenderPass3D(
                 [TextureFormat.RGBA8Unorm],
-                TextureFormat.Depth32Float);
+                TextureFormat.Depth32Float
+            );
             using IFramebuffer3D framebuffer = context.CreateFramebuffer3D(renderPass, [color], depth);
 
             var duringPass = new List<VulkanCommandPoolEvent>();
@@ -532,7 +594,8 @@ public sealed class RenderPassTransferScopeTests
                 duringPass.Count(static item => item == VulkanCommandPoolEvent.Submission),
                 Is.GreaterThan(0),
                 "A synchronous flush inside a render pass must submit what the caller recorded, or a "
-                + "readback maps memory the copy has not reached.");
+                    + "readback maps memory the copy has not reached."
+            );
 
             renderPass.End();
             context.WaitIdle();
@@ -547,10 +610,7 @@ public sealed class RenderPassTransferScopeTests
         {
             using ITexture2D abandonedColor = context.CreateTexture2D(Width, Height, TextureFormat.RGBA8Unorm);
             using IRenderPass3D abandoned = context.CreateRenderPass3D([TextureFormat.RGBA8Unorm], null);
-            using IFramebuffer3D abandonedFramebuffer = context.CreateFramebuffer3D(
-                abandoned,
-                [abandonedColor],
-                null);
+            using IFramebuffer3D abandonedFramebuffer = context.CreateFramebuffer3D(abandoned, [abandonedColor], null);
 
             // What an out-of-tree `using IRenderPass3D` looks like when its body returns early or throws:
             // the scope was claimed by Begin, and dispose is the only thing left to release it.
@@ -565,18 +625,21 @@ public sealed class RenderPassTransferScopeTests
                 () => renderPass.Begin(framebuffer, [Colors.Transparent]),
                 Throws.Nothing,
                 "A disposed pass must give up the context-wide render-pass scope it claimed, or no later "
-                + "pass on this context can begin.");
+                    + "pass on this context can begin."
+            );
 
             uint[] payload = [0x11223344u, 0x55667788u];
             ulong size = (ulong)(payload.Length * sizeof(uint));
             using IBuffer source = context.CreateBuffer(
                 size,
                 BufferUsage.TransferSource,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             using IBuffer destination = context.CreateBuffer(
                 size,
                 BufferUsage.VertexBuffer | BufferUsage.TransferDestination,
-                MemoryProperty.DeviceLocal);
+                MemoryProperty.DeviceLocal
+            );
             source.Upload<uint>(payload);
 
             var afterDispose = new List<VulkanCommandPoolEvent>();
@@ -592,7 +655,8 @@ public sealed class RenderPassTransferScopeTests
                 afterDispose.Count(static item => item == VulkanCommandPoolEvent.Submission),
                 Is.Zero,
                 "The transfer must split the pass that is really recording. A stale owner left behind by "
-                + "dispose diverts it into a suspend on a destroyed pass instead.");
+                    + "dispose diverts it into a suspend on a destroyed pass instead."
+            );
         });
     }
 
@@ -612,17 +676,20 @@ public sealed class RenderPassTransferScopeTests
 
             using IDescriptorSet sampledSet = context.CreateDescriptorSet(
                 sampledPipeline,
-                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
+                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]
+            );
             using IDescriptorSet tintedSet = context.CreateDescriptorSet(
                 tintedPipeline,
-                [new DescriptorPoolSize(DescriptorType.UniformBuffer, 1)]);
+                [new DescriptorPoolSize(DescriptorType.UniformBuffer, 1)]
+            );
 
             using ITexture2D sourceTexture = context.CreateTexture2D(Width, Height, TextureFormat.RGBA8Unorm);
             using ISampler sampler = context.CreateSampler();
             using IBuffer tintBuffer = context.CreateBuffer(
                 256,
                 BufferUsage.UniformBuffer,
-                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent
+            );
             sampledSet.UpdateTexture(0, sourceTexture, sampler);
             tintedSet.UpdateBuffer(0, tintBuffer);
 
@@ -635,11 +702,13 @@ public sealed class RenderPassTransferScopeTests
                         () => renderPass.BindDescriptorSet(sampledPipeline, tintedSet),
                         Throws.ArgumentException,
                         "a set allocated from another pipeline's descriptor set layout must not reach "
-                        + "vkCmdBindDescriptorSets, which cannot tell it from a set this pipeline describes");
+                            + "vkCmdBindDescriptorSets, which cannot tell it from a set this pipeline describes"
+                    );
                     Assert.That(
                         () => renderPass.BindDescriptorSet(sampledPipeline, sampledSet),
                         Throws.Nothing,
-                        "the control: a set allocated from this pipeline still binds");
+                        "the control: a set allocated from this pipeline still binds"
+                    );
                 }
             }
             finally
@@ -673,7 +742,8 @@ public sealed class RenderPassTransferScopeTests
 
             using IDescriptorSet sampledSet = context.CreateDescriptorSet(
                 sampledPipeline,
-                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
+                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]
+            );
             sampledSet.UpdateTexture(0, sourceTexture, sampler);
 
             renderPass.Begin(framebuffer, [Colors.Transparent]);
@@ -688,7 +758,8 @@ public sealed class RenderPassTransferScopeTests
                     () => renderPass.Draw(3),
                     Throws.InvalidOperationException,
                     "a draw whose pipeline layout does not describe the bound descriptor set must not reach "
-                    + "vkCmdDraw, which cannot tell it from a coherently bound one");
+                        + "vkCmdDraw, which cannot tell it from a coherently bound one"
+                );
 
                 renderPass.BindPipeline(sampledPipeline);
                 renderPass.BindDescriptorSet(sampledPipeline, sampledSet);
@@ -696,7 +767,8 @@ public sealed class RenderPassTransferScopeTests
                     () => renderPass.Draw(3),
                     Throws.Nothing,
                     "the control: a set bound under the layout of the pipeline that reads it still draws, so "
-                    + "the check rejects the mismatch rather than every draw that has a set bound");
+                        + "the check rejects the mismatch rather than every draw that has a set bound"
+                );
             }
             finally
             {
@@ -710,7 +782,9 @@ public sealed class RenderPassTransferScopeTests
     // Binding 0 is a combined image sampler in one pipeline's layout and a uniform buffer in the other's, so a
     // set allocated from either describes nothing the other declares and their set 0 layouts are incompatible.
     private static (IPipeline3D Sampled, IPipeline3D Tinted) CreatePipelinesDisagreeingOnBinding0(
-        IGraphicsContext context, IRenderPass3D renderPass)
+        IGraphicsContext context,
+        IRenderPass3D renderPass
+    )
     {
         IShaderCompiler compiler = context.CreateShaderCompiler();
         using IDisposable? compilerLifetime = compiler as IDisposable;
@@ -724,7 +798,8 @@ public sealed class RenderPassTransferScopeTests
             sampledSpirv,
             [new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
             VertexInputDescription.Empty,
-            PipelineOptions.Fullscreen);
+            PipelineOptions.Fullscreen
+        );
         try
         {
             IPipeline3D tinted = context.CreatePipeline3D(
@@ -733,7 +808,8 @@ public sealed class RenderPassTransferScopeTests
                 tintedSpirv,
                 [new DescriptorBinding(0, DescriptorType.UniformBuffer, 1, ShaderStage.Fragment)],
                 VertexInputDescription.Empty,
-                PipelineOptions.Fullscreen);
+                PipelineOptions.Fullscreen
+            );
             return (sampled, tinted);
         }
         catch

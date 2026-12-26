@@ -31,7 +31,8 @@ public sealed class OpenAndCloseWindowsCaptureTests
     }
 
     [TearDown]
-    public void PutTheCultureBack() => (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (_culture!, _uiCulture!);
+    public void PutTheCultureBack() =>
+        (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (_culture!, _uiCulture!);
 
     [AvaloniaTest]
     public async Task Capture_the_file_menu()
@@ -79,15 +80,23 @@ public sealed class OpenAndCloseWindowsCaptureTests
         first.ProjectList.IsExpanded.Value = true;
         await Task.Delay(500);
         HeadlessTestHelpers.Render(5);
-        ListBox list = window.GetVisualDescendants().OfType<ProjectListView>().Single().FindControl<ListBox>("projectList")!;
+        ListBox list = window
+            .GetVisualDescendants()
+            .OfType<ProjectListView>()
+            .Single()
+            .FindControl<ListBox>("projectList")!;
         ListBoxItem? row = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            row = list.GetRealizedContainers().OfType<ListBoxItem>()
-                .FirstOrDefault(item => item.DataContext is RecentProjectItem entry && entry.FullName == file);
-            return row is not null;
-        }, s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                row = list.GetRealizedContainers()
+                    .OfType<ListBoxItem>()
+                    .FirstOrDefault(item => item.DataContext is RecentProjectItem entry && entry.FullName == file);
+                return row is not null;
+            },
+            s_timeout
+        );
 
         var menu = (FAMenuFlyout)row!.ContextFlyout!;
         menu.ShowAt(row);
@@ -109,11 +118,15 @@ public sealed class OpenAndCloseWindowsCaptureTests
 
         window.Close();
         FAContentDialog? dialog = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return (dialog = window.GetVisualDescendants().OfType<FAContentDialog>().FirstOrDefault()) is not null;
-        }, s_timeout, "No question.");
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return (dialog = window.GetVisualDescendants().OfType<FAContentDialog>().FirstOrDefault()) is not null;
+            },
+            s_timeout,
+            "No question."
+        );
         await Task.Delay(1000);
         HeadlessTestHelpers.Render(3);
         ThemeCaptureTests.Capture(window, "export-question-close-window.png");
@@ -134,9 +147,13 @@ public sealed class OpenAndCloseWindowsCaptureTests
     // Two windows of a desktop, next to each other on a plain background: the headless platform has no desktop to capture.
     private static void Compose(string left, string right, string output)
     {
-        using SKBitmap first = SKBitmap.Decode(left), second = SKBitmap.Decode(right);
+        using SKBitmap first = SKBitmap.Decode(left),
+            second = SKBitmap.Decode(right);
         const int Gap = 24;
-        using var composed = new SKBitmap(first.Width + second.Width + (Gap * 3), Math.Max(first.Height, second.Height) + (Gap * 2));
+        using var composed = new SKBitmap(
+            first.Width + second.Width + (Gap * 3),
+            Math.Max(first.Height, second.Height) + (Gap * 2)
+        );
         using (var canvas = new SKCanvas(composed))
         {
             canvas.Clear(new SKColor(0x3A, 0x4A, 0x5C));

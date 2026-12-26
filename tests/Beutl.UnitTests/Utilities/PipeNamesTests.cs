@@ -80,8 +80,12 @@ public class PipeNamesTests
         const PipeOptions options = PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly;
         using var server = new NamedPipeServerStream(path, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options);
         using var client = new NamedPipeClientStream(".", path, PipeDirection.InOut, options);
-        Assert.That(File.GetUnixFileMode(path) & PermissionBits, Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
-        await Task.WhenAll(server.WaitForConnectionAsync(), client.ConnectAsync(5000)).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(
+            File.GetUnixFileMode(path) & PermissionBits,
+            Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite)
+        );
+        await Task.WhenAll(server.WaitForConnectionAsync(), client.ConnectAsync(5000))
+            .WaitAsync(TimeSpan.FromSeconds(10));
         PipeNames.UnlinkWorkerSocket(path);
         Assert.That(PipeNames.Inspect(path), Is.Null);
         client.WriteByte(42);
@@ -258,7 +262,9 @@ public class PipeNamesTests
         string longFolder = Folder(70);
 
         // The runtime would make this path of the plain name, and no socket can be at it.
-        Assert.Throws<ArgumentOutOfRangeException>(() => new UnixDomainSocketEndPoint(Path.Combine(longFolder, RuntimePrefix) + name));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new UnixDomainSocketEndPoint(Path.Combine(longFolder, RuntimePrefix) + name)
+        );
 
         // In the real short folder: the one the application uses.
         string moved = PipeNames.Resolve(name, longFolder, "/tmp");
@@ -271,7 +277,10 @@ public class PipeNamesTests
         string name = s_names[2];
 
         // Two processes that look for the link broker's pipe must come to the same path whatever their temporary folders are.
-        Assert.That(PipeNames.Resolve(name, Folder(70), _parent), Is.EqualTo(PipeNames.Resolve(name, Folder(90), _parent)));
+        Assert.That(
+            PipeNames.Resolve(name, Folder(70), _parent),
+            Is.EqualTo(PipeNames.Resolve(name, Folder(90), _parent))
+        );
     }
 
     [Test]
@@ -311,7 +320,9 @@ public class PipeNamesTests
         string blocker = Path.Combine(_parent, "blocker");
         File.WriteAllText(blocker, "a file where the short folder's parent should be");
 
-        IOException? error = Assert.Throws<IOException>(() => PipeNames.Resolve(name, Folder(70), Path.Combine(blocker, "x")));
+        IOException? error = Assert.Throws<IOException>(() =>
+            PipeNames.Resolve(name, Folder(70), Path.Combine(blocker, "x"))
+        );
 
         Assert.That(error!.Message, Does.Contain(name));
         Assert.That(error.Message, Does.Contain(Folder(70)));
@@ -340,7 +351,8 @@ public class PipeNamesTests
         Assert.That(PipeNames.ShortTemporaryFolderFor(ProgramSocket, atLimit, _parent), Is.Null);
         Assert.That(
             PipeNames.ShortTemporaryFolderFor(ProgramSocket, over, _parent),
-            Is.EqualTo(Path.Combine(_parent, "beutl-" + UserId)));
+            Is.EqualTo(Path.Combine(_parent, "beutl-" + UserId))
+        );
     }
 
     [Test]
@@ -362,8 +374,9 @@ public class PipeNamesTests
         string blocker = Path.Combine(_parent, "blocker");
         File.WriteAllText(blocker, "a file where the short folder's parent should be");
 
-        IOException? error = Assert.Throws<IOException>(
-            () => PipeNames.ShortTemporaryFolderFor(ProgramSocket, Folder(70), Path.Combine(blocker, "x")));
+        IOException? error = Assert.Throws<IOException>(() =>
+            PipeNames.ShortTemporaryFolderFor(ProgramSocket, Folder(70), Path.Combine(blocker, "x"))
+        );
 
         Assert.That(error!.Message, Does.Contain(Folder(70) + ProgramSocket));
         Assert.That(error.Message, Does.Contain(Path.Combine(blocker, "x", "beutl-" + UserId)));
@@ -414,9 +427,17 @@ public class PipeNamesTests
 
         PipeNames.EnsurePrivateFolder(_parent, "f", UserId);
 
-        Assert.That(PipeNames.Inspect(path), Is.EqualTo(new PipeNames.UnixEntry(true, UserId, PrivateMode)), "the link is still there");
+        Assert.That(
+            PipeNames.Inspect(path),
+            Is.EqualTo(new PipeNames.UnixEntry(true, UserId, PrivateMode)),
+            "the link is still there"
+        );
         Assert.That(File.Exists(marker), Is.True, "what the link pointed to was removed");
-        Assert.That(File.GetUnixFileMode(target) & PermissionBits, Is.EqualTo(OpenMode), "what the link pointed to was changed");
+        Assert.That(
+            File.GetUnixFileMode(target) & PermissionBits,
+            Is.EqualTo(OpenMode),
+            "what the link pointed to was changed"
+        );
     }
 
     [Test]
@@ -441,7 +462,11 @@ public class PipeNamesTests
         IOException? error = Assert.Throws<IOException>(() => PipeNames.EnsurePrivateFolder(_parent, "f", UserId + 1));
 
         Assert.That(error!.Message, Does.Contain(path));
-        Assert.That(File.GetUnixFileMode(path) & PermissionBits, Is.EqualTo(OpenMode), "a folder of another user was changed");
+        Assert.That(
+            File.GetUnixFileMode(path) & PermissionBits,
+            Is.EqualTo(OpenMode),
+            "a folder of another user was changed"
+        );
     }
 
     [Test]
@@ -496,8 +521,14 @@ public class PipeNamesTests
         Assert.Multiple(() =>
         {
             Assert.That(UserId, Is.EqualTo(expected));
-            Assert.That(PipeNames.Inspect(folder), Is.EqualTo(new PipeNames.UnixEntry(true, expected, (UnixFileMode)0x1E8)));
-            Assert.That(PipeNames.Inspect(file), Is.EqualTo(new PipeNames.UnixEntry(false, expected, (UnixFileMode)0x1A0)));
+            Assert.That(
+                PipeNames.Inspect(folder),
+                Is.EqualTo(new PipeNames.UnixEntry(true, expected, (UnixFileMode)0x1E8))
+            );
+            Assert.That(
+                PipeNames.Inspect(file),
+                Is.EqualTo(new PipeNames.UnixEntry(false, expected, (UnixFileMode)0x1A0))
+            );
             Assert.That(PipeNames.Inspect(link)?.IsDirectory, Is.False, "a link was followed");
             Assert.That(PipeNames.Inspect(Path.Combine(_parent, "missing")), Is.Null);
             Assert.That(root?.IsDirectory, Is.True);

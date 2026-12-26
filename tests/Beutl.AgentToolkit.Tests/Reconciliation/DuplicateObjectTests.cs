@@ -27,7 +27,7 @@ public sealed class DuplicateObjectTests
             Name = { Value = "Original rect" },
             Width = { Value = 200 },
             Height = { Value = 100 },
-            FilterEffect = { Value = group }
+            FilterEffect = { Value = group },
         };
         element.AddObject(rect);
         Guid originalRectId = rect.Id.Value;
@@ -98,7 +98,10 @@ public sealed class DuplicateObjectTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
-        ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(group.Id.Value.ToString(), wrapInGroup: true);
+        ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(
+            group.Id.Value.ToString(),
+            wrapInGroup: true
+        );
 
         Assert.Multiple(() =>
         {
@@ -208,12 +211,15 @@ public sealed class DuplicateObjectTests
         expected = $"$/Elements[Id={element.Id.Value}]/Objects{expected["Children".Length..]}";
 
         using var session = new AgentToolkitTestSession(scene);
-        ToolResult<DuplicateObjectResponse> result =
-            session.CreateEditTools().DuplicateObject(rect.Id.Value.ToString(), wrapInGroup: true);
+        ToolResult<DuplicateObjectResponse> result = session
+            .CreateEditTools()
+            .DuplicateObject(rect.Id.Value.ToString(), wrapInGroup: true);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        Assert.That(result.Value!.CreatedIds.Select(item => item.Path),
-            Is.EqualTo(new[] { $"{expected}/Children[Id={result.Value.ObjectId}]" }));
+        Assert.That(
+            result.Value!.CreatedIds.Select(item => item.Path),
+            Is.EqualTo(new[] { $"{expected}/Children[Id={result.Value.ObjectId}]" })
+        );
     }
 
     [Test]
@@ -256,7 +262,7 @@ public sealed class DuplicateObjectTests
         {
             Name = { Value = "Original rect" },
             Width = { Value = 120 },
-            FilterEffect = { Value = effect }
+            FilterEffect = { Value = effect },
         };
         element.AddObject(rect);
         Guid originalEffectId = effect.Id.Value;
@@ -289,10 +295,15 @@ public sealed class DuplicateObjectTests
         // The element's file sits in a subfolder, so a media path written relative to it would resolve to
         // another file against the scene.
         Scene scene = TestWorkspace.CreateScene();
-        string subDir = Directory.CreateDirectory(
-            Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "sub")).FullName;
+        string subDir = Directory
+            .CreateDirectory(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "sub"))
+            .FullName;
         Element element = TestWorkspace.AddElement(
-            scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), Path.Combine("sub", "media.belm"));
+            scene,
+            MediaTime.FromSeconds(1),
+            MediaTime.FromSeconds(2),
+            Path.Combine("sub", "media.belm")
+        );
         string imagePath = Path.Combine(subDir, "source.png");
         using (var bitmap = new Bitmap(8, 8))
         {
@@ -307,11 +318,17 @@ public sealed class DuplicateObjectTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
-        ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(image.Id.Value.ToString(), wrapInGroup: true);
+        ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(
+            image.Id.Value.ToString(),
+            wrapInGroup: true
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        var copy = (SourceImage)element.Objects.OfType<DrawableGroup>().Single().Children
-            .Single(item => item.Id.Value.ToString() == result.Value!.ObjectId);
+        var copy = (SourceImage)
+            element
+                .Objects.OfType<DrawableGroup>()
+                .Single()
+                .Children.Single(item => item.Id.Value.ToString() == result.Value!.ObjectId);
         Assert.That(copy.Source.Value?.Uri?.LocalPath, Is.EqualTo(imagePath));
     }
 
@@ -367,8 +384,10 @@ public sealed class DuplicateObjectTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
-        ToolResult<DuplicateObjectResponse> result =
-            tools.DuplicateObject(rect.Id.Value.ToString(), elementId: Guid.NewGuid().ToString());
+        ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(
+            rect.Id.Value.ToString(),
+            elementId: Guid.NewGuid().ToString()
+        );
 
         Assert.Multiple(() =>
         {
@@ -388,8 +407,9 @@ public sealed class DuplicateObjectTests
         element.AddObject(probe);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<DuplicateObjectResponse> result =
-            session.CreateEditTools().DuplicateObject(probe.Id.Value.ToString(), wrapInGroup: wrapInGroup);
+        ToolResult<DuplicateObjectResponse> result = session
+            .CreateEditTools()
+            .DuplicateObject(probe.Id.Value.ToString(), wrapInGroup: wrapInGroup);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(((SeededCopyProbe)FindCopy(element, result.Value!)).Seed.Value, Is.Not.EqualTo(probe.Seed.Value));
@@ -404,13 +424,18 @@ public sealed class DuplicateObjectTests
         Element element = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         var file = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "width.json"));
         var rect = new RectShape();
-        var animation = new KeyFrameAnimation<float> { Uri = file, KeyFrames = { new KeyFrame<float> { Value = { Value = 50 } } } };
+        var animation = new KeyFrameAnimation<float>
+        {
+            Uri = file,
+            KeyFrames = { new KeyFrame<float> { Value = { Value = 50 } } },
+        };
         rect.Width.SetKeyFrameAnimation(animation);
         element.AddObject(rect);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<DuplicateObjectResponse> result =
-            session.CreateEditTools().DuplicateObject(rect.Id.Value.ToString(), wrapInGroup: wrapInGroup);
+        ToolResult<DuplicateObjectResponse> result = session
+            .CreateEditTools()
+            .DuplicateObject(rect.Id.Value.ToString(), wrapInGroup: wrapInGroup);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         KeyFrameAnimation<float> copied = ((RectShape)FindCopy(element, result.Value!)).Width.GetKeyFrameAnimation()!;
@@ -425,8 +450,8 @@ public sealed class DuplicateObjectTests
     // The copy a duplicate_object call made, on its element or in the group around the original.
     private static EngineObject FindCopy(Element element, DuplicateObjectResponse response)
     {
-        return element.Objects
-            .Concat(element.Objects.OfType<DrawableGroup>().SelectMany(group => group.Children))
+        return element
+            .Objects.Concat(element.Objects.OfType<DrawableGroup>().SelectMany(group => group.Children))
             .Single(item => item.Id.Value.ToString() == response.ObjectId);
     }
 }

@@ -25,7 +25,8 @@ public class IpcColorSpaceTests
     [TestCase(7, 8)]
     public void A_color_space_of_the_wrong_size_is_refused(int transferFnLength, int toXyzD50Length)
     {
-        Assert.Throws<InvalidOperationException>(
-            () => IpcColorSpace.FromArrays(new float[transferFnLength], new float[toXyzD50Length]));
+        Assert.Throws<InvalidOperationException>(() =>
+            IpcColorSpace.FromArrays(new float[transferFnLength], new float[toXyzD50Length])
+        );
     }
 }

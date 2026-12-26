@@ -16,7 +16,12 @@ internal static class OfflineMediaPlaceholder
         var bitmap = new SKBitmap(Size.Width, Size.Height);
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(new SKColor(18, 18, 18));
-        using var paint = new SKPaint { Color = new SKColor(205, 45, 45), StrokeWidth = 6, IsAntialias = true };
+        using var paint = new SKPaint
+        {
+            Color = new SKColor(205, 45, 45),
+            StrokeWidth = 6,
+            IsAntialias = true,
+        };
         canvas.DrawLine(110, 40, 210, 140, paint);
         canvas.DrawLine(210, 40, 110, 140, paint);
         paint.Style = SKPaintStyle.Stroke;

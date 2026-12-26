@@ -37,7 +37,11 @@ public class TrimSpeedTests
     public void Setup()
     {
         _testConfiguration = new();
-        _harness = new SceneHistoryHarness("beutl_trim_speed", start: MediaTime.Zero, duration: MediaTime.FromSeconds(30));
+        _harness = new SceneHistoryHarness(
+            "beutl_trim_speed",
+            start: MediaTime.Zero,
+            duration: MediaTime.FromSeconds(30)
+        );
         _scene = _harness.Scene;
         _history = _harness.History;
         _slip = new ElementSlipService(_history, decoders: _decoders);
@@ -93,7 +97,10 @@ public class TrimSpeedTests
     [TestCase(nameof(SceneSound), false, 1.05d)]
     [TestCase(nameof(SceneSound), true, 1.55d)]
     public void Slip_AnimatedSpeed_IntegratesFromElementStart(
-        string mediaType, bool useGlobalClock, double expectedSourceDelta)
+        string mediaType,
+        bool useGlobalClock,
+        double expectedSourceDelta
+    )
     {
         Element element = AddElement(5, 2);
         var media = AddMedia(element, mediaType, 50, offsetSeconds: 1);
@@ -105,8 +112,7 @@ public class TrimSpeedTests
         Assert.Multiple(() =>
         {
             Assert.That(applied, Is.True);
-            Assert.That(media.Offset.Value.ToSeconds(),
-                Is.EqualTo(1 + expectedSourceDelta).Within(0.005));
+            Assert.That(media.Offset.Value.ToSeconds(), Is.EqualTo(1 + expectedSourceDelta).Within(0.005));
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
         });
@@ -119,7 +125,10 @@ public class TrimSpeedTests
     [TestCase(nameof(SceneSound), false, 1.05d)]
     [TestCase(nameof(SceneSound), true, 1.55d)]
     public void Roll_AnimatedBackSpeed_IntegratesFromOriginalElementStart(
-        string mediaType, bool useGlobalClock, double expectedSourceDelta)
+        string mediaType,
+        bool useGlobalClock,
+        double expectedSourceDelta
+    )
     {
         Element front = AddElement(3, 2);
         Element back = AddElement(5, 3);
@@ -133,8 +142,7 @@ public class TrimSpeedTests
         Assert.Multiple(() =>
         {
             Assert.That(applied, Is.True);
-            Assert.That(media.Offset.Value.ToSeconds(),
-                Is.EqualTo(1 + expectedSourceDelta).Within(0.005));
+            Assert.That(media.Offset.Value.ToSeconds(), Is.EqualTo(1 + expectedSourceDelta).Within(0.005));
             Assert.That(front.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
             Assert.That(front.Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
             Assert.That(back.Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
@@ -151,18 +159,22 @@ public class TrimSpeedTests
         Element element = AddElement(5, 2);
         var media = AddMedia(element, mediaType, 100, offsetSeconds: 2);
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(-1) },
-            Value = { Value = 100 },
-            Easing = { Value = new LinearEasing() }
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1) },
-            Value = { Value = 200 },
-            Easing = { Value = new LinearEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(-1) },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 200 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         media.Speed.SetKeyFrameAnimation(animation);
 
         Assert.That(_slip.Slip(_scene, [element], MediaTime.FromSeconds(-0.5)), Is.True);
@@ -185,11 +197,30 @@ public class TrimSpeedTests
         MediaTime originalEnd = back.Range.End;
         var media = AddMedia(back, mediaType, 300, durationSeconds: 9);
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 300 }, Easing = { Value = new LinearEasing() } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4) }, Value = { Value = 100 }, Easing = { Value = new LinearEasing() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 300 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(4) },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         media.Speed.SetKeyFrameAnimation(animation);
         MediaTime requested = MediaTime.FromSeconds(2);
-        var constraints = ElementResizeService.CreateTrimConstraints(_scene, [new ElementTrimPair(front, back)], _testConfiguration.EditorConfig, decoders: _decoders);
+        var constraints = ElementResizeService.CreateTrimConstraints(
+            _scene,
+            [new ElementTrimPair(front, back)],
+            _testConfiguration.EditorConfig,
+            decoders: _decoders
+        );
         MediaTime preview = constraints.Clamp(requested);
 
         bool applied = slide
@@ -199,7 +230,8 @@ public class TrimSpeedTests
         MediaTime sourceEnd;
         if (back.Objects[0] is SourceVideo video)
         {
-            using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(back.Range.End) { Decoders = _decoders });
+            using var resource = (SourceVideo.Resource)
+                video.ToResource(new CompositionContext(back.Range.End) { Decoders = _decoders });
             sourceEnd = resource.RequestedPosition + resource.OffsetPosition;
         }
         else
@@ -212,8 +244,11 @@ public class TrimSpeedTests
         Assert.Multiple(() =>
         {
             Assert.That(applied, Is.True);
-            Assert.That(preview.ToSeconds(), Is.InRange(0.5, 0.6),
-                "Safe endpoint deltas must not hide the unsafe 2s interior request.");
+            Assert.That(
+                preview.ToSeconds(),
+                Is.InRange(0.5, 0.6),
+                "Safe endpoint deltas must not hide the unsafe 2s interior request."
+            );
             Assert.That(back.Start.Value - originalStart, Is.EqualTo(preview));
             Assert.That(back.Range.End, Is.EqualTo(originalEnd));
             Assert.That(sourceEnd, Is.LessThanOrEqualTo(MediaTime.FromSeconds(9)));
@@ -235,7 +270,9 @@ public class TrimSpeedTests
         ElementTrimPair[] pairs = [new(frontA, backA), new(frontB, backB)];
         int before = _history.UndoCount;
 
-        MediaTime preview = ElementResizeService.CreateTrimConstraints(_scene, pairs, _testConfiguration.EditorConfig, decoders: _decoders).Clamp(MediaTime.FromSeconds(1));
+        MediaTime preview = ElementResizeService
+            .CreateTrimConstraints(_scene, pairs, _testConfiguration.EditorConfig, decoders: _decoders)
+            .Clamp(MediaTime.FromSeconds(1));
         bool applied = _resize.Roll(_scene, pairs, MediaTime.FromSeconds(1));
 
         Assert.Multiple(() =>
@@ -259,19 +296,41 @@ public class TrimSpeedTests
         Element back = AddElement(7, 4);
         var media = AddMedia(middle, mediaType, 100, durationSeconds: 5);
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 }, Easing = { Value = new LinearEasing() } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = 300 }, Easing = { Value = new LinearEasing() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 100 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(10) },
+                Value = { Value = 300 },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         media.Speed.SetKeyFrameAnimation(animation);
         MediaTime requested = MediaTime.FromSeconds(2);
-        MediaTime preview = ElementResizeService.CreateTrimConstraints(_scene,
-            [new ElementTrimPair(front, back)], _testConfiguration.EditorConfig, _decoders, [middle]).Clamp(requested);
+        MediaTime preview = ElementResizeService
+            .CreateTrimConstraints(
+                _scene,
+                [new ElementTrimPair(front, back)],
+                _testConfiguration.EditorConfig,
+                _decoders,
+                [middle]
+            )
+            .Clamp(requested);
 
         Assert.That(_resize.Slide(_scene, [new ElementSlideLane(front, [middle], back)], requested), Is.True);
 
         MediaTime sourceEnd;
         if (middle.Objects[0] is SourceVideo video)
         {
-            using var resource = (SourceVideo.Resource)video.ToResource(new CompositionContext(middle.Range.End) { Decoders = _decoders });
+            using var resource = (SourceVideo.Resource)
+                video.ToResource(new CompositionContext(middle.Range.End) { Decoders = _decoders });
             sourceEnd = resource.RequestedPosition + resource.OffsetPosition;
         }
         else
@@ -297,21 +356,28 @@ public class TrimSpeedTests
     public void OriginalDuration_LongGlobalAudioCurve_BoundsInterpolationWork(bool customEasing)
     {
         Element element = AddElement(600, 2);
-        var sound = new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(900) } } } };
+        var sound = new SceneSound
+        {
+            ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(900) } } },
+        };
         var easing = new CountingEasing();
         var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(1200) },
-            Value = { Value = 300 },
-            Easing = { Value = customEasing ? easing : new LinearEasing() }
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1200) },
+                Value = { Value = 300 },
+                Easing = { Value = customEasing ? easing : new LinearEasing() },
+            }
+        );
         sound.Speed.SetKeyFrameAnimation(animation);
         element.Objects.Add(sound);
         MediaTime? maximum = null;
 
-        Assert.DoesNotThrow(() => maximum = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration());
+        Assert.DoesNotThrow(() =>
+            maximum = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders).GetMaximumDuration()
+        );
         Assert.Multiple(() =>
         {
             Assert.That(easing.Calls, Is.LessThan(20000));
@@ -323,16 +389,29 @@ public class TrimSpeedTests
     public void Resize_CustomNarrowSpeedPeak_UsesDeclaredBounds()
     {
         Element element = AddElement(0, 2);
-        var sound = new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(300) } } } };
+        var sound = new SceneSound
+        {
+            ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(300) } } },
+        };
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1000) }, Value = { Value = 200 }, Easing = { Value = new NarrowPeakEasing() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1000) },
+                Value = { Value = 200 },
+                Easing = { Value = new NarrowPeakEasing() },
+            }
+        );
         sound.Speed.SetKeyFrameAnimation(animation);
         element.Objects.Add(sound);
         _resize.Resize(_scene, [new(element, element.Start.Value, MediaTime.FromSeconds(250), 0)]);
         using var playback = new SpeedIntegrator();
         playback.EnsureCache(animation);
-        Assert.That(playback.Integrate(element.Length.Value, animation), Is.LessThanOrEqualTo(MediaTime.FromSeconds(300)));
+        Assert.That(
+            playback.Integrate(element.Length.Value, animation),
+            Is.LessThanOrEqualTo(MediaTime.FromSeconds(300))
+        );
     }
 
     [Test]
@@ -343,7 +422,8 @@ public class TrimSpeedTests
         var animation = CreateSpeedRamp(useGlobalClock: true);
         using var playback = new SpeedIntegrator();
         playback.EnsureCache(animation);
-        MediaTime duration = playback.Integrate(back.Range.End, animation) - playback.Integrate(back.Start.Value, animation);
+        MediaTime duration =
+            playback.Integrate(back.Range.End, animation) - playback.Integrate(back.Start.Value, animation);
         var sound = new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = duration } } } };
         sound.Speed.SetKeyFrameAnimation(animation);
         back.Objects.Add(sound);
@@ -360,10 +440,20 @@ public class TrimSpeedTests
         Element front = AddElement(0, 1);
         Element middle = AddElement(1, 1);
         Element back = AddElement(2, 300);
-        var sound = new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(100000) } } } };
+        var sound = new SceneSound
+        {
+            ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(100000) } } },
+        };
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1000) }, Value = { Value = 200 }, Easing = { Value = new NarrowPeakEasing() } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1000) },
+                Value = { Value = 200 },
+                Easing = { Value = new NarrowPeakEasing() },
+            }
+        );
         sound.Speed.SetKeyFrameAnimation(animation);
         back.Objects.Add(sound);
         using var playback = new SpeedIntegrator();
@@ -375,7 +465,7 @@ public class TrimSpeedTests
         {
             "slip" => _slip.Slip(_scene, [back], MediaTime.FromSeconds(250)),
             "roll" => _resize.Roll(_scene, [new(middle, back)], MediaTime.FromSeconds(250)),
-            _ => _resize.Slide(_scene, [new(front, [middle], back)], MediaTime.FromSeconds(250))
+            _ => _resize.Slide(_scene, [new(front, [middle], back)], MediaTime.FromSeconds(250)),
         };
 
         Assert.Multiple(() =>
@@ -392,7 +482,10 @@ public class TrimSpeedTests
     public void Resize_PureMoveWithGlobalSpeed_PreservesDuration()
     {
         Element element = AddElement(0, 2);
-        var sound = new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(3) } } } };
+        var sound = new SceneSound
+        {
+            ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(3) } } },
+        };
         sound.Speed.SetKeyFrameAnimation(CreateSpeedRamp(useGlobalClock: true));
         element.Objects.Add(sound);
 
@@ -430,21 +523,33 @@ public class TrimSpeedTests
                 stored.ReadFrom(new Uri(TestMediaHelper.CreateTestAudioFile(durationSeconds: 10)));
                 source.Source.Value = stored;
             }
-            source.Source.Expression = new ReferenceExpression<SoundSource?>(provider.Id.Value, nameof(SourceSound.Source));
+            source.Source.Expression = new ReferenceExpression<SoundSource?>(
+                provider.Id.Value,
+                nameof(SourceSound.Source)
+            );
             element.Objects.Add(source);
-            using var resource = (SourceSound.Resource)source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+            using var resource = (SourceSound.Resource)
+                source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
             Assert.That(resource.Source!.Duration, Is.EqualTo(MediaTime.FromSeconds(1)));
             sound = source;
         }
         else
         {
-            var provider = new SceneSound { ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(1) } } } };
+            var provider = new SceneSound
+            {
+                ReferencedScene = { Value = new Scene { Duration = { Value = MediaTime.FromSeconds(1) } } },
+            };
             providerElement.Objects.Add(provider);
             var source = new SceneSound();
-            if (hasStoredSource) source.ReferencedScene.Value = new Scene { Duration = { Value = MediaTime.FromSeconds(10) } };
-            source.ReferencedScene.Expression = new ReferenceExpression<Scene?>(provider.Id.Value, nameof(SceneSound.ReferencedScene));
+            if (hasStoredSource)
+                source.ReferencedScene.Value = new Scene { Duration = { Value = MediaTime.FromSeconds(10) } };
+            source.ReferencedScene.Expression = new ReferenceExpression<Scene?>(
+                provider.Id.Value,
+                nameof(SceneSound.ReferencedScene)
+            );
             element.Objects.Add(source);
-            using var resource = (SceneSound.Resource)source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+            using var resource = (SceneSound.Resource)
+                source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
             Assert.That(resource.ReferencedScene!.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             sound = source;
         }
@@ -461,7 +566,13 @@ public class TrimSpeedTests
     private sealed class NarrowPeakEasing : Easing
     {
         public override float Ease(float progress) => progress is >= 0.1995f and < 0.2005f ? 100 : 0;
-        public override bool TryGetOutputRange(out float minimum, out float maximum) { minimum = 0; maximum = 100; return true; }
+
+        public override bool TryGetOutputRange(out float minimum, out float maximum)
+        {
+            minimum = 0;
+            maximum = 100;
+            return true;
+        }
     }
 
     private sealed class CountingEasing : Easing
@@ -470,7 +581,8 @@ public class TrimSpeedTests
 
         public override float Ease(float progress)
         {
-            if (++Calls > 100000) throw new InvalidOperationException("Interactive integration exceeded its evaluation budget.");
+            if (++Calls > 100000)
+                throw new InvalidOperationException("Interactive integration exceeded its evaluation budget.");
             return progress;
         }
 
@@ -482,6 +594,6 @@ public class TrimSpeedTests
         }
     }
 
-    private Element AddElement(double startSeconds, double lengthSeconds, int zIndex = 0)
-        => _harness.AddElement(MediaTime.FromSeconds(startSeconds), MediaTime.FromSeconds(lengthSeconds), zIndex);
+    private Element AddElement(double startSeconds, double lengthSeconds, int zIndex = 0) =>
+        _harness.AddElement(MediaTime.FromSeconds(startSeconds), MediaTime.FromSeconds(lengthSeconds), zIndex);
 }

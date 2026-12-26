@@ -1,12 +1,10 @@
 ﻿using System.Collections;
 using System.Reactive.Disposables;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-
 using Beutl.Reactive;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -35,7 +33,8 @@ public partial class AutoCompleteStringEditor : StringEditor
         _acOldValue = Text;
         if (_autoCompleteBox != null)
         {
-            _autoCompleteBox.GetPropertyChangedObservable(AutoCompleteBox.TextProperty)
+            _autoCompleteBox
+                .GetPropertyChangedObservable(AutoCompleteBox.TextProperty)
                 .Subscribe(args =>
                 {
                     if (args is AvaloniaPropertyChangedEventArgs<string> typed)
@@ -49,27 +48,35 @@ public partial class AutoCompleteStringEditor : StringEditor
 
                         if (_autoCompleteBox.IsKeyboardFocusWithin)
                         {
-                            RaiseEvent(new PropertyEditorValueChangedEventArgs<string>(
-                                newVal, oldVal, ValueChangedEvent));
+                            RaiseEvent(
+                                new PropertyEditorValueChangedEventArgs<string>(newVal, oldVal, ValueChangedEvent)
+                            );
                         }
                     }
                 })
                 .DisposeWith(_acDisposables);
 
-            _autoCompleteBox.AddDisposableHandler(GotFocusEvent, (_, _) =>
+            _autoCompleteBox
+                .AddDisposableHandler(GotFocusEvent, (_, _) =>
                 {
                     _acOldValue = Text;
                 })
                 .DisposeWith(_acDisposables);
 
-            _autoCompleteBox.AddDisposableHandler(LostFocusEvent, (_, _) =>
-                {
-                    if (Text != _acOldValue)
+            _autoCompleteBox
+                .AddDisposableHandler(
+                    LostFocusEvent,
+                    (_, _) =>
                     {
-                        RaiseEvent(new PropertyEditorValueChangedEventArgs<string>(
-                            Text, _acOldValue, ValueConfirmedEvent));
-                    }
-                }, handledEventsToo: true)
+                        if (Text != _acOldValue)
+                        {
+                            RaiseEvent(
+                                new PropertyEditorValueChangedEventArgs<string>(Text, _acOldValue, ValueConfirmedEvent)
+                            );
+                        }
+                    },
+                    handledEventsToo: true
+                )
                 .DisposeWith(_acDisposables);
         }
     }

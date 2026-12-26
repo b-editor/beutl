@@ -7,7 +7,7 @@ public enum BrowserAccess
     Read,
 
     /// <summary>Clicking, typing, pressing keys and running scripts in a page.</summary>
-    Act
+    Act,
 }
 
 public enum BrowserNavigation
@@ -16,7 +16,7 @@ public enum BrowserNavigation
     Back,
     Forward,
     Reload,
-    Stop
+    Stop,
 }
 
 /// <summary>What a tool call needs of a tab before it starts.</summary>
@@ -24,7 +24,11 @@ public enum BrowserNavigation
 /// <param name="WaitForLoad">
 /// Whether the call works on the page the tab shows, and so waits for it to finish loading. A navigation does not.
 /// </param>
-public readonly record struct BrowserPageRequest(BrowserAccess Access, Uri? Destination = null, bool WaitForLoad = true);
+public readonly record struct BrowserPageRequest(
+    BrowserAccess Access,
+    Uri? Destination = null,
+    bool WaitForLoad = true
+);
 
 /// <summary>A browser tab as the tools report it.</summary>
 /// <param name="TabId">The ID the browser tools take.</param>
@@ -35,7 +39,14 @@ public readonly record struct BrowserPageRequest(BrowserAccess Access, Uri? Dest
 /// <param name="IsSelected">Whether the tab is the one in front of its dock.</param>
 /// <param name="SceneId">The scene whose editor holds the tab, when the host has scenes.</param>
 public sealed record BrowserTabInfo(
-    string TabId, string Url, string? Title, bool IsLoading, bool IsSelected, string? SceneId = null, string? SceneName = null);
+    string TabId,
+    string Url,
+    string? Title,
+    bool IsLoading,
+    bool IsSelected,
+    string? SceneId = null,
+    string? SceneName = null
+);
 
 public enum BrowserDownloadState
 {
@@ -43,7 +54,7 @@ public enum BrowserDownloadState
     None,
     Running,
     Completed,
-    Failed
+    Failed,
 }
 
 /// <summary>A file a tool saves from a tab.</summary>
@@ -51,8 +62,14 @@ public enum BrowserDownloadState
 /// <param name="Error">Why it was not saved.</param>
 /// <param name="IsReported">Whether an earlier read told how it ended.</param>
 public sealed record BrowserDownload(
-    BrowserDownloadState State, string? FileName = null, string? FilePath = null, long ReceivedBytes = 0, long? TotalBytes = null,
-    string? Error = null, bool IsReported = false);
+    BrowserDownloadState State,
+    string? FileName = null,
+    string? FilePath = null,
+    long ReceivedBytes = 0,
+    long? TotalBytes = null,
+    string? Error = null,
+    bool IsReported = false
+);
 
 /// <summary>What the server of a file learns of the page it was found on.</summary>
 public enum BrowserReferrer
@@ -63,14 +80,18 @@ public enum BrowserReferrer
 
     /// <summary>The page's origin, for a file of the same origin only.</summary>
     SameOrigin,
-    None
+    None,
 }
 
 /// <summary>A file a tab saves from its address.</summary>
 /// <param name="FileName">The name the page gives it, which the server's own name outranks.</param>
 /// <param name="Document">The document it was found in, when that is one in a frame.</param>
 public sealed record BrowserDownloadRequest(
-    Uri Url, string? FileName = null, BrowserReferrer Referrer = BrowserReferrer.Document, Uri? Document = null);
+    Uri Url,
+    string? FileName = null,
+    BrowserReferrer Referrer = BrowserReferrer.Document,
+    Uri? Document = null
+);
 
 /// <summary>
 /// The browser a host offers to <see cref="BrowserTools"/>: the editor's browser tabs, or a browser
@@ -91,7 +112,11 @@ public interface IBrowserDriver
 
     /// <summary>Takes a tab for one tool call, once the user has let agents use the browser.</summary>
     /// <param name="tabId">The tab, or null for the one used last or the selected one.</param>
-    ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken);
+    ValueTask<IBrowserPage> AcquirePageAsync(
+        string? tabId,
+        BrowserPageRequest request,
+        CancellationToken cancellationToken
+    );
 }
 
 /// <summary>A file to send to a page, open for reading, so that it stays the one the user was asked about.</summary>
@@ -148,7 +173,11 @@ public interface IBrowserPage : IBrowserScriptTarget, IAsyncDisposable
     /// </summary>
     /// <param name="maxBytes">The most all of them may hold together.</param>
     ValueTask<IReadOnlyList<BrowserUpload>> OpenUploadsAsync(
-        IReadOnlyList<string> paths, string site, long maxBytes, CancellationToken cancellationToken);
+        IReadOnlyList<string> paths,
+        string site,
+        long maxBytes,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>Takes a picture of what the tab shows of its page, as an encoded image in the engine's own resolution.</summary>
     ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken);

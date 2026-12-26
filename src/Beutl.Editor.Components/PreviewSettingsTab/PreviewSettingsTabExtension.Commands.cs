@@ -10,14 +10,14 @@ namespace Beutl.Editor.Components.PreviewSettingsTab;
 public sealed partial class PreviewSettingsTabExtension
 {
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
-    [
-        new("previewSettings.changePreviewRenderQuality", Strings.ChangePreviewRenderQuality, "", [])
-        {
-            Scope = ContextCommandScope.Extension,
-            CanExecute = CanChangeQuality,
-            ExecuteAsync = ChangeQualityAsync
-        },
-    ];
+        [
+            new("previewSettings.changePreviewRenderQuality", Strings.ChangePreviewRenderQuality, "", [])
+            {
+                Scope = ContextCommandScope.Extension,
+                CanExecute = CanChangeQuality,
+                ExecuteAsync = ChangeQualityAsync,
+            },
+        ];
 
     // Unlike the tab's selector, the command stays available during playback: it pauses before rebuilding
     // the renderer, and a palette entry disabled by playback would not re-enable when playback stops.
@@ -28,21 +28,23 @@ public sealed partial class PreviewSettingsTabExtension
 
     private static async Task ChangeQualityAsync(ContextCommandExecution execution)
     {
-        if (execution.Interaction is not { } interaction
-            || execution.EditorContext?.GetService<IPreviewRenderQuality>() is not { } quality)
+        if (
+            execution.Interaction is not { } interaction
+            || execution.EditorContext?.GetService<IPreviewRenderQuality>() is not { } quality
+        )
         {
             return;
         }
 
-        ContextCommandPickItem<RenderScale>[] items = quality.PreviewScaleOptions
-            .Select(scale => new ContextCommandPickItem<RenderScale>(
+        ContextCommandPickItem<RenderScale>[] items = quality
+            .PreviewScaleOptions.Select(scale => new ContextCommandPickItem<RenderScale>(
                 RenderScaleNameConverter.GetName(scale),
                 scale,
-                CommandPaletteInput.DescribeCurrent(scale == quality.PreviewScale.Value)))
+                CommandPaletteInput.DescribeCurrent(scale == quality.PreviewScale.Value)
+            ))
             .ToArray();
         // Confirming the quality already in use changes nothing, so it must not stop playback either.
-        if (await interaction.ShowQuickPickAsync(items) is not { } picked
-            || picked.Value == quality.PreviewScale.Value)
+        if (await interaction.ShowQuickPickAsync(items) is not { } picked || picked.Value == quality.PreviewScale.Value)
         {
             return;
         }
@@ -55,7 +57,8 @@ public sealed partial class PreviewSettingsTabExtension
         }
 
         // Switching editors while pausing cancels the command; the editor left behind keeps its quality.
-        if (interaction.CancellationToken.IsCancellationRequested) return;
+        if (interaction.CancellationToken.IsCancellationRequested)
+            return;
 
         quality.PreviewScale.Value = picked.Value;
     }

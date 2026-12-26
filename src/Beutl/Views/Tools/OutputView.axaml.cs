@@ -12,8 +12,8 @@ namespace Beutl.Views.Tools;
 
 public partial class OutputView : UserControl
 {
-    private INotificationService Notifications => (DataContext as OutputViewModel)?.Notifications
-        ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
+    private INotificationService Notifications =>
+        (DataContext as OutputViewModel)?.Notifications ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     private static readonly IReadOnlyReactiveProperty<bool> s_notRunning = new ReactivePropertySlim<bool>();
     private readonly IOutputExecutionController? _execution;
@@ -33,13 +33,9 @@ public partial class OutputView : UserControl
 
     private async void SelectDestinationFileClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is OutputViewModel viewModel
-            && TopLevel.GetTopLevel(this) is TopLevel topLevel)
+        if (DataContext is OutputViewModel viewModel && TopLevel.GetTopLevel(this) is TopLevel topLevel)
         {
-            var options = new FilePickerSaveOptions()
-            {
-                FileTypeChoices = viewModel.GetFilePickerFileTypes()
-            };
+            var options = new FilePickerSaveOptions() { FileTypeChoices = viewModel.GetFilePickerFileTypes() };
             IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(options);
 
             if (file != null && file.TryGetLocalPath() is string localPath)
@@ -62,9 +58,7 @@ public partial class OutputView : UserControl
                 await execution;
             }
         }
-        catch (OperationCanceledException) when (execution?.IsCanceled == true)
-        {
-        }
+        catch (OperationCanceledException) when (execution?.IsCanceled == true) { }
         catch (Exception ex)
         {
             // A run of the checked profiles may be waiting for this export too; the failure is shown once.

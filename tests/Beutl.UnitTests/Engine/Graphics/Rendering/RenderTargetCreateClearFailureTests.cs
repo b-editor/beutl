@@ -12,10 +12,9 @@ public sealed class RenderTargetCreateClearFailureTests
     [Test]
     public void Create_ReleasesTheSurfaceAndTexture_WhenTheInitialClearThrows()
     {
-        var texture = new PlainBackendTexture(
-            4,
-            4,
-            static () => new InvalidOperationException("The device was lost before the clear could be submitted."));
+        var texture = new PlainBackendTexture(4, 4, static () =>
+            new InvalidOperationException("The device was lost before the clear could be submitted.")
+        );
         RenderTarget? created = null;
 
         RunWithStandInContext(texture, () =>
@@ -33,15 +32,18 @@ public sealed class RenderTargetCreateClearFailureTests
             Assert.That(
                 texture.PrepareForSkiaRenderingCount,
                 Is.EqualTo(1),
-                "the fixture must actually reach the clear it fails, or the test proves nothing");
+                "the fixture must actually reach the clear it fails, or the test proves nothing"
+            );
             Assert.That(
                 texture.DisposeCount,
                 Is.EqualTo(1),
-                "the backend texture has no finalizer, so abandoning it here strands its image, view and device memory");
+                "the backend texture has no finalizer, so abandoning it here strands its image, view and device memory"
+            );
             Assert.That(
                 texture.CreatedSurface!.Handle,
                 Is.EqualTo(IntPtr.Zero),
-                "the Skia surface the target owned has to go with it");
+                "the Skia surface the target owned has to go with it"
+            );
         });
     }
 
@@ -65,10 +67,7 @@ public sealed class RenderTargetCreateClearFailureTests
         {
             Assert.That(created, Is.Not.Null, "a successful clear has to produce a target");
             Assert.That(texture.PrepareForSkiaRenderingCount, Is.EqualTo(1));
-            Assert.That(
-                disposeCountWhileHeld,
-                Is.Zero,
-                "a target handed to the caller must still own its texture");
+            Assert.That(disposeCountWhileHeld, Is.Zero, "a target handed to the caller must still own its texture");
             Assert.That(texture.DisposeCount, Is.EqualTo(1), "the caller's own Dispose releases it");
         });
     }
@@ -76,10 +75,9 @@ public sealed class RenderTargetCreateClearFailureTests
     [Test]
     public void Create_PropagatesACancellation_RatherThanReportingItAsARefusal()
     {
-        var texture = new PlainBackendTexture(
-            4,
-            4,
-            static () => new OperationCanceledException("The render was cancelled before the clear was submitted."));
+        var texture = new PlainBackendTexture(4, 4, static () =>
+            new OperationCanceledException("The render was cancelled before the clear was submitted.")
+        );
         Exception? thrown = null;
 
         RunWithStandInContext(texture, () =>
@@ -93,15 +91,18 @@ public sealed class RenderTargetCreateClearFailureTests
             Assert.That(
                 thrown,
                 Is.InstanceOf<OperationCanceledException>(),
-                "a cancelled render must unwind through Create rather than be reported as a refusal");
+                "a cancelled render must unwind through Create rather than be reported as a refusal"
+            );
             Assert.That(
                 texture.PrepareForSkiaRenderingCount,
                 Is.EqualTo(1),
-                "the fixture must actually reach the step it cancels, or the test proves nothing");
+                "the fixture must actually reach the step it cancels, or the test proves nothing"
+            );
             Assert.That(
                 texture.DisposeCount,
                 Is.EqualTo(1),
-                "an escaping exception must release what the target already owned, exactly as a refusal does");
+                "an escaping exception must release what the target already owned, exactly as a refusal does"
+            );
             Assert.That(texture.CreatedSurface!.Handle, Is.EqualTo(IntPtr.Zero));
         });
     }
@@ -123,7 +124,8 @@ public sealed class RenderTargetCreateClearFailureTests
             // would be destroyed against the stand-in instead.
             GpuResourceReclaimQueue.FlushAndDrain();
             InstalledGraphics live = GraphicsContextFactory.ExchangeInstalledGraphics(
-                new InstalledGraphics(context.Object, null, null, FailedToInitialize: false));
+                new InstalledGraphics(context.Object, null, null, FailedToInitialize: false)
+            );
             try
             {
                 body();
@@ -167,8 +169,9 @@ public sealed class RenderTargetCreateClearFailureTests
 
         public SKSurface CreateSkiaSurface()
         {
-            CreatedSurface = SKSurface.Create(new SKImageInfo(
-                Width, Height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear()));
+            CreatedSurface = SKSurface.Create(
+                new SKImageInfo(Width, Height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())
+            );
             return CreatedSurface;
         }
 

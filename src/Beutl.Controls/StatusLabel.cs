@@ -16,7 +16,7 @@ public enum StatusLabelKind
 
     Caution,
 
-    Critical
+    Critical,
 }
 
 /// <summary>A small label that shows the state of an item in a list or a row.</summary>

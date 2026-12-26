@@ -47,17 +47,20 @@ public class ProxyVideoLogicalSizeTests
     {
         using var scope = ProxyTestScope.Create(new PixelSize(100, 80), new PixelSize(50, 40), ProxyPreset.Half);
         var decoders = new DecoderRegistry(new()) { ProxyResolver = new ProxyResolver(scope.Store) };
-        decoders.Register(new TestDecoderInfo
-        {
-            PaintFrame = bitmap =>
+        decoders.Register(
+            new TestDecoderInfo
             {
-                if (bitmap.Width != 100) return; // The proxy has lost the transparent border.
-                using var canvas = new SKCanvas(bitmap.SKBitmap);
-                using var paint = new SKPaint { Color = SKColors.Red };
-                canvas.Clear(SKColors.Transparent);
-                canvas.DrawCircle(50, 40, 25, paint);
-            },
-        });
+                PaintFrame = bitmap =>
+                {
+                    if (bitmap.Width != 100)
+                        return; // The proxy has lost the transparent border.
+                    using var canvas = new SKCanvas(bitmap.SKBitmap);
+                    using var paint = new SKPaint { Color = SKColors.Red };
+                    canvas.Clear(SKColors.Transparent);
+                    canvas.DrawCircle(50, 40, 25, paint);
+                },
+            }
+        );
         var video = new VideoSource();
         video.ReadFrom(new Uri(scope.OriginalPath));
         var drawable = new SourceVideo { Source = { Value = video } };
@@ -67,7 +70,8 @@ public class ProxyVideoLogicalSizeTests
         Assert.That(reader!.ProxyResolution, Is.Not.Null);
         var size = new Size(100, 80);
         using var traced = TracedArea.CollectPaths([preview], size);
-        using var original = (SourceVideo.Resource)drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
+        using var original = (SourceVideo.Resource)
+            drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
         using var expected = TracedArea.CollectPaths([original], size);
         Assert.That(expected.Paths.Single().Bounds.Width, Is.EqualTo(50).Within(1));
         Assert.That(traced.Matches(expected), Is.True);
@@ -87,17 +91,20 @@ public class ProxyVideoLogicalSizeTests
     {
         using var scope = ProxyTestScope.Create(new PixelSize(100, 80), new PixelSize(50, 40), ProxyPreset.Half);
         var decoders = new DecoderRegistry(new()) { ProxyResolver = new ProxyResolver(scope.Store) };
-        decoders.Register(new TestDecoderInfo
-        {
-            PaintFrame = bitmap =>
+        decoders.Register(
+            new TestDecoderInfo
             {
-                if (bitmap.Width != 100) return; // The proxy has lost the transparent border.
-                using var canvas = new SKCanvas(bitmap.SKBitmap);
-                using var paint = new SKPaint { Color = SKColors.Red };
-                canvas.Clear(SKColors.Transparent);
-                canvas.DrawCircle(50, 40, 25, paint);
-            },
-        });
+                PaintFrame = bitmap =>
+                {
+                    if (bitmap.Width != 100)
+                        return; // The proxy has lost the transparent border.
+                    using var canvas = new SKCanvas(bitmap.SKBitmap);
+                    using var paint = new SKPaint { Color = SKColors.Red };
+                    canvas.Clear(SKColors.Transparent);
+                    canvas.DrawCircle(50, 40, 25, paint);
+                },
+            }
+        );
         var video = new VideoSource();
         video.ReadFrom(new Uri(scope.OriginalPath));
         var brush = new DrawableBrush { Drawable = { Value = new SourceVideo { Source = { Value = video } } } };
@@ -108,10 +115,10 @@ public class ProxyVideoLogicalSizeTests
             Fill = { Value = brush },
         };
         var size = new Size(100, 80);
-        using var preview = (Beutl.Graphics.Shapes.RectShape.Resource)shape.ToResource(
-            new CompositionContext(MediaTime.Zero) { Decoders = decoders, PreferProxy = true });
-        using var original = (Beutl.Graphics.Shapes.RectShape.Resource)shape.ToResource(
-            new CompositionContext(MediaTime.Zero) { Decoders = decoders });
+        using var preview = (Beutl.Graphics.Shapes.RectShape.Resource)
+            shape.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders, PreferProxy = true });
+        using var original = (Beutl.Graphics.Shapes.RectShape.Resource)
+            shape.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
         using var traced = TracedArea.CollectPaths([preview], size);
         using var expected = TracedArea.CollectPaths([original], size);
 
@@ -227,13 +234,18 @@ public class ProxyVideoLogicalSizeTests
 
         var source = new VideoSource();
         source.ReadFrom(new Uri(scope.OriginalPath));
-        using var resource = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, PreferProxy = true });
+        using var resource = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, PreferProxy = true }
+        );
         using var node = new VideoSourceRenderNode(resource, frame: 0, Brushes.Resource.White, null);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         RenderNodeMeasurement measurement = renderer.Measure();
 
         Assert.Multiple(() =>
@@ -253,13 +265,18 @@ public class ProxyVideoLogicalSizeTests
         File.WriteAllBytes(path, [1, 2, 3, 4]);
         var source = new VideoSource();
         source.ReadFrom(new Uri(path));
-        using var resource = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, PreferProxy = false });
+        using var resource = source.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = _decoders, PreferProxy = false }
+        );
         using var node = new VideoSourceRenderNode(resource, frame: 0, Brushes.Resource.White, null);
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            }
+        );
         RenderNodeMeasurement measurement = renderer.Measure();
 
         Assert.Multiple(() =>
@@ -284,7 +301,12 @@ public class ProxyVideoLogicalSizeTests
         using var resource = source.ToResource(context);
 
         ProxyTestScope.RegisterTestVideoProxy(
-            scope.Store, scope.OriginalPath, new PixelSize(100, 80), new PixelSize(50, 40), ProxyPreset.Quarter);
+            scope.Store,
+            scope.OriginalPath,
+            new PixelSize(100, 80),
+            new PixelSize(50, 40),
+            ProxyPreset.Quarter
+        );
         bool versionBumped = false;
         resource.Reconcile(source, context, ref versionBumped);
 
@@ -315,7 +337,12 @@ public class ProxyVideoLogicalSizeTests
         string originalA = TestMediaHelper.CreateTestVideoFile(120, 90, new Rational(30, 1), 30);
         File.WriteAllBytes(originalA, [1, 2, 3, 4]);
         ProxyTestScope.RegisterTestVideoProxy(
-            scope.Store, originalA, new PixelSize(120, 90), new PixelSize(60, 45), ProxyPreset.Quarter);
+            scope.Store,
+            originalA,
+            new PixelSize(120, 90),
+            new PixelSize(60, 45),
+            ProxyPreset.Quarter
+        );
 
         // B must NOT reopen its reader just because A's proxy changed.
         bool versionBumped = false;
@@ -340,7 +367,9 @@ public class ProxyVideoLogicalSizeTests
 
             var source = new VideoSource();
             source.ReadFrom(new Uri(scope.OriginalPath));
-            using var resource = source.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders, PreferProxy = true });
+            using var resource = source.ToResource(
+                new CompositionContext(MediaTime.Zero) { Decoders = _decoders, PreferProxy = true }
+            );
             using RenderTarget target = RenderTarget.Create(100, 80)!;
 
             using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 1f))
@@ -350,7 +379,11 @@ public class ProxyVideoLogicalSizeTests
             }
 
             using Bitmap snapshot = target.Snapshot();
-            using Bitmap srgb = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            using Bitmap srgb = snapshot.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             Bgra8888 lowerRightSample = srgb.GetRow<Bgra8888>(70)[90];
 
             Assert.Multiple(() =>
@@ -373,7 +406,11 @@ public class ProxyVideoLogicalSizeTests
     [Test]
     public void SceneRenderer_DrawsFilteredProxyVideoAtOriginalLogicalFootprint()
     {
-        AssertSceneDrawsProxyAtOriginalFootprint(() => new MosaicEffect(), new PixelSize(120, 100), new PixelPoint(110, 90));
+        AssertSceneDrawsProxyAtOriginalFootprint(
+            () => new MosaicEffect(),
+            new PixelSize(120, 100),
+            new PixelPoint(110, 90)
+        );
     }
 
     [Test]
@@ -388,13 +425,17 @@ public class ProxyVideoLogicalSizeTests
                 return blur;
             },
             new PixelSize(160, 130),
-            new PixelPoint(140, 110));
+            new PixelPoint(140, 110)
+        );
     }
 
     // Renders a scene with the 100x80 video through its Half proxy and checks that the video covers (90, 70) and
     // leaves the outside point black.
     private void AssertSceneDrawsProxyAtOriginalFootprint(
-        Func<FilterEffect>? createEffect, PixelSize sceneSize, PixelPoint outside)
+        Func<FilterEffect>? createEffect,
+        PixelSize sceneSize,
+        PixelPoint outside
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
@@ -425,11 +466,24 @@ public class ProxyVideoLogicalSizeTests
             };
             scene.Children.Add(element);
 
-            using var renderer = new SceneRenderer(scene, new SceneRenderServices(TestFonts.Manager, _decoders, EditorConfig: _testConfiguration.EditorConfig, ProxyConfig: _testConfiguration.ProxyStoreConfig), RenderIntent.Preview);
+            using var renderer = new SceneRenderer(
+                scene,
+                new SceneRenderServices(
+                    TestFonts.Manager,
+                    _decoders,
+                    EditorConfig: _testConfiguration.EditorConfig,
+                    ProxyConfig: _testConfiguration.ProxyStoreConfig
+                ),
+                RenderIntent.Preview
+            );
             renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(1d / 30d)));
 
             using Bitmap snapshot = renderer.Snapshot();
-            using Bitmap srgb = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            using Bitmap srgb = snapshot.Convert(
+                BitmapColorType.Bgra8888,
+                BitmapAlphaType.Unpremul,
+                BitmapColorSpace.Srgb
+            );
             Bgra8888 insideLogicalBounds = srgb.GetRow<Bgra8888>(70)[90];
             Bgra8888 outsideBounds = srgb.GetRow<Bgra8888>(outside.Y)[outside.X];
 

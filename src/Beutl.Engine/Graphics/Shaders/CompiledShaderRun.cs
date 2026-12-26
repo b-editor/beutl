@@ -11,15 +11,14 @@ namespace Beutl.Graphics.Shaders;
 /// </remarks>
 internal sealed class CompiledShaderRun
 {
-    public CompiledShaderRun(
-        ImmutableArray<int> stageFragmentIndices,
-        SkslMergedProgram program)
+    public CompiledShaderRun(ImmutableArray<int> stageFragmentIndices, SkslMergedProgram program)
     {
         if (stageFragmentIndices.IsDefaultOrEmpty)
         {
             throw new ArgumentException(
                 "A compiled Shader run must contain at least one stage.",
-                nameof(stageFragmentIndices));
+                nameof(stageFragmentIndices)
+            );
         }
         foreach (int fragmentIndex in stageFragmentIndices)
             ArgumentOutOfRangeException.ThrowIfNegative(fragmentIndex, nameof(stageFragmentIndices));
@@ -29,7 +28,8 @@ internal sealed class CompiledShaderRun
         {
             throw new ArgumentException(
                 "A backend-overflowing program must remain a compatibility boundary.",
-                nameof(program));
+                nameof(program)
+            );
         }
         if (program.StageCount != stageFragmentIndices.Length)
             throw new ArgumentException("The merged program and semantic stage counts must match.", nameof(program));
@@ -52,8 +52,8 @@ internal sealed class CompiledShaderRun
         return inputs[0];
     }
 
-    public RenderFragmentReference GetOutput(RecordedRenderGraph graph)
-        => GetStage(graph, StageFragmentIndices.Length - 1);
+    public RenderFragmentReference GetOutput(RecordedRenderGraph graph) =>
+        GetStage(graph, StageFragmentIndices.Length - 1);
 
     public RenderFragmentReference GetStage(RecordedRenderGraph graph, int stageIndex)
     {

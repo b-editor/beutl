@@ -9,17 +9,10 @@ internal enum GitAvailabilityState
     VersionTooOld,
 }
 
-internal sealed record GitAvailability(
-    GitAvailabilityState State,
-    string? GitPath,
-    Version? Version,
-    bool LfsInstalled)
+internal sealed record GitAvailability(GitAvailabilityState State, string? GitPath, Version? Version, bool LfsInstalled)
 {
-    public static GitAvailability NotInstalled { get; } = new(
-        GitAvailabilityState.NotInstalled,
-        GitPath: null,
-        Version: null,
-        LfsInstalled: false);
+    public static GitAvailability NotInstalled { get; } =
+        new(GitAvailabilityState.NotInstalled, GitPath: null, Version: null, LfsInstalled: false);
 }
 
 internal sealed record RepositoryInfo
@@ -43,9 +36,7 @@ internal sealed record RepositoryInfo
         string canonicalRepoRoot = Path.TrimEndingDirectorySeparator(ResolveOrKeep(normalizedRepoRoot));
         string canonicalProjectRoot = Path.TrimEndingDirectorySeparator(ResolveOrKeep(normalizedProjectRoot));
         string relativeProject = GetContainedRelativePath(canonicalRepoRoot, canonicalProjectRoot)
-                                 ?? throw new ArgumentException(
-                                     "The project root must be inside the repository root.",
-                                     nameof(projectRoot));
+            ?? throw new ArgumentException("The project root must be inside the repository root.", nameof(projectRoot));
         bool nested = relativeProject != ".";
 
         RepoRoot = normalizedRepoRoot;
@@ -71,8 +62,8 @@ internal sealed record RepositoryInfo
     }
 
     // For asking whether two paths are one folder or file, not whether one stays inside another.
-    internal static bool AreSamePath(string left, string right)
-        => string.Equals(ResolveOrKeep(left), ResolveOrKeep(right), StringComparison.Ordinal);
+    internal static bool AreSamePath(string left, string right) =>
+        string.Equals(ResolveOrKeep(left), ResolveOrKeep(right), StringComparison.Ordinal);
 
     // Returns null when path is not inside root. Both are fully qualified and trimmed, so an
     // ordinal prefix test is exact; Path.GetRelativePath cannot be used because it applies the
@@ -84,16 +75,12 @@ internal sealed record RepositoryInfo
             return ".";
         }
 
-        string prefix = root.EndsWith(Path.DirectorySeparatorChar)
-            ? root
-            : root + Path.DirectorySeparatorChar;
-        return path.StartsWith(prefix, StringComparison.Ordinal)
-            ? path[prefix.Length..]
-            : null;
+        string prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
+        return path.StartsWith(prefix, StringComparison.Ordinal) ? path[prefix.Length..] : null;
     }
 
-    private static string NormalizePathspec(string path)
-        => OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
+    private static string NormalizePathspec(string path) =>
+        OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
 
     public string RepoRoot { get; }
 
@@ -106,15 +93,16 @@ internal sealed record RepositoryInfo
     public bool Equals(RepositoryInfo? other)
     {
         return other is not null
-               && string.Equals(_canonicalRepoRoot, other._canonicalRepoRoot, StringComparison.Ordinal)
-               && string.Equals(_canonicalProjectRoot, other._canonicalProjectRoot, StringComparison.Ordinal);
+            && string.Equals(_canonicalRepoRoot, other._canonicalRepoRoot, StringComparison.Ordinal)
+            && string.Equals(_canonicalProjectRoot, other._canonicalProjectRoot, StringComparison.Ordinal);
     }
 
     public override int GetHashCode()
     {
         return HashCode.Combine(
             StringComparer.Ordinal.GetHashCode(_canonicalRepoRoot),
-            StringComparer.Ordinal.GetHashCode(_canonicalProjectRoot));
+            StringComparer.Ordinal.GetHashCode(_canonicalProjectRoot)
+        );
     }
 }
 
@@ -139,7 +127,8 @@ internal sealed record PullPreflightResult(
     string? UpstreamCommit,
     // Set when origin's branch is a history another copy combined: the transition takes it over
     // instead of fast-forwarding.
-    CombinedHistoryAdoption? Adoption = null);
+    CombinedHistoryAdoption? Adoption = null
+);
 
 internal sealed record CommitInfo(
     string Sha,
@@ -147,7 +136,8 @@ internal sealed record CommitInfo(
     string Subject,
     string AuthorName,
     DateTimeOffset AuthorDate,
-    SnapshotKind Kind);
+    SnapshotKind Kind
+);
 
 internal enum FileChangeStatus
 {
@@ -157,11 +147,7 @@ internal enum FileChangeStatus
     Renamed,
 }
 
-internal sealed record FileChange(
-    string Path,
-    FileChangeStatus Status,
-    string? OldPath = null,
-    bool? IsText = null)
+internal sealed record FileChange(string Path, FileChangeStatus Status, string? OldPath = null, bool? IsText = null)
 {
     // A rename, such as a staged one the status lists as one change, removed one file and added another.
     public static IEnumerable<FileChange> SplitRenames(IEnumerable<FileChange> changes)
@@ -195,7 +181,8 @@ internal sealed record WorkspaceStatus(
     int Behind,
     IReadOnlyList<FileChange> Changes,
     bool HasConflicts,
-    bool IsDetachedHead = false)
+    bool IsDetachedHead = false
+)
 {
     public bool IsClean => Changes.Count == 0;
 
@@ -209,9 +196,7 @@ internal sealed record WorkspaceStatus(
 
 internal abstract record CommitResult
 {
-    private CommitResult()
-    {
-    }
+    private CommitResult() { }
 
     public sealed record NoChanges : CommitResult;
 
@@ -222,9 +207,7 @@ internal abstract record CommitResult
 
 internal abstract record RemoteOpResult
 {
-    private RemoteOpResult()
-    {
-    }
+    private RemoteOpResult() { }
 
     public sealed record Success(IReadOnlyList<string>? PushUrls = null) : RemoteOpResult;
 
@@ -248,17 +231,13 @@ internal sealed record GitIdentity(string Name, string Email);
 
 internal abstract record VersionControlPolicyNotice
 {
-    private VersionControlPolicyNotice()
-    {
-    }
+    private VersionControlPolicyNotice() { }
 
     internal sealed record LfsRemoteQuota : VersionControlPolicyNotice;
 
     internal sealed record LfsInstallFailed : VersionControlPolicyNotice;
 
-    internal sealed record LargeMediaWithoutLfs(
-        string Path,
-        long SizeBytes) : VersionControlPolicyNotice;
+    internal sealed record LargeMediaWithoutLfs(string Path, long SizeBytes) : VersionControlPolicyNotice;
 
     internal sealed record MissingIdentity : VersionControlPolicyNotice;
 
@@ -280,9 +259,7 @@ internal sealed class RepositoryLockInfo
     public DateTimeOffset LastWriteTimeUtc { get; }
 }
 
-internal sealed record InitOptions(
-    RepositoryInfo TargetRepository,
-    bool UseLfsWhenAvailable = true)
+internal sealed record InitOptions(RepositoryInfo TargetRepository, bool UseLfsWhenAvailable = true)
 {
     public GitIdentity? Identity { get; init; }
 }
@@ -297,19 +274,19 @@ internal static partial class GitDiagnosticSanitizer
         }
 
         string redacted = CredentialUrlRegex().Replace(value, "${scheme}***@");
-        return UrlQueryOrFragmentRegex().Replace(
-            redacted,
-            "${url}${separator}***");
+        return UrlQueryOrFragmentRegex().Replace(redacted, "${url}${separator}***");
     }
 
     [GeneratedRegex(
         @"(?<scheme>[a-z][a-z0-9+.-]*://)[^/\s@]+@",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex CredentialUrlRegex();
 
     [GeneratedRegex(
         @"(?<url>[a-z][a-z0-9+.-]*://[^\s?#'\""<>]*)(?<separator>[?#])[^\s'\""<>]*",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex UrlQueryOrFragmentRegex();
 }
 
@@ -326,12 +303,12 @@ internal sealed class GitOperationException : Exception
 
     public string Stderr { get; }
 
-    public bool IsRepositoryLockFailure
-        => Stderr.Contains("another git process seems to be running", StringComparison.OrdinalIgnoreCase)
-           || Stderr.Contains("index.lock", StringComparison.OrdinalIgnoreCase)
-           || Stderr.Contains("HEAD.lock", StringComparison.OrdinalIgnoreCase)
-           || Stderr.Contains("config.lock", StringComparison.OrdinalIgnoreCase)
-           || Stderr.Contains("could not lock config file", StringComparison.OrdinalIgnoreCase);
+    public bool IsRepositoryLockFailure =>
+        Stderr.Contains("another git process seems to be running", StringComparison.OrdinalIgnoreCase)
+        || Stderr.Contains("index.lock", StringComparison.OrdinalIgnoreCase)
+        || Stderr.Contains("HEAD.lock", StringComparison.OrdinalIgnoreCase)
+        || Stderr.Contains("config.lock", StringComparison.OrdinalIgnoreCase)
+        || Stderr.Contains("could not lock config file", StringComparison.OrdinalIgnoreCase);
 
     private static string CreateMessage(int exitCode, string stderr)
     {
@@ -339,23 +316,18 @@ internal sealed class GitOperationException : Exception
             ? $"Git exited with code {exitCode}."
             : $"Git exited with code {exitCode}: {stderr}";
     }
-
 }
 
 internal sealed class GitIdentityRequiredException : InvalidOperationException
 {
     public GitIdentityRequiredException()
-        : base("A Git user name and email address are required to create this commit.")
-    {
-    }
+        : base("A Git user name and email address are required to create this commit.") { }
 }
 
 internal sealed class GitInteractiveSigningException : InvalidOperationException
 {
     public GitInteractiveSigningException()
-        : base("The repository requires Git commit signing. Create the signed commit in the Beutl editor.")
-    {
-    }
+        : base("The repository requires Git commit signing. Create the signed commit in the Beutl editor.") { }
 }
 
 internal sealed class EnclosingRepositoryConsentRequiredException : InvalidOperationException
@@ -363,9 +335,8 @@ internal sealed class EnclosingRepositoryConsentRequiredException : InvalidOpera
     public EnclosingRepositoryConsentRequiredException(RepositoryInfo repository)
         : base(
             $"The project is inside the Git repository at '{repository.RepoRoot}'. "
-            + "Explicit consent is required before Beutl can use that repository.")
-    {
-    }
+                + "Explicit consent is required before Beutl can use that repository."
+        ) { }
 }
 
 internal sealed class VersionControlConflictedException : InvalidOperationException
@@ -382,7 +353,5 @@ internal sealed class VersionControlConflictedException : InvalidOperationExcept
 internal sealed class DetachedHeadNotSupportedException : InvalidOperationException
 {
     public DetachedHeadNotSupportedException()
-        : base("This operation requires a checked-out local branch; detached HEAD is not supported.")
-    {
-    }
+        : base("This operation requires a checked-out local branch; detached HEAD is not supported.") { }
 }

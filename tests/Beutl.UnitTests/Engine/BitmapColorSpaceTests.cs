@@ -98,15 +98,19 @@ public class BitmapColorSpaceTests
     private static byte[] CreateRgbProfile()
     {
         byte[] gamma = [.. "curv"u8, 0, 0, 0, 0, 0, 0, 0, 1, 0x02, 0x33];
-        return CreateProfile("mntr"u8, "RGB "u8, "XYZ "u8,
-        [
-            ("rXYZ", Xyz(0.4360747f, 0.2225045f, 0.0139322f)),
-            ("gXYZ", Xyz(0.3850649f, 0.7168786f, 0.0971045f)),
-            ("bXYZ", Xyz(0.1430804f, 0.0606169f, 0.7141733f)),
-            ("rTRC", gamma),
-            ("gTRC", gamma),
-            ("bTRC", gamma),
-        ]);
+        return CreateProfile(
+            "mntr"u8,
+            "RGB "u8,
+            "XYZ "u8,
+            [
+                ("rXYZ", Xyz(0.4360747f, 0.2225045f, 0.0139322f)),
+                ("gXYZ", Xyz(0.3850649f, 0.7168786f, 0.0971045f)),
+                ("bXYZ", Xyz(0.1430804f, 0.0606169f, 0.7141733f)),
+                ("rTRC", gamma),
+                ("gTRC", gamma),
+                ("bTRC", gamma),
+            ]
+        );
     }
 
     // A CMYK-to-Lab lut8 with identity curves and a two-point grid.
@@ -115,18 +119,42 @@ public class BitmapColorSpaceTests
         byte[] identity = [.. Enumerable.Range(0, 256).Select(static value => (byte)value)];
         byte[] lut =
         [
-            .. "mft1"u8, 0, 0, 0, 0, 4, 3, 2, 0,
-            .. Fixed(1), .. Fixed(0), .. Fixed(0), .. Fixed(0), .. Fixed(1), .. Fixed(0), .. Fixed(0), .. Fixed(0), .. Fixed(1),
-            .. identity, .. identity, .. identity, .. identity,
+            .. "mft1"u8,
+            0,
+            0,
+            0,
+            0,
+            4,
+            3,
+            2,
+            0,
+            .. Fixed(1),
+            .. Fixed(0),
+            .. Fixed(0),
+            .. Fixed(0),
+            .. Fixed(1),
+            .. Fixed(0),
+            .. Fixed(0),
+            .. Fixed(0),
+            .. Fixed(1),
+            .. identity,
+            .. identity,
+            .. identity,
+            .. identity,
             .. new byte[16 * 3],
-            .. identity, .. identity, .. identity,
+            .. identity,
+            .. identity,
+            .. identity,
         ];
         return CreateProfile("prtr"u8, "CMYK"u8, "Lab "u8, [("A2B0", lut)]);
     }
 
     private static byte[] CreateProfile(
-        ReadOnlySpan<byte> deviceClass, ReadOnlySpan<byte> colorSpace, ReadOnlySpan<byte> pcs,
-        (string Signature, byte[] Data)[] tags)
+        ReadOnlySpan<byte> deviceClass,
+        ReadOnlySpan<byte> colorSpace,
+        ReadOnlySpan<byte> pcs,
+        (string Signature, byte[] Data)[] tags
+    )
     {
         int offset = 128 + 4 + (12 * tags.Length);
         var header = new byte[128];
@@ -134,7 +162,11 @@ public class BitmapColorSpaceTests
         var data = new List<byte>();
         foreach ((string signature, byte[] tagData) in tags)
         {
-            table.AddRange([.. System.Text.Encoding.ASCII.GetBytes(signature), .. BigEndian(offset + data.Count), .. BigEndian(tagData.Length)]);
+            table.AddRange([
+                .. System.Text.Encoding.ASCII.GetBytes(signature),
+                .. BigEndian(offset + data.Count),
+                .. BigEndian(tagData.Length),
+            ]);
             data.AddRange(tagData);
         }
 
@@ -148,9 +180,11 @@ public class BitmapColorSpaceTests
         return [.. header, .. table, .. data];
     }
 
-    private static byte[] Xyz(float x, float y, float z) => [.. "XYZ "u8, 0, 0, 0, 0, .. Fixed(x), .. Fixed(y), .. Fixed(z)];
+    private static byte[] Xyz(float x, float y, float z) =>
+        [.. "XYZ "u8, 0, 0, 0, 0, .. Fixed(x), .. Fixed(y), .. Fixed(z)];
 
     private static byte[] Fixed(float value) => BigEndian((int)MathF.Round(value * 65536));
 
-    private static byte[] BigEndian(int value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
+    private static byte[] BigEndian(int value) =>
+        [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
 }

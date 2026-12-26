@@ -10,8 +10,7 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.ChromaKey), ResourceType = typeof(GraphicsStrings))]
 public partial class ChromaKey : FilterEffect
 {
-    private const string ShaderSource =
-        """
+    private const string ShaderSource = """
         uniform float3 keyColor;
         uniform float3 keyColorLinear;
         uniform float hueRange;
@@ -116,8 +115,7 @@ public partial class ChromaKey : FilterEffect
         }
         """;
 
-    private static readonly SkslSource s_shaderSource =
-        new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
+    private static readonly SkslSource s_shaderSource = new(ShaderSource, ShaderDescriptionKind.CurrentPixel);
 
     public ChromaKey()
     {
@@ -144,24 +142,20 @@ public partial class ChromaKey : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            context.Shader(ShaderDescription.CurrentPixel(
-                s_shaderSource,
-                bindings =>
+            context.Shader(ShaderDescription.CurrentPixel(s_shaderSource, bindings =>
                 {
                     Vector3 keyColorLinear = Color.ToLinear().AsVector3();
                     // Prefer green, then blue when the dominant channels tie.
-                    Vector3 spillAxis = keyColorLinear.Y >= MathF.Max(keyColorLinear.X, keyColorLinear.Z)
-                        ? Vector3.UnitY
-                        : keyColorLinear.Z >= keyColorLinear.X ? Vector3.UnitZ : Vector3.UnitX;
-                    float spillSuppression = float.IsNaN(SpillSuppression) ? 0f : Math.Clamp(SpillSuppression / 100f, 0f, 1f);
+                    Vector3 spillAxis =
+                        keyColorLinear.Y >= MathF.Max(keyColorLinear.X, keyColorLinear.Z) ? Vector3.UnitY
+                        : keyColorLinear.Z >= keyColorLinear.X ? Vector3.UnitZ
+                        : Vector3.UnitX;
+                    float spillSuppression = float.IsNaN(SpillSuppression)
+                        ? 0f
+                        : Math.Clamp(SpillSuppression / 100f, 0f, 1f);
                     (float secondaryWeight, Vector3 weakAxis) = GetSecondarySpill(keyColorLinear);
 
-                    bindings.Uniform(
-                        "keyColor",
-                        new Vector3(
-                            Color.R / 255f,
-                            Color.G / 255f,
-                            Color.B / 255f));
+                    bindings.Uniform("keyColor", new Vector3(Color.R / 255f, Color.G / 255f, Color.B / 255f));
                     bindings.Uniform("keyColorLinear", keyColorLinear);
                     bindings.Uniform("hueRange", HueRange / 360f);
                     bindings.Uniform("saturationRange", SaturationRange / 100f);
@@ -179,11 +173,15 @@ public partial class ChromaKey : FilterEffect
         {
             float max = MathF.Max(key.X, MathF.Max(key.Y, key.Z));
             float min = MathF.Min(key.X, MathF.Min(key.Y, key.Z));
-            if (!(max > min)) return (0f, Vector3.Zero);
+            if (!(max > min))
+                return (0f, Vector3.Zero);
 
             float middle = key.X + key.Y + key.Z - max - min;
             float t = Math.Clamp(((middle - min) / (max - min) - 0.25f) / 0.5f, 0f, 1f);
-            Vector3 weakAxis = key.X == min ? Vector3.UnitX : key.Y == min ? Vector3.UnitY : Vector3.UnitZ;
+            Vector3 weakAxis =
+                key.X == min ? Vector3.UnitX
+                : key.Y == min ? Vector3.UnitY
+                : Vector3.UnitZ;
             return (t * t * (3f - 2f * t), weakAxis);
         }
     }

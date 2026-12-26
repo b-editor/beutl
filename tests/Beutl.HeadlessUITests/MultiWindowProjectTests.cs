@@ -22,7 +22,8 @@ public sealed class MultiWindowProjectTests
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         (MainViewModel first, MainViewModel second) = (windows.First, windows.Second);
-        string file = TwoMainWindows.WriteProject("first"), next = TwoMainWindows.WriteProject("first-next");
+        string file = TwoMainWindows.WriteProject("first"),
+            next = TwoMainWindows.WriteProject("first-next");
         ProjectSession shown = await TwoMainWindows.OpenProjectAsync(second, TwoMainWindows.WriteProject("second"));
         EditorTabItem[] tabs = [.. second.EditorService.TabItems];
         EditorTabItem selected = second.EditorService.SelectedTabItem.Value!;
@@ -55,8 +56,16 @@ public sealed class MultiWindowProjectTests
             {
                 Assert.That(BeutlApplication.Current.ActiveProject.Value, Is.SameAs(active), $"ActiveProject {when}");
                 Assert.That(second.ProjectService.Sessions.Sessions, Is.EqualTo(new[] { shown }), $"Sessions {when}");
-                Assert.That(second.ProjectService.Sessions.ActiveSession.Value, Is.SameAs(shown), $"ActiveSession {when}");
-                Assert.That(second.ProjectService.CurrentProject.Value, Is.SameAs(shown.Project), $"CurrentProject {when}");
+                Assert.That(
+                    second.ProjectService.Sessions.ActiveSession.Value,
+                    Is.SameAs(shown),
+                    $"ActiveSession {when}"
+                );
+                Assert.That(
+                    second.ProjectService.CurrentProject.Value,
+                    Is.SameAs(shown.Project),
+                    $"CurrentProject {when}"
+                );
                 Assert.That(second.EditorService.TabItems, Is.EqualTo(tabs), $"Tabs {when}");
                 Assert.That(second.EditorService.SelectedTabItem.Value, Is.SameAs(selected), $"Selected tab {when}");
                 Assert.That(((EditViewModel)selected.Context.Value).IsDisposingOrDisposed, Is.False, $"Editor {when}");
@@ -128,8 +137,7 @@ public sealed class MultiWindowProjectTests
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         (ProjectService first, ProjectService second) = (windows.First.ProjectService, windows.Second.ProjectService);
         string file = TwoMainWindows.WriteProject("canceled");
-        await using (ProjectService.ProjectTransitionScope transition =
-                     await first.BeginRenameTransitionAsync(this))
+        await using (ProjectService.ProjectTransitionScope transition = await first.BeginRenameTransitionAsync(this))
         {
             Task<ProjectSession?> superseded = first.EnsureSessionAsync(file);
             Task<ProjectSession?> pending = first.EnsureSessionAsync(file);
@@ -155,8 +163,12 @@ public sealed class MultiWindowProjectTests
         string file = TwoMainWindows.WriteProject("reopened");
         await TwoMainWindows.OpenProjectAsync(windows.First, file);
 
-        await using (ProjectService.ProjectTransitionScope transition =
-                     await first.BeginVersionControlTransitionAsync(this, CancellationToken.None))
+        await using (
+            ProjectService.ProjectTransitionScope transition = await first.BeginVersionControlTransitionAsync(
+                this,
+                CancellationToken.None
+            )
+        )
         {
             await transition.CloseProjectAsync();
             Assert.That(first.Sessions.Sessions, Is.Empty);
@@ -175,8 +187,12 @@ public sealed class MultiWindowProjectTests
         });
 
         // One that could not open it again leaves it to whoever asks next.
-        await using (ProjectService.ProjectTransitionScope transition =
-                     await first.BeginVersionControlTransitionAsync(this, CancellationToken.None))
+        await using (
+            ProjectService.ProjectTransitionScope transition = await first.BeginVersionControlTransitionAsync(
+                this,
+                CancellationToken.None
+            )
+        )
         {
             await transition.CloseProjectAsync();
         }
@@ -215,11 +231,16 @@ public sealed class MultiWindowProjectTests
         {
             Assert.That(result, Is.EqualTo(renamed));
             Assert.That(attempts.Select(attempt => attempt.File), Is.EqualTo(new[] { file, renamed }));
-            Assert.That(attempts.Select(attempt => attempt.Opening.IsCompletedSuccessfully && attempt.Opening.Result is null),
-                Is.All.True);
+            Assert.That(
+                attempts.Select(attempt => attempt.Opening.IsCompletedSuccessfully && attempt.Opening.Result is null),
+                Is.All.True
+            );
             Assert.That(windows.Requests, Is.EqualTo(new[] { (first.Sessions, file), (first.Sessions, renamed) }));
             Assert.That(first.Sessions.ActiveSession.Value?.IsAt(renamed), Is.True);
-            Assert.That(TwoMainWindows.EditorOf(windows.First).Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(61)));
+            Assert.That(
+                TwoMainWindows.EditorOf(windows.First).Scene.Duration.Value,
+                Is.EqualTo(MediaTime.FromSeconds(61))
+            );
             Assert.That(second.Sessions.Sessions, Is.Empty);
         });
     }
@@ -284,7 +305,10 @@ public sealed class MultiWindowProjectTests
         }
 
         ProjectSession? opened = await opening.WaitAsync(s_timeout);
-        Assert.That(opened!.Project.Items.OfType<Scene>().Single().Duration.Value, Is.EqualTo(MediaTime.FromSeconds(83)));
+        Assert.That(
+            opened!.Project.Items.OfType<Scene>().Single().Duration.Value,
+            Is.EqualTo(MediaTime.FromSeconds(83))
+        );
 
         // The other way round, a project on its way keeps its files until it is loaded, and then counts as the other
         // project in the folder.
@@ -305,10 +329,20 @@ public sealed class MultiWindowProjectTests
         string location = Path.GetDirectoryName(Path.GetDirectoryName(file))!;
         byte[] content = File.ReadAllBytes(file);
         await TwoMainWindows.OpenProjectAsync(windows.First, file);
-        ProjectSession current = await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("current"));
+        ProjectSession current = await TwoMainWindows.OpenProjectAsync(
+            windows.Second,
+            TwoMainWindows.WriteProject("current")
+        );
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
-        Project? created = await windows.Second.ProjectService.CreateProject(64, 64, new Rational(30), 44100, "taken", location);
+        Project? created = await windows.Second.ProjectService.CreateProject(
+            64,
+            64,
+            new Rational(30),
+            44100,
+            "taken",
+            location
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -335,12 +369,19 @@ public sealed class MultiWindowProjectTests
         bool? mutated = null;
 
         Project? created = await windows.First.ProjectService.CreateProject(
-            64, 64, new Rational(30), 44100, "created", location, async (_, _) =>
+            64,
+            64,
+            new Rational(30),
+            44100,
+            "created",
+            location,
+            async (_, _) =>
             {
                 refused = File.Exists(file) && await windows.Second.ProjectService.EnsureSessionAsync(file) is null;
                 using IDisposable? mutation = enclosing.TryBeginWorktreeMutation();
                 mutated = mutation is not null;
-            });
+            }
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -357,8 +398,17 @@ public sealed class MultiWindowProjectTests
         using (IDisposable? mutation = enclosing.TryBeginWorktreeMutation())
         {
             Assert.That(mutation, Is.Not.Null);
-            Assert.That(await windows.First.ProjectService.CreateProject(
-                64, 64, new Rational(30), 44100, "too-early", location), Is.Null);
+            Assert.That(
+                await windows.First.ProjectService.CreateProject(
+                    64,
+                    64,
+                    new Rational(30),
+                    44100,
+                    "too-early",
+                    location
+                ),
+                Is.Null
+            );
         }
 
         Assert.Multiple(() =>
@@ -374,7 +424,10 @@ public sealed class MultiWindowProjectTests
     public async Task A_scene_of_another_window_gets_no_second_editor()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        ProjectSession theirs = await TwoMainWindows.OpenProjectAsync(windows.First, TwoMainWindows.WriteProject("theirs"));
+        ProjectSession theirs = await TwoMainWindows.OpenProjectAsync(
+            windows.First,
+            TwoMainWindows.WriteProject("theirs")
+        );
         await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("own"));
         EditorService editors = windows.Second.EditorService;
         (EditorTabItem[] tabs, EditorTabItem? selected) = ([.. editors.TabItems], editors.SelectedTabItem.Value);
@@ -394,7 +447,8 @@ public sealed class MultiWindowProjectTests
     public async Task The_project_to_recover_after_a_crash_is_the_most_recent_one_of_every_window()
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
-        string first = TwoMainWindows.WriteProject("recent-first"), second = TwoMainWindows.WriteProject("recent-second");
+        string first = TwoMainWindows.WriteProject("recent-first"),
+            second = TwoMainWindows.WriteProject("recent-second");
         await TwoMainWindows.OpenProjectAsync(windows.First, first);
         await TwoMainWindows.OpenProjectAsync(windows.Second, second);
         Assert.That(TwoMainWindows.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(second));
@@ -416,7 +470,8 @@ public sealed class MultiWindowProjectTests
     {
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         (MainViewModel closed, MainViewModel left) = (windows.First, windows.Second);
-        string file = TwoMainWindows.WriteProject("closed"), background = TwoMainWindows.WriteProject("closed-background");
+        string file = TwoMainWindows.WriteProject("closed"),
+            background = TwoMainWindows.WriteProject("closed-background");
         ProjectSession kept = await TwoMainWindows.OpenProjectAsync(left, TwoMainWindows.WriteProject("left"));
         EditViewModel editor = TwoMainWindows.EditorOf(left);
         await TwoMainWindows.OpenProjectAsync(closed, background);
@@ -439,9 +494,17 @@ public sealed class MultiWindowProjectTests
             Assert.That(TwoMainWindows.EditorOf(left), Is.SameAs(editor));
             Assert.That(editor.IsEnabled.Value, Is.True);
             Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { kept.Project }));
-            Assert.That(BeutlApplication.Current.ActiveProject.Value, Is.SameAs(kept.Project), "The other window takes over.");
-            Assert.That(windows.App.LoadedProjects.GetServicesOfOthers(left.ProjectService.Sessions)
-                .Select(services => services.Projects), Has.None.SameAs(closed.ProjectService));
+            Assert.That(
+                BeutlApplication.Current.ActiveProject.Value,
+                Is.SameAs(kept.Project),
+                "The other window takes over."
+            );
+            Assert.That(
+                windows
+                    .App.LoadedProjects.GetServicesOfOthers(left.ProjectService.Sessions)
+                    .Select(services => services.Projects),
+                Has.None.SameAs(closed.ProjectService)
+            );
         });
 
         Scene edited = TwoMainWindows.Edit(left, 53);
@@ -485,9 +548,11 @@ public sealed class MultiWindowProjectTests
 
                     // The application, the windows that are open and this test, which listens to the ledger, lead
                     // everywhere. So do the other listeners: what a phone is shown, and the lists of the open windows.
-                    if (to is BeutlApplication or TwoMainWindows or AppRemoteProjectSources or ILogger or MemberInfo
+                    if (
+                        to is BeutlApplication or TwoMainWindows or AppRemoteProjectSources or ILogger or MemberInfo
                         || (to is ProjectSessionRegistry && !ReferenceEquals(to, sessions))
-                        || (to is RecentProjectsFeed && !GetReferences(to).Contains(closed)))
+                        || (to is RecentProjectsFeed && !GetReferences(to).Contains(closed))
+                    )
                     {
                         continue;
                     }
@@ -508,19 +573,21 @@ public sealed class MultiWindowProjectTests
             var references = new List<object>();
             for (Type? type = from.GetType(); type is not null; type = type.BaseType)
             {
-                const BindingFlags Declared
-                    = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-                references.AddRange(type.GetFields(Declared)
-                    .Where(field => CanRefer(field.FieldType))
-                    .Select(field => field.GetValue(from))
-                    .OfType<object>());
+                const BindingFlags Declared =
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+                references.AddRange(
+                    type.GetFields(Declared)
+                        .Where(field => CanRefer(field.FieldType))
+                        .Select(field => field.GetValue(from))
+                        .OfType<object>()
+                );
             }
 
             return references;
         }
 
-        static bool CanRefer(Type type)
-            => type is { IsPrimitive: false, IsEnum: false, IsPointer: false, IsFunctionPointer: false }
-               && type != typeof(string);
+        static bool CanRefer(Type type) =>
+            type is { IsPrimitive: false, IsEnum: false, IsPointer: false, IsFunctionPointer: false }
+            && type != typeof(string);
     }
 }

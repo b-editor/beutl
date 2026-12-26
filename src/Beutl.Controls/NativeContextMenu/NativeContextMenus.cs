@@ -18,13 +18,16 @@ namespace Beutl.Controls.NativeContextMenu;
 // each time a menu opens, so that it takes effect on the next menu. The Avalonia menu still opens, unseen: its bindings
 // resolve, its events fire and IsOpen stays true as long as the native menu is up, so that the code around a menu does
 // not notice. A menu that a native menu cannot show just becomes visible.
-[ExcludeFromCodeCoverage(Justification = "Runs against AppKit only, which macOS-only tests cover; CI collects coverage on Linux.")]
+[ExcludeFromCodeCoverage(
+    Justification = "Runs against AppKit only, which macOS-only tests cover; CI collects coverage on Linux."
+)]
 internal static class NativeContextMenus
 {
     private static readonly Dictionary<AvaloniaObject, Session> s_sessions = [];
     private static bool s_installed;
 
-    internal static bool IsEnabled(Control target) => ControlConfiguration.GetConfiguration(target)?.ViewConfig.UseNativeContextMenus.Value ?? true;
+    internal static bool IsEnabled(Control target) =>
+        ControlConfiguration.GetConfiguration(target)?.ViewConfig.UseNativeContextMenus.Value ?? true;
 
     public static void Install()
     {
@@ -45,22 +48,26 @@ internal static class NativeContextMenus
             End(flyout);
         }
         // Setting IsOpen directly opens the popup before this runs, and it has been seen by then.
-        else if (flyout.Target is { } target
-                 && IsEnabled(target)
-                 && ReferenceEquals(target.ContextFlyout, flyout)
-                 && !flyout.Popup.IsOpen
-                 && GetReader(flyout) is { } read)
+        else if (
+            flyout.Target is { } target
+            && IsEnabled(target)
+            && ReferenceEquals(target.ContextFlyout, flyout)
+            && !flyout.Popup.IsOpen
+            && GetReader(flyout) is { } read
+        )
         {
             Begin(flyout, flyout.Popup, target, read, flyout.Hide);
         }
     }
 
-    private static Func<IReadOnlyList<ContextMenuEntry>?>? GetReader(PopupFlyoutBase flyout) => flyout switch
-    {
-        FAMenuFlyout or MenuFlyout when flyout.Popup.Child is ItemsControl presenter => () => ContextMenuEntry.TryRead(presenter),
-        FACommandBarFlyout commandBar => () => ContextMenuEntry.TryRead(commandBar),
-        _ => null
-    };
+    private static Func<IReadOnlyList<ContextMenuEntry>?>? GetReader(PopupFlyoutBase flyout) =>
+        flyout switch
+        {
+            FAMenuFlyout or MenuFlyout when flyout.Popup.Child is ItemsControl presenter => () =>
+                ContextMenuEntry.TryRead(presenter),
+            FACommandBarFlyout commandBar => () => ContextMenuEntry.TryRead(commandBar),
+            _ => null,
+        };
 
     [SupportedOSPlatform("macos")]
     private static void OnContextMenuIsOpenChanged(ContextMenu menu, AvaloniaPropertyChangedEventArgs e)
@@ -77,11 +84,18 @@ internal static class NativeContextMenus
 
     [SupportedOSPlatform("macos")]
     private static void Begin(
-        AvaloniaObject owner, Popup popup, Control target, Func<IReadOnlyList<ContextMenuEntry>?> read, Action close)
+        AvaloniaObject owner,
+        Popup popup,
+        Control target,
+        Func<IReadOnlyList<ContextMenuEntry>?> read,
+        Action close
+    )
     {
-        if (popup.Child is { } presenter
+        if (
+            popup.Child is { } presenter
             && TopLevel.GetTopLevel(target) is { } topLevel
-            && topLevel.TryGetPlatformHandle() is IMacOSTopLevelPlatformHandle { NSView: not 0 } handle)
+            && topLevel.TryGetPlatformHandle() is IMacOSTopLevelPlatformHandle { NSView: not 0 } handle
+        )
         {
             var session = new Session(owner, popup, presenter, target, topLevel, handle, read, close);
             s_sessions[owner] = session;
@@ -102,8 +116,15 @@ internal static class NativeContextMenus
 
     [SupportedOSPlatform("macos")]
     private sealed class Session(
-        AvaloniaObject owner, Popup popup, Control presenter, Control target, TopLevel topLevel,
-        IMacOSTopLevelPlatformHandle handle, Func<IReadOnlyList<ContextMenuEntry>?> read, Action close)
+        AvaloniaObject owner,
+        Popup popup,
+        Control presenter,
+        Control target,
+        TopLevel topLevel,
+        IMacOSTopLevelPlatformHandle handle,
+        Func<IReadOnlyList<ContextMenuEntry>?> read,
+        Action close
+    )
     {
         private static readonly ILogger s_logger = Log.CreateLogger<Session>();
         private readonly Dictionary<AvaloniaObject, ContextMenuEntry> _tracked = [];
@@ -129,7 +150,8 @@ internal static class NativeContextMenus
 
         private void Present()
         {
-            if (_ended) return;
+            if (_ended)
+                return;
 
             try
             {
@@ -172,14 +194,21 @@ internal static class NativeContextMenus
             Rect rect = popup.PlacementRect ?? new Rect(target.Bounds.Size);
             Point origin = target.TranslatePoint(rect.Position, topLevel) ?? default;
             return ContextMenuLayout.GetLocation(
-                popup.Placement, popup.PlacementAnchor, popup.PlacementGravity, new Rect(origin, rect.Size), size, offset);
+                popup.Placement,
+                popup.PlacementAnchor,
+                popup.PlacementGravity,
+                new Rect(origin, rect.Size),
+                size,
+                offset
+            );
         }
 
         // Like an Avalonia menu, it runs the chosen item's handlers before it closes.
         private void OnClosed(ContextMenuEntry? chosen)
         {
             Untrack();
-            if (_ended) return;
+            if (_ended)
+                return;
 
             try
             {
@@ -226,7 +255,11 @@ internal static class NativeContextMenus
 
         private void OnItemPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (ContextMenuEntry.IsTracked(e.Property) && sender is AvaloniaObject source && _tracked.TryGetValue(source, out ContextMenuEntry? entry))
+            if (
+                ContextMenuEntry.IsTracked(e.Property)
+                && sender is AvaloniaObject source
+                && _tracked.TryGetValue(source, out ContextMenuEntry? entry)
+            )
                 _menu?.Refresh(entry);
         }
     }

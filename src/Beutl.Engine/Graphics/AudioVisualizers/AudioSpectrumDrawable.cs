@@ -41,7 +41,8 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
     public IExpressionProperty<int> FftSize { get; } = Property.CreateExpression(1024);
 
     [Display(Name = nameof(GraphicsStrings.AudioVisualizer_FrequencyScale), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<FrequencyScale> FrequencyScale { get; } = Property.CreateExpression(AudioVisualizers.FrequencyScale.Logarithmic);
+    public IExpressionProperty<FrequencyScale> FrequencyScale { get; } =
+        Property.CreateExpression(AudioVisualizers.FrequencyScale.Logarithmic);
 
     [Display(Name = nameof(GraphicsStrings.AudioVisualizer_FloorDb), ResourceType = typeof(GraphicsStrings))]
     [Range(-200f, 0f)]
@@ -62,6 +63,7 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
         private float[] _fftReal = [];
         private float[] _fftImag = [];
         private float[] _fftMagnitudes = [];
+
         // The hold at the last frame it reached on the grid of the scene's frame rate.
         private float[] _smoothedMagnitudes = [];
         private float[] _shownMagnitudes = [];
@@ -70,6 +72,7 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
         private int _shownBarCount;
         private int _sampleWindowFftSize;
         private long? _heldFrame;
+
         // The hold has taken in the window of every frame after this one, up to the frame it reached.
         private long _heldFrom;
         private HoldSettings _heldSettings;
@@ -77,7 +80,14 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
         // What the held magnitudes were made with; any change makes them again. The decay is the share of the hold a
         // frame keeps: the smoothing, or, for a peak that would outlast the history, a rate the gain and the floor set.
         private readonly record struct HoldSettings(
-            int FftSize, int BarCount, FrequencyScale Scale, float Decay, int SampleRate, Rational FrameRate, int SourceVersion);
+            int FftSize,
+            int BarCount,
+            FrequencyScale Scale,
+            float Decay,
+            int SampleRate,
+            Rational FrameRate,
+            int SourceVersion
+        );
 
         /// <summary>Gets the bars the last reconcile made, from 0 at the floor to 1 at full scale.</summary>
         internal ReadOnlySpan<float> Bars => _normalizedBars.AsSpan(0, _shownBarCount);
@@ -106,12 +116,16 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
 
         protected override void RenderForeground(ImmediateCanvas canvas, Rect bounds)
         {
-            if (_shownBarCount == 0 || Fill is null) return;
+            if (_shownBarCount == 0 || Fill is null)
+                return;
 
             SpectrumShape.Resource? shapeResource = Shape;
-            if (shapeResource is null) return;
+            if (shapeResource is null)
+                return;
 
-            shapeResource.Render(new SpectrumRenderContext(canvas, bounds, _normalizedBars.AsSpan(0, _shownBarCount), Fill));
+            shapeResource.Render(
+                new SpectrumRenderContext(canvas, bounds, _normalizedBars.AsSpan(0, _shownBarCount), Fill)
+            );
         }
 
         private void UpdateBars(MediaTime time, Rational frameRate)
@@ -132,10 +146,20 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
             // A hold made again takes in the windows of the frames after this one.
             (int history, float decay) = HoldHistory(smoothing, frameRate);
             var settings = new HoldSettings(
-                fftSize, barCount, FrequencyScale, decay, CachedSampleRate, frameRate, Source?.Version ?? 0);
-            if (_smoothedMagnitudes.Length < barCount) _smoothedMagnitudes = new float[barCount];
-            if (_shownMagnitudes.Length < barCount) _shownMagnitudes = new float[barCount];
-            if (_normalizedBars.Length < barCount) _normalizedBars = new float[barCount];
+                fftSize,
+                barCount,
+                FrequencyScale,
+                decay,
+                CachedSampleRate,
+                frameRate,
+                Source?.Version ?? 0
+            );
+            if (_smoothedMagnitudes.Length < barCount)
+                _smoothedMagnitudes = new float[barCount];
+            if (_shownMagnitudes.Length < barCount)
+                _shownMagnitudes = new float[barCount];
+            if (_normalizedBars.Length < barCount)
+                _normalizedBars = new float[barCount];
             Span<float> held = _smoothedMagnitudes.AsSpan(0, barCount);
 
             // The last frame of the grid at or before this time; a time between frames adds its own window on top.
@@ -144,7 +168,13 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
             long from = frame - history - 1;
             // Playing on continues the hold while it reaches back as far as a hold made again would. A lower floor or a
             // higher gain moves that point back, and the hold is made again from there.
-            if (_heldFrame is { } last && _heldSettings == settings && last <= frame && last > from && _heldFrom <= from)
+            if (
+                _heldFrame is { } last
+                && _heldSettings == settings
+                && last <= frame
+                && last > from
+                && _heldFrom <= from
+            )
             {
                 AdvanceHold(held, last, frame, onFrame, frameRate, fftSize, decay);
             }
@@ -178,7 +208,14 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
         // starts again on a window that does not follow the last one, so the samples are the same either way. The current
         // window, when the time is on a frame, is the one the base composed already.
         private void AdvanceHold(
-            Span<float> held, long from, long to, bool onFrame, Rational frameRate, int fftSize, float smoothing)
+            Span<float> held,
+            long from,
+            long to,
+            bool onFrame,
+            Rational frameRate,
+            int fftSize,
+            float smoothing
+        )
         {
             long composedTo = onFrame ? to - 1 : to;
             for (long f = from + 1; f <= composedTo; f++)
@@ -208,9 +245,7 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
 
                 // 高速アタック + 緩やかリリース (ピークメーター方式)
                 float prev = held[i];
-                held[i] = rawMag > prev
-                    ? rawMag
-                    : prev * smoothing + rawMag * (1f - smoothing);
+                held[i] = rawMag > prev ? rawMag : prev * smoothing + rawMag * (1f - smoothing);
             }
         }
 
@@ -221,12 +256,14 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
         private (int Frames, float Decay) HoldHistory(float smoothing, Rational frameRate)
         {
             float gain = Math.Max(0f, Gain);
-            if (smoothing <= 0f || gain <= 0f) return (0, smoothing);
+            if (smoothing <= 0f || gain <= 0f)
+                return (0, smoothing);
 
             float floorDb = MathF.Min(FloorDb, -0.001f);
             double share = Math.Pow(10, HoldHistoryTolerance * -floorDb / 20.0) - 1;
             double remainder = Math.Pow(10, floorDb / 20.0) / gain * share;
-            if (remainder >= 1) return (0, smoothing);
+            if (remainder >= 1)
+                return (0, smoothing);
 
             long frames = (long)Math.Ceiling(Math.Log(remainder) / Math.Log(smoothing));
             long limit = Math.Max(1, s_maxHoldHistory.ToFrame(frameRate, MidpointRounding.ToZero));
@@ -258,9 +295,12 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
         /// <summary>Runs a Hann-windowed FFT over the newest samples of <paramref name="samples"/> and returns the bin magnitudes.</summary>
         private Span<float> ComputeMagnitudes(ReadOnlySpan<float> samples, int fftSize, int bins)
         {
-            if (_fftReal.Length < fftSize) _fftReal = new float[fftSize];
-            if (_fftImag.Length < fftSize) _fftImag = new float[fftSize];
-            if (_fftMagnitudes.Length < bins) _fftMagnitudes = new float[bins];
+            if (_fftReal.Length < fftSize)
+                _fftReal = new float[fftSize];
+            if (_fftImag.Length < fftSize)
+                _fftImag = new float[fftSize];
+            if (_fftMagnitudes.Length < bins)
+                _fftMagnitudes = new float[bins];
             Span<float> real = _fftReal.AsSpan(0, fftSize);
             Span<float> imag = _fftImag.AsSpan(0, fftSize);
             Span<float> mags = _fftMagnitudes.AsSpan(0, bins);
@@ -288,37 +328,41 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
             FrequencyScale freqScale,
             in FrequencyAxis axis,
             out int binLow,
-            out int binHigh)
+            out int binHigh
+        )
         {
             switch (freqScale)
             {
                 case FrequencyScale.Logarithmic:
-                    {
-                        double freqLow = axis.FrequencyAt((double)i / barCount, freqScale);
-                        double freqHigh = axis.FrequencyAt((double)(i + 1) / barCount, freqScale);
-                        binLow = (int)Math.Floor(freqLow / axis.FMax * bins);
-                        binHigh = (int)Math.Ceiling(freqHigh / axis.FMax * bins);
-                        break;
-                    }
+                {
+                    double freqLow = axis.FrequencyAt((double)i / barCount, freqScale);
+                    double freqHigh = axis.FrequencyAt((double)(i + 1) / barCount, freqScale);
+                    binLow = (int)Math.Floor(freqLow / axis.FMax * bins);
+                    binHigh = (int)Math.Ceiling(freqHigh / axis.FMax * bins);
+                    break;
+                }
                 case FrequencyScale.Mel:
-                    {
-                        double m1 = axis.MelMin + (axis.MelMax - axis.MelMin) * i / barCount;
-                        double m2 = axis.MelMin + (axis.MelMax - axis.MelMin) * (i + 1) / barCount;
-                        double f1 = FrequencyAxis.MelToFrequency(m1);
-                        double f2 = FrequencyAxis.MelToFrequency(m2);
-                        binLow = (int)Math.Floor(f1 / axis.FMax * bins);
-                        binHigh = (int)Math.Ceiling(f2 / axis.FMax * bins);
-                        break;
-                    }
+                {
+                    double m1 = axis.MelMin + (axis.MelMax - axis.MelMin) * i / barCount;
+                    double m2 = axis.MelMin + (axis.MelMax - axis.MelMin) * (i + 1) / barCount;
+                    double f1 = FrequencyAxis.MelToFrequency(m1);
+                    double f2 = FrequencyAxis.MelToFrequency(m2);
+                    binLow = (int)Math.Floor(f1 / axis.FMax * bins);
+                    binHigh = (int)Math.Ceiling(f2 / axis.FMax * bins);
+                    break;
+                }
                 default:
                     binLow = i * bins / barCount;
                     binHigh = (i + 1) * bins / barCount;
                     break;
             }
 
-            if (binHigh <= binLow) binHigh = binLow + 1;
-            if (binHigh > bins) binHigh = bins;
-            if (binLow < 0) binLow = 0;
+            if (binHigh <= binLow)
+                binHigh = binLow + 1;
+            if (binHigh > bins)
+                binHigh = bins;
+            if (binLow < 0)
+                binLow = 0;
         }
 
         private static float BandRms(ReadOnlySpan<float> mags, int binLow, int binHigh)

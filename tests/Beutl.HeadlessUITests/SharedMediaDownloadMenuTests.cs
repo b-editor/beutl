@@ -23,8 +23,10 @@ public sealed class SharedMediaDownloadMenuTests
     {
         string path = Join("Users", "someone-with-a-long-account-name", "Documents", "Beutl Media", "footage");
 
-        Assert.That(SharedMediaDownloadMenu.FormatDestination(path),
-            Is.EqualTo(Join("Users", "\u2026", "Beutl Media", "footage")));
+        Assert.That(
+            SharedMediaDownloadMenu.FormatDestination(path),
+            Is.EqualTo(Join("Users", "\u2026", "Beutl Media", "footage"))
+        );
     }
 
     [Test]
@@ -32,19 +34,28 @@ public sealed class SharedMediaDownloadMenuTests
     {
         string path = Join("a-first-folder-whose-name-alone-fills-the-whole-menu-width", "x", "Beutl Media", "footage");
 
-        Assert.That(SharedMediaDownloadMenu.FormatDestination(path),
-            Is.EqualTo(Join("\u2026", "Beutl Media", "footage")));
+        Assert.That(
+            SharedMediaDownloadMenu.FormatDestination(path),
+            Is.EqualTo(Join("\u2026", "Beutl Media", "footage"))
+        );
     }
 
     [Test]
     public void Japanese_names_count_as_wide()
     {
         // 41 characters, but as wide as about 66 Latin letters.
-        string path = Join("\u30E6\u30FC\u30B6\u30FC", "\u3068\u3066\u3082\u9577\u3044\u540D\u524D\u306E\u30D5\u30A9\u30EB\u30C0\u30FC",
-            "\u30C9\u30AD\u30E5\u30E1\u30F3\u30C8", "Beutl Media", "\u7D20\u6750");
+        string path = Join(
+            "\u30E6\u30FC\u30B6\u30FC",
+            "\u3068\u3066\u3082\u9577\u3044\u540D\u524D\u306E\u30D5\u30A9\u30EB\u30C0\u30FC",
+            "\u30C9\u30AD\u30E5\u30E1\u30F3\u30C8",
+            "Beutl Media",
+            "\u7D20\u6750"
+        );
 
-        Assert.That(SharedMediaDownloadMenu.FormatDestination(path),
-            Is.EqualTo(Join("\u30E6\u30FC\u30B6\u30FC", "\u2026", "Beutl Media", "\u7D20\u6750")));
+        Assert.That(
+            SharedMediaDownloadMenu.FormatDestination(path),
+            Is.EqualTo(Join("\u30E6\u30FC\u30B6\u30FC", "\u2026", "Beutl Media", "\u7D20\u6750"))
+        );
     }
 
     [Test]
@@ -54,12 +65,10 @@ public sealed class SharedMediaDownloadMenuTests
         string second = Join("Volumes", "External Drive B", "Projects", "Beutl Media", "footage");
         string third = Join("Users", "someone-with-a-long-account-name", "Documents", "Beutl Media", "footage");
 
-        Assert.That(SharedMediaDownloadMenu.FormatDestinations([first, second, third]), Is.EqualTo(new[]
-        {
-            first,
-            second,
-            Join("Users", "\u2026", "Beutl Media", "footage"),
-        }));
+        Assert.That(
+            SharedMediaDownloadMenu.FormatDestinations([first, second, third]),
+            Is.EqualTo(new[] { first, second, Join("Users", "\u2026", "Beutl Media", "footage") })
+        );
     }
 
     [Test]

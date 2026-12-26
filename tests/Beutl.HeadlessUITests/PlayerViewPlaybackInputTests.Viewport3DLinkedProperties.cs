@@ -33,7 +33,11 @@ public partial class PlayerViewPlaybackInputTests
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
         (Cube3D a, Cube3D b, string link) = AddLinkedCubes(
-            scene, "Position", new Vector3(-150, 0, 0), new Vector3(150, 0, 0));
+            scene,
+            "Position",
+            new Vector3(-150, 0, 0),
+            new Vector3(150, 0, 0)
+        );
         editor.HistoryManager.Commit("test setup");
         editor.HistoryManager.Clear();
 
@@ -58,8 +62,7 @@ public partial class PlayerViewPlaybackInputTests
                 Assert.That(b.Position.Value.Z, Is.EqualTo(start.Z));
                 Assert.That(a.Position.Value, Is.EqualTo(aStored), "The source keeps its stored value.");
                 Assert.That(a.Position.Expression?.ExpressionString, Is.EqualTo(link));
-                Assert.That(a.Position.Evaluate(new EvaluationContext(MediaTime.Zero)),
-                    Is.EqualTo(b.Position.Value));
+                Assert.That(a.Position.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(b.Position.Value));
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(beforeUndo + 1));
             });
 
@@ -83,7 +86,11 @@ public partial class PlayerViewPlaybackInputTests
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
         (Cube3D a, Cube3D b, string link) = AddLinkedCubes(
-            scene, "Position", new Vector3(-150, 0, 0), new Vector3(150, 0, 0));
+            scene,
+            "Position",
+            new Vector3(-150, 0, 0),
+            new Vector3(150, 0, 0)
+        );
         editor.HistoryManager.Commit("test setup");
         editor.HistoryManager.Clear();
 
@@ -123,7 +130,11 @@ public partial class PlayerViewPlaybackInputTests
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
         (Cube3D a, Cube3D c, Cube3D b, string link) = AddTwoLinkedCubes(
-            scene, new Vector3(-150, 0, 0), new Vector3(300, 0, 0), new Vector3(150, 0, 0));
+            scene,
+            new Vector3(-150, 0, 0),
+            new Vector3(300, 0, 0),
+            new Vector3(150, 0, 0)
+        );
         editor.HistoryManager.Commit("test setup");
         editor.HistoryManager.Clear();
 
@@ -168,7 +179,11 @@ public partial class PlayerViewPlaybackInputTests
         EditViewModel editor = await OpenEditor();
         Scene3D scene = await Add3DScene(editor);
         (Cube3D a, Cube3D c, Cube3D b, _) = AddTwoLinkedCubes(
-            scene, new Vector3(-150, 0, 0), new Vector3(300, 0, 0), new Vector3(100, 0, 0));
+            scene,
+            new Vector3(-150, 0, 0),
+            new Vector3(300, 0, 0),
+            new Vector3(100, 0, 0)
+        );
         var group = new Group3D { Scale = { Value = new Vector3(2, 2, 2) } };
         scene.Objects.Remove(c);
         group.Children.Add(c);
@@ -234,8 +249,7 @@ public partial class PlayerViewPlaybackInputTests
                 Assert.That(bProperty.Value, Is.Not.EqualTo(bStart), $"Expected {propertyName} to change.");
                 Assert.That(aProperty.Value, Is.EqualTo(aStored), "The source keeps its stored value.");
                 Assert.That(aProperty.Expression?.ExpressionString, Is.EqualTo(link));
-                Assert.That(aProperty.Evaluate(new EvaluationContext(MediaTime.Zero)),
-                    Is.EqualTo(bProperty.Value));
+                Assert.That(aProperty.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(bProperty.Value));
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(beforeUndo + 1));
             });
 
@@ -380,7 +394,12 @@ public partial class PlayerViewPlaybackInputTests
         var b = new Cube3D { Position = { Value = new Vector3(150, 0, 0) }, IsEnabled = { Value = false } };
         sceneB.Objects.Add(b);
         ElementAddResult added = await TestShell.AddElementAsync(
-            editor, () => sceneB, MediaTime.Zero, MediaTime.FromSeconds(4), layer: 1);
+            editor,
+            () => sceneB,
+            MediaTime.Zero,
+            MediaTime.FromSeconds(4),
+            layer: 1
+        );
         Element elementB = added.Elements.Single();
         a.Position.Value = new Vector3(-150, 0, 0);
         string link = PropertyPaths.GetPropertyCode(b, b.Position);
@@ -412,8 +431,11 @@ public partial class PlayerViewPlaybackInputTests
                 Assert.That(a.Position.Expression?.ExpressionString, Is.EqualTo(link));
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(beforeUndo));
                 Assert.That(
-                    notifications.All.Select(notification => (notification.Type, notification.Title, notification.Message)),
-                    Is.EqualTo(new[] { (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked) }));
+                    notifications.All.Select(notification =>
+                        (notification.Type, notification.Title, notification.Message)
+                    ),
+                    Is.EqualTo(new[] { (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked) })
+                );
             });
         }
         finally
@@ -461,8 +483,8 @@ public partial class PlayerViewPlaybackInputTests
             Point HandlePointFor(Cube3D primary)
             {
                 Vector3 pivot = b.Position.Evaluate(new CompositionContext(clock.CurrentTime.Value));
-                using var camera = (Camera3D.Resource)scene.Camera.Value!.ToResource(
-                    new CompositionContext(clock.CurrentTime.Value));
+                using var camera = (Camera3D.Resource)
+                    scene.Camera.Value!.ToResource(new CompositionContext(clock.CurrentTime.Value));
                 float aspect = scene.RenderWidth.Value / scene.RenderHeight.Value;
                 float scale = GizmoHitTester.GetWorldScale(camera, pivot, aspect);
                 return ProjectScenePoint(scene, pivot + Vector3.UnitX * (scale * 0.5f), view, window);
@@ -474,7 +496,11 @@ public partial class PlayerViewPlaybackInputTests
             DragWithMoves(window, point, new Vector(60, 0));
             Assert.That(editor.Player.Selected3DObjects, Is.EqualTo(new[] { a }));
             Vector3 singleDelta = firstKey.Value.Value - new Vector3(150, 0, 0);
-            Assert.That(singleDelta.Length(), Is.GreaterThan(1e-2f), "The single-object drag moved the followed position.");
+            Assert.That(
+                singleDelta.Length(),
+                Is.GreaterThan(1e-2f),
+                "The single-object drag moved the followed position."
+            );
 
             editor.HistoryManager.Undo();
             HeadlessTestHelpers.Settle();
@@ -490,8 +516,11 @@ public partial class PlayerViewPlaybackInputTests
             Assert.Multiple(() =>
             {
                 Assert.That(editor.Player.Selected3DObjects, Is.EqualTo(new[] { a, c }));
-                Assert.That(Vector3.Distance(sharedDelta, singleDelta), Is.LessThan(1e-2f),
-                    "The shared followed property moves once, not twice.");
+                Assert.That(
+                    Vector3.Distance(sharedDelta, singleDelta),
+                    Is.LessThan(1e-2f),
+                    "The shared followed property moves once, not twice."
+                );
                 Assert.That(secondKey.Value.Value, Is.EqualTo(new Vector3(150, 0, 0) + sharedDelta));
                 Assert.That(a.Position.Value, Is.EqualTo(new Vector3(-150, 0, 0)));
                 Assert.That(c.Position.Value, Is.EqualTo(new Vector3(300, 0, 0)));
@@ -610,8 +639,8 @@ public partial class PlayerViewPlaybackInputTests
         }
     }
 
-    private static IExpressionProperty<Vector3> Vector3Property(Cube3D cube, string propertyName)
-        => propertyName switch
+    private static IExpressionProperty<Vector3> Vector3Property(Cube3D cube, string propertyName) =>
+        propertyName switch
         {
             "Rotation" => cube.Rotation,
             "Scale" => cube.Scale,
@@ -619,7 +648,11 @@ public partial class PlayerViewPlaybackInputTests
         };
 
     private static (Cube3D A, Cube3D B, string Link) AddLinkedCubes(
-        Scene3D scene, string propertyName, Vector3 aStored, Vector3 bValue)
+        Scene3D scene,
+        string propertyName,
+        Vector3 aStored,
+        Vector3 bValue
+    )
     {
         var a = (Cube3D)scene.Objects.Single();
         var b = new Cube3D();
@@ -634,7 +667,11 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     private static (Cube3D A, Cube3D C, Cube3D B, string Link) AddTwoLinkedCubes(
-        Scene3D scene, Vector3 aStored, Vector3 cStored, Vector3 bValue)
+        Scene3D scene,
+        Vector3 aStored,
+        Vector3 cStored,
+        Vector3 bValue
+    )
     {
         var a = (Cube3D)scene.Objects.Single();
         var b = new Cube3D();
@@ -651,8 +688,13 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     private static Point ProjectCubePoint(
-        EditViewModel editor, Scene3D scene, Object3D cube, PlayerView view, Window window,
-        Vector3 offset = default)
+        EditViewModel editor,
+        Scene3D scene,
+        Object3D cube,
+        PlayerView view,
+        Window window,
+        Vector3 offset = default
+    )
     {
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
         var context = new CompositionContext(clock.CurrentTime.Value);
@@ -660,11 +702,15 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     private static void DragWithMoves(
-        Window window, Point from, Vector offset, MouseButton button = MouseButton.Left, int moves = 5)
+        Window window,
+        Point from,
+        Vector offset,
+        MouseButton button = MouseButton.Left,
+        int moves = 5
+    )
     {
-        RawInputModifiers modifiers = button == MouseButton.Right
-            ? RawInputModifiers.RightMouseButton
-            : RawInputModifiers.LeftMouseButton;
+        RawInputModifiers modifiers =
+            button == MouseButton.Right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton;
         window.MouseDown(from, button);
         for (int i = 1; i <= moves; i++)
         {

@@ -16,8 +16,8 @@ public class PresenterTests
         yield return Case(static () => new TransformPresenter(), typeof(Transform));
         yield return Case(static () => new DrawablePresenter(), typeof(Drawable));
 
-        static TestCaseData Case(Func<IPresenter> create, Type targetType)
-            => new TestCaseData(create, targetType).SetArgDisplayNames(targetType.Name);
+        static TestCaseData Case(Func<IPresenter> create, Type targetType) =>
+            new TestCaseData(create, targetType).SetArgDisplayNames(targetType.Name);
     }
 
     [TestCaseSource(nameof(Presenters))]
@@ -31,9 +31,11 @@ public class PresenterTests
     {
         IPresenter presenter = create();
         // IPresenter has no Target, so it is read through the typed interface the presenter implements.
-        var target = (IProperty?)typeof(IPresenter<>).MakeGenericType(targetType)
-            .GetProperty(nameof(IPresenter<CoreObject>.Target))!
-            .GetValue(presenter);
+        var target = (IProperty?)
+            typeof(IPresenter<>)
+                .MakeGenericType(targetType)
+                .GetProperty(nameof(IPresenter<CoreObject>.Target))!
+                .GetValue(presenter);
 
         Assert.That(target, Is.Not.Null);
         Assert.That(target!.Value, Is.Null);

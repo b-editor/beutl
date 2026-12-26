@@ -1,6 +1,7 @@
 ﻿namespace Beutl.Threading;
 
-internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimeProvider timeProvider) : SynchronizationContext
+internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimeProvider timeProvider)
+    : SynchronizationContext
 {
     // Re-arm long waits until the deadline, keeping each timer within int.MaxValue milliseconds.
     private static readonly TimeSpan s_maxWaitDelay = TimeSpan.FromMilliseconds(int.MaxValue);
@@ -22,9 +23,17 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
 
     public event EventHandler? ShutdownFinished;
 
-    public bool HasShutdownFinished { get => _hasShutdownFinished; private set => _hasShutdownFinished = value; }
+    public bool HasShutdownFinished
+    {
+        get => _hasShutdownFinished;
+        private set => _hasShutdownFinished = value;
+    }
 
-    public bool HasShutdownStarted { get => _hasShutdownStarted; private set => _hasShutdownStarted = value; }
+    public bool HasShutdownStarted
+    {
+        get => _hasShutdownStarted;
+        private set => _hasShutdownStarted = value;
+    }
 
     internal void Start()
     {

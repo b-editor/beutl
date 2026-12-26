@@ -16,7 +16,13 @@ public sealed class ObjectTimeRangeApplyTests
 {
     [TestCase("""{ "Start": "00:00:02" }""", 2, 2, 0, TestName = "Objects follow an element that an edit moves")]
     [TestCase("""{ "Length": "00:00:05" }""", 10, 5, 0, TestName = "Objects follow an element that an edit resizes")]
-    [TestCase("""{ "ZIndex": 3 }""", 10, 2, 3, TestName = "Objects follow an element that an edit puts on another layer")]
+    [TestCase(
+        """{ "ZIndex": 3 }""",
+        10,
+        2,
+        3,
+        TestName = "Objects follow an element that an edit puts on another layer"
+    )]
     public void Objects_follow_an_edited_element(string change, int start, int length, int zIndex)
     {
         Scene scene = CreateScene();
@@ -40,7 +46,11 @@ public sealed class ObjectTimeRangeApplyTests
     [TestCase(nameof(EngineObject.ZIndex), "5", nameof(Element.ZIndex), false)]
     [TestCase(nameof(EngineObject.Start), "\"00:00:01\"", nameof(Element.Start), true)]
     public void An_edit_that_would_take_an_object_off_its_element_is_refused(
-        string member, string value, string elementMember, bool locked)
+        string member,
+        string value,
+        string elementMember,
+        bool locked
+    )
     {
         Scene scene = CreateScene();
         Element element = AddGroup(scene, out DrawableGroup group, out RectShape child);
@@ -48,7 +58,10 @@ public sealed class ObjectTimeRangeApplyTests
         using var session = new AgentToolkitTestSession(scene);
 
         ToolResult<ApplyEditResponse> result = Edit(
-            session, element, EditObject(group, new JsonObject { [member] = JsonNode.Parse(value) }));
+            session,
+            element,
+            EditObject(group, new JsonObject { [member] = JsonNode.Parse(value) })
+        );
 
         Assert.Multiple(() =>
         {
@@ -70,12 +83,15 @@ public sealed class ObjectTimeRangeApplyTests
         scene.FrameRate.Value = rate;
         Element element = AddGroup(scene, out DrawableGroup group, out RectShape child);
         using var session = new AgentToolkitTestSession(scene);
-        JsonObject change = EditObject(group, new JsonObject
-        {
-            [nameof(EngineObject.Start)] = "00:00:02.0333333",
-            [nameof(EngineObject.Duration)] = "00:00:01.0666667",
-            [nameof(EngineObject.ZIndex)] = 3,
-        });
+        JsonObject change = EditObject(
+            group,
+            new JsonObject
+            {
+                [nameof(EngineObject.Start)] = "00:00:02.0333333",
+                [nameof(EngineObject.Duration)] = "00:00:01.0666667",
+                [nameof(EngineObject.ZIndex)] = 3,
+            }
+        );
         change[nameof(Element.Start)] = "00:00:02.0333333";
         change[nameof(Element.Length)] = "00:00:01.0666667";
         change[nameof(Element.ZIndex)] = 3;
@@ -102,8 +118,9 @@ public sealed class ObjectTimeRangeApplyTests
             obj.AsObject().Remove(nameof(EngineObject.ZIndex));
         }
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         AssertTiming(TimeRange.FromSeconds(2, 2), 0, group, child);
@@ -118,16 +135,22 @@ public sealed class ObjectTimeRangeApplyTests
         Element element = AddGroup(scene, out _, out _);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = Edit(session, element, new JsonObject
-        {
-            [nameof(Element.Objects)] = new JsonArray(new JsonObject
+        ToolResult<ApplyEditResponse> result = Edit(
+            session,
+            element,
+            new JsonObject
             {
-                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
-                [nameof(EngineObject.Start)] = "00:00:01",
-                [nameof(EngineObject.Duration)] = "00:00:07",
-                [nameof(EngineObject.ZIndex)] = 5,
-            })
-        });
+                [nameof(Element.Objects)] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                        [nameof(EngineObject.Start)] = "00:00:01",
+                        [nameof(EngineObject.Duration)] = "00:00:07",
+                        [nameof(EngineObject.ZIndex)] = 5,
+                    }
+                ),
+            }
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         AssertTiming(TimeRange.FromSeconds(10, 2), 0, element.Objects.OfType<RectShape>().Single());
@@ -147,9 +170,12 @@ public sealed class ObjectTimeRangeApplyTests
         element.Edited += (_, _) => edits++;
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject { [nameof(CoreObject.Name)] = "Renamed" },
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject { [nameof(CoreObject.Name)] = "Renamed" },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         AssertTiming(element.Range, element.ZIndex.Value, group, child);
@@ -165,14 +191,23 @@ public sealed class ObjectTimeRangeApplyTests
         child.TimeRange.Value = TimeRange.FromSeconds(10.5, 1);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = Edit(session, element, EditObject(group, new JsonObject
-        {
-            [nameof(DrawableGroup.Children)] = new JsonArray(new JsonObject
-            {
-                [nameof(CoreObject.Id)] = child.Id.Value.ToString(),
-                [nameof(EngineObject.Start)] = "00:00:11",
-            })
-        }));
+        ToolResult<ApplyEditResponse> result = Edit(
+            session,
+            element,
+            EditObject(
+                group,
+                new JsonObject
+                {
+                    [nameof(DrawableGroup.Children)] = new JsonArray(
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = child.Id.Value.ToString(),
+                            [nameof(EngineObject.Start)] = "00:00:11",
+                        }
+                    ),
+                }
+            )
+        );
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         AssertTiming(TimeRange.FromSeconds(11, 1), 0, child);
@@ -202,12 +237,19 @@ public sealed class ObjectTimeRangeApplyTests
         return new JsonObject { [nameof(Element.Objects)] = new JsonArray(change) };
     }
 
-    private static ToolResult<ApplyEditResponse> Edit(AgentToolkitTestSession session, Element element, JsonObject change)
+    private static ToolResult<ApplyEditResponse> Edit(
+        AgentToolkitTestSession session,
+        Element element,
+        JsonObject change
+    )
     {
         change[nameof(CoreObject.Id)] = element.Id.Value.ToString();
-        return session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject { ["Elements"] = new JsonArray(change) },
-            schemaVersion: SchemaVersion.Current);
+        return session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject { ["Elements"] = new JsonArray(change) },
+                schemaVersion: SchemaVersion.Current
+            );
     }
 
     private static void AssertTiming(TimeRange range, int zIndex, params EngineObject[] objects)

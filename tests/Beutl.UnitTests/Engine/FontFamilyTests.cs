@@ -79,10 +79,17 @@ public class FontManagerResolutionTests
     {
         // Optical-size names such as "Inter 28pt" can also be real installed families.
         // Use an absent name regardless of which project/system fonts have already loaded.
-        var missing = new Typeface(new FontFamily("Missing-" + Guid.NewGuid().ToString("N")), FontStyle.Normal, FontWeight.SemiBold);
+        var missing = new Typeface(
+            new FontFamily("Missing-" + Guid.NewGuid().ToString("N")),
+            FontStyle.Normal,
+            FontWeight.SemiBold
+        );
 
         Assert.That(() => TestFonts.Manager.ResolveSkia(missing), Throws.Nothing);
-        Assert.That(TestFonts.Manager.ResolveSkia(missing).FamilyName, Is.EqualTo(TestFonts.Manager.DefaultTypeface.FontFamily.Name));
+        Assert.That(
+            TestFonts.Manager.ResolveSkia(missing).FamilyName,
+            Is.EqualTo(TestFonts.Manager.DefaultTypeface.FontFamily.Name)
+        );
     }
 
     [Test]
@@ -100,7 +107,10 @@ public class FontManagerResolutionTests
         Assert.Multiple(() =>
         {
             Assert.That(TestFonts.Manager.IsRegistered(new FontFamily("Roboto")), Is.True);
-            Assert.That(TestFonts.Manager.IsRegistered(new FontFamily("Missing-" + Guid.NewGuid().ToString("N"))), Is.False);
+            Assert.That(
+                TestFonts.Manager.IsRegistered(new FontFamily("Missing-" + Guid.NewGuid().ToString("N"))),
+                Is.False
+            );
         });
     }
 }

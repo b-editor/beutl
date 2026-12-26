@@ -12,13 +12,16 @@ internal sealed partial class SceneRecovery
     private static readonly ConditionalWeakTable<Element, CoreObject[]> s_droppedValueOwners = new();
 
     // Records, for each fallback that saving the element does not write, the member of the nearest saved object it sat in.
-    private static Dictionary<DeserializationIncidents.DeserializationIncident, (CoreObject Owner, string? Member)?> RecordDroppedValues(
-        Element element,
-        IReadOnlyList<DeserializationIncidents.DeserializationIncident> incidents)
+    private static Dictionary<
+        DeserializationIncidents.DeserializationIncident,
+        (CoreObject Owner, string? Member)?
+    > RecordDroppedValues(Element element, IReadOnlyList<DeserializationIncidents.DeserializationIncident> incidents)
     {
         var locations = new Dictionary<DeserializationIncidents.DeserializationIncident, (CoreObject, string?)?>(
-            ReferenceEqualityComparer.Instance);
-        if (!incidents.Any(static incident => incident.Fallback is not null)) return locations;
+            ReferenceEqualityComparer.Instance
+        );
+        if (!incidents.Any(static incident => incident.Fallback is not null))
+            return locations;
 
         DeserializationIncidents.DeserializationIncident[] dropped;
         var savedById = new Dictionary<Guid, CoreObject?>();
@@ -36,13 +39,15 @@ internal sealed partial class SceneRecovery
 
         var incidentJson = new HashSet<JsonNode>(
             incidents.Select(static incident => incident.Json).OfType<JsonNode>(),
-            ReferenceEqualityComparer.Instance);
+            ReferenceEqualityComparer.Instance
+        );
         var members = new Dictionary<CoreObject, List<string?>>(ReferenceEqualityComparer.Instance);
         foreach (DeserializationIncidents.DeserializationIncident incident in dropped)
         {
             var location = FindDroppedValueOwner(element, incident.Json, incident.SourceJson, savedById, incidentJson);
             locations.Add(incident, location);
-            if (location is null) continue;
+            if (location is null)
+                continue;
 
             (CoreObject owner, string? member) = location.Value;
             if (!members.TryGetValue(owner, out List<string?>? list))
@@ -50,10 +55,12 @@ internal sealed partial class SceneRecovery
                 members[owner] = list = [];
             }
 
-            if (!list.Contains(member)) list.Add(member);
+            if (!list.Contains(member))
+                list.Add(member);
         }
 
-        if (members.Count == 0) return locations;
+        if (members.Count == 0)
+            return locations;
 
         foreach ((CoreObject owner, List<string?> list) in members)
         {
@@ -71,13 +78,16 @@ internal sealed partial class SceneRecovery
         JsonNode? json,
         JsonNode? source,
         Dictionary<Guid, CoreObject?> savedById,
-        HashSet<JsonNode> incidentJson)
+        HashSet<JsonNode> incidentJson
+    )
     {
         bool passedUnsavedObject = false;
         for (JsonNode? child = json, parent = json?.Parent; parent is not null; child = parent, parent = parent.Parent)
         {
-            if (incidentJson.Contains(parent)) return null;
-            if (parent is not JsonObject obj || !RecoveredElementJsonScanner.TryGetSerializedId(obj, out Guid id)) continue;
+            if (incidentJson.Contains(parent))
+                return null;
+            if (parent is not JsonObject obj || !RecoveredElementJsonScanner.TryGetSerializedId(obj, out Guid id))
+                continue;
 
             if (savedById.GetValueOrDefault(id) is { } owner)
             {
@@ -95,11 +105,13 @@ internal sealed partial class SceneRecovery
     // Saves what each object of element that held a dropped value holds now, unless that was saved before.
     private static void SaveDroppedValues(Element element)
     {
-        if (!s_droppedValueOwners.TryGetValue(element, out CoreObject[]? owners)) return;
+        if (!s_droppedValueOwners.TryGetValue(element, out CoreObject[]? owners))
+            return;
 
         foreach (CoreObject owner in owners)
         {
-            if (s_droppedValues.TryGetValue(owner, out DroppedValues? values)) values.EnsureSaved(owner);
+            if (s_droppedValues.TryGetValue(owner, out DroppedValues? values))
+                values.EnsureSaved(owner);
         }
     }
 
@@ -110,12 +122,16 @@ internal sealed partial class SceneRecovery
     }
 
     internal static IEnumerable<(CoreObject Owner, string? Member)> GetUnresolvedDroppedValues(
-        Element element, Func<CoreObject, bool> isInGraph)
+        Element element,
+        Func<CoreObject, bool> isInGraph
+    )
     {
-        if (!s_droppedValueOwners.TryGetValue(element, out CoreObject[]? owners)) yield break;
+        if (!s_droppedValueOwners.TryGetValue(element, out CoreObject[]? owners))
+            yield break;
         foreach (CoreObject owner in owners)
         {
-            if (!isInGraph(owner) || !s_droppedValues.TryGetValue(owner, out DroppedValues? values)) continue;
+            if (!isInGraph(owner) || !s_droppedValues.TryGetValue(owner, out DroppedValues? values))
+                continue;
             foreach (string? member in values.GetUnresolvedMembers(owner))
             {
                 yield return (owner, member);
@@ -126,9 +142,11 @@ internal sealed partial class SceneRecovery
     // Whether loading dropped the value property held, so that an edit replacing it repairs; saves it before that edit.
     internal static bool HeldDroppedValue(IProperty? property)
     {
-        if (property?.GetOwnerObject() is not { } owner
+        if (
+            property?.GetOwnerObject() is not { } owner
             || !s_droppedValues.TryGetValue(owner, out DroppedValues? values)
-            || !values.Holds(property.Name))
+            || !values.Holds(property.Name)
+        )
         {
             return false;
         }
@@ -158,18 +176,21 @@ internal sealed partial class SceneRecovery
 
         public void EnsureSaved(CoreObject owner)
         {
-            if (!CoversTheOwner) _saved ??= Save(owner);
+            if (!CoversTheOwner)
+                _saved ??= Save(owner);
         }
 
         public bool IsUnresolved(CoreObject owner)
         {
-            if (CoversTheOwner) return true;
+            if (CoversTheOwner)
+                return true;
 
             JsonNode?[] current = Save(owner);
             _saved ??= current;
             for (int i = 0; i < current.Length; i++)
             {
-                if (JsonNode.DeepEquals(current[i], _saved[i])) return true;
+                if (JsonNode.DeepEquals(current[i], _saved[i]))
+                    return true;
             }
 
             return false;
@@ -187,7 +208,8 @@ internal sealed partial class SceneRecovery
             _saved ??= current;
             for (int i = 0; i < current.Length; i++)
             {
-                if (JsonNode.DeepEquals(current[i], _saved[i])) yield return members[i];
+                if (JsonNode.DeepEquals(current[i], _saved[i]))
+                    yield return members[i];
             }
         }
 
@@ -196,10 +218,14 @@ internal sealed partial class SceneRecovery
         {
             JsonObject json = CoreSerializer.SerializeToJsonObject(owner, CreateRecoveryCheckOptions(baseUri));
             return members
-                .Select(member => (JsonNode?)new JsonArray(
-                    json[member!]?.DeepClone(),
-                    (json["Animations"] as JsonObject)?[member!]?.DeepClone(),
-                    (json["Expressions"] as JsonObject)?[member!]?.DeepClone()))
+                .Select(member =>
+                    (JsonNode?)
+                        new JsonArray(
+                            json[member!]?.DeepClone(),
+                            (json["Animations"] as JsonObject)?[member!]?.DeepClone(),
+                            (json["Expressions"] as JsonObject)?[member!]?.DeepClone()
+                        )
+                )
                 .ToArray();
         }
     }

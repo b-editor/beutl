@@ -20,8 +20,10 @@ internal sealed record ProjectDiskDeletionTarget(string ProjectFile, string Path
 internal enum ProjectDiskDeletionOutcome
 {
     Deleted,
+
     // The project file is gone.
     Missing,
+
     // The project now resolves to something other than what was confirmed.
     Changed,
 }
@@ -68,8 +70,10 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
             return;
         }
 
-        if ((closeProjectAsync is null && IsInUse(target))
-            || await ConfirmAsync(CreateConfirmation(target)) != FAContentDialogResult.Primary)
+        if (
+            (closeProjectAsync is null && IsInUse(target))
+            || await ConfirmAsync(CreateConfirmation(target)) != FAContentDialogResult.Primary
+        )
         {
             return;
         }
@@ -97,13 +101,12 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                 // editor holds any more can still be read. Reserving the workspace of the project's own
                 // file, which its export keeps even once another project is active, refuses while an
                 // export, a save or a version-control operation runs, and holds new ones off meanwhile.
-                using IDisposable? reservation =
-                    editorService.TryReserveForFileChange(editorService.WorkspaceForFile(projectFile));
+                using IDisposable? reservation = editorService.TryReserveForFileChange(
+                    editorService.WorkspaceForFile(projectFile)
+                );
                 if (reservation is null)
                 {
-                    Notifications.ShowError(
-                        Strings.DeleteFromDisk,
-                        MessageStrings.ProjectBusyCannotDeleteFromDisk);
+                    Notifications.ShowError(Strings.DeleteFromDisk, MessageStrings.ProjectBusyCannotDeleteFromDisk);
                     return;
                 }
 
@@ -139,7 +142,10 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
             // drive, so it waits until the gate and the workspace are free again.
             if (attempted is not null)
             {
-                await ForgetDeletedFilesAsync(editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig, attempted);
+                await ForgetDeletedFilesAsync(
+                    editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig,
+                    attempted
+                );
             }
         }
     }
@@ -147,14 +153,15 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
     // Returns null when the project file no longer exists.
     internal static ProjectDiskDeletionTarget? Resolve(
         string projectFile,
-        IReadOnlyCollection<string> protectedFolders)
-        => Resolve(projectFile, protectedFolders, s_logger);
+        IReadOnlyCollection<string> protectedFolders
+    ) => Resolve(projectFile, protectedFolders, s_logger);
 
     // The same, warning through logger of a folder that cannot be inspected.
     internal static ProjectDiskDeletionTarget? Resolve(
         string projectFile,
         IReadOnlyCollection<string> protectedFolders,
-        ILogger logger)
+        ILogger logger
+    )
     {
         if (!File.Exists(projectFile))
         {
@@ -173,7 +180,8 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
     internal static ProjectDiskDeletionOutcome DeleteIfUnchanged(
         string projectFile,
         ProjectDiskDeletionTarget confirmed,
-        IReadOnlyCollection<string> protectedFolders)
+        IReadOnlyCollection<string> protectedFolders
+    )
     {
         ProjectDiskDeletionTarget? current = Resolve(projectFile, protectedFolders);
         if (current is null)
@@ -263,15 +271,19 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         string projectFile,
         string folder,
         IReadOnlyCollection<string> protectedFolders,
-        ILogger logger)
+        ILogger logger
+    )
     {
         // The new-project dialog always creates <location>/<name>/<name>.bep in a new folder. A root
         // is never a project's own folder, whatever its name.
-        if (Path.GetDirectoryName(folder) is null
+        if (
+            Path.GetDirectoryName(folder) is null
             || !string.Equals(
                 Path.GetFileName(folder),
                 Path.GetFileNameWithoutExtension(projectFile),
-                StringComparison.Ordinal))
+                StringComparison.Ordinal
+            )
+        )
         {
             return false;
         }
@@ -281,9 +293,11 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
             // A link is deleted as a link. A linked folder would keep the files the confirmation
             // names, and a linked project file would leave its project behind while the rest of
             // the folder went; the scan below skips links, so it would not see that file either.
-            if (DocumentRenameHelpers.IsLink(folder)
+            if (
+                DocumentRenameHelpers.IsLink(folder)
                 || DocumentRenameHelpers.IsLink(projectFile)
-                || protectedFolders.Any(path => FilePathComparison.IsSameOrDescendant(folder, path)))
+                || protectedFolders.Any(path => FilePathComparison.IsSameOrDescendant(folder, path))
+            )
             {
                 return false;
             }
@@ -293,10 +307,8 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                 .EnumerateFiles(folder, $"*.{EditorConstants.ProjectFileExtension}", DocumentRenameHelpers.s_folderScan)
                 .All(file => FilePathComparison.AreSameCanonicalPath(file, projectFile));
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             // A folder that cannot be inspected is treated as shared.
             logger.LogWarning(ex, "Could not inspect the project folder {Folder}.", folder);
@@ -326,9 +338,9 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         {
             string[] recent = viewConfig.RecentFiles.Concat(viewConfig.RecentProjects).Distinct().ToArray();
             Func<string, bool> exists = RecentFileExists;
-            string[] deleted = await Task.Run(() => recent
-                .Where(file => !exists(file) && WasDeleted(target, file))
-                .ToArray());
+            string[] deleted = await Task.Run(() =>
+                recent.Where(file => !exists(file) && WasDeleted(target, file)).ToArray()
+            );
             foreach (string file in deleted.Where(file => !listedAgain.Contains(file)))
             {
                 viewConfig.RecentFiles.Remove(file);
@@ -363,10 +375,8 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                 ? FilePathComparison.IsSameOrDescendant(target.Path, file)
                 : FilePathComparison.AreSameCanonicalPath(target.Path, file);
         }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return false;
         }

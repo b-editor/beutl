@@ -15,8 +15,7 @@ internal sealed class EditorSelectionImpl : IEditorSelection, IDisposable
 
     public EditorSelectionImpl()
     {
-        _selectedObject = new ReactiveProperty<CoreObject?>()
-            .DisposeWith(_disposables);
+        _selectedObject = new ReactiveProperty<CoreObject?>().DisposeWith(_disposables);
 
         // Only the object selected now is kept: a previous one, such as an effect deleted from the scene, must not stay
         // alive here, which would keep the build of its extension loaded after a reload (b-editor/beutl#5442).
@@ -39,9 +38,10 @@ internal sealed class EditorSelectionImpl : IEditorSelection, IDisposable
         SelectedElements.Attached += element => element.DetachedFromHierarchy += OnSelectedElementDetachedFromHierarchy;
         SelectedElements.Detached += element => element.DetachedFromHierarchy -= OnSelectedElementDetachedFromHierarchy;
 
-        SelectedLayerNumber = _selectedObject.Select(v =>
-                (v as Element)?.ZIndex.GetObservable().Select(i => (int?)i) ??
-                Observable.ReturnThenNever<int?>(null))
+        SelectedLayerNumber = _selectedObject
+            .Select(v =>
+                (v as Element)?.ZIndex.GetObservable().Select(i => (int?)i) ?? Observable.ReturnThenNever<int?>(null)
+            )
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);

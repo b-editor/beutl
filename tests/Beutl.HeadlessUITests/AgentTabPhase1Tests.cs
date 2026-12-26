@@ -45,17 +45,45 @@ public sealed class AgentTabPhase1Tests
             if (request.Text != "Review the opening")
                 return;
             var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, now, "I found the opening title.", "reply"));
-            workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "render", "render_preview",
-                IsBackground: true, BackgroundTitle: "Preview frames"));
+            workspace.Bridge.Emit(
+                new AgentAssistantTextDelta(
+                    request.ThreadId,
+                    request.TurnId,
+                    now,
+                    "I found the opening title.",
+                    "reply"
+                )
+            );
+            workspace.Bridge.Emit(
+                new AgentToolCallStarted(
+                    request.ThreadId,
+                    request.TurnId,
+                    now,
+                    "render",
+                    "render_preview",
+                    IsBackground: true,
+                    BackgroundTitle: "Preview frames"
+                )
+            );
             await requestInteractions.Task.WaitAsync(ct);
             var permission = workspace.Bridge.AskPermissionAsync(request, "Update the title", "beutl", ct);
-            var question = workspace.Bridge.AskQuestionAsync(request, [new AgentQuestion("title", "What title should I use?")], ct);
+            var question = workspace.Bridge.AskQuestionAsync(
+                request,
+                [new AgentQuestion("title", "What title should I use?")],
+                ct
+            );
             decision = await permission;
             answers = await question;
             await releaseFirst.Task.WaitAsync(ct);
-            workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                "render", AgentToolStatus.Completed));
+            workspace.Bridge.Emit(
+                new AgentToolCallCompleted(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    "render",
+                    AgentToolStatus.Completed
+                )
+            );
         };
 
         first.Prompt = "Review the opening";
@@ -64,7 +92,10 @@ public sealed class AgentTabPhase1Tests
         await second.SelectThreadAsync(first.SelectedThread!);
         Assert.That(second.Controller, Is.SameAs(first.Controller));
         Assert.That(second.IsRunning, Is.True);
-        Assert.That(second.Timeline.OfType<AgentAssistantItem>().Single(), Is.SameAs(first.Timeline.OfType<AgentAssistantItem>().Single()));
+        Assert.That(
+            second.Timeline.OfType<AgentAssistantItem>().Single(),
+            Is.SameAs(first.Timeline.OfType<AgentAssistantItem>().Single())
+        );
         Assert.That(second.BackgroundCommands, Is.SameAs(first.BackgroundCommands));
         Assert.That(second.SceneContextTooltip, Does.StartWith("Credits"));
 
@@ -94,8 +125,14 @@ public sealed class AgentTabPhase1Tests
 
         Assert.That(decision, Is.EqualTo(AgentPermissionDecision.AllowOnce));
         Assert.That(answers!["title"], Is.EqualTo(new[] { "City at night" }));
-        Assert.That(second.Timeline.OfType<AgentQuestionItem>().Single(), Is.SameAs(first.Timeline.OfType<AgentQuestionItem>().Single()));
-        Assert.That(second.Timeline.OfType<AgentUserItem>().Select(item => item.Text), Is.EqualTo(new[] { "Review the opening", "Check the closing credits" }));
+        Assert.That(
+            second.Timeline.OfType<AgentQuestionItem>().Single(),
+            Is.SameAs(first.Timeline.OfType<AgentQuestionItem>().Single())
+        );
+        Assert.That(
+            second.Timeline.OfType<AgentUserItem>().Select(item => item.Text),
+            Is.EqualTo(new[] { "Review the opening", "Check the closing credits" })
+        );
         Assert.That(second.IsRunning, Is.False);
         Assert.That(second.QueuedMessages, Is.Empty);
         var submission = workspace.Submissions.Last();
@@ -189,8 +226,17 @@ public sealed class AgentTabPhase1Tests
         var releaseSecond = Gate();
         workspace.Bridge.Script = async (request, ct) =>
         {
-            workspace.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                request.Text.StartsWith("Opening", StringComparison.Ordinal) ? "I’m checking the opening shots." : "I’m reviewing the last frame.", "reply"));
+            workspace.Bridge.Emit(
+                new AgentAssistantTextDelta(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    request.Text.StartsWith("Opening", StringComparison.Ordinal)
+                        ? "I’m checking the opening shots."
+                        : "I’m reviewing the last frame.",
+                    "reply"
+                )
+            );
             if (request.Text.StartsWith("Opening", StringComparison.Ordinal))
             {
                 await ask.Task.WaitAsync(ct);
@@ -215,13 +261,17 @@ public sealed class AgentTabPhase1Tests
             var picker = (Flyout)switcher.Flyout!;
             model.Prompt = "Opening title pass";
             Task firstRun = model.SendAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning && model.Timeline.OfType<AgentAssistantItem>().Any());
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.IsRunning && model.Timeline.OfType<AgentAssistantItem>().Any()
+            );
             var first = model.SelectedThread!;
             Click(Action(bar, AgentStrings.NewThread));
             await HeadlessTestHelpers.WaitUntilAsync(() => model.SelectedThread is null && model.CanManage);
             model.Prompt = "Review the end card";
             Task secondRun = model.SendAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning && model.Timeline.OfType<AgentAssistantItem>().Any());
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.IsRunning && model.Timeline.OfType<AgentAssistantItem>().Any()
+            );
             var second = model.SelectedThread!;
             Assert.That(second.Id, Is.Not.EqualTo(first.Id));
             Assert.That(firstRun.IsCompleted, Is.False);
@@ -234,7 +284,8 @@ public sealed class AgentTabPhase1Tests
             {
                 HeadlessTestHelpers.Render();
                 return TryAction(matches, first.Title) is { } row
-                    && row.GetVisualDescendants().OfType<Control>()
+                    && row.GetVisualDescendants()
+                        .OfType<Control>()
                         .Any(control => control.Name == "ThreadRunningIndicator" && control.IsEffectivelyVisible);
             });
             Assert.That(model.FilteredThreads.Single(row => row.Thread.Id == first.Id).CanDelete, Is.False);
@@ -247,11 +298,18 @@ public sealed class AgentTabPhase1Tests
                 HeadlessTestHelpers.Render();
                 attentionRow = TryAction(matches, first.Title);
                 return attentionRow is not null
-                    && attentionRow.GetVisualDescendants().OfType<Control>()
-                        .Any(control => control.IsEffectivelyVisible && AutomationProperties.GetName(control) == AgentStrings.ThreadNeedsAttention);
+                    && attentionRow
+                        .GetVisualDescendants()
+                        .OfType<Control>()
+                        .Any(control =>
+                            control.IsEffectivelyVisible
+                            && AutomationProperties.GetName(control) == AgentStrings.ThreadNeedsAttention
+                        );
             });
             Click(attentionRow!);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.SelectedThread?.Id == first.Id && model.HasActivePermission);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.SelectedThread?.Id == first.Id && model.HasActivePermission
+            );
             model.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
             await firstRun.WaitAsync(s_timeout);
             await model.SelectThreadAsync(second);
@@ -280,8 +338,15 @@ public sealed class AgentTabPhase1Tests
         {
             if (request.Text == "Review the opening cut")
             {
-                workspace.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                    "I’m checking the timing and readability of the opening title.", "reply"));
+                workspace.Bridge.Emit(
+                    new AgentAssistantTextDelta(
+                        request.ThreadId,
+                        request.TurnId,
+                        DateTimeOffset.UtcNow,
+                        "I’m checking the timing and readability of the opening title.",
+                        "reply"
+                    )
+                );
                 await release.Task.WaitAsync(ct);
             }
         };
@@ -297,7 +362,9 @@ public sealed class AgentTabPhase1Tests
             var stop = composer.FindControl<Button>("StopButton")!;
             model.Prompt = "Review the opening cut";
             Task run = model.SendAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning && model.Timeline.OfType<AgentAssistantItem>().Any());
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.IsRunning && model.Timeline.OfType<AgentAssistantItem>().Any()
+            );
             FrameClock.SkipMotion(window);
             Assert.That(prompt.IsReadOnly, Is.False);
             Assert.That(stop.IsEffectivelyVisible, Is.True);
@@ -317,7 +384,10 @@ public sealed class AgentTabPhase1Tests
             Assert.That(model.QueuedMessages, Has.Count.EqualTo(2));
             var queue = view.GetVisualDescendants().OfType<AgentQueuedMessagesBar>().Single();
             FrameClock.SkipMotion(window);
-            Assert.That(queue.TranslatePoint(default, window)!.Value.Y, Is.LessThan(composer.TranslatePoint(default, window)!.Value.Y));
+            Assert.That(
+                queue.TranslatePoint(default, window)!.Value.Y,
+                Is.LessThan(composer.TranslatePoint(default, window)!.Value.Y)
+            );
             Assert.That(stop.IsEffectivelyVisible, Is.True);
             model.Prompt = "Keep the lower third clear.";
             Capture(view, window, "phase1-queue-dock");
@@ -328,8 +398,10 @@ public sealed class AgentTabPhase1Tests
             var later = model.QueuedMessages[1];
             var lateHandle = Action(queue, AgentStrings.ReorderQueuedMessage, later);
             var earlyHandle = Action(queue, AgentStrings.ReorderQueuedMessage, earlier);
-            Assert.That(HeadlessTestHelpers.Center(lateHandle, queue).X,
-                Is.LessThan(HeadlessTestHelpers.Center(Action(queue, AgentStrings.EditQueuedMessage, later), queue).X));
+            Assert.That(
+                HeadlessTestHelpers.Center(lateHandle, queue).X,
+                Is.LessThan(HeadlessTestHelpers.Center(Action(queue, AgentStrings.EditQueuedMessage, later), queue).X)
+            );
             var dragStart = HeadlessTestHelpers.Center(lateHandle, window);
             var dragTarget = HeadlessTestHelpers.Center(earlyHandle, window);
             window.MouseMove(dragStart);
@@ -346,8 +418,10 @@ public sealed class AgentTabPhase1Tests
             model.Prompt = "Keep the title inside the safe area.";
             await model.SendAsync();
             HeadlessTestHelpers.Render(4);
-            Assert.That(model.QueuedMessages.Select(message => message.Text),
-                Is.EqualTo(new[] { "Check the last scene too.", "Keep the title inside the safe area." }));
+            Assert.That(
+                model.QueuedMessages.Select(message => message.Text),
+                Is.EqualTo(new[] { "Check the last scene too.", "Keep the title inside the safe area." })
+            );
             Click(Action(queue, AgentStrings.RemoveQueuedMessage, later));
             Assert.That(model.QueuedMessages, Has.Count.EqualTo(1));
 
@@ -361,11 +435,12 @@ public sealed class AgentTabPhase1Tests
             window.KeyTextInput("Keep the same font.");
             var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
             Press(window, PhysicalKey.Enter, command);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentUserItem>().Any(item => item.Text == "Keep the same font."));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.Timeline.OfType<AgentUserItem>().Any(item => item.Text == "Keep the same font.")
+            );
 
             workspace.SteerOnSend = true;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-                AutomationProperties.GetName(send) == AgentStrings.SteerNow);
+            await HeadlessTestHelpers.WaitUntilAsync(() => AutomationProperties.GetName(send) == AgentStrings.SteerNow);
             composer.FocusPrompt();
             window.KeyTextInput("Keep the same color.");
             FrameClock.SkipMotion(window);
@@ -374,20 +449,34 @@ public sealed class AgentTabPhase1Tests
             string shortcut = OperatingSystem.IsMacOS() ? "⌘+Enter" : "Ctrl+Enter";
             Assert.That(ToolTip.GetTip(send), Does.Contain(string.Format(AgentStrings.QueuePromptShortcut, shortcut)));
             Press(window, PhysicalKey.Enter);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentUserItem>().Any(item => item.Text == "Keep the same color."));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.Timeline.OfType<AgentUserItem>().Any(item => item.Text == "Keep the same color.")
+            );
             composer.FocusPrompt();
             window.KeyTextInput("Check the export.");
             Press(window, PhysicalKey.Enter, command);
-            Assert.That(model.QueuedMessages.Select(message => message.Text), Is.EqualTo(new[] { "Verify the final cut.", "Check the export." }));
+            Assert.That(
+                model.QueuedMessages.Select(message => message.Text),
+                Is.EqualTo(new[] { "Verify the final cut.", "Check the export." })
+            );
             release.SetResult();
             await run.WaitAsync(s_timeout);
 
             var users = model.Timeline.OfType<AgentUserItem>().ToArray();
-            Assert.That(users.Select(item => item.Text), Is.EqualTo(new[]
-            {
-                "Review the opening cut", "Keep the title inside the safe area.", "Keep the same font.", "Keep the same color.",
-                "Verify the final cut.", "Check the export."
-            }));
+            Assert.That(
+                users.Select(item => item.Text),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "Review the opening cut",
+                        "Keep the title inside the safe area.",
+                        "Keep the same font.",
+                        "Keep the same color.",
+                        "Verify the final cut.",
+                        "Check the export.",
+                    }
+                )
+            );
             Assert.That(users.Take(4).Select(item => item.TurnId), Is.All.EqualTo(users[0].TurnId));
             Assert.That(users.Skip(4).Select(item => item.TurnId), Is.Unique.And.All.Not.EqualTo(users[0].TurnId));
             Assert.That(model.QueuedMessages, Is.Empty);
@@ -410,11 +499,31 @@ public sealed class AgentTabPhase1Tests
         AgentPermissionDecision[]? decisions = null;
         workspace.Bridge.Script = async (request, ct) =>
         {
-            workspace.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                "I found two edits to review before applying the opening treatment.", "reply"));
+            workspace.Bridge.Emit(
+                new AgentAssistantTextDelta(
+                    request.ThreadId,
+                    request.TurnId,
+                    DateTimeOffset.UtcNow,
+                    "I found two edits to review before applying the opening treatment.",
+                    "reply"
+                )
+            );
             decisions = await Task.WhenAll(
-                workspace.Bridge.AskPermissionAsync(request, "set_title_style", "beutl", ct, "Increase contrast on the opening title."),
-                workspace.Bridge.AskPermissionAsync(request, "set_element_timing", "beutl", ct, "Hold the title for 3 seconds."));
+                workspace.Bridge.AskPermissionAsync(
+                    request,
+                    "set_title_style",
+                    "beutl",
+                    ct,
+                    "Increase contrast on the opening title."
+                ),
+                workspace.Bridge.AskPermissionAsync(
+                    request,
+                    "set_element_timing",
+                    "beutl",
+                    ct,
+                    "Hold the title for 3 seconds."
+                )
+            );
             await release.Task.WaitAsync(ct);
         };
         var view = new AgentTabView { DataContext = model };
@@ -428,7 +537,9 @@ public sealed class AgentTabPhase1Tests
             var card = view.FindControl<AgentPermissionCard>("ActivePermissionCard")!;
             var counter = card.FindControl<TextBlock>("PermissionQueueCounter")!;
             var composer = view.GetVisualDescendants().OfType<AgentComposerView>().Single();
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.PendingPermissions.Count == 2 && counter.IsEffectivelyVisible);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.PendingPermissions.Count == 2 && counter.IsEffectivelyVisible
+            );
             FrameClock.SkipMotion(window);
             Assert.That(counter.Text, Is.EqualTo("1 / 2"));
             Assert.That(composer.IsEffectivelyVisible, Is.False);
@@ -440,14 +551,19 @@ public sealed class AgentTabPhase1Tests
             Click(Action(card, AgentStrings.PreviousApproval));
             Assert.That(counter.Text, Is.EqualTo("1 / 2"));
             Click(card.FindControl<Button>("SubmitPermission")!);
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.PendingPermissions.Count == 1 && !counter.IsEffectivelyVisible);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                model.PendingPermissions.Count == 1 && !counter.IsEffectivelyVisible
+            );
             Assert.That(model.ActivePermission!.ToolName, Is.EqualTo("set_element_timing"));
             Click(card.FindControl<Button>("SubmitPermission")!);
             await HeadlessTestHelpers.WaitUntilAsync(() => composer.IsEffectivelyVisible);
             Assert.That(model.IsRunning, Is.True);
             release.SetResult();
             await run.WaitAsync(s_timeout);
-            Assert.That(decisions, Is.EqualTo(new[] { AgentPermissionDecision.AllowOnce, AgentPermissionDecision.AllowOnce }));
+            Assert.That(
+                decisions,
+                Is.EqualTo(new[] { AgentPermissionDecision.AllowOnce, AgentPermissionDecision.AllowOnce })
+            );
         }
         finally
         {
@@ -462,16 +578,24 @@ public sealed class AgentTabPhase1Tests
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
         await using var workspace = new AgentTabTestWorkspace
         {
-            BundledSkills = [new("review-cut", "Review the cut", AgentComposerSuggestionKind.Skill)]
+            BundledSkills = [new("review-cut", "Review the cut", AgentComposerSuggestionKind.Skill)],
         };
         Guid first;
         Guid second;
         string attachment = Path.Combine(workspace.Root, "title-notes.txt");
         var provider = workspace.GetProviders().Single();
         var existing = await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, provider, "Existing thread");
-        await workspace.Runtime.RunTurnAsync(workspace.ProjectPath, provider, new AgentTurnRequest(existing.Id, Guid.NewGuid(), "First sent prompt"), [],
-            new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-                (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())));
+        await workspace.Runtime.RunTurnAsync(
+            workspace.ProjectPath,
+            provider,
+            new AgentTurnRequest(existing.Id, Guid.NewGuid(), "First sent prompt"),
+            [],
+            new AgentTurnCallbacks(
+                _ => { },
+                (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+                (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())
+            )
+        );
         using (var tab = workspace.CreateWorkspace(workspace.Editor))
         {
             await tab.InitializeAsync();
@@ -570,8 +694,10 @@ public sealed class AgentTabPhase1Tests
 
         await workspace.ThreadSessions.DisposeAsync();
         var reloaded = new AgentDraftStore(workspace.Root);
-        Assert.That((await reloaded.LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.DefaultDraftKey)).Draft!.Prompt,
-            Is.EqualTo("Draft typed just before quitting"));
+        Assert.That(
+            (await reloaded.LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.DefaultDraftKey)).Draft!.Prompt,
+            Is.EqualTo("Draft typed just before quitting")
+        );
     }
 
     [AvaloniaTest]
@@ -643,8 +769,10 @@ public sealed class AgentTabPhase1Tests
 
         await workspace.ThreadSessions.DisposeAsync();
         var reloaded = new AgentDraftStore(workspace.Root);
-        Assert.That((await reloaded.LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.Key(threadId))).Draft!.Prompt,
-            Is.EqualTo("Reply refined in tab 2"));
+        Assert.That(
+            (await reloaded.LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.Key(threadId))).Draft!.Prompt,
+            Is.EqualTo("Reply refined in tab 2")
+        );
     }
 
     [AvaloniaTest]
@@ -681,10 +809,18 @@ public sealed class AgentTabPhase1Tests
         await model.PromoteQueuedMessageAsync(model.QueuedMessages[1]);
         await second.WaitAsync(s_timeout);
         var users = model.Timeline.OfType<AgentUserItem>().ToArray();
-        Assert.That(users.Select(item => item.Text), Is.EqualTo(new[]
-        {
-            "Wait until stopped", "Wait for the promoted input", "Promote this next", "Leave this in the queue"
-        }));
+        Assert.That(
+            users.Select(item => item.Text),
+            Is.EqualTo(
+                new[]
+                {
+                    "Wait until stopped",
+                    "Wait for the promoted input",
+                    "Promote this next",
+                    "Leave this in the queue",
+                }
+            )
+        );
         Assert.That(users[2].TurnId, Is.Not.EqualTo(users[1].TurnId));
         Assert.That(model.QueuedMessages, Is.Empty);
     }
@@ -692,7 +828,11 @@ public sealed class AgentTabPhase1Tests
     private static IEditorContext SceneEditor(string name, string? file = null)
     {
         var context = new Mock<IEditorContext>();
-        var scene = new Scene { Name = { Value = name }, Uri = file is null ? null : new Uri($"file:///beutl-tests/{file}") };
+        var scene = new Scene
+        {
+            Name = { Value = name },
+            Uri = file is null ? null : new Uri($"file:///beutl-tests/{file}"),
+        };
         context.SetupGet(editor => editor.Object).Returns(scene);
         return context.Object;
     }
@@ -704,9 +844,11 @@ public sealed class AgentTabPhase1Tests
         Button? match = null;
         foreach (Button button in root.GetVisualDescendants().OfType<Button>())
         {
-            if (button.IsEffectivelyVisible
+            if (
+                button.IsEffectivelyVisible
                 && AutomationProperties.GetName(button) == name
-                && (message is null || ReferenceEquals(button.DataContext, message)))
+                && (message is null || ReferenceEquals(button.DataContext, message))
+            )
             {
                 if (match is not null)
                     return null;
@@ -716,9 +858,14 @@ public sealed class AgentTabPhase1Tests
         return match;
     }
 
-    private static Button Action(Control root, string name, AgentQueuedMessage? message = null)
-        => root.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible
-            && AutomationProperties.GetName(button) == name && (message is null || ReferenceEquals(button.DataContext, message)));
+    private static Button Action(Control root, string name, AgentQueuedMessage? message = null) =>
+        root.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button =>
+                button.IsEffectivelyVisible
+                && AutomationProperties.GetName(button) == name
+                && (message is null || ReferenceEquals(button.DataContext, message))
+            );
 
     // Waits for what moves to arrive first: a click lands where things are drawn.
     private static void Click(Control control)

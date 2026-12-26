@@ -14,7 +14,10 @@ public sealed class PropertyEditorContextToViewConverter(bool hideMenu) : IValue
 {
     public static readonly PropertyEditorContextToViewConverter Instance = new(false);
     public static readonly PropertyEditorContextToViewConverter HideMenu = new(true);
-    public static readonly PropertyEditorContextToViewConverter Field = new(false) { Surface = PropertyEditorSurface.Field };
+    public static readonly PropertyEditorContextToViewConverter Field = new(false)
+    {
+        Surface = PropertyEditorSurface.Field,
+    };
 
     private PropertyEditorSurface Surface { get; init; } = PropertyEditorSurface.Panel;
 
@@ -37,8 +40,10 @@ public sealed class PropertyEditorContextToViewConverter(bool hideMenu) : IValue
             if (hideMenu)
                 HideMenuOf(control);
 
-            if (viewModel is IServiceProvider services
-                && services.GetService(typeof(IPropertyEditorControlHost)) is IPropertyEditorControlHost host)
+            if (
+                viewModel is IServiceProvider services
+                && services.GetService(typeof(IPropertyEditorControlHost)) is IPropertyEditorControlHost host
+            )
                 return host.WrapEditor(viewModel, control);
 
             return control;
@@ -49,7 +54,7 @@ public sealed class PropertyEditorContextToViewConverter(bool hideMenu) : IValue
             {
                 Height = 24,
                 Margin = new Thickness(0, 4),
-                Content = viewModel.Extension.DisplayName
+                Content = viewModel.Extension.DisplayName,
             };
         }
     }

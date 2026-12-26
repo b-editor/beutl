@@ -4,7 +4,6 @@ using Beutl.Audio.Effects;
 using Beutl.Engine;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-
 using static Beutl.Audio.Effects.LimiterParameters;
 
 namespace Beutl.Audio.Graph.Nodes;
@@ -62,8 +61,7 @@ public sealed class LimiterNode : AudioNode
     public override AudioBuffer Process(AudioProcessContext context)
     {
         if (Inputs.Count != 1)
-            throw new InvalidOperationException(
-                $"LimiterNode requires exactly one input but has {Inputs.Count}.");
+            throw new InvalidOperationException($"LimiterNode requires exactly one input but has {Inputs.Count}.");
 
         return RecordProcessedOutput(ProcessTail(Inputs[0].Process(context), context, draining: false));
     }
@@ -74,7 +72,8 @@ public sealed class LimiterNode : AudioNode
 
         if (input.SampleRate != context.SampleRate)
             throw new InvalidOperationException(
-                $"LimiterNode: sample rate mismatch. context={context.SampleRate}, input={input.SampleRate}.");
+                $"LimiterNode: sample rate mismatch. context={context.SampleRate}, input={input.SampleRate}."
+            );
 
         if (input.SampleCount == 0)
         {
@@ -83,9 +82,12 @@ public sealed class LimiterNode : AudioNode
             return new AudioBuffer(input.SampleRate, input.ChannelCount, 0);
         }
 
-        if (_delayLines == null || _peakBuffer == null
+        if (
+            _delayLines == null
+            || _peakBuffer == null
             || _lastSampleRate != context.SampleRate
-            || _delayLines.Length != input.ChannelCount)
+            || _delayLines.Length != input.ChannelCount
+        )
         {
             InitializeBuffers(context.SampleRate, input.ChannelCount);
             _lastSampleRate = context.SampleRate;
@@ -100,16 +102,19 @@ public sealed class LimiterNode : AudioNode
             {
                 s_logger.LogDebug(
                     "LimiterNode: chunk discontinuity (last end={Last}, new start={Start}); resetting state.",
-                    _lastTimeRangeEnd, context.TimeRange.Start);
+                    _lastTimeRangeEnd,
+                    context.TimeRange.Start
+                );
             }
 
             Reset();
         }
 
-        bool hasAnimation = AnimationSampler.IsAnimated(Threshold)
-                            || AnimationSampler.IsAnimated(Release)
-                            || AnimationSampler.IsAnimated(Lookahead)
-                            || AnimationSampler.IsAnimated(MakeupGain);
+        bool hasAnimation =
+            AnimationSampler.IsAnimated(Threshold)
+            || AnimationSampler.IsAnimated(Release)
+            || AnimationSampler.IsAnimated(Lookahead)
+            || AnimationSampler.IsAnimated(MakeupGain);
 
         AudioBuffer output;
         if (draining && AnimationSampler.IsAnimated(Lookahead) && _hasLastDerived)
@@ -143,19 +148,18 @@ public sealed class LimiterNode : AudioNode
     }
 
     // Animated lookahead still uses its existing drain budget, but does not participate in mixer alignment.
-    internal override bool HasFixedLatency(int sampleRate)
-        => !AnimationSampler.IsAnimated(Lookahead) && base.HasFixedLatency(sampleRate);
+    internal override bool HasFixedLatency(int sampleRate) =>
+        !AnimationSampler.IsAnimated(Lookahead) && base.HasFixedLatency(sampleRate);
 
     public override int GetDrainLatencySamples(int sampleRate)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
 
         int upstream = GetMaxInputLatency(sampleRate, drain: true);
-        int ownLatency = AnimationSampler.IsAnimated(Lookahead)
-            && _hasLastDerived
-            && _lastSampleRate == sampleRate
-            ? _lastDerived.LookaheadSamples
-            : GetLatencySamples(sampleRate);
+        int ownLatency =
+            AnimationSampler.IsAnimated(Lookahead) && _hasLastDerived && _lastSampleRate == sampleRate
+                ? _lastDerived.LookaheadSamples
+                : GetLatencySamples(sampleRate);
         AudioLatency.ThrowIfNegative(this, ownLatency, "latency");
         return AudioLatency.SaturatingAdd(upstream, ownLatency);
     }
@@ -201,7 +205,10 @@ public sealed class LimiterNode : AudioNode
 
         s_logger.LogDebug(
             "LimiterNode: initialized buffers (sampleRate={SampleRate}, channels={Channels}, maxLookaheadSamples={MaxLookahead}).",
-            sampleRate, channelCount, max);
+            sampleRate,
+            channelCount,
+            max
+        );
     }
 
     // Math.Clamp does not coerce NaN/±Infinity to the bounds, and either would permanently poison
@@ -215,9 +222,12 @@ public sealed class LimiterNode : AudioNode
         if (!warned)
         {
             s_logger.LogError(
-                "LimiterNode: non-finite {Parameter}={Value}; substituting {Fallback}. " +
-                "Likely an animation/binding bug upstream — limiter behavior will not match user settings.",
-                parameterName, value, fallback);
+                "LimiterNode: non-finite {Parameter}={Value}; substituting {Fallback}. "
+                    + "Likely an animation/binding bug upstream — limiter behavior will not match user settings.",
+                parameterName,
+                value,
+                fallback
+            );
             warned = true;
         }
 
@@ -228,13 +238,32 @@ public sealed class LimiterNode : AudioNode
         float ThresholdLin,
         float MakeupLin,
         int LookaheadSamples,
-        float ReleaseCoef);
+        float ReleaseCoef
+    );
 
-    private DerivedCoefficients Derive(float thresholdDbRaw, float releaseMsRaw, float lookaheadMsRaw, float makeupDbRaw, int sampleRate)
+    private DerivedCoefficients Derive(
+        float thresholdDbRaw,
+        float releaseMsRaw,
+        float lookaheadMsRaw,
+        float makeupDbRaw,
+        int sampleRate
+    )
     {
-        float lookaheadMs = ClampFinite(lookaheadMsRaw, MinLookaheadMs, MaxLookaheadMs, MinLookaheadMs, nameof(Lookahead), ref _warnedNonFiniteLookahead);
+        float lookaheadMs = ClampFinite(
+            lookaheadMsRaw,
+            MinLookaheadMs,
+            MaxLookaheadMs,
+            MinLookaheadMs,
+            nameof(Lookahead),
+            ref _warnedNonFiniteLookahead
+        );
         return DeriveWithLookaheadSamples(
-            thresholdDbRaw, releaseMsRaw, makeupDbRaw, sampleRate, ToLatencySamples(lookaheadMs, sampleRate));
+            thresholdDbRaw,
+            releaseMsRaw,
+            makeupDbRaw,
+            sampleRate,
+            ToLatencySamples(lookaheadMs, sampleRate)
+        );
     }
 
     private DerivedCoefficients DeriveWithLookaheadSamples(
@@ -242,20 +271,43 @@ public sealed class LimiterNode : AudioNode
         float releaseMsRaw,
         float makeupDbRaw,
         int sampleRate,
-        int lookaheadSamples)
+        int lookaheadSamples
+    )
     {
         // Threshold falls back to the default (-1 dB), not MaxThresholdDb (0 dB): 0 dB would
         // silently disable limiting for the rest of the session — the exact silent failure this
         // guard prevents. -1 dB still limits, peaking just under unity so the issue stays audible.
-        float thresholdDb = ClampFinite(thresholdDbRaw, MinThresholdDb, MaxThresholdDb, DefaultThresholdDb, nameof(Threshold), ref _warnedNonFiniteThreshold);
-        float releaseMs = ClampFinite(releaseMsRaw, MinReleaseMs, MaxReleaseMs, MinReleaseMs, nameof(Release), ref _warnedNonFiniteRelease);
-        float makeupDb = ClampFinite(makeupDbRaw, MinMakeupGainDb, MaxMakeupGainDb, 0f, nameof(MakeupGain), ref _warnedNonFiniteMakeup);
+        float thresholdDb = ClampFinite(
+            thresholdDbRaw,
+            MinThresholdDb,
+            MaxThresholdDb,
+            DefaultThresholdDb,
+            nameof(Threshold),
+            ref _warnedNonFiniteThreshold
+        );
+        float releaseMs = ClampFinite(
+            releaseMsRaw,
+            MinReleaseMs,
+            MaxReleaseMs,
+            MinReleaseMs,
+            nameof(Release),
+            ref _warnedNonFiniteRelease
+        );
+        float makeupDb = ClampFinite(
+            makeupDbRaw,
+            MinMakeupGainDb,
+            MaxMakeupGainDb,
+            0f,
+            nameof(MakeupGain),
+            ref _warnedNonFiniteMakeup
+        );
 
         return new DerivedCoefficients(
             ThresholdLin: AudioMath.ConvertDbToLinear(thresholdDb),
             MakeupLin: AudioMath.ConvertDbToLinear(makeupDb),
             LookaheadSamples: lookaheadSamples,
-            ReleaseCoef: MathF.Exp(-1f / (releaseMs * 0.001f * sampleRate)));
+            ReleaseCoef: MathF.Exp(-1f / (releaseMs * 0.001f * sampleRate))
+        );
     }
 
     private AudioBuffer ProcessStatic(AudioBuffer input, AudioProcessContext context)
@@ -280,7 +332,17 @@ public sealed class LimiterNode : AudioNode
             {
                 float currentPeak = IngestSample(inRaw, sampleCount, channelCount, i);
                 float windowPeak = PushWindowPeak(currentPeak, c.LookaheadSamples);
-                EmitSample(outRaw, sampleCount, channelCount, i, windowPeak, c.ThresholdLin, c.MakeupLin, c.LookaheadSamples, c.ReleaseCoef);
+                EmitSample(
+                    outRaw,
+                    sampleCount,
+                    channelCount,
+                    i,
+                    windowPeak,
+                    c.ThresholdLin,
+                    c.MakeupLin,
+                    c.LookaheadSamples,
+                    c.ReleaseCoef
+                );
             }
 
             return output;
@@ -324,10 +386,20 @@ public sealed class LimiterNode : AudioNode
 
                 var chunkRange = context.GetChunkRange(processed, chunkSize);
 
-                context.AnimationSampler.SampleBuffer(Threshold, chunkRange, context.SampleRate, thresholds[..chunkSize]);
+                context.AnimationSampler.SampleBuffer(
+                    Threshold,
+                    chunkRange,
+                    context.SampleRate,
+                    thresholds[..chunkSize]
+                );
                 context.AnimationSampler.SampleBuffer(Release, chunkRange, context.SampleRate, releases[..chunkSize]);
                 if (frozenLookaheadSamples is null)
-                    context.AnimationSampler.SampleBuffer(Lookahead, chunkRange, context.SampleRate, lookaheads[..chunkSize]);
+                    context.AnimationSampler.SampleBuffer(
+                        Lookahead,
+                        chunkRange,
+                        context.SampleRate,
+                        lookaheads[..chunkSize]
+                    );
                 context.AnimationSampler.SampleBuffer(MakeupGain, chunkRange, context.SampleRate, makeups[..chunkSize]);
 
                 for (int i = 0; i < chunkSize; i++)
@@ -338,7 +410,13 @@ public sealed class LimiterNode : AudioNode
                     DerivedCoefficients c;
                     if (frozenLookaheadSamples is { } frozen)
                     {
-                        c = DeriveWithLookaheadSamples(thresholds[i], releases[i], makeups[i], context.SampleRate, frozen);
+                        c = DeriveWithLookaheadSamples(
+                            thresholds[i],
+                            releases[i],
+                            makeups[i],
+                            context.SampleRate,
+                            frozen
+                        );
                     }
                     else
                     {
@@ -352,7 +430,17 @@ public sealed class LimiterNode : AudioNode
                     // returned peak is ignored here (only its delay-line/peak-ring side-effects matter).
                     _ = IngestSample(inRaw, sampleCount, channelCount, idx);
                     float windowPeak = ScanWindowPeak(c.LookaheadSamples);
-                    EmitSample(outRaw, sampleCount, channelCount, idx, windowPeak, c.ThresholdLin, c.MakeupLin, c.LookaheadSamples, c.ReleaseCoef);
+                    EmitSample(
+                        outRaw,
+                        sampleCount,
+                        channelCount,
+                        idx,
+                        windowPeak,
+                        c.ThresholdLin,
+                        c.MakeupLin,
+                        c.LookaheadSamples,
+                        c.ReleaseCoef
+                    );
                 }
 
                 processed += chunkSize;
@@ -386,9 +474,12 @@ public sealed class LimiterNode : AudioNode
                     // Error severity, matching ClampFinite: a NaN/Inf in the stream is an upstream
                     // DSP defect that would corrupt output.
                     s_logger.LogError(
-                        "LimiterNode: non-finite input sample at channel={Channel}, index={Index}, value={Value}. " +
-                        "Likely an upstream DSP defect corrupting the audio stream; coercing to 0.",
-                        ch, sampleIndex, s);
+                        "LimiterNode: non-finite input sample at channel={Channel}, index={Index}, value={Value}. "
+                            + "Likely an upstream DSP defect corrupting the audio stream; coercing to 0.",
+                        ch,
+                        sampleIndex,
+                        s
+                    );
                     _warnedNonFiniteInputSample = true;
                 }
 
@@ -418,7 +509,8 @@ public sealed class LimiterNode : AudioNode
         float thresholdLin,
         float makeupLin,
         int lookaheadSamples,
-        float releaseCoef)
+        float releaseCoef
+    )
     {
         float targetGain;
         if (windowPeak > thresholdLin)

@@ -13,22 +13,41 @@ public partial class PackageInstallerDataTests
     [Test]
     public async Task RecoveryReview_CancellationStopsTheLockWait()
     {
-        using var held = new FileStream(Path.Combine(Helper.AppRoot, ".data-install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var held = new FileStream(
+            Path.Combine(Helper.AppRoot, ".data-install.lock"),
+            FileMode.OpenOrCreate,
+            FileAccess.ReadWrite,
+            FileShare.None
+        );
         using var cancellation = new CancellationTokenSource();
         var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task recovery = Task.Run(() => PackageInstaller.RecoverDataPackageInstalls(_repository,
-            step => { if (step == "waiting-for-lock") waiting.TrySetResult(); }, cancellation.Token));
+        Task recovery = Task.Run(() =>
+            PackageInstaller.RecoverDataPackageInstalls(
+                _repository,
+                step =>
+                {
+                    if (step == "waiting-for-lock")
+                        waiting.TrySetResult();
+                },
+                cancellation.Token
+            )
+        );
         try
         {
             await waiting.Task.WaitAsync(TimeSpan.FromSeconds(5));
             cancellation.Cancel();
-            await Assert.ThrowsAsync<OperationCanceledException>(async () => await recovery.WaitAsync(TimeSpan.FromSeconds(5)));
+            await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+                await recovery.WaitAsync(TimeSpan.FromSeconds(5))
+            );
         }
         finally
         {
             cancellation.Cancel();
             held.Dispose();
-            try { await recovery.WaitAsync(TimeSpan.FromSeconds(5)); }
+            try
+            {
+                await recovery.WaitAsync(TimeSpan.FromSeconds(5));
+            }
             catch (OperationCanceledException) { }
         }
     }
@@ -36,7 +55,12 @@ public partial class PackageInstallerDataTests
     [Test]
     public async Task RecoveryReview_WaitsForPublicationLockToBeReleased()
     {
-        using var held = new FileStream(Path.Combine(Helper.AppRoot, ".data-install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var held = new FileStream(
+            Path.Combine(Helper.AppRoot, ".data-install.lock"),
+            FileMode.OpenOrCreate,
+            FileAccess.ReadWrite,
+            FileShare.None
+        );
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task recovery = Task.Run(() =>
         {
@@ -47,7 +71,11 @@ public partial class PackageInstallerDataTests
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await Task.Delay(150);
-            Assert.That(recovery.IsCompleted, Is.False, "Startup should wait for the publisher, rather than fault or bypass recovery.");
+            Assert.That(
+                recovery.IsCompleted,
+                Is.False,
+                "Startup should wait for the publisher, rather than fault or bypass recovery."
+            );
         }
         finally
         {
@@ -65,10 +93,18 @@ public partial class PackageInstallerDataTests
     public void RecoveryReview_InvalidStagedPayloadPreservesBothOriginals(string damage, bool duringPublication)
     {
         const string name = "Beutl.Package.DataTest.InvalidStaging";
-        LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "1.0.0",
-            [("materials/item.txt", "old"), ("templates/item.txt", "old")]);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "2.0.0",
-            [("materials/item.txt", "new"), ("templates/item.txt", "new")]);
+        LocalPackage old = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "1.0.0",
+            [("materials/item.txt", "old"), ("templates/item.txt", "old")]
+        );
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "2.0.0",
+            [("materials/item.txt", "new"), ("templates/item.txt", "new")]
+        );
         _installer.InstallDataPackage(old);
         using var deployment = _installer.PrepareDataPackage(current, CancellationToken.None);
         string staging = Directory.GetDirectories(Helper.AppRoot, ".data-install-*").Single();
@@ -76,15 +112,23 @@ public partial class PackageInstallerDataTests
         void Damage()
         {
             string templates = Path.Combine(staging, "templates");
-            if (damage == "wrong-owner") File.WriteAllText(Path.Combine(templates, ".beutl-package-owner"), "{}");
+            if (damage == "wrong-owner")
+                File.WriteAllText(Path.Combine(templates, ".beutl-package-owner"), "{}");
             else
             {
                 Directory.Delete(templates, true);
-                if (damage == "file") File.WriteAllText(templates, "not a payload");
+                if (damage == "file")
+                    File.WriteAllText(templates, "not a payload");
             }
         }
-        if (duringPublication) _installer.AfterDataInstallStep = step => { if (step == "publish-materials") Damage(); };
-        else Damage();
+        if (duringPublication)
+            _installer.AfterDataInstallStep = step =>
+            {
+                if (step == "publish-materials")
+                    Damage();
+            };
+        else
+            Damage();
         bool registered = false;
         Assert.Throws<IOException>(() => deployment.Commit(() => registered = true));
         Assert.Multiple(() =>
@@ -104,21 +148,29 @@ public partial class PackageInstallerDataTests
         Task<bool>? observerWork = null;
         bool observedTerminalState = false;
         bool completedInsideObserver = false;
-        using IDisposable subscription = _repository.GetPackageObservable(name).Subscribe(identity =>
-        {
-            if (identity?.Version != NuGetVersion.Parse("2.0.0") || observerWork is not null) return;
-            string journal = Path.Combine(staging, "install.json");
-            observedTerminalState = !File.Exists(journal) || JsonNode.Parse(File.ReadAllText(journal))!["Phase"]!.GetValue<int>() == 3;
-            observerWork = Task.Run(() => _installer.UninstallDataPackage(name + ".Observer"));
-            completedInsideObserver = observerWork.Wait(TimeSpan.FromSeconds(2));
-        });
+        using IDisposable subscription = _repository
+            .GetPackageObservable(name)
+            .Subscribe(identity =>
+            {
+                if (identity?.Version != NuGetVersion.Parse("2.0.0") || observerWork is not null)
+                    return;
+                string journal = Path.Combine(staging, "install.json");
+                observedTerminalState =
+                    !File.Exists(journal) || JsonNode.Parse(File.ReadAllText(journal))!["Phase"]!.GetValue<int>() == 3;
+                observerWork = Task.Run(() => _installer.UninstallDataPackage(name + ".Observer"));
+                completedInsideObserver = observerWork.Wait(TimeSpan.FromSeconds(2));
+            });
         PackageInstaller.RecoverDataPackageInstalls(_repository);
         Assert.That(observerWork, Is.Not.Null);
         await observerWork!.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Multiple(() =>
         {
             Assert.That(observedTerminalState, Is.True);
-            Assert.That(completedInsideObserver, Is.True, "The observer must be able to wait for work requiring both payload locks.");
+            Assert.That(
+                completedInsideObserver,
+                Is.True,
+                "The observer must be able to wait for work requiring both payload locks."
+            );
         });
     }
 
@@ -128,10 +180,13 @@ public partial class PackageInstallerDataTests
         const string name = "Beutl.Package.DataTest.RecoveryNotificationFailure";
         string staging = CreatePublishedRecoveryJournal(name);
         int notifications = 0;
-        using IDisposable subscription = _repository.GetPackageObservable(name).Subscribe(identity =>
-        {
-            if (identity?.Version == NuGetVersion.Parse("2.0.0")) notifications++;
-        });
+        using IDisposable subscription = _repository
+            .GetPackageObservable(name)
+            .Subscribe(identity =>
+            {
+                if (identity?.Version == NuGetVersion.Parse("2.0.0"))
+                    notifications++;
+            });
         PackageInstaller.RecoverDataPackageInstalls(_repository);
         Assert.That(notifications, Is.Zero);
         Assert.That(Directory.Exists(staging), Is.True);
@@ -150,12 +205,15 @@ public partial class PackageInstallerDataTests
         File.Delete(path);
         try
         {
-            if (!dangling) File.WriteAllText(target, "unowned");
+            if (!dangling)
+                File.WriteAllText(target, "unowned");
             SymbolicLinks.CreateOrIgnore(path, target);
             Assert.Throws<IOException>(() => PackageInstaller.RecoverDataPackageInstalls(_repository));
             Assert.That(new FileInfo(path).LinkTarget, Is.EqualTo(target));
-            if (dangling) Assert.That(File.Exists(target), Is.False);
-            else Assert.That(File.ReadAllText(target), Is.EqualTo("unowned"));
+            if (dangling)
+                Assert.That(File.Exists(target), Is.False);
+            else
+                Assert.That(File.ReadAllText(target), Is.EqualTo("unowned"));
         }
         finally
         {
@@ -179,34 +237,44 @@ public partial class PackageInstallerDataTests
             {
                 Directory.CreateDirectory(target);
                 File.WriteAllText(Path.Combine(target, "keep.txt"), "unowned");
-                File.WriteAllText(Path.Combine(target, "install.json"), JsonSerializer.Serialize(new
-                {
-                    Format = 1,
-                    DeploymentId = id,
-                    Name = name,
-                    Version = "1.0.0",
-                    MaterialsDestination = MaterialsDirectoryOf(name),
-                    TemplatesDestination = TemplatesDirectoryOf(name),
-                    RegisterPackage = false,
-                    Phase = 3,
-                    Payloads = Array.Empty<object>(),
-                }));
+                File.WriteAllText(
+                    Path.Combine(target, "install.json"),
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            Format = 1,
+                            DeploymentId = id,
+                            Name = name,
+                            Version = "1.0.0",
+                            MaterialsDestination = MaterialsDirectoryOf(name),
+                            TemplatesDestination = TemplatesDirectoryOf(name),
+                            RegisterPackage = false,
+                            Phase = 3,
+                            Payloads = Array.Empty<object>(),
+                        }
+                    )
+                );
             }
             SymbolicLinks.CreateOrIgnore(staging, target, directory: true);
             linkCreated = true;
             PackageInstaller.RecoverDataPackageInstalls(_repository);
             Assert.That(new DirectoryInfo(staging).LinkTarget, Is.EqualTo(target));
-            if (dangling) Assert.That(Directory.Exists(target), Is.False);
-            else Assert.That(File.ReadAllText(Path.Combine(target, "keep.txt")), Is.EqualTo("unowned"));
+            if (dangling)
+                Assert.That(Directory.Exists(target), Is.False);
+            else
+                Assert.That(File.ReadAllText(Path.Combine(target, "keep.txt")), Is.EqualTo("unowned"));
         }
         finally
         {
             if (linkCreated)
             {
-                if (OperatingSystem.IsWindows()) Directory.Delete(staging);
-                else File.Delete(staging);
+                if (OperatingSystem.IsWindows())
+                    Directory.Delete(staging);
+                else
+                    File.Delete(staging);
             }
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            if (Directory.Exists(target))
+                Directory.Delete(target, true);
         }
     }
 
@@ -242,20 +310,30 @@ public partial class PackageInstallerDataTests
 
     private string CreatePublishedRecoveryJournal(string name)
     {
-        LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "1.0.0",
-            [("materials/item.txt", "old"), ("templates/item.txt", "old")]);
-        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "2.0.0",
-            [("materials/item.txt", "new"), ("templates/item.txt", "new")]);
+        LocalPackage old = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "1.0.0",
+            [("materials/item.txt", "old"), ("templates/item.txt", "old")]
+        );
+        LocalPackage current = CreateDataPackage(
+            name,
+            [PackageKinds.MaterialTag, PackageKinds.TemplateTag],
+            "2.0.0",
+            [("materials/item.txt", "new"), ("templates/item.txt", "new")]
+        );
         _installer.InstallDataPackage(old);
         string? staging = null;
         _installer.AfterDataInstallStep = step =>
         {
-            if (step != "registered") return;
+            if (step != "registered")
+                return;
             staging = Directory.GetDirectories(Helper.AppRoot, ".data-install-*").Single();
             Track(staging);
             Directory.CreateDirectory(Path.Combine(staging, "install.json.tmp"));
         };
-        using (var deployment = _installer.PrepareDataPackage(current, CancellationToken.None)) deployment.Commit(() => { });
+        using (var deployment = _installer.PrepareDataPackage(current, CancellationToken.None))
+            deployment.Commit(() => { });
         _installer.AfterDataInstallStep = null;
         return staging!;
     }

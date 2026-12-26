@@ -10,9 +10,11 @@ public sealed partial class FontManager
 {
     // Held while files are scanned and read. _gate is not, so text goes on resolving fonts meanwhile.
     private readonly Lock _refreshGate = new();
+
     // The folders of the installed fonts and the files read from them, which belong to the root.
     private volatile string[] _fontDirs = [];
     private FontFile[] _files = [];
+
     // The folder of the project loaded into this manager and the files read from the one it has for fonts.
     private volatile string? _projectDirectory;
     private FontFile[] _projectFiles = [];
@@ -26,12 +28,14 @@ public sealed partial class FontManager
         add
         {
             OwnFontsChanged += value;
-            if (_parent is not null) _parent.Changed += value;
+            if (_parent is not null)
+                _parent.Changed += value;
         }
         remove
         {
             OwnFontsChanged -= value;
-            if (_parent is not null) _parent.Changed -= value;
+            if (_parent is not null)
+                _parent.Changed -= value;
         }
     }
 
@@ -39,15 +43,15 @@ public sealed partial class FontManager
     internal IReadOnlyList<string> FontDirectories => _root._fontDirs;
 
     // The folder for the fonts of the project this manager resolves, which need not exist; null without one.
-    internal string? ProjectFontsDirectory
-        => _projectDirectory is { } directory ? GetProjectFontsDirectory(directory) : _parent?.ProjectFontsDirectory;
+    internal string? ProjectFontsDirectory =>
+        _projectDirectory is { } directory ? GetProjectFontsDirectory(directory) : _parent?.ProjectFontsDirectory;
 
     // The folders RefreshOwn reads.
-    internal IReadOnlyList<string> OwnDirectories
-        => _projectDirectory is { } directory ? [.. _fontDirs, GetProjectFontsDirectory(directory)] : _fontDirs;
+    internal IReadOnlyList<string> OwnDirectories =>
+        _projectDirectory is { } directory ? [.. _fontDirs, GetProjectFontsDirectory(directory)] : _fontDirs;
 
-    internal static string GetProjectFontsDirectory(string projectDirectory)
-        => Path.Combine(projectDirectory, "resources", "fonts");
+    internal static string GetProjectFontsDirectory(string projectDirectory) =>
+        Path.Combine(projectDirectory, "resources", "fonts");
 
     // Takes effect with the next Refresh.
     internal void SetFontDirectories(IEnumerable<string> directories)
@@ -69,7 +73,8 @@ public sealed partial class FontManager
         lock (_refreshGate)
             changed = RefreshInstalledFonts() | RefreshProjectFonts();
 
-        if (changed) RaiseChanged();
+        if (changed)
+            RaiseChanged();
         return changed;
     }
 
@@ -82,11 +87,15 @@ public sealed partial class FontManager
         string[] away = [.. folders.Where(folder => !Directory.Exists(folder))];
         files = [.. files, .. _files.Except(files).Where(file => away.Any(folder => IsIn(folder, file)))];
 
-        FontFamily[] families = [.. files.Except(_files).Concat(_files.Except(files)).SelectMany(file => file.Families)];
+        FontFamily[] families =
+        [
+            .. files.Except(_files).Concat(_files.Except(files)).SelectMany(file => file.Families),
+        ];
         lock (_gate)
         {
             _files = files;
-            if (families.Length == 0) return false;
+            if (families.Length == 0)
+                return false;
 
             ComposeFamilies(families);
             Interlocked.Increment(ref _revision);
@@ -94,12 +103,16 @@ public sealed partial class FontManager
         }
     }
 
-    private static bool IsIn(string folder, FontFile file) => file.Stamp.Path.StartsWith(
-        Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    private static bool IsIn(string folder, FontFile file) =>
+        file.Stamp.Path.StartsWith(
+            Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar,
+            StringComparison.Ordinal
+        );
 
     private bool RefreshProjectFonts()
     {
-        if (!Directory.Exists(_projectDirectory)) return false;
+        if (!Directory.Exists(_projectDirectory))
+            return false;
 
         FontFile[] files = ReadProjectFonts();
         if (files.Select(file => file.Hash).SequenceEqual(_projectFiles.Select(file => file.Hash)))
@@ -112,14 +125,19 @@ public sealed partial class FontManager
         return true;
     }
 
-    private FontFile[] ReadProjectFonts()
-        => _projectDirectory is { } directory ? ReadFontFiles([GetProjectFontsDirectory(directory)], _projectFiles) : [];
+    private FontFile[] ReadProjectFonts() =>
+        _projectDirectory is { } directory ? ReadFontFiles([GetProjectFontsDirectory(directory)], _projectFiles) : [];
 
     // The font files under the folders, read again only where they differ from the known ones.
     private FontFile[] ReadFontFiles(IEnumerable<string> folders, FontFile[] known)
     {
         Dictionary<FontFileStamp, FontFile> unchanged = known.ToDictionary(file => file.Stamp);
-        return [.. ScanFontFiles(folders).Select(stamp => unchanged.GetValueOrDefault(stamp) ?? ReadFontFile(stamp)).OfType<FontFile>()];
+        return
+        [
+            .. ScanFontFiles(folders)
+                .Select(stamp => unchanged.GetValueOrDefault(stamp) ?? ReadFontFile(stamp))
+                .OfType<FontFile>(),
+        ];
     }
 
     // Callers hold _refreshGate.
@@ -134,7 +152,9 @@ public sealed partial class FontManager
         {
             // A bundle's family takes precedence as a unit, including nearest-weight
             // matching. Keep system fonts separate so the next project can restore them.
-            _projectFonts = files.SelectMany(file => file.Faces).GroupBy(item => item.Family, item => item.Face)
+            _projectFonts = files
+                .SelectMany(file => file.Faces)
+                .GroupBy(item => item.Family, item => item.Face)
                 .ToDictionary(group => group.Key, group => TypefaceCollection.Create([.. group]));
             _lazyProjectFaces = lazyFaces;
             Interlocked.Increment(ref _revision);
@@ -145,7 +165,8 @@ public sealed partial class FontManager
     private FontFile MapFontFile(FontFileStamp stamp)
     {
         var file = new FontFile(stamp, null);
-        if (MapFace(stamp.Path, 0) is { } first) file.Add(first);
+        if (MapFace(stamp.Path, 0) is { } first)
+            file.Add(first);
 
         int count = GetFontFaceCount(stamp.Path);
         if (count > 1 && OperatingSystem.IsMacOS())
@@ -164,7 +185,8 @@ public sealed partial class FontManager
         else
         {
             for (int index = 1; index < count; index++)
-                if (MapFace(stamp.Path, index) is { } later) file.Add(later);
+                if (MapFace(stamp.Path, index) is { } later)
+                    file.Add(later);
         }
 
         return file;
@@ -209,12 +231,19 @@ public sealed partial class FontManager
             for (int index = 0; index < eager; index++)
             {
                 // The faces of one file share a single copy of it.
-                if (LoadSharedFace(hash, index, () => SKTypeface.FromData(data ??= SKData.CreateCopy(bytes), index)) is { } typeface)
+                if (
+                    LoadSharedFace(hash, index, () => SKTypeface.FromData(data ??= SKData.CreateCopy(bytes), index)) is
+                    { } typeface
+                )
                     file.Add(typeface);
             }
 
             if (eager < count)
-                file.AddLater(new FontCollection(stamp.Path, bytes) { Hash = hash }, new MemoryStream(bytes, writable: false), count);
+                file.AddLater(
+                    new FontCollection(stamp.Path, bytes) { Hash = hash },
+                    new MemoryStream(bytes, writable: false),
+                    count
+                );
         }
         catch (Exception ex)
         {
@@ -237,7 +266,8 @@ public sealed partial class FontManager
     /// under the scanned root. <see cref="FontManager"/> builds its map during
     /// construction, so letting that surface would keep the process from starting.
     /// </remarks>
-    public static IEnumerable<string> EnumerateFontCandidates(string root) => ScanFontFiles([root]).Select(file => file.Path);
+    public static IEnumerable<string> EnumerateFontCandidates(string root) =>
+        ScanFontFiles([root]).Select(file => file.Path);
 
     // The font files under the folders, in the order that decides between two with the same face. A folder is read once,
     // however many links or other folders lead to it.
@@ -252,9 +282,16 @@ public sealed partial class FontManager
             while (pending.TryPop(out string? directory))
             {
                 string identity;
-                try { identity = paths.ResolveCanonicalPath(directory); }
-                catch (Exception ex) when (IsUnreadable(ex)) { continue; }
-                if (!visited.Add(identity)) continue;
+                try
+                {
+                    identity = paths.ResolveCanonicalPath(directory);
+                }
+                catch (Exception ex) when (IsUnreadable(ex))
+                {
+                    continue;
+                }
+                if (!visited.Add(identity))
+                    continue;
 
                 foreach ((FontFileStamp entry, bool isDirectory) in ReadDirectory(directory))
                 {
@@ -276,19 +313,27 @@ public sealed partial class FontManager
             // The listing carries the sizes and times, which asking for file by file takes ten times as long.
             var entries = new FileSystemEnumerable<(FontFileStamp Entry, bool IsDirectory)>(
                 directory,
-                static (ref FileSystemEntry entry) => entry.IsDirectory
-                    ? (new FontFileStamp(entry.ToSpecifiedFullPath(), 0, 0), true)
-                    : (new FontFileStamp(entry.ToSpecifiedFullPath(), entry.Length, entry.LastWriteTimeUtc.UtcTicks), false),
-                new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System })
+                static (ref FileSystemEntry entry) =>
+                    entry.IsDirectory
+                        ? (new FontFileStamp(entry.ToSpecifiedFullPath(), 0, 0), true)
+                        : (
+                            new FontFileStamp(
+                                entry.ToSpecifiedFullPath(),
+                                entry.Length,
+                                entry.LastWriteTimeUtc.UtcTicks
+                            ),
+                            false
+                        ),
+                new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System }
+            )
             {
-                ShouldIncludePredicate = static (ref FileSystemEntry entry) => entry.IsDirectory || IsFontFile(entry.FileName),
+                ShouldIncludePredicate = static (ref FileSystemEntry entry) =>
+                    entry.IsDirectory || IsFontFile(entry.FileName),
             };
             foreach ((FontFileStamp Entry, bool IsDirectory) entry in entries)
                 found.Add(entry);
         }
-        catch (Exception ex) when (IsUnreadable(ex))
-        {
-        }
+        catch (Exception ex) when (IsUnreadable(ex)) { }
 
         return found;
     }
@@ -301,8 +346,8 @@ public sealed partial class FontManager
             || extension.Equals(".otf", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsUnreadable(Exception exception)
-        => exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
+    private static bool IsUnreadable(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
 
     // What a listing tells of a font file. While it stays the same, the file is not read again.
     private readonly record struct FontFileStamp(string Path, long Length, long LastWriteTicks);
@@ -321,8 +366,8 @@ public sealed partial class FontManager
         // The macOS faces after the first of a collection, loaded with their family on its first lookup.
         public List<LaterFace> LaterFaces { get; } = [];
 
-        public IEnumerable<FontFamily> Families
-            => Faces.Select(item => item.Family).Concat(LaterFaces.Select(face => face.Family));
+        public IEnumerable<FontFamily> Families =>
+            Faces.Select(item => item.Family).Concat(LaterFaces.Select(face => face.Family));
 
         public void Add(SKTypeface face) => Faces.Add((new FontFamily(face.FamilyName), face));
 

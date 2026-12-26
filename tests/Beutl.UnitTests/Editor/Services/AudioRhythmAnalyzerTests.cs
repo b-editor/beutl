@@ -72,10 +72,7 @@ public sealed class AudioRhythmAnalyzerTests
 
         AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
 
-        double[] expectedBeats = Enumerable
-            .Range(0, 16)
-            .Select(index => index * 0.5)
-            .ToArray();
+        double[] expectedBeats = Enumerable.Range(0, 16).Select(index => index * 0.5).ToArray();
 
         Assert.Multiple(() =>
         {
@@ -130,7 +127,11 @@ public sealed class AudioRhythmAnalyzerTests
             // A hop is 128 ms at this rate, so only the time is asserted, not the tempo's accuracy.
             Assert.That(result.BeatTimesSeconds, Is.Not.Empty, "The phase search ran.");
             // A ratio, not a time limit, since coverage and slow runners slow both runs alike; linear growth is 20, cubic 8000.
-            Assert.That(longTime / shortTime, Is.LessThan(100), $"1 minute took {shortTime}, 20 minutes took {longTime}.");
+            Assert.That(
+                longTime / shortTime,
+                Is.LessThan(100),
+                $"1 minute took {shortTime}, 20 minutes took {longTime}."
+            );
         });
     }
 
@@ -142,7 +143,10 @@ public sealed class AudioRhythmAnalyzerTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        Assert.That(() => analyzer.AnalyzePcm(samples, 16000, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(
+            () => analyzer.AnalyzePcm(samples, 16000, cancellation.Token),
+            Throws.InstanceOf<OperationCanceledException>()
+        );
     }
 
     [TestCase(48000, 90.25)]
@@ -189,12 +193,7 @@ public sealed class AudioRhythmAnalyzerTests
         const double firstBeat = 0.137;
         const double durationSeconds = 120;
         const int sampleRate = 48000;
-        float[] samples = CreateExactClickTrack(
-            bpm,
-            firstBeat,
-            durationSeconds,
-            sampleRate,
-            subdivisions: [1, 1]);
+        float[] samples = CreateExactClickTrack(bpm, firstBeat, durationSeconds, sampleRate, subdivisions: [1, 1]);
         var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
 
         AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
@@ -202,7 +201,8 @@ public sealed class AudioRhythmAnalyzerTests
         Assert.That(result.BeatTimesSeconds, Is.Not.Empty);
         Assert.That(
             WorstBeatErrorSeconds(result.BeatTimesSeconds, bpm, firstBeat, subdivisions: 2),
-            Is.LessThanOrEqualTo(0.020));
+            Is.LessThanOrEqualTo(0.020)
+        );
     }
 
     [Test]
@@ -214,21 +214,16 @@ public sealed class AudioRhythmAnalyzerTests
         const int sampleRate = 48000;
         double beatLength = 60d / bpm;
         var random = new Random(5688);
-        float[] samples = CreateExactClickTrack(
-            bpm,
-            firstBeat,
-            durationSeconds,
-            sampleRate,
-            includeBeat: beat =>
+        float[] samples = CreateExactClickTrack(bpm, firstBeat, durationSeconds, sampleRate, includeBeat: beat =>
+        {
+            double time = firstBeat + (beat * beatLength);
+            if (time is >= 80 and < 120)
             {
-                double time = firstBeat + (beat * beatLength);
-                if (time is >= 80 and < 120)
-                {
-                    return false;
-                }
+                return false;
+            }
 
-                return random.NextDouble() >= 0.35;
-            });
+            return random.NextDouble() >= 0.35;
+        });
         var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
 
         AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
@@ -259,20 +254,15 @@ public sealed class AudioRhythmAnalyzerTests
             jitters[i] = ((random.NextDouble() * 2d) - 1d) * 0.012;
         }
 
-        float[] samples = CreateExactClickTrack(
-            bpm,
-            firstBeat,
-            durationSeconds,
-            sampleRate,
-            jitterSeconds: beat => jitters[beat]);
+        float[] samples = CreateExactClickTrack(bpm, firstBeat, durationSeconds, sampleRate, jitterSeconds: beat =>
+            jitters[beat]
+        );
         var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
 
         AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
 
         Assert.That(result.BeatTimesSeconds, Is.Not.Empty);
-        Assert.That(
-            WorstBeatErrorSeconds(result.BeatTimesSeconds, bpm, firstBeat),
-            Is.LessThanOrEqualTo(0.020));
+        Assert.That(WorstBeatErrorSeconds(result.BeatTimesSeconds, bpm, firstBeat), Is.LessThanOrEqualTo(0.020));
     }
 
     [Test]
@@ -302,7 +292,8 @@ public sealed class AudioRhythmAnalyzerTests
                 windowSeconds,
                 null,
                 null,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             double[] beats = result.BeatTimesSeconds.ToArray();
             double endSeconds = startSeconds + windowSeconds;
@@ -348,7 +339,8 @@ public sealed class AudioRhythmAnalyzerTests
                 null,
                 120,
                 120,
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             double[] beats = result.BeatTimesSeconds.ToArray();
             Assert.That(result.EstimatedBpm, Is.EqualTo(120));
@@ -475,6 +467,7 @@ public sealed class AudioRhythmAnalyzerTests
 
         return samples;
     }
+
     [Test]
     public void AnalyzePcm_GridThatStartsJustBeforeTheWindow_KeepsTheBeatAtZeroAndTheOthersInPlace()
     {
@@ -500,7 +493,8 @@ public sealed class AudioRhythmAnalyzerTests
         int sampleRate,
         IReadOnlyList<double>? subdivisions = null,
         Func<int, bool>? includeBeat = null,
-        Func<int, double>? jitterSeconds = null)
+        Func<int, double>? jitterSeconds = null
+    )
     {
         subdivisions ??= [1d];
         int sampleCount = (int)Math.Round(durationSeconds * sampleRate);
@@ -529,9 +523,7 @@ public sealed class AudioRhythmAnalyzerTests
                     continue;
                 }
 
-                double clickTime = beatTime
-                                   + (subdivision * beatLength / subdivisions.Count)
-                                   + jitter;
+                double clickTime = beatTime + (subdivision * beatLength / subdivisions.Count) + jitter;
                 int clickStart = (int)Math.Round(clickTime * sampleRate);
                 if (clickStart < 0 || clickStart >= sampleCount)
                 {
@@ -552,7 +544,8 @@ public sealed class AudioRhythmAnalyzerTests
         IReadOnlyList<double> beats,
         double bpm,
         double firstBeatSeconds,
-        int subdivisions = 1)
+        int subdivisions = 1
+    )
     {
         double gridInterval = 60d / bpm / subdivisions;
         double worst = 0;

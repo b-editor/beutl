@@ -33,52 +33,53 @@ public class HtmlIsolationTests
         }
     }
 
-    private Task<HtmlPage> Open(string folder)
-        => _client.OpenPageAsync(new HtmlPageOptions
-        {
-            RootDirectory = folder,
-            Width = 320,
-            Height = 180,
-            ReadyTimeout = TimeSpan.FromSeconds(20),
-            FrameTimeout = TimeSpan.FromSeconds(20),
-        });
+    private Task<HtmlPage> Open(string folder) =>
+        _client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = folder,
+                Width = 320,
+                Height = 180,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            }
+        );
 
     // Every way a page can reach out, each settling to "reached" or "blocked"; the box is green when nothing got through.
-    private static string NetworkPage(string target)
-        => NetworkPageFor("'" + target + "'");
+    private static string NetworkPage(string target) => NetworkPageFor("'" + target + "'");
 
     // The target is a JavaScript expression: a quoted address, or location.origin for the page's own.
-    private static string NetworkPageFor(string targetExpression)
-        => """
-           <!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}#box{width:100px;height:100px;background:rgb(255,255,0)}</style></head>
-           <body><div id="box"></div><script>
-           var target = __TARGET__;
-           var attempts = [];
-           function attempt(run) { attempts.push(new Promise(function (resolve) { try { run(function (reached) { resolve(reached); }); } catch (e) { resolve(false); } setTimeout(function () { resolve(false); }, 2500); })); }
-           attempt(function (done) { fetch(target + '/fetch').then(function () { done(true); }, function () { done(false); }); });
-           attempt(function (done) { fetch(target + '/fetch-cors', { mode: 'no-cors' }).then(function () { done(true); }, function () { done(false); }); });
-           attempt(function (done) { var x = new XMLHttpRequest(); x.open('GET', target + '/xhr'); x.onload = function () { done(true); }; x.onerror = function () { done(false); }; x.send(); });
-           attempt(function (done) { var i = new Image(); i.onload = function () { done(true); }; i.onerror = function () { done(false); }; i.src = target + '/img.png'; });
-           attempt(function (done) { var s = document.createElement('script'); s.onload = function () { done(true); }; s.onerror = function () { done(false); }; s.src = target + '/script.js'; document.head.appendChild(s); });
-           attempt(function (done) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.onload = function () { done(true); }; l.onerror = function () { done(false); }; l.href = target + '/style.css'; document.head.appendChild(l); });
-           // A frame fires load whether it arrived or an error page did, so it only tries; the server's count tells the rest.
-           attempt(function (done) { var f = document.createElement('iframe'); f.onload = function () { done(false); }; f.onerror = function () { done(false); }; f.src = target + '/frame.html'; document.body.appendChild(f); });
-           attempt(function (done) { var w = new WebSocket(target.replace('http', 'ws') + '/ws'); w.onopen = function () { done(true); }; w.onerror = function () { done(false); }; w.onclose = function () { done(false); }; });
-           attempt(function (done) { var e = new EventSource(target + '/events'); e.onopen = function () { done(true); }; e.onerror = function () { done(false); }; });
-           attempt(function (done) { done(navigator.sendBeacon(target + '/beacon', 'x') && false); });
-           document.documentElement.style.setProperty('--x', '1');
-           window.__hf = {
-             duration: 1,
-             seek: function (t) {
-               return Promise.all(attempts).then(function (results) {
-                 var reached = results.some(function (r) { return r; });
-                 document.getElementById('box').style.background = reached ? 'rgb(255,0,0)' : 'rgb(0,255,0)';
-                 window.__results = results;
-               });
-             }
-           };
-           </script></body></html>
-           """.Replace("__TARGET__", targetExpression, StringComparison.Ordinal);
+    private static string NetworkPageFor(string targetExpression) =>
+        """
+            <!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}#box{width:100px;height:100px;background:rgb(255,255,0)}</style></head>
+            <body><div id="box"></div><script>
+            var target = __TARGET__;
+            var attempts = [];
+            function attempt(run) { attempts.push(new Promise(function (resolve) { try { run(function (reached) { resolve(reached); }); } catch (e) { resolve(false); } setTimeout(function () { resolve(false); }, 2500); })); }
+            attempt(function (done) { fetch(target + '/fetch').then(function () { done(true); }, function () { done(false); }); });
+            attempt(function (done) { fetch(target + '/fetch-cors', { mode: 'no-cors' }).then(function () { done(true); }, function () { done(false); }); });
+            attempt(function (done) { var x = new XMLHttpRequest(); x.open('GET', target + '/xhr'); x.onload = function () { done(true); }; x.onerror = function () { done(false); }; x.send(); });
+            attempt(function (done) { var i = new Image(); i.onload = function () { done(true); }; i.onerror = function () { done(false); }; i.src = target + '/img.png'; });
+            attempt(function (done) { var s = document.createElement('script'); s.onload = function () { done(true); }; s.onerror = function () { done(false); }; s.src = target + '/script.js'; document.head.appendChild(s); });
+            attempt(function (done) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.onload = function () { done(true); }; l.onerror = function () { done(false); }; l.href = target + '/style.css'; document.head.appendChild(l); });
+            // A frame fires load whether it arrived or an error page did, so it only tries; the server's count tells the rest.
+            attempt(function (done) { var f = document.createElement('iframe'); f.onload = function () { done(false); }; f.onerror = function () { done(false); }; f.src = target + '/frame.html'; document.body.appendChild(f); });
+            attempt(function (done) { var w = new WebSocket(target.replace('http', 'ws') + '/ws'); w.onopen = function () { done(true); }; w.onerror = function () { done(false); }; w.onclose = function () { done(false); }; });
+            attempt(function (done) { var e = new EventSource(target + '/events'); e.onopen = function () { done(true); }; e.onerror = function () { done(false); }; });
+            attempt(function (done) { done(navigator.sendBeacon(target + '/beacon', 'x') && false); });
+            document.documentElement.style.setProperty('--x', '1');
+            window.__hf = {
+              duration: 1,
+              seek: function (t) {
+                return Promise.all(attempts).then(function (results) {
+                  var reached = results.some(function (r) { return r; });
+                  document.getElementById('box').style.background = reached ? 'rgb(255,0,0)' : 'rgb(0,255,0)';
+                  window.__results = results;
+                });
+              }
+            };
+            </script></body></html>
+            """.Replace("__TARGET__", targetExpression, StringComparison.Ordinal);
 
     private async Task<(bool Reached, int Requests)> RunNetworkPage(Func<int, string> target)
     {
@@ -135,7 +136,19 @@ public class HtmlIsolationTests
         // origin, so a green box means that nothing reached the server and not that the page could not look.
         string folder = Path.Combine(_work, "own");
         Directory.CreateDirectory(folder);
-        foreach (string name in new[] { "fetch", "fetch-cors", "xhr", "img.png", "script.js", "style.css", "frame.html", "events" })
+        foreach (
+            string name in new[]
+            {
+                "fetch",
+                "fetch-cors",
+                "xhr",
+                "img.png",
+                "script.js",
+                "style.css",
+                "frame.html",
+                "events",
+            }
+        )
         {
             File.WriteAllText(Path.Combine(folder, name), name == "frame.html" ? "<html></html>" : "x");
         }
@@ -152,11 +165,18 @@ public class HtmlIsolationTests
     public async Task Other_hosts_and_local_files_are_just_as_unreachable()
     {
         // The last two have the shape of a page's origin, and are not the origin of any page that is open.
-        foreach (string target in new[]
-                 {
-                     "https://example.com", "http://localhost:9", "file:///etc", "https://html-clip.invalid.example.com", "ftp://127.0.0.1:21",
-                     "https://html-clip.invalid", "https://hc-00000000000000000000000000000000.invalid",
-                 })
+        foreach (
+            string target in new[]
+            {
+                "https://example.com",
+                "http://localhost:9",
+                "file:///etc",
+                "https://html-clip.invalid.example.com",
+                "ftp://127.0.0.1:21",
+                "https://html-clip.invalid",
+                "https://hc-00000000000000000000000000000000.invalid",
+            }
+        )
         {
             string folder = Path.Combine(_work, "other-" + Guid.NewGuid().ToString("N")[..6]);
             Directory.CreateDirectory(folder);
@@ -191,7 +211,8 @@ public class HtmlIsolationTests
             })();
             window.__hf = { duration: 1, seek: function (t) { return done; } };
             </script></body></html>
-            """);
+            """
+        );
 
         await using HtmlPage first = await Open(folder);
         using HtmlPageFrame firstFrame = await first.RenderAsync(0);
@@ -239,15 +260,16 @@ public class HtmlIsolationTests
               paint('d', codes[3] !== 200);
             }); } };
             </script></body></html>
-            """);
+            """
+        );
 
         await using HtmlPage page = await Open(folder);
         using HtmlPageFrame frame = await page.RenderAsync(0);
 
-        FrameAssert.AssertPixel(frame, 30, 30, 0, 255, 0, 255);    // inside.txt was read
-        FrameAssert.AssertPixel(frame, 90, 30, 0, 255, 0, 255);    // ../secret.txt was not
-        FrameAssert.AssertPixel(frame, 150, 30, 0, 255, 0, 255);   // a link out of the folder was not followed
-        FrameAssert.AssertPixel(frame, 210, 30, 0, 255, 0, 255);   // file: URLs were not
+        FrameAssert.AssertPixel(frame, 30, 30, 0, 255, 0, 255); // inside.txt was read
+        FrameAssert.AssertPixel(frame, 90, 30, 0, 255, 0, 255); // ../secret.txt was not
+        FrameAssert.AssertPixel(frame, 150, 30, 0, 255, 0, 255); // a link out of the folder was not followed
+        FrameAssert.AssertPixel(frame, 210, 30, 0, 255, 0, 255); // file: URLs were not
     }
 
     // The ways to open a socket that no request filter and no name lookup stands in front of: peer connections name their
@@ -267,63 +289,67 @@ public class HtmlIsolationTests
         }
         """;
 
-    private const string WorkerReport = "postMessage([typeof self.RTCPeerConnection, typeof self.webkitRTCPeerConnection].join());";
+    private const string WorkerReport =
+        "postMessage([typeof self.RTCPeerConnection, typeof self.webkitRTCPeerConnection].join());";
 
-    private static string SocketChannelScript(string channel)
-        => channel switch
+    private static string SocketChannelScript(string channel) =>
+        channel switch
         {
             "webrtc" => IceServersScript + "try { connectPeer(window); } catch (e) {}",
 
             // A frame has a window of its own, and with it constructors of its own.
-            "webrtc-in-frames" => IceServersScript + """
-                var empty = document.createElement('iframe');
-                document.body.appendChild(empty);
-                try { connectPeer(empty.contentWindow); } catch (e) {}
-                var inline = document.createElement('iframe');
-                inline.srcdoc = '<script>' + connectPeer.toString() + ';var servers = ' + JSON.stringify(servers) + '; try { connectPeer(window); } catch (e) {}<\/script>';
-                document.body.appendChild(inline);
-                var own = document.createElement('iframe');
-                own.src = 'inner.html';
-                document.body.appendChild(own);
-                """,
+            "webrtc-in-frames" => IceServersScript
+                + """
+                    var empty = document.createElement('iframe');
+                    document.body.appendChild(empty);
+                    try { connectPeer(empty.contentWindow); } catch (e) {}
+                    var inline = document.createElement('iframe');
+                    inline.srcdoc = '<script>' + connectPeer.toString() + ';var servers = ' + JSON.stringify(servers) + '; try { connectPeer(window); } catch (e) {}<\/script>';
+                    document.body.appendChild(inline);
+                    var own = document.createElement('iframe');
+                    own.src = 'inner.html';
+                    document.body.appendChild(own);
+                    """,
 
             // The box is blue until both workers have run and said that they have no peer connection to open.
             // Frames of another origin than their parent's can be drawn by another process, which a script installed through
             // the page's own debugging session does not reach: a sandboxed one has an origin of its own, and so does data:.
-            "webrtc-in-isolated-frames" => IceServersScript + """
-                function frameWithScript(attributes, html) {
-                  var f = document.createElement('iframe');
-                  for (var name in attributes) f.setAttribute(name, attributes[name]);
-                  if (html !== null) f.srcdoc = html;
-                  document.body.appendChild(f);
-                }
-                var body = '<script>' + connectPeer.toString() + ';var servers = ' + JSON.stringify(servers) + '; try { connectPeer(window); } catch (e) {}<\/script>';
-                frameWithScript({ sandbox: 'allow-scripts' }, body);
-                frameWithScript({ sandbox: 'allow-scripts allow-same-origin' }, body);
-                frameWithScript({ sandbox: 'allow-scripts', src: 'inner.html' }, null);
-                var viaData = document.createElement('iframe');
-                viaData.src = 'data:text/html;base64,' + btoa(body);
-                document.body.appendChild(viaData);
-                var viaBlob = document.createElement('iframe');
-                viaBlob.setAttribute('sandbox', 'allow-scripts');
-                viaBlob.src = URL.createObjectURL(new Blob([body], { type: 'text/html' }));
-                document.body.appendChild(viaBlob);
-                """,
+            "webrtc-in-isolated-frames" => IceServersScript
+                + """
+                    function frameWithScript(attributes, html) {
+                      var f = document.createElement('iframe');
+                      for (var name in attributes) f.setAttribute(name, attributes[name]);
+                      if (html !== null) f.srcdoc = html;
+                      document.body.appendChild(f);
+                    }
+                    var body = '<script>' + connectPeer.toString() + ';var servers = ' + JSON.stringify(servers) + '; try { connectPeer(window); } catch (e) {}<\/script>';
+                    frameWithScript({ sandbox: 'allow-scripts' }, body);
+                    frameWithScript({ sandbox: 'allow-scripts allow-same-origin' }, body);
+                    frameWithScript({ sandbox: 'allow-scripts', src: 'inner.html' }, null);
+                    var viaData = document.createElement('iframe');
+                    viaData.src = 'data:text/html;base64,' + btoa(body);
+                    document.body.appendChild(viaData);
+                    var viaBlob = document.createElement('iframe');
+                    viaBlob.setAttribute('sandbox', 'allow-scripts');
+                    viaBlob.src = URL.createObjectURL(new Blob([body], { type: 'text/html' }));
+                    document.body.appendChild(viaBlob);
+                    """,
 
-            "webrtc-in-workers" => IceServersScript + """
-                document.getElementById('box').style.background = 'rgb(0,0,255)';
-                var code = 'var servers = ' + JSON.stringify(servers) + ';' + connectPeer.toString() + ' try { connectPeer(self); } catch (e) {} ' + WorkerReport;
-                var heard = 0, bare = true;
-                function onReport(e) {
-                  heard++;
-                  if (e.data !== 'undefined,undefined') bare = false;
-                  if (heard === 2) document.getElementById('box').style.background = bare ? 'rgb(0,255,0)' : 'rgb(255,0,0)';
-                }
-                var inline = new Worker(URL.createObjectURL(new Blob([code])));
-                inline.onmessage = onReport;
-                var file = new Worker('worker.js');
-                file.onmessage = onReport;
-                """.Replace("WorkerReport", "'" + WorkerReport + "'", StringComparison.Ordinal),
+            "webrtc-in-workers" => IceServersScript
+                + """
+                    document.getElementById('box').style.background = 'rgb(0,0,255)';
+                    var code = 'var servers = ' + JSON.stringify(servers) + ';' + connectPeer.toString() + ' try { connectPeer(self); } catch (e) {} ' + WorkerReport;
+                    var heard = 0, bare = true;
+                    function onReport(e) {
+                      heard++;
+                      if (e.data !== 'undefined,undefined') bare = false;
+                      if (heard === 2) document.getElementById('box').style.background = bare ? 'rgb(0,255,0)' : 'rgb(255,0,0)';
+                    }
+                    var inline = new Worker(URL.createObjectURL(new Blob([code])));
+                    inline.onmessage = onReport;
+                    var file = new Worker('worker.js');
+                    file.onmessage = onReport;
+                    """.Replace("WorkerReport", "'" + WorkerReport + "'", StringComparison.Ordinal),
 
             "preconnect" => """
                 ['preconnect', 'dns-prefetch', 'prefetch', 'prerender', 'modulepreload'].forEach(function (rel) {
@@ -403,10 +429,15 @@ public class HtmlIsolationTests
         const string peer = "try { connectPeer(self); } catch (e) {}";
         File.WriteAllText(
             Path.Combine(folder, "inner.html"),
-            "<!doctype html><html><body><script>" + IceServersScript.Replace("__PORT__", portText, StringComparison.Ordinal) + peer + "</script></body></html>");
+            "<!doctype html><html><body><script>"
+                + IceServersScript.Replace("__PORT__", portText, StringComparison.Ordinal)
+                + peer
+                + "</script></body></html>"
+        );
         File.WriteAllText(
             Path.Combine(folder, "worker.js"),
-            IceServersScript.Replace("__PORT__", portText, StringComparison.Ordinal) + peer + WorkerReport);
+            IceServersScript.Replace("__PORT__", portText, StringComparison.Ordinal) + peer + WorkerReport
+        );
         File.WriteAllText(
             Path.Combine(folder, "index.html"),
             """
@@ -416,7 +447,8 @@ public class HtmlIsolationTests
             __ATTEMPT__
             window.__hf = { duration: 1, seek: function (t) { return finished; } };
             </script></body></html>
-            """.Replace("__ATTEMPT__", attemptScript, StringComparison.Ordinal));
+            """.Replace("__ATTEMPT__", attemptScript, StringComparison.Ordinal)
+        );
 
         await using HtmlPage page = await Open(folder);
         using HtmlPageFrame frame = await page.RenderAsync(0);
@@ -439,18 +471,35 @@ public class HtmlIsolationTests
         await using HtmlPage page = await Open(CefTestEnvironment.PageFolder("seek-box"));
         int workerPid = _process.ProcessId;
         string ps = Run("/bin/ps", "-ww", "-A", "-o", "pid=,ppid=,command=");
-        int[] renderers = [.. ps.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => line.TrimStart().Split(' ', 3, StringSplitOptions.RemoveEmptyEntries))
-            .Where(parts => parts.Length == 3 && int.Parse(parts[1]) == workerPid && parts[2].Contains("--type=renderer"))
-            .Select(parts => int.Parse(parts[0]))];
+        int[] renderers =
+        [
+            .. ps.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.TrimStart().Split(' ', 3, StringSplitOptions.RemoveEmptyEntries))
+                .Where(parts =>
+                    parts.Length == 3 && int.Parse(parts[1]) == workerPid && parts[2].Contains("--type=renderer")
+                )
+                .Select(parts => int.Parse(parts[0])),
+        ];
 
         Assert.That(renderers, Is.Not.Empty, "a renderer process of the page");
         foreach (int pid in renderers)
         {
             // sandbox_check answers 0 when the process may do what is asked.
-            Assert.That(SandboxCheck(pid, "file-read-data", "/etc/hosts"), Is.Not.EqualTo(0), "the renderer must not read /etc/hosts");
-            Assert.That(SandboxCheck(pid, "file-write-create", Path.Combine(Path.GetTempPath(), "bt-sandbox-probe")), Is.Not.EqualTo(0), "the renderer must not create files");
-            Assert.That(SandboxCheck(pid, "network-outbound", null), Is.Not.EqualTo(0), "the renderer must not open connections");
+            Assert.That(
+                SandboxCheck(pid, "file-read-data", "/etc/hosts"),
+                Is.Not.EqualTo(0),
+                "the renderer must not read /etc/hosts"
+            );
+            Assert.That(
+                SandboxCheck(pid, "file-write-create", Path.Combine(Path.GetTempPath(), "bt-sandbox-probe")),
+                Is.Not.EqualTo(0),
+                "the renderer must not create files"
+            );
+            Assert.That(
+                SandboxCheck(pid, "network-outbound", null),
+                Is.Not.EqualTo(0),
+                "the renderer must not open connections"
+            );
         }
 
         // The worker itself is not sandboxed, which shows that the check can tell the two apart.
@@ -484,16 +533,32 @@ public class HtmlIsolationTests
     // eight registers, so the call pads the registers.
     [DllImport("/usr/lib/libSystem.B.dylib", EntryPoint = "sandbox_check")]
     private static extern int SandboxCheckArm64(
-        int pid, [MarshalAs(UnmanagedType.LPUTF8Str)] string operation, int type, nint r3, nint r4, nint r5, nint r6, nint r7,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string? path);
+        int pid,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string operation,
+        int type,
+        nint r3,
+        nint r4,
+        nint r5,
+        nint r6,
+        nint r7,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string? path
+    );
 
     [DllImport("/usr/lib/libSystem.B.dylib", EntryPoint = "sandbox_check")]
     private static extern int SandboxCheckX64(
-        int pid, [MarshalAs(UnmanagedType.LPUTF8Str)] string operation, int type, [MarshalAs(UnmanagedType.LPUTF8Str)] string? path);
+        int pid,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string operation,
+        int type,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string? path
+    );
 
     // A port that is free for TCP is not always free for UDP: Windows keeps ranges of either apart for itself. The listeners
     // that did not fit stay open until one does, so that the system gives a different port every time.
-    private static (System.Net.Sockets.TcpListener Tcp, System.Net.Sockets.UdpClient Udp, int Port) BindTcpAndUdpOnOnePort()
+    private static (
+        System.Net.Sockets.TcpListener Tcp,
+        System.Net.Sockets.UdpClient Udp,
+        int Port
+    ) BindTcpAndUdpOnOnePort()
     {
         var rejected = new List<System.Net.Sockets.TcpListener>();
         try

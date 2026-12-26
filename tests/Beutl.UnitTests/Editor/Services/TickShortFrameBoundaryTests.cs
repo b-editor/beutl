@@ -23,7 +23,11 @@ public sealed class TickShortFrameBoundaryTests
     {
         using var harness = Open(rateText, out Rational rate);
         Element clip = AddTickShort(harness, 0, 2, rate);
-        var service = new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        var service = new ElementStructureService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
 
         service.Split(harness.Scene, [clip], MediaTime.FromFrames(2, rate));
         int afterCutAtEnd = harness.Scene.Children.Count;
@@ -45,7 +49,11 @@ public sealed class TickShortFrameBoundaryTests
         Element slideFront = AddTickShort(harness, 0, 1, rate, zIndex: 1);
         Element slideMiddle = AddTickShort(harness, 1, 1, rate, zIndex: 1);
         Element slideBack = AddTickShort(harness, 2, 2, rate, zIndex: 1);
-        var service = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
+        var service = new ElementResizeService(
+            harness.History,
+            new Beutl.Configuration.EditorConfig(),
+            new DecoderRegistry(new())
+        );
         MediaTime frame = MediaTime.FromFrames(1, rate);
 
         bool rolled = service.Roll(harness.Scene, [new ElementTrimPair(rollFront, rollBack)], frame);
@@ -79,11 +87,27 @@ public sealed class TickShortFrameBoundaryTests
         var shape = new RectShape();
         element.AddObject(shape);
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = TickShort(MediaTime.FromFrames(1, rate)) }, Value = { Value = 1 } });
-        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = TickShort(MediaTime.FromFrames(2, rate)) }, Value = { Value = 2 } });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = TickShort(MediaTime.FromFrames(1, rate)) },
+                Value = { Value = 1 },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = TickShort(MediaTime.FromFrames(2, rate)) },
+                Value = { Value = 2 },
+            }
+        );
         shape.Width.SetKeyFrameAnimation(animation);
 
-        MediaTime? previous = KeyFrameNavigationHelper.FindAdjacentKeyFrame([element], MediaTime.FromFrames(2, rate), forward: false);
+        MediaTime? previous = KeyFrameNavigationHelper.FindAdjacentKeyFrame(
+            [element],
+            MediaTime.FromFrames(2, rate),
+            forward: false
+        );
 
         Assert.That(previous, Is.EqualTo(MediaTime.FromFrames(1, rate)));
     }
@@ -96,7 +120,9 @@ public sealed class TickShortFrameBoundaryTests
         AddTickShort(harness, 4, 2, rate);
 
         SceneGap? gap = harness.Scene.FindNextGap(
-            MediaTime.FromFrames(2, rate), new TimeRange(MediaTime.Zero, MediaTime.FromFrames(30, rate)));
+            MediaTime.FromFrames(2, rate),
+            new TimeRange(MediaTime.Zero, MediaTime.FromFrames(30, rate))
+        );
 
         Assert.That(gap?.Range.Start.ToFrame(rate, MidpointRounding.AwayFromZero), Is.EqualTo(2));
     }
@@ -110,7 +136,13 @@ public sealed class TickShortFrameBoundaryTests
     }
 
     // A clip from frame to frame + count with both ends a little short of their frames.
-    private static Element AddTickShort(SceneHistoryHarness harness, int frame, int count, Rational rate, int zIndex = 0)
+    private static Element AddTickShort(
+        SceneHistoryHarness harness,
+        int frame,
+        int count,
+        Rational rate,
+        int zIndex = 0
+    )
     {
         MediaTime start = TickShort(MediaTime.FromFrames(frame, rate));
         MediaTime end = TickShort(MediaTime.FromFrames(frame + count, rate));

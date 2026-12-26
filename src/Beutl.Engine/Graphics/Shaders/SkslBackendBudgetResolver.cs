@@ -31,8 +31,8 @@ internal static class SkslBackendBudgetResolver
     /// </summary>
     public static SkslBackendBudget SpirvVulkan => s_spirvVulkan;
 
-    public static SkslBackendBudget Resolve(GRBackend? backend)
-        => backend switch
+    public static SkslBackendBudget Resolve(GRBackend? backend) =>
+        backend switch
         {
             GRBackend.Vulkan => s_vulkan,
             GRBackend.Metal => s_metal,
@@ -43,18 +43,12 @@ internal static class SkslBackendBudgetResolver
     {
         // Supported GL, D3D, Vulkan, and Metal families guarantee at least 16 fragment samplers.
         // Reserve four for Skia's surrounding paint, blend, coverage, and clip program.
-        int maxSamplers = capabilityClass == SkslBackendCapabilityClass.SpirvVulkan
-            ? 1
-            : 12;
+        int maxSamplers = capabilityClass == SkslBackendCapabilityClass.SpirvVulkan ? 1 : 12;
 
-        int maxStages = capabilityClass == SkslBackendCapabilityClass.SpirvVulkan
-            ? 1
-            : MaxStages;
+        int maxStages = capabilityClass == SkslBackendCapabilityClass.SpirvVulkan ? 1 : MaxStages;
         // Vulkan guarantees 128 push-constant bytes. The native source mapping reserves one vec4, leaving seven
         // vec4 slots for description uniforms without relying on a larger device-specific limit.
-        int maxUniformVectors = capabilityClass == SkslBackendCapabilityClass.SpirvVulkan
-            ? 7
-            : MaxUniformVectors;
+        int maxUniformVectors = capabilityClass == SkslBackendCapabilityClass.SpirvVulkan ? 7 : MaxUniformVectors;
 
         return new SkslBackendBudget(
             capabilityClass,
@@ -62,6 +56,7 @@ internal static class SkslBackendBudgetResolver
             maxUniformVectors,
             maxSamplers,
             MaxSourceBytes,
-            MaxProgramTokens);
+            MaxProgramTokens
+        );
     }
 }

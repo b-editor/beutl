@@ -19,24 +19,26 @@ internal static class AgentTime
     internal static bool TryParseSeconds(string? text, out double seconds)
     {
         seconds = 0;
-        return text is not null
-               && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds);
+        return text is not null && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds);
     }
 
     // Seconds as the TimeSpan that "00:00:00.57" is for 0.57: the nearest tick, where a cast would take the tick below when
     // the product falls just short of it. A time past what a TimeSpan reaches is none, as are NaN and the infinities.
     internal static bool TryFromSeconds(double seconds, out TimeSpan value)
     {
-        if (!double.IsFinite(seconds)
+        if (
+            !double.IsFinite(seconds)
             || seconds < TimeSpan.MinValue.TotalSeconds
-            || seconds > TimeSpan.MaxValue.TotalSeconds)
+            || seconds > TimeSpan.MaxValue.TotalSeconds
+        )
         {
             value = default;
             return false;
         }
 
         double ticks = Math.Round(seconds * TimeSpan.TicksPerSecond, MidpointRounding.AwayFromZero);
-        value = ticks >= long.MaxValue ? TimeSpan.MaxValue
+        value =
+            ticks >= long.MaxValue ? TimeSpan.MaxValue
             : ticks <= long.MinValue ? TimeSpan.MinValue
             : TimeSpan.FromTicks((long)ticks);
         return true;

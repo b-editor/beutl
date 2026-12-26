@@ -40,13 +40,16 @@ public sealed class RendererDisposalFailureTests
         var allocationFailure = new InvalidOperationException("output allocation failed");
         Mock<IGraphicsContext> context = CreateContext(owners);
         int viewportTextures = 0;
-        context.Setup(c => c.CreateTexture2D(32, 32, It.IsAny<TextureFormat>()))
-            .Returns((int width, int height, TextureFormat format) =>
-            {
-                if (++viewportTextures == 8)
-                    throw allocationFailure;
-                return CreateTexture(owners, width, height, format);
-            });
+        context
+            .Setup(c => c.CreateTexture2D(32, 32, It.IsAny<TextureFormat>()))
+            .Returns(
+                (int width, int height, TextureFormat format) =>
+                {
+                    if (++viewportTextures == 8)
+                        throw allocationFailure;
+                    return CreateTexture(owners, width, height, format);
+                }
+            );
         var renderer = new Renderer3D(context.Object);
         // The compiler remains renderer-owned after an initialization failure.
         Owner compiler = owners.Single(o => o.Kind == nameof(IShaderCompiler));
@@ -81,43 +84,85 @@ public sealed class RendererDisposalFailureTests
 
     private static readonly AsyncLocal<bool> s_failNewOwners = new();
 
-    private static Exception[] Flatten(Exception? failure) => failure switch
-    {
-        AggregateException aggregate => aggregate.Flatten().InnerExceptions.ToArray(),
-        null => [],
-        _ => [failure]
-    };
+    private static Exception[] Flatten(Exception? failure) =>
+        failure switch
+        {
+            AggregateException aggregate => aggregate.Flatten().InnerExceptions.ToArray(),
+            null => [],
+            _ => [failure],
+        };
 
     private static Mock<IGraphicsContext> CreateContext(List<Owner> owners)
     {
         var context = new Mock<IGraphicsContext> { DefaultValue = DefaultValue.Mock };
         var compiler = CreateOwned<IShaderCompiler>(owners);
-        compiler.Setup(c => c.CompileToSpirv(It.IsAny<string>(), It.IsAny<ShaderStage>(), It.IsAny<string>()))
+        compiler
+            .Setup(c => c.CompileToSpirv(It.IsAny<string>(), It.IsAny<ShaderStage>(), It.IsAny<string>()))
             .Returns(new byte[] { 1, 2, 3, 4 });
         context.Setup(c => c.CreateShaderCompiler()).Returns(compiler.Object);
-        context.Setup(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()))
+        context
+            .Setup(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()))
             .Returns((int width, int height, TextureFormat format) => CreateTexture(owners, width, height, format));
-        context.Setup(c => c.CreateTextureArray(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>()))
+        context
+            .Setup(c =>
+                c.CreateTextureArray(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>())
+            )
             .Returns(() => CreateOwned<ITextureArray>(owners).Object);
-        context.Setup(c => c.CreateTextureCubeArray(It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>()))
+        context
+            .Setup(c => c.CreateTextureCubeArray(It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>()))
             .Returns(() => CreateOwned<ITextureCubeArray>(owners).Object);
-        context.Setup(c => c.CreateTextureCube(It.IsAny<int>(), It.IsAny<TextureFormat>()))
+        context
+            .Setup(c => c.CreateTextureCube(It.IsAny<int>(), It.IsAny<TextureFormat>()))
             .Returns(() => CreateOwned<ITextureCube>(owners).Object);
-        context.Setup(c => c.CreateBuffer(It.IsAny<ulong>(), It.IsAny<BufferUsage>(), It.IsAny<MemoryProperty>()))
-            .Returns((ulong size, BufferUsage _, MemoryProperty _) => new OwnedBuffer(size, AddOwner(owners, nameof(IBuffer))));
-        context.Setup(c => c.CreateRenderPass3D(It.IsAny<IReadOnlyList<TextureFormat>>(), It.IsAny<TextureFormat?>(),
-                It.IsAny<AttachmentLoadOp>(), It.IsAny<AttachmentLoadOp>()))
+        context
+            .Setup(c => c.CreateBuffer(It.IsAny<ulong>(), It.IsAny<BufferUsage>(), It.IsAny<MemoryProperty>()))
+            .Returns(
+                (ulong size, BufferUsage _, MemoryProperty _) =>
+                    new OwnedBuffer(size, AddOwner(owners, nameof(IBuffer)))
+            );
+        context
+            .Setup(c =>
+                c.CreateRenderPass3D(
+                    It.IsAny<IReadOnlyList<TextureFormat>>(),
+                    It.IsAny<TextureFormat?>(),
+                    It.IsAny<AttachmentLoadOp>(),
+                    It.IsAny<AttachmentLoadOp>()
+                )
+            )
             .Returns(() => CreateOwned<IRenderPass3D>(owners).Object);
-        context.Setup(c => c.CreateFramebuffer3D(It.IsAny<IRenderPass3D>(), It.IsAny<IReadOnlyList<ITexture2D>>(),
-                It.IsAny<ITexture2D?>()))
+        context
+            .Setup(c =>
+                c.CreateFramebuffer3D(
+                    It.IsAny<IRenderPass3D>(),
+                    It.IsAny<IReadOnlyList<ITexture2D>>(),
+                    It.IsAny<ITexture2D?>()
+                )
+            )
             .Returns(() => CreateOwned<IFramebuffer3D>(owners).Object);
-        context.Setup(c => c.CreatePipeline3D(It.IsAny<IRenderPass3D>(), It.IsAny<byte[]>(), It.IsAny<byte[]>(),
-                It.IsAny<DescriptorBinding[]>(), It.IsAny<VertexInputDescription>(), It.IsAny<PipelineOptions?>()))
+        context
+            .Setup(c =>
+                c.CreatePipeline3D(
+                    It.IsAny<IRenderPass3D>(),
+                    It.IsAny<byte[]>(),
+                    It.IsAny<byte[]>(),
+                    It.IsAny<DescriptorBinding[]>(),
+                    It.IsAny<VertexInputDescription>(),
+                    It.IsAny<PipelineOptions?>()
+                )
+            )
             .Returns(() => CreateOwned<IPipeline3D>(owners).Object);
-        context.Setup(c => c.CreateDescriptorSet(It.IsAny<IPipeline3D>(), It.IsAny<DescriptorPoolSize[]>()))
+        context
+            .Setup(c => c.CreateDescriptorSet(It.IsAny<IPipeline3D>(), It.IsAny<DescriptorPoolSize[]>()))
             .Returns(() => CreateOwned<IDescriptorSet>(owners).Object);
-        context.Setup(c => c.CreateSampler(It.IsAny<SamplerFilter>(), It.IsAny<SamplerFilter>(),
-                It.IsAny<SamplerAddressMode>(), It.IsAny<SamplerAddressMode>()))
+        context
+            .Setup(c =>
+                c.CreateSampler(
+                    It.IsAny<SamplerFilter>(),
+                    It.IsAny<SamplerFilter>(),
+                    It.IsAny<SamplerAddressMode>(),
+                    It.IsAny<SamplerAddressMode>()
+                )
+            )
             .Returns(() => CreateOwned<ISampler>(owners).Object);
         return context;
     }
@@ -131,7 +176,8 @@ public sealed class RendererDisposalFailureTests
         return texture.Object;
     }
 
-    private static Mock<T> CreateOwned<T>(List<Owner> owners) where T : class
+    private static Mock<T> CreateOwned<T>(List<Owner> owners)
+        where T : class
     {
         Owner owner = AddOwner(owners, typeof(T).Name);
         var mock = new Mock<T> { DefaultValue = DefaultValue.Mock };
@@ -152,6 +198,7 @@ public sealed class RendererDisposalFailureTests
         public int Attempts { get; private set; }
         public bool FailOnDispose { get; set; }
         public Exception? Failure { get; set; }
+
         public void Dispose()
         {
             Attempts++;
@@ -165,9 +212,14 @@ public sealed class RendererDisposalFailureTests
     private sealed class OwnedBuffer(ulong size, Owner owner) : IBuffer
     {
         public ulong Size => size;
-        public void Upload<T>(ReadOnlySpan<T> data) where T : unmanaged { }
+
+        public void Upload<T>(ReadOnlySpan<T> data)
+            where T : unmanaged { }
+
         public IntPtr Map() => IntPtr.Zero;
+
         public void Unmap() { }
+
         public void Dispose() => owner.Dispose();
     }
 }

@@ -17,8 +17,7 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
 {
     private static readonly Rect s_bounds = new(0, 0, 24, 16);
 
-    private const string NativeIdentitySource =
-        """
+    private const string NativeIdentitySource = """
         #version 450
         layout(set = 0, binding = 0) uniform sampler2D src;
         layout(push_constant) uniform PushConstants { ivec4 sourceTexelOffset; } constants;
@@ -34,7 +33,8 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
     private static readonly ShaderDescription s_nativeIdentity = ShaderDescription.CurrentPixel(
         new SkslSource("half4 apply(half4 color) { return color; }", ShaderDescriptionKind.CurrentPixel),
         new SpirvShaderLowering(NativeIdentitySource, []),
-        bindings: null);
+        bindings: null
+    );
 
     [Test]
     public void ShaderCompiler_ReusesProcessLifetimeApiAfterInstanceDispose()
@@ -57,10 +57,16 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
         GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            (ushort[] expected, RenderExecutionStatistics expectedStatistics) =
-                Render(ShaderBackendPreference.Sksl, BuiltInColorFilterShader.LumaColor(), outputScale);
-            (ushort[] actual, RenderExecutionStatistics actualStatistics) =
-                Render(ShaderBackendPreference.Auto, BuiltInColorFilterShader.LumaColor(), outputScale);
+            (ushort[] expected, RenderExecutionStatistics expectedStatistics) = Render(
+                ShaderBackendPreference.Sksl,
+                BuiltInColorFilterShader.LumaColor(),
+                outputScale
+            );
+            (ushort[] actual, RenderExecutionStatistics actualStatistics) = Render(
+                ShaderBackendPreference.Auto,
+                BuiltInColorFilterShader.LumaColor(),
+                outputScale
+            );
 
             Assert.Multiple(() =>
             {
@@ -69,7 +75,8 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
                 Assert.That(actual, Is.EqualTo(expected));
                 Assert.That(
                     actual.Select(static value => (float)BitConverter.UInt16BitsToHalf(value)),
-                    Has.All.Matches<float>(float.IsFinite));
+                    Has.All.Matches<float>(float.IsFinite)
+                );
                 Assert.That(expected, Has.Some.Not.Zero, "the comparison must not be vacuous");
             });
         });
@@ -82,12 +89,11 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
         GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            (ushort[] expected, _) = Render(
-                ShaderBackendPreference.Sksl,
-                s_nativeIdentity);
+            (ushort[] expected, _) = Render(ShaderBackendPreference.Sksl, s_nativeIdentity);
             (ushort[] actual, RenderExecutionStatistics statistics) = Render(
                 ShaderBackendPreference.Spirv,
-                s_nativeIdentity);
+                s_nativeIdentity
+            );
 
             Assert.Multiple(() =>
             {
@@ -109,14 +115,16 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
             (_, RenderExecutionStatistics statistics) = Render(
                 ShaderBackendPreference.Auto,
                 s_nativeIdentity,
-                commandEvents: events);
+                commandEvents: events
+            );
 
             Assert.Multiple(() =>
             {
                 Assert.That(statistics.SpirvShaderRunExecutions, Is.EqualTo(1));
                 Assert.That(
                     events.Count(static item => item == VulkanCommandPoolEvent.Submission),
-                    Is.GreaterThanOrEqualTo(1));
+                    Is.GreaterThanOrEqualTo(1)
+                );
             });
         });
     }
@@ -131,11 +139,13 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
             (ushort[] expected, _) = Render(
                 ShaderBackendPreference.Sksl,
                 s_nativeIdentity,
-                requestedRegion: requestedRegion);
+                requestedRegion: requestedRegion
+            );
             (ushort[] actual, RenderExecutionStatistics statistics) = Render(
                 ShaderBackendPreference.Auto,
                 s_nativeIdentity,
-                requestedRegion: requestedRegion);
+                requestedRegion: requestedRegion
+            );
 
             Assert.Multiple(() =>
             {
@@ -152,23 +162,22 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
             var description = ShaderDescription.CurrentPixel(
-                new SkslSource(
-                    "half4 apply(half4 color) { return color; }",
-                    ShaderDescriptionKind.CurrentPixel),
+                new SkslSource("half4 apply(half4 color) { return color; }", ShaderDescriptionKind.CurrentPixel),
                 new SpirvShaderLowering("#version 450\nthis is not valid GLSL", []),
-                bindings: null);
-            (ushort[] expected, _) = Render(
-                ShaderBackendPreference.Sksl,
-                description);
+                bindings: null
+            );
+            (ushort[] expected, _) = Render(ShaderBackendPreference.Sksl, description);
             using ProgramCache<GLSLFilterPipeline> cache = SpirvShaderProgramCache.Create();
             (ushort[] actual, RenderExecutionStatistics statistics) = Render(
                 ShaderBackendPreference.Auto,
                 description,
-                spirvProgramCache: cache);
+                spirvProgramCache: cache
+            );
             (ushort[] retried, RenderExecutionStatistics retryStatistics) = Render(
                 ShaderBackendPreference.Auto,
                 description,
-                spirvProgramCache: cache);
+                spirvProgramCache: cache
+            );
 
             Assert.Multiple(() =>
             {
@@ -192,9 +201,7 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
         {
             using Brush.Resource gradient = CreateGradient();
             using var source = new RectangleRenderNode(s_bounds, gradient, pen: null);
-            using var root = new MaterializedShaderNode(
-                source,
-                s_nativeIdentity);
+            using var root = new MaterializedShaderNode(source, s_nativeIdentity);
             using var renderer = new RenderNodeRenderer(
                 root,
                 new RenderNodeRenderRequest
@@ -204,7 +211,10 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
                     OutputScale = 1,
                     MaxWorkingScale = 1,
                     CacheOptions = RenderCacheOptions.Disabled,
-                }, targetFactory: null, programCaches: RenderProgramCaches.Create());
+                },
+                targetFactory: null,
+                programCaches: RenderProgramCaches.Create()
+            );
 
             using RenderNodeRasterization cold = renderer.Rasterize();
             ProgramCacheStatistics coldCache = renderer.ProgramCacheStatistics;
@@ -236,7 +246,8 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
         float outputScale = 1,
         Rect? requestedRegion = null,
         ProgramCache<GLSLFilterPipeline>? spirvProgramCache = null,
-        ICollection<VulkanCommandPoolEvent>? commandEvents = null)
+        ICollection<VulkanCommandPoolEvent>? commandEvents = null
+    )
     {
         using Brush.Resource gradient = CreateGradient();
         using var source = new RectangleRenderNode(s_bounds, gradient, pen: null);
@@ -253,8 +264,10 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
             createExecutor: targets => new RenderRequestExecutor(
                 targets,
                 spirvProgramCache: spirvProgramCache,
-                shaderBackendPreference: backendPreference),
-            observeExecution: commandEvents is null ? null : () => VulkanCommandPool.Observe(commandEvents.Add));
+                shaderBackendPreference: backendPreference
+            ),
+            observeExecution: commandEvents is null ? null : () => VulkanCommandPool.Observe(commandEvents.Add)
+        );
     }
 
     private static Brush.Resource CreateGradient()
@@ -267,23 +280,22 @@ public sealed class ShaderDescriptionSpirvEquivalenceTests
         return (Brush.Resource)gradient.ToResource(CompositionContext.Default);
     }
 
-    private static CompiledRenderRequest Compile(
-        RenderNode root,
-        float outputScale,
-        Rect? requestedRegion)
-        => Graphics3DTestHelpers.Compile(root, new RenderRequestOptions(
-            RenderIntent.Preview,
-            RenderRequestPurpose.Frame,
-            targetDomain: s_bounds,
-            requestedRegion: requestedRegion,
-            outputScale: outputScale,
-            maxWorkingScale: outputScale,
-            cachePolicy: RenderCacheOptions.Disabled,
-            fusionMode: FusionMode.Enabled));
+    private static CompiledRenderRequest Compile(RenderNode root, float outputScale, Rect? requestedRegion) =>
+        Graphics3DTestHelpers.Compile(
+            root,
+            new RenderRequestOptions(
+                RenderIntent.Preview,
+                RenderRequestPurpose.Frame,
+                targetDomain: s_bounds,
+                requestedRegion: requestedRegion,
+                outputScale: outputScale,
+                maxWorkingScale: outputScale,
+                cachePolicy: RenderCacheOptions.Disabled,
+                fusionMode: FusionMode.Enabled
+            )
+        );
 
-    private sealed class MaterializedShaderNode(
-        RenderNode source,
-        ShaderDescription description) : RenderNode
+    private sealed class MaterializedShaderNode(RenderNode source, ShaderDescription description) : RenderNode
     {
         private readonly ShaderDescription _description = description;
 

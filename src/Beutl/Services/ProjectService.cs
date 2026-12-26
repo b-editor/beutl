@@ -25,6 +25,7 @@ public sealed partial class ProjectService : IDisposable
 
     private readonly ReadOnlyReactivePropertySlim<bool> _isOpened;
     private readonly ILogger _logger = Log.CreateLogger<ProjectService>();
+
     // Dismisses the notices about the open project once it closes.
     private CancellationTokenSource? _projectNoticeDismissal;
 
@@ -46,11 +47,11 @@ public sealed partial class ProjectService : IDisposable
         }
     }
 
-    private Beutl.Serialization.SharedMediaFolders CurrentSharedMediaFolders
-        => _sharedMediaFolders?.Current ?? Beutl.Serialization.SharedMediaFolders.Default;
+    private Beutl.Serialization.SharedMediaFolders CurrentSharedMediaFolders =>
+        _sharedMediaFolders?.Current ?? Beutl.Serialization.SharedMediaFolders.Default;
 
-    private Beutl.Serialization.SharedMediaFolders.Scope OpenSharedMediaFoldersScope()
-        => Beutl.Serialization.SharedMediaFolders.Use(CurrentSharedMediaFolders);
+    private Beutl.Serialization.SharedMediaFolders.Scope OpenSharedMediaFoldersScope() =>
+        Beutl.Serialization.SharedMediaFolders.Use(CurrentSharedMediaFolders);
 
     // Loaded references are moved on the UI thread, where the sessions and editors live.
     private void OnSharedMediaFoldersChanged(object? sender, SharedMediaFoldersChangedEventArgs e)
@@ -61,7 +62,8 @@ public sealed partial class ProjectService : IDisposable
             return;
         }
 
-        if (_sharedMediaFoldersDisposed) return;
+        if (_sharedMediaFoldersDisposed)
+            return;
         // A change of the remotes alone, which the service learns after the locations, moves no media.
         bool moved = !SameLocations(e.Previous, e.Current);
         foreach (ProjectSession session in Sessions.Sessions.ToArray())
@@ -87,7 +89,8 @@ public sealed partial class ProjectService : IDisposable
 
             foreach (EditViewModel editor in editors)
             {
-                if (editor.IsDisposingOrDisposed) continue;
+                if (editor.IsDisposingOrDisposed)
+                    continue;
                 ((Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost)editor).ClearRenderCaches();
                 editor.NotifyMissingMedia();
             }
@@ -106,7 +109,8 @@ public sealed partial class ProjectService : IDisposable
             return;
         }
 
-        if (_sharedMediaFoldersDisposed) return;
+        if (_sharedMediaFoldersDisposed)
+            return;
         foreach (ProjectSession session in Sessions.Sessions.ToArray())
         {
             Project project = session.Project;
@@ -123,19 +127,27 @@ public sealed partial class ProjectService : IDisposable
 
             foreach (EditViewModel editor in editors)
             {
-                if (editor.IsDisposingOrDisposed) continue;
+                if (editor.IsDisposingOrDisposed)
+                    continue;
                 ((Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost)editor).ClearRenderCaches();
                 editor.NotifyMissingMedia();
             }
         }
     }
 
-    private EditViewModel[] EditorsOf(ProjectSession session, Project project)
-        => _editorService is { } editorService
-            ? [.. editorService.WorkspaceFor(session).TabItems
-                .Select(item => item.Context.Value).OfType<EditViewModel>()
-                .Where(editor => !editor.IsDisposingOrDisposed
-                    && ReferenceEquals(editor.Scene.FindHierarchicalParent<Project>(), project))]
+    private EditViewModel[] EditorsOf(ProjectSession session, Project project) =>
+        _editorService is { } editorService
+            ?
+            [
+                .. editorService
+                    .WorkspaceFor(session)
+                    .TabItems.Select(item => item.Context.Value)
+                    .OfType<EditViewModel>()
+                    .Where(editor =>
+                        !editor.IsDisposingOrDisposed
+                        && ReferenceEquals(editor.Scene.FindHierarchicalParent<Project>(), project)
+                    ),
+            ]
             : [];
 
     // This computer's folder wins over the remote the project lists. Tell the user once for each folder of a project
@@ -149,29 +161,35 @@ public sealed partial class ProjectService : IDisposable
             string? remote = project.SharedMediaFolders.GetRemote(name);
             if (remote is null || string.Equals(remote, listed, StringComparison.Ordinal))
                 continue;
-            if (_editorService is not null
-                && !_editorService.TryClaimSharedMediaFolderRemoteMismatch(project, name))
+            if (_editorService is not null && !_editorService.TryClaimSharedMediaFolderRemoteMismatch(project, name))
                 continue;
 
             _notifications.ShowWarning(
                 Strings.SharedMediaFolder,
-                string.Format(MissingMediaStrings.RemoteMismatch, name, remote, listed));
+                string.Format(MissingMediaStrings.RemoteMismatch, name, remote, listed)
+            );
         }
     }
 
     private static bool SameLocations(
-        Beutl.Serialization.SharedMediaFolders left, Beutl.Serialization.SharedMediaFolders right)
+        Beutl.Serialization.SharedMediaFolders left,
+        Beutl.Serialization.SharedMediaFolders right
+    )
     {
-        if (!string.Equals(left.DefaultRoot, right.DefaultRoot, StringComparison.Ordinal)
-            || left.Locations.Count != right.Locations.Count)
+        if (
+            !string.Equals(left.DefaultRoot, right.DefaultRoot, StringComparison.Ordinal)
+            || left.Locations.Count != right.Locations.Count
+        )
         {
             return false;
         }
 
         foreach ((string name, string location) in left.Locations)
         {
-            if (!right.Locations.TryGetValue(name, out string? other)
-                || !string.Equals(location, other, StringComparison.Ordinal))
+            if (
+                !right.Locations.TryGetValue(name, out string? other)
+                || !string.Equals(location, other, StringComparison.Ordinal)
+            )
             {
                 return false;
             }
@@ -182,7 +200,8 @@ public sealed partial class ProjectService : IDisposable
 
     public void Dispose()
     {
-        if (_sharedMediaFoldersDisposed) return;
+        if (_sharedMediaFoldersDisposed)
+            return;
         _sharedMediaFoldersDisposed = true;
         if (_sharedMediaFolders is not null)
         {
@@ -198,20 +217,27 @@ public sealed partial class ProjectService : IDisposable
     public Media.FontManager? ProjectFonts => Sessions.ActiveSession.Value?.ProjectFonts;
 
     // The fonts the scenes of a project resolve: the fork of its session while it is loaded, else the host's.
-    internal Media.FontManager GetFonts(Project? project)
-        => project is not null && Sessions.Find(project) is { } session
-            ? session.ProjectFonts
-            : Fonts;
+    internal Media.FontManager GetFonts(Project? project) =>
+        project is not null && Sessions.Find(project) is { } session ? session.ProjectFonts : Fonts;
 
     // editorService holds the editors of the same projects.
-    internal ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications,
-        EditorService editorService) : this(configuration, fonts, notifications, editorService.Sessions)
+    internal ProjectService(
+        ViewConfig configuration,
+        Media.FontManager fonts,
+        INotificationService notifications,
+        EditorService editorService
+    )
+        : this(configuration, fonts, notifications, editorService.Sessions)
     {
         _editorService = editorService;
     }
 
-    internal ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications,
-        ProjectSessionRegistry sessions)
+    internal ProjectService(
+        ViewConfig configuration,
+        Media.FontManager fonts,
+        INotificationService notifications,
+        ProjectSessionRegistry sessions
+    )
     {
         _notifications = notifications;
         Fonts = fonts;
@@ -318,7 +344,8 @@ public sealed partial class ProjectService : IDisposable
                     file,
                     transition.Context,
                     activate: IsNewestOpenAttempt(attempt),
-                    showsOpening: true);
+                    showsOpening: true
+                );
                 RecordOpenOutcome(attempt, session);
                 failed = session is null;
                 return session;
@@ -347,7 +374,10 @@ public sealed partial class ProjectService : IDisposable
     // Loads the project at file without showing it, for work the user did not ask to look at, such as an agent's. The
     // project the editor shows stays shown, and the user's own open requests are left alone. A loaded session is returned as
     // it is. Null when the project could not be read, or another window has it or is opening it.
-    internal async Task<ProjectSession?> LoadSessionInBackgroundAsync(string file, CancellationToken cancellationToken = default)
+    internal async Task<ProjectSession?> LoadSessionInBackgroundAsync(
+        string file,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         if (Sessions.Find(file) is { } loaded)
@@ -360,9 +390,17 @@ public sealed partial class ProjectService : IDisposable
         var owner = new ProjectBackgroundLoad();
         while (true)
         {
-            await Sessions.Ledger.WaitForOthersAsync(reservation, readsFiles: Sessions.Find(file) is null, cancellationToken);
+            await Sessions.Ledger.WaitForOthersAsync(
+                reservation,
+                readsFiles: Sessions.Find(file) is null,
+                cancellationToken
+            );
             await using ProjectTransitionScope transition = await BeginTransitionAsync(
-                ProjectTransitionPurpose.Normal, owner, cancellationToken, cancelPendingOpens: false);
+                ProjectTransitionPurpose.Normal,
+                owner,
+                cancellationToken,
+                cancelPendingOpens: false
+            );
             if (Sessions.Find(file) is not null || reservation.TryKeepFiles())
             {
                 if (Sessions.Ledger.TryBeginOpening(Sessions) is { } opening)
@@ -406,21 +444,16 @@ public sealed partial class ProjectService : IDisposable
             target is null ? [] : [target],
             this,
             cancellationToken,
-            cancelOpenAttemptsThrough: openAttemptsBefore);
+            cancelOpenAttemptsThrough: openAttemptsBefore
+        );
         // A version-control cycle can have closed the project and opened it again from the same file meanwhile.
         target = ResolveCloseTarget(target, targetFile, creationWasRunning);
-        await CloseSessionCoreAsync(
-            target,
-            transition.Context,
-            cancellationToken);
+        await CloseSessionCoreAsync(target, transition.Context, cancellationToken);
     }
 
     // The session a close still targets once it holds the transition: the one it captured, the session the same
     // project was reopened as, or the project the creation it canceled brought up.
-    private ProjectSession? ResolveCloseTarget(
-        ProjectSession? captured,
-        string? capturedFile,
-        bool creationWasRunning)
+    private ProjectSession? ResolveCloseTarget(ProjectSession? captured, string? capturedFile, bool creationWasRunning)
     {
         if (captured is not null && Sessions.Sessions.Contains(captured))
             return captured;
@@ -438,7 +471,8 @@ public sealed partial class ProjectService : IDisposable
     internal async Task CloseAllProjectsAsync(
         Func<Task<bool>>? beforeCommit = null,
         CancellationToken cancellationToken = default,
-        bool closeProjectsOpenedWhileWaiting = false)
+        bool closeProjectsOpenedWhileWaiting = false
+    )
     {
         ProjectSession[] targets = Sessions.Sessions.ToArray();
         long openAttemptsBefore = CurrentOpenAttemptSequence();
@@ -448,7 +482,8 @@ public sealed partial class ProjectService : IDisposable
             targets,
             this,
             cancellationToken,
-            cancelOpenAttemptsThrough: openAttemptsBefore);
+            cancelOpenAttemptsThrough: openAttemptsBefore
+        );
 
         // No open can begin while the transition is held, so this is the final set. For shutdown, include what a
         // creation or reopen loaded while the close waited; the later cleanup cannot save those projects.
@@ -470,11 +505,7 @@ public sealed partial class ProjectService : IDisposable
 
         if (last is not null)
         {
-            await CloseSessionCoreAsync(
-                last,
-                transition.Context,
-                cancellationToken,
-                beforeCommit: beforeCommit);
+            await CloseSessionCoreAsync(last, transition.Context, cancellationToken, beforeCommit: beforeCommit);
         }
         else if (beforeCommit is not null && !await beforeCommit())
         {
@@ -487,21 +518,22 @@ public sealed partial class ProjectService : IDisposable
     internal Task<bool> TryCloseProjectAsync(
         Project expectedProject,
         ProjectCloseIntent closeIntent,
-        CancellationToken cancellationToken = default)
-        => TryCloseSessionAsync(expectedProject, closeIntent, unattended: null, cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => TryCloseSessionAsync(expectedProject, closeIntent, unattended: null, cancellationToken);
 
     // The same for a close no user asked for, which saves the edits and never drops them.
     internal Task<bool> TryCloseUnattendedAsync(
         Project expectedProject,
         UnattendedClose unattended,
-        CancellationToken cancellationToken = default)
-        => TryCloseSessionAsync(expectedProject, ProjectCloseIntent.SaveChanges, unattended, cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => TryCloseSessionAsync(expectedProject, ProjectCloseIntent.SaveChanges, unattended, cancellationToken);
 
     private async Task<bool> TryCloseSessionAsync(
         Project expectedProject,
         ProjectCloseIntent closeIntent,
         UnattendedClose? unattended,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
         using BackgroundClose? backgroundClose = unattended?.YieldsToTransitions == true ? new BackgroundClose() : null;
@@ -526,9 +558,12 @@ public sealed partial class ProjectService : IDisposable
                 closeToken,
                 cancelPendingOpens: false,
                 scopedProject: expectedProject,
-                cancelOpenAttemptsThrough: openAttemptsBefore);
-            if (Sessions.Find(expectedProject) is not { } session
-                || (unattended?.CanClose is { } canClose && !canClose(session)))
+                cancelOpenAttemptsThrough: openAttemptsBefore
+            );
+            if (
+                Sessions.Find(expectedProject) is not { } session
+                || (unattended?.CanClose is { } canClose && !canClose(session))
+            )
             {
                 return false;
             }
@@ -538,7 +573,8 @@ public sealed partial class ProjectService : IDisposable
                 CancelPendingOpenAttemptExcept(
                     owner,
                     cancelPendingOpens: true,
-                    cancelOpenAttemptsThrough: openAttemptsBefore);
+                    cancelOpenAttemptsThrough: openAttemptsBefore
+                );
             }
 
             Func<bool>? beforeFinalizing = unattended?.BeforeFinalizing;
@@ -552,20 +588,29 @@ public sealed partial class ProjectService : IDisposable
                 closeToken,
                 closeIntent,
                 beforeFinalizing: combinedBeforeFinalizing,
-                reportAutomaticFailure: unattended?.ReportFailure);
+                reportAutomaticFailure: unattended?.ReportFailure
+            );
             return true;
         }
         catch (ProjectCloseAbortedException)
         {
             return false;
         }
-        catch (OperationCanceledException) when (backgroundClose is { IsYieldRequested: true } && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (backgroundClose is { IsYieldRequested: true } && !cancellationToken.IsCancellationRequested)
         {
             return false;
         }
     }
 
-    public Task<Project?> CreateProject(int width, int height, Rational framerate, int samplerate, string name, string location)
+    public Task<Project?> CreateProject(
+        int width,
+        int height,
+        Rational framerate,
+        int samplerate,
+        string name,
+        string location
+    )
     {
         return CreateProject(width, height, framerate, samplerate, name, location, beforeOpening: null);
     }
@@ -581,7 +626,8 @@ public sealed partial class ProjectService : IDisposable
         string name,
         string location,
         Func<Project, CancellationToken, Task>? beforeOpening,
-        SpeakerLayout channelLayout = SpeakerLayout.Stereo)
+        SpeakerLayout channelLayout = SpeakerLayout.Stereo
+    )
     {
         var creation = new ProjectCreation();
         await using ProjectTransitionScope? transition = await BeginCreationTransitionAsync(creation);
@@ -598,7 +644,8 @@ public sealed partial class ProjectService : IDisposable
             beforeOpening,
             channelLayout,
             creation.PreparationCancellation,
-            transition.Context);
+            transition.Context
+        );
     }
 
     // Makes a project named name in location as a copy of the project in a template package, and opens it. As in
@@ -609,7 +656,8 @@ public sealed partial class ProjectService : IDisposable
         string packagePath,
         string name,
         string location,
-        Func<Project, CancellationToken, Task>? beforeOpening)
+        Func<Project, CancellationToken, Task>? beforeOpening
+    )
     {
         var creation = new ProjectCreation();
         await using ProjectTransitionScope? transition = await BeginCreationTransitionAsync(creation);
@@ -631,10 +679,22 @@ public sealed partial class ProjectService : IDisposable
             beforeOpening,
             creation.PreparationCancellation,
             transition.Context,
-            () => _logger.LogInformation("Created a project from the template {Template}. Name: {Name}, Location: {Location}",
-                packagePath, name, location),
-            ex => _logger.LogError(ex, "Unable to create a project from the template {Template}. Name: {Name}, Location: {Location}",
-                packagePath, name, location));
+            () =>
+                _logger.LogInformation(
+                    "Created a project from the template {Template}. Name: {Name}, Location: {Location}",
+                    packagePath,
+                    name,
+                    location
+                ),
+            ex =>
+                _logger.LogError(
+                    ex,
+                    "Unable to create a project from the template {Template}. Name: {Name}, Location: {Location}",
+                    packagePath,
+                    name,
+                    location
+                )
+        );
     }
 
     // Loads the project at file unless a session holds it already, and activates it when activate is set. A switch
@@ -646,7 +706,8 @@ public sealed partial class ProjectService : IDisposable
         string file,
         ProjectTransitionContext transition,
         bool activate = true,
-        bool showsOpening = false)
+        bool showsOpening = false
+    )
     {
         VerifyTransition(transition);
         await App.WaitLoadingExtensions();
@@ -736,7 +797,8 @@ public sealed partial class ProjectService : IDisposable
                 file,
                 target.Project.AppVersion,
                 target.Project.MinAppVersion,
-                loaded is null);
+                loaded is null
+            );
             usage?.Complete();
             return target;
         }
@@ -771,7 +833,7 @@ public sealed partial class ProjectService : IDisposable
                 {
                     Title = MessageStrings.ProjectVersionMismatch_Title,
                     Content = string.Format(MessageStrings.ProjectVersionMismatch_Content, unsupported.RequiredVersion),
-                    PrimaryButtonText = Strings.Close
+                    PrimaryButtonText = Strings.Close,
                 };
                 // In the window of this project, as its transition waits for the answer, and another window can close.
                 await (_editorService is { } editors ? dialog.ShowForAsync(editors) : dialog.ShowAsync());
@@ -800,7 +862,11 @@ public sealed partial class ProjectService : IDisposable
             return;
         }
 
-        var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Deactivate, ProjectCloseIntent.SaveChanges);
+        var closeContext = new ProjectCloseContext(
+            session,
+            ProjectCloseKind.Deactivate,
+            ProjectCloseIntent.SaveChanges
+        );
         try
         {
             await InvokeCloseHandlersAsync(ClosingPreparing, closeContext, CancellationToken.None);
@@ -832,7 +898,8 @@ public sealed partial class ProjectService : IDisposable
         ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges,
         Func<Task<bool>>? beforeCommit = null,
         Func<bool>? beforeFinalizing = null,
-        Func<string, bool>? reportAutomaticFailure = null)
+        Func<string, bool>? reportAutomaticFailure = null
+    )
     {
         VerifyTransition(transition);
         if (session is null || !Sessions.Sessions.Contains(session))
@@ -884,7 +951,8 @@ public sealed partial class ProjectService : IDisposable
         CancellationToken cancellationToken,
         bool cancelPendingOpens = true,
         Project? scopedProject = null,
-        long? cancelOpenAttemptsThrough = null)
+        long? cancelOpenAttemptsThrough = null
+    )
     {
         while (true)
         {
@@ -895,7 +963,8 @@ public sealed partial class ProjectService : IDisposable
                 cancellationToken,
                 cancelPendingOpens,
                 scopedProject,
-                cancelOpenAttemptsThrough);
+                cancelOpenAttemptsThrough
+            );
             if (!HasActiveCloseBarrier(sessions))
                 return transition;
 
@@ -924,7 +993,8 @@ public sealed partial class ProjectService : IDisposable
     // CloseSessionCoreAsync checks again inside it.
     private async Task WaitForCloseBarriersOutsideTransitionAsync(
         ProjectSession[] sessions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (_editorService is not { } editors)
             return;
@@ -957,7 +1027,8 @@ public sealed partial class ProjectService : IDisposable
         ProjectSession? session,
         ProjectTransitionContext transition,
         ProjectCloseIntent closeIntent,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (session is not null && Sessions.Sessions.Contains(session))
         {
@@ -976,7 +1047,8 @@ public sealed partial class ProjectService : IDisposable
     // Unloads session without running the close chain. Every close path ends here, while the project is still whole.
     internal void CloseProjectImmediately(
         ProjectSession session,
-        ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges)
+        ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges
+    )
     {
         ArgumentNullException.ThrowIfNull(session);
         if (!Sessions.Sessions.Contains(session))
@@ -986,7 +1058,8 @@ public sealed partial class ProjectService : IDisposable
 
         Project project = session.Project;
         bool wasActive = ReferenceEquals(Sessions.ActiveSession.Value, session);
-        bool wasRecoveryTarget = wasActive
+        bool wasRecoveryTarget =
+            wasActive
             || string.Equals(_configuration.LastOpenedProjectFile.Value, session.FilePath, StringComparison.Ordinal);
         DuplicateIds.Report(project, "close");
         Sessions.Remove(session);
@@ -1008,9 +1081,14 @@ public sealed partial class ProjectService : IDisposable
 
         RememberWindowProjects();
         _logger.LogInformation("Closed project. Project: {Project}", project.Uri);
-        PublishTransitionCommitted(new ProjectTransitionCommit(
-            closeIntent == ProjectCloseIntent.DiscardChanges ? ProjectSessionChange.Discarded : ProjectSessionChange.Closed,
-            session));
+        PublishTransitionCommitted(
+            new ProjectTransitionCommit(
+                closeIntent == ProjectCloseIntent.DiscardChanges
+                    ? ProjectSessionChange.Discarded
+                    : ProjectSessionChange.Closed,
+                session
+            )
+        );
     }
 
     // The file of the loaded session shown most recently, as the recent projects order them, or null when none is. A
@@ -1022,7 +1100,7 @@ public sealed partial class ProjectService : IDisposable
             return null;
 
         return _configuration.RecentProjects.FirstOrDefault(recent => loaded.Contains(recent, StringComparer.Ordinal))
-               ?? loaded[^1];
+            ?? loaded[^1];
     }
 
     private async Task<Project?> CreateProjectCoreAsync(
@@ -1035,7 +1113,8 @@ public sealed partial class ProjectService : IDisposable
         Func<Project, CancellationToken, Task>? beforeOpening,
         SpeakerLayout channelLayout,
         CancellationToken preparationCancellation,
-        ProjectTransitionContext transition)
+        ProjectTransitionContext transition
+    )
     {
         VerifyTransition(transition);
         await App.WaitLoadingExtensions();
@@ -1055,7 +1134,9 @@ public sealed partial class ProjectService : IDisposable
                 location = Path.Combine(location, name);
                 var scene = new Scene(width, height, name)
                 {
-                    Uri = UriHelper.CreateFromPath(Path.Combine(location, name, $"{name}.{EditorConstants.SceneFileExtension}")),
+                    Uri = UriHelper.CreateFromPath(
+                        Path.Combine(location, name, $"{name}.{EditorConstants.SceneFileExtension}")
+                    ),
                     FrameRate = { Value = framerate },
                     SampleRate = { Value = samplerate },
                     ChannelLayout = { Value = channelLayout },
@@ -1063,7 +1144,9 @@ public sealed partial class ProjectService : IDisposable
                 var project = new Project()
                 {
                     Items = { scene },
-                    Uri = UriHelper.CreateFromPath(Path.Combine(location, $"{name}.{EditorConstants.ProjectFileExtension}")),
+                    Uri = UriHelper.CreateFromPath(
+                        Path.Combine(location, $"{name}.{EditorConstants.ProjectFileExtension}")
+                    ),
                     SharedMediaFolders = CurrentSharedMediaFolders,
                 };
 
@@ -1082,7 +1165,8 @@ public sealed partial class ProjectService : IDisposable
                         {
                             _logger.LogWarning(deleteEx, "Failed to delete orphaned scene file: {Uri}", scene.Uri);
                         }
-                    });
+                    }
+                );
 
                 return Task.FromResult(project);
             },
@@ -1091,16 +1175,31 @@ public sealed partial class ProjectService : IDisposable
             transition,
             () =>
             {
-                _logger.LogInformation("Created new project. Name: {Name}, Location: {Location}, Width: {Width}, Height: {Height}, Framerate: {Framerate}, Samplerate: {Samplerate}", name, location, width, height, framerate, samplerate);
+                _logger.LogInformation(
+                    "Created new project. Name: {Name}, Location: {Location}, Width: {Width}, Height: {Height}, Framerate: {Framerate}, Samplerate: {Samplerate}",
+                    name,
+                    location,
+                    width,
+                    height,
+                    framerate,
+                    samplerate
+                );
 
                 usage?.Complete();
             },
             ex =>
             {
-                if (ex is OperationCanceledException) usage?.Complete("cancelled");
+                if (ex is OperationCanceledException)
+                    usage?.Complete("cancelled");
                 activity?.SetStatus(ActivityStatusCode.Error);
-                _logger.LogError(ex, "Unable to create the project. Name: {Name}, Location: {Location}", name, location);
-            });
+                _logger.LogError(
+                    ex,
+                    "Unable to create the project. Name: {Name}, Location: {Location}",
+                    name,
+                    location
+                );
+            }
+        );
     }
 
     // The steps both ways of creating a project share, inside its creation transition. writeProject writes the files
@@ -1113,7 +1212,8 @@ public sealed partial class ProjectService : IDisposable
         CancellationToken preparationCancellation,
         ProjectTransitionContext transition,
         Action onCreated,
-        Action<Exception> onFailed)
+        Action<Exception> onFailed
+    )
     {
         ProjectSession? previous = null;
         ProjectSession? created = null;
@@ -1213,10 +1313,11 @@ public sealed partial class ProjectService : IDisposable
         try
         {
             string[] shown = [.. Sessions.Ledger.ShownProjectFiles];
-            _configuration.WindowProjectFiles.Replace(
-            [
+            _configuration.WindowProjectFiles.Replace([
                 .. shown,
-                .. Sessions.Ledger.RecoveringProjectFiles.Where(file => !shown.Any(other => FilePathComparison.AreSameCanonicalPath(other, file))),
+                .. Sessions.Ledger.RecoveringProjectFiles.Where(file =>
+                    !shown.Any(other => FilePathComparison.AreSameCanonicalPath(other, file))
+                ),
             ]);
         }
         catch (Exception ex)
@@ -1252,7 +1353,9 @@ public sealed partial class ProjectService : IDisposable
             SceneDiskChanges.Remember(scene, readSince);
         ProjectSession session = Sessions.Add(project, projectFonts);
         if (session.FilePath is { } path)
-            project.FileGuard = new ProjectFileGuard(path, fingerprint, current => ReportProjectChange(session, current));
+            project.FileGuard = new ProjectFileGuard(path, fingerprint, current =>
+                ReportProjectChange(session, current)
+            );
         return session;
     }
 
@@ -1270,7 +1373,8 @@ public sealed partial class ProjectService : IDisposable
         {
             await RollBackFailedActivationAsync(
                 session,
-                freshlyLoaded ? ProjectCloseKind.Close : ProjectCloseKind.Deactivate);
+                freshlyLoaded ? ProjectCloseKind.Close : ProjectCloseKind.Deactivate
+            );
             throw;
         }
 
@@ -1290,20 +1394,22 @@ public sealed partial class ProjectService : IDisposable
 
     private void ShowProjectNotices(Project project)
     {
-        Action? showDetails = _editorService is { } editorService ? () =>
-        {
-            if (ReferenceEquals(CurrentProject.Value, project))
-                editorService.OpenUndisplayableData(project);
-        }
-        : null;
-        Notification[] notices = new[]
+        Action? showDetails = _editorService is { } editorService
+            ? () =>
             {
-                Beutl.Editor.Services.UnmigratedNodeTreeNotice.Create(project, showDetails),
-                Beutl.Editor.Services.KeptUnknownDataNotice.Create(project, showDetails),
+                if (ReferenceEquals(CurrentProject.Value, project))
+                    editorService.OpenUndisplayableData(project);
             }
+            : null;
+        Notification[] notices = new[]
+        {
+            Beutl.Editor.Services.UnmigratedNodeTreeNotice.Create(project, showDetails),
+            Beutl.Editor.Services.KeptUnknownDataNotice.Create(project, showDetails),
+        }
             .OfType<Notification>()
             .ToArray();
-        if (notices.Length == 0) return;
+        if (notices.Length == 0)
+            return;
 
         var dismissal = new CancellationTokenSource();
         Interlocked.Exchange(ref _projectNoticeDismissal, dismissal)?.Cancel();
@@ -1318,9 +1424,7 @@ public sealed partial class ProjectService : IDisposable
     // ends, and the user learns that the project could not be shown again, so they can pick it, or another, again.
     private async Task RestorePreviousSessionAsync(ProjectSession? previous)
     {
-        if (previous is null
-            || Sessions.ActiveSession.Value is not null
-            || !Sessions.Sessions.Contains(previous))
+        if (previous is null || Sessions.ActiveSession.Value is not null || !Sessions.Sessions.Contains(previous))
         {
             return;
         }
@@ -1331,11 +1435,18 @@ public sealed partial class ProjectService : IDisposable
         }
         catch (Exception recoveryFailure)
         {
-            _logger.LogError(recoveryFailure, "Unable to restore the previous project. Project: {Project}", previous.Project.Uri);
-            string name = previous.FilePath is { } file ? Path.GetFileNameWithoutExtension(file) : previous.Project.Name.Value;
+            _logger.LogError(
+                recoveryFailure,
+                "Unable to restore the previous project. Project: {Project}",
+                previous.Project.Uri
+            );
+            string name = previous.FilePath is { } file
+                ? Path.GetFileNameWithoutExtension(file)
+                : previous.Project.Name.Value;
             _notifications.ShowError(
                 Strings.Project,
-                string.Format(MessageStrings.CouldNotReturnToPreviousProject, name));
+                string.Format(MessageStrings.CouldNotReturnToPreviousProject, name)
+            );
         }
     }
 
@@ -1353,8 +1464,7 @@ public sealed partial class ProjectService : IDisposable
         var closeContext = new ProjectCloseContext(session, kind, ProjectCloseIntent.SaveChanges);
         try
         {
-            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler
-                     in EnumerateRollbackCloseHandlers())
+            foreach (Func<ProjectCloseContext, CancellationToken, Task> handler in EnumerateRollbackCloseHandlers())
             {
                 try
                 {
@@ -1362,9 +1472,7 @@ public sealed partial class ProjectService : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(
-                        ex,
-                        "A project-closing handler failed while rolling back project activation.");
+                    _logger.LogError(ex, "A project-closing handler failed while rolling back project activation.");
                 }
             }
 

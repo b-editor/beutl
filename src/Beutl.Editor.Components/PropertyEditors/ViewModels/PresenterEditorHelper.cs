@@ -10,18 +10,22 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 internal static class PresenterEditorHelper
 {
     // The expression observable stays one cold observable subscribed twice, IsPresenter first.
-    public static (ReadOnlyReactivePropertySlim<bool> IsPresenter, ReadOnlyReactivePropertySlim<string?> CurrentTargetName)
-        ObservePresenter<T>(IObservable<T?> value, CompositeDisposable disposables)
+    public static (
+        ReadOnlyReactivePropertySlim<bool> IsPresenter,
+        ReadOnlyReactivePropertySlim<string?> CurrentTargetName
+    ) ObservePresenter<T>(IObservable<T?> value, CompositeDisposable disposables)
         where T : CoreObject
     {
         var expressionObservable = value
-            .Select(v => v switch
-            {
-                IPresenter<T> presenter => presenter.Target.SubscribeExpressionChange()
-                    .Select(exp => (presenter, exp))!,
-                _ => Observable.ReturnThenNever(
-                    ((IPresenter<T>?)null, (IExpression<T?>?)null))
-            })
+            .Select(v =>
+                v switch
+                {
+                    IPresenter<T> presenter => presenter
+                        .Target.SubscribeExpressionChange()
+                        .Select(exp => (presenter, exp))!,
+                    _ => Observable.ReturnThenNever(((IPresenter<T>?)null, (IExpression<T?>?)null)),
+                }
+            )
             .Switch();
         ReadOnlyReactivePropertySlim<bool> isPresenter = expressionObservable
             .Select(t => t is { Item1: not null, Item2: ReferenceExpression<T> or null })
@@ -29,9 +33,9 @@ internal static class PresenterEditorHelper
             .DisposeWith(disposables);
 
         ReadOnlyReactivePropertySlim<string?> currentTargetName = expressionObservable
-            .Select(t => t.Item2 is ReferenceExpression<T>
-                ? t.Item1?.Target.Evaluate(CompositionContext.Default)
-                : null)
+            .Select(t =>
+                t.Item2 is ReferenceExpression<T> ? t.Item1?.Target.Evaluate(CompositionContext.Default) : null
+            )
             .Select(obj => obj != null ? CoreObjectHelper.GetDisplayName(obj) : MessageStrings.PropertyUnset)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);

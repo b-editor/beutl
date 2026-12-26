@@ -49,9 +49,7 @@ public partial class PackageInstaller
 
                 await Task.WhenAll(operations).WaitAsync(TimeSpan.FromMilliseconds(remaining)).ConfigureAwait(false);
             }
-            catch
-            {
-            }
+            catch { }
 
             lock (_gate)
             {
@@ -72,7 +70,8 @@ public partial class PackageInstaller
         {
             _logger.LogWarning(
                 "Package installer did not drain within the shutdown deadline; "
-                + "keeping resources alive until tracked work stops.");
+                    + "keeping resources alive until tracked work stops."
+            );
             _ = DisposeResourcesWhenIdleAsync();
         }
     }
@@ -190,9 +189,7 @@ public partial class PackageInstaller
         {
             RemoveCompletedOperations_NoLock();
             BeforeShutdownFallbackSnapshot?.Invoke();
-            fallbacks = _shutdownFallbacks
-                .Select(pair => pair.Value)
-                .ToArray();
+            fallbacks = _shutdownFallbacks.Select(pair => pair.Value).ToArray();
         }
 
         foreach (ShutdownFallback fallback in fallbacks)
@@ -224,8 +221,7 @@ public partial class PackageInstaller
     }
 
     // While disposing, only the transaction that owns this installer may start nested work.
-    private bool RejectsNewWork_NoLock()
-        => _drained || (_disposed && !ReferenceEquals(s_transactionOwner.Value, this));
+    private bool RejectsNewWork_NoLock() => _drained || (_disposed && !ReferenceEquals(s_transactionOwner.Value, this));
 
     // Test seam: tests shorten the drain window; production keeps the 30-second budget.
     internal virtual long DrainDeadlineMilliseconds => 30_000;
@@ -247,12 +243,10 @@ public partial class PackageInstaller
     }
 
     // Keep extraction and activation together while the installer drains during shutdown.
-    internal Task TrackInstallOperationAsync(Func<Task> operation)
-        => TrackInstallOperationWithShutdownFallbackAsync(operation, null);
+    internal Task TrackInstallOperationAsync(Func<Task> operation) =>
+        TrackInstallOperationWithShutdownFallbackAsync(operation, null);
 
-    internal Task TrackInstallOperationWithShutdownFallbackAsync(
-        Func<Task> operation,
-        Action? ensureShutdownFallback)
+    internal Task TrackInstallOperationWithShutdownFallbackAsync(Func<Task> operation, Action? ensureShutdownFallback)
     {
         ArgumentNullException.ThrowIfNull(operation);
         TaskCompletionSource proxy = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -278,8 +272,8 @@ public partial class PackageInstaller
         return task;
     }
 
-    internal void TrackSyncOperation(Action operation)
-        => TrackSyncOperation<object?>(() =>
+    internal void TrackSyncOperation(Action operation) =>
+        TrackSyncOperation<object?>(() =>
         {
             operation();
             return null;
@@ -313,7 +307,8 @@ public partial class PackageInstaller
     private async Task RunTransactionAsync(
         Func<Task> operation,
         TaskCompletionSource proxy,
-        ShutdownFallback? shutdownFallback)
+        ShutdownFallback? shutdownFallback
+    )
     {
         PackageInstaller? previous = s_transactionOwner.Value;
         s_transactionOwner.Value = this;
@@ -359,14 +354,11 @@ public partial class PackageInstaller
         }
     }
 
-    private sealed class ShutdownFallback(
-        Action fallback,
-        Microsoft.Extensions.Logging.ILogger logger)
+    private sealed class ShutdownFallback(Action fallback, Microsoft.Extensions.Logging.ILogger logger)
     {
         private Action? _fallback = fallback;
 
-        public void Disarm()
-            => Interlocked.Exchange(ref _fallback, null);
+        public void Disarm() => Interlocked.Exchange(ref _fallback, null);
 
         public void Invoke()
         {

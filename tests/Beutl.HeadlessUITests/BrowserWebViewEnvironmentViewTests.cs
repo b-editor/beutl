@@ -22,11 +22,12 @@ public class BrowserWebViewEnvironmentViewTests
     // environment, which a headless test thread cannot host. Invoke the subscribers as attachment would.
     private static WindowsWebView2EnvironmentRequestedEventArgs RequestWindowsEnvironment(NativeWebView webView)
     {
-        var handlers = (EventHandler<WebViewEnvironmentRequestedEventArgs>?)typeof(NativeWebView)
-            .GetField(nameof(NativeWebView.EnvironmentRequested), BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(webView);
-        var args = (WindowsWebView2EnvironmentRequestedEventArgs)RuntimeHelpers.GetUninitializedObject(
-            typeof(WindowsWebView2EnvironmentRequestedEventArgs));
+        var handlers = (EventHandler<WebViewEnvironmentRequestedEventArgs>?)
+            typeof(NativeWebView)
+                .GetField(nameof(NativeWebView.EnvironmentRequested), BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(webView);
+        var args = (WindowsWebView2EnvironmentRequestedEventArgs)
+            RuntimeHelpers.GetUninitializedObject(typeof(WindowsWebView2EnvironmentRequestedEventArgs));
         handlers?.Invoke(webView, args);
         return args;
     }
@@ -36,9 +37,12 @@ public class BrowserWebViewEnvironmentViewTests
     {
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object);
         NativeWebView? webView = null;
-        using var view = new WebBrowserTabView(uri => webView = new NativeWebView { Source = uri }, () => (true, null, false))
+        using var view = new WebBrowserTabView(
+            uri => webView = new NativeWebView { Source = uri },
+            () => (true, null, false)
+        )
         {
-            DataContext = vm
+            DataContext = vm,
         };
 
         Assert.That(webView, Is.Not.Null);

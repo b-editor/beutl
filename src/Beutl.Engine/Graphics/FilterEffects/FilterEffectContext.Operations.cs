@@ -11,29 +11,39 @@ public sealed partial class FilterEffectContext
     {
         AppendDirectSkiaFilter(
             data: (position, sigma, color),
-            factory: static (t, input) => SKImageFilter.CreateDropShadowOnly(t.position.X, t.position.Y,
-                t.sigma.Width, t.sigma.Height, t.color.ToSKColor(), input),
-            transformBounds: static (t, bounds) => bounds
-                .Translate(t.position)
-                .Inflate(BlurExtent(t.sigma)),
-            transformSamplingBounds: static (t, region) => region
-                .Translate(-t.position)
-                .Inflate(BlurExtent(t.sigma)));
+            factory: static (t, input) =>
+                SKImageFilter.CreateDropShadowOnly(
+                    t.position.X,
+                    t.position.Y,
+                    t.sigma.Width,
+                    t.sigma.Height,
+                    t.color.ToSKColor(),
+                    input
+                ),
+            transformBounds: static (t, bounds) => bounds.Translate(t.position).Inflate(BlurExtent(t.sigma)),
+            transformSamplingBounds: static (t, region) => region.Translate(-t.position).Inflate(BlurExtent(t.sigma))
+        );
     }
 
     public void DropShadow(Point position, Size sigma, Color color)
     {
         AppendDirectSkiaFilter(
             data: (position, sigma, color),
-            factory: static (t, input) => SKImageFilter.CreateDropShadow(t.position.X, t.position.Y, t.sigma.Width,
-                t.sigma.Height, t.color.ToSKColor(), input),
-            transformBounds: static (t, bounds) => bounds.Union(bounds
-                .Translate(t.position)
-                .Inflate(BlurExtent(t.sigma))),
-            transformSamplingBounds: static (t, region) => region.Union(region
-                .Translate(-t.position)
-                .Inflate(BlurExtent(t.sigma))),
-            keepsPlacement: true);
+            factory: static (t, input) =>
+                SKImageFilter.CreateDropShadow(
+                    t.position.X,
+                    t.position.Y,
+                    t.sigma.Width,
+                    t.sigma.Height,
+                    t.color.ToSKColor(),
+                    input
+                ),
+            transformBounds: static (t, bounds) =>
+                bounds.Union(bounds.Translate(t.position).Inflate(BlurExtent(t.sigma))),
+            transformSamplingBounds: static (t, region) =>
+                region.Union(region.Translate(-t.position).Inflate(BlurExtent(t.sigma))),
+            keepsPlacement: true
+        );
     }
 
     public void Blur(Size sigma)
@@ -52,22 +62,21 @@ public sealed partial class FilterEffectContext
 
                 return SKImageFilter.CreateBlur(sigma.Width, sigma.Height, input);
             },
-            transformBounds: static (sigma, bounds) =>
-                bounds.Inflate(BlurExtent(sigma)),
-            transformSamplingBounds: static (sigma, region) =>
-                region.Inflate(BlurExtent(sigma)),
-            keepsPlacement: true);
+            transformBounds: static (sigma, bounds) => bounds.Inflate(BlurExtent(sigma)),
+            transformSamplingBounds: static (sigma, region) => region.Inflate(BlurExtent(sigma)),
+            keepsPlacement: true
+        );
     }
 
     /// <summary>How far a Gaussian blur reaches past its input: three sigmas, beyond which the kernel is negligible.</summary>
     private static Thickness BlurExtent(Size sigma) => new(sigma.Width * 3, sigma.Height * 3);
 
     // https://github.com/Shopify/react-native-skia/blob/c7740e30234e6b0a49721ab954c4a848e42d7edb/package/src/dom/nodes/paint/ImageFilters.ts#L25
-    public void InnerShadow(Point position, Size sigma, Color color)
-        => InnerShadowCore(position, sigma, color, Graphics.BlendMode.DstATop);
+    public void InnerShadow(Point position, Size sigma, Color color) =>
+        InnerShadowCore(position, sigma, color, Graphics.BlendMode.DstATop);
 
-    public void InnerShadowOnly(Point position, Size sigma, Color color)
-        => InnerShadowCore(position, sigma, color, Graphics.BlendMode.DstIn);
+    public void InnerShadowOnly(Point position, Size sigma, Color color) =>
+        InnerShadowCore(position, sigma, color, Graphics.BlendMode.DstIn);
 
     private void InnerShadowCore(Point position, Size sigma, Color color, Graphics.BlendMode blendMode)
     {
@@ -101,7 +110,10 @@ public sealed partial class FilterEffectContext
 
                             using (canvas.PushPaint(paint))
                             {
-                                canvas.DrawRenderTarget(target.RenderTarget, new Point(data.position.X * w, data.position.Y * w));
+                                canvas.DrawRenderTarget(
+                                    target.RenderTarget,
+                                    new Point(data.position.X * w, data.position.Y * w)
+                                );
                             }
 
                             using (canvas.PushBlendMode(data.blendMode))
@@ -117,7 +129,8 @@ public sealed partial class FilterEffectContext
             },
             transformBounds: (_, bounds) => bounds,
             // The content is copied pixel for pixel and the shadow drawn from it, so it stays where it is.
-            options: CustomFilterEffectOptions.KeepsPlacement);
+            options: CustomFilterEffectOptions.KeepsPlacement
+        );
     }
 
     public void Transform(Matrix matrix, BitmapInterpolationMode bitmapInterpolationMode)
@@ -126,9 +139,14 @@ public sealed partial class FilterEffectContext
         // segment finally runs at is unknown here, so no logical margin can bound it.
         AppendDirectSkiaFilter(
             (matrix, bitmapInterpolationMode),
-            (data, input) => SKImageFilter.CreateMatrix(data.matrix.ToSKMatrix(),
-                data.bitmapInterpolationMode.ToSKSamplingOptions(), input),
-            (data, rect) => rect.TransformToAABB(data.matrix));
+            (data, input) =>
+                SKImageFilter.CreateMatrix(
+                    data.matrix.ToSKMatrix(),
+                    data.bitmapInterpolationMode.ToSKSamplingOptions(),
+                    input
+                ),
+            (data, rect) => rect.TransformToAABB(data.matrix)
+        );
     }
 
     /// <summary>
@@ -142,8 +160,11 @@ public sealed partial class FilterEffectContext
     /// each activation resolves one matrix from its own combined execution-time target bounds and
     /// maps every target of that activation with it.
     /// </remarks>
-    public void Transform<T>(T data, Func<T, Rect, Matrix> matrixFactory,
-        BitmapInterpolationMode bitmapInterpolationMode)
+    public void Transform<T>(
+        T data,
+        Func<T, Rect, Matrix> matrixFactory,
+        BitmapInterpolationMode bitmapInterpolationMode
+    )
         where T : IEquatable<T>
     {
         ArgumentNullException.ThrowIfNull(matrixFactory);
@@ -163,32 +184,39 @@ public sealed partial class FilterEffectContext
         float bias,
         PixelPoint kernelOffset,
         GradientSpreadMethod spreadMethod,
-        bool convolveAlpha)
+        bool convolveAlpha
+    )
     {
         // No sampling footprint: the spread method resolves against the extent of whatever input it is
         // given, so a cropped input would change the result inside the requested region.
         AppendDirectSkiaFilter(
             (kernelSize, kernel, gain, bias, kernelOffset, spreadMethod, convolveAlpha),
-            (data, input) => SKImageFilter.CreateMatrixConvolution(
-                data.kernelSize.ToSKSizeI(),
-                data.kernel,
-                data.gain,
-                data.bias,
-                data.kernelOffset.ToSKPointI(),
-                data.spreadMethod.ToSKShaderTileMode(),
-                data.convolveAlpha,
-                input),
+            (data, input) =>
+                SKImageFilter.CreateMatrixConvolution(
+                    data.kernelSize.ToSKSizeI(),
+                    data.kernel,
+                    data.gain,
+                    data.bias,
+                    data.kernelOffset.ToSKPointI(),
+                    data.spreadMethod.ToSKShaderTileMode(),
+                    data.convolveAlpha,
+                    input
+                ),
             (data, rect) =>
             {
                 int w = data.kernelSize.Width - 1;
                 int h = data.kernelSize.Height - 1;
 
-                return rect.Inflate(new Thickness(
-                    w - data.kernelOffset.X,
-                    h - data.kernelOffset.Y,
-                    data.kernelOffset.X,
-                    data.kernelOffset.Y));
-            });
+                return rect.Inflate(
+                    new Thickness(
+                        w - data.kernelOffset.X,
+                        h - data.kernelOffset.Y,
+                        data.kernelOffset.X,
+                        data.kernelOffset.Y
+                    )
+                );
+            }
+        );
     }
 
     public void Erode(float radiusX, float radiusY)
@@ -202,7 +230,8 @@ public sealed partial class FilterEffectContext
             (data, rect) => rect,
             // Erode shrinks its declared output but still reads the whole radius neighbourhood.
             (data, region) => region.Inflate(new Thickness(data.radiusX, data.radiusY)),
-            keepsPlacement: true);
+            keepsPlacement: true
+        );
     }
 
     public void Dilate(float radiusX, float radiusY)
@@ -215,7 +244,8 @@ public sealed partial class FilterEffectContext
             (data, input) => SKImageFilter.CreateDilate(data.radiusX, data.radiusY, input),
             (data, rect) => rect.Inflate(new Thickness(data.radiusX, data.radiusY)),
             (data, region) => region.Inflate(new Thickness(data.radiusX, data.radiusY)),
-            keepsPlacement: true);
+            keepsPlacement: true
+        );
     }
 
     // Skia rejects a negative morphology radius, so it degrades to a pass-through. The all-zero
@@ -244,11 +274,12 @@ public sealed partial class FilterEffectContext
         rect = rect.Normalize();
         AppendDirectSkiaFilter(
             data: (rect, spreadMethod),
-            factory: static (data, input) => data.rect.Width > 0 && data.rect.Height > 0
-                ? SKImageFilter.CreateCrop(data.rect.ToSKRect(), data.spreadMethod.ToSKShaderTileMode(), input)
-                // A factory that returns null passes its input through, so a crop to nothing needs a filter
-                // that draws nothing.
-                : SKImageFilter.CreateEmpty(),
+            factory: static (data, input) =>
+                data.rect.Width > 0 && data.rect.Height > 0
+                    ? SKImageFilter.CreateCrop(data.rect.ToSKRect(), data.spreadMethod.ToSKShaderTileMode(), input)
+                    // A factory that returns null passes its input through, so a crop to nothing needs a filter
+                    // that draws nothing.
+                    : SKImageFilter.CreateEmpty(),
             transformBounds: static (data, bounds) =>
             {
                 if (data.rect.Width <= 0 || data.rect.Height <= 0)
@@ -264,7 +295,8 @@ public sealed partial class FilterEffectContext
             needsBoundsCoordinates: true,
             // Tiles repeat what the crop keeps of all the inputs together, across all of them.
             needsOneTarget: spreadMethod != GradientSpreadMethod.Decal,
-            keepsPlacement: spreadMethod == GradientSpreadMethod.Decal);
+            keepsPlacement: spreadMethod == GradientSpreadMethod.Decal
+        );
     }
 
     public void ColorMatrix(in ColorMatrix matrix)
@@ -334,7 +366,8 @@ public sealed partial class FilterEffectContext
             return half4(float4(color) * opacity);
         }
         """,
-        ShaderDescriptionKind.CurrentPixel);
+        ShaderDescriptionKind.CurrentPixel
+    );
 
     /// <summary>Multiplies the alpha of every pixel by <paramref name="opacity"/>, from 0 (transparent) to 1 (unchanged).</summary>
     /// <remarks>The straight color is kept as it is, including values outside [0, 1].</remarks>
@@ -388,9 +421,9 @@ public sealed partial class FilterEffectContext
 
     public void BlendMode(Color color, BlendMode blendMode)
     {
-        AppendSKColorFilter(
-            (color, blendMode),
-            (data, _) => SKColorFilter.CreateBlendMode(data.color.ToSKColor(), (SKBlendMode)data.blendMode));
+        AppendSKColorFilter((color, blendMode), (data, _) =>
+            SKColorFilter.CreateBlendMode(data.color.ToSKColor(), (SKBlendMode)data.blendMode)
+        );
     }
 
     public void BlendMode(Brush.Resource? brush, BlendMode blendMode)
@@ -416,13 +449,12 @@ public sealed partial class FilterEffectContext
                     // The brush lies over the content, which the target may hold inside the whole pixels it touches. It
                     // is laid out from the content's origin, by moving the canvas there, as a shape lays out its fill:
                     // not every brush places itself at the position of the bounds it is given.
-                    Rect content = (target.ContentBounds ?? target.Bounds)
-                        .Translate(new Vector(-target.Bounds.X, -target.Bounds.Y));
-                    context.CreateBrushConstructor(
-                        new Rect(content.Size),
-                        data.Brush,
-                        data.BlendMode,
-                        w).ConfigurePaint(brushPaint);
+                    Rect content = (target.ContentBounds ?? target.Bounds).Translate(
+                        new Vector(-target.Bounds.X, -target.Bounds.Y)
+                    );
+                    context
+                        .CreateBrushConstructor(new Rect(content.Size), data.Brush, data.BlendMode, w)
+                        .ConfigurePaint(brushPaint);
 
                     using (ImmediateCanvas newCanvas = context.Open(newTarget))
                     {
@@ -441,7 +473,8 @@ public sealed partial class FilterEffectContext
                         {
                             newCanvas.Canvas.DrawRect(
                                 fill.Translate(new Vector(-content.X, -content.Y)).ToSKRect(),
-                                brushPaint);
+                                brushPaint
+                            );
                         }
                     }
 
@@ -457,8 +490,13 @@ public sealed partial class FilterEffectContext
 
     // Whether a blend mode leaves a transparent destination pixel transparent, so the source shows only where the
     // destination is.
-    private static bool ShowsOnlyOverDestination(BlendMode mode)
-        => mode is Graphics.BlendMode.Clear or Graphics.BlendMode.Dst or Graphics.BlendMode.SrcIn
-            or Graphics.BlendMode.DstIn or Graphics.BlendMode.DstOut or Graphics.BlendMode.SrcATop
-            or Graphics.BlendMode.Modulate;
+    private static bool ShowsOnlyOverDestination(BlendMode mode) =>
+        mode
+            is Graphics.BlendMode.Clear
+                or Graphics.BlendMode.Dst
+                or Graphics.BlendMode.SrcIn
+                or Graphics.BlendMode.DstIn
+                or Graphics.BlendMode.DstOut
+                or Graphics.BlendMode.SrcATop
+                or Graphics.BlendMode.Modulate;
 }

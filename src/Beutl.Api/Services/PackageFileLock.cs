@@ -2,13 +2,18 @@
 
 internal static class PackageFileLock
 {
-    public static FileStream Open(string path)
-        => new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    public static FileStream Open(string path) =>
+        new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
     public static bool IsContention(IOException exception)
         // .NET reports ERROR_SHARING_VIOLATION on Windows and EWOULDBLOCK on Unix.
-        => exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020)
-            : OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35 : 11);
+        =>
+        exception.HResult
+        == (
+            OperatingSystem.IsWindows() ? unchecked((int)0x80070020)
+            : OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35
+            : 11
+        );
 
     public static FileStream Acquire(string path, CancellationToken cancellationToken = default)
     {
@@ -16,8 +21,14 @@ internal static class PackageFileLock
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            try { return Open(path); }
-            catch (IOException ex) when (IsContention(ex)) { Thread.Sleep(25); }
+            try
+            {
+                return Open(path);
+            }
+            catch (IOException ex) when (IsContention(ex))
+            {
+                Thread.Sleep(25);
+            }
         }
     }
 
@@ -27,7 +38,10 @@ internal static class PackageFileLock
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            try { return Open(path); }
+            try
+            {
+                return Open(path);
+            }
             catch (IOException ex) when (IsContention(ex))
             {
                 await Task.Delay(25, cancellationToken).ConfigureAwait(false);

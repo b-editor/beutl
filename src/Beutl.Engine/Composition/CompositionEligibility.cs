@@ -43,7 +43,10 @@ public readonly struct CompositionEligibility
     internal CompositionEligibility WithChanges(IEnumerable<EngineObject> removed, IEnumerable<EngineObject> added)
     {
         var included = added.ToHashSet<EngineObject>(ReferenceEqualityComparer.Instance);
-        return new((_objects ?? ImmutableHashSet.Create<EngineObject>(ReferenceEqualityComparer.Instance))
-            .Except(removed.Where(obj => !included.Contains(obj))).Union(included));
+        return new(
+            (_objects ?? ImmutableHashSet.Create<EngineObject>(ReferenceEqualityComparer.Instance))
+                .Except(removed.Where(obj => !included.Contains(obj)))
+                .Union(included)
+        );
     }
 }

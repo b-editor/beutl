@@ -51,7 +51,13 @@ public partial class ShaderNodeRenderingTests
         VulkanTestEnvironment.EnsureAvailable();
         GraphModel graph = WithOutput(graph =>
         {
-            var pass = graph.Add(new ShaderRenderPassNode { Vertex = { Value = CornerVertexCode }, Fragment = { Value = FlatFragmentCode } });
+            var pass = graph.Add(
+                new ShaderRenderPassNode
+                {
+                    Vertex = { Value = CornerVertexCode },
+                    Fragment = { Value = FlatFragmentCode },
+                }
+            );
             Assert.That(pass.Error.Value, Is.Null);
             var draw = graph.Add(new ShaderDrawNode { Mode = { Value = mode } });
             graph.Connect(pass.Settings, draw.Output);
@@ -69,7 +75,10 @@ public partial class ShaderNodeRenderingTests
                     break;
                 case ShaderDrawMode.Indirect:
                     draw.NamedInput("Offset").Property!.SetValue(16);
-                    graph.Connect(draw.NamedInput("Commands"), FilledBuffer(graph, ShaderDataType.UInt32, "0 0 0 0 3 1 3 0", 8, 4));
+                    graph.Connect(
+                        draw.NamedInput("Commands"),
+                        FilledBuffer(graph, ShaderDataType.UInt32, "0 0 0 0 3 1 3 0", 8, 4)
+                    );
                     break;
             }
 
@@ -77,33 +86,33 @@ public partial class ShaderNodeRenderingTests
         });
 
         AssertMatches(graph, ShaderGraphBuilder.Build(mode, static (builder, mode) =>
-        {
-            ShaderImage image = builder.Image2D("output", builder.Source);
-            ShaderBuffer? extra = mode switch
             {
-                ShaderDrawMode.Indexed => builder.Buffer<ushort>("indices", new ushort[] { 0, 1, 2 }),
-                ShaderDrawMode.Indirect => builder.Buffer<uint>("commands", new uint[] { 0, 0, 0, 0, 3, 1, 3, 0 }),
-                _ => null
-            };
-            builder.Render("draw", ShaderProgram.Graphics(new(CornerVertexCode), new(FlatFragmentCode)), pass =>
-            {
-                pass.ColorAttachment(0, image);
-                switch (mode)
+                ShaderImage image = builder.Image2D("output", builder.Source);
+                ShaderBuffer? extra = mode switch
                 {
-                    case ShaderDrawMode.Vertices:
-                        pass.Draw(3, 1, 3, 0);
-                        break;
-                    case ShaderDrawMode.Indexed:
-                        pass.IndexBuffer(extra!, IndexFormat.UInt16);
-                        pass.DrawIndexed(3, vertexOffset: 3);
-                        break;
-                    case ShaderDrawMode.Indirect:
-                        pass.DrawIndirect(extra!, offset: 16);
-                        break;
-                }
-            });
-            return builder.Output(image);
-        }));
+                    ShaderDrawMode.Indexed => builder.Buffer<ushort>("indices", new ushort[] { 0, 1, 2 }),
+                    ShaderDrawMode.Indirect => builder.Buffer<uint>("commands", new uint[] { 0, 0, 0, 0, 3, 1, 3, 0 }),
+                    _ => null,
+                };
+                builder.Render("draw", ShaderProgram.Graphics(new(CornerVertexCode), new(FlatFragmentCode)), pass =>
+                {
+                    pass.ColorAttachment(0, image);
+                    switch (mode)
+                    {
+                        case ShaderDrawMode.Vertices:
+                            pass.Draw(3, 1, 3, 0);
+                            break;
+                        case ShaderDrawMode.Indexed:
+                            pass.IndexBuffer(extra!, IndexFormat.UInt16);
+                            pass.DrawIndexed(3, vertexOffset: 3);
+                            break;
+                        case ShaderDrawMode.Indirect:
+                            pass.DrawIndirect(extra!, offset: 16);
+                            break;
+                    }
+                });
+                return builder.Output(image);
+            }));
     }
 
     private const string FillCode = """
@@ -147,17 +156,19 @@ public partial class ShaderNodeRenderingTests
         });
 
         AssertMatches(graph, ShaderGraphBuilder.Build(mode, static (builder, mode) =>
-        {
-            ShaderImage image = builder.Image2D("image", builder.Source);
-            builder.Clear("clear", image);
-            builder.Compute("fill", ShaderProgram.Compute(new(FillCode)), pass =>
             {
-                pass.StorageImage(0, image, ResourceAccess.Write);
-                if (mode == ShaderDispatchMode.Image) pass.DispatchImage(image);
-                else pass.DispatchThreads(12, 4);
-            });
-            return builder.Output(image);
-        }));
+                ShaderImage image = builder.Image2D("image", builder.Source);
+                builder.Clear("clear", image);
+                builder.Compute("fill", ShaderProgram.Compute(new(FillCode)), pass =>
+                {
+                    pass.StorageImage(0, image, ResourceAccess.Write);
+                    if (mode == ShaderDispatchMode.Image)
+                        pass.DispatchImage(image);
+                    else
+                        pass.DispatchThreads(12, 4);
+                });
+                return builder.Output(image);
+            }));
     }
 
     private const string ScalarCode = """
@@ -198,31 +209,30 @@ public partial class ShaderNodeRenderingTests
         });
 
         AssertMatches(graph, ShaderGraphBuilder.Build(changeTheConstants, static (builder, change) =>
-        {
-            ShaderImage image = builder.Image2D("result", builder.Source);
-            byte[] data = new byte[16];
-            BitConverter.GetBytes(1).CopyTo(data, 0);
-            BitConverter.GetBytes(3u).CopyTo(data, 4);
-            BitConverter.GetBytes(1).CopyTo(data, 8);
-            ShaderBuffer buffer = builder.Buffer("parameters", data, 1);
-            ShaderProgram program = ShaderProgram.Fullscreen(new ShaderSource(ScalarCode));
-            if (change)
             {
-                program = program.Specialize(
-                [
-                    SpecializationConstant.Create(0, 0.75f, ShaderStage.Fragment),
-                    SpecializationConstant.Create(1, true, ShaderStage.Fragment),
-                    SpecializationConstant.Create(2, 4u, ShaderStage.Fragment)
-                ]);
-            }
+                ShaderImage image = builder.Image2D("result", builder.Source);
+                byte[] data = new byte[16];
+                BitConverter.GetBytes(1).CopyTo(data, 0);
+                BitConverter.GetBytes(3u).CopyTo(data, 4);
+                BitConverter.GetBytes(1).CopyTo(data, 8);
+                ShaderBuffer buffer = builder.Buffer("parameters", data, 1);
+                ShaderProgram program = ShaderProgram.Fullscreen(new ShaderSource(ScalarCode));
+                if (change)
+                {
+                    program = program.Specialize([
+                        SpecializationConstant.Create(0, 0.75f, ShaderStage.Fragment),
+                        SpecializationConstant.Create(1, true, ShaderStage.Fragment),
+                        SpecializationConstant.Create(2, 4u, ShaderStage.Fragment),
+                    ]);
+                }
 
-            builder.Fullscreen("main", program, pass =>
-            {
-                pass.UniformBuffer(0, buffer);
-                pass.ColorAttachment(0, image);
-            });
-            return builder.Output(image);
-        }));
+                builder.Fullscreen("main", program, pass =>
+                {
+                    pass.UniformBuffer(0, buffer);
+                    pass.ColorAttachment(0, image);
+                });
+                return builder.Output(image);
+            }));
     }
 
     private const string PartOfABlockVertexCode = """
@@ -247,7 +257,13 @@ public partial class ShaderNodeRenderingTests
         VulkanTestEnvironment.EnsureAvailable();
         GraphModel graph = WithOutput(graph =>
         {
-            var pass = graph.Add(new ShaderRenderPassNode { Vertex = { Value = PartOfABlockVertexCode }, Fragment = { Value = WholeBlockFragmentCode } });
+            var pass = graph.Add(
+                new ShaderRenderPassNode
+                {
+                    Vertex = { Value = PartOfABlockVertexCode },
+                    Fragment = { Value = WholeBlockFragmentCode },
+                }
+            );
             Assert.That(pass.Error.Value, Is.Null);
             pass.Set("parameters.size", 1f);
             pass.Set("parameters.tint", new Vector4(0.25f, 0.5f, 0.75f, 1));
@@ -255,23 +271,27 @@ public partial class ShaderNodeRenderingTests
         });
 
         AssertMatches(graph, ShaderGraphBuilder.Build(0, static (builder, _) =>
-        {
-            ShaderImage image = builder.Image2D("result", builder.Source);
-            byte[] data = new byte[32];
-            BitConverter.GetBytes(1f).CopyTo(data, 0);
-            BitConverter.GetBytes(0.25f).CopyTo(data, 16);
-            BitConverter.GetBytes(0.5f).CopyTo(data, 20);
-            BitConverter.GetBytes(0.75f).CopyTo(data, 24);
-            BitConverter.GetBytes(1f).CopyTo(data, 28);
-            ShaderBuffer buffer = builder.Buffer("parameters", data, 1);
-            builder.Render("draw", ShaderProgram.Graphics(new(PartOfABlockVertexCode), new(WholeBlockFragmentCode)), pass =>
             {
-                pass.UniformBuffer(0, buffer);
-                pass.ColorAttachment(0, image);
-                pass.Draw(3);
-            });
-            return builder.Output(image);
-        }));
+                ShaderImage image = builder.Image2D("result", builder.Source);
+                byte[] data = new byte[32];
+                BitConverter.GetBytes(1f).CopyTo(data, 0);
+                BitConverter.GetBytes(0.25f).CopyTo(data, 16);
+                BitConverter.GetBytes(0.5f).CopyTo(data, 20);
+                BitConverter.GetBytes(0.75f).CopyTo(data, 24);
+                BitConverter.GetBytes(1f).CopyTo(data, 28);
+                ShaderBuffer buffer = builder.Buffer("parameters", data, 1);
+                builder.Render(
+                    "draw",
+                    ShaderProgram.Graphics(new(PartOfABlockVertexCode), new(WholeBlockFragmentCode)),
+                    pass =>
+                    {
+                        pass.UniformBuffer(0, buffer);
+                        pass.ColorAttachment(0, image);
+                        pass.Draw(3);
+                    }
+                );
+                return builder.Output(image);
+            }));
     }
 
     private const string SizeConstantVertexCode = """
@@ -296,7 +316,13 @@ public partial class ShaderNodeRenderingTests
         VulkanTestEnvironment.EnsureAvailable();
         GraphModel graph = WithOutput(graph =>
         {
-            var pass = graph.Add(new ShaderRenderPassNode { Vertex = { Value = SizeConstantVertexCode }, Fragment = { Value = LevelConstantFragmentCode } });
+            var pass = graph.Add(
+                new ShaderRenderPassNode
+                {
+                    Vertex = { Value = SizeConstantVertexCode },
+                    Fragment = { Value = LevelConstantFragmentCode },
+                }
+            );
             Assert.That(pass.Error.Value, Is.Null);
             pass.Set("size", 1f);
             pass.Set("level", 3);
@@ -304,20 +330,21 @@ public partial class ShaderNodeRenderingTests
         });
 
         AssertMatches(graph, ShaderGraphBuilder.Build(0, static (builder, _) =>
-        {
-            ShaderImage image = builder.Image2D("result", builder.Source);
-            ShaderProgram program = ShaderProgram.Graphics(new(SizeConstantVertexCode), new(LevelConstantFragmentCode)).Specialize(
-            [
-                SpecializationConstant.Create(0, 1f, ShaderStage.Vertex),
-                SpecializationConstant.Create(0, 3, ShaderStage.Fragment)
-            ]);
-            builder.Render("draw", program, pass =>
             {
-                pass.ColorAttachment(0, image);
-                pass.Draw(3);
-            });
-            return builder.Output(image);
-        }));
+                ShaderImage image = builder.Image2D("result", builder.Source);
+                ShaderProgram program = ShaderProgram
+                    .Graphics(new(SizeConstantVertexCode), new(LevelConstantFragmentCode))
+                    .Specialize([
+                        SpecializationConstant.Create(0, 1f, ShaderStage.Vertex),
+                        SpecializationConstant.Create(0, 3, ShaderStage.Fragment),
+                    ]);
+                builder.Render("draw", program, pass =>
+                {
+                    pass.ColorAttachment(0, image);
+                    pass.Draw(3);
+                });
+                return builder.Output(image);
+            }));
     }
 
     [TestCase(0.5f)]
@@ -328,7 +355,10 @@ public partial class ShaderNodeRenderingTests
         ushort[] Rendered(ShaderPassNode pass, string output)
         {
             pass.ResolutionScale.Property!.SetValue(resolution);
-            return ShaderNodeTestHelpers.Render(ShaderNodeTestHelpers.Record(WithOutput(graph => graph.Add(pass).Out(output))), 1);
+            return ShaderNodeTestHelpers.Render(
+                ShaderNodeTestHelpers.Record(WithOutput(graph => graph.Add(pass).Out(output))),
+                1
+            );
         }
 
         ushort[] expected = Rendered(new ShaderFullscreenPassNode(), "color");
@@ -364,16 +394,16 @@ public partial class ShaderNodeRenderingTests
         });
 
         AssertMatches(graph, ShaderGraphBuilder.Build(0, static (builder, _) =>
-        {
-            ShaderImage image = builder.Image2D("color", builder.Source);
-            builder.Compute("main", ShaderProgram.Compute(new(ReadOnlyImageCode)), pass =>
             {
-                pass.StorageImage(0, builder.Source, ResourceAccess.Read);
-                pass.StorageImage(1, image, ResourceAccess.Write);
-                pass.DispatchImage(image);
-            });
-            return builder.Output(image);
-        }));
+                ShaderImage image = builder.Image2D("color", builder.Source);
+                builder.Compute("main", ShaderProgram.Compute(new(ReadOnlyImageCode)), pass =>
+                {
+                    pass.StorageImage(0, builder.Source, ResourceAccess.Read);
+                    pass.StorageImage(1, image, ResourceAccess.Write);
+                    pass.DispatchImage(image);
+                });
+                return builder.Output(image);
+            }));
     }
 
     private const string ReadBufferCode = """

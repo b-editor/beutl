@@ -9,9 +9,7 @@ namespace Beutl.Extensibility;
 /// </summary>
 public abstract record ElementSource
 {
-    protected ElementSource()
-    {
-    }
+    protected ElementSource() { }
 
     /// <summary>
     /// Imports an image, video, or audio file.
@@ -94,7 +92,8 @@ public sealed record ElementDescription
         int Layer,
         ElementSource Source,
         string Name = "",
-        Point? Position = null)
+        Point? Position = null
+    )
     {
         ArgumentNullException.ThrowIfNull(Source);
         ArgumentNullException.ThrowIfNull(Name);

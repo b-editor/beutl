@@ -11,7 +11,8 @@ public sealed class StorageFileEditorViewModel(IPropertyAdapter<FileInfo> proper
 
     public override void ConfirmEdit(FileInfo? oldValue, FileInfo? newValue)
     {
-        if (IsDisposed) return;
+        if (IsDisposed)
+            return;
         SetValue(ShownValue.Value, newValue);
     }
 }

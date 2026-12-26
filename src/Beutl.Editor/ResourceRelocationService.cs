@@ -27,9 +27,7 @@ public class ResourceRelocationService
     private readonly ILogger _logger = Log.CreateLogger<ResourceRelocationService>();
     private readonly Func<string, IEnumerable<string>>? _fontFileFinder;
 
-    public ResourceRelocationService()
-    {
-    }
+    public ResourceRelocationService() { }
 
     /// <summary>
     /// Constructor for testing. Allows customizing the font file search logic.
@@ -47,7 +45,8 @@ public class ResourceRelocationService
         IEnumerable<(Guid Object, string PropertyName, Uri OriginalUri)> sources,
         Project stagingProject,
         string projectDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         string resourcesDir = Path.Combine(projectDirectory, "resources");
         Directory.CreateDirectory(resourcesDir);
@@ -71,18 +70,23 @@ public class ResourceRelocationService
             string destFilePath;
             try
             {
-                ModelSource? model = group.Select(item => GetFileSource(stagingProject, item.Object, item.PropertyName))
-                    .OfType<ModelSource>().FirstOrDefault();
+                ModelSource? model = group
+                    .Select(item => GetFileSource(stagingProject, item.Object, item.PropertyName))
+                    .OfType<ModelSource>()
+                    .FirstOrDefault();
                 if (model != null)
                 {
                     destFilePath = await CopyModelAsync(model, resourcesDir, cancellationToken);
                 }
                 else
                 {
-                    var sceneDirectory = sceneDirectories.FirstOrDefault(pair => sourceFilePath.StartsWith(pair.Key, StringComparison.Ordinal));
-                    destFilePath = sceneDirectory.Key != null
-                        ? Path.Combine(sceneDirectory.Value, sourceFilePath[sceneDirectory.Key.Length..])
-                        : GetUniqueFilePath(resourcesDir, Path.GetFileName(sourceFilePath));
+                    var sceneDirectory = sceneDirectories.FirstOrDefault(pair =>
+                        sourceFilePath.StartsWith(pair.Key, StringComparison.Ordinal)
+                    );
+                    destFilePath =
+                        sceneDirectory.Key != null
+                            ? Path.Combine(sceneDirectory.Value, sourceFilePath[sceneDirectory.Key.Length..])
+                            : GetUniqueFilePath(resourcesDir, Path.GetFileName(sourceFilePath));
                     Directory.CreateDirectory(Path.GetDirectoryName(destFilePath)!);
                     await CopyFileAsync(sourceFilePath, destFilePath, cancellationToken);
                 }
@@ -104,8 +108,10 @@ public class ResourceRelocationService
                 try
                 {
                     UpdateUri(stagingProject, id, prop, UriHelper.CreateFromPath(destFilePath));
-                    if (GetFileSource(stagingProject, id, prop) is ModelSource relocatedModel
-                        && ExternalResourceCollector.RequiresRelocation(relocatedModel, projectDirectory))
+                    if (
+                        GetFileSource(stagingProject, id, prop) is ModelSource relocatedModel
+                        && ExternalResourceCollector.RequiresRelocation(relocatedModel, projectDirectory)
+                    )
                     {
                         // Some formats retain absolute buffer/material references. The
                         // copied source is then incomplete even when its meshes can render.
@@ -129,15 +135,23 @@ public class ResourceRelocationService
         IEnumerable<(Guid Object, string PropertyName, Uri OriginalUri)> sources,
         Project project,
         string resourcesDirectory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Scene include/exclude patterns are relative to the scene directory. Keep
         // each external tree separate so its **/*.belm glob cannot load other scenes' clips.
         // Only collected references are copied; unrelated files stay outside the package.
         var directories = new Dictionary<string, string>(StringComparer.Ordinal);
         var scenes = sources
-            .Where(source => source.PropertyName == nameof(CoreObject.Uri) && FindObject(project, source.Object) is Scene)
-            .Select(source => (Path: source.OriginalUri.LocalPath, Directory: Path.GetDirectoryName(Path.GetFullPath(source.OriginalUri.LocalPath))!))
+            .Where(source =>
+                source.PropertyName == nameof(CoreObject.Uri) && FindObject(project, source.Object) is Scene
+            )
+            .Select(source =>
+                (
+                    Path: source.OriginalUri.LocalPath,
+                    Directory: Path.GetDirectoryName(Path.GetFullPath(source.OriginalUri.LocalPath))!
+                )
+            )
             .OrderBy(scene => scene.Directory.Length);
         foreach (var scene in scenes)
         {
@@ -157,7 +171,8 @@ public class ResourceRelocationService
 
     internal static void RebaseProjectDirectory(Project project, string sourceDirectory, string destinationDirectory)
     {
-        string prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourceDirectory)) + Path.DirectorySeparatorChar;
+        string prefix =
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourceDirectory)) + Path.DirectorySeparatorChar;
         var references = ExternalResourceCollector.Collect(project, destinationDirectory).FileSources.ToArray();
         foreach ((Guid id, string property, Uri uri) in references)
         {
@@ -166,24 +181,36 @@ public class ResourceRelocationService
             {
                 // An internal model can depend on external buffers or materials.
                 // Relocate its complete bundle before asking Assimp to reopen it.
-                if (GetFileSource(project, id, property) is ModelSource model
-                    && ExternalResourceCollector.RequiresRelocation(model, sourceDirectory))
+                if (
+                    GetFileSource(project, id, property) is ModelSource model
+                    && ExternalResourceCollector.RequiresRelocation(model, sourceDirectory)
+                )
                     continue;
-                UpdateUri(project, id, property, UriHelper.CreateFromPath(Path.Combine(destinationDirectory, path[prefix.Length..])));
+                UpdateUri(
+                    project,
+                    id,
+                    property,
+                    UriHelper.CreateFromPath(Path.Combine(destinationDirectory, path[prefix.Length..]))
+                );
             }
         }
     }
 
     private static IFileSource? GetFileSource(Project project, Guid id, string propertyName)
     {
-        if (FindObject(project, id) is not { } obj) return null;
+        if (FindObject(project, id) is not { } obj)
+            return null;
         if (propertyName == nameof(INodeMember.Property) && obj is INodeMember { Property: { } adapter })
             return adapter.GetValue() as IFileSource;
         IFileSource? result = null;
         CoreSerializer.Visit(obj, visit =>
         {
-            if (visit.Value is IFileSource source && ExternalResourceCollector.GetFileReference(visit) is { } reference
-                && ReferenceEquals(reference.Object, obj) && reference.PropertyName == propertyName)
+            if (
+                visit.Value is IFileSource source
+                && ExternalResourceCollector.GetFileReference(visit) is { } reference
+                && ReferenceEquals(reference.Object, obj)
+                && reference.PropertyName == propertyName
+            )
             {
                 result = source;
                 return true;
@@ -208,7 +235,11 @@ public class ResourceRelocationService
         return result;
     }
 
-    private static async Task<string> CopyModelAsync(ModelSource model, string resourcesDirectory, CancellationToken token)
+    private static async Task<string> CopyModelAsync(
+        ModelSource model,
+        string resourcesDirectory,
+        CancellationToken token
+    )
     {
         (string commonDirectory, string[] files) = GetModelFileLayout(model.Uri.LocalPath, [.. model.Dependencies]);
         string mainPath = files[0];
@@ -260,8 +291,12 @@ public class ResourceRelocationService
     }
 
     /// <summary>Reopens a source in place, preserving the owning object's edits.</summary>
-    public static void RelinkFileSource(IFileSource source, Uri newUri, IFileSource? validatedSource = null,
-        bool synchronizeModelGeometry = false)
+    public static void RelinkFileSource(
+        IFileSource source,
+        Uri newUri,
+        IFileSource? validatedSource = null,
+        bool synchronizeModelGeometry = false
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         Uri originalUri = source.Uri;
@@ -269,8 +304,11 @@ public class ResourceRelocationService
             model.RelinkFrom(loaded);
         else
             source.ReadFrom(newUri);
-        if (synchronizeModelGeometry && source is ModelSource relocatedModel
-            && relocatedModel.FindHierarchicalParent<Model3D>() is { } owner)
+        if (
+            synchronizeModelGeometry
+            && source is ModelSource relocatedModel
+            && relocatedModel.FindHierarchicalParent<Model3D>() is { } owner
+        )
             owner.SynchronizeSourceGeometry();
         if (originalUri == newUri && source is MediaSource media)
             media.InvalidateResourceCache();
@@ -292,7 +330,8 @@ public class ResourceRelocationService
         FontManager fonts,
         IEnumerable<FontFamily> fontFamilies,
         string projectDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         string fontsDir = Path.Combine(projectDirectory, "resources", "fonts");
         Directory.CreateDirectory(fontsDir);
@@ -307,9 +346,10 @@ public class ResourceRelocationService
 
             try
             {
-                IEnumerable<string> fontFiles = _fontFileFinder != null
-                    ? _fontFileFinder(fontFamily.Name)
-                    : FindFontFiles(fonts, fontFamily.Name, fontsDir);
+                IEnumerable<string> fontFiles =
+                    _fontFileFinder != null
+                        ? _fontFileFinder(fontFamily.Name)
+                        : FindFontFiles(fonts, fontFamily.Name, fontsDir);
                 bool foundAnyFile = false;
                 foreach (string sourceFilePath in fontFiles)
                 {
@@ -355,8 +395,8 @@ public class ResourceRelocationService
     }
 
     // The folders FontManager registered fonts from, so export finds a font where the editor does.
-    internal static IReadOnlyList<string> FontSearchDirectories(FontManager fonts, string projectFontsDirectory)
-        => [projectFontsDirectory, .. fonts.FontDirectories];
+    internal static IReadOnlyList<string> FontSearchDirectories(FontManager fonts, string projectFontsDirectory) =>
+        [projectFontsDirectory, .. fonts.FontDirectories];
 
     /// <summary>
     /// Searches for font files matching the specified font family name.
@@ -366,7 +406,11 @@ public class ResourceRelocationService
     /// <see cref="_fontFileFinder"/>.
     /// </remarks>
     [ExcludeFromCodeCoverage]
-    private static IEnumerable<string> FindFontFiles(FontManager fonts, string fontFamilyName, string projectFontsDirectory)
+    private static IEnumerable<string> FindFontFiles(
+        FontManager fonts,
+        string fontFamilyName,
+        string projectFontsDirectory
+    )
     {
         // A font found in none of these folders is reported as not bundled.
         IReadOnlyList<string> fontDirs = FontSearchDirectories(fonts, projectFontsDirectory);
@@ -428,14 +472,27 @@ public class ResourceRelocationService
         return destFilePath;
     }
 
-    internal static FileStream OpenCopySource(string sourcePath) => new(sourcePath, FileMode.Open, FileAccess.Read,
-        FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+    internal static FileStream OpenCopySource(string sourcePath) =>
+        new(
+            sourcePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            81920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan
+        );
 
     internal static async Task CopyFileAsync(string sourcePath, string destPath, CancellationToken cancellationToken)
     {
         await using FileStream sourceStream = OpenCopySource(sourcePath);
-        await using FileStream destStream = new(destPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using FileStream destStream = new(
+            destPath,
+            FileMode.Create,
+            FileAccess.Write,
+            FileShare.None,
+            81920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan
+        );
         await sourceStream.CopyToAsync(destStream, cancellationToken);
     }
 }

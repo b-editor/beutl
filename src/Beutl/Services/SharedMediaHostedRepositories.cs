@@ -6,19 +6,20 @@ namespace Beutl.Services;
 
 internal static class SharedMediaHostedRepositories
 {
-    public static bool IsMedia(GitRepositorySummary repository)
-        => string.Equals(repository.Kind, GitRepositoryKinds.Media, StringComparison.Ordinal);
+    public static bool IsMedia(GitRepositorySummary repository) =>
+        string.Equals(repository.Kind, GitRepositoryKinds.Media, StringComparison.Ordinal);
 
     public static Task<HashSet<Guid>> FindLocalAsync(
         SharedMediaFolders folders,
         IReadOnlyList<GitRepositorySummary> repositories,
-        CancellationToken cancellationToken)
-        => Task.Run(() => FindLocal(folders, repositories, cancellationToken), cancellationToken);
+        CancellationToken cancellationToken
+    ) => Task.Run(() => FindLocal(folders, repositories, cancellationToken), cancellationToken);
 
     private static HashSet<Guid> FindLocal(
         SharedMediaFolders folders,
         IReadOnlyList<GitRepositorySummary> repositories,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var listed = new Dictionary<Guid, GitRepositorySummary>();
         foreach (GitRepositorySummary repository in repositories)
@@ -31,10 +32,12 @@ internal static class SharedMediaHostedRepositories
         foreach ((string name, string remote) in folders.Remotes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id)
+            if (
+                !HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id)
                 || !listed.TryGetValue(id, out GitRepositorySummary? repository)
                 || IsMedia(repository)
-                || !HostedGitRemoteUrl.TryParseAdvertised(remote, repository, out _))
+                || !HostedGitRemoteUrl.TryParseAdvertised(remote, repository, out _)
+            )
             {
                 continue;
             }
@@ -42,8 +45,10 @@ internal static class SharedMediaHostedRepositories
             try
             {
                 string location = folders.GetLocation(name);
-                if (!Directory.Exists(location)
-                    || GitRepositoryCloner.FindProjectFiles(location, cancellationToken).Count != 0)
+                if (
+                    !Directory.Exists(location)
+                    || GitRepositoryCloner.FindProjectFiles(location, cancellationToken).Count != 0
+                )
                 {
                     continue;
                 }

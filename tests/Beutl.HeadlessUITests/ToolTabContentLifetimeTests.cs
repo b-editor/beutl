@@ -35,10 +35,7 @@ public class ToolTabContentLifetimeTests
         var disposeOrder = new List<string>();
         var context = new DisposableToolContext(disposeOrder);
         var content = new DisposableControl(disposeOrder);
-        var dockable = new BeutlToolDockable(context, null!)
-        {
-            ToolContent = content
-        };
+        var dockable = new BeutlToolDockable(context, null!) { ToolContent = content };
 
         dockable.Dispose();
 
@@ -49,10 +46,7 @@ public class ToolTabContentLifetimeTests
     public void Dockable_DisposesACombinedContentContextOnlyOnce()
     {
         var combined = new CombinedToolContentContext();
-        var dockable = new BeutlToolDockable(combined, null!)
-        {
-            ToolContent = combined
-        };
+        var dockable = new BeutlToolDockable(combined, null!) { ToolContent = combined };
 
         dockable.Dispose();
         dockable.Dispose();
@@ -66,10 +60,7 @@ public class ToolTabContentLifetimeTests
         var disposeOrder = new List<string>();
         var context = new DisposableToolContext(disposeOrder);
         var content = new ThrowingDisposableControl(disposeOrder);
-        var dockable = new BeutlToolDockable(context, null!)
-        {
-            ToolContent = content
-        };
+        var dockable = new BeutlToolDockable(context, null!) { ToolContent = content };
 
         Assert.Throws<InvalidOperationException>(() => dockable.Dispose());
         Assert.That(disposeOrder, Is.EqualTo(new[] { "content", "context" }));
@@ -106,15 +97,16 @@ public class ToolTabContentLifetimeTests
             IsSelected.Dispose();
         }
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 
     private sealed class DisposableToolExtension : ToolTabExtension
@@ -125,9 +117,7 @@ public class ToolTabContentLifetimeTests
 
         public override bool ReuseContentAcrossActivation => true;
 
-        public override bool TryCreateContent(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out Control? control)
+        public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
         {
             control = null;
             return false;
@@ -135,7 +125,8 @@ public class ToolTabContentLifetimeTests
 
         public override bool TryCreateContext(
             IEditorContext editorContext,
-            [NotNullWhen(true)] out IToolContext? context)
+            [NotNullWhen(true)] out IToolContext? context
+        )
         {
             context = null;
             return false;
@@ -158,15 +149,16 @@ public class ToolTabContentLifetimeTests
             IsSelected.Dispose();
         }
 
-        public object? GetService(Type serviceType) => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
 
-        public void ReadFromJson(JsonObject json)
-        {
-        }
+        public void ReadFromJson(JsonObject json) { }
 
-        public void WriteToJson(JsonObject json)
-        {
-        }
+        public void WriteToJson(JsonObject json) { }
     }
 
     private sealed class TestEditorContext : IEditorContext
@@ -174,11 +166,24 @@ public class ToolTabContentLifetimeTests
         public CoreObject Object { get; } = new TestCoreObject();
         public EditorExtension Extension => null!;
         public IReactiveProperty<bool> IsEnabled { get; } = new ReactivePropertySlim<bool>(true);
-        public T? FindToolTab<T>(Func<T, bool> condition) where T : IToolContext => default;
-        public T? FindToolTab<T>() where T : IToolContext => default;
+
+        public T? FindToolTab<T>(Func<T, bool> condition)
+            where T : IToolContext => default;
+
+        public T? FindToolTab<T>()
+            where T : IToolContext => default;
+
         public bool OpenToolTab(IToolContext item) => false;
+
         public void CloseToolTab(IToolContext item) { }
-        public object? GetService(Type type) => type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : type == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration : null;
+
+        public object? GetService(Type type) =>
+            type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : type == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration
+            : null;
     }
+
     private sealed class TestCoreObject : CoreObject;
 }

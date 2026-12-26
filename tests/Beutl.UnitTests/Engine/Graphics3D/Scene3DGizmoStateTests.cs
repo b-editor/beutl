@@ -45,8 +45,11 @@ public sealed class Scene3DGizmoStateTests
         {
             Assert.That(json.ContainsKey(nameof(Scene3D.GizmoTarget)), Is.False);
             Assert.That(json.ContainsKey(nameof(Scene3D.GizmoMode)), Is.False);
-            Assert.That(json.ContainsKey(nameof(Scene3D.AmbientIntensity)), Is.True,
-                "the control: the scene's own properties are still saved");
+            Assert.That(
+                json.ContainsKey(nameof(Scene3D.AmbientIntensity)),
+                Is.True,
+                "the control: the scene's own properties are still saved"
+            );
         });
     }
 
@@ -57,8 +60,13 @@ public sealed class Scene3DGizmoStateTests
     {
         JsonObject json = CoreSerializer.SerializeToJsonObject(new Scene3D());
         json[nameof(Scene3D.GizmoTarget)] = JsonSerializer.SerializeToNode<Guid?>(
-            Guid.NewGuid(), JsonHelper.SerializerOptions);
-        json[nameof(Scene3D.GizmoMode)] = JsonSerializer.SerializeToNode(GizmoMode.Rotate, JsonHelper.SerializerOptions);
+            Guid.NewGuid(),
+            JsonHelper.SerializerOptions
+        );
+        json[nameof(Scene3D.GizmoMode)] = JsonSerializer.SerializeToNode(
+            GizmoMode.Rotate,
+            JsonHelper.SerializerOptions
+        );
 
         var restored = (Scene3D)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene3D));
 
@@ -111,8 +119,11 @@ public sealed class Scene3DGizmoStateTests
         Assert.Multiple(() =>
         {
             Assert.That(harness.History.UndoCount, Is.Zero);
-            Assert.That(json.ContainsKey(nameof(Scene3D.AmbientIntensity)), Is.True,
-                "the control: the scene's own properties are still saved");
+            Assert.That(
+                json.ContainsKey(nameof(Scene3D.AmbientIntensity)),
+                Is.True,
+                "the control: the scene's own properties are still saved"
+            );
             Assert.That(restored.ShowLightMarkers.Value, Is.False);
             Assert.That(restored.GizmoLight.Value, Is.Null);
         });
@@ -145,12 +156,20 @@ public sealed class Scene3DGizmoStateTests
             var scene = new Scene(160, 120, string.Empty);
             scene.Children.Add(element);
 
-            string previewWithout = RenderAndHash(new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview));
-            string exportWithout = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())));
+            string previewWithout = RenderAndHash(
+                new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview)
+            );
+            string exportWithout = RenderAndHash(
+                ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()))
+            );
 
             scene3D.ShowLightMarkers.Value = true;
-            string previewWith = RenderAndHash(new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview));
-            string exportWith = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())));
+            string previewWith = RenderAndHash(
+                new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview)
+            );
+            string exportWith = RenderAndHash(
+                ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()))
+            );
             string cleanHash;
             using (var previewRenderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview))
             {
@@ -162,8 +181,11 @@ public sealed class Scene3DGizmoStateTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(previewWith, Is.Not.EqualTo(previewWithout),
-                    "the control: the preview draws the light markers");
+                Assert.That(
+                    previewWith,
+                    Is.Not.EqualTo(previewWithout),
+                    "the control: the preview draws the light markers"
+                );
                 Assert.That(exportWith, Is.EqualTo(exportWithout), "an export must not carry light markers");
                 Assert.That(cleanHash, Is.EqualTo(previewWithout), "SnapshotWithoutGizmos must omit light markers");
             });
@@ -216,8 +238,11 @@ public sealed class Scene3DGizmoStateTests
                 maxDiff = Math.Max(maxDiff, Math.Abs(withMarkers[i + 2] - withoutMarkers[i + 2]));
             }
 
-            Assert.That(maxDiff, Is.GreaterThan(32),
-                $"Light markers must remain visible over the blurred scene (max diff {maxDiff}).");
+            Assert.That(
+                maxDiff,
+                Is.GreaterThan(32),
+                $"Light markers must remain visible over the blurred scene (max diff {maxDiff})."
+            );
         });
     }
 
@@ -244,18 +269,29 @@ public sealed class Scene3DGizmoStateTests
             var scene = new Scene(160, 120, string.Empty);
             scene.Children.Add(element);
 
-            string previewWithout = RenderAndHash(new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview));
-            string exportWithout = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())));
+            string previewWithout = RenderAndHash(
+                new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview)
+            );
+            string exportWithout = RenderAndHash(
+                ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()))
+            );
 
             scene3D.GizmoTarget.Value = cube.Id.Value;
             scene3D.GizmoMode.Value = GizmoMode.Translate;
-            string previewWith = RenderAndHash(new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview));
-            string exportWith = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())));
+            string previewWith = RenderAndHash(
+                new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview)
+            );
+            string exportWith = RenderAndHash(
+                ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()))
+            );
 
             Assert.Multiple(() =>
             {
-                Assert.That(previewWith, Is.Not.EqualTo(previewWithout),
-                    "the control: the preview draws the gizmo, so a frame with it can be told apart");
+                Assert.That(
+                    previewWith,
+                    Is.Not.EqualTo(previewWithout),
+                    "the control: the preview draws the gizmo, so a frame with it can be told apart"
+                );
                 Assert.That(exportWith, Is.EqualTo(exportWithout), "an export must not carry the gizmo");
             });
         });
@@ -273,10 +309,14 @@ public sealed class Scene3DGizmoStateTests
             device.SetupGet(c => c.MaxCubeFaceDimension).Returns(8192);
             device.SetupGet(c => c.SkiaContext).Returns(GraphicsContextFactory.SharedContext!.SkiaContext);
             device.Setup(c => c.CreateShaderCompiler()).Returns(Mock.Of<IShaderCompiler>());
-            device.Setup(c => c.CreateTextureArray(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>()))
+            device
+                .Setup(c =>
+                    c.CreateTextureArray(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>())
+                )
                 .Throws(new InvalidOperationException("Simulated 3D allocation failure."));
             InstalledGraphics previous = GraphicsContextFactory.ExchangeInstalledGraphics(
-                new InstalledGraphics(device.Object, null, null, FailedToInitialize: false));
+                new InstalledGraphics(device.Object, null, null, FailedToInitialize: false)
+            );
             // Keep the 2D target available while the 3D device refuses its allocation.
             var allocationContext = RenderTarget.ExchangeAllocationContext(() => null);
             try
@@ -287,30 +327,48 @@ public sealed class Scene3DGizmoStateTests
                 threeD.AddObject(new Scene3D { RenderWidth = { Value = 160 }, RenderHeight = { Value = 120 } });
                 scene.Children.Add(threeD);
                 var twoD = new Element { Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 1 } };
-                twoD.AddObject(new RectShape
-                {
-                    Width = { Value = 60 },
-                    Height = { Value = 50 },
-                    Fill = { Value = new SolidColorBrush(Colors.Red) },
-                });
+                twoD.AddObject(
+                    new RectShape
+                    {
+                        Width = { Value = 60 },
+                        Height = { Value = 50 },
+                        Fill = { Value = new SolidColorBrush(Colors.Red) },
+                    }
+                );
                 scene.Children.Add(twoD);
                 using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
                 CompositionFrame frame = renderer.Compositor.EvaluateGraphics(MediaTime.Zero);
-                Assert.That(renderer.HitTest(frame, new Point(150, 110)), Is.Null,
-                    "The control: the scene has nothing to click before its targets fail.");
+                Assert.That(
+                    renderer.HitTest(frame, new Point(150, 110)),
+                    Is.Null,
+                    "The control: the scene has nothing to click before its targets fail."
+                );
                 renderer.Render(frame);
-                Assert.That(renderer.HitTest(frame, new Point(150, 110)), Is.InstanceOf<Scene3D>(),
-                    "The placeholder answers over its whole area.");
+                Assert.That(
+                    renderer.HitTest(frame, new Point(150, 110)),
+                    Is.InstanceOf<Scene3D>(),
+                    "The placeholder answers over its whole area."
+                );
                 using Bitmap preview = renderer.Snapshot();
                 using Bitmap clean = renderer.SnapshotWithoutGizmos()!;
                 Assert.That(clean, Is.Not.Null);
-                Assert.That(renderer.HitTest(frame, new Point(150, 110)), Is.InstanceOf<Scene3D>(),
-                    "The clean snapshot leaves the preview's placeholder clickable.");
+                Assert.That(
+                    renderer.HitTest(frame, new Point(150, 110)),
+                    Is.InstanceOf<Scene3D>(),
+                    "The clean snapshot leaves the preview's placeholder clickable."
+                );
                 Assert.Multiple(() =>
                 {
-                    Assert.That(clean.GetPixelSpan().ToArray(), Is.Not.EqualTo(preview.GetPixelSpan().ToArray()),
-                        "The preview has the placeholder while the clean snapshot does not.");
-                    Assert.That(clean.GetPixelSpan().ToArray(), Has.Some.Not.Zero, "The 2D content must still be drawn.");
+                    Assert.That(
+                        clean.GetPixelSpan().ToArray(),
+                        Is.Not.EqualTo(preview.GetPixelSpan().ToArray()),
+                        "The preview has the placeholder while the clean snapshot does not."
+                    );
+                    Assert.That(
+                        clean.GetPixelSpan().ToArray(),
+                        Has.Some.Not.Zero,
+                        "The 2D content must still be drawn."
+                    );
                 });
 
                 SKBitmap previewPixels = preview.SKBitmap;
@@ -318,7 +376,10 @@ public sealed class Scene3DGizmoStateTests
                 int cleanDrawn = 0;
                 int placeholderLikePixels = 0;
                 int previewPlaceholderPixels = 0;
-                int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+                int minX = int.MaxValue,
+                    minY = int.MaxValue,
+                    maxX = -1,
+                    maxY = -1;
                 for (int y = 0; y < clean.Height; y++)
                 {
                     for (int x = 0; x < clean.Width; x++)
@@ -348,17 +409,38 @@ public sealed class Scene3DGizmoStateTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(cleanDrawn, Is.GreaterThan(0), "The 2D content must still be drawn.");
-                    Assert.That(cleanCenter.Red, Is.GreaterThan(200),
-                        "The 2D red rectangle is at the center of what the clean snapshot draws.");
-                    Assert.That(previewPixels.GetPixel(centerX, centerY), Is.EqualTo(cleanCenter),
-                        "The 2D red rectangle is in both pictures.");
-                    Assert.That(placeholderLikePixels, Is.Zero,
-                        "The clean snapshot must not contain any placeholder pixels.");
-                    Assert.That(previewPlaceholderPixels, Is.GreaterThan(0),
-                        "The control: the preview has placeholder pixels where the clean snapshot is empty.");
+                    Assert.That(
+                        cleanCenter.Red,
+                        Is.GreaterThan(200),
+                        "The 2D red rectangle is at the center of what the clean snapshot draws."
+                    );
+                    Assert.That(
+                        previewPixels.GetPixel(centerX, centerY),
+                        Is.EqualTo(cleanCenter),
+                        "The 2D red rectangle is in both pictures."
+                    );
+                    Assert.That(
+                        placeholderLikePixels,
+                        Is.Zero,
+                        "The clean snapshot must not contain any placeholder pixels."
+                    );
+                    Assert.That(
+                        previewPlaceholderPixels,
+                        Is.GreaterThan(0),
+                        "The control: the preview has placeholder pixels where the clean snapshot is empty."
+                    );
                 });
-                device.Verify(c => c.CreateTextureArray(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>()),
-                    Times.AtLeastOnce, "The control must exercise a real 3D allocation failure.");
+                device.Verify(
+                    c =>
+                        c.CreateTextureArray(
+                            It.IsAny<int>(),
+                            It.IsAny<int>(),
+                            It.IsAny<uint>(),
+                            It.IsAny<TextureFormat>()
+                        ),
+                    Times.AtLeastOnce,
+                    "The control must exercise a real 3D allocation failure."
+                );
             }
             finally
             {
@@ -388,33 +470,55 @@ public sealed class Scene3DGizmoStateTests
 
             var nested = new Scene(160, 120, string.Empty);
             var scene3D = new Scene3D { RenderWidth = { Value = 160 }, RenderHeight = { Value = 120 } };
-            if (embedded) Add(nested, scene3D, 0);
+            if (embedded)
+                Add(nested, scene3D, 0);
             var scene = new Scene(160, 120, string.Empty);
-            Add(scene, new RectShape
-            {
-                Width = { Value = 160 },
-                Height = { Value = 120 },
-                Fill = { Value = new DrawableBrush(embedded ? new SceneDrawable { ReferencedScene = { Value = nested } } : scene3D) },
-            }, 0);
-            Add(scene, new RectShape
-            {
-                Width = { Value = 60 },
-                Height = { Value = 50 },
-                Fill = { Value = new SolidColorBrush(Colors.Red) },
-                FilterEffect = { Value = new Blur { Sigma = { Value = new Size(2, 2) } } },
-            }, 1);
+            Add(
+                scene,
+                new RectShape
+                {
+                    Width = { Value = 160 },
+                    Height = { Value = 120 },
+                    Fill =
+                    {
+                        Value = new DrawableBrush(
+                            embedded ? new SceneDrawable { ReferencedScene = { Value = nested } } : scene3D
+                        ),
+                    },
+                },
+                0
+            );
+            Add(
+                scene,
+                new RectShape
+                {
+                    Width = { Value = 60 },
+                    Height = { Value = 50 },
+                    Fill = { Value = new SolidColorBrush(Colors.Red) },
+                    FilterEffect = { Value = new Blur { Sigma = { Value = new Size(2, 2) } } },
+                },
+                1
+            );
 
-            using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview) { CacheOptions = RenderCacheOptions.Enabled };
+            using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview)
+            {
+                CacheOptions = RenderCacheOptions.Enabled,
+            };
             for (int pass = 0; pass < 2; pass++)
             {
                 foreach (int second in new[] { 0, 1 })
                 {
                     var frame = renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(second));
-                    if (pass == 0) renderer.Render(frame);
-                    else renderer.UpdateFrame(frame); // The frame-cache hit path only evaluates resources.
+                    if (pass == 0)
+                        renderer.Render(frame);
+                    else
+                        renderer.UpdateFrame(frame); // The frame-cache hit path only evaluates resources.
                     using Bitmap? clean = renderer.SnapshotWithoutGizmos();
-                    Assert.That(clean is not null, Is.EqualTo(second == 0),
-                        "Only 3D content needs a separate image, including when returning from another cached frame.");
+                    Assert.That(
+                        clean is not null,
+                        Is.EqualTo(second == 0),
+                        "Only 3D content needs a separate image, including when returning from another cached frame."
+                    );
                 }
             }
         });
@@ -432,8 +536,7 @@ public sealed class Scene3DGizmoStateTests
 
     private static string HashBitmap(Bitmap snapshot)
     {
-        using Bitmap srgb = snapshot.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        using Bitmap srgb = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
         return Convert.ToHexString(SHA256.HashData(srgb.GetPixelSpan()));
     }
 
@@ -442,8 +545,7 @@ public sealed class Scene3DGizmoStateTests
         using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
         renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
         using Bitmap snapshot = renderer.Snapshot();
-        using Bitmap srgb = snapshot.Convert(
-            BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        using Bitmap srgb = snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
         return srgb.GetPixelSpan().ToArray();
     }
 }

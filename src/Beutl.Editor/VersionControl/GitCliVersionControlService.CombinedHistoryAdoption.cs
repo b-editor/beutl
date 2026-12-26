@@ -17,7 +17,8 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner,
         CheckedOutBranchTip local,
         string remoteTip,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string[] remote = await ListFirstParentLineAsync(repository, runner, remoteTip, cancellationToken)
             .ConfigureAwait(false);
@@ -27,10 +28,17 @@ internal sealed partial class GitCliVersionControlService
         }
 
         string root = remote[0];
-        IReadOnlyDictionary<string, byte[]> roots = await ReadRawObjectsAsync(repository, runner, [root], cancellationToken)
+        IReadOnlyDictionary<string, byte[]> roots = await ReadRawObjectsAsync(
+                repository,
+                runner,
+                [root],
+                cancellationToken
+            )
             .ConfigureAwait(false);
-        if (!roots.TryGetValue(root, out byte[]? rootObject)
-            || ReadCombinedHistoryTrailer(rootObject) is not { } combinedFrom)
+        if (
+            !roots.TryGetValue(root, out byte[]? rootObject)
+            || ReadCombinedHistoryTrailer(rootObject) is not { } combinedFrom
+        )
         {
             return null;
         }
@@ -47,7 +55,8 @@ internal sealed partial class GitCliVersionControlService
                 repository,
                 runner,
                 remote.Concat(localLine[start..]),
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         if (!string.Equals(ReadTreeId(raw[root]), ReadTreeId(raw[combinedFrom]), StringComparison.Ordinal))
         {
@@ -57,9 +66,11 @@ internal sealed partial class GitCliVersionControlService
         // The combine recreated every later snapshot byte for byte except for its parents and any
         // signature, so a snapshot and its counterpart compare equal without those.
         int matched = 1;
-        while (start + matched < localLine.Length
-               && matched < remote.Length
-               && IsSameSnapshot(raw[localLine[start + matched]], raw[remote[matched]]))
+        while (
+            start + matched < localLine.Length
+            && matched < remote.Length
+            && IsSameSnapshot(raw[localLine[start + matched]], raw[remote[matched]])
+        )
         {
             matched++;
         }
@@ -70,7 +81,8 @@ internal sealed partial class GitCliVersionControlService
             return null;
         }
 
-        bool changesFiles = unpushed.Length == 0
+        bool changesFiles =
+            unpushed.Length == 0
             && !string.Equals(ReadTreeId(raw[remoteTip]), ReadTreeId(raw[local.Commit]), StringComparison.Ordinal);
         return new CombinedHistoryAdoption(local.RefName, local.Commit, remoteTip, unpushed, changesFiles);
     }
@@ -79,7 +91,8 @@ internal sealed partial class GitCliVersionControlService
     // have yet on top. The old tip stays in a backup ref until the branch has moved.
     private async Task<RemoteOpResult> AdoptCombinedHistoryCoreAsync(
         CombinedHistoryAdoption adoption,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         GitRevisionValidator.ValidateCommitId(adoption.LocalTip, nameof(adoption));
         GitRevisionValidator.ValidateCommitId(adoption.RemoteTip, nameof(adoption));
@@ -93,17 +106,20 @@ internal sealed partial class GitCliVersionControlService
                 runner,
                 new CheckedOutBranchTip(adoption.BranchRef, adoption.LocalTip),
                 "The checked-out branch changed before the combined history was taken over.",
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
 
         string target = await RecreateUnpushedSnapshotsAsync(repository, runner, adoption, cancellationToken)
             .ConfigureAwait(false);
         string backup = AdoptBackupRefPrefix + GetBranchShortName(adoption.BranchRef);
-        await runner.RunAsync(
+        await runner
+            .RunAsync(
                 repository,
                 ["update-ref", backup, adoption.LocalTip],
                 GitCommandOptions.Local,
-                CancellationToken.None)
+                CancellationToken.None
+            )
             .ConfigureAwait(false);
 
         if (adoption.ChangesFiles)
@@ -122,7 +138,8 @@ internal sealed partial class GitCliVersionControlService
                         GetBranchShortName(adoption.BranchRef),
                         target,
                     ],
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
             if (moved is not RemoteOpResult.Success)
             {
@@ -133,7 +150,8 @@ internal sealed partial class GitCliVersionControlService
         else
         {
             // The tree stays, so the index and the files still match the new tip as they did the old.
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     [
                         "update-ref",
@@ -144,15 +162,13 @@ internal sealed partial class GitCliVersionControlService
                         adoption.LocalTip,
                     ],
                     GitCommandOptions.Local,
-                    CancellationToken.None)
+                    CancellationToken.None
+                )
                 .ConfigureAwait(false);
         }
 
-        await runner.RunAsync(
-                repository,
-                ["update-ref", "-d", backup],
-                GitCommandOptions.Local,
-                CancellationToken.None)
+        await runner
+            .RunAsync(repository, ["update-ref", "-d", backup], GitCommandOptions.Local, CancellationToken.None)
             .ConfigureAwait(false);
 
         // Only this branch moved off the old history; other branches and tags keep it, so only the
@@ -163,7 +179,8 @@ internal sealed partial class GitCliVersionControlService
                 repository,
                 runner,
                 upstream is null ? ["HEAD", adoption.BranchRef] : ["HEAD", adoption.BranchRef, upstream],
-                "taking over the combined history")
+                "taking over the combined history"
+            )
             .ConfigureAwait(false);
         await TryQueueStatusChangedCoreAsync(CancellationToken.None).ConfigureAwait(false);
         return new RemoteOpResult.Success();
@@ -174,7 +191,8 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         CombinedHistoryAdoption adoption,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         string target = adoption.RemoteTip;
         if (adoption.UnpushedSnapshots.Count == 0)
@@ -186,7 +204,8 @@ internal sealed partial class GitCliVersionControlService
                 repository,
                 runner,
                 adoption.UnpushedSnapshots,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         bool sha256 = await IsSha256RepositoryAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         var objects = new List<(string Id, byte[] Content)>(adoption.UnpushedSnapshots.Count);
@@ -211,7 +230,8 @@ internal sealed partial class GitCliVersionControlService
         CheckedOutBranchTip currentTip,
         string remoteRef,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false) is null)
         {
@@ -220,7 +240,8 @@ internal sealed partial class GitCliVersionControlService
 
         try
         {
-            await runner.RunAsync(
+            await runner
+                .RunAsync(
                     repository,
                     [
                         "fetch",
@@ -231,7 +252,8 @@ internal sealed partial class GitCliVersionControlService
                     ],
                     GitCommandOptions.Network,
                     cancellationToken,
-                    progress)
+                    progress
+                )
                 .ConfigureAwait(false);
         }
         catch (GitOperationException ex) when (!ex.IsRepositoryLockFailure)
@@ -241,24 +263,37 @@ internal sealed partial class GitCliVersionControlService
             LogWarningBestEffort(ex, "Failed to fetch origin before pushing; checking the last fetched refs.");
         }
 
-        GitCommandResult rootList = await runner.RunAsync(
+        GitCommandResult rootList = await runner
+            .RunAsync(
                 repository,
                 ["rev-list", "--max-parents=0", $"--glob={OriginRefPrefix}*"],
                 s_unbounded,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
-        string[] roots = rootList.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        IReadOnlyDictionary<string, byte[]> raw = await ReadRawObjectsAsync(repository, runner, roots, cancellationToken)
+        string[] roots = rootList.Stdout.Split(
+            '\n',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+        IReadOnlyDictionary<string, byte[]> raw = await ReadRawObjectsAsync(
+                repository,
+                runner,
+                roots,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         bool reachesReplacedHistory = false;
         foreach (byte[] root in raw.Values)
         {
             // A fresh clone of the combined history never had the old snapshot.
-            if (ReadCombinedHistoryTrailer(root) is { } combinedFrom
-                && await TryResolveCommitAsync(repository, runner, combinedFrom, cancellationToken).ConfigureAwait(false)
+            if (
+                ReadCombinedHistoryTrailer(root) is { } combinedFrom
+                && await TryResolveCommitAsync(repository, runner, combinedFrom, cancellationToken)
+                    .ConfigureAwait(false)
                     is not null
                 && await IsAncestorAsync(repository, runner, combinedFrom, currentTip.Commit, cancellationToken)
-                    .ConfigureAwait(false))
+                    .ConfigureAwait(false)
+            )
             {
                 reachesReplacedHistory = true;
                 break;
@@ -272,15 +307,20 @@ internal sealed partial class GitCliVersionControlService
 
         // When origin's own branch is the combined version of this one, taking it over first lets
         // the push go; the coordinator does that for a Diverged push.
-        if (remoteRef.StartsWith("refs/heads/", StringComparison.Ordinal)
+        if (
+            remoteRef.StartsWith("refs/heads/", StringComparison.Ordinal)
             && await TryResolveCommitAsync(
                     repository,
                     runner,
                     OriginRefPrefix + remoteRef["refs/heads/".Length..],
-                    cancellationToken)
-                .ConfigureAwait(false) is { } upstreamTip
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+                is { } upstreamTip
             && await TryPlanCombinedHistoryAdoptionAsync(repository, runner, currentTip, upstreamTip, cancellationToken)
-                .ConfigureAwait(false) is not null)
+                .ConfigureAwait(false)
+                is not null
+        )
         {
             return new RemoteOpResult.Diverged(string.Empty);
         }
@@ -293,13 +333,16 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         string revision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        GitCommandResult result = await runner.RunAsync(
+        GitCommandResult result = await runner
+            .RunAsync(
                 repository,
                 ["rev-list", "--first-parent", "--reverse", revision, "--"],
                 s_unbounded,
-                cancellationToken)
+                cancellationToken
+            )
             .ConfigureAwait(false);
         return result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
@@ -322,9 +365,9 @@ internal sealed partial class GitCliVersionControlService
         return value is { Length: 40 or 64 } && value.All(char.IsAsciiHexDigitLower) ? value : null;
     }
 
-    private static bool IsSameSnapshot(byte[] local, byte[] remote)
-        => RewriteCommitObject(local, []).AsSpan().SequenceEqual(RewriteCommitObject(remote, []));
+    private static bool IsSameSnapshot(byte[] local, byte[] remote) =>
+        RewriteCommitObject(local, []).AsSpan().SequenceEqual(RewriteCommitObject(remote, []));
 
-    private static string ReadTreeId(byte[] commit)
-        => ReadHeader(commit, "tree "u8) ?? throw new InvalidOperationException("The commit object has no tree header.");
+    private static string ReadTreeId(byte[] commit) =>
+        ReadHeader(commit, "tree "u8) ?? throw new InvalidOperationException("The commit object has no tree header.");
 }

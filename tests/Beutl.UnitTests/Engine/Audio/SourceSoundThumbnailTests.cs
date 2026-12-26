@@ -18,7 +18,11 @@ public class SourceSoundThumbnailTests
         var sound = new SourceSound();
         string? automatic = sound.GetThumbnailsCacheKey();
         Assert.That(automatic, Is.Not.Null);
-        sound.ChannelMap.Value = new AudioChannelMap(AudioChannelFormat.Stereo, AudioChannelLayout.GetDefault(4), [2, 3]);
+        sound.ChannelMap.Value = new AudioChannelMap(
+            AudioChannelFormat.Stereo,
+            AudioChannelLayout.GetDefault(4),
+            [2, 3]
+        );
         string? selected = sound.GetThumbnailsCacheKey();
         Assert.That(selected, Is.Not.EqualTo(automatic));
         sound.ChannelMap.Value = sound.ChannelMap.Value.WithSources([2, -1]);
@@ -65,9 +69,11 @@ public class SourceSoundThumbnailTests
 
             Assert.That(warmChunks, Has.Count.EqualTo(chunkCount));
             Assert.That(warmCache.SaveCount, Is.Zero, "cache hits must not be re-saved");
-            Assert.That(warmChunks, Is.All.Matches<WaveformChunk>(
-                c => c.MinValue == sentinelMin && c.MaxValue == sentinelMax),
-                "a cache hit must return the cached min/max verbatim");
+            Assert.That(
+                warmChunks,
+                Is.All.Matches<WaveformChunk>(c => c.MinValue == sentinelMin && c.MaxValue == sentinelMax),
+                "a cache hit must return the cached min/max verbatim"
+            );
         }
         finally
         {
@@ -92,11 +98,30 @@ public class SourceSoundThumbnailTests
     [Test]
     public void SourcePeaksAccountForEveryPropertyOfASound()
     {
-        Assert.That(new SourceSound().Properties.Select(p => p.Name), Is.EquivalentTo(new[]
-        {
-            "Source", "ChannelMap", "OffsetPosition", "Gain", "Pan", "SurroundPan", "CenterLevel", "LfeLevel", "Speed",
-            "Effect", "IsTimeAnchor", "IsEnabled", "ZIndex", "TimeRange", "Id", "Name",
-        }));
+        Assert.That(
+            new SourceSound().Properties.Select(p => p.Name),
+            Is.EquivalentTo(
+                new[]
+                {
+                    "Source",
+                    "ChannelMap",
+                    "OffsetPosition",
+                    "Gain",
+                    "Pan",
+                    "SurroundPan",
+                    "CenterLevel",
+                    "LfeLevel",
+                    "Speed",
+                    "Effect",
+                    "IsTimeAnchor",
+                    "IsEnabled",
+                    "ZIndex",
+                    "TimeRange",
+                    "Id",
+                    "Name",
+                }
+            )
+        );
     }
 
     [Test]
@@ -121,20 +146,33 @@ public class SourceSoundThumbnailTests
         await Read(trimmed, 21, [0]);
         Assert.That(decoder.PeakReads, Has.Count.EqualTo(3), "a changed file fingerprint invalidates source peaks");
 
-        SourceSound Clip(string path) => new()
-        {
-            Source = { Value = SoundSource.Open(path) },
-            OffsetPosition = { Value = MediaTime.FromSeconds(0.25) },
-            TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(4), MediaTime.FromSeconds(1.5)) },
-            Gain = { Value = 250 },
-            Pan = { Value = -30 },
-            ChannelMap = { Value = new AudioChannelMap(AudioChannelFormat.Stereo, AudioChannelLayout.Stereo, [1, 0]) },
-        };
+        SourceSound Clip(string path) =>
+            new()
+            {
+                Source = { Value = SoundSource.Open(path) },
+                OffsetPosition = { Value = MediaTime.FromSeconds(0.25) },
+                TimeRange = { Value = new TimeRange(MediaTime.FromSeconds(4), MediaTime.FromSeconds(1.5)) },
+                Gain = { Value = 250 },
+                Pan = { Value = -30 },
+                ChannelMap =
+                {
+                    Value = new AudioChannelMap(AudioChannelFormat.Stereo, AudioChannelLayout.Stereo, [1, 0]),
+                },
+            };
 
         async Task<List<WaveformChunk>> Read(SourceSound clip, int count, int[]? indices)
         {
             var chunks = new List<WaveformChunk>();
-            await foreach (var chunk in clip.GetWaveformChunksAsync(count, 4096, null, indices, CancellationToken.None, decoder.Decoders))
+            await foreach (
+                var chunk in clip.GetWaveformChunksAsync(
+                    count,
+                    4096,
+                    null,
+                    indices,
+                    CancellationToken.None,
+                    decoder.Decoders
+                )
+            )
                 chunks.Add(chunk);
             return chunks;
         }
@@ -155,8 +193,11 @@ public class SourceSoundThumbnailTests
         public string Name => "Waveform peak test decoder";
 
         public bool IsSupported(string file) => file == Path || file == SlowPath;
+
         public IEnumerable<string> AudioExtensions() => [".tmp"];
+
         public IEnumerable<string> VideoExtensions() => [];
+
         public MediaReader Open(string file, MediaOptions options) => new Reader(file == Path ? PeakReads : null);
 
         public void Dispose()
@@ -204,7 +245,8 @@ public class SourceSoundThumbnailTests
         string path = TestMediaHelper.CreateTestAudioFile(
             sampleRate: sampleRate,
             channels: 2,
-            durationSeconds: duration.ToSeconds());
+            durationSeconds: duration.ToSeconds()
+        );
         var soundSource = new SoundSource();
         soundSource.ReadFrom(new Uri(path));
 
@@ -238,7 +280,8 @@ public class SourceSoundThumbnailTests
         Assert.That(actual, Is.EqualTo(expected));
         Assert.That(
             SourceSound.GetWaveformChunkSamplePosition(chunkCount, totalSamples, chunkCount),
-            Is.EqualTo(totalSamples));
+            Is.EqualTo(totalSamples)
+        );
     }
 
     // Regression for #2183: a video-only source (no audio track) loads as an unreadable resource
@@ -250,23 +293,30 @@ public class SourceSoundThumbnailTests
         string path = TestMediaHelper.CreateTestVideoFile(80, 80, new Rational(30, 1), 60);
         var soundSource = new SoundSource();
         soundSource.ReadFrom(new Uri(path));
-        var sound = new SourceSound
-        {
-            Source = { Value = soundSource }
-        };
+        var sound = new SourceSound { Source = { Value = soundSource } };
 
         bool result = sound.TryGetOriginalDuration(out MediaTime duration, decoders: TestMediaHelper.CreateRegistry());
 
-        Assert.That(result, Is.False,
-            "音声トラックのないソースは元の長さを持たない (#2183)");
+        Assert.That(result, Is.False, "音声トラックのないソースは元の長さを持たない (#2183)");
         Assert.That(duration, Is.EqualTo(MediaTime.Zero));
     }
 
     private static async Task<List<WaveformChunk>> CollectAsync(
-        SourceSound sound, int chunkCount, int samplesPerChunk, IThumbnailCacheService cache)
+        SourceSound sound,
+        int chunkCount,
+        int samplesPerChunk,
+        IThumbnailCacheService cache
+    )
     {
         var chunks = new List<WaveformChunk>();
-        await foreach (var chunk in sound.GetWaveformChunksAsync(TestMediaHelper.CreateRegistry(), chunkCount, samplesPerChunk, cache))
+        await foreach (
+            var chunk in sound.GetWaveformChunksAsync(
+                TestMediaHelper.CreateRegistry(),
+                chunkCount,
+                samplesPerChunk,
+                cache
+            )
+        )
             chunks.Add(chunk);
         return chunks;
     }
@@ -277,7 +327,13 @@ public class SourceSoundThumbnailTests
     {
         public int SaveCount { get; private set; }
 
-        public bool TryGetWaveform(string cacheKey, MediaTime time, MediaTime threshold, out float minValue, out float maxValue)
+        public bool TryGetWaveform(
+            string cacheKey,
+            MediaTime time,
+            MediaTime threshold,
+            out float minValue,
+            out float maxValue
+        )
         {
             if (hitMin is { } min && hitMax is { } max)
             {
@@ -297,8 +353,6 @@ public class SourceSoundThumbnailTests
 
         public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap) => throw new NotSupportedException();
 
-        public void Invalidate(string cacheKey)
-        {
-        }
+        public void Invalidate(string cacheKey) { }
     }
 }

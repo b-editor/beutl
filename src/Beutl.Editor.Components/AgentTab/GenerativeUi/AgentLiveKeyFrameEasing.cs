@@ -9,7 +9,12 @@ namespace Beutl.Editor.Components.AgentTab.GenerativeUi;
 internal sealed class AgentLiveKeyFrameEasing : IDisposable
 {
     private AgentLiveKeyFrameEasing(
-        AgentLiveObject live, IProperty property, IKeyFrameAnimation animation, KeyFrame keyFrame, AgentLivePropertyEditor editor)
+        AgentLiveObject live,
+        IProperty property,
+        IKeyFrameAnimation animation,
+        KeyFrame keyFrame,
+        AgentLivePropertyEditor editor
+    )
     {
         Object = live.Object;
         Element = live.Element;
@@ -37,21 +42,35 @@ internal sealed class AgentLiveKeyFrameEasing : IDisposable
     // pinned is the keyframe a card already edits: it stays the one edited while it is in the property's keyframes, even
     // when keyframes before it were added or removed, and none is when it was removed.
     public static AgentLiveKeyFrameEasing? TryCreate(
-        IEditorContext editor, AgentLiveObject live, AgentUiEasingTarget target, KeyFrame? pinned)
+        IEditorContext editor,
+        AgentLiveObject live,
+        AgentUiEasingTarget target,
+        KeyFrame? pinned
+    )
     {
-        if (AgentLivePropertyEditor.FindProperty(live.Object, target.PropertyName) is not { } property
-            || property.GetKeyFrameAnimation() is not { } animation)
+        if (
+            AgentLivePropertyEditor.FindProperty(live.Object, target.PropertyName) is not { } property
+            || property.GetKeyFrameAnimation() is not { } animation
+        )
         {
             return null;
         }
 
         Scene? scene = (live.Object as IHierarchical)?.FindHierarchicalParent<Scene>();
         KeyFrame? found = pinned is not null
-            ? animation.KeyFrames.Contains(pinned) ? pinned : null
+            ? animation.KeyFrames.Contains(pinned)
+                ? pinned
+                : null
             : FindKeyFrame(animation, target, scene.GetFrameRate());
-        if (found is not { } keyFrame
-            || AgentLivePropertyEditor.TryCreate(editor, new AgentLiveObject(keyFrame, live.Element), nameof(KeyFrame.Easing))
-                is not { } easingEditor)
+        if (
+            found is not { } keyFrame
+            || AgentLivePropertyEditor.TryCreate(
+                editor,
+                new AgentLiveObject(keyFrame, live.Element),
+                nameof(KeyFrame.Easing)
+            )
+                is not { } easingEditor
+        )
         {
             return null;
         }

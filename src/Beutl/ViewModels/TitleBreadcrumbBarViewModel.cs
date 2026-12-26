@@ -8,19 +8,21 @@ public class TitleBreadcrumbBarViewModel
 {
     private readonly MainViewModel _viewModel;
     private readonly EditorService _editorService;
-    internal INotificationService Notifications => _editorService.AppServices.GetRequiredService<INotificationService>();
+    internal INotificationService Notifications =>
+        _editorService.AppServices.GetRequiredService<INotificationService>();
 
     public TitleBreadcrumbBarViewModel(MainViewModel viewModel, EditorService editorService)
     {
         _viewModel = viewModel;
         _editorService = editorService;
-        FileName = _editorService.SelectedTabItem
-            .Select(i =>
-                i?.FileName ?? IsProjectOpened.Select(b => b ? MessageStrings.FileNotSelected : null))
+        FileName = _editorService
+            .SelectedTabItem.Select(i =>
+                i?.FileName ?? IsProjectOpened.Select(b => b ? MessageStrings.FileNotSelected : null)
+            )
             .Switch()
             .ToReadOnlyReactivePropertySlim();
-        SceneWindowsVersion = _editorService.DetachedScenesChanged
-            .Merge(_editorService.SelectedTabItem.Select(static _ => Unit.Default))
+        SceneWindowsVersion = _editorService
+            .DetachedScenesChanged.Merge(_editorService.SelectedTabItem.Select(static _ => Unit.Default))
             .Scan(0, static (version, _) => version + 1)
             .ToReadOnlyReactivePropertySlim();
     }

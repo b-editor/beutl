@@ -16,9 +16,7 @@ public class InstalledPackageRepositoryTests
     [SetUp]
     public void SetUp()
     {
-        Assert.That(
-            Helper.AppRoot,
-            Is.EqualTo(BeutlHomeIsolation.CurrentHome));
+        Assert.That(Helper.AppRoot, Is.EqualTo(BeutlHomeIsolation.CurrentHome));
 
         File.Delete(InstalledPackagesFile);
         File.Delete(BackupFile);
@@ -27,9 +25,7 @@ public class InstalledPackageRepositoryTests
     [TearDown]
     public void TearDown()
     {
-        Assert.That(
-            Helper.AppRoot,
-            Is.EqualTo(BeutlHomeIsolation.CurrentHome));
+        Assert.That(Helper.AppRoot, Is.EqualTo(BeutlHomeIsolation.CurrentHome));
 
         File.Delete(InstalledPackagesFile);
         File.Delete(BackupFile);
@@ -75,16 +71,18 @@ public class InstalledPackageRepositoryTests
             Assert.That(repo.ExistsPackage("Beutl.Package.RestoreTest.One", "1.0.0"), Is.True);
             Assert.That(repo.ExistsPackage("Beutl.Package.RestoreTest.Two"), Is.False);
             Assert.That(repo.ExistsPackage("Beutl.Package.RestoreTest.Three", "3.0.0"), Is.True);
-            Assert.That(repo.RestoreFailed, Is.True,
-                "an incomplete registry stays protected across restarts");
+            Assert.That(repo.RestoreFailed, Is.True, "an incomplete registry stays protected across restarts");
             Assert.That(File.Exists(BackupFile), Is.True);
             Assert.That(File.ReadAllText(BackupFile), Is.EqualTo(original));
         });
 
         repo.SetResolvedBeutlVersion("Beutl.Package.RestoreTest.One", "1.0.0");
 
-        Assert.That(File.ReadAllText(InstalledPackagesFile), Is.EqualTo(original),
-            "the incomplete registry must not be replaced by the in-memory entries");
+        Assert.That(
+            File.ReadAllText(InstalledPackagesFile),
+            Is.EqualTo(original),
+            "the incomplete registry must not be replaced by the in-memory entries"
+        );
     }
 
     [Test]
@@ -117,8 +115,11 @@ public class InstalledPackageRepositoryTests
 
         repo.SetResolvedBeutlVersion("Beutl.Package.RestoreTest.One", "1.0.0");
 
-        Assert.That(File.ReadAllText(InstalledPackagesFile), Is.EqualTo(original),
-            "an unreadable registry must not be replaced by the empty in-memory list");
+        Assert.That(
+            File.ReadAllText(InstalledPackagesFile),
+            Is.EqualTo(original),
+            "an unreadable registry must not be replaced by the empty in-memory list"
+        );
     }
 
     [Test]
@@ -173,10 +174,12 @@ public class InstalledPackageRepositoryTests
     {
         var repo = new InstalledPackageRepository();
         var next = new PackageIdentity("Beutl.Package.UpdateTest.ObserverFailure", NuGetVersion.Parse("2.0.0"));
-        using var subscription = repo.GetPackageObservable(next.Id).Subscribe(value =>
-        {
-            if (value is not null) throw new InvalidOperationException("observer failed");
-        });
+        using var subscription = repo.GetPackageObservable(next.Id)
+            .Subscribe(value =>
+            {
+                if (value is not null)
+                    throw new InvalidOperationException("observer failed");
+            });
         Assert.DoesNotThrow(() => repo.UpgradePackagesAndDeferNotifications(next)());
         Assert.That(new InstalledPackageRepository().ExistsPackage(next), Is.True);
     }
@@ -192,10 +195,13 @@ public class InstalledPackageRepositoryTests
         var observable = repository.GetPackageObservable(name);
         using var broken = observable.Subscribe(value =>
         {
-            if (value is not null) throw new InvalidOperationException("observer failed");
+            if (value is not null)
+                throw new InvalidOperationException("observer failed");
         });
         var received = new List<PackageIdentity?>();
-        using var healthy = (reuseObservable ? observable : repository.GetPackageObservable(name)).Subscribe(received.Add);
+        using var healthy = (reuseObservable ? observable : repository.GetPackageObservable(name)).Subscribe(
+            received.Add
+        );
 
         repository.UpgradePackagesAndDeferNotifications(first)();
         repository.UpgradePackagesAndDeferNotifications(second)();
@@ -214,7 +220,8 @@ public class InstalledPackageRepositoryTests
         var observable = repository.GetObservable(name);
         using var broken = observable.Subscribe(value =>
         {
-            if (value) throw new InvalidOperationException("observer failed");
+            if (value)
+                throw new InvalidOperationException("observer failed");
         });
         var received = new List<bool>();
         using var healthy = observable.Subscribe(received.Add);

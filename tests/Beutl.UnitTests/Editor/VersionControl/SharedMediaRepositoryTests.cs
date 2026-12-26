@@ -7,9 +7,7 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
 {
     private const string FolderName = "素材 フォルダ";
     private const string MediaName = "ロゴ 1.png";
-    private static readonly GitIdentity TestIdentity = new(
-        "Shared Media Test",
-        "shared-media@example.invalid");
+    private static readonly GitIdentity TestIdentity = new("Shared Media Test", "shared-media@example.invalid");
 
     [Test]
     public async Task Open_returns_null_for_a_plain_folder_and_a_missing_folder()
@@ -21,19 +19,13 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await Assert.MultipleAsync(async () =>
         {
             Assert.That(
-                await SharedMediaRepository.OpenAsync(
-                    locator,
-                    plain,
-                    _ => CreateRunner(),
-                    CancellationToken.None),
-                Is.Null);
+                await SharedMediaRepository.OpenAsync(locator, plain, _ => CreateRunner(), CancellationToken.None),
+                Is.Null
+            );
             Assert.That(
-                await SharedMediaRepository.OpenAsync(
-                    locator,
-                    missing,
-                    _ => CreateRunner(),
-                    CancellationToken.None),
-                Is.Null);
+                await SharedMediaRepository.OpenAsync(locator, missing, _ => CreateRunner(), CancellationToken.None),
+                Is.Null
+            );
         });
     }
 
@@ -44,18 +36,21 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         string nestedFolder = Path.Combine(Root, FolderName);
         Directory.CreateDirectory(nestedFolder);
         string expectedTop = Path.TrimEndingDirectorySeparator(
-            Path.GetFullPath((await RunGitAsync("rev-parse", "--show-toplevel")).Stdout.Trim()));
+            Path.GetFullPath((await RunGitAsync("rev-parse", "--show-toplevel")).Stdout.Trim())
+        );
 
         using SharedMediaRepository? top = await SharedMediaRepository.OpenAsync(
             locator,
             Root,
             _ => CreateRunner(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
         using SharedMediaRepository? nested = await SharedMediaRepository.OpenAsync(
             locator,
             nestedFolder,
             _ => CreateRunner(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.Multiple(() =>
         {
@@ -74,18 +69,17 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
     public async Task Get_remote_returns_null_without_origin_and_strips_https_credentials()
     {
         GitInstallationLocator locator = CreateInstalledLocator();
-        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
-            locator,
-            Root,
-            _ => CreateRunner(),
-            CancellationToken.None))!;
+        using SharedMediaRepository repository = (
+            await SharedMediaRepository.OpenAsync(locator, Root, _ => CreateRunner(), CancellationToken.None)
+        )!;
 
         Assert.That(await repository.GetRemoteAsync(CancellationToken.None), Is.Null);
 
         await RunGitAsync("remote", "add", "origin", "https://user:token@example.com/media.git");
         Assert.That(
             await repository.GetRemoteAsync(CancellationToken.None),
-            Is.EqualTo("https://example.com/media.git"));
+            Is.EqualTo("https://example.com/media.git")
+        );
 
         string localRemote = await CreateBareRemoteAsync();
         await RunGitAsync("remote", "set-url", "origin", localRemote);
@@ -107,17 +101,16 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
     public async Task Get_remote_keeps_the_user_name_of_an_ssh_origin()
     {
         GitInstallationLocator locator = CreateInstalledLocator();
-        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
-            locator,
-            Root,
-            _ => CreateRunner(),
-            CancellationToken.None))!;
+        using SharedMediaRepository repository = (
+            await SharedMediaRepository.OpenAsync(locator, Root, _ => CreateRunner(), CancellationToken.None)
+        )!;
 
         await RunGitAsync("remote", "add", "origin", "ssh://git@example.com/org/media.git");
 
         Assert.That(
             await repository.GetRemoteAsync(CancellationToken.None),
-            Is.EqualTo("ssh://git@example.com/org/media.git"));
+            Is.EqualTo("ssh://git@example.com/org/media.git")
+        );
     }
 
     [Test]
@@ -128,12 +121,7 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await File.WriteAllTextAsync(Path.Combine(folder, ".gitignore"), "e.png\n");
         await File.WriteAllTextAsync(Path.Combine(folder, "c.png"), "old c\n");
         await File.WriteAllTextAsync(Path.Combine(folder, "d.png"), "d\n");
-        await RunGitAsync(
-            "add",
-            "--",
-            $"{FolderName}/.gitignore",
-            $"{FolderName}/c.png",
-            $"{FolderName}/d.png");
+        await RunGitAsync("add", "--", $"{FolderName}/.gitignore", $"{FolderName}/c.png", $"{FolderName}/d.png");
         await RunGitAsync("commit", "-m", "baseline");
 
         string a = Path.Combine(folder, "a.png");
@@ -152,17 +140,12 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await RunGitAsync("add", "--", $"{FolderName}/s.txt");
 
         GitInstallationLocator locator = CreateInstalledLocator();
-        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
-            locator,
-            folder,
-            _ => CreateRunner(),
-            CancellationToken.None))!;
+        using SharedMediaRepository repository = (
+            await SharedMediaRepository.OpenAsync(locator, folder, _ => CreateRunner(), CancellationToken.None)
+        )!;
         string[] files = [a, c, d, e, outside];
 
-        SharedMediaCommit? commit = await repository.CommitFilesAsync(
-            files,
-            "commit media",
-            CancellationToken.None);
+        SharedMediaCommit? commit = await repository.CommitFilesAsync(files, "commit media", CancellationToken.None);
 
         Assert.That(commit, Is.Not.Null);
         await Assert.MultipleAsync(async () =>
@@ -171,30 +154,23 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             Assert.That(commit.Sha, Is.EqualTo(await GetHeadAsync(Root)));
             Assert.That(
                 await GetCommitFileNamesAsync(Root, commit.Sha),
-                Is.EquivalentTo(new[] { $"{FolderName}/a.png", $"{FolderName}/c.png" }));
+                Is.EquivalentTo(new[] { $"{FolderName}/a.png", $"{FolderName}/c.png" })
+            );
             GitCommandResult status = await RunGitAsync(
                 "status",
                 "--porcelain=v1",
                 "-z",
                 "--untracked-files=all",
                 "--",
-                $"{FolderName}/b.png");
+                $"{FolderName}/b.png"
+            );
             Assert.That(status.Stdout, Does.Contain($"?? {FolderName}/b.png"));
-            GitCommandResult staged = await RunGitAsync(
-                "diff",
-                "--cached",
-                "--name-only",
-                "--no-renames",
-                "-z");
-            Assert.That(
-                GitCliRunner.SplitNullSeparated(staged.Stdout),
-                Is.EqualTo(new[] { $"{FolderName}/s.txt" }));
+            GitCommandResult staged = await RunGitAsync("diff", "--cached", "--name-only", "--no-renames", "-z");
+            Assert.That(GitCliRunner.SplitNullSeparated(staged.Stdout), Is.EqualTo(new[] { $"{FolderName}/s.txt" }));
             Assert.That(commit.Files, Does.Not.Contain(s));
         });
 
-        Assert.That(
-            await repository.CommitFilesAsync(files, "commit media again", CancellationToken.None),
-            Is.Null);
+        Assert.That(await repository.CommitFilesAsync(files, "commit media again", CancellationToken.None), Is.Null);
     }
 
     [Test]
@@ -208,16 +184,15 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await File.WriteAllTextAsync(outside, "outside\n");
 
         GitInstallationLocator locator = CreateInstalledLocator();
-        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
-            locator,
-            folder,
-            _ => CreateRunner(),
-            CancellationToken.None))!;
+        using SharedMediaRepository repository = (
+            await SharedMediaRepository.OpenAsync(locator, folder, _ => CreateRunner(), CancellationToken.None)
+        )!;
 
         SharedMediaCommit? commit = await repository.CommitFilesAsync(
             [inside, outside],
             "nested media",
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.That(commit, Is.Not.Null);
         await Assert.MultipleAsync(async () =>
@@ -225,7 +200,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             Assert.That(commit!.Files, Is.EqualTo(new[] { inside }));
             Assert.That(
                 await GetCommitFileNamesAsync(Root, commit.Sha),
-                Is.EqualTo(new[] { $"nested/{FolderName}/{MediaName}" }));
+                Is.EqualTo(new[] { $"nested/{FolderName}/{MediaName}" })
+            );
             GitCommandResult tracked = await RunGitAsync("ls-files", "-z");
             Assert.That(GitCliRunner.SplitNullSeparated(tracked.Stdout), Does.Not.Contain("nested/outside 素材.png"));
         });
@@ -240,25 +216,22 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await File.WriteAllTextAsync(file, "media\n");
 
         GitInstallationLocator locator = CreateInstalledLocator();
-        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
-            locator,
-            Root,
-            _ => CreateRunner(),
-            CancellationToken.None))!;
+        using SharedMediaRepository repository = (
+            await SharedMediaRepository.OpenAsync(locator, Root, _ => CreateRunner(), CancellationToken.None)
+        )!;
 
-        await Assert.ThrowsAsync<GitIdentityRequiredException>(
-            () => repository.CommitFilesAsync([file], "commit media", CancellationToken.None));
+        await Assert.ThrowsAsync<GitIdentityRequiredException>(() =>
+            repository.CommitFilesAsync([file], "commit media", CancellationToken.None)
+        );
     }
 
     [Test]
     public async Task Get_identity_returns_the_configured_identity_and_null_without_one()
     {
         GitInstallationLocator locator = CreateInstalledLocator();
-        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
-            locator,
-            Root,
-            _ => CreateRunner(),
-            CancellationToken.None))!;
+        using SharedMediaRepository repository = (
+            await SharedMediaRepository.OpenAsync(locator, Root, _ => CreateRunner(), CancellationToken.None)
+        )!;
 
         GitIdentity? configured = await repository.GetIdentityAsync(CancellationToken.None);
         await RunGitAsync("config", "--local", "--unset", "user.name");
@@ -280,20 +253,15 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         string file = Path.Combine(Root, "identity.png");
         await File.WriteAllTextAsync(file, "media\n");
         GitInstallationLocator locator = CreateInstalledLocator();
-        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
-            locator,
-            Root,
-            _ => CreateRunner(),
-            CancellationToken.None))!;
+        using SharedMediaRepository repository = (
+            await SharedMediaRepository.OpenAsync(locator, Root, _ => CreateRunner(), CancellationToken.None)
+        )!;
 
         await repository.SetLocalIdentityAsync(TestIdentity, CancellationToken.None);
 
         GitCommandResult name = await RunGitAsync("config", "--local", "--get", "user.name");
         GitCommandResult email = await RunGitAsync("config", "--local", "--get", "user.email");
-        SharedMediaCommit? commit = await repository.CommitFilesAsync(
-            [file],
-            "commit media",
-            CancellationToken.None);
+        SharedMediaCommit? commit = await repository.CommitFilesAsync([file], "commit media", CancellationToken.None);
         Assert.Multiple(() =>
         {
             Assert.That(name.Stdout.Trim(), Is.EqualTo(TestIdentity.Name));
@@ -314,9 +282,7 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             string peer = await ClonePeerAsync(bare);
 
             Assert.That(await GetHeadAsync(peer), Is.EqualTo(head));
-            Assert.That(
-                await File.ReadAllTextAsync(Path.Combine(peer, MediaName)),
-                Is.EqualTo("initial media\n"));
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(peer, MediaName)), Is.EqualTo("initial media\n"));
         }
     }
 
@@ -334,9 +300,7 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
 
             RemoteOpResult first = await repository.PullAsync(progress: null, CancellationToken.None);
             Assert.That(first, Is.TypeOf<RemoteOpResult.Success>());
-            Assert.That(
-                await File.ReadAllTextAsync(Path.Combine(folder, newFile)),
-                Is.EqualTo("from peer\n"));
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(folder, newFile)), Is.EqualTo("from peer\n"));
             string head = await GetHeadAsync(folder);
 
             RemoteOpResult second = await repository.PullAsync(progress: null, CancellationToken.None);
@@ -344,14 +308,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             {
                 Assert.That(second, Is.TypeOf<RemoteOpResult.Success>());
                 Assert.That(await GetHeadAsync(folder), Is.EqualTo(head));
-                Assert.That(
-                    await File.ReadAllTextAsync(Path.Combine(folder, newFile)),
-                    Is.EqualTo("from peer\n"));
-                GitCommandResult status = await RunGitInAsync(
-                    folder,
-                    "status",
-                    "--porcelain=v1",
-                    "-z");
+                Assert.That(await File.ReadAllTextAsync(Path.Combine(folder, newFile)), Is.EqualTo("from peer\n"));
+                GitCommandResult status = await RunGitInAsync(folder, "status", "--porcelain=v1", "-z");
                 Assert.That(status.Stdout, Is.Empty);
             });
         }
@@ -379,7 +337,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             await RunGitInAsync(folder, "config", "--local", "--remove-section", "branch.main");
             await File.WriteAllTextAsync(
                 Path.Combine(folder, ".git", "branch-upstream-config"),
-                $"[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/{branchName}\n\tmerge = refs/heads/not-followed\n");
+                $"[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/{branchName}\n\tmerge = refs/heads/not-followed\n"
+            );
             await RunGitInAsync(folder, "config", "--local", "include.path", "branch-upstream-config");
             await RunGitInAsync(folder, "config", "--local", "--unset-all", "remote.origin.fetch");
 
@@ -390,7 +349,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
                 Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
                 Assert.That(
                     await File.ReadAllTextAsync(Path.Combine(folder, $"{branchName} 素材.png")),
-                    Is.EqualTo($"from {branchName}\n"));
+                    Is.EqualTo($"from {branchName}\n")
+                );
                 Assert.That(File.Exists(Path.Combine(folder, "main 素材.png")), Is.False);
             });
         }
@@ -410,7 +370,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             SharedMediaCommit? localCommit = await repository.CommitFilesAsync(
                 [localFile],
                 "local media",
-                CancellationToken.None);
+                CancellationToken.None
+            );
             Assert.That(localCommit, Is.Not.Null);
             await CommitInAsync(peer, "peer 素材.png", "remote change\n", "peer media");
 
@@ -420,9 +381,7 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             {
                 Assert.That(result, Is.TypeOf<RemoteOpResult.Diverged>());
                 Assert.That(await GetHeadAsync(folder), Is.EqualTo(localCommit!.Sha));
-                Assert.That(
-                    await File.ReadAllTextAsync(localFile),
-                    Is.EqualTo("local change\n"));
+                Assert.That(await File.ReadAllTextAsync(localFile), Is.EqualTo("local change\n"));
                 Assert.That(File.Exists(Path.Combine(folder, "peer 素材.png")), Is.False);
             });
         }
@@ -449,7 +408,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
                 Assert.That(await File.ReadAllTextAsync(tracked), Is.EqualTo("local edit\n"));
                 Assert.That(
                     await File.ReadAllTextAsync(Path.Combine(folder, "peer 追加.png")),
-                    Is.EqualTo("from peer\n"));
+                    Is.EqualTo("from peer\n")
+                );
             });
         }
     }
@@ -461,16 +421,12 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         using (repository)
         {
             RemoteOpResult withoutOrigin = await repository.PullAsync(progress: null, CancellationToken.None);
-            Assert.That(
-                ((RemoteOpResult.Failed)withoutOrigin).Stderr,
-                Does.Contain("origin"));
+            Assert.That(((RemoteOpResult.Failed)withoutOrigin).Stderr, Does.Contain("origin"));
 
             string bare = await CreateBareRemoteAsync();
             await repository.SetRemoteAsync(GitRemoteUrl.Parse(bare), CancellationToken.None);
             RemoteOpResult withoutUpstream = await repository.PullAsync(progress: null, CancellationToken.None);
-            Assert.That(
-                ((RemoteOpResult.Failed)withoutUpstream).Stderr,
-                Does.Contain("upstream"));
+            Assert.That(((RemoteOpResult.Failed)withoutUpstream).Stderr, Does.Contain("upstream"));
         }
     }
 
@@ -488,7 +444,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             folder,
             TestIdentity,
             _ => CreateRunner(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         await Assert.MultipleAsync(async () =>
         {
@@ -496,10 +453,12 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             Assert.That(repository.IsRepositoryTop, Is.True);
             Assert.That(
                 await GetCommitFileNamesAsync(folder, "HEAD"),
-                Is.EquivalentTo(new[] { MediaName, "notes.txt", ".gitignore", ".gitattributes" }));
+                Is.EquivalentTo(new[] { MediaName, "notes.txt", ".gitignore", ".gitattributes" })
+            );
             Assert.That(
                 await File.ReadAllTextAsync(Path.Combine(folder, ".gitignore")),
-                Is.EqualTo("**/.beutl/\n*.[tT][mM][pP]\n"));
+                Is.EqualTo("**/.beutl/\n*.[tT][mM][pP]\n")
+            );
             Assert.That(File.Exists(Path.Combine(folder, ".gitattributes")), Is.True);
         });
     }
@@ -512,13 +471,9 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await File.WriteAllTextAsync(Path.Combine(folder, MediaName), "media\n");
         GitInstallationLocator locator = CreateInstalledLocator();
 
-        await Assert.ThrowsAsync<GitIdentityRequiredException>(
-            () => SharedMediaRepository.InitializeAsync(
-                locator,
-                folder,
-                null,
-                _ => CreateRunner(),
-                CancellationToken.None));
+        await Assert.ThrowsAsync<GitIdentityRequiredException>(() =>
+            SharedMediaRepository.InitializeAsync(locator, folder, null, _ => CreateRunner(), CancellationToken.None)
+        );
         Assert.That(Directory.Exists(Path.Combine(folder, ".git")), Is.False);
     }
 
@@ -549,7 +504,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             folder,
             TestIdentity,
             _ => CreateRunner(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         string attributes = await File.ReadAllTextAsync(Path.Combine(folder, ".gitattributes"));
         GitCommandResult listed = await RunGitInAsync(folder, "lfs", "ls-files");
@@ -569,20 +525,21 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await File.WriteAllTextAsync(Path.Combine(folder, MediaName), "media\n");
         GitInstallationLocator locator = CreateInstalledLocator();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => SharedMediaRepository.InitializeAsync(
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            SharedMediaRepository.InitializeAsync(
                 locator,
                 folder,
                 TestIdentity,
                 _ => CreateRunner(),
-                CancellationToken.None));
+                CancellationToken.None
+            )
+        );
         Assert.That(Directory.Exists(Path.Combine(folder, ".git")), Is.False);
     }
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task Cloning_into_a_shared_media_location_opens_it_as_a_repository_top(
-        bool destinationExistsEmpty)
+    public async Task Cloning_into_a_shared_media_location_opens_it_as_a_repository_top(bool destinationExistsEmpty)
     {
         await CommitFileAsync(MediaName, "media\n", "media only");
         string bare = Path.Combine(CreateTemporaryDirectory(), "remote.git");
@@ -601,22 +558,17 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             locator,
             destination,
             _ => CreateRunner(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         await Assert.MultipleAsync(async () =>
         {
             Assert.That(repository, Is.Not.Null);
             Assert.That(repository!.IsRepositoryTop, Is.True);
             Assert.That(FilePathComparison.AreSameCanonicalPath(repository.Location, destination), Is.True);
-            Assert.That(
-                FilePathComparison.AreSameCanonicalPath(repository.RepositoryRoot, destination),
-                Is.True);
-            Assert.That(
-                await File.ReadAllTextAsync(Path.Combine(destination, MediaName)),
-                Is.EqualTo("media\n"));
-            Assert.That(
-                Directory.EnumerateFiles(destination, "*.bep", SearchOption.AllDirectories),
-                Is.Empty);
+            Assert.That(FilePathComparison.AreSameCanonicalPath(repository.RepositoryRoot, destination), Is.True);
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(destination, MediaName)), Is.EqualTo("media\n"));
+            Assert.That(Directory.EnumerateFiles(destination, "*.bep", SearchOption.AllDirectories), Is.Empty);
         });
     }
 
@@ -631,7 +583,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             folder,
             TestIdentity,
             _ => CreateRunner(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
         return (repository, folder);
     }
 
@@ -640,7 +593,8 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await repository.SetRemoteAsync(GitRemoteUrl.Parse(bare), CancellationToken.None);
         Assert.That(
             await repository.PushAsync(progress: null, CancellationToken.None),
-            Is.TypeOf<RemoteOpResult.Success>());
+            Is.TypeOf<RemoteOpResult.Success>()
+        );
     }
 
     private async Task<string> CreateBareRemoteAsync()
@@ -662,11 +616,7 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         return peerRoot;
     }
 
-    private async Task CommitInAsync(
-        string repositoryRoot,
-        string relativePath,
-        string contents,
-        string message)
+    private async Task CommitInAsync(string repositoryRoot, string relativePath, string contents, string message)
     {
         string path = Path.Combine(repositoryRoot, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -677,12 +627,10 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         await RunGitInAsync(repositoryRoot, "push");
     }
 
-    private async Task<string> GetHeadAsync(string repositoryRoot)
-        => (await RunGitInAsync(repositoryRoot, "rev-parse", "HEAD")).Stdout.Trim();
+    private async Task<string> GetHeadAsync(string repositoryRoot) =>
+        (await RunGitInAsync(repositoryRoot, "rev-parse", "HEAD")).Stdout.Trim();
 
-    private async Task<IReadOnlyList<string>> GetCommitFileNamesAsync(
-        string repositoryRoot,
-        string revision)
+    private async Task<IReadOnlyList<string>> GetCommitFileNamesAsync(string repositoryRoot, string revision)
     {
         GitCommandResult result = await RunGitInAsync(
             repositoryRoot,
@@ -692,17 +640,14 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             "--name-only",
             "--no-renames",
             "-z",
-            revision);
+            revision
+        );
         return GitCliRunner.SplitNullSeparated(result.Stdout);
     }
 
     private Task<GitCommandResult> RunGitInAsync(string repositoryRoot, params string[] arguments)
     {
         var repository = new RepositoryInfo(repositoryRoot, repositoryRoot);
-        return CreateRunner().RunAsync(
-            repository,
-            arguments,
-            GitCommandOptions.Local,
-            CancellationToken.None);
+        return CreateRunner().RunAsync(repository, arguments, GitCommandOptions.Local, CancellationToken.None);
     }
 }

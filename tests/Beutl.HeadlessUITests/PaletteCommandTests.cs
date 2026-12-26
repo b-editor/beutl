@@ -38,28 +38,31 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public class PaletteCommandTests
 {
-    private static async Task<EditViewModel> OpenEditorForNewScene(string name, int frameRate = 30)
-        => (await TestShell.OpenNewSceneAsync(name, frameRate: frameRate)).Editor;
+    private static async Task<EditViewModel> OpenEditorForNewScene(string name, int frameRate = 30) =>
+        (await TestShell.OpenNewSceneAsync(name, frameRate: frameRate)).Editor;
 
     private static ContextCommandExecution Execution(
-        string commandName, IEditorContext editor, ScriptedInteraction? interaction = null)
+        string commandName,
+        IEditorContext editor,
+        ScriptedInteraction? interaction = null
+    )
     {
         return new ContextCommandExecution(commandName) { EditorContext = editor, Interaction = interaction };
     }
 
     // Runs a command the way the palette runs one that its extension handles itself.
-    private static Task RunAsync(ViewExtension extension, ContextCommandExecution execution)
-        => extension.RunAsync(null, execution);
+    private static Task RunAsync(ViewExtension extension, ContextCommandExecution execution) =>
+        extension.RunAsync(null, execution);
 
-    private static bool CanRun(ViewExtension extension, ContextCommandExecution execution)
-        => extension.CanRun(null, execution);
+    private static bool CanRun(ViewExtension extension, ContextCommandExecution execution) =>
+        extension.CanRun(null, execution);
 
     // Runs a scene editor command on the editor, as a key or the palette does.
-    private static Task RunAsync(EditViewModel editor, ContextCommandExecution execution)
-        => SceneEditorExtension.Instance.RunAsync(editor, execution);
+    private static Task RunAsync(EditViewModel editor, ContextCommandExecution execution) =>
+        SceneEditorExtension.Instance.RunAsync(editor, execution);
 
-    private static bool CanRun(EditViewModel editor, ContextCommandExecution execution)
-        => SceneEditorExtension.Instance.CanRun(editor, execution);
+    private static bool CanRun(EditViewModel editor, ContextCommandExecution execution) =>
+        SceneEditorExtension.Instance.CanRun(editor, execution);
 
     private static void SetPlayhead(EditViewModel editor, double seconds)
     {
@@ -70,13 +73,19 @@ public class PaletteCommandTests
 
     private static async Task<Element> AddRectAsync(EditViewModel editor, double start, double length, int layer)
     {
-        ElementAddResult result = await editor.GetService<IElementAdder>()!.AddAsync(
-            [
-                new ElementDescription(
-                    MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layer,
-                    new ElementSource.EngineObject(() => new RectShape()))
-            ],
-            CancellationToken.None);
+        ElementAddResult result = await editor
+            .GetService<IElementAdder>()!
+            .AddAsync(
+                [
+                    new ElementDescription(
+                        MediaTime.FromSeconds(start),
+                        MediaTime.FromSeconds(length),
+                        layer,
+                        new ElementSource.EngineObject(() => new RectShape())
+                    ),
+                ],
+                CancellationToken.None
+            );
         HeadlessTestHelpers.Settle();
         return result.Items.Single().PrimaryElement;
     }
@@ -88,7 +97,8 @@ public class PaletteCommandTests
         Assert.That(editor.FindToolTab<TimelineTabViewModel>(), Is.Null);
     }
 
-    private static string LastHistoryName(EditViewModel editor) => editor.HistoryManager.GetEntriesSnapshot()[^1].DisplayLabel;
+    private static string LastHistoryName(EditViewModel editor) =>
+        editor.HistoryManager.GetEntriesSnapshot()[^1].DisplayLabel;
 
     private static CommandPaletteItemViewModel PaletteSplit(CommandPaletteViewModel palette)
     {
@@ -136,14 +146,32 @@ public class PaletteCommandTests
     [TestCase(30 * 3600 * 25, 30, TimeDisplayFormat.Timecode, "25:00:00:00")]
     [TestCase(501, 999, TimeDisplayFormat.Timecode, "00:00:00:501")]
     [TestCase(501, 999, TimeDisplayFormat.Frames, "501")]
-    public void Palette_timecodes_parse_back_to_the_same_frame(long frame, int rate, TimeDisplayFormat format, string expected)
+    public void Palette_timecodes_parse_back_to_the_same_frame(
+        long frame,
+        int rate,
+        TimeDisplayFormat format,
+        string expected
+    )
     {
-        MediaTime time = MediaTime.FromSeconds(frame / (double)rate).RoundToFrame(new Rational(rate), MidpointRounding.AwayFromZero);
+        MediaTime time = MediaTime
+            .FromSeconds(frame / (double)rate)
+            .RoundToFrame(new Rational(rate), MidpointRounding.AwayFromZero);
         string text = CommandPaletteInput.FormatTimecode(time, new Rational(rate), format);
 
-        bool parsed = GotoTimecodeParser.TryParse(text, new Rational(rate), MediaTime.Zero, [], format, out MediaTime result, out _);
+        bool parsed = GotoTimecodeParser.TryParse(
+            text,
+            new Rational(rate),
+            MediaTime.Zero,
+            [],
+            format,
+            out MediaTime result,
+            out _
+        );
 
-        Assert.That((text, parsed, result.RoundToFrame(new Rational(rate), MidpointRounding.AwayFromZero)), Is.EqualTo((expected, true, time)));
+        Assert.That(
+            (text, parsed, result.RoundToFrame(new Rational(rate), MidpointRounding.AwayFromZero)),
+            Is.EqualTo((expected, true, time))
+        );
     }
 
     [AvaloniaTest]
@@ -156,13 +184,21 @@ public class PaletteCommandTests
         {
             EditViewModel editor = await OpenEditorForNewScene("palette-goto-999fps", frameRate: 999);
             // 501 / 999 s prints as 00:00:00.501, which snaps back to frame 500.
-            MediaTime frame501 = MediaTime.FromSeconds(501 / 999d).RoundToFrame(new Rational(999), MidpointRounding.AwayFromZero);
+            MediaTime frame501 = MediaTime
+                .FromSeconds(501 / 999d)
+                .RoundToFrame(new Rational(999), MidpointRounding.AwayFromZero);
             editor.GetService<IEditorClock>()!.Seek(frame501);
             HeadlessTestHelpers.Settle();
             string? prefilled = null;
 
-            await RunAsync(editor, Execution("editor.gotoTimecode", editor,
-                new ScriptedInteraction().Input(options => prefilled = options.Value)));
+            await RunAsync(
+                editor,
+                Execution(
+                    "editor.gotoTimecode",
+                    editor,
+                    new ScriptedInteraction().Input(options => prefilled = options.Value)
+                )
+            );
 
             Assert.That((prefilled, Playhead(editor)), Is.EqualTo(("00:00:00.501", frame501)));
         }
@@ -207,23 +243,35 @@ public class PaletteCommandTests
         Assert.That(CanRun(editor, Execution("editor.goToMarker", editor)), Is.False, "No marker to go to yet.");
 
         SetPlayhead(editor, 1);
-        await RunAsync(editor, Execution("editor.addMarker", editor, new ScriptedInteraction().Input(options =>
-        {
-            Assert.That(options.Validate!("  "), Is.EqualTo(Strings.CommandPalette_ValueRequired));
-            return options.Value == "Marker 1" ? "Opening" : null;
-        })));
+        await RunAsync(
+            editor,
+            Execution(
+                "editor.addMarker",
+                editor,
+                new ScriptedInteraction().Input(options =>
+                {
+                    Assert.That(options.Validate!("  "), Is.EqualTo(Strings.CommandPalette_ValueRequired));
+                    return options.Value == "Marker 1" ? "Opening" : null;
+                })
+            )
+        );
         Assert.That(LastHistoryName(editor), Is.EqualTo(CommandNames.AddMarker));
 
         // The same frame keeps one marker, renamed instead of duplicated.
-        await RunAsync(editor, Execution("editor.addMarker", editor,
-            new ScriptedInteraction().Input(options => options.Value == "Opening" ? "Intro" : null)));
+        await RunAsync(
+            editor,
+            Execution(
+                "editor.addMarker",
+                editor,
+                new ScriptedInteraction().Input(options => options.Value == "Opening" ? "Intro" : null)
+            )
+        );
         SetPlayhead(editor, 3);
         await RunAsync(editor, Execution("editor.addMarker", editor, new ScriptedInteraction().Input("Outro")));
-        Assert.That(scene.Markers.Select(m => (m.Time.Value, m.Name.Value)), Is.EqualTo(new[]
-        {
-            (MediaTime.FromSeconds(1), "Intro"),
-            (MediaTime.FromSeconds(3), "Outro"),
-        }));
+        Assert.That(
+            scene.Markers.Select(m => (m.Time.Value, m.Name.Value)),
+            Is.EqualTo(new[] { (MediaTime.FromSeconds(1), "Intro"), (MediaTime.FromSeconds(3), "Outro") })
+        );
 
         SetPlayhead(editor, 0);
         var goTo = new ScriptedInteraction().Pick<SceneMarker>(item => item.Label == "Outro");
@@ -231,16 +279,22 @@ public class PaletteCommandTests
         Assert.Multiple(() =>
         {
             Assert.That(Playhead(editor), Is.EqualTo(MediaTime.FromSeconds(3)));
-            Assert.That(goTo.PickedFrom<SceneMarker>().Select(i => (i.Label, i.Description)), Is.EqualTo(new[]
-            {
-                ("Intro", "00:00:01:00"),
-                ("Outro", "00:00:03:00"),
-            }));
+            Assert.That(
+                goTo.PickedFrom<SceneMarker>().Select(i => (i.Label, i.Description)),
+                Is.EqualTo(new[] { ("Intro", "00:00:01:00"), ("Outro", "00:00:03:00") })
+            );
         });
 
-        await RunAsync(editor, Execution("editor.renameMarker", editor, new ScriptedInteraction()
-            .Pick<SceneMarker>(item => item.Label == "Intro")
-            .Input(options => options.Value == "Intro" ? "Cold open" : null)));
+        await RunAsync(
+            editor,
+            Execution(
+                "editor.renameMarker",
+                editor,
+                new ScriptedInteraction()
+                    .Pick<SceneMarker>(item => item.Label == "Intro")
+                    .Input(options => options.Value == "Intro" ? "Cold open" : null)
+            )
+        );
         Assert.Multiple(() =>
         {
             Assert.That(scene.Markers[0].Name.Value, Is.EqualTo("Cold open"));
@@ -261,8 +315,14 @@ public class PaletteCommandTests
         Assert.That(CanRun(timeline, Execution("timeline.rename", editor)), Is.False, "Nothing is selected yet.");
 
         editor.GetService<IEditorSelection>()!.Select(element);
-        await RunAsync(timeline, Execution("timeline.rename", editor, new ScriptedInteraction()
-            .Input(options => options.Value == element.Name.Value ? "Title" : null)));
+        await RunAsync(
+            timeline,
+            Execution(
+                "timeline.rename",
+                editor,
+                new ScriptedInteraction().Input(options => options.Value == element.Name.Value ? "Title" : null)
+            )
+        );
         Assert.Multiple(() =>
         {
             Assert.That(element.Name.Value, Is.EqualTo("Title"));
@@ -270,22 +330,38 @@ public class PaletteCommandTests
         });
 
         SetPlayhead(editor, 4);
-        Assert.That(CanRun(timeline, Execution("timeline.split", editor)), Is.False, "The playhead is past the element.");
+        Assert.That(
+            CanRun(timeline, Execution("timeline.split", editor)),
+            Is.False,
+            "The playhead is past the element."
+        );
         SetPlayhead(editor, 1);
         await RunAsync(timeline, Execution("timeline.split", editor));
-        Assert.That(editor.Scene.Children.Select(e => (e.Start.Value, e.Length.Value)), Is.EquivalentTo(new[]
-        {
-            (MediaTime.Zero, MediaTime.FromSeconds(1)),
-            (MediaTime.FromSeconds(1), MediaTime.FromSeconds(3)),
-        }));
+        Assert.That(
+            editor.Scene.Children.Select(e => (e.Start.Value, e.Length.Value)),
+            Is.EquivalentTo(
+                new[]
+                {
+                    (MediaTime.Zero, MediaTime.FromSeconds(1)),
+                    (MediaTime.FromSeconds(1), MediaTime.FromSeconds(3)),
+                }
+            )
+        );
 
         // Saving a template is refused for a name that cannot be a file name; cancelling saves nothing.
         int templates = TestShell.Templates.FindByBaseType(typeof(Element)).Count();
-        await RunAsync(timeline, Execution("timeline.saveAsTemplate", editor, new ScriptedInteraction().Input(options =>
-        {
-            Assert.That(options.Validate!("a/b"), Is.EqualTo(MessageStrings.InvalidString));
-            return null;
-        })));
+        await RunAsync(
+            timeline,
+            Execution(
+                "timeline.saveAsTemplate",
+                editor,
+                new ScriptedInteraction().Input(options =>
+                {
+                    Assert.That(options.Validate!("a/b"), Is.EqualTo(MessageStrings.InvalidString));
+                    return null;
+                })
+            )
+        );
         Assert.That(TestShell.Templates.FindByBaseType(typeof(Element)).Count(), Is.EqualTo(templates));
 
         element.IsLocked.Value = true;
@@ -304,7 +380,9 @@ public class PaletteCommandTests
         EditViewModel editor = await OpenEditorForNewScene("palette-split-no-view-models");
         Element selected = await AddRectAsync(editor, 0, 4, 0);
         Element sibling = await AddRectAsync(editor, 0, 4, 1);
-        editor.Scene.Groups.Add(System.Collections.Immutable.ImmutableHashSet.Create(selected.Id.Value, sibling.Id.Value));
+        editor.Scene.Groups.Add(
+            System.Collections.Immutable.ImmutableHashSet.Create(selected.Id.Value, sibling.Id.Value)
+        );
         editor.GetService<IEditorSelection>()!.Select(selected);
         TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
         SetPlayhead(editor, 1);
@@ -312,7 +390,11 @@ public class PaletteCommandTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(CanRun(TimelineTabExtension.Instance, Execution("timeline.split", editor)), Is.True, "the sibling");
+            Assert.That(
+                CanRun(TimelineTabExtension.Instance, Execution("timeline.split", editor)),
+                Is.True,
+                "the sibling"
+            );
             Assert.That(timeline.FindViewModelFor(sibling), Is.Null);
         });
 
@@ -335,11 +417,14 @@ public class PaletteCommandTests
         editor.GetService<IEditorSelection>()!.Select(first);
         string name = $"set-{Guid.NewGuid():N}";
 
-        await RunAsync(TimelineTabExtension.Instance, Execution(
-            "timeline.saveAsTemplate", editor, new ScriptedInteraction().Input(_ => name)));
+        await RunAsync(
+            TimelineTabExtension.Instance,
+            Execution("timeline.saveAsTemplate", editor, new ScriptedInteraction().Input(_ => name))
+        );
 
         // The selection takes the clip grouped with one of its clips along, as copying does, and nothing else.
-        ObjectTemplateItem saved = TestShell.Templates.FindByBaseType(typeof(ElementSet))
+        ObjectTemplateItem saved = TestShell
+            .Templates.FindByBaseType(typeof(ElementSet))
             .Single(item => item.Name.Value == name);
         try
         {
@@ -348,12 +433,10 @@ public class PaletteCommandTests
             {
                 Assert.That(
                     set.Elements.Select(e => (e.Start.Value, e.ZIndex.Value)),
-                    Is.EquivalentTo(new[]
-                    {
-                        (MediaTime.Zero, 0),
-                        (MediaTime.FromSeconds(1), 1),
-                        (MediaTime.FromSeconds(4), 2),
-                    }));
+                    Is.EquivalentTo(
+                        new[] { (MediaTime.Zero, 0), (MediaTime.FromSeconds(1), 1), (MediaTime.FromSeconds(4), 2) }
+                    )
+                );
                 Assert.That(set.Groups, Has.Count.EqualTo(1));
                 Assert.That(set.Groups[0], Has.Count.EqualTo(2));
             });
@@ -378,18 +461,22 @@ public class PaletteCommandTests
         CloseTimeline(editor);
         string name = $"set-closed-{Guid.NewGuid():N}";
 
-        await RunAsync(TimelineTabExtension.Instance, Execution(
-            "timeline.saveAsTemplate", editor, new ScriptedInteraction().Input(_ => name)));
+        await RunAsync(
+            TimelineTabExtension.Instance,
+            Execution("timeline.saveAsTemplate", editor, new ScriptedInteraction().Input(_ => name))
+        );
 
         // The selection outlives the timeline, so both clips are saved, not only the selected element.
-        ObjectTemplateItem saved = TestShell.Templates.FindByBaseType(typeof(ElementSet))
+        ObjectTemplateItem saved = TestShell
+            .Templates.FindByBaseType(typeof(ElementSet))
             .Single(item => item.Name.Value == name);
         try
         {
             var set = (ElementSet)saved.CreateInstance()!;
             Assert.That(
                 set.Elements.Select(e => (e.Start.Value, e.ZIndex.Value)),
-                Is.EquivalentTo(new[] { (MediaTime.Zero, 0), (MediaTime.FromSeconds(3), 1) }));
+                Is.EquivalentTo(new[] { (MediaTime.Zero, 0), (MediaTime.FromSeconds(3), 1) })
+            );
         }
         finally
         {
@@ -406,9 +493,16 @@ public class PaletteCommandTests
         var elsewhere = new Button();
         var window = new Window
         {
-            Content = new DockPanel { Children = { elsewhere, new EditView { DataContext = editor } } },
+            Content = new DockPanel
+            {
+                Children =
+                {
+                    elsewhere,
+                    new EditView { DataContext = editor },
+                },
+            },
             Width = 1200,
-            Height = 800
+            Height = 800,
         };
         window.Show();
         try
@@ -419,11 +513,13 @@ public class PaletteCommandTests
             int entries = editor.HistoryManager.GetEntriesSnapshot().Length;
 
             // The clip's own Rename gesture, which runs the command on its ElementViewModel.
-            view.RaiseEvent(new KeyEventArgs
-            {
-                RoutedEvent = InputElement.KeyDownEvent,
-                Key = OperatingSystem.IsMacOS() ? Key.Enter : Key.F2
-            });
+            view.RaiseEvent(
+                new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = OperatingSystem.IsMacOS() ? Key.Enter : Key.F2,
+                }
+            );
             HeadlessTestHelpers.Render(5);
             Assert.That(textBox.IsFocused, Is.True, "Rename did not focus the editor, so typing would go elsewhere.");
             textBox.SelectAll();
@@ -500,12 +596,16 @@ public class PaletteCommandTests
         await RunAsync(TimelineTabExtension.Instance, Execution("timeline.split", editor));
         HeadlessTestHelpers.Settle();
 
-        Assert.That(editor.Scene.Children.Where(e => e.ZIndex.Value == 1).Select(e => (e.Start.Value, e.Length.Value)),
-            Is.EquivalentTo(new[]
-            {
-                (MediaTime.FromSeconds(5), MediaTime.FromSeconds(1)),
-                (MediaTime.FromSeconds(6), MediaTime.FromSeconds(3)),
-            }));
+        Assert.That(
+            editor.Scene.Children.Where(e => e.ZIndex.Value == 1).Select(e => (e.Start.Value, e.Length.Value)),
+            Is.EquivalentTo(
+                new[]
+                {
+                    (MediaTime.FromSeconds(5), MediaTime.FromSeconds(1)),
+                    (MediaTime.FromSeconds(6), MediaTime.FromSeconds(3)),
+                }
+            )
+        );
     }
 
     [AvaloniaTest]
@@ -523,10 +623,16 @@ public class PaletteCommandTests
             Assert.That(PaletteSplit(palette).IsEnabled, Is.False, "The playhead is before the clip.");
 
             SetPlayhead(editor, 3);
-            await HeadlessTestHelpers.WaitUntilAsync(() => PaletteSplit(palette).IsEnabled, message: "Split did not follow the playhead into the clip.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => PaletteSplit(palette).IsEnabled,
+                message: "Split did not follow the playhead into the clip."
+            );
 
             selection.Select(null);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !PaletteSplit(palette).IsEnabled, message: "Split did not follow the cleared selection.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !PaletteSplit(palette).IsEnabled,
+                message: "Split did not follow the cleared selection."
+            );
             Assert.That(palette.Query.Value, Is.Empty);
         }
         finally
@@ -557,7 +663,10 @@ public class PaletteCommandTests
             Assert.That(PaletteSplit(palette).IsEnabled, Is.False, "The selected clip ends before the playhead.");
 
             timeline.SwitchSelectedElement(timeline.GetViewModelFor(second)!);
-            await HeadlessTestHelpers.WaitUntilAsync(() => PaletteSplit(palette).IsEnabled, message: "Split did not follow the added clip.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => PaletteSplit(palette).IsEnabled,
+                message: "Split did not follow the added clip."
+            );
         }
         finally
         {
@@ -573,8 +682,9 @@ public class PaletteCommandTests
         CloseTimeline(editor);
         SetPlayhead(editor, 1);
 
-        var interaction = new ScriptedInteraction().Pick<LibraryElementItem>(
-            item => item.Value.Type == typeof(EllipseShape) && item.Value.LibraryItemId == null);
+        var interaction = new ScriptedInteraction().Pick<LibraryElementItem>(item =>
+            item.Value.Type == typeof(EllipseShape) && item.Value.LibraryItemId == null
+        );
         await RunAsync(LibraryTabExtension.Instance, Execution("library.addElement", editor, interaction));
         HeadlessTestHelpers.Settle();
 
@@ -584,9 +694,13 @@ public class PaletteCommandTests
             Assert.That(added.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(added.ZIndex.Value, Is.EqualTo(1));
             // The library group goes in the description, where the pick filter also searches.
-            Assert.That(interaction.PickedFrom<LibraryElementItem>()
-                    .Single(i => i.Value.Type == typeof(AudioWaveformDrawable)).Description,
-                Is.EqualTo(GraphicsStrings.AudioVisualizer));
+            Assert.That(
+                interaction
+                    .PickedFrom<LibraryElementItem>()
+                    .Single(i => i.Value.Type == typeof(AudioWaveformDrawable))
+                    .Description,
+                Is.EqualTo(GraphicsStrings.AudioVisualizer)
+            );
         });
     }
 
@@ -598,22 +712,39 @@ public class PaletteCommandTests
         SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
         Assert.That(settings.DisplayName, Is.EqualTo(Strings.SceneSettings));
 
-        await RunAsync(settings, Execution("sceneSettings.changeSceneSize", editor, new ScriptedInteraction().Input(options =>
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(options.Value, Is.EqualTo("640x480"));
-                Assert.That(options.Validate!("0x480"), Is.EqualTo(Strings.CommandPalette_SceneSizeInvalid));
-                Assert.That(options.Validate!("wide"), Is.EqualTo(Strings.CommandPalette_SceneSizeInvalid));
-            });
-            return "1280 × 720";
-        })));
-        await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input(options =>
-        {
-            Assert.That(options.Validate!("00:00:00"), Is.EqualTo(MessageStrings.ValueLessThanOrEqualToZero));
-            return "00:00:07";
-        })));
-        await RunAsync(settings, Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input("00:00:01")));
+        await RunAsync(
+            settings,
+            Execution(
+                "sceneSettings.changeSceneSize",
+                editor,
+                new ScriptedInteraction().Input(options =>
+                {
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(options.Value, Is.EqualTo("640x480"));
+                        Assert.That(options.Validate!("0x480"), Is.EqualTo(Strings.CommandPalette_SceneSizeInvalid));
+                        Assert.That(options.Validate!("wide"), Is.EqualTo(Strings.CommandPalette_SceneSizeInvalid));
+                    });
+                    return "1280 × 720";
+                })
+            )
+        );
+        await RunAsync(
+            settings,
+            Execution(
+                "sceneSettings.changeSceneDuration",
+                editor,
+                new ScriptedInteraction().Input(options =>
+                {
+                    Assert.That(options.Validate!("00:00:00"), Is.EqualTo(MessageStrings.ValueLessThanOrEqualToZero));
+                    return "00:00:07";
+                })
+            )
+        );
+        await RunAsync(
+            settings,
+            Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input("00:00:01"))
+        );
 
         Assert.Multiple(() =>
         {
@@ -626,7 +757,9 @@ public class PaletteCommandTests
 
     // A scene time confirmed as the palette shows it stays exact, and a typed frame time lands on the frame (#2885).
     [AvaloniaTest]
-    public async Task Scene_time_commands_keep_a_time_left_as_shown_and_snap_a_typed_one([Values("30", "30000/1001")] string rateText)
+    public async Task Scene_time_commands_keep_a_time_left_as_shown_and_snap_a_typed_one(
+        [Values("30", "30000/1001")] string rateText
+    )
     {
         EditViewModel editor = await OpenEditorForNewScene("palette-scene-times");
         Scene scene = editor.Scene;
@@ -635,18 +768,37 @@ public class PaletteCommandTests
         scene.Start.Value = MediaTime.FromFrames(1, rate);
         scene.Duration.Value = MediaTime.FromFrames(301, rate);
         SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
-        string typed = TimeSpan.FromTicks(MediaTime.FromFrames(600, rate).ToTicks(MidpointRounding.ToNegativeInfinity)).ToString();
+        string typed = TimeSpan
+            .FromTicks(MediaTime.FromFrames(600, rate).ToTicks(MidpointRounding.ToNegativeInfinity))
+            .ToString();
 
-        await RunAsync(settings, Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input(options => options.Value)));
-        await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input(typed)));
+        await RunAsync(
+            settings,
+            Execution(
+                "sceneSettings.changeSceneStart",
+                editor,
+                new ScriptedInteraction().Input(options => options.Value)
+            )
+        );
+        await RunAsync(
+            settings,
+            Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input(typed))
+        );
         MediaTime typedDuration = scene.Duration.Value;
-        await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:00.0000001")));
+        await RunAsync(
+            settings,
+            Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:00.0000001"))
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(scene.Start.Value, Is.EqualTo(MediaTime.FromFrames(1, rate)));
             Assert.That(typedDuration, Is.EqualTo(MediaTime.FromFrames(600, rate)));
-            Assert.That(scene.Duration.Value, Is.EqualTo(typedDuration), "a tick snaps to frame zero, which is no duration");
+            Assert.That(
+                scene.Duration.Value,
+                Is.EqualTo(typedDuration),
+                "a tick snaps to frame zero, which is no duration"
+            );
         });
     }
 
@@ -662,9 +814,19 @@ public class PaletteCommandTests
         scene.Start.Value = between;
         SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
 
-        await RunAsync(settings, Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input(options => options.Value)));
+        await RunAsync(
+            settings,
+            Execution(
+                "sceneSettings.changeSceneStart",
+                editor,
+                new ScriptedInteraction().Input(options => options.Value)
+            )
+        );
         MediaTime kept = scene.Start.Value;
-        await RunAsync(settings, Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input("00:00:05")));
+        await RunAsync(
+            settings,
+            Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input("00:00:05"))
+        );
 
         Assert.Multiple(() =>
         {
@@ -695,14 +857,18 @@ public class PaletteCommandTests
         RenderScale initial = quality.PreviewScale.Value;
         var interaction = new ScriptedInteraction().Pick<RenderScale>(item => item.Value == RenderScale.Quarter);
 
-        await RunAsync(PreviewSettingsTabExtension.Instance,
-            Execution("previewSettings.changePreviewRenderQuality", editor, interaction));
+        await RunAsync(
+            PreviewSettingsTabExtension.Instance,
+            Execution("previewSettings.changePreviewRenderQuality", editor, interaction)
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(quality.PreviewScale.Value, Is.EqualTo(RenderScale.Quarter));
-            Assert.That(interaction.PickedFrom<RenderScale>().Where(i => i.Description == Strings.Current)
-                .Select(i => i.Value), Is.EqualTo(new[] { initial }));
+            Assert.That(
+                interaction.PickedFrom<RenderScale>().Where(i => i.Description == Strings.Current).Select(i => i.Value),
+                Is.EqualTo(new[] { initial })
+            );
         });
     }
 
@@ -714,8 +880,14 @@ public class PaletteCommandTests
         RenderScale current = quality.PreviewScale.Value;
         editor.Player.IsPlaying.Value = true;
 
-        await RunAsync(PreviewSettingsTabExtension.Instance, Execution("previewSettings.changePreviewRenderQuality", editor,
-            new ScriptedInteraction().Pick<RenderScale>(item => item.Value == current)));
+        await RunAsync(
+            PreviewSettingsTabExtension.Instance,
+            Execution(
+                "previewSettings.changePreviewRenderQuality",
+                editor,
+                new ScriptedInteraction().Pick<RenderScale>(item => item.Value == current)
+            )
+        );
 
         Assert.That((quality.PreviewScale.Value, editor.Player.IsPlaying.Value), Is.EqualTo((current, true)));
         editor.Player.IsPlaying.Value = false;
@@ -728,10 +900,22 @@ public class PaletteCommandTests
         IPreviewRenderQuality quality = editor.GetService<IPreviewRenderQuality>()!;
         editor.Player.IsPlaying.Value = true;
 
-        Assert.That(CanRun(PreviewSettingsTabExtension.Instance, Execution("previewSettings.changePreviewRenderQuality", editor)),
-            Is.True, "A palette opened during playback would keep the entry disabled after playback stops.");
-        await RunAsync(PreviewSettingsTabExtension.Instance, Execution("previewSettings.changePreviewRenderQuality", editor,
-            new ScriptedInteraction().Pick<RenderScale>(item => item.Value == RenderScale.Half)));
+        Assert.That(
+            CanRun(
+                PreviewSettingsTabExtension.Instance,
+                Execution("previewSettings.changePreviewRenderQuality", editor)
+            ),
+            Is.True,
+            "A palette opened during playback would keep the entry disabled after playback stops."
+        );
+        await RunAsync(
+            PreviewSettingsTabExtension.Instance,
+            Execution(
+                "previewSettings.changePreviewRenderQuality",
+                editor,
+                new ScriptedInteraction().Pick<RenderScale>(item => item.Value == RenderScale.Half)
+            )
+        );
 
         Assert.That((quality.PreviewScale.Value, editor.Player.IsPlaying.Value), Is.EqualTo((RenderScale.Half, false)));
     }
@@ -744,66 +928,130 @@ public class PaletteCommandTests
         try
         {
             EditViewModel editor = await OpenEditorForNewScene("palette-dock-layouts");
-            var service = new DockLayoutPresetService(Path.Combine(
-                BeutlHomeIsolation.CurrentHome!, $"dock-layout-presets-{Guid.NewGuid():N}.json"));
+            var service = new DockLayoutPresetService(
+                Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dock-layout-presets-{Guid.NewGuid():N}.json")
+            );
             var layouts = new DockLayoutTabExtension(service);
             Assert.Multiple(() =>
             {
-                Assert.That(CanRun(layouts, Execution("dockLayout.applyDockLayout", editor)), Is.True, "Built-in layouts are always available.");
-                Assert.That(CanRun(layouts, Execution("dockLayout.renameDockLayout", editor)), Is.False, "No layout saved yet.");
-                Assert.That(CanRun(layouts, Execution("dockLayout.deleteDockLayout", editor)), Is.False, "No layout saved yet.");
+                Assert.That(
+                    CanRun(layouts, Execution("dockLayout.applyDockLayout", editor)),
+                    Is.True,
+                    "Built-in layouts are always available."
+                );
+                Assert.That(
+                    CanRun(layouts, Execution("dockLayout.renameDockLayout", editor)),
+                    Is.False,
+                    "No layout saved yet."
+                );
+                Assert.That(
+                    CanRun(layouts, Execution("dockLayout.deleteDockLayout", editor)),
+                    Is.False,
+                    "No layout saved yet."
+                );
             });
 
-            var applyBuiltIn = new ScriptedInteraction()
-                .Pick<object>(item => item.Value is BuiltInDockLayoutItem { Layout: BuiltInDockLayout.Agent });
+            var applyBuiltIn = new ScriptedInteraction().Pick<object>(item =>
+                item.Value is BuiltInDockLayoutItem { Layout: BuiltInDockLayout.Agent }
+            );
             await RunAsync(layouts, Execution("dockLayout.applyDockLayout", editor, applyBuiltIn));
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
-                Assert.That(applyBuiltIn.PickedFrom<object>().Select(item => (item.Label, item.Description)),
-                    Is.EqualTo(BuiltInDockLayouts.All.Select(l => (BuiltInDockLayouts.GetDisplayName(l), (string?)Strings.BuiltIn))));
-                Assert.That(editor.DockHost.Factory.EnumerateTools().Any(t => t.ToolContext.Extension is AgentTabExtension),
-                    Is.True);
+                Assert.That(
+                    applyBuiltIn.PickedFrom<object>().Select(item => (item.Label, item.Description)),
+                    Is.EqualTo(
+                        BuiltInDockLayouts.All.Select(l =>
+                            (BuiltInDockLayouts.GetDisplayName(l), (string?)Strings.BuiltIn)
+                        )
+                    )
+                );
+                Assert.That(
+                    editor.DockHost.Factory.EnumerateTools().Any(t => t.ToolContext.Extension is AgentTabExtension),
+                    Is.True
+                );
             });
 
-            await RunAsync(layouts, Execution("dockLayout.applyDockLayout", editor, new ScriptedInteraction()
-                .Pick<object>(item => item.Value is BuiltInDockLayoutItem { Layout: BuiltInDockLayout.Landscape })));
+            await RunAsync(
+                layouts,
+                Execution(
+                    "dockLayout.applyDockLayout",
+                    editor,
+                    new ScriptedInteraction().Pick<object>(item =>
+                        item.Value is BuiltInDockLayoutItem { Layout: BuiltInDockLayout.Landscape }
+                    )
+                )
+            );
             HeadlessTestHelpers.Settle();
 
-            await RunAsync(layouts, Execution("dockLayout.saveDockLayout", editor, new ScriptedInteraction()
-                .Input(options => options.Value == Strings.DockLayout ? "Editing" : null)));
-            await RunAsync(layouts, Execution("dockLayout.saveDockLayout", editor, new ScriptedInteraction().Input("Color")));
-            await RunAsync(layouts, Execution("dockLayout.renameDockLayout", editor, new ScriptedInteraction()
-                .Pick<DockLayoutPresetItem>(item => item.Label == "Editing")
-                .Input(options =>
-                {
-                    Assert.Multiple(() =>
-                    {
-                        Assert.That(options.Validate!("color"), Is.EqualTo(Strings.CommandPalette_NameInUse));
-                        Assert.That(options.Validate!("EDITING"), Is.Null, "A case-only change keeps the same layout.");
-                    });
-                    return "Cut";
-                })));
+            await RunAsync(
+                layouts,
+                Execution(
+                    "dockLayout.saveDockLayout",
+                    editor,
+                    new ScriptedInteraction().Input(options => options.Value == Strings.DockLayout ? "Editing" : null)
+                )
+            );
+            await RunAsync(
+                layouts,
+                Execution("dockLayout.saveDockLayout", editor, new ScriptedInteraction().Input("Color"))
+            );
+            await RunAsync(
+                layouts,
+                Execution(
+                    "dockLayout.renameDockLayout",
+                    editor,
+                    new ScriptedInteraction()
+                        .Pick<DockLayoutPresetItem>(item => item.Label == "Editing")
+                        .Input(options =>
+                        {
+                            Assert.Multiple(() =>
+                            {
+                                Assert.That(options.Validate!("color"), Is.EqualTo(Strings.CommandPalette_NameInUse));
+                                Assert.That(
+                                    options.Validate!("EDITING"),
+                                    Is.Null,
+                                    "A case-only change keeps the same layout."
+                                );
+                            });
+                            return "Cut";
+                        })
+                )
+            );
             Assert.That(service.Items.Select(i => i.Name.Value), Is.EqualTo(new[] { "Cut", "Color" }));
 
-            BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools()
+            BeutlToolDockable library = editor
+                .DockHost.Factory.EnumerateTools()
                 .First(t => t.ToolContext.Extension is LibraryTabExtension);
             editor.DockHost.CloseToolTab(library.ToolContext);
             HeadlessTestHelpers.Settle();
-            var applySaved = new ScriptedInteraction()
-                .Pick<object>(item => item.Value is DockLayoutPresetItem && item.Label == "Cut");
+            var applySaved = new ScriptedInteraction().Pick<object>(item =>
+                item.Value is DockLayoutPresetItem && item.Label == "Cut"
+            );
             await RunAsync(layouts, Execution("dockLayout.applyDockLayout", editor, applySaved));
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
-                Assert.That(applySaved.PickedFrom<object>().Select(item => item.Label),
-                    Is.EqualTo(BuiltInDockLayouts.All.Select(BuiltInDockLayouts.GetDisplayName).Concat(["Cut", "Color"])));
-                Assert.That(editor.DockHost.Factory.EnumerateTools().Any(t => t.ToolContext.Extension is LibraryTabExtension),
-                    Is.True);
+                Assert.That(
+                    applySaved.PickedFrom<object>().Select(item => item.Label),
+                    Is.EqualTo(
+                        BuiltInDockLayouts.All.Select(BuiltInDockLayouts.GetDisplayName).Concat(["Cut", "Color"])
+                    )
+                );
+                Assert.That(
+                    editor.DockHost.Factory.EnumerateTools().Any(t => t.ToolContext.Extension is LibraryTabExtension),
+                    Is.True
+                );
             });
 
-            await RunAsync(layouts, Execution("dockLayout.deleteDockLayout", editor, new ScriptedInteraction()
-                .Pick<DockLayoutPresetItem>(item => item.Label == "Color")));
+            await RunAsync(
+                layouts,
+                Execution(
+                    "dockLayout.deleteDockLayout",
+                    editor,
+                    new ScriptedInteraction().Pick<DockLayoutPresetItem>(item => item.Label == "Color")
+                )
+            );
             Assert.That(service.Items.Select(i => i.Name.Value), Is.EqualTo(new[] { "Cut" }));
         }
         finally
@@ -821,10 +1069,15 @@ public class PaletteCommandTests
         Assert.That(CanRun(history, Execution("history.jumpToHistory", editor)), Is.False, "Only the initial state.");
 
         SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
-        await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:05")));
-        await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:06")));
-        var interaction = new ScriptedInteraction()
-            .Pick<HistoryEntry>(item => item.Value.IsInitial);
+        await RunAsync(
+            settings,
+            Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:05"))
+        );
+        await RunAsync(
+            settings,
+            Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:06"))
+        );
+        var interaction = new ScriptedInteraction().Pick<HistoryEntry>(item => item.Value.IsInitial);
 
         await RunAsync(history, Execution("history.jumpToHistory", editor, interaction));
 
@@ -850,8 +1103,14 @@ public class PaletteCommandTests
         Assert.That(editor.HistoryManager.HasPendingOperations, Is.True, "The marker must be a pending edit.");
 
         Assert.That(CanRun(history, Execution("history.jumpToHistory", editor)), Is.True);
-        await RunAsync(history, Execution("history.jumpToHistory", editor,
-            new ScriptedInteraction().Pick<HistoryEntry>(item => item.Value.IsInitial)));
+        await RunAsync(
+            history,
+            Execution(
+                "history.jumpToHistory",
+                editor,
+                new ScriptedInteraction().Pick<HistoryEntry>(item => item.Value.IsInitial)
+            )
+        );
 
         Assert.That(editor.Scene.Markers, Is.Empty);
     }
@@ -861,14 +1120,23 @@ public class PaletteCommandTests
     {
         EditViewModel editor = await OpenEditorForNewScene("palette-history-cancel");
         SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
-        await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:05")));
+        await RunAsync(
+            settings,
+            Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:05"))
+        );
         int current = editor.HistoryManager.CurrentIndex;
         // Cancelled as when the user switches editors after picking, while playback pauses.
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await RunAsync(HistoryTabExtension.Instance, Execution("history.jumpToHistory", editor,
-            new ScriptedInteraction(cancellation.Token).Pick<HistoryEntry>(item => item.Value.IsInitial)));
+        await RunAsync(
+            HistoryTabExtension.Instance,
+            Execution(
+                "history.jumpToHistory",
+                editor,
+                new ScriptedInteraction(cancellation.Token).Pick<HistoryEntry>(item => item.Value.IsInitial)
+            )
+        );
 
         Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(current));
     }
@@ -887,11 +1155,17 @@ public class PaletteCommandTests
         ThemeRegistry.Register(other);
         try
         {
-            Assert.That(MainViewExtension.Instance.CanRun(main, new ContextCommandExecution("main.changeTheme")), Is.True);
-            await MainViewExtension.Instance.RunAsync(main, new ContextCommandExecution("main.changeTheme")
-            {
-                Interaction = new ScriptedInteraction().Pick<ThemeDescriptor>(item => item.Value == theme)
-            });
+            Assert.That(
+                MainViewExtension.Instance.CanRun(main, new ContextCommandExecution("main.changeTheme")),
+                Is.True
+            );
+            await MainViewExtension.Instance.RunAsync(
+                main,
+                new ContextCommandExecution("main.changeTheme")
+                {
+                    Interaction = new ScriptedInteraction().Pick<ThemeDescriptor>(item => item.Value == theme),
+                }
+            );
 
             Assert.That(config.Theme.Value, Is.EqualTo(theme.Id));
         }
@@ -907,25 +1181,43 @@ public class PaletteCommandTests
     public async Task Open_recent_project_opens_the_picked_project()
     {
         await TestReset.ResetShellAsync();
-        Project first = (await TestShell.Project.CreateProject(
-            640, 480, new Rational(30), 44100, "palette-recent-a", TestShell.NewWorkspace("palette-recent-a")))!;
+        Project first = (
+            await TestShell.Project.CreateProject(
+                640,
+                480,
+                new Rational(30),
+                44100,
+                "palette-recent-a",
+                TestShell.NewWorkspace("palette-recent-a")
+            )
+        )!;
         string firstPath = first.Uri!.LocalPath;
         await TestShell.Project.CloseProjectAsync();
         await TestShell.Project.CreateProject(
-            640, 480, new Rational(30), 44100, "palette-recent-b", TestShell.NewWorkspace("palette-recent-b"));
+            640,
+            480,
+            new Rational(30),
+            44100,
+            "palette-recent-b",
+            TestShell.NewWorkspace("palette-recent-b")
+        );
         HeadlessTestHelpers.Settle();
 
         MainViewModel main = TestShell.MainViewModel;
         var interaction = new ScriptedInteraction().Pick<string>(item => item.Value == firstPath);
         await MainViewExtension.Instance.RunAsync(
-            main, new ContextCommandExecution("main.openRecentProject") { Interaction = interaction });
+            main,
+            new ContextCommandExecution("main.openRecentProject") { Interaction = interaction }
+        );
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
         {
             Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(firstPath));
-            Assert.That(interaction.PickedFrom<string>().Single(i => i.Value == firstPath).Label,
-                Is.EqualTo(Path.GetFileName(firstPath)));
+            Assert.That(
+                interaction.PickedFrom<string>().Single(i => i.Value == firstPath).Label,
+                Is.EqualTo(Path.GetFileName(firstPath))
+            );
         });
     }
 
@@ -943,7 +1235,13 @@ public class PaletteCommandTests
 
         CommandPaletteViewModel palette = TestShell.MainViewModel.CommandPalette;
         var view = new MainView { DataContext = TestShell.MainViewModel };
-        var window = new Window { Content = view, Width = 1100, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1100,
+            Height = 700,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
         try
         {
             window.Show();
@@ -952,22 +1250,35 @@ public class PaletteCommandTests
 
             palette.Open();
             string opensTimeline = string.Format(Strings.CommandPalette_OpensToolTab, Strings.Timeline);
-            CommandPaletteItemViewModel paste = palette.FilteredCommands.Single(item => item.Command.Id == "timeline.paste");
+            CommandPaletteItemViewModel paste = palette.FilteredCommands.Single(item =>
+                item.Command.Id == "timeline.paste"
+            );
             Assert.Multiple(() =>
             {
                 Assert.That(paste.IsEnabled, Is.True);
                 Assert.That(paste.CategoryName, Is.EqualTo(opensTimeline));
-                Assert.That(palette.FilteredCommands.Select(item => item.Command.Id), Does.Not.Contain("timeline.duplicate"),
-                    "Duplicate requires a timeline click even when a clip is selected.");
+                Assert.That(
+                    palette.FilteredCommands.Select(item => item.Command.Id),
+                    Does.Not.Contain("timeline.duplicate"),
+                    "Duplicate requires a timeline click even when a clip is selected."
+                );
             });
 
             palette.Query.Value = Strings.Paste;
-            await CommandPaletteTestHost.UntilAsync(() => palette.FilteredCommands.All(item => item.Command.Id != "timeline.zoomIn"));
-            palette.SelectedCommand.Value = palette.FilteredCommands.Single(item => item.Command.Id == "timeline.paste");
+            await CommandPaletteTestHost.UntilAsync(() =>
+                palette.FilteredCommands.All(item => item.Command.Id != "timeline.zoomIn")
+            );
+            palette.SelectedCommand.Value = palette.FilteredCommands.Single(item =>
+                item.Command.Id == "timeline.paste"
+            );
             var paletteView = view.FindDescendantOfType<CommandPaletteView>()!;
-            await CommandPaletteTestHost.UntilAsync(() => paletteView.Opacity == 1
-                && paletteView.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
-                    .Any(text => text.IsEffectivelyVisible && text.Text == opensTimeline));
+            await CommandPaletteTestHost.UntilAsync(() =>
+                paletteView.Opacity == 1
+                && paletteView
+                    .GetVisualDescendants()
+                    .OfType<Avalonia.Controls.TextBlock>()
+                    .Any(text => text.IsEffectivelyVisible && text.Text == opensTimeline)
+            );
             HeadlessCapture.SaveIfRequested(paletteView, nameof(PaletteCommandTests), "closed-timeline-paste");
             Assert.That(editor.FindToolTab<TimelineTabViewModel>(), Is.Null);
 
@@ -1002,7 +1313,8 @@ public class PaletteCommandTests
         {
             palette.Open();
             CommandPaletteItemViewModel item = palette.FilteredCommands.Single(i =>
-                i.Command.Id == "sceneSettings.changeSceneDuration");
+                i.Command.Id == "sceneSettings.changeSceneDuration"
+            );
             Assert.That(item.IsEnabled, Is.True);
             palette.SelectedCommand.Value = item;
 
@@ -1056,7 +1368,9 @@ public class PaletteCommandTests
         }
 
         public Task<string?> ShowInputAsync(
-            ContextCommandInputOptions options, CancellationToken cancellationToken = default)
+            ContextCommandInputOptions options,
+            CancellationToken cancellationToken = default
+        )
         {
             var answer = (Func<ContextCommandInputOptions, string?>)_steps.Dequeue();
             string? value = answer(options);
@@ -1069,7 +1383,8 @@ public class PaletteCommandTests
         public Task<ContextCommandPickItem<T>?> ShowQuickPickAsync<T>(
             IReadOnlyList<ContextCommandPickItem<T>> items,
             ContextCommandPickOptions? options = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             _pickedFrom.Add(items);
             var choose = (Func<ContextCommandPickItem<T>, bool>)_steps.Dequeue();

@@ -31,7 +31,11 @@ internal sealed partial class AgentQuestionCard : UserControl
 
     private void FocusPage()
     {
-        if (!IsLoaded || !IsEffectivelyVisible || DataContext is not AgentQuestionItem { IsPending: true, CurrentQuestion: { } question })
+        if (
+            !IsLoaded
+            || !IsEffectivelyVisible
+            || DataContext is not AgentQuestionItem { IsPending: true, CurrentQuestion: { } question }
+        )
             return;
 
         if (question.ShowAnswerBox)
@@ -80,8 +84,13 @@ internal sealed partial class AgentQuestionCard : UserControl
 
     private void OnQuestionKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || DataContext is not AgentQuestionItem { IsPending: true, CurrentQuestion: { } question } item
-            || QuestionBack.IsKeyboardFocusWithin || QuestionSkip.IsKeyboardFocusWithin || QuestionAdvance.IsKeyboardFocusWithin)
+        if (
+            e.KeyModifiers != KeyModifiers.None
+            || DataContext is not AgentQuestionItem { IsPending: true, CurrentQuestion: { } question } item
+            || QuestionBack.IsKeyboardFocusWithin
+            || QuestionSkip.IsKeyboardFocusWithin
+            || QuestionAdvance.IsKeyboardFocusWithin
+        )
             return;
 
         if (e.Key == Key.Enter)
@@ -99,7 +108,7 @@ internal sealed partial class AgentQuestionCard : UserControl
             Key.Down => Math.Min(question.SingleOptions.Count - 1, question.SelectedIndex + 1),
             >= Key.D1 and <= Key.D9 => e.Key - Key.D1,
             >= Key.NumPad1 and <= Key.NumPad9 => e.Key - Key.NumPad1,
-            _ => -1
+            _ => -1,
         };
         if (index >= 0 && index < question.SingleOptions.Count)
         {

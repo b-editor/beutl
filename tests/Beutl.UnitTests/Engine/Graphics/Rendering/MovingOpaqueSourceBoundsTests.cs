@@ -29,13 +29,15 @@ public sealed class MovingOpaqueSourceBoundsTests
             Assert.That(
                 second,
                 Is.EqualTo(new Rect(100, 40, 10, 10)),
-                "a definition built inside Process publishes the rectangle its node is standing at");
+                "a definition built inside Process publishes the rectangle its node is standing at"
+            );
             Assert.That(afterFirstNode, Is.EqualTo(1));
             Assert.That(
                 renderer.StructuralPlanCacheStatistics.Compilations,
                 Is.EqualTo(1),
                 "where the source stands is request data, so a second node of the same type must re-run "
-                + "the compiled plan rather than compile a second one");
+                    + "the compiled plan rather than compile a second one"
+            );
             Assert.That(renderer.StructuralPlanCacheStatistics.Hits, Is.GreaterThan(0));
         });
     }
@@ -47,14 +49,18 @@ public sealed class MovingOpaqueSourceBoundsTests
         return renderer.Measure().OutputBounds;
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root)
-        => new(root, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Preview,
-            TargetDomain = s_domain,
-            CacheOptions = RenderCacheOptions.Disabled,
-            Purpose = RenderRequestPurpose.Frame,
-        }, new CpuRenderTargetFactory());
+    private static RenderNodeRenderer CreateRenderer(RenderNode root) =>
+        new(
+            root,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = s_domain,
+                CacheOptions = RenderCacheOptions.Disabled,
+                Purpose = RenderRequestPurpose.Frame,
+            },
+            new CpuRenderTargetFactory()
+        );
 
     /// <summary>A source whose published rectangle is the place the node holds.</summary>
     private sealed class MovingSourceNode(Point origin) : RenderNode
@@ -70,7 +76,8 @@ public sealed class MovingOpaqueSourceBoundsTests
                 OpaqueRenderBoundsContract.Source(bounds),
                 RenderHitTestContract.OutputBounds,
                 RenderValueCardinality.Single,
-                RenderScaleContract.Vector);
+                RenderScaleContract.Vector
+            );
             context.Publish(context.OpaqueSource(description));
         }
 

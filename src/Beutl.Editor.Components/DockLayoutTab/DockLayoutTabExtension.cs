@@ -57,6 +57,6 @@ public sealed partial class DockLayoutTabExtension : ToolTabExtension
         return false;
     }
 
-    private static bool HasDock(IEditorContext? editorContext)
-        => editorContext?.GetService(typeof(IToolDockHost)) is IToolDockHost;
+    private static bool HasDock(IEditorContext? editorContext) =>
+        editorContext?.GetService(typeof(IToolDockHost)) is IToolDockHost;
 }

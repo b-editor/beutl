@@ -44,9 +44,7 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
                 return null;
 
             _activeOperations++;
-            return new Operation(
-                this,
-                CancellationTokenSource.CreateLinkedTokenSource(_cancellation.Token));
+            return new Operation(this, CancellationTokenSource.CreateLinkedTokenSource(_cancellation.Token));
         }
     }
 
@@ -55,10 +53,8 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
     {
         Task drained = HasNoActiveWork_NoLock()
             ? Task.CompletedTask
-            : (_drained ??= new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously)).Task;
-        _stopDrainCompletion = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            : (_drained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        _stopDrainCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _stopDrainTask = _stopDrainCompletion.Task;
         _stopCancellationTask = CreateCancellationTask(cancellation);
         return drained;
@@ -76,14 +72,15 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         }
     }
 
-    private Task CreateCancellationTask(CancellationTokenSource? cancellation)
-        => cancellation is null
+    private Task CreateCancellationTask(CancellationTokenSource? cancellation) =>
+        cancellation is null
             ? Task.CompletedTask
             : Task.Factory.StartNew(
                 () => CancelStop(cancellation),
                 CancellationToken.None,
                 TaskCreationOptions.DenyChildAttach | TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
 
     private async Task CompleteStopDrainAsync(Task drained, Task cancellationTask)
     {
@@ -105,9 +102,8 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         {
             completion = _stopDrainCompletion;
             failure = _cancellationFailure;
-            deferredCancellations = _deferredOperationCancellations.Count == 0
-                ? null
-                : [.. _deferredOperationCancellations];
+            deferredCancellations =
+                _deferredOperationCancellations.Count == 0 ? null : [.. _deferredOperationCancellations];
             _deferredOperationCancellations.Clear();
         }
 
@@ -148,12 +144,11 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         {
             s_logger.LogWarning(
                 "Asynchronous operation shutdown exceeded {Deadline}; draining will continue.",
-                _shutdownDeadline);
+                _shutdownDeadline
+            );
             _ = ObserveDeferredStopAsync(drain);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private async Task ObserveDeferredStopAsync(Task drain)
@@ -168,11 +163,9 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         }
     }
 
-    public ValueTask DisposeAsync()
-        => DisposeAsync(static () => ValueTask.CompletedTask);
+    public ValueTask DisposeAsync() => DisposeAsync(static () => ValueTask.CompletedTask);
 
-    public ValueTask DisposeAsync(Func<ValueTask> disposeResources)
-        => DisposeAsync(static () => { }, disposeResources);
+    public ValueTask DisposeAsync(Func<ValueTask> disposeResources) => DisposeAsync(static () => { }, disposeResources);
 
     public ValueTask DisposeAsync(Action cancelAdditionalWork, Func<ValueTask> disposeResources)
     {
@@ -185,8 +178,7 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         {
             if (_disposeTask is null)
             {
-                proxy = new TaskCompletionSource(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
+                proxy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _disposeTask = proxy.Task;
                 _stopping = true;
                 drained = BeginStop_NoLock(_cancellation);
@@ -198,11 +190,9 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         if (proxy is not null)
         {
             Task stopDrainTask = _stopDrainTask!;
-            Task teardown = Task.Run(() => DisposeCoreAsync(
-                drained!,
-                stopDrainTask,
-                cancelAdditionalWork,
-                disposeResources));
+            Task teardown = Task.Run(() =>
+                DisposeCoreAsync(drained!, stopDrainTask, cancelAdditionalWork, disposeResources)
+            );
             _ = ObserveStopDeadlineAsync(stopDrainTask);
             _ = CompleteDisposeAsync(proxy, teardown);
         }
@@ -214,7 +204,8 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         Task drained,
         Task stopDrainTask,
         Action cancelAdditionalWork,
-        Func<ValueTask> disposeResources)
+        Func<ValueTask> disposeResources
+    )
     {
         List<Exception>? failures = null;
         Task additionalCancellation = Task.Run(cancelAdditionalWork);
@@ -277,7 +268,8 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         {
             s_logger.LogWarning(
                 "Asynchronous operation disposal exceeded {Deadline}; resource cleanup will continue.",
-                _shutdownDeadline);
+                _shutdownDeadline
+            );
             proxy.TrySetResult();
             _ = ObserveDeferredDisposeAsync(teardown);
         }
@@ -338,8 +330,7 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         drained?.TrySetResult();
     }
 
-    private bool HasNoActiveWork_NoLock()
-        => _activeOperations == 0 && _activePublications == 0;
+    private bool HasNoActiveWork_NoLock() => _activeOperations == 0 && _activePublications == 0;
 
     private void Exit(CancellationTokenSource operationCancellation)
     {
@@ -398,8 +389,7 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
         /// Attempts to admit a publication. The callback is invoked outside the lifetime gate;
         /// once admitted, it is included in shutdown draining even if it throws.
         /// </summary>
-        public bool TryPublish(Action publication)
-            => _owner?.TryPublish(this, publication) == true;
+        public bool TryPublish(Action publication) => _owner?.TryPublish(this, publication) == true;
 
         internal bool CanPublish => Volatile.Read(ref _publicationClosed) == 0;
 
@@ -412,9 +402,7 @@ internal sealed class AsyncOperationLifetime : IAsyncDisposable
             {
                 _cancellation.Cancel();
             }
-            catch (ObjectDisposedException)
-            {
-            }
+            catch (ObjectDisposedException) { }
             catch (Exception ex)
             {
                 owner.RecordCancellationFailure(ex);

@@ -1,7 +1,5 @@
 ﻿using System.Buffers;
-
 using Beutl.Audio;
-
 using NAudio.Wave;
 
 namespace Beutl.Media.Decoding;
@@ -14,8 +12,8 @@ public static class SampleProviderReader
     /// <summary>
     /// Reads up to <paramref name="length"/> frames from a stereo provider, with the short-read semantics of <see cref="MediaReader.ReadAudio"/>.
     /// </summary>
-    public static AudioBuffer ReadStereo(ISampleProvider provider, int sampleRate, int length)
-        => Read(provider, sampleRate, 2, length);
+    public static AudioBuffer ReadStereo(ISampleProvider provider, int sampleRate, int length) =>
+        Read(provider, sampleRate, 2, length);
 
     /// <summary>
     /// Reads up to <paramref name="length"/> frames in the provider's native channel order.

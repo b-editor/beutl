@@ -33,7 +33,8 @@ public class DockLayoutTabTests
         // Saving selects the new entry so the row actions act on it.
         Assert.That(viewModel.SelectedItem.Value?.Name.Value, Is.EqualTo("Default"));
 
-        BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable library = editor
+            .DockHost.Factory.EnumerateTools()
             .First(t => t.ToolContext.Extension is LibraryTabExtension);
         editor.DockHost.CloseToolTab(library.ToolContext);
         HeadlessTestHelpers.Settle();
@@ -110,7 +111,8 @@ public class DockLayoutTabTests
         Assert.That(service.Items[0].Name.Value, Is.EqualTo("Rough cut"));
 
         // Re-saving under an existing name is how a layout gets refreshed.
-        BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable library = editor
+            .DockHost.Factory.EnumerateTools()
             .First(t => t.ToolContext.Extension is LibraryTabExtension);
         editor.DockHost.CloseToolTab(library.ToolContext);
         HeadlessTestHelpers.Settle();
@@ -139,8 +141,7 @@ public class DockLayoutTabTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("tab-extension", 1920, 1080);
 
-        Assert.That(
-            DockLayoutTabExtension.Instance.TryCreateContext(editor, out IToolContext? context), Is.True);
+        Assert.That(DockLayoutTabExtension.Instance.TryCreateContext(editor, out IToolContext? context), Is.True);
         Assert.That(context, Is.InstanceOf<DockLayoutViewModel>());
         Assert.That(context!.Extension, Is.SameAs(DockLayoutTabExtension.Instance));
         Assert.That(context.Header.Value, Is.EqualTo(Strings.DockLayout));
@@ -179,9 +180,7 @@ public class DockLayoutTabTests
 
         viewModel.Remove(service.Items[0]);
         Assert.That(service.Items.Select(i => i.Name.Value), Is.EqualTo(new[] { "Grading" }));
-        Assert.That(
-            viewModel.SelectedItem.Value, Is.Not.Null,
-            "removing another row must not clear the selection");
+        Assert.That(viewModel.SelectedItem.Value, Is.Not.Null, "removing another row must not clear the selection");
 
         viewModel.Dispose();
     }
@@ -198,7 +197,8 @@ public class DockLayoutTabTests
         viewModel.Save("Full");
         string[] full = DockLayoutPresetTests.ToolExtensionNames(editor);
 
-        BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools()
+        BeutlToolDockable library = editor
+            .DockHost.Factory.EnumerateTools()
             .First(t => t.ToolContext.Extension is LibraryTabExtension);
         editor.DockHost.CloseToolTab(library.ToolContext);
         HeadlessTestHelpers.Settle();
@@ -267,7 +267,12 @@ public class DockLayoutTabTests
         viewModel.SelectedItem.Value = null;
 
         var view = new DockLayoutView { DataContext = viewModel };
-        var window = new Window { Content = view, Width = 300, Height = 420 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 300,
+            Height = 420,
+        };
 
         try
         {
@@ -285,8 +290,10 @@ public class DockLayoutTabTests
             HeadlessTestHelpers.Render();
 
             Assert.That(
-                rows.Select(r => r.Bounds.Height).ToArray(), Is.EqualTo(resting),
-                "rows must not grow when their actions become visible");
+                rows.Select(r => r.Bounds.Height).ToArray(),
+                Is.EqualTo(resting),
+                "rows must not grow when their actions become visible"
+            );
 
             foreach (ListBoxItem row in rows)
             {
@@ -295,7 +302,8 @@ public class DockLayoutTabTests
                     Assert.That(
                         button.TranslatePoint(new Point(0, button.Bounds.Height / 2), row)!.Value.Y,
                         Is.EqualTo(row.Bounds.Height / 2).Within(1.0),
-                        "a row action must be vertically centered in its row");
+                        "a row action must be vertically centered in its row"
+                    );
                 }
             }
         }
@@ -315,12 +323,12 @@ public class DockLayoutTabTests
         Assert.That(
             editor.ExtensionProvider.AllExtensions.OfType<ToolTabExtension>(),
             Does.Contain(DockLayoutTabExtension.Instance),
-            "the tab must be registered so it shows up in the tool tab menu");
+            "the tab must be registered so it shows up in the tool tab menu"
+        );
 
         Assert.That(editor.DockHost.FindToolContext(typeof(DockLayoutTabExtension)), Is.Null);
 
-        Assert.That(
-            DockLayoutTabExtension.Instance.TryCreateContext(editor, out IToolContext? context), Is.True);
+        Assert.That(DockLayoutTabExtension.Instance.TryCreateContext(editor, out IToolContext? context), Is.True);
         Assert.That(editor.OpenToolTab(context!), Is.True);
         HeadlessTestHelpers.Settle();
 

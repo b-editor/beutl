@@ -51,8 +51,7 @@ public sealed class AmbientOcclusionTests
             {
                 using var invalid = CreateContactScene(context, 128, 72);
                 Frame frame = invalid.Render(1f, radius);
-                Assert.That(invalid.Renderer.HasAmbientOcclusionTarget, Is.False,
-                    $"radius {radius} must count as off");
+                Assert.That(invalid.Renderer.HasAmbientOcclusionTarget, Is.False, $"radius {radius} must count as off");
                 Assert.That(frame.Color, Is.EqualTo(expected.Color), $"radius {radius} must not change pixels");
             }
         });
@@ -67,8 +66,20 @@ public sealed class AmbientOcclusionTests
             using var scene = CreateContactScene(context);
             Frame off = scene.Render(0f);
             Frame on = scene.Render(1f);
-            (float sideX, float sideY) = Project(scene.Camera, ContactAspect, ContactBoxBeside, ContactWidth, ContactHeight);
-            (float openX, float openY) = Project(scene.Camera, ContactAspect, ContactOpenFloor, ContactWidth, ContactHeight);
+            (float sideX, float sideY) = Project(
+                scene.Camera,
+                ContactAspect,
+                ContactBoxBeside,
+                ContactWidth,
+                ContactHeight
+            );
+            (float openX, float openY) = Project(
+                scene.Camera,
+                ContactAspect,
+                ContactOpenFloor,
+                ContactWidth,
+                ContactHeight
+            );
 
             (float sideOff, float sideOn) = PatchLuminance(off, on, sideX, sideY, radius: 1);
             (float openOff, float openOn) = PatchLuminance(off, on, openX, openY, radius: 3);
@@ -76,12 +87,17 @@ public sealed class AmbientOcclusionTests
             float openRatio = openOn / openOff;
             TestContext.Out.WriteLine(
                 $"contact beside: off={sideOff:F4} on={sideOn:F4} ratio={sideRatio:F4}; "
-                + $"open: off={openOff:F4} on={openOn:F4} ratio={openRatio:F4} difference={openOff - openOn:F4}");
+                    + $"open: off={openOff:F4} on={openOn:F4} ratio={openRatio:F4} difference={openOff - openOn:F4}"
+            );
 
             Assert.That(sideOff, Is.GreaterThan(0.5f), "The beside probe must lie on the lit floor.");
             Assert.That(openOff, Is.GreaterThan(0.5f), "The open probe must lie on the lit floor.");
             Assert.That(sideRatio, Is.LessThan(0.9f), "The floor beside the box must be visibly darker.");
-            Assert.That(openOff - openOn, Is.LessThan(0.02f), "Open floor must stay within 0.02 of the unoccluded picture.");
+            Assert.That(
+                openOff - openOn,
+                Is.LessThan(0.02f),
+                "Open floor must stay within 0.02 of the unoccluded picture."
+            );
         });
     }
 
@@ -94,12 +110,27 @@ public sealed class AmbientOcclusionTests
             using var scene = CreateContactScene(context);
             Frame off = scene.Render(0f);
             Frame on = scene.Render(1f);
-            (float centerX, float centerY) = Project(scene.Camera, ContactAspect, ContactBoxCenter,
-                ContactWidth, ContactHeight);
-            (float sideX, float sideY) = Project(scene.Camera, ContactAspect, ContactBoxBeside,
-                ContactWidth, ContactHeight);
-            (float baseX, float baseY) = Project(scene.Camera, ContactAspect, ContactBoxBase,
-                ContactWidth, ContactHeight);
+            (float centerX, float centerY) = Project(
+                scene.Camera,
+                ContactAspect,
+                ContactBoxCenter,
+                ContactWidth,
+                ContactHeight
+            );
+            (float sideX, float sideY) = Project(
+                scene.Camera,
+                ContactAspect,
+                ContactBoxBeside,
+                ContactWidth,
+                ContactHeight
+            );
+            (float baseX, float baseY) = Project(
+                scene.Camera,
+                ContactAspect,
+                ContactBoxBase,
+                ContactWidth,
+                ContactHeight
+            );
             float mirroredY = ContactHeight - 1f - sideY;
 
             (float sideOff, float sideOn) = PatchLuminance(off, on, sideX, sideY, radius: 1);
@@ -108,7 +139,8 @@ public sealed class AmbientOcclusionTests
             float mirrorRatio = mirrorOn / mirrorOff;
             TestContext.Out.WriteLine(
                 $"asymmetric: box center=({centerX:F1},{centerY:F1}), base=({baseX:F1},{baseY:F1}), "
-                + $"side=({sideX:F1},{sideY:F1}) ratio={sideRatio:F4}, mirrored y={mirroredY:F1} ratio={mirrorRatio:F4}");
+                    + $"side=({sideX:F1},{sideY:F1}) ratio={sideRatio:F4}, mirrored y={mirroredY:F1} ratio={mirrorRatio:F4}"
+            );
 
             Assert.That(centerX, Is.LessThan(ContactWidth / 2f), "The box must stand left of the picture center.");
             Assert.That(centerY, Is.LessThan(ContactHeight / 2f), "The box must stand above the picture center.");
@@ -151,10 +183,18 @@ public sealed class AmbientOcclusionTests
                 }
 
                 TestContext.Out.WriteLine(
-                    $"flat at {offset}: floor pixels={floorPixels}, min ratio={minRatio:F4}, violations={violations}");
-                Assert.That(floorPixels, Is.GreaterThan(on.Width * on.Height / 2), "The floor should fill the picture.");
-                Assert.That(minRatio, Is.GreaterThanOrEqualTo(0.97f),
-                    $"Flat floor has {violations} pixels darker than 0.97 of the unoccluded value (min {minRatio:F4}).");
+                    $"flat at {offset}: floor pixels={floorPixels}, min ratio={minRatio:F4}, violations={violations}"
+                );
+                Assert.That(
+                    floorPixels,
+                    Is.GreaterThan(on.Width * on.Height / 2),
+                    "The floor should fill the picture."
+                );
+                Assert.That(
+                    minRatio,
+                    Is.GreaterThanOrEqualTo(0.97f),
+                    $"Flat floor has {violations} pixels darker than 0.97 of the unoccluded value (min {minRatio:F4})."
+                );
             }
         });
     }
@@ -187,7 +227,9 @@ public sealed class AmbientOcclusionTests
                 }
             }
 
-            TestContext.Out.WriteLine($"grazing {width}x{height} at {sampleCount}x: {floorPixels} px, min ratio={minRatio:F4}");
+            TestContext.Out.WriteLine(
+                $"grazing {width}x{height} at {sampleCount}x: {floorPixels} px, min ratio={minRatio:F4}"
+            );
             Assert.That(floorPixels, Is.GreaterThan(width * height / 4));
             Assert.That(minRatio, Is.GreaterThanOrEqualTo(0.97f), "A flat floor must not occlude itself.");
         });
@@ -202,8 +244,14 @@ public sealed class AmbientOcclusionTests
             using var scene = CreateRangeScene(context);
             Frame off = scene.Render(0f);
             Frame on = scene.Render(1f);
-            Vector2[] corners = ProjectBox(scene.Camera, ContactAspect, new Vector3(0f, 0f, -600f),
-                new Vector3(40f, 40f, 40f), ContactWidth, ContactHeight);
+            Vector2[] corners = ProjectBox(
+                scene.Camera,
+                ContactAspect,
+                new Vector3(0f, 0f, -600f),
+                new Vector3(40f, 40f, 40f),
+                ContactWidth,
+                ContactHeight
+            );
             float objectLeft = corners.Min(static p => p.X) - 1f;
             float objectRight = corners.Max(static p => p.X) + 1f;
             float objectTop = corners.Min(static p => p.Y) - 1f;
@@ -227,10 +275,14 @@ public sealed class AmbientOcclusionTests
 
             TestContext.Out.WriteLine(
                 $"range: object rect x {objectLeft:F1}..{objectRight:F1}, y {objectTop:F1}..{objectBottom:F1}, "
-                + $"wall pixels={wallPixels}, max darkening={maxDarkening:F4}");
+                    + $"wall pixels={wallPixels}, max darkening={maxDarkening:F4}"
+            );
             Assert.That(wallPixels, Is.GreaterThan(1000));
-            Assert.That(maxDarkening, Is.LessThan(0.03f),
-                "An object more than 10 radii in front of the wall must not darken it.");
+            Assert.That(
+                maxDarkening,
+                Is.LessThan(0.03f),
+                "An object more than 10 radii in front of the wall must not darken it."
+            );
         });
     }
 
@@ -241,19 +293,33 @@ public sealed class AmbientOcclusionTests
         IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            Camera3D camera = cameraKind == "perspective"
-                ? CreatePerspectiveCamera(new Vector3(0f, -420f, -520f), new Vector3(0f, -10f, 20f), 50f)
-                : CreateOrthographicCamera(new Vector3(0f, -420f, -520f), new Vector3(0f, -10f, 20f), 1100f);
+            Camera3D camera =
+                cameraKind == "perspective"
+                    ? CreatePerspectiveCamera(new Vector3(0f, -420f, -520f), new Vector3(0f, -10f, 20f), 50f)
+                    : CreateOrthographicCamera(new Vector3(0f, -420f, -520f), new Vector3(0f, -10f, 20f), 1100f);
             using var scene = CreateContactScene(context, camera: camera);
             Frame off = scene.Render(0f);
             Frame on = scene.Render(1f);
-            (float sideX, float sideY) = Project(scene.Camera, ContactAspect, ContactBoxBeside, ContactWidth, ContactHeight);
-            (float openX, float openY) = Project(scene.Camera, ContactAspect, ContactOpenFloor, ContactWidth, ContactHeight);
+            (float sideX, float sideY) = Project(
+                scene.Camera,
+                ContactAspect,
+                ContactBoxBeside,
+                ContactWidth,
+                ContactHeight
+            );
+            (float openX, float openY) = Project(
+                scene.Camera,
+                ContactAspect,
+                ContactOpenFloor,
+                ContactWidth,
+                ContactHeight
+            );
             (float sideOff, float sideOn) = PatchLuminance(off, on, sideX, sideY, radius: 1);
             (float openOff, float openOn) = PatchLuminance(off, on, openX, openY, radius: 3);
             TestContext.Out.WriteLine(
                 $"{cameraKind}: beside off={sideOff:F4} on={sideOn:F4} ratio={sideOn / sideOff:F4}; "
-                + $"open difference={openOff - openOn:F4}");
+                    + $"open difference={openOff - openOn:F4}"
+            );
             Assert.That(sideOff, Is.GreaterThan(0.5f));
             Assert.That(openOff, Is.GreaterThan(0.5f));
             Assert.That(sideOn / sideOff, Is.LessThan(0.9f), $"{cameraKind}: floor beside box must darken.");
@@ -267,12 +333,19 @@ public sealed class AmbientOcclusionTests
         IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
         GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            var camera = CreatePerspectiveCamera(
-                new Vector3(-150f, -420f, -520f), new Vector3(-150f, -10f, 20f), 50f);
+            var camera = CreatePerspectiveCamera(new Vector3(-150f, -420f, -520f), new Vector3(-150f, -10f, 20f), 50f);
             using var single = CreateContactScene(
-                context, sampleCount: 1, camera: camera, backgroundColor: Colors.White);
+                context,
+                sampleCount: 1,
+                camera: camera,
+                backgroundColor: Colors.White
+            );
             using var multi = CreateContactScene(
-                context, sampleCount: 4, camera: camera, backgroundColor: Colors.White);
+                context,
+                sampleCount: 4,
+                camera: camera,
+                backgroundColor: Colors.White
+            );
             Frame singleOff = single.Render(0f);
             Frame singleOn = single.Render(1f);
             Frame multiOff = multi.Render(0f);
@@ -280,19 +353,35 @@ public sealed class AmbientOcclusionTests
             Assert.That(single.Renderer.SampleCount, Is.EqualTo(1));
             Assert.That(multi.Renderer.SampleCount, Is.EqualTo(4));
 
-            (float sideX, float sideY) = Project(single.Camera, ContactAspect, ContactBoxBeside, ContactWidth, ContactHeight);
+            (float sideX, float sideY) = Project(
+                single.Camera,
+                ContactAspect,
+                ContactBoxBeside,
+                ContactWidth,
+                ContactHeight
+            );
             (float sOff, float sOn) = PatchLuminance(singleOff, singleOn, sideX, sideY, radius: 4);
             (float mOff, float mOn) = PatchLuminance(multiOff, multiOn, sideX, sideY, radius: 4);
             float singleDarkening = 1f - sOn / sOff;
             float multiDarkening = 1f - mOn / mOff;
             TestContext.Out.WriteLine(
                 $"msaa: single darkening={singleDarkening:F4}, 4x darkening={multiDarkening:F4}, "
-                + $"difference={MathF.Abs(singleDarkening - multiDarkening):F4}");
-            Assert.That(MathF.Abs(singleDarkening - multiDarkening), Is.LessThan(0.03f),
-                "MSAA must not change the mean darkening beside the box.");
+                    + $"difference={MathF.Abs(singleDarkening - multiDarkening):F4}"
+            );
+            Assert.That(
+                MathF.Abs(singleDarkening - multiDarkening),
+                Is.LessThan(0.03f),
+                "MSAA must not change the mean darkening beside the box."
+            );
 
-            Vector2[] hull = ProjectBoxHull(single.Camera, ContactAspect, ContactBoxCenter, ContactBoxSize,
-                ContactWidth, ContactHeight);
+            Vector2[] hull = ProjectBoxHull(
+                single.Camera,
+                ContactAspect,
+                ContactBoxCenter,
+                ContactBoxSize,
+                ContactWidth,
+                ContactHeight
+            );
             int silhouettePixels = 0;
             int darkValleys = 0;
             for (int y = 1; y < ContactHeight - 1; y++)
@@ -337,41 +426,59 @@ public sealed class AmbientOcclusionTests
             {
                 Frame directOff = directScene.Render(0f);
                 Frame directOn = directScene.Render(1f);
-                Assert.That(directOn.Color, Is.EqualTo(directOff.Color),
-                    "With no ambient light, ambient occlusion must not change direct light.");
+                Assert.That(
+                    directOn.Color,
+                    Is.EqualTo(directOff.Color),
+                    "With no ambient light, ambient occlusion must not change direct light."
+                );
             }
 
-            using (var emissiveScene = CreateContactScene(
-                context,
-                floorMaterial: new PBRMaterial
-                {
-                    Albedo = { Value = Colors.Black },
-                    Roughness = { Value = 1f },
-                    Metallic = { Value = 0f },
-                    Emissive = { Value = Color.FromRgb(180, 120, 90) },
-                }))
+            using (
+                var emissiveScene = CreateContactScene(
+                    context,
+                    floorMaterial: new PBRMaterial
+                    {
+                        Albedo = { Value = Colors.Black },
+                        Roughness = { Value = 1f },
+                        Metallic = { Value = 0f },
+                        Emissive = { Value = Color.FromRgb(180, 120, 90) },
+                    }
+                )
+            )
             {
                 Frame emissiveOff = emissiveScene.Render(0f);
                 Frame emissiveOn = emissiveScene.Render(1f);
-                (float x, float y) = Project(emissiveScene.Camera, ContactAspect, ContactBoxBeside,
-                    ContactWidth, ContactHeight);
+                (float x, float y) = Project(
+                    emissiveScene.Camera,
+                    ContactAspect,
+                    ContactBoxBeside,
+                    ContactWidth,
+                    ContactHeight
+                );
                 (float offValue, float onValue) = PatchLuminance(emissiveOff, emissiveOn, x, y, radius: 1);
                 TestContext.Out.WriteLine($"emissive beside: off={offValue:F4} on={onValue:F4}");
                 Assert.That(offValue, Is.GreaterThan(0.05f), "The emissive floor should be visible.");
-                Assert.That(MathF.Abs(onValue - offValue), Is.LessThan(0.005f),
-                    "An emissive surface in a corner must keep its value.");
+                Assert.That(
+                    MathF.Abs(onValue - offValue),
+                    Is.LessThan(0.005f),
+                    "An emissive surface in a corner must keep its value."
+                );
             }
 
             using (var skyboxScene = CreateContactScene(context, ambientIntensity: 0f, skybox: SolidSky(Colors.White)))
             {
                 Frame skyOff = skyboxScene.Render(0f);
                 Frame skyOn = skyboxScene.Render(1f);
-                (float x, float y) = Project(skyboxScene.Camera, ContactAspect, ContactBoxBeside,
-                    ContactWidth, ContactHeight);
+                (float x, float y) = Project(
+                    skyboxScene.Camera,
+                    ContactAspect,
+                    ContactBoxBeside,
+                    ContactWidth,
+                    ContactHeight
+                );
                 (float offValue, float onValue) = PatchLuminance(skyOff, skyOn, x, y, radius: 1);
                 float ratio = onValue / offValue;
-                TestContext.Out.WriteLine(
-                    $"skybox beside: off={offValue:F4} on={onValue:F4} ratio={ratio:F4}");
+                TestContext.Out.WriteLine($"skybox beside: off={offValue:F4} on={onValue:F4} ratio={ratio:F4}");
                 Assert.That(offValue, Is.GreaterThan(0.5f), "The skybox must light the floor.");
                 Assert.That(ratio, Is.LessThan(0.9f), "A corner lit by the skybox must get darker.");
             }
@@ -390,22 +497,20 @@ public sealed class AmbientOcclusionTests
             Frame lowOn = low.Render(1f);
             Frame highOff = high.Render(0f);
             Frame highOn = high.Render(1f);
-            Vector3[] region =
-            [
-                new(-210f, 0f, -83f),
-                new(-90f, 0f, -83f),
-                new(-90f, 0f, -100f),
-                new(-210f, 0f, -100f),
-            ];
+            Vector3[] region = [new(-210f, 0f, -83f), new(-90f, 0f, -83f), new(-90f, 0f, -100f), new(-210f, 0f, -100f)];
             (float lowMean, int lowCount) = MeanDarkeningInQuad(lowOff, lowOn, low.Camera, region);
             (float highMean, int highCount) = MeanDarkeningInQuad(highOff, highOn, high.Camera, region);
             TestContext.Out.WriteLine(
                 $"resolution: 320x180 mean={lowMean:F4} ({lowCount} px), "
-                + $"1280x720 mean={highMean:F4} ({highCount} px), difference={MathF.Abs(lowMean - highMean):F4}");
+                    + $"1280x720 mean={highMean:F4} ({highCount} px), difference={MathF.Abs(lowMean - highMean):F4}"
+            );
             Assert.That(lowCount, Is.GreaterThan(10));
             Assert.That(highCount, Is.GreaterThan(10));
-            Assert.That(MathF.Abs(lowMean - highMean), Is.LessThan(0.03f),
-                "The same world region must stay equally dark at both resolutions.");
+            Assert.That(
+                MathF.Abs(lowMean - highMean),
+                Is.LessThan(0.03f),
+                "The same world region must stay equally dark at both resolutions."
+            );
         });
     }
 
@@ -438,10 +543,16 @@ public sealed class AmbientOcclusionTests
             Frame afterResizeOn = resizing.Render(1f);
             using var freshWideOffScene = CreateContactScene(context, 160, 90);
             Frame freshWideOff = freshWideOffScene.Render(0f);
-            Assert.That(resizedOff.Color, Is.EqualTo(freshWideOff.Color),
-                "After a resize, off must match a fresh renderer at the resized extent.");
-            Assert.That(afterResizeOn.Color, Is.EqualTo(freshOn.Color),
-                "After resizing back, on must match a fresh renderer at the original extent.");
+            Assert.That(
+                resizedOff.Color,
+                Is.EqualTo(freshWideOff.Color),
+                "After a resize, off must match a fresh renderer at the resized extent."
+            );
+            Assert.That(
+                afterResizeOn.Color,
+                Is.EqualTo(freshOn.Color),
+                "After resizing back, on must match a fresh renderer at the original extent."
+            );
         });
     }
 
@@ -467,8 +578,7 @@ public sealed class AmbientOcclusionTests
             Assert.That(smallRadius.Color, Is.Not.EqualTo(one.Color), "Changing the radius must change the picture.");
 
             using var animated = new DrawableHarness(128, 72);
-            animated.Scene.AmbientOcclusion.SetKeyFrameAnimation(
-                LinearAnimation(0f, 1f, MediaTime.FromSeconds(1)));
+            animated.Scene.AmbientOcclusion.SetKeyFrameAnimation(LinearAnimation(0f, 1f, MediaTime.FromSeconds(1)));
             Frame animatedStart = animated.Render(MediaTime.Zero);
             Frame animatedEnd = animated.Render(MediaTime.FromSeconds(1));
             Assert.That(animated.LastNodeUpdated, Is.True, "Animating ambient occlusion must update the scene node.");
@@ -479,35 +589,43 @@ public sealed class AmbientOcclusionTests
             radiusAnimated.Scene.AmbientOcclusion.Value = 1f;
             _ = radiusAnimated.Render(MediaTime.Zero);
             radiusAnimated.Scene.AmbientOcclusionRadius.SetKeyFrameAnimation(
-                LinearAnimation(50f, 1f, MediaTime.FromSeconds(1)));
+                LinearAnimation(50f, 1f, MediaTime.FromSeconds(1))
+            );
             Frame radiusStart = radiusAnimated.Render(MediaTime.Zero);
             Frame radiusEnd = radiusAnimated.Render(MediaTime.FromSeconds(1));
             Assert.That(radiusAnimated.LastNodeUpdated, Is.True, "Animating the radius must update the scene node.");
-            Assert.That(radiusEnd.Color, Is.Not.EqualTo(radiusStart.Color),
-                "Animating the radius must redraw the picture.");
+            Assert.That(
+                radiusEnd.Color,
+                Is.Not.EqualTo(radiusStart.Color),
+                "Animating the radius must redraw the picture."
+            );
         });
     }
 
     private static KeyFrameAnimation<float> LinearAnimation(float from, float to, MediaTime duration)
     {
         var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.Zero },
-            Value = { Value = from },
-            Easing = { Value = new LinearEasing() },
-        });
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = duration },
-            Value = { Value = to },
-            Easing = { Value = new LinearEasing() },
-        });
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = from },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
+        animation.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = duration },
+                Value = { Value = to },
+                Easing = { Value = new LinearEasing() },
+            }
+        );
         return animation;
     }
 
-    private static ProceduralSkybox SolidSky(Color color)
-        => new()
+    private static ProceduralSkybox SolidSky(Color color) =>
+        new()
         {
             SkyColor = { Value = color },
             HorizonColor = { Value = color },
@@ -517,16 +635,16 @@ public sealed class AmbientOcclusionTests
             LightsScene = { Value = true },
         };
 
-    private static PBRMaterial WhiteMaterial()
-        => new()
+    private static PBRMaterial WhiteMaterial() =>
+        new()
         {
             Albedo = { Value = Colors.White },
             Roughness = { Value = 0.9f },
             Metallic = { Value = 0f },
         };
 
-    private static PerspectiveCamera CreatePerspectiveCamera(Vector3 position, Vector3 target, float fieldOfView)
-        => new()
+    private static PerspectiveCamera CreatePerspectiveCamera(Vector3 position, Vector3 target, float fieldOfView) =>
+        new()
         {
             Position = { Value = position },
             Target = { Value = target },
@@ -536,8 +654,8 @@ public sealed class AmbientOcclusionTests
             FarPlane = { Value = 5000f },
         };
 
-    private static OrthographicCamera CreateOrthographicCamera(Vector3 position, Vector3 target, float width)
-        => new()
+    private static OrthographicCamera CreateOrthographicCamera(Vector3 position, Vector3 target, float width) =>
+        new()
         {
             Position = { Value = position },
             Target = { Value = target },
@@ -558,7 +676,8 @@ public sealed class AmbientOcclusionTests
         float ambientIntensity = 1f,
         float surfaceDensity = 1f,
         Skybox3D? skybox = null,
-        Color? backgroundColor = null)
+        Color? backgroundColor = null
+    )
     {
         var floor = new Cube3D
         {
@@ -579,9 +698,19 @@ public sealed class AmbientOcclusionTests
         };
         Camera3D cameraModel = camera
             ?? CreatePerspectiveCamera(new Vector3(0f, -420f, -520f), new Vector3(0f, -10f, 20f), 50f);
-        return new GpuScene(context, width, height, sampleCount, cameraModel, [floor, box], lights,
-            backgroundColor: backgroundColor, ambientIntensity: ambientIntensity,
-            surfaceDensity: surfaceDensity, skybox: skybox);
+        return new GpuScene(
+            context,
+            width,
+            height,
+            sampleCount,
+            cameraModel,
+            [floor, box],
+            lights,
+            backgroundColor: backgroundColor,
+            ambientIntensity: ambientIntensity,
+            surfaceDensity: surfaceDensity,
+            skybox: skybox
+        );
     }
 
     private static GpuScene CreateFlatFloorScene(
@@ -590,7 +719,8 @@ public sealed class AmbientOcclusionTests
         PerspectiveCamera? camera = null,
         int width = ContactWidth,
         int height = ContactHeight,
-        int sampleCount = 1)
+        int sampleCount = 1
+    )
     {
         var floor = new Cube3D
         {
@@ -603,7 +733,8 @@ public sealed class AmbientOcclusionTests
         camera ??= CreatePerspectiveCamera(
             new Vector3(0f, -450f, -700f) + offset,
             new Vector3(0f, 0f, 0f) + offset,
-            45f);
+            45f
+        );
         return new GpuScene(context, width, height, sampleCount, camera, [floor]);
     }
 
@@ -630,7 +761,12 @@ public sealed class AmbientOcclusionTests
     }
 
     private static (float X, float Y) Project(
-        Camera3D.Resource camera, float aspectRatio, Vector3 world, int width, int height)
+        Camera3D.Resource camera,
+        float aspectRatio,
+        Vector3 world,
+        int width,
+        int height
+    )
     {
         Matrix4x4 viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(aspectRatio);
         Vector4 clip = Vector4.Transform(new Vector4(world, 1f), viewProjection);
@@ -645,7 +781,8 @@ public sealed class AmbientOcclusionTests
         Vector3 center,
         Vector3 size,
         int width,
-        int height)
+        int height
+    )
     {
         var points = new List<Vector2>(8);
         for (int corner = 0; corner < 8; corner++)
@@ -653,7 +790,8 @@ public sealed class AmbientOcclusionTests
             var world = new Vector3(
                 center.X + ((corner & 1) == 0 ? -0.5f : 0.5f) * size.X,
                 center.Y + ((corner & 2) == 0 ? -0.5f : 0.5f) * size.Y,
-                center.Z + ((corner & 4) == 0 ? -0.5f : 0.5f) * size.Z);
+                center.Z + ((corner & 4) == 0 ? -0.5f : 0.5f) * size.Z
+            );
             (float x, float y) = Project(camera, aspectRatio, world, width, height);
             points.Add(new Vector2(x, y));
         }
@@ -667,8 +805,8 @@ public sealed class AmbientOcclusionTests
         Vector3 center,
         Vector3 size,
         int width,
-        int height)
-        => ConvexHull([.. ProjectBox(camera, aspectRatio, center, size, width, height)]);
+        int height
+    ) => ConvexHull([.. ProjectBox(camera, aspectRatio, center, size, width, height)]);
 
     private static Vector2[] ConvexHull(List<Vector2> points)
     {
@@ -693,8 +831,7 @@ public sealed class AmbientOcclusionTests
         hull.RemoveAt(hull.Count - 1);
         return [.. hull];
 
-        static float Cross(Vector2 a, Vector2 b, Vector2 c)
-            => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+        static float Cross(Vector2 a, Vector2 b, Vector2 c) => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
     }
 
     private static bool InsideConvexPolygon(IReadOnlyList<Vector2> hull, float x, float y)
@@ -740,14 +877,21 @@ public sealed class AmbientOcclusionTests
     }
 
     private static (float MeanDarkening, int Count) MeanDarkeningInQuad(
-        Frame off, Frame on, Camera3D.Resource camera, Vector3[] worldCorners)
+        Frame off,
+        Frame on,
+        Camera3D.Resource camera,
+        Vector3[] worldCorners
+    )
     {
         float aspect = (float)off.Width / off.Height;
-        Vector2[] quad = [.. worldCorners.Select(corner =>
-        {
-            (float x, float y) = Project(camera, aspect, corner, off.Width, off.Height);
-            return new Vector2(x, y);
-        })];
+        Vector2[] quad =
+        [
+            .. worldCorners.Select(corner =>
+            {
+                (float x, float y) = Project(camera, aspect, corner, off.Width, off.Height);
+                return new Vector2(x, y);
+            }),
+        ];
         int left = Math.Max(0, (int)MathF.Floor(quad.Min(static p => p.X)));
         int right = Math.Min(off.Width - 1, (int)MathF.Ceiling(quad.Max(static p => p.X)));
         int top = Math.Max(0, (int)MathF.Floor(quad.Min(static p => p.Y)));
@@ -771,8 +915,7 @@ public sealed class AmbientOcclusionTests
         return (count == 0 ? 0f : sum / count, count);
     }
 
-    private static float Luma(Vector4 color)
-        => 0.2126f * color.X + 0.7152f * color.Y + 0.0722f * color.Z;
+    private static float Luma(Vector4 color) => 0.2126f * color.X + 0.7152f * color.Y + 0.0722f * color.Z;
 
     private sealed class GpuScene : IDisposable
     {
@@ -798,15 +941,14 @@ public sealed class AmbientOcclusionTests
             Color? ambientColor = null,
             float ambientIntensity = 1f,
             float surfaceDensity = 1f,
-            Skybox3D? skybox = null)
+            Skybox3D? skybox = null
+        )
         {
             Width = width;
             Height = height;
             _camera = (Camera3D.Resource)camera.ToResource(_composition);
             _objects = [.. objects.Select(item => (Object3D.Resource)item.ToResource(_composition))];
-            _lights = lights is null
-                ? []
-                : [.. lights.Select(item => (Light3D.Resource)item.ToResource(_composition))];
+            _lights = lights is null ? [] : [.. lights.Select(item => (Light3D.Resource)item.ToResource(_composition))];
             _skybox = skybox is null ? null : (Skybox3D.Resource)skybox.ToResource(_composition);
             _backgroundColor = backgroundColor ?? Colors.Black;
             _ambientColor = ambientColor ?? Colors.White;
@@ -831,8 +973,18 @@ public sealed class AmbientOcclusionTests
 
         public Frame RenderDefault()
         {
-            _renderer.Render(_composition, _camera, _objects, _lights, _backgroundColor, _ambientColor,
-                _ambientIntensity, null, GizmoMode.None, _skybox);
+            _renderer.Render(
+                _composition,
+                _camera,
+                _objects,
+                _lights,
+                _backgroundColor,
+                _ambientColor,
+                _ambientIntensity,
+                null,
+                GizmoMode.None,
+                _skybox
+            );
             return new Frame(_renderer.DownloadPixels(), Width, Height);
         }
 
@@ -840,8 +992,18 @@ public sealed class AmbientOcclusionTests
         {
             _renderer.AmbientOcclusion = strength;
             _renderer.AmbientOcclusionRadius = radius;
-            _renderer.Render(_composition, _camera, _objects, _lights, _backgroundColor, _ambientColor,
-                _ambientIntensity, null, GizmoMode.None, _skybox);
+            _renderer.Render(
+                _composition,
+                _camera,
+                _objects,
+                _lights,
+                _backgroundColor,
+                _ambientColor,
+                _ambientIntensity,
+                null,
+                GizmoMode.None,
+                _skybox
+            );
             return new Frame(_renderer.DownloadPixels(), Width, Height);
         }
 
@@ -889,22 +1051,26 @@ public sealed class AmbientOcclusionTests
                     Value = CreatePerspectiveCamera(new Vector3(0f, -420f, -520f), new Vector3(0f, -10f, 20f), 50f),
                 },
             };
-            Scene.Objects.Add(new Cube3D
-            {
-                Width = { Value = 1100f },
-                Height = { Value = 20f },
-                Depth = { Value = 1100f },
-                Position = { Value = new Vector3(0f, 10f, 100f) },
-                Material = { Value = WhiteMaterial() },
-            });
-            Scene.Objects.Add(new Cube3D
-            {
-                Width = { Value = ContactBoxSize.X },
-                Height = { Value = ContactBoxSize.Y },
-                Depth = { Value = ContactBoxSize.Z },
-                Position = { Value = ContactBoxCenter },
-                Material = { Value = WhiteMaterial() },
-            });
+            Scene.Objects.Add(
+                new Cube3D
+                {
+                    Width = { Value = 1100f },
+                    Height = { Value = 20f },
+                    Depth = { Value = 1100f },
+                    Position = { Value = new Vector3(0f, 10f, 100f) },
+                    Material = { Value = WhiteMaterial() },
+                }
+            );
+            Scene.Objects.Add(
+                new Cube3D
+                {
+                    Width = { Value = ContactBoxSize.X },
+                    Height = { Value = ContactBoxSize.Y },
+                    Depth = { Value = ContactBoxSize.Z },
+                    Position = { Value = ContactBoxCenter },
+                    Material = { Value = WhiteMaterial() },
+                }
+            );
             _resource = Scene.ToResource(_firstContext);
             _node = new Scene3DRenderNode(_resource);
         }
@@ -921,14 +1087,17 @@ public sealed class AmbientOcclusionTests
             bool changed = false;
             _resource.Reconcile(Scene, context, ref changed);
             LastNodeUpdated = _node.Update(_resource);
-            using var renderer = new RenderNodeRenderer(_node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, _width, _height),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                _node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, _width, _height),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using var raster = renderer.Rasterize();
             Renderer3D gpu = _resource.Renderer!;
             return new Frame(gpu.DownloadPixels(), _width, _height);
@@ -954,7 +1123,8 @@ public sealed class AmbientOcclusionTests
                 (float)BitConverter.ToHalf(Color, offset),
                 (float)BitConverter.ToHalf(Color, offset + 2),
                 (float)BitConverter.ToHalf(Color, offset + 4),
-                (float)BitConverter.ToHalf(Color, offset + 6));
+                (float)BitConverter.ToHalf(Color, offset + 6)
+            );
         }
     }
 }

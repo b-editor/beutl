@@ -11,7 +11,8 @@ using Reactive.Bindings;
 
 namespace Beutl.Controls.PropertyEditors;
 
-public class PinnableLibraryItem(string displayName, bool isPinned, object userData, string? description = null) : IEquatable<PinnableLibraryItem?>
+public class PinnableLibraryItem(string displayName, bool isPinned, object userData, string? description = null)
+    : IEquatable<PinnableLibraryItem?>
 {
     public string DisplayName { get; } = displayName;
 
@@ -30,8 +31,10 @@ public class PinnableLibraryItem(string displayName, bool isPinned, object userD
 
     public bool Equals(PinnableLibraryItem? other)
     {
-        if (ReferenceEquals(null, other)) return false;
-        if (ReferenceEquals(this, other)) return true;
+        if (ReferenceEquals(null, other))
+            return false;
+        if (ReferenceEquals(this, other))
+            return true;
         return DisplayName == other.DisplayName && IsPinned == other.IsPinned && Equals(UserData, other.UserData);
     }
 
@@ -152,33 +155,34 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
         _tileListBox = e.NameScope.Find<ListBox>("PART_TileListBox");
         _referenceListBox = e.NameScope.Find<ListBox>("PART_ReferenceListBox");
         ToggleButton? addFolderButton = e.NameScope.Find<ToggleButton>("AddFolderButton");
-        addFolderButton?.AddDisposableHandler(Button.ClickEvent, OnAddFolderClick)
-            .DisposeWith(_keyboardDisposables);
+        addFolderButton?.AddDisposableHandler(Button.ClickEvent, OnAddFolderClick).DisposeWith(_keyboardDisposables);
 
         if (_categoryPicker is { } categoryPicker)
         {
             categoryPicker.DropDownClosed += OnCategoryDropDownClosed;
-            Disposable.Create(() => categoryPicker.DropDownClosed -= OnCategoryDropDownClosed)
+            Disposable
+                .Create(() => categoryPicker.DropDownClosed -= OnCategoryDropDownClosed)
                 .DisposeWith(_keyboardDisposables);
         }
 
         this.AddDisposableHandler(KeyDownEvent, OnPresenterKeyDown, RoutingStrategies.Tunnel)
             .DisposeWith(_keyboardDisposables);
 
-        this.AddDisposableHandler(TextInputEvent, OnPresenterTextInput)
-            .DisposeWith(_keyboardDisposables);
+        this.AddDisposableHandler(TextInputEvent, OnPresenterTextInput).DisposeWith(_keyboardDisposables);
 
-        _searchTextBox?.AddDisposableHandler(KeyDownEvent, OnSearchBoxKeyDown)
-            .DisposeWith(_keyboardDisposables);
+        _searchTextBox?.AddDisposableHandler(KeyDownEvent, OnSearchBoxKeyDown).DisposeWith(_keyboardDisposables);
 
         foreach (ListBox? listBox in new[] { _listBox, _tileListBox, _referenceListBox })
         {
-            if (listBox is null) continue;
+            if (listBox is null)
+                continue;
 
             listBox.Focusable = true;
-            listBox.AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
+            listBox
+                .AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
                 .DisposeWith(_keyboardDisposables);
-            listBox.GetObservable(ItemsControl.ItemCountProperty)
+            listBox
+                .GetObservable(ItemsControl.ItemCountProperty)
                 .Subscribe(_ => UpdateNoResults())
                 .DisposeWith(_keyboardDisposables);
         }
@@ -201,8 +205,11 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
             if (_categoryPicker?.IsDropDownOpen == true)
                 return;
 
-            if (e.KeyModifiers == KeyModifiers.Shift && _categoryPicker is { IsEffectivelyVisible: true } categoryPicker
-                && GetCurrentListBox()?.IsKeyboardFocusWithin == true)
+            if (
+                e.KeyModifiers == KeyModifiers.Shift
+                && _categoryPicker is { IsEffectivelyVisible: true } categoryPicker
+                && GetCurrentListBox()?.IsKeyboardFocusWithin == true
+            )
             {
                 categoryPicker.Focus();
             }
@@ -227,7 +234,8 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
 
     private void OnListBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (sender is not ListBox listBox) return;
+        if (sender is not ListBox listBox)
+            return;
 
         MoveSelection(listBox, e);
 
@@ -270,8 +278,10 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
     // (空白は入力済みの語の区切りとしてだけ送り、それ以外はリスト側のキー操作として扱う)
     private void OnPresenterTextInput(object? sender, TextInputEventArgs e)
     {
-        if (_searchTextBox is null || string.IsNullOrEmpty(e.Text)) return;
-        if (string.IsNullOrWhiteSpace(e.Text) && string.IsNullOrEmpty(SearchText)) return;
+        if (_searchTextBox is null || string.IsNullOrEmpty(e.Text))
+            return;
+        if (string.IsNullOrWhiteSpace(e.Text) && string.IsNullOrEmpty(SearchText))
+            return;
 
         ShowSearchBox = true;
         string text = SearchText + e.Text;
@@ -283,17 +293,20 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
 
     public override void FocusInitialElement()
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (ShowSearchBox && _searchTextBox is not null)
+        Dispatcher.UIThread.Post(
+            () =>
             {
-                _searchTextBox.Focus();
-            }
-            else
-            {
-                FocusListBox();
-            }
-        }, DispatcherPriority.Input);
+                if (ShowSearchBox && _searchTextBox is not null)
+                {
+                    _searchTextBox.Focus();
+                }
+                else
+                {
+                    FocusListBox();
+                }
+            },
+            DispatcherPriority.Input
+        );
     }
 
     private void FocusListBox()
@@ -334,9 +347,10 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
         else if (change.Property == CanShowTilesProperty || change.Property == ShowTilesProperty)
         {
             PseudoClasses.Set(CanShowTilesPseudoClass, CanShowTiles);
-            bool listFocused = GetCurrentListBox()?.IsKeyboardFocusWithin == true
-                               || _listBox?.IsKeyboardFocusWithin == true
-                               || _tileListBox?.IsKeyboardFocusWithin == true;
+            bool listFocused =
+                GetCurrentListBox()?.IsKeyboardFocusWithin == true
+                || _listBox?.IsKeyboardFocusWithin == true
+                || _tileListBox?.IsKeyboardFocusWithin == true;
             PseudoClasses.Set(TilesPseudoClass, IsShowingTiles);
             UpdateNoResults();
             // The other view shows the same selection; the keys move it there now.
@@ -362,10 +376,12 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
 
     private void UpdateNoResults()
     {
-        PseudoClasses.Set(NoResultsPseudoClass,
+        PseudoClasses.Set(
+            NoResultsPseudoClass,
             !string.IsNullOrEmpty(NoResultsText)
-            && !string.IsNullOrWhiteSpace(SearchText)
-            && GetCurrentListBox() is { ItemCount: 0 });
+                && !string.IsNullOrWhiteSpace(SearchText)
+                && GetCurrentListBox() is { ItemCount: 0 }
+        );
     }
 
     private void OnItemButtonClick(object? sender, RoutedEventArgs e)

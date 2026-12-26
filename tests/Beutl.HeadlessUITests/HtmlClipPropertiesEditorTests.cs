@@ -43,8 +43,8 @@ public sealed class HtmlClipPropertiesEditorTests
 {
     private string _directory = null!;
 
-    private static PropertyEditorExtension[] Extensions => LoadPrimitiveExtensionTask.PrimitiveExtensions
-        .OfType<PropertyEditorExtension>().ToArray();
+    private static PropertyEditorExtension[] Extensions =>
+        LoadPrimitiveExtensionTask.PrimitiveExtensions.OfType<PropertyEditorExtension>().ToArray();
 
     [SetUp]
     public void SetUp()
@@ -52,7 +52,8 @@ public sealed class HtmlClipPropertiesEditorTests
         _directory = Directory.CreateTempSubdirectory("html-clip-props-").FullName;
         WritePage(
             "sample",
-            """[{"id":"title","type":"string","label":"Heading Title","default":"Hello World"},{"id":"size","type":"number","label":"Font Size","default":48},{"id":"accent","type":"color","label":"Accent Color","default":"#ff8800"},{"id":"visible","type":"boolean","label":"Show Badge","default":true}]""");
+            """[{"id":"title","type":"string","label":"Heading Title","default":"Hello World"},{"id":"size","type":"number","label":"Font Size","default":48},{"id":"accent","type":"color","label":"Accent Color","default":"#ff8800"},{"id":"visible","type":"boolean","label":"Show Badge","default":true}]"""
+        );
     }
 
     [TearDown]
@@ -63,7 +64,10 @@ public sealed class HtmlClipPropertiesEditorTests
         string folder = Path.Combine(_directory, name);
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, "index.html");
-        File.WriteAllText(path, $"<!doctype html>\n<html data-composition-variables='{declarations}'>\n<body></body>\n</html>\n");
+        File.WriteAllText(
+            path,
+            $"<!doctype html>\n<html data-composition-variables='{declarations}'>\n<body></body>\n</html>\n"
+        );
         return path;
     }
 
@@ -87,14 +91,16 @@ public sealed class HtmlClipPropertiesEditorTests
                 [.. allAdapters],
                 Extensions,
                 PropertyEditorSurface.Panel,
-                contexts.Add);
+                contexts.Add
+            );
             Contexts = contexts;
 
             ViewModel = contexts.OfType<HtmlClipPropertiesViewModel>().Single();
             var services = new ServiceVisitor(
                 (typeof(HistoryManager), History),
                 (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-                (typeof(ExtensionProvider), TestShell.Extensions));
+                (typeof(ExtensionProvider), TestShell.Extensions)
+            );
             foreach (IPropertyEditorContext ctx in contexts)
             {
                 ctx.Accept(services);
@@ -107,12 +113,8 @@ public sealed class HtmlClipPropertiesEditorTests
                 Height = height,
                 Content = new ScrollViewer
                 {
-                    Content = new Border
-                    {
-                        Padding = new Avalonia.Thickness(4),
-                        Child = Editor,
-                    }
-                }
+                    Content = new Border { Padding = new Avalonia.Thickness(4), Child = Editor },
+                },
             };
             _windowHost = new ControlHost(Window);
             HeadlessTestHelpers.Render(3);
@@ -174,10 +176,12 @@ public sealed class HtmlClipPropertiesEditorTests
             Assert.That(host.ViewModel.Variables.All(v => v.IsDeclared), Is.True);
             Assert.That(
                 host.ViewModel.Variables.Select(v => v.DisplayHeader),
-                Is.EqualTo(new[] { "Heading Title", "Font Size", "Accent Color", "Show Badge" }));
+                Is.EqualTo(new[] { "Heading Title", "Font Size", "Accent Color", "Show Badge" })
+            );
             Assert.That(
                 host.ViewModel.Variables.Select(v => v.Editor!.Header),
-                Is.EqualTo(new[] { "Heading Title", "Font Size", "Accent Color", "Show Badge" }));
+                Is.EqualTo(new[] { "Heading Title", "Font Size", "Accent Color", "Show Badge" })
+            );
         }
 
         // Modify the number variable and reset it; it should return to the declared default (48), not 0.
@@ -272,18 +276,27 @@ public sealed class HtmlClipPropertiesEditorTests
         // Edit the HTML file on disk: rename label of "title" and add "subtitle"
         WritePage(
             "sample",
-            """[{"id":"title","type":"string","label":"Main Headline","default":"Hello World"},{"id":"subtitle","type":"string","label":"Subtitle","default":"Sub"},{"id":"size","type":"number","label":"Font Size","default":48},{"id":"accent","type":"color","label":"Accent Color","default":"#ff8800"},{"id":"visible","type":"boolean","label":"Show Badge","default":true}]""");
+            """[{"id":"title","type":"string","label":"Main Headline","default":"Hello World"},{"id":"subtitle","type":"string","label":"Subtitle","default":"Sub"},{"id":"size","type":"number","label":"Font Size","default":48},{"id":"accent","type":"color","label":"Accent Color","default":"#ff8800"},{"id":"visible","type":"boolean","label":"Show Badge","default":true}]"""
+        );
 
         host.ViewModel.SyncVariables();
         HeadlessTestHelpers.Render(2);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(host.ViewModel.Variables.Where(v => v.IsDeclared).Select(v => v.Name), Contains.Item("subtitle"));
+            Assert.That(
+                host.ViewModel.Variables.Where(v => v.IsDeclared).Select(v => v.Name),
+                Contains.Item("subtitle")
+            );
             Assert.That(
                 host.ViewModel.Variables.Single(v => v.Name == "title").DisplayHeader,
-                Is.EqualTo("Main Headline"));
-            Assert.That(host.ViewModel.Variables.Count(v => !v.IsDeclared), Is.EqualTo(1), "Custom variables must be preserved.");
+                Is.EqualTo("Main Headline")
+            );
+            Assert.That(
+                host.ViewModel.Variables.Count(v => !v.IsDeclared),
+                Is.EqualTo(1),
+                "Custom variables must be preserved."
+            );
         }
     }
 
@@ -333,8 +346,11 @@ public sealed class HtmlClipPropertiesEditorTests
         Assert.That(errorBanner.IsVisible, Is.False);
         Assert.That(warningsBanner.IsOpen, Is.False);
         Assert.That(warningsBanner.IsVisible, Is.False);
-        Assert.That(sizeHost.Bounds.Top, Is.EqualTo(sourceHost.Bounds.Bottom).Within(0.5),
-            "Closed diagnostic banners must not leave a vertical gap between Source and Size.");
+        Assert.That(
+            sizeHost.Bounds.Top,
+            Is.EqualTo(sourceHost.Bounds.Bottom).Within(0.5),
+            "Closed diagnostic banners must not leave a vertical gap between Source and Size."
+        );
 
         clip.ReportRenderError("The HTML file is not there.");
         HeadlessTestHelpers.Render(2);
@@ -413,9 +429,7 @@ public sealed class HtmlClipPropertiesEditorTests
     {
         await TestReset.ResetShellAsync();
         string firstPath = Path.Combine(_directory, "sample", "index.html");
-        string secondPath = WritePage(
-            "second",
-            """[{"id":"size","type":"number","label":"Font Size","default":72}]""");
+        string secondPath = WritePage("second", """[{"id":"size","type":"number","label":"Font Size","default":72}]""");
 
         var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(firstPath) } };
         firstClip.SyncVariables(HtmlVariableDeclaration.ReadFile(firstPath));
@@ -438,8 +452,14 @@ public sealed class HtmlClipPropertiesEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(((HtmlNumberVariable)firstClip.Variables.Single(v => v.Name.Value == "size")).Value.Value, Is.EqualTo(48f));
-            Assert.That(((HtmlNumberVariable)secondClip.Variables.Single(v => v.Name.Value == "size")).Value.Value, Is.EqualTo(72f));
+            Assert.That(
+                ((HtmlNumberVariable)firstClip.Variables.Single(v => v.Name.Value == "size")).Value.Value,
+                Is.EqualTo(48f)
+            );
+            Assert.That(
+                ((HtmlNumberVariable)secondClip.Variables.Single(v => v.Name.Value == "size")).Value.Value,
+                Is.EqualTo(72f)
+            );
         }
     }
 
@@ -485,7 +505,10 @@ public sealed class HtmlClipPropertiesEditorTests
         var emptyClip = new HtmlClip { Source = { Value = HtmlSource.Open(emptyPath) } };
         using (var host = new EditorHost(emptyClip))
         {
-            Assert.That(host.ViewModel.EmptyVariablesMessage.Value, Is.EqualTo(GraphicsStrings.HtmlClip_NoDeclaredVariables));
+            Assert.That(
+                host.ViewModel.EmptyVariablesMessage.Value,
+                Is.EqualTo(GraphicsStrings.HtmlClip_NoDeclaredVariables)
+            );
         }
     }
 
@@ -607,7 +630,10 @@ public sealed class HtmlClipPropertiesEditorTests
     [AvaloniaTest]
     public void Reset_preserves_last_known_declared_default_when_source_file_is_deleted()
     {
-        string tempPath = WritePage("ephemeral", """[{"id":"size","type":"number","label":"Font Size","default":48}]""");
+        string tempPath = WritePage(
+            "ephemeral",
+            """[{"id":"size","type":"number","label":"Font Size","default":48}]"""
+        );
         var clip = new HtmlClip { Source = { Value = HtmlSource.Open(tempPath) } };
         clip.SyncVariables(HtmlVariableDeclaration.ReadFile(tempPath));
 
@@ -625,7 +651,10 @@ public sealed class HtmlClipPropertiesEditorTests
     [AvaloniaTest]
     public void Failed_read_is_not_cached_and_reset_retries_once_file_is_readable()
     {
-        string lockedPath = WritePage("transient-lock", """[{"id":"size","type":"number","label":"Font Size","default":64}]""");
+        string lockedPath = WritePage(
+            "transient-lock",
+            """[{"id":"size","type":"number","label":"Font Size","default":64}]"""
+        );
         var clip = new HtmlClip { Source = { Value = HtmlSource.Open(lockedPath) } };
         clip.Variables.Add(new HtmlNumberVariable { Name = { Value = "size" }, Value = { Value = 120f } });
 
@@ -726,7 +755,10 @@ public sealed class HtmlClipPropertiesEditorTests
 
         // Refreshing the session must not retain the stale pair either.
         tab.MultipleElements.Value!.Refresh();
-        HtmlClipPropertiesViewModel refreshedVm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        HtmlClipPropertiesViewModel refreshedVm = tab
+            .Items.Single()
+            .Properties.OfType<HtmlClipPropertiesViewModel>()
+            .Single();
         Assert.That(refreshedVm.Variables, Is.Empty);
     }
 
@@ -773,7 +805,10 @@ public sealed class HtmlClipPropertiesEditorTests
     {
         await TestReset.ResetShellAsync();
         string firstPage = WritePage("multi-sync-a", """[{"id":"size","type":"number","default":48}]""");
-        string secondPage = WritePage("multi-sync-b", """[{"id":"size","type":"number","default":72},{"id":"title","type":"text","default":"Hi"}]""");
+        string secondPage = WritePage(
+            "multi-sync-b",
+            """[{"id":"size","type":"number","default":72},{"id":"title","type":"text","default":"Hi"}]"""
+        );
 
         // Clip A lacks "size"; Clip B already has "size" with a customized value (123) and lacks "title".
         var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(firstPage) } };
@@ -795,8 +830,14 @@ public sealed class HtmlClipPropertiesEditorTests
             Assert.That(firstClip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "size" }));
             Assert.That(((HtmlNumberVariable)firstClip.Variables.Single()).Value.Value, Is.EqualTo(48f));
             Assert.That(secondClip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "size", "title" }));
-            Assert.That(((HtmlNumberVariable)secondClip.Variables.Single(v => v.Name.Value == "size")).Value.Value, Is.EqualTo(123f));
-            Assert.That(((HtmlTextVariable)secondClip.Variables.Single(v => v.Name.Value == "title")).Value.Value, Is.EqualTo("Hi"));
+            Assert.That(
+                ((HtmlNumberVariable)secondClip.Variables.Single(v => v.Name.Value == "size")).Value.Value,
+                Is.EqualTo(123f)
+            );
+            Assert.That(
+                ((HtmlTextVariable)secondClip.Variables.Single(v => v.Name.Value == "title")).Value.Value,
+                Is.EqualTo("Hi")
+            );
         }
 
         // Single undo reverts all clips' synced variables together.
@@ -828,14 +869,17 @@ public sealed class HtmlClipPropertiesEditorTests
         string folder = Path.Combine(_directory, name);
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, "index.html");
-        File.WriteAllText(path, $$"""
+        File.WriteAllText(
+            path,
+            $$"""
             <!doctype html>
             <html data-composition-variables='{{declarations}}'>
             <body data-composition-id="promo" data-width="1920" data-height="1080" data-duration="8">
             {{clips}}
             </body>
             </html>
-            """);
+            """
+        );
         return path;
     }
 
@@ -848,8 +892,7 @@ public sealed class HtmlClipPropertiesEditorTests
 
     // The rows of the two lists and the header of the other clips' variables as the panel has them, a row that is not shown
     // marked with '~'.
-    private static string[] Layout(HtmlClipPropertiesEditor editor)
-        =>
+    private static string[] Layout(HtmlClipPropertiesEditor editor) =>
         [
             .. NamesIn(editor.FindControl<ItemsControl>("variablesList")!),
             .. OthersToggle(editor).IsVisible ? new[] { Header } : [],
@@ -857,23 +900,27 @@ public sealed class HtmlClipPropertiesEditorTests
         ];
 
     // A list that is not shown has made no rows, so it is asked what it holds.
-    private static IEnumerable<string> NamesIn(ItemsControl list)
-        => list.IsEffectivelyVisible
-            ? list.GetVisualDescendants().OfType<HtmlVariableItemView>().Select(row => ((HtmlVariableItemViewModel)row.DataContext!).Name)
+    private static IEnumerable<string> NamesIn(ItemsControl list) =>
+        list.IsEffectivelyVisible
+            ? list.GetVisualDescendants()
+                .OfType<HtmlVariableItemView>()
+                .Select(row => ((HtmlVariableItemViewModel)row.DataContext!).Name)
             : list.Items.Cast<HtmlVariableItemViewModel>().Select(item => "~" + item.Name);
 
-    private static ToggleButton OthersToggle(HtmlClipPropertiesEditor editor)
-        => editor.FindControl<ToggleButton>("otherClipVariablesToggle")!;
+    private static ToggleButton OthersToggle(HtmlClipPropertiesEditor editor) =>
+        editor.FindControl<ToggleButton>("otherClipVariablesToggle")!;
 
-    private static HtmlVariableItemView Row(HtmlClipPropertiesEditor editor, string name)
-        => editor.GetVisualDescendants().OfType<HtmlVariableItemView>()
+    private static HtmlVariableItemView Row(HtmlClipPropertiesEditor editor, string name) =>
+        editor
+            .GetVisualDescendants()
+            .OfType<HtmlVariableItemView>()
             .Single(row => ((HtmlVariableItemViewModel)row.DataContext!).Name == name);
 
-    private static TextBox TextBoxOf(HtmlClipPropertiesEditor editor, string name)
-        => Row(editor, name).GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible);
+    private static TextBox TextBoxOf(HtmlClipPropertiesEditor editor, string name) =>
+        Row(editor, name).GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible);
 
-    private static HtmlVariableItemViewModel ItemOf(HtmlClipPropertiesEditor editor, string name)
-        => (HtmlVariableItemViewModel)Row(editor, name).DataContext!;
+    private static HtmlVariableItemViewModel ItemOf(HtmlClipPropertiesEditor editor, string name) =>
+        (HtmlVariableItemViewModel)Row(editor, name).DataContext!;
 
     private static void Open(HtmlClipPropertiesEditor editor)
     {
@@ -888,14 +935,19 @@ public sealed class HtmlClipPropertiesEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { "headline", Header, "~subtitle", "~price", "~accent", "~badge" }));
+            Assert.That(
+                Layout(host.Editor),
+                Is.EqualTo(new[] { "headline", Header, "~subtitle", "~price", "~accent", "~badge" })
+            );
             Assert.That(
                 host.ViewModel.OtherClipVariables.Select(v => v.Name),
-                Is.EqualTo(new[] { "subtitle", "price", "accent", "badge" }));
+                Is.EqualTo(new[] { "subtitle", "price", "accent", "badge" })
+            );
             Assert.That(OthersToggle(host.Editor).IsChecked, Is.False, "The group starts collapsed.");
             Assert.That(
                 OthersToggle(host.Editor).Content,
-                Is.EqualTo(string.Format(GraphicsStrings.HtmlClip_OtherClipVariablesFormat, 4)));
+                Is.EqualTo(string.Format(GraphicsStrings.HtmlClip_OtherClipVariablesFormat, 4))
+            );
             Assert.That(host.Editor.FindControl<TextBlock>("usesNoVariablesText")!.IsVisible, Is.False);
             Assert.That(host.Editor.FindControl<TextBlock>("emptyVariablesText")!.IsVisible, Is.False);
             Assert.That(host.Clip.Variables, Has.Count.EqualTo(5), "Only the panel changes what a clip shows.");
@@ -912,12 +964,16 @@ public sealed class HtmlClipPropertiesEditorTests
         TextBlock usesNone = host.Editor.FindControl<TextBlock>("usesNoVariablesText")!;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { Header, "~headline", "~subtitle", "~price", "~accent", "~badge" }));
+            Assert.That(
+                Layout(host.Editor),
+                Is.EqualTo(new[] { Header, "~headline", "~subtitle", "~price", "~accent", "~badge" })
+            );
             Assert.That(usesNone.IsVisible, Is.True);
             Assert.That(usesNone.Text, Is.EqualTo(GraphicsStrings.HtmlClip_UsesNoVariables));
             Assert.That(
                 OthersToggle(host.Editor).Content,
-                Is.EqualTo(string.Format(GraphicsStrings.HtmlClip_OtherClipVariablesFormat, 5)));
+                Is.EqualTo(string.Format(GraphicsStrings.HtmlClip_OtherClipVariablesFormat, 5))
+            );
         }
     }
 
@@ -939,7 +995,8 @@ public sealed class HtmlClipPropertiesEditorTests
     {
         string path = WritePromo(
             PromoClips + "<script>document.body.style.color = window.__hyperframes.getVariables().theme;</script>",
-            PromoVariables[..^1] + """,{"id":"theme","type":"color","default":"#000000"}]""");
+            PromoVariables[..^1] + """,{"id":"theme","type":"color","default":"#000000"}]"""
+        );
         HtmlClip clip = ClipOf(path, "title");
         // Its name is a variable of the page, but its type is not the one the page declares.
         clip.Variables.Remove(clip.Variables.Single(v => v.Name.Value == "price"));
@@ -951,7 +1008,8 @@ public sealed class HtmlClipPropertiesEditorTests
 
         Assert.That(
             Layout(host.Editor),
-            Is.EqualTo(new[] { "headline", "theme", "price", "variable1", Header, "~subtitle", "~accent", "~badge" }));
+            Is.EqualTo(new[] { "headline", "theme", "price", "variable1", Header, "~subtitle", "~accent", "~badge" })
+        );
     }
 
     [AvaloniaTest]
@@ -964,13 +1022,17 @@ public sealed class HtmlClipPropertiesEditorTests
         {
             HeadlessTestHelpers.Click(OthersToggle(host.Editor));
             Assert.That(host.ViewModel.IsOtherClipVariablesExpanded.Value, Is.True);
-            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { "headline", Header, "subtitle", "price", "accent", "badge" }));
+            Assert.That(
+                Layout(host.Editor),
+                Is.EqualTo(new[] { "headline", Header, "subtitle", "price", "accent", "badge" })
+            );
 
             HeadlessTestHelpers.Click(OthersToggle(host.Editor));
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
-                return Layout(host.Editor).SequenceEqual(["headline", Header, "~subtitle", "~price", "~accent", "~badge"]);
+                return Layout(host.Editor)
+                    .SequenceEqual(["headline", Header, "~subtitle", "~price", "~accent", "~badge"]);
             });
 
             HeadlessTestHelpers.Click(OthersToggle(host.Editor));
@@ -981,9 +1043,19 @@ public sealed class HtmlClipPropertiesEditorTests
         Assert.That(restored.ViewModel.IsOtherClipVariablesExpanded.Value, Is.False);
         restored.ViewModel.ReadFromJson(JsonNode.Parse(saved.ToJsonString())!.AsObject());
         HeadlessTestHelpers.Render(2);
-        Assert.That(Layout(restored.Editor), Is.EqualTo(new[] { "headline", Header, "subtitle", "price", "accent", "badge" }));
+        Assert.That(
+            Layout(restored.Editor),
+            Is.EqualTo(new[] { "headline", Header, "subtitle", "price", "accent", "badge" })
+        );
 
-        foreach (string bad in new[] { "{}", "{\"IsOtherClipVariablesExpanded\":null}", "{\"IsOtherClipVariablesExpanded\":1}" })
+        foreach (
+            string bad in new[]
+            {
+                "{}",
+                "{\"IsOtherClipVariablesExpanded\":null}",
+                "{\"IsOtherClipVariablesExpanded\":1}",
+            }
+        )
         {
             restored.ViewModel.ReadFromJson(JsonNode.Parse(bad)!.AsObject());
             Assert.That(restored.ViewModel.IsOtherClipVariablesExpanded.Value, Is.True);
@@ -1035,7 +1107,10 @@ public sealed class HtmlClipPropertiesEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { "subtitle", Header, "headline", "price", "accent", "badge" }));
+            Assert.That(
+                Layout(host.Editor),
+                Is.EqualTo(new[] { "subtitle", Header, "headline", "price", "accent", "badge" })
+            );
             Assert.That(Row(host.Editor, "price"), Is.SameAs(price), "A row that stays where it is keeps its control.");
         }
 
@@ -1044,7 +1119,8 @@ public sealed class HtmlClipPropertiesEditorTests
         Assert.That(
             Layout(host.Editor),
             Is.EqualTo(new[] { "headline", "subtitle", "price", "accent", "badge" }),
-            "A clip that the page does not have folds nothing.");
+            "A clip that the page does not have folds nothing."
+        );
     }
 
     // The subtitle moves into the first clip.
@@ -1074,7 +1150,14 @@ public sealed class HtmlClipPropertiesEditorTests
 
         // The sync writes a value to the file and reads it back, which changes the default that the page declares.
         var view = new HtmlClipPropertiesEditor { DataContext = vm };
-        using var host = new ControlHost(new Window { Width = 360, Height = 760, Content = new ScrollViewer { Content = view } });
+        using var host = new ControlHost(
+            new Window
+            {
+                Width = 360,
+                Height = 760,
+                Content = new ScrollViewer { Content = view },
+            }
+        );
         HeadlessTestHelpers.Render(3);
         TextBox headline = TextBoxOf(view, "headline");
         ((HtmlTextVariable)vm.Clip.Variables.Single(v => v.Name.Value == "headline")).Value.Value = "Summer sale";
@@ -1084,7 +1167,11 @@ public sealed class HtmlClipPropertiesEditorTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(File.ReadAllText(path), Does.Contain("Summer sale"));
-            Assert.That(TextBoxOf(view, "headline"), Is.SameAs(headline), "The row's editor stays when the file is read again.");
+            Assert.That(
+                TextBoxOf(view, "headline"),
+                Is.SameAs(headline),
+                "The row's editor stays when the file is read again."
+            );
         }
     }
 
@@ -1100,10 +1187,20 @@ public sealed class HtmlClipPropertiesEditorTests
         Assert.That(await editor.SaveAsync(), Is.True);
 
         editor = await TestShell.ReopenAsync(project.Uri!.LocalPath);
-        HtmlClipPropertiesViewModel vm = editor.FindToolTab<ElementPropertyTabViewModel>()!
-            .Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        HtmlClipPropertiesViewModel vm = editor
+            .FindToolTab<ElementPropertyTabViewModel>()!
+            .Items.Single()
+            .Properties.OfType<HtmlClipPropertiesViewModel>()
+            .Single();
         var view = new HtmlClipPropertiesEditor { DataContext = vm };
-        using var host = new ControlHost(new Window { Width = 360, Height = 760, Content = new ScrollViewer { Content = view } });
+        using var host = new ControlHost(
+            new Window
+            {
+                Width = 360,
+                Height = 760,
+                Content = new ScrollViewer { Content = view },
+            }
+        );
         HeadlessTestHelpers.Render(3);
 
         WritePromo(PromoClipsWithTheSubtitleInTheTitle);
@@ -1137,7 +1234,11 @@ public sealed class HtmlClipPropertiesEditorTests
                 clip.ClipId.Value = "sub";
                 clip.ClipId.Value = "title";
                 HeadlessTestHelpers.Render(2);
-                Assert.That(reads, Is.EqualTo(1), "Another selection of an unchanged file, and another clip of it, read nothing.");
+                Assert.That(
+                    reads,
+                    Is.EqualTo(1),
+                    "Another selection of an unchanged file, and another clip of it, read nothing."
+                );
             }
 
             WritePromo(declarations: PromoVariables.Replace("Headline", "Main headline"));
@@ -1158,7 +1259,11 @@ public sealed class HtmlClipPropertiesEditorTests
     [TestCase("sub", new[] { "headline", "subtitle" }, true)]
     [TestCase(null, new[] { "headline", "subtitle", "price", "accent", "badge" }, false)]
     [AvaloniaTest]
-    public async Task Several_selected_clips_show_what_any_of_them_uses(string? secondClipId, string[] above, bool lockSecond)
+    public async Task Several_selected_clips_show_what_any_of_them_uses(
+        string? secondClipId,
+        string[] above,
+        bool lockSecond
+    )
     {
         await TestReset.ResetShellAsync();
         string path = WritePromo();
@@ -1173,13 +1278,21 @@ public sealed class HtmlClipPropertiesEditorTests
         using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
         HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
         var view = new HtmlClipPropertiesEditor { DataContext = vm };
-        using var host = new ControlHost(new Window { Width = 360, Height = 760, Content = new ScrollViewer { Content = view } });
+        using var host = new ControlHost(
+            new Window
+            {
+                Width = 360,
+                Height = 760,
+                Content = new ScrollViewer { Content = view },
+            }
+        );
         HeadlessTestHelpers.Render(3);
 
         string[] folded = [.. new[] { "headline", "subtitle", "price", "accent", "badge" }.Except(above)];
         Assert.That(
             Layout(view),
-            Is.EqualTo(folded.Length == 0 ? above : [.. above, Header, .. folded.Select(name => "~" + name)]));
+            Is.EqualTo(folded.Length == 0 ? above : [.. above, Header, .. folded.Select(name => "~" + name)])
+        );
     }
 
     [AvaloniaTest]
@@ -1202,7 +1315,10 @@ public sealed class HtmlClipPropertiesEditorTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(second.ClipId.Value, Is.EqualTo("cost"), "The edit reaches the selected clips first.");
-            Assert.That(vm.OtherClipVariables.Select(v => v.Name), Is.EqualTo(new[] { "headline", "subtitle", "accent", "badge" }));
+            Assert.That(
+                vm.OtherClipVariables.Select(v => v.Name),
+                Is.EqualTo(new[] { "headline", "subtitle", "accent", "badge" })
+            );
         }
     }
 
@@ -1213,7 +1329,8 @@ public sealed class HtmlClipPropertiesEditorTests
     [AvaloniaTest]
     public async Task Capture_folded_HtmlClip_variables_for_visual_review(string language, bool light)
     {
-        if (!HeadlessCapture.IsRequested) return;
+        if (!HeadlessCapture.IsRequested)
+            return;
 
         CultureInfo culture = CultureInfo.CurrentUICulture;
         ThemeVariant? variant = Application.Current!.RequestedThemeVariant;
@@ -1221,22 +1338,35 @@ public sealed class HtmlClipPropertiesEditorTests
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
             ThemeCaptureTests.UseCaptureTheme(
-                light ? ThemeVariant.Light : ThemeVariant.Dark, light ? null : BeutlDarkBorderTheme.AccentColor);
-            string path = WritePromo(declarations: language == "ja-JP"
-                ? PromoVariables
-                    .Replace("Headline", "見出し").Replace("Subtitle", "副題").Replace("Price", "価格")
-                    .Replace("Accent color", "強調色").Replace("Show badge", "バッジを表示")
-                : PromoVariables);
+                light ? ThemeVariant.Light : ThemeVariant.Dark,
+                light ? null : BeutlDarkBorderTheme.AccentColor
+            );
+            string path = WritePromo(
+                declarations: language == "ja-JP"
+                    ? PromoVariables
+                        .Replace("Headline", "見出し")
+                        .Replace("Subtitle", "副題")
+                        .Replace("Price", "価格")
+                        .Replace("Accent color", "強調色")
+                        .Replace("Show badge", "バッジを表示")
+                    : PromoVariables
+            );
 
-            foreach ((string name, string? clipId, bool open) in new[]
-                     {
-                         ("uses-one", "title", false),
-                         ("uses-none", "outro", false),
-                         ("group-open", "title", true),
-                         ("ordinary-page", (string?)null, false),
-                     })
+            foreach (
+                (string name, string? clipId, bool open) in new[]
+                {
+                    ("uses-one", "title", false),
+                    ("uses-none", "outro", false),
+                    ("group-open", "title", true),
+                    ("ordinary-page", (string?)null, false),
+                }
+            )
             {
-                using var host = new EditorHost(ClipOf(path, clipId), width: 360, height: open || clipId is null ? 480 : 300);
+                using var host = new EditorHost(
+                    ClipOf(path, clipId),
+                    width: 360,
+                    height: open || clipId is null ? 480 : 300
+                );
                 // The source row shows the path of the page on this machine.
                 host.Editor.FindControl<ContentControl>("sourceEditorHost")!.IsVisible = false;
                 if (open)
@@ -1246,7 +1376,11 @@ public sealed class HtmlClipPropertiesEditorTests
 
                 await Task.Delay(400);
                 HeadlessTestHelpers.Render(5);
-                HeadlessCapture.SaveIfRequested(host.Window, "HtmlClipVariables", $"{name}-{language}-{(light ? "light" : "dark")}");
+                HeadlessCapture.SaveIfRequested(
+                    host.Window,
+                    "HtmlClipVariables",
+                    $"{name}-{language}-{(light ? "light" : "dark")}"
+                );
             }
         }
         finally
@@ -1261,11 +1395,7 @@ public sealed class HtmlClipPropertiesEditorTests
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
         string path = Path.Combine(_directory, "sample", "index.html");
-        var clip = new HtmlClip
-        {
-            Source = { Value = HtmlSource.Open(path) },
-            ClipId = { Value = "hero-title" },
-        };
+        var clip = new HtmlClip { Source = { Value = HtmlSource.Open(path) }, ClipId = { Value = "hero-title" } };
         clip.SyncVariables(HtmlVariableDeclaration.ReadFile(path));
         clip.Variables.Add(new HtmlNumberVariable { Name = { Value = "customSpeed" }, Value = { Value = 1.5f } });
         clip.ReportRenderWarnings(["Console error: Failed to load optional font"]);

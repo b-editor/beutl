@@ -38,28 +38,34 @@ public sealed partial class FFmpegReader : MediaReader
     private MediaFrame? _currentVideoFrame;
     private MediaFrame? _currentAudioFrame;
     private MediaPacket? _packet;
+
     // A video packet avcodec_send_packet rejected with EAGAIN; it must be resent before any later packet.
     private MediaPacket? _pendingVideoPacket;
     private bool _hasPendingVideoPacket;
     private AudioFrameConverter? _sampleConverter;
     private long _audioNowTimestamp;
     private long _audioNextTimestamp;
+
     // The number of the decoded frame after the one on screen; once the stream has ended, where the last frame ends.
     private long _videoNowFrame;
     private bool _videoEnded;
     private long _videoDiscardBefore = long.MinValue;
+
     // The latest timestamp among packets decoded in full since the last seek.
     private long _videoDecodedPts = long.MinValue;
     private readonly int _thumbnailHeight;
     private bool _keyframesOnly;
     private bool _needsExactSeek;
+
     // Frames before the first video frame show it, as AVFoundation does.
     private long _firstVideoFrame;
+
     // A frame stays on screen from its number until the next frame's, as ffmpeg's fps filter presents it.
     private MediaFrame? _shownVideoFrame;
     private long _shownFrameNumber = long.MinValue;
     private int _samplesReturn;
     private bool _audioSeek;
+
     // The target of a seek whose next frame starts after it; reads from there up to that frame are silence.
     private long _audioSilenceStart = long.MaxValue;
     private double _videoTimeBaseDouble;
@@ -136,15 +142,17 @@ public sealed partial class FFmpegReader : MediaReader
                 if (_deinterlace.FrameRateMode == DeinterlaceFrameRateMode.Field)
                     frameRate = (frameRate * 2).Simplify();
 
-                long frameCount = _deinterlace.Mode == DeinterlaceMode.Off
-                    ? (_videoStream.NbFrames > 0 ? GetVideoFrameCount() : 0)
-                    : GetDeinterlacedFrameCount(frameRate.ToDouble(), duration.ToDouble());
+                long frameCount =
+                    _deinterlace.Mode == DeinterlaceMode.Off
+                        ? (_videoStream.NbFrames > 0 ? GetVideoFrameCount() : 0)
+                        : GetDeinterlacedFrameCount(frameRate.ToDouble(), duration.ToDouble());
 
                 VideoInfo = new VideoStreamInfo(
                     codec?.LongName ?? "Unknown",
                     frameCount,
                     new PixelSize(_videoDecoder.Width, _videoDecoder.Height),
-                    frameRate)
+                    frameRate
+                )
                 {
                     Duration = duration,
                     ColorTags = colorTags,
@@ -161,9 +169,10 @@ public sealed partial class FFmpegReader : MediaReader
                     codec?.Name ?? "Unknown",
                     new Rational(_demuxer!.Duration, ffmpeg.AV_TIME_BASE),
                     _audioDecoder.SampleRate,
-                    _audioOutputLayout.nb_channels)
+                    _audioOutputLayout.nb_channels
+                )
                 {
-                    ChannelLayout = GetChannelLayout(_audioOutputLayout)
+                    ChannelLayout = GetChannelLayout(_audioOutputLayout),
                 };
             }
         }
@@ -202,7 +211,8 @@ public sealed partial class FFmpegReader : MediaReader
     public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? result)
     {
         result = null;
-        if (_audioDecoder == null || _currentAudioFrame == null) return false;
+        if (_audioDecoder == null || _currentAudioFrame == null)
+            return false;
 
         int channels = _audioOutputLayout.nb_channels;
         // Decoder側でResampleされるかのチェックのため
@@ -297,8 +307,10 @@ public sealed partial class FFmpegReader : MediaReader
             }
 
             int len = Math.Min(_samplesReturn - skip, length - decoded);
-            new ReadOnlySpan<byte>(convertedFrame.Data[0] + ((long)skip * sampleSize), checked(len * sampleSize))
-                .CopyTo(destination.Slice(checked(decoded * sampleSize)));
+            new ReadOnlySpan<byte>(
+                convertedFrame.Data[0] + ((long)skip * sampleSize),
+                checked(len * sampleSize)
+            ).CopyTo(destination.Slice(checked(decoded * sampleSize)));
             decoded += len;
 
             if (decoded >= length)
@@ -331,7 +343,7 @@ public sealed partial class FFmpegReader : MediaReader
             {
                 order = AVChannelOrder.AV_CHANNEL_ORDER_NATIVE,
                 nb_channels = 2,
-                u = new AVChannelLayout_u { mask = ffmpeg.AV_CH_LAYOUT_STEREO }
+                u = new AVChannelLayout_u { mask = ffmpeg.AV_CH_LAYOUT_STEREO },
             };
         }
 
@@ -345,8 +357,13 @@ public sealed partial class FFmpegReader : MediaReader
             try
             {
                 ffmpeg.av_channel_layout_copy(&copy, &decoderLayout).ThrowIfError();
-                if (ffmpeg.av_channel_layout_retype(&copy, AVChannelOrder.AV_CHANNEL_ORDER_NATIVE,
-                        ffmpeg.AV_CHANNEL_LAYOUT_RETYPE_FLAG_LOSSLESS) == 0)
+                if (
+                    ffmpeg.av_channel_layout_retype(
+                        &copy,
+                        AVChannelOrder.AV_CHANNEL_ORDER_NATIVE,
+                        ffmpeg.AV_CHANNEL_LAYOUT_RETYPE_FLAG_LOSSLESS
+                    ) == 0
+                )
                     return copy;
             }
             finally
@@ -356,21 +373,33 @@ public sealed partial class FFmpegReader : MediaReader
         }
 
         // UNSPEC (and layouts that cannot be represented losslessly) retain their channel indices.
-        return new AVChannelLayout { order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC, nb_channels = decoderLayout.nb_channels };
+        return new AVChannelLayout
+        {
+            order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC,
+            nb_channels = decoderLayout.nb_channels,
+        };
     }
 
     internal static AudioChannelLayout GetChannelLayout(AVChannelLayout layout)
     {
         const ulong speakerBits = (1UL << 18) - 1;
         ulong downmixBits = ffmpeg.AV_CH_STEREO_LEFT | ffmpeg.AV_CH_STEREO_RIGHT;
-        if (layout.order != AVChannelOrder.AV_CHANNEL_ORDER_NATIVE || (layout.u.mask & ~(speakerBits | downmixBits)) != 0)
+        if (
+            layout.order != AVChannelOrder.AV_CHANNEL_ORDER_NATIVE
+            || (layout.u.mask & ~(speakerBits | downmixBits)) != 0
+        )
             return AudioChannelLayout.Discrete(layout.nb_channels);
 
         ulong mask = layout.u.mask & speakerBits;
         // Aliases must also preserve the ascending speaker order of the unchanged native samples.
         // For example, FR+DL is ordered FR,DL in FFmpeg, not FL,FR as a stereo mask would claim.
-        if (((layout.u.mask & ffmpeg.AV_CH_STEREO_LEFT) != 0 && (mask & ~(ulong)AudioSpeakers.FrontLeft) != 0)
-            || ((layout.u.mask & ffmpeg.AV_CH_STEREO_RIGHT) != 0 && (mask & ~(ulong)AudioChannelLayout.Stereo.Speakers) != 0))
+        if (
+            ((layout.u.mask & ffmpeg.AV_CH_STEREO_LEFT) != 0 && (mask & ~(ulong)AudioSpeakers.FrontLeft) != 0)
+            || (
+                (layout.u.mask & ffmpeg.AV_CH_STEREO_RIGHT) != 0
+                && (mask & ~(ulong)AudioChannelLayout.Stereo.Speakers) != 0
+            )
+        )
             return AudioChannelLayout.Discrete(layout.nb_channels);
 
         if ((layout.u.mask & ffmpeg.AV_CH_STEREO_LEFT) != 0)
@@ -401,19 +430,28 @@ public sealed partial class FFmpegReader : MediaReader
                 ChLayout = dstChLayout,
                 SampleRate = dstSampleRate,
                 Format = (int)dstFormat,
-                NbSamples = frame.NbSamples
+                NbSamples = frame.NbSamples,
             };
             try
             {
                 output.AllocateBuffer();
                 AVFrame* source = frame;
                 AVFrame* destination = output;
-                int count = ffmpeg.swr_convert(pSwrContext, destination->extended_data, output.NbSamples,
-                    source->extended_data, frame.NbSamples).ThrowIfError();
+                int count = ffmpeg
+                    .swr_convert(
+                        pSwrContext,
+                        destination->extended_data,
+                        output.NbSamples,
+                        source->extended_data,
+                        frame.NbSamples
+                    )
+                    .ThrowIfError();
                 AudioFifo.Add((void**)destination->extended_data, count);
                 while (count == output.NbSamples)
                 {
-                    count = ffmpeg.swr_convert(pSwrContext, destination->extended_data, output.NbSamples, null, 0).ThrowIfError();
+                    count = ffmpeg
+                        .swr_convert(pSwrContext, destination->extended_data, output.NbSamples, null, 0)
+                        .ThrowIfError();
                     AudioFifo.Add((void**)destination->extended_data, count);
                 }
                 output.NbSamples = AudioFifo.Read((void**)destination->extended_data, output.NbSamples);
@@ -432,7 +470,11 @@ public sealed partial class FFmpegReader : MediaReader
             if (dstChLayout.order == AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC)
             {
                 // A discrete output has no positions to rematrix into. Preserve input channel indices.
-                inputLayout = new AVChannelLayout { order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC, nb_channels = inputLayout.nb_channels };
+                inputLayout = new AVChannelLayout
+                {
+                    order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC,
+                    nb_channels = inputLayout.nb_channels,
+                };
             }
 
             AVChannelLayout previousLayout = default;
@@ -443,14 +485,28 @@ public sealed partial class FFmpegReader : MediaReader
                 AVSampleFormat format;
                 ffmpeg.av_opt_get_int(pSwrContext, "isr", 0, &rate).ThrowIfError();
                 ffmpeg.av_opt_get_sample_fmt(pSwrContext, "isf", 0, &format).ThrowIfError();
-                if (ffmpeg.av_channel_layout_compare(&previousLayout, &inputLayout) != 0
-                    || rate != frame.SampleRate || (int)format != frame.Format)
+                if (
+                    ffmpeg.av_channel_layout_compare(&previousLayout, &inputLayout) != 0
+                    || rate != frame.SampleRate
+                    || (int)format != frame.Format
+                )
                 {
                     var outputLayout = dstChLayout;
                     fixed (SwrContext** context = &pSwrContext)
                     {
-                        ffmpeg.swr_alloc_set_opts2(context, &outputLayout, dstFormat, dstSampleRate,
-                            &inputLayout, (AVSampleFormat)frame.Format, frame.SampleRate, 0, null).ThrowIfError();
+                        ffmpeg
+                            .swr_alloc_set_opts2(
+                                context,
+                                &outputLayout,
+                                dstFormat,
+                                dstSampleRate,
+                                &inputLayout,
+                                (AVSampleFormat)frame.Format,
+                                frame.SampleRate,
+                                0,
+                                null
+                            )
+                            .ThrowIfError();
                     }
                     ffmpeg.swr_init(pSwrContext).ThrowIfError();
                 }
@@ -473,18 +529,23 @@ public sealed partial class FFmpegReader : MediaReader
         };
     }
 
-    private bool IsInCurrentAudioFrame(int start)
-        => start >= Math.Min(_audioNowTimestamp, _audioSilenceStart) && start < _audioNextTimestamp;
+    private bool IsInCurrentAudioFrame(int start) =>
+        start >= Math.Min(_audioNowTimestamp, _audioSilenceStart) && start < _audioNextTimestamp;
 
-    public override unsafe bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
-        => ReadVideoThumbnail(frame, allowKeyframe: false, out image);
+    public override unsafe bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) =>
+        ReadVideoThumbnail(frame, allowKeyframe: false, out image);
 
-    public override unsafe bool ReadVideoThumbnail(int frame, bool allowKeyframe, [NotNullWhen(true)] out Ref<Bitmap>? image)
+    public override unsafe bool ReadVideoThumbnail(
+        int frame,
+        bool allowKeyframe,
+        [NotNullWhen(true)] out Ref<Bitmap>? image
+    )
     {
         image = null;
 
         MediaFrame? filterFrame = ReadVideoCore(frame, allowKeyframe);
-        if (filterFrame == null) return false;
+        if (filterFrame == null)
+            return false;
 
         // フレームの色空間を取得
         var colorSpace = _colorspace!;
@@ -496,8 +557,14 @@ public sealed partial class FFmpegReader : MediaReader
 
         try
         {
-            FFmpegUtil.CopyPlane((IntPtr)filterFrame.Data[0], filterFrame.Linesize[0],
-                bmp.Data, bmp.RowBytes, width * bytesPerPixel, height);
+            FFmpegUtil.CopyPlane(
+                (IntPtr)filterFrame.Data[0],
+                filterFrame.Linesize[0],
+                bmp.Data,
+                bmp.RowBytes,
+                width * bytesPerPixel,
+                height
+            );
         }
         catch
         {
@@ -518,7 +585,8 @@ public sealed partial class FFmpegReader : MediaReader
         info = default;
 
         MediaFrame? filterFrame = ReadVideoCore(frame, allowKeyframe);
-        if (filterFrame == null) return false;
+        if (filterFrame == null)
+            return false;
 
         try
         {
@@ -544,8 +612,14 @@ public sealed partial class FFmpegReader : MediaReader
             int dstRowBytes = width * bytesPerPixel;
             fixed (byte* dst = destination)
             {
-                FFmpegUtil.CopyPlane((IntPtr)filterFrame.Data[0], filterFrame.Linesize[0],
-                    (IntPtr)dst, dstRowBytes, dstRowBytes, height);
+                FFmpegUtil.CopyPlane(
+                    (IntPtr)filterFrame.Data[0],
+                    filterFrame.Linesize[0],
+                    (IntPtr)dst,
+                    dstRowBytes,
+                    dstRowBytes,
+                    height
+                );
             }
             return true;
         }
@@ -597,9 +671,7 @@ public sealed partial class FFmpegReader : MediaReader
             {
                 // Variable frame rate media numbers frames by time, so decode until the next frame starts after the
                 // target instead of counting frames.
-                while (target >= _videoNowFrame && AdvanceVideo())
-                {
-                }
+                while (target >= _videoNowFrame && AdvanceVideo()) { }
             }
         }
 
@@ -634,11 +706,17 @@ public sealed partial class FFmpegReader : MediaReader
     private unsafe bool TryReadThumbnailKeyframe(long target, [NotNullWhen(true)] out MediaFrame? frame)
     {
         frame = null;
-        if (_demuxer == null || _videoDecoder == null || !double.IsFinite(_videoAvgFrameRateDouble)
-            || _videoAvgFrameRateDouble <= 0 || (VideoInfo.NumFrames > 0 && target >= VideoInfo.NumFrames))
+        if (
+            _demuxer == null
+            || _videoDecoder == null
+            || !double.IsFinite(_videoAvgFrameRateDouble)
+            || _videoAvgFrameRateDouble <= 0
+            || (VideoInfo.NumFrames > 0 && target >= VideoInfo.NumFrames)
+        )
             return false;
 
-        long timestamp = (long)Math.Round(target / _videoAvgFrameRateDouble * ffmpeg.AV_TIME_BASE)
+        long timestamp =
+            (long)Math.Round(target / _videoAvgFrameRateDouble * ffmpeg.AV_TIME_BASE)
             + (_demuxer.StartTime == ffmpeg.AV_NOPTS_VALUE ? 0 : _demuxer.StartTime);
         if (ffmpeg.av_seek_frame(_demuxer, -1, timestamp, ffmpeg.AVSEEK_FLAG_BACKWARD) < 0)
             return false;
@@ -654,8 +732,11 @@ public sealed partial class FFmpegReader : MediaReader
 
             AVFrame* decoded = ActiveVideoFrame;
             // Open GOPs, sparse keyframes and imprecise seeks fall back to exact sampling.
-            if ((decoded->flags & ffmpeg.AV_FRAME_FLAG_KEY) == 0
-                || _videoNowFrame > target || target - _videoNowFrame > _videoAvgFrameRateDouble)
+            if (
+                (decoded->flags & ffmpeg.AV_FRAME_FLAG_KEY) == 0
+                || _videoNowFrame > target
+                || target - _videoNowFrame > _videoAvgFrameRateDouble
+            )
                 return false;
 
             frame = ActiveVideoFrame;
@@ -696,8 +777,15 @@ public sealed partial class FFmpegReader : MediaReader
         var aspect = videoFrame.SampleAspectRatio;
         var frameRate = _videoStream.AvgFrameRate;
 
-        _bufferSrcCtx =
-            _filterGraph.AddVideoSrcFilter(bufferSrc, width, height, srcPixFmt, timeBase, aspect, frameRate);
+        _bufferSrcCtx = _filterGraph.AddVideoSrcFilter(
+            bufferSrc,
+            width,
+            height,
+            srcPixFmt,
+            timeBase,
+            aspect,
+            frameRate
+        );
         var filterInput = _bufferSrcCtx;
         if (_deinterlace.Mode != DeinterlaceMode.Off)
             filterInput = AddDeinterlaceFilter(filterInput);
@@ -722,7 +810,9 @@ public sealed partial class FFmpegReader : MediaReader
         if (downscale || !_isHdr && (width % 16 != 0 || height % 2 != 0))
         {
             string scaleOptions = downscale
-                ? FormattableString.Invariant($"w={outputSize.Width}:h={outputSize.Height}:flags=area+accurate_rnd+full_chroma_int")
+                ? FormattableString.Invariant(
+                    $"w={outputSize.Width}:h={outputSize.Height}:flags=area+accurate_rnd+full_chroma_int"
+                )
                 : "flags=accurate_rnd+full_chroma_int";
             var scaleCtx = _filterGraph.AddFilter(new MediaFilter("scale"), scaleOptions);
             filterInput.LinkTo(0, scaleCtx);
@@ -796,8 +886,13 @@ public sealed partial class FFmpegReader : MediaReader
 
     private bool GrabAudio()
     {
-        if (_demuxer == null || _audioDecoder == null || _packet == null || _audioStream == null ||
-            _currentAudioFrame == null)
+        if (
+            _demuxer == null
+            || _audioDecoder == null
+            || _packet == null
+            || _audioStream == null
+            || _currentAudioFrame == null
+        )
             return false;
 
         _currentAudioFrame.Unref();
@@ -829,11 +924,14 @@ public sealed partial class FFmpegReader : MediaReader
         if (_currentAudioFrame == null || _audioStream == null || _audioDecoder == null || _demuxer == null)
             return;
 
-        long? position = _currentAudioFrame.Pts == ffmpeg.AV_NOPTS_VALUE
-            ? null
-            : SamplePosition(
-                (_currentAudioFrame.Pts * ffmpeg.av_q2d(_audioStream.TimeBase)) - (AudioOriginTime * ffmpeg.av_q2d(s_time_base)),
-                _audioDecoder.SampleRate);
+        long? position =
+            _currentAudioFrame.Pts == ffmpeg.AV_NOPTS_VALUE
+                ? null
+                : SamplePosition(
+                    (_currentAudioFrame.Pts * ffmpeg.av_q2d(_audioStream.TimeBase))
+                        - (AudioOriginTime * ffmpeg.av_q2d(s_time_base)),
+                    _audioDecoder.SampleRate
+                );
         long fromPts = position ?? _audioNextTimestamp;
 
         // A frame over 0.1 s after the previous one follows a gap, as in aresample; less is rounding or drift.
@@ -856,23 +954,22 @@ public sealed partial class FFmpegReader : MediaReader
 
     private unsafe void SeekAudio(long sample_pos)
     {
-        if (_demuxer == null || _audioDecoder == null) return;
+        if (_demuxer == null || _audioDecoder == null)
+            return;
 
         long timestamp = sample_pos * 1000000 / _audioDecoder.SampleRate + AudioOriginTime;
         (_deinterlaceAudioDemuxer ?? _demuxer).Seek(timestamp, -1);
         ffmpeg.avcodec_flush_buffers(_audioDecoder);
         _audioSeek = true;
 
-        while (GrabAudio() && _audioNextTimestamp < sample_pos)
-        {
-        }
+        while (GrabAudio() && _audioNextTimestamp < sample_pos) { }
 
         if (_audioNowTimestamp > sample_pos)
             _audioSilenceStart = sample_pos;
     }
 
-    private static bool IsUsableVideoFrame([NotNullWhen(true)] MediaFrame? frame)
-        => frame != null && FFmpegFrameValidation.IsUsableVideoFrame(frame.Format, frame.Width, frame.Height);
+    private static bool IsUsableVideoFrame([NotNullWhen(true)] MediaFrame? frame) =>
+        frame != null && FFmpegFrameValidation.IsUsableVideoFrame(frame.Format, frame.Width, frame.Height);
 
     // The decoded frame takes the screen, and the frame after it decodes into the buffers the previous one held.
     private bool AdvanceVideo()
@@ -889,7 +986,9 @@ public sealed partial class FFmpegReader : MediaReader
         // The last frame stays on screen until it ends, and at least for its own number.
         _videoEnded = true;
         _videoNowFrame = Math.Max(
-            _shownFrameNumber + 1, GetVideoFrameNumber(_shownVideoFrame!.Pts + _shownVideoFrame.Duration));
+            _shownFrameNumber + 1,
+            GetVideoFrameNumber(_shownVideoFrame!.Pts + _shownVideoFrame.Duration)
+        );
         return false;
     }
 
@@ -919,8 +1018,7 @@ public sealed partial class FFmpegReader : MediaReader
 
         foreach (var packet in _demuxer.ReadPackets(_packet))
         {
-            if (packet.StreamIndex == _videoStream.Index
-                && (DecodeVideoPacket(packet) || DecodePendingVideoPacket()))
+            if (packet.StreamIndex == _videoStream.Index && (DecodeVideoPacket(packet) || DecodePendingVideoPacket()))
             {
                 _videoNowFrame = GetNowFrame();
                 return true;
@@ -946,11 +1044,16 @@ public sealed partial class FFmpegReader : MediaReader
         // Packet durations cannot tell this: they are decode order intervals, which differ from the
         // presentation intervals around a frame rate change. Decode normally when timestamps are unknown.
         // FFmpeg captures skip_frame per packet.
-        bool superseded = _videoDiscardBefore != long.MinValue
-            && packet != null && packet.Pts != ffmpeg.AV_NOPTS_VALUE
-            && packet.Pts < _videoDecodedPts && GetVideoFrameNumber(_videoDecodedPts) <= _videoDiscardBefore;
-        _videoDecoder!.SkipFrame = _keyframesOnly ? AVDiscard.AVDISCARD_NONKEY
-            : superseded ? AVDiscard.AVDISCARD_NONREF : AVDiscard.AVDISCARD_DEFAULT;
+        bool superseded =
+            _videoDiscardBefore != long.MinValue
+            && packet != null
+            && packet.Pts != ffmpeg.AV_NOPTS_VALUE
+            && packet.Pts < _videoDecodedPts
+            && GetVideoFrameNumber(_videoDecodedPts) <= _videoDiscardBefore;
+        _videoDecoder!.SkipFrame =
+            _keyframesOnly ? AVDiscard.AVDISCARD_NONKEY
+            : superseded ? AVDiscard.AVDISCARD_NONREF
+            : AVDiscard.AVDISCARD_DEFAULT;
         int ret = _videoDecoder!.SendPacket(packet);
         if (ret >= 0 && !superseded && packet != null && packet.Pts != ffmpeg.AV_NOPTS_VALUE)
             _videoDecodedPts = Math.Max(_videoDecodedPts, packet.Pts);
@@ -1022,11 +1125,15 @@ public sealed partial class FFmpegReader : MediaReader
         // Downloading into the previous frame's buffers avoids a full-frame allocation per decode, which is
         // only valid while nothing else references them and the downloaded geometry is unchanged.
         var framesContext = (AVHWFramesContext*)hwFrame->hw_frames_ctx->data;
-        if (swFrame->buf[0] != null
-            && (ffmpeg.av_frame_is_writable(swFrame) == 0
+        if (
+            swFrame->buf[0] != null
+            && (
+                ffmpeg.av_frame_is_writable(swFrame) == 0
                 || swFrame->width != hwFrame->width
                 || swFrame->height != hwFrame->height
-                || (AVPixelFormat)swFrame->format != framesContext->sw_format))
+                || (AVPixelFormat)swFrame->format != framesContext->sw_format
+            )
+        )
         {
             ffmpeg.av_frame_unref(swFrame);
         }
@@ -1049,12 +1156,16 @@ public sealed partial class FFmpegReader : MediaReader
 
     private unsafe void SeekVideo(long frame)
     {
-        if (_demuxer == null || _videoDecoder == null) return;
+        if (_demuxer == null || _videoDecoder == null)
+            return;
 
         void SeekOnly(long targetFrame)
         {
-            long timestamp = (long)Math.Round(targetFrame * 1000000.0 / _videoAvgFrameRateDouble + _demuxer.StartTime,
-                MidpointRounding.AwayFromZero);
+            long timestamp = (long)
+                Math.Round(
+                    targetFrame * 1000000.0 / _videoAvgFrameRateDouble + _demuxer.StartTime,
+                    MidpointRounding.AwayFromZero
+                );
             _demuxer.Seek(timestamp, -1);
             ResetVideoDecoder();
             _shownVideoFrame!.Unref();
@@ -1070,18 +1181,18 @@ public sealed partial class FFmpegReader : MediaReader
             long f = frame - (_videoNowFrame - frame) - 3;
             while (_videoNowFrame > frame)
             {
-                if (f < 0) f = 0;
+                if (f < 0)
+                    f = 0;
                 SeekOnly(f);
-                if (f == 0) break;
+                if (f == 0)
+                    break;
                 f -= 30;
             }
 
             // The last frame that starts by the target takes the screen, or the first one when none does.
             if (IsUsableVideoFrame(ActiveVideoFrame))
             {
-                while (AdvanceVideo() && _videoNowFrame <= frame)
-                {
-                }
+                while (AdvanceVideo() && _videoNowFrame <= frame) { }
             }
         }
         finally
@@ -1095,7 +1206,8 @@ public sealed partial class FFmpegReader : MediaReader
     private long GetNowFrame()
     {
         var frame = ActiveVideoFrame;
-        if (frame == null || _demuxer == null) return 0;
+        if (frame == null || _demuxer == null)
+            return 0;
         return GetVideoFrameNumber(frame.Pts);
     }
 
@@ -1117,35 +1229,33 @@ public sealed partial class FFmpegReader : MediaReader
 
     private void ConfigureVideoStream()
     {
-        if (!_hasVideo || _videoStream == null) return;
+        if (!_hasVideo || _videoStream == null)
+            return;
 
         AVHWDeviceType? hwDeviceType = HardwareAcceleration.ToHWDeviceType((int)Settings.Acceleration.Value);
 
         try
         {
             // デコーダー作成
-            _videoDecoder = MediaDecoder.CreateDecoder(
-                _videoStream.CodecparRef,
-                ctx =>
-                {
-                    ApplyThreadCount(ctx);
+            _videoDecoder = MediaDecoder.CreateDecoder(_videoStream.CodecparRef, ctx =>
+            {
+                ApplyThreadCount(ctx);
 
-                    if (Settings.Acceleration.Value != FFmpegDecodingSettings.AccelerationOptions.Software)
+                if (Settings.Acceleration.Value != FFmpegDecodingSettings.AccelerationOptions.Software)
+                {
+                    try
                     {
-                        try
-                        {
-                            // 1のとき成功
-                            int result = ctx.InitHWDeviceContext(hwDeviceType);
-                            _isHWDecoding = result != 0;
-                        }
-                        catch
-                        {
-                            _logger.LogWarning(
-                                "Failed to initialize HW device context, falling back to software decoding");
-                            _isHWDecoding = false;
-                        }
+                        // 1のとき成功
+                        int result = ctx.InitHWDeviceContext(hwDeviceType);
+                        _isHWDecoding = result != 0;
                     }
-                });
+                    catch
+                    {
+                        _logger.LogWarning("Failed to initialize HW device context, falling back to software decoding");
+                        _isHWDecoding = false;
+                    }
+                }
+            });
         }
         catch
         {
@@ -1179,7 +1289,8 @@ public sealed partial class FFmpegReader : MediaReader
         {
             ctx.ThreadCount = Math.Min(
                 Environment.ProcessorCount,
-                Settings.ThreadCount.Value > 0 ? Settings.ThreadCount.Value : AutoThreadCountLimit);
+                Settings.ThreadCount.Value > 0 ? Settings.ThreadCount.Value : AutoThreadCountLimit
+            );
         }
         else
         {
@@ -1189,19 +1300,18 @@ public sealed partial class FFmpegReader : MediaReader
 
     private void ConfigureAudioStream()
     {
-        if (!_hasAudio || _audioStream == null) return;
+        if (!_hasAudio || _audioStream == null)
+            return;
 
         try
         {
             // デコーダー作成
-            _audioDecoder = MediaDecoder.CreateDecoder(
-                _audioStream.CodecparRef,
-                ctx =>
-                {
-                    ApplyThreadCount(ctx);
-                    // Without it, FFmpeg keeps the PTS of a frame whose leading samples it skips (MP3 and Opus delay).
-                    ctx.PktTimebase = _audioStream.TimeBase;
-                });
+            _audioDecoder = MediaDecoder.CreateDecoder(_audioStream.CodecparRef, ctx =>
+            {
+                ApplyThreadCount(ctx);
+                // Without it, FFmpeg keeps the PTS of a frame whose leading samples it skips (MP3 and Opus delay).
+                ctx.PktTimebase = _audioStream.TimeBase;
+            });
         }
         catch
         {
@@ -1233,7 +1343,8 @@ public sealed partial class FFmpegReader : MediaReader
         AVPacketSideData* psd = ffmpeg.av_packet_side_data_get(
             codec->coded_side_data,
             codec->nb_coded_side_data,
-            AVPacketSideDataType.AV_PKT_DATA_ICC_PROFILE);
+            AVPacketSideDataType.AV_PKT_DATA_ICC_PROFILE
+        );
         if (psd != null)
         {
             _colorspace = BitmapColorSpace.CreateIcc(new ReadOnlySpan<byte>(psd->data, (int)psd->size));

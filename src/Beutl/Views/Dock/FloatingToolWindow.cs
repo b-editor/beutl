@@ -56,8 +56,7 @@ internal sealed class FloatingToolWindow : HostWindow
             WindowPlacement.MoveIntoWorkingArea(this);
         }
 
-        _selectionSubscription ??= _editor.EditorService.IsSelectedEditor(_editor)
-            .Subscribe(UpdateSceneVisibility);
+        _selectionSubscription ??= _editor.EditorService.IsSelectedEditor(_editor).Subscribe(UpdateSceneVisibility);
         _hostSubscription ??= _editor.EditorService.DetachedScenesChanged.Subscribe(_ => FollowEditorWindow());
         if (NativeMenu.GetMenu(this) is null)
             BuildNativeMenu();
@@ -90,7 +89,10 @@ internal sealed class FloatingToolWindow : HostWindow
         if (!ReferenceEquals(Owner, host) && Owner is not FloatingToolWindow)
         {
             // Hiding a window hides those it owns and lets them go, so they are shown again with it.
-            FloatingToolWindow[] owned = [.. OwnedWindows.OfType<FloatingToolWindow>().Where(static window => window.IsVisible)];
+            FloatingToolWindow[] owned =
+            [
+                .. OwnedWindows.OfType<FloatingToolWindow>().Where(static window => window.IsVisible),
+            ];
             MainWindows.ShowWithoutActivating(this, () =>
             {
                 Hide();
@@ -112,11 +114,16 @@ internal sealed class FloatingToolWindow : HostWindow
     {
         for (IDockable node = pane; node.Owner is IDock owner; node = owner)
         {
-            if (owner is not IProportionalDock { VisibleDockables: { } panes } split) continue;
+            if (owner is not IProportionalDock { VisibleDockables: { } panes } split)
+                continue;
 
-            IEnumerable<IDockable> shown = panes.Where(static other => other is not IProportionalDockSplitter and not { IsEmpty: true });
-            IDockable? corner = split.Orientation == Orientation.Horizontal ? shown.LastOrDefault() : shown.FirstOrDefault();
-            if (!ReferenceEquals(corner, node)) return false;
+            IEnumerable<IDockable> shown = panes.Where(static other =>
+                other is not IProportionalDockSplitter and not { IsEmpty: true }
+            );
+            IDockable? corner =
+                split.Orientation == Orientation.Horizontal ? shown.LastOrDefault() : shown.FirstOrDefault();
+            if (!ReferenceEquals(corner, node))
+                return false;
         }
 
         return true;
@@ -144,20 +151,23 @@ internal sealed class FloatingToolWindow : HostWindow
     // Puts the tools back into the dock. The window goes with the last one.
     internal void DockBack()
     {
-        if (Window is not { Layout: { } layout, Factory: BeutlDockFactory factory } window) return;
+        if (Window is not { Layout: { } layout, Factory: BeutlDockFactory factory } window)
+            return;
 
         IDockable? front = layout.FocusedDockable;
         IDockable[] tabs = BeutlDockFactory.TabsOf(window);
         foreach (IDockable tab in tabs)
             factory.DockBack(tab);
 
-        if (front is not null && tabs.Contains(front)) factory.SetActiveDockable(front);
+        if (front is not null && tabs.Contains(front))
+            factory.SetActiveDockable(front);
     }
 
     // Closes the tools. One that cannot be closed, such as the preview, goes back into the dock.
     internal void CloseTabs()
     {
-        if (Window is not { Factory: BeutlDockFactory factory } window) return;
+        if (Window is not { Factory: BeutlDockFactory factory } window)
+            return;
 
         foreach (IDockable tab in BeutlDockFactory.TabsOf(window))
         {
@@ -171,10 +181,12 @@ internal sealed class FloatingToolWindow : HostWindow
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         // Closed by the user, by a key or from the taskbar. When the editor or the main window goes, the layout keeps the window.
-        if (IsTracked
+        if (
+            IsTracked
             && e.CloseReason == WindowCloseReason.WindowClosing
             && Window is { } window
-            && BeutlDockFactory.TabsOf(window).Any(static tab => !tab.CanClose))
+            && BeutlDockFactory.TabsOf(window).Any(static tab => !tab.CanClose)
+        )
         {
             // It would take the tool with it.
             e.Cancel = true;
@@ -237,9 +249,11 @@ internal sealed class FloatingToolWindow : HostWindow
         if (_editor.IsEnabled.Value)
             commands.HandleKeyDown(_editor.Extension, _editor, e);
 
-        if (e.Handled
+        if (
+            e.Handled
             || MainWindow is not { DataContext: ICommandWindow main } mainWindow
-            || IsCloseWindowKey(commands, e))
+            || IsCloseWindowKey(commands, e)
+        )
         {
             return;
         }
@@ -254,11 +268,13 @@ internal sealed class FloatingToolWindow : HostWindow
 
     // Close Window closes the window it is used in. Its key, Alt+F4 on Windows and Linux, is left to the system here, which
     // closes this window and not the main one.
-    private static bool IsCloseWindowKey(ContextCommandManager commands, KeyEventArgs e)
-        => commands.GetDefinitions<MainViewExtension>()
-                .FirstOrDefault(entry => entry.Definition.Id == MainViewExtension.CloseWindowCommandId) is { } close
-            && ContextCommandManager.Matches(close, e);
+    private static bool IsCloseWindowKey(ContextCommandManager commands, KeyEventArgs e) =>
+        commands
+            .GetDefinitions<MainViewExtension>()
+            .FirstOrDefault(entry => entry.Definition.Id == MainViewExtension.CloseWindowCommandId)
+            is { } close
+        && ContextCommandManager.Matches(close, e);
 
-    private static bool IsOverlayOpen(ICommandWindow main)
-        => main.Commands.TabSwitcher.IsOpen.Value || main.Commands.CommandPalette.IsOpen.Value;
+    private static bool IsOverlayOpen(ICommandWindow main) =>
+        main.Commands.TabSwitcher.IsOpen.Value || main.Commands.CommandPalette.IsOpen.Value;
 }

@@ -63,7 +63,8 @@ public class NestedInputPortTests
         Evaluate(graph);
         Assert.That(((IExpressionProperty<float>)property).Evaluate(CompositionContext.Default), Is.EqualTo(42f));
 
-        using (PublishingSuppression.Enter()) remove();
+        using (PublishingSuppression.Enter())
+            remove();
 
         Assert.That(node.NestedInputPorts, Does.Not.Contain(port));
         Assert.That(graph.AllConnections, Is.Empty);
@@ -133,8 +134,13 @@ public class NestedInputPortTests
         using var history = new HistoryHarness(graph);
         var service = new NodeGraphMutationService(history.History);
 
-        var outcome = service.TryConnect(graph, node, node.Pen,
-            parentSource.FindRequiredHierarchicalParent<GraphNode>(), parentSource);
+        var outcome = service.TryConnect(
+            graph,
+            node,
+            node.Pen,
+            parentSource.FindRequiredHierarchicalParent<GraphNode>(),
+            parentSource
+        );
 
         Assert.That(outcome, Is.EqualTo(NodeConnectOutcome.None));
         Assert.That(history.History.HasPendingOperations, Is.False);
@@ -173,7 +179,11 @@ public class NestedInputPortTests
         history.History.Commit("Connect");
         graph.Disconnect(connection);
         history.History.Commit("Disconnect");
-        Assert.That(brush.Opacity.Expression, Is.SameAs(originalExpression), "Disconnecting gives the replaced expression back.");
+        Assert.That(
+            brush.Opacity.Expression,
+            Is.SameAs(originalExpression),
+            "Disconnecting gives the replaced expression back."
+        );
 
         var editedExpression = Expression.Create<float>("30");
         brush.Opacity.Expression = editedExpression;
@@ -181,7 +191,11 @@ public class NestedInputPortTests
         Assert.That(history.History.UndoCount, Is.EqualTo(3));
 
         Assert.That(history.History.Undo(), Is.True);
-        Assert.That(brush.Opacity.Expression, Is.SameAs(originalExpression), "Undo must restore the state after disconnection.");
+        Assert.That(
+            brush.Opacity.Expression,
+            Is.SameAs(originalExpression),
+            "Undo must restore the state after disconnection."
+        );
         Assert.That(graph.AllConnections, Is.Empty);
         Assert.That(history.History.HasPendingOperations, Is.False);
 
@@ -233,8 +247,10 @@ public class NestedInputPortTests
         history.History.Commit("Replace brush");
         Assert.That(history.History.UndoCount, Is.EqualTo(1));
         Assert.That(original.Color.Expression, Is.Null);
-        if (setNull) Assert.That(graph.AllConnections, Is.Empty);
-        else Assert.That(Find(node, replacement!.Color), Is.SameAs(port));
+        if (setNull)
+            Assert.That(graph.AllConnections, Is.Empty);
+        else
+            Assert.That(Find(node, replacement!.Color), Is.SameAs(port));
 
         history.History.Undo();
         Evaluate(graph);
@@ -247,8 +263,10 @@ public class NestedInputPortTests
         Evaluate(graph);
         Assert.That(node.Object.Value.Brush.Value, Is.SameAs(replacement));
         Assert.That(original.Color.Expression, Is.Null);
-        if (setNull) Assert.That(graph.AllConnections, Is.Empty);
-        else Assert.That(replacement!.Color.Evaluate(CompositionContext.Default), Is.EqualTo(Colors.Red));
+        if (setNull)
+            Assert.That(graph.AllConnections, Is.Empty);
+        else
+            Assert.That(replacement!.Color.Evaluate(CompositionContext.Default), Is.EqualTo(Colors.Red));
     }
 
     [Test]
@@ -280,10 +298,12 @@ public class NestedInputPortTests
         node.Fill.Property!.SetValue(brush);
         node.Pen.Property!.SetValue(pen);
         graph.Nodes.Add(node);
-        var fillColor = node.NestedInputPorts.Single(p => p.RootMember.Id == node.Fill.Id.Value
-            && ReferenceEquals(p.Property!.GetEngineProperty(), brush.Color));
-        var penColor = node.NestedInputPorts.Single(p => p.RootMember.Id == node.Pen.Id.Value
-            && ReferenceEquals(p.Property!.GetEngineProperty(), brush.Color));
+        var fillColor = node.NestedInputPorts.Single(p =>
+            p.RootMember.Id == node.Fill.Id.Value && ReferenceEquals(p.Property!.GetEngineProperty(), brush.Color)
+        );
+        var penColor = node.NestedInputPorts.Single(p =>
+            p.RootMember.Id == node.Pen.Id.Value && ReferenceEquals(p.Property!.GetEngineProperty(), brush.Color)
+        );
         var first = penFirst ? penColor : fillColor;
         var second = penFirst ? fillColor : penColor;
         var red = Source(graph, Colors.Red);
@@ -379,12 +399,20 @@ public class NestedInputPortTests
         inner.Fill.Property.SetValue(shared);
         Assert.That(outer.CanConnectInput(outerPort), Is.False);
         Assert.That(inner.CanConnectInput(innerPort), Is.False);
-        if (disconnectOuter) graph.Disconnect(outerConnection);
-        else group.Group.Value.Disconnect(innerConnection);
+        if (disconnectOuter)
+            graph.Disconnect(outerConnection);
+        else
+            group.Group.Value.Disconnect(innerConnection);
         Evaluate(graph);
 
-        Assert.That((disconnectOuter ? innerConnection : outerConnection).Status.Value, Is.EqualTo(ConnectionStatus.Success));
-        Assert.That(shared.Color.Evaluate(CompositionContext.Default), Is.EqualTo(disconnectOuter ? Colors.Blue : Colors.Red));
+        Assert.That(
+            (disconnectOuter ? innerConnection : outerConnection).Status.Value,
+            Is.EqualTo(ConnectionStatus.Success)
+        );
+        Assert.That(
+            shared.Color.Evaluate(CompositionContext.Default),
+            Is.EqualTo(disconnectOuter ? Colors.Blue : Colors.Red)
+        );
     }
 
     [TestCase(false)]
@@ -407,12 +435,17 @@ public class NestedInputPortTests
             graph.Nodes.Add(otherNode);
         }
         graph.Connect(Find(node, fillBrush.Color), Source(graph, Colors.Red));
-        var penConnection = graph.Connect(Find(differentNodes ? otherNode : node, penBrush.Color), Source(graph, Colors.Blue));
+        var penConnection = graph.Connect(
+            Find(differentNodes ? otherNode : node, penBrush.Color),
+            Source(graph, Colors.Blue)
+        );
         Evaluate(graph);
         using var history = new HistoryHarness(graph);
 
-        if (differentNodes) otherNode.Fill.Property!.SetValue(fillBrush);
-        else pen.Brush.Value = fillBrush;
+        if (differentNodes)
+            otherNode.Fill.Property!.SetValue(fillBrush);
+        else
+            pen.Brush.Value = fillBrush;
         history.History.Commit("Share brush");
         Evaluate(graph);
 
@@ -508,8 +541,12 @@ public class NestedInputPortTests
 
         Assert.That(group.Items, Is.EqualTo(roots));
         Assert.That(group.EnumerateMembers().Take(roots.Length), Is.EqualTo(roots));
-        Assert.That(factory.Object.Value.Brush.Evaluate(CompositionContext.Default)!.Opacity.Evaluate(CompositionContext.Default),
-            Is.EqualTo(25f));
+        Assert.That(
+            factory
+                .Object.Value.Brush.Evaluate(CompositionContext.Default)!
+                .Opacity.Evaluate(CompositionContext.Default),
+            Is.EqualTo(25f)
+        );
         Assert.That(graph.AllConnections.Single().Status.Value, Is.EqualTo(ConnectionStatus.Success));
     }
 
@@ -647,7 +684,9 @@ public class NestedInputPortTests
         var json = CoreSerializer.SerializeToJsonObject(graph);
         var restored = (GraphModel)CoreSerializer.DeserializeFromJsonObject(json, typeof(GraphModel));
         Evaluate(restored);
-        var x = (IExpressionProperty<float>)((INestedInputPort)restored.FindNodePort(port.Id.Value)!).Property!.GetEngineProperty()!;
+        var x =
+            (IExpressionProperty<float>)
+                ((INestedInputPort)restored.FindNodePort(port.Id.Value)!).Property!.GetEngineProperty()!;
         var context = new CompositionContext(MediaTime.FromSeconds(0.5));
 
         using (Assert.EnterMultipleScope())
@@ -683,10 +722,15 @@ public class NestedInputPortTests
         var json = CoreSerializer.SerializeToJsonObject(graph);
         var restored = (GraphModel)CoreSerializer.DeserializeFromJsonObject(json, typeof(GraphModel));
         Evaluate(restored);
-        var color = (IExpressionProperty<Color>)((INestedInputPort)restored.FindNodePort(port.Id.Value)!).Property!.GetEngineProperty()!;
+        var color =
+            (IExpressionProperty<Color>)
+                ((INestedInputPort)restored.FindNodePort(port.Id.Value)!).Property!.GetEngineProperty()!;
         Assert.That(CoreSerializer.SerializeToJsonObject(restored).ToJsonString(), Is.EqualTo(json.ToJsonString()));
         Assert.That(color.Evaluate(CompositionContext.Default), Is.EqualTo(Colors.Blue));
-        Assert.That(color.Expression!.Replaced, Is.SameAs(color.GetPropertyAnimation()).And.InstanceOf<IComponentAnimation>());
+        Assert.That(
+            color.Expression!.Replaced,
+            Is.SameAs(color.GetPropertyAnimation()).And.InstanceOf<IComponentAnimation>()
+        );
         restored.Disconnect(restored.AllConnections.Single());
         Assert.That(color.HasExpression, Is.False);
         Assert.That(color.Evaluate(CompositionContext.Default), Is.EqualTo(Colors.Cyan));
@@ -713,8 +757,11 @@ public class NestedInputPortTests
         Assert.That(restored.AllConnections.Single().Id.Value, Is.EqualTo(originalConnection.Id.Value));
         Assert.That(restored.FindNodePort(originalPort.Id.Value), Is.Not.Null);
 
-        restored = (GraphModel)CoreSerializer.DeserializeFromJsonObject(
-            CoreSerializer.SerializeToJsonObject(restored), typeof(GraphModel));
+        restored = (GraphModel)
+            CoreSerializer.DeserializeFromJsonObject(
+                CoreSerializer.SerializeToJsonObject(restored),
+                typeof(GraphModel)
+            );
         Evaluate(restored);
         var restoredNode = (FactoryNode<Pen>)restored.Nodes[0];
         var fallback = (FallbackBrush)restoredNode.Object.Value.Brush.Value!;
@@ -736,7 +783,8 @@ public class NestedInputPortTests
         var recorded = new List<ChangeOperation>();
         using var subscription = history.Observer.Operations.Subscribe(operation =>
         {
-            if (!HistoryReplay.IsActive) recorded.Add(operation);
+            if (!HistoryReplay.IsActive)
+                recorded.Add(operation);
         });
         restoredNode.Object.Value.Brush.Value = repaired;
         history.History.Commit("Repair brush");
@@ -794,8 +842,8 @@ public class NestedInputPortTests
         Assert.That(((INestedInputPort)graph.FindNodePort(port.Id.Value)!).Property, Is.Null);
 
         node.Object.Value.Children.Move(0, 1);
-        graph = (GraphModel)CoreSerializer.DeserializeFromJsonObject(
-            CoreSerializer.SerializeToJsonObject(graph), typeof(GraphModel));
+        graph = (GraphModel)
+            CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(graph), typeof(GraphModel));
         Evaluate(graph);
         node = (FactoryNode<TransformGroup>)graph.Nodes[0];
         var retainedPort = (INestedInputPort)graph.FindNodePort(port.Id.Value)!;
@@ -808,7 +856,10 @@ public class NestedInputPortTests
         Assert.That(Find(node, repaired.X), Is.SameAs(retainedPort));
         Assert.That(graph.AllConnections.Single().Id.Value, Is.EqualTo(connection.Id.Value));
         Assert.That(repaired.X.Evaluate(CompositionContext.Default), Is.EqualTo(42f));
-        Assert.That(((TranslateTransform)node.Object.Value.Children[0]).X.Evaluate(CompositionContext.Default), Is.Zero);
+        Assert.That(
+            ((TranslateTransform)node.Object.Value.Children[0]).X.Evaluate(CompositionContext.Default),
+            Is.Zero
+        );
         Assert.That(graph.AllConnections.Single().Status.Value, Is.EqualTo(ConnectionStatus.Success));
     }
 

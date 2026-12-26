@@ -9,13 +9,11 @@ public sealed class VideoSourceRenderNode(
     int frame,
     Brush.Resource? fill,
     Pen.Resource? pen,
-    VideoTransferInterpretation interpretation)
-    : BrushRenderNode(fill, pen)
+    VideoTransferInterpretation interpretation
+) : BrushRenderNode(fill, pen)
 {
     public VideoSourceRenderNode(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen)
-        : this(source, frame, fill, pen, VideoTransferInterpretation.Auto)
-    {
-    }
+        : this(source, frame, fill, pen, VideoTransferInterpretation.Auto) { }
 
     public (VideoSource.Resource Resource, int Version)? Source { get; private set; } = source.Capture();
 
@@ -23,13 +21,19 @@ public sealed class VideoSourceRenderNode(
 
     public VideoTransferInterpretation TransferInterpretation { get; private set; } = interpretation;
 
-    public Rect Bounds { get; private set; } = PenHelper.GetBounds(new Rect(default, source.LogicalFrameSize.ToSize(1)), pen);
+    public Rect Bounds { get; private set; } =
+        PenHelper.GetBounds(new Rect(default, source.LogicalFrameSize.ToSize(1)), pen);
 
-    public bool Update(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen)
-        => Update(source, frame, fill, pen, VideoTransferInterpretation.Auto);
+    public bool Update(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen) =>
+        Update(source, frame, fill, pen, VideoTransferInterpretation.Auto);
 
-    public bool Update(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen,
-        VideoTransferInterpretation interpretation)
+    public bool Update(
+        VideoSource.Resource source,
+        int frame,
+        Brush.Resource? fill,
+        Pen.Resource? pen,
+        VideoTransferInterpretation interpretation
+    )
     {
         bool changed = Update(fill, pen);
         if (!source.Compare(Source))
@@ -40,7 +44,10 @@ public sealed class VideoSourceRenderNode(
 
         if (changed && Source.HasValue)
         {
-            Bounds = PenHelper.GetBounds(new Rect(default, Source.Value.Resource.LogicalFrameSize.ToSize(1)), Pen?.Resource);
+            Bounds = PenHelper.GetBounds(
+                new Rect(default, Source.Value.Resource.LogicalFrameSize.ToSize(1)),
+                Pen?.Resource
+            );
         }
 
         if (Frame != frame)
@@ -81,20 +88,21 @@ public sealed class VideoSourceRenderNode(
         float supplyDensity = source.SupplyDensity;
         RenderResource<VideoSource.Resource> sourceResource = context.Borrow(source);
 
-        context.Publish(context.PaintedSource(
-            state: (source, frame, interpretation: TransferInterpretation),
-            draw: static (canvas, fill, pen, state) =>
-                canvas.DrawVideoSource(state.source, state.frame, fill, pen, state.interpretation),
-            fill: fill,
-            pen: pen,
-            outputBounds: bounds,
-            hitTest: RenderHitTestContract.Custom(HitTest),
-            scale: RenderScaleContract.Custom(
-                supplyDensity,
-                static (density, _) => density),
-            directReplayAtExactIntegerReduction: false,
-            resources: [sourceResource],
-            supportsDirectOpacity: true));
+        context.Publish(
+            context.PaintedSource(
+                state: (source, frame, interpretation: TransferInterpretation),
+                draw: static (canvas, fill, pen, state) =>
+                    canvas.DrawVideoSource(state.source, state.frame, fill, pen, state.interpretation),
+                fill: fill,
+                pen: pen,
+                outputBounds: bounds,
+                hitTest: RenderHitTestContract.Custom(HitTest),
+                scale: RenderScaleContract.Custom(supplyDensity, static (density, _) => density),
+                directReplayAtExactIntegerReduction: false,
+                resources: [sourceResource],
+                supportsDirectOpacity: true
+            )
+        );
     }
 
     private bool HitTest(RenderHitTestContext _, Point point)

@@ -72,7 +72,9 @@ public sealed class HtmlCompositionTimelineTests
         WritePicture(Path.Combine(_folder, "media", "logo.png"));
         IHtmlPageProvider? previous = TestShell.Decoders.HtmlPages;
         TestShell.Decoders.HtmlPages = new InPlaceBrowser();
-        using IDisposable restore = System.Reactive.Disposables.Disposable.Create(() => TestShell.Decoders.HtmlPages = previous);
+        using IDisposable restore = System.Reactive.Disposables.Disposable.Create(() =>
+            TestShell.Decoders.HtmlPages = previous
+        );
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-composition");
         editor.Scene.Duration.Value = MediaTime.FromSeconds(10);
@@ -88,17 +90,25 @@ public sealed class HtmlCompositionTimelineTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result?.AddResult.IsSuccess, Is.True, result?.AddResult.Failure?.Message);
-            Assert.That(editor.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[]
-            {
-                "index", "intro", "scene-2", "title", "demo", "demo (audio)", "logo", "music",
-            }));
-            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1), "the whole composition is one step");
+            Assert.That(
+                editor.Scene.Children.Select(e => e.Name.Value),
+                Is.EquivalentTo(new[] { "index", "intro", "scene-2", "title", "demo", "demo (audio)", "logo", "music" })
+            );
+            Assert.That(
+                editor.HistoryManager.UndoCount,
+                Is.EqualTo(undoCount + 1),
+                "the whole composition is one step"
+            );
 
             // The times are the file's: the composition's time is the scene's, so adding it moves nothing.
             Assert.That(Named("intro").Start.Value, Is.EqualTo(MediaTime.Zero));
             Assert.That(Named("scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.5)));
             Assert.That(Named("scene-2").Length.Value, Is.EqualTo(MediaTime.FromSeconds(3.5)));
-            Assert.That(Named("demo").Start.Value, Is.EqualTo(MediaTime.FromSeconds(7)), "it follows the end of scene-2");
+            Assert.That(
+                Named("demo").Start.Value,
+                Is.EqualTo(MediaTime.FromSeconds(7)),
+                "it follows the end of scene-2"
+            );
             Assert.That(Named("music").Length.Value, Is.EqualTo(MediaTime.FromSeconds(8)));
 
             Assert.That(Named("intro").Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("intro"));
@@ -106,8 +116,17 @@ public sealed class HtmlCompositionTimelineTests
             Assert.That(Named("demo").Objects.OfType<SourceVideo>(), Is.Not.Empty);
             Assert.That(Named("music").Objects.OfType<SourceSound>(), Is.Not.Empty);
             Assert.That(Named("logo").Objects.OfType<SourceImage>(), Is.Not.Empty);
-            Assert.That(Named("index").ZIndex.Value, Is.LessThan(Named("intro").ZIndex.Value), "the page is under its clips");
-            Assert.That(editor.Scene.Groups.Any(g => g.Contains(Named("demo").Id.Value) && g.Contains(Named("demo (audio)").Id.Value)), Is.True);
+            Assert.That(
+                Named("index").ZIndex.Value,
+                Is.LessThan(Named("intro").ZIndex.Value),
+                "the page is under its clips"
+            );
+            Assert.That(
+                editor.Scene.Groups.Any(g =>
+                    g.Contains(Named("demo").Id.Value) && g.Contains(Named("demo (audio)").Id.Value)
+                ),
+                Is.True
+            );
             Assert.That(editor.Scene.Children.All(e => e.Uri is not null), Is.True);
         }
 
@@ -122,7 +141,13 @@ public sealed class HtmlCompositionTimelineTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-composition-above");
         editor.Scene.Duration.Value = MediaTime.FromSeconds(10);
-        var existing = new Element { Name = { Value = "mine" }, Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) }, ZIndex = { Value = 2 } };
+        var existing = new Element
+        {
+            Name = { Value = "mine" },
+            Start = { Value = MediaTime.FromSeconds(1) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+            ZIndex = { Value = 2 },
+        };
         existing.AddObject(new Beutl.Graphics.Shapes.RectShape());
         existing.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "mine.belm"));
         editor.Scene.AddChild(existing, ElementOverlapHandling.Allow, autoAdjustDuration: false);
@@ -138,7 +163,11 @@ public sealed class HtmlCompositionTimelineTests
             Assert.That(page.ZIndex.Value, Is.GreaterThan(existing.ZIndex.Value));
             Assert.That(existing.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(existing.ZIndex.Value, Is.EqualTo(2));
-            Assert.That(intro.Start.Value, Is.EqualTo(MediaTime.Zero), "asking for a start of 4 seconds does not move a composition");
+            Assert.That(
+                intro.Start.Value,
+                Is.EqualTo(MediaTime.Zero),
+                "asking for a start of 4 seconds does not move a composition"
+            );
         }
     }
 
@@ -146,7 +175,10 @@ public sealed class HtmlCompositionTimelineTests
     public async Task An_html_page_without_timed_clips_is_one_element_with_the_variables_it_declares()
     {
         string page = Path.Combine(_folder, "card.html");
-        File.WriteAllText(page, "<!doctype html>\n<html data-composition-variables='[{\"id\":\"title\",\"type\":\"string\",\"default\":\"Hello\"}]'>\n<body></body>\n</html>\n");
+        File.WriteAllText(
+            page,
+            "<!doctype html>\n<html data-composition-variables='[{\"id\":\"title\",\"type\":\"string\",\"default\":\"Hello\"}]'>\n<body></body>\n</html>\n"
+        );
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-page");
         var importer = editor.GetRequiredService<SceneFileImporter>();
@@ -170,12 +202,21 @@ public sealed class HtmlCompositionTimelineTests
     {
         // The same composition without the video, whose file this test does not make: the others are there to be drawn.
         string composition = Path.Combine(_folder, "film.html");
-        File.WriteAllText(composition, Composition
-            .Replace("<video id=\"demo\" src=\"media/demo.mp4\" data-start=\"scene-2\" data-duration=\"2\" data-has-audio=\"true\"></video>", string.Empty, StringComparison.Ordinal));
+        File.WriteAllText(
+            composition,
+            Composition.Replace(
+                "<video id=\"demo\" src=\"media/demo.mp4\" data-start=\"scene-2\" data-duration=\"2\" data-has-audio=\"true\"></video>",
+                string.Empty,
+                StringComparison.Ordinal
+            )
+        );
         Directory.CreateDirectory(Path.Combine(_folder, "media"));
         WritePicture(Path.Combine(_folder, "media", "logo.png"));
         WriteSilence(Path.Combine(_folder, "media", "music.wav"), 8 * 44100);
-        File.WriteAllText(composition, File.ReadAllText(composition).Replace("music.mp3", "music.wav", StringComparison.Ordinal));
+        File.WriteAllText(
+            composition,
+            File.ReadAllText(composition).Replace("music.mp3", "music.wav", StringComparison.Ordinal)
+        );
 
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-composition-timeline");
@@ -197,14 +238,24 @@ public sealed class HtmlCompositionTimelineTests
         TimelineTabViewModel model = editor.FindToolTab<TimelineTabViewModel>()!;
         model.Options.Value = model.Options.Value with { Scale = 0.6f, Offset = System.Numerics.Vector2.Zero };
         var view = new TimelineTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 1180, Height = 330 };
+        var window = new Window
+        {
+            Content = view,
+            Width = 1180,
+            Height = 330,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(6);
             HeadlessCapture.SaveIfRequested(window, "html-composition", "timeline");
 
-            string?[] shown = [.. view.GetVisualDescendants().OfType<ElementView>().Select(v => (v.DataContext as ElementViewModel)?.Model.Name.Value)];
+            string?[] shown =
+            [
+                .. view.GetVisualDescendants()
+                    .OfType<ElementView>()
+                    .Select(v => (v.DataContext as ElementViewModel)?.Model.Name.Value),
+            ];
             Assert.That(shown, Is.SupersetOf(new[] { "film", "intro", "scene-2", "title", "Caption" }));
         }
         finally
@@ -259,26 +310,49 @@ public sealed class HtmlCompositionTimelineTests
 
             public double? Duration => null;
 
-            public Beutl.Media.Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
-                => new(
-                    (int)(request.Width * request.DeviceScaleFactor), (int)(request.Height * request.DeviceScaleFactor),
-                    Beutl.Media.BitmapColorType.Bgra8888, Beutl.Media.BitmapAlphaType.Premul, Beutl.Media.BitmapColorSpace.Srgb);
+            public Beutl.Media.Bitmap Render(
+                double seconds,
+                string? variablesJson,
+                CancellationToken cancellationToken
+            ) =>
+                new(
+                    (int)(request.Width * request.DeviceScaleFactor),
+                    (int)(request.Height * request.DeviceScaleFactor),
+                    Beutl.Media.BitmapColorType.Bgra8888,
+                    Beutl.Media.BitmapAlphaType.Premul,
+                    Beutl.Media.BitmapColorSpace.Srgb
+                );
 
             public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
-                double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+                double seconds,
+                string? variablesJson,
+                IReadOnlyList<string> clipIds,
+                CancellationToken cancellationToken
+            )
             {
-                double x = (request.Width - PictureWidth) / 2d, y = (request.Height - PictureHeight) / 2d;
+                double x = (request.Width - PictureWidth) / 2d,
+                    y = (request.Height - PictureHeight) / 2d;
                 return
                 [
                     .. clipIds.Select(id => new HtmlClipMeasure(
-                        id, true, "img", true, [x, y, PictureWidth, PictureHeight], [1, 0, 0, 1, x, y], [0, 0, PictureWidth, PictureHeight],
-                        "fill", "50% 50%", 1, PictureWidth, PictureHeight, [])),
+                        id,
+                        true,
+                        "img",
+                        true,
+                        [x, y, PictureWidth, PictureHeight],
+                        [1, 0, 0, 1, x, y],
+                        [0, 0, PictureWidth, PictureHeight],
+                        "fill",
+                        "50% 50%",
+                        1,
+                        PictureWidth,
+                        PictureHeight,
+                        []
+                    )),
                 ];
             }
 
-            public void Dispose()
-            {
-            }
+            public void Dispose() { }
         }
     }
 }

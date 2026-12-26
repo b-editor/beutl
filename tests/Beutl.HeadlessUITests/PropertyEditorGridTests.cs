@@ -20,13 +20,23 @@ public class PropertyEditorGridTests
     [TestCase(1040, 3, 120, 1d)]
     [TestCase(760, 3, 180, 1.25d)]
     [TestCase(1040, 3, 180, 1.25d)]
-    public void Rightmost_shared_splitter_preserves_nested_values_and_trailing_controls(int width, int keyFrames, int minimum, double scale)
+    public void Rightmost_shared_splitter_preserves_nested_values_and_trailing_controls(
+        int width,
+        int keyFrames,
+        int minimum,
+        double scale
+    )
     {
         var outer = new NumberEditor<float> { Header = "Width", Value = 640 };
         var nested = new NumberEditor<float> { Header = "Opacity", Value = 75 };
         var color = new ColorEditor { Header = "Color" };
         var alignment = new AlignmentXEditor { Header = "Alignment X" };
-        var vector = new Vector2Editor<float> { Header = "Scale", FirstValue = 120, SecondValue = 80 };
+        var vector = new Vector2Editor<float>
+        {
+            Header = "Scale",
+            FirstValue = 120,
+            SecondValue = 80,
+        };
         PropertyEditor[] nestedEditors = [nested, color, alignment, vector];
         foreach (var editor in nestedEditors)
         {
@@ -35,13 +45,23 @@ public class PropertyEditorGridTests
         }
         outer.MenuContent = new Border { Width = 24, Height = 24 };
         var rows = new StackPanel { Margin = new Thickness(0, 0, 48, 0) };
-        foreach (var editor in nestedEditors) rows.Children.Add(editor);
+        foreach (var editor in nestedEditors)
+            rows.Children.Add(editor);
         var scope = new StackPanel
         {
-            Children = { outer, new TreeLineDecorator { Child = new TreeLineDecorator { Child = rows } } }
+            Children =
+            {
+                outer,
+                new TreeLineDecorator { Child = new TreeLineDecorator { Child = rows } },
+            },
         };
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
-        var window = new Window { Content = scope, Width = width, Height = 600 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = width,
+            Height = 600,
+        };
         try
         {
             window.Show();
@@ -62,7 +82,10 @@ public class PropertyEditorGridTests
             Assert.That(GetBox(outer).TranslatePoint(default, scope)!.Value.X, Is.LessThan(rightmost));
             AssertValuesFit(scope, [outer, .. nestedEditors]);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -76,29 +99,39 @@ public class PropertyEditorGridTests
             Header = "Opacity",
             Value = 75,
             KeyFrameCount = 3,
-            MenuContent = new Border { Width = 24, Height = 24 }
+            MenuContent = new Border { Width = 24, Height = 24 },
         };
         var branch = new TreeLineDecorator
         {
             IsVisible = !reveal,
-            Child = new StackPanel { Margin = new Thickness(0, 0, 48, 0), Children = { nested } }
+            Child = new StackPanel { Margin = new Thickness(0, 0, 48, 0), Children = { nested } },
         };
         var scope = new StackPanel { Children = { outer, branch } };
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
-        var window = new Window { Content = scope, Width = 1040, Height = 300 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = 1040,
+            Height = 300,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             MoveSplitter(window, outer, Key.Right, PhysicalKey.ArrowRight, window.Width);
             double ratio = PropertyEditorGrid.GetValueColumnRatio(scope);
-            if (reveal) branch.IsVisible = true;
-            else window.Width = 640;
+            if (reveal)
+                branch.IsVisible = true;
+            else
+                window.Width = 640;
             HeadlessTestHelpers.Render(3);
             AssertValuesFit(scope, [outer, nested]);
             Assert.That(PropertyEditorGrid.GetValueColumnRatio(scope), Is.LessThan(ratio));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // The keyframe buttons and the menu shared the last column and overlapped.
@@ -110,27 +143,49 @@ public class PropertyEditorGridTests
             Header = "Visible",
             KeyFrameCount = 3,
             KeyFrameIndex = 1,
-            MenuContent = new Border { Width = 24, Height = 24 }
+            MenuContent = new Border { Width = 24, Height = 24 },
         };
-        var window = new Window { Content = editor, Width = 400, Height = 100 };
+        var window = new Window
+        {
+            Content = editor,
+            Width = 400,
+            Height = 100,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            Control buttons = editor.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "LeftRightButtons");
-            Control menu = editor.GetVisualDescendants().OfType<Control>().Single(presenter => presenter.Name == "PART_MenuContentPresenter");
+            Control buttons = editor
+                .GetVisualDescendants()
+                .OfType<StackPanel>()
+                .Single(panel => panel.Name == "LeftRightButtons");
+            Control menu = editor
+                .GetVisualDescendants()
+                .OfType<Control>()
+                .Single(presenter => presenter.Name == "PART_MenuContentPresenter");
             Assert.That(buttons.IsEffectivelyVisible, Is.True);
-            Assert.That(menu.TranslatePoint(default, editor)!.Value.X,
-                Is.GreaterThanOrEqualTo(buttons.TranslatePoint(new Point(buttons.Bounds.Width, 0), editor)!.Value.X));
+            Assert.That(
+                menu.TranslatePoint(default, editor)!.Value.X,
+                Is.GreaterThanOrEqualTo(buttons.TranslatePoint(new Point(buttons.Bounds.Width, 0), editor)!.Value.X)
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     public static IEnumerable<TestCaseData> EditorsWithButtonsBesideTheValue()
     {
-        yield return new TestCaseData(new Func<PropertyEditor>(() => new Vector2Editor<float>())).SetArgDisplayNames("Vector2");
-        yield return new TestCaseData(new Func<PropertyEditor>(() => new Vector3Editor<float>())).SetArgDisplayNames("Vector3");
-        yield return new TestCaseData(new Func<PropertyEditor>(() => new Vector4Editor<float>())).SetArgDisplayNames("Vector4");
+        yield return new TestCaseData(new Func<PropertyEditor>(() => new Vector2Editor<float>())).SetArgDisplayNames(
+            "Vector2"
+        );
+        yield return new TestCaseData(new Func<PropertyEditor>(() => new Vector3Editor<float>())).SetArgDisplayNames(
+            "Vector3"
+        );
+        yield return new TestCaseData(new Func<PropertyEditor>(() => new Vector4Editor<float>())).SetArgDisplayNames(
+            "Vector4"
+        );
     }
 
     // Too narrow for the shared position, each row splits its own width. The buttons then split with the header's half
@@ -144,7 +199,12 @@ public class PropertyEditorGridTests
         editor.MenuContent = new Border { Width = 24, Height = 24 };
         var scope = new StackPanel { Children = { editor } };
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
-        var window = new Window { Content = scope, Width = 600, Height = 200 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = 600,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -155,7 +215,10 @@ public class PropertyEditorGridTests
 
             editor.KeyFrameCount = 3;
             HeadlessTestHelpers.Render(3);
-            Control buttons = editor.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "LeftRightButtons");
+            Control buttons = editor
+                .GetVisualDescendants()
+                .OfType<StackPanel>()
+                .Single(panel => panel.Name == "LeftRightButtons");
             Assert.That(buttons.IsEffectivelyVisible, Is.True);
             Assert.That(box.TranslatePoint(default, scope)!.Value.X, Is.EqualTo(left).Within(1));
             Assert.That(box.Bounds.Width, Is.EqualTo(width - buttons.Bounds.Width - buttons.Margin.Right).Within(1));
@@ -165,7 +228,10 @@ public class PropertyEditorGridTests
             Assert.That(box.TranslatePoint(default, scope)!.Value.X, Is.EqualTo(left).Within(1));
             Assert.That(box.Bounds.Width, Is.EqualTo(width).Within(1));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // Too narrow for the shared position, each row splits its own width. A row without a splitter then started its value
@@ -177,10 +243,19 @@ public class PropertyEditorGridTests
         PropertyEditor editor = create();
         editor.Header = "Size";
         editor.MenuContent = new Border { Width = 24, Height = 24 };
-        var number = new NumberEditor<float> { Header = "Scale", MenuContent = new Border { Width = 24, Height = 24 } };
+        var number = new NumberEditor<float>
+        {
+            Header = "Scale",
+            MenuContent = new Border { Width = 24, Height = 24 },
+        };
         var scope = new StackPanel { Children = { number, editor } };
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
-        var window = new Window { Content = scope, Width = 600, Height = 200 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = 600,
+            Height = 200,
+        };
         try
         {
             window.Show();
@@ -201,14 +276,20 @@ public class PropertyEditorGridTests
                 }
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void AssertSameEdges()
         {
             Control numberBox = number.GetVisualDescendants().OfType<TextBox>().Single();
             Control box = GetBox(editor);
-            Assert.That(box.TranslatePoint(default, scope)!.Value.X,
-                Is.EqualTo(numberBox.TranslatePoint(default, scope)!.Value.X).Within(.01), "left");
+            Assert.That(
+                box.TranslatePoint(default, scope)!.Value.X,
+                Is.EqualTo(numberBox.TranslatePoint(default, scope)!.Value.X).Within(.01),
+                "left"
+            );
             Assert.That(box.Bounds.Width, Is.EqualTo(numberBox.Bounds.Width).Within(.01), "width");
         }
     }
@@ -219,8 +300,18 @@ public class PropertyEditorGridTests
     {
         var value = new TextBox();
         Grid.SetColumn(value, 1);
-        var grid = new PropertyEditorGrid { ColumnDefinitions = new ColumnDefinitions("*,*"), ValueColumn = 1, Children = { new TextBlock(), value } };
-        var window = new Window { Content = grid, Width = 400, Height = 100 };
+        var grid = new PropertyEditorGrid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            ValueColumn = 1,
+            Children = { new TextBlock(), value },
+        };
+        var window = new Window
+        {
+            Content = grid,
+            Width = 400,
+            Height = 100,
+        };
         try
         {
             window.Show();
@@ -228,7 +319,10 @@ public class PropertyEditorGridTests
             Assert.That(value.Bounds.X, Is.EqualTo(200).Within(.01));
             Assert.That(value.Bounds.Width, Is.EqualTo(200).Within(.01));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // The value's least width and margin are its column's, so a row too narrow for both halves takes the room from the
@@ -239,9 +333,18 @@ public class PropertyEditorGridTests
     {
         var value = new Border { MinWidth = 120, Margin = new Thickness(4) };
         Grid.SetColumn(value, 2);
-        var grid = new PropertyEditorGrid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*,Auto"), Children = { new TextBlock(), value } };
+        var grid = new PropertyEditorGrid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,*,Auto"),
+            Children = { new TextBlock(), value },
+        };
         grid.ColumnDefinitions[2].MinWidth = 100;
-        var window = new Window { Content = grid, Width = 200, Height = 100 };
+        var window = new Window
+        {
+            Content = grid,
+            Width = 200,
+            Height = 100,
+        };
         try
         {
             window.Show();
@@ -252,18 +355,34 @@ public class PropertyEditorGridTests
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
-                Assert.That(grid.ColumnDefinitions[2].MinWidth, Is.EqualTo(100), "The column gets back what it declared.");
+                Assert.That(
+                    grid.ColumnDefinitions[2].MinWidth,
+                    Is.EqualTo(100),
+                    "The column gets back what it declared."
+                );
                 Assert.That(grid.ColumnDefinitions[3].MinWidth, Is.Zero, "A column sized by its content takes none.");
             });
 
             grid.ValueColumn = 0;
             HeadlessTestHelpers.Render(3);
-            Assert.That(grid.ColumnDefinitions.Select(column => column.MinWidth), Is.EqualTo(new[] { 0d, 0d, 100d, 0d }));
+            Assert.That(
+                grid.ColumnDefinitions.Select(column => column.MinWidth),
+                Is.EqualTo(new[] { 0d, 0d, 100d, 0d })
+            );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
-    private static void MoveSplitter(Window window, PropertyEditor editor, Key key, PhysicalKey physicalKey, double increment)
+    private static void MoveSplitter(
+        Window window,
+        PropertyEditor editor,
+        Key key,
+        PhysicalKey physicalKey,
+        double increment
+    )
     {
         var splitter = editor.GetVisualDescendants().OfType<GridSplitter>().Single();
         Assert.That(splitter.Focus(), Is.True);
@@ -285,14 +404,30 @@ public class PropertyEditorGridTests
         {
             PropertyEditorGrid grid = GetGrid(editor);
             Assert.That(grid.ColumnDefinitions[0].Width.IsAbsolute, Is.True, editor.Header);
-            Assert.That(GetBox(editor).TranslatePoint(default, scope)!.Value.X, Is.EqualTo(left).Within(1), editor.Header);
-            foreach (Control child in grid.Children.Where(c => c.IsVisible && Grid.GetRow(c) == 0 && Grid.GetColumn(c) >= grid.ValueColumn))
+            Assert.That(
+                GetBox(editor).TranslatePoint(default, scope)!.Value.X,
+                Is.EqualTo(left).Within(1),
+                editor.Header
+            );
+            foreach (
+                Control child in grid.Children.Where(c =>
+                    c.IsVisible && Grid.GetRow(c) == 0 && Grid.GetColumn(c) >= grid.ValueColumn
+                )
+            )
             {
                 Assert.That(child.Bounds.Width, Is.GreaterThanOrEqualTo(child.MinWidth - 1), editor.Header);
-                Assert.That(child.Bounds.Right + child.Margin.Right, Is.LessThanOrEqualTo(grid.Bounds.Width + 1), editor.Header);
+                Assert.That(
+                    child.Bounds.Right + child.Margin.Right,
+                    Is.LessThanOrEqualTo(grid.Bounds.Width + 1),
+                    editor.Header
+                );
             }
-            foreach (Control input in editor.GetVisualDescendants().OfType<Control>()
-                         .Where(c => c.IsEffectivelyVisible && c is TextBox or Button))
+            foreach (
+                Control input in editor
+                    .GetVisualDescendants()
+                    .OfType<Control>()
+                    .Where(c => c.IsEffectivelyVisible && c is TextBox or Button)
+            )
             {
                 double right = input.TranslatePoint(default, grid)!.Value.X + input.Bounds.Width;
                 Assert.That(right, Is.LessThanOrEqualTo(grid.Bounds.Width + 1), editor.Header);
@@ -306,7 +441,12 @@ public class PropertyEditorGridTests
     public void Revealing_a_deeper_row_reclamps_the_shared_splitter(bool addAfterLayout)
     {
         var outer = new NumberEditor<float> { Header = "Width", Value = 640 };
-        var nested = new NumberEditor<float> { Header = "Opacity", Value = 75, KeyFrameCount = 3 };
+        var nested = new NumberEditor<float>
+        {
+            Header = "Opacity",
+            Value = 75,
+            KeyFrameCount = 3,
+        };
         var branch = new TreeLineDecorator
         {
             IsVisible = false,
@@ -314,14 +454,20 @@ public class PropertyEditorGridTests
             {
                 Child = new TreeLineDecorator
                 {
-                    Child = new StackPanel { Margin = new Thickness(0, 0, 7, 0), Children = { nested } }
-                }
-            }
+                    Child = new StackPanel { Margin = new Thickness(0, 0, 7, 0), Children = { nested } },
+                },
+            },
         };
         var scope = new StackPanel { Children = { outer } };
-        if (!addAfterLayout) scope.Children.Add(branch);
+        if (!addAfterLayout)
+            scope.Children.Add(branch);
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
-        var window = new Window { Content = scope, Width = 760, Height = 300 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = 760,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -329,7 +475,8 @@ public class PropertyEditorGridTests
             MoveSplitter(window, outer, Key.Left, PhysicalKey.ArrowLeft, window.Width);
             double before = GetBox(outer).TranslatePoint(default, scope)!.Value.X;
 
-            if (addAfterLayout) scope.Children.Add(branch);
+            if (addAfterLayout)
+                scope.Children.Add(branch);
             branch.IsVisible = true;
             HeadlessTestHelpers.Render(3);
             AssertMinimumAlignment(scope, outer, nested);
@@ -338,7 +485,10 @@ public class PropertyEditorGridTests
             HeadlessTestHelpers.Render(3);
             Assert.That(PropertyEditorGrid.GetValueColumnRatio(scope), Is.EqualTo(ratio));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -359,13 +509,18 @@ public class PropertyEditorGridTests
                 {
                     Child = new TreeLineDecorator
                     {
-                        Child = new StackPanel { Margin = new Thickness(0, 0, 7, 0), Children = { nested } }
-                    }
-                }
-            }
+                        Child = new StackPanel { Margin = new Thickness(0, 0, 7, 0), Children = { nested } },
+                    },
+                },
+            },
         };
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
-        var window = new Window { Content = scope, Width = 1040, Height = 300 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = 1040,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -384,10 +539,15 @@ public class PropertyEditorGridTests
             HeadlessTestHelpers.Render(3);
             Assert.That(PropertyEditorGrid.GetValueColumnRatio(scope), Is.EqualTo(ratio));
             foreach (var editor in new[] { outer, nested })
-                Assert.That(GetBox(editor).TranslatePoint(default, scope)!.Value.X,
-                    Is.EqualTo(scope.Bounds.Width * ratio).Within(1));
+                Assert.That(
+                    GetBox(editor).TranslatePoint(default, scope)!.Value.X,
+                    Is.EqualTo(scope.Bounds.Width * ratio).Within(1)
+                );
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static void AssertMinimumAlignment(Control scope, PropertyEditor outer, PropertyEditor nested)
@@ -395,11 +555,16 @@ public class PropertyEditorGridTests
         foreach (var editor in new[] { outer, nested })
         {
             Assert.That(GetGrid(editor).ColumnDefinitions[0].Width.IsAbsolute, Is.True);
-            Assert.That(GetBox(editor).TranslatePoint(default, scope)!.Value.X,
-                Is.EqualTo(GetBox(outer).TranslatePoint(default, scope)!.Value.X).Within(1));
+            Assert.That(
+                GetBox(editor).TranslatePoint(default, scope)!.Value.X,
+                Is.EqualTo(GetBox(outer).TranslatePoint(default, scope)!.Value.X).Within(1)
+            );
         }
-        Assert.That(GetGrid(nested).ColumnDefinitions[0].ActualWidth, Is.EqualTo(80).Within(1),
-            "Only increase the shared position enough to preserve the deepest label's minimum width.");
+        Assert.That(
+            GetGrid(nested).ColumnDefinitions[0].ActualWidth,
+            Is.EqualTo(80).Within(1),
+            "Only increase the shared position enough to preserve the deepest label's minimum width."
+        );
     }
 
     [AvaloniaTest]
@@ -410,13 +575,27 @@ public class PropertyEditorGridTests
     public void Splitter_keeps_rows_aligned_at_the_minimum_label_width_and_can_move_back(int width, bool moveNested)
     {
         var outer = new NumberEditor<float> { Header = "Width", Value = 640 };
-        var nested = new NumberEditor<float> { Header = "Opacity", Value = 75, KeyFrameCount = 3 };
+        var nested = new NumberEditor<float>
+        {
+            Header = "Opacity",
+            Value = 75,
+            KeyFrameCount = 3,
+        };
         var scope = new StackPanel
         {
-            Children = { outer, new TreeLineDecorator { Child = new TreeLineDecorator { Child = nested } } }
+            Children =
+            {
+                outer,
+                new TreeLineDecorator { Child = new TreeLineDecorator { Child = nested } },
+            },
         };
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
-        var window = new Window { Content = scope, Width = width, Height = 300 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = width,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -439,7 +618,10 @@ public class PropertyEditorGridTests
             Assert.That(GetBox(outer).TranslatePoint(default, scope)!.Value.X, Is.GreaterThan(minimum));
             AssertAligned();
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void AssertAligned()
         {
@@ -447,8 +629,10 @@ public class PropertyEditorGridTests
             {
                 Assert.That(GetGrid(editor).ColumnDefinitions[0].Width.IsAbsolute, Is.True);
                 Assert.That(GetGrid(editor).ColumnDefinitions[0].ActualWidth, Is.GreaterThanOrEqualTo(80));
-                Assert.That(GetBox(editor).TranslatePoint(default, scope)!.Value.X,
-                    Is.EqualTo(GetBox(outer).TranslatePoint(default, scope)!.Value.X).Within(1));
+                Assert.That(
+                    GetBox(editor).TranslatePoint(default, scope)!.Value.X,
+                    Is.EqualTo(GetBox(outer).TranslatePoint(default, scope)!.Value.X).Within(1)
+                );
             }
         }
     }
@@ -462,12 +646,18 @@ public class PropertyEditorGridTests
         var alignment = new AlignmentXEditor { Header = "Alignment X" };
         var scope = new StackPanel { Children = { number, alignment } };
         PropertyEditorGrid.SetIsAlignmentScope(scope, initiallyEnabled);
-        var window = new Window { Content = scope, Width = 760, Height = 300 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = 760,
+            Height = 300,
+        };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            if (!initiallyEnabled) AssertRestored();
+            if (!initiallyEnabled)
+                AssertRestored();
             PropertyEditorGrid.SetIsAlignmentScope(scope, true);
             HeadlessTestHelpers.Render(3);
             AssertAligned();
@@ -499,7 +689,10 @@ public class PropertyEditorGridTests
                 Assert.That(input.IsFocused, Is.True);
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void AssertRestored()
         {
@@ -513,8 +706,10 @@ public class PropertyEditorGridTests
             foreach (PropertyEditor editor in new PropertyEditor[] { number, alignment })
             {
                 Assert.That(GetGrid(editor).ColumnDefinitions[0].Width.IsAbsolute, Is.True);
-                Assert.That(GetBox(editor).TranslatePoint(default, scope)!.Value.X,
-                    Is.EqualTo(scope.Bounds.Width * PropertyEditorGrid.GetValueColumnRatio(scope)).Within(1));
+                Assert.That(
+                    GetBox(editor).TranslatePoint(default, scope)!.Value.X,
+                    Is.EqualTo(scope.Bounds.Width * PropertyEditorGrid.GetValueColumnRatio(scope)).Within(1)
+                );
             }
             Assert.That(GetBox(alignment).HorizontalAlignment, Is.EqualTo(Avalonia.Layout.HorizontalAlignment.Left));
         }
@@ -529,7 +724,12 @@ public class PropertyEditorGridTests
         var outerScope = new StackPanel { Children = { outer, innerScope } };
         PropertyEditorGrid.SetIsAlignmentScope(outerScope, true);
         PropertyEditorGrid.SetValueColumnRatio(innerScope, .65);
-        var window = new Window { Content = outerScope, Width = 900, Height = 300 };
+        var window = new Window
+        {
+            Content = outerScope,
+            Width = 900,
+            Height = 300,
+        };
         try
         {
             window.Show();
@@ -557,7 +757,10 @@ public class PropertyEditorGridTests
             Assert.That(GetGrid(outer).ColumnDefinitions[0].Width.IsStar, Is.True);
             AssertInput(nested, innerInput);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void AssertInput(PropertyEditor editor, double expected)
         {
@@ -571,7 +774,12 @@ public class PropertyEditorGridTests
     {
         var outer = new NumberEditor<float> { Header = "Width", Value = 640 };
         var nested = new NumberEditor<float> { Header = "Opacity", Value = 75 };
-        var color = new ColorEditor { Header = "Color", KeyFrameCount = 3, KeyFrameIndex = 1 };
+        var color = new ColorEditor
+        {
+            Header = "Color",
+            KeyFrameCount = 3,
+            KeyFrameIndex = 1,
+        };
         var alignment = new AlignmentXEditor { Header = "Alignment X", KeyFrameCount = 3 };
         var vector = new Vector4Editor<float>
         {
@@ -579,20 +787,29 @@ public class PropertyEditorGridTests
             FirstValue = 10,
             SecondValue = 20,
             ThirdValue = 30,
-            FourthValue = 40
+            FourthValue = 40,
         };
         var nestedRows = new StackPanel
         {
             Margin = new Thickness(0, 0, 7, 0),
-            Children = { nested, color, vector, alignment }
+            Children = { nested, color, vector, alignment },
         };
         var scope = new StackPanel
         {
-            Children = { outer, new TreeLineDecorator { Child = new TreeLineDecorator { Child = nestedRows } } }
+            Children =
+            {
+                outer,
+                new TreeLineDecorator { Child = new TreeLineDecorator { Child = nestedRows } },
+            },
         };
         PropertyEditorGrid.SetIsAlignmentScope(scope, true);
         PropertyEditor[] editors = [outer, nested, color, vector, alignment];
-        var window = new Window { Content = scope, Width = 760, Height = 500 };
+        var window = new Window
+        {
+            Content = scope,
+            Width = 760,
+            Height = 500,
+        };
         try
         {
             window.Show();
@@ -601,8 +818,10 @@ public class PropertyEditorGridTests
 
             var vectorGrid = GetGrid(vector);
             var header = vectorGrid.Children.OfType<TextBlock>().Single();
-            Assert.That(header.TranslatePoint(default, scope)!.Value.Y,
-                Is.EqualTo(GetBox(vector).TranslatePoint(default, scope)!.Value.Y).Within(1));
+            Assert.That(
+                header.TranslatePoint(default, scope)!.Value.Y,
+                Is.EqualTo(GetBox(vector).TranslatePoint(default, scope)!.Value.Y).Within(1)
+            );
 
             var input = nested.GetVisualDescendants().OfType<TextBox>().Single();
             input.Focus();
@@ -636,26 +855,33 @@ public class PropertyEditorGridTests
             HeadlessTestHelpers.Render(3);
             Assert.That(GetGrid(outer).ColumnDefinitions[0].Width.IsStar, Is.True);
             Assert.That(GetBox(alignment).HorizontalAlignment, Is.EqualTo(Avalonia.Layout.HorizontalAlignment.Right));
-            Assert.That(GetBox(outer).TranslatePoint(default, scope)!.Value.X,
-                Is.Not.EqualTo(moved).Within(1));
+            Assert.That(GetBox(outer).TranslatePoint(default, scope)!.Value.X, Is.Not.EqualTo(moved).Within(1));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
 
         void AssertAligned(double expected)
         {
             foreach (PropertyEditor editor in editors)
-                Assert.That(GetBox(editor).TranslatePoint(default, scope)!.Value.X,
-                    Is.EqualTo(expected).Within(1), editor.Header);
+                Assert.That(
+                    GetBox(editor).TranslatePoint(default, scope)!.Value.X,
+                    Is.EqualTo(expected).Within(1),
+                    editor.Header
+                );
         }
     }
 
-    private static PropertyEditorGrid GetGrid(PropertyEditor editor)
-        => editor.GetVisualDescendants().OfType<PropertyEditorGrid>().Single();
+    private static PropertyEditorGrid GetGrid(PropertyEditor editor) =>
+        editor.GetVisualDescendants().OfType<PropertyEditorGrid>().Single();
 
     private static Control GetBox(PropertyEditor editor)
     {
         PropertyEditorGrid grid = GetGrid(editor);
-        Control value = grid.Children.Single(c => c.IsVisible && Grid.GetColumn(c) == grid.ValueColumn && Grid.GetRow(c) == 0);
+        Control value = grid.Children.Single(c =>
+            c.IsVisible && Grid.GetColumn(c) == grid.ValueColumn && Grid.GetRow(c) == 0
+        );
         return value is DataValidationErrors
             ? value.GetVisualDescendants().OfType<Border>().Single(c => c.Name == "PART_BackgroundBorder")
             : value;

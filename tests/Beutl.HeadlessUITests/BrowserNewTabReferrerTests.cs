@@ -2,19 +2,16 @@
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Reflection;
-
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
-
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 using Beutl.Editor.Components.WebBrowserTab.Views;
 using Beutl.Extensibility;
 using Beutl.Testing.Headless;
-
 using Moq;
 
 namespace Beutl.HeadlessUITests;
@@ -30,15 +27,25 @@ public class BrowserNewTabReferrerTests
     private static readonly PlatformHandle s_unknownWebView = new(0, "test");
 
     // Opens a tab for the request from a tab that shows the page, and returns the new tab.
-    private static WebBrowserTabViewModel OpenFrom(BrowserProfile profile, Uri page, Uri request,
-        Action<WebBrowserTabView>? beforeRequest = null, TabOpeningEditor? editor = null)
+    private static WebBrowserTabViewModel OpenFrom(
+        BrowserProfile profile,
+        Uri page,
+        Uri request,
+        Action<WebBrowserTabView>? beforeRequest = null,
+        TabOpeningEditor? editor = null
+    )
     {
         editor ??= new TabOpeningEditor();
         using var opener = new WebBrowserTabViewModel(editor.Mock.Object, page, profile);
         using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false))
-        { DataContext = opener, OpensPageDownloadOptionsDirectly = false };
-        if (beforeRequest == null) view.OnNativeNewWindowRequested(request, page.AbsoluteUri);
-        else beforeRequest(view);
+        {
+            DataContext = opener,
+            OpensPageDownloadOptionsDirectly = false,
+        };
+        if (beforeRequest == null)
+            view.OnNativeNewWindowRequested(request, page.AbsoluteUri);
+        else
+            beforeRequest(view);
         var args = new WebViewNewWindowRequestedEventArgs { Request = request };
         view.OnNewWindowRequested(null, args);
         Assert.That(args.Handled, Is.True);
@@ -54,17 +61,23 @@ public class BrowserNewTabReferrerTests
         var created = new List<Uri>();
         var navigations = new List<(Uri Uri, Uri Referrer)>();
         NativeWebView? native = null;
-        using var view = new WebBrowserTabView(uri =>
+        using var view = new WebBrowserTabView(
+            uri =>
             {
                 created.Add(uri);
                 return native = new NativeWebView { Source = uri };
-            }, () => (true, null, false),
+            },
+            () => (true, null, false),
             navigateWithReferrer: (_, uri, referrer) =>
             {
                 navigations.Add((uri, referrer));
                 return true;
-            })
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+            }
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
         // A Source would let NativeWebView request the page without the referrer as soon as its adapter exists.
         Assert.That(created, Is.EqualTo(new[] { WebBrowserTabViewModel.BlankPage }));
@@ -83,7 +96,10 @@ public class BrowserNewTabReferrerTests
         Assert.That(navigations, Has.Count.EqualTo(2));
 
         // Once the page commits, NativeWebView knows its address, and nothing sends the referrer again.
-        view.OnNavigationCompleted(native, new WebViewNavigationCompletedEventArgs { Request = s_downloadPage, IsSuccess = true });
+        view.OnNavigationCompleted(
+            native,
+            new WebViewNavigationCompletedEventArgs { Request = s_downloadPage, IsSuccess = true }
+        );
         view.OnAdapterDestroyed(native, adapter);
         view.OnAdapterCreated(native, adapter);
         Assert.That(navigations, Has.Count.EqualTo(2));
@@ -98,13 +114,20 @@ public class BrowserNewTabReferrerTests
         using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, request);
         var created = new List<Uri>();
         NativeWebView? native = null;
-        using var view = new WebBrowserTabView(uri =>
+        using var view = new WebBrowserTabView(
+            uri =>
             {
                 created.Add(uri);
                 return native = new NativeWebView { Source = uri };
-            }, () => (true, null, false),
-            navigateWithReferrer: (_, _, _) => throw new AssertionException("An HTTP page gets no referrer from an HTTPS page."))
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+            },
+            () => (true, null, false),
+            navigateWithReferrer: (_, _, _) =>
+                throw new AssertionException("An HTTP page gets no referrer from an HTTPS page.")
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.OnAdapterCreated(native, new WebViewAdapterEventArgs(null));
 
         Assert.That(created, Is.EqualTo(new[] { request }));
@@ -123,17 +146,25 @@ public class BrowserNewTabReferrerTests
         using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage, editor: editor);
         NativeWebView? native = null;
         int navigations = 0;
-        using var view = new WebBrowserTabView(uri => native = new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: webKit, navigateWithReferrer: (_, _, _) =>
+        using var view = new WebBrowserTabView(
+            uri => native = new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: webKit,
+            navigateWithReferrer: (_, _, _) =>
             {
                 navigations++;
                 return true;
-            })
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+            }
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         var adapter = new WebViewAdapterEventArgs(null);
         view.OnAdapterCreated(native, adapter);
         view.OnNavigationStarted(native, new WebViewNavigationStartingEventArgs { Request = s_downloadPage });
-        if (webKit) view.OnNativeNavigationCommitted(s_downloadPage);
+        if (webKit)
+            view.OnNativeNavigationCommitted(s_downloadPage);
 
         var args = new WebViewNewWindowRequestedEventArgs { Request = new Uri("https://files.example/sounds/123") };
         view.OnNativeNewWindowRequested(args.Request!, s_downloadPage.AbsoluteUri);
@@ -160,17 +191,30 @@ public class BrowserNewTabReferrerTests
         using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage);
         var archive = new Uri("https://cdn.example/files/123.zip");
         NativeWebView? native = null;
-        using var view = new WebBrowserTabView(uri => native = new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false,
-            navigateWithReferrer: (_, _, _) => true)
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri => native = new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false,
+            navigateWithReferrer: (_, _, _) => true
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(temporary.Path, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(temporary.Path, false));
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
-        var window = new Window { Width = 320, Height = 600, Content = view };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 600,
+            Content = view,
+        };
         try
         {
             window.Show();
@@ -185,7 +229,10 @@ public class BrowserNewTabReferrerTests
 
             Assert.That(handler.Referrer, Is.EqualTo(s_origin));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // WebKit reports the referrer it computed for the request, which a noreferrer link leaves out.
@@ -197,8 +244,9 @@ public class BrowserNewTabReferrerTests
     {
         using var temporary = new TemporaryDirectory();
         var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
-        using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage,
-            view => view.OnNativeNewWindowRequested(s_downloadPage, reported));
+        using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage, view =>
+            view.OnNativeNewWindowRequested(s_downloadPage, reported)
+        );
 
         Assert.That(opened.TakeOpenerReferrer(), Is.EqualTo(expected == null ? null : new Uri(expected)));
     }
@@ -207,18 +255,28 @@ public class BrowserNewTabReferrerTests
     [TestCase("https://materials.example/embed/7", "https://materials.example/", (int)BrowserReferrerPolicy.SameOrigin)]
     [TestCase("https://player.example/embed/7", "https://player.example/", (int)BrowserReferrerPolicy.Origin)]
     [TestCase(null, null, (int)BrowserReferrerPolicy.NoReferrer)]
-    public async Task WebKitMediaDownloadsKeepTheReferrerPermissionShownByTheFirstRequest(string? reported, string? expected, int policy)
+    public async Task WebKitMediaDownloadsKeepTheReferrerPermissionShownByTheFirstRequest(
+        string? reported,
+        string? expected,
+        int policy
+    )
     {
         using var temporary = new TemporaryDirectory();
         var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), s_page, profile);
         using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false))
-        { DataContext = vm };
-        view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = s_page, IsSuccess = true });
+        {
+            DataContext = vm,
+        };
+        view.OnNavigationCompleted(
+            null,
+            new WebViewNavigationCompletedEventArgs { Request = s_page, IsSuccess = true }
+        );
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(temporary.Path, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(temporary.Path, false));
 
         var media = new Uri(s_origin, "/track.mp3");
         view.OnNativeNewWindowRequested(media, reported);
@@ -244,9 +302,13 @@ public class BrowserNewTabReferrerTests
         var editor = new TabOpeningEditor();
         using var opener = new WebBrowserTabViewModel(editor.Mock.Object, s_page, profile);
         using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false))
-        { DataContext = opener, OpensPageDownloadOptionsDirectly = false };
+        {
+            DataContext = opener,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
-        if (reported) view.OnNativeNewWindowRequested(s_downloadPage, referrer);
+        if (reported)
+            view.OnNativeNewWindowRequested(s_downloadPage, referrer);
         view.OnNativeWindowOpenRequested(s_downloadPage);
 
         using WebBrowserTabViewModel opened = editor.Opened!;
@@ -262,8 +324,9 @@ public class BrowserNewTabReferrerTests
     {
         using var temporary = new TemporaryDirectory();
         var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
-        using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage,
-            view => view.OnNativeNewWindowRequested(new Uri("https://downloads.example/other"), s_page.AbsoluteUri));
+        using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage, view =>
+            view.OnNativeNewWindowRequested(new Uri("https://downloads.example/other"), s_page.AbsoluteUri)
+        );
 
         Assert.That(opened.TakeOpenerReferrer(), Is.Null);
     }
@@ -278,17 +341,30 @@ public class BrowserNewTabReferrerTests
         var media = new Uri("https://cdn.example/files/123.mp3");
         NativeWebView? native = null;
         // WebKitGTK reports redirects through NavigationStarted, and nothing turns a media response into a download.
-        using var view = new WebBrowserTabView(uri => native = new NativeWebView { Source = uri }, () => (true, null, false),
-            navigationStartedIncludesSubframes: true, handlesMediaResponsesNatively: false,
-            navigateWithReferrer: (_, _, _) => true)
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri => native = new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            handlesMediaResponsesNatively: false,
+            navigateWithReferrer: (_, _, _) => true
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         using var handler = new ReferrerHandler();
         using var client = new HttpClient(handler);
         view.MediaDownloader = new BrowserMediaDownload(client);
-        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(temporary.Path, false));
+        view.DownloadOptionsSelector = (_, _) =>
+            Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(temporary.Path, false));
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         profile.Downloads.CollectionChanged += (_, _) => completed.TrySetResult();
-        var window = new Window { Width = 320, Height = 600, Content = view };
+        var window = new Window
+        {
+            Width = 320,
+            Height = 600,
+            Content = view,
+        };
         try
         {
             window.Show();
@@ -305,7 +381,10 @@ public class BrowserNewTabReferrerTests
 
             Assert.That(handler.Referrer, Is.EqualTo(s_origin));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -319,9 +398,16 @@ public class BrowserNewTabReferrerTests
         profile.UpdateSettings(BrowserSearchEngine.Google, true, true, true);
         using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage);
         NativeWebView? native = null;
-        using var view = new WebBrowserTabView(uri => native = new NativeWebView { Source = uri }, () => (true, null, false),
-            navigateWithReferrer: (_, _, _) => throw new AssertionException("The session starts the navigation after its rules."))
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri => native = new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigateWithReferrer: (_, _, _) =>
+                throw new AssertionException("The session starts the navigation after its rules.")
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
 
         view.OnAdapterCreated(native, new WebViewAdapterEventArgs(null));
 
@@ -339,13 +425,19 @@ public class BrowserNewTabReferrerTests
         using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage);
         var navigations = new List<(Uri Uri, Uri Referrer)>();
         NativeWebView? native = null;
-        using var view = new WebBrowserTabView(uri => native = new NativeWebView { Source = uri }, () => (true, null, false),
+        using var view = new WebBrowserTabView(
+            uri => native = new NativeWebView { Source = uri },
+            () => (true, null, false),
             navigateWithReferrer: (_, uri, referrer) =>
             {
                 navigations.Add((uri, referrer));
                 return true;
-            })
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+            }
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.OnAdapterCreated(native, new WebViewAdapterEventArgs(null));
         Assert.That(navigations, Is.Empty);
 
@@ -355,7 +447,11 @@ public class BrowserNewTabReferrerTests
         Assert.Multiple(() =>
         {
             Assert.That(navigations, Is.EqualTo(new[] { (s_downloadPage, s_origin) }));
-            Assert.That(native!.Source, Is.EqualTo(WebBrowserTabViewModel.BlankPage), "A Source would drop the referrer.");
+            Assert.That(
+                native!.Source,
+                Is.EqualTo(WebBrowserTabViewModel.BlankPage),
+                "A Source would drop the referrer."
+            );
         });
     }
 
@@ -390,12 +486,17 @@ public class BrowserNewTabReferrerTests
         using var first = new WebBrowserTabViewModel(context, s_page, profile);
         using var second = new WebBrowserTabViewModel(context, WebBrowserTabViewModel.BlankPage, profile);
         var native = new NativeWebView();
-        using var view = new WebBrowserTabView(uri =>
+        using var view = new WebBrowserTabView(
+            uri =>
+            {
+                native.Source = uri;
+                return native;
+            },
+            () => (true, null, false)
+        )
         {
-            native.Source = uri;
-            return native;
-        }, () => (true, null, false))
-        { DataContext = first };
+            DataContext = first,
+        };
         view.OnAdapterDestroyed(native, new WebViewAdapterEventArgs(Mock.Of<IWindowsWebView2PlatformHandle>()));
         Assert.That(native.Source, Is.EqualTo(second.CurrentUri));
 
@@ -417,9 +518,16 @@ public class BrowserNewTabReferrerTests
         using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage);
         var other = new Uri("https://other.example/page");
         NativeWebView? native = null;
-        using var view = new WebBrowserTabView(uri => native = new NativeWebView { Source = uri }, () => (true, null, false),
-            navigateWithReferrer: (_, _, _) => throw new AssertionException("This page is not the one the opener asked for."))
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri => native = new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigateWithReferrer: (_, _, _) =>
+                throw new AssertionException("This page is not the one the opener asked for.")
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.OnAdapterCreated(native, new WebViewAdapterEventArgs(null));
 
         var started = new WebViewNavigationStartingEventArgs { Request = other };
@@ -442,19 +550,26 @@ public class BrowserNewTabReferrerTests
         using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage);
         NativeWebView? native = null;
         int navigations = 0;
-        using var view = new WebBrowserTabView(uri => native = new NativeWebView { Source = uri }, () => (true, null, false),
+        using var view = new WebBrowserTabView(
+            uri => native = new NativeWebView { Source = uri },
+            () => (true, null, false),
             navigateWithReferrer: (_, _, _) =>
             {
                 navigations++;
                 return true;
-            })
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+            }
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         var adapter = new WebViewAdapterEventArgs(null);
         view.OnAdapterCreated(native, adapter);
         Assert.That(navigations, Is.EqualTo(1));
 
         // What the Back, Forward and Refresh buttons call; without an adapter NativeWebView reports that nothing started.
-        typeof(WebBrowserTabView).GetMethod("StartNativePageNavigation", BindingFlags.Instance | BindingFlags.NonPublic)!
+        typeof(WebBrowserTabView)
+            .GetMethod("StartNativePageNavigation", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(view, [new Func<bool>(() => started)]);
         view.OnAdapterDestroyed(native, adapter);
         view.OnAdapterCreated(native, adapter);
@@ -471,16 +586,25 @@ public class BrowserNewTabReferrerTests
         var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
         using WebBrowserTabViewModel opened = OpenFrom(profile, s_page, s_downloadPage);
         NativeWebView? native = null;
-        using var view = new WebBrowserTabView(uri => native = new NativeWebView { Source = uri }, () => (true, null, false),
-            navigateWithReferrer: (_, _, _) => true)
-        { DataContext = opened, OpensPageDownloadOptionsDirectly = false };
+        using var view = new WebBrowserTabView(
+            uri => native = new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigateWithReferrer: (_, _, _) => true
+        )
+        {
+            DataContext = opened,
+            OpensPageDownloadOptionsDirectly = false,
+        };
         view.OnAdapterCreated(native, new WebViewAdapterEventArgs(null));
 
         Assert.That(native!.Source, Is.EqualTo(WebBrowserTabViewModel.BlankPage));
         Assert.That(view.AdBlockPage(native), Is.EqualTo(s_downloadPage));
 
         // Once the page has loaded, the address NativeWebView names is the page's own.
-        view.OnNavigationCompleted(native, new WebViewNavigationCompletedEventArgs { Request = s_downloadPage, IsSuccess = true });
+        view.OnNavigationCompleted(
+            native,
+            new WebViewNavigationCompletedEventArgs { Request = s_downloadPage, IsSuccess = true }
+        );
         Assert.That(view.AdBlockPage(native), Is.EqualTo(native.Source));
     }
 
@@ -495,8 +619,10 @@ public class BrowserNewTabReferrerTests
 
     // A headless test has no adapter to raise AdapterCreated, which is what hands the session its handle.
     private static BrowserAdBlockSession AdBlockSessionOf(WebBrowserTabView view) =>
-        (BrowserAdBlockSession)typeof(WebBrowserTabView)
-            .GetField("_adBlockSession", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view)!;
+        (BrowserAdBlockSession)
+            typeof(WebBrowserTabView)
+                .GetField("_adBlockSession", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(view)!;
 
     // An editor that opens every tab a browser tab asks for and keeps the latest one.
     private sealed class TabOpeningEditor
@@ -517,12 +643,17 @@ public class BrowserNewTabReferrerTests
     {
         internal Uri? Referrer { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Referrer = request.Headers.Referrer;
             var content = new ByteArrayContent([1, 2, 3]);
             content.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request }
+            );
         }
     }
 }

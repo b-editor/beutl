@@ -18,7 +18,8 @@ public sealed class RawTargetScopeSession
         RenderIntent intent,
         RenderRequestPurpose purpose,
         IReadOnlyList<RenderResourceBinding> resources,
-        Action<ImmediateCanvas> replayInput)
+        Action<ImmediateCanvas> replayInput
+    )
     {
         _token = token;
         _canvas = canvas;
@@ -31,22 +32,38 @@ public sealed class RawTargetScopeSession
 
     public ImmediateCanvas Canvas
     {
-        get { _token.ThrowIfInactive(); return _canvas; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _canvas;
+        }
     }
 
     public Rect OutputBounds
     {
-        get { _token.ThrowIfInactive(); return _outputBounds; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _outputBounds;
+        }
     }
 
     public RenderIntent Intent
     {
-        get { _token.ThrowIfInactive(); return _intent; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _intent;
+        }
     }
 
     public RenderRequestPurpose Purpose
     {
-        get { _token.ThrowIfInactive(); return _purpose; }
+        get
+        {
+            _token.ThrowIfInactive();
+            return _purpose;
+        }
     }
 
     public void ReplayInput()

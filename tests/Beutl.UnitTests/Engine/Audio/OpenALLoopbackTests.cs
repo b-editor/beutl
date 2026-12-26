@@ -37,8 +37,14 @@ public unsafe class OpenALLoopbackTests
 
         // Silk.NET has no loopback binding. ALCboolean is a single byte.
         var openDevice = (delegate* unmanaged[Cdecl]<byte*, Device*>)GetProcAddress(alc, "alcLoopbackOpenDeviceSOFT");
-        var supportsFormat = (delegate* unmanaged[Cdecl]<Device*, int, int, int, byte>)GetProcAddress(alc, "alcIsRenderFormatSupportedSOFT");
-        var renderSamples = (delegate* unmanaged[Cdecl]<Device*, float*, int, void>)GetProcAddress(alc, "alcRenderSamplesSOFT");
+        var supportsFormat = (delegate* unmanaged[Cdecl]<Device*, int, int, int, byte>)GetProcAddress(
+            alc,
+            "alcIsRenderFormatSupportedSOFT"
+        );
+        var renderSamples = (delegate* unmanaged[Cdecl]<Device*, float*, int, void>)GetProcAddress(
+            alc,
+            "alcRenderSamplesSOFT"
+        );
         Device* device = openDevice(null);
         Assert.That((nint)device, Is.Not.EqualTo(nint.Zero));
 
@@ -49,18 +55,26 @@ public unsafe class OpenALLoopbackTests
             {
                 6 => 0x1504, // ALC_5POINT1_SOFT
                 8 => 0x1506, // ALC_7POINT1_SOFT
-                _ => 0x1501 // ALC_STEREO_SOFT
+                _ => 0x1501, // ALC_STEREO_SOFT
             };
             Assert.That(supportsFormat(device, SampleRate, channelsFormat, FloatSoft), Is.EqualTo(1));
-            context = new AudioContext(soft: true, device,
-            [
-                0x1007, SampleRate, // ALC_FREQUENCY
-                0x1990, channelsFormat, // ALC_FORMAT_CHANNELS_SOFT
-                0x1991, FloatSoft, // ALC_FORMAT_TYPE_SOFT
-                0x1992, 0, // ALC_HRTF_SOFT: disable headphone processing
-                0x199A, 0, // ALC_OUTPUT_LIMITER_SOFT: measure unmodified gains
-                0
-            ]);
+            context = new AudioContext(
+                soft: true,
+                device,
+                [
+                    0x1007,
+                    SampleRate, // ALC_FREQUENCY
+                    0x1990,
+                    channelsFormat, // ALC_FORMAT_CHANNELS_SOFT
+                    0x1991,
+                    FloatSoft, // ALC_FORMAT_TYPE_SOFT
+                    0x1992,
+                    0, // ALC_HRTF_SOFT: disable headphone processing
+                    0x199A,
+                    0, // ALC_OUTPUT_LIMITER_SOFT: measure unmodified gains
+                    0,
+                ]
+            );
 
             Assert.That(al.IsExtensionPresent("AL_SOFT_direct_channels"), Is.True);
             Assert.That(al.IsExtensionPresent("AL_SOFT_direct_channels_remix"), Is.True);
@@ -70,14 +84,21 @@ public unsafe class OpenALLoopbackTests
             context.VerifyError();
             TestContext.Out.WriteLine($"{deviceChannels}-channel loopback: ALC_OUTPUT_MODE_SOFT = 0x{outputMode:X}");
             AudioChannelLayout expectedDeviceLayout = AudioChannelLayout.GetDefault(deviceChannels);
-            Assert.That(AudioContext.GetDeviceLayout(outputMode, supportsMultichannel: true), Is.EqualTo(expectedDeviceLayout));
+            Assert.That(
+                AudioContext.GetDeviceLayout(outputMode, supportsMultichannel: true),
+                Is.EqualTo(expectedDeviceLayout)
+            );
             Assert.That(context.DeviceLayout, Is.EqualTo(expectedDeviceLayout));
 
             AudioChannelLayout project = AudioChannelLayout.GetDefault(projectChannels);
             var (outputLayout, matrix) = AudioPlaybackOutput.Create(project, context.DeviceLayout);
-            using var audio = AudioTestBuffers.CreateBuffer(projectChannels, WarmupSamples + SampleRate,
-                (channel, sample) => ToneAmplitude * (float)Math.Sin(2 * Math.PI * s_frequencies[channel] * sample / SampleRate),
-                SampleRate);
+            using var audio = AudioTestBuffers.CreateBuffer(
+                projectChannels,
+                WarmupSamples + SampleRate,
+                (channel, sample) =>
+                    ToneAmplitude * (float)Math.Sin(2 * Math.PI * s_frequencies[channel] * sample / SampleRate),
+                SampleRate
+            );
             using AudioBuffer? converted = matrix?.Apply(audio);
 
             uint buffer = context.GenBuffer();
@@ -102,9 +123,8 @@ public unsafe class OpenALLoopbackTests
 
                 // OpenAL's 5.1 render order uses side speakers (mask 0x60F), while Beutl
                 // labels the last pair BL/BR. AL_FORMAT_51CHN16 maps that pair to SL/SR.
-                AudioChannelLayout renderLayout = deviceChannels == 6
-                    ? new AudioChannelLayout(6, (AudioSpeakers)0x60F)
-                    : expectedDeviceLayout;
+                AudioChannelLayout renderLayout =
+                    deviceChannels == 6 ? new AudioChannelLayout(6, (AudioSpeakers)0x60F) : expectedDeviceLayout;
                 using (Assert.EnterMultipleScope())
                 {
                     for (int input = 0; input < projectChannels; input++)
@@ -113,8 +133,11 @@ public unsafe class OpenALLoopbackTests
                         {
                             double gain = MeasureGain(rendered, deviceChannels, output, s_frequencies[input]);
                             double expected = ExpectedGain(project, renderLayout, input, output);
-                            Assert.That(gain, Is.EqualTo(expected).Within(0.002),
-                                $"{project.GetSpeaker(input)} -> {renderLayout.GetSpeaker(output)}");
+                            Assert.That(
+                                gain,
+                                Is.EqualTo(expected).Within(0.002),
+                                $"{project.GetSpeaker(input)} -> {renderLayout.GetSpeaker(output)}"
+                            );
                         }
                     }
                 }
@@ -160,7 +183,7 @@ public unsafe class OpenALLoopbackTests
                 (AudioSpeakers.FrontCenter, _) => Math.Sqrt(0.5),
                 (AudioSpeakers.BackLeft or AudioSpeakers.SideLeft, AudioSpeakers.FrontLeft) => Math.Sqrt(0.5),
                 (AudioSpeakers.BackRight or AudioSpeakers.SideRight, AudioSpeakers.FrontRight) => Math.Sqrt(0.5),
-                _ => 0 // Includes LFE, which Beutl deliberately drops when folding.
+                _ => 0, // Includes LFE, which Beutl deliberately drops when folding.
             };
         }
 
@@ -170,7 +193,7 @@ public unsafe class OpenALLoopbackTests
             {
                 AudioSpeakers.BackLeft => AudioSpeakers.SideLeft,
                 AudioSpeakers.BackRight => AudioSpeakers.SideRight,
-                _ => from
+                _ => from,
             };
         }
         return from == to ? 1 : 0;

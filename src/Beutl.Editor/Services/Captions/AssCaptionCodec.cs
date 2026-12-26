@@ -31,7 +31,8 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
             if (trimmedLine.StartsWith('[') && trimmedLine.EndsWith(']'))
             {
                 inEvents = trimmedLine.Equals("[Events]", StringComparison.OrdinalIgnoreCase);
-                inStyles = trimmedLine.Equals("[V4+ Styles]", StringComparison.OrdinalIgnoreCase)
+                inStyles =
+                    trimmedLine.Equals("[V4+ Styles]", StringComparison.OrdinalIgnoreCase)
                     || trimmedLine.Equals("[V4 Styles]", StringComparison.OrdinalIgnoreCase);
                 if (inStyles)
                     usesGeneratedStyleFormat = false;
@@ -51,9 +52,12 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
                 }
                 else if (TryGetDirective(directiveLine, "Style", out string styleDefinition))
                 {
-                    styleDefinitions.Add(new AssStyleDefinition(
-                        GetStyleDefinitionName(styleDefinition),
-                        usesGeneratedStyleFormat && IsGeneratedStyleDefinition(styleDefinition)));
+                    styleDefinitions.Add(
+                        new AssStyleDefinition(
+                            GetStyleDefinitionName(styleDefinition),
+                            usesGeneratedStyleFormat && IsGeneratedStyleDefinition(styleDefinition)
+                        )
+                    );
                 }
                 continue;
             }
@@ -88,45 +92,58 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
         string[] candidate = formatValue.Split(',').Select(field => field.Trim()).ToArray();
         if (!IsSupportedFormat(candidate))
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.InvalidStructure,
-                "ASS/SSA event format must contain Start, End, and a final Text field."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.InvalidStructure,
+                    "ASS/SSA event format must contain Start, End, and a final Text field."
+                )
+            );
             return null;
         }
 
         return candidate;
     }
 
-    private static CaptionCue? DecodeDialogue(
-        string dialogue, string[]? format, List<CaptionDiagnostic> errors)
+    private static CaptionCue? DecodeDialogue(string dialogue, string[]? format, List<CaptionDiagnostic> errors)
     {
         if (format is null)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.InvalidStructure,
-                "ASS/SSA Dialogue appears before a supported event Format line."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.InvalidStructure,
+                    "ASS/SSA Dialogue appears before a supported event Format line."
+                )
+            );
             return null;
         }
 
         string[] fields = dialogue.Split(',', format.Length, StringSplitOptions.None);
         if (fields.Length != format.Length)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.InvalidStructure,
-                "ASS/SSA Dialogue has fewer fields than its event Format line."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.InvalidStructure,
+                    "ASS/SSA Dialogue has fewer fields than its event Format line."
+                )
+            );
             return null;
         }
 
         int startIndex = FindField(format, "Start");
         int endIndex = FindField(format, "End");
         int textIndex = FindField(format, "Text");
-        if (!CaptionCodecUtilities.TryParseAssTime(fields[startIndex], out TimeSpan start)
+        if (
+            !CaptionCodecUtilities.TryParseAssTime(fields[startIndex], out TimeSpan start)
             || !CaptionCodecUtilities.TryParseAssTime(fields[endIndex], out TimeSpan end)
-            || end <= start)
+            || end <= start
+        )
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.InvalidTiming,
-                "ASS/SSA timing must use H:MM:SS.cc and have an end after its start."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.InvalidTiming,
+                    "ASS/SSA timing must use H:MM:SS.cc and have an end after its start."
+                )
+            );
             return null;
         }
 
@@ -137,37 +154,34 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
         string? style = styleIndex >= 0 ? EmptyToNull(fields[styleIndex].Trim()) : null;
         string effect = effectIndex >= 0 ? fields[effectIndex].Trim() : string.Empty;
         string? language = DecodeLanguage(effect);
-        bool hasImplicitStyle = string.Equals(
-            style,
-            "Default",
-            StringComparison.OrdinalIgnoreCase) && HasEffect(effect, ImplicitStyleEffect);
+        bool hasImplicitStyle =
+            string.Equals(style, "Default", StringComparison.OrdinalIgnoreCase)
+            && HasEffect(effect, ImplicitStyleEffect);
 
-        CaptionMetadata metadata = style is null || hasImplicitStyle
-            ? CaptionMetadata.Empty
-            : CaptionMetadata.Empty.Set(CaptionMetadataKeys.AssStyle, style);
+        CaptionMetadata metadata =
+            style is null || hasImplicitStyle
+                ? CaptionMetadata.Empty
+                : CaptionMetadata.Empty.Set(CaptionMetadataKeys.AssStyle, style);
         string text = DecodeText(fields[textIndex], out bool discardedOverrideBlock);
         if (discardedOverrideBlock)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.UnsupportedMarkup,
-                "ASS/SSA override blocks cannot be represented and were removed from the cue text."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.UnsupportedMarkup,
+                    "ASS/SSA override blocks cannot be represented and were removed from the cue text."
+                )
+            );
         }
-        return new CaptionCue(
-            start,
-            end,
-            text,
-            speaker,
-            language,
-            metadata);
+        return new CaptionCue(start, end, text, speaker, language, metadata);
     }
 
     private static void AddRemovedStyleDiagnostics(
-        List<CaptionCue> cues, List<AssStyleDefinition> styleDefinitions, List<CaptionDiagnostic> errors)
+        List<CaptionCue> cues,
+        List<AssStyleDefinition> styleDefinitions,
+        List<CaptionDiagnostic> errors
+    )
     {
-        var regeneratedStyleNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "Default",
-        };
+        var regeneratedStyleNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Default" };
         foreach (CaptionCue cue in cues)
         {
             if (cue.Metadata.GetValueOrDefault(CaptionMetadataKeys.AssStyle) is { } style)
@@ -177,9 +191,12 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
         {
             if (!definition.HasGeneratedValues || !regeneratedStyleNames.Contains(definition.Name))
             {
-                errors.Add(new CaptionDiagnostic(
-                    CaptionDiagnosticKinds.UnsupportedMarkup,
-                    "ASS/SSA custom style definitions cannot be represented and were removed."));
+                errors.Add(
+                    new CaptionDiagnostic(
+                        CaptionDiagnosticKinds.UnsupportedMarkup,
+                        "ASS/SSA custom style definitions cannot be represented and were removed."
+                    )
+                );
             }
         }
     }
@@ -188,15 +205,21 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
     {
         if (!foundEvents)
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.InvalidHeader,
-                "An ASS/SSA document must contain an [Events] section."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.InvalidHeader,
+                    "An ASS/SSA document must contain an [Events] section."
+                )
+            );
         }
         else if (format is null && !errors.Any(error => error.Kind == CaptionDiagnosticKinds.InvalidStructure))
         {
-            errors.Add(new CaptionDiagnostic(
-                CaptionDiagnosticKinds.InvalidStructure,
-                "The ASS/SSA [Events] section must contain a supported Format line."));
+            errors.Add(
+                new CaptionDiagnostic(
+                    CaptionDiagnosticKinds.InvalidStructure,
+                    "The ASS/SSA [Events] section must contain a supported Format line."
+                )
+            );
         }
     }
 
@@ -217,13 +240,12 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
             {
                 throw new CaptionExportException(
                     i,
-                    "ASS/SSA cannot safely represent literal braces because they delimit override blocks.");
+                    "ASS/SSA cannot safely represent literal braces because they delimit override blocks."
+                );
             }
             if (ContainsLegacyFormattingTag(cue.Text))
             {
-                throw new CaptionExportException(
-                    i,
-                    "ASS/SSA cannot safely represent literal legacy formatting tags.");
+                throw new CaptionExportException(i, "ASS/SSA cannot safely represent literal legacy formatting tags.");
             }
 
             if (!string.IsNullOrEmpty(style) && seenStyles.Add(style))
@@ -249,10 +271,7 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
         for (int i = 0; i < document.Count; i++)
         {
             CaptionCue cue = document[i];
-            (TimeSpan start, TimeSpan end) = CaptionCodecUtilities.QuantizeCue(
-                cue,
-                i,
-                TimeSpan.TicksPerSecond / 100);
+            (TimeSpan start, TimeSpan end) = CaptionCodecUtilities.QuantizeCue(cue, i, TimeSpan.TicksPerSecond / 100);
             string? explicitStyle = cue.Metadata.GetValueOrDefault(CaptionMetadataKeys.AssStyle);
             string style = explicitStyle ?? "Default";
             string effect = EncodeEffect(cue.Language, implicitStyle: explicitStyle is null);
@@ -331,16 +350,13 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
     private static bool IsGeneratedStyleDefinition(string value)
     {
         int separator = value.IndexOf(',');
-        return separator > 0
-            && value.AsSpan(separator).Equals(GeneratedStyleSuffix, StringComparison.Ordinal);
+        return separator > 0 && value.AsSpan(separator).Equals(GeneratedStyleSuffix, StringComparison.Ordinal);
     }
 
     private static bool IsGeneratedStyleFormat(string value)
     {
         string[] fields = value.Split(',').Select(field => field.Trim()).ToArray();
-        string[] generatedFields = GeneratedStyleFormat.Split(',')
-            .Select(field => field.Trim())
-            .ToArray();
+        string[] generatedFields = GeneratedStyleFormat.Split(',').Select(field => field.Trim()).ToArray();
         return fields.SequenceEqual(generatedFields, StringComparer.OrdinalIgnoreCase);
     }
 
@@ -378,9 +394,11 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
 
     private static bool TryGetDirective(string line, string name, out string value)
     {
-        if (line.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+        if (
+            line.StartsWith(name, StringComparison.OrdinalIgnoreCase)
             && line.Length > name.Length
-            && line[name.Length] == ':')
+            && line[name.Length] == ':'
+        )
         {
             value = line[(name.Length + 1)..].TrimStart();
             return true;
@@ -390,14 +408,14 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
         return false;
     }
 
-    private static bool IsSupportedFormat(string[] fields)
-        => fields.Length > 0
-           && fields[^1].Equals("Text", StringComparison.OrdinalIgnoreCase)
-           && FindField(fields, "Start") >= 0
-           && FindField(fields, "End") >= 0;
+    private static bool IsSupportedFormat(string[] fields) =>
+        fields.Length > 0
+        && fields[^1].Equals("Text", StringComparison.OrdinalIgnoreCase)
+        && FindField(fields, "Start") >= 0
+        && FindField(fields, "End") >= 0;
 
-    private static int FindField(string[] fields, string name)
-        => Array.FindIndex(fields, field => field.Equals(name, StringComparison.OrdinalIgnoreCase));
+    private static int FindField(string[] fields, string name) =>
+        Array.FindIndex(fields, field => field.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private static int FindOptionalField(string[] fields, params string[] names)
     {
@@ -431,20 +449,17 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
         return null;
     }
 
-    private static bool HasEffect(string effect, string expected)
-        => effect.Split(';', StringSplitOptions.RemoveEmptyEntries)
+    private static bool HasEffect(string effect, string expected) =>
+        effect
+            .Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Any(value => value.Equals(expected, StringComparison.OrdinalIgnoreCase));
 
     private static string EncodeEffect(string? language, bool implicitStyle)
     {
-        string languageEffect = language is null
-            ? string.Empty
-            : LanguageEffectPrefix + Uri.EscapeDataString(language);
+        string languageEffect = language is null ? string.Empty : LanguageEffectPrefix + Uri.EscapeDataString(language);
         if (!implicitStyle)
             return languageEffect;
-        return languageEffect.Length == 0
-            ? ImplicitStyleEffect
-            : languageEffect + ';' + ImplicitStyleEffect;
+        return languageEffect.Length == 0 ? ImplicitStyleEffect : languageEffect + ';' + ImplicitStyleEffect;
     }
 
     private static void EnsureAssField(string? value, int cueIndex, string fieldName)
@@ -453,14 +468,16 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
         {
             throw new CaptionExportException(
                 cueIndex,
-                $"ASS/SSA cue {fieldName} cannot have leading or trailing whitespace.");
+                $"ASS/SSA cue {fieldName} cannot have leading or trailing whitespace."
+            );
         }
 
         if (value?.IndexOfAny(',', '\r', '\n') >= 0)
         {
             throw new CaptionExportException(
                 cueIndex,
-                $"ASS/SSA cue {fieldName} cannot contain commas or line breaks.");
+                $"ASS/SSA cue {fieldName} cannot contain commas or line breaks."
+            );
         }
     }
 
@@ -470,9 +487,9 @@ public sealed class AssCaptionCodec : ICaptionDecoder, ICaptionEncoder
         if (!tag.IsEmpty && tag[0] == '/')
             tag = tag[1..];
         return tag.Equals("b", StringComparison.OrdinalIgnoreCase)
-               || tag.Equals("i", StringComparison.OrdinalIgnoreCase)
-               || tag.Equals("u", StringComparison.OrdinalIgnoreCase)
-               || tag.Equals("s", StringComparison.OrdinalIgnoreCase);
+            || tag.Equals("i", StringComparison.OrdinalIgnoreCase)
+            || tag.Equals("u", StringComparison.OrdinalIgnoreCase)
+            || tag.Equals("s", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool ContainsLegacyFormattingTag(string value)

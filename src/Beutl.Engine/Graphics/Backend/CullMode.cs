@@ -18,5 +18,5 @@ public enum CullMode
     /// <summary>
     /// Cull back-facing triangles.
     /// </summary>
-    Back = 2
+    Back = 2,
 }

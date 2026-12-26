@@ -20,7 +20,8 @@ public readonly record struct SpecializationConstant
         ShaderStage stages,
         ulong valueBits,
         byte sizeInBytes,
-        bool isFloatingPoint = false)
+        bool isFloatingPoint = false
+    )
     {
         ConstantId = constantId;
         Stages = stages;
@@ -47,49 +48,50 @@ public readonly record struct SpecializationConstant
     /// <summary>
     /// Creates a 32-bit Boolean specialization constant.
     /// </summary>
-    public static SpecializationConstant Create(uint constantId, bool value, ShaderStage stages)
-        => new(constantId, stages, value ? 1u : 0u, sizeof(uint));
+    public static SpecializationConstant Create(uint constantId, bool value, ShaderStage stages) =>
+        new(constantId, stages, value ? 1u : 0u, sizeof(uint));
 
     /// <summary>
     /// Creates a signed 32-bit integer specialization constant.
     /// </summary>
-    public static SpecializationConstant Create(uint constantId, int value, ShaderStage stages)
-        => new(constantId, stages, unchecked((uint)value), sizeof(int));
+    public static SpecializationConstant Create(uint constantId, int value, ShaderStage stages) =>
+        new(constantId, stages, unchecked((uint)value), sizeof(int));
 
     /// <summary>
     /// Creates an unsigned 32-bit integer specialization constant.
     /// </summary>
-    public static SpecializationConstant Create(uint constantId, uint value, ShaderStage stages)
-        => new(constantId, stages, value, sizeof(uint));
+    public static SpecializationConstant Create(uint constantId, uint value, ShaderStage stages) =>
+        new(constantId, stages, value, sizeof(uint));
 
     /// <summary>
     /// Creates a 32-bit floating-point specialization constant.
     /// </summary>
-    public static SpecializationConstant Create(uint constantId, float value, ShaderStage stages)
-        => new(constantId, stages, BitConverter.SingleToUInt32Bits(value), sizeof(float), isFloatingPoint: true);
+    public static SpecializationConstant Create(uint constantId, float value, ShaderStage stages) =>
+        new(constantId, stages, BitConverter.SingleToUInt32Bits(value), sizeof(float), isFloatingPoint: true);
 
     /// <summary>
     /// Creates a signed 64-bit integer specialization constant.
     /// </summary>
-    public static SpecializationConstant Create(uint constantId, long value, ShaderStage stages)
-        => new(constantId, stages, unchecked((ulong)value), sizeof(long));
+    public static SpecializationConstant Create(uint constantId, long value, ShaderStage stages) =>
+        new(constantId, stages, unchecked((ulong)value), sizeof(long));
 
     /// <summary>
     /// Creates an unsigned 64-bit integer specialization constant.
     /// </summary>
-    public static SpecializationConstant Create(uint constantId, ulong value, ShaderStage stages)
-        => new(constantId, stages, value, sizeof(ulong));
+    public static SpecializationConstant Create(uint constantId, ulong value, ShaderStage stages) =>
+        new(constantId, stages, value, sizeof(ulong));
 
     /// <summary>
     /// Creates a 64-bit floating-point specialization constant.
     /// </summary>
-    public static SpecializationConstant Create(uint constantId, double value, ShaderStage stages)
-        => new(
+    public static SpecializationConstant Create(uint constantId, double value, ShaderStage stages) =>
+        new(
             constantId,
             stages,
             unchecked((ulong)BitConverter.DoubleToInt64Bits(value)),
             sizeof(double),
-            isFloatingPoint: true);
+            isFloatingPoint: true
+        );
 
     /// <summary>Whether specializing with this value needs the device's 64-bit integer shader feature.</summary>
     internal bool RequiresShaderInt64 => _sizeInBytes == sizeof(ulong) && !_isFloatingPoint;
@@ -106,7 +108,10 @@ public readonly record struct SpecializationConstant
     {
         if (destination.Length < _sizeInBytes)
         {
-            throw new ArgumentException("The destination is too small for the specialization value.", nameof(destination));
+            throw new ArgumentException(
+                "The destination is too small for the specialization value.",
+                nameof(destination)
+            );
         }
 
         if (_sizeInBytes == sizeof(uint))
@@ -125,7 +130,9 @@ public readonly record struct SpecializationConstant
 
     internal static ImmutableArray<SpecializationConstant> Validate(
         ImmutableArray<SpecializationConstant> constants,
-        string parameterName, ShaderStage supportedStages = ShaderStage.Vertex | ShaderStage.Fragment)
+        string parameterName,
+        ShaderStage supportedStages = ShaderStage.Vertex | ShaderStage.Fragment
+    )
     {
         if (constants.IsDefaultOrEmpty)
             return [];
@@ -138,19 +145,29 @@ public readonly record struct SpecializationConstant
             {
                 throw new ArgumentException(
                     $"Specialization constant {constant.ConstantId} has an invalid scalar size.",
-                    parameterName);
+                    parameterName
+                );
             }
 
-            if (constant.Stages == ShaderStage.None
-                || (constant.Stages & ~supportedStages) != ShaderStage.None)
+            if (constant.Stages == ShaderStage.None || (constant.Stages & ~supportedStages) != ShaderStage.None)
             {
                 throw new ArgumentException(
                     $"Specialization constant {constant.ConstantId} targets a stage not present in the program.",
-                    parameterName);
+                    parameterName
+                );
             }
 
-            foreach (ShaderStage stage in new[] { ShaderStage.Vertex, ShaderStage.Fragment, ShaderStage.Compute, ShaderStage.Geometry,
-                         ShaderStage.TessellationControl, ShaderStage.TessellationEvaluation })
+            foreach (
+                ShaderStage stage in new[]
+                {
+                    ShaderStage.Vertex,
+                    ShaderStage.Fragment,
+                    ShaderStage.Compute,
+                    ShaderStage.Geometry,
+                    ShaderStage.TessellationControl,
+                    ShaderStage.TessellationEvaluation,
+                }
+            )
             {
                 if ((constant.Stages & stage) != stage)
                     continue;
@@ -159,7 +176,8 @@ public readonly record struct SpecializationConstant
                 {
                     throw new ArgumentException(
                         $"Specialization constant {constant.ConstantId} is specified more than once for the {stage} stage.",
-                        parameterName);
+                        parameterName
+                    );
                 }
             }
         }

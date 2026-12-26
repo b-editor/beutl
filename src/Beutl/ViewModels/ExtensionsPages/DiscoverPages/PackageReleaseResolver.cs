@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Concurrency;
-
 using Beutl.Api.Objects;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
@@ -11,13 +10,14 @@ internal static class PackageReleaseResolver
     public static IObservable<PackageIdentity?> ObserveWhenReleasesReady(
         IObservable<PackageIdentity?> installedPackages,
         IObservable<bool> releasesReady,
-        IScheduler stateScheduler)
+        IScheduler stateScheduler
+    )
     {
         return installedPackages
             .ObserveOn(stateScheduler)
-            .CombineLatest(
-                releasesReady.ObserveOn(stateScheduler),
-                (installedPackage, isReady) => (InstalledPackage: installedPackage, IsReady: isReady))
+            .CombineLatest(releasesReady.ObserveOn(stateScheduler), (installedPackage, isReady) =>
+                (InstalledPackage: installedPackage, IsReady: isReady)
+            )
             .Where(x => x.IsReady)
             .Select(x => x.InstalledPackage);
     }
@@ -28,19 +28,13 @@ internal static class PackageReleaseResolver
         Func<Release?> getSelectedRelease,
         Func<IEnumerable<Release>> getAllReleases,
         Func<string, Task<Release>> getReleaseAsync,
-        Action<Exception> onError)
+        Action<Exception> onError
+    )
     {
         return requests
             .ObserveOn(stateScheduler)
-            .Select(id => CaptureState(
-                id,
-                getSelectedRelease,
-                getAllReleases,
-                onError))
-            .Select(request => Observable.FromAsync(() => ResolveAsync(
-                request,
-                getReleaseAsync,
-                onError)))
+            .Select(id => CaptureState(id, getSelectedRelease, getAllReleases, onError))
+            .Select(request => Observable.FromAsync(() => ResolveAsync(request, getReleaseAsync, onError)))
             .Switch()
             .ObserveOn(stateScheduler);
     }
@@ -49,14 +43,12 @@ internal static class PackageReleaseResolver
         PackageIdentity? id,
         Func<Release?> getSelectedRelease,
         Func<IEnumerable<Release>> getAllReleases,
-        Action<Exception> onError)
+        Action<Exception> onError
+    )
     {
         try
         {
-            return new ResolutionRequest(
-                id,
-                getSelectedRelease(),
-                [.. getAllReleases()]);
+            return new ResolutionRequest(id, getSelectedRelease(), [.. getAllReleases()]);
         }
         catch (Exception ex)
         {
@@ -68,7 +60,8 @@ internal static class PackageReleaseResolver
     private static async Task<Release?> ResolveAsync(
         ResolutionRequest request,
         Func<string, Task<Release>> getReleaseAsync,
-        Action<Exception> onError)
+        Action<Exception> onError
+    )
     {
         try
         {
@@ -103,5 +96,6 @@ internal static class PackageReleaseResolver
     private sealed record ResolutionRequest(
         PackageIdentity? InstalledPackage,
         Release? SelectedRelease,
-        Release[] AllReleases);
+        Release[] AllReleases
+    );
 }

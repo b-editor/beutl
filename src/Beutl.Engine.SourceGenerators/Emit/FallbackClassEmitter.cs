@@ -1,8 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Text;
-
 using Beutl.Engine.SourceGenerators.Analysis;
-
 using Microsoft.CodeAnalysis;
 
 namespace Beutl.Engine.SourceGenerators.Emit;
@@ -62,7 +60,9 @@ public static class FallbackClassEmitter
 
     private static void EmitTryGetTypeName(StringBuilder sb, string indent)
     {
-        sb.AppendLine($"{indent}public bool TryGetTypeName([global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? result)");
+        sb.AppendLine(
+            $"{indent}public bool TryGetTypeName([global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? result)"
+        );
         sb.AppendLine($"{indent}{{");
         sb.AppendLine($"{indent}    result = null;");
         sb.AppendLine($"{indent}    return Json?.TryGetDiscriminator(out result) == true;");
@@ -106,7 +106,11 @@ public static class FallbackClassEmitter
         sb.AppendLine($"{indent}}}");
     }
 
-    private static void EmitResourceAbstractMethods(StringBuilder sb, string indent, ImmutableArray<AbstractMethodInfo> methods)
+    private static void EmitResourceAbstractMethods(
+        StringBuilder sb,
+        string indent,
+        ImmutableArray<AbstractMethodInfo> methods
+    )
     {
         sb.AppendLine($"{indent}public partial class Resource");
         sb.AppendLine($"{indent}{{");
@@ -135,10 +139,12 @@ public static class FallbackClassEmitter
     {
         // Check if this is a nested type named "Resource" whose containing type
         // is an ancestor of the method's declaring type
-        if (paramType is INamedTypeSymbol namedType
+        if (
+            paramType is INamedTypeSymbol namedType
             && namedType.Name == "Resource"
             && namedType.ContainingType is INamedTypeSymbol resourceOwner
-            && !SymbolEqualityComparer.Default.Equals(resourceOwner, methodContainingType))
+            && !SymbolEqualityComparer.Default.Equals(resourceOwner, methodContainingType)
+        )
         {
             // Verify resourceOwner is an ancestor of methodContainingType
             if (TypeAnalysisHelpers.InheritsFrom(methodContainingType, resourceOwner))

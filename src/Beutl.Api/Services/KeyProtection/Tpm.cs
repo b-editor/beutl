@@ -40,7 +40,9 @@ internal sealed partial class Tpm : IKeyChip
     public ECDsa Open(byte[] key)
     {
         using SafeNCryptProviderHandle provider = OpenProvider();
-        ThrowIfFailed(NCryptImportKey(provider, 0, BlobType, 0, out SafeNCryptKeyHandle handle, key, key.Length, SilentFlag));
+        ThrowIfFailed(
+            NCryptImportKey(provider, 0, BlobType, 0, out SafeNCryptKeyHandle handle, key, key.Length, SilentFlag)
+        );
         using (handle)
         using (CngKey cngKey = CngKey.Open(handle, CngKeyHandleOpenOptions.None))
         {
@@ -65,17 +67,38 @@ internal sealed partial class Tpm : IKeyChip
 
     [LibraryImport("ncrypt.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int NCryptCreatePersistedKey(
-        SafeNCryptProviderHandle provider, out SafeNCryptKeyHandle key, string algorithm, string? name, int legacyKeySpec, int flags);
+        SafeNCryptProviderHandle provider,
+        out SafeNCryptKeyHandle key,
+        string algorithm,
+        string? name,
+        int legacyKeySpec,
+        int flags
+    );
 
     [LibraryImport("ncrypt.dll")]
     private static partial int NCryptFinalizeKey(SafeNCryptKeyHandle key, int flags);
 
     [LibraryImport("ncrypt.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int NCryptExportKey(
-        SafeNCryptKeyHandle key, nint exportKey, string blobType, nint parameters, byte[]? output, int length, out int size, int flags);
+        SafeNCryptKeyHandle key,
+        nint exportKey,
+        string blobType,
+        nint parameters,
+        byte[]? output,
+        int length,
+        out int size,
+        int flags
+    );
 
     [LibraryImport("ncrypt.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int NCryptImportKey(
-        SafeNCryptProviderHandle provider, nint importKey, string blobType, nint parameters, out SafeNCryptKeyHandle key,
-        byte[] data, int length, int flags);
+        SafeNCryptProviderHandle provider,
+        nint importKey,
+        string blobType,
+        nint parameters,
+        out SafeNCryptKeyHandle key,
+        byte[] data,
+        int length,
+        int flags
+    );
 }

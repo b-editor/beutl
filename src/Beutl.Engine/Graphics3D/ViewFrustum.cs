@@ -42,7 +42,8 @@ internal readonly struct ViewFrustum
             var local = new Vector3(
                 (i & 1) == 0 ? localBox.Min.X : localBox.Max.X,
                 (i & 2) == 0 ? localBox.Min.Y : localBox.Max.Y,
-                (i & 4) == 0 ? localBox.Min.Z : localBox.Max.Z);
+                (i & 4) == 0 ? localBox.Min.Z : localBox.Max.Z
+            );
             Vector3 transformed = Vector3.Transform(local, world);
             if (!float.IsFinite(transformed.X) || !float.IsFinite(transformed.Y) || !float.IsFinite(transformed.Z))
                 return true;

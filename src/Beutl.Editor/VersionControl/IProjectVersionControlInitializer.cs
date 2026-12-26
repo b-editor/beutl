@@ -4,9 +4,7 @@ internal interface IProjectVersionControlInitializer
 {
     Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken);
 
-    Task<bool> InitializeCurrentProjectAsync(
-        Project expectedProject,
-        CancellationToken cancellationToken);
+    Task<bool> InitializeCurrentProjectAsync(Project expectedProject, CancellationToken cancellationToken);
 
     /// <summary>
     /// Starts creating a project that is tracked from its first version, so the project opens only after

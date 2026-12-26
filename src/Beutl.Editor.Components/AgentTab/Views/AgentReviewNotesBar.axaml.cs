@@ -18,12 +18,20 @@ internal sealed partial class AgentReviewNotesBar : UserControl
         NoteRows.PropertyChanged += (_, e) =>
         {
             // A new note comes into sight.
-            if (e.Property == ItemsControl.ItemCountProperty && e is { OldValue: int previous, NewValue: int count } && count > previous)
-                Dispatcher.UIThread.Post(() => NoteRows.ContainerFromIndex(count - 1)?.BringIntoView(), DispatcherPriority.Loaded);
+            if (
+                e.Property == ItemsControl.ItemCountProperty
+                && e is { OldValue: int previous, NewValue: int count }
+                && count > previous
+            )
+                Dispatcher.UIThread.Post(
+                    () => NoteRows.ContainerFromIndex(count - 1)?.BringIntoView(),
+                    DispatcherPriority.Loaded
+                );
         };
     }
 
-    private static AgentReviewNoteItem? ItemOf(object? sender) => (sender as Control)?.DataContext as AgentReviewNoteItem;
+    private static AgentReviewNoteItem? ItemOf(object? sender) =>
+        (sender as Control)?.DataContext as AgentReviewNoteItem;
 
     private async void OnGoToNote(object? sender, RoutedEventArgs e)
     {
@@ -42,12 +50,18 @@ internal sealed partial class AgentReviewNotesBar : UserControl
         if (ItemOf(sender) is not { } item)
             return;
         item.BeginEdit();
-        Dispatcher.UIThread.Post(() =>
-        {
-            var box = NoteRows.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => ReferenceEquals(box.DataContext, item));
-            box?.Focus();
-            box?.SelectAll();
-        }, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                var box = NoteRows
+                    .GetVisualDescendants()
+                    .OfType<TextBox>()
+                    .FirstOrDefault(box => ReferenceEquals(box.DataContext, item));
+                box?.Focus();
+                box?.SelectAll();
+            },
+            DispatcherPriority.Loaded
+        );
     }
 
     private void OnEditKeyDown(object? sender, KeyEventArgs e)

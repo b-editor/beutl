@@ -53,7 +53,8 @@ public sealed class Scene3DGoldenTests
                 "Beutl.Graphics3DTests",
                 "Golden",
                 "Images",
-                sceneName + ".png");
+                sceneName + ".png"
+            );
             GoldenImage.SavePng(sourcePath, actual);
             Assert.Pass($"Wrote {sourcePath}. Review the generated picture and commit it with the change.");
         }
@@ -64,8 +65,9 @@ public sealed class Scene3DGoldenTests
             string actualPath = WriteActualAttachment(sceneName, actual);
             Assert.Fail(
                 $"Golden image '{sceneName}' is missing at '{expectedPath}' on device '{deviceName}'. "
-                + $"The rendered picture was written to {actualPath}.\n"
-                + $"If this scene is new or intended, regenerate and commit it with:\n  {UpdateCommand}");
+                    + $"The rendered picture was written to {actualPath}.\n"
+                    + $"If this scene is new or intended, regenerate and commit it with:\n  {UpdateCommand}"
+            );
         }
 
         LinearImage expected = GoldenImage.LoadPng(expectedPath);
@@ -74,13 +76,17 @@ public sealed class Scene3DGoldenTests
             string actualPath = WriteActualAttachment(sceneName, actual);
             Assert.Fail(
                 $"Golden image '{sceneName}' has size {expected.Width}x{expected.Height}, but the scene rendered "
-                + $"{actual.Width}x{actual.Height} on device '{deviceName}'. The rendered picture was written to {actualPath}.\n"
-                + $"If the size change is intended, regenerate and commit it with:\n  {UpdateCommand}");
+                    + $"{actual.Width}x{actual.Height} on device '{deviceName}'. The rendered picture was written to {actualPath}.\n"
+                    + $"If the size change is intended, regenerate and commit it with:\n  {UpdateCommand}"
+            );
         }
 
         GoldenComparison comparison = GoldenImage.Compare(expected, actual);
-        TestContext.WriteLine(FormattableString.Invariant(
-            $"{sceneName}: MeanError={comparison.MeanError:F6} (limit {GoldenImage.MaxMeanError:F4}), OutlierRatio={comparison.OutlierRatio:F6} (limit {GoldenImage.MaxOutlierRatio:F4}), MaxDifference={comparison.MaxDifference:F6} at ({comparison.MaxX},{comparison.MaxY}), Device={deviceName}"));
+        TestContext.WriteLine(
+            FormattableString.Invariant(
+                $"{sceneName}: MeanError={comparison.MeanError:F6} (limit {GoldenImage.MaxMeanError:F4}), OutlierRatio={comparison.OutlierRatio:F6} (limit {GoldenImage.MaxOutlierRatio:F4}), MaxDifference={comparison.MaxDifference:F6} at ({comparison.MaxX},{comparison.MaxY}), Device={deviceName}"
+            )
+        );
         if (comparison.Passes)
             return;
 
@@ -92,35 +98,42 @@ public sealed class Scene3DGoldenTests
         GoldenImage.SavePng(differenceImagePath, GoldenImage.CreateDifferenceImage(expected, actual));
         TestContext.AddTestAttachment(actualImagePath, $"{sceneName} actual");
         TestContext.AddTestAttachment(differenceImagePath, $"{sceneName} difference x8");
-        Assert.Fail(FormattableString.Invariant($"""
-            Golden image mismatch for scene '{sceneName}' on device '{deviceName}'.
-            MeanError = {comparison.MeanError:F6} (limit {GoldenImage.MaxMeanError:F4})
-            OutlierRatio = {comparison.OutlierRatio:F6} ({comparison.OutlierCount} of {comparison.PixelCount} pixels above {GoldenImage.OutlierThreshold:F3}; limit {GoldenImage.MaxOutlierRatio:F4})
-            Largest difference = {comparison.MaxDifference:F6} at pixel ({comparison.MaxX}, {comparison.MaxY}), channel {ChannelName(comparison.MaxChannel)}
-            Outlier bounding box = {comparison.OutlierBounds}
-            Failed limits: {comparison.FailureReasons()}
-            Actual image: {actualImagePath}
-            Difference image (absolute difference x8): {differenceImagePath}
-            If the change is intended, regenerate and commit the new picture with:
-              {UpdateCommand}
-            """));
+        Assert.Fail(
+            FormattableString.Invariant(
+                $"""
+                Golden image mismatch for scene '{sceneName}' on device '{deviceName}'.
+                MeanError = {comparison.MeanError:F6} (limit {GoldenImage.MaxMeanError:F4})
+                OutlierRatio = {comparison.OutlierRatio:F6} ({comparison.OutlierCount} of {comparison.PixelCount} pixels above {GoldenImage.OutlierThreshold:F3}; limit {GoldenImage.MaxOutlierRatio:F4})
+                Largest difference = {comparison.MaxDifference:F6} at pixel ({comparison.MaxX}, {comparison.MaxY}), channel {ChannelName(
+                    comparison.MaxChannel
+                )}
+                Outlier bounding box = {comparison.OutlierBounds}
+                Failed limits: {comparison.FailureReasons()}
+                Actual image: {actualImagePath}
+                Difference image (absolute difference x8): {differenceImagePath}
+                If the change is intended, regenerate and commit the new picture with:
+                  {UpdateCommand}
+                """
+            )
+        );
     }
 
-    private static Scene3D CreateScene(string sceneName) => sceneName switch
-    {
-        "pbr-materials" => CreatePbrMaterialsScene(),
-        "directional-shadow" => CreateShadowScene(CreateDirectionalShadowLight()),
-        "point-shadow" => CreateShadowScene(CreatePointShadowLight()),
-        "spot-shadow" => CreateShadowScene(CreateSpotShadowLight()),
-        "skybox" => CreateSkyboxScene(),
-        "environment-lighting" => CreateEnvironmentLightingScene(),
-        "transparency" => CreateTransparencyScene(),
-        "primitives" => CreatePrimitivesScene(AntiAliasingMode.Msaa4x),
-        "extrusion" => CreateExtrusionScene(),
-        "primitives-no-msaa" => CreatePrimitivesScene(AntiAliasingMode.Off),
-        "depth-of-field" => CreateDepthOfFieldScene(),
-        _ => throw new ArgumentOutOfRangeException(nameof(sceneName), sceneName, "Unknown golden scene."),
-    };
+    private static Scene3D CreateScene(string sceneName) =>
+        sceneName switch
+        {
+            "pbr-materials" => CreatePbrMaterialsScene(),
+            "directional-shadow" => CreateShadowScene(CreateDirectionalShadowLight()),
+            "point-shadow" => CreateShadowScene(CreatePointShadowLight()),
+            "spot-shadow" => CreateShadowScene(CreateSpotShadowLight()),
+            "skybox" => CreateSkyboxScene(),
+            "environment-lighting" => CreateEnvironmentLightingScene(),
+            "transparency" => CreateTransparencyScene(),
+            "primitives" => CreatePrimitivesScene(AntiAliasingMode.Msaa4x),
+            "extrusion" => CreateExtrusionScene(),
+            "primitives-no-msaa" => CreatePrimitivesScene(AntiAliasingMode.Off),
+            "depth-of-field" => CreateDepthOfFieldScene(),
+            _ => throw new ArgumentOutOfRangeException(nameof(sceneName), sceneName, "Unknown golden scene."),
+        };
 
     private static (LinearImage Image, string DeviceName) RenderScene(Scene3D scene)
     {
@@ -133,14 +146,17 @@ public sealed class Scene3DGoldenTests
             resource.Reconcile(scene, context, ref changed);
             node.Update(resource);
             var size = new PixelSize((int)resource.RenderWidth, (int)resource.RenderHeight);
-            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(0, 0, size.Width, size.Height),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
+            using var renderer = new RenderNodeRenderer(
+                node,
+                new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, size.Width, size.Height),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                }
+            );
             using RenderNodeRasterization raster = renderer.Rasterize();
             Bitmap? bitmap = raster.Bitmap;
             Assert.That(bitmap, Is.Not.Null, "Rasterization produced no bitmap.");
@@ -176,7 +192,8 @@ public sealed class Scene3DGoldenTests
         Color background,
         float ambientIntensity,
         Color? ambientColor = null,
-        AntiAliasingMode antiAliasing = AntiAliasingMode.Msaa4x)
+        AntiAliasingMode antiAliasing = AntiAliasingMode.Msaa4x
+    )
     {
         return new Scene3D
         {
@@ -228,28 +245,29 @@ public sealed class Scene3DGoldenTests
                     Segments = { Value = 32 },
                     Rings = { Value = 16 },
                     Position = { Value = new Vector3((column - 1) * 210f, row == 0 ? -105f : 105f, 0f) },
-                    Material =
-                    {
-                        Value = Pbr(205, 120, 90, roughnesses[column], metallic),
-                    },
+                    Material = { Value = Pbr(205, 120, 90, roughnesses[column], metallic) },
                 };
                 scene.Objects.Add(sphere);
             }
         }
 
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.8f, 0.65f)) },
-            Color = { Value = Color.FromRgb(255, 250, 242) },
-            Intensity = { Value = 0.75f },
-        });
-        scene.Lights.Add(new PointLight3D
-        {
-            Position = { Value = new Vector3(-230f, -170f, -260f) },
-            Color = { Value = Color.FromRgb(255, 225, 190) },
-            Intensity = { Value = 0.75f },
-            Range = { Value = 3000f },
-        });
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.8f, 0.65f)) },
+                Color = { Value = Color.FromRgb(255, 250, 242) },
+                Intensity = { Value = 0.75f },
+            }
+        );
+        scene.Lights.Add(
+            new PointLight3D
+            {
+                Position = { Value = new Vector3(-230f, -170f, -260f) },
+                Color = { Value = Color.FromRgb(255, 225, 190) },
+                Intensity = { Value = 0.75f },
+                Range = { Value = 3000f },
+            }
+        );
         return scene;
     }
 
@@ -258,7 +276,8 @@ public sealed class Scene3DGoldenTests
         Scene3D scene = CreateSceneBase(
             Color.FromRgb(56, 74, 98),
             ambientIntensity: 0.10f,
-            ambientColor: Color.FromRgb(225, 235, 255));
+            ambientColor: Color.FromRgb(225, 235, 255)
+        );
         scene.Camera.Value = CreateCamera(new Vector3(0, -420, -520), new Vector3(0, -10, 20), 50f);
 
         var floor = new Cube3D
@@ -364,21 +383,25 @@ public sealed class Scene3DGoldenTests
             SunSize = { Value = 4f },
             SunIntensity = { Value = 0.55f },
         };
-        scene.Objects.Add(new Cube3D
-        {
-            Width = { Value = 160f },
-            Height = { Value = 160f },
-            Depth = { Value = 160f },
-            Position = { Value = new Vector3(-110, -80, 60) },
-            Rotation = { Value = new Vector3(15, 30, 10) },
-            Material = { Value = Pbr(220, 110, 70, 0.5f, 0.05f) },
-        });
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.7f, 0.6f)) },
-            Color = { Value = Color.FromRgb(255, 248, 235) },
-            Intensity = { Value = 0.75f },
-        });
+        scene.Objects.Add(
+            new Cube3D
+            {
+                Width = { Value = 160f },
+                Height = { Value = 160f },
+                Depth = { Value = 160f },
+                Position = { Value = new Vector3(-110, -80, 60) },
+                Rotation = { Value = new Vector3(15, 30, 10) },
+                Material = { Value = Pbr(220, 110, 70, 0.5f, 0.05f) },
+            }
+        );
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.7f, 0.6f)) },
+                Color = { Value = Color.FromRgb(255, 248, 235) },
+                Intensity = { Value = 0.75f },
+            }
+        );
         return scene;
     }
 
@@ -397,14 +420,16 @@ public sealed class Scene3DGoldenTests
         {
             for (int column = 0; column < 3; column++)
             {
-                scene.Objects.Add(new Sphere3D
-                {
-                    Radius = { Value = 100f },
-                    Segments = { Value = 32 },
-                    Rings = { Value = 16 },
-                    Position = { Value = new Vector3((column - 1) * 230f, row == 0 ? -115f : 115f, 0f) },
-                    Material = { Value = Pbr(230, 190, 120, roughnesses[column], metallic: row) },
-                });
+                scene.Objects.Add(
+                    new Sphere3D
+                    {
+                        Radius = { Value = 100f },
+                        Segments = { Value = 32 },
+                        Rings = { Value = 16 },
+                        Position = { Value = new Vector3((column - 1) * 230f, row == 0 ? -115f : 115f, 0f) },
+                        Material = { Value = Pbr(230, 190, 120, roughnesses[column], metallic: row) },
+                    }
+                );
             }
         }
 
@@ -415,54 +440,62 @@ public sealed class Scene3DGoldenTests
     {
         Scene3D scene = CreateSceneBase(Color.FromRgb(38, 48, 66), ambientIntensity: 0.15f);
         scene.Camera.Value = CreateCamera(new Vector3(0, 0, -450), Vector3.Zero, 45f);
-        scene.Objects.Add(new Cube3D
-        {
-            Width = { Value = 190f },
-            Height = { Value = 190f },
-            Depth = { Value = 150f },
-            Position = { Value = new Vector3(0, -20, 170) },
-            Rotation = { Value = new Vector3(0, -20, 0) },
-            Material = { Value = Pbr(225, 145, 65, 0.55f, 0.1f) },
-        });
-        scene.Objects.Add(new Sphere3D
-        {
-            Radius = { Value = 110f },
-            Segments = { Value = 32 },
-            Rings = { Value = 16 },
-            Position = { Value = new Vector3(-95, 15, -30) },
-            Material =
+        scene.Objects.Add(
+            new Cube3D
             {
-                Value = new TransparentMaterial
-                {
-                    Color = { Value = Color.FromRgb(70, 190, 235) },
-                    Opacity = { Value = 0.45f },
-                    IndexOfRefraction = { Value = 1.5f },
-                    Roughness = { Value = 0.15f },
-                },
-            },
-        });
-        scene.Objects.Add(new Plane3D
-        {
-            Width = { Value = 185f },
-            Height = { Value = 145f },
-            Position = { Value = new Vector3(105, 5, -90) },
-            Rotation = { Value = new Vector3(90, 0, 0) },
-            Material =
+                Width = { Value = 190f },
+                Height = { Value = 190f },
+                Depth = { Value = 150f },
+                Position = { Value = new Vector3(0, -20, 170) },
+                Rotation = { Value = new Vector3(0, -20, 0) },
+                Material = { Value = Pbr(225, 145, 65, 0.55f, 0.1f) },
+            }
+        );
+        scene.Objects.Add(
+            new Sphere3D
             {
-                Value = new UnlitMaterial
+                Radius = { Value = 110f },
+                Segments = { Value = 32 },
+                Rings = { Value = 16 },
+                Position = { Value = new Vector3(-95, 15, -30) },
+                Material =
                 {
-                    Color = { Value = Color.FromRgb(255, 120, 170) },
-                    Opacity = { Value = 0.55f },
-                    AlphaMode = { Value = AlphaMode.Blend },
+                    Value = new TransparentMaterial
+                    {
+                        Color = { Value = Color.FromRgb(70, 190, 235) },
+                        Opacity = { Value = 0.45f },
+                        IndexOfRefraction = { Value = 1.5f },
+                        Roughness = { Value = 0.15f },
+                    },
                 },
-            },
-        });
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.Normalize(new Vector3(0.35f, 0.7f, 0.55f)) },
-            Color = { Value = Color.FromRgb(255, 250, 242) },
-            Intensity = { Value = 0.9f },
-        });
+            }
+        );
+        scene.Objects.Add(
+            new Plane3D
+            {
+                Width = { Value = 185f },
+                Height = { Value = 145f },
+                Position = { Value = new Vector3(105, 5, -90) },
+                Rotation = { Value = new Vector3(90, 0, 0) },
+                Material =
+                {
+                    Value = new UnlitMaterial
+                    {
+                        Color = { Value = Color.FromRgb(255, 120, 170) },
+                        Opacity = { Value = 0.55f },
+                        AlphaMode = { Value = AlphaMode.Blend },
+                    },
+                },
+            }
+        );
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(0.35f, 0.7f, 0.55f)) },
+                Color = { Value = Color.FromRgb(255, 250, 242) },
+                Intensity = { Value = 0.9f },
+            }
+        );
         return scene;
     }
 
@@ -470,50 +503,60 @@ public sealed class Scene3DGoldenTests
     {
         Scene3D scene = CreateSceneBase(Color.FromRgb(42, 50, 68), ambientIntensity: 0.16f, antiAliasing: antiAliasing);
         scene.Camera.Value = CreateCamera(new Vector3(0, -80, -540), new Vector3(0, 0, 10), 50f);
-        scene.Objects.Add(new Cylinder3D
-        {
-            Radius = { Value = 65f },
-            Height = { Value = 190f },
-            Segments = { Value = 32 },
-            Position = { Value = new Vector3(-210, 0, 0) },
-            Rotation = { Value = new Vector3(15, 25, 15) },
-            Material = { Value = Pbr(70, 140, 220, 0.4f, 0.1f) },
-        });
-        scene.Objects.Add(new Cone3D
-        {
-            Radius = { Value = 75f },
-            Height = { Value = 190f },
-            Segments = { Value = 32 },
-            Position = { Value = new Vector3(-70, 0, 20) },
-            Rotation = { Value = new Vector3(10, 20, -20) },
-            Material = { Value = Pbr(235, 145, 65, 0.55f) },
-        });
-        scene.Objects.Add(new Torus3D
-        {
-            Radius = { Value = 75f },
-            TubeRadius = { Value = 28f },
-            Segments = { Value = 48 },
-            TubeSegments = { Value = 24 },
-            Position = { Value = new Vector3(70, 0, 0) },
-            Rotation = { Value = new Vector3(28, 35, 0) },
-            Material = { Value = Pbr(180, 95, 210, 0.35f, 0.15f) },
-        });
-        scene.Objects.Add(new Capsule3D
-        {
-            Radius = { Value = 58f },
-            Height = { Value = 200f },
-            Segments = { Value = 32 },
-            Rings = { Value = 8 },
-            Position = { Value = new Vector3(210, 0, 10) },
-            Rotation = { Value = new Vector3(15, 20, -25) },
-            Material = { Value = Pbr(90, 190, 120, 0.45f) },
-        });
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.Normalize(new Vector3(0.45f, 0.8f, 0.6f)) },
-            Color = { Value = Color.FromRgb(255, 250, 242) },
-            Intensity = { Value = 0.85f },
-        });
+        scene.Objects.Add(
+            new Cylinder3D
+            {
+                Radius = { Value = 65f },
+                Height = { Value = 190f },
+                Segments = { Value = 32 },
+                Position = { Value = new Vector3(-210, 0, 0) },
+                Rotation = { Value = new Vector3(15, 25, 15) },
+                Material = { Value = Pbr(70, 140, 220, 0.4f, 0.1f) },
+            }
+        );
+        scene.Objects.Add(
+            new Cone3D
+            {
+                Radius = { Value = 75f },
+                Height = { Value = 190f },
+                Segments = { Value = 32 },
+                Position = { Value = new Vector3(-70, 0, 20) },
+                Rotation = { Value = new Vector3(10, 20, -20) },
+                Material = { Value = Pbr(235, 145, 65, 0.55f) },
+            }
+        );
+        scene.Objects.Add(
+            new Torus3D
+            {
+                Radius = { Value = 75f },
+                TubeRadius = { Value = 28f },
+                Segments = { Value = 48 },
+                TubeSegments = { Value = 24 },
+                Position = { Value = new Vector3(70, 0, 0) },
+                Rotation = { Value = new Vector3(28, 35, 0) },
+                Material = { Value = Pbr(180, 95, 210, 0.35f, 0.15f) },
+            }
+        );
+        scene.Objects.Add(
+            new Capsule3D
+            {
+                Radius = { Value = 58f },
+                Height = { Value = 200f },
+                Segments = { Value = 32 },
+                Rings = { Value = 8 },
+                Position = { Value = new Vector3(210, 0, 10) },
+                Rotation = { Value = new Vector3(15, 20, -25) },
+                Material = { Value = Pbr(90, 190, 120, 0.45f) },
+            }
+        );
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(0.45f, 0.8f, 0.6f)) },
+                Color = { Value = Color.FromRgb(255, 250, 242) },
+                Intensity = { Value = 0.85f },
+            }
+        );
         return scene;
     }
 
@@ -531,19 +574,23 @@ public sealed class Scene3DGoldenTests
             Material = { Value = Pbr(215, 120, 65, 0.5f) },
             SideMaterial = { Value = Pbr(65, 120, 190, 0.5f) },
         };
-        extrusion.Children.Add(new RectShape
-        {
-            Width = { Value = 120f },
-            Height = { Value = 80f },
-            Fill = { Value = new SolidColorBrush(Color.FromRgb(255, 255, 255)) },
-        });
+        extrusion.Children.Add(
+            new RectShape
+            {
+                Width = { Value = 120f },
+                Height = { Value = 80f },
+                Fill = { Value = new SolidColorBrush(Color.FromRgb(255, 255, 255)) },
+            }
+        );
         scene.Objects.Add(extrusion);
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.7f, 0.6f)) },
-            Color = { Value = Color.FromRgb(255, 250, 242) },
-            Intensity = { Value = 0.8f },
-        });
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.7f, 0.6f)) },
+                Color = { Value = Color.FromRgb(255, 250, 242) },
+                Intensity = { Value = 0.8f },
+            }
+        );
         return scene;
     }
 
@@ -564,36 +611,44 @@ public sealed class Scene3DGoldenTests
             FocusRange = { Value = 20f },
             BlurRadius = { Value = 18f },
         };
-        scene.Objects.Add(new Cube3D
-        {
-            Width = { Value = 150f },
-            Height = { Value = 150f },
-            Depth = { Value = 150f },
-            Position = { Value = new Vector3(-175, 10, -160) },
-            Material = { Value = Pbr(210, 80, 60, 0.45f, 0.05f) },
-        });
-        scene.Objects.Add(new Cube3D
-        {
-            Width = { Value = 150f },
-            Height = { Value = 150f },
-            Depth = { Value = 150f },
-            Position = { Value = new Vector3(0, 0, 40) },
-            Material = { Value = Pbr(100, 195, 115, 0.4f, 0.05f) },
-        });
-        scene.Objects.Add(new Cube3D
-        {
-            Width = { Value = 150f },
-            Height = { Value = 150f },
-            Depth = { Value = 150f },
-            Position = { Value = new Vector3(165, -10, 300) },
-            Material = { Value = Pbr(85, 110, 220, 0.45f, 0.05f) },
-        });
-        scene.Lights.Add(new DirectionalLight3D
-        {
-            Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.7f, 0.55f)) },
-            Color = { Value = Color.FromRgb(255, 250, 242) },
-            Intensity = { Value = 0.85f },
-        });
+        scene.Objects.Add(
+            new Cube3D
+            {
+                Width = { Value = 150f },
+                Height = { Value = 150f },
+                Depth = { Value = 150f },
+                Position = { Value = new Vector3(-175, 10, -160) },
+                Material = { Value = Pbr(210, 80, 60, 0.45f, 0.05f) },
+            }
+        );
+        scene.Objects.Add(
+            new Cube3D
+            {
+                Width = { Value = 150f },
+                Height = { Value = 150f },
+                Depth = { Value = 150f },
+                Position = { Value = new Vector3(0, 0, 40) },
+                Material = { Value = Pbr(100, 195, 115, 0.4f, 0.05f) },
+            }
+        );
+        scene.Objects.Add(
+            new Cube3D
+            {
+                Width = { Value = 150f },
+                Height = { Value = 150f },
+                Depth = { Value = 150f },
+                Position = { Value = new Vector3(165, -10, 300) },
+                Material = { Value = Pbr(85, 110, 220, 0.45f, 0.05f) },
+            }
+        );
+        scene.Lights.Add(
+            new DirectionalLight3D
+            {
+                Direction = { Value = Vector3.Normalize(new Vector3(0.4f, 0.7f, 0.55f)) },
+                Color = { Value = Color.FromRgb(255, 250, 242) },
+                Intensity = { Value = 0.85f },
+            }
+        );
         return scene;
     }
 
@@ -607,19 +662,22 @@ public sealed class Scene3DGoldenTests
         return actualPath;
     }
 
-    private static string ChannelName(int channel) => channel switch
-    {
-        0 => "R",
-        1 => "G",
-        2 => "B",
-        _ => channel.ToString(CultureInfo.InvariantCulture),
-    };
+    private static string ChannelName(int channel) =>
+        channel switch
+        {
+            0 => "R",
+            1 => "G",
+            2 => "B",
+            _ => channel.ToString(CultureInfo.InvariantCulture),
+        };
 
     private static string FindRepositoryRoot()
     {
-        for (DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
-             directory is not null;
-             directory = directory.Parent)
+        for (
+            DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
+            directory is not null;
+            directory = directory.Parent
+        )
         {
             if (File.Exists(Path.Combine(directory.FullName, "Beutl.slnx")))
                 return directory.FullName;

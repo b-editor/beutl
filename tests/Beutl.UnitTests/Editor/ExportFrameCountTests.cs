@@ -19,7 +19,8 @@ public sealed class ExportFrameCountTests
         var mismatches = new List<string>();
         for (int frames = 1; frames <= 3000; frames++)
         {
-            MediaTime duration = MediaTime.FromSeconds((frames + 0.25) / rate)
+            MediaTime duration = MediaTime
+                .FromSeconds((frames + 0.25) / rate)
                 .RoundToFrame(new Rational(rate), MidpointRounding.AwayFromZero);
             long count = FrameProviderImpl.ToFrameCount(duration, new Rational(rate));
             if (count != frames)
@@ -34,14 +35,18 @@ public sealed class ExportFrameCountTests
     [Test]
     public void Counts_every_frame_when_the_end_is_set_after_a_frame(
         [ValueSource(nameof(s_projectRates))] int rate,
-        [Values(0, 37)] int startFrame)
+        [Values(0, 37)] int startFrame
+    )
     {
         var frameRate = new Rational(rate);
-        MediaTime start = MediaTime.FromSeconds((double)startFrame / rate).RoundToFrame(frameRate, MidpointRounding.AwayFromZero);
+        MediaTime start = MediaTime
+            .FromSeconds((double)startFrame / rate)
+            .RoundToFrame(frameRate, MidpointRounding.AwayFromZero);
         var mismatches = new List<string>();
         for (int frames = 1; frames <= 3000; frames++)
         {
-            MediaTime lastFrame = MediaTime.FromSeconds((double)(startFrame + frames - 1) / rate)
+            MediaTime lastFrame = MediaTime
+                .FromSeconds((double)(startFrame + frames - 1) / rate)
                 .RoundToFrame(frameRate, MidpointRounding.AwayFromZero);
             MediaTime end = lastFrame + MediaTime.FromFrames(1, frameRate);
             MediaTime duration = end - start;
@@ -90,7 +95,9 @@ public sealed class ExportFrameCountTests
             MediaTime exact = MediaTime.FromFrames(frames, rate);
             MediaTime nearest = MediaTime.FromTimeSpan(exact.ToTimeSpan());
             MediaTime saved = MediaTime.FromTicks(
-                exact.ToTicks(MidpointRounding.ToNegativeInfinity), MidpointRounding.ToPositiveInfinity);
+                exact.ToTicks(MidpointRounding.ToNegativeInfinity),
+                MidpointRounding.ToPositiveInfinity
+            );
             foreach (MediaTime duration in (MediaTime[])[nearest, saved])
             {
                 long count = FrameProviderImpl.ToFrameCount(duration, rate);
@@ -112,7 +119,10 @@ public sealed class ExportFrameCountTests
             Assert.That(FrameProviderImpl.ToFrameCount(MediaTime.FromSeconds(1), new Rational(0, 1)), Is.Zero);
             Assert.That(FrameProviderImpl.ToFrameCount(MediaTime.FromSeconds(1), new Rational(1, 0)), Is.Zero);
             Assert.That(FrameProviderImpl.ToFrameCount(MediaTime.FromSeconds(1), new Rational(0, 0)), Is.Zero);
-            Assert.That(FrameProviderImpl.ToFrameCount(MediaTime.FromSeconds(1), new Rational(-30, -1)), Is.EqualTo(30));
+            Assert.That(
+                FrameProviderImpl.ToFrameCount(MediaTime.FromSeconds(1), new Rational(-30, -1)),
+                Is.EqualTo(30)
+            );
         });
     }
 
@@ -128,7 +138,13 @@ public sealed class ExportFrameCountTests
         MediaTime exact = MediaTime.FromFrames(frames, new Rational(rate));
         var scene = new Scene(32, 32, "FrameCount")
         {
-            Duration = { Value = MediaTime.FromTicks(exact.ToTicks(MidpointRounding.ToNegativeInfinity), MidpointRounding.ToPositiveInfinity) },
+            Duration =
+            {
+                Value = MediaTime.FromTicks(
+                    exact.ToTicks(MidpointRounding.ToNegativeInfinity),
+                    MidpointRounding.ToPositiveInfinity
+                ),
+            },
         };
         Assert.That(scene.Duration.Value, Is.LessThan(exact));
 
@@ -144,7 +160,12 @@ public sealed class ExportFrameCountTests
 
         Assert.That(await frameProvider.ReadNextFrame(), Is.Null);
 
-        using var composer = new SceneComposer(scene, TestFonts.RenderServices, disableResourceShare: true, forceOriginalSource: true)
+        using var composer = new SceneComposer(
+            scene,
+            TestFonts.RenderServices,
+            disableResourceShare: true,
+            forceOriginalSource: true
+        )
         {
             SampleRate = sampleRate,
         };
@@ -180,7 +201,9 @@ public sealed class ExportFrameCountTests
     [TestCase(59, 15)]
     [TestCase(118, 29)]
     public async Task Frame_provider_keeps_the_last_preview_frame_where_a_frame_is_not_whole_flicks(
-        int exportRate, int frames)
+        int exportRate,
+        int frames
+    )
     {
         VulkanTestEnvironment.EnsureAvailable();
         var sceneRate = new Rational(59);
@@ -191,7 +214,10 @@ public sealed class ExportFrameCountTests
             Start = { Value = start },
             Duration = { Value = new MediaTime(352_800_000) - start },
         };
-        Assert.That(PlaybackRange.From(start, start, scene.Duration.Value, sceneRate), Is.EqualTo(new PlaybackRange(15, 30)));
+        Assert.That(
+            PlaybackRange.From(start, start, scene.Duration.Value, sceneRate),
+            Is.EqualTo(new PlaybackRange(15, 30))
+        );
 
         using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
         using var progress = new Subject<MediaTime>();
@@ -213,7 +239,12 @@ public sealed class ExportFrameCountTests
     {
         const int sampleRate = 8000;
         var scene = new Scene(32, 32, "Samples") { Duration = { Value = MediaTime.FromSeconds(1.5) } };
-        using var composer = new SceneComposer(scene, TestFonts.RenderServices, disableResourceShare: true, forceOriginalSource: true)
+        using var composer = new SceneComposer(
+            scene,
+            TestFonts.RenderServices,
+            disableResourceShare: true,
+            forceOriginalSource: true
+        )
         {
             SampleRate = sampleRate,
         };

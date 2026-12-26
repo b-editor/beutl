@@ -21,12 +21,14 @@ public sealed class McpToolErrorFiltersTests
                 "scale": { "type": "number" }
               }
             }
-            """);
+            """
+        );
 
         CallToolResult? result = McpToolErrorFilters.CreateUnknownArgumentsResultOrNull(
             "render_still",
             ["outputPath", "time"],
-            schema.RootElement);
+            schema.RootElement
+        );
         ToolResult<object?> toolResult = ToolResultReader.Read<object?>(result!);
 
         Assert.Multiple(() =>
@@ -56,12 +58,14 @@ public sealed class McpToolErrorFiltersTests
                 "timeSeconds": { "type": "number" }
               }
             }
-            """);
+            """
+        );
 
         CallToolResult? result = McpToolErrorFilters.CreateUnknownArgumentsResultOrNull(
             "render_still",
             ["outputPath", "timeSeconds"],
-            schema.RootElement);
+            schema.RootElement
+        );
 
         Assert.That(result, Is.Null);
     }
@@ -72,7 +76,9 @@ public sealed class McpToolErrorFiltersTests
     [TestCase("""{ "type": "object", "properties": { "a": {} }, "patternProperties": { "[": {} } }""")]
     [TestCase("""{ "type": "object", "allOf": [{ "properties": { "x-extra": {} } }] }""")]
     [TestCase("""{ "type": "object", "properties": { "a": {} }, "anyOf": [{ "properties": { "x-extra": {} } }] }""")]
-    [TestCase("""{ "type": "object", "$ref": "#/$defs/args", "$defs": { "args": { "properties": { "x-extra": {} } } } }""")]
+    [TestCase(
+        """{ "type": "object", "$ref": "#/$defs/args", "$defs": { "args": { "properties": { "x-extra": {} } } } }"""
+    )]
     public void Schema_that_admits_extra_properties_accepts_unlisted_arguments(string json)
     {
         using JsonDocument schema = JsonDocument.Parse(json);
@@ -80,7 +86,8 @@ public sealed class McpToolErrorFiltersTests
         CallToolResult? result = McpToolErrorFilters.CreateUnknownArgumentsResultOrNull(
             "extension_tool",
             ["a", "x-extra"],
-            schema.RootElement);
+            schema.RootElement
+        );
 
         Assert.That(result, Is.Null);
     }
@@ -89,18 +96,22 @@ public sealed class McpToolErrorFiltersTests
     public void Schema_that_forbids_extra_properties_rejects_unlisted_arguments()
     {
         using JsonDocument schema = JsonDocument.Parse(
-            """{ "type": "object", "properties": { "a": {} }, "additionalProperties": false }""");
+            """{ "type": "object", "properties": { "a": {} }, "additionalProperties": false }"""
+        );
 
         CallToolResult? result = McpToolErrorFilters.CreateUnknownArgumentsResultOrNull(
             "extension_tool",
             ["a", "b"],
-            schema.RootElement);
+            schema.RootElement
+        );
 
         Assert.That(ToolResultReader.Read<object?>(result!).Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
     }
 
     [TestCase("""{ "type": "object", "properties": { "a": {} }, "patternProperties": { "^x-": {} } }""")]
-    [TestCase("""{ "type": "object", "properties": { "a": {} }, "patternProperties": { "^x-": {} }, "additionalProperties": false }""")]
+    [TestCase(
+        """{ "type": "object", "properties": { "a": {} }, "patternProperties": { "^x-": {} }, "additionalProperties": false }"""
+    )]
     public void Pattern_properties_accept_only_matching_names(string json)
     {
         using JsonDocument schema = JsonDocument.Parse(json);
@@ -108,7 +119,8 @@ public sealed class McpToolErrorFiltersTests
         CallToolResult? result = McpToolErrorFilters.CreateUnknownArgumentsResultOrNull(
             "extension_tool",
             ["a", "x-extra", "y"],
-            schema.RootElement);
+            schema.RootElement
+        );
         ToolResult<object?> toolResult = ToolResultReader.Read<object?>(result!);
 
         Assert.Multiple(() =>

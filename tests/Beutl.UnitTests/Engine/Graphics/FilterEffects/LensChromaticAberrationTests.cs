@@ -56,8 +56,9 @@ public sealed class LensChromaticAberrationTests
     public void ZeroAmountIsAnExactPassThrough()
     {
         using var resource = new LensChromaticAberration.Resource { Amount = 0f, Center = RelativePoint.Center };
-        (float[] before, float[] after) = FilterEffectTestHarness.RunOnTarget(
-            resource, s_patternSize, canvas => DrawPattern(canvas, new SKColor(40, 100, 150, 96)));
+        (float[] before, float[] after) = FilterEffectTestHarness.RunOnTarget(resource, s_patternSize, canvas =>
+            DrawPattern(canvas, new SKColor(40, 100, 150, 96))
+        );
 
         using (Assert.EnterMultipleScope())
         {
@@ -173,10 +174,16 @@ public sealed class LensChromaticAberrationTests
         {
             const int surface = 1000;
             var content = new Rect(100, 100, 800, 800);
-            using var fill = (Brush.Resource)new SolidColorBrush(Color.FromRgb(220, 170, 120))
-                .ToResource(CompositionContext.Default);
-            using Bitmap bitmap = FilteredShapeHarness.Render(content, new LensChromaticAberration(), fullBleed: true,
-                surface, new Rect(0, 0, surface, surface), fill);
+            using var fill = (Brush.Resource)
+                new SolidColorBrush(Color.FromRgb(220, 170, 120)).ToResource(CompositionContext.Default);
+            using Bitmap bitmap = FilteredShapeHarness.Render(
+                content,
+                new LensChromaticAberration(),
+                fullBleed: true,
+                surface,
+                new Rect(0, 0, surface, surface),
+                fill
+            );
             Rgba color = PixelAt(bitmap, 500, 500);
 
             using (Assert.EnterMultipleScope())
@@ -194,10 +201,26 @@ public sealed class LensChromaticAberrationTests
                 // The channel that reads inward used to draw a fringe there.
                 foreach (int gap in (int[])[1, 3])
                 {
-                    Assert.That(PixelAt(bitmap, 100 - gap, 500), Is.EqualTo(default(Rgba)), $"{gap} px left of the picture");
-                    Assert.That(PixelAt(bitmap, 899 + gap, 500), Is.EqualTo(default(Rgba)), $"{gap} px right of the picture");
-                    Assert.That(PixelAt(bitmap, 500, 100 - gap), Is.EqualTo(default(Rgba)), $"{gap} px above the picture");
-                    Assert.That(PixelAt(bitmap, 500, 899 + gap), Is.EqualTo(default(Rgba)), $"{gap} px below the picture");
+                    Assert.That(
+                        PixelAt(bitmap, 100 - gap, 500),
+                        Is.EqualTo(default(Rgba)),
+                        $"{gap} px left of the picture"
+                    );
+                    Assert.That(
+                        PixelAt(bitmap, 899 + gap, 500),
+                        Is.EqualTo(default(Rgba)),
+                        $"{gap} px right of the picture"
+                    );
+                    Assert.That(
+                        PixelAt(bitmap, 500, 100 - gap),
+                        Is.EqualTo(default(Rgba)),
+                        $"{gap} px above the picture"
+                    );
+                    Assert.That(
+                        PixelAt(bitmap, 500, 899 + gap),
+                        Is.EqualTo(default(Rgba)),
+                        $"{gap} px below the picture"
+                    );
                 }
             }
         });
@@ -212,10 +235,16 @@ public sealed class LensChromaticAberrationTests
             const int surface = 1000;
             // The left and right edges cover three quarters of their pixels.
             var content = new Rect(100.25f, 100, 799.5f, 800);
-            using var fill = (Brush.Resource)new SolidColorBrush(Color.FromRgb(220, 170, 120))
-                .ToResource(CompositionContext.Default);
-            using Bitmap bitmap = FilteredShapeHarness.Render(content, new LensChromaticAberration(), fullBleed: true,
-                surface, new Rect(0, 0, surface, surface), fill);
+            using var fill = (Brush.Resource)
+                new SolidColorBrush(Color.FromRgb(220, 170, 120)).ToResource(CompositionContext.Default);
+            using Bitmap bitmap = FilteredShapeHarness.Render(
+                content,
+                new LensChromaticAberration(),
+                fullBleed: true,
+                surface,
+                new Rect(0, 0, surface, surface),
+                fill
+            );
             Rgba color = PixelAt(bitmap, 500, 500);
 
             using (Assert.EnterMultipleScope())
@@ -237,8 +266,13 @@ public sealed class LensChromaticAberrationTests
             const int surface = 1000;
             // Half a pixel wide: its only column is half covered, and the read already carries that coverage.
             var content = new Rect(100.25f, 100, 0.5f, 800);
-            using Bitmap bitmap = FilteredShapeHarness.Render(content, new LensChromaticAberration(), fullBleed: true,
-                surface, new Rect(0, 0, surface, surface));
+            using Bitmap bitmap = FilteredShapeHarness.Render(
+                content,
+                new LensChromaticAberration(),
+                fullBleed: true,
+                surface,
+                new Rect(0, 0, surface, surface)
+            );
 
             using (Assert.EnterMultipleScope())
             {
@@ -258,12 +292,21 @@ public sealed class LensChromaticAberrationTests
             const int surface = 1000;
             // From x = 100.25 to 101.5: three quarters of the first column and half of the second, and no whole column.
             var content = new Rect(100.25f, 100, 1.25f, 800);
-            using Bitmap bitmap = FilteredShapeHarness.Render(content, new LensChromaticAberration(), fullBleed: true,
-                surface, new Rect(0, 0, surface, surface));
+            using Bitmap bitmap = FilteredShapeHarness.Render(
+                content,
+                new LensChromaticAberration(),
+                fullBleed: true,
+                surface,
+                new Rect(0, 0, surface, surface)
+            );
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(PixelAt(bitmap, 100, 500).Alpha, Is.EqualTo(0.75f).Within(0.05f), "the three-quarters-covered column");
+                Assert.That(
+                    PixelAt(bitmap, 100, 500).Alpha,
+                    Is.EqualTo(0.75f).Within(0.05f),
+                    "the three-quarters-covered column"
+                );
                 Assert.That(PixelAt(bitmap, 101, 500).Alpha, Is.EqualTo(0.5f).Within(0.05f), "the half-covered column");
                 Assert.That(PixelAt(bitmap, 99, 500), Is.EqualTo(default(Rgba)), "left of the picture");
                 Assert.That(PixelAt(bitmap, 102, 500), Is.EqualTo(default(Rgba)), "right of the picture");
@@ -279,14 +322,26 @@ public sealed class LensChromaticAberrationTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             // The channel that reads outward reaches past every edge of the picture, which spans (20, 40) to (180, 160).
-            using Drawable.Resource resource = Picture(new LensChromaticAberration
-            {
-                Amount = { Value = 10f },
-                Center = { Value = new RelativePoint(0.85f, 0.4f, RelativeUnit.Relative) },
-            }, new SolidColorBrush(Color.FromRgb(220, 170, 120)));
-            using Bitmap bitmap = GoldenImageHarness.RenderAtScale(resource, s_frame, scale, clearColor: Colors.Transparent);
-            int left = (int)(20 * scale), right = (int)(180 * scale) - 1, top = (int)(40 * scale), bottom = (int)(160 * scale) - 1;
-            int x = (int)(100 * scale), y = (int)(100 * scale);
+            using Drawable.Resource resource = Picture(
+                new LensChromaticAberration
+                {
+                    Amount = { Value = 10f },
+                    Center = { Value = new RelativePoint(0.85f, 0.4f, RelativeUnit.Relative) },
+                },
+                new SolidColorBrush(Color.FromRgb(220, 170, 120))
+            );
+            using Bitmap bitmap = GoldenImageHarness.RenderAtScale(
+                resource,
+                s_frame,
+                scale,
+                clearColor: Colors.Transparent
+            );
+            int left = (int)(20 * scale),
+                right = (int)(180 * scale) - 1,
+                top = (int)(40 * scale),
+                bottom = (int)(160 * scale) - 1;
+            int x = (int)(100 * scale),
+                y = (int)(100 * scale);
             Rgba color = PixelAt(bitmap, x, y);
 
             using (Assert.EnterMultipleScope())
@@ -320,26 +375,50 @@ public sealed class LensChromaticAberrationTests
             // Six units inside the picture's left edge, where the blue channel reads past the edge.
             var region = new Rect(26, 80, 8, 24);
             PixelRect deviceRegion = PixelRect.FromRect(region, scale);
-            using Drawable.Resource resource = Picture(new LensChromaticAberration
-            {
-                Amount = { Value = 10f },
-                Center = { Value = new RelativePoint(0.85f, 0.4f, RelativeUnit.Relative) },
-                RepeatEdgePixels = { Value = repeatEdgePixels },
-            }, Stripes());
+            using Drawable.Resource resource = Picture(
+                new LensChromaticAberration
+                {
+                    Amount = { Value = 10f },
+                    Center = { Value = new RelativePoint(0.85f, 0.4f, RelativeUnit.Relative) },
+                    RepeatEdgePixels = { Value = repeatEdgePixels },
+                },
+                Stripes()
+            );
             using Drawable.Resource controlResource = Picture(new FilterEffectGroup(), Stripes());
-            using Bitmap full = GoldenImageHarness.RenderAtScale(resource, s_frame, scale, clearColor: Colors.Transparent);
+            using Bitmap full = GoldenImageHarness.RenderAtScale(
+                resource,
+                s_frame,
+                scale,
+                clearColor: Colors.Transparent
+            );
             using Bitmap partial = GoldenImageHarness.RenderAtScale(
-                resource, s_frame, scale, requestedRegion: region, clearColor: Colors.Transparent);
-            using Bitmap control = GoldenImageHarness.RenderAtScale(controlResource, s_frame, scale, clearColor: Colors.Transparent);
+                resource,
+                s_frame,
+                scale,
+                requestedRegion: region,
+                clearColor: Colors.Transparent
+            );
+            using Bitmap control = GoldenImageHarness.RenderAtScale(
+                controlResource,
+                s_frame,
+                scale,
+                clearColor: Colors.Transparent
+            );
             using Bitmap expected = full.ExtractSubset(deviceRegion);
             using Bitmap actual = partial.ExtractSubset(deviceRegion);
             using Bitmap unfiltered = control.ExtractSubset(deviceRegion);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(ImageMetrics.MaximumAbsoluteErrorPerChannel(expected, actual).Maximum, Is.LessThanOrEqualTo(0.005));
-                Assert.That(ImageMetrics.MeanAbsoluteError(expected, unfiltered), Is.GreaterThan(0.02),
-                    "the requested region must show the effect");
+                Assert.That(
+                    ImageMetrics.MaximumAbsoluteErrorPerChannel(expected, actual).Maximum,
+                    Is.LessThanOrEqualTo(0.005)
+                );
+                Assert.That(
+                    ImageMetrics.MeanAbsoluteError(expected, unfiltered),
+                    Is.GreaterThan(0.02),
+                    "the requested region must show the effect"
+                );
             }
         });
     }
@@ -402,7 +481,8 @@ public sealed class LensChromaticAberrationTests
     {
         float difference = MathF.Max(
             MathF.Max(MathF.Abs(actual.Red - expected.Red), MathF.Abs(actual.Green - expected.Green)),
-            MathF.Max(MathF.Abs(actual.Blue - expected.Blue), MathF.Abs(actual.Alpha - expected.Alpha)));
+            MathF.Max(MathF.Abs(actual.Blue - expected.Blue), MathF.Abs(actual.Alpha - expected.Alpha))
+        );
         Assert.That(difference, Is.LessThanOrEqualTo(0.002f), $"{message}: {actual} instead of {expected}");
     }
 
@@ -435,8 +515,8 @@ public sealed class LensChromaticAberrationTests
     }
 
     // The fringe tests keep the transparent edges they were written for.
-    private static Bitmap RenderPattern(float amount, SKColor color, out Rect rasterBounds)
-        => Render(amount, repeatEdgePixels: false, canvas => DrawPattern(canvas, color), out rasterBounds);
+    private static Bitmap RenderPattern(float amount, SKColor color, out Rect rasterBounds) =>
+        Render(amount, repeatEdgePixels: false, canvas => DrawPattern(canvas, color), out rasterBounds);
 
     private static Bitmap Render(float amount, bool repeatEdgePixels, Action<SKCanvas> draw, out Rect rasterBounds)
     {
@@ -460,8 +540,13 @@ public sealed class LensChromaticAberrationTests
             using var context = new FilterEffectContext(bounds);
             context.ApplyTransactional(resource);
             using var builder = new SKImageFilterBuilder();
-            using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Preview,
-                RenderRequestPurpose.Auxiliary, drawableBrushMaterializer: null);
+            using var executor = new FilterEffectExecutor(
+                targets,
+                builder,
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null
+            );
             executor.Apply(context);
             executor.Flush(false);
 
@@ -489,13 +574,14 @@ public sealed class LensChromaticAberrationTests
         canvas.DrawRect(s_patternSize.Width - 1, 0, 1, s_patternSize.Height, paint);
     }
 
-    private static Rgba PixelAt(Bitmap bitmap, int x, int y, Rect raster = default)
-        => ReadPixel(bitmap.GetRow<ushort>(y - (int)raster.Y)[((x - (int)raster.X) * 4)..]);
+    private static Rgba PixelAt(Bitmap bitmap, int x, int y, Rect raster = default) =>
+        ReadPixel(bitmap.GetRow<ushort>(y - (int)raster.Y)[((x - (int)raster.X) * 4)..]);
 
-    private static Rgba ReadPixel(ReadOnlySpan<ushort> channels)
-        => new(
+    private static Rgba ReadPixel(ReadOnlySpan<ushort> channels) =>
+        new(
             (float)BitConverter.UInt16BitsToHalf(channels[0]),
             (float)BitConverter.UInt16BitsToHalf(channels[1]),
             (float)BitConverter.UInt16BitsToHalf(channels[2]),
-            (float)BitConverter.UInt16BitsToHalf(channels[3]));
+            (float)BitConverter.UInt16BitsToHalf(channels[3])
+        );
 }

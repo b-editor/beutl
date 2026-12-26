@@ -31,18 +31,20 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
         }
     }
 
-    public override AudioBuffer Process(AudioProcessContext context)
-        => ProcessCore(context, draining: false);
+    public override AudioBuffer Process(AudioProcessContext context) => ProcessCore(context, draining: false);
 
-    public override AudioBuffer Flush(AudioProcessContext context)
-        => ProcessCore(context, draining: true);
+    public override AudioBuffer Flush(AudioProcessContext context) => ProcessCore(context, draining: true);
 
     // Upstream latency is counted at SourceSampleRate; round up so the output-rate budget never falls short.
     public override int GetTotalLatencySamples(int sampleRate)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
 
-        return AudioLatency.ScaleSampleCount(base.GetTotalLatencySamples(SourceSampleRate), SourceSampleRate, sampleRate);
+        return AudioLatency.ScaleSampleCount(
+            base.GetTotalLatencySamples(SourceSampleRate),
+            SourceSampleRate,
+            sampleRate
+        );
     }
 
     internal override bool HasFixedLatency(int sampleRate) => base.HasFixedLatency(SourceSampleRate);
@@ -52,7 +54,10 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
 
         return AudioLatency.ScaleSampleCount(
-            GetMaxInputLatency(SourceSampleRate, drain: true), SourceSampleRate, sampleRate);
+            GetMaxInputLatency(SourceSampleRate, drain: true),
+            SourceSampleRate,
+            sampleRate
+        );
     }
 
     private AudioBuffer ProcessCore(AudioProcessContext context, bool draining)
@@ -73,9 +78,7 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
             CaptureInput(Inputs[0]);
         }
 
-        AudioBuffer input = draining
-            ? Inputs[0].Flush(newContext)
-            : Inputs[0].Process(newContext);
+        AudioBuffer input = draining ? Inputs[0].Flush(newContext) : Inputs[0].Process(newContext);
         _sourceSampleCursor = checked(sourceStart + input.SampleCount);
         return RecordProcessedOutput(Resample(context, input));
     }
@@ -91,10 +94,12 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
             return input;
         }
 
-        if (_resampleProvider == null
+        if (
+            _resampleProvider == null
             || _lastSampleRate != context.SampleRate
             || _resampleProvider.SourceSampleRate != input.SampleRate
-            || _resampleProvider.ChannelCount != input.ChannelCount)
+            || _resampleProvider.ChannelCount != input.ChannelCount
+        )
         {
             _resampleProvider?.Dispose();
             _resampleProvider = new ResampleSampleProvider(input, context.SampleRate);
@@ -131,15 +136,17 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
         // Same-rate input passes through unchanged, so read exactly the requested block. A block whose
         // times are off the sample grid can end just past its last sample; rounding that end up would
         // pull one extra sample and skip it on the next contiguous read.
-        long sourceEnd = SourceSampleRate == context.SampleRate
-            ? sourceStart + context.GetSampleCount()
-            : GetResampledSourceEnd(context);
+        long sourceEnd =
+            SourceSampleRate == context.SampleRate
+                ? sourceStart + context.GetSampleCount()
+                : GetResampledSourceEnd(context);
         long sourceCount = Math.Max(0, sourceEnd - sourceStart);
         if (sourceCount > int.MaxValue)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(context),
-                $"Source sample count {sourceCount} exceeds Int32.MaxValue at sampleRate={SourceSampleRate}.");
+                $"Source sample count {sourceCount} exceeds Int32.MaxValue at sampleRate={SourceSampleRate}."
+            );
         }
 
         int sampleCount = (int)sourceCount;
@@ -149,9 +156,10 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
             new TimeRange(start, duration),
             SourceSampleRate,
             context.AnimationSampler,
-            context.OriginalTimeRange)
+            context.OriginalTimeRange
+        )
         {
-            ProcessEndTime = context.ProcessEndTime
+            ProcessEndTime = context.ProcessEndTime,
         };
     }
 
@@ -167,8 +175,8 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
             : blockEnd;
     }
 
-    private static long CeilingSampleIndex(MediaTime time, int sampleRate)
-        => time.ToSamples(sampleRate, MidpointRounding.ToPositiveInfinity);
+    private static long CeilingSampleIndex(MediaTime time, int sampleRate) =>
+        time.ToSamples(sampleRate, MidpointRounding.ToPositiveInfinity);
 
     private bool MatchesInput(AudioNode input, ref int index)
     {
@@ -234,7 +242,10 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
             _inputProvider = new AudioBufferSampleProvider(input);
             // The default, Sinc64, interpolates from more source samples than ReadAheadSamples covers.
             _wdlResampler = new WdlResamplingSampleProvider(
-                _inputProvider, _targetSampleRate, WdlResamplerQuality.Linear);
+                _inputProvider,
+                _targetSampleRate,
+                WdlResamplerQuality.Linear
+            );
         }
 
         public int SourceSampleRate => _sourceSampleRate;
@@ -336,8 +347,7 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
                 {
                     for (int ch = 0; ch < ChannelCount; ch++)
                     {
-                        buffer[total + i * ChannelCount + ch]
-                            = _currentBuffer.GetChannelData(ch)[_position + i];
+                        buffer[total + i * ChannelCount + ch] = _currentBuffer.GetChannelData(ch)[_position + i];
                     }
                 }
 

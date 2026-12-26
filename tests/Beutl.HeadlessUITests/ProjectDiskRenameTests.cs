@@ -51,7 +51,10 @@ public class ProjectDiskRenameTests
 
     private static string NewWorkspace(string name) => TestShell.NewWorkspace(Path.Combine("disk-rename", name));
 
-    private static async Task<(string ProjectFile, string SceneFile)> CreateClosedProjectAsync(string name, string location)
+    private static async Task<(string ProjectFile, string SceneFile)> CreateClosedProjectAsync(
+        string name,
+        string location
+    )
     {
         Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, name, location))!;
         HeadlessTestHelpers.Settle();
@@ -65,7 +68,8 @@ public class ProjectDiskRenameTests
     private static ProjectDiskRename CreateRename(
         string? newName,
         List<FAContentDialog>? shown = null,
-        FAContentDialogResult answer = FAContentDialogResult.Primary)
+        FAContentDialogResult answer = FAContentDialogResult.Primary
+    )
     {
         return new ProjectDiskRename(TestShell.Project, TestShell.Editor)
         {
@@ -111,7 +115,8 @@ public class ProjectDiskRenameTests
         ProjectViewState.SaveProjectListExpanded(projectFile, true);
         ProjectColorPaletteFile.Write(
             ProjectColorPaletteFile.GetPath(projectFile),
-            [new ColorPalette("Brand", [new PaletteColor(0xFFFF0000)])]);
+            [new ColorPalette("Brand", [new PaletteColor(0xFFFF0000)])]
+        );
 
         ViewConfig.LastOpenedProjectFile.Value = projectFile;
         ViewConfig.UpdateRecentFile(sceneFile);
@@ -150,7 +155,10 @@ public class ProjectDiskRenameTests
         await TestShell.Project.OpenProject(expectedProjectFile);
         HeadlessTestHelpers.Settle();
         Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(expectedProjectFile));
-        Assert.That(TestShell.Project.CurrentProject.Value?.Items.OfType<Scene>().Single().Uri?.LocalPath, Is.EqualTo(expectedSceneFile));
+        Assert.That(
+            TestShell.Project.CurrentProject.Value?.Items.OfType<Scene>().Single().Uri?.LocalPath,
+            Is.EqualTo(expectedSceneFile)
+        );
     }
 
     [AvaloniaTest]
@@ -163,7 +171,8 @@ public class ProjectDiskRenameTests
         File.WriteAllText(siblingProject, "{}");
         ProjectColorPaletteFile.Write(
             ProjectColorPaletteFile.GetPath(projectFile),
-            [new ColorPalette("P", [new PaletteColor(0xFF00FF00)])]);
+            [new ColorPalette("P", [new PaletteColor(0xFF00FF00)])]
+        );
 
         var shown = new List<FAContentDialog>();
         string? renamed = await CreateRename("renamed-shared", shown).RenameAsync(projectFile);
@@ -187,14 +196,19 @@ public class ProjectDiskRenameTests
     public async Task Renames_the_active_open_project_saving_unsaved_edits_and_reopening_on_the_same_scene()
     {
         string workspace = NewWorkspace("active-project");
-        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "active-old", workspace))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "active-old", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
 
         // Add a second scene, select it, and make an unsaved edit to its duration.
         var secondScene = new Scene(320, 180, "SecondScene");
         string secondSceneFile = Path.Combine(projectDir, "SecondScene", "SecondScene.scene");
-        Beutl.Serialization.CoreSerializer.StoreToUri(secondScene, Beutl.Serialization.UriHelper.CreateFromPath(secondSceneFile));
+        Beutl.Serialization.CoreSerializer.StoreToUri(
+            secondScene,
+            Beutl.Serialization.UriHelper.CreateFromPath(secondSceneFile)
+        );
         ProjectPersistence.AddItemAndPersist(project, secondScene);
         HeadlessTestHelpers.Settle();
         TestShell.Editor.ActivateTabItem(secondScene);
@@ -217,7 +231,8 @@ public class ProjectDiskRenameTests
             Assert.That(TestShell.Editor.SelectedTabItem.Value?.FileName.Value, Is.EqualTo("SecondScene.scene"));
             Assert.That(
                 (TestShell.Editor.SelectedTabItem.Value?.Context.Value as EditViewModel)?.Scene.Duration.Value,
-                Is.EqualTo(MediaTime.FromSeconds(42)));
+                Is.EqualTo(MediaTime.FromSeconds(42))
+            );
         });
     }
 
@@ -225,11 +240,15 @@ public class ProjectDiskRenameTests
     public async Task Renames_a_background_loaded_project_without_switching_the_active_project()
     {
         string workspace = NewWorkspace("background-project");
-        Project first = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "bg-first", workspace))!;
+        Project first = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "bg-first", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string firstFile = first.Uri!.LocalPath;
 
-        Project second = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "bg-second", workspace))!;
+        Project second = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "bg-second", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
         string secondFile = second.Uri!.LocalPath;
 
@@ -245,14 +264,19 @@ public class ProjectDiskRenameTests
         {
             Assert.That(renamed, Is.EqualTo(expectedFirstFile));
             Assert.That(File.Exists(expectedFirstFile), Is.True);
-            Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(secondFile), "Active project stays active.");
+            Assert.That(
+                TestShell.Project.CurrentProject.Value?.Uri?.LocalPath,
+                Is.EqualTo(secondFile),
+                "Active project stays active."
+            );
             Assert.That(TestShell.Project.Sessions.Find(firstFile), Is.Null);
             Assert.That(ViewConfig.RecentProjects, Does.Contain(expectedFirstFile));
             Assert.That(ViewConfig.RecentProjects, Does.Not.Contain(firstFile));
             Assert.That(
                 TestShell.MainViewModel.ProjectList.Items.Select(item => item.FullName),
                 Is.EqualTo(new[] { secondFile, expectedFirstFile }),
-                "The project list takes the new name for a new project.");
+                "The project list takes the new name for a new project."
+            );
         });
     }
 
@@ -285,7 +309,10 @@ public class ProjectDiskRenameTests
         string workspace = NewWorkspace("validation");
         (string projectFile, _) = await CreateClosedProjectAsync("alpha", workspace);
         (string _, _) = await CreateClosedProjectAsync("beta", workspace);
-        ProjectDiskRenameTarget target = ProjectDiskRename.Resolve(projectFile, ProjectDiskDeletion.GetProtectedFolders())!;
+        ProjectDiskRenameTarget target = ProjectDiskRename.Resolve(
+            projectFile,
+            ProjectDiskDeletion.GetProtectedFolders()
+        )!;
 
         FAContentDialog dialog = DocumentRenameHelpers.CreateRenameDialog(
             Strings.RenameProject,
@@ -294,7 +321,8 @@ public class ProjectDiskRenameTests
             target.Path,
             name => ProjectDiskRename.ComputeDestination(target, name).NewPath,
             name => ProjectDiskRename.ComputeDestination(target, name).NewProjectFile,
-            out TextBox box);
+            out TextBox box
+        );
 
         Assert.That(dialog.IsPrimaryButtonEnabled, Is.False, "Unchanged name cannot confirm.");
 
@@ -314,7 +342,11 @@ public class ProjectDiskRenameTests
         Assert.That(dialog.IsPrimaryButtonEnabled, Is.True, "Fresh valid name can confirm.");
 
         DocumentRenameOutcome conflictOutcome = ProjectDiskRename.RenameIfUnchanged(
-            projectFile, target, "beta", ProjectDiskDeletion.GetProtectedFolders());
+            projectFile,
+            target,
+            "beta",
+            ProjectDiskDeletion.GetProtectedFolders()
+        );
         Assert.That(conflictOutcome, Is.EqualTo(DocumentRenameOutcome.Conflict));
     }
 
@@ -339,10 +371,15 @@ public class ProjectDiskRenameTests
     public async Task ProjectList_and_MenuBar_rename_commands_delegate_to_ProjectDiskRename()
     {
         string workspace = NewWorkspace("ui-wiring");
-        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "menu-old", workspace))!;
+        Project project = (
+            await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "menu-old", workspace)
+        )!;
         HeadlessTestHelpers.Settle();
 
-        Func<ProjectDiskRenameTarget, Task<string?>>? originalPrompt = TestShell.MainViewModel.ProjectDiskRename.PromptNewNameAsync;
+        Func<ProjectDiskRenameTarget, Task<string?>>? originalPrompt = TestShell
+            .MainViewModel
+            .ProjectDiskRename
+            .PromptNewNameAsync;
         try
         {
             TestShell.MainViewModel.ProjectDiskRename.PromptNewNameAsync = _ => Task.FromResult<string?>("menu-new");

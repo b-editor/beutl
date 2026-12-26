@@ -35,13 +35,18 @@ internal static class StartupNotificationService
             [
                 new(Strings.ShowDetails, OpenTelemetryDetails, DismissOnInvoke: false),
                 new(Strings.Disagree, () => SetTelemetryEnabled(config, false)),
-                new(Strings.Agree, () => SetTelemetryEnabled(config, true))
+                new(Strings.Agree, () => SetTelemetryEnabled(config, true)),
             ],
-            isClosable: false);
+            isClosable: false
+        );
     }
 
     // Tells that Beutl was updated, and points at what changed.
-    public static void ShowReleaseNotes(INotificationService notifications, string? lastStartedVersion, string currentVersion)
+    public static void ShowReleaseNotes(
+        INotificationService notifications,
+        string? lastStartedVersion,
+        string currentVersion
+    )
     {
         if (GetReleaseNotesUrl(lastStartedVersion, currentVersion) is not { } url)
         {
@@ -52,18 +57,21 @@ internal static class StartupNotificationService
             string.Format(MessageStrings.UpdatedToVersion_Title, currentVersion),
             MessageStrings.UpdatedToVersion_Content,
             expiration: TimeSpan.FromSeconds(30),
-            actions: [new(MessageStrings.ReleaseNotes, () => OpenInBrowser(url))]);
+            actions: [new(MessageStrings.ReleaseNotes, () => OpenInBrowser(url))]
+        );
     }
 
     // Null unless this is a newer version than the last one started, and a published one: a daily build has its
     // commit after the release label, and no release page.
     internal static string? GetReleaseNotesUrl(string? lastStartedVersion, string currentVersion)
     {
-        if (!NuGetVersion.TryParse(lastStartedVersion, out NuGetVersion? last)
+        if (
+            !NuGetVersion.TryParse(lastStartedVersion, out NuGetVersion? last)
             || !NuGetVersion.TryParse(currentVersion, out NuGetVersion? current)
             || last >= current
             || current.HasMetadata
-            || current.ReleaseLabels.Count() is not (0 or 2))
+            || current.ReleaseLabels.Count() is not (0 or 2)
+        )
         {
             return null;
         }
@@ -71,7 +79,10 @@ internal static class StartupNotificationService
         return $"{ReleasePageUrl}{current}";
     }
 
-    public static Task<bool> ConfirmSideloadExtensions(INotificationService notifications, IReadOnlyList<string> packageNames)
+    public static Task<bool> ConfirmSideloadExtensions(
+        INotificationService notifications,
+        IReadOnlyList<string> packageNames
+    )
     {
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         string[] packageSnapshot = packageNames.ToArray();
@@ -99,10 +110,7 @@ internal static class StartupNotificationService
         var actions = new List<NotificationAction>();
         if (RequiresSideloadDetails(packageSnapshot))
         {
-            actions.Add(new(
-                Strings.ShowDetails,
-                () => _ = ShowDetailsAsync(),
-                DismissOnInvoke: false));
+            actions.Add(new(Strings.ShowDetails, () => _ = ShowDetailsAsync(), DismissOnInvoke: false));
         }
 
         actions.Add(new(Strings.Yes, () => completion.TrySetResult(true)));
@@ -113,7 +121,8 @@ internal static class StartupNotificationService
             expiration: Timeout.InfiniteTimeSpan,
             onClose: () => completion.TrySetResult(false),
             actions: actions,
-            onShowFailed: () => completion.TrySetResult(false));
+            onShowFailed: () => completion.TrySetResult(false)
+        );
 
         return completion.Task;
     }
@@ -130,25 +139,27 @@ internal static class StartupNotificationService
                 MinWidth = 320,
                 MaxWidth = 520,
                 MaxHeight = 400,
-                ItemTemplate = new FuncDataTemplate<string>((name, _) => new TextBlock
-                {
-                    Text = name,
-                    TextWrapping = TextWrapping.Wrap,
-                    MaxWidth = 480
-                })
+                ItemTemplate = new FuncDataTemplate<string>(
+                    (name, _) =>
+                        new TextBlock
+                        {
+                            Text = name,
+                            TextWrapping = TextWrapping.Wrap,
+                            MaxWidth = 480,
+                        }
+                ),
             },
             CloseButtonText = Strings.Close,
-            DefaultButton = FAContentDialogButton.Close
+            DefaultButton = FAContentDialogButton.Close,
         };
     }
 
     private static bool RequiresSideloadDetails(IReadOnlyList<string> packageNames)
     {
         return packageNames.Count > MaxVisibleSideloadPackages
-            || packageNames.Any(name => !string.Equals(
-                name,
-                FormatSideloadPackageName(name),
-                StringComparison.Ordinal));
+            || packageNames.Any(name =>
+                !string.Equals(name, FormatSideloadPackageName(name), StringComparison.Ordinal)
+            );
     }
 
     private static string FormatSideloadPackageNames(IReadOnlyList<string> packageNames)
@@ -159,9 +170,9 @@ internal static class StartupNotificationService
 
         if (packageNames.Count > MaxVisibleSideloadPackages)
         {
-            visibleNames = visibleNames.Append(string.Format(
-                MessageStrings.AndMorePackages,
-                packageNames.Count - MaxVisibleSideloadPackages));
+            visibleNames = visibleNames.Append(
+                string.Format(MessageStrings.AndMorePackages, packageNames.Count - MaxVisibleSideloadPackages)
+            );
         }
 
         return string.Join(Environment.NewLine, visibleNames);
@@ -169,10 +180,7 @@ internal static class StartupNotificationService
 
     private static string FormatSideloadPackageName(string packageName)
     {
-        string singleLineName = packageName
-            .Replace('\r', ' ')
-            .Replace('\n', ' ')
-            .Trim();
+        string singleLineName = packageName.Replace('\r', ' ').Replace('\n', ' ').Trim();
 
         return singleLineName.Length <= MaxSideloadPackageNameLength
             ? singleLineName
@@ -183,11 +191,7 @@ internal static class StartupNotificationService
 
     private static void OpenInBrowser(string url)
     {
-        Process.Start(new ProcessStartInfo(url)
-        {
-            UseShellExecute = true,
-            Verb = "open"
-        });
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true, Verb = "open" });
     }
 
     private static void SetTelemetryEnabled(TelemetryConfig config, bool value)

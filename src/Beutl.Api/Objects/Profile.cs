@@ -62,14 +62,14 @@ public class Profile
         AuthenticatedUser? authenticatedUser = null;
         if (self)
         {
-            authenticatedUser = _clients.AuthenticatedUser.Value
-                ?? throw new AuthenticationRequiredException();
+            authenticatedUser = _clients.AuthenticatedUser.Value ?? throw new AuthenticationRequiredException();
             if (!ReferenceEquals(authenticatedUser.Profile, this))
                 throw new AuthenticationRequiredException();
             AuthenticatedApiResult<ProfileResponse> result = await _clients.SendAuthenticatedAsync(
                 (authorization, requestToken) => _clients.Users.GetSelf(authorization, requestToken),
                 token,
-                authenticatedUser);
+                authenticatedUser
+            );
             response = result.Value;
         }
         else
@@ -101,10 +101,7 @@ public class Profile
         }
     }
 
-    public async Task<Package[]> GetPackagesAsync(
-        CancellationToken cancellationToken,
-        int start = 0,
-        int count = 30)
+    public async Task<Package[]> GetPackagesAsync(CancellationToken cancellationToken, int start = 0, int count = 30)
     {
         using CancellationTokenSource lifetimeCts = _clients.CreateLifetimeLinkedTokenSource(cancellationToken);
         CancellationToken token = lifetimeCts.Token;
@@ -114,11 +111,7 @@ public class Profile
         activity?.SetTag("count", count);
 
         string name = Name;
-        SimplePackageResponse[] packages = await _clients.Users.GetUserPackages(
-            name,
-            token,
-            start,
-            count);
+        SimplePackageResponse[] packages = await _clients.Users.GetUserPackages(name, token, start, count);
         token.ThrowIfCancellationRequested();
         return packages.Select(package => new Package(this, package, _clients)).ToArray();
     }

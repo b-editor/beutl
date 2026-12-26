@@ -6,7 +6,11 @@ using Beutl.Services;
 namespace Beutl.Editor.Components.LibraryTab.ViewModels;
 
 internal sealed record LibraryGallerySection(
-    LibraryCategoryKey Key, string? Title, string? Description, IReadOnlyList<LibraryGalleryItemViewModel> Items);
+    LibraryCategoryKey Key,
+    string? Title,
+    string? Description,
+    IReadOnlyList<LibraryGalleryItemViewModel> Items
+);
 
 /// <summary>A tile of the library's effect or transition gallery: one library item and its moving thumbnail.</summary>
 public sealed class LibraryGalleryItemViewModel
@@ -38,9 +42,7 @@ public sealed class LibraryGalleryItemViewModel
         {
             if (!_thumbnailResolved)
             {
-                _thumbnail = Item.Data is LibraryItem libraryItem
-                    ? _thumbnails?.GetSource(libraryItem, Type)
-                    : null;
+                _thumbnail = Item.Data is LibraryItem libraryItem ? _thumbnails?.GetSource(libraryItem, Type) : null;
                 _thumbnailResolved = true;
             }
 
@@ -56,11 +58,13 @@ public sealed class LibraryGalleryItemViewModel
         IEnumerable<LibraryItemViewModel> items,
         string format,
         LibraryThumbnailSet? thumbnails,
-        IEnumerable<LibraryGalleryItemViewModel>? existing = null)
+        IEnumerable<LibraryGalleryItemViewModel>? existing = null
+    )
     {
         // Library item view models compare by reference, and the library keeps those of the items that stay.
-        Dictionary<LibraryItemViewModel, LibraryGalleryItemViewModel> reusable =
-            existing?.ToDictionary(tile => tile.Item) ?? [];
+        Dictionary<LibraryItemViewModel, LibraryGalleryItemViewModel> reusable = existing?.ToDictionary(tile =>
+            tile.Item
+        ) ?? [];
         var result = new List<LibraryGalleryItemViewModel>();
         Walk(items);
         return result;
@@ -77,9 +81,11 @@ public sealed class LibraryGalleryItemViewModel
                 };
                 if (type != null)
                 {
-                    result.Add(reusable.TryGetValue(item, out LibraryGalleryItemViewModel? tile) && tile.Type == type
-                        ? tile
-                        : new LibraryGalleryItemViewModel(item, type, thumbnails));
+                    result.Add(
+                        reusable.TryGetValue(item, out LibraryGalleryItemViewModel? tile) && tile.Type == type
+                            ? tile
+                            : new LibraryGalleryItemViewModel(item, type, thumbnails)
+                    );
                 }
 
                 Walk(item.Children);

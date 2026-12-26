@@ -43,16 +43,12 @@ public sealed class CaptionMetadata : IReadOnlyDictionary<string, string>, IEqua
     public CaptionMetadata Set(string key, string value)
     {
         ValidateEntry(key, value);
-        if (_values.TryGetValue(key, out string? existing)
-            && string.Equals(existing, value, StringComparison.Ordinal))
+        if (_values.TryGetValue(key, out string? existing) && string.Equals(existing, value, StringComparison.Ordinal))
         {
             return this;
         }
 
-        var copy = new Dictionary<string, string>(_values, StringComparer.Ordinal)
-        {
-            [key] = value,
-        };
+        var copy = new Dictionary<string, string>(_values, StringComparer.Ordinal) { [key] = value };
         return new CaptionMetadata(copy);
     }
 
@@ -80,8 +76,10 @@ public sealed class CaptionMetadata : IReadOnlyDictionary<string, string>, IEqua
 
         foreach ((string key, string value) in _values)
         {
-            if (!other._values.TryGetValue(key, out string? otherValue)
-                || !string.Equals(value, otherValue, StringComparison.Ordinal))
+            if (
+                !other._values.TryGetValue(key, out string? otherValue)
+                || !string.Equals(value, otherValue, StringComparison.Ordinal)
+            )
             {
                 return false;
             }
@@ -111,8 +109,10 @@ public sealed class CaptionMetadata : IReadOnlyDictionary<string, string>, IEqua
         var matches = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach ((string key, string value) in _values)
         {
-            if (other._values.TryGetValue(key, out string? otherValue)
-                && string.Equals(value, otherValue, StringComparison.Ordinal))
+            if (
+                other._values.TryGetValue(key, out string? otherValue)
+                && string.Equals(value, otherValue, StringComparison.Ordinal)
+            )
             {
                 matches.Add(key, value);
             }

@@ -59,7 +59,13 @@ public sealed partial class ConeMesh : Mesh
     /// wall.
     /// </remarks>
     public static void GenerateCone(
-        float radius, float height, int segments, bool capped, out Vertex3D[] vertices, out uint[] indices)
+        float radius,
+        float height,
+        int segments,
+        bool capped,
+        out Vertex3D[] vertices,
+        out uint[] indices
+    )
     {
         segments = Math.Max(segments, 3);
         float halfHeight = height * 0.5f;
@@ -77,7 +83,8 @@ public sealed partial class ConeMesh : Mesh
                 new ProfileRow(0, halfHeight, normalRadial, normalY, V: 0),
                 new ProfileRow(radius, -halfHeight, normalRadial, normalY, V: 1),
             ],
-            segments);
+            segments
+        );
 
         if (capped)
         {

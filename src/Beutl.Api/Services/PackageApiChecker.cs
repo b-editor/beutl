@@ -25,6 +25,7 @@ internal sealed partial class PackageApiChecker : IDisposable
 
     private readonly Dictionary<string, string?> _hostAssemblies;
     private readonly Dictionary<string, HostModule?> _modules = new(StringComparer.OrdinalIgnoreCase);
+
     // The package's own assemblies, indexed like the host's so that a base type walk can pass through them.
     private readonly Dictionary<string, HostModule> _packageModules = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(MetadataReader, TypeReferenceHandle), TypeLookup> _lookups = [];
@@ -51,10 +52,14 @@ internal sealed partial class PackageApiChecker : IDisposable
     // hostAssemblies maps a host assembly's simple name to its file, or to null if missing; other names go unchecked.
     public static IReadOnlyList<PackageApiProblem> Check(
         IEnumerable<string> packageAssemblies,
-        IReadOnlyDictionary<string, string?> hostAssemblies)
+        IReadOnlyDictionary<string, string?> hostAssemblies
+    )
     {
         using var checker = new PackageApiChecker(hostAssemblies);
-        MetadataReader[] readers = [.. packageAssemblies.Select(checker.Open).OfType<MetadataReader>().Where(reader => reader.IsAssembly)];
+        MetadataReader[] readers =
+        [
+            .. packageAssemblies.Select(checker.Open).OfType<MetadataReader>().Where(reader => reader.IsAssembly),
+        ];
         foreach (MetadataReader reader in readers)
         {
             HostModule module = Index(reader);
@@ -68,10 +73,10 @@ internal sealed partial class PackageApiChecker : IDisposable
 
         return
         [
-            .. checker._problems
-                .OrderBy(problem => problem.Assembly, StringComparer.Ordinal)
+            .. checker
+                ._problems.OrderBy(problem => problem.Assembly, StringComparer.Ordinal)
                 .ThenBy(problem => problem.Kind)
-                .ThenBy(problem => problem.Api, StringComparer.Ordinal)
+                .ThenBy(problem => problem.Api, StringComparer.Ordinal),
         ];
     }
 
@@ -102,8 +107,10 @@ internal sealed partial class PackageApiChecker : IDisposable
             {
                 _problems.Add(new(PackageApiProblemKind.MissingAssembly, type.Assembly, type.Assembly));
             }
-            else if (type.State == LookupState.MissingType
-                     || (type.State == LookupState.Found && !CanAccess(type, name, publicKey)))
+            else if (
+                type.State == LookupState.MissingType
+                || (type.State == LookupState.Found && !CanAccess(type, name, publicKey))
+            )
             {
                 _problems.Add(new(PackageApiProblemKind.MissingType, type.Assembly, type.FullName));
             }
@@ -131,9 +138,20 @@ internal sealed partial class PackageApiChecker : IDisposable
             if (outer.State is LookupState.Found or LookupState.Package)
             {
                 MetadataReader outerReader = outer.Module!.Reader;
-                TypeDefinitionHandle nested = outer.Definition.GetNestedTypes()
-                    .FirstOrDefault(candidate => outerReader.StringComparer.Equals(outerReader.GetTypeDefinition(candidate).Name, name));
-                lookup = nested.IsNil ? lookup with { State = LookupState.MissingType } : lookup with { Handle = nested };
+                TypeDefinitionHandle nested = outer
+                    .Definition.GetNestedTypes()
+                    .FirstOrDefault(candidate =>
+                        outerReader.StringComparer.Equals(outerReader.GetTypeDefinition(candidate).Name, name)
+                    );
+                lookup = nested.IsNil
+                    ? lookup with
+                    {
+                        State = LookupState.MissingType,
+                    }
+                    : lookup with
+                    {
+                        Handle = nested,
+                    };
             }
         }
         else
@@ -142,7 +160,10 @@ internal sealed partial class PackageApiChecker : IDisposable
             lookup = scope.Kind switch
             {
                 HandleKind.AssemblyReference => Find(
-                    reader.GetString(reader.GetAssemblyReference((AssemblyReferenceHandle)scope).Name), fullName, 0),
+                    reader.GetString(reader.GetAssemblyReference((AssemblyReferenceHandle)scope).Name),
+                    fullName,
+                    0
+                ),
                 _ => new(LookupState.NotHost, "", fullName),
             };
         }
@@ -226,11 +247,13 @@ internal sealed partial class PackageApiChecker : IDisposable
     {
         return (type.Definition.Attributes & TypeAttributes.VisibilityMask) switch
         {
-            TypeAttributes.Public or TypeAttributes.NestedPublic or TypeAttributes.NestedFamily
-                or TypeAttributes.NestedFamORAssem => true,
-            TypeAttributes.NotPublic or TypeAttributes.NestedAssembly or TypeAttributes.NestedFamANDAssem
-                => type.FullName.StartsWith("System.Runtime.CompilerServices.", StringComparison.Ordinal)
-                   || type.Module!.IsFriend(assembly, publicKey),
+            TypeAttributes.Public
+            or TypeAttributes.NestedPublic
+            or TypeAttributes.NestedFamily
+            or TypeAttributes.NestedFamORAssem => true,
+            TypeAttributes.NotPublic or TypeAttributes.NestedAssembly or TypeAttributes.NestedFamANDAssem =>
+                type.FullName.StartsWith("System.Runtime.CompilerServices.", StringComparison.Ordinal)
+                    || type.Module!.IsFriend(assembly, publicKey),
             _ => false,
         };
     }
@@ -242,15 +265,16 @@ internal sealed partial class PackageApiChecker : IDisposable
         foreach (CustomAttributeHandle handle in reader.GetAssemblyDefinition().GetCustomAttributes())
         {
             CustomAttribute attribute = reader.GetCustomAttribute(handle);
-            EntityHandle type = attribute.Constructor.Kind == HandleKind.MemberReference
-                ? reader.GetMemberReference((MemberReferenceHandle)attribute.Constructor).Parent
-                : reader.GetMethodDefinition((MethodDefinitionHandle)attribute.Constructor).GetDeclaringType();
+            EntityHandle type =
+                attribute.Constructor.Kind == HandleKind.MemberReference
+                    ? reader.GetMemberReference((MemberReferenceHandle)attribute.Constructor).Parent
+                    : reader.GetMethodDefinition((MethodDefinitionHandle)attribute.Constructor).GetDeclaringType();
             string? typeName = type.Kind switch
             {
-                HandleKind.TypeReference when reader.GetTypeReference((TypeReferenceHandle)type) is var reference
-                    => FullName(reader, reference.Namespace, reference.Name),
-                HandleKind.TypeDefinition when reader.GetTypeDefinition((TypeDefinitionHandle)type) is var definition
-                    => FullName(reader, definition.Namespace, definition.Name),
+                HandleKind.TypeReference when reader.GetTypeReference((TypeReferenceHandle)type) is var reference =>
+                    FullName(reader, reference.Namespace, reference.Name),
+                HandleKind.TypeDefinition when reader.GetTypeDefinition((TypeDefinitionHandle)type) is var definition =>
+                    FullName(reader, definition.Namespace, definition.Name),
                 _ => null,
             };
             if (typeName != "System.Runtime.CompilerServices.InternalsVisibleToAttribute")
@@ -260,7 +284,10 @@ internal sealed partial class PackageApiChecker : IDisposable
 
             BlobReader value = reader.GetBlobReader(attribute.Value);
             value.ReadUInt16(); // The prolog.
-            if (value.ReadSerializedString()?.Split(',', StringSplitOptions.TrimEntries) is [string friend, .. string[] parts])
+            if (
+                value.ReadSerializedString()?.Split(',', StringSplitOptions.TrimEntries)
+                is [string friend, .. string[] parts]
+            )
             {
                 const string Key = "PublicKey=";
                 string? key = parts.FirstOrDefault(part => part.StartsWith(Key, StringComparison.OrdinalIgnoreCase));
@@ -295,8 +322,12 @@ internal sealed partial class PackageApiChecker : IDisposable
         public bool IsFriend(string assembly, string publicKey)
         {
             _friends ??= ReadFriends(Reader);
-            return _friends.Exists(friend => StringComparer.OrdinalIgnoreCase.Equals(friend.Name, assembly)
-                && (friend.PublicKey.Length == 0 || StringComparer.OrdinalIgnoreCase.Equals(friend.PublicKey, publicKey)));
+            return _friends.Exists(friend =>
+                StringComparer.OrdinalIgnoreCase.Equals(friend.Name, assembly)
+                && (
+                    friend.PublicKey.Length == 0 || StringComparer.OrdinalIgnoreCase.Equals(friend.PublicKey, publicKey)
+                )
+            );
         }
     }
 
@@ -306,7 +337,8 @@ internal sealed partial class PackageApiChecker : IDisposable
         string Assembly,
         string FullName,
         HostModule? Module = null,
-        TypeDefinitionHandle Handle = default)
+        TypeDefinitionHandle Handle = default
+    )
     {
         public TypeDefinition Definition => Module!.Reader.GetTypeDefinition(Handle);
     }

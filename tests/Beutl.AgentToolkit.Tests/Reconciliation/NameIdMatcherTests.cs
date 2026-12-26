@@ -39,14 +39,21 @@ public sealed class NameIdMatcherTests
     [Test]
     public void An_entry_without_a_name_with_a_new_name_or_of_another_type_is_left_alone()
     {
-        JsonObject current = Doc(Entry(Card, "Title", Guid.NewGuid()), Entry(Card, null, Guid.NewGuid()), Entry(Line, "Same", Guid.NewGuid()));
+        JsonObject current = Doc(
+            Entry(Card, "Title", Guid.NewGuid()),
+            Entry(Card, null, Guid.NewGuid()),
+            Entry(Line, "Same", Guid.NewGuid())
+        );
         JsonObject desired = Doc(Entry(Card, null), Entry(Card, "Renamed"), Entry(Card, "Same"), Entry(Card, ""));
 
         NameIdMatches matches = NameIdMatcher.Match(current, desired);
 
         Assert.Multiple(() =>
         {
-            Assert.That(desired["Elements"]!.AsArray().Select(item => item!.AsObject().ContainsKey("Id")), Has.All.False);
+            Assert.That(
+                desired["Elements"]!.AsArray().Select(item => item!.AsObject().ContainsKey("Id")),
+                Has.All.False
+            );
             Assert.That(matches.Kept, Is.Empty);
             Assert.That(matches.Warnings, Is.Empty);
         });
@@ -114,17 +121,25 @@ public sealed class NameIdMatcherTests
         Guid namedLine = Guid.NewGuid();
         JsonObject current = Doc(
             Entry(Card, "Title", card, [Entry(Line, "Line", cardLine)]),
-            Entry(Card, "Body", named, [Entry(Line, "Line", namedLine)]));
+            Entry(Card, "Body", named, [Entry(Line, "Line", namedLine)])
+        );
         JsonObject desired = Doc(
             Entry(Card, "Title", children: [Entry(Line, "Line")]),
-            Entry(Card, "Body", named, [Entry(Line, "Line")]));
+            Entry(Card, "Body", named, [Entry(Line, "Line")])
+        );
 
         NameIdMatches matches = NameIdMatcher.Match(current, desired);
 
         Assert.Multiple(() =>
         {
-            Assert.That(desired["Elements"]![0]!["Objects"]![0]!["Id"]!.GetValue<string>(), Is.EqualTo(cardLine.ToString()));
-            Assert.That(desired["Elements"]![1]!["Objects"]![0]!["Id"]!.GetValue<string>(), Is.EqualTo(namedLine.ToString()));
+            Assert.That(
+                desired["Elements"]![0]!["Objects"]![0]!["Id"]!.GetValue<string>(),
+                Is.EqualTo(cardLine.ToString())
+            );
+            Assert.That(
+                desired["Elements"]![1]!["Objects"]![0]!["Id"]!.GetValue<string>(),
+                Is.EqualTo(namedLine.ToString())
+            );
             Assert.That(matches.Kept.Select(item => item.Id), Is.EqualTo(new[] { card, cardLine, namedLine }));
         });
     }
@@ -150,7 +165,11 @@ public sealed class NameIdMatcherTests
     [TestCase(null, Line, false)]
     [TestCase("same", Line, true)]
     [TestCase("other", Card, false)]
-    public void The_lists_of_an_object_held_in_a_member_are_matched_when_it_is_the_same_object(string? id, string type, bool matched)
+    public void The_lists_of_an_object_held_in_a_member_are_matched_when_it_is_the_same_object(
+        string? id,
+        string type,
+        bool matched
+    )
     {
         Guid group = Guid.NewGuid();
         Guid child = Guid.NewGuid();
@@ -171,7 +190,10 @@ public sealed class NameIdMatcherTests
         Assert.Multiple(() =>
         {
             Assert.That(held["Children"]![0]!.AsObject().ContainsKey("Id"), Is.EqualTo(matched));
-            Assert.That(matches.Kept.Select(item => item.Name), matched ? Is.EqualTo(new[] { "Title", "shift" }) : Is.EqualTo(new[] { "Title" }));
+            Assert.That(
+                matches.Kept.Select(item => item.Name),
+                matched ? Is.EqualTo(new[] { "Title", "shift" }) : Is.EqualTo(new[] { "Title" })
+            );
             // A group that omits its Id and is the same object takes the Id of the one the scene holds there, so it is updated
             // in place; one that carries an Id keeps it, and one of another type takes none.
             Assert.That(held["Id"]?.GetValue<string>(), Is.EqualTo(id is null && matched ? group.ToString() : heldId));
@@ -182,10 +204,16 @@ public sealed class NameIdMatcherTests
     public void Animations_and_expressions_are_not_looked_into()
     {
         JsonObject current = Doc(Entry(Card, "Title", Guid.NewGuid()));
-        current["Elements"]![0]!["Animations"] = new JsonObject { ["Opacity"] = new JsonObject { ["KeyFrames"] = new JsonArray(Entry(null, "k", Guid.NewGuid())) } };
+        current["Elements"]![0]!["Animations"] = new JsonObject
+        {
+            ["Opacity"] = new JsonObject { ["KeyFrames"] = new JsonArray(Entry(null, "k", Guid.NewGuid())) },
+        };
         JsonObject desired = Doc(Entry(Card, "Title"));
         var keyFrame = Entry(null, "k");
-        desired["Elements"]![0]!["Animations"] = new JsonObject { ["Opacity"] = new JsonObject { ["KeyFrames"] = new JsonArray(keyFrame) } };
+        desired["Elements"]![0]!["Animations"] = new JsonObject
+        {
+            ["Opacity"] = new JsonObject { ["KeyFrames"] = new JsonArray(keyFrame) },
+        };
 
         NameIdMatcher.Match(current, desired);
 
@@ -284,7 +312,8 @@ public sealed class NameIdMatcherTests
         JsonObject current = LayersDoc(
             Entry(s_timelineLayer, "Music", first),
             Entry(s_timelineLayer, "Music", second),
-            Entry(s_timelineLayer, "Music", Guid.NewGuid()));
+            Entry(s_timelineLayer, "Music", Guid.NewGuid())
+        );
         JsonObject desired = LayersDoc(Entry(s_timelineLayer, "Music"), Entry(null, "Music"));
 
         NameIdMatches matches = NameIdMatcher.Match(current, desired);
@@ -295,7 +324,11 @@ public sealed class NameIdMatcherTests
             Assert.That(matches.Warnings, Has.Count.EqualTo(1));
             Assert.That(
                 matches.Warnings.Single().Message,
-                Does.Contain("2 entries").And.Contain("'Music'").And.Contain("'$/Layers'").And.Contain("the other 1 in the scene is removed"));
+                Does.Contain("2 entries")
+                    .And.Contain("'Music'")
+                    .And.Contain("'$/Layers'")
+                    .And.Contain("the other 1 in the scene is removed")
+            );
         });
     }
 
@@ -376,12 +409,18 @@ public sealed class NameIdMatcherTests
     [TestCase(2, 3, "the other 1 is inserted as new")]
     [TestCase(0, 2, null)]
     [TestCase(2, 0, null)]
-    public void A_name_held_a_different_number_of_times_is_matched_in_order_and_warned_about(int inScene, int inDocument, string? result)
+    public void A_name_held_a_different_number_of_times_is_matched_in_order_and_warned_about(
+        int inScene,
+        int inDocument,
+        string? result
+    )
     {
         bool warned = result is not null;
         Guid[] ids = [.. Enumerable.Range(0, inScene).Select(_ => Guid.NewGuid())];
         JsonObject current = Doc(Entry(Card, "Title", Guid.NewGuid(), [.. ids.Select(id => Entry(Line, "Line", id))]));
-        JsonObject desired = Doc(Entry(Card, "Title", children: [.. Enumerable.Range(0, inDocument).Select(_ => Entry(Line, "Line"))]));
+        JsonObject desired = Doc(
+            Entry(Card, "Title", children: [.. Enumerable.Range(0, inDocument).Select(_ => Entry(Line, "Line"))])
+        );
 
         NameIdMatches matches = NameIdMatcher.Match(current, desired);
 
@@ -393,7 +432,11 @@ public sealed class NameIdMatcherTests
             {
                 ValidationOutcome warning = matches.Warnings.Single();
                 Assert.That(warning.Status, Is.EqualTo(ValidationStatus.Warning));
-                Assert.That(warning.Message, Does.Contain("'Line'").And.Contain($"[Id={current["Elements"]![0]!["Id"]!.GetValue<string>()}]/Objects"));
+                Assert.That(
+                    warning.Message,
+                    Does.Contain("'Line'")
+                        .And.Contain($"[Id={current["Elements"]![0]!["Id"]!.GetValue<string>()}]/Objects")
+                );
                 Assert.That(warning.Message, Does.Contain(result!));
                 Assert.That(warning.Hint, Is.Not.Empty);
             }
@@ -404,12 +447,19 @@ public sealed class NameIdMatcherTests
     [Test]
     public void Each_name_is_reported_once()
     {
-        JsonObject current = Doc(Entry(Card, "A", Guid.NewGuid()), Entry(Card, "B", Guid.NewGuid()), Entry(Card, "B", Guid.NewGuid()));
+        JsonObject current = Doc(
+            Entry(Card, "A", Guid.NewGuid()),
+            Entry(Card, "B", Guid.NewGuid()),
+            Entry(Card, "B", Guid.NewGuid())
+        );
         JsonObject desired = Doc(Entry(Card, "A"), Entry(Card, "A"), Entry(Card, "A"), Entry(Card, "B"));
 
         NameIdMatches matches = NameIdMatcher.Match(current, desired);
 
-        Assert.That(matches.Warnings.Select(item => item.OriginalValue!.GetValue<string>()), Is.EqualTo(new[] { "A", "B" }));
+        Assert.That(
+            matches.Warnings.Select(item => item.OriginalValue!.GetValue<string>()),
+            Is.EqualTo(new[] { "A", "B" })
+        );
     }
 
     // Apply is the only path that matches, and only for the reconciler an agent's edit uses: a document that the toolkit builds
@@ -447,13 +497,20 @@ public sealed class NameIdMatcherTests
         });
     }
 
-    private static JsonObject Doc(params JsonObject[] elements) => new() { ["Elements"] = new JsonArray([.. elements]) };
+    private static JsonObject Doc(params JsonObject[] elements) =>
+        new() { ["Elements"] = new JsonArray([.. elements]) };
 
-    private static JsonObject LayersDoc(params JsonObject[] layers) => new() { ["Layers"] = new JsonArray([.. layers]) };
+    private static JsonObject LayersDoc(params JsonObject[] layers) =>
+        new() { ["Layers"] = new JsonArray([.. layers]) };
 
     // An entry as the document writes it; children go to Objects unless the name says otherwise.
     private static JsonObject Entry(
-        string? type, string? name, Guid? id = null, JsonObject[]? children = null, string childrenName = "Objects")
+        string? type,
+        string? name,
+        Guid? id = null,
+        JsonObject[]? children = null,
+        string childrenName = "Objects"
+    )
     {
         var entry = new JsonObject();
         if (type is not null)
@@ -479,9 +536,9 @@ public sealed class NameIdMatcherTests
         return entry;
     }
 
-    private static Guid[] IdsOf(JsonObject document)
-        => [.. document["Elements"]!.AsArray().Select(item => Guid.Parse(item!["Id"]!.GetValue<string>()))];
+    private static Guid[] IdsOf(JsonObject document) =>
+        [.. document["Elements"]!.AsArray().Select(item => Guid.Parse(item!["Id"]!.GetValue<string>()))];
 
-    private static Guid[] IdsOfLayers(JsonObject document)
-        => [.. document["Layers"]!.AsArray().Select(item => Guid.Parse(item!["Id"]!.GetValue<string>()))];
+    private static Guid[] IdsOfLayers(JsonObject document) =>
+        [.. document["Layers"]!.AsArray().Select(item => Guid.Parse(item!["Id"]!.GetValue<string>()))];
 }

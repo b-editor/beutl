@@ -48,7 +48,8 @@ internal static partial class NativeContextMenuTestHost
         OpenALPreload.EnsureLoaded();
         try
         {
-            return AppBuilder.Configure<TestApp>()
+            return AppBuilder
+                .Configure<TestApp>()
                 .UsePlatformDetect()
                 .AfterSetup(_ => Dispatcher.UIThread.Post(RunAll, DispatcherPriority.Background))
                 .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
@@ -89,8 +90,14 @@ internal static partial class NativeContextMenuTestHost
 
     private sealed class Command(Action action) : ICommand
     {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
         public bool CanExecute(object? parameter) => true;
+
         public void Execute(object? parameter) => action();
     }
 
@@ -98,11 +105,38 @@ internal static partial class NativeContextMenuTestHost
     {
         var log = new List<string>();
         int commands = 0;
-        var host = new Border { Background = Brushes.SlateGray, Margin = new Thickness(16), Height = 90, DataContext = new Model() };
-        var inner = new Border { Background = Brushes.DarkSlateGray, Margin = new Thickness(40, 16), Height = 40 };
-        var liveHost = new Border { Background = Brushes.DimGray, Margin = new Thickness(16), Height = 40 };
-        var contextMenuHost = new Border { Background = Brushes.Gray, Margin = new Thickness(16), Height = 40, DataContext = new Model() };
-        var customHost = new Border { Background = Brushes.DarkGray, Margin = new Thickness(16), Height = 40 };
+        var host = new Border
+        {
+            Background = Brushes.SlateGray,
+            Margin = new Thickness(16),
+            Height = 90,
+            DataContext = new Model(),
+        };
+        var inner = new Border
+        {
+            Background = Brushes.DarkSlateGray,
+            Margin = new Thickness(40, 16),
+            Height = 40,
+        };
+        var liveHost = new Border
+        {
+            Background = Brushes.DimGray,
+            Margin = new Thickness(16),
+            Height = 40,
+        };
+        var contextMenuHost = new Border
+        {
+            Background = Brushes.Gray,
+            Margin = new Thickness(16),
+            Height = 40,
+            DataContext = new Model(),
+        };
+        var customHost = new Border
+        {
+            Background = Brushes.DarkGray,
+            Margin = new Thickness(16),
+            Height = 40,
+        };
         var button = new Button { Content = "Button", Margin = new Thickness(16) };
         var textBox = new TextBox { Text = "Some selected text", Margin = new Thickness(16) };
         host.Child = inner;
@@ -112,7 +146,7 @@ internal static partial class NativeContextMenuTestHost
             Width = 520,
             Height = 480,
             ShowActivated = false,
-            Content = new StackPanel { Children = { host, liveHost, contextMenuHost, customHost, button, textBox } }
+            Content = new StackPanel { Children = { host, liveHost, contextMenuHost, customHost, button, textBox } },
         };
         window.Position = PlaceOnLastScreen(window);
         Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
@@ -127,7 +161,7 @@ internal static partial class NativeContextMenuTestHost
             Text = "Copy",
             InputGesture = new KeyGesture(Key.C, KeyModifiers.Meta),
             IconSource = new FluentIconSource { Icon = Icon.Copy },
-            Command = new Command(() => commands++)
+            Command = new Command(() => commands++),
         };
         plain.Click += (_, _) => log.Add("Click");
         var boundChild = new FAMenuFlyoutItem { InputGesture = new KeyGesture(Key.Delete) };
@@ -138,11 +172,21 @@ internal static partial class NativeContextMenuTestHost
             Items =
             {
                 plain,
-                new FAMenuFlyoutItem { Text = "Disabled", IsEnabled = false, IconSource = new FluentIconSource { Icon = Icon.Delete } },
+                new FAMenuFlyoutItem
+                {
+                    Text = "Disabled",
+                    IsEnabled = false,
+                    IconSource = new FluentIconSource { Icon = Icon.Delete },
+                },
                 new FAMenuFlyoutItem { Text = "Hidden", IsVisible = false },
                 new FAMenuFlyoutSeparator(),
                 toggle,
-                new FARadioMenuFlyoutItem { Text = "Radio A", GroupName = "NativeCheck", IsChecked = true },
+                new FARadioMenuFlyoutItem
+                {
+                    Text = "Radio A",
+                    GroupName = "NativeCheck",
+                    IsChecked = true,
+                },
                 new FARadioMenuFlyoutItem { Text = "Radio B", GroupName = "NativeCheck" },
                 new FAMenuFlyoutSeparator(),
                 new FAMenuFlyoutSubItem
@@ -152,11 +196,11 @@ internal static partial class NativeContextMenuTestHost
                     Items =
                     {
                         boundChild,
-                        new FAMenuFlyoutSubItem { Text = "Nested", Items = { new FAMenuFlyoutItem { Text = "Deep" } } }
-                    }
+                        new FAMenuFlyoutSubItem { Text = "Nested", Items = { new FAMenuFlyoutItem { Text = "Deep" } } },
+                    },
                 },
-                new FAMenuFlyoutSubItem { Text = "Empty sub menu" }
-            }
+                new FAMenuFlyoutSubItem { Text = "Empty sub menu" },
+            },
         };
         flyout.Opening += (_, _) => log.Add("Opening");
         flyout.Opened += (_, _) => log.Add("Opened");
@@ -173,7 +217,10 @@ internal static partial class NativeContextMenuTestHost
         Check(dump.Contains("From the data context"), "An item in a sub menu has its data context.");
         Check(log.SequenceEqual(["Opening", "Opened"]), $"Opening and Opened ran: {string.Join(", ", log)}");
         await ChooseAsync(menu, 0);
-        Check(log.SequenceEqual(["Opening", "Opened", "Click", "Closed"]), $"The events ran in order: {string.Join(", ", log)}");
+        Check(
+            log.SequenceEqual(["Opening", "Opened", "Click", "Closed"]),
+            $"The events ran in order: {string.Join(", ", log)}"
+        );
         Check(commands == 1, "The command ran once.");
         Check(!flyout.IsOpen, "The flyout closed with the native menu.");
         Check(flyout.Popup.Child is { Opacity: 1 }, "The presenter is restored.");
@@ -189,7 +236,10 @@ internal static partial class NativeContextMenuTestHost
         log.Clear();
         menu = await RightClickAsync(window, host, new Point(12, 12));
         await DismissAsync(menu);
-        Check(log.SequenceEqual(["Opening", "Opened", "Closed"]), $"Dismissing raises no click: {string.Join(", ", log)}");
+        Check(
+            log.SequenceEqual(["Opening", "Opened", "Closed"]),
+            $"Dismissing raises no click: {string.Join(", ", log)}"
+        );
 
         // The setting takes effect on the next menu.
         ViewConfig view = TestShell.Configuration.ViewConfig;
@@ -197,8 +247,14 @@ internal static partial class NativeContextMenuTestHost
         await WaitForHitAsync(window, host, new Point(12, 12));
         RightClick(window, host, new Point(12, 12));
         await WaitAsync(300);
-        Check(MacOSContextMenu.Current is null && flyout.IsOpen, "With the setting off, the Avalonia menu opens instead.");
-        Check(flyout.Popup.Child is { Opacity: 1 } && !flyout.Popup.IsUsingOverlayLayer, "It is visible, in a window of its own.");
+        Check(
+            MacOSContextMenu.Current is null && flyout.IsOpen,
+            "With the setting off, the Avalonia menu opens instead."
+        );
+        Check(
+            flyout.Popup.Child is { Opacity: 1 } && !flyout.Popup.IsUsingOverlayLayer,
+            "It is visible, in a window of its own."
+        );
         await CaptureAsync(window, "00-setting-off");
         flyout.Hide();
         view.UseNativeContextMenus.Value = true;
@@ -236,7 +292,9 @@ internal static partial class NativeContextMenuTestHost
         var live = new FAMenuFlyout { Items = { asyncItem } };
         liveHost.ContextFlyout = live;
         int ticks = 0;
-        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(20), DispatcherPriority.Background, (_, _) => ticks++);
+        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(20), DispatcherPriority.Background, (_, _) =>
+            ticks++
+        );
         timer.Start();
         menu = await RightClickAsync(window, liveHost, new Point(8, 8));
         nint nativeItem = Send(Open(menu), Selector("itemAtIndex:"), 0);
@@ -244,17 +302,24 @@ internal static partial class NativeContextMenuTestHost
         asyncItem.IsEnabled = true;
         asyncItem.Text = "After";
         Check(SendBool(nativeItem, Selector("isEnabled")), "Enabling the item reaches the open native menu.");
-        Check(ToManagedString(Send(nativeItem, Selector("title"))) == "After", "Changing the text reaches the open native menu.");
+        Check(
+            ToManagedString(Send(nativeItem, Selector("title"))) == "After",
+            "Changing the text reaches the open native menu."
+        );
         int before = ticks;
         await WaitAsync(200);
-        Check(ticks > before + 2, $"A background timer keeps ticking while the menu tracks ({ticks - before} in 200 ms).");
+        Check(
+            ticks > before + 2,
+            $"A background timer keeps ticking while the menu tracks ({ticks - before} in 200 ms)."
+        );
         timer.Stop();
         int frames = 0;
         bool counting = true;
         void CountFrame(TimeSpan _)
         {
             frames++;
-            if (counting) window.RequestAnimationFrame(CountFrame);
+            if (counting)
+                window.RequestAnimationFrame(CountFrame);
         }
         window.RequestAnimationFrame(CountFrame);
         await WaitAsync(200);
@@ -288,7 +353,12 @@ internal static partial class NativeContextMenuTestHost
         Check(!reopening.IsOpen, "The menu it opened closes as usual.");
 
         // ContextMenu, with an item that toggles through a binding.
-        var checkItem = new MenuItem { ToggleType = MenuItemToggleType.CheckBox, Header = "_Check me", IsChecked = true };
+        var checkItem = new MenuItem
+        {
+            ToggleType = MenuItemToggleType.CheckBox,
+            Header = "_Check me",
+            IsChecked = true,
+        };
         var boundItem = new MenuItem();
         boundItem.Bind(HeaderedSelectingItemsControl.HeaderProperty, new Binding(nameof(Model.Name)));
         var contextMenu = new ContextMenu
@@ -298,8 +368,8 @@ internal static partial class NativeContextMenuTestHost
                 checkItem,
                 new Separator(),
                 boundItem,
-                new MenuItem { Header = "Sub", Items = { new MenuItem { Header = "Child" } } }
-            }
+                new MenuItem { Header = "Sub", Items = { new MenuItem { Header = "Child" } } },
+            },
         };
         contextMenuHost.ContextMenu = contextMenu;
         menu = await RightClickAsync(window, contextMenuHost, new Point(8, 8));
@@ -327,7 +397,11 @@ internal static partial class NativeContextMenuTestHost
         var buttonFlyout = new FAMenuFlyout
         {
             Placement = PlacementMode.BottomEdgeAlignedLeft,
-            Items = { new FAMenuFlyoutItem { Text = "Under the button" }, new FAMenuFlyoutItem { Text = "A second item" } }
+            Items =
+            {
+                new FAMenuFlyoutItem { Text = "Under the button" },
+                new FAMenuFlyoutItem { Text = "A second item" },
+            },
         };
         button.ContextFlyout = buttonFlyout;
         buttonFlyout.ShowAt(button);
@@ -344,8 +418,14 @@ internal static partial class NativeContextMenuTestHost
         await CaptureAsync(window, "04-text-box");
         dump = Dump(Open(menu));
         Console.WriteLine(dump);
-        Check(ToManagedString(Send(Send(Open(menu), Selector("itemAtIndex:"), 1), Selector("title"))) == "Copy", "Copy is the second item.");
-        Check(SendBool(Send(Open(menu), Selector("itemAtIndex:"), 1), Selector("isEnabled")), "Copy is enabled for a selection.");
+        Check(
+            ToManagedString(Send(Send(Open(menu), Selector("itemAtIndex:"), 1), Selector("title"))) == "Copy",
+            "Copy is the second item."
+        );
+        Check(
+            SendBool(Send(Open(menu), Selector("itemAtIndex:"), 1), Selector("isEnabled")),
+            "Copy is enabled for a selection."
+        );
         Check(textBox.SelectedText == selected, "The selection is still there while the menu is open.");
         await ChooseAsync(menu, 1);
         await WaitAsync(100);
@@ -406,7 +486,11 @@ internal static partial class NativeContextMenuTestHost
             {
                 nint each = Send(windows, Selector("objectAtIndex:"), i);
                 NativeRect rect = GetFrame(each);
-                if (ToManagedString(Send(Send(each, Selector("className")), Selector("description"))) == "NSPopupMenuWindow" && rect.X > minX)
+                if (
+                    ToManagedString(Send(Send(each, Selector("className")), Selector("description")))
+                        == "NSPopupMenuWindow"
+                    && rect.X > minX
+                )
                     return (each, rect);
             }
 
@@ -417,9 +501,19 @@ internal static partial class NativeContextMenuTestHost
         {
             nint mouse = MouseEvent(
                 GetClass("NSEvent"),
-                Selector("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
-                type, location, 0, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency, Send(target, Selector("windowNumber")), 0, 0,
-                type == 5 ? 0 : 1, type == 1 ? 1 : 0);
+                Selector(
+                    "mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"
+                ),
+                type,
+                location,
+                0,
+                Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency,
+                Send(target, Selector("windowNumber")),
+                0,
+                0,
+                type == 5 ? 0 : 1,
+                type == 1 ? 1 : 0
+            );
             PostEvent(app, Selector("postEvent:atStart:"), mouse, 0);
         }
 
@@ -459,7 +553,10 @@ internal static partial class NativeContextMenuTestHost
 
     private static async Task CheckEditorMenusAsync()
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("native-context-menus", duration: MediaTime.FromSeconds(30));
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "native-context-menus",
+            duration: MediaTime.FromSeconds(30)
+        );
         await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(4));
         var window = new Window
         {
@@ -468,7 +565,7 @@ internal static partial class NativeContextMenuTestHost
             Height = 720,
             ShowActivated = false,
             ExtendClientAreaToDecorationsHint = true,
-            Content = new EditView { DataContext = editor }
+            Content = new EditView { DataContext = editor },
         };
         window.Position = PlaceOnLastScreen(window);
         Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
@@ -478,15 +575,23 @@ internal static partial class NativeContextMenuTestHost
 
         // A clip can run far past the window's edge.
         ElementView clip = null!;
-        await WaitUntilAsync(() => (clip = window.GetVisualDescendants().OfType<ElementView>().FirstOrDefault()!) != null, "The clip should inflate.");
+        await WaitUntilAsync(
+            () => (clip = window.GetVisualDescendants().OfType<ElementView>().FirstOrDefault()!) != null,
+            "The clip should inflate."
+        );
         var clipPoint = new Point(60, clip.Bounds.Height / 2);
         await WaitForHitAsync(window, clip, clipPoint);
         for (int i = 0; i < 4; i++)
         {
             long opened = Stopwatch.GetTimestamp();
             RightClick(window, clip, clipPoint);
-            await WaitUntilAsync(() => MacOSContextMenu.Current is { IsTracking: true }, "The native menu should open.");
-            Console.WriteLine($"The clip menu, right button up to tracking: {Stopwatch.GetElapsedTime(opened).TotalMilliseconds:F0} ms");
+            await WaitUntilAsync(
+                () => MacOSContextMenu.Current is { IsTracking: true },
+                "The native menu should open."
+            );
+            Console.WriteLine(
+                $"The clip menu, right button up to tracking: {Stopwatch.GetElapsedTime(opened).TotalMilliseconds:F0} ms"
+            );
             await WaitAsync(300);
             await DismissAsync(MacOSContextMenu.Current!);
         }
@@ -517,7 +622,12 @@ internal static partial class NativeContextMenuTestHost
 
         TimelineTabView timeline = window.GetVisualDescendants().OfType<TimelineTabView>().First();
         Control panel = timeline.FindControl<Panel>("TimelinePanel")!;
-        await ReviewMenuAsync(window, panel, new Point(Math.Min(panel.Bounds.Width - 20, 700), Math.Min(panel.Bounds.Height - 8, 120)), "11-timeline");
+        await ReviewMenuAsync(
+            window,
+            panel,
+            new Point(Math.Min(panel.Bounds.Width - 20, 700), Math.Min(panel.Bounds.Height - 8, 120)),
+            "11-timeline"
+        );
 
         ToolTabStripItem tab = window.GetVisualDescendants().OfType<ToolTabStripItem>().First();
         await ReviewMenuAsync(window, tab, new Point(8, tab.Bounds.Height / 2), "12-tab");
@@ -548,14 +658,19 @@ internal static partial class NativeContextMenuTestHost
         {
             await WaitForHitAsync(window, target, position);
             RightClick(window, target, position);
-            await WaitUntilAsync(() => MacOSContextMenu.Current is { IsTracking: true }, "The native menu should open.");
+            await WaitUntilAsync(
+                () => MacOSContextMenu.Current is { IsTracking: true },
+                "The native menu should open."
+            );
             MacOSContextMenu menu = MacOSContextMenu.Current!;
             await WaitAsync(PostClickWaitMs);
             if (ReferenceEquals(MacOSContextMenu.Current, menu))
                 return menu;
 
             nint app = Send(GetClass("NSApplication"), Selector("sharedApplication"));
-            Console.WriteLine($"The menu closed by itself: active {SendBool(app, Selector("isActive"))}, pressed buttons {Send(GetClass("NSEvent"), Selector("pressedMouseButtons"))}");
+            Console.WriteLine(
+                $"The menu closed by itself: active {SendBool(app, Selector("isActive"))}, pressed buttons {Send(GetClass("NSEvent"), Selector("pressedMouseButtons"))}"
+            );
             if (attempt == 2)
                 throw new InvalidOperationException("The native menu keeps closing by itself.");
         }
@@ -582,10 +697,14 @@ internal static partial class NativeContextMenuTestHost
     }
 
     // A click needs a rendered frame to hit anything.
-    private static Task WaitForHitAsync(TopLevel window, Control target, Point position) => WaitUntilAsync(() =>
-        target.TranslatePoint(position, window) is { } at
-        && window.InputHitTest(at) is Visual hit
-        && (ReferenceEquals(hit, target) || target.IsVisualAncestorOf(hit)), "The control should be on the screen.");
+    private static Task WaitForHitAsync(TopLevel window, Control target, Point position) =>
+        WaitUntilAsync(
+            () =>
+                target.TranslatePoint(position, window) is { } at
+                && window.InputHitTest(at) is Visual hit
+                && (ReferenceEquals(hit, target) || target.IsVisualAncestorOf(hit)),
+            "The control should be on the screen."
+        );
 
     private static async Task<MacOSContextMenu> WaitForMenuAsync()
     {
@@ -595,9 +714,10 @@ internal static partial class NativeContextMenuTestHost
     }
 
     // A menu that closed has been released, and reading it would crash.
-    private static nint Open(MacOSContextMenu menu) => ReferenceEquals(MacOSContextMenu.Current, menu)
-        ? menu.Handle
-        : throw new InvalidOperationException("The native menu closed by itself.");
+    private static nint Open(MacOSContextMenu menu) =>
+        ReferenceEquals(MacOSContextMenu.Current, menu)
+            ? menu.Handle
+            : throw new InvalidOperationException("The native menu closed by itself.");
 
     private static async Task ChooseAsync(MacOSContextMenu menu, int index)
     {
@@ -612,7 +732,8 @@ internal static partial class NativeContextMenuTestHost
         SendVoid(Open(menu), Selector("cancelTracking"));
         await WaitUntilAsync(
             () => MacOSContextMenu.Current is { IsTracking: true } current && !ReferenceEquals(current, menu),
-            "The next native menu should open.");
+            "The next native menu should open."
+        );
     }
 
     private static async Task DismissAsync(MacOSContextMenu menu)
@@ -627,13 +748,30 @@ internal static partial class NativeContextMenuTestHost
         var handle = (IMacOSTopLevelPlatformHandle)window.TryGetPlatformHandle()!;
         Point client = target.TranslatePoint(position, window)!.Value;
         nint pool = Send(GetClass("NSAutoreleasePool"), Selector("new"));
-        NativePoint inWindow = ConvertPoint(handle.NSView, Selector("convertPoint:toView:"), new NativePoint(client.X, client.Y), 0);
+        NativePoint inWindow = ConvertPoint(
+            handle.NSView,
+            Selector("convertPoint:toView:"),
+            new NativePoint(client.X, client.Y),
+            0
+        );
         nint number = Send(handle.NSWindow, Selector("windowNumber"));
         double timestamp = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-        nint CreateEvent(ulong type, float pressure) => MouseEvent(
-            GetClass("NSEvent"),
-            Selector("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
-            type, inWindow, 0, timestamp, number, 0, 0, 1, pressure);
+        nint CreateEvent(ulong type, float pressure) =>
+            MouseEvent(
+                GetClass("NSEvent"),
+                Selector(
+                    "mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"
+                ),
+                type,
+                inWindow,
+                0,
+                timestamp,
+                number,
+                0,
+                0,
+                1,
+                pressure
+            );
         Send(handle.NSView, Selector("rightMouseDown:"), CreateEvent(3, 1));
         Send(handle.NSView, Selector("rightMouseUp:"), CreateEvent(4, 0));
         Send(pool, Selector("drain"));
@@ -644,7 +782,10 @@ internal static partial class NativeContextMenuTestHost
         PixelPoint from = window.PointToScreen(new Point(-16, -16));
         PixelPoint to = window.PointToScreen(new Point(window.ClientSize.Width + 16, window.ClientSize.Height + 16));
         string path = Path.Combine(s_output, name + ".png");
-        using Process process = Process.Start("screencapture", ["-x", $"-R{from.X},{from.Y},{to.X - from.X},{to.Y - from.Y}", path]);
+        using Process process = Process.Start(
+            "screencapture",
+            ["-x", $"-R{from.X},{from.Y},{to.X - from.X},{to.Y - from.Y}", path]
+        );
         await process.WaitForExitAsync();
         Console.WriteLine($"{name}: {(File.Exists(path) ? "captured" : "NOT captured")}");
     }
@@ -678,13 +819,19 @@ internal static partial class NativeContextMenuTestHost
                     builder.Append(ToManagedString(Send(item, Selector("title"))));
                     string key = ToManagedString(Send(item, Selector("keyEquivalent"))) ?? "";
                     if (key.Length > 0)
-                        builder.Append($"  [key {string.Join("+", key.Select(c => ((int)c).ToString("X")))} mask {Send(item, Selector("keyEquivalentModifierMask")):X}]");
-                    if (!SendBool(item, Selector("isEnabled"))) builder.Append("  (disabled)");
-                    if (Send(item, Selector("state")) != 0) builder.Append("  (checked)");
-                    if (Send(item, Selector("image")) != 0) builder.Append("  (icon)");
+                        builder.Append(
+                            $"  [key {string.Join("+", key.Select(c => ((int)c).ToString("X")))} mask {Send(item, Selector("keyEquivalentModifierMask")):X}]"
+                        );
+                    if (!SendBool(item, Selector("isEnabled")))
+                        builder.Append("  (disabled)");
+                    if (Send(item, Selector("state")) != 0)
+                        builder.Append("  (checked)");
+                    if (Send(item, Selector("image")) != 0)
+                        builder.Append("  (icon)");
                 }
 
-                if (SendBool(item, Selector("isHidden"))) builder.Append("  (hidden)");
+                if (SendBool(item, Selector("isHidden")))
+                    builder.Append("  (hidden)");
                 builder.AppendLine();
                 if (SendBool(item, Selector("hasSubmenu")))
                     Append(Send(item, Selector("submenu")), depth + 1);
@@ -695,7 +842,8 @@ internal static partial class NativeContextMenuTestHost
     private static void Check(bool condition, string message)
     {
         Console.WriteLine($"{(condition ? "PASS" : "FAIL")}: {message}");
-        if (!condition) s_failures++;
+        if (!condition)
+            s_failures++;
     }
 
     private static Task WaitAsync(int milliseconds) => Task.Delay(milliseconds);
@@ -744,8 +892,18 @@ internal static partial class NativeContextMenuTestHost
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nint MouseEvent(
-        nint receiver, nint selector, ulong type, NativePoint location, ulong flags, double timestamp, nint windowNumber,
-        nint context, nint eventNumber, nint clickCount, float pressure);
+        nint receiver,
+        nint selector,
+        ulong type,
+        NativePoint location,
+        ulong flags,
+        double timestamp,
+        nint windowNumber,
+        nint context,
+        nint eventNumber,
+        nint clickCount,
+        float pressure
+    );
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial void SendVoid(nint receiver, nint selector);

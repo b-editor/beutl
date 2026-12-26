@@ -10,17 +10,25 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 // where several keys are.
 public sealed class ElementKeyFrameMarks : Control
 {
-    public static readonly StyledProperty<IReadOnlyList<MediaTime>?> TimesProperty =
-        AvaloniaProperty.Register<ElementKeyFrameMarks, IReadOnlyList<MediaTime>?>(nameof(Times));
+    public static readonly StyledProperty<IReadOnlyList<MediaTime>?> TimesProperty = AvaloniaProperty.Register<
+        ElementKeyFrameMarks,
+        IReadOnlyList<MediaTime>?
+    >(nameof(Times));
 
-    public static readonly StyledProperty<float> ScaleProperty =
-        AvaloniaProperty.Register<ElementKeyFrameMarks, float>(nameof(Scale), 1);
+    public static readonly StyledProperty<float> ScaleProperty = AvaloniaProperty.Register<ElementKeyFrameMarks, float>(
+        nameof(Scale),
+        1
+    );
 
-    public static readonly StyledProperty<IBrush?> FillProperty =
-        AvaloniaProperty.Register<ElementKeyFrameMarks, IBrush?>(nameof(Fill));
+    public static readonly StyledProperty<IBrush?> FillProperty = AvaloniaProperty.Register<
+        ElementKeyFrameMarks,
+        IBrush?
+    >(nameof(Fill));
 
-    public static readonly StyledProperty<IBrush?> StrokeProperty =
-        AvaloniaProperty.Register<ElementKeyFrameMarks, IBrush?>(nameof(Stroke));
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<
+        ElementKeyFrameMarks,
+        IBrush?
+    >(nameof(Stroke));
 
     internal const double MarkSize = 7;
 
@@ -68,16 +76,19 @@ public sealed class ElementKeyFrameMarks : Control
     {
         var centers = new List<double>();
         const double half = MarkSize / 2;
-        if (width < MarkSize) return centers;
+        if (width < MarkSize)
+            return centers;
 
         double last = double.NegativeInfinity;
         foreach (MediaTime time in times)
         {
             double x = time.TimeToPixel(scale);
-            if (x < -0.5 || x > width + 0.5) continue;
+            if (x < -0.5 || x > width + 0.5)
+                continue;
 
             x = Math.Clamp(x, half, width - half);
-            if (x - last < MarkSize) continue;
+            if (x - last < MarkSize)
+                continue;
 
             centers.Add(x);
             last = x;
@@ -89,10 +100,12 @@ public sealed class ElementKeyFrameMarks : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (Times is not { Count: > 0 } times || Fill is not { } fill) return;
+        if (Times is not { Count: > 0 } times || Fill is not { } fill)
+            return;
 
         List<double> centers = Layout(times, Scale, Bounds.Width);
-        if (centers.Count == 0) return;
+        if (centers.Count == 0)
+            return;
 
         const double half = MarkSize / 2;
         double y = Bounds.Height / 2;
@@ -117,7 +130,8 @@ public sealed class ElementKeyFrameMarks : Control
 
     private Pen? GetRingPen()
     {
-        if (Stroke is not { } stroke) return null;
+        if (Stroke is not { } stroke)
+            return null;
         if (_pen is null || !ReferenceEquals(_pen.Brush, stroke))
             _pen = new Pen(stroke, 2, lineJoin: PenLineJoin.Miter);
         return _pen;

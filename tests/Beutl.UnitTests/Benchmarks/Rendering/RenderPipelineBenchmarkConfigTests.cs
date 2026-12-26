@@ -7,7 +7,8 @@ public sealed class RenderPipelineBenchmarkConfigTests
     [Test]
     public void SkiaSharpArguments_PointTheGeneratedBuildAtBeutlsTargetsAndNativeRoot()
     {
-        string[] arguments = RenderPipelineBenchmarkConfig.CreateSkiaSharpArguments()
+        string[] arguments = RenderPipelineBenchmarkConfig
+            .CreateSkiaSharpArguments()
             .Select(static argument => argument.TextRepresentation)
             .ToArray();
 
@@ -19,7 +20,11 @@ public sealed class RenderPipelineBenchmarkConfigTests
         {
             Assert.That(Path.GetFileName(targets), Is.EqualTo("Beutl.Engine.targets"));
             Assert.That(File.Exists(targets), Is.True, targets);
-            Assert.That(nativeRoot, Does.EndWith("/"), "A trailing backslash would escape the closing quote on Windows.");
+            Assert.That(
+                nativeRoot,
+                Does.EndWith("/"),
+                "A trailing backslash would escape the closing quote on Windows."
+            );
             Assert.That(Directory.Exists(Path.Combine(nativeRoot, "runtimes")), Is.True, nativeRoot);
         });
     }

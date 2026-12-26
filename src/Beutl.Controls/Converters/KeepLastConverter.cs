@@ -10,9 +10,9 @@ public sealed class KeepLastConverter : IValueConverter
 {
     public static readonly KeepLastConverter Instance = new();
 
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => value is null or "" ? BindingOperations.DoNothing : value;
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is null or "" ? BindingOperations.DoNothing : value;
 
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => throw new NotSupportedException();
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
 }

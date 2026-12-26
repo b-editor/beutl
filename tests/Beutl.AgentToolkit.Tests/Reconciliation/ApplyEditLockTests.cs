@@ -45,7 +45,10 @@ public sealed class ApplyEditLockTests
 
         JsonObject patch = edit switch
         {
-            "start" => ElementPatch(locked, new JsonObject { [nameof(Element.Start)] = TimeSpan.FromSeconds(5).ToString("c") }),
+            "start" => ElementPatch(
+                locked,
+                new JsonObject { [nameof(Element.Start)] = TimeSpan.FromSeconds(5).ToString("c") }
+            ),
             "delete" => ElementPatch(locked, new JsonObject { ["$delete"] = true }),
             _ => InsertPatch("New title", LockedLayer),
         };
@@ -56,9 +59,12 @@ public sealed class ApplyEditLockTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(result.Error.Message, edit == "insert"
-                ? Does.Contain($"Layer {LockedLayer} is locked").And.Contain("'New title'")
-                : Does.Contain($"'Locked title' ({locked.Id.Value}) is locked"));
+            Assert.That(
+                result.Error.Message,
+                edit == "insert"
+                    ? Does.Contain($"Layer {LockedLayer} is locked").And.Contain("'New title'")
+                    : Does.Contain($"'Locked title' ({locked.Id.Value}) is locked")
+            );
             Assert.That(result.Error.Hint, Does.Contain("ask the user to unlock"));
             Assert.That(session.Documents.Read(scene).ToJsonString(), Is.EqualTo(before));
         });
@@ -75,7 +81,8 @@ public sealed class ApplyEditLockTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: ElementPatch(element, new JsonObject { [nameof(Element.ZIndex)] = 0 }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -97,7 +104,8 @@ public sealed class ApplyEditLockTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: ElementPatch(element, new JsonObject { [nameof(Element.ZIndex)] = LockedLayer }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -124,11 +132,14 @@ public sealed class ApplyEditLockTests
             {
                 ["Elements"] = new JsonArray(
                     new JsonObject { ["Id"] = element.Id.Value.ToString(), [nameof(Element.IsLocked)] = true },
-                    new JsonObject { ["Id"] = onLockedLayer.Id.Value.ToString(), [nameof(Element.IsLocked)] = true }),
+                    new JsonObject { ["Id"] = onLockedLayer.Id.Value.ToString(), [nameof(Element.IsLocked)] = true }
+                ),
                 ["Layers"] = new JsonArray(
-                    new JsonObject { ["Id"] = layer.Id.Value.ToString(), [nameof(TimelineLayer.IsLocked)] = true }),
+                    new JsonObject { ["Id"] = layer.Id.Value.ToString(), [nameof(TimelineLayer.IsLocked)] = true }
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -192,10 +203,13 @@ public sealed class ApplyEditLockTests
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject { ["Id"] = unlocked.Id.Value.ToString(), ["$delete"] = true }),
+                ["Elements"] = new JsonArray(
+                    new JsonObject { ["Id"] = unlocked.Id.Value.ToString(), ["$delete"] = true }
+                ),
                 ["Layers"] = new JsonArray(new JsonObject { ["Id"] = layer.Id.Value.ToString(), ["Name"] = "Music" }),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -247,7 +261,10 @@ public sealed class ApplyEditLockTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error!.Message, Does.Contain($"Layer {LockedLayer} is locked, so an agent cannot unlock"));
+            Assert.That(
+                result.Error!.Message,
+                Does.Contain($"Layer {LockedLayer} is locked, so an agent cannot unlock")
+            );
             Assert.That(session.Documents.Read(scene).ToJsonString(), Is.EqualTo(before));
             Assert.That(scene.IsLayerLocked(LockedLayer), Is.True);
         });
@@ -325,9 +342,10 @@ public sealed class ApplyEditLockTests
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject { ["Id"] = id, [nameof(CoreObject.Name)] = "Renamed" })
+                ["Elements"] = new JsonArray(new JsonObject { ["Id"] = id, [nameof(CoreObject.Name)] = "Renamed" }),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -387,7 +405,10 @@ public sealed class ApplyEditLockTests
         JsonObject changed = desired.DeepClone().AsObject();
         changed["Elements"]![0]!["Objects"]![0]!["Width"] = 321;
 
-        ToolResult<ApplyEditResponse> unchanged = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> unchanged = tools.ApplyEdit(
+            desired: desired,
+            schemaVersion: SchemaVersion.Current
+        );
         string afterUnchanged = session.Documents.Read(scene).ToJsonString();
         ToolResult<ApplyEditResponse> refused = tools.ApplyEdit(desired: changed, schemaVersion: SchemaVersion.Current);
 
@@ -413,26 +434,48 @@ public sealed class ApplyEditLockTests
         locked.ExitTransition.Value = new WipeTransition();
         var text = new TextBlock { Name = { Value = "Caption" }, Text = { Value = "Hello" } };
         var opacity = new KeyFrameAnimation<float>();
-        opacity.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 }, Easing = { Value = new LinearEasing() } }, out _);
-        opacity.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100 }, Easing = { Value = new SineEaseOut() } }, out _);
+        opacity.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.Zero },
+                Value = { Value = 0 },
+                Easing = { Value = new LinearEasing() },
+            },
+            out _
+        );
+        opacity.KeyFrames.Add(
+            new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(1) },
+                Value = { Value = 100 },
+                Easing = { Value = new SineEaseOut() },
+            },
+            out _
+        );
         text.Opacity.SetKeyFrameAnimation(opacity);
         locked.AddObject(text);
         var group = new TransformGroup();
         group.Children.Add(new RotationTransform { Rotation = { Value = 15 } });
-        group.Children.Add((Transform)CoreSerializer.DeserializeFromJsonObject(
-            new JsonObject
+        group.Children.Add(
+            (Transform)
+                CoreSerializer.DeserializeFromJsonObject(
+                    new JsonObject
+                    {
+                        ["$type"] = "[Missing.Plugin]Missing.Namespace:MissingTransform",
+                        ["Id"] = Guid.NewGuid().ToString(),
+                    },
+                    typeof(Transform)
+                )
+        );
+        locked.AddObject(
+            new RectShape
             {
-                ["$type"] = "[Missing.Plugin]Missing.Namespace:MissingTransform",
-                ["Id"] = Guid.NewGuid().ToString(),
-            },
-            typeof(Transform)));
-        locked.AddObject(new RectShape
-        {
-            Name = { Value = "Box" },
-            Fill = { Value = new SolidColorBrush(Colors.Orange) },
-            Transform = { Value = group },
-            FilterEffect = { Value = new Blur { Sigma = { Value = new Size(4, 4) } } },
-        });
+                Name = { Value = "Box" },
+                Fill = { Value = new SolidColorBrush(Colors.Orange) },
+                Transform = { Value = group },
+                FilterEffect = { Value = new Blur { Sigma = { Value = new Size(4, 4) } } },
+            }
+        );
         locked.IsLocked.Value = true;
         Element other = AddElement(scene, "Other", zIndex: 1);
         using var session = new AgentToolkitTestSession(scene);
@@ -440,7 +483,8 @@ public sealed class ApplyEditLockTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: ElementPatch(other, new JsonObject { [nameof(CoreObject.Name)] = "Renamed" }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -478,19 +522,30 @@ public sealed class ApplyEditLockTests
         {
             // $replace rebuilds the array from the patch's own objects, so the replacement keeps its
             // spelling and the case-insensitive lookup.
-            JsonObject patch = AsMcpArgument(new JsonObject
-            {
-                ["Layers"] = new JsonArray(
-                    new JsonObject { ["$replace"] = true },
-                    new JsonObject { ["Id"] = layer.Id.Value.ToString(), ["zindex"] = LockedLayer, [member] = false })
-            });
+            JsonObject patch = AsMcpArgument(
+                new JsonObject
+                {
+                    ["Layers"] = new JsonArray(
+                        new JsonObject { ["$replace"] = true },
+                        new JsonObject
+                        {
+                            ["Id"] = layer.Id.Value.ToString(),
+                            ["zindex"] = LockedLayer,
+                            [member] = false,
+                        }
+                    ),
+                }
+            );
             result = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
         }
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error!.Message, Does.Contain($"Layer {LockedLayer} is locked, so an agent cannot unlock"));
+            Assert.That(
+                result.Error!.Message,
+                Does.Contain($"Layer {LockedLayer} is locked, so an agent cannot unlock")
+            );
             Assert.That(session.Documents.Read(scene).ToJsonString(), Is.EqualTo(before));
             Assert.That(scene.IsLayerLocked(LockedLayer), Is.True);
         });
@@ -584,17 +639,24 @@ public sealed class ApplyEditLockTests
                 "add" => new JsonArray($"{locked.Id.Value}:{first.Id.Value}"),
                 "remove" => new JsonArray($"{first.Id.Value}:{second.Id.Value}"),
                 // Scene.Groups accepts an Id in two groups; the unchanged group stays the first match.
-                _ => new JsonArray($"{locked.Id.Value}:{first.Id.Value}:{second.Id.Value}", $"{locked.Id.Value}:{first.Id.Value}"),
+                _ => new JsonArray(
+                    $"{locked.Id.Value}:{first.Id.Value}:{second.Id.Value}",
+                    $"{locked.Id.Value}:{first.Id.Value}"
+                ),
             };
             result = tools.ApplyEdit(
                 patch: new JsonObject { ["Groups"] = groups },
-                schemaVersion: SchemaVersion.Current);
+                schemaVersion: SchemaVersion.Current
+            );
         }
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error!.Message, Does.Contain($"({locked.Id.Value}) is locked, so an agent cannot add it to a group"));
+            Assert.That(
+                result.Error!.Message,
+                Does.Contain($"({locked.Id.Value}) is locked, so an agent cannot add it to a group")
+            );
             Assert.That(session.Documents.Read(scene).ToJsonString(), Is.EqualTo(before));
         });
     }
@@ -617,7 +679,8 @@ public sealed class ApplyEditLockTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: new JsonObject { ["Groups"] = new JsonArray($"{locked.Id.Value}:{first.Id.Value}") },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -639,9 +702,11 @@ public sealed class ApplyEditLockTests
         locked.IsLocked.Value = true;
         Element first = AddElement(scene, "First", zIndex: 1);
         Element second = AddElement(scene, "Second", zIndex: 2);
-        scene.Groups.Add(edit == "leave"
-            ? ImmutableHashSet.Create(locked.Id.Value, first.Id.Value, second.Id.Value)
-            : ImmutableHashSet.Create(locked.Id.Value, first.Id.Value));
+        scene.Groups.Add(
+            edit == "leave"
+                ? ImmutableHashSet.Create(locked.Id.Value, first.Id.Value, second.Id.Value)
+                : ImmutableHashSet.Create(locked.Id.Value, first.Id.Value)
+        );
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
@@ -649,7 +714,8 @@ public sealed class ApplyEditLockTests
             patch: edit == "leave"
                 ? new JsonObject { ["Groups"] = new JsonArray($"{locked.Id.Value}:{second.Id.Value}") }
                 : ElementPatch(first, new JsonObject { ["$delete"] = true }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -684,11 +750,12 @@ public sealed class ApplyEditLockTests
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: new JsonObject
             {
-                ["Groups"] = new JsonArray(keepBoth
-                    ? $"{first.Id.Value}:{second.Id.Value}"
-                    : $"{first.Id.Value}:{other.Id.Value}")
+                ["Groups"] = new JsonArray(
+                    keepBoth ? $"{first.Id.Value}:{second.Id.Value}" : $"{first.Id.Value}:{other.Id.Value}"
+                ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -699,7 +766,10 @@ public sealed class ApplyEditLockTests
             }
             else
             {
-                Assert.That(result.Error!.Message, Does.Contain($"({second.Id.Value}) is locked, so an agent cannot add it to a group"));
+                Assert.That(
+                    result.Error!.Message,
+                    Does.Contain($"({second.Id.Value}) is locked, so an agent cannot add it to a group")
+                );
             }
         });
     }
@@ -717,7 +787,9 @@ public sealed class ApplyEditLockTests
         Element secondOther = AddElement(scene, "Second other", zIndex: 3);
         first.IsLocked.Value = true;
         second.IsLocked.Value = true;
-        scene.Groups.Add(ImmutableHashSet.Create(first.Id.Value, second.Id.Value, firstOther.Id.Value, secondOther.Id.Value));
+        scene.Groups.Add(
+            ImmutableHashSet.Create(first.Id.Value, second.Id.Value, firstOther.Id.Value, secondOther.Id.Value)
+        );
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
         string before = session.Documents.Read(scene).ToJsonString();
@@ -726,10 +798,17 @@ public sealed class ApplyEditLockTests
             patch: new JsonObject
             {
                 ["Groups"] = together
-                    ? new JsonArray($"{first.Id.Value}:{second.Id.Value}", $"{firstOther.Id.Value}:{secondOther.Id.Value}")
-                    : new JsonArray($"{first.Id.Value}:{firstOther.Id.Value}", $"{second.Id.Value}:{secondOther.Id.Value}")
+                    ? new JsonArray(
+                        $"{first.Id.Value}:{second.Id.Value}",
+                        $"{firstOther.Id.Value}:{secondOther.Id.Value}"
+                    )
+                    : new JsonArray(
+                        $"{first.Id.Value}:{firstOther.Id.Value}",
+                        $"{second.Id.Value}:{secondOther.Id.Value}"
+                    ),
             },
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -742,7 +821,10 @@ public sealed class ApplyEditLockTests
             }
             else
             {
-                Assert.That(result.Error!.Message, Does.Contain($"({second.Id.Value}) is locked, so an agent cannot add it to a group"));
+                Assert.That(
+                    result.Error!.Message,
+                    Does.Contain($"({second.Id.Value}) is locked, so an agent cannot add it to a group")
+                );
                 Assert.That(session.Documents.Read(scene).ToJsonString(), Is.EqualTo(before));
             }
         });
@@ -753,7 +835,10 @@ public sealed class ApplyEditLockTests
     public void Apply_edit_walks_the_groups_once_however_many_elements_are_locked()
     {
         Scene scene = TestWorkspace.CreateScene();
-        Element[] locked = [.. Enumerable.Range(0, 64).Select(index => AddElement(scene, $"Locked {index}", zIndex: 0))];
+        Element[] locked =
+        [
+            .. Enumerable.Range(0, 64).Select(index => AddElement(scene, $"Locked {index}", zIndex: 0)),
+        ];
         Element other = AddElement(scene, "Other", zIndex: 1);
         foreach (Element element in locked)
         {
@@ -768,7 +853,8 @@ public sealed class ApplyEditLockTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: ElementPatch(other, new JsonObject { [nameof(Element.Name)] = "Renamed" }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -823,7 +909,12 @@ public sealed class ApplyEditLockTests
         Scene scene = TestWorkspace.CreateScene();
         AddElement(scene, "Title", zIndex: 0);
         var kept = new TimelineLayer { ZIndex = { Value = LockedLayer }, IsLocked = { Value = true } };
-        var removed = new TimelineLayer { ZIndex = { Value = LockedLayer }, IsLocked = { Value = true }, Name = { Value = "Copy" } };
+        var removed = new TimelineLayer
+        {
+            ZIndex = { Value = LockedLayer },
+            IsLocked = { Value = true },
+            Name = { Value = "Copy" },
+        };
         removed.Id.Value = kept.Id.Value;
         scene.Layers.Add(kept);
         scene.Layers.Add(removed);
@@ -855,7 +946,10 @@ public sealed class ApplyEditLockTests
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
 
-        ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(rect.Id.Value.ToString(), wrapInGroup: wrapInGroup);
+        ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(
+            rect.Id.Value.ToString(),
+            wrapInGroup: wrapInGroup
+        );
 
         Assert.Multiple(() =>
         {
@@ -878,13 +972,17 @@ public sealed class ApplyEditLockTests
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
             patch: ElementPatch(element, new JsonObject { [nameof(CoreObject.Name)] = "Renamed" }),
-            schemaVersion: SchemaVersion.Current);
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(result.Error.Message, Does.Contain($"{element.Id.Value}").And.Contain("could not be fully loaded"));
+            Assert.That(
+                result.Error.Message,
+                Does.Contain($"{element.Id.Value}").And.Contain("could not be fully loaded")
+            );
             Assert.That(element.Name.Value, Is.EqualTo(name));
         });
     }
@@ -897,16 +995,20 @@ public sealed class ApplyEditLockTests
         Element element = CreateProtectedElement(out Scene scene, unreadable);
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        JsonObject members = edit == "delete"
-            ? new JsonObject { ["$delete"] = true }
-            : new JsonObject
-            {
-                [nameof(Element.Objects)] = new JsonArray(
-                    new JsonObject { ["Id"] = element.Objects.Single().Id.Value.ToString(), ["$delete"] = true }),
-            };
+        JsonObject members =
+            edit == "delete"
+                ? new JsonObject { ["$delete"] = true }
+                : new JsonObject
+                {
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject { ["Id"] = element.Objects.Single().Id.Value.ToString(), ["$delete"] = true }
+                    ),
+                };
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
-            patch: ElementPatch(element, members), schemaVersion: SchemaVersion.Current);
+            patch: ElementPatch(element, members),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -933,16 +1035,20 @@ public sealed class ApplyEditLockTests
         EngineObject holder = element.Objects.Single();
         using var session = new AgentToolkitTestSession(scene);
         EditTools tools = session.CreateEditTools();
-        JsonObject members = edit == "rename"
-            ? new JsonObject { [nameof(CoreObject.Name)] = "Renamed" }
-            : new JsonObject
-            {
-                [nameof(Element.Objects)] = new JsonArray(
-                    new JsonObject { ["Id"] = holder.Id.Value.ToString(), ["$delete"] = true }),
-            };
+        JsonObject members =
+            edit == "rename"
+                ? new JsonObject { [nameof(CoreObject.Name)] = "Renamed" }
+                : new JsonObject
+                {
+                    [nameof(Element.Objects)] = new JsonArray(
+                        new JsonObject { ["Id"] = holder.Id.Value.ToString(), ["$delete"] = true }
+                    ),
+                };
 
         ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
-            patch: ElementPatch(element, members), schemaVersion: SchemaVersion.Current);
+            patch: ElementPatch(element, members),
+            schemaVersion: SchemaVersion.Current
+        );
 
         Assert.Multiple(() =>
         {
@@ -958,7 +1064,8 @@ public sealed class ApplyEditLockTests
     {
         public DroppingTransformHolder() => ScanProperties<DroppingTransformHolder>();
 
-        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } = Property.CreateExpression<DisplacementMapTransform?>();
+        public IExpressionProperty<DisplacementMapTransform?> Transform { get; } =
+            Property.CreateExpression<DisplacementMapTransform?>();
 
         public override void Deserialize(ICoreSerializationContext context)
         {
@@ -976,8 +1083,8 @@ public sealed class ApplyEditLockTests
         CoreSerializer.StoreToUri(created, created.Uri!);
         string elementPath = created.Children.Single().Uri!.LocalPath;
         JsonObject json = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
-        json[nameof(Element.Objects)]![0]![nameof(DroppingTransformHolder.Transform)]!["$type"]
-            = "[Missing.Plugin]Missing.Namespace:MissingTransform";
+        json[nameof(Element.Objects)]![0]![nameof(DroppingTransformHolder.Transform)]!["$type"] =
+            "[Missing.Plugin]Missing.Namespace:MissingTransform";
         File.WriteAllText(elementPath, json.ToJsonString());
 
         scene = CoreSerializer.RestoreFromUri<Scene>(created.Uri!);
@@ -1001,14 +1108,18 @@ public sealed class ApplyEditLockTests
         JsonObject document = session.Documents.Read(scene);
         FindElement(document, next).Remove(nameof(Element.EnterTransition));
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(result.Error.Message, Does.Contain($"'Locked' ({locked.Id.Value}) is locked, so the transition at its end"));
+            Assert.That(
+                result.Error.Message,
+                Does.Contain($"'Locked' ({locked.Id.Value}) is locked, so the transition at its end")
+            );
             Assert.That(next.EnterTransition.Value, Is.Not.Null);
         });
     }
@@ -1026,17 +1137,22 @@ public sealed class ApplyEditLockTests
         locked.IsLocked.Value = true;
         using var session = new AgentToolkitTestSession(scene);
         JsonObject document = session.Documents.Read(scene);
-        FindElement(document, previous)[nameof(Element.ExitTransition)]![nameof(ClipTransition.Duration)] =
-            TimeSpan.FromSeconds(2).ToString("c");
+        FindElement(document, previous)[nameof(Element.ExitTransition)]![nameof(ClipTransition.Duration)] = TimeSpan
+            .FromSeconds(2)
+            .ToString("c");
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(result.Error.Message, Does.Contain($"'Locked' ({locked.Id.Value}) is locked, so the transition at its start"));
+            Assert.That(
+                result.Error.Message,
+                Does.Contain($"'Locked' ({locked.Id.Value}) is locked, so the transition at its start")
+            );
             Assert.That(previous.ExitTransition!.Value.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
         });
     }
@@ -1051,18 +1167,26 @@ public sealed class ApplyEditLockTests
         Element other = AddElement(scene, "Other", zIndex: 0);
         locked.IsLocked.Value = true;
         using var session = new AgentToolkitTestSession(scene);
-        JsonObject patch = edit == "move"
-            ? ElementPatch(other, new JsonObject { [nameof(Element.Start)] = TimeSpan.FromSeconds(1).ToString("c") })
-            : InsertPatch("New title", zIndex: 0);
+        JsonObject patch =
+            edit == "move"
+                ? ElementPatch(
+                    other,
+                    new JsonObject { [nameof(Element.Start)] = TimeSpan.FromSeconds(1).ToString("c") }
+                )
+                : InsertPatch("New title", zIndex: 0);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(result.Error.Message, Does.Contain($"would overlap locked element 'Locked' ({locked.Id.Value})"));
+            Assert.That(
+                result.Error.Message,
+                Does.Contain($"would overlap locked element 'Locked' ({locked.Id.Value})")
+            );
             Assert.That(scene.Children, Has.Count.EqualTo(2));
             Assert.That(other.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
         });
@@ -1080,14 +1204,18 @@ public sealed class ApplyEditLockTests
         elements.RemoveAt(0);
         elements.Add(first);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(result.Error.Message, Does.Contain($"'Above' ({above.Id.Value}) overlaps locked element 'Locked'"));
+            Assert.That(
+                result.Error.Message,
+                Does.Contain($"'Above' ({above.Id.Value}) overlaps locked element 'Locked'")
+            );
             Assert.That(scene.Children, Is.EqualTo(new[] { locked, above }));
         });
     }
@@ -1106,19 +1234,34 @@ public sealed class ApplyEditLockTests
         second.Start.Value = MediaTime.FromSeconds(30);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: new JsonObject
-            {
-                ["Elements"] = new JsonArray(
-                    new JsonObject { ["Id"] = first.Id.Value.ToString(), [nameof(Element.Start)] = TimeSpan.FromSeconds(5).ToString("c") },
-                    new JsonObject { ["Id"] = second.Id.Value.ToString(), [nameof(Element.Start)] = TimeSpan.FromSeconds(1).ToString("c") })
-            },
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: new JsonObject
+                {
+                    ["Elements"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["Id"] = first.Id.Value.ToString(),
+                            [nameof(Element.Start)] = TimeSpan.FromSeconds(5).ToString("c"),
+                        },
+                        new JsonObject
+                        {
+                            ["Id"] = second.Id.Value.ToString(),
+                            [nameof(Element.Start)] = TimeSpan.FromSeconds(1).ToString("c"),
+                        }
+                    ),
+                },
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.False);
-            Assert.That(result.Error!.Message, Does.Contain($"'First' ({first.Id.Value}) would overlap locked element"));
+            Assert.That(
+                result.Error!.Message,
+                Does.Contain($"'First' ({first.Id.Value}) would overlap locked element")
+            );
         });
     }
 
@@ -1149,7 +1292,8 @@ public sealed class ApplyEditLockTests
             _ => new JsonArray(current[1], current[2], current[0]),
         };
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
             .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
@@ -1168,9 +1312,12 @@ public sealed class ApplyEditLockTests
         (Scene scene, _, Element above) = CreateOverlappingLockedElement();
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: ElementPatch(above, new JsonObject { [nameof(CoreObject.Name)] = "Renamed" }),
-            schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = session
+            .CreateEditTools()
+            .ApplyEdit(
+                patch: ElementPatch(above, new JsonObject { [nameof(CoreObject.Name)] = "Renamed" }),
+                schemaVersion: SchemaVersion.Current
+            );
 
         Assert.Multiple(() =>
         {
@@ -1190,8 +1337,11 @@ public sealed class ApplyEditLockTests
         return (scene, locked, above);
     }
 
-    private static JsonObject FindElement(JsonObject document, Element element)
-        => document["Elements"]!.AsArray().OfType<JsonObject>().Single(item => (string?)item["Id"] == element.Id.Value.ToString());
+    private static JsonObject FindElement(JsonObject document, Element element) =>
+        document["Elements"]!
+            .AsArray()
+            .OfType<JsonObject>()
+            .Single(item => (string?)item["Id"] == element.Id.Value.ToString());
 
     private static Element CreateProtectedElement(out Scene scene, bool unreadable = false)
     {
@@ -1204,8 +1354,10 @@ public sealed class ApplyEditLockTests
         var shape = new RectShape();
         shape.Width.SetKeyFrameAnimation(animation);
         JsonObject animationJson = CoreSerializer.SerializeToJsonObject(shape)["Animations"]![nameof(RectShape.Width)]!
-            .DeepClone().AsObject();
-        animationJson[nameof(IKeyFrameAnimation.KeyFrames)]![0]![nameof(KeyFrame.Easing)] = "[Missing.Assembly]Missing.Namespace:MissingEasing";
+            .DeepClone()
+            .AsObject();
+        animationJson[nameof(IKeyFrameAnimation.KeyFrames)]![0]![nameof(KeyFrame.Easing)] =
+            "[Missing.Assembly]Missing.Namespace:MissingEasing";
         JsonObject json = JsonNode.Parse(File.ReadAllText(elementPath))!.AsObject();
         JsonObject shapeJson = json[nameof(Element.Objects)]![0]!.AsObject();
         (shapeJson["Animations"] ??= new JsonObject())[nameof(RectShape.Width)] = animationJson;
@@ -1238,14 +1390,16 @@ public sealed class ApplyEditLockTests
     {
         return new JsonObject
         {
-            ["Elements"] = new JsonArray(new JsonObject
-            {
-                ["$type"] = "[Beutl.ProjectSystem]:Element",
-                [nameof(CoreObject.Name)] = name,
-                [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-                [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
-                [nameof(Element.ZIndex)] = zIndex,
-            })
+            ["Elements"] = new JsonArray(
+                new JsonObject
+                {
+                    ["$type"] = "[Beutl.ProjectSystem]:Element",
+                    [nameof(CoreObject.Name)] = name,
+                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                    [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
+                    [nameof(Element.ZIndex)] = zIndex,
+                }
+            ),
         };
     }
 
@@ -1257,7 +1411,7 @@ public sealed class ApplyEditLockTests
             Start = { Value = MediaTime.FromSeconds(scene.Children.Count * 3) },
             Length = { Value = MediaTime.FromSeconds(2) },
             ZIndex = { Value = zIndex },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm"))
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm")),
         };
         scene.Children.Add(element);
         return element;

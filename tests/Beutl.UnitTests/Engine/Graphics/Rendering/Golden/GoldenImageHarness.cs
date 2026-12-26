@@ -28,12 +28,13 @@ internal static class GoldenImageHarness
         Color? clearColor = null,
         FusionMode fusionMode = FusionMode.Enabled,
         float? maxWorkingScale = null,
-        RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary)
+        RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary
+    )
     {
         int dw = (int)MathF.Ceiling(logicalSize.Width * scale);
         int dh = (int)MathF.Ceiling(logicalSize.Height * scale);
         using RenderTarget target = RenderTarget.Create(dw, dh)
-                                    ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
+            ?? throw new InvalidOperationException("RenderTarget.Create returned null.");
         // The canvas bakes CreateScale(scale) at construction.
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, scale, logicalSize: logicalSize.ToSize(1));
         canvas.Clear(clearColor ?? Colors.Black);
@@ -45,17 +46,20 @@ internal static class GoldenImageHarness
             resource.Render(ctx);
         }
 
-        using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
-        {
-            Intent = RenderIntent.Delivery,
-            TargetDomain = new Rect(default, logicalSize.ToSize(1)),
-            RequestedRegion = requestedRegion,
-            OutputScale = scale,
-            MaxWorkingScale = maxWorkingScale ?? float.PositiveInfinity,
-            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            Purpose = purpose,
-            FusionMode = fusionMode,
-        });
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                TargetDomain = new Rect(default, logicalSize.ToSize(1)),
+                RequestedRegion = requestedRegion,
+                OutputScale = scale,
+                MaxWorkingScale = maxWorkingScale ?? float.PositiveInfinity,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                Purpose = purpose,
+                FusionMode = fusionMode,
+            }
+        );
         renderer.Render(canvas);
 
         return target.Snapshot();
@@ -64,15 +68,23 @@ internal static class GoldenImageHarness
     /// <summary>Mitchell-resamples an RgbaF16 bitmap to <paramref name="size"/>.</summary>
     public static Bitmap MitchellResampleTo(Bitmap src, PixelSize size)
     {
-        var info = new SKImageInfo(size.Width, size.Height, SKColorType.RgbaF16, SKAlphaType.Premul,
-            src.SKBitmap.ColorSpace);
+        var info = new SKImageInfo(
+            size.Width,
+            size.Height,
+            SKColorType.RgbaF16,
+            SKAlphaType.Premul,
+            src.SKBitmap.ColorSpace
+        );
         var dst = new SKBitmap(info);
         using (var canvas = new SKCanvas(dst))
         using (SKImage img = SKImage.FromBitmap(src.SKBitmap))
         {
             canvas.Clear(SKColors.Transparent);
-            canvas.DrawImage(img, new SKRect(0, 0, size.Width, size.Height),
-                new SKSamplingOptions(SKCubicResampler.Mitchell));
+            canvas.DrawImage(
+                img,
+                new SKRect(0, 0, size.Width, size.Height),
+                new SKSamplingOptions(SKCubicResampler.Mitchell)
+            );
         }
 
         return new Bitmap(dst);
@@ -87,7 +99,8 @@ internal static class GoldenImageHarness
         Bitmap expected,
         Bitmap actual,
         string scenario = "pixel bytes",
-        bool requireVisibleContent = false)
+        bool requireVisibleContent = false
+    )
     {
         ReadOnlySpan<ushort> a = expected.GetPixelSpan<ushort>();
         ReadOnlySpan<ushort> b = actual.GetPixelSpan<ushort>();
@@ -115,7 +128,8 @@ internal static class GoldenImageHarness
                 Assert.That(
                     ImageMetrics.HasFiniteVisibleContent(expected),
                     Is.True,
-                    $"{scenario} must render finite visible content.");
+                    $"{scenario} must render finite visible content."
+                );
             }
         }
     }

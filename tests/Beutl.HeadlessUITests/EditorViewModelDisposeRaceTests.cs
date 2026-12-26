@@ -17,14 +17,17 @@ public class EditorViewModelDisposeRaceTests
 {
     // Supplies the services accepted by the editor property context.
     private sealed class ServiceVisitor(EditViewModel editViewModel, IEditorClock clock)
-        : IPropertyEditorContextVisitor, IServiceProvider
+        : IPropertyEditorContextVisitor,
+            IServiceProvider
     {
-        public void Visit(IPropertyEditorContext context)
-        {
-        }
+        public void Visit(IPropertyEditorContext context) { }
 
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders : serviceType == typeof(IEditorClock) ? clock : editViewModel.GetService(serviceType);
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications
+            : serviceType == typeof(Beutl.Media.FontManager) ? TestShell.FontManager
+            : serviceType == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders
+            : serviceType == typeof(IEditorClock) ? clock
+            : editViewModel.GetService(serviceType);
     }
 
     [AvaloniaTest]
@@ -37,8 +40,9 @@ public class EditorViewModelDisposeRaceTests
         var viewModel = new ValueEditorViewModel<MediaTime>(adapter);
         viewModel.Accept(new ServiceVisitor(editor, clock));
         var bridged = new List<(MediaTime Time, bool OnUIThread)>();
-        using IDisposable subscription = viewModel.CurrentTime.Subscribe(
-            time => bridged.Add((time, Dispatcher.UIThread.CheckAccess())));
+        using IDisposable subscription = viewModel.CurrentTime.Subscribe(time =>
+            bridged.Add((time, Dispatcher.UIThread.CheckAccess()))
+        );
 
         await Task.Run(() => clock.Seek(MediaTime.FromSeconds(1)));
         HeadlessTestHelpers.Settle();
@@ -49,8 +53,10 @@ public class EditorViewModelDisposeRaceTests
         Assert.Multiple(() =>
         {
             Assert.That(clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
-            Assert.That(bridged.Select(b => b.Time),
-                Does.Contain(MediaTime.FromSeconds(1)).And.Not.Contain(MediaTime.FromSeconds(2)));
+            Assert.That(
+                bridged.Select(b => b.Time),
+                Does.Contain(MediaTime.FromSeconds(1)).And.Not.Contain(MediaTime.FromSeconds(2))
+            );
             Assert.That(bridged.Select(b => b.OnUIThread), Is.All.True);
         });
     }

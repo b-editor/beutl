@@ -26,9 +26,8 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
         _rxProperty.Value = value;
     }
 
-    public NodePropertyAdapter(string name) : this(name, null)
-    {
-    }
+    public NodePropertyAdapter(string name)
+        : this(name, null) { }
 
     public NodePropertyAdapter(string name, DisplayAttribute? display)
     {
@@ -37,8 +36,8 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
         ObserveAnimation = new AnimationObservable(this);
     }
 
-    IEnumerable<object?> IChildObjectSource.GetChildObjects()
-        => ChildObjects.MayHoldObjects(typeof(T)) ? [_rxProperty.Value, _animation] : [_animation];
+    IEnumerable<object?> IChildObjectSource.GetChildObjects() =>
+        ChildObjects.MayHoldObjects(typeof(T)) ? [_rxProperty.Value, _animation] : [_animation];
 
     // The port the value and the animation belong to, as what an engine property holds belongs to its owner.
     // An edit inside them finds its element through that.
@@ -47,7 +46,8 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
         get => _owner;
         set
         {
-            if (ReferenceEquals(_owner, value)) return;
+            if (ReferenceEquals(_owner, value))
+                return;
 
             PropertyValueOwnership.Reparent(_owner, _rxProperty.Value, default(T));
             PropertyValueOwnership.Reparent(_owner, _animation, default(KeyFrameAnimation<T>));
@@ -57,7 +57,8 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
         }
     }
 
-    private sealed class AnimationObservable(NodePropertyAdapter<T> adapter) : LightweightObservableBase<KeyFrameAnimation<T>?>
+    private sealed class AnimationObservable(NodePropertyAdapter<T> adapter)
+        : LightweightObservableBase<KeyFrameAnimation<T>?>
     {
         private KeyFrameAnimation<T>? _prevAnimation = adapter.Animation;
 
@@ -214,8 +215,10 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
         if (context.GetValue<JsonNode>("Setter") is not { } setterNode)
             return;
 
-        (Optional<object?> value, IKeyFrameAnimation? animation) =
-            PropertyEntrySerializer.ToTuple(setterNode, PropertyType);
+        (Optional<object?> value, IKeyFrameAnimation? animation) = PropertyEntrySerializer.ToTuple(
+            setterNode,
+            PropertyType
+        );
 
         if (animation != null)
         {

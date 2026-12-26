@@ -23,7 +23,8 @@ public class HdrBitmapViewEdrMetadataTests
             IntPtr metadata = objc_msgSend(layer, sel_getUid("EDRMetadata"));
             Assert.That(metadata, Is.Not.EqualTo(IntPtr.Zero));
             string? description = Marshal.PtrToStringUTF8(
-                objc_msgSend(objc_msgSend(metadata, sel_getUid("description")), sel_getUid("UTF8String")));
+                objc_msgSend(objc_msgSend(metadata, sel_getUid("description")), sel_getUid("UTF8String"))
+            );
             Assert.That(description, Does.Contain("min nits: 0.000100").And.Contain("max nits: 1000.000000"));
 
             HdrBitmapView.SetMacOSEdrMetadata(layer, toneMap: false);

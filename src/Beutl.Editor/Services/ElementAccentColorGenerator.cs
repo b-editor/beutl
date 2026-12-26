@@ -26,7 +26,8 @@ public static class ElementAccentColorGenerator
                 return FromHsl(
                     hue / 4095d * 360d,
                     (65 - (saturation / 255d * 20d)) / 100d,
-                    (75 - (lightness / 255d * 20d)) / 100d);
+                    (75 - (lightness / 255d * 20d)) / 100d
+                );
             }
             catch
             {
@@ -48,12 +49,13 @@ public static class ElementAccentColorGenerator
             2 => (0d, chroma, x),
             3 => (0d, x, chroma),
             4 => (x, 0d, chroma),
-            _ => (chroma, 0d, x)
+            _ => (chroma, 0d, x),
         };
 
         return Color.FromRgb(
             (byte)Math.Round((r + m) * 255),
             (byte)Math.Round((g + m) * 255),
-            (byte)Math.Round((b + m) * 255));
+            (byte)Math.Round((b + m) * 255)
+        );
     }
 }

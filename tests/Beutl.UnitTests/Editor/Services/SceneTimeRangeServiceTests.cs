@@ -234,7 +234,11 @@ public class SceneTimeRangeServiceTests
     [TestCase(150.6, 150.2, 150, 151)]
     [TestCase(0.4, 0, 0, 1)]
     public void SetStart_AtTheEndOfASceneEndingBetweenFrames_StoresAFrameAndKeepsOne(
-        double end, double newStart, int start, double newEnd)
+        double end,
+        double newStart,
+        int start,
+        double newEnd
+    )
     {
         Rational rate = UseRate("30");
         _scene.Start.Value = MediaTime.Zero;
@@ -291,6 +295,6 @@ public class SceneTimeRangeServiceTests
         return rate;
     }
 
-    private static MediaTime Frames(double frames, Rational rate)
-        => new((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * frames));
+    private static MediaTime Frames(double frames, Rational rate) =>
+        new((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * frames));
 }

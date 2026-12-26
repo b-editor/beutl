@@ -18,7 +18,8 @@ internal static class SerializedGraphTraversal
         ArgumentNullException.ThrowIfNull(visitor);
         foreach ((object value, SerializedGraphPath path) in SerializedGraphPaths.EnumerateTraversal(root))
         {
-            if (visitor(value, rootPath + path.Positional[1..])) return true;
+            if (visitor(value, rootPath + path.Positional[1..]))
+                return true;
         }
         return false;
     }

@@ -25,8 +25,16 @@ internal static class TabDrag
         InputElement.PointerPressedEvent.AddClassHandler<DockControl>(OnPressed, RoutingStrategies.Tunnel);
         InputElement.PointerMovedEvent.AddClassHandler<DockControl>(OnMoved, RoutingStrategies.Tunnel);
         InputElement.PointerReleasedEvent.AddClassHandler<DockControl>(OnReleased, RoutingStrategies.Tunnel);
-        InputElement.KeyDownEvent.AddClassHandler<TopLevel>(static (_, e) => OnKey(e, isDown: true), RoutingStrategies.Tunnel, true);
-        InputElement.KeyUpEvent.AddClassHandler<TopLevel>(static (_, e) => OnKey(e, isDown: false), RoutingStrategies.Tunnel, true);
+        InputElement.KeyDownEvent.AddClassHandler<TopLevel>(
+            static (_, e) => OnKey(e, isDown: true),
+            RoutingStrategies.Tunnel,
+            true
+        );
+        InputElement.KeyUpEvent.AddClassHandler<TopLevel>(
+            static (_, e) => OnKey(e, isDown: false),
+            RoutingStrategies.Tunnel,
+            true
+        );
         InputElement.DoubleTappedEvent.AddClassHandler<ToolTabStripItem>(OnDoubleTapped);
     }
 
@@ -39,15 +47,18 @@ internal static class TabDrag
             s_toCorner = tab.PointToScreen(default) - dock.PointToScreen(e.GetPosition(dock));
     }
 
-    private static void OnMoved(DockControl dock, PointerEventArgs e) => s_lastMove = dock.IsDraggingDock ? (dock, e) : null;
+    private static void OnMoved(DockControl dock, PointerEventArgs e) =>
+        s_lastMove = dock.IsDraggingDock ? (dock, e) : null;
 
     private static void OnReleased(DockControl dock, PointerReleasedEventArgs e)
     {
         s_lastMove = null;
-        if (!dock.IsDraggingDock
+        if (
+            !dock.IsDraggingDock
             || s_from?.TryGetTarget(out ToolTabStrip? strip) != true
             || TopLevel.GetTopLevel(strip) != TopLevel.GetTopLevel(dock)
-            || IsHighlighted(dock))
+            || IsHighlighted(dock)
+        )
         {
             return;
         }
@@ -57,9 +68,15 @@ internal static class TabDrag
             // A tab that comes back to its own strip stays where it was, as if it had not been dragged. Dock would float it.
             GiveUp(e);
         }
-        else if (strip is { ItemCount: 1, DataContext: IDock { VisibleDockables: [{ Factory: BeutlDockFactory factory } tab] } }
-                 && strip.FindAncestorOfType<ToolControl>() is { } pane
-                 && IsOver(pane, e))
+        else if (
+            strip
+                is {
+                    ItemCount: 1,
+                    DataContext: IDock { VisibleDockables: [{ Factory: BeutlDockFactory factory } tab] }
+                }
+            && strip.FindAncestorOfType<ToolControl>() is { } pane
+            && IsOver(pane, e)
+        )
         {
             // The only tab of a pane floats when it is dropped in that pane, as what the pointer carries says. Dock would do nothing.
             PixelPoint place = dock.PointToScreen(e.GetPosition(dock)) + s_toCorner;
@@ -70,12 +87,13 @@ internal static class TabDrag
 
     // Whether the highlight shows a place where the tab would dock. An edge of the window can lie over the strip, and another
     // window over the pane.
-    private static bool IsHighlighted(DockControl dock)
-        => dock.Layout?.Factory?.DockControls.OfType<DockControl>()
+    private static bool IsHighlighted(DockControl dock) =>
+        dock.Layout?.Factory?.DockControls.OfType<DockControl>()
             .SelectMany(control => AdornerLayer.GetAdornerLayer(control)?.GetVisualDescendants() ?? [])
             .Any(visual => visual is DropZone { Opacity: > 0, IsEffectivelyVisible: true }) == true;
 
-    private static bool IsOver(Visual visual, PointerEventArgs e) => new Rect(visual.Bounds.Size).Contains(e.GetPosition(visual));
+    private static bool IsOver(Visual visual, PointerEventArgs e) =>
+        new Rect(visual.Bounds.Size).Contains(e.GetPosition(visual));
 
     // Dock ends a drag that loses the pointer.
     private static void GiveUp(PointerEventArgs e) => e.Pointer.Capture(null);
@@ -84,33 +102,43 @@ internal static class TabDrag
     // it as the pointer moves. So that the key also counts under a pointer that rests, the last move comes again with it.
     private static void OnKey(KeyEventArgs e, bool isDown)
     {
-        if (e.Key is not (Key.LeftCtrl or Key.RightCtrl)
+        if (
+            e.Key is not (Key.LeftCtrl or Key.RightCtrl)
             || s_lastMove is not ({ IsDraggingDock: true } dock, { } move)
-            || TopLevel.GetTopLevel(dock) is not { } topLevel)
+            || TopLevel.GetTopLevel(dock) is not { } topLevel
+        )
         {
             return;
         }
 
-        KeyModifiers modifiers = isDown ? move.KeyModifiers | KeyModifiers.Control : move.KeyModifiers & ~KeyModifiers.Control;
+        KeyModifiers modifiers = isDown
+            ? move.KeyModifiers | KeyModifiers.Control
+            : move.KeyModifiers & ~KeyModifiers.Control;
         // A key that is held comes again and again.
-        if (modifiers == move.KeyModifiers) return;
+        if (modifiers == move.KeyModifiers)
+            return;
 
-        dock.RaiseEvent(new PointerEventArgs(
-            InputElement.PointerMovedEvent,
-            dock,
-            move.Pointer,
-            topLevel,
-            move.GetPosition(topLevel),
-            move.Timestamp,
-            move.GetCurrentPoint(topLevel).Properties,
-            modifiers));
+        dock.RaiseEvent(
+            new PointerEventArgs(
+                InputElement.PointerMovedEvent,
+                dock,
+                move.Pointer,
+                topLevel,
+                move.GetPosition(topLevel),
+                move.Timestamp,
+                move.GetCurrentPoint(topLevel).Properties,
+                modifiers
+            )
+        );
     }
 
     // Dock floats a tab that is double-clicked. One that floats already goes back into the dock.
     private static void OnDoubleTapped(ToolTabStripItem tab, TappedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(tab) is not FloatingToolWindow
-            || tab.DataContext is not IDockable { Factory: BeutlDockFactory factory } dockable)
+        if (
+            TopLevel.GetTopLevel(tab) is not FloatingToolWindow
+            || tab.DataContext is not IDockable { Factory: BeutlDockFactory factory } dockable
+        )
         {
             return;
         }

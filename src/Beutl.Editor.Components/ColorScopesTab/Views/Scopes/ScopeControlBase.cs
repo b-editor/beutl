@@ -37,10 +37,12 @@ public abstract partial class ScopeControlBase : Control
             LabelBrushProperty,
             BackgroundBrushProperty,
             AxisMarginProperty,
-            ColorSpaceProperty);
+            ColorSpaceProperty
+        );
 
-        AxisBrushProperty.Changed.AddClassHandler<ScopeControlBase>((s, e) =>
-            s._axisPen.Brush = (e.NewValue as IBrush) ?? Brushes.Gray);
+        AxisBrushProperty.Changed.AddClassHandler<ScopeControlBase>(
+            (s, e) => s._axisPen.Brush = (e.NewValue as IBrush) ?? Brushes.Gray
+        );
 
         ColorSpaceProperty.Changed.AddClassHandler<ScopeControlBase>((o, _) => o.Refresh());
     }
@@ -71,12 +73,14 @@ public abstract partial class ScopeControlBase : Control
         BtlBitmap sourceBitmap,
         int targetWidth,
         int targetHeight,
-        WriteableBitmap? existingBitmap);
+        WriteableBitmap? existingBitmap
+    );
 
     private async void StartBackgroundRender()
     {
         CancelRender();
-        if (_isDetached) return;
+        if (_isDetached)
+            return;
 
         var bitmapRef = SourceBitmap?.TryClone();
         if (bitmapRef == null)
@@ -106,13 +110,17 @@ public abstract partial class ScopeControlBase : Control
             int targetWidth = (int)Math.Max(1, bounds.Width - axisMargin);
             int targetHeight = (int)Math.Max(1, bounds.Height - axisMargin);
 
-            result = await Task.Run(() =>
-            {
-                ct.ThrowIfCancellationRequested();
-                return RenderScope(bitmapRef.Value, targetWidth, targetHeight, backBuffer);
-            }, ct);
+            result = await Task.Run(
+                () =>
+                {
+                    ct.ThrowIfCancellationRequested();
+                    return RenderScope(bitmapRef.Value, targetWidth, targetHeight, backBuffer);
+                },
+                ct
+            );
             // The await resumed on the UI thread, which owns the buffers.
-            if (result == null || ct.IsCancellationRequested || !ReferenceEquals(_renderCts, renderCts)) return;
+            if (result == null || ct.IsCancellationRequested || !ReferenceEquals(_renderCts, renderCts))
+                return;
 
             _backBuffer = _frontBuffer;
             _frontBuffer = result;
@@ -121,9 +129,7 @@ public abstract partial class ScopeControlBase : Control
             result = null;
             InvalidateVisual();
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Rendering the scope failed.");
@@ -183,10 +189,11 @@ public abstract partial class ScopeControlBase : Control
         if (bitmap != null)
         {
             var destRect = new Rect(axisMargin, 0, contentWidth, contentHeight);
-            using (context.PushRenderOptions(new RenderOptions
-            {
-                BitmapInterpolationMode = BitmapInterpolationMode.HighQuality
-            }))
+            using (
+                context.PushRenderOptions(
+                    new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality }
+                )
+            )
             {
                 context.DrawImage(bitmap, destRect);
             }
@@ -195,8 +202,13 @@ public abstract partial class ScopeControlBase : Control
         DrawAxes(context, bounds, axisMargin, contentWidth, contentHeight);
     }
 
-    private void DrawAxes(DrawingContext context, Rect bounds, double axisMargin, double contentWidth,
-        double contentHeight)
+    private void DrawAxes(
+        DrawingContext context,
+        Rect bounds,
+        double axisMargin,
+        double contentWidth,
+        double contentHeight
+    )
     {
         var labelBrush = LabelBrush ?? Brushes.Gray;
 
@@ -205,11 +217,24 @@ public abstract partial class ScopeControlBase : Control
         context.DrawLine(_axisPen, new Point(axisMargin, contentHeight), new Point(bounds.Width, contentHeight));
 
         DrawVerticalLabels(context, VerticalAxisLabels, labelBrush, axisMargin, contentHeight);
-        DrawHorizontalLabels(context, HorizontalAxisLabels, labelBrush, bounds, axisMargin, contentWidth, contentHeight);
+        DrawHorizontalLabels(
+            context,
+            HorizontalAxisLabels,
+            labelBrush,
+            bounds,
+            axisMargin,
+            contentWidth,
+            contentHeight
+        );
     }
 
     private void DrawVerticalLabels(
-        DrawingContext context, string[]? verticalLabels, IBrush labelBrush, double axisMargin, double contentHeight)
+        DrawingContext context,
+        string[]? verticalLabels,
+        IBrush labelBrush,
+        double axisMargin,
+        double contentHeight
+    )
     {
         if (verticalLabels is { Length: > 0 })
         {
@@ -238,8 +263,14 @@ public abstract partial class ScopeControlBase : Control
     }
 
     private void DrawHorizontalLabels(
-        DrawingContext context, string[]? horizontalLabels, IBrush labelBrush, Rect bounds, double axisMargin,
-        double contentWidth, double contentHeight)
+        DrawingContext context,
+        string[]? horizontalLabels,
+        IBrush labelBrush,
+        Rect bounds,
+        double axisMargin,
+        double contentWidth,
+        double contentHeight
+    )
     {
         if (horizontalLabels is { Length: > 0 })
         {
@@ -275,7 +306,8 @@ public abstract partial class ScopeControlBase : Control
             FlowDirection.LeftToRight,
             DefaultTypeface,
             10,
-            brush);
+            brush
+        );
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

@@ -8,8 +8,10 @@ internal sealed class AgentNotificationSoundPlayer : IAgentNotificationSoundPlay
     private const int SampleRate = 24_000;
     private static readonly short[] s_tone = CreateTone();
 
-    public Task PlayAsync(CancellationToken cancellationToken)
-        => Environment.UserInteractive ? Task.Run(() => PlayTone(cancellationToken), cancellationToken) : Task.CompletedTask;
+    public Task PlayAsync(CancellationToken cancellationToken) =>
+        Environment.UserInteractive
+            ? Task.Run(() => PlayTone(cancellationToken), cancellationToken)
+            : Task.CompletedTask;
 
     private static unsafe void PlayTone(CancellationToken cancellationToken)
     {
@@ -22,7 +24,8 @@ internal sealed class AgentNotificationSoundPlayer : IAgentNotificationSoundPlay
         try
         {
             // A thread-local context keeps the short notification separate from editor playback.
-            var setContext = (delegate* unmanaged[Cdecl]<Context*, byte>)alc.GetProcAddress(device, "alcSetThreadContext");
+            var setContext = (delegate* unmanaged[Cdecl]<Context*, byte>)
+                alc.GetProcAddress(device, "alcSetThreadContext");
             if (setContext is null)
                 return;
             context = alc.CreateContext(device, null);

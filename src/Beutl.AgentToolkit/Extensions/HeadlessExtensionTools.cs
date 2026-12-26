@@ -12,7 +12,8 @@ namespace Beutl.AgentToolkit.Extensions;
 internal sealed class HeadlessExtensionTools(
     ExtensionToolCatalog catalog,
     IAsyncDisposable? owned = null,
-    IReadOnlyList<InstalledExtensionPackage>? packages = null) : IAsyncDisposable, IDisposable, IInstalledExtensionPackages
+    IReadOnlyList<InstalledExtensionPackage>? packages = null
+) : IAsyncDisposable, IDisposable, IInstalledExtensionPackages
 {
     public ExtensionToolCatalog Catalog => catalog;
 
@@ -23,24 +24,38 @@ internal sealed class HeadlessExtensionTools(
         GlobalConfiguration configuration,
         Beutl.Services.LibraryService library,
         RuntimeComponentManager components,
-        ILoggerFactory? loggers)
+        ILoggerFactory? loggers
+    )
     {
         var extensions = new ExtensionProvider(configuration.ExtensionConfig);
         var services = new HeadlessExtensionServices(extensions, components);
         var loader = new HeadlessExtensionLoader(
-            profileDirectory, extensions, services, library,
-            CreateLogger<HeadlessExtensionLoader>(loggers));
+            profileDirectory,
+            extensions,
+            services,
+            library,
+            CreateLogger<HeadlessExtensionLoader>(loggers)
+        );
         try
         {
             loader.LoadInstalledPackages();
             // After the packages are loaded, so that the catalog starts with their tools.
             return new HeadlessExtensionTools(
                 new ExtensionToolCatalog(
-                    extensions, new HeadlessExtensionToolRunner(services),
-                    CreateLogger<ExtensionToolCatalog>(loggers)),
+                    extensions,
+                    new HeadlessExtensionToolRunner(services),
+                    CreateLogger<ExtensionToolCatalog>(loggers)
+                ),
                 loader,
-                [.. loader.Packages.Select(package => new InstalledExtensionPackage(
-                    package.Name, package.Version, package.Assemblies, package.Failure))]);
+                [
+                    .. loader.Packages.Select(package => new InstalledExtensionPackage(
+                        package.Name,
+                        package.Version,
+                        package.Assemblies,
+                        package.Failure
+                    )),
+                ]
+            );
         }
         catch
         {
@@ -49,8 +64,8 @@ internal sealed class HeadlessExtensionTools(
         }
     }
 
-    private static ILogger CreateLogger<T>(ILoggerFactory? loggers)
-        => loggers is null ? NullLogger.Instance : loggers.CreateLogger<T>();
+    private static ILogger CreateLogger<T>(ILoggerFactory? loggers) =>
+        loggers is null ? NullLogger.Instance : loggers.CreateLogger<T>();
 
     // A host disposed without waiting, as a test's, unloads the extensions the same way.
     public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();

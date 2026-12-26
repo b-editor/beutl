@@ -3,9 +3,7 @@
 /// <summary>One exclusive hold on a target owned by a renderer's pool.</summary>
 internal sealed class RenderTargetLease : IDisposable
 {
-    internal RenderTargetLease(
-        RenderTargetLeaseSession session,
-        RenderTargetPool.TargetSlot slot)
+    internal RenderTargetLease(RenderTargetLeaseSession session, RenderTargetPool.TargetSlot slot)
     {
         Session = session;
         Slot = slot;
@@ -38,6 +36,5 @@ internal sealed class RenderTargetLease : IDisposable
         Session.ReleaseForBackendReuse(this);
     }
 
-    public RenderTarget TransferToAcceptedCache()
-        => Session.TransferToAcceptedCache(this);
+    public RenderTarget TransferToAcceptedCache() => Session.TransferToAcceptedCache(this);
 }

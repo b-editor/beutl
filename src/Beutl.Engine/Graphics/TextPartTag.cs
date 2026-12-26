@@ -4,7 +4,12 @@ using Beutl.Media;
 namespace Beutl.Graphics;
 
 internal readonly record struct TextPartTag(
-    long OccurrenceId, int LayoutRevision, TextPartIndices Indices, TextPartCounts Counts, WritingMode WritingMode)
+    long OccurrenceId,
+    int LayoutRevision,
+    TextPartIndices Indices,
+    TextPartCounts Counts,
+    WritingMode WritingMode
+)
 {
     public TextPartPositions? Positions { get; init; }
 

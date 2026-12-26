@@ -61,19 +61,20 @@ internal sealed class FilterEffectResourceState
     public void ValidateResources<TBinding>(
         IReadOnlyList<TBinding> bindings,
         Func<TBinding, RenderResource> selectResource,
-        string parameterName)
+        string parameterName
+    )
     {
         ArgumentNullException.ThrowIfNull(bindings);
         ArgumentNullException.ThrowIfNull(selectResource);
         for (int index = 0; index < bindings.Count; index++)
         {
             RenderResource resource = selectResource(bindings[index]);
-            if (!IsRegistered(resource)
-                || resource.RegistrationState == RenderResourceRegistrationState.Released)
+            if (!IsRegistered(resource) || resource.RegistrationState == RenderResourceRegistrationState.Released)
             {
                 throw new ArgumentException(
                     "Every declared resource must be registered by this FilterEffectContext family.",
-                    parameterName);
+                    parameterName
+                );
             }
         }
     }
@@ -170,6 +171,8 @@ internal sealed class FilterEffectResourceState
     private void ThrowIfTransferred()
     {
         if (_transferred)
-            throw new InvalidOperationException("Filter-effect resources were already transferred to the render request.");
+            throw new InvalidOperationException(
+                "Filter-effect resources were already transferred to the render request."
+            );
     }
 }
